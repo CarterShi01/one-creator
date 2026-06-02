@@ -11,3 +11,6 @@
 !/router/auths/.gitkeep
 /router/logs/*
 !/router/logs/.gitkeep
+
+# Router config holds real provider keys — local only.
+/router/config.yaml

@@ -65,9 +65,12 @@ cd one-creator
 # 1) 准备大脑 .env(主要是消毒纪律的落点;P0 大脑侧无需真实 key)
 cp brain/.env.example brain/.env
 
-# 2) 填计量 fallback 的 key:编辑 router/config.yaml,把
-#    REPLACE_WITH_LKEAP_API_KEY 换成你的腾讯云 LKEAP key(可选,先不填也能起,
-#    只是没有计量兜底)。
+# 2) 准备 router 配置(含真实 provider key;config.yaml 已 gitignore)
+cp router/config.example.yaml router/config.yaml
+#    编辑 router/config.yaml,把 REPLACE_WITH_*_API_KEY 换成真实 key:
+#    - 腾讯 LKEAP(brain-model 的活跃后端,base-url=.../plan/v3,model=tc-code-latest)
+#    - OpenAI / Anthropic 为备用通道,可选填。
+#    先不填也能起,只是 chat 拿不到模型回复。
 
 # 3) 对齐宿主 UID/GID(让写回 notebook/ 的文件归你)
 export UID=$(id -u) GID=$(id -g)
@@ -166,7 +169,8 @@ one-creator/
     hermes.config.yaml       # model→router · approvals.mode=manual · terminal.cwd=/workspace
     .env.example             # env 消毒纪律(cp 成 .env)
   router/
-    config.yaml              # 双通道:订阅 OAuth + 腾讯 LKEAP 计量 fallback(fill-first)
+    config.example.yaml      # 入库模板(无密钥);cp 成 config.yaml 填真实 key
+    config.yaml              # 双通道:订阅 OAuth + LKEAP/OpenAI/Anthropic 计量(gitignore)
     auths/  logs/            # OAuth 凭证 / 日志(gitignore)
   notebook/                  # ★source of truth★ 独立 git 仓库(§6 骨架)
   glue/
