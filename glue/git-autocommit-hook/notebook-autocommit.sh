@@ -23,10 +23,21 @@ cd "$NOTEBOOK_DIR"
 if [ ! -d .git ]; then
   echo "[autocommit] 初始化 notebook git 仓库于 $NOTEBOOK_DIR"
   git init -q
+  git branch -M main 2>/dev/null || true
   git add -A
   git -c user.name="one-creator" -c user.email="autocommit@one-creator.local" \
       commit -q -m "chore(notebook): seed" || true
 fi
+
+# 有 origin 就 best-effort 推送(VPS 不稳 → 异地备份)。失败不影响本地提交,下次改动重试。
+push_if_remote() {
+  git remote get-url origin >/dev/null 2>&1 || return 0
+  if git push -q origin HEAD 2>/dev/null; then
+    echo "[autocommit] pushed -> origin"
+  else
+    echo "[autocommit] push 失败(网络/认证?下次改动会重试)"
+  fi
+}
 
 commit_if_dirty() {
   if [ -n "$(git status --porcelain)" ]; then
@@ -36,6 +47,7 @@ commit_if_dirty() {
     git -c user.name="one-creator" -c user.email="autocommit@one-creator.local" \
         commit -q -m "notebook: autocommit $ts"
     echo "[autocommit] committed @ $ts"
+    push_if_remote
   fi
 }
 
