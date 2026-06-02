@@ -1,0 +1,31 @@
+# One-Creator — notebook 自动提交+推送 持久化(systemd 系统单元)
+# 让 glue/git-autocommit-hook 开机自启、崩溃自重启,VPS 重启也不丢自动备份。
+#
+# 安装(sudo):
+#   sudo cp deploy/systemd/oc-notebook-autocommit.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   pkill -f notebook-autocommit.sh 2>/dev/null   # 先停掉手动 nohup 实例,避免双跑
+#   sudo systemctl enable --now oc-notebook-autocommit.service
+#   journalctl -u oc-notebook-autocommit -f        # 看 committed / pushed 日志
+#
+# 路径是按本机 (/home/claude-user/workspace/one-creator) 写死的;换机改下面三处。
+
+[Unit]
+Description=One-Creator notebook auto-commit (commit + push to GitHub origin)
+Documentation=https://github.com/CarterShi01/one-creator-notebook
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=claude-user
+# git/ssh 需要 HOME 才能找到 ~/.ssh(push 用的 key)和 git 配置
+Environment=HOME=/home/claude-user
+Environment=INTERVAL=10
+WorkingDirectory=/home/claude-user/workspace/one-creator
+ExecStart=/home/claude-user/workspace/one-creator/glue/git-autocommit-hook/notebook-autocommit.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

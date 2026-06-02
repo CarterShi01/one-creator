@@ -78,11 +78,27 @@ export UID=$(id -u) GID=$(id -g)
 # 4) build + 起三服务
 docker compose up -d --build
 
-# 5) 启动 notebook 自动提交(宿主侧 glue,后台跑)
+# 5) 启动 notebook 自动提交(临时:前台/后台跑;持久化见下方 systemd)
 ./glue/git-autocommit-hook/notebook-autocommit.sh &
 ```
 
 看板:打开 http://127.0.0.1:8787
+
+### notebook 自动提交的持久化(systemd,推荐)
+
+`nohup &` 重启就没了。VPS 不稳 → 用 systemd 让它开机自启、崩溃自重启,并自动 push 到
+GitHub 备份(SSH,免凭证):
+
+```bash
+sudo cp deploy/systemd/oc-notebook-autocommit.service /etc/systemd/system/
+sudo systemctl daemon-reload
+pkill -f notebook-autocommit.sh 2>/dev/null   # 停掉手动实例,避免双跑
+sudo systemctl enable --now oc-notebook-autocommit.service
+journalctl -u oc-notebook-autocommit -f        # 看 committed / pushed 日志
+```
+
+notebook 远程 = `git@github.com:CarterShi01/one-creator-notebook.git`(private)。
+钩子检测到 `origin` 就在每次提交后 best-effort `git push`;失败不影响本地提交,下次改动重试。
 
 ### 接订阅档(省钱档,需要你本人交互式 OAuth —— 这一步我不能替你做)
 
