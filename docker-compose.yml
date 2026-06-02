@@ -1,0 +1,119 @@
+# One-Creator — P0 glue-shell stack
+#
+# Three services on one bridge network (hermes-net):
+#   1. hermes-agent  ★大脑★  — built from vendor/hermes-agent (pinned commit)
+#   2. hermes-webui  ★看板★  — built from vendor/hermes-webui (pinned commit)
+#   3. cli-proxy-api ★router★ — pinned-digest prebuilt image (eceasy/cli-proxy-api)
+#
+# Topology is adapted from vendor/hermes-webui/docker-compose.two-container.yml
+# (the upstream-supported agent+webui shape) with two changes:
+#   - images replaced by `build:` from the pinned vendor/ checkouts
+#   - cli-proxy-api added as the inference router; the agent's model points at it
+#
+# GROUND-TRUTH NOTES (verified against upstream, NOT the design doc):
+#   - hermes-webui runs the agent IN-PROCESS and shares the `hermes-home`
+#     volume + reads agent source from `hermes-agent-src`. It does NOT talk to
+#     the agent over HTTP. There is no HERMES_API_URL.
+#   - Hermes memory lives at $HERMES_HOME/memories/{MEMORY.md,USER.md}. We
+#     bind-mount ./notebook there so memory IS the git notebook (source of truth).
+#   - The Hermes OpenAI-compatible API server (8642) is OFF for P0 (not exposed).
+#   - approvals.mode lives in config.yaml (brain/hermes.config.yaml), not an HTTP API.
+#
+# Versions / pins are recorded in README.md.
+
+services:
+  # ── 大脑 ────────────────────────────────────────────────────────────────
+  hermes-agent:
+    build:
+      context: ./vendor/hermes-agent
+    image: one-creator/hermes-agent:pinned
+    container_name: oc-hermes-agent
+    command: gateway run
+    environment:
+      - HERMES_HOME=/home/hermes/.hermes
+      # Align in-container UID/GID with the host user that owns ./notebook
+      # and ./brain so files written back stay host-editable. `id -u`/`id -g`.
+      - HERMES_UID=${UID:-1000}
+      - HERMES_GID=${GID:-1000}
+    volumes:
+      # Non-secret, non-memory state (sessions, skills, cron, auth.json, logs).
+      - hermes-home:/home/hermes/.hermes
+      # Expose agent source so the WebUI can install its Python deps from it.
+      - hermes-agent-src:/opt/hermes
+      # ★ Our config + secrets, file-as-king (override the volume's seeded copies).
+      - ./brain/hermes.config.yaml:/home/hermes/.hermes/config.yaml
+      - ./brain/.env:/home/hermes/.hermes/.env
+      # ★ source of truth: Hermes memory (MEMORY.md/USER.md) IS the git notebook.
+      - ./notebook:/home/hermes/.hermes/memories
+      # The agent's shell/cron working dir (terminal.cwd: /workspace in config).
+      - ./notebook:/workspace
+    restart: unless-stopped
+    depends_on:
+      - cli-proxy-api
+    networks:
+      - hermes-net
+
+  # ── 看板 ────────────────────────────────────────────────────────────────
+  hermes-webui:
+    build:
+      context: ./vendor/hermes-webui
+    image: one-creator/hermes-webui:pinned
+    container_name: oc-hermes-webui
+    depends_on:
+      - hermes-agent
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      - HERMES_WEBUI_HOST=0.0.0.0
+      - HERMES_WEBUI_PORT=8787
+      - HERMES_WEBUI_STATE_DIR=/home/hermeswebui/.hermes/webui
+      - WANTED_UID=${UID:-1000}
+      - WANTED_GID=${GID:-1000}
+      # ★ Public access (enjoyapier.cloud via host nginx) REQUIRES this.
+      #   Set HERMES_WEBUI_PASSWORD in a root ./.env (gitignored) or export it.
+      #   Empty/unset = no auth → do NOT expose publicly. Use a strong value.
+      - HERMES_WEBUI_PASSWORD=${HERMES_WEBUI_PASSWORD:-}
+    volumes:
+      # Same hermes-home as the agent — shared config, sessions, state.
+      - hermes-home:/home/hermeswebui/.hermes
+      # Agent source (read-only) — WebUI installs the agent's Python deps from it.
+      - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
+      # ★ Mirror the config/secret/memory mounts so the in-process agent here
+      #   reads the same config and writes memory into the same git notebook.
+      - ./brain/hermes.config.yaml:/home/hermeswebui/.hermes/config.yaml
+      - ./brain/.env:/home/hermeswebui/.hermes/.env
+      - ./notebook:/home/hermeswebui/.hermes/memories
+      - ./notebook:/workspace
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # ── 推理 router (订阅档 + 计量 fallback) ──────────────────────────────────
+  cli-proxy-api:
+    # Pinned to the multi-arch index digest (see README). Do not float :latest.
+    image: eceasy/cli-proxy-api@sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3
+    container_name: oc-cli-proxy-api
+    ports:
+      # OpenAI-compatible endpoint (localhost only; agents reach it in-network
+      # at http://cli-proxy-api:8317/v1).
+      - "127.0.0.1:8317:8317"
+      # OAuth callback for the one-off `--claude-login` flow (see README).
+      - "127.0.0.1:54545:54545"
+    volumes:
+      - ./router/config.yaml:/CLIProxyAPI/config.yaml
+      - ./router/auths:/root/.cli-proxy-api
+      - ./router/logs:/CLIProxyAPI/logs
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+networks:
+  hermes-net:
+    driver: bridge
+
+volumes:
+  # NOTE: after `docker pull`/rebuild of the agent, the hermes-agent-src volume
+  # is NOT auto-refreshed. To pick up a new agent build:
+  #   docker compose down && docker volume rm one-creator_hermes-agent-src && docker compose up -d --build
+  hermes-home:
+  hermes-agent-src:

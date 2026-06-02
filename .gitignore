@@ -1,0 +1,13 @@
+# Upstream open-source checkouts — pinned by commit in README, re-cloned not vendored.
+/vendor/
+
+# notebook/ is its OWN git repo (source of truth, auto-committed separately).
+/notebook/
+
+# Secrets / runtime state — never commit.
+/.env
+/brain/.env
+/router/auths/*
+!/router/auths/.gitkeep
+/router/logs/*
+!/router/logs/.gitkeep

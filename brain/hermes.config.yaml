@@ -1,0 +1,43 @@
+# One-Creator — Hermes 大脑配置 (mounted to $HERMES_HOME/config.yaml)
+#
+# Schema verified against vendor/hermes-agent (cli-config.yaml.example +
+# website/docs/user-guide/configuration.md, pinned commit in README).
+#
+# 关键原则:大脑只跟 router 说话。所有 provider 凭证(订阅 OAuth / 计量 key)
+# 都在 router(cli-proxy-api)里,不在这里。
+
+# =============================================================================
+# 模型:全部经 router(CLIProxyAPI) — provider: custom + base_url 指向 router
+# =============================================================================
+model:
+  # 客户端可见的统一模型名。router 把它路由到「订阅档优先 → 计量 fallback」。
+  # ⚠️ 跑通 router 后请用 `curl -s localhost:8317/v1/models` 核对真实可用名,
+  #    若不同就改这里 + router/config.yaml 的 alias 对齐。
+  default: "brain-model"
+  provider: "custom"            # 任意 OpenAI 兼容端点
+  base_url: "http://cli-proxy-api:8317/v1"   # 容器内通过 hermes-net 解析
+  # 本地共享口令(非敏感),必须 == router/config.yaml 的 api-keys 之一。
+  api_key: "local-router-key"
+  # context_length / max_tokens 留空 → Hermes 自动探测
+
+# =============================================================================
+# HITL 审批:真实字段是 approvals.mode(不是 HTTP /v1/runs/{id}/approval 端点)
+# manual = 危险命令执行前拦截弹审批(webui/CLI/messaging 里出现),与文档意图一致
+# =============================================================================
+approvals:
+  mode: manual                  # manual(默认) | smart | off
+
+# =============================================================================
+# 终端:大脑的 shell/cron 工作目录指向挂进来的 notebook(/workspace)
+# =============================================================================
+terminal:
+  backend: local                # P0 在容器内本地执行
+  cwd: "/workspace"             # = ./notebook (git source of truth)
+
+# =============================================================================
+# 记忆:MEMORY.md / USER.md 落在 $HERMES_HOME/memories/ —— 已 bind-mount = ./notebook
+# (compose 里挂载,无需在此配路径;此处仅开关/限额)
+# =============================================================================
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
