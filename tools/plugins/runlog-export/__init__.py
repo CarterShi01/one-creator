@@ -10,12 +10,20 @@ WHY THIS EXISTS (CLAUDE.md「允许例外:自研一小块」):
   delete the two compose mounts + the plugins.enabled line and it's gone clean.
 
 WHAT IT DOES:
-  On `on_session_finalize` (fires on /new and on gateway shutdown — so every
-  conversation is captured eventually) read that session from state.db via
+  On `on_session_end` — fired at the END OF EVERY run_conversation turn in the
+  SHARED agent loop (conversation_loop.py), so it works for the WebUI, CLI, and
+  gateway alike. (We deliberately do NOT use on_session_finalize: that only
+  fires from the gateway/CLI front-ends, never the WebUI's in-process path, so
+  WebUI chats would never be captured.) Read that session from state.db via
   Hermes's own SessionDB API and render a markdown transcript into
   <HERMES_HOME>/memories/runlogs/. Because ./notebook is bind-mounted at
   <HERMES_HOME>/memories, the file lands in notebook/runlogs/ and the existing
   10s autocommit pushes it to GitHub.
+
+  The file is keyed by session id and rewritten each turn, so it always holds
+  the full current conversation (including the latest reply). Cost: the notebook
+  sees one commit per ~10s while a chat is active (it's the "detail" layer —
+  MEMORY.md stays the curated index, untouched).
 
   Raw transcript = the "detail" layer (CLAUDE.md 记忆分层). MEMORY.md/USER.md
   remain the curated, bounded index — this plugin never touches them.
@@ -160,7 +168,7 @@ def _render(meta: dict, messages: list) -> str:
 
 
 def _export_transcript(**kwargs) -> None:
-    """on_session_finalize callback. Best-effort; never raises into Hermes."""
+    """on_session_end callback (fires per turn). Best-effort; never raises."""
     sid = kwargs.get("session_id")
     if not sid:
         return
@@ -203,5 +211,5 @@ def _export_transcript(**kwargs) -> None:
 
 def register(ctx) -> None:
     """Called once by the plugin loader when enabled via plugins.enabled."""
-    ctx.register_hook("on_session_finalize", _export_transcript)
-    logger.debug("runlog-export registered on_session_finalize")
+    ctx.register_hook("on_session_end", _export_transcript)
+    logger.debug("runlog-export registered on_session_end")

@@ -200,14 +200,15 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 接 Claude Code(第一只手,§10.3)
 
-大脑(Hermes)把编码任务下派给 Claude Code:大脑用内置 `terminal` 工具跑 `claude -p`,
-CC 在容器沙箱里改代码,**Hermes 的 `approvals.mode: manual` 做唯一人审点**。
+大脑(Hermes)把编码任务下派给 Claude Code:用内置 `terminal` 工具跑 `claude`,CC 在容器沙箱里改代码,结果回流 webui。
+**不自研 CC 的 skill**——用 Hermes 自带的 bundled `claude-code` skill(`skills/autonomous-ai-agents/claude-code`,v2.2.0,上游维护)。
 
 关键设计:
 - **CC 装在两个镜像里**(agent + webui)——webui 跑进程内大脑,terminal 命令在 webui 容器执行(上游 #681)。
-- **CC 走你的 Claude 订阅**(在容器里登录一次,凭证存 `CLAUDE_CONFIG_DIR`=hermes-home 卷,持久且 agent/webui 共享)——**不经 router**;router 只管大脑。
+- **CC 走你的 Claude 订阅**(凭证拷进容器、存 `CLAUDE_CONFIG_DIR`=hermes-home 卷,agent/webui 共享)——**不经 router**;router 只管大脑。
 - CC 只在 `/workspace`(= `oc-hands-workspace`,手的物料区)动手,**绝不碰 notebook**。
-- skill 在 `tools/skills/claude-code/SKILL.md`,workmode 在 `notebook/workmodes/claude-code/default.yaml`。
+- **CC 机制全靠 bundled skill**(正确的 `--allowedTools`/`--max-turns`/PTY·print 模式/`--resume`);`brain/SOUL.md` 一条路由把编码任务导向它(大脑不自己写代码)。
+- ⚠️ **别用 `--dangerously-skip-permissions`**:经 Hermes 的 terminal 调用会被安全策略静默打死(exit -1)。用 `--allowedTools "Read,Edit,Bash"`(详见 `docs/hermes-claude-code-pitfalls.md`);bundled 已用对。
 
 ### 一次性:让容器里的 CC 用上你的订阅(拷宿主凭证,**不要**在容器里 OAuth)
 
@@ -222,8 +223,8 @@ sudo docker compose cp ~/.claude.json             hermes-webui:/home/hermeswebui
 sudo docker compose exec -u root hermes-webui chown -R 1003:1003 /home/hermeswebui/.hermes/claude-code   # 1003 = 你的宿主 uid
 sudo docker compose exec -u root hermes-webui chmod 600 /home/hermeswebui/.hermes/claude-code/.credentials.json
 
-# 验证(注意 -u 1003:CC 禁止 root 用 --dangerously-skip-permissions):
-sudo docker compose exec -u 1003 hermes-webui bash -c 'cd /workspace/demo && claude -p "只回答:add() 是加还是减?别改文件" --dangerously-skip-permissions --output-format text'
+# 验证(-u 1003 非 root;用 --allowedTools,别用 --dangerously-skip-permissions):
+sudo docker compose exec -u 1003 hermes-webui bash -c 'cd /workspace/demo && claude -p "只回答:add() 是加还是减?别改文件" --allowedTools "Read" --output-format text'
 ```
 
 凭证落在 `CLAUDE_CONFIG_DIR`(hermes-home 卷),重启不丢,agent 容器共享同一份。token 到期 CC 自动用 refresh token 续。
@@ -233,12 +234,23 @@ sudo docker compose exec -u 1003 hermes-webui bash -c 'cd /workspace/demo && cla
 `oc-hands-workspace/demo/app.py` 里 `add()` 把相加写成了相减。webui 里发:
 > 用 claude-code 把 /workspace/demo 里 app.py 的 add() bug 修好,并跑 test_app.py 验证。
 
-预期链路:大脑加载 claude-code skill → `terminal` 跑 `claude -p`(在 /workspace/demo)→
-撞 manual 审批卡 → 你批 → CC 改 `a-b`→`a+b`、测试通过 → 结果回报 webui。
-宿主查:`cd ~/oc-hands-workspace/demo && git diff`(CC 的改动)+ `python -m pytest`。
+预期链路:SOUL 把任务路由到 bundled claude-code skill → `terminal` 跑 `claude`(在 /workspace/demo,
+`--allowedTools`)→ CC 改 `a-b`→`a+b`、测试通过 → 结果回报 webui。
+宿主查:`cd ~/oc-hands-workspace/demo && git diff`(CC 的改动)+ `python3 -m pytest -q`。
+
+### §10.4 HITL:方案决策点 → 选项卡(原生 clarify,按需)
+
+要的 HITL 不是"对每条命令弹 Approve/Deny",而是**有多个方案、取舍值得拍板时,把方案做成可点选项让你选**。
+这**完全靠 Hermes 原生 `clarify` 工具**(核心工具默认启用;webui 原生渲染可点选项卡 `showClarifyCard`,
+最多 4 项 + "Other")——**不自研 skill、不改 SOUL、不打补丁**。`clarify` 的工具描述本身就写明
+"需要用户在多方案间选 / 有取舍时用它",纪律是开源自带的;**glue-only,不重复造。**
+
+- **按需(已验证)**:想要选项卡,话里要即可(如"几种做法让我点选")→ 大脑用 clarify 弹卡。
+- 想让大脑**更主动**(你没明说也在分叉点自己弹):这是模型听话度问题,**正解是换更强的大脑模型(router 层)**,
+  而不是手写 prompt 规矩(那会重复 clarify 描述、且易全局乱弹)。当前 tc-code 偏"按需"。
 
 ### 不在本步范围
-CC 自己 `canUseTool` 闸冒泡到 Hermes、`--resume` 续接(state registry)、CrewAI/OpenHands。
+CC 自己的逐项权限询问(canUseTool)冒泡、`--resume` 续接(state registry)、CrewAI/OpenHands。
 
 ## 目录
 
