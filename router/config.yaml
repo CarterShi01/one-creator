@@ -30,7 +30,8 @@ routing:
 #    核对真实 id,若不同就改这里(以及 brain/hermes.config.yaml 的 model.default 对齐)。
 oauth-model-alias:
   claude:
-    claude-opus-4-6: "brain-model"
+    - name: "claude-opus-4-6"      # 订阅档真实模型 id;--claude-login 后用 /v1/models 核对,不符就改这里
+      alias: "brain-model"
 
 # 计量 fallback:腾讯 LKEAP(OpenAI 兼容)。
 # base-url 已核实;api-key 去腾讯云控制台 LKEAP 创建后填入。
