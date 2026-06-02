@@ -13,22 +13,44 @@ compose 连通,记忆落到 `notebook/`(git source of truth)并自动提交。**
 
 | 组件 | 来源 | 钉法 | 值 |
 |---|---|---|---|
-| Hermes Agent | `github.com/NousResearch/hermes-agent` | git commit | `c6501c0f492c73313648df23417e9297cf91f868` |
-| hermes-webui | `github.com/nesquena/hermes-webui` | git commit | `4baa26bb5b79dab38134eb1695f7b3d3b1e87831` |
+| Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `c6501c0f492c73313648df23417e9297cf91f868` |
+| hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `4baa26bb5b79dab38134eb1695f7b3d3b1e87831` |
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
 
 Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI 用钉 digest 的预构建镜像。
+两个上游已 fork 到自己名下做 durability（上游消失也不影响构建)：`origin`=自己的 fork、`upstream`=社区。
 
 ### 准备 vendor/(若是新检出本仓库)
 
 ```bash
 mkdir -p vendor
-git clone https://github.com/NousResearch/hermes-agent.git vendor/hermes-agent
+git clone git@github.com:CarterShi01/hermes-agent.git vendor/hermes-agent
+git -C vendor/hermes-agent remote add upstream https://github.com/NousResearch/hermes-agent.git
 git -C vendor/hermes-agent checkout c6501c0f492c73313648df23417e9297cf91f868
 
-git clone https://github.com/nesquena/hermes-webui.git vendor/hermes-webui
+git clone git@github.com:CarterShi01/hermes-webui.git vendor/hermes-webui
+git -C vendor/hermes-webui remote add upstream https://github.com/nesquena/hermes-webui.git
 git -C vendor/hermes-webui checkout 4baa26bb5b79dab38134eb1695f7b3d3b1e87831
 ```
+
+### 定期跟进社区最新版（升级 = 改钉子，不是自动）
+
+升级是**有意为之**的(钉新 commit → 测 → 提交新钉子),不自动漂移。以 hermes-agent 为例:
+
+```bash
+cd vendor/hermes-agent
+git fetch upstream                       # 拉社区最新
+git log --oneline upstream/main -5       # 挑一个新 commit / release tag
+git push origin upstream/main:main       # 把 fork 同步到最新(或用 GitHub 网页 "Sync fork")
+git checkout <新-commit-sha>             # vendor 切到新版本(构建用的就是它)
+cd ../.. 
+# 改 README 上面表格里的 commit 钉子为 <新-commit-sha>
+docker compose build hermes-agent        # 重建镜像
+docker compose down && docker volume rm one-creator_hermes-agent-src && docker compose up -d   # ★ 刷新 agent 源码卷(见 compose 注释,否则 webui 仍用旧源码)
+# 验证一切正常后,提交"bump hermes-agent pin -> <sha>"
+```
+
+要点:① 先 `Sync fork` 让你的 fork 跟上社区,再 `checkout` 钉新版;② hermes-agent 升级**必须**删 `hermes-agent-src` 卷再起,否则 webui 还在用旧源码(见 docker-compose.yml 卷注释);③ 每次升级都在 README 表格里更新 commit 钉子并提交,保持可复现。
 
 ---
 
