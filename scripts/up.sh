@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# One-Creator — build + bring up the stack.
+#
+# Images are built in two layers (glue-only, no vendored edits):
+#   1. pinned upstream BASE   ← built from vendor/ (re-clonable by pinned commit)
+#   2. thin CC OVERLAY        ← docker/<svc>/, bakes in Claude Code (first hand)
+# That's why this replaces a bare `docker compose up -d --build`.
+#
+# Usage:  ./scripts/up.sh            (or: sudo ./scripts/up.sh)
+#         HANDS_WORKSPACE=/path ./scripts/up.sh
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+echo "[up] 1/3 building pinned upstream bases from vendor/ ..."
+docker build -t one-creator/hermes-agent:base ./vendor/hermes-agent
+docker build -t one-creator/hermes-webui:base ./vendor/hermes-webui
+
+echo "[up] 2/3 building CC overlays + starting stack ..."
+docker compose up -d --build "$@"
+
+echo "[up] 3/3 status:"
+docker compose ps
+echo
+echo "下一步:一次性登录 Claude Code 订阅(见 README「接 Claude Code」):"
+echo "  docker compose exec -it hermes-webui claude"

@@ -25,8 +25,8 @@ services:
   # ── 大脑 ────────────────────────────────────────────────────────────────
   hermes-agent:
     build:
-      context: ./vendor/hermes-agent
-    image: one-creator/hermes-agent:pinned
+      context: ./docker/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (scripts/up.sh builds base from vendor/)
+    image: one-creator/hermes-agent:cc
     container_name: oc-hermes-agent
     command: gateway run
     environment:
@@ -35,6 +35,9 @@ services:
       # and ./brain so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
+      # Claude Code (first hand) reads its subscription creds from here (on the
+      # persisted hermes-home volume; shared with webui → one login serves both).
+      - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
     volumes:
       # Non-secret, non-memory state (sessions, skills, cron, auth.json, logs).
       - hermes-home:/home/hermes/.hermes
@@ -45,8 +48,15 @@ services:
       - ./brain/.env:/home/hermes/.hermes/.env
       # ★ source of truth: Hermes memory (MEMORY.md/USER.md) IS the git notebook.
       - ./notebook:/home/hermes/.hermes/memories
-      # The agent's shell/cron working dir (terminal.cwd: /workspace in config).
-      - ./notebook:/workspace
+      # Claude Code dispatch skill (auto-loaded from skills dir on startup).
+      - ./tools/skills/claude-code:/home/hermes/.hermes/skills/claude-code:ro
+      # runlog-export plugin: on session finalize, write the transcript md into
+      # memories/runlogs (= notebook/runlogs). Opt-in via plugins.enabled in config.
+      - ./tools/plugins/runlog-export:/home/hermes/.hermes/plugins/runlog-export:ro
+      # The agent's shell/cron working dir (terminal.cwd: /workspace). This is the
+      # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
+      # project, so the notebook autocommit can never sweep it into brain memory.
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     restart: unless-stopped
     depends_on:
       - cli-proxy-api
@@ -56,8 +66,8 @@ services:
   # ── 看板 ────────────────────────────────────────────────────────────────
   hermes-webui:
     build:
-      context: ./vendor/hermes-webui
-    image: one-creator/hermes-webui:pinned
+      context: ./docker/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (scripts/up.sh builds base from vendor/)
+    image: one-creator/hermes-webui:cc
     container_name: oc-hermes-webui
     depends_on:
       - hermes-agent
@@ -73,6 +83,8 @@ services:
       #   Set HERMES_WEBUI_PASSWORD in a root ./.env (gitignored) or export it.
       #   Empty/unset = no auth → do NOT expose publicly. Use a strong value.
       - HERMES_WEBUI_PASSWORD=${HERMES_WEBUI_PASSWORD:-}
+      # Same volume-backed CC config dir as the agent (hermes-home shared) → one login serves both.
+      - CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
     volumes:
       # Same hermes-home as the agent — shared config, sessions, state.
       - hermes-home:/home/hermeswebui/.hermes
@@ -83,7 +95,19 @@ services:
       - ./brain/hermes.config.yaml:/home/hermeswebui/.hermes/config.yaml
       - ./brain/.env:/home/hermeswebui/.hermes/.env
       - ./notebook:/home/hermeswebui/.hermes/memories
-      - ./notebook:/workspace
+      # NOTE: webui mounts below are intentionally NOT :ro (unlike the agent).
+      # The webui init (docker_init.bash) chowns /home/hermeswebui under `set -e`
+      # and dies on EROFS from any read-only bind mount (upstream #2237/#2470 —
+      # it only prunes the hermes-agent path from the chown walk). Host files are
+      # already UID 1003 = WANTED_UID, so the chown is a harmless no-op on rw.
+      # Claude Code dispatch skill (auto-loaded; webui runs the in-process agent that dispatches CC).
+      - ./tools/skills/claude-code:/home/hermeswebui/.hermes/skills/claude-code
+      # runlog-export plugin — webui runs the in-process agent that owns UI chat
+      # sessions, so it must load the plugin too (idempotent: writes are keyed by
+      # session id, double-fire just rewrites the same file).
+      - ./tools/plugins/runlog-export:/home/hermeswebui/.hermes/plugins/runlog-export
+      # Hands' working medium (see hermes-agent above) — NOT the brain notebook.
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     restart: unless-stopped
     networks:
       - hermes-net

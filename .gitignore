@@ -14,3 +14,7 @@
 
 # Router config holds real provider keys — local only.
 /router/config.yaml
+
+# Python bytecode — the webui writes __pycache__ into bind-mounted plugins (rw).
+__pycache__/
+*.pyc
