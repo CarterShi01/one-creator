@@ -56,8 +56,9 @@ services:
       # SOUL routes coding→that skill. clarify is a native core tool (on-demand).
       # runlog-export plugin: writes the transcript md into memories/runlogs
       # (= ./hermes-home/memories/runlogs → git-backed). Opt-in via plugins.enabled.
-      # Source lives natively at ./hermes-home/plugins/runlog-export (not git-
-      # tracked by design) → loaded via the ./hermes-home bind; no separate mount.
+      # Source lives natively at ./hermes-home/plugins/runlog-export (version-
+      # controlled by hermes-home's own git) → loaded via the ./hermes-home bind;
+      # no separate mount.
       # The agent's shell/cron working dir (terminal.cwd: /workspace). This is the
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
       # project, so the notebook autocommit can never sweep it into brain memory.
