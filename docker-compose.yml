@@ -62,6 +62,16 @@ services:
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
       # project, so the notebook autocommit can never sweep it into brain memory.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      # one-creator 自身的 glue 源码,供 webui 大脑/CC 开发(挂在顶层 /one-creator,
+      # 不嵌套进 /workspace,避免在宿主 oc-hands-workspace 里造挂载点空目录)。
+      # 只挂安全部分;★绝不挂 external/router(真实 key)、hermes-home(PAT+已另挂)、
+      # vendor、.env、docker-compose.yml(防 agent 改自己正在跑的栈)。
+      - ./docker:/one-creator/docker
+      - ./scripts:/one-creator/scripts
+      - ./docs:/one-creator/docs
+      # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)
+      - ./README.md:/one-creator/README.md
+      - ./CLAUDE.md:/one-creator/CLAUDE.md
     restart: unless-stopped
     depends_on:
       - cli-proxy-api
@@ -108,6 +118,13 @@ services:
       # ./hermes-home/plugins/runlog-export via the ./hermes-home bind — no mount.
       # Hands' working medium (see hermes-agent above) — NOT the brain notebook.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
+      # one-creator glue 源码(同 agent 服务;CC + 进程内大脑在此容器执行)。
+      # 只挂安全部分,排除 external/router / hermes-home / vendor / .env / docker-compose.yml。
+      - ./docker:/one-creator/docker
+      - ./scripts:/one-creator/scripts
+      - ./docs:/one-creator/docs
+      - ./README.md:/one-creator/README.md
+      - ./CLAUDE.md:/one-creator/CLAUDE.md
     restart: unless-stopped
     networks:
       - hermes-net
