@@ -57,10 +57,10 @@ docker compose down && docker volume rm one-creator_hermes-agent-src && ./script
    只读挂载 agent 源码(`hermes-agent-src`)**,没有 `HERMES_API_URL`。三服务的「互通」是共享卷/网络。
 2. **没有 `/v1/runs/{id}/approval` HTTP 审批端点**:HITL 不靠它。本仓库的"方案选项卡"用 Hermes
    原生 `clarify` 工具(见下「HITL」)。
-3. **CLIProxyAPI 自走 OAuth**:`--claude-login` 把订阅凭证存进 `router/auths/`,**不 shell `claude`、
+3. **CLIProxyAPI 自走 OAuth**:`--claude-login` 把订阅凭证存进 `external/router/auths/`,**不 shell `claude`、
    不挂 `~/.claude`**。镜像在 Docker Hub `eceasy/cli-proxy-api`(非 ghcr)。
 4. **env 消毒**:大脑(`hermes-home/.env`)**绝不带** `ANTHROPIC_API_KEY/BASE_URL` 等会绕过 router 的键;
-   所有 provider 凭证只在 router(`router/config.yaml`,gitignore)。
+   所有 provider 凭证只在 router(`external/router/config.yaml`,gitignore)。
 5. **大脑记忆 = `hermes-home/memories/{MEMORY.md,USER.md}`**;`hermes-home` 是 Hermes 的原生 home,
    直接挂宿主目录并就地 git 备份(无 notebook 抽象)。
 
@@ -77,8 +77,8 @@ cd one-creator
 cp hermes-home/.env.example hermes-home/.env
 
 # 2) router 配置(含真实 provider key;config.yaml 已 gitignore)
-cp router/config.example.yaml router/config.yaml
-#    编辑 router/config.yaml,把 REPLACE_WITH_*_API_KEY 换成真实 key:
+cp external/router/config.example.yaml external/router/config.yaml
+#    编辑 external/router/config.yaml,把 REPLACE_WITH_*_API_KEY 换成真实 key:
 #    - brain-model 默认走 Anthropic 计量 key(claude-sonnet-4-6)—— 大脑要可靠调工具,用强通用模型
 #    - 腾讯 LKEAP(tc-code)、OpenAI(gpt-4o)、订阅(claude-sub)为备用通道,可选填
 
@@ -119,7 +119,7 @@ journalctl -u oc-notebook-autocommit -f        # 看 committed / pushed 日志
 docker compose exec cli-proxy-api /CLIProxyAPI/CLIProxyAPI --no-browser --claude-login
 curl -s -H "Authorization: Bearer local-router-key" http://127.0.0.1:8317/v1/models   # 核对模型名
 ```
-要让大脑改用订阅,把 `router/config.yaml` 里 `brain-model` 的 alias 从 `claude-api-key` 挪到订阅档
+要让大脑改用订阅,把 `external/router/config.yaml` 里 `brain-model` 的 alias 从 `claude-api-key` 挪到订阅档
 (`oauth-model-alias.claude`),再 `docker compose restart cli-proxy-api`。
 
 ---
@@ -218,10 +218,11 @@ CC 的 `canUseTool` 逐项权限冒泡、`--resume` 续接(state registry)、Ope
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
   docker-compose.yml         # 三服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api(钉 digest)
-  router/
-    config.example.yaml      # 入库模板(无密钥);cp 成 config.yaml 填真实 key
-    config.yaml              # brain-model→Anthropic · 备用 tc-code/gpt-4o/claude-sub(gitignore)
-    auths/  logs/            # OAuth 凭证 / 日志(gitignore)
+  external/                  # 第三方·预构建服务(只配置、不 build);host 侧 config/状态
+    router/                  # CLIProxyAPI 推理网关(eceasy/cli-proxy-api,钉 digest)
+      config.example.yaml    # 入库模板(无密钥);cp 成 config.yaml 填真实 key
+      config.yaml            # brain-model→Anthropic · 备用 tc-code/gpt-4o/claude-sub(gitignore)
+      auths/  logs/          # OAuth 凭证 / 日志(gitignore)
   hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny)
     config.yaml              # model→router · approvals.mode · terminal.cwd=/workspace(版本控制)
     SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)
