@@ -1,8 +1,8 @@
 # Upstream open-source checkouts — pinned by commit in README, re-cloned not vendored.
 /vendor/
 
-# notebook/ is its OWN git repo (source of truth, auto-committed separately).
-/notebook/
+# hermes-home/ is Hermes' real home + its OWN git repo (auto-committed → one-creator-notebook).
+/hermes-home/
 
 # Secrets / runtime state — never commit.
 /.env

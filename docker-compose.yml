@@ -11,11 +11,12 @@
 #   - cli-proxy-api added as the inference router; the agent's model points at it
 #
 # GROUND-TRUTH NOTES (verified against upstream, NOT the design doc):
-#   - hermes-webui runs the agent IN-PROCESS and shares the `hermes-home`
-#     volume + reads agent source from `hermes-agent-src`. It does NOT talk to
-#     the agent over HTTP. There is no HERMES_API_URL.
-#   - Hermes memory lives at $HERMES_HOME/memories/{MEMORY.md,USER.md}. We
-#     bind-mount ./notebook there so memory IS the git notebook (source of truth).
+#   - hermes-webui runs the agent IN-PROCESS and shares Hermes' home
+#     (host bind ./hermes-home) + reads agent source from `hermes-agent-src`.
+#     It does NOT talk to the agent over HTTP. There is no HERMES_API_URL.
+#   - Hermes home is a host dir ./hermes-home (native layout, no notebook
+#     abstraction); the whole home is git-backed (memories/skills/cron) to the
+#     one-creator-notebook remote, with secrets/DB/caches gitignored.
 #   - The Hermes OpenAI-compatible API server (8642) is OFF for P0 (not exposed).
 #   - approvals.mode lives in config.yaml (brain/hermes.config.yaml), not an HTTP API.
 #
@@ -31,31 +32,30 @@ services:
     command: gateway run
     environment:
       - HERMES_HOME=/home/hermes/.hermes
-      # Align in-container UID/GID with the host user that owns ./notebook
+      # Align in-container UID/GID with the host user that owns ./hermes-home
       # and ./brain so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
-      # Claude Code (first hand) reads its subscription creds from here (on the
-      # persisted hermes-home volume; shared with webui → one login serves both).
+      # Claude Code (first hand) reads its subscription creds from here (under the
+      # host ./hermes-home dir; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
     volumes:
-      # Non-secret, non-memory state (sessions, skills, cron, auth.json, logs).
-      - hermes-home:/home/hermes/.hermes
+      # ★ Hermes 的真实 home,直接挂宿主目录(原生布局)。整个 home 用 git 备份
+      #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
+      #   去掉了 notebook 抽象:memories 现在原生落在 ./hermes-home/memories。
+      - ./hermes-home:/home/hermes/.hermes
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
-      # ★ Our config + secrets, file-as-king (override the volume's seeded copies).
+      # 我们声明的 config / secret / identity(覆盖 home 里 seed 的;在 hermes-home git 里被忽略)。
       - ./brain/hermes.config.yaml:/home/hermes/.hermes/config.yaml
       - ./brain/.env:/home/hermes/.hermes/.env
-      # 大脑身份(slot #1):编排者 + 路由"编码任务→claude-code skill"(不全局碰 clarify)。
       - ./brain/SOUL.md:/home/hermes/.hermes/SOUL.md
-      # ★ source of truth: Hermes memory (MEMORY.md/USER.md) IS the git notebook.
-      - ./notebook:/home/hermes/.hermes/memories
       # NOTE: no custom claude-code skill — we use the bundled one (skills/
       # autonomous-ai-agents/claude-code, v2.2.0) shipped in the agent image.
       # CC mechanics (--allowedTools/--max-turns/modes) are validated upstream;
       # SOUL routes coding→that skill. clarify is a native core tool (on-demand).
-      # runlog-export plugin: on session finalize, write the transcript md into
-      # memories/runlogs (= notebook/runlogs). Opt-in via plugins.enabled in config.
+      # runlog-export plugin: writes the transcript md into memories/runlogs
+      # (= ./hermes-home/memories/runlogs → git-backed). Opt-in via plugins.enabled.
       - ./tools/plugins/runlog-export:/home/hermes/.hermes/plugins/runlog-export:ro
       # The agent's shell/cron working dir (terminal.cwd: /workspace). This is the
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
@@ -90,16 +90,14 @@ services:
       # Same volume-backed CC config dir as the agent (hermes-home shared) → one login serves both.
       - CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
     volumes:
-      # Same hermes-home as the agent — shared config, sessions, state.
-      - hermes-home:/home/hermeswebui/.hermes
+      # Same host home dir as the agent — shared memory/sessions/state/CC-login.
+      - ./hermes-home:/home/hermeswebui/.hermes
       # Agent source (read-only) — WebUI installs the agent's Python deps from it.
       - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
-      # ★ Mirror the config/secret/memory mounts so the in-process agent here
-      #   reads the same config and writes memory into the same git notebook.
+      # 同样挂我们声明的 config/secret/identity(home git 里忽略)。
       - ./brain/hermes.config.yaml:/home/hermeswebui/.hermes/config.yaml
       - ./brain/.env:/home/hermeswebui/.hermes/.env
       - ./brain/SOUL.md:/home/hermeswebui/.hermes/SOUL.md
-      - ./notebook:/home/hermeswebui/.hermes/memories
       # NOTE: webui mounts below are intentionally NOT :ro (unlike the agent).
       # The webui init (docker_init.bash) chowns /home/hermeswebui under `set -e`
       # and dies on EROFS from any read-only bind mount (upstream #2237/#2470 —
@@ -140,8 +138,8 @@ networks:
     driver: bridge
 
 volumes:
-  # NOTE: after `docker pull`/rebuild of the agent, the hermes-agent-src volume
-  # is NOT auto-refreshed. To pick up a new agent build:
+  # hermes-home is now a host bind mount (./hermes-home), not a named volume.
+  # NOTE: after rebuilding the agent, the hermes-agent-src volume is NOT
+  # auto-refreshed. To pick up a new agent build:
   #   docker compose down && docker volume rm one-creator_hermes-agent-src && docker compose up -d --build
-  hermes-home:
   hermes-agent-src:

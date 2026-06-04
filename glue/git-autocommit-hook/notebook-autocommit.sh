@@ -14,7 +14,8 @@
 #   INTERVAL=5 NOTEBOOK_DIR=./notebook ./glue/git-autocommit-hook/notebook-autocommit.sh
 set -euo pipefail
 
-NOTEBOOK_DIR="${NOTEBOOK_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../notebook" && pwd)}"
+# 默认盯 Hermes 的真实 home(./hermes-home);去掉 notebook 抽象后,直接备份 home。
+NOTEBOOK_DIR="${NOTEBOOK_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hermes-home" && pwd)}"
 INTERVAL="${INTERVAL:-10}"   # 轮询/防抖秒数
 
 cd "$NOTEBOOK_DIR"
