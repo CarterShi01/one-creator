@@ -62,7 +62,7 @@ docker compose down && docker volume rm one-creator_hermes-agent-src && ./script
 4. **env 消毒**:大脑(`hermes-home/.env`)**绝不带** `ANTHROPIC_API_KEY/BASE_URL` 等会绕过 router 的键;
    所有 provider 凭证只在 router(`external/router/config.yaml`,gitignore)。
 5. **大脑记忆 = `hermes-home/memories/{MEMORY.md,USER.md}`**;`hermes-home` 是 Hermes 的原生 home,
-   直接挂宿主目录并就地 git 备份(无 notebook 抽象)。
+   直接挂宿主目录并就地 git 备份。
 
 ---
 
@@ -204,7 +204,7 @@ sudo docker compose exec -u root hermes-webui chown -R 1003:1003 /home/hermesweb
 sudo docker compose exec -u root hermes-webui chmod 600 /home/hermeswebui/.hermes/claude-code/.credentials.json
 
 # 验证(-u 1003 非 root;用 --allowedTools):
-sudo docker compose exec -u 1003 hermes-webui bash -c 'cd /workspace/demo && claude -p "只回答:add() 是加还是减?别改文件" --allowedTools "Read" --output-format text'
+sudo docker compose exec -u 1003 hermes-webui bash -c 'cd /workspace/<某项目> && claude -p "只回答:add() 是加还是减?别改文件" --allowedTools "Read" --output-format text'
 ```
 凭证落在 `hermes-home/claude-code`(git 忽略),重启不丢、agent 共享;token 到期 CC 自动续。
 
@@ -214,9 +214,6 @@ sudo docker compose exec -u 1003 hermes-webui bash -c 'cd /workspace/demo && cla
 完全靠 Hermes 原生 `clarify` 工具(核心工具默认启用;webui 原生渲染选项卡 `showClarifyCard`,最多 4 项 +
 "Other")——**不自研 skill、不改 SOUL、不打补丁**;`clarify` 工具描述本身就管这事。
 大脑现在是 **Claude Sonnet**(换脑后已验证能主动调 memory/clarify);明确说"几种做法让我点选"或遇到真分叉时弹卡。
-
-### 未做(后续)
-CC 的 `canUseTool` 逐项权限冒泡、`--resume` 续接(state registry)、OpenHands/CrewAI、SilverBullet/CopilotKit。
 
 ---
 
