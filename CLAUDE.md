@@ -2,7 +2,7 @@
 
 One-creator 是一人公司的 AI 操作系统:自己不造轮子、不具体执行,只在协议三角
 (AG-UI/MCP/A2A)上做一层薄 glue,把 Hermes(大脑)+ hermes-webui(看板)+
-开源的手 + notebook(git 记忆)缝起来。设计全文见 docs/AAAAA_FOUNDING_ARCHITECTURE.md。
+开源的手(Claude Code 等)+ 大脑记忆(`hermes-home`,git 备份到 one-creator-notebook)缝起来。
 
 ## 使命
 做一个让自己能力持续放大、且永不被任何具体技术锁死的工具。
@@ -14,13 +14,14 @@ One-creator 是一人公司的 AI 操作系统:自己不造轮子、不具体执
 
 ## 六条原则(越上层越根本)
 
-0. **积累为王**(目标)— 值得记的就落进 notebook(决策、约定、踩过的坑、用户偏好),
-   让系统随用随强;琐碎/一次性的别硬记,免得噪音淹掉复利。价值来自**有选择的**积累,
-   不是单次执行好不好看。
+0. **积累为王**(目标)— 值得记的就落进大脑记忆(`hermes-home/memories`,git 备份;决策、约定、
+   踩过的坑、用户偏好),让系统随用随强;琐碎/一次性的别硬记,免得噪音淹掉复利。价值来自**有选择的**
+   积累,不是单次执行好不好看。
 
-1. **文件为王**(数据)— source of truth 是 notebook/ 的 markdown+git,不是任何工具的库。
-   notebook 是大脑和所有手**共享的、基于文件的存储**:谁都能读写、谁都不拥有它;任一工具死了
-   文件还在,任何能读文件的未来平台都能接手你积累的资产。DB/索引是可重建 cache,不是真相。
+1. **文件为王**(数据)— source of truth 是 markdown+git,不是工具的库:大脑记忆落
+   `hermes-home/memories`(git 备份),每个项目的上下文/决策落它**自己的 repo**。工具死了文件还在,
+   能读文件的未来平台就能接手。(已知例外:Hermes 把会话压在 `state.db` 里——可移植的是 memories +
+   runlog 抽出的对话,这是工具现实下能拿到的子集。)
 
 2. **local-data-first**(数据)— 数据/记忆/资产在你自己盘上;闭源云(扣子等)只当手,
    绝不放数据/编排。
@@ -38,12 +39,12 @@ One-creator 是一人公司的 AI 操作系统:自己不造轮子、不具体执
 
 ## 记忆分层(大脑当索引,不是仓库)
 
-不是所有手的决策/记忆都塞进大脑。大脑记忆(MEMORY.md / USER.md)是**有界、精选**的快照
-(Hermes 每轮注入系统提示、有字数上限),只放:跨项目长期有效的高层事实、用户画像、全局约定,
-以及**指针**——指向详情在哪。详情各归其位、全进同一个 git:
-- project 级关键决策 → notebook/<project>/…/decisions/*.md
-- 每只手的原生记忆   → 它自己的子目录(如 .cc-memory),重定位进 notebook,不强行合并
-- 运行细节           → runlogs/
+不是所有手的决策/记忆都塞进大脑。大脑记忆(`hermes-home/memories` 的 MEMORY.md / USER.md)是
+**有界、精选**的快照(Hermes 每轮注入系统提示、有字数上限),只放:跨项目长期有效的高层事实、
+用户画像、全局约定,以及**指针**——指向详情在哪。详情各归其位:
+- project 级关键决策 → 该项目**自己的 repo**(随代码走,不进大脑)
+- 每只手的原生记忆   → 各自项目内的位置;大脑不强行合并
+- 对话/运行细节       → `hermes-home/memories/runlogs/`(runlog-export 自动抽取 + 自动 git)
 
 只有"会改变未来跨任务决策"的高价值结论才**上浮**进大脑(例:某只手在某条件下不可靠、
 某约定全局适用、用户的硬偏好);其余留在原文件,大脑用指针引用。**联邦记忆,引用而不吞并。**
@@ -65,7 +66,7 @@ One-creator 是一人公司的 AI 操作系统:自己不造轮子、不具体执
 | | 全局/共享(跟你走) | 每项目/隔离 |
 |---|---|---|
 | 内容 | 用户画像、偏好、跨项目约定/教训、可复用 skill/tool/config | 项目上下文、代码、决策、会话、进度 |
-| 放哪 | `notebook/`(USER.md/MEMORY.md/`_cross/`)+ **one-creator repo**(声明的 skill/tool/config) | `notebook/<project>/`(决策)+ `oc-hands-workspace/<project>/`(代码,含 repo 内 AGENTS.md 上下文)+ 各自 session |
+| 放哪 | `hermes-home/memories`(USER.md/MEMORY.md/runlogs)+ **one-creator repo**(声明的 skill/tool/config) | `oc-hands-workspace/<project>/`(代码 + 决策 + repo 内 AGENTS.md 上下文)+ 各自 session |
 
 **反模式:** ① 每项目一个实例/profile;② 以为 profile 能隔离文件系统;③ 把项目细节灌进全局 MEMORY(跨项目污染——头号反模式)。
 
