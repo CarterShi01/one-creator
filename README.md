@@ -82,7 +82,7 @@ cp external/router/config.example.yaml external/router/config.yaml
 #    - brain-model 默认走 Anthropic 计量 key(claude-sonnet-4-6)—— 大脑要可靠调工具,用强通用模型
 #    - 腾讯 LKEAP(tc-code)、OpenAI(gpt-4o)、订阅(claude-sub)为备用通道,可选填
 
-# 3) 对齐宿主 UID/GID(让写回 ./hermes-home / ./brain 的文件归你)
+# 3) 对齐宿主 UID/GID(让写回 ./hermes-home 的文件归你)
 export UID=$(id -u) GID=$(id -g)
 
 # 4) build + 起三服务(两层 build:vendor 基镜像 + CC overlay)

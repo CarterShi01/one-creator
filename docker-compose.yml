@@ -33,7 +33,7 @@ services:
     environment:
       - HERMES_HOME=/home/hermes/.hermes
       # Align in-container UID/GID with the host user that owns ./hermes-home
-      # and ./brain so files written back stay host-editable. `id -u`/`id -g`.
+      # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
       # Claude Code (first hand) reads its subscription creds from here (under the
