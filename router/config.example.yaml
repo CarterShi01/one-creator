@@ -1,11 +1,11 @@
 # One-Creator — 推理 router (CLIProxyAPI) 配置模板
 # cp 到 router/config.yaml(已 gitignore,放真实 key);本文件不含密钥,可入库。
-# Schema 已对照 router-for-me/CLIProxyAPI v7.1.39 的 config.example.yaml 核实。
+# Schema 已对照 router-for-me/CLIProxyAPI v7.1.39 核实。
 #
-# 双通道(文档 §8):
-#   订阅档(省钱)  = Claude Max/Opus,经 --claude-login,凭证存 ./router/auths,不写本文件。
-#   计量通道       = 下面 openai-compatibility / claude-api-key,key 直接填这里。
-# 所有 provider 凭证都在 router;大脑(brain/.env)保持干净(env 消毒,绝不带绕过键)。
+# brain-model = 大脑用的模型,当前指向 Anthropic 计量 key(claude-sonnet-4-6)——
+# 大脑要可靠地调 memory/clarify/派发,需强通用模型(tc-code 当"手"OK、当"脑"偏弱)。
+# 其余作备用:tc-code(腾讯)、gpt-4o(OpenAI)、claude-sub(订阅 OAuth,--claude-login 后)。
+# 所有 provider 凭证都在 router;大脑(brain/.env)保持干净(env 消毒)。
 
 host: "0.0.0.0"          # 容器内监听;对外只在 compose 映射到 127.0.0.1
 port: 8317
@@ -21,26 +21,22 @@ routing:
   strategy: "fill-first"
   session-affinity: false
 
-# 订阅档(Claude OAuth)→ 统一别名 brain-model。--claude-login 后才会有 claude 模型;
-# 登录后用 /v1/models 核对真实 id,不符就改 name。
+# 订阅档(Claude OAuth)→ 暴露为 claude-sub(--claude-login 后才有);不占用 brain-model。
 oauth-model-alias:
   claude:
     - name: "claude-opus-4-6"
-      alias: "brain-model"
+      alias: "claude-sub"
 
-# 计量 OpenAI 兼容通道。
+# 计量 OpenAI 兼容通道(备用)。
 openai-compatibility:
-  # 腾讯 LKEAP —— 当前 brain-model 的活跃后端(先用 tencent 调通)。
-  # base-url / model 取自 chat-graph 实测可用值(LKEAP Auto 智能路由)。
-  - name: "tencent-lkeap"
+  - name: "tencent-lkeap"          # 腾讯 LKEAP,暴露为 tc-code(备用)
     base-url: "https://api.lkeap.cloud.tencent.com/plan/v3"
     api-key-entries:
       - api-key: "REPLACE_WITH_TENCENT_LKEAP_API_KEY"
     models:
       - name: "tc-code-latest"
-        alias: "brain-model"
-  # OpenAI —— 备用通道,暴露 gpt-4o(未并入 brain-model 池;要用就把 alias 改 brain-model)。
-  - name: "openai"
+        alias: "tc-code"
+  - name: "openai"                 # OpenAI,暴露 gpt-4o(备用)
     base-url: "https://api.openai.com/v1"
     api-key-entries:
       - api-key: "REPLACE_WITH_OPENAI_API_KEY"
@@ -48,6 +44,9 @@ openai-compatibility:
       - name: "gpt-4o"
         alias: "gpt-4o"
 
-# 计量 Anthropic —— 备用通道(官方 API key,无需 base-url),暴露其原生模型名。
+# ★ 计量 Anthropic —— 大脑的活跃后端:claude-sonnet-4-6 → brain-model(想最强改 claude-opus-4-8)。
 claude-api-key:
   - api-key: "REPLACE_WITH_ANTHROPIC_API_KEY"
+    models:
+      - name: "claude-sonnet-4-6"
+        alias: "brain-model"
