@@ -87,28 +87,36 @@ export UID=$(id -u) GID=$(id -g)
 
 # 4) build + 起三服务(两层 build:vendor 基镜像 + CC overlay)
 ./scripts/up.sh        # 取代裸 `docker compose up -d --build`
-
-# 5) 启动记忆自动提交(临时;持久化见下方 systemd)
-./scripts/notebook-autocommit.sh &
 ```
+
+记忆备份不在这里启动 —— 它是 **Hermes 原生 cron**,首启后在 webui 里建一次(见下「记忆备份」)。
 
 看板:打开 http://127.0.0.1:8787
 
-### 记忆自动提交的持久化(systemd,推荐)
+### 记忆备份:Hermes 原生 cron(无自写 daemon)
 
-`nohup &` 重启就没了。VPS 不稳 → 用 systemd 让它开机自启、崩溃自重启,并自动 push 到 GitHub(SSH,免凭证):
+备份不靠宿主脚本/systemd,而是 **Hermes 原生 cron 的 no_agent 模式**:一个脚本按时跑、零 LLM、零 token。
+脚本 `hermes-home/scripts/backup.sh`(有改动就 commit + push,正常静默)和任务定义 `hermes-home/cron/jobs.json`
+都随 notebook 版本化 → **换机器恢复 hermes-home,cron 任务自动回来**。
 
-```bash
-sudo cp deploy/systemd/oc-notebook-autocommit.service /etc/systemd/system/
-sudo systemctl daemon-reload
-pkill -f notebook-autocommit.sh 2>/dev/null   # 停掉手动实例,避免双跑
-sudo systemctl enable --now oc-notebook-autocommit.service
-journalctl -u oc-notebook-autocommit -f        # 看 committed / pushed 日志
-```
+**一次性设置:**
 
-`hermes-home` 远程 = `git@github.com:CarterShi01/one-creator-notebook.git`(private)。钩子盯 `./hermes-home`,
-每次提交后 best-effort `git push`。`hermes-home/.gitignore` **默认 deny**:只跟踪 `memories/`(含对话
-`runlogs/`)、`cron/`;密钥/DB/缓存/挂载的 config 一律不进 git。
+1. **限权推送凭证**(不用你的主 SSH key):建一个 fine-grained PAT,Repository 只选 `one-creator-notebook`、
+   **Contents: Read and write**;给该库开 **append-only**(禁 force-push/删除)。把 home 的 remote 切成它:
+   ```bash
+   git -C hermes-home remote set-url origin \
+     https://x-access-token:<PAT>@github.com/CarterShi01/one-creator-notebook.git
+   ```
+   (PAT 落在 `hermes-home/.git/config`,`.git` 不进备份;容器内 cron 推送要用。泄露了吊销重发即可。)
+2. **建 cron**:在 webui 跟大脑说一句即可 ——
+   > 建一个 no_agent 定时任务 `hermes-home-backup`:每分钟运行,script 参数填 `backup.sh`,deliver 用 local,不用 LLM。
+
+   大脑会调 `cronjob(action=create, schedule="* * * * *", script="backup.sh", no_agent=True, deliver="local")`。
+   ⚠️ script 只填文件名 `backup.sh` ——Hermes 自动在 `$HERMES_HOME/scripts/` 下找,带 `scripts/` 前缀会变成
+   `scripts/scripts/backup.sh` 报 Script not found。
+
+`hermes-home/.gitignore` **默认 deny**:只跟踪 `memories/`(含对话 `runlogs/`)、`cron/`、`plugins/`、`scripts/`、
+`config.yaml`/`SOUL.md`;密钥(`.env`)/DB/缓存一律不进 git。
 
 ### (可选)接订阅档省钱:`--claude-login`
 
@@ -131,11 +139,11 @@ curl -s -H "Authorization: Bearer local-router-key" http://127.0.0.1:8317/v1/mod
 2. **记忆落地 + 备份**:发"记住:<某事>"。大脑会主动调 memory 工具写入。宿主查:
    ```bash
    cat hermes-home/memories/USER.md             # 应出现刚记的条目
-   git -C hermes-home log --oneline             # 应看到 autocommit 提交并已 push
+   git -C hermes-home log --oneline             # 应看到 `backup:` 提交(Hermes cron)并已 push
    ```
 3. **对话备份**:`ls hermes-home/memories/runlogs/` 出现对话 transcript(runlog-export 自动抽取)。
 
-跑通链条:**webui chat → 大脑推理(经 router → Anthropic)→ 写 memory / 落 runlog → hermes-home 自动 git 提交+推送。**
+跑通链条:**webui chat → 大脑推理(经 router → Anthropic)→ 写 memory / 落 runlog → Hermes cron(backup.sh)git 提交+推送。**
 
 ---
 
@@ -228,11 +236,12 @@ one-creator/
     SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)
     .env / .env.example      # env 消毒:.env gitignore · .env.example 版本控制
     plugins/runlog-export/   # 对话 transcript → memories/runlogs
-    memories/  cron/         # 大脑记忆 + 定时(版本控制)
+    scripts/backup.sh        # Hermes no_agent cron 调用:commit + push(版本控制)
+    memories/  cron/         # 大脑记忆 + 定时任务(版本控制)
   docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
-  deploy/                    # nginx 站点 / systemd 单元
+  deploy/nginx/              # nginx 站点配置
   docs/hermes-claude-code-pitfalls.md
-  scripts/                   # up.sh(两层 build)· notebook-autocommit.sh(记忆自动提交+推送)
+  scripts/                   # up.sh(两层 build)
   vendor/                    # 上游 fork 源码(gitignore,按上面 commit 检出)
 ```
 
