@@ -18,7 +18,7 @@
 #     abstraction); the whole home is git-backed (memories/skills/cron) to the
 #     one-creator-notebook remote, with secrets/DB/caches gitignored.
 #   - The Hermes OpenAI-compatible API server (8642) is OFF for P0 (not exposed).
-#   - approvals.mode lives in config.yaml (brain/hermes.config.yaml), not an HTTP API.
+#   - approvals.mode lives in config.yaml (hermes-home/config.yaml), not an HTTP API.
 #
 # Versions / pins are recorded in README.md.
 
@@ -46,10 +46,9 @@ services:
       - ./hermes-home:/home/hermes/.hermes
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
-      # 我们声明的 config / secret / identity(覆盖 home 里 seed 的;在 hermes-home git 里被忽略)。
-      - ./brain/hermes.config.yaml:/home/hermes/.hermes/config.yaml
-      - ./brain/.env:/home/hermes/.hermes/.env
-      - ./brain/SOUL.md:/home/hermes/.hermes/SOUL.md
+      # config / identity / env 现在原生住在 hermes-home(config.yaml / SOUL.md / .env),
+      # 随上面的 ./hermes-home bind 加载 — 不再需要单独挂载。config.yaml+SOUL.md 由
+      # hermes-home git 版本控制;.env(密钥)被 hermes-home/.gitignore 排除。
       # NOTE: no custom claude-code skill — we use the bundled one (skills/
       # autonomous-ai-agents/claude-code, v2.2.0) shipped in the agent image.
       # CC mechanics (--allowedTools/--max-turns/modes) are validated upstream;
@@ -96,10 +95,7 @@ services:
       - ./hermes-home:/home/hermeswebui/.hermes
       # Agent source (read-only) — WebUI installs the agent's Python deps from it.
       - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
-      # 同样挂我们声明的 config/secret/identity(home git 里忽略)。
-      - ./brain/hermes.config.yaml:/home/hermeswebui/.hermes/config.yaml
-      - ./brain/.env:/home/hermeswebui/.hermes/.env
-      - ./brain/SOUL.md:/home/hermeswebui/.hermes/SOUL.md
+      # config/identity/env 原生住在 hermes-home,随上面的 ./hermes-home bind 加载 — 无需单独挂载。
       # NOTE: webui mounts below are intentionally NOT :ro (unlike the agent).
       # The webui init (docker_init.bash) chowns /home/hermeswebui under `set -e`
       # and dies on EROFS from any read-only bind mount (upstream #2237/#2470 —

@@ -59,7 +59,7 @@ docker compose down && docker volume rm one-creator_hermes-agent-src && ./script
    原生 `clarify` 工具(见下「HITL」)。
 3. **CLIProxyAPI 自走 OAuth**:`--claude-login` 把订阅凭证存进 `router/auths/`,**不 shell `claude`、
    不挂 `~/.claude`**。镜像在 Docker Hub `eceasy/cli-proxy-api`(非 ghcr)。
-4. **env 消毒**:大脑(`brain/.env`)**绝不带** `ANTHROPIC_API_KEY/BASE_URL` 等会绕过 router 的键;
+4. **env 消毒**:大脑(`hermes-home/.env`)**绝不带** `ANTHROPIC_API_KEY/BASE_URL` 等会绕过 router 的键;
    所有 provider 凭证只在 router(`router/config.yaml`,gitignore)。
 5. **大脑记忆 = `hermes-home/memories/{MEMORY.md,USER.md}`**;`hermes-home` 是 Hermes 的原生 home,
    直接挂宿主目录并就地 git 备份(无 notebook 抽象)。
@@ -74,7 +74,7 @@ docker compose down && docker volume rm one-creator_hermes-agent-src && ./script
 cd one-creator
 
 # 1) 大脑 .env(消毒纪律的落点;大脑侧无需真实 key,key 都在 router)
-cp brain/.env.example brain/.env
+cp hermes-home/.env.example hermes-home/.env
 
 # 2) router 配置(含真实 provider key;config.yaml 已 gitignore)
 cp router/config.example.yaml router/config.yaml
@@ -181,7 +181,7 @@ sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemc
 - **CC 装在两个镜像里**(agent + webui)——webui 跑进程内大脑,terminal 命令在 webui 容器执行(上游 #681)。
 - **CC 走你的 Claude 订阅**(凭证拷进容器、存 `CLAUDE_CONFIG_DIR`=`hermes-home/claude-code`,agent/webui 共享)——不经 router。
 - CC 只在 `/workspace`(= `oc-hands-workspace`,手的物料区)动手,**绝不碰大脑记忆(hermes-home)**。
-- **CC 机制全靠 bundled skill**(`--allowedTools`/`--max-turns`/模式/`--resume`);`brain/SOUL.md` 一条路由把编码任务导向它。
+- **CC 机制全靠 bundled skill**(`--allowedTools`/`--max-turns`/模式/`--resume`);`hermes-home/SOUL.md` 一条路由把编码任务导向它。
 - ⚠️ **别用 `--dangerously-skip-permissions`**:经 Hermes terminal 会被静默打死(exit -1)。用 `--allowedTools "Read,Edit,Bash"`(详见 `docs/hermes-claude-code-pitfalls.md`)。
 
 ### 一次性:让容器里的 CC 用上你的订阅(拷宿主凭证,**不要**在容器里 OAuth)
@@ -218,17 +218,17 @@ CC 的 `canUseTool` 逐项权限冒泡、`--resume` 续接(state registry)、Ope
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
   docker-compose.yml         # 三服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api(钉 digest)
-  brain/
-    hermes.config.yaml       # model→router(brain-model)· approvals.mode · terminal.cwd=/workspace
-    SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)
-    .env.example             # env 消毒纪律(cp 成 .env)
   router/
     config.example.yaml      # 入库模板(无密钥);cp 成 config.yaml 填真实 key
     config.yaml              # brain-model→Anthropic · 备用 tc-code/gpt-4o/claude-sub(gitignore)
     auths/  logs/            # OAuth 凭证 / 日志(gitignore)
-  hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny,只备 memories/cron)
+  hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny)
+    config.yaml              # model→router · approvals.mode · terminal.cwd=/workspace(版本控制)
+    SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)
+    .env / .env.example      # env 消毒:.env gitignore · .env.example 版本控制
+    plugins/runlog-export/   # 对话 transcript → memories/runlogs
+    memories/  cron/         # 大脑记忆 + 定时(版本控制)
   docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
-  tools/plugins/runlog-export/  # 对话 transcript → hermes-home/memories/runlogs
   deploy/                    # nginx 站点 / systemd 单元
   docs/hermes-claude-code-pitfalls.md
   scripts/                   # up.sh(两层 build)· notebook-autocommit.sh(记忆自动提交+推送)
