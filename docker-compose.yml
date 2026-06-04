@@ -76,6 +76,11 @@ services:
     container_name: oc-hermes-webui
     depends_on:
       - hermes-agent
+    # Share the gateway's PID namespace so webui's liveness check
+    # (os.kill(gateway_pid, 0)) works cross-container — otherwise the cron panel
+    # falsely shows "Gateway not running" even while hermes-agent ticks jobs fine
+    # (upstream #1879 — the documented `pid: service:` workaround).
+    pid: "service:hermes-agent"
     ports:
       - "127.0.0.1:8787:8787"
     environment:
