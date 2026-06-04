@@ -18,3 +18,7 @@
 # Python bytecode — the webui writes __pycache__ into bind-mounted plugins (rw).
 __pycache__/
 *.pyc
+
+# editor swap files
+*.swp
+*.swo

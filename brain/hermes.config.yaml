@@ -53,3 +53,12 @@ memory:
 plugins:
   enabled:
     - runlog-export
+
+# =============================================================================
+# 看板:多 profile 协作的任务队列
+# =============================================================================
+kanban:
+  dispatch_in_gateway: true
+  poll_interval: 60
+  failure_limit: 2
+  max_runtime_minutes: 30
