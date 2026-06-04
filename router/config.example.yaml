@@ -5,14 +5,14 @@
 # brain-model = 大脑用的模型,当前指向 Anthropic 计量 key(claude-sonnet-4-6)——
 # 大脑要可靠地调 memory/clarify/派发,需强通用模型(tc-code 当"手"OK、当"脑"偏弱)。
 # 其余作备用:tc-code(腾讯)、gpt-4o(OpenAI)、claude-sub(订阅 OAuth,--claude-login 后)。
-# 所有 provider 凭证都在 router;大脑(brain/.env)保持干净(env 消毒)。
+# 所有 provider 凭证都在 router;大脑(hermes-home/.env)保持干净(env 消毒)。
 
 host: "0.0.0.0"          # 容器内监听;对外只在 compose 映射到 127.0.0.1
 port: 8317
 auth-dir: "/root/.cli-proxy-api"   # = ./router/auths(OAuth 凭证持久化)
 debug: false
 
-# 客户端鉴权:大脑发来的 Bearer key,必须 == brain/hermes.config.yaml 的 model.api_key。
+# 客户端鉴权:大脑发来的 Bearer key,必须 == hermes-home/config.yaml 的 model.api_key。
 api-keys:
   - "local-router-key"
 
