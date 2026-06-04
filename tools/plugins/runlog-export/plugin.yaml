@@ -1,6 +1,0 @@
-name: runlog-export
-version: 0.1.0
-description: "On session finalize, render the conversation transcript to markdown under the git notebook's runlogs/ (memories/runlogs). Capture-only — no tools, no agent action. Raw conversation = the 'detail' layer per CLAUDE.md memory layering; MEMORY.md stays the curated index."
-author: one-creator (glue)
-hooks:
-  - on_session_end

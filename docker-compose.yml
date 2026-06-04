@@ -56,7 +56,8 @@ services:
       # SOUL routes coding→that skill. clarify is a native core tool (on-demand).
       # runlog-export plugin: writes the transcript md into memories/runlogs
       # (= ./hermes-home/memories/runlogs → git-backed). Opt-in via plugins.enabled.
-      - ./tools/plugins/runlog-export:/home/hermes/.hermes/plugins/runlog-export:ro
+      # Source lives natively at ./hermes-home/plugins/runlog-export (not git-
+      # tracked by design) → loaded via the ./hermes-home bind; no separate mount.
       # The agent's shell/cron working dir (terminal.cwd: /workspace). This is the
       # HANDS' working medium (code repos, temp files) — a sibling OUTSIDE the
       # project, so the notebook autocommit can never sweep it into brain memory.
@@ -106,8 +107,8 @@ services:
       # (no custom claude-code skill mount — bundled skill is used; see agent svc note)
       # runlog-export plugin — webui runs the in-process agent that owns UI chat
       # sessions, so it must load the plugin too (idempotent: writes are keyed by
-      # session id, double-fire just rewrites the same file).
-      - ./tools/plugins/runlog-export:/home/hermeswebui/.hermes/plugins/runlog-export
+      # session id, double-fire just rewrites the same file). Loaded natively from
+      # ./hermes-home/plugins/runlog-export via the ./hermes-home bind — no mount.
       # Hands' working medium (see hermes-agent above) — NOT the brain notebook.
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     restart: unless-stopped

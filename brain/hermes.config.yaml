@@ -46,9 +46,10 @@ memory:
 # =============================================================================
 # 插件:opt-in allow-list(只加进来的才加载)。
 # runlog-export = 每次对话 finalize 时把 transcript 导出成 markdown 落进
-# notebook/runlogs(记忆分层的"详情"层;MEMORY.md 仍是精选索引,本插件不碰)。
-# 源码在 ./tools/plugins/runlog-export,由 compose 挂进两个容器的 plugins 目录。
-# 拔除:删这三行 + compose 两条挂载即可,干净可逆。
+# hermes-home/memories/runlogs(记忆分层的"详情"层;MEMORY.md 仍是精选索引,本插件不碰)。
+# 源码原生放在 hermes-home/plugins/runlog-export($HERMES_HOME/plugins/,Hermes 原生加载位置;
+# 故意不进 git,被 hermes-home/.gitignore 排除)。无独立 compose 挂载,随 ./hermes-home bind 加载。
+# 拔除:删这三行 + rm -rf hermes-home/plugins/runlog-export 即可,干净可逆。
 # =============================================================================
 plugins:
   enabled:
