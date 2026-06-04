@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# One-Creator glue — notebook auto-commit
+# One-Creator — hermes-home 自动提交+推送
 #
-# 把 notebook/(source of truth)的每次变化自动提交到它自己的 git 仓库,
-# 实现「每次 run 后记忆/决策/runlog 版本化、可迁移」。
+# 把 ./hermes-home(Hermes 原生 home)的每次变化自动提交到它自己的 git 仓库
+# (远端 one-creator-notebook),实现记忆/对话版本化、可迁移、异地备份。
 #
-# 这是 §11 glue/ 里唯一自写的胶水之一。设计成零额外依赖:
-#   - 默认:轮询(polling)模式,只用 git,任何机器都能跑。
-#   - 若装了 inotify-tools(Linux)/ fswatch(macOS),自动用事件驱动更省电。
+# 自写的薄 glue,零额外依赖:
+#   - 默认:轮询(polling),只用 git,任何机器都能跑。
+#   - 装了 inotify-tools(Linux)/ fswatch(macOS)则自动用事件驱动更省电。
 #
-# 用法(在宿主机上,one-creator/ 根目录):
-#   ./glue/git-autocommit-hook/notebook-autocommit.sh           # 前台
-#   ./glue/git-autocommit-hook/notebook-autocommit.sh &         # 后台
-#   INTERVAL=5 NOTEBOOK_DIR=./notebook ./glue/git-autocommit-hook/notebook-autocommit.sh
+# 用法(宿主机,one-creator/ 根目录):
+#   ./scripts/notebook-autocommit.sh           # 前台
+#   ./scripts/notebook-autocommit.sh &         # 后台
+#   INTERVAL=5 NOTEBOOK_DIR=./hermes-home ./scripts/notebook-autocommit.sh
 set -euo pipefail
 
 # 默认盯 Hermes 的真实 home(./hermes-home);去掉 notebook 抽象后,直接备份 home。
-NOTEBOOK_DIR="${NOTEBOOK_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../hermes-home" && pwd)}"
+NOTEBOOK_DIR="${NOTEBOOK_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../hermes-home" && pwd)}"
 INTERVAL="${INTERVAL:-10}"   # 轮询/防抖秒数
 
 cd "$NOTEBOOK_DIR"

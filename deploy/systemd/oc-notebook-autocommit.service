@@ -1,5 +1,5 @@
-# One-Creator — notebook 自动提交+推送 持久化(systemd 系统单元)
-# 让 glue/git-autocommit-hook 开机自启、崩溃自重启,VPS 重启也不丢自动备份。
+# One-Creator — hermes-home 自动提交+推送 持久化(systemd 系统单元)
+# 让 scripts/notebook-autocommit.sh 开机自启、崩溃自重启,VPS 重启也不丢自动备份。
 #
 # 安装(sudo):
 #   sudo cp deploy/systemd/oc-notebook-autocommit.service /etc/systemd/system/
@@ -23,7 +23,7 @@ User=claude-user
 Environment=HOME=/home/claude-user
 Environment=INTERVAL=10
 WorkingDirectory=/home/claude-user/workspace/one-creator
-ExecStart=/home/claude-user/workspace/one-creator/glue/git-autocommit-hook/notebook-autocommit.sh
+ExecStart=/home/claude-user/workspace/one-creator/scripts/notebook-autocommit.sh
 Restart=always
 RestartSec=5
 

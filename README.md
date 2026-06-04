@@ -89,7 +89,7 @@ export UID=$(id -u) GID=$(id -g)
 ./scripts/up.sh        # 取代裸 `docker compose up -d --build`
 
 # 5) 启动记忆自动提交(临时;持久化见下方 systemd)
-./glue/git-autocommit-hook/notebook-autocommit.sh &
+./scripts/notebook-autocommit.sh &
 ```
 
 看板:打开 http://127.0.0.1:8787
@@ -229,10 +229,9 @@ one-creator/
   hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny,只备 memories/cron)
   docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
   tools/plugins/runlog-export/  # 对话 transcript → hermes-home/memories/runlogs
-  glue/git-autocommit-hook/notebook-autocommit.sh   # hermes-home 自动提交+推送
   deploy/                    # nginx 站点 / systemd 单元
   docs/hermes-claude-code-pitfalls.md
-  scripts/                   # up.sh(两层 build)· verify-runlog.sh
+  scripts/                   # up.sh(两层 build)· notebook-autocommit.sh(记忆自动提交+推送)
   vendor/                    # 上游 fork 源码(gitignore,按上面 commit 检出)
 ```
 
