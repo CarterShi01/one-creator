@@ -222,6 +222,21 @@ CC 的 `canUseTool` 逐项权限冒泡、`--resume` 续接(state registry)、Ope
 
 ## 目录
 
+**约定:形态进目录,角色进文档。** 顶层按「谁的 + 什么形态(怎么消费)」切,**不**按角色(脑/手/
+基础设施)切。原因:角色不物理聚拢 —— 一只「手」天然散在 *源码 + 调用它的 skill + 它干活的 workspace*
+三处,装不进一个文件夹;能聚拢的只有「形态」,所以它当目录轴。角色是心智模型,留在 `CLAUDE.md`,不进目录名。
+
+| 桶 | 形态 / 怎么消费 | 例 |
+|---|---|---|
+| `vendor/` | 第三方 · **源码**(我们 build) | hermes-agent(脑)、hermes-webui(看板) |
+| `external/` | 第三方 · **预构建服务**(只配置,不 build) | router(CLIProxyAPI) |
+| `hermes-home/` | **大脑运行时**(Hermes 原生 home) | config / SOUL / memories / skills / plugins / cron |
+| repo 根:`docker/` `deploy/` `scripts/` | **我们写的** 构建 / 部署 / 胶水 | Dockerfile、nginx、up.sh |
+| `oc-hands-workspace/` | **手的产物**(脑之外) | 各项目代码仓 |
+
+> 加新东西时只问一句:**「它是什么形态?」**(源码?预构建服务?大脑运行时?),不问「它是什么角色」。
+> 所以不会"来一个三方就建一个一级目录" —— 同形态进同一个桶。
+
 ```
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
