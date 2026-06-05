@@ -14,7 +14,7 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 | 组件 | 来源 | 钉法 | 值 |
 |---|---|---|---|
 | Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `c6501c0f492c73313648df23417e9297cf91f868` |
-| hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `4baa26bb5b79dab38134eb1695f7b3d3b1e87831` |
+| hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `f1211e1f0c3759375e907e70d01e077624981f78`（tag `v0.51.267`） |
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
 
 Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI 用钉 digest 的预构建镜像。
@@ -31,7 +31,7 @@ git -C vendor/hermes-agent checkout c6501c0f492c73313648df23417e9297cf91f868
 
 git clone git@github.com:CarterShi01/hermes-webui.git vendor/hermes-webui
 git -C vendor/hermes-webui remote add upstream https://github.com/nesquena/hermes-webui.git
-git -C vendor/hermes-webui checkout 4baa26bb5b79dab38134eb1695f7b3d3b1e87831
+git -C vendor/hermes-webui checkout f1211e1f0c3759375e907e70d01e077624981f78   # v0.51.267
 ```
 
 ---
