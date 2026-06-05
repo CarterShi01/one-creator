@@ -39,6 +39,13 @@ services:
       # Claude Code (first hand) reads its subscription creds from here (under the
       # host ./hermes-home dir; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
+      # OpenAI-兼容 API server(:8642)—— 开它只为暴露 /health,让 webui 跨容器探活,
+      # 根治 #1879 那条假 "Gateway not running"(webui 已带 #3281 远程探针)。
+      # /health 无鉴权;/v1 用 API_SERVER_KEY 保护。HOST=0.0.0.0 才能被 webui 容器够到。
+      # ★ 不在 ports 里发布 8642 → 只在内网 hermes-net 可达,不新增对外暴露。
+      - API_SERVER_ENABLED=true
+      - API_SERVER_HOST=0.0.0.0
+      - API_SERVER_KEY=${API_SERVER_KEY:-}
     volumes:
       # ★ Hermes 的真实 home,直接挂宿主目录(原生布局)。整个 home 用 git 备份
       #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
@@ -89,6 +96,9 @@ services:
     ports:
       - "127.0.0.1:8787:8787"
     environment:
+      # 跨容器探 gateway 活性(#3281 远程探针)→ 根治 #1879 假 "Gateway not running"。
+      # 设了它,webui 就先 HTTP 探 hermes-agent:8642/health 判活,绕开本地 PID/陈旧时间戳。
+      - HERMES_API_URL=http://hermes-agent:8642
       - HERMES_WEBUI_HOST=0.0.0.0
       - HERMES_WEBUI_PORT=8787
       - HERMES_WEBUI_STATE_DIR=/home/hermeswebui/.hermes/webui
