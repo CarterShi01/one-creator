@@ -18,8 +18,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 ENV_FILE="$ROOT/.env"
 
-# docker 需要时自动加 sudo
-if docker compose version >/dev/null 2>&1; then DC="docker compose"; else DC="sudo docker compose"; fi
+# docker 需要时自动加 sudo。用 `docker info`(真连 daemon)判断,
+# 不能用 `docker compose version`(它只打印 CLI 版本、不连 socket,会误判为有权限)。
+if docker info >/dev/null 2>&1; then DC="docker compose"; else DC="sudo docker compose"; fi
 
 echo "▶ one-creator = $ROOT"
 
