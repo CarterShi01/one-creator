@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# oc — 命令行入口:把宿主机的你直接接到容器里的 hermes CLI(= 大脑的另一张嘴)。
+#
+# webui(看板,127.0.0.1:8787)和这个 CLI 跑的是【同一个大脑】—— 共享 ./hermes-home
+# (记忆 / profile / session)。CLI 里聊的,webui 里能看到,反之亦然。换入口,不换脑。
+#
+# hermes CLI 住在 hermes-agent 容器里;这脚本只是免去每次手敲
+# `docker compose exec -it hermes-agent hermes …` 的长前缀,所有参数原样透传。
+#
+# 用法(裸跑 = 进交互对话,默认子命令就是 chat):
+#   ./scripts/oc                  # 跟大脑交互对话
+#   ./scripts/oc -p devops        # 指定 profile(角色)
+#   ./scripts/oc --tui            # 全屏 TUI
+#   ./scripts/oc -c               # 续接上一次 session
+#   ./scripts/oc chat "看下今天的待办"   # 一次性问一句(可被管道/脚本调用)
+#   ./scripts/oc profile list     # 任意 hermes 子命令:profile / kanban / cron / doctor …
+#   echo "记住:X" | ./scripts/oc chat   # 管道喂入(自动走非交互)
+#
+# 覆盖目标服务(默认 hermes-agent;若想用 webui 容器里的 hermes 同样可):
+#   OC_SERVICE=hermes-webui ./scripts/oc
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+SERVICE="${OC_SERVICE:-hermes-agent}"
+
+# 有 TTY(人在终端里)→ 交互 -it;被管道/脚本调用 → 非交互 -T。
+if [ -t 0 ] && [ -t 1 ]; then
+  TTY_FLAGS=(-it)
+else
+  TTY_FLAGS=(-T)
+fi
+
+exec docker compose exec "${TTY_FLAGS[@]}" "$SERVICE" hermes "$@"

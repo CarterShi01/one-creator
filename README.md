@@ -77,6 +77,25 @@ export UID=$(id -u) GID=$(id -g)
 看板:打开 http://127.0.0.1:8787 ·
 公网开放见 [docs/remote-access.md](docs/remote-access.md) · CC 接入见 [docs/claude-code.md](docs/claude-code.md)。
 
+### 两种入口:看板(webui)与命令行(CLI)
+
+webui 和 CLI **跑的是同一个大脑** —— 都共享 `./hermes-home`(记忆 / profile / session)。
+CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** hermes CLI 住在 `hermes-agent`
+容器里;`scripts/oc` 只是免去手敲 `docker compose exec -it hermes-agent hermes …` 的长前缀,
+参数原样透传(裸跑 = 进交互对话,默认子命令就是 `chat`)。
+
+```bash
+./scripts/oc                 # 跟大脑交互对话
+./scripts/oc -p devops       # 指定 profile(角色)
+./scripts/oc --tui           # 全屏 TUI
+./scripts/oc -c              # 续接上一次 session
+./scripts/oc chat "看下今天的待办"   # 一次性问一句(可被管道/脚本调用)
+./scripts/oc profile list    # 任意 hermes 子命令:profile / kanban / cron / doctor …
+```
+
+有 TTY(人在终端)自动走交互 `-it`,被管道/脚本调用自动走非交互 `-T`。
+想用 webui 容器里的 hermes:`OC_SERVICE=hermes-webui ./scripts/oc`。
+
 ### 记忆备份:Hermes 原生 cron(无自写 daemon)
 
 备份不靠宿主脚本/systemd,而是 **Hermes 原生 cron 的 no_agent 模式**:一个脚本按时跑、零 LLM、零 token。
@@ -155,7 +174,7 @@ one-creator/
   docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
   deploy/nginx/              # nginx 站点配置
   docs/                      # 操作手册:upgrading / remote-access / claude-code / subscription / pitfalls
-  scripts/                   # up.sh(两层 build)
+  scripts/                   # up.sh(两层 build)· oc(命令行入口:透传到容器里的 hermes CLI)
   vendor/                    # 上游 fork 源码(gitignore,按上面 commit 检出)
 ```
 
