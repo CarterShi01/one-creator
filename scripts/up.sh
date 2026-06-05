@@ -21,5 +21,7 @@ docker compose up -d --build "$@"
 echo "[up] 3/3 status:"
 docker compose ps
 echo
-echo "下一步:一次性登录 Claude Code 订阅(见 README「接 Claude Code」):"
+echo "下一步 1) 接通 gateway 健康探针(消除假 'Gateway not running');幂等,新机器必跑一次:"
+echo "  ./scripts/ensure-api-server.sh"
+echo "下一步 2) 一次性登录 Claude Code 订阅(见 README「接 Claude Code」):"
 echo "  docker compose exec -it hermes-webui claude"

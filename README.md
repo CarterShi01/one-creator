@@ -72,6 +72,9 @@ export UID=$(id -u) GID=$(id -g)
 
 # 4) build + 起三服务(两层 build:vendor 基镜像 + CC overlay)
 ./scripts/up.sh        # 取代裸 `docker compose up -d --build`
+
+# 5) 接通 gateway 健康探针(消除 webui 假 "Gateway not running";幂等,缺 API_SERVER_KEY 会自动生成)
+./scripts/ensure-api-server.sh
 ```
 
 看板:打开 http://127.0.0.1:8787 ·
