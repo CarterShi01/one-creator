@@ -5,6 +5,7 @@
 > 这些角色——在 Hermes 内做成 profile/skill/subagent,还是接外部 SaaS tool,还是就是你本人。
 >
 > **可信度分级贯穿全文**:✅ 已对抗验证 + 一手源 · 🟡 一手源支撑的判据/强推断 · ⚠️ 自报/设计描述,非独立验证。
+> 心智模型导览见 [`docs/orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md)。
 
 ---
 

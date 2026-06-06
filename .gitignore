@@ -4,6 +4,9 @@
 # hermes-home/ is Hermes' real home + its OWN git repo (auto-committed → one-creator-notebook).
 /hermes-home/
 
+# oc-pattern/ is the reusable-mechanism area + its OWN git repo (copier scaffold templates → github.com/CarterShi01/oc-pattern).
+/oc-pattern/
+
 # Secrets / runtime state — never commit.
 /.env
 /external/router/cli-proxy-api/auths/*

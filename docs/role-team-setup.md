@@ -1,6 +1,7 @@
 # 角色团队落地手册 — 把 role-team 调研变成可跑的团队
 
-> 配套调研:[`docs/role-team.md`](role-team.md)(为什么这么设计、铁律、出处)。
+> 配套调研:[`docs/role-team.md`](role-team.md)(为什么这么设计、铁律、出处)·
+> [`docs/orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md)(正交层+编排心智模型)。
 > 本文 = **怎么做**:把"1 orchestrator + N worker via 看板"搭起来并跑一轮,以 **monge-ai** 为实例。
 > 资产:`scripts/setup-role-team.sh` + `scripts/role-team/{roles.tsv,souls/}`。
 
