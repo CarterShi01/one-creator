@@ -72,7 +72,7 @@ cp external/router/cli-proxy-api/config.example.yaml external/router/cli-proxy-a
 # 3) 对齐宿主 UID/GID(让写回 ./hermes-home 的文件归你)
 export UID=$(id -u) GID=$(id -g)
 
-# 4) build + 起四服务(2 个 build:hermes-agent/webui;2 个钉 digest 直拉:cli-proxy-api/silverbullet)
+# 4) build + 起全部服务(2 个 build:hermes-agent/webui;其余钉 digest 直拉:cli-proxy-api/oauth-haiku-shim/silverbullet/playwright-mcp)
 ./scripts/up.sh        # 取代裸 `docker compose up -d --build`
 
 # 5) 接通 gateway 健康探针(消除 webui 假 "Gateway not running";幂等,缺 API_SERVER_KEY 会自动生成)
