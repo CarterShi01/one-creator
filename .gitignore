@@ -14,6 +14,9 @@
 # cli-proxy-api config holds real provider keys — local only.
 /external/router/cli-proxy-api/config.yaml
 
+# oauth-haiku-shim secret env (holds the sk-ant-oat01 subscription token).
+/external/router/oauth-haiku-shim/.shim.env
+
 # Python bytecode — the webui writes __pycache__ into bind-mounted plugins (rw).
 __pycache__/
 *.pyc
