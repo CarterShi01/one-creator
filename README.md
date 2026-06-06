@@ -18,6 +18,7 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
 | SilverBullet(notebook 编辑器) | GHCR `ghcr.io/silverbulletmd/silverbullet` | image digest | `2.8.1` = `sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d` |
 | Playwright MCP(手的浏览器) | MCR `mcr.microsoft.com/playwright/mcp` | image digest | `v0.0.75` = `sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a` |
+| Hermes Studio(可选:可视化/crew 工作流,`studio.*` 子域名) | `github.com/JPeetz/Hermes-Studio` | git commit | `c4382cfe7fa4eaf36a773f9c86fb6d269645316a` |
 
 Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、SilverBullet、Playwright MCP 用钉 digest 的预构建镜像。
 两个上游已 fork 到自己名下做 durability(上游消失也不影响构建):`origin`=自己的 fork、`upstream`=社区。
@@ -34,6 +35,10 @@ git -C vendor/hermes-agent checkout c6501c0f492c73313648df23417e9297cf91f868
 git clone git@github.com:CarterShi01/hermes-webui.git vendor/hermes-webui
 git -C vendor/hermes-webui remote add upstream https://github.com/nesquena/hermes-webui.git
 git -C vendor/hermes-webui checkout f1211e1f0c3759375e907e70d01e077624981f78   # v0.51.267
+
+# 可选:Hermes Studio(可视化看板 + crew 工作流编排;走 studio.* 子域名,见 docs/remote-access.md)
+git clone https://github.com/JPeetz/Hermes-Studio.git vendor/hermes-studio
+git -C vendor/hermes-studio checkout c4382cfe7fa4eaf36a773f9c86fb6d269645316a
 ```
 
 ---
