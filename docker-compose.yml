@@ -212,6 +212,9 @@ services:
       # Basic-Auth,格式 user:password。空 = 不鉴权(仅限 localhost)。
       # 公网必须设(放 root ./.env(gitignore)或 export),强口令。
       - SB_USER=${SB_USER:-}
+      # ★只读★:Obsidian(Mac)是主力编辑器,SB 降为随时可看的只读窗口 —— 设非空即
+      # 禁用全部编辑/命令,杜绝 SB 成为第三个写入者跟 Obsidian/手 抢同一份文件。
+      - SB_READ_ONLY=1
     volumes:
       # space = 现有 notebook 知识库(单源)。SB 的索引/插件产物(.silverbullet*/_plug/)
       # 由 hermes-home/.gitignore 排除,不进 one-creator-notebook 备份。
