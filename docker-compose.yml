@@ -237,6 +237,10 @@ services:
       - "0.0.0.0"               # 容器内必须绑 0.0.0.0,别的容器/发布端口才够得到
       - --port
       - "8931"
+      # Host 头校验:默认只认 localhost:8931,会把内网 http://playwright-mcp:8931 的请求 403。
+      # 放行手在内网用的服务名 + 宿主调试口(该端口只绑 127.0.0.1 + hermes-net,未公网暴露)。
+      - --allowed-hosts
+      - "playwright-mcp:8931,localhost:8931"
     ports:
       # 宿主调试用(localhost only);手在内网用 http://playwright-mcp:8931/mcp
       - "127.0.0.1:8931:8931"
