@@ -5,7 +5,7 @@
 home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
-> [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/pattern-management.md)
+> [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md)
 
 ---
 
@@ -202,6 +202,7 @@ one-creator/
     plugins/runlog-export/   # 对话 transcript → memories/runlogs
     scripts/backup.sh        # Hermes no_agent cron 调用:commit + push(版本控制)
     memories/  cron/         # 大脑记忆 + 定时任务(版本控制)
+  oc-pattern/                # ★可复用机制区★ 独立 git 仓:scaffold/(roster→notebook 目录,copier 可演进回灌);见 oc-pattern/README.md
   docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
   deploy/nginx/              # nginx 站点配置
   docs/                      # 操作手册:upgrading / remote-access / claude-code / subscription / pitfalls

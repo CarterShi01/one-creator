@@ -1,7 +1,8 @@
 # 超级个体工作流手册 — 一人 + Hermes agent 团队怎么把项目跑起来
 
 > 三轮 deep-research(对抗验证 + 出处)+ vendored Hermes 源码核实的合成。配套:
-> [`docs/role-team.md`](role-team.md)(角色机制调研)· [`docs/role-team-setup.md`](role-team-setup.md)(立队手册)。
+> [`docs/role-team.md`](role-team.md)(角色机制调研)· [`docs/role-team-setup.md`](role-team-setup.md)(立队手册)·
+> [`docs/orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md)(正交层+编排心智模型)。
 > 用途:把"多角色日常工作流"打磨到 **HITL 越来越少、token 多用但高效、可直接抄、可复用到更多项目**。以 monge-ai 为实例。
 >
 > 可信度标注:✅ 已对抗验证 + 一手源 · 🟡 一手源支撑的强推断 · ⚠️ 厂商定位/自报,非独立验证。
