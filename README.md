@@ -89,7 +89,7 @@ notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 **纯 md 文件就是唯一真身**——你在 http://127.0.0.1:3000 编辑、手经 `/notebook` 读写、大脑直读,**都是同一份**(真 single-source),
 改动随现有备份 cron 进 `one-creator-notebook`。设计与后续(多模态分层、Phase 2)见 [docs/notebook-architecture.md](docs/notebook-architecture.md)。
 
-- **localhost 默认免鉴权**;公网开放(走宿主 nginx,同 webui)**必须**设 `SB_USER=user:password`(放 root `./.env` 或 export,强口令)。
+- **localhost 默认免鉴权**;公网开放走**子域名** `notebook.enjoyapier.cloud`(SB 不支持子路径)+ 安全层(`SB_USER` + IP 白名单/mTLS),见 [docs/remote-access.md](docs/remote-access.md)。
 - SB 以宿主 `UID:GID` 运行以读写 notebook → 起栈前照常 `export UID=$(id -u) GID=$(id -g)`。
 
 ### 两种入口:看板(webui)与命令行(CLI)
