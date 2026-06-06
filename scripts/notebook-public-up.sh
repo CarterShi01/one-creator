@@ -79,6 +79,6 @@ nginx -t
 systemctl reload nginx
 sleep 1
 code="$(curl -s -o /dev/null -w '%{http_code}' -I "https://$DOMAIN" 2>/dev/null || echo '???')"
-echo "         本机 GET https://$DOMAIN → HTTP $code  (期望 401 = 要求 SB_USER 登录;若设了 IP 白名单且本机不在内则 403)"
+echo "         本机 GET https://$DOMAIN → HTTP $code  (200/302 = SilverBullet 登录页,鉴权已开,正常;若设了 IP 白名单且本机不在内则 403)"
 echo "[nb-up] ✅ 完成。浏览器开 https://$DOMAIN,用 SB_USER 登录。"
 echo "[nb-up]    停用:sudo rm -f /etc/nginx/sites-enabled/$SITE && sudo nginx -t && sudo systemctl reload nginx"
