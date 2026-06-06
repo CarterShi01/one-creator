@@ -51,6 +51,10 @@ services:
       #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
       #   去掉了 notebook 抽象:memories 现在原生落在 ./hermes-home/memories。
       - ./hermes-home:/home/hermes/.hermes
+      # 知识中枢 notebook:物理住在 ./hermes-home/notebook(= 随 one-creator-notebook 仓免费备份),
+      # 但单独以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,无需翻进大脑私人 home
+      # (.env/凭证/sessions/kanban.db)。挂顶层(非 /workspace/notebook)避免在宿主 oc-hands-workspace 造空挂载点。
+      - ./hermes-home/notebook:/notebook
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
       # config / identity / env 现在原生住在 hermes-home(config.yaml / SOUL.md / .env),
@@ -113,6 +117,8 @@ services:
     volumes:
       # Same host home dir as the agent — shared memory/sessions/state/CC-login.
       - ./hermes-home:/home/hermeswebui/.hermes
+      # 知识中枢 notebook(同 agent 服务):顶层 /notebook 暴露给手,物理仍在 hermes-home → 随 one-creator-notebook 备份。
+      - ./hermes-home/notebook:/notebook
       # Agent source (read-only) — WebUI installs the agent's Python deps from it.
       - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
       # config/identity/env 原生住在 hermes-home,随上面的 ./hermes-home bind 加载 — 无需单独挂载。
