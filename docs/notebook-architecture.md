@@ -225,7 +225,7 @@ notebook 搭**现有的 hermes-home 备份顺风车**,无新增机制:
 | 落地策略 = glue-only + 分阶段 + 4 条纪律 | ✅ 已定(§3.9) |
 | event schema / 项目·能力模板 | 🟡 骨架已落 templates/,待实际使用打磨 |
 | 逼近引擎 `/converge` skill | ⬜ 仅设计,未建 |
-| **Phase 1**:SilverBullet 进 docker-compose + nginx 外连,指向现有 `/notebook` | ⬜ 待你点头(纯配置,不写代码) |
+| **Phase 1**:SilverBullet 进 docker-compose(钉 2.8.1 digest)指向现有 notebook(`/space`),localhost:3000 | ✅ 已落地(docker-compose.yml + README + .gitignore 排除 SB 产物) |
 | **Phase 2**:MinIO 对象存储 + 多模态转写(SwarmVault 或 Hermes 技能) | ⬜ 等真有视频/多模态需求再做 |
 | monge-ai 的 `_project.md` 补全 + `monge-ai-caps` 能力清单实例 | ⬜ 待你补 |
 | 老笔记迁移 | ⬜ 未做 |

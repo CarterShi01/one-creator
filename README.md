@@ -161,7 +161,7 @@ CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** herme
 | 桶 | 形态 / 怎么消费 | 例 |
 |---|---|---|
 | `vendor/` | 第三方 · **源码**(我们 build) | hermes-agent(脑)、hermes-webui(看板) |
-| `external/` | 第三方 · **预构建服务**(只配置,不 build),+ 包裹/补足它们的**薄 glue**;按**功能区**分目录 | router 功能区(`cli-proxy-api` + 自研 `oauth-haiku-shim`) |
+| `external/` | 第三方 · **预构建服务**(只配置,不 build),+ 包裹/补足它们的**薄 glue**;按**功能区**分目录 | router 功能区(`cli-proxy-api` + 自研 `oauth-haiku-shim`)、notebook/silverbullet(壳) |
 | `hermes-home/` | **大脑运行时**(Hermes 原生 home) | config / SOUL / memories / skills / plugins / cron |
 | repo 根:`docker/` `deploy/` `scripts/` `docs/` | **我们写的** 构建 / 部署 / 胶水 / 文档 | Dockerfile、nginx、up.sh、手册 |
 | `oc-hands-workspace/` | **手的产物**(脑之外) | 各项目代码仓 |
@@ -173,7 +173,7 @@ CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** herme
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
   docker-compose.yml         # 四服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api · silverbullet(钉 digest)
-  external/                  # 第三方·预构建服务 + 路由功能区;host 侧 config/状态
+  external/                  # 第三方·预构建服务 + 功能区(router / notebook 壳);host 侧 config/状态
     router/                  # ★推理路由功能区★(按组件分目录,可替换);见 router/README.md
       README.md              # 功能区总览 + 各组件职责/来源
       cli-proxy-api/         # OSS·计量 key 路由(eceasy/cli-proxy-api,钉 digest)
@@ -183,6 +183,9 @@ one-creator/
       oauth-haiku-shim/      # 自研 glue·订阅 OAuth→Haiku 走 Max(零依赖 py)
         oauth-haiku-shim.py  #   薄代理:注入 Bearer + oauth beta 头
         .shim.env.example    #   入库模板;.shim.env 放真实 token(gitignore)
+    notebook/                # notebook「壳」槽位(可换壳);README 讲用法/配置/未来改源码
+      README.md              # 当前=SilverBullet(钉 digest);space=hermes-home/notebook
+      silverbullet/          # 当前壳的占位(SB 无宿主配置→空;预留未来宿主侧挂载)
   hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny)
     config.yaml              # model→router · approvals.mode · terminal.cwd=/workspace(版本控制)
     SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)

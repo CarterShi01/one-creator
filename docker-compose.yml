@@ -187,6 +187,32 @@ services:
     networks:
       - hermes-net
 
+  # ── notebook 编辑器 (SilverBullet:single-source web,纯 md 落盘) ──────────────
+  # Phase 1:人用的「看板/编辑器」窗口,直接指向现有 notebook(= /space)。
+  # 人编辑 / 手读写(/notebook 挂载)/ 大脑直读,都是同一份文件 → 真 single-source。
+  # 用法/配置/未来换壳或改源码:见 external/notebook/README.md。
+  silverbullet:
+    # 第三方·预构建服务(只配置、不 build)。钉多架构 index digest,不漂移 :latest/:v2(见 README)。
+    image: ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d  # 2.8.1
+    container_name: oc-silverbullet
+    # 以宿主 notebook 属主(UID:GID)身份运行,保证能读写 ./hermes-home/notebook
+    # (其余服务靠各自 init 对齐 UID;SB 镜像无此 init,用 compose 的 user: 对齐)。
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      # 编辑器,localhost only;公网开放走宿主 nginx(同 webui),需设 SB_USER。
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Basic-Auth,格式 user:password。空 = 不鉴权(仅限 localhost)。
+      # 公网必须设(放 root ./.env(gitignore)或 export),强口令。
+      - SB_USER=${SB_USER:-}
+    volumes:
+      # space = 现有 notebook 知识库(单源)。SB 的索引/插件产物(.silverbullet*/_plug/)
+      # 由 hermes-home/.gitignore 排除,不进 one-creator-notebook 备份。
+      - ./hermes-home/notebook:/space
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
 networks:
   hermes-net:
     driver: bridge
