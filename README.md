@@ -5,7 +5,7 @@
 home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
-> [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/role-team.md) · [角色团队落地手册](docs/role-team-setup.md)
+> [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md)
 
 ---
 
@@ -16,8 +16,9 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 | Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `c6501c0f492c73313648df23417e9297cf91f868` |
 | hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `f1211e1f0c3759375e907e70d01e077624981f78`（tag `v0.51.267`） |
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
+| SilverBullet(notebook 编辑器) | GHCR `ghcr.io/silverbulletmd/silverbullet` | image digest | `2.8.1` = `sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d` |
 
-Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI 用钉 digest 的预构建镜像。
+Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、SilverBullet 用钉 digest 的预构建镜像。
 两个上游已 fork 到自己名下做 durability(上游消失也不影响构建):`origin`=自己的 fork、`upstream`=社区。
 **升级 = 改钉子(有意为之,不自动漂移),流程见 [docs/upgrading.md](docs/upgrading.md)。**
 
@@ -70,7 +71,7 @@ cp external/router/config.example.yaml external/router/config.yaml
 # 3) 对齐宿主 UID/GID(让写回 ./hermes-home 的文件归你)
 export UID=$(id -u) GID=$(id -g)
 
-# 4) build + 起三服务(两层 build:vendor 基镜像 + CC overlay)
+# 4) build + 起四服务(2 个 build:hermes-agent/webui;2 个钉 digest 直拉:cli-proxy-api/silverbullet)
 ./scripts/up.sh        # 取代裸 `docker compose up -d --build`
 
 # 5) 接通 gateway 健康探针(消除 webui 假 "Gateway not running";幂等,缺 API_SERVER_KEY 会自动生成)
@@ -78,7 +79,17 @@ export UID=$(id -u) GID=$(id -g)
 ```
 
 看板:打开 http://127.0.0.1:8787 ·
+notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 公网开放见 [docs/remote-access.md](docs/remote-access.md) · CC 接入见 [docs/claude-code.md](docs/claude-code.md)。
+
+### notebook 编辑器(SilverBullet,Phase 1)
+
+知识中枢 `hermes-home/notebook` 的人用窗口。SilverBullet 把 notebook 当 **space**(`./hermes-home/notebook:/space`),
+**纯 md 文件就是唯一真身**——你在 http://127.0.0.1:3000 编辑、手经 `/notebook` 读写、大脑直读,**都是同一份**(真 single-source),
+改动随现有备份 cron 进 `one-creator-notebook`。设计与后续(多模态分层、Phase 2)见 [docs/notebook-architecture.md](docs/notebook-architecture.md)。
+
+- **localhost 默认免鉴权**;公网开放(走宿主 nginx,同 webui)**必须**设 `SB_USER=user:password`(放 root `./.env` 或 export,强口令)。
+- SB 以宿主 `UID:GID` 运行以读写 notebook → 起栈前照常 `export UID=$(id -u) GID=$(id -g)`。
 
 ### 两种入口:看板(webui)与命令行(CLI)
 
@@ -161,7 +172,7 @@ CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** herme
 ```
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
-  docker-compose.yml         # 三服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api(钉 digest)
+  docker-compose.yml         # 四服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api · silverbullet(钉 digest)
   external/                  # 第三方·预构建服务(只配置、不 build);host 侧 config/状态
     router/                  # CLIProxyAPI 推理网关(eceasy/cli-proxy-api,钉 digest)
       config.example.yaml    # 入库模板(无密钥);cp 成 config.yaml 填真实 key
