@@ -165,7 +165,12 @@ services:
       - hermes-net
 
   # ── 订阅 OAuth → Haiku 走 Max 车道(薄 glue;复用官方 python 镜像,免 build)──────────
+  # ⚠️ 已"挂起"(profiles: shim):代码/脚本/docs 全保留备用,但默认 `docker compose up -d`
+  #   不会启动它,确保不被用。用订阅 OAuth token 当自动化后端违反 Anthropic 条款、曾导致封号
+  #   (见大脑记忆 oauth-haiku-shim-caused-account-ban)。如确需再用:先重建 .shim.env
+  #   (cp .shim.env.example .shim.env 填 token),再 `docker compose --profile shim up -d oauth-haiku-shim`。
   oauth-haiku-shim:
+    profiles: ["shim"]              # 默认不启;仅 --profile shim 时才起
     # 官方预构建镜像,钉 digest(免 build)。shim 是纯 stdlib,bind-mount 进去即可。
     image: python:3.12-slim@sha256:090ba77e2958f6af52a5341f788b50b032dd4ca28377d2893dcf1ecbdfdfe203
     container_name: oc-oauth-haiku-shim
@@ -177,7 +182,9 @@ services:
       - PYTHONUNBUFFERED=1
     env_file:
       # CLAUDE_CODE_OAUTH_TOKEN / PORT / FORCE_MODEL —— 真实 token 在此(gitignore)。
-      - ./external/router/oauth-haiku-shim/.shim.env
+      # required:false —— 之前 .shim.env 被误删,缺它时不报错(用前先从 .example 重建)。
+      - path: ./external/router/oauth-haiku-shim/.shim.env
+        required: false
     volumes:
       - ./external/router/oauth-haiku-shim/oauth-haiku-shim.py:/app/oauth-haiku-shim.py:ro
     ports:
