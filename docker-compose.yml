@@ -157,9 +157,9 @@ services:
       # OAuth callback for the one-off `--claude-login` flow (see README).
       - "127.0.0.1:54545:54545"
     volumes:
-      - ./external/router/config.yaml:/CLIProxyAPI/config.yaml
-      - ./external/router/auths:/root/.cli-proxy-api
-      - ./external/router/logs:/CLIProxyAPI/logs
+      - ./external/router/cli-proxy-api/config.yaml:/CLIProxyAPI/config.yaml
+      - ./external/router/cli-proxy-api/auths:/root/.cli-proxy-api
+      - ./external/router/cli-proxy-api/logs:/CLIProxyAPI/logs
     restart: unless-stopped
     networks:
       - hermes-net

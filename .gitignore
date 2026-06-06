@@ -6,13 +6,13 @@
 
 # Secrets / runtime state — never commit.
 /.env
-/external/router/auths/*
-!/external/router/auths/.gitkeep
-/external/router/logs/*
-!/external/router/logs/.gitkeep
+/external/router/cli-proxy-api/auths/*
+!/external/router/cli-proxy-api/auths/.gitkeep
+/external/router/cli-proxy-api/logs/*
+!/external/router/cli-proxy-api/logs/.gitkeep
 
-# Router config holds real provider keys — local only.
-/external/router/config.yaml
+# cli-proxy-api config holds real provider keys — local only.
+/external/router/cli-proxy-api/config.yaml
 
 # Python bytecode — the webui writes __pycache__ into bind-mounted plugins (rw).
 __pycache__/
