@@ -248,6 +248,34 @@ services:
     networks:
       - hermes-net
 
+  # ── 可视化看板 / crew 工作流编排 (Hermes Studio) ──────────────────────────────
+  # 可选,与 webui/notebook 并存。profiles:[studio] → 默认 `up -d` 不起它;
+  # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
+  # build(先 git clone,见 README 钉子)。内网直连 hermes-agent:8642(零新增 agent 暴露)。
+  # 走自有子域名 studio.enjoyapier.cloud(nginx 见 deploy/nginx/ + docs/remote-access.md)。
+  # ⚠️ Studio = 对大脑的完全控制台,公网暴露强制 mTLS/IP 白名单,不只密码;保持 approvals.mode: manual 兜底。
+  hermes-studio:
+    profiles: ["studio"]
+    build:
+      context: ./vendor/hermes-studio      # 需先 git clone(README 有命令);vendor/ 已 gitignore
+      dockerfile: docker/workspace/Dockerfile
+    image: one-creator/hermes-studio:cc
+    container_name: oc-hermes-studio
+    depends_on:
+      - hermes-agent
+    ports:
+      - "127.0.0.1:3001:3000"              # 内部 3000 → 本机 3001(避开 SilverBullet 的 3000)
+    environment:
+      - HERMES_API_URL=http://hermes-agent:8642     # 内网直连
+      - HERMES_API_TOKEN=${API_SERVER_KEY:-}        # Bearer → agent key 保护的 /v1(gateway-capabilities.ts)
+      - HERMES_PASSWORD=${HERMES_STUDIO_PASSWORD:-}  # UI 登录密码;公网必填强口令(auth-middleware.ts)
+      # REDIS_URL 故意不设 → 文件存储,会话靠下方卷持久化(无需 redis 服务)
+    volumes:
+      - studio-sessions:/app/.runtime      # 文件会话存储,跨重启持久
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
 networks:
   hermes-net:
     driver: bridge
@@ -258,3 +286,5 @@ volumes:
   # auto-refreshed. To pick up a new agent build:
   #   docker compose down && docker volume rm one-creator_hermes-agent-src && docker compose up -d --build
   hermes-agent-src:
+  # Hermes Studio 文件会话存储(--profile studio 时使用)
+  studio-sessions:

@@ -111,28 +111,10 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 - **agent 鉴权变量 = `HERMES_API_TOKEN`**(`gateway-capabilities.ts:72` → `Authorization: Bearer`):设成你的 `API_SERVER_KEY`,Studio 即可调你 key 保护的 `/v1`。设置里也有 "API Server Key for non-loopback Hermes instances" 一项印证。
 - **UI 登录密码 = `HERMES_PASSWORD`**(`auth-middleware.ts`;SECURITY.md:v3.0.0 起所有 API 路由强制鉴权,CORS 限 localhost)。
 
-### compose 服务块(定稿,并入 `docker-compose.yml`)
-```yaml
-  hermes-studio:
-    build:
-      context: ./vendor/hermes-studio      # vendoring:git clone JPeetz/Hermes-Studio 到 vendor/(已 gitignore)
-      dockerfile: docker/workspace/Dockerfile
-    image: one-creator/hermes-studio:cc
-    container_name: oc-hermes-studio
-    restart: unless-stopped
-    depends_on: [hermes-agent]
-    networks: [hermes-net]
-    ports:
-      - "127.0.0.1:3001:3000"              # 内部 3000 → 本机 3001(避开 SilverBullet 的 3000)
-    environment:
-      - HERMES_API_URL=http://hermes-agent:8642     # 内网直连,零新增 agent 暴露
-      - HERMES_API_TOKEN=${API_SERVER_KEY:-}        # Bearer → 你 key 保护的 /v1
-      - HERMES_PASSWORD=${HERMES_STUDIO_PASSWORD:-}  # 公网必填强口令(.env 里设)
-      # REDIS_URL 故意不设 → 文件存储;会话靠下方卷持久化
-    volumes:
-      - studio-sessions:/app/.runtime
-# 顶层 volumes: 增 studio-sessions:
-```
+### compose 服务(已并入 `docker-compose.yml`,`profiles: ["studio"]` 门控)
+服务块已写进 `docker-compose.yml`(含 `studio-sessions` 卷),用 **profile 隔离**:
+**默认 `docker compose up -d` 不起 Studio**,只有显式 `--profile studio` 才 build+起。
+前提:已按 README 钉子 `git clone` Studio 到 `vendor/hermes-studio`。
 
 ### 暴露步骤(在 VPS 上,手动分解;站点文件:`deploy/nginx/studio.enjoyapier.cloud.conf`)
 ```bash
@@ -143,7 +125,7 @@ sudo certbot --expand -d enjoyapier.cloud -d notebook.enjoyapier.cloud -d studio
 
 # 3) 设 Studio 密码 + 起容器
 #    编辑 ./.env,填 HERMES_STUDIO_PASSWORD=强口令
-docker compose up -d hermes-studio      # 让密码生效;先确认 127.0.0.1:3001 本机能打开
+docker compose --profile studio up -d   # build+起 Studio;先确认 127.0.0.1:3001 本机能打开
 
 # 4) 启用站点 —— ⚠️ 启用前先在 conf 里启用 A(IP 白名单)或 B(mTLS,Studio 推荐)之一
 sudo cp deploy/nginx/studio.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-studio
