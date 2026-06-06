@@ -106,7 +106,10 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 > ② 网关闸**强烈建议直接上 mTLS**(见 notebook 段 B),至少 IP 白名单 ③ 保持 `approvals.mode: manual` 兜底。
 
 ### 落地事实(已读 Studio 源码 `vendor/hermes-studio` @ `c4382cf` 核实)
-- **无现成镜像**:从源码 build,Dockerfile = `docker/workspace/Dockerfile`(内部监听 **3000**)。vendor 按 commit 钉在 README。
+- **无现成镜像**:从源码 build。⚠️ Studio 自带 Dockerfile 用 `npm i -g pnpm`(最新 v10)不再读
+  `package.json#pnpm.onlyBuiltDependencies` → `better-sqlite3` 等原生模块构建被跳过 → 失败。**compose 用
+  `dockerfile_inline` 覆盖**:钉 `pnpm@9`(配 lockfileVersion 9.0)+ node:22-slim(glibc 有预编译)+
+  生产多阶段(`node server-entry.js`,内部 **3000**)。vendor 按 commit 钉在 README。
 - **不用 Redis**:`REDIS_URL` 不设 = 文件存储,显式优雅(`gateway-capabilities` 注释:不设则完全不连)。会话用卷 `studio-sessions:/app/.runtime` 持久化。
 - **agent 鉴权变量 = `HERMES_API_TOKEN`**(`gateway-capabilities.ts:72` → `Authorization: Bearer`):设成你的 `API_SERVER_KEY`,Studio 即可调你 key 保护的 `/v1`。设置里也有 "API Server Key for non-loopback Hermes instances" 一项印证。
 - **UI 登录密码 = `HERMES_PASSWORD`**(`auth-middleware.ts`;SECURITY.md:v3.0.0 起所有 API 路由强制鉴权,CORS 限 localhost)。

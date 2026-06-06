@@ -258,7 +258,30 @@ services:
     profiles: ["studio"]
     build:
       context: ./vendor/hermes-studio      # 需先 git clone(README 有命令);vendor/ 已 gitignore
-      dockerfile: docker/workspace/Dockerfile
+      # ★ 覆盖 Studio 自带 Dockerfile(用 `npm i -g pnpm`=最新 v10,不再读 package.json 的
+      #   pnpm.onlyBuiltDependencies → better-sqlite3 等原生模块构建被跳过 → 失败)。
+      #   修法:钉 pnpm@9(匹配 lockfileVersion 9.0,仍读该字段);node:22-slim=glibc(better-sqlite3
+      #   有预编译,免装编译器);走生产多阶段(node server-entry.js,鉴权中间件随 dist 生效)。
+      dockerfile_inline: |
+        FROM node:22-slim AS builder
+        WORKDIR /app
+        ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+        ENV NODE_OPTIONS=--max-old-space-size=4096
+        COPY package.json pnpm-lock.yaml .npmrc ./
+        RUN npm install -g pnpm@9 && pnpm install --no-frozen-lockfile
+        COPY . .
+        RUN pnpm build
+        FROM node:22-slim AS runner
+        WORKDIR /app
+        ENV NODE_ENV=production
+        RUN useradd -m hermes && mkdir -p /app/.runtime && chown hermes:hermes /app/.runtime
+        COPY --from=builder /app/dist ./dist
+        COPY --from=builder /app/node_modules ./node_modules
+        COPY --from=builder /app/package.json ./
+        COPY --from=builder /app/server-entry.js ./
+        EXPOSE 3000
+        USER hermes
+        CMD ["node", "server-entry.js"]
     image: one-creator/hermes-studio:cc
     container_name: oc-hermes-studio
     depends_on:
