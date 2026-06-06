@@ -30,3 +30,55 @@ sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemc
 ```
 
 可选加固:`deploy/nginx/enjoyapier.cloud.conf` 里有 `allow <你的IP>; deny all;` 段,取消注释做 IP 白名单。
+
+---
+
+## notebook 编辑器(SilverBullet)→ `notebook.enjoyapier.cloud`
+
+**子域名,不是路径**。`enjoyapier.cloud/notebook` 走不通——SilverBullet 不支持子路径部署
+(静态资源不带前缀 → 404,已知限制)。所以单开子域名 `notebook.enjoyapier.cloud` 反代到 `127.0.0.1:3000`。
+站点文件:`deploy/nginx/notebook.enjoyapier.cloud.conf`。
+
+> ⚠️ 暴露的是**纯 md 知识库(大脑/手直接读的文件)+ 能跑 Space Lua 的应用**。篡改 notebook =
+> 给大脑/手喂指令(**prompt injection**);Lua = 代码执行。**必须**:① 应用密码 `SB_USER`
+> ② 网关闸(IP 白名单 **或** mTLS)二选一 ③ 保持 `hermes-home/config.yaml` 的 `approvals.mode: manual`。
+> **只设密码、裸暴露 = 不要。**
+
+```bash
+# 1) DNS:加 A 记录 notebook.enjoyapier.cloud → 本机公网 IP(或 *.enjoyapier.cloud 泛解析)
+
+# 2) 证书:把现有 enjoyapier.cloud 证书扩到子域名(同一 lineage,nginx 路径不变)
+sudo certbot --expand -d enjoyapier.cloud -d notebook.enjoyapier.cloud
+
+# 3) 设 SilverBullet 登录密码(强口令!)
+#    编辑 ./.env,填 SB_USER=你的用户:强口令
+export UID=$(id -u) GID=$(id -g)
+docker compose up -d silverbullet      # 让 SB_USER 生效
+
+# 4) 启用站点 —— ⚠️ 启用前先在 conf 里取消 A(IP 白名单)或 B(mTLS)之一并填好
+sudo cp deploy/nginx/notebook.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-notebook
+sudo ln -sf /etc/nginx/sites-available/oc-notebook /etc/nginx/sites-enabled/oc-notebook
+sudo nginx -t && sudo systemctl reload nginx
+
+# 5) 验证
+curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
+```
+
+### 网关闸二选一(在 `notebook.enjoyapier.cloud.conf` 里取消注释)
+
+- **A) IP 白名单**(最简,有固定出口 IP 就用):填 `allow <你的IP>; deny all;`。
+- **B) mTLS 客户端证书**(最强,移动办公首选):没你设备证书的连 TLS 握手都进不来。一次性建 CA + 给设备签证书:
+  ```bash
+  sudo mkdir -p /etc/nginx/certs && cd /etc/nginx/certs
+  # 自签 CA(只签你自己的设备)
+  openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj "/CN=oc-notebook-CA" \
+    -keyout oc-notebook-client-ca.key -out oc-notebook-client-ca.crt
+  # 给一台设备签客户端证书(p12 导进手机/浏览器)
+  openssl req -newkey rsa:4096 -nodes -subj "/CN=my-laptop" -keyout client.key -out client.csr
+  openssl x509 -req -in client.csr -CA oc-notebook-client-ca.crt -CAkey oc-notebook-client-ca.key \
+    -CAcreateserial -days 825 -out client.crt
+  openssl pkcs12 -export -inkey client.key -in client.crt -certfile oc-notebook-client-ca.crt -out my-laptop.p12
+  ```
+  把 `my-laptop.p12` 导进你的设备,在 conf 里启用 B 段(`ssl_client_certificate …client-ca.crt; ssl_verify_client on;`)。
+
+停用本站点:`sudo rm -f /etc/nginx/sites-enabled/oc-notebook && sudo nginx -t && sudo systemctl reload nginx`。
