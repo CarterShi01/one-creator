@@ -49,9 +49,8 @@ git -C vendor/hermes-studio checkout c4382cfe7fa4eaf36a773f9c86fb6d269645316a
    只读挂载 agent 源码(`hermes-agent-src`)**,没有 `HERMES_API_URL`。三服务的「互通」是共享卷/网络。
 2. **没有 `/v1/runs/{id}/approval` HTTP 审批端点**:HITL 不靠它,用 Hermes 原生 `clarify` 工具
    (见 [docs/claude-code.md](docs/claude-code.md))。
-3. **推理 router 是个功能区**:`external/router/` 下按组件分目录(`cli-proxy-api/` = 计量 key 路由,
-   统一出 `:8317`)。见 [external/router/README.md](external/router/README.md)。
-   ⚠️ 曾有的订阅 OAuth shim 已移除(违反 Anthropic 条款、曾封号),见 [docs/subscription.md](docs/subscription.md)。
+3. **推理 router 是个功能区**:`external/router/` 下按组件分目录(`cli-proxy-api/` = 计量 key 路由;
+   `oauth-haiku-shim/` = 订阅 OAuth→Haiku 走 Max)。见 [external/router/README.md](external/router/README.md)。
 4. **env 消毒**:大脑(`hermes-home/.env`)**绝不带** `ANTHROPIC_API_KEY/BASE_URL` 等会绕过 router 的键;
    所有 provider 凭证只在 router 功能区(`external/router/cli-proxy-api/config.yaml` 等,gitignore)。
 5. **大脑记忆 = `hermes-home/memories/{MEMORY.md,USER.md}`**;`hermes-home` 是 Hermes 的原生 home,
@@ -78,7 +77,7 @@ cp external/router/cli-proxy-api/config.example.yaml external/router/cli-proxy-a
 # 3) 对齐宿主 UID/GID(让写回 ./hermes-home 的文件归你)
 export UID=$(id -u) GID=$(id -g)
 
-# 4) build + 起全部服务(2 个 build:hermes-agent/webui;其余钉 digest 直拉:cli-proxy-api/silverbullet/playwright-mcp)
+# 4) build + 起全部服务(2 个 build:hermes-agent/webui;其余钉 digest 直拉:cli-proxy-api/oauth-haiku-shim/silverbullet/playwright-mcp)
 ./scripts/up.sh        # 取代裸 `docker compose up -d --build`
 
 # 5) 接通 gateway 健康探针(消除 webui 假 "Gateway not running";幂等,缺 API_SERVER_KEY 会自动生成)
@@ -168,7 +167,7 @@ CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** herme
 | 桶 | 形态 / 怎么消费 | 例 |
 |---|---|---|
 | `vendor/` | 第三方 · **源码**(我们 build) | hermes-agent(脑)、hermes-webui(看板) |
-| `external/` | 第三方 · **预构建服务**(只配置,不 build),+ 包裹/补足它们的**薄 glue**;按**功能区**分目录 | router 功能区(`cli-proxy-api`)、notebook/silverbullet(壳) |
+| `external/` | 第三方 · **预构建服务**(只配置,不 build),+ 包裹/补足它们的**薄 glue**;按**功能区**分目录 | router 功能区(`cli-proxy-api` + 自研 `oauth-haiku-shim`)、notebook/silverbullet(壳) |
 | `hermes-home/` | **大脑运行时**(Hermes 原生 home) | config / SOUL / memories / skills / plugins / cron |
 | repo 根:`docker/` `deploy/` `scripts/` `docs/` | **我们写的** 构建 / 部署 / 胶水 / 文档 | Dockerfile、nginx、up.sh、手册 |
 | `oc-hands-workspace/` | **手的产物**(脑之外) | 各项目代码仓 |
@@ -187,6 +186,9 @@ one-creator/
         config.example.yaml  #   入库模板(无密钥);cp 成 config.yaml 填真实 key
         config.yaml          #   brain-model→Anthropic · 备用 tc-code/gpt-4o(gitignore)
         auths/  logs/        #   OAuth 凭证 / 日志(gitignore)
+      oauth-haiku-shim/      # 自研 glue·订阅 OAuth→Haiku 走 Max(零依赖 py)
+        oauth-haiku-shim.py  #   薄代理:注入 Bearer + oauth beta 头
+        .shim.env.example    #   入库模板;.shim.env 放真实 token(gitignore)
     notebook/                # notebook「壳」槽位(可换壳);README 讲用法/配置/未来改源码
       README.md              # 当前=SilverBullet(钉 digest);space=hermes-home/notebook
       silverbullet/          # 当前壳的占位(SB 无宿主配置→空;预留未来宿主侧挂载)
