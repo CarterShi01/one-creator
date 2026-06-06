@@ -213,6 +213,37 @@ services:
     networks:
       - hermes-net
 
+  # ── 手的浏览器 (Playwright MCP:开页/点选/填表/截图/读 DOM) ────────────────────
+  # 手(Claude Code)经 MCP 拿到浏览器能力。Chromium 很重 → 单独一个容器隔离,
+  # 不塞进大脑容器当 stdio 子进程;手在内网连 http://playwright-mcp:8931/mcp。
+  # 注册法 / 换壳 / 加工具:见 external/mcp/README.md。
+  playwright-mcp:
+    # 第三方·微软官方预构建镜像(只配置、不 build)。钉多架构 index digest,不漂移 :latest(见 README)。
+    image: mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a  # v0.0.75
+    container_name: oc-playwright-mcp
+    # 官方 docker run 用 --init 收割 chromium 留下的僵尸子进程;compose 用 init: true 等价。
+    init: true
+    # Chromium 默认 /dev/shm 太小(64MB)会随机崩;给足共享内存。
+    shm_size: "1gb"
+    # 镜像默认 entrypoint 是交互式 stdio;覆盖成 cli.js 的 HTTP 服务模式。
+    entrypoint: ["node"]
+    command:
+      - /app/cli.js
+      - --headless              # 无头(VPS 无显示器)
+      - --browser
+      - chromium
+      - --no-sandbox            # 容器内必须(无 user namespace 时 chromium sandbox 起不来)
+      - --host
+      - "0.0.0.0"               # 容器内必须绑 0.0.0.0,别的容器/发布端口才够得到
+      - --port
+      - "8931"
+    ports:
+      # 宿主调试用(localhost only);手在内网用 http://playwright-mcp:8931/mcp
+      - "127.0.0.1:8931:8931"
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
 networks:
   hermes-net:
     driver: bridge

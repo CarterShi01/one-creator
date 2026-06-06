@@ -1,0 +1,5 @@
+# playwright MCP server slot.
+#
+# 这台 server 全部用 compose 的命令行 flag 配置(见根 docker-compose.yml 的 playwright-mcp),
+# 无需本地配置文件,故此目录暂为占位 —— 标记「浏览器自动化」这台 MCP 的归属位。
+# 若将来要加 server 端配置(如自定义 --config / 持久化 profile / 注入站点凭证),放本目录。

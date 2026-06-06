@@ -17,8 +17,9 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 | hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `f1211e1f0c3759375e907e70d01e077624981f78`（tag `v0.51.267`） |
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
 | SilverBullet(notebook 编辑器) | GHCR `ghcr.io/silverbulletmd/silverbullet` | image digest | `2.8.1` = `sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d` |
+| Playwright MCP(手的浏览器) | MCR `mcr.microsoft.com/playwright/mcp` | image digest | `v0.0.75` = `sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a` |
 
-Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、SilverBullet 用钉 digest 的预构建镜像。
+Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、SilverBullet、Playwright MCP 用钉 digest 的预构建镜像。
 两个上游已 fork 到自己名下做 durability(上游消失也不影响构建):`origin`=自己的 fork、`upstream`=社区。
 **升级 = 改钉子(有意为之,不自动漂移),流程见 [docs/upgrading.md](docs/upgrading.md)。**
 
@@ -172,7 +173,7 @@ CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** herme
 ```
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
-  docker-compose.yml         # 四服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api · silverbullet(钉 digest)
+  docker-compose.yml         # 服务:hermes-agent / hermes-webui(均 build)/ cli-proxy-api · silverbullet · playwright-mcp(钉 digest)
   external/                  # 第三方·预构建服务 + 功能区(router / notebook 壳);host 侧 config/状态
     router/                  # ★推理路由功能区★(按组件分目录,可替换);见 router/README.md
       README.md              # 功能区总览 + 各组件职责/来源
@@ -186,6 +187,9 @@ one-creator/
     notebook/                # notebook「壳」槽位(可换壳);README 讲用法/配置/未来改源码
       README.md              # 当前=SilverBullet(钉 digest);space=hermes-home/notebook
       silverbullet/          # 当前壳的占位(SB 无宿主配置→空;预留未来宿主侧挂载)
+    mcp/                     # ★手的 MCP 工具区★(按工具分目录,可替换);见 mcp/README.md
+      README.md              # 功能区总览 + 注册法(写进 hermes-home/claude-code)
+      playwright/            # OSS·浏览器自动化(microsoft/playwright-mcp,钉 digest;全 flag 配置→空占位)
   hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny)
     config.yaml              # model→router · approvals.mode · terminal.cwd=/workspace(版本控制)
     SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)
