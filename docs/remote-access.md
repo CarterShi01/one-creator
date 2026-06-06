@@ -44,12 +44,14 @@ sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemc
 > ② 网关闸(IP 白名单 **或** mTLS)二选一 ③ 保持 `hermes-home/config.yaml` 的 `approvals.mode: manual`。
 > **只设密码、裸暴露 = 不要。**
 
-**一键(IP 白名单网关,推荐)**:先备好 ①DNS A 记录 ②`.env` 的 `SB_USER`,然后在 VPS 上:
+**一键(推荐)**:先备好 ①DNS A 记录 ②`.env` 的 `SB_USER`(强口令),然后在 VPS 上:
 ```bash
-sudo ./scripts/notebook-public-up.sh <你的固定IP> [更多IP/CIDR...]
-# 封装:certbot 扩证书 + 生成 IP 白名单 include + 装站点 + nginx reload + 自测。幂等可重跑。
+sudo ./scripts/notebook-public-up.sh                 # 仅密码模式(最简,同 webui 的暴露姿势)
+sudo ./scripts/notebook-public-up.sh <IP> [更多...]  # 想再叠加 IP 白名单才传 IP
+# 封装:certbot 扩证书 + 生成网关 include + 装站点 + nginx reload + 自测。幂等可重跑。
 ```
-想用 **mTLS**(而非 IP 白名单)走下面手动步骤 + 「网关闸二选一」的 B 段。手动分解:
+基线是 `SB_USER` 应用密码(+ TLS + 限速);IP 白名单是可选叠加。想要 **mTLS**(最强,换网不受影响)
+则不用脚本,走下面手动步骤 + 「网关闸二选一」的 B 段。手动分解:
 
 ```bash
 # 1) DNS:加 A 记录 notebook.enjoyapier.cloud → 本机公网 IP(或 *.enjoyapier.cloud 泛解析)
