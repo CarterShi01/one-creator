@@ -2,7 +2,9 @@
 
 > 本文 = 把"Hermes 的正交管理层、开源经验怎么嫁接、固定流程在哪定义、怎么动手理解"一次讲清。
 > 配套:[`role-team.md`](role-team.md)(角色机制调研)· [`role-team-setup.md`](role-team-setup.md)(立队手册)·
-> [`workflow-playbook.md`](workflow-playbook.md)(三轮 deep-research 工作流合成)。本文是它们的**导览 + 心智模型**层。
+> [`workflow-playbook.md`](workflow-playbook.md)(三轮 deep-research 工作流合成)·
+> [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md)(嵌套/层级:subagent vs profile、delegate vs Kanban)。
+> 本文是它们的**导览 + 心智模型**层。
 >
 > 维护约定:这是"概念对位"文档,不放操作步骤(步骤在上面三份)。概念有变 → 改这里;配方有变 → 改对应专文。
 
