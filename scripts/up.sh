@@ -23,5 +23,5 @@ docker compose ps
 echo
 echo "下一步 1) 接通 gateway 健康探针(消除假 'Gateway not running');幂等,新机器必跑一次:"
 echo "  ./scripts/ensure-api-server.sh"
-echo "下一步 2) 一次性登录 Claude Code 订阅(见 README「接 Claude Code」):"
-echo "  docker compose exec -it hermes-webui claude"
+echo "下一步 2)(可选,暂不接入 Claude Code 可跳过)接第一只手 Claude Code:"
+echo "  无头 VPS 别在容器内 OAuth(回调够不到);拷宿主已登录凭证进容器,见 docs/claude-code.md"
