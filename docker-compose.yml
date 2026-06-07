@@ -114,6 +114,12 @@ services:
       - HERMES_WEBUI_PASSWORD=${HERMES_WEBUI_PASSWORD:-}
       # Same volume-backed CC config dir as the agent (hermes-home shared) → one login serves both.
       - CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
+      # ── 纯聊天(pure-chat)旁路 ─────────────────────────────────────────────
+      # composer 第 1 个维度选 "纯聊天" 时,webui 绕过大脑、直连计量 router 流式 chat,
+      # 只带本会话历史。⚠️ 绝不指向订阅 OAuth token(= 封号的 shim);只走计量 key。
+      - HERMES_WEBUI_PURE_CHAT_BASE_URL=http://cli-proxy-api:8317
+      - HERMES_WEBUI_PURE_CHAT_API_KEY=local-router-key
+      - HERMES_WEBUI_PURE_CHAT_HISTORY_LIMIT=30
     volumes:
       # Same host home dir as the agent — shared memory/sessions/state/CC-login.
       - ./hermes-home:/home/hermeswebui/.hermes
