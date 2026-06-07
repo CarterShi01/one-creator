@@ -14,10 +14,12 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
 
 # WorkMode shim (same as agent overlay): each Hermes profile's hand gets its own
 # Claude Code config dir via CLAUDE_CONFIG_DIR=$HERMES_HOME/claude-code at exec time.
-RUN set -eux; REAL="$(command -v claude)"; mkdir -p /opt/oc-bin; \
-    printf '#!/usr/bin/env bash\nexec env CLAUDE_CONFIG_DIR="${HERMES_HOME:-$HOME/.hermes}/claude-code" "%s" "$@"\n' "$REAL" > /opt/oc-bin/claude; \
-    chmod +x /opt/oc-bin/claude
-ENV PATH="/opt/oc-bin:${PATH}"
+# IN-PLACE replace (real claude → claude.real, shim takes its path) so it wins under
+# BOTH login and non-login shells, regardless of PATH order (see local.py:512).
+RUN set -eux; REAL="$(command -v claude)"; \
+    mv "$REAL" "$REAL.real"; \
+    printf '#!/usr/bin/env bash\nexec env CLAUDE_CONFIG_DIR="${HERMES_HOME:-$HOME/.hermes}/claude-code" "%s.real" "$@"\n' "$REAL" > "$REAL"; \
+    chmod +x "$REAL"
 
 # Default config dir (fallback when HERMES_HOME unset; shim derives per-profile otherwise).
 # Same volume-backed dir as the agent (hermes-home shared) → one login serves both.
