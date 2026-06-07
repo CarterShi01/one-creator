@@ -5,7 +5,7 @@
 home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
-> [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md) · [嵌套:subagent vs profile](docs/nesting-subagent-vs-profile.md) · [角色能力与决策记录(落地约定)](docs/role-capability-and-decision-records.md)
+> [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md) · [嵌套:subagent vs profile](docs/nesting-subagent-vs-profile.md) · [角色能力与决策记录(落地约定)](docs/role-capability-and-decision-records.md) · [远程手桥:大脑驱动远程机(计划·已推迟)](docs/remote-hand-bridge.md)
 
 ---
 
