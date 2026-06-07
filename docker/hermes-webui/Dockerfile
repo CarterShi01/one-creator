@@ -12,8 +12,15 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && npm cache clean --force \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Same volume-backed config dir as the agent (hermes-home is shared) → one login
-# serves both containers.
+# WorkMode shim (same as agent overlay): each Hermes profile's hand gets its own
+# Claude Code config dir via CLAUDE_CONFIG_DIR=$HERMES_HOME/claude-code at exec time.
+RUN set -eux; REAL="$(command -v claude)"; mkdir -p /opt/oc-bin; \
+    printf '#!/usr/bin/env bash\nexec env CLAUDE_CONFIG_DIR="${HERMES_HOME:-$HOME/.hermes}/claude-code" "%s" "$@"\n' "$REAL" > /opt/oc-bin/claude; \
+    chmod +x /opt/oc-bin/claude
+ENV PATH="/opt/oc-bin:${PATH}"
+
+# Default config dir (fallback when HERMES_HOME unset; shim derives per-profile otherwise).
+# Same volume-backed dir as the agent (hermes-home shared) → one login serves both.
 ENV CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
 
 # CMD (/hermeswebui_init.bash) inherited from base — do not override.
