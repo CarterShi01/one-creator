@@ -7,6 +7,11 @@
 > 「LLM 怎么基于笔记学习/总结/自我进化」的**学习回路**见 [`notebook-learning-loop.md`](./notebook-learning-loop.md)
 > (§3.6 逼近引擎 / 上浮 的算法落地,经一轮 deep-research 核查综合)。
 
+> ⚠️ **范围收敛(2026-06,后于本文的决定)**:notebook **回归纯个人笔记**。早期把「项目内容 + 各手协作上下文 + 项目级 event-sourcing」放进 notebook 的设想**已废**——**项目只在项目 repo**(`AGENTS.md` / `docs/adr/` / 代码 + Kanban)。
+> **本文以下章节作废**:§2「成为各手交互信息的场所」;§3.4 + §4 的 `projects/<p>/roles/.../events/` 树;§3.5 / §3.6 的**项目级** event-sourcing / converge-per-project。
+> **仍有效**:§3.1 格式、§3.2(+ 最新「Obsidian 主力 + SilverBullet 只读」)、§3.3 同仓、§3.8/§3.9 多模态分层/分阶段、§5 git 同步。
+> 学习回路改为**只在个人知识上跑**(见 [`notebook-learning-loop.md`](./notebook-learning-loop.md) 顶部)。
+
 ---
 
 ## 1. 背景与目标

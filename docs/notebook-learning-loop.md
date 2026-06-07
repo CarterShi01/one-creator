@@ -4,6 +4,10 @@
 > 本文定**学习回路(learning loop)**——LLM 怎么基于这些笔记**学习 / 总结 / 自我进化**。即「重头戏」。
 > 状态标注 ✅已定 / 🔵推荐待拍板 / 🟡已设计未落地 / ⬜未做。
 
+> ⚠️ **范围收敛(2026-06)**:notebook 已回归**纯个人笔记**,项目内容只在项目 repo(+ Kanban)。故本回路**只在个人知识上跑**:
+> L0 = 个人笔记 / `growth/`(**不再是项目 event 流**);文中「项目 event-sourcing / converge-per-project」部分**作废**。
+> 三步蒸馏 → 写 `knowledge/` → 上浮 `MEMORY/USER` → status 折叠 + git 回滚护栏,**仍适用于个人知识**。执行者 = 未来 `NotebookManager` 角色(out-of-band)。
+
 > **方法与诚实边界**:本文结论来自一轮 deep-research(5 角度 / 19 源 / 77 claim 抽取 / 25 条 3 票对抗式核查 →
 > 23 confirmed、2 killed)+ 融合既有设计。⚠️ **没有任何来源端到端验证过「Hermes skill + no_agent cron +
 > plain-md」这套确切组合**;以下是带引证的**综合**,不是现成配方。来源多为 2025–2026 快速迭代的 preprint。
