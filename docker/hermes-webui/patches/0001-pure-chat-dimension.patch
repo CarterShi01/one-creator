@@ -422,7 +422,7 @@ index 925247e6..6e4b24f5 100644
          status = int(response.pop("_status", 200) or 200)
          diag.stage("response_write") if diag else None
 diff --git a/static/index.html b/static/index.html
-index 7d6280c3..c7c5075c 100644
+index c91eac80..e596ac3a 100644
 --- a/static/index.html
 +++ b/static/index.html
 @@ -587,6 +587,13 @@
@@ -432,7 +432,7 @@ index 7d6280c3..c7c5075c 100644
 +            <div id="chatModeChipWrap" class="composer-profile-wrap">
 +              <button class="composer-profile-chip chat-mode-chip" id="chatModeChip" type="button" onclick="toggleChatMode()" title="对话模式 — 脑(agentic,走 Hermes 大脑+工具)/ 纯聊天(直连计量 router,只带本窗口历史,不走大脑)" aria-pressed="false">
 +                <span class="composer-profile-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-+                <span class="composer-profile-label" id="chatModeChipLabel">脑</span>
++                <span class="composer-profile-label" id="chatModeChipLabel">Brain</span>
 +                <span class="composer-profile-chevron" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
 +              </button>
 +            </div>
@@ -452,7 +452,7 @@ index 0c481b90..5baf6a2d 100644
        attachments:uploaded.length?uploaded:undefined
      })});
 diff --git a/static/ui.js b/static/ui.js
-index f3cfa6e1..54438ef7 100644
+index f3cfa6e1..5dc10b5b 100644
 --- a/static/ui.js
 +++ b/static/ui.js
 @@ -907,6 +907,33 @@ window.addEventListener('visibilitychange',()=>{
@@ -471,11 +471,11 @@ index f3cfa6e1..54438ef7 100644
 +    const chip=document.getElementById('chatModeChip');
 +    const label=document.getElementById('chatModeChipLabel');
 +    const pure=_chatMode==='pure-chat';
-+    if(label) label.textContent=pure?'纯聊天':'脑';
++    if(label) label.textContent=pure?'Pure Chat':'Brain';
 +    if(chip){
 +      chip.setAttribute('aria-pressed',pure?'true':'false');
 +      chip.style.borderColor=pure?'#22c55e':'';
-+      chip.style.color=pure?'#22c55e':'';
++      chip.style.color=pure?'#22c55e':'#fff';
 +    }
 +  }catch(_){}
 +}
