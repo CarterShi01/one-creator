@@ -1,0 +1,10 @@
+name: cto
+version: 0.1.0
+description: "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行"
+hermes_requires: ">=0.13.0"
+author: one-creator
+license: MIT
+# 能力真相源 = 本目录(SOUL.md + config.overrides.yaml + skills/);agent-card.json 是 A2A 标准声明。
+distribution_owned:
+  - SOUL.md
+  - skills/

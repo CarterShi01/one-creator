@@ -1,0 +1,13 @@
+# 团队花名册 manifest —— install-team.sh 据此安装(顺序 + tier)。
+# 能力真相源在 profiles/<role>/(SOUL+config.overrides+skills+agent-card);本表只列"谁在队 + 是否默认建"。
+# 路由(什么事→谁)见 routing.md;全景见 TEAM.md(生成)。
+team: monge-ai-core
+roles:
+  - { name: cto,       tier: default,  profile: profiles/cto }
+  - { name: dev,       tier: default,  profile: profiles/dev }
+  - { name: qa,        tier: default,  profile: profiles/qa }
+  - { name: mongolist, tier: default,  profile: profiles/mongolist }
+  # 以后扩大(--all 才建):
+  # - { name: pm,       tier: optional, profile: profiles/pm }
+  # - { name: security, tier: optional, profile: profiles/security }
+  # - { name: ops,      tier: optional, profile: profiles/ops }

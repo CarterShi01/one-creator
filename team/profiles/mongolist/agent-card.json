@@ -1,0 +1,32 @@
+{
+  "name": "Mongolist Agent",
+  "version": "0.1.0",
+  "description": "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作、整形黄金集;编码回归 block merge",
+  "provider": {
+    "organization": "one-creator"
+  },
+  "x-oc": {
+    "role": "mongolist",
+    "tier": "default",
+    "model": "tc-code",
+    "spawn": "leaf",
+    "does": "traditional-Mongolian encoding/shaping/transliteration review; blocks on regressions",
+    "toolsets": [
+      "hermes-cli",
+      "terminal",
+      "file"
+    ],
+    "mcp": [],
+    "hand": "claude-code"
+  },
+  "skills": [
+    {
+      "id": "software-development",
+      "name": "software-development",
+      "description": "software-development",
+      "tags": [
+        "mongolist"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Dev Agent",
+  "version": "0.1.0",
+  "description": "开发:挑顶票→choose-engine 委派 Claude Code/Codex/terminal 实现→开 draft PR,不 merge/不部署",
+  "provider": {
+    "organization": "one-creator"
+  },
+  "x-oc": {
+    "role": "dev",
+    "tier": "default",
+    "model": "tc-code",
+    "spawn": "leaf",
+    "does": "pick ticket → writing-plans (if design-heavy) → delegate CC/Codex → PR",
+    "toolsets": [
+      "hermes-cli",
+      "terminal",
+      "file",
+      "code_execution"
+    ],
+    "mcp": [],
+    "hand": "claude-code"
+  },
+  "skills": [
+    {
+      "id": "software-development",
+      "name": "software-development",
+      "description": "software-development",
+      "tags": [
+        "dev"
+      ]
+    },
+    {
+      "id": "autonomous-ai-agents",
+      "name": "autonomous-ai-agents",
+      "description": "autonomous-ai-agents",
+      "tags": [
+        "dev"
+      ]
+    },
+    {
+      "id": "writing-plans",
+      "name": "writing-plans",
+      "description": "writing-plans",
+      "tags": [
+        "dev"
+      ]
+    }
+  ]
+}

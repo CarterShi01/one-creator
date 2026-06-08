@@ -104,7 +104,20 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 
 **已落地(2026-06-08 重构)**:建 `team/` 一级目录(build.sh/roster.tsv/souls/skills/source/team.protected.json/README);7 角色 SOUL 策展进 `team/souls/`(worker 自动追加 `_worker-discipline.md` 看板纪律);你旧 4 SOUL 的 monge-ai 产品上下文(传统≠西里尔门禁/多供应商不训模型/服务端竖排/不碰密钥/worktree)保留进 bootstrap 的 `AGENTS.md`;**已退役 `scripts/setup-role-team.sh` + `scripts/role-team/`**;保留你的 installer 机制(--clone/--description/board)演进为 `team/build.sh`;修了 SOUL.md bug。
 
-**待办**:给 Dev 挂 `writing-plans`(补回 architect 设计严谨);ops/deploy 按 monge-ai 平台重写(见 `team/source/oh-my-hermes/OC-ADAPTATIONS.md`);清理仍引用旧 `scripts/role-team` 的文档(`role-team-setup.md` 等);未来内容源(oh-my-codex/paperclip/PAI)入 `team/source/`。
+**待办**:给 Dev 挂 `writing-plans`(✅ 已做);ops/deploy 按 monge-ai 平台重写;清理仍引用旧 `scripts/role-team` 的文档(✅ 已做)。
+
+## 8. team-as-code 重构为 monorepo-of-profile-distributions(2026-06-08)
+
+调研业界 Hermes 最佳实践(`docs/team-references.md`):Hermes 原生能力单元 = **profile-distribution**;团队级全景是 GAP;业界标准 = **A2A AgentCard**(能力声明)+ **squad 布局**(团队/路由外壳)。据此把 `team/` 从"souls/ + build.sh(--clone)"重构为:
+
+- **`team/profiles/<role>/` = 完整 distribution = 能力唯一真相源**:`SOUL.md`(自包含)+ `config.overrides.yaml`(差异化 delta:model/toolsets/disabled/mcp)+ `agent-card.json`(A2A 标准声明)+ `skills/`(策展)+ `distribution.yaml`。
+- **关系反转**:`team/profiles`(git)= 蓝图真相源;`hermes-home/profiles` = 装出来的运行实例 + 累积态。`install-team.sh` 单向 git→机器;运行态(memories/sessions/creds)永不覆盖(`team.protected.json`)。
+- **不再 `--clone` homogenize**:install 按各 distribution 的 `config.overrides` + 裁剪 skills **差异化**(修了 4 角色 skill 一模一样的根因)。
+- **`TEAM.md` 生成**(`gen-team.sh` 读 agent-card)= 真"一眼看清";`roster.yaml` = 花名册 manifest;`routing.md` = 路由。
+- 退役 `scripts/role-team`(早)+ `team/{build.sh,roster.tsv,souls/}`(本次,内容迁入 profiles/)。
+- 这是本文 §1/§2(能力=profile-distribution,非手写 catalog)的**真正落地**;仍 glue-only。
+
+**待办**:`install-team.sh` 在容器内实跑一次(把核心4装进 hermes-home);per-role skills 实测裁剪效果;mongolist 的 Mongolian MCP + encoding-review skill;model 逐角色调(OAuth 通后)。
 
 ---
 
