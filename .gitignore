@@ -7,6 +7,9 @@
 # oc-pattern/ is the reusable-mechanism area + its OWN git repo (copier scaffold templates → github.com/CarterShi01/oc-pattern).
 /oc-pattern/
 
+# notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/notebook-manager). Managed by the notebook-manager profile; exposed to hands at container /notebook.
+/notebook/
+
 # Secrets / runtime state — never commit.
 /.env
 /.env.bak*

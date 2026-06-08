@@ -18,7 +18,7 @@ for line in (ROOT / "hermes-home/.env").read_text().splitlines():
 if not TOKEN:
     sys.exit("NOTION_TOKEN 未在 hermes-home/.env 找到")
 
-OUT = ROOT / "hermes-home/notebook/imported-notion"
+OUT = ROOT / "notebook/imported-notion"   # notebook 已迁出 hermes-home → one-creator/notebook(独立 repo notebook-manager)
 ASSETS = OUT / "_assets"
 NVER = "2022-06-28"
 DB_FILTER = "OurCause"

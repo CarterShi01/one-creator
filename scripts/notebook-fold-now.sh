@@ -23,5 +23,5 @@ else
   echo "[fold-now] ⚠️ 找不到 $SRC(host 未登录 claude?)。沿用现有 creds(可能已过期 → 会 401)。"
 fi
 
-# 2. 跑 fold(复用 cron 脚本,HERMES_HOME 指 host 路径)
-HERMES_HOME="$HH" bash "$HH/scripts/notebook-fold.sh"
+# 2. 跑 fold(复用 cron 脚本;notebook 已迁出 → NOTEBOOK_DIR 指 host 上的 one-creator/notebook)
+NOTEBOOK_DIR="$ROOT/notebook" HERMES_HOME="$HH" bash "$HH/scripts/notebook-fold.sh"
