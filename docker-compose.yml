@@ -79,6 +79,8 @@ services:
       # vendor、.env、docker-compose.yml(防 agent 改自己正在跑的栈)。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
+      # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
+      - ./team:/one-creator/team
       - ./docs:/one-creator/docs
       # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)
       - ./README.md:/one-creator/README.md
