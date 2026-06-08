@@ -1,0 +1,9 @@
+name: chief-of-staff
+version: 0.1.0
+description: "幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报"
+hermes_requires: ">=0.13.0"
+author: one-creator
+license: MIT
+distribution_owned:
+  - SOUL.md
+  - skills/

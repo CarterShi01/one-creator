@@ -1,0 +1,9 @@
+name: marketing-lead
+version: 0.1.0
+description: "营销负责人:品牌定位、营销策略、各渠道统筹"
+hermes_requires: ">=0.13.0"
+author: one-creator
+license: MIT
+distribution_owned:
+  - SOUL.md
+  - skills/

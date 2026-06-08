@@ -1,5 +1,5 @@
 {
-  "name": "CTO Agent",
+  "name": "Cto Agent",
   "version": "0.1.0",
   "description": "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行",
   "provider": {
@@ -7,10 +7,12 @@
   },
   "x-oc": {
     "role": "cto",
-    "tier": "default",
+    "division": "leadership",
+    "tier": "core",
+    "autonomy": "autonomous",
     "model": "tc-code",
     "spawn": "orchestrator",
-    "does": "decompose / route / escalate / founder report (never executes)",
+    "does": "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行",
     "toolsets": [
       "hermes-cli",
       "kanban",
@@ -25,7 +27,8 @@
       "name": "devops/kanban-orchestrator",
       "description": "devops/kanban-orchestrator",
       "tags": [
-        "cto"
+        "cto",
+        "leadership"
       ]
     }
   ]

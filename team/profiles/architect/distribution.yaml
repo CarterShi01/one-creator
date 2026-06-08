@@ -1,0 +1,9 @@
+name: architect
+version: 0.1.0
+description: "系统架构师:选型、接口契约、技术路线、架构评审"
+hermes_requires: ">=0.13.0"
+author: one-creator
+license: MIT
+distribution_owned:
+  - SOUL.md
+  - skills/

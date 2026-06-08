@@ -1,0 +1,9 @@
+name: seo
+version: 0.1.0
+description: "SEO/ASO:关键词、内容结构、应用商店优化"
+hermes_requires: ">=0.13.0"
+author: one-creator
+license: MIT
+distribution_owned:
+  - SOUL.md
+  - skills/

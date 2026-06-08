@@ -1,10 +1,9 @@
 name: mongolist
 version: 0.1.0
-description: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作、整形黄金集;编码回归 block merge"
+description: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge"
 hermes_requires: ">=0.13.0"
 author: one-creator
 license: MIT
-# 能力真相源 = 本目录(SOUL.md + config.overrides.yaml + skills/);agent-card.json 是 A2A 标准声明。
 distribution_owned:
   - SOUL.md
   - skills/

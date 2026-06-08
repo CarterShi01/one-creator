@@ -1,0 +1,35 @@
+{
+  "name": "Support Agent",
+  "version": "0.1.0",
+  "description": "客服:意图分类、回复草稿、升级规则(老年友好)",
+  "provider": {
+    "organization": "one-creator"
+  },
+  "x-oc": {
+    "role": "support",
+    "division": "ops-support",
+    "tier": "optional",
+    "autonomy": "hitl-assistant",
+    "model": "tc-code",
+    "spawn": "leaf",
+    "does": "客服:意图分类、回复草稿、升级规则(老年友好)",
+    "toolsets": [
+      "hermes-cli",
+      "web",
+      "file"
+    ],
+    "mcp": [],
+    "hand": "claude-code"
+  },
+  "skills": [
+    {
+      "id": "productivity",
+      "name": "productivity",
+      "description": "productivity",
+      "tags": [
+        "support",
+        "ops-support"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+name: growth
+version: 0.1.0
+description: "增长:转化漏斗、裂变路径、留存、增长实验"
+hermes_requires: ">=0.13.0"
+author: one-creator
+license: MIT
+distribution_owned:
+  - SOUL.md
+  - skills/

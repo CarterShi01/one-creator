@@ -1,16 +1,18 @@
 {
-  "name": "QA Agent",
+  "name": "Qa Agent",
   "version": "0.1.0",
-  "description": "测试:审 PR(build/健康/正确性)→人话总结给创始人,如实报失败,不 merge/不改代码",
+  "description": "测试:审 PR(build/健康/正确性)→人话总结,如实报失败",
   "provider": {
     "organization": "one-creator"
   },
   "x-oc": {
     "role": "qa",
-    "tier": "default",
+    "division": "engineering",
+    "tier": "core",
+    "autonomy": "autonomous",
     "model": "tc-code",
     "spawn": "leaf",
-    "does": "tests / regression / closed-loop smoke / correctness checks",
+    "does": "测试:审 PR(build/健康/正确性)→人话总结,如实报失败",
     "toolsets": [
       "hermes-cli",
       "terminal",
@@ -27,7 +29,8 @@
       "name": "dogfood",
       "description": "dogfood",
       "tags": [
-        "qa"
+        "qa",
+        "engineering"
       ]
     },
     {
@@ -35,7 +38,8 @@
       "name": "software-development",
       "description": "software-development",
       "tags": [
-        "qa"
+        "qa",
+        "engineering"
       ]
     }
   ]

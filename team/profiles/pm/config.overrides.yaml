@@ -1,0 +1,7 @@
+# 差异化能力 delta —— install-team.sh 合并进 profile config.yaml。
+model:
+  default: tc-code
+toolsets: ["hermes-cli", "web", "file"]
+agent:
+  disabled_toolsets: ["code_execution"]
+mcp_servers: {}

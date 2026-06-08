@@ -1,10 +1,9 @@
 name: dev
 version: 0.1.0
-description: "开发:挑顶票→choose-engine 委派 Claude Code/Codex/terminal 实现→开 draft PR,不 merge/不部署"
+description: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR"
 hermes_requires: ">=0.13.0"
 author: one-creator
 license: MIT
-# 能力真相源 = 本目录(SOUL.md + config.overrides.yaml + skills/);agent-card.json 是 A2A 标准声明。
 distribution_owned:
   - SOUL.md
   - skills/

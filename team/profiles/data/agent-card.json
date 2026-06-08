@@ -1,0 +1,45 @@
+{
+  "name": "Data Agent",
+  "version": "0.1.0",
+  "description": "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线",
+  "provider": {
+    "organization": "one-creator"
+  },
+  "x-oc": {
+    "role": "data",
+    "division": "data",
+    "tier": "optional",
+    "autonomy": "autonomous",
+    "model": "tc-code",
+    "spawn": "leaf",
+    "does": "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线",
+    "toolsets": [
+      "hermes-cli",
+      "terminal",
+      "file",
+      "code_execution"
+    ],
+    "mcp": [],
+    "hand": "claude-code"
+  },
+  "skills": [
+    {
+      "id": "data-science",
+      "name": "data-science",
+      "description": "data-science",
+      "tags": [
+        "data",
+        "data"
+      ]
+    },
+    {
+      "id": "mlops",
+      "name": "mlops",
+      "description": "mlops",
+      "tags": [
+        "data",
+        "data"
+      ]
+    }
+  ]
+}

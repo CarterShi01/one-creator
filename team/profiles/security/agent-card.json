@@ -1,0 +1,44 @@
+{
+  "name": "Security Agent",
+  "version": "0.1.0",
+  "description": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge",
+  "provider": {
+    "organization": "one-creator"
+  },
+  "x-oc": {
+    "role": "security",
+    "division": "engineering",
+    "tier": "core",
+    "autonomy": "autonomous",
+    "model": "tc-code",
+    "spawn": "leaf",
+    "does": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge",
+    "toolsets": [
+      "hermes-cli",
+      "terminal",
+      "file"
+    ],
+    "mcp": [],
+    "hand": "claude-code"
+  },
+  "skills": [
+    {
+      "id": "software-development",
+      "name": "software-development",
+      "description": "software-development",
+      "tags": [
+        "security",
+        "engineering"
+      ]
+    },
+    {
+      "id": "github",
+      "name": "github",
+      "description": "github",
+      "tags": [
+        "security",
+        "engineering"
+      ]
+    }
+  ]
+}

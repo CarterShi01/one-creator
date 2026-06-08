@@ -1,6 +1,6 @@
-# 差异化能力 delta —— install-team.sh 把这几个键合并进 hermes-home/profiles/mongolist/config.yaml(其余保持 create 默认)。
+# 差异化能力 delta —— install-team.sh 合并进 profile config.yaml。
 model:
-  default: tc-code          # 当前唯一安全值;OAuth 调通后逐角色可调(oauth-opus-*)
+  default: tc-code
 toolsets: ["hermes-cli", "terminal", "file"]
 agent:
   disabled_toolsets: []

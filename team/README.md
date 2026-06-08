@@ -26,11 +26,21 @@ team/
 │   ├── install-team.sh  # team/ → hermes-home 单向安装(create--clone 拿router配置 + 合并overrides + 裁skills + 挂CC手 + chown)
 │   └── gen-team.sh      # 从 profiles/*/agent-card.json 重新生成 TEAM.md
 ├── team.protected.json  # 安装永不覆盖的 runtime 路径(memories/sessions/creds/state)
-└── source/              # 外部开源参考项目(只挖不跑:squad/oh-my-codex/PAI/hermes-paperclip-adapter)
+└── source/              # 外部开源参考项目(只挖不跑):agency-agents(业务 org chart)· voltagent/wshobson(工程)· squad · oh-my-codex · PAI · oh-my-hermes · hermes-paperclip-adapter
 ```
 
-## 花名册(Phase-1 核心 4)
-cto(脑·总指挥,只路由)· dev(实现,choose-engine 委派 CC/Codex)· qa(测试)· mongolist(蒙文编码评审)。pm/security/ops 以后 `--all` 扩大。
+## 花名册(创业团队:23 agent / 11 division + 3 human)
+全景见 **`TEAM.md`**(生成)。按 division:
+- **leadership**:cto(只路由总指挥)· chief-of-staff
+- **engineering**:architect · dev · frontend · qa · security · code-reviewer · devops
+- **product/design/data/domain**:pm · designer · data · **mongolist**(蒙文编码评审)
+- **gtm-marketing**:market-researcher · content-writer · seo · social-media · growth · marketing-lead
+- **gtm-sales / ops / strategy**:sales · finance · support · researcher
+- **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `profiles/_HUMAN.md`)
+
+**tier**:`core`(8,默认装:cto/architect/dev/frontend/qa/security/pm/mongolist)· `optional`(15,`--all` 才装,gtm/ops/strategy)。
+**autonomy**(尊重 build-vs-buy):`autonomous`(13,可自跑:工程/研究/编码审)· `hitl-assistant`(10,产草稿、创始人拍板;对外/不可逆动作必须人工门)。
+安装:`install-team.sh`(默认 core)/ `install-team.sh --all`(全建)。
 
 ## 用法
 ```bash

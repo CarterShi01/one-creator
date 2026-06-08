@@ -10,3 +10,12 @@
 [submodule "team/source/squad"]
 	path = team/source/squad
 	url = https://github.com/bradygaster/squad
+[submodule "team/source/agency-agents"]
+	path = team/source/agency-agents
+	url = https://github.com/msitarzewski/agency-agents
+[submodule "team/source/voltagent-subagents"]
+	path = team/source/voltagent-subagents
+	url = https://github.com/VoltAgent/awesome-claude-code-subagents
+[submodule "team/source/wshobson-agents"]
+	path = team/source/wshobson-agents
+	url = https://github.com/wshobson/agents
