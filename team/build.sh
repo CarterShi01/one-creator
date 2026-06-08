@@ -123,6 +123,19 @@ if [ "$MAKE_BOARD" -eq 1 ]; then
   echo
 fi
 
+# ── 以 root 跑(sudo docker compose exec)时,把新建文件归还 hermes-home 属主 ──────
+# 否则 CC 手以 hermes 用户跑,读不了 root 拥有的 .claude.json/.credentials.json(600)。
+# 用 -u hermes 跑则 id≠0,自动跳过。
+if [ "$(id -u)" = "0" ]; then
+  echo "▶ 检测到 root 运行 → chown 回 hermes-home 属主"
+  for p in $(awk -F'\t' '!/^#/ && NF>=2 {print $1}' "$ROSTER"); do
+    [ -d "$PROFILES_DIR/$p" ] && chown -R --reference="$HOME_DIR" "$PROFILES_DIR/$p" 2>/dev/null || true
+  done
+  chown -R --reference="$HOME_DIR" "$HOME_DIR/skills" "$HOME_DIR/workflows" 2>/dev/null || true
+  echo "  ✓ 已 chown(profiles + skills + workflows)"
+  echo
+fi
+
 cat <<EOF
 ✅ 团队已重建。后续:
   1) profile/SOUL/config/description 随 hermes-home git 备份到 notebook(.env/sessions/*.db 排除)。
