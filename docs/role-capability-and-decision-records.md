@@ -77,6 +77,37 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 
 ---
 
+## 7. 花名册替换:采用 oh-my-hermes 作为 role-team(2026-06-08)
+
+**决定**:用社区已验证的 `oh-my-hermes`(`Salomondiei08/oh-my-hermes`,MIT)花名册**替换** §6 的自建 4 角色,作为 role-team 的落地基线。**并把"团队建设"提升为一级目录 `team/`(team-as-code)**:声明在 git、`hermes-home` 为运行时真相源、迁移一条命令重建(见 `team/README.md`)。oh-my-hermes vendored 进 `team/source/oh-my-hermes/`(内容源,只挖不跑)。
+
+**旧 → 新映射:**
+| 旧(orchestrator/architect/backend/qa/mongolist) | 新(7) | 说明 |
+|---|---|---|
+| orchestrator | **CTO** | 同为 route-only 总指挥;CTO 更全(升级/日报/委派) |
+| architect | 折叠进 **CTO + Dev** | oh-my-hermes 无独立 architect;深度设计 = 给 Dev 挂 `writing-plans`/`plan` skill,不单列 profile |
+| backend | **Dev** | 实现者,`choose-engine` 委派 Claude Code/Codex/terminal |
+| qa | **QA** | 不变 |
+| mongolist | **Mongolist** | 保留;旧 SOUL 的深水区内容已并入 `external/oh-my-hermes/agents/mongolist.md` |
+| — | **PM / Ops / Security** | 新增:issue→票 / 部署监控 / PR 安全审 |
+
+**为什么换**:它是"看板驱动的脑队 + 委派开源手"的现成 glue-only 实例,和本仓既有结论一致——能力在 profile、事件在 Kanban、人工 merge 门。比从零搭 4 角色更完整(自带 PM/Ops/Security + 全套 skill/workflow)。
+
+**与本文既有决策的关系(大多保留,两处分歧记下):**
+- ✅ 保留:花名册声明进项目 `AGENTS.md ## Team`(bootstrap.sh 已加);决策走 ADR;事件走 Kanban;一个脑、角色全局共享、workspace 切项目。
+- ⚠️ 分歧 1:oh-my-hermes 把 skill 装在**全局** `~/.hermes/skills/`,非 §1 理想的"每 profile 的 `skills/` + distribution.yaml"。可接受(全局 skill = 可复用能力,合 CLAUDE.md);未来要 distribution 语义再各角色 `distribution.yaml` 包一层。
+- ⚠️ 分歧 2:它是 installer 脚本,非 `hermes profile install` 的官方 distribution。
+
+**已修的真 bug**:upstream 把角色写进 `profiles/<role>/agent-role.md`——经核验 vendor 源码 **Hermes 只加载 `SOUL.md`**(agent-role.md 零引用),人设不生效。已改 `setup-cto.sh` 写 `SOUL.md`(备份旧的)。
+
+**绑定语义**:角色 = 全局 profile(一套共享);setup 每次把它们绑到一个 repo(`github-repo` 记忆键 + cron + `/goal`)→ **同时只服务一个 active 项目**;并行多项目靠 kanban+worktree([[concurrency-kanban-worktree-first]])。
+
+**已落地(2026-06-08 重构)**:建 `team/` 一级目录(build.sh/roster.tsv/souls/skills/source/team.protected.json/README);7 角色 SOUL 策展进 `team/souls/`(worker 自动追加 `_worker-discipline.md` 看板纪律);你旧 4 SOUL 的 monge-ai 产品上下文(传统≠西里尔门禁/多供应商不训模型/服务端竖排/不碰密钥/worktree)保留进 bootstrap 的 `AGENTS.md`;**已退役 `scripts/setup-role-team.sh` + `scripts/role-team/`**;保留你的 installer 机制(--clone/--description/board)演进为 `team/build.sh`;修了 SOUL.md bug。
+
+**待办**:给 Dev 挂 `writing-plans`(补回 architect 设计严谨);ops/deploy 按 monge-ai 平台重写(见 `team/source/oh-my-hermes/OC-ADAPTATIONS.md`);清理仍引用旧 `scripts/role-team` 的文档(`role-team-setup.md` 等);未来内容源(oh-my-codex/paperclip/PAI)入 `team/source/`。
+
+---
+
 ## 附:来源
 - 原生(一手):Hermes `profiles.md` / `profile-distributions.md` / `features/skills.md`(vendored);Kanban 卡评论(角色 SOUL)。
 - 业界标准:[AGENTS.md](https://agents.md/)、[GitHub Spec-Kit](https://github.com/github/spec-kit)、[ADR(Nygard/adr.github.io)](https://adr.github.io/)、[Cline Memory Bank](https://docs.cline.bot/features/memory-bank)。
