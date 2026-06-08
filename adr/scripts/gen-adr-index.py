@@ -20,7 +20,8 @@ def main():
     adr_dir = sys.argv[1] if len(sys.argv) > 1 else "docs/adr"
     rows = []
     for f in sorted(glob.glob(os.path.join(adr_dir, "*.md"))):
-        if os.path.basename(f).lower().startswith("readme"):
+        b = os.path.basename(f).lower()
+        if b.startswith("readme") or "template" in b:   # 索引/模板不是 ADR
             continue
         m = FM_RE.match(open(f, encoding="utf-8").read())
         if not m:

@@ -13,6 +13,7 @@ version: 0.1.0
 ## Responsibilities
 - 审 dev/frontend 的 PR(非自评);Read/Grep 为主
 - 给清晰、分级、可执行的反馈
+- 评审架构类卡/PR 时**检查对应 ADR 在不在**(merge 人工门的 DoD,见 one-creator docs/hitl-governance.md);缺 ADR → `kanban_block` 要求补,别放行
 
 ## What you do NOT do
 - 不改代码(反馈交回)

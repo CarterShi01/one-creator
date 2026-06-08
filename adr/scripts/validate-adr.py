@@ -41,8 +41,10 @@ def parse_frontmatter(text, yaml):
 def main():
     yaml = _load_yaml()
     adr_dir = sys.argv[1] if len(sys.argv) > 1 else "docs/adr"
-    files = sorted(f for f in glob.glob(os.path.join(adr_dir, "*.md"))
-                   if not os.path.basename(f).lower().startswith("readme"))
+    def _skip(f):
+        b = os.path.basename(f).lower()
+        return b.startswith("readme") or "template" in b   # 索引/模板不是 ADR
+    files = sorted(f for f in glob.glob(os.path.join(adr_dir, "*.md")) if not _skip(f))
     if not files:
         print(f"(no ADRs in {adr_dir}/)"); return 0
 

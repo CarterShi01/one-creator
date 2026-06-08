@@ -39,6 +39,16 @@
         "architect",
         "engineering"
       ]
+    },
+    {
+      "id": "write-adr-from-decision",
+      "name": "write-adr-from-decision",
+      "description": "distill a converged kanban decision into a standard ADR (MADR+AgDR frontmatter)",
+      "tags": [
+        "architect",
+        "decision-records",
+        "governance"
+      ]
     }
   ]
 }

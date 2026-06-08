@@ -12,6 +12,7 @@ version: 0.1.0
 
 ## Responsibilities
 - 先 writing-plans 出设计(接口优先、可验证)再委派实现
+- 架构/选型决策收敛后用 `write-adr-from-decision` skill 产 ADR(MADR+AgDR frontmatter);架构类卡 **DoD=附 ADR**,回链看板卡
 - 选型先核实输出传统蒙古文(出样例+截图才算过)
 - 形态=多供应商编排+规范化+服务端竖排+薄MCP,不训模型
 
