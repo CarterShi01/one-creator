@@ -51,10 +51,10 @@ services:
       #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
       #   去掉了 notebook 抽象:memories 现在原生落在 ./hermes-home/memories。
       - ./hermes-home:/home/hermes/.hermes
-      # 知识中枢 notebook:物理住在 ./hermes-home/notebook(= 随 one-creator-notebook 仓免费备份),
-      # 但单独以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,无需翻进大脑私人 home
-      # (.env/凭证/sessions/kanban.db)。挂顶层(非 /workspace/notebook)避免在宿主 oc-hands-workspace 造空挂载点。
-      - ./hermes-home/notebook:/notebook
+      # 知识中枢 notebook:独立项目 repo(CarterShi01/notebook-manager),物理住 ./notebook(已从 hermes-home 迁出,
+      # 自有 sync,见 docs/notebook-migration.md)。仍以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,
+      # 无需翻进大脑私人 home(.env/凭证/sessions/kanban.db)。挂顶层避免在宿主 oc-hands-workspace 造空挂载点。
+      - ./notebook:/notebook
       # Expose agent source so the WebUI can install its Python deps from it.
       - hermes-agent-src:/opt/hermes
       # config / identity / env 现在原生住在 hermes-home(config.yaml / SOUL.md / .env),
@@ -125,8 +125,8 @@ services:
     volumes:
       # Same host home dir as the agent — shared memory/sessions/state/CC-login.
       - ./hermes-home:/home/hermeswebui/.hermes
-      # 知识中枢 notebook(同 agent 服务):顶层 /notebook 暴露给手,物理仍在 hermes-home → 随 one-creator-notebook 备份。
-      - ./hermes-home/notebook:/notebook
+      # 知识中枢 notebook(同 agent 服务):顶层 /notebook 暴露给手,物理在 ./notebook(独立 repo notebook-manager)。
+      - ./notebook:/notebook
       # Agent source (read-only) — WebUI installs the agent's Python deps from it.
       - hermes-agent-src:/home/hermeswebui/.hermes/hermes-agent:ro
       # config/identity/env 原生住在 hermes-home,随上面的 ./hermes-home bind 加载 — 无需单独挂载。
@@ -266,6 +266,43 @@ services:
     networks:
       - hermes-net
 
+  # ── 飞书/Lark MCP(用户身份,持久化) ─────────────────────────────────────
+  # 第三方 OSS @larksuiteoapi/lark-mcp,从 docker/lark-mcp/ build(vendor 官方 Dockerfile,
+  # 内含 gnome-keyring → keytar 可用 → 用户令牌加密落盘 + refresh_token 自动刷新)。
+  # 大脑在内网连 http://lark-mcp:3000/mcp(streamable)。【不发布宿主端口】(3000 被
+  # silverbullet 占;内网容器各自端口空间,互不冲突)。首次 OAuth 登录见 docs/hand-lark.md,
+  # 之后令牌在 lark-data 卷里自动刷新,重启免登录。creds 从 compose 根 .env 注入(${LARK_APP_*})。
+  lark-mcp:
+    build:
+      context: ./docker/lark-mcp
+    container_name: oc-lark-mcp
+    command:
+      - mcp
+      - -m
+      - streamable                 # HTTP 流式,endpoint /mcp(对照 playwright)
+      - --host
+      - "0.0.0.0"                  # 容器内绑 0.0.0.0,别的容器才够得到
+      - -p
+      - "3000"
+      - -a
+      - "${LARK_APP_ID}"
+      - -s
+      - "${LARK_APP_SECRET}"
+      # 用户身份令牌(直接 OAuth 换的,见 docs/hand-lark.md)。⚠️ 2h 过期、当前无 refresh
+      # (应用授不了 offline_access)——过期后重跑授权换新 token 填 .env 再 up -d。
+      - -u
+      - "${LARK_USER_TOKEN}"
+      - --token-mode
+      - auto                       # 按 API 自动选 user/tenant(日历走 user、IM 可 tenant)
+      - -t
+      - preset.default,preset.calendar.default   # IM/文档/多维表格 + 日历,24 工具
+    volumes:
+      # 用户令牌 + keyring DB 持久化(named volume;含密钥,不进 hermes-home 备份)
+      - lark-data:/home/node/.local/share
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ── 可视化看板 / crew 工作流编排 (Hermes Studio) ──────────────────────────────
   # 可选,与 webui/notebook 并存。profiles:[studio] → 默认 `up -d` 不起它;
   # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
@@ -329,3 +366,5 @@ volumes:
   hermes-agent-src:
   # Hermes Studio 文件会话存储(--profile studio 时使用)
   studio-sessions:
+  # 飞书 lark-mcp 用户令牌 + keyring 持久化(含密钥,刻意不进 hermes-home 备份)
+  lark-data:

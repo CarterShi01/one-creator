@@ -12,16 +12,18 @@
 | 子目录 | 作用 | 来源 | transport / 消费者 | 端点 / 拉起方式 | 配置在哪 |
 |---|---|---|---|---|---|
 | `playwright/` | **浏览器自动化**(开页、点选、填表、截图、读 DOM/可达性树) | 第三方 OSS 微软官方 `mcr.microsoft.com/playwright/mcp`(钉 digest) | **HTTP / 常驻服务** | 内网 `http://playwright-mcp:8931/mcp`(宿主调试 `127.0.0.1:8931`) | 根 `docker-compose.yml` 的 `playwright-mcp` |
-| `lark/` | **飞书**(收发 IM、日历、读文档/wiki/多维表格) | 第三方 OSS `@larksuiteoapi/lark-mcp`(npx 运行时拉) | **stdio / 大脑子进程** | 无端口;Hermes `npx … lark-mcp` 拉起,走管道 | `hermes-home/config.yaml` 的 `mcp_servers.lark` + `hermes-home/.env` 凭证 |
+| `lark/` | **飞书**(收发 IM、日历、读文档/wiki/多维表格) | 第三方 OSS `@larksuiteoapi/lark-mcp`(从 `docker/lark-mcp/` build,vendor 官方含 gnome-keyring) | **HTTP 常驻服务**(用户身份) | 内网 `http://lark-mcp:3000/mcp`(无宿主端口) | `docker-compose.yml` 的 `lark-mcp` + 根 `.env` 凭证 + named volume `lark-data` |
 
-> ⚠️ 两台模型不同,别套同一套心智:**playwright = HTTP 常驻服务、注册给「手」(Claude Code);
-> lark = stdio 子进程、注册给「大脑」(Hermes)**。下面"拓扑/注册"两节默认讲的是 playwright 那套;
-> lark 是 stdio 例外,细节见 [`lark/.gitkeep`](lark/.gitkeep) 和 [`docs/hand-lark.md`](../../docs/hand-lark.md)。
+> 两台都是 **HTTP 常驻服务 → 注册给大脑(Hermes config.yaml 的 mcp_servers)**,但消费者口径上
+> playwright 也注册给「手」(下面那节讲)。lark 用**用户身份**(OAuth + 持久令牌),首次需一次登录,
+> 细节 + runbook 见 [`lark/.gitkeep`](lark/.gitkeep) 和 [`docs/hand-lark.md`](../../docs/hand-lark.md)。
+> (lark 最初是 stdio 子进程,为拿持久用户身份改成了服务容器。)
 
 ## 拓扑:为什么是「网络服务」而不是「stdio 子进程」
 
 MCP server 有两种跑法:① 客户端把它当子进程 `stdio` 拉起;② 它自己当常驻 HTTP 服务,客户端连 URL。
-两种都在用:**能选就选 ②(playwright)**;**只支持 stdio 的就走 ①(lark)**。
+**本栈一律选 ②**(playwright、lark 都是独立服务容器);只支持 stdio 的件就 vendor 它官方的服务镜像
+(lark 就是这么做的——官方 Dockerfile 带 gnome-keyring,`--mode streamable` 暴露 HTTP)。
 
 playwright 这台选 **② HTTP 常驻服务**,理由:
 - 手(Claude Code)跑在 `hermes-agent` / `hermes-webui` **容器内**;浏览器(Chromium)很重,

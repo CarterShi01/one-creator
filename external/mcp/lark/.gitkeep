@@ -1,14 +1,17 @@
 # lark / 飞书 MCP server slot.
 #
-# 与 playwright 不同,这台是「stdio 子进程型」,不是网络服务:
-#   · 没有 compose 服务、没有端口、没有容器;
-#   · 由 Hermes(大脑)自己 `npx -y @larksuiteoapi/lark-mcp` 拉起,走 stdin/stdout 管道。
-# 因为 @larksuiteoapi/lark-mcp 只支持 stdio(无 HTTP 模式),做成常驻服务要额外加 stdio→HTTP 桥,无收益。
+# 现在是「HTTP 服务型」(和 playwright 同构),不再是 stdio 子进程:
+#   · 独立容器 oc-lark-mcp,从 docker/lark-mcp/ build(vendor 官方 Dockerfile,内含
+#     gnome-keyring → headless 下 keytar 可用 → 用户令牌加密落盘 + refresh_token 自动刷新)。
+#   · --mode streamable,内网 endpoint http://lark-mcp:3000/mcp(不发布宿主端口)。
+#   · 大脑用 URL 连(hermes-home/config.yaml 的 mcp_servers.lark.url),用户身份(--token-mode auto)。
 #
-# 消费者是「大脑」而不是「手」:注册在 Hermes 的 config.yaml,不在 Claude Code 的 .claude.json。
-# 真正的配置不在本目录(都随 hermes-home 备份):
-#   · hermes-home/config.yaml 的 mcp_servers.lark(command + args + presets)
-#   · hermes-home/.env 的 LARK_APP_ID / LARK_APP_SECRET(gitignored,不备份)
-# 接入说明 + host 实测 + 验证步骤:docs/hand-lark.md。
+# 演进:最初是 tenant 身份的 stdio 子进程(只够 IM/文档);为拿持久的用户身份(个人日历)
+# 改成服务容器。详见 docs/hand-lark.md(含首次 OAuth 登录 runbook)。
 #
-# 本目录仅作「我有这台 MCP」的归属位 / 清单标记。将来若要放 server 端配置文件,放这。
+# 配置真身:
+#   · docker/lark-mcp/Dockerfile + docker-compose.yml 的 lark-mcp 服务
+#   · 根 .env 的 LARK_APP_ID / LARK_APP_SECRET(compose 注入,gitignored)
+#   · named volume lark-data(令牌 + keyring,含密钥,不进备份)
+#
+# 本目录仍是「我有这台 MCP」的归属位 / 清单标记。要放 server 端配置文件就放这。
