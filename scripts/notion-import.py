@@ -235,7 +235,7 @@ def main():
                   f'last_edited: "{r.get("last_edited_time","")[:10]}"',
                   f'imported: "{TODAY}"',
                   f'tags: [imported-notion, "ourcause/{sanitize(title)}"]',
-                  "status: staging", "---", "", f"# {t}", ""]
+                  "status: material", "---", "", f"# {t}", ""]
             (folder / f"{slug}.md").write_text("\n".join(fm) + body + "\n", encoding="utf-8")
             idx.append(f"- [[{slug}]] — {r.get('last_edited_time','')[:10]}")
             manifest.append((title, t, len(body)))
