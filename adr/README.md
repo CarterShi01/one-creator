@@ -47,5 +47,7 @@ python3 docs/adr/scripts/gen-adr-index.py docs/adr # 刷索引
 ## 与 HITL 蓝图的接点
 架构类卡 **DoD = 附一份 ADR**;**merge 人工门**检查 ADR 在不在(见 [`../docs/hitl-governance.md`](../docs/hitl-governance.md))。CI validator 是事前自动门,merge 人工是最后兜底。
 
-## 脑侧
-`write-adr-from-decision` skill(architect/相关 profile)按本 schema 产 ADR:从 kanban 事件流蒸馏 → 填 AgDR provenance frontmatter → 回链卡号。
+## 脑侧(谁产 ADR —— 跨层引用,不在本目录)
+**本目录是「标准/产物规范」(→ 装到项目 repo);「谁来产」是角色能力,声明在 [`../team/skills/write-adr-from-decision.md`](../team/skills/write-adr-from-decision.md)(→ 装到 hermes-home 的 architect profile)。两层、两个 install→runtime 目标,刻意分开,靠本节互链。**
+
+`write-adr-from-decision` skill 按本 schema 产 ADR:读 kanban 卡 + 各角色评论 → 蒸馏 → 填 MADR + AgDR provenance frontmatter → 校验 → 回链卡号。架构类卡 DoD = 附 ADR(见 [`../docs/hitl-governance.md`](../docs/hitl-governance.md))。
