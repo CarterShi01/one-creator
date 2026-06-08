@@ -1,0 +1,15 @@
+# 角色花名册(数据驱动 team/build.sh)。制表符分隔。# 开头是注释。
+# 列:name <TAB> tier <TAB> description
+#   name        profile 名(= SOUL 文件 souls/<name>.md;= 看板 assignee)
+#   tier        default = 第一批默认建;optional = 加 --all 才建
+#   description 进 profile.yaml(--description),dispatcher 路由/发现靠它;一行讲清干什么
+#
+# 跨项目复用角色,monge-ai 是第一个用户。花名册来源:team/source/oh-my-hermes(MIT)+ 本地策展。
+# cto = 脑·总指挥(只路由);其余 worker 自动追加 souls/_worker-discipline.md(看板纪律)。
+cto	default	路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行。工具只用 kanban/gateway/memory
+pm	default	产品经理:issue→看板票(目标/为什么/验收/优先级),不实现、不 merge
+dev	default	开发:挑顶票→choose-engine 委派 Claude Code/Codex/terminal 实现→开 draft PR,不 merge/不部署
+qa	default	测试:审 PR(build/健康/正确性)→人话总结给创始人,如实报失败,不 merge/不改代码
+security	default	安全:PR secret/OWASP/依赖 CVE 审,Critical 直接 block merge,不写修复
+mongolist	default	传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作、整形黄金集;编码回归 block merge
+ops	optional	运维:部署/监控/通知/回滚。⚠️ 平台逻辑(Vercel/Supabase)需按 monge-ai 实际平台重写后再启用

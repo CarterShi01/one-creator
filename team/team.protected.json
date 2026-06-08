@@ -1,0 +1,22 @@
+{
+  "_comment": "PAI 式 protect-list:team/build.sh 重建团队时,这些 runtime 路径(相对 HERMES_HOME)永不覆盖/删除。运行时唯一真相源 = hermes-home;build.sh 只写声明层(SOUL/config/description/skills),accumulated state 一律保留。",
+  "never_overwrite": [
+    "memories/",
+    "memories/MEMORY.md",
+    "memories/USER.md",
+    "memories/runlogs/",
+    "profiles/*/sessions/",
+    "profiles/*/.env",
+    "profiles/*/auth.json",
+    "profiles/*/state.db",
+    "profiles/*/state.db-wal",
+    "profiles/*/state.db-shm",
+    "kanban.db",
+    ".credentials.json"
+  ],
+  "backup_before_write": [
+    "profiles/*/SOUL.md",
+    "profiles/*/config.yaml"
+  ],
+  "note": "build.sh 写 SOUL.md 前会备份既有为 SOUL.md.bak-build。memories/sessions/creds/state 从不触碰。"
+}
