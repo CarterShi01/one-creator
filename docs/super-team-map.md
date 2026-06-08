@@ -1,5 +1,8 @@
 # Super Team 版图 — 一人公司全景(L0–L6 · 权威整合版)
 
+<!-- layers × roles × skills × hands(7类执行载体)× 治理 -->
+
+
 > 一张图看清从创始人到执行的整支团队:**4 轴正交骨架 + L0–L6 顶到底视图 + 角色/技能/手/治理各层落地**。
 > 本文是**顶层全景 + 各层落地**的整合;真相源在别处,本文引用不重复:
 > 角色全景 `team/TEAM.md`(生成)· 角色定义 `team/profiles/<role>/` · 治理细节 [`hitl-governance.md`](hitl-governance.md) · 手的隔离机制 [`workmode-pattern.md`](workmode-pattern.md) · 正交轴 [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) · 调研出处 [`team-references.md`](team-references.md)。
@@ -70,22 +73,32 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 - **profile : CC 默认 1:1(推荐),但不锁死**:`CLAUDE_CONFIG_DIR` 只是环境变量,一个 profile 想驱第二套 CC 配置可显式调 `claude.real` 指另一目录;但通常**用"一个 CC 装满 skill"代替**,不为多能力把角色切碎。
 - ⚠️ **别把这层叫 "workmode"**:业界 "mode" 指 plan/build/review(= CC 的 6 个 permission mode:default/acceptEdits/plan/auto/dontAsk/bypassPermissions);**这层(一手 N 份 per-role 配置隔离)业界叫 "per-role CC profile"**。机制(HOME①/config-var-shim②/XDG③ + 凭证 share/isolate)详见 [`workmode-pattern.md`](workmode-pattern.md)。
 
-### 4.2 CC 干不了/不专业 → 专家手(现在该接的 TOP)
-CC **够用**(继续全委托):编码/repo/shell/文件、写作(文档/spec/计划/文案/调研)、分析、基础 PPT、github。
-CC **根本做不了 → 必须专家手**:
-| # | 手 | 为什么 CC 不行 | 工具 | 接法 | 现在? |
-|---|---|---|---|---|---|
-| 1 | **ASR/TTS 语音手** | CC 不能处理音频;"说蒙语↔出蒙文/朗读"是产品命脉 | 多供应商 API(核实输出传统蒙文) | skill 驱 API / MCP | **⭐现在** |
-| 2 | **Mongolian MCP(整形+竖排渲染)** | CC 不能做 HarfBuzz/Pango 竖排整形+FVS/MVS+Menksoft 互转;**护城河** | 自建:mongol_code + hb-shape + Pango;HuffmanTranslit 自写 | stdio MCP(mongolist) | **⭐现在** |
-| 3 | **汉→传统蒙文 MT 手** | 通用 LLM 译传统蒙文不稳,需垂直供应商 | 垂直 MT API | skill 驱 API | **⭐现在** |
-| 4 | image-gen 手 | CC 不能生成图像(祝福图) | FLUX/ComfyUI/SD API | API/MCP | 内容期 |
-| 5 | CN 社媒发布手 | CC 不能操作小红书/抖音真实会话 | xiaohongshu-mcp(cookie) | MCP **+ HITL 门** | GTM 期 |
-| 6 | 视频渲染手 | CC 能写脚本,但渲染要 ffmpeg/GPU runtime | manim-mcp / Remotion | MCP/CLI | 内容期 |
-| ✅ | playwright(浏览器) · lark(IM/文档) | CC 不能驱真浏览器/IM API | 已接 | MCP | 已有 |
+### 4.2 CC 是"造物手",不是全部执行载体(7 类执行载体全景)
+**CC 的本质 = 能在终端/仓库里靠"写代码 + 写文本 + 敲命令"完成的事**。这一类很宽,但创业公司的执行面有整整四五片不在这类里(别的模态 / 对外副作用 / 常驻事件 / 业务系统 / 人的判断)。按"动作的本质"分,执行载体共 7 类,**CC 只占第 A 类(+ B/E 里"写代码生成"那一半)**:
 
-**现在就接这 3 个(Phase-1 闭环"语音→传统蒙文→竖排图"里 CC 碰不了的部分)**:**① ASR/TTS · ② Mongolian MCP · ③ 汉蒙 MT**。它们既是产品 provider(dev 代码集成),也挂成 MCP 手让 qa/mongolist 直接调来测"输出是不是传统蒙文"。
+| 类 | 要执行什么 | CC? | 专家手(CC 干不了的) |
+|---|---|---|---|
+| **A 造物/著述** | 写代码、文档、spec、计划、分析、基础 PPT、github | ✅ **CC 主场,全委托** | — |
+| **B 生成非文本媒介** | 图像、视频、配音/音乐、设计稿 | ❌ 不同模态/GPU runtime | image-gen(FLUX/ComfyUI)· 视频(Manim/Remotion/剪辑)· 配音(ElevenLabs/TTS)· 设计(Figma/Canva) |
+| **C 对外发生副作用** | 发邮件/IM/短信、发社媒、收款、签约、改 CRM | ❌ 触达不了外部系统(要 API),且多是 HITL 硬门 | 邮件(Gmail/Resend)· IM(Slack/**Lark✅**)· 短信电话(Twilio)· 收款(**Stripe**)· 签约(DocuSign)· 社媒发布(Buffer/小红书) |
+| **D 常驻/事件驱动** | webhook、定时、监控告警、把 A 系统事件接到 B 系统 | ❌ CC 请求驱动+短命,不常驻 | **n8n/Zapier/Make(集成总线)**· Hermes cron · 监控(Sentry/uptime/Grafana) |
+| **E 操作业务系统(SoR)** | CRM、会计、分析、项目管理、在线文档/表格、DB 运维 | ❌ 状态活在 SaaS 里,文件系统够不着 | Notion/Sheets/Airtable · 分析(GA/**PostHog**)· 会计(Xero/QuickBooks)· DB-MCP(Postgres/Supabase)· CRM(HubSpot/Attio) |
+| **F 领域核心 runtime** | 传统蒙文整形/竖排 · ASR/TTS/MT(泛化=任何 ML/视觉/音频/硬件核心) | ❌ | **Mongolian-MCP · ASR/TTS · 汉蒙 MT** |
+| **G 人的判断** | 法务、财务终审、品牌、定价、招聘、方向 | ❌ 不是工具 | **L0 创始人 / human-only(legal/accounting)** |
 
-### 4.3 手的隔离机制(杠杆 + 凭证)
+> **心智图**:CC = 造物手(maker)。创业公司还需要 **行动手(actor,对外副作用)· 常驻手(automation,事件总线+监控)· 媒介手(media)· 领域手(domain)· 人(human)**。CC 是一个象限,不是整张图。
+
+### 4.3 接手 roadmap(需要 ≠ 现在接;solo + pre-revenue,90% 现在接是负债)
+| 阶段 | 接什么 | 类 | 为什么这个时点 |
+|---|---|---|---|
+| **已有** | Playwright(浏览器)· Lark(IM/文档/日历) | C/D | 已接 |
+| **现在(产品命脉)** | **ASR/TTS · Mongolian-MCP · 汉蒙 MT** | F+B | Phase-1 闭环"语音→传统蒙文→竖排图"里 CC 碰不了的部分;既是产品 provider(dev 集成),也挂 MCP 让 qa/mongolist 直接测"是不是传统蒙文" |
+| **紧接着(杠杆最高通用手)** | **n8n/Zapier(事件集成总线)** · 一有用户加 **PostHog** | D/E | 创业大量"胶水执行"是事件驱动的(Stripe 来单→建 CRM→通知群),CC 结构上做不了常驻事件;**除蒙语外最该现在上的非 CC 手** |
+| **有营收/用户再接** | Stripe(收款=花钱硬门)· 邮件营销(Resend)· CRM(有线索)· Sentry(进生产)· 社媒调度/广告(投放期)· 会计(有流水)· 视频/图像(内容期) | C/D/E/B | 没数据/客户/营收去喂之前,接了是负债 |
+
+> 命中 C/D/E 里的对外发送/花钱/删数据,一律走 L6 七类硬门(见 §6.2)。
+
+### 4.4 手的隔离机制(杠杆 + 凭证)
 | 模式 | 何时 | 例 |
 |---|---|---|
 | **②config-var-shim**(指 per-profile) | 手有专属 config-dir 变量 | CC=`CLAUDE_CONFIG_DIR`、Codex=`CODEX_HOME` |
@@ -130,9 +143,9 @@ merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 法务/
 ---
 
 ## 7. 落地优先级(roadmap)
-- **现在**:核心套件 superpowers 装上各 CC;给 core profile 配 7 硬门 `greenlightRequiredFor`;**接 3 个产品手:ASR/TTS · Mongolian MCP · 汉蒙 MT**;开建 mongolist `encoding-review`。
-- **跑顺后**:business plugins 按角色装;autonomous core 切 `approvals.mode: smart`(L2);建周期复盘棘轮。
-- **扩规模**:image-gen/视频/CN 社媒(HITL)、critic worker(L3)、cron(L4)——任务拉动再接。
+- **现在**:核心套件 superpowers 装上各 CC;给 core profile 配 7 硬门 `greenlightRequiredFor`;**接 3 个产品手:ASR/TTS · Mongolian MCP · 汉蒙 MT**(§4.3);开建 mongolist `encoding-review`。
+- **紧接着**:接 **n8n/Zapier 事件集成总线**(除蒙语外杠杆最高的非 CC 通用手);一有用户加 PostHog。business plugins 按角色装;autonomous core 切 `approvals.mode: smart`(L2);建周期复盘棘轮。
+- **扩规模(营收/用户拉动)**:Stripe(花钱硬门)/邮件/CRM/Sentry/image-gen/视频/CN 社媒(HITL)、critic worker(L3)、cron(L4)——见 §4.3 阶段表。
 - **始终**:方法论上 profile、执行上 workspace、编排走 Kanban、经营留人;7 硬门永久人工。
 
 ## 附:源
