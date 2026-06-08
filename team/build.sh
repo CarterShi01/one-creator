@@ -92,10 +92,11 @@ if [ "$WITH_SKILLS" -eq 1 ] && [ -d "$SRC" ]; then
   for f in "$SRC"/workflows/*.md; do [ -f "$f" ] && cp "$f" "$HOME_DIR/workflows/"; done
   echo "  ✓ skills: $(ls "$SRC"/skills/*.md 2>/dev/null | wc -l) · workflows: $(ls "$SRC"/workflows/*.md 2>/dev/null | wc -l)"
   # 本地策展 skill(team/skills/,monge-ai 专属,如未来 encoding-review)优先级更高,后拷覆盖
-  if ls "$TEAM_DIR"/skills/*.md >/dev/null 2>&1; then
-    for f in "$TEAM_DIR"/skills/*.md; do cp "$f" "$HOME_DIR/skills/"; done
-    echo "  ✓ 叠加本地策展 skill: $(ls "$TEAM_DIR"/skills/*.md | wc -l)"
-  fi
+  for f in "$TEAM_DIR"/skills/*.md; do
+    [ -f "$f" ] || continue
+    case "$(basename "$f")" in README.md|README*) continue ;; esac   # 跳过 README,只装真 skill
+    cp "$f" "$HOME_DIR/skills/"; echo "  ✓ 叠加本地策展 skill: $(basename "$f")"
+  done
   echo
 fi
 
