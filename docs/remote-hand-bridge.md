@@ -12,35 +12,45 @@
 ## 1. OS 决策:必须 Windows(Linux 出局)
 - 需求是**装并操作原生桌面 app**:微信 PC、飞书桌面、Notion 桌面…,且要**扫码登录**。这些(尤其**微信 PC**)是 Windows/Mac 原生 app,**Linux 跑不了** → 没有 Mac → **Windows VPS**。
 - 仍用**专用、隔离、可丢弃**的 VPS,不用个人机:这台机握你**全部登录态 = 皇冠明珠**,被攻陷半径限于这台,不波及个人机。
+- **Windows 是为层 ②③(GUI/computer-use)服务的**:层 0 官方通道/API 与层 ① 浏览器不挑 OS;但你最终要的"**直接操作 app 点击**"(②③)必须 Windows + 活桌面 → 这台仍是 Windows。
 
-## 2. 万能手 = 分层(关键修正:不是 Codex)
-> ⚠️ **关键变化(2026-05)**:Codex 现在**也有 computer use**(Windows 2026-05-29 起,看屏/点击/打字)。但**不要用 Codex 当这个万能手**,三个硬理由:
-> ① **中国/封号风险**:OpenAI 不在中国大陆展业,computer use 还排除 EEA/UK/瑞士;把核心基础设施压在能封你号的供应商上 = 重蹈 `oauth-haiku-shim` 被封覆辙(见记忆)。
-> ② **Codex 的 computer use 不是"给 CC 调的 MCP"**:它是 Codex 自己操作 GUI,**Windows 仅前台、不支持 headless、不对外暴露成工具**——对不上"配成 MCP 让 CC 联动"。(旧版本文把 `codex mcp-server` 暴露的 shell/编码能力误当成"操作 app"。)
-> ③ **栈一致**:大脑和 CC 都是 Claude,让"操作界面的脑"也用 Claude(computer-use),省一供应商 + 避开 ①②。
+## 1.1 节点选型(国内 vs 新加坡 vs 住宅)—— 按"接法"定,不按国别
+> 反复纠结"换个节点是不是就不封号"是被绕进去了:封号看的是**机房IP + 异地 + 新设备 + 自动化行为**,不是国别。国内云机房一样中前几项,新加坡只是再叠一层"海外"。
+- **层 0 官方通道/API = 节点无关**:微信 ClawBot 经腾讯官方服务器、公众号/广告/飞书/Notion 都是 API → **国内/新加坡随意**(公众号 API 记得把调用方 IP 加白名单)。
+- **国际手(层 ① 浏览器国际站 + Notion + Claude 工具链)→ 选新加坡**:直连外网、免备案、不被墙,比国内顺。
+- **cookie 冒充账号(微信操作号 / 小红书发布 / 抖音)→ 不是国内/新加坡问题**:任何云 VPS(国内也一样)都中机房IP+异地+新设备+自动化 = 封号风险。**真正降风险靠住宅 IP(住宅代理/家宽/4G)+ 专用小号 + 低频 + 逐动作人工**,云机器解决不了 → **不放这台**。
+- **结论**:这台 Windows VPS **选新加坡**(承载国际手 + GUI/computer-use 终极兜底);微信优先走官方通道(节点无关);冒充账号类单独按住宅IP/小号/人工,绝不上这台云机无人值守。
 
-**分层方案(浏览器走①,原生 app 走②;都在 Claude 上):**
+## 2. 万能手 = 四层(2026-Q1 更新:加「官方通道/API」第 0 层;computer-use 仍是终极兜底)
+> ⚠️ **行业更新(2026-Q1)**:微信/小红书等冒出了**官方 agent 通道 / 合规 API**——微信官方 **ClawBot 插件**(`@tencent-weixin/openclaw-weixin-cli`)、QClaw/WorkBuddy、企业微信/公众号 API;小红书官方留资 API;腾讯在测微信内置 AI agent。**OpenClaw 爆火正是吃了官方通道红利**:它接微信走腾讯官方 ClawBot(消息经官方服务器中转、**不冒充你账号**),所以不封号。→ 这把旧版"微信只能视觉 GUI"的前提**推翻**(见 §3.1)。
+> ⚠️ **不用 Codex 当万能手**(中国/封号风险、它的 computer-use 不是给 CC 调的 MCP、栈一致)——操作界面也用 **Claude computer-use**。
 
-| 层 | 操作什么 | 用什么(MCP) | 特性 |
-|---|---|---|---|
-| **① 持久浏览器(先做,最值钱)** | 带登录态的**网站** | 持久 user-data-dir 浏览器 + **playwright-MCP(已有)/ browser-use**(CDP `--remote-debugging-port`) | 稳、省、快;**登录态持久化**是核心省时点 |
-| **② last-mile GUI(补位)** | **非 web 的原生 app** | **Windows-MCP**(UI Automation 无障碍 API,优先:更稳/不烧视觉 token);**Open Computer Use / Claude computer-use**(截图视觉,兜底:UIA 不行时,如微信) | 慢/贵/长流程易错 → 只当兜底 |
+**四层(从最稳到最脆;优先级从上到下,能上层就别下层):**
 
-> 原则(Open Computer Use 官方亦如此):**computer-use 是"最后一公里",不是默认。** 有 API 走 API,有 web 走浏览器,只剩 GUI 才上视觉点击。
+| 层 | 操作什么 | 用什么 | 节点 / 封号 | 何时用 |
+|---|---|---|---|---|
+| **0 · 官方通道/API(首选,~90% 需求在此)** | 有官方 agent 通道/API 的 | 微信 **ClawBot/QClaw**、公众号/企业微信 API、**飞书(已接)**、Notion API、广告 API | **节点无关、不封号** | 能走就走 |
+| **① · 持久浏览器(web,最值钱的自动化层)** | 带登录态的**网站** | 持久 user-data-dir 浏览器 + **playwright-MCP(已有)/browser-use**(CDP) | 登录态本地化;**国际站走新加坡** | 没 API 但有 web |
+| **② · 原生 app GUI(UIA)** | 非 web 原生 app | **Windows-MCP**(无障碍 API,优先:更稳、不烧视觉 token) | 需 **Windows 活桌面** | 没 API 没 web |
+| **③ · computer-use 视觉点击(终极兜底)** | UIA 都拿不到的 app | **Claude computer-use / Open Computer Use**(截图→点击) | 需 **Windows 活桌面**;最慢/最贵/最易错 | **你要的"最终极:直接帮我点 app"就在这层** |
 
-## 3. per-app 决策:API > web > GUI(别全用 GUI 点)
+> 原则:**computer-use 是"最后一公里",不是默认**——能上 0/①/② 就别下到 ③。但它正是你最终想要的"直接操作 app 点击"的能力,**保留为终极层**(为它这台机必须是 Windows + 活桌面,见 §1)。
+
+## 3. per-app 决策:官方通道/API > web > GUI/computer-use(别全用 GUI 点)
 你列的 app 大多**不该 GUI 自动化**:
 
 | app | 怎么接 | GUI? |
 |---|---|---|
 | **飞书** | **Lark API/MCP(已接)** | ❌ 走 API |
 | **Notion** | **Notion 官方 API/MCP**(桌面版=web 套壳) | ❌ 走 API |
-| **微信** | 见 §3.1 | ⚠️ 唯一真要 GUI |
-| 未来 XXX | **先查 API/web,有就走那条** | GUI 最后兜底 |
+| **微信** | 见 §3.1:**官方 ClawBot/QClaw / WeCom / 公众号 优先** | ⚠️ 仅"冒充我操作账号"才下到 GUI/computer-use |
+| 未来 XXX | **先查 官方 agent 通道/API/web,有就走那条** | GUI/computer-use 最后兜底 |
 
-### 3.1 微信 = 这套方案唯一的真风险点
-- 个人微信**无官方 API + 有反自动化检测 + ToS 禁止**,**自动化操作个人号有封号风险**;Qt 原生 app、无障碍暴露差 → 多半得走**视觉 computer-use**(最脆那条)。
-- **规避(强烈建议)**:客户/业务消息 → **企业微信(WeCom)有完整 API**;内容发布 → **公众号官方 API**(`external/mcp/wechat-mp`);真要自动化个人微信 → **专用小号 + 低频 + 逐动作人工确认**,绝不拿主号无人值守跑。
+### 3.1 微信(2026-Q1 更新:有官方通道了,不再"只能视觉 GUI")
+- **首选:官方 agent 通道** —— 微信官方 **ClawBot 插件**(`npx @tencent-weixin/openclaw-weixin-cli`,扫码一次)/ **QClaw**:消息经**腾讯官方服务器中转**,**不冒充你账号、不封号、节点无关**;用于"agent ↔ 你 对话/通知/集成"。腾讯且在测微信内置 AI agent(2026-Q1)。
+  - ⚠️ **待核实**:ClawBot 目前是 **OpenClaw 专属**腾讯插件;**Hermes+CC 栈能否复用同一官方通道**(还是要等 QClaw/腾讯把官方 agent 接口开放第三方)——待查。
+- **业务/客户消息** → **企业微信(WeCom)完整 API**;**内容发布** → **公众号官方 API**(`external/mcp/wechat-mp`)。
+- **⚠️ "让 agent 冒充我操作账号"**(群发联系人、代我自动回复、发朋友圈)= **官方通道不覆盖** → 只能 hook/cookie/computer-use,**封号风险与节点无关**(任何云机房——国内/新加坡都一样——都中"机房IP+异地+新设备+自动化";详见 §1.1)。真要做:**住宅 IP + 专用小号 + 低频 + 逐动作人工**,**绝不主号无人值守**。这条 Windows VPS 解决不了。
 
 ## 4. 传输:二选一(都不裸暴露公网)
 > 这台机的 MCP 端点 = **以你身份操作一切**;MCP-over-HTTP 鉴权很弱。**绝不能把端口解析到公网裸开**(公网每天被全量扫端口,扫到即被以你身份控制全部账号——比 `notebook.enjoyapier.cloud` 危险一个数量级,**别套用 notebook 的公开模式**)。
@@ -94,7 +104,8 @@ C) 传输(择一):
 ```
 
 ## 8. 恢复/执行时从这里开始
-1. 买 Windows VPS;装微信/飞书/Notion 桌面 app;保持活桌面会话(RDP/自动登录)。
+> **先走层 0**:能用官方通道/API 的(微信 **ClawBot/QClaw**、飞书/Notion/公众号/企业微信/广告 API)**不需要这台机**,先把它们接掉(节点无关、不封号)。本清单是层 ①②③(浏览器 + GUI + computer-use)的**专用机**搭建——给"没官方通道、必须操作界面"的剩余需求(及你要的终极 computer-use 点击)。
+1. 买 Windows VPS(**新加坡**,见 §1.1);装微信/飞书/Notion 桌面 app;保持活桌面会话(RDP/自动登录)。
 2. 选传输:**A**(自有域名)装 cloudflared + 配 `hand.enjoyapier.cloud` + Cloudflare Access(service token);或 **B** 装 Tailscale + `up` + ACL。
 3. 落地两层 MCP:① 持久浏览器 + playwright-MCP;② Windows-MCP(+ Open Computer Use 兜底)。设 `--allowed-hosts`。
 4. 大脑/CC 端:在 `.claude.json` 加 MCP 注册(方案 A:`type: http` + service-token headers,URL=公网域名;方案 B:加 `extra_hosts` + socat + `host.docker.internal` URL)。`up -d` 重建。
@@ -105,4 +116,5 @@ C) 传输(择一):
 ---
 
 ## 为什么记这篇(免得重做功课)
-最终架构已定:**Windows(原生 app 必需)+ 分层万能手(浏览器 playwright + 原生 app Windows-MCP/视觉兜底,on Claude 不用 Codex)+ 传输二选一(Cloudflare Tunnel+Access 自有域名 / Tailscale 省心)+ API>web>GUI per-app + 微信封号规避 + L6 硬门**。Codex computer-use 现状、computer-use MCP 选型、容器→tailnet 与 Host-403 坑、Windows 活桌面会话、Cloudflare 隧道避坑——均已调研/实测。买机后直接照此执行。
+最终架构已定(2026-Q1 更新):**Windows(为 GUI/computer-use 终极层)+ 四层万能手(0 官方通道/API → ① 浏览器 → ② Windows-MCP UIA → ③ Claude computer-use 视觉点击终极兜底,on Claude 不用 Codex)+ 节点按接法选(官方通道/API 无关、国际手→新加坡、cookie 冒充→住宅IP非云)+ 传输二选一(Cloudflare Tunnel+Access / Tailscale)+ L6 硬门**。
+**2026-Q1 关键更新**:微信出官方 agent 通道(ClawBot/QClaw,OpenClaw 爆火即吃此红利,经官方服务器中转不封号)→ 推翻旧版"微信只能视觉 GUI"前提;封号是"机房IP+自动化+冒充"问题、**与国别无关**(官方通道节点随意,冒充账号任何云都险)。你最终要的"直接操作 app 点击"=层 ③ computer-use,保留为终极能力。Codex computer-use 现状、容器→tailnet/Host-403 坑、Windows 活桌面、Cloudflare 隧道避坑——均已调研/实测。买机后直接照此执行。
