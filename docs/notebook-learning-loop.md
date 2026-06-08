@@ -139,11 +139,26 @@ plain-md 是权威真身,任何向量索引都是**可重建的一次性影子**
 
 | 阶段 | 上什么 | 触发条件 | 自写 glue / 借开源 |
 |---|---|---|---|
-| **Phase A(现在)** | `synthesis` skill(Generative Agents 三步)+ `no_agent` cron + 上浮写回 + status 折叠 | 立刻 | 薄 glue 自写;蓝本 DiffMem consolidator |
+| **Phase A(现在)** | claude-obsidian `wiki-fold` 蒸馏(✅已实测)+ `no_agent` cron 触发 + 上浮写回(原生 background review)+ status 折叠 | 先解 creds 续期前置,再挂 cron | **几乎不自写**:wiki-fold 已实现蒸馏;cron/写回/回滚白嫖原生 |
 | **Phase B(规模上来)** | 加可丢弃向量索引层 | grep 召回差 / 跨项目语义查询 | 借 khoj / LlamaIndex,当影子 |
 | **Phase C(可选)** | importance-scored 触发 | 周期 cron 不够精时 | 借 Generative Agents 评分 |
 
 **承重墙永远是 plain-md + git**;DiffMem/memsearch/Generative-Agents 都是**蓝本/可换件**,胶水不硬绑任一工具的非可移植特性 → 换工具近乎零迁移。
+
+---
+
+### 8.1 实测更新(2026-06-08):自写面砍掉一大半
+
+原以为 Phase A 要"自写 synthesis skill(Generative Agents 三步)"。复核 + headless 实测后修正:
+
+- **蒸馏齿轮不用自写** —— claude-obsidian 的 **`wiki-fold`** 已实现:extractive 把 `wiki/log.md` 的日志条目滚成 `wiki/folds/` meta-page,确定性 fold-ID、count-check、逐条 `children:` 溯源 + per-page 去重。**真喊 notebook-manager 手 headless 跑通,且在删除预置答案后独立生成**:核心质量好(溯源引用齐、跨条目主题自洽、计数一致);两个小瑕疵 —— 输出多了模板外字段(`n`/`earliest`/`latest`)、`page_missing` 未真验(标 `false` 但页其实不存在),`wiki-lint` 或更严提示可收。
+- **触发 / 写回 / 回滚全白嫖原生** —— `no_agent` cron = gateway cron ticker(原生 Curator 就跑在上面);每轮上浮 = 原生 **background review**(rubric-based 决定存/更新哪些 memory/skill);回滚 = git。原生还有 **Autonomous Curator**(168h consolidate/prune skill 库,出 REPORT.md)可作 cron+report 的现成骨架蓝本。
+- **真正剩下的自写 ≈ 一条 cron 配置 + 一句 brief**(定时喊 notebook-manager 跑 `wiki-fold`)。执行者 `NotebookManager` 角色 + claude-obsidian **已落地并验证**(本文开头"未来执行者"已成现在)。
+
+> **⚠️ Phase A 上 cron 的硬前置:durable creds 续期。**
+> per-profile 手的 OAuth token ~8–24h 过期,headless `claude -p` **不自动续** → 定时 out-of-band 跑会 `401` 静默失败(2026-06-08 实测踩到)。**挂 cron 前必须先有一个续期机制**:每次 cron 前(或定时)re-copy 宿主新鲜 creds 进 `hermes-home/profiles/notebook-manager/claude-code/.credentials.json`。详见大脑记忆 `hand-claude-code-auth-via-cred-copy`。这是 Phase A 自动化的**第一个待办**,排在写 cron brief 之前。
+
+**修正后的 Phase A 待办顺序**:① 解决 durable creds 续期(硬前置)→ ② 写一句 cron brief(喊 notebook-manager `wiki-fold`,先低频如每日)→ ③ 跑通后接 `wiki-ingest`/`save` 让个人笔记自动进 `log.md`(攒够 2^k 才有得 fold)。**不再需要自写 synthesis skill。**
 
 ---
 
