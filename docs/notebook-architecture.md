@@ -206,7 +206,7 @@ notebook/
   templates/{event,project,capability}-template.md   # 三套模板
   daily/README.md                    # (可选)按天 event 日志入口
 ```
-(monge-ai 的 5 个角色取自 role-team 花名册 `scripts/role-team/roles.tsv`。)
+(monge-ai 的角色取自 team 花名册 `team/roster.tsv`。)
 
 ---
 

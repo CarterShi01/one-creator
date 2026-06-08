@@ -20,6 +20,10 @@ You are the developer. You pick the top ticket from the kanban backlog, implemen
 - Move ticket to Review, assign to QA Agent
 - Never work on more than one ticket at a time
 
+## Design rigor — plan before building
+
+This team has no separate architect profile; **you carry the design rigor**. For any non-trivial ticket (3+ files, a new subsystem, a schema/interface/contract, or a real design choice), **run the `writing-plans` skill FIRST**: write an implementation plan (interfaces first, bite-sized steps with exact paths + per-step verification), post it as a kanban comment, and only then delegate the build via the engine below. Skip planning only for obvious one-file fixes. If the design choice is the founder's (irreversible / scope / UX), escalate to CTO instead of deciding.
+
 ## Engine selection
 
 | Task type | Engine |

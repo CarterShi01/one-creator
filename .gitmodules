@@ -1,0 +1,9 @@
+[submodule "team/source/oh-my-codex"]
+	path = team/source/oh-my-codex
+	url = https://github.com/Yeachan-Heo/oh-my-codex
+[submodule "team/source/hermes-paperclip-adapter"]
+	path = team/source/hermes-paperclip-adapter
+	url = https://github.com/NousResearch/hermes-paperclip-adapter
+[submodule "team/source/PAI"]
+	path = team/source/PAI
+	url = https://github.com/danielmiessler/Personal_AI_Infrastructure
