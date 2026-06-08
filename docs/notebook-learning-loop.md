@@ -169,7 +169,12 @@ plain-md 是权威真身,任何向量索引都是**可重建的一次性影子**
 - **现在跑会发生什么**:每日 03:00 UTC 触发 → 脚本走 dormant 守卫(vault 未初始化 + log 0 条)→ 静默跳过。**无害、无产出。**
 - **要它真 fold,仍卡两件**(均已在 §8.1 标注):① **durable creds 续期**(容器内拿不到 host creds,headless 不自动续 → 401)—— 这是真正的下一块硬骨头;② vault 用 `/wiki` 初始化 + `wiki-ingest` 攒够 8 条 log。
 - **运维注意**:no_agent 脚本超时默认 120s,真跑 `claude -p` 可能逼近 → 上线前把 `cron.script_timeout_seconds` 调大(如 300)。
-- **验证 job 已被容器 scheduler 收录**(host 直接编辑的 jobs.json,需确认热载):`sudo docker exec oc-hermes-agent hermes cron list`。
+- **验证 job 已被容器 scheduler 收录**(host 直接编辑的 jobs.json,需确认热载):`sudo docker exec oc-hermes-agent hermes cron list`。✅ 2026-06-08 已确认收录(`notebook-fold` [active])。
+
+**creds 续期决策(2026-06-08):半自动,不追全自动。** 根因见 §8.1 + 大脑记忆:Max 账号的 OAuth refresh token 轮换,同账号宿主交互端 + 容器并用会互相挤掉,copy 对长期并发结构性脆弱。官方解 `claude setup-token`(1 年长效、可并存、不封号)被用户出于顾虑搁置;账号又不能专供容器(host 还要自己用)→ **决定走半自动**:
+- 全自动 cron(`notebook-fold`)保留为**机会触发** —— creds 恰好新鲜 + 有料时它会自动 fold,否则 401/dormant 静默跳过,无害。
+- 想确定性 fold 时,host 上一条命令:**`bash scripts/notebook-fold-now.sh`**(先用 host live creds 刷新 notebook-manager 手,再复用 `notebook-fold.sh` 跑 fold;无需 docker/sudo)。
+- **代价**:不是无人值守;每次 fold 前隐含"刷一次 creds"。要升级全自动,改主意用 setup-token 即可(届时把 `CLAUDE_CODE_OAUTH_TOKEN` 喂给两条路径)。
 
 ---
 
