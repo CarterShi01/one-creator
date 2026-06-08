@@ -160,6 +160,17 @@ plain-md 是权威真身,任何向量索引都是**可重建的一次性影子**
 
 **修正后的 Phase A 待办顺序**:① 解决 durable creds 续期(硬前置)→ ② 写一句 cron brief(喊 notebook-manager `wiki-fold`,先低频如每日)→ ③ 跑通后接 `wiki-ingest`/`save` 让个人笔记自动进 `log.md`(攒够 2^k 才有得 fold)。**不再需要自写 synthesis skill。**
 
+### 8.2 cron 已接(dormant,2026-06-08)
+
+触发已落地,但**故意休眠**,等前置就绪才会真 fold:
+
+- **脚本**:`hermes-home/scripts/notebook-fold.sh`(no_agent 脚本,零 LLM token 触发)。永远 `exit 0`;dormant 守卫:vault 未初始化 / `wiki/log.md` < 2^k 条 → 静默跳过;检测到 401 → 明确报"creds 过期"后跳过。`MODE=dry-run`(只 stdout 进 cron output,不写 vault;验证够了再改 `commit`)。
+- **cron job**:`hermes-home/cron/jobs.json` 加了 `notebook-fold`(`no_agent:true, script:notebook-fold.sh, schedule:"0 3 * * *"`,enabled)。与跑了 577 次的 `backup.sh` 同机制。两者都随 `backup.sh` 的 `git add -A` 进 notebook 备份。
+- **现在跑会发生什么**:每日 03:00 UTC 触发 → 脚本走 dormant 守卫(vault 未初始化 + log 0 条)→ 静默跳过。**无害、无产出。**
+- **要它真 fold,仍卡两件**(均已在 §8.1 标注):① **durable creds 续期**(容器内拿不到 host creds,headless 不自动续 → 401)—— 这是真正的下一块硬骨头;② vault 用 `/wiki` 初始化 + `wiki-ingest` 攒够 8 条 log。
+- **运维注意**:no_agent 脚本超时默认 120s,真跑 `claude -p` 可能逼近 → 上线前把 `cron.script_timeout_seconds` 调大(如 300)。
+- **验证 job 已被容器 scheduler 收录**(host 直接编辑的 jobs.json,需确认热载):`sudo docker exec oc-hermes-agent hermes cron list`。
+
 ---
 
 ## 附:研究统计与来源
