@@ -71,6 +71,17 @@ create_role() {
   else
     echo "      ⚠ 缺 SOUL 文件 $soul(跳过)" >&2
   fi
+
+  # ── per-profile CC 手配置(WorkMode 杠杆②:CLAUDE_CONFIG_DIR=profiles/<role>/claude-code)
+  # 让新角色的 Claude Code 手认证可用:.credentials.json 软链→共享(一次 Max OAuth,全角色共用);
+  # .claude.json 各角色独立(隔离 CC 历史/项目)。复刻 architect/backend 的现有布局。
+  local cc="$PROFILES_DIR/$name/claude-code"
+  if [ -d "$HOME_DIR/claude-code" ]; then
+    mkdir -p "$cc"
+    [ -e "$cc/.credentials.json" ] || ln -s ../../../claude-code/.credentials.json "$cc/.credentials.json"
+    [ -f "$cc/.claude.json" ] || { [ -f "$HOME_DIR/claude-code/.claude.json" ] && cp "$HOME_DIR/claude-code/.claude.json" "$cc/.claude.json"; }
+    echo "      ↳ CC 手已挂(creds 软链→共享 + .claude.json)"
+  fi
 }
 
 echo "▶ 建角色 profile(roster.tsv 驱动)"
