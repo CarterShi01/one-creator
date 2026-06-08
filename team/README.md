@@ -13,8 +13,9 @@
 team/
 ├── build.sh              # 幂等重建器(profile --clone --description + 写 SOUL + 装 skill + 建看板)
 ├── roster.tsv           # 花名册 manifest(name/tier/description)
+├── routing.md           # 显式路由表:任务信号→角色 + 交接顺序 + 护栏(cto 据此派;借 squad routing.md)
 ├── souls/               # 7 个角色 SOUL(cto/pm/dev/qa/security/mongolist + 可选 ops)
-│   └── _worker-discipline.md   # 共享纪律片段(build.sh 追加给每个 worker;oh-my-codex shared-fragment 模式)
+│   └── _worker-discipline.md   # 共享纪律片段(build.sh 追加给每个 worker);含经验沉淀纪律(借 squad history.md)
 ├── skills/              # 本地策展 skill(monge-ai 专属,如 encoding-review);叠加在 source 之上
 ├── team.protected.json  # 重建永不覆盖的 runtime 路径
 └── source/              # 外部开源内容源(只挖不跑;≠ external 运行、≠ vendor 构建)

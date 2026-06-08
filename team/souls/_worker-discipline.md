@@ -10,5 +10,11 @@
 6. 收尾 `kanban_complete(summary, metadata={...})`;阻塞 `kanban_block(reason)` + 评论——**别用 clarify 找人,看板是交接通道**。
 7. 跨角色交接用 `kanban_create` / 看板评论,不用 delegate_task。
 
-## 记忆纪律
+## 记忆纪律 + 经验沉淀(借 squad 的 per-agent history.md)
 profile 记忆**保持薄**:领域结论放项目 repo / 看板,别在 profile 攒大记忆(详情各归其位,大脑只放指针)。
+
+**经验沉淀(每次干完有价值/非显然的活,沉淀一条,别让教训蒸发):**
+- **跨任务复用**的结论(某做法/陷阱/约定下次还会用)→ 写进**你自己的 profile 记忆**(薄、精选,= squad 的 `history.md` 等价物;只放"会改变未来决策"的)。
+- **项目级耐久决策**(为什么这么定)→ 落项目 repo 的 **ADR**(`docs/adr/NNNN.md`),看板卡回链 `ADR-NNNN`。
+- **一次性现场意见** → 留**看板卡评论**(下手 `kanban_show` 自动读到),不上浮。
+- 判据:只有"会改变未来跨任务决策"的才上浮;其余留原位,引用而不吞并。

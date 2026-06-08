@@ -7,3 +7,6 @@
 [submodule "team/source/PAI"]
 	path = team/source/PAI
 	url = https://github.com/danielmiessler/Personal_AI_Infrastructure
+[submodule "team/source/squad"]
+	path = team/source/squad
+	url = https://github.com/bradygaster/squad
