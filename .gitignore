@@ -9,6 +9,8 @@
 
 # Secrets / runtime state — never commit.
 /.env
+/.env.bak*
+/.env.*.bak
 /external/router/cli-proxy-api/auths/*
 !/external/router/cli-proxy-api/auths/.gitkeep
 /external/router/cli-proxy-api/logs/*
