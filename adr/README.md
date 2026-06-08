@@ -1,0 +1,51 @@
+# `adr/` —— 决策标准化(ADR-as-code,全局标准 → install 成项目机制)
+
+> **"项目里 ADR 怎么管"的机制与标准住这一处**(声明 + 版本化);各项目 `docs/adr/*.md` 是 install 后的 **runtime**(项目粒度的实际决策,随该项目 git 走)。
+> 范式与 [`../team/`](../team/) 同构:`team/` 装进 hermes-home;`adr/` 装进项目 repo。
+> 设计与全局认知:[`../docs/adr-as-code.md`](../docs/adr-as-code.md)。
+
+## 是什么
+ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演化**。本仓把它标准化成:
+- **frontmatter schema**(`schema/adr.schema.json`)= MADR 结构 + **Agent Decision Record(AgDR)provenance**(`agent/model/session/trigger/deciders`);
+- **轻量 validator + index 生成器**(`scripts/`,任意 CI/pre-commit 可跑);
+- **CI 门**(`ci/adr-validate.yml`)。
+
+## 目录(声明层)
+```
+adr/
+  README.md         ← 本文:机制与标准
+  schema/adr.schema.json     ← frontmatter JSON Schema(标准的心脏)
+  templates/
+    adr-template.md          ← 新决策从它复制
+    seed-0001-*.md           ← install 落进新项目的种子 ADR
+  scripts/
+    install-adr.sh           ← 装进项目 repo(单向 adr/ → 项目)
+    validate-adr.py          ← 校验 frontmatter(schema)+ 编号/状态链
+    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引
+  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门
+  source/README.md           ← vendored 开源参考(借心智)
+```
+
+## 生命周期(状态机)
+`proposed → accepted → (superseded | deprecated | rejected)`。**永不删**:被取代就新写一份、回链旧的(`supersedes`/`superseded_by`)→ 演化链可追溯。
+
+## 用法
+```bash
+# 给某项目装上标准(install→runtime):
+adr/scripts/install-adr.sh ../../oc-hands-workspace/monge-ai monge-ai
+# 项目里新决策:
+cp docs/adr/adr-template.md docs/adr/0007-xxx.md   # 改 frontmatter + 正文
+python3 docs/adr/scripts/validate-adr.py docs/adr  # 校验
+python3 docs/adr/scripts/gen-adr-index.py docs/adr # 刷索引
+```
+
+## 三层各归其位(别混)
+- **现场各角色意见 / 每次 event** → Hermes Kanban 卡 + 评论(机器层,`task_events/runs/comments`,原生)。
+- **耐久"为什么+结论"** → 项目 `docs/adr/*.md`(本标准,人读+机读层),frontmatter `kanban` 回链卡。
+- **谁拍板** → ADR 的 `deciders/consulted/informed` 字段(不按角色分目录)。
+
+## 与 HITL 蓝图的接点
+架构类卡 **DoD = 附一份 ADR**;**merge 人工门**检查 ADR 在不在(见 [`../docs/hitl-governance.md`](../docs/hitl-governance.md))。CI validator 是事前自动门,merge 人工是最后兜底。
+
+## 脑侧
+`write-adr-from-decision` skill(architect/相关 profile)按本 schema 产 ADR:从 kanban 事件流蒸馏 → 填 AgDR provenance frontmatter → 回链卡号。

@@ -1,0 +1,16 @@
+# `adr/source/` —— 开源参考(借心智,不照搬)
+
+> 同 `team/source/` 的角色:ADR-as-code 标准的上游参考。目前以**指针**形式收录(需要时再 vendored 进来);
+> 我们的 `schema/` + `scripts/` 已综合下列结论,守 glue-only 不引重型工具。
+
+| 项目 | 借什么 | license |
+|---|---|---|
+| **[adr.github.io](https://adr.github.io/)** + **[MADR](https://adr.github.io/madr/)** | ADR 总入口 + Markdown 模板事实标准(我们 frontmatter 的结构来源) | CC/MIT |
+| **[zircote/structured-madr](https://github.com/zircote/structured-madr)**(smadr.dev) | **YAML frontmatter + JSON Schema + GH Action validator** —— 我们 L3 标准化的直接参照 | MIT |
+| **[egallmann/adr-architecture-kit](https://github.com/egallmann/adr-architecture-kit)** | project-scoped `validate` / `generate-architecture-index`(机器可查索引/registry)—— 想要更强 index 时接它 | OSS |
+| **[me2resh / Agent Decision Records](https://www.me2resh.com/blog/agent-decision-records)** | **AgDR**:`agent/model/session/trigger` provenance + `depends_on/related_to` 图边 —— 我们 frontmatter 的 agent 维度来源 | spec |
+| **[thomvaill/log4brains](https://github.com/thomvaill/log4brains)** | docs-as-code 知识库 + 可搜索时间线静态站(要站点再上,非必需) | Apache |
+| **[joelparkerhenderson/architecture-decision-record](https://github.com/architecture-decision-record/architecture-decision-record)** | 模板/治理范式合集 | 多 |
+| **[AgenticAKM](https://arxiv.org/html/2602.04445v1)**(arxiv) | 多 agent(extract/retrieve/generate/validate)协作产 ADR 质量更高 —— 脑侧 skill 取向 | 论文 |
+
+**综合取向**:schema 采 Structured-MADR 思路 + 叠 AgDR provenance(已落 `schema/adr.schema.json`);index 先用自带 `gen-adr-index.py`,需要机器可查 registry 再接 adr-architecture-kit;要可读站点再上 Log4brains。
