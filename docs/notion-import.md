@@ -33,7 +33,7 @@ Hermes 挂 Notion MCP → 脑读你的页 → 写进 `notebook/` → 可选 `wik
 > 【贴页面标题/URL,<20 个】
 >
 > 对每页:① 读全文(含子块);② 忠实转成 Markdown(标题/列表/callout/toggle/代码/表格);
-> ③ 写到 `hermes-home/notebook/imported-notion/<kebab-标题>.md`,frontmatter 带
+> ③ 写到 `notebook/imported-notion/<kebab-标题>.md`,frontmatter 带
 > `title / notion_id / source_url / created`;④ 内部 Notion 链接 → `[[wikilink]]`
 > (先建 notion-id→文件名 映射,再回填);⑤ 图片下载到 `imported-notion/_assets/`,链接改本地相对路径;
 > ⑥ 末尾打印一张 manifest(导了哪些、链到哪、有无丢图)。
@@ -57,7 +57,7 @@ Hermes 挂 Notion MCP → 脑读你的页 → 写进 `notebook/` → 可选 `wik
 
 首次导入没走 MCP brief,而是写了 **`scripts/notion-import.py`**(直连 Notion API,读 `hermes-home/.env` 的 token)—— 更快、可断点续、可复用于增量。
 
-- **结果**:39 篇 / 3 库(软件类 8、产品类 26、实践大厦 5)→ `hermes-home/notebook/imported-notion/`(每库一文件夹 + `index.md` + 顶层 `README.md`,frontmatter `status: staging`)。随 `backup.sh` 进 notebook 备份。
+- **结果**:39 篇 / 3 库(软件类 8、产品类 26、实践大厦 5)→ `notebook/imported-notion/`(每库一文件夹 + `index.md` + 顶层 `README.md`,frontmatter `status: staging`)。随 `backup.sh` 进 notebook 备份。
 - **增量复用**:以后在 Notion 共享新页/库给 `Hermes-Import` 后,重跑 `python3 scripts/notion-import.py`(`--no-images` 跳图)即可 —— 已导的按文件名跳过,只抓新的;新共享的同名 `OurCause*` 库自动纳入。
 - **图片**:本次按用户要求 `--no-images`(只有软件类那批早前下了 17 张)。要给保留的页补图:去掉 `--no-images` 重跑(图片下载已加 25s 超时,不会卡)。
 - **健壮性教训(已修)**:① GET 抓 block 子块的分页游标必须作为 **query 参数**传(之前误放 body→只对 POST 生效→>100 块的页无限重抓死循环);② 加 `PAGE_FETCH_CAP` 每页抓取上限 + 游标不前进即停,双保险防卡。

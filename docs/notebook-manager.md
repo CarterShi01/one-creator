@@ -1,6 +1,6 @@
 # NotebookManager —— 笔记管家 profile
 
-把个人笔记库(`hermes-home/notebook`:`growth/` `knowledge/` `daily/`)当一个"项目"来管,
+把个人笔记库(`notebook`:`growth/` `knowledge/` `daily/`)当一个"项目"来管,
 养成互联、可复利、自己拥有的纯 Markdown 知识图谱。是 [WorkMode 模式](workmode-pattern.md)
 的一个实例:一只手(Claude Code)+ 一个 role(notebook-manager)+ 它**专属**的 CC 配置
 (装了 claude-obsidian),与 architect/backend/qa 互不污染。

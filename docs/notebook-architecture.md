@@ -1,5 +1,10 @@
 # Notebook 知识中枢 — 设计记录
 
+> ⚠️ **部分已被 2026-06 迁移反转**:本文「notebook 不分仓、物理塞 `hermes-home/notebook`」的结论(见下方)
+> **已作废** —— notebook 已迁出成 one-creator 一级目录 + 独立 repo `CarterShi01/notebook-manager`,
+> 由 notebook-manager profile 维护。最新事实以 [`notebook-migration.md`](./notebook-migration.md) 为准。
+> 本文「壳/存储/分层(素材→蒸馏)/event-sourcing」其余部分仍有效。
+
 > 本文是一次设计讨论的固化:**你的想法梳理 + 讨论结论 + 给出的方案**。
 > 标注 ✅已定 / 🔵推荐待拍板 / 🟡已设计未落地 / ⬜未做,便于区分状态。
 

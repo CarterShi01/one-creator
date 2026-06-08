@@ -90,7 +90,7 @@ notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 
 ### notebook 编辑器(SilverBullet,Phase 1)
 
-知识中枢 `hermes-home/notebook` 的人用窗口。SilverBullet 把 notebook 当 **space**(`./hermes-home/notebook:/space`),
+知识中枢 `notebook` 的人用窗口。SilverBullet 把 notebook 当 **space**(`./notebook:/space`),
 **纯 md 文件就是唯一真身**——你在 http://127.0.0.1:3000 编辑、手经 `/notebook` 读写、大脑直读,**都是同一份**(真 single-source),
 改动随现有备份 cron 进 `one-creator-notebook`。设计与后续(多模态分层、Phase 2)见 [docs/notebook-architecture.md](docs/notebook-architecture.md)。
 
@@ -190,7 +190,7 @@ one-creator/
         oauth-haiku-shim.py  #   薄代理:注入 Bearer + oauth beta 头
         .shim.env.example    #   入库模板;.shim.env 放真实 token(gitignore)
     notebook/                # notebook「壳」槽位(可换壳);README 讲用法/配置/未来改源码
-      README.md              # 当前=SilverBullet(钉 digest);space=hermes-home/notebook
+      README.md              # 当前=SilverBullet(钉 digest);space=notebook
       silverbullet/          # 当前壳的占位(SB 无宿主配置→空;预留未来宿主侧挂载)
     mcp/                     # ★手的 MCP 工具区★(按工具分目录,可替换);见 mcp/README.md
       README.md              # 功能区总览 + 注册法(写进 hermes-home/claude-code)
