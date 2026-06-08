@@ -12,6 +12,21 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && npm cache clean --force \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# GitHub CLI (`gh`) — SHARED hand (repo-ops: PR/CI/release/issue), same as agent
+# overlay. One binary on PATH ⇒ every profile's CC + the brain can call it.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl ca-certificates; \
+    mkdir -p -m 755 /etc/apt/keyrings; \
+    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        -o /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg; \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends gh; \
+    apt-get clean; rm -rf /var/lib/apt/lists/*
+
 # WorkMode shim (same as agent overlay): each Hermes profile's hand gets its own
 # Claude Code config dir via CLAUDE_CONFIG_DIR=$HERMES_HOME/claude-code at exec time.
 # IN-PLACE replace (real claude → claude.real, shim takes its path) so it wins under
@@ -24,5 +39,14 @@ RUN set -eux; REAL="$(command -v claude)"; \
 # Default config dir (fallback when HERMES_HOME unset; shim derives per-profile otherwise).
 # Same volume-backed dir as the agent (hermes-home shared) → one login serves both.
 ENV CLAUDE_CONFIG_DIR=/home/hermeswebui/.hermes/claude-code
+
+# gh WorkMode shim — SHARED (one GitHub identity): pins a FIXED config dir. Same
+# hermes-home volume as the agent, so the SAME gitignored hosts.yml serves both
+# containers (agent sees it at /home/hermes/.hermes/gh, webui at /home/hermeswebui/.hermes/gh).
+RUN set -eux; REAL="$(command -v gh)"; \
+    mv "$REAL" "$REAL.real"; \
+    printf '#!/usr/bin/env bash\nexec env GH_CONFIG_DIR="${GH_CONFIG_DIR:-/home/hermeswebui/.hermes/gh}" "%s.real" "$@"\n' "$REAL" > "$REAL"; \
+    chmod +x "$REAL"
+ENV GH_CONFIG_DIR=/home/hermeswebui/.hermes/gh
 
 # CMD (/hermeswebui_init.bash) inherited from base — do not override.
