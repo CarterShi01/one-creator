@@ -45,7 +45,7 @@ ADR-as-code = **决策与代码同住、同 PR 评审、CI 强制、状态机演
             team/(团队)                        adr/(决策标准 ← 新一级目录)
 声明层    roster.yaml + profiles/          schema/adr.schema.json(frontmatter)
 (one-     scripts/install-team.sh          templates/(MADR+AgDR 模板 + seed)
- creator) source/(vendored 参考)            scripts/{install-adr, validate-adr, gen-index}
+ creator) reference/(vendored 参考)            scripts/{install-adr, validate-adr, gen-index}
                                             ci/(GH Action validator)+ README(机制/标准)
    │  install-team.sh                         │  install-adr.sh <project-repo>
    ▼                                          ▼
@@ -66,5 +66,5 @@ runtime   hermes-home/profiles/<role>     <project>/docs/adr/*.md + 该 repo 的
 4. **CI** = install 时落下的 GH Action(校验 frontmatter + 编号 + 状态链)。
 
 ## 7. 现状 / 下一步
-- **已建**:`adr/` 骨架(schema/templates/scripts/ci/source/README)——本次。
+- **已建**:`adr/` 骨架(schema/templates/scripts/ci/reference/README)——本次。
 - **下一步**:① 升级 `write-adr-from-decision` skill 模板到本 schema · ② 在某真实项目(如 monge-ai)`install-adr.sh` 跑一遍验证 · ③ 把 ADR DoD 接进 HITL 蓝图的 merge 门。

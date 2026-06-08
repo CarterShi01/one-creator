@@ -1,9 +1,9 @@
-# team/source/ — 外部开源内容源(只挖不跑)
+# team/reference/ — 外部开源内容源(只挖不跑)
 
 **第三类桶**,区别于仓里另两个:
 - `vendor/` = 你**构建/运行**的上游(gitignored,按 commit 重 clone)。
 - `external/` = 你**运行/集成**的功能区(router/mcp/notebook)。
-- **`team/source/` = 你只用来挖内容/模式、不运行的开源参考项目**。
+- **`team/reference/` = 你只用来挖内容/模式、不运行的开源参考项目**。
 
 ## 纪律(引用不吞并,借 oh-my-codex 的 adapt 思想)
 - 这里的项目是**原料/快照**,供 `team/` 策展时挖取(SOUL/skill/workflow/pattern)。

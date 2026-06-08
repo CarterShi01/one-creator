@@ -23,7 +23,7 @@ adr/
     validate-adr.py          ← 校验 frontmatter(schema)+ 编号/状态链
     gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引
   ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门
-  source/README.md           ← vendored 开源参考(借心智)
+  reference/README.md           ← vendored 开源参考(借心智)
 ```
 
 ## 生命周期(状态机)

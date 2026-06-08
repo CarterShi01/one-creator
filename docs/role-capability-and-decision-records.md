@@ -79,7 +79,7 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 
 ## 7. 花名册替换:采用 oh-my-hermes 作为 role-team(2026-06-08)
 
-**决定**:用社区已验证的 `oh-my-hermes`(`Salomondiei08/oh-my-hermes`,MIT)花名册**替换** §6 的自建 4 角色,作为 role-team 的落地基线。**并把"团队建设"提升为一级目录 `team/`(team-as-code)**:声明在 git、`hermes-home` 为运行时真相源、迁移一条命令重建(见 `team/README.md`)。oh-my-hermes vendored 进 `team/source/oh-my-hermes/`(内容源,只挖不跑)。
+**决定**:用社区已验证的 `oh-my-hermes`(`Salomondiei08/oh-my-hermes`,MIT)花名册**替换** §6 的自建 4 角色,作为 role-team 的落地基线。**并把"团队建设"提升为一级目录 `team/`(team-as-code)**:声明在 git、`hermes-home` 为运行时真相源、迁移一条命令重建(见 `team/README.md`)。oh-my-hermes vendored 进 `team/reference/oh-my-hermes/`(内容源,只挖不跑)。
 
 **旧 → 新映射:**
 | 旧(orchestrator/architect/backend/qa/mongolist) | 新(7) | 说明 |

@@ -26,7 +26,7 @@ team/
 │   ├── install-team.sh  # team/ → hermes-home 单向安装(create--clone 拿router配置 + 合并overrides + 裁skills + 挂CC手 + chown)
 │   └── gen-team.sh      # 从 profiles/*/agent-card.json 重新生成 TEAM.md
 ├── team.protected.json  # 安装永不覆盖的 runtime 路径(memories/sessions/creds/state)
-└── source/              # 外部开源参考项目(只挖不跑):agency-agents(业务 org chart)· voltagent/wshobson(工程)· squad · oh-my-codex · PAI · oh-my-hermes · hermes-paperclip-adapter
+└── reference/              # 外部开源参考项目(只挖不跑):agency-agents(业务 org chart)· voltagent/wshobson(工程)· squad · oh-my-codex · PAI · oh-my-hermes · hermes-paperclip-adapter
 ```
 
 ## 花名册(创业团队:23 agent / 11 division + 3 human)
@@ -52,7 +52,7 @@ bash team/scripts/gen-team.sh        # → TEAM.md
 ```
 
 ## 迁移新机
-`git clone` → `git submodule update --init team/source/*`(参考项目)→ `install-team.sh` → 能力齐活;
+`git clone` → `git submodule update --init team/reference/*`(参考项目)→ `install-team.sh` → 能力齐活;
 记忆/sessions 从 0 或从 one-creator-notebook 备份恢复。**能力(team/,可复现)与记忆(notebook,累积态)解耦、各自一个 git 仓。**
 
 ## 设计取舍(为什么这样)

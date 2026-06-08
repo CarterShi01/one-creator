@@ -20,7 +20,7 @@
 | 文件 | 含义 |
 |---|---|
 | `./.env.example`、`./hermes-home/.env.example` | 模板,**该提交**,无真值 |
-| `./team/source/oh-my-hermes/**/.env.example` | vendored 内容源 oh-my-hermes 自带的示例(SUPABASE/VERCEL 等占位,不是你的密钥) |
+| `./team/reference/oh-my-hermes/**/.env.example` | vendored 内容源 oh-my-hermes 自带的示例(SUPABASE/VERCEL 等占位,不是你的密钥) |
 
 ## 防呆规则
 

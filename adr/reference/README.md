@@ -1,6 +1,6 @@
-# `adr/source/` —— 开源参考(借心智,不照搬)
+# `adr/reference/` —— 开源参考(借心智,不照搬)
 
-> 同 `team/source/` 的角色:ADR-as-code 标准的上游参考。目前以**指针**形式收录(需要时再 vendored 进来);
+> 同 `team/reference/` 的角色:ADR-as-code 标准的上游参考。目前以**指针**形式收录(需要时再 vendored 进来);
 > 我们的 `schema/` + `scripts/` 已综合下列结论,守 glue-only 不引重型工具。
 
 | 项目 | 借什么 | license |
