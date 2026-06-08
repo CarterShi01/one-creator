@@ -35,8 +35,8 @@ cto(脑·总指挥,只路由)· dev(实现,choose-engine 委派 CC/Codex)· qa(�
 ## 用法
 ```bash
 # 重建/同步团队到运行时(容器内;-u hermes 免 chown):
-docker compose exec -u hermes hermes-agent bash /one-creator/team/install-team.sh        # 默认核心4
-docker compose exec -u hermes hermes-agent bash /one-creator/team/install-team.sh --all  # 含 optional
+docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认核心4
+docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all  # 含 optional
 # 改完 profiles/<role>/ 后重生成全景:
 bash team/scripts/gen-team.sh        # → TEAM.md
 ```
