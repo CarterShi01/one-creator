@@ -118,7 +118,9 @@ win/cu 同理。
 > 在 Windows 上把这段贴进 Codex(审批开 ask-for-approval)。
 
 ```
-你是这台 Windows VPS 的建造工。目标:装好让远程"手"经 MCP 控制本机的 3 层 + Cloudflare 出站隧道。全部 MCP 只绑 127.0.0.1,不开任何入站端口。逐步提议命令、等我确认再执行。
+你是这台 Windows VPS(Windows Server 2022)的建造工。目标:装好让远程"手"经 MCP 控制本机的 3 层 + Cloudflare 出站隧道。全部 MCP 只绑 127.0.0.1,不开任何入站端口。逐步提议命令、等我确认再执行。
+
+先建一个标准(非管理员)用户 persona-a。你以 Administrator 只做:装机器级软件、装 cloudflared 机器级服务、建用户。persona 的 runtime(Chrome user-data-dir、三层 MCP 的启动脚本)都准备成【在 persona-a 登录会话里启动】(放 persona-a 启动项),不放 Administrator 名下——因为 SYSTEM/别的会话的进程够不到 persona-a 的桌面,层②③ 会失效。
 
 工作目录 C:\bridge\。
 
