@@ -155,6 +155,8 @@ services:
       # 只挂安全部分,排除 external/router / hermes-home / vendor / .env / docker-compose.yml。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
+      # team-as-code source for the WebUI Team panel (/api/team reads team/*.yaml + eval); read-only
+      - ./team:/one-creator/team:ro
       - ./docs:/one-creator/docs
       - ./README.md:/one-creator/README.md
       - ./CLAUDE.md:/one-creator/CLAUDE.md
