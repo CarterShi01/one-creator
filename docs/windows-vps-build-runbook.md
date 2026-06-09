@@ -1,6 +1,6 @@
 # Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)
 
-> **状态:执行中(机已买、已到、Codex 已装机;P1/P2 完成)。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
+> **状态:执行中。P1(浏览器)✓ · P2(GitHub 登录)✓ · P3+P3.5(层②③ + Tailscale 对齐)✓ —— 三层 MCP 全就绪、Host 放行实测通过、Tailscale 客户端已装未 up。下一步 = P4(你两端 tailscale up + socat)。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
 > **传输已定 = B · Tailscale**(命脉机选最高安全:**零公网面 + 端到端 WireGuard 加密 + 第三方看不到流量**;详见决策 §5)。⚠️ 原 Cloudflare A 方案因 `enjoyapier.cloud` 的 DNS 在 **DNSPod(腾讯云)非 Cloudflare** 走不通,且公网面/第三方终止 TLS 对命脉机不利,故弃用。
 > 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`remote-hand-bridge.md`](remote-hand-bridge.md)(蓝图/四层/坑)· [`hitl-governance.md`](hitl-governance.md)(L6 七类硬门)。
 
@@ -75,22 +75,22 @@
 
 **选定:[`CursorTouch/Windows-MCP`](https://github.com/CursorTouch/Windows-MCP)**(UIAutomation,按控件名而非坐标点;Win7–11;社区最主流,与本桥设计同名)。备选:[`shanselman/FlaUI-MCP`](https://github.com/shanselman/FlaUI-MCP)、[`sbroenne/mcp-windows`](https://github.com/sbroenne/mcp-windows)。
 
-**🤖 Codex 做:**
-- 按 repo README 装(Python/uv 系);自测枚举某已开 app 的 UI 元素树。
-- 写 `C:\bridge\start-winmcp.ps1`,**绑 `127.0.0.1:8951`**。
-- ⚠️ **传输坑(关键)**:先确认它是 **stdio 还是 HTTP/SSE**。Tailscale + socat 转发的是 **TCP/HTTP**,所以这层必须是个 **HTTP 监听端口**。
-  - HTTP-native → 直接监听 `<WIN_TS_IP>:8951`(绑 Tailscale 接口 IP)。
-  - **stdio-only → 必须用 stdio→HTTP 网关包一层**(`mcp-proxy` 或 `supergateway`)暴露成 `<WIN_TS_IP>:8951` 的 HTTP。(playwright-MCP 是 HTTP-native,层① 无此坑;Windows-MCP 多为 stdio,大概率要包。)
-  - allowed-hosts(若该 MCP/网关支持)含 `host.docker.internal:8951`。
+**🤖 已落地(P3.5 实测,windows-mcp 0.8.2):**
+- **原生 Streamable HTTP**(`windows-mcp serve --transport streamable-http --host $tsip --port 8951 --stateless-http`)——**不需要 stdio 代理**。`$tsip = tailscale ip -4`,绑 Tailscale 接口 IP。
+- ⚠️ **Host 校验取舍(已决)**:windows-mcp **有 Host 校验、但 CLI 不暴露 allowed-hosts**。默认 `Host: host.docker.internal:8951` → `400 Invalid host header`;加 **`--allow-insecure-remote`** 后 → `405`(Host 已通过)。→ **采用 `--allow-insecure-remote`,安全边界由"只绑 tailnet IP + tailnet ACL 限大脑节点"承担**(Host 头本非真鉴权,网络层才是)。⚠️ **前提:ACL 必须严格只放行大脑节点**,否则任意 tailnet 节点可达。
+- 自测:tools/list 返回 Snapshot/Screenshot/Click/Type 等;Snapshot 拿到窗口与 UI Tree。✓
 
 ---
 
 ## 4. 层③ · computer-use 视觉兜底(终极)— 包已选定 + 排雷
 
-**选定:[`Open Computer Use`](https://www.producthunt.com/products/open-computer-use)**(npm 可装的那个,MCP 暴露 截图/点击/输入,跨 mac/linux/**Windows**,任意 model 可接——把 Codex Computer Use 体验带给任意 agent 栈)。绑 `127.0.0.1:8971`(stdio 则同 §3 包一层)。
-> 🚫 **排雷**:**不要**选 `Yambr`/`Wide-Moat` 那个同名 **open-computer-use**(它是"给 LLM 一个 Docker 沙箱电脑",控制的是容器内桌面、**够不到你的 Windows 主机** → 用途完全不对,选错是死路)。
+**选定:[`Open Computer Use`](https://www.npmjs.com/package/open-computer-use)**(npm `open-computer-use`,MCP 暴露 截图/点击/输入,跨 mac/linux/**Windows**,任意 model 可接)。
+> 🚫 **排雷**:**不要**选 `Yambr`/`Wide-Moat` 那个同名 **open-computer-use**(它是"给 LLM 一个 Docker 沙箱电脑",够不到你的 Windows 主机 → 选错是死路)。
 
-**🤖 Codex 做:** 装上 + 写 `C:\bridge\start-cu.ps1`;仅给 ①② 都拿不到的 app 用——最慢最贵,**默认不启**。
+**🤖 已落地(P3.5 实测,open-computer-use 0.1.52):**
+- 是 **stdio MCP**,用 **mcp-proxy 包成 HTTP**:`mcp-proxy --host $tsip --port 8971 --server stream --streamEndpoint /mcp --shell -- npx.cmd -y open-computer-use mcp`。(supergateway 试过,无 host 绑定项,弃用。)
+- **Host:** mcp-proxy 无 allowlist,`host.docker.internal:8971` 直接放行 → `400 No sessionId`(已打到 MCP route)✓。
+- 自测:list_apps 返回 Notepad/Chrome 等;get_app_state(notepad) 返回无障碍树 + 截图。✓ 仅给 ①② 拿不到的 app 用,**默认不启**。
 
 ---
 
