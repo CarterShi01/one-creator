@@ -54,6 +54,7 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
 - **P2 复用 + 详情**:V4 复用二部图("被 N 角色用")+ V3 skill/tool 详情(来源+复用+出处链)。
   → ✅ **已实现**(fork `oc-deploy` `93faa253`):第三视图 "Reuse"(共享能力 hub→角色,标复用数,如 document-skills ×23 / superpowers ×7 / marketingskills ×5)+ 能力详情抽屉(点 hub 或角色抽屉里任意 skill/plugin/MCP 徽章 → 来源/被 N 角色用/出处链)。同 P1 一起重建 webui 生效。
 - **P3 活地图**:把 V1 与 kanban-graph 的 `@assignee`/running 实时叠加融合 → org 图实时点亮"谁在干"。
+  → ✅ **已实现**(fork `oc-deploy` `4a2df73e`):Graph 视图角色 ring 按当前 Kanban 任务状态点亮(running=琥珀+脉冲 / blocked=红 / ready=蓝)+ ●N 活跃任务数;读 `/api/kanban/board`(只读),活跃时每 9s 自轮询,离开 Team 面板/切 Roster·Reuse 即停。同 P1/P2 一起重建 webui 生效。
 - **P4 校准**:promptfoo golden set + 路由 provider + 混淆矩阵/命中率 子 tab → 校准 routing.md。
 
 ## 6. 实现要点(WebUI fork)
