@@ -70,20 +70,25 @@
 
 ---
 
-## 3. 层② · Windows-MCP(UIA,操作原生 app)
+## 3. 层② · Windows-MCP(UIA,操作原生 app)— 包已选定(CC 预研 2026-06)
+
+**选定:[`CursorTouch/Windows-MCP`](https://github.com/CursorTouch/Windows-MCP)**(UIAutomation,按控件名而非坐标点;Win7–11;社区最主流,与本桥设计同名)。备选:[`shanselman/FlaUI-MCP`](https://github.com/shanselman/FlaUI-MCP)、[`sbroenne/mcp-windows`](https://github.com/sbroenne/mcp-windows)。
 
 **🤖 Codex 做:**
-- **先去查 `Windows-MCP` 当前 repo 的最新版/确切安装方式再装**(UIAutomation/无障碍 API,比视觉稳、不烧 token)。绑 `127.0.0.1:<port>`。
-- 自测:干跑枚举某个已开 app 的 UI 元素树,确认能读到控件。
-- 写 `C:\bridge\start-winmcp.ps1`。
+- 按 repo README 装(Python/uv 系);自测枚举某已开 app 的 UI 元素树。
+- 写 `C:\bridge\start-winmcp.ps1`,**绑 `127.0.0.1:8951`**。
+- ⚠️ **传输坑(关键)**:先确认它是 **stdio 还是 HTTP/SSE** transport。Cloudflare ingress 只能指向 **HTTP** 端点。
+  - HTTP-native → 直接 `--port 8951`。
+  - **stdio-only → 必须用 stdio→HTTP 网关包一层**(`mcp-proxy` 或 `supergateway`),把它暴露成 `127.0.0.1:8951` 的 HTTP。(playwright-MCP 是 HTTP-native,层① 无此坑;Windows-MCP 多为 stdio,大概率要包。)
 
 ---
 
-## 4. 层③ · computer-use 视觉兜底(终极)
+## 4. 层③ · computer-use 视觉兜底(终极)— 包已选定 + 排雷
 
-**🤖 Codex 做:**
-- 装 **Open Computer Use**(或配 Claude computer-use 执行器)作截图→点击兜底,绑 `127.0.0.1:<port>`。**先查当前 repo/装法。**
-- 仅给 ①② 都拿不到的 app 用——最慢最贵,**默认不上**。
+**选定:[`Open Computer Use`](https://www.producthunt.com/products/open-computer-use)**(npm 可装的那个,MCP 暴露 截图/点击/输入,跨 mac/linux/**Windows**,任意 model 可接——把 Codex Computer Use 体验带给任意 agent 栈)。绑 `127.0.0.1:8971`(stdio 则同 §3 包一层)。
+> 🚫 **排雷**:**不要**选 `Yambr`/`Wide-Moat` 那个同名 **open-computer-use**(它是"给 LLM 一个 Docker 沙箱电脑",控制的是容器内桌面、**够不到你的 Windows 主机** → 用途完全不对,选错是死路)。
+
+**🤖 Codex 做:** 装上 + 写 `C:\bridge\start-cu.ps1`;仅给 ①② 都拿不到的 app 用——最慢最贵,**默认不启**。
 
 ---
 
@@ -180,9 +185,9 @@ cloudflared tunnel run hand-vps
    npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222 --host 127.0.0.1 --port 8931 --allowed-hosts a-browser.enjoyapier.cloud,localhost:8931
    自测:截一张图证明能驱动浏览器。
 
-② 原生 app 层:查 Windows-MCP(UIAutomation/无障碍)当前 repo 最新装法并装;绑 127.0.0.1:<port>;写 start-winmcp.ps1;自测枚举某 app 的 UI 元素树。
+② 原生 app 层:装 CursorTouch/Windows-MCP(github.com/CursorTouch/Windows-MCP,UIAutomation);写 start-winmcp.ps1,绑 127.0.0.1:8951;自测枚举某 app 的 UI 元素树。⚠️ 先确认它是 stdio 还是 HTTP:Cloudflare 只能指 HTTP 端点 → 若 stdio-only,用 mcp-proxy/supergateway 包成 127.0.0.1:8951 的 HTTP。
 
-③ 视觉兜底:查 Open Computer Use 当前装法并装,绑 127.0.0.1:<port>;写 start-cu.ps1。默认不启,备用。
+③ 视觉兜底:装 Open Computer Use(producthunt 那个 npm 可装、跨平台含 Windows 的;❌不要 Yambr/Wide-Moat 那个 Docker 沙箱同名货),绑 127.0.0.1:8971;写 start-cu.ps1。默认不启。stdio 则同②包一层。
 
 ④ 传输:装 cloudflared;写 C:\bridge\cloudflared\config.yml(占位 <TUNNEL_ID>),ingress 把 a-browser/a-win/a-cu.enjoyapier.cloud 分别指到本地 8931/8951/8971,末条 http_status:404。不 login、不 run。
 
