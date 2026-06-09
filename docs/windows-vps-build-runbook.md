@@ -138,11 +138,22 @@ extra_hosts:
   - "host.docker.internal:host-gateway"
 ```
 
-**② `.claude.json` 的 `mcpServers` 加(无 secret,可安全备份):**
-```json
-"a-browser": { "type": "http", "url": "http://host.docker.internal:8931/mcp" }
+**② ★必须双注册(实测教训,2026-06-10)** —— MCP 有**两套独立注册表**,只注册一处会让 webui 大脑用错 MCP:
+- **`hermes-home/config.yaml` 的 `mcp_servers`** ← **webui/大脑 agent(tc-code 等,用 Hermes `mcp` toolset)读这里**。
+- **`hermes-home/claude-code/.claude.json` 的 `mcpServers`** ← **CC 手(claude-code skill 子进程)读这里**。
+- 🩸 只加 `.claude.json` → `claude mcp list` 看着通,但 **webui 大脑 agent 找不到 a-browser,会 fallback 用本地 `playwright`(干净无登录浏览器)→ 截出来是未登录页**。两处都加才对。
+
+`config.yaml`(大脑侧):
+```yaml
+mcp_servers:
+  a-browser: { url: http://host.docker.internal:8931/mcp }
+  a-win:     { url: http://host.docker.internal:8951/mcp }
+  a-cu:      { url: http://host.docker.internal:8971/mcp }
 ```
-(`a-win`=8951 / `a-cu`=8971 同理;persona-b 用 8932/8952/8972 + 各自宿主 socat 转发。`a-*` 只是逻辑名,靠端口区分。)
+`.claude.json`(CC 侧):`"a-browser": { "type": "http", "url": "http://host.docker.internal:8931/mcp" }`(a-win/a-cu 同理)。
+- 改 `config.yaml` 后需 **`docker compose restart hermes-agent hermes-webui`** 才生效。
+- ⚠️ **本地 `playwright`(`oc-playwright-mcp`)和 `a-browser` 都是浏览器 MCP、易混**:给大脑下任务要**点名 a-browser**(它连 Windows 登录态浏览器),否则可能抓到本地 playwright。
+- (`a-win`=8951 / `a-cu`=8971;persona-b 用 8932/8952/8972 + 各自 socat。`a-*` 靠端口区分。)
 
 **③ Host 头白名单**:容器发出的 Host = `host.docker.internal:8931`(socat 裸 TCP 透传)→ Windows 侧各 MCP 的 `--allowed-hosts` **必须含 `host.docker.internal:<port>`**(`bridge-setup-vps.md` §②.5 实测,否则 403)。
 
