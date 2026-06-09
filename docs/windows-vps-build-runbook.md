@@ -45,7 +45,8 @@
 - 装 Git、Chrome(或 Edge)。Node 已有(Codex 用的)。
 - 建工作目录 `C:\bridge\`(放脚本、user-data-dir、cloudflared 配置)。
 - **防火墙:默认拒绝所有入站**。传输只走 cloudflared **出站**隧道,本机 MCP 全部只绑 `127.0.0.1`,不对 LAN/公网开端口。
-- **建第一个标准(非管理员)用户 `persona-a`**:Administrator **只用于装机/装机器级服务**;persona 的 **runtime(Chrome user-data-dir、各层 MCP)全部在 `persona-a` 的登录会话里跑**,不放 Administrator 名下(见 §11 多-persona 与那个会话隔离坑)。
+- **建标准(非管理员)用户 `cartershi`**(= **前期唯一**的工作/persona 用户;§11 多-persona 是未来扩展,现在不建第二个):Administrator **只用于装机/装机器级服务**;runtime(Chrome user-data-dir、各层 MCP)**全部在 `cartershi` 的登录会话里跑**,不放 Administrator 名下(会话隔离坑见 §11.1)。
+  > 命名约定:子域前缀 `a-` = **路由槽位**,**与 OS 用户名解耦**(当前槽 a 绑用户 `cartershi`;将来加第二用户走槽 `b-`)。所以是 `cartershi` 用户 ↔ `a-browser.enjoyapier.cloud`,不冲突。
 
 **🧍 只有你:**
 - **保活桌面会话**:RDP 一断 Windows 就锁屏 → 层②③(GUI/computer-use)立刻瞎。配自动登录 + 不锁屏,或保持一个 console 会话。**这是 ②③ 能用的前提。**
@@ -63,7 +64,7 @@
   ```
   npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222 --host 127.0.0.1 --port 8931 --allowed-hosts a-browser.enjoyapier.cloud,localhost:8931
   ```
-  > ⚠️ `--allowed-hosts` **必须含将来公网 Host**(`a-browser.enjoyapier.cloud`,persona-a 前缀,见 §11.2),否则经隧道进来的请求一律 403(`remote-hand-bridge.md` §5 坑#2)。或在 cloudflared ingress 用 `httpHostHeader` 改写,二选一。
+  > ⚠️ `--allowed-hosts` **必须含将来公网 Host**(`a-browser.enjoyapier.cloud`,cartershi 前缀,见 §11.2),否则经隧道进来的请求一律 403(`remote-hand-bridge.md` §5 坑#2)。或在 cloudflared ingress 用 `httpHostHeader` 改写,二选一。
 - 写成 `C:\bridge\start-browser.ps1`;自测:截一张 `about:blank` 图。
 
 **🧍 只有你:** 在那个 Chrome 里**扫码/登录**你要自动化的网站(登录态存进 `chrome-automation`,以后手带着登录态操作)。
@@ -98,7 +99,7 @@
 
 **🤖 Codex 做(P3:装 + 写配置占位,不 login/不 run):**
 - 装 `cloudflared`。
-- 写 `C:\bridge\cloudflared\config.yml`(tunnel-id 占位,P4 你填),ingress 把 **persona-a 子域**指到本地 MCP:
+- 写 `C:\bridge\cloudflared\config.yml`(tunnel-id 占位,P4 你填),ingress 把 **cartershi 子域**指到本地 MCP:
   ```yaml
   tunnel: <TUNNEL_ID>
   credentials-file: C:\bridge\cloudflared\<TUNNEL_ID>.json
@@ -121,7 +122,7 @@ cloudflared tunnel login
 # 2. 建隧道 → 记下输出的 Tunnel ID,把它 + 凭证 json 路径填回 config.yml
 cloudflared tunnel create hand-vps
 
-# 3. 建 DNS(把三个 persona-a 子域 CNAME 到隧道)
+# 3. 建 DNS(把三个 cartershi 子域 CNAME 到隧道)
 cloudflared tunnel route dns hand-vps a-browser.enjoyapier.cloud
 cloudflared tunnel route dns hand-vps a-win.enjoyapier.cloud
 cloudflared tunnel route dns hand-vps a-cu.enjoyapier.cloud
@@ -177,7 +178,7 @@ cloudflared tunnel run hand-vps
 ```
 你是这台 Windows VPS(Windows Server 2022)的建造工。目标:装好让远程"手"经 MCP 控制本机的 3 层 + Cloudflare 出站隧道。全部 MCP 只绑 127.0.0.1,不开任何入站端口。逐步提议命令、等我确认再执行。
 
-先建一个标准(非管理员)用户 persona-a。你以 Administrator 只做:装机器级软件、装 cloudflared 机器级服务、建用户。persona 的 runtime(Chrome user-data-dir、三层 MCP 的启动脚本)都准备成【在 persona-a 登录会话里启动】(放 persona-a 启动项),不放 Administrator 名下——因为 SYSTEM/别的会话的进程够不到 persona-a 的桌面,层②③ 会失效。
+先建一个标准(非管理员)用户 cartershi。你以 Administrator 只做:装机器级软件、装 cloudflared 机器级服务、建用户。persona 的 runtime(Chrome user-data-dir、三层 MCP 的启动脚本)都准备成【在 cartershi 登录会话里启动】(放 cartershi 启动项),不放 Administrator 名下——因为 SYSTEM/别的会话的进程够不到 cartershi 的桌面,层②③ 会失效。
 
 工作目录 C:\bridge\。
 
@@ -198,12 +199,12 @@ cloudflared tunnel run hand-vps
 
 ### 8.1 执行顺序(逐 phase + 验证门,别一口气全做)
 
-> **关键拆分**:Codex 以 **admin** 跑 = **装软件 + 写脚本 + 在自己会话自测二进制可用**;**真正 runtime 在 persona-a 会话**里跑(由你登 persona-a 启动脚本)——因为别的会话进程够不到 persona-a 桌面。装机级东西(Chrome、cloudflared 服务、建用户)admin 做;跑 Chrome/MCP 由 persona-a 做。
+> **关键拆分**:Codex 以 **admin** 跑 = **装软件 + 写脚本 + 在自己会话自测二进制可用**;**真正 runtime 在 cartershi 会话**里跑(由你登 cartershi 启动脚本)——因为别的会话进程够不到 cartershi 桌面。装机级东西(Chrome、cloudflared 服务、建用户)admin 做;跑 Chrome/MCP 由 cartershi 做。
 
 | Phase | 谁 | 做什么 | 验证门(过了才下一 phase)|
 |---|---|---|---|
-| **P1** | 🤖 Codex(admin) | 建标准用户 `persona-a`;机器级装 Chrome;写 `C:\bridge\start-browser.ps1`(CDP 9222 + playwright-mcp 8931);**admin 会话自测** playwright-mcp 能起、能截图;装 cloudflared(不 login/不 run) | admin 下 `curl http://127.0.0.1:8931/mcp` 非拒绝;截图成功 |
-| **P2** | 🧍 你 | **登录 persona-a 会话**(RDP/切换用户)→ 跑 `start-browser.ps1` → 在那个 Chrome **扫码登录**你要自动化的站点 | persona-a 会话里 8931 活、站点已登录 |
+| **P1** | 🤖 Codex(admin) | 建标准用户 `cartershi`;机器级装 Chrome;写 `C:\bridge\start-browser.ps1`(CDP 9222 + playwright-mcp 8931);**admin 会话自测** playwright-mcp 能起、能截图;装 cloudflared(不 login/不 run) | admin 下 `curl http://127.0.0.1:8931/mcp` 非拒绝;截图成功 |
+| **P2** | 🧍 你 | **登录 cartershi 会话**(RDP/切换用户)→ 跑 `start-browser.ps1` → 在那个 Chrome **扫码登录**你要自动化的站点 | cartershi 会话里 8931 活、站点已登录 |
 | **P3** | 🤖 Codex | 层② Windows-MCP(查最新 repo 装)+ 写 `start-winmcp.ps1`;层③ Open Computer Use(可延后) | 枚举某 app UI 元素树成功 |
 | **P4** | 🧍 你 | Cloudflare 上线:`tunnel login` → `tunnel create` + `route dns` → 建 Access 应用 + service token → `tunnel run`(§5 turnkey) | 公网 `https://a-browser.enjoyapier.cloud/mcp` 带 token 非拒绝 |
 | **P5** | 🤖 CC(我,Ubuntu) | 大脑端注册 `a-*` 端点(§6);填根 `.env` token + `up -d` | `claude mcp list` 见 `a-browser` |
@@ -230,6 +231,8 @@ cloudflared tunnel run hand-vps
 
 ## 11. 多 persona(多 Windows 用户)扩展 — Server 2022 已确认支持并发
 
+> 🔭 **现状:前期只 `cartershi` 一个用户(槽 a)。本节是未来扩展蓝图,现在不建第二个用户**;等单用户 §1–9 全通了再按 §11.5 克隆。
+
 机器实测 = **Windows Server 2022 Datacenter** → 原生支持并发多会话,**2 个 persona 可同时各有活桌面**跑 GUI 自动化(开箱 2 会话管理额度)。要 **3+ 并发** persona → 装 **RDS Session Host 角色 + CAL**(120 天宽限期)。这就是你"2 个用户各自一套 app/媒体软件、被 Hermes/CC 分别控制"的落地形态。
 
 ### 11.1 模型:1 persona = 1 Windows 标准用户(= OS 层的 WorkMode)
@@ -241,20 +244,20 @@ cloudflared tunnel run hand-vps
 
 ### 11.2 端口 + 子域规划(2 persona 示例)
 
-| persona | Chrome CDP | playwright-MCP | Windows-MCP | CU 兜底 | Cloudflare 子域 |
+| 用户(槽) | Chrome CDP | playwright-MCP | Windows-MCP | CU 兜底 | Cloudflare 子域 |
 |---|---|---|---|---|---|
-| persona-a | 9222 | 8931 | 8951 | 8971 | `a-browser` / `a-win` / `a-cu`.enjoyapier.cloud |
-| persona-b | 9322 | 8932 | 8952 | 8972 | `b-browser` / `b-win` / `b-cu`.enjoyapier.cloud |
+| **cartershi(槽 a,现役)** | 9222 | 8931 | 8951 | 8971 | `a-browser` / `a-win` / `a-cu`.enjoyapier.cloud |
+| 第二用户(槽 b,未来) | 9322 | 8932 | 8952 | 8972 | `b-browser` / `b-win` / `b-cu`.enjoyapier.cloud |
 
 一个 cloudflared 隧道、多条 ingress(每 persona 每层一条 hostname → 本地端口);每层 MCP 的 `--allowed-hosts` 含对应子域。
 
 ### 11.3 大脑侧:1 persona = 1 profile
-profile `persona-a` 只注册 `a-*` 端点;`persona-b` 注册 `b-*`。**联邦,互不串**——与 hermes 多 profile 隔离同构。
+profile `cartershi` 只注册 `a-*` 端点;`persona-b` 注册 `b-*`。**联邦,互不串**——与 hermes 多 profile 隔离同构。
 
 ### 11.4 桌面保活(每 persona 会话)
 每 persona 会话要**保持活、不锁屏**(关屏保 / 关锁屏超时;断开 RDP 后会话留为活动)。否则层②③ 在你没盯着时会瞎。你(admin)同时连着看 = 第 3 会话、超默认 2 额度 → 要么装 RDS,要么轮流 shadow 一个。
 
 ### 11.5 落地顺序(别一上来做 2 个)
-1. **先把单 persona(`persona-a`)跑通**(§1–9,runtime 在 `persona-a` 会话内,不放 Administrator)。
+1. **先把单 persona(`cartershi`)跑通**(§1–9,runtime 在 `cartershi` 会话内,不放 Administrator)。
 2. 验证大脑经 `a-*` 子域能驱动它。
 3. **再克隆 persona-b**:建第二个标准用户 + 第二组端口/子域 + 第二个 profile。复制即可,边际成本低。
