@@ -52,6 +52,7 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
 - **P1 看到 + 钻取**:Team tab + roster 表(按 division 分组)+ V1 全局图(CTO→division→role,autonomy 着色)+ V2 角色侧栏(能力 + 来源徽章)。纯前端读 YAML,最便宜。
   → ✅ **已实现**(webui fork `oc-deploy` commit `e641a79d`):`static/team.js` + Team rail tab + 只读 `/api/team`(api/routes.py 读 team/*.yaml 原文,前端 js-yaml 解析)。**要看到:重建 webui 容器**(`docker compose up -d --build hermes-webui` 或 up.sh,= L6 改栈,你执行)。
 - **P2 复用 + 详情**:V4 复用二部图("被 N 角色用")+ V3 skill/tool 详情(来源+复用+出处链)。
+  → ✅ **已实现**(fork `oc-deploy` `93faa253`):第三视图 "Reuse"(共享能力 hub→角色,标复用数,如 document-skills ×23 / superpowers ×7 / marketingskills ×5)+ 能力详情抽屉(点 hub 或角色抽屉里任意 skill/plugin/MCP 徽章 → 来源/被 N 角色用/出处链)。同 P1 一起重建 webui 生效。
 - **P3 活地图**:把 V1 与 kanban-graph 的 `@assignee`/running 实时叠加融合 → org 图实时点亮"谁在干"。
 - **P4 校准**:promptfoo golden set + 路由 provider + 混淆矩阵/命中率 子 tab → 校准 routing.md。
 
