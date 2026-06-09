@@ -24,6 +24,12 @@ Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、Silve
 两个上游已 fork 到自己名下做 durability(上游消失也不影响构建):`origin`=自己的 fork、`upstream`=社区。
 **升级 = 改钉子(有意为之,不自动漂移),流程见 [docs/upgrading.md](docs/upgrading.md)。**
 
+> ⚠️ **镜像分两层:`:base`(从 `vendor/<svc>/` 烤,含 webui 的 `static/`、`index.html`)+ 薄 `:cc` overlay(`docker/<svc>/`)。**
+> **改了 `vendor/` 里的源码(例如给 webui 加面板:`vendor/hermes-webui/static/*.js`、`index.html`)必须用 `scripts/up.sh` 重建 base** ——
+> `scripts/up.sh` 第 1 步 `docker build … ./vendor/hermes-webui` 才会把 static 烤进 `:base`。
+> **光 `docker compose up -d --build` 只重建 `:cc` overlay,不会重烤 base → vendor 改动不进镜像、页面看不到变化**(典型症状:加了新 tab 但 UI 不出现)。
+> 改完别忘**浏览器硬刷新**(清 `index.html` 缓存)。只改 `docker/<svc>/` overlay 时,才可以只 `docker compose up -d --build <svc>`。
+
 ### 准备 vendor/(若是新检出本仓库)
 
 ```bash
