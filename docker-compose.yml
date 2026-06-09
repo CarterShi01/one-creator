@@ -46,6 +46,11 @@ services:
       - API_SERVER_ENABLED=true
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_KEY=${API_SERVER_KEY:-}
+      # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §6):Cloudflare Access service
+      # token 注入手的环境 → CC 在 .claude.json 的 mcp headers 用 ${CF_ACCESS_*} 展开。
+      # 真值放根 .env(gitignored);空默认安全(未填时 mcp 条目也还没加)。
+      - CF_ACCESS_CLIENT_ID=${CF_ACCESS_CLIENT_ID:-}
+      - CF_ACCESS_CLIENT_SECRET=${CF_ACCESS_CLIENT_SECRET:-}
     volumes:
       # ★ Hermes 的真实 home,直接挂宿主目录(原生布局)。整个 home 用 git 备份
       #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
@@ -122,6 +127,10 @@ services:
       - HERMES_WEBUI_PURE_CHAT_BASE_URL=http://cli-proxy-api:8317
       - HERMES_WEBUI_PURE_CHAT_API_KEY=local-router-key
       - HERMES_WEBUI_PURE_CHAT_HISTORY_LIMIT=30
+      # webui 的 CC 与 agent 共用同一份 hermes-home/claude-code/.claude.json → 也要能展开
+      # ${CF_ACCESS_*}(否则它读到 mcp 条目会展开失败)。同根 .env 取值,空默认安全。
+      - CF_ACCESS_CLIENT_ID=${CF_ACCESS_CLIENT_ID:-}
+      - CF_ACCESS_CLIENT_SECRET=${CF_ACCESS_CLIENT_SECRET:-}
     volumes:
       # Same host home dir as the agent — shared memory/sessions/state/CC-login.
       - ./hermes-home:/home/hermeswebui/.hermes

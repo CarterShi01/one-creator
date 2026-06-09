@@ -61,9 +61,9 @@
   ```
 - 装并起 playwright-MCP 连 CDP(绑 127.0.0.1):
   ```
-  npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222 --host 127.0.0.1 --port 8931 --allowed-hosts browser.enjoyapier.cloud,localhost:8931
+  npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222 --host 127.0.0.1 --port 8931 --allowed-hosts a-browser.enjoyapier.cloud,localhost:8931
   ```
-  > ⚠️ `--allowed-hosts` **必须含将来公网 Host**(`browser.enjoyapier.cloud`),否则经隧道进来的请求一律 403(`remote-hand-bridge.md` §5 坑#2)。或在 cloudflared ingress 用 `httpHostHeader` 改写,二选一。
+  > ⚠️ `--allowed-hosts` **必须含将来公网 Host**(`a-browser.enjoyapier.cloud`,persona-a 前缀,见 §11.2),否则经隧道进来的请求一律 403(`remote-hand-bridge.md` §5 坑#2)。或在 cloudflared ingress 用 `httpHostHeader` 改写,二选一。
 - 写成 `C:\bridge\start-browser.ps1`;自测:截一张 `about:blank` 图。
 
 **🧍 只有你:** 在那个 Chrome 里**扫码/登录**你要自动化的网站(登录态存进 `chrome-automation`,以后手带着登录态操作)。
@@ -87,31 +87,50 @@
 
 ---
 
-## 5. 传输 · A · Cloudflare Tunnel + Access
+## 5. 传输 · A · Cloudflare Tunnel + Access(= P4 turnkey)
 
-**🤖 Codex 做(装 + 写配置,不 login/不 run):**
+> **前置(先确认)**:`enjoyapier.cloud` 这个域必须**托管在 Cloudflare**(zone 在你的 CF 账号下),否则 `tunnel route dns` 建不了记录。notebook 子域若也在 CF 就已满足。
+
+**🤖 Codex 做(P3:装 + 写配置占位,不 login/不 run):**
 - 装 `cloudflared`。
-- 写 `C:\bridge\cloudflared\config.yml`(占位 tunnel-id),ingress 把子域指到本地 MCP:
+- 写 `C:\bridge\cloudflared\config.yml`(tunnel-id 占位,P4 你填),ingress 把 **persona-a 子域**指到本地 MCP:
   ```yaml
   tunnel: <TUNNEL_ID>
   credentials-file: C:\bridge\cloudflared\<TUNNEL_ID>.json
   ingress:
-    - hostname: browser.enjoyapier.cloud
+    - hostname: a-browser.enjoyapier.cloud
       service: http://127.0.0.1:8931
-    - hostname: win.enjoyapier.cloud
-      service: http://127.0.0.1:<winport>
-    - hostname: cu.enjoyapier.cloud
-      service: http://127.0.0.1:<cuport>
+    - hostname: a-win.enjoyapier.cloud
+      service: http://127.0.0.1:8951
+    - hostname: a-cu.enjoyapier.cloud
+      service: http://127.0.0.1:8971
     - service: http_status:404
   ```
   > 若不想改 MCP 的 `--allowed-hosts`,可给每条 ingress 加 `originRequest: { httpHostHeader: localhost:<port> }` 让 cloudflared 改写 Host。
 
-**🧍 只有你(需 Cloudflare 账号):**
-1. `cloudflared tunnel login` → 浏览器授权你的 Cloudflare 账号。
-2. `cloudflared tunnel create hand-vps` → 生成 tunnel-id + 凭证 json(填回 config.yml)。
-3. `cloudflared tunnel route dns hand-vps browser.enjoyapier.cloud`(win/cu 同理)→ 建 DNS。
-4. Zero Trust 后台:建 **Access 应用**保护这些子域 + 发一个 **service token**(`CF-Access-Client-Id` / `CF-Access-Client-Secret`)。
-5. `cloudflared tunnel run hand-vps` → 起隧道(你在场时做,不无人值守)。
+**🧍 只有你(P4,需 Cloudflare 账号;在 Windows admin 下逐条跑):**
+```powershell
+# 1. 授权 cloudflared 到你的 CF 账号(弹浏览器,选 enjoyapier.cloud 这个 zone)
+cloudflared tunnel login
+
+# 2. 建隧道 → 记下输出的 Tunnel ID,把它 + 凭证 json 路径填回 config.yml
+cloudflared tunnel create hand-vps
+
+# 3. 建 DNS(把三个 persona-a 子域 CNAME 到隧道)
+cloudflared tunnel route dns hand-vps a-browser.enjoyapier.cloud
+cloudflared tunnel route dns hand-vps a-win.enjoyapier.cloud
+cloudflared tunnel route dns hand-vps a-cu.enjoyapier.cloud
+
+# 4. 先前台跑通验证(P6 后再转 service install 常驻)
+cloudflared tunnel run hand-vps
+```
+**5. Cloudflare Zero Trust 后台(浏览器,机器对机器鉴权):**
+   1. **Access → Service Auth → Service Tokens → Create** → 取 **Client ID + Client Secret**(secret 只显示一次,复制好)。
+   2. **Access → Applications → Add → Self-hosted**,Application domain 覆盖 `a-browser.enjoyapier.cloud`(a-win/a-cu 各加一条或用同一应用多域)。
+   3. 该应用 **Policy**:Action = **Service Auth**,Include = 上面那个 service token。→ 只认带 token 的机器请求,**无交互登录页**(中国大陆也不受影响)。
+**6. 转常驻(P6 验证通过后)**:`cloudflared service install`(作 Windows 服务/SYSTEM 跑;⚠️ 服务以 SYSTEM 身份找 `C:\Windows\System32\config\systemprofile\.cloudflared\` 下的 config/凭证 → 用 `--config` 指定路径或把 config.yml + 凭证 json 拷到该目录)。
+
+> **产出给 CC(P5 用)**:把 **Client ID + Client Secret** 安全交给我(别贴明文进 git/聊天留存处);我注入根 `.env` 走 `${CF_ACCESS_*}`(§6),`up -d` 即生效。
 
 ---
 
@@ -129,12 +148,13 @@
 ```
 (`a-win`/`a-cu` 同理;persona-b 用 `b-*` 子域 + 另一套 `${CF_ACCESS_CLIENT_ID_B}`。子域统一带 persona 前缀 `a-`,与 §11.2 一致,不用 P6 通了再改名。)
 
-**② 真值落地(gitignored,不进备份):**
-- 把 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` 放进 **hermes-agent 容器环境** —— docker-compose `env_file` 指向一个 **gitignored** 的 env 文件(与 provider key 同等对待)。
-- 链路:容器 env → Hermes `os.environ` → 透传 → CC 子进程 → CC 展开 `${...}`。
+**② 真值落地(gitignored,不进备份)—— 接线已预置(并行完成):**
+- compose 已给 **hermes-agent + hermes-webui** 加 `CF_ACCESS_CLIENT_ID=${CF_ACCESS_CLIENT_ID:-}` / `..._SECRET=${...:-}`(空默认安全;两容器都加因共用同一份 `.claude.json`)。
+- 真值只放**根 `.env`**(已 gitignore,与 `API_SERVER_KEY` 同惯例;`.env.example` 已加占位)。
+- 链路:根 `.env` → compose 注入容器 env → Hermes `os.environ` → 透传给 CC 子进程(`local.py:205`)→ CC 展开 `${...}`。
 - ⚠️ 绝不放 `.claude.json`(会备份)或任何被 git 跟踪的文件。
 
-> ⏳ **时序**:等 P4 你拿到 service token,CC 才注入上面这几条 + 配 env_file 重建容器。**在此之前不加**,免得 CC 每次去连不存在的端点报错。
+> ⏳ **时序**:P4 拿到 token → 填根 `.env` 的 `CF_ACCESS_*` → CC 把 §6① mcp 条目加进 `.claude.json` → `docker compose up -d` 重建生效。**在此之前不加 mcp 条目**(空 token 无害,因条目还没加),免得 CC 每次连不存在端点报错。
 
 ---
 
@@ -157,14 +177,14 @@
 工作目录 C:\bridge\。
 
 ① 浏览器层:装 Chrome;写 start-browser.ps1 —— 用固定 user-data-dir C:\bridge\chrome-automation 起 Chrome(--remote-debugging-port=9222),再起 playwright-mcp:
-   npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222 --host 127.0.0.1 --port 8931 --allowed-hosts browser.enjoyapier.cloud,localhost:8931
+   npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222 --host 127.0.0.1 --port 8931 --allowed-hosts a-browser.enjoyapier.cloud,localhost:8931
    自测:截一张图证明能驱动浏览器。
 
 ② 原生 app 层:查 Windows-MCP(UIAutomation/无障碍)当前 repo 最新装法并装;绑 127.0.0.1:<port>;写 start-winmcp.ps1;自测枚举某 app 的 UI 元素树。
 
 ③ 视觉兜底:查 Open Computer Use 当前装法并装,绑 127.0.0.1:<port>;写 start-cu.ps1。默认不启,备用。
 
-④ 传输:装 cloudflared;写 C:\bridge\cloudflared\config.yml(占位 <TUNNEL_ID>),ingress 把 browser/win/cu.enjoyapier.cloud 分别指到上面三个本地端口,末条 http_status:404。
+④ 传输:装 cloudflared;写 C:\bridge\cloudflared\config.yml(占位 <TUNNEL_ID>),ingress 把 a-browser/a-win/a-cu.enjoyapier.cloud 分别指到本地 8931/8951/8971,末条 http_status:404。不 login、不 run。
 
 最后写 C:\bridge\SETUP.md:记录每个脚本怎么起、端口、以及【留给我手动】的步骤清单。
 
@@ -180,8 +200,8 @@
 | **P1** | 🤖 Codex(admin) | 建标准用户 `persona-a`;机器级装 Chrome;写 `C:\bridge\start-browser.ps1`(CDP 9222 + playwright-mcp 8931);**admin 会话自测** playwright-mcp 能起、能截图;装 cloudflared(不 login/不 run) | admin 下 `curl http://127.0.0.1:8931/mcp` 非拒绝;截图成功 |
 | **P2** | 🧍 你 | **登录 persona-a 会话**(RDP/切换用户)→ 跑 `start-browser.ps1` → 在那个 Chrome **扫码登录**你要自动化的站点 | persona-a 会话里 8931 活、站点已登录 |
 | **P3** | 🤖 Codex | 层② Windows-MCP(查最新 repo 装)+ 写 `start-winmcp.ps1`;层③ Open Computer Use(可延后) | 枚举某 app UI 元素树成功 |
-| **P4** | 🧍 你 | Cloudflare 上线:`tunnel login` → `tunnel create` + `route dns` → 建 Access 应用 + service token → `tunnel run`(§5) | 公网 `https://browser.enjoyapier.cloud/mcp` 带 token 非拒绝 |
-| **P5** | 🤖 CC(我,Ubuntu) | 大脑端注册 `a-*` 端点(§6);定 service token 安全存法 | `claude mcp list` 见 `win-browser` |
+| **P4** | 🧍 你 | Cloudflare 上线:`tunnel login` → `tunnel create` + `route dns` → 建 Access 应用 + service token → `tunnel run`(§5 turnkey) | 公网 `https://a-browser.enjoyapier.cloud/mcp` 带 token 非拒绝 |
+| **P5** | 🤖 CC(我,Ubuntu) | 大脑端注册 `a-*` 端点(§6);填根 `.env` token + `up -d` | `claude mcp list` 见 `a-browser` |
 | **P6** | 🧍+🤖 | 验证:大脑经 `a-browser` 截一张**登录站点**图(§9),全程 manual | 截图成功 = 单 persona 通 |
 | **后续** | — | 克隆 persona-b(§11.5)= multi-user | — |
 
@@ -192,8 +212,8 @@
 ## 9. 验证(建完后)
 
 1. Windows 本机:`curl http://127.0.0.1:8931/mcp`(非拒绝即活,403=白名单生效也算活)。
-2. 你起隧道 + Access 后,大脑那台:`docker compose exec hermes-agent curl -sI https://browser.enjoyapier.cloud/mcp`(带 service token header)非拒绝。
-3. `claude mcp list` 见 `win-browser` 等;让手经 `win-browser` 截一张你**登录站点**的图。全程 `approvals.mode: manual`。
+2. 你起隧道 + Access 后,大脑那台:`docker compose exec hermes-agent curl -sI https://a-browser.enjoyapier.cloud/mcp`(带 service token header)非拒绝。
+3. `claude mcp list` 见 `a-browser` 等;让手经 `a-browser` 截一张你**登录站点**的图。全程 `approvals.mode: manual`。
 
 ---
 
