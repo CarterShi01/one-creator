@@ -55,7 +55,12 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
 - **P4 校准**:promptfoo golden set + 路由 provider + 混淆矩阵/命中率 子 tab → 校准 routing.md。
 
 ## 6. 实现要点(WebUI fork)
-- nav:`index.html` 加一个 `data-panel="team"` 按钮(仿 kanban);panel = 一个 DOM div;refresh 钩子仿 `kanbanGraphOnData()`。
+- **入口层级**:左 rail **与 Chat/Kanban 平级**的一个新按钮,点进去 = 独立 Team 面板(不是嵌在别的面板里)。§3 的 5 个视图放在 **Team 面板内部的 view 切换器**(仿 kanban 面板内已有的 board/graph 切换)。
+  ```
+  左 rail(平级):[Chat] [Kanban] [Team★] [Memory] …
+        Team 面板内部切换:全局L0–L6图 | 角色钻取 | 复用图 | 能力详情 | 命中率校准
+  ```
+- nav:`index.html` 加一个 `data-panel="team"` 按钮(rail + 移动 sidebar 各一,仿 kanban);panel = 一个 DOM div;refresh 钩子仿 `kanbanGraphOnData()`。
 - 数据:静态服 `team/*.yaml` + 前端 js-yaml 解析(已 vendored);或只读 `/api/team`。
 - 渲染:新 `static/team.js`,复用 `kanban-graph.js` 的 cytoscape+dagre + legend/tooltip。
 - 纪律:社区可回流 → **代码与 commit 全英文**(同 kanban-graph)。
