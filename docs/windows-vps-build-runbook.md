@@ -219,7 +219,9 @@ cloudflared tunnel run hand-vps
 
 1. Windows 本机:`curl http://127.0.0.1:8931/mcp`。**判读**:`403`(Host 不在白名单,如 127.0.0.1)= 服务活 + 白名单生效;`400`(Host 在白名单如 localhost,但 curl 非合法 MCP 握手)= 已穿过白名单、打到了 MCP = 活;**只有 `connection refused` 才是死**。(P1 实测:127.0.0.1→403、localhost→400,均为健康。)
 2. 你起隧道 + Access 后,大脑那台:`docker compose exec hermes-agent curl -sI https://a-browser.enjoyapier.cloud/mcp`(带 service token header)非拒绝。
-3. `claude mcp list` 见 `a-browser` 等;让手经 `a-browser` 截一张你**登录站点**的图。全程 `approvals.mode: manual`。
+3. `claude mcp list` 见 `a-browser` 等;让手经 `a-browser` 截一张 **GitHub 已登录页**(右上角头像可见)的图 = 层① 端到端通。全程 `approvals.mode: manual`。
+   - **首个练手目标 = GitHub(层① web)+ Windows 自带 app 如记事本/计算器(层②③ computer-use 冒烟,无需账号)。**
+   - ⚠️ **国内飞书/微信/小红书等国内服务不在这台新加坡机 GUI**:web 从境外 IP 会被重定向到国际版(账号不通),GUI 是逆地理的死路 → **走各自官方 API/MCP**(飞书已接 `lark-mcp-hand-wired`,节点无关)。GUI/computer-use 这台机只接国际可达的目标。
 
 ---
 
