@@ -23,7 +23,7 @@
 
 **Hermes profile skill**(脑侧):装在 `~/.hermes/skills`,与 CC 插件**是两个安装目标**——装 CC 插件不会给脑加 skill,反之亦然。
 
-> 结论:一个角色可能要**分别**装 CC 插件 + (可选)Codex skill + (脑侧角色)Hermes skill。`install-team.sh` 应据 agent-card 的**插件清单**,声明式写进各 profile 的 `CLAUDE_CONFIG_DIR/settings.json`。
+> 结论:一个角色可能要**分别**装 CC 插件 + (可选)Codex skill + (脑侧角色)Hermes skill。`install-team.sh` 据 `team/plugins.yaml`,用官方 `claude plugin` CLI 装进各 profile 的 `CLAUDE_CONFIG_DIR`(角色元数据/division 取自 `roster.yaml`)。
 
 ## 2. Hermes 自带基线(免费,先用)
 - **Toolsets(原生)**:`terminal·file·code_execution·web·browser·kanban·memory·skills·delegation·todo·image_gen(FAL)·vision·tts·video·messaging·feishu_doc·session_search`。⚠️ `hermes-cli` 非真 toolset;⚠️ MCP 非 toolset(`config.yaml: mcp_servers` 单开)。
@@ -105,7 +105,7 @@ Hermes 原生有 `image_gen(FAL)/browser/tts/feishu_doc/vision` → 脑侧任务
 ## 7. 落地动作(改 `team/profiles/<role>/` 后跑 `install-team.sh`)
 1. **清理**:核对 `toolsets` 里 `hermes-cli`(非真 toolset);自带 13 skill 不与套件重复。
 2. **装共享层(一次)**:[DOC] / marketingskills / deep-research / 官方 marketplace(自动可用)。
-3. **agent-card 记插件清单**(`superpowers`、`wshobson:backend`、`kw:finance`…)替换散 skill;**`install-team.sh` 升级**为按清单声明式写进各 profile `CLAUDE_CONFIG_DIR/settings.json` 的 `enabledPlugins`(注意 #15071 隔离 bug,验证版本)。
+3. **`plugins.yaml` 记插件清单**(`superpowers`、`wshobson:backend`、`kw:finance`…);**`install-team.sh`** 按清单用官方 `claude plugin marketplace add` + `claude plugin install` 装(**非手写 settings.json**,避静默合并 bug #27247/#17832;注意 #15071 隔离,验证版本)。
 4. **Codex 手另装**(`.agents/skills`/`AGENTS.md`,格式不同,别指望复用 CC 插件)。
 5. **开自建**(§6):encoding-review → social-media-cn → aso-cn。
 

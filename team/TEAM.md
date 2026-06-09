@@ -1,6 +1,6 @@
-# TEAM — 一人公司创业团队全景(★生成★,勿手编;改 profiles/<role>/ 后跑 scripts/gen-team.sh)
+# TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 scripts/gen-team.sh)
 
-**23 个 agent 角色 · 11 个 division**。能力真相源=`profiles/<role>/`;路由=`routing.md`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
+**23 个 agent 角色 · 11 个 division**。元数据真相源=`roster.yaml`;身份/配置=`profiles/<role>/`;路由=`routing.md`;手层=`HANDS.md`+`plugins.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
 
 > tier: core=默认安装 · optional=--all 才装。autonomy: autonomous=可自跑 · hitl-assistant=产草稿/创始人拍板,对外/不可逆动作必须人工门。
 
@@ -8,14 +8,14 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| cto | core | autonomous | 路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行 | devops/kanban-orchestrator | hermes-cli, kanban, memory | — | orchestrator |
+| cto | core | autonomous | 路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行 | kanban-orchestrator | hermes-cli, kanban, memory | — | orchestrator |
 | chief-of-staff | optional | hitl-assistant | 幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报 | productivity | hermes-cli, kanban, memory | — | orchestrator |
 
 ## engineering
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| architect | core | autonomous | 系统架构师:选型、接口契约、技术路线、架构评审 | software-development, diagramming | hermes-cli, terminal, file | claude-code | leaf |
+| architect | core | autonomous | 系统架构师:选型、接口契约、技术路线、架构评审 | software-development, diagramming, write-adr-from-decision | hermes-cli, terminal, file | claude-code | leaf |
 | dev | core | autonomous | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR | software-development, autonomous-ai-agents, writing-plans | hermes-cli, terminal, file, code_execution | claude-code | leaf |
 | frontend | core | autonomous | 前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先 | software-development | hermes-cli, terminal, file, code_execution, mcp:playwright | claude-code | leaf |
 | qa | core | autonomous | 测试:审 PR(build/健康/正确性)→人话总结,如实报失败 | dogfood, software-development | hermes-cli, terminal, file, mcp:playwright | claude-code | leaf |

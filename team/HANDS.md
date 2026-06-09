@@ -4,6 +4,8 @@
 > 这类手 ≠ 普通 MCP 工具,需要专门抽象 + 统一调用标准。注册表见 [`engines.yaml`](engines.yaml)。
 > 这是用 Hermes 驾驭"会自己思考的下属"的通用抽象——本标准把它显式钉死,新工具照此接入。
 
+> **状态(2026-06,避免过早抽象):单引擎期。** 当前只 1 个活引擎(CC),**实际机制直接用 oh-my-hermes 的 `choose-engine` + `implement-with-claude-code` skill**(已 vendored 在 `reference/oh-my-hermes`)。下面的引擎注册表(`engines.yaml`)+ Delegation Contract 是**设计标准 + 未来多引擎插槽**;等 Codex 真落地、感到"第二引擎"之痛,再把 `engines.yaml` 升级为运行时来源。现在它是 note,不是已启用的硬机制。
+
 ## 0. 两类手,别混
 | 类 | 是什么 | 怎么调 | 例 |
 |---|---|---|---|
@@ -25,7 +27,7 @@ Tool hand 用 MCP 就够;**Agent hand 需要本标准**——它是"会自己思
 **加新 agentic 工具 = 加一条,填这几格。** 字段语义见 `engines.yaml` 顶部。
 
 ## 3. Role × Engine 绑定(谁用哪个引擎)
-- 角色 `agent-card.json` 的 `x-oc.hand` = **默认引擎**(必须是 `engines.yaml` 的 key,如 `claude-code`);多引擎角色用 `x-oc.engines: [claude-code, codex]`。
+- 角色在 `roster.yaml` 的 `hand` 字段 = **默认引擎**(必须是 `engines.yaml` 的 key,如 `claude-code`);多引擎角色加 `engines: [claude-code, codex]`。
 - 该引擎为该角色的**能力配置**来自引擎的 `config.source`(CC→`team/plugins.yaml`;Codex→`team/codex-skills.yaml`),由 `install-team.sh` 写进 `profiles/<role>/<engine>/`。
 - **cto / chief-of-staff = 脑侧,无 agent hand**(只用 Hermes `kanban`+`memory` toolset)。
 
@@ -55,4 +57,4 @@ brief(入) ──▶ 选引擎 ──▶ dispatch ──▶ result(出) ──(�
 ## 6. 与各层 / 各文件的关系
 - **L3 角色**(profile=身份+autonomy)→ **选引擎** → **L4a agent hand 实例**(engine×role)→ 调 **L4b tool hand**。
 - 本标准 = **L3→L4a 的接口**;`super-team-map.md` §4 的 L4a("per-role CC profile")是本抽象在 `engine=claude-code` 时的**特例**。
-- 真相源:`engines.yaml`(引擎)· `plugins.yaml`(CC 配置)· `agent-card.hand`(绑定)· `choose-engine`/`implement-with-*`(路由+适配,见 `reference/oh-my-hermes`)。
+- 真相源:`roster.yaml`(角色元数据 + 引擎绑定 hand)· `engines.yaml`(引擎 descriptor,草案)· `plugins.yaml`(CC 配置)· `choose-engine`/`implement-with-*`(路由+适配,见 `reference/oh-my-hermes`)。

@@ -1,5 +1,9 @@
 # team/engines.yaml — Agentic 引擎注册表(自带脑的执行手:CC / Codex / 未来 X 的统一抽象)
 #
+# ⚠️ 状态:DRAFT / 未启用。单引擎期(只 CC)实际机制直接用 oh-my-hermes 的 choose-engine +
+#    implement-with-* skill(reference/oh-my-hermes)。本注册表是"多引擎"的未来插槽,Codex 真落地再启用
+#    (避免过早抽象;详见 HANDS.md 顶部状态说明)。
+#
 # 标准全文见 team/HANDS.md。一条 descriptor = Hermes "以某角色身份驱动一个 agentic 工具"所需的全部。
 # ★ 加一个新 agentic 工具(自带脑的)= 在此加一条 descriptor + 给它 per-engine config 源;
 #   系统其余部分(角色/路由/调用契约/install)engine-agnostic,无需改。

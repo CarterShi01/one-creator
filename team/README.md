@@ -4,9 +4,9 @@
 设计依据见 [`../docs/team-references.md`](../docs/team-references.md)(业界调研:Hermes profile-distribution + A2A AgentCard + squad 布局)。
 
 ## 心智模型:team/ = 蓝图,hermes-home = 实例
-- **`team/profiles/<role>/` = 能力的唯一真相源**(git 版本化)。每个子目录是一个**完整 Hermes profile-distribution**。
+- **角色元数据真相源 = `roster.yaml`**(tier/division/autonomy/hand/toolsets/skills/does,单一处);`team/profiles/<role>/` 放身份/配置/skill(每个 = 一个**完整 Hermes profile-distribution**)。
 - **`hermes-home/profiles/<role>/` = 按蓝图装出来的运行实例**(+ 跑出来的 memories/sessions/creds/state)。
-- **方向**:`install-team.sh` 把能力 **单向 git→机器**(SOUL/config/skills 刷进去);**运行态永不回流、永不被覆盖**(`team.protected.json` 兜底)。
+- **方向**:`install-team.sh` 把能力 **单向 git→机器**(SOUL/config/skills 刷进去);**运行态(memories/sessions/creds)永不被覆盖**——靠各 `distribution.yaml` 的原生 `distribution_owned` 清单(只 SOUL/skills 算分发所有、会被更新覆盖,其余保留)。
 - 改一个角色能力 = 改 `team/profiles/<role>/` → commit → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
 
 ## 目录
@@ -22,13 +22,12 @@ team/
 │   ├── distribution.yaml      # Hermes 标准元数据(name/version/env_requires)
 │   ├── SOUL.md                # 身份(自包含;worker 已内含看板纪律 + 经验沉淀纪律)
 │   ├── config.overrides.yaml  # 差异化 delta:model/toolsets/disabled_toolsets/mcp_servers(install 合并,不手写整 config)
-│   ├── agent-card.json        # A2A AgentCard 标准能力声明(= TEAM.md 的机读源,可移植/可签名)
-│   └── skills/                # 该角色策展 skill(install 时按 agent-card 裁剪出来)
+│   ├── distribution.yaml      # 原生分发清单(name/version/description/distribution_owned)
+│   └── skills/                # 该角色策展 skill(install 时按 roster.yaml 的 skills 裁剪出来)
 ├── skills/              # 本地策展单文件 skill(如 writing-plans.md;install 按需补进角色)
 ├── scripts/
 │   ├── install-team.sh  # team/ → hermes-home 单向安装(create--clone 拿router配置 + 合并overrides + 裁skills + 挂CC手 + chown)
-│   └── gen-team.sh      # 从 profiles/*/agent-card.json 重新生成 TEAM.md
-├── team.protected.json  # 安装永不覆盖的 runtime 路径(memories/sessions/creds/state)
+│   └── gen-team.sh      # 从 roster.yaml 重新生成 TEAM.md
 └── reference/              # 外部开源参考项目(只挖不跑):agency-agents(业务 org chart)· voltagent/wshobson(工程)· squad · oh-my-codex · PAI · oh-my-hermes · hermes-paperclip-adapter
 ```
 
@@ -60,6 +59,6 @@ bash team/scripts/gen-team.sh        # → TEAM.md
 
 ## 设计取舍(为什么这样)
 - **每角色 = 真 distribution**,能力**声明且差异化**(config.overrides + 裁剪 skills),不再 `--clone` 出 N 个一模一样。
-- **TEAM.md 生成**(非手写)→ 真"一眼看清"且不漂移;**agent-card.json** 用 A2A 标准 → 能力声明可移植、换 runtime 不丢。
+- **TEAM.md 生成**(非手写,从 `roster.yaml`)→ 真"一眼看清"且不漂移;**角色元数据单一真相源 = `roster.yaml`**(不再三处重复:原 agent-card.x-oc / distribution 的重复已去)。
 - 仍 **glue-only**:Hermes 原生 distribution + A2A 标准 + 两个脚本,不 fork、不锁框架。
 - 落地是本仓 `docs/role-capability-and-decision-records.md` §1/§2 的真正实现(能力 = profile-distribution,非手写 catalog)。

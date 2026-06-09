@@ -30,7 +30,7 @@ L1  Hermes 实例(1,常驻 OS)  托管所有 profile/看板/手;一个脑,不为
         │
 L2  编排 + 协作            cto(orchestrator profile,只路由不执行) ⇄ Kanban(任务依赖 DAG)
         │ 按 routing.md 派卡(任务信号→角色)↓
-L3  角色层(23 profiles,按 division)  每个=身份 SOUL + autonomy 类 + 选哪个引擎(agent-card.hand)
+L3  角色层(23 profiles,按 division)  每个=身份 SOUL + autonomy 类 + 选哪个引擎(roster.yaml hand)
         │ 按 Delegation Contract 委派任务 brief 给手(team/HANDS.md)↓
 L4  执行手层(两类,标准见 team/HANDS.md)
    ├ L4a Agent hand(自带脑)= Engine × Role-profile:每角色一个 CC(Model B,~17 身份);引擎注册表 team/engines.yaml,Codex/未来 X 加一条即接
