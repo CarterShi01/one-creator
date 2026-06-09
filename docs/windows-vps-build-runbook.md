@@ -217,7 +217,7 @@ cloudflared tunnel run hand-vps
 
 ## 9. 验证(建完后)
 
-1. Windows 本机:`curl http://127.0.0.1:8931/mcp`(非拒绝即活,403=白名单生效也算活)。
+1. Windows 本机:`curl http://127.0.0.1:8931/mcp`。**判读**:`403`(Host 不在白名单,如 127.0.0.1)= 服务活 + 白名单生效;`400`(Host 在白名单如 localhost,但 curl 非合法 MCP 握手)= 已穿过白名单、打到了 MCP = 活;**只有 `connection refused` 才是死**。(P1 实测:127.0.0.1→403、localhost→400,均为健康。)
 2. 你起隧道 + Access 后,大脑那台:`docker compose exec hermes-agent curl -sI https://a-browser.enjoyapier.cloud/mcp`(带 service token header)非拒绝。
 3. `claude mcp list` 见 `a-browser` 等;让手经 `a-browser` 截一张你**登录站点**的图。全程 `approvals.mode: manual`。
 
