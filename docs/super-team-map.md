@@ -30,11 +30,12 @@ L1  Hermes 实例(1,常驻 OS)  托管所有 profile/看板/手;一个脑,不为
         │
 L2  编排 + 协作            cto(orchestrator profile,只路由不执行) ⇄ Kanban(任务依赖 DAG)
         │ 按 routing.md 派卡(任务信号→角色)↓
-L3  角色层(23 profiles,按 division)  每个=身份 SOUL + skills + 自己 config + 凭证 + autonomy 类
-        │ 每角色(除 cto)各驱"它自己的"执行手 ↓
-L4  执行手层               ① 每 profile 一个 CC(Model B,装满该角色 skill,啥都委托它)
-                          ② 共享专家手(MCP/API):playwright · lark · ASR/TTS/MT · Mongolian-MCP · image-gen …
-        │ 动作落地前,每个动作过 ↓
+L3  角色层(23 profiles,按 division)  每个=身份 SOUL + autonomy 类 + 选哪个引擎(agent-card.hand)
+        │ 按 Delegation Contract 委派任务 brief 给手(team/HANDS.md)↓
+L4  执行手层(两类,标准见 team/HANDS.md)
+   ├ L4a Agent hand(自带脑)= Engine × Role-profile:每角色一个 CC(Model B,~17 身份);引擎注册表 team/engines.yaml,Codex/未来 X 加一条即接
+   └ L4b Tool hand(无脑端点,MCP/CLI):playwright · lark · gh · n8n ·〔媒体 MCP:另 session〕
+        │ 每个动作落地前过 ↓
 L6  治理控制面(横切!不在底部) ── 矩阵裁决[角色autonomy × 动作风险] → 自动放 / 验证门 / 人工门
         │ 自动放 or 验证门绿 ↓                                  └ 高危/待信任 → greenlight Inbox → 回 L0
 L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
@@ -48,7 +49,8 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 | L1 Hermes 实例 | 常驻脑/OS | 底座 | **永远 1** |
 | L2 cto + Kanban | 路由 + 任务 DAG | 协作轴 | cto 1 · 每项目 1 板 |
 | L3 角色 = profile | 身份+skill+config+凭证+autonomy | 角色轴 | 每角色 1 套 |
-| L4 手 = CC + 专家手 | 每 profile 一个 CC(B)+ 共享 MCP/API 专家手 | 执行轴 | 每角色 1 CC(默认);专家手按需 |
+| L4a Agent hand | 自带脑的手 = Engine × Role-profile(每 profile 一个 CC,Model B) | 执行轴 | 每角色 1 个 agent hand;引擎注册表 engines.yaml |
+| L4b Tool hand | 无脑 MCP/CLI 端点,跨角色共享 | 执行轴 | 按需(playwright/lark/gh/n8n…) |
 | L5 workspace | repo/worktree/notebook | 项目轴 | 每项目 1 |
 | L6 治理控制面 | 角色×风险 裁决矩阵 + 棘轮 + 7 硬门 | 横切(自动化) | — |
 
@@ -65,16 +67,21 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 
 ---
 
-## 4. L4 执行手层
+## 4. L4 执行手层(两类:L4a Agent hand + L4b Tool hand · 标准见 [`team/HANDS.md`](../team/HANDS.md))
+**L4 有两类手,别混**(完整标准见 `team/HANDS.md`):
+- **L4a Agent hand(自带脑)** = **Engine × Role-profile**——CC/Codex/未来 X 这类自带 LLM 脑的工具,**委派一个任务**(它自己多步推理后交付)。引擎由 [`team/engines.yaml`](../team/engines.yaml) 注册;**加未来 agentic 工具 = 加一条 descriptor**,系统其余 engine-agnostic。
+- **L4b Tool hand(无脑端点)** = MCP/CLI 能力端点,**按动作调用**(playwright/lark/gh/n8n/媒体 MCP…)。
+- **L3→L4a 走统一 Delegation Contract**:`brief(goal/验收/workdir/身份/approval)→ choose-engine 选引擎 → 按 descriptor 的 invoke dispatch(本地/跨机)→ 结构化 result 回执 → 全程过 L6`。
 
-### 4.1 Model B:每 profile 各驱"它自己的"CC(CC 当万能手)
-- **每个角色一个属于自己的 CC**:`CLAUDE_CONFIG_DIR → profiles/<role>/claude-code`,装该角色的 skill。**编码 / PPT / 视频脚本 / 文档 / 调研 全委托给它那只 CC**——CC 在这些领域够专业,不另接。
+### 4.1 · L4a — Agent hand:每 profile 各驱"它自己的"CC(Model B,= engine=claude-code 的特例)
+- **per-role CC profile = Agent hand 在 engine=claude-code 时的实例**;换/加引擎(Codex…)不特事特办,走 `engines.yaml`。当前 ~17 种 CC 身份的配置真相源 = [`team/plugins.yaml`](../team/plugins.yaml)。
+- **每个角色一个属于自己的 CC**:`CLAUDE_CONFIG_DIR → profiles/<role>/claude-code`,装该角色的插件包(`team/plugins.yaml`)。**编码 / PPT / 视频脚本 / 文档 / 调研 全委托给它那只 CC**——CC 在这些领域够专业,不另接。
 - **凭证共享**:各 CC 的 `.credentials.json` softlink → 一份 Max OAuth(一次登录,全角色用)。
 - **profile : CC 默认 1:1(推荐),但不锁死**:`CLAUDE_CONFIG_DIR` 只是环境变量,一个 profile 想驱第二套 CC 配置可显式调 `claude.real` 指另一目录;但通常**用"一个 CC 装满 skill"代替**,不为多能力把角色切碎。
 - ⚠️ **别把这层叫 "workmode"**:业界 "mode" 指 plan/build/review(= CC 的 6 个 permission mode:default/acceptEdits/plan/auto/dontAsk/bypassPermissions);**这层(一手 N 份 per-role 配置隔离)业界叫 "per-role CC profile"**。机制(HOME①/config-var-shim②/XDG③ + 凭证 share/isolate)详见 [`workmode-pattern.md`](workmode-pattern.md)。
 
-### 4.2 CC 是"造物手",不是全部执行载体(7 类执行载体全景)
-**CC 的本质 = 能在终端/仓库里靠"写代码 + 写文本 + 敲命令"完成的事**。这一类很宽,但创业公司的执行面有整整四五片不在这类里(别的模态 / 对外副作用 / 常驻事件 / 业务系统 / 人的判断)。按"动作的本质"分,执行载体共 7 类,**CC 只占第 A 类(+ B/E 里"写代码生成"那一半)**:
+### 4.2 · L4b — Tool hand 按 7 类执行载体补 CC(L4a)够不到的
+**CC 的本质 = 能在终端/仓库里靠"写代码 + 写文本 + 敲命令"完成的事**。下表 B–F 的专家手即 **L4b Tool hand**(G 是人):这一类很宽,但创业公司的执行面有整整四五片不在这类里(别的模态 / 对外副作用 / 常驻事件 / 业务系统 / 人的判断)。按"动作的本质"分,执行载体共 7 类,**CC 只占第 A 类(+ B/E 里"写代码生成"那一半)**:
 
 | 类 | 要执行什么 | CC? | 专家手(CC 干不了的) |
 |---|---|---|---|
@@ -88,7 +95,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 
 > **心智图**:CC = 造物手(maker)。创业公司还需要 **行动手(actor,对外副作用)· 常驻手(automation,事件总线+监控)· 媒介手(media)· 领域手(domain)· 人(human)**。CC 是一个象限,不是整张图。
 
-### 4.3 接手 roadmap(需要 ≠ 现在接;solo + pre-revenue,90% 现在接是负债)
+### 4.3 · L4b 接手 roadmap(需要 ≠ 现在接;solo + pre-revenue,90% 现在接是负债)
 | 阶段 | 接什么 | 类 | 为什么这个时点 |
 |---|---|---|---|
 | **已有** | Playwright(浏览器)· Lark(IM/文档/日历) | C/D | 已接 |
@@ -98,7 +105,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 
 > 命中 C/D/E 里的对外发送/花钱/删数据,一律走 L6 七类硬门(见 §6.2)。
 
-### 4.4 手的隔离机制(杠杆 + 凭证)
+### 4.4 · L4a 隔离机制(per-role config 定位 = engines.yaml 的 `config_dir_env`)
 | 模式 | 何时 | 例 |
 |---|---|---|
 | **②config-var-shim**(指 per-profile) | 手有专属 config-dir 变量 | CC=`CLAUDE_CONFIG_DIR`、Codex=`CODEX_HOME` |
