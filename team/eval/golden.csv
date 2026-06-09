@@ -1,0 +1,22 @@
+task,expected_role
+"选 ASR 供应商、定接口契约和技术路线",architect
+"实现录音上传的后端 API 和 provider 适配",dev
+"做微信小程序的录音和竖排图分享页面",frontend
+"审这个 PR 的 build、健康检查和正确性,如实报失败",qa
+"扫这个依赖里有没有 CVE 和泄漏的 secret",security
+"独立评审这段我没写过的代码质量",code-reviewer
+"把服务部署上去并配回滚和监控",devops
+"建纠错语料库并评估数据质量",data
+"传统蒙文这串的 FVS/MVS 整形对不对、Menksoft 转写",mongolist
+"澄清需求、排优先级、把这张票写清楚",pm
+"老年友好的大字竖排 UI 怎么设计",designer
+"调研内蒙中老年传统蒙文人群的痛点和需求信号",market-researcher
+"深度调研竞品的技术选型和政策背景,要引用",researcher
+"写一篇小红书种草的双语科普草稿",content-writer
+"定品牌定位和各渠道营销策略统筹",marketing-lead
+"做关键词和应用商店 ASO 优化",seo
+"运营小红书和视频号的种草与社区",social-media
+"设计转化漏斗和裂变留存增长实验",growth
+"测算成本、定价假设和融资 runway",finance
+"给这个客户意图分类并起一条老年友好的回复草稿",support
+"拆这个目标成看板卡派给各角色、升级和日报",cto

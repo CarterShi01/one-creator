@@ -1,0 +1,27 @@
+# promptfoo config — Team router hit-rate (task -> expected role).
+# Engine = promptfoo (OSS, MIT). We only declare: provider = the CTO router,
+# tests = golden.csv, assertion = router output equals the expected role.
+# Run:  npx promptfoo@latest eval -c promptfooconfig.yaml -o results.json
+description: "Team router hit-rate: does a task route to the right role?"
+
+# The provider IS the router under test: it takes a task and returns the chosen
+# role (one token). Baseline = routing.md keywords; swap to the real cto router.
+providers:
+  - id: "exec:python3 router_provider.py"
+    label: cto-router
+
+# The task text is the prompt the provider receives.
+prompts:
+  - "{{task}}"
+
+# Golden set: columns task, expected_role.
+tests: file://golden.csv
+
+# Deterministic classification assertion: router output == expected role.
+# (No LLM judge needed — exact label match. Tag the metric per expected role so
+#  promptfoo's own UI also aggregates per-role pass rate.)
+defaultTest:
+  assert:
+    - type: equals
+      value: "{{expected_role}}"
+      metric: "role:{{expected_role}}"

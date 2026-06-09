@@ -56,6 +56,7 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
 - **P3 活地图**:把 V1 与 kanban-graph 的 `@assignee`/running 实时叠加融合 → org 图实时点亮"谁在干"。
   → ✅ **已实现**(fork `oc-deploy` `4a2df73e`):Graph 视图角色 ring 按当前 Kanban 任务状态点亮(running=琥珀+脉冲 / blocked=红 / ready=蓝)+ ●N 活跃任务数;读 `/api/kanban/board`(只读),活跃时每 9s 自轮询,离开 Team 面板/切 Roster·Reuse 即停。同 P1/P2 一起重建 webui 生效。
 - **P4 校准**:promptfoo golden set + 路由 provider + 混淆矩阵/命中率 子 tab → 校准 routing.md。
+  → ✅ **已实现**(fork `oc-deploy` `95f6dba0` + repo `team/eval/`):**引擎=开源 promptfoo**(不自造);`team/eval/`(promptfooconfig + golden.csv + router_provider 基线 + summarize 适配 + sample)产出扁平 `eval-summary.json`,webui **Team→Calibrate** 视图读 `/api/team/eval` 渲染总命中率 + per-role precision/recall/F1 + 混淆矩阵(off-diagonal=该收紧的 routing.md 边界)。混淆矩阵=前端计数,无 sklearn。基线 sample 实测 81%(4 处误路)。
 
 ## 6. 实现要点(WebUI fork)
 - **入口层级**:左 rail **与 Chat/Kanban 平级**的一个新按钮,点进去 = 独立 Team 面板(不是嵌在别的面板里)。§3 的 5 个视图放在 **Team 面板内部的 view 切换器**(仿 kanban 面板内已有的 board/graph 切换)。
