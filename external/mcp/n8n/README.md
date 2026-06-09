@@ -29,9 +29,20 @@ n8n 执行的是**跨系统胶水**,按谁的运营流程划分:
 - 衔接:n8n 流程里**建 Kanban 卡**把活交回大脑;大脑产出后可**触发 n8n webhook**执行对外动作。
 - L6:n8n 流程命中对外/花钱,**插一个"等创始人 YES"节点**(飞书审批),不自动放行。
 
-## 接法(规划)
-- 根 `docker-compose.yml` 加 `n8n` 服务,挂 `hermes-net`,持久卷存 workflow + 加密凭证 store。
-- 大脑/CC 侧:① 触发 `http://n8n:5678/webhook/...`;② 或装 **n8n-MCP** 让 CC 直接读/建 workflow。
-- 凭证:各第三方 key 存 n8n 自身加密 store(不进本 repo)。
+## 接法(已配,待你起服务)
+服务已写进根 `docker-compose.yml`(`n8n` 服务 + `n8n-data` 卷,挂 `hermes-net`,`profiles:[n8n]` 默认不起)。
+- 大脑/CC 侧:① 内网触发 `http://n8n:5678/webhook/<path>`;② 或装 **n8n-MCP** 让 CC 直接读/建 workflow。
+- 凭证:各第三方 key 存 n8n 自身**加密 store**(由 `N8N_ENCRYPTION_KEY` 加密,不进本 repo)。
 
-**状态**:紧接着接(除蒙语 3 手外,杠杆最高的非 CC 通用手)。
+### 起服务(⚠️ = L6"改正在跑的栈"硬门 → 由你执行)
+```bash
+# 1) 生成加密钥写入 root ./.env(gitignore;务必随 .env 备份,丢了存量凭证全失效)
+echo "N8N_ENCRYPTION_KEY=$(openssl rand -hex 24)" >> .env
+# 2) 起服务(profile 门控,不影响默认栈)
+docker compose --profile n8n up -d n8n
+# 3) 配工作流:开 http://127.0.0.1:5678(VPS 经 SSH -L 5678:127.0.0.1:5678 转发)建首个 workflow
+# 4) 钉镜像 digest(去漂移):docker compose pull n8n → docker inspect 取 sha256 回填 compose 的 image:
+```
+> 上线前**核对 n8n 最新稳定版 + 钉 digest**(compose 现为占位版本)。命中对外/花钱 → 流程里插"等创始人 YES"节点(L6,见 super-team-map §6.2)。
+
+**状态**:服务已配,待起(除蒙语 3 手外,杠杆最高的非 CC 通用手)。

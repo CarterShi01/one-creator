@@ -354,6 +354,32 @@ services:
     networks:
       - hermes-net
 
+  # ── n8n:常驻事件总线 / 工作流自动化(D 类手,CC 干不了的常驻自动化)──────────────
+  # 自托管 fair-code(免费)。profiles:[n8n] → 默认 `up -d` 不起;`docker compose --profile n8n up -d n8n` 才起。
+  # 大脑/CC 在内网经 http://n8n:5678/webhook/<path> 触发;编辑器 UI 仅 127.0.0.1:5678。
+  # ⚠️ N8N_ENCRYPTION_KEY 必填(root ./.env,gitignore);丢失=存量凭证全失效。详见 external/mcp/n8n/README.md。
+  n8n:
+    profiles: ["n8n"]
+    # 第三方·预构建(只配置、不 build)。⚠️ 上线前核对最新稳定版并钉 digest(见 README);此处版本为占位。
+    image: docker.n8n.io/n8nio/n8n:1.118.1
+    container_name: oc-n8n
+    environment:
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - N8N_HOST=127.0.0.1
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://n8n:5678/        # 内网触发基址(大脑容器经 hermes-net 调)
+      - N8N_SECURE_COOKIE=false             # localhost 无 https
+      - GENERIC_TIMEZONE=Asia/Shanghai
+      - N8N_DIAGNOSTICS_ENABLED=false
+    ports:
+      - "127.0.0.1:5678:5678"               # 编辑器 UI,localhost only;内网触发用 http://n8n:5678
+    volumes:
+      - n8n-data:/home/node/.n8n            # SQLite + workflow + 加密凭证 store(named volume)
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
 networks:
   hermes-net:
     driver: bridge
@@ -368,3 +394,5 @@ volumes:
   studio-sessions:
   # 飞书 lark-mcp 用户令牌 + keyring 持久化(含密钥,刻意不进 hermes-home 备份)
   lark-data:
+  # n8n SQLite + workflow + 加密凭证 store(--profile n8n 时使用)
+  n8n-data:
