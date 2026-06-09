@@ -115,15 +115,26 @@
 
 ---
 
-## 6. 大脑端注册(在大脑那台机,不在 Windows;我来帮你改)
+## 6. 大脑端注册(在大脑那台机,不在 Windows;CC 做)— secret 存法已定并验证
 
-在 `hermes-home/claude-code/.claude.json` 的 `mcpServers` 加(带 service token header):
+**机制已核实(并行预研结论):**
+- CC 在 `mcpServers` 的 `headers`/`url` 里支持 **`${VAR}` 环境变量展开**(官方 docs:code.claude.com/docs/en/mcp,"Environment variable expansion")。
+- Hermes 把**非 provider** 的环境变量**透传**给手的子进程(`_sanitize_subprocess_env` 只拦 `_HERMES_PROVIDER_ENV_BLOCKLIST`,`CF_ACCESS_*` 不在内,已核源 `local.py:205`)。
+- 实测确认:`hermes-home/claude-code/.claude.json` **被 git 备份**(顶层 shared 那份就是装 playwright mcp 的)→ 所以**只写引用、真值走 env**,secret 永不进 git。
+
+**① `.claude.json` 的 `mcpServers` 加(只写引用,可安全备份):**
 ```json
-"win-browser": { "type": "http", "url": "https://browser.enjoyapier.cloud/mcp",
-  "headers": { "CF-Access-Client-Id": "<id>", "CF-Access-Client-Secret": "<secret>" } }
+"a-browser": { "type": "http", "url": "https://a-browser.enjoyapier.cloud/mcp",
+  "headers": { "CF-Access-Client-Id": "${CF_ACCESS_CLIENT_ID}", "CF-Access-Client-Secret": "${CF_ACCESS_CLIENT_SECRET}" } }
 ```
-win/cu 同理。
-> 🔒 **service token 是 secret**:`.claude.json` 会被 git 备份到 one-creator-notebook → **绝不能把明文 secret 提交**。落地时改用 env 引用或单独 gitignore 处理(到这步我帮你定)。
+(`a-win`/`a-cu` 同理;persona-b 用 `b-*` 子域 + 另一套 `${CF_ACCESS_CLIENT_ID_B}`。子域统一带 persona 前缀 `a-`,与 §11.2 一致,不用 P6 通了再改名。)
+
+**② 真值落地(gitignored,不进备份):**
+- 把 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` 放进 **hermes-agent 容器环境** —— docker-compose `env_file` 指向一个 **gitignored** 的 env 文件(与 provider key 同等对待)。
+- 链路:容器 env → Hermes `os.environ` → 透传 → CC 子进程 → CC 展开 `${...}`。
+- ⚠️ 绝不放 `.claude.json`(会备份)或任何被 git 跟踪的文件。
+
+> ⏳ **时序**:等 P4 你拿到 service token,CC 才注入上面这几条 + 配 env_file 重建容器。**在此之前不加**,免得 CC 每次去连不存在的端点报错。
 
 ---
 
