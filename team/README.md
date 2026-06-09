@@ -15,6 +15,9 @@ team/
 ├── TEAM.md              # ★生成★ 全景视图(一眼看清 role×task×model×skills×tools×hand;勿手编)
 ├── roster.yaml          # 花名册 manifest(角色 + tier;install 据此装)
 ├── routing.md           # 什么事→什么角色 + 交接顺序 + 护栏(cto 据此派;借 squad routing.md)
+├── HANDS.md             # ★标准★ 执行手:Tool hand vs Agent hand(自带脑的 CC/Codex/未来 X)+ 统一调用契约
+├── engines.yaml         # Agent hand 引擎注册表(CC/Codex 的 descriptor;加新 agentic 工具只改这里)
+├── plugins.yaml         # 各角色 CC 手的 config(装哪些插件/套件;install 据此写 settings.json)
 ├── profiles/<role>/     # 每个 = 完整 distribution(= 能力真相源)
 │   ├── distribution.yaml      # Hermes 标准元数据(name/version/env_requires)
 │   ├── SOUL.md                # 身份(自包含;worker 已内含看板纪律 + 经验沉淀纪律)
