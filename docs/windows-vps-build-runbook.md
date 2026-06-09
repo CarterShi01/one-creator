@@ -277,3 +277,28 @@ profile `cartershi` 只注册 `a-*` 端点;`persona-b` 注册 `b-*`。**联邦,�
 1. **先把单 persona(`cartershi`)跑通**(§1–9,runtime 在 `cartershi` 会话内,不放 Administrator)。
 2. 验证大脑经 `a-*` 端点(host.docker.internal:port)能驱动它。
 3. **再克隆 persona-b**:建第二个标准用户 + 第二组端口/子域 + 第二个 profile。复制即可,边际成本低。
+
+---
+
+## 12. 安全姿势 — 风险与注意事项(2026-06-10 review)
+
+### 已落地的控制(✅)
+MCP 端口零公网面(仅 tailnet)· Tailscale ACL 收紧(只 `100.80.85.62→100.111.25.20:8931/8951/8971`)· Windows 防火墙 ON + 按 Tailscale 网卡 + 限源 · socat 绑私有 `172.17.0.1` · MCP 绑 tailnet IP · E2E WireGuard · cartershi 标准用户 · `approvals.mode: manual`(config.yaml) · 无 token 可泄。
+
+### 🔴 高危
+1. **爆炸半径**:a-win/a-cu 能做人在那桌面能做的**一切**(看/点/输入/读/外传)。**大脑安全 = 命脉机安全**——prompt injection(手浏览网页时)/恶意任务/webui 被攻破,都能驱动手操作你的登录态账号。a-win 还开了 `--allow-insecure-remote`(关 Host 校验),唯一闸是 ACL+防火墙。→ **只在这台登"被大脑操作 + 整机被攻陷也能接受"的账号;高风险账号(银行/主邮/主社媒/能付款)绝不登。**
+2. **核实人工审批真拦得住手**:webui 实测一次跑了 ~80 个 MCP 调用(含 `a-win Click` 控桌面),未见逐步审批。`approvals.mode: manual` 已配,但**未证实它真的拦截 MCP/computer-use 调用**。→ **实测**:给个触发"对外发送/花钱/改凭证"的任务,看是否停下等确认。
+
+### 🟠 中危
+3. **socat 把手暴露给同主机所有容器**:socat 听 `172.17.0.1`(docker0 网关)→ 本机任一容器(含**公网暴露的 silverbullet**、cli-proxy、lark-mcp、n8n)被攻陷即可经 `172.17.0.1:8931` 驱动 Windows 手。tailnet ACL 挡不住这层。→ **收窄 socat 绑定/iptables 限只大脑容器来源**,否则等于"所有同主机容器可信"(silverbullet 是公网面,危险)。
+4. **webui/Studio 公网暴露 = 通往手**:破认证=驱动大脑=驱动手。→ **强口令 + mTLS/IP 白名单**,manual 兜底。
+5. **RDP**:命脉机要活桌面;RDP 裸开公网=爆破命脉 + 全登录态。→ **RDP 收 tailnet-only / IP 白名单 + 强口令 + NLA**。
+6. **Tailscale 账号 = 命门**:账号被攻破可改 ACL/加设备。→ **2FA;确认账号确属你;不加陌生设备;ACL 永不退回 allow-all**。
+7. **大脑 LLM = 腾讯 LKEAP(`tc-code`)**:第三方(腾讯)看到大脑全上下文,**含手从登录页取回的快照/截图**。→ 涉敏感账号时意识到数据出境给模型方;高敏任务考虑切 `brain-model`(计量 Anthropic)或评估数据面。
+
+### 🟡 低危/潜伏
+- `oauth-haiku-shim` 仍在 compose(profile 隔离、未跑)= 当初封号的 ToS 违规 shim → **别误启,建议删**。
+- 常驻化是可用性非安全(断=fail-safe);**做常驻时别把 socat 改回 0.0.0.0、别把 MCP 改回公网绑定**。
+
+### 一句话清单
+①这台只登可接受被操作的账号 ②实测审批真拦得住手 ③Tailscale 账号 2FA + ACL 永不放松 ④RDP 收紧 ⑤webui/Studio 强认证+白名单 ⑥收窄 socat 暴露 ⑦别启 haiku-shim ⑧高敏任务注意大脑模型=腾讯、看得到截图。
