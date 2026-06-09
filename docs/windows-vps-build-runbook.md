@@ -1,6 +1,6 @@
 # Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)
 
-> **状态:执行中。P1(浏览器)✓ · P2(GitHub 登录)✓ · P3+P3.5(层②③ + Tailscale 对齐)✓ —— 三层 MCP 全就绪、Host 放行实测通过、Tailscale 客户端已装未 up。下一步 = P4(你两端 tailscale up + socat)。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
+> **状态:🎉 单 persona 桥端到端打通(2026-06-10)。P1–P6 连通性全过:`claude mcp list` 中 `a-browser`/`a-win`/`a-cu` 全 ✓ Connected,收紧态(ACL 锁死 + 防火墙限源 + socat 绑私网)。剩:功能验证(截 GitHub 图)+ 常驻化(socat→systemd、Windows MCP→登录启动项)+ 克隆 persona-b。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
 > **传输已定 = B · Tailscale**(命脉机选最高安全:**零公网面 + 端到端 WireGuard 加密 + 第三方看不到流量**;详见决策 §5)。⚠️ 原 Cloudflare A 方案因 `enjoyapier.cloud` 的 DNS 在 **DNSPod(腾讯云)非 Cloudflare** 走不通,且公网面/第三方终止 TLS 对命脉机不利,故弃用。
 > 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`remote-hand-bridge.md`](remote-hand-bridge.md)(蓝图/四层/坑)· [`hitl-governance.md`](hitl-governance.md)(L6 七类硬门)。
 
@@ -199,6 +199,21 @@ extra_hosts:
 
 ## 9. 验证(建完后)
 
+> ✅ **2026-06-10 实测:`a-browser`/`a-win`/`a-cu` 在容器内 `claude mcp list` 全部 ✓ Connected —— 单 persona 桥端到端打通,且在收紧态下(见下"最终工作态")。**
+
+### ⚠️ 头号排错坑(白白耗了一整轮):别在 `claude-user` 下测网络
+- **`claude-user` 是 Claude Code 的沙箱用户,出网被限(非白名单 IP 直接 DROP → curl 全程 timeout)。** 之前所有"防火墙/ACL/WFP"假象都是它造成的。
+- **正确测法:用 `root`(`sudo`)或在容器内测**(`sudo docker compose exec hermes-agent curl ...`)。root curl 到 `100.111.25.20:8931` 返回 400 那一刻,就证明整条 Windows 路其实一直是好的。
+- **真实大脑链路不受影响**:socat 走 root、容器是独立进程,都不在 claude-user 沙箱里。
+
+### 最终工作态(收紧 + 实测值)
+- **GW(host.docker.internal 解析)= `172.17.0.1`**;socat 三条 `bind=172.17.0.1`(私有、非公网)转发到 `100.111.25.20:8931/8951/8971`。
+- **Tailscale ACL 收紧**:`{src:[100.80.85.62], dst:[100.111.25.20], ip:[tcp:8931,tcp:8951,tcp:8971]}`(单一用途,其余全拒)。
+- **Windows 防火墙**:ON + 规则按 Tailscale 网卡 + `RemoteAddress 100.80.85.62`。
+- **`.claude.json`**:`a-browser`/`a-win`/`a-cu` = `http://host.docker.internal:8931|8951|8971/mcp`,无 token。
+- ⏳ **未常驻(待办)**:socat 还是手动 `&`、Windows 三 MCP 在 cartershi 会话前台跑 → 重启/登出即失效。需 socat→systemd、Windows MCP→cartershi 登录启动项 + 会话保活。
+
+### 验证步骤
 1. Windows 本机:`curl http://<WIN_TS_IP>:8931/mcp`。**判读**:`403`(Host 不在白名单)= 服务活 + 白名单生效;`400`(Host 在白名单但 curl 非合法 MCP 握手)= 已穿过白名单、打到了 MCP = 活;**只有 `connection refused` 才是死**。(P1 实测:127.0.0.1→403、localhost→400,均为健康。)
 2. Ubuntu 宿主(同 tailnet):`curl -sI http://<WIN_TS_IP>:8931/mcp` 非拒绝;再 `docker compose exec hermes-agent curl -sI http://host.docker.internal:8931/mcp`(经 socat)非拒绝。
 3. `claude mcp list` 见 `a-browser` 等;让手经 `a-browser` 截一张 **GitHub 已登录页**(右上角头像可见)的图 = 层① 端到端通。全程 `approvals.mode: manual`。
