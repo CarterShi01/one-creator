@@ -30,6 +30,10 @@
    ```powershell
    ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\id_oc_ro -C "windows-codex-readonly"
    ```
+   ⚠️ key 用了**非默认名** `id_oc_ro` → 必须让 git 知道用它,否则 clone 不认 key 而失败。二选一:
+   - `~/.ssh/config` 加 `Host github.com` / `  IdentityFile ~/.ssh/id_oc_ro` / `  IdentitiesOnly yes`,或
+   - 跑前设 `$env:GIT_SSH_COMMAND = "ssh -i $env:USERPROFILE\.ssh\id_oc_ro -o IdentitiesOnly=yes"`。
+
    **repo 公有** → 直接 https clone,免 key。
 3. **sparse-checkout 只拉 `docs/`**(工作机不需要整个 glue repo):
    ```
