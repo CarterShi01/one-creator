@@ -1,6 +1,6 @@
-# 远程「手」桥 — CC/大脑驱动一台远程 Windows 机器(最终方案 · ⏸️ 待买机执行)
+# 远程「手」桥 — CC/大脑驱动一台远程 Windows 机器(最终方案 · 🚧 构建中)
 
-> **状态:架构已定稿,待买专用 Windows VPS 后执行。** 在一台**专用、可丢弃、隔离的 Windows VPS** 上做,**不在个人机/Mac 上做**。
+> **状态:机已买/已到,Codex 已装机,正按 runbook 构建 → 执行清单见 [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md)(传输已定 A·Cloudflare)。** 本文保留为蓝图(四层/坑/决策依据)。在一台**专用、可丢弃、隔离的 Windows VPS** 上做,**不在个人机/Mac 上做**。
 > 本文 = 最终执行蓝图:目标、为什么 Windows、万能手分层、传输二选一、per-app 决策、坑、prompt、落地清单。
 > 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(大脑这端注册机制,大脑端不变)· [`super-team-map.md`](super-team-map.md) §4(7 类执行载体)· [`hitl-governance.md`](hitl-governance.md)(L6 七类硬门)。
 
