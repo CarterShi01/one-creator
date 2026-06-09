@@ -231,6 +231,12 @@ mcp_servers:
    - **首个练手目标 = GitHub(层① web)+ Windows 自带 app 如记事本/计算器(层②③ computer-use 冒烟,无需账号)。**
    - ⚠️ **国内飞书/微信/小红书等国内服务不在这台新加坡机 GUI**:web 从境外 IP 会被重定向到国际版(账号不通),GUI 是逆地理的死路 → **走各自官方 API/MCP**(飞书已接 `lark-mcp-hand-wired`,节点无关)。GUI/computer-use 这台机只接国际可达的目标。
 
+### 9.1 操作提示:验登录 vs 展示截图(2026-06-10 实测教训)
+- **验状态(登录/页面内容)→ 用 `browser_snapshot`**(无障碍树,文本内联返回):便宜、可靠、不碰图片文件。**别用截图验状态。**
+- **要在 webui 里展示网页截图 → 调 a-browser `browser_take_screenshot` 但【不传 filename】**,让它**内联返回图片字节**(base64)→ 大脑落 image_cache → `MEDIA:` 显示。
+  - 🩸 **坑**:传了 filename,playwright 会把图**存到 Windows 文件系统**,Linux 大脑容器**读不到、展示不了**。
+  - 🩸 **别用 a-win/a-cu 截浏览器**:那是操作原生 app 的(截的是**整个桌面 + UIA 标注框 + 别的窗口**,又丑又要先对焦);层① 网页归 a-browser、层②③ 原生 app 归 a-win/a-cu,**别混用**。
+
 ---
 
 ## 10. 层0(官方通道/API)单独走,大多不在这台机
