@@ -19,6 +19,26 @@
 
 ---
 
+## 0.5 协作模式(本文按 [`cc-codex-collab-standard.md`](cc-codex-collab-standard.md) 分角色)
+
+本 runbook 两段 prompt **物理分开、各自整段贴给对应 agent**:
+- **A 段 = CC(Ubuntu)侧** = 设计 + 写本文档 + 大脑端注册 + commit/push(见下 §A,落地分散在 §6 大脑注册)。
+- **B 段 = Codex(Windows)侧** = 可直接贴 Codex 的执行指令(见 §8;先 §8.0 `git pull` 取最新本文档)。
+- C 段硬边界 = §0/§7;D 段验证回报 = §9。
+
+### §A · 给 CC(Ubuntu/one-creator)侧的 prompt
+```
+你是 one-creator 的设计与 repo 权威(Ubuntu 主控机)。就这台 Windows 桥:
+1. 维护本 runbook 为唯一契约;任何设计变更只改这里 + push master,不口头交接。
+2. 不远程登录 Windows、不替 Codex 跑 Windows 命令——你只出 spec。
+3. Codex/你把 Windows 侧产物(SETUP.md/状态)回报上来后,把里程碑记进本文档。
+4. 待 Codex 建好 + 你拿到 Cloudflare service token:在 hermes-home/claude-code/.claude.json
+   注册 a-*/b-* 端点(§6);token 是 secret,绝不明文进 git 备份(到那步定存法)。
+5. 全程 approvals.mode=manual;对外/花钱/改凭证走 L6 硬门。
+```
+
+---
+
 ## 1. Phase 0 · 前置
 
 **🤖 Codex 做:**
@@ -113,9 +133,10 @@ win/cu 同理。
 
 ---
 
-## 8. 可直接贴给 Codex 的 brief
+## 8. 可直接贴给 Codex 的 brief(= B 段)
 
 > 在 Windows 上把这段贴进 Codex(审批开 ask-for-approval)。
+> **§8.0 先同步**:Codex 干活前先 `git pull` 取最新本文档(首次接入见 [`cc-codex-collab-standard.md`](cc-codex-collab-standard.md) §2:装 git → 只读 deploy key → sparse-checkout `docs/`)。本文档是唯一契约,以拉到的最新版为准。
 
 ```
 你是这台 Windows VPS(Windows Server 2022)的建造工。目标:装好让远程"手"经 MCP 控制本机的 3 层 + Cloudflare 出站隧道。全部 MCP 只绑 127.0.0.1,不开任何入站端口。逐步提议命令、等我确认再执行。

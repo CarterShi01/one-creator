@@ -44,3 +44,11 @@ One-creator 是一人公司的 AI 操作系统:自己不造轮子、不具体执
 | 放哪 | `hermes-home/memories`(USER.md/MEMORY.md/runlogs)+ **one-creator repo**(声明的 skill/tool/config) | `oc-hands-workspace/<project>/`(代码 + 决策 + repo 内 AGENTS.md 上下文)+ 各自 session |
 
 **反模式:** ① 每项目一个实例/profile;② 以为 profile 能隔离文件系统;③ 把项目细节灌进全局 MEMORY(跨项目污染——头号反模式)。
+
+## 跨机协作:CC(Ubuntu)设计 ↔ Codex(Windows)执行(git 当总线)
+
+凡"一台机设计、另一台机执行"的跨机任务,按 [`docs/cc-codex-collab-standard.md`](docs/cc-codex-collab-standard.md):
+- **Ubuntu = 主控/开发机**:CC + Hermes + one-creator 开发,**设计权威 + repo 权威**(出 spec、写文档、commit、push)。
+- **Windows = 工作/执行机**:Codex 辅助,装 app/登录态/四层 MCP,**只 `pull` 最新文档照做**;对 repo **只读**(皇冠明珠机不给 push 权)。
+- **介质 = git(one-creator repo)**:两机不互 SSH、不共享盘,只经 git 交接;文档是唯一契约。
+- **文档铁律**:跨机 runbook 里 **CC 侧 prompt 与 Codex 侧 prompt 物理分开、各自整段贴给对应 agent**,不混写。
