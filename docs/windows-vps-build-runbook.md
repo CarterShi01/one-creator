@@ -160,6 +160,22 @@ win/cu 同理。
 硬停(绝不做):不扫码/登录任何 app;不 cloudflared tunnel login;不 tunnel run;不把端口绑 LAN/公网;不常驻无人值守;不做任何不可逆动作。这些我手动。
 ```
 
+### 8.1 执行顺序(逐 phase + 验证门,别一口气全做)
+
+> **关键拆分**:Codex 以 **admin** 跑 = **装软件 + 写脚本 + 在自己会话自测二进制可用**;**真正 runtime 在 persona-a 会话**里跑(由你登 persona-a 启动脚本)——因为别的会话进程够不到 persona-a 桌面。装机级东西(Chrome、cloudflared 服务、建用户)admin 做;跑 Chrome/MCP 由 persona-a 做。
+
+| Phase | 谁 | 做什么 | 验证门(过了才下一 phase)|
+|---|---|---|---|
+| **P1** | 🤖 Codex(admin) | 建标准用户 `persona-a`;机器级装 Chrome;写 `C:\bridge\start-browser.ps1`(CDP 9222 + playwright-mcp 8931);**admin 会话自测** playwright-mcp 能起、能截图;装 cloudflared(不 login/不 run) | admin 下 `curl http://127.0.0.1:8931/mcp` 非拒绝;截图成功 |
+| **P2** | 🧍 你 | **登录 persona-a 会话**(RDP/切换用户)→ 跑 `start-browser.ps1` → 在那个 Chrome **扫码登录**你要自动化的站点 | persona-a 会话里 8931 活、站点已登录 |
+| **P3** | 🤖 Codex | 层② Windows-MCP(查最新 repo 装)+ 写 `start-winmcp.ps1`;层③ Open Computer Use(可延后) | 枚举某 app UI 元素树成功 |
+| **P4** | 🧍 你 | Cloudflare 上线:`tunnel login` → `tunnel create` + `route dns` → 建 Access 应用 + service token → `tunnel run`(§5) | 公网 `https://browser.enjoyapier.cloud/mcp` 带 token 非拒绝 |
+| **P5** | 🤖 CC(我,Ubuntu) | 大脑端注册 `a-*` 端点(§6);定 service token 安全存法 | `claude mcp list` 见 `win-browser` |
+| **P6** | 🧍+🤖 | 验证:大脑经 `a-browser` 截一张**登录站点**图(§9),全程 manual | 截图成功 = 单 persona 通 |
+| **后续** | — | 克隆 persona-b(§11.5)= multi-user | — |
+
+> 每个 🧍/🤖 phase 完成后,你把结果(成功/报错/SETUP.md 关键行)**转述给 CC**(协作标准 §1 回报),我据此决定下一步或修 spec。
+
 ---
 
 ## 9. 验证(建完后)
