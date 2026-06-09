@@ -25,6 +25,7 @@
 - 装 Git、Chrome(或 Edge)。Node 已有(Codex 用的)。
 - 建工作目录 `C:\bridge\`(放脚本、user-data-dir、cloudflared 配置)。
 - **防火墙:默认拒绝所有入站**。传输只走 cloudflared **出站**隧道,本机 MCP 全部只绑 `127.0.0.1`,不对 LAN/公网开端口。
+- **建第一个标准(非管理员)用户 `persona-a`**:Administrator **只用于装机/装机器级服务**;persona 的 **runtime(Chrome user-data-dir、各层 MCP)全部在 `persona-a` 的登录会话里跑**,不放 Administrator 名下(见 §11 多-persona 与那个会话隔离坑)。
 
 **🧍 只有你:**
 - **保活桌面会话**:RDP 一断 Windows 就锁屏 → 层②③(GUI/computer-use)立刻瞎。配自动登录 + 不锁屏,或保持一个 console 会话。**这是 ②③ 能用的前提。**
@@ -149,3 +150,36 @@ win/cu 同理。
 ## 10. 层0(官方通道/API)单独走,大多不在这台机
 
 飞书已接(MCP)。微信 **ClawBot/QClaw 能否给 Hermes+CC 复用 = 待核实**(`remote-hand-bridge.md` §3.1)。Notion/公众号/企业微信走各自 API。这些**节点无关、不封号、不需要这台 Windows 机**,先接掉能省一大半 GUI 活。
+
+---
+
+## 11. 多 persona(多 Windows 用户)扩展 — Server 2022 已确认支持并发
+
+机器实测 = **Windows Server 2022 Datacenter** → 原生支持并发多会话,**2 个 persona 可同时各有活桌面**跑 GUI 自动化(开箱 2 会话管理额度)。要 **3+ 并发** persona → 装 **RDS Session Host 角色 + CAL**(120 天宽限期)。这就是你"2 个用户各自一套 app/媒体软件、被 Hermes/CC 分别控制"的落地形态。
+
+### 11.1 模型:1 persona = 1 Windows 标准用户(= OS 层的 WorkMode)
+和大脑 profile 按身份隔离同构:每个 Windows 用户 = 一个 persona 的隔离边界,各装/各登录自己的账号。
+- Administrator **只用于搭建/装机**;persona 一律**标准(非管理员)用户** → 被攻陷半径限在该账户,炸不掉整机。
+- app **机器级装一次**,各 persona 登录**自己的账号** → 登录态按各自 `%APPDATA%` 存,互不串(不用为每 persona 重装)。
+- ⚠️ **关键 Windows 坑:MCP 必须跑在目标 persona 的交互会话内**。以 SYSTEM/服务身份跑的进程**够不到别人的桌面**(会话隔离 + UIPI)→ 层②③ 直接失效。所以每 persona 的 playwright / Windows-MCP / CU **要在该用户登录的会话里启动**(放该用户启动项 / 该会话内计划任务),**不能用一个全局服务统管**。
+- **cloudflared 例外**:它纯出站、不碰桌面 → 可作**机器级单服务**(SYSTEM)跑一个,ingress 同时指向所有 persona 的端口。
+
+### 11.2 端口 + 子域规划(2 persona 示例)
+
+| persona | Chrome CDP | playwright-MCP | Windows-MCP | CU 兜底 | Cloudflare 子域 |
+|---|---|---|---|---|---|
+| persona-a | 9222 | 8931 | 8951 | 8971 | `a-browser` / `a-win` / `a-cu`.enjoyapier.cloud |
+| persona-b | 9322 | 8932 | 8952 | 8972 | `b-browser` / `b-win` / `b-cu`.enjoyapier.cloud |
+
+一个 cloudflared 隧道、多条 ingress(每 persona 每层一条 hostname → 本地端口);每层 MCP 的 `--allowed-hosts` 含对应子域。
+
+### 11.3 大脑侧:1 persona = 1 profile
+profile `persona-a` 只注册 `a-*` 端点;`persona-b` 注册 `b-*`。**联邦,互不串**——与 hermes 多 profile 隔离同构。
+
+### 11.4 桌面保活(每 persona 会话)
+每 persona 会话要**保持活、不锁屏**(关屏保 / 关锁屏超时;断开 RDP 后会话留为活动)。否则层②③ 在你没盯着时会瞎。你(admin)同时连着看 = 第 3 会话、超默认 2 额度 → 要么装 RDS,要么轮流 shadow 一个。
+
+### 11.5 落地顺序(别一上来做 2 个)
+1. **先把单 persona(`persona-a`)跑通**(§1–9,runtime 在 `persona-a` 会话内,不放 Administrator)。
+2. 验证大脑经 `a-*` 子域能驱动它。
+3. **再克隆 persona-b**:建第二个标准用户 + 第二组端口/子域 + 第二个 profile。复制即可,边际成本低。
