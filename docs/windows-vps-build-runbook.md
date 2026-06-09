@@ -1,6 +1,6 @@
 # Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)
 
-> **状态:🎉 单 persona 桥端到端打通(2026-06-10)。P1–P6 连通性全过:`claude mcp list` 中 `a-browser`/`a-win`/`a-cu` 全 ✓ Connected,收紧态(ACL 锁死 + 防火墙限源 + socat 绑私网)。剩:功能验证(截 GitHub 图)+ 常驻化(socat→systemd、Windows MCP→登录启动项)+ 克隆 persona-b。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
+> **状态:🎉 单 persona 桥端到端打通(2026-06-10)。P1–P6 连通性全过:`claude mcp list` 中 `a-browser`/`a-win`/`a-cu` 全 ✓ Connected,收紧态(ACL 锁死 + 防火墙限源 + socat 绑私网)。剩:功能验证(截 GitHub 图)+ 常驻化(✅ 宿主 socat 已转 compose sidecar;待 Windows MCP→登录启动项)+ 克隆 persona-b。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
 > **传输已定 = B · Tailscale**(命脉机选最高安全:**零公网面 + 端到端 WireGuard 加密 + 第三方看不到流量**;详见决策 §5)。⚠️ 原 Cloudflare A 方案因 `enjoyapier.cloud` 的 DNS 在 **DNSPod(腾讯云)非 Cloudflare** 走不通,且公网面/第三方终止 TLS 对命脉机不利,故弃用。
 > 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`remote-hand-bridge.md`](remote-hand-bridge.md)(蓝图/四层/坑)· [`hitl-governance.md`](hitl-governance.md)(L6 七类硬门)。
 
@@ -122,7 +122,7 @@ socat TCP-LISTEN:8931,fork,reuseaddr TCP:<WIN_TS_IP>:8931 &
 ```
 - **Tailscale ACL**:只放行**大脑节点(Ubuntu 宿主)**够到 Windows 的 8931/8951/8971,别的节点一律拒。
 
-> **产出给 CC(P5 用)**:把 **`<WIN_TS_IP>`** 告诉我(这不是 secret,可直接说);我配 compose 的 `extra_hosts` + 注册 mcp 条目(§6)。socat 可先手动验证,通了再包 systemd 常驻。
+> **产出给 CC(P5 用)**:把 **`<WIN_TS_IP>`** 告诉我(这不是 secret,可直接说);我配 compose 的 `extra_hosts` + 注册 mcp 条目(§6)。socat 可先手动验证,通了再转 **compose sidecar 常驻**(`bridge-socat-*`,见「最终工作态」;不用 systemd)。
 
 ---
 
@@ -222,7 +222,9 @@ mcp_servers:
 - **Tailscale ACL 收紧**:`{src:[100.80.85.62], dst:[100.111.25.20], ip:[tcp:8931,tcp:8951,tcp:8971]}`(单一用途,其余全拒)。
 - **Windows 防火墙**:ON + 规则按 Tailscale 网卡 + `RemoteAddress 100.80.85.62`。
 - **`.claude.json`**:`a-browser`/`a-win`/`a-cu` = `http://host.docker.internal:8931|8951|8971/mcp`,无 token。
-- ⏳ **未常驻(待办)**:socat 还是手动 `&`、Windows 三 MCP 在 cartershi 会话前台跑 → 重启/登出即失效。需 socat→systemd、Windows MCP→cartershi 登录启动项 + 会话保活。
+- ✅ **宿主 socat 已常驻(2026-06-10)**:不再手动 `socat &`,改为 **docker-compose sidecar**(`bridge-socat-browser`/`-win`/`-cu`,`network_mode: host` + `restart: unless-stopped`,`bind=172.17.0.1` 转发到 `100.111.25.20:8931/8951/8971`)。Docker 当 supervisor + 开机自启,无需 systemd/cron;容器不在 claude-user 沙箱故出网正常。起:`docker compose up -d bridge-socat-browser bridge-socat-win bridge-socat-cu`。
+  - **为何不用 cron**:`claude-user` cron 受沙箱限出网,socat 外连 100.x 会被 DROP(= runbook 头号坑);要能跑得用 root cron,而那已需 root 且对长驻+排序+自拉转发不如 systemd/Docker。sidecar 无需 root、Docker 已在跑 = 最省。
+- ⏳ **仍未常驻(待办)= Windows 半边**:三 MCP 仍在 cartershi 会话前台跑 → 登出/重启即失效。需 Windows MCP→cartershi 登录启动项 + 会话保活(关锁屏)。这半边在 Windows 上做(Codex),CC 这台够不到。
 
 ### 验证步骤
 1. Windows 本机:`curl http://<WIN_TS_IP>:8931/mcp`。**判读**:`403`(Host 不在白名单)= 服务活 + 白名单生效;`400`(Host 在白名单但 curl 非合法 MCP 握手)= 已穿过白名单、打到了 MCP = 活;**只有 `connection refused` 才是死**。(P1 实测:127.0.0.1→403、localhost→400,均为健康。)

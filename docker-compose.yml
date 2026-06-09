@@ -391,6 +391,35 @@ services:
     networks:
       - hermes-net
 
+  # ── 远程 Windows 手桥:宿主 socat 中转(常驻化,替代手动 `socat &`)─────────────
+  # docs/windows-vps-build-runbook.md §5/§9。大脑(hermes-agent/webui)容器在 docker bridge,
+  # 够不到宿主 tailnet。这些 sidecar 用 network_mode: host 共享宿主网络栈(看得到 tailscale0=100.x),
+  # 把 host-gateway 172.17.0.1:<port> 上的请求转发到 Windows tailnet IP:<port>。大脑容器经
+  # host.docker.internal:<port>(=host-gateway,实测解析为 172.17.0.1)够到 → a-browser/a-win/a-cu。
+  #   为何用 sidecar 而非 systemd/cron:Docker 已是常驻 supervisor + 开机自启;容器不在 claude-user
+  #   沙箱(故出网到 100.x 正常,见 runbook §9 头号坑);三层接线收进本 compose 一处。
+  # ⚠️ 绑 172.17.0.1(docker0 私有网关,非 0.0.0.0/公网)= 与 runbook「最终收紧态」一致。
+  # ⚠️ 目标 IP 100.111.25.20 = cartershi(槽 a)的 <WIN_TS_IP>;换机/重装 Tailscale 后须核对
+  #   Windows 端 `tailscale ip -4` 并改这三条。persona-b 复制三条改端口 8932/8952/8972。
+  # ⚠️ socat 一进程一转发 → 一层一容器(各自独立 restart/排错);command 用 list(exec)形式,
+  #   两个地址参数直接 append 到镜像 ENTRYPOINT(socat),不经 /bin/sh。
+  bridge-socat-browser: &bridge-socat
+    image: alpine/socat:1.8.0.1   # ⚠️ 上线前钉 digest(见 README 第三方镜像约定);claude-user 无 docker 权限未能本地核 tag
+    container_name: oc-bridge-socat-browser
+    network_mode: host
+    restart: unless-stopped
+    command: ["TCP-LISTEN:8931,bind=172.17.0.1,fork,reuseaddr", "TCP:100.111.25.20:8931"]
+
+  bridge-socat-win:
+    <<: *bridge-socat
+    container_name: oc-bridge-socat-win
+    command: ["TCP-LISTEN:8951,bind=172.17.0.1,fork,reuseaddr", "TCP:100.111.25.20:8951"]
+
+  bridge-socat-cu:
+    <<: *bridge-socat
+    container_name: oc-bridge-socat-cu
+    command: ["TCP-LISTEN:8971,bind=172.17.0.1,fork,reuseaddr", "TCP:100.111.25.20:8971"]
+
 networks:
   hermes-net:
     driver: bridge
