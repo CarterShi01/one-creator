@@ -59,10 +59,12 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
   → ✅ **已实现**(fork `oc-deploy` `95f6dba0` + repo `team/eval/`):**引擎=开源 promptfoo**(不自造);`team/eval/`(promptfooconfig + golden.csv + router_provider 基线 + summarize 适配 + sample)产出扁平 `eval-summary.json`,webui **Team→Calibrate** 视图读 `/api/team/eval` 渲染总命中率 + per-role precision/recall/F1 + 混淆矩阵(off-diagonal=该收紧的 routing.md 边界)。混淆矩阵=前端计数,无 sklearn。基线 sample 实测 81%(4 处误路)。
 
 ## 6. 实现要点(WebUI fork)
-- **最终架构(2026-06,fork `4df6364b`)= 自建全屏浮层,极小入侵**:`static/team.js` 自己建一个 `#teamRoot` 浮层,覆盖"rail 右侧整块内容区"(left=rail.right、top=titlebar.bottom),内部 = **左信息列(280px:stats/视图切换/图例/钻取详情)+ 中间大树图**——参照 kanban 的"左列表+中间大区"。**自管 show/hide**(Team 按钮 `teamOpen()`;点任何其他 `[data-panel]` tab 自动关)。**不碰** panels.js/switchPanel/sidebar panel-view。
-  - ⚠️ 教训:初版错把面板塞进 `.sidebar` 的 `.panel-view`(=300px 窄侧栏),中间 chat 没切走;且改了 panels.js(入侵大)。已重做:浮层独立 + 还原 panels.js。
-  - **入侵足迹 = 仅**:rail/移动 各一个 Team 按钮(`onclick=teamOpen`)+ team.js script 标签 + 附加只读路由 `/api/team`、`/api/team/eval`。
-  - **重建要 `scripts/up.sh`**(static 烤进 `:base`),光 `compose up --build` 不生效(见 README 部署坑)。
+- **最终架构(2026-06,fork `a2797660`)= 真正的 tab,完全照搬 kanban**(放弃了中间的"浮层"hack——它是覆盖在别的 tab 上,不是干净切换)。机制与 chat→kanban 一模一样:
+  - rail Team 按钮 `switchPanel('team')` → 显侧栏 **`#panelTeam`(左信息:stats/图例/钻取详情)** + main 区 **`#mainTeam`(中间大树:org tree/roster/reuse/calibrate)**,靠 `main.showing-team` 切换、chat 被换走(非覆盖)→ 调 `loadTeamPanel()`(仿 `loadKanban`)。
+  - 视图切换(Graph/Roster/Reuse/Calibrate)在 `#mainTeam` 头部(仿 kanban 的 board/graph 切换);点节点 → 左侧 `#teamDetail` 显示来源徽章详情。
+  - **入侵足迹(原有文件,排除新增 team.js/team_routes.py)≈44 行**:index.html(`#panelTeam`+`#mainTeam`+按钮)· panels.js(`showing-*` 列表加 `'team'` ×3 + `loadTeamPanel` 钩子 + 离开停 live)· style.css(`#mainTeam` 显隐规则 + chat `:not(.showing-team)`)· routes.py(4 行分派)。**与 kanban 同类接法 → 风格一致,冲突点都是"往数组加 'team'"级、秒级 resolve。**
+  - 逻辑全在 `static/team.js` + `api/team_routes.py` 两个新文件。**重建用 `scripts/up.sh`**(static 烤进 `:base`)+ 硬刷新。
+  - ⚠️ 踩坑史:① 初版塞进 300px 侧栏(中间 chat 没切走);② 二版做成全屏浮层(覆盖在别 tab 上,不干净)。最终照 kanban 做成真 tab。
 - **入口层级**:左 rail **与 Chat/Kanban 平级**的一个新按钮,点进去 = 独立 Team 面板(不是嵌在别的面板里)。§3 的 4 个视图放在 **Team 面板左信息列的 view 切换器**。
   ```
   左 rail(平级):[Chat] [Kanban] [Team★] [Memory] …
