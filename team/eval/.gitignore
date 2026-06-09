@@ -1,0 +1,8 @@
+# Transient eval run artifacts (regenerated each run; not source).
+results.json
+anchor-results.json
+eval-anchor-last.json
+# Per-machine comparable audit log (runtime-local; persists across runs locally).
+eval-history.jsonl
+# promptfoo's own output dir, if used.
+.promptfoo/

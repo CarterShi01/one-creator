@@ -1,0 +1,5 @@
+id,input,expected_shaped,note
+PLACEHOLDER-1,a-medial,A_MED,REPLACE-with-real-FVS-case
+PLACEHOLDER-2,e-final,E_FIN,REPLACE-with-real-MVS-case
+PLACEHOLDER-3,n-initial,N_INIT,REPLACE-with-real-Menksoft-case
+PLACEHOLDER-4,bUU-isolate,BUU_ISO,REPLACE-with-real-shaping-case

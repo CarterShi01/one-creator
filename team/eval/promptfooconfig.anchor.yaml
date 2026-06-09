@@ -1,0 +1,22 @@
+# promptfoo config — ANCHOR regression set (frozen, isolated probes).
+# Separate from promptfooconfig.yaml because promptfoo hard-codes `tests:` in the
+# config (you can't swap the golden set for the anchor set via a flag) — so the
+# anchor probe set needs its own config file. Same provider, same assertion.
+# Run:  npx promptfoo@latest eval -c promptfooconfig.anchor.yaml -o anchor-results.json
+description: "Anchor regression: frozen held-out probes, re-run only on MEMORY/model change"
+
+providers:
+  - id: "exec:python3 router_provider.py"
+    label: cto-router
+
+prompts:
+  - "{{task}}"
+
+# Frozen, isolation-checked probe set — NOT golden.csv.
+tests: file://anchor/anchor.csv
+
+defaultTest:
+  assert:
+    - type: equals
+      value: "{{expected_role}}"
+      metric: "role:{{expected_role}}"
