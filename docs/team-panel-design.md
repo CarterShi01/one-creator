@@ -59,7 +59,11 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
   → ✅ **已实现**(fork `oc-deploy` `95f6dba0` + repo `team/eval/`):**引擎=开源 promptfoo**(不自造);`team/eval/`(promptfooconfig + golden.csv + router_provider 基线 + summarize 适配 + sample)产出扁平 `eval-summary.json`,webui **Team→Calibrate** 视图读 `/api/team/eval` 渲染总命中率 + per-role precision/recall/F1 + 混淆矩阵(off-diagonal=该收紧的 routing.md 边界)。混淆矩阵=前端计数,无 sklearn。基线 sample 实测 81%(4 处误路)。
 
 ## 6. 实现要点(WebUI fork)
-- **入口层级**:左 rail **与 Chat/Kanban 平级**的一个新按钮,点进去 = 独立 Team 面板(不是嵌在别的面板里)。§3 的 5 个视图放在 **Team 面板内部的 view 切换器**(仿 kanban 面板内已有的 board/graph 切换)。
+- **最终架构(2026-06,fork `4df6364b`)= 自建全屏浮层,极小入侵**:`static/team.js` 自己建一个 `#teamRoot` 浮层,覆盖"rail 右侧整块内容区"(left=rail.right、top=titlebar.bottom),内部 = **左信息列(280px:stats/视图切换/图例/钻取详情)+ 中间大树图**——参照 kanban 的"左列表+中间大区"。**自管 show/hide**(Team 按钮 `teamOpen()`;点任何其他 `[data-panel]` tab 自动关)。**不碰** panels.js/switchPanel/sidebar panel-view。
+  - ⚠️ 教训:初版错把面板塞进 `.sidebar` 的 `.panel-view`(=300px 窄侧栏),中间 chat 没切走;且改了 panels.js(入侵大)。已重做:浮层独立 + 还原 panels.js。
+  - **入侵足迹 = 仅**:rail/移动 各一个 Team 按钮(`onclick=teamOpen`)+ team.js script 标签 + 附加只读路由 `/api/team`、`/api/team/eval`。
+  - **重建要 `scripts/up.sh`**(static 烤进 `:base`),光 `compose up --build` 不生效(见 README 部署坑)。
+- **入口层级**:左 rail **与 Chat/Kanban 平级**的一个新按钮,点进去 = 独立 Team 面板(不是嵌在别的面板里)。§3 的 4 个视图放在 **Team 面板左信息列的 view 切换器**。
   ```
   左 rail(平级):[Chat] [Kanban] [Team★] [Memory] …
         Team 面板内部切换:全局L0–L6图 | 角色钻取 | 复用图 | 能力详情 | 命中率校准
