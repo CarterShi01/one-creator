@@ -52,7 +52,7 @@ golden set `task→expected-role` → 跑 cto 路由 → **混淆矩阵(expected
 - **P1 看到 + 钻取**:Team tab + roster 表(按 division 分组)+ V1 全局图(CTO→division→role,autonomy 着色)+ V2 角色侧栏(能力 + 来源徽章)。纯前端读 YAML,最便宜。
   → ✅ **已实现**(webui fork `oc-deploy` commit `e641a79d`):`static/team.js` + Team rail tab + 只读 `/api/team`(api/routes.py 读 team/*.yaml 原文,前端 js-yaml 解析)。**要看到:重建 webui 容器**(`docker compose up -d --build hermes-webui` 或 up.sh,= L6 改栈,你执行)。
 - **P2 复用 + 详情**:V4 复用二部图("被 N 角色用")+ V3 skill/tool 详情(来源+复用+出处链)。
-  → ✅ **已实现**(fork `oc-deploy` `93faa253`):第三视图 "Reuse"(共享能力 hub→角色,标复用数,如 document-skills ×23 / superpowers ×7 / marketingskills ×5)+ 能力详情抽屉(点 hub 或角色抽屉里任意 skill/plugin/MCP 徽章 → 来源/被 N 角色用/出处链)。同 P1 一起重建 webui 生效。
+  → ✅ **已实现**(fork `3ab34383`):Reuse 视图 = **能力 × 角色矩阵(业界 skills-matrix 范式)**——初版用同心圆 bipartite,~65 节点毛球化;按对比研究([visvar abdelaal2022](https://visvar.github.io/assets/pdf/abdelaal2022comparative.pdf))矩阵更适合"看复用密度",且本就是 skills-matrix 标准范式。行=能力(按复用数降序,最共享在顶=复用层级)、列=角色(按 division 分组+列头着色)、单元格按来源着色;hover 行/列→高亮、点击→能力/角色详情。能力详情抽屉(来源/被 N 角色用/出处链)保留。org Graph 也加了 hover 邻居高亮(closedNeighborhood)。同 P1 重建生效。
 - **P3 活地图**:把 V1 与 kanban-graph 的 `@assignee`/running 实时叠加融合 → org 图实时点亮"谁在干"。
   → ✅ **已实现**(fork `oc-deploy` `4a2df73e`):Graph 视图角色 ring 按当前 Kanban 任务状态点亮(running=琥珀+脉冲 / blocked=红 / ready=蓝)+ ●N 活跃任务数;读 `/api/kanban/board`(只读),活跃时每 9s 自轮询,离开 Team 面板/切 Roster·Reuse 即停。同 P1/P2 一起重建 webui 生效。
 - **P4 校准**:promptfoo golden set + 路由 provider + 混淆矩阵/命中率 子 tab → 校准 routing.md。
