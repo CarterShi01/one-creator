@@ -42,6 +42,9 @@ team/scripts/project.sh cc --apply
 **不掉 6-15 的 API 计量池**。审批走 **Hermes chat(① LKEAP,pull)**,不强制飞书。详见 ADR 0013「计费安全边界」「审批面」。
 
 ## 现状 / 待落地
-- 本目录 = **声明 + 设计 + 命令/hook 模板**(已建)。
-- **`project.sh cc --apply` 的生成/合并逻辑 = 后续动作**(ADR 0013 后续):现有 `project.sh` 只做 toolhands 注册,需扩成上面四件。
+- ✅ 本目录 = 声明 + 命令/hook 模板 + `tool-policy.yaml`(role→CC tools 最小授权)。
+- ✅ **`project.sh cc --apply` 已实现**:生成 `agents/<role>.md`(tools 从 tool-policy 最小授权、skills/mcp 从 roster;
+  只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 `/work` + hooks + 合并 settings(幂等)+ 打印
+  brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
+- ⬇ **装好后你还需手动跑一次**输出里的 `claude mcp add --scope user brain-mcp …`(注册手面),并设 `OC_TS_IP`。
 - Codex 对等 = 未来 `team/harness/codex/`(其隔离/工具收窄机制另核,ADR 0013)。

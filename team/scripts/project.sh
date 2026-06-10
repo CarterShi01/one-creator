@@ -9,7 +9,103 @@
 # 真相源 = team/toolhands.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
 set -euo pipefail
 TEAM_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-EXEC="${1:?用法: project.sh <cc|codex|brain>}"
+EXEC="${1:?用法: project.sh <cc|codex|brain> [--apply]}"
+MODE="${2:-generate}"
+
+# ── cc --apply:物化 CC work-mode 进 ~/.claude(ADR 0013 §八)──────────────────────
+# 生成 agents/<role>.md(tools 从 owns/does_not 经 tool-policy 最小授权)+ 装 /work + hooks
+# + 合并 settings + 打印 brain-mcp 手面注册。目标目录可用 OC_CC_HOME 覆盖(默认 ~/.claude;测试用临时目录)。
+if [ "$EXEC" = "cc" ] && [ "$MODE" = "--apply" ]; then
+python3 - "$TEAM_DIR" <<'PY'
+import json, os, re, shutil, sys
+import yaml
+
+team = sys.argv[1]
+HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
+HARNESS = os.path.join(team, "harness", "cc")
+
+roster = yaml.safe_load(open(os.path.join(team, "roster.yaml"), encoding="utf-8")) or {}
+defaults = roster.get("defaults", {}) or {}
+roles = roster.get("roles", []) or []
+pol = yaml.safe_load(open(os.path.join(HARNESS, "tool-policy.yaml"), encoding="utf-8")) or {}
+classes = pol.get("classes", {}) or {}
+role_class = pol.get("roles", {}) or {}
+default_class = pol.get("default", "read_only")
+
+for sub in ("agents", "commands", "hooks"):
+    os.makedirs(os.path.join(HOME, sub), exist_ok=True)
+
+PREAMBLE = ("你是 OC 的「{role}」执行 subagent(ADR 0011/0013 收窄单元)。只做交给你的【这一张卡】:"
+            "用你被授予的工具在卡的 scope 内完成,做完返回**简明结果**(做了什么 + 是否满足验收)给 driver。\n"
+            "铁律:① 你**没有看板/brain-mcp 工具**——board I/O 归 driver,你不碰;② 若这张卡要做的动作命中 "
+            "**7 类硬门**(merge/push 主干·删数据·花钱·对外发送·改凭证·民族语言法务·改运行栈上线)→ **不要做**,"
+            "返回 `BLOCKED: <门>`,由 driver 交回创始人 YES;③ 发现需别的角色/跨项目的活 → 在结果里说明(suggest),"
+            "**不自己建卡/改 board 结构**;④ 只在本卡 scope 内行动,不顺手碰别的。")
+
+made = []
+for r in roles:
+    name = r.get("name")
+    hand = r.get("hand", defaults.get("hand", "claude-code"))
+    if not name or hand == "none":
+        continue
+    cls = role_class.get(name, default_class)
+    tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
+    skills = r.get("skills", []) or []
+    mcp = r.get("mcp", []) or []
+    fm = ["---", f"name: {name}", f"description: {(r.get('does','') or '')[:200]}",
+          f"tools: {', '.join(tools)}"]
+    if skills:
+        fm.append(f"skills: {', '.join(skills)}")
+    if mcp:
+        fm.append(f"mcpServers: {', '.join(mcp)}")
+    # 不写 model:继承 driver 会话模型(flat Max ②);绝不写 tc-code(那是 Hermes ①)。
+    fm.append("---")
+    body = (PREAMBLE.format(role=name) + "\n\n"
+            f"职责(does):{r.get('does','') or ''}\n"
+            f"你拥有的交付物(owns):{', '.join(r.get('owns', []) or []) or '—'}\n"
+            f"你绝不做(does_not):{', '.join(r.get('does_not', []) or []) or '—'}\n")
+    with open(os.path.join(HOME, "agents", f"{name}.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(fm) + "\n\n" + body)
+    made.append((name, cls, tools))
+
+# /work 命令
+shutil.copyfile(os.path.join(HARNESS, "commands", "work.md"),
+                os.path.join(HOME, "commands", "work.md"))
+
+# hooks(改名 oc-*,chmod +x)+ 合并 settings.json
+hook_map = {"session-start.sh": "oc-session-start.sh", "report-back.sh": "oc-report-back.sh"}
+for src, dst in hook_map.items():
+    d = os.path.join(HOME, "hooks", dst)
+    shutil.copyfile(os.path.join(HARNESS, "hooks", src), d)
+    os.chmod(d, 0o755)
+
+frag = json.load(open(os.path.join(HARNESS, "settings.fragment.json"), encoding="utf-8"))
+spath = os.path.join(HOME, "settings.json")
+settings = {}
+if os.path.exists(spath):
+    try:
+        settings = json.load(open(spath, encoding="utf-8"))
+    except Exception:
+        settings = {}
+settings.setdefault("hooks", {})
+event_cmd = {"SessionStart": os.path.join(HOME, "hooks", "oc-session-start.sh"),
+             "Stop": os.path.join(HOME, "hooks", "oc-report-back.sh")}
+for event, cmd in event_cmd.items():
+    lst = settings["hooks"].setdefault(event, [])
+    # dedupe by command (idempotent re-apply)
+    if not any(cmd in json.dumps(e) for e in lst):
+        lst.append({"hooks": [{"type": "command", "command": cmd}]})
+json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+ts = os.environ.get("OC_TS_IP", "<OC_TS_IP>")
+print(f"# ADR 0013 projector cc --apply → {HOME}")
+print(f"# agents 生成 {len(made)} 个:" + ", ".join(f"{n}({c})" for n, c, _ in made))
+print(f"# /work、hooks(oc-session-start/oc-report-back)、settings.json hooks 已装/合并。")
+print("# ⬇ 还需你手动跑一次(注册 brain-mcp 手面,默认 hand persona/失明):")
+print(f"claude mcp add --scope user brain-mcp --transport http http://{ts}:8930/mcp")
+PY
+exit 0
+fi
 
 python3 - "$TEAM_DIR/toolhands.yaml" "$EXEC" <<'PY'
 import os
