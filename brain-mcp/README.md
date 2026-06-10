@@ -45,17 +45,30 @@
 - 引擎 ① 接法(默认即容器内值,可用 env 覆盖):`OC_BRAIN_LLM_BASE_URL=http://cli-proxy-api:8317`、
   `OC_BRAIN_LLM_MODEL=tc-code`、`OC_BRAIN_LLM_API_KEY=local-router-key`(计量 key,非订阅 OAuth)。
 
-## 怎么挂上(host 交互式 CC + 容器内 stdio)
+## 怎么挂上(HTTP 服务 + Tailscale,支持漫游 CC)
 
-宿主机交互式 CC,经 `docker compose exec` spawn 容器里的服务当 stdio MCP:
+brain-mcp 跑成**容器里的 streamable-HTTP 服务**,**只发布在 Ubuntu 的 Tailscale IP**;
+**任何位置的 CC**(Mac / 远程 Ubuntu / 本机)经 tailnet 连。漫游 CC 够不到本机文件,所以
+**必须服务化**——CC 只调工具拿 JSON,从不读文件。
 
+**1) 起服务**(在 one-creator 仓根,host):
 ```bash
-# 在 one-creator 仓根目录(host):
-claude mcp add brain-mcp -- docker compose exec -T hermes-agent \
-  python /one-creator/brain-mcp/server.py
+# .env 里填 OC_TS_IP = 本机 `tailscale ip -4` 的 100.x(留空=仅 127.0.0.1,不外露)
+docker compose up -d brain-mcp
+docker compose logs --tail=5 brain-mcp        # 看到 FastMCP 在 0.0.0.0:8930 起 = 通
 ```
-- 容器里 `hermes_cli` 原生可导入、`fastmcp` 已装;`brain-mcp/` 已只读挂进 `/one-creator/brain-mcp`(见 docker-compose.yml)。
-- 之后在 CC 里:`列出 ready 卡` / `读 task <id>` / `认领并做这张卡,完成后回写` —— CC 会调上面的工具。
+
+**2) 注册到 CC**(在任意一台你的 tailnet 设备,Mac/远程 Ubuntu 皆可):
+```bash
+claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8930/mcp
+claude mcp list                                # ✓ Connected
+```
+- **鉴权 = tailnet 成员 + ACL**(私网即鉴权,无 token,与 Windows 桥同)。**绝不上公网域名**——
+  无登录门的 M2M API 上公网 = 裸奔(详见 ADR 0002 + 决策记录)。
+- 然后在 CC 里:`列出 ready 卡` / `读 task <id>` / `认领并做这张卡,完成后回写` —— CC 调本服务工具。
+
+**本地开发 / selftest 用 stdio**(同机,不必起服务):`OC_MCP_TRANSPORT` 默认 `stdio`,
+`server.py` 直接 `python` 跑即可(见下方验证)。
 
 ## 验证(离线、确定性、不碰真看板)
 

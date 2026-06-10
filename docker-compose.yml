@@ -87,10 +87,6 @@ services:
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
       - ./docs:/one-creator/docs
-      # brain-mcp:one-creator 第一方 MCP 服务层(大脑 kanban/记忆/think → MCP 给 CC)。
-      # host 交互式 CC 经 `docker compose exec hermes-agent python /one-creator/brain-mcp/server.py`
-      # 当 stdio MCP 挂上;只读挂(服务只读自身代码,看板写经已挂的 hermes-home)。见 brain-mcp/README.md。
-      - ./brain-mcp:/one-creator/brain-mcp:ro
       # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)
       - ./README.md:/one-creator/README.md
       - ./CLAUDE.md:/one-creator/CLAUDE.md
@@ -289,6 +285,43 @@ services:
     volumes:
       # 用户令牌 + keyring DB 持久化(named volume;含密钥,不进 hermes-home 备份)
       - lark-data:/home/node/.local/share
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # ── brain-mcp:one-creator 第一方 MCP 服务层(大脑 → MCP,供漫游 CC 消费)──────────
+  # ADR 0002 Direction B:CC 是中心、Hermes 当 MCP 大脑。漫游 CC(Mac / 远程 Ubuntu)够不到
+  # 本机文件 → brain-mcp 服务化。复用 hermes-agent:cc 镜像(含 python+fastmcp+hermes_cli);
+  # 不覆盖 entrypoint —— main-wrapper.sh 见到首参是可执行 `python` 会:活 venv → s6-setuidgid
+  # hermes(按 HERMES_UID/GID 对齐宿主)→ exec,故看板写回仍宿主可编辑。
+  # 看板/记忆经挂载本地读写;think 工具在内网经 cli-proxy-api(①LKEAP)推理。
+  # ★ 只发布在 Ubuntu 的 Tailscale IP(零公网面);tailnet 成员即鉴权、无 token;绝不上公网域名。
+  # 远程注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8930/mcp
+  brain-mcp:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-brain-mcp
+    command: ["python", "/one-creator/brain-mcp/server.py"]
+    environment:
+      - HERMES_HOME=/home/hermes/.hermes
+      - HERMES_KANBAN_HOME=/home/hermes/.hermes   # 读与 dispatcher/webui 同一个看板
+      - HERMES_UID=${UID:-1000}
+      - HERMES_GID=${GID:-1000}
+      - OC_MCP_TRANSPORT=http
+      - OC_MCP_HOST=0.0.0.0          # 容器内绑 0.0.0.0;tailnet 限制靠下面 ports 只发布在 TS IP
+      - OC_MCP_PORT=8930
+      # think 工具引擎①(默认即内网 router 值,可经根 .env 覆盖换 provider)
+      - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
+      - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
+      - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
+    volumes:
+      - ./brain-mcp:/one-creator/brain-mcp:ro
+      - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
+      - hermes-agent-src:/opt/hermes
+    ports:
+      # ★ 只发布在 Ubuntu Tailscale IP(零公网面)。OC_TS_IP 未设 → 退回 127.0.0.1(不外露)。
+      - "${OC_TS_IP:-127.0.0.1}:8930:8930"
+    depends_on:
+      - cli-proxy-api               # think 工具要 router(①);kanban 只读文件不强依赖
     restart: unless-stopped
     networks:
       - hermes-net
