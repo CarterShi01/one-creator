@@ -6,7 +6,7 @@
 > ⚠️ 区分:**本目录 = 我们*暴露*的 MCP 服务**;我们*消费*的第三方 MCP(lark/playwright/
 > windows 远程手)配置在 `hermes-home/config.yaml` 的 `mcp_servers:`,与此无关。
 
-## 现状:Slice 1 = kanban(编排脊柱) · Slice 3 = think(在 ① 上动脑)
+## 现状:kanban(脊柱)· think(在①动脑)· memory(个人上下文)—— 全部按项目自动 scope
 
 交互式 CC 经 MCP 拉 ready 卡 → 执行 → 回写状态/评论/完成/阻塞。看板用的是
 **`hermes_cli.kanban_db` 同一个真相源**(webui/dispatcher 也读它),不另起第二个任务库。
@@ -37,6 +37,23 @@
 
 > **纯推理、不写库**:think 工具产出"计划/决策",落卡是另一步(Zone 0 的 `kanban_*`),
 > 刻意分开,让"动脑(①)"和"数据操作(Zone 0)"不混。
+
+### Slice 2 = memory(`memory_tools.py`)—— OC **维护你整个上下文**(ADR 0005)
+
+把 OC 的个人记忆层经 MCP 暴露,让任意工具(CC/Codex)读写你的累积经验。**联邦两层**:
+**全局**(跟你走:`MEMORY.md`/`USER.md` 人工精选只读 + `global-notes.md` 工具累积)+
+**每项目**(跟项目走:`memories/projects/<slug>.md`,经 ADR 0004 按项目 scope)。
+
+**工具面(4 个,Zone 0 纯 plain-md 文件操作,零模型调用):**
+| 工具 | 作用 |
+|---|---|
+| `memory_search` | 跨记忆 grep 召回(全局 + 当前项目),决策/动手前先查 |
+| `memory_read` | 读记忆内容(auto=全局+本项目 / global / project) |
+| `memory_write` | 存一条经验,默认 **project**(本项目 namespace);global→`global-notes.md` |
+| `memory_list` | 看 OC 都记了什么(全局文件 + 各项目 namespace + 当前项目) |
+
+> **绝不自动改 curated `MEMORY.md`/`USER.md`**(它们是人工精选、被注入、有字数预算);工具写入
+> 落 `global-notes.md` 或项目文件。**"上浮"进 MEMORY.md 是刻意的人工/蒸馏步**——"联邦记忆,引用而不吞并"。
 
 ## 成本纪律(ADR 0002,务必守住)
 
@@ -83,11 +100,13 @@ cd ~/work/monge-ai && claude    # 项目自动 = monge-ai(brain-mcp 经 roots/li
 ## 验证(离线、确定性、不碰真看板)
 
 ```bash
-python3 brain-mcp/selftest.py        # 12/12:kanban — 对隔离临时库跑通 pull→own→progress→finish + block
-python3 brain-mcp/selftest_think.py  # 21/21:think — 注入假 LLM,验提示装配/JSON容错/HITL门/引擎①背板/错误处理(离线、零花费)
+python3 brain-mcp/selftest.py          # 17/17:kanban — 隔离临时库 pull→own→progress→finish + block + list/boards
+python3 brain-mcp/selftest_think.py    # 21/21:think — 注入假 LLM,验装配/JSON容错/HITL门/引擎①背板
+python3 brain-mcp/selftest_project.py  # 11/11:project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
+python3 brain-mcp/selftest_memory.py   # 13/13:memory — 隔离临时 root,read/search/write(项目+全局)/list
 ```
 - kanban selftest 用 `OC_HERMES_SRC=vendor/hermes-agent` 直接 import 真 `kanban_db`,跑全闭环,不碰真实看板。
-- think selftest 把引擎 ① 调用**注入成假函数**,纯 stdlib、不联网、不花钱 —— 验的是接线/解析/规则,不是 LLM 质量。
+- think selftest 把引擎 ① **注入成假函数**;project/memory selftest 用临时目录/假 ctx —— 全离线、零花费。
 
 **真连 ① 冒烟(在容器内,会真花一点 LKEAP 计量,不碰 Anthropic):**
 ```bash
@@ -96,10 +115,11 @@ docker compose exec -T hermes-agent python3 -c \
   print(T.decompose_goal('给 notebook 加全文搜索并上线'))"
 ```
 
-## 路线(后续 slice,均守"图书管理员 not 思考者")
+## 路线(后续 slice)
 
-- **slice 2 · memory**:`memory_search/read/write` + notebook 读写(直接读写 plain-md,Zone 0)。
-- ~~**slice 3 · think**(① 上)`decompose_goal / route_task`~~ ✅ **已落地**(`think_tools.py` + `selftest_think.py`)。
+- ~~**slice 1 · kanban**~~ ✅ · ~~**slice 3 · think**(①)~~ ✅ · ~~**项目 scope**(ADR 0004)~~ ✅ · ~~**slice 2 · memory**~~ ✅(`memory_tools.py` + `selftest_memory.py`)。
+- **下一步 · notebook 吸收**:把 notebook 学习闭环(摄入→蒸馏→写回)接进 memory,实现 ADR 0005"多源吸收"。
 - **slice 4 · roster/skills/governance**:读 `team/*.yaml`、查 7 硬门(route 可据真 roster 路由)。
+- **Codex resolver**:name→slug 别名表(`hermes-home/projects.yaml`),让选名客户端与 CC 的 path 对齐到同一项目。
 
 每加一个能力 = 加一个 `*_tools.py`(纯函数 + selftest)+ 在 `server.py` 注册几个 `@mcp.tool`。
