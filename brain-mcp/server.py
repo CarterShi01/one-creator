@@ -31,6 +31,7 @@ import team_tools as TEAM  # noqa: E402
 import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
 import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
+import persona as PERSONA  # noqa: E402  (ADR 0011: hand 面失明 — orchestrator-only tools gated)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
 
@@ -51,6 +52,8 @@ async def kanban_list_ready(project: str | None = None, board: str | None = None
                             ctx: Context | None = None) -> dict:
     """List READY cards (the work queue) for THIS project. Project is auto-detected
     from your client's working directory (CC), or pass project="name" to override."""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("kanban_list_ready")
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
@@ -64,6 +67,8 @@ async def kanban_list(status: str | None = None, project: str | None = None,
                       limit: int = 50, ctx: Context | None = None) -> dict:
     """List THIS project's cards by STATUS (ready/blocked/running/done/triage; None=all).
     See blocked/in-progress here. Project auto-detected, or pass project="name"."""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("kanban_list")
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
@@ -75,6 +80,8 @@ async def kanban_list(status: str | None = None, project: str | None = None,
 def kanban_boards() -> dict:
     """List ALL kanban boards (= projects) and which one is current. Not project-scoped;
     use it to see/choose a project before working its cards."""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("kanban_boards")
     return K.boards()
 
 
@@ -109,6 +116,8 @@ async def kanban_cancel(task_id: str, project: str | None = None,
     (ADR 0010). Closes its run, so an in-flight hand's late completion bounces off the run-id
     guard; dependents recompute. NOTE: does NOT kill a remote hand's process — the hand stops
     itself by polling kanban_check. (撤销在飞的活=archive;一致由 run-id 守卫保证。)"""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("kanban_cancel")
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
@@ -173,6 +182,8 @@ def roster_query(role: str | None = None, capability: str | None = None,
     """Who can do what (roster, 23 roles × 11 divisions). role=exact name → full record;
     else filter by capability (keyword) / division / tier; nothing → list all. Use this
     to pick who a task belongs to."""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("roster_query")
     return TEAM.roster_query(role=role, capability=capability, division=division, tier=tier)
 
 
@@ -191,6 +202,8 @@ def team_manifest() -> dict:
     自有 CC/Codex 经 MCP-pull), tool-hands (invoke:tool, MCP/CLI), external agents
     (invoke:agent, A2A — reserved), governance. 下游工具一插就调它,看 OC 的 super-team
     能做什么、怎么获取。派生自 team/{roster,engines,toolhands}.yaml。"""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("team_manifest")
     return TEAM.team_manifest()
 
 
@@ -247,6 +260,8 @@ async def kanban_sweep(project: str | None = None, board: str | None = None,
     """确定性 housekeeping(ADR 0009,退役 reconcile 后只剩这点):reclaim 崩溃/超时的 running 卡 +
     promote 依赖就绪的 todo。**零编排、零 spawn**——discovery 路由/re-plan 归 Hermes chat。可由 Hermes
     调用,或 housekeeping_tick.py(cron)在 idle 时跑。注:普通完成链 complete_task 已自动 promote。"""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("kanban_sweep")
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
@@ -260,6 +275,8 @@ async def kanban_digest(since_event_id: int = 0, project: str | None = None,
     (completed/discovery/blocked/fail/gate)+ 可直接注入的 text"。Hermes 在对话里调它**每轮从
     board 刷新**(别信对话记忆里的旧看板);CC 也可在 session 开头调它做 surfacing。传上次的
     cursor 增量看变化。这是拉式闭环的内容(零 hermes 改);不在场的主动推送另需 notifier(延后)。"""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("kanban_digest")
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc

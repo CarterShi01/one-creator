@@ -1,0 +1,58 @@
+"""brain-mcp · persona gate — enforce ADR 0011 "hand 面失明" at the MCP surface.
+
+ADR 0009 made Hermes the native single-writer/orchestrator (it does NOT consume
+brain-mcp's MCP — its mcp_servers = playwright/a-*/lark/notion, not brain-mcp). So
+brain-mcp's MCP surface is consumed ONLY by external HANDS (CC/Codex). ADR 0011 says
+the hand must be 失明 (can't see the whole board/team) + can't write structure.
+
+Mechanism (minimal, zero Hermes intrusion): the service runs as ONE persona, set by
+env `OC_MCP_PERSONA` (default `hand`). Orchestrator-only tools (whole-board/whole-team
+visibility + control) early-return DENIED unless persona=orchestrator. To get the fat
+surface, run a SECOND brain-mcp instance with OC_MCP_PERSONA=orchestrator on its own
+tailnet port (for a founder orchestrator-CC); the default hand service stays thin.
+
+Why a guard (not just deleting the tools): the orchestrator persona genuinely needs
+them; gating keeps one codebase, default-thin, opt-in-fat.
+"""
+import os
+
+# Tools that expose whole-board / whole-team visibility or control-structure writes —
+# NOT for a report-only hand (ADR 0011). Listed here for doc/test; enforced per-tool.
+ORCHESTRATOR_ONLY = frozenset({
+    "kanban_list_ready",  # all ready cards (any assignee) — hand uses my_work instead
+    "kanban_list",        # whole board, any status — board-wide visibility
+    "kanban_boards",      # all boards
+    "kanban_cancel",      # board-side cancel/supersede = orchestrator/Hermes, not hand
+    "roster_query",       # whole 23×11 roster — hand suggests a role via report, not this
+    "team_manifest",      # whole super-team discovery
+    "kanban_sweep",       # deterministic housekeeping (reclaim/promote)
+    "kanban_digest",      # per-turn board refresh for the orchestrator
+})
+
+# What the HAND keeps (thin surface), for reference/doc:
+HAND_SURFACE = frozenset({
+    "my_work", "kanban_claim", "kanban_get", "kanban_comment", "kanban_complete",
+    "kanban_block", "kanban_check", "report", "governance_check",
+    "notebook_search", "notebook_read", "memory_search", "memory_read",
+    # memory_write/list/ingest_adr: 待定(归属未定),暂不在此分类
+})
+
+
+def persona():
+    return os.environ.get("OC_MCP_PERSONA", "hand").strip().lower()
+
+
+def is_orchestrator():
+    return persona() == "orchestrator"
+
+
+def denied(tool_name):
+    """The early-return payload for an orchestrator-only tool called on a hand surface."""
+    return {
+        "error": "orchestrator-only",
+        "tool": tool_name,
+        "reason": "本工具属编排面,不在 report-only 手面(ADR 0011 hand 失明)。"
+                  "手用 my_work 拉自己的卡、kanban_get 读本卡;整板/整 team 视野与控制结构归 OC/Hermes。",
+        "persona": persona(),
+        "hint": "需编排面工具 → 连 OC_MCP_PERSONA=orchestrator 的 brain-mcp 实例。",
+    }
