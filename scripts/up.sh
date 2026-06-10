@@ -11,6 +11,22 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# Apply OC's tracked patches to the (re-clonable) vendor checkout BEFORE building the base image,
+# so the patch is baked into the image (the container reads hermes_cli from the image, not the host
+# vendor). "No vendored edits" above = no AD-HOC edits; these are tracked, reviewable, upstream-PR-
+# ready patches under hermes-patches/, applied idempotently so re-runs / already-patched trees are safe.
+echo "[up] 0/3 applying tracked hermes patches to vendor/ ..."
+for p in hermes-patches/*.patch; do
+  [ -e "$p" ] || continue
+  if git apply --reverse --check "$p" 2>/dev/null; then
+    echo "  already applied: $p"
+  elif git apply "$p" 2>/dev/null; then
+    echo "  applied: $p"
+  else
+    echo "  ⚠ $p neither applies nor is already applied (vendor drift?) — skipping" >&2
+  fi
+done
+
 echo "[up] 1/3 building pinned upstream bases from vendor/ ..."
 docker build -t one-creator/hermes-agent:base ./vendor/hermes-agent
 docker build -t one-creator/hermes-webui:base ./vendor/hermes-webui
