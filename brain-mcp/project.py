@@ -10,9 +10,21 @@ Resolution priority (per request):
   2. MCP roots/list (the dir CC was launched from) → git repo root → slug — auto, CC.
   3. no info → {"error": …}; NEVER silently fall back to a global board (that串项目).
 
-Path → slug uses the GIT REPO ROOT when the path is inside a repo, so multiple
-worktrees of the SAME repo resolve to the SAME project (one shared board/memory) —
-the correct semantics for parallel work on one project (ADR 0004 §parallelism).
+Path → slug uses the REPO IDENTITY, not the host path, so the SAME project resolves
+to the SAME board no matter which machine/path/clone-dir-name it lives in (Ubuntu
+`/home/.../one-creator`, a Mac `/Users/x/dev/one-creator`, a `git worktree`, or a
+clone renamed `oc2` all map to one board). Identity priority, inside a git repo:
+  a. `.oc-project` marker file at repo root (one non-comment line = canonical slug) —
+     explicit, offline, host- & clone-name-independent; the override of last resort.
+  b. git `remote.origin.url` repo name — identity-derived; every clone/worktree of one
+     repo shares it regardless of local dir name. THIS is what makes cross-machine work.
+  c. git repo-root basename — fallback for local-only repos with no remote/marker.
+Outside any git repo: the directory basename (a bare dir still becomes a project).
+
+Why not the old plain-basename: `git worktree`s each have their OWN toplevel basename,
+so basename alone did NOT actually unify worktrees (the docstring's old promise); and a
+clone renamed on another machine would silently fork into a second board. Identity fixes
+both — see brain-mcp/selftest_project.py and team/harness/cc/README.md (跨机寻址).
 
 roots/list is per-MCP-session, so one shared HTTP brain-mcp serving N parallel CC
 sessions scopes each to its own project automatically.
@@ -44,13 +56,55 @@ def _git_root(path):
     return None
 
 
+def _marker_slug(root):
+    """`<repo-root>/.oc-project` first non-comment line → slug. Explicit override that
+    is host- & clone-dir-name-independent (the most robust cross-machine key)."""
+    try:
+        p = os.path.join(root, ".oc-project")
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        return normalize(line)
+    except OSError:
+        pass
+    return None
+
+
+def _git_remote_slug(path):
+    """`remote.origin.url` repo name → slug. Identity-derived, so every clone/worktree
+    of one repo shares it regardless of local dir name or host (cross-machine key)."""
+    d = path if os.path.isdir(path) else os.path.dirname(path) or "."
+    try:
+        out = subprocess.run(
+            ["git", "-C", d, "config", "--get", "remote.origin.url"],
+            capture_output=True, text=True, timeout=5)
+        if out.returncode == 0 and out.stdout.strip():
+            # git@host:Org/repo.git | https://host/Org/repo(.git) | host:repo.git → repo
+            name = out.stdout.strip().rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+            if name.endswith(".git"):
+                name = name[:-4]
+            return normalize(name)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 def slug_from_path(path):
-    """A filesystem path → canonical project slug (git repo root basename, else dir)."""
+    """A filesystem path → canonical project slug by REPO IDENTITY, not host path.
+    In a git repo: .oc-project marker > remote name > repo-root basename. Else: dir name.
+    Same repo → same slug on any machine/path/clone-name (ADR 0004; 跨机)."""
     if not path:
         return None
     p = os.path.abspath(os.path.expanduser(path))
-    root = _git_root(p) or (p if os.path.isdir(p) else os.path.dirname(p))
-    return normalize(os.path.basename(root.rstrip("/")))
+    root = _git_root(p)
+    if root:
+        return (_marker_slug(root)
+                or _git_remote_slug(root)
+                or normalize(os.path.basename(root.rstrip("/"))))
+    base = p if os.path.isdir(p) else os.path.dirname(p)
+    return normalize(os.path.basename(base.rstrip("/")))
 
 
 def _uri_to_path(uri):

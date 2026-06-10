@@ -97,7 +97,22 @@ for event, cmd in event_cmd.items():
         lst.append({"hooks": [{"type": "command", "command": cmd}]})
 json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
+# 版本戳(跨机防漂移,ADR 0013):记下本次物化用的声明 git SHA + 仓库路径 + brain 端点。
+# session-start hook 比对本地仓库 HEAD,落后就提醒"先 pull + 重跑 --apply"。
+import subprocess
 ts = os.environ.get("OC_TS_IP", "<OC_TS_IP>")
+def _sha(d):
+    try:
+        o = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"],
+                           capture_output=True, text=True, timeout=5)
+        return o.stdout.strip() if o.returncode == 0 else ""
+    except Exception:
+        return ""
+stamp = {"sha": _sha(team), "repo": os.path.abspath(os.path.join(team, "..")),
+         "ts_ip": ts, "agents": [n for n, _, _ in made]}
+with open(os.path.join(HOME, ".oc-harness-version"), "w", encoding="utf-8") as f:
+    json.dump(stamp, f, ensure_ascii=False, indent=2)
+
 print(f"# ADR 0013 projector cc --apply → {HOME}")
 print(f"# agents 生成 {len(made)} 个:" + ", ".join(f"{n}({c})" for n, c, _ in made))
 print(f"# /work、hooks(oc-session-start/oc-report-back)、settings.json hooks 已装/合并。")

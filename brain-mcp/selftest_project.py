@@ -64,6 +64,30 @@ async def main():
     check("slug_from_path(非 git 目录)=目录名 slug", P.slug_from_path(plain) == "plain-dir",
           P.slug_from_path(plain))
 
+    # --- 跨机寻址(#1):repo 身份(remote / marker)压过 dir basename ---
+    # 同一 repo 在另一台机 clone 成不同目录名,应解析成同一 board → 用 remote 身份。
+    renamed = os.path.join(d, "oc-on-mac")           # 故意和 repo 不同名(模拟换机/换目录)
+    subprocess.run(["git", "init", "-q", renamed], check=True)
+    subprocess.run(["git", "-C", renamed, "remote", "add", "origin",
+                    "git@github.com:CarterShi01/one-creator.git"], check=True)
+    check("slug_from_path: 有 remote → 用 repo 身份(忽略本地目录名)",
+          P.slug_from_path(renamed) == "one-creator", P.slug_from_path(renamed))
+    # ssh / https / 带不带 .git 都归一
+    for url, want in [("https://github.com/x/proj-a.git", "proj-a"),
+                      ("https://github.com/x/proj-a", "proj-a"),
+                      ("git@host:proj-a.git", "proj-a")]:
+        subprocess.run(["git", "-C", renamed, "remote", "set-url", "origin", url], check=True)
+        check(f"remote url 归一: {url} → {want}", P.slug_from_path(renamed) == want,
+              P.slug_from_path(renamed))
+    # .oc-project marker 压过 remote(显式 override,离线也成立)
+    with open(os.path.join(renamed, ".oc-project"), "w", encoding="utf-8") as fh:
+        fh.write("# 本仓库的规范 project id\nMy Canonical Proj\n")
+    check("slug_from_path: .oc-project marker 压过 remote",
+          P.slug_from_path(renamed) == "my-canonical-proj", P.slug_from_path(renamed))
+    # 无 remote 无 marker → 回退 repo 根目录名(向后兼容,老用例不变)
+    check("slug_from_path: 无 remote/marker → 回退仓库根名(向后兼容)",
+          P.slug_from_path(repo) == "my-proj", P.slug_from_path(repo))
+
     # --- resolve priority ---
     r1 = await P.resolve(None, project="Foo Bar")
     check("resolve: 显式 project 优先", r1.get("board") == "foo-bar" and r1.get("via") == "explicit",

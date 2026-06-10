@@ -72,6 +72,38 @@ def main():
     check("settings.json 接了 SessionStart + Stop hook",
           "SessionStart" in s.get("hooks", {}) and "Stop" in s.get("hooks", {}))
 
+    # 版本戳(跨机防漂移,#2):.oc-harness-version 带 sha/repo/agents
+    vp = os.path.join(home, ".oc-harness-version")
+    check("写版本戳 .oc-harness-version", os.path.exists(vp))
+    if os.path.exists(vp):
+        vs = json.load(open(vp, encoding="utf-8"))
+        check("版本戳含 sha + repo + agents 列表",
+              bool(vs.get("sha")) and bool(vs.get("repo")) and isinstance(vs.get("agents"), list) and len(vs["agents"]) > 0,
+              str({k: vs.get(k) for k in ("sha", "repo")}))
+
+    # session-start hook 漂移自检:篡改 sha → 输出含告警且仍是合法 JSON
+    ss_path = os.path.join(home, "hooks", "oc-session-start.sh")
+    henv = dict(env, HOME=home)
+    r_clean = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
+    try:
+        c_clean = json.loads(r_clean.stdout)["hookSpecificOutput"]["additionalContext"]
+        clean_ok = "声明已变" not in c_clean
+    except Exception:
+        clean_ok = False
+    check("hook 无漂移时:合法 JSON 且无告警", clean_ok and r_clean.returncode == 0, r_clean.stderr[-120:])
+    if os.path.exists(vp):
+        vs = json.load(open(vp, encoding="utf-8")); vs["sha"] = "deadbeef" + (vs["sha"] or "")[8:]
+        json.dump(vs, open(vp, "w"))
+    r_drift = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
+    try:
+        c_drift = json.loads(r_drift.stdout)["hookSpecificOutput"]["additionalContext"]
+        drift_ok = "声明已变" in c_drift
+    except Exception:
+        drift_ok = False
+    check("hook 漂移时:合法 JSON 且含『声明已变』告警", drift_ok)
+    # 重新物化恢复 stamp(后续幂等检查用)
+    subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
+
     # 幂等:再跑一次,hook 不重复
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
     s2 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
