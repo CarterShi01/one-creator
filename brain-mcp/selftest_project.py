@@ -88,6 +88,16 @@ async def main():
     check("slug_from_path: 无 remote/marker → 回退仓库根名(向后兼容)",
           P.slug_from_path(repo) == "my-proj", P.slug_from_path(repo))
 
+    # --- 项目=任意目录(不止 git):非 git 目录放 .oc-project 也认 ---
+    nogit = os.path.join(d, "plain-project")
+    os.makedirs(os.path.join(nogit, "a", "b"))
+    with open(os.path.join(nogit, ".oc-project"), "w", encoding="utf-8") as fh:
+        fh.write("Plain Project X\n")
+    check("slug_from_path: 非 git 目录的 .oc-project 也认(项目=任意目录)",
+          P.slug_from_path(nogit) == "plain-project-x", P.slug_from_path(nogit))
+    check("slug_from_path: 向上找 .oc-project(子目录继承父项目身份)",
+          P.slug_from_path(os.path.join(nogit, "a", "b")) == "plain-project-x")
+
     # --- resolve priority ---
     r1 = await P.resolve(None, project="Foo Bar")
     check("resolve: 显式 project 优先", r1.get("board") == "foo-bar" and r1.get("via") == "explicit",

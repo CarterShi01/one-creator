@@ -91,18 +91,37 @@ def _git_remote_slug(path):
     return None
 
 
+def _marker_upwards(path):
+    """Walk UP from path looking for `.oc-project` — works for ANY directory, git or not.
+    The marker is the cross-cutting truth source both OC (board naming) and hands
+    (this resolver) honor, so a project need NOT be a git repo (ADR 0004)."""
+    d = os.path.abspath(path if os.path.isdir(path) else os.path.dirname(path) or ".")
+    home = os.path.abspath(os.path.expanduser("~"))
+    prev = None
+    while d and d != prev:
+        slug = _marker_slug(d)
+        if slug:
+            return slug
+        if d in (home, "/"):          # don't climb above $HOME / root looking for a stray marker
+            break
+        prev, d = d, os.path.dirname(d)
+    return None
+
+
 def slug_from_path(path):
-    """A filesystem path → canonical project slug by REPO IDENTITY, not host path.
-    In a git repo: .oc-project marker > remote name > repo-root basename. Else: dir name.
-    Same repo → same slug on any machine/path/clone-name (ADR 0004; 跨机)."""
+    """A filesystem path → canonical project slug by IDENTITY, not host path. Priority:
+    .oc-project marker (any dir, walked upward) > git remote name > git repo basename >
+    plain dir basename. Same project → same slug on any machine/path/clone-name, and a
+    project can be ANY directory, not only a git repo (ADR 0004; 跨机对齐)."""
     if not path:
         return None
     p = os.path.abspath(os.path.expanduser(path))
+    marker = _marker_upwards(p)               # explicit truth, git or not — top priority
+    if marker:
+        return marker
     root = _git_root(p)
     if root:
-        return (_marker_slug(root)
-                or _git_remote_slug(root)
-                or normalize(os.path.basename(root.rstrip("/"))))
+        return _git_remote_slug(root) or normalize(os.path.basename(root.rstrip("/")))
     base = p if os.path.isdir(p) else os.path.dirname(p)
     return normalize(os.path.basename(base.rstrip("/")))
 

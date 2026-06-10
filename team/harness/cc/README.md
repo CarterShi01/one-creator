@@ -67,15 +67,29 @@ OC_TS_IP=100.80.85.62 bash team/harness/cc/bootstrap.sh  # tailnet 自检 → pu
 #   claude        # 首次交互登录
 ```
 
-### #1 board 按「repo 身份」寻址,不按主机路径(brain-mcp/project.py)
-跨机的命门:同一项目在两台机的**绝对路径不同**(Ubuntu `/home/.../one-creator` vs Mac `/Users/x/dev/one-creator`),
-若按路径寻址就会**裂成两个 board**。解法 = 按 **repo 身份**解析 canonical slug(= board 名),优先级:
-1. **`.oc-project` marker**(repo 根放一行 = 规范 slug)——显式、离线、与主机/clone 目录名都无关,override 之选。
-2. **git `remote.origin.url` 仓库名**——身份派生;一个 repo 的**所有 clone/worktree 无论本地目录叫什么**都归一(跨机关键)。
-3. **repo 根目录名**——无 remote/marker 的本地仓库回退(向后兼容)。
+### #1 项目身份寻址 + 两侧对齐(brain-mcp/project.py)
+**项目 = 一个核心维度**,且 OC 没有项目注册表:**项目身份 = 一个 slug 字符串 = kanban board 名 = webui 第二个下拉里的"项目"**(下拉列表来自 `kanban_boards()` → `kb.list_boards()`)。board 不预注册,首次写入自动 provision,**谁先写谁定名**。
 
-→ 同一 repo 在任意机器/路径/改名 clone 都解析成**同一 board**。顺带修了老 basename 的真问题:`git worktree` 各有自己的
-toplevel 名,basename 并**没真的**让多 worktree 共享 board(老 docstring 的承诺),身份寻址才真正做到。验证:`brain-mcp/selftest_project.py`(17/17)。
+跨机命门:同一项目在两台机**绝对路径不同**(Ubuntu `/home/.../one-creator` vs Mac `/Users/x/dev/one-creator`),
+按路径寻址就**裂成两个 board**。解法 = 按**身份**解析 slug(**任意目录,不止 git**),优先级:
+1. **`.oc-project` marker**(目录里放一行 = 规范 slug,**从启动目录向上逐级找**)——显式、离线、与主机/clone 目录名/是否 git 都无关。**这是 override 之选,也是任意非-git 目录成为项目的唯一可靠 id。**
+2. **git `remote.origin.url` 仓库名**——身份派生;一个 repo 的**所有 clone/worktree 无论本地目录叫什么**都归一(跨机关键)。
+3. **git repo 根目录名 / 普通目录名**——无 remote/marker 的回退(向后兼容)。
+
+→ 同一项目在任意机器/路径/改名 clone 都解析成**同一 board**;顺带修了老 basename 没真正统一 `git worktree`(各有自己 toplevel 名)的问题。验证:`brain-mcp/selftest_project.py`(19/19)。
+
+#### 两侧对齐(核心):脑侧 vs 手侧用同一个真相源
+项目身份在**两条代码路径**各解析一次,必须算出同一 slug 才不串:
+| 侧 | 谁解析 | 输入 |
+|---|---|---|
+| **手侧**(CC/Codex) | `project.py resolve()` | roots/list = CC 启动目录 |
+| **脑侧**(Hermes/webui) | Hermes 原生 `get_current_board()` / 你在第二个下拉选的 | terminal.cwd / 已存在的 board |
+
+**join key = 目录**:两侧看的是同一个项目目录,只要对它套**同一条规则**就对齐。
+- **默认(同机、命名规范的 repo)**:目录名 = git remote 名 = workspace 名 = board slug,**四者天然一致,零操作**。
+- **会错位时**(跨机、clone 改了名、非 git 目录、或脑侧 board 名是人手敲的自定义名):**在项目根 commit 一个 `.oc-project`,内容 = 下拉里那个 board slug**。它随 git 走 → 每台机的手侧都解析到同一 board,且**显式压过**自动猜测。**这就是把"人在下拉里看到的项目"与"手自动领到的 board"钉死成一个**的对齐杠杆。
+- ⚠️ **待核对(脑侧)**:需确认 Hermes 给 board 命名/选择时是否也读 `.oc-project`(或其规则与本 resolver 一致)。若脑侧用 workspace 名/basename 而与 marker 不符,则错位仍可能发生——这是 vendor 侧要对齐的最后一环(见下「待落实」)。
+
 > 还有一道前置要求(另记、梳理 team 时落实):**每张卡必须带 `role/assignee`**(=roster 角色名),`/work` 才能自动 spawn 对应最小权限 subagent。
 
 ### #2 版本戳 + 漂移自检,杜绝「Mac 声明陈旧」
