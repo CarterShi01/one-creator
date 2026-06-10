@@ -135,11 +135,11 @@ def main():
     mine = [x for x in aw["awaiting"] if x["id"] == c8]
     check("awaiting_hand 列出 running 的 bridge 卡 + run_id",
           len(mine) == 1 and mine[0]["run_id"] == r8, str(aw)[:80])
-    # 普通(非 bridge)running 卡不在取活面
+    # 编排者(hand=none,如 cto)的 running 卡不在取活面(它不是外部手角色,无 skill)
     with K._open(None, db) as conn:
-        cp = kb.create_task(conn, title="普通活", assignee="dev")
+        cp = kb.create_task(conn, title="编排卡", assignee="cto")  # cto: hand=none
     K.claim(cp, db_path=db)
-    check("非 bridge 的 running 卡不在 awaiting_hand",
+    check("hand=none(cto)的 running 卡不在 awaiting_hand",
           cp not in [x["id"] for x in K.awaiting_hand(db_path=db)["awaiting"]])
 
     shutil.rmtree(d, ignore_errors=True)

@@ -1,6 +1,6 @@
 --- a/vendor/hermes-agent/hermes_cli/kanban_db.py
 +++ b/vendor/hermes-agent/hermes_cli/kanban_db.py
-@@ -6425,6 +6425,43 @@
+@@ -6425,6 +6425,48 @@
      return str(desired)
  
  
@@ -32,8 +32,13 @@
 +    raw = kcfg.get("handoff_worker_cmd")
 +    if not raw:
 +        return None
++    # A card is a handoff card if its assignee role is listed in ``handoff_roles`` (the
++    # deterministic source — generated from the team's external-hand roles) OR it carries the
++    # ``handoff_skill``. Either match → spawn the handoff command instead of an LLM worker. The
++    # assignee route means a correct roster is enough; no per-card skill tagging is required.
 +    skill = kcfg.get("handoff_skill", "external-bridge")
-+    if skill not in (task.skills or []):
++    roles = kcfg.get("handoff_roles") or []
++    if skill not in (task.skills or []) and task.assignee not in roles:
 +        return None
 +    if isinstance(raw, str):
 +        import shlex
@@ -44,7 +49,7 @@
  def _default_spawn(
      task: Task,
      workspace: str,
-@@ -6562,6 +6599,18 @@
+@@ -6562,6 +6604,18 @@
          "chat",
          "-q", prompt,
      ])
