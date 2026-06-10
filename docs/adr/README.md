@@ -6,3 +6,4 @@
 |---|---|---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | 用 ADR-as-code 记录本项目的架构决策 | ✅ accepted | 2026-06-09 | founder, architect |  |
 | [0002](0002-recenter-on-claude-code-hermes-as-thinking-mcp-brain.md) | 中心移到 Claude Code;Hermes 变成在非 Anthropic LLM 上思考的 MCP 大脑 | ✅ accepted | 2026-06-10 | founder, architect |  |
+| [0003](0003-brain-mcp-exposure-tailnet-now-oauth-public-later.md) | brain-mcp 暴露与鉴权:现 tailnet-only,OAuth-public 为未来并存的第二模式 | ✅ accepted | 2026-06-10 | founder, architect |  |
