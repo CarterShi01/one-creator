@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Offline selftest for brain-mcp memory tools (ADR 0005) — isolated temp memory root,
+no real hermes-home touched."""
+import os
+import sys
+import shutil
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import memory_tools as M  # noqa: E402  (_root() reads env per-call, so set it in main)
+
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+def main():
+    d = tempfile.mkdtemp()
+    os.environ["OC_MEMORY_ROOT"] = d
+    os.environ.pop("HERMES_HOME", None)
+
+    # seed global (curated) + one project namespace
+    with open(os.path.join(d, "MEMORY.md"), "w", encoding="utf-8") as f:
+        f.write("# Memory\n- 用户偏好 TypeScript 严格模式\n")
+    with open(os.path.join(d, "USER.md"), "w", encoding="utf-8") as f:
+        f.write("# User\nsolo founder, architect-minded\n")
+    os.makedirs(os.path.join(d, "projects"))
+    with open(os.path.join(d, "projects", "monge-ai.md"), "w", encoding="utf-8") as f:
+        f.write("# monge-ai\n- 蒙文整形用 FVS\n")
+
+    # --- read ---
+    r = M.read(scope="auto", slug="monge-ai")
+    check("read auto 含 global(MEMORY/USER)",
+          "MEMORY.md" in r["global"] and "USER.md" in r["global"])
+    check("read auto 含 project monge-ai 内容", "FVS" in r["project"]["content"],
+          r["project"].get("exists"))
+
+    # --- search ---
+    s1 = M.search("偏好", scope="global")
+    check("search global 命中偏好",
+          any("TypeScript" in h["text"] for h in s1["hits"]), str(s1["count"]))
+    s2 = M.search("FVS", scope="auto", slug="monge-ai")
+    check("search auto 命中 project FVS",
+          any(h["source"].endswith("monge-ai.md") for h in s2["hits"]))
+
+    # --- write project (default) ---
+    w = M.write("决定:dispatcher 用 60s 轮询", scope="project", slug="monge-ai")
+    check("write project ok", w.get("ok") and w["file"] == "projects/monge-ai.md", str(w))
+    r2 = M.read(scope="project", slug="monge-ai")
+    check("write 后可读回", "60s 轮询" in r2["project"]["content"])
+
+    # --- write global → global-notes.md, NOT the curated MEMORY.md ---
+    wg = M.write("跨项目教训:别 headless claude -p", scope="global", title="cost")
+    check("write global → global-notes.md",
+          wg.get("ok") and wg["file"] == "global-notes.md", str(wg))
+    with open(os.path.join(d, "MEMORY.md"), encoding="utf-8") as f:
+        check("global write 不碰 curated MEMORY.md", "headless" not in f.read())
+
+    # --- guards ---
+    check("project write 无 slug → error", "error" in M.write("x", scope="project", slug=None))
+    check("search 空 query → error", "error" in M.search(""))
+    check("write 空 content → error", "error" in M.write("", scope="global"))
+
+    # --- list ---
+    lst = M.list_(slug="monge-ai")
+    gnames = {g["name"] for g in lst["global"]}
+    pslugs = {p["slug"] for p in lst["projects"]}
+    check("list global 含 3 文件",
+          {"MEMORY.md", "USER.md", "global-notes.md"} <= gnames, str(gnames))
+    check("list projects 含 monge-ai + current 标记",
+          "monge-ai" in pslugs and lst["current"] == "monge-ai", str(pslugs))
+
+    shutil.rmtree(d, ignore_errors=True)
+    ok, n = sum(results), len(results)
+    print(f"\n== {ok}/{n} checks passed ==")
+    if ok != n:
+        sys.exit(1)
+    print("✅ brain-mcp memory slice: federation read/search/write/list sound (offline).")
+
+
+if __name__ == "__main__":
+    main()

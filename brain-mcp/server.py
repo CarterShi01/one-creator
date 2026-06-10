@@ -27,6 +27,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import kanban_tools as K  # noqa: E402
 import think_tools as T  # noqa: E402
+import memory_tools as M  # noqa: E402
 import project as P  # noqa: E402
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
@@ -153,6 +154,64 @@ def think_route_task(title: str, body: str | None = None,
     execute→② interactive CC, ③ avoided for routine. Returns assignee_role, engine,
     hitl_gate, gate, rationale."""
     return T.route_task({"title": title, "body": body or ""}, roles=roles)
+
+
+# ── slice 2 · memory tools — OC's personal-context layer (ADR 0005), Zone 0 ──────
+# Federation: GLOBAL (你是谁/偏好/跨项目约定; MEMORY.md/USER.md read-only + global-notes
+# inbox) + PER-PROJECT (this project's accumulated notes, slug-keyed via ADR 0004).
+# This is how OC "维护你整个上下文" — pluggable into any tool, accumulating across all.
+
+@mcp.tool()
+async def memory_search(query: str, scope: str = "auto", project: str | None = None,
+                        board: str | None = None, ctx: Context | None = None) -> dict:
+    """RECALL from your personal memory: global (你是谁/偏好/跨项目约定) + THIS project's
+    accumulated notes. scope: auto (both) / global / project. Project auto-detected
+    from your working dir (roots), or pass project=. Use this before deciding/acting."""
+    slug = None
+    if scope in ("auto", "project"):
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc and scope == "project":
+            return sc
+        slug = sc.get("board")
+    return M.search(query, scope=scope, slug=slug)
+
+
+@mcp.tool()
+async def memory_read(scope: str = "auto", project: str | None = None,
+                      board: str | None = None, ctx: Context | None = None) -> dict:
+    """Read your memory content. scope: auto (global + this project) / global / project.
+    Use to load context at the start of work. Project auto-detected, or pass project=."""
+    slug = None
+    if scope in ("auto", "project"):
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc and scope == "project":
+            return sc
+        slug = sc.get("board")
+    return M.read(scope=scope, slug=slug)
+
+
+@mcp.tool()
+async def memory_write(content: str, scope: str = "project", title: str | None = None,
+                       project: str | None = None, board: str | None = None,
+                       ctx: Context | None = None) -> dict:
+    """SAVE a note to your personal memory (accumulate experience). scope: project
+    (default — THIS project's namespace) or global (cross-project accumulation file).
+    NEVER writes the curated MEMORY.md/USER.md (promotion there stays deliberate)."""
+    if scope == "global":
+        return M.write(content, scope="global", title=title)
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return M.write(content, scope="project", slug=sc["board"], title=title)
+
+
+@mcp.tool()
+async def memory_list(project: str | None = None, board: str | None = None,
+                      ctx: Context | None = None) -> dict:
+    """List what's in your memory: global files + every per-project namespace, and
+    which project is current. Use to see what OC remembers."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    return M.list_(slug=sc.get("board"))
 
 
 if __name__ == "__main__":
