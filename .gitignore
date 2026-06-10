@@ -32,3 +32,7 @@ __pycache__/
 # editor swap files
 *.swp
 *.swo
+
+# headless-CC cost gate: runtime toggle (default absent = disabled) + stashed creds
+/team/.cc-allow-headless
+*.credentials.json.disabled
