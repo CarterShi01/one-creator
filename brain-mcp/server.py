@@ -32,7 +32,7 @@ import team_tools as TEAM  # noqa: E402
 import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
 import plan_tools as PLAN  # noqa: E402  (#1 leverage loop: prepare-only staging)
-import reconcile_tools as RECON  # noqa: E402  (ADR 0008: OUTER loop — re-derive, never spawn)
+import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
 
@@ -151,11 +151,8 @@ async def kanban_complete(task_id: str, result: str, summary: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    res = K.complete(task_id, result, summary=summary,
-                     expected_run_id=expected_run_id, board=sc["board"])
-    if res.get("ok"):  # 发条 A:完成后顺手外环兜底(消费/promote);过期完成不触发
-        res["reconciled"] = RECON.pulse(board=sc["board"])
-    return res
+    return K.complete(task_id, result, summary=summary,
+                      expected_run_id=expected_run_id, board=sc["board"])
 
 
 @mcp.tool()
@@ -314,10 +311,10 @@ async def plan_prepare_goal(goal: str, context: str | None = None,
             **PLAN.prepare_goal(goal, context=context, board=sc["board"])}
 
 
-# ── 内外双环(ADR 0008)· 内环 report(outbox)+ 外环 reconcile(只读重导,永不 spawn)──────
-# 内环=单任务 ReAct(你在做一张卡)只写"关于自己的事实"经 report 投 outbox;外环=OC 单写者的
-# reconcile tick 消费 outbox + 重导兜底(reclaim 崩溃卡 + 周期 promote;关掉自动派发后无人做的那块)。
-# 边界契约见 docs/inner-outer-loop-contract.md(表 A/表 B)。
+# ── 手→board 反馈(ADR 0008 outbox)+ 确定性 housekeeping(ADR 0009)──────────────────
+# 手(内环)做一张卡时只写"关于自己的事实"经 report 投 outbox(run-scoped, ADR 0010);**编排**
+# (路由 discovery、re-plan)归 Hermes chat 读 board 后决定——不再有 headless 外环消费。
+# kanban_sweep = 退役 reconcile 后只剩的确定性杂活(reclaim+promote,零编排零 spawn)。
 
 @mcp.tool()
 async def report(card: str, kind: str, need: str | None = None, crosses: str | None = None,
@@ -325,11 +322,11 @@ async def report(card: str, kind: str, need: str | None = None, crosses: str | N
                  body: str | None = None, by: str = "claude-code", run_id: int | None = None,
                  project: str | None = None, board: str | None = None,
                  ctx: Context | None = None) -> dict:
-    """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实",外环
-    reconcile 消费。规则:撞 7 硬门→永远 HITL(kanban_block);crosses=none(本卡 scope 内)→留内环、
-    别上报、直接做;crosses≥role(需别的角色/手)或 project(跨项目)→report kind='discovery' 带
-    suggest_role/target_project;done/fail/blocked=自陈事件。**内环永不改 board 结构**——只投事件。
-    kind ∈ {status,done,fail,blocked,discovery,gate}。"""
+    """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";Hermes 读
+    board/events 后决定怎么编排。规则:撞 7 硬门→永远 HITL(kanban_block);crosses=none(本卡 scope 内)
+    →留内环、别上报、直接做;crosses≥role/project→report kind='discovery' 带 suggest_role/target_project
+    (供 Hermes 路由);done/fail/blocked=自陈事件。run_id 传 claim 拿到的值(run-scoped, ADR 0010)。
+    **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery,gate}。"""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
@@ -339,42 +336,35 @@ async def report(card: str, kind: str, need: str | None = None, crosses: str | N
     if body:
         payload["body"] = body
     idem = f"{card}:discovery:{(need or '')[:80]}" if kind == "discovery" else None
-    res = K.emit_event(card, kind, payload=payload, by=by, crosses=crosses,
-                       suggest_role=suggest_role, target_project=target_project,
-                       idempotency_key=idem, run_id=run_id, board=sc["board"])
-    if res.get("ok"):  # 发条 A:报完 outbox 顺手外环消费(discovery 即时落卡,零延迟)
-        res["reconciled"] = RECON.pulse(board=sc["board"])
-    return res
+    return K.emit_event(card, kind, payload=payload, by=by, crosses=crosses,
+                        suggest_role=suggest_role, target_project=target_project,
+                        idempotency_key=idem, run_id=run_id, board=sc["board"])
 
 
 @mcp.tool()
-async def reconcile(since_event_id: int = 0, project: str | None = None,
-                    board: str | None = None, ctx: Context | None = None) -> dict:
-    """外环 reconcile tick(ADR 0008,OC 单写者):只读重导 + 消费 outbox = 老 dispatcher 减 spawn。
-    ① 重导兜底(关掉 dispatch_in_gateway 后无人做的那块):reclaim 崩溃/超时的 running 卡 + 周期性
-    recompute promote(注:普通完成链 complete_task 已会 promote,这里兜崩溃 reclaim 与非完成路径);
-    ② 按表 B 消费 discovery(role/project→落卡;无 suggest_role→needs_routing)。**永不 spawn**——执行
-    靠 CC/Codex 用 my_work 拉 ready 卡。needs_routing 由交互式 Opus 定 role → route_decision 写回。
-    幂等:可重复跑同一窗口(discovery 落卡按 event id 去重)。传上次返回的 cursor 增量消费。"""
+async def kanban_sweep(project: str | None = None, board: str | None = None,
+                       ctx: Context | None = None) -> dict:
+    """确定性 housekeeping(ADR 0009,退役 reconcile 后只剩这点):reclaim 崩溃/超时的 running 卡 +
+    promote 依赖就绪的 todo。**零编排、零 spawn**——discovery 路由/re-plan 归 Hermes chat。可由 Hermes
+    调用,或 housekeeping_tick.py(cron)在 idle 时跑。注:普通完成链 complete_task 已自动 promote。"""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], "via": sc["via"], **HK.sweep(board=sc["board"])}
+
+
+@mcp.tool()
+async def kanban_digest(since_event_id: int = 0, project: str | None = None,
+                        board: str | None = None, ctx: Context | None = None) -> dict:
+    """Per-turn board refresh (ADR 0009):一次拿"当前态(running/ready/blocked)+ 自上次的变化
+    (completed/discovery/blocked/fail/gate)+ 可直接注入的 text"。Hermes 在对话里调它**每轮从
+    board 刷新**(别信对话记忆里的旧看板);CC 也可在 session 开头调它做 surfacing。传上次的
+    cursor 增量看变化。这是拉式闭环的内容(零 hermes 改);不在场的主动推送另需 notifier(延后)。"""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
     return {"project": sc["board"], "via": sc["via"],
-            **RECON.reconcile(board=sc["board"], since_event_id=since_event_id)}
-
-
-@mcp.tool()
-async def route_decision(title: str, role: str, body: str | None = None,
-                         idem_key: str | None = None, project: str | None = None,
-                         board: str | None = None, ctx: Context | None = None) -> dict:
-    """Opus-oracle 写回(ADR 0008):reconcile 的 needs_routing 你(交互式 Opus)定了 role,OC(单写者)
-    据此落卡 + HITL 硬门。你只给裁决、不碰 board(借脑不交环)。idem_key 传 reconcile 给的同值→幂等。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"],
-            **RECON.route_decision(title=title, role=role, body=body,
-                                   idem_key=idem_key, board=sc["board"])}
+            **K.board_digest(board=sc["board"], since_event_id=since_event_id)}
 
 
 # ── notebook tools — OC's knowledge base (notebook/), Zone 0 — 多源吸收的召回面 ──

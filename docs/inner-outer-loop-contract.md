@@ -1,53 +1,63 @@
-# 内/外双环边界契约(v1 简版)
+# 手(外部 subagent)与 Hermes 的契约 — 内外环 + run-id 一致性
 
-> 形式化全文 + 推理见 **ADR 0008**。本页是给执行器(内环)看的操作速查。
-> v1 状态:**先 log/约定、不硬 enforce**。`crosses` 暂由内环自己判;相关的去引力/task-master
-> 分解外包/校准埋点(backlog #4/#5/#7)还没讨论清楚,先简单实现。
+> 形式化推理见 **ADR 0008**(内外环 / outbox)、**ADR 0009**(Hermes 为中心 / 手=异步 subagent)、
+> **ADR 0010**(run-id 一致性 + cancel)。本页是给**手(CC/Codex/外部执行器)**看的操作速查。
 
-## 两个环
+## 两个环(谁是谁)
 
-- **内环** = 你(CC/Codex)在做**一张卡**的 ReAct。你拥有这张卡,做就完了。
-- **外环** = OC 的 `reconcile` tick(单写者):从 board 当前状态重导(promote 依赖就绪卡)+ 消费 outbox。**它永不 spawn**;ready 卡靠你 `my_work` 拉。
+- **外环 = Hermes chat**(① 编排嘴脑环)。它读 board、决定怎么编排、是 board 控制结构的**唯一写者**。
+- **内环 = 你**(手),做**一张卡**的 ReAct。你是 Hermes 丢出去的**异步 subagent**:拉一张卡、异步跑、把状态**报回 board**(outbox),Hermes 读到后继续编排。
 
-你**永不直接改 board 结构**(不自己建子卡、不自己改路由、不自己 promote)。你只**投自陈事件**(`report`),外环把事件 reconcile 成结构。
+**你永不改 board 的控制结构**(不建子卡、不改路由、不 promote)。你只:① `claim` 一张卡,② 干活并在 checkpoint `report`/`check_run`,③ `complete`(带 run_id)。结构编排是 Hermes 的事。
 
-## 表 A — 你每个状态变化 → 去哪
+## 手的生命周期(run-id 全程贯穿,ADR 0010)
+
+```
+my_work(executor)            # 1. 拉到派给你的 ready 卡
+   ↓
+kanban_claim(card)           # 2. ready→running,**拿到 run_id**(你这次执行的句柄)
+   ↓
+   ┌── 干活(内环 ReAct)──┐
+   │  每个 checkpoint:      │
+   │   kanban_check(card, run_id)   # 还活着吗?alive=False ⇒ 被撤销/改计划 ⇒ **停手**
+   │   有跨界发现?report(card, 'discovery', crosses=…, suggest_role=…, run_id=run_id)
+   └───────────────────────┘
+   ↓
+kanban_complete(card, result, expected_run_id=run_id)   # 3. 带 run_id;过期则被守卫弹回(stale)
+```
+
+**为什么带 run_id**:计划在飞时会变。你 claim 拿到的 `run_id`,在 `complete`/`report`/`check_run` 全程带着。一旦这张卡被 **cancel/改计划/reclaim**,run 关闭——你的完成会被 Hermes 的 run-id 守卫**原子弹回**(board 不会记入过期工作),你的 `check_run` 会返回 `alive=False`(该停手了)。**这就是异步外包的一致性,接的是 Hermes 已解的机制。**
+
+## 表 A — 你每个状态变化 → 去哪(内环侧契约)
 
 | 你遇到 | crosses | 撞 7 硬门? | 怎么做 | 调什么 |
 |---|---|---|---|---|
 | 卡内推进(第 k 步) | none | 否 | 内环私有,别写 | —(过程,可丢) |
-| 卡级 checkpoint | none | 否 | 留个痕 | `kanban_comment` 或 `report status` |
-| 发现新需求·**本卡 scope 内** | none | 否 | **直接做** | —(别上报) |
-| 发现新需求·超 scope·同角色同项目 | scope | 否 | 直接做 + 留痕 | `report discovery`(可选) |
-| 发现新需求·**需别的角色/手** | role | 否 | 升外环 | `report discovery suggest_role=…` |
-| 发现新需求·**跨项目/repo** | project | 否 | 升外环 | `report discovery target_project=…` |
-| 撞 blocker(缺凭证 / 等他卡) | * | 否 | 升外环 | `report blocked` |
+| 卡级 checkpoint | none | 否 | 留痕 + 查存活 | `kanban_comment` / `kanban_check` |
+| 新需求·**本卡 scope 内** | none | 否 | **直接做** | —(别上报) |
+| 新需求·**需别的角色/手** | role | 否 | 报给 Hermes 编排 | `report 'discovery' suggest_role=… run_id=…` |
+| 新需求·**跨项目/repo** | project | 否 | 报给 Hermes 编排 | `report 'discovery' target_project=… run_id=…` |
+| 撞 blocker(缺凭证/等他卡) | * | 否 | 上报 | `report 'blocked' run_id=…` |
 | 任意动作**撞 7 硬门** | * | **是** | **停,问创始人** | `kanban_block`(永远 HITL) |
-| 完成 | — | — | 收尾 | `kanban_complete`(=done 事件) |
-| 失败 | — | — | 交回 | `report fail` |
+| `check_run` 返回 alive=False | — | — | **立即停手**(被撤销/改计划) | —(你的完成反正会被弹) |
+| 完成 | — | — | 收尾 | `kanban_complete(expected_run_id=run_id)` |
+| 失败 | — | — | 上报 | `report 'fail' run_id=…` |
 
-**一句话规则:** 撞硬门 → 永远 `kanban_block`;否则 `crosses==none` 留内环(顶多 checkpoint 留痕);`crosses≥role` 才 `report discovery` 交外环;`done/fail/blocked` 是自陈事件。
+**一句话规则:** 撞硬门→永远 `kanban_block`;`crosses==none` 留内环;`crosses≥role` 才 `report 'discovery'`(交 Hermes 路由,**不是你建卡**);全程带 `run_id`;checkpoint 查 `check_run`。
 
-`crosses` 阶梯:`none`(本卡 scope 内)< `scope`(超 scope、同角色同项目)< `role`(需别的角色/手)< `project`(跨项目/repo)。**这是"该不该惊动 board"的判据。**
+`crosses` 阶梯:`none`(本卡内)< `scope` < `role`(需别角色)< `project`(跨项目)。
 
-## 表 B — 外环(OC `reconcile`,你一般不用管)
+## 编排归 Hermes(不是某个 headless 环)
 
-| 事件 kind | OC 动作 |
-|---|---|
-| `status` | 更新进度,无结构变 |
-| `done` | promote 依赖它的卡(= recompute_ready) |
-| `fail` | 重路由 / 重试 / 升级人 |
-| `blocked` | 标 blocked + 可能 surface 给创始人 |
-| `discovery`(role/project) | 建子卡 + 路由(有 `suggest_role` 直接落;没有→`needs_routing` 交互式 Opus 定 → `route_decision`) |
-| `gate` | sticky-block,交回创始人 |
+你 `report` 的 `discovery` 落进 **outbox**(`task_events`),**Hermes 读 board/digest 后决定**建什么卡、派给谁(它是唯一控制写者)。ADR 0008 那个 headless 自动 reconcile 外环**已退役**(ADR 0009);现在只剩确定性 `kanban_sweep`(reclaim 崩溃卡 + promote 依赖就绪,**零编排零 spawn**),供 Hermes 调用或 cron idle 跑。
 
-## 工具
+## 撤销(cancel 通道,ADR 0010)
 
-- `report(card, kind, need?, crosses?, suggest_role?, target_project?, body?)` — 内环投 outbox。
-- `reconcile(since_event_id?)` — 外环 tick(OC/便宜①跑;你也可在 session 开头拉一次做 surfacing)。返回 `{promoted, staged, needs_routing, surfaced, cursor}`;`cursor` 下次传回做增量。
-- `route_decision(title, role, body?, idem_key?)` — 对 `needs_routing` 给路由裁决,OC 落卡(借脑不交环)。
+- **创始人/Hermes 撤销在飞的活** = `kanban_cancel(card)`(=archive,关 run)。板瞬间一致;你的晚到完成会被弹。
+- **你(手)怎么知道被撤了** = 在 checkpoint 调 `kanban_check(card, run_id)`,`alive=False` 就停手。**远程手 Hermes 杀不到进程,靠你自觉轮询自停**(浪费上限=你的 checkpoint 间隔)。
 
-## 不变量(ADR 0008)
-1. **外环单写者 = OC**:状态可多读,控制结构只 OC 写。别让别的脑直接 reconcile。
-2. **零 spawn**:外环只重导/落卡/surface,绝不起 worker(无 `claude -p`)。执行=pull。
-3. **幂等**:reconcile 可重复跑;discovery 落卡按 event id 去重。
+## 不变量
+1. **Hermes 是 board 控制结构的唯一写者**;你只投 outbox 自陈事件(run-scoped)。
+2. **在飞不可变**:不原地改在跑的卡;要变 = supersede(cancel/archive)+ Hermes 新建。
+3. **一致性 = run-id 守卫**:claim 拿 run_id,complete/report/check 全程带它,过期自动弹。
+4. **Hermes 每轮从 board 刷新**(`kanban_digest`),不信对话记忆里的旧看板。
