@@ -10,6 +10,7 @@ it reads/writes the kanban SQLite, it NEVER calls a model. Reasoning stays in
 interactive CC (② flat Max) or, later, Hermes-on-LKEAP "think" tools (① cheap).
 **This module must never invoke `claude -p` (③).**
 """
+import json
 import os
 import sys
 
@@ -141,3 +142,54 @@ def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):
     out = [_brief(t) for t in tasks if t.assignee in rs][:limit]
     return {"board": _label(board, db_path), "roles": sorted(rs),
             "status": status, "count": len(out), "cards": out}
+
+
+# ── OUTBOX (ADR 0008):内环自陈事件流。task_events 本就是 append-only 事件日志,直接当 outbox。
+#    内环只写"关于自己这张卡的事实"(worker 报状态),外环 reconcile 单写者消费并 reconcile 成结构。
+OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery", "gate"}
+
+
+def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=None,
+               target_project=None, idempotency_key=None, board=None, db_path=None):
+    """内环 OUTBOX 上报(ADR 0008 表 A):往卡的事件日志追加一条自陈、幂等事件。Zone 0,无模型。
+    内环永不改 board 结构——只投事件;结构变更由外环 reconcile(单写者)做。
+    kind ∈ OUTBOX_KINDS;discovery 用 crosses(role/project)+ suggest_role/target_project 标路由意图。"""
+    if kind not in OUTBOX_KINDS:
+        return {"error": f"kind must be one of {sorted(OUTBOX_KINDS)}"}
+    pl = dict(payload or {})
+    for k, v in (("by", by), ("crosses", crosses), ("suggest_role", suggest_role),
+                 ("target_project", target_project), ("idempotency_key", idempotency_key)):
+        if v is not None:
+            pl[k] = v
+    with _open(board, db_path) as conn:
+        t = kb.get_task(conn, card)
+        if not t:
+            return {"error": f"unknown card {card}"}
+        if idempotency_key:  # 幂等:同 key 已在本卡发过 → no-op(安全重发)
+            for ev in kb.list_events(conn, card):
+                if (ev.payload or {}).get("idempotency_key") == idempotency_key:
+                    return {"ok": True, "event_id": ev.id, "kind": kind, "dedup": True}
+        with kb.write_txn(conn):
+            kb._append_event(conn, card, kind, pl)
+            eid = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+    return {"ok": True, "event_id": eid, "kind": kind}
+
+
+def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):
+    """Board-wide OUTBOX read: 事件 id > since_id,oldest-first。外环 reconcile 的消费游标。"""
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, task_id, kind, payload, created_at FROM task_events "
+            "WHERE id > ? ORDER BY id ASC LIMIT ?", (int(since_id), int(limit))
+        ).fetchall()
+    out = []
+    for r in rows:
+        if kinds and r["kind"] not in kinds:
+            continue
+        try:
+            pl = json.loads(r["payload"]) if r["payload"] else None
+        except Exception:
+            pl = None
+        out.append({"id": r["id"], "card": r["task_id"], "kind": r["kind"],
+                    "payload": pl, "created_at": r["created_at"]})
+    return out
