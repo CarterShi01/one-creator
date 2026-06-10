@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Offline unit tests for the bridge worker state machine (ADR bridge) — the critical/convoluted
+logic that holds a card's NATIVE run open for an async external hand. Tests `bridge.tick` directly
+(wall-clock-pure) against a temp board, exercising every branch + the native reclaim semantics it
+relies on (heartbeat liveness, run-ownership, cancel race, run-scoped signals).
+"""
+import os
+import shutil
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+os.environ.setdefault("OC_HERMES_SRC", os.path.join(HERE, "..", "vendor", "hermes-agent"))
+import bridge  # noqa: E402
+import kanban_tools as K  # noqa: E402
+from hermes_cli import kanban_db as kb  # noqa: E402
+
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+def _running_card(db, title="外包给手的活"):
+    """Create → ready → claim, return (card_id, run_id) in status=running."""
+    cid = kb.create_task(kb.connect(kb.Path(db)), title=title,
+                         assignee="dev", skills=[bridge.BRIDGE_SKILL])  # noqa: F841
+    cl = K.claim(cid, db_path=db)
+    return cid, cl["run_id"]
+
+
+def _status(db, cid):
+    with K._open(None, db) as conn:
+        t = kb.get_task(conn, cid)
+        return t.status if t else None
+
+
+def _hb(db, cid):
+    with K._open(None, db) as conn:
+        t = kb.get_task(conn, cid)
+        return getattr(t, "last_heartbeat_at", None)
+
+
+def main():
+    d = tempfile.mkdtemp()
+    db = os.path.join(d, "kanban.db")
+    kb.connect(kb.Path(db)).close()
+
+    # ---- 1) waiting: no signal → continue, AND heartbeat was sent (stays alive) ----
+    c1, r1 = _running_card(db)
+    check("claim → running + run_id", _status(db, c1) == "running" and isinstance(r1, int))
+    a, _ = bridge.tick(c1, r1, db_path=db)
+    check("无信号 → ('continue')", a == "continue")
+    check("tick 发了心跳(last_heartbeat_at 被刷)", _hb(db, c1) is not None, str(_hb(db, c1)))
+
+    # ---- 2) done signal → native complete, card done ----
+    K.signal(c1, r1, "done", result="PR #7", db_path=db)
+    a, detail = bridge.tick(c1, r1, db_path=db)
+    check("done 信号 → ('completed', result) + 卡 done",
+          a == "completed" and detail == "PR #7" and _status(db, c1) == "done", f"{a}/{detail}")
+
+    # ---- 3) cancel (archive) → run superseded → ('cancelled'), 卡仍 archived 未被完成 ----
+    c2, r2 = _running_card(db)
+    K.cancel(c2, db_path=db)   # native archive: 关 run + (实机会 SIGKILL 这个进程)
+    a, _ = bridge.tick(c2, r2, db_path=db)
+    check("archive 后 tick → ('cancelled')(heartbeat_worker 拒)", a == "cancelled", a)
+    check("被 cancel 的卡仍 archived,未被 bridge 误完成", _status(db, c2) == "archived")
+
+    # ---- 4) blocked signal → native block ----
+    c3, r3 = _running_card(db)
+    K.signal(c3, r3, "blocked", reason="缺凭证", db_path=db)
+    a, _ = bridge.tick(c3, r3, db_path=db)
+    check("blocked 信号 → ('blocked') + 卡 blocked", a == "blocked" and _status(db, c3) == "blocked", a)
+
+    # ---- 5) failed signal → block for review ----
+    c4, r4 = _running_card(db)
+    K.signal(c4, r4, "failed", reason="构建炸了", db_path=db)
+    a, _ = bridge.tick(c4, r4, db_path=db)
+    check("failed 信号 → ('blocked' 交回审查) + 卡 blocked", a == "blocked" and _status(db, c4) == "blocked", a)
+
+    # ---- 6) run-scoped: 旧 run 的信号不被新 run 的 bridge 吃 ----
+    c5, r5 = _running_card(db)
+    K.signal(c5, r5 + 999, "done", result="别的 run 的", db_path=db)   # 信号挂在别的 run 上
+    a, _ = bridge.tick(c5, r5, db_path=db)
+    check("旧 run 的 done 信号不被吃 → 仍 ('continue')", a == "continue" and _status(db, c5) == "running", a)
+
+    # ---- 7) run-ownership: current_run_id 被换(模拟 reclaim+respawn)→ ('cancelled') ----
+    c6, r6 = _running_card(db)
+    with K._open(None, db) as conn:
+        with kb.write_txn(conn):
+            conn.execute("UPDATE tasks SET current_run_id = ? WHERE id = ?", (r6 + 1, c6))
+    a, _ = bridge.tick(c6, r6, db_path=db)
+    check("current_run_id 被换 → ('cancelled')(run 易主)", a == "cancelled", a)
+
+    # ---- 7b) C1 修复:block 也带 run-id 守卫(过期 run 的 block 被拒,绝不串到别的 run)----
+    c6b, r6b = _running_card(db)
+    res = K.block(c6b, "过期 block", expected_run_id=r6b + 999, db_path=db)
+    check("block(过期 run_id) 被 run-id 守卫拒(stale)", res.get("stale") is True and not res.get("ok"), str(res)[:60])
+    check("被拒的 block 没改卡(仍 running,没串到别的 run)", _status(db, c6b) == "running")
+
+    # ---- 8) should_bridge / spawn 注入判定 ----
+    with K._open(None, db) as conn:
+        t = kb.get_task(conn, c1)
+    check("should_bridge(带 external-bridge skill 的卡)=True", bridge.should_bridge(t) is True)
+
+    class _Plain:
+        skills = ["coding"]
+    check("should_bridge(普通卡)=False", bridge.should_bridge(_Plain()) is False)
+
+    # ---- 9) make_spawn_fn 分流:普通卡走原生、external 卡走 bridge ----
+    calls = {"native": 0, "bridge": 0}
+
+    def fake_default(task, workspace, *, board=None):
+        calls["native"] += 1
+        return 111
+
+    orig_spawn_bridge = bridge.spawn_bridge
+    bridge.spawn_bridge = lambda task, board=None: calls.__setitem__("bridge", calls["bridge"] + 1) or 222
+    try:
+        sf = bridge.make_spawn_fn(fake_default)
+        pid_native = sf(_Plain(), "/ws", board=None)
+        pid_bridge = sf(t, "/ws", board=None)
+    finally:
+        bridge.spawn_bridge = orig_spawn_bridge
+    check("make_spawn_fn:普通卡→原生 spawn", pid_native == 111 and calls["native"] == 1)
+    check("make_spawn_fn:external 卡→bridge spawn", pid_bridge == 222 and calls["bridge"] == 1)
+
+    shutil.rmtree(d, ignore_errors=True)
+    ok, n = sum(results), len(results)
+    print(f"\n== {ok}/{n} checks passed ==")
+    if ok != n:
+        sys.exit(1)
+    print("✅ brain-mcp bridge worker:tick 状态机(等待/完成/cancel/blocked/failed/run-scoped/"
+          "run-ownership)+ spawn 分流 sound — 全程原生语义。")
+
+
+if __name__ == "__main__":
+    main()

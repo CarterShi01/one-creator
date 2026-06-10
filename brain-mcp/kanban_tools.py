@@ -151,10 +151,15 @@ def check_run(task_id, run_id, board=None, db_path=None):
                        f"superseded: status={t.status}, current_run_id={cur}≠你的 {run_id} → 停手")}
 
 
-def block(task_id, reason, board=None, db_path=None):
-    """Block on the HITL gate / uncertainty (->blocked). CC stops, founder decides."""
+def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
+    """Block on the HITL gate / uncertainty (->blocked). CC stops, founder decides. Pass
+    expected_run_id (like complete) so a superseded run's block is atomically REJECTED by the
+    run-id guard — never block a run you no longer own (bridge: don't sever a reclaimed run)."""
     with _open(board, db_path) as conn:
-        ok = kb.block_task(conn, task_id, reason=reason)
+        ok = kb.block_task(conn, task_id, reason=reason, expected_run_id=expected_run_id)
+        if not ok and expected_run_id is not None:
+            return {"ok": False, "stale": True,
+                    "reason": "run superseded — block 被 run-id 守卫拒绝(无过期写入)"}
         return {"ok": bool(ok)}
 
 
@@ -238,6 +243,39 @@ def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
     return {"board": _label(board, db_path), "running": running, "ready": ready,
             "blocked": blocked, "recent_events": evs, "cursor": cursor,
             "text": "\n".join(parts)}
+
+
+# ── bridge signal channel(ADR bridge):外部交互手 → bridge worker。手不自己改卡状态(MCP 不动
+#    控制态),只留一条"我完事了"的信号;拥有原生 run 的 bridge 据此做原生 complete/block。run-scoped。
+SIGNAL_KINDS = {"done", "blocked", "failed"}
+
+
+def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=None, db_path=None):
+    """External hand → bridge SIGNAL。手告诉 bridge(原生 run 的持有者)它干完了;bridge 才做原生完成。
+    sig ∈ {done,blocked,failed}。带 run_id → 旧 run 的信号不会被新 bridge 误吃。"""
+    if sig not in SIGNAL_KINDS:
+        return {"error": f"sig must be one of {sorted(SIGNAL_KINDS)}"}
+    payload = {"sig": sig, "run_id": run_id, "by": by}
+    if result is not None:
+        payload["result"] = result
+    if reason is not None:
+        payload["reason"] = reason
+    with _open(board, db_path) as conn:
+        if not kb.get_task(conn, card):
+            return {"error": f"unknown card {card}"}
+        with kb.write_txn(conn):
+            kb._append_event(conn, card, "signal", payload, run_id=run_id)
+    return {"ok": True, "card": card, "run_id": run_id, "sig": sig}
+
+
+def read_signal(card, run_id, board=None, db_path=None):
+    """Bridge-side:取 (card, run_id) 最新的一条 signal,没有则 None。run-scoped(只认本 run 的信号)。"""
+    with _open(board, db_path) as conn:
+        evs = kb.list_events(conn, card)
+    for ev in reversed(evs):
+        if ev.kind == "signal" and (ev.payload or {}).get("run_id") == run_id:
+            return ev.payload
+    return None
 
 
 def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):
