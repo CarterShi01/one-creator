@@ -65,6 +65,23 @@ def main():
     check("search 空 query → error", "error" in M.search(""))
     check("write 空 content → error", "error" in M.write("", scope="global"))
 
+    # --- ADR ingest (parse a REAL docs/adr md → project memory summary) ---
+    import glob
+    repo = os.path.abspath(os.path.join(HERE, ".."))
+    adr = glob.glob(os.path.join(repo, "docs", "adr", "0002-*.md"))
+    if adr:
+        with open(adr[0], encoding="utf-8") as f:
+            md = f.read()
+        ing = M.ingest_adr(md, slug="monge-ai")
+        check("ingest_adr 解析真 ADR 0002", ing.get("ok") and ing.get("adr") == "0002", str(ing)[:80])
+        rr = M.read(scope="project", slug="monge-ai")
+        check("ingest 后项目记忆含 'ADR 0002' 摘要", "ADR 0002" in rr["project"]["content"])
+        ing2 = M.ingest_adr(md, slug="monge-ai")
+        check("ingest_adr 幂等(重复=deduped)", ing2.get("deduped") is True, str(ing2)[:60])
+    else:
+        check("(跳过 ADR ingest:未找到 docs/adr/0002)", True)
+    check("ingest 无 slug → error", "error" in M.ingest_adr("---\nid: x\n---", slug=None))
+
     # --- list ---
     lst = M.list_(slug="monge-ai")
     gnames = {g["name"] for g in lst["global"]}

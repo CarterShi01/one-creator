@@ -319,6 +319,8 @@ services:
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
+      - ./team:/one-creator/team:ro               # slice 4:roster/治理(只读)
+      - ./notebook:/notebook:ro                   # notebook 知识库召回(只读)
       - hermes-agent-src:/opt/hermes
     ports:
       # ★ 只发布在 Ubuntu Tailscale IP(零公网面)。OC_TS_IP 未设 → 退回 127.0.0.1(不外露)。
