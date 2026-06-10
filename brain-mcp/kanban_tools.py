@@ -37,6 +37,27 @@ def _label(board, db_path):
     return kb.get_current_board()
 
 
+def board_known(slug):
+    """True if `slug` is an EXISTING board (not merely one connect() would auto-create).
+    The project resolver's alignment guard uses this so an auto-resolved slug that
+    Hermes doesn't have surfaces loudly instead of silently spawning a divergent board.db
+    (脑侧 board 是人显式建的;手侧目录派生的 slug 不匹配 = 串库)."""
+    try:
+        if slug == kb.DEFAULT_BOARD:   # legacy default DB lives at root; always "known"
+            return True
+        return bool(kb.board_exists(slug))
+    except Exception:
+        return None  # can't check (offline/no hermes_cli) → caller must not guard
+
+
+def known_boards():
+    """Existing board slugs, for the guard's error message. Best-effort ([] on failure)."""
+    try:
+        return [(b.get("slug") if isinstance(b, dict) else str(b)) for b in kb.list_boards()]
+    except Exception:
+        return []
+
+
 def _brief(t):
     return {"id": t.id, "title": t.title, "assignee": t.assignee,
             "status": t.status, "priority": t.priority}

@@ -88,7 +88,11 @@ OC_TS_IP=100.80.85.62 bash team/harness/cc/bootstrap.sh  # tailnet 自检 → pu
 **join key = 目录**:两侧看的是同一个项目目录,只要对它套**同一条规则**就对齐。
 - **默认(同机、命名规范的 repo)**:目录名 = git remote 名 = workspace 名 = board slug,**四者天然一致,零操作**。
 - **会错位时**(跨机、clone 改了名、非 git 目录、或脑侧 board 名是人手敲的自定义名):**在项目根 commit 一个 `.oc-project`,内容 = 下拉里那个 board slug**。它随 git 走 → 每台机的手侧都解析到同一 board,且**显式压过**自动猜测。**这就是把"人在下拉里看到的项目"与"手自动领到的 board"钉死成一个**的对齐杠杆。
-- ⚠️ **待核对(脑侧)**:需确认 Hermes 给 board 命名/选择时是否也读 `.oc-project`(或其规则与本 resolver 一致)。若脑侧用 workspace 名/basename 而与 marker 不符,则错位仍可能发生——这是 vendor 侧要对齐的最后一环(见下「待落实」)。
+
+**坐实(脑侧 board 命名,vendor/hermes-agent kanban_db.py)**:Hermes board 解析 = `board=` 实参 / `HERMES_KANBAN_BOARD` env / `<root>/kanban/current` 文件(`hermes kanban boards switch` 写)/ `default`——**纯人为显式,绝不看目录/git/`.oc-project`**;而 `connect(board=slug)` 对不存在的 slug 会 `mkdir+init` **静默新建**。手侧每个卡工具 `resolve→K.op(board)→connect`,于是手把目录派生 slug **强加**给 kanban_db,不匹配就静默裂出第二个 `board.db`。**两侧唯一交汇 = slug 字符串;脑侧结构上不可能靠目录自动对齐。**
+
+**对齐护栏(已落地,手侧 brain-mcp,零侵入 vendor)**:`project.py resolve()` 在 **roots 自动识别**出 slug 后,若 Hermes 里**没有**这个 board → **不静默建库,返回响亮 error** 列出现有 board,提示用 `.oc-project` / 显式 `project=` 对齐(`kanban_tools.board_known/known_boards` 查存在性,best-effort:测不了则放行不误伤离线)。**显式 `project=` 视为用户断言意图(允许首次创建),不拦。** 验证:`brain-mcp/selftest_project.py`(25/25,含 4 条 guard 用例)。
+- ⏭ **可选(B,改 vendor webui,以后)**:webui 建 board 时默认 slug 由 workspace 目录身份派生 → 人选名与手派生名**天生相等**,连"记得同名"的纪律都省。代价=动 vendor(英文注释)。当前 A(契约+护栏)已足够,B 留作优化。
 
 > 还有一道前置要求(另记、梳理 team 时落实):**每张卡必须带 `role/assignee`**(=roster 角色名),`/work` 才能自动 spawn 对应最小权限 subagent。
 

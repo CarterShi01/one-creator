@@ -135,20 +135,51 @@ async def _roots_slug(ctx):
     return None
 
 
-async def resolve(ctx=None, *, project=None, board=None):
+def _board_exists(slug):
+    """Best-effort existence check via kanban_tools (lazy import so this module stays
+    dependency-light and offline-testable). Returns True/False, or None when it can't
+    check (no hermes_cli) — in which case the caller must NOT guard."""
+    try:
+        import kanban_tools as K
+        return K.board_known(slug)
+    except Exception:
+        return None
+
+
+def _known_boards():
+    try:
+        import kanban_tools as K
+        return K.known_boards()
+    except Exception:
+        return []
+
+
+async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
     """Return {"board": slug, "via": …} for the request, or {"error": …}.
 
-    explicit project/board > roots(CC launch dir → repo root) > error.
-    Convention: slug == kanban board name. Unknown slug auto-provisions an empty
-    board on first use (kanban_db.connect auto-inits) — so any dir becomes a project.
-    """
+    explicit project/board > roots(CC launch dir → project root) > error.
+    Convention: slug == kanban board name.
+
+    Alignment guard (两侧对齐): 脑侧 board 是人显式建的(current/?board=);手侧目录
+    派生的 slug 若不匹配,connect() 会**静默新建**一个分叉 board.db。所以当 slug 是
+    【自动从 roots 识别】且 Hermes 里**没有**这个 board 时,不静默放行,而是报响亮错误,
+    列出现有 board,提示用 .oc-project / 显式 project= 对齐。**显式传 project= 视为用户
+    断言意图(允许首次创建),不拦。** exists_check 可注入(测试)。"""
+    check = exists_check or _board_exists
     explicit = project or board
     if explicit:
         s = normalize(explicit)
         if s:
-            return {"board": s, "via": "explicit"}
+            return {"board": s, "via": "explicit"}   # 显式 = 信任,允许首次创建,不 guard
     s = await _roots_slug(ctx)
     if s:
+        if check(s) is False:                        # 仅在能确认"不存在"时拦(None=测不了→放行)
+            known = _known_boards()
+            return {"error": f"自动识别到项目 '{s}',但 Hermes 看板里没有这个 board。"
+                             f"现有 board:{known or '(无)'}。这通常是项目身份没对齐——"
+                             f"在项目根放 .oc-project=<上面某个现有 board>,或显式传 project=;"
+                             f"若确属新项目,显式传 project='{s}' 确认创建(自动识别不静默建库,以免串项目)。",
+                    "resolved": s, "via": "roots", "known_boards": known}
         return {"board": s, "via": "roots"}
     return {"error": "无法确定 project:请传 project=<名字>,或确保你的客户端(如 CC)"
                      "上报 roots(roots/list)。不静默退回全局看板,以免串项目。"}

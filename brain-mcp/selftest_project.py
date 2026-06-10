@@ -127,6 +127,20 @@ async def main():
     r6 = await P.resolve(_NoRoots())
     check("resolve: 客户端无 roots 能力 → error 不崩", "error" in r6)
 
+    # --- 对齐护栏(两侧对齐):roots 自动识别 + board 不存在 → 响亮报错,不静默建库 ---
+    g1 = await P.resolve(ctx, exists_check=lambda s: False)
+    check("guard: roots 自动 + board 不存在 → error(不静默放行)",
+          "error" in g1 and g1.get("resolved") == "my-proj", str(g1)[:60])
+    g2 = await P.resolve(ctx, exists_check=lambda s: True)
+    check("guard: roots 自动 + board 存在 → 正常 board",
+          g2.get("board") == "my-proj" and g2.get("via") == "roots", str(g2))
+    g3 = await P.resolve(ctx, exists_check=lambda s: None)
+    check("guard: 测不了存在性(None)→ 放行(best-effort,不误伤离线)",
+          g3.get("board") == "my-proj", str(g3))
+    g4 = await P.resolve(ctx, project="brand-new", exists_check=lambda s: False)
+    check("guard: 显式 project= 即使不存在也放行(用户断言意图,允许首次创建)",
+          g4.get("board") == "brand-new" and g4.get("via") == "explicit", str(g4))
+
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
