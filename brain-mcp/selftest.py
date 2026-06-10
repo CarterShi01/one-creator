@@ -75,9 +75,34 @@ def main():
     check("done/blocked 不再出现在 ready 队列", t1 not in ids2 and t2 not in ids2,
           f"{len(ids2)} ready")
 
+    # --- kanban_list by status (the gap CC hit: blocked / all, not just ready) ---
+    blocked_ids = [c["id"] for c in K.list_cards(status="blocked", db_path=db)["cards"]]
+    check("list_cards(status=blocked) 含被 block 的卡", t2 in blocked_ids, str(blocked_ids))
+    done_ids = [c["id"] for c in K.list_cards(status="done", db_path=db)["cards"]]
+    check("list_cards(status=done) 含已完成的卡", t1 in done_ids, str(done_ids))
+    all_ids = [c["id"] for c in K.list_cards(db_path=db)["cards"]]
+    check("list_cards()(全部)含两张卡", t1 in all_ids and t2 in all_ids, f"{len(all_ids)} cards")
+
     # --- error handling ---
     e = K.get("nope-does-not-exist", db_path=db)
     check("get 未知卡返回 error 而非崩溃", "error" in e, str(e))
+
+    # --- kanban_boards (uses HERMES_KANBAN_HOME — isolated temp home) ---
+    d2 = tempfile.mkdtemp()
+    os.environ["HERMES_KANBAN_HOME"] = d2
+    kb.create_board("smoke-a", name="Smoke A")
+    kb.create_board("smoke-b")
+    kb.set_current_board("smoke-a")
+    bz = K.boards()
+    slugs = {b["slug"] for b in bz["boards"]}
+    check("boards() 列出新建 board + default", {"smoke-a", "smoke-b", "default"} <= slugs,
+          str(sorted(slugs)))
+    check("boards() current 标记 smoke-a",
+          bz.get("current") == "smoke-a"
+          and any(b["slug"] == "smoke-a" and b.get("current") for b in bz["boards"]),
+          bz.get("current"))
+    os.environ.pop("HERMES_KANBAN_HOME", None)
+    shutil.rmtree(d2, ignore_errors=True)
 
     shutil.rmtree(d, ignore_errors=True)
     ok = sum(results)

@@ -11,10 +11,12 @@
 交互式 CC 经 MCP 拉 ready 卡 → 执行 → 回写状态/评论/完成/阻塞。看板用的是
 **`hermes_cli.kanban_db` 同一个真相源**(webui/dispatcher 也读它),不另起第二个任务库。
 
-**工具面(6 个,全是 Zone 0 数据操作,零模型调用):**
+**工具面(8 个,全是 Zone 0 数据操作,零模型调用):**
 | 工具 | 作用 |
 |---|---|
 | `kanban_list_ready` | 列 ready 卡(工作队列,可按 assignee 过滤) |
+| `kanban_list` | 按状态列卡(ready/blocked/running/done/triage;None=全部)—— 看 blocked/在途用它 |
+| `kanban_boards` | 列所有 board + 当前 board(选/切 board) |
 | `kanban_get` | 读单卡详情 + 父卡结果(上游上下文)+ 评论 |
 | `kanban_claim` | 原子认领 ready→running(CC 拿所有权) |
 | `kanban_comment` | 追加进展/决策评论(审计) |
