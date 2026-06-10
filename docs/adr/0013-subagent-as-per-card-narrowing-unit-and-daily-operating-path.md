@@ -91,15 +91,41 @@ brain-mcp(hand persona,失明)  ←—  一个交互式 CC = driver(flat Max ②
 
 > **关键澄清**:你最初想的"tmux 做并行"——业界那套(claude-squad)用的是 **`claude -p` headless = ③**,正是你要避开的。**flat-Max 对齐的并行 = in-session subagents / Agent Teams(②)**,不是 tmux+headless。
 
+### 六、计费安全边界(6-15 政策;创始人要求绝不走 API 计费)
+分界线只有一条:**"程序化入口"(`claude -p` / Agent-SDK / CC GitHub Actions)→ 计量池(③);"交互式"(你在场的 CC)→ flat 订阅(②)。**
+
+| 组件 | 性质 | 计费 |
+|---|---|---|
+| `/work` slash + **in-session subagent** | 在交互式会话内(Task 工具起,**非另起 `claude -p`**) | ✅ ② flat,**不计量** |
+| SessionStart / 回写 hook | shell 脚本(非 Claude 调用) | ✅ 不计 |
+| Hermes chat / notifier / 看板审批 | Hermes ① LKEAP + 写 board 信号(非 Anthropic) | ✅ 不碰计量池 |
+| ~~"看板点审批 → CC 自动执行(无人在场)"~~ | = 程序化触发 CC = `claude -p`/SDK | 🔴 **③ 计量 → 红线,禁** |
+
+- **唯一会掉计量池的动作 = "让 CC 在你不在场时自动跑"**(headless/SDK)。**禁。** CC 执行恒需"你在场的交互式会话"(`/work`)。
+- 副注:flat Max 有用量上限,并行 subagent 烧得快可能被**限速**(等一等),但那是节流,**绝不变成按 API 价计费**。
+
+### 七、审批面 = Hermes chat(① LKEAP,pull),不强制飞书
+- 硬门审批 **上浮到 Hermes chat(webui)**:Hermes 每轮 `kanban_digest` 刷板 → chat 里报"待你 YES 的硬门 + ready 批次" → 你**就在 chat 回**"X 批、Y 驳" → Hermes(单写者,ADR 0009)写回 board。
+- **计费**:Hermes=① LKEAP,**审批零 Anthropic 计费**(比飞书更省、更顺架构)。
+- **取舍(pull vs push)**:chat 是**拉**(你主动开 chat 看);飞书是**推**(不在时 ping 你)。选 chat-only = 单一触点、不用飞书,换"我有空才看"。要"不在时被叫"又不想飞书 → 最小加 **webui 待办角标/浏览器通知**(可选后续)。
+- **谁执行(再钉一次)**:**①-class 卡** 批准后 **Hermes 自己干(免费,无 CC)**;**②-class(要 Opus)卡** 必须你开 CC `/work`(flat ②)。看板/chat 只做**审批 + 通知**,不触发 CC 跑。
+
+### 八、CC work-mode 声明在 OC(声明全在大脑)+ 一键安装
+按 one-creator 定位(ADR 0005/0007:声明全在 OC,物理永不手写),**CC 的工作模式声明在 `team/harness/cc/`**(新建目录;"harness"=CC/Codex 运行时,与 roster/engines/toolhands 正交):
+- 内容:`commands/work.md`(/work)·`hooks/{session-start,report-back}.sh`·`settings.fragment.json`;**subagent 角色文件不手写,从 roster 的 owns/does_not+skills+mcp 派生**。
+- **一条命令安装**:`team/scripts/project.sh cc --apply`(扩展现有 projector)→ 生成 `~/.claude/agents/<role>.md` + 装 `/work` + 合并 hooks + 注册 brain-mcp 手面。之后任意 `cd <project> && claude` 即带 OC work-mode。
+- 详见 `team/harness/cc/README.md`。
+
 ## Consequences
 
 - **好**:flat Max ② 上拿到 per-卡真收窄(#1 含内置、可硬锁只读角色)+ 隔离视野 + 自动清理 + 并行 + 操作简化(`/work` + hook);零 ①/③;team `owns` 直接变工具授权。
 - **坏 / 代价**:in-session 并行 ~3 上限(40K/个);Agent Teams 实验(无会话恢复、一次一队);**无 `SubagentStop` hook** → 回写用 `PostToolUse(Task)`/`Stop`;subagent 结果是摘要(丢原始细节);**写角色仍有语义残留**(白名单管"有啥工具"不管"拿它干啥",剩的是不可根治的语义重叠,事后兜)。
 - **诚实纠错**:本 ADR **纠正 ADR 0011 §#1**(subagent 能收内置工具)。0011 的 #2/#3/#4 结论不变。
 - **后续动作**:
-  1. **projector 增产 `.claude/agents/<role>.md`**(tools 从 owns/does_not、skills、mcpServers、model)。
-  2. **`/work` slash command**(`.claude/commands/work.md`:my_work → 按 assignee spawn role-subagent → ≤3 并行)。
-  3. **回写 hook**(`PostToolUse` matcher=Task,或 `Stop`):subagent 完成 → `kanban_complete`/`report`(经 brain-mcp 手面)。
+  0. **CC work-mode 声明已建** `team/harness/cc/`(README + commands/work.md + hooks + settings.fragment)——声明在 OC,见 §八。
+  1. **扩 projector `team/scripts/project.sh cc --apply`**:遍历 roster 生成 `~/.claude/agents/<role>.md`(tools 从 owns/does_not 最小授权、skills、mcpServers、model)+ 装 `/work` + 合并 hooks + 注册 brain-mcp 手面。**一条命令装好 CC work-mode。**
+  2. (含在 1)`/work` slash + SessionStart surface + 回写 hook 已有模板(`team/harness/cc/`),projector 物化到 `~/.claude/`。
+  3. **审批面**:Hermes chat 每轮 surface 待审硬门(§七);可选 webui 待办角标做 push。
   4. **Codex 对等机制待查**(subagent 是 CC 特性;Codex 的隔离/工具收窄另核)。
   5. (可选)Agent Teams 稳定后评估替代 in-session subagents 做更大并行 + 可视监控。
 
