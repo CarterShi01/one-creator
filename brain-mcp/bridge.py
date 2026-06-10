@@ -84,24 +84,16 @@ def tick(card, run_id, *, board=None, db_path=None):
     return ("continue", None)   # unknown sig kind → keep waiting
 
 
-def _subscribe_founder(card, *, board=None, db_path=None):
-    """On startup, subscribe the founder's notify chat (env OC_NOTIFY_PLATFORM / OC_NOTIFY_CHAT) so
-    the NATIVE notifier pings them when this card reaches a terminal state. Best-effort: skipped if
-    unconfigured; never blocks the bridge."""
-    plat, chat = os.environ.get("OC_NOTIFY_PLATFORM"), os.environ.get("OC_NOTIFY_CHAT")
-    if plat and chat:
-        try:
-            K.subscribe(card, plat, chat, board=board, db_path=db_path)
-        except Exception:  # noqa: BLE001 — notification is best-effort, must not crash the bridge
-            pass
-
-
 def run(card, run_id, *, board=None, db_path=None, interval=900):
     """Bridge main loop: tick → sleep → repeat until terminal. BLOCKS — this is the live process
     that keeps the native run open. interval=15min gives a 4x margin under the 1h heartbeat-stale
     window (detect_stale_running), so host suspend / DB-lock jitter can't starve a heartbeat.
-    Returns the terminal (action, detail)."""
-    _subscribe_founder(card, board=board, db_path=db_path)   # 派活建订阅 (handoff notification)
+    Returns the terminal (action, detail).
+
+    NOTE: completion notification is handled by Hermes's NATIVE auto-subscribe (gateway subscribes
+    the originating chat when the card is created) — the bridge does NOT subscribe. Agent-created
+    cards that need a sub should be subscribed at creation-time with the live chat (orchestrator's
+    job), not here with a static env chat."""
     while True:
         action, detail = tick(card, run_id, board=board, db_path=db_path)
         if action != "continue":
