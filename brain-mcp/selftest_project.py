@@ -88,15 +88,23 @@ async def main():
     check("slug_from_path: 无 remote/marker → 回退仓库根名(向后兼容)",
           P.slug_from_path(repo) == "my-proj", P.slug_from_path(repo))
 
-    # --- 项目=任意目录(不止 git):非 git 目录放 .oc-project 也认 ---
-    nogit = os.path.join(d, "plain-project")
-    os.makedirs(os.path.join(nogit, "a", "b"))
-    with open(os.path.join(nogit, ".oc-project"), "w", encoding="utf-8") as fh:
-        fh.write("Plain Project X\n")
-    check("slug_from_path: 非 git 目录的 .oc-project 也认(项目=任意目录)",
-          P.slug_from_path(nogit) == "plain-project-x", P.slug_from_path(nogit))
-    check("slug_from_path: 向上找 .oc-project(子目录继承父项目身份)",
-          P.slug_from_path(os.path.join(nogit, "a", "b")) == "plain-project-x")
+    # --- 项目 = 任意目录(Codex 式:你打开的目录本身就是项目,零配置)---
+    proj = os.path.join(d, "Plain Project")
+    os.makedirs(os.path.join(proj, "a", "b"))
+    check("非 git 目录本身即项目(= 目录名,零配置、无需 marker)",
+          P.slug_from_path(proj) == "plain-project", P.slug_from_path(proj))
+    # 不向上追溯:非 git 子目录 = 它自己的项目(= 子目录名),不去父级找
+    check("不向上追溯:非 git 子目录 = 自身名(opened dir is the project)",
+          P.slug_from_path(os.path.join(proj, "a", "b")) == "b",
+          P.slug_from_path(os.path.join(proj, "a", "b")))
+    # .oc-project 在该目录根 = 显式覆盖(想自定义 slug / 跨机对齐时)
+    with open(os.path.join(proj, ".oc-project"), "w", encoding="utf-8") as fh:
+        fh.write("Canonical X\n")
+    check("非 git 目录根的 .oc-project = 覆盖目录名",
+          P.slug_from_path(proj) == "canonical-x", P.slug_from_path(proj))
+    # marker 只在被打开的那个目录根生效,不会泄漏到它的子目录(无向上追溯)
+    check("marker 不向下泄漏:子目录仍是自身名(不继承父 marker)",
+          P.slug_from_path(os.path.join(proj, "a", "b")) == "b")
 
     # --- resolve priority ---
     r1 = await P.resolve(None, project="Foo Bar")

@@ -10,21 +10,19 @@ Resolution priority (per request):
   2. MCP roots/list (the dir CC was launched from) → git repo root → slug — auto, CC.
   3. no info → {"error": …}; NEVER silently fall back to a global board (that串项目).
 
-Path → slug uses the REPO IDENTITY, not the host path, so the SAME project resolves
-to the SAME board no matter which machine/path/clone-dir-name it lives in (Ubuntu
-`/home/.../one-creator`, a Mac `/Users/x/dev/one-creator`, a `git worktree`, or a
-clone renamed `oc2` all map to one board). Identity priority, inside a git repo:
-  a. `.oc-project` marker file at repo root (one non-comment line = canonical slug) —
-     explicit, offline, host- & clone-name-independent; the override of last resort.
+A DIRECTORY *is* a project (Codex-desktop style): the dir you open / launch CC in IS
+the project — no git required, no marker required, never walked up to a parent. The
+project root is the git repo root when inside a repo (so all of a repo's worktrees /
+clones are ONE project), otherwise the directory itself. At that project root, slug is:
+  a. `.oc-project` (one non-comment line) — explicit override; host-, clone-name- and
+     git-independent. Use it to pin a custom slug or align across machines.
   b. git `remote.origin.url` repo name — identity-derived; every clone/worktree of one
      repo shares it regardless of local dir name. THIS is what makes cross-machine work.
-  c. git repo-root basename — fallback for local-only repos with no remote/marker.
-Outside any git repo: the directory basename (a bare dir still becomes a project).
-
-Why not the old plain-basename: `git worktree`s each have their OWN toplevel basename,
-so basename alone did NOT actually unify worktrees (the docstring's old promise); and a
-clone renamed on another machine would silently fork into a second board. Identity fixes
-both — see brain-mcp/selftest_project.py and team/harness/cc/README.md (跨机寻址).
+  c. the directory's own basename — the zero-config default: any plain dir = a project
+     named after its folder.
+So a Mac `/Users/x/dev/one-creator` and Ubuntu `/home/.../one-creator` map to one board
+(via remote/marker), and a bare `~/notes` is simply project `notes`. We do NOT walk
+upward hunting for a marker — the opened directory is the project, full stop.
 
 roots/list is per-MCP-session, so one shared HTTP brain-mcp serving N parallel CC
 sessions scopes each to its own project automatically.
@@ -91,39 +89,21 @@ def _git_remote_slug(path):
     return None
 
 
-def _marker_upwards(path):
-    """Walk UP from path looking for `.oc-project` — works for ANY directory, git or not.
-    The marker is the cross-cutting truth source both OC (board naming) and hands
-    (this resolver) honor, so a project need NOT be a git repo (ADR 0004)."""
-    d = os.path.abspath(path if os.path.isdir(path) else os.path.dirname(path) or ".")
-    home = os.path.abspath(os.path.expanduser("~"))
-    prev = None
-    while d and d != prev:
-        slug = _marker_slug(d)
-        if slug:
-            return slug
-        if d in (home, "/"):          # don't climb above $HOME / root looking for a stray marker
-            break
-        prev, d = d, os.path.dirname(d)
-    return None
-
-
 def slug_from_path(path):
-    """A filesystem path → canonical project slug by IDENTITY, not host path. Priority:
-    .oc-project marker (any dir, walked upward) > git remote name > git repo basename >
-    plain dir basename. Same project → same slug on any machine/path/clone-name, and a
-    project can be ANY directory, not only a git repo (ADR 0004; 跨机对齐)."""
+    """A DIRECTORY is a project (Codex-desktop style): the dir you open/launch in IS the
+    project, identified by itself — no marker required, git not required, never walked up.
+    Resolution at the project root (= git repo root if inside a repo, else the dir itself):
+      .oc-project (explicit override) > git remote name (unifies clones/worktrees) > dir name.
+    Any plain dir is a project = its folder name; a git repo is one project across all its
+    worktrees/clones; .oc-project pins a custom / cross-machine slug (ADR 0004)."""
     if not path:
         return None
     p = os.path.abspath(os.path.expanduser(path))
-    marker = _marker_upwards(p)               # explicit truth, git or not — top priority
-    if marker:
-        return marker
     root = _git_root(p)
-    if root:
-        return _git_remote_slug(root) or normalize(os.path.basename(root.rstrip("/")))
-    base = p if os.path.isdir(p) else os.path.dirname(p)
-    return normalize(os.path.basename(base.rstrip("/")))
+    proj_root = root or (p if os.path.isdir(p) else os.path.dirname(p) or p)
+    return (_marker_slug(proj_root)
+            or (_git_remote_slug(root) if root else None)
+            or normalize(os.path.basename(proj_root.rstrip("/"))))
 
 
 def _uri_to_path(uri):

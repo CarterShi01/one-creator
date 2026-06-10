@@ -70,13 +70,13 @@ OC_TS_IP=100.80.85.62 bash team/harness/cc/bootstrap.sh  # tailnet 自检 → pu
 ### #1 项目身份寻址 + 两侧对齐(brain-mcp/project.py)
 **项目 = 一个核心维度**,且 OC 没有项目注册表:**项目身份 = 一个 slug 字符串 = kanban board 名 = webui 第二个下拉里的"项目"**(下拉列表来自 `kanban_boards()` → `kb.list_boards()`)。board 不预注册,首次写入自动 provision,**谁先写谁定名**。
 
-跨机命门:同一项目在两台机**绝对路径不同**(Ubuntu `/home/.../one-creator` vs Mac `/Users/x/dev/one-creator`),
-按路径寻址就**裂成两个 board**。解法 = 按**身份**解析 slug(**任意目录,不止 git**),优先级:
-1. **`.oc-project` marker**(目录里放一行 = 规范 slug,**从启动目录向上逐级找**)——显式、离线、与主机/clone 目录名/是否 git 都无关。**这是 override 之选,也是任意非-git 目录成为项目的唯一可靠 id。**
+**一个目录本身就是一个项目(Codex 桌面端式):你打开 / 启动 CC 的那个目录就是项目,不要求 git、不要求 marker、不向上追溯。**
+项目根 = 在 git 仓库内时取 **repo 根**(于是一个 repo 的所有 worktree/clone 是同一个项目),否则就是**目录自己**。在项目根上按身份解析 slug:
+1. **`.oc-project`**(项目根放一行 = 规范 slug)——显式覆盖,与主机/clone 目录名/是否 git 都无关;**自定义 slug 或跨机对齐时用**。
 2. **git `remote.origin.url` 仓库名**——身份派生;一个 repo 的**所有 clone/worktree 无论本地目录叫什么**都归一(跨机关键)。
-3. **git repo 根目录名 / 普通目录名**——无 remote/marker 的回退(向后兼容)。
+3. **目录自己的 basename**——**零配置默认**:任意普通目录 = 以它文件夹名命名的项目。
 
-→ 同一项目在任意机器/路径/改名 clone 都解析成**同一 board**;顺带修了老 basename 没真正统一 `git worktree`(各有自己 toplevel 名)的问题。验证:`brain-mcp/selftest_project.py`(19/19)。
+→ 跨机命门:同一项目在两台机**绝对路径不同**(`/home/.../one-creator` vs `/Users/x/dev/one-creator`)经 remote/marker 归一到**同一 board**;而一个裸目录 `~/notes` 直接就是项目 `notes`。**不向上找 marker——打开的目录就是项目,到此为止。** 验证:`brain-mcp/selftest_project.py`(21/21)。
 
 #### 两侧对齐(核心):脑侧 vs 手侧用同一个真相源
 项目身份在**两条代码路径**各解析一次,必须算出同一 slug 才不串:
