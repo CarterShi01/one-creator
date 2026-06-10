@@ -25,10 +25,11 @@ kanban: ""
 > 插入即发现并获取 super-team 能力"的背景下,我们决定**把 team 重构成"一次声明、处处派生"的三层**
 > (声明=OC team/ 真相源;发现=brain-mcp MCP 投影;物化=按 runtime 投影,物理表征永不手写),
 > 用**统一 capability 模型**(叶子=skill/tool,复合=role=能力+身份外壳,super-team=聚合)+ 每能力带
-> `targets`(装哪)与 `invoke`(skill 吸收 / tool 经 MCP 调 / agent 经 A2A 委派);并确立 **OC 双身份:
-> 积攒者(个人上下文+队形)+ 链接者(协议枢纽:MCP in/out + A2A 留位,把 CC 做不了的活外包给对的手)**。
-> 放弃"概念与物理散在多文件手写""为发现强造 A2A 或强砍 A2A";以达成不锁死、跨工具、可扩 7 类手,
-> 接受 A2A 接线缓建(仅声明留位)。
+> `targets`(装哪)与 `invoke`(skill 吸收 / tool 经 MCP 调 / agent 委派——**自有执行器走 MCP-pull、
+> 外部自治 agent 走 A2A**);并确立 **OC 双身份:积攒者(个人上下文+队形)+ 链接者(协议枢纽),把
+> 自有多脑(CC/Codex/…)经 MCP 挂成同级、OC 路由分发 → 成为以 OC 为中心的多脑系统**。放弃"概念与
+> 物理散在多文件手写""把自有 Codex 也当外部 A2A";以达成不锁死、跨工具、多脑、可扩 7 类手,接受
+> 外部 A2A 接线缓建(自有多脑 MCP 现在落地)。
 
 ## Context and Problem Statement
 
@@ -81,22 +82,23 @@ roles:     { dev: {identity: {soul, autonomy: autonomous, model, creds}, has: [w
 - **`targets`** = 哪些 runtime 能托管/用它 → projector 据此投影;"工具允许才暴露"= 按目标工具能托管什么投兼容子集(CC 拿 skills+插件+MCP;Codex 拿兼容子集不拿 CC 插件;瘦 MCP 客户端只拿 MCP 工具)。
 - **`invoke`** = 怎么被用 → 决定协议(见四)。
 
-### 四、发现+获取 = MCP 现在;A2A 为"链接者"留位
+### 四、发现+获取 + 多脑协调(自有=MCP 现在;外部=A2A 留位)
 
-| invoke | 怎么被用 | 协议 | 现在 |
+| invoke | 怎么被用 | 传输 | 现在 |
 |---|---|---|---|
 | `skill` | 执行器**吸收**(CC 拉 SKILL.md 自己做) | MCP 取 | ✅ 建 |
-| `tool` | **调用**端点 | MCP call | ✅ 建 |
-| `agent` | **委派**整任务给自带脑的 agent | **A2A** | 🅿️ 声明留位,接线缓建 |
+| `tool` | **调用**端点(tool-hand) | MCP call | ✅ 建 |
+| `agent` ·**自有执行器**(CC/Codex/…) | OC 路由任务 → 执行器按 assignee **拉**自己的活、做完回写 | **MCP-pull(共享 kanban 队列)** | ✅ **落地范围(本 ADR)** |
+| `agent` ·**外部自治 agent**(你不控、自带 A2A 端点) | OC **推**任务给它的 A2A 端点,异步回交付物 | **A2A** | 🅿️ 留位,缓接线 |
 
-- **发现+取用面 = MCP 唯一**(`team_manifest` MCP resource + 已有 `roster_query`/`governance_check`/`memory_*`)。不造手写 AgentCard 文件。
-- **A2A = 一等公民未来**:`invoke: agent` 的能力(Codex、视频/图/PPT/领域专业 agent)**从现在就声明出来**,OC 知道它们、能路由;真用 A2A 协议委派**以后接**(零改扶正)。
+- **关键区分**:Codex 是"连进来当 brain-mcp 的 MCP 客户端"(和 CC 对称、拿整个脑)→ **MCP,不是 A2A,且更强**。A2A 只给"你不控制、没法当 MCP 客户端的外部自治 agent"。
+- **发现+取用面 = MCP**(`team_manifest` MCP resource + 已有 `roster_query`/`governance_check`/`memory_*`/`kanban_*`)。不造手写 AgentCard 文件;外部 A2A AgentCard 是将来从①派生的对外投影。
 
-### 五、OC 双身份(定位升级,补 ADR 0005)
+### 五、OC 双身份 + 以 OC 为中心的多脑系统(定位升级,补 ADR 0005)
 
 - **积攒者**(ADR 0005):个人经验+队形的可插拔大脑。
-- **链接者(协议枢纽)**:CC 撞到做不了的活 → 经 **MCP** 向上委派给 OC → OC 在 ① LKEAP 上判断谁能做 → 向下:tool-hand 走 **MCP**、peer-agent 走 **A2A** → 收回 artifact 回交 CC。这把 super-team 7 类手接上(CC=造物象限,其余象限由链接者分发)。
-- **成本干净**:链接者是 on-demand pull(被委派触发),非 24/7 headless 舰队;路由到的手各自计费;OC 判断跑 ① 便宜 —— 与 ADR 0002 休眠的 ③ 舰队是两回事。
+- **链接者(协议枢纽)→ 多脑中心**:自有多脑(CC/Codex/…)**全是 brain-mcp 的 MCP 客户端、同级**。流程:CC 撞到该交给 Codex 的活 → 经 **MCP** `delegate(task)` 委派给 OC → OC 在 ① LKEAP 上 `route_task` 选执行器 → 落进**共享 kanban 队列**(assignee=codex)→ **Codex 按 assignee 拉**自己的活、做完 `kanban_complete` 回写 → CC 看到结果。**系统由此成为以 OC 为中心、CC/Codex 同级的多脑。** tool-hand 走 MCP;**只有不可控的外部自治 agent 才走 A2A**。
+- **成本干净**:链接者是 on-demand pull(被委派/被拉触发),非 24/7 headless 舰队;各执行器各自计费;OC 路由判断跑 ① 便宜 —— 与 ADR 0002 休眠的 ③ 舰队是两回事。
 
 ### 六、物理落点 + 和现有 team/ 对接
 
@@ -117,7 +119,7 @@ brain-mcp/           # 发现/获取面 + 链接者入口:roster_query/governanc
 | 决策 | 选中 | 放弃 |
 |---|---|---|
 | 1 实体模型 | **统一 capability(叶子/复合)+ targets/invoke** | role/skill/tool 各自为政、散多文件 |
-| 2 发现面 | **MCP 现在 + A2A 为链接者留位(声明,缓接线)** | 强造 A2A 基建 / 强砍 A2A(均错) |
+| 2 发现面+多脑 | **自有多脑 MCP 落地(CC/Codex 同级,共享 kanban 队列协调);A2A 仅给外部不可控 agent(留位)** | 把自有 Codex 也当外部 A2A / 强造 A2A 基建 / 强砍 A2A |
 | 3 真相源 | **team.yaml 升级**(带 has/targets/invoke) | 只在 roster 加字段的增量 |
 
 ## Consequences
@@ -130,7 +132,8 @@ brain-mcp/           # 发现/获取面 + 链接者入口:roster_query/governanc
   1. team.yaml 升级(roles+has+targets+invoke)+ 收拢 toolhands.yaml + skills/ 加 frontmatter targets。
   2. projector(`team/scripts/project.sh`):遍历 capability×target → CC/Codex/Hermes 物化 + 生成 MCP 清单。
   3. brain-mcp `team_manifest` 工具(②发现面投影);`invoke:agent` 能力先声明。
-  4. A2A:仅当出现"把某 role 当独立 peer agent 委派"的具体需求再接线(链接者的 delegate 路径)。
+  4. **多脑协调(MCP,IN SCOPE)**:① 执行器身份(CC/Codex 各自 assignee)② `route_task` 扩成"选执行器(CC/Codex)" ③ `my_work`/assignee-scoped 拉取入口 ④ `delegate` 委派入口(CC→OC)。Codex 当 brain-mcp 的 MCP 客户端,和 CC 对称。
+  5. **A2A(外部不可控 agent,reserved)**:仅当接入你不控制、自带 A2A 端点的外部自治 agent 时再接 A2A client/server + 从①派生 AgentCard 投影。
 
 ## Links
 
