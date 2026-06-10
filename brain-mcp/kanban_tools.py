@@ -211,6 +211,34 @@ def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=Non
     return {"ok": True, "event_id": eid, "kind": kind, "run_id": run_id}
 
 
+def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
+    """A compact per-turn refresh of the board for HERMES to re-hydrate from (ADR 0009:
+    Hermes 每轮从 board 刷新,不信对话记忆里的旧看板)。Returns the live state (running/ready/
+    blocked) + recent events since cursor (completed/discovery/blocked/fail/gate) + a ready-to-
+    inject `text`. Pull-loop content; zero hermes change (Hermes calls this in conversation)."""
+    running = list_cards(status="running", board=board, db_path=db_path, limit=limit)["cards"]
+    ready = list_cards(status="ready", board=board, db_path=db_path, limit=limit)["cards"]
+    blocked = list_cards(status="blocked", board=board, db_path=db_path, limit=limit)["cards"]
+    evs = events_since(since_event_id, board=board, db_path=db_path, limit=200,
+                       kinds={"completed", "discovery", "blocked", "fail", "gate"})
+    cursor = max([e["id"] for e in evs], default=since_event_id)
+
+    def _line(c):
+        return f"  · {c['id']} [{c['assignee'] or '-'}] {c['title']}"
+    parts = [f"看板快照({_label(board, db_path)}):"]
+    parts.append(f"在飞 running({len(running)}):\n" + ("\n".join(_line(c) for c in running) or "  (无)"))
+    parts.append(f"就绪 ready({len(ready)}):\n" + ("\n".join(_line(c) for c in ready) or "  (无)"))
+    if blocked:
+        parts.append(f"⚠ 等审批 blocked({len(blocked)}):\n" + "\n".join(_line(c) for c in blocked))
+    if evs:
+        parts.append("自上次的变化:\n" + "\n".join(
+            f"  · {e['kind']} ← {e['card']}" + (f" ({(e['payload'] or {}).get('need','')})"
+                                                if e['kind'] == 'discovery' else "") for e in evs))
+    return {"board": _label(board, db_path), "running": running, "ready": ready,
+            "blocked": blocked, "recent_events": evs, "cursor": cursor,
+            "text": "\n".join(parts)}
+
+
 def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):
     """Board-wide OUTBOX read: 事件 id > since_id,oldest-first。外环 reconcile 的消费游标。"""
     with _open(board, db_path) as conn:
