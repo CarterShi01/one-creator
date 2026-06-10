@@ -213,6 +213,59 @@ def _default_decompose(triage_id):
     return kd.decompose_task(triage_id)
 
 
+def _normalize_subtasks(subtasks):
+    """CC-provided plan → kb.decompose_triage_task children shape.
+    Each item: {title, body?, assignee?, depends_on?(0-based indices into this list)}."""
+    n = len(subtasks or [])
+    children = []
+    for i, st in enumerate(subtasks or []):
+        if not isinstance(st, dict):
+            continue
+        title = str(st.get("title", "")).strip()
+        if not title:
+            continue
+        deps = st.get("depends_on", st.get("parents")) or []
+        parents = [p for p in deps if isinstance(p, int) and 0 <= p < n and p != i]
+        children.append({"title": title[:200],
+                         "body": str(st.get("body", "") or "").strip(),
+                         "assignee": st.get("assignee"),
+                         "parents": parents})
+    return children
+
+
+def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
+               cfg=None, db_path=None, allow_live_dispatcher=False):
+    """在场入口(ADR 0006):CC(Opus,走 Max ②)已自己把目标拆好 → 结构化落卡(**不调①**)。
+
+    Same safety envelope as prepare_goal (dispatcher guard + sticky HITL gate + scope +
+    prepare-only/no-execute) — only the ① decompose step is replaced by CC's own plan.
+    `subtasks`: list of {title, body?, assignee?, depends_on?(0-based indices)}.
+    This is the entrance that lets the strong model plan while you're in the loop; the
+    cheap-① entrance is prepare_goal (for when you're away). Both converge here.
+    """
+    children = _normalize_subtasks(subtasks)
+    if not children:
+        return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
+    kb = _kb()
+
+    def _structural(triage_id):  # no LLM — just stage CC's plan into the real graph
+        with kb.connect_closing(_p(kb, db_path), board=board) as conn:
+            ids = kb.decompose_triage_task(
+                conn, triage_id,
+                root_assignee=root_assignee or children[0].get("assignee") or "cto",
+                children=children, auto_promote=True)
+
+        class _O:
+            ok = ids is not None
+            reason = "structural (CC-provided plan, no ①)"
+            fanout = True
+            child_ids = ids or []
+        return _O()
+
+    return prepare_goal(goal or children[0]["title"], board=board, decompose_fn=_structural,
+                        cfg=cfg, db_path=db_path, allow_live_dispatcher=allow_live_dispatcher)
+
+
 def _outcome_summary(outcome):
     if outcome is None:
         return None

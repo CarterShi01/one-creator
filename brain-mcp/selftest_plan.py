@@ -143,6 +143,17 @@ def main():
 
     check("空目标→error", "error" in P.prepare_goal("", cfg=DISPATCHER_OFF, db_path=db))
 
+    # --- stage_plan (在场入口): CC-provided plan staged + gated, NO ① call ---
+    sp = P.stage_plan([
+        {"title": "实现 X 的纯函数", "body": "全文搜索纯函数+单测", "assignee": "dev", "depends_on": []},
+        {"title": "上线部署到生产并重启服务", "body": "deploy prod", "assignee": "dev", "depends_on": [0]},
+    ], goal="加全文搜索并上线", cfg=DISPATCHER_OFF, db_path=db)
+    check("stage_plan 走流程(不绕①)", not sp.get("refused") and "triage_id" in sp, str(sp)[:40])
+    check("stage_plan 撞门卡被门控", (sp["counts"]["gated"] + sp["counts"]["pending_gated"]) == 1, str(sp["counts"]))
+    check("stage_plan dispatcher-on 也拒绝",
+          P.stage_plan([{"title": "x"}], cfg=DISPATCHER_ON, db_path=db).get("refused") is True)
+    check("stage_plan 空 subtasks→error", "error" in P.stage_plan([], cfg=DISPATCHER_OFF, db_path=db))
+
     import shutil
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)

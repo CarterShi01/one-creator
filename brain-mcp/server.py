@@ -31,6 +31,7 @@ import memory_tools as M  # noqa: E402
 import team_tools as TEAM  # noqa: E402
 import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
+import plan_tools as PLAN  # noqa: E402  (#1 leverage loop: prepare-only staging)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
 
@@ -178,6 +179,38 @@ def governance_check(action: str) -> dict:
     Rule-based safety net (complements your judgment, not replaces it). If blocked=true,
     you MUST kanban_block the card and ask the founder — never auto-execute (ADR 0002)."""
     return TEAM.governance_check(action)
+
+
+# ── #1 杠杆环 · prepare-only 落卡(ADR 0006)— 两入口、一函数,PROJECT-SCOPED ────────
+# 把目标铺成被审过的看板卡(不执行)。在场入口=plan_stage(你用 CC/Opus 现场拆好→落卡,不绕①);
+# 离场入口=plan_prepare_goal(让便宜①无人值守预备菜)。都带安全外壳:dispatcher 硬门(自动驾驶开着会
+# 拒绝)+ 撞 7 硬门的卡 sticky-block + 只动本 project 的卡 + 永不 spawn。执行回流靠 kanban_* 边做边写。
+
+@mcp.tool()
+async def plan_stage(subtasks: list[dict], goal: str | None = None,
+                     project: str | None = None, board: str | None = None,
+                     ctx: Context | None = None) -> dict:
+    """在场入口:你已用 CC(Opus,走 Max)把目标拆好,把 subtasks 落成本 project 的看板卡(**不绕①**)。
+    Each subtask: {title, body?, assignee?, depends_on?(0-based indices)}. Prepare-only:永不执行;
+    撞 7 硬门的卡自动 sticky-block 等你 YES。撞 dispatcher 自动驾驶会拒绝(见返回的 decision)。"""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], "via": sc["via"],
+            **PLAN.stage_plan(subtasks, goal=goal, board=sc["board"])}
+
+
+@mcp.tool()
+async def plan_prepare_goal(goal: str, context: str | None = None,
+                            project: str | None = None, board: str | None = None,
+                            ctx: Context | None = None) -> dict:
+    """离场入口:让便宜的①把目标拆成本 project 的看板卡(无人值守预备菜)。在场请改用 plan_stage(走你
+    的 Opus,质量更高)。Prepare-only + dispatcher 硬门(自动驾驶开着会拒绝并交出决策)。"""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], "via": sc["via"],
+            **PLAN.prepare_goal(goal, context=context, board=sc["board"])}
 
 
 # ── notebook tools — OC's knowledge base (notebook/), Zone 0 — 多源吸收的召回面 ──
