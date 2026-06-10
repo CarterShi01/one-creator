@@ -121,7 +121,9 @@ async def kanban_complete(task_id: str, result: str, summary: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.complete(task_id, result, summary=summary, board=sc["board"])
+    res = K.complete(task_id, result, summary=summary, board=sc["board"])
+    res["reconciled"] = RECON.pulse(board=sc["board"])  # 发条 A:完成后顺手外环兜底(消费/promote)
+    return res
 
 
 @mcp.tool()
@@ -305,9 +307,12 @@ async def report(card: str, kind: str, need: str | None = None, crosses: str | N
     if body:
         payload["body"] = body
     idem = f"{card}:discovery:{(need or '')[:80]}" if kind == "discovery" else None
-    return K.emit_event(card, kind, payload=payload, by=by, crosses=crosses,
-                        suggest_role=suggest_role, target_project=target_project,
-                        idempotency_key=idem, board=sc["board"])
+    res = K.emit_event(card, kind, payload=payload, by=by, crosses=crosses,
+                       suggest_role=suggest_role, target_project=target_project,
+                       idempotency_key=idem, board=sc["board"])
+    if res.get("ok"):  # 发条 A:报完 outbox 顺手外环消费(discovery 即时落卡,零延迟)
+        res["reconciled"] = RECON.pulse(board=sc["board"])
+    return res
 
 
 @mcp.tool()

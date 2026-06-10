@@ -116,6 +116,16 @@ def reconcile(*, board=None, since_event_id=0, cfg=None, db_path=None,
                     "route_decision 写回(借脑不交环)。surfaced 撞 gate/blocked/fail,看一眼。"}
 
 
+def pulse(*, board=None, db_path=None, cfg=None):
+    """发条 piggyback(ADR 0008 选项 A):写完 outbox 顺手跑一遍外环,返回精简摘要供工具响应内联。
+    活跃态即时消费 discovery + 兜底重导;幂等,可频繁调。idle 态由 reconcile_tick.py(cron)覆盖。"""
+    r = reconcile(board=board, db_path=db_path, cfg=cfg)
+    return {"promoted": r["promoted"], "reclaimed": r["reclaimed"],
+            "staged": len(r["staged"]), "needs_routing": len(r["needs_routing"]),
+            "surfaced": len(r["surfaced"]), "cursor": r["cursor"],
+            "details": {"staged": r["staged"], "needs_routing": r["needs_routing"]}}
+
+
 def route_decision(*, title, role, body=None, idem_key=None, board=None, db_path=None,
                    cfg=None, allow_live_dispatcher=False):
     """Opus-oracle 写回(ADR 0008):reconcile 的 needs_routing 由交互式 Opus(CC)定了 role,
