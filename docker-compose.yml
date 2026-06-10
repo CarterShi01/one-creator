@@ -291,21 +291,24 @@ services:
 
   # ── brain-mcp:one-creator 第一方 MCP 服务层(大脑 → MCP,供漫游 CC 消费)──────────
   # ADR 0002 Direction B:CC 是中心、Hermes 当 MCP 大脑。漫游 CC(Mac / 远程 Ubuntu)够不到
-  # 本机文件 → brain-mcp 服务化。复用 hermes-agent:cc 镜像(含 python+fastmcp+hermes_cli);
-  # 不覆盖 entrypoint —— main-wrapper.sh 见到首参是可执行 `python` 会:活 venv → s6-setuidgid
-  # hermes(按 HERMES_UID/GID 对齐宿主)→ exec,故看板写回仍宿主可编辑。
+  # 本机文件 → brain-mcp 服务化。复用 hermes-agent:cc 镜像(含 venv+fastmcp+hermes_cli),但
+  # ★覆盖 entrypoint 直跑 venv python ——绕过 s6:否则镜像的 s6 启动器会拉起整套大脑 gateway 监督
+  # 树,其每 profile 日志服务会与正在跑的 hermes-agent 争同一个 logs/gateways/<p>/lock(共享
+  # hermes-home)→ "Resource busy" 崩。以 user=宿主 UID 跑,看板写回仍宿主可编辑。
   # 看板/记忆经挂载本地读写;think 工具在内网经 cli-proxy-api(①LKEAP)推理。
   # ★ 只发布在 Ubuntu 的 Tailscale IP(零公网面);tailnet 成员即鉴权、无 token;绝不上公网域名。
   # 远程注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8930/mcp
   brain-mcp:
     image: one-creator/hermes-agent:cc
     container_name: oc-brain-mcp
-    command: ["python", "/one-creator/brain-mcp/server.py"]
+    entrypoint: ["/opt/hermes/.venv/bin/python"]   # ★ 绕过 s6 服务树,只跑这一个进程
+    command: ["/one-creator/brain-mcp/server.py"]
+    user: "${UID:-1000}:${GID:-1000}"              # 以宿主 UID 跑 → 看板写回宿主可编辑
     environment:
+      - PYTHONUNBUFFERED=1
+      - OC_HERMES_SRC=/opt/hermes                  # hermes_cli 导入源(绕过 s6 后无 PYTHONPATH 设置)
       - HERMES_HOME=/home/hermes/.hermes
       - HERMES_KANBAN_HOME=/home/hermes/.hermes   # 读与 dispatcher/webui 同一个看板
-      - HERMES_UID=${UID:-1000}
-      - HERMES_GID=${GID:-1000}
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0          # 容器内绑 0.0.0.0;tailnet 限制靠下面 ports 只发布在 TS IP
       - OC_MCP_PORT=8930
