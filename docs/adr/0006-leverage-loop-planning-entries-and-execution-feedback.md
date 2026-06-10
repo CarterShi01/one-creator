@@ -1,7 +1,7 @@
 ---
 id: "0006"
 title: "杠杆环:plan 双入口(在场=CC/Max,离场=可插拔①/Opus-API)+ 主厨边做边写的看板回流"
-status: accepted
+status: superseded
 date: 2026-06-10
 deciders: [founder, architect]
 consulted: [dev]
@@ -13,7 +13,7 @@ model: claude-opus-4-8
 session: "2026-06-10 杠杆环讨论(plan 双入口 + 执行回流)"
 trigger: "完成 #1 杠杆环后讨论:plan 该用哪个引擎拆卡 + 关自动驾驶后执行状态如何回流看板"
 supersedes: null
-superseded_by: null
+superseded_by: "0009"   # plan 双入口(brain-mcp 编排面 plan_stage/prepare_goal/delegate/think_*)已删:编排归 Hermes(ADR 0009),手面收窄按 ADR 0011 重建;执行回流(outbox/report)re-home 到 ADR 0008/0010
 depends_on: ["0002", "0004"]
 related_to: ["0005"]
 kanban: ""
