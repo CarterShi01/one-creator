@@ -84,8 +84,10 @@ ADR 0009 用"手=report-only、Hermes 单写者"在**角色层**补回了大部�
 - `my_work` 自治 pull(ADR 0008/0009)保留 —— 它是只读;`claim` 是降权动作,锁死作用域到该卡。
 
 ### 三、capability 收窄(#1)= 辅助,不承重(诚实)
+> ⚠️ **本节 §#1 已被 ADR 0013 部分纠正**:下述"核心工具收不掉"只对 CC **主会话/CLAUDE_CONFIG_DIR profile** 成立;
+> 对 CC **subagent**,`tools:` 白名单**含内置工具**(Bash/Edit 也能收),故 **#1 在 subagent 上可硬 enforce**(只读角色可锁死)。见 ADR 0013。
 - 启手用 role-profile config(`CLAUDE_CONFIG_DIR`,ADR 0007 projector 物化的那套)只加载该 role 的 skill/MCP。
-- **诚实边界**:核心工具(Bash/Edit)收不掉 → least-privilege 不是吞并的保证(研究实证)。故 #1 仅"给对工具、少诱惑",**承重永远在 视野 + 不写结构 + 一卡租约**。
+- **诚实边界(主会话)**:核心工具(Bash/Edit)收不掉 → least-privilege 不是吞并的保证(研究实证)。故主会话的 #1 仅"给对工具、少诱惑",**承重在 视野 + 不写结构 + 一卡租约**。(subagent 不受此限,见 ADR 0013。)
 
 ### 四、问题②(语义重叠)= 无机制根治,只能围堵 + 事后
 - **锁资源不锁任务**:卡声明它要碰的资源(文件/模块/分支);**OC 编排时不让两张碰同一资源的非依赖卡同时 ready**(连依赖或串行)。把语义重叠降级成"编排时避开"。
