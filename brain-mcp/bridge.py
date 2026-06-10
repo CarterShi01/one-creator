@@ -38,6 +38,12 @@ if _SRC and _SRC not in sys.path:
 DONE, BLOCKED, FAILED = "done", "blocked", "failed"
 BRIDGE_SKILL = K.BRIDGE_SKILL   # cards carrying this skill spawn a bridge, not an LLM worker
 
+# Max-wait backstop: a human-driven external hand never "crashes" — it finishes, or is abandoned by
+# decision — so the bridge heartbeats the run open indefinitely while it waits. To stop a FORGOTTEN
+# card from sitting 'running' forever (the remote hand went silent and never signalled done/cancel),
+# after this long the bridge BLOCKS the card for founder review. Env-overridable; default 7 days.
+BRIDGE_MAX_WAIT_SECONDS = int(os.environ.get("OC_BRIDGE_MAX_WAIT_SECONDS", str(7 * 24 * 3600)))
+
 
 def _kb():
     from hermes_cli import kanban_db as kb
@@ -84,21 +90,32 @@ def tick(card, run_id, *, board=None, db_path=None):
     return ("continue", None)   # unknown sig kind → keep waiting
 
 
-def run(card, run_id, *, board=None, db_path=None, interval=900):
+def run(card, run_id, *, board=None, db_path=None, interval=900,
+        max_wait_seconds=None, _clock=time.time, _sleep=time.sleep):
     """Bridge main loop: tick → sleep → repeat until terminal. BLOCKS — this is the live process
     that keeps the native run open. interval=15min gives a 4x margin under the 1h heartbeat-stale
     window (detect_stale_running), so host suspend / DB-lock jitter can't starve a heartbeat.
-    Returns the terminal (action, detail).
 
-    NOTE: completion notification is handled by Hermes's NATIVE auto-subscribe (gateway subscribes
-    the originating chat when the card is created) — the bridge does NOT subscribe. Agent-created
-    cards that need a sub should be subscribed at creation-time with the live chat (orchestrator's
-    job), not here with a static env chat."""
+    After ``max_wait_seconds`` (default BRIDGE_MAX_WAIT_SECONDS = 7d) of waiting with no terminal
+    signal, the bridge BLOCKS the card for founder review — the backstop against a REMOTE hand that
+    went silent without signalling done/cancel (a human task isn't crash-detected, so the run can't
+    otherwise be reclaimed). Returns the terminal (action, detail).
+
+    NOTE: completion notification is Hermes's NATIVE auto-subscribe (the gateway subscribes the
+    originating chat at card creation) — the bridge does NOT subscribe."""
+    if max_wait_seconds is None:
+        max_wait_seconds = BRIDGE_MAX_WAIT_SECONDS
+    start = _clock()
     while True:
         action, detail = tick(card, run_id, board=board, db_path=db_path)
         if action != "continue":
             return (action, detail)
-        time.sleep(interval)
+        if max_wait_seconds and (_clock() - start) >= max_wait_seconds:
+            days = max(1, int(max_wait_seconds // 86400))
+            ok = K.block(card, f"external hand silent ~{days}d — bridge max-wait backstop; review",
+                         expected_run_id=run_id, board=board, db_path=db_path).get("ok")
+            return ("blocked", "max-wait backstop") if ok else ("cancelled", "run superseded at max-wait")
+        _sleep(interval)
 
 
 # ── dispatcher integration (spawn_fn injection) ──────────────────────────────────────────
