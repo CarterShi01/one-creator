@@ -142,6 +142,22 @@ def main():
     check("hand=none(cto)的 running 卡不在 awaiting_hand",
           cp not in [x["id"] for x in K.awaiting_hand(db_path=db)["awaiting"]])
 
+    # ---- 12) max-wait 兜底:等超 N 天无信号 → 自动 block 交回 review(假时钟,不真睡)----
+    c9, r9 = _running_card(db, title="被遗忘的外包")
+    clk = iter([1000.0, 1000.0 + 10 ** 9])   # start,然后一跳远超 max_wait
+    action, detail = bridge.run(c9, r9, db_path=db, interval=0, max_wait_seconds=7 * 86400,
+                                _clock=lambda: next(clk), _sleep=lambda *_: None)
+    check("max-wait 超时 → ('blocked') + 卡 blocked", action == "blocked" and _status(db, c9) == "blocked",
+          f"{action}/{detail}")
+    # 未超时 + 有 done 信号 → 正常完成(兜底不误伤)
+    c10, r10 = _running_card(db, title="正常完成的外包")
+    K.signal(c10, r10, "done", result="PR #99", db_path=db)
+    clk2 = iter([1000.0, 1000.5])            # 几乎没过时间
+    action2, _ = bridge.run(c10, r10, db_path=db, interval=0, max_wait_seconds=7 * 86400,
+                            _clock=lambda: next(clk2), _sleep=lambda *_: None)
+    check("未超时 + done 信号 → ('completed')(兜底不误伤)",
+          action2 == "completed" and _status(db, c10) == "done", action2)
+
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
