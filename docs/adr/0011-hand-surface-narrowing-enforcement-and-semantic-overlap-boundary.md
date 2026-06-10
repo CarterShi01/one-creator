@@ -1,6 +1,6 @@
 ---
 id: "0011"
-title: "手面收窄的 enforce 层:report-only 手的 persona-gated 薄 MCP + card-scoped claim;及语义重叠不可机制根治的边界"
+title: "在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界"
 status: accepted
 date: 2026-06-11
 deciders: [founder, architect]
@@ -19,18 +19,22 @@ related_to: ["0002", "0006", "0008"]
 kanban: ""
 ---
 
-# 0011. 手面收窄的 enforce 层 + 语义重叠不可机制根治的边界
+# 0011. 在 CC/外部手上重建 Hermes 的三道执行收窄(把 0009 薄手从政策落成机制)
 
-> **Y-statement**:在"ADR 0009 已定『手=report-only 异步 subagent、薄 MCP、Hermes 单写者』,但现状
-> brain-mcp 仍把全部工具(整板 `kanban_list`、全量 `roster_query`、`think_decompose`、`plan_stage`/建卡)
-> 发给每个连接、无 persona 闸 —— 『薄』是政策不是机制"的背景下,面对"一个通用手会不会拿一张卡、凭自身
-> 能力把别的卡的活也吞掉(问题①),以及并行手会不会做重叠/冲突的活(问题②)"的担忧,我们(经 110-agent
-> deep-research 对抗式核验后)决定:**(A) 把 0009 的『薄手面』从政策落成机制 —— brain-mcp 按 persona
-> 发不同工具面:hand 面(失明+不写结构+card-scoped claim)vs 单写者面(Hermes 原生 / orchestrator);
-> (B) 钉死研究定论:语义级重叠『无银弹』,问题① 不可在手边界机制阻止(capability/最小权限被实证驳回),
-> 只能靠『单写者 + report-only + 后置态判完成』让其无害;问题② 靠『锁资源(非锁任务)+ 租约 + 幂等』
-> 兜八九成,5–10% 语义残留只能事后 reconcile/review 抓**。放弃"靠收紧工具能力机制性防止吞并""把 git
-> worktree 当并行隔离";以达成 0009『薄手』可强制、且对剩余风险诚实,接受"语义重叠不可消、能力收窄不彻底"。
+> **Y-statement**:在"深挖后发现 —— Hermes 原生之所以没有『一个手凭自身能力吞掉本不属于它的多张卡』这个病,
+> 是因为 dispatcher 在 **spawn worker 时做了三道结构收窄**:① **窄能力**(worker 用卡的 profile 起,只加载
+> 该 role 的 skill/tool)② **一卡一进程、即生即弃**(只喂一个 task id)③ **失明**(board 钉死,看不到别的卡);
+> 而**通用 CC 手把这三道全打破**(常驻 + 能自加载任意 skill + 经 brain-mcp 看到整板/全 roster/还能建卡)"的
+> 背景下,面对"手会不会吞并多卡(①)、并行手会不会语义重叠(②)"的担忧,我们(经 110-agent deep-research
+> 对抗式核验)决定:**核心 = 在 brain-mcp 的手面上『把 Hermes 这三道收窄重建出来』,从而把 ADR 0009 的
+> 『手=report-only 薄 MCP』从政策落成机制** —— **hand 面**(失明:`my_card` 只回本卡+父卡 / 不写结构 /
+> card-scoped claim 一卡一作用域)对 **单写者面**(Hermes 原生 / orchestrator 独占:整板视野 + 建卡 + 路由);
+> 能力收窄(profile config)当辅助、不承重。并钉死研究定论:**问题① 不可在手边界机制阻止**(capability/
+> 最小权限被实证驳回),只能靠『单写者 + report-only + 后置态判完成』让其**无害**;**问题② 无银弹**,靠
+> 『锁资源(非锁任务)+ 租约 + 幂等』兜八九成、5–10% 语义残留只能事后 reconcile/review 抓。放弃"靠收紧
+> 能力机制性防吞并""把 git worktree 当并行隔离";接受"语义重叠不可消、能力收窄不彻底"。
+>
+> **一句话:学 Hermes 的做法,在 CC/外部手上把它那三道执行收窄重建出来。**
 
 ## Context and Problem Statement
 
