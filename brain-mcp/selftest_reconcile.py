@@ -108,7 +108,15 @@ def main():
     check("gate 事件 → surfaced(交回人)", any(s["kind"] == "gate" for s in r4["surfaced"]),
           str(r4["surfaced"])[:60])
 
-    # ---- 8) ZERO spawn: nothing self-transitioned to 'running' across all reconciles ----
+    # ---- 8) 发条 A · pulse:report 后顺手 pulse → discovery 即时落卡(零延迟) ----
+    K.emit_event(base, "discovery", payload={"need": "要写文档"},
+                 crosses="role", suggest_role="writer", idempotency_key="k4", db_path=db)
+    pz = RECON.pulse(db_path=db, cfg=CFG)
+    check("pulse(发条)即时消费 discovery → staged≥1", pz["staged"] >= 1, str(pz)[:80])
+    check("pulse 返回精简摘要(promoted/staged/cursor)",
+          all(k in pz for k in ("promoted", "reclaimed", "staged", "cursor")))
+
+    # ---- 9) ZERO spawn: nothing self-transitioned to 'running' across all reconciles ----
     with K._open(None, db) as conn:
         running = kb.list_tasks(conn, status="running", limit=200)
     check("零 spawn:全程没有卡被自动起成 running", running == [], f"{len(running)} running")
