@@ -183,35 +183,10 @@ services:
     networks:
       - hermes-net
 
-  # ── 订阅 OAuth → Haiku 走 Max 车道(薄 glue;复用官方 python 镜像,免 build)──────────
-  # ⚠️ 已"挂起"(profiles: shim):代码/脚本/docs 全保留备用,但默认 `docker compose up -d`
-  #   不会启动它,确保不被用。用订阅 OAuth token 当自动化后端违反 Anthropic 条款、曾导致封号
-  #   (见大脑记忆 oauth-haiku-shim-caused-account-ban)。如确需再用:先重建 .shim.env
-  #   (cp .shim.env.example .shim.env 填 token),再 `docker compose --profile shim up -d oauth-haiku-shim`。
-  oauth-haiku-shim:
-    profiles: ["shim"]              # 默认不启;仅 --profile shim 时才起
-    # 官方预构建镜像,钉 digest(免 build)。shim 是纯 stdlib,bind-mount 进去即可。
-    image: python:3.12-slim@sha256:090ba77e2958f6af52a5341f788b50b032dd4ca28377d2893dcf1ecbdfdfe203
-    container_name: oc-oauth-haiku-shim
-    command: ["python3", "/app/oauth-haiku-shim.py"]
-    environment:
-      # 容器内必须绑 0.0.0.0(别的容器 / 发布端口才够得到);裸进程默认仍 127.0.0.1。
-      - BIND=0.0.0.0
-      # 关 Python stdout 缓冲,docker compose logs 才能实时看到 shim 输出。
-      - PYTHONUNBUFFERED=1
-    env_file:
-      # CLAUDE_CODE_OAUTH_TOKEN / PORT / FORCE_MODEL —— 真实 token 在此(gitignore)。
-      # required:false —— 之前 .shim.env 被误删,缺它时不报错(用前先从 .example 重建)。
-      - path: ./external/router/oauth-haiku-shim/.shim.env
-        required: false
-    volumes:
-      - ./external/router/oauth-haiku-shim/oauth-haiku-shim.py:/app/oauth-haiku-shim.py:ro
-    ports:
-      # 宿主调试用(localhost only);大脑在内网用 http://oauth-haiku-shim:8788
-      - "127.0.0.1:8788:8788"
-    restart: unless-stopped
-    networks:
-      - hermes-net
+  # ── [已退役] oauth-haiku-shim ─────────────────────────────────────────────────
+  # 订阅 OAuth token 当自动化后端 → 违反 Anthropic 条款、曾导致封号。服务块/代码/启动脚本
+  # 已全部删除,只留事后复盘:external/router/oauth-haiku-shim/README.md。勿复活。
+  # (大脑记忆:oauth-haiku-shim-caused-account-ban。程序化用量现走官方 6-15 信用池或非 Anthropic 后端。)
 
   # ── notebook 编辑器 (SilverBullet:single-source web,纯 md 落盘) ──────────────
   # Phase 1:人用的「看板/编辑器」窗口,直接指向现有 notebook(= /space)。
