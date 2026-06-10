@@ -137,6 +137,20 @@ async def kanban_check(task_id: str, run_id: int, project: str | None = None,
 
 
 @mcp.tool()
+async def signal(task_id: str, run_id: int, sig: str, result: str | None = None,
+                 reason: str | None = None, project: str | None = None,
+                 board: str | None = None, ctx: Context | None = None) -> dict:
+    """As an external hand, SIGNAL the bridge worker that you finished THIS run (ADR bridge):
+    sig='done'(+result) / 'blocked'(+reason) / 'failed'(+reason). The bridge (which owns the card's
+    native run) then does the native completion — **you don't write card status yourself**. Pass
+    run_id from kanban_claim; poll kanban_check(run_id) meanwhile to know if you were cancelled."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.signal(task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
+
+
+@mcp.tool()
 async def kanban_comment(task_id: str, body: str, project: str | None = None,
                          board: str | None = None, author: str = "claude-code",
                          ctx: Context | None = None) -> dict:
