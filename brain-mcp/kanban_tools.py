@@ -94,12 +94,15 @@ def get(task_id, board=None, db_path=None):
 
 
 def claim(task_id, board=None, claimer="claude-code", db_path=None):
-    """Atomically take a ready card (ready->running) so CC owns it."""
+    """Atomically take a ready card (ready->running) so CC owns it. Returns **run_id** —
+    carry it as expected_run_id in complete/report and poll it via check_run, so a
+    superseded (archived/reclaimed/re-planned) run's completion bounces off Hermes's
+    run-id guard (ADR 0010 一致性接缝)。"""
     with _open(board, db_path) as conn:
         t = kb.claim_task(conn, task_id, claimer=claimer)
         if not t:
             return {"ok": False, "reason": "not ready or already claimed"}
-        return {"ok": True, "status": t.status}
+        return {"ok": True, "status": t.status, "run_id": getattr(t, "current_run_id", None)}
 
 
 def comment(task_id, body, board=None, author="claude-code", db_path=None):
@@ -109,11 +112,43 @@ def comment(task_id, body, board=None, author="claude-code", db_path=None):
         return {"ok": True, "comment_id": cid}
 
 
-def complete(task_id, result, summary=None, board=None, db_path=None):
-    """Finish a card (->done) and record the result."""
+def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None):
+    """Finish a card (->done). Pass expected_run_id (from claim) so a superseded run's
+    completion is ATOMICALLY REJECTED by Hermes's run-id guard (complete_task WHERE
+    current_run_id=? ) — a cancelled/re-planned hand's late completion writes nothing."""
     with _open(board, db_path) as conn:
-        ok = kb.complete_task(conn, task_id, result=result, summary=summary)
+        ok = kb.complete_task(conn, task_id, result=result, summary=summary,
+                              expected_run_id=expected_run_id)
+        if not ok and expected_run_id is not None:
+            return {"ok": False, "stale": True,
+                    "reason": "run superseded — 卡已被撤销/改/reclaim,完成被 run-id 守卫拒绝(无过期写入)"}
         return {"ok": bool(ok)}
+
+
+def cancel(task_id, board=None, db_path=None):
+    """Supersede/cancel a card (-> archived):关闭其 run(current_run_id→NULL),于是任何在飞外部手
+    的晚到完成都会撞 run-id 守卫弹回,并 recompute 解阻依赖。这是外部手 cancel 通道的【板侧】半边;
+    【手侧】半边是 check_run(手轮询自停)。注:archive 不杀远程进程,只让其结果作废。"""
+    with _open(board, db_path) as conn:
+        ok = kb.archive_task(conn, task_id)
+    return {"ok": bool(ok),
+            "note": ("已 supersede(archived);run 关闭,过期完成将被拒。外部手靠 check_run 自停。"
+                     if ok else "卡不存在或已 archived")}
+
+
+def check_run(task_id, run_id, board=None, db_path=None):
+    """外部手的 cooperative-cancel 信号(run-scoped)。手在内环 checkpoint 轮询本接口;alive=False
+    ⇒ 它的 run 已被 supersede(archived/reclaim/re-plan)⇒ **停手**(它的完成反正会被弹)。这是远程
+    手的拉式 cancel 通道(Hermes 原生只 SIGKILL host-local worker,够不到远程手)。"""
+    with _open(board, db_path) as conn:
+        t = kb.get_task(conn, task_id)
+    if not t:
+        return {"alive": False, "reason": "task gone (deleted)"}
+    cur = getattr(t, "current_run_id", None)
+    alive = bool(t.status == "running" and run_id is not None and cur == run_id)
+    return {"alive": alive, "status": t.status, "current_run_id": cur,
+            "reason": ("ok — 继续" if alive else
+                       f"superseded: status={t.status}, current_run_id={cur}≠你的 {run_id} → 停手")}
 
 
 def block(task_id, reason, board=None, db_path=None):
@@ -150,9 +185,10 @@ OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery", "gate"}
 
 
 def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=None,
-               target_project=None, idempotency_key=None, board=None, db_path=None):
+               target_project=None, idempotency_key=None, run_id=None, board=None, db_path=None):
     """内环 OUTBOX 上报(ADR 0008 表 A):往卡的事件日志追加一条自陈、幂等事件。Zone 0,无模型。
-    内环永不改 board 结构——只投事件;结构变更由外环 reconcile(单写者)做。
+    内环永不改 board 结构——只投事件;结构变更由外环 reconcile(单写者)做。run_id 让事件 run-scoped
+    (ADR 0010):报告挂在你 claim 时拿到的 run 上,run 被 supersede 后可据此识别为过期。
     kind ∈ OUTBOX_KINDS;discovery 用 crosses(role/project)+ suggest_role/target_project 标路由意图。"""
     if kind not in OUTBOX_KINDS:
         return {"error": f"kind must be one of {sorted(OUTBOX_KINDS)}"}
@@ -170,9 +206,9 @@ def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=Non
                 if (ev.payload or {}).get("idempotency_key") == idempotency_key:
                     return {"ok": True, "event_id": ev.id, "kind": kind, "dedup": True}
         with kb.write_txn(conn):
-            kb._append_event(conn, card, kind, pl)
+            kb._append_event(conn, card, kind, pl, run_id=run_id)
             eid = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
-    return {"ok": True, "event_id": eid, "kind": kind}
+    return {"ok": True, "event_id": eid, "kind": kind, "run_id": run_id}
 
 
 def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):

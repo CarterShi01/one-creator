@@ -12,3 +12,5 @@
 | [0006](0006-leverage-loop-planning-entries-and-execution-feedback.md) | 杠杆环:plan 双入口(在场=CC/Max,离场=可插拔①/Opus-API)+ 主厨边做边写的看板回流 | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0007](0007-team-redesign-unified-capability-model-and-oc-connector.md) | team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者) | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0008](0008-nested-react-loops-inner-outer-boundary-and-control-plane-single-writer.md) | 动态系统的内外双环:内/外环边界契约 + 控制平面单写者(OC 独占外环)+ dispatcher 劈半 | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0010](0010-run-id-scoped-consistency-and-cancel-channel-for-external-hands.md) | 外部手的 run-id 作用域一致性 + cooperative cancel 通道(嫁接 Hermes 已解的 run-id 守卫) | ✅ accepted | 2026-06-11 | founder, architect |  |

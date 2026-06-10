@@ -95,11 +95,38 @@ async def kanban_get(task_id: str, project: str | None = None,
 async def kanban_claim(task_id: str, project: str | None = None,
                        board: str | None = None, claimer: str = "claude-code",
                        ctx: Context | None = None) -> dict:
-    """Atomically take a READY card (ready->running) so you own it before working."""
+    """Atomically take a READY card (ready->running) so you own it before working. Returns
+    **run_id** — carry it as expected_run_id in kanban_complete/report and poll kanban_check,
+    so if the card is cancelled/re-planned mid-flight your completion bounces (ADR 0010)."""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
     return K.claim(task_id, board=sc["board"], claimer=claimer)
+
+
+@mcp.tool()
+async def kanban_cancel(task_id: str, project: str | None = None,
+                        board: str | None = None, ctx: Context | None = None) -> dict:
+    """Cancel/supersede a card (-> archived) — the BOARD half of the async-hand cancel channel
+    (ADR 0010). Closes its run, so an in-flight hand's late completion bounces off the run-id
+    guard; dependents recompute. NOTE: does NOT kill a remote hand's process — the hand stops
+    itself by polling kanban_check. (撤销在飞的活=archive;一致由 run-id 守卫保证。)"""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.cancel(task_id, board=sc["board"])
+
+
+@mcp.tool()
+async def kanban_check(task_id: str, run_id: int, project: str | None = None,
+                       board: str | None = None, ctx: Context | None = None) -> dict:
+    """As a working hand, poll whether YOUR run is still alive — the HAND half of the cancel
+    channel (ADR 0010). Call at your inner-loop checkpoints; alive=False ⇒ your run was
+    superseded (cancelled/re-planned) ⇒ STOP (your completion would bounce anyway)."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.check_run(task_id, run_id, board=sc["board"])
 
 
 @mcp.tool()
@@ -115,14 +142,19 @@ async def kanban_comment(task_id: str, body: str, project: str | None = None,
 
 @mcp.tool()
 async def kanban_complete(task_id: str, result: str, summary: str | None = None,
+                          expected_run_id: int | None = None,
                           project: str | None = None, board: str | None = None,
                           ctx: Context | None = None) -> dict:
-    """Finish a card (->done) and record the result (e.g. 'PR #123: …')."""
+    """Finish a card (->done) and record the result (e.g. 'PR #123: …'). Pass expected_run_id
+    (from kanban_claim) so a superseded run's completion is atomically rejected — if you got
+    cancelled/re-planned mid-flight, returns {stale:true} and writes nothing (ADR 0010)."""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    res = K.complete(task_id, result, summary=summary, board=sc["board"])
-    res["reconciled"] = RECON.pulse(board=sc["board"])  # 发条 A:完成后顺手外环兜底(消费/promote)
+    res = K.complete(task_id, result, summary=summary,
+                     expected_run_id=expected_run_id, board=sc["board"])
+    if res.get("ok"):  # 发条 A:完成后顺手外环兜底(消费/promote);过期完成不触发
+        res["reconciled"] = RECON.pulse(board=sc["board"])
     return res
 
 
@@ -290,7 +322,7 @@ async def plan_prepare_goal(goal: str, context: str | None = None,
 @mcp.tool()
 async def report(card: str, kind: str, need: str | None = None, crosses: str | None = None,
                  suggest_role: str | None = None, target_project: str | None = None,
-                 body: str | None = None, by: str = "claude-code",
+                 body: str | None = None, by: str = "claude-code", run_id: int | None = None,
                  project: str | None = None, board: str | None = None,
                  ctx: Context | None = None) -> dict:
     """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实",外环
@@ -309,7 +341,7 @@ async def report(card: str, kind: str, need: str | None = None, crosses: str | N
     idem = f"{card}:discovery:{(need or '')[:80]}" if kind == "discovery" else None
     res = K.emit_event(card, kind, payload=payload, by=by, crosses=crosses,
                        suggest_role=suggest_role, target_project=target_project,
-                       idempotency_key=idem, board=sc["board"])
+                       idempotency_key=idem, run_id=run_id, board=sc["board"])
     if res.get("ok"):  # 发条 A:报完 outbox 顺手外环消费(discovery 即时落卡,零延迟)
         res["reconciled"] = RECON.pulse(board=sc["board"])
     return res
