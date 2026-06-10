@@ -203,9 +203,9 @@ async def delegate(title: str, body: str | None = None, assignee: str | None = N
                    project: str | None = None, board: str | None = None,
                    ctx: Context | None = None) -> dict:
     """Delegate a task to the super-team (ADR 0007 链接者). Pass assignee=role to target a
-    role, or omit to auto-route on engine ① over the real roster. Checks the 7 hard gates,
-    stages a card (assignee=role; role.hand = which executor pulls it: CC/Codex), returns
-    {card, role, executor, governance}. The target executor picks it up via my_work."""
+    role, or omit to auto-route on engine ① over the real roster. Stages a card via plan's
+    PREPARE-ONLY shell (ADR 0002: dispatcher guard + HITL sticky-block; NEVER executes/
+    spawns). assignee=role; role.hand = which executor pulls it (CC/Codex) via my_work."""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
@@ -218,12 +218,19 @@ async def delegate(title: str, body: str | None = None, assignee: str | None = N
     if not role:
         return {"error": "无法确定 assignee:传 assignee=role,或①路由失败", "routed": routed}
     executor = TEAM.role_executor(role)
-    card = K.create(title, assignee=role, body=body, board=sc["board"])
-    return {"project": sc["board"], "card": card, "role": role, "executor": executor,
+    # ★ 经 plan 的 prepare-only 安全外壳落卡(ADR 0002):dispatcher 硬门(自动派发开着会拒绝)
+    #   + 撞 7 硬门的卡 sticky-block + 永不执行/spawn。delegate 只挂卡,不自己跑。
+    staged = PLAN.stage_plan([{"title": title, "body": body, "assignee": role}],
+                             goal=title, board=sc["board"])
+    refused = bool(staged.get("refused"))
+    return {"project": sc["board"], "role": role, "executor": executor,
             "governance": {"blocked": gov.get("blocked"), "gates": gov.get("gates")},
-            "routed": routed,
-            "next": (f"执行器 '{executor}' 经 my_work(executor='{executor}') 拉取并执行;"
-                     + ("⚠️ 撞硬门,先 kanban_block 问创始人" if gov.get("blocked") else "可直接做"))}
+            "routed": routed, "staged": staged,
+            "next": ("⚠️ kanban.dispatch_in_gateway=true(自动派发开着)→ 被硬门拒绝铺卡(见 "
+                     "staged.decision):先关自动派发,或承担风险。" if refused else
+                     f"卡已铺(prepare-only,delegate 不执行);执行器 '{executor}' 经 "
+                     f"my_work(executor='{executor}') 拉取后在交互式 ② 里做。"
+                     + ("撞硬门已 sticky-block,先问创始人 YES。" if gov.get("blocked") else ""))}
 
 
 @mcp.tool()
