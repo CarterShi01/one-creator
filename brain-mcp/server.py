@@ -157,7 +157,11 @@ def think_route_task(title: str, body: str | None = None,
     given. Engine rec follows ADR 0002: think→①, execute→② interactive CC, ③ avoided."""
     if roles is None:
         roles = TEAM.roster_role_names() or None
-    return T.route_task({"title": title, "body": body or ""}, roles=roles)
+    r = T.route_task({"title": title, "body": body or ""}, roles=roles)
+    role = r.get("assignee_role") if isinstance(r, dict) else None
+    if role:
+        r["executor"] = TEAM.role_executor(role)   # ADR 0007 多脑:role.hand = 哪个执行器
+    return r
 
 
 # ── slice 4 · team tools — OC's org/governance layer (team/), Zone 0 (ADR 0005) ──
@@ -179,6 +183,61 @@ def governance_check(action: str) -> dict:
     Rule-based safety net (complements your judgment, not replaces it). If blocked=true,
     you MUST kanban_block the card and ask the founder — never auto-execute (ADR 0002)."""
     return TEAM.governance_check(action)
+
+
+@mcp.tool()
+def team_manifest() -> dict:
+    """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (invoke:agent,
+    自有 CC/Codex 经 MCP-pull), tool-hands (invoke:tool, MCP/CLI), external agents
+    (invoke:agent, A2A — reserved), governance. 下游工具一插就调它,看 OC 的 super-team
+    能做什么、怎么获取。派生自 team/{roster,engines,toolhands}.yaml。"""
+    return TEAM.team_manifest()
+
+
+# ── ADR 0007 · 多脑协调(CC/Codex 同级,经 MCP + 共享 kanban 队列)──────────────────
+# CC 撞到该交给别的执行器的活 → delegate 路由+落卡(assignee=role,role.hand=执行器);
+# 每个执行器(CC/Codex)经 my_work 按自己 hand 拉卡、做完 kanban_complete 回写。Zone 0。
+
+@mcp.tool()
+async def delegate(title: str, body: str | None = None, assignee: str | None = None,
+                   project: str | None = None, board: str | None = None,
+                   ctx: Context | None = None) -> dict:
+    """Delegate a task to the super-team (ADR 0007 链接者). Pass assignee=role to target a
+    role, or omit to auto-route on engine ① over the real roster. Checks the 7 hard gates,
+    stages a card (assignee=role; role.hand = which executor pulls it: CC/Codex), returns
+    {card, role, executor, governance}. The target executor picks it up via my_work."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    gov = TEAM.governance_check(f"{title} {body or ''}")
+    role, routed = assignee, None
+    if not role:
+        routed = T.route_task({"title": title, "body": body or ""},
+                              roles=TEAM.roster_role_names() or None)
+        role = routed.get("assignee_role") if isinstance(routed, dict) else None
+    if not role:
+        return {"error": "无法确定 assignee:传 assignee=role,或①路由失败", "routed": routed}
+    executor = TEAM.role_executor(role)
+    card = K.create(title, assignee=role, body=body, board=sc["board"])
+    return {"project": sc["board"], "card": card, "role": role, "executor": executor,
+            "governance": {"blocked": gov.get("blocked"), "gates": gov.get("gates")},
+            "routed": routed,
+            "next": (f"执行器 '{executor}' 经 my_work(executor='{executor}') 拉取并执行;"
+                     + ("⚠️ 撞硬门,先 kanban_block 问创始人" if gov.get("blocked") else "可直接做"))}
+
+
+@mcp.tool()
+async def my_work(executor: str, status: str = "ready", project: str | None = None,
+                  board: str | None = None, ctx: Context | None = None) -> dict:
+    """As an EXECUTOR (you = 'claude-code' / 'codex' / …), pull THIS project's cards routed
+    to you — cards whose assignee-role has hand==executor (ADR 0007 多脑). 这就是 CC 与 Codex
+    同级的方式:都经 MCP 从 OC 的共享队列拉自己的活。"""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    roles = TEAM.roles_for_executor(executor)
+    return {"project": sc["board"], "executor": executor,
+            **K.list_for_roles(roles, status=status, board=sc["board"])}
 
 
 # ── #1 杠杆环 · prepare-only 落卡(ADR 0006)— 两入口、一函数,PROJECT-SCOPED ────────
