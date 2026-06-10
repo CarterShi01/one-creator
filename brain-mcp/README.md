@@ -6,7 +6,7 @@
 > ⚠️ 区分:**本目录 = 我们*暴露*的 MCP 服务**;我们*消费*的第三方 MCP(lark/playwright/
 > windows 远程手)配置在 `hermes-home/config.yaml` 的 `mcp_servers:`,与此无关。
 
-## 现状:kanban · think(①)· memory · team(治理)· notebook(知识)—— 全部按项目自动 scope
+## 现状:kanban · think(①)· memory · team(治理)· notebook · 多脑(CC/Codex 同级)—— 按项目自动 scope
 
 交互式 CC 经 MCP 拉 ready 卡 → 执行 → 回写状态/评论/完成/阻塞。看板用的是
 **`hermes_cli.kanban_db` 同一个真相源**(webui/dispatcher 也读它),不另起第二个任务库。
@@ -65,8 +65,22 @@
 | `notebook_search` | grep 知识库,召回你蒸馏过的知识/教训(跨项目) |
 | `notebook_read` | 读一篇 notebook md(路径限制在 notebook 内) |
 
-> `think_route_task` 现在**读真 roster**(23 角色)路由,不再用通用默认。`governance_check` 是**粗筛安全网**,
-> 不替代判断;真门仍以执行处 HITL 为准。team/notebook 经 compose 只读挂进容器。
+### ADR 0007 · 统一 capability + 以 OC 为中心的多脑(CC/Codex 同级)
+
+`team/toolhands.yaml` 是 **tool-hand 端点真相源**;`team/scripts/project.sh <cc\|codex\|brain>` 是
+**projector**(一次声明→派生各执行器的 `claude mcp add`/config)。brain-mcp 多脑工具(Zone 0):
+
+| 工具 | 作用 |
+|---|---|
+| `team_manifest` | **发现面投影**:下游工具一插就看见整个 super-team(roles / 执行器 invoke:agent / tool-hand invoke:tool / 外部 A2A reserved / 治理) |
+| `delegate` | 把任务委派给队形:传 `assignee=role` 或留空让 ① 路由;查 7 硬门、落卡(assignee=role,role.hand=哪个执行器拉) |
+| `my_work` | 作为执行器(`claude-code`/`codex`/…)拉**属于自己**的 ready 卡(assignee-role.hand==你)。CC 与 Codex 同级,都经 MCP 从共享队列拉活 |
+
+> **多脑机理**:卡的 assignee 是 role,role 的 `hand` = 执行器(未设→默认活跃引擎 claude-code;显式 `codex`→Codex)。
+> CC `delegate` → OC `route_task` 选执行器 → 落共享 kanban → 各执行器 `my_work` 拉自己的活、`kanban_complete` 回写。
+> **A2A 只给你不控制的外部自治 agent(`external_agents`,reserved)**;自有 Codex 走 MCP-pull(更强)。
+> `think_route_task` 读真 roster 路由、返回 `executor`;`governance_check` 是粗筛安全网,真门仍以 HITL 为准。
+> team/notebook/toolhands 经 compose 只读挂进容器。
 
 > **绝不自动改 curated `MEMORY.md`/`USER.md`**(它们是人工精选、被注入、有字数预算);工具写入
 > 落 `global-notes.md` 或项目文件。**"上浮"进 MEMORY.md 是刻意的人工/蒸馏步**——"联邦记忆,引用而不吞并"。
@@ -120,8 +134,11 @@ python3 brain-mcp/selftest.py          # 17/17:kanban — 隔离临时库 pull�
 python3 brain-mcp/selftest_think.py    # 21/21:think — 注入假 LLM,验装配/JSON容错/HITL门/引擎①背板
 python3 brain-mcp/selftest_project.py  # 11/11:project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
 python3 brain-mcp/selftest_memory.py   # 17/17:memory — read/search/write + 真 ADR ingest + list
-python3 brain-mcp/selftest_team.py     # 9/9:team — 真 roster 查 + 7 硬门 governance_check
-python3 brain-mcp/selftest_notebook.py # 5/5:notebook — search/read/越界防护(隔离临时库)
+python3 brain-mcp/selftest_team.py       # 19/19:team — roster + 7 硬门 + manifest + 执行器映射(ADR0007)
+python3 brain-mcp/selftest_multibrain.py # 9/9:多脑 — create→executor-pull→complete + CC/Codex 各拉各的
+python3 brain-mcp/selftest_notebook.py   # 5/5:notebook — search/read/越界防护(隔离临时库)
+python3 brain-mcp/selftest_plan.py       # 26/26:plan — 杠杆环两入口 prepare-only
+bash team/scripts/project.sh cc          # projector:打印 CC 的 tool-hand 注册(ADR0007 物化)
 ```
 - kanban selftest 用 `OC_HERMES_SRC=vendor/hermes-agent` 直接 import 真 `kanban_db`,跑全闭环,不碰真实看板。
 - think selftest 把引擎 ① **注入成假函数**;project/memory selftest 用临时目录/假 ctx —— 全离线、零花费。
@@ -135,10 +152,10 @@ docker compose exec -T hermes-agent python3 -c \
 
 ## 路线(后续 slice)
 
-- ✅ 全部已落地:~~kanban~~ · ~~think(①)~~ · ~~项目 scope(ADR 0004)~~ · ~~memory(slice 2)~~ · ~~team 治理 + notebook(slice 4)~~ · ~~ADR 吸收进 memory~~。
+- ✅ 全部已落地:~~kanban~~ · ~~think(①)~~ · ~~项目 scope(0004)~~ · ~~memory(slice 2)~~ · ~~team 治理 + notebook(slice 4)~~ · ~~ADR 吸收~~ · ~~杠杆环 plan(0006)~~ · ~~统一 capability + 多脑 CC/Codex 同级 + projector(0007)~~。
 - **后续可选**:
-  - **notebook 主动蒸馏**:目前 notebook 是被动召回(search/read);把"摄入→蒸馏→写回"做成 OC 自进化流程(ADR 0005 的 workspace 自进化区)。
-  - **Codex resolver**:name→slug 别名表(`hermes-home/projects.yaml`),让选名客户端与 CC 的 path 对齐到同一项目。
-  - **CC 自动写 ADR**:各项目 `AGENTS.md` 约定/skill,架构决策时自动起 ADR + 调 `memory_ingest_adr`。
+  - **接第二个脑 Codex**:给若干 role 设 `hand: codex`,装 Codex(MCP 客户端连 brain-mcp + 跑 `project.sh codex`),它经 `my_work(executor='codex')` 拉自己的活。机制已通,差真接 Codex。
+  - **A2A(外部不可控 agent)**:`toolhands.yaml` 的 `external_agents` 留位;真接外部自带 A2A 端点的 agent 时再实现 client/server。
+  - **notebook 主动蒸馏 / Codex name→slug resolver / CC 自动写 ADR**(同前)。
 
 每加一个能力 = 加一个 `*_tools.py`(纯函数 + selftest)+ 在 `server.py` 注册几个 `@mcp.tool`。

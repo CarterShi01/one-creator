@@ -120,3 +120,24 @@ def block(task_id, reason, board=None, db_path=None):
     with _open(board, db_path) as conn:
         ok = kb.block_task(conn, task_id, reason=reason)
         return {"ok": bool(ok)}
+
+
+def create(title, assignee=None, body=None, board=None, db_path=None):
+    """Create (stage) a card — used by delegate to put a routed task on the queue."""
+    if not (title or "").strip():
+        return {"error": "empty title"}
+    with _open(board, db_path) as conn:
+        tid = kb.create_task(conn, title=title.strip(), body=body, assignee=assignee)
+        return {"ok": True, "id": tid, "assignee": assignee,
+                "board": _label(board, db_path)}
+
+
+def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):
+    """List cards whose assignee is one of `roles` (multi-brain: an executor pulls the
+    cards for every role whose hand == that executor)."""
+    rs = set(roles or [])
+    with _open(board, db_path) as conn:
+        tasks = kb.list_tasks(conn, status=status, limit=200)
+    out = [_brief(t) for t in tasks if t.assignee in rs][:limit]
+    return {"board": _label(board, db_path), "roles": sorted(rs),
+            "status": status, "count": len(out), "cards": out}

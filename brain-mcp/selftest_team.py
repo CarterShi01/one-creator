@@ -46,11 +46,39 @@ def main():
           g4.get("blocked") and any("运行栈" in x["gate"] for x in g4["gates"]))
     check("governance 空动作 → error", "error" in TEAM.governance_check(""))
 
+    # --- ADR 0007: toolhands / team_manifest / executor 映射 ---
+    th = TEAM._load_toolhands()
+    thn = th.get("toolhands") or {}
+    check("toolhands.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
+          str(list(thn.keys())[:4]))
+    mani = TEAM.team_manifest()
+    check("team_manifest roles=23", mani["super_team"]["roles"] == 23,
+          str(mani["super_team"]["roles"]))
+    check("team_manifest 默认执行器=claude-code",
+          mani["super_team"]["default_executor"] == "claude-code")
+    check("team_manifest 有 toolhand a-browser",
+          any(t["name"] == "a-browser" for t in mani["toolhands"]))
+    check("team_manifest 有 executors(claude-code/codex)",
+          {"claude-code", "codex"} <= {e["name"] for e in mani["executors"]},
+          str([e["name"] for e in mani["executors"]]))
+    check("team_manifest governance 7 硬门", len(mani["governance"]["hard_gates"]) == 7)
+
+    # 执行器映射(roster.hand:未设→默认 claude-code;none→orchestrator)
+    check("role_executor(dev)=claude-code(未设 hand→默认活跃引擎)",
+          TEAM.role_executor("dev") == "claude-code", str(TEAM.role_executor("dev")))
+    check("role_executor(cto)=None(hand:none orchestrator)",
+          TEAM.role_executor("cto") is None, str(TEAM.role_executor("cto")))
+    rfe = TEAM.roles_for_executor("claude-code")
+    check("roles_for_executor(claude-code) 含 dev 不含 cto", "dev" in rfe and "cto" not in rfe,
+          f"{len(rfe)} roles")
+    check("roles_for_executor(codex)=空(暂无 codex-hand 角色)",
+          TEAM.roles_for_executor("codex") == [])
+
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp team slice: roster + governance sound (real roster).")
+    print("✅ brain-mcp team slice: roster + governance + manifest + 多脑映射 sound.")
 
 
 if __name__ == "__main__":
