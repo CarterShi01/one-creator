@@ -48,6 +48,22 @@ def kanban_list_ready(board: str | None = None,
 
 
 @mcp.tool()
+def kanban_list(status: str | None = None, board: str | None = None,
+                assignee: str | None = None, limit: int = 50) -> dict:
+    """List cards by STATUS (ready / blocked / running / done / triage; None = all).
+    Optional board/assignee filter. Use this to see blocked or in-progress cards —
+    kanban_list_ready only shows the ready queue."""
+    return K.list_cards(status=status, board=board, assignee=assignee, limit=limit)
+
+
+@mcp.tool()
+def kanban_boards() -> dict:
+    """List all kanban boards and which one is current (e.g. 'default', 'monge-ai').
+    Use this to discover or choose a board before listing/working cards."""
+    return K.boards()
+
+
+@mcp.tool()
 def kanban_get(task_id: str, board: str | None = None) -> dict:
     """Read a card's full detail: title, body, assignee, status, the results of its
     done parents (upstream context), and all comments. Read this before acting."""

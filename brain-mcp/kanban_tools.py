@@ -48,6 +48,34 @@ def list_ready(board=None, assignee=None, limit=20, db_path=None):
         return {"board": _label(board, db_path), "ready": [_brief(t) for t in tasks]}
 
 
+def list_cards(status=None, board=None, assignee=None, limit=50, db_path=None):
+    """List cards by STATUS (None=all): ready / blocked / running / done / triage / …
+    The general queue view — lets CC see blocked / in-progress cards, not just ready."""
+    with _open(board, db_path) as conn:
+        tasks = kb.list_tasks(conn, status=status, assignee=assignee, limit=limit)
+        return {"board": _label(board, db_path), "status": status or "all",
+                "count": len(tasks), "cards": [_brief(t) for t in tasks]}
+
+
+def boards():
+    """List all boards + which is current, so CC can discover/choose a board."""
+    try:
+        current = kb.get_current_board()
+    except Exception:
+        current = None
+    out = []
+    for b in kb.list_boards():
+        slug = (b.get("slug") if isinstance(b, dict) else str(b)) or ""
+        item = {"slug": slug, "current": slug == current}
+        if isinstance(b, dict):
+            if b.get("name"):
+                item["name"] = b["name"]
+            if b.get("archived"):
+                item["archived"] = True
+        out.append(item)
+    return {"current": current, "boards": out}
+
+
 def get(task_id, board=None, db_path=None):
     """Full card: body + assignee + status + parent results (context) + comments."""
     with _open(board, db_path) as conn:

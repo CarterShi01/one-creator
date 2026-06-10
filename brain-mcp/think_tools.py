@@ -68,7 +68,7 @@ def _guard_engine_one(base_url, model):
 
 
 def router_chat(messages, *, base_url=None, api_key=None, model=None,
-                temperature=0.2, timeout=120):
+                temperature=0.2, timeout=60):
     """Send a chat completion to engine ① and return the assistant text.
 
     Plain stdlib (urllib) so brain-mcp stays dependency-light; mirrors the
