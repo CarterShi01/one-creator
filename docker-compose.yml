@@ -87,6 +87,10 @@ services:
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
       - ./docs:/one-creator/docs
+      # brain-mcp:one-creator 第一方 MCP 服务层(大脑 kanban/记忆/think → MCP 给 CC)。
+      # host 交互式 CC 经 `docker compose exec hermes-agent python /one-creator/brain-mcp/server.py`
+      # 当 stdio MCP 挂上;只读挂(服务只读自身代码,看板写经已挂的 hermes-home)。见 brain-mcp/README.md。
+      - ./brain-mcp:/one-creator/brain-mcp:ro
       # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)
       - ./README.md:/one-creator/README.md
       - ./CLAUDE.md:/one-creator/CLAUDE.md
