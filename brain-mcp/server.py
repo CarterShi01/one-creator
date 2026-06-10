@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
 """brain-mcp · MCP server — one-creator's brain, exposed to Claude Code over MCP.
 
-Slice 1 = kanban (the orchestration spine). Interactive CC (② flat Max) attaches
-via `claude mcp add` and pulls/updates work cards through these tools. The board
-is the SAME hermes_cli.kanban_db the dispatcher + webui use — one source of truth.
+Direction-B realization (ADR 0002): CC is the center; this is the brain offered as
+a tool. kanban tools = Zone-0 data ops (no model call); think tools = engine ①
+(LKEAP) only, NEVER `claude -p` (③).
 
-Direction-B realization (ADR 0002): CC is the center; this is the brain offered
-as a tool. Reasoning lives in CC (②) / future Hermes-on-LKEAP think tools (①) —
-NEVER `claude -p` (③). These kanban tools make no model call at all (Zone 0).
+PROJECT SCOPING (ADR 0004): "project" is the single scope axis. Every card tool
+resolves its target board from the request's project — explicit `project`/`board`
+param > MCP roots/list (the dir CC was launched from → git repo root → slug) >
+error. roots/list is per-session, so one shared HTTP service scopes N parallel CC
+sessions each to its own project. (slug == board name; unknown → auto-provisioned.)
 
 Transport (OC_MCP_TRANSPORT):
   stdio (default) — same-host / selftest.
-  http            — streamable-HTTP service for ROAMING CC (Mac / remote Ubuntu)
-                    that cannot read local files. Bound to the Ubuntu Tailscale IP
-                    by docker (zero public surface); tailnet membership = auth, no
-                    token (same as the Windows bridge). NEVER a public domain.
+  http            — streamable-HTTP service for ROAMING CC (Mac / remote Ubuntu).
+                    Bound to the Ubuntu Tailscale IP by docker (zero public surface);
+                    tailnet membership = auth, no token. NEVER a public domain.
 Run (service):  OC_MCP_TRANSPORT=http python /one-creator/brain-mcp/server.py
-Wire (remote):  claude mcp add brain-mcp --transport http \
+Wire (once):    claude mcp add --scope user brain-mcp --transport http \
                     http://<UBUNTU_TS_IP>:8930/mcp
+                then just `cd <project> && claude` — project is auto-detected.
 """
 import os
 import sys
@@ -25,12 +27,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import kanban_tools as K  # noqa: E402
 import think_tools as T  # noqa: E402
+import project as P  # noqa: E402
 
-from mcp.server.fastmcp import FastMCP  # noqa: E402
+from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
 
-# Transport (ADR 0002 + 漫游 CC 决策):stdio=同机/selftest;http=streamable-HTTP 服务,
-# 供 Mac/远程 Ubuntu 的 CC 经 Tailscale 连。容器内绑 0.0.0.0,docker 只发布在 Ubuntu
-# 的 Tailscale IP 上(零公网面);tailnet 成员即鉴权,无 token。绝不上公网域名。
 _TRANSPORT = os.environ.get("OC_MCP_TRANSPORT", "stdio").lower()
 _HOST = os.environ.get("OC_MCP_HOST", "127.0.0.1")
 _PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
@@ -38,70 +38,101 @@ _PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
 mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 
 
+# ── kanban tools — Zone 0, PROJECT-SCOPED (board resolved per request, ADR 0004) ──
+# Each card tool resolves its board from project context: pass nothing and your
+# client's roots (CC launch dir) decides; pass project="name" to override (Codex).
+
 @mcp.tool()
-def kanban_list_ready(board: str | None = None,
-                      assignee: str | None = None,
-                      limit: int = 20) -> dict:
-    """List READY kanban cards (the work queue). Optional assignee/board filter.
-    Use this to find the next card to work on."""
-    return K.list_ready(board=board, assignee=assignee, limit=limit)
+async def kanban_list_ready(project: str | None = None, board: str | None = None,
+                            assignee: str | None = None, limit: int = 20,
+                            ctx: Context | None = None) -> dict:
+    """List READY cards (the work queue) for THIS project. Project is auto-detected
+    from your client's working directory (CC), or pass project="name" to override."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], "via": sc["via"],
+            **K.list_ready(board=sc["board"], assignee=assignee, limit=limit)}
 
 
 @mcp.tool()
-def kanban_list(status: str | None = None, board: str | None = None,
-                assignee: str | None = None, limit: int = 50) -> dict:
-    """List cards by STATUS (ready / blocked / running / done / triage; None = all).
-    Optional board/assignee filter. Use this to see blocked or in-progress cards —
-    kanban_list_ready only shows the ready queue."""
-    return K.list_cards(status=status, board=board, assignee=assignee, limit=limit)
+async def kanban_list(status: str | None = None, project: str | None = None,
+                      board: str | None = None, assignee: str | None = None,
+                      limit: int = 50, ctx: Context | None = None) -> dict:
+    """List THIS project's cards by STATUS (ready/blocked/running/done/triage; None=all).
+    See blocked/in-progress here. Project auto-detected, or pass project="name"."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], "via": sc["via"],
+            **K.list_cards(status=status, board=sc["board"], assignee=assignee, limit=limit)}
 
 
 @mcp.tool()
 def kanban_boards() -> dict:
-    """List all kanban boards and which one is current (e.g. 'default', 'monge-ai').
-    Use this to discover or choose a board before listing/working cards."""
+    """List ALL kanban boards (= projects) and which one is current. Not project-scoped;
+    use it to see/choose a project before working its cards."""
     return K.boards()
 
 
 @mcp.tool()
-def kanban_get(task_id: str, board: str | None = None) -> dict:
-    """Read a card's full detail: title, body, assignee, status, the results of its
-    done parents (upstream context), and all comments. Read this before acting."""
-    return K.get(task_id, board=board)
+async def kanban_get(task_id: str, project: str | None = None,
+                     board: str | None = None, ctx: Context | None = None) -> dict:
+    """Read a card's full detail (body, assignee, status, parent results, comments)
+    in THIS project. Read before acting. Project auto-detected, or pass project."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.get(task_id, board=sc["board"])
 
 
 @mcp.tool()
-def kanban_claim(task_id: str, board: str | None = None,
-                 claimer: str = "claude-code") -> dict:
+async def kanban_claim(task_id: str, project: str | None = None,
+                       board: str | None = None, claimer: str = "claude-code",
+                       ctx: Context | None = None) -> dict:
     """Atomically take a READY card (ready->running) so you own it before working."""
-    return K.claim(task_id, board=board, claimer=claimer)
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.claim(task_id, board=sc["board"], claimer=claimer)
 
 
 @mcp.tool()
-def kanban_comment(task_id: str, body: str, board: str | None = None,
-                   author: str = "claude-code") -> dict:
+async def kanban_comment(task_id: str, body: str, project: str | None = None,
+                         board: str | None = None, author: str = "claude-code",
+                         ctx: Context | None = None) -> dict:
     """Append a progress / decision note to a card (audit trail)."""
-    return K.comment(task_id, body, board=board, author=author)
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.comment(task_id, body, board=sc["board"], author=author)
 
 
 @mcp.tool()
-def kanban_complete(task_id: str, result: str, summary: str | None = None,
-                    board: str | None = None) -> dict:
+async def kanban_complete(task_id: str, result: str, summary: str | None = None,
+                          project: str | None = None, board: str | None = None,
+                          ctx: Context | None = None) -> dict:
     """Finish a card (->done) and record the result (e.g. 'PR #123: …')."""
-    return K.complete(task_id, result, summary=summary, board=board)
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.complete(task_id, result, summary=summary, board=sc["board"])
 
 
 @mcp.tool()
-def kanban_block(task_id: str, reason: str, board: str | None = None) -> dict:
-    """Block a card (->blocked) when you hit a HITL gate / irreversible action /
-    uncertainty. Stops the card and surfaces it for the founder to decide."""
-    return K.block(task_id, reason, board=board)
+async def kanban_block(task_id: str, reason: str, project: str | None = None,
+                       board: str | None = None, ctx: Context | None = None) -> dict:
+    """Block a card (->blocked) at a HITL gate / irreversible action / uncertainty.
+    Stops the card and surfaces it for the founder to decide."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.block(task_id, reason, board=sc["board"])
 
 
 # ── slice 3 · think tools — reasoning on engine ① (LKEAP), NEVER Anthropic/③ ──
-# These FRONT-LOAD work on the cheap brain so the founder's in-loop CC time (②) is
-# pure leverage. PURE reasoning: they return a plan/decision, write nothing — hand
-# the output to the kanban_* tools above to stage cards. (ADR 0002 slice 3.)
+# PURE reasoning: return a plan/decision, write nothing. Project-agnostic (hand the
+# output to the kanban_* tools above to stage cards). (ADR 0002 slice 3.)
 
 @mcp.tool()
 def think_decompose_goal(goal: str, context: str | None = None,

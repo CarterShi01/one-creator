@@ -60,14 +60,22 @@ docker compose up -d brain-mcp
 docker compose logs --tail=5 brain-mcp        # 看到 FastMCP 在 0.0.0.0:8930 起 = 通
 ```
 
-**2) 注册到 CC**(在任意一台你的 tailnet 设备,Mac/远程 Ubuntu 皆可):
+**2) 注册一次(user scope,管所有项目)**(任意 tailnet 设备,Mac/远程/本机皆可):
 ```bash
-claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8930/mcp
+claude mcp add --scope user brain-mcp --transport http http://<OC_TS_IP>:8930/mcp
 claude mcp list                                # ✓ Connected
 ```
-- **鉴权 = tailnet 成员 + ACL**(私网即鉴权,无 token,与 Windows 桥同)。**绝不上公网域名**——
-  无登录门的 M2M API 上公网 = 裸奔(详见 ADR 0002 + 决策记录)。
-- 然后在 CC 里:`列出 ready 卡` / `读 task <id>` / `认领并做这张卡,完成后回写` —— CC 调本服务工具。
+- **鉴权 = tailnet 成员 + ACL**(私网即鉴权,无 token,与 Windows 桥同)。**绝不上公网域名**(ADR 0002/0003)。
+
+**3) 按项目用(无需启动参数;ADR 0004 项目为核心)**:
+```bash
+cd ~/work/monge-ai && claude    # 项目自动 = monge-ai(brain-mcp 经 roots/list 拿 CC 启动目录 → repo 根 → slug)
+```
+- 在 CC 里 `列出 ready 卡` / `读 task <id>` —— **自动 scope 到当前项目的看板**,不串项目。
+- 想指定别的项目(或 Codex 这类选名客户端):工具传 `project="名字"` 覆盖。
+- **并行**:每项目 / 每 git worktree 起一个 `claude`,全连**同一个** brain-mcp,**每会话经 per-session roots 各自 scope**;同 repo 的多 worktree 自动归并到一个项目(共享看板)。**flat 并行 = 你 supervise 的多个交互会话,非无人值守舰队(ADR 0002 红线)。**
+
+**本地开发 / selftest 用 stdio**(同机,不必起服务):`OC_MCP_TRANSPORT` 默认 `stdio`。
 
 **本地开发 / selftest 用 stdio**(同机,不必起服务):`OC_MCP_TRANSPORT` 默认 `stdio`,
 `server.py` 直接 `python` 跑即可(见下方验证)。
