@@ -38,6 +38,18 @@ kanban: ""
 
 ## Context and Problem Statement
 
+### 问题场景(先把担忧讲清楚)
+OC 规划时默认"一张卡 = 一个角色 profile 该做的一块活",据此**按 profile 边界切卡**。例:目标「给 notebook 加全文搜索」
+→ `card-A` 设计搜索接口(**architect** profile)/ `card-B` 实现后端(**dev**)/ `card-C` 写测试(**qa**),预期 3 个
+profile 各做各的、各自回写。但**实际执行的 CC 是个通用手**——它内循环里能自行加载 architect+dev+qa 的 skill。于是:
+- **问题①(吞并 / 脑裂)**:一个 CC 窗口领了 `card-A`,觉得"顺手一起做完最快",把设计+实现+测试**一口气全做了**。
+  `card-A` 标 done,但 `card-B`/`card-C` 的活其实被它做了、**藏在 card-A 内部**,board 上 B、C 还显示待做 →
+  **OC 的计划与现实脱节**。
+- **问题②(并行重叠 / 冲突)**:若 OC 已把 `card-B` 并行派给另一个 dev 窗口,那窗口**又把后端实现做一遍** → 重复/冲突。
+
+**根问题:OC 按 profile 边界切卡,而通用 CC 不受 profile 边界约束。** 我们要的是:用**机制**(不是靠"规划切得更好"
+这种自觉)兜住①②。下面的关键观察是 —— 这病在纯 Hermes 内部根本不犯,值得照搬它的做法。
+
 **Hermes 原生为什么没有这个病:** dispatcher spawn worker 时三道结构收窄(`kanban_db.py:6446–6460` 实证)——
 ① 一卡一进程、即生即死(`prompt="work kanban task <id>"`);② profile 收窄能力(`HERMES_HOME=resolve_profile_env(assignee)`,
 只加载该 role 的 skill/tool);③ 视野收窄(只给一个 task id,board 钉死,"workers cannot accidentally see other boards")。
