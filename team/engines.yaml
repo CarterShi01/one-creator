@@ -34,10 +34,14 @@ engines:
       source: team/plugins.yaml
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
     invoke:
-      local: "CLAUDE_CONFIG_DIR=${dir} claude -p ${brief} --permission-mode ${mode}"
+      # ⚠️ COST GATE: headless `claude -p` 自 2026-06-15 起计入按量 Agent-SDK 信用池
+      #   (Max5x $100 / 20x $200,无滚存、烧完即停)。默认经 cc-headless-guard.sh 拦死,
+      #   由创始人手动开关:team/scripts/cc.sh on|off|lock(= 一人公司↔CC 的手动切换)。
+      local: "CLAUDE_CONFIG_DIR=${dir} ${OC_CC_GUARD:-team/scripts/cc-headless-guard.sh} -p ${brief} --permission-mode ${mode}"
       remote: "MCP-over-HTTP(computer-use / 远程手桥)"
+    cost_gate: "team/scripts/cc-headless-guard.sh (default DISABLED; flip via team/scripts/cc.sh)"
     permission_modes: [default, acceptEdits, plan, auto, dontAsk, bypassPermissions]
-    routing: "复杂/多文件/需架构判断/写测试 → CC"
+    routing: "复杂/多文件/需架构判断/写测试 → CC(但需先 cc.sh on 解开成本门)"
     caveat: "per-profile 插件隔离 bug anthropics/claude-code#15071"
 
   codex:
