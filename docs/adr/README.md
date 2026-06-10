@@ -10,3 +10,4 @@
 | [0004](0004-project-centric-consistency-scope-axis.md) | 项目为核心的一致性:project = 唯一 scope 轴,roots 自动 + 显式覆盖 | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0005](0005-oc-positioning-pluggable-personal-context-and-boundaries.md) | OC 定位:可插拔个人上下文层 + 三层归属边界;workspace 保留为 OC 自进化工作区(暂休眠) | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0006](0006-leverage-loop-planning-entries-and-execution-feedback.md) | 杠杆环:plan 双入口(在场=CC/Max,离场=可插拔①/Opus-API)+ 主厨边做边写的看板回流 | ✅ accepted | 2026-06-10 | founder, architect |  |
+| [0007](0007-team-redesign-unified-capability-model-and-oc-connector.md) | team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者) | ✅ accepted | 2026-06-10 | founder, architect |  |
