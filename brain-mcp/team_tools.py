@@ -55,7 +55,9 @@ def roster_query(role=None, capability=None, division=None, tier=None):
                 continue
         out.append({"name": x.get("name"), "division": x.get("division"),
                     "autonomy": x.get("autonomy"), "hand": x.get("hand"),
-                    "does": x.get("does")})
+                    "does": x.get("does"),
+                    "owns": x.get("owns", []),          # ADR 0012:独占交付物(边界)
+                    "does_not": x.get("does_not", [])})  # 交接边界/非目标
     return {"count": len(out), "roles": out}
 
 

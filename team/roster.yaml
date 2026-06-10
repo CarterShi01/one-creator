@@ -18,6 +18,8 @@ roles:
     toolsets: [hermes-cli, kanban, memory]
     skills: [kanban-orchestrator]
     does: "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行"
+    owns: [路由, 看板卡, 升级, 日报]          # ADR 0012:owns=独占交付物;orchestrator owns 路由不执行
+    does_not: [执行, merge]
   - name: chief-of-staff
     tier: optional
     division: leadership
@@ -35,6 +37,8 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, diagramming, write-adr-from-decision]
     does: "系统架构师:选型、接口契约、技术路线、架构评审"
+    owns: [设计文档, 接口契约, 技术路线, 架构评审]
+    does_not: [写实现, 写测试, merge]
   - name: dev
     tier: core
     division: engineering
@@ -42,6 +46,8 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [software-development, autonomous-ai-agents, writing-plans]
     does: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR"
+    owns: [后端实现, draft-PR]
+    does_not: [写测试, 改接口契约, merge, 部署]   # 写测试=qa owns(消除 dev↔qa 重叠)
   - name: frontend
     tier: core
     division: engineering
@@ -50,6 +56,8 @@ roles:
     mcp: [playwright]
     skills: [software-development]
     does: "前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先"
+    owns: [前端实现, draft-PR]
+    does_not: [写测试, merge, 部署]
   - name: qa
     tier: core
     division: engineering
@@ -58,6 +66,8 @@ roles:
     mcp: [playwright]
     skills: [dogfood, software-development]
     does: "测试:审 PR(build/健康/正确性)→人话总结,如实报失败"
+    owns: [测试, 测试报告]                    # 唯一 owner of 写测试
+    does_not: [改实现, merge]
   - name: security
     tier: core
     division: engineering
@@ -65,6 +75,8 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
     does: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge"
+    owns: [安全审结论]
+    does_not: [改实现, merge]
   - name: code-reviewer
     tier: optional
     division: engineering
@@ -72,6 +84,8 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
     does: "独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的"
+    owns: [独立评审结论]
+    does_not: [评审自己写的, 改实现, merge]
   - name: devops
     tier: optional
     division: engineering
@@ -79,6 +93,8 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [devops, github]
     does: "运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写)"
+    owns: [部署, 监控, 回滚]                   # 部署/回滚=HITL 硬门(对外/改运行栈)
+    does_not: [写实现]
   # ── product / design / data / domain ──
   - name: pm
     tier: core
@@ -87,6 +103,8 @@ roles:
     toolsets: [hermes-cli, web, file]
     skills: [productivity, research]
     does: "产品经理:需求澄清、优先级、写清票;不实现"
+    owns: [需求票, 优先级, 验收标准]
+    does_not: [实现, 执行, merge]
   - name: designer
     tier: optional
     division: design
@@ -108,6 +126,8 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development]
     does: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge"
+    owns: [蒙文编码模块, 编码回归审]
+    does_not: [merge]
   # ── gtm-marketing ──
   - name: content-writer
     tier: optional
