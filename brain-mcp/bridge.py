@@ -36,7 +36,7 @@ if _SRC and _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
 DONE, BLOCKED, FAILED = "done", "blocked", "failed"
-BRIDGE_SKILL = "external-bridge"   # cards carrying this skill spawn a bridge, not an LLM worker
+BRIDGE_SKILL = K.BRIDGE_SKILL   # cards carrying this skill spawn a bridge, not an LLM worker
 
 
 def _kb():
@@ -84,11 +84,24 @@ def tick(card, run_id, *, board=None, db_path=None):
     return ("continue", None)   # unknown sig kind → keep waiting
 
 
+def _subscribe_founder(card, *, board=None, db_path=None):
+    """On startup, subscribe the founder's notify chat (env OC_NOTIFY_PLATFORM / OC_NOTIFY_CHAT) so
+    the NATIVE notifier pings them when this card reaches a terminal state. Best-effort: skipped if
+    unconfigured; never blocks the bridge."""
+    plat, chat = os.environ.get("OC_NOTIFY_PLATFORM"), os.environ.get("OC_NOTIFY_CHAT")
+    if plat and chat:
+        try:
+            K.subscribe(card, plat, chat, board=board, db_path=db_path)
+        except Exception:  # noqa: BLE001 — notification is best-effort, must not crash the bridge
+            pass
+
+
 def run(card, run_id, *, board=None, db_path=None, interval=900):
     """Bridge main loop: tick → sleep → repeat until terminal. BLOCKS — this is the live process
     that keeps the native run open. interval=15min gives a 4x margin under the 1h heartbeat-stale
     window (detect_stale_running), so host suspend / DB-lock jitter can't starve a heartbeat.
     Returns the terminal (action, detail)."""
+    _subscribe_founder(card, board=board, db_path=db_path)   # 派活建订阅 (handoff notification)
     while True:
         action, detail = tick(card, run_id, board=board, db_path=db_path)
         if action != "continue":

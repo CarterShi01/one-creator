@@ -129,6 +129,32 @@ def main():
     check("make_spawn_fn:普通卡→原生 spawn", pid_native == 111 and calls["native"] == 1)
     check("make_spawn_fn:external 卡→bridge spawn", pid_bridge == 222 and calls["bridge"] == 1)
 
+    # ---- 10) handoff/pickup: awaiting_hand 列出 running 的 external-bridge 卡 + run_id ----
+    c8, r8 = _running_card(db, title="待外部手取")
+    aw = K.awaiting_hand(db_path=db)
+    mine = [x for x in aw["awaiting"] if x["id"] == c8]
+    check("awaiting_hand 列出 running 的 bridge 卡 + run_id",
+          len(mine) == 1 and mine[0]["run_id"] == r8, str(aw)[:80])
+    # 普通(非 bridge)running 卡不在取活面
+    with K._open(None, db) as conn:
+        cp = kb.create_task(conn, title="普通活", assignee="dev")
+    K.claim(cp, db_path=db)
+    check("非 bridge 的 running 卡不在 awaiting_hand",
+          cp not in [x["id"] for x in K.awaiting_hand(db_path=db)["awaiting"]])
+
+    # ---- 11) 派活建订阅:subscribe 写订阅,幂等 ----
+    s1 = K.subscribe(c8, "feishu", "chat-42", db_path=db)
+    check("subscribe → ok", s1.get("ok") is True)
+
+    def _sub_count():
+        with K._open(None, db) as conn:
+            return conn.execute(
+                "SELECT COUNT(*) AS n FROM kanban_notify_subs WHERE task_id=? AND chat_id=?",
+                (c8, "chat-42")).fetchone()["n"]
+    check("订阅落库(notifier 完成时会推这条 chat)", _sub_count() == 1)
+    K.subscribe(c8, "feishu", "chat-42", db_path=db)  # 再订一次
+    check("subscribe 幂等(再订仍只有 1 条)", _sub_count() == 1)
+
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
