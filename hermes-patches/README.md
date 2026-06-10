@@ -25,17 +25,35 @@ parallel execution/feedback path. The spawned command holds the run open (period
 `heartbeat_worker`) until the external agent signals completion, then completes the task natively
 via `$HERMES_KANBAN_RUN_ID`. (OC's process for this is `brain-mcp/bridge.py`.)
 
-**Generic + upstream-able.** Two config keys, both under `kanban`, and a strict **no-op unless the
-first is set** — stock Hermes behaviour is unchanged:
+**Generic + upstream-able.** Config keys under `kanban`, and a strict **no-op unless
+`handoff_worker_cmd` is set** — stock Hermes behaviour is unchanged. A card routes to the handoff
+worker if **its assignee is in `handoff_roles`** (the deterministic source) **OR** it carries
+`handoff_skill`:
 
 ```yaml
 kanban:
   handoff_worker_cmd: "python /one-creator/brain-mcp/bridge.py"   # the non-LLM bridge to spawn
-  handoff_skill: external-bridge                                  # skill that marks a handoff card
+  handoff_roles: [architect, dev, frontend, qa, security, code-reviewer, devops, pm, designer,
+                  data, mongolist, content-writer, growth, market-researcher, marketing-lead, seo,
+                  social-media, sales, finance, support, researcher]   # roster roles with hand != none
+  handoff_skill: external-bridge          # fallback: also matched if a card carries this skill
 ```
 
+`handoff_roles` is **derived from the team roster** (every role with `hand != none`, i.e. executed
+by an external agentic hand). Regenerate it when `roster.hand` changes:
+
+```bash
+python team/scripts/gen-handoff-roles.py
+```
+
+**Model implication (OC, current roster).** Every leaf role has `hand: claude-code` (only the
+`cto` / `chief-of-staff` orchestrators are `hand: none`), and headless `claude -p` (③) is hard-locked
+(`cc.sh lock`). So **all leaf cards route to the human-driven bridge** — Hermes orchestrates
+autonomously on ①, but execution is human-in-the-loop in interactive ②. To make some routine work
+run autonomously instead, remove those roles from `handoff_roles` and give them an autonomous-① engine.
+
 **Activation (OC).** This patch is applied locally but **INERT** until:
-1. `kanban.handoff_worker_cmd` is set (above), pointing at OC's bridge, and
+1. `kanban.handoff_worker_cmd` + `handoff_roles` are set (above), and
 2. the dispatcher is running (`kanban.dispatch_in_gateway: true`).
 
 Safety prerequisite (done): `cc.sh lock` has hard-stashed all headless Claude credentials, so

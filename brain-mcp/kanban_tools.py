@@ -251,13 +251,17 @@ SIGNAL_KINDS = {"done", "blocked", "failed"}
 
 
 def awaiting_hand(board=None, db_path=None, limit=50):
-    """外部手的取活面(handoff/pickup):列出**正在等外部手**的卡 + 它的 run_id。这些卡已被 bridge
-    claim(status=running),所以不在 my_work 的 ready 队列里——手从这里认领,拿 run_id 去 check_run/
-    signal。手不 claim(bridge 已持有 run);手只做活 + 报信号。"""
+    """外部手的取活面(handoff/pickup):列出**正在等外部手**的 running 卡 + run_id。判定与 dispatcher
+    一致——卡的 assignee 是"外部手角色"(roster.hand≠none,即 role_executor 非空)**或**卡带
+    external-bridge skill。这些卡已被 bridge claim(running),不在 my_work ready 队列里;手据此拿
+    run_id 做 check_run/signal,不 claim(bridge 已持 run)。"""
+    import team_tools as TEAM  # roster-derived,与 dispatcher 的 handoff_roles 同源(hand≠none)
     out = []
     with _open(board, db_path) as conn:
         for t in kb.list_tasks(conn, status="running", limit=200):
-            if BRIDGE_SKILL in (getattr(t, "skills", None) or []):
+            handoff = (BRIDGE_SKILL in (getattr(t, "skills", None) or [])
+                       or (t.assignee and TEAM.role_executor(t.assignee) is not None))
+            if handoff:
                 out.append({"id": t.id, "title": t.title, "assignee": t.assignee,
                             "run_id": getattr(t, "current_run_id", None)})
     return {"board": _label(board, db_path), "count": len(out), "awaiting": out[:limit]}
