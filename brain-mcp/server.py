@@ -9,10 +9,15 @@ Direction-B realization (ADR 0002): CC is the center; this is the brain offered
 as a tool. Reasoning lives in CC (②) / future Hermes-on-LKEAP think tools (①) —
 NEVER `claude -p` (③). These kanban tools make no model call at all (Zone 0).
 
-Transport: stdio. In the hermes-agent container, hermes_cli + fastmcp are present.
-Run:   python /one-creator/brain-mcp/server.py
-Wire:  claude mcp add brain-mcp -- docker compose exec -T hermes-agent \
-                                    python /one-creator/brain-mcp/server.py
+Transport (OC_MCP_TRANSPORT):
+  stdio (default) — same-host / selftest.
+  http            — streamable-HTTP service for ROAMING CC (Mac / remote Ubuntu)
+                    that cannot read local files. Bound to the Ubuntu Tailscale IP
+                    by docker (zero public surface); tailnet membership = auth, no
+                    token (same as the Windows bridge). NEVER a public domain.
+Run (service):  OC_MCP_TRANSPORT=http python /one-creator/brain-mcp/server.py
+Wire (remote):  claude mcp add brain-mcp --transport http \
+                    http://<UBUNTU_TS_IP>:8930/mcp
 """
 import os
 import sys
@@ -23,7 +28,14 @@ import think_tools as T  # noqa: E402
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
-mcp = FastMCP("brain-mcp")
+# Transport (ADR 0002 + 漫游 CC 决策):stdio=同机/selftest;http=streamable-HTTP 服务,
+# 供 Mac/远程 Ubuntu 的 CC 经 Tailscale 连。容器内绑 0.0.0.0,docker 只发布在 Ubuntu
+# 的 Tailscale IP 上(零公网面);tailnet 成员即鉴权,无 token。绝不上公网域名。
+_TRANSPORT = os.environ.get("OC_MCP_TRANSPORT", "stdio").lower()
+_HOST = os.environ.get("OC_MCP_HOST", "127.0.0.1")
+_PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
+
+mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 
 
 @mcp.tool()
@@ -97,4 +109,7 @@ def think_route_task(title: str, body: str | None = None,
 
 
 if __name__ == "__main__":
-    mcp.run()
+    if _TRANSPORT == "http":
+        mcp.run(transport="streamable-http")   # 服务:漫游 CC 经 tailnet 连
+    else:
+        mcp.run()                              # stdio:同机 / selftest
