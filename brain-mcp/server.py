@@ -151,6 +151,19 @@ async def signal(task_id: str, run_id: int, sig: str, result: str | None = None,
 
 
 @mcp.tool()
+async def awaiting_hand(project: str | None = None, board: str | None = None,
+                        ctx: Context | None = None) -> dict:
+    """As an external hand, PICK UP work (ADR bridge handoff): lists cards awaiting an external hand
+    + their run_id. These are claimed by a bridge (status=running), so they're NOT in my_work's
+    ready queue — take one, do it in interactive ②, poll kanban_check(run_id) for cancel, and
+    signal(run_id, 'done', result) when finished. You do NOT claim (the bridge owns the run)."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], "via": sc["via"], **K.awaiting_hand(board=sc["board"])}
+
+
+@mcp.tool()
 async def kanban_comment(task_id: str, body: str, project: str | None = None,
                          board: str | None = None, author: str = "claude-code",
                          ctx: Context | None = None) -> dict:

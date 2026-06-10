@@ -245,9 +245,32 @@ def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
             "text": "\n".join(parts)}
 
 
-# ── bridge signal channel(ADR bridge):外部交互手 → bridge worker。手不自己改卡状态(MCP 不动
-#    控制态),只留一条"我完事了"的信号;拥有原生 run 的 bridge 据此做原生 complete/block。run-scoped。
+# ── bridge:外部手 = 原生 worker 等信号(ADR bridge)─────────────────────────────────────
+BRIDGE_SKILL = "external-bridge"   # 带这个 skill 的卡 → dispatcher spawn bridge,不是 LLM worker
 SIGNAL_KINDS = {"done", "blocked", "failed"}
+
+
+def awaiting_hand(board=None, db_path=None, limit=50):
+    """外部手的取活面(handoff/pickup):列出**正在等外部手**的卡 + 它的 run_id。这些卡已被 bridge
+    claim(status=running),所以不在 my_work 的 ready 队列里——手从这里认领,拿 run_id 去 check_run/
+    signal。手不 claim(bridge 已持有 run);手只做活 + 报信号。"""
+    out = []
+    with _open(board, db_path) as conn:
+        for t in kb.list_tasks(conn, status="running", limit=200):
+            if BRIDGE_SKILL in (getattr(t, "skills", None) or []):
+                out.append({"id": t.id, "title": t.title, "assignee": t.assignee,
+                            "run_id": getattr(t, "current_run_id", None)})
+    return {"board": _label(board, db_path), "count": len(out), "awaiting": out[:limit]}
+
+
+def subscribe(card, platform, chat_id, thread_id=None, board=None, db_path=None):
+    """派活建订阅:把 card 订到 (platform, chat_id),完成时原生 notifier 推这条 chat。幂等。"""
+    if not (platform and chat_id):
+        return {"ok": False, "reason": "platform/chat_id 空"}
+    with _open(board, db_path) as conn:
+        kb.add_notify_sub(conn, task_id=card, platform=platform, chat_id=chat_id,
+                          thread_id=thread_id)
+    return {"ok": True, "card": card, "platform": platform, "chat_id": chat_id}
 
 
 def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=None, db_path=None):
