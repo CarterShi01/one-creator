@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import kanban_tools as K  # noqa: E402
+import think_tools as T  # noqa: E402
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -67,6 +68,32 @@ def kanban_block(task_id: str, reason: str, board: str | None = None) -> dict:
     """Block a card (->blocked) when you hit a HITL gate / irreversible action /
     uncertainty. Stops the card and surfaces it for the founder to decide."""
     return K.block(task_id, reason, board=board)
+
+
+# ── slice 3 · think tools — reasoning on engine ① (LKEAP), NEVER Anthropic/③ ──
+# These FRONT-LOAD work on the cheap brain so the founder's in-loop CC time (②) is
+# pure leverage. PURE reasoning: they return a plan/decision, write nothing — hand
+# the output to the kanban_* tools above to stage cards. (ADR 0002 slice 3.)
+
+@mcp.tool()
+def think_decompose_goal(goal: str, context: str | None = None,
+                         roles: list[str] | None = None,
+                         max_subtasks: int = 8) -> dict:
+    """Break a high-level GOAL into ordered, dependency-aware subtasks, reasoning on
+    the brain's cheap engine ① (LKEAP), not Anthropic. Returns a plan (seq, title,
+    rationale, role, depends_on, hitl_gate, acceptance); writes nothing. Use this to
+    pre-chew a goal, then create cards with kanban_* from the returned subtasks."""
+    return T.decompose_goal(goal, context=context, roles=roles, max_subtasks=max_subtasks)
+
+
+@mcp.tool()
+def think_route_task(title: str, body: str | None = None,
+                     roles: list[str] | None = None) -> dict:
+    """Route a task to the best role + recommend execution engine + flag HITL,
+    reasoning on engine ① (LKEAP). Engine rec follows ADR 0002: think→①,
+    execute→② interactive CC, ③ avoided for routine. Returns assignee_role, engine,
+    hitl_gate, gate, rationale."""
+    return T.route_task({"title": title, "body": body or ""}, roles=roles)
 
 
 if __name__ == "__main__":

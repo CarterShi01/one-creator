@@ -6,7 +6,7 @@
 > ⚠️ 区分:**本目录 = 我们*暴露*的 MCP 服务**;我们*消费*的第三方 MCP(lark/playwright/
 > windows 远程手)配置在 `hermes-home/config.yaml` 的 `mcp_servers:`,与此无关。
 
-## 现状:Slice 1 = kanban(编排脊柱)
+## 现状:Slice 1 = kanban(编排脊柱) · Slice 3 = think(在 ① 上动脑)
 
 交互式 CC 经 MCP 拉 ready 卡 → 执行 → 回写状态/评论/完成/阻塞。看板用的是
 **`hermes_cli.kanban_db` 同一个真相源**(webui/dispatcher 也读它),不另起第二个任务库。
@@ -21,11 +21,29 @@
 | `kanban_complete` | 完成 →done + 记 result |
 | `kanban_block` | 撞 HITL/不可逆/拿不准 →blocked,交回创始人 |
 
+### Slice 3 = think(`think_tools.py`)—— brain-mcp **第一次真动脑**
+
+让**便宜的大脑(①)前置思考**:你不在时把目标拆成 ready 卡、给任务定角色/引擎,
+等你带交互式 CC(②)入环时是拉"已嚼好"的卡,而不是从零想。**推理跑在引擎 ①
+(LKEAP via `cli-proxy-api` 路由),非 Anthropic、不碰 6-15 计费/封号域。**
+
+**工具面(2 个,纯推理,只调 ①,写零数据):**
+| 工具 | 作用 |
+|---|---|
+| `think_decompose_goal` | 把高层目标拆成有序、依赖清晰的子任务(seq/role/depends_on/**hitl_gate**/acceptance)。**只返回计划,不建卡** —— 把结果交给上面的 `kanban_*` 落卡 |
+| `think_route_task` | 给任务定 角色 + 执行引擎(①想/②做/③避免)+ 标 HITL 硬门 |
+
+> **纯推理、不写库**:think 工具产出"计划/决策",落卡是另一步(Zone 0 的 `kanban_*`),
+> 刻意分开,让"动脑(①)"和"数据操作(Zone 0)"不混。
+
 ## 成本纪律(ADR 0002,务必守住)
 
-- 本层**全是数据操作(Zone 0),永不调模型**。推理留在 **② 交互式 CC(flat Max)**;
-  未来的 `decompose/route/distill` think 工具会跑在 **① Hermes/LKEAP(便宜、非 Anthropic)**。
-- **此服务永不发 `claude -p`(③)**。要给 CC 配的话也用交互式,别让任何 MCP 工具背着你起 headless claude。
+- **kanban 层全是数据操作(Zone 0),永不调模型**;**think 层只调引擎 ①**(LKEAP,便宜、非 Anthropic)。
+  执行推理留在 **② 交互式 CC(flat Max)**。
+- **此服务永不发 `claude -p`(③),也永不打 Anthropic。** think 工具内置硬背板
+  `_guard_engine_one`:base_url 指向 Anthropic、或 model 以 `claude` 开头,直接拒绝。
+- 引擎 ① 接法(默认即容器内值,可用 env 覆盖):`OC_BRAIN_LLM_BASE_URL=http://cli-proxy-api:8317`、
+  `OC_BRAIN_LLM_MODEL=tc-code`、`OC_BRAIN_LLM_API_KEY=local-router-key`(计量 key,非订阅 OAuth)。
 
 ## 怎么挂上(host 交互式 CC + 容器内 stdio)
 
@@ -42,14 +60,23 @@ claude mcp add brain-mcp -- docker compose exec -T hermes-agent \
 ## 验证(离线、确定性、不碰真看板)
 
 ```bash
-python3 brain-mcp/selftest.py        # 12/12:对隔离临时库跑通 pull→own→progress→finish + block
+python3 brain-mcp/selftest.py        # 12/12:kanban — 对隔离临时库跑通 pull→own→progress→finish + block
+python3 brain-mcp/selftest_think.py  # 21/21:think — 注入假 LLM,验提示装配/JSON容错/HITL门/引擎①背板/错误处理(离线、零花费)
 ```
-selftest 用 `OC_HERMES_SRC=vendor/hermes-agent` 在沙箱里直接 import 真 `kanban_db`,跑全闭环,不依赖容器、不碰真实看板。
+- kanban selftest 用 `OC_HERMES_SRC=vendor/hermes-agent` 直接 import 真 `kanban_db`,跑全闭环,不碰真实看板。
+- think selftest 把引擎 ① 调用**注入成假函数**,纯 stdlib、不联网、不花钱 —— 验的是接线/解析/规则,不是 LLM 质量。
+
+**真连 ① 冒烟(在容器内,会真花一点 LKEAP 计量,不碰 Anthropic):**
+```bash
+docker compose exec -T hermes-agent python3 -c \
+ "import sys; sys.path.insert(0,'/one-creator/brain-mcp'); import think_tools as T; \
+  print(T.decompose_goal('给 notebook 加全文搜索并上线'))"
+```
 
 ## 路线(后续 slice,均守"图书管理员 not 思考者")
 
 - **slice 2 · memory**:`memory_search/read/write` + notebook 读写(直接读写 plain-md,Zone 0)。
-- **slice 3 · think**(① 上)`decompose_goal / route_task`:调 Hermes/LKEAP 拆解/路由,**不走 ③**。
-- **slice 4 · roster/skills/governance**:读 `team/*.yaml`、查 7 硬门。
+- ~~**slice 3 · think**(① 上)`decompose_goal / route_task`~~ ✅ **已落地**(`think_tools.py` + `selftest_think.py`)。
+- **slice 4 · roster/skills/governance**:读 `team/*.yaml`、查 7 硬门(route 可据真 roster 路由)。
 
 每加一个能力 = 加一个 `*_tools.py`(纯函数 + selftest)+ 在 `server.py` 注册几个 `@mcp.tool`。
