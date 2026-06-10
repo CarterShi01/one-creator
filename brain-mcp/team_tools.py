@@ -60,7 +60,7 @@ def roster_query(role=None, capability=None, division=None, tier=None):
 
 
 def roster_role_names():
-    """Just the role names — feeds think_route_task so routing reasons over the real roster."""
+    """Just the role names from the roster (a plain accessor; routing/orchestration is Hermes's)."""
     return [x.get("name") for x in _load_roster() if x.get("name")]
 
 
@@ -178,6 +178,6 @@ def team_manifest():
         "governance": {"hard_gates": [g for g, _ in HARD_GATES],
                        "policy": "撞硬门=永久人工(ADR 0002 七硬门)"},
         "acquire_via": "MCP:roster_query / team_manifest / governance_check / memory_* / "
-                       "kanban_* / delegate / my_work",
+                       "kanban_* / my_work / report",
         "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,engines,toolhands}.yaml",
     }

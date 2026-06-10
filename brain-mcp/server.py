@@ -26,12 +26,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import kanban_tools as K  # noqa: E402
-import think_tools as T  # noqa: E402
 import memory_tools as M  # noqa: E402
 import team_tools as TEAM  # noqa: E402
 import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
-import plan_tools as PLAN  # noqa: E402  (#1 leverage loop: prepare-only staging)
 import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
@@ -166,37 +164,7 @@ async def kanban_block(task_id: str, reason: str, project: str | None = None,
     return K.block(task_id, reason, board=sc["board"])
 
 
-# ── slice 3 · think tools — reasoning on engine ① (LKEAP), NEVER Anthropic/③ ──
-# PURE reasoning: return a plan/decision, write nothing. Project-agnostic (hand the
-# output to the kanban_* tools above to stage cards). (ADR 0002 slice 3.)
-
-@mcp.tool()
-def think_decompose_goal(goal: str, context: str | None = None,
-                         roles: list[str] | None = None,
-                         max_subtasks: int = 8) -> dict:
-    """Break a high-level GOAL into ordered, dependency-aware subtasks, reasoning on
-    the brain's cheap engine ① (LKEAP), not Anthropic. Returns a plan (seq, title,
-    rationale, role, depends_on, hitl_gate, acceptance); writes nothing. Use this to
-    pre-chew a goal, then create cards with kanban_* from the returned subtasks."""
-    return T.decompose_goal(goal, context=context, roles=roles, max_subtasks=max_subtasks)
-
-
-@mcp.tool()
-def think_route_task(title: str, body: str | None = None,
-                     roles: list[str] | None = None) -> dict:
-    """Route a task to the best role + recommend execution engine + flag HITL,
-    reasoning on engine ① (LKEAP). Routes over the REAL roster (23×11) unless `roles`
-    given. Engine rec follows ADR 0002: think→①, execute→② interactive CC, ③ avoided."""
-    if roles is None:
-        roles = TEAM.roster_role_names() or None
-    r = T.route_task({"title": title, "body": body or ""}, roles=roles)
-    role = r.get("assignee_role") if isinstance(r, dict) else None
-    if role:
-        r["executor"] = TEAM.role_executor(role)   # ADR 0007 多脑:role.hand = 哪个执行器
-    return r
-
-
-# ── slice 4 · team tools — OC's org/governance layer (team/), Zone 0 (ADR 0005) ──
+# ── team tools — OC's org/governance layer (team/), Zone 0 (ADR 0005) ──
 # CC consumes these before acting: 派给谁(roster)/ 该不该停(7 硬门). CC doesn't own team.
 
 @mcp.tool()
@@ -226,44 +194,8 @@ def team_manifest() -> dict:
     return TEAM.team_manifest()
 
 
-# ── ADR 0007 · 多脑协调(CC/Codex 同级,经 MCP + 共享 kanban 队列)──────────────────
-# CC 撞到该交给别的执行器的活 → delegate 路由+落卡(assignee=role,role.hand=执行器);
-# 每个执行器(CC/Codex)经 my_work 按自己 hand 拉卡、做完 kanban_complete 回写。Zone 0。
-
-@mcp.tool()
-async def delegate(title: str, body: str | None = None, assignee: str | None = None,
-                   project: str | None = None, board: str | None = None,
-                   ctx: Context | None = None) -> dict:
-    """Delegate a task to the super-team (ADR 0007 链接者). Pass assignee=role to target a
-    role, or omit to auto-route on engine ① over the real roster. Stages a card via plan's
-    PREPARE-ONLY shell (ADR 0002: dispatcher guard + HITL sticky-block; NEVER executes/
-    spawns). assignee=role; role.hand = which executor pulls it (CC/Codex) via my_work."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    gov = TEAM.governance_check(f"{title} {body or ''}")
-    role, routed = assignee, None
-    if not role:
-        routed = T.route_task({"title": title, "body": body or ""},
-                              roles=TEAM.roster_role_names() or None)
-        role = routed.get("assignee_role") if isinstance(routed, dict) else None
-    if not role:
-        return {"error": "无法确定 assignee:传 assignee=role,或①路由失败", "routed": routed}
-    executor = TEAM.role_executor(role)
-    # ★ 经 plan 的 prepare-only 安全外壳落卡(ADR 0002):dispatcher 硬门(自动派发开着会拒绝)
-    #   + 撞 7 硬门的卡 sticky-block + 永不执行/spawn。delegate 只挂卡,不自己跑。
-    staged = PLAN.stage_plan([{"title": title, "body": body, "assignee": role}],
-                             goal=title, board=sc["board"])
-    refused = bool(staged.get("refused"))
-    return {"project": sc["board"], "role": role, "executor": executor,
-            "governance": {"blocked": gov.get("blocked"), "gates": gov.get("gates")},
-            "routed": routed, "staged": staged,
-            "next": ("⚠️ kanban.dispatch_in_gateway=true(自动派发开着)→ 被硬门拒绝铺卡(见 "
-                     "staged.decision):先关自动派发,或承担风险。" if refused else
-                     f"卡已铺(prepare-only,delegate 不执行);执行器 '{executor}' 经 "
-                     f"my_work(executor='{executor}') 拉取后在交互式 ② 里做。"
-                     + ("撞硬门已 sticky-block,先问创始人 YES。" if gov.get("blocked") else ""))}
-
+# ── ADR 0007 · 多脑协调:每个执行器(CC/Codex)经 my_work 按自己 hand 从共享 kanban 拉卡。
+# 编排(派活/路由)归 Hermes(ADR 0009);手只拉+做+report,不自己 delegate。
 
 @mcp.tool()
 async def my_work(executor: str, status: str = "ready", project: str | None = None,
@@ -277,38 +209,6 @@ async def my_work(executor: str, status: str = "ready", project: str | None = No
     roles = TEAM.roles_for_executor(executor)
     return {"project": sc["board"], "executor": executor,
             **K.list_for_roles(roles, status=status, board=sc["board"])}
-
-
-# ── #1 杠杆环 · prepare-only 落卡(ADR 0006)— 两入口、一函数,PROJECT-SCOPED ────────
-# 把目标铺成被审过的看板卡(不执行)。在场入口=plan_stage(你用 CC/Opus 现场拆好→落卡,不绕①);
-# 离场入口=plan_prepare_goal(让便宜①无人值守预备菜)。都带安全外壳:dispatcher 硬门(自动驾驶开着会
-# 拒绝)+ 撞 7 硬门的卡 sticky-block + 只动本 project 的卡 + 永不 spawn。执行回流靠 kanban_* 边做边写。
-
-@mcp.tool()
-async def plan_stage(subtasks: list[dict], goal: str | None = None,
-                     project: str | None = None, board: str | None = None,
-                     ctx: Context | None = None) -> dict:
-    """在场入口:你已用 CC(Opus,走 Max)把目标拆好,把 subtasks 落成本 project 的看板卡(**不绕①**)。
-    Each subtask: {title, body?, assignee?, depends_on?(0-based indices)}. Prepare-only:永不执行;
-    撞 7 硬门的卡自动 sticky-block 等你 YES。撞 dispatcher 自动驾驶会拒绝(见返回的 decision)。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"],
-            **PLAN.stage_plan(subtasks, goal=goal, board=sc["board"])}
-
-
-@mcp.tool()
-async def plan_prepare_goal(goal: str, context: str | None = None,
-                            project: str | None = None, board: str | None = None,
-                            ctx: Context | None = None) -> dict:
-    """离场入口:让便宜的①把目标拆成本 project 的看板卡(无人值守预备菜)。在场请改用 plan_stage(走你
-    的 Opus,质量更高)。Prepare-only + dispatcher 硬门(自动驾驶开着会拒绝并交出决策)。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"],
-            **PLAN.prepare_goal(goal, context=context, board=sc["board"])}
 
 
 # ── 手→board 反馈(ADR 0008 outbox)+ 确定性 housekeeping(ADR 0009)──────────────────

@@ -159,7 +159,8 @@ def block(task_id, reason, board=None, db_path=None):
 
 
 def create(title, assignee=None, body=None, board=None, db_path=None):
-    """Create (stage) a card — used by delegate to put a routed task on the queue."""
+    """Create (stage) a card — low-level primitive (Hermes orchestrates via its own native
+    kanban; this is used internally / by selftests). Hands don't create cards (ADR 0009)."""
     if not (title or "").strip():
         return {"error": "empty title"}
     with _open(board, db_path) as conn:
