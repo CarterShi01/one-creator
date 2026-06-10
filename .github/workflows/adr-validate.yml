@@ -1,0 +1,24 @@
+# ADR frontmatter 校验 —— install-adr.sh 落进项目 repo 的 .github/workflows/。
+# 在 PR/push 改动 docs/adr/** 时跑;frontmatter 不合 schema 或编号/状态链不对 → 红。
+# 这是 ADR-as-code 的 "CI 当门"(对齐 hitl-governance:merge 人工门 + ADR 是架构卡 DoD)。
+name: adr-validate
+on:
+  pull_request:
+    paths: ["docs/adr/**"]
+  push:
+    paths: ["docs/adr/**"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml jsonschema
+      - name: Validate ADR frontmatter
+        run: python3 docs/adr/scripts/validate-adr.py docs/adr
+      - name: Index in sync(生成的 README 应已提交)
+        run: |
+          python3 docs/adr/scripts/gen-adr-index.py docs/adr
+          git diff --exit-code docs/adr/README.md \
+            || (echo "::error::docs/adr/README.md 过期,请跑 gen-adr-index.py 并提交"; exit 1)
