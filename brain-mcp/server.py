@@ -28,6 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import kanban_tools as K  # noqa: E402
 import think_tools as T  # noqa: E402
 import memory_tools as M  # noqa: E402
+import team_tools as TEAM  # noqa: E402
+import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
@@ -150,10 +152,47 @@ def think_decompose_goal(goal: str, context: str | None = None,
 def think_route_task(title: str, body: str | None = None,
                      roles: list[str] | None = None) -> dict:
     """Route a task to the best role + recommend execution engine + flag HITL,
-    reasoning on engine ① (LKEAP). Engine rec follows ADR 0002: think→①,
-    execute→② interactive CC, ③ avoided for routine. Returns assignee_role, engine,
-    hitl_gate, gate, rationale."""
+    reasoning on engine ① (LKEAP). Routes over the REAL roster (23×11) unless `roles`
+    given. Engine rec follows ADR 0002: think→①, execute→② interactive CC, ③ avoided."""
+    if roles is None:
+        roles = TEAM.roster_role_names() or None
     return T.route_task({"title": title, "body": body or ""}, roles=roles)
+
+
+# ── slice 4 · team tools — OC's org/governance layer (team/), Zone 0 (ADR 0005) ──
+# CC consumes these before acting: 派给谁(roster)/ 该不该停(7 硬门). CC doesn't own team.
+
+@mcp.tool()
+def roster_query(role: str | None = None, capability: str | None = None,
+                 division: str | None = None, tier: str | None = None) -> dict:
+    """Who can do what (roster, 23 roles × 11 divisions). role=exact name → full record;
+    else filter by capability (keyword) / division / tier; nothing → list all. Use this
+    to pick who a task belongs to."""
+    return TEAM.roster_query(role=role, capability=capability, division=division, tier=tier)
+
+
+@mcp.tool()
+def governance_check(action: str) -> dict:
+    """Does ACTION trip one of the 7 permanent HITL hard gates (merge/push, delete data,
+    spend, external-send, credential change, legal/ethnic-language, modify running stack)?
+    Rule-based safety net (complements your judgment, not replaces it). If blocked=true,
+    you MUST kanban_block the card and ask the founder — never auto-execute (ADR 0002)."""
+    return TEAM.governance_check(action)
+
+
+# ── notebook tools — OC's knowledge base (notebook/), Zone 0 — 多源吸收的召回面 ──
+
+@mcp.tool()
+def notebook_search(query: str) -> dict:
+    """Search OC's knowledge notebook (plain-md knowledge base) for `query`. Use to
+    recall distilled knowledge/lessons you've accumulated, across all projects."""
+    return NB.search(query)
+
+
+@mcp.tool()
+def notebook_read(path: str) -> dict:
+    """Read one notebook md by relative path (from notebook_search hits)."""
+    return NB.read(path)
 
 
 # ── slice 2 · memory tools — OC's personal-context layer (ADR 0005), Zone 0 ──────
@@ -212,6 +251,18 @@ async def memory_list(project: str | None = None, board: str | None = None,
     which project is current. Use to see what OC remembers."""
     sc = await P.resolve(ctx, project=project, board=board)
     return M.list_(slug=sc.get("board"))
+
+
+@mcp.tool()
+async def memory_ingest_adr(markdown: str, project: str | None = None,
+                            board: str | None = None, ctx: Context | None = None) -> dict:
+    """Ingest ONE ADR's markdown into THIS project's memory (append a compact summary so
+    OC recalls the decision even without the repo checked out — ADR 0005 多源吸收).
+    Read a docs/adr/*.md file's content and pass it here; call once per ADR."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return M.ingest_adr(markdown, slug=sc["board"])
 
 
 if __name__ == "__main__":

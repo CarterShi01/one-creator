@@ -15,6 +15,7 @@ side effect — that's how "联邦记忆,引用而不吞并" stays true.
 """
 import glob
 import os
+import re
 import time
 
 # Human-curated / brain-injected — tools READ but never auto-append.
@@ -123,6 +124,51 @@ def write(content, scope="project", slug=None, title=None):
     return {"ok": True, "scope": scope, "slug": slug,
             "file": os.path.relpath(path, _root()),
             "appended_bytes": len(entry.encode("utf-8"))}
+
+
+_ADR_SECTION = "## ADRs(从 repo 吸收)"
+
+
+def _parse_adr(md):
+    """Extract {id,title,status,date} frontmatter + the Y-statement from an ADR md."""
+    fm = {}
+    m = re.match(r"\s*---\n(.*?)\n---", md or "", re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            mm = re.match(r'\s*([A-Za-z_]+):\s*"?([^"\n]+?)"?\s*$', line)
+            if mm and mm.group(1) in ("id", "title", "status", "date"):
+                fm[mm.group(1)] = mm.group(2).strip()
+    ym = re.search(r"^>\s*\*\*Y-statement[^*]*\*\*\s*[:：]?\s*(.+)$", md or "", re.M)
+    yst = ym.group(1).strip().rstrip("。").strip()[:300] if ym else ""
+    return fm, yst
+
+
+def ingest_adr(markdown, slug=None):
+    """Ingest ONE ADR's markdown into the project memory namespace — append a compact
+    summary line under an 'ADRs(从 repo 吸收)' section, so OC can recall the decision
+    even without the repo checked out (ADR 0005 '多源吸收'). CC reads docs/adr/*.md and
+    feeds each here (keeps the boundary: CC reads files, OC stores)."""
+    if not slug:
+        return {"error": "ingest 需要已解析的 project(传 project= 或客户端上报 roots)"}
+    fm, yst = _parse_adr(markdown)
+    if not fm.get("id"):
+        return {"error": "ADR frontmatter 解析失败(需 --- id/title/status --- 头)"}
+    entry = (f"- ADR {fm.get('id')} [{fm.get('status', '?')}] {fm.get('title', '')}"
+             + (f" — {yst}" if yst else ""))
+    path = _project_file(slug, create=True)
+    existing = _read(path, limit=10**9) if os.path.isfile(path) else ""
+    if entry in existing:
+        return {"ok": True, "slug": slug, "adr": fm.get("id"), "deduped": True,
+                "file": os.path.relpath(path, _root())}
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            if _ADR_SECTION not in existing:
+                f.write("\n" + _ADR_SECTION + "\n")
+            f.write(entry + "\n")
+    except OSError as e:
+        return {"error": f"write failed: {e}"}
+    return {"ok": True, "slug": slug, "adr": fm.get("id"), "title": fm.get("title"),
+            "file": os.path.relpath(path, _root())}
 
 
 def list_(slug=None):
