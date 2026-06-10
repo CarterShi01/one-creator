@@ -262,15 +262,8 @@ def awaiting_hand(board=None, db_path=None, limit=50):
                             "run_id": getattr(t, "current_run_id", None)})
     return {"board": _label(board, db_path), "count": len(out), "awaiting": out[:limit]}
 
-
-def subscribe(card, platform, chat_id, thread_id=None, board=None, db_path=None):
-    """派活建订阅:把 card 订到 (platform, chat_id),完成时原生 notifier 推这条 chat。幂等。"""
-    if not (platform and chat_id):
-        return {"ok": False, "reason": "platform/chat_id 空"}
-    with _open(board, db_path) as conn:
-        kb.add_notify_sub(conn, task_id=card, platform=platform, chat_id=chat_id,
-                          thread_id=thread_id)
-    return {"ok": True, "card": card, "platform": platform, "chat_id": chat_id}
+# 注:不在此自建订阅。原生 Hermes 在"从某 chat 创建任务"时自动订该 chat(gateway auto-subscribe
+# on create);agent 建的卡若要订,应在建卡时用当前对话的 chat 订(编排层的事),不是这里。
 
 
 def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=None, db_path=None):

@@ -142,19 +142,6 @@ def main():
     check("非 bridge 的 running 卡不在 awaiting_hand",
           cp not in [x["id"] for x in K.awaiting_hand(db_path=db)["awaiting"]])
 
-    # ---- 11) 派活建订阅:subscribe 写订阅,幂等 ----
-    s1 = K.subscribe(c8, "feishu", "chat-42", db_path=db)
-    check("subscribe → ok", s1.get("ok") is True)
-
-    def _sub_count():
-        with K._open(None, db) as conn:
-            return conn.execute(
-                "SELECT COUNT(*) AS n FROM kanban_notify_subs WHERE task_id=? AND chat_id=?",
-                (c8, "chat-42")).fetchone()["n"]
-    check("订阅落库(notifier 完成时会推这条 chat)", _sub_count() == 1)
-    K.subscribe(c8, "feishu", "chat-42", db_path=db)  # 再订一次
-    check("subscribe 幂等(再订仍只有 1 条)", _sub_count() == 1)
-
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
