@@ -90,11 +90,12 @@ def tick(card, run_id, *, board=None, db_path=None):
     return ("continue", None)   # unknown sig kind → keep waiting
 
 
-def run(card, run_id, *, board=None, db_path=None, interval=900,
+def run(card, run_id, *, board=None, db_path=None, interval=120,
         max_wait_seconds=None, _clock=time.time, _sleep=time.sleep):
     """Bridge main loop: tick → sleep → repeat until terminal. BLOCKS — this is the live process
-    that keeps the native run open. interval=15min gives a 4x margin under the 1h heartbeat-stale
-    window (detect_stale_running), so host suspend / DB-lock jitter can't starve a heartbeat.
+    that keeps the native run open. interval=120s sets BOTH the heartbeat cadence (far under the 1h
+    heartbeat-stale window — detect_stale_running — so jitter/suspend can't starve it) AND how fast
+    a hand's done/cancel signal is picked up. Override per process via OC_BRIDGE_INTERVAL_SECONDS.
 
     After ``max_wait_seconds`` (default BRIDGE_MAX_WAIT_SECONDS = 7d) of waiting with no terminal
     signal, the bridge BLOCKS the card for founder review — the backstop against a REMOTE hand that
@@ -168,7 +169,8 @@ def main():
     board = os.environ.get("HERMES_KANBAN_BOARD")
     if not card or not run_id:
         sys.exit("bridge: missing HERMES_KANBAN_TASK / HERMES_KANBAN_RUN_ID")
-    action, detail = run(card, int(run_id), board=board)
+    interval = int(os.environ.get("OC_BRIDGE_INTERVAL_SECONDS", "120"))
+    action, detail = run(card, int(run_id), board=board, interval=interval)
     print(f"bridge {card} run {run_id} → {action}: {detail}")
 
 
