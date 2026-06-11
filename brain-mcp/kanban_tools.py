@@ -196,8 +196,8 @@ def create(title, assignee=None, body=None, board=None, db_path=None):
 
 
 def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):
-    """List cards whose assignee is one of `roles` (multi-brain: an executor pulls the
-    cards for every role whose hand == that executor)."""
+    """List cards whose assignee is one of `roles` (a human-driven hand lists the cards for
+    every role whose hand == that executor; read-only pick, not autonomous pull — ADR 0014)."""
     rs = set(roles or [])
     with _open(board, db_path) as conn:
         tasks = kb.list_tasks(conn, status=status, limit=200)
