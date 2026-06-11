@@ -7,13 +7,15 @@ style). The thing being evolved = the roster of profile descriptions (the surfac
 kanban_decompose routes on). Fitness = routing accuracy on our labeled probe set. The winner's
 descriptions get written back to roster `does/owns` → regenerate profiles → native routing improves.
 
-Install the upstream evolver once (no Hermes container needed — only python/uv/git + the proxy):
-    mkdir -p ~/.hermes/cache/darwinian-evolver && cd ~/.hermes/cache/darwinian-evolver
+Install the upstream evolver once (no Hermes container needed — only python/uv/git + the proxy).
+HERMES_HOME is now one-creator/hermes-home (cache lives under it; any writable dir also works):
+    DE=${HERMES_HOME:-~/.hermes}/cache/darwinian-evolver
+    mkdir -p "$DE" && cd "$DE"
     [ -d darwinian_evolver ] || git clone --depth 1 https://github.com/imbue-ai/darwinian_evolver.git
     cd darwinian_evolver && uv sync
 
 Run (model goes through OUR cli-proxy-api — legal metered/LKEAP channel, NOT OAuth):
-    cd ~/.hermes/cache/darwinian-evolver/darwinian_evolver
+    cd "${HERMES_HOME:-~/.hermes}/cache/darwinian-evolver/darwinian_evolver"
     OPENROUTER_API_KEY=local-router-key \
     OC_PROXY_BASE=http://127.0.0.1:8317/v1 EVOLVER_MODEL=brain-model \
     uv run --with openai python /one-creator/team/eval/adapters/evolve_desc.py \
