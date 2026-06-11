@@ -121,6 +121,7 @@ class RosterMutator(Mutator):
 def main():
     ap = __import__("argparse").ArgumentParser()
     ap.add_argument("--output_dir", default="/tmp/evolve_desc")
+    ap.add_argument("--num_iterations", type=int, default=5)   # ← 不是 hyperparam,传给 loop.run()
     register_hyperparameter_args(ap)
     args = ap.parse_args()
     hp = build_hyperparameter_config_from_args(args)
@@ -128,7 +129,7 @@ def main():
     problem = Problem(initial_organism=seed, evaluator=RosterEvaluator(), mutators=[RosterMutator()])
     loop = EvolveProblemLoop(problem=problem, hyperparameter_config=hp, output_dir=args.output_dir)
     best = None
-    for snap in loop.run():
+    for snap in loop.run(num_iterations=args.num_iterations):
         best = snap
     print(f"进化完成 → {args.output_dir}/snapshots/。用 show_snapshot.py 看最高分花名册,"
           f"把胜出的描述写回 roster does/owns → 重跑 gen-profiles → 原生路由即用新描述。")
