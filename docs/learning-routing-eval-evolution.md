@@ -37,8 +37,19 @@
 - 官方 `hermes-agent-self-evolution`(GEPA)—— 域对(改 Hermes 自身描述),**但还没覆盖路由**。
 
 → **所以"用 darwinian 进化描述"并不比"让模型重写一次描述"更原生**——因为根本没有原生的路由优化器。
-**现阶段最对的进化评估方式 = 复用模型本身**(把混淆的描述喂给 brain 模型,一次重写成互斥的 + 重跑
-`score_native` 看涨没涨),~5 行、零框架、零外部依赖。**这不丢"复用原生"原则**(模型就是原生原语)。
+**现阶段进化评估的对路工具 = 模型本身**(把描述喂 brain 模型重写 + 重跑 `score_native` 看涨没涨),
+~5 行、零框架、零外部依赖。**这不丢"复用原生"原则**(模型就是原生原语)。
+
+### ⚠️ 实测:盲目一次"互斥重写" → 75.0%,比手调描述 80.1% 还**降 5 分**(2026-06-11)
+真跑了一把(brain 模型一次把 23 个描述全重写成互斥,probe-200 重评):**132/176=75.0%,反而 ↓5**。
+结论很硬:**这 ~20% 的错不是"措辞不够互斥",是角色职责【真的重叠】**——gtm 集群(marketing-lead/
+market-researcher/growth/social-media/seo/content-writer)、architect↔researcher、dev↔pm 的 **owns 本身就压线**。
+模型把描述改"更互斥"时,丢掉的匹配信号 > 换来的边界清晰,净负。
+
+→ **真正能顶破 80% 的杠杆不是改描述,是改团队设计**:(a) 合并/重切那几个压线角色(**创始人决策**,
+不是评测能自动解的),或 (b) 将来用 **GEPA 读错判轨迹做定向微改**(不是盲目全量重写)。
+**铁律:任何描述重写都必须先过 `score_native` 验证再留下;盲改会降分。** 当前手调描述已接近"团队设计
+所允许的天花板",原生路由没有问题——问题在角色边界。
 
 ## 五、可复用的原则(这条线沉淀下来的)
 
@@ -56,8 +67,10 @@
 
 - **丢掉 darwinian 那条**(删 `team/eval/adapters/evolve_desc.py`)。`score_native.py`(原生路由打分)+
   `to_batch.py`(batch_runner)留着,它们是真·原生评测适配。
-- **进化评估** = 现阶段用模型一次重写混淆描述;**自动/严谨进化**留到将来接 `hermes-agent-self-evolution`(GEPA)
-  并把它扩到"profile 描述/路由"(官方说架构可扩)——那是真原生路径,但属扩展项目级投入,非 turnkey。
+- **进化评估** = 模型重写是工具,但**实测盲改全量降分(80→75)**;所以(1)任何重写必须 `score_native` 验证守护
+  才留;(2)**真杠杆是团队设计**——合并/重切 gtm 集群等压线角色(创始人决策),不是评测自动能解的。
+- **自动/严谨进化**留到将来接 `hermes-agent-self-evolution`(GEPA)、读错判轨迹做**定向**微改并扩到路由
+  (官方说架构可扩)——真原生路径,但属扩展项目级投入,非 turnkey。
 
 来源:[darwinian-evolver skill issue #336](https://github.com/NousResearch/hermes-agent/issues/336) ·
 [Evolutionary Self-Improvement issue #337](https://github.com/NousResearch/hermes-agent/issues/337) ·
