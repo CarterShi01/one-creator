@@ -1,11 +1,18 @@
 # 创业团队花名册 —— ★角色元数据的单一真相源★(install-team.sh / gen-team.sh 都只读这里)。
 # per-role 文件只放"非元数据":profiles/<role>/{SOUL.md(身份), config.overrides.yaml(Hermes config delta),
 #   distribution.yaml(name/version/description/distribution_owned,原生分发清单), skills/}。
-# CC 手插件 → plugins.yaml;引擎抽象 → HANDS.md(+ engines.yaml 草案)。
+# ADR 0014 目录/分配分离:每个角色的"能力分配"(skills / mcp / plugins)全部声明在这里(单一处);
+#   plugins.yaml/toolhands.yaml/engines.yaml 退成"纯目录"(声明一次、被复用)。引擎抽象 → HANDS.md。
+# 能力两类:skills(Hermes 手艺,座位绑定)/ mcp(MCP 工具,浮动)/ plugins(CC 插件,来源在 plugins.yaml 目录)。
 # tier: core=默认装 / optional=--all 才装。autonomy: autonomous=可自跑 / hitl-assistant=产草稿创始人拍板。
-# hand: 默认引擎(claude-code);none=脑侧无手。spawn: leaf / orchestrator。
+# hand: 默认引擎(claude-code,=座位);none=脑侧无手。spawn: leaf / orchestrator。
 team: monge-ai-startup
-defaults: {model: tc-code, hand: claude-code, spawn: leaf}
+defaults:
+  model: tc-code
+  hand: claude-code
+  spawn: leaf
+  plugins: [anthropics-skills/document-skills]                 # 全 CC 手共享(原 plugins.yaml shared)
+  division_plugins: {engineering: [superpowers/superpowers]}   # 按 division 共享(原 plugins.yaml shared_engineering)
 
 roles:
   # ── leadership ──
@@ -36,6 +43,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, diagramming, write-adr-from-decision]
+    plugins: [wshobson/backend-development, wshobson/api-scaffolding]
     does: "系统架构师:选型、接口契约、技术路线、架构评审"
     owns: [设计文档, 接口契约, 技术路线, 架构评审]
     does_not: [写实现, 写测试, merge]
@@ -45,6 +53,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [software-development, autonomous-ai-agents, writing-plans]
+    plugins: [wshobson/backend-development, official/commit-commands]
     does: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR"
     owns: [后端实现, draft-PR]
     does_not: [写测试, 改接口契约, merge, 部署]   # 写测试=qa owns(消除 dev↔qa 重叠)
@@ -55,6 +64,7 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     mcp: [playwright]
     skills: [software-development]
+    plugins: [official/frontend-design]
     does: "前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先"
     owns: [前端实现, draft-PR]
     does_not: [写测试, merge, 部署]
@@ -65,6 +75,7 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     mcp: [playwright]
     skills: [dogfood, software-development]
+    plugins: [wshobson/qa-orchestra]
     does: "测试:审 PR(build/健康/正确性)→人话总结,如实报失败"
     owns: [测试, 测试报告]                    # 唯一 owner of 写测试
     does_not: [改实现, merge]
@@ -74,6 +85,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
+    plugins: [semgrep/semgrep, official/security-guidance]
     does: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge"
     owns: [安全审结论]
     does_not: [改实现, merge]
@@ -83,6 +95,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
+    plugins: [official/code-review, official/pr-review-toolkit]
     does: "独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的"
     owns: [独立评审结论]
     does_not: [评审自己写的, 改实现, merge]
@@ -92,6 +105,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [devops, github]
+    plugins: [wshobson/cicd-automation, wshobson/kubernetes-operations]
     does: "运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写)"
     owns: [部署, 监控, 回滚]                   # 部署/回滚=HITL 硬门(对外/改运行栈)
     does_not: [写实现]
@@ -102,6 +116,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [productivity, research]
+    plugins: [knowledge-work/product-management]
     does: "产品经理:需求澄清、优先级、写清票;不实现"
     owns: [需求票, 优先级, 验收标准]
     does_not: [实现, 执行, merge]
@@ -111,6 +126,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [creative, diagramming]
+    plugins: [knowledge-work/design, official/frontend-design]
     does: "UX/UI 设计:老年友好、大字、语音优先、竖排蒙文排版"
   - name: data
     tier: optional
@@ -118,6 +134,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [data-science, mlops]
+    plugins: [wshobson/machine-learning-ops, wshobson/data-engineering]
     does: "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线"
   - name: mongolist
     tier: core
@@ -125,6 +142,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development]
+    plugins: []   # 项目级(自建 encoding-review + mongolian MCP,先不在目录)
     does: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge"
     owns: [蒙文编码模块, 编码回归审]
     does_not: [merge]
@@ -135,6 +153,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
     skills: [creative]
+    plugins: [marketingskills, knowledge-work/brand-voice]
     does: "内容创作:种草/科普/双语(中+传统蒙文)内容草稿,品牌嗓音"
   - name: growth
     tier: optional
@@ -142,6 +161,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [research, productivity]
+    plugins: [marketingskills]
     does: "增长:转化漏斗、裂变路径、留存、增长实验"
   - name: market-researcher
     tier: optional
@@ -149,6 +169,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
     skills: [research]
+    plugins: [marketingskills]
     does: "市场调研:用户/痛点/竞品/需求信号(内蒙传统蒙文中老年群体)"
   - name: marketing-lead
     tier: optional
@@ -156,6 +177,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [research, productivity]
+    plugins: [marketingskills, knowledge-work/marketing]
     does: "营销负责人:品牌定位、营销策略、各渠道统筹"
   - name: seo
     tier: optional
@@ -163,6 +185,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
     skills: [research, productivity]
+    plugins: [seo-geo/seo-geo, aso/aso-skills]
     does: "SEO/ASO:关键词、内容结构、应用商店优化"
   - name: social-media
     tier: optional
@@ -170,6 +193,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [social-media]
+    plugins: [marketingskills]
     does: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
   # ── gtm-sales / ops / strategy ──
   - name: sales
@@ -178,6 +202,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [productivity, research]
+    plugins: [knowledge-work/sales]
     does: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
   - name: finance
     tier: optional
@@ -185,6 +210,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [productivity, research]
+    plugins: [knowledge-work/finance, knowledge-work/small-business]
     does: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
   - name: support
     tier: optional
@@ -192,6 +218,7 @@ roles:
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
     skills: [productivity]
+    plugins: [knowledge-work/customer-support]
     does: "客服:意图分类、回复草稿、升级规则(老年友好)"
   - name: researcher
     tier: optional
@@ -199,6 +226,7 @@ roles:
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
     skills: [research]
+    plugins: []   # 本地 deep-research 已装(共享给 pm/finance/sales)
     does: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
 
 # Human-only(不建 agent,真人+专业 SaaS;见 profiles/_HUMAN.md):founder-ceo · legal · accounting

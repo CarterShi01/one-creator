@@ -1,17 +1,16 @@
-# team/plugins.yaml — 各角色 CC 手的 config(= 装哪些插件/套件)的真相源
+# team/plugins.yaml — CC 插件【目录】(ADR 0014:纯 catalog,声明一次、被复用)。
 #
-# 这是 hand+config 抽象里的 "config":install-team.sh 读它,给每个 profile 的 CC 手
-# (CLAUDE_CONFIG_DIR=profiles/<role>/claude-code)写声明式 settings.json
-# (extraKnownMarketplaces + enabledPlugins)。换/配手 = 改这里一行,不动散 skill。
+# 这里只声明"有哪些 marketplace 来源 + 怎么 add"。**谁装哪些插件(per-role / shared / division 分配)
+# 已搬进 roster.yaml**(单一分配处):role.plugins / defaults.plugins / defaults.division_plugins。
+# install-team.sh 装插件时:从 roster 取分配清单 → 来这张目录查 marketplace 怎么 add。
 #
-# 选型出处与权威:见 docs/team-hand-layer.md §3(逐域已验证最佳实践 + 出处)。
 # ⚠️ 注意:
 #  - plugin slug 以各 marketplace 实际名为准(装时用 /plugin 列表核对;本表为调研推断,可能需校正)。
 #  - per-profile 插件隔离有未修 bug anthropics/claude-code#15071,依赖前在装的版本上验证。
-#  - 'official/*' = 官方 marketplace claude-plugins-official(CC 启动自动可用,无需声明)。
+#  - 'official/*' = 官方 marketplace claude-plugins-official(CC 启动自动可用,无需在此声明)。
 #  - skillkit 类(marketingskills)非 marketplace,install-team.sh 只提示,需另跑 `npx skillkit install`。
-#  - 蒙文/项目级 skill(encoding-review 等)是自建,不在此表(见 team-hand-layer §6)。
-#  - Codex 手是另一安装目标(.agents/skills + AGENTS.md),格式不同,不复用本表。
+#  - 蒙文/项目级 skill(encoding-review 等)是自建,不在此目录(见 team-hand-layer §6)。
+#  - Codex 手是另一安装目标(.agents/skills + AGENTS.md),格式不同,另立目录(codex-skills.yaml 待建)。
 
 marketplaces:                          # name → 怎么 add(install-team.sh 写进 extraKnownMarketplaces)
   superpowers:       {type: github, repo: obra/superpowers-marketplace}   # 工程方法论
@@ -23,36 +22,3 @@ marketplaces:                          # name → 怎么 add(install-team.sh 写
   semgrep:           {type: github, repo: semgrep/mcp-marketplace}        # 真 SAST/SCA/secret
   marketingskills:   {type: skillkit, repo: coreyhaines31/marketingskills}  # npx skillkit install(非 marketplace)
   # official(claude-plugins-official)= 自动可用,不在此声明
-
-shared:                 # 全 CC 手都装(全团队产物输出能力)
-  - anthropics-skills/document-skills    # xlsx/pptx/docx/pdf
-
-shared_engineering:     # 所有 engineering 分部的手(方法论纪律)
-  - superpowers/superpowers
-
-roles:                  # 角色专属(在 shared[+shared_engineering] 之上叠);[] = 仅吃共享/自带/本地
-  # — engineering(官方一方优先,wshobson 补无一方处;security 用 Semgrep)—
-  architect:      [wshobson/backend-development, wshobson/api-scaffolding]
-  dev:            [wshobson/backend-development, official/commit-commands]
-  frontend:       [official/frontend-design]
-  qa:             [wshobson/qa-orchestra]
-  security:       [semgrep/semgrep, official/security-guidance]
-  code-reviewer:  [official/code-review, official/pr-review-toolkit]
-  devops:         [wshobson/cicd-automation, wshobson/kubernetes-operations]
-  data:           [wshobson/machine-learning-ops, wshobson/data-engineering]
-  mongolist:      []        # 项目级(自建 encoding-review + mongolian MCP,先不在此)
-  # — business / product / ops(官方 knowledge-work)—
-  pm:             [knowledge-work/product-management]
-  finance:        [knowledge-work/finance, knowledge-work/small-business]
-  sales:          [knowledge-work/sales]
-  support:        [knowledge-work/customer-support]
-  researcher:     []        # 本地 deep-research 已装(共享给 pm/finance/sales)
-  # — gtm / marketing / design(marketingskills 共享 + 官方 design/brand-voice)—
-  content-writer:    [marketingskills, knowledge-work/brand-voice]
-  seo:               [seo-geo/seo-geo, aso/aso-skills]
-  social-media:      [marketingskills]
-  growth:            [marketingskills]
-  marketing-lead:    [marketingskills, knowledge-work/marketing]
-  designer:          [knowledge-work/design, official/frontend-design]
-  market-researcher: [marketingskills]
-  # — 脑侧无 CC 手(不装插件):cto · chief-of-staff —
