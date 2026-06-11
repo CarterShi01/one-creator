@@ -7,7 +7,7 @@
 
 ## 为什么是新建目录、为什么叫 harness
 - **harness** = agent 的运行时/CLI(Claude Code、Codex 都是 harness)。本目录 = OC 对**某个 harness 的工作模式适配**,与已有概念正交:
-  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `catalog/engines.yaml` = 引擎 · `catalog/toolhands.yaml` = 工具端点 · `roles/<role>.md` = 角色身份。
+  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `bridge/engines.yaml` = 引擎 · `tools.yaml` = 工具端点 · `roles/<role>.md` = 角色身份。
   - 这些都不是"CC 该怎么操作"。**"CC 的工作模式(命令/hook/subagent 装配)"是新关注点 → 新目录 `team/harness/<executor>/`**(`cc` 现在,`codex` 将来)。
 - 这是 ADR 0007 **③物化层**的 CC 目标声明源(物理 `.claude/` 永不手写,从这里 + roster 派生)。
 
@@ -25,14 +25,14 @@ team/harness/cc/
 └── settings.fragment.json    # 要并进 ~/.claude/settings.json 的 hooks + brain-mcp(手面)mcp 注册
 ```
 > ⚠️ **subagent 角色文件不在此手写**——从 `roster.yaml` 的 `owns/does_not`(→ `tools:` 白名单,ADR 0012/0013)
-> + `skills`(→ `skills:`)+ `mcp`/toolhands(→ `mcpServers:`)**派生**。projector 生成 `~/.claude/agents/<role>.md`。
+> + `skills`(→ `skills:`)+ `mcp`/tools(→ `mcpServers:`)**派生**。projector 生成 `~/.claude/agents/<role>.md`。
 
 ## 一条命令安装(扩展现有 projector)
 ```bash
 team/scripts/project.sh cc --apply
 ```
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
-1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/toolhands)。
+1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。
 2. **commands**:`commands/work.md` → `~/.claude/commands/work.md`(于是有 `/work`)。
 3. **hooks**:`hooks/*.sh` → `~/.claude/hooks/`,并把 `settings.fragment.json` 的 hooks 段**合并**进 `~/.claude/settings.json`。
 4. **brain-mcp 手面**:注册 `claude mcp add --scope user brain-mcp …`(默认 hand persona,ADR 0011 失明)。

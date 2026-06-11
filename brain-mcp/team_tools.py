@@ -109,8 +109,8 @@ def _load_yaml(name):
         return {}
 
 
-def _load_toolhands():
-    return _load_yaml("toolhands.yaml")   # ADR 0016:toolhands registry 在 team 根
+def _load_tools():
+    return _load_yaml("tools.yaml")   # ADR 0016:tools registry 在 team 根
 
 
 def _load_engines():
@@ -152,21 +152,21 @@ def roles_for_executor(executor):
 
 def team_manifest():
     """ADR 0007 ②发现面:把 super-team 投影成机器可读清单(派生,非手写)。
-    下游工具一插即发现:有哪些 role / 执行器(=座位,角色 hand 落于此)/ tool-hand(invoke:tool,MCP)/ 治理。
-    真相源 = roster+engines+toolhands。
+    下游工具一插即发现:有哪些 role / 执行器(=座位,角色 hand 落于此)/ tool(invoke:tool,MCP)/ 治理。
+    真相源 = roster+engines+tools。
     注(ADR 0014):"执行器=同级 peer 经 MCP-pull 自治拉卡 / 外部 A2A agent"框架已随 ADR 0009 转向作废;
     执行层真相 = 人驱动手经 bridge(ADR 0009/0010)。这里 executor 只是"座位",不是自治 peer。"""
     roles = _load_roster()
-    th = _load_toolhands()
+    th = _load_tools()
     engines = _load_engines()
     executors = [{"name": k, "kind": "seat",  # 座位:角色 hand 落于此,人驱动经 bridge 执行(ADR 0009/0010)
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
-    toolhands = [{"name": k, "invoke": v.get("invoke", "tool"), "kind": v.get("kind"),
+    tools = [{"name": k, "invoke": v.get("invoke", "tool"), "kind": v.get("kind"),
                   "transport": v.get("transport"), "targets": v.get("targets"),
                   "does": v.get("does")}
-                 for k, v in (th.get("toolhands") or {}).items()]
+                 for k, v in (th.get("tools") or {}).items()]
     return {
         "super_team": {
             "roles": len(roles),
@@ -177,10 +177,10 @@ def team_manifest():
                    "autonomy": r.get("autonomy"), "hand": r.get("hand"),
                    "does": r.get("does")} for r in roles],
         "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
-        "toolhands": toolhands,                              # invoke:tool · MCP/CLI
+        "tools": tools,                              # invoke:tool · MCP/CLI
         "governance": {"hard_gates": [g for g, _ in HARD_GATES],
                        "policy": "撞硬门=永久人工(ADR 0002 七硬门)"},
         "acquire_via": "MCP:roster_query / team_manifest / governance_check / memory_* / "
                        "kanban_* / my_work / report",
-        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,toolhands,bridge/engines}.yaml",
+        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,tools,bridge/engines}.yaml",
     }

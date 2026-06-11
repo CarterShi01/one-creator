@@ -46,18 +46,18 @@ def main():
           g4.get("blocked") and any("运行栈" in x["gate"] for x in g4["gates"]))
     check("governance 空动作 → error", "error" in TEAM.governance_check(""))
 
-    # --- ADR 0007: toolhands / team_manifest / executor 映射 ---
-    th = TEAM._load_toolhands()
-    thn = th.get("toolhands") or {}
-    check("toolhands.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
+    # --- ADR 0007: tools / team_manifest / executor 映射 ---
+    th = TEAM._load_tools()
+    thn = th.get("tools") or {}
+    check("tools.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
           str(list(thn.keys())[:4]))
     mani = TEAM.team_manifest()
     check("team_manifest roles=23", mani["super_team"]["roles"] == 23,
           str(mani["super_team"]["roles"]))
     check("team_manifest 默认执行器=claude-code",
           mani["super_team"]["default_executor"] == "claude-code")
-    check("team_manifest 有 toolhand a-browser",
-          any(t["name"] == "a-browser" for t in mani["toolhands"]))
+    check("team_manifest 有 tool a-browser",
+          any(t["name"] == "a-browser" for t in mani["tools"]))
     check("team_manifest 有 executors(claude-code/codex)",
           {"claude-code", "codex"} <= {e["name"] for e in mani["executors"]},
           str([e["name"] for e in mani["executors"]]))

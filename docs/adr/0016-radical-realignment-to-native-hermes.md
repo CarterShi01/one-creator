@@ -48,7 +48,7 @@ capability 抽象(0007/0012/0014)、一套 eval harness(run_local/keyword)。深
 |---|---|
 | 23-role team 抽象 + roster 12 字段 schema | **profile**(`hermes_cli/profiles.py`):隔离 HERMES_HOME + config.yaml + SOUL.md + profile.yaml + **git 分发**(v0.14 "shareable profile distributions") |
 | cto router(`router_provider`)+ owns/does_not 路由 | **`kanban_decompose`**:LLM 按 `profile.yaml description` 把任务匹配到 assignee profile(`kanban_decompose.py:87,72,244`) |
-| catalog(plugins/skills/toolhands)+ assignment | **skill 库**(263 内置 + 19,932 hub + huggingface,agentskills.io)+ 每 profile `skills.disabled` opt-out + `toolsets` |
+| catalog(plugins/skills/tools)+ assignment | **skill 库**(263 内置 + 19,932 hub + huggingface,agentskills.io)+ 每 profile `skills.disabled` opt-out + `toolsets` |
 | eval `run_local.py` | **`batch_runner.py`**(并行 + checkpoint + 轨迹 + 工具统计) |
 | 手调 router prompt(v3→v6) | **`darwinian-evolver`**(GEPA 进化器,把 eval 当适应度) |
 | (无) | **`skills_guard`/`skills_ast_audit`**(skill 安全扫描 + 信任档) |
@@ -66,8 +66,8 @@ capability 抽象(0007/0012/0014)、一套 eval harness(run_local/keyword)。深
 
 **🔴 删(重造了原生,彻底删除):**
 - `brain-mcp/` 里的自造路由(若有)、`team/eval/router_provider.py` 的**生产路由角色**(keyword/llm 模式作为"路由器")、`run_local.py`(被 batch_runner 取代)、keyword `SIGNALS` 表。
-- `catalog/` 作为独立概念**解散**(它把原生+OC 混一处)。✅已执行:`skills/`→`team/skills/`、`toolhands.yaml`→`team/` 根(均〈原生〉),`engines.yaml`+`plugins.yaml`→`team/bridge/`(均〈OC〉保留)。详见上"catalog 解散的定论"。
-- team 自造的"能力分配二维矩阵"心智里**只有 skills/toolhands 降为原生**(skill 库 / config.mcp_servers);**plugins/engines 不是原生概念、保留为 bridge/ 的 OC 层**(plugin=engine-agnostic CC bundle 封装,原生没有)。
+- `catalog/` 作为独立概念**解散**(它把原生+OC 混一处)。✅已执行:`skills/`→`team/skills/`、`tools.yaml`→`team/` 根(均〈原生〉),`engines.yaml`+`plugins.yaml`→`team/bridge/`(均〈OC〉保留)。详见上"catalog 解散的定论"。
+- team 自造的"能力分配二维矩阵"心智里**只有 skills/tools 降为原生**(skill 库 / config.mcp_servers);**plugins/engines 不是原生概念、保留为 bridge/ 的 OC 层**(plugin=engine-agnostic CC bundle 封装,原生没有)。
 
 **🟢 留(原生没有,OC 真增量):**
 - `brain-mcp/bridge.py` + `hermes-patches/0001-kanban-handoff-worker.patch` + `make_spawn_fn` —— **external_bridge,唯一的特殊 work**。
@@ -91,7 +91,7 @@ team/
 ├── roster.yaml          # DRY 源:角色 → 生成原生 profile distribution(does/owns→description)+ 能力分配(slug)
 ├── roles/<role>.md      # 每角色 SOUL(+ 7硬门治理指令段)
 ├── skills/              # 〈原生〉自建 SKILL.md → profile skills/      ← 原 catalog/skills/
-├── toolhands.yaml       # 〈原生〉MCP/CLI 端点注册表 → config.mcp_servers ← 原 catalog/toolhands.yaml
+├── tools.yaml       # 〈原生〉MCP/CLI 端点注册表 → config.mcp_servers ← 原 catalog/tools.yaml
 ├── scripts/
 │   ├── gen-profiles.py  # roster + roles/*.md → 原生 profile distribution(profile.yaml/config/SOUL)
 │   └── install-team.sh  # 调原生 profile distribution 装上;external 角色走 bridge
@@ -103,7 +103,7 @@ team/
 ```
 
 > **catalog 解散的定论(2026-06-11 讨论):** catalog 是个混装柜(原生+OC 混一处),才显得"要折叠"。解散后
-> 4 成员各归本层:**〈原生〉** `skills/`(自建技能)、`toolhands.yaml`(MCP 端点)随 roster 物化进原生 profile
+> 4 成员各归本层:**〈原生〉** `skills/`(自建技能)、`tools.yaml`(MCP 端点)随 roster 物化进原生 profile
 > config;**〈OC,保留〉** `engines.yaml`(执行器注册)、`plugins.yaml`(plugin 层)进 `bridge/`。
 > **澄清两个易混点:**(a)**原生 Hermes 自己有 `plugin`**(PluginManager:Python 运行时扩展/hooks/providers)——
 > 和 OC 的 `plugin`(= **CC 插件 bundle 标准**,superpowers/wshobson…)**同名不同物**;OC 的 plugin 是 engine-agnostic

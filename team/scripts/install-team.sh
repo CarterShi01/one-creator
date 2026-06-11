@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-team.sh — 把 team 的声明安装/同步到 hermes-home/profiles/<role>/(运行实例)。
-# ADR 0015:源 = roster + roles/<role>.md(=SOUL)+ skills/ + toolhands.yaml + bridge/{engines,plugins}.yaml;Hermes 分发样板由 gen-profiles.py
+# ADR 0015:源 = roster + roles/<role>.md(=SOUL)+ skills/ + tools.yaml + bridge/{engines,plugins}.yaml;Hermes 分发样板由 gen-profiles.py
 #   物化时生成到 .gen/profiles/<role>/(本脚本消费它)。单向 git→机器;运行态(memories/sessions/creds)永不动。
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
@@ -24,7 +24,7 @@ import yaml; d=yaml.safe_load(open('$TEAM_DIR/roster.yaml'))
 for r in d.get('roles',[]): print(r['name'], r.get('tier','default'))
 ")
 
-# ADR 0015:把扁平 source(roster + roles/*.md + skills/ + toolhands + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),随后消费它
+# ADR 0015:把扁平 source(roster + roles/*.md + skills/ + tools + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),随后消费它
 python3 "$TEAM_DIR/scripts/gen-profiles.py"
 
 for line in "${LINES[@]}"; do
