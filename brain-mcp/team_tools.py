@@ -110,11 +110,11 @@ def _load_yaml(name):
 
 
 def _load_toolhands():
-    return _load_yaml("catalog/toolhands.yaml")   # ADR 0015:菜单移入 catalog/
+    return _load_yaml("toolhands.yaml")   # ADR 0016:toolhands registry 在 team 根
 
 
 def _load_engines():
-    d = _load_yaml("catalog/engines.yaml")         # ADR 0015:菜单移入 catalog/
+    d = _load_yaml("bridge/engines.yaml")         # ADR 0016:engines 在 bridge/
     return d.get("engines", {}) if isinstance(d, dict) else {}
 
 
@@ -182,5 +182,5 @@ def team_manifest():
                        "policy": "撞硬门=永久人工(ADR 0002 七硬门)"},
         "acquire_via": "MCP:roster_query / team_manifest / governance_check / memory_* / "
                        "kanban_* / my_work / report",
-        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,engines,toolhands}.yaml",
+        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,toolhands,bridge/engines}.yaml",
     }

@@ -10,7 +10,7 @@ description IS the routing surface. No OC router; routing is native.
 Generates ``.gen/profiles/<role>/`` in the native profile-distribution shape:
   · profile.yaml          ← name + description(roster.does + 拥有/不做) + external_bridge marker  [★路由面]
   · SOUL.md               ← roles/<role>.md + 7-hard-gate governance block (治理降为 SOUL 指令)
-  · config.yaml-overrides ← model + toolsets + agent.disabled_toolsets + mcp_servers(from catalog)
+  · config.yaml-overrides ← model + toolsets + agent.disabled_toolsets + mcp_servers(from toolhands.yaml)
   · distribution.yaml     ← native manifest (name/version/description/distribution_owned)
 
 install-team.sh then installs these via native ``hermes profile create`` / profile distribution.
@@ -63,7 +63,7 @@ def _description(r):
 def main():
     roster = _load("roster.yaml")
     defaults = roster.get("defaults", {}) or {}
-    toolhands = (_load("catalog", "toolhands.yaml")).get("toolhands", {}) or {}
+    toolhands = (_load("toolhands.yaml")).get("toolhands", {}) or {}
 
     if os.path.isdir(GEN):
         shutil.rmtree(GEN)
