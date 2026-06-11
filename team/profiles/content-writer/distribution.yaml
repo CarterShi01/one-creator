@@ -1,9 +1,0 @@
-name: content-writer
-version: 0.1.0
-description: "内容创作:种草/科普/双语(中+传统蒙文)内容草稿,品牌嗓音"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

@@ -110,11 +110,11 @@ def _load_yaml(name):
 
 
 def _load_toolhands():
-    return _load_yaml("toolhands.yaml")
+    return _load_yaml("catalog/toolhands.yaml")   # ADR 0015:菜单移入 catalog/
 
 
 def _load_engines():
-    d = _load_yaml("engines.yaml")
+    d = _load_yaml("catalog/engines.yaml")         # ADR 0015:菜单移入 catalog/
     return d.get("engines", {}) if isinstance(d, dict) else {}
 
 

@@ -1,9 +1,0 @@
-name: market-researcher
-version: 0.1.0
-description: "市场调研:用户/痛点/竞品/需求信号(内蒙传统蒙文中老年群体)"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

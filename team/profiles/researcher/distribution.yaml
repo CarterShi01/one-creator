@@ -1,9 +1,0 @@
-name: researcher
-version: 0.1.0
-description: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

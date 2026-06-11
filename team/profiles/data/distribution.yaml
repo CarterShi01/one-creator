@@ -1,9 +1,0 @@
-name: data
-version: 0.1.0
-description: "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

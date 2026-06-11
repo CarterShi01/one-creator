@@ -1,9 +1,0 @@
-name: qa
-version: 0.1.0
-description: "测试:审 PR(build/健康/正确性)→人话总结,如实报失败"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

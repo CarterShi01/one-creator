@@ -1,9 +1,0 @@
-name: pm
-version: 0.1.0
-description: "产品经理:需求澄清、优先级、写清票;不实现"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

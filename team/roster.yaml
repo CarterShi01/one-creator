@@ -1,6 +1,6 @@
 # 创业团队花名册 —— ★角色元数据的单一真相源★(install-team.sh / gen-team.sh 都只读这里)。
-# per-role 文件只放"非元数据":profiles/<role>/{SOUL.md(身份), config.overrides.yaml(Hermes config delta),
-#   distribution.yaml(name/version/description/distribution_owned,原生分发清单), skills/}。
+# ADR 0015:per-role 只剩一个扁平文件 roles/<role>.md(=SOUL/身份);Hermes 分发样板(config.overrides/
+#   distribution/skills)由 scripts/gen-profiles.py 物化时从本表 + roles/*.md + catalog/ 生成到 .gen/profiles/。
 # ADR 0014 目录/分配分离:每个角色的"能力分配"(skills / mcp / plugins)全部声明在这里(单一处);
 #   plugins.yaml/toolhands.yaml/engines.yaml 退成"纯目录"(声明一次、被复用)。引擎抽象 → HANDS.md。
 # 能力两类:skills(Hermes 手艺,座位绑定)/ mcp(MCP 工具,浮动)/ plugins(CC 插件,来源在 plugins.yaml 目录)。
@@ -23,6 +23,7 @@ roles:
     hand: none
     spawn: orchestrator
     toolsets: [hermes-cli, kanban, memory]
+    disabled_toolsets: [terminal, file, code_execution, web, browser]
     skills: [kanban-orchestrator]
     does: "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行"
     owns: [路由, 看板卡, 升级, 日报]          # ADR 0012:owns=独占交付物;orchestrator owns 路由不执行
@@ -34,6 +35,7 @@ roles:
     hand: none
     spawn: orchestrator
     toolsets: [hermes-cli, kanban, memory]
+    disabled_toolsets: [terminal, file, code_execution, web, browser]
     skills: [productivity]
     does: "幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报"
   # ── engineering ──
@@ -115,6 +117,7 @@ roles:
     division: product
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [productivity, research]
     plugins: [knowledge-work/product-management]
     does: "产品经理:需求澄清、优先级、写清票;不实现"
@@ -125,6 +128,7 @@ roles:
     division: design
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [creative, diagramming]
     plugins: [knowledge-work/design, official/frontend-design]
     does: "UX/UI 设计:老年友好、大字、语音优先、竖排蒙文排版"
@@ -152,6 +156,7 @@ roles:
     division: gtm-marketing
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [creative]
     plugins: [marketingskills, knowledge-work/brand-voice]
     does: "内容创作:种草/科普/双语(中+传统蒙文)内容草稿,品牌嗓音"
@@ -160,6 +165,7 @@ roles:
     division: gtm-marketing
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [marketingskills]
     does: "增长:转化漏斗、裂变路径、留存、增长实验"
@@ -168,6 +174,7 @@ roles:
     division: gtm-marketing
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [research]
     plugins: [marketingskills]
     does: "市场调研:用户/痛点/竞品/需求信号(内蒙传统蒙文中老年群体)"
@@ -176,6 +183,7 @@ roles:
     division: gtm-marketing
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [marketingskills, knowledge-work/marketing]
     does: "营销负责人:品牌定位、营销策略、各渠道统筹"
@@ -184,6 +192,7 @@ roles:
     division: gtm-marketing
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [seo-geo/seo-geo, aso/aso-skills]
     does: "SEO/ASO:关键词、内容结构、应用商店优化"
@@ -192,6 +201,7 @@ roles:
     division: gtm-marketing
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [social-media]
     plugins: [marketingskills]
     does: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
@@ -201,6 +211,7 @@ roles:
     division: gtm-sales
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [productivity, research]
     plugins: [knowledge-work/sales]
     does: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
@@ -209,6 +220,7 @@ roles:
     division: ops-finance
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [productivity, research]
     plugins: [knowledge-work/finance, knowledge-work/small-business]
     does: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
@@ -217,6 +229,7 @@ roles:
     division: ops-support
     autonomy: hitl-assistant
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [productivity]
     plugins: [knowledge-work/customer-support]
     does: "客服:意图分类、回复草稿、升级规则(老年友好)"
@@ -225,8 +238,9 @@ roles:
     division: strategy
     autonomy: autonomous
     toolsets: [hermes-cli, web, file]
+    disabled_toolsets: [code_execution]
     skills: [research]
     plugins: []   # 本地 deep-research 已装(共享给 pm/finance/sales)
     does: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
 
-# Human-only(不建 agent,真人+专业 SaaS;见 profiles/_HUMAN.md):founder-ceo · legal · accounting
+# Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting
