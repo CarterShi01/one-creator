@@ -6,3 +6,13 @@ eval-anchor-last.json
 eval-history.jsonl
 # promptfoo's own output dir, if used.
 .promptfoo/
+# LLM / keyword router run outputs (regenerated each run; not source).
+kw-*.json
+llm-*.json
+probe-results.json
+probe200*-result.json
+bench/clinc_result.json
+bench/massive_zh_result.json
+# downloaded benchmark dataset + label cache (re-fetch via bench/*.py).
+bench/clinc150_full.json
+bench/massive_zh_intents.json
