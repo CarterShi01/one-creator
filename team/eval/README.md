@@ -80,11 +80,27 @@ export OC_ROUTER_CMD='python3 -m hermes_cli.kanban_decompose --assign-only --tas
 - ⏳ 需活体运行时:`OC_ROUTER_MODE=kanban` 接真 cto router;dispatcher `result` 落成本字段;`gh pr checks` 接真 PR。接缝已就位,接上即生效。
 - ⏳ mongolist 真值表为占位,需 mongolist 角色一次性填真实 FVS/MVS 案例(`validators/fixtures/`)。
 
-## LLM 真路由 + 行业基准 + 团队边界发现(2026-06-11)
+## 评估方法:真 LLM 路由 + 行业基准 + 规模标注集(2026-06-11 新增)
 
-keyword 基线只测"routing.md 关键词覆盖",**测不出真实路由效果**。新增两档真 LLM 测法 + 接行业基准:
+keyword 基线只测"routing.md 关键词覆盖",**测不出真实路由效果**(用真 LLM 才行)。新方法 = **四层评估 SOP**,
+每层回答一个不同的问题、用不同手段,诊断时按层定位:
 
-### 路由器三档(`router_provider.py` 的 `OC_ROUTER_MODE`)
+| 层 | 回答的问题 | 手段 | 工件 |
+|---|---|---|---|
+| ① **机制层** | 我们的 LLM 路由【引擎】可靠吗(对标 SOTA)? | 接行业标准库:CLINC150(英)、MASSIVE zh-CN(中) | `bench/clinc_bench.py`、`bench/massive_bench.py` |
+| ② **真路由层** | 在【我们的角色】上路由对不对? | `OC_ROUTER_MODE=llm` 喂真 roster owns/does_not + 注入 MEMORY,跑标注集 | `router_provider.py` + `run_local.py` |
+| ③ **规模层** | 全角色 + 真实口水话下的混淆在哪? | LLM 生成大规模标注集(每角色 N 题),算 per-role 混淆矩阵 | `gen_team_probe.py` → `probe-200.csv` |
+| ④ **入口层** | 专业角色守得住车道吗(does_not)? | `OC_ROUTER_MODE=role`+`OC_ROLE`,验 accept/escalate | `router_provider.py` |
+
+**诊断分层(关键):** 准确率低时——① 基准低 = 引擎/模型问题;② llm 模式对而 keyword 错 = 关键词覆盖问题;
+③ 混淆矩阵里某角色 recall 低且被固定误判成另一角色 = **团队 owns 重叠(团队设计债,非路由器,加提示无效)**。
+
+**真路由器三档保真度**:`keyword`(0 成本代理)→ `llm`(真语义,经 `cli-proxy-api` 127.0.0.1:8317 调 brain-model,
+计量/LKEAP 合法通道**非 OAuth**)→ `kanban`(生产 cto + MEMORY,最保真,需容器)。`OC_ROUTER_CONTEXT` = MEMORY 注入代理。
+
+以下是用这套方法跑出来的结论 ——
+
+### 路由器三档细节(`router_provider.py` 的 `OC_ROUTER_MODE`)
 - `keyword`(基线代理,0 成本)→ `llm`(★真语义路由:喂 roster 的 owns/does_not 给 brain 模型,经
   `cli-proxy-api` 127.0.0.1:8317)→ `kanban`(生产 cto + MEMORY,最保真,需容器)。
 - `role`(+`OC_ROLE=<role>`):**入口帽子测试**——以某专业角色身份进来,验证它该接的 accept、不该接的
