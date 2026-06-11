@@ -16,3 +16,6 @@ bench/massive_zh_result.json
 # downloaded benchmark dataset + label cache (re-fetch via bench/*.py).
 bench/clinc150_full.json
 bench/massive_zh_intents.json
+
+# ADR 0016 adapter run outputs
+adapters/*_result.json
