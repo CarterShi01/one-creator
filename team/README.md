@@ -57,6 +57,40 @@ docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/instal
 bash team/scripts/gen-team.sh        # → .gen/TEAM.md
 ```
 
+## 加一个新角色(ADR 0015:source 端就两处)
+扩 super-team 的标准动作 —— **只写"角色身份"+"花名册一行",样板物化时自动生成**:
+
+```bash
+# 1) 写人格:roles/<role>.md(就一个文件 = SOUL/身份)。可拷一个相近角色起步:
+cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engineer.md
+
+# 2) 花名册加一行:team/roster.yaml 的 roles: 下,从 catalog 里"点菜"
+#    - name: data-engineer
+#      tier: optional            # core=默认装 / optional=--all 才装
+#      division: data
+#      autonomy: autonomous      # 或 hitl-assistant(产草稿、创始人拍板)
+#      hand: claude-code         # 坐哪张椅子(= 默认引擎);none=脑侧编排不下手
+#      toolsets: [hermes-cli, terminal, file, code_execution]
+#      disabled_toolsets: [...]  # 可选:要关掉的 toolset
+#      skills:  [data-science]   # Hermes/marketplace 手艺(名字)
+#      mcp:     [playwright]     # 可选:MCP 工具(端点在 catalog/toolhands.yaml)
+#      plugins: [wshobson/data-engineering]   # CC 插件(来源在 catalog/plugins.yaml)
+#      owns:     [纠错语料, 质量评估]          # 独占交付物(ADR 0012,切卡边界)
+#      does_not: [merge, 部署]
+
+# 3) 装 + 重生成全景:
+docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all
+bash team/scripts/gen-team.sh        # → .gen/TEAM.md 出现新角色
+```
+
+**就这些。** `config.overrides`/`distribution`/`skills/` 等 Hermes 分发样板**不用手写** —— `install-team.sh` 会先跑
+`gen-profiles.py` 从 roster + `roles/<role>.md` + catalog/ 生成到 `.gen/profiles/<role>/`。
+
+- **要新能力?** 才动 catalog:新 marketplace → `catalog/plugins.yaml` 加一行;新 MCP 端点 → `catalog/toolhands.yaml`;
+  自建 skill → `catalog/skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
+- **加中层/部门?** division 只是标签;**拆解集中在 cto 一个编排脑**,别指望中层角色当活的再拆 agent(见 `docs/learning-hermes-execution-model.md` 第十一节)。
+- **座位约束**:一个角色的全套 skill 要能装在它 `hand` 那张椅子上;装不下的手艺应分给坐别处的另一个角色(跨执行器 = 跨职业交接 = 卡依赖)。
+
 ## 迁移新机
 `git clone` → `git submodule update --init team/reference/*`(参考项目)→ `install-team.sh` → 能力齐活;
 记忆/sessions 从 0 或从 one-creator-notebook 备份恢复。**能力(team/,可复现)与记忆(notebook,累积态)解耦、各自一个 git 仓。**
