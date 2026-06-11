@@ -1,4 +1,4 @@
-# team/catalog/plugins.yaml — CC 插件【目录】(ADR 0014 纯 catalog;ADR 0015 移入 catalog/)。
+# team/bridge/plugins.yaml — CC 插件 bundle【来源目录】(ADR 0014 纯 catalog;ADR 0016 catalog 解散→随 engines 进 bridge/)。
 #
 # 这里只声明"有哪些 marketplace 来源 + 怎么 add"。**谁装哪些插件(per-role / shared / division 分配)
 # 已搬进 roster.yaml**(单一分配处):role.plugins / defaults.plugins / defaults.division_plugins。

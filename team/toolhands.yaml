@@ -1,4 +1,4 @@
-# team/catalog/toolhands.yaml — tool-hand 能力端点目录(ADR 0007;ADR 0015 移入 catalog/)
+# team/toolhands.yaml — tool-hand 能力端点注册表(ADR 0007;ADR 0016 catalog 解散→提到 team 根)
 #
 # tool-hand = 无脑能力端点(MCP server / CLI),按动作调用一次(invoke: tool)。
 # 这是 ADR 0007 三层里【① 声明层】的一部分:结构进 git,部署值走 ${ENV}(不进 git)。

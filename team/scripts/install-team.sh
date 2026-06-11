@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-team.sh — 把 team 的声明安装/同步到 hermes-home/profiles/<role>/(运行实例)。
-# ADR 0015:源是扁平 roles/<role>.md(=SOUL)+ roster + catalog/;Hermes 分发样板由 gen-profiles.py
+# ADR 0015:源 = roster + roles/<role>.md(=SOUL)+ skills/ + toolhands.yaml + bridge/{engines,plugins}.yaml;Hermes 分发样板由 gen-profiles.py
 #   物化时生成到 .gen/profiles/<role>/(本脚本消费它)。单向 git→机器;运行态(memories/sessions/creds)永不动。
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
@@ -24,7 +24,7 @@ import yaml; d=yaml.safe_load(open('$TEAM_DIR/roster.yaml'))
 for r in d.get('roles',[]): print(r['name'], r.get('tier','default'))
 ")
 
-# ADR 0015:把扁平 source(roles/*.md + roster + catalog/)展开成 Hermes 分发 staging(.gen/profiles/),随后消费它
+# ADR 0015:把扁平 source(roster + roles/*.md + skills/ + toolhands + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),随后消费它
 python3 "$TEAM_DIR/scripts/gen-profiles.py"
 
 for line in "${LINES[@]}"; do
@@ -79,7 +79,7 @@ PY
   fi
 
   # 4) 裁剪 skills 实现差异化:只保留 roster.yaml 声明的 skill;本地策展(team/skills/<x>.md)按需补
-  python3 - "$TEAM_DIR/roster.yaml" "$role" "$pdir/skills" "$TEAM_DIR/catalog/skills" <<'PY'
+  python3 - "$TEAM_DIR/roster.yaml" "$role" "$pdir/skills" "$TEAM_DIR/skills" <<'PY'
 import sys, yaml, os, shutil
 roster_p, role, skdir, localsk = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 R = yaml.safe_load(open(roster_p)) or {}
@@ -116,8 +116,8 @@ PY
     # 5b) CC config = 插件清单(team/plugins.yaml)→ 用官方 `claude plugin` CLI 装(blessed path,
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
-    if [ -f "$TEAM_DIR/catalog/plugins.yaml" ]; then
-      mapfile -t CMDS < <(python3 - "$TEAM_DIR/catalog/plugins.yaml" "$TEAM_DIR/roster.yaml" "$role" <<'PY'
+    if [ -f "$TEAM_DIR/bridge/plugins.yaml" ]; then
+      mapfile -t CMDS < <(python3 - "$TEAM_DIR/bridge/plugins.yaml" "$TEAM_DIR/roster.yaml" "$role" <<'PY'
 import sys, yaml
 pf, roster_p, role = sys.argv[1:4]
 P = yaml.safe_load(open(pf)) or {}; R = yaml.safe_load(open(roster_p)) or {}
@@ -173,7 +173,7 @@ fi
 
 echo; echo "✅ team 已安装到 hermes-home。源在 team/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
 echo "   全景:team/.gen/TEAM.md(scripts/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
-echo "   CC config:已据 team/catalog/plugins.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
+echo "   CC config:已据 team/bridge/plugins.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"
 echo "   ⚠️ marketingskills(skillkit)需另跑:cd <profile>/claude-code && npx skillkit install coreyhaines31/marketingskills。"
 echo "   跑一轮:webui 切 cto → /goal 拆 monge-ai roadmap-phase1。"

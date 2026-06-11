@@ -1,4 +1,4 @@
-# team/catalog/engines.yaml — Agentic 引擎注册表(CC / Codex / 未来 X;ADR 0015 移入 catalog/)
+# team/bridge/engines.yaml — Agentic 引擎注册表(CC / Codex / 未来 X;ADR 0016 catalog 解散→进 bridge/)
 #
 # ⚠️ 状态:DRAFT / 未启用。单引擎期(只 CC)实际机制直接用 oh-my-hermes 的 choose-engine +
 #    implement-with-* skill(reference/oh-my-hermes)。本注册表是"多引擎"的未来插槽,Codex 真落地再启用
@@ -31,7 +31,7 @@ engines:
     creds: {mode: shared, file: .credentials.json, from: "hermes-home/claude-code (Max OAuth, softlink)"}
     config:
       kind: plugins
-      source: team/catalog/plugins.yaml   # ADR 0015
+      source: team/bridge/plugins.yaml   # ADR 0015
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
     invoke:
       # ⚠️ COST GATE: headless `claude -p` 自 2026-06-15 起计入按量 Agent-SDK 信用池
@@ -52,7 +52,7 @@ engines:
     creds: {mode: per-engine, note: "OpenAI 账号;中国/封号风险见 remote-hand-bridge §2"}
     config:
       kind: skills
-      source: team/catalog/codex-skills.yaml  # 待建
+      source: team/bridge/codex-skills.yaml  # 待建
       applied: "<config_dir>/.agents/skills + AGENTS.md (agentskills.io 格式,≠ CC 插件)"
     invoke:
       local: "CODEX_HOME=${dir} codex exec ${brief}"

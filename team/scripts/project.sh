@@ -122,7 +122,7 @@ PY
 exit 0
 fi
 
-python3 - "$TEAM_DIR/catalog/toolhands.yaml" "$EXEC" <<'PY'
+python3 - "$TEAM_DIR/toolhands.yaml" "$EXEC" <<'PY'
 import os
 import re
 import sys

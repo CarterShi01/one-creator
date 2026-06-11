@@ -1,9 +1,11 @@
 # 创业团队花名册 —— ★角色元数据的单一真相源★(install-team.sh / gen-team.sh 都只读这里)。
 # ADR 0015:per-role 只剩一个扁平文件 roles/<role>.md(=SOUL/身份);Hermes 分发样板(config.overrides/
-#   distribution/skills)由 scripts/gen-profiles.py 物化时从本表 + roles/*.md + catalog/ 生成到 .gen/profiles/。
-# ADR 0014 目录/分配分离:每个角色的"能力分配"(skills / mcp / plugins)全部声明在这里(单一处);
-#   plugins.yaml/toolhands.yaml/engines.yaml 退成"纯目录"(声明一次、被复用)。引擎抽象 → HANDS.md。
-# 能力两类:skills(Hermes 手艺,座位绑定)/ mcp(MCP 工具,浮动)/ plugins(CC 插件,来源在 plugins.yaml 目录)。
+#   distribution/skills)由 scripts/gen-profiles.py 物化时从本表 + roles/*.md + 各 registry 生成到 .gen/profiles/。
+# ADR 0016:catalog/ 壳解散,4 成员各归本层 —— 原生归原生、OC 归 OC:
+#   skills(自建技能)→ team/skills/ · toolhands(MCP/CLI 端点)→ team/toolhands.yaml(→config.mcp_servers)
+#   plugins(CC 插件 bundle 来源)→ team/bridge/plugins.yaml · engines(执行器注册表)→ team/bridge/engines.yaml
+# 分配/来源分离:每角色的"能力分配"(skills / mcp / plugins)都声明在本表(单一处),按 slug 引用上面各 registry。
+# 能力三类:skills(Hermes 手艺,座位绑定)/ mcp(MCP 工具,端点在 toolhands.yaml)/ plugins(CC 插件,来源在 bridge/plugins.yaml)。
 # tier: core=默认装 / optional=--all 才装。autonomy: autonomous=可自跑 / hitl-assistant=产草稿创始人拍板。
 # hand: 默认引擎(claude-code,=座位);none=脑侧无手。spawn: leaf / orchestrator。
 team: monge-ai-startup
