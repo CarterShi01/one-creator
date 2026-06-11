@@ -226,8 +226,8 @@ def governance_check(action: str) -> dict:
 @mcp.tool()
 def team_manifest() -> dict:
     """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (=座位:角色 hand 落于此,
-    人驱动经 bridge 执行), tool-hands (invoke:tool, MCP/CLI), governance. 下游工具一插就调它,看 OC 的
-    super-team 能做什么、怎么获取。派生自 team/{roster,engines,toolhands}.yaml。
+    人驱动经 bridge 执行), tool (invoke:tool, MCP/CLI), governance. 下游工具一插就调它,看 OC 的
+    super-team 能做什么、怎么获取。派生自 team/{roster,engines,tools}.yaml。
     注(ADR 0014):"executor=同级 peer 经 MCP-pull / 外部 A2A agent"框架已随 ADR 0009 转向作废。"""
     if not PERSONA.is_orchestrator():
         return PERSONA.denied("team_manifest")

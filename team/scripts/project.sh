@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # team/scripts/project.sh — ADR 0007 projector(③物化层)
 #
-# 从 team/toolhands.yaml(① 声明真相源)派生某执行器的 tool-hand 注册命令。
+# 从 team/tools.yaml(① 声明真相源)派生某执行器的 tool 注册命令。
 # 一次声明、处处派生:CC / Codex / 大脑各取自己 targets 命中的端点,物理表征永不手写。
 #
 # 用法:  team/scripts/project.sh <cc|codex|brain>
 #   生成(generate)模式:打印该执行器应跑的注册命令。复制去跑,或将来加 --apply 真执行。
-# 真相源 = team/toolhands.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
+# 真相源 = team/tools.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
 set -euo pipefail
 TEAM_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 EXEC="${1:?用法: project.sh <cc|codex|brain> [--apply]}"
@@ -122,7 +122,7 @@ PY
 exit 0
 fi
 
-python3 - "$TEAM_DIR/toolhands.yaml" "$EXEC" <<'PY'
+python3 - "$TEAM_DIR/tools.yaml" "$EXEC" <<'PY'
 import os
 import re
 import sys
@@ -132,7 +132,7 @@ path, ex = sys.argv[1], sys.argv[2]
 if ex not in ("cc", "codex", "brain"):
     sys.exit(f"executor 必须是 cc|codex|brain,收到 {ex!r}")
 d = yaml.safe_load(open(path, encoding="utf-8")) or {}
-toolhands = d.get("toolhands") or {}
+tools = d.get("tools") or {}
 
 
 def wants(targets):
@@ -146,9 +146,9 @@ def sub(s):  # ${VAR} → env,未设留原样供填
     return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), m.group(0)), s or "")
 
 
-print(f"# ADR 0007 projector → executor='{ex}'  (源:team/toolhands.yaml)")
+print(f"# ADR 0007 projector → executor='{ex}'  (源:team/tools.yaml)")
 n = 0
-for name, h in toolhands.items():
+for name, h in tools.items():
     if not wants(h.get("targets")):
         continue
     n += 1
@@ -163,5 +163,5 @@ for name, h in toolhands.items():
     else:  # brain
         print(f"# hermes-home/config.yaml mcp_servers.{name}: {{transport: {tr}, url: {ep}}}")
 if n == 0:
-    print("# (无 targets 命中此执行器的 toolhand)")
+    print("# (无 targets 命中此执行器的 tool)")
 PY
