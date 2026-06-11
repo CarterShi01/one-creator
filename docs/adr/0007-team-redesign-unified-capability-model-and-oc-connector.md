@@ -13,7 +13,7 @@ model: claude-opus-4-8
 session: "2026-06-10 重构会话(team 从 0 重设计 + A2A/连接者澄清)"
 trigger: "tool/skill/role 概念与物理表征纠缠;能力声明散三处;'下游工具发现+获取 super-team';OC 是否也是链接者"
 supersedes: null
-superseded_by: null
+superseded_by: "0016"
 depends_on: ["0002", "0004", "0005"]
 related_to: ["0003", "0006"]
 kanban: ""

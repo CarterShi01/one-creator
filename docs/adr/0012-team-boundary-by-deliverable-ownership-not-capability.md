@@ -13,7 +13,7 @@ model: claude-opus-4-8
 session: "2026-06-11 team 构建讨论(承接 ADR 0011 吞并/重叠)"
 trigger: "追问:team 构建不好也会触发 ADR 0011 的吞并/并行重叠,它是上游,该怎么设计"
 supersedes: null
-superseded_by: null
+superseded_by: "0016"
 depends_on: ["0007", "0011"]
 related_to: ["0005", "0008"]
 kanban: ""

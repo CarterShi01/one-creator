@@ -13,7 +13,7 @@ model: claude-opus-4-8
 session: "2026-06-11 team 抽象简化会话(过度设计审查 + profile-unit 原则)"
 trigger: "学完 Hermes 原生机制 + 拍板'按 profile 打包'后,审查 team 抽象有无过度设计/可简化"
 supersedes: null
-superseded_by: null
+superseded_by: "0016"
 depends_on: ["0007", "0009", "0012", "0013"]
 related_to: ["0002", "0011"]
 kanban: ""
