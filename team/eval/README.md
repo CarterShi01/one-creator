@@ -1,21 +1,54 @@
-# team/eval — 原生路由评测(ADR 0016:复用原生 `kanban_decompose` + `batch_runner`)
+# team/eval — 原生评测(ADR 0016:复用原生 `kanban_decompose` 路由 + `batch_runner` 引擎)
 
 > **ADR 0016 后这里彻底转向原生**:不再有自造路由器(`router_provider`)、不再有自造离线 harness
 > (`run_local` / promptfoo / anchor 漂移子系统)。角色 = 原生 Hermes profile,路由 = 原生
-> `kanban_decompose`(按每个 profile 的 `description` 把任务匹配到 assignee)。这里只剩**两件薄事**:
-> ① 把原生路由跑在我们的标注探针上打分(`adapters/score_native.py`);② 把探针喂原生评测引擎
-> `batch_runner`(`adapters/to_batch.py`)。评测引擎、路由器都不自造。
+> `kanban_decompose`,执行引擎 = 原生 `batch_runner`。评测引擎、路由器都不自造,这里只放探针资产 +
+> 薄 adapter + 回归门。
 >
 > ✅ **一键回归门(改完任何东西先跑):**
 > ```bash
 > cd team/eval && python3 gate.py        # 跑原生路由评测,准确率 >= floor(默认 75%)才绿
 > ```
 
-## 它测什么
+## 两个评测:测的不是一回事(别混)
+
+这里有**两层**评测,回答两个不同问题、重量差一个数量级。**不冗余、不互相替代**:
+
+| | 回答的问题 | 怎么测 | 重量 | 用在哪 |
+|---|---|---|---|---|
+| **`score_native`**(路由打分器) | **活有没有派到对的人?**(任务→角色 分类准确率 + per-role recall + 混淆矩阵) | 按角色描述做路由匹配,一条任务一次 LLM 调用,**不起 worker、不建卡、不执行**(保真档 `decompose` 直接 import 原生 prompt) | 轻:只要 proxy,哪都能跑 | **`gate.py` 日常回归门**(改 roster/描述立刻知道掉没掉)+ **团队设计诊断**(混淆矩阵=哪对角色 owns 重叠) |
+| **`batch_runner`**(原生引擎)+ `to_batch` | **agent 把活干得多好?**(端到端执行、trajectory、工具统计) | 把探针转 jsonl,**真起 worker 跑完任务**,评轨迹/产出 | 重:要容器、真跑 | 最高保真的端到端质量(非日常;适配器在,不进 gate) |
+
+**为什么不能拿 batch_runner 顶替 score_native**:原生 `kanban_decompose` **不是干净的"1任务→1角色"分类器**
+——它吃已存在的卡 id、还会 fanout 成多卡。所以你没法直接拿它做便宜的"路由准不准"分类打分,**这正是
+`score_native` 存在的理由**:它是那个轻量、哪都能跑、能当回归门 + 出混淆矩阵的路由体检仪。
+
+> 谁的数字是 "~80%":就是 `score_native`(下文"它测什么")。`gate.py` 跑的也是它。
+
+## score_native 测什么 + 三档(分类 vs 分解,各回答一个问题)
 
 原生 `kanban_decompose` 读 `profile.yaml.description` 路由(`hermes_cli/kanban_decompose.py:87`)。
-描述由 `team/scripts/gen-profiles.py` 从 roster 的 `does/owns/does_not` 生成。所以这里测的就是
-**"原生路由 + 我们的角色描述",在我们标注的真实任务上对不对** —— 全程没有 OC 自造路由器。
+描述由 `team/scripts/gen-profiles.py` 从 roster 的 `does/owns/does_not` 生成。这里测的就是
+**"原生路由 + 我们的角色描述",在我们标注的真实任务上对不对**。
+
+⚠️ **关键事实:原生 `kanban_decompose` 是【分解器】不是【分类器】** —— 它把"做个前端"自动拆成
+`研究→设计→实现`,根任务落在**规划角色**,而我们的探针标签是 `1任务→1执行者`。这俩不能直接套,
+所以 `score_native` 给**三档**:
+
+| 档(`OC_SCORE_MODE`) | 回答的问题 | 抽取/打分 | 数 | 用途 |
+|---|---|---|---|---|
+| **`classify`(默认,★gate)** | 这条任务**该由哪一个角色 OWN**? | 描述匹配探针,选**单个**最该 own 的角色 | **~80%** | `gate.py` 回归门 + **混淆矩阵**(团队设计诊断);快(~12 tok/probe) |
+| **`decompose`(★保真,#3)** | 原生分解**有没有把活派给对的专家**? | **import 原生 `_SYSTEM_PROMPT`/`_USER_TEMPLATE`** 喂我们的描述,按 **UNION** 算(期望角色出现在分解的任意子任务即命中) | **~92%** | 生产路由保真度核对;慢(整段 JSON/probe) |
+| **`native`** | (最重)真跑 `hermes kanban decompose` | subprocess + 卡 id,fanout | — | 端到端最保真 |
+
+**为什么 gate 用 classify 不用 decompose**:① classify 给**混淆矩阵**(谁误判成谁=owns 重叠=团队设计债),
+decompose 的 UNION 召回 92% 会把混淆矩阵打稀、丢掉这层诊断;② classify 对描述退化**更敏感**(回归门要敏感);
+③ classify 快。**classify 是 eval 探针、不是生产路由器**;生产路由永远是原生 decompose。
+
+**ADR0016 #3 的落点 = `decompose` 档**:它 `import` 原生那几个常量(`_SYSTEM_PROMPT`/`_USER_TEMPLATE`/
+`_format_roster`/`_normalize_assignee_choice`),测的就是**生产里真在跑的那段原生 prompt**,原生升级自动跟随、不漂;
+hermes 不在 path(裸机)则回退 classify 并**打印告警**。实测:取"根任务主 assignee"只有 ~40%(取到规划者,
+指标错配),改 **UNION 召回 → ~92%**,证明**原生路由确实把活派给了对的专家**。
 
 ## 文件地图
 
@@ -23,7 +56,7 @@
 team/eval/
 ├── gate.py                      # ★回归门:跑 score_native,acc >= floor 才退 0
 ├── adapters/
-│   ├── score_native.py          # 复刻 kanban_decompose 路由调用,在 probe 上算 准确率/per-role recall/混淆
+│   ├── score_native.py          # 路由打分器:classify(默认/gate,精确+混淆)| decompose(#3 忠实原生 prompt,UNION)| native
 │   └── to_batch.py              # probe.csv → 原生 batch_runner 的 jsonl(用原生引擎跑真 profile)
 ├── probe-200.csv                # 主标注集:176 道口水话 task→expected_role(23 角色,资产)
 ├── probe-20.csv / probe-team.csv# 小集 / 角色车道集(资产)
@@ -41,8 +74,9 @@ team/eval/
 **① 原生路由打分(日常数,经 cli-proxy-api proxy):**
 ```bash
 cd team/eval
-python3 adapters/score_native.py probe-200.csv      # 总准确率 + 低 recall 角色 + 混淆(非对角线=该收紧的描述)
-python3 gate.py                                       # 同上 + floor 门禁(CI / 改完自测)
+python3 adapters/score_native.py probe-200.csv                 # classify(默认):准确率 + 低 recall + 混淆矩阵
+python3 gate.py                                                  # 同上 + floor 门禁(CI / 改完自测)
+OC_SCORE_MODE=decompose python3 adapters/score_native.py probe-200.csv  # 保真档:忠实原生 prompt + UNION(慢,~92%)
 ```
 读环境:`OC_ROUTER_LLM_BASE`(默认 `127.0.0.1:8317/v1`)、`OC_ROUTER_LLM_MODEL`(默认 `brain-model`)、
 `OC_ROUTER_LLM_KEY`。模型经 **cli-proxy-api 计量/LKEAP 合法通道,非 OAuth**。需先 `team/scripts/install-team.sh`
