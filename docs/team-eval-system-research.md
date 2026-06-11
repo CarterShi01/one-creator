@@ -1,5 +1,11 @@
 # team 评估体系:深度调研 + 批判式落地方案(终审定稿)
 
+> 🛑 **历史文档,已被 [ADR 0016](adr/0016-radical-realignment-to-native-hermes.md) 取代(2026-06-11)。**
+> 本报告设计的"自造 router(`router_provider`)+ promptfoo/`run_local` 离线 harness + anchor 漂移子系统"
+> **已整套删除**。现状:角色=原生 profile、路由=原生 `kanban_decompose`、评测引擎=原生 `batch_runner`;
+> 评测落地见 [`team/eval/README.md`](../team/eval/README.md)(`adapters/score_native.py` + `gate.py`)。
+> 下文仅作设计沿革与红队论证留档。
+
 > 适用对象:one-creator(一人公司 AI 操作系统)。被评对象:team(23 角色 × 11 部门)+ kanban dispatcher(gateway 内嵌)+ 联邦记忆。
 > 写作纪律:本报告把红队结论**吸收进方案本体**——凡被判 Goodhart / 不适用一人公司 / 违反 glue-only / 在动态系统失效的指标,要么砍掉、要么给护栏与裁剪形态,并说明理由。所有落地点都 grounded 在真实文件并给到**行级锚点**:`team/eval/{router_provider.py, summarize.py, eval-summary.json, golden.csv, promptfooconfig.yaml}`、`team/roster.yaml`、`team/routing.md`、`docs/hitl-governance.md`、`vendor/hermes-agent/hermes_cli/kanban_db.py`、`hermes-home/plugins/runlog-export/__init__.py`、`hermes-home/memories/runlogs/`。
 
