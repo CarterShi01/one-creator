@@ -10,18 +10,24 @@
 > cd team/eval && python3 gate.py        # 跑原生路由评测,准确率 >= floor(默认 75%)才绿
 > ```
 
-## 两个评测:测的不是一回事(别混)
+## 三个评测对象:两层测"派给谁" + 一层测"干得好"(别混名字)
 
-这里有**两层**评测,回答两个不同问题、重量差一个数量级。**不冗余、不互相替代**:
+`bench` / `score_native` / `batch_runner` 是**三个不同的东西**(名字别叠成"bench runner")。前两个都测**路由**
+但在不同层、互为对照组;第三个测**执行**:
 
-| | 回答的问题 | 怎么测 | 重量 | 用在哪 |
-|---|---|---|---|---|
-| **`score_native`**(路由打分器) | **活有没有派到对的人?**(任务→角色 分类准确率 + per-role recall + 混淆矩阵) | 按角色描述做路由匹配,一条任务一次 LLM 调用,**不起 worker、不建卡、不执行**(保真档 `decompose` 直接 import 原生 prompt) | 轻:只要 proxy,哪都能跑 | **`gate.py` 日常回归门**(改 roster/描述立刻知道掉没掉)+ **团队设计诊断**(混淆矩阵=哪对角色 owns 重叠) |
-| **`batch_runner`**(原生引擎)+ `to_batch` | **agent 把活干得多好?**(端到端执行、trajectory、工具统计) | 把探针转 jsonl,**进程内 Hermes agent 跑完任务**,评轨迹/产出 | 重:要容器、真跑 | 进程内执行质量(⚠️ 见下"批量端到端的硬约束";适配器在,**从未真跑过**,不进 gate) |
+| 名字 | 回答的问题 | 标签/对象 | 哪一层 | 重量 | 在 OC 跑过没 |
+|---|---|---|---|---|---|
+| **`bench/`**(clinc/massive) | 路由**引擎/模型本身**行不行(对标 SOTA) | **标准 intent**(CLINC150 英 / MASSIVE zh 中)——**不是我们的角色**(代码自述 "validates the MECHANISM, NOT our 23 roles") | **机制层**(校准锚) | 轻 | ✅ in-scope 92% / zh 86% |
+| **`score_native`** | **我们这支团队**路由准不准 + 错在哪 | **我们的角色**(probe→expected_role) | **真路由层** | 轻:只要 proxy,哪都能跑、不建卡 | ✅ ~80%(classify) |
+| **`batch_runner`**(原生引擎)+`to_batch` | agent **把活干完**得多好 | 执行交付物/轨迹 | **执行层** | 重:要容器、真跑 | ❌ **从没跑过** |
 
-**为什么不能拿 batch_runner 顶替 score_native**:原生 `kanban_decompose` **不是干净的"1任务→1角色"分类器**
-——它吃已存在的卡 id、还会 fanout 成多卡。所以你没法直接拿它做便宜的"路由准不准"分类打分,**这正是
-`score_native` 存在的理由**:它是那个轻量、哪都能跑、能当回归门 + 出混淆矩阵的路由体检仪。
+**① 为什么"派给谁"要测两层(bench + score_native 不冗余,互为对照组):** 单看 `score_native` 80%,你不知道这 20%
+错是 **①模型/引擎太菜** 还是 **②团队 owns 重叠**。`bench` 来排除前者 —— bench 92%(引擎已 SOTA)→ 锅甩到
+**团队设计债**(gtm 集群重叠)。**没有 bench 这个引擎层对照,"瓶颈是团队设计不是路由器"这个结论就无从证明。**
+
+**② 为什么 gate 用 score_native 不用 batch_runner**:原生 `kanban_decompose` **不是干净的"1任务→1角色"分类器**
+(吃卡 id、fanout 成多卡),拿它直接做便宜的"路由准不准"打分不干净——这正是 `score_native`(轻、哪都能跑、
+出混淆矩阵)存在的理由。而 `batch_runner` 是**执行层**,见下硬约束。
 
 > ⚠️ **批量端到端评测的硬约束(OC 特有)**:`batch_runner` 跑的是**进程内 Hermes agent**(`from run_agent
 > import AIAgent`),**不走 kanban dispatch / bridge handoff**。所以对 `external_bridge` 角色(hand≠none,生产里
