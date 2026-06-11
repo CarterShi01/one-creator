@@ -44,8 +44,7 @@ def main():
           str(set(P.ORCHESTRATOR_ONLY) ^ must_gate))
     # hand keeps the work/report/recall essentials
     must_keep = {"my_work", "kanban_claim", "kanban_get", "kanban_comment",
-                 "kanban_complete", "kanban_block", "kanban_check", "report",
-                 "governance_check"}
+                 "kanban_complete", "kanban_block", "kanban_check", "report"}
     check("HAND_SURFACE 含 work/report/recall 必需", must_keep <= set(P.HAND_SURFACE))
     check("两集合不相交", not (set(P.ORCHESTRATOR_ONLY) & set(P.HAND_SURFACE)))
 

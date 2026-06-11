@@ -17,7 +17,8 @@ argument-hint: "[n] [project]"   # n=本批最多几张(默认3);project=覆盖(
      ADR 0012/0013)去做**这一张卡**,把卡的 title/body/父卡结果作为它的任务上下文;
    - 多张独立卡 → 在一条消息里并行起多个 subagent(≤3)。
 
-3. **撞 7 硬门 → 停,交回创始人**:若某卡命中硬门(先 `governance_check` 自检),**不要执行**,
+3. **撞 7 硬门 → 停,交回创始人**:7 硬门已写进你的 SOUL(profile),硬动作(push/merge/删/花钱/对外/
+   改凭证/上线)由 CC 原生 `permission` 的 `deny`/`ask` 当场拦截。撞到时 **不要绕过**,
    `kanban_block(card, reason)`,在 chat 里告诉我等我 YES。**永不自动执行硬门动作。**
 
 4. **回写**:每张卡 subagent 完成后,调 `kanban_complete(card, result, expected_run_id=run_id)`

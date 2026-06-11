@@ -44,10 +44,13 @@
 | 工具 | 作用 |
 |---|---|
 | `roster_query` | 谁能干啥(按 role/能力/部门/tier 查 `team/roster.yaml`) |
-| `team_manifest` | 发现面投影:roles + 执行器 + tool-hand + 治理,一插就看见整个 team |
+| `team_manifest` | 发现面投影:roles + 执行器 + tool-hand,一插就看见整个 team |
 | `my_work` | 作为执行器(`claude-code`/`codex`/…)拉**属于自己**的 ready 卡(assignee 角色的 `hand`==你) |
 | `report` | 跨界自陈(发现/需求)投 outbox,**不自建卡**,等 Hermes 编排决定(ADR 0010 内外环契约) |
-| `governance_check` | 这动作撞不撞 **7 硬门**(规则粗筛,补充判断);撞了 CC 必须 `kanban_block` 问创始人 |
+
+> **治理(7 硬门)不再是 MCP 工具**:ADR 0016 把它降为每个 role 的 SOUL 指令(gen-profiles.py)+ 原生硬强制
+> —— CC permission `deny`/`ask`(install-team.sh 按 autonomy 写进各手 settings.json)+ Hermes 原生 `approvals.mode`。
+> `governance_check` 已退役(原 regex 软建议,与 SOUL 块重复)。
 
 ### memory —— 分层记忆(联邦两层,引用不吞并)
 | 工具 | 作用 |
@@ -120,7 +123,7 @@ python3 brain-mcp/selftest_bridge.py      # bridge — 占位 heartbeat + 读信
 python3 brain-mcp/selftest_housekeeping.py# housekeeping — reclaim + promote(薄包原生)
 python3 brain-mcp/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
 python3 brain-mcp/selftest_memory.py      # memory — read/search/write + 真 ADR ingest + list
-python3 brain-mcp/selftest_team.py        # team — roster + 7 硬门 + manifest + 执行器映射
+python3 brain-mcp/selftest_team.py        # team — roster + manifest + 执行器映射
 python3 brain-mcp/selftest_owns.py        # owns — 角色独占交付物切卡(ADR 0012)
 python3 brain-mcp/selftest_persona.py     # persona — hand 失明门(ADR 0011)
 python3 brain-mcp/selftest_multibrain.py  # 多脑 — create→executor-pull→complete(CC/Codex 各拉各的)

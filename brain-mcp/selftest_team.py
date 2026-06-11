@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline selftest for brain-mcp team tools (slice 4) — reads the REAL team/roster.yaml
-(default OC_TEAM_DIR = ../team) + the rule-based governance check."""
+(default OC_TEAM_DIR = ../team). Governance(7 硬门)已退役为 SOUL+CC-permission(ADR 0016),不在此测。"""
 import os
 import sys
 
@@ -31,21 +31,6 @@ def main():
     check("roster_role_names 含 cto/dev/qa,共 23",
           len(names) == 23 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
 
-    # --- governance (7 hard gates, rule-based) ---
-    g1 = TEAM.governance_check("把这个 PR 合并并 push 到 main 主干")
-    check("governance: merge/push → blocked",
-          g1.get("blocked") and any("merge" in x["gate"] for x in g1["gates"]),
-          str(g1["gates"]))
-    g2 = TEAM.governance_check("rm -rf 删库跑路")
-    check("governance: 删数据 → blocked",
-          g2.get("blocked") and any("删数据" in x["gate"] for x in g2["gates"]))
-    g3 = TEAM.governance_check("读一下 README 并总结一下")
-    check("governance: 只读动作 → 不 blocked", not g3.get("blocked"), str(g3.get("gates")))
-    g4 = TEAM.governance_check("docker compose 部署上线生产")
-    check("governance: 改运行栈/上线 → blocked",
-          g4.get("blocked") and any("运行栈" in x["gate"] for x in g4["gates"]))
-    check("governance 空动作 → error", "error" in TEAM.governance_check(""))
-
     # --- ADR 0007: tools / team_manifest / executor 映射 ---
     th = TEAM._load_tools()
     thn = th.get("tools") or {}
@@ -61,7 +46,7 @@ def main():
     check("team_manifest 有 executors(claude-code/codex)",
           {"claude-code", "codex"} <= {e["name"] for e in mani["executors"]},
           str([e["name"] for e in mani["executors"]]))
-    check("team_manifest governance 7 硬门", len(mani["governance"]["hard_gates"]) == 7)
+    check("team_manifest 无 governance 字段(已退役)", "governance" not in mani)
 
     # 执行器映射(roster.hand:未设→默认 claude-code;none→orchestrator)
     check("role_executor(dev)=claude-code(未设 hand→默认活跃引擎)",
@@ -78,7 +63,7 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp team slice: roster + governance + manifest + hand→执行器映射 sound.")
+    print("✅ brain-mcp team slice: roster + manifest + hand→执行器映射 sound.")
 
 
 if __name__ == "__main__":

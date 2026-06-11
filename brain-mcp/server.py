@@ -200,8 +200,9 @@ async def kanban_block(task_id: str, reason: str, project: str | None = None,
     return K.block(task_id, reason, board=sc["board"])
 
 
-# ── team tools — OC's org/governance layer (team/), Zone 0 (ADR 0005) ──
-# CC consumes these before acting: 派给谁(roster)/ 该不该停(7 硬门). CC doesn't own team.
+# ── team tools — OC's org layer (team/), Zone 0 (ADR 0005) ──
+# CC consumes these before acting: 派给谁(roster). CC doesn't own team.
+# 治理(7 硬门)不在这里:ADR 0016 降为 SOUL 指令 + 原生硬强制(CC permission deny/ask + approvals.mode)。
 
 @mcp.tool()
 def roster_query(role: str | None = None, capability: str | None = None,
@@ -215,18 +216,9 @@ def roster_query(role: str | None = None, capability: str | None = None,
 
 
 @mcp.tool()
-def governance_check(action: str) -> dict:
-    """Does ACTION trip one of the 7 permanent HITL hard gates (merge/push, delete data,
-    spend, external-send, credential change, legal/ethnic-language, modify running stack)?
-    Rule-based safety net (complements your judgment, not replaces it). If blocked=true,
-    you MUST kanban_block the card and ask the founder — never auto-execute (ADR 0002)."""
-    return TEAM.governance_check(action)
-
-
-@mcp.tool()
 def team_manifest() -> dict:
     """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (=座位:角色 hand 落于此,
-    人驱动经 bridge 执行), tool (invoke:tool, MCP/CLI), governance. 下游工具一插就调它,看 OC 的
+    人驱动经 bridge 执行), tool (invoke:tool, MCP/CLI). 下游工具一插就调它,看 OC 的
     super-team 能做什么、怎么获取。派生自 team/{roster,engines,tools}.yaml。
     注(ADR 0014):"executor=同级 peer 经 MCP-pull / 外部 A2A agent"框架已随 ADR 0009 转向作废。"""
     if not PERSONA.is_orchestrator():

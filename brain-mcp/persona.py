@@ -32,7 +32,7 @@ ORCHESTRATOR_ONLY = frozenset({
 # What the HAND keeps (thin surface), for reference/doc:
 HAND_SURFACE = frozenset({
     "my_work", "kanban_claim", "kanban_get", "kanban_comment", "kanban_complete",
-    "kanban_block", "kanban_check", "report", "governance_check",
+    "kanban_block", "kanban_check", "report",
     "notebook_search", "notebook_read", "memory_search", "memory_read",
     # memory_write/list/ingest_adr: 待定(归属未定),暂不在此分类
 })

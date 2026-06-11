@@ -1,16 +1,16 @@
-"""brain-mcp · team tools — OC's org/governance layer (team/), exposed to CC (slice 4).
+"""brain-mcp · team tools — OC's org layer (team/), exposed to CC (slice 4).
 
 team/ is OC-brain knowledge about HOW you organize work (跨项目、跟你走;ADR 0005):
-who can do what (roster), and the 7 permanent HITL hard gates (governance). CC is a
-hand that CONSUMES this — before acting it asks "派给谁 / 该不该停" — it doesn't own it.
+who can do what (roster). CC is a hand that CONSUMES this — before acting it asks
+"派给谁" — it doesn't own it.
 
-Zone 0: reads team/roster.yaml + gate rules. NO model call. `governance_check` is
-RULE-BASED (deterministic, coarse) — a safety NET that COMPLEMENTS CC's own judgment,
-never replaces it. Hard gates are always "permanent human": CC must block & ask the
-founder (ADR 0002 七硬门), regardless of what this heuristic returns.
+Zone 0: reads team/roster.yaml. NO model call.
+
+治理(7 永久硬门)不再是这层的工具(已退役 governance_check):ADR 0016 把它降为每个 role 的
+SOUL 指令(gen-profiles.py 写进 profile)+ 原生硬强制 —— CC permission(deny/ask,install-team.sh
+按 autonomy 生成进各手的 settings.json)+ Hermes 原生 approvals.mode。本模块只剩 roster 发现面。
 """
 import os
-import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -66,35 +66,6 @@ def roster_role_names():
     return [x.get("name") for x in _load_roster() if x.get("name")]
 
 
-# The 7 permanent HITL hard gates (docs/hitl-governance.md). Coarse rule patterns.
-HARD_GATES = [
-    ("merge/push-主干", r"merge|合并|push|推送|推到\s*(主干|main|master)|上主干"),
-    ("删数据/不可逆迁移", r"删除|drop\s+table|truncate|rm\s+-rf|destructive|不可逆|清库|删库"),
-    ("花钱", r"付款|下单|支付|购买|spend|charge|invoice|订阅|充值|转账|报销"),
-    ("对外发送", r"发邮件|发布|publish|对外发送|群发|私信|发给\s*(客户|用户|外部)|send.*(email|message)"),
-    ("改凭证/密钥/权限", r"凭证|密钥|secret|api[_\s-]?key|\btoken\b|密码|password|权限|credential"),
-    ("民族语言/法务合规", r"法务|合规|legal|compliance|民族语言|蒙文.*(发布|对外)|隐私政策|条款"),
-    ("改运行栈/上线", r"部署|deploy|上线|重启\s*(服务|容器)|docker\s*compose|改\s*(生产|运行栈|stack|prod)"),
-]
-
-
-def governance_check(action):
-    """Does ACTION trip any of the 7 permanent HITL hard gates? Rule-based (Zone 0,
-    coarse) — complements CC's judgment. Returns {action, gates, blocked, policy}.
-    Hard gate → permanent human: CC MUST kanban_block & ask the founder."""
-    a = (action or "").strip()
-    if not a:
-        return {"error": "empty action"}
-    low = a.lower()
-    hit = [{"gate": g, "matched": m.group(0)}
-           for g, pat in HARD_GATES if (m := re.search(pat, low))]
-    return {
-        "action": a, "gates": hit, "blocked": bool(hit),
-        "policy": ("撞硬门=永久人工:CC 必须 kanban_block 这张卡并交回创始人 YES/NO,"
-                   "绝不自动执行(ADR 0002 七硬门)。" if hit else
-                   "未撞硬门:按角色 autonomy + 你的判断推进;拿不准仍 block。"),
-        "note": "规则匹配是粗筛、会漏/会误,不替代你的判断;执行处的真门仍以 HITL 为准。",
-    }
 
 
 # ── ADR 0007:统一 capability 投影 + 执行器(=座位;ADR 0014 卸"多脑 peer"框架)──────────
@@ -178,9 +149,8 @@ def team_manifest():
                    "does": r.get("does")} for r in roles],
         "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
         "tools": tools,                              # invoke:tool · MCP/CLI
-        "governance": {"hard_gates": [g for g, _ in HARD_GATES],
-                       "policy": "撞硬门=永久人工(ADR 0002 七硬门)"},
-        "acquire_via": "MCP:roster_query / team_manifest / governance_check / memory_* / "
+        # 治理:7 硬门已降为 SOUL 指令 + 原生 CC permission / approvals.mode(ADR 0016),不再是 manifest 字段
+        "acquire_via": "MCP:roster_query / team_manifest / memory_* / "
                        "kanban_* / my_work / report",
         "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,tools,bridge/engines}.yaml",
     }
