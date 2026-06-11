@@ -30,6 +30,15 @@ kanban: ""
 > 放弃一切自造抽象与折中方案,以达成"OC = 原生 Hermes + 一种特殊 work(external_bridge)+ 一层薄治理",
 > 接受需要删除大量已提交代码 + 重建 team/eval 两个模块的代价。
 
+> ⚠️ **更正(2026-06-11,详见 [`docs/learning-routing-eval-evolution.md`](../learning-routing-eval-evolution.md))**:
+> 本 ADR 把**"优化 = `darwinian-evolver`(进化 profile 描述)"**列为原生路径——**这一条不成立**。
+> darwinian-evolver 是给【用户任务】用的通用优化器(优化用户给的 prompt/regex/SQL/code),**不是 Hermes
+> 优化团队/路由的原生做法,也没接进任何内部流程**;Hermes 真正的自改进项目是 `hermes-agent-self-evolution`
+> (GEPA),但它**不覆盖路由 / profile 描述**。**结论:今天没有原生的路由优化器;"进化评估"现阶段用模型
+> 一次重写描述,严谨自动进化留到将来接 GEPA 并扩展到路由。** 已删 `evolve_desc.py`。
+> **ADR 其余结论不变**(角色=原生 profile、路由=原生 decompose、技能=原生 skill 库、评测=batch_runner、
+> external_bridge=唯一特殊 work)——已容器实测原生路由 80.7%。
+
 ## Context
 
 ADR 0009 转向后,OC 应是"Hermes 为中心 + 薄 glue"。但实测 OC 偏离了:自造了 router_provider、一套 team
