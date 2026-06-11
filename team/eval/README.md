@@ -17,13 +17,21 @@
 | | 回答的问题 | 怎么测 | 重量 | 用在哪 |
 |---|---|---|---|---|
 | **`score_native`**(路由打分器) | **活有没有派到对的人?**(任务→角色 分类准确率 + per-role recall + 混淆矩阵) | 按角色描述做路由匹配,一条任务一次 LLM 调用,**不起 worker、不建卡、不执行**(保真档 `decompose` 直接 import 原生 prompt) | 轻:只要 proxy,哪都能跑 | **`gate.py` 日常回归门**(改 roster/描述立刻知道掉没掉)+ **团队设计诊断**(混淆矩阵=哪对角色 owns 重叠) |
-| **`batch_runner`**(原生引擎)+ `to_batch` | **agent 把活干得多好?**(端到端执行、trajectory、工具统计) | 把探针转 jsonl,**真起 worker 跑完任务**,评轨迹/产出 | 重:要容器、真跑 | 最高保真的端到端质量(非日常;适配器在,不进 gate) |
+| **`batch_runner`**(原生引擎)+ `to_batch` | **agent 把活干得多好?**(端到端执行、trajectory、工具统计) | 把探针转 jsonl,**进程内 Hermes agent 跑完任务**,评轨迹/产出 | 重:要容器、真跑 | 进程内执行质量(⚠️ 见下"批量端到端的硬约束";适配器在,**从未真跑过**,不进 gate) |
 
 **为什么不能拿 batch_runner 顶替 score_native**:原生 `kanban_decompose` **不是干净的"1任务→1角色"分类器**
 ——它吃已存在的卡 id、还会 fanout 成多卡。所以你没法直接拿它做便宜的"路由准不准"分类打分,**这正是
 `score_native` 存在的理由**:它是那个轻量、哪都能跑、能当回归门 + 出混淆矩阵的路由体检仪。
 
-> 谁的数字是 "~80%":就是 `score_native`(下文"它测什么")。`gate.py` 跑的也是它。
+> ⚠️ **批量端到端评测的硬约束(OC 特有)**:`batch_runner` 跑的是**进程内 Hermes agent**(`from run_agent
+> import AIAgent`),**不走 kanban dispatch / bridge handoff**。所以对 `external_bridge` 角色(hand≠none,生产里
+> 是**人驱动 CC** 执行),它测的是【进程内 Hermes】这个**错的执行器**,不反映真实执行路径。更根本的:
+> **"人在环里的外部 CC"与"无人值守的端到端批量评测"本质冲突** —— 执行层一旦有人,就没法无人跑 N 条任务自动给
+> 交付物打分。**故 OC 能自动评测的 = 执行之前的一切(路由/分解/机制);不能自动端到端评的 = 人驱动 CC 执行。**
+> 这就是 gate 用 `score_native`(路由层)而非 `batch_runner`(执行层)的根因。`batch_runner` 仅对进程内角色有意义。
+
+> 谁的数字是 "~80%":就是 `score_native`(下文"它测什么")。`gate.py` 跑的也是它。**所有已见分数都来自
+> `score_native` + `bench`(纯路由/分类调用,不执行任务);`batch_runner` 从未真跑过。**
 
 ## score_native 测什么 + 三档(分类 vs 分解,各回答一个问题)
 
@@ -38,7 +46,7 @@
 | 档(`OC_SCORE_MODE`) | 回答的问题 | 抽取/打分 | 数 | 用途 |
 |---|---|---|---|---|
 | **`classify`(默认,★gate)** | 这条任务**该由哪一个角色 OWN**? | 描述匹配探针,选**单个**最该 own 的角色 | **~80%** | `gate.py` 回归门 + **混淆矩阵**(团队设计诊断);快(~12 tok/probe) |
-| **`decompose`(★保真,#3)** | 原生分解**有没有把活派给对的专家**? | **import 原生 `_SYSTEM_PROMPT`/`_USER_TEMPLATE`** 喂我们的描述,按 **UNION** 算(期望角色出现在分解的任意子任务即命中) | **~92%** | 生产路由保真度核对;慢(整段 JSON/probe) |
+| **`decompose`(★保真,#3)** | 原生分解**有没有把活派给对的专家**? | **import 原生 `_SYSTEM_PROMPT`/`_USER_TEMPLATE`** 喂我们的描述,按 **UNION** 算(期望角色出现在分解的任意子任务即命中) | **~78%**(probe-200 全量;某些干净角色子集可达 92%) | 生产路由保真度核对;慢(整段 JSON/probe) |
 | **`native`** | (最重)真跑 `hermes kanban decompose` | subprocess + 卡 id,fanout | — | 端到端最保真 |
 
 **为什么 gate 用 classify 不用 decompose**:① classify 给**混淆矩阵**(谁误判成谁=owns 重叠=团队设计债),
@@ -48,7 +56,8 @@ decompose 的 UNION 召回 92% 会把混淆矩阵打稀、丢掉这层诊断;②
 **ADR0016 #3 的落点 = `decompose` 档**:它 `import` 原生那几个常量(`_SYSTEM_PROMPT`/`_USER_TEMPLATE`/
 `_format_roster`/`_normalize_assignee_choice`),测的就是**生产里真在跑的那段原生 prompt**,原生升级自动跟随、不漂;
 hermes 不在 path(裸机)则回退 classify 并**打印告警**。实测:取"根任务主 assignee"只有 ~40%(取到规划者,
-指标错配),改 **UNION 召回 → ~92%**,证明**原生路由确实把活派给了对的专家**。
+指标错配);改 **UNION 召回 → 全量 77.8%**(probe-200),和 classify 的 80% 相当、瓶颈是**同一批 gtm owns 重叠**
+——印证"原生路由本身没问题,卡在团队设计债"。(注:早先 40 条子集 union 高达 92%,因恰为干净角色,非代表值。)
 
 ## 文件地图
 
