@@ -76,6 +76,80 @@ Hermes 不是"一个聊天大脑",它的本设计野心是 **autonomous agent OS
 
 ---
 
+# Part 2 — 团队/组织抽象,怎么落在 Hermes 上(2026-06-11 续)
+
+> 前半是"Hermes 一个实例内部怎么跑";这半是"OC 的 team(组织架构)怎么映射到 Hermes 的轴上"。
+> 结论一句话先放这:**一切执行者都抽象成一个 profile(职业);跨执行器的活 = 跨职业的交接 = 看板上的卡依赖。**
+
+## 六、唯一抽象:一切执行者 = 一个 profile(职业 / soul)
+
+人类组织几千年就这么分工:**任何事、任何技能集,都抽象到"一类专业工人"身上**。OC 直接套这个被历史压测过的模式:
+
+- **profile = 一个职业 / 一个 soul**(前端、测试、安全开发……)。CC、Codex、① 原生 worker、你本人,都只是**这个职业坐的那张"椅子"(执行器)**。
+- **物化(materialize)= 让这个职业"学会"它的技能包**:叶子职业学的是**手艺(skills)**;编排职业学的是**"拆解 + 手下花名册"**。学完就能接活。
+- profile 是**状态隔离(身份/记忆/session),不是文件沙箱**(同 CLAUDE.md;真隔离靠 sandbox / cwd 纪律)。
+
+## 七、Hermes 的四根**稠密正交**轴 + OC 的稀疏从哪来
+
+Hermes 原生正交就四根:**profile(WHO)× 项目/workspace(操作对象)× 模型(按节点成本路由)× skill/tool(能力)**。
+
+四轴**全稠密**的前提是:**执行器同质**——在原生 Hermes 里**没有第 5 根"执行器"轴**,因为 **执行器 ≡ profile × 模型**(一个 worker 就是"某 profile 跑某模型在某 workspace")。每个执行器都同一种东西,**永远物化、永远支持**。
+
+→ OC 引入**异质执行器**(① 原生 worker / ② 外部交互 CC·Codex / 人驱动 bridge)后,才冒出"装没装、支不支持"的**稀疏矩阵**。**这是把 Hermes 内部 ReAct 环切断、插入人/外部手的必然代价**,不是抽象的 bug。
+
+## 八、能力两类:tool(不挑椅子)vs skill(绑椅子);**正交性 = 标准化**
+
+| | 是什么 | 谁能用 |
+|---|---|---|
+| **tool(MCP)** | 打电话叫的**外部服务台**(GitHub/飞书…),暗号全行业统一 | **谁都能打**——① worker / CC / Codex / 脑自己。执行器正交。 |
+| **skill(SKILL.md)** | **长在某执行器脑子里的手艺**(会调浏览器、会编 iOS 包) | 只有装了的那个执行器会。**绑那张椅子**(标准未统一前)。 |
+
+**关键原理:一个能力轴对执行器是否正交 = 它有没有骑在通用标准上。** MCP 已正交;skill 随 `SKILL.md`/agentskills 收敛后才正交。所以"skill 绑执行器"是**暂时**的,不是天性。
+
+## 九、安装**以 profile 为单位** → 卡天然原子;跨执行器 = 跨职业交接
+
+把一个 profile 的**全套 skill 整包装到一张椅子上** → 这张椅子就**完整长成这个职业、能独自干完它的卡**。于是:
+
+- **"执行器"这根轴塌成"profile 坐哪张椅子"**;稀疏退化成一个简单函数 `profile → 它的椅子`。
+- **唯一规矩(装机时查一次)**:椅子 E 能坐某 profile ⟺ E 装得下它的**全套手艺**;装不下的手艺 → 那门手艺不属于这个职业,该分给坐别处的另一个职业。
+- **卡的原子性**:一张卡需要的所有 **skill 必须落在同一执行器**;否则**沿执行器的缝拆开**(= Hermes 原生 decompose + 依赖图)。**tool(MCP)不参与这道检查**(随便哪张卡都能打电话)。
+- 所以**跨执行器的活 ≠ 被迫机械拆卡**,而是**天然的跨职业交接**(像"发版" = iOS 构建工程师@Codex → 测试工程师@CC,两张卡 + 一次交接)。
+
+## 十、组织 = **两张图**(分层 + 运行拓扑都在看板里)
+
+| | 是什么 | 在哪 | 反映 |
+|---|---|---|---|
+| **组织架构图** | 静态职业层级(CTO→安全 leader→安全开发) | team 声明 | **分层**(谁能拆给谁) |
+| **执行依赖图** | 运行时真生成的卡 + 依赖 | 看板卡依赖图 | **运行拓扑**(谁交接谁、谁并行) |
+
+分层体现在**卡树有多深**;拓扑体现在**依赖箭头**。
+
+## 十一、编排门控:kanban 工具只给"编排脑";叶子被**硬性**锁成纯执行
+
+`tools/kanban_tools.py:62-90` 两道门:
+- **lifecycle 工具**(complete/block/heartbeat,`_check_kanban_mode`:62):`HERMES_KANBAN_TASK` 已设 **或** profile 开了 `kanban` toolset。
+- **orchestrator 工具**(拆卡/分派/列板,`_check_kanban_orchestrator_mode`:79):**`if HERMES_KANBAN_TASK: return False`** —— **被 spawn 下去的工人一律拿不到拆卡权,哪怕它 profile 挂了 kanban。**
+
+推论(直接关系到团队树):
+- **整个组织真正在"拆"的脑只有一个 = 顶上那个没被 spawn 的 chat 编排脑**(配 decompose 辅助 LLM)。
+- **团队树深度**:卡树**可任意深**(顶上脑反复拆,能铺 CTO→安全 leader→安全开发的三层卡树);**但默认没有"活的中层经理 agent 链"**——中层 = 组织图上的**子树标签 / 一段 scope**,它的拆解判断由 decompose 在那段 scope 下完成,**不是一个常驻的活 agent 在运行时再派**。
+- 真要"活的递归中层"= 撬开 `HERMES_KANBAN_TASK→return False` 那道门 = **把多写者并发复杂度请回来**(违背"单一写者"转向),**非必要不做**。
+
+## 十二、webui 切 profile = **开新对话**:上下文不带,看板/项目带 → 交接走看板
+
+`static/panels.js:5353 / 5448` `switchToProfile()`:
+```
+sessionInProgress = 当前会话有消息 / 有活跃流 / 有 pending
+if (sessionInProgress) { newSession(); toast("已切换,新对话") }  // 免得两 profile 串味
+```
+- **CTO 聊了一半,你切到安全 leader → 直接开一段全新会话**;session 按 profile 隔离(`sessions.js:56-57`,每个 profile 只看自己的 session)。**CTO 的聊天/推理过程,安全 leader 看不到。**
+- **带过去的**:项目/workspace + **项目级看板**(板挂在项目上,不挂在聊天上)——CTO 拆的卡都在板上。**不带**:聊天上下文。
+
+**→ 硬性纪律:CTO 拆活时,接手方需要知道的一切(为什么这么拆 / 验收 / 约束)必须写进卡里(描述/comment/metadata);留在聊天里的 = 一换帽子就丢。看板是 profile 之间唯一的交接总线。**
+(手动切 profile = 你亲手当 profile 间路由器;自动 dispatch = dispatcher 当;两者都以看板为交接面。)
+
+---
+
 ## 关键代码索引
 
 | 主题 | 位置 |
@@ -87,7 +161,12 @@ Hermes 不是"一个聊天大脑",它的本设计野心是 **autonomous agent OS
 | memory 每轮自动归纳 | `agent/background_review.py`(`run_agent.py:1334`) |
 | notifier(完成推回 chat,auto-subscribe on create) | `gateway/run.py:5105`、`:10171` |
 | OC 的执行器侵入(handoff worker) | `hermes-patches/0001-kanban-handoff-worker.patch` |
+| 编排 vs 叶子门控(spawn 工人硬性拿不到拆卡权) | `tools/kanban_tools.py:62`(lifecycle)、`:79-90`(orchestrator,`HERMES_KANBAN_TASK→return False`) |
+| 切 profile = 开新对话(上下文不带) | `static/panels.js:5353`(sessionInProgress)、`:5448`(newSession) |
+| session 按 profile 隔离 | `static/sessions.js:56-57` |
 
 ---
 
-**一句话**:Hermes = **一个推理主脑 + 一个把副任务按成本路由的共享客户端**;默认就是**纯 ReAct**,**看板/dispatcher 是 opt-in 的委派层**(开了 kanban toolset 的编排 profile 主动建卡才启动),系统另有 dispatcher/worker 自治流。**OC 复用它的骨架与成本哲学,只把"执行器"从自治 ③ 换成人触发 ②(bridge),并在把自治流收敛成单一 chat 流 + 人在环。**
+**一句话(Part 1)**:Hermes = **一个推理主脑 + 一个把副任务按成本路由的共享客户端**;默认就是**纯 ReAct**,**看板/dispatcher 是 opt-in 的委派层**(开了 kanban toolset 的编排 profile 主动建卡才启动),系统另有 dispatcher/worker 自治流。**OC 复用它的骨架与成本哲学,只把"执行器"从自治 ③ 换成人触发 ②(bridge),并在把自治流收敛成单一 chat 流 + 人在环。**
+
+**一句话(Part 2)**:**一切执行者 = 一个 profile(职业);技能包以 profile 为单位整包物化到一张椅子(执行器)上,于是椅子完整长成这个职业、能独自干完它的卡**——"执行器"塌成"profile 坐哪张椅子"。**tool(MCP)不挑椅子、skill 绑椅子(正交=标准化);卡的所有 skill 必须同椅子,否则沿执行器缝拆开 = 跨职业交接 = 卡依赖。** 组织 = 静态组织架构图 + 看板执行依赖图两张图;**拆解集中在顶上一个编排脑(门控硬性禁止 spawn 工人再拆),树可任意深但无活的中层 agent 链;切 profile = 开新对话,交接只能走看板。**
