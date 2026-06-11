@@ -18,6 +18,19 @@ defaults:
 
 roles:
   # ── leadership ──
+  - name: chief-consultant
+    tier: core
+    division: leadership
+    autonomy: hitl-assistant
+    hand: none                                 # 脑侧咨询座:借 ① LLM 在 chat 答,不执行
+    spawn: orchestrator
+    toolsets: [hermes-cli, memory]
+    disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
+    skills: []                                 # 答案靠 SOUL 内嵌的能力图谱(advisor.py build 注入)
+    plugins: []
+    does: "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行"
+    owns: [能力推荐]
+    does_not: [执行, 建卡, 派活, merge]
   - name: cto
     tier: core
     division: leadership
