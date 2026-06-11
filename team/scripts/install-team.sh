@@ -38,10 +38,25 @@ for line in "${LINES[@]}"; do
 
   # 1) create --clone(拿到可用 router 配置 + 基础 skills);已存在则跳过创建
   if printf '%s\n' "$existing" | grep -qw "$role"; then echo "   profile 已存在"; else
-    desc="$(python3 -c "import yaml;print((yaml.safe_load(open('$dist/distribution.yaml')) or {}).get('description',''))")"
+    desc="$(python3 -c "import yaml;print((yaml.safe_load(open('$dist/profile.yaml')) or {}).get('description',''))")"
     hermes profile create "$role" --clone --description "$desc" && echo "   ✓ 创建(--clone 继承 router 配置)"
   fi
   mkdir -p "$pdir"
+
+  # 1b) ★ADR 0016:把富描述(does+owns+does_not)写进原生 profile.yaml —— 原生 kanban_decompose 就是
+  #     按 description 路由的(kanban_decompose.py:87)。create 只在新建时设描述,这里对【已存在 profile 也更新】
+  #     成富版,否则原生路由只吃 does 短描述、准确率明显变差(实测)。
+  python3 - "$dist/profile.yaml" "$pdir/profile.yaml" <<'PY'
+import sys, yaml, os
+src, dst = sys.argv[1], sys.argv[2]
+desc = (yaml.safe_load(open(src)) or {}).get("description", "")
+p = yaml.safe_load(open(dst)) if os.path.isfile(dst) else {}
+p = p or {}
+p["description"] = desc
+p["description_auto"] = False     # 关掉 LLM 自动描述,锁定我们的富描述
+yaml.safe_dump(p, open(dst, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
+print("   ✓ profile.yaml 富描述(does+owns+does_not)写入 → 原生路由用它")
+PY
 
   # 2) SOUL.md(声明覆盖运行;备份既有)
   [ -f "$pdir/SOUL.md" ] && cp "$pdir/SOUL.md" "$pdir/SOUL.md.bak-install" 2>/dev/null || true
