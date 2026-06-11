@@ -71,14 +71,5 @@ toolhands:
     does: "GitHub CLI:PR / issue / CI"
     note: "非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add"
 
-# ── 外部不可控自治 agent(invoke: agent + transport: a2a)—— ADR 0007 reserved ──
-# 自有执行器(CC/Codex)走 MCP-pull(见 engines.yaml + 多脑协调),不在此;
-# 这里只放"你不控制、自带 A2A 端点"的外部 agent。现在留空(留位,缓接线)。
-external_agents: {}
-  # 示例(将来):
-  # partner-video:
-  #   invoke: agent
-  #   transport: a2a
-  #   endpoint: "https://partner.example/.well-known/agent-card.json"
-  #   does: "外部视频生成 agent"
-  #   status: reserved
+# 注:外部不可控自治 agent(A2A)曾在此 reserved(ADR 0007),已随 ADR 0009 转向 + 0014 清理删除。
+# 执行层真相 = 人驱动手经 bridge(ADR 0009/0010),不是 peer-pull/A2A。将来真要接外部 A2A 再单独立项。

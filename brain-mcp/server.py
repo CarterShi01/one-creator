@@ -225,24 +225,25 @@ def governance_check(action: str) -> dict:
 
 @mcp.tool()
 def team_manifest() -> dict:
-    """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (invoke:agent,
-    自有 CC/Codex 经 MCP-pull), tool-hands (invoke:tool, MCP/CLI), external agents
-    (invoke:agent, A2A — reserved), governance. 下游工具一插就调它,看 OC 的 super-team
-    能做什么、怎么获取。派生自 team/{roster,engines,toolhands}.yaml。"""
+    """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (=座位:角色 hand 落于此,
+    人驱动经 bridge 执行), tool-hands (invoke:tool, MCP/CLI), governance. 下游工具一插就调它,看 OC 的
+    super-team 能做什么、怎么获取。派生自 team/{roster,engines,toolhands}.yaml。
+    注(ADR 0014):"executor=同级 peer 经 MCP-pull / 外部 A2A agent"框架已随 ADR 0009 转向作废。"""
     if not PERSONA.is_orchestrator():
         return PERSONA.denied("team_manifest")
     return TEAM.team_manifest()
 
 
-# ── ADR 0007 · 多脑协调:每个执行器(CC/Codex)经 my_work 按自己 hand 从共享 kanban 拉卡。
-# 编排(派活/路由)归 Hermes(ADR 0009);手只拉+做+report,不自己 delegate。
+# ── my_work:人挑卡的只读查询。一个人驱动手(CC/Codex)按自己 hand 看 OC 这个项目派给它的卡。
+# 编排(派活/路由/拆卡)归 Hermes 一个脑(ADR 0009);手只挑+做+report,不自己 delegate。
+# 注(ADR 0014):这不是"自治 peer 从队列拉活"——执行由人触发、经 bridge 撑住 run(ADR 0009/0010)。
 
 @mcp.tool()
 async def my_work(executor: str, status: str = "ready", project: str | None = None,
                   board: str | None = None, ctx: Context | None = None) -> dict:
-    """As an EXECUTOR (you = 'claude-code' / 'codex' / …), pull THIS project's cards routed
-    to you — cards whose assignee-role has hand==executor (ADR 0007 多脑). 这就是 CC 与 Codex
-    同级的方式:都经 MCP 从 OC 的共享队列拉自己的活。"""
+    """As a human-driven hand (you = 'claude-code' / 'codex' / …), LIST THIS project's cards routed
+    to you — cards whose assignee-role has hand==executor. 只读查询,帮你挑出'自己的活';认领/执行
+    走 kanban_claim + bridge(ADR 0009/0010),不是自治拉取。"""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc

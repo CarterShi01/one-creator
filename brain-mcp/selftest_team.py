@@ -78,7 +78,7 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp team slice: roster + governance + manifest + 多脑映射 sound.")
+    print("✅ brain-mcp team slice: roster + governance + manifest + hand→执行器映射 sound.")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Offline selftest for ADR 0007 multi-brain coordination (CC/Codex peers via MCP+queue).
-Real roster for executor mapping; temp board for create→pull→complete; a temp roster
-proves a codex-hand role routes to codex, not cc — i.e. CC and Codex are peers each
-pulling their own work from OC's shared queue."""
+"""Offline selftest for hand→card routing by `hand` (formerly framed as ADR 0007 multi-brain;
+reframed by ADR 0014: human-driven hands pick their own cards, NOT autonomous peers).
+Real roster for executor mapping; temp board for create→list→complete; a temp roster proves a
+codex-hand role routes to codex, not cc — i.e. each human-driven hand lists only the cards whose
+assignee-role.hand == that executor (via my_work / list_for_roles)."""
 import os
 import sys
 import shutil
@@ -81,7 +82,7 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp 多脑协调:create→executor-pull→complete + CC/Codex 同级各拉各的 sound.")
+    print("✅ brain-mcp hand→card 路由:create→按 hand 挑卡→complete + CC/Codex 各挑各的(人驱动)sound.")
 
 
 if __name__ == "__main__":

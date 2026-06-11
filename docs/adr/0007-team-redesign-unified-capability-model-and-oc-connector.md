@@ -31,6 +31,13 @@ kanban: ""
 > 物理散在多文件手写""把自有 Codex 也当外部 A2A";以达成不锁死、跨工具、多脑、可扩 7 类手,接受
 > 外部 A2A 接线缓建(自有多脑 MCP 现在落地)。
 
+> ⚠️ **部分 superseded(2026-06-11,见 ADR 0009 + 0014)**:本 ADR 的**"链接者(connector)/ 以 OC 为
+> 中心的多脑 / 执行器是同级 peer 经 MCP-pull 自治拉卡 / 外部 A2A agent"** 部分已被 **ADR 0009 转向**
+> 推翻(回到 Hermes 为中心:一个脑、人触发手、看板单写者),并由 **ADR 0014** 清理。**仍然有效的部分**:
+> 统一 capability 模型(叶子=skill/tool、复合=role、super-team 聚合)、声明→发现→物化三层、`targets`/
+> `invoke` 派生、以及 OC 双身份里的**"积攒者(accumulator)"**。**作废的部分**:"链接者"身份、"多脑系统"
+> 框架、`external_agents`/A2A reserved。执行层真相 = 人驱动手经 **bridge**(ADR 0009/0010),不是 peer-pull。
+
 ## Context and Problem Statement
 
 ADR 0002 中心移到 CC、0004 项目 scope、0005 OC=可插拔个人上下文层。继续追问"team 模块该怎么设计"时,

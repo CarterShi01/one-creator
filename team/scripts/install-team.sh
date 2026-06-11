@@ -101,11 +101,13 @@ PY
 import sys, yaml
 pf, roster_p, role = sys.argv[1:4]
 P = yaml.safe_load(open(pf)) or {}; R = yaml.safe_load(open(roster_p)) or {}
-mkts = P.get('marketplaces', {}) or {}
-division = next((r.get('division','') for r in R.get('roles',[]) if r.get('name')==role), '')
-plugs = list(P.get('shared', []) or [])
-if division == 'engineering': plugs += (P.get('shared_engineering', []) or [])
-plugs += ((P.get('roles', {}) or {}).get(role, []) or [])
+mkts = P.get('marketplaces', {}) or {}                  # ADR 0014:marketplace 目录仍在 plugins.yaml
+defaults = R.get('defaults', {}) or {}                  # 分配已搬进 roster(单一处)
+rec = next((r for r in R.get('roles', []) if r.get('name') == role), {}) or {}
+division = rec.get('division', '')
+plugs = list(defaults.get('plugins', []) or [])                                  # 全局共享(原 shared)
+plugs += (defaults.get('division_plugins', {}) or {}).get(division, []) or []    # 分部共享(原 shared_engineering)
+plugs += rec.get('plugins', []) or []                                            # 角色专属(原 plugins.roles)
 adds, installs, skillkit, seen = [], [], [], set()
 for entry in plugs:
     mkt, plugin = (entry.split('/', 1) + [None])[:2] if '/' in entry else (entry, None)

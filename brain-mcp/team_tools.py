@@ -97,7 +97,7 @@ def governance_check(action):
     }
 
 
-# ── ADR 0007:统一 capability 投影 + 执行器(多脑)─────────────────────────────────
+# ── ADR 0007:统一 capability 投影 + 执行器(=座位;ADR 0014 卸"多脑 peer"框架)──────────
 
 def _load_yaml(name):
     import yaml
@@ -127,8 +127,8 @@ def _default_executor():
 
 
 def role_executor(role):
-    """role → its executor engine. roster.hand:'none'→orchestrator(无执行器,None);未设→默认活跃
-    引擎(claude-code);显式(codex)→该引擎。这就是'role.hand=哪个脑拉这张卡'(ADR 0007 多脑)。"""
+    """role → its executor engine(=座位). roster.hand:'none'→orchestrator(无执行器,None);未设→默认
+    活跃引擎(claude-code);显式(codex)→该引擎。即'role.hand=这张卡坐哪张椅子',bridge 据此路由(ADR 0014)。"""
     r = next((x for x in _load_roster() if x.get("name") == role), None)
     if not r:
         return None
@@ -152,12 +152,14 @@ def roles_for_executor(executor):
 
 def team_manifest():
     """ADR 0007 ②发现面:把 super-team 投影成机器可读清单(派生,非手写)。
-    下游工具一插即发现:有哪些 role / 执行器(invoke:agent,MCP-pull)/ tool-hand(invoke:tool,MCP)
-    / 外部 agent(invoke:agent,A2A,reserved)/ 治理。真相源 = roster+engines+toolhands。"""
+    下游工具一插即发现:有哪些 role / 执行器(=座位,角色 hand 落于此)/ tool-hand(invoke:tool,MCP)/ 治理。
+    真相源 = roster+engines+toolhands。
+    注(ADR 0014):"执行器=同级 peer 经 MCP-pull 自治拉卡 / 外部 A2A agent"框架已随 ADR 0009 转向作废;
+    执行层真相 = 人驱动手经 bridge(ADR 0009/0010)。这里 executor 只是"座位",不是自治 peer。"""
     roles = _load_roster()
     th = _load_toolhands()
     engines = _load_engines()
-    executors = [{"name": k, "invoke": "agent", "transport": "mcp-pull",
+    executors = [{"name": k, "kind": "seat",  # 座位:角色 hand 落于此,人驱动经 bridge 执行(ADR 0009/0010)
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
@@ -174,9 +176,8 @@ def team_manifest():
         "roles": [{"name": r.get("name"), "division": r.get("division"),
                    "autonomy": r.get("autonomy"), "hand": r.get("hand"),
                    "does": r.get("does")} for r in roles],
-        "executors": executors,                              # invoke:agent · 自有 · MCP-pull
+        "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
         "toolhands": toolhands,                              # invoke:tool · MCP/CLI
-        "external_agents": th.get("external_agents") or {},  # invoke:agent · 外部 · A2A(reserved)
         "governance": {"hard_gates": [g for g, _ in HARD_GATES],
                        "policy": "撞硬门=永久人工(ADR 0002 七硬门)"},
         "acquire_via": "MCP:roster_query / team_manifest / governance_check / memory_* / "
