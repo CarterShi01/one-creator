@@ -2,7 +2,7 @@
 # dev.sh — execution validator for the `dev` role (report §6.1).
 # A dev task is "correct" iff the repo's OWN test target passes (exit 0) in the
 # worker's worktree. Truth source = exit code of the project's test command.
-# No LLM judge. Also reused by memory-ablation E1 as a score() function.
+# No LLM judge.
 #
 # Usage:  dev.sh <workdir> -- <test command...>     # PASS(0) / FAIL(1) / SKIP(2)
 #         dev.sh --selftest
