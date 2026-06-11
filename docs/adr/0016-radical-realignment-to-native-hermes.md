@@ -91,7 +91,7 @@ team/
 ├── roster.yaml          # DRY 源:角色 → 生成原生 profile distribution(does/owns→description)+ 能力分配(slug)
 ├── roles/<role>.md      # 每角色 SOUL(+ 7硬门治理指令段)
 ├── skills/              # 〈原生〉自建 SKILL.md → profile skills/      ← 原 catalog/skills/
-├── tools.yaml       # 〈原生〉MCP/CLI 端点注册表 → config.mcp_servers ← 原 catalog/tools.yaml
+├── tools.yaml       # 〈原生〉MCP/CLI 工具端点注册表 → config.mcp_servers ← 原 catalog/toolhands.yaml(ADR0016 改名 tool,hand 专留给 engine)
 ├── scripts/
 │   ├── gen-profiles.py  # roster + roles/*.md → 原生 profile distribution(profile.yaml/config/SOUL)
 │   └── install-team.sh  # 调原生 profile distribution 装上;external 角色走 bridge
