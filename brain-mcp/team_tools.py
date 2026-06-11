@@ -7,8 +7,9 @@ who can do what (roster). CC is a hand that CONSUMES this — before acting it a
 Zone 0: reads team/roster.yaml. NO model call.
 
 治理(7 永久硬门)不再是这层的工具(已退役 governance_check):ADR 0016 把它降为每个 role 的
-SOUL 指令(gen-profiles.py 写进 profile)+ 原生硬强制 —— CC permission(deny/ask,install-team.sh
-按 autonomy 生成进各手的 settings.json)+ Hermes 原生 approvals.mode。本模块只剩 roster 发现面。
+SOUL 指令(gen-profiles.py 写进 profile)+ 原生 CC permission(install-team.sh projector 按策略生成进各手
+settings.json)+ Hermes 原生 approvals.mode。**当前策略=全 bypass(零摩擦),7 门 CC 硬强制 OFF,安全靠
+结构性(手无 push/钱/prod 凭证)+ SOUL + kanban_block**。本模块只剩 roster 发现面。
 """
 import os
 

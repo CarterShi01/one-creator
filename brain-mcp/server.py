@@ -202,7 +202,7 @@ async def kanban_block(task_id: str, reason: str, project: str | None = None,
 
 # ── team tools — OC's org layer (team/), Zone 0 (ADR 0005) ──
 # CC consumes these before acting: 派给谁(roster). CC doesn't own team.
-# 治理(7 硬门)不在这里:ADR 0016 降为 SOUL 指令 + 原生硬强制(CC permission deny/ask + approvals.mode)。
+# 治理(7 硬门)不在这里:ADR 0016 降为 SOUL 指令 + 原生 CC permission(projector 生成;当前策略=全 bypass)+ approvals.mode。
 
 @mcp.tool()
 def roster_query(role: str | None = None, capability: str | None = None,

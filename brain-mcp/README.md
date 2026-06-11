@@ -48,9 +48,10 @@
 | `my_work` | 作为执行器(`claude-code`/`codex`/…)拉**属于自己**的 ready 卡(assignee 角色的 `hand`==你) |
 | `report` | 跨界自陈(发现/需求)投 outbox,**不自建卡**,等 Hermes 编排决定(ADR 0010 内外环契约) |
 
-> **治理(7 硬门)不再是 MCP 工具**:ADR 0016 把它降为每个 role 的 SOUL 指令(gen-profiles.py)+ 原生硬强制
-> —— CC permission `deny`/`ask`(install-team.sh 按 autonomy 写进各手 settings.json)+ Hermes 原生 `approvals.mode`。
-> `governance_check` 已退役(原 regex 软建议,与 SOUL 块重复)。
+> **治理(7 硬门)不再是 MCP 工具**:ADR 0016 把它降为每个 role 的 SOUL 指令(gen-profiles.py)+ 原生 CC
+> permission(install-team.sh projector 按策略生成)+ Hermes 原生 `approvals.mode`。`governance_check` 已退役。
+> ⚠️ **当前权限策略 = 全 bypass(`defaultMode: bypassPermissions`,零摩擦)**:7 门 CC 硬强制 OFF,安全靠
+> 结构性(手无 push/钱/prod 凭证)+ SOUL 软指令 + `kanban_block`。收紧 = 改 install-team.sh 5c 的 PERM 重跑。
 
 ### memory —— 分层记忆(联邦两层,引用不吞并)
 | 工具 | 作用 |

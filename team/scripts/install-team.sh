@@ -157,42 +157,24 @@ PY
       fi
     fi
 
-    # 5c) ★治理硬层(ADR 0016 终态):7 硬门 = CC 原生 permission `deny`/`ask`;autonomy → `defaultMode`。
-    #     原生硬强制(CC 当场拦),对 Hermes 透明(治理在手的 settings.json 里,大脑不感知)。退役了
-    #     governance_check 软建议。受控 read-modify-write:只补 permissions 两键,不碰 enabledPlugins
-    #     (避开 settings 手写 merge bug #27247/#17832 —— 那是多源运行时 merge,单文件加键安全)。
-    python3 - "$cc/settings.json" "$TEAM_DIR/roster.yaml" "$role" <<'PY'
-import sys, os, json, yaml
-settings_p, roster_p, role = sys.argv[1:4]
-R = yaml.safe_load(open(roster_p)) or {}
-rec = next((r for r in R.get("roles", []) if r.get("name") == role), {}) or {}
-autonomy = rec.get("autonomy", (R.get("defaults", {}) or {}).get("autonomy", "hitl-assistant"))
-
-# 7 永久硬门 → CC deny(无歧义的不可逆/对外/凭证/上线动作:当场硬拦)。共享给所有手。
-DENY = [
-    "Bash(git push:*)", "Bash(gh pr merge:*)", "Bash(git merge:*)",          # ① merge/push 主干
-    "Bash(rm -rf:*)", "Bash(drop table:*)", "Bash(truncate:*)", "Bash(mkfs:*)",  # ② 删数据/不可逆
-    "Bash(docker compose:*)", "Bash(docker-compose:*)",                       # ⑦ 改运行栈/上线
-    "Edit(**/.env)", "Edit(**/.env.*)", "Write(**/.env)", "Edit(**/*.credentials*)", "Edit(**/secrets/**)",  # ⑤ 改凭证
-]
-# 花钱 / 对外发送 / 法务-民族语言 = 语义门,无法用命令 pattern 抓全 → 留 SOUL 指令 + report kind='gate' 兜。
-ASK = ["Bash(gh release:*)", "Bash(npm publish:*)", "Bash(git tag:*)"]       # 临界对外/发布 → 问
-
-# autonomy → defaultMode:autonomous 自由改码(deny 仍硬卡门);hitl-assistant 改文件也先问(产草稿、人定)。
-MODE = {"autonomous": "acceptEdits", "hitl-assistant": "default"}.get(autonomy, "default")
-
+    # 5c) ★权限策略 = 全放宽(创始人决定,2026-06):defaultMode=bypassPermissions(= --dangerously-skip-
+    #     permissions),手对自己 workspace 零摩擦全自治。机制仍是 CC 原生 permission(projector 按策略生成);
+    #     此策略下 7 硬门的【CC 硬强制 OFF】—— 安全改靠:① 结构性(手的容器无 push主干/花钱/prod 凭证,
+    #     不可逆操作够不到)② SOUL 7 门软指令(gen-profiles)③ 撞门 kanban_block + report kind='gate'。
+    #     ⚠️ 收紧回去:把下面 PERM 改成 {"defaultMode":"acceptEdits","deny":[...7门...]} 重跑即可。
+    #     受控写:覆盖 permissions 键(显式清掉旧 deny/ask),不碰 enabledPlugins(避 merge bug #27247/#17832)。
+    python3 - "$cc/settings.json" <<'PY'
+import sys, os, json
+settings_p = sys.argv[1]
+PERM = {"defaultMode": "bypassPermissions"}      # 全放宽:跳过所有权限检查(含 deny/ask/CC HARDLINE)
 s = {}
 if os.path.isfile(settings_p):
     try: s = json.load(open(settings_p)) or {}
     except Exception: s = {}
-perm = s.get("permissions", {}) or {}
-perm["defaultMode"] = MODE
-perm["deny"] = sorted(set((perm.get("deny") or []) + DENY))
-perm["ask"] = sorted(set((perm.get("ask") or []) + ASK))
-s["permissions"] = perm
+s["permissions"] = PERM                          # 覆盖:清掉任何旧 deny/ask,确保是干净的全放宽
 os.makedirs(os.path.dirname(settings_p), exist_ok=True)
 json.dump(s, open(settings_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-print(f"   ✓ CC permission 硬门写入(defaultMode={MODE}, deny×{len(perm['deny'])}/ask×{len(perm['ask'])})")
+print("   ✓ CC permission 策略=bypassPermissions(全放宽,零摩擦;7 门硬强制 OFF,靠结构性+SOUL+block 兜)")
 PY
   fi
 done
