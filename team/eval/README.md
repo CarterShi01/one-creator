@@ -79,3 +79,40 @@ export OC_ROUTER_CMD='python3 -m hermes_cli.kanban_decompose --assign-only --tas
 - ✅ 阶段0:混淆矩阵、稀有召回、软失败、版本三元组 history、真 router 接缝 —— **已实现,selfcheck 全绿**。
 - ⏳ 需活体运行时:`OC_ROUTER_MODE=kanban` 接真 cto router;dispatcher `result` 落成本字段;`gh pr checks` 接真 PR。接缝已就位,接上即生效。
 - ⏳ mongolist 真值表为占位,需 mongolist 角色一次性填真实 FVS/MVS 案例(`validators/fixtures/`)。
+
+## LLM 真路由 + 行业基准 + 团队边界发现(2026-06-11)
+
+keyword 基线只测"routing.md 关键词覆盖",**测不出真实路由效果**。新增两档真 LLM 测法 + 接行业基准:
+
+### 路由器三档(`router_provider.py` 的 `OC_ROUTER_MODE`)
+- `keyword`(基线代理,0 成本)→ `llm`(★真语义路由:喂 roster 的 owns/does_not 给 brain 模型,经
+  `cli-proxy-api` 127.0.0.1:8317)→ `kanban`(生产 cto + MEMORY,最保真,需容器)。
+- `role`(+`OC_ROLE=<role>`):**入口帽子测试**——以某专业角色身份进来,验证它该接的 accept、不该接的
+  escalate(does_not 执行)。实测专业角色**守得住车道**(自己的 accept、别的一律 escalate 给 cto)。
+- `OC_ROUTER_CONTEXT`=MEMORY.md 注入代理(产品背景)。实测注入"产品=蒙文 App"后,"蒙文显示怪"从
+  pm 救回 mongolist——**证明 MEMORY 注入是关键,不是可选**(下一档 `kanban` 的价值)。
+
+### 行业基准(`bench/`,验证路由【机制】对标 SOTA;标签≠我们角色)
+- `clinc_bench.py`(CLINC150,英,150 路+OOS):**in-scope 92% · OOS 召回 56%**(SOTA ~95% / 40-88%)。
+- `massive_bench.py`(MASSIVE zh-CN,**中**,60 路,HF datasets-server 直取):**86%,正踩微调 SOTA(~85-88%)**。
+- → **路由机制中英文都到 SOTA;唯一弱点 = OOS/escalation**。
+
+### 优化结论(关键:别盲追基准指标,按我们的分布优化)
+- strict prompt 在 CLINC 把 OOS 56%→70%(in-scope 仅 -0.7%);但移植到我们路由器后**过度升级**——
+  我们真实输入**真-OOS 率低**(绝大多数请求都属于某角色),激进升级砸掉清晰任务。
+- **定版 = commit-leaning(清晰就判角色)+ 多步/战略→cto + 易混淆区分 + 无法解析兜底 cto**。
+- 规模化:`gen_team_probe.py` 用 brain 模型生成 176 道口水话(8/角色×22),`probe-200.csv`。最终路由器
+  **~75%**;**frontend/qa/devops/finance/support/code-reviewer/market-researcher 等 owns 清晰的角色 8/8**;
+  **gtm 集群(marketing-lead/seo/social-media/growth)+ researcher↔market-researcher 边界糊 = 团队 owns 待收紧**
+  (加路由提示无效:75.6%→75.0%,证明是团队设计债,不是路由器)。
+
+### 怎么跑
+```bash
+cd team/eval
+OC_ROUTER_MODE=llm OC_ROUTER_CONTEXT="产品=蒙文App" python3 run_local.py probe-team.csv out.json  # 真路由
+OC_ROUTER_MODE=role OC_ROLE=security python3 router_provider.py "钱还够烧几个月"                    # 车道测试
+python3 bench/clinc_bench.py      # 英文机制基准 vs SOTA
+python3 bench/massive_bench.py    # 中文机制基准 vs SOTA
+python3 gen_team_probe.py         # 重新生成大规模口水话集
+```
+⚠️ temp=0 仍有 ±2-3 分 run-to-run 噪声(小集),大集(176)更稳。模型经计量 Anthropic/LKEAP 合法通道,非 OAuth。
