@@ -147,6 +147,11 @@ merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 法务/
 - **爬棘轮 L0→L4**:L0 全手动 → L1 测试绿自动进 review → L2 `approvals.mode: smart` → L3 加 critic worker → L4 cron 夜间派低危卡。
 > Hermes 无原生 trust-ratchet;棘轮 = 本矩阵 + `approvals.mode: smart` + 人工周期复盘(看板看每角色成功率/回归/越界)拼出来。
 
+> **⚙️ 终态实现(ADR 0016,2026-06):不建自研治理引擎,融合进原生。** 7 硬门 = 每 role SOUL 指令(`gen-profiles.py`)
+> + **CC 原生 permission `deny`/`ask`**(`install-team.sh` 按 `roster.autonomy` 写进各手 `settings.json`,硬强制当场拦);
+> 分层档 = CC `permissions.defaultMode`(autonomous→`acceptEdits` / hitl-assistant→`default`);棘轮 = 改 `roster.autonomy` + 重跑 projector(CC 原生记住已批 pattern)。
+> 大脑侧 = 原生 `approvals.mode`(执行已外包给手,基本 moot,保持 manual)。自研 `governance_check` 已退役。详见 `hitl-governance.md` 顶部状态条。
+
 ---
 
 ## 7. 落地优先级(roadmap)

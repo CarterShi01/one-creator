@@ -8,6 +8,14 @@
 >
 > 可信度:✅ 一手源 + 对抗验证 · 🟡 一手源支撑的强推断 · ⚠️ 设计/厂商定位,非独立验证。
 
+> ---
+> **⚙️ 落地状态(ADR 0016 终态,2026-06)——本蓝图经【原生 CC permission + Hermes approvals】落地,不建自研引擎:**
+> - **7 硬门 ≠ 自研 governance_check**(已退役)。= 每 role 的 **SOUL 指令**(`gen-profiles.py`)+ **CC 原生 permission `deny`/`ask`**(`install-team.sh` 按 autonomy 写进各手 `settings.json`,硬强制、当场拦)。原 `greenlightRequiredFor` 概念 = CC 的 `deny` 列表。
+> - **分层 HITL(L0–L4)≠ 自研状态机**。= `roster.autonomy` → CC `permissions.defaultMode`(`autonomous`→`acceptEdits`、`hitl-assistant`→`default`)。**"棘轮"= 操作:信任涨了改 roster 那一字段 / 把某 pattern 从 deny→ask→allow,重跑 projector**;CC 原生记住已批 pattern。
+> - **大脑侧** = Hermes 原生 `approvals.mode`(HARDLINE/DANGEROUS pattern + smart 评估 + approve_permanent 棘轮)。OC 里执行已外包给手,此 knob 基本 moot(保持 manual)。
+> - **残渣**:花钱 / 对外发送 / 法务-民族语言 = 语义门,命令 pattern 抓不全 → 留 SOUL 指令 + `report(kind='gate')` + `kanban_block` 兜(原生 smart 也只能 escalate)。
+> - 下文 §6 的 `greenlightRequiredFor` / `mode: smart` 等是**当时的设计语汇**,实际落点见上;心智模型仍有效。
+
 ---
 
 ## 0. 一条主线(先钉死)
