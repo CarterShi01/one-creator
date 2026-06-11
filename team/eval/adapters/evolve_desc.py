@@ -7,36 +7,31 @@ style). The thing being evolved = the roster of profile descriptions (the surfac
 kanban_decompose routes on). Fitness = routing accuracy on our labeled probe set. The winner's
 descriptions get written back to roster `does/owns` → regenerate profiles → native routing improves.
 
-Install the upstream evolver once (no Hermes container needed — only python/uv/git + the proxy).
-HERMES_HOME is now one-creator/hermes-home (cache lives under it; any writable dir also works):
-    DE=${HERMES_HOME:-~/.hermes}/cache/darwinian-evolver
+Install the upstream evolver once (no Hermes container needed — only python + the proxy). uv is
+cleanest (one curl, no root):  curl -LsSf https://astral.sh/uv/install.sh | sh
+    DE=~/.cache/darwinian-evolver
     mkdir -p "$DE" && cd "$DE"
     [ -d darwinian_evolver ] || git clone --depth 1 https://github.com/imbue-ai/darwinian_evolver.git
     cd darwinian_evolver && uv sync
 
 Run (model goes through OUR cli-proxy-api — legal metered/LKEAP channel, NOT OAuth):
-    cd "${HERMES_HOME:-~/.hermes}/cache/darwinian-evolver/darwinian_evolver"
-    OPENROUTER_API_KEY=local-router-key \
-    OC_PROXY_BASE=http://127.0.0.1:8317/v1 EVOLVER_MODEL=brain-model \
-    uv run --with openai python /one-creator/team/eval/adapters/evolve_desc.py \
-        --num_iterations 10 --num_parents_per_iteration 3 --output_dir /tmp/evolve_desc
+    OC_PROXY_BASE=http://127.0.0.1:8317/v1 EVOLVER_MODEL=tc-code OC_ROUTER_LLM_KEY=local-router-key \
+      uv run --with pyyaml python <repo>/team/eval/adapters/evolve_desc.py \
+        --num_iterations 5 --num_parents_per_iteration 3 --output_dir /tmp/evolve_desc
 """
 from __future__ import annotations
 
-import csv, json, os, re, sys, glob
+import argparse, csv, glob, json, os, re
 import urllib.request
 
 import yaml
 from openai import OpenAI
 
 # Upstream (AGPL — invoked here as a user-owned driver per the skill's guidance).
-from darwinian_evolver.cli_common import (
-    build_hyperparameter_config_from_args, register_hyperparameter_args,
-    parse_learning_log_view_type,
-)
 from darwinian_evolver.evolve_problem_loop import EvolveProblemLoop
+from darwinian_evolver.learning_log_view import EmptyLearningLogView
 from darwinian_evolver.problem import (
-    EvaluationResult, EvaluationFailureCase, Evaluator, Mutator, Organism, Problem,
+    EvaluationFailureCase, EvaluationResult, Evaluator, Mutator, Organism, Problem,
 )
 
 TEAM = "/one-creator/team" if os.path.isdir("/one-creator/team") else \
@@ -52,7 +47,6 @@ PROBES = [(r["task"].strip(), r["expected_role"].strip())
 
 
 def _seed_roster():
-    """Initial organism = current generated profile descriptions, as one editable roster text."""
     lines = []
     for p in sorted(glob.glob(os.path.join(GEN, "*", "profile.yaml"))):
         d = yaml.safe_load(open(p, encoding="utf-8")) or {}
@@ -84,31 +78,36 @@ class RosterOrganism(Organism):
         return _route(task, self.roster_text)
 
 
+class RouteFailure(EvaluationFailureCase):
+    # base only has data_point_id + failure_type; add the context the mutator needs to fix descriptions.
+    task: str
+    expected: str
+    actual: str
+
+
 class RosterEvaluator(Evaluator):
     def evaluate(self, organism: RosterOrganism) -> EvaluationResult:
         ok, fails = 0, []
-        for task, gold in PROBES:
+        for i, (task, gold) in enumerate(PROBES):
             got = organism.run(task)
             if got == gold:
                 ok += 1
             elif not got.startswith("<LLM_ERROR"):
-                fails.append(EvaluationFailureCase(
-                    input=task, expected=gold, actual=got,
-                    note=f"应路由到 {gold},实际 {got}"))
-        # split visible/holdout to detect overfitting
+                fails.append(RouteFailure(data_point_id=f"p{i}", failure_type=f"{gold}->{got}",
+                                          task=task, expected=gold, actual=got))
         return EvaluationResult(score=ok / len(PROBES),
-                                trainable_failure_cases=fails[:20],
-                                holdout_failure_cases=fails[20:30],
+                                trainable_failure_cases=fails[:24],
+                                holdout_failure_cases=fails[24:36],
                                 is_viable=True)
 
 
 class RosterMutator(Mutator):
     def mutate(self, organism, failure_cases, learning_log_entries):
-        fl = "\n".join(f"- 「{f.input}」 应:{f.expected} 实际:{f.actual}" for f in failure_cases[:12])
-        prompt = ("下面是一个看板分派花名册(profile: 描述),分派器按描述把任务路由给角色。"
-                  "这些任务被【路由错了】。请重写花名册里相关角色的【描述】,把边界写更清晰、"
-                  "互斥(尤其易混淆的角色对),让分派器能路由对。只输出新花名册(同样 profile: 描述 每行一个),"
-                  f"别的字都不要。\n\n当前花名册:\n{organism.roster_text}\n\n路由错的:\n{fl}")
+        fl = "\n".join(f"- 「{f.task}」 应:{f.expected} 实际被误判成:{f.actual}" for f in failure_cases[:12])
+        prompt = ("下面是看板分派花名册(profile: 描述),分派器按描述把任务路由给角色。这些任务被【路由错了】。"
+                  "重写花名册里相关角色的【描述】,把边界写得更清晰、互斥(尤其易混淆的角色对,如 gtm 那几个、"
+                  "architect/researcher、dev/pm),让分派器路由对。只输出新花名册(每行一个 'profile: 描述'),别的都不要。"
+                  f"\n\n当前花名册:\n{organism.roster_text}\n\n路由错的:\n{fl}")
         try:
             r = _client().chat.completions.create(model=MODEL, temperature=0.6, max_tokens=2000,
                                                   messages=[{"role": "user", "content": prompt}])
@@ -119,20 +118,36 @@ class RosterMutator(Mutator):
 
 
 def main():
-    ap = __import__("argparse").ArgumentParser()
+    ap = argparse.ArgumentParser()
     ap.add_argument("--output_dir", default="/tmp/evolve_desc")
-    ap.add_argument("--num_iterations", type=int, default=5)   # ← 不是 hyperparam,传给 loop.run()
-    register_hyperparameter_args(ap)
+    ap.add_argument("--num_iterations", type=int, default=5)
+    ap.add_argument("--num_parents_per_iteration", type=int, default=3)
+    ap.add_argument("--mutator_concurrency", type=int, default=4)
+    ap.add_argument("--evaluator_concurrency", type=int, default=4)
     args = ap.parse_args()
-    hp = build_hyperparameter_config_from_args(args)
+    os.makedirs(args.output_dir, exist_ok=True)
+
     seed = RosterOrganism(roster_text=_seed_roster())
     problem = Problem(initial_organism=seed, evaluator=RosterEvaluator(), mutators=[RosterMutator()])
-    loop = EvolveProblemLoop(problem=problem, hyperparameter_config=hp, output_dir=args.output_dir)
+    loop = EvolveProblemLoop(
+        problem=problem,
+        learning_log_view_type=(EmptyLearningLogView, {}),
+        num_parents_per_iteration=args.num_parents_per_iteration,
+        mutator_concurrency=args.mutator_concurrency,
+        evaluator_concurrency=args.evaluator_concurrency,
+    )
     best = None
     for snap in loop.run(num_iterations=args.num_iterations):
-        best = snap
-    print(f"进化完成 → {args.output_dir}/snapshots/。用 show_snapshot.py 看最高分花名册,"
-          f"把胜出的描述写回 roster does/owns → 重跑 gen-profiles → 原生路由即用新描述。")
+        org, res = snap.best_organism_result
+        print(f"  iter {snap.iteration}: pop={snap.population_size}  best_score={res.score:.3f}  "
+              f"(seed was {len(PROBES)} 题)")
+        best = (org, res)
+    if best:
+        org, res = best
+        out = os.path.join(args.output_dir, "best_roster.txt")
+        open(out, "w", encoding="utf-8").write(org.roster_text)
+        print(f"\n★ 最高分花名册 score={res.score:.3f}({round(res.score*len(PROBES))}/{len(PROBES)}) → {out}")
+        print("把更互斥的描述写回 roster does/owns → 重跑 gen-profiles + install-team → 原生路由用新描述。")
 
 
 if __name__ == "__main__":
