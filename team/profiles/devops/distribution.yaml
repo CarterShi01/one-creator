@@ -1,9 +1,0 @@
-name: devops
-version: 0.1.0
-description: "运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写)"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

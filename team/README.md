@@ -3,32 +3,36 @@
 把"团队建设"列为系统一级目标:**一处声明 + 版本化 + 一眼看清整个团队的能力集**(profile→skill→tool→workmode + 什么事交给谁),迁移环境一条命令重建。
 设计依据见 [`../docs/team-references.md`](../docs/team-references.md)(业界调研:Hermes profile-distribution + A2A AgentCard + squad 布局)。
 
-## 心智模型:team/ = 蓝图,hermes-home = 实例
-- **角色元数据真相源 = `roster.yaml`**(tier/division/autonomy/hand/toolsets/skills/does,单一处);`team/profiles/<role>/` 放身份/配置/skill(每个 = 一个**完整 Hermes profile-distribution**)。
-- **`hermes-home/profiles/<role>/` = 按蓝图装出来的运行实例**(+ 跑出来的 memories/sessions/creds/state)。
-- **方向**:`install-team.sh` 把能力 **单向 git→机器**(SOUL/config/skills 刷进去);**运行态(memories/sessions/creds)永不被覆盖**——靠各 `distribution.yaml` 的原生 `distribution_owned` 清单(只 SOUL/skills 算分发所有、会被更新覆盖,其余保留)。
-- 改一个角色能力 = 改 `team/profiles/<role>/` → commit → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
+## 心智模型:team/ = 蓝图,hermes-home = 实例(ADR 0014/0015)
+- **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins/owns)。
+- **`roles/<role>.md` = 每个角色的身份(扁平一个 .md = SOUL/人格,唯一不可派生的 per-role 物)。**
+- **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 从 `roster + roles/*.md + catalog/`
+  展开成 `.gen/profiles/<role>/`(SOUL+config.overrides+distribution),`install-team.sh` 再单向 git→机器。
+- **`hermes-home/profiles/<role>/` = 装出来的运行实例**(+ memories/sessions/creds/state,**永不被覆盖**)。
+- 改一个角色 = 改 `roles/<role>.md` 或 `roster.yaml` 一行 → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
 
-## 目录
+## 目录(ADR 0015:核心三件套 roster/roles/catalog 收敛,菜单进 catalog/,文档进 docs/,生成物进 .gen/)
 ```
 team/
-├── TEAM.md              # ★生成★ 全景视图(一眼看清 role×task×model×skills×tools×hand;勿手编)
-├── roster.yaml          # 花名册 manifest(角色 + tier;install 据此装)
-├── routing.md           # 什么事→什么角色 + 交接顺序 + 护栏(cto 据此派;借 squad routing.md)
-├── HANDS.md             # ★标准★ 执行手:Tool hand vs Agent hand(自带脑的 CC/Codex/未来 X)+ 统一调用契约
-├── engines.yaml         # Agent hand 引擎注册表(CC/Codex 的 descriptor;加新 agentic 工具只改这里)
-├── plugins.yaml         # 各角色 CC 手的 config(装哪些插件/套件;install 据此写 settings.json)
-├── profiles/<role>/     # 每个 = 完整 distribution(= 能力真相源)
-│   ├── distribution.yaml      # Hermes 标准元数据(name/version/env_requires)
-│   ├── SOUL.md                # 身份(自包含;worker 已内含看板纪律 + 经验沉淀纪律)
-│   ├── config.overrides.yaml  # 差异化 delta:model/toolsets/disabled_toolsets/mcp_servers(install 合并,不手写整 config)
-│   ├── distribution.yaml      # 原生分发清单(name/version/description/distribution_owned)
-│   └── skills/                # 该角色策展 skill(install 时按 roster.yaml 的 skills 裁剪出来)
-├── skills/              # 本地策展单文件 skill(如 writing-plans.md;install 按需补进角色)
-├── scripts/
-│   ├── install-team.sh  # team/ → hermes-home 单向安装(create--clone 拿router配置 + 合并overrides + 裁skills + 挂CC手 + chown)
-│   └── gen-team.sh      # 从 roster.yaml 重新生成 TEAM.md
-└── reference/              # 外部开源参考项目(只挖不跑):agency-agents(业务 org chart)· voltagent/wshobson(工程)· squad · oh-my-codex · PAI · oh-my-hermes · hermes-paperclip-adapter
+├── README.md
+├── roster.yaml ★         # 唯一真相源:23 角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/disabled_toolsets)
+├── roles/                # 角色身份(每个 = 一个扁平 .md = SOUL/人格)
+│   ├── dev.md  cto.md …  #   23 个角色 + _HUMAN.md(真人角色声明,不建 agent)
+├── catalog/              # 能力菜单(角色从这点;声明一次、被复用)
+│   ├── skills/           #   自建 SKILL.md(writing-plans / write-adr-from-decision)
+│   ├── plugins.yaml      #   CC 插件 marketplace 目录
+│   ├── toolhands.yaml    #   MCP/CLI 工具端点目录
+│   └── engines.yaml      #   执行器(CC/Codex)descriptor 目录
+├── scripts/              # 物化(声明→运行态)+ 成本闸
+│   ├── install-team.sh   #   team → hermes-home 单向安装
+│   ├── gen-profiles.py   #   ★从 roster+roles/*.md 生成 .gen/profiles/<role>/ 分发样板(install 先跑它)
+│   ├── gen-team.sh       #   roster → .gen/TEAM.md ·  gen-handoff-roles.py ·  project.sh
+│   └── cc.sh  cc-headless-guard.sh   # ③ headless 成本闸
+├── harness/cc/           # CC 执行纪律(/work · hooks · tool-policy)
+├── docs/                 # routing.md(任务→角色+交接)· HANDS.md(加手标准)
+├── eval/                 # 路由评估(promptfoo · golden.csv · 命中率)
+├── reference/            # 外部 OSS 参考(只挖不跑;git submodule)
+└── .gen/                 # ★生成物(勿手编):TEAM.md(提交)· profiles/(gitignored 物化 staging)
 ```
 
 ## 花名册(创业团队:23 agent / 11 division + 3 human)
@@ -38,7 +42,7 @@ team/
 - **product/design/data/domain**:pm · designer · data · **mongolist**(蒙文编码评审)
 - **gtm-marketing**:market-researcher · content-writer · seo · social-media · growth · marketing-lead
 - **gtm-sales / ops / strategy**:sales · finance · support · researcher
-- **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `profiles/_HUMAN.md`)
+- **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `roles/_HUMAN.md`)
 
 **tier**:`core`(8,默认装:cto/architect/dev/frontend/qa/security/pm/mongolist)· `optional`(15,`--all` 才装,gtm/ops/strategy)。
 **autonomy**(尊重 build-vs-buy):`autonomous`(13,可自跑:工程/研究/编码审)· `hitl-assistant`(10,产草稿、创始人拍板;对外/不可逆动作必须人工门)。
@@ -49,8 +53,8 @@ team/
 # 重建/同步团队到运行时(容器内;-u hermes 免 chown):
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认核心4
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all  # 含 optional
-# 改完 profiles/<role>/ 后重生成全景:
-bash team/scripts/gen-team.sh        # → TEAM.md
+# 改完 roles/<role>.md 或 roster.yaml 后重生成全景:
+bash team/scripts/gen-team.sh        # → .gen/TEAM.md
 ```
 
 ## 迁移新机

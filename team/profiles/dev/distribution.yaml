@@ -1,9 +1,0 @@
-name: dev
-version: 0.1.0
-description: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

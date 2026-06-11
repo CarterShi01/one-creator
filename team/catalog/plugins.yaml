@@ -1,0 +1,24 @@
+# team/catalog/plugins.yaml — CC 插件【目录】(ADR 0014 纯 catalog;ADR 0015 移入 catalog/)。
+#
+# 这里只声明"有哪些 marketplace 来源 + 怎么 add"。**谁装哪些插件(per-role / shared / division 分配)
+# 已搬进 roster.yaml**(单一分配处):role.plugins / defaults.plugins / defaults.division_plugins。
+# install-team.sh 装插件时:从 roster 取分配清单 → 来这张目录查 marketplace 怎么 add。
+#
+# ⚠️ 注意:
+#  - plugin slug 以各 marketplace 实际名为准(装时用 /plugin 列表核对;本表为调研推断,可能需校正)。
+#  - per-profile 插件隔离有未修 bug anthropics/claude-code#15071,依赖前在装的版本上验证。
+#  - 'official/*' = 官方 marketplace claude-plugins-official(CC 启动自动可用,无需在此声明)。
+#  - skillkit 类(marketingskills)非 marketplace,install-team.sh 只提示,需另跑 `npx skillkit install`。
+#  - 蒙文/项目级 skill(encoding-review 等)是自建,不在此目录(见 team-hand-layer §6)。
+#  - Codex 手是另一安装目标(.agents/skills + AGENTS.md),格式不同,另立目录(codex-skills.yaml 待建)。
+
+marketplaces:                          # name → 怎么 add(install-team.sh 写进 extraKnownMarketplaces)
+  superpowers:       {type: github, repo: obra/superpowers-marketplace}   # 工程方法论
+  wshobson:          {type: github, repo: wshobson/agents}                # 工程域插件(多 harness)
+  knowledge-work:    {type: github, repo: anthropics/knowledge-work-plugins}  # 官方业务域插件
+  anthropics-skills: {type: github, repo: anthropics/skills}              # 官方文档/产物技能
+  seo-geo:           {type: github, repo: aaron-he-zhu/seo-geo-claude-skills}
+  aso:               {type: github, repo: eronred/aso-skills}
+  semgrep:           {type: github, repo: semgrep/mcp-marketplace}        # 真 SAST/SCA/secret
+  marketingskills:   {type: skillkit, repo: coreyhaines31/marketingskills}  # npx skillkit install(非 marketplace)
+  # official(claude-plugins-official)= 自动可用,不在此声明

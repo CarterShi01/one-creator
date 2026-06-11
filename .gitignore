@@ -36,3 +36,7 @@ __pycache__/
 # headless-CC cost gate: runtime toggle (default absent = disabled) + stashed creds
 /team/.cc-allow-headless
 *.credentials.json.disabled
+
+# ADR 0015: generated Hermes-distribution staging (rebuilt by gen-profiles.py each install).
+# .gen/TEAM.md (the committed org-chart snapshot) is NOT ignored.
+/team/.gen/profiles/

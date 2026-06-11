@@ -7,7 +7,7 @@
 
 ## 为什么是新建目录、为什么叫 harness
 - **harness** = agent 的运行时/CLI(Claude Code、Codex 都是 harness)。本目录 = OC 对**某个 harness 的工作模式适配**,与已有概念正交:
-  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `engines.yaml` = 模型引擎 · `toolhands.yaml` = 工具端点 · `profiles/` = 角色身份。
+  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `catalog/engines.yaml` = 引擎 · `catalog/toolhands.yaml` = 工具端点 · `roles/<role>.md` = 角色身份。
   - 这些都不是"CC 该怎么操作"。**"CC 的工作模式(命令/hook/subagent 装配)"是新关注点 → 新目录 `team/harness/<executor>/`**(`cc` 现在,`codex` 将来)。
 - 这是 ADR 0007 **③物化层**的 CC 目标声明源(物理 `.claude/` 永不手写,从这里 + roster 派生)。
 

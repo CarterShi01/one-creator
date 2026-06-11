@@ -1,9 +1,0 @@
-name: designer
-version: 0.1.0
-description: "UX/UI 设计:老年友好、大字、语音优先、竖排蒙文排版"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

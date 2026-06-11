@@ -18,15 +18,16 @@ for r in d.get('roles',[]):
         hand, g(r,'spawn') or ''))
 n=sum(len(v) for v in rows.values())
 o=[f'# TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 scripts/gen-team.sh)','',
-   f'**{n} 个 agent 角色 · {len(rows)} 个 division**。元数据真相源=`roster.yaml`;身份/配置=`profiles/<role>/`;'
-   f'路由=`routing.md`;手层=`HANDS.md`+`plugins.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。','',
+   f'**{n} 个 agent 角色 · {len(rows)} 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;'
+   f'路由=`docs/routing.md`;手层=`docs/HANDS.md`+`catalog/plugins.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。','',
    '> tier: core=默认安装 · optional=--all 才装。autonomy: autonomous=可自跑 · hitl-assistant=产草稿/创始人拍板,对外/不可逆动作必须人工门。','']
 for div in DIV_ORDER+[k for k in rows if k not in DIV_ORDER]:
     if div not in rows: continue
     o+=[f'## {div}','','| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |','|---|---|---|---|---|---|---|---|']
     for r in sorted(rows[div], key=lambda r:(r[1]!='core', r[0])): o.append('| %s | %s | %s | %s | %s | %s | %s | %s |'%r)
     o.append('')
-hm='profiles/_HUMAN.md'
+hm='roles/_HUMAN.md'
 if os.path.exists(hm): o+=['## 👤 Human-only(不建 agent,补全 org chart)','', open(hm,encoding='utf-8').read().split('\n\n',1)[-1].strip(),'']
-open('TEAM.md','w',encoding='utf-8').write('\n'.join(o)+'\n'); print(f"TEAM.md 生成:{n} agent / {len(rows)} division")
+os.makedirs('.gen',exist_ok=True)
+open('.gen/TEAM.md','w',encoding='utf-8').write('\n'.join(o)+'\n'); print(f".gen/TEAM.md 生成:{n} agent / {len(rows)} division")
 PY

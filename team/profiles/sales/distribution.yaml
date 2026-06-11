@@ -1,9 +1,0 @@
-name: sales
-version: 0.1.0
-description: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/

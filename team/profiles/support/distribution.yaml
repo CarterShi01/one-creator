@@ -1,9 +1,0 @@
-name: support
-version: 0.1.0
-description: "客服:意图分类、回复草稿、升级规则(老年友好)"
-hermes_requires: ">=0.13.0"
-author: one-creator
-license: MIT
-distribution_owned:
-  - SOUL.md
-  - skills/
