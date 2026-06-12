@@ -126,7 +126,7 @@ def route_real_decompose(task):
 
 
 def main():
-    probe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(TEAM, "eval", "probe-200.csv")
+    probe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "probe-200.csv")
     mode = os.environ.get("OC_SCORE_MODE", "classify")
     profiles = load_profiles()
     rows = [(r["task"].strip(), r["expected_role"].strip()) for r in csv.DictReader(open(probe, encoding="utf-8"))]

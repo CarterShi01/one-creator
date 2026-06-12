@@ -1,40 +1,57 @@
-# team/team-ops — 组队方法论元层(team-as-code 的「怎么设计这支队」)
+# team/team-ops — 团队健康闭环(team-as-code 的「这支队对不对」)
 
-> **一句话**:`roster.yaml` 是"这支队是谁",`team-ops/` 是"**怎么把这支队设计对**"——
-> 生成、校验、演化角色班底的方法与工具。元层:它作用于 roster,不是 roster 里的一个角色。
+> **一句话**:`roster.yaml` 是"这支队是谁",`team-ops/` 是"**怎么让这支队保持设计正确**"——
+> 设计、校验、**测路由**、演化班底的整个闭环。元层:它作用于 roster,不是 roster 里的一个角色。
 
-## 为什么单独一层(与邻居正交)
+## 边界(★定盘):测团队 vs 测工作
 
-| 目录 | 关注点 |
-|---|---|
-| `roster.yaml` / `roles/` | 班底是**谁**(角色 + owns/does_not + 能力) |
-| `bridge/<executor>/` | 把声明**投影到某个执行器**(CC/Codex 工作模式) |
-| `eval/` | 路由面**跑分**(score_native + gate.py) |
-| **`team-ops/`(本层)** | **怎么设计/校验/演化班底本身**(造谁、有没有重叠、何时合并/拆分/进化) |
+切割点不是"测 vs 改"(那会把控制环拦腰斩),而是 **测的是『团队』还是『工作』**:
 
-OC 当前真瓶颈不是机制(原生路由已 SOTA),是**团队设计债**:角色 `owns` 重叠
-(gtm 集群、researcher/market-researcher),路由再准也会被边界模糊拖累。team-ops 就是还这笔债的元层。
+| | **team-ops/**(本层) | **team/eval/** |
+|---|---|---|
+| 交付物 | **一个结构正确、把活派对地方的团队** | **一次任务被手正确执行** |
+| 含 | 设计(patterns/4 轴)+ 去重(seat-validator 静态)+ **路由遥测(routing/:score_native/bench 动态)** + 演化 | 执行真值核验(`validators/`:dev/qa/security/mongolist) |
+| 性质 | 团队健康闭环(设计+诊断同一个 owner) | **独立**核验产出(独立性是其价值) |
 
-## 核心原则:设计时造班底 ≠ 运行时点将(两个时间尺度)
+**为什么路由遥测在这儿、不在 eval**:`score_native` 测的是"我们的 roster 路由准不准",它 docstring 自己写
+`off-diagonal = team-design debt`——它是**设计诊断**,不是产出核验。设计的传感器(score_native)和执行器
+(改 roster)必须同一个 owner,就像恒温器里温度计 + 加热在同一个盒子。`eval/` 只留"测工作"的那半(执行
+独立核验),独立性正好该留给它。
 
-参考 `team/reference/harness`(revfactory)的方法论,但**拒绝它的 runtime 现造**——
-那不复利、不可评。OC 拆成两个尺度:
+> 闭环:seat-validator(静态,看结构)flag 候选重叠 → `routing/score_native` 混淆矩阵(动态,看行为)
+> 确认哪个真咬人 → 演化(合并 / `boundary:` 字段 / sharpen 描述)→ 重新生成 → 再测。两个 owns 检测器
+> **同属本层、是一个环的两步**,不再跨目录重叠。
 
-- **设计时(本层)**:慢、可评、复利。生成 + 校验一个**稳定**班底(写进 `roster.yaml`)。
-- **运行时(原生 decompose)**:快。从既有班底里**点将 + 连拓扑**,不现造新角色。
+## 当前真瓶颈 = 团队设计债
 
-> 北极星是复利与不锁死(见 `CLAUDE.md`)。只有班底稳定,`eval/` 才有意义、角色才能跨任务积累。
+机制不是问题(原生路由已 SOTA:`routing/bench` clinc 92% / massive-zh 86%);瓶颈是**角色 `owns` 重叠**
+(gtm 集群、researcher↔market-researcher、dev↔pm 压线),路由再准也被边界模糊拖累。team-ops 就是还这笔债的闭环。
 
-## 计划组件(状态:规划中,seat-validator 先行)
+## 目录
 
-1. **seat-validator**(← 先做)— harness Phase 3-0 去重判据落成对 `owns` 集合的重叠检查:
-   完全包含→禁建复用 · 部分可一般化→合并 · 有意特化→须显式辩护 · 完全不同→放行。
-   读 `roster.yaml`,两两算 `owns` 重叠,在 `eval/gate.py` 挂门。= blueprint 的 agent-ops 元层 / ADR-0014 Phase3。
-2. **6 模式词汇** — Pipeline / Fan-out-in / Expert-Pool / Producer-Reviewer / Supervisor / Hierarchical;
-   供 decompose 选拓扑(当前只 baked 进 `spawn: leaf/orchestrator` = supervisor+hierarchical 两种)。
-3. **team-architect**(← 扩到 ~75 人 super-team 再做)— 给业务领域,产出 roster 候选条目 diff,复用 `gen-profiles.py` 物化。
+```
+team/team-ops/
+├── README.md
+├── seat-validator.py   (待建)  静态 owns 去重 + skill.targets⊇hand —— 设计时、零 LLM、pre-commit
+├── patterns.md         (待建)  6 模式词汇(供 decompose 选拓扑;现 spawn 仅覆盖 2/6)
+└── routing/            路由/设计遥测(团队健康环的传感器;从 team/eval 迁入)
+    ├── score_native.py  gate.py  to_batch.py  gen_team_probe.py
+    ├── probe-*.csv  *-result.json(gitignored)  eval-history.jsonl(gitignored)
+    └── bench/           引擎锚(clinc/massive)= 旁路诊断,服务路由归因
+```
+
+## 计划组件(优先级)
+
+1. **seat-validator**(← 先做)— harness Phase 3-0 去重判据 → `owns` 集合重叠检查:
+   完全包含→禁建复用 · 部分可一般化→合并 · 有意特化→须显式 `boundary:` 辩护 · 完全不同→放行;
+   并收 ADR-0014 废弃的 `skill.targets⊇hand`。读 `roster.yaml`,两两算重叠,作**独立设计门**(不混进路由分)。
+2. **`roster.yaml` 加 `boundary:` 字段** — 有意特化的重叠对必须声明消歧;`gen-profiles` 写进描述 → sharpen
+   路由面、压低 `routing/` 混淆矩阵 off-diagonal(连接静态校验 ↔ 动态遥测的桥)。
+3. **patterns.md** — 6 模式词汇文档化。
+4. **team-architect**(推迟)— 24 角色手写够用,~75 人 super-team 再做。
 
 ## 方法论来源
 
 - `team/reference/harness`(revfactory,pin `cceac68`)— 6 模式 + 4 轴分离判据 + 去重表 + skill-writing/testing 指南。
-- 取舍详见 [`../../docs/`](../../docs/)(harness 方法论 → Hermes team 系统,待落 ADR)。
+  harness 是**一个闭环**(设计→生成→验证→演化),team-ops = 它在 Hermes `roster.yaml` 上的落地。
+- 决策记录草案:`docs/adr/0017`(起草中;最终边界以本 README 为准,ADR 待对齐)。

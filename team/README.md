@@ -25,19 +25,22 @@ team/
 │   ├── plugins.yaml      #   CC 插件 bundle 来源(per-engine;roster 按 slug 引用)
 │   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
 │   └── README.md         #   external_bridge = OC 唯一特殊 work
-├── team-ops/             # ★〈OC〉组队方法论元层(seat-validator · 6 模式 · team-architect)
+├── team-ops/             # ★〈OC〉团队健康闭环:测『团队』(设计+路由遥测+演化)
+│   ├── seat-validator.py #   (待建)静态 owns 去重 —— 设计时、零 LLM
+│   ├── patterns.md       #   (待建)6 模式词汇
+│   └── routing/          #   路由/设计遥测(score_native · gate · bench · 探针;←原 eval 的路由那半)
 ├── scripts/              # 物化(声明→运行态)+ 成本闸
 │   ├── install-team.sh   #   team → hermes-home 单向安装
 │   ├── gen-profiles.py   #   ★从 roster+roles/*.md 生成 .gen/profiles/<role>/ 分发样板(install 先跑它)
 │   ├── gen-team.sh       #   roster → .gen/TEAM.md ·  gen-handoff-roles.py ·  project.sh
 │   └── cc.sh  cc-headless-guard.sh   # ③ headless 成本闸
 ├── docs/                 # routing.md(任务→角色+交接)· HANDS.md(加手标准)
-├── eval/                 # 〈原生〉路由评估(score_native + batch_runner + gate.py;ADR 0016)
+├── eval/                 # 测『工作』:执行真值独立核验(validators:dev/qa/security/mongolist)
 ├── reference/            # 外部 OSS 参考(只挖不跑;git submodule)
 └── .gen/                 # ★生成物(勿手编):TEAM.md(提交)· profiles/(gitignored 物化 staging)
 ```
-> **三层一眼看清**:〈原生〉roster/roles/skills/tools/eval 全对齐 Hermes;〈OC〉有 `bridge/`
-> (external_bridge + 外部执行层:engines/plugins/cc 工作模式)和 `team-ops/`(组队方法论元层)——原生没有、OC 增量。
+> **质量两分(测团队 vs 测工作)**:`team-ops/`(含 routing 遥测)= 团队设计对不对(闭环);
+> `eval/` = 已交付工作对不对(独立核验)。〈OC〉增量:`bridge/`(外部执行层)+ `team-ops/`(团队健康闭环)。
 
 ## 花名册(创业团队:23 agent / 11 division + 3 human)
 全景见 **`TEAM.md`**(生成)。按 division:

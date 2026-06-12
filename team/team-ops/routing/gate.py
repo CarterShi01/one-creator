@@ -4,7 +4,7 @@
 Replaces the old selfcheck.py, which exercised the bespoke router_provider/run_local
 pipeline. Per ADR 0016 routing is NATIVE (kanban_decompose matches a task against each
 profile's description); the only thing worth gating is "does native routing still hit
-our labeled probes above the floor". This runs adapters/score_native.py on a probe set
+our labeled probes above the floor". This runs score_native.py on a probe set
 and asserts accuracy >= floor.
 
     python3 gate.py [probe.csv]            # default: probe-200.csv, floor 0.75
@@ -18,8 +18,8 @@ import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROBE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "probe-200.csv")
 FLOOR = float(os.environ.get("OC_ROUTE_FLOOR", "0.75"))
-SCORER = os.path.join(HERE, "adapters", "score_native.py")
-RESULT = os.path.join(HERE, "adapters", "score_native_result.json")
+SCORER = os.path.join(HERE, "score_native.py")
+RESULT = os.path.join(HERE, "score_native_result.json")
 
 
 def main():
