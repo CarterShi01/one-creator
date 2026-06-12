@@ -20,3 +20,4 @@
 | [0014](0014-team-abstraction-simplification-catalog-assignment-split.md) | team 抽象简化:卸自治工厂遗骸 + 目录/分配分离(对齐一个脑·人驱动手·按 profile 打包) | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
 | [0015](0015-team-directory-reorg-and-role-flattening.md) | team 目录重组 + role 扁平化(catalog/roles/docs 分层 + 物化时生成样板,学 oh-my-codex) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ✅ accepted | 2026-06-11 | founder, architect | 取代 ['0007', '0012', '0014'] |
+| [0017](0017-team-ops-design-time-roster-governance.md) | team-ops = 设计时 roster 治理元层(测行为 vs 改设计:与 eval 正交,消费不重算) | ✅ accepted | 2026-06-12 | founder, architect |  |
