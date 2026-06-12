@@ -28,9 +28,7 @@ roles:
     disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
     skills: []                                 # 答案靠 SOUL 内嵌的能力图谱(advisor.py build 注入)
     plugins: []
-    does: "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行"
-    owns: [能力推荐]
-    does_not: [执行, 建卡, 派活, merge]
+    description: "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge"
   - name: cto
     tier: core
     division: leadership
@@ -40,9 +38,7 @@ roles:
     toolsets: [hermes-cli, kanban, memory]
     disabled_toolsets: [terminal, file, code_execution, web, browser]
     skills: [kanban-orchestrator]
-    does: "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行"
-    owns: [路由, 看板卡, 升级, 日报]          # ADR 0012:owns=独占交付物;orchestrator owns 路由不执行
-    does_not: [执行, merge]
+    description: "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
   - name: chief-of-staff
     tier: optional
     division: leadership
@@ -52,7 +48,7 @@ roles:
     toolsets: [hermes-cli, kanban, memory]
     disabled_toolsets: [terminal, file, code_execution, web, browser]
     skills: [productivity]
-    does: "幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报"
+    description: "幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报"
   # ── engineering ──
   - name: architect
     tier: core
@@ -61,9 +57,7 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, diagramming, write-adr-from-decision]
     plugins: [wshobson/backend-development, wshobson/api-scaffolding]
-    does: "系统架构师:选型、接口契约、技术路线、架构评审"
-    owns: [设计文档, 接口契约, 技术路线, 架构评审]
-    does_not: [写实现, 写测试, merge]
+    description: "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge"
   - name: dev
     tier: core
     division: engineering
@@ -71,9 +65,7 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [software-development, autonomous-ai-agents, writing-plans]
     plugins: [wshobson/backend-development, official/commit-commands]
-    does: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR"
-    owns: [后端实现, draft-PR]
-    does_not: [写测试, 改接口契约, merge, 部署]   # 写测试=qa owns(消除 dev↔qa 重叠)
+    description: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
   - name: frontend
     tier: core
     division: engineering
@@ -82,9 +74,7 @@ roles:
     mcp: [playwright]
     skills: [software-development]
     plugins: [official/frontend-design]
-    does: "前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先"
-    owns: [前端实现, draft-PR]
-    does_not: [写测试, merge, 部署]
+    description: "前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署"
   - name: qa
     tier: core
     division: engineering
@@ -93,9 +83,7 @@ roles:
     mcp: [playwright]
     skills: [dogfood, software-development]
     plugins: [wshobson/qa-orchestra]
-    does: "测试:审 PR(build/健康/正确性)→人话总结,如实报失败"
-    owns: [测试, 测试报告]                    # 唯一 owner of 写测试
-    does_not: [改实现, merge]
+    description: "测试:审 PR(build/健康/正确性)→人话总结,如实报失败;【交付物】测试 / 测试报告;【不做】改实现 / merge"
   - name: security
     tier: core
     division: engineering
@@ -103,9 +91,7 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
     plugins: [semgrep/semgrep, official/security-guidance]
-    does: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge"
-    owns: [安全审结论]
-    does_not: [改实现, merge]
+    description: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge"
   - name: code-reviewer
     tier: optional
     division: engineering
@@ -113,9 +99,7 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
     plugins: [official/code-review, official/pr-review-toolkit]
-    does: "独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的"
-    owns: [独立评审结论]
-    does_not: [评审自己写的, 改实现, merge]
+    description: "独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
   - name: devops
     tier: optional
     division: engineering
@@ -123,9 +107,7 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [devops, github]
     plugins: [wshobson/cicd-automation, wshobson/kubernetes-operations]
-    does: "运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写)"
-    owns: [部署, 监控, 回滚]                   # 部署/回滚=HITL 硬门(对外/改运行栈)
-    does_not: [写实现]
+    description: "运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写);【交付物】部署 / 监控 / 回滚;【不做】写实现"
   # ── product / design / data / domain ──
   - name: pm
     tier: core
@@ -135,9 +117,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [productivity, research]
     plugins: [knowledge-work/product-management]
-    does: "产品经理:需求澄清、优先级、写清票;不实现"
-    owns: [需求票, 优先级, 验收标准]
-    does_not: [实现, 执行, merge]
+    description: "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge"
   - name: designer
     tier: optional
     division: design
@@ -146,7 +126,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [creative, diagramming]
     plugins: [knowledge-work/design, official/frontend-design]
-    does: "UX/UI 设计:老年友好、大字、语音优先、竖排蒙文排版"
+    description: "UX/UI 设计:老年友好、大字、语音优先、竖排蒙文排版"
   - name: data
     tier: optional
     division: data
@@ -154,7 +134,7 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [data-science, mlops]
     plugins: [wshobson/machine-learning-ops, wshobson/data-engineering]
-    does: "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线"
+    description: "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线"
   - name: mongolist
     tier: core
     division: domain
@@ -162,9 +142,7 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development]
     plugins: []   # 项目级(自建 encoding-review + mongolian MCP,先不在目录)
-    does: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge"
-    owns: [蒙文编码模块, 编码回归审]
-    does_not: [merge]
+    description: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge;【交付物】蒙文编码模块 / 编码回归审;【不做】merge"
   # ── gtm-marketing ──
   - name: content-writer
     tier: optional
@@ -174,7 +152,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [creative]
     plugins: [marketingskills, knowledge-work/brand-voice]
-    does: "内容创作:种草/科普/双语(中+传统蒙文)内容草稿,品牌嗓音"
+    description: "内容创作:种草/科普/双语(中+传统蒙文)内容草稿,品牌嗓音"
   - name: growth
     tier: optional
     division: gtm-marketing
@@ -183,7 +161,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [marketingskills]
-    does: "增长:转化漏斗、裂变路径、留存、增长实验"
+    description: "增长:转化漏斗、裂变路径、留存、增长实验"
   - name: market-researcher
     tier: optional
     division: gtm-marketing
@@ -192,7 +170,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research]
     plugins: [marketingskills]
-    does: "市场调研:用户/痛点/竞品/需求信号(内蒙传统蒙文中老年群体)"
+    description: "市场调研:用户/痛点/竞品/需求信号(内蒙传统蒙文中老年群体)"
   - name: marketing-lead
     tier: optional
     division: gtm-marketing
@@ -201,7 +179,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [marketingskills, knowledge-work/marketing]
-    does: "营销负责人:品牌定位、营销策略、各渠道统筹"
+    description: "营销负责人:品牌定位、营销策略、各渠道统筹"
   - name: seo
     tier: optional
     division: gtm-marketing
@@ -210,7 +188,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [seo-geo/seo-geo, aso/aso-skills]
-    does: "SEO/ASO:关键词、内容结构、应用商店优化"
+    description: "SEO/ASO:关键词、内容结构、应用商店优化"
   - name: social-media
     tier: optional
     division: gtm-marketing
@@ -219,7 +197,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [social-media]
     plugins: [marketingskills]
-    does: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
+    description: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
   # ── gtm-sales / ops / strategy ──
   - name: sales
     tier: optional
@@ -229,7 +207,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [productivity, research]
     plugins: [knowledge-work/sales]
-    does: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
+    description: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
   - name: finance
     tier: optional
     division: ops-finance
@@ -238,7 +216,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [productivity, research]
     plugins: [knowledge-work/finance, knowledge-work/small-business]
-    does: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
+    description: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
   - name: support
     tier: optional
     division: ops-support
@@ -247,7 +225,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [productivity]
     plugins: [knowledge-work/customer-support]
-    does: "客服:意图分类、回复草稿、升级规则(老年友好)"
+    description: "客服:意图分类、回复草稿、升级规则(老年友好)"
   - name: researcher
     tier: optional
     division: strategy
@@ -256,6 +234,6 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research]
     plugins: []   # 本地 deep-research 已装(共享给 pm/finance/sales)
-    does: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
+    description: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting

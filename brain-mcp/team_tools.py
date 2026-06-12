@@ -49,16 +49,14 @@ def roster_query(role=None, capability=None, division=None, tier=None):
         if tier and x.get("tier") != tier:
             continue
         if cap:
-            hay = " ".join([str(x.get("does", "")),
+            hay = " ".join([str(x.get("description", "")),
                             " ".join(x.get("skills", []) or []),
                             " ".join(x.get("toolsets", []) or [])]).lower()
             if cap not in hay:
                 continue
         out.append({"name": x.get("name"), "division": x.get("division"),
                     "autonomy": x.get("autonomy"), "hand": x.get("hand"),
-                    "does": x.get("does"),
-                    "owns": x.get("owns", []),          # ADR 0012:独占交付物(边界)
-                    "does_not": x.get("does_not", [])})  # 交接边界/非目标
+                    "description": x.get("description")})  # 全原生:边界写进 description(含 【交付物】/【不做】)
     return {"count": len(out), "roles": out}
 
 
@@ -147,7 +145,7 @@ def team_manifest():
         },
         "roles": [{"name": r.get("name"), "division": r.get("division"),
                    "autonomy": r.get("autonomy"), "hand": r.get("hand"),
-                   "does": r.get("does")} for r in roles],
+                   "description": r.get("description")} for r in roles],
         "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
         "tools": tools,                              # invoke:tool · MCP/CLI
         # 治理:7 硬门已降为 SOUL 指令 + 原生 CC permission / approvals.mode(ADR 0016),不再是 manifest 字段

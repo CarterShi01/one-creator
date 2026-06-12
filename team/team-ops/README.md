@@ -18,21 +18,23 @@
 (改 roster)必须同一个 owner,就像恒温器里温度计 + 加热在同一个盒子。`eval/` 只留"测工作"的那半(执行
 独立核验),独立性正好该留给它。
 
-> 闭环:seat-validator(静态,看结构)flag 候选重叠 → `routing/score_native` 混淆矩阵(动态,看行为)
-> 确认哪个真咬人 → 演化(合并 / `boundary:` 字段 / sharpen 描述)→ 重新生成 → 再测。两个 owns 检测器
-> **同属本层、是一个环的两步**,不再跨目录重叠。
+> ⚠️ **全原生(关键修正)**:`owns/does_not` 是 OC 自立概念、非原生(原生 Hermes/CC/harness 都只有
+> `description`),已退役。**边界表面 = `roster.description` 文本**(边界用 【交付物】/【不做】 写进描述本身)。
+> 因此**重叠是语义的,不是结构的**——靠 `routing/score_native` 混淆矩阵判,**没有 owns 代数校验器**。
+
+> 闭环:写清各角色 `description` → `routing/score_native` 混淆矩阵 flag 哪两个描述被路由混淆 →
+> 演化(合并 / sharpen 描述)→ 重新生成 → 再测。harness 也这么干(它 Phase 3-0 去重靠 LLM 判描述重叠,无 owns)。
 
 ## 当前真瓶颈 = 团队设计债
 
-机制不是问题(原生路由已 SOTA:`routing/bench` clinc 92% / massive-zh 86%);瓶颈是**角色 `owns` 重叠**
-(gtm 集群、researcher↔market-researcher、dev↔pm 压线),路由再准也被边界模糊拖累。team-ops 就是还这笔债的闭环。
+机制不是问题(原生路由已 SOTA:`routing/bench` clinc 92% / massive-zh 86%);瓶颈是**部分角色描述边界糊/不够区分**
+(gtm 集群、researcher↔market-researcher、dev↔pm 压线 —— 且多数 gtm 角色描述太薄),路由再准也被描述含糊拖累。
 
 ## 目录
 
 ```
 team/team-ops/
 ├── README.md
-├── seat-validator.py   (待建)  静态 owns 去重 + skill.targets⊇hand —— 设计时、零 LLM、pre-commit
 ├── patterns.md         (待建)  6 模式词汇(供 decompose 选拓扑;现 spawn 仅覆盖 2/6)
 └── routing/            路由/设计遥测(团队健康环的传感器;从 team/eval 迁入)
     ├── score_native.py  gate.py  to_batch.py  gen_team_probe.py
@@ -42,12 +44,14 @@ team/team-ops/
 
 ## 计划组件(优先级)
 
-1. **seat-validator**(← 先做)— harness Phase 3-0 去重判据 → `owns` 集合重叠检查:
-   完全包含→禁建复用 · 部分可一般化→合并 · 有意特化→须显式 `boundary:` 辩护 · 完全不同→放行;
-   并收 ADR-0014 废弃的 `skill.targets⊇hand`。读 `roster.yaml`,两两算重叠,作**独立设计门**(不混进路由分)。
-2. **`roster.yaml` 加 `boundary:` 字段** — 有意特化的重叠对必须声明消歧;`gen-profiles` 写进描述 → sharpen
-   路由面、压低 `routing/` 混淆矩阵 off-diagonal(连接静态校验 ↔ 动态遥测的桥)。
-3. **patterns.md** — 6 模式词汇文档化。
+1. **描述编写纪律 + 混淆矩阵驱动演化**(← 核心,全原生)— 给每个执行型角色写清、互相区分的
+   `description`(边界用 【交付物】/【不做】 写进描述);`routing/score_native` 混淆矩阵指出哪些描述被混淆,
+   据此 sharpen/合并,再测。**这取代了原计划的 owns-去重 seat-validator**(owns 已退役)。
+   残留的零-LLM 结构检查极薄:执行型 leaf 角色必须有非空 description(原生自身也标 `⚠ undescribed`)。
+2. **描述消歧(写进 description,不加新字段)** — 混淆矩阵揪出的重叠对(如 researcher↔market-researcher),
+   直接在各自 `description` 里写明分界(谁管什么、不管什么),**不再引入 `owns`/`boundary` 这类结构字段**
+   (那是 owns 同款非原生抽象)。改完 → regen → 看 off-diagonal 降没降。
+3. **patterns.md** — 6 模式词汇文档化(供 decompose 选拓扑)。
 4. **team-architect**(推迟)— 24 角色手写够用,~75 人 super-team 再做。
 
 ## 方法论来源

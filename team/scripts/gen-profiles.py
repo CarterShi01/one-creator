@@ -2,13 +2,13 @@
 """ADR 0016 — generate NATIVE Hermes profile distributions from the roster (radical realignment).
 
 Per ADR 0016 the team is no longer a bespoke abstraction — every role is a NATIVE Hermes profile.
-The load-bearing change vs ADR 0015: we now emit ``profile.yaml`` whose ``description`` carries the
-role's does + owns + does_not. **Native ``kanban_decompose`` routes tasks to assignees by matching
-the task against each installed profile's description** (hermes_cli/kanban_decompose.py:87) — so the
-description IS the routing surface. No OC router; routing is native.
+The load-bearing change vs ADR 0015: we emit ``profile.yaml`` whose ``description`` IS the routing
+surface. **Native ``kanban_decompose`` routes tasks to assignees by matching the task against each
+installed profile's description** (hermes_cli/kanban_decompose.py:87). 全原生:owns/does_not 已退役
+(它们非原生概念,只 OC 自立);边界直接写进 roster.description 文本(如 【交付物】/【不做】 标记)。
 
 Generates ``.gen/profiles/<role>/`` in the native profile-distribution shape:
-  · profile.yaml          ← name + description(roster.does + 拥有/不做) + external_bridge marker  [★路由面]
+  · profile.yaml          ← name + description(= roster.description,直接路由面)+ external_bridge marker  [★路由面]
   · SOUL.md               ← roles/<role>.md + 7-hard-gate governance block (治理降为 SOUL 指令)
   · config.yaml-overrides ← model + toolsets + agent.disabled_toolsets + mcp_servers(from tools.yaml)
   · distribution.yaml     ← native manifest (name/version/description/distribution_owned)
@@ -51,13 +51,9 @@ def _load(*parts):
 
 
 def _description(r):
-    """The routing surface native kanban_decompose matches against. Rich = better routing."""
-    parts = [r.get("does", "").strip()]
-    if r.get("owns"):
-        parts.append("【交付物】" + " / ".join(r["owns"]))
-    if r.get("does_not"):
-        parts.append("【不做】" + " / ".join(r["does_not"]))
-    return ";".join(p for p in parts if p)
+    """The routing surface native kanban_decompose matches against = roster.description, authored
+    directly. 全原生:owns/does_not 已退役,边界写进 description 文本本身(如 【交付物】/【不做】 标记)。"""
+    return (r.get("description") or "").strip()
 
 
 def main():
@@ -106,7 +102,7 @@ def main():
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
 
-        dist = dict(name=role, description=r.get("does", ""), **DIST_TMPL)
+        dist = dict(name=role, description=_description(r), **DIST_TMPL)
         with open(os.path.join(d, "distribution.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(dist, f, allow_unicode=True, sort_keys=False)
         rows.append(f"{role}|{r.get('tier','default')}|{hand or 'none'}")

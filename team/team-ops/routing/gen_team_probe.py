@@ -21,9 +21,8 @@ roles = [r for r in roster["roles"] if r["name"] != "cto"]   # cto = orchestrato
 
 
 def gen(role):
-    does = role.get("does", "")
-    owns = "/".join(role.get("owns", []) or [])
-    sys_p = (f"{CTX}。你是出题人。为团队角色 '{role['name']}'(职责:{does};交付物:{owns})出 {N} 个任务。"
+    desc = role.get("description", "")
+    sys_p = (f"{CTX}。你是出题人。为团队角色 '{role['name']}'(职责与边界:{desc})出 {N} 个任务。"
              "要求:① 非常口语、随意,像创始人/同事随口甩一句,别用这个角色的专业术语;② 长短不一、角度不同,"
              "别一个套路;③ 每个任务都应该明确该这个角色接。只输出一个 JSON 数组,里面 N 个中文字符串,别的都不要。")
     body = json.dumps({"model": MODEL, "temperature": 0.7, "max_tokens": 500,

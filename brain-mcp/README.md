@@ -125,7 +125,6 @@ python3 brain-mcp/selftest_housekeeping.py# housekeeping — reclaim + promote(�
 python3 brain-mcp/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
 python3 brain-mcp/selftest_memory.py      # memory — read/search/write + 真 ADR ingest + list
 python3 brain-mcp/selftest_team.py        # team — roster + manifest + 执行器映射
-python3 brain-mcp/selftest_owns.py        # owns — 角色独占交付物切卡(ADR 0012)
 python3 brain-mcp/selftest_persona.py     # persona — hand 失明门(ADR 0011)
 python3 brain-mcp/selftest_multibrain.py  # 多脑 — create→executor-pull→complete(CC/Codex 各拉各的)
 python3 brain-mcp/selftest_notebook.py    # notebook — search/read/越界防护(隔离临时库)

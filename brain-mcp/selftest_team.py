@@ -19,7 +19,7 @@ def check(name, cond, detail=""):
 def main():
     # --- roster ---
     allr = TEAM.roster_query()
-    check("roster_query() = 23 角色", allr.get("count") == 23, str(allr.get("count")))
+    check("roster_query() = 24 角色", allr.get("count") == 24, str(allr.get("count")))
     cto = TEAM.roster_query(role="cto")
     check("roster_query(role=cto) 返完整记录",
           cto.get("division") == "leadership" and cto.get("spawn") == "orchestrator",
@@ -28,8 +28,8 @@ def main():
     check("roster_query(division=engineering) 有角色", eng.get("count", 0) > 0,
           str(eng.get("count")))
     names = TEAM.roster_role_names()
-    check("roster_role_names 含 cto/dev/qa,共 23",
-          len(names) == 23 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
+    check("roster_role_names 含 cto/dev/qa,共 24",
+          len(names) == 24 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
 
     # --- ADR 0007: tools / team_manifest / executor 映射 ---
     th = TEAM._load_tools()
@@ -37,7 +37,7 @@ def main():
     check("tools.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
           str(list(thn.keys())[:4]))
     mani = TEAM.team_manifest()
-    check("team_manifest roles=23", mani["super_team"]["roles"] == 23,
+    check("team_manifest roles=24", mani["super_team"]["roles"] == 24,
           str(mani["super_team"]["roles"]))
     check("team_manifest 默认执行器=claude-code",
           mani["super_team"]["default_executor"] == "claude-code")

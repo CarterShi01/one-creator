@@ -4,7 +4,7 @@
 设计依据见 [`../docs/team-references.md`](../docs/team-references.md)(业界调研:Hermes profile-distribution + A2A AgentCard + squad 布局)。
 
 ## 心智模型:team/ = 蓝图,hermes-home = 实例(ADR 0014/0015)
-- **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins/owns)。
+- **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins + `description`=路由面)。
 - **`roles/<role>.md` = 每个角色的身份(扁平一个 .md = SOUL/人格,唯一不可派生的 per-role 物)。**
 - **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 从 `roster + roles/*.md + skills/ + tools.yaml`
   展开成 `.gen/profiles/<role>/`(SOUL+config.overrides+distribution),`install-team.sh` 再单向 git→机器。
@@ -26,8 +26,7 @@ team/
 │   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
 │   └── README.md         #   external_bridge = OC 唯一特殊 work
 ├── team-ops/             # ★〈OC〉团队健康闭环:测『团队』(设计+路由遥测+演化)
-│   ├── seat-validator.py #   (待建)静态 owns 去重 —— 设计时、零 LLM
-│   ├── patterns.md       #   (待建)6 模式词汇
+│   ├── patterns.md       #   (待建)6 模式词汇;边界靠描述+混淆矩阵(owns 已退役,全原生)
 │   └── routing/          #   路由/设计遥测(score_native · gate · bench · 探针;←原 eval 的路由那半)
 ├── scripts/              # 物化(声明→运行态)+ 成本闸
 │   ├── install-team.sh   #   team → hermes-home 单向安装
@@ -82,8 +81,9 @@ cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engi
 #      skills:  [data-science]   # Hermes/marketplace 手艺(名字)
 #      mcp:     [playwright]     # 可选:MCP 工具(端点在 tools.yaml)
 #      plugins: [wshobson/data-engineering]   # CC 插件(来源在 bridge/plugins.yaml)
-#      owns:     [纠错语料, 质量评估]          # 独占交付物(ADR 0012,切卡边界)
-#      does_not: [merge, 部署]
+#      description: "数据工程:纠错语料/质量评估;【交付物】纠错语料 / 质量评估;【不做】merge / 部署"
+#                                              # ★唯一路由面(原生 decompose 只读它);边界用 【交付物】/【不做】 写进文本
+#                                              #   (全原生:owns/does_not 已退役,非原生概念)
 
 # 3) 装 + 重生成全景:
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all

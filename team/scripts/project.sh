@@ -13,7 +13,7 @@ EXEC="${1:?用法: project.sh <cc|codex|brain> [--apply]}"
 MODE="${2:-generate}"
 
 # ── cc --apply:物化 CC work-mode 进 ~/.claude(ADR 0013 §八)──────────────────────
-# 生成 agents/<role>.md(tools 从 owns/does_not 经 tool-policy 最小授权)+ 装 /work + hooks
+# 生成 agents/<role>.md(tools 从 tool-policy 最小授权;边界写进 description)+ 装 /work + hooks
 # + 合并 settings + 打印 brain-mcp 手面注册。目标目录可用 OC_CC_HOME 覆盖(默认 ~/.claude;测试用临时目录)。
 if [ "$EXEC" = "cc" ] && [ "$MODE" = "--apply" ]; then
 python3 - "$TEAM_DIR" <<'PY'
@@ -52,7 +52,7 @@ for r in roles:
     tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
     skills = r.get("skills", []) or []
     mcp = r.get("mcp", []) or []
-    fm = ["---", f"name: {name}", f"description: {(r.get('does','') or '')[:200]}",
+    fm = ["---", f"name: {name}", f"description: {(r.get('description','') or '')[:200]}",
           f"tools: {', '.join(tools)}"]
     if skills:
         fm.append(f"skills: {', '.join(skills)}")
@@ -61,9 +61,7 @@ for r in roles:
     # 不写 model:继承 driver 会话模型(flat Max ②);绝不写 tc-code(那是 Hermes ①)。
     fm.append("---")
     body = (PREAMBLE.format(role=name) + "\n\n"
-            f"职责(does):{r.get('does','') or ''}\n"
-            f"你拥有的交付物(owns):{', '.join(r.get('owns', []) or []) or '—'}\n"
-            f"你绝不做(does_not):{', '.join(r.get('does_not', []) or []) or '—'}\n")
+            f"职责与边界:{r.get('description','') or ''}\n")   # 全原生:description 含 【交付物】/【不做】
     with open(os.path.join(HOME, "agents", f"{name}.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(fm) + "\n\n" + body)
     made.append((name, cls, tools))

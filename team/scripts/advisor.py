@@ -59,8 +59,8 @@ def collect():
 
     role_items = [{
         "name": r["name"], "division": r.get("division"), "autonomy": r.get("autonomy"),
-        "hand": r.get("hand", defaults.get("hand")), "does": r.get("does", ""),
-        "owns": r.get("owns", []), "skills": r.get("skills", []) or [],
+        "hand": r.get("hand", defaults.get("hand")), "does": r.get("description", ""),
+        "skills": r.get("skills", []) or [],
         "mcp": r.get("mcp", []) or [], "plugins": role_plugins(r),
     } for r in roles if r.get("name")]
 
@@ -146,8 +146,7 @@ def _md(items):
         for it in [x for x in items if x["type"] == t]:
             if t == "R":
                 L.append(f"### [{it['id']}] {it['name']}  ·  {it.get('division')} · hand={it.get('hand')} · {it.get('autonomy')}")
-                L.append(f"- 职责:{it['does']}")
-                if it["owns"]: L.append(f"- 交付物(owns):{', '.join(it['owns'])}")
+                L.append(f"- 职责与边界:{it['does']}")
                 L.append(f"- skills:{', '.join(it['skills']) or '—'}")
                 L.append(f"- mcp:{', '.join(it['mcp']) or '—'}")
                 L.append(f"- plugins:{', '.join(it['plugins']) or '—'}\n")

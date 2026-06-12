@@ -12,7 +12,7 @@ rows=defaultdict(list)
 for r in d.get('roles',[]):
     hand=g(r,'hand'); hand='—' if (not hand or hand=='none') else hand
     rows[r.get('division','?')].append((
-        r['name'], r.get('tier',''), r.get('autonomy',''), r.get('does',''),
+        r['name'], r.get('tier',''), r.get('autonomy',''), r.get('description',''),
         ', '.join(r.get('skills',[]) or []),
         ', '.join((r.get('toolsets') or [])+[f"mcp:{m}" for m in (r.get('mcp') or [])]),
         hand, g(r,'spawn') or ''))
