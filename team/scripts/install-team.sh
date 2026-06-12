@@ -4,9 +4,9 @@
 #   物化时生成到 .gen/profiles/<role>/(本脚本消费它)。单向 git→机器;运行态(memories/sessions/creds)永不动。
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
-#   docker compose exec -u hermes hermes-agent bash /one-creator/team/install-team.sh        # 默认建 default tier
-#   ... install-team.sh --all       # 含 optional 角色
-#   ... install-team.sh --no-board  # 跳过建看板
+#   docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认建 default tier
+#   ... team/scripts/install-team.sh --all       # 含 optional 角色(chief-consultant 是 core,默认就建)
+#   ... team/scripts/install-team.sh --no-board  # 跳过建看板
 set -euo pipefail
 WITH_ALL=0; MAKE_BOARD=1; BOARD_SLUG="monge-ai"; BOARD_WORKDIR="/workspace/monge-ai"
 for a in "$@"; do case "$a" in --all) WITH_ALL=1;; --no-board) MAKE_BOARD=0;; *) echo "未知参数 $a">&2; exit 2;; esac; done

@@ -19,3 +19,6 @@
 [submodule "team/reference/wshobson-agents"]
 	path = team/reference/wshobson-agents
 	url = https://github.com/wshobson/agents
+[submodule "team/reference/harness"]
+	path = team/reference/harness
+	url = https://github.com/revfactory/harness
