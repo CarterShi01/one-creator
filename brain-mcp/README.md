@@ -121,6 +121,7 @@ cd ~/work/monge-ai && claude    # 项目自动 = monge-ai(经 roots/list → rep
 python3 brain-mcp/selftest.py             # kanban — 隔离临时库 pull→own→progress→finish + block + list/boards
 python3 brain-mcp/selftest_runid.py       # run-id 守卫 — 过期完成被原子拒
 python3 brain-mcp/selftest_bridge.py      # bridge — 占位 heartbeat + 读信号 + 原生收尾
+python3 brain-mcp/selftest_worker_context.py  # kanban_get 复用原生 build_worker_context + attachment_get 远程取附件
 python3 brain-mcp/selftest_housekeeping.py# housekeeping — reclaim + promote(薄包原生)
 python3 brain-mcp/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
 python3 brain-mcp/selftest_memory.py      # memory — read/search/write + 真 ADR ingest + list

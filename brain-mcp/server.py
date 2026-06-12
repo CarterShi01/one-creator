@@ -88,12 +88,25 @@ def kanban_boards() -> dict:
 @mcp.tool()
 async def kanban_get(task_id: str, project: str | None = None,
                      board: str | None = None, ctx: Context | None = None) -> dict:
-    """Read a card's full detail (body, assignee, status, parent results, comments)
-    in THIS project. Read before acting. Project auto-detected, or pass project."""
+    """Read a card's FULL native worker context (``context`` field = title/body/prior-attempts/
+    parent-handoff/role-history/comments — identical to what a native LLM worker gets) plus
+    structured fields + attachment list. Read before acting. Project auto-detected, or pass project."""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
     return K.get(task_id, board=sc["board"])
+
+
+@mcp.tool()
+async def kanban_attachment_get(task_id: str, filename: str, project: str | None = None,
+                                board: str | None = None, ctx: Context | None = None) -> dict:
+    """Fetch one attachment's CONTENT for a card (text→utf-8, binary→base64). Use this when
+    ``kanban_get``'s attachment list shows a file you need: a REMOTE hand can't read the
+    brain-host stored_path, so brain-mcp reads the blob and streams it over MCP. 2 MB cap."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.attachment_get(task_id, filename, board=sc["board"])
 
 
 @mcp.tool()
