@@ -32,6 +32,22 @@ import re
 import subprocess
 import urllib.parse
 
+try:
+    import projects_registry as _registry
+except Exception:  # noqa: BLE001 — registry optional; dir→slug falls back to marker/remote/basename
+    _registry = None
+
+
+def _registry_slug(path):
+    """注册表反查(中心化权威):某 local_workdir == path 的项目 → slug,否则 None。
+    .oc-project marker 已迁入 registry,所以本地身份优先走注册表显式映射。"""
+    if _registry is None or not path:
+        return None
+    try:
+        return _registry.slug_for_workdir(path)
+    except Exception:  # noqa: BLE001 — best-effort; never break resolution on registry hiccup
+        return None
+
 
 def normalize(name):
     """A name/path-basename → a safe canonical slug (== board name)."""
@@ -93,15 +109,18 @@ def slug_from_path(path):
     """A DIRECTORY is a project (Codex-desktop style): the dir you open/launch in IS the
     project, identified by itself — no marker required, git not required, never walked up.
     Resolution at the project root (= git repo root if inside a repo, else the dir itself):
-      .oc-project (explicit override) > git remote name (unifies clones/worktrees) > dir name.
+      projects registry (centralized, .oc-project 迁入此) > .oc-project marker (legacy) >
+      git remote name (unifies clones/worktrees) > dir name.
     Any plain dir is a project = its folder name; a git repo is one project across all its
-    worktrees/clones; .oc-project pins a custom / cross-machine slug (ADR 0004)."""
+    worktrees/clones; the registry pins a custom / cross-machine slug (ADR 0004)."""
     if not path:
         return None
     p = os.path.abspath(os.path.expanduser(path))
     root = _git_root(p)
     proj_root = root or (p if os.path.isdir(p) else os.path.dirname(p) or p)
-    return (_marker_slug(proj_root)
+    # 中心化注册表反查优先(launch 路径或 git root 命中);marker 留作 legacy 兜底。
+    return (_registry_slug(p) or _registry_slug(proj_root)
+            or _marker_slug(proj_root)
             or (_git_remote_slug(root) if root else None)
             or normalize(os.path.basename(proj_root.rstrip("/"))))
 

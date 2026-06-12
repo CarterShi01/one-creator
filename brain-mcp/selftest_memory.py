@@ -20,16 +20,18 @@ def check(name, cond, detail=""):
 
 def main():
     d = tempfile.mkdtemp()
+    pr = tempfile.mkdtemp()                       # 项目记忆已迁到 projects/(独立根),隔离它
     os.environ["OC_MEMORY_ROOT"] = d
+    os.environ["OC_PROJECTS_ROOT"] = pr
     os.environ.pop("HERMES_HOME", None)
 
-    # seed global (curated) + one project namespace
+    # seed global (curated) + one project namespace(项目记忆在 projects/<slug>/memory.md)
     with open(os.path.join(d, "MEMORY.md"), "w", encoding="utf-8") as f:
         f.write("# Memory\n- 用户偏好 TypeScript 严格模式\n")
     with open(os.path.join(d, "USER.md"), "w", encoding="utf-8") as f:
         f.write("# User\nsolo founder, architect-minded\n")
-    os.makedirs(os.path.join(d, "projects"))
-    with open(os.path.join(d, "projects", "monge-ai.md"), "w", encoding="utf-8") as f:
+    os.makedirs(os.path.join(pr, "monge-ai"))
+    with open(os.path.join(pr, "monge-ai", "memory.md"), "w", encoding="utf-8") as f:
         f.write("# monge-ai\n- 蒙文整形用 FVS\n")
 
     # --- read ---
@@ -45,11 +47,11 @@ def main():
           any("TypeScript" in h["text"] for h in s1["hits"]), str(s1["count"]))
     s2 = M.search("FVS", scope="auto", slug="monge-ai")
     check("search auto 命中 project FVS",
-          any(h["source"].endswith("monge-ai.md") for h in s2["hits"]))
+          any(h["source"].endswith("monge-ai/memory.md") for h in s2["hits"]))
 
     # --- write project (default) ---
     w = M.write("决定:dispatcher 用 60s 轮询", scope="project", slug="monge-ai")
-    check("write project ok", w.get("ok") and w["file"] == "projects/monge-ai.md", str(w))
+    check("write project ok", w.get("ok") and w["file"] == "projects/monge-ai/memory.md", str(w))
     r2 = M.read(scope="project", slug="monge-ai")
     check("write 后可读回", "60s 轮询" in r2["project"]["content"])
 
@@ -92,6 +94,7 @@ def main():
           "monge-ai" in pslugs and lst["current"] == "monge-ai", str(pslugs))
 
     shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(pr, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
