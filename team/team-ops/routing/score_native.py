@@ -23,6 +23,7 @@ So we offer two routing questions + the heavy real path:
     (needs a card id; fans out). Heaviest fidelity; fails loudly.
 
 Usage:  python3 score_native.py <probe.csv>                  # classify (gate metric + confusion)
+        python3 score_native.py <probe.csv> --repeat 5       # 5 轮均值±std + 混淆对稳定度(过噪声)
         OC_SCORE_MODE=decompose python3 score_native.py ...  # faithful native prompt, union recall
 """
 import csv, json, os, re, sys, glob, urllib.request, concurrent.futures as cf
@@ -125,55 +126,82 @@ def route_real_decompose(task):
     return re.sub(r"[^a-z-]", "", out.splitlines()[-1].strip().lower()) or DEFAULT
 
 
-def main():
-    probe = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "probe-200.csv")
-    mode = os.environ.get("OC_SCORE_MODE", "classify")
-    profiles = load_profiles()
-    rows = [(r["task"].strip(), r["expected_role"].strip()) for r in csv.DictReader(open(probe, encoding="utf-8"))]
-
+def _predict(rows, profiles, mode):
+    """One full pass over the probe → (preds, hit, label, effective_mode)."""
     if mode == "native":
-        label = "native(真 hermes kanban decompose)"
-        preds = [({route_real_decompose(t)}) for t, _ in rows]
-        hit = lambda g, p: g in p  # noqa: E731
-    elif mode == "decompose":
+        return ([({route_real_decompose(t)}) for t, _ in rows],
+                (lambda g, p: g in p), "native(真 hermes kanban decompose)", mode)
+    if mode == "decompose":
         fns = _native_prompt()
         if not fns:
-            print("⚠ 没 import 到原生 hermes_cli.kanban_decompose(hermes 不在 path)→ 回退 classify。容器里跑可消除。",
-                  file=sys.stderr)
+            print("⚠ 没 import 到原生 hermes_cli.kanban_decompose(hermes 不在 path)→ 回退 classify。", file=sys.stderr)
             mode = "classify"
         else:
-            label = "decompose:原生 _SYSTEM_PROMPT(import,#3)· UNION 召回(右专家是否被纳入分解)"
             preds = [None] * len(rows)
             with cf.ThreadPoolExecutor(max_workers=10) as ex:
                 futs = {ex.submit(route_decompose, t, profiles, fns): i for i, (t, _) in enumerate(rows)}
                 for f in cf.as_completed(futs):
                     preds[futs[f]] = f.result()
-            hit = lambda g, p: g in p  # noqa: E731
+            return preds, (lambda g, p: g in p), "decompose:原生 prompt · UNION 召回", mode
+    sysp = _classify_sys(profiles)
+    preds = [None] * len(rows)
+    with cf.ThreadPoolExecutor(max_workers=10) as ex:
+        futs = {ex.submit(route_classify, t, profiles, sysp): i for i, (t, _) in enumerate(rows)}
+        for f in cf.as_completed(futs):
+            preds[futs[f]] = {f.result()}
+    return preds, (lambda g, p: g in p), "classify:精确 1任务→1owner(描述匹配 + 混淆矩阵)", "classify"
 
-    if mode == "classify":
-        label = "classify:精确 1任务→1owner(描述匹配探针 + 混淆矩阵)"
-        sysp = _classify_sys(profiles)
-        preds = [None] * len(rows)
-        with cf.ThreadPoolExecutor(max_workers=10) as ex:
-            futs = {ex.submit(route_classify, t, profiles, sysp): i for i, (t, _) in enumerate(rows)}
-            for f in cf.as_completed(futs):
-                preds[futs[f]] = {f.result()}
-        hit = lambda g, p: g in p  # noqa: E731
 
-    ok = sum(1 for (_, g), p in zip(rows, preds) if hit(g, p))
-    print(f"native-style 路由({label}, 模型={MODEL}): {ok}/{len(rows)} = {100*ok/len(rows):.1f}%")
-    rec = defaultdict(lambda: [0, 0]); conf = defaultdict(Counter)
-    for (_, g), p in zip(rows, preds):
-        rec[g][1] += 1; rec[g][0] += hit(g, p)
-        if not hit(g, p):
-            for x in p:
-                conf[g][x] += 1
-    print("低 recall 角色(描述待 sharpen):")
+def main():
+    # 解析 --repeat N(平均 + 标准差,过 run-to-run 噪声);其余位置参数 = probe 路径
+    args = list(sys.argv[1:])
+    repeat = int(os.environ.get("OC_REPEAT", "1"))
+    if "--repeat" in args:
+        i = args.index("--repeat"); repeat = int(args[i + 1]); del args[i:i + 2]
+    repeat = max(1, repeat)
+    probe = args[0] if args else os.path.join(HERE, "probe-200.csv")
+    mode = os.environ.get("OC_SCORE_MODE", "classify")
+    profiles = load_profiles()
+    rows = [(r["task"].strip(), r["expected_role"].strip()) for r in csv.DictReader(open(probe, encoding="utf-8"))]
+    n = len(rows)
+
+    accs = []
+    rec = defaultdict(lambda: [0, 0])         # role -> [hits, total] 累加跨轮
+    conf_runs = defaultdict(Counter)          # gold -> Counter(pred -> 出现于几轮)= 信噪判据
+    label = ""
+    for _run in range(repeat):
+        preds, hit, label, mode = _predict(rows, profiles, mode)
+        accs.append(sum(1 for (_, g), p in zip(rows, preds) if hit(g, p)) / n)
+        seen = set()
+        for (_, g), p in zip(rows, preds):
+            rec[g][1] += 1; rec[g][0] += hit(g, p)
+            if not hit(g, p):
+                for x in p:
+                    seen.add((g, x))
+        for g, x in seen:
+            conf_runs[g][x] += 1
+
+    mean = sum(accs) / len(accs)
+    std = (sum((a - mean) ** 2 for a in accs) / len(accs)) ** 0.5
+    rep = f" · {repeat} 轮均值±std" if repeat > 1 else ""
+    print(f"native-style 路由({label}, 模型={MODEL}{rep}): {100*mean:.1f}%" + (f" ± {100*std:.1f}" if repeat > 1 else ""))
+
+    # 低 recall 角色 + 混淆对的稳定度(出现轮数/总轮数;==总轮=稳定信号,1=噪声)
+    print("低 recall 角色(混淆对标注 稳定度=出现轮/总轮):")
+    low_recall, stable_conf = [], []
     for r in sorted(rec, key=lambda r: rec[r][0] / rec[r][1]):
-        if rec[r][0] < rec[r][1]:
-            print(f"  {r:18} {rec[r][0]}/{rec[r][1]}  误判→{dict(conf[r])}")
-    json.dump({"acc": ok / len(rows), "n": len(rows), "mode": mode},
-              open(os.path.join(HERE, "score_native_result.json"), "w"))
+        h, t = rec[r]
+        if h < t:
+            cs = {x: f"{c}/{repeat}" for x, c in conf_runs[r].most_common()}
+            print(f"  {r:18} recall {h}/{t}  误判→{cs}")
+            low_recall.append({"role": r, "recall": round(h / t, 3), "hits": h, "total": t})
+            for x, c in conf_runs[r].items():
+                stable_conf.append({"gold": r, "pred": x, "runs": c, "of": repeat})
+
+    json.dump({"mode": mode, "repeat": repeat, "n": n, "acc_mean": round(mean, 4), "acc_std": round(std, 4),
+               "acc_runs": [round(a, 4) for a in accs], "low_recall": low_recall,
+               "confusions": sorted(stable_conf, key=lambda c: -c["runs"])},
+              open(os.path.join(HERE, "score_native_result.json"), "w"), ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

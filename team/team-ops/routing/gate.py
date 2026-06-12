@@ -29,7 +29,8 @@ def main():
     r = subprocess.run([sys.executable, SCORER, PROBE], cwd=HERE)
     if r.returncode != 0:
         sys.exit("❌ score_native 没跑通(多半是 proxy 不可达或 .gen/profiles 没生成)——先 install-team + 起 proxy。")
-    acc = (json.load(open(RESULT)) or {}).get("acc", 0.0)
+    res = json.load(open(RESULT)) or {}
+    acc = res.get("acc_mean", res.get("acc", 0.0))   # acc_mean(--repeat 后新 schema)兼容旧 acc
     status = "✅ PASS" if acc >= FLOOR else "❌ FAIL"
     print(f"{status}  原生路由准确率 {acc:.1%}  (floor {FLOOR:.0%})")
     sys.exit(0 if acc >= FLOOR else 1)

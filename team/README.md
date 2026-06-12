@@ -25,9 +25,12 @@ team/
 │   ├── plugins.yaml      #   CC 插件 bundle 来源(per-engine;roster 按 slug 引用)
 │   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
 │   └── README.md         #   external_bridge = OC 唯一特殊 work
-├── team-ops/             # ★〈OC〉团队健康闭环:测『团队』(设计+路由遥测+演化)
-│   ├── patterns.md       #   6 模式协作拓扑词汇(设计时;边界靠描述+混淆矩阵,owns 已退役全原生)
-│   └── routing/          #   路由/设计遥测(score_native · gate · bench · 探针;←原 eval 的路由那半)
+├── team-ops/             # ★〈OC〉团队健康闭环:借 harness 方法论管原生队(底座复用+薄操作面)
+│   ├── binding.md        #   ★字典:harness 概念→Hermes 映射+复用/N/A(操作面心脏)
+│   ├── STEWARDSHIP.md    #   playbook:加/改/合角色 + 定期体检(你照着走的纪律)
+│   ├── checkup.py        #   机械脊柱:一键体检(审计+跑混淆,直接能跑)
+│   ├── patterns.md       #   6 模式→spawn/decompose 绑定(定义在 reference/harness)
+│   └── routing/          #   路由遥测传感器(score_native[--repeat] · gate · bench · 探针)
 ├── scripts/              # 物化(声明→运行态)+ 成本闸
 │   ├── install-team.sh   #   team → hermes-home 单向安装
 │   ├── gen-profiles.py   #   ★从 roster+roles/*.md 生成 .gen/profiles/<role>/ 分发样板(install 先跑它)
