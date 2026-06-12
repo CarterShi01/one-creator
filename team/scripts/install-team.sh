@@ -24,7 +24,7 @@ mapfile -t LINES < <(python3 -c "
 import yaml; d=yaml.safe_load(open('$TEAM_DIR/roster.yaml'))
 dh=(d.get('defaults',{}) or {}).get('hand','claude-code')
 for r in d.get('roles',[]):
-    print('\t'.join([str(r.get('name','')), str(r.get('tier','default')), str(r.get('hand') or dh)]))
+    print('|'.join([str(r.get('name','')), str(r.get('tier','default')), str(r.get('hand') or dh)]))
 ")
 [ "${#LINES[@]}" -gt 0 ] || { echo "✗ 读不到角色(python3 无 pyyaml? 用非登录 shell 跑本脚本)">&2; exit 1; }
 
@@ -32,11 +32,11 @@ for r in d.get('roles',[]):
 python3 "$TEAM_DIR/scripts/gen-profiles.py"
 
 for line in "${LINES[@]}"; do
-  IFS=$'\t' read -r role tier hand <<< "$line"
+  IFS='|' read -r role tier hand <<< "$line"
   [ -z "$role" ] && continue
   if [ "$tier" = "optional" ] && [ "$WITH_ALL" -ne 1 ]; then echo "  · 跳过 optional '$role'(--all 才建)"; continue; fi
   dist="$TEAM_DIR/.gen/profiles/$role"   # ADR 0015:gen-profiles.py 生成的分发 staging(源 = roles/$role.md)
-  [ -d "$dist" ] || { echo "  ⚠ 缺生成分发 $dist(roles/$role.md 缺失?),跳过">&2; continue; }
+  [ -d "$dist" ] || { echo "  ⚠ 缺生成分发 $dist(roles/$role.md 缺失?),跳过 [raw行=「$line」]">&2; continue; }
   echo "── $role"
   pdir="$PROFILES_DIR/$role"
 
@@ -193,7 +193,7 @@ fi
 
 # root 跑(sudo)→ 归还 hermes-home 属主,否则 CC 手读不了 root 的 600 文件
 if [ "$(id -u)" = "0" ]; then
-  for line in "${LINES[@]}"; do r="${line%% *}"; [ -d "$PROFILES_DIR/$r" ] && chown -R --reference="$HOME_DIR" "$PROFILES_DIR/$r" 2>/dev/null || true; done
+  for line in "${LINES[@]}"; do IFS='|' read -r r _ <<< "$line"; [ -d "$PROFILES_DIR/$r" ] && chown -R --reference="$HOME_DIR" "$PROFILES_DIR/$r" 2>/dev/null || true; done
   echo "▶ root 运行 → 已 chown 回 hermes-home 属主"
 fi
 
