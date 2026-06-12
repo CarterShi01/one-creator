@@ -190,6 +190,11 @@ if [ "$MAKE_BOARD" -eq 1 ]; then
     && echo "▶ 看板 '$BOARD_SLUG' 已建/切换" || echo "▶ 看板可能已存在(跳过)"
 fi
 
+# 共享 webui workspace 清单:把各 profile 的 webui_state/workspaces.json 软链到全局那份
+# → 在任一 profile 加项目,全员可见(零同步、骑原生)。非致命:出问题只 warn,不中断安装。
+bash "$TEAM_DIR/scripts/project-workspace-shared.sh" "$TEAM_DIR/.gen/roles.tsv" \
+  || echo "⚠️ project-workspace-shared 失败(跳过,不影响其余安装);可单独重跑该脚本"
+
 # root 跑(sudo)→ 归还 hermes-home 属主,否则 CC 手读不了 root 的 600 文件
 if [ "$(id -u)" = "0" ]; then
   for line in "${LINES[@]}"; do IFS='|' read -r r _ <<< "$line"; [ -d "$PROFILES_DIR/$r" ] && chown -R --reference="$HOME_DIR" "$PROFILES_DIR/$r" 2>/dev/null || true; done
