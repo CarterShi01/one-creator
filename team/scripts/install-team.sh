@@ -18,18 +18,15 @@ echo "▶ team=$TEAM_DIR  →  HERMES_HOME=$HOME_DIR"; echo
 
 existing="$(hermes profile list 2>/dev/null || true)"
 
-# 读 roster.yaml 取 角色\ttier\thand(tab 分隔防呆 —— 角色名/字段含空格或异常不会再串位;
-# hand 解析含 defaults 兜底,供下面判定该不该给它配 CC 手)。⚠️ 须用有 pyyaml 的 python3(非登录 shell)。
-mapfile -t LINES < <(python3 -c "
-import yaml; d=yaml.safe_load(open('$TEAM_DIR/roster.yaml'))
-dh=(d.get('defaults',{}) or {}).get('hand','claude-code')
-for r in d.get('roles',[]):
-    print('|'.join([str(r.get('name','')), str(r.get('tier','default')), str(r.get('hand') or dh)]))
-")
-[ "${#LINES[@]}" -gt 0 ] || { echo "✗ 读不到角色(python3 无 pyyaml? 用非登录 shell 跑本脚本)">&2; exit 1; }
-
-# ADR 0015:把扁平 source(roster + roles/*.md + skills/ + tools + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),随后消费它
+# ADR 0015:把扁平 source(roster + roles/*.md + skills/ + tools + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),
+# 并顺带产出 .gen/roles.tsv(角色清单真相源 name|tier|hand)。
 python3 "$TEAM_DIR/scripts/gen-profiles.py"
+
+# 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
+# 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。
+[ -f "$TEAM_DIR/.gen/roles.tsv" ] || { echo "✗ gen-profiles 未产出 .gen/roles.tsv(它失败了?)">&2; exit 1; }
+mapfile -t LINES < "$TEAM_DIR/.gen/roles.tsv"
+[ "${#LINES[@]}" -gt 0 ] || { echo "✗ .gen/roles.tsv 为空(roster 无可建角色?)">&2; exit 1; }
 
 for line in "${LINES[@]}"; do
   IFS='|' read -r role tier hand <<< "$line"

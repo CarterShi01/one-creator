@@ -68,6 +68,7 @@ def main():
     if os.path.isdir(GEN):
         shutil.rmtree(GEN)
     n = ext = 0
+    rows = []   # name|tier|hand —— install-team 直接读这份(避免它再 python -c 解析 roster 的玄学 bug)
     for r in roster.get("roles", []):
         role = r.get("name")
         soul_src = os.path.join(TEAM, "roles", f"{role}.md")
@@ -108,10 +109,14 @@ def main():
         dist = dict(name=role, description=r.get("does", ""), **DIST_TMPL)
         with open(os.path.join(d, "distribution.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(dist, f, allow_unicode=True, sort_keys=False)
+        rows.append(f"{role}|{r.get('tier','default')}|{hand or 'none'}")
         n += 1
         ext += is_external
+    # ★install-team 的角色清单真相源(name|tier|hand)。它读这份,不再自己 python -c 解析 roster。
+    with open(os.path.join(os.path.dirname(GEN), "roles.tsv"), "w", encoding="utf-8") as f:
+        f.write("\n".join(rows) + ("\n" if rows else ""))
     print(f"gen-profiles(ADR 0016): 生成 {n} 个原生 profile distribution(其中 {ext} 个 external_bridge)"
-          f" → .gen/profiles/<role>/{{profile.yaml,SOUL.md,config.overrides.yaml,distribution.yaml}}")
+          f" → .gen/profiles/<role>/{{...}} + .gen/roles.tsv(install-team 角色清单)")
 
 
 if __name__ == "__main__":
