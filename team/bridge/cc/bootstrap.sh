@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# team/harness/cc/bootstrap.sh — 一条命令把 OC 的 CC work-mode 装到「任意一台机」(本机/Mac/另一台 Ubuntu)。
+# team/bridge/cc/bootstrap.sh — 一条命令把 OC 的 CC work-mode 装到「任意一台机」(本机/Mac/另一台 Ubuntu)。
 #
 # 跨机模型(ADR 0013 §跨机 + docs/cc-codex-collab-standard.md):
 #   声明走 git(本仓库) · 协调走 brain-mcp over Tailscale(OC_TS_IP:8930) · 执行+登录在本地。
 # 本脚本只做能自动化的三步;碰 Claude / 需人交互的(MCP 注册命令、登录)留给你手跑(下方打印)。
 #
 # 用法(在 clone 好的 one-creator 仓库内):
-#   OC_TS_IP=100.80.85.62 bash team/harness/cc/bootstrap.sh
+#   OC_TS_IP=100.80.85.62 bash team/bridge/cc/bootstrap.sh
 # 可选:OC_CC_HOME=/tmp/x 改目标目录(默认 ~/.claude;测试用)。
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/../../.." && pwd)"   # harness/cc → team → repo 根
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"   # bridge/cc → bridge → team → repo 根
 cd "$REPO"
 
 echo "== OC CC work-mode bootstrap =="

@@ -1,4 +1,4 @@
-# team/harness/cc/tool-policy.yaml — CC subagent 工具白名单(ADR 0013 最小授权)
+# team/bridge/cc/tool-policy.yaml — CC subagent 工具白名单(ADR 0013 最小授权)
 #
 # 为什么需要:roster 的 owns/does_not 是【语义交付物边界】(ADR 0012),CC 的 tools 是【另一套词汇】
 # (Read/Edit/Bash…)。两者不机械等价 → 这里把角色映射到 CC 工具类,作为 owns/does_not 的 CC 投影。

@@ -1,19 +1,22 @@
-# team/harness/cc — OC 对 Claude Code 这个 harness 的「工作模式」声明层
+# team/bridge/cc — OC 对 Claude Code 这个执行器(harness)的「工作模式」声明层
 
 > **一句话**:CC 端要长成 OC 想要的样子(per-卡收窄的 subagent + `/work` 一键拉卡 + 自动回写 + 接 brain-mcp 手面),
 > 这些**不在 CC 本地手写**——按 one-creator 定位(ADR 0005/0007:声明全在大脑 OC),**声明在这里**,projector **一条命令**物化进 CC。
 >
 > 决策见 **ADR 0013**(subagent=per-卡收窄单元 + 操作路径 + 计费边界)、**ADR 0007**(声明→发现→物化三层)、**ADR 0012**(owns/does_not)。
 
-## 为什么是新建目录、为什么叫 harness
-- **harness** = agent 的运行时/CLI(Claude Code、Codex 都是 harness)。本目录 = OC 对**某个 harness 的工作模式适配**,与已有概念正交:
-  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `bridge/engines.yaml` = 引擎 · `tools.yaml` = 工具端点 · `roles/<role>.md` = 角色身份。
-  - 这些都不是"CC 该怎么操作"。**"CC 的工作模式(命令/hook/subagent 装配)"是新关注点 → 新目录 `team/harness/<executor>/`**(`cc` 现在,`codex` 将来)。
+## 为什么归 bridge/、为什么按执行器分目录
+- **harness / 执行器** = agent 的运行时/CLI(Claude Code、Codex 都是一个 harness)。本目录 = OC 对**某个执行器的工作模式适配**,
+  与 `bridge/` 已有的执行层关注点同族(`engines.yaml` = 引擎注册表 · `plugins.yaml` = CC 插件来源 · `bridge.py` = 人驱动 worker),
+  所以归 `team/bridge/<executor>/`(`cc` 现在,`codex` 将来)。与下列概念正交:
+  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `tools.yaml` = 工具端点 · `roles/<role>.md` = 角色身份。
+  - 这些都不是"CC 该怎么操作"。**"CC 的工作模式(命令/hook/subagent 装配)"是执行器关注点 → `team/bridge/<executor>/`**。
+  - ⚠️ 注意区分:组队**方法论**(seat-validator/模式/team-architect)在 `team/team-ops/`,不在这里;本目录只管"把声明投影到某个执行器"。
 - 这是 ADR 0007 **③物化层**的 CC 目标声明源(物理 `.claude/` 永不手写,从这里 + roster 派生)。
 
 ## 目录内容(声明,不是运行实例)
 ```
-team/harness/cc/
+team/bridge/cc/
 ├── README.md                 # 本文 = 设计
 ├── bootstrap.sh              # 一条命令把 work-mode 装到「任意一台机」(tailnet 自检→pull→--apply→提示登录)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
@@ -61,7 +64,7 @@ team/scripts/project.sh cc --apply
 ```bash
 tailscale up                                              # 入网(同一 tailnet 才够得着 brain-mcp)
 git clone git@github.com:CarterShi01/one-creator.git && cd one-creator   # 取声明(对此 repo 只读)
-OC_TS_IP=100.80.85.62 bash team/harness/cc/bootstrap.sh  # tailnet 自检 → pull → --apply → 提示后续
+OC_TS_IP=100.80.85.62 bash team/bridge/cc/bootstrap.sh  # tailnet 自检 → pull → --apply → 提示后续
 # 之后按提示手跑(碰 Claude CLI / 需登录,脚本不替你做):
 #   claude mcp add --scope user brain-mcp --transport http http://100.80.85.62:8930/mcp   # --apply 已打印此行
 #   claude        # 首次交互登录
@@ -114,4 +117,4 @@ OC_TS_IP=100.80.85.62 bash team/harness/cc/bootstrap.sh  # tailnet 自检 → pu
 - ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`bootstrap.sh` 一键上新机;**#1** board 按 repo 身份寻址
   (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `.oc-harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。
 - ⬇ **装好后你还需手动跑一次**输出里的 `claude mcp add --scope user brain-mcp …`(注册手面),并设 `OC_TS_IP`;首次本机 `claude` 登录。
-- Codex 对等 = 未来 `team/harness/codex/`(其隔离/工具收窄机制另核,ADR 0013)。
+- Codex 对等 = 未来 `team/bridge/codex/`(其隔离/工具收窄机制另核,ADR 0013)。

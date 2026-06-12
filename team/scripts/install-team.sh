@@ -18,17 +18,21 @@ echo "▶ team=$TEAM_DIR  →  HERMES_HOME=$HOME_DIR"; echo
 
 existing="$(hermes profile list 2>/dev/null || true)"
 
-# 读 roster.yaml 取角色 + tier(用 python,容器内有 pyyaml)
+# 读 roster.yaml 取 角色\ttier\thand(tab 分隔防呆 —— 角色名/字段含空格或异常不会再串位;
+# hand 解析含 defaults 兜底,供下面判定该不该给它配 CC 手)。⚠️ 须用有 pyyaml 的 python3(非登录 shell)。
 mapfile -t LINES < <(python3 -c "
 import yaml; d=yaml.safe_load(open('$TEAM_DIR/roster.yaml'))
-for r in d.get('roles',[]): print(r['name'], r.get('tier','default'))
+dh=(d.get('defaults',{}) or {}).get('hand','claude-code')
+for r in d.get('roles',[]):
+    print('\t'.join([str(r.get('name','')), str(r.get('tier','default')), str(r.get('hand') or dh)]))
 ")
+[ "${#LINES[@]}" -gt 0 ] || { echo "✗ 读不到角色(python3 无 pyyaml? 用非登录 shell 跑本脚本)">&2; exit 1; }
 
 # ADR 0015:把扁平 source(roster + roles/*.md + skills/ + tools + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),随后消费它
 python3 "$TEAM_DIR/scripts/gen-profiles.py"
 
 for line in "${LINES[@]}"; do
-  role="${line%% *}"; tier="${line##* }"
+  IFS=$'\t' read -r role tier hand <<< "$line"
   [ -z "$role" ] && continue
   if [ "$tier" = "optional" ] && [ "$WITH_ALL" -ne 1 ]; then echo "  · 跳过 optional '$role'(--all 才建)"; continue; fi
   dist="$TEAM_DIR/.gen/profiles/$role"   # ADR 0015:gen-profiles.py 生成的分发 staging(源 = roles/$role.md)
@@ -105,7 +109,8 @@ print('   ✓ skills 裁剪为:', ', '.join(want))
 PY
 
   # 5) CC 手(workmode 杠杆②):worker 角色挂 per-profile claude-code(creds 软链→共享 + .claude.json)
-  if [ "$role" != "cto" ] && [ -d "$HOME_DIR/claude-code" ]; then
+  # CC 手只给 hand != none 的执行座(脑侧 hand:none 座 cto/chief-of-staff/chief-consultant 不配 CC 手)。
+  if [ "$hand" != "none" ] && [ -d "$HOME_DIR/claude-code" ]; then
     cc="$pdir/claude-code"; mkdir -p "$cc"
     # [-e] 对【断链】返回 false → 旧逻辑会 ln 撞 "File exists" + set -e abort 整脚本。
     # 加 [-L]:已是软链(哪怕断的)就跳过,不重建、不删真凭证。断链=凭证缺失(移过 .hermes),另行补。

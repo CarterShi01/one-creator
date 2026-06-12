@@ -1,11 +1,11 @@
-# AAAAA_文档 —— one-creator 的抽象层级(总览入口)
+# one-creator 的抽象层级(总览入口)
 
 > 一句话:**一个常驻实例,上面挂若干条能独立拨的正交轴;profile 和"手"相交处用 WorkMode
 > 物化成各自配置;记忆横切成"跟你走 / 跟项目走"两层。**
 > 整套是"一个脑、按维度组合出无数工作态",而不是"为每种活起一套系统"。
 
-配套细节:[CLAUDE.md](CLAUDE.md)(工作原则)、[docs/workmode-pattern.md](docs/workmode-pattern.md)、
-[docs/notebook-manager.md](docs/notebook-manager.md)。
+配套细节:[CLAUDE.md](../CLAUDE.md)(工作原则)、[docs/workmode-pattern.md](workmode-pattern.md)、
+[docs/notebook-manager.md](notebook-manager.md)。
 
 ---
 
