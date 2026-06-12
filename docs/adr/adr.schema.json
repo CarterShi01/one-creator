@@ -34,7 +34,14 @@
     "session": { "description": "AgDR:会话 / kanban task id,回链机器层事件", "type": "string" },
     "trigger": { "description": "AgDR:触发本决策的 event(如 'kanban task #42')", "type": "string" },
 
-    "supersedes": { "type": ["string", "null"], "pattern": "^[0-9]{4}$" },
+    "supersedes": {
+      "description": "本决策取代的 ADR(单个或多个;一次重对齐可废多篇)",
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^[0-9]{4}$" },
+        { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" }, "minItems": 1 }
+      ]
+    },
     "superseded_by": { "type": ["string", "null"], "pattern": "^[0-9]{4}$" },
     "depends_on": { "description": "图的边:本决策依赖的 ADR", "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
     "related_to": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" } },

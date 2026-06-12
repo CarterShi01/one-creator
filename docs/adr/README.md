@@ -10,10 +10,13 @@
 | [0004](0004-project-centric-consistency-scope-axis.md) | 项目为核心的一致性:project = 唯一 scope 轴,roots 自动 + 显式覆盖 | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0005](0005-oc-positioning-pluggable-personal-context-and-boundaries.md) | OC 定位:可插拔个人上下文层 + 三层归属边界;workspace 保留为 OC 自进化工作区(暂休眠) | ✅ accepted | 2026-06-10 | founder, architect |  |
 | [0006](0006-leverage-loop-planning-entries-and-execution-feedback.md) | 杠杆环:plan 双入口(在场=CC/Max,离场=可插拔①/Opus-API)+ 主厨边做边写的看板回流 | ↩️ superseded | 2026-06-10 | founder, architect | → 0009 |
-| [0007](0007-team-redesign-unified-capability-model-and-oc-connector.md) | team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者) | ✅ accepted | 2026-06-10 | founder, architect |  |
+| [0007](0007-team-redesign-unified-capability-model-and-oc-connector.md) | team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者) | ↩️ superseded | 2026-06-10 | founder, architect | → 0016 |
 | [0008](0008-nested-react-loops-inner-outer-boundary-and-control-plane-single-writer.md) | 动态系统的内外双环:内/外环边界契约 + 控制平面单写者(OC 独占外环)+ dispatcher 劈半 | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ✅ accepted | 2026-06-11 | founder, architect | 取代 0006 |
 | [0010](0010-run-id-scoped-consistency-and-cancel-channel-for-external-hands.md) | 外部手的 run-id 作用域一致性 + cooperative cancel 通道(嫁接 Hermes 已解的 run-id 守卫) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0011](0011-hand-surface-narrowing-enforcement-and-semantic-overlap-boundary.md) | 在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界 | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0012](0012-team-boundary-by-deliverable-ownership-not-capability.md) | team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡 | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0012](0012-team-boundary-by-deliverable-ownership-not-capability.md) | team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡 | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
 | [0013](0013-subagent-as-per-card-narrowing-unit-and-daily-operating-path.md) | subagent = CC 上 per-卡收窄单元(工具按 owns 最小授权,含内置工具)+ 日常操作路径(flat Max:driver CC + /work + role-subagent + hook 回写;并行用 in-session/Agent-Teams,避开 tmux+headless=③) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0014](0014-team-abstraction-simplification-catalog-assignment-split.md) | team 抽象简化:卸自治工厂遗骸 + 目录/分配分离(对齐一个脑·人驱动手·按 profile 打包) | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
+| [0015](0015-team-directory-reorg-and-role-flattening.md) | team 目录重组 + role 扁平化(catalog/roles/docs 分层 + 物化时生成样板,学 oh-my-codex) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ✅ accepted | 2026-06-11 | founder, architect | 取代 ['0007', '0012', '0014'] |

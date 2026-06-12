@@ -7,7 +7,19 @@ Deps: PyYAML(必需). jsonschema(可选,有则做完整 schema 校验;无则退�
 The canonical schema is adr/schema/adr.schema.json (resolved relative to this script,
 or via $ADR_SCHEMA). Drop a copy beside the project's ADRs when installed.
 """
-import os, re, sys, glob
+import os, re, sys, glob, datetime
+
+def _stringify_dates(o):
+    """PyYAML eagerly parses `date: 2026-06-11` into datetime.date; frontmatter dates are
+    strings on disk, and the schema says type:string. Normalize back so schema validation
+    (and date comparisons) see the on-disk string. Recurses dicts/lists."""
+    if isinstance(o, (datetime.date, datetime.datetime)):
+        return o.isoformat()
+    if isinstance(o, dict):
+        return {k: _stringify_dates(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_stringify_dates(x) for x in o]
+    return o
 
 def _load_yaml():
     try:
@@ -22,7 +34,8 @@ REQUIRED = ["id", "title", "status", "date", "deciders"]
 
 def find_schema():
     for p in [os.environ.get("ADR_SCHEMA"),
-              os.path.join(os.path.dirname(__file__), "..", "schema", "adr.schema.json"),
+              os.path.join(os.path.dirname(__file__), "..", "schema", "adr.schema.json"),  # 源布局 adr/schema/
+              os.path.join(os.path.dirname(__file__), "..", "adr.schema.json"),             # 安装布局 <ADR>/adr.schema.json
               os.path.join(os.path.dirname(__file__), "adr.schema.json"),
               "adr.schema.json"]:
         if p and os.path.isfile(p):
@@ -34,7 +47,7 @@ def parse_frontmatter(text, yaml):
     if not m:
         return None, "缺少 YAML frontmatter(--- 块)"
     try:
-        return yaml.safe_load(m.group(1)) or {}, None
+        return _stringify_dates(yaml.safe_load(m.group(1)) or {}), None
     except Exception as e:
         return None, f"frontmatter YAML 解析失败: {e}"
 
@@ -89,14 +102,40 @@ def main():
     for fid, fs in ids.items():
         if len(fs) > 1:
             errors.append(f"重复编号 {fid}: {fs}")
-    # supersede 链解析
+    # ── supersede 链:存在性 + 双向完整性 + 反向状态不变式(★防 ADR 过期带偏)──
+    def _as_list(v):
+        if v in (None, "", "null"): return []
+        return [v] if isinstance(v, str) else list(v)
+    def _z(x):
+        s = str(x); return s.zfill(4) if s.isdigit() else s
+    metas = {}
     for f in files:
         fm, err = parse_frontmatter(open(f, encoding="utf-8").read(), yaml)
         if err: continue
-        for field in ("superseded_by", "supersedes"):
-            ref = fm.get(field)
-            if ref and str(ref).zfill(4) not in ids:
-                errors.append(f"{f}: {field} 指向不存在的 ADR {ref}")
+        fid = _z(fm.get("id", ""))
+        if fid: metas[fid] = (f, fm)
+    for fid, (f, fm) in metas.items():
+        sb_raw = fm.get("superseded_by")
+        sb = _z(sb_raw) if sb_raw not in (None, "", "null") else None
+        sup = [_z(x) for x in _as_list(fm.get("supersedes"))]
+        # 反向不变式:链设了 ⟹ status 必须 superseded/deprecated(否则文件自相矛盾、会被当 live)
+        if sb and fm.get("status") not in ("superseded", "deprecated"):
+            errors.append(f"{f}: superseded_by={sb_raw} 但 status='{fm.get('status')}' "
+                          f"——链设了却没翻状态(自相矛盾,会被当 live),应改 status: superseded")
+        # superseded_by 存在性 + 反向回指(我被 B 取代 ⟹ B.supersedes 必须含我)
+        if sb:
+            if sb not in metas:
+                errors.append(f"{f}: superseded_by 指向不存在的 ADR {sb_raw}")
+            elif fid not in [_z(y) for y in _as_list(metas[sb][1].get("supersedes"))]:
+                errors.append(f"{f}: 声明被 {sb} 取代,但 {sb} 的 supersedes 未含 {fid}(半链)")
+        # supersedes 存在性 + 正向回指(我取代 X ⟹ X.superseded_by 必须回指我)
+        for x in sup:
+            if x not in metas:
+                errors.append(f"{f}: supersedes 指向不存在的 ADR {x}"); continue
+            xsb = metas[x][1].get("superseded_by")
+            if not xsb or _z(xsb) != fid:
+                errors.append(f"{f}: 取代了 {x},但 {x} 的 superseded_by 未回指 {fid} "
+                              f"——单向链=半作废,{x} 仍会被当 live")
 
     if errors:
         print(f"\n✗ {len(errors)} 处 ADR 校验问题:")

@@ -17,8 +17,8 @@ jobs:
       - run: pip install pyyaml jsonschema
       - name: Validate ADR frontmatter
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
-      - name: Index in sync(生成的 README 应已提交)
+      - name: Index + 状态横幅 in sync(生成物应已提交)
         run: |
           python3 docs/adr/scripts/gen-adr-index.py docs/adr
-          git diff --exit-code docs/adr/README.md \
-            || (echo "::error::docs/adr/README.md 过期,请跑 gen-adr-index.py 并提交"; exit 1)
+          git diff --exit-code docs/adr/ \
+            || (echo "::error::docs/adr/ 过期(README 索引 或 superseded 正文横幅未刷新),请跑 gen-adr-index.py 并提交"; exit 1)

@@ -1,7 +1,7 @@
 ---
 id: "0007"
 title: "team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者)"
-status: accepted
+status: superseded
 date: 2026-06-10
 deciders: [founder, architect]
 consulted: [dev, security]
@@ -18,6 +18,10 @@ depends_on: ["0002", "0004", "0005"]
 related_to: ["0003", "0006"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ↩️ **本 ADR 已被 [0016](0016-radical-realignment-to-native-hermes.md) 取代** —— 历史记录,**勿作 live 原则**;现行真相见 0016(幸存的原则由取代它的 ADR 重新陈述)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0007. team 从 0 重设计:统一 capability 模型 + OC 双身份(积攒者 + 链接者)
 
