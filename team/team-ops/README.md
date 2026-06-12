@@ -35,7 +35,7 @@
 ```
 team/team-ops/
 ├── README.md
-├── patterns.md         (待建)  6 模式词汇(供 decompose 选拓扑;现 spawn 仅覆盖 2/6)
+├── patterns.md         ✅      6 模式协作拓扑词汇(设计时;靠描述+spawn+decompose 涌现,不加字段)
 └── routing/            路由/设计遥测(团队健康环的传感器;从 team/eval 迁入)
     ├── score_native.py  gate.py  to_batch.py  gen_team_probe.py
     ├── probe-*.csv  *-result.json(gitignored)  eval-history.jsonl(gitignored)
@@ -51,7 +51,7 @@ team/team-ops/
 2. **描述消歧(写进 description,不加新字段)** — 混淆矩阵揪出的重叠对(如 researcher↔market-researcher),
    直接在各自 `description` 里写明分界(谁管什么、不管什么),**不再引入 `owns`/`boundary` 这类结构字段**
    (那是 owns 同款非原生抽象)。改完 → regen → 看 off-diagonal 降没降。
-3. **patterns.md** — 6 模式词汇文档化(供 decompose 选拓扑)。
+3. ~~**patterns.md** — 6 模式词汇文档化~~ ✅ 已写(`patterns.md`:6 模式 × Hermes 落地 + 4 轴分离判据)。
 4. **team-architect**(推迟)— 24 角色手写够用,~75 人 super-team 再做。
 
 ## 方法论来源

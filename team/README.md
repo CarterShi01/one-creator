@@ -26,7 +26,7 @@ team/
 │   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
 │   └── README.md         #   external_bridge = OC 唯一特殊 work
 ├── team-ops/             # ★〈OC〉团队健康闭环:测『团队』(设计+路由遥测+演化)
-│   ├── patterns.md       #   (待建)6 模式词汇;边界靠描述+混淆矩阵(owns 已退役,全原生)
+│   ├── patterns.md       #   6 模式协作拓扑词汇(设计时;边界靠描述+混淆矩阵,owns 已退役全原生)
 │   └── routing/          #   路由/设计遥测(score_native · gate · bench · 探针;←原 eval 的路由那半)
 ├── scripts/              # 物化(声明→运行态)+ 成本闸
 │   ├── install-team.sh   #   team → hermes-home 单向安装
