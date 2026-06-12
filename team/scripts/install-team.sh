@@ -134,6 +134,8 @@ adds, installs, skillkit, seen = [], [], [], set()
 for entry in plugs:
     mkt, plugin = (entry.split('/', 1) + [None])[:2] if '/' in entry else (entry, None)
     if mkt == 'official':
+        # 官方源理论上"自动可用",但实测部分 CC 版本不自动注册 → 显式 add anthropics/claude-plugins-official
+        if 'official' not in seen: adds.append(('official', 'anthropics/claude-plugins-official')); seen.add('official')
         if plugin: installs.append(f'{plugin}@claude-plugins-official')
         continue
     spec = mkts.get(mkt, {})
