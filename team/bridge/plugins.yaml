@@ -12,13 +12,16 @@
 #  - 蒙文/项目级 skill(encoding-review 等)是自建,不在此目录(见 team-hand-layer §6)。
 #  - Codex 手是另一安装目标(.agents/skills + AGENTS.md),格式不同,另立目录(codex-skills.yaml 待建)。
 
-marketplaces:                          # name → 怎么 add(install-team.sh 写进 extraKnownMarketplaces)
-  superpowers:       {type: github, repo: obra/superpowers-marketplace}   # 工程方法论
-  wshobson:          {type: github, repo: wshobson/agents}                # 工程域插件(多 harness)
-  knowledge-work:    {type: github, repo: anthropics/knowledge-work-plugins}  # 官方业务域插件
-  anthropics-skills: {type: github, repo: anthropics/skills}              # 官方文档/产物技能
-  seo-geo:           {type: github, repo: aaron-he-zhu/seo-geo-claude-skills}
-  aso:               {type: github, repo: eronred/aso-skills}
-  semgrep:           {type: github, repo: semgrep/mcp-marketplace}        # 真 SAST/SCA/secret
+marketplaces:                          # OC别名 → repo + ★name(claude plugin add 后的实际注册名,install 用它,不是别名)
+  # ⚠️ name = `claude plugin marketplace list` 里的实际名(来自各 repo 的 .claude-plugin/marketplace.json),
+  #    和 OC 别名常常不同(如 wshobson/agents 注册成 claude-code-workflows)。install 必须用 name,否则报
+  #    "Plugin X not found in marketplace <别名>"。2026-06-12 据实测列表校正。
+  superpowers:       {type: github, repo: obra/superpowers-marketplace,        name: superpowers-marketplace}  # 工程方法论
+  wshobson:          {type: github, repo: wshobson/agents,                     name: claude-code-workflows}    # 工程域插件(多 harness)
+  knowledge-work:    {type: github, repo: anthropics/knowledge-work-plugins,   name: knowledge-work-plugins}   # 官方业务域插件
+  anthropics-skills: {type: github, repo: anthropics/skills,                   name: anthropic-agent-skills}   # 官方文档/产物技能
+  seo-geo:           {type: github, repo: aaron-he-zhu/seo-geo-claude-skills,  name: aaron-seo-geo}
+  aso:               {type: github, repo: eronred/aso-skills,                  name: aso}                      # ⚠️ name 待实测核(seo 角色 optional,未默认建)
+  semgrep:           {type: github, repo: semgrep/mcp-marketplace,             name: semgrep-marketplace}      # 真 SAST/SCA/secret
   marketingskills:   {type: skillkit, repo: coreyhaines31/marketingskills}  # npx skillkit install(非 marketplace)
   # official(claude-plugins-official)= 自动可用,不在此声明

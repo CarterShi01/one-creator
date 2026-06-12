@@ -141,8 +141,9 @@ for entry in plugs:
         continue
     spec = mkts.get(mkt, {})
     if spec.get('type') == 'github':
+        market = spec.get('name', mkt)   # ★实际注册名(claude plugin add 后的名),不是 OC 别名;否则 install 找不到
         if mkt not in seen: adds.append((mkt, spec['repo'])); seen.add(mkt)
-        if plugin: installs.append(f'{plugin}@{mkt}')
+        if plugin: installs.append(f'{plugin}@{market}')
     elif spec.get('type') == 'skillkit':
         skillkit.append(spec['repo'])
 for mkt, repo in adds: print(f'MARKETPLACE {repo}')
