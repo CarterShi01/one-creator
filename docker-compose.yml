@@ -334,6 +334,45 @@ services:
     networks:
       - hermes-net
 
+  # ── brain-mcp-orchestrator:founder 座舱面(ADR 0017 交互面落手)────────────────────
+  # 与上面 brain-mcp 同代码同镜像,只换 persona+端口:这是**创始人自己的 CC**(主座舱)连的胖面。
+  # 多出 plan_commit(审过的计划落卡)/ 整板 kanban_list / kanban_cancel / roster_query / digest 等
+  # 编排面工具(persona.py 的 ORCHESTRATOR_ONLY 据 OC_MCP_PERSONA=orchestrator 放行)。打工手/远程手
+  # 仍连 :8930 thin 面(失明、不能 commit)——ADR 0011 失明的真意不破:扩面只在创始人这一台。
+  # 注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8932/mcp(founder CC,一次)。
+  brain-mcp-orchestrator:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-brain-mcp-orchestrator
+    entrypoint: ["/opt/hermes/.venv/bin/python"]   # 同 brain-mcp:绕过 s6,只跑这一个进程
+    command: ["/one-creator/brain-mcp/server.py"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OC_HERMES_SRC=/opt/hermes
+      - HERMES_HOME=/home/hermes/.hermes
+      - HERMES_KANBAN_HOME=/home/hermes/.hermes   # 同一块 board(与 thin 面/webui/dispatcher 共享)
+      - OC_MCP_TRANSPORT=http
+      - OC_MCP_HOST=0.0.0.0
+      - OC_MCP_PORT=8932                           # ★ 座舱面端口(thin=8930,playwright=8931)
+      - OC_MCP_PERSONA=orchestrator                # ★ 解锁 plan_commit + 整板/cancel/roster/digest
+      - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
+      - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
+      - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
+    volumes:
+      - ./brain-mcp:/one-creator/brain-mcp:ro
+      - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
+      - ./team:/one-creator/team:ro
+      - ./notebook:/notebook:ro
+      - hermes-agent-src:/opt/hermes
+    ports:
+      # ★ 只发布在 Ubuntu Tailscale IP(零公网面);未设 OC_TS_IP → 退回 127.0.0.1(不外露)。
+      - "${OC_TS_IP:-127.0.0.1}:8932:8932"
+    depends_on:
+      - cli-proxy-api
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ── 可视化看板 / crew 工作流编排 (Hermes Studio) ──────────────────────────────
   # 可选,与 webui/notebook 并存。profiles:[studio] → 默认 `up -d` 不起它;
   # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
