@@ -49,9 +49,9 @@ pure-chat 走的是 **计量 API key + OpenAI 兼容 router(cli-proxy-api:8317)*
 - 同一会话混用两种模式时,pure-chat 会把之前 agent 轮也当历史发出(可接受)。
 - B 方案(纯聊天走 Max 订阅经 `claude -p` 官方二进制)未做,留待以后。
 
-## webui 降为仪表盘(ADR 0017,P3,分期)
-ADR 0017 把主交互翻到手(CC)上,**webui 降为仪表盘 + 审批屏**:默认视图应从 chat 切到
+## webui 降为仪表盘(ADR 0020,P3,分期)
+ADR 0020 把主交互翻到手(CC)上,**webui 降为仪表盘 + 审批屏**:默认视图应从 chat 切到
 **看板 + DAG 依赖图 + block/审批队列**(看 plan_commit 落的卡、审升级门),roster/skill/memory 面板辅助;
 chat 保留但降级,pure-chat(本页)即其兜底。**此项分期**:默认视图调整 + DAG 视图随上游 kanban
 dep-graph PR(记忆 `kanban-dep-graph-pr-pending`)落地;webui fork 改动走 `oc-deploy` 分支(记忆
-`webui-fork-branch-topology`)。代码未落本支,先以文档 + ADR 0017 记录方向。
+`webui-fork-branch-topology`)。代码未落本支,先以文档 + ADR 0020 记录方向。

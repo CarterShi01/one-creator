@@ -8,6 +8,15 @@
 >
 > 可信度:✅ 一手源 + 对抗验证 · 🟡 一手源支撑的强推断 · ⚠️ 设计/厂商定位,非独立验证。
 
+> ---
+> **⚙️ 落地状态(ADR 0016 终态,2026-06)——本蓝图经【原生 CC permission + Hermes approvals】落地,不建自研引擎:**
+> - **机制 = CC 原生 permission**(`install-team.sh` projector 按策略写进各手 `settings.json`),不自研 governance_check(已退役)。原 `greenlightRequiredFor` 概念 = CC 的 `deny` 列表。
+> - **⚠️ 当前策略 = 全放宽 `defaultMode: bypassPermissions`(创始人 2026-06 决定,零摩擦)**:此策略下 **7 门的 CC 硬强制 OFF**,安全改靠 ① **结构性**(手的容器无 push主干/花钱/prod 凭证 → 不可逆操作够不到)② **SOUL 7 门软指令**(`gen-profiles.py`)③ 撞门 `kanban_block` + `report(kind='gate')`。收紧回去 = 把 projector 的 `PERM` 改成 `{defaultMode:acceptEdits, deny:[…7门…]}` 重跑。
+> - **分层 HITL(L0–L4)** = CC `permissions.defaultMode`(全放宽态下统一 bypass;若收紧则 `autonomous`→`acceptEdits`、`hitl-assistant`→`default`)。**"棘轮"= 改策略 + 重跑 projector**。
+> - **大脑侧** = Hermes 原生 `approvals.mode`(HARDLINE/DANGEROUS pattern + smart 评估 + approve_permanent 棘轮)。OC 里执行已外包给手,此 knob 基本 moot(保持 manual)。
+> - **残渣**:花钱 / 对外发送 / 法务-民族语言 = 语义门,命令 pattern 抓不全 → 留 SOUL 指令 + `report(kind='gate')` + `kanban_block` 兜(原生 smart 也只能 escalate)。
+> - 下文 §6 的 `greenlightRequiredFor` / `mode: smart` 等是**当时的设计语汇**,实际落点见上;心智模型仍有效。
+
 ---
 
 ## 0. 一条主线(先钉死)

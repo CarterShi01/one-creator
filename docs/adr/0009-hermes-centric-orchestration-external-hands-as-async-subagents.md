@@ -12,7 +12,7 @@ agent: architect
 model: claude-opus-4-8
 session: "2026-06-11 动态系统深挖(内外环→Hermes 原生机制→定位转向)"
 trigger: "把 CC 当中心后出现'执行态 vs chat 两处写看板'的一致性焦虑;追问 Hermes 原生 chat↔kanban↔执行机制后,发现逃离 Hermes 的真因只是 ③ 自动 spawn,而非其推理/编排"
-supersedes: null
+supersedes: "0006"
 superseded_by: null
 depends_on: ["0002", "0005", "0008"]
 related_to: ["0006", "0007", "0010"]

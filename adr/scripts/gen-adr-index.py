@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Generate docs/adr/README.md index from ADR frontmatter (decision log view).
+"""Generate docs/adr/README.md index AND inject status banners into superseded/deprecated ADRs.
 
 Usage:  gen-adr-index.py [ADR_DIR]   (default: docs/adr)
-Builds a chronological/numbered table: id · title · status · date · deciders · supersede链.
+Two outputs (both committed; CI diffs the whole ADR dir to catch drift):
+  1) README.md decision-log table: id · title · status · date · deciders · supersede链.
+  2) A top-of-body banner injected into every superseded/deprecated ADR, so a reader (human
+     or agent) who reads the BODY — not just frontmatter — is stopped from using a dead ADR
+     as a live principle. Idempotent: the banner lives between auto-markers and is re-derived
+     each run; non-dead ADRs have any stale banner stripped.
 Deps: PyYAML.
 """
 import os, re, sys, glob
@@ -15,6 +20,46 @@ except ImportError:
 FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 STATUS_EMOJI = {"proposed": "🟡", "accepted": "✅", "rejected": "🚫",
                 "superseded": "↩️", "deprecated": "⚠️"}
+BANNER_START = "<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->"
+BANNER_END = "<!-- ADR-STATUS-BANNER:END -->"
+BANNER_RE = re.compile(re.escape(BANNER_START) + r".*?" + re.escape(BANNER_END) + r"\n*", re.DOTALL)
+
+
+def _z(x):
+    s = str(x); return s.zfill(4) if s.isdigit() else s
+
+
+def _banner_text(fm, base_by_id):
+    """Banner markdown for a dead ADR, or None if the ADR is live."""
+    st = fm.get("status", "")
+    if st == "superseded":
+        sb = _z(fm.get("superseded_by") or "")
+        link = f"[{sb}]({base_by_id[sb]})" if base_by_id.get(sb) else sb
+        body = (f"> ↩️ **本 ADR 已被 {link} 取代** —— 历史记录,**勿作 live 原则**;"
+                f"现行真相见 {sb}(幸存的原则由取代它的 ADR 重新陈述)。")
+    elif st == "deprecated":
+        body = "> ⚠️ **本 ADR 已废弃(deprecated)** —— 历史记录,**勿作 live 原则**。"
+    else:
+        return None
+    return f"{BANNER_START}\n{body}\n{BANNER_END}\n"
+
+
+def inject_banner(path, fm, base_by_id):
+    """Strip any existing auto-banner; (re)insert one iff the ADR is dead. Returns True if changed."""
+    text = open(path, encoding="utf-8").read()
+    stripped = BANNER_RE.sub("", text)
+    banner = _banner_text(fm, base_by_id)
+    if banner:
+        m = FM_RE.match(stripped)
+        pos = m.end() if m else 0
+        new = stripped[:pos] + "\n" + banner + stripped[pos:]
+    else:
+        new = stripped
+    if new != text:
+        open(path, "w", encoding="utf-8").write(new)
+        return True
+    return False
+
 
 def main():
     adr_dir = sys.argv[1] if len(sys.argv) > 1 else "docs/adr"
@@ -27,14 +72,22 @@ def main():
         if not m:
             continue
         fm = yaml.safe_load(m.group(1)) or {}
-        rows.append((str(fm.get("id", "")), fm, os.path.basename(f)))
+        rows.append((str(fm.get("id", "")), fm, os.path.basename(f), f))
     rows.sort(key=lambda r: r[0])
+    base_by_id = {_z(fid): base for fid, fm, base, f in rows}
 
+    # 1) 注入/刷新死亡 ADR 的正文横幅(读者最先看见的拦截)
+    banned = 0
+    for fid, fm, base, f in rows:
+        if inject_banner(f, fm, base_by_id):
+            banned += 1
+
+    # 2) 写决策日志索引
     out = ["# 决策记录(ADR)索引", "",
            "> ★自动生成★(`adr/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。", "",
            "| # | 决策 | 状态 | 日期 | Deciders | 演化 |",
            "|---|---|---|---|---|---|"]
-    for fid, fm, base in rows:
+    for fid, fm, base, f in rows:
         st = fm.get("status", "")
         evo = ""
         if fm.get("superseded_by"): evo = f"→ {fm['superseded_by']}"
@@ -45,7 +98,8 @@ def main():
     out.append("")
     target = os.path.join(adr_dir, "README.md")
     open(target, "w", encoding="utf-8").write("\n".join(out))
-    print(f"✓ 写出 {target}({len(rows)} 份 ADR)")
+    print(f"✓ 写出 {target}({len(rows)} 份 ADR;刷新 {banned} 条状态横幅)")
+
 
 if __name__ == "__main__":
     main()

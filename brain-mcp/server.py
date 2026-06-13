@@ -32,8 +32,8 @@ import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
 import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
 import persona as PERSONA  # noqa: E402  (ADR 0011: hand 面失明 — orchestrator-only tools gated)
-import think_tools as T  # noqa: E402  (ADR 0017: ①推理草拆,写 NOTHING — plan_request 的预览引擎)
-import plan_tools as PLAN  # noqa: E402  (ADR 0017: 审过的计划→原生结构落卡,带 dispatcher+HITL 安全外壳)
+import think_tools as T  # noqa: E402  (ADR 0020: ①推理草拆,写 NOTHING — plan_request 的预览引擎)
+import plan_tools as PLAN  # noqa: E402  (ADR 0020: 审过的计划→原生结构落卡,带 dispatcher+HITL 安全外壳)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
 
@@ -90,12 +90,25 @@ def kanban_boards() -> dict:
 @mcp.tool()
 async def kanban_get(task_id: str, project: str | None = None,
                      board: str | None = None, ctx: Context | None = None) -> dict:
-    """Read a card's full detail (body, assignee, status, parent results, comments)
-    in THIS project. Read before acting. Project auto-detected, or pass project."""
+    """Read a card's FULL native worker context (``context`` field = title/body/prior-attempts/
+    parent-handoff/role-history/comments — identical to what a native LLM worker gets) plus
+    structured fields + attachment list. Read before acting. Project auto-detected, or pass project."""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
     return K.get(task_id, board=sc["board"])
+
+
+@mcp.tool()
+async def kanban_attachment_get(task_id: str, filename: str, project: str | None = None,
+                                board: str | None = None, ctx: Context | None = None) -> dict:
+    """Fetch one attachment's CONTENT for a card (text→utf-8, binary→base64). Use this when
+    ``kanban_get``'s attachment list shows a file you need: a REMOTE hand can't read the
+    brain-host stored_path, so brain-mcp reads the blob and streams it over MCP. 2 MB cap."""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return K.attachment_get(task_id, filename, board=sc["board"])
 
 
 @mcp.tool()
@@ -202,8 +215,9 @@ async def kanban_block(task_id: str, reason: str, project: str | None = None,
     return K.block(task_id, reason, board=sc["board"])
 
 
-# ── team tools — OC's org/governance layer (team/), Zone 0 (ADR 0005) ──
-# CC consumes these before acting: 派给谁(roster)/ 该不该停(7 硬门). CC doesn't own team.
+# ── team tools — OC's org layer (team/), Zone 0 (ADR 0005) ──
+# CC consumes these before acting: 派给谁(roster). CC doesn't own team.
+# 治理(7 硬门)不在这里:ADR 0016 降为 SOUL 指令 + 原生 CC permission(projector 生成;当前策略=全 bypass)+ approvals.mode。
 
 @mcp.tool()
 def roster_query(role: str | None = None, capability: str | None = None,
@@ -217,26 +231,17 @@ def roster_query(role: str | None = None, capability: str | None = None,
 
 
 @mcp.tool()
-def governance_check(action: str) -> dict:
-    """Does ACTION trip one of the 7 permanent HITL hard gates (merge/push, delete data,
-    spend, external-send, credential change, legal/ethnic-language, modify running stack)?
-    Rule-based safety net (complements your judgment, not replaces it). If blocked=true,
-    you MUST kanban_block the card and ask the founder — never auto-execute (ADR 0002)."""
-    return TEAM.governance_check(action)
-
-
-@mcp.tool()
 def team_manifest() -> dict:
     """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (=座位:角色 hand 落于此,
-    人驱动经 bridge 执行), tool-hands (invoke:tool, MCP/CLI), governance. 下游工具一插就调它,看 OC 的
-    super-team 能做什么、怎么获取。派生自 team/{roster,engines,toolhands}.yaml。
+    人驱动经 bridge 执行), tool (invoke:tool, MCP/CLI). 下游工具一插就调它,看 OC 的
+    super-team 能做什么、怎么获取。派生自 team/{roster,engines,tools}.yaml。
     注(ADR 0014):"executor=同级 peer 经 MCP-pull / 外部 A2A agent"框架已随 ADR 0009 转向作废。"""
     if not PERSONA.is_orchestrator():
         return PERSONA.denied("team_manifest")
     return TEAM.team_manifest()
 
 
-# ── ADR 0017 · 交互面落手:手发起规划的意图通道 + 大脑决策信息咨询面 ──────────────────
+# ── ADR 0020 · 交互面落手:手发起规划的意图通道 + 大脑决策信息咨询面 ──────────────────
 # 手(CC,在 ② 强模型里跟创始人对话)是主座舱:发起目标 → 出 DAG 草案(写 NOTHING)→ 创始人在
 # CC 里审(审批在手里)→ plan_commit 由大脑作为 board 控制结构的单写者落卡(ADR 0008/0009 不破)。
 # consult = 大脑只提供决策信息(派给谁/撞不撞门/有无缺口),手不开 webui 也能问。
@@ -285,7 +290,7 @@ async def plan_commit(subtasks: list[dict], goal: str | None = None,
 
 @mcp.tool()
 def consult(question: str) -> dict:
-    """问大脑要决策信息(ADR 0017,只读不落卡):给一句意图,返回候选角色(派给谁)、是否撞 7 硬门、
+    """问大脑要决策信息(ADR 0020,只读不落卡):给一句意图,返回候选角色(派给谁)、是否撞 7 硬门、
     及能力缺口提示。不开 webui 也能在 CC 里问"谁该干 / 撞不撞门 / 有没有这个能力"。真要把活落成卡走
     plan_request→(审)→plan_commit。"""
     return TEAM.consult(question)

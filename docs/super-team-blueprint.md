@@ -8,7 +8,7 @@
 
 ## 0. 怎么用这份文档
 
-- **真相源仍是 `team/roster.yaml`(assignment)+ `team/catalog/{engines,toolhands,plugins}.yaml`(catalog)。** 本文是"该往里填什么"的设计依据,不是第二套真相源。
+- **真相源仍是 `team/roster.yaml`(assignment)+ `team/tools.yaml` + `team/bridge/{engines,plugins}.yaml`(ADR 0016:catalog 已解散)。** 本文是"该往里填什么"的设计依据,不是第二套真相源。
 - 每个角色给 ①②③ 三档组合,**默认采用 ①**;②③ 是降级/场景化备选。
 - "需新增目录条目" = 该 marketplace/MCP 当前不在 catalog,落地时要先加 catalog 再在 roster 引用。
 - **plugin slug 以装时 `/plugin` 列表为准**(本文为调研推断,可能需校正);per-profile 插件隔离有未修 bug `anthropics/claude-code#15071`,依赖前在装的版本验证。
@@ -18,7 +18,7 @@
 
 ## 1. 五条贯穿全局的判断(先读这个)
 
-1. **执行器几乎统一 = `claude-code`**(active)。能力差异全在 `plugins / skills / mcp` 三件,吻合 ADR 0014 profile-unit(技能整包物化到一张椅子)。codex 仅作二供;媒体/数据/审核类能力大量落在 **tool-hand(本地 CLI / 自托管 MCP)**,而非 CC 插件。
+1. **执行器几乎统一 = `claude-code`**(active)。能力差异全在 `plugins / skills / mcp` 三件,吻合 ADR 0014 profile-unit(技能整包物化到一张椅子)。codex 仅作二供;媒体/数据/审核类能力大量落在 **tool(本地 CLI / 自托管 MCP)**,而非 CC 插件。
 
 2. **三个"通用底座"应进 `defaults` 共享**:
    - **Serena MCP**(`oraios/serena`,MIT,LSP 符号级语义检索,30+ 语言)= 所有工程手的头号默认 MCP,token 效率碾压全文 grep。
@@ -91,10 +91,10 @@
 | 座 | tier | ① 组合 |
 |---|---|---|
 | security-lead(升级 security) | core | CC + plugins:[official/security-guidance, semgrep/semgrep] + mcp:[semgrep, zap] |
-| sast-scanner | core(tool-hand) | Semgrep OSS(补 CodeQL/Bandit) |
-| sca-scanner | core(tool-hand) | Trivy(补 OSV-Scanner/Grype) |
-| secret-scanner | core(tool-hand) | Gitleaks(pre-commit)+ TruffleHog(CI 验证) |
-| dast-pentester | optional(tool-hand) | OWASP ZAP MCP + Nuclei(仅授权 staging,HITL) |
+| sast-scanner | core(tool) | Semgrep OSS(补 CodeQL/Bandit) |
+| sca-scanner | core(tool) | Trivy(补 OSV-Scanner/Grype) |
+| secret-scanner | core(tool) | Gitleaks(pre-commit)+ TruffleHog(CI 验证) |
+| dast-pentester | optional(tool) | OWASP ZAP MCP + Nuclei(仅授权 staging,HITL) |
 | privacy-compliance | optional | CC + (CLI)Privado(补 Presidio) |
 
 ### DevOps / 基础设施(engineering;拆原 devops 单座)
@@ -217,7 +217,7 @@
 
 ## 3. Catalog 增量(聚合去重)
 
-### 3.1 新增 marketplaces(`team/catalog/plugins.yaml`)
+### 3.1 新增 marketplaces(`team/bridge/plugins.yaml`)
 ```yaml
   neonwatty-qa:      {type: github,   repo: neonwatty/qa-skills}            # MIT,6-agent Playwright QA 套件
   ccpm:              {type: github,   repo: automazeio/ccpm}                # spec-driven PRD→epic→task
@@ -234,7 +234,7 @@
 ```
 说明:`type: skills`(openclaudia / aso / seo-geo / marketingskills 等走 `npx skills add` 或 `npx skillkit install`)非 marketplace,`install-team.sh` 需对 `type: skills` 加安装提示分支(同现有 skillkit 逻辑)。`official/*` 自动可用无需声明。
 
-### 3.2 新增 tool-hand / MCP(`team/catalog/toolhands.yaml`,~45 个,全免费/自托管)
+### 3.2 新增 tool / MCP(`team/tools.yaml`,~45 个,全免费/自托管)
 - **工程通用**:`serena`(★全工程默认)、`context7`(低频)、`chrome-devtools`、`github-mcp`、`mcp-inspector`
 - **测试/安全**:`k6`、`a11y`、`semgrep-mcp`、`zap`;(CLI,targets:[cc,codex])`trivy` `gitleaks` `trufflehog` `osv-scanner` `privado`
 - **DevOps**:`terraform` `docker` `kubernetes` `grafana` `opencost`;(CLI)`opentofu` `kubectl` `helm` `infracost`
@@ -296,5 +296,5 @@
 
 - 调研日期:2026-06-11
 - 方法:20 方向 × 1 subagent web 深调研,对齐 ADR 0014/0015 team 组织模型
-- 真相源:`team/roster.yaml` + `team/catalog/{engines,toolhands,plugins}.yaml`
+- 真相源:`team/roster.yaml` + `team/tools.yaml` + `team/bridge/{engines,plugins}.yaml`
 - 关联:ADR 0014(team 抽象简化)、ADR 0009/0010(Hermes-centric)、`card-must-carry-role-for-subagent-routing`(MEMORY)、`hitl-governance-blueprint`(docs/hitl-governance.md)

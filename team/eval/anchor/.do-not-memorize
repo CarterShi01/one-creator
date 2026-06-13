@@ -1,2 +1,0 @@
-This file marks anchor/ as an isolation zone. anchor probe text must never
-appear in hermes-home/memories/MEMORY.md or runlogs. Enforced by leak-check.sh.

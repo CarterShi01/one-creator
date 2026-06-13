@@ -1,7 +1,7 @@
 ---
 id: "0014"
 title: "team 抽象简化:卸自治工厂遗骸 + 目录/分配分离(对齐一个脑·人驱动手·按 profile 打包)"
-status: accepted
+status: superseded
 date: 2026-06-11
 deciders: [founder, architect]
 consulted: [dev]
@@ -13,11 +13,15 @@ model: claude-opus-4-8
 session: "2026-06-11 team 抽象简化会话(过度设计审查 + profile-unit 原则)"
 trigger: "学完 Hermes 原生机制 + 拍板'按 profile 打包'后,审查 team 抽象有无过度设计/可简化"
 supersedes: null
-superseded_by: null
+superseded_by: "0016"
 depends_on: ["0007", "0009", "0012", "0013"]
 related_to: ["0002", "0011"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ↩️ **本 ADR 已被 [0016](0016-radical-realignment-to-native-hermes.md) 取代** —— 历史记录,**勿作 live 原则**;现行真相见 0016(幸存的原则由取代它的 ADR 重新陈述)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0014. team 抽象简化:卸自治工厂遗骸 + 目录/分配分离
 

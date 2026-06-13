@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # team/scripts/project.sh — ADR 0007 projector(③物化层)
 #
-# 从 team/toolhands.yaml(① 声明真相源)派生某执行器的 tool-hand 注册命令。
+# 从 team/tools.yaml(① 声明真相源)派生某执行器的 tool 注册命令。
 # 一次声明、处处派生:CC / Codex / 大脑各取自己 targets 命中的端点,物理表征永不手写。
 #
 # 用法:  team/scripts/project.sh <cc|codex|brain>
 #   生成(generate)模式:打印该执行器应跑的注册命令。复制去跑,或将来加 --apply 真执行。
-# 真相源 = team/toolhands.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
+# 真相源 = team/tools.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
 set -euo pipefail
 TEAM_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 EXEC="${1:?用法: project.sh <cc|codex|brain> [--apply]}"
 MODE="${2:-generate}"
 
 # ── cc --apply:物化 CC work-mode 进 ~/.claude(ADR 0013 §八)──────────────────────
-# 生成 agents/<role>.md(tools 从 owns/does_not 经 tool-policy 最小授权)+ 装 /work + hooks
+# 生成 agents/<role>.md(tools 从 tool-policy 最小授权;边界写进 description)+ 装 /work + hooks
 # + 合并 settings + 打印 brain-mcp 手面注册。目标目录可用 OC_CC_HOME 覆盖(默认 ~/.claude;测试用临时目录)。
 if [ "$EXEC" = "cc" ] && [ "$MODE" = "--apply" ]; then
 python3 - "$TEAM_DIR" <<'PY'
@@ -22,7 +22,7 @@ import yaml
 
 team = sys.argv[1]
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
-HARNESS = os.path.join(team, "harness", "cc")
+HARNESS = os.path.join(team, "bridge", "cc")
 
 roster = yaml.safe_load(open(os.path.join(team, "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
@@ -52,7 +52,7 @@ for r in roles:
     tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
     skills = r.get("skills", []) or []
     mcp = r.get("mcp", []) or []
-    fm = ["---", f"name: {name}", f"description: {(r.get('does','') or '')[:200]}",
+    fm = ["---", f"name: {name}", f"description: {(r.get('description','') or '')[:200]}",
           f"tools: {', '.join(tools)}"]
     if skills:
         fm.append(f"skills: {', '.join(skills)}")
@@ -61,9 +61,7 @@ for r in roles:
     # 不写 model:继承 driver 会话模型(flat Max ②);绝不写 tc-code(那是 Hermes ①)。
     fm.append("---")
     body = (PREAMBLE.format(role=name) + "\n\n"
-            f"职责(does):{r.get('does','') or ''}\n"
-            f"你拥有的交付物(owns):{', '.join(r.get('owns', []) or []) or '—'}\n"
-            f"你绝不做(does_not):{', '.join(r.get('does_not', []) or []) or '—'}\n")
+            f"职责与边界:{r.get('description','') or ''}\n")   # 全原生:description 含 【交付物】/【不做】
     with open(os.path.join(HOME, "agents", f"{name}.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(fm) + "\n\n" + body)
     made.append((name, cls, tools))
@@ -122,7 +120,7 @@ PY
 exit 0
 fi
 
-python3 - "$TEAM_DIR/catalog/toolhands.yaml" "$EXEC" <<'PY'
+python3 - "$TEAM_DIR/tools.yaml" "$EXEC" <<'PY'
 import os
 import re
 import sys
@@ -132,7 +130,7 @@ path, ex = sys.argv[1], sys.argv[2]
 if ex not in ("cc", "codex", "brain"):
     sys.exit(f"executor 必须是 cc|codex|brain,收到 {ex!r}")
 d = yaml.safe_load(open(path, encoding="utf-8")) or {}
-toolhands = d.get("toolhands") or {}
+tools = d.get("tools") or {}
 
 
 def wants(targets):
@@ -146,9 +144,9 @@ def sub(s):  # ${VAR} → env,未设留原样供填
     return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), m.group(0)), s or "")
 
 
-print(f"# ADR 0007 projector → executor='{ex}'  (源:team/toolhands.yaml)")
+print(f"# ADR 0007 projector → executor='{ex}'  (源:team/tools.yaml)")
 n = 0
-for name, h in toolhands.items():
+for name, h in tools.items():
     if not wants(h.get("targets")):
         continue
     n += 1
@@ -163,5 +161,5 @@ for name, h in toolhands.items():
     else:  # brain
         print(f"# hermes-home/config.yaml mcp_servers.{name}: {{transport: {tr}, url: {ep}}}")
 if n == 0:
-    print("# (无 targets 命中此执行器的 toolhand)")
+    print("# (无 targets 命中此执行器的 tool)")
 PY

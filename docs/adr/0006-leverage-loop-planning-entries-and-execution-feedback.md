@@ -19,6 +19,10 @@ related_to: ["0005"]
 kanban: ""
 ---
 
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ↩️ **本 ADR 已被 [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) 取代** —— 历史记录,**勿作 live 原则**;现行真相见 0009(幸存的原则由取代它的 ADR 重新陈述)。
+<!-- ADR-STATUS-BANNER:END -->
+
 # 0006. 杠杆环:plan 双入口 + 主厨边做边写的看板回流
 
 > **Y-statement**:在 #1 杠杆环(目标→①前置拆卡→你②执行)已落地、且确认"人在环"必须**关掉自动 spawn**

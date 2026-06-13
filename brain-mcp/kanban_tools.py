@@ -99,7 +99,15 @@ def boards():
 
 
 def get(task_id, board=None, db_path=None):
-    """Full card: body + assignee + status + parent results (context) + comments."""
+    """Full card = native ``build_worker_context`` (the EXACT 6-item brief a native LLM
+    worker receives) + structured fields.
+
+    ★ The ``context`` field reuses ``kb.build_worker_context`` so the human-driven bridge CC
+    and a native LLM worker read IDENTICAL context — title, body(8KB), prior attempts,
+    structured handoff of every done parent, cross-task role history, comment thread,
+    attachments. No drift between the two execution paths. Structured fields below are kept
+    for programmatic callers and back-compat.
+    """
     with _open(board, db_path) as conn:
         t = kb.get_task(conn, task_id)
         if not t:
@@ -108,10 +116,52 @@ def get(task_id, board=None, db_path=None):
                    for pid, res in kb.parent_results(conn, task_id)]
         comments = [{"author": c.author, "body": c.body}
                     for c in kb.list_comments(conn, task_id)]
+        # attachments: metadata only — ``stored_path`` is brain-host-absolute and useless to a
+        # REMOTE hand; fetch the bytes via ``attachment_get()`` over MCP instead (no dir mount).
+        atts = [{"filename": a.filename, "content_type": a.content_type, "size": a.size}
+                for a in kb.list_attachments(conn, task_id)]
+        try:
+            context = kb.build_worker_context(conn, task_id)   # the full native 6-item brief
+        except Exception as e:  # never break get() on a context-render hiccup
+            context = f"(build_worker_context unavailable: {e})"
         return {"id": t.id, "title": t.title, "body": t.body,
                 "assignee": t.assignee, "status": t.status, "priority": t.priority,
                 "result": getattr(t, "result", None),
-                "parents": parents, "comments": comments}
+                "parents": parents, "comments": comments,
+                "attachments": atts, "context": context}
+
+
+_ATTACH_MAX_BYTES = 2 * 1024 * 1024  # 2 MB cap when streaming an attachment over MCP
+
+
+def attachment_get(task_id, filename, board=None, db_path=None, max_bytes=_ATTACH_MAX_BYTES):
+    """Fetch one attachment's BYTES over MCP — closes the REMOTE-hand attachment gap.
+
+    ``build_worker_context`` surfaces attachments by their brain-host-absolute ``stored_path``,
+    which a hand on ANOTHER machine cannot read. brain-mcp runs ON the brain host where the
+    blob lives, so it reads the file and returns the content here — the remote CC fetches over
+    the same tailnet MCP channel, no attachments-dir mount needed. Text → utf-8 string; binary
+    → base64. Capped at ``max_bytes`` (raise it or mount the dir for bigger blobs).
+    """
+    import base64
+    with _open(board, db_path) as conn:
+        match = next((a for a in kb.list_attachments(conn, task_id) if a.filename == filename), None)
+    if not match:
+        return {"error": f"no attachment {filename!r} on task {task_id}"}
+    path = match.stored_path
+    if not os.path.isfile(path):
+        return {"error": f"attachment blob missing on brain host: {path} "
+                         f"(stored_path unreadable — check kanban attachments dir)"}
+    size = os.path.getsize(path)
+    if size > max_bytes:
+        return {"error": f"attachment {filename!r} is {size} B > cap {max_bytes} B; "
+                         f"raise max_bytes or mount the attachments dir", "size": size}
+    raw = open(path, "rb").read()
+    meta = {"filename": filename, "content_type": match.content_type, "size": size}
+    try:
+        return {**meta, "encoding": "utf-8", "content": raw.decode("utf-8")}
+    except UnicodeDecodeError:
+        return {**meta, "encoding": "base64", "content": base64.b64encode(raw).decode("ascii")}
 
 
 def claim(task_id, board=None, claimer="claude-code", db_path=None):

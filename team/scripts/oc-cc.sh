@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# oc-cc.sh — ADR 0017 日常入口:进项目目录开 CC,把它接到大脑(brain-mcp)。
+# oc-cc.sh — ADR 0020 日常入口:进项目目录开 CC,把它接到大脑(brain-mcp)。
 # 交互以手为核心:你平时在 CC(主座舱)里干活/审批,大脑 webui 只看 DAG + 审升级门。
 #
 #   oc-cc.sh founder        注册 founder 座舱面(orchestrator,:8932)—— 能 plan_request/plan_commit/
@@ -35,4 +35,4 @@ echo "  persona: ${PERSONA}"
 # scope=user:跨项目共用一次注册;之后进任意项目目录开 CC 即按 roots 自动 scope 到该 board。
 claude mcp add --scope user brain-mcp --transport http "${URL}"
 echo "✅ 已接线。现在:cd <你的项目目录> && claude —— 进去先 my_work / 或 plan_request 发起目标。"
-echo "   大脑 webui 只用于看 DAG + 审升级门(ADR 0017:交互以手为核心,决策以脑为核心)。"
+echo "   大脑 webui 只用于看 DAG + 审升级门(ADR 0020:交互以手为核心,决策以脑为核心)。"

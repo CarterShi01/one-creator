@@ -1,0 +1,68 @@
+# team-ops/STEWARDSHIP.md — 团队治理 playbook(你照着走的纪律)
+
+> **这是操作平面的正脸:每次碰团队(加/改/合角色、定期体检)照着走的流程。**
+> 它**不重抄方法论**——每一步要么【复用 harness】的判断、要么用 [`binding.md`](binding.md) 翻成 Hermes、
+> 要么调【原生】`checkup.py`。harness 一改进,标着【复用】的步骤自动变好(submodule bump,零成本)。
+>
+> 三层:底座 = `team/reference/harness`(复用) · 字典 = `binding.md` · 传感器 = `checkup.py`/`routing/`。
+
+---
+
+## 纪律 1 · 加角色
+
+| # | 步骤 | 来源层 |
+|---|---|---|
+| 1 | **查重叠**:跑 `python3 team/team-ops/checkup.py` 看现稳定混淆;读相近角色 description | 【原生 checkup】+【复用 harness Phase 3-0 去重逻辑】 |
+| 2 | **过 4 轴**:专业性/并行性/上下文/复用性——真该独立,还是并进现有角色? | 【复用】`reference/harness/.../agent-design-patterns.md` 4 轴表(原样) |
+| 3 | **写区分度够的 description**:一句话谁做什么 + 边界(`【交付物】/【不做】`),别和邻居含糊 | 【复用】`skill-writing-guide.md`(pushy/具体)·【绑定】对象=roster.description |
+| 4 | **选协作模式**:它进哪个拓扑(Pipeline/Producer-Reviewer/…)?定 `spawn` + 在描述里写交接 | 【绑定】[`patterns.md`](patterns.md) |
+| 5 | **落 roster + regen**:roster.yaml 加一行 → `python3 team/scripts/gen-profiles.py` | 【原生】 |
+| 6 | **验证无新重叠**:`checkup.py --repeat 3`,确认没引入新的稳定混淆 | 【原生 checkup】 |
+| 7 | **记一句为什么**:append 到本文件末「变更记录」 | 【复用 harness Phase 7 change-log】 |
+
+## 纪律 2 · 改角色(含 sharpen 描述)
+
+| # | 步骤 | 来源层 |
+|---|---|---|
+| 1 | 改 roster.yaml 的 `description`(或 spawn/skills) | 【原生】 |
+| 2 | `gen-profiles.py` regen | 【原生】 |
+| 3 | **改完必测**:`checkup.py --repeat 3` 比对改前 acc 均值——**别靠感觉**(措辞效应常在噪声内) | 【原生 checkup】·【绑定】with/without 对照 |
+| 4 | 若没过噪声(改前改后均值在 ±std 内)→ **这条措辞改无效,回退或转纪律 3 合并** | 【改造:本会话教训】 |
+| 5 | 记一句为什么 | 【复用 Phase 7】 |
+
+## 纪律 3 · 合并 / 重切角色 ★(高 ROI,真还债)
+
+> 当 `checkup.py` 报**稳定混淆**(全 N 轮都互混)或**磁铁角色**:这是结构债,**措辞救不了**。
+
+| # | 步骤 | 来源层 |
+|---|---|---|
+| 1 | `checkup.py --repeat 5` 锁定稳定混淆对 / 磁铁(过噪声的真信号) | 【原生 checkup】 |
+| 2 | 对每个稳定对,过 **4 轴**重判:它俩**本就该是一个角色**吗?(差别只剩一个域 = 倾向合并) | 【复用 harness 4 轴】 |
+| 3 | 合并:删一个角色、把交付物并进保留者的 description;或重切:把边界在描述里写死 | 【原生 roster】·【复用 harness 去重表的"完全包含→复用/部分→一般化"】 |
+| 4 | regen + `checkup.py --repeat 5`:确认该稳定混淆**消失**(降的是结构混淆,非噪声) | 【原生】 |
+| 5 | 大改(删/并角色)→ 记进项目 ADR(`docs/adr`)不只本文件,因为它改团队编制 | 【复用 Phase 7】 |
+
+## 纪律 4 · 定期体检(Phase 0,建议每次大改后 / 月度)
+
+```
+python3 team/team-ops/checkup.py --repeat 5
+```
+读报告三段:① 审计(空/薄描述)② 路由健康(acc±std)③ **稳定混淆 + 磁铁**。
+→ 空描述 = 纪律 2 补写;稳定混淆/磁铁 = 纪律 3 合并;能力缺口(没人接某类活)= 纪律 1 加角色。
+
+## 反馈路由表(症状 → 改哪;详见 [`binding.md`](binding.md))
+
+| 症状 | 动作 |
+|---|---|
+| 稳定互混 / 磁铁 | **纪律 3 合并**(先);sharpen 次选 |
+| 空/薄描述 | 纪律 2 补写 |
+| 能力缺口 | 纪律 1 加角色 |
+| 协作断 | 改 spawn / 描述写交接 |
+
+---
+
+## 变更记录(每次动 roster 记一句:日期 · 改了什么 · 为什么)
+
+| 日期 | 改动 | 为什么 |
+|------|------|--------|
+| 2026-06-12 | 建 team-ops 治理体系(binding+checkup+本 playbook) | 借 harness 方法论管原生队,复用底座、自建薄操作面 |

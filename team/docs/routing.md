@@ -1,6 +1,11 @@
 # Routing — 任务信号 → 角色 + 交接 + 护栏(创业团队版)
 
-> cto 拆解时的显式路由表(补 cto SOUL 的"只路由"纪律)。**跨项目默认**;具体项目的 task DAG 见该项目 roadmap(如 monge-ai `docs/roadmap-phase1.md`)。
+> **ADR 0016:实际路由 = 原生 `kanban_decompose`**,它按每个 profile 的 `description`(由 `roster` 的
+> does/owns/does_not 经 `gen-profiles.py` 生成)匹配任务到 assignee —— **本表不是路由器**。
+> 本文件是 cto 拆解时的**人读参考**:① 信号→角色表(与描述一致的速查索引)+ ② **交接链** + ③ **HITL 护栏** +
+> ④ human-only。其中 ②③④ 是**编排/流程知识、原生描述里没有**,才是本表真正的增量价值。
+>
+> 跨项目默认;具体项目的 task DAG 见该项目 roadmap(如 monge-ai `docs/roadmap-phase1.md`)。
 > 全景见 `.gen/TEAM.md`;能力真相源 `roster.yaml` + `roles/<role>.md`。借 squad `routing.md` 思路。
 
 ## 任务信号 → 角色

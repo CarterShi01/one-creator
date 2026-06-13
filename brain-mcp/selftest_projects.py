@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""selftest:projects 注册表 + 项目记忆迁移 + project.py 反查 + projects_sync 建壳(方案 A)。
+
+全程临时根(OC_PROJECTS_ROOT / OC_MEMORY_ROOT / HERMES_WEBUI_STATE_DIR / OC_WORKSPACE_ROOT),
+不碰真 hermes-home。本机独立可跑:python3 brain-mcp/selftest_projects.py
+"""
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+_fails = []
+
+
+def check(desc, cond, got=None):
+    print(("  ✓ " if cond else "  ✗ ") + desc + ("" if cond else f"  | got: {got!r}"))
+    if not cond:
+        _fails.append(desc)
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="oc-projtest-")
+    os.environ["OC_PROJECTS_ROOT"] = os.path.join(tmp, "projects")
+    os.environ["OC_MEMORY_ROOT"] = os.path.join(tmp, "memories")
+    os.environ["HERMES_WEBUI_STATE_DIR"] = os.path.join(tmp, "webui")
+    os.environ["OC_WORKSPACE_ROOT"] = os.path.join(tmp, "workspace")
+    os.makedirs(os.environ["OC_WORKSPACE_ROOT"], exist_ok=True)
+
+    import projects_registry as reg
+    import memory_tools as mem
+    import project as P
+    import projects_sync as sync
+
+    # ── 1. 注册表 write/read/ensure/list/反查 ──────────────────────────────
+    reg.write("monge-ai", {"slug": "monge-ai", "local_workdir": "/workspace/monge-ai",
+                           "remote": False})
+    r = reg.read("monge-ai")
+    check("registry write/read round-trip", r and r["slug"] == "monge-ai", r)
+    check("registry board 默认 = slug", r.get("board") == "monge-ai", r)
+    check("registry remote=false 解析为布尔", r.get("remote") is False, r.get("remote"))
+
+    reg.write("mogo-remote", {"slug": "mogo-remote", "remote": True,
+                              "local_workdir": os.path.join(os.environ["OC_WORKSPACE_ROOT"], "mogo-remote"),
+                              "remote_host": "windows-vps"})
+    rr = reg.read("mogo-remote")
+    check("registry remote=true 解析为布尔", rr.get("remote") is True, rr.get("remote"))
+
+    # ensure 幂等:不覆盖既有 board,补缺失 note
+    reg.ensure("monge-ai", board="SHOULD-NOT-OVERWRITE", note="added")
+    r2 = reg.read("monge-ai")
+    check("ensure 不覆盖既有键(board)", r2.get("board") == "monge-ai", r2.get("board"))
+    check("ensure 补缺失键(note)", r2.get("note") == "added", r2.get("note"))
+
+    slugs = sorted(x["slug"] for x in reg.list_all())
+    check("list_all 列出全部", slugs == ["mogo-remote", "monge-ai"], slugs)
+
+    check("slug_for_workdir 反查命中", reg.slug_for_workdir("/workspace/monge-ai") == "monge-ai",
+          reg.slug_for_workdir("/workspace/monge-ai"))
+    check("slug_for_workdir 未注册 → None", reg.slug_for_workdir("/nope/x") is None,
+          reg.slug_for_workdir("/nope/x"))
+
+    # ── 2. 项目记忆落到 projects/<slug>/memory.md(不在 memories/)──────────
+    mp = mem._project_file("monge-ai")
+    check("项目记忆路径 = projects/<slug>/memory.md", mp.endswith("/projects/monge-ai/memory.md"), mp)
+    check("项目记忆不在 memories/ 下", "/memories/" not in mp, mp)
+    w = mem.write("脑记一条:蒙文 TTS 用 X", scope="project", slug="monge-ai", title="决策")
+    check("项目记忆 write ok", w.get("ok") and os.path.isfile(mp), w)
+    check("write 返回的 file 名干净", w.get("file") == "projects/monge-ai/memory.md", w.get("file"))
+    rd = mem.read(scope="project", slug="monge-ai")
+    check("项目记忆 read 回得到内容", "蒙文 TTS" in rd["project"]["content"], rd["project"])
+    srch = mem.search("蒙文", scope="project", slug="monge-ai")
+    check("项目记忆 search 命中且 source 正确",
+          srch["count"] >= 1 and srch["hits"][0]["source"] == "projects/monge-ai/memory.md", srch)
+    lst = mem.list_()
+    check("list_ 经 registry 列项目(含 remote 标志)",
+          any(p["slug"] == "mogo-remote" and p["remote"] for p in lst["projects"]), lst["projects"])
+
+    # ── 3. project.slug_from_path 注册表反查优先(胜过 basename)────────────
+    # 一个真实临时目录,basename 与注册表 slug 故意不同 → 反查应胜出
+    weird = os.path.join(tmp, "weird-dir-name")
+    os.makedirs(weird, exist_ok=True)
+    reg.write("canonical-proj", {"slug": "canonical-proj", "local_workdir": weird, "remote": False})
+    got = P.slug_from_path(weird)
+    check("slug_from_path 注册表反查胜过 basename", got == "canonical-proj", got)
+    # 未注册目录 → 回退 basename
+    plain = os.path.join(tmp, "plain-proj")
+    os.makedirs(plain, exist_ok=True)
+    check("slug_from_path 未注册 → basename 兜底", P.slug_from_path(plain) == "plain-proj",
+          P.slug_from_path(plain))
+
+    # ── 4. projects_sync:seed + 建壳 + 写全局 workspaces.json ───────────────
+    # 造一个现有 workspaces.json(含 Home 根 + 一个本地项目)供 seed
+    gw = sync._global_workspaces_file()
+    os.makedirs(os.path.dirname(gw), exist_ok=True)
+    local_real = os.path.join(os.environ["OC_WORKSPACE_ROOT"], "idea-evl")
+    os.makedirs(local_real, exist_ok=True)
+    json.dump([{"path": os.environ["OC_WORKSPACE_ROOT"], "name": "Home"},
+               {"path": local_real, "name": "idea-evl"}],
+              open(gw, "w"), ensure_ascii=False)
+    seeded = sync.seed_from_workspaces(dry=False)
+    check("seed 跳过 Home 根、只引导项目", [s[0] for s in seeded] == ["idea-evl"], seeded)
+    check("seed 后注册表有 idea-evl(本地)", (reg.read("idea-evl") or {}).get("remote") is False,
+          reg.read("idea-evl"))
+
+    rep = sync.sync(dry=False)
+    # 远程项目 mogo-remote 应建出壳 + .oc 指针
+    stub = reg.read("mogo-remote")["local_workdir"]
+    check("远程项目建出壳目录", os.path.isdir(stub), stub)
+    check("壳内有 .oc/project.yaml 指针", os.path.isfile(os.path.join(stub, ".oc", "project.yaml")),
+          os.path.join(stub, ".oc", "project.yaml"))
+    ptr = reg._load_yaml(os.path.join(stub, ".oc", "project.yaml"))
+    check("壳指针 slug 正确", ptr.get("slug") == "mogo-remote", ptr)
+    check("壳内有 REMOTE-PROJECT.md 说明", os.path.isfile(os.path.join(stub, "REMOTE-PROJECT.md")), stub)
+
+    # 全局 workspaces.json:含 idea-evl(本地真目录)+ mogo-remote(壳),不含缺 clone 的
+    final = json.load(open(gw))
+    paths = {w["path"]: w["name"] for w in final}
+    check("workspaces 含本地真项目 idea-evl", local_real in paths, list(paths))
+    check("workspaces 含远程壳 mogo-remote", stub in paths, list(paths))
+    # monge-ai 的 local_workdir=/workspace/monge-ai 在临时环境不存在 → 应被 warn、不登记
+    check("本地缺 clone 的项目不登记(monge-ai)",
+          "/workspace/monge-ai" not in paths and ("monge-ai", "/workspace/monge-ai") in
+          [(s, p) for s, p in rep["local_missing"]], rep["local_missing"])
+
+    print()
+    if _fails:
+        print(f"❌ {len(_fails)} 项失败")
+        for d in _fails:
+            print("   -", d)
+        sys.exit(1)
+    print("✅ 全部通过(projects 注册表 + 记忆迁移 + 反查 + 建壳)")
+
+
+if __name__ == "__main__":
+    main()

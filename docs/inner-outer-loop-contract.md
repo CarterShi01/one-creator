@@ -1,10 +1,10 @@
 # 手(外部 subagent)与 Hermes 的契约 — 内外环 + run-id 一致性
 
 > 形式化推理见 **ADR 0008**(内外环 / outbox)、**ADR 0009**(Hermes 为中心 / 手=异步 subagent)、
-> **ADR 0010**(run-id 一致性 + cancel)、**ADR 0017**(交互面落手 / 控制面落脑)。本页是给**手
+> **ADR 0010**(run-id 一致性 + cancel)、**ADR 0020**(交互面落手 / 控制面落脑)。本页是给**手
 > (CC/Codex/外部执行器)**看的操作速查。
 
-## 两类手(ADR 0017:交互以手为核心,决策以脑为核心)
+## 两类手(ADR 0020:交互以手为核心,决策以脑为核心)
 
 交互面已落到手上:你(CC)在 ② 强模型里跟创始人对话,是**主座舱**;大脑 webui 退为仪表盘+审批屏。
 按连的 persona,手分两类——**控制写入仍是大脑独占,两类手都不直接改 board 结构**:
@@ -15,7 +15,7 @@
 | 多出的能力 | `plan_request`(出草案)·`plan_commit`(审过定稿→落卡)·`consult`·整板视野·`kanban_cancel` | 只 `plan_request`/`consult`(出草案/咨询,**不能 commit**)+ 下面的内环全套 |
 | 仍不能 | 直接写 board 结构(落卡只能经 `plan_commit`,内部由大脑原生 decompose 落) | 同左 + 看不到整板/整 roster(ADR 0011 失明) |
 
-**意图通道(ADR 0017,把"发起"也闭合在手上):** 你发起目标 → `plan_request(goal)` 让大脑①草拆出
+**意图通道(ADR 0020,把"发起"也闭合在手上):** 你发起目标 → `plan_request(goal)` 让大脑①草拆出
 DAG(**写 NOTHING**,board 上还没卡)→ 在 CC 里和创始人审/改(**审批在手里**)→ `plan_commit(subtasks)`
 由大脑作为单写者落卡。不想麻烦大脑就自己(②强模型)拆好,直接 `plan_commit`。`consult(question)` =
 不开 webui 也能问大脑"派给谁 / 撞不撞门 / 有没有这个能力"。
@@ -64,7 +64,7 @@ kanban_complete(card, result, expected_run_id=run_id)   # 3. 带 run_id;过期�
 
 `crosses` 阶梯:`none`(本卡内)< `scope` < `role`(需别角色)< `project`(跨项目)。
 
-## 门的两分:就地门 vs 升级门(ADR 0017 — 重审批闭合在手)
+## 门的两分:就地门 vs 升级门(ADR 0020 — 重审批闭合在手)
 
 交互面落手后,**多数审批就地在 CC 解决,别动不动绕大脑 webui**。判据:
 

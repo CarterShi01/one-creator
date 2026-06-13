@@ -1,13 +1,15 @@
-"""brain-mcp · team tools — OC's org/governance layer (team/), exposed to CC (slice 4).
+"""brain-mcp · team tools — OC's org layer (team/), exposed to CC (slice 4).
 
 team/ is OC-brain knowledge about HOW you organize work (跨项目、跟你走;ADR 0005):
-who can do what (roster), and the 7 permanent HITL hard gates (governance). CC is a
-hand that CONSUMES this — before acting it asks "派给谁 / 该不该停" — it doesn't own it.
+who can do what (roster). CC is a hand that CONSUMES this — before acting it asks
+"派给谁" — it doesn't own it.
 
-Zone 0: reads team/roster.yaml + gate rules. NO model call. `governance_check` is
-RULE-BASED (deterministic, coarse) — a safety NET that COMPLEMENTS CC's own judgment,
-never replaces it. Hard gates are always "permanent human": CC must block & ask the
-founder (ADR 0002 七硬门), regardless of what this heuristic returns.
+Zone 0: reads team/roster.yaml. NO model call.
+
+治理(7 永久硬门)不再是这层的工具(已退役 governance_check):ADR 0016 把它降为每个 role 的
+SOUL 指令(gen-profiles.py 写进 profile)+ 原生 CC permission(install-team.sh projector 按策略生成进各手
+settings.json)+ Hermes 原生 approvals.mode。**当前策略=全 bypass(零摩擦),7 门 CC 硬强制 OFF,安全靠
+结构性(手无 push/钱/prod 凭证)+ SOUL + kanban_block**。本模块只剩 roster 发现面 + ADR 0020 的 consult(只读决策信息)+ 给 plan_tools/consult 用的内部门网。
 """
 import os
 import re
@@ -48,16 +50,14 @@ def roster_query(role=None, capability=None, division=None, tier=None):
         if tier and x.get("tier") != tier:
             continue
         if cap:
-            hay = " ".join([str(x.get("does", "")),
+            hay = " ".join([str(x.get("description", "")),
                             " ".join(x.get("skills", []) or []),
                             " ".join(x.get("toolsets", []) or [])]).lower()
             if cap not in hay:
                 continue
         out.append({"name": x.get("name"), "division": x.get("division"),
                     "autonomy": x.get("autonomy"), "hand": x.get("hand"),
-                    "does": x.get("does"),
-                    "owns": x.get("owns", []),          # ADR 0012:独占交付物(边界)
-                    "does_not": x.get("does_not", [])})  # 交接边界/非目标
+                    "description": x.get("description")})  # 全原生:边界写进 description(含 【交付物】/【不做】)
     return {"count": len(out), "roles": out}
 
 
@@ -81,7 +81,7 @@ def _bigrams(text):
 
 
 def consult(question, max_roles=6):
-    """大脑提供决策信息(ADR 0017 咨询面,Zone 0 只读):给一句意图,返回
+    """大脑提供决策信息(ADR 0020 咨询面,Zone 0 只读):给一句意图,返回
     ① 候选角色(roster 相关度排序)② 是否撞 7 硬门 ③ 能力缺口提示。
     **只读、不写、不落卡** —— 真要把活落成卡走 plan_request→plan_commit。
     纯文件/规则,不发 LLM(确定性、可离线自测);LLM 排序是上层 server 的可选增强。
@@ -100,17 +100,17 @@ def consult(question, max_roles=6):
         name = x.get("name")
         if not name:
             continue
-        hay = " ".join([str(x.get("name", "")), str(x.get("does", "")),
+        # ADR 0016:边界/职责已折进单一 description 字段(含 【交付物】/【不做】)
+        hay = " ".join([str(x.get("name", "")), str(x.get("description", "")),
                         " ".join(x.get("skills", []) or []),
-                        " ".join(x.get("toolsets", []) or []),
-                        " ".join(x.get("owns", []) or [])]).lower()
+                        " ".join(x.get("toolsets", []) or [])]).lower()
         word_hits = sum(1 for w in words if w in hay)
         bi_overlap = len(qbi & _bigrams(hay))
         score = word_hits * 3 + bi_overlap          # 整词命中权重更高,bigram 兜底
         if score > 0:
             scored.append({"role": {"name": name, "division": x.get("division"),
-                                    "hand": x.get("hand"), "does": x.get("does"),
-                                    "owns": x.get("owns", [])},
+                                    "hand": x.get("hand"),
+                                    "description": x.get("description")},
                            "score": score})
     ranked = sorted(scored, key=lambda s: -s["score"])[:max_roles]
     recommended = [{**s["role"], "match_score": s["score"]} for s in ranked]
@@ -124,6 +124,9 @@ def consult(question, max_roles=6):
     }
 
 
+# ADR 0016:`governance_check` 已**从 MCP 手面退役**(7 硬门降为 SOUL 指令 + 原生 CC permission /
+# approvals.mode + 结构性安全)。但它作为**内部粗筛网**保留——plan_tools 落卡时给撞门卡 sticky-block、
+# consult 给"撞不撞门"的只读提示,都需要它。**不再 @mcp.tool 暴露**(server.py 已无此工具)。
 # The 7 permanent HITL hard gates (docs/hitl-governance.md). Coarse rule patterns.
 HARD_GATES = [
     ("merge/push-主干", r"merge|合并|push|推送|推到\s*(主干|main|master)|上主干"),
@@ -167,12 +170,12 @@ def _load_yaml(name):
         return {}
 
 
-def _load_toolhands():
-    return _load_yaml("catalog/toolhands.yaml")   # ADR 0015:菜单移入 catalog/
+def _load_tools():
+    return _load_yaml("tools.yaml")   # ADR 0016:tools registry 在 team 根
 
 
 def _load_engines():
-    d = _load_yaml("catalog/engines.yaml")         # ADR 0015:菜单移入 catalog/
+    d = _load_yaml("bridge/engines.yaml")         # ADR 0016:engines 在 bridge/
     return d.get("engines", {}) if isinstance(d, dict) else {}
 
 
@@ -210,21 +213,21 @@ def roles_for_executor(executor):
 
 def team_manifest():
     """ADR 0007 ②发现面:把 super-team 投影成机器可读清单(派生,非手写)。
-    下游工具一插即发现:有哪些 role / 执行器(=座位,角色 hand 落于此)/ tool-hand(invoke:tool,MCP)/ 治理。
-    真相源 = roster+engines+toolhands。
+    下游工具一插即发现:有哪些 role / 执行器(=座位,角色 hand 落于此)/ tool(invoke:tool,MCP)/ 治理。
+    真相源 = roster+engines+tools。
     注(ADR 0014):"执行器=同级 peer 经 MCP-pull 自治拉卡 / 外部 A2A agent"框架已随 ADR 0009 转向作废;
     执行层真相 = 人驱动手经 bridge(ADR 0009/0010)。这里 executor 只是"座位",不是自治 peer。"""
     roles = _load_roster()
-    th = _load_toolhands()
+    th = _load_tools()
     engines = _load_engines()
     executors = [{"name": k, "kind": "seat",  # 座位:角色 hand 落于此,人驱动经 bridge 执行(ADR 0009/0010)
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
-    toolhands = [{"name": k, "invoke": v.get("invoke", "tool"), "kind": v.get("kind"),
+    tools = [{"name": k, "invoke": v.get("invoke", "tool"), "kind": v.get("kind"),
                   "transport": v.get("transport"), "targets": v.get("targets"),
                   "does": v.get("does")}
-                 for k, v in (th.get("toolhands") or {}).items()]
+                 for k, v in (th.get("tools") or {}).items()]
     return {
         "super_team": {
             "roles": len(roles),
@@ -233,12 +236,11 @@ def team_manifest():
         },
         "roles": [{"name": r.get("name"), "division": r.get("division"),
                    "autonomy": r.get("autonomy"), "hand": r.get("hand"),
-                   "does": r.get("does")} for r in roles],
+                   "description": r.get("description")} for r in roles],
         "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
-        "toolhands": toolhands,                              # invoke:tool · MCP/CLI
-        "governance": {"hard_gates": [g for g, _ in HARD_GATES],
-                       "policy": "撞硬门=永久人工(ADR 0002 七硬门)"},
-        "acquire_via": "MCP:roster_query / team_manifest / governance_check / memory_* / "
+        "tools": tools,                              # invoke:tool · MCP/CLI
+        # 治理:7 硬门已降为 SOUL 指令 + 原生 CC permission / approvals.mode(ADR 0016),不再是 manifest 字段
+        "acquire_via": "MCP:roster_query / team_manifest / memory_* / "
                        "kanban_* / my_work / report",
-        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,engines,toolhands}.yaml",
+        "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,tools,bridge/engines}.yaml",
     }

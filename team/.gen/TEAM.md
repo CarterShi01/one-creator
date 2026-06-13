@@ -1,6 +1,6 @@
 # TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 scripts/gen-team.sh)
 
-**23 个 agent 角色 · 11 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`catalog/plugins.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
+**24 个 agent 角色 · 11 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`bridge/plugins.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
 
 > tier: core=默认安装 · optional=--all 才装。autonomy: autonomous=可自跑 · hitl-assistant=产草稿/创始人拍板,对外/不可逆动作必须人工门。
 
@@ -8,26 +8,27 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| cto | core | autonomous | 路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行 | kanban-orchestrator | hermes-cli, kanban, memory | — | orchestrator |
+| chief-consultant | core | hitl-assistant | 首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge |  | hermes-cli, memory | — | orchestrator |
+| cto | core | autonomous | 路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge | kanban-orchestrator | hermes-cli, kanban, memory | — | orchestrator |
 | chief-of-staff | optional | hitl-assistant | 幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报 | productivity | hermes-cli, kanban, memory | — | orchestrator |
 
 ## engineering
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| architect | core | autonomous | 系统架构师:选型、接口契约、技术路线、架构评审 | software-development, diagramming, write-adr-from-decision | hermes-cli, terminal, file | claude-code | leaf |
-| dev | core | autonomous | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR | software-development, autonomous-ai-agents, writing-plans | hermes-cli, terminal, file, code_execution | claude-code | leaf |
-| frontend | core | autonomous | 前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先 | software-development | hermes-cli, terminal, file, code_execution, mcp:playwright | claude-code | leaf |
-| qa | core | autonomous | 测试:审 PR(build/健康/正确性)→人话总结,如实报失败 | dogfood, software-development | hermes-cli, terminal, file, mcp:playwright | claude-code | leaf |
-| security | core | autonomous | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge | software-development, github | hermes-cli, terminal, file | claude-code | leaf |
-| code-reviewer | optional | autonomous | 独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的 | software-development, github | hermes-cli, terminal, file | claude-code | leaf |
-| devops | optional | hitl-assistant | 运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写) | devops, github | hermes-cli, terminal, file, code_execution | claude-code | leaf |
+| architect | core | autonomous | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | software-development, diagramming, write-adr-from-decision | hermes-cli, terminal, file | claude-code | leaf |
+| dev | core | autonomous | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署 | software-development, autonomous-ai-agents, writing-plans | hermes-cli, terminal, file, code_execution | claude-code | leaf |
+| frontend | core | autonomous | 前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署 | software-development | hermes-cli, terminal, file, code_execution, mcp:playwright | claude-code | leaf |
+| qa | core | autonomous | 测试:审 PR(build/健康/正确性)→人话总结,如实报失败;【交付物】测试 / 测试报告;【不做】改实现 / merge | dogfood, software-development | hermes-cli, terminal, file, mcp:playwright | claude-code | leaf |
+| security | core | autonomous | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge | software-development, github | hermes-cli, terminal, file | claude-code | leaf |
+| code-reviewer | optional | autonomous | 独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge | software-development, github | hermes-cli, terminal, file | claude-code | leaf |
+| devops | optional | hitl-assistant | 运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写);【交付物】部署 / 监控 / 回滚;【不做】写实现 | devops, github | hermes-cli, terminal, file, code_execution | claude-code | leaf |
 
 ## product
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| pm | core | hitl-assistant | 产品经理:需求澄清、优先级、写清票;不实现 | productivity, research | hermes-cli, web, file | claude-code | leaf |
+| pm | core | hitl-assistant | 产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge | productivity, research | hermes-cli, web, file | claude-code | leaf |
 
 ## design
 
@@ -45,7 +46,7 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| mongolist | core | autonomous | 传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge | software-development | hermes-cli, terminal, file | claude-code | leaf |
+| mongolist | core | autonomous | 传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge;【交付物】蒙文编码模块 / 编码回归审;【不做】merge | software-development | hermes-cli, terminal, file | claude-code | leaf |
 
 ## gtm-marketing
 

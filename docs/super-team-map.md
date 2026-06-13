@@ -147,6 +147,10 @@ merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 法务/
 - **爬棘轮 L0→L4**:L0 全手动 → L1 测试绿自动进 review → L2 `approvals.mode: smart` → L3 加 critic worker → L4 cron 夜间派低危卡。
 > Hermes 无原生 trust-ratchet;棘轮 = 本矩阵 + `approvals.mode: smart` + 人工周期复盘(看板看每角色成功率/回归/越界)拼出来。
 
+> **⚙️ 终态实现(ADR 0016,2026-06):不建自研治理引擎,机制融合进原生 CC permission(`install-team.sh` projector 生成)。**
+> 自研 `governance_check` 已退役;大脑侧 = 原生 `approvals.mode`(执行已外包,基本 moot)。
+> **⚠️ 当前策略 = 全放宽 `bypassPermissions`(创始人决定,零摩擦):7 门 CC 硬强制 OFF,安全靠 ① 结构性(手无 push/钱/prod 凭证)② SOUL 7 门软指令 ③ 撞门 `kanban_block`。** 收紧 = 改 projector PERM 为 `acceptEdits`+deny 重跑。详见 `hitl-governance.md` 顶部状态条。
+
 ---
 
 ## 7. 落地优先级(roadmap)

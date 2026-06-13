@@ -4,36 +4,45 @@
 设计依据见 [`../docs/team-references.md`](../docs/team-references.md)(业界调研:Hermes profile-distribution + A2A AgentCard + squad 布局)。
 
 ## 心智模型:team/ = 蓝图,hermes-home = 实例(ADR 0014/0015)
-- **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins/owns)。
+- **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins + `description`=路由面)。
 - **`roles/<role>.md` = 每个角色的身份(扁平一个 .md = SOUL/人格,唯一不可派生的 per-role 物)。**
-- **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 从 `roster + roles/*.md + catalog/`
+- **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 从 `roster + roles/*.md + skills/ + tools.yaml`
   展开成 `.gen/profiles/<role>/`(SOUL+config.overrides+distribution),`install-team.sh` 再单向 git→机器。
 - **`hermes-home/profiles/<role>/` = 装出来的运行实例**(+ memories/sessions/creds/state,**永不被覆盖**)。
 - 改一个角色 = 改 `roles/<role>.md` 或 `roster.yaml` 一行 → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
 
-## 目录(ADR 0015:核心三件套 roster/roles/catalog 收敛,菜单进 catalog/,文档进 docs/,生成物进 .gen/)
+## 目录(ADR 0016:catalog 壳解散 —— 原生件归原生层、OC 件归 OC 层;文档进 docs/,生成物进 .gen/)
 ```
 team/
 ├── README.md
 ├── roster.yaml ★         # 唯一真相源:23 角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/disabled_toolsets)
-├── roles/                # 角色身份(每个 = 一个扁平 .md = SOUL/人格)
+├── roles/                # 角色身份(每个 = 一个扁平 .md = SOUL/人格)→ 物化成原生 profile 的 SOUL.md
 │   ├── dev.md  cto.md …  #   23 个角色 + _HUMAN.md(真人角色声明,不建 agent)
-├── catalog/              # 能力菜单(角色从这点;声明一次、被复用)
-│   ├── skills/           #   自建 SKILL.md(writing-plans / write-adr-from-decision)
-│   ├── plugins.yaml      #   CC 插件 marketplace 目录
-│   ├── toolhands.yaml    #   MCP/CLI 工具端点目录
-│   └── engines.yaml      #   执行器(CC/Codex)descriptor 目录
+├── skills/               # 〈原生〉自建 SKILL.md(writing-plans / write-adr-from-decision)→ profile skills/
+├── tools.yaml        # 〈原生〉MCP/CLI 工具端点注册表 → config.mcp_servers
+├── bridge/               # ★〈OC〉external_bridge + 外部执行层(原生没有)
+│   ├── engines.yaml      #   执行器(CC/Codex)descriptor 注册表
+│   ├── plugins.yaml      #   CC 插件 bundle 来源(per-engine;roster 按 slug 引用)
+│   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
+│   └── README.md         #   external_bridge = OC 唯一特殊 work
+├── team-ops/             # ★〈OC〉团队健康闭环:借 harness 方法论管原生队(底座复用+薄操作面)
+│   ├── binding.md        #   ★字典:harness 概念→Hermes 映射+复用/N/A(操作面心脏)
+│   ├── STEWARDSHIP.md    #   playbook:加/改/合角色 + 定期体检(你照着走的纪律)
+│   ├── checkup.py        #   机械脊柱:一键体检(审计+跑混淆,直接能跑)
+│   ├── patterns.md       #   6 模式→spawn/decompose 绑定(定义在 reference/harness)
+│   └── routing/          #   路由遥测传感器(score_native[--repeat] · gate · bench · 探针)
 ├── scripts/              # 物化(声明→运行态)+ 成本闸
 │   ├── install-team.sh   #   team → hermes-home 单向安装
 │   ├── gen-profiles.py   #   ★从 roster+roles/*.md 生成 .gen/profiles/<role>/ 分发样板(install 先跑它)
 │   ├── gen-team.sh       #   roster → .gen/TEAM.md ·  gen-handoff-roles.py ·  project.sh
 │   └── cc.sh  cc-headless-guard.sh   # ③ headless 成本闸
-├── harness/cc/           # CC 执行纪律(/work · hooks · tool-policy)
 ├── docs/                 # routing.md(任务→角色+交接)· HANDS.md(加手标准)
-├── eval/                 # 路由评估(promptfoo · golden.csv · 命中率)
+├── eval/                 # 测『工作』:执行真值独立核验(validators:dev/qa/security/mongolist)
 ├── reference/            # 外部 OSS 参考(只挖不跑;git submodule)
 └── .gen/                 # ★生成物(勿手编):TEAM.md(提交)· profiles/(gitignored 物化 staging)
 ```
+> **质量两分(测团队 vs 测工作)**:`team-ops/`(含 routing 遥测)= 团队设计对不对(闭环);
+> `eval/` = 已交付工作对不对(独立核验)。〈OC〉增量:`bridge/`(外部执行层)+ `team-ops/`(团队健康闭环)。
 
 ## 花名册(创业团队:23 agent / 11 division + 3 human)
 全景见 **`TEAM.md`**(生成)。按 division:
@@ -73,10 +82,11 @@ cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engi
 #      toolsets: [hermes-cli, terminal, file, code_execution]
 #      disabled_toolsets: [...]  # 可选:要关掉的 toolset
 #      skills:  [data-science]   # Hermes/marketplace 手艺(名字)
-#      mcp:     [playwright]     # 可选:MCP 工具(端点在 catalog/toolhands.yaml)
-#      plugins: [wshobson/data-engineering]   # CC 插件(来源在 catalog/plugins.yaml)
-#      owns:     [纠错语料, 质量评估]          # 独占交付物(ADR 0012,切卡边界)
-#      does_not: [merge, 部署]
+#      mcp:     [playwright]     # 可选:MCP 工具(端点在 tools.yaml)
+#      plugins: [wshobson/data-engineering]   # CC 插件(来源在 bridge/plugins.yaml)
+#      description: "数据工程:纠错语料/质量评估;【交付物】纠错语料 / 质量评估;【不做】merge / 部署"
+#                                              # ★唯一路由面(原生 decompose 只读它);边界用 【交付物】/【不做】 写进文本
+#                                              #   (全原生:owns/does_not 已退役,非原生概念)
 
 # 3) 装 + 重生成全景:
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all
@@ -84,10 +94,10 @@ bash team/scripts/gen-team.sh        # → .gen/TEAM.md 出现新角色
 ```
 
 **就这些。** `config.overrides`/`distribution`/`skills/` 等 Hermes 分发样板**不用手写** —— `install-team.sh` 会先跑
-`gen-profiles.py` 从 roster + `roles/<role>.md` + catalog/ 生成到 `.gen/profiles/<role>/`。
+`gen-profiles.py` 从 roster + `roles/<role>.md` + skills/ + tools.yaml 生成到 `.gen/profiles/<role>/`。
 
-- **要新能力?** 才动 catalog:新 marketplace → `catalog/plugins.yaml` 加一行;新 MCP 端点 → `catalog/toolhands.yaml`;
-  自建 skill → `catalog/skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
+- **要新能力?** 才动各 registry:新 CC 插件 marketplace → `bridge/plugins.yaml` 加一行;新 MCP 端点 → `tools.yaml`;
+  自建 skill → `skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
 - **加中层/部门?** division 只是标签;**拆解集中在 cto 一个编排脑**,别指望中层角色当活的再拆 agent(见 `docs/learning-hermes-execution-model.md` 第十一节)。
 - **座位约束**:一个角色的全套 skill 要能装在它 `hand` 那张椅子上;装不下的手艺应分给坐别处的另一个角色(跨执行器 = 跨职业交接 = 卡依赖)。
 

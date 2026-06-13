@@ -13,8 +13,8 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 
 | 组件 | 来源 | 钉法 | 值 |
 |---|---|---|---|
-| Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `c6501c0f492c73313648df23417e9297cf91f868` |
-| hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `f1211e1f0c3759375e907e70d01e077624981f78`（tag `v0.51.267`） |
+| Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `3c231eb3979ab9c57d5cd6d02f1d577a3b718b43`（tag `v2026.6.5`；OC 改动只在 `hermes-patches/`，build 时打） |
+| hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `c5992af4fed23595b4c3e39896b5115a569b17e3`（`oc-deploy` 分支:upstream/master v0.51.372+ merge OC 改动;详见 `docs/upgrade-2026-06-runbook.md`） |
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
 | SilverBullet(notebook 编辑器) | GHCR `ghcr.io/silverbulletmd/silverbullet` | image digest | `2.8.1` = `sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d` |
 | Playwright MCP(手的浏览器) | MCR `mcr.microsoft.com/playwright/mcp` | image digest | `v0.0.75` = `sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a` |
@@ -36,7 +36,7 @@ Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、Silve
 mkdir -p vendor
 git clone git@github.com:CarterShi01/hermes-agent.git vendor/hermes-agent
 git -C vendor/hermes-agent remote add upstream https://github.com/NousResearch/hermes-agent.git
-git -C vendor/hermes-agent checkout c6501c0f492c73313648df23417e9297cf91f868
+git -C vendor/hermes-agent checkout 3c231eb3979ab9c57d5cd6d02f1d577a3b718b43
 
 git clone git@github.com:CarterShi01/hermes-webui.git vendor/hermes-webui
 git -C vendor/hermes-webui remote add upstream https://github.com/nesquena/hermes-webui.git
@@ -103,7 +103,7 @@ notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 - **localhost 默认免鉴权**;公网开放走**子域名** `notebook.enjoyapier.cloud`(SB 不支持子路径)+ 安全层(`SB_USER` + IP 白名单/mTLS),见 [docs/remote-access.md](docs/remote-access.md)。
 - SB 以宿主 `UID:GID` 运行以读写 notebook → 起栈前照常 `export UID=$(id -u) GID=$(id -g)`。
 
-### 日常入口:手(CC)为主座舱,大脑 webui 为仪表盘(ADR 0017)
+### 日常入口:手(CC)为主座舱,大脑 webui 为仪表盘(ADR 0020)
 
 **交互以手为核心,决策以脑为核心。** 平时你**在项目目录里开 CC**(主座舱)干活——发起目标、
 执行、审批都闭合在手上;`plan_request` 让大脑①草拆出 DAG(不落卡)、你在 CC 里审、`plan_commit`

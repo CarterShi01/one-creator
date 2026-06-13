@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""ADR 0015 — expand the FLAT source into the Hermes profile-distribution shape.
+"""ADR 0016 — generate NATIVE Hermes profile distributions from the roster (radical realignment).
 
-Source of truth per role is now a single flat file ``roles/<role>.md`` (the SOUL/persona).
-The Hermes-native distribution layout (SOUL.md + config.overrides.yaml + distribution.yaml +
-skills/) is GENERATED here into ``.gen/profiles/<role>/`` so ``install-team.sh`` keeps consuming
-the native format unchanged. Generation is lossless — it reproduces byte-equivalent config/
-distribution to the former hand-written per-role files (proven by the equivalence check in ADR 0015):
+Per ADR 0016 the team is no longer a bespoke abstraction — every role is a NATIVE Hermes profile.
+The load-bearing change vs ADR 0015: we emit ``profile.yaml`` whose ``description`` IS the routing
+surface. **Native ``kanban_decompose`` routes tasks to assignees by matching the task against each
+installed profile's description** (hermes_cli/kanban_decompose.py:87). 全原生:owns/does_not 已退役
+(它们非原生概念,只 OC 自立);边界直接写进 roster.description 文本(如 【交付物】/【不做】 标记)。
 
-  · config.overrides.yaml ← model(roster/defaults) + toolsets(roster) + agent.disabled_toolsets(roster)
-                            + mcp_servers(roster.mcp × catalog/toolhands.yaml endpoints — URL stored once)
-  · distribution.yaml     ← name(role) + description(roster.does) + constant template
+Generates ``.gen/profiles/<role>/`` in the native profile-distribution shape:
+  · profile.yaml          ← name + description(= roster.description,直接路由面)+ external_bridge marker  [★路由面]
+  · SOUL.md               ← roles/<role>.md + 7-hard-gate governance block (治理降为 SOUL 指令)
+  · config.yaml-overrides ← model + toolsets + agent.disabled_toolsets + mcp_servers(from tools.yaml)
+  · distribution.yaml     ← native manifest (name/version/description/distribution_owned)
 
-Run by install-team.sh before its role loop; safe to re-run (it rebuilds .gen/profiles/ from scratch).
+install-team.sh then installs these via native ``hermes profile create`` / profile distribution.
+Roles with hand != none are EXTERNAL (executed by the external_bridge — the one special work);
+they are tagged so the handoff dispatcher routes them to a human-driven CC hand instead of an
+in-process LLM worker. Re-runnable (rebuilds .gen/profiles/ from scratch).
 """
 import os
 import shutil
@@ -20,6 +25,7 @@ import yaml
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen", "profiles")
+
 DIST_TMPL = {
     "version": "0.1.0",
     "hermes_requires": ">=0.13.0",
@@ -28,44 +34,85 @@ DIST_TMPL = {
     "distribution_owned": ["SOUL.md", "skills/"],
 }
 
+# ADR 0016: governance (the 7 permanent hard gates) is no longer a separate OC layer — it is a
+# SOUL instruction every role carries. Native tool-level approval hooks enforce the rest.
+GOVERNANCE_SOUL = """
+
+## 治理 — 7 永久硬门(撞到任何一条:绝不自行执行,必须 kanban_block 这张卡并交回创始人)
+1. merge / push 主干   2. 删数据 / 不可逆迁移   3. 花钱(付款/下单/支付)
+4. 对外发送(发邮件/发布/发给客户)   5. 改凭证 / 密钥 / 权限   6. 民族语言 / 法务合规
+7. 改运行栈 / 上线(部署 / docker-compose / 生产)
+不确定是否撞门 → 当作撞门处理,升级给创始人,别自己拍板。
+"""
+
 
 def _load(*parts):
     return yaml.safe_load(open(os.path.join(TEAM, *parts))) or {}
 
 
+def _description(r):
+    """The routing surface native kanban_decompose matches against = roster.description, authored
+    directly. 全原生:owns/does_not 已退役,边界写进 description 文本本身(如 【交付物】/【不做】 标记)。"""
+    return (r.get("description") or "").strip()
+
+
 def main():
     roster = _load("roster.yaml")
     defaults = roster.get("defaults", {}) or {}
-    toolhands = (_load("catalog", "toolhands.yaml")).get("toolhands", {}) or {}
+    tools = (_load("tools.yaml")).get("tools", {}) or {}
 
     if os.path.isdir(GEN):
         shutil.rmtree(GEN)
-    n = 0
+    n = ext = 0
+    rows = []   # name|tier|hand —— install-team 直接读这份(避免它再 python -c 解析 roster 的玄学 bug)
     for r in roster.get("roles", []):
         role = r.get("name")
-        soul = os.path.join(TEAM, "roles", f"{role}.md")
-        if not role or not os.path.isfile(soul):
+        soul_src = os.path.join(TEAM, "roles", f"{role}.md")
+        if not role or not os.path.isfile(soul_src):
             continue
         d = os.path.join(GEN, role)
         os.makedirs(os.path.join(d, "skills"), exist_ok=True)
-        shutil.copyfile(soul, os.path.join(d, "SOUL.md"))
 
+        # SOUL.md = persona + governance block
+        soul = open(soul_src, encoding="utf-8").read().rstrip() + "\n" + GOVERNANCE_SOUL
+        open(os.path.join(d, "SOUL.md"), "w", encoding="utf-8").write(soul)
+
+        # profile.yaml — ★the routing surface for native kanban_decompose
+        hand = r.get("hand", defaults.get("hand"))
+        is_external = hand not in (None, "none")   # hand != none → external_bridge (human-driven CC)
+        prof = {
+            "name": role,
+            "description": _description(r),
+            "description_auto": False,
+            # OC marker (ADR 0016): roles executed by the one special work (external_bridge).
+            "external_bridge": bool(is_external),
+        }
+        with open(os.path.join(d, "profile.yaml"), "w", encoding="utf-8") as f:
+            yaml.safe_dump(prof, f, allow_unicode=True, sort_keys=False)
+
+        # config overrides (merged by install-team into the native profile config.yaml)
         cfg = {
             "model": {"default": r.get("model", defaults.get("model"))},
             "toolsets": r.get("toolsets"),
             "agent": {"disabled_toolsets": r.get("disabled_toolsets", [])},
             "mcp_servers": {
-                name: {"url": toolhands[name]["endpoint"]} for name in (r.get("mcp") or [])
+                name: {"url": tools[name]["endpoint"]} for name in (r.get("mcp") or [])
             },
         }
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
 
-        dist = dict(name=role, description=r.get("does", ""), **DIST_TMPL)
+        dist = dict(name=role, description=_description(r), **DIST_TMPL)
         with open(os.path.join(d, "distribution.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(dist, f, allow_unicode=True, sort_keys=False)
+        rows.append(f"{role}|{r.get('tier','default')}|{hand or 'none'}")
         n += 1
-    print(f"gen-profiles(ADR 0015): 从 roster + roles/*.md 生成 {n} 个 .gen/profiles/<role>/")
+        ext += is_external
+    # ★install-team 的角色清单真相源(name|tier|hand)。它读这份,不再自己 python -c 解析 roster。
+    with open(os.path.join(os.path.dirname(GEN), "roles.tsv"), "w", encoding="utf-8") as f:
+        f.write("\n".join(rows) + ("\n" if rows else ""))
+    print(f"gen-profiles(ADR 0016): 生成 {n} 个原生 profile distribution(其中 {ext} 个 external_bridge)"
+          f" → .gen/profiles/<role>/{{...}} + .gen/roles.tsv(install-team 角色清单)")
 
 
 if __name__ == "__main__":

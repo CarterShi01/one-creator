@@ -334,7 +334,7 @@ services:
     networks:
       - hermes-net
 
-  # ── brain-mcp-orchestrator:founder 座舱面(ADR 0017 交互面落手)────────────────────
+  # ── brain-mcp-orchestrator:founder 座舱面(ADR 0020 交互面落手)────────────────────
   # 与上面 brain-mcp 同代码同镜像,只换 persona+端口:这是**创始人自己的 CC**(主座舱)连的胖面。
   # 多出 plan_commit(审过的计划落卡)/ 整板 kanban_list / kanban_cancel / roster_query / digest 等
   # 编排面工具(persona.py 的 ORCHESTRATOR_ONLY 据 OC_MCP_PERSONA=orchestrator 放行)。打工手/远程手

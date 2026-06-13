@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline selftest for the ADR 0017 intent channel — plan_request(草案,写 NOTHING)/
+"""Offline selftest for the ADR 0020 intent channel — plan_request(草案,写 NOTHING)/
 plan_commit(审过定稿→原生结构落卡)+ consult(只读决策信息)。
 
 两段:
@@ -121,7 +121,7 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp 意图通道(ADR 0017):plan_request 草案/consult 只读"
+    print("✅ brain-mcp 意图通道(ADR 0020):plan_request 草案/consult 只读"
           " + plan_commit 安全外壳 功能正确。")
 
 

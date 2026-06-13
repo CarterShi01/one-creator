@@ -1,7 +1,7 @@
 ---
 id: "0012"
 title: "team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡"
-status: accepted
+status: superseded
 date: 2026-06-11
 deciders: [founder, architect]
 consulted: [dev, pm]
@@ -13,11 +13,15 @@ model: claude-opus-4-8
 session: "2026-06-11 team 构建讨论(承接 ADR 0011 吞并/重叠)"
 trigger: "追问:team 构建不好也会触发 ADR 0011 的吞并/并行重叠,它是上游,该怎么设计"
 supersedes: null
-superseded_by: null
+superseded_by: "0016"
 depends_on: ["0007", "0011"]
 related_to: ["0005", "0008"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ↩️ **本 ADR 已被 [0016](0016-radical-realignment-to-native-hermes.md) 取代** —— 历史记录,**勿作 live 原则**;现行真相见 0016(幸存的原则由取代它的 ADR 重新陈述)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0012. team 边界按『交付物所有权』切,不按能力
 

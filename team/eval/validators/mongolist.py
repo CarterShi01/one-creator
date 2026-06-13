@@ -3,8 +3,7 @@
 
 Truth source = fixtures/mongolian-shaping-fixtures.csv (id,input,expected_shaped).
 A mongolist task is "correct" iff the worker's produced shaping matches the
-authoritative expected_shaped for every id. No LLM judge. Also reused by
-memory-ablation E1 as a score() function.
+authoritative expected_shaped for every id. No LLM judge.
 
 Usage:
   mongolist.py <produced.csv>   # produced.csv: columns id,shaped -> PASS/FAIL
