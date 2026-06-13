@@ -45,6 +45,18 @@ class _Ctx:
 
 
 async def main():
+    # 从根上禁用真实 board 查询:下面的 offline 逻辑段绝不碰 live 看板。把默认 _board_exists
+    # 换成"被调用即失败"的守卫——任何到达默认存在性检查的 resolve() 都视为漏注入 exists_check,
+    # 立刻响亮暴露(不再隐性依赖 ambient 线上看板,根治 flaky)。真实接线由文末 integration 段
+    # (隔离临时库)专测,届时恢复 _real_board_exists。
+    _real_board_exists = P._board_exists
+
+    def _forbidden(slug):
+        raise AssertionError(
+            f"offline 逻辑段触达了真实 _board_exists(slug={slug!r})——应注入 exists_check;"
+            "真实默认接线由文末 integration 段覆盖")
+    P._board_exists = _forbidden
+
     # --- normalize ---
     check("normalize 清洗成 slug", P.normalize("Monge AI/foo") == "monge-ai-foo",
           P.normalize("Monge AI/foo"))
@@ -145,11 +157,30 @@ async def main():
           g4.get("board") == "brand-new" and g4.get("via") == "explicit", str(g4))
 
     shutil.rmtree(d, ignore_errors=True)
+
+    # === Section B: integration —— 恢复真实 _board_exists,在隔离临时看板库上测「默认接线」 ===
+    # 覆盖 resolve() 的默认回退 `check = exists_check or _board_exists` → 真实 K.board_known,
+    # 确定性(不依赖 ambient 线上看板):真造 board 'x'、不造 'y',各跑一次无注入的 resolve()。
+    P._board_exists = _real_board_exists
+    bhome = tempfile.mkdtemp()
+    os.environ["HERMES_KANBAN_HOME"] = bhome           # 板库根指向隔离临时 home
+    from hermes_cli import kanban_db as _kb            # 与 kanban_tools 同源(OC_HERMES_SRC 已在 path)
+    _kb.connect(board="x").close()                     # 真建一个名为 x 的 board(y 不建)
+    bx = os.path.join(bhome, "x"); by = os.path.join(bhome, "y")
+    os.makedirs(bx, exist_ok=True); os.makedirs(by, exist_ok=True)
+    ix = await P.resolve(_Ctx([_Root("file://" + bx, "X")]))   # 无 exists_check → 走真实 _board_exists
+    check("integration: roots→真实已存在 board(x)→ 放行(默认接线真跑)",
+          ix.get("board") == "x" and ix.get("via") == "roots", str(ix))
+    iy = await P.resolve(_Ctx([_Root("file://" + by, "Y")]))   # y 未建 → 真实查到不存在
+    check("integration: roots→真实不存在 board(y)→ 响亮报错(护栏真跑)",
+          "error" in iy and iy.get("resolved") == "y", str(iy)[:60])
+    shutil.rmtree(bhome, ignore_errors=True)
+
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp project resolver: scope logic sound (offline).")
+    print("✅ brain-mcp project resolver: scope logic sound (offline) + 默认接线 integration 覆盖.")
 
 
 if __name__ == "__main__":
