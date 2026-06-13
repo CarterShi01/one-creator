@@ -36,6 +36,11 @@ services:
       # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
+      # 飞书通知(ADR 0018 + 0019):bridge.py 代持新卡时用 app 凭证直发飞书提醒创始人
+      # (纯 HTTP、零 token,经 brain-mcp/lark_notify.py)。同 lark-mcp 走 .env 变量替换。
+      - LARK_APP_ID=${LARK_APP_ID}
+      - LARK_APP_SECRET=${LARK_APP_SECRET}
+      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
       # Claude Code (first hand) reads its subscription creds from here (under the
       # host ./hermes-home dir; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
