@@ -222,9 +222,10 @@ services:
       # 禁用全部编辑/命令,杜绝 SB 成为第三个写入者跟 Obsidian/手 抢同一份文件。
       - SB_READ_ONLY=1
     volumes:
-      # space = 现有 notebook 知识库(单源)。SB 的索引/插件产物(.silverbullet*/_plug/)
-      # 由 hermes-home/.gitignore 排除,不进 one-creator-notebook 备份。
-      - ./hermes-home/notebook:/space
+      # space = notebook 知识库(单源)。★2026-06-13 修挂载漂移:notebook 已于 2026-06-08 迁出
+      # hermes-home → 顶层 ./notebook(独立 repo notebook-manager,见 docs/notebook-migration.md),
+      # 但本挂载漏改、SB 一直 serve 已删除的旧路径(/space 空)→ 改指顶层 notebook。
+      - ./notebook:/space
     restart: unless-stopped
     networks:
       - hermes-net
