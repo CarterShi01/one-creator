@@ -67,9 +67,11 @@ claude mcp add --scope user --transport http a-win     http://172.17.0.1:8951/mc
 claude mcp add --scope user --transport http a-cu      http://172.17.0.1:8971/mcp --header "Host: host.docker.internal:8971"
 claude mcp list  # 4 个全部 ✓ Connected
 
-# OC work-mode 投影(config-as-code):装 /work 命令 + 角色 subagent + hooks(含 ADR 0021 学习回流提示)。
+# OC work-mode 投影(config-as-code):装 /work 命令 + 角色 subagent + hooks(含 ADR 0021 学习回流纪律,OC-only gate)。
 # 读共享仓库声明,写进 partner 自己的 ~/.claude(OC_CC_HOME 默认 = ~/.claude;repo 同机可读)。
 bash /home/claude-user/workspace/one-creator/team/scripts/project.sh cc --apply
+```
+> 注册≠当前会话生效:重启 CC 才加载工具。a-browser 驱 Windows 浏览器需能访公网 `enjoyapier.cloud`。
 
 ## ⚠️ Claude 登录态 = 两半(首次踩坑,必做)
 **只拷 `.credentials.json` 不够。** Claude 的"已登录"由两部分构成:

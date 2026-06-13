@@ -1,0 +1,72 @@
+# OC 自我进化情报环(ADR 0019 第二个真实 workflow):每周侦察外部新理念 → 深读 → 判断能否融入 OC → 出报告
+# 两 topic(agent team 管理/构建、ADR 标准)各 5 个开源项目;两份报告(外部情报 + OC 进化决策)写 notebook + 推飞书。
+# 执行用 CC(人手在 CC 侧跑),不用 Hermes 推理 —— 同 github-trending。
+name: oc-self-evolution-weekly
+version: 1
+description: 每周侦察 agent-team-mgmt + ADR 两 topic 的开源项目、深读代码,产外部情报报告 + OC 自我进化决策报告,推飞书。
+
+trigger:
+  type: cron
+  expr: "0 10 * * 1"                 # 每周一 10:00(错开 github-trending 的 09:00)
+
+inputs:
+  per_topic: 5
+  notebook_dir: "/notebook/knowledge/oc-evolution"              # 报告落盘路径(容器内 /notebook)
+  notebook_url: "https://notebook.enjoyapier.cloud/knowledge/oc-evolution"  # 对应在线 SilverBullet 链接(= 文件路径去 /notebook 前缀、去 .md)
+  feishu: "python3 /one-creator/brain-mcp/lark_notify.py send"   # 报告推飞书的命令(凭证读 .env/env)
+
+defaults:
+  workspace: scratch
+
+tasks:
+  - id: scout_team
+    role: researcher
+    skills: [research]
+    prompt: |
+      在 GitHub 搜「AI agent 团队管理 / 多 agent 编排 / agent 团队构建」方向的**开源项目**,
+      挑 {{per_topic}} 个有代表性的(活跃、有亮点、与"一人公司在 Hermes 上自建 OC 编排层"相关)。
+      逐个记录:repo(owner/name)、一句话简介、主语言、star、仓库链接、最大亮点。输出结构化清单。
+
+  - id: scout_adr
+    role: researcher
+    skills: [research]
+    prompt: |
+      在 GitHub 搜「ADR(架构决策记录)标准 / 工具 / 实践」方向的**开源项目**,挑 {{per_topic}} 个
+      (schema、validator、生成器、知识库集成等)。逐个记录:repo、简介、语言、star、链接、亮点。输出结构化清单。
+
+  - id: deep_read
+    role: dev
+    skills: [software-development]
+    parents: [scout_team, scout_adr]
+    prompt: |
+      对上两步共约 {{per_topic}}×2 个 repo,clone / 读其关键代码与文档,逐个产出:
+      ① 核心抽象与它怎么解决问题;② 工程亮点;③ **对 OC 的潜在借鉴点**(具体到机制,不泛泛)。
+      OC 主轴自查:它若被借鉴,会不会撞 Hermes 单编排/board 单写者/glue-only?先标出来。
+
+  - id: intel_report
+    role: researcher
+    skills: [research]
+    parents: [deep_read]
+    prompt: |
+      汇成《外部情报报告》写入 {{notebook_dir}}/intel-<当前ISO周 YYYY-Www>.md(目录不存在则建):
+        # OC 外部情报 · <YYYY-Www>
+        ## agent-team 管理/构建(5 repo:简介/亮点/对 OC 借鉴点)
+        ## ADR 标准/工具(5 repo:同上)
+        ## 对 OC 的潜在改进影响(按「值得融 / 观望 / 不适合」分档,每条一句理由)
+      写完用 `{{feishu}} "📡 OC外部情报周报已出(<YYYY-Www>):<3-5句最关键发现>。在线全文 {{notebook_url}}/intel-<YYYY-Www>"` 推飞书
+      (★推的是在线 SilverBullet 链接、点开即看,不是文件路径)。
+
+  - id: evolve
+    role: oc-revolution               # 自我进化架构师(charter: team/roles/oc-revolution.md)
+    skills: [write-adr-from-decision]
+    parents: [intel_report]
+    prompt: |
+      你是 OC 自我进化架构师。**先读你的 charter `/one-creator/team/roles/oc-revolution.md` + OC 真相源
+      `/one-creator/CLAUDE.md` 与 `/one-creator/docs/adr/`(至少 0009/0016/0019/0020)**。
+      基于上一步《外部情报报告》,逐个判断每个"值得融/观望"的理念:① 解决 OC 的什么真问题;
+      ② 与主轴(Hermes 单编排/board 单写者/glue-only/不锁死)冲不冲突;③ glue-only 能否薄薄接住;④ 风险+成本。
+      产出《OC 自我进化决策报告》(ADR 草案级:Context / Considered Options / Decision(融或不融+最小 glue) /
+      Consequences / 落地路径)写入 {{notebook_dir}}/evolution-<当前ISO周 YYYY-Www>.md。
+      纪律:**不自改系统,只提案**(落地走正常 ADR+PR);能上游 PR 的优先反哺社区。
+      写完用 `{{feishu}} "🧬 OC自我进化决策报告已出(<YYYY-Www>):本周建议<融入X/暂不动Y>,理由<一句>。在线全文 {{notebook_url}}/evolution-<YYYY-Www>"` 推飞书
+      (★推的是在线 SilverBullet 链接、点开即看)。

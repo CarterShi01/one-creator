@@ -89,10 +89,12 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
   要么开 Honcho + 镜像;② 档对自进化的贡献有限(诚实标注,不夸大)。
 - **落地状态(最小落地件;1/2 已建+实测 ✔✔,3/5 待办)**:
   1. ✔✔**已建+实测**:`reflux_deposit` MCP 工具(hand-surface)→ 写可移植项目记忆 `hermes-home/projects/<slug>/memory.md`
-     + 排进每周摘要。引擎 `brain-mcp/reflux.py`。**自动 hook = `team/bridge/cc/hooks/reflux-deposit.sh`(Stop hook,advisory
-     additionalContext,同 report-back 范式)**,经新增的 **`team/bridge/cc/hooks.yaml` 声明注册表** + 泛化后的 projector
-     `project.sh cc --apply` 物化进 `~/.claude/hooks/`(声明驱动、可扩展;`selftest_projector` 22/22)。装法 = 跑
-     `project.sh cc --apply`(=现有 CC work-mode 投影,创始人 + 伙伴跨机同一条命令;hooks/skills→`team/skills` 仍人工提升)。
+     + 排进每周摘要。引擎 `brain-mcp/reflux.py`。**自动 hook = `team/bridge/cc/hooks/reflux-deposit.sh`**(**SessionStart**
+     hook,advisory additionalContext;★`additionalContext` 对 Stop 非法故落 SessionStart 当 standing 纪律;**gate:oc-session**
+     只在 OC 工作会话触发,日常 plain claude 静默放过),由新增的 **`team/bridge/cc/hooks.yaml` 声明注册表** + 泛化后的
+     projector `project.sh cc --apply`(读 registry 物化 + prune 收敛)装进 `~/.claude/hooks/`(声明驱动、可扩展;`selftest_projector` 23/23)。
+     装法 = `project.sh cc --apply`(=现有 CC work-mode 投影;OC 会话经 `oc-cc.sh founder` 起、置 OC_SESSION=1)。
+     注:曾短暂错做成独立 CC plugin/marketplace(team/plugins/+install-cc-hooks.sh)→ 已废弃,正位是 team/bridge/cc + project.sh。
   2. ✔✔**已建+实测 = cron 化 replay**:`brain-mcp/reflux.py replay` + 包装 `team/scripts/oc-weekly-reflect.sh`,
      注入 **API server :8642 `/v1/chat/completions`**(api_server.py:1010 的 agent 无 skip_memory=**实测 memory-enabled**)。
      `reflux_replay` MCP 工具(orchestrator-only)供座舱手动触发。**坑已坐实**:不能用 Hermes cron(skip_memory=True)。
