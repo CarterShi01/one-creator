@@ -41,13 +41,13 @@ def main():
     # (ADR 0020:plan_commit 落卡=控制写入,亦在编排面)
     must_gate = {"kanban_list_ready", "kanban_list", "kanban_boards", "kanban_cancel",
                  "roster_query", "team_manifest", "kanban_sweep", "kanban_digest",
-                 "plan_commit"}
-    check("ORCHESTRATOR_ONLY = 预期 9 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
+                 "plan_commit", "reflux_replay"}  # ADR 0021:replay 触发 LLM 轮=控制动作
+    check("ORCHESTRATOR_ONLY = 预期 10 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
           str(set(P.ORCHESTRATOR_ONLY) ^ must_gate))
-    # hand keeps the work/report/recall essentials + ADR 0020 请求/咨询面
+    # hand keeps the work/report/recall essentials + ADR 0020 请求/咨询面 + ADR 0021 学习回流
     must_keep = {"my_work", "kanban_claim", "kanban_get", "kanban_comment",
                  "kanban_complete", "kanban_block", "kanban_check", "report",
-                 "plan_request", "consult"}  # ADR 0016 退役 governance_check;ADR 0020 加 请求/咨询面
+                 "plan_request", "consult", "reflux_deposit"}  # 0016 退役 governance_check;0020 请求/咨询;0021 回流
     check("HAND_SURFACE 含 work/report/recall + 请求/咨询面", must_keep <= set(P.HAND_SURFACE))
     check("两集合不相交", not (set(P.ORCHESTRATOR_ONLY) & set(P.HAND_SURFACE)))
 

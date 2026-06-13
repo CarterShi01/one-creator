@@ -1,0 +1,117 @@
+---
+id: "0021"
+title: "学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC"
+status: accepted
+date: 2026-06-13
+deciders: [founder, architect]
+consulted: [dev]
+informed: [pm, qa]
+tags: [architecture, learning-loop, memory, skills, user-model, honcho, portability, brain-mcp, claude-code, anti-lock-in]
+project: "one-creator"
+agent: architect
+model: claude-opus-4-8
+session: "2026-06-13 ADR 0020 对偶:学习面回流(嘴在手 → 学习闭合回脑)"
+trigger: "创始人发现 ADR 0020 把交互搬到手后,Hermes 的核心护城河(学习闭环+用户模型,只被人↔Hermes 交互轮喂)会断粮,且交互沉淀进 CC 本地存储=撞使命'不锁死'"
+supersedes: null
+superseded_by: null
+depends_on: ["0020", "0009", "0011"]
+related_to: ["0005", "0007", "0016"]
+kanban: ""
+---
+
+# 0021. 学习面回流回脑(ADR 0020 的对偶)
+
+> **Y-statement**:在"ADR 0020 已把**发起/交互闭合在手**(CC 主座舱)、而 Hermes 的公网核心价值
+> (Nous:'唯一有内建学习闭环的 agent——从跟你对话里造 skill、深化你是谁的模型')**只被人↔Hermes 主交互轮喂**
+> (源码:cron/delegate/batch/看板 worker 全 `skip_memory=True`,记忆 nudge 与 background_review 一并关闭)"
+> 的背景下,面对"嘴搬到手上会饿死这条护城河,且交互沉淀进 CC 本地 `~/.claude` 存储(非 git 备份、CC 专有)
+> = 撞使命'不锁死=思维资产可移植、执行层随时可换'(CC 正是要能换的手)"的张力,
+> 我们决定:**把学习面回流闭合回脑**——CC 仍是嘴+手(0020 不动),但凡"会改变未来跨任务决策"的高价值
+> 学习(记忆/教训/偏好/用户模型/可复用 skill)必须**经桥(brain-mcp)沉到大脑可移植存储**(`hermes-home` git 备份)
+> 或 **one-creator repo 的 as-code 层**,**绝不只留在 CC 本地**;放弃"靠 Hermes 自动 nudge 喂养"(主交互没了就不触发),
+> **接受**用三档旋钮 + 桥回流纪律手动顶替自动闭环,以达成**嘴在手上(0020)与思维资产可移植(使命)同时成立**。
+
+## Context and Problem Statement
+
+ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不直接跟 Hermes 对话**。考证(源码 + Nous 公网文档)发现:
+
+1. **Hermes 护城河 = 学习闭环 + 用户模型**,其余(多平台/$5 VPS/cron/子代理/模型不锁定)是通用件。
+2. **这两者只被"人↔Hermes 主交互轮"喂**:记忆(`MEMORY.md`/`USER.md`)靠 `memory` 工具 + 每轮 `sync_all` + 会话结束抽取;
+   自进化 `background_review.py` 每 ~10 个主会话轮才造/改 skill。**cron、`delegate_tool`、batch、看板 worker 全 `skip_memory=True`**
+   (`agent_init.py:1070/1091` 同时关掉记忆与 skill review)。`curator.py` 每 7 天自治整理,但**只合并/归档存量,不学新**。
+3. **嘴搬到手后**:最富的信号(你的交互/纠正/偏好/决策)流进 CC,沉进 **CC 本地存储**(`~/.claude/.../memory`,非 git 备份)——
+   不是 `hermes-home`(git 备份/模型无关/可移植)。**让大脑资产沉进手里 = 使命要躲的头号反模式。**
+
+权威/交互模型(0009/0011/0020)不动,错的只是**学习的沉淀方向**:它该回脑、且回到可移植层。
+
+## Decision Drivers
+
+- 不锁死(使命后半句):思维资产可移植、执行层随时可换。CC 是要能换的手,资产不能锁它里。
+- 嘴在手上(ADR 0020)不回退。
+- glue-only:桥(brain-mcp `memory_*`)已现成,缺的是**纪律/触发点**,不是新模块。
+- 诚实:Hermes 的自动 nudge 是主交互绑定的,主交互没了就**不可能**靠它自动喂——必须显式顶替,别假装还在跑。
+
+## Considered Options
+
+| 选项 | 优点 | 缺点 | 风险 |
+|---|---|---|---|
+| **A(选中)学习回流回脑 + 三档旋钮** | 嘴在手 + 资产可移植同时成立;骑现成桥;符合"联邦记忆引用不吞并" | 要建 CC 侧回流纪律(顶替自动 nudge);用户模型自动深化需额外镜像 | 纪律不执行→回流漏(用 CI 不变式兜底) |
+| B 纯编排服务器(学习留 CC) | 最简单 | 资产锁回 CC=破使命;且那样不需要 Hermes 这个特定框架 | 长期复利锁死在可被替换的手里 |
+| C 退回 webui 主座舱喂养 Hermes | 自动闭环原样活 | 推翻 ADR 0020;座位又错 | 回到来回切窗口 |
+
+## Decision(落地机制 = 三档旋钮 + 回流纪律 + 可移植不变式)
+
+1. **桥回流纪律(③,常开;= background_review 的手侧重建)**。CC 在一段实质会话收尾时,把"会改变未来跨任务决策"
+   的高价值结论经 brain-mcp 上浮:`memory_write(target=memory)` 记教训/约定、`memory_write(target=user)` 更新用户画像;
+   可复用 skill **声明进 `team/skills` as-code**(随 repo 走),不留 CC 本地 `~/.claude/skills`。**判据沿用使命记忆教条**:
+   只有跨任务高价值才上浮,细节留原处用指针引(联邦记忆,引用不吞并)。
+2. **交互节奏旋钮(①,主)= cron 化 CC-runlog 回放(已定 2026-06-13)**。不靠创始人记得手动复盘,改为**定时把 CC
+   本周 runlog 摘要回放进一个 *primary* Hermes 会话**(真 Hermes 轮 → 触发记忆 nudge + background_review +(若开)用户模型)。
+   **⚠️ 关键设计约束(别踩坑)**:**不能用 Hermes 自己的 cron** —— Hermes cron job 跑在 `skip_memory=True`
+   (`scheduler.py:1758`,刻意防 cron 污染用户表征),正是要避开的死路。触发必须是**外部调度(系统/OC cron)→ 把摘要当一条
+   primary turn 注入**(如经 gateway/platform 消息入口,走正常 `run_agent` 轮 = `skip_memory=False`,`run_agent.py:2830` 的
+   `sync_all` 才会发生)。落地时**先实测所选入口确为 `skip_memory=False`** 再定。**嘴在手 ≠ 永不跟脑说话**,只是把"说话"自动化成回放。
+3. **原生/桥接执行比旋钮(②,保温)**。roster.hand 不要把**所有**角色都桥给 CC——留一部分走原生 hand,使 `curator`
+   有"活 skill 用量"信号、脑仍做真 agentic 活。**诚实标注**:此档**不可靠**喂 background_review(worker `skip_memory`),
+   只保温 curator 与"脑非纯 DB",别指望它救自进化。
+4. **用户模型(Honcho)= 镜像不搬家;先 Grade 1(已定 2026-06-13)**。事实:`config.yaml` 当前 `memory.provider: ''`
+   (Honcho **未开**),活的用户模型 = 内建 `USER.md`。**先走 Grade 1:USER.md 经桥 `memory_write(target=user)` 保鲜**(零新基建,
+   够用),Grade 2 以后再上。Grade 2(留作日后):开 Honcho provider + 桥把 **CC 的 user 轮转发进同一 Honcho peer**——Honcho 建模
+   的是**用户**不是 agent,故能从 CC 流继续深化,无需打开 Hermes chat。唯一不可逆残留 = 开了 Honcho 却不镜像 CC 流(配置错误,非定律)。
+5. **可移植不变式(CI-able,= as-code 真义)**。立一条规则:**高价值思维资产必须落在 `hermes-home`(git 备份)或
+   one-creator repo(as-code),绝不只在 CC 本地 `~/.claude`**。漂移即红(沿用 ADR consistency-invariant 范式)。
+
+## Consequences
+
+- **正**:嘴在手(0020)与资产可移植(使命)同时成立;复用现成桥(零新模块);学习沉淀回 git 备份的脑/repo,
+  CC 随时可换不丢复利;符合既有记忆分层教条。
+- **负 / 接受**:失去 Hermes "全自动 nudge" 的省心(改为显式回流纪律 + 低频主交互);用户模型自动深化要么手动补 USER.md、
+  要么开 Honcho + 镜像;② 档对自进化的贡献有限(诚实标注,不夸大)。
+- **落地状态(最小落地件;1/2 已建+实测 ✔✔,3/5 待办)**:
+  1. ✔✔**已建+实测**:`reflux_deposit` MCP 工具(hand-surface)→ 写可移植项目记忆 `hermes-home/projects/<slug>/memory.md`
+     + 排进每周摘要。引擎 `brain-mcp/reflux.py`。**CC 会话末调它**即回流(skill→`team/skills` 仍人工提升)。
+  2. ✔✔**已建+实测 = cron 化 replay**:`brain-mcp/reflux.py replay` + 包装 `team/scripts/oc-weekly-reflect.sh`,
+     注入 **API server :8642 `/v1/chat/completions`**(api_server.py:1010 的 agent 无 skip_memory=**实测 memory-enabled**)。
+     `reflux_replay` MCP 工具(orchestrator-only)供座舱手动触发。**坑已坐实**:不能用 Hermes cron(skip_memory=True)。
+  3. ☐ roster 标注哪些角色留原生 hand(② 档策略)。
+  4. ✔**已定 = 先 Grade 1**(USER.md 经桥 `memory_write(target=user)`);Grade 2(Honcho + 镜像桥)留日后。
+  5. ☐ 可移植不变式落成 validator/CI(资产不在 `~/.claude` 本地孤岛)。
+  + 运维待办:把 `oc-weekly-reflect.sh` 注册进**宿主 crontab**(每周一次,有 LLM 成本→创始人 opt-in;crontab 行见脚本头)。
+- **不变量**:① ADR 0020 的权威/交互模型不动;② 回流只上浮高价值结论(不吞并细节);③ 思维资产真相源 = `hermes-home` + repo,非 CC 本地。
+
+## Verification
+
+- **已实测(2026-06-13,对 live Hermes v2026.6.5)**:
+  - 离线:`brain-mcp/selftest_reflux.py` 16/16(deposit 可移植持久化 + 每周摘要 + replay 注入契约)+
+    `selftest_persona.py` 18/18(`reflux_deposit` 在手面、`reflux_replay` 被 thin 拒)。
+  - 在线 ①:`reflux_deposit`(经真 MCP,thin+orch 两面)→ 写进 `hermes-home/projects/one-creator/memory.md`(可移植)。
+  - 在线 ②(**核心价值实证**):`oc-weekly-reflect.sh` 注入 :8642 → **status 200 + 大脑自陈"已加载长期记忆"
+    并自主把"ADR 0021 reflux 上线"写进 curated `MEMORY.md`**(=Hermes 学习闭环被喂活,零 founder↔Hermes chat);
+    pending 成功 rotate 到 `shipped/`。坐实注入入口 `skip_memory=False`(probe 让大脑引用真实记忆事实通过)。
+- **断言级(持续)**:存在一条可机检规则——repo / hermes-home 里能找到 CC 这周产生的高价值结论(记忆/skill),
+  且 CC 本地 `~/.claude` 不是任何高价值资产的唯一副本。
+- **手感**:连续几周只用 CC 干活;周末检查 `hermes-home/memories` 与 `team/skills` 是否随之增长(回流在跑),
+  而非只有 CC 本地在长。
+- **用户模型**:`USER.md` 的 last-updated 不随"不跟 Hermes 说话"而冻(经桥保鲜在更新);若上 Grade 2,Honcho peer 的
+  representation 能反映近期 CC 对话。
+- **诚实红线**:不得宣称"原生执行已自动喂 background_review"——除非实测 worker 会话确实触发 skill review(当前判定:不会)。

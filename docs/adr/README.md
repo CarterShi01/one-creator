@@ -24,3 +24,4 @@
 | [0018](0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) | 移动端操作 CC:飞书做免费通知+审批,交互式远程做编码驱动 | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0019](0019-workflow-definition-declarative-orchestration-layer.md) | 工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化) | 🟡 proposed | 2026-06-13 | founder, architect |  |
 | [0020](0020-interaction-plane-on-hand-control-plane-on-brain.md) | 交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面 | ✅ accepted | 2026-06-13 | founder, architect |  |
+| [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |

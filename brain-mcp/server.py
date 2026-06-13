@@ -34,6 +34,7 @@ import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promot
 import persona as PERSONA  # noqa: E402  (ADR 0011: hand 面失明 — orchestrator-only tools gated)
 import think_tools as T  # noqa: E402  (ADR 0020: ①推理草拆,写 NOTHING — plan_request 的预览引擎)
 import plan_tools as PLAN  # noqa: E402  (ADR 0020: 审过的计划→原生结构落卡,带 dispatcher+HITL 安全外壳)
+import reflux as REFLUX  # noqa: E402  (ADR 0021: 学习回流回脑 — deposit 可移植持久化 / replay 注入 primary turn)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
 
@@ -294,6 +295,35 @@ def consult(question: str) -> dict:
     及能力缺口提示。不开 webui 也能在 CC 里问"谁该干 / 撞不撞门 / 有没有这个能力"。真要把活落成卡走
     plan_request→(审)→plan_commit。"""
     return TEAM.consult(question)
+
+
+# ── ADR 0021 · 学习面回流回脑:嘴在手上时,把学习闭合回脑(可移植),不锁进 CC 本地 ──────────
+# 手(CC)是主座舱,但 Hermes 的核心价值=「从交互里学习」的闭环只被人↔Hermes 主交互轮喂。
+# reflux_deposit = 确定性回流(手写进可移植项目记忆);reflux_replay = 把每周摘要注入 primary turn
+# 喂活大脑原生闭环(记忆 nudge + background_review)。两条都是 ADR 0020 的对偶:0020 闭合发起,0021 闭合学习。
+
+@mcp.tool()
+async def reflux_deposit(content: str, title: str | None = None,
+                         project: str | None = None, board: str | None = None,
+                         ctx: Context | None = None) -> dict:
+    """把一条「会改变未来跨任务决策」的高价值学习**回流回脑**(ADR 0021):写进**可移植**的项目记忆
+    (`hermes-home/projects/<slug>/memory.md`,git 备份)并排进每周回放摘要。**会话末用它**——别让你这段
+    交互学到的东西锁死在 CC 本地 `~/.claude`(=撞使命「不锁死」)。只上浮结论,细节留原处(联邦记忆)。"""
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return sc
+    return {"project": sc["board"], **REFLUX.deposit(content, slug=sc["board"], title=title)}
+
+
+@mcp.tool()
+def reflux_replay(dry_run: bool = False) -> dict:
+    """把本周「待回放」摘要当一条 *primary*(memory-enabled,`skip_memory=False`)turn 注入 Hermes
+    (ADR 0021),喂活大脑原生学习闭环(记忆 nudge + background_review + 日后 Honcho 用户模型)。
+    通常由外部 cron 周期跑(`team/scripts/oc-weekly-reflect.sh`);此处供 founder 座舱**手动触发**。
+    `dry_run` 只构造请求不发。**只编排面**(触发 LLM 轮=有成本的控制动作,thin 手不可)。"""
+    if not PERSONA.is_orchestrator():
+        return PERSONA.denied("reflux_replay")
+    return REFLUX.replay(dry_run=dry_run)
 
 
 # ── my_work:人挑卡的只读查询。一个人驱动手(CC/Codex)按自己 hand 看 OC 这个项目派给它的卡。

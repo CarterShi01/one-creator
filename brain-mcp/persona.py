@@ -28,6 +28,7 @@ ORCHESTRATOR_ONLY = frozenset({
     "kanban_sweep",       # deterministic housekeeping (reclaim/promote)
     "kanban_digest",      # per-turn board refresh for the orchestrator
     "plan_commit",        # ADR 0020:把审过的计划落成看板卡=控制结构写入=单写者动作,只 founder 座舱面
+    "reflux_replay",      # ADR 0021:把每周摘要注入 Hermes primary turn=触发 LLM 轮(成本/控制动作),只座舱面手动触发
 })
 
 # What the HAND keeps (thin surface), for reference/doc:
@@ -38,6 +39,8 @@ HAND_SURFACE = frozenset({
     # ADR 0020 交互面落手:手能"请求规划"(decompose 草案,写 NOTHING)+"咨询大脑"(只读决策信息)。
     # 这不破 0011 失明的真意(手仍不能写 board 结构;落卡=plan_commit 归编排面)。
     "plan_request", "consult",
+    # ADR 0021 学习回流:手在会话末把高价值学习写进可移植项目记忆(不锁 CC 本地)。只读不碰 board 结构。
+    "reflux_deposit",
     # memory_write/list/ingest_adr: 待定(归属未定),暂不在此分类
 })
 
