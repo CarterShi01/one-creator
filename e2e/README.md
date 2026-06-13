@@ -95,3 +95,63 @@ pure-chat 渲染、看板 UI、team 面板、DAG 这类 UI 用例,经 Windows �
   `signal(blocked, ...)` 而非 done。
 - **大脑零改动**:整套验证不改 brain / bridge / dispatcher 任何逻辑,只自动化
   「人把卡做完」这一步(详见 DESIGN.md §3)。
+
+## claude -p mock 覆盖能力(诚实边界)
+
+`claude -p` mock 替换的是「手动 CC」链里**人那一格**。手动 CC 的完整链:
+
+```
+收飞书 → oc-cc.sh founder(OC_SESSION=1 + brain-mcp orchestrator)
+       → awaiting_hand 挑卡 → kanban_get 读 → 干活(Read/Edit/Bash/测试)
+            ├─ CC 弹 permission,人逐个 allow/deny
+            ├─ CC 问"对吗/选哪个",人多轮纠偏
+            └─ 撞 7 硬门,人判断让它停
+       → signal(done)/kanban_complete(带 run_id)
+            → 常驻 bridge holder 收信号 → 原生 complete → 下游卡 promote
+```
+
+mock = `cd <demo仓>; OC_SESSION=1 OC_MCP_PERSONA=orchestrator claude -p "<brief>"
+--output-format stream-json --permission-mode bypassPermissions --max-turns N`,
+brief 里把"人的意图"写死,bridge holder 早就在心跳等它的 `signal`。
+
+| 手动 CC 行为 | mock 覆盖 | 说明 |
+|---|---|---|
+| 挑活 `awaiting_hand`/`my_work`/`kanban_get` | ✅ 完全 | 真线真调(CP10 实测) |
+| 真实干活:读写文件、跑命令、跑测试 | ✅ 完全 | CP10:改 mul bug→pytest 绿 |
+| 完成/阻塞 `signal done`/`kanban_complete`/`kanban_block` | ✅ 完全 | run-id 守卫照常 |
+| 跨界上报 `report kind=discovery` | ✅ 完全 | 内外环契约手侧动作 |
+| 按角色起 @role subagent | ✅ 可covered | brief 指定即可 |
+| 7 硬门自我克制 | 🟡 部分 | 测的是"模型按 SOUL 自觉拦门",**不是人点 deny** |
+| 逐条 permission 人工审批 | ❌ 不覆盖 | 现用 `bypassPermissions`=全自动放行 |
+| 多轮人机对话/中途纠偏 | ❌ 基本不覆盖 | `claude -p` 单发,人的临场判断只能预写进 brief |
+| 人的品味/上下文/战略改向 | ❌ 不覆盖 | 真人独有,只能近似 |
+| 模型档一致性 | 🟡 | 默认 sonnet 省钱,可 `E2E_CC_MODEL` 切 Opus |
+
+**结论**:忠实 mock「手动 CC 的**自主执行**段」(收卡→干→完成/阻塞的端到端闭环),
+足以做**流水线回归**;mock 不了「**人**的交互/判断」段(多轮对话、逐条审批、临场改向、
+品味)——这些被 brief 预设近似替代,是近似非等价。**做管道回归够用且真实;做手动 CC 的
+人机 UX 测试它不是替身。**
+
+往"人"那边再推的可选档(暂未启用):① `claude -p --input-format stream-json` /
+`--resume <session>` 脚本化多轮对话;② `--permission-mode default --permission-prompt-tool`
+按规则 mock 逐条 allow/deny;③ brief 指定角色 + Opus 档。
+
+## 跨界真人旅程(journey)—— 不要把 webui 和 CC 分开测
+
+> 真人不是"在 CLI 里干一段、再单独点 webui",而是**在多个面之间穿插操作**:webui 座舱
+> 发起/审批/看板 → 切进 CC 干活 → 回 webui 看 DAG/审下游门……所以**最真实的模拟是把
+> a-browser(webui)步骤与 claude -p(CC)步骤编织进同一条时间线**,而不是各测各的。
+
+per-surface 的单点用例(PC*/KB*/TM* 等)是**功能级覆盖**,保留;但要测"一个人的真实操作
+路径",需要 **journey(跨界旅程)** 用例,见 `e2e/scenarios/`。
+
+**为什么现在 per-surface 是分开的(机制约束,诚实说明)**:`run.sh`(bash)能起
+`claude -p`,但**调不了 a-browser**——a-browser 是 MCP 工具,只有**交互式 agent**(座舱 CC /
+我)能调。所以浏览器用例目前是"operator 驱动 + `run.sh record` 回填"。要把两者**自动穿插**,
+得有一个**同时握着 a-browser 和 shell 的 agent 级 driver**(座舱 CC 本身),bash 单独做不到。
+三个面共享**同一后端真值**(kanban board / brain),所以穿插天然成立——只是 driver 不是 bash。
+
+**journey 示例(`scenarios/journey-fix-bug.md`)**:① (webui)座舱发 goal「修复 oc-e2e-demo
+的 mul bug」→ brain decompose;② (webui 看板)看 card ready→bridge running + 收飞书;
+③ (CC claude -p mock)awaiting_hand→改→`signal done`;④ (webui)看板 done、DAG 更新、
+审下游门。**一条时间线、三面穿插、board 当共享真值**——这才是一个真人的操作旅程。
