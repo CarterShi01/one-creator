@@ -66,11 +66,24 @@ def main():
     ss = os.path.join(home, "hooks", "oc-session-start.sh")
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
     check("report-back hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
+    rfx = os.path.join(home, "hooks", "oc-reflux-deposit.sh")
+    check("reflux-deposit hook 已装 + 可执行(ADR 0021,hooks.yaml registry 驱动)",
+          os.path.exists(rfx) and os.access(rfx, os.X_OK))
     # settings.json hooks
     import json
     s = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
     check("settings.json 接了 SessionStart + Stop hook",
           "SessionStart" in s.get("hooks", {}) and "Stop" in s.get("hooks", {}))
+    # registry 驱动:Stop 下有 report-back + reflux-deposit 两个 hook(声明在 hooks.yaml,projector 全读)
+    stop_cmds = json.dumps(s["hooks"].get("Stop", []), ensure_ascii=False)
+    check("registry 驱动:Stop 含 report-back + reflux-deposit 两个 hook",
+          "oc-report-back.sh" in stop_cmds and "oc-reflux-deposit.sh" in stop_cmds)
+    r_rfx = subprocess.run(["bash", rfx], env=dict(env, HOME=home), capture_output=True, text=True)
+    try:
+        rfx_ok = "reflux_deposit" in json.loads(r_rfx.stdout)["hookSpecificOutput"]["additionalContext"]
+    except Exception:
+        rfx_ok = False
+    check("reflux hook 输出合法 advisory JSON 且提示 reflux_deposit", rfx_ok, r_rfx.stderr[-120:])
 
     # 版本戳(跨机防漂移,#2):.oc-harness-version 带 sha/repo/agents
     vp = os.path.join(home, ".oc-harness-version")
@@ -108,6 +121,8 @@ def main():
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
     s2 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
     check("幂等:重复 apply 不重复 hook", len(s2["hooks"]["SessionStart"]) == 1, str(len(s2["hooks"]["SessionStart"])))
+    check("幂等:Stop 稳定为 2 个 hook(report-back + reflux-deposit)",
+          len(s2["hooks"]["Stop"]) == 2, str(len(s2["hooks"]["Stop"])))
 
     import shutil
     shutil.rmtree(home, ignore_errors=True)

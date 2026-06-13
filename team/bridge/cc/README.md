@@ -22,11 +22,14 @@ team/bridge/cc/
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
 ├── commands/
 │   └── work.md               # /work slash 命令(my_work→按 assignee spawn @<role>→并行→回写)
-├── hooks/
-│   ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
-│   └── report-back.sh        # PostToolUse(Task)/Stop:subagent 完成 → 写状态回 board(经 brain-mcp 手面)
-└── settings.fragment.json    # 要并进 ~/.claude/settings.json 的 hooks + brain-mcp(手面)mcp 注册
+├── hooks.yaml                # ★CC hooks 声明注册表(config-as-code):声明挂哪些 hook;projector 全读
+└── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
+    ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
+    ├── report-back.sh        # Stop:提醒 subagent 把完成的卡写回 board(经 brain-mcp 手面)
+    └── reflux-deposit.sh     # Stop:提醒把高价值结论 reflux_deposit 回流回脑(ADR 0021)
 ```
+> 加一个 hook = `hooks/` 放脚本 + `hooks.yaml` 加一条 entry,**不改 projector**(范式可扩展;
+> scope=global 全装 / role / project 预留)。settings.json 由 projector 从 `hooks.yaml` 生成,不再手写 fragment。
 > ⚠️ **subagent 角色文件不在此手写**——从 `roster.yaml` 的 `owns/does_not`(→ `tools:` 白名单,ADR 0012/0013)
 > + `skills`(→ `skills:`)+ `mcp`/tools(→ `mcpServers:`)**派生**。projector 生成 `~/.claude/agents/<role>.md`。
 
@@ -37,7 +40,7 @@ team/scripts/project.sh cc --apply
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
 1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。
 2. **commands**:`commands/work.md` → `~/.claude/commands/work.md`(于是有 `/work`)。
-3. **hooks**:`hooks/*.sh` → `~/.claude/hooks/`,并把 `settings.fragment.json` 的 hooks 段**合并**进 `~/.claude/settings.json`。
+3. **hooks**:读 `hooks.yaml` 注册表 → 把每条声明的 hook 复制为 `~/.claude/hooks/oc-<name>.sh` 并幂等**合并**进 `~/.claude/settings.json`(声明驱动,加 hook 零代码改动)。
 4. **brain-mcp 手面**:注册 `claude mcp add --scope user brain-mcp …`(默认 hand persona,ADR 0011 失明)。
 
 → 之后任意 `cd <project> && claude`:自动带 `/work`、角色 subagent、surface/回写 hook、连 brain-mcp 手面。

@@ -70,14 +70,9 @@ for r in roles:
 shutil.copyfile(os.path.join(HARNESS, "commands", "work.md"),
                 os.path.join(HOME, "commands", "work.md"))
 
-# hooks(改名 oc-*,chmod +x)+ 合并 settings.json
-hook_map = {"session-start.sh": "oc-session-start.sh", "report-back.sh": "oc-report-back.sh"}
-for src, dst in hook_map.items():
-    d = os.path.join(HOME, "hooks", dst)
-    shutil.copyfile(os.path.join(HARNESS, "hooks", src), d)
-    os.chmod(d, 0o755)
-
-frag = json.load(open(os.path.join(HARNESS, "settings.fragment.json"), encoding="utf-8"))
+# hooks(声明驱动:读 bridge/cc/hooks.yaml → 复制 oc-<name>.sh + 幂等合并 settings.json)。
+# ★加 hook = hooks/ 放脚本 + hooks.yaml 加一条;不改本脚本(ADR 0007 ③物化,范式可扩展)。
+hreg = yaml.safe_load(open(os.path.join(HARNESS, "hooks.yaml"), encoding="utf-8")) or {}
 spath = os.path.join(HOME, "settings.json")
 settings = {}
 if os.path.exists(spath):
@@ -86,13 +81,22 @@ if os.path.exists(spath):
     except Exception:
         settings = {}
 settings.setdefault("hooks", {})
-event_cmd = {"SessionStart": os.path.join(HOME, "hooks", "oc-session-start.sh"),
-             "Stop": os.path.join(HOME, "hooks", "oc-report-back.sh")}
-for event, cmd in event_cmd.items():
+installed_hooks = []
+for h in (hreg.get("hooks") or []):
+    if not h.get("enabled", True):
+        continue
+    if h.get("scope", "global") != "global":
+        continue            # role/project scope:范式预留,projector 暂只物化 global(见 hooks.yaml)
+    nm, event, fil = h.get("name"), h.get("event"), h.get("file")
+    if not (nm and event and fil):
+        continue
+    dst = os.path.join(HOME, "hooks", f"oc-{nm}.sh")
+    shutil.copyfile(os.path.join(HARNESS, "hooks", fil), dst)
+    os.chmod(dst, 0o755)
     lst = settings["hooks"].setdefault(event, [])
-    # dedupe by command (idempotent re-apply)
-    if not any(cmd in json.dumps(e) for e in lst):
-        lst.append({"hooks": [{"type": "command", "command": cmd}]})
+    if not any(dst in json.dumps(e) for e in lst):   # 幂等去重 by command(重复 apply 不长)
+        lst.append({"hooks": [{"type": "command", "command": dst}]})
+    installed_hooks.append(f"oc-{nm}({event})")
 json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 # 版本戳(跨机防漂移,ADR 0013):记下本次物化用的声明 git SHA + 仓库路径 + brain 端点。
@@ -113,7 +117,7 @@ with open(os.path.join(HOME, ".oc-harness-version"), "w", encoding="utf-8") as f
 
 print(f"# ADR 0013 projector cc --apply → {HOME}")
 print(f"# agents 生成 {len(made)} 个:" + ", ".join(f"{n}({c})" for n, c, _ in made))
-print(f"# /work、hooks(oc-session-start/oc-report-back)、settings.json hooks 已装/合并。")
+print(f"# /work、hooks({', '.join(installed_hooks)})、settings.json hooks 已装/合并。")
 print("# ⬇ 还需你手动跑一次(注册 brain-mcp 手面,默认 hand persona/失明):")
 print(f"claude mcp add --scope user brain-mcp --transport http http://{ts}:8930/mcp")
 PY

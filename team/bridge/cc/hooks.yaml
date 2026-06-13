@@ -1,0 +1,56 @@
+# team/bridge/cc/hooks.yaml — CC hooks 声明注册表(config-as-code;ADR 0007 ③物化 / ADR 0013)。
+#
+# 单一真相源:CC 端要挂哪些 hook **声明在这里**,不在 ~/.claude 手写。projector
+# `team/scripts/project.sh cc --apply` 读此 → ① 复制 hooks/<file> 到 ~/.claude/hooks/oc-<name>.sh
+# (chmod +x)② 把 {event → command} 幂等合并进 ~/.claude/settings.json。
+#
+# ★加一个 hook = 在 hooks/ 放脚本 + 这里加一条 entry;**不改 projector**(范式可扩展、零代码改动)。
+#
+# entry 字段:
+#   name    必填。物化成 ~/.claude/hooks/oc-<name>.sh,并作为 settings.json 里的去重键。
+#   event   必填。CC hook 事件名(SessionStart / Stop / PreToolUse / PostToolUse / …)。
+#   file    必填。源脚本,相对本目录的 hooks/ 子目录。
+#   scope   选填(默认 global)。决定"哪些 CC 挂这个 hook":
+#             global  —— 所有 CC 实例都挂(当前 projector 已实装的唯一档)。
+#             role    —— 仅 roles:[...] 列出的角色 subagent 挂(范式预留,projector 暂跳过;
+#                        日后落在 agents/<role>.md 的 hooks 段)。需配 roles 字段。
+#             project —— 仅指定项目挂(范式预留;日后由项目根 .oc-hooks.yaml 提供,跨 repo)。
+#   enabled 选填(默认 true)。false = 声明但不物化(留作示例/暂关)。
+#   desc    选填。一句话说明 + ADR 引用。
+#
+# hook 脚本的【输出契约】见各脚本头。两种范式:
+#   advisory —— 输出 hookSpecificOutput.additionalContext:非阻塞提醒(本目录现有 3 个都是这种,
+#               与 report-back 一致;不打断 CC 结束,只注入一条提示)。
+#   blocking —— 输出 {"decision":"block","reason":…}:拦下结束逼 CC 续跑(需自带防循环,如 stop_hook_active)。
+#               当前无 blocking hook;要加时脚本自行决定输出,registry schema 不变。
+
+hooks:
+  - name: session-start          # → ~/.claude/hooks/oc-session-start.sh
+    event: SessionStart
+    file: session-start.sh
+    scope: global
+    enabled: true
+    desc: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
+
+  - name: report-back            # → ~/.claude/hooks/oc-report-back.sh
+    event: Stop
+    file: report-back.sh
+    scope: global
+    enabled: true
+    desc: "回写检查:做完的卡是否已 kanban_complete(带 run_id)/ report(ADR 0006/0008)"
+
+  - name: reflux-deposit         # → ~/.claude/hooks/oc-reflux-deposit.sh
+    event: Stop
+    file: reflux-deposit.sh
+    scope: global
+    enabled: true
+    desc: "学习回流:会话末提示把高价值结论 reflux_deposit 回流回可移植脑记忆(ADR 0021)"
+
+  # ── 范式预留示例(enabled:false,展示 role-scope 怎么声明;projector 暂只物化 global)──
+  # - name: dev-postedit-lint
+  #   event: PostToolUse
+  #   file: dev-postedit-lint.sh
+  #   scope: role
+  #   roles: [dev, frontend, devops]
+  #   enabled: false
+  #   desc: "(示例)写类角色 Edit 后跑 lint —— 仅挂指定角色 subagent"
