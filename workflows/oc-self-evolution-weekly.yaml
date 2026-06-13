@@ -11,7 +11,8 @@ trigger:
 
 inputs:
   per_topic: 5
-  notebook_dir: "/notebook/knowledge/oc-evolution"
+  notebook_dir: "/notebook/knowledge/oc-evolution"              # 报告落盘路径(容器内 /notebook)
+  notebook_url: "https://notebook.enjoyapier.cloud/knowledge/oc-evolution"  # 对应在线 SilverBullet 链接(= 文件路径去 /notebook 前缀、去 .md)
   feishu: "python3 /one-creator/brain-mcp/lark_notify.py send"   # 报告推飞书的命令(凭证读 .env/env)
 
 defaults:
@@ -52,7 +53,8 @@ tasks:
         ## agent-team 管理/构建(5 repo:简介/亮点/对 OC 借鉴点)
         ## ADR 标准/工具(5 repo:同上)
         ## 对 OC 的潜在改进影响(按「值得融 / 观望 / 不适合」分档,每条一句理由)
-      写完用 `{{feishu}} "📡 OC外部情报周报已出(<YYYY-Www>):<3-5句最关键发现>。全文见 notebook {{notebook_dir}}/intel-<YYYY-Www>.md"` 推飞书。
+      写完用 `{{feishu}} "📡 OC外部情报周报已出(<YYYY-Www>):<3-5句最关键发现>。在线全文 {{notebook_url}}/intel-<YYYY-Www>"` 推飞书
+      (★推的是在线 SilverBullet 链接、点开即看,不是文件路径)。
 
   - id: evolve
     role: oc-revolution               # 自我进化架构师(charter: team/roles/oc-revolution.md)
@@ -66,4 +68,5 @@ tasks:
       产出《OC 自我进化决策报告》(ADR 草案级:Context / Considered Options / Decision(融或不融+最小 glue) /
       Consequences / 落地路径)写入 {{notebook_dir}}/evolution-<当前ISO周 YYYY-Www>.md。
       纪律:**不自改系统,只提案**(落地走正常 ADR+PR);能上游 PR 的优先反哺社区。
-      写完用 `{{feishu}} "🧬 OC自我进化决策报告已出(<YYYY-Www>):本周建议<融入X/暂不动Y>,理由<一句>。全文见 notebook {{notebook_dir}}/evolution-<YYYY-Www>.md"` 推飞书。
+      写完用 `{{feishu}} "🧬 OC自我进化决策报告已出(<YYYY-Www>):本周建议<融入X/暂不动Y>,理由<一句>。在线全文 {{notebook_url}}/evolution-<YYYY-Www>"` 推飞书
+      (★推的是在线 SilverBullet 链接、点开即看)。
