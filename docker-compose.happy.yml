@@ -1,0 +1,124 @@
+# ── Happy 自托管 relay 栈(独立 overlay,与主 docker-compose.yml 解耦)─────────────
+# 设计:relay 只需被【宿主上的 happy-cli】(经 127.0.0.1:3005)和【手机】(经 Tailscale)
+# 够到,不必和大脑/其它容器通信 → 自带 happy-net,绝不挂 hermes-net,零风险不碰在跑的主栈。
+#
+# 起停(claude-user 需 docker 权限;若无,先 `sudo usermod -aG docker claude-user` 再重登):
+#   docker compose -f docker-compose.happy.yml --env-file .env.happy up -d --build
+#   docker compose -f docker-compose.happy.yml --env-file .env.happy logs -f oc-happy-server
+#   docker compose -f docker-compose.happy.yml --env-file .env.happy down
+# 详见 docker/happy-server/README.md。
+#
+# ⚠️ 第三方镜像 digest:claude-user 无 docker 权限,未能本地核 tag→digest(同主仓 socat 惯例)。
+#    上线前按本仓"不漂移"原则把下面 image 钉到 @sha256。
+
+services:
+  oc-happy-postgres:
+    image: postgres:16-bookworm
+    container_name: oc-happy-postgres
+    environment:
+      POSTGRES_USER: happy
+      POSTGRES_PASSWORD: "${HAPPY_PG_PASSWORD}"
+      POSTGRES_DB: happy
+    volumes:
+      - happy-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U happy -d happy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks: [happy-net]
+
+  oc-happy-redis:
+    image: redis:7-bookworm
+    container_name: oc-happy-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - happy-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks: [happy-net]
+
+  oc-happy-minio:
+    image: minio/minio:latest          # ⚠️ 钉 digest 见顶部
+    container_name: oc-happy-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY}"
+    volumes:
+      - happy-minio-data:/data
+    restart: unless-stopped
+    networks: [happy-net]
+
+  # 一次性:等 minio 就绪 → 建桶 → 设公读(blob 已 E2E 加密,公读仅暴露密文)。完成即退出。
+  oc-happy-minio-init:
+    image: minio/mc:latest             # ⚠️ 钉 digest 见顶部
+    container_name: oc-happy-minio-init
+    depends_on:
+      oc-happy-minio:
+        condition: service_started
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        until mc alias set h http://oc-happy-minio:9000 "$${S3_ACCESS_KEY}" "$${S3_SECRET_KEY}"; do
+          echo "waiting for minio…"; sleep 2;
+        done
+        mc mb -p "h/$${S3_BUCKET}" || true
+        mc anonymous set download "h/$${S3_BUCKET}" || true
+        echo "minio bucket ready: $${S3_BUCKET}"
+    environment:
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY}"
+      S3_BUCKET: "${S3_BUCKET}"
+    restart: "no"
+    networks: [happy-net]
+
+  oc-happy-server:
+    build:
+      context: ./docker/happy-server
+    image: one-creator/happy-server:cc
+    container_name: oc-happy-server
+    depends_on:
+      oc-happy-postgres:
+        condition: service_healthy
+      oc-happy-redis:
+        condition: service_healthy
+      oc-happy-minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3005"
+      DATABASE_URL: "postgresql://happy:${HAPPY_PG_PASSWORD}@oc-happy-postgres:5432/happy"
+      REDIS_URL: "redis://oc-happy-redis:6379"
+      HANDY_MASTER_SECRET: "${HANDY_MASTER_SECRET}"
+      S3_HOST: oc-happy-minio
+      S3_PORT: "9000"
+      S3_USE_SSL: "false"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY}"
+      S3_BUCKET: "${S3_BUCKET}"
+      # 手机要能取附件时,把它改成手机够得到的 minio 地址(Tailscale/域名);
+      # 纯文本会话同步不依赖它,初次 up 用占位即可启动。
+      S3_PUBLIC_URL: "${S3_PUBLIC_URL}"
+    # 只绑 127.0.0.1:宿主 happy-cli 走它;手机经 `tailscale serve` 代理到这里(见 README)。
+    # 绝不绑 0.0.0.0 上公网面(与 brain-mcp 同纪律)。
+    ports:
+      - "127.0.0.1:3005:3005"
+    restart: unless-stopped
+    networks: [happy-net]
+
+networks:
+  happy-net:
+    driver: bridge
+
+volumes:
+  happy-pg-data:
+  happy-redis-data:
+  happy-minio-data:
