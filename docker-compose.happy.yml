@@ -107,10 +107,13 @@ services:
       # 手机要能取附件时,把它改成手机够得到的 minio 地址(Tailscale/域名);
       # 纯文本会话同步不依赖它,初次 up 用占位即可启动。
       S3_PUBLIC_URL: "${S3_PUBLIC_URL}"
-    # 只绑 127.0.0.1:宿主 happy-cli 走它;手机经 `tailscale serve` 代理到这里(见 README)。
-    # 绝不绑 0.0.0.0 上公网面(与 brain-mcp 同纪律)。
+    # 私域方案(path A):① 127.0.0.1 → 宿主 happy-cli;② tailnet IP(100.80.85.62)→ 手机/Mac 经
+    # Tailscale 私域直连(claude-user 跑不了 `tailscale serve`,改 docker 绑 tailnet 接口;仅 tailnet 可达,
+    # 非公网,与 brain-mcp 同纪律)。墙内连不稳由自建 DERP(docker-compose.derper.yml)兜底。
+    # 绝不绑 0.0.0.0 上公网面。
     ports:
       - "127.0.0.1:3005:3005"
+      - "100.80.85.62:3005:3005"
     restart: unless-stopped
     networks: [happy-net]
 
