@@ -1,70 +1,78 @@
-# `docker/happy-server/` —— Happy 自托管 relay(手机操控 CC 的中继)
+# `docker/happy-server/` —— Happy 自托管 relay(standalone 单容器)
 
-落地 ADR [0018](../../docs/adr/0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) 的"交互式远程驱动"那一侧:把 [Happy](https://happy.engineering)
-的 relay 自托管在本机(新加坡 Ubuntu),手机经 Tailscale 连它来操控宿主上的 CC 交互会话。
+让【中国手机】经 Tailscale 私域操控【新加坡 Ubuntu 上的 Claude Code】。relay 是 E2E 加密的哑中继:
+所有消息在你设备上加密后才到 relay,relay(以及官方云)都解不开。落地 ADR
+[0018](../../docs/adr/0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) 的"交互式远程驱动"侧。
 **计费=订阅**(happy-cli 包的是已登录的交互式 `claude`,非 headless),不触发 6-15 计量池。
 
-## 拓扑(谁在哪)
-```
-宿主 VM-0-13-ubuntu
-├─ claude-user
-│   ├─ claude (CC)              ← 已有,不动
-│   └─ happy (happy-cli)        ← 已装;用 `happy` 代替 `claude` 起"可手机操控"的会话
-│        └─ 连 HAPPY_SERVER_URL=http://127.0.0.1:3005(本机 relay)
-│
-└─ docker (docker-compose.happy.yml,自有 happy-net,不碰主栈)
-    ├─ oc-happy-postgres   ├─ oc-happy-redis   ├─ oc-happy-minio(+init 建桶)
-    └─ oc-happy-server     ← relay 本体,绑 127.0.0.1:3005
-                              手机 ← Tailscale(`tailscale serve` 代理 3005,带 TLS)
-```
-**为什么 relay 单独一张网**:它只需被宿主 happy-cli 和手机够到,不和大脑通信 → 解耦、零风险、可独立 up/down/删。
+## 架构(2026-06 换成 standalone)
 
-## 一、起 relay(需 docker 权限)
-claude-user 当前**不在 docker 组**(`/var/run/docker.sock` 660 root:docker)。二选一:
-- 一次性授权(推荐):`sudo usermod -aG docker claude-user` → 重新登录 → 之后免 sudo。
-- 或每条命令前加 `sudo`。
+```
+手机 Happy app ──Tailscale(直连优先 / 自建 DERP 兜底)──> 新加坡 Ubuntu
+                                                          ├─ tailscale serve :443 → 127.0.0.1:3005
+                                                          └─ oc-happy-server(standalone:PGlite 内嵌 + 本地文件 + 内存事件总线)
+宿主 happy-cli ──HAPPY_SERVER_URL=http://127.0.0.1:3005──┘   绑 127.0.0.1:3005 + tailnet 100.80.85.62:3005
+```
+
+**单容器、无外部依赖**——不再需要 postgres / redis / minio(旧多容器栈备份在仓库根
+`docker-compose.happy.yml.multistack-bak`,git 历史亦留旧版)。relay 自有 `happy-net`,不碰主栈。
+
+## 为什么换:旧版只有 /v1,手机 /v3 全 404
+
+旧镜像从 `slopus/happy-server` build(该 repo 已于 2026-02 archived,开发并入 monorepo
+`slopus/happy`)。archived 版**没有 `/v3` API**,而现在的手机 app(1.7)/ cli(1.1.8)发消息走
+`POST /v3/sessions/<id>/messages` → 旧 server 一律 **404**,表现为"手机发消息没反应"。
+新版从 monorepo 的 **standalone server** build,自带 `/v3`,问题消失。
+
+## 构建
 
 ```bash
-cd ~/workspace/one-creator-work2
-# 1) 准备 env(.env.happy 已生成强密钥并 gitignore;参考 .env.happy.example)
-# 2) 构建并启动(首次会 git clone+yarn build happy-server,几分钟)
-docker compose -f docker-compose.happy.yml --env-file .env.happy up -d --build
-# 3) 看日志确认迁移+启动
-docker compose -f docker-compose.happy.yml --env-file .env.happy logs -f oc-happy-server
-#    期望:prisma migrate deploy 成功 → "starting … on PORT=3005"
-# 4) 健康探针
-curl -fsS http://127.0.0.1:3005/ && echo OK   # 或看 server 暴露的健康路由
+docker/happy-server/build-standalone.sh        # 钉死 monorepo commit,可复现
+# 产出镜像:one-creator/happy-server:v3
 ```
-停止:`… down`(留卷);抹库重来:`… down -v`。
 
-## 二、happy-cli(已装在 claude-user,无需 docker)
-- 依赖 **Node ≥ 20**(已用 nvm 装 v20,`nvm alias default 20`)。新开 shell 若 `happy` 报 string-width 正则错=落回 node18,先 `nvm use 20`。
-- 包名已从 `happy-coder` 更名 `happy`;已装,`which happy` → `~/.npm-global/bin/happy`。
+脚本做三件事:① clone `slopus/happy` 到钉死 commit;② 把 monorepo Dockerfile 里 `pnpm --filter
+happy-server build` 这步设为 no-op(运行时用 `tsx standalone.ts` 直跑源码,不需 build 产物,且该
+build 步的 typecheck 会因 spec 引用未拷入的 happy-app 而挂);③ `docker build` 出 `:v3`。
+
+## 起停
 
 ```bash
-nvm use 20
-export HAPPY_SERVER_URL=http://127.0.0.1:3005   # 指向本机自托管 relay
-happy auth login                                # 出二维码 → 手机 Happy App 扫码配对(E2E 密钥不过 server)
-happy                                            # 代替 `claude` 起会话;之后手机即可接管
-happy auth status                                # 查认证态
-happy doctor                                     # 诊断
+ENV=/home/claude-user/workspace/one-creator-work2/.env.happy   # 内含 HANDY_MASTER_SECRET
+docker compose -f docker-compose.happy.yml --env-file "$ENV" up -d
+docker compose -f docker-compose.happy.yml --env-file "$ENV" logs -f oc-happy-server
+docker compose -f docker-compose.happy.yml --env-file "$ENV" down
 ```
-⚠️ **计费护栏**:确保该 shell 无 `ANTHROPIC_API_KEY`(否则 claude 优先走 API 计费)。
 
-## 三、手机经 Tailscale 连(中国手机用 iPhone)
-relay 只绑 127.0.0.1,用 Tailscale 出网更干净(不上公网):
+> ⚠️ 起停时会有 "orphan containers" 警告(主栈容器与本 compose 同 project 名),**无害**;
+> 绝不要加 `--remove-orphans`(会误删在跑的主栈)。
+
+## 环境变量(standalone)
+
+| 变量 | 必需 | 说明 |
+|------|------|------|
+| `HANDY_MASTER_SECRET` | 是 | auth/加密主密钥(从 `.env.happy` 注入) |
+| `PUBLIC_URL` | 否 | 发给客户端的文件 URL 基址;设为手机够得到的 `https://vm-0-13-ubuntu.tailc5ed2d.ts.net`(经 tailscale serve) |
+| `PORT` / `DATA_DIR` / `PGLITE_DIR` | 否 | 默认 3005 / /data / /data/pglite |
+
+数据持久化在 docker 卷 `happy-data`(PGlite 在 `/data/pglite`,文件上传在 `/data/files`)。
+
+## 配对(换库后需重扫一次)
+
+PGlite 是新空库,旧 server 上建的 session 不在新库 → 重新配对:
+
 ```bash
-tailscale serve --bg --https=443 http://127.0.0.1:3005   # 给 relay 一个 tailnet HTTPS 地址
+hcc auth login --force     # 在【真终端】跑(Ink TUI 出二维码);--force 清旧凭证重新出码
+# 手机 Happy app 扫码 → 终端显示 ✓ Authentication successful
+hcc                        # 在要干活的目录起会话 → 手机下拉刷新会话列表 → 点新 session 发消息
 ```
-- 手机:装官方 Happy(**iPhone**——安卓 FCM 推送墙内不可达)→ 加入同一 tailnet → App 设置里
-  把 **Relay Server URL** 填成上面 `tailscale serve` 给出的 https 地址 → 扫 `happy auth login` 的码配对。
-- 取附件需把 `.env.happy` 的 `S3_PUBLIC_URL` 改成手机够得到的 minio 地址(tailnet/域名);纯文本会话不依赖。
 
-## 状态与未验证项(诚实清单)
-- ✅ **已验证**:happy-cli 装好、node20 下正常运行、识别 `HAPPY_SERVER_URL`、`auth status` 可用。
-- ✅ **已写好待 build**:relay 全套 compose + Dockerfile(修了官方 runner 不拷 prisma 的缺口,补自动迁移)。
-- ⛔ **claude-user 无 docker 权限,以下未能我侧 build/起验证**,需授权后跑通:
-  1. 镜像能否 build 成功(happy-server commit `922a62f` + tsx 启动)。
-  2. **中国 iPhone → 新加坡 relay 经 Tailscale 的连通性**(全方案唯一硬不确定点,先打这关)。
-  3. **自托管推送是否真响**(归档版 server 只见 push token 注册路由,投递逻辑或在主仓;不响则用脑侧 Hermes/飞书通知兜底)。
-- ☐ **上线前 TODO**:把 postgres/redis/minio/mc 四个第三方镜像钉 `@sha256`(本仓不漂移约定)。
+`~/.happy/access.key` 是账号身份(主密钥只在手机上),换 server 不受影响;首次连新库会自动
+重建账号(零注册模型:keypair 即账号)。`hcc` = 任意目录可用的便捷脚本(`~/.npm-global/bin/hcc`,
+内含 node20 + `HAPPY_SERVER_URL`)。
+
+## 维护
+
+- 升级:改 `build-standalone.sh` 的 `PIN` 重跑脚本 → `up -d`(compose 会用新 `:v3`)。
+- DERP 中继(墙内兜底)见 `docker/derper/`;tailscale serve 由宿主侧维护(claude-user 跑不了,需宿主 root)。
+- ⚠️ 计费护栏:起 `happy`/`hcc` 的 shell 不能有 `ANTHROPIC_API_KEY`(否则 claude 优先走 API 计费)。

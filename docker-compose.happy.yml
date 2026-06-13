@@ -1,116 +1,35 @@
-# ── Happy 自托管 relay 栈(独立 overlay,与主 docker-compose.yml 解耦)─────────────
-# 设计:relay 只需被【宿主上的 happy-cli】(经 127.0.0.1:3005)和【手机】(经 Tailscale)
-# 够到,不必和大脑/其它容器通信 → 自带 happy-net,绝不挂 hermes-net,零风险不碰在跑的主栈。
+# ── Happy 自托管 relay(新版 standalone:单容器 + PGlite 内嵌,无外部依赖)─────────────
+# 旧版多容器(postgres/redis/minio)已废弃 → 备份在 docker-compose.happy.yml.multistack-bak。
+# 换它的原因:旧 `slopus/happy-server`(已 archived,commit 922a62f)只有 /v1 API,而现在的
+#   手机 app(1.7)/ cli(1.1.8)用 /v3 → 消息全 404 发不出。新版 monorepo(slopus/happy)的
+#   standalone server 内嵌 PGlite + 本地文件存储 + 内存事件总线,自带 /v3,单容器搞定。
 #
-# 起停(claude-user 需 docker 权限;若无,先 `sudo usermod -aG docker claude-user` 再重登):
-#   docker compose -f docker-compose.happy.yml --env-file .env.happy up -d --build
-#   docker compose -f docker-compose.happy.yml --env-file .env.happy logs -f oc-happy-server
-#   docker compose -f docker-compose.happy.yml --env-file .env.happy down
+# 镜像 build(从 slopus/happy monorepo;server 用 tsx 直跑源码,build 步设 no-op 见 Dockerfile.ocfix):
+#   docker build -t one-creator/happy-server:v3 -f <monorepo>/Dockerfile.ocfix <monorepo>
 # 详见 docker/happy-server/README.md。
 #
-# ⚠️ 第三方镜像 digest:claude-user 无 docker 权限,未能本地核 tag→digest(同主仓 socat 惯例)。
-#    上线前按本仓"不漂移"原则把下面 image 钉到 @sha256。
+# 起停(claude-user 在 docker 组):
+#   docker compose -f docker-compose.happy.yml --env-file <path>/.env.happy up -d
+#   docker compose -f docker-compose.happy.yml --env-file <path>/.env.happy logs -f oc-happy-server
+#   docker compose -f docker-compose.happy.yml --env-file <path>/.env.happy down
 
 services:
-  oc-happy-postgres:
-    image: postgres:16-bookworm
-    container_name: oc-happy-postgres
-    environment:
-      POSTGRES_USER: happy
-      POSTGRES_PASSWORD: "${HAPPY_PG_PASSWORD}"
-      POSTGRES_DB: happy
-    volumes:
-      - happy-pg-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U happy -d happy"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-    networks: [happy-net]
-
-  oc-happy-redis:
-    image: redis:7-bookworm
-    container_name: oc-happy-redis
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - happy-redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-    networks: [happy-net]
-
-  oc-happy-minio:
-    image: minio/minio:latest          # ⚠️ 钉 digest 见顶部
-    container_name: oc-happy-minio
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: "${S3_ACCESS_KEY}"
-      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY}"
-    volumes:
-      - happy-minio-data:/data
-    restart: unless-stopped
-    networks: [happy-net]
-
-  # 一次性:等 minio 就绪 → 建桶 → 设公读(blob 已 E2E 加密,公读仅暴露密文)。完成即退出。
-  oc-happy-minio-init:
-    image: minio/mc:latest             # ⚠️ 钉 digest 见顶部
-    container_name: oc-happy-minio-init
-    depends_on:
-      oc-happy-minio:
-        condition: service_started
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        set -e
-        until mc alias set h http://oc-happy-minio:9000 "$${S3_ACCESS_KEY}" "$${S3_SECRET_KEY}"; do
-          echo "waiting for minio…"; sleep 2;
-        done
-        mc mb -p "h/$${S3_BUCKET}" || true
-        mc anonymous set download "h/$${S3_BUCKET}" || true
-        echo "minio bucket ready: $${S3_BUCKET}"
-    environment:
-      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
-      S3_SECRET_KEY: "${S3_SECRET_KEY}"
-      S3_BUCKET: "${S3_BUCKET}"
-    restart: "no"
-    networks: [happy-net]
-
   oc-happy-server:
-    build:
-      context: ./docker/happy-server
-    image: one-creator/happy-server:cc
+    image: one-creator/happy-server:v3
     container_name: oc-happy-server
-    depends_on:
-      oc-happy-postgres:
-        condition: service_healthy
-      oc-happy-redis:
-        condition: service_healthy
-      oc-happy-minio-init:
-        condition: service_completed_successfully
+    # 新版 CMD 自带:tsx standalone.ts migrate && tsx standalone.ts serve(PGlite 自动建库迁移)
     environment:
       NODE_ENV: production
       PORT: "3005"
-      DATABASE_URL: "postgresql://happy:${HAPPY_PG_PASSWORD}@oc-happy-postgres:5432/happy"
-      REDIS_URL: "redis://oc-happy-redis:6379"
+      DATA_DIR: /data
+      PGLITE_DIR: /data/pglite
       HANDY_MASTER_SECRET: "${HANDY_MASTER_SECRET}"
-      S3_HOST: oc-happy-minio
-      S3_PORT: "9000"
-      S3_USE_SSL: "false"
-      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
-      S3_SECRET_KEY: "${S3_SECRET_KEY}"
-      S3_BUCKET: "${S3_BUCKET}"
-      # 手机要能取附件时,把它改成手机够得到的 minio 地址(Tailscale/域名);
-      # 纯文本会话同步不依赖它,初次 up 用占位即可启动。
-      S3_PUBLIC_URL: "${S3_PUBLIC_URL}"
-    # 私域方案(path A):① 127.0.0.1 → 宿主 happy-cli;② tailnet IP(100.80.85.62)→ 手机/Mac 经
-    # Tailscale 私域直连(claude-user 跑不了 `tailscale serve`,改 docker 绑 tailnet 接口;仅 tailnet 可达,
-    # 非公网,与 brain-mcp 同纪律)。墙内连不稳由自建 DERP(docker-compose.derper.yml)兜底。
-    # 绝不绑 0.0.0.0 上公网面。
+      # 发给客户端的文件 URL 基址:手机经 tailscale serve 的 MagicDNS https 够到本机
+      PUBLIC_URL: "https://vm-0-13-ubuntu.tailc5ed2d.ts.net"
+    volumes:
+      - happy-data:/data          # PGlite(/data/pglite)+ 文件上传(/data/files),持久化
+    # 私域方案(path A):① 127.0.0.1 → `tailscale serve` 反代 + 宿主 happy-cli;
+    #   ② tailnet IP(100.80.85.62)→ 手机/Mac 经 Tailscale 私域直连。绝不绑 0.0.0.0 上公网。
     ports:
       - "127.0.0.1:3005:3005"
       - "100.80.85.62:3005:3005"
@@ -122,6 +41,4 @@ networks:
     driver: bridge
 
 volumes:
-  happy-pg-data:
-  happy-redis-data:
-  happy-minio-data:
+  happy-data:
