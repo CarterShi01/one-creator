@@ -69,21 +69,24 @@ def main():
     rfx = os.path.join(home, "hooks", "oc-reflux-deposit.sh")
     check("reflux-deposit hook 已装 + 可执行(ADR 0021,hooks.yaml registry 驱动)",
           os.path.exists(rfx) and os.access(rfx, os.X_OK))
-    # settings.json hooks
+    # settings.json hooks — registry 驱动:3 个 hook 全落 SessionStart(Stop 不支持 additionalContext)
     import json
     s = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
-    check("settings.json 接了 SessionStart + Stop hook",
-          "SessionStart" in s.get("hooks", {}) and "Stop" in s.get("hooks", {}))
-    # registry 驱动:Stop 下有 report-back + reflux-deposit 两个 hook(声明在 hooks.yaml,projector 全读)
-    stop_cmds = json.dumps(s["hooks"].get("Stop", []), ensure_ascii=False)
-    check("registry 驱动:Stop 含 report-back + reflux-deposit 两个 hook",
-          "oc-report-back.sh" in stop_cmds and "oc-reflux-deposit.sh" in stop_cmds)
-    r_rfx = subprocess.run(["bash", rfx], env=dict(env, HOME=home), capture_output=True, text=True)
+    ss_cmds = json.dumps(s["hooks"].get("SessionStart", []), ensure_ascii=False)
+    check("settings.json SessionStart 含 3 个 oc hook(session-start/report-back/reflux-deposit)",
+          all(x in ss_cmds for x in ("oc-session-start.sh", "oc-report-back.sh", "oc-reflux-deposit.sh")))
+    check("settings.json 无 Stop hook(additionalContext 对 Stop 非法,已全移 SessionStart)",
+          not s["hooks"].get("Stop"))
+    # OC gate:不带 OC_SESSION → hook 静默放过(空输出);带 OC_SESSION=1 → 出合法 additionalContext
+    r_off = subprocess.run(["bash", rfx], env=dict(env, HOME=home), capture_output=True, text=True)
+    check("OC gate:非 OC 会话(无 OC_SESSION)→ hook 静默(空输出 + 退出0)",
+          r_off.returncode == 0 and r_off.stdout.strip() == "", repr(r_off.stdout[:60]))
+    r_rfx = subprocess.run(["bash", rfx], env=dict(env, HOME=home, OC_SESSION="1"), capture_output=True, text=True)
     try:
         rfx_ok = "reflux_deposit" in json.loads(r_rfx.stdout)["hookSpecificOutput"]["additionalContext"]
     except Exception:
         rfx_ok = False
-    check("reflux hook 输出合法 advisory JSON 且提示 reflux_deposit", rfx_ok, r_rfx.stderr[-120:])
+    check("OC 会话(OC_SESSION=1)reflux hook 出合法 additionalContext 且提示 reflux_deposit", rfx_ok, r_rfx.stderr[-120:])
 
     # 版本戳(跨机防漂移,#2):.oc-harness-version 带 sha/repo/agents
     vp = os.path.join(home, ".oc-harness-version")
@@ -96,7 +99,7 @@ def main():
 
     # session-start hook 漂移自检:篡改 sha → 输出含告警且仍是合法 JSON
     ss_path = os.path.join(home, "hooks", "oc-session-start.sh")
-    henv = dict(env, HOME=home)
+    henv = dict(env, HOME=home, OC_SESSION="1")   # OC 会话才触发(gate),drift 测试需带它
     r_clean = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
     try:
         c_clean = json.loads(r_clean.stdout)["hookSpecificOutput"]["additionalContext"]
@@ -117,12 +120,19 @@ def main():
     # 重新物化恢复 stamp(后续幂等检查用)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
 
-    # 幂等:再跑一次,hook 不重复
+    # 幂等:再跑一次,hook 不重复(SessionStart 稳定为 3)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
     s2 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
-    check("幂等:重复 apply 不重复 hook", len(s2["hooks"]["SessionStart"]) == 1, str(len(s2["hooks"]["SessionStart"])))
-    check("幂等:Stop 稳定为 2 个 hook(report-back + reflux-deposit)",
-          len(s2["hooks"]["Stop"]) == 2, str(len(s2["hooks"]["Stop"])))
+    check("幂等:重复 apply SessionStart 稳定为 3 个 hook(不重复)",
+          len(s2["hooks"]["SessionStart"]) == 3, str(len(s2["hooks"]["SessionStart"])))
+    # prune:模拟旧的 oc Stop hook 残留 → 再 apply 应被清掉(收敛到 registry,治本次 schema 迁移)
+    s2["hooks"].setdefault("Stop", []).append(
+        {"hooks": [{"type": "command", "command": os.path.join(home, "hooks", "oc-report-back.sh")}]})
+    json.dump(s2, open(os.path.join(home, "settings.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
+    s3 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
+    check("prune:旧 oc Stop hook 残留被清(收敛 registry,只剩 SessionStart×3)",
+          not s3["hooks"].get("Stop") and len(s3["hooks"]["SessionStart"]) == 3)
 
     import shutil
     shutil.rmtree(home, ignore_errors=True)

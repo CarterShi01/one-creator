@@ -25,11 +25,14 @@ team/bridge/cc/
 ├── hooks.yaml                # ★CC hooks 声明注册表(config-as-code):声明挂哪些 hook;projector 全读
 └── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
     ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
-    ├── report-back.sh        # Stop:提醒 subagent 把完成的卡写回 board(经 brain-mcp 手面)
-    └── reflux-deposit.sh     # Stop:提醒把高价值结论 reflux_deposit 回流回脑(ADR 0021)
+    ├── report-back.sh        # SessionStart:回写纪律(做完的卡必回写 board)
+    └── reflux-deposit.sh     # SessionStart:学习回流纪律(高价值结论 reflux_deposit 回脑,ADR 0021)
 ```
 > 加一个 hook = `hooks/` 放脚本 + `hooks.yaml` 加一条 entry,**不改 projector**(范式可扩展;
-> scope=global 全装 / role / project 预留)。settings.json 由 projector 从 `hooks.yaml` 生成,不再手写 fragment。
+> scope=global 全装 / role / project 预留;**gate=oc-session 把 hook 限定在 OC 工作会话**)。
+> ★三个都落 **SessionStart**:`additionalContext` 对 **Stop 非法**(会报 Invalid input),非阻塞提醒只能落 SessionStart 当 standing 纪律。
+> ★三个都 **gate:oc-session**:仅 `oc-cc.sh` 启动(置 `OC_SESSION=1`)的会话触发;日常 plain `claude` 静默放过。
+> settings.json 由 projector 从 `hooks.yaml` 生成(含 **prune**:删了/改了的旧 oc hook 重 apply 即清),不再手写 fragment。
 > ⚠️ **subagent 角色文件不在此手写**——从 `roster.yaml` 的 `owns/does_not`(→ `tools:` 白名单,ADR 0012/0013)
 > + `skills`(→ `skills:`)+ `mcp`/tools(→ `mcpServers:`)**派生**。projector 生成 `~/.claude/agents/<role>.md`。
 

@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Stop hook — 安全网:turn 结束时提醒 CC 把做完的卡回写看板(OC work-mode, ADR 0013)。
+# SessionStart hook — 回写纪律(OC work-mode, ADR 0008/0013)。开场注入一条 standing 纪律:
+# 本会话每做完一张卡就回写看板(kanban_complete 带 run_id / 失败阻塞 report),别攒到最后。
 #
-# 回写本身经 brain-mcp(kanban_complete/report,模型侧 MCP),shell 不直接写;故本 hook 注入一条
-# 提醒,兜底"边做边写"纪律(防止 subagent 做完没回写 → 看板与现实脱节,ADR 0006/0008)。
+# 为什么 SessionStart 而非 Stop:`additionalContext` 在 CC 里**只对 SessionStart/UserPromptSubmit/
+# PostToolUse 合法,Stop 不合法**(Stop 输出 additionalContext 会报 "Invalid input")。故落 SessionStart
+# 当 standing 纪律(整会话有效)。要"结束前强制"再考虑 Stop 的 decision:block(会打断,本目录暂不用)。
 #
-# ⚠️ STUB:模板。理想用 PostToolUse(matcher=Task) 在每个 subagent 完成时触发;当前 CC 无 SubagentStop,
-# 故先用 Stop 兜底(ADR 0013)。projector 装到 ~/.claude/hooks/ 并接进 settings。
+# 回写本身经 brain-mcp(模型侧 MCP),shell 不直接写;本 hook 只注入纪律提示。
 set -euo pipefail
+
+# OC-only:仅 OC 工作会话(oc-cc.sh 启动、置 OC_SESSION=1)才触发;日常 plain claude 静默放过。
+[ "${OC_SESSION:-}" = "1" ] || exit 0
 cat <<'JSON'
 {
   "hookSpecificOutput": {
-    "hookEventName": "Stop",
-    "additionalContext": "回写检查(OC work-mode):刚才做完的卡是否已 kanban_complete(带 expected_run_id)或对失败/阻塞 report?未回写的现在补上——看板是单一真相源,做完必回写(ADR 0008)。"
+    "hookEventName": "SessionStart",
+    "additionalContext": "回写纪律(OC work-mode, ADR 0008):本会话每做完一张卡,立即 kanban_complete(带 expected_run_id)或对失败/阻塞 report——看板是单一真相源,做完必回写,别攒到最后。"
   }
 }
 JSON

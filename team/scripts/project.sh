@@ -81,6 +81,11 @@ if os.path.exists(spath):
     except Exception:
         settings = {}
 settings.setdefault("hooks", {})
+# prune:先清掉本 projector 管的所有 oc-*.sh hook(任意 event),再按 registry 重加 → 真·收敛
+# (含删除/改 event:删了的、从 Stop 改到 SessionStart 的旧条目都会被清,不残留)。非 oc-* 的 hook 不动。
+_oc_prefix = os.path.join(HOME, "hooks", "oc-")
+for _ev in list(settings.get("hooks", {}).keys()):
+    settings["hooks"][_ev] = [e for e in settings["hooks"][_ev] if _oc_prefix not in json.dumps(e)]
 installed_hooks = []
 for h in (hreg.get("hooks") or []):
     if not h.get("enabled", True):

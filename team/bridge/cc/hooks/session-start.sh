@@ -5,8 +5,12 @@
 # 注:board 经 brain-mcp(MCP,模型侧)读,shell hook 不直接拿数据;故本 hook 用 additionalContext
 # 注入一条指令,让 CC 一开场就自己去 my_work + 列待审硬门。这是"零命令看全局"的实现。
 #
-# ⚠️ STUB:模板。projector(team/scripts/project.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
+# projector(team/scripts/project.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
 set -euo pipefail
+
+# OC-only(见 hooks.yaml gate:oc-session):仅 OC 工作会话(oc-cc.sh 启动、置 OC_SESSION=1)才触发;
+# 日常 plain `claude` 不带 OC_SESSION → 静默放过,不打扰常规 CC 工作。
+[ "${OC_SESSION:-}" = "1" ] || exit 0
 
 # 漂移自检(跨机,ADR 0013):读 --apply 写的版本戳,比对仓库 HEAD(纯本地,不联网)。
 # 落后 = 你 pull 了新声明却没重跑 --apply → 角色/工具可能过时。便宜检查,只读 git。
