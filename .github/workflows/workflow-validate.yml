@@ -4,9 +4,9 @@
 name: workflow-validate
 on:
   pull_request:
-    paths: ["workflows/**", "team/roster.yaml", "team/scripts/workflow.py"]
+    paths: ["workflows/**", "team/roster.yaml"]
   push:
-    paths: ["workflows/**", "team/roster.yaml", "team/scripts/workflow.py"]
+    paths: ["workflows/**", "team/roster.yaml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -16,4 +16,4 @@ jobs:
         with: { python-version: "3.x" }
       - run: pip install pyyaml
       - name: Validate all workflow templates against roster
-        run: python3 team/scripts/workflow.py validate --all
+        run: python3 workflows/scripts/workflow.py validate --all

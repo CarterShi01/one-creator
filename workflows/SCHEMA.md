@@ -1,7 +1,7 @@
 # workflow.yaml —— OC 声明式工作流模板 schema(ADR 0019)
 
 一份 `workflow.yaml` = 可保存、可复用、声明式的【角色 × 步骤顺序 × 依赖边 × 触发】编排模板。
-它**先于任何一次运行而存在**;被触发时,经 `team/scripts/workflow.py instantiate` 展开成一张
+它**先于任何一次运行而存在**;被触发时,经 `workflows/scripts/workflow.py instantiate` 展开成一张
 kanban task-DAG(节点→card、依赖→task_links),之后由原生 Hermes dispatcher 单写者执行。
 
 > **真相源永远是这份 yaml(git diff 审阅);webui 看板/Graph 是只读视图。改流程永远改 yaml → PR
@@ -76,11 +76,11 @@ tasks:
 
 ```bash
 # 手动
-python3 team/scripts/workflow.py instantiate workflows/<name>.yaml
+python3 workflows/scripts/workflow.py instantiate workflows/<name>.yaml
 
 # 定时(--no-agent = 纯脚本建卡,不烧 token)
 hermes cron create --schedule "17 8 * * 1" --no-agent \
-  --script "python3 /workspace/one-creator/team/scripts/workflow.py instantiate /workspace/one-creator/workflows/<name>.yaml"
+  --script "python3 /workspace/one-creator/workflows/scripts/workflow.py instantiate /workspace/one-creator/workflows/<name>.yaml"
 
 # 事件:webhook 命中即跑同一行 instantiate
 ```
@@ -88,7 +88,7 @@ hermes cron create --schedule "17 8 * * 1" --no-agent \
 ## 校验(漂移即 CI 红)
 
 ```bash
-python3 team/scripts/workflow.py validate --all     # 全量;CI 钩子跑这个
+python3 workflows/scripts/workflow.py validate --all     # 全量;CI 钩子跑这个
 ```
 硬错(非零退出):缺 name/version/tasks、role∉roster、skill∉已声明能力、parent 悬空、依赖有环、
 prompt 引用了未声明的 input。软提示(⚠ 不阻断):name≠文件名、角色平时不带该 skill。

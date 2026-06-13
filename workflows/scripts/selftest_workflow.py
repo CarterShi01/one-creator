@@ -4,16 +4,16 @@
 验:① validate 抓漂移(role/skill/环/未知 input)② instantiate 展成 kanban DAG(卡/边/状态/v2 列)
 ③ HITL 人闸 sticky 性(父卡完成后 recompute_ready 不放行)+ 完整放行流(unblock→ready→done→下游放行)。
 
-Run:  python3 brain-mcp/selftest_workflow.py
+Run:  python3 workflows/scripts/selftest_workflow.py
 """
 import os
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+HERE = os.path.dirname(os.path.abspath(__file__))   # workflows/scripts
+ROOT = os.path.dirname(os.path.dirname(HERE))        # repo root
 os.environ.setdefault("OC_HERMES_SRC", os.path.join(ROOT, "vendor", "hermes-agent"))
-sys.path.insert(0, os.path.join(ROOT, "team", "scripts"))
+sys.path.insert(0, HERE)                             # workflow.py 同目录
 sys.path.insert(0, os.environ["OC_HERMES_SRC"])
 
 # 临时 board(初始化 schema)

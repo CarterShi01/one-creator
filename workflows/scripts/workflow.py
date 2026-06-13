@@ -35,11 +35,10 @@ except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml(或在带 yaml 的环境跑)")
 
 # ── 路径锚 ────────────────────────────────────────────────────────────────
-SCRIPTS = os.path.dirname(os.path.abspath(__file__))
-TEAM = os.path.dirname(SCRIPTS)
-ROOT = os.path.dirname(TEAM)
-WORKFLOWS_DIR = os.path.join(ROOT, "workflows")
-ROSTER_YAML = os.path.join(TEAM, "roster.yaml")
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))     # workflows/scripts
+WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # workflows(本功能域根:模板 + SCHEMA)
+ROOT = os.path.dirname(WORKFLOWS_DIR)                    # repo root
+ROSTER_YAML = os.path.join(ROOT, "team", "roster.yaml")  # 外键引用 team 域真相源
 
 # kanban_db 进程内直连(对齐 brain-mcp/kanban_tools.py:OC_HERMES_SRC 覆盖,默认 vendor)
 _SRC = os.environ.get("OC_HERMES_SRC") or os.path.join(ROOT, "vendor", "hermes-agent")
