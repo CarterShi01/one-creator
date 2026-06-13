@@ -329,6 +329,9 @@ services:
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
+      # reflux_replay 把每周摘要当 memory-enabled turn 注入大脑 → 必须指向 Hermes 网关
+      # (容器内是 hermes-agent:8642,非 localhost;否则 Connection refused — BUG-7)。
+      - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8642}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
@@ -368,6 +371,9 @@ services:
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
+      # reflux_replay 把每周摘要当 memory-enabled turn 注入大脑 → 必须指向 Hermes 网关
+      # (容器内是 hermes-agent:8642,非 localhost;否则 Connection refused — BUG-7)。
+      - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8642}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库

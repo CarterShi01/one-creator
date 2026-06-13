@@ -73,6 +73,18 @@ def section_a_offline():
           dry.get("url", "").endswith("/v1/chat/completions"))
     check("replay dry-run: 带 Authorization Bearer(API_SERVER_KEY)",
           dry.get("headers", {}).get("Authorization") == "Bearer testkey")
+    # --- 回归 BUG-7:默认 base_url 走网关(HERMES_API_URL),不是 localhost(跨容器=Connection refused)---
+    for k in ("OC_REFLUX_BASE_URL", "HERMES_API_URL"):
+        os.environ.pop(k, None)
+    os.environ["HERMES_API_URL"] = "http://hermes-agent:8642"
+    d2 = reflux.replay(dry_run=True, digest="probe")   # no base_url → must use HERMES_API_URL
+    check("replay 默认 base_url 用 HERMES_API_URL 网关(非 localhost)",
+          d2.get("url") == "http://hermes-agent:8642/v1/chat/completions", d2.get("url"))
+    os.environ["OC_REFLUX_BASE_URL"] = "http://gw:9000"
+    d3 = reflux.replay(dry_run=True, digest="probe")
+    check("replay OC_REFLUX_BASE_URL 优先于 HERMES_API_URL",
+          d3.get("url") == "http://gw:9000/v1/chat/completions", d3.get("url"))
+    os.environ.pop("OC_REFLUX_BASE_URL", None); os.environ.pop("HERMES_API_URL", None)
 
     # --- replay with empty pending → skipped (rotate first to empty it) ---
     reflux._rotate_pending()

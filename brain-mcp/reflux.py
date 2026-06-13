@@ -151,7 +151,13 @@ def replay(*, base_url=None, api_key=None, model=None, digest=None,
     base_url defaults to the in-container API server; api_key to API_SERVER_KEY env.
     dry_run → return the constructed request without sending (offline-testable).
     On a real, successful send the pending digest is rotated to shipped/."""
+    # The memory-enabled turn must hit the Hermes gateway. Inside the brain-mcp
+    # container that's `hermes-agent:8642` (the same target other services use via
+    # HERMES_API_URL) — NOT localhost (a different container ⇒ Connection refused).
+    # Prefer explicit OC_REFLUX_BASE_URL, then the shared HERMES_API_URL convention,
+    # then localhost as a last resort (bare host / dev).
     base_url = (base_url or os.environ.get("OC_REFLUX_BASE_URL")
+                or os.environ.get("HERMES_API_URL")
                 or "http://localhost:8642").rstrip("/")
     api_key = api_key if api_key is not None else os.environ.get("API_SERVER_KEY", "")
     if digest is None:
@@ -177,7 +183,9 @@ def replay(*, base_url=None, api_key=None, model=None, digest=None,
     except urllib.error.HTTPError as e:
         return {"ok": False, "status": e.code, "error": e.read().decode("utf-8")[:500]}
     except Exception as e:  # noqa: BLE001 — network/timeout → report, don't crash the cron
-        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        return {"ok": False, "url": url, "error": f"{type(e).__name__}: {e}",
+                "hint": "gateway unreachable — set OC_REFLUX_BASE_URL (or HERMES_API_URL) "
+                        "to the Hermes API server and ensure its /v1/chat/completions is enabled"}
 
     try:
         parsed = json.loads(raw)
