@@ -113,7 +113,10 @@ async def main():
     r2 = await P.resolve(None, board="baz")
     check("resolve: 显式 board 也认", r2.get("board") == "baz", str(r2))
     ctx = _Ctx([_Root("file://" + repo, "My Proj")])
-    r3 = await P.resolve(ctx)
+    # 注入 exists_check=True 测纯 roots 解析:resolve() 现在(234e742 对齐护栏)默认用真实
+    # _board_exists,会让本 offline 测试依赖线上看板("my-proj" 非真 board → 误报)。
+    # board 不存在的护栏由下方 g1/g2 专测,这里只断言"roots → repo 名"这一步。
+    r3 = await P.resolve(ctx, exists_check=lambda s: True)
     check("resolve: 无显式 → roots(CC启动目录)→ repo 名",
           r3.get("board") == "my-proj" and r3.get("via") == "roots", str(r3))
     r4 = await P.resolve(ctx, project="override")
