@@ -30,7 +30,17 @@ def _load_roster():
             d = yaml.safe_load(f)
     except Exception:  # noqa: BLE001 — missing/invalid roster → empty, never crash
         return []
-    return d.get("roles", []) if isinstance(d, dict) else (d or [])
+    if not isinstance(d, dict):
+        return d or []
+    roles = d.get("roles", []) or []
+    # roster.yaml declares team-wide `defaults:` (e.g. hand: claude-code); a role only
+    # writes a field when it OVERRIDES the default (orchestrators set hand: none). Merge
+    # defaults into each role so consumers see RESOLVED values, not None for inherited
+    # fields — otherwise roster_query reports hand=null for every executor role.
+    defaults = d.get("defaults", {}) or {}
+    if defaults:
+        roles = [({**defaults, **r} if isinstance(r, dict) else r) for r in roles]
+    return roles
 
 
 def roster_query(role=None, capability=None, division=None, tier=None):

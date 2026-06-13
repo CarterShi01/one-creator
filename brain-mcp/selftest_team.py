@@ -31,6 +31,17 @@ def main():
     check("roster_role_names 含 cto/dev/qa,共 25",
           len(names) == 25 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
 
+    # --- 不变式:roster.yaml 的 defaults(hand: claude-code)必须被解析进每个角色 ---
+    # (回归 BUG-1:执行角色靠继承默认,roster_query 曾返回 hand=null)
+    hands = {r["name"]: r.get("hand") for r in allr["roles"]}
+    nnull = sum(1 for v in hands.values() if v is None)
+    check("defaults 已解析:执行角色 hand=claude-code(非 null)",
+          hands.get("dev") == "claude-code" and hands.get("qa") == "claude-code" and nnull == 0,
+          f"dev={hands.get('dev')} null数={nnull}")
+    check("编排角色 hand=none(显式覆盖默认)",
+          hands.get("cto") == "none" and hands.get("chief-consultant") == "none",
+          f"cto={hands.get('cto')}")
+
     # --- ADR 0007: tools / team_manifest / executor 映射 ---
     th = TEAM._load_tools()
     thn = th.get("tools") or {}
