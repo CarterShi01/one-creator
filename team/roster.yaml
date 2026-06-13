@@ -235,5 +235,13 @@ roles:
     skills: [research]
     plugins: []   # 本地 deep-research 已装(共享给 pm/finance/sales)
     description: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
+  - name: oc-revolution
+    tier: core
+    division: meta
+    autonomy: hitl-assistant       # 只提案,人决策(不自改系统)
+    toolsets: [hermes-cli, web, file, code_execution]
+    skills: [research, software-development, write-adr-from-decision]
+    plugins: []
+    description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting
