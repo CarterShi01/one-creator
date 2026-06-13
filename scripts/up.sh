@@ -27,6 +27,23 @@ for p in hermes-patches/*.patch; do
   fi
 done
 
+# webui-vendor patches use webui-ROOT-relative paths (a/api/..., a/static/...), so they
+# can't be git-applied from repo root like hermes-patches/. They live under
+# docker/hermes-webui/patches/ and must be applied INTO vendor/hermes-webui via --directory.
+# (Before this loop nothing consumed them → the pure-chat brain-bypass dispatch never made
+#  it into the built image even though the chip rendered → BUG-3. Idempotent + graceful-skip.)
+echo "[up] 0b/3 applying webui patches into vendor/hermes-webui/ ..."
+for p in docker/hermes-webui/patches/*.patch; do
+  [ -e "$p" ] || continue
+  if git apply --directory=vendor/hermes-webui --reverse --check "$p" 2>/dev/null; then
+    echo "  already applied: $p"
+  elif git apply --directory=vendor/hermes-webui "$p" 2>/dev/null; then
+    echo "  applied: $p"
+  else
+    echo "  ⚠ $p neither applies nor is already applied (vendor drift? refresh patch vs current vendor) — skipping" >&2
+  fi
+done
+
 echo "[up] 1/3 building pinned upstream bases from vendor/ ..."
 docker build -t one-creator/hermes-agent:base ./vendor/hermes-agent
 docker build -t one-creator/hermes-webui:base ./vendor/hermes-webui
