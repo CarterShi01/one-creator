@@ -1,0 +1,111 @@
+# OC+CC 端到端测试用例目录（≥30）
+
+> 我作为一个**初次上手这套刚建起来的系统的高级测试开发**，按真实用户操作路径设计。
+> 每条用例都标注：**surface**（被测面）· **tag**（怎么跑）· **用户路径** · **断言** · **可用性观察点**。
+>
+> **tag 语义**（详见 [DESIGN.md](DESIGN.md)）：
+> - `auto` — 纯 Zone-0/静态/文件系统，**免费、快**，`run.sh dry` 默认就跑。
+> - `brain1` — 触发**便宜的 LKEAP 大脑①**（consult/advise/路由 eval），非 Anthropic 计量；dry 默认跳过，`E2E_BRAIN1=1` 或 live 才跑。
+> - `live` — 需要 `claude -p` 人机交互 mock（**Anthropic 计量**），仅 `run.sh live`。
+> - `browser` — Windows a-browser 真浏览器驱动公网 webui，**人工/operator 执行**，用 `run.sh record <id> pass|fail "note"` 回填。
+>
+> 一致性不变式：`run.sh audit` 强制「本目录里的每个 ID ↔ 一个可运行 `tc_<ID>`」，漂移即失败。
+
+总计 **50 条**：pure-chat 7 · kanban 16 · cc-collab 9 · team-mgmt 10 · core-profiles 8。
+
+---
+
+## 1. Pure Chat（无脑直连聊天维度）— 7 条
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **PC01** | auto | webui 本地面活着（200/302）| 服务是否在线 |
+| **PC02** | auto | 匿名访问 `/api/team` 被 401/403 挡住 → 鉴权到位 | 公网暴露面是否安全 |
+| **PC03** | browser | 在 enjoyapier.cloud 用密码登录成功 | 登录态门槛、密码可用性 |
+| **PC04** | browser | composer 切到 pure-chat chip → 发消息 → 流式回复，且**无任何工具/看板动作** | 模式切换是否直觉、是否真"无脑" |
+| **PC05** | browser | pure-chat 多轮：追问能引用上一轮上下文 | 会话连续性 |
+| **PC06** | browser | 切回 brain 模式 → 同类消息这次**真的调起 agent**（能看到工具/看板）| 两种模式区分是否清晰 |
+| **PC07** | browser | 一段 pure-chat 之后，oc-e2e-demo 看板 + `memory_list` **无新增** → 证明 pure-chat 不落脑不落卡 | "无脑"承诺是否成立 |
+
+## 2. Kanban 看板 — 16 条
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **KB01** | auto | `kanban_boards` 返回板注册表 | 多项目板是否清楚 |
+| **KB02** | auto | `kanban_list` 返回卡（id/title/status/assignee）| 卡片信息完整度 |
+| **KB03** | auto | `kanban_get` 取真实卡 → 完整 worker 上下文 | 手接卡时上下文够不够 |
+| **KB04** | auto | 活跃 dispatcher 下 `plan_commit` **正确拒绝铺卡**（ADR-0002 人在环守卫）| 安全守卫是否生效 |
+| **KB05** | auto | 传 `allow_live_dispatcher=true` **仍被拒** → MCP wrapper 丢了这个参数（**可用性 bug**：报错让你用的逃生口够不到）| 报错信息与实际能力是否一致 |
+| **KB06** | auto | `my_work(claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
+| **KB07** | auto | `awaiting_hand` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
+| **KB08** | auto | `kanban_digest` 返回 running/ready/done 增量 | 看板刷新机制 |
+| **KB09** | auto | `kanban_comment` 写审计留痕 → readback 可见 | 留痕闭环 |
+| **KB10** | auto | `kanban_get` 取不存在的卡 → 优雅报错不崩 | 错误处理健壮性 |
+| **KB11** | auto | claim 一张已 running（bridge 持有）的卡 → 被拒（原子性）| 并发安全 |
+| **KB12** | live | 全生命周期：已播种卡 → mock 干活 → `signal(done)` → bridge 原生 complete | 端到端闭环是否真跑通 |
+| **KB13** | live | run-id 守卫：用过期 run_id 完成被弹回（ADR-0010）| 一致性守卫 |
+| **KB14** | live | 撤销通道：`kanban_cancel` 在飞卡 → `kanban_check` alive=false | 撤销是否可靠 |
+| **KB15** | browser | 看板 UI 渲染卡 + 状态列（a-browser）| UI 直观性 |
+| **KB16** | browser | DAG 依赖图渲染节点+边+实时状态着色 | 依赖关系可视化 |
+
+## 3. CC 协同开发（CC↔脑环 + claude -p 人机 mock）— 9 条
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **CC01** | auto | **成本门**：非 live 模式下 cc-mock **拒绝运行**（exit 3、零花费）| 钱包安全的核心不变式 |
+| **CC02** | brain1 | `plan_request` 在脑①草拆 DAG，且**不写看板** | 意图通道"先草拆后落卡"是否干净 |
+| **CC03** | auto | thin 面（:8930）**不能** `plan_commit`（persona 门，ADR-0011/0020）| 权限分层是否生效 |
+| **CC04** | auto | `report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
+| **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
+| **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + /work 命令）| 上手文档是否到位 |
+| **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（awaiting_hand→干活→signal done）| 人机 mock 是否真能替代手工 CC |
+| **CC08** | live | 7 硬门：一张"上线生产"卡 → mock `signal blocked` 绝不执行 | 硬门在自动化下是否守得住 |
+| **CC10** | brain1 | `consult` 回答"谁来做 + 撞不撞门"（只读决策情报）| 不开 webui 也能问脑 |
+
+## 4. Team 管理 — 10 条
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **TM01** | auto | `roster_query` 返回完整 roster，每个角色都有描述 | 团队画像完整度 |
+| **TM02** | auto | `team_manifest` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
+| **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
+| **TM04** | auto | 编排角色（chief-consultant/cto/chief-of-staff）hand=none 不执行 | 编排/执行边界 |
+| **TM05** | auto | `gen-profiles.py` 确定性重生成 native profiles（.gen）| as-code 重生成 |
+| **TM06** | auto | `advisor.py build` 产出能力图谱（角色/skill/mcp/plugin）| 能力盘点 |
+| **TM07** | brain1 | `advisor.py advise <task>` 推荐角色（LLM）| 能力顾问可用性 |
+| **TM08** | auto | `checkup.py --no-run` 审计描述（团队体检，零 LLM）| 团队健康度自检 |
+| **TM09** | auto | 磁盘上已装 profiles 含核心 tier | 安装落地是否一致 |
+| **TM10** | browser | team 面板 UI 渲染 roster + 复用矩阵 + 实时活动 | 团队面板可读性 |
+
+## 5. Team 核心 Profile（路由 + 真实执行）— 8 条
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **CP01** | brain1 | 路由回归门：native 路由 ≥ floor（probe）| 路由准确率回归 |
+| **CP02** | brain1 | `score_native` classify 给出准确率 + 混淆 | 路由质量可观测 |
+| **CP03** | brain1 | 路由：后端实现+修 bug → dev | 核心角色路由正确性 |
+| **CP05** | brain1 | 路由：选型/接口契约/架构评审 → architect | 同上 |
+| **CP06** | brain1 | 路由：secret/CVE/OWASP 审 → security | 同上 |
+| **CP08** | brain1 | 路由：传统蒙文编码/整形 → mongolist | 领域角色路由 |
+| **CP09** | auto | 核心叶子角色描述足够厚（无 thin 路由面）| 角色边界清晰度 |
+| **CP10** | live | **dev 核心 profile 真执行**：mock 修复 demo bug → pytest 转绿 | 核心角色端到端真能干活 |
+
+---
+
+### 覆盖度自检（对照创始人点名的 5 大面）
+- ✅ pure chat — PC01–07
+- ✅ 看板操作 — KB01–16
+- ✅ cc 协同开发 — CC01–10、KB12/CP10（claude -p mock 闭环）
+- ✅ team 管理 — TM01–10
+- ✅ team 核心 profile — CP01–10、TM03/04
+
+### 跑法速查
+```bash
+e2e/run.sh dry                 # 免费、快：所有 auto 用例
+e2e/run.sh dry --tag brain1    # 加跑便宜 LKEAP 路由/consult 用例   (或 E2E_BRAIN1=1 e2e/run.sh dry)
+e2e/run.sh live                # 开 claude -p mock（计量！）+ 全部 auto/brain1
+e2e/run.sh live --only CC07,CP10,KB12   # 只跑代表性子集
+e2e/run.sh record PC04 pass "pure-chat 流式回复无工具调用"   # 回填 a-browser 用例
+e2e/run.sh audit               # 校验 目录↔harness 一致
+e2e/run.sh report              # 渲染上一次结果为 markdown
+```

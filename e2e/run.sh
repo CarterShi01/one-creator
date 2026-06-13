@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# run.sh — OC+CC end-to-end test runner.
+#
+#   ./run.sh dry                 run all bash-runnable (auto) cases, NO model spend  [default]
+#   ./run.sh live                also run claude -p mock (live) cases — bills metered pool
+#   ./run.sh list                list registered cases
+#   ./run.sh audit               assert CASES.md catalog ↔ runnable cases are in sync
+#   ./run.sh record <id> <pass|fail|skip> <detail...>   record an operator-driven (browser) case
+#   ./run.sh report [results.jsonl]                     render a markdown report
+#
+# Filters:  --surface <name>   --only <ID[,ID...]>   --tag <tag>
+#
+# COST: `live` flips team/.cc-allow-headless ON in $LIVE_HOME for the batch and
+# ALWAYS restores it OFF on exit (trap), and sets OC_E2E_ALLOW_CC=1 only for that
+# window. dry mode can never invoke claude -p (triple gate in cc-mock.sh).
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/lib/common.sh"
+source "$HERE/lib/webui.sh"
+
+SUB="${1:-dry}"; shift || true
+FILTER_SURFACE=""; FILTER_ONLY=""; FILTER_TAG=""
+ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --surface) FILTER_SURFACE="$2"; shift 2;;
+    --only) FILTER_ONLY="$2"; shift 2;;
+    --tag) FILTER_TAG="$2"; shift 2;;
+    *) ARGS+=("$1"); shift;;
+  esac
+done
+
+load_cases() { local f; for f in "$HERE"/cases/*.sh; do [ -f "$f" ] && source "$f"; done; }
+
+selected() {  # echo IDs passing the filters, in declared order
+  local id
+  for id in "${CASES_ORDER[@]}"; do
+    [ -n "$FILTER_SURFACE" ] && [ "${CASE_SURFACE_OF[$id]}" != "$FILTER_SURFACE" ] && continue
+    [ -n "$FILTER_TAG" ] && ! has_tag "${CASE_TAGS_OF[$id]}" "$FILTER_TAG" && continue
+    if [ -n "$FILTER_ONLY" ]; then case ",$FILTER_ONLY," in *",$id,"*) ;; *) continue;; esac; fi
+    echo "$id"
+  done
+}
+
+run_one() {  # run_one <id> ; honors mode/tags
+  local id="$1" tags="${CASE_TAGS_OF[$id]}"
+  export CASE_ID="$id" CASE_SURFACE="${CASE_SURFACE_OF[$id]}" CASE_DESC="${CASE_DESC_OF[$id]}" CASE_TAGS="$tags"
+  CASE_ERR=""
+  if has_tag "$tags" browser; then
+    warn "[$id] BROWSER — operator-driven; run via a-browser then: run.sh record $id pass|fail '<note>'"; _emit skip "operator-driven (a-browser); not auto-run"; return 0
+  fi
+  if has_tag "$tags" live && [ "$E2E_MODE" != "live" ]; then
+    warn "[$id] LIVE-only — skipped in dry mode (needs claude -p mock)"; _emit skip "live-only (dry run)"; return 0
+  fi
+  if has_tag "$tags" brain1 && [ "$E2E_MODE" != "live" ] && [ "${E2E_BRAIN1:-0}" != "1" ]; then
+    warn "[$id] brain-① (cheap LKEAP, slow) — skipped in dry; enable with E2E_BRAIN1=1 or run live"; _emit skip "brain1 (dry, E2E_BRAIN1!=1)"; return 0
+  fi
+  info "[$id] ${CASE_DESC_OF[$id]}"
+  "tc_$id" || true
+}
+
+cmd_list() {
+  load_cases
+  printf "%-7s %-12s %-20s %s\n" ID SURFACE TAGS DESC
+  local id; for id in $(selected); do
+    printf "%-7s %-12s %-20s %s\n" "$id" "${CASE_SURFACE_OF[$id]}" "${CASE_TAGS_OF[$id]}" "${CASE_DESC_OF[$id]}"
+  done
+  echo; echo "total: $(selected | wc -l | tr -d ' ') cases"
+}
+
+cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; and counts
+  load_cases
+  local md="$HERE/CASES.md" rc=0
+  local declared; declared="$(printf '%s\n' "${CASES_ORDER[@]}" | sort -u)"
+  local in_md; in_md="$(grep -oE '\b(PC|KB|CC|TM|CP)[0-9]{2}\b' "$md" 2>/dev/null | sort -u)"
+  info "audit: runnable=$(echo "$declared"|grep -c .) cataloged=$(echo "$in_md"|grep -c .)"
+  local id
+  for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done
+  for id in $in_md;   do printf '%s\n' "${CASES_ORDER[@]}" | grep -qx "$id" || { err "audit: $id in CASES.md but NO tc_$id"; rc=1; }; done
+  [ "$rc" = 0 ] && ok "audit: catalog ↔ harness in sync" || err "audit: DRIFT (fix before commit)"
+  return $rc
+}
+
+cmd_record() {
+  local id="${1:?id}" status="${2:?pass|fail|skip}"; shift 2; local detail="$*"
+  load_cases >/dev/null 2>&1 || true
+  export CASE_ID="$id" CASE_SURFACE="${CASE_SURFACE_OF[$id]:-browser}"
+  case "$status" in pass) case_pass "$detail (operator)";; fail) case_fail "$detail (operator)";; *) case_skip "$detail (operator)";; esac
+}
+
+preflight() {
+  info "preflight: endpoints"
+  local c; c="$(webui_health "$WEBUI_LOCAL")"; log "webui(local) $WEBUI_LOCAL -> $c"
+  assert_json_ok "$(mcp_orch kanban_boards '{}' 2>&1)" && ok "brain-mcp orchestrator reachable" || warn "brain-mcp orchestrator UNREACHABLE ($EP_ORCH)"
+}
+
+run_suite() {
+  load_cases
+  : > "$RESULTS"
+  info "mode=$E2E_MODE  board=$BOARD  results=$RESULTS"
+  preflight
+  local id; for id in $(selected); do run_one "$id"; done
+  echo; cmd_report "$RESULTS"
+}
+
+cmd_report() {
+  local res="${1:-$RESULTS}"
+  [ -f "$res" ] || { err "no results file: $res"; return 1; }
+  python3 - "$res" "$HERE" <<'PY'
+import json,sys,collections,os
+res, here = sys.argv[1], sys.argv[2]
+rows=[]
+for l in open(res, encoding="utf-8", errors="replace"):
+    l=l.strip()
+    if not l: continue
+    try: rows.append(json.loads(l))
+    except Exception: pass
+by=collections.Counter(r["status"] for r in rows)
+surf=collections.defaultdict(lambda:collections.Counter())
+for r in rows: surf[r["surface"]][r["status"]]+=1
+md=[]
+md.append(f"# OC+CC e2e report — {os.path.basename(res)}\n")
+md.append(f"**Total** {len(rows)} · ✅ {by['pass']} pass · ❌ {by['fail']} fail · ⏭️ {by['skip']} skip\n")
+md.append("| surface | pass | fail | skip |")
+md.append("|---|---|---|---|")
+for s in sorted(surf): c=surf[s]; md.append(f"| {s} | {c['pass']} | {c['fail']} | {c['skip']} |")
+md.append("\n## Cases\n")
+md.append("| id | surface | status | detail |")
+md.append("|---|---|---|---|")
+for r in rows:
+    emo={"pass":"✅","fail":"❌","skip":"⏭️"}.get(r["status"],"·")
+    md.append(f"| {r['id']} | {r['surface']} | {emo} {r['status']} | {r['detail']} |")
+out="\n".join(md)+"\n"
+rpt=os.path.join(here,"report",f"report-{os.path.basename(res).replace('results-','').replace('.jsonl','')}.md")
+open(rpt,"w").write(out)
+print(out)
+print(f"\n(written: {rpt})", file=sys.stderr)
+sys.exit(1 if by['fail'] else 0)
+PY
+}
+
+case "$SUB" in
+  dry)    E2E_MODE=dry;  export E2E_MODE; run_suite;;
+  live)
+    E2E_MODE=live; export E2E_MODE
+    [ -d "$LIVE_HOME/team" ] || { err "LIVE_HOME has no team/ ($LIVE_HOME)"; exit 1; }
+    # The mock runs claude-user's OWN claude -p (Max creds in ~/.claude), NOT the
+    # dispatcher's per-profile headless creds — so we flip ONLY the guard toggle file
+    # for this batch and never touch the founder's credential lock posture (cc.sh on
+    # would unlock stashed creds; we deliberately don't). Always removed on exit.
+    TOGGLE="$LIVE_HOME/team/.cc-allow-headless"
+    PREEXIST=0; [ -f "$TOGGLE" ] && PREEXIST=1
+    info "LIVE: enabling the claude -p mock for this batch only (toggle file; cred lock untouched)"
+    [ "$PREEXIST" = 1 ] || : > "$TOGGLE"
+    export OC_E2E_ALLOW_CC=1
+    restore() { warn "LIVE: restoring mock OFF"; [ "$PREEXIST" = 1 ] || rm -f "$TOGGLE"; }
+    trap restore EXIT INT TERM
+    run_suite
+    ;;
+  list)   cmd_list;;
+  audit)  cmd_audit;;
+  record) cmd_record "${ARGS[@]}";;
+  report) cmd_report "${ARGS[@]}";;
+  *) echo "usage: run.sh {dry|live|list|audit|record|report} [--surface S][--only IDs][--tag T]"; exit 64;;
+esac

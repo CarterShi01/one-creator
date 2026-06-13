@@ -1,0 +1,6 @@
+# per-run artifacts are noise; keep only the curated report + this ignore
+results-*.jsonl
+report-*.md
+cc-*.jsonl
+cc-*.jsonl.err
+!REPORT.md
