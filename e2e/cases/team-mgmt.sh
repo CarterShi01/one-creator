@@ -48,18 +48,25 @@ tc_TM04() {
 
 CASE TM05 team-mgmt auto "gen-profiles.py regenerates native profiles deterministically (.gen)"
 tc_TM05() {
+  # NON-mutating: snapshot the generated artifacts, run, assert, then restore.
+  local PATHS="team/.gen"; local bak; bak="$(snap_paths "$PATHS")"
   ( cd "$REPO_DIR" && python3 team/scripts/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
   local rc=$?
   local n; n="$(ls -d "$REPO_DIR"/team/.gen/profiles/*/ 2>/dev/null | wc -l | tr -d ' ')"
-  if [ "$rc" = 0 ] && [ "${n:-0}" -ge 20 ]; then case_pass "gen-profiles ok ($n profiles)"
+  unsnap_paths "$bak" "$PATHS"
+  if [ "$rc" = 0 ] && [ "${n:-0}" -ge 20 ]; then case_pass "gen-profiles ok ($n profiles; artifacts restored)"
   else case_skip "gen-profiles rc=$rc profiles=$n (see /tmp/e2e_genp_$RUN_ID.log)"; fi
 }
 
 CASE TM06 team-mgmt auto "advisor.py build produces the capability map (roles/skills/mcp/plugins)"
 tc_TM06() {
+  # NON-mutating: advisor build also injects into roles/chief-consultant.md — snapshot both.
+  local PATHS="team/.gen team/roles/chief-consultant.md"; local bak; bak="$(snap_paths "$PATHS")"
   ( cd "$REPO_DIR" && python3 team/scripts/advisor.py build ) >/tmp/e2e_adv_$RUN_ID.log 2>&1
   local rc=$?
-  if [ "$rc" = 0 ] && [ -f "$REPO_DIR/team/.gen/capability-map.json" ]; then case_pass "capability map built"
+  local ok=0; [ "$rc" = 0 ] && [ -f "$REPO_DIR/team/.gen/capability-map.json" ] && ok=1
+  unsnap_paths "$bak" "$PATHS"
+  if [ "$ok" = 1 ]; then case_pass "capability map built (artifacts + chief-consultant.md restored)"
   else case_skip "advisor build rc=$rc (see /tmp/e2e_adv_$RUN_ID.log)"; fi
 }
 
