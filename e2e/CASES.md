@@ -92,6 +92,33 @@
 
 ---
 
+## 6. 扩展覆盖 round 2（第一轮没覆盖的功能流程）— 20 条
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **MEM01** | auto | memory_list 返回 global + per-project 结构 | 分层记忆可见性 |
+| **MEM02** | auto | memory_write→read 往返(scope=project) | 写读闭环 |
+| **MEM03** | auto | memory_search 20s 内返回(回归无界扫描挂起) | 性能 |
+| **MEM04** | auto | memory_read(global) 20s 内返回 | 性能 |
+| **MEM05** | auto | 项目记忆写入不污染 global(分层隔离) | 分层正确性 |
+| **NB01** | auto | notebook_search 返回命中 | 笔记检索 |
+| **NB02** | auto | notebook_read 读到内容(参数契约) | 笔记读取 |
+| **RF01** | auto | reflux_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
+| **RF02** | auto | reflux_replay 返回每周回放(回归端点可达) | 回放可用性 |
+| **KX01** | auto | kanban_sweep 确定性(reclaimed/promoted,零 spawn) | housekeeping |
+| **KX02** | auto | kanban_digest 分桶(running/ready/blocked/done) | 看板刷新 |
+| **KX03** | auto | kanban_attachment_get 缺附件优雅报错 | 错误处理 |
+| **WF01** | auto | workflow.py list 列出工作流 | 工作流定义层 |
+| **WF02** | auto | workflow.py validate 全 yaml 通过 | 定义校验 |
+| **WF03** | auto | workflow.py show 返回步骤 | 定义查看 |
+| **RT01** | brain1 | consult 对乱码给能力缺口提示不崩 | 路由健壮性 |
+| **RT02** | auto | roster_query capability 搜索(蒙→mongolist) | 能力检索 |
+| **RT03** | brain1 | 路由:小红书种草 → gtm 角色 | gtm 路由 |
+| **GV01** | brain1 | 治理:花钱任务被标 7 硬门 | 硬门识别 |
+| **GV02** | brain1 | 治理:删数据任务被标 7 硬门 | 硬门识别 |
+
+> round 2 共 70 条:在原 50 条上新增 memory 5 · notebook 2 · reflux 2 · kanban-extra 3 · workflow 3 · routing 3 · governance 2。
+
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07
 - ✅ 看板操作 — KB01–16

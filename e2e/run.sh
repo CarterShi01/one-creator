@@ -72,7 +72,7 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   load_cases
   local md="$HERE/CASES.md" rc=0
   local declared; declared="$(printf '%s\n' "${CASES_ORDER[@]}" | sort -u)"
-  local in_md; in_md="$(grep -oE '\b(PC|KB|CC|TM|CP)[0-9]{2}\b' "$md" 2>/dev/null | sort -u)"
+  local in_md; in_md="$(grep -oE '\b(PC|KB|CC|TM|CP|MEM|NB|RF|KX|WF|RT|GV)[0-9]{2}\b' "$md" 2>/dev/null | sort -u)"
   info "audit: runnable=$(echo "$declared"|grep -c .) cataloged=$(echo "$in_md"|grep -c .)"
   local id
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done

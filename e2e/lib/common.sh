@@ -41,8 +41,10 @@ warn() { printf "%b\n" "${_c_ylw}⚠ $*${_c_reset}" >&2; }
 err()  { printf "%b\n" "${_c_red}✘ $*${_c_reset}" >&2; }
 
 # ── MCP wire (deterministic act + assert) ─────────────────────────────────────
-# mcp <endpoint> <tool> <json-args>  -> prints JSON result; returns tool exit code
-mcp()      { python3 "$E2E_DIR/lib/mcp_call.py" "$@"; }
+# mcp <endpoint> <tool> <json-args>  -> prints JSON result; returns tool exit code.
+# Hard-bounded with SIGKILL so a server-side lock/contention stall can never hang
+# the whole suite (rc 137 = killed/timeout). Override window via OC_E2E_MCP_TIMEOUT.
+mcp()      { timeout -s KILL "${OC_E2E_MCP_TIMEOUT:-25}" python3 "$E2E_DIR/lib/mcp_call.py" "$@"; }
 mcp_orch() { mcp "$EP_ORCH" "$@"; }
 mcp_thin() { mcp "$EP_THIN" "$@"; }
 

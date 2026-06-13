@@ -134,3 +134,30 @@ e2e/run.sh live --only CP10    # claude -p mock 闭环(计量,~1次sonnet会话)
 # 公网 webui 用例:a-browser 真点后 e2e/run.sh record <id> pass|fail "note"
 ```
 （详见 `e2e/DESIGN.md` 与 `e2e/README.md`）
+
+---
+
+# 第二轮（+20 用例,共 70)— 新发现的问题
+
+新增 20 条覆盖第一轮的盲区:memory 分层(5)· notebook(2)· reflux 学习回流(2)·
+kanban housekeeping/attachment(3)· workflow 定义层(3)· 路由/治理(5)。结果 **19 通过 / 2 失败** + 1 个跨切面发现。
+
+## 🔴 BUG-6 [高] brain-mcp 在「连发」MCP 会话下会串行阻塞
+连续背靠背调用 MCP 工具(尤其 memory_*/reflux_*)时,后续调用会**阻塞数十秒~分钟**;同样的调用**单发/间隔 2-3s 就 0.1s 返回**。harness 跑套件(连发)反复卡死,直接探针(带 sleep)全过 → 证明是**服务端在并发/连发 MCP 会话下串行化**(我的客户端每次新开 initialize 会话;一个被中断的流式会话似乎挡住下一个)。并发 webui agent 活跃(如 J01 的 execute_code)时更明显。**影响**:多手/多会话并发时记忆与工具调用会互相饿死。已给 harness 每个 MCP 调用加 SIGKILL 硬超时兜底,避免单卡拖垮全套件。
+
+## 🟠 BUG-7 [中] reflux_replay 端点不可达(Connection refused)
+`reflux_replay`(ADR 0021 每周学习回放注入)直接 `URLError: Connection refused` —— 它要连的端点(gateway?)在当前栈里没起/没通。学习回流的"replay 喂回大脑"这一半是断的(deposit 写入正常,replay 读出失败)。
+
+## 🟠 BUG-8 [中] 原生路由准确率跌破回归门(65-70% < 75%)
+`gate.py probe-20` 实跑 **65-70%**,低于 floor 75%。第一轮这条是 brain1 默认跳过,这轮才真跑出来。可能 probe-20 样本小波动大,但已**低于既定回归门**,需用 probe-200 复测 + 看混淆矩阵(很可能仍是 gtm 簇/researcher 重叠那批老债)。
+
+## 通过的(确认可用)
+memory 分层(list/write/read/搜索/隔离,单发下 0.1s)· notebook 检索+读 · reflux_deposit 写入 ·
+kanban sweep/digest/attachment 容错 · workflow list/validate/show · 路由(蒙文→mongolist、小红书→gtm)·
+治理(花钱/删数据均被标 7 硬门)。
+
+## 小 UX
+- `workflow.py show` 要 `.yaml` 文件名而非工作流名(给名报"文件不存在")。
+
+## 第二轮结论
+新增 20 条让覆盖从 50→70。**新增 3 个真问题(BUG-6 连发串行阻塞=最值得查、BUG-7 reflux_replay 断、BUG-8 路由跌破门)**,叠加第一轮的 BUG-1/2(已修待部署)、BUG-3(pure-chat 不无脑,已确认)、BUG-5(default profile 建不了卡)。memory/notebook/reflux/workflow/治理 这些第一轮没碰的面,机制本身大多是通的,主要问题在**并发健壮性(BUG-6)**和**两个断点(BUG-7/8)**。
