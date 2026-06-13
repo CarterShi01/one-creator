@@ -38,15 +38,17 @@ def main():
     check("显式 hand 仍是 hand", not P.is_orchestrator())
 
     # the gated set is exactly the whole-board/whole-team/control tools
+    # (ADR 0017:plan_commit 落卡=控制写入,亦在编排面)
     must_gate = {"kanban_list_ready", "kanban_list", "kanban_boards", "kanban_cancel",
-                 "roster_query", "team_manifest", "kanban_sweep", "kanban_digest"}
-    check("ORCHESTRATOR_ONLY = 预期 8 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
+                 "roster_query", "team_manifest", "kanban_sweep", "kanban_digest",
+                 "plan_commit"}
+    check("ORCHESTRATOR_ONLY = 预期 9 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
           str(set(P.ORCHESTRATOR_ONLY) ^ must_gate))
-    # hand keeps the work/report/recall essentials
+    # hand keeps the work/report/recall essentials + ADR 0017 请求/咨询面
     must_keep = {"my_work", "kanban_claim", "kanban_get", "kanban_comment",
                  "kanban_complete", "kanban_block", "kanban_check", "report",
-                 "governance_check"}
-    check("HAND_SURFACE 含 work/report/recall 必需", must_keep <= set(P.HAND_SURFACE))
+                 "governance_check", "plan_request", "consult"}
+    check("HAND_SURFACE 含 work/report/recall + 请求/咨询面", must_keep <= set(P.HAND_SURFACE))
     check("两集合不相交", not (set(P.ORCHESTRATOR_ONLY) & set(P.HAND_SURFACE)))
 
     # server.py actually guards each orchestrator-only tool (one guard per tool)

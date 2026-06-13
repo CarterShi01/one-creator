@@ -27,6 +27,7 @@ ORCHESTRATOR_ONLY = frozenset({
     "team_manifest",      # whole super-team discovery
     "kanban_sweep",       # deterministic housekeeping (reclaim/promote)
     "kanban_digest",      # per-turn board refresh for the orchestrator
+    "plan_commit",        # ADR 0017:把审过的计划落成看板卡=控制结构写入=单写者动作,只 founder 座舱面
 })
 
 # What the HAND keeps (thin surface), for reference/doc:
@@ -34,6 +35,9 @@ HAND_SURFACE = frozenset({
     "my_work", "kanban_claim", "kanban_get", "kanban_comment", "kanban_complete",
     "kanban_block", "kanban_check", "report", "governance_check",
     "notebook_search", "notebook_read", "memory_search", "memory_read",
+    # ADR 0017 交互面落手:手能"请求规划"(decompose 草案,写 NOTHING)+"咨询大脑"(只读决策信息)。
+    # 这不破 0011 失明的真意(手仍不能写 board 结构;落卡=plan_commit 归编排面)。
+    "plan_request", "consult",
     # memory_write/list/ingest_adr: 待定(归属未定),暂不在此分类
 })
 

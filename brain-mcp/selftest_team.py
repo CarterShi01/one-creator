@@ -74,6 +74,18 @@ def main():
     check("roles_for_executor(codex)=空(暂无 codex-hand 角色)",
           TEAM.roles_for_executor("codex") == [])
 
+    # consult(ADR 0017 决策信息只读面):推荐角色 + 硬门 + 缺口
+    c = TEAM.consult("市场调研和竞品分析")
+    check("consult 调研意图→market-researcher 居前",
+          c.get("recommended_roles") and c["recommended_roles"][0]["name"] == "market-researcher",
+          str([x["name"] for x in c.get("recommended_roles", [])][:3]))
+    check("consult 撞硬门意图被标(删库=删数据)",
+          TEAM.consult("把数据库删库跑路")["gate_risk"]["blocked"])
+    check("consult ascii 乱码→无匹配 + gap 提示(能力缺口)",
+          (lambda r: not r.get("recommended_roles") and bool(r.get("gap")))(
+              TEAM.consult("zzzqqq xxyy wwjj kkpp")))
+    check("consult 空问题→error", "error" in TEAM.consult(""))
+
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:

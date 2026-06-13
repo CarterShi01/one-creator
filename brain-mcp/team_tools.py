@@ -66,6 +66,64 @@ def roster_role_names():
     return [x.get("name") for x in _load_roster() if x.get("name")]
 
 
+# 常见词 → 去噪,免得 consult 的相关度被"做/帮/一个/需要"这类词带飞。
+_CONSULT_STOP = frozenset(
+    "的 了 吗 和 与 或 一个 一下 帮 做 搞 弄 需要 想 要 谁 该 由 给 把 在 用 这 那 它 我 你 "
+    "怎么 如何 是否 有没有 a an the to of for and or do does who can".split())
+
+
+def _bigrams(text):
+    """字符级 bigram 集合,**仅保留含 CJK 的 bigram** —— 中文没有空格分词,靠 bigram 重叠近似相关度;
+    纯 ascii 的 2 字母重叠('pp'∈'support')是噪声,交给整词 substring 路径处理(乱码整词匹配不上 roster)。"""
+    s = re.sub(r"\s+", "", (text or "").lower())
+    return {s[i:i + 2] for i in range(len(s) - 1)
+            if any("一" <= c <= "鿿" for c in s[i:i + 2])}
+
+
+def consult(question, max_roles=6):
+    """大脑提供决策信息(ADR 0017 咨询面,Zone 0 只读):给一句意图,返回
+    ① 候选角色(roster 相关度排序)② 是否撞 7 硬门 ③ 能力缺口提示。
+    **只读、不写、不落卡** —— 真要把活落成卡走 plan_request→plan_commit。
+    纯文件/规则,不发 LLM(确定性、可离线自测);LLM 排序是上层 server 的可选增强。
+    匹配:① 分词后逐词 substring 命中(英文/带空格友好)+ ② 字符 bigram 重叠(中文连写友好)。"""
+    q = (question or "").strip()
+    if not q:
+        return {"error": "empty question"}
+    roster = _load_roster()
+    if not roster:
+        return {"error": "roster 读不到(team/roster.yaml 未挂载?设 OC_TEAM_DIR)"}
+    qbi = _bigrams(q)
+    words = [w for w in re.split(r"[\s,，。、:：;；/()()]+", q.lower())
+             if len(w) >= 2 and w not in _CONSULT_STOP]
+    scored = []
+    for x in roster:
+        name = x.get("name")
+        if not name:
+            continue
+        hay = " ".join([str(x.get("name", "")), str(x.get("does", "")),
+                        " ".join(x.get("skills", []) or []),
+                        " ".join(x.get("toolsets", []) or []),
+                        " ".join(x.get("owns", []) or [])]).lower()
+        word_hits = sum(1 for w in words if w in hay)
+        bi_overlap = len(qbi & _bigrams(hay))
+        score = word_hits * 3 + bi_overlap          # 整词命中权重更高,bigram 兜底
+        if score > 0:
+            scored.append({"role": {"name": name, "division": x.get("division"),
+                                    "hand": x.get("hand"), "does": x.get("does"),
+                                    "owns": x.get("owns", [])},
+                           "score": score})
+    ranked = sorted(scored, key=lambda s: -s["score"])[:max_roles]
+    recommended = [{**s["role"], "match_score": s["score"]} for s in ranked]
+    return {
+        "question": q,
+        "recommended_roles": recommended,
+        "gate_risk": governance_check(q),
+        "gap": (None if recommended else
+                "roster 里没有明显匹配的角色 —— 可能是能力缺口(super-team 蓝图待补)或换个说法再问"),
+        "note": "只读决策信息(派给谁/撞不撞门/有无缺口)。落卡=plan_request 出草案→你审→plan_commit。",
+    }
+
+
 # The 7 permanent HITL hard gates (docs/hitl-governance.md). Coarse rule patterns.
 HARD_GATES = [
     ("merge/push-主干", r"merge|合并|push|推送|推到\s*(主干|main|master)|上主干"),
