@@ -17,3 +17,6 @@
 | [0011](0011-hand-surface-narrowing-enforcement-and-semantic-overlap-boundary.md) | 在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界 | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0012](0012-team-boundary-by-deliverable-ownership-not-capability.md) | team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡 | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0013](0013-subagent-as-per-card-narrowing-unit-and-daily-operating-path.md) | subagent = CC 上 per-卡收窄单元(工具按 owns 最小授权,含内置工具)+ 日常操作路径(flat Max:driver CC + /work + role-subagent + hook 回写;并行用 in-session/Agent-Teams,避开 tmux+headless=③) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0014](0014-team-abstraction-simplification-catalog-assignment-split.md) | team 抽象简化:卸自治工厂遗骸 + 目录/分配分离(对齐一个脑·人驱动手·按 profile 打包) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0015](0015-team-directory-reorg-and-role-flattening.md) | team 目录重组 + role 扁平化(catalog/roles/docs 分层 + 物化时生成样板,学 oh-my-codex) | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0017](0017-interaction-plane-on-hand-control-plane-on-brain.md) | 交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面 | ✅ accepted | 2026-06-13 | founder, architect |  |

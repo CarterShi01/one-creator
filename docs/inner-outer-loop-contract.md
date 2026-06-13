@@ -1,14 +1,31 @@
 # 手(外部 subagent)与 Hermes 的契约 — 内外环 + run-id 一致性
 
 > 形式化推理见 **ADR 0008**(内外环 / outbox)、**ADR 0009**(Hermes 为中心 / 手=异步 subagent)、
-> **ADR 0010**(run-id 一致性 + cancel)。本页是给**手(CC/Codex/外部执行器)**看的操作速查。
+> **ADR 0010**(run-id 一致性 + cancel)、**ADR 0017**(交互面落手 / 控制面落脑)。本页是给**手
+> (CC/Codex/外部执行器)**看的操作速查。
+
+## 两类手(ADR 0017:交互以手为核心,决策以脑为核心)
+
+交互面已落到手上:你(CC)在 ② 强模型里跟创始人对话,是**主座舱**;大脑 webui 退为仪表盘+审批屏。
+按连的 persona,手分两类——**控制写入仍是大脑独占,两类手都不直接改 board 结构**:
+
+| | 座舱手(founder 的 CC) | 打工手(接单卡的 CC/Codex、远程手) |
+|---|---|---|
+| 连哪 | orchestrator 实例(`OC_MCP_PERSONA=orchestrator`,如 :8932) | thin 实例(:8930) |
+| 多出的能力 | `plan_request`(出草案)·`plan_commit`(审过定稿→落卡)·`consult`·整板视野·`kanban_cancel` | 只 `plan_request`/`consult`(出草案/咨询,**不能 commit**)+ 下面的内环全套 |
+| 仍不能 | 直接写 board 结构(落卡只能经 `plan_commit`,内部由大脑原生 decompose 落) | 同左 + 看不到整板/整 roster(ADR 0011 失明) |
+
+**意图通道(ADR 0017,把"发起"也闭合在手上):** 你发起目标 → `plan_request(goal)` 让大脑①草拆出
+DAG(**写 NOTHING**,board 上还没卡)→ 在 CC 里和创始人审/改(**审批在手里**)→ `plan_commit(subtasks)`
+由大脑作为单写者落卡。不想麻烦大脑就自己(②强模型)拆好,直接 `plan_commit`。`consult(question)` =
+不开 webui 也能问大脑"派给谁 / 撞不撞门 / 有没有这个能力"。
 
 ## 两个环(谁是谁)
 
 - **外环 = Hermes chat**(① 编排嘴脑环)。它读 board、决定怎么编排、是 board 控制结构的**唯一写者**。
 - **内环 = 你**(手),做**一张卡**的 ReAct。你是 Hermes 丢出去的**异步 subagent**:拉一张卡、异步跑、把状态**报回 board**(outbox),Hermes 读到后继续编排。
 
-**你永不改 board 的控制结构**(不建子卡、不改路由、不 promote)。你只:① `claim` 一张卡,② 干活并在 checkpoint `report`/`check_run`,③ `complete`(带 run_id)。结构编排是 Hermes 的事。
+**你永不改 board 的控制结构**(不建子卡、不改路由、不 promote)。你只:① `claim` 一张卡,② 干活并在 checkpoint `report`/`check_run`,③ `complete`(带 run_id)。结构编排是 Hermes 的事(落卡经 `plan_commit`,仍是大脑写)。
 
 ## 手的生命周期(run-id 全程贯穿,ADR 0010)
 
@@ -46,6 +63,19 @@ kanban_complete(card, result, expected_run_id=run_id)   # 3. 带 run_id;过期�
 **一句话规则:** 撞硬门→永远 `kanban_block`;`crosses==none` 留内环;`crosses≥role` 才 `report 'discovery'`(交 Hermes 路由,**不是你建卡**);全程带 `run_id`;checkpoint 查 `check_run`。
 
 `crosses` 阶梯:`none`(本卡内)< `scope` < `role`(需别角色)< `project`(跨项目)。
+
+## 门的两分:就地门 vs 升级门(ADR 0017 — 重审批闭合在手)
+
+交互面落手后,**多数审批就地在 CC 解决,别动不动绕大脑 webui**。判据:
+
+| 门类 | 是什么 | 在哪审 | 怎么做 |
+|---|---|---|---|
+| **就地门** | 改文件 / 跑命令 / 小额、可逆、**本卡 scope 内**的动作 | **CC 原生 permission 提示**(你正坐在手里) | 当场点,不上 board、不 `kanban_block` |
+| **升级门** | 跨角色 / 跨项目 / **计划提交**(`plan_commit`) / 需大脑或他人裁决 | board 的 block/审批队列(webui 仪表盘) | `kanban_block` 或 `report 'gate'`,交创始人在仪表盘审 |
+| **7 道永久硬门** | 外发·发布 / 花钱 / 删数据 / 改凭证 / 改运行栈·上线 / 不可逆 / 越权(`governance_check`) | **恒升级**,永久人工 | 永远 `kanban_block` 问创始人(ADR 0002,不因"在手里"降级) |
+
+**一句话:** 能在本卡内、用 CC 自己的权限闭合的 → 就地;跨出本卡/撞硬门/要落卡的 → 升级到 board。
+`governance_check` 那张粗网照旧兜底,撞了无条件升级。
 
 ## 编排归 Hermes(不是某个 headless 环)
 

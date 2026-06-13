@@ -103,7 +103,21 @@ notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 - **localhost 默认免鉴权**;公网开放走**子域名** `notebook.enjoyapier.cloud`(SB 不支持子路径)+ 安全层(`SB_USER` + IP 白名单/mTLS),见 [docs/remote-access.md](docs/remote-access.md)。
 - SB 以宿主 `UID:GID` 运行以读写 notebook → 起栈前照常 `export UID=$(id -u) GID=$(id -g)`。
 
-### 两种入口:看板(webui)与命令行(CLI)
+### 日常入口:手(CC)为主座舱,大脑 webui 为仪表盘(ADR 0017)
+
+**交互以手为核心,决策以脑为核心。** 平时你**在项目目录里开 CC**(主座舱)干活——发起目标、
+执行、审批都闭合在手上;`plan_request` 让大脑①草拆出 DAG(不落卡)、你在 CC 里审、`plan_commit`
+由大脑落卡;`consult` 随手问"派给谁/撞不撞门/有没有这能力"。**大脑 webui 退为仪表盘**:看
+看板 + DAG、审升级门(外发/上线/跨角色),不再是聊天座舱。
+
+```bash
+team/scripts/oc-cc.sh founder   # 一次:把你的 CC 接到座舱面(orchestrator :8932)
+cd <你的项目目录> && claude      # 进去 my_work 拉活 / plan_request 发起目标(按目录自动 scope board)
+```
+接单的打工手/远程手用 `oc-cc.sh worker`(thin :8930,失明、不能 commit)。详见
+`docs/inner-outer-loop-contract.md`「两类手」。
+
+### 看板 / CLI:同一个大脑的另两个面
 
 webui 和 CLI **跑的是同一个大脑** —— 都共享 `./hermes-home`(记忆 / profile / session)。
 CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** hermes CLI 住在 `hermes-agent`
