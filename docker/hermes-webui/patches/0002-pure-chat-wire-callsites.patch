@@ -1,0 +1,36 @@
+diff --git a/api/routes.py b/api/routes.py
+index 6528ea09..7078b70c 100644
+--- a/api/routes.py
++++ b/api/routes.py
+@@ -12551,6 +12551,7 @@ def _start_run(
+     source: str,
+     route: str,
+     diag=None,
++    chat_mode: str = "agent",
+ ):
+     """Shared start-run helper for /api/chat/start and start_session_turn.
+ 
+@@ -12589,6 +12590,7 @@ def _start_run(
+                 model_provider=request.provider or model_provider,
+                 normalized_model=normalized_model,
+                 diag=diag,
++                chat_mode=chat_mode,
+             )
+ 
+         def _legacy_adapter_factory():
+@@ -12627,6 +12629,7 @@ def _start_run(
+         model_provider=model_provider,
+         normalized_model=normalized_model,
+         diag=diag,
++        chat_mode=chat_mode,
+     )
+ 
+ 
+@@ -13018,6 +13021,7 @@ def _handle_chat_start(handler, body, diag=None):
+             source="webui",
+             route="/api/chat/start",
+             diag=diag,
++            chat_mode=chat_mode,
+         )
+         # Map adapter-selection NotImplementedError (501) onto the legacy
+         # bad-request response shape that this route exposed historically
