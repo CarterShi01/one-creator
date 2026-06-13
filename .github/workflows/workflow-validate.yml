@@ -1,0 +1,19 @@
+# workflow.yaml 校验 —— ADR 0019 的一致性不变式当门(对齐 adr-validate / consistency-invariants-as-ci-rules)。
+# 改 workflows/** 或 roster / 引擎时跑:role∉roster、skill∉已声明、依赖有环、占位符∉inputs → 红。
+# ★双向不变式:把某 role 从 roster 改名却没同步 workflow → 这里编译失败(声明契约↔现实漂移即红)。
+name: workflow-validate
+on:
+  pull_request:
+    paths: ["workflows/**", "team/roster.yaml", "team/scripts/workflow.py"]
+  push:
+    paths: ["workflows/**", "team/roster.yaml", "team/scripts/workflow.py"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml
+      - name: Validate all workflow templates against roster
+        run: python3 team/scripts/workflow.py validate --all

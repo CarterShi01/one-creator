@@ -1,7 +1,7 @@
 ---
 id: "0019"
 title: "工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化)"
-status: proposed
+status: accepted
 date: 2026-06-13
 deciders: [founder, architect]
 consulted: [dev, pm]
@@ -206,6 +206,34 @@ CC 无"保存式工作流定义";CC 的"workflow" = **会话内编排原语**(su
 - **`inputs` 模板渲染的安全边界**:`{{...}}` 注入 prompt 需防注入/转义。
 - **hermes-agent dashboard 的 designer 不确定**:`plugins/kanban/dashboard/dist/index.js` 是编译产物(源不在 repo),只能 grep 字符串(无 workflow/designer);OC 不跑此 dashboard 故低相关,但 100% 确认需找其独立构建源。
 - **后续可选**:只读 workflow 模板预览面板(运行态 DAG 已由 OC fork 自建 kanban-graph 免费覆盖)· n8n 激活后由末端节点触发确定性对外动作 · 跨项目模板库版本/复用约定。
+
+## 实现状态(2026-06-13 落地,升 pin 后)
+
+前置已满足:hermes-agent 已升 v2026.6.5(`4ac17fc`),`workflow_template_id`/`current_step_key` 两列实测到位。
+**升后重估结论**(3 路 subagent 深核源码):原生仍**只有列、无定义层**——无 `workflow_templates` 表、
+无 yaml loader、无 create-workflow CLI;两列是 v2 前向兼容(只存/只过滤、`dispatcher`/`recompute_ready`
+暂不据此路由,`kanban_db.py:1006` 自陈)。→ OC 补"声明式定义层"那薄缝成立,按 C4 落地:
+
+- **引擎** `team/scripts/workflow.py`(~360 行,含 validate/show/instantiate/list):进程内直连 `kanban_db`,
+  拓扑序 `create_task(parents=…)` 展开 DAG;步骤顺序骑原生 `parents`(task_links),**不造调度器**;
+  携带 workflow 身份写原生 `workflow_template_id`/`current_step_key` 两列;建一张审计 anchor 卡(建后立即
+  done,评论 `[workflow:anchor]` 记 `{name,version,run_id,inputs,steps}`)。
+- **HITL 人闸机制(本 ADR 原"未最终核实"处,现已定夹)**:`gate: human` = 卡 `initial_status="blocked"`
+  **+ 补发 sticky `"blocked"` 事件**(`_append_event`)。关键:`create_task(initial_status="blocked")` 只发
+  `"created"` 事件→**不 sticky**→`recompute_ready` 会在父卡完成后自动 blocked→ready 放行(绕过人);必须补
+  sticky 事件,`_has_sticky_block`(`kanban_db.py`)才认、`recompute_ready` 才跳过。创始人在 webui 点
+  Unblock(交角色跑)或直接 Complete 放行,下游才继续。**selftest 实测:父全 done 后人闸仍 blocked,
+  unblock 后才 ready → done → 下游放行。**
+- **schema + 样例**:`workflows/SCHEMA.md`(四形状) + `workflows/weekly-competitor-research.yaml`(真 roster 角色/技能)。
+- **治理链**:`.github/workflows/workflow-validate.yml` 把 `workflow.py validate --all` 接进 CI——改 workflow 坏 role /
+  改 roster 角色名漂移即红(双向不变式,对齐 `consistency-invariants-as-ci-rules`)。
+- **项目级三段式**:`workflows/install-workflow.sh`(引擎留 one-creator,项目只存 yaml 数据)。
+- **回归**:`brain-mcp/selftest_workflow.py` **25/25 全过**(validate 漂移门 + instantiate DAG/边/状态/v2 列 + 人闸 sticky + 完整放行流),离线无 spend。
+- **触发/可视化 零自建**:cron `--no-agent --script` 触发链原生具备;运行态 DAG 由 OC fork `kanban-graph.js`
+  从通用 `board.edges` 渲染、对卡来源无感,实例化卡零改动可视化(均已源码核实)。
+
+**仍留**:① yaml 模板预览面板(实例化前看蓝图)—— 低优先,git diff 即审阅。② `gate: human` 目前是
+"人先放行再跑"(park-before-run);"agent 先跑出结果再等人审"(run-then-approve)留待后续(需手内 skill 自 block)。
 
 ## Links
 
