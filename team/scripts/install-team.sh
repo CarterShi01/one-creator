@@ -143,6 +143,14 @@ for entry in plugs:
         market = spec.get('name', mkt)   # ★实际注册名(claude plugin add 后的名),不是 OC 别名;否则 install 找不到
         if mkt not in seen: adds.append((mkt, spec['repo'])); seen.add(mkt)
         if plugin: installs.append(f'{plugin}@{market}')
+    elif spec.get('type') == 'local':
+        # OC 自建本地 marketplace:path 相对 team 根(=plugins.yaml 上两级)→ 给 claude 绝对路径。
+        import os
+        team_root = os.path.dirname(os.path.dirname(os.path.abspath(pf)))
+        local_path = os.path.join(team_root, spec.get('path', 'plugins'))
+        market = spec.get('name', mkt)
+        if mkt not in seen: adds.append((mkt, local_path)); seen.add(mkt)
+        if plugin: installs.append(f'{plugin}@{market}')
     elif spec.get('type') == 'skillkit':
         skillkit.append(spec['repo'])
 for mkt, repo in adds: print(f'MARKETPLACE {repo}')

@@ -89,7 +89,10 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
   要么开 Honcho + 镜像;② 档对自进化的贡献有限(诚实标注,不夸大)。
 - **落地状态(最小落地件;1/2 已建+实测 ✔✔,3/5 待办)**:
   1. ✔✔**已建+实测**:`reflux_deposit` MCP 工具(hand-surface)→ 写可移植项目记忆 `hermes-home/projects/<slug>/memory.md`
-     + 排进每周摘要。引擎 `brain-mcp/reflux.py`。**CC 会话末调它**即回流(skill→`team/skills` 仍人工提升)。
+     + 排进每周摘要。引擎 `brain-mcp/reflux.py`。**自动 hook 已建**:`team/plugins/oc-reflux`(CC 本地插件,config-as-code,
+     带 Stop hook,stop_hook_active 防循环/每会话提示一次 `reflux_deposit`),经 `team/scripts/install-cc-hooks.sh`
+     装进人座舱(创始人+伙伴 user-scope,已装实测 enabled)或 `roster.defaults.plugins: oc-local/oc-reflux`(打工手 profile,
+     install-team.sh 支持 `type:local` marketplace)。运维待办:宿主 crontab 注册 replay(创始人 opt-in,有成本)+ skill→`team/skills` 仍人工提升。
   2. ✔✔**已建+实测 = cron 化 replay**:`brain-mcp/reflux.py replay` + 包装 `team/scripts/oc-weekly-reflect.sh`,
      注入 **API server :8642 `/v1/chat/completions`**(api_server.py:1010 的 agent 无 skip_memory=**实测 memory-enabled**)。
      `reflux_replay` MCP 工具(orchestrator-only)供座舱手动触发。**坑已坐实**:不能用 Hermes cron(skip_memory=True)。

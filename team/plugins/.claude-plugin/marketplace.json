@@ -1,0 +1,14 @@
+{
+  "name": "oc-local",
+  "owner": { "name": "one-creator" },
+  "metadata": {
+    "description": "OC 自建 Claude Code 插件本地 marketplace(config-as-code,随 team 走;安装见 team/scripts/install-cc-hooks.sh)。"
+  },
+  "plugins": [
+    {
+      "name": "oc-reflux",
+      "source": "./oc-reflux",
+      "description": "ADR 0021 学习回流:会话末提示一次,让 CC 把本次高价值结论 reflux_deposit 回流回可移植的脑记忆(不锁本地 session)。"
+    }
+  ]
+}

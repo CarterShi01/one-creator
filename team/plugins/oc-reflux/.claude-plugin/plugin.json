@@ -1,0 +1,19 @@
+{
+  "name": "oc-reflux",
+  "version": "0.1.0",
+  "description": "ADR 0021 学习回流 Stop-hook:会话末提示 CC 把高价值结论 reflux_deposit 回流回脑(可移植),嘴在手上时不丢学习。",
+  "author": { "name": "one-creator" },
+  "keywords": ["one-creator", "reflux", "memory", "adr-0021"],
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/reflux-stop-nudge.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

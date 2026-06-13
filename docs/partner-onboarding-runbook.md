@@ -66,6 +66,11 @@ claude mcp add --scope user --transport http a-browser http://172.17.0.1:8931/mc
 claude mcp add --scope user --transport http a-win     http://172.17.0.1:8951/mcp --header "Host: host.docker.internal:8951"
 claude mcp add --scope user --transport http a-cu      http://172.17.0.1:8971/mcp --header "Host: host.docker.internal:8971"
 claude mcp list  # 4 个全部 ✓ Connected
+
+# OC 自建 CC 插件(config-as-code,随 team 走):装学习回流 Stop-hook —— 会话末自动提示把高价值结论
+# reflux_deposit 回流回脑(ADR 0021),让伙伴的 CC 也不丢学习。源 = 共享仓库 team/plugins/。
+bash /home/claude-user/workspace/one-creator/team/scripts/install-cc-hooks.sh
+claude plugin list  # 应见 oc-reflux@oc-local ✔ enabled
 ```
 > 注册≠当前会话生效:重启 CC 才加载工具。a-browser 驱 Windows 浏览器需能访公网 `enjoyapier.cloud`。
 

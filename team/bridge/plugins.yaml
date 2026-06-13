@@ -24,5 +24,9 @@ marketplaces:                          # OC别名 → repo + ★name(claude plug
   aso:               {type: github, repo: eronred/aso-skills,                  name: aso}                      # ⚠️ name 待实测核(seo 角色 optional,未默认建)
   semgrep:           {type: github, repo: semgrep/mcp-marketplace,             name: semgrep-marketplace}      # 真 SAST/SCA/secret
   marketingskills:   {type: skillkit, repo: coreyhaines31/marketingskills}  # npx skillkit install(非 marketplace)
+  # OC 自建本地 marketplace(config-as-code,随 team 走):源 = team/plugins/(path 相对 team 根)。
+  # 含 oc-reflux(ADR 0021 学习回流 Stop-hook)。人座舱装法见 team/scripts/install-cc-hooks.sh;
+  # 打工手 profile 在 roster.defaults.plugins 写 oc-local/oc-reflux,经 install-team.sh 装。
+  oc-local:          {type: local, path: plugins, name: oc-local}
   # official → repo anthropics/claude-plugins-official(注册名 claude-plugins-official)。理论上"自动可用",
   #   但实测部分 CC 版本不自动注册 → install-team 现在显式 add 它(见 5b)。roster 里写 official/<plugin>。
