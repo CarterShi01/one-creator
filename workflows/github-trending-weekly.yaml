@@ -1,0 +1,47 @@
+# 每周 GitHub Trending Top-N → 分析 → 归档进 notebook(OC 第一个真实 workflow,ADR 0019)
+# 角色/技能取自真实 roster;cron 每周 --no-agent 实例化成 kanban DAG,卡派 CC 手执行。
+name: github-trending-weekly
+version: 1
+description: 每周拉 GitHub Trending 榜单、做趋势分析、归档为 markdown 周报写进 notebook。
+
+trigger:                              # 仅备注;真正注册见 hermes cron(已注册 github-trending-weekly)
+  type: cron
+  expr: "0 9 * * 1"                   # 每周一 09:00
+
+inputs:
+  top_n: 10
+  notebook_dir: "/notebook/knowledge/github-trending"
+
+defaults:
+  workspace: scratch
+
+tasks:
+  - id: collect
+    role: researcher                  # strategy 域,skills=[research]
+    skills: [research]
+    prompt: |
+      拉取 GitHub Trending 本周榜单前 {{top_n}}(https://github.com/trending?since=weekly)。
+      逐个记录:repo(owner/name)、一句话简介、主语言、本周新增 star 数、仓库链接。
+      输出一份结构化清单(编号 1..{{top_n}}),供下游分析。
+
+  - id: analyze
+    role: market-researcher           # gtm-marketing 域,skills=[research];给榜单一个"趋势/市场"视角
+    skills: [research]
+    parents: [collect]
+    prompt: |
+      对上一步的 {{top_n}} 个 repo 逐个分析:① 它解决什么问题;② 为什么这周火(新发布/事件/赛道热度);
+      ③ 归类(AI / infra / 开发工具 / 应用 / …);④ 对"一人公司 + AI 操作系统"的可借鉴信号。
+      最后给一段「本周总体趋势」小结(3-5 句)。
+
+  - id: archive
+    role: content-writer              # gtm-marketing 域,skills=[creative];负责成文+落盘
+    skills: [creative]
+    parents: [analyze]
+    prompt: |
+      把分析整理成一篇 markdown 周报,写入 {{notebook_dir}}/<当前 ISO 周,如 2026-W24>.md
+      (用执行当天的真实 ISO 周号;目录不存在就创建)。结构:
+        # GitHub Trending 周报 · <YYYY-Www>(日期)
+        ## 本周总体趋势
+        ## 榜单逐条(每条:简介 / 主语言 / 本周 star / 为何火 / 信号 / 链接)
+        ## 原始榜单链接
+      写完回填本卡:确认文件绝对路径;若 /notebook 是 git repo,说明是否已 commit(SilverBullet 会自动收录)。

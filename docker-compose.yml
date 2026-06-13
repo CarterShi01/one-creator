@@ -36,6 +36,11 @@ services:
       # so files written back stay host-editable. `id -u`/`id -g`.
       - HERMES_UID=${UID:-1000}
       - HERMES_GID=${GID:-1000}
+      # 飞书通知(ADR 0018 + 0019):bridge.py 代持新卡时用 app 凭证直发飞书提醒创始人
+      # (纯 HTTP、零 token,经 brain-mcp/lark_notify.py)。同 lark-mcp 走 .env 变量替换。
+      - LARK_APP_ID=${LARK_APP_ID}
+      - LARK_APP_SECRET=${LARK_APP_SECRET}
+      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
       # Claude Code (first hand) reads its subscription creds from here (under the
       # host ./hermes-home dir; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
@@ -86,6 +91,8 @@ services:
       - ./scripts:/one-creator/scripts
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
+      # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
+      - ./workflows:/one-creator/workflows:ro
       # bridge worker(ADR bridge / hermes-patches/0001):dispatcher 在本容器 spawn bridge.py 代持
       # 外包给远程交互手(Mac CC)的卡的 run。只读(bridge 只读自身代码,写库经上面 hermes-home RW)。
       - ./brain-mcp:/one-creator/brain-mcp:ro
@@ -160,6 +167,8 @@ services:
       - ./scripts:/one-creator/scripts
       # team-as-code source for the WebUI Team panel (/api/team reads team/*.yaml + eval); read-only
       - ./team:/one-creator/team:ro
+      # workflows(ADR 0019):cron 实例化器若在本容器跑也须可见 workflow.py + *.yaml
+      - ./workflows:/one-creator/workflows:ro
       - ./docs:/one-creator/docs
       - ./README.md:/one-creator/README.md
       - ./CLAUDE.md:/one-creator/CLAUDE.md

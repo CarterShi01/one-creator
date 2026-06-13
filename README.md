@@ -40,12 +40,26 @@ git -C vendor/hermes-agent checkout 3c231eb3979ab9c57d5cd6d02f1d577a3b718b43
 
 git clone git@github.com:CarterShi01/hermes-webui.git vendor/hermes-webui
 git -C vendor/hermes-webui remote add upstream https://github.com/nesquena/hermes-webui.git
-git -C vendor/hermes-webui checkout f1211e1f0c3759375e907e70d01e077624981f78   # v0.51.267
+git -C vendor/hermes-webui checkout oc-deploy   # 分支:含 OC 改动 + merge 上游(当前 tip c5992af4),见下「两种改上游策略」
 
 # 可选:Hermes Studio(可视化看板 + crew 工作流编排;走 studio.* 子域名,见 docs/remote-access.md)
 git clone https://github.com/JPeetz/Hermes-Studio.git vendor/hermes-studio
 git -C vendor/hermes-studio checkout c4382cfe7fa4eaf36a773f9c86fb6d269645316a
 ```
+
+### 两种「改上游」策略:补丁 vs fork 分支(为什么 agent 与 webui 不一样)
+
+`vendor/` 全 gitignored、按上面的钉子重 clone,所以 **OC 对上游的任何改动都不能直接写进 `vendor/`(重 clone 即丢)** —— 必须存在 OC 侧、build 时重放。按改动的**大小**分两种工具(不是漏用机制,是给改动配对的工具):
+
+| | hermes-agent | hermes-webui |
+|---|---|---|
+| OC 改动量 | **1 个补丁,~70 行,1 文件**(dispatcher handoff 钩子) | **21 commit,16 文件,~5400 行**(kanban-graph DAG、team 面板 P1-P4、pure-chat) |
+| 存哪 | `hermes-patches/*.patch`(**进本仓库**) | fork 的 `oc-deploy` 分支(进 `CarterShi01/hermes-webui`,**不进本仓库**) |
+| vendor checkout | 干净上游 tag(**无** OC commit) | `oc-deploy` 分支(**含** OC commit) |
+| up.sh 怎么做 | build 前 `git apply` 幂等打补丁 | 直接 build `oc-deploy` 工作树(无 patch 步) |
+| 升级形态 | patch-only(pin 是干净上游祖先,零冲突) | `git merge upstream/master` 解冲突 |
+
+**判据:少量、微创、单 PR 可提 → 补丁**(pin 保持干净上游祖先,升级 patch-only);**大量、多功能、持续演进的分叉 → fork 分支**(拿到 git 三方合并;升级 = merge upstream 解冲突;还能按 feature 单独提上游 PR,如 kanban-graph)。5400 行塞进一个 `.patch` 每次升级都会大面积冲突、无法维护,所以 webui 走 fork;反之 70 行的钩子不值得养一个分叉。**两者本质一致:改动都在 OC 侧可追踪、可在重 clone 后重放,都不在原地改 vendored 副本。** 迁社区时:agent 补丁一删/一 PR 即净;webui 按 feature 逐个上游 PR 退役。
 
 ---
 

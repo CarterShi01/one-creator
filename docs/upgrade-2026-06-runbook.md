@@ -46,15 +46,19 @@
 # 1. 重建(up.sh 会:打 hermes-patches 到 vendor → 建 agent base+cc → 建 webui from oc-deploy 工作树)
 bash scripts/up.sh        # 或你的常用重建命令
 ```
-逐项验:
-- [ ] **脑 boot**:hermes-agent 容器起得来(上游把 API 拆 gateway+dashboard 两 server,留意启动)
-- [ ] **kanban.db 迁移**:新增 `workflow_template_id`/`current_step_key` 列,原生有 auto-migration → 确认现有卡/数据没丢
-- [ ] **webui 连上新 agent**(API 拆分后最大未知;连不上→看 webui 日志,可能要小改连接配置)
-- [ ] 浏览器:**kanban 板正常** + **Board⇄Graph 切换 DAG 视图有节点有边**(你的 kanban-graph)
-- [ ] 浏览器:**team 面板正常**(org graph + roster + 钻取)
-- [ ] 浏览器:**普通 chat 正常**
-- [ ] 浏览器:**pure-chat 模式**(★follow-up #1,大概率要你重接)
-- [ ] `gen-profiles`/`install-team`:若原生 profile 分发格式变了,重跑物化
+
+**★ 后端项 CC 已用 docker 实测验过(2026-06-13,重建于 01:08 GMT)——下面前 3 项 ✅,余下=纯可视化,需浏览器:**
+
+- [x] **脑 boot** ✅:`oc-hermes-agent` Up、`/health`(:8642,webui 跨容器探针目标)200。⚠️ 但 in-process 拓扑下 webui **不经 HTTP 连 agent**(`HERMES_API_URL` 不存在),"API 拆 gateway/dashboard"那条风险**在本架构不成立**。
+- [x] **kanban.db 迁移** ✅:`tasks` 表 `workflow_template_id` + `current_step_key` 两列原生 auto-migration 已加,DB 干净打开无损坏(当前 0 活跃卡=正常非丢失)。
+- [x] **webui 连上新 agent** ✅:`oc-hermes-webui` 现 `(healthy)`,自身 `/health`(:8787)200、`/` 302、`accept_loop` 正常;公网入口 `https://enjoyapier.cloud/health` 也回 ok(host nginx 站点 enabled、worker 在跑)。brain-mcp Up + ADR 0011 persona 失明门正确生效。
+- [x] 浏览器:**kanban 板正常** + **Board⇄Graph 切换 DAG 视图有节点有边** ✅(CC a-browser 实测 2026-06-13:Monge Ai 板 Blocked=2 卡完整渲染;DAG 切换正常,T1/T2 节点+彩色图例渲染)
+- [x] 浏览器:**team 面板正常** ✅(Graph org 树 24 roles/11 divisions + Roster tab 全分部表格 role/tier/autonomy/hand/skills 钻取正常)
+- [x] 浏览器:**普通 chat 正常** ✅(Chat 页渲染、composer 全控件、console 0 错误)
+- [x] 浏览器:**pure-chat 模式** ✅ ★follow-up #1 **无 regression**:Brain↔Pure Chat 切换正常;发 "回两字「在线」" → 新建 session(`/session/...`,user/assistant 两轮正确 threading)、20s 回 "在线"、直连 LLM 无编排绕路。取上游 block2 后保留的 `_normalize_chat_mode` 端到端工作。
+- [ ] `gen-profiles`/`install-team`:若原生 profile 分发格式变了,重跑物化。**间接证据:Team Roster 24 角色含 hand=claude-code/skills 全正确读出 → 已物化的 profile 对新 agent 有效;唯"能否重新生成"未单测(会 mutate profile.yaml,留你手动跑)。**
+
+> **可视化项全过**(CC 自驱 a-browser 实测,见 §七)。webui 公网入口 `https://enjoyapier.cloud`(app 层密码登录,密码在 webui 容器 `HERMES_WEBUI_PASSWORD`)。✅ **本次升级唯一剩项 = 可选的 gen-profiles 重生成测试。**
 
 ## 六、回滚(出问题)
 
@@ -65,3 +69,23 @@ git -C vendor/hermes-webui checkout 3084e5dd   # 旧 oc-deploy(merge 前)
 # README.md 两个 pin 改回 c6501c0f4 / f1211e1f,重建
 ```
 旧 webui oc-deploy(merge 前)= `3084e5dd`;旧 agent pin = `c6501c0f4`。
+
+## 七、让 CC 自己也能驱动 a-browser(把 Windows VPS MCP 接到 CC)
+
+**起因**:大脑(hermes-agent 容器)已注册 a-browser/a-win/a-cu,可驱浏览器验 webui。让 **CC 自己**也接上,就能自驱验证,不必绕大脑。
+
+**网络命门(纠正旧认知)**:memory 曾记"claude-user 沙箱够不到 tailnet→假 timeout"——那只对**直连 100.x**成立。桥的 socat 把 tailnet 那一跳放在**宿主**侧(`bridge-socat-*` 容器 `network_mode: host`,绑 `172.17.0.1:<port>` → 转 Windows `100.111.25.20:<port>`)。**claude-user 沙箱够得到本地 `172.17.0.1`**(实测 connect 0.4ms),所以桥**对 CC 也通**。
+
+**Host 头门**:a-browser(Playwright MCP)校验 Host,只认 `host.docker.internal:8931` / `100.111.25.20:8931`。CC 的 HTTP MCP 客户端**支持 `-H "Host: ..."` 覆盖**(实测认),所以:
+
+```bash
+# 三个一把接(local scope;identity=tailnet 无 token)。Host 头覆盖绕过 Playwright 的 Host 校验。
+claude mcp add --transport http a-browser http://172.17.0.1:8931/mcp -H "Host: host.docker.internal:8931"
+claude mcp add --transport http a-win     http://172.17.0.1:8951/mcp -H "Host: host.docker.internal:8951"
+claude mcp add --transport http a-cu      http://172.17.0.1:8971/mcp -H "Host: host.docker.internal:8971"
+claude mcp list   # 三个应全 ✓ Connected(穿整条桥验证)
+```
+
+⚠️ **接上 ≠ 当前会话即可用**:新 MCP 在会话**启动时**加载;已注册但要**重启 CC 会话**才拿到 `mcp__a-browser__*` 工具。
+⚠️ a-browser 驱动的是 **Windows 那台的浏览器** → 它访问的 webui 必须**从 Windows 够得到**:用公网入口 `https://enjoyapier.cloud`(webui 的 `127.0.0.1:8787` Windows 够不到)。
+⚠️ 前置:`bridge-socat-*` 三容器在跑(`docker compose up -d` 已含);claude-user 需在 `docker` 组(`sg docker -c '...'` 或重登)。

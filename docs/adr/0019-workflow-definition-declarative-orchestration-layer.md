@@ -1,7 +1,7 @@
 ---
 id: "0019"
 title: "工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化)"
-status: proposed
+status: accepted
 date: 2026-06-13
 deciders: [founder, architect]
 consulted: [dev, pm]
@@ -101,7 +101,7 @@ kanban task + task_links = 这一次跑什么(runtime DAG)
 底层实证(决定 glue 怎么写):`kanban_swarm.py` 的 `create_swarm(conn, *, goal, workers, verifier_assignee, synthesizer_assignee)` 已是"代码硬编码的固定 DAG 模板"——它把 root→并行 workers→verifier→synthesizer 用纯 `kb.create_task(..., parents=[...], skills=[...])` 写进 kernel,共享态走 root 卡的 `[swarm:blackboard]` JSON 注释(零新表)。**OC 的 instantiate 函数 = `create_swarm` 去掉"固定 3 段拓扑",改为"读 yaml 的任意 DAG、按 parents 拓扑建卡"。** 完全在 glue-only 边界内(消费 kernel,不重写)。
 
 - **阶段 0 — schema 冻结(0 代码)**:借 studio `workflow.ts` 的 `{tasks,edges}` 最小形状 + roster as-code 范式,产出 `workflows/SCHEMA.md` + 样例 yaml(节点用内联 `parents` 表达边,直映 `create_task(parents=)`)。验收:能表达"线性 + fan-out + HITL 闸 + 末端确定性动作"四种形状。
-- **阶段 1 — instantiate 引擎(~120 行核心 glue)**:新写 `team/scripts/workflow.py`(与 `advisor.py` 同级),含 `load`(读 yaml + 渲染 `{{inputs}}`)、`validate`(role∈roster / skills∈能力 / parents 无环且存在,漂移即非零退出)、`instantiate`(拓扑序循环 `kb.create_task(...parents=已建父卡id, skills=, assignee=role_to_profile(role))`,HITL 节点注入"完成前须人确认",末尾 `post_blackboard_update` 写审计锚 `{name,version,inputs}`)。验收:跑一次 → board 出现 N 卡 + 依赖边,根节点 ready、其余 todo。
+- **阶段 1 — instantiate 引擎(~120 行核心 glue)**:新写 `workflows/scripts/workflow.py`(workflow 自成功能域,引擎随域走,对齐 `adr/scripts/`),含 `load`(读 yaml + 渲染 `{{inputs}}`)、`validate`(role∈roster / skills∈能力 / parents 无环且存在,漂移即非零退出)、`instantiate`(拓扑序循环 `kb.create_task(...parents=已建父卡id, skills=, assignee=role_to_profile(role))`,HITL 节点注入"完成前须人确认",末尾 `post_blackboard_update` 写审计锚 `{name,version,inputs}`)。验收:跑一次 → board 出现 N 卡 + 依赖边,根节点 ready、其余 todo。
 - **阶段 2 — install + validator 进治理链**:新建顶层 `workflows/`(全局复用,跟你走)+ 项目专属放 `oc-hands-workspace/<proj>/workflows/`(随 repo,冲突项目层优先);`install-workflow.sh`(选择性合并,不碰运行态)+ CI 钩子把 `workflow.py validate --all` 接进现有 validator(与 roster owns↔description、ADR status↔superseded_by 同一不变式范式)。验收:把某 role 改成 roster 不存在的名字 → CI 红。
 - **阶段 3 — 触发面(0 引擎,纯配置)**:复用原生 cron(`script`/`context_from`/`no_agent` 链)+ webhook 订阅,**不写调度器**。三种触发:手动(`workflow.py instantiate <yaml>`)、定时(`hermes cron create --no-agent --script "...workflow.py instantiate <yaml>"`)、事件(webhook 命中即跑同一 instantiate)。验收:cron 到点自动建出 DAG,dispatcher 下一 tick 自动认领根节点。
 
@@ -139,7 +139,7 @@ tasks:
 ```
 
 1. **定义+保存**:跨项目复用 → 放顶层 `workflows/weekly-competitor-research.yaml`,`git commit` —— 即 as-code 真相源,可 PR/review/validator。
-2. **注册触发**:`hermes cron create --schedule "17 8 * * 1" --no-agent --script "python /workspace/one-creator/team/scripts/workflow.py instantiate /workspace/one-creator/workflows/weekly-competitor-research.yaml"`(`--no-agent` = 纯脚本建卡,不烧 token)。
+2. **注册触发**:`hermes cron create --schedule "17 8 * * 1" --no-agent --script "python /workspace/one-creator/workflows/scripts/workflow.py instantiate /workspace/one-creator/workflows/weekly-competitor-research.yaml"`(`--no-agent` = 纯脚本建卡,不烧 token)。
 3. **实例化成 DAG**(周一 08:17 自动 / 或手动):instantiate 循环 `create_task(parents=)`,board 长出 `research → draft → review → publish`;root 审计卡 blackboard 记 `{name,version:1,inputs}`。此刻 `research`=ready,其余=todo(被 task_link gate 住)。**board 仍是唯一写者。**
 4. **各角色执行**(原生 dispatcher 驱动):dispatcher 扫到 ready 的 `research` → 按 `assignee` spawn 最小权限 subagent(带 `deep-research`)→ done 后 `recompute_ready` 自动放行 `draft` → `content-writer` 接力 → `review` 命中 `gate:human` 卡在"等创始人 YES"(对外发布不自动放行)→ 创始人在 webui kanban 点通过 → `publish` 由 `chief-of-staff` 用 `lark-im` 发飞书。(末端确定性动作亦可改交 n8n webhook 跑——n8n 守"确定性集成"格,正交并存。)
 5. **看状态**:全在现有 webui kanban —— 卡的列位置即 DAG 实时进度,卡间 parent 关系即依赖边,root 卡 blackboard 即"哪份 yaml/哪版/什么参数"审计锚。**改流程永远编辑 git 里的 yaml → PR → validator → 下次触发即新拓扑,不在运行态改。**
@@ -207,6 +207,39 @@ CC 无"保存式工作流定义";CC 的"workflow" = **会话内编排原语**(su
 - **hermes-agent dashboard 的 designer 不确定**:`plugins/kanban/dashboard/dist/index.js` 是编译产物(源不在 repo),只能 grep 字符串(无 workflow/designer);OC 不跑此 dashboard 故低相关,但 100% 确认需找其独立构建源。
 - **后续可选**:只读 workflow 模板预览面板(运行态 DAG 已由 OC fork 自建 kanban-graph 免费覆盖)· n8n 激活后由末端节点触发确定性对外动作 · 跨项目模板库版本/复用约定。
 
+## 实现状态(2026-06-13 落地,升 pin 后)
+
+前置已满足:hermes-agent 已升 v2026.6.5(`4ac17fc`),`workflow_template_id`/`current_step_key` 两列实测到位。
+**升后重估结论**(3 路 subagent 深核源码):原生仍**只有列、无定义层**——无 `workflow_templates` 表、
+无 yaml loader、无 create-workflow CLI;两列是 v2 前向兼容(只存/只过滤、`dispatcher`/`recompute_ready`
+暂不据此路由,`kanban_db.py:1006` 自陈)。→ OC 补"声明式定义层"那薄缝成立,按 C4 落地:
+
+- **目录归属(按功能域,非按文件类型)**:workflow 是独立功能域(编排层),整域装在 `workflows/`——
+  模板 `*.yaml` + `SCHEMA.md` 在域根,引擎/测试/install 在 `workflows/scripts/`(对齐 `adr/` 域自持
+  `adr/scripts/`,**不寄 team/scripts**:那是 team 域)。测试 `selftest_workflow.py` 跟被测对象走、同放
+  `workflows/scripts/`(与 brain-mcp selftest 测 brain-mcp 模块同理),不寄 brain-mcp。CI yml 因 GitHub
+  Actions 硬性要求留 `.github/workflows/`。**好处:整域一个目录,社区出方案即一键删,无残留。**
+- **引擎** `workflows/scripts/workflow.py`(~360 行,含 validate/show/instantiate/list):进程内直连 `kanban_db`,
+  拓扑序 `create_task(parents=…)` 展开 DAG;步骤顺序骑原生 `parents`(task_links),**不造调度器**;
+  携带 workflow 身份写原生 `workflow_template_id`/`current_step_key` 两列;建一张审计 anchor 卡(建后立即
+  done,评论 `[workflow:anchor]` 记 `{name,version,run_id,inputs,steps}`)。
+- **HITL 人闸机制(本 ADR 原"未最终核实"处,现已定夹)**:`gate: human` = 卡 `initial_status="blocked"`
+  **+ 补发 sticky `"blocked"` 事件**(`_append_event`)。关键:`create_task(initial_status="blocked")` 只发
+  `"created"` 事件→**不 sticky**→`recompute_ready` 会在父卡完成后自动 blocked→ready 放行(绕过人);必须补
+  sticky 事件,`_has_sticky_block`(`kanban_db.py`)才认、`recompute_ready` 才跳过。创始人在 webui 点
+  Unblock(交角色跑)或直接 Complete 放行,下游才继续。**selftest 实测:父全 done 后人闸仍 blocked,
+  unblock 后才 ready → done → 下游放行。**
+- **schema + 样例**:`workflows/SCHEMA.md`(四形状) + `workflows/weekly-competitor-research.yaml`(真 roster 角色/技能)。
+- **治理链**:`.github/workflows/workflow-validate.yml` 把 `workflow.py validate --all` 接进 CI——改 workflow 坏 role /
+  改 roster 角色名漂移即红(双向不变式,对齐 `consistency-invariants-as-ci-rules`)。
+- **项目级三段式**:`workflows/install-workflow.sh`(引擎留 one-creator,项目只存 yaml 数据)。
+- **回归**:`workflows/scripts/selftest_workflow.py` **25/25 全过**(validate 漂移门 + instantiate DAG/边/状态/v2 列 + 人闸 sticky + 完整放行流),离线无 spend。
+- **触发/可视化 零自建**:cron `--no-agent --script` 触发链原生具备;运行态 DAG 由 OC fork `kanban-graph.js`
+  从通用 `board.edges` 渲染、对卡来源无感,实例化卡零改动可视化(均已源码核实)。
+
+**仍留**:① yaml 模板预览面板(实例化前看蓝图)—— 低优先,git diff 即审阅。② `gate: human` 目前是
+"人先放行再跑"(park-before-run);"agent 先跑出结果再等人审"(run-then-approve)留待后续(需手内 skill 自 block)。
+
 ## Links
 
 - 范本(待泛化):`vendor/hermes-agent/hermes_cli/kanban_swarm.py`(`create_swarm` / `SwarmWorkerSpec` / blackboard / `parse_worker_arg`)
@@ -216,5 +249,5 @@ CC 无"保存式工作流定义";CC 的"workflow" = **会话内编排原语**(su
 - schema 灵感(只取 `{tasks,edges}` 形状,不取 UI):`vendor/hermes-studio/src/types/workflow.ts`
 - 面板复用件(只读视图,可选叠加):`vendor/hermes-webui/static/kanban-graph.js`(fork 源)· `static/team.js:85`(`jsyaml.load` 读 yaml)· `static/panels.js:251`(nav 注册)· `static/vendor/`(cytoscape/dagre/js-yaml 全 vendored)
 - 并存格(不混):`docker-compose.yml`(L388–412,n8n = 确定性集成 B 类)
-- 新建落点:`workflows/`(yaml 模板 + SCHEMA.md)· `team/scripts/workflow.py`(loader/validate/instantiate)· `install-workflow.sh`
+- 新建落点:`workflows/`(yaml 模板 + SCHEMA.md)· `workflows/scripts/workflow.py`(loader/validate/instantiate)· `install-workflow.sh`
 - 相关 ADR/记忆:`architecture-hermes-centric-pivot`(Hermes-中心、board 单写者)· `consistency-invariants-as-ci-rules`(引用漂移=CI 红)· `card-must-carry-role-for-subagent-routing`(每卡带 role)· `adr-as-code-standard`(声明→install→runtime 三段式)

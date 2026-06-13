@@ -170,6 +170,17 @@ def main():
     if not card or not run_id:
         sys.exit("bridge: missing HERMES_KANBAN_TASK / HERMES_KANBAN_RUN_ID")
     interval = int(os.environ.get("OC_BRIDGE_INTERVAL_SECONDS", "120"))
+
+    # 🔔 有卡派到 CC 侧 → 飞书提醒创始人"去 CC 处理"(ADR 0018:零 token 通知)。
+    # 此处只跑一次/卡(一卡一 bridge 进程)= 天然去重;best-effort,失败绝不拖垮代持。
+    try:
+        import lark_notify
+        info = K.get(card, board=board) or {}
+        ok, ndetail = lark_notify.notify_card(card, info.get("title") or card, info.get("assignee"), board=board)
+        print(f"bridge {card} feishu-notify: {'sent' if ok else 'skip'} ({ndetail})")
+    except Exception as e:  # noqa: BLE001 — 通知与代持解耦
+        print(f"bridge {card} feishu-notify error (ignored): {e}")
+
     action, detail = run(card, int(run_id), board=board, interval=interval)
     print(f"bridge {card} run {run_id} → {action}: {detail}")
 

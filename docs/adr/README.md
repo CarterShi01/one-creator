@@ -22,6 +22,6 @@
 | [0016](0016-radical-realignment-to-native-hermes.md) | 彻底对齐原生 Hermes:删自造 team/eval 抽象,角色=原生 profile,路由/评测/优化全交原生,唯一 OC 增量=external_bridge work | ✅ accepted | 2026-06-11 | founder, architect | 取代 ['0007', '0012', '0014'] |
 | [0017](0017-team-ops-design-time-roster-governance.md) | team-ops = 设计时 roster 治理元层(测行为 vs 改设计:与 eval 正交,消费不重算) | ✅ accepted | 2026-06-12 | founder, architect |  |
 | [0018](0018-mobile-cc-feishu-notify-vs-interactive-remote-drive.md) | 移动端操作 CC:飞书做免费通知+审批,交互式远程做编码驱动 | ✅ accepted | 2026-06-13 | founder, architect |  |
-| [0019](0019-workflow-definition-declarative-orchestration-layer.md) | 工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化) | 🟡 proposed | 2026-06-13 | founder, architect |  |
+| [0019](0019-workflow-definition-declarative-orchestration-layer.md) | 工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化) | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0020](0020-interaction-plane-on-hand-control-plane-on-brain.md) | 交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面 | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
