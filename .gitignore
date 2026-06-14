@@ -43,3 +43,6 @@ __pycache__/
 
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example
 /.env.happy
+
+# router 运行时错误日志(含请求头/体,绝不提交;ADR/memory:external/router 永不进仓)
+external/router/logs/
