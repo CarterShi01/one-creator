@@ -23,8 +23,12 @@ in plan.py / docs):
      ⚠ LIMITATION: the gate match is team_tools.governance_check = KEYWORD/regex
      heuristic. A dangerous card phrased without a listed keyword ("decommission the
      cluster", "纳管下线") is NOT caught → it lands in `staged` and would execute. This
-     overlay is a cheap pre-filter, NOT exhaustive enforcement. The authoritative gate
-     is the ① reasoning in think_route_task; route through it for safety-critical boards.
+     overlay is DEFENSE-IN-DEPTH (a cheap pre-filter), NOT exhaustive enforcement. The
+     authoritative gates live elsewhere and are what you actually rely on: the 7 hard
+     gates injected into each role's SOUL, CC's native permission layer, and the
+     `kanban_block`/`report(gate)` escalation path (ADR 0016 retired governance_check
+     from the MCP hand surface for exactly this reason — it is kept here only as an
+     internal best-effort pre-filter, never as the line of defense).
 
 The cards produced are scoped to THIS goal only (by child id), never the whole board.
 

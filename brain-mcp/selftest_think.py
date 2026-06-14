@@ -38,16 +38,6 @@ def fake_decompose(_messages):
     )
 
 
-def fake_route(_messages):
-    return ('{"assignee_role":"dev","engine":"②-interactive-cc","hitl_gate":false,'
-            '"gate":null,"rationale":"多文件编码,需架构判断 → 交互式 CC 执行"}')
-
-
-def fake_route_gate(_messages):
-    return ('{"assignee_role":"devops","engine":"②-interactive-cc","hitl_gate":true,'
-            '"gate":"改运行栈/上线","rationale":"上线动生产栈,撞硬门,需创始人 YES"}')
-
-
 def main():
     # --- decompose_goal ---
     d = T.decompose_goal("做一个 X 功能并上线", chat=fake_decompose)
@@ -60,17 +50,6 @@ def main():
     check("role 落进每张卡", sub[0]["role"] == "architect" and sub[1]["role"] == "dev")
     check("acceptance 保留", bool(sub[0]["acceptance"]))
     check("```json 围栏 + 尾部散文被容忍", d.get("count") == 3)
-
-    # --- route_task (string form) ---
-    r = T.route_task("给 X 写后端实现", chat=fake_route)
-    check("route 选出角色", r.get("assignee_role") == "dev", str(r.get("assignee_role")))
-    check("route 引擎=②交互式CC(执行)", r.get("engine") == "②-interactive-cc", str(r.get("engine")))
-    check("route 非门任务 hitl_gate=false", r.get("hitl_gate") is False)
-
-    # --- route_task (dict form + HITL gate) ---
-    r2 = T.route_task({"title": "上线 X", "body": "部署到生产"}, chat=fake_route_gate)
-    check("route 撞硬门 hitl_gate=true", r2.get("hitl_gate") is True)
-    check("route 标出具体门", r2.get("gate") == "改运行栈/上线", str(r2.get("gate")))
 
     # --- engine-① guard (the ADR backstop) ---
     try:
@@ -92,7 +71,6 @@ def main():
 
     # --- error handling (no crash) ---
     check("空目标→error", "error" in T.decompose_goal("", chat=fake_decompose))
-    check("空任务→error", "error" in T.route_task("", chat=fake_route))
     check("模型返回垃圾→error 不崩",
           "error" in T.decompose_goal("g", chat=lambda m: "not json at all"))
 

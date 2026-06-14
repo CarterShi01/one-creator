@@ -3,8 +3,9 @@
 ADR 0002, slice 3. This is the FIRST place brain-mcp actually *thinks*: it sends a
 prompt to the brain's own non-Anthropic LLM (Tencent LKEAP via the local
 cli-proxy-api router) and returns structured reasoning. It is what lets the cheap
-brain (①) FRONT-LOAD work — decompose goals + route tasks — so the founder's
-in-loop CC time (② flat Max) is pure leverage, not from-scratch thinking.
+brain (①) FRONT-LOAD work — decompose a goal into a dependency-ordered subtask graph
+(the preview engine behind plan_request, ADR 0020) — so the founder's in-loop CC time
+(② flat Max) is pure leverage, not from-scratch thinking.
 
 COST / SAFETY DISCIPLINE (ADR 0002 — the whole point of this slice):
   - These tools reason on **engine ① only**: the router at cli-proxy-api → LKEAP.
@@ -42,8 +43,8 @@ HARD_GATES = [
     "拿不准/越权(超出明确授权范围)",
 ]
 
-# Coarse default roles for route_task when the caller passes none. The real roster
-# (team/*.yaml, 23×11) is slice 4; here routing reasons over whatever roles it's given.
+# Coarse default roles for decompose_goal when the caller passes none. The real roster
+# (team/*.yaml, 23×11) is slice 4; here decomposition reasons over whatever roles it's given.
 DEFAULT_ROLES = ["architect", "dev", "devops", "qa", "security",
                  "pm", "researcher", "writer"]
 
@@ -138,21 +139,6 @@ _DECOMPOSE_SYS = (
     '"hitl_gate":true|false,"acceptance":..}]} —— 不要任何额外文字或解释。'
 )
 
-_ROUTE_SYS = (
-    "你是 one-creator 的路由大脑(在便宜的非 Anthropic 引擎上思考)。给一个任务,决定:"
-    "(1) 派给哪个角色;(2) 用哪个执行引擎;(3) 是否撞 HITL 硬门。\n"
-    "引擎只能从这三个里选(ADR 0002):\n"
-    "- '①-hermes-think':纯思考/拆解/路由/蒸馏 —— 跑在便宜的 LKEAP。\n"
-    "- '②-interactive-cc':要真执行(写代码/多文件/操作手) —— 跑在交互式 Claude Code(创始人在环)。\n"
-    "- '③-headless-AVOID':无人值守 headless —— 默认禁用(贵 + 封号风险),除非创始人显式开。\n"
-    "默认:动脑→①,动手→②,几乎永远不要 ③。\n"
-    "若任务触发以下任一硬门则 hitl_gate=true:" + ";".join(HARD_GATES) + "\n"
-    "只输出一个 JSON 对象:"
-    '{"assignee_role":..,"engine":"①-hermes-think|②-interactive-cc|③-headless-AVOID",'
-    '"hitl_gate":true|false,"gate":..|null,"rationale":..} —— 不要额外文字。'
-)
-
-
 def decompose_goal(goal, context=None, roles=None, max_subtasks=8, *, chat=None):
     """Break a high-level GOAL into ordered, dependency-aware subtasks (reasons on ①).
 
@@ -191,40 +177,3 @@ def decompose_goal(goal, context=None, roles=None, max_subtasks=8, *, chat=None)
             "acceptance": st.get("acceptance") or st.get("acceptance_criteria"),
         })
     return {"goal": goal.strip(), "count": len(norm), "subtasks": norm}
-
-
-def route_task(task, roles=None, *, chat=None):
-    """Route a TASK to a role + recommend execution engine + flag HITL (reasons on ①).
-
-    `task` may be a string (title) or a dict with title/body. Engine recommendation
-    follows ADR 0002: think→①, execute→② interactive CC, ③ avoided for routine.
-    """
-    if isinstance(task, dict):
-        title = str(task.get("title", "")).strip()
-        body = str(task.get("body", "")).strip()
-    else:
-        title, body = str(task or "").strip(), ""
-    if not title:
-        return {"error": "empty task"}
-    chat = chat or router_chat
-    roles = roles or DEFAULT_ROLES
-    user = f"任务标题:{title}"
-    if body:
-        user += f"\n任务详情:{body}"
-    user += f"\n可选角色:{', '.join(roles)}"
-    try:
-        raw = chat([{"role": "system", "content": _ROUTE_SYS},
-                    {"role": "user", "content": user}])
-        d = _extract_json(raw)
-    except LLMError as e:
-        return {"error": str(e)}
-    if not isinstance(d, dict):
-        return {"error": "model did not return a routing object", "raw": (raw or "")[:500]}
-    return {
-        "task": title,
-        "assignee_role": d.get("assignee_role") or d.get("role"),
-        "engine": d.get("engine"),
-        "hitl_gate": bool(d.get("hitl_gate", False)),
-        "gate": d.get("gate"),
-        "rationale": str(d.get("rationale", "")).strip(),
-    }
