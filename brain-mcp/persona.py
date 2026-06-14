@@ -28,7 +28,8 @@ ORCHESTRATOR_ONLY = frozenset({
     "kanban_sweep",       # deterministic housekeeping (reclaim/promote)
     "kanban_digest",      # per-turn board refresh for the orchestrator
     "plan_commit",        # ADR 0020:把审过的计划落成看板卡=控制结构写入=单写者动作,只 founder 座舱面
-    "reflux_replay",      # ADR 0021:把每周摘要注入 Hermes primary turn=触发 LLM 轮(成本/控制动作),只座舱面手动触发
+    # reflux v2(ADR 0021 2026-06-14 修订):reflux_replay 工具已删(reflect 改由 native cron 脚本用
+    # AIAgent skip_memory=False 驱动,不再是 MCP 工具)→ 不再有这条编排门。
 })
 
 # What the HAND keeps (thin surface), for reference/doc:

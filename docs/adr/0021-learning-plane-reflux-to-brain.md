@@ -81,6 +81,22 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
 5. **可移植不变式(CI-able,= as-code 真义)**。立一条规则:**高价值思维资产必须落在 `hermes-home`(git 备份)或
    one-creator repo(as-code),绝不只在 CC 本地 `~/.claude`**。漂移即红(沿用 ADR consistency-invariant 范式)。
 
+## 2026-06-14 修订:reflux v2(:8642 后门 → 文档化 AIAgent;+ 记忆/技能分层原则)
+
+审计([docs/oc-1n-modeling/oc-vs-hermes-audit.md](../oc-1n-modeling/oc-vs-hermes-audit.md))判定:旋钮①的 **:8642 注入是 reinvented-wheel + lock-in**(耦合 `api_server.py:1010` 内部默认值,升级即裂);且旋钮④"USER.md 经桥保鲜"机制**实际从未实现**(`server.py memory_write` 只有 scope=project|global,`memory_tools` 显式 NEVER 写 USER)。本次修订对齐官方缝 + 切清分层。完整设计见 [reflux-v2-design.md](../oc-1n-modeling/reflux-v2-design.md)。
+
+**机制改动(取代旋钮①的 :8642 注入)**:reflect 不再 POST :8642 伪造用户轮,改为**在每个角色 profile 下跑 `AIAgent(skip_memory=False).chat(该 role 本周 digest)`**(文档化公开 API,`python-library.md:322`,我们 pin 的 `run_agent.py:398` 实测在;**零 vendor patch**)。
+- **记忆那半**:`deposit`(scope=project,已对,不动)→ **共享 project 记忆**。
+- **skill 那半**:reflect 在 `hermes-home/profiles/<role>/` 下用原生 `skill_manage` 把该角色学习沉淀成**该角色自己的 skill**(per-role,git-backed),curator 7 天治理。
+- **触发**:native cron `--no-agent --script`(scheduler 自身 skip_memory=True 无所谓,脚本里 AIAgent 显式 skip_memory=False)。**无人值守成立**,不依赖 founder 进 OC chat。
+
+**记忆/技能分层原则(本 ADR 确立)**:
+- 记忆按**项目**分层:project 记忆是同项目所有角色的共享层(scope=project);跨项目事实才上浮 global MEMORY(write_approval 门);**项目细节绝不进 global**(头号反模式)。
+- skill 按**职责/工具**归属,**角色之间不互通**:角色 skill 落该角色 profile;纯工具/通用程序知识(git PR 流程 / a-win 桥 / 飞书发版坑)绑**工具**,靠原生 `requires_toolsets` 条件激活(谁挂那工具谁激活,非角色互通)。
+- 一律 **as-code 可移植**,不锁 runtime profile。学习进哪个角色 skill 集由 deposit 的 `role` 标签(=卡 assignee)**确定性**路由,不靠 LLM 猜。
+
+**USER.md 更正(旋钮④撤销)**:reflux **不写 USER.md / 不深化用户模型**——手干的≠你说的,语义错配会污染画像。用户模型留给真·人机交互 / 日后 Honcho(Grade 2)。原"Grade 1:USER.md 经桥保鲜"**作废**(且本就未实现)。
+
 ## Consequences
 
 - **正**:嘴在手(0020)与资产可移植(使命)同时成立;复用现成桥(零新模块);学习沉淀回 git 备份的脑/repo,
@@ -95,11 +111,9 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
      projector `project.sh cc --apply`(读 registry 物化 + prune 收敛)装进 `~/.claude/hooks/`(声明驱动、可扩展;`selftest_projector` 23/23)。
      装法 = `project.sh cc --apply`(=现有 CC work-mode 投影;OC 会话经 `oc-cc.sh founder` 起、置 OC_SESSION=1)。
      注:曾短暂错做成独立 CC plugin/marketplace(team/plugins/+install-cc-hooks.sh)→ 已废弃,正位是 team/bridge/cc + project.sh。
-  2. ✔✔**已建+实测 = cron 化 replay**:`brain-mcp/reflux.py replay` + 包装 `team/scripts/oc-weekly-reflect.sh`,
-     注入 **API server :8642 `/v1/chat/completions`**(api_server.py:1010 的 agent 无 skip_memory=**实测 memory-enabled**)。
-     `reflux_replay` MCP 工具(orchestrator-only)供座舱手动触发。**坑已坐实**:不能用 Hermes cron(skip_memory=True)。
+  2. ⚠️**已被 2026-06-14 修订取代(见上节)**:原 v1 = `reflux.py replay` POST :8642。**v2 改为 per-role `AIAgent(skip_memory=False)` reflect**,删 :8642 + `build_request`/`replay` + `reflux_replay` MCP 工具。坑仍成立(不能用 Hermes cron 的 skip_memory=True,故脚本里显式 AIAgent skip_memory=False)。
   3. ☐ roster 标注哪些角色留原生 hand(② 档策略)。
-  4. ✔**已定 = 先 Grade 1**(USER.md 经桥 `memory_write(target=user)`);Grade 2(Honcho + 镜像桥)留日后。
+  4. ✗**作废**(见上节 USER.md 更正):reflux 不写 USER.md(语义错配)。用户模型留给真·人机交互 / Honcho Grade 2。**此前标 ✔ 系漂移(机制从未实现)**。
   5. ☐ 可移植不变式落成 validator/CI(资产不在 `~/.claude` 本地孤岛)。
   + 运维待办:把 `oc-weekly-reflect.sh` 注册进**宿主 crontab**(每周一次,有 LLM 成本→创始人 opt-in;crontab 行见脚本头)。
 - **不变量**:① ADR 0020 的权威/交互模型不动;② 回流只上浮高价值结论(不吞并细节);③ 思维资产真相源 = `hermes-home` + repo,非 CC 本地。
@@ -110,13 +124,11 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
   - 离线:`brain-mcp/selftest_reflux.py` 16/16(deposit 可移植持久化 + 每周摘要 + replay 注入契约)+
     `selftest_persona.py` 18/18(`reflux_deposit` 在手面、`reflux_replay` 被 thin 拒)。
   - 在线 ①:`reflux_deposit`(经真 MCP,thin+orch 两面)→ 写进 `hermes-home/projects/one-creator/memory.md`(可移植)。
-  - 在线 ②(**核心价值实证**):`oc-weekly-reflect.sh` 注入 :8642 → **status 200 + 大脑自陈"已加载长期记忆"
-    并自主把"ADR 0021 reflux 上线"写进 curated `MEMORY.md`**(=Hermes 学习闭环被喂活,零 founder↔Hermes chat);
-    pending 成功 rotate 到 `shipped/`。坐实注入入口 `skip_memory=False`(probe 让大脑引用真实记忆事实通过)。
+  - 在线 ②(v1,**已被 v2 取代**):`oc-weekly-reflect.sh` 注入 :8642 → status 200 + 大脑喂活,坐实 :8642 入口 skip_memory=False。**v2 改用 `AIAgent(skip_memory=False)`,验证见 reflux-v2-design.md §6 + selftest_reflux**。
 - **断言级(持续)**:存在一条可机检规则——repo / hermes-home 里能找到 CC 这周产生的高价值结论(记忆/skill),
   且 CC 本地 `~/.claude` 不是任何高价值资产的唯一副本。
 - **手感**:连续几周只用 CC 干活;周末检查 `hermes-home/memories` 与 `team/skills` 是否随之增长(回流在跑),
   而非只有 CC 本地在长。
-- **用户模型**:`USER.md` 的 last-updated 不随"不跟 Hermes 说话"而冻(经桥保鲜在更新);若上 Grade 2,Honcho peer 的
-  representation 能反映近期 CC 对话。
-- **诚实红线**:不得宣称"原生执行已自动喂 background_review"——除非实测 worker 会话确实触发 skill review(当前判定:不会)。
+- **用户模型**:reflux **不碰 USER.md**(更正,见 2026-06-14 修订)。USER.md 由真·人机交互保鲜;深化交 Honcho Grade 2(从 CC 流喂同一 user peer)。
+- **skill 自进化**:连续几周只用 CC 干活后,检查**各角色 profile 的 `skills/`** 是否随之长出 created_by:agent 的 skill(reflect 在跑),且按职责落对 profile(dev 的活→dev 的 skill)。
+- **诚实红线**:不得宣称"原生执行已自动喂 background_review"——除非实测 worker 会话确实触发 skill review(当前判定:不会)。reflect 的 skill 自进化靠**显式 `AIAgent(skip_memory=False)` + 框架词指示 skill_manage**,不靠 worker 自动 review。

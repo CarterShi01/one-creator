@@ -1,0 +1,45 @@
+=== REQUEST INFO ===
+Version: v7.1.39
+URL: /v1/chat/completions
+Method: POST
+Downstream Transport: http
+Upstream Transport: http
+Timestamp: 2026-06-05T04:11:54.233926821+08:00
+
+
+=== HEADERS ===
+Accept: application/json
+X-Stainless-Package-Version: 2.24.0
+X-Stainless-Retry-Count: 0
+Authorization: Bearer loca...-key
+X-Stainless-Os: Linux
+X-Stainless-Read-Timeout: 30.0
+User-Agent: OpenAI/Python 2.24.0
+Content-Length: 749
+X-Stainless-Runtime: CPython
+Content-Type: application/json
+X-Stainless-Lang: python
+Connection: keep-alive
+Accept-Encoding: gzip, deflate, br
+X-Stainless-Arch: x64
+X-Stainless-Runtime-Version: 3.13.5
+X-Stainless-Async: false
+
+
+=== REQUEST BODY ===
+{"messages":[{"role":"system","content":"Generate a short, descriptive title (3-7 words) for a conversation that starts with the following exchange. The title should capture the main topic or intent. Return ONLY the title text, nothing else. No quotes, no punctuation at the end, no prefixes."},{"role":"user","content":"User: work kanban task t_498deb1e\n\nAssistant: 任务完成。\n\n**交付总结：**\n- CLI：`idea-evl --input top10.json --output top3.json --top-n 3`\n- 评估维度：5维定量评分（scorer.py）+ LLM/mock 定性分析（evaluator.py）\n- 筛选 Top N：按 `llm_score` 降序排列\n- 42 个测试全部通过\n- 无 API Key 时自动使用确定性 mock（offline-first）"}],"model":"brain-model","temperature":0.3}
+
+
+=== API RESPONSE ===
+Timestamp: 2026-06-05T04:11:56.147010152+08:00
+{"error":{"message":"context canceled","type":"server_error","code":"internal_server_error"}}
+
+
+=== RESPONSE ===
+Status: 500
+Access-Control-Allow-Headers: *
+Content-Type: application/json
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+
+{"error":{"message":"context canceled","type":"server_error","code":"internal_server_error"}}

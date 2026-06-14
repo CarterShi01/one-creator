@@ -41,8 +41,8 @@ def main():
     # (ADR 0020:plan_commit 落卡=控制写入,亦在编排面)
     must_gate = {"kanban_list_ready", "kanban_list", "kanban_boards", "kanban_cancel",
                  "roster_query", "team_manifest", "kanban_sweep", "kanban_digest",
-                 "plan_commit", "reflux_replay"}  # ADR 0021:replay 触发 LLM 轮=控制动作
-    check("ORCHESTRATOR_ONLY = 预期 10 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
+                 "plan_commit"}  # reflux v2(ADR 0021 修订):reflux_replay 工具已删,reflect 走 cron 脚本
+    check("ORCHESTRATOR_ONLY = 预期 9 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
           str(set(P.ORCHESTRATOR_ONLY) ^ must_gate))
     # hand keeps the work/report/recall essentials + ADR 0020 请求/咨询面 + ADR 0021 学习回流
     must_keep = {"my_work", "kanban_claim", "kanban_get", "kanban_comment",

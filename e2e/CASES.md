@@ -104,7 +104,7 @@
 | **NB01** | auto | notebook_search 返回命中 | 笔记检索 |
 | **NB02** | auto | notebook_read 读到内容(参数契约) | 笔记读取 |
 | **RF01** | auto | reflux_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
-| **RF02** | auto | reflux_replay 返回每周回放(回归端点可达) | 回放可用性 |
+| **RF02** | auto | reflux v2:reflux_replay 工具已删(不再绕 :8642)| off-track 修复回归门 |
 | **KX01** | auto | kanban_sweep 确定性(reclaimed/promoted,零 spawn) | housekeeping |
 | **KX02** | auto | kanban_digest 分桶(running/ready/blocked/done) | 看板刷新 |
 | **KX03** | auto | kanban_attachment_get 缺附件优雅报错 | 错误处理 |

@@ -1,0 +1,45 @@
+=== REQUEST INFO ===
+Version: v7.1.39
+URL: /v1/chat/completions
+Method: POST
+Downstream Transport: http
+Upstream Transport: http
+Timestamp: 2026-06-05T05:08:02.237636152+08:00
+
+
+=== HEADERS ===
+X-Stainless-Async: false
+Accept: application/json
+X-Stainless-Runtime-Version: 3.13.5
+X-Stainless-Runtime: CPython
+X-Stainless-Retry-Count: 0
+X-Stainless-Read-Timeout: 30.0
+Content-Length: 693
+Content-Type: application/json
+X-Stainless-Lang: python
+Authorization: Bearer loca...-key
+Connection: keep-alive
+User-Agent: OpenAI/Python 2.24.0
+Accept-Encoding: gzip, deflate, br
+X-Stainless-Arch: x64
+X-Stainless-Package-Version: 2.24.0
+X-Stainless-Os: Linux
+
+
+=== REQUEST BODY ===
+{"messages":[{"role":"system","content":"Generate a short, descriptive title (3-7 words) for a conversation that starts with the following exchange. The title should capture the main topic or intent. Return ONLY the title text, nothing else. No quotes, no punctuation at the end, no prefixes."},{"role":"user","content":"User: work kanban task t_f4532614\n\nAssistant: 已完成。\n\n- README.md 在上一个 run 基础上修正了两处：目录结构改为反映实际代码（src/、tests/、data/、docs/），安装和运行命令改为 knowledge-hub 自身的 CLI\n- 已 block 等待人工 review，路径：/workspace/knowledge-hub/README.md"}],"model":"brain-model","temperature":0.3}
+
+
+=== API RESPONSE ===
+Timestamp: 2026-06-05T05:08:04.256259381+08:00
+{"error":{"message":"context canceled","type":"server_error","code":"internal_server_error"}}
+
+
+=== RESPONSE ===
+Status: 500
+Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+Access-Control-Allow-Headers: *
+Content-Type: application/json
+Access-Control-Allow-Origin: *
+
+{"error":{"message":"context canceled","type":"server_error","code":"internal_server_error"}}

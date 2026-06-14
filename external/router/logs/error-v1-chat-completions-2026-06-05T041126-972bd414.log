@@ -1,0 +1,45 @@
+=== REQUEST INFO ===
+Version: v7.1.39
+URL: /v1/chat/completions
+Method: POST
+Downstream Transport: http
+Upstream Transport: http
+Timestamp: 2026-06-05T04:11:25.077503924+08:00
+
+
+=== HEADERS ===
+X-Stainless-Arch: x64
+Accept-Encoding: gzip, deflate, br
+X-Stainless-Read-Timeout: 30.0
+X-Stainless-Async: false
+Accept: application/json
+X-Stainless-Runtime: CPython
+X-Stainless-Lang: python
+X-Stainless-Package-Version: 2.24.0
+X-Stainless-Os: Linux
+Authorization: Bearer loca...-key
+Content-Type: application/json
+Content-Length: 775
+X-Stainless-Runtime-Version: 3.13.5
+X-Stainless-Retry-Count: 0
+Connection: keep-alive
+User-Agent: OpenAI/Python 2.24.0
+
+
+=== REQUEST BODY ===
+{"messages":[{"role":"system","content":"Generate a short, descriptive title (3-7 words) for a conversation that starts with the following exchange. The title should capture the main topic or intent. Return ONLY the title text, nothing else. No quotes, no punctuation at the end, no prefixes."},{"role":"user","content":"User: work kanban task t_c16e3de3\n\nAssistant: 任务完成。\n\n**结果摘要**：\n- 43 tests, 85% coverage（scorer.py/pipeline.py/evaluator.py 均 100%）\n- 修复了 scorer.py 中 3 处 bug（多类别 strip、前缀关键词匹配、连字符分词）\n- 扩展 test_evaluator.py 覆盖全部分支含 LLM mock\n- 未覆盖的仅是 cli.py 和 `__main__.py`（CLI 入口，不属核心评估逻辑）"}],"model":"brain-model","temperature":0.3}
+
+
+=== API RESPONSE ===
+Timestamp: 2026-06-05T04:11:26.548019489+08:00
+{"error":{"message":"context canceled","type":"server_error","code":"internal_server_error"}}
+
+
+=== RESPONSE ===
+Status: 500
+Access-Control-Allow-Headers: *
+Content-Type: application/json
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+
+{"error":{"message":"context canceled","type":"server_error","code":"internal_server_error"}}

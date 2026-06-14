@@ -88,13 +88,17 @@ tc_RF01() {
   else case_fail "reflux_deposit 未确认写入:$(printf '%s' "$out" | head -c 100)"; fi
 }
 
-CASE RF02 reflux auto "reflux_replay 返回每周回放(回归:疑似连不上端点)"
+CASE RF02 reflux auto "reflux v2:reflux_replay 工具已删(不再绕 :8642,改 AIAgent reflect)"
 tc_RF02() {
+  # reflux v2(ADR 0021 修订):reflux_replay MCP 工具已撤,reflect 改由 agent 容器 native cron 脚本
+  # (oc-reflux-reflect.py,AIAgent skip_memory=False)驱动。回归门:工具应不再可用。
   _mcpt 20 reflux_replay '{}'; local out="$MCPT_OUT"
-  [ "$MCPT_RC" = 124 ] && { case_fail "reflux_replay 超时>20s"; return; }
-  if printf '%s' "$out" | grep -qiE 'Connection refused|URLError|refused'; then case_fail "★reflux_replay 连接被拒(端点不可达)=BUG-7"
-  elif printf '%s' "$out" | grep -qiE 'isError|error'; then case_skip "reflux_replay 返回错误:$(printf '%s' "$out" | head -c 100)"
-  else case_pass "reflux_replay 返回回放"; fi
+  [ "$MCPT_RC" = 124 ] && { case_fail "调用挂起>20s(预期应快速返回 unknown tool)"; return; }
+  if printf '%s' "$out" | grep -qiE 'unknown tool|not found|no such tool|method not found|TOOL_NOT_FOUND|invalid|未知|不存在|isError|error'; then
+    case_pass "reflux_replay 已删(v2 off-track 修复落地::8642 replay 撤除)"
+  else
+    case_fail "reflux_replay 仍可调用/返回内容 → :8642 未删干净:$(printf '%s' "$out" | head -c 120)"
+  fi
 }
 
 # ── kanban housekeeping / attachment ───────────────────────────────────────────

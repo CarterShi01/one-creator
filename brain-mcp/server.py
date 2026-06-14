@@ -325,31 +325,25 @@ def consult(question: str) -> dict:
 
 # ── ADR 0021 · 学习面回流回脑:嘴在手上时,把学习闭合回脑(可移植),不锁进 CC 本地 ──────────
 # 手(CC)是主座舱,但 Hermes 的核心价值=「从交互里学习」的闭环只被人↔Hermes 主交互轮喂。
-# reflux_deposit = 确定性回流(手写进可移植项目记忆);reflux_replay = 把每周摘要注入 primary turn
-# 喂活大脑原生闭环(记忆 nudge + background_review)。两条都是 ADR 0020 的对偶:0020 闭合发起,0021 闭合学习。
+# reflux_deposit = 确定性回流(手写进可移植项目记忆 + 排进每周待回放,带 [slug][role] 标签)。
+# reflux v2(ADR 0021 2026-06-14 修订):skill 自进化那半由 agent 容器侧 team/scripts/oc-reflux-reflect.py
+# 用文档化 AIAgent(skip_memory=False) per-role 做(记忆按项目共享 / skill 按职责私有)。
+# 旧 reflux_replay 工具(:8642 注入)已删——reflect 改由 native cron 脚本驱动,不再是 MCP 工具。
 
 @mcp.tool()
-async def reflux_deposit(content: str, title: str | None = None,
+async def reflux_deposit(content: str, role: str | None = None, title: str | None = None,
                          project: str | None = None, board: str | None = None,
                          ctx: Context | None = None) -> dict:
     """把一条「会改变未来跨任务决策」的高价值学习**回流回脑**(ADR 0021):写进**可移植**的项目记忆
     (`hermes-home/projects/<slug>/memory.md`,git 备份)并排进每周回放摘要。**会话末用它**——别让你这段
-    交互学到的东西锁死在 CC 本地 `~/.claude`(=撞使命「不锁死」)。只上浮结论,细节留原处(联邦记忆)。"""
+    交互学到的东西锁死在 CC 本地 `~/.claude`(=撞使命「不锁死」)。只上浮结论,细节留原处(联邦记忆)。
+    `role` = 这条学习归属的职责/座位(= 你正在干的卡的 assignee,如 'dev')——每周 reflect 据此把可复用
+    做法沉淀进**该职责自己的 skill**(skill 按职责私有,不互通)。不传则归 'general'(通用)。"""
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return {"project": sc["board"], **(await _io(REFLUX.deposit, content, slug=sc["board"], title=title))}
-
-
-@mcp.tool()
-def reflux_replay(dry_run: bool = False) -> dict:
-    """把本周「待回放」摘要当一条 *primary*(memory-enabled,`skip_memory=False`)turn 注入 Hermes
-    (ADR 0021),喂活大脑原生学习闭环(记忆 nudge + background_review + 日后 Honcho 用户模型)。
-    通常由外部 cron 周期跑(`team/scripts/oc-weekly-reflect.sh`);此处供 founder 座舱**手动触发**。
-    `dry_run` 只构造请求不发。**只编排面**(触发 LLM 轮=有成本的控制动作,thin 手不可)。"""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("reflux_replay")
-    return REFLUX.replay(dry_run=dry_run)
+    return {"project": sc["board"],
+            **(await _io(REFLUX.deposit, content, slug=sc["board"], role=role, title=title))}
 
 
 # ── my_work:人挑卡的只读查询。一个人驱动手(CC/Codex)按自己 hand 看 OC 这个项目派给它的卡。
