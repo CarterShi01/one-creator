@@ -11,10 +11,11 @@
 ## 0. 一页结论
 
 - **创始人的三模式认知骨架正确**:模式 1(非派卡 profile = 自主 LLM loop)和模式 2.a(卡被内部 profile 消费 = 原生 spawn)**都是原生**;模式 2.b(卡被外部手 profile 命中 = 桥)**是 OC 自加**。"双层大脑"比喻准确。
+- **源头 vs 执行后端解耦(§2.5)**:2.b 是 **source-agnostic 的执行后端**,不是"从 OC chat 发起的端到端流"。卡有 4 个源头(① OC chat / ② CC 意图通道 / ③ workflow·cron / ④ 手动建卡),**任一都喂同一个 bridge 后端**。ADR 0020 加的是源头②(CC 座舱 + 落板前预览审批),**没动 2.b、也没删源头①**;①↔② 下游等价、上游不等价。
 - **唯一重大失真**:2.b 的"执行经验蒸馏回写 profile context + 自进化 skill"是**愿景,非现状**(memory 回流半实现;skill 自进化是已知 GAP,ADR 0021:122 明确"当前判定:不会")。→ 此项另有 session 在处理,本文不展开。
 - **2.a 在 OC 当前几乎休眠**:roster 里除 3 个 orchestrator(hand:none)外叶子角色全 hand:claude-code + `claude -p` 被 lock,故绝大多数卡走 2.b 桥。
 - **B 控制面(think/plan/persona + 意图通道)真实存在且在跑**,但内部有腐烂,且压着一个**未合的 ADR 冲突(0016 ↔ 0020)**。
-- **B 控制面去留**:persona + plan_request/plan_commit 通道 + stage_plan = **脊柱,保留**;`route_task` + plan_tools 的 governance_check 覆盖 = **腐烂,该清**;`think_tools.decompose_goal` = **借命件**(原生无 dry-run decompose,等原生补上再退)。
+- **B 控制面去留**:persona + plan_request/plan_commit 通道 + stage_plan = **脊柱,保留**;`route_task`(死代码)已删;**全部 HITL 治理拦截已移除(§9.2,2026-06-15:1.0 未跑通前过早)**;`think_tools.decompose_goal` = **借命件**(原生无 dry-run decompose,等原生补上再退)。
 
 ---
 
@@ -52,6 +53,41 @@
 
 - ✅ 比喻准确,对应 ADR 0020"控制面落脑 / 交互面落手"。
 - **补全**:思维层不只是"脑在想",它由 **B 控制面**物化(§4):`think_tools`(脑真推理)+ `plan_tools`(脑单写 board 结构)+ `persona`(谁能做控制动作的闸)+ `plan_request/plan_commit`(手发起→脑落卡的缝)。创始人原认知里漏了这层代码。
+
+---
+
+## 2.5 卡的"源头" vs 通用"执行后端"—— 解耦(2026-06-15 追加,关键澄清)
+
+> 最易混的一点:**2.b 不是"一条从 OC chat 发起的端到端流",它是 source-agnostic 的执行后端。** "卡怎么产生(源头)"和"卡产生后怎么被执行(后端)"是两层,别粘一起。ADR 0020 改的是**源头**那层(加了 CC 这个源头),**没动 2.b 后端**,也**没删 OC chat 源头**。
+
+### 卡的 4 个源头(任一都喂同一个后端)
+
+| 源头 | 谁发起 / 怎么拆 | 审批在哪 | 落卡单写者 |
+|---|---|---|---|
+| ① **OC chat**(webui) | Hermes 自己(orchestrator profile 在它的 run 里原生 decompose) | 板上/事后(卡先落,webui 里看到再审) | Hermes |
+| ② **CC 意图通道**(ADR 0020) | 手 `plan_request` → `think_tools.decompose_goal`(脑①草拆)→ **返草案,板上无卡** | **写之前、在 CC 里**(预览阶段否决/改) | `plan_commit`→`stage_plan`(:8932 脑) |
+| ③ **workflow / cron**(ADR 0019) | 声明式 DAG 模板实例化 | 模板设计时 | dispatcher / 脚本 |
+| ④ **手动建卡** | 人 / 脚本直接 `kanban_create` | 无 / 自负 | 调用方 |
+
+### 通用执行后端(卡一旦在板上,4 个源头之后完全相同)
+
+```
+卡落板(assignee=role)
+   → dispatcher(60s)促 ready(parents done)
+   → assignee 的 hand≠none ⟹ 起 bridge 占位进程(非 LLM)        ← 这就是 2.b
+   → bridge 发飞书:"🔔 有卡,去 CC @<role> 处理"
+   → 人在 CC 里 /work 拉卡 → 起收窄 subagent → 干 → kanban_complete
+   → 手经 MCP signal(done) → bridge 原生 complete(run-id 守卫)
+   → dispatcher 促下一张 …… 走完 DAG
+```
+(assignee 的 hand=none ⟹ 内部 LLM worker 自跑 = 模式 2.a,原生;OC 当前几乎只用 bridge 这条。)
+
+### 源头 ① vs ② 的等价性(回答"它俩等价么")
+
+- **下游完全等价**:落进板的卡结构 + dispatch→bridge→执行→完成,①②③④ 全一样。
+- **上游不等价**(①↔②):谁拆(Hermes / 脑①草拆返草案)、审批在哪(板上事后 / CC 写前)、几个窗口(webui→CC 两座 / CC 一座)、**能否落板前否决**(①不能,卡已落;②能,预览阶段板上无卡)。
+- **ADR 0020 的净增量** = 源头②给你一个"**碰板之前先在自己座舱审一道**"的闸,并把发起+执行收进一个 CC 座。**目标"CC 能当源头"✅;"源头只能从 CC"❌ 没强制(也不必——①对快速丢粗想法仍更顺手)。**
+- **待补**:源头②的完整 happy-path(commit→bridge→执行→完成贯通)只测了护栏(e2e CC02/CC03/KB04 = plan_request 不写板 / thin 不能 commit / 活 dispatcher 下正确拒绝),**没有一条贯通 e2e**;ADR 0020 在线验收那条记忆里仍标"待 host 容器验"。
 
 ---
 
@@ -118,7 +154,7 @@
 | **`plan_tools.stage_plan`** | ✅ **留** | 单写者落卡 + dispatcher 硬门,套原生 decompose 外,与 0016 兼容 |
 | **`think_tools.decompose_goal`** | 🟡 **借命留** | 原生 `decompose_task` **无 dry-run**(必须 triage 状态、永远落卡;`vendor .../kanban_decompose.py:271`),而 plan_request 要"只拆不落卡预览"。缺口原生至今没填,故还有理由 |
 | **`think_tools.route_task`** | ✅ **已删(2026-06-15)** | 生产零调用者;连同 `_ROUTE_SYS` + selftest 用例一并删,`think_route_task` 悬空引用已修。见 §9 |
-| **`plan_tools` 的 governance_check 覆盖** | ✅ **已厘清(2026-06-15)** | 判定:**保留功能**(0016 退役的是 MCP *手面工具*,非内部 helper;此处当 defense-in-depth 预筛合法),只把误导 docstring 改诚实(权威门=SOUL 7 门 + CC permission + 升级)。见 §9 |
+| **`plan_tools` 的 governance_check 覆盖** | 🗑️ **已整体移除(2026-06-15 晚)** | 创始人决断:1.0 未跑通前过早,**直接删**(不加开关)。连同 dispatcher 硬门 / HARD_GATES / hitl_gate / SOUL 7 门注入一并删。真闸=执行时人在 CC + CC permission。见 §9.2 |
 
 ---
 
@@ -159,10 +195,28 @@
 **🔴 仍待决(需创始人/ADR 拍板,非机械可清)**
 7. **0016 ↔ 0020 未合账**(§6):两个 accepted ADR 对撞,需写 amend/新 ADR 钉死对账结论。第 5 项(decompose_goal 去留)是它的具体抓手——原生有 dry-run 那天,think_tools 整体退役、0020 的自造推理层收敛回原生。
 
+### 9.2 移除全部 HITL 治理拦截(2026-06-15 晚)
+
+**决断(创始人)**:1.0 还没真正跑通,HITL 治理是**过早设计**——直接**删**(不加开关)。第一性理由:OC 现在**没有任何卡自动执行**(4 源头的卡最后都走人驱动 bridge),**人在 CC + CC 原生 permission 本来就是那道闸,且对所有源头天然统一**。再在落卡/dispatch 加板级闸=防一个还不存在的风险(自治执行),净负收益(keyword 误报 sticky-block 正经卡 = 摩擦)。
+
+**已删(代码)**:
+- `plan_tools.py`:`_classify`(7 门 sticky-block overlay)+ dispatcher "prepare-only" 硬门(`dispatcher_live` / `refused` / `allow_live_dispatcher`)。`stage_plan`/`prepare_goal` 现=纯落卡(留 engine-① 软警告,非阻断)。
+- `team_tools.py`:`governance_check` + `HARD_GATES` + consult 的 `gate_risk`。
+- `think_tools.py`:`HARD_GATES` + decompose_goal 的 `hitl_gate` 标记。
+- `server.py`:plan_commit 的 `allow_live_dispatcher` 参数。
+- `gen-profiles.py`:SOUL 注入的 7 硬门治理块(`GOVERNANCE_SOUL`)。
+
+**保留(不是 HITL,机械不变量 / 真安全)**:`persona`(单写者/手失明,ADR 0011)· `cc.sh lock` / `cc-headless-guard`(**封号红线**,长得像拦截实则命根子)· bridge 的 block/7天 max-wait · `kanban_block` 原语(手自愿用)· tool-policy 收窄。
+**有意未动(另一子系统)**:workflow `gate:human`(ADR 0019 工作流引擎,`weekly-competitor-research.yaml` 一个模板用着,opt-in,守对外发布)——和卡流 HITL 无关,要删是一行模板改,留着零成本。
+
+**测试**:全 15 个 brain-mcp selftest 绿(含带 vendor 的落卡段 B 实跑:`stage_plan`→`decompose_triage_task` 落卡 staged=2、无 refused、无门控)。e2e KB04(测拒绝)/KB05(测透传)退役→合并为新 KB04(测直接落卡);CC01(成本闸)/CC03(persona)不受影响。
+
+**触发再加**:引入自治①执行器(不走 bridge)那天,才把确定性闸前移到 dispatcher/板级(届时改 install-team PERM + dispatcher gate hook)。在那之前不加。
+
 ---
 
 ## 8. 元信息
-- 日期:2026-06-14(§1–8)、2026-06-15 追加 §9 债务清理 + 同步 master 后复核(§3 reflux v2 / §5 去留结论更新)
+- 日期:2026-06-14(§1–8)、2026-06-15 追加 §2.5(卡 4 源头 vs 通用执行后端解耦)+ §9 债务清理 + §9.2 移除全部 HITL 治理拦截(创始人决断:1.0 未跑通前过早)+ 同步 master 后复核
 - 方法:4 路并行源码精读(external-hand 执行 / 学习回流 / Team 模块 / 全量改动面)+ vendor 原生交叉核对
 - 关联 ADR:0002(三引擎 + plan/think 拆)、0009/0010(Hermes-centric + run-id)、0011(手失明 + persona)、0016(激进对齐原生)、0018(飞书通知/手机操控)、0019(工作流定义层)、0020(交互/控制面拆 + 意图通道)、0021(学习回流)
 - 关键代码锚点:`brain-mcp/`(`bridge.py`、`think_tools.py:156/196`、`plan_tools.py:98/236`、`persona.py:21/35`、`server.py:250-297`、`reflux.py`、`memory_tools.py`)、`team/`(`roster.yaml`、`scripts/gen-profiles.py`、`scripts/gen-handoff-roles.py`、`bridge/cc/hooks/`)、`vendor .../hermes_cli/`(`kanban_decompose.py:227/271`、`kanban_db.py`、`agent/prompt_builder.py:238/1270`)
