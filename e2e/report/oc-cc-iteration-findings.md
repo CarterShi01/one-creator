@@ -29,6 +29,21 @@ cc-collab 从 9 → 14 条,**补齐源头②(CC 意图通道)全链**(原来一�
 | R4 | 修 #2 | `stage_plan` 现返回 `reassigned`+`warnings` 明告(brain-mcp/plan_tools.py)+ CC12 回归 |
 | R5 | 跑 CC16 live | **🔴 #3 e2e 清理失效**(只取消 staged[0] 漏 triage 根 → 累积 ~20 张污染卡)**🔴 #4 max_in_progress=2 槽被陈年 running 卡占满 → ready 卡饿死**(CC16 失败真因)**🟡 #5 CC16 brief 没设 cwd → mock 改了 e2e 文件** |
 
+## ★ 头号功能缺陷 #7:手 `signal(done)` 会 hang → ②-vanjing 收尾断(未修,交你)
+
+CC18(确定性贯通)即使轮询 135s,卡仍 `running` 没到 `done`。诊断到根因:**手调 `signal` 这个 MCP 工具会 hang,被 25s 客户端超时 KILL** —— signal 根本没成功写进去,所以 bridge 永远等不到信号、卡完不成。
+
+- run_id 干净(awaiting_hand 给整数 `13`),格式无问题;`signal` 实现就是 `_open→get_task→_append_event`(写 SQLite)。
+- 服务端日志无 signal 报错/traceback。
+- **最可能根因:bridge 正持卡心跳(写 run/heartbeat)与手的 `signal` 写 `task_events` 发生 SQLite 写锁竞争**(brain-mcp 是 in-process 直连 kanban_db;BUG-6 那条 async 阻塞/busy_timeout 同源)。⟵ **待 90s 超时表征确认是"慢"还是"死锁"(进行中)。**
+- **影响**:这是 OC-CC 协作的**核心收尾**——人在 CC 里干完卡 `signal done` 会卡住,卡完不成。比前面所有发现都严重。
+- **为什么之前没暴露**:KB12/CP10 是 claude -p mock 版,mock 的 signal 也可能间歇 hang(CC16 两次 live 都到了 signal 但没闭环=一致),只是没人盯着卡是否真 done。CC18 用确定性 signal + 轮询断言,**第一次把它钉死**。
+- **不擅自修**:这是 brain-mcp/bridge 的并发/锁问题,改动风险高、需你 review;我只钉死它。**建议方向**:① signal 写与 bridge 心跳用同一串行写者 / 加 retry+更长 busy_timeout;② 或 signal 改成不与 bridge 抢锁的路径(如 bridge 主动轮询而非手写共享表)。
+
+> CC18 当前 **FAIL = 正确**(它抓到了真 bug)。修好 signal 后应转绿。
+
+---
+
 ## 三、发现明细 + 处置
 
 ### 🔴 #1 部署漂移(已修)
