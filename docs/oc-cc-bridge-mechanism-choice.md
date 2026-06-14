@@ -156,8 +156,77 @@ if handoff_cmd is not None:
 
 ---
 
-## 9. 元信息
-- 调研日期:2026-06-11
+## 9. 澄清:卡 vs profile vs skill/mcp —— 三个平面别叠(2026-06-14 追加)
+
+这一节回答围绕"上层凭什么派卡、派给谁、skill/mcp 算不算派卡对象"反复出现的四个困惑。
+全部以 vendor 原生源码为准(行号针对 2026-06 vendored 树)。
+
+### 9.1 卡和 profile 在物理上不绑定
+
+- 卡是 SQLite `tasks` 表的一行,`assignee TEXT`(`kanban_db.py:978`)—— **普通可空文本列,无外键、无 CHECK、无对 profiles 的校验**。`create_task(..., assignee: Optional[str])`(`kanban_db.py:2052`)接**任意字符串**写进去,`assignee="banana"` 卡照样建出来。
+- profile 是文件系统 `~/.hermes/profiles/<name>/` 的目录。**卡与 profile 整个生命里只在一处相遇:dispatch 那一拍的 `profile_exists(assignee)` 查一次**(`kanban_db.py:6163`)。建卡时两者八竿子打不着。
+- 推论:**"没 profile 怎么会有卡"是反的** —— 卡完全独立存在;profile 是很久以后(dispatch)才被查的。lane 模型(A,§4)正因此可行:`assignee="orion-cc"` 是合法卡,只是 dispatcher 查到它不是 profile 就不自动起 worker、留给终端 pull。
+
+### 9.2 路由面 = **只有 profile 的 name+description**(skill/mcp/plugin 不在其中)
+
+- 拆解/路由的候选清单怎么拼:`kanban_decompose.py:227` `_build_roster()` 调 `profiles_mod.list_profiles()`,每个 profile 取 `{name, description}`。系统提示(`kanban_decompose.py:60`)原文:"You will be given: - The list of available profiles (each with name + description)"。
+- **skill / mcp / plugin 的 description 不进这个清单。** 它们是"某个 profile 拥有的能力",不是和 profile 并列的派卡对象。
+- 兜底:LLM 若选了一个不存在的 profile 当 assignee,**改写成 `default_assignee`,子卡 `assignee` 绝不为 None**(`kanban_decompose.py:30-34`)。→ **一张卡的 assignee 永远是一个合法 profile。**
+- OC 怎么接上:`gen-profiles` 把 roster 角色描述(does/owns/does_not)物化进 `profile.yaml` 的 `description` —— 正是 `list_profiles()` 读出、喂给 decomposer 的那个字段。**OC 的"team 路由"没造新路由器,只是把角色描述物化成原生 profile description,骑在 `kanban_decompose` 这个原生面上**(ADR 0016)。
+
+### 9.3 建卡不是"命中 description 就建一张"
+
+因果是反的:
+
+1. 大脑/decomposer **先把粗想法拆成几个具体子任务**(拆几张卡由**工作本身**决定,与装了多少 description 无关)。
+2. **再**对每个子任务,从 profile 清单里挑 description 最匹配的 profile 当 assignee。
+3. 选中的非合法 profile → 改写成 default(§9.2)。
+
+所以 "cto 会不会对 skill/mcp/profile 三种 description 都建卡" → **不会**。cto fan-out 出 N 张卡,每张 assignee 都是某 **profile**;skill/mcp 从不是候选,拿不到卡。
+
+### 9.4 三个平面(关键澄清)
+
+| 平面 | description 属于谁 | 命中后发生什么 | 建卡? |
+|---|---|---|---|
+| ① 路由面 | 各 **profile** 的 description | decomposer 选一个 profile 当子卡 assignee | **建卡** |
+| ② orchestrator 自己的 in-run 工具面 | **cto 自己** profile 配的 skill/mcp | cto 在**当前回合**直接 tool-call | **不建卡** |
+| ③ 子 worker 的 in-run 工具面 | 被选中那个 profile 配的 skill/mcp | 该 worker 跑它的卡时直接 tool-call | 不另建卡 |
+
+- skill 以 `<available_skills>` 塞进**正在跑的 agent** 系统提示(`prompt_builder.py:1270`),模型当工具直接调;mcp 同理。这是 in-run 工具选择,**不走看板**。
+- **②③ 是同一套机制**(一个 agent 在自己回合里挑自己的工具),只是主体不同(② cto / ③ worker),都与 ①(派卡)无关:① 决定"谁来",②③ 决定"来了之后这回合用哪个工具"。
+- **cto 自己的 skill/mcp 被命中 → 当场直接调,不建卡、不走 `profile_exists`、不 dispatch、不 bridge。** 立即、在 run 内、用完即走。唯一把工作变成卡的动作,只有显式 `kanban_create` 交给**另一个** profile。
+
+### 9.5 分界线 + orchestrator 护栏
+
+- **inline 调 vs 建卡** = 原生铁律(`delegate_tool` / `prompt_builder` Do NOT):cto 自己的 skill/mcp / `delegate_task` = **本轮 run 之内**,即时临时 → 直接调,不建卡;`kanban_create` = **活过本轮的跨 agent 交接** → 才建卡,assignee 必为另一 profile。原话:"board tasks are for cross-agent handoffs that **outlive one API loop**"。
+- **orchestrator 护栏**(`prompt_builder.py:238`):"**Do NOT execute the work yourself; your job is routing, not implementation.**" —— 这是 **prompt 层软护栏,非机制硬闸**(机制上没人拦 cto 调它挂的任何工具)。
+- OC 落成纪律:**cto/chief-of-staff 是 `hand: none` 纯编排位,给它们配的 skill/mcp 应全是编排味**(kanban/consult/roster/plan),不配执行味(写码/部署)。这样"命中即 inline 调"永远在干编排、不越界抢叶子活,② 与 ① 的边界天然守住。
+
+### 9.6 全景图
+
+```
+大脑(cto profile)拆活
+        │
+        ▼  ① 路由面 = list_profiles() 的 name+description  ← OC 用 roster 角色描述填充
+   选 assignee ── 必为合法 profile(否则改写成 default_assignee)
+        │
+        ▼  dispatch:profile_exists(assignee)?
+   ┌────┴──────────────────────────────┐
+  True                                False
+   │                                    │
+ 起 worker(B 在末行把 argv 换成 bridge)    skip,卡留 ready 等终端 pull(A,lane)
+   │
+   ▼ ③ worker 干活时,才用它 profile 内配的 skill/mcp/plugin —— 直接 tool-call,不另建卡
+
+  (② cto 自己的 skill/mcp 同理:在 cto 自己回合里直接 tool-call,从不进看板)
+```
+
+一句话:**派卡只认 profile 的 description(①);任何 agent —— cto 或 worker —— 用自己挂的 skill/mcp 都是它本回合的直接 tool-call(②③),永不建卡。卡和 profile 物理解耦,只在 dispatch 的 `profile_exists` 处相遇一次。**
+
+---
+
+## 10. 元信息
+- 调研日期:2026-06-11(§1–8)、2026-06-14 追加 §9(卡/profile/skill-mcp 三平面澄清)
 - 方法:vendored `hermes-agent` 源码精读 + 工业队列/HITL/CC 编排项目的开源先例调研
-- 关联:ADR 0009/0010(Hermes-centric;`architecture-hermes-centric-pivot`)、ADR 0014(team 抽象简化)、`docs/super-team-blueprint.md`、`hermes-patches/0001-kanban-handoff-worker.patch`、`brain-mcp/bridge.py`
-- 关键代码锚点:`kanban_db.py`(`_canonical_assignee:1986`、nonspawnable skip `5964-5986`、`_default_spawn:6470`、`_handoff_worker_argv:6428`、handoff override `6608-6617`)、`prompt_builder.py:245-250`、`tools/delegate_tool.py:1918`、`brain-mcp/bridge.py`、`team/scripts/gen-handoff-roles.py`
+- 关联:ADR 0009/0010(Hermes-centric;`architecture-hermes-centric-pivot`)、ADR 0014(team 抽象简化)、ADR 0016(原生路由对齐;roster 描述物化进 profile.yaml)、`docs/super-team-blueprint.md`、`hermes-patches/0001-kanban-handoff-worker.patch`、`brain-mcp/bridge.py`
+- 关键代码锚点:`kanban_db.py`(建表 `assignee:978`、`create_task:2052`、`_canonical_assignee:1986`、nonspawnable skip `6149-6170`、`_default_spawn:6470`、`_handoff_worker_argv:6428`、handoff override `6608-6617`、`claim_task:2972`)、`kanban_decompose.py`(`_build_roster:227`、系统提示 `60`、非法 assignee 改写 `30-34`)、`agent/prompt_builder.py`(派卡 `226-229`、orchestrator 模式 `238`、`<available_skills>:1270`)、`tools/delegate_tool.py:1918`、`brain-mcp/bridge.py`、`team/scripts/gen-handoff-roles.py`
