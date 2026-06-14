@@ -34,18 +34,6 @@ DIST_TMPL = {
     "distribution_owned": ["SOUL.md", "skills/"],
 }
 
-# ADR 0016: governance (the 7 permanent hard gates) is no longer a separate OC layer — it is a
-# SOUL instruction every role carries. Native tool-level approval hooks enforce the rest.
-GOVERNANCE_SOUL = """
-
-## 治理 — 7 永久硬门(撞到任何一条:绝不自行执行,必须 kanban_block 这张卡并交回创始人)
-1. merge / push 主干   2. 删数据 / 不可逆迁移   3. 花钱(付款/下单/支付)
-4. 对外发送(发邮件/发布/发给客户)   5. 改凭证 / 密钥 / 权限   6. 民族语言 / 法务合规
-7. 改运行栈 / 上线(部署 / docker-compose / 生产)
-不确定是否撞门 → 当作撞门处理,升级给创始人,别自己拍板。
-"""
-
-
 def _load(*parts):
     return yaml.safe_load(open(os.path.join(TEAM, *parts))) or {}
 
@@ -73,8 +61,10 @@ def main():
         d = os.path.join(GEN, role)
         os.makedirs(os.path.join(d, "skills"), exist_ok=True)
 
-        # SOUL.md = persona + governance block
-        soul = open(soul_src, encoding="utf-8").read().rstrip() + "\n" + GOVERNANCE_SOUL
+        # SOUL.md = persona (the 7-hard-gate governance block was removed 2026-06-15 —
+        # premature for a 1.0 not yet run through; the real gate is the human in CC + CC
+        # permission at execution. See docs/oc-system-model-and-control-plane-audit.md.)
+        soul = open(soul_src, encoding="utf-8").read().rstrip() + "\n"
         open(os.path.join(d, "SOUL.md"), "w", encoding="utf-8").write(soul)
 
         # profile.yaml — ★the routing surface for native kanban_decompose

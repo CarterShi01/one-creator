@@ -31,18 +31,6 @@ DEFAULT_BASE_URL = os.environ.get("OC_BRAIN_LLM_BASE_URL", "http://cli-proxy-api
 DEFAULT_API_KEY = os.environ.get("OC_BRAIN_LLM_API_KEY", "local-router-key")
 DEFAULT_MODEL = os.environ.get("OC_BRAIN_LLM_MODEL", "tc-code")
 
-# The 7 permanent HITL hard gates (docs/hitl-governance.md). decompose_goal marks
-# any subtask that trips one so the founder's attention is reserved for exactly these.
-HARD_GATES = [
-    "对外发送(代你给外部发消息/邮件/发布)",
-    "花钱(下单/付款/计费操作)",
-    "删除数据(不可恢复的删除/覆盖)",
-    "改凭证(密钥/令牌/密码/权限)",
-    "改运行栈/上线(部署、重启服务、改生产配置)",
-    "不可逆动作(无法回滚)",
-    "拿不准/越权(超出明确授权范围)",
-]
-
 # Coarse default roles for decompose_goal when the caller passes none. The real roster
 # (team/*.yaml, 23×11) is slice 4; here decomposition reasons over whatever roles it's given.
 DEFAULT_ROLES = ["architect", "dev", "devops", "qa", "security",
@@ -131,12 +119,10 @@ _DECOMPOSE_SYS = (
     "规则:\n"
     "- 每个子任务要可独立交付、有验收标准。\n"
     "- 用 depends_on 列出它依赖的前序子任务的 seq 编号(从 1 开始;无依赖填 [])。\n"
-    "- 若子任务会触发以下任一『HITL 硬门』,把 hitl_gate 设为 true:\n  "
-    + ";".join(HARD_GATES) + "\n"
     "- role 从给定角色里挑一个最合适的。\n"
     "只输出一个 JSON 对象,形如:"
     '{"subtasks":[{"title":..,"rationale":..,"role":..,"depends_on":[..],'
-    '"hitl_gate":true|false,"acceptance":..}]} —— 不要任何额外文字或解释。'
+    '"acceptance":..}]} —— 不要任何额外文字或解释。'
 )
 
 def decompose_goal(goal, context=None, roles=None, max_subtasks=8, *, chat=None):
@@ -144,7 +130,7 @@ def decompose_goal(goal, context=None, roles=None, max_subtasks=8, *, chat=None)
 
     PURE reasoning — returns the plan, writes nothing. Hand the returned subtasks to
     the kanban_* tools to stage cards. Each subtask: seq, title, rationale, role,
-    depends_on (seq numbers), hitl_gate (trips a 7-hard-gate), acceptance.
+    depends_on (seq numbers), acceptance.
     """
     if not goal or not goal.strip():
         return {"error": "empty goal"}
@@ -173,7 +159,6 @@ def decompose_goal(goal, context=None, roles=None, max_subtasks=8, *, chat=None)
             "rationale": str(st.get("rationale", "")).strip(),
             "role": st.get("role") or st.get("assignee"),
             "depends_on": st.get("depends_on") or [],
-            "hitl_gate": bool(st.get("hitl_gate", False)),
             "acceptance": st.get("acceptance") or st.get("acceptance_criteria"),
         })
     return {"goal": goal.strip(), "count": len(norm), "subtasks": norm}

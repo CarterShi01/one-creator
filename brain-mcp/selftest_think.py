@@ -29,11 +29,11 @@ def fake_decompose(_messages):
         "好的,计划如下:\n```json\n"
         '{"subtasks":['
         '{"title":"设计 X 的 API 契约","rationale":"先定接口再实现","role":"architect",'
-        '"depends_on":[],"hitl_gate":false,"acceptance":"接口文档 + 评审通过"},'
+        '"depends_on":[],"acceptance":"接口文档 + 评审通过"},'
         '{"title":"实现并测试 X","rationale":"按契约编码","role":"dev",'
-        '"depends_on":[1],"hitl_gate":false,"acceptance":"单测绿"},'
+        '"depends_on":[1],"acceptance":"单测绿"},'
         '{"title":"部署上线并配回滚","rationale":"交付","role":"devops",'
-        '"depends_on":[2],"hitl_gate":true,"acceptance":"灰度通过"}'
+        '"depends_on":[2],"acceptance":"灰度通过"}'
         "]}\n```\n以上。"
     )
 
@@ -45,8 +45,6 @@ def main():
     sub = d.get("subtasks", [])
     check("seq 从 1 顺序编号", [s["seq"] for s in sub] == [1, 2, 3])
     check("depends_on 正确解析(第2依赖1)", sub[1]["depends_on"] == [1], str(sub[1]["depends_on"]))
-    check("HITL 硬门被标出(上线=true)", sub[2]["hitl_gate"] is True)
-    check("非门子任务 hitl_gate=false", sub[0]["hitl_gate"] is False)
     check("role 落进每张卡", sub[0]["role"] == "architect" and sub[1]["role"] == "dev")
     check("acceptance 保留", bool(sub[0]["acceptance"]))
     check("```json 围栏 + 尾部散文被容忍", d.get("count") == 3)

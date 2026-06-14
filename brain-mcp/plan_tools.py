@@ -1,36 +1,21 @@
-"""brain-mcp · plan tools — ADR-0002 "prepare-only" leverage glue (#1).
+"""brain-mcp · plan tools — stage a goal/plan into the native kanban as a card graph.
 
-THIN GLUE, not a new engine (CLAUDE.md glue-only). It composes existing parts and
-adds ONLY the safety envelope hermes's raw `kanban decompose` lacks:
+THIN GLUE, not a new engine (CLAUDE.md glue-only). It composes existing parts:
 
-  reuse  hermes_cli.kanban_decompose.decompose_task  → the ① decomposition (NOT reimplemented)
-  reuse  hermes_cli.kanban_db                          → the real board + STICKY block
-  reuse  team_tools.governance_check (slice 4)         → the canonical 7 HITL hard gates
+  reuse  hermes_cli.kanban_decompose.decompose_task   → the ① decomposition (NOT reimplemented)
+  reuse  hermes_cli.kanban_db.decompose_triage_task   → the real board card graph
 
-What this adds (its whole reason to exist — verified necessary, see the critic notes
-in plan.py / docs):
-  1. **Dispatcher guard (HARD)** — refuse while `kanban.dispatch_in_gateway: true`.
-     Under a live 60s dispatcher, staging cards == auto-spawning them, and you cannot
-     reliably gate after the fact (race; `todo` cards aren't blockable; `block_task`
-     only acts on ready/running). So "prepare-only" is only TRUE with auto-spawn off.
-     This makes the invariant asserted, not hoped. (ADR 0002: no unattended fleet.)
-  2. **Engine-① guard (SOFT warn)** — the decomposer's aux model must reason on ①
-     (LKEAP/non-Anthropic). We best-effort detect an Anthropic route and warn (the
-     router config is gitignored, so we can't hard-prove it from here).
-  3. **HITL gate overlay** — gate-tripping cards get the REAL sticky `block_task`
-     (emits the "blocked" event `recompute_ready` respects), so they wait for the
-     founder's YES instead of being auto-promoted/spawned.
-     ⚠ LIMITATION: the gate match is team_tools.governance_check = KEYWORD/regex
-     heuristic. A dangerous card phrased without a listed keyword ("decommission the
-     cluster", "纳管下线") is NOT caught → it lands in `staged` and would execute. This
-     overlay is DEFENSE-IN-DEPTH (a cheap pre-filter), NOT exhaustive enforcement. The
-     authoritative gates live elsewhere and are what you actually rely on: the 7 hard
-     gates injected into each role's SOUL, CC's native permission layer, and the
-     `kanban_block`/`report(gate)` escalation path (ADR 0016 retired governance_check
-     from the MCP hand surface for exactly this reason — it is kept here only as an
-     internal best-effort pre-filter, never as the line of defense).
+What this adds:
+  - **Engine-① guard (SOFT warn)** — the decomposer's aux model must reason on ①
+    (LKEAP/non-Anthropic). We best-effort detect an Anthropic route and warn (the
+    router config is gitignored, so we can't hard-prove it from here). Non-blocking.
+  - Scopes the produced cards to THIS goal only (by child id), never the whole board.
 
-The cards produced are scoped to THIS goal only (by child id), never the whole board.
+NOTE (2026-06-15): the HITL governance overlay (7-hard-gate sticky-block) and the
+dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run through
+(see docs/oc-system-model-and-control-plane-audit.md). The real gate is the human in
+interactive CC + CC's native permission at execution time — uniform across all card
+sources. Re-introduce a deterministic gate only when an autonomous-① executor is added.
 
 It NEVER executes/spawns (不具体执行). It front-loads on ①; the founder executes in
 ② interactive CC. Front-loaded cards are tool-neutral kanban cards (不锁死).
@@ -39,7 +24,6 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling imports
-import team_tools as TEAM  # noqa: E402  (slice-4 governance: the 7 hard gates)
 
 # hermes_cli lives in the agent image; OC_HERMES_SRC points at vendor for dev/selftest.
 _SRC = os.environ.get("OC_HERMES_SRC")
@@ -60,13 +44,6 @@ def _load_cfg(cfg=None):
         return load_config() or {}
     except Exception:
         return {}
-
-
-def dispatcher_live(cfg=None):
-    """True if the in-gateway auto-spawn dispatcher is on (code default is True)."""
-    cfg = _load_cfg(cfg)
-    k = cfg.get("kanban", {}) if isinstance(cfg, dict) else {}
-    return bool(k.get("dispatch_in_gateway", True))
 
 
 def engine_one_status(cfg=None):
@@ -92,60 +69,20 @@ def engine_one_status(cfg=None):
     return True, detail
 
 
-def _classify(kb, conn, t):
-    """HITL overlay for ONE card. Returns ('staged'|'gated'|'pending_gated', dict).
-      - no gate           → staged.
-      - gate + ready/running → REAL sticky block_task (enforced)        → gated.
-      - gate + todo/other → can't block_task (it only acts on ready/running) → leave a
-        visible comment so the signal isn't lost when it later promotes → pending_gated.
-    """
-    gc = TEAM.governance_check(f"{t.title}\n{getattr(t, 'body', '') or ''}")
-    brief = {"id": t.id, "title": t.title, "status": t.status, "assignee": t.assignee}
-    if not gc.get("blocked"):  # no hard gate tripped (or empty) → safe to stage
-        return "staged", brief
-    keys = [g["gate"] for g in gc.get("gates", [])]
-    brief["gates"] = keys
-    if t.status in ("ready", "running"):
-        reason = f"HITL 硬门: {', '.join(keys)} — 需创始人 YES 才可执行(prepare 自动 sticky-block)"
-        blocked = bool(kb.block_task(conn, t.id, reason=reason))
-        brief["blocked"] = blocked
-        # block_task returns False on a race (card left ready/running between our
-        # snapshot and the write). Don't mislabel an unblocked card as handled (M1).
-        return ("gated" if blocked else "gate_failed"), brief
-    # todo / not-yet-ready: block_task can't act; flag with a comment for promote-time.
-    kb.add_comment(conn, t.id, "plan",
-                   f"⚠ 预判撞 HITL 硬门: {', '.join(keys)} — promote 到 ready 时需创始人 YES "
-                   f"(prepare 阶段 todo 卡无法 sticky-block,故此评论留痕)")
-    brief["blocked"] = False
-    return "pending_gated", brief
-
-
 def prepare_goal(goal, *, board=None, context=None, assignee=None,
-                 decompose_fn=None, cfg=None, db_path=None,
-                 allow_live_dispatcher=False):
-    """Prepare a goal into a reviewed board WITHOUT executing anything (ADR 0002).
+                 decompose_fn=None, cfg=None, db_path=None):
+    """Stage a goal into the native kanban as a scoped card graph (no execution).
 
-    Flow: dispatcher-guard → ①-guard(warn) → create triage card → decompose on ①
-    (reuse) → HITL gate overlay (sticky block on gate-tripping cards) → summary.
-    Returns a dict; on guard refusal returns {"refused": True, ...} and does NOTHING.
+    Flow: ①-guard(warn) → create triage card → decompose (reuse) → return the staged
+    cards (scoped to this goal). NEVER executes/spawns; the dispatcher picks up ready
+    cards and routes them (to the human-driven bridge, for hand!=none roles).
     """
     if not goal or not goal.strip():
         return {"error": "empty goal"}
     cfg = _load_cfg(cfg)
     warnings = []
 
-    # 1. Dispatcher guard (HARD): staging under a live dispatcher == auto-spawn.
-    if dispatcher_live(cfg) and not allow_live_dispatcher:
-        return {
-            "refused": True,
-            "reason": "kanban.dispatch_in_gateway=true:在 60s 自动派发 dispatcher 下,"
-                      "铺卡=自动 spawn,且事后无法可靠拦门 → 'prepare-only' 不成立。",
-            "decision": "把 kanban.dispatch_in_gateway 设为 false(退役自动 spawn,"
-                        "= ADR 0002 的人在环模型;这是创始人 config/stack-change 硬门),"
-                        "或显式 allow_live_dispatcher=True 承担风险。",
-        }
-
-    # 2. Engine-① guard (SOFT): warn if decomposition would not run on ①.
+    # Engine-① guard (SOFT, non-blocking): warn if decomposition would not run on ①.
     ok1, detail1 = engine_one_status(cfg)
     if not ok1:
         warnings.append(f"engine-① guard: {detail1}")
@@ -184,30 +121,26 @@ def prepare_goal(goal, *, board=None, context=None, assignee=None,
         target_ids = []
         warnings.append("decompose 未产出可门控的卡(无 child_ids 且非 fanout=false)")
 
-    # 5. HITL gate overlay — ONLY this goal's cards (scoped by id).
-    buckets = {"staged": [], "gated": [], "pending_gated": [], "gate_failed": []}
+    # Collect the staged cards (scoped to THIS goal by id).
+    staged = []
     with kb.connect_closing(_p(kb, db_path), board=board) as conn:
         for tid in target_ids:
             t = kb.get_task(conn, tid)
             if not t:
                 continue
-            kind, brief = _classify(kb, conn, t)
-            buckets[kind].append(brief)
+            staged.append({"id": t.id, "title": t.title,
+                           "status": t.status, "assignee": t.assignee})
 
     return {
         "goal": goal.strip(),
         "triage_id": triage_id,
         "fanout": fanout,
         "decompose": _outcome_summary(outcome),
-        "staged": buckets["staged"],
-        "gated": buckets["gated"],
-        "pending_gated": buckets["pending_gated"],
-        "gate_failed": buckets["gate_failed"],
-        "counts": {k: len(v) for k, v in buckets.items()},
+        "staged": staged,
+        "counts": {"staged": len(staged)},
         "warnings": warnings,
-        "note": "prepare-only:未执行任何卡。撞门 ready 卡已 sticky-block 等你 YES;"
-                "依赖未就绪/单卡(todo)撞门→pending_gated 评论留痕,promote 时需你 YES;"
-                "block 失败(竞态)→gate_failed 需复查;其余 staged 在交互式 CC(②)拉卡执行。",
+        "note": "已落卡(未执行任何卡)。dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge;"
+                "执行时人在 CC + CC permission 是闸。",
     }
 
 
@@ -238,12 +171,11 @@ def _normalize_subtasks(subtasks):
 
 
 def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
-               cfg=None, db_path=None, allow_live_dispatcher=False):
+               cfg=None, db_path=None):
     """在场入口(ADR 0006):CC(Opus,走 Max ②)已自己把目标拆好 → 结构化落卡(**不调①**)。
 
-    Same safety envelope as prepare_goal (dispatcher guard + sticky HITL gate + scope +
-    prepare-only/no-execute) — only the ① decompose step is replaced by CC's own plan.
-    `subtasks`: list of {title, body?, assignee?, depends_on?(0-based indices)}.
+    Same as prepare_goal (scope + no-execute) — only the ① decompose step is replaced
+    by CC's own plan. `subtasks`: list of {title, body?, assignee?, depends_on?(0-based)}.
     This is the entrance that lets the strong model plan while you're in the loop; the
     cheap-① entrance is prepare_goal (for when you're away). Both converge here.
     """
@@ -267,7 +199,7 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
         return _O()
 
     return prepare_goal(goal or children[0]["title"], board=board, decompose_fn=_structural,
-                        cfg=cfg, db_path=db_path, allow_live_dispatcher=allow_live_dispatcher)
+                        cfg=cfg, db_path=db_path)
 
 
 def _outcome_summary(outcome):

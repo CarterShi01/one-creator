@@ -34,8 +34,7 @@
 | **KB01** | auto | `kanban_boards` 返回板注册表 | 多项目板是否清楚 |
 | **KB02** | auto | `kanban_list` 返回卡（id/title/status/assignee）| 卡片信息完整度 |
 | **KB03** | auto | `kanban_get` 取真实卡 → 完整 worker 上下文 | 手接卡时上下文够不够 |
-| **KB04** | auto | 活跃 dispatcher 下 `plan_commit` **正确拒绝铺卡**（ADR-0002 人在环守卫）| 安全守卫是否生效 |
-| **KB05** | auto | 带 allow_live_dispatcher=true 可越守卫铺卡(BUG-2 已修,回归门)| 逃生口可达 |
+| **KB04** | auto | `plan_commit` **直接落卡**(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag）| 落卡本身是否正常 |
 | **KB06** | auto | `my_work(claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
 | **KB07** | auto | `awaiting_hand` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
 | **KB08** | auto | `kanban_digest` 返回 running/ready/done 增量 | 看板刷新机制 |

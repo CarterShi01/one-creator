@@ -223,12 +223,8 @@ ID 命名前缀对应五个面:`PC`(pure-chat)、`KB`(kanban)、`CC`(CC 协作)�
    decompose 出来)—— 这正确地强制了 ADR-0009「Hermes 是看板控制结构的唯一写者」。
    所以 §3.4 的播卡走「发 GOAL → cto 分解」的真实路径。
 
-2. **`plan_commit` 在 dispatcher 活着时正确地拒绝摆卡**(ADR-0002 human-in-loop
-   守卫)—— 这是一个真实的安全行为,已验证。
-
-3. **但是**:MCP 工具 `plan_commit(subtasks, goal, root_assignee, project, board)`
-   **没有暴露** `allow_live_dispatcher` 参数 —— 而它的拒绝信息恰恰叫用户去设这个
-   (「或显式 `allow_live_dispatcher=True`」)。底层 `plan_tools.stage_plan`
-   是支持这个参数的,但 `server.py` 的 MCP wrapper 把它丢了 —— 于是它建议的那条
-   逃生通道**经 MCP 根本够不到**。唯一真正的解锁是创始人去翻配置。
-   **这是一个值得提单的可用性/文档 bug,记为一条发现,不是 blocker。**
+2. **`plan_commit` 直接落卡**(2026-06-15 起):HITL 治理门 + dispatcher "prepare-only"
+   硬门 + `allow_live_dispatcher` 参数**已整体移除**(1.0 未跑通前过早,见
+   docs/oc-system-model-and-control-plane-audit.md)。落卡后 dispatcher 促 ready 卡 →
+   hand!=none 路由到人驱动 bridge;真闸=执行时人在 CC + CC permission。
+   → 原 KB04(测拒绝)/KB05(测 allow_live_dispatcher 透传)已退役,合并为新 KB04(测直接落卡)。

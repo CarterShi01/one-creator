@@ -296,14 +296,11 @@ async def plan_request(goal: str, context: str | None = None,
 async def plan_commit(subtasks: list[dict], goal: str | None = None,
                       root_assignee: str | None = None,
                       project: str | None = None, board: str | None = None,
-                      allow_live_dispatcher: bool = False,
                       ctx: Context | None = None) -> dict:
     """把**审过定稿**的计划落成看板卡(大脑作为 board 控制结构的单写者;ADR 0008/0009)。subtasks=
-    [{title, body?, assignee?, depends_on?(0-based 下标)}]。带安全外壳:dispatch_in_gateway=true 时拒
-    (自动派发下铺卡=自动 spawn)、撞 HITL 硬门的卡自动 sticky-block 等创始人 YES。**只 founder 座舱面
-    (orchestrator)可调** —— 落卡是控制动作,打工手只能 plan_request 出草案,不能 commit。
-    allow_live_dispatcher=True:承担"活跃 dispatcher 下铺卡=自动 spawn"的风险显式越过该门
-    (拒绝信息里指的就是这个开关;orchestrator-only)。"""
+    [{title, body?, assignee?, depends_on?(0-based 下标)}]。落卡后 dispatcher 促 ready 卡 → hand!=none
+    路由到人驱动 bridge(执行时人在 CC + CC permission 是闸)。**只 founder 座舱面(orchestrator)可调**
+    —— 落卡是控制动作,打工手只能 plan_request 出草案,不能 commit。"""
     if not PERSONA.is_orchestrator():
         return PERSONA.denied("plan_commit")
     sc = await P.resolve(ctx, project=project, board=board)
@@ -311,8 +308,7 @@ async def plan_commit(subtasks: list[dict], goal: str | None = None,
         return sc
     return {"project": sc["board"], "via": sc["via"],
             **(await _io(PLAN.stage_plan, subtasks, goal=goal, board=sc["board"],
-                                 root_assignee=root_assignee,
-                                 allow_live_dispatcher=allow_live_dispatcher))}
+                                 root_assignee=root_assignee))}
 
 
 @mcp.tool()

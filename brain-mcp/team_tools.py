@@ -6,10 +6,10 @@ who can do what (roster). CC is a hand that CONSUMES this — before acting it a
 
 Zone 0: reads team/roster.yaml. NO model call.
 
-治理(7 永久硬门)不再是这层的工具(已退役 governance_check):ADR 0016 把它降为每个 role 的
-SOUL 指令(gen-profiles.py 写进 profile)+ 原生 CC permission(install-team.sh projector 按策略生成进各手
-settings.json)+ Hermes 原生 approvals.mode。**当前策略=全 bypass(零摩擦),7 门 CC 硬强制 OFF,安全靠
-结构性(手无 push/钱/prod 凭证)+ SOUL + kanban_block**。本模块只剩 roster 发现面 + ADR 0020 的 consult(只读决策信息)+ 给 plan_tools/consult 用的内部门网。
+治理(7 永久硬门)已**整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/oc-system-model-and-control-plane-audit.md):
+不再有 governance_check / HARD_GATES / plan_tools 的 sticky-block overlay。真闸=执行时人在 CC + CC 原生
+permission(uniform 覆盖所有卡源头);引入自治①执行器时再加确定性闸。安全现状靠结构性(手无 push/钱/prod 凭证)。
+本模块只剩 roster 发现面 + ADR 0020 的 consult(只读:派给谁 / 有无缺口)。
 """
 import os
 import re
@@ -127,44 +127,9 @@ def consult(question, max_roles=6):
     return {
         "question": q,
         "recommended_roles": recommended,
-        "gate_risk": governance_check(q),
         "gap": (None if recommended else
                 "roster 里没有明显匹配的角色 —— 可能是能力缺口(super-team 蓝图待补)或换个说法再问"),
-        "note": "只读决策信息(派给谁/撞不撞门/有无缺口)。落卡=plan_request 出草案→你审→plan_commit。",
-    }
-
-
-# ADR 0016:`governance_check` 已**从 MCP 手面退役**(7 硬门降为 SOUL 指令 + 原生 CC permission /
-# approvals.mode + 结构性安全)。但它作为**内部粗筛网**保留——plan_tools 落卡时给撞门卡 sticky-block、
-# consult 给"撞不撞门"的只读提示,都需要它。**不再 @mcp.tool 暴露**(server.py 已无此工具)。
-# The 7 permanent HITL hard gates (docs/hitl-governance.md). Coarse rule patterns.
-HARD_GATES = [
-    ("merge/push-主干", r"merge|合并|push|推送|推到\s*(主干|main|master)|上主干"),
-    ("删数据/不可逆迁移", r"删除|drop\s+table|truncate|rm\s+-rf|destructive|不可逆|清库|删库"),
-    ("花钱", r"付款|下单|支付|购买|spend|charge|invoice|订阅|充值|转账|报销"),
-    ("对外发送", r"发邮件|发布|publish|对外发送|群发|私信|发给\s*(客户|用户|外部)|send.*(email|message)"),
-    ("改凭证/密钥/权限", r"凭证|密钥|secret|api[_\s-]?key|\btoken\b|密码|password|权限|credential"),
-    ("民族语言/法务合规", r"法务|合规|legal|compliance|民族语言|蒙文.*(发布|对外)|隐私政策|条款"),
-    ("改运行栈/上线", r"部署|deploy|上线|重启\s*(服务|容器)|docker\s*compose|改\s*(生产|运行栈|stack|prod)"),
-]
-
-
-def governance_check(action):
-    """Does ACTION trip any of the 7 permanent HITL hard gates? Rule-based (Zone 0,
-    coarse) — complements CC's judgment. Returns {action, gates, blocked, policy}.
-    Hard gate → permanent human: CC MUST kanban_block & ask the founder."""
-    a = (action or "").strip()
-    if not a:
-        return {"error": "empty action"}
-    low = a.lower()
-    hit = [{"gate": g, "matched": m.group(0)}
-           for g, pat in HARD_GATES if (m := re.search(pat, low))]
-    return {
-        "action": a, "gates": hit, "blocked": bool(hit),
-        "policy": ("撞硬门=永久人工:CC 必须 kanban_block 这张卡并交回创始人 YES/NO,"
-                   "绝不自动执行(ADR 0002 七硬门)。" if hit else
-                   "未撞硬门:按角色 autonomy + 你的判断推进;拿不准仍 block。"),
-        "note": "规则匹配是粗筛、会漏/会误,不替代你的判断;执行处的真门仍以 HITL 为准。",
+        "note": "只读决策信息(派给谁/有无缺口)。落卡=plan_request 出草案→你审→plan_commit。",
     }
 
 

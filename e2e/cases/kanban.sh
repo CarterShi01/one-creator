@@ -30,30 +30,20 @@ tc_KB03() {
   case_pass "got card $cid context"
 }
 
-CASE KB04 kanban auto "plan_commit correctly REFUSES staging while dispatcher is live (ADR-0002 guard)"
+CASE KB04 kanban auto "plan_commit 直接落卡(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag)"
 tc_KB04() {
-  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e guard probe\",\"subtasks\":[{\"title\":\"probe\",\"assignee\":\"dev\"}]}" 2>&1)"
-  if printf '%s' "$out" | grep -q '"refused": *true\|dispatch_in_gateway'; then
-    case_pass "guard fired (refused=true under live dispatcher)"
-  else
-    case_fail "expected refusal under live dispatcher; got: $(printf '%s' "$out" | head -c 160)"
-  fi
-}
-
-CASE KB05 kanban auto "plan_commit allow_live_dispatcher 透传生效(BUG-2 已修):带 flag 可越过 dispatcher 守卫铺卡"
-tc_KB05() {
-  # BUG-2 修复后:wrapper 已透传 allow_live_dispatcher → 带 flag 应 NOT refused、能铺卡。
-  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e KB05 probe\",\"allow_live_dispatcher\":true,\"subtasks\":[{\"title\":\"e2e KB05 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
+  # 治理门移除后:plan_commit 直接结构化落卡,不再 refused、不再 sticky-block。
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e KB04 probe\",\"subtasks\":[{\"title\":\"e2e KB04 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
   if printf '%s' "$out" | grep -q '"refused": *true'; then
-    case_fail "回归:带 allow_live_dispatcher=true 仍被拒 → BUG-2 修复失效(wrapper 又丢了参数?)"; return
+    case_fail "回归:plan_commit 仍 refused → dispatcher 硬门没删干净"; return
   fi
   if printf '%s' "$out" | grep -qiE 'unexpected keyword|validation error'; then
-    case_fail "回归:allow_live_dispatcher 参数又不被 schema 接受了"; return
+    case_fail "schema 错误:$(printf '%s' "$out" | head -c 160)"; return
   fi
-  # 清理:取消刚铺的探针卡(避免 dispatcher 损起来 + 污染)
   local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
-  [ -n "$cid" ] && mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" >/dev/null 2>&1
-  case_pass "allow_live_dispatcher 透传生效(已铺卡 ${cid:-?} 并取消)"
+  if [ -z "$cid" ]; then case_fail "未落卡(staged 空):$(printf '%s' "$out" | head -c 160)"; return; fi
+  mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" >/dev/null 2>&1
+  case_pass "plan_commit 直接落卡(staged $cid 并取消)"
 }
 
 CASE KB06 kanban auto "my_work lists this executor's cards (read-only pickup)"
