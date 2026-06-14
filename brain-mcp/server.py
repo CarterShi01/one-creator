@@ -21,7 +21,9 @@ Wire (once):    claude mcp add --scope user brain-mcp --transport http \
                     http://<UBUNTU_TS_IP>:8930/mcp
                 then just `cd <project> && claude` — project is auto-detected.
 """
+import asyncio
 import os
+import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
@@ -42,6 +44,26 @@ _TRANSPORT = os.environ.get("OC_MCP_TRANSPORT", "stdio").lower()
 _HOST = os.environ.get("OC_MCP_HOST", "127.0.0.1")
 _PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
 
+# ── BUG-6 fix: offload blocking Zone-0 data ops off the single asyncio event loop ──
+# FastMCP runs `async def` tools ON the event loop. A handler that blocks there
+# (a SQLite write waiting on a board-db lock up to busy_timeout, slow file/HTTP I/O)
+# head-of-line-blocks the WHOLE MCP server → unrelated concurrent calls hang too.
+# `_io` runs the blocking sync call in a worker thread (loop stays responsive) and
+# retries transient `database is locked` (pairs with a shorter busy_timeout, T1).
+async def _io(fn, *args, **kwargs):
+    last=None
+    for attempt in range(3):
+        try:
+            return await asyncio.to_thread(fn, *args, **kwargs)
+        except sqlite3.OperationalError as e:  # noqa: PERF203
+            last=e
+            if "database is locked" in str(e).lower() and attempt < 2:
+                await asyncio.sleep(0.2*(attempt+1))
+                continue
+            raise
+    raise last
+
+
 mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 
 
@@ -61,7 +83,7 @@ async def kanban_list_ready(project: str | None = None, board: str | None = None
     if "error" in sc:
         return sc
     return {"project": sc["board"], "via": sc["via"],
-            **K.list_ready(board=sc["board"], assignee=assignee, limit=limit)}
+            **(await _io(K.list_ready, board=sc["board"], assignee=assignee, limit=limit))}
 
 
 @mcp.tool()
@@ -76,7 +98,7 @@ async def kanban_list(status: str | None = None, project: str | None = None,
     if "error" in sc:
         return sc
     return {"project": sc["board"], "via": sc["via"],
-            **K.list_cards(status=status, board=sc["board"], assignee=assignee, limit=limit)}
+            **(await _io(K.list_cards, status=status, board=sc["board"], assignee=assignee, limit=limit))}
 
 
 @mcp.tool()
@@ -97,7 +119,7 @@ async def kanban_get(task_id: str, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.get(task_id, board=sc["board"])
+    return await _io(K.get, task_id, board=sc["board"])
 
 
 @mcp.tool()
@@ -109,7 +131,7 @@ async def kanban_attachment_get(task_id: str, filename: str, project: str | None
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.attachment_get(task_id, filename, board=sc["board"])
+    return await _io(K.attachment_get, task_id, filename, board=sc["board"])
 
 
 @mcp.tool()
@@ -122,7 +144,7 @@ async def kanban_claim(task_id: str, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.claim(task_id, board=sc["board"], claimer=claimer)
+    return await _io(K.claim, task_id, board=sc["board"], claimer=claimer)
 
 
 @mcp.tool()
@@ -137,7 +159,7 @@ async def kanban_cancel(task_id: str, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.cancel(task_id, board=sc["board"])
+    return await _io(K.cancel, task_id, board=sc["board"])
 
 
 @mcp.tool()
@@ -149,7 +171,7 @@ async def kanban_check(task_id: str, run_id: int, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.check_run(task_id, run_id, board=sc["board"])
+    return await _io(K.check_run, task_id, run_id, board=sc["board"])
 
 
 @mcp.tool()
@@ -163,7 +185,7 @@ async def signal(task_id: str, run_id: int, sig: str, result: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.signal(task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
+    return await _io(K.signal, task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
 
 
 @mcp.tool()
@@ -176,7 +198,7 @@ async def awaiting_hand(project: str | None = None, board: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return {"project": sc["board"], "via": sc["via"], **K.awaiting_hand(board=sc["board"])}
+    return {"project": sc["board"], "via": sc["via"], **(await _io(K.awaiting_hand, board=sc["board"]))}
 
 
 @mcp.tool()
@@ -187,7 +209,7 @@ async def kanban_comment(task_id: str, body: str, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.comment(task_id, body, board=sc["board"], author=author)
+    return await _io(K.comment, task_id, body, board=sc["board"], author=author)
 
 
 @mcp.tool()
@@ -201,8 +223,8 @@ async def kanban_complete(task_id: str, result: str, summary: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.complete(task_id, result, summary=summary,
-                      expected_run_id=expected_run_id, board=sc["board"])
+    return await _io(K.complete, task_id, result, summary=summary,
+                     expected_run_id=expected_run_id, board=sc["board"])
 
 
 @mcp.tool()
@@ -213,7 +235,7 @@ async def kanban_block(task_id: str, reason: str, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return K.block(task_id, reason, board=sc["board"])
+    return await _io(K.block, task_id, reason, board=sc["board"])
 
 
 # ── team tools — OC's org layer (team/), Zone 0 (ADR 0005) ──
@@ -288,9 +310,9 @@ async def plan_commit(subtasks: list[dict], goal: str | None = None,
     if "error" in sc:
         return sc
     return {"project": sc["board"], "via": sc["via"],
-            **PLAN.stage_plan(subtasks, goal=goal, board=sc["board"],
-                              root_assignee=root_assignee,
-                              allow_live_dispatcher=allow_live_dispatcher)}
+            **(await _io(PLAN.stage_plan, subtasks, goal=goal, board=sc["board"],
+                                 root_assignee=root_assignee,
+                                 allow_live_dispatcher=allow_live_dispatcher))}
 
 
 @mcp.tool()
@@ -316,7 +338,7 @@ async def reflux_deposit(content: str, title: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return {"project": sc["board"], **REFLUX.deposit(content, slug=sc["board"], title=title)}
+    return {"project": sc["board"], **(await _io(REFLUX.deposit, content, slug=sc["board"], title=title))}
 
 
 @mcp.tool()
@@ -373,7 +395,7 @@ async def report(card: str, kind: str, need: str | None = None, crosses: str | N
     if body:
         payload["body"] = body
     idem = f"{card}:discovery:{(need or '')[:80]}" if kind == "discovery" else None
-    return K.emit_event(card, kind, payload=payload, by=by, crosses=crosses,
+    return await _io(K.emit_event, card, kind, payload=payload, by=by, crosses=crosses,
                         suggest_role=suggest_role, target_project=target_project,
                         idempotency_key=idem, run_id=run_id, board=sc["board"])
 
@@ -389,7 +411,7 @@ async def kanban_sweep(project: str | None = None, board: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return {"project": sc["board"], "via": sc["via"], **HK.sweep(board=sc["board"])}
+    return {"project": sc["board"], "via": sc["via"], **(await _io(HK.sweep, board=sc["board"]))}
 
 
 @mcp.tool()
@@ -440,7 +462,7 @@ async def memory_search(query: str, scope: str = "auto", project: str | None = N
         if "error" in sc and scope == "project":
             return sc
         slug = sc.get("board")
-    return M.search(query, scope=scope, slug=slug)
+    return await _io(M.search, query, scope=scope, slug=slug)
 
 
 @mcp.tool()
@@ -454,7 +476,7 @@ async def memory_read(scope: str = "auto", project: str | None = None,
         if "error" in sc and scope == "project":
             return sc
         slug = sc.get("board")
-    return M.read(scope=scope, slug=slug)
+    return await _io(M.read, scope=scope, slug=slug)
 
 
 @mcp.tool()
@@ -465,11 +487,11 @@ async def memory_write(content: str, scope: str = "project", title: str | None =
     (default — THIS project's namespace) or global (cross-project accumulation file).
     NEVER writes the curated MEMORY.md/USER.md (promotion there stays deliberate)."""
     if scope == "global":
-        return M.write(content, scope="global", title=title)
+        return await _io(M.write, content, scope="global", title=title)
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return M.write(content, scope="project", slug=sc["board"], title=title)
+    return await _io(M.write, content, scope="project", slug=sc["board"], title=title)
 
 
 @mcp.tool()
@@ -478,7 +500,7 @@ async def memory_list(project: str | None = None, board: str | None = None,
     """List what's in your memory: global files + every per-project namespace, and
     which project is current. Use to see what OC remembers."""
     sc = await P.resolve(ctx, project=project, board=board)
-    return M.list_(slug=sc.get("board"))
+    return await _io(M.list_, slug=sc.get("board"))
 
 
 @mcp.tool()
@@ -490,7 +512,7 @@ async def memory_ingest_adr(markdown: str, project: str | None = None,
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return sc
-    return M.ingest_adr(markdown, slug=sc["board"])
+    return await _io(M.ingest_adr, markdown, slug=sc["board"])
 
 
 if __name__ == "__main__":
