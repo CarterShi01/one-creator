@@ -45,6 +45,7 @@
     "superseded_by": { "type": ["string", "null"], "pattern": "^[0-9]{4}$" },
     "depends_on": { "description": "图的边:本决策依赖的 ADR", "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
     "related_to": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
+    "design_refs": { "description": "本决策改动的设计文档章节(docs/design/<stem>.md 的 stem);accepted 时 CI 校验章节存在且其 adrs 回指本 ADR(ADR-0022)", "type": "array", "items": { "type": "string" } },
     "kanban": { "description": "本次 event 的看板卡 id(现场各角色意见在卡评论)", "type": "string" }
   },
   "allOf": [

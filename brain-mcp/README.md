@@ -48,7 +48,7 @@
 | `my_work` | 作为执行器(`claude-code`/`codex`/…)拉**属于自己**的 ready 卡(assignee 角色的 `hand`==你) |
 | `report` | 跨界自陈(发现/需求)投 outbox,**不自建卡**,等 Hermes 编排决定(ADR 0010 内外环契约) |
 
-> **治理(7 硬门)已整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/oc-system-model-and-control-plane-audit.md):
+> **治理(7 硬门)已整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/design/system-model.md):
 > 不再有 `governance_check` / `HARD_GATES` / plan_tools 的 sticky-block overlay / dispatcher "prepare-only" 硬门 /
 > SOUL 7 门注入。真闸=执行时人在 CC + CC 原生 permission(uniform 覆盖所有卡源头)。
 > ⚠️ **当前权限策略 = 全 bypass(`defaultMode: bypassPermissions`,零摩擦)**:安全靠结构性(手无 push/钱/prod 凭证)+

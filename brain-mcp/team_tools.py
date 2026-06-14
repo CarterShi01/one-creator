@@ -6,7 +6,7 @@ who can do what (roster). CC is a hand that CONSUMES this — before acting it a
 
 Zone 0: reads team/roster.yaml. NO model call.
 
-治理(7 永久硬门)已**整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/oc-system-model-and-control-plane-audit.md):
+治理(7 永久硬门)已**整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/design/system-model.md):
 不再有 governance_check / HARD_GATES / plan_tools 的 sticky-block overlay。真闸=执行时人在 CC + CC 原生
 permission(uniform 覆盖所有卡源头);引入自治①执行器时再加确定性闸。安全现状靠结构性(手无 push/钱/prod 凭证)。
 本模块只剩 roster 发现面 + ADR 0020 的 consult(只读:派给谁 / 有无缺口)。

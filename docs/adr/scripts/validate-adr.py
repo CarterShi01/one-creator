@@ -137,6 +137,40 @@ def main():
                 errors.append(f"{f}: 取代了 {x},但 {x} 的 superseded_by 未回指 {fid} "
                               f"——单向链=半作废,{x} 仍会被当 live")
 
+    # ── design_refs ↔ 设计文档 provenance 双向校验(ADR 指导设计文档更新,ADR-0022)──
+    # 设计文档 = 当前状态唯一真相源(docs/design/);ADR.design_refs ⟷ 章节 frontmatter.adrs。
+    design_dir = os.environ.get("OC_DESIGN_DIR") or os.path.join(
+        os.path.dirname(os.path.normpath(adr_dir)) or ".", "design")
+    def _design_adrs(stem):
+        """读 docs/design/<stem>.md frontmatter 的 adrs(规范化 4 位);文件不存在→None。"""
+        p = os.path.join(design_dir, f"{stem}.md")
+        if not os.path.isfile(p):
+            return None
+        dfm, derr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
+        if derr or not isinstance(dfm, dict):
+            return []
+        return [_z(x) for x in _as_list(dfm.get("adrs"))]
+    # 正向:每篇 accepted ADR 的 design_refs 章节必存在 + 其 adrs 回指本 ADR
+    for fid, (f, fm) in metas.items():
+        if fm.get("status") != "accepted":
+            continue
+        for stem in _as_list(fm.get("design_refs")):
+            dadrs = _design_adrs(stem)
+            if dadrs is None:
+                errors.append(f"{f}: design_refs 指向不存在的设计章节 {design_dir}/{stem}.md")
+            elif fid not in dadrs:
+                errors.append(f"{f}: design_refs 含 '{stem}',但 {stem}.md 的 adrs 未回指 {fid} "
+                              f"——ADR 改了设计文档却没登记 provenance(半链;accept 一篇 ADR 必须更新对应章节)")
+    # 反向:每个设计章节 adrs 里的 id 必须是真 ADR(防 provenance 笔误)
+    if os.path.isdir(design_dir):
+        for p in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
+            dfm, derr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
+            if derr or not isinstance(dfm, dict):
+                continue
+            for a in _as_list(dfm.get("adrs")):
+                if _z(a) not in metas:
+                    errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
+
     if errors:
         print(f"\n✗ {len(errors)} 处 ADR 校验问题:")
         for e in errors: print("  -", e)

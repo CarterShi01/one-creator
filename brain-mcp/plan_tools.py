@@ -13,7 +13,7 @@ What this adds:
 
 NOTE (2026-06-15): the HITL governance overlay (7-hard-gate sticky-block) and the
 dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run through
-(see docs/oc-system-model-and-control-plane-audit.md). The real gate is the human in
+(see docs/design/system-model.md). The real gate is the human in
 interactive CC + CC's native permission at execution time — uniform across all card
 sources. Re-introduce a deterministic gate only when an autonomous-① executor is added.
 

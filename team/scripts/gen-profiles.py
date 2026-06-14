@@ -63,7 +63,7 @@ def main():
 
         # SOUL.md = persona (the 7-hard-gate governance block was removed 2026-06-15 —
         # premature for a 1.0 not yet run through; the real gate is the human in CC + CC
-        # permission at execution. See docs/oc-system-model-and-control-plane-audit.md.)
+        # permission at execution. See docs/design/system-model.md.)
         soul = open(soul_src, encoding="utf-8").read().rstrip() + "\n"
         open(os.path.join(d, "SOUL.md"), "w", encoding="utf-8").write(soul)
 

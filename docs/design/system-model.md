@@ -1,10 +1,18 @@
-# OC 系统模型核对 + B 控制面审计
+---
+doc: design
+title: "OC 系统模型 — 执行模型 / 控制面 / 学习回流(当前状态)"
+adrs: ["0002", "0009", "0010", "0011", "0016", "0018", "0019", "0020", "0021"]
+last_reconciled: "2026-06-15"
+---
 
-> 状态:认知核对 + 代码审计记录(2026-06-14)。
-> 起因:创始人口述对当前系统的整体认知(模式 1 / 2.a / 2.b + 双层大脑),要求**全盘核对在 Hermes 上的改动**——
-> 认知是否正确、有没有漏、哪些是最新架构要保的、哪些该下掉。本文是核对结论 + 证据 + 待决项的固化。
-> 真相源:`/home/claude-user/workspace/one-creator/vendor/hermes-agent`(原生源码,gitignored)、`brain-mcp/`、`team/`、`docs/adr/`。
-> 行号针对 2026-06 的工作树。相关:`docs/oc-cc-bridge-mechanism-choice.md`(bridge 选型,§9 三平面澄清)。
+# OC 系统设计文档 · 系统模型
+
+> **这是 OC 当前状态的设计文档(单一真相源),不是历史记录。** 描述系统**现在**怎么设计的(模型 + 取舍 + 代码锚点);
+> "为什么这么决定"的历史在对应 ADR(见 frontmatter `adrs:`);"实际怎么跑"以代码为准(本文引 file:line)。
+> 见 `docs/design/README.md`(文档体系 + ADR↔设计文档机制)。相关:`docs/oc-cc-bridge-mechanism-choice.md`(bridge 选型深挖)。
+>
+> ⚠️ 体例迁移中:本文由一次"系统核对/审计"种子而来,部分章节仍带核对叙事(§1 "创始人认知" 等);
+> 逐步重构为纯当前状态参考(Phase 1)。代码锚点行号针对 2026-06 工作树,`last_reconciled` 是上次对齐日。
 
 ---
 

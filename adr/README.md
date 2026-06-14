@@ -41,8 +41,12 @@ python3 docs/adr/scripts/gen-adr-index.py docs/adr # 刷索引
 
 ## 三层各归其位(别混)
 - **现场各角色意见 / 每次 event** → Hermes Kanban 卡 + 评论(机器层,`task_events/runs/comments`,原生)。
-- **耐久"为什么+结论"** → 项目 `docs/adr/*.md`(本标准,人读+机读层),frontmatter `kanban` 回链卡。
+- **耐久"为什么+结论"(决策增量,append-only)** → 项目 `docs/adr/*.md`(本标准),frontmatter `kanban` 回链卡。
+- **"系统现在怎么设计的"(当前状态整合,HEAD)** → `docs/design/*.md`(设计文档,ADR-0022)。**ADR 是 diff,设计文档是积分**;别去读 N 篇 ADR 拼现状,读设计文档。
 - **谁拍板** → ADR 的 `deciders/consulted/informed` 字段(不按角色分目录)。
+
+## ADR ↔ 设计文档 provenance(ADR-0022)
+ADR frontmatter `design_refs: [<docs/design/ 章节 stem>]`(本决策改了哪些章节)⟷ 章节 frontmatter `adrs: [<id>]`(本章由哪些 ADR 塑造)。`validate-adr.py` **双向校验**(复用 supersede 链同款不变式):accepted ADR 的 design_refs 章节必存在且 adrs 回指本 ADR(否则红=accept 却没更文档),章节 adrs 必是真 ADR。→ **accept 一篇 ADR 的 PR 必须同时更新它 design_refs 的章节。** design_refs 对存量 ADR 可选,对新 accepted ADR 是约定。
 
 ## 与 HITL 蓝图的接点
 架构类卡 **DoD = 附一份 ADR**;**merge 人工门**检查 ADR 在不在(见 [`../docs/hitl-governance.md`](../docs/hitl-governance.md))。CI validator 是事前自动门,merge 人工是最后兜底。
