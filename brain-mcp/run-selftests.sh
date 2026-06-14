@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# brain-mcp selftest runner — gate for the OC first-party MCP layer.
+#
+# Why this exists: until now NONE of brain-mcp/selftest_*.py was gated in CI (only
+# adr-validate + workflow-validate were). That is exactly how the reflux v1→v2 drift +
+# a dead `route_task` / dangling `think_route_task` doc-ref slipped through unnoticed.
+# This runner makes the selftests a hard gate.
+#
+# Vendor awareness: some selftests import `hermes_cli` (the native Hermes lib, which lives
+# in vendor/hermes-agent — gitignored / re-cloned, absent on a bare CI runner). This runner
+# auto-detects vendor:
+#   - vendor present  → run ALL selftests (full coverage; what the container / dev box does).
+#   - vendor absent   → run the VENDOR-FREE subset (pure-Python modules: reflux / persona /
+#                       think / planreq / memory / notebook / projector / projects / team).
+#                       This is the set that covers the control-plane + learning modules where
+#                       drift actually happened, and runs anywhere with zero setup.
+#
+# Exit non-zero if ANY selected selftest fails.
+#
+# Usage:  bash brain-mcp/run-selftests.sh
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+
+# Resolve vendor (same default as the selftests: ../vendor/hermes-agent).
+VENDOR="${OC_HERMES_SRC:-$ROOT/vendor/hermes-agent}"
+if [ -d "$VENDOR/hermes_cli" ]; then
+  export OC_HERMES_SRC="$VENDOR"
+  MODE="full (vendor at $VENDOR)"
+  mapfile -t TESTS < <(ls "$HERE"/selftest_*.py "$HERE"/selftest.py 2>/dev/null | sort -u)
+else
+  MODE="vendor-free subset (no hermes_cli — bare CI / no container)"
+  VENDOR_FREE=(selftest_memory selftest_notebook selftest_persona selftest_planreq
+               selftest_projector selftest_projects selftest_reflux selftest_team
+               selftest_think)
+  TESTS=()
+  for t in "${VENDOR_FREE[@]}"; do TESTS+=("$HERE/$t.py"); done
+fi
+
+echo "== brain-mcp selftests :: $MODE =="
+fail=0
+for t in "${TESTS[@]}"; do
+  name="$(basename "$t")"
+  if timeout 120 python3 "$t" >/tmp/oc-selftest.out 2>&1; then
+    echo "✅ $name"
+  else
+    echo "❌ $name"
+    sed 's/^/     /' /tmp/oc-selftest.out | tail -15
+    fail=1
+  fi
+done
+
+if [ "$fail" -ne 0 ]; then
+  echo "== brain-mcp selftests: FAILED =="
+  exit 1
+fi
+echo "== brain-mcp selftests: all green =="
