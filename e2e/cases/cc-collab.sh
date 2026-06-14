@@ -196,3 +196,31 @@ tc_CC17() {
   if printf '%s' "$con" | grep -qiE 'orchestrator|denied'; then case_fail "thin 不该被拦 consult:$(printf '%s' "$con" | head -c 120)"; return; fi
   assert_json_ok "$con" && case_pass "thin 面正确:kanban_list 拒、consult 通" || case_fail "$CASE_ERR"
 }
+
+CASE CC18 cc-collab auto "贯通②(确定性·无 mock):plan_commit→bridge→signal(done,run_id)→卡 done(慢:含 70s dispatcher 等待)"
+tc_CC18() {
+  local running; running="$(mcp_orch kanban_list "{\"project\":\"$PROJECT\",\"status\":\"running\"}" 2>&1 | jval "len(d.get('cards', d.get('tasks', [])))")"
+  if [ "${running:-0}" -ge 2 ] 2>/dev/null; then case_skip "running 占满 max_in_progress=2 槽,先清陈年卡"; return; fi
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC18 det-vanjing\",\"subtasks\":[{\"title\":\"CC18 deterministic vanjing probe\",\"assignee\":\"dev\"}]}" 2>&1)"
+  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
+  local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  [ -n "$cid" ] || { case_fail "plan_commit 未落卡"; return; }
+  sleep 70   # dispatcher(60s)促 ready + 起 bridge 占位持卡
+  # 模拟手:从 awaiting_hand 取本卡的 run_id
+  local rid; rid="$(mcp_orch awaiting_hand "{\"project\":\"$PROJECT\"}" | python3 -c "import sys,json
+try:
+ d=json.load(sys.stdin); cs=d.get('cards',d.get('awaiting',d.get('tasks',[])))
+ print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid'), ''))
+except Exception: pass" 2>/dev/null)"
+  if [ -z "$rid" ] || [ "$rid" = "None" ]; then _cc_cleanup "$out"; case_fail "bridge 未持卡/awaiting_hand 无 run_id(卡状态:$(mcp_orch kanban_get "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" | jval "d.get('status','?')"))"; return; fi
+  # 模拟手:signal done(带 run_id 守卫)→ bridge 下一拍(~120s 间隔)读 signal 并原生 complete
+  mcp_orch signal "{\"task_id\":\"$cid\",\"run_id\":$rid,\"sig\":\"done\",\"result\":\"e2e CC18 det\"}" >/dev/null 2>&1
+  # 轮询等 bridge tick(间隔 120s)——signal→done 有最多 ~120s 延迟,不是即时
+  local st=""; for i in 1 2 3 4 5 6 7 8 9; do
+    sleep 15
+    st="$(mcp_orch kanban_get "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" | jval "d.get('status','?')")"
+    [ "$st" = "done" ] && break
+  done
+  if [ "$st" = "done" ]; then case_pass "源头②确定性贯通:plan_commit→bridge(run_id=$rid)→signal→卡 done(≈$((i*15))s 后 bridge tick 完成)"
+  else _cc_cleanup "$out"; case_fail "signal 后 135s 内卡未 done(status=$st)→ vanjing 收尾真断(非延迟)"; fi
+}

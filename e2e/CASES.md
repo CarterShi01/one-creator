@@ -11,7 +11,7 @@
 >
 > 一致性不变式：`run.sh audit` 强制「本目录里的每个 ID ↔ 一个可运行 `tc_<ID>`」，漂移即失败。
 
-总计 **50 条**：pure-chat 7 · kanban 16 · cc-collab 14 · team-mgmt 10 · core-profiles 8。
+总计 **50 条**：pure-chat 7 · kanban 16 · cc-collab 15 · team-mgmt 10 · core-profiles 8。
 
 ---
 
@@ -47,7 +47,7 @@
 | **KB15** | browser | 看板 UI 渲染卡 + 状态列（a-browser）| UI 直观性 |
 | **KB16** | browser | DAG 依赖图渲染节点+边+实时状态着色 | 依赖关系可视化 |
 
-## 3. CC 协同开发（CC↔脑环 + claude -p 人机 mock）— 14 条
+## 3. CC 协同开发（CC↔脑环 + claude -p 人机 mock）— 15 条
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
@@ -67,6 +67,7 @@
 | **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
 | **CC16** | live | **贯通②**：`plan_commit`→bridge→mock 干活→`signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |
 | **CC17** | auto | 控制面 thin 边界：thin（:8930）能 `consult` 但不能 `kanban_list`（整板=orchestrator-only）| persona 失明面 |
+| **CC18** | auto | **贯通②(确定性·无 mock)**：plan_commit→bridge→自己 `signal(done,run_id)`→轮询卡 done（慢 ~200s）| ②全链可靠回归 + bridge 120s tick 延迟可见 |
 
 ## 4. Team 管理 — 10 条
 
