@@ -35,7 +35,7 @@
 | **KB02** | auto | `kanban_list` 返回卡（id/title/status/assignee）| 卡片信息完整度 |
 | **KB03** | auto | `kanban_get` 取真实卡 → 完整 worker 上下文 | 手接卡时上下文够不够 |
 | **KB04** | auto | 活跃 dispatcher 下 `plan_commit` **正确拒绝铺卡**（ADR-0002 人在环守卫）| 安全守卫是否生效 |
-| **KB05** | auto | 传 `allow_live_dispatcher=true` **仍被拒** → MCP wrapper 丢了这个参数（**可用性 bug**：报错让你用的逃生口够不到）| 报错信息与实际能力是否一致 |
+| **KB05** | auto | 带 allow_live_dispatcher=true 可越守卫铺卡(BUG-2 已修,回归门)| 逃生口可达 |
 | **KB06** | auto | `my_work(claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
 | **KB07** | auto | `awaiting_hand` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
 | **KB08** | auto | `kanban_digest` 返回 running/ready/done 增量 | 看板刷新机制 |

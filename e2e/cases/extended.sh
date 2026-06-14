@@ -5,9 +5,12 @@
 # 写操作一律 scope 到 oc-e2e-demo 项目记忆,带 e2e tag,不污染全局。
 
 # timeout-guarded MCP call: _mcpt <secs> <tool> <json> ; sets MCPT_RC (124=超时)
-_mcpt() { local s="$1" tool="$2" args="$3"; local o
-  o="$(timeout -s KILL "$s" python3 "$E2E_DIR/lib/mcp_call.py" "$EP_ORCH" "$tool" "$args" 2>&1)"; MCPT_RC=$?
-  [ "$MCPT_RC" = 137 ] && MCPT_RC=124; printf '%s' "$o"; }
+MCPT_OUT=""; MCPT_RC=0
+# timeout-guarded MCP call: `_mcpt <secs> <tool> <json>` → 设全局 MCPT_OUT + MCPT_RC(124=超时)。
+# ★必须直接调用(不能放进 $(...)),否则全局在子shell里设、传不回父shell,set -u 下引用 $MCPT_RC 会中止整套。
+_mcpt() { local s="$1" tool="$2" args="$3"
+  MCPT_OUT="$(timeout -s KILL "$s" python3 "$E2E_DIR/lib/mcp_call.py" "$EP_ORCH" "$tool" "$args" 2>&1)"; MCPT_RC=$?
+  [ "$MCPT_RC" = 137 ] && MCPT_RC=124; }
 
 # ── memory（分层记忆）──────────────────────────────────────────────────────────
 CASE MEM01 memory auto "memory_list 返回 global + per-project 结构"
@@ -21,10 +24,10 @@ tc_MEM01() {
 CASE MEM02 memory auto "memory_write→read 往返(scope=project,落 oc-e2e-demo 记忆)"
 tc_MEM02() {
   local tag="e2e-mem-$RUN_ID"
-  local w; w="$(_mcpt 15 memory_write "{\"content\":\"$tag : harness probe, safe to delete\",\"scope\":\"project\",\"project\":\"$PROJECT\",\"title\":\"e2e probe\"}")"
+  _mcpt 15 memory_write "{\"content\":\"$tag : harness probe, safe to delete\",\"scope\":\"project\",\"project\":\"$PROJECT\",\"title\":\"e2e probe\"}"; local w="$MCPT_OUT"
   if [ "$MCPT_RC" = 124 ]; then case_fail "★memory_write 超时>15s = BUG-6(写路径也挂,非仅读)"; return; fi
   assert_json_ok "$w" || { case_fail "write: $CASE_ERR"; return; }
-  local r; r="$(_mcpt 15 memory_read "{\"scope\":\"project\",\"project\":\"$PROJECT\"}")"
+  _mcpt 15 memory_read "{\"scope\":\"project\",\"project\":\"$PROJECT\"}"; local r="$MCPT_OUT"
   if [ "$MCPT_RC" = 124 ]; then case_fail "memory_read(project) 超时>20s(性能缺陷,见 MEM03)"; return; fi
   if printf '%s' "$r" | grep -q "$tag"; then case_pass "项目记忆写入并读回 ($tag)"
   else case_fail "写入未在 project 记忆读回"; fi
@@ -32,7 +35,7 @@ tc_MEM02() {
 
 CASE MEM03 memory auto "memory_search 在 20s 内返回(回归:疑似无界扫描挂起)"
 tc_MEM03() {
-  local out; out="$(_mcpt 20 memory_search "{\"query\":\"founder\",\"scope\":\"global\"}")"
+  _mcpt 20 memory_search "{\"query\":\"founder\",\"scope\":\"global\"}"; local out="$MCPT_OUT"
   if [ "$MCPT_RC" = 124 ]; then case_fail "★memory_search 超时>20s(scope=global 仍挂)=性能/可用性缺陷 BUG-6"; return; fi
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   case_pass "memory_search 在 20s 内返回"
@@ -40,7 +43,7 @@ tc_MEM03() {
 
 CASE MEM04 memory auto "memory_read(scope=global) 在 20s 内返回"
 tc_MEM04() {
-  local out; out="$(_mcpt 20 memory_read "{\"scope\":\"global\"}")"
+  _mcpt 20 memory_read "{\"scope\":\"global\"}"; local out="$MCPT_OUT"
   if [ "$MCPT_RC" = 124 ]; then case_fail "★memory_read(global) 超时>20s = BUG-6(读路径挂起)"; return; fi
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   case_pass "global 记忆读回 ($(printf '%s' "$out" | wc -c | tr -d ' ') chars)"
@@ -48,7 +51,7 @@ tc_MEM04() {
 
 CASE MEM05 memory auto "分层隔离:写进 oc-e2e-demo 项目记忆不污染 global"
 tc_MEM05() {
-  local out; out="$(_mcpt 20 memory_read "{\"scope\":\"global\"}")"
+  _mcpt 20 memory_read "{\"scope\":\"global\"}"; local out="$MCPT_OUT"
   [ "$MCPT_RC" = 124 ] && { case_skip "global 读超时(BUG-6),无法验隔离"; return; }
   if printf '%s' "$out" | grep -q "e2e-mem-"; then case_fail "项目记忆泄漏进 global(分层破坏)"
   else case_pass "global 干净,项目写入未上浮(分层隔离成立)"; fi
@@ -78,7 +81,7 @@ tc_NB02() {
 # ── reflux（ADR 0021 学习回流）──────────────────────────────────────────────────
 CASE RF01 reflux auto "reflux_deposit 把高价值结论写进可移植项目记忆"
 tc_RF01() {
-  local out; out="$(_mcpt 15 reflux_deposit "{\"content\":\"e2e $RUN_ID: harness 验证回流(可删)\",\"title\":\"e2e reflux probe\",\"project\":\"$PROJECT\"}")"
+  _mcpt 15 reflux_deposit "{\"content\":\"e2e $RUN_ID: harness 验证回流(可删)\",\"title\":\"e2e reflux probe\",\"project\":\"$PROJECT\"}"; local out="$MCPT_OUT"
   [ "$MCPT_RC" = 124 ] && { case_fail "reflux_deposit 超时>15s(写路径挂,同 BUG-6?)"; return; }
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   if printf '%s' "$out" | grep -qiE '"ok": *true|written|memory|deposit'; then case_pass "reflux_deposit 落项目记忆"
@@ -87,7 +90,7 @@ tc_RF01() {
 
 CASE RF02 reflux auto "reflux_replay 返回每周回放(回归:疑似连不上端点)"
 tc_RF02() {
-  local out; out="$(_mcpt 20 reflux_replay '{}')"
+  _mcpt 20 reflux_replay '{}'; local out="$MCPT_OUT"
   [ "$MCPT_RC" = 124 ] && { case_fail "reflux_replay 超时>20s"; return; }
   if printf '%s' "$out" | grep -qiE 'Connection refused|URLError|refused'; then case_fail "★reflux_replay 连接被拒(端点不可达)=BUG-7"
   elif printf '%s' "$out" | grep -qiE 'isError|error'; then case_skip "reflux_replay 返回错误:$(printf '%s' "$out" | head -c 100)"
