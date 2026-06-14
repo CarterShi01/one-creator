@@ -24,7 +24,15 @@ import urllib.error
 PROTO = "2024-11-05"
 
 
-def _post(endpoint, payload, session=None, want_stream=True):
+def _post(endpoint, payload, session=None):
+    """POST one JSON-RPC message; return (session_id, first_jsonrpc_message_or_None).
+
+    brain-mcp is a Streamable-HTTP MCP server: it answers a tools/call with an SSE stream that
+    carries the JSON-RPC result as a `data:` line — and may then KEEP THE STREAM OPEN for
+    server→client notifications (more so while a bridge is emitting card events). So we must NOT
+    `resp.read()` to EOF (that blocks until the server closes — which it may not). Instead read the
+    SSE line-by-line and return as soon as the response JSON arrives, then close the connection.
+    """
     body = json.dumps(payload).encode()
     headers = {
         "Content-Type": "application/json",
@@ -35,8 +43,25 @@ def _post(endpoint, payload, session=None, want_stream=True):
     req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
     resp = urllib.request.urlopen(req, timeout=30)
     sid = resp.headers.get("mcp-session-id")
-    raw = resp.read().decode("utf-8", "replace")
-    return sid, raw
+    ctype = (resp.headers.get("Content-Type") or "").lower()
+    try:
+        if "text/event-stream" not in ctype:
+            # Plain JSON (or empty 202 for notifications) — small, safe to read fully.
+            return sid, _parse_sse(resp.read().decode("utf-8", "replace"))
+        # SSE: return on the first JSON-RPC message, don't wait for the stream to close.
+        for bline in resp:
+            line = bline.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            chunk = line[len("data:"):].strip()
+            if chunk and chunk != "[DONE]":
+                try:
+                    return sid, json.loads(chunk)
+                except Exception:
+                    continue
+        return sid, None
+    finally:
+        resp.close()
 
 
 def _parse_sse(raw):
@@ -56,14 +81,13 @@ def _parse_sse(raw):
 
 
 def _handshake(endpoint):
-    sid, raw = _post(endpoint, {
+    sid, init = _post(endpoint, {
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": {"protocolVersion": PROTO, "capabilities": {},
                    "clientInfo": {"name": "oc-e2e", "version": "1"}},
     })
-    init = _parse_sse(raw)
     if not init or "result" not in init:
-        raise RuntimeError(f"initialize failed: {raw[:300]}")
+        raise RuntimeError(f"initialize failed: {init}")
     # notifications/initialized (best-effort; some servers don't require it)
     try:
         _post(endpoint, {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}, session=sid)
@@ -74,19 +98,17 @@ def _handshake(endpoint):
 
 def list_tools(endpoint):
     sid = _handshake(endpoint)
-    _, raw = _post(endpoint, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, session=sid)
-    msg = _parse_sse(raw)
+    _, msg = _post(endpoint, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, session=sid)
     tools = (msg or {}).get("result", {}).get("tools", [])
     return [t["name"] for t in tools]
 
 
 def call(endpoint, tool, args):
     sid = _handshake(endpoint)
-    _, raw = _post(endpoint, {
+    _, msg = _post(endpoint, {
         "jsonrpc": "2.0", "id": 3, "method": "tools/call",
         "params": {"name": tool, "arguments": args},
     }, session=sid)
-    msg = _parse_sse(raw)
     if not msg:
         raise RuntimeError(f"empty response for {tool}")
     if "error" in msg:

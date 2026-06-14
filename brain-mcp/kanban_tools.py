@@ -351,11 +351,22 @@ def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=
         payload["result"] = result
     if reason is not None:
         payload["reason"] = reason
+    # 存在性检查 + 写事件放进同一个 write_txn(BEGIN IMMEDIATE):atomic check-then-write,
+    # 不在读、写之间留 TOCTOU 窗口。
+    # 注:K.signal 本身 0s(容器内直调实测 0.02s、真 MCP 客户端 0s)。e2e 早先看到的 signal
+    # "hang" 跟这个函数无关——是 harness 的 signal 调用漏带 board,server 端 P.resolve 去等
+    # 客户端 roots/list(裸客户端不报 roots)而死等。修在 e2e 侧(调用带 board);见
+    # e2e/report/oc-cc-iteration-findings.md #7。2026-06-15。
+    _missing = object()
     with _open(board, db_path) as conn:
-        if not kb.get_task(conn, card):
-            return {"error": f"unknown card {card}"}
-        with kb.write_txn(conn):
-            kb._append_event(conn, card, "signal", payload, run_id=run_id)
+        with kb.write_txn(conn):              # 写事务内做存在检查 + 追加事件
+            if not kb.get_task(conn, card):
+                _r = _missing
+            else:
+                kb._append_event(conn, card, "signal", payload, run_id=run_id)
+                _r = None
+    if _r is _missing:
+        return {"error": f"unknown card {card}"}
     return {"ok": True, "card": card, "run_id": run_id, "sig": sig}
 
 

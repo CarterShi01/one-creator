@@ -213,14 +213,21 @@ try:
  print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid'), ''))
 except Exception: pass" 2>/dev/null)"
   if [ -z "$rid" ] || [ "$rid" = "None" ]; then _cc_cleanup "$out"; case_fail "bridge 未持卡/awaiting_hand 无 run_id(卡状态:$(mcp_orch kanban_get "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" | jval "d.get('status','?')"))"; return; fi
-  # 模拟手:signal done(带 run_id 守卫)→ bridge 下一拍(~120s 间隔)读 signal 并原生 complete
-  mcp_orch signal "{\"task_id\":\"$cid\",\"run_id\":$rid,\"sig\":\"done\",\"result\":\"e2e CC18 det\"}" >/dev/null 2>&1
-  # 轮询等 bridge tick(间隔 120s)——signal→done 有最多 ~120s 延迟,不是即时
-  local st=""; for i in 1 2 3 4 5 6 7 8 9; do
+  # 模拟手:signal done(带 run_id 守卫)→ bridge 读 signal 并原生 complete。
+  # ⚠️ 必须显式带 board:signal 是 project-scoped,不带 board/project 时 P.resolve 会去问
+  # 客户端 roots,而 mcp_call.py 不报 roots → P.resolve 死等 roots/list = "signal hang" 的真根因
+  # (真 CC 手报 roots 故不中招;见 report #7)。所有 CC18 调用都带 board,signal 也必须带。
+  mcp_orch signal "{\"task_id\":\"$cid\",\"run_id\":$rid,\"sig\":\"done\",\"result\":\"e2e CC18 det\",\"board\":\"$BOARD\"}" >/dev/null 2>&1
+  # 轮询等 bridge tick:decouple 后读 signal 每 5s(OC_BRIDGE_SIGNAL_POLL_SECONDS),signal→done ≈5s;
+  # 仍给到 165s 窗口兜底(若 deploy 未带 decouple 则回落到 ≤120s)。
+  local st=""; for i in $(seq 1 11); do
     sleep 15
     st="$(mcp_orch kanban_get "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" | jval "d.get('status','?')")"
     [ "$st" = "done" ] && break
   done
+  # 始终清理:triage 根本身也被 bridge 代持(running),pass 也必须清,否则每跑一次漏一张
+  # running 根 → 占满 max_in_progress=2 槽饿死后续(#3/#4)。先清再判(状态已读进 $st)。
+  _cc_cleanup "$out"
   if [ "$st" = "done" ]; then case_pass "源头②确定性贯通:plan_commit→bridge(run_id=$rid)→signal→卡 done(≈$((i*15))s 后 bridge tick 完成)"
-  else _cc_cleanup "$out"; case_fail "signal 后 135s 内卡未 done(status=$st)→ vanjing 收尾真断(非延迟)"; fi
+  else case_fail "signal 后 165s(>bridge 120s 间隔)卡仍未 done(status=$st)——查 gateway busy_timeout/bridge 是否在跑/槽是否被占"; fi
 }

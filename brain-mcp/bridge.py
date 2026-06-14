@@ -50,20 +50,26 @@ def _kb():
     return kb
 
 
-def tick(card, run_id, *, board=None, db_path=None):
+def tick(card, run_id, *, board=None, db_path=None, heartbeat=True):
     """ONE bridge step. Wall-clock-pure (no sleep) so it's unit-testable. Returns (action, detail):
       ('cancelled', reason) — run superseded → exit
       ('completed', result) — hand signalled done AND native completion committed
       ('blocked', reason)   — hand signalled blocked (or failed → blocked for review)
-      ('continue', None)    — still waiting (heartbeat sent this tick)
+      ('continue', None)    — still waiting
+
+    heartbeat=False skips the heartbeat/liveness WRITE (used by run()'s fast signal-poll between
+    heartbeats — see run()). Safe because complete()/block() below are run-id-guarded: acting on a
+    signal for a superseded run returns ok=False → we report 'cancelled', never sever a live run.
     """
     kb = _kb()
     # 1. Heartbeat + atomic liveness/ownership (status='running' AND current_run_id=R).
     #    False ⇒ archived/reclaimed/re-planned ⇒ my run is dead. Don't act on stale signals.
-    with K._open(board, db_path) as conn:
-        alive = kb.heartbeat_worker(conn, card, expected_run_id=run_id)
-    if not alive:
-        return ("cancelled", "run superseded (archived / reclaimed / re-planned)")
+    #    This is the rate-limited WRITE — only on heartbeat ticks (every `interval`), not every poll.
+    if heartbeat:
+        with K._open(board, db_path) as conn:
+            alive = kb.heartbeat_worker(conn, card, expected_run_id=run_id)
+        if not alive:
+            return ("cancelled", "run superseded (archived / reclaimed / re-planned)")
 
     # 2. Did the hand signal a terminal outcome for THIS run?
     sig = K.read_signal(card, run_id, board=board, db_path=db_path)
@@ -90,12 +96,19 @@ def tick(card, run_id, *, board=None, db_path=None):
     return ("continue", None)   # unknown sig kind → keep waiting
 
 
-def run(card, run_id, *, board=None, db_path=None, interval=120,
+def run(card, run_id, *, board=None, db_path=None, interval=120, signal_poll=None,
         max_wait_seconds=None, _clock=time.time, _sleep=time.sleep):
-    """Bridge main loop: tick → sleep → repeat until terminal. BLOCKS — this is the live process
-    that keeps the native run open. interval=120s sets BOTH the heartbeat cadence (far under the 1h
-    heartbeat-stale window — detect_stale_running — so jitter/suspend can't starve it) AND how fast
-    a hand's done/cancel signal is picked up. Override per process via OC_BRIDGE_INTERVAL_SECONDS.
+    """Bridge main loop: poll → sleep → repeat until terminal. BLOCKS — this is the live process
+    that keeps the native run open.
+
+    Two cadences, DECOUPLED (this is the fix for "signal done → card done took up to 120s"):
+      • interval=120s — HEARTBEAT cadence: the rate-limited liveness WRITE, far under the 1h
+        heartbeat-stale window (detect_stale_running) so jitter/suspend can't starve it. Keeping
+        it slow also keeps heartbeat-write contention with the hand's signal low.
+        Override via OC_BRIDGE_INTERVAL_SECONDS.
+      • signal_poll (default min(5, interval)) — how often we READ for the hand's done/blocked
+        signal. read_signal is a cheap READ (no write lock), so polling it often is free and makes
+        completion latency ~signal_poll instead of ~interval. Override via OC_BRIDGE_SIGNAL_POLL_SECONDS.
 
     After ``max_wait_seconds`` (default BRIDGE_MAX_WAIT_SECONDS = 7d) of waiting with no terminal
     signal, the bridge BLOCKS the card for founder review — the backstop against a REMOTE hand that
@@ -106,17 +119,24 @@ def run(card, run_id, *, board=None, db_path=None, interval=120,
     originating chat at card creation) — the bridge does NOT subscribe."""
     if max_wait_seconds is None:
         max_wait_seconds = BRIDGE_MAX_WAIT_SECONDS
+    if signal_poll is None:
+        signal_poll = min(5, interval)
     start = _clock()
+    last_hb = None   # None ⇒ heartbeat on the very first tick
     while True:
-        action, detail = tick(card, run_id, board=board, db_path=db_path)
+        now = _clock()
+        do_hb = last_hb is None or (now - last_hb) >= interval
+        action, detail = tick(card, run_id, board=board, db_path=db_path, heartbeat=do_hb)
+        if do_hb:
+            last_hb = now
         if action != "continue":
             return (action, detail)
-        if max_wait_seconds and (_clock() - start) >= max_wait_seconds:
+        if max_wait_seconds and (now - start) >= max_wait_seconds:   # reuse `now` — one _clock()/loop
             days = max(1, int(max_wait_seconds // 86400))
             ok = K.block(card, f"external hand silent ~{days}d — bridge max-wait backstop; review",
                          expected_run_id=run_id, board=board, db_path=db_path).get("ok")
             return ("blocked", "max-wait backstop") if ok else ("cancelled", "run superseded at max-wait")
-        _sleep(interval)
+        _sleep(signal_poll)
 
 
 # ── dispatcher integration (spawn_fn injection) ──────────────────────────────────────────
@@ -170,6 +190,7 @@ def main():
     if not card or not run_id:
         sys.exit("bridge: missing HERMES_KANBAN_TASK / HERMES_KANBAN_RUN_ID")
     interval = int(os.environ.get("OC_BRIDGE_INTERVAL_SECONDS", "120"))
+    signal_poll = int(os.environ.get("OC_BRIDGE_SIGNAL_POLL_SECONDS", "5"))
 
     # 🔔 有卡派到 CC 侧 → 飞书提醒创始人"去 CC 处理"(ADR 0018:零 token 通知)。
     # 此处只跑一次/卡(一卡一 bridge 进程)= 天然去重;best-effort,失败绝不拖垮代持。
@@ -181,7 +202,7 @@ def main():
     except Exception as e:  # noqa: BLE001 — 通知与代持解耦
         print(f"bridge {card} feishu-notify error (ignored): {e}")
 
-    action, detail = run(card, int(run_id), board=board, interval=interval)
+    action, detail = run(card, int(run_id), board=board, interval=interval, signal_poll=signal_poll)
     print(f"bridge {card} run {run_id} → {action}: {detail}")
 
 

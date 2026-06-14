@@ -51,6 +51,10 @@ services:
       - API_SERVER_ENABLED=true
       - API_SERVER_HOST=0.0.0.0
       - API_SERVER_KEY=${API_SERVER_KEY:-}
+      # SQLite 写锁等待上限。dispatcher 这条路也写 kanban(促 ready / decompose),要与
+      # brain-mcp 两实例同口径,否则手 signal 的 BEGIN IMMEDIATE 会等满 vendor 默认 120s
+      # (= 早先误判为"signal 死锁"的真因:bridge 120s 心跳写 × 缺这条 env 的有界放大)。
+      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     # 远程 Windows 手桥(docs/windows-vps-build-runbook.md §5/§6):传输=Tailscale。
     # 容器够不到宿主 tailnet → 经宿主 socat 中转,容器用 host.docker.internal 够到宿主。
     # Tailscale 私网即鉴权,mcp 无 token;故无需任何 secret env。
