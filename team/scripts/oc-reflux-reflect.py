@@ -61,15 +61,38 @@ def _profiles_dir():
     return os.path.join(base, "profiles")
 
 
+def _model_kwargs():
+    """读当前 profile(HERMES_HOME)自己 config.yaml 的 model 块 → AIAgent 的 model 相关 kwarg。
+
+    裸 AIAgent 构造不会自动解析 profile config(那是 CLI/gateway 的活)→ 这里替它读,让每个角色
+    用**它自己配的模型**反思(如 dev=tc-code/LKEAP 省钱、architect 可配强模型),而非一刀切。
+    OC_REFLUX_MODEL 若设则覆盖模型名(provider/base_url/api_key 仍用 profile 的)。读不到 config → 兜底。"""
+    home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
+    kw = {}
+    try:
+        import yaml
+        with open(os.path.join(home, "config.yaml"), encoding="utf-8") as f:
+            m = ((yaml.safe_load(f) or {}).get("model")) or {}
+        if m.get("default"):
+            kw["model"] = m["default"]            # 模型名/别名在 model.default
+        for k in ("provider", "base_url", "api_key"):
+            if m.get(k):
+                kw[k] = m[k]
+    except Exception:  # noqa: BLE001 — config 读不到就走兜底,别让 reflect 崩
+        pass
+    override = os.environ.get("OC_REFLUX_MODEL")
+    if override:
+        kw["model"] = override
+    kw.setdefault("model", "brain-model")          # 兜底:cli-proxy-api 别名(计量,非 OAuth)
+    return kw
+
+
 def run_worker(role, digest_file):
     """In-profile worker:HERMES_HOME 已被 orchestrator 设成该角色 profile;skill_manage 落该 profile 的 skills/。"""
     with open(digest_file, encoding="utf-8") as f:
         digest = f.read()
     AIAgent = _import_aiagent()
-    # 裸 AIAgent 构造不会从 profile config.yaml 解析 model(那是 CLI/gateway 的活)→ 必须显式传。
-    # 默认 brain-model(cli-proxy-api 别名 → 计量 Anthropic,非 OAuth,安全);env 可覆盖(如 tc-code 省钱)。
-    model = os.environ.get("OC_REFLUX_MODEL", "brain-model")
-    agent = AIAgent(model=model, quiet_mode=True, skip_memory=False, session_id=f"oc-reflux-{role}")
+    agent = AIAgent(quiet_mode=True, skip_memory=False, session_id=f"oc-reflux-{role}", **_model_kwargs())
     out = agent.chat(FRAMING.format(role=role, digest=digest))
     print(json.dumps({"role": role, "ok": True, "assistant": (out or "")[:1500]}, ensure_ascii=False))
 
