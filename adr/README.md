@@ -4,6 +4,8 @@
 > 范式与 [`../team/`](../team/) 同构:`team/` 装进 hermes-home;`adr/` 装进项目 repo。
 > 设计与全局认知:[`../docs/adr-as-code.md`](../docs/adr-as-code.md)。
 
+> ⚠️ **ADR 是按需查的决策档案,不是推理上下文(ADR-0023)。** 推理现状/下一步从 `docs/design/`(当前状态真相源)出发,**别把 ADR 堆当 live 约束喂 LLM**(过期决策会锚定、压住更好的新想法)。ADR 已**轻量化**:必填只剩 `id/title/status/date` + 一句话 `decision`/`why`;退役改廉价(`status: superseded` + `superseded_note` 一行去向);去掉总误报的 supersede 双向 CI。过期 ADR 自动加"历史·不代表现行"banner。
+
 ## 是什么
 ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演化**。本仓把它标准化成:
 - **frontmatter schema**(`schema/adr.schema.json`)= MADR 结构 + **Agent Decision Record(AgDR)provenance**(`agent/model/session/trigger/deciders`);

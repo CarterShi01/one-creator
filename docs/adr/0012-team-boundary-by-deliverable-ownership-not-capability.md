@@ -20,7 +20,7 @@ kanban: ""
 ---
 
 <!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
-> ↩️ **本 ADR 已被 [0016](0016-radical-realignment-to-native-hermes.md) 取代** —— 历史记录,**勿作 live 原则**;现行真相见 0016(幸存的原则由取代它的 ADR 重新陈述)。
+> ⚠️ **历史决策,已被取代([0016](0016-radical-realignment-to-native-hermes.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
 <!-- ADR-STATUS-BANNER:END -->
 
 # 0012. team 边界按『交付物所有权』切,不按能力

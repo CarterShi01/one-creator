@@ -26,3 +26,4 @@
 | [0020](0020-interaction-plane-on-hand-control-plane-on-brain.md) | 交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面 | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0022](0022-design-doc-as-living-single-source-of-truth.md) | 设计文档作为当前状态单一真相源 + ADR↔章节双向 provenance(docs/design/) | ✅ accepted | 2026-06-15 | founder, architect |  |
+| [0023](0023-adr-lightweight-archive-not-context.md) | ADR 轻量化 + 去锚定:ADR 降为按需查的决策档案,现状归设计文档 | ✅ accepted | 2026-06-15 |  |  |

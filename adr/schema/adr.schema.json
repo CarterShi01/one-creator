@@ -5,7 +5,7 @@
   "description": "决策记录 YAML frontmatter 标准:MADR 结构 + Agent Decision Record(AgDR)provenance。决策正文(Context/Options/Outcome/Consequences)在 frontmatter 之下的 Markdown。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "status", "date", "deciders"],
+  "required": ["id", "title", "status", "date"],
   "properties": {
     "id": {
       "description": "ADR 编号,零填充字符串,与文件名前缀一致(0007)",
@@ -46,12 +46,15 @@
     "depends_on": { "description": "图的边:本决策依赖的 ADR", "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
     "related_to": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
     "design_refs": { "description": "本决策改动的设计文档章节(docs/design/<stem>.md 的 stem);accepted 时 CI 校验章节存在且其 adrs 回指本 ADR(ADR-0022)", "type": "array", "items": { "type": "string" } },
+    "decision": { "description": "一句话决定(ADR-0023 轻量核心:做了什么)", "type": "string" },
+    "why": { "description": "为什么(一段;轻量核心)", "type": "string" },
+    "superseded_note": { "description": "退役时的一行去向(可不写整篇 superseding ADR;如『被现状取代,见 design/system-model §2.6』)", "type": "string" },
     "kanban": { "description": "本次 event 的看板卡 id(现场各角色意见在卡评论)", "type": "string" }
   },
   "allOf": [
     {
       "if": { "properties": { "status": { "const": "superseded" } } },
-      "then": { "required": ["superseded_by"] }
+      "then": { "anyOf": [ { "required": ["superseded_by"] }, { "required": ["superseded_note"] } ] }
     }
   ]
 }

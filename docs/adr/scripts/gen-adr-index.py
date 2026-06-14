@@ -32,13 +32,16 @@ def _z(x):
 def _banner_text(fm, base_by_id):
     """Banner markdown for a dead ADR, or None if the ADR is live."""
     st = fm.get("status", "")
+    note = (fm.get("superseded_note") or "").strip()
     if st == "superseded":
         sb = _z(fm.get("superseded_by") or "")
-        link = f"[{sb}]({base_by_id[sb]})" if base_by_id.get(sb) else sb
-        body = (f"> ↩️ **本 ADR 已被 {link} 取代** —— 历史记录,**勿作 live 原则**;"
-                f"现行真相见 {sb}(幸存的原则由取代它的 ADR 重新陈述)。")
+        link = (f"[{sb}]({base_by_id[sb]})" if base_by_id.get(sb) else sb) or note or "现行设计"
+        body = (f"> ⚠️ **历史决策,已被取代({link})——不代表现行设计。** "
+                f"**现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;"
+                f"当时对、今天未必)。")
     elif st == "deprecated":
-        body = "> ⚠️ **本 ADR 已废弃(deprecated)** —— 历史记录,**勿作 live 原则**。"
+        body = ("> ⚠️ **历史决策,已废弃——不代表现行设计。** "
+                "**现状真相在 `docs/design/`,别把本文当 live 约束。**")
     else:
         return None
     return f"{BANNER_START}\n{body}\n{BANNER_END}\n"

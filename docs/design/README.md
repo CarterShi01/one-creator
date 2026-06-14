@@ -1,7 +1,7 @@
 ---
 doc: design-index
 title: "OC 设计文档体系 — 当前状态单一真相源 + ADR↔章节 provenance 机制"
-adrs: ["0022"]
+adrs: ["0022", "0023"]
 last_reconciled: "2026-06-15"
 ---
 
@@ -40,13 +40,27 @@ last_reconciled: "2026-06-15"
 
 **纪律(写进 ADR-0022)**:一篇 ADR 进 `accepted` 的那个 PR,**必须同时更新它 `design_refs` 的章节**;`design_refs` 对存量 ADR 可选(不强制回填 21 篇),对新 accepted ADR 是约定。
 
-## 不要混(Diátaxis)
+## 不要混:决策 / 当前状态 / 学习 / 记忆(四工件定位)
 
-- **设计文档**(本目录)= "系统怎么设计的"(Explanation + Reference)。
-- **handbook**(`docs/handbook*`,未建)= "怎么用 / 怎么操作"(How-to / Tutorial)。
-- **ADR**(`docs/adr/`)= "为什么这么决定"(Decision log)。
+OC 里几个东西都碰"项目知识",看似重叠,定位其实正交。判据靠**两条轴:受众(人 vs 大脑)+ 内容性质(审慎决策 vs 涌现学习)**。
 
-三者各管一摊;设计文档**不装**操作手册、**不装**决策辩论。
+| 工件 | 受众 | 内容 | 生命周期 | 住哪 |
+|---|---|---|---|---|
+| **ADR**(`docs/adr/`) | **人** | **审慎的架构决策**(有选项+取舍+论证) | 不可变、append-only(supersede) | 项目 repo(随代码) |
+| **设计文档**(本目录) | **人** | **当前状态**(系统现在怎么设计的) | 可变、永远最新(HEAD) | 项目 repo |
+| **项目记忆**(`hermes-home/.../projects/<slug>/memory.md`,reflux 落点) | **大脑(LLM)** | 该回忆的**事实/学习**(给脑推理用) | 累积 | hermes-home(脑) |
+| **全局记忆**(MEMORY.md/USER.md) | **大脑** | 跨项目高层事实 + 用户画像 + **指针** | 精选、有界 | hermes-home(脑) |
+
+> **reflux** 不是存储,是把"手执行学到的东西"回流进上面两层记忆 + skill 的**管道**(嘴搬到手后续大脑学习闭环命脉)。
+
+**判据**:有"选项+取舍+论证"→ **ADR**;只是个该记住的事实/教训 → **记忆**(经 reflux)。**联邦原则**(CLAUDE.md):project 级关键决策 → repo(随代码,不进大脑);大脑记忆只放高层事实 + **指针,引用而不吞并**——大脑记忆 POINT 到 ADR,不复制它。
+**重叠红线**:reflux 别去收"审慎决策"(那是 ADR 的活);ADR 别去装"当前状态参考"(那是设计文档的活,否则 ADR 会过期说谎)。
+
+### ⚠️ 去锚定:ADR 是档案,不是推理上下文(ADR-0023)
+
+**推理 OC 的现状/下一步,从 `docs/design/`(本目录,当前状态)出发,不从 ADR 堆出发。** ADR 是**按需查的决策档案**——只在你明确问"当年为什么这么定"时才翻。把 22 篇 ADR 当 live 约束喂给 LLM = **锚定**:过期决策会拽着你/LLM 捍卫旧架构、压住更好的新想法(ADR 当时对、今天未必)。所以:① ADR 不进默认上下文;② 过期 ADR 自动加大字"历史·不代表现行"banner;③ 退役一篇 ADR 是廉价的(`status: superseded` + 一行 `superseded_note`,不必写整篇 superseding ADR)。ADR 机制本身已**轻量化**(ADR-0023:必填只剩 id/title/status/date + 一句话 decision/why,去掉总误报的 supersede 双向 CI)。
+
+**另:handbook**(`docs/handbook*`,未建)= "怎么用 / 怎么操作"(How-to);设计文档**不装**操作手册、**不装**决策辩论。
 
 ## 命根子:别让真相源变质
 

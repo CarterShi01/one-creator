@@ -102,7 +102,9 @@ def main():
     for fid, fs in ids.items():
         if len(fs) > 1:
             errors.append(f"重复编号 {fid}: {fs}")
-    # ── supersede 链:存在性 + 双向完整性 + 反向状态不变式(★防 ADR 过期带偏)──
+    # ── supersede:轻量(ADR-0023)。只查"指向存在 + 状态自洽",**不再要求双向回指**
+    # (半链总误报已去掉=你说的'总出错'的根)。退役改廉价:status: superseded +
+    # superseded_by(指向 ADR)或 superseded_note(一行去向,见 schema anyOf)。
     def _as_list(v):
         if v in (None, "", "null"): return []
         return [v] if isinstance(v, str) else list(v)
@@ -117,25 +119,15 @@ def main():
     for fid, (f, fm) in metas.items():
         sb_raw = fm.get("superseded_by")
         sb = _z(sb_raw) if sb_raw not in (None, "", "null") else None
-        sup = [_z(x) for x in _as_list(fm.get("supersedes"))]
-        # 反向不变式:链设了 ⟹ status 必须 superseded/deprecated(否则文件自相矛盾、会被当 live)
+        # 设了 superseded_by 却没翻状态 = 会被当 live(便宜且防带偏,留)
         if sb and fm.get("status") not in ("superseded", "deprecated"):
-            errors.append(f"{f}: superseded_by={sb_raw} 但 status='{fm.get('status')}' "
-                          f"——链设了却没翻状态(自相矛盾,会被当 live),应改 status: superseded")
-        # superseded_by 存在性 + 反向回指(我被 B 取代 ⟹ B.supersedes 必须含我)
-        if sb:
-            if sb not in metas:
-                errors.append(f"{f}: superseded_by 指向不存在的 ADR {sb_raw}")
-            elif fid not in [_z(y) for y in _as_list(metas[sb][1].get("supersedes"))]:
-                errors.append(f"{f}: 声明被 {sb} 取代,但 {sb} 的 supersedes 未含 {fid}(半链)")
-        # supersedes 存在性 + 正向回指(我取代 X ⟹ X.superseded_by 必须回指我)
-        for x in sup:
+            errors.append(f"{f}: superseded_by={sb_raw} 但 status='{fm.get('status')}'(应改 status: superseded)")
+        # 指向必须存在(便宜),但不再要求对方回指
+        if sb and sb not in metas:
+            errors.append(f"{f}: superseded_by 指向不存在的 ADR {sb_raw}")
+        for x in [_z(y) for y in _as_list(fm.get("supersedes"))]:
             if x not in metas:
-                errors.append(f"{f}: supersedes 指向不存在的 ADR {x}"); continue
-            xsb = metas[x][1].get("superseded_by")
-            if not xsb or _z(xsb) != fid:
-                errors.append(f"{f}: 取代了 {x},但 {x} 的 superseded_by 未回指 {fid} "
-                              f"——单向链=半作废,{x} 仍会被当 live")
+                errors.append(f"{f}: supersedes 指向不存在的 ADR {x}")
 
     # ── design_refs ↔ 设计文档 provenance 双向校验(ADR 指导设计文档更新,ADR-0022)──
     # 设计文档 = 当前状态唯一真相源(docs/design/);ADR.design_refs ⟷ 章节 frontmatter.adrs。
