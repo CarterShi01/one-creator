@@ -15,7 +15,7 @@
 - **唯一重大失真**:2.b 的"执行经验蒸馏回写 profile context + 自进化 skill"是**愿景,非现状**(memory 回流半实现;skill 自进化是已知 GAP,ADR 0021:122 明确"当前判定:不会")。→ 此项另有 session 在处理,本文不展开。
 - **2.a 在 OC 当前几乎休眠**:roster 里除 3 个 orchestrator(hand:none)外叶子角色全 hand:claude-code + `claude -p` 被 lock,故绝大多数卡走 2.b 桥。
 - **B 控制面(think/plan/persona + 意图通道)真实存在且在跑**,但内部有腐烂,且压着一个**未合的 ADR 冲突(0016 ↔ 0020)**。
-- **B 控制面去留**:persona + plan_request/plan_commit 通道 + stage_plan = **脊柱,保留**;`route_task`(死代码)已删;**全部 HITL 治理拦截已移除(§9.2,2026-06-15:1.0 未跑通前过早)**;`think_tools.decompose_goal` = **借命件**(原生无 dry-run decompose,等原生补上再退)。
+- **B 控制面去留**(2026-06-15 终态):persona + `plan_commit` + stage_plan = **脊柱,保留**;`route_task`(死代码)、**全部 HITL 治理拦截(§9.2)**、**`think_tools` + `plan_request`(§2.6,自造拆解器→改借 CC 的 Opus)** 均已删。系统只剩原生一个拆解器。
 
 ---
 
@@ -87,7 +87,49 @@
 - **下游完全等价**:落进板的卡结构 + dispatch→bridge→执行→完成,①②③④ 全一样。
 - **上游不等价**(①↔②):谁拆(Hermes / 脑①草拆返草案)、审批在哪(板上事后 / CC 写前)、几个窗口(webui→CC 两座 / CC 一座)、**能否落板前否决**(①不能,卡已落;②能,预览阶段板上无卡)。
 - **ADR 0020 的净增量** = 源头②给你一个"**碰板之前先在自己座舱审一道**"的闸,并把发起+执行收进一个 CC 座。**目标"CC 能当源头"✅;"源头只能从 CC"❌ 没强制(也不必——①对快速丢粗想法仍更顺手)。**
-- **待补**:源头②的完整 happy-path(commit→bridge→执行→完成贯通)只测了护栏(e2e CC02/CC03/KB04 = plan_request 不写板 / thin 不能 commit / 活 dispatcher 下正确拒绝),**没有一条贯通 e2e**;ADR 0020 在线验收那条记忆里仍标"待 host 容器验"。
+- **待补**:源头②的完整 happy-path(commit→bridge→执行→完成贯通)没有一条贯通 e2e;ADR 0020 在线验收那条记忆里仍标"待 host 容器验"。
+
+---
+
+## 2.6 重大区分:源头② = 借用 CC 的大脑拆卡,Hermes kanban 只借一个壳(2026-06-15 定)
+
+> **决定**:删掉自造的便宜①拆解器(`think_tools.decompose_goal` + `plan_request`),源头②的"拆卡"**直接交给 CC 里的 Opus**——你在座舱里和 Opus 把活想清楚,`plan_commit` 把定稿落卡。**系统里只剩一个代码层面的自动拆解器 = 原生 `kanban_decompose`(①用、②懒得自己拆丢 triage 卡时也用它)。** 不是让两个拆解器趋同,而是让自造那个消失。
+
+### 心智模型:Hermes kanban 被"借壳"
+
+| | 谁拆(规划脑) | 大脑(Hermes/brain-mcp)的角色 |
+|---|---|---|
+| **① OC chat** | **Hermes**(orchestrator profile 跑 LLM 拆)或原生 aux decomposer | 规划者 + 写者 |
+| **② CC** | **Opus(你的 CC,就着你的 repo 上下文)** | **只是单写者**——`plan_commit→stage_plan→decompose_triage_task`,照你定稿往板上写,不动脑 |
+
+→ 对②而言,**Hermes 提供的是 kanban 这套数据结构 + 生命周期(claim/run-id/dispatch/bridge/取消),不提供"拆活的脑子"**。拆活的脑子是 Opus。**等于把规划智能挪到 CC,Hermes kanban 退化成一根"管道 + 状态机"的壳。**
+
+### 两条底层调用链(并排)
+
+```
+①  你→Hermes(大脑LLM拆)→ kanban_create / 原生 kanban_decompose
+                                   └→ decompose_triage_task → 板 → dispatcher → bridge → 执行
+②  你+Opus 在 CC 对话里拆 → plan_commit(subtasks) → stage_plan(大脑只单写)
+                                   └→ decompose_triage_task → 板 → dispatcher → bridge → 执行
+```
+最后一段 `decompose_triage_task→板→dispatcher→bridge→执行` 完全相同;只差最上面"谁拆 + 怎么进系统"。
+
+### 两个维度必须对齐(已确认 + 已补齐)
+
+OC 和 CC 两端拆出来的卡,必须落到**同一套 profile** 和**同一个 project**,否则两源头貌合神离:
+
+1. **Team 阵容(profile/角色)对齐**:
+   - 真相源 = `team/roster.yaml` → `gen-profiles` 生成 → 已装 Hermes profiles(`hermes-home/profiles/`)。①的原生 decompose 看 `list_profiles()`;②的 Opus 经 `roster_query`/`consult`(读 roster.yaml)知道有谁。**构造同源。**
+   - ✅ **已补齐落点校验**:`stage_plan` 现在**复用①完全相同的 valid-set + 改写逻辑**(`kanban_decompose._build_roster` / `_normalize_assignee_choice` / `_resolve_default_assignee`)——Opus 拼错或写了"装没装"的角色 → 自动改写成 `default_assignee`,**和①一模一样,不再搁死**(否则非真 profile 的卡会被 dispatcher 判 `nonspawnable` 永不 bridge)。
+   - ⚠️ **漂移防线**:改 `roster.yaml` 后必须重跑 `install-team`,否则已装 profiles 落后于 roster.yaml,两端 valid-set 脱节。
+2. **Project(board)对齐**:②的 `plan_commit` 走 `P.resolve(ctx, project, board)`(`project.py`:CC roots/cwd → slug → board),落到解析出的板。与①对齐靠既有两侧机制(CC 的 `project.py` 与 Hermes resolver 须对同目录算同 slug,杠杆 = 项目根 `.oc-project` marker = board slug;见 `project-identity-two-sided-alignment`)。
+
+### 实现状态
+
+- ✅ **profile 落点校验对齐**(`stage_plan` 已补 + selftest 验证:非法 assignee→default)。
+- ✅ **project 落点**:`plan_commit` 既有 `P.resolve`,机制在。
+- ✅ **删 `think_tools` + `plan_request`**(2026-06-15 完成):整删 `think_tools.py` + `selftest_think.py` + server 的 `plan_request` 工具 + persona HAND_SURFACE 去 plan_request + selftest/e2e(CC02/CC08 退役、CC10 改)+ oc-cc.sh + 文档全同步;全 15 selftest 绿。删后②的"拆"= Opus 对话,要自动拆=丢 triage 卡走原生 `kanban_decompose`。
+- ✅ **0016↔0020 合账**:自造推理层(think_tools)已整体退役 → 系统只剩原生一个拆解器,0016"删自造推理"与 0020"②从 CC 发起"不再对撞(②靠 Opus 拆 + plan_commit 单写,非自造代码拆解器)。
 
 ---
 
@@ -152,19 +194,18 @@
 | **`persona.py` + 两实例** | ✅ **留(脊柱)** | 0011 失明执行机制,未被 supersede,纯 surface 闸非自造推理,与 0016 零冲突。下掉=打工手能写 board 结构,破单写者 |
 | **`plan_request → plan_commit` 通道** | ✅ **留形状** | "交互面落手/控制面落脑"的那道缝(手发起、脑单写者落卡)。架构本身,未被 supersede |
 | **`plan_tools.stage_plan`** | ✅ **留** | 单写者落卡 + dispatcher 硬门,套原生 decompose 外,与 0016 兼容 |
-| **`think_tools.decompose_goal`** | 🟡 **借命留** | 原生 `decompose_task` **无 dry-run**(必须 triage 状态、永远落卡;`vendor .../kanban_decompose.py:271`),而 plan_request 要"只拆不落卡预览"。缺口原生至今没填,故还有理由 |
+| **`think_tools` + `plan_request`** | 🗑️ **已删(2026-06-15,§2.6)** | 借壳设计:②的拆解改交给 CC 的 Opus(座舱里有最强脑,不需要更笨的便宜①预览器);自造拆解器整删,系统只剩原生一个。合了 0016↔0020 账 |
 | **`think_tools.route_task`** | ✅ **已删(2026-06-15)** | 生产零调用者;连同 `_ROUTE_SYS` + selftest 用例一并删,`think_route_task` 悬空引用已修。见 §9 |
 | **`plan_tools` 的 governance_check 覆盖** | 🗑️ **已整体移除(2026-06-15 晚)** | 创始人决断:1.0 未跑通前过早,**直接删**(不加开关)。连同 dispatcher 硬门 / HARD_GATES / hitl_gate / SOUL 7 门注入一并删。真闸=执行时人在 CC + CC permission。见 §9.2 |
 
 ---
 
-## 6. 真正的待决项:0016 ↔ 0020 未合账
+## 6. 0016 ↔ 0020 未合账 → ✅ 已合(2026-06-15)
 
-> **0020 和 0016 都是 `accepted`,谁都没 supersede 谁,而它们对撞。**
+> ~~0020 和 0016 都是 `accepted`,谁都没 supersede 谁,而它们对撞。~~ **已解决。**
 
-- **0020(早,master 0016 之前)** 建了自造推理/规划层(think/plan/意图通道)。
-- **0016(晚)** 纲领:删掉所有重造原生的,路由=原生 decompose、自造推理一律删,OC 只留 external_bridge + 薄治理 + roster 生成器。
-- **0020 自己"待办/反对意见"已写明**要与 0016 对账:"理想做法是原生出现 dry-run decompose 就替掉 `think_tools.decompose_goal`"。**此对账从未做**,代码里两套并存——这就是"有用 vs 该下"模糊感的根源。
+- **冲突**:0020(早)建了自造推理/规划层(think/plan/意图通道);0016(晚)纲领"自造推理一律删、用原生"。两套并存=未合账。
+- **解法(走 §2.6 借壳设计)**:**删掉自造的 `think_tools` + `plan_request`**——不是"等原生出 dry-run 再替",而是认清**②在 CC 座舱里有 Opus,根本不需要一个代码拆解器**。系统只剩原生 `kanban_decompose` 一个拆解器,②靠 Opus 拆 + `plan_commit` 单写者落卡。**0016 的"删自造推理"与 0020 的"②从 CC 发起"由此不再对撞,反而统一。**
 
 ---
 
@@ -216,7 +257,7 @@
 ---
 
 ## 8. 元信息
-- 日期:2026-06-14(§1–8)、2026-06-15 追加 §2.5(卡 4 源头 vs 通用执行后端解耦)+ §9 债务清理 + §9.2 移除全部 HITL 治理拦截(创始人决断:1.0 未跑通前过早)+ 同步 master 后复核
+- 日期:2026-06-14(§1–8)、2026-06-15 追加 §2.5(卡 4 源头解耦)+ §2.6(源头②借用 CC 大脑拆卡 / Hermes kanban 借壳 + profile/project 两维对齐)+ §9 债务清理 + §9.2 移除全部 HITL 治理拦截 + 同步 master
 - 方法:4 路并行源码精读(external-hand 执行 / 学习回流 / Team 模块 / 全量改动面)+ vendor 原生交叉核对
 - 关联 ADR:0002(三引擎 + plan/think 拆)、0009/0010(Hermes-centric + run-id)、0011(手失明 + persona)、0016(激进对齐原生)、0018(飞书通知/手机操控)、0019(工作流定义层)、0020(交互/控制面拆 + 意图通道)、0021(学习回流)
 - 关键代码锚点:`brain-mcp/`(`bridge.py`、`think_tools.py:156/196`、`plan_tools.py:98/236`、`persona.py:21/35`、`server.py:250-297`、`reflux.py`、`memory_tools.py`)、`team/`(`roster.yaml`、`scripts/gen-profiles.py`、`scripts/gen-handoff-roles.py`、`bridge/cc/hooks/`)、`vendor .../hermes_cli/`(`kanban_decompose.py:227/271`、`kanban_db.py`、`agent/prompt_builder.py:238/1270`)
