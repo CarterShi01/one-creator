@@ -66,7 +66,10 @@ def run_worker(role, digest_file):
     with open(digest_file, encoding="utf-8") as f:
         digest = f.read()
     AIAgent = _import_aiagent()
-    agent = AIAgent(quiet_mode=True, skip_memory=False, session_id=f"oc-reflux-{role}")
+    # 裸 AIAgent 构造不会从 profile config.yaml 解析 model(那是 CLI/gateway 的活)→ 必须显式传。
+    # 默认 brain-model(cli-proxy-api 别名 → 计量 Anthropic,非 OAuth,安全);env 可覆盖(如 tc-code 省钱)。
+    model = os.environ.get("OC_REFLUX_MODEL", "brain-model")
+    agent = AIAgent(model=model, quiet_mode=True, skip_memory=False, session_id=f"oc-reflux-{role}")
     out = agent.chat(FRAMING.format(role=role, digest=digest))
     print(json.dumps({"role": role, "ok": True, "assistant": (out or "")[:1500]}, ensure_ascii=False))
 
@@ -92,12 +95,23 @@ def run_orchestrator(dry_run):
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tf:
             tf.write(digest)
             df = tf.name
+        os.chmod(df, 0o644)  # worker 可能降权到 hermes-home owner → 让它读得到 digest
         env = {**os.environ, "HERMES_HOME": target_home, "HERMES_PROFILE": role}
+        # ★UID:agent 容器跑 root,但 hermes-home 属主是 host 对齐用户(如 1003)。worker 写 skill/memory
+        # 必须以该 UID 落盘,否则 root 属主文件 = 全栈 1003 读不了 + git-backup 不一致 = 破坏可移植。
+        # root 才能 setuid;非 root(如离线测试)就按当前用户跑。
+        popen_kw = {}
+        try:
+            owner = os.stat(target_home if os.path.isdir(target_home) else base_home)
+            if os.geteuid() == 0 and owner.st_uid != 0:
+                popen_kw = {"user": owner.st_uid, "group": owner.st_gid}
+        except (OSError, AttributeError):
+            pass
         try:
             r = subprocess.run([sys.executable, os.path.abspath(__file__),
                                 "--role", role, "--digest-file", df],
-                               env=env, timeout=900)
-            ran.append({"role": role, "rc": r.returncode})
+                               env=env, timeout=900, **popen_kw)
+            ran.append({"role": role, "rc": r.returncode, "as_uid": popen_kw.get("user", "self")})
         except subprocess.TimeoutExpired:
             ran.append({"role": role, "rc": "timeout"})
         finally:
