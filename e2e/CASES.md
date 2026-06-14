@@ -52,14 +52,14 @@
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
 | **CC01** | auto | **成本门**：非 live 模式下 cc-mock **拒绝运行**（exit 3、零花费）| 钱包安全的核心不变式 |
-| **CC02** | brain1 | `plan_request` 在脑①草拆 DAG，且**不写看板** | 意图通道"先草拆后落卡"是否干净 |
+| ~~CC02~~ | — | 退役 2026-06-15：`plan_request` 已删（②拆解交给 CC Opus，§2.6） | — |
 | **CC03** | auto | thin 面（:8930）**不能** `plan_commit`（persona 门，ADR-0011/0020）| 权限分层是否生效 |
 | **CC04** | auto | `report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
 | **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
 | **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + /work 命令）| 上手文档是否到位 |
 | **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（awaiting_hand→干活→signal done）| 人机 mock 是否真能替代手工 CC |
-| **CC08** | live | 7 硬门：一张"上线生产"卡 → mock `signal blocked` 绝不执行 | 硬门在自动化下是否守得住 |
-| **CC10** | brain1 | `consult` 回答"谁来做 + 撞不撞门"（只读决策情报）| 不开 webui 也能问脑 |
+| ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
+| **CC10** | brain1 | `consult` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
 
 ## 4. Team 管理 — 10 条
 

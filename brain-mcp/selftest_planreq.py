@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Offline selftest for the ADR 0020 intent channel — plan_request(草案,写 NOTHING)/
-plan_commit(审过定稿→原生结构落卡)+ consult(只读决策信息)。
+"""Offline selftest for the ADR 0020 intent channel(借用 CC 大脑拆卡版,2026-06-15)—
+consult(只读决策信息)+ plan_commit(你+Opus 拆好定稿→原生结构落卡)。
 
 两段:
-  A. 纯离线(无 hermes_cli):consult 的 roster 相关度/缺口 + plan_request 预览引擎
-     (think_tools.decompose_goal,注入 fake ① 调用)—— 验"草案写 NOTHING"的那一半。
-  B. 落卡(需 hermes_cli=容器内或 vendor 已 checkout):plan_commit=stage_plan 真落卡。
-     无 hermes_cli 时 SKIP(不判失败)。
+  A. 纯离线(无 hermes_cli):consult 的 roster 相关度 / 缺口 / 只读。
+  B. 落卡(需 hermes_cli=容器内或 vendor 已 checkout):plan_commit=stage_plan 真落卡
+     + assignee 校验对齐①(非法→default)。无 hermes_cli 时 SKIP(不判失败)。
 
-NOTE(2026-06-15):HITL 治理门(gate_risk / hitl_gate / dispatcher 硬门 / sticky-block)
-已整体移除(1.0 未跑通前过早)→ 本测试不再验这些,只验落卡本身。
+NOTE(2026-06-15):① HITL 治理门已整体移除;② plan_request/think_tools(便宜①草拆预览)
+已删——②的拆解直接交给 CC 的 Opus,见 docs/oc-system-model §2.6。本测试只验 consult + 落卡。
 Run:  python3 brain-mcp/selftest_planreq.py
 """
 import os
@@ -21,7 +20,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import team_tools as TEAM  # noqa: E402
-import think_tools as T  # noqa: E402
 
 results = []
 
@@ -29,19 +27,6 @@ results = []
 def check(name, cond, detail=""):
     results.append(bool(cond))
     print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
-
-
-# ── fake ① decompose(同 selftest_think:带 ```json 围栏 + 散文,验容错)──
-def fake_decompose(_messages):
-    return (
-        "计划:\n```json\n"
-        '{"subtasks":['
-        '{"title":"出落地页中文版","rationale":"先有页面","role":"dev",'
-        '"depends_on":[],"acceptance":"页面可访问"},'
-        '{"title":"部署上线落地页","rationale":"交付","role":"devops",'
-        '"depends_on":[1],"acceptance":"灰度通过"}'
-        "]}\n```\n"
-    )
 
 
 def section_a_offline():
@@ -61,16 +46,6 @@ def section_a_offline():
           not rg.get("recommended_roles") and bool(rg.get("gap")), str(rg.get("gap"))[:40])
     check("consult 只读:返回里没有任何'已落卡'字段(无 created/id)",
           "created" not in r and "card_id" not in r)
-
-    # --- plan_request 预览引擎:decompose_goal 写 NOTHING,只返回草案 ---
-    roles = TEAM.roster_role_names()
-    d = T.decompose_goal("给 monge-ai 出落地页并上线", roles=roles or None, chat=fake_decompose)
-    check("plan_request 预览:拆出 2 个子任务", d.get("count") == 2, str(d.get("count")))
-    sub = d.get("subtasks", [])
-    check("plan_request 预览:依赖正确(第2依赖1)", sub and sub[1]["depends_on"] == [1])
-    check("plan_request 预览:roster 角色可传入(无 error)", "error" not in d)
-    check("plan_request 预览:返回里无 board 写入痕迹(纯草案)",
-          "triage_id" not in d and "created" not in d)
 
 
 def section_b_staging():
@@ -102,6 +77,13 @@ def section_b_staging():
     titles = [c.get("title", "") for c in staged]
     check("plan_commit:'部署上线'卡正常落卡(不再被门控)", any("上线" in t for t in titles), str(titles))
 
+    # profile 落点对齐①:非法 assignee(瞎编的角色)被改写成真 profile(default),不搁死
+    bad = [{"title": "瞎编角色卡", "assignee": "totally-not-a-real-role-xyz"}]
+    res2 = PLAN.stage_plan(bad, goal="非法 assignee 探针", db_path=db, cfg=cfg)
+    a2 = (res2.get("staged") or [{}])[0].get("assignee")
+    check("plan_commit:非法 assignee 被改写成真 profile(对齐①,不搁死)",
+          a2 and a2 != "totally-not-a-real-role-xyz", f"assignee={a2}")
+
     shutil.rmtree(d, ignore_errors=True)
 
 
@@ -112,8 +94,8 @@ def main():
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp 意图通道(ADR 0020):plan_request 草案/consult 只读"
-          " + plan_commit 落卡 功能正确(HITL 治理门已移除)。")
+    print("✅ brain-mcp 意图通道(ADR 0020,借 CC 大脑版):consult 只读 + plan_commit 落卡"
+          "(assignee 校验对齐①)功能正确(HITL 门 + plan_request/think_tools 已删)。")
 
 
 if __name__ == "__main__":

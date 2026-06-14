@@ -47,8 +47,9 @@ def main():
     # hand keeps the work/report/recall essentials + ADR 0020 请求/咨询面 + ADR 0021 学习回流
     must_keep = {"my_work", "kanban_claim", "kanban_get", "kanban_comment",
                  "kanban_complete", "kanban_block", "kanban_check", "report",
-                 "plan_request", "consult", "reflux_deposit"}  # 0016 退役 governance_check;0020 请求/咨询;0021 回流
-    check("HAND_SURFACE 含 work/report/recall + 请求/咨询面", must_keep <= set(P.HAND_SURFACE))
+                 "consult", "reflux_deposit"}  # 0020 plan_request 已删(②拆解交给 CC Opus);0021 回流
+    check("HAND_SURFACE 含 work/report/recall + 咨询面", must_keep <= set(P.HAND_SURFACE))
+    check("HAND_SURFACE 不再含 plan_request(已删)", "plan_request" not in set(P.HAND_SURFACE))
     check("两集合不相交", not (set(P.ORCHESTRATOR_ONLY) & set(P.HAND_SURFACE)))
 
     # server.py actually guards each orchestrator-only tool (one guard per tool)

@@ -2,9 +2,9 @@
 # oc-cc.sh — ADR 0020 日常入口:进项目目录开 CC,把它接到大脑(brain-mcp)。
 # 交互以手为核心:你平时在 CC(主座舱)里干活/审批,大脑 webui 只看 DAG + 审升级门。
 #
-#   oc-cc.sh founder        注册 founder 座舱面(orchestrator,:8932)—— 能 plan_request/plan_commit/
-#                           consult + 整板视野 + cancel。**你本人的 CC 用这个。**
-#   oc-cc.sh worker         注册打工手 thin 面(:8930)—— 只 plan_request/consult + 接单卡干活,
+#   oc-cc.sh founder        注册 founder 座舱面(orchestrator,:8932)—— 能 plan_commit/consult +
+#                           整板视野 + cancel。**你本人的 CC 用这个**(你+Opus 拆好计划→plan_commit 落卡)。
+#   oc-cc.sh worker         注册打工手 thin 面(:8930)—— 只 consult + 接单卡干活,
 #                           不能 commit、看不到整板(ADR 0011 失明)。给接单的 CC/Codex/远程手。
 #   oc-cc.sh status         打印当前 CC 已注册的 brain-mcp 端点。
 #
@@ -25,7 +25,7 @@ case "$ROLE" in
   founder)
     PORT=8932; PERSONA="orchestrator(座舱:可 plan_commit/整板/cancel)";;
   worker)
-    PORT=8930; PERSONA="thin(打工:plan_request/consult + 接单干活,不能 commit)";;
+    PORT=8930; PERSONA="thin(打工:consult + 接单干活,不能 commit)";;
   status)
     echo "== CC 已注册的 brain-mcp 端点 =="
     claude mcp list 2>/dev/null | grep -i brain-mcp || echo "(未注册 brain-mcp —— 跑 oc-cc.sh founder|worker)"

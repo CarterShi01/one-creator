@@ -11,7 +11,7 @@
 # auto-detects vendor:
 #   - vendor present  → run ALL selftests (full coverage; what the container / dev box does).
 #   - vendor absent   → run the VENDOR-FREE subset (pure-Python modules: reflux / persona /
-#                       think / planreq / memory / notebook / projector / projects / team).
+#                       planreq / persona / reflux / memory / notebook / projector / projects / team).
 #                       This is the set that covers the control-plane + learning modules where
 #                       drift actually happened, and runs anywhere with zero setup.
 #
@@ -32,8 +32,7 @@ if [ -d "$VENDOR/hermes_cli" ]; then
 else
   MODE="vendor-free subset (no hermes_cli — bare CI / no container)"
   VENDOR_FREE=(selftest_memory selftest_notebook selftest_persona selftest_planreq
-               selftest_projector selftest_projects selftest_reflux selftest_team
-               selftest_think)
+               selftest_projector selftest_projects selftest_reflux selftest_team)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$HERE/$t.py"); done
 fi

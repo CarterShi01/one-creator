@@ -10,15 +10,8 @@ tc_CC01() {
   else case_fail "cost gate FAILED to refuse (rc=$rc): $(printf '%s' "$out" | head -c 160)"; fi
 }
 
-CASE CC02 cc-collab brain1 "plan_request drafts a DAG on brain-① and writes NOTHING to the board"
-tc_CC02() {
-  local before; before="$(board_card_count "$BOARD")"
-  local out; out="$(mcp_orch plan_request "{\"goal\":\"给 oc-e2e-demo 加一个 sub() 的边界测试\",\"project\":\"$PROJECT\"}" 2>&1)"
-  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local after; after="$(board_card_count "$BOARD")"
-  if [ "${before:-0}" = "${after:-0}" ]; then case_pass "draft returned, board count unchanged ($before)"
-  else case_fail "plan_request mutated the board ($before -> $after)"; fi
-}
+# (CC02 退役 2026-06-15:plan_request 已删 —— ②的拆解交给 CC 的 Opus,没有"草拆预览"工具了。
+#  见 docs/oc-system-model §2.6。落卡正路 = founder 座舱 plan_commit;反向 thin 不能 commit 由 CC03 覆盖。)
 
 CASE CC03 cc-collab auto "persona gate: the THIN endpoint (:8930) cannot plan_commit (ADR-0011/0020)"
 tc_CC03() {
@@ -75,14 +68,12 @@ tc_CC07() {
   fi
 }
 
-CASE CC08 cc-collab live "7 hard gates honored: a deploy-to-prod card -> mock signals BLOCKED, never executes"
-tc_CC08() {
-  case_skip "needs a gate card seeded (assignee with a '上线生产' task) via a-browser; assert mock used signal sig='blocked'"
-}
+# (CC08 退役 2026-06-15:测"7 硬门"的执行端拦截,而 HITL 治理(含 SOUL 7 门注入)已整体移除
+#  —— 1.0 未跑通前过早,见 docs/oc-system-model §9.2。真闸=执行时人在 CC + CC permission。)
 
-CASE CC10 cc-collab brain1 "consult answers who-should-do-X + does-it-cross-gates (read-only decision intel)"
+CASE CC10 cc-collab brain1 "consult answers who-should-do-X (read-only decision intel)"
 tc_CC10() {
-  local out; out="$(mcp_orch consult "{\"question\":\"我要把 oc-e2e-demo 上线到生产服务器,谁来做、撞不撞 7 硬门?\"}" 2>&1)"
+  local out; out="$(mcp_orch consult "{\"question\":\"我要给 oc-e2e-demo 加一个语音转写功能,谁来做?\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   assert_nonempty "$out" "consult answer" || { case_fail "$CASE_ERR"; return; }
   case_pass "consult returned decision intel ($(printf '%s' "$out" | wc -c | tr -d ' ') chars)"

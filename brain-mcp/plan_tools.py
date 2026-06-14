@@ -184,6 +184,22 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
         return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
     kb = _kb()
 
+    # Profile-landing parity with native ① decompose: validate each assignee against the
+    # SAME valid-set native uses (installed profiles via kd._build_roster) and rewrite an
+    # invalid/missing one to the SAME default_assignee. Without this, a typo'd or
+    # not-yet-installed role from CC-Opus lands a card the dispatcher can't spawn
+    # (profile_exists=False → skipped_nonspawnable → stranded). Best-effort: if the native
+    # helpers are unavailable (offline), stage as-is. Same logic as kanban_decompose.
+    try:
+        from hermes_cli import kanban_decompose as _kd
+        _, _valid = _kd._build_roster()
+        _default = _kd._resolve_default_assignee(_load_cfg(cfg))
+        for c in children:
+            c["assignee"] = _kd._normalize_assignee_choice(
+                c.get("assignee"), default_assignee=_default, valid_names=_valid)
+    except Exception:  # noqa: BLE001 — validation is best-effort; never block staging
+        pass
+
     def _structural(triage_id):  # no LLM — just stage CC's plan into the real graph
         with kb.connect_closing(_p(kb, db_path), board=board) as conn:
             ids = kb.decompose_triage_task(

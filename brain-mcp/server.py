@@ -34,8 +34,7 @@ import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
 import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
 import persona as PERSONA  # noqa: E402  (ADR 0011: hand 面失明 — orchestrator-only tools gated)
-import think_tools as T  # noqa: E402  (ADR 0020: ①推理草拆,写 NOTHING — plan_request 的预览引擎)
-import plan_tools as PLAN  # noqa: E402  (ADR 0020: 审过的计划→原生结构落卡,带 dispatcher+HITL 安全外壳)
+import plan_tools as PLAN  # noqa: E402  (ADR 0020: 你+Opus 拆好的计划→原生结构落卡,大脑单写者)
 import reflux as REFLUX  # noqa: E402  (ADR 0021: 学习回流回脑 — deposit 可移植持久化 / replay 注入 primary turn)
 
 from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
@@ -266,30 +265,10 @@ def team_manifest() -> dict:
 
 # ── ADR 0020 · 交互面落手:手发起规划的意图通道 + 大脑决策信息咨询面 ──────────────────
 # 手(CC,在 ② 强模型里跟创始人对话)是主座舱:发起目标 → 出 DAG 草案(写 NOTHING)→ 创始人在
-# CC 里审(审批在手里)→ plan_commit 由大脑作为 board 控制结构的单写者落卡(ADR 0008/0009 不破)。
-# consult = 大脑只提供决策信息(派给谁/撞不撞门/有无缺口),手不开 webui 也能问。
-
-@mcp.tool()
-async def plan_request(goal: str, context: str | None = None,
-                       project: str | None = None, board: str | None = None,
-                       ctx: Context | None = None) -> dict:
-    """请大脑把一个目标草拆成有依赖的子任务 DAG —— **纯推理(引擎①),写 NOTHING**(不碰 board)。
-    返回的草案给你(手)在 CC 里渲染、和创始人一起审/改(审批在手里);定稿后把 subtasks 交给
-    plan_commit 落卡(单写者)。一次性:不满意就改 goal/context 重调。HITL 硬门子任务会被标出。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    d = T.decompose_goal(goal, context=context, roles=TEAM.roster_role_names() or None)
-    if "error" in d:
-        return {"project": sc["board"], **d}
-    return {
-        "project": sc["board"],
-        "goal": d.get("goal"),
-        "subtasks": d.get("subtasks", []),
-        "count": d.get("count", 0),
-        "next": "审/改这些 subtasks 后,调 plan_commit(subtasks=…, goal=…) 落卡(commit 归座舱面)。",
-        "note": "草案而已:board 上还没有任何卡(写 NOTHING)。subtasks 的 depends_on 是 1-based seq。",
-    }
+# 源头②(借用 CC 的大脑拆卡,2026-06-15,见 docs/oc-system-model §2.6):你+Opus 在 CC 里把目标
+# 拆好 → plan_commit 由大脑作为 board 控制结构的单写者落卡(ADR 0008/0009 不破)。要自动拆=丢
+# triage 卡走原生 kanban_decompose。consult = 大脑只提供决策信息(派给谁/有无缺口),不写 board。
+# (旧 plan_request = 便宜①草拆预览,已删:座舱里有 Opus,不需要更笨的预览器。)
 
 
 @mcp.tool()
@@ -297,10 +276,10 @@ async def plan_commit(subtasks: list[dict], goal: str | None = None,
                       root_assignee: str | None = None,
                       project: str | None = None, board: str | None = None,
                       ctx: Context | None = None) -> dict:
-    """把**审过定稿**的计划落成看板卡(大脑作为 board 控制结构的单写者;ADR 0008/0009)。subtasks=
-    [{title, body?, assignee?, depends_on?(0-based 下标)}]。落卡后 dispatcher 促 ready 卡 → hand!=none
-    路由到人驱动 bridge(执行时人在 CC + CC permission 是闸)。**只 founder 座舱面(orchestrator)可调**
-    —— 落卡是控制动作,打工手只能 plan_request 出草案,不能 commit。"""
+    """把**你+Opus 在 CC 里拆好定稿**的计划落成看板卡(大脑作为 board 控制结构的单写者;ADR 0008/0009)。
+    subtasks=[{title, body?, assignee?, depends_on?(0-based 下标)}];assignee 自动校验/改写到真 profile(对齐①)。
+    落卡后 dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge(执行时人在 CC + CC permission 是闸)。
+    **只 founder 座舱面(orchestrator)可调** —— 落卡是控制动作,打工手不能 commit(只 consult)。"""
     if not PERSONA.is_orchestrator():
         return PERSONA.denied("plan_commit")
     sc = await P.resolve(ctx, project=project, board=board)
@@ -313,9 +292,8 @@ async def plan_commit(subtasks: list[dict], goal: str | None = None,
 
 @mcp.tool()
 def consult(question: str) -> dict:
-    """问大脑要决策信息(ADR 0020,只读不落卡):给一句意图,返回候选角色(派给谁)、是否撞 7 硬门、
-    及能力缺口提示。不开 webui 也能在 CC 里问"谁该干 / 撞不撞门 / 有没有这个能力"。真要把活落成卡走
-    plan_request→(审)→plan_commit。"""
+    """问大脑要决策信息(ADR 0020,只读不落卡):给一句意图,返回候选角色(派给谁)+ 能力缺口提示。
+    不开 webui 也能在 CC 里问"谁该干 / 有没有这个能力"。真要把活落成卡:你+Opus 拆好 → plan_commit。"""
     return TEAM.consult(question)
 
 

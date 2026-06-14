@@ -2,7 +2,7 @@
 # Closes the coverage hole that let the reflux v1→v2 drift + dead route_task slip through
 # (previously only adr-validate / workflow-validate ran). On a bare runner (no vendor/
 # hermes-agent) the runner auto-selects the VENDOR-FREE subset — which covers the
-# control-plane + learning modules (reflux / persona / think / planreq) where drift happens.
+# control-plane + learning modules (reflux / persona / planreq) where drift happens.
 name: brain-mcp-selftest
 on:
   pull_request:

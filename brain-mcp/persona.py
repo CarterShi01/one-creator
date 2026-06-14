@@ -37,9 +37,9 @@ HAND_SURFACE = frozenset({
     "my_work", "kanban_claim", "kanban_get", "kanban_comment", "kanban_complete",
     "kanban_block", "kanban_check", "report",
     "notebook_search", "notebook_read", "memory_search", "memory_read",
-    # ADR 0020 交互面落手:手能"请求规划"(decompose 草案,写 NOTHING)+"咨询大脑"(只读决策信息)。
-    # 这不破 0011 失明的真意(手仍不能写 board 结构;落卡=plan_commit 归编排面)。
-    "plan_request", "consult",
+    # ADR 0020 交互面落手:手能"咨询大脑"(只读决策信息)。plan_request(便宜①草拆)已删
+    # (2026-06-15:②的拆解直接交给 CC 的 Opus,见 docs/oc-system-model §2.6)。
+    "consult",
     # ADR 0021 学习回流:手在会话末把高价值学习写进可移植项目记忆(不锁 CC 本地)。只读不碰 board 结构。
     "reflux_deposit",
     # memory_write/list/ingest_adr: 待定(归属未定),暂不在此分类
