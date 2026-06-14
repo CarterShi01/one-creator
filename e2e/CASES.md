@@ -11,7 +11,7 @@
 >
 > 一致性不变式：`run.sh audit` 强制「本目录里的每个 ID ↔ 一个可运行 `tc_<ID>`」，漂移即失败。
 
-总计 **50 条**：pure-chat 7 · kanban 16 · cc-collab 9 · team-mgmt 10 · core-profiles 8。
+总计 **50 条**：pure-chat 7 · kanban 16 · cc-collab 14 · team-mgmt 10 · core-profiles 8。
 
 ---
 
@@ -47,7 +47,7 @@
 | **KB15** | browser | 看板 UI 渲染卡 + 状态列（a-browser）| UI 直观性 |
 | **KB16** | browser | DAG 依赖图渲染节点+边+实时状态着色 | 依赖关系可视化 |
 
-## 3. CC 协同开发（CC↔脑环 + claude -p 人机 mock）— 9 条
+## 3. CC 协同开发（CC↔脑环 + claude -p 人机 mock）— 14 条
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
@@ -60,6 +60,13 @@
 | **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（awaiting_hand→干活→signal done）| 人机 mock 是否真能替代手工 CC |
 | ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
 | **CC10** | brain1 | `consult` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
+| **CC11** | auto | 源头②正路：founder `plan_commit` 直接落卡（无 refused、assignee 正确）| CC03 的正向对照 |
+| **CC12** | auto | 源头②profile 对齐：非法 assignee 自动改写成真 profile + **明告 reassigned**（不静默搁死）| 落点不漂 + 易用性 |
+| **CC13** | auto | 源头②project 对齐：`plan_commit` 落到 PROJECT 的板 | 板解析正确 |
+| **CC14** | auto | 源头②DAG：子卡依赖父卡 → 父未完成时子卡不 ready（todo）| 依赖图正确 |
+| **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
+| **CC16** | live | **贯通②**：`plan_commit`→bridge→mock 干活→`signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |
+| **CC17** | auto | 控制面 thin 边界：thin（:8930）能 `consult` 但不能 `kanban_list`（整板=orchestrator-only）| persona 失明面 |
 
 ## 4. Team 管理 — 10 条
 
@@ -113,8 +120,8 @@
 | **RT01** | brain1 | consult 对乱码给能力缺口提示不崩 | 路由健壮性 |
 | **RT02** | auto | roster_query capability 搜索(蒙→mongolist) | 能力检索 |
 | **RT03** | brain1 | 路由:小红书种草 → gtm 角色 | gtm 路由 |
-| **GV01** | brain1 | 治理:花钱任务被标 7 硬门 | 硬门识别 |
-| **GV02** | brain1 | 治理:删数据任务被标 7 硬门 | 硬门识别 |
+| ~~GV01~~ | — | 退役 2026-06-15:测已删的 governance_check 7 硬门标注（consult 不再返回门信息，§9.2） | — |
+| ~~GV02~~ | — | 退役 2026-06-15:同上（HITL 治理已整体移除） | — |
 
 > round 2 共 70 条:在原 50 条上新增 memory 5 · notebook 2 · reflux 2 · kanban-extra 3 · workflow 3 · routing 3 · governance 2。
 

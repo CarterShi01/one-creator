@@ -190,13 +190,17 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
     # not-yet-installed role from CC-Opus lands a card the dispatcher can't spawn
     # (profile_exists=False → skipped_nonspawnable → stranded). Best-effort: if the native
     # helpers are unavailable (offline), stage as-is. Same logic as kanban_decompose.
+    reassigned = []   # 被改写的 assignee(供响应明告用户,不静默)
     try:
         from hermes_cli import kanban_decompose as _kd
         _, _valid = _kd._build_roster()
         _default = _kd._resolve_default_assignee(_load_cfg(cfg))
         for c in children:
-            c["assignee"] = _kd._normalize_assignee_choice(
-                c.get("assignee"), default_assignee=_default, valid_names=_valid)
+            orig = (c.get("assignee") or "").strip()
+            new = _kd._normalize_assignee_choice(orig, default_assignee=_default, valid_names=_valid)
+            c["assignee"] = new
+            if orig and orig != new:
+                reassigned.append({"title": (c.get("title") or "")[:60], "from": orig, "to": new})
     except Exception:  # noqa: BLE001 — validation is best-effort; never block staging
         pass
 
@@ -214,8 +218,14 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
             child_ids = ids or []
         return _O()
 
-    return prepare_goal(goal or children[0]["title"], board=board, decompose_fn=_structural,
-                        cfg=cfg, db_path=db_path)
+    res = prepare_goal(goal or children[0]["title"], board=board, decompose_fn=_structural,
+                       cfg=cfg, db_path=db_path)
+    if reassigned and isinstance(res, dict):
+        res["reassigned"] = reassigned
+        res.setdefault("warnings", []).append(
+            "下列 assignee 不是真 profile,已改派到 default_assignee(否则卡会被 dispatcher 判 nonspawnable 搁死):"
+            + "; ".join(f"{r['from']}→{r['to']}" for r in reassigned))
+    return res
 
 
 def _outcome_summary(outcome):

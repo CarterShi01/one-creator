@@ -78,3 +78,121 @@ tc_CC10() {
   assert_nonempty "$out" "consult answer" || { case_fail "$CASE_ERR"; return; }
   case_pass "consult returned decision intel ($(printf '%s' "$out" | wc -c | tr -d ' ') chars)"
 }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# OC-CC 协作:源头② 正路(plan_commit)+ 落点对齐 + DAG + 贯通(2026-06-15 扩充)
+# 注:这些断言**当前设计**(HITL/dispatcher 硬门已删、plan_request 已删、assignee 校验已加)。
+# 若线上 brain-mcp 落后 master,会失败并暴露"部署未对齐"(本身是有效回归)。
+# 落卡类 case 自带清理(kanban_cancel),避免污染 oc-e2e-demo 板。
+# ─────────────────────────────────────────────────────────────────────────────
+
+# 取消一张卡
+_cc_cancel() { [ -n "$1" ] && mcp_orch kanban_cancel "{\"task_id\":\"$1\",\"board\":\"$BOARD\"}" >/dev/null 2>&1; }
+# 清理整个 plan_commit 输出:triage 根 + 所有 staged 子卡(只清子卡会漏掉 triage 根 → 污染板)
+_cc_cleanup() {
+  printf '%s' "$1" | python3 -c "import sys,json
+try:
+ d=json.load(sys.stdin); ids=[d.get('triage_id')]+[c.get('id') for c in (d.get('staged') or [])]
+ print('\n'.join(i for i in ids if i))
+except Exception: pass" 2>/dev/null | while read -r _id; do
+    [ -n "$_id" ] && mcp_orch kanban_cancel "{\"task_id\":\"$_id\",\"board\":\"$BOARD\"}" >/dev/null 2>&1
+  done
+}
+
+CASE CC11 cc-collab auto "源头②正路:founder plan_commit 直接落卡(无 refused,assignee 正确)— CC03 的正向对照"
+tc_CC11() {
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC11\",\"subtasks\":[{\"title\":\"CC11 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  if printf '%s' "$out" | grep -q '"refused"'; then
+    case_fail "plan_commit 被 refused(线上仍有 dispatcher 硬门=部署落后 master): $(printf '%s' "$out" | head -c 120)"; return; fi
+  local cid asg; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  asg="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('assignee','')")"
+  if [ -z "$cid" ]; then case_fail "未落卡(staged 空): $(printf '%s' "$out" | head -c 160)"; return; fi
+  _cc_cleanup "$out"
+  [ "$asg" = "dev" ] && case_pass "founder 落卡 $cid assignee=dev(已清理)" || case_fail "assignee 应=dev,得=$asg"
+}
+
+CASE CC12 cc-collab auto "源头②profile 落点对齐:非法 assignee 自动改写成真 profile(不搁死)"
+tc_CC12() {
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC12\",\"subtasks\":[{\"title\":\"CC12 bad-assignee probe (cancel me)\",\"assignee\":\"totally-not-a-real-role-xyz\"}]}" 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
+  local cid asg; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  asg="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('assignee','')")"
+  _cc_cleanup "$out"
+  if [ -z "$cid" ]; then case_fail "未落卡"; return; fi
+  if [ "$asg" = "totally-not-a-real-role-xyz" ] || [ -z "$asg" ]; then
+    case_fail "非法 assignee 未被改写(仍=$asg)→ 卡会被 dispatcher 判 nonspawnable 搁死"; return; fi
+  # 易用性:改写不该静默 —— 响应要带 reassigned/warnings 明告用户(2026-06-15 修)
+  if printf '%s' "$out" | grep -q '"reassigned"'; then case_pass "非法 assignee→真 profile($asg)+ 明告 reassigned(不静默)"
+  else case_fail "改写对了但静默(响应无 reassigned/warnings)→ 用户不知道 assignee 被改派,易用性缺陷"; fi
+}
+
+CASE CC13 cc-collab auto "源头②project 落点对齐:plan_commit 落到 PROJECT 的板"
+tc_CC13() {
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC13\",\"subtasks\":[{\"title\":\"CC13 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
+  local proj cid; proj="$(printf '%s' "$out" | jval "d.get('project','')")"
+  cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  _cc_cleanup "$out"
+  [ "$proj" = "$PROJECT" ] && case_pass "落到正确板 $proj" || case_fail "板解析错:期望 $PROJECT 得 $proj"
+}
+
+CASE CC14 cc-collab auto "源头②DAG:子卡依赖父卡 → 父未完成时子卡不 ready(todo)"
+tc_CC14() {
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC14 DAG\",\"subtasks\":[{\"title\":\"CC14 parent (cancel me)\",\"assignee\":\"dev\"},{\"title\":\"CC14 child (cancel me)\",\"assignee\":\"qa\",\"depends_on\":[0]}]}" 2>&1)"
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
+  local n c0 c1 s1; n="$(printf '%s' "$out" | jval "len(d.get('staged') or [])")"
+  c0="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  c1="$(printf '%s' "$out" | jval "(d.get('staged') or [{},{}])[1].get('id','')")"
+  s1="$(printf '%s' "$out" | jval "(d.get('staged') or [{},{}])[1].get('status','')")"
+  _cc_cleanup "$out"
+  if [ "$n" -ge 2 ] 2>/dev/null && [ "$s1" != "ready" ]; then case_pass "2 卡落板,子卡未 ready(status=$s1)"
+  else case_fail "DAG 落点异常:n=$n 子卡 status=$s1(应非 ready)"; fi
+}
+
+CASE CC15 cc-collab auto "源头②=借 CC 大脑:plan_request 工具已删(调用应报未知工具)"
+tc_CC15() {
+  local out; out="$(mcp_orch plan_request "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC15\"}" 2>&1)"
+  if printf '%s' "$out" | grep -qiE 'unknown tool|method not found|not found|no such tool|未知|不存在|TRANSPORT_ERROR.*-32601|isError'; then
+    case_pass "plan_request 已删(②拆解改借 CC Opus)"
+  elif printf '%s' "$out" | grep -qE '"subtasks"|"count"|草案'; then
+    case_fail "plan_request 仍在(返了草案)→ 部署落后 master(b1b2399 未部署)"
+  else
+    case_fail "plan_request 行为不明:$(printf '%s' "$out" | head -c 160)"; fi
+}
+
+CASE CC16 cc-collab live "贯通②:plan_commit 落卡 → bridge → mock 干活 → signal done → 完成(源头②端到端)"
+tc_CC16() {
+  # 前置:max_in_progress=2 全局,板上已有 running 卡占满槽则 ready 卡被饿死(非贯通设计问题)→ skip 提示
+  local running; running="$(mcp_orch kanban_list "{\"project\":\"$PROJECT\",\"status\":\"running\"}" 2>&1 | jval "len(d.get('cards', d.get('tasks', [])))")"
+  if [ "${running:-0}" -ge 2 ] 2>/dev/null; then
+    case_skip "板上 $running 张 running 卡占满 max_in_progress=2 槽 → ready 卡会被饿死,先清陈年 running 卡再测"; return; fi
+  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC16 vanjing\",\"subtasks\":[{\"title\":\"CC16 e2e: 在 demo 仓 scratch 写一行\",\"assignee\":\"dev\"}]}" 2>&1)"
+  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master),贯通无法测"; return; fi
+  local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  [ -n "$cid" ] || { case_fail "plan_commit 未落卡"; return; }
+  sleep 65   # dispatcher(60s)促 ready + 起 bridge 持卡
+  local r; r="$(cc_mock --label CC16 --cwd "$DEMO_DIR" --expect-tool awaiting_hand --brief \
+"你是创始人的 Claude Code(座舱手)。对项目 $PROJECT,有卡在等你(id=$cid)。
+1) 调 awaiting_hand 找 id=$cid 那张卡(**只处理它**,别碰别的卡);找不到就回 'NO_WORK' 并停。
+2) kanban_get 读它;**在当前目录($DEMO_DIR,demo 仓)** 新建/追加一个 scratch 文件写一行,**绝不改其它目录的文件**。
+3) signal(task_id='$cid', run_id=<awaiting_hand 给的那个>, sig='done', result='e2e CC16 done')。" 2>&1)"
+  if printf '%s' "$r" | grep -q '"ok": *true' && printf '%s' "$r" | grep -q '"expect_met": *true'; then
+    case_pass "源头②贯通:plan_commit→bridge→mock→signal→done"
+  elif printf '%s' "$r" | grep -q "NO_WORK"; then
+    _cc_cleanup "$out"; case_skip "65s 后卡未进 awaiting_hand(bridge 未起/槽满?)— 卡已清理"
+  else _cc_cleanup "$out"; case_fail "贯通失败:$(printf '%s' "$r" | head -c 200)"; fi
+}
+
+CASE CC17 cc-collab auto "控制面 thin 边界:thin(:8930)能 consult 但不能 kanban_list(整板视野=orchestrator-only)"
+tc_CC17() {
+  local lst; lst="$(mcp_thin kanban_list "{\"project\":\"$PROJECT\"}" 2>&1)"
+  if ! printf '%s' "$lst" | grep -qiE 'orchestrator|denied|persona|not allowed|forbidden'; then
+    case_fail "thin 竟能 kanban_list(整板)→ persona 失明破了:$(printf '%s' "$lst" | head -c 120)"; return; fi
+  local con; con="$(mcp_thin consult "{\"question\":\"谁写后端?\"}" 2>&1)"
+  if printf '%s' "$con" | grep -qiE 'orchestrator|denied'; then case_fail "thin 不该被拦 consult:$(printf '%s' "$con" | head -c 120)"; return; fi
+  assert_json_ok "$con" && case_pass "thin 面正确:kanban_list 拒、consult 通" || case_fail "$CASE_ERR"
+}
