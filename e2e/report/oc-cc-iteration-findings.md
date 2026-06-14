@@ -35,7 +35,10 @@ CC18(确定性贯通)即使轮询 135s,卡仍 `running` 没到 `done`。诊断�
 
 - run_id 干净(awaiting_hand 给整数 `13`),格式无问题;`signal` 实现就是 `_open→get_task→_append_event`(写 SQLite)。
 - 服务端日志无 signal 报错/traceback。
-- **最可能根因:bridge 正持卡心跳(写 run/heartbeat)与手的 `signal` 写 `task_events` 发生 SQLite 写锁竞争**(brain-mcp 是 in-process 直连 kanban_db;BUG-6 那条 async 阻塞/busy_timeout 同源)。⟵ **待 90s 超时表征确认是"慢"还是"死锁"(进行中)。**
+- **已确认是真死锁,不是慢**:给 120s 超时,signal **耗时整 120s、响应空(被杀)**。而 DB 是 **WAL 模式、busy_timeout 仅 5s** —— 若只是锁竞争,会 5s 报 "database is locked",不会 hang 120s。
+- bridge 进程没堆积(oc-hermes-agent 只 2 个=正常),排除进程泄漏。
+- **隔离实验(关键,排除"瞬态锁"):** 依次 ① 杀掉 2 个 bridge.py、② 重启 brain-mcp 两实例、③ **重启整个 gateway/dispatcher(oc-hermes-agent)** —— **signal 全都还 hang ~20s**。而同测试里 `plan_commit`/`cancel` 写**都正常**。⟹ **不是瞬态锁、不是 dispatcher 持锁、不是 bridge** —— 是 **`signal` 写路径本身的可复现代码级死锁/阻塞**,跨所有组件重启都在。
+- **代码层嫌疑**:`signal` = `with _open() as conn: get_task(conn); with kb.write_txn(conn): _append_event(...)` —— 在**同一 conn**上先 `get_task`(WAL 下可能留读事务)再 `write_txn` 升级写;若升级与某长读冲突且 `busy_timeout` 这条路没生效,就会 hang 而非 5s 报错。**待你读 `kb.write_txn`/`_append_event`/`_open` 确认**。`signal` 是唯一这么"读后升级写"的工具,故只有它中招。
 - **影响**:这是 OC-CC 协作的**核心收尾**——人在 CC 里干完卡 `signal done` 会卡住,卡完不成。比前面所有发现都严重。
 - **为什么之前没暴露**:KB12/CP10 是 claude -p mock 版,mock 的 signal 也可能间歇 hang(CC16 两次 live 都到了 signal 但没闭环=一致),只是没人盯着卡是否真 done。CC18 用确定性 signal + 轮询断言,**第一次把它钉死**。
 - **不擅自修**:这是 brain-mcp/bridge 的并发/锁问题,改动风险高、需你 review;我只钉死它。**建议方向**:① signal 写与 bridge 心跳用同一串行写者 / 加 retry+更长 busy_timeout;② 或 signal 改成不与 bridge 抢锁的路径(如 bridge 主动轮询而非手写共享表)。
