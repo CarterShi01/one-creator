@@ -1,7 +1,8 @@
 ---
 id: "0020"
 title: "交互面落手 / 控制面落脑:手(CC)升为主座舱、大脑 webui 降为仪表盘+审批;新增 plan_request/plan_commit 意图通道 + consult 咨询面"
-status: accepted
+status: superseded
+superseded_note: "plan_request + HITL 门已退役(②拆解改借 CC 的 Opus,§2.6;HITL 移除 §9.2);核心(控制面落脑 / plan_commit 单写者 / persona 失明 / CC 座舱)仍现行,并入 docs/design/system-model §2.6。本文当历史读,现状看设计文档。"
 date: 2026-06-13
 deciders: [founder, architect]
 consulted: [dev, devops]
@@ -18,6 +19,10 @@ depends_on: ["0009", "0011", "0013"]
 related_to: ["0007", "0010"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代(plan_request + HITL 门已退役(②拆解改借 CC 的 Opus,§2.6;HITL 移除 §9.2);核心(控制面落脑 / plan_commit 单写者 / persona 失明 / CC 座舱)仍现行,并入 docs/design/system-model §2.6。本文当历史读,现状看设计文档。)——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0020. 交互面落手 / 控制面落脑
 

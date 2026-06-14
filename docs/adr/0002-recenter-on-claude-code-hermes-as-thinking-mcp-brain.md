@@ -1,7 +1,8 @@
 ---
 id: "0002"
 title: "中心移到 Claude Code;Hermes 变成在非 Anthropic LLM 上思考的 MCP 大脑"
-status: accepted
+status: superseded
+superseded_note: "CC-中心被 ADR-0009 反转为 Hermes-中心(过切已纠);其衍生的 plan/think/HITL 层也已删。现状见 docs/design/system-model。"
 date: 2026-06-10
 deciders: [founder, architect]
 consulted: [dev, security]
@@ -13,11 +14,15 @@ model: claude-opus-4-8
 session: "2026-06-10 重构会话(brain→CC 中心 + 6-15 计费)"
 trigger: "Anthropic 2026-06-15 计费改版 + 把系统中心从 Hermes 移到 CC 的需求"
 supersedes: null
-superseded_by: null
+superseded_by: "0009"
 depends_on: ["0001"]
 related_to: []
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0002. 中心移到 Claude Code;Hermes 变成在非 Anthropic LLM 上思考的 MCP 大脑
 
