@@ -27,3 +27,4 @@
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0022](0022-design-doc-as-living-single-source-of-truth.md) | 设计文档作为当前状态单一真相源 + ADR↔章节双向 provenance(docs/design/) | ✅ accepted | 2026-06-15 | founder, architect |  |
 | [0023](0023-adr-lightweight-archive-not-context.md) | ADR 轻量化 + 去锚定:ADR 降为按需查的决策档案,现状归设计文档 | ✅ accepted | 2026-06-15 |  |  |
+| [0024](0024-skills-mcp-agents-federated-per-project-capability-bundle.md) | 能力三面(skill/MCP/agents)联邦分层:项目层落 hermes-home/projects/<slug>/,build 时统一激活,profile 守正交 | ✅ accepted | 2026-06-15 | founder, architect |  |
