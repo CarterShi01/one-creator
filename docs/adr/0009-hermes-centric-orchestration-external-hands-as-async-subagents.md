@@ -3,6 +3,7 @@ id: "0009"
 title: "回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切)"
 status: accepted
 date: 2026-06-11
+design_refs: ["execution-model"]
 deciders: [founder, architect]
 consulted: [dev]
 informed: [qa, pm]

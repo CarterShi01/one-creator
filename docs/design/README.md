@@ -22,11 +22,15 @@ last_reconciled: "2026-06-15"
 
 ## 章节(chapters)
 
-| 文件 | 内容 |
-|---|---|
-| [`system-model.md`](system-model.md) | 执行模型(模式1/2.a/2.b)· 卡 4 源头 vs 通用执行后端 · 借用 CC 大脑拆卡 · 控制面(persona/plan_commit)· 学习回流(reflux v2) |
+| 文件 | 内容 | 主 ADR |
+|---|---|---|
+| [`system-model.md`](system-model.md) | **总览**:一页心智模型 + 章节地图 | 0009 · 0016 |
+| [`execution-model.md`](execution-model.md) | 两运行模式 · 2.a 内部 worker · 2.b bridge · source-agnostic 后端 · 取消 | 0009 · 0010 |
+| [`card-sources.md`](card-sources.md) | 卡 4 源头 · ②借 CC 大脑拆卡 · ①↔②等价性 · profile/project 两维对齐 | 0020(superseded) · 0019 · 0004 |
+| [`control-plane.md`](control-plane.md) | persona 两实例 · plan_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
+| [`learning-loop.md`](learning-loop.md) | reflux v2 · 记忆/skill 分层 · 诚实边界 | 0021 · 0005 |
 
-> 章节会随系统增长拆分(multi-project / team / governance / deploy 等各成一章,Phase 1)。
+> 待建章节:multi-project / team-roster / workflow / deploy(ADR 0004/0007/0019/0018)。
 
 ## 机制:ADR 怎么指导设计文档更新(ADR-0022)
 

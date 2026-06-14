@@ -1,0 +1,56 @@
+---
+doc: design
+title: "执行模型 — 运行模式 + source-agnostic 执行后端"
+adrs: ["0009", "0010"]
+last_reconciled: "2026-06-15"
+---
+
+# 执行模型
+
+> 当前状态。OC = 一个原生 Hermes 实例,按所选 profile 进入两种行为;卡一旦上板,执行后端与卡来源无关。
+> 决策史见 ADR 0009/0010;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`)。
+
+## 两种运行模式(取决于所选 profile)
+
+不是全局开关,而是 **profile 的角色 + prompt** 决定行为(orchestrator prompt:`vendor .../agent/prompt_builder.py:238` "your job is routing")。
+
+### 模式 1 — 非派卡 profile(如 default):自主 LLM loop
+独立的 LLM loop,自带 skill/mcp,自己 tool-call、调 skill 处理本地事务,原生学习闭环(memory + background_review 造 skill)。skill 以 `<available_skills>` 注入运行中的 agent 系统提示(`prompt_builder.py:1270`)。= 日常 Hermes,不建 kanban。**原生。**
+
+### 模式 2 — 派卡 profile(如 cto):编排
+拆卡 → kanban DAG。拆卡路由面 = profile 的 `name+description`(`vendor .../kanban_decompose.py:227` `_build_roster`);OC 用 `gen-profiles` 把 roster 角色描述物化进 `profile.yaml`。卡怎么产生见 [`card-sources.md`](card-sources.md)。
+
+## 卡上板之后:通用执行后端(source-agnostic)
+
+卡一旦在板上,**与它从哪个源头来无关**,走同一条后端:
+
+```
+卡(assignee=role,在板上)
+  → dispatcher(60s)促 ready(parents done)
+  → assignee 的 hand 字段决定执行体:
+       hand = none  ⟹ 内部 LLM worker:hermes -p <profile> chat   ← 2.a(原生)
+       hand ≠ none  ⟹ bridge 占位进程(非 LLM)                    ← 2.b(OC 自加)
+  → 执行 → kanban_complete(run-id 守卫)→ dispatcher 促下一张 …… 走完 DAG
+```
+
+### 2.a — 内部 profile 消费(执行体 = Hermes 自己)
+`_default_spawn` 起 `hermes -p <profile> chat`(原生自治 LLM worker)。
+**OC 当前几乎休眠**:roster 叶子角色全 `hand: claude-code`(只 cto/chief-of-staff/chief-consultant 是 `hand: none`),且 headless `claude -p` 被 `cc.sh lock`(封号红线)。在、是备用,非主路。
+
+### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
+`hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge.py`**(非 LLM 占位进程):
+- **CLAIM** 卡、持住 `run_id`;每 120s 心跳撑开 run(`bridge.py:96-98`);7 天沉默兜底 auto-block 交回 review(`bridge.py:42-45`)。
+- spawn 时发**零 token 飞书**:"🔔 有卡,去 CC @\<role\> 处理"(`bridge.py:174-182` → `lark_notify.notify_card`)。
+- 人在 CC 里 `/work` 拉卡 → 起收窄 subagent 干 → 经 MCP `signal(done/blocked/failed)` 写 `task_events`(OUTBOX,ADR 0008)→ bridge 读到后**由 bridge 原生 complete/block**(run-id 守卫)。**手不直接改卡。**
+- bridge 选型深挖(为什么占位而非自拉):`docs/oc-cc-bridge-mechanism-choice.md`。
+
+> "双层大脑":2.b 下,第一层=思维/调度(脑 + 控制面,见 [`control-plane.md`](control-plane.md)),第二层=执行(CC)。
+
+## 取消(两半,复用原生生命周期)
+- **脑侧**:`kanban_cancel` → `archive` → dispatcher SIGKILL 本地 bridge 子进程。
+- **手侧(远程手)**:`kanban_check(run_id)` 轮询,`alive=False` → 手自停(SIGKILL 够不到远程)。
+- 一致性 = run-id 守卫 + 在飞不可变(ADR 0010)。
+
+## 关联
+- ADR 0009(Hermes 为中心 / 外部手 = 人触发异步 subagent)· ADR 0010(run-id 一致性 + cancel 通道)。
+- bridge / 占位 vs 自拉:`docs/oc-cc-bridge-mechanism-choice.md`。

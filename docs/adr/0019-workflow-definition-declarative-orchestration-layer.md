@@ -3,6 +3,7 @@ id: "0019"
 title: "工作流定义:OC 的声明式可复用编排模板层(workflow.yaml + 原生 swarm 泛化)"
 status: accepted
 date: 2026-06-13
+design_refs: ["card-sources"]
 deciders: [founder, architect]
 consulted: [dev, pm]
 informed: [qa]

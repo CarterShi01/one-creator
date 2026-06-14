@@ -3,6 +3,7 @@ id: "0011"
 title: "在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界"
 status: accepted
 date: 2026-06-11
+design_refs: ["control-plane"]
 deciders: [founder, architect]
 consulted: [security, dev]
 informed: [qa, pm]
