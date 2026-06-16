@@ -91,11 +91,16 @@ for _r in roles:
         if os.path.exists(_ap):
             os.remove(_ap)
 
-# 命令:复制 commands/ 下所有 .md(/work、/track…)。加命令 = 放个文件,不改本脚本(同 hooks 范式)。
+# 命令:复制 commands/ 下所有 .md(/work、/team、/reflux…)。加命令 = 放个文件,不改本脚本(同 hooks 范式)。
 _cmddir = os.path.join(HARNESS, "commands")
 for _f in sorted(os.listdir(_cmddir)):
     if _f.endswith(".md"):
         shutil.copyfile(os.path.join(_cmddir, _f), os.path.join(HOME, "commands", _f))
+# 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令(#4:/track 并入 /team)。只删点名的,不碰用户自有命令。
+for _dep in ("track.md",):
+    _dp = os.path.join(HOME, "commands", _dep)
+    if os.path.isfile(_dp):
+        os.remove(_dp)
 
 # hooks(声明驱动:读 bridge/cc/hooks.yaml → 复制 oc-<name>.sh + 幂等合并 settings.json)。
 # ★加 hook = hooks/ 放脚本 + hooks.yaml 加一条;不改本脚本(ADR 0007 ③物化,范式可扩展)。
