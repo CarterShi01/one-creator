@@ -25,3 +25,5 @@ researcher|optional|claude-code
 oc-revolution|core|claude-code
 agent-ops|core|none
 ruthless-vc|core|claude-code
+notebook-gardener|optional|none
+notebook-synthesizer|optional|none

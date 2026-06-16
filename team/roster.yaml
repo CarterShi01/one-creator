@@ -268,5 +268,29 @@ roles:
     skills: []                      # 人设/打法在 SOUL(roles/ruthless-vc.md)
     plugins: []
     description: "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge"
+  - name: notebook-gardener
+    tier: optional
+    division: knowledge
+    autonomy: autonomous            # 自动巡检、只新增报告(不改原笔记,git-backed,低风险)
+    hand: none                      # ★走 Hermes 原生路径(brain 容器内读写挂载的 /notebook,不派 CC/Codex)
+    spawn: leaf
+    project: notebook-manager       # ★项目级:notebook-manager 知识库专属
+    model: brain-model              # 工具重型(读几十篇笔记)→ 需会 tool-calling 的模型;cron 自动化按频率计成本
+    toolsets: [hermes-cli, file, terminal]
+    skills: [notebook-gardening]
+    plugins: []
+    description: "笔记库园丁(项目级:notebook-manager):定期巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送"
+  - name: notebook-synthesizer
+    tier: optional
+    division: knowledge
+    autonomy: autonomous            # 自动复盘、只新增一篇笔记(不改原笔记)
+    hand: none                      # ★走 Hermes 原生路径(同上)
+    spawn: leaf
+    project: notebook-manager
+    model: brain-model
+    toolsets: [hermes-cli, file, terminal]
+    skills: [notebook-synthesis]
+    plugins: []
+    description: "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送"
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting
