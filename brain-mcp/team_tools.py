@@ -76,6 +76,19 @@ def roster_role_names():
     return [x.get("name") for x in _load_roster() if x.get("name")]
 
 
+def project_roster(slug=None):
+    """项目作用域 roster(#8,ADR 0024 项目级 profile 机制):**全局角色(无 `project:` 标签)+ 属于本项目
+    (`project == slug`)的角色**。slug=None → 全集(无项目上下文时退回全部,不漏)。
+    供 `routing_surface`(#3)给 `/team` **只暴露本项目的角色**(省 token + 路由更准,且与 Hermes 在该项目
+    workspace 只看得到本项目 installed profiles **同源**)。"""
+    roles = _load_roster()
+    if not slug:
+        return roles
+    return [r for r in roles
+            if not (r.get("project") or "").strip()           # 全局/共享角色
+            or (r.get("project") or "").strip() == slug]       # 本项目专属角色
+
+
 # 常见词 → 去噪,免得 consult 的相关度被"做/帮/一个/需要"这类词带飞。
 _CONSULT_STOP = frozenset(
     "的 了 吗 和 与 或 一个 一下 帮 做 搞 弄 需要 想 要 谁 该 由 给 把 在 用 这 那 它 我 你 "
