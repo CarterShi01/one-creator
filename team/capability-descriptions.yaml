@@ -20,6 +20,7 @@ skills:
   kanban-orchestrator: "看板编排:拆目标→建卡→标依赖→派给角色→升级→日报(cto 编排手艺,自己不执行)。"
   write-adr-from-decision: "把一次决策写成标准 ADR(架构决策记录),含 Y-statement、上下文、取舍。本地自建 skill。"
   writing-plans: "把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。"
+  team-ops-lifecycle: "团队能力全生命链路:搜内部(advisor)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。agent-ops 角色用。本地自建 skill。"
 
 plugins:
   # ── official(随 Claude Code 自带,免费)──
