@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import kanban_tools as K  # noqa: E402
 import memory_tools as M  # noqa: E402
 import team_tools as TEAM  # noqa: E402
+import routing as ROUTING  # noqa: E402  (#3: 路由契约只读面 = 原生 decompose prompt + roster,三处同源)
 import notebook_tools as NB  # noqa: E402
 import project as P  # noqa: E402
 import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
@@ -291,9 +292,20 @@ async def plan_commit(subtasks: list[dict], goal: str | None = None,
 
 
 @mcp.tool()
+def routing_surface(project: str | None = None) -> dict:
+    """路由契约只读面(#3,Zone-0,**不跑 LLM**):返回**原生 `kanban_decompose` 的 system_prompt
+    + 本项目 roster**,供 CC `/team` 用自己的 Opus 套它做 dry-run 路由 —— 和 Hermes 落卡**同源**
+    (改 roster 描述 / 原生 prompt → 三处同变)。`project` 给则按项目作用域过滤(#8);不给=全 roster。
+    **裸客户端可直接调,不需 roots。** 这是 `consult` 的正主;关键词 consult 仅离线兜底。"""
+    roster = TEAM.project_roster(project) if hasattr(TEAM, "project_roster") else TEAM._load_roster()
+    return ROUTING.routing_surface(roster)
+
+
+@mcp.tool()
 def consult(question: str) -> dict:
-    """问大脑要决策信息(ADR 0020,只读不落卡):给一句意图,返回候选角色(派给谁)+ 能力缺口提示。
-    不开 webui 也能在 CC 里问"谁该干 / 有没有这个能力"。真要把活落成卡:你+Opus 拆好 → plan_commit。"""
+    """(降级=离线兜底)关键词/bigram 匹配的候选角色 —— **不是原生路由**,只在原生 prompt 不可达
+    或要秒回粗筛时用。正主 = `routing_surface`(原生 decompose dry-run,CC 用 Opus 套同一份 prompt)。
+    给一句意图,返回候选角色 + 能力缺口提示;只读不落卡。落卡:你+Opus 拆好 → plan_commit。"""
     return TEAM.consult(question)
 
 

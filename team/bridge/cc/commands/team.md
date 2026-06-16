@@ -8,10 +8,12 @@ argument-hint: "[<目标/任务> | <role>]"
 进入【团队规划】。本命令把"咨询该给谁"和"实际拆卡执行"合成**一段对话** —— 你边聊边给的意见
 **直接带进落卡**,中途不丢。⚠️ **落卡是对共享 board 的真写,永远等我显式点头才做,绝不因为带了参数就自动落。**
 
-## 先加载这个项目的团队(只一次,整段复用)
+## 先加载路由契约(只一次,整段复用)
 
-调 `mcp__brain-mcp__roster_query(project=<当前项目>)` —— **项目作用域**(只本项目角色 + 共享 core,不是全 22)。
-拿到本项目的角色树(name + description + division/tier + 谁是 orchestrator 能再拆)。这就是路由面,**整段对话复用,别重复拉**。
+调 `mcp__brain-mcp__routing_surface(project=<当前项目>)` —— 一次拿全:**本项目 roster**(项目作用域:只本项目角色 +
+共享 core,不是全 22)+ **原生 `kanban_decompose` 的 `system_prompt`**(和 Hermes 落卡时**同一份**)。整段对话复用,别重复拉。
+> 这份 roster + prompt 就是路由面:A 用 roster 列树,B 套 `system_prompt` 路由,D 看 roster 里谁能再拆。
+> (`routing_surface` 不可达时才退到 `roster_query` / `consult` 关键词兜底。)
 
 ## 按 `$ARGUMENTS` 分三用法
 
@@ -19,8 +21,9 @@ argument-hint: "[<目标/任务> | <role>]"
 按 division/tier 把本项目角色列成**树**,一句话说每个角色干啥、标出哪些是 orchestrator(能再拆)。
 
 ### B. `/team <一句话目标>` → 咨询 + 拆(dry-run,**不落卡**)
-调 `mcp__brain-mcp__consult(<目标>)` —— 它走**原生 decompose dry-run**(和 Hermes 落卡时同一份 prompt + roster,
-只是用我这边的 Opus 读)。给一个拆解草案:会拆成哪几块、各派给谁。**把草案讲给我**,然后:
+**你(Opus)套上面 `routing_surface` 给的 `system_prompt`,对 `<目标>` 做拆解/路由** —— 这是原生 decompose 的
+**同一份** prompt + roster,只是用我这边更聪明的 Opus 读(免费,白嫖 flat 订阅)。给一个拆解草案:会拆成哪几块、各派给谁。
+**把草案讲给我**,然后:
 - 我给意见(换角色 / 合并 / 拆分 / 删某块)→ 你在**同一段对话**里改草案(我的意见全在,别丢重说);
 - 反复到我满意。**这一步只在对话里,绝不写 board。**
 
@@ -36,7 +39,7 @@ assignee 用我们对话里定的。落完一句话回我:落了哪几张卡(id)
 
 ## 规则
 - **规划在对话里(共享上下文)· 执行才下放 subagent**:落卡后由 `/work` 起角色 subagent 干,**不在本对话里执行**。
-- 路由/拆解**永远复用原生**(consult 走原生 decompose)——你只是用更聪明的 Opus 读**同一份** roster + prompt;
+- 路由/拆解**永远复用原生契约**(`routing_surface` 给原生 prompt+roster)——你只是用更聪明的 Opus 读**同一份**;
   编排单写者仍是脑(ADR 0009)。**改 roster 描述/原生 prompt → Hermes 和这里同时变(定义即一致)。**
 - 撞 7 硬门的活,落卡时标清;执行时 `/work` 会停等我 YES。
 - 这是源头②的统一入口;`/track` 已并入(轻量 park 一张卡 = `/team <一句话>` 直接确认落)。
