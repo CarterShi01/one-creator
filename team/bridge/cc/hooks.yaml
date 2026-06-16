@@ -58,6 +58,14 @@ hooks:
     enabled: true
     desc: "学习回流纪律:高价值结论用 reflux_deposit 回流回可移植脑记忆(ADR 0021)"
 
+  - name: board-feedback         # → ~/.claude/hooks/oc-board-feedback.sh
+    event: UserPromptSubmit      # ★UserPromptSubmit 支持 additionalContext(实测合法)
+    file: board-feedback.sh
+    scope: global
+    gate: oc-project
+    enabled: true
+    desc: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
+
   # ── 范式预留示例(enabled:false,展示 role-scope 怎么声明;projector 暂只物化 global)──
   # - name: dev-postedit-lint
   #   event: PostToolUse
