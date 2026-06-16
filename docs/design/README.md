@@ -31,6 +31,7 @@ last_reconciled: "2026-06-15"
 | [`card-sources.md`](card-sources.md) | 卡 4 源头 · ②借 CC 大脑拆卡 · ①↔②等价性 · profile/project 两维对齐 | 0020(superseded) · 0019 · 0004 |
 | [`control-plane.md`](control-plane.md) | persona 两实例 · plan_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
 | [`learning-loop.md`](learning-loop.md) | reflux v2 · 记忆/skill 分层 · 诚实边界 | 0021 · 0005 |
+| [`interaction-alignment.md`](interaction-alignment.md) | 手↔Hermes 三处一致 · /team /work /reflux 假肢 · OC=文件夹属性 · brain-mcp 薄复用不变量 · **含待落地清单** | 0011 · 0013 · 0020 · 0021 · 0004 |
 
 > 待建章节:multi-project / team-roster / workflow / deploy(ADR 0004/0007/0019/0018)。
 

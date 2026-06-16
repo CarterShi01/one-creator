@@ -1,0 +1,125 @@
+---
+doc: design
+title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + /team /work /reflux"
+adrs: ["0011", "0013", "0020", "0021", "0004"]
+last_reconciled: "2026-06-16"
+---
+
+# 交互对齐(手 ↔ Hermes)
+
+> 本章讲**外部手(现行 CC,以后 Codex)的交互层怎么和 Hermes 原生对齐** —— 让你在 plain CC 和 OC 之间
+> 自由切换,且 **CC / Hermes chat / Hermes CLI** 三处体验一致。
+> ⚠️ **含已落地与待落地两部分**:§1–§7 是设计,**§8 明确标哪些已在分支 `work/oc-cc-smoothness`(P1–P5)、
+> 哪些还只是定了没做**。先看 §8 再读细节。
+
+## 1. 核心:OC 是"文件夹属性",不是"模式"
+
+默认 plain CC;OC 能力**按上下文自动浮现**,不是你手动进入的模式。
+
+- **门(chrome 要不要冒头)= 这个项目的 board 有没有【活卡】**(todo/ready/running/blocked)。有 → 激活
+  (开场列队列、board-feedback、/team /work 有意义);全 done/archived(消费完)→ **自动回静默,体感=纯原生 CC**。
+- **没有"初始化 OC 仓"这一步**(`brain-mcp/project.py`:任何目录就是项目,basename/remote 解析,不需要 marker)。
+  **第一张活卡 = 开关打开;消费完 = 开关熄灭**(board/记忆永久留在 hub,只是提示层静默)。
+- **工具 ≠ 门**:brain-mcp 工具(consult/plan_commit/…)注册一次后**任何会话都在**;门只管被动提示,不管工具。
+  所以"看这活该给谁"这类能力**随时够得着**,不依赖 chrome 或 persona。
+- `.oc-project` marker 是 ADR 0004 的 legacy(身份已迁入 registry),**不再当激活信号**。
+
+## 2. 共享底座 + brain-mcp = 薄复用门(一致性不变量)
+
+```
+共享底座 = 原生 Hermes 函数(hermes_cli.kanban_decompose / roster / memory / board)
+  ├─ Hermes(chat=CLI) → 直接调原生(它就是脑)        ← 无命令,原生/自动
+  └─ 外部手(CC/Codex)→ 经 brain-mcp(薄 façade,复用原生)→ 显式命令调
+                        brain-mcp 不重实现,只是"手伸进脑的门"
+```
+
+**一致性焊点 = 不变量:`brain-mcp 永远薄复用原生、绝不重实现`。** 这样多少只手经它够到的都 == Hermes 原生的。
+- 已有正例:`plan_tools` reuse `hermes_cli.kanban_decompose`(NOT reimplemented)。
+- 反例(待修,见 §6):`team_tools.consult` 现在是个自造的关键词 router → **违反不变量**。
+- 该做成 **CI 不变量**:consult 引的 prompt 必须 == 原生 `_SYSTEM_PROMPT`,漂了编译失败(对齐 `consistency-invariants-as-ci-rules`)。
+
+## 3. "三处" = 其实只有两个运行时
+
+`scripts/oc` 头里写死:**Hermes chat(webui)和 Hermes CLI 跑同一个大脑、共享 `hermes-home`**(profile/skill/memory/session)——
+"换入口,不换脑"。→ **它俩一致是免费的**(定义一次都有)。真正要工程化的只有 **CC ↔ Hermes-agent**。
+
+- Hermes 侧"定义可调用动词"= **skill**(住 `<profile>/skills/`,注入 `<available_skills>`,chat+CLI 共享)。
+- 一致做法 = roster 同款"一份源 → 两处物化":**一份 verb spec → Hermes skill + CC slash 命令**,底层同打原生函数。
+- **但不对称(见 §4):别强求字面同键** —— Hermes 把一些动词原生化/自动化了,硬给它配 `/work`/`/reflux` 是倒退。
+
+## 4. 三个手命令 = 够到 Hermes 原生的假肢(不对称)
+
+这三个命令是**外部手为够到 Hermes 原生能力而装的假肢**;Hermes 侧三样全是原生/自动,一个命令都不要。
+
+| 手命令 | CC(显式敲) | Hermes(chat/CLI,原生) | 共享底座 |
+|---|---|---|---|
+| `/team` | 命令,让 CC Opus 模拟 orchestrator | **跟 orchestrator profile 对话本身就是 team** | roster + 原生 decompose prompt + plan_commit |
+| `/work` | 拉卡(CC 是 pull 型外部手) | **dispatcher 自动派 native worker**(push),不用敲 | awaiting_hand/signal vs native worker,同块 board |
+| `/reflux` | 命令(把学习送回脑) | **Hermes 原生学习闭环(直接写自己记忆)** | 手专有桥;Hermes 没有也不需要 |
+
+> **`/reflux` 是纯外部手专有**:Hermes 是脑、原生就在学习(background_review/memory),不会"回流给自己"。
+
+## 5. `/team` — 统一规划(咨询 ↔ 拆 ↔ 落卡,一条对话,递归)
+
+合并"咨询"和"拆卡执行"为**一个命令、一段对话**——解决两命令割裂导致"咨询时给的意见落卡时丢失"。
+
+- **一条对话共享上下文**:`/team [目标]` 进规划对话 → 咨询/预览 → 你边聊边改 → **你显式点头才 `plan_commit` 落卡**。
+  - **落卡永远显式确认**,不做"带参数=静默落卡"(对共享 board 的写不该 surprise);咨询本身即预览,所以零额外负担。
+  - `/track`(P3)**退役并入** `/team` 的简单情形。
+- **规划对话化 / 执行委派化**:roster **进 `/team` 时项目作用域加载一次**(只本项目角色+共享 core,~5-10 个,不是全 22),
+  咨询执行复用;**subagent 只用于执行**(落卡后 `/work` 起角色 subagent 干)。→ 化解"别浪费 vs 要共享上下文"。
+- **递归(profile 是棵树)**:roster 的 division+tier = 树边。`/team` 列本层节点;`/team <task>` dry-run 路由;
+  `/team <role>` **进子节点**(起该 role 的窄身份 subagent)→ 若它是 orchestrator,里面可再 `/team`/落卡 → 深度无限
+  (= Hermes 看板 orchestrator 链)。**谁能再拆 = roster 的 tool-policy 决定**(orchestrator 节点有 plan_commit,leaf 没有)。
+- **诚实差别**:CC "进子 profile" = 起 subagent(委派/借视角对话),**不是** Hermes webui 那种常驻并行 profile session。
+
+## 6. consult 的"一致"= 面 + prompt 同源,LLM 故意不同
+
+"一致"**不是路由结果完全相同**,而是:**路由面(roster 的 description)+ 系统 prompt 和 Hermes 看到的同源;LLM 故意不同。**
+
+- **路由契约(同源)**= 物化出的 profile description(`gen-profiles` 给原生 `_build_roster` 的那份)+ **`import` 原生
+  `kanban_decompose._SYSTEM_PROMPT/_USER_TEMPLATE`**(不抄)。三家(Hermes/CC consult/eval)共用。
+- **LLM(故意不同,省钱)**:Hermes/eval 用 ① 便宜模型(cli-proxy/brain-model,给异步);**CC consult 用 CC 自己的
+  Opus(flat 订阅 0 边际 + 更聪明,给交互)**。→ **除 LLM 外尽可能同源**。
+- 现成原语:`team-ops/routing/score_native.py:route_decompose` 已 `import` 原生 prompt 跑 dry-run,只是埋在 eval 里
+  没接到生产 consult。**consult 改坐它上面,关键词版降级为离线兜底。**
+
+## 7. `reflux` — 自动触发 + 判断把关(别纯手动,也别原样 dump)
+
+reflux 是手专有桥(§4)。两个极端都不对:**纯手动 = 漏**(靠模型记得 = 必漏 = 背叛"不锁死");
+**纯自动 dump = 污染**(违反有界/联邦记忆,跨项目污染是头号反模式)。
+
+→ **照抄 Hermes 原生形态(background_review:自动但筛)**:**触发自动 + 内容判断把关**。
+- 触发自动(会话末/周期,别靠模型记得)→ 不漏;内容只上浮"会改变未来跨任务决策"的 → 不污染。
+- 落项目记忆(git)+ 每周 reflect 摘要 → **founder 可在周报里看回流了啥、随手 prune**(自动不等于失控)。
+- CC 约束:Stop hook 不能注入 additionalContext → 用 block 版 Stop 或周期 UserPromptSubmit nudge(不打断)。
+- **分阶段**:先"自动触发 + 模型判断 + 可审",验过内容质量再加重自动化;别在判断没验前全自动。
+
+## 8. 状态:已落地 / 待落地
+
+### 已落地(分支 `work/oc-cc-smoothness`,P1–P5)
+- **P1** 上下文 hook + `--apply` 一键注册 brain-mcp。⚠️**门钉错了信号**(`.oc-project` marker),真环境不触发 → 待 §1 gate-B 修。
+- **P2** 单人默认座舱,thin 失明面收窄给远程/不可信手。
+- **P3** `/track` + "看板只在跨边界时出现"边界节。⚠️ `/track` 按 §5 应**退役并入 `/team`**。
+- **P4** board-feedback(UserPromptSubmit 增量注入)。
+- **P5** `/reflux` 命令(显式)。⚠️ 按 §7 应演进到**自动触发 + 判断**。
+
+### 待落地(这几轮聊定、尚未实现 —— 落地清单)
+1. **P1 门改判据**:`.oc-project` marker → **"board 有活卡"(gate B)**;session-start **空队列彻底闭嘴**。(P1 当前在真仓里实际不触发,这是最该先补的。)
+2. **`/team` 统一命令**:咨询↔拆↔落卡一条对话、共享上下文、**显式落卡门**、递归(树)、**项目作用域 roster**、执行才下放 subagent。
+3. **consult 改走原生 decompose dry-run**:把 `route_decompose` 提成共享原语,consult 坐其上(LLM=CC Opus 交互 / ① 模型异步);关键词版降级兜底。
+4. **`/track` 退役**,并入 `/team`。
+5. **一致性 CI 不变量**:brain-mcp routing/decompose 必须 `import` 原生;consult 的 prompt 必须 == 原生 `_SYSTEM_PROMPT`,漂了编译失败。
+6. **command projector**:一份 verb spec → Hermes skill + CC 命令(物化机制,同 role projector 范式)。
+7. **`reflux` 自动触发 + 判断把关**(§7);保留 `/reflux` 显式,补自动路径。
+8. **项目作用域 `/team` roster**:用 master 新进的"项目级 profile 机制(roster `project:` 标签 + 项目感知 projector)"。
+
+> 另:e2e 阶段(已入 master)还挂着两条 **brain-mcp 健壮性建议**(非本章主线,但相关):
+> ① `P.resolve` 对"不带 board/project 又不报 roots"的客户端应 **fail-fast/超时**,绝不无限死等 `roots/list`;
+> ② `_io` 的 `3×busy_timeout` 重试设总等待上限。详见 `e2e/report/oc-cc-iteration-findings.md` #7。
+
+## 关联
+- [`control-plane.md`](control-plane.md)(persona 两实例 / plan_commit 单写者 / 手失明)· [`execution-model.md`](execution-model.md)(bridge / source-agnostic 后端)·
+  [`card-sources.md`](card-sources.md)(源头② / 看板只在跨边界时出现)· [`learning-loop.md`](learning-loop.md)(reflux v2)。
+- ADR 0011(persona/失明)· 0013(work-mode)· 0020(交互面落手,superseded 核心并入)· 0021(reflux)· 0004(project resolver)。
+- 决策散在本轮对话,尚无专属 ADR(待补:`/team` 统一命令 + consult=原生 dry-run + reflux 自动触发)。
