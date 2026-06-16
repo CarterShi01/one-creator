@@ -250,6 +250,7 @@ roles:
     autonomy: hitl-assistant        # 装/部署/改 roster 等大动作创始人拍板
     hand: none                      # 脑侧 chat 驱动:在容器内(hermes + 挂载的 team/ 都在)直接跑 advisor/install-team/gen/checkup
     spawn: leaf
+    model: brain-model              # ★默认走 Anthropic(tool-calling 强,agentic 全流程靠它);webui 下拉框选了别的则以下拉为准。tc-code/hy3-preview 对工具调用不够
     toolsets: [hermes-cli, terminal, file]   # 跑 advisor/gen-profiles/install-team/checkup + 编辑 team/ as-code
     skills: [team-ops-lifecycle]
     plugins: []
