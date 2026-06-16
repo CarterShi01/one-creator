@@ -33,14 +33,18 @@ last_reconciled: "2026-06-16"
 
 ## 能力分层 — 项目域落 profile 轴,skill/MCP 随 profile(精化 ADR 0024)
 
-> **演进说明**:ADR 0024 原把项目域设计成"skill/MCP/agents 三轴各自联邦";复盘后收敛为**单轴** —— **项目域只落 profile,skill/MCP 作为 profile 的装备随它走**。理由:skill/MCP 从不被独立派卡,只在 agent loop 内被消费,故不该有独立的项目 scope。脊柱框架见 [`system-model.md`](system-model.md#脊柱profile--脑手的关节第一公民)。(ADR 0024 框架已落后于本现状,待补一行修订。)
+> **演进说明**:ADR 0024 原把项目域设计成"skill/MCP/agents 三轴各自联邦";复盘后收敛为**单轴** —— **项目域只落 profile/角色,skill/MCP 是它的装备随它走**(skill/MCP 从不被独立派卡,只在 agent loop 内消费;派活/路由的颗粒是 profile)。脊柱框架见 [`system-model.md`](system-model.md)。ADR 0024 已补 2026-06-16 修订对齐。
 
-- **单位 = profile**:项目专属能力 = 项目专属 profile(+ 共享全局角色);skill/MCP 挂 profile 下、随 profile 进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/skills/`),roster 按 slug **分配**给 profile(零重复)。
-- **执行器决定 profile 定义在哪**:
-  - **CC 执行器**:repo 的 `.claude/skills`(skill)、`.mcp.json`(mcp)、`.claude/agents`/`CLAUDE.md`(人设)= "该项目的 CC profile",**CC 原生、随仓走、零自建**。✔ 已落:idea-factory `.claude/skills/ruthless-vc`(毒辣投资人,只在该仓激活)。
-  - **Hermes 执行器**:`hermes-home/profiles/<role>`;skill 在 `<profile>/skills`(roster 从 registry 分配),mcp 在 profile `config.yaml`。
-- **不再做**:① 独立的"项目 scope skill/mcp"机制(原型 `oc-workspace-skills.py`/external_dirs **已删**)—— 给 Hermes profile 装备 skill 的正路 = 既有 `roster` → `install-team`(放进 `<profile>/skills`),无独立机制;② 给 CC 另造脱离原生的 skill/mcp 管理器(违 glue-only —— CC 原生 `.claude/skills`+`.mcp.json` 已有)。
-- **限爆炸**:profile 只带它被分配的 skill/MCP → 单个工作现场天然瘦;全局集再大也不撑爆任何一次上下文。融合开源流程(discover→看一眼/试一次→放进对的 profile/repo→commit)见 `docs/skill-ecosystem-and-management-research.md`。
+- **单位 = profile/角色**:项目专属能力 = **roster 里打 `project: <slug>` 标签的角色**(+ 共享的全局角色);skill/MCP 挂角色下、随它进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/skills/`),roster 按 slug **分配**给角色(零重复)。
+- **统一管理 + 部署(OC 全程不感知具体项目、不碰项目 repo)**:
+  - 定义:`team/roster.yaml`(角色 + `project:` 标签)+ `team/roles/<role>.md`(SOUL),单一真相源。
+  - `gen-profiles` → `install-team` → `hermes-home/profiles/<role>` = 真 Hermes profile(**chat 可选**)。
+  - `project.sh cc --apply` **项目感知**:按活动 slug(`OC_PROJECT` 或 cwd 经 brain-mcp `slug_from_path`)部署 `{全局角色 ∪ project==活动slug 的角色}` 到**执行器** `~/.claude/agents/<role>.md`,**prune 掉别项目的角色**。远程 Codex 同套(`OC_CC_HOME` + git 契约)。
+  - ✔ 首例:**ruthless-vc**(`project: idea-factory`,毒辣投资人)——进 idea-factory 才部署、别处自动 prune(`selftest_projector` 26/26 含此校验)。
+- **区分两类(别再混)**:**OC 团队角色**(如 ruthless-vc:可复用、跨执行器)→ 归 OC 团队、投影到执行器;**随仓走、仓主自管的 skill**(如 idea-factory 的 `run-llm-batch` build 工具)→ 才住项目 repo 的 `.claude`。
+- **不再做**:独立的"项目 scope skill/mcp"机制(原型 `oc-workspace-skills.py`/external_dirs **已删**);给 CC 另造脱离原生的管理器(违 glue-only)。
+- **限爆炸**:角色只带被分配的 skill/MCP + projector 只部署该项目的角色 → 单个工作现场天然瘦;全局超集再大也不撑爆任何一次上下文。
+- **scoping 边界(诚实)**:CC 执行器**严格 scoped**(按项目 prune);Hermes chat 的 profile 下拉**全局可见**(原生无按项目过滤,严格隐藏需改 webui,暂缓)。
 
 ## 关联
 - ADR 0021(学习面回流回脑)· 0005(可插拔个人上下文 + 三层记忆联邦)· 0024(能力三面联邦分层 + scoping)。

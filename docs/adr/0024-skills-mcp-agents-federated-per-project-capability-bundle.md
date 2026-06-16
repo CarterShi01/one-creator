@@ -59,7 +59,7 @@ session: "2026-06-15 融合开源 skill 高频化 → 找/融/管流程 + 是否
 - **执行器决定 profile 定义在哪**:CC 执行器 = repo 的 `.claude/skills`+`.mcp.json`(CC 原生、零自建,= 该项目的 CC profile;已落 idea-factory `.claude/skills/ruthless-vc`);Hermes 执行器 = `hermes-home/profiles/<role>`,skill 经 `roster`→`install-team` 放进 `<profile>/skills`。
 - **撤销**(过度工程,违 glue-only):上文"后续动作"里的 external_dirs 注入钩子 / `team.yaml` skills 层 / `mcp.yaml` 项目层 / tap+lockfile+CI 扫描门。原型 `team/scripts/oc-workspace-skills.py`+selftest **已删**(commit 1988a3c)。
 - **仍有效**:联邦原则(全局 + 项目专属、冲突项目胜、引用不吞并)、profile 守正交、限爆炸靠 scoping —— 只是现在全部表达在 **profile** 这一层,而非 skill/mcp 三层。
-- **未来(需要时,仍 profile 级)**:Hermes 侧"项目专属角色 / 角色按项目 scope"= roster 加 project 标签或项目 roster 子集,不是 skill 级。
+- **已实现(项目级 profile 机制,本次落地)**:roster 加 `project: <slug>` 标签 + `project.sh cc --apply` 改项目感知(按活动 slug 部署 `{全局 ∪ 该项目}` 角色到执行器 `~/.claude`、prune 别项目;活动 slug 经 `OC_PROJECT` 或 cwd 复用 brain-mcp `slug_from_path`)。`gen-profiles`/`install-team` 出 Hermes profile(chat 可选)。首例 = `ruthless-vc`(`project: idea-factory`),`selftest_projector` 26/26。OC 全程不感知具体项目、不碰项目 repo;远程 Codex 同套(`OC_CC_HOME`)。
 - 现状真相源:`docs/design/system-model.md`(脊柱节)+ `learning-loop.md`(能力分层节)。
 
 > 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/`;本 ADR 的 §Decision/后续动作 已被上面"2026-06-16 修订"收敛。
