@@ -292,5 +292,16 @@ roles:
     skills: [notebook-synthesis]
     plugins: []
     description: "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送"
+  - name: notebook-editor
+    tier: optional
+    division: knowledge
+    autonomy: hitl-assistant        # 交互式、你驱动:CC 里帮你建/搜/链/整理笔记,你在环中
+    hand: claude-code               # ★交互手(与园丁/综合者 hand:none 相反):走 CC,装配 claude-obsidian
+    spawn: leaf
+    project: notebook-manager       # ★项目级:进 notebook-manager 工作区才投影为 CC subagent
+    toolsets: [hermes-cli, file]
+    skills: []                      # 笔记操作能力来自 plugin;本仓笔记约定写在 SOUL
+    plugins: [claude-obsidian/claude-obsidian]   # 交互操作 Obsidian 笔记库的命令(来源在 bridge/plugins.yaml)
+    description: "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送"
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting

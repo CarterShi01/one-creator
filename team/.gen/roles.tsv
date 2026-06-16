@@ -27,3 +27,4 @@ agent-ops|core|none
 ruthless-vc|core|claude-code
 notebook-gardener|optional|none
 notebook-synthesizer|optional|none
+notebook-editor|optional|claude-code

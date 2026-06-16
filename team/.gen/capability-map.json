@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": "M01",
+      "id": "M08",
       "type": "M",
       "name": "a-browser",
       "kind": "browser-automation",
@@ -12,7 +12,7 @@
       "used_by": []
     },
     {
-      "id": "M02",
+      "id": "M09",
       "type": "M",
       "name": "a-cu",
       "kind": "computer-use",
@@ -23,7 +23,7 @@
       "used_by": []
     },
     {
-      "id": "M03",
+      "id": "M10",
       "type": "M",
       "name": "a-win",
       "kind": "windows-uia",
@@ -34,7 +34,7 @@
       "used_by": []
     },
     {
-      "id": "M04",
+      "id": "M11",
       "type": "M",
       "name": "gh",
       "kind": "cli",
@@ -46,7 +46,7 @@
       "used_by": []
     },
     {
-      "id": "M05",
+      "id": "M12",
       "type": "M",
       "name": "lark",
       "kind": "im-docs",
@@ -57,7 +57,7 @@
       "used_by": []
     },
     {
-      "id": "M06",
+      "id": "M13",
       "type": "M",
       "name": "notion",
       "kind": "docs",
@@ -68,7 +68,7 @@
       "used_by": []
     },
     {
-      "id": "M07",
+      "id": "M14",
       "type": "M",
       "name": "playwright",
       "kind": "browser-automation",
@@ -82,7 +82,7 @@
       ]
     },
     {
-      "id": "P01",
+      "id": "P27",
       "type": "P",
       "name": "anthropics-skills/document-skills",
       "description": "办公文档产物技能包(anthropics/skills),4 个 skill:docx(目录/页眉脚/修订)、xlsx(图表/透视表/零公式错误)、pptx(母版/备注/批注)、pdf(提取/合并/水印/表单填充/OCR)。驱动 Claude 生成或编辑 Word/Excel/PPT/PDF。",
@@ -106,6 +106,7 @@
         "market-researcher",
         "marketing-lead",
         "mongolist",
+        "notebook-editor",
         "notebook-gardener",
         "notebook-synthesizer",
         "oc-revolution",
@@ -121,7 +122,7 @@
       ]
     },
     {
-      "id": "P02",
+      "id": "P28",
       "type": "P",
       "name": "aso/aso-skills",
       "description": "App Store 优化(ASO)技能:关键词研究、元数据、截图优化、商店 listing A/B 测试,覆盖 App Store / Google Play(国内商店待自建)。",
@@ -132,7 +133,18 @@
       ]
     },
     {
-      "id": "P03",
+      "id": "P29",
+      "type": "P",
+      "name": "claude-obsidian/claude-obsidian",
+      "description": "在 Claude Code 里交互操作 Obsidian 笔记库:建/搜/链/整理笔记、按 vault 约定组织。notebook-editor 角色用(配本仓 /notebook = Obsidian 主力 + SilverBullet 只读)。",
+      "url": "https://github.com/AgriciDaniel/claude-obsidian",
+      "license": "(开源,见 repo)",
+      "used_by": [
+        "notebook-editor"
+      ]
+    },
+    {
+      "id": "P30",
       "type": "P",
       "name": "knowledge-work/brand-voice",
       "description": "官方品牌声音(partner Tribe AI):/discover-brand(跨平台搜集品牌素材)、/generate-guidelines(voice pillars + We Are/We Are Not)、/enforce-voice。让所有产出口径统一。",
@@ -143,7 +155,7 @@
       ]
     },
     {
-      "id": "P04",
+      "id": "P31",
       "type": "P",
       "name": "knowledge-work/customer-support",
       "description": "官方客服:/triage(工单分级路由)、/research、/draft-response、/escalate、/kb-article;P1-P4 工单框架。集成 Intercom/HubSpot/Jira/Zendesk 类。",
@@ -154,7 +166,7 @@
       ]
     },
     {
-      "id": "P05",
+      "id": "P32",
       "type": "P",
       "name": "knowledge-work/design",
       "description": "官方设计:评审/设计系统/UX 文案/无障碍/研究综合/开发交付。6 命令:/critique、/design-system、/handoff、/ux-copy、/accessibility(WCAG)、/research-synthesis。可接 Figma 增强。",
@@ -165,7 +177,7 @@
       ]
     },
     {
-      "id": "P06",
+      "id": "P33",
       "type": "P",
       "name": "knowledge-work/finance",
       "description": "官方财务会计(仅辅助、不提供财税建议):/journal-entry、/reconciliation、/income-statement、/variance-analysis、/sox-testing;覆盖记账/对账/财报/差异/close/SOX。集成 Snowflake/BigQuery。",
@@ -176,7 +188,7 @@
       ]
     },
     {
-      "id": "P07",
+      "id": "P34",
       "type": "P",
       "name": "knowledge-work/marketing",
       "description": "官方营销:内容/活动/品牌/竞品/绩效。7 命令:/draft-content、/campaign-plan、/brand-review、/competitive-brief、/performance-report、/seo-audit、/email-sequence。集成 HubSpot/Canva/Ahrefs 等。",
@@ -187,7 +199,7 @@
       ]
     },
     {
-      "id": "P08",
+      "id": "P35",
       "type": "P",
       "name": "knowledge-work/product-management",
       "description": "官方产品管理,战略到执行全流程。7 命令:/write-spec(PRD)、/roadmap-update、/stakeholder-update、/synthesize-research、/competitive-brief、/metrics-review、/brainstorm;集成 Linear/Jira/Figma/Amplitude 等。",
@@ -198,7 +210,7 @@
       ]
     },
     {
-      "id": "P09",
+      "id": "P36",
       "type": "P",
       "name": "knowledge-work/sales",
       "description": "官方销售:潜客调研/管线/成交。命令 /call-summary、/forecast、/pipeline-review;skill account-research、call-prep、draft-outreach、competitive-intelligence 等。集成 HubSpot/Clay/ZoomInfo。",
@@ -209,7 +221,7 @@
       ]
     },
     {
-      "id": "P10",
+      "id": "P37",
       "type": "P",
       "name": "knowledge-work/small-business",
       "description": "官方小微企业:15 atomic skill + 15 命令 + 自然语言路由。覆盖财务(/plan-payroll、/close-month、/price-check、/tax-prep)、销售营销、客户运营、经营情报(/monday-brief、/quarterly-review)。一人公司端到端经营。",
@@ -220,7 +232,7 @@
       ]
     },
     {
-      "id": "P11",
+      "id": "P38",
       "type": "P",
       "name": "marketingskills",
       "description": "Corey Haines 的营销技能包(skillkit,42 skill):文案、内容策略、SEO、邮件、CRO、增长、定位、AARRR 等市场营销全域。需 `npx skillkit install`。",
@@ -235,7 +247,7 @@
       ]
     },
     {
-      "id": "P12",
+      "id": "P39",
       "type": "P",
       "name": "official/code-review",
       "description": "官方 PR 自动代码审查。/code-review 并行起 5 个 Sonnet 子 agent,从 CLAUDE.md 合规、bug 检测、git 历史、过往 PR 评论、注释核对五角度审改动,按置信度汇总。合入前抓 bug 与规范违规。",
@@ -246,7 +258,7 @@
       ]
     },
     {
-      "id": "P13",
+      "id": "P40",
       "type": "P",
       "name": "official/commit-commands",
       "description": "官方 git 工作流自动化:/commit(匹配项目提交风格暂存并提交)、/commit-push-pr(提交+推送+建 PR 一步)、/clean_gone(清理远端已删的本地分支)。",
@@ -257,7 +269,7 @@
       ]
     },
     {
-      "id": "P14",
+      "id": "P41",
       "type": "P",
       "name": "official/frontend-design",
       "description": "官方前端设计指导。frontend-design skill 在前端工作时自动触发,引导在排版/动效/视觉细节上做大胆专业的设计,避免千篇一律的 AI 默认审美。",
@@ -269,7 +281,7 @@
       ]
     },
     {
-      "id": "P15",
+      "id": "P42",
       "type": "P",
       "name": "official/pr-review-toolkit",
       "description": "官方 PR 深度审查工具箱。/pr-review-toolkit:review-pr 可指定维度(comments/tests/errors/types/code/simplify),背后 6 个专精子 agent:comment-analyzer、pr-test-analyzer、silent-failure-hunter、type-design-analyzer、code-reviewer、code-simplifier。",
@@ -280,7 +292,7 @@
       ]
     },
     {
-      "id": "P16",
+      "id": "P43",
       "type": "P",
       "name": "official/security-guidance",
       "description": "官方实时安全护栏(2026)。PreToolUse hook 编辑文件时模式匹配约 25 类高危模式(注入/XSS/eval/反序列化等,零模型成本),每轮结束后台模型审完整 git diff 抓逻辑级漏洞(授权绕过/IDOR)。内部数据 PR 安全评论降 30–40%。需 CC≥2.1.144。",
@@ -291,7 +303,7 @@
       ]
     },
     {
-      "id": "P17",
+      "id": "P44",
       "type": "P",
       "name": "semgrep/semgrep",
       "description": "Semgrep 真 SAST/SCA/secret 扫描的 MCP:5000+ OSS 规则、语义级静态分析(非正则),在 CC 内即扫即修,覆盖注入/反序列化/SSRF/硬编码凭证等。",
@@ -302,7 +314,7 @@
       ]
     },
     {
-      "id": "P18",
+      "id": "P45",
       "type": "P",
       "name": "seo-geo/seo-geo",
       "description": "SEO + GEO(生成式引擎优化/AI 搜索可见性)技能:关键词、内容结构、技术 SEO,以及面向 ChatGPT/Perplexity/Gemini AI 回答的 GEO 优化(robots/llms.txt/JSON-LD)。",
@@ -313,7 +325,7 @@
       ]
     },
     {
-      "id": "P19",
+      "id": "P46",
       "type": "P",
       "name": "superpowers/superpowers",
       "description": "Jesse Vincent(obra)的工程方法论技能套件:强制 brainstorm→plan→implement 的纪律化工作流、TDD、调试方法、git/PR 规范、子 agent 调度。给工程手装上'怎么严谨地干活'的元方法。",
@@ -330,7 +342,7 @@
       ]
     },
     {
-      "id": "P20",
+      "id": "P47",
       "type": "P",
       "name": "wshobson/api-scaffolding",
       "description": "REST/GraphQL API 脚手架:backend-architect、graphql-architect、django-pro、fastapi-pro agent + fastapi-templates。框架选型与项目骨架生成。",
@@ -341,7 +353,7 @@
       ]
     },
     {
-      "id": "P21",
+      "id": "P48",
       "type": "P",
       "name": "wshobson/backend-development",
       "description": "后端全流程:backend-architect、event-sourcing-architect、temporal-python-pro、tdd-orchestrator、performance-engineer、security-auditor 等 agent + /feature-development;CQRS/event-store/saga/微服务/Temporal 编排 skill。",
@@ -353,7 +365,7 @@
       ]
     },
     {
-      "id": "P22",
+      "id": "P49",
       "type": "P",
       "name": "wshobson/cicd-automation",
       "description": "CI/CD 自动化:deployment-engineer、devops-troubleshooter、terraform-specialist 等 agent + /workflow-automate;GitHub Actions/GitLab CI 模板、部署流水线、密钥管理 skill。",
@@ -364,7 +376,7 @@
       ]
     },
     {
-      "id": "P23",
+      "id": "P50",
       "type": "P",
       "name": "wshobson/data-engineering",
       "description": "数据工程:data-engineer agent + /data-pipeline、/data-driven-feature;Airflow DAG、dbt、Spark 优化、数据质量框架 skill。ETL/数仓/批处理。",
@@ -375,7 +387,7 @@
       ]
     },
     {
-      "id": "P24",
+      "id": "P51",
       "type": "P",
       "name": "wshobson/kubernetes-operations",
       "description": "K8s 运维:kubernetes-architect agent + k8s manifest 生成、Helm 脚手架、安全策略、GitOps 工作流 skill。清单/网络/安全/可观测/扩缩容。",
@@ -386,7 +398,7 @@
       ]
     },
     {
-      "id": "P25",
+      "id": "P52",
       "type": "P",
       "name": "wshobson/machine-learning-ops",
       "description": "MLOps:ml-engineer、mlops-engineer、data-scientist agent + /ml-pipeline;训练流水线、超参调优、模型部署、实验追踪、推荐系统流水线 skill。",
@@ -397,7 +409,7 @@
       ]
     },
     {
-      "id": "P26",
+      "id": "P53",
       "type": "P",
       "name": "wshobson/qa-orchestra",
       "description": "多 agent QA 编排(实为 Anasss 出品,wshobson 仅收录):10 个 agent(orchestrator/functional-reviewer/test-scenario-designer/browser-validator/automation-writer/bug-reporter 等)+ Chrome MCP 实时验证。一次变更跑全 QA 流程到出 bug 报告,栈无关。",
@@ -408,7 +420,7 @@
       ]
     },
     {
-      "id": "R01",
+      "id": "R25",
       "type": "R",
       "name": "chief-consultant",
       "division": "leadership",
@@ -422,7 +434,7 @@
       ]
     },
     {
-      "id": "R02",
+      "id": "R26",
       "type": "R",
       "name": "cto",
       "division": "leadership",
@@ -438,7 +450,7 @@
       ]
     },
     {
-      "id": "R03",
+      "id": "R27",
       "type": "R",
       "name": "chief-of-staff",
       "division": "leadership",
@@ -454,7 +466,7 @@
       ]
     },
     {
-      "id": "R04",
+      "id": "R28",
       "type": "R",
       "name": "architect",
       "division": "engineering",
@@ -475,7 +487,7 @@
       ]
     },
     {
-      "id": "R05",
+      "id": "R29",
       "type": "R",
       "name": "dev",
       "division": "engineering",
@@ -496,7 +508,7 @@
       ]
     },
     {
-      "id": "R06",
+      "id": "R30",
       "type": "R",
       "name": "frontend",
       "division": "engineering",
@@ -516,7 +528,7 @@
       ]
     },
     {
-      "id": "R07",
+      "id": "R31",
       "type": "R",
       "name": "qa",
       "division": "engineering",
@@ -537,7 +549,7 @@
       ]
     },
     {
-      "id": "R08",
+      "id": "R32",
       "type": "R",
       "name": "security",
       "division": "engineering",
@@ -557,7 +569,7 @@
       ]
     },
     {
-      "id": "R09",
+      "id": "R33",
       "type": "R",
       "name": "code-reviewer",
       "division": "engineering",
@@ -577,7 +589,7 @@
       ]
     },
     {
-      "id": "R10",
+      "id": "R34",
       "type": "R",
       "name": "devops",
       "division": "engineering",
@@ -597,7 +609,7 @@
       ]
     },
     {
-      "id": "R11",
+      "id": "R35",
       "type": "R",
       "name": "pm",
       "division": "product",
@@ -615,7 +627,7 @@
       ]
     },
     {
-      "id": "R12",
+      "id": "R36",
       "type": "R",
       "name": "designer",
       "division": "design",
@@ -634,7 +646,7 @@
       ]
     },
     {
-      "id": "R13",
+      "id": "R37",
       "type": "R",
       "name": "data",
       "division": "data",
@@ -653,7 +665,7 @@
       ]
     },
     {
-      "id": "R14",
+      "id": "R38",
       "type": "R",
       "name": "mongolist",
       "division": "domain",
@@ -669,7 +681,7 @@
       ]
     },
     {
-      "id": "R15",
+      "id": "R39",
       "type": "R",
       "name": "content-writer",
       "division": "gtm-marketing",
@@ -687,7 +699,7 @@
       ]
     },
     {
-      "id": "R16",
+      "id": "R40",
       "type": "R",
       "name": "growth",
       "division": "gtm-marketing",
@@ -705,7 +717,7 @@
       ]
     },
     {
-      "id": "R17",
+      "id": "R41",
       "type": "R",
       "name": "market-researcher",
       "division": "gtm-marketing",
@@ -722,7 +734,7 @@
       ]
     },
     {
-      "id": "R18",
+      "id": "R42",
       "type": "R",
       "name": "marketing-lead",
       "division": "gtm-marketing",
@@ -741,7 +753,7 @@
       ]
     },
     {
-      "id": "R19",
+      "id": "R43",
       "type": "R",
       "name": "seo",
       "division": "gtm-marketing",
@@ -760,7 +772,7 @@
       ]
     },
     {
-      "id": "R20",
+      "id": "R44",
       "type": "R",
       "name": "social-media",
       "division": "gtm-marketing",
@@ -777,7 +789,7 @@
       ]
     },
     {
-      "id": "R21",
+      "id": "R45",
       "type": "R",
       "name": "sales",
       "division": "gtm-sales",
@@ -795,7 +807,7 @@
       ]
     },
     {
-      "id": "R22",
+      "id": "R46",
       "type": "R",
       "name": "finance",
       "division": "ops-finance",
@@ -814,7 +826,7 @@
       ]
     },
     {
-      "id": "R23",
+      "id": "R47",
       "type": "R",
       "name": "support",
       "division": "ops-support",
@@ -831,7 +843,7 @@
       ]
     },
     {
-      "id": "R24",
+      "id": "R48",
       "type": "R",
       "name": "researcher",
       "division": "strategy",
@@ -847,7 +859,7 @@
       ]
     },
     {
-      "id": "R52",
+      "id": "R49",
       "type": "R",
       "name": "oc-revolution",
       "division": "meta",
@@ -865,7 +877,7 @@
       ]
     },
     {
-      "id": "R53",
+      "id": "R50",
       "type": "R",
       "name": "agent-ops",
       "division": "meta",
@@ -881,7 +893,7 @@
       ]
     },
     {
-      "id": "R54",
+      "id": "R51",
       "type": "R",
       "name": "ruthless-vc",
       "division": "leadership",
@@ -895,7 +907,7 @@
       ]
     },
     {
-      "id": "R55",
+      "id": "R57",
       "type": "R",
       "name": "notebook-gardener",
       "division": "knowledge",
@@ -911,7 +923,7 @@
       ]
     },
     {
-      "id": "R56",
+      "id": "R58",
       "type": "R",
       "name": "notebook-synthesizer",
       "division": "knowledge",
@@ -927,7 +939,22 @@
       ]
     },
     {
-      "id": "S01",
+      "id": "R59",
+      "type": "R",
+      "name": "notebook-editor",
+      "division": "knowledge",
+      "autonomy": "hitl-assistant",
+      "hand": "claude-code",
+      "does": "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送",
+      "skills": [],
+      "mcp": [],
+      "plugins": [
+        "anthropics-skills/document-skills",
+        "claude-obsidian/claude-obsidian"
+      ]
+    },
+    {
+      "id": "S16",
       "type": "S",
       "name": "autonomous-ai-agents",
       "description": "构建自治 AI agent 的方法论:目标分解、工具设计、ReAct 循环、护栏与失败兜底。",
@@ -936,7 +963,7 @@
       ]
     },
     {
-      "id": "S02",
+      "id": "S17",
       "type": "S",
       "name": "creative",
       "description": "创意创作:文案、内容、品牌叙事、种草/科普类文字。",
@@ -946,7 +973,7 @@
       ]
     },
     {
-      "id": "S03",
+      "id": "S18",
       "type": "S",
       "name": "data-science",
       "description": "数据科学:数据清洗/分析、统计建模、特征工程、可视化与质量评估。",
@@ -955,7 +982,7 @@
       ]
     },
     {
-      "id": "S04",
+      "id": "S19",
       "type": "S",
       "name": "devops",
       "description": "运维工程:部署、CI/CD、容器/编排、监控可观测、回滚。",
@@ -964,7 +991,7 @@
       ]
     },
     {
-      "id": "S05",
+      "id": "S20",
       "type": "S",
       "name": "diagramming",
       "description": "画图:架构图/流程图/时序图(mermaid 等),把设计可视化。",
@@ -974,7 +1001,7 @@
       ]
     },
     {
-      "id": "S06",
+      "id": "S21",
       "type": "S",
       "name": "dogfood",
       "description": "自用验证(dogfooding):像真实用户一样跑产品、抓 bug、出可用性反馈。",
@@ -983,7 +1010,7 @@
       ]
     },
     {
-      "id": "S07",
+      "id": "S22",
       "type": "S",
       "name": "github",
       "description": "GitHub 操作:PR、issue、CI、release,经 gh CLI 与仓库协作。",
@@ -994,7 +1021,7 @@
       ]
     },
     {
-      "id": "S08",
+      "id": "S23",
       "type": "S",
       "name": "kanban-orchestrator",
       "description": "看板编排:拆目标→建卡→标依赖→派给角色→升级→日报(cto 编排手艺,自己不执行)。",
@@ -1003,7 +1030,7 @@
       ]
     },
     {
-      "id": "S09",
+      "id": "S24",
       "type": "S",
       "name": "mlops",
       "description": "ML 运维:训练流水线、微调、模型部署自动化、实验追踪与监控。",
@@ -1012,7 +1039,7 @@
       ]
     },
     {
-      "id": "S10",
+      "id": "S25",
       "type": "S",
       "name": "notebook-gardening",
       "description": "笔记库园丁巡检:扫 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。",
@@ -1021,7 +1048,7 @@
       ]
     },
     {
-      "id": "S11",
+      "id": "S26",
       "type": "S",
       "name": "notebook-synthesis",
       "description": "笔记库知识综合/周复盘:读近期+跨库,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘笔记(只新增)。notebook-synthesizer 用,Hermes 原生自动化。本地自建 skill。",
@@ -1030,7 +1057,7 @@
       ]
     },
     {
-      "id": "S12",
+      "id": "S27",
       "type": "S",
       "name": "productivity",
       "description": "生产力/办公:状态汇总、所有权与容量追踪、简报、任务组织(幕僚/PM 类)。",
@@ -1046,7 +1073,7 @@
       ]
     },
     {
-      "id": "S13",
+      "id": "S28",
       "type": "S",
       "name": "research",
       "description": "深度研究:多源检索 + 事实核验 + 引用综合,产出有据可查的研究结论(选型/技术/政策背景)。",
@@ -1063,7 +1090,7 @@
       ]
     },
     {
-      "id": "S14",
+      "id": "S29",
       "type": "S",
       "name": "social-media",
       "description": "社媒运营:平台内容、社区互动、种草(小红书/抖音/视频号/公众号)。",
@@ -1072,7 +1099,7 @@
       ]
     },
     {
-      "id": "S15",
+      "id": "S30",
       "type": "S",
       "name": "software-development",
       "description": "软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。",
@@ -1088,7 +1115,7 @@
       ]
     },
     {
-      "id": "S32",
+      "id": "S31",
       "type": "S",
       "name": "team-ops-lifecycle",
       "description": "团队能力全生命链路:搜内部(advisor)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。agent-ops 角色用。本地自建 skill。",
@@ -1097,7 +1124,7 @@
       ]
     },
     {
-      "id": "S33",
+      "id": "S35",
       "type": "S",
       "name": "write-adr-from-decision",
       "description": "把一次决策写成标准 ADR(架构决策记录),含 Y-statement、上下文、取舍。本地自建 skill。",
@@ -1107,7 +1134,7 @@
       ]
     },
     {
-      "id": "S34",
+      "id": "S36",
       "type": "S",
       "name": "writing-plans",
       "description": "把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。",

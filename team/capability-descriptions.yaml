@@ -136,3 +136,7 @@ plugins:
     description: "Corey Haines 的营销技能包(skillkit,42 skill):文案、内容策略、SEO、邮件、CRO、增长、定位、AARRR 等市场营销全域。需 `npx skillkit install`。"
     url: "https://github.com/coreyhaines31/marketingskills"
     license: "MIT"
+  "claude-obsidian/claude-obsidian":
+    description: "在 Claude Code 里交互操作 Obsidian 笔记库:建/搜/链/整理笔记、按 vault 约定组织。notebook-editor 角色用(配本仓 /notebook = Obsidian 主力 + SilverBullet 只读)。"
+    url: "https://github.com/AgriciDaniel/claude-obsidian"
+    license: "(开源,见 repo)"
