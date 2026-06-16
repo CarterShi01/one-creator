@@ -8,9 +8,19 @@
 # projector(team/scripts/project.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
 set -euo pipefail
 
-# OC-only(见 hooks.yaml gate:oc-session):仅 OC 工作会话(oc-cc.sh 启动、置 OC_SESSION=1)才触发;
-# 日常 plain `claude` 不带 OC_SESSION → 静默放过,不打扰常规 CC 工作。
-[ "${OC_SESSION:-}" = "1" ] || exit 0
+# OC 上下文门(P1,gate:oc-project):cwd(或祖先目录)有 .oc-project marker = 这是 OC 项目 → 激活;
+# 否则静默退出 → 在非 OC 目录里 plain `claude` 体验和原生 CC 完全一样,不必先走 oc-cc.sh。
+# OC_SESSION=1 仍作显式覆盖(向后兼容 oc-cc.sh 启动的会话)。
+_oc_ctx() {
+  [ "${OC_SESSION:-}" = "1" ] && return 0
+  local d="${PWD:-$(pwd)}"
+  while [ -n "$d" ] && [ "$d" != "/" ]; do
+    [ -f "$d/.oc-project" ] && return 0
+    d="$(dirname "$d")"
+  done
+  return 1
+}
+_oc_ctx || exit 0
 
 # 漂移自检(跨机,ADR 0013):读 --apply 写的版本戳,比对仓库 HEAD(纯本地,不联网)。
 # 落后 = 你 pull 了新声明却没重跑 --apply → 角色/工具可能过时。便宜检查,只读 git。
@@ -39,7 +49,7 @@ PY
 )"
 fi
 
-CTX="OC work-mode:本会话开始先调 brain-mcp my_work(executor=claude-code)列出派给我的 ready 卡,并列出『待我 YES 的硬门(blocked)』,一句话报给我;不要自动执行硬门卡。然后等我说 /work 或具体指示。"
+CTX="OC 项目:本会话开始先调 brain-mcp awaiting_hand 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『待我 YES 的硬门(blocked)』,一句话报给我;不要自动执行硬门卡。然后等我说 /work 或具体指示。"
 if [ -n "$DRIFT" ]; then CTX="$DRIFT $CTX"; fi
 
 # additionalContext 必须是合法 JSON → 用 python 安全序列化(避免引号/换行/中文炸 JSON);无 python 则回退静态。
@@ -50,6 +60,6 @@ print(json.dumps({"hookSpecificOutput": {
 PY
 )"
 if [ -z "$OUT" ]; then
-  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC work-mode:开场先 my_work 列 ready 卡 + 待审硬门,报我;不自动执行硬门卡;等我 /work。" } }'
+  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC 项目:开场先 awaiting_hand 列等我处理的卡 + 待审硬门,报我;不自动执行硬门卡;等我 /work。" } }'
 fi
 printf '%s\n' "$OUT"

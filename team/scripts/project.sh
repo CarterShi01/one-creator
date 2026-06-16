@@ -148,9 +148,28 @@ with open(os.path.join(HOME, ".oc-harness-version"), "w", encoding="utf-8") as f
 print(f"# ADR 0013 projector cc --apply → {HOME}  (active project: {active_slug or '<none>'})")
 print(f"# agents 生成 {len(made)} 个:" + ", ".join(f"{n}({c})" for n, c, _ in made))
 print(f"# /work、hooks({', '.join(installed_hooks)})、settings.json hooks 已装/合并。")
-print("# ⬇ 还需你手动跑一次(注册 brain-mcp 手面,默认 hand persona/失明):")
-print(f"claude mcp add --scope user brain-mcp --transport http http://{ts}:8930/mcp")
+print("# ⬇ brain-mcp 手面:下面自动幂等注册(用户级常驻 → plain claude 即可用 OC)。")
 PY
+
+# P1:幂等注册 brain-mcp(用户级常驻)→ 之后 plain `claude` 也自带 OC 工具,不必先走 oc-cc.sh。
+# 端口默认 8932(founder 座舱);远程/打工手设 OC_BRAIN_PORT=8930(失明)。端点 IP 同 oc-cc.sh:
+# 本机 127.0.0.1;漫游设 OC_TS_IP。(claude mcp 写 ~/.claude.json,可用 CLAUDE_CONFIG_DIR 隔离。)
+_IP="${OC_TS_IP:-127.0.0.1}"; _PORT="${OC_BRAIN_PORT:-8932}"; _URL="http://${_IP}:${_PORT}/mcp"
+if command -v claude >/dev/null 2>&1; then
+  _CUR="$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || true)"
+  if [ "$_CUR" = "$_URL" ]; then
+    echo "# ✓ brain-mcp 已注册 → ${_URL}(plain claude 即可用 OC)"
+  else
+    claude mcp remove brain-mcp >/dev/null 2>&1 || true
+    if claude mcp add --scope user brain-mcp --transport http "${_URL}" >/dev/null 2>&1; then
+      echo "# ✅ 已注册 brain-mcp(用户级)→ ${_URL}(plain claude 即可用 OC,无需 oc-cc.sh)"
+    else
+      echo "# ⚠️ brain-mcp 自动注册失败,手动:claude mcp add --scope user brain-mcp --transport http ${_URL}"
+    fi
+  fi
+else
+  echo "# ⚠️ 未找到 claude CLI,手动注册:claude mcp add --scope user brain-mcp --transport http ${_URL}"
+fi
 exit 0
 fi
 

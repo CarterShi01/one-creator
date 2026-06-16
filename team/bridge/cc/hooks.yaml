@@ -17,9 +17,12 @@
 #             project —— 仅指定项目挂(范式预留;日后由项目根 .oc-hooks.yaml 提供,跨 repo)。
 #   gate    选填。决定"在什么会话里才触发"(脚本侧实现,registry 声明):
 #             (无)       —— 所有该用户的 CC 会话都触发。
-#             oc-session —— 仅 OC 工作会话才触发:脚本顶部 `[ "${OC_SESSION:-}" = "1" ] || exit 0`,
-#                           日常 plain `claude`(无 OC_SESSION)静默放过。OC 会话由 `oc-cc.sh` 启动
-#                           时置 `OC_SESSION=1`。**用它把 OC work-mode hook 限定在"和 OC 交互时"。**
+#             oc-project —— (P1,现行)**上下文自动判断**:脚本顶部 `_oc_ctx`——cwd 或祖先目录有
+#                           `.oc-project` marker = 这是 OC 项目 → 激活;否则静默退出。**好处:plain
+#                           `claude` 在 OC 仓里自动带 OC 能力、在非 OC 目录和原生 CC 一模一样,不必
+#                           先走 `oc-cc.sh`。** `OC_SESSION=1` 仍作显式覆盖(向后兼容 oc-cc.sh)。
+#             oc-session —— (旧)仅当 `OC_SESSION=1`(由 oc-cc.sh 置)才触发。已被 oc-project 取代;
+#                           保留语义=纯显式开关,不再是 OC hook 的默认门。
 #   enabled 选填(默认 true)。false = 声明但不物化(留作示例/暂关)。
 #   desc    选填。一句话说明 + ADR 引用。
 #
@@ -35,7 +38,7 @@ hooks:
     event: SessionStart
     file: session-start.sh
     scope: global
-    gate: oc-session             # 仅 OC 工作会话(OC_SESSION=1)触发,见下文 gate 说明
+    gate: oc-project             # P1:cwd 有 .oc-project marker 才触发(上下文自动),见上文 gate 说明
     enabled: true
     desc: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
 
@@ -43,7 +46,7 @@ hooks:
     event: SessionStart          # ★Stop 不支持 additionalContext(会报 Invalid input)→ 落 SessionStart 当 standing 纪律
     file: report-back.sh
     scope: global
-    gate: oc-session
+    gate: oc-project
     enabled: true
     desc: "回写纪律:做完的卡必 kanban_complete(带 run_id)/ report(ADR 0006/0008)"
 
@@ -51,7 +54,7 @@ hooks:
     event: SessionStart          # ★同上:advisory 纪律落 SessionStart(整会话有效、非阻塞)
     file: reflux-deposit.sh
     scope: global
-    gate: oc-session
+    gate: oc-project
     enabled: true
     desc: "学习回流纪律:高价值结论用 reflux_deposit 回流回可移植脑记忆(ADR 0021)"
 
