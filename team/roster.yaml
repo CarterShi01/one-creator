@@ -275,7 +275,7 @@ roles:
     hand: none                      # ★走 Hermes 原生路径(brain 容器内读写挂载的 /notebook,不派 CC/Codex)
     spawn: leaf
     project: notebook-manager       # ★项目级:notebook-manager 知识库专属
-    model: brain-model              # 工具重型(读几十篇笔记)→ 需会 tool-calling 的模型(同 agent-ops)
+    # 用便宜默认模型(defaults.model: tc-code/hy3-preview)。⚠️ 该模型 tool-calling 偏弱,扫库可能打折;真不够再 pin brain-model
     toolsets: [hermes-cli, file, terminal]
     skills: [notebook-gardening]
     plugins: []
@@ -287,7 +287,7 @@ roles:
     hand: none                      # ★走 Hermes 原生路径(同上)
     spawn: leaf
     project: notebook-manager
-    model: brain-model
+    # 用便宜默认模型(同 gardener);⚠️ tool-calling 偏弱
     toolsets: [hermes-cli, file, terminal]
     skills: [notebook-synthesis]
     plugins: []

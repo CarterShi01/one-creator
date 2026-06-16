@@ -50,6 +50,14 @@ skill/mcp/plugin 各有 registry(`skills/`·`tools.yaml`·`bridge/plugins.yaml`)
 - **门**:install/部署/push/装第三方/改凭证 = HITL(先方案+diff+影响,创始人 YES);一切 as-code,不手塞项目 repo。
 - **分工**:`chief-consultant`=只读推荐;`agent-ops`=超集(还真写/装/部署/体检/下线)。
 
+## 触发 ⊥ profile(别把"何时跑"塞进 profile)
+**profile 只定义 who + what + where(`hand`),不定义 when / how-often。** 一个 profile 被谁/何时叫起来 —— 手动 chat、定时 **cron**、看板卡、workflow、按需 —— 是**正交的『触发层』**,住在调度器(`hermes-home/cron/jobs.json` 等),`cron --profile <name>` 指向 profile,profile 不知情。这和[`card-sources.md`](card-sources.md)的"卡 4 源头"同构:**cron 只是又一个触发源**,profile 永远在它下游。
+
+落地铁律:
+- profile 的 SOUL/skill/roster **不写**"我是 cron 触发的 / 我定期跑"——只写"被叫起来时干什么"。
+- `hand: none` 是**执行器**(= 在 brain 原生跑,故**可**无人值守),不是"自动化触发";二者别混。
+- 要自动化 = 在调度器**单独建一个 cron job 指向该 profile**(独立工件,可加可删,profile 一行不动)。
+
 ## 质量两分
 `team-ops/`(含 routing 遥测)= 测**团队设计**对不对(混淆/路由);`eval/` = 测**已交付工作**对不对(独立核验)。
 
