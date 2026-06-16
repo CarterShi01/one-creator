@@ -39,7 +39,7 @@ last_reconciled: "2026-06-16"
 - **执行器决定 profile 定义在哪**:
   - **CC 执行器**:repo 的 `.claude/skills`(skill)、`.mcp.json`(mcp)、`.claude/agents`/`CLAUDE.md`(人设)= "该项目的 CC profile",**CC 原生、随仓走、零自建**。✔ 已落:idea-factory `.claude/skills/ruthless-vc`(毒辣投资人,只在该仓激活)。
   - **Hermes 执行器**:`hermes-home/profiles/<role>`;skill 在 `<profile>/skills`(roster 从 registry 分配),mcp 在 profile `config.yaml`。
-- **不再做**:① 独立的"项目 scope skill/mcp"机制 —— `team/scripts/oc-workspace-skills.py`(external_dirs / sentinel)降级为"Hermes 侧给某 profile 装备 skill 的低层手段",非项目 scoping 主线;② 给 CC 另造脱离原生的 skill/mcp 管理器(违 glue-only —— CC 原生已有)。
+- **不再做**:① 独立的"项目 scope skill/mcp"机制(原型 `oc-workspace-skills.py`/external_dirs **已删**)—— 给 Hermes profile 装备 skill 的正路 = 既有 `roster` → `install-team`(放进 `<profile>/skills`),无独立机制;② 给 CC 另造脱离原生的 skill/mcp 管理器(违 glue-only —— CC 原生 `.claude/skills`+`.mcp.json` 已有)。
 - **限爆炸**:profile 只带它被分配的 skill/MCP → 单个工作现场天然瘦;全局集再大也不撑爆任何一次上下文。融合开源流程(discover→看一眼/试一次→放进对的 profile/repo→commit)见 `docs/skill-ecosystem-and-management-research.md`。
 
 ## 关联

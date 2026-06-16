@@ -51,4 +51,15 @@ session: "2026-06-15 融合开源 skill 高频化 → 找/融/管流程 + 是否
 - **改了哪些设计章节(`design_refs`)**:`learning-loop`(把 0021/0005 的记忆/skill 分层延伸到能力三面的 scoping/切换;**已记入该章一节,标注决策已定、实现待落地**)。
 - **后续动作(明天起实现;落地件最小切片 → 完整)**:① `projects/<slug>/skills/` + build 时 `external_dirs` 注入钩子 + selftest(切 workspace → 仅该项目 skill 激活)→ ② `mcp.yaml` build 时 merge + `team.yaml`/`default_profile` → ③ OC 精选 tap repo + skill-lockfile(SHA-pin)→ ④ CI 阻断式 capability 扫描门(扩 `gate.py`)→ ⑤ `/skill-intake` skill → ⑥ 闭合 `skill_manage` per-profile 写出未回 tap 的泄漏。实现落地时把对应现状写进 `docs/design/`(card-sources/learning-loop)并附 file:line + `last_reconciled`。
 
-> 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/`;实现进度见上"后续动作"。
+## 2026-06-16 修订:项目域收敛到 profile 单轴(本 ADR 框架简化)
+
+与创始人复盘后,把本 ADR 的"skill/MCP/agents 三轴各自联邦 + external_dirs/build 钩子"**收敛为单轴**:
+
+- **项目域只落 profile**;skill/MCP 是 profile 的**装备**,随 profile 走,**不再有独立的 skill/mcp 项目 scoping 机制**。依据:skill/MCP 从不被独立派卡,只在 agent loop 内被消费 —— 派活/路由的颗粒是 profile(它的 `hand` 字段是脑↔手的铰链)。
+- **执行器决定 profile 定义在哪**:CC 执行器 = repo 的 `.claude/skills`+`.mcp.json`(CC 原生、零自建,= 该项目的 CC profile;已落 idea-factory `.claude/skills/ruthless-vc`);Hermes 执行器 = `hermes-home/profiles/<role>`,skill 经 `roster`→`install-team` 放进 `<profile>/skills`。
+- **撤销**(过度工程,违 glue-only):上文"后续动作"里的 external_dirs 注入钩子 / `team.yaml` skills 层 / `mcp.yaml` 项目层 / tap+lockfile+CI 扫描门。原型 `team/scripts/oc-workspace-skills.py`+selftest **已删**(commit 1988a3c)。
+- **仍有效**:联邦原则(全局 + 项目专属、冲突项目胜、引用不吞并)、profile 守正交、限爆炸靠 scoping —— 只是现在全部表达在 **profile** 这一层,而非 skill/mcp 三层。
+- **未来(需要时,仍 profile 级)**:Hermes 侧"项目专属角色 / 角色按项目 scope"= roster 加 project 标签或项目 roster 子集,不是 skill 级。
+- 现状真相源:`docs/design/system-model.md`(脊柱节)+ `learning-loop.md`(能力分层节)。
+
+> 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/`;本 ADR 的 §Decision/后续动作 已被上面"2026-06-16 修订"收敛。

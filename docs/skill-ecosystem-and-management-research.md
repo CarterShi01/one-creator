@@ -2,6 +2,8 @@
 
 > **日期**:2026-06-15 · **类型**:调研/参考(非设计章节、非决策)· **背书**:[ADR 0024](adr/0024-skills-mcp-agents-federated-per-project-capability-bundle.md)
 >
+> ⚠️ **结论已精化(2026-06-16)**:本文 Part A/B 的调研有效,但"对 OC 的建议"里那些**独立的 skill/mcp 项目 scoping + tap/lockfile/CI 管理器**已被收敛 —— 项目域只落 **profile**,skill/mcp 随 profile;CC 侧用原生 `.claude/skills`+`.mcp.json`,Hermes 侧用 `roster`→`install-team`,不另造管理器。现状真相源见 `docs/design/system-model.md` 脊柱节。本文按"业界怎么做"保留。
+>
 > 两个问题的调研落档:(A) 全网 GitHub 上有没有"现成、组织好、面向一人公司日常"的 skill/MCP/plugin **队伍**(主要是 skill);(B) 业界关于"怎么找/融入开源 skill + skill 爆炸怎么管 + 怎么分层 scoping"的成熟实践。方法:两轮各 5 个 subagent(中文/英文关键词)+ Hermes 内置 skill 搜索实测。
 >
 > ⚠️ **星数警告**:子代理用网页/小模型读的 star 普遍虚高(如 gstack 报"110k"、ECC 报"215k"、marketingskills"33k" 多为页面抓取、未经 API 核实)。标 ✅ 的是经 `api.github.com` 核实;其余采纳前请打开仓库页面再信。
