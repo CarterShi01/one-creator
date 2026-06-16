@@ -2,7 +2,7 @@
 doc: design
 title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)"
 adrs: ["0021", "0005", "0024"]
-last_reconciled: "2026-06-15"
+last_reconciled: "2026-06-16"
 ---
 
 # 学习回流
@@ -31,18 +31,16 @@ last_reconciled: "2026-06-15"
 - **每项目**(`projects/<slug>/memory.md`):项目结论,reflux 落点。
 - 冲突时项目层优先;**引用而不吞并**(大脑记忆 POINT 到 repo 的 ADR/设计文档,不复制)。详见 `docs/design/README.md` 四工件定位。
 
-## 能力分层(skill/MCP/agents)— 同一联邦法,延伸到 scoping(ADR 0024;⚠️ 决策已定,实现待落地)
+## 能力分层 — 项目域落 profile 轴,skill/MCP 随 profile(精化 ADR 0024)
 
-> ⚠️ **本节是已 accept 的设计方向,尚未实现**(无 file:line 地面真相)。落地后此处补代码锚点 + 刷 `last_reconciled`。
+> **演进说明**:ADR 0024 原把项目域设计成"skill/MCP/agents 三轴各自联邦";复盘后收敛为**单轴** —— **项目域只落 profile,skill/MCP 作为 profile 的装备随它走**。理由:skill/MCP 从不被独立派卡,只在 agent loop 内被消费,故不该有独立的项目 scope。脊柱框架见 [`system-model.md`](system-model.md#脊柱profile--脑手的关节第一公民)。(ADR 0024 框架已落后于本现状,待补一行修订。)
 
-记忆是联邦分层资产;**能力(skill/MCP/agents)是第二类该遵守同一法的资产**——不再只挂 profile 一根轴:
-
-- **三层 union,冲突项目胜**(与记忆同方向):全局/profile 层(`HERMES_HOME/skills`、profile `mcp_servers`)**永驻不切**;项目层 `hermes-home/projects/<slug>/`(新增 `skills/`+`mcp.yaml`+`team.yaml`)切 workspace 时套用;精选 tap = 可信供应链来源。
-- **build 时统一激活**:run/session 构建那一刻(gateway 设 profile-override 同位、agent build 前)由 workspace-activation 钩子按 slug 一次性重写 `external_dirs` + merge `mcp_servers` + 选 roster/`default_profile`——绕开 mcp 无热重载(build 时切,非会话中途)。
-- **profile 守正交**:`default_profile` 是可覆盖指针,不是项目专属人格。
-- **分层即限爆炸**:项目 skill 只在该 workspace 常驻 → 活动集天然有界;叠加 progressive disclosure + 描述质量 + 人工裁剪。
-- **融合开源 skill 流水线**:discover(分级)→ vet(当不可信代码:CI 阻断扫描 + 沙箱 + mini-eval)→ integrate as-code(SHA-pin + lockfile + PR)→ maintain(用量 + eval 回归 + 人工裁剪)。
-- 项目 bundle 与 `projects/<slug>/memory.md` 同处,随 notebook cron 一并备份。调研论据见 `docs/skill-ecosystem-and-management-research.md`。
+- **单位 = profile**:项目专属能力 = 项目专属 profile(+ 共享全局角色);skill/MCP 挂 profile 下、随 profile 进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/skills/`),roster 按 slug **分配**给 profile(零重复)。
+- **执行器决定 profile 定义在哪**:
+  - **CC 执行器**:repo 的 `.claude/skills`(skill)、`.mcp.json`(mcp)、`.claude/agents`/`CLAUDE.md`(人设)= "该项目的 CC profile",**CC 原生、随仓走、零自建**。✔ 已落:idea-factory `.claude/skills/ruthless-vc`(毒辣投资人,只在该仓激活)。
+  - **Hermes 执行器**:`hermes-home/profiles/<role>`;skill 在 `<profile>/skills`(roster 从 registry 分配),mcp 在 profile `config.yaml`。
+- **不再做**:① 独立的"项目 scope skill/mcp"机制 —— `team/scripts/oc-workspace-skills.py`(external_dirs / sentinel)降级为"Hermes 侧给某 profile 装备 skill 的低层手段",非项目 scoping 主线;② 给 CC 另造脱离原生的 skill/mcp 管理器(违 glue-only —— CC 原生已有)。
+- **限爆炸**:profile 只带它被分配的 skill/MCP → 单个工作现场天然瘦;全局集再大也不撑爆任何一次上下文。融合开源流程(discover→看一眼/试一次→放进对的 profile/repo→commit)见 `docs/skill-ecosystem-and-management-research.md`。
 
 ## 关联
 - ADR 0021(学习面回流回脑)· 0005(可插拔个人上下文 + 三层记忆联邦)· 0024(能力三面联邦分层 + scoping)。

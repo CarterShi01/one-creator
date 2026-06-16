@@ -1,8 +1,8 @@
 ---
 doc: design-index
 title: "OC 系统模型 — 总览(章节地图)"
-adrs: ["0009", "0016"]
-last_reconciled: "2026-06-15"
+adrs: ["0009", "0016", "0021", "0024"]
+last_reconciled: "2026-06-16"
 ---
 
 # OC 系统模型 · 总览
@@ -42,6 +42,23 @@ last_reconciled: "2026-06-15"
 - **源头②借用 CC 的大脑拆卡**:自造拆解器(think_tools/plan_request)已删,系统只剩原生一个拆解器;Hermes kanban 对②退化成"管道+状态机的壳"。
 - **全部 HITL 治理拦截已移除**(1.0 未跑通前过早):真闸 = 执行时人在 CC + CC permission。
 - **学习回流(reflux v2)**:记忆按项目共享、skill 按职责私有回流回脑;设计闭合、运行未证实。
+
+## 脊柱:profile = 脑↔手的关节(第一公民)
+
+> 三层(脑 / 手 / 缝)靠什么咬合? **profile(角色)。** 它是 OC 协作胶水生效的**第一公民** —— 一个概念同时是五件事的单位:
+
+| profile 的属性 | 它是什么 | 体现 |
+|---|---|---|
+| `description` | **路由面**(什么活派给它) | 拆卡 `kanban_decompose._build_roster` |
+| `hand` | **执行器开关**(脑自己 / 哪只手)= 脑↔手真正的铰链 | `hand=none`→2.a;`hand≠none`→2.b bridge |
+| `skills` / `mcp` | **携带的装备**(随 profile 走,**不独立 scope**) | `<profile>/skills`、`config.mcp_servers` |
+| 全局 / 项目专属 | **项目域单位**(见下) | roster |
+| 一组 profile | **团队维护单位**(team) | `team/roster.yaml` |
+
+- **没有带 `hand` 的角色 profile(= 没有 team)→ 只剩模式 1**(单个 default profile 自言自语、纯原生 Hermes);**有了它们 + 派卡 → 才进 2.a/2.b**,`hand` 再在 2.a(脑自跑)/2.b(CC 执行)之间选边。
+- **OC 的价值几乎全在 2.b。** 模式 1 = 纯原生;2.a = 也几乎纯原生(dispatcher/DAG/run-id 都是 Hermes 的、且 OC 休眠);**OC 自己写的代码(bridge / run-id 守卫 / 飞书通知 / `/work` 收窄 / reflux)+ 团队 as-code(roster/gen-profiles)几乎只在 2.b 落地。** 这是使命"可换的兵团之手 / 不锁死执行层"唯一成立的地方。
+- **承重墙:2.b 的代价 = 断了模式 1 的原生学习闭环。** 护城河(从对话学、造 skill、深化用户模型)只被"人↔脑主交互轮"喂;执行搬到 CC 后信号流进 CC 本地、脑断粮。**让"既用脑的能力、又用手的执行"同时成立,全靠 reflux(ADR 0021)把手学到的回流进脑可移植层** —— reflux 不是附加件,是 2.b 这条价值路线的配套承重墙(详见 [`learning-loop.md`](learning-loop.md))。
+- **项目域落 profile 这一根轴(不落 skill/mcp 独立轴)。** skill/mcp 从不被独立派卡、只在 agent loop 内消费 → "项目专属"挂在 **profile** 上,skill/mcp 随 profile 进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。执行器决定 profile 定义在哪:Hermes 执行器 → `hermes-home/profiles/`;**CC 执行器 → repo 的 `.claude/` + `.mcp.json` + `CLAUDE.md`(= "该项目的 CC profile",CC 原生、随仓走、无需自建)。**
 
 ## 章节地图
 
