@@ -106,8 +106,8 @@ def _cmd_surfaces(_p):
 for _f in sorted(os.listdir(_cmddir)):
     if _f.endswith(".md") and "cc" in _cmd_surfaces(os.path.join(_cmddir, _f)):
         shutil.copyfile(os.path.join(_cmddir, _f), os.path.join(HOME, "commands", _f))
-# 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令(#4:/track 并入 /team)。只删点名的,不碰用户自有命令。
-for _dep in ("track.md",):
+# 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令(#4 /track 并入 /team;reflux→learn 改名)。只删点名的。
+for _dep in ("track.md", "reflux.md"):
     _dp = os.path.join(HOME, "commands", _dep)
     if os.path.isfile(_dp):
         os.remove(_dp)

@@ -1,6 +1,6 @@
 ---
 doc: design
-title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + /team /work /reflux"
+title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + /team /work /learn"
 adrs: ["0011", "0013", "0020", "0021", "0004"]
 last_reconciled: "2026-06-16"
 ---
@@ -45,7 +45,7 @@ last_reconciled: "2026-06-16"
 
 - **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/bridge/cc/commands/*.md`,按 frontmatter
   `surfaces:` 物化进各只手 —— `cc`(现行 `~/.claude/commands/`)/ `codex`(将来同份 spec)。机制见 `commands/README.md`。
-- **绝不物化进 Hermes(§4 不对称)**:`/team`/`/work`/`/reflux` 在 Hermes 都是**原生**(对话拆派 / dispatcher 自动跑 /
+- **绝不物化进 Hermes(§4 不对称)**:`/team`/`/work`/`/learn` 在 Hermes 都是**原生**(对话拆派 / dispatcher 自动跑 /
   原生学习),硬给它配 skill 是倒退。所以**不是** roster 那种"两处物化"——roster 物化角色,命令只物化进手。
 - **三处一致真正焊在 §2 的不变量**(brain-mcp 薄复用原生 contract),**不是**焊在"命令物化到 Hermes";CI `selftest_routing` 守它。
 
@@ -57,9 +57,9 @@ last_reconciled: "2026-06-16"
 |---|---|---|---|
 | `/team` | 命令,让 CC Opus 模拟 orchestrator | **跟 orchestrator profile 对话本身就是 team** | roster + 原生 decompose prompt + plan_commit |
 | `/work` | 拉卡(CC 是 pull 型外部手) | **dispatcher 自动派 native worker**(push),不用敲 | awaiting_hand/signal vs native worker,同块 board |
-| `/reflux` | 命令(把学习送回脑) | **Hermes 原生学习闭环(直接写自己记忆)** | 手专有桥;Hermes 没有也不需要 |
+| `/learn` | 命令(把学习送回脑;机制=reflux) | **Hermes 原生学习闭环(直接写自己记忆)** | 手专有桥;Hermes 没有也不需要 |
 
-> **`/reflux` 是纯外部手专有**:Hermes 是脑、原生就在学习(background_review/memory),不会"回流给自己"。
+> **`/learn`(机制 reflux)是纯外部手专有**:Hermes 是脑、原生就在学习(background_review/memory),不会"回流给自己"。
 
 ## 5. `/team` — 统一规划(咨询 ↔ 拆 ↔ 落卡,一条对话,递归)
 
@@ -86,7 +86,7 @@ last_reconciled: "2026-06-16"
 - 现成原语:`team-ops/routing/score_native.py:route_decompose` 已 `import` 原生 prompt 跑 dry-run,只是埋在 eval 里
   没接到生产 consult。**consult 改坐它上面,关键词版降级为离线兜底。**
 
-## 7. `reflux` — 自动触发 + 判断把关(别纯手动,也别原样 dump)
+## 7. `/learn`(机制 reflux)— 自动触发 + 判断把关(别纯手动,也别原样 dump)
 
 reflux 是手专有桥(§4)。两个极端都不对:**纯手动 = 漏**(靠模型记得 = 必漏 = 背叛"不锁死");
 **纯自动 dump = 污染**(违反有界/联邦记忆,跨项目污染是头号反模式)。

@@ -4,7 +4,7 @@ argument-hint: "<一句话结论> [role]"
 surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes 学习=原生闭环,reflux 是纯手侧假肢,见 README)
 ---
 
-# /reflux — 学习回流进脑(ADR 0021,不锁死在本地 CC 记忆)
+# /learn — 把学到的回流进脑(ADR 0021 reflux,不锁死在本地 CC 记忆)
 
 你这次会话若学到了**会改变未来跨任务决策**的高价值结论 / 教训 / 用户偏好 / 可复用做法,
 用它回流进**可移植的脑记忆** —— 而不是让它锁死在 CC 本地 `~/.claude`(=撞使命「不锁死」)。
