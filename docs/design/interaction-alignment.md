@@ -97,24 +97,26 @@ reflux 是手专有桥(§4)。两个极端都不对:**纯手动 = 漏**(靠模�
 - CC 约束:Stop hook 不能注入 additionalContext → 用 block 版 Stop 或周期 UserPromptSubmit nudge(不打断)。
 - **分阶段**:先"自动触发 + 模型判断 + 可审",验过内容质量再加重自动化;别在判断没验前全自动。
 
-## 8. 状态:已落地 / 待落地
+## 8. 状态:已落地(分支 `work/oc-cc-smoothness`,P1–P5 + 落地清单 #1–#8 全做)
 
-### 已落地(分支 `work/oc-cc-smoothness`,P1–P5)
-- **P1** 上下文 hook + `--apply` 一键注册 brain-mcp。⚠️**门钉错了信号**(`.oc-project` marker),真环境不触发 → 待 §1 gate-B 修。
-- **P2** 单人默认座舱,thin 失明面收窄给远程/不可信手。
-- **P3** `/track` + "看板只在跨边界时出现"边界节。⚠️ `/track` 按 §5 应**退役并入 `/team`**。
-- **P4** board-feedback(UserPromptSubmit 增量注入)。
-- **P5** `/reflux` 命令(显式)。⚠️ 按 §7 应演进到**自动触发 + 判断**。
+P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(每步 commit 带测试):
 
-### 待落地(这几轮聊定、尚未实现 —— 落地清单)
-1. **P1 门改判据**:`.oc-project` marker → **"board 有活卡"(gate B)**;session-start **空队列彻底闭嘴**。(P1 当前在真仓里实际不触发,这是最该先补的。)
-2. **`/team` 统一命令**:咨询↔拆↔落卡一条对话、共享上下文、**显式落卡门**、递归(树)、**项目作用域 roster**、执行才下放 subagent。
-3. **consult 改走原生 decompose dry-run**:把 `route_decompose` 提成共享原语,consult 坐其上(LLM=CC Opus 交互 / ① 模型异步);关键词版降级兜底。
-4. **`/track` 退役**,并入 `/team`。
-5. **一致性 CI 不变量**:brain-mcp routing/decompose 必须 `import` 原生;consult 的 prompt 必须 == 原生 `_SYSTEM_PROMPT`,漂了编译失败。
-6. **command projector**:一份 verb spec → Hermes skill + CC 命令(物化机制,同 role projector 范式)。
-7. **`reflux` 自动触发 + 判断把关**(§7);保留 `/reflux` 显式,补自动路径。
-8. **项目作用域 `/team` roster**:用 master 新进的"项目级 profile 机制(roster `project:` 标签 + 项目感知 projector)"。
+| # | 事项 | 落点 |
+|---|---|---|
+| **#1** | 门改 **gate-B(board 有活卡)** + 空队列闭嘴(修正 P1 钉错 marker) | `hooks/lib/oc-gate.py` + 4 hook + projector |
+| **#2** | **`/team` 统一命令**(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent)+ **对齐 Hermes `cto.md`**(非 trivial 计划先草案后确认才落) | `commands/team.md` · `team/roles/cto.md` |
+| **#3** | **consult 改走原生 decompose dry-run** = `routing_surface` 暴露原生 `_SYSTEM_PROMPT`+roster;关键词 consult 降级兜底 | `brain-mcp/routing.py` · `server.py` |
+| **#4** | **`/track` 退役**并入 `/team`(projector 删 stale,不碰用户命令) | `project.sh` |
+| **#5** | **一致性 CI 不变量**:routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`,漂了 CI 红 | `selftest_routing.py`(进 CI) |
+| **#6** | **command projector** = per-hand 物化(`surfaces:` 声明 cc/codex);**绝不进 Hermes**(动词原生,不对称) | `commands/README.md` · `project.sh` |
+| **#7** | **reflux 自动触发 + 判断把关**:开场提醒 → UserPromptSubmit 周期 nudge(限流、判断只上浮高价值) | `hooks/reflux-deposit.sh` |
+| **#8** | **项目作用域 `/team` roster**:`project_roster` 按 `project:` 标签过滤(本项目+全局) | `team_tools.project_roster` |
+
+> 唯一上线动作:每用户 `project.sh cc --apply`(装命令/hook/gate helper/注册 brain-mcp);brain-mcp 改动需
+> 部署箱 pull+重启(routing.py/team_tools 已同步部署箱测过)。`cto.md` 需 `install-team` 重生成 SOUL 才上线。
+
+> 另:e2e 阶段(已入 master)还挂着两条 **brain-mcp 健壮性建议**(非本章主线):① `P.resolve` 对无 roots 客户端
+> **fail-fast/超时**;② `_io` 的 `3×busy_timeout` 重试设总等待上限。详见 `e2e/report/oc-cc-iteration-findings.md` #7。
 
 > 另:e2e 阶段(已入 master)还挂着两条 **brain-mcp 健壮性建议**(非本章主线,但相关):
 > ① `P.resolve` 对"不带 board/project 又不报 roots"的客户端应 **fail-fast/超时**,绝不无限死等 `roots/list`;
