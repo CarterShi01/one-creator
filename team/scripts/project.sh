@@ -91,9 +91,11 @@ for _r in roles:
         if os.path.exists(_ap):
             os.remove(_ap)
 
-# /work 命令
-shutil.copyfile(os.path.join(HARNESS, "commands", "work.md"),
-                os.path.join(HOME, "commands", "work.md"))
+# 命令:复制 commands/ 下所有 .md(/work、/track…)。加命令 = 放个文件,不改本脚本(同 hooks 范式)。
+_cmddir = os.path.join(HARNESS, "commands")
+for _f in sorted(os.listdir(_cmddir)):
+    if _f.endswith(".md"):
+        shutil.copyfile(os.path.join(_cmddir, _f), os.path.join(HOME, "commands", _f))
 
 # hooks(声明驱动:读 bridge/cc/hooks.yaml → 复制 oc-<name>.sh + 幂等合并 settings.json)。
 # ★加 hook = hooks/ 放脚本 + hooks.yaml 加一条;不改本脚本(ADR 0007 ③物化,范式可扩展)。
