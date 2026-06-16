@@ -10,18 +10,13 @@
 # (hermes-home/projects/<slug>/memory.md,git 备份)+ 排进每周 replay 摘要(喂活 Hermes 学习闭环)。
 set -euo pipefail
 
-# OC 上下文门(P1,gate:oc-project):cwd/祖先有 .oc-project marker = OC 项目才注入这条纪律;
-# 非 OC 目录 plain claude 静默放过。OC_SESSION=1 仍作显式覆盖(向后兼容 oc-cc.sh)。
-_oc_ctx() {
-  [ "${OC_SESSION:-}" = "1" ] && return 0
-  local d="${PWD:-$(pwd)}"
-  while [ -n "$d" ] && [ "$d" != "/" ]; do
-    [ -f "$d/.oc-project" ] && return 0
-    d="$(dirname "$d")"
-  done
-  return 1
-}
-_oc_ctx || exit 0
+# gate-B(#1):board 有活卡才注入这条纪律,否则静默(= 原生 CC)。helper 由 projector 装到 hooks/lib/oc-gate.py。
+_OC_GATE="${HOME}/.claude/hooks/lib/oc-gate.py"
+if command -v python3 >/dev/null 2>&1 && [ -f "$_OC_GATE" ]; then
+  python3 "$_OC_GATE" || exit 0
+else
+  [ "${OC_SESSION:-}" = "1" ] || exit 0
+fi
 cat <<'JSON'
 {
   "hookSpecificOutput": {

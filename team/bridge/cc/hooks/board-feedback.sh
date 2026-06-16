@@ -8,14 +8,13 @@
 # 跳过真 MCP 查询,确定性验 diff/冷启动/限流。
 set -euo pipefail
 
-# 上下文门(同 P1):非 OC 目录静默放过。
-_oc_ctx() {
-  [ "${OC_SESSION:-}" = "1" ] && return 0
-  local d="${PWD:-$(pwd)}"
-  while [ -n "$d" ] && [ "$d" != "/" ]; do [ -f "$d/.oc-project" ] && return 0; d="$(dirname "$d")"; done
-  return 1
-}
-_oc_ctx || exit 0
+# gate-B(#1):board 有活卡才激活,否则静默(= 原生 CC)。helper 由 projector 装到 hooks/lib/oc-gate.py。
+_OC_GATE="${HOME}/.claude/hooks/lib/oc-gate.py"
+if command -v python3 >/dev/null 2>&1 && [ -f "$_OC_GATE" ]; then
+  python3 "$_OC_GATE" || exit 0
+else
+  [ "${OC_SESSION:-}" = "1" ] || exit 0
+fi
 command -v python3 >/dev/null 2>&1 || exit 0
 
 python3 - 2>/dev/null <<'PY' || exit 0

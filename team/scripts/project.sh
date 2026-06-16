@@ -131,6 +131,17 @@ for h in (hreg.get("hooks") or []):
     installed_hooks.append(f"oc-{nm}({event})")
 json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
+# hooks/lib/:hook 共享 helper(gate-B 的 oc-gate.py 等)→ HOME/hooks/lib/(加 helper=放文件,不改本脚本)。
+_libsrc = os.path.join(HARNESS, "hooks", "lib")
+if os.path.isdir(_libsrc):
+    _libdst = os.path.join(HOME, "hooks", "lib")
+    os.makedirs(_libdst, exist_ok=True)
+    for _lf in sorted(os.listdir(_libsrc)):
+        if _lf.endswith((".py", ".sh")):
+            _d = os.path.join(_libdst, _lf)
+            shutil.copyfile(os.path.join(_libsrc, _lf), _d)
+            os.chmod(_d, 0o755)
+
 # 版本戳(跨机防漂移,ADR 0013):记下本次物化用的声明 git SHA + 仓库路径 + brain 端点。
 # session-start hook 比对本地仓库 HEAD,落后就提醒"先 pull + 重跑 --apply"。
 import subprocess
