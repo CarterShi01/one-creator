@@ -58,6 +58,7 @@ last_reconciled: "2026-06-16"
 - **没有带 `hand` 的角色 profile(= 没有 team)→ 只剩模式 1**(单个 default profile 自言自语、纯原生 Hermes);**有了它们 + 派卡 → 才进 2.a/2.b**,`hand` 再在 2.a(脑自跑)/2.b(CC 执行)之间选边。
 - **OC 的价值几乎全在 2.b。** 模式 1 = 纯原生;2.a = 也几乎纯原生(dispatcher/DAG/run-id 都是 Hermes 的、且 OC 休眠);**OC 自己写的代码(bridge / run-id 守卫 / 飞书通知 / `/work` 收窄 / reflux)+ 团队 as-code(roster/gen-profiles)几乎只在 2.b 落地。** 这是使命"可换的兵团之手 / 不锁死执行层"唯一成立的地方。
 - **承重墙:2.b 的代价 = 断了模式 1 的原生学习闭环。** 护城河(从对话学、造 skill、深化用户模型)只被"人↔脑主交互轮"喂;执行搬到 CC 后信号流进 CC 本地、脑断粮。**让"既用脑的能力、又用手的执行"同时成立,全靠 reflux(ADR 0021)把手学到的回流进脑可移植层** —— reflux 不是附加件,是 2.b 这条价值路线的配套承重墙(详见 [`learning-loop.md`](learning-loop.md))。
+- **概念对齐(profile = 业界 L2「Agent」)**:profile 就是业界的 Agent 层 —— CC 里叫 **subagent**、Hermes 里叫 **profile**、A2A 里叫 **AgentCard**、CrewAI 里叫 **Agent(role/goal/backstory)**,同一层;skill/mcp 是其下 L1 工具、team 是其上 L3 编排。逐系统对照表见 [`../../team/README.md`](../../team/README.md) 概念对齐节。
 - **项目域落 profile 这一根轴(不落 skill/mcp 独立轴)。** skill/mcp 从不被独立派卡、只在 agent loop 内消费 → "项目专属" = roster 里打 `project: <slug>` 标签的**角色**,skill/mcp 随角色进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。**OC 统一管理 + 投影,不碰项目 repo**:`roster`(+`project:`)→ `gen-profiles`/`install-team`(Hermes profile,chat 可选)+ `project.sh cc --apply` **项目感知**(按活动 slug 部署到执行器 `~/.claude`、prune 别项目;远程 Codex 同套 `OC_CC_HOME`)。首例 = `ruthless-vc`(`project: idea-factory`)。repo 的 `.claude` 只放"随仓走、仓主自管"的 skill(如 idea-factory `run-llm-batch`)。
 
 ## 章节地图
