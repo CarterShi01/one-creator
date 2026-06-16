@@ -32,6 +32,17 @@ classes = pol.get("classes", {}) or {}
 role_class = pol.get("roles", {}) or {}
 default_class = pol.get("default", "read_only")
 
+# 活动项目 slug(项目级 profile 用,ADR 0024 修订):OC_PROJECT 优先,否则按 cwd 解析。
+# 复用 brain-mcp 的规范解析器(ADR 0004),不另造第三套(避免 slug 漂移)。
+active_slug = (os.environ.get("OC_PROJECT") or "").strip()
+if not active_slug:
+    try:
+        sys.path.insert(0, os.path.abspath(os.path.join(team, "..", "brain-mcp")))
+        from project import slug_from_path  # type: ignore
+        active_slug = slug_from_path(os.getcwd()) or ""
+    except Exception:
+        active_slug = ""
+
 for sub in ("agents", "commands", "hooks"):
     os.makedirs(os.path.join(HOME, sub), exist_ok=True)
 
@@ -47,6 +58,10 @@ for r in roles:
     name = r.get("name")
     hand = r.get("hand", defaults.get("hand", "claude-code"))
     if not name or hand == "none":
+        continue
+    # 项目级 profile:只在所属项目部署;别的项目 / 无项目上下文 → 跳过(下方 prune 删残留)。
+    proj = (r.get("project") or "").strip()
+    if proj and proj != active_slug:
         continue
     cls = role_class.get(name, default_class)
     tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
@@ -65,6 +80,16 @@ for r in roles:
     with open(os.path.join(HOME, "agents", f"{name}.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(fm) + "\n\n" + body)
     made.append((name, cls, tools))
+
+# prune:roster 里存在但本次未部署的角色(别的项目的项目级 profile / hand=none)→ 删其 agent 残留。
+# 只动 roster 定义的角色名,绝不碰用户自有的 agents(真·收敛,与下面 hooks prune 同philosophy)。
+_deployed = {n for n, _, _ in made}
+for _r in roles:
+    _nm = _r.get("name")
+    if _nm and _nm not in _deployed:
+        _ap = os.path.join(HOME, "agents", f"{_nm}.md")
+        if os.path.exists(_ap):
+            os.remove(_ap)
 
 # /work 命令
 shutil.copyfile(os.path.join(HARNESS, "commands", "work.md"),
@@ -120,7 +145,7 @@ stamp = {"sha": _sha(team), "repo": os.path.abspath(os.path.join(team, "..")),
 with open(os.path.join(HOME, ".oc-harness-version"), "w", encoding="utf-8") as f:
     json.dump(stamp, f, ensure_ascii=False, indent=2)
 
-print(f"# ADR 0013 projector cc --apply → {HOME}")
+print(f"# ADR 0013 projector cc --apply → {HOME}  (active project: {active_slug or '<none>'})")
 print(f"# agents 生成 {len(made)} 个:" + ", ".join(f"{n}({c})" for n, c, _ in made))
 print(f"# /work、hooks({', '.join(installed_hooks)})、settings.json hooks 已装/合并。")
 print("# ⬇ 还需你手动跑一次(注册 brain-mcp 手面,默认 hand persona/失明):")

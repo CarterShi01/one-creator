@@ -134,6 +134,25 @@ def main():
     check("prune:旧 oc Stop hook 残留被清(收敛 registry,只剩 SessionStart×3)",
           not s3["hooks"].get("Stop") and len(s3["hooks"]["SessionStart"]) == 3)
 
+    # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
+    import shutil as _sh, yaml as _yaml
+    roster = _yaml.safe_load(open(os.path.join(REPO, "team", "roster.yaml"), encoding="utf-8")) or {}
+    proj_roles = [(rr["name"], rr["project"]) for rr in (roster.get("roles") or [])
+                  if rr.get("project") and rr.get("hand", "claude-code") != "none"]
+    check("roster 至少有一个项目级 profile(带 project: 标签)", len(proj_roles) > 0, str(proj_roles))
+    for nm, slug in proj_roles:
+        h_in, h_out = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for h, pj in ((h_in, slug), (h_out, "__no_such_project__")):
+            subprocess.run(["bash", SCRIPT, "cc", "--apply"],
+                           env=dict(os.environ, OC_CC_HOME=h, OC_PROJECT=pj, OC_TS_IP="x"),
+                           capture_output=True, text=True)
+        in_p = os.path.exists(os.path.join(h_in, "agents", f"{nm}.md"))
+        out_p = os.path.exists(os.path.join(h_out, "agents", f"{nm}.md"))
+        glob_p = os.path.exists(os.path.join(h_out, "agents", "dev.md"))
+        check(f"项目级 '{nm}' 只在 project={slug} 部署(别处 prune)", in_p and not out_p, f"in={in_p} other={out_p}")
+        check("全局角色(dev)在别的项目仍部署(prune 不误伤全局)", glob_p)
+        _sh.rmtree(h_in, ignore_errors=True); _sh.rmtree(h_out, ignore_errors=True)
+
     import shutil
     shutil.rmtree(home, ignore_errors=True)
     ok, n = sum(results), len(results)

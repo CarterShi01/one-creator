@@ -8,6 +8,7 @@
 # 能力三类:skills(Hermes 手艺,座位绑定)/ mcp(MCP 工具,端点在 tools.yaml)/ plugins(CC 插件,来源在 bridge/plugins.yaml)。
 # tier: core=默认装 / optional=--all 才装。autonomy: autonomous=可自跑 / hitl-assistant=产草稿创始人拍板。
 # hand: 默认引擎(claude-code,=座位);none=脑侧无手。spawn: leaf / orchestrator。
+# project: <slug>(可选,ADR 0024 修订)= 项目级 profile,只对该项目部署/可见(projector 按活动 slug 过滤 + prune);缺省 = 全局角色,所有项目可用。
 team: monge-ai-startup
 defaults:
   model: tc-code
@@ -243,5 +244,18 @@ roles:
     skills: [research, software-development, write-adr-from-decision]
     plugins: []
     description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
+
+  # ── 项目级 profile(project: <slug> → 只对该项目部署/可见;projector 按活动 slug 过滤,ADR 0024 修订)──
+  - name: ruthless-vc
+    tier: core
+    division: leadership
+    autonomy: hitl-assistant        # 只产裁决/批判,创始人拍板
+    hand: claude-code
+    spawn: leaf
+    project: idea-factory           # ★项目级:只对 idea-factory 部署/可见
+    toolsets: [hermes-cli, file]    # 读 ideas.json/screened.json 来评;CC 侧默认 read_only(tool-policy)
+    skills: []                      # 人设/打法在 SOUL(roles/ruthless-vc.md)
+    plugins: []
+    description: "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge"
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting
