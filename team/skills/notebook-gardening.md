@@ -42,4 +42,4 @@ metadata:
 ## 边界
 - 【交付物】园丁报告(诊断 + 建议),只新增 `.meta/gardener/`。
 - 【不做】改写/删除/移动已有笔记 · 不对外发送 · 不动 /notebook 之外的东西。
-- 自动化:Hermes 原生 cron 定时 `hermes -p notebook-gardener chat -q "执行每周园丁巡检"`(hand:none,在 brain 容器内跑,不走 CC/Codex)。
+- **触发方式正交,不在此定义**:本技能只描述"被叫起来时怎么巡、产出什么";谁来叫(手动 chat / 定时 cron / 按需)是独立的触发层,不属于本技能/profile。
