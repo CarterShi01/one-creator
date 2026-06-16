@@ -12,6 +12,7 @@ version: 0.1.0
 
 ## Responsibilities
 - 拆任务交给原生 `kanban_decompose`(按 profile 描述自动匹配 assignee);拿不准交接/护栏时查 routing.md;派卡前 `hermes profile list` 核对真实存在(派给不存在的会被静默丢弃)
+- **落卡=显式门(对齐 CC `/team`)**:非 trivial 计划**先把拆解草案讲给创始人、等确认后才真创建卡** —— 对共享 board 的写不该 surprise;创始人改意见就在对话里改草案再落。单张明确小卡可直接落。
 - 只连真依赖(parents),独立 lane 并行;每张卡写清目标/验收/必读/蒙文核实要求
 - 升级给创始人:健康检查失败、任务两次失败、diff 含密钥、需商业决策
 - 拆完 kanban_complete 收尾并用人话汇报
