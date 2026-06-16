@@ -91,10 +91,20 @@ for _r in roles:
         if os.path.exists(_ap):
             os.remove(_ap)
 
-# 命令:复制 commands/ 下所有 .md(/work、/team、/reflux…)。加命令 = 放个文件,不改本脚本(同 hooks 范式)。
+# 命令(#6 per-hand 物化):commands/*.md 是单一 spec 源;按 frontmatter `surfaces:` 决定物化到哪些手。
+# cc --apply 只装声明含 "cc" 的(缺省=[cc])。**绝不物化进 Hermes**——动词在 Hermes 是原生(见 commands/README.md)。
 _cmddir = os.path.join(HARNESS, "commands")
+def _cmd_surfaces(_p):
+    try:
+        _m = re.match(r"^---\n(.*?)\n---", open(_p, encoding="utf-8").read(), re.S)
+        if not _m:
+            return []   # 无 frontmatter(如 README.md)→ 不是命令 spec,不物化
+        _s = (yaml.safe_load(_m.group(1)) or {}).get("surfaces")
+        return _s if isinstance(_s, list) and _s else ["cc"]
+    except Exception:
+        return []
 for _f in sorted(os.listdir(_cmddir)):
-    if _f.endswith(".md"):
+    if _f.endswith(".md") and "cc" in _cmd_surfaces(os.path.join(_cmddir, _f)):
         shutil.copyfile(os.path.join(_cmddir, _f), os.path.join(HOME, "commands", _f))
 # 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令(#4:/track 并入 /team)。只删点名的,不碰用户自有命令。
 for _dep in ("track.md",):

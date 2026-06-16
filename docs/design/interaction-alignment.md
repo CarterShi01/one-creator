@@ -43,9 +43,11 @@ last_reconciled: "2026-06-16"
 `scripts/oc` 头里写死:**Hermes chat(webui)和 Hermes CLI 跑同一个大脑、共享 `hermes-home`**(profile/skill/memory/session)——
 "换入口,不换脑"。→ **它俩一致是免费的**(定义一次都有)。真正要工程化的只有 **CC ↔ Hermes-agent**。
 
-- Hermes 侧"定义可调用动词"= **skill**(住 `<profile>/skills/`,注入 `<available_skills>`,chat+CLI 共享)。
-- 一致做法 = roster 同款"一份源 → 两处物化":**一份 verb spec → Hermes skill + CC slash 命令**,底层同打原生函数。
-- **但不对称(见 §4):别强求字面同键** —— Hermes 把一些动词原生化/自动化了,硬给它配 `/work`/`/reflux` 是倒退。
+- **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/bridge/cc/commands/*.md`,按 frontmatter
+  `surfaces:` 物化进各只手 —— `cc`(现行 `~/.claude/commands/`)/ `codex`(将来同份 spec)。机制见 `commands/README.md`。
+- **绝不物化进 Hermes(§4 不对称)**:`/team`/`/work`/`/reflux` 在 Hermes 都是**原生**(对话拆派 / dispatcher 自动跑 /
+  原生学习),硬给它配 skill 是倒退。所以**不是** roster 那种"两处物化"——roster 物化角色,命令只物化进手。
+- **三处一致真正焊在 §2 的不变量**(brain-mcp 薄复用原生 contract),**不是**焊在"命令物化到 Hermes";CI `selftest_routing` 守它。
 
 ## 4. 三个手命令 = 够到 Hermes 原生的假肢(不对称)
 

@@ -1,6 +1,7 @@
 ---
 description: "团队/路由统一前门:看团队 · 咨询该给谁(dry-run)· 拆+落卡 · 进子profile —— 一条对话共享上下文"
 argument-hint: "[<目标/任务> | <role>]"
+surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不物化进 Hermes:动词在 Hermes 是原生(见 README)。
 ---
 
 # /team — 团队规划一条龙(咨询 ↔ 拆 ↔ 落卡,共享上下文)

@@ -1,6 +1,7 @@
 ---
 description: "把这次会话学到的高价值结论回流进可移植的脑(任何 CC 会话都能用,含 plain claude;别锁死在本地)"
 argument-hint: "<一句话结论> [role]"
+surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes 学习=原生闭环,reflux 是纯手侧假肢,见 README)
 ---
 
 # /reflux — 学习回流进脑(ADR 0021,不锁死在本地 CC 记忆)

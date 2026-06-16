@@ -1,6 +1,7 @@
 ---
 description: "拉我被派的卡(bridge 已代持)→ 起收窄 subagent 执行 → signal 回看板(OC work-mode)"
 argument-hint: "[n] [project]"   # n=本批最多几张(默认3);project=覆盖(默认按 cwd 自动)
+surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes 执行=dispatcher 自动派 worker,原生,见 README)
 ---
 
 # /work — 一键领卡并执行(OC 工作模式)
