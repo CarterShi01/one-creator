@@ -69,9 +69,10 @@ last_reconciled: "2026-06-16"
 | [`card-sources.md`](card-sources.md) | 卡 4 源头 · ②借 CC 大脑拆卡 · ①↔②等价性 · profile/project 两维对齐 | 0020(superseded) · 0019 · 0004 |
 | [`control-plane.md`](control-plane.md) | persona 两实例 · plan_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
 | [`learning-loop.md`](learning-loop.md) | reflux v2 · 记忆/skill 分层 · 诚实边界 | 0021 · 0005 |
+| [`team-roster.md`](team-roster.md) | team-as-code(roster→profile)· 概念对齐(L1/L2/L3)· 项目级 profile · agent-ops 全生命链路 | 0007 · 0024 · 0025 |
 
 ## 还没成章的层(待建)
-multi-project(`project.py`/registry/sync,ADR 0004)· team-roster(`team/`,ADR 0007)· workflow 定义层(`workflows/`,ADR 0019)· deploy/触达(happy relay/derper/飞书,ADR 0018)。这些目前散在代码 + ADR + 记忆,尚未提炼成设计章节。
+multi-project(`project.py`/registry/sync,ADR 0004)· workflow 定义层(`workflows/`,ADR 0019)· deploy/触达(happy relay/derper/飞书,ADR 0018)。这些目前散在代码 + ADR + 记忆,尚未提炼成设计章节。
 
 ## 姊妹文档
 - `docs/oc-cc-bridge-mechanism-choice.md`:bridge 占位 vs 自拉选型 + 卡/profile/skill-mcp 三平面(深挖)。
