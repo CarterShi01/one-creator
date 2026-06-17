@@ -74,7 +74,7 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
 |---|---|---|---|---|---|---|---|
-| researcher | optional | autonomous | 深度研究:多源检索+核验+引用综合(选型/技术/政策/市场/竞品/用户);【交付物】研究报告;【不做】执行 | research | hermes-cli, web, file | claude-code | leaf |
+| researcher | optional | autonomous | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合,产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales) | research | hermes-cli, web, file | claude-code | leaf |
 
 ## meta
 
