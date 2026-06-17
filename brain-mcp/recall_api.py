@@ -61,6 +61,10 @@ def register(mcp, *, io, persona=None):
         整板视图(list/boards/digest)在手面被调 → denied(全板视野不给打工手)。"""
         if view != "mine" and not PERSONA.is_orchestrator():
             return PERSONA.denied("recall_board")
+        # view=boards 是【全局】操作(列所有板,= 旧 kanban_boards)——不绑 project,故在 P.resolve 之前返回;
+        # 否则裸客户端(无 roots、无 project 参数)会被 resolve 拦成 error,拿不到 boards(KB01 根因)。
+        if view == "boards":
+            return await io(K.boards)
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
@@ -68,8 +72,6 @@ def register(mcp, *, io, persona=None):
             roles = TEAM.roles_for_executor(executor)
             return {"project": sc["board"], "executor": executor,
                     **(await io(K.list_for_roles, roles, status=status, board=sc["board"]))}
-        if view == "boards":
-            return await io(K.boards)
         if view == "digest":
             return {"project": sc["board"], "via": sc["via"],
                     **(await io(K.board_digest, board=sc["board"], since_event_id=since_event_id))}

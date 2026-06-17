@@ -91,11 +91,11 @@ wf = {
     "name": "selftest-wf", "version": 2,
     "inputs": {"topic": "竞品"},
     "tasks": [
-        {"id": "research", "role": "market-researcher", "skills": ["research"], "prompt": "查 {{topic}}"},
+        {"id": "research", "role": "researcher", "skills": ["research"], "prompt": "查 {{topic}}"},
         {"id": "aux", "role": "researcher", "prompt": "旁路查 {{topic}}"},
         {"id": "draft", "role": "content-writer", "prompt": "写稿", "parents": ["research", "aux"]},
         {"id": "review", "role": "marketing-lead", "prompt": "审", "parents": ["draft"], "gate": "human"},
-        {"id": "publish", "role": "chief-of-staff", "prompt": "发", "parents": ["review"]},
+        {"id": "publish", "role": "social-media", "prompt": "发", "parents": ["review"]},
     ],
 }
 out = W.instantiate(wf, board=None, run_id="rtest")

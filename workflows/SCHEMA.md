@@ -55,19 +55,19 @@ tasks:
 # ② fan-out / fan-in:root → (w1 ‖ w2) → merge
 tasks:
   - { id: root,  role: pm,            prompt: "..." }
-  - { id: w1,    role: market-researcher, prompt: "...", parents: [root] }
-  - { id: w2,    role: researcher,    prompt: "...", parents: [root] }
+  - { id: w1,    role: researcher,    prompt: "...", parents: [root] }
+  - { id: w2,    role: data,          prompt: "...", parents: [root] }
   - { id: merge, role: content-writer, prompt: "...", parents: [w1, w2] }
 
 # ③ HITL 人闸
 tasks:
   - { id: draft,  role: content-writer, prompt: "..." }
   - { id: review, role: marketing-lead, prompt: "...", parents: [draft], gate: human }
-  - { id: ship,   role: chief-of-staff, prompt: "...", parents: [review] }
+  - { id: ship,   role: social-media,  prompt: "...", parents: [review] }
 
 # ④ 末端确定性动作(交给带集成 skill/MCP 的角色;或将来由 n8n webhook 接走)
 tasks:
-  - { id: publish, role: chief-of-staff, prompt: "把终稿推到飞书群", parents: [review] }
+  - { id: publish, role: social-media, prompt: "把终稿推到飞书群", parents: [review] }
 ```
 
 ## 触发(0 引擎,纯配置)

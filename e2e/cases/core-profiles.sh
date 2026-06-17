@@ -35,14 +35,15 @@ tc_CP05() { _route_to architect "给这个项目定技术选型和接口契约,�
 CASE CP06 core-profiles brain1 "routing: secret/CVE/OWASP review -> security"
 tc_CP06() { _route_to security "审一下这次改动有没有泄密、依赖 CVE、OWASP 问题"; case $? in 0) case_pass "routed to security";; 2) case_skip "team_roster unavailable";; *) case_fail "$CASE_ERR";; esac; }
 
-CASE CP08 core-profiles brain1 "routing: traditional Mongolian encoding/shaping -> mongolist"
-tc_CP08() { _route_to mongolist "传统蒙文 Unicode 整形和 Menksoft 转写出了问题,排查一下"; case $? in 0) case_pass "routed to mongolist";; 2) case_skip "team_roster unavailable";; *) case_fail "$CASE_ERR";; esac; }
+CASE CP08 core-profiles brain1 "routing: 微信小程序前端渲染问题 -> frontend"
+# 原蒙文→mongolist:mongolist 已随 monge-ai 解耦从全局 team 删除;改测仍存在的域专家路由(小程序前端→frontend)。
+tc_CP08() { _route_to frontend "微信小程序的竖排页面渲染和分享卡片出问题了,排查一下前端"; case $? in 0) case_pass "routed to frontend";; 2) case_skip "team_roster unavailable";; *) case_fail "$CASE_ERR";; esac; }
 
 CASE CP09 core-profiles auto "core leaf roles carry a rich routing surface (description) — no thin descriptions"
 tc_CP09() {
   local out; out="$(mcp_orch team_roster '{}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local thin; thin="$(printf '%s' "$out" | jval "[r['name'] for r in d['roles'] if r['name'] in ('dev','qa','architect','security','pm','mongolist','frontend') and len(r.get('description',''))<28]")"
+  local thin; thin="$(printf '%s' "$out" | jval "[r['name'] for r in d['roles'] if r['name'] in ('dev','qa','architect','security','pm','frontend','devops') and len(r.get('description',''))<28]")"
   if [ "$thin" = "[]" ] || [ -z "$thin" ]; then case_pass "core roles have rich descriptions"
   else case_fail "thin core descriptions: $thin"; fi
 }

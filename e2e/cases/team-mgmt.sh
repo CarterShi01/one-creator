@@ -35,11 +35,12 @@ tc_TM03() {
   else case_fail "missing:$miss orchestrator-leak:$noexec"; fi
 }
 
-CASE TM04 team-mgmt auto "orchestrator roles (chief-consultant/cto/chief-of-staff) have hand=none (no execution)"
+CASE TM04 team-mgmt auto "orchestrator roles (chief-consultant/cto) have hand=none (no execution)"
 tc_TM04() {
   local out; out="$(mcp_orch team_roster '{}' 2>&1)"
   local bad=""
-  for role in chief-consultant cto chief-of-staff; do
+  # 2026-06 角色重构:chief-of-staff 已删;现行 orchestrator(spawn=orchestrator, hand=none)= chief-consultant/cto。
+  for role in chief-consultant cto; do
     local h; h="$(printf '%s' "$out" | jval "([r['hand'] for r in d['roles'] if r['name']=='$role'] or ['?'])[0]")"
     [ "$h" = "none" ] || bad="$bad $role=$h"
   done

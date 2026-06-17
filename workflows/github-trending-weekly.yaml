@@ -25,7 +25,7 @@ tasks:
       输出一份结构化清单(编号 1..{{top_n}}),供下游分析。
 
   - id: analyze
-    role: market-researcher           # gtm-marketing 域,skills=[research];给榜单一个"趋势/市场"视角
+    role: researcher                  # strategy 域,skills=[research];给榜单一个"趋势/市场"视角(market-researcher 已并入 researcher)
     skills: [research]
     parents: [collect]
     prompt: |

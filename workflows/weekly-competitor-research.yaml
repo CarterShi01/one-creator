@@ -16,7 +16,7 @@ defaults:
 
 tasks:
   - id: research
-    role: market-researcher       # roster:gtm-marketing,skills=[research]
+    role: researcher              # strategy,skills=[research](market-researcher 已并入 researcher)
     skills: [research]
     prompt: |
       调研 {{competitors}} 本周动态:定价 / 功能 / 营销动作,逐条带来源链接。
@@ -37,7 +37,7 @@ tasks:
       审稿:事实准确 / 语气 / 合规。过则放行(Unblock 或 Complete),否则打回 draft。
 
   - id: publish
-    role: chief-of-staff          # roster:leadership,skills=[productivity]
+    role: social-media            # 发布到飞书群=渠道投递(chief-of-staff 已删,publish 归 social-media)
     parents: [review]
     prompt: |
       把终稿推送到飞书『竞品情报』群(用已注册的飞书 MCP 手)。

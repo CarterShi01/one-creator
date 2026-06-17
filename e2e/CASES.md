@@ -76,7 +76,7 @@
 | **TM01** | auto | `team_roster` 返回完整 roster，每个角色都有描述 | 团队画像完整度 |
 | **TM02** | auto | `team_roster(manifest=true)` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
 | **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
-| **TM04** | auto | 编排角色（chief-consultant/cto/chief-of-staff）hand=none 不执行 | 编排/执行边界 |
+| **TM04** | auto | 编排角色（chief-consultant/cto）hand=none 不执行 | 编排/执行边界 |
 | **TM05** | auto | `gen-profiles.py` 确定性重生成 native profiles（.gen）| as-code 重生成 |
 | **TM06** | auto | `advisor.py build` 产出能力图谱（角色/skill/mcp/plugin）| 能力盘点 |
 | **TM07** | brain1 | `advisor.py advise <task>` 推荐角色（LLM）| 能力顾问可用性 |
@@ -93,7 +93,7 @@
 | **CP03** | brain1 | 路由：后端实现+修 bug → dev | 核心角色路由正确性 |
 | **CP05** | brain1 | 路由：选型/接口契约/架构评审 → architect | 同上 |
 | **CP06** | brain1 | 路由：secret/CVE/OWASP 审 → security | 同上 |
-| **CP08** | brain1 | 路由：传统蒙文编码/整形 → mongolist | 领域角色路由 |
+| **CP08** | brain1 | 路由：微信小程序前端渲染问题 → frontend | 领域角色路由 |
 | **CP09** | auto | 核心叶子角色描述足够厚（无 thin 路由面）| 角色边界清晰度 |
 | **CP10** | live | **dev 核心 profile 真执行**：mock 修复 demo bug → pytest 转绿 | 核心角色端到端真能干活 |
 
@@ -119,7 +119,7 @@
 | **WF02** | auto | workflow.py validate 全 yaml 通过 | 定义校验 |
 | **WF03** | auto | workflow.py show 返回步骤 | 定义查看 |
 | **RT01** | brain1 | team_roster(question) 对乱码给能力缺口提示不崩 | 路由健壮性 |
-| **RT02** | auto | team_roster capability 搜索(蒙→mongolist) | 能力检索 |
+| **RT02** | auto | team_roster capability 搜索(前端→frontend) | 能力检索 |
 | **RT03** | brain1 | 路由:小红书种草 → gtm 角色 | gtm 路由 |
 | ~~GV01~~ | — | 退役 2026-06-15:测已删的 governance_check 7 硬门标注（consult 不再返回门信息，§9.2） | — |
 | ~~GV02~~ | — | 退役 2026-06-15:同上（HITL 治理已整体移除） | — |

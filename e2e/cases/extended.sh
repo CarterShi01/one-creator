@@ -157,12 +157,13 @@ tc_RT01() {
   case_pass "team_roster 处理无意义输入未崩"
 }
 
-CASE RT02 routing auto "team_roster capability 搜索(蒙文→mongolist)"
+CASE RT02 routing auto "team_roster capability 搜索(前端→frontend)"
 tc_RT02() {
-  local out; out="$(mcp_orch team_roster '{"capability":"蒙"}' 2>&1)"
+  # 原蒙文→mongolist:mongolist 已随 monge-ai 解耦从全局 team 删除;改测仍存在的清晰域(前端→frontend)。
+  local out; out="$(mcp_orch team_roster '{"capability":"前端"}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  if printf '%s' "$out" | grep -q 'mongolist'; then case_pass "capability=蒙 命中 mongolist"
-  else case_fail "capability 搜索未命中 mongolist:$(printf '%s' "$out" | head -c 100)"; fi
+  if printf '%s' "$out" | grep -q 'frontend'; then case_pass "capability=前端 命中 frontend"
+  else case_fail "capability 搜索未命中 frontend:$(printf '%s' "$out" | head -c 100)"; fi
 }
 
 CASE RT03 routing brain1 "路由:写小红书种草 → social-media"
