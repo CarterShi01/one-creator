@@ -1,5 +1,9 @@
 # team/ — 我的 agent 天团(team-as-code · monorepo-of-profile-distributions)
 
+> 🧭 **架构 / 现状以设计文档为准**:[`../docs/design/team-roster.md`](../docs/design/team-roster.md)(team 子系统的当前状态 + 概念模型)。
+> 本 README = 该子系统的**操作面**(目录 / 用法 / 加角色 / 迁移);架构真相不在这里复述,见设计文档(单一真相源,ADR-0030)。
+<!-- design-ref: team-roster -->
+
 把"团队建设"列为系统一级目标:**一处声明 + 版本化 + 一眼看清整个团队的能力集**(profile→skill→tool→workmode + 什么事交给谁),迁移环境一条命令重建。
 设计依据见 [`../docs/team-references.md`](../docs/team-references.md)(业界调研:Hermes profile-distribution + A2A AgentCard + squad 布局)。
 
@@ -11,34 +15,9 @@
 - **`hermes-home/profiles/<role>/` = 装出来的运行实例**(+ memories/sessions/creds/state,**永不被覆盖**)。
 - 改一个角色 = 改 `roles/<role>.md` 或 `roster.yaml` 一行 → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
 
-## 概念对齐(profile = 业界 Agent · L2)
-> 把 profile 钉到业界统一的三层里 —— 这样抄花名册 / 复用能力 / 接编排范式才能即插即用。
-
-业界普遍**三层**,本仓的词各归一层:
-- **L3 团队/编排** — crew · team · squad · agent-graph · orchestrator-workers  ← 本仓 **team**(roster 全体 + cto 编排 + kanban)
-- **L2 代理/角色** — Agent · role · assistant · subagent · AgentCard          ← 本仓 **profile** ★(对齐点就在这一层)
-- **L1 能力/工具** — tool · skill(SKILL.md) · MCP · function                  ← 本仓 **skills / mcp / plugins**
-
-**profile 就是 L2 的「Agent(角色)」**;逐系统它叫:
-
-| 系统 | profile 对应 | 捆什么 |
-|---|---|---|
-| **Hermes 大脑** | **profile**(字面) | SOUL + skills + mcp + memory + creds = 完整 agent 实例 |
-| **Claude Code(手)** | **subagent**(`.claude/agents/<n>.md`) | name + description + tools + model + system prompt |
-| **Codex(手)** | agent/profile 配置 + AGENTS.md | 较薄 persona |
-| **CrewAI** | **Agent**(`role/goal/backstory` + tools) | ≈1:1(role/goal/backstory=SOUL/description,tools=skills/mcp;Crew=team) |
-| **OpenAI Agents / Assistants** | **Agent / Assistant**(instructions + tools) | handoff = 交接 |
-| **AutoGen / MS Agent Framework** | **Agent**(system_message + tools) | 编排 = L3 |
-| **Letta(MemGPT)** | **agent**(persona block + tools + memory) | persona block ⊂ SOUL |
-| **Google ADK** | **Agent**(instruction + tools + `sub_agents`) | sub_agents = L3 |
-| **A2A 协议** | **AgentCard** | name + description + `skills[]` + endpoint = profile 的**对外名片标准** |
-| **MCP** | ❌ 不是 profile,是 **L1 工具** | profile *用* MCP,≠ MCP |
-
-**两点钉死(最容易混):**
-1. **profile ≠ skill/mcp**:skill/mcp 是 L1(装备),profile 是 L2(携带装备的角色)。业界一致:agent 用 tools,agent ≠ tool。
-2. **`hand` 是 OC 的第四维(业界几乎没有)**:CrewAI/OpenAI/AutoGen 的 agent 绑死自家 runtime;OC 把"agent 定义"与"哪只手执行它"(`hand`)拆开 → 同一逻辑 agent 物化成 Hermes profile 或 CC subagent。**这是 OC 可移植 / 不锁执行层的独特价值,也是 profile 必须 runtime-agnostic 的原因。** 最贴的可移植标准 = **A2A AgentCard**(本仓已引)。
-
-**复用红利(对齐后即插)**:别人的 agent/subagent 集(agency-agents / wshobson / VoltAgent,见 [`../docs/team-references.md`](../docs/team-references.md))→ 一个 agent = 一个 `roster` role + `roles/<role>.md`;Agent Skills / MCP / plugins → 各 registry;orchestrator-workers / CrewAI process / squad 治理 → team 层。
+## 概念模型(profile = 业界 L2 Agent)→ 见设计文档
+**概念模型(三层 L1–L3 · profile=业界 Agent · `hand` 第四维 · 逐框架对照表 · 复用红利)= 架构真相,住设计文档**,本 README 不复述(单一真相源,防漂移,ADR-0030):
+→ [`../docs/design/team-roster.md`](../docs/design/team-roster.md) **§三层概念(与业界对齐)**。
 
 ## 目录(ADR 0016:catalog 壳解散 —— 原生件归原生层、OC 件归 OC 层;文档进 docs/,生成物进 .gen/)
 ```

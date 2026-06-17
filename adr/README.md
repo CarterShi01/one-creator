@@ -55,6 +55,12 @@ python3 docs/adr/scripts/validate-adr.py docs/adr  # 校验两半 + 双向 prove
 python3 docs/adr/scripts/gen-adr-index.py docs/adr # 刷 ADR 索引(设计文档不生成)
 ```
 
+## README ↔ 设计文档 治理(ADR-0030)
+散落各目录的 **README** 与 `docs/design/` 不是"留哪个"的竞品,而是两条正交轴的分工(Diátaxis):
+- **README(每目录)= 局部操作面**:是什么 / 怎么跑·开发 / 里面有啥(reference+how-to);**涉及架构真相不复述、改持指针**。
+- **设计文档 = 系统级解释**:架构怎么设计/为什么(explanation),唯一真相源。
+- **铁律(单一真相)**:一个事实只活一处。子系统 README 顶部带一行 `🧭 架构/现状见 docs/design/<chapter>` + **机读标记 `<!-- design-ref: <stem> -->`**;`validate-adr.py` **opt-in 校验**该标记指向的设计章节存在(指针不悬空)。design 章节不写 how-to。
+
 ## 三层各归其位(别混)
 - **现场各角色意见 / 每次 event** → Hermes Kanban 卡 + 评论(机器层,`task_events/runs/comments`,原生)。
 - **耐久"为什么+结论"(决策增量,append-only)** → 项目 `docs/adr/*.md`(本标准),frontmatter `kanban` 回链卡。

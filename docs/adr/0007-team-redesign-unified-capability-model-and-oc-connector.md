@@ -19,11 +19,11 @@ related_to: ["0003", "0006"]
 kanban: ""
 ---
 
-> 🔧 **工具名注(2026-06-18)**:本 ADR 提及的 brain-mcp 工具(roster_query/team_manifest→team_roster、my_work→recall_board(view=mine)、report→work_report 等)已按三层纵切重构为意图名。老名→新意图名完整映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
-
 <!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
 > ⚠️ **历史决策,已被取代([0016](0016-radical-realignment-to-native-hermes.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
 <!-- ADR-STATUS-BANNER:END -->
+
+> 🔧 **工具名注(2026-06-18)**:本 ADR 提及的 brain-mcp 工具(roster_query/team_manifest→team_roster、my_work→recall_board(view=mine)、report→work_report 等)已按三层纵切重构为意图名。老名→新意图名完整映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
 
 # 0007. team 从 0 重设计:统一 capability 模型 + OC 双身份(积攒者 + 链接者)
 

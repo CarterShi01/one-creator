@@ -32,3 +32,5 @@
 | [0026](0026-design-docs-first-class-in-records-standard.md) | 设计文档纳入记录标准成第一类:install 同时 scaffold docs/design/ + schema/CI(决策 diff 与设计 integral 一对) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0027](0027-research-docs-as-fourth-tier-deanchored-archive.md) | 调研档 = 文档体系第四类:去锚定,归 docs/research/ | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0028](0028-research-docs-machine-enforced-de-anchoring.md) | 调研档去锚定上机器牙:research-doc schema + banner-presence lint(L1→L3,补全 ADR-0027) | ✅ accepted | 2026-06-18 | founder, architect |  |
+| [0029](0029-brain-mcp-three-layer-intent-api-vertical-slicing.md) | brain-mcp 严格三层 + 纵切意图 API:30 铺平工具 → 12 意图工具,两 persona 条件注册焊死失明 | ✅ accepted | 2026-06-18 | founder, architect |  |
+| [0030](0030-readme-vs-design-doc-governance.md) | README ↔ 设计文档 治理:README=局部操作面(reference+how-to+指针)/ design=系统解释;单一真相 + 顶部指针约定 + 指针完整性校验 | ✅ accepted | 2026-06-18 | founder, architect |  |

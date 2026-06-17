@@ -19,11 +19,11 @@ related_to: ["0005"]
 kanban: ""
 ---
 
-> 🔧 **工具名注(2026-06-18)**:本 ADR 提及的 brain-mcp 工具已按三层纵切重构为意图名(work_*/team_*/learn_*/recall_*),写/家务原语下沉 cockpit。老名→新意图名完整映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
-
 <!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
 > ⚠️ **历史决策,已被取代([0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
 <!-- ADR-STATUS-BANNER:END -->
+
+> 🔧 **工具名注(2026-06-18)**:本 ADR 提及的 brain-mcp 工具已按三层纵切重构为意图名(work_*/team_*/learn_*/recall_*),写/家务原语下沉 cockpit。老名→新意图名完整映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
 
 # 0006. 杠杆环:plan 双入口 + 主厨边做边写的看板回流
 

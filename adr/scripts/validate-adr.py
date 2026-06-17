@@ -30,7 +30,9 @@ def _load_yaml():
 
 FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 STATUSES = {"proposed", "accepted", "rejected", "superseded", "deprecated"}
-REQUIRED = ["id", "title", "status", "date", "deciders"]
+# 内置回退必填 = 与 adr.schema.json 的 required 严格一致(ADR-0023 轻量化:只剩这四个;
+# 别在这里偷偷加 deciders —— 否则无 jsonschema 的环境会拒掉 schema 允许的轻量 ADR=声明↔现实漂移)。
+REQUIRED = ["id", "title", "status", "date"]
 
 def _find(*names_env):
     """Resolve a schema file by trying $ENV then a list of candidate paths."""
@@ -106,8 +108,9 @@ def main():
                     errors.append(f"{f}: 缺必填字段 '{k}'")
             if fm.get("status") not in STATUSES:
                 errors.append(f"{f}: status '{fm.get('status')}' 非法(应 {sorted(STATUSES)})")
-            if fm.get("status") == "superseded" and not fm.get("superseded_by"):
-                errors.append(f"{f}: superseded 必须配 superseded_by")
+            # 与 schema 的 anyOf 一致:superseded 配 superseded_by 或 superseded_note(ADR-0023 退役廉价化)
+            if fm.get("status") == "superseded" and not (fm.get("superseded_by") or fm.get("superseded_note")):
+                errors.append(f"{f}: superseded 必须配 superseded_by 或 superseded_note")
         # id 与文件名前缀一致
         base = os.path.basename(f)
         m = re.match(r"^(\d{4})[-_.]", base)
@@ -237,6 +240,25 @@ def main():
                         errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
             if not is_index and not any(b in text[:800] for b in BANNERS):   # 索引豁免;其余必带 banner
                 errors.append(f"{p}: 调研档缺去锚定 banner(正文首部需 ⚠️ 历史调研档 或 📐 设计深挖,ADR-0027/0028)")
+
+    # ── README ↔ 设计文档 指针完整性(ADR-0030,opt-in)──
+    # 治"README 复述架构真相 → 双源漂移":子系统 README 不复述、改持指针。带机读标记
+    # `<!-- design-ref: <stem> -->` 的 README,其指向的设计章节必须存在(指针不悬空)。
+    # opt-in(只查带标记的 README,不强制每个 README 都有)+ scope-guard(排除 vendor/.gen 等)。
+    repo_root = os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or "."
+    if os.path.isdir(repo_root):
+        SKIP = ("/vendor/", "/.gen/", "/node_modules/", "/reference/", "/.git/")
+        DREF_RE = re.compile(r"<!--\s*design-ref:\s*([A-Za-z0-9._-]+)\s*-->")
+        for rp in sorted(glob.glob(os.path.join(repo_root, "**", "README.md"), recursive=True)):
+            if any(s in rp.replace(os.sep, "/") for s in SKIP):
+                continue
+            m = DREF_RE.search(open(rp, encoding="utf-8").read())
+            if not m:
+                continue   # 无标记的 README 不在本检查范围(opt-in)
+            stem = m.group(1)
+            if not os.path.isfile(os.path.join(design_dir, f"{stem}.md")):
+                errors.append(f"{rp}: README design-ref 指向不存在的设计章节 "
+                              f"{design_dir}/{stem}.md(改名/删除致指针悬空?ADR-0030)")
 
     if errors:
         print(f"\n✗ {len(errors)} 处 ADR 校验问题:")

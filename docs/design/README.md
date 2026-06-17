@@ -1,7 +1,7 @@
 ---
 doc: design-index
 title: "OC 设计文档体系 — 当前状态单一真相源 + ADR↔章节 provenance 机制"
-adrs: ["0022", "0023", "0026", "0027", "0028"]
+adrs: ["0022", "0023", "0026", "0027", "0028", "0030"]
 last_reconciled: "2026-06-18"
 ---
 
@@ -81,6 +81,19 @@ OC 里几个东西都碰"项目知识",看似重叠,定位其实正交。判据�
 **推理 OC 的现状/下一步,从 `docs/design/`(本目录,当前状态)出发,不从 ADR 堆出发。** ADR 是**按需查的决策档案**——只在你明确问"当年为什么这么定"时才翻。把 22 篇 ADR 当 live 约束喂给 LLM = **锚定**:过期决策会拽着你/LLM 捍卫旧架构、压住更好的新想法(ADR 当时对、今天未必)。所以:① ADR 不进默认上下文;② 过期 ADR 自动加大字"历史·不代表现行"banner;③ 退役一篇 ADR 是廉价的(`status: superseded` + 一行 `superseded_note`,不必写整篇 superseding ADR)。ADR 机制本身已**轻量化**(ADR-0023:必填只剩 id/title/status/date + 一句话 decision/why,去掉总误报的 supersede 双向 CI)。
 
 **另:handbook**(`docs/handbook*`,未建)= "怎么用 / 怎么操作"(How-to);设计文档**不装**操作手册、**不装**决策辩论。
+
+### README ↔ 设计文档:局部操作面 vs 系统解释(ADR-0030)
+
+散落各目录的 **README** 和本目录(design)不是"留哪个"的竞品——它们在**两条正交轴**上:README 由**位置**定义(进某目录第一眼读的),design 由**内容类型+受众**定义(系统架构当前状态)。分工:
+
+| | README(每目录) | 设计文档(本目录) |
+|---|---|---|
+| 是什么 | 该目录/组件的**局部操作面** | 系统级**架构解释**(唯一真相源) |
+| 答 | 这是什么 · 怎么跑/开发 · 里面有啥 | 系统怎么设计 / 为什么(by concern) |
+| Diátaxis | reference + how-to | explanation |
+| 架构真相 | **不复述,持指针** | **拥有** |
+
+**铁律(单一真相,DRY-for-docs)**:一个事实只活一处。README 涉及架构真相时**不复述、改持指针**——顶部一行 `🧭 架构/现状见 docs/design/<chapter>` + 机读标记 `<!-- design-ref: <stem> -->`;design 章节**不写** how-to(那是 README 的活)。`validate-adr.py` 校验带标记的 README 其指向章节存在(指针不悬空,opt-in)。**判据**:一句话"不管从哪个目录进来都成立、讲系统怎么塑造"→ design;"怎么操作/开发**这个**目录、有啥"→ README。
 
 ## 命根子:别让真相源变质
 
