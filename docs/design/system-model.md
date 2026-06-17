@@ -1,5 +1,5 @@
 ---
-doc: design-index
+doc: design
 title: "OC 系统模型 — 总览(章节地图)"
 adrs: ["0009", "0016", "0021", "0024"]
 last_reconciled: "2026-06-16"

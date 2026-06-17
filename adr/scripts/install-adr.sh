@@ -6,14 +6,17 @@
 #   例:  adr/scripts/install-adr.sh ../../oc-hands-workspace/monge-ai monge-ai
 #   例:  install-adr.sh ../../oc-hands-workspace/monge-ai monge-ai docs/decisions   # 沿用项目既有目录
 #
-# 装下:  <项目>/<ADR目录>/{adr.schema.json, adr-template.md, [seed], scripts/, README.md}
-#         <项目>/.github/workflows/adr-validate.yml(路径跟随 ADR目录)
-# 不覆盖已存在的 ADR;模板/schema/scripts/CI 幂等刷新。
+# 装下两半(ADR-0026:决策 diff + 设计 integral 是一对,同一标准管):
+#   决策(diff)→ <项目>/<ADR目录>/{adr.schema.json, design-doc.schema.json, adr-template.md, [seed], scripts/, README.md}
+#   设计(integral)→ <项目>/docs/design/{README.md 体系索引, design-chapter-template.md}
+#   CI → <项目>/.github/workflows/adr-validate.yml(同时校验 ADR + 设计文档,路径跟随)
+# 不覆盖已存在的 ADR / 设计索引;模板/schema/scripts/CI 幂等刷新。
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"            # = one-creator/adr
 PROJ="${1:?用法: install-adr.sh <项目repo路径> [项目名] [ADR目录]}"
 NAME="${2:-$(basename "$PROJ")}"
 ADR_REL="${3:-docs/adr}"                            # 项目内 ADR 目录(适配已有 docs/decisions 等)
+DESIGN_REL="$(dirname "$ADR_REL")/design"           # 设计文档目录(ADR 目录的同级 design/)
 [ -d "$PROJ" ] || { echo "✗ 项目目录不存在: $PROJ"; exit 1; }
 
 ADR="$PROJ/$ADR_REL"
@@ -21,12 +24,24 @@ mkdir -p "$ADR/scripts" "$PROJ/.github/workflows"
 
 # 标准件(幂等刷新)
 cp "$HERE/schema/adr.schema.json"        "$ADR/adr.schema.json"
+cp "$HERE/schema/design-doc.schema.json" "$ADR/design-doc.schema.json"   # 设计文档 schema(validator 从 ../ 找)
 cp "$HERE/templates/adr-template.md"     "$ADR/adr-template.md"
 cp "$HERE/scripts/validate-adr.py"       "$ADR/scripts/validate-adr.py"
 cp "$HERE/scripts/gen-adr-index.py"      "$ADR/scripts/gen-adr-index.py"
 chmod +x "$ADR/scripts/"*.py
-# CI:路径跟随 ADR 目录(默认 docs/adr;项目自定义则替换)
-sed "s#docs/adr#$ADR_REL#g" "$HERE/ci/adr-validate.yml" > "$PROJ/.github/workflows/adr-validate.yml"
+# CI:路径跟随 ADR/设计目录(默认 docs/adr + docs/design;项目自定义则替换)
+sed "s#docs/adr#$ADR_REL#g; s#docs/design#$DESIGN_REL#g" "$HERE/ci/adr-validate.yml" > "$PROJ/.github/workflows/adr-validate.yml"
+
+# ── 设计文档(integral 半边)scaffold —— ADR 是 diff、设计文档是积分,同一标准管(ADR-0026)──
+DESIGN="$PROJ/$DESIGN_REL"
+mkdir -p "$DESIGN"
+# 章节模板(幂等刷新;basename 带 "template" → validator 跳过,不当真章节)
+cp "$HERE/templates/design-chapter.md"   "$DESIGN/design-chapter-template.md"
+# 体系索引 README(只在【没有】时落,不覆盖项目已有索引);<PROJECT> 与日期就地替换
+if [ ! -f "$DESIGN/README.md" ]; then
+  sed "s/<PROJECT>/$NAME/g; s/YYYY-MM-DD/$(date +%F)/g" "$HERE/templates/design-index.md" > "$DESIGN/README.md"
+  echo "  + $DESIGN_REL/README.md(设计文档体系索引种子)"
+fi
 
 # seed ADR(只在目录里【没有任何 .md 决策】时落,避免覆盖项目已有决策/既有 dNN 约定)
 if ! ls "$ADR"/*.md >/dev/null 2>&1 || [ -z "$(ls "$ADR"/*.md 2>/dev/null | grep -viE '/(README|adr-template)\.md$')" ]; then
@@ -40,10 +55,13 @@ python3 "$ADR/scripts/gen-adr-index.py" "$ADR" || echo "  (装好 PyYAML 后跑 
 
 cat <<EOF
 
-✓ ADR 标准已装入 $NAME($ADR)
-  · schema: $ADR_REL/adr.schema.json
-  · 模板:  $ADR_REL/adr-template.md → 新决策从它复制为 NNNN-title.md
-  · 校验:  $ADR_REL/scripts/validate-adr.py(CI: .github/workflows/adr-validate.yml)
+✓ 决策&设计记录标准已装入 $NAME(ADR-0026:diff + integral 一对)
+  决策(diff,append-only):
+  · schema: $ADR_REL/adr.schema.json · 模板 $ADR_REL/adr-template.md → 新决策复制为 NNNN-title.md
   · 索引:  $ADR_REL/README.md(gen-adr-index.py 自动生成)
-下一步:把上述纳入项目 git;架构类任务 DoD = 附一份 ADR;merge 人工门检查 ADR 在不在。
+  设计(integral,当前状态真相源,人工精选):
+  · 索引:  $DESIGN_REL/README.md · 章节模板 $DESIGN_REL/design-chapter-template.md → 新章节从它复制
+  · schema: $ADR_REL/design-doc.schema.json
+  校验(同一道 CI 门):$ADR_REL/scripts/validate-adr.py(.github/workflows/adr-validate.yml,跨 ADR+设计双向 provenance)
+下一步:纳入项目 git;架构类任务 DoD=附 ADR + 同 PR 更新它 design_refs 的设计章节;merge 人工门检查两者都在。
 EOF

@@ -61,8 +61,9 @@ tasks:
     skills: [write-adr-from-decision]
     parents: [intel_report]
     prompt: |
-      你是 OC 自我进化架构师。**先读你的 charter `/one-creator/team/roles/oc-revolution.md` + OC 真相源
-      `/one-creator/CLAUDE.md` 与 `/one-creator/docs/adr/`(至少 0009/0016/0019/0020)**。
+      你是 OC 自我进化架构师。**先读你的 charter `/one-creator/team/roles/oc-revolution.md` + OC 现状真相源
+      `/one-creator/docs/design/`(README + system-model 起;这是"系统现在怎么设计的"单一真相源)+ mission `/one-creator/CLAUDE.md`**。
+      判断某条旧决策的后果/沿革时,再按需翻 `/one-creator/docs/adr/` 对应那篇即可(**别预载整摞 ADR — 会锚定,ADR-0023**)。
       基于上一步《外部情报报告》,逐个判断每个"值得融/观望"的理念:① 解决 OC 的什么真问题;
       ② 与主轴(Hermes 单编排/board 单写者/glue-only/不锁死)冲不冲突;③ glue-only 能否薄薄接住;④ 风险+成本。
       产出《OC 自我进化决策报告》(ADR 草案级:Context / Considered Options / Decision(融或不融+最小 glue) /

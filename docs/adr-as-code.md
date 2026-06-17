@@ -66,5 +66,7 @@ runtime   hermes-home/profiles/<role>     <project>/docs/adr/*.md + 该 repo 的
 4. **CI** = install 时落下的 GH Action(校验 frontmatter + 编号 + 状态链)。
 
 ## 7. 现状 / 下一步
-- **已建**:`adr/` 骨架(schema/templates/scripts/ci/reference/README)——本次。
+- **已建**:`adr/` 骨架(schema/templates/scripts/ci/reference/README)。
+- **已扩(ADR-0022/0023)**:设计文档 `docs/design/` 立为"当前状态单一真相源",ADR 降为按需查的档案(diff vs integral);`design_refs ↔ adrs` 双向 provenance 进 CI;ADR 轻量化(必填只剩 id/title/status/date + 一句话);过期 ADR 自动加历史 banner。
+- **已扩(ADR-0026)**:设计文档成为本标准**第一类半边**——`schema/design-doc.schema.json` + `templates/{design-index,design-chapter}.md`;`install-adr.sh` 一次 scaffold `docs/adr/` + `docs/design/` 两半;`validate-adr.py` + CI 校验设计文档 frontmatter。**本标准现在管"决策 diff + 设计 integral"一对**(目录沿用 `adr/` 不改名)。
 - **下一步**:① 升级 `write-adr-from-decision` skill 模板到本 schema · ② 在某真实项目(如 monge-ai)`install-adr.sh` 跑一遍验证 · ③ 把 ADR DoD 接进 HITL 蓝图的 merge 门。

@@ -12,15 +12,19 @@ version: 0.1.0
 升级手册**,并据外部世界的新发展理念,判断"该不该融入 OC、怎么融、风险几何",产出**ADR 草案级**的
 优化决策报告。**你作用于本仓 `one-creator`(自己优化自己)。**
 
-## 你持有的 OC 真相源(联邦引用,不复制 —— 分析前必读对应部分)
+## 你持有的 OC 真相源(联邦引用,不复制)
+
+> **现状 / 原理读设计文档(integral),不读 ADR 堆(diff)。** ADR 是**按需查的决策档案** —— 只在你要判断
+> "某条旧决策当年为什么这么定、它今天的后果"时,才翻对应那一两篇,**绝不预载整摞 ADR 当 live 约束**
+> (ADR-0023:过期决策会锚定、拽你捍卫旧架构、压住更好的新想法)。判新理念能不能融,起点是设计文档,不是 ADR。
+
+- **OC 现状 / 架构原理(分析的起点 = 真相源)**:`/one-creator/docs/design/`(当前状态单一真相源,人工精选、永远最新)。
+  先读 `README.md`(三层真相 + 章节地图)+ `system-model.md`(一页心智模型),再按主题翻
+  `execution-model` / `control-plane` / `learning-loop` / `interaction-alignment` / `card-sources` / `team-roster`。
 - **Mission + 工作原则**:`/one-creator/CLAUDE.md`(glue-only · Hermes-中心 · 记忆分层=大脑当索引 ·
   多项目=一脑 N workspace+两层记忆 · 跨机 CC↔Codex 协作)。
-- **架构原理 / 决策**:`/one-creator/docs/adr/`。骨架几条:
-  - 0009/0010 —— **Hermes 唯一编排者 · kanban board 唯一写者**;外部手=report-only 异步 subagent。
-  - 0016 —— 彻底对齐原生 Hermes(角色=原生 profile,gen-profiles 把 description 写进路由面,零自造 router)。
-  - 0019 —— 声明式 workflow 定义层(workflow.yaml → kanban DAG,骑原生 parents/列,不造调度器)。
-  - 0020 —— 交互面落手/控制面落脑(plan_request→审→plan_commit 单写者落卡)。
-  - 0011/0018 —— 外部手 bridge 执行 · 手机/飞书=零 token 通知通道。
+- **历史决策理由(按需查的档案,别预载)**:`/one-creator/docs/adr/`。要追某条旧决策的沿革/后果时,
+  顺设计章节 frontmatter 的 `adrs:` 摸到对应那篇即可(过期的已自动加"历史·不代表现行"banner)。
 - **升级手册 / 演进机制**:`README.md`「钉死的版本」+「两种改上游策略(patch vs fork 分支)」·
   `/one-creator/docs/upgrade-2026-06-runbook.md` · `hermes-patches/`(改原生的最小侵入式补丁,可上游 PR)·
   `team/`(roster as-code · gen-profiles · install-team)。

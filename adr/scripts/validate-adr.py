@@ -32,15 +32,26 @@ FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 STATUSES = {"proposed", "accepted", "rejected", "superseded", "deprecated"}
 REQUIRED = ["id", "title", "status", "date", "deciders"]
 
-def find_schema():
-    for p in [os.environ.get("ADR_SCHEMA"),
-              os.path.join(os.path.dirname(__file__), "..", "schema", "adr.schema.json"),  # 源布局 adr/schema/
-              os.path.join(os.path.dirname(__file__), "..", "adr.schema.json"),             # 安装布局 <ADR>/adr.schema.json
-              os.path.join(os.path.dirname(__file__), "adr.schema.json"),
-              "adr.schema.json"]:
+def _find(*names_env):
+    """Resolve a schema file by trying $ENV then a list of candidate paths."""
+    for p in names_env:
         if p and os.path.isfile(p):
             return p
     return None
+
+def find_schema():
+    return _find(os.environ.get("ADR_SCHEMA"),
+                 os.path.join(os.path.dirname(__file__), "..", "schema", "adr.schema.json"),  # 源布局 adr/schema/
+                 os.path.join(os.path.dirname(__file__), "..", "adr.schema.json"),             # 安装布局 <ADR>/adr.schema.json
+                 os.path.join(os.path.dirname(__file__), "adr.schema.json"),
+                 "adr.schema.json")
+
+def find_design_schema():
+    return _find(os.environ.get("OC_DESIGN_SCHEMA"),
+                 os.path.join(os.path.dirname(__file__), "..", "schema", "design-doc.schema.json"),  # 源布局
+                 os.path.join(os.path.dirname(__file__), "..", "design-doc.schema.json"),             # 安装布局 <ADR>/
+                 os.path.join(os.path.dirname(__file__), "design-doc.schema.json"),
+                 "design-doc.schema.json")
 
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
@@ -153,12 +164,36 @@ def main():
             elif fid not in dadrs:
                 errors.append(f"{f}: design_refs 含 '{stem}',但 {stem}.md 的 adrs 未回指 {fid} "
                               f"——ADR 改了设计文档却没登记 provenance(半链;accept 一篇 ADR 必须更新对应章节)")
-    # 反向:每个设计章节 adrs 里的 id 必须是真 ADR(防 provenance 笔误)
+    # 反向:每个设计章节 frontmatter 合 design-doc schema + adrs 里的 id 必须是真 ADR(防 provenance 笔误)
+    # 设计文档 = integral(当前状态真相源),与 ADR(diff)成对、同一标准管(ADR-0026)。
     if os.path.isdir(design_dir):
+        d_schema_path = find_design_schema()
+        d_validator = None
+        if d_schema_path:
+            import json as _json
+            d_schema = _json.load(open(d_schema_path))
+            try:
+                import jsonschema  # type: ignore
+                d_validator = jsonschema.Draft202012Validator(d_schema)
+            except ImportError:
+                pass  # 退回下方内置 doc/title 必填检查
         for p in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
-            dfm, derr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
-            if derr or not isinstance(dfm, dict):
+            if "template" in os.path.basename(p).lower():   # 章节模板不是真章节
                 continue
+            dfm, derr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
+            if derr:
+                errors.append(f"{p}: 设计文档缺 frontmatter({derr})——design-doc 必须声明 doc/title")
+                continue
+            if not isinstance(dfm, dict):
+                continue
+            if d_validator:
+                for e in sorted(d_validator.iter_errors(dfm), key=str):
+                    errors.append(f"{p}: design schema: {e.message}")
+            else:  # 内置回退(无 jsonschema)
+                if dfm.get("doc") not in ("design", "design-index"):
+                    errors.append(f"{p}: 缺/非法 doc(应 design | design-index)")
+                if not str(dfm.get("title", "")).strip():
+                    errors.append(f"{p}: 缺必填字段 'title'")
             for a in _as_list(dfm.get("adrs")):
                 if _z(a) not in metas:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")

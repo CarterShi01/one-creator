@@ -1,6 +1,7 @@
-# `adr/` —— 决策标准化(ADR-as-code,全局标准 → install 成项目机制)
+# `adr/` —— 决策&设计记录标准(全局标准 → install 成项目机制)
 
-> **"项目里 ADR 怎么管"的机制与标准住这一处**(声明 + 版本化);各项目 `docs/adr/*.md` 是 install 后的 **runtime**(项目粒度的实际决策,随该项目 git 走)。
+> **"项目里决策与设计怎么记/怎么校验"的机制与标准住这一处**(声明 + 版本化);各项目 `docs/adr/*.md` + `docs/design/*.md` 是 install 后的 **runtime**(项目粒度的实际记录,随该项目 git 走)。
+> 本标准管**一对**工件(ADR-0026):**ADR = 决策 diff**(`docs/adr/`,不可变 append-only)+ **设计文档 = 当前状态 integral**(`docs/design/`,人工精选、永远最新)。`adr/` 是业界熟名,沿用不改名;它现在管的是"ADR + ADR 驱动的设计文档"这一对。
 > 范式与 [`../team/`](../team/) 同构:`team/` 装进 hermes-home;`adr/` 装进项目 repo。
 > 设计与全局认知:[`../docs/adr-as-code.md`](../docs/adr-as-code.md)。
 
@@ -16,15 +17,19 @@ ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演
 ```
 adr/
   README.md         ← 本文:机制与标准
-  schema/adr.schema.json     ← frontmatter JSON Schema(标准的心脏)
+  schema/
+    adr.schema.json          ← ADR(diff)frontmatter JSON Schema(标准的心脏)
+    design-doc.schema.json   ← 设计文档(integral)frontmatter Schema(ADR-0026)
   templates/
     adr-template.md          ← 新决策从它复制
     seed-0001-*.md           ← install 落进新项目的种子 ADR
+    design-index.md          ← docs/design/README.md 体系索引种子(ADR-0026)
+    design-chapter.md        ← 新设计章节从它复制(install 落为 design-chapter-template.md)
   scripts/
-    install-adr.sh           ← 装进项目 repo(单向 adr/ → 项目)
-    validate-adr.py          ← 校验 frontmatter(schema)+ 编号/状态链
-    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引
-  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门
+    install-adr.sh           ← 装进项目 repo(单向 adr/ → 项目;同时 scaffold docs/adr/ + docs/design/)
+    validate-adr.py          ← 校验 ADR + 设计文档 frontmatter + 编号/状态链 + ADR↔章节双向 provenance
+    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引(设计文档人工精选,不生成)
+  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门(触发面含 docs/adr/** + docs/design/**)
   reference/README.md           ← vendored 开源参考(借心智)
 ```
 
@@ -33,12 +38,14 @@ adr/
 
 ## 用法
 ```bash
-# 给某项目装上标准(install→runtime):
+# 给某项目装上标准(install→runtime;一次落两半 docs/adr/ + docs/design/):
 adr/scripts/install-adr.sh ../../oc-hands-workspace/monge-ai monge-ai
-# 项目里新决策:
-cp docs/adr/adr-template.md docs/adr/0007-xxx.md   # 改 frontmatter + 正文
-python3 docs/adr/scripts/validate-adr.py docs/adr  # 校验
-python3 docs/adr/scripts/gen-adr-index.py docs/adr # 刷索引
+# 项目里新决策(diff):
+cp docs/adr/adr-template.md docs/adr/0007-xxx.md   # 改 frontmatter + 正文;accept 时同 PR 更新 design_refs 章节
+# 项目里新设计章节 / 更新现状(integral,人工精选):
+cp docs/design/design-chapter-template.md docs/design/xxx.md   # 改 frontmatter(doc/title/adrs)+ 正文
+python3 docs/adr/scripts/validate-adr.py docs/adr  # 校验两半 + 双向 provenance
+python3 docs/adr/scripts/gen-adr-index.py docs/adr # 刷 ADR 索引(设计文档不生成)
 ```
 
 ## 三层各归其位(别混)
