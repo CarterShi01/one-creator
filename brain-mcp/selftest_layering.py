@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""selftest_layering — 三层纵切不变量门(docs/design/interaction-alignment.md §9)。
+
+漂了 = CI 红 = "声明分层 ↔ 现实漂移即编译失败"(对齐记忆 consistency-invariants-as-ci-rules)。
+模型同 selftest_routing:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
+
+守的不变量:
+  1. 手面 ⊆ 12 意图;手面恰好 = 9 执行意图。
+  2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
+  3. team_*/降级原语 的 @mcp.tool def 只在 team_api/cockpit_api。
+  4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
+  5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 在 is_orchestrator 块内)。
+  6. (Phase B 加)命令 spec 无悬空工具引用,且引用面与 persona 对齐。
+  7. 反回归:kanban_tools.py 仍导出 complete/block/claim/comment/cancel(bridge/housekeeping/plan 直调)。
+  8. (运行档)hand persona 注册集 == HAND_SURFACE;orchestrator == COCKPIT_SURFACE。
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+_results = []
+
+
+def check(name, ok, detail=""):
+    _results.append(bool(ok))
+    print(("✅" if ok else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+def _read(p):
+    try:
+        return open(os.path.join(HERE, p), encoding="utf-8").read()
+    except Exception:
+        return ""
+
+
+import persona as P  # noqa: E402
+
+INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
+DEM, TEAM = set(P.DEMOTED), set(P.TEAM_INTENTS)
+
+# ── 1. 手面 ⊆ 12 意图 ───────────────────────────────────────────────────────
+check("len(INTENTS)==12 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 12 and HAND <= INT)
+check("HAND_SURFACE 恰好 9 执行意图",
+      HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
+               "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
+
+# ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
+check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
+hand_srcs = {f: _read(f) for f in ("work_api.py", "recall_api.py", "learn_api.py")}
+leaked = {f: [d for d in (DEM | TEAM) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(async\s+)?def\s+{d}\b", src)]
+          for f, src in hand_srcs.items()}
+leaked = {f: ds for f, ds in leaked.items() if ds}
+check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/降级原语", not leaked, str(leaked))
+
+# ── 3. team_*/降级原语 的 @mcp.tool def 只在 team_api/cockpit_api ────────────────
+team_api_src, cockpit_src = _read("team_api.py"), _read("cockpit_api.py")
+check("team_* 的 @mcp.tool def 在 team_api.py",
+      all(re.search(rf"def\s+{t}\b", team_api_src) for t in TEAM))
+check("降级原语的 @mcp.tool def 在 cockpit_api.py",
+      all(re.search(rf"def\s+{d}\b", cockpit_src) for d in DEM))
+
+# ── 4. 薄复用:每个 *_api import L3 适配层、不直接 import hermes_cli ──────────────
+ADAPTERS = {
+    "work_api.py": ["kanban_tools"],
+    "team_api.py": ["team_tools", "routing", "plan_tools"],
+    "learn_api.py": ["reflux"],
+    "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
+    "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
+}
+for mod, adapters in ADAPTERS.items():
+    src = _read(mod)
+    has_all = all(re.search(rf"^import\s+{a}\b", src, re.M) for a in adapters)
+    no_native = re.search(r"(^from|^import)\s+hermes_cli", src, re.M) is None
+    check(f"{mod} import 适配层 {adapters} 且不直接 import hermes_cli", has_all and no_native)
+
+# ── 5. server.py = 瘦装配器(无 @mcp.tool + 条件注册)──────────────────────────
+server_src = _read("server.py")
+check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
+      re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
+check("server.py 无条件注册 work/learn/recall",
+      all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api")))
+m_if = server_src.find("if PERSONA.is_orchestrator():")
+m_team = server_src.find("team_api.register(")
+m_cock = server_src.find("cockpit_api.register(")
+check("team_api/cockpit_api.register 在 is_orchestrator 块内(条件注册)",
+      0 <= m_if < m_team and 0 <= m_if < m_cock)
+
+# ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
+CMD = os.path.normpath(os.path.join(HERE, "..", "team", "bridge", "cc", "commands"))
+
+
+def _cmd_tools(fn):
+    try:
+        txt = open(os.path.join(CMD, fn), encoding="utf-8").read()
+    except Exception:
+        return None
+    return set(re.findall(r"mcp__brain-mcp__([a-z_]+)", txt))
+
+
+_work_refs = _cmd_tools("work.md")
+if _work_refs is not None and ("work_next" in _work_refs or "awaiting_hand" not in _work_refs):
+    # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
+    for cmd, allowed in (("work.md", HAND), ("learn.md", HAND), ("team.md", COCK)):
+        refs = _cmd_tools(cmd) or set()
+        bad = refs - allowed
+        check(f"{cmd} 引用 ⊆ 对应 persona 面", not bad, f"悬空/越面: {bad}")
+else:
+    print("⏭️  #6 命令 spec 校验跳过(命令尚未迁到意图名,Phase B 启用)")
+
+# ── 7. 反回归:kanban_tools.py 仍导出 bridge/housekeeping/plan 直调的 helper ───────
+kt_src = _read("kanban_tools.py")
+check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路径靠它)",
+      all(re.search(rf"^def\s+{fn}\b", kt_src, re.M) for fn in
+          ("complete", "block", "claim", "comment", "cancel")))
+
+# ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
+try:
+    from mcp.server.fastmcp import FastMCP  # noqa: E402
+    import work_api, learn_api, recall_api, team_api, cockpit_api  # noqa: E402
+
+    async def _io(fn, *a, **k):  # noqa: ANN001
+        return fn(*a, **k)
+
+    def _registered(persona_val):
+        os.environ["OC_MCP_PERSONA"] = persona_val
+        m = FastMCP("layering-probe")
+        work_api.register(m, io=_io, persona=persona_val)
+        learn_api.register(m, io=_io, persona=persona_val)
+        recall_api.register(m, io=_io, persona=persona_val)
+        if P.is_orchestrator():
+            team_api.register(m, io=_io, persona=persona_val)
+            cockpit_api.register(m, io=_io, persona=persona_val)
+        tm = getattr(m, "_tool_manager", None)
+        names = None
+        if tm is not None:
+            tools = tm.list_tools() if hasattr(tm, "list_tools") else getattr(tm, "_tools", {})
+            names = {t.name for t in tools} if isinstance(tools, list) else set(tools.keys())
+        return names
+
+    hand_set = _registered("hand")
+    cock_set = _registered("orchestrator")
+    os.environ["OC_MCP_PERSONA"] = "hand"
+    if hand_set is None or cock_set is None:
+        print("⏭️  #8 运行档跳过(FastMCP 工具枚举 API 不可用)——静态档已守住声明面")
+    else:
+        check("hand 注册集 == HAND_SURFACE(wire 上失明)", hand_set == HAND, str(hand_set ^ HAND))
+        check("orchestrator 注册集 == COCKPIT_SURFACE", cock_set == COCK, str(cock_set ^ COCK))
+except Exception as e:  # noqa: BLE001
+    print(f"⏭️  #8 运行档跳过(无 mcp 包 / import 失败:{e})——静态档已守住声明面")
+
+_ok, _n = sum(_results), len(_results)
+print(f"\n== {_ok}/{_n} checks passed ==")
+if _ok != _n:
+    sys.exit(1)
+print("✅ 三层纵切不变量:手面=12 意图子集、写原语下沉 cockpit、薄复用原生、server 瘦装配 —— sound。")

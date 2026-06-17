@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Offline selftest for the persona gate (ADR 0011 hand 面失明). No MCP/network."""
+"""Offline selftest for the persona gate (ADR 0011 hand 面失明) + 三层纵切的面集合。
+No MCP/network. 深结构/注册不变量在 selftest_layering.py;本测只验 persona 机制 + 面集合关系。"""
 import importlib
 import os
 import sys
@@ -24,9 +25,9 @@ def main():
     os.environ.pop("OC_MCP_PERSONA", None)
     P = reload_persona()
     check("默认 persona=hand", P.persona() == "hand" and not P.is_orchestrator())
-    d = P.denied("kanban_list")
+    d = P.denied("team_commit")
     check("denied 形状(error/tool/persona/hint)",
-          d.get("error") == "orchestrator-only" and d.get("tool") == "kanban_list"
+          d.get("error") == "orchestrator-only" and d.get("tool") == "team_commit"
           and d.get("persona") == "hand" and "orchestrator" in d.get("hint", ""))
 
     # orchestrator opt-in
@@ -37,26 +38,24 @@ def main():
     P = reload_persona()
     check("显式 hand 仍是 hand", not P.is_orchestrator())
 
-    # the gated set is exactly the whole-board/whole-team/control tools
-    # (ADR 0020:plan_commit 落卡=控制写入,亦在编排面)
-    must_gate = {"kanban_list_ready", "kanban_list", "kanban_boards", "kanban_cancel",
-                 "roster_query", "team_manifest", "kanban_sweep", "kanban_digest",
-                 "plan_commit"}  # reflux v2(ADR 0021 修订):reflux_replay 工具已删,reflect 走 cron 脚本
-    check("ORCHESTRATOR_ONLY = 预期 9 个", set(P.ORCHESTRATOR_ONLY) == must_gate,
-          str(set(P.ORCHESTRATOR_ONLY) ^ must_gate))
-    # hand keeps the work/report/recall essentials + ADR 0020 请求/咨询面 + ADR 0021 学习回流
-    must_keep = {"my_work", "kanban_claim", "kanban_get", "kanban_comment",
-                 "kanban_complete", "kanban_block", "kanban_check", "report",
-                 "consult", "reflux_deposit"}  # 0020 plan_request 已删(②拆解交给 CC Opus);0021 回流
-    check("HAND_SURFACE 含 work/report/recall + 咨询面", must_keep <= set(P.HAND_SURFACE))
-    check("HAND_SURFACE 不再含 plan_request(已删)", "plan_request" not in set(P.HAND_SURFACE))
-    check("两集合不相交", not (set(P.ORCHESTRATOR_ONLY) & set(P.HAND_SURFACE)))
+    # ── 面集合(三层纵切的真相源)──────────────────────────────────────────
+    INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
+    TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
 
-    # server.py actually guards each orchestrator-only tool (one guard per tool)
-    src = open(os.path.join(HERE, "server.py"), encoding="utf-8").read()
-    for t in must_gate:
-        check(f"server.py 守卫了 {t}", f'PERSONA.denied("{t}")' in src)
-    check("server.py 导入 persona", "import persona as PERSONA" in src)
+    check("INTENTS = 12 个意图", len(INT) == 12, str(sorted(INT)))
+    check("HAND_SURFACE = 9 个执行意图 ⊆ INTENTS", len(HAND) == 9 and HAND <= INT)
+    check("HAND_SURFACE 恰好 = work_*/learn_deposit/recall_*",
+          HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
+                   "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
+    check("team_* 是 cockpit-only(不在手面)", TEAM <= COCK and TEAM.isdisjoint(HAND))
+    check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))
+    check("COCKPIT_SURFACE = HAND | team_* | DEMOTED",
+          COCK == HAND | TEAM | DEM)
+    check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
+          set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
+    # 关键失明不变量:整板/team/写原语永不在手面
+    leaks = HAND & ({"team_surface", "team_commit", "team_roster"} | DEM)
+    check("手面零泄漏(无 team_*、无写原语)", not leaks, str(leaks))
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

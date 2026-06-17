@@ -6,8 +6,8 @@
 静态档(vendor-free,裸 CI 也跑):
   · routing.py `import` 原生 `_SYSTEM_PROMPT`(复用,不是自己定义)。
   · routing.py 不 COPY 原生 prompt(无 `_SYSTEM_PROMPT = "…"` 自定义赋值)。
-  · server.py 暴露 `routing_surface` 且 `import routing`。
-  · `consult` 标清 = 降级/兜底(不冒充原生路由)。
+  · team_api.py 暴露 `team_surface`(= 路由契约面)且 `import routing`(三层纵切后 routing 面在此)。
+  · `consult` 标清 = 降级/兜底(不冒充原生路由),折进 team_roster / team_tools。
 运行档(有 vendor 才跑):
   · `routing.native_system_prompt()` == 原生 `hermes_cli` 的 `_SYSTEM_PROMPT`(逐字相同)。
 """
@@ -32,7 +32,7 @@ def _read(p):
 
 
 routing_src = _read("routing.py")
-server_src = _read("server.py")
+team_api_src = _read("team_api.py")
 team_src = _read("team_tools.py")
 
 # A — 复用原生:routing.py import 原生 _SYSTEM_PROMPT
@@ -41,12 +41,12 @@ check("routing.py import 原生 _SYSTEM_PROMPT(复用非重实现)",
 # B — 不 COPY:routing.py 不自定义 _SYSTEM_PROMPT 字符串
 check("routing.py 不 COPY 原生 prompt(无 _SYSTEM_PROMPT= 赋值)",
       re.search(r"_SYSTEM_PROMPT\s*=\s*['\"]", routing_src) is None)
-# C — 暴露面:server.py 有 routing_surface 工具 + import routing
-check("server.py 暴露 routing_surface + import routing",
-      "def routing_surface" in server_src and re.search(r"^import\s+routing", server_src, re.M) is not None)
+# C — 暴露面(三层纵切):team_api.py 有 team_surface 工具 + import routing
+check("team_api.py 暴露 team_surface + import routing",
+      "def team_surface" in team_api_src and re.search(r"^import\s+routing", team_api_src, re.M) is not None)
 # D — consult 降级标清(不冒充原生)
-check("consult 标清=降级/兜底(正主是 routing_surface)",
-      any(k in server_src for k in ("降级", "兜底", "fallback")) or
+check("consult 标清=降级/兜底(正主是 team_surface)",
+      any(k in team_api_src for k in ("降级", "兜底", "fallback")) or
       any(k in team_src for k in ("降级", "兜底", "fallback")))
 
 # E(运行档,有 vendor 才跑):逐字相同

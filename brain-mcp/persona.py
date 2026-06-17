@@ -1,49 +1,54 @@
-"""brain-mcp · persona gate — enforce ADR 0011 "hand 面失明" at the MCP surface.
+"""brain-mcp · persona gate — enforce ADR 0011 "hand 面失明" + 三层纵切的面边界。
 
 ADR 0009 made Hermes the native single-writer/orchestrator (it does NOT consume
-brain-mcp's MCP — its mcp_servers = playwright/a-*/lark/notion, not brain-mcp). So
-brain-mcp's MCP surface is consumed ONLY by external HANDS (CC/Codex). ADR 0011 says
-the hand must be 失明 (can't see the whole board/team) + can't write structure.
+brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
+(CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
+can't write control structure.
 
-Mechanism (minimal, zero Hermes intrusion): the service runs as ONE persona, set by
-env `OC_MCP_PERSONA` (default `hand`). Orchestrator-only tools (whole-board/whole-team
-visibility + control) early-return DENIED unless persona=orchestrator. To get the fat
-surface, run a SECOND brain-mcp instance with OC_MCP_PERSONA=orchestrator on its own
-tailnet port (for a founder orchestrator-CC); the default hand service stays thin.
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 ~12 个
+**意图工具**(work_*/team_*/learn_*/recall_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
+侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
+手 persona 干脆不注册 team_*/原语,thin 手 `tools/list` = 恰好 9 个执行意图(降级工具连出现都不出现)。
+要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
-Why a guard (not just deleting the tools): the orchestrator persona genuinely needs
-them; gating keeps one codebase, default-thin, opt-in-fat.
+总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡
+(my_work 行为),整板视图(view≠mine)非 orchestrator 即 denied,守住 ADR 0011 失明。
 """
 import os
 
-# Tools that expose whole-board / whole-team visibility or control-structure writes —
-# NOT for a report-only hand (ADR 0011). Listed here for doc/test; enforced per-tool.
-ORCHESTRATOR_ONLY = frozenset({
-    "kanban_list_ready",  # all ready cards (any assignee) — hand uses my_work instead
-    "kanban_list",        # whole board, any status — board-wide visibility
-    "kanban_boards",      # all boards
-    "kanban_cancel",      # board-side cancel/supersede = orchestrator/Hermes, not hand
-    "roster_query",       # whole 23×11 roster — hand suggests a role via report, not this
-    "team_manifest",      # whole super-team discovery
-    "kanban_sweep",       # deterministic housekeeping (reclaim/promote)
-    "kanban_digest",      # per-turn board refresh for the orchestrator
-    "plan_commit",        # ADR 0020:把审过的计划落成看板卡=控制结构写入=单写者动作,只 founder 座舱面
-    # reflux v2(ADR 0021 2026-06-14 修订):reflux_replay 工具已删(reflect 改由 native cron 脚本用
-    # AIAgent skip_memory=False 驱动,不再是 MCP 工具)→ 不再有这条编排门。
+# ── L2 意图面(12 个,纵切 4 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+INTENTS = frozenset({
+    # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
+    "work_next", "work_context", "work_signal", "work_alive", "work_report",
+    # ORCHESTRATE(team):路由契约 / 落卡 / 查团队(cockpit-only,见 COCKPIT_ONLY)
+    "team_surface", "team_commit", "team_roster",
+    # LEARN(learn):学习回流回脑
+    "learn_deposit",
+    # RECALL(横切只读):记忆 / 笔记本 / 看板
+    "recall_memory", "recall_notebook", "recall_board",
 })
 
-# What the HAND keeps (thin surface), for reference/doc:
+# 手面(thin :8930)= 执行者能力:work_* + learn_deposit + recall_*(9 个)。
+# 不含 team_*(打工手不规划)、不含任何写/家务原语。
 HAND_SURFACE = frozenset({
-    "my_work", "kanban_claim", "kanban_get", "kanban_comment", "kanban_complete",
-    "kanban_block", "kanban_check", "report",
-    "notebook_search", "notebook_read", "memory_search", "memory_read",
-    # ADR 0020 交互面落手:手能"咨询大脑"(只读决策信息)。plan_request(便宜①草拆)已删
-    # (2026-06-15:②的拆解直接交给 CC 的 Opus,见 docs/oc-system-model §2.6)。
-    "consult",
-    # ADR 0021 学习回流:手在会话末把高价值学习写进可移植项目记忆(不锁 CC 本地)。只读不碰 board 结构。
-    "reflux_deposit",
-    # memory_write/list/ingest_adr: 待定(归属未定),暂不在此分类
+    "work_next", "work_context", "work_signal", "work_alive", "work_report",
+    "learn_deposit",
+    "recall_memory", "recall_notebook", "recall_board",
 })
+
+# team_* 意图 = 规划面,只 founder 座舱(orchestrator)。
+TEAM_INTENTS = frozenset({"team_surface", "team_commit", "team_roster"})
+
+# 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
+# 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
+DEMOTED = frozenset({
+    "kanban_complete", "kanban_block", "kanban_claim", "kanban_comment", "kanban_cancel",
+    "kanban_sweep", "memory_write", "memory_ingest_adr",
+})
+
+# 座舱面(:8932)= 手面 + team_* + 降级原语。
+COCKPIT_ONLY = TEAM_INTENTS | DEMOTED
+COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 
 def persona():
@@ -54,13 +59,20 @@ def is_orchestrator():
     return persona() == "orchestrator"
 
 
+def surface_for(p=None):
+    """这个 persona 应注册哪些工具(server.py 条件注册的依据 + selftest_layering 的真相源)。"""
+    return COCKPIT_SURFACE if (p or persona()) == "orchestrator" else HAND_SURFACE
+
+
 def denied(tool_name):
-    """The early-return payload for an orchestrator-only tool called on a hand surface."""
+    """call-time 兜底:cockpit-only 工具在手面被调时的早退 payload。
+    正常情况下手面**根本不注册**这些工具(条件注册);本函数是 belt-and-suspenders,
+    防装配逻辑回归(team_api 内部仍带这层守卫)。"""
     return {
         "error": "orchestrator-only",
         "tool": tool_name,
-        "reason": "本工具属编排面,不在 report-only 手面(ADR 0011 hand 失明)。"
-                  "手用 my_work 拉自己的卡、kanban_get 读本卡;整板/整 team 视野与控制结构归 OC/Hermes。",
+        "reason": "本工具属编排/控制面,不在 report-only 手面(ADR 0011 hand 失明)。"
+                  "手用 recall_board 拉自己的卡、work_context 读本卡;整板/整 team 视野与控制结构归 OC/Hermes。",
         "persona": persona(),
-        "hint": "需编排面工具 → 连 OC_MCP_PERSONA=orchestrator 的 brain-mcp 实例。",
+        "hint": "需编排面工具 → 连 OC_MCP_PERSONA=orchestrator 的 brain-mcp 实例(:8932)。",
     }

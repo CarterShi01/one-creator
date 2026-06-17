@@ -1,0 +1,121 @@
+"""brain-mcp · cockpit_api — founder 座舱原始工具(L2,docs/design/interaction-alignment.md §9)。
+
+从手面**移出**的写/家务原语,保留旧名,**只 cockpit(orchestrator)注册**(server.py 条件注册 +
+此处 call-time 兜底)。它们是 founder 控制台的手动兜底:happy-path 下 board 控制态由 bridge 原生改
+(complete/block,ADR 0010)、家务由 Hermes/cron 跑——手永远只 work_signal,不直接碰这些。
+
+注:底层 helper(K.complete/block/claim/comment/cancel、HK.sweep、M.write/ingest_adr)在 kanban_tools/
+housekeeping/memory_tools 里**始终导出**,bridge/housekeeping/plan_tools 直调它们(不经 MCP)——本模块只是
+把其中一部分包成 cockpit-only 的 MCP 工具,移除 wrapper 不影响那些原生路径。
+"""
+import housekeeping as HK
+import kanban_tools as K
+import memory_tools as M
+import persona as PERSONA
+import project as P
+from mcp.server.fastmcp import Context
+
+
+def register(mcp, *, io, persona=None):
+    @mcp.tool()
+    async def kanban_complete(task_id: str, result: str, summary: str | None = None,
+                              expected_run_id: int | None = None,
+                              project: str | None = None, board: str | None = None,
+                              ctx: Context | None = None) -> dict:
+        """(座舱手动)Finish a card (->done) and record the result. Pass expected_run_id so a superseded
+        run's completion is atomically rejected (ADR 0010)。Happy-path 由 bridge 原生做;此为创始人兜底。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_complete")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.complete, task_id, result, summary=summary,
+                        expected_run_id=expected_run_id, board=sc["board"])
+
+    @mcp.tool()
+    async def kanban_block(task_id: str, reason: str, project: str | None = None,
+                           board: str | None = None, ctx: Context | None = None) -> dict:
+        """(座舱手动)Block a card (->blocked) at a HITL gate / 不可逆动作 / 不确定。Happy-path 手用
+        work_signal(sig='blocked');此为创始人兜底。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_block")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.block, task_id, reason, board=sc["board"])
+
+    @mcp.tool()
+    async def kanban_claim(task_id: str, project: str | None = None,
+                           board: str | None = None, claimer: str = "claude-code",
+                           ctx: Context | None = None) -> dict:
+        """(座舱手动)Atomically take a READY card (ready->running)。返回 run_id。Happy-path 由 bridge
+        代持认领(手经 work_next 拿已代持卡);此为创始人/调试兜底。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_claim")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.claim, task_id, board=sc["board"], claimer=claimer)
+
+    @mcp.tool()
+    async def kanban_comment(task_id: str, body: str, project: str | None = None,
+                             board: str | None = None, author: str = "claude-code",
+                             ctx: Context | None = None) -> dict:
+        """(座舱手动)Append a progress / decision note to a card (audit trail)。手内环上报走 work_report。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_comment")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.comment, task_id, body, board=sc["board"], author=author)
+
+    @mcp.tool()
+    async def kanban_cancel(task_id: str, project: str | None = None,
+                            board: str | None = None, ctx: Context | None = None) -> dict:
+        """(座舱)Cancel/supersede a card (-> archived) — BOARD 侧 async-hand cancel 通道(ADR 0010)。
+        关其 run,在飞手的迟到 completion 被 run-id 守卫弹回;依赖重算。不杀远程进程(手自己 work_alive 停)。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_cancel")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.cancel, task_id, board=sc["board"])
+
+    @mcp.tool()
+    async def kanban_sweep(project: str | None = None, board: str | None = None,
+                           ctx: Context | None = None) -> dict:
+        """(座舱/家务)确定性 housekeeping(ADR 0009):reclaim 崩溃/超时 running + promote 依赖就绪 todo。
+        **零编排零 spawn**。可由 Hermes 或 cron 在 idle 跑;普通完成链已自动 promote。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_sweep")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return {"project": sc["board"], "via": sc["via"], **(await io(HK.sweep, board=sc["board"]))}
+
+    @mcp.tool()
+    async def memory_write(content: str, scope: str = "project", title: str | None = None,
+                           project: str | None = None, board: str | None = None,
+                           ctx: Context | None = None) -> dict:
+        """(座舱)SAVE a note to personal memory。scope: project(默认,本项目命名空间)/ global(跨项目)。
+        NEVER 写策展的 MEMORY.md/USER.md(上浮那步留人工)。手回流走 learn_deposit(经每周 reflect 把关)。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("memory_write")
+        if scope == "global":
+            return await io(M.write, content, scope="global", title=title)
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(M.write, content, scope="project", slug=sc["board"], title=title)
+
+    @mcp.tool()
+    async def memory_ingest_adr(markdown: str, project: str | None = None,
+                                board: str | None = None, ctx: Context | None = None) -> dict:
+        """(座舱)Ingest ONE ADR's markdown into THIS project's memory(附一段紧凑摘要,即使没 checkout
+        repo 也能召回该决策 — ADR 0005 多源吸收)。读一个 docs/adr/*.md 内容传进来,每 ADR 调一次。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("memory_ingest_adr")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(M.ingest_adr, markdown, slug=sc["board"])

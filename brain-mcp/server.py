@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
 """brain-mcp · MCP server — one-creator's brain, exposed to Claude Code over MCP.
 
-Direction-B realization (ADR 0002): CC is the center; this is the brain offered as
-a tool. kanban tools = Zone-0 data ops (no model call); think tools = engine ①
-(LKEAP) only, NEVER `claude -p` (③).
+三层纵切(docs/design/interaction-alignment.md §9):本文件 = **瘦装配器**,按 persona 条件注册
+L2 意图模块;所有 `@mcp.tool()` 意图体住在能力模块(work_api/team_api/learn_api/recall_api/cockpit_api),
+各模块薄包装 L3 原生适配层(kanban_tools/team_tools/routing/memory_tools/notebook_tools/reflux/
+housekeeping/plan_tools)。**手永不经 MCP 改 board 控制态**(complete/block 归 bridge 原生,ADR 0010)。
 
-PROJECT SCOPING (ADR 0004): "project" is the single scope axis. Every card tool
-resolves its target board from the request's project — explicit `project`/`board`
-param > MCP roots/list (the dir CC was launched from → git repo root → slug) >
-error. roots/list is per-session, so one shared HTTP service scopes N parallel CC
-sessions each to its own project. (slug == board name; unknown → auto-provisioned.)
+PROJECT SCOPING (ADR 0004): "project" 是唯一作用域轴。每个卡工具从请求的 project 解析目标 board —
+explicit project/board > MCP roots/list(CC 启动目录 → git 仓根 → slug)> error。
+
+PERSONA (ADR 0011 失明):env `OC_MCP_PERSONA`(默认 hand)。
+  hand        → 只注册执行意图(work_*/learn_deposit/recall_*,9 个);整板/team/原语连出现都不出现。
+  orchestrator→ 上面 + team_*(规划)+ 降级原语(座舱手动)。第二实例 :8932 跑此 persona。
 
 Transport (OC_MCP_TRANSPORT):
   stdio (default) — same-host / selftest.
-  http            — streamable-HTTP service for ROAMING CC (Mac / remote Ubuntu).
-                    Bound to the Ubuntu Tailscale IP by docker (zero public surface);
-                    tailnet membership = auth, no token. NEVER a public domain.
+  http            — streamable-HTTP for ROAMING CC, bound to Ubuntu Tailscale IP (zero public surface).
 Run (service):  OC_MCP_TRANSPORT=http python /one-creator/brain-mcp/server.py
-Wire (once):    claude mcp add --scope user brain-mcp --transport http \
-                    http://<UBUNTU_TS_IP>:8930/mcp
-                then just `cd <project> && claude` — project is auto-detected.
+Wire (once):    claude mcp add --scope user brain-mcp --transport http http://<TS_IP>:8930/mcp
 """
 import asyncio
 import os
@@ -27,22 +25,19 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
-import kanban_tools as K  # noqa: E402
-import memory_tools as M  # noqa: E402
-import team_tools as TEAM  # noqa: E402
-import routing as ROUTING  # noqa: E402  (#3: 路由契约只读面 = 原生 decompose prompt + roster,三处同源)
-import notebook_tools as NB  # noqa: E402
-import project as P  # noqa: E402
-import housekeeping as HK  # noqa: E402  (ADR 0009: deterministic reclaim/promote — NO orchestration)
-import persona as PERSONA  # noqa: E402  (ADR 0011: hand 面失明 — orchestrator-only tools gated)
-import plan_tools as PLAN  # noqa: E402  (ADR 0020: 你+Opus 拆好的计划→原生结构落卡,大脑单写者)
-import reflux as REFLUX  # noqa: E402  (ADR 0021: 学习回流回脑 — deposit 可移植持久化 / replay 注入 primary turn)
+import persona as PERSONA  # noqa: E402  (ADR 0011: persona 决定注册哪一层)
+import work_api  # noqa: E402   (EXECUTE 纵切)
+import learn_api  # noqa: E402  (LEARN 纵切)
+import recall_api  # noqa: E402 (RECALL 横切只读)
+import team_api  # noqa: E402   (ORCHESTRATE 纵切,cockpit-only)
+import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 
-from mcp.server.fastmcp import FastMCP, Context  # noqa: E402
+from mcp.server.fastmcp import FastMCP  # noqa: E402
 
 _TRANSPORT = os.environ.get("OC_MCP_TRANSPORT", "stdio").lower()
 _HOST = os.environ.get("OC_MCP_HOST", "127.0.0.1")
 _PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
+
 
 # ── BUG-6 fix: offload blocking Zone-0 data ops off the single asyncio event loop ──
 # FastMCP runs `async def` tools ON the event loop. A handler that blocks there
@@ -50,15 +45,16 @@ _PORT = int(os.environ.get("OC_MCP_PORT", "8930"))
 # head-of-line-blocks the WHOLE MCP server → unrelated concurrent calls hang too.
 # `_io` runs the blocking sync call in a worker thread (loop stays responsive) and
 # retries transient `database is locked` (pairs with a shorter busy_timeout, T1).
+# 注入给各能力模块的 register(io=_io),意图体统一经它跑阻塞调用。
 async def _io(fn, *args, **kwargs):
-    last=None
+    last = None
     for attempt in range(3):
         try:
             return await asyncio.to_thread(fn, *args, **kwargs)
         except sqlite3.OperationalError as e:  # noqa: PERF203
-            last=e
+            last = e
             if "database is locked" in str(e).lower() and attempt < 2:
-                await asyncio.sleep(0.2*(attempt+1))
+                await asyncio.sleep(0.2 * (attempt + 1))
                 continue
             raise
     raise last
@@ -66,433 +62,17 @@ async def _io(fn, *args, **kwargs):
 
 mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 
-
-# ── kanban tools — Zone 0, PROJECT-SCOPED (board resolved per request, ADR 0004) ──
-# Each card tool resolves its board from project context: pass nothing and your
-# client's roots (CC launch dir) decides; pass project="name" to override (Codex).
-
-@mcp.tool()
-async def kanban_list_ready(project: str | None = None, board: str | None = None,
-                            assignee: str | None = None, limit: int = 20,
-                            ctx: Context | None = None) -> dict:
-    """List READY cards (the work queue) for THIS project. Project is auto-detected
-    from your client's working directory (CC), or pass project="name" to override."""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("kanban_list_ready")
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"],
-            **(await _io(K.list_ready, board=sc["board"], assignee=assignee, limit=limit))}
-
-
-@mcp.tool()
-async def kanban_list(status: str | None = None, project: str | None = None,
-                      board: str | None = None, assignee: str | None = None,
-                      limit: int = 50, ctx: Context | None = None) -> dict:
-    """List THIS project's cards by STATUS (ready/blocked/running/done/triage; None=all).
-    See blocked/in-progress here. Project auto-detected, or pass project="name"."""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("kanban_list")
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"],
-            **(await _io(K.list_cards, status=status, board=sc["board"], assignee=assignee, limit=limit))}
-
-
-@mcp.tool()
-def kanban_boards() -> dict:
-    """List ALL kanban boards (= projects) and which one is current. Not project-scoped;
-    use it to see/choose a project before working its cards."""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("kanban_boards")
-    return K.boards()
-
-
-@mcp.tool()
-async def kanban_get(task_id: str, project: str | None = None,
-                     board: str | None = None, ctx: Context | None = None) -> dict:
-    """Read a card's FULL native worker context (``context`` field = title/body/prior-attempts/
-    parent-handoff/role-history/comments — identical to what a native LLM worker gets) plus
-    structured fields + attachment list. Read before acting. Project auto-detected, or pass project."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.get, task_id, board=sc["board"])
-
-
-@mcp.tool()
-async def kanban_attachment_get(task_id: str, filename: str, project: str | None = None,
-                                board: str | None = None, ctx: Context | None = None) -> dict:
-    """Fetch one attachment's CONTENT for a card (text→utf-8, binary→base64). Use this when
-    ``kanban_get``'s attachment list shows a file you need: a REMOTE hand can't read the
-    brain-host stored_path, so brain-mcp reads the blob and streams it over MCP. 2 MB cap."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.attachment_get, task_id, filename, board=sc["board"])
-
-
-@mcp.tool()
-async def kanban_claim(task_id: str, project: str | None = None,
-                       board: str | None = None, claimer: str = "claude-code",
-                       ctx: Context | None = None) -> dict:
-    """Atomically take a READY card (ready->running) so you own it before working. Returns
-    **run_id** — carry it as expected_run_id in kanban_complete/report and poll kanban_check,
-    so if the card is cancelled/re-planned mid-flight your completion bounces (ADR 0010)."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.claim, task_id, board=sc["board"], claimer=claimer)
-
-
-@mcp.tool()
-async def kanban_cancel(task_id: str, project: str | None = None,
-                        board: str | None = None, ctx: Context | None = None) -> dict:
-    """Cancel/supersede a card (-> archived) — the BOARD half of the async-hand cancel channel
-    (ADR 0010). Closes its run, so an in-flight hand's late completion bounces off the run-id
-    guard; dependents recompute. NOTE: does NOT kill a remote hand's process — the hand stops
-    itself by polling kanban_check. (撤销在飞的活=archive;一致由 run-id 守卫保证。)"""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("kanban_cancel")
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.cancel, task_id, board=sc["board"])
-
-
-@mcp.tool()
-async def kanban_check(task_id: str, run_id: int, project: str | None = None,
-                       board: str | None = None, ctx: Context | None = None) -> dict:
-    """As a working hand, poll whether YOUR run is still alive — the HAND half of the cancel
-    channel (ADR 0010). Call at your inner-loop checkpoints; alive=False ⇒ your run was
-    superseded (cancelled/re-planned) ⇒ STOP (your completion would bounce anyway)."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.check_run, task_id, run_id, board=sc["board"])
-
-
-@mcp.tool()
-async def signal(task_id: str, run_id: int, sig: str, result: str | None = None,
-                 reason: str | None = None, project: str | None = None,
-                 board: str | None = None, ctx: Context | None = None) -> dict:
-    """As an external hand, SIGNAL the bridge worker that you finished THIS run (ADR bridge):
-    sig='done'(+result) / 'blocked'(+reason) / 'failed'(+reason). The bridge (which owns the card's
-    native run) then does the native completion — **you don't write card status yourself**. Pass
-    run_id from kanban_claim; poll kanban_check(run_id) meanwhile to know if you were cancelled."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.signal, task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
-
-
-@mcp.tool()
-async def awaiting_hand(project: str | None = None, board: str | None = None,
-                        ctx: Context | None = None) -> dict:
-    """As an external hand, PICK UP work (ADR bridge handoff): lists cards awaiting an external hand
-    + their run_id. These are claimed by a bridge (status=running), so they're NOT in my_work's
-    ready queue — take one, do it in interactive ②, poll kanban_check(run_id) for cancel, and
-    signal(run_id, 'done', result) when finished. You do NOT claim (the bridge owns the run)."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"], **(await _io(K.awaiting_hand, board=sc["board"]))}
-
-
-@mcp.tool()
-async def kanban_comment(task_id: str, body: str, project: str | None = None,
-                         board: str | None = None, author: str = "claude-code",
-                         ctx: Context | None = None) -> dict:
-    """Append a progress / decision note to a card (audit trail)."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.comment, task_id, body, board=sc["board"], author=author)
-
-
-@mcp.tool()
-async def kanban_complete(task_id: str, result: str, summary: str | None = None,
-                          expected_run_id: int | None = None,
-                          project: str | None = None, board: str | None = None,
-                          ctx: Context | None = None) -> dict:
-    """Finish a card (->done) and record the result (e.g. 'PR #123: …'). Pass expected_run_id
-    (from kanban_claim) so a superseded run's completion is atomically rejected — if you got
-    cancelled/re-planned mid-flight, returns {stale:true} and writes nothing (ADR 0010)."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.complete, task_id, result, summary=summary,
-                     expected_run_id=expected_run_id, board=sc["board"])
-
-
-@mcp.tool()
-async def kanban_block(task_id: str, reason: str, project: str | None = None,
-                       board: str | None = None, ctx: Context | None = None) -> dict:
-    """Block a card (->blocked) at a HITL gate / irreversible action / uncertainty.
-    Stops the card and surfaces it for the founder to decide."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(K.block, task_id, reason, board=sc["board"])
-
-
-# ── team tools — OC's org layer (team/), Zone 0 (ADR 0005) ──
-# CC consumes these before acting: 派给谁(roster). CC doesn't own team.
-# 治理(7 硬门)不在这里:ADR 0016 降为 SOUL 指令 + 原生 CC permission(projector 生成;当前策略=全 bypass)+ approvals.mode。
-
-@mcp.tool()
-def roster_query(role: str | None = None, capability: str | None = None,
-                 division: str | None = None, tier: str | None = None) -> dict:
-    """Who can do what (roster, 23 roles × 11 divisions). role=exact name → full record;
-    else filter by capability (keyword) / division / tier; nothing → list all. Use this
-    to pick who a task belongs to."""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("roster_query")
-    return TEAM.roster_query(role=role, capability=capability, division=division, tier=tier)
-
-
-@mcp.tool()
-def team_manifest() -> dict:
-    """DISCOVER the whole super-team (ADR 0007 发现面投影):roles, executors (=座位:角色 hand 落于此,
-    人驱动经 bridge 执行), tool (invoke:tool, MCP/CLI). 下游工具一插就调它,看 OC 的
-    super-team 能做什么、怎么获取。派生自 team/{roster,engines,tools}.yaml。
-    注(ADR 0014):"executor=同级 peer 经 MCP-pull / 外部 A2A agent"框架已随 ADR 0009 转向作废。"""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("team_manifest")
-    return TEAM.team_manifest()
-
-
-# ── ADR 0020 · 交互面落手:手发起规划的意图通道 + 大脑决策信息咨询面 ──────────────────
-# 手(CC,在 ② 强模型里跟创始人对话)是主座舱:发起目标 → 出 DAG 草案(写 NOTHING)→ 创始人在
-# 源头②(借用 CC 的大脑拆卡,2026-06-15,见 docs/oc-system-model §2.6):你+Opus 在 CC 里把目标
-# 拆好 → plan_commit 由大脑作为 board 控制结构的单写者落卡(ADR 0008/0009 不破)。要自动拆=丢
-# triage 卡走原生 kanban_decompose。consult = 大脑只提供决策信息(派给谁/有无缺口),不写 board。
-# (旧 plan_request = 便宜①草拆预览,已删:座舱里有 Opus,不需要更笨的预览器。)
-
-
-@mcp.tool()
-async def plan_commit(subtasks: list[dict], goal: str | None = None,
-                      root_assignee: str | None = None,
-                      project: str | None = None, board: str | None = None,
-                      ctx: Context | None = None) -> dict:
-    """把**你+Opus 在 CC 里拆好定稿**的计划落成看板卡(大脑作为 board 控制结构的单写者;ADR 0008/0009)。
-    subtasks=[{title, body?, assignee?, depends_on?(0-based 下标)}];assignee 自动校验/改写到真 profile(对齐①)。
-    落卡后 dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge(执行时人在 CC + CC permission 是闸)。
-    **只 founder 座舱面(orchestrator)可调** —— 落卡是控制动作,打工手不能 commit(只 consult)。"""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("plan_commit")
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"],
-            **(await _io(PLAN.stage_plan, subtasks, goal=goal, board=sc["board"],
-                                 root_assignee=root_assignee))}
-
-
-@mcp.tool()
-def routing_surface(project: str | None = None) -> dict:
-    """路由契约只读面(#3,Zone-0,**不跑 LLM**):返回**原生 `kanban_decompose` 的 system_prompt
-    + 本项目 roster**,供 CC `/team` 用自己的 Opus 套它做 dry-run 路由 —— 和 Hermes 落卡**同源**
-    (改 roster 描述 / 原生 prompt → 三处同变)。`project` 给则按项目作用域过滤(#8);不给=全 roster。
-    **裸客户端可直接调,不需 roots。** 这是 `consult` 的正主;关键词 consult 仅离线兜底。"""
-    roster = TEAM.project_roster(project) if hasattr(TEAM, "project_roster") else TEAM._load_roster()
-    return ROUTING.routing_surface(roster)
-
-
-@mcp.tool()
-def consult(question: str) -> dict:
-    """(降级=离线兜底)关键词/bigram 匹配的候选角色 —— **不是原生路由**,只在原生 prompt 不可达
-    或要秒回粗筛时用。正主 = `routing_surface`(原生 decompose dry-run,CC 用 Opus 套同一份 prompt)。
-    给一句意图,返回候选角色 + 能力缺口提示;只读不落卡。落卡:你+Opus 拆好 → plan_commit。"""
-    return TEAM.consult(question)
-
-
-# ── ADR 0021 · 学习面回流回脑:嘴在手上时,把学习闭合回脑(可移植),不锁进 CC 本地 ──────────
-# 手(CC)是主座舱,但 Hermes 的核心价值=「从交互里学习」的闭环只被人↔Hermes 主交互轮喂。
-# reflux_deposit = 确定性回流(手写进可移植项目记忆 + 排进每周待回放,带 [slug][role] 标签)。
-# reflux v2(ADR 0021 2026-06-14 修订):skill 自进化那半由 agent 容器侧 team/scripts/oc-reflux-reflect.py
-# 用文档化 AIAgent(skip_memory=False) per-role 做(记忆按项目共享 / skill 按职责私有)。
-# 旧 reflux_replay 工具(:8642 注入)已删——reflect 改由 native cron 脚本驱动,不再是 MCP 工具。
-
-@mcp.tool()
-async def reflux_deposit(content: str, role: str | None = None, title: str | None = None,
-                         project: str | None = None, board: str | None = None,
-                         ctx: Context | None = None) -> dict:
-    """把一条「会改变未来跨任务决策」的高价值学习**回流回脑**(ADR 0021):写进**可移植**的项目记忆
-    (`hermes-home/projects/<slug>/memory.md`,git 备份)并排进每周回放摘要。**会话末用它**——别让你这段
-    交互学到的东西锁死在 CC 本地 `~/.claude`(=撞使命「不锁死」)。只上浮结论,细节留原处(联邦记忆)。
-    `role` = 这条学习归属的职责/座位(= 你正在干的卡的 assignee,如 'dev')——每周 reflect 据此把可复用
-    做法沉淀进**该职责自己的 skill**(skill 按职责私有,不互通)。不传则归 'general'(通用)。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"],
-            **(await _io(REFLUX.deposit, content, slug=sc["board"], role=role, title=title))}
-
-
-# ── my_work:人挑卡的只读查询。一个人驱动手(CC/Codex)按自己 hand 看 OC 这个项目派给它的卡。
-# 编排(派活/路由/拆卡)归 Hermes 一个脑(ADR 0009);手只挑+做+report,不自己 delegate。
-# 注(ADR 0014):这不是"自治 peer 从队列拉活"——执行由人触发、经 bridge 撑住 run(ADR 0009/0010)。
-
-@mcp.tool()
-async def my_work(executor: str, status: str = "ready", project: str | None = None,
-                  board: str | None = None, ctx: Context | None = None) -> dict:
-    """As a human-driven hand (you = 'claude-code' / 'codex' / …), LIST THIS project's cards routed
-    to you — cards whose assignee-role has hand==executor. 只读查询,帮你挑出'自己的活';认领/执行
-    走 kanban_claim + bridge(ADR 0009/0010),不是自治拉取。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    roles = TEAM.roles_for_executor(executor)
-    return {"project": sc["board"], "executor": executor,
-            **K.list_for_roles(roles, status=status, board=sc["board"])}
-
-
-# ── 手→board 反馈(ADR 0008 outbox)+ 确定性 housekeeping(ADR 0009)──────────────────
-# 手(内环)做一张卡时只写"关于自己的事实"经 report 投 outbox(run-scoped, ADR 0010);**编排**
-# (路由 discovery、re-plan)归 Hermes chat 读 board 后决定——不再有 headless 外环消费。
-# kanban_sweep = 退役 reconcile 后只剩的确定性杂活(reclaim+promote,零编排零 spawn)。
-
-@mcp.tool()
-async def report(card: str, kind: str, need: str | None = None, crosses: str | None = None,
-                 suggest_role: str | None = None, target_project: str | None = None,
-                 body: str | None = None, by: str = "claude-code", run_id: int | None = None,
-                 project: str | None = None, board: str | None = None,
-                 ctx: Context | None = None) -> dict:
-    """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";Hermes 读
-    board/events 后决定怎么编排。规则:撞 7 硬门→永远 HITL(kanban_block);crosses=none(本卡 scope 内)
-    →留内环、别上报、直接做;crosses≥role/project→report kind='discovery' 带 suggest_role/target_project
-    (供 Hermes 路由);done/fail/blocked=自陈事件。run_id 传 claim 拿到的值(run-scoped, ADR 0010)。
-    **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery,gate}。"""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    payload = {}
-    if need:
-        payload["need"] = need
-    if body:
-        payload["body"] = body
-    idem = f"{card}:discovery:{(need or '')[:80]}" if kind == "discovery" else None
-    return await _io(K.emit_event, card, kind, payload=payload, by=by, crosses=crosses,
-                        suggest_role=suggest_role, target_project=target_project,
-                        idempotency_key=idem, run_id=run_id, board=sc["board"])
-
-
-@mcp.tool()
-async def kanban_sweep(project: str | None = None, board: str | None = None,
-                       ctx: Context | None = None) -> dict:
-    """确定性 housekeeping(ADR 0009,退役 reconcile 后只剩这点):reclaim 崩溃/超时的 running 卡 +
-    promote 依赖就绪的 todo。**零编排、零 spawn**——discovery 路由/re-plan 归 Hermes chat。可由 Hermes
-    调用,或 housekeeping_tick.py(cron)在 idle 时跑。注:普通完成链 complete_task 已自动 promote。"""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("kanban_sweep")
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"], **(await _io(HK.sweep, board=sc["board"]))}
-
-
-@mcp.tool()
-async def kanban_digest(since_event_id: int = 0, project: str | None = None,
-                        board: str | None = None, ctx: Context | None = None) -> dict:
-    """Per-turn board refresh (ADR 0009):一次拿"当前态(running/ready/blocked)+ 自上次的变化
-    (completed/discovery/blocked/fail/gate)+ 可直接注入的 text"。Hermes 在对话里调它**每轮从
-    board 刷新**(别信对话记忆里的旧看板);CC 也可在 session 开头调它做 surfacing。传上次的
-    cursor 增量看变化。这是拉式闭环的内容(零 hermes 改);不在场的主动推送另需 notifier(延后)。"""
-    if not PERSONA.is_orchestrator():
-        return PERSONA.denied("kanban_digest")
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return {"project": sc["board"], "via": sc["via"],
-            **K.board_digest(board=sc["board"], since_event_id=since_event_id)}
-
-
-# ── notebook tools — OC's knowledge base (notebook/), Zone 0 — 多源吸收的召回面 ──
-
-@mcp.tool()
-def notebook_search(query: str) -> dict:
-    """Search OC's knowledge notebook (plain-md knowledge base) for `query`. Use to
-    recall distilled knowledge/lessons you've accumulated, across all projects."""
-    return NB.search(query)
-
-
-@mcp.tool()
-def notebook_read(path: str) -> dict:
-    """Read one notebook md by relative path (from notebook_search hits)."""
-    return NB.read(path)
-
-
-# ── slice 2 · memory tools — OC's personal-context layer (ADR 0005), Zone 0 ──────
-# Federation: GLOBAL (你是谁/偏好/跨项目约定; MEMORY.md/USER.md read-only + global-notes
-# inbox) + PER-PROJECT (this project's accumulated notes, slug-keyed via ADR 0004).
-# This is how OC "维护你整个上下文" — pluggable into any tool, accumulating across all.
-
-@mcp.tool()
-async def memory_search(query: str, scope: str = "auto", project: str | None = None,
-                        board: str | None = None, ctx: Context | None = None) -> dict:
-    """RECALL from your personal memory: global (你是谁/偏好/跨项目约定) + THIS project's
-    accumulated notes. scope: auto (both) / global / project. Project auto-detected
-    from your working dir (roots), or pass project=. Use this before deciding/acting."""
-    slug = None
-    if scope in ("auto", "project"):
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc and scope == "project":
-            return sc
-        slug = sc.get("board")
-    return await _io(M.search, query, scope=scope, slug=slug)
-
-
-@mcp.tool()
-async def memory_read(scope: str = "auto", project: str | None = None,
-                      board: str | None = None, ctx: Context | None = None) -> dict:
-    """Read your memory content. scope: auto (global + this project) / global / project.
-    Use to load context at the start of work. Project auto-detected, or pass project=."""
-    slug = None
-    if scope in ("auto", "project"):
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc and scope == "project":
-            return sc
-        slug = sc.get("board")
-    return await _io(M.read, scope=scope, slug=slug)
-
-
-@mcp.tool()
-async def memory_write(content: str, scope: str = "project", title: str | None = None,
-                       project: str | None = None, board: str | None = None,
-                       ctx: Context | None = None) -> dict:
-    """SAVE a note to your personal memory (accumulate experience). scope: project
-    (default — THIS project's namespace) or global (cross-project accumulation file).
-    NEVER writes the curated MEMORY.md/USER.md (promotion there stays deliberate)."""
-    if scope == "global":
-        return await _io(M.write, content, scope="global", title=title)
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(M.write, content, scope="project", slug=sc["board"], title=title)
-
-
-@mcp.tool()
-async def memory_list(project: str | None = None, board: str | None = None,
-                      ctx: Context | None = None) -> dict:
-    """List what's in your memory: global files + every per-project namespace, and
-    which project is current. Use to see what OC remembers."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    return await _io(M.list_, slug=sc.get("board"))
-
-
-@mcp.tool()
-async def memory_ingest_adr(markdown: str, project: str | None = None,
-                            board: str | None = None, ctx: Context | None = None) -> dict:
-    """Ingest ONE ADR's markdown into THIS project's memory (append a compact summary so
-    OC recalls the decision even without the repo checked out — ADR 0005 多源吸收).
-    Read a docs/adr/*.md file's content and pass it here; call once per ADR."""
-    sc = await P.resolve(ctx, project=project, board=board)
-    if "error" in sc:
-        return sc
-    return await _io(M.ingest_adr, markdown, slug=sc["board"])
+# ── 条件注册(三层纵切的焊点)──────────────────────────────────────────────────
+# 手 + 座舱共有:执行意图(work_*)、学习回流(learn_deposit)、只读召回(recall_*)。
+_per = PERSONA.persona()
+work_api.register(mcp, io=_io, persona=_per)
+learn_api.register(mcp, io=_io, persona=_per)
+recall_api.register(mcp, io=_io, persona=_per)
+# 仅 founder 座舱(orchestrator):规划面(team_*)+ 降级原语/家务。手 persona 干脆不注册 →
+# thin 手 `tools/list` = 恰好 9 个执行意图,降级工具连出现都不出现(ADR 0011 失明在 wire 上成立)。
+if PERSONA.is_orchestrator():
+    team_api.register(mcp, io=_io, persona=_per)
+    cockpit_api.register(mcp, io=_io, persona=_per)
 
 
 if __name__ == "__main__":

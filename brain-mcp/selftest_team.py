@@ -19,7 +19,7 @@ def check(name, cond, detail=""):
 def main():
     # --- roster ---
     allr = TEAM.roster_query()
-    check("roster_query() = 25 角色", allr.get("count") == 25, str(allr.get("count")))
+    check("roster_query() = 30 角色", allr.get("count") == 30, str(allr.get("count")))
     cto = TEAM.roster_query(role="cto")
     check("roster_query(role=cto) 返完整记录",
           cto.get("division") == "leadership" and cto.get("spawn") == "orchestrator",
@@ -28,8 +28,8 @@ def main():
     check("roster_query(division=engineering) 有角色", eng.get("count", 0) > 0,
           str(eng.get("count")))
     names = TEAM.roster_role_names()
-    check("roster_role_names 含 cto/dev/qa,共 25",
-          len(names) == 25 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
+    check("roster_role_names 含 cto/dev/qa,共 30",
+          len(names) == 30 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
 
     # --- 不变式:roster.yaml 的 defaults(hand: claude-code)必须被解析进每个角色 ---
     # (回归 BUG-1:执行角色靠继承默认,roster_query 曾返回 hand=null)
@@ -48,7 +48,7 @@ def main():
     check("tools.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
           str(list(thn.keys())[:4]))
     mani = TEAM.team_manifest()
-    check("team_manifest roles=25", mani["super_team"]["roles"] == 25,
+    check("team_manifest roles=30", mani["super_team"]["roles"] == 30,
           str(mani["super_team"]["roles"]))
     check("team_manifest 默认执行器=claude-code",
           mani["super_team"]["default_executor"] == "claude-code")
