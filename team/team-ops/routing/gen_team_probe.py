@@ -14,9 +14,9 @@ BASE = os.environ.get("OC_ROUTER_LLM_BASE", "http://127.0.0.1:8317/v1").rstrip("
 MODEL = os.environ.get("OC_GEN_MODEL", "brain-model")
 KEY = os.environ.get("OC_ROUTER_LLM_KEY", "local-router-key")
 N = int(os.environ.get("OC_GEN_PER_ROLE", "8"))
-CTX = "产品=面向内蒙古中老年用户的传统蒙文(竖排)语音/App"
+CTX = "场景=一个一人公司的通用软件/互联网产品团队(领域不限定,别绑定任何具体行业/语言/人群)"
 
-roster = yaml.safe_load(open(os.path.join(HERE, "..", "roster.yaml")))
+roster = yaml.safe_load(open(os.path.join(HERE, "..", "..", "roster.yaml")))
 roles = [r for r in roster["roles"] if r["name"] != "cto"]   # cto = orchestrator, tested separately
 
 
