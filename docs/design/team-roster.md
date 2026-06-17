@@ -33,6 +33,68 @@ team/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ roles/<r
 ```
 skill/mcp/plugin 各有 registry(`skills/`·`tools.yaml`·`bridge/plugins.yaml`),roster 按 slug 分配(零重复)。
 
+## 两个维度看 team
+
+team 有两张正交的图,**别混**:**维度一 = 代码怎么组织**(`team/` 目录蓝图);**维度二 = 角色怎么编制**(profile 组织图)。维护机制不同(见末节「保持同步」)。
+
+### 维度一:team/ 模块结构(代码蓝图)
+`★`=真相源 · `〈OC〉`=OC 独有增量 · `〈原生〉`=复用 Hermes 原生层。
+
+```
+team/
+├── roster.yaml ★              # 唯一真相源:角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/tier/division/project)
+├── capability-descriptions.yaml  # 能力图谱描述(advisor 注入 chief-consultant 的素材)
+├── tools.yaml                 # 〈原生〉MCP/CLI 端点注册表 → config.mcp_servers
+├── roles/                     # ★每角色身份 = 一个扁平 .md = SOUL/人格(唯一不可派生物;+ _HUMAN.md)
+├── skills/                    # 〈原生〉自建 SKILL.md(writing-plans / write-adr / team-ops-lifecycle / notebook-*)
+├── bridge/                    # ★〈OC〉external_bridge + 外部执行层(原生没有)
+│   ├── engines.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
+│   └── cc/                    #   CC「工作模式」投影:commands/(team·work·reflux) · hooks/ · tool-policy.yaml
+├── team-ops/                  # ★〈OC〉团队健康闭环(测团队设计):binding · STEWARDSHIP · checkup.py · routing/
+├── scripts/                   # 物化(声明→运行态):install-team · gen-profiles ★ · gen-team · advisor · oc-cc …
+├── docs/                      # routing.md(任务→角色) · HANDS.md(加手标准)
+├── eval/                      # 测『已交付工作』(独立核验):validators/(dev·qa·security·mongolist)
+├── reference/                 # 外部 OSS 参考(git submodule,只挖不跑)
+└── .gen/                      # ★生成物(勿手编):TEAM.md(division 全景表,提交) · profiles/(gitignored 物化 staging)
+```
+> 改目录结构时,**同步更新本节 + `team/README.md` 目录节**(两处都是手维护的注释蓝图)。
+
+### 维度二:组织架构(profile 组织图)
+**概念层级**(像真实公司,给人看的分类):
+
+```
+👤 founder-ceo(真人 · 最终决策 / 人工门;+ legal · accounting 走真人+SaaS)
+├─ 🧠 chief-of-staff(幕僚)· 🧠 chief-consultant(咨询,不在指挥链)
+├─ 🧠 cto ★(路由型总指挥,唯一 orchestrator)
+│    └─ engineering / product / design / data / domain / gtm-* / ops / strategy 各 division 的 leaf 角色
+├─ 🌀 meta(治理 OC 自身):oc-revolution(自我进化提案)· agent-ops(团队管理入口)
+└─ 📦 项目级(project:<slug>,只对该项目可见):ruthless-vc@idea-factory · notebook-*@notebook-manager
+```
+> **可视化组织架构图 = webui「Team」tab → Graph 视图**(`vendor` webui `static/team.js`,经 `/api/team` → `team_routes.py` **直接读 `roster.yaml`** 客户端渲染):`root → division → role` 树,按 autonomy 着色、`◇` 标脑侧、按 tier 排,**并叠加实时看板态**(节点外环 run/ready/blocked)。**读 roster → 自动新鲜、零漂移**,无需任何生成器。
+> 另:`gen-team.sh` 生成的 [`../../team/.gen/TEAM.md`](../../team/.gen/TEAM.md) 是**人读的 division 全景表**(markdown,非组织树);webui 不读它。两者同源 `roster.yaml`,各自渲染。
+
+**⚠️ 组织图 ≠ 指挥链(关键设计取舍)。** 真实公司里层级=汇报+逐层派活;OC **刻意不是**:
+
+| | 真实公司 | OC |
+|---|---|---|
+| division | 汇报线 + 派活链 | **只是标签/分类**,不产生派活 |
+| 中层(marketing-lead…) | 把活拆给下属 | **不拆活**,自己也是 leaf 执行者 |
+| 拆解/编排 | 多级经理逐层下拆 | **集中在 cto 一个编排脑**(`spawn: orchestrator`),其余全 `leaf` |
+| 派活机制 | 组织层级 | **看板**:cto 建卡 → dispatcher 扫板 → spawn 收窄 subagent |
+
+所以**真实控制流是扁平双层**(不是上面那棵多层树):
+
+```
+cto(唯一 orchestrator,经看板)
+ └── 一跳直达任意 leaf(architect / dev / mongolist / content-writer / …)
+```
+组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。`spawn: orchestrator` 仅 cto / chief-of-staff / chief-consultant(后两者是幕僚/咨询,不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../learning-hermes-execution-model.md`](../learning-hermes-execution-model.md) 第十一节。
+
+### 保持同步(及时 update)
+- **维度二(组织架构)= 自动,无需维护**:唯一真相源 = `roster.yaml`,三处视图各自从它渲染、零漂移 —— ① webui Team tab(Graph 树+实时态,读 roster)· ② `.gen/TEAM.md`(division 全景表,`gen-team.sh` 生成)· ③ webui Roster/Reuse/Calibrate 视图。改 roster 即全部跟新。本设计文档**只放 roster 推不出来的东西**:概念层级 +「组织图≠指挥链」控制流取舍(稳定洞察,故手维护)。
+- **维度一(模块树)= 手动**:改 `team/` 目录时同步本节 + `team/README.md`(两处手维护的注释蓝图,无生成器)。
+- 计数(N agent / M division)以 `roster.yaml` / webui Team tab 为准,本文不写死具体数字。
+
 ## agent-ops — 团队管理的对话入口(ADR 0025)
 团队管理本身也是一个 **profile**(不是散脚本):`agent-ops`(meta/hand:none + terminal/file,在容器内跑)。创始人跟它 chat,它照 `team-ops-lifecycle` skill 把全链路落到 as-code 并部署 —— **串既有工具,不重写**:
 

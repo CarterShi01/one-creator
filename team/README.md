@@ -73,17 +73,20 @@ team/
 > **质量两分(测团队 vs 测工作)**:`team-ops/`(含 routing 遥测)= 团队设计对不对(闭环);
 > `eval/` = 已交付工作对不对(独立核验)。〈OC〉增量:`bridge/`(外部执行层)+ `team-ops/`(团队健康闭环)。
 
-## 花名册(创业团队:23 agent / 11 division + 3 human)
-全景见 **`TEAM.md`**(生成)。按 division:
-- **leadership**:cto(只路由总指挥)· chief-of-staff
+## 花名册(创业团队)
+**全景 + 带标记的组织树见 `.gen/TEAM.md`(★生成,真相源;计数以它为准)。** 按 division:
+- **leadership**:cto(只路由总指挥)· chief-consultant(咨询)· chief-of-staff · ruthless-vc(项目级)
 - **engineering**:architect · dev · frontend · qa · security · code-reviewer · devops
 - **product/design/data/domain**:pm · designer · data · **mongolist**(蒙文编码评审)
 - **gtm-marketing**:market-researcher · content-writer · seo · social-media · growth · marketing-lead
 - **gtm-sales / ops / strategy**:sales · finance · support · researcher
+- **meta(治理 OC 自身)**:oc-revolution(自我进化提案)· agent-ops(团队管理入口)
+- **knowledge(项目级 @notebook-manager)**:notebook-gardener · notebook-synthesizer · notebook-editor
 - **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `roles/_HUMAN.md`)
 
-**tier**:`core`(8,默认装:cto/architect/dev/frontend/qa/security/pm/mongolist)· `optional`(15,`--all` 才装,gtm/ops/strategy)。
-**autonomy**(尊重 build-vs-buy):`autonomous`(13,可自跑:工程/研究/编码审)· `hitl-assistant`(10,产草稿、创始人拍板;对外/不可逆动作必须人工门)。
+**tier**:`core`(默认装:cto/chief-consultant/architect/dev/frontend/qa/security/pm/mongolist/oc-revolution/agent-ops/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
+**autonomy**(尊重 build-vs-buy):`autonomous`(可自跑:工程/研究/编码审)· `hitl-assistant`(产草稿、创始人拍板;对外/不可逆动作必须人工门)。
+**project**:`ruthless-vc`@idea-factory · `notebook-*`@notebook-manager(只对该项目部署/可见;缺省=全局)。
 安装:`install-team.sh`(默认 core)/ `install-team.sh --all`(全建)。
 
 ## 用法
