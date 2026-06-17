@@ -25,25 +25,25 @@
 | **PC04** | browser | composer 切到 pure-chat chip → 发消息 → 流式回复，且**无任何工具/看板动作** | 模式切换是否直觉、是否真"无脑" |
 | **PC05** | browser | pure-chat 多轮：追问能引用上一轮上下文 | 会话连续性 |
 | **PC06** | browser | 切回 brain 模式 → 同类消息这次**真的调起 agent**（能看到工具/看板）| 两种模式区分是否清晰 |
-| **PC07** | browser | 一段 pure-chat 之后，oc-e2e-demo 看板 + `memory_list` **无新增** → 证明 pure-chat 不落脑不落卡 | "无脑"承诺是否成立 |
+| **PC07** | browser | 一段 pure-chat 之后，oc-e2e-demo 看板 + `recall_memory(list)` **无新增** → 证明 pure-chat 不落脑不落卡 | "无脑"承诺是否成立 |
 
 ## 2. Kanban 看板 — 16 条
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
-| **KB01** | auto | `kanban_boards` 返回板注册表 | 多项目板是否清楚 |
-| **KB02** | auto | `kanban_list` 返回卡（id/title/status/assignee）| 卡片信息完整度 |
-| **KB03** | auto | `kanban_get` 取真实卡 → 完整 worker 上下文 | 手接卡时上下文够不够 |
-| **KB04** | auto | `plan_commit` **直接落卡**(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag）| 落卡本身是否正常 |
-| **KB06** | auto | `my_work(claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
-| **KB07** | auto | `awaiting_hand` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
-| **KB08** | auto | `kanban_digest` 返回 running/ready/done 增量 | 看板刷新机制 |
-| **KB09** | auto | `kanban_comment` 写审计留痕 → readback 可见 | 留痕闭环 |
-| **KB10** | auto | `kanban_get` 取不存在的卡 → 优雅报错不崩 | 错误处理健壮性 |
+| **KB01** | auto | `recall_board(view=boards)` 返回板注册表 | 多项目板是否清楚 |
+| **KB02** | auto | `recall_board(view=list)` 返回卡（id/title/status/assignee）| 卡片信息完整度 |
+| **KB03** | auto | `work_context` 取真实卡 → 完整 worker 上下文 | 手接卡时上下文够不够 |
+| **KB04** | auto | `team_commit` **直接落卡**(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag）| 落卡本身是否正常 |
+| **KB06** | auto | `recall_board(view=mine, claude-code)` 列出该执行器的卡（只读挑活）| 手能不能找到"自己的活" |
+| **KB07** | auto | `work_next` 返回 bridge 持有的等待队列（含 run_id）| 人机交接队列是否清楚 |
+| **KB08** | auto | `recall_board(view=digest)` 返回 running/ready/done 增量 | 看板刷新机制 |
+| **KB09** | auto | `kanban_comment`(座舱专属) 写审计留痕 → readback 可见 | 留痕闭环 |
+| **KB10** | auto | `work_context` 取不存在的卡 → 优雅报错不崩 | 错误处理健壮性 |
 | **KB11** | auto | claim 一张已 running（bridge 持有）的卡 → 被拒（原子性）| 并发安全 |
-| **KB12** | live | 全生命周期：已播种卡 → mock 干活 → `signal(done)` → bridge 原生 complete | 端到端闭环是否真跑通 |
+| **KB12** | live | 全生命周期：已播种卡 → mock 干活 → `work_signal(done)` → bridge 原生 complete | 端到端闭环是否真跑通 |
 | **KB13** | live | run-id 守卫：用过期 run_id 完成被弹回（ADR-0010）| 一致性守卫 |
-| **KB14** | live | 撤销通道：`kanban_cancel` 在飞卡 → `kanban_check` alive=false | 撤销是否可靠 |
+| **KB14** | live | 撤销通道：`kanban_cancel`(座舱专属) 在飞卡 → `work_alive` alive=false | 撤销是否可靠 |
 | **KB15** | browser | 看板 UI 渲染卡 + 状态列（a-browser）| UI 直观性 |
 | **KB16** | browser | DAG 依赖图渲染节点+边+实时状态着色 | 依赖关系可视化 |
 
@@ -53,28 +53,28 @@
 |---|---|---|---|
 | **CC01** | auto | **成本门**：非 live 模式下 cc-mock **拒绝运行**（exit 3、零花费）| 钱包安全的核心不变式 |
 | ~~CC02~~ | — | 退役 2026-06-15：`plan_request` 已删（②拆解交给 CC Opus，§2.6） | — |
-| **CC03** | auto | thin 面（:8930）**不能** `plan_commit`（persona 门，ADR-0011/0020）| 权限分层是否生效 |
-| **CC04** | auto | `report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
+| **CC03** | auto | thin 面（:8930）**不能** `team_commit`（persona 门，ADR-0011/0020；条件注册下该工具在 thin 缺席）| 权限分层是否生效 |
+| **CC04** | auto | `work_report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
 | **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
 | **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + /work 命令）| 上手文档是否到位 |
-| **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（awaiting_hand→干活→signal done）| 人机 mock 是否真能替代手工 CC |
+| **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（work_next→干活→work_signal done）| 人机 mock 是否真能替代手工 CC |
 | ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
-| **CC10** | brain1 | `consult` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
-| **CC11** | auto | 源头②正路：founder `plan_commit` 直接落卡（无 refused、assignee 正确）| CC03 的正向对照 |
+| **CC10** | brain1 | `team_roster(question=...)` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
+| **CC11** | auto | 源头②正路：founder `team_commit` 直接落卡（无 refused、assignee 正确）| CC03 的正向对照 |
 | **CC12** | auto | 源头②profile 对齐：非法 assignee 自动改写成真 profile + **明告 reassigned**（不静默搁死）| 落点不漂 + 易用性 |
-| **CC13** | auto | 源头②project 对齐：`plan_commit` 落到 PROJECT 的板 | 板解析正确 |
+| **CC13** | auto | 源头②project 对齐：`team_commit` 落到 PROJECT 的板 | 板解析正确 |
 | **CC14** | auto | 源头②DAG：子卡依赖父卡 → 父未完成时子卡不 ready（todo）| 依赖图正确 |
 | **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
-| **CC16** | live | **贯通②**：`plan_commit`→bridge→mock 干活→`signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |
-| **CC17** | auto | 控制面 thin 边界：thin（:8930）能 `consult` 但不能 `kanban_list`（整板=orchestrator-only）| persona 失明面 |
-| **CC18** | auto | **贯通②(确定性·无 mock)**：plan_commit→bridge→自己 `signal(done,run_id)`→轮询卡 done（慢 ~200s）| ②全链可靠回归 + bridge 120s tick 延迟可见 |
+| **CC16** | live | **贯通②**：`team_commit`→bridge→mock 干活→`work_signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |
+| **CC17** | auto | 控制面 thin 边界：thin（:8930）能 `team_roster` 但不能 `recall_board(view=list)`（整板=orchestrator-only）| persona 失明面 |
+| **CC18** | auto | **贯通②(确定性·无 mock)**：team_commit→bridge→自己 `work_signal(done,run_id)`→轮询卡 done（慢 ~200s）| ②全链可靠回归 + bridge 120s tick 延迟可见 |
 
 ## 4. Team 管理 — 10 条
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
-| **TM01** | auto | `roster_query` 返回完整 roster，每个角色都有描述 | 团队画像完整度 |
-| **TM02** | auto | `team_manifest` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
+| **TM01** | auto | `team_roster` 返回完整 roster，每个角色都有描述 | 团队画像完整度 |
+| **TM02** | auto | `team_roster(manifest=true)` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
 | **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
 | **TM04** | auto | 编排角色（chief-consultant/cto/chief-of-staff）hand=none 不执行 | 编排/执行边界 |
 | **TM05** | auto | `gen-profiles.py` 确定性重生成 native profiles（.gen）| as-code 重生成 |
@@ -103,23 +103,23 @@
 
 | id | tag | 用户路径 / 断言 | 可用性观察点 |
 |---|---|---|---|
-| **MEM01** | auto | memory_list 返回 global + per-project 结构 | 分层记忆可见性 |
-| **MEM02** | auto | memory_write→read 往返(scope=project) | 写读闭环 |
-| **MEM03** | auto | memory_search 20s 内返回(回归无界扫描挂起) | 性能 |
-| **MEM04** | auto | memory_read(global) 20s 内返回 | 性能 |
+| **MEM01** | auto | recall_memory(list=true) 返回 global + per-project 结构 | 分层记忆可见性 |
+| **MEM02** | auto | memory_write(座舱专属)→recall_memory 往返(scope=project) | 写读闭环 |
+| **MEM03** | auto | recall_memory(query) 20s 内返回(回归无界扫描挂起) | 性能 |
+| **MEM04** | auto | recall_memory(global) 20s 内返回 | 性能 |
 | **MEM05** | auto | 项目记忆写入不污染 global(分层隔离) | 分层正确性 |
-| **NB01** | auto | notebook_search 返回命中 | 笔记检索 |
-| **NB02** | auto | notebook_read 读到内容(参数契约) | 笔记读取 |
-| **RF01** | auto | reflux_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
+| **NB01** | auto | recall_notebook(query) 返回命中 | 笔记检索 |
+| **NB02** | auto | recall_notebook(path) 读到内容(参数契约) | 笔记读取 |
+| **RF01** | auto | learn_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
 | **RF02** | auto | reflux v2:reflux_replay 工具已删(不再绕 :8642)| off-track 修复回归门 |
-| **KX01** | auto | kanban_sweep 确定性(reclaimed/promoted,零 spawn) | housekeeping |
-| **KX02** | auto | kanban_digest 分桶(running/ready/blocked/done) | 看板刷新 |
-| **KX03** | auto | kanban_attachment_get 缺附件优雅报错 | 错误处理 |
+| **KX01** | auto | kanban_sweep(座舱专属) 确定性(reclaimed/promoted,零 spawn) | housekeeping |
+| **KX02** | auto | recall_board(view=digest) 分桶(running/ready/blocked/done) | 看板刷新 |
+| **KX03** | auto | work_context(fetch=) 缺附件优雅报错(attachment_get 已折入) | 错误处理 |
 | **WF01** | auto | workflow.py list 列出工作流 | 工作流定义层 |
 | **WF02** | auto | workflow.py validate 全 yaml 通过 | 定义校验 |
 | **WF03** | auto | workflow.py show 返回步骤 | 定义查看 |
-| **RT01** | brain1 | consult 对乱码给能力缺口提示不崩 | 路由健壮性 |
-| **RT02** | auto | roster_query capability 搜索(蒙→mongolist) | 能力检索 |
+| **RT01** | brain1 | team_roster(question) 对乱码给能力缺口提示不崩 | 路由健壮性 |
+| **RT02** | auto | team_roster capability 搜索(蒙→mongolist) | 能力检索 |
 | **RT03** | brain1 | 路由:小红书种草 → gtm 角色 | gtm 路由 |
 | ~~GV01~~ | — | 退役 2026-06-15:测已删的 governance_check 7 硬门标注（consult 不再返回门信息，§9.2） | — |
 | ~~GV02~~ | — | 退役 2026-06-15:同上（HITL 治理已整体移除） | — |

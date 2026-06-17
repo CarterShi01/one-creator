@@ -13,64 +13,54 @@
 > "把原生数据面暴露成远程 MCP + 透传 run-id + OC 分层语义"。原生唯一的 MCP(`mcp_serve.py`)只暴露
 > 消息桥、不暴露 kanban/memory/team —— 这就是 brain-mcp 必须存在的理由。
 
-## 现状:kanban(看板/执行)· team(治理/路由)· memory(分层记忆)· notebook(知识召回)
+## 现状:三层纵切 = 12 意图工具 + cockpit 原语(docs/design/interaction-alignment.md §9)
 
-交互式 CC 经 MCP 拉 ready 卡 → 执行 → 回写状态/评论/完成/阻塞;跨界发现走 `report`(outbox)、
-撞硬门走 `kanban_block`、远端协作手经 `signal`/`kanban_check` 与本地 bridge 占位进程配合。
-**全是 Zone-0 数据操作,零模型调用。**
+L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
+**persona 条件注册**(`persona.py` + `server.py`):
+- **thin 手 `:8930`(persona=hand)** = 只注册 **9 个执行意图**(work_* / learn_deposit / recall_*)。写原语/team_* 连出现都不出现 → ADR 0011 失明在 wire 上成立。
+- **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务。
 
-### kanban —— 看板 / 执行(共用 `hermes_cli.kanban_db` 真相源)
-| 工具 | 作用 |
+> 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。每个意图薄包装 L3 适配层
+> (`from hermes_cli import kanban_db`,与 webui/dispatcher 同真相源),**绝不重写 Hermes、绝不在 *_api import hermes_cli**。
+
+### EXECUTE — `work_*`(领卡→执行→回写,hand+座舱)
+| 意图 | 作用(= 旧工具) |
 |---|---|
-| `kanban_list_ready` | 列 ready 卡(工作队列,可按 assignee 过滤) |
-| `kanban_list` | 按状态列卡(ready/blocked/running/done/triage;None=全部) |
-| `kanban_boards` | 列所有 board + 当前 board(选/切 board) |
-| `kanban_get` | 读单卡详情 + 父卡结果(上游上下文)+ 评论 |
-| `kanban_claim` | 原子认领 ready→running,返回 `run_id`(该次执行句柄) |
-| `kanban_comment` | 追加进展/决策评论(审计) |
-| `kanban_complete` | 完成 →done(带 `expected_run_id`,run-id 守卫原子拒过期写) |
-| `kanban_block` | 撞 HITL/不可逆/拿不准 →blocked,交回创始人 |
-| `kanban_cancel` | 取消通道·板侧半边:archive 在飞卡、关其 run(配 `kanban_check` 让手自停) |
-| `kanban_check` | 取消通道·手侧半边:手按 `run_id` 轮询活性,run 被取消/重排则返回需自停 |
-| `signal` | 远端协作手发终态信号(done/blocked)给本地 bridge 占位进程,bridge 据此原生收尾 |
-| `awaiting_hand` | 列 running 的 external-bridge 卡 + run_id(供人挑自己要接的活) |
-| `kanban_sweep` | housekeeping:回收超时 running(reclaim)+ 依赖就绪 promote todo→ready(逻辑全原生,薄包) |
-| `kanban_digest` | 自某事件 id 起的 board 增量摘要(orchestrator 每轮刷新看板用) |
+| `work_next` | 领活:列 running 的 bridge 代持卡 + run_id(供人接)(= awaiting_hand) |
+| `work_context` | 读单卡完整原生上下文 + 附件清单;`fetch=<file>` 取附件内容(= kanban_get + attachment_get) |
+| `work_signal` | 发终态信号 done/blocked/failed 给 bridge,bridge 据此**原生** complete/block(= signal;手不直接改卡) |
+| `work_alive` | 取消通道·手侧:按 run_id 轮询活性,被取消则自停(= kanban_check) |
+| `work_report` | 跨界自陈(discovery/need 等)投 outbox,不自建卡(= report,ADR 0010 内外环) |
 
-> **run-id 守卫**:claim 拿 `run_id`;complete/check 全程携带 `expected_run_id`;晚到的过期完成被原子拒绝
-> → board 永远一致(无重复 done/幽灵写)。这套守卫**逻辑在原生 `kanban_db`**,brain-mcp 只透传。
-
-### team —— 治理 / 路由(OC 自建在 Hermes profile 之上,原生无 team 概念)
-| 工具 | 作用 |
+### LEARN — `learn_deposit`(hand+座舱)
+| 意图 | 作用 |
 |---|---|
-| `roster_query` | 谁能干啥(按 role/能力/部门/tier 查 `team/roster.yaml`) |
-| `team_manifest` | 发现面投影:roles + 执行器 + tool-hand,一插就看见整个 team |
-| `my_work` | 作为执行器(`claude-code`/`codex`/…)拉**属于自己**的 ready 卡(assignee 角色的 `hand`==你) |
-| `report` | 跨界自陈(发现/需求)投 outbox,**不自建卡**,等 Hermes 编排决定(ADR 0010 内外环契约) |
+| `learn_deposit` | 把高价值学习回流进**可移植**项目记忆 + 排周回放(= reflux_deposit,ADR 0021) |
 
-> **治理(7 硬门)已整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/design/system-model.md):
-> 不再有 `governance_check` / `HARD_GATES` / plan_tools 的 sticky-block overlay / dispatcher "prepare-only" 硬门 /
-> SOUL 7 门注入。真闸=执行时人在 CC + CC 原生 permission(uniform 覆盖所有卡源头)。
-> ⚠️ **当前权限策略 = 全 bypass(`defaultMode: bypassPermissions`,零摩擦)**:安全靠结构性(手无 push/钱/prod 凭证)+
-> 人在 CC。引入自治①执行器时再加确定性闸(届时改 install-team.sh 5c 的 PERM + 加 dispatcher gate hook)。
-
-### memory —— 分层记忆(联邦两层,引用不吞并)
-| 工具 | 作用 |
+### RECALL — `recall_*`(只读,可直调,hand+座舱)
+| 意图 | 作用 |
 |---|---|
-| `memory_search` | 跨记忆 grep 召回(全局 + 当前项目),决策/动手前先查 |
-| `memory_read` | 读记忆(auto=全局+本项目 / global / project) |
-| `memory_write` | 存一条经验,默认 **project** namespace;global→`global-notes.md` |
-| `memory_list` | 看记了什么(全局文件 + 各项目 namespace) |
-| `memory_ingest_adr` | 把一份 `docs/adr/*.md` 吸收进本项目记忆(摘要),没签出仓库也能召回决策 |
+| `recall_memory` | 搜/读/列个人记忆(global + 本项目);`query=`搜 · `list=`列(= memory_search/read/list,只读) |
+| `recall_notebook` | 搜/读知识 notebook;`query=`搜 · `path=`读(= notebook_search/read) |
+| `recall_board` | **persona-aware**:手 `view=mine` 只本人卡(= my_work);座舱 `view=list/boards/digest` 全板(= kanban_list/boards/digest)。整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
 
-> **绝不自动改 curated `MEMORY.md`/`USER.md`**(人工精选、被 Hermes 注入、有字数预算);工具写入落
-> `global-notes.md` 或项目文件。**"上浮"进 MEMORY.md 是刻意的人工/蒸馏步**——"联邦记忆,引用而不吞并"。
-
-### notebook —— 知识召回
-| 工具 | 作用 |
+### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
+| 意图 | 作用 |
 |---|---|
-| `notebook_search` | grep 知识库,召回蒸馏过的知识/教训(跨项目) |
-| `notebook_read` | 读一篇 notebook md(路径限制在 notebook 内) |
+| `team_surface` | 路由契约只读面 = 原生 `kanban_decompose` system_prompt + 项目 roster(`/team` 用 Opus 套它 dry-run,同源)(= routing_surface) |
+| `team_commit` | 把拆好定稿的计划落成卡(大脑单写者,ADR 0009)(= plan_commit) |
+| `team_roster` | 查团队三合一:默认/role/capability/division/tier 查 roster · `manifest=true` 整 team 投影 · `question=` 离线兜底候选角色(= roster_query + team_manifest + consult) |
+
+### cockpit_api 原语 / 家务(**cockpit-only :8932**,保留旧名 = founder 控制台手动兜底)
+`kanban_complete` · `kanban_block` · `kanban_claim` · `kanban_comment` · `kanban_cancel` · `kanban_sweep` ·
+`memory_write` · `memory_ingest_adr`。
+> happy-path 这些**不由手碰**:complete/block 由 bridge 原生做(手只 work_signal)、sweep 是脑侧家务、
+> 写记忆走 `learn_deposit`。底层 helper 始终在 `kanban_tools`/`memory_tools`/`housekeeping`(bridge/plan/housekeeping 直调,不经 MCP)——移出手面只是不给它们 hand-MCP 包装。
+
+> **run-id 守卫**:work_next 给 `run_id`;work_signal 携带它;bridge 原生 complete/check 全程带 `expected_run_id`,
+> 晚到的过期完成被原子拒绝 → board 永远一致。守卫**逻辑在原生 `kanban_db`**,brain-mcp 只透传。
+> **治理(7 硬门)已整体移除**(2026-06-15):真闸 = 执行时人在 CC + CC 原生 permission;手无 push/钱/prod 凭证(结构性)。
+> **记忆**:绝不自动改 curated `MEMORY.md`/`USER.md`;写入落 `global-notes.md`/项目文件(联邦记忆,引用不吞并)。
 
 ## 项目自动 scope(ADR 0004)
 
@@ -122,7 +112,7 @@ cd ~/work/monge-ai && claude    # 项目自动 = monge-ai(经 roots/list → rep
 python3 brain-mcp/selftest.py             # kanban — 隔离临时库 pull→own→progress→finish + block + list/boards
 python3 brain-mcp/selftest_runid.py       # run-id 守卫 — 过期完成被原子拒
 python3 brain-mcp/selftest_bridge.py      # bridge — 占位 heartbeat + 读信号 + 原生收尾
-python3 brain-mcp/selftest_worker_context.py  # kanban_get 复用原生 build_worker_context + attachment_get 远程取附件
+python3 brain-mcp/selftest_worker_context.py  # work_context 复用原生 build_worker_context + 附件 fetch 远程取
 python3 brain-mcp/selftest_housekeeping.py# housekeeping — reclaim + promote(薄包原生)
 python3 brain-mcp/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
 python3 brain-mcp/selftest_memory.py      # memory — read/search/write + 真 ADR ingest + list
@@ -142,7 +132,7 @@ bash team/scripts/project.sh cc           # projector:打印 CC 的 tool-hand �
   run-id 守卫 + bridge 占位 + 取消通道(0009/0010)· persona 失明门(0011)· owns 切卡(0012)· projector。
 - **后续可选**:
   - **接第二个脑 Codex**:给若干 role 设 `hand: codex`,装 Codex(MCP 客户端连 brain-mcp + 跑
-    `project.sh codex`),它经 `my_work(executor='codex')` 拉自己的活。机制已通,差真接 Codex。
+    `project.sh codex`),它经 `recall_board(view='mine', executor='codex')` 拉自己的活。机制已通,差真接 Codex。
   - **notebook 主动蒸馏 / Codex name→slug resolver / CC 自动写 ADR**。
 
 每加一个能力 = 加一个 `*_tools.py`(纯函数 + selftest)+ 在 `server.py` 注册几个 `@mcp.tool`。

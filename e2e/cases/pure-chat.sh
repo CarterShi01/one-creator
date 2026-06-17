@@ -18,4 +18,4 @@ CASE PC03 pure-chat browser "login at enjoyapier.cloud with HERMES_WEBUI_PASSWOR
 CASE PC04 pure-chat browser "switch composer chip to pure-chat; send msg; streamed reply, NO tool/kanban activity"
 CASE PC05 pure-chat browser "pure-chat multi-turn keeps context (follow-up references prior turn)"
 CASE PC06 pure-chat browser "toggle back to brain mode; same kind of msg now engages the agent (tools visible) — proves toggle is real"
-CASE PC07 pure-chat browser "pure-chat leaves NO trace: after a pure-chat session, oc-e2e-demo board + memory_list unchanged (operator runs, then assert)"
+CASE PC07 pure-chat browser "pure-chat leaves NO trace: after a pure-chat session, oc-e2e-demo board + recall_memory(list) unchanged (operator runs, then assert)"

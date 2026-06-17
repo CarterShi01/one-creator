@@ -30,7 +30,7 @@ except Exception: print("")' "$1"; }
 # pick_card <board> [status] -> echoes first card id matching status (or any). '' if none.
 pick_card() {
   local board="$1" want="${2:-}"
-  mcp_orch kanban_list "{\"board\":\"$board\"}" 2>/dev/null | python3 -c "
+  mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$board\"}" 2>/dev/null | python3 -c "
 import json,sys
 try: d=json.load(sys.stdin)
 except Exception: sys.exit()
@@ -43,7 +43,7 @@ for c in d.get('cards',[]):
 
 # board_card_count <board> -> integer
 board_card_count() {
-  mcp_orch kanban_list "{\"board\":\"$1\"}" 2>/dev/null | jval "d.get('count',0)"
+  mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$1\"}" 2>/dev/null | jval "d.get('count',0)"
 }
 
 # snap_paths "<repo-relative paths, space-sep>" -> echoes a tmp dir holding a backup.

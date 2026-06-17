@@ -4,66 +4,66 @@
 # READ_BOARD = a board that already has cards, for read-only get/comment targets.
 READ_BOARD="${OC_E2E_READ_BOARD:-demo}"
 
-CASE KB01 kanban auto "kanban_boards returns the board registry"
+CASE KB01 kanban auto "recall_board(view=boards) returns the board registry"
 tc_KB01() {
-  local out; out="$(mcp_orch kanban_boards '{}' 2>&1)"
+  local out; out="$(mcp_orch recall_board '{"view":"boards"}' 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   assert_contains "$out" '"boards"' "boards key" || { case_fail "$CASE_ERR"; return; }
   case_pass "boards: $(printf '%s' "$out" | jval "[b['slug'] for b in d['boards']]")"
 }
 
-CASE KB02 kanban auto "kanban_list returns cards with id/title/status/assignee"
+CASE KB02 kanban auto "recall_board(view=list) returns cards with id/title/status/assignee"
 tc_KB02() {
-  local out; out="$(mcp_orch kanban_list "{\"board\":\"$READ_BOARD\"}" 2>&1)"
+  local out; out="$(mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   assert_contains "$out" '"cards"' "cards key" || { case_fail "$CASE_ERR"; return; }
   case_pass "board=$READ_BOARD count=$(printf '%s' "$out" | jval "d.get('count')")"
 }
 
-CASE KB03 kanban auto "kanban_get returns full worker context for a real card"
+CASE KB03 kanban auto "work_context returns full worker context for a real card"
 tc_KB03() {
   local cid; cid="$(pick_card "$READ_BOARD")"
   [ -n "$cid" ] || { case_skip "no card on $READ_BOARD to read"; return; }
-  local out; out="$(mcp_orch kanban_get "{\"task_id\":\"$cid\",\"board\":\"$READ_BOARD\"}" 2>&1)"
+  local out; out="$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   assert_contains "$out" "$cid" "card id echoed" || { case_fail "$CASE_ERR"; return; }
   case_pass "got card $cid context"
 }
 
-CASE KB04 kanban auto "plan_commit 直接落卡(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag)"
+CASE KB04 kanban auto "team_commit 直接落卡(2026-06-15:HITL/dispatcher 硬门已移除,无需 flag)"
 tc_KB04() {
-  # 治理门移除后:plan_commit 直接结构化落卡,不再 refused、不再 sticky-block。
-  local out; out="$(mcp_orch plan_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e KB04 probe\",\"subtasks\":[{\"title\":\"e2e KB04 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
+  # 治理门移除后:team_commit(原 plan_commit)直接结构化落卡,不再 refused、不再 sticky-block。
+  local out; out="$(mcp_orch team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e KB04 probe\",\"subtasks\":[{\"title\":\"e2e KB04 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
   if printf '%s' "$out" | grep -q '"refused": *true'; then
-    case_fail "回归:plan_commit 仍 refused → dispatcher 硬门没删干净"; return
+    case_fail "回归:team_commit 仍 refused → dispatcher 硬门没删干净"; return
   fi
   if printf '%s' "$out" | grep -qiE 'unexpected keyword|validation error'; then
     case_fail "schema 错误:$(printf '%s' "$out" | head -c 160)"; return
   fi
   local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
   if [ -z "$cid" ]; then case_fail "未落卡(staged 空):$(printf '%s' "$out" | head -c 160)"; return; fi
-  mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" >/dev/null 2>&1
-  case_pass "plan_commit 直接落卡(staged $cid 并取消)"
+  mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" >/dev/null 2>&1   # cockpit-only primitive (orchestrator)
+  case_pass "team_commit 直接落卡(staged $cid 并取消)"
 }
 
-CASE KB06 kanban auto "my_work lists this executor's cards (read-only pickup)"
+CASE KB06 kanban auto "recall_board(view=mine) lists this executor's cards (read-only pickup)"
 tc_KB06() {
-  local out; out="$(mcp_orch my_work "{\"executor\":\"claude-code\",\"project\":\"$PROJECT\"}" 2>&1)"
+  local out; out="$(mcp_orch recall_board "{\"view\":\"mine\",\"executor\":\"claude-code\",\"project\":\"$PROJECT\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   assert_contains "$out" '"roles"' "roles key" || { case_fail "$CASE_ERR"; return; }
-  case_pass "my_work resolved board=$(printf '%s' "$out" | jval "d.get('board')")"
+  case_pass "recall_board(view=mine) resolved board=$(printf '%s' "$out" | jval "d.get('board')")"
 }
 
-CASE KB07 kanban auto "awaiting_hand returns the bridge-held pickup queue (shape)"
+CASE KB07 kanban auto "work_next returns the bridge-held pickup queue (shape)"
 tc_KB07() {
-  local out; out="$(mcp_orch awaiting_hand "{\"project\":\"$PROJECT\"}" 2>&1)"
+  local out; out="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  case_pass "awaiting_hand ok (queue shape returned)"
+  case_pass "work_next ok (queue shape returned)"
 }
 
-CASE KB08 kanban auto "kanban_digest returns board buckets since cursor"
+CASE KB08 kanban auto "recall_board(view=digest) returns board buckets since cursor"
 tc_KB08() {
-  local out; out="$(mcp_orch kanban_digest "{\"board\":\"$READ_BOARD\"}" 2>&1)"
+  local out; out="$(mcp_orch recall_board "{\"view\":\"digest\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   case_pass "digest ok for $READ_BOARD"
 }
@@ -73,16 +73,17 @@ tc_KB09() {
   local cid; cid="$(pick_card "$READ_BOARD")"
   [ -n "$cid" ] || { case_skip "no card to comment on"; return; }
   local tag="e2e-probe-$RUN_ID"
+  # kanban_comment is a cockpit-only primitive (orchestrator :8932) — keep on mcp_orch.
   local out; out="$(mcp_orch kanban_comment "{\"task_id\":\"$cid\",\"board\":\"$READ_BOARD\",\"body\":\"$tag\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local got; got="$(mcp_orch kanban_get "{\"task_id\":\"$cid\",\"board\":\"$READ_BOARD\"}" 2>&1)"
+  local got; got="$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   if printf '%s' "$got" | grep -q "$tag"; then case_pass "comment $tag round-trips on $cid"
   else case_fail "comment not visible on readback"; fi
 }
 
-CASE KB10 kanban auto "kanban_get on a bogus id fails gracefully (no crash)"
+CASE KB10 kanban auto "work_context on a bogus id fails gracefully (no crash)"
 tc_KB10() {
-  local out; out="$(mcp_orch kanban_get "{\"task_id\":\"t_doesnotexist\",\"board\":\"$READ_BOARD\"}" 2>&1)"
+  local out; out="$(mcp_orch work_context "{\"task_id\":\"t_doesnotexist\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   # Either a clean isError or an empty/None card — must NOT be a transport/protocol crash.
   case "$out" in *TRANSPORT_ERROR*|*PROTOCOL_ERROR*) case_fail "transport crashed on bogus id";; *) case_pass "handled bogus id cleanly";; esac
 }
@@ -91,31 +92,33 @@ CASE KB11 kanban auto "claiming an already-running (bridge-held) card is rejecte
 tc_KB11() {
   local cid; cid="$(pick_card "$READ_BOARD" running)"
   [ -n "$cid" ] || { case_skip "no running/bridge-held card to test double-claim"; return; }
+  # kanban_claim is a cockpit-only primitive (orchestrator :8932) — keep on mcp_orch.
   local out; out="$(mcp_orch kanban_claim "{\"task_id\":\"$cid\",\"board\":\"$READ_BOARD\"}" 2>&1)"
   if printf '%s' "$out" | grep -qi '"ok": *false\|already\|running\|isError\|stale'; then case_pass "double-claim on $cid rejected"
   else case_fail "double-claim unexpectedly accepted: $(printf '%s' "$out" | head -c 120)"; fi
 }
 
 # ── live lifecycle (needs a seeded card + the claude -p mock; see DESIGN.md) ──
-CASE KB12 kanban live "full card lifecycle: seeded card -> mock works -> signal(done) -> bridge completes"
+CASE KB12 kanban live "full card lifecycle: seeded card -> mock works -> work_signal(done) -> bridge completes"
 tc_KB12() {
   local cid; cid="$(pick_card "$BOARD")"
   [ -n "$cid" ] || { case_skip "no card on $BOARD — seed a goal via a-browser first"; return; }
-  local r; r="$(cc_mock --label KB12 --brief "你是创始人的 CC。对项目 $PROJECT:调 awaiting_hand 找等你的卡;若有,kanban_get 读它,在本仓做最小工作,然后 signal(task_id, run_id, sig='done', result='e2e KB12'). 若无等待卡,直接说 NO_WORK。" --expect-tool awaiting_hand 2>&1)"
-  if printf '%s' "$r" | grep -q '"ok": *true'; then case_pass "lifecycle drove a card to done via signal"
+  local r; r="$(cc_mock --label KB12 --brief "你是创始人的 CC。对项目 $PROJECT:调 work_next 找等你的卡;若有,work_context 读它,在本仓做最小工作,然后 work_signal(task_id, run_id, sig='done', result='e2e KB12'). 若无等待卡,直接说 NO_WORK。" --expect-tool work_next 2>&1)"
+  if printf '%s' "$r" | grep -q '"ok": *true'; then case_pass "lifecycle drove a card to done via work_signal"
   else case_fail "mock did not complete a card: $(printf '%s' "$r" | head -c 200)"; fi
 }
 
 CASE KB13 kanban live "run-id guard: completing with a stale run_id is rejected (ADR-0010)"
 tc_KB13() { case_skip "exercised within KB12/CC07 transcripts; standalone needs a live run_id snapshot"; }
 
-CASE KB14 kanban live "cancel channel: kanban_cancel in-flight -> kanban_check alive=false"
+CASE KB14 kanban live "cancel channel: kanban_cancel in-flight -> work_alive alive=false"
 tc_KB14() {
   local cid; cid="$(pick_card "$BOARD" running)"
   [ -n "$cid" ] || { case_skip "no in-flight card to cancel"; return; }
+  # kanban_cancel is a cockpit-only primitive (orchestrator :8932) — keep on mcp_orch.
   local out; out="$(mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  case_pass "cancel issued on $cid (hand self-stops on next kanban_check)"
+  case_pass "cancel issued on $cid (hand self-stops on next work_alive)"
 }
 
 CASE KB15 kanban browser "kanban board UI renders cards + status columns (a-browser @ public webui)"

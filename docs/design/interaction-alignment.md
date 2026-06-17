@@ -10,7 +10,7 @@ last_reconciled: "2026-06-18"
 > 本章讲**外部手(现行 CC,以后 Codex)的交互层怎么和 Hermes 原生对齐** —— 让你在 plain CC 和 OC 之间
 > 自由切换,且 **CC / Hermes chat / Hermes CLI** 三处体验一致。
 > ⚠️ **含已落地与待落地两部分**:§1–§7 是设计,**§8 明确标哪些已在分支 `work/oc-cc-smoothness`(P1–P5)、
-> 哪些还只是定了没做**;**§9 是目标态重构(严格三层 + 纵切,未落地)**。先看 §8/§9 再读细节。
+> 哪些还只是定了没做**;**§9 = 严格三层 + 纵切重构(已落地,30 工具→12 意图,分支 `refactor/brain-mcp-intent-layering`)**。先看 §8/§9 再读细节。
 
 ## 1. 核心:OC 是"文件夹属性",不是"模式"
 
@@ -122,11 +122,11 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 > ① `P.resolve` 对"不带 board/project 又不报 roots"的客户端应 **fail-fast/超时**,绝不无限死等 `roots/list`;
 > ② `_io` 的 `3×busy_timeout` 重试设总等待上限。详见 `e2e/report/oc-cc-iteration-findings.md` #7。
 
-## 9. 严格三层 + 纵切分层(目标态,**未落地**)
+## 9. 严格三层 + 纵切分层(**已落地**,分支 `refactor/brain-mcp-intent-layering`)
 
-> §1–§8 是已落地的"对齐",但 brain-mcp 对外是 **30 个横向铺平的工具**(意图 / 原语 / 脑侧家务混在一个 flat 面),
-> 其中约 16 个是**裸工具**——手在对话里直调,绕过 `/team /work /learn` 前门。**调用链无纵深、分层只在脑里不在面上。**
-> 本节定目标态:**严格三层 + 按能力纵切**,把 30 → 12 个意图 op,9 个原语/家务移出手面。
+> 起因:§1–§8 是已落地的"对齐",但 brain-mcp 曾对外暴露 **30 个横向铺平的工具**(意图 / 原语 / 脑侧家务混在
+> 一个 flat 面),其中约 16 个是**裸工具**——手在对话里直调,绕过 `/team /work /learn` 前门,调用链无纵深。
+> 本节落地:**严格三层 + 按能力纵切**,30 → 12 个意图工具,8 个写/家务原语移出手面、下沉 cockpit。
 
 **总原则(决定所有归属):**
 > **动作/写类能力 → 必须经 L1 命令(策展 + 7 硬门);只读 recall → L2 可直调(无副作用,hook 也靠它注入)。**
@@ -169,22 +169,28 @@ L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash�
 | reflux_deposit | `learn_deposit` | |
 | memory_search/read/list | `recall_memory` | 合并查询口 |
 | notebook_search/read | `recall_notebook` | 同上 |
-| kanban_list/list_ready/boards/digest | `recall_board` | 看板只读统一 |
-| **kanban_complete · kanban_block** | **下沉 L3,删出手面** | happy-path bridge 原生做,手只 signal——现冗余 |
-| **kanban_claim · kanban_cancel · kanban_comment** | **下沉 L3 / 归 cockpit** | claim 由 bridge 代持;cancel/comment 是创始人座舱动作 |
-| **kanban_sweep · kanban_digest** | **下沉 L3** | 脑侧家务 / Hermes 每轮刷新,非外部手 |
-| **memory_write · memory_ingest_adr** | **下沉 / 归 cockpit** | 手写记忆走 `learn_deposit`;直写 MEMORY=学习闭环/创始人(对齐"reflux 别喂 USER.md") |
+| kanban_list/list_ready/boards/digest · my_work | `recall_board`(persona-aware:手 view=mine 只本人卡;座舱 view=list/boards/digest 全板) | 看板只读统一;整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
+| **kanban_complete · kanban_block** | **移出手面 → cockpit_api(:8932)** | happy-path bridge 原生做,手只 work_signal;底层 helper 仍在 kanban_tools |
+| **kanban_claim · kanban_cancel · kanban_comment** | **移出手面 → cockpit_api** | claim 由 bridge 代持;cancel/comment 是创始人座舱动作 |
+| **kanban_sweep** | **移出手面 → cockpit_api** | 脑侧家务(reclaim/promote),非外部手 |
+| **memory_write · memory_ingest_adr** | **移出手面 → cockpit_api** | 手写记忆走 `learn_deposit`;直写 MEMORY=学习闭环/创始人(对齐"reflux 别喂 USER.md") |
 
 **怎么把分层焊死(不靠自觉,用已有杠杆):**
-1. **两实例物理隔离**(已存在,见 `control-plane.md`):thin 手实例 `:8930` **只注册 L2 那 12 个意图 op**;创始人座舱
-   `:8932` 保留原语/家务/cancel/comment。物理上手就够不到 L3 原语 = 真分层,不是纪律。
-2. **brain-mcp 按纵切重组**:`work_api.py` / `team_api.py` / `learn_api.py` / `recall_api.py` + 内部 `native.py`(L3 适配);
-   `server.py` 退成"按实例注册哪一层"的瘦装配。
-3. **扩 CI 不变量**(`selftest_routing.py`→泛化成 `selftest_layering.py`):*手实例工具集 ⊆ 12 意图 op*、
-   *每个意图 op 必经 native 不自实现*,漂了即红(对齐 `consistency-invariants-as-ci-rules`)。
+1. **两实例 + 条件注册**(`persona.py` + `server.py`):thin 手实例 `:8930`(persona=hand)**只注册 9 个执行意图**
+   (work_*/learn_deposit/recall_*);创始人座舱 `:8932`(persona=orchestrator)再注册 team_*(规划)+ cockpit_api
+   原语/家务。**手 persona 干脆不注册 team/cockpit** → thin `tools/list` 恰好 9,写原语连出现都不出现 =
+   ADR 0011 失明在 wire 上成立,不是纪律。(12 意图中 team_* 3 个是 cockpit-only,故手面 = 9。)
+2. **brain-mcp 按纵切重组**:`work_api.py` / `team_api.py` / `learn_api.py` / `recall_api.py` / `cockpit_api.py`,
+   各薄包装现有 L3 适配层(`kanban_tools`/`team_tools`/`routing`/`memory_tools`/`notebook_tools`/`reflux`/
+   `housekeeping`),**绝不 import hermes_cli**;`server.py` 退成按 persona 条件注册的瘦装配器。
+3. **CI 不变量** `selftest_layering.py`(进 vendor-free 子集):*手面 ⊆ 12 意图、恰好 9 执行意图*、*写原语不在手面*、
+   *每个 *_api 薄复用适配层不 import hermes_cli*、*server 无 @mcp.tool 且条件注册*、*命令 spec 引用 ⊆ 对应 persona 面*、
+   *helper 未被误删*,漂了即红(对齐 `consistency-invariants-as-ci-rules`)。
 
-**决定(2026-06-18,与创始人):** 破坏性范围 = **全量改名 + 移除 9 口**(命令 spec/hook/tool-policy 一并改引用);
-RECALL = **L2 可直调、不做命令**。先成文(本节),定稿后排实施;**应补一条专属 ADR**(三层 + 纵切 + 两实例焊点)。
+**落地(2026-06-18,分支 `refactor/brain-mcp-intent-layering`):** 全量改名 + 移除 8 写/家务原语出手面;
+RECALL = L2 可直调、不做命令;recall_board persona-aware 守失明;条件注册(非 call-time denied)。
+Phase A(brain-mcp 核心 + selftests)· Phase B(L1 命令/hook)已提交,vendor-free 自测全绿。
+**待补一条专属 ADR**(三层 + 纵切 + 两 persona 焊点 + recall_board 失明守卫)。
 
 ## 关联
 - [`control-plane.md`](control-plane.md)(persona 两实例 / plan_commit 单写者 / 手失明)· [`execution-model.md`](execution-model.md)(bridge / source-agnostic 后端)·

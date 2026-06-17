@@ -71,7 +71,7 @@ Hermes 有**两套独立的"嵌套/委派"机制,别混**:
 
 | | 答案 | 依据 |
 |---|---|---|
-| 看得到上层 leader 派给 A 的卡? | **能** | board 共享;A(toolsets 含 `kanban`)`my_work`/`kanban_list(assignee=A)` 即见。卡 `assignee` 必填(kanban_tools.py:735 "name the profile that should execute") |
+| 看得到上层 leader 派给 A 的卡? | **能** | board 共享;A(toolsets 含 `kanban`)`recall_board(view=mine)` 即见(整板视野 `view=list/boards` 为座舱专属)。卡 `assignee` 必填(kanban_tools.py:735 "name the profile that should execute") |
 | 有 leader 的聊天上下文? | **没有** | session/memory **per-profile 隔离**;leader 的对话不在 A 空间 |
 | A 怎么拿任务信息? | 经**卡**(body+parent handoff+comments),**不经聊天** | `build_worker_context` / `kanban_show` |
 
@@ -89,20 +89,20 @@ OC 的桥(`brain-mcp/bridge.py` + `hermes-patches/0001-kanban-handoff-worker.pat
 
 CC 手经 **brain-mcp 工具**读写卡。两个已做的适配(2026-06):
 
-1. **`kanban_get` 复用原生 `build_worker_context`**(`brain-mcp/kanban_tools.py:get`,返回 `context` 字段)——
+1. **`work_context` 复用原生 `build_worker_context`**(`brain-mcp/kanban_tools.py:get`,返回 `context` 字段)——
    此前 brain-mcp 的 `get` 只给 build_worker_context 的子集(缺 prior-attempts/role-history/attachments)。
    现在直接 `kb.build_worker_context(conn, task_id)` → **bridge CC 读到与原生 LLM worker 全等的 6 项**,零漂移。
-2. **`kanban_attachment_get` 解远程附件缺口**(`brain-mcp/kanban_tools.py:attachment_get` + `server.py`)——
+2. **远程附件缺口由 `work_context` 取回**(`brain-mcp/kanban_tools.py:attachment_get` + `server.py`;原 `attachment_get` MCP 工具已并入 `work_context` 的 `fetch=` 参数)——
    build_worker_context 用绝对 `stored_path` 暴露附件,**远程 CC 在另一台机读不到**。brain-mcp 跑在脑侧主机、文件在本地,
    故由它读 blob、经 MCP(tailnet)流给远程 CC(text→utf-8 / binary→base64,2MB 上限),**免挂载**。
 
 验证:`OC_HERMES_SRC=$(pwd)/vendor/hermes-agent python3 brain-mcp/selftest_worker_context.py`(12/12,
 含 parent handoff 注入 + 附件取回);未回归 `selftest_runid`(12/12)/`selftest_bridge`(20/20)/`selftest_team`(14/14)。
 
-**纪律**:上游 CC `complete` 必须同时写 `result`+`summary`(brain-mcp `complete(task_id, result, summary)` 两个都收),否则下游 parent-handoff 是空的(= OC roster worker 纪律已要求的 `kanban_complete(summary, metadata)`)。
+**纪律**:上游 CC 完成时 `work_signal` 必须同时带 `result`+`summary`(桥据此做原生 complete,`result`/`summary` 都透传),否则下游 parent-handoff 是空的(= OC roster worker 纪律已要求的 `kanban_complete(summary, metadata)` —— 后者是脑侧原生 helper 签名,由桥代手调用)。
 
 ## 6. 对 OC 的设计启示
 
 - **多级团队(cto→leader→dev)用看板 orchestrator 链**,天然支持、信息流自动;**别用 delegate_task 搭组织树**(深度钳死、非具名)。
 - 这套"共享 board + 隔离会话 + 卡作契约"**天生契合 OC 的"外部手=report-only 异步 subagent"**:手读卡→干活→写 summary→下游自动读到,**不需要也不应该共享聊天上下文**。
-- 远程手只要 brain-mcp 在脑侧 + tailnet 通,`kanban_get`(全 context)+ `attachment_get`(附件)就把"手拿到的 context"补成与原生 worker 全等。
+- 远程手只要 brain-mcp 在脑侧 + tailnet 通,`work_context`(全 context + `fetch=` 取附件)就把"手拿到的 context"补成与原生 worker 全等。

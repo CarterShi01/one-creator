@@ -20,6 +20,8 @@ related_to: ["0002", "0006", "0008"]
 kanban: ""
 ---
 
+> 🔧 **工具名注(2026-06-18)**:本 ADR 的"失明"已在 brain-mcp 三层纵切里**机制落地**——thin 手 persona 只注册 9 个执行意图(work_*/learn_deposit/recall_*),整板视野/写原语/team_* 移出手面(条件注册,不只是 denied)。`recall_board` persona-aware 守失明。映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
+
 # 0011. 在 CC/外部手上重建 Hermes 的三道执行收窄(把 0009 薄手从政策落成机制)
 
 > **Y-statement**:在"深挖后发现 —— Hermes 原生之所以没有『一个手凭自身能力吞掉本不属于它的多张卡』这个病,

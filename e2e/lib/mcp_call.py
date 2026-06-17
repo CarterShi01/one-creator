@@ -8,8 +8,8 @@ this never invokes a model, so calling it is FREE.
 
 Usage:
     mcp_call.py <endpoint> <tool> '<json-args>'
-    mcp_call.py http://100.80.85.62:8932/mcp kanban_boards '{}'
-    mcp_call.py http://100.80.85.62:8932/mcp kanban_list '{"project":"oc-e2e-demo"}'
+    mcp_call.py http://100.80.85.62:8932/mcp recall_board '{"view":"boards"}'
+    mcp_call.py http://100.80.85.62:8932/mcp recall_board '{"view":"list","project":"oc-e2e-demo"}'
     mcp_call.py --list <endpoint>          # list available tools
 
 Exit code 0 on success; prints the tool result as JSON to stdout. Non-zero +

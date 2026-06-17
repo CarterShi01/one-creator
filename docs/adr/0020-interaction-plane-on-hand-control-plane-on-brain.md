@@ -20,6 +20,8 @@ related_to: ["0007", "0010"]
 kanban: ""
 ---
 
+> 🔧 **工具名注(2026-06-18)**:本 ADR 提及的 brain-mcp 工具(plan_commit→team_commit、consult→team_roster(question=…) 等)已按三层纵切重构为意图名。老名→新意图名完整映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
+
 <!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
 > ⚠️ **历史决策,已被取代(plan_request + HITL 门已退役(②拆解改借 CC 的 Opus,§2.6;HITL 移除 §9.2);核心(控制面落脑 / plan_commit 单写者 / persona 失明 / CC 座舱)仍现行,并入 docs/design/system-model §2.6。本文当历史读,现状看设计文档。)——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
 <!-- ADR-STATUS-BANNER:END -->
