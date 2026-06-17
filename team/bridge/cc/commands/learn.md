@@ -16,7 +16,7 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes 学习=原生闭环,refl
 
 1. 把 `$ARGUMENTS` 读成「一句话结论」+(可选)末尾的 **role**(这条学习归属的职责/座位,如 `dev`;
    不传 = `general`)。
-2. 调 `mcp__brain-mcp__reflux_deposit(content="<一句话结论>", role="<role 或省略>", title="<可选>")`
+2. 调 `mcp__brain-mcp__learn_deposit(content="<一句话结论>", role="<role 或省略>", title="<可选>")`
    —— 落进**当前项目的可移植记忆**(`hermes-home/projects/<slug>/memory.md`,git 备份)+ 排进每周
    reflect 回放摘要(喂活 Hermes 学习闭环)。slug 按 cwd 自动(非 OC 仓 = 目录名)。
    - ⚠️ 裸客户端(脚本/curl)调要显式带 `project=`;真 CC 会话报 roots,按 cwd 自动解析,不用带。

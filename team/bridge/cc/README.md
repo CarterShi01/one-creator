@@ -21,12 +21,12 @@ team/bridge/cc/
 ├── bootstrap.sh              # 一条命令把 work-mode 装到「任意一台机」(tailnet 自检→pull→--apply→提示登录)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
 ├── commands/
-│   └── work.md               # /work slash 命令(my_work→按 assignee spawn @<role>→并行→回写)
+│   └── work.md               # /work slash 命令(work_next→按 assignee spawn @<role>→并行→work_signal 回写)
 ├── hooks.yaml                # ★CC hooks 声明注册表(config-as-code):声明挂哪些 hook;projector 全读
 └── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
     ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
     ├── report-back.sh        # SessionStart:回写纪律(做完的卡必回写 board)
-    └── reflux-deposit.sh     # SessionStart:学习回流纪律(高价值结论 reflux_deposit 回脑,ADR 0021)
+    └── reflux-deposit.sh     # UserPromptSubmit:学习回流纪律(高价值结论 learn_deposit 回脑,ADR 0021)
 ```
 > 加一个 hook = `hooks/` 放脚本 + `hooks.yaml` 加一条 entry,**不改 projector**(范式可扩展;
 > scope=global 全装 / role / project 预留;**gate=oc-session 把 hook 限定在 OC 工作会话**)。

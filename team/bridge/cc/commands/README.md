@@ -23,5 +23,5 @@ frontmatter 缺 `surfaces` = 缺省 `[cc]`。**加命令 = 放个 .md(声明 sur
 | `/learn` | Hermes 原生学习闭环(直接写自己记忆) | reflux 纯手侧,Hermes 不需要 |
 
 **三处一致焊在哪**:不是"把命令物化进 Hermes",而是 **命令底层都打 brain-mcp,而 brain-mcp 薄复用原生**
-(`routing_surface` = 原生 `_SYSTEM_PROMPT`;`signal`/`plan_commit` reuse 原生 `kanban_decompose`)。
+(`team_surface` = 原生 `_SYSTEM_PROMPT`;`work_signal`/`team_commit` reuse 原生 `kanban_decompose`)。
 CI `brain-mcp/selftest_routing.py` 守这个不变量(漂了即红)。Hermes chat = Hermes CLI(同脑),一致免费。

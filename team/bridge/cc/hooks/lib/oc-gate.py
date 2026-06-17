@@ -5,9 +5,10 @@
 因为 session-start 也门控在此,所以"空队列彻底闭嘴"是 gate-B 的天然结果,不用额外逻辑。
 
 - slug 解析:.oc-project marker > git remote 仓名 > cwd basename(脑侧 project.py 是权威;这里够用的启发式)。
-- 只读查 brain-mcp kanban_list(slug),免费、无 LLM;**短超时(默认 3s)**,brain 不在也不拖慢启动。
+- 只读查 brain-mcp recall_board(view=list, slug),免费、无 LLM;**短超时(默认 3s)**,brain 不在也不拖慢启动。
+  (注:recall_board 整板视图是 cockpit-only;founder 默认连 :8932 座舱即可。手面 :8930 取不到则 live=None→静默,可接受。)
 - **TTL 缓存**(默认 60s,按 slug):多数启动一次文件读即返回,不每次都查。
-- 测试:OC_GATE_FIXTURE=<json 文件>(内容同 kanban_list 返回 {"cards":[{status}]})跳过真查询。
+- 测试:OC_GATE_FIXTURE=<json 文件>(内容同 recall_board 返回 {"cards":[{status}]})跳过真查询。
 - env:OC_SESSION=1 显式覆盖激活;OC_GATE_TTL 缓存秒数;OC_GATE_TIMEOUT 查询超时秒数。
 """
 import json
@@ -53,8 +54,8 @@ def _brain_url():
         return ""
 
 
-def _mcp_kanban_list(url, slug, timeout):
-    """极简 streamable-HTTP MCP 调用 kanban_list(project=slug)。返回 dict 或 None。"""
+def _mcp_recall_board(url, slug, timeout):
+    """极简 streamable-HTTP MCP 调用 recall_board(view=list, project=slug)。返回 dict 或 None。"""
     def post(payload, sid=None):
         hdr = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if sid:
@@ -91,7 +92,7 @@ def _mcp_kanban_list(url, slug, timeout):
         except Exception:
             pass
         _, m = post({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                     "params": {"name": "kanban_list", "arguments": {"project": slug}}}, sid)
+                     "params": {"name": "recall_board", "arguments": {"view": "list", "project": slug}}}, sid)
     except Exception:
         return None
     if not m or "result" not in m:
@@ -114,7 +115,7 @@ def _live_count(slug, timeout):
         url = _brain_url()
         if not url:
             return None
-        data = _mcp_kanban_list(url, slug, timeout)
+        data = _mcp_recall_board(url, slug, timeout)
         if data is None:
             return None
     return sum(1 for c in data.get("cards", []) if c.get("status") in LIVE)

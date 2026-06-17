@@ -4,7 +4,7 @@
 # 维护 last-seen,只报"自上次以来新出现"的;默认 60s 限流(OC_BOARD_POLL_MIN_INTERVAL 改),所以多数
 # prompt 是一次文件读即返回、零延迟。冷启动只建 baseline 不把存量当"新"。projector 装到 ~/.claude/hooks/。
 #
-# 测试:设 OC_BOARD_POLL_FIXTURE=<json 文件>(内容同 kanban_list 返回:{"cards":[{id,status,title}]})
+# 测试:设 OC_BOARD_POLL_FIXTURE=<json 文件>(内容同 recall_board 返回:{"cards":[{id,status,title}]})
 # 跳过真 MCP 查询,确定性验 diff/冷启动/限流。
 set -euo pipefail
 
@@ -95,7 +95,7 @@ def query_cards():
     except Exception:
         pass
     _, m = post({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                 "params": {"name": "kanban_list", "arguments": {"project": board}}}, sid)
+                 "params": {"name": "recall_board", "arguments": {"view": "list", "project": board}}}, sid)
     if not m or "result" not in m:
         return None
     txt = "".join(c.get("text", "") for c in m["result"].get("content", []) if c.get("type") == "text")
@@ -129,7 +129,7 @@ if new_blk:
     bits.append(f"{len(new_blk)} 张待你 YES(blocked):{titles}")
 if not bits:
     raise SystemExit(0)
-msg = f"📋 看板[{board}]:" + ";".join(bits) + "。要的话我帮你看/处理(awaiting_hand / kanban_list)。"
+msg = f"📋 看板[{board}]:" + ";".join(bits) + "。要的话我帮你看/处理(work_next / recall_board)。"
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                           "additionalContext": msg}}, ensure_ascii=False))
 PY

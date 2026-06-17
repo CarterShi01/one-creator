@@ -90,10 +90,10 @@ def main():
           r_off.returncode == 0 and r_off.stdout.strip() == "", repr(r_off.stdout[:60]))
     r_rfx = subprocess.run(["bash", rfx], env=dict(env, HOME=home, OC_SESSION="1"), capture_output=True, text=True)
     try:
-        rfx_ok = "reflux_deposit" in json.loads(r_rfx.stdout)["hookSpecificOutput"]["additionalContext"]
+        rfx_ok = "learn_deposit" in json.loads(r_rfx.stdout)["hookSpecificOutput"]["additionalContext"]
     except Exception:
         rfx_ok = False
-    check("OC 会话(OC_SESSION=1)reflux hook 出合法 additionalContext 且提示 reflux_deposit", rfx_ok, r_rfx.stderr[-120:])
+    check("OC 会话(OC_SESSION=1)reflux hook 出合法 additionalContext 且提示 learn_deposit", rfx_ok, r_rfx.stderr[-120:])
 
     # 版本戳(跨机防漂移,#2):.oc-harness-version 带 sha/repo/agents
     vp = os.path.join(home, ".oc-harness-version")

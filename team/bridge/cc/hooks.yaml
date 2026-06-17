@@ -48,7 +48,7 @@ hooks:
     scope: global
     gate: oc-board-live
     enabled: true
-    desc: "回写纪律:做完的卡必 kanban_complete(带 run_id)/ report(ADR 0006/0008)"
+    desc: "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)"
 
   - name: reflux-deposit         # → ~/.claude/hooks/oc-reflux-deposit.sh
     event: UserPromptSubmit      # #7:从开场提醒挪到会话中【周期自动触发】回流判断(默认 20min/次,不打断)
@@ -56,7 +56,7 @@ hooks:
     scope: global
     gate: oc-board-live
     enabled: true
-    desc: "#7 学习回流自动触发+判断把关:周期注入一次『有值得回流的就 reflux_deposit』(判断只上浮高价值,ADR 0021)"
+    desc: "#7 学习回流自动触发+判断把关:周期注入一次『有值得回流的就 learn_deposit』(判断只上浮高价值,ADR 0021)"
 
   - name: board-feedback         # → ~/.claude/hooks/oc-board-feedback.sh
     event: UserPromptSubmit      # ★UserPromptSubmit 支持 additionalContext(实测合法)
