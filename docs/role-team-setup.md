@@ -1,9 +1,11 @@
+> 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
+
 # 角色团队落地手册 — 把 role-team 调研变成可跑的团队
 
 > ⚠️ **机制已升级(2026-06-08)**:`scripts/setup-role-team.sh` + `scripts/role-team/{roles.tsv,souls/}` **已退役**,被一级目录 **`team/`(team-as-code)** 取代,花名册也换成 oh-my-hermes 基线(7 角色)。**落地怎么做以 [`team/README.md`](../team/README.md) + [`team/build.sh`](../team/build.sh) 为准**;替换决策见 [`role-capability-and-decision-records.md §7`](role-capability-and-decision-records.md)。
 > 本文下方的**正交三轴原则**和**build-vs-buy 角色分类**仍然有效(设计依据),但**资产路径与命令以 `team/` 为准**。
 
-> 配套调研:[`docs/role-team.md`](role-team.md)(为什么这么设计、铁律、出处)·
+> 配套调研:[`docs/research/role-team.md`](research/role-team.md)(为什么这么设计、铁律、出处)·
 > [`docs/orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md)(正交层+编排心智模型)。
 > 历史:本文原 = **怎么做**(1 orchestrator + N worker via 看板),以 **monge-ai** 为实例。
 > 资产(已迁):~~`scripts/setup-role-team.sh` + `scripts/role-team/{roles.tsv,souls/}`~~ → **`team/build.sh` + `team/{roster.tsv,souls/}`**。

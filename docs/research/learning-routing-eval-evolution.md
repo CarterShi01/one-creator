@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 纠错记录:darwinian-evolver 非路由优化器;结论=保 score_native、弃 evolve_desc。
+
 # 学习篇 · 进化评估:怎么"优化路由评估"才对 —— darwinian 不是答案(2026-06-11)
 
 > 背景:ADR 0016 后,角色=原生 profile、路由=原生 `kanban_decompose`(按 profile 描述匹配),容器实测

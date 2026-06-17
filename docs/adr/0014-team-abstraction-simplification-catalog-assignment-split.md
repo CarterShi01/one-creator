@@ -34,7 +34,7 @@ kanban: ""
 
 ## Context and Problem Statement
 
-重建史(见 `docs/learning-hermes-execution-model.md` Part 2 + ADR 0002/0007/0009)显示:team 抽象的
+重建史(见 `docs/research/learning-hermes-execution-model.md` Part 2 + ADR 0002/0007/0009)显示:team 抽象的
 复杂度,大多是在 **ADR 0002/0007 的"自治工厂 + 以 OC 为中心的多脑"** 愿景下建的。**ADR 0009 转向**
 回到 Hermes 为中心(一个脑、人触发手、单写者),**把野心砍了一大半,但当时建的机器没跟着砍** ——
 于是留下三类过度设计:
@@ -126,4 +126,4 @@ bridge + run-id 守卫、`owns`/`does_not` 切卡、`/work`+subagent harness、7
 - depends_on: 0007(被本 ADR 部分 supersede 的统一 capability + 连接者)、0009(转向,A 类死重的根因)、
   0012(owns 切卡,Phase 2 的分配载体)、0013(subagent,承重核心)
 - related_to: 0002(成本/自治工厂愿景源头)、0011(B 类并发那套)
-- 学习篇: `docs/learning-hermes-execution-model.md` Part 2(profile-unit + tool 浮/skill 座 + 座位规则)
+- 学习篇: `docs/research/learning-hermes-execution-model.md` Part 2(profile-unit + tool 浮/skill 座 + 座位规则)

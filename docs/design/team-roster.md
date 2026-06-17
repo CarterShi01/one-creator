@@ -88,7 +88,7 @@ team/
 cto(唯一 orchestrator,经看板)
  └── 一跳直达任意 leaf(architect / dev / mongolist / content-writer / …)
 ```
-组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。`spawn: orchestrator` 仅 cto / chief-of-staff / chief-consultant(后两者是幕僚/咨询,不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../learning-hermes-execution-model.md`](../learning-hermes-execution-model.md) 第十一节。
+组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。`spawn: orchestrator` 仅 cto / chief-of-staff / chief-consultant(后两者是幕僚/咨询,不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../research/learning-hermes-execution-model.md`](../research/learning-hermes-execution-model.md) 第十一节。
 
 ### 保持同步(及时 update)
 - **维度二(组织架构)= 自动,无需维护**:唯一真相源 = `roster.yaml`,三处视图各自从它渲染、零漂移 —— ① webui Team tab(Graph 树+实时态,读 roster)· ② `.gen/TEAM.md`(division 全景表,`gen-team.sh` 生成)· ③ webui Roster/Reuse/Calibrate 视图。改 roster 即全部跟新。本设计文档**只放 roster 推不出来的东西**:概念层级 +「组织图≠指挥链」控制流取舍(稳定洞察,故手维护)。
@@ -121,7 +121,14 @@ cto(唯一 orchestrator,经看板)
 - 要自动化 = 在调度器**单独建一个 cron job 指向该 profile**(独立工件,可加可删,profile 一行不动)。
 
 ## 质量两分
-`team-ops/`(含 routing 遥测)= 测**团队设计**对不对(混淆/路由);`eval/` = 测**已交付工作**对不对(独立核验)。
+`team-ops/`(含 routing 遥测)= 测**团队设计**对不对:混淆矩阵 + 稀有角色召回 + routing 关键词区分度(`checkup.py` / `score_native.py`)。`eval/` = 测**已交付工作**对不对:execution-validator 独立核验产物。两者正交,别合并。
+> eval 仍有未落地的方法论债(订阅制成本口径、记忆版本化、北极星采纳率 10pp 背离阈值)—— 详见归档 [`../research/team-eval-system-research.md`](../research/team-eval-system-research.md) §4–7,落地前是开放项。
+
+## 团队设计原则(建角色前的三条铁律)
+1. **可自动验证(测试/编译/客观对错)→ 才考虑做成自主 agent**;否则人在环(`autonomy: hitl-assistant`)。
+2. **不可逆 / 对外 / 合规(钱·法律·客户承诺)→ 必须真人担责 + 专业 SaaS**,绝不全自动(见 `_HUMAN.md`)。
+3. **角色越多 ≠ 越好**:瓶颈是**角色设计重叠**,不是描述措辞 —— 实测盲改 description 反而降分(80→75)。先合并混淆角色,别盲调措辞。
+> 深背景:[`../research/role-team.md`](../research/role-team.md)(四机制+三铁律调研)· [`../research/learning-routing-eval-evolution.md`](../research/learning-routing-eval-evolution.md)(描述不盲改的实测)。
 
 ## 关联
 - ADR 0007(统一能力模型 + OC connector)· 0024(profile 单轴 + 项目级)· 0025(agent-ops 对话式管理)· 0013(subagent 收窄)· 0016(对齐原生)。

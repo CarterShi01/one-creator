@@ -84,7 +84,7 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
 
 ## 2026-06-14 修订:reflux v2(:8642 后门 → 文档化 AIAgent;+ 记忆/技能分层原则)
 
-审计([docs/oc-1n-modeling/oc-vs-hermes-audit.md](../oc-1n-modeling/oc-vs-hermes-audit.md))判定:旋钮①的 **:8642 注入是 reinvented-wheel + lock-in**(耦合 `api_server.py:1010` 内部默认值,升级即裂);且旋钮④"USER.md 经桥保鲜"机制**实际从未实现**(`server.py memory_write` 只有 scope=project|global,`memory_tools` 显式 NEVER 写 USER)。本次修订对齐官方缝 + 切清分层。完整设计见 [reflux-v2-design.md](../oc-1n-modeling/reflux-v2-design.md)。
+审计([docs/research/oc-1n-modeling/oc-vs-hermes-audit.md](../research/oc-1n-modeling/oc-vs-hermes-audit.md))判定:旋钮①的 **:8642 注入是 reinvented-wheel + lock-in**(耦合 `api_server.py:1010` 内部默认值,升级即裂);且旋钮④"USER.md 经桥保鲜"机制**实际从未实现**(`server.py memory_write` 只有 scope=project|global,`memory_tools` 显式 NEVER 写 USER)。本次修订对齐官方缝 + 切清分层。完整设计见 [reflux-v2-design.md](../research/oc-1n-modeling/reflux-v2-design.md)。
 
 **机制改动(取代旋钮①的 :8642 注入)**:reflect 不再 POST :8642 伪造用户轮,改为**在每个角色 profile 下跑 `AIAgent(skip_memory=False).chat(该 role 本周 digest)`**(文档化公开 API,`python-library.md:322`,我们 pin 的 `run_agent.py:398` 实测在;**零 vendor patch**)。
 - **记忆那半**:`deposit`(scope=project,已对,不动)→ **共享 project 记忆**。

@@ -1,0 +1,47 @@
+---
+doc: research-index
+title: "docs/research/ — 深度背景层(调研快照 + 设计深挖)· 非现行真相源"
+last_reconciled: "2026-06-18"
+adrs: ["0027"]
+---
+
+# docs/research/ — 深度背景层(★非现行真相源★)
+
+> 🛑 **这里不是现状。** 系统**当前怎么设计的**看 [`../design/`](../design/)(单一真相源);**当年为什么这么定**看 [`../adr/`](../adr/)。
+> 本目录是**深度背景**:一次性**调研快照** + 几篇**设计深挖** —— 只在你要追溯「怎么来的 / 更深的论证」时翻。
+> **别把这里的结论当 live 约束**(过期结论会锚定思考,拽你捍卫旧架构)。机制见 ADR-0027 + [`../design/README.md`](../design/README.md) 的「四层真相」。
+
+## 为什么单独围栏(ADR-0027)
+OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs/` 顶层长期散落大量 team/能力/编排的**调研文档** —— 它们既非现状也非决策,却以"看起来像现状"的姿态**锚定**未来思考。2026-06-18 把它们统一收进这里 + 加历史 banner,补上 ADR 0023 给 ADR 做过的同款去锚定纪律。**调研档=第四类、无权威性、住 `docs/research/`。**
+
+## 怎么读
+- 想知道**现状** → 别来这里,去 [`../design/`](../design/)。
+- 想知道某结论**怎么调研出来的 / 完整论证** → 来这里对应主题。
+- 每篇顶部都有 banner:`⚠️ 历史调研档`(快照,可能已被 ADR 取代)或 `📐 设计深挖`(现行设计的完整稿)。
+
+## 目录(按主题)
+
+### 角色机制 / 团队设计调研
+- [`role-team.md`](role-team.md) — 角色团队两轮 deep-research(profile/Kanban/delegate/SOUL 四机制 + 三铁律);结论已入 design/system-model · team-roster。
+- [`hermes-team-research.md`](hermes-team-research.md) — 基于 Hermes 打天团的 findings(oh-my-hermes 等可照搬配置)。
+- [`hermes-team-playbook.md`](hermes-team-playbook.md) — monge-ai 天团落地 step-by-step 配方(oh-my-hermes 改造)。
+
+### 能力模型 / 路由演进
+- [`skill-ecosystem-and-management-research.md`](skill-ecosystem-and-management-research.md) — OSS skill 生态 + 能力管理实践调研(建议已收敛进 ADR 0024)。
+- [`pattern-management.md`](pattern-management.md) — 基于**已废弃**的 oc-pattern 独立仓(能力现改走 profile-distribution)。
+- [`learning-routing-eval-evolution.md`](learning-routing-eval-evolution.md) — 路由/评测演进的纠错记录(darwinian-evolver 非路由优化器)。
+- [`learning-hermes-execution-model.md`](learning-hermes-execution-model.md) — 学习 Hermes 执行模型的回顾(「组织图≠指挥链」依据)。
+
+### 评测体系
+- [`team-eval-system-research.md`](team-eval-system-research.md) — team 评估体系深度调研(自造件已被 ADR 0016 删;**§4–7 的成本/记忆版本化/10pp 阈值仍是未落地开放债**)。
+
+### Super-team 蓝图
+- [`super-team-blueprint.md`](super-team-blueprint.md) — ~75 角色推导 + 每角色 3 个【免费·SOTA】组合(真相源已迁 `team/roster.yaml`)。
+
+### 1:N 建模(一脑 N 手 + 记忆复利)
+- [`oc-1n-modeling/`](oc-1n-modeling/) — 1:N 建模调研集:[README](oc-1n-modeling/README.md) · [Hermes 官方能力地图](oc-1n-modeling/hermes-official-capability-map.md) · [调研合成+评审](oc-1n-modeling/research-synthesis-and-review.md) · [OC vs Hermes 审计](oc-1n-modeling/oc-vs-hermes-audit.md)。
+  - 📐 **设计深挖(现行)**:[reflux-v2-design.md](oc-1n-modeling/reflux-v2-design.md)(被 `design/learning-loop.md` 引)· [reflux-v2-changes-and-memory-map.md](oc-1n-modeling/reflux-v2-changes-and-memory-map.md)。
+
+## 仍在 docs/ 顶层的「活参考」(不在这里,因为还在用)
+区别:**活参考 = 你还在 shop 的菜单 / 仍成立的机制规范**,留 `docs/` 顶层(带「活参考」头);本目录 = 一次性快照。
+活参考清单:`team-references.md`(OSS 对标菜单)· `team-hand-layer.md`(逐域插件配置)· `super-team-map.md`(L0–L6 全景)· `hermes-orchestration-mechanics.md`(Hermes 机制)· `orthogonal-layers-and-orchestration.md`(心智模型)· `nesting-subagent-vs-profile.md`(嵌套机制)· `role-capability-and-decision-records.md`(profile-distribution 决策)· `workmode-pattern.md`(CC 隔离机制)· `role-team-setup.md`(落地导览)。

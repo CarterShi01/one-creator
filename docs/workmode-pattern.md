@@ -1,3 +1,5 @@
+> 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
+
 # WorkMode 模式 —— 一只手的多状态,按 Hermes profile/role 隔离
 
 > 本质一句话:**WorkMode = 把"手的状态定位符"重定向到 per-profile 路径。**

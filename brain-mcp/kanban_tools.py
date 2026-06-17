@@ -3,7 +3,7 @@
 PURE functions (no MCP framework) so they're unit-testable offline. They wrap
 ``hermes_cli.kanban_db`` — the SAME module the webui kanban panel and the
 dispatcher import — so the board stays a single source of truth (no second task
-store, per docs/hermes-team-research.md "不是 spawn agent,是所有权/状态追踪").
+store, per docs/research/hermes-team-research.md "不是 spawn agent,是所有权/状态追踪").
 
 COST DISCIPLINE (ADR 0002): every function here is a DATA operation (Zone 0) —
 it reads/writes the kanban SQLite, it NEVER calls a model. Reasoning stays in

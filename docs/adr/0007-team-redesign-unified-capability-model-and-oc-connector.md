@@ -149,7 +149,7 @@ brain-mcp/           # 发现/获取面 + 链接者入口:roster_query/governanc
 ## Links
 
 - 依赖 ADR:0002(中心移 CC)、0004(项目 scope)、0005(OC 定位);相关 0003(暴露)、0006(杠杆环 plan)
-- 背景:`docs/super-team-map.md`(7 类手)、`docs/role-capability-and-decision-records.md`(role=skill 线索 §7、AgentCard 计划未落地 §8)、`docs/hermes-team-research.md`(skill/tool/agent 三分 §4.1、A2A AgentCard §4.4)、`docs/HANDS.md`、`docs/pattern-management.md`(SKILL.md 标准)
+- 背景:`docs/super-team-map.md`(7 类手)、`docs/role-capability-and-decision-records.md`(role=skill 线索 §7、AgentCard 计划未落地 §8)、`docs/research/hermes-team-research.md`(skill/tool/agent 三分 §4.1、A2A AgentCard §4.4)、`docs/HANDS.md`、`docs/research/pattern-management.md`(SKILL.md 标准)
 - 实现现状:`brain-mcp/team_tools.py`(roster_query/governance_check 活的发现面)、`team/{roster,engines}.yaml`、`team/HANDS.md`
 - MCP vs A2A:MCP=用工具/取上下文(tool-shaped);A2A=委派任务给自带脑 agent(agent-shaped);AgentCard=A2A 的发现清单
 - Kanban:（本决策在重构会话直接拍板,无对应卡)

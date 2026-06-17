@@ -103,7 +103,7 @@ one-creator 原模型(见 `AAAAA_文档.md`、`docs/super-team-map.md`):**一个
 
 ## Links
 
-- **决策依据(本仓)**:`docs/team-eval-system-research.md`(评估体系)、`AAAAA_文档.md`、`docs/super-team-map.md`、`docs/hitl-governance.md`、`team/HANDS.md`、`team/engines.yaml`、`external/router/oauth-haiku-shim/README.md`(封号复盘)、`team/scripts/{cc.sh,cc-headless-guard.sh}`。
+- **决策依据(本仓)**:`docs/research/team-eval-system-research.md`(评估体系)、`AAAAA_文档.md`、`docs/super-team-map.md`、`docs/hitl-governance.md`、`team/HANDS.md`、`team/engines.yaml`、`external/router/oauth-haiku-shim/README.md`(封号复盘)、`team/scripts/{cc.sh,cc-headless-guard.sh}`。
 - **6-15 计费(已核实)**:[TechTimes](https://www.techtimes.com/articles/317625/20260602/anthropic-ends-subscription-subsidy-agents-june-15-credit-pool-replaces-flat-rate-access.htm) · [Zed 博客](https://zed.dev/blog/anthropic-subscription-changes) · [codersera 指南](https://codersera.com/blog/anthropic-june-2026-billing-change-claude-code/) · [The New Stack](https://thenewstack.io/anthropic-agent-sdk-credits/)
 - **MCP / Agent SDK 架构(锚点)**:[Anthropic: Introducing MCP](https://www.anthropic.com/news/model-context-protocol) · [Building agents with the Claude Agent SDK](https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk)
 - **Direction B 先例**:[mem0/OpenMemory 记忆-MCP](https://mem0.ai/openmemory) · [claude-task-master 任务-MCP](https://github.com/eyaltoledano/claude-task-master)（其 `claude-code` provider 走③,故只借存储骨架）

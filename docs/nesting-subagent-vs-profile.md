@@ -1,3 +1,5 @@
+> 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
+
 # 嵌套与层级 — subagent vs profile / delegate vs Kanban
 
 > 固化几次讨论:① profile 能否嵌套调用 / 有没有"二级 profile";② subagent 是什么、与 profile 的区别;

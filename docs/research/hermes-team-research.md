@@ -1,8 +1,10 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 oh-my-hermes 时代 findings;脑/手分界、SKILL/MCP/delegate 三分已吸收。
+
 # 基于 Hermes 打造一人公司「天团」— 调研findings
 
 > 多轮 deep-research(每条带源)的合成:① 可抄的开源 profile/skill/tool 生态;② 已有的可照搬团队配置;③ 脑/手分配与多异构手编排;④ 真实从业者方案。
 > 维护:这是**findings 层**(结论 + 源);"怎么用/落地配方"见配套 `hermes-team-playbook.md`(深爬项目后产出)。
-> 配套心智模型:[`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) · [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) · [`role-capability-and-decision-records.md`](role-capability-and-decision-records.md)。
+> 配套心智模型:[`orthogonal-layers-and-orchestration.md`](../orthogonal-layers-and-orchestration.md) · [`nesting-subagent-vs-profile.md`](../nesting-subagent-vs-profile.md) · [`role-capability-and-decision-records.md`](../role-capability-and-decision-records.md)。
 
 ---
 

@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 oh-my-hermes / monge-ai 落地配方,与「设计已完成」现状错位;其硬规则已实现。
+
 # 基于 Hermes 打造 monge-ai 天团 — 落地 Playbook(怎么用)
 
 > 配套 findings:[`hermes-team-research.md`](hermes-team-research.md)(为什么这么选 + 全部源)。本文 = **怎么用**:照搬哪个、怎么装、怎么改成 monge-ai、编排怎么配。

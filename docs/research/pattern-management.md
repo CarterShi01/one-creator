@@ -1,7 +1,9 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 基于已废弃的 oc-pattern 独立仓(role-capability §3,2026-06-18 撤销);能力改走 profile-distribution。
+
 # 方法论与角色能力管理 — Hermes 正交概念 · skill 策展 · 业界标准
 
 > 多轮调研的汇总:vendored Hermes 源码文档核实 + 社区最佳实践 + 业界标准方案。
-> 配套:[`docs/workflow-playbook.md`](workflow-playbook.md)(日常工作流)· [`docs/role-team.md`](role-team.md)(角色机制)· [`docs/role-team-setup.md`](role-team-setup.md)(立队手册)。
+> 配套:[`docs/workflow-playbook.md`](../workflow-playbook.md)(日常工作流)· [`docs/role-team.md`](role-team.md)(角色机制)· [`docs/role-team-setup.md`](../role-team-setup.md)(立队手册)。
 >
 > 用途:回答"我定义了几个角色 + 想用 ECC,关系是什么?能力在哪管?项目间要不要隔离?要不要自研一套?"
 >

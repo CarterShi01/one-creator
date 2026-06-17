@@ -1,3 +1,5 @@
+> 📐 **设计深挖(现行设计的深背景,非现状权威)。** 现状概要见 [`../../design/learning-loop.md`](../../design/learning-loop.md);本文是完整设计/实装稿,供深读。 reflux v2 完整设计稿(ADR 0021)。
+
 # reflux v2 设计:学习闭环回脑(缺口#1)
 
 > 取代 reflux v1 的 `:8642` 后门(审计判 reinvented-wheel + lock-in)。判据见 [README.md](README.md) §2/§5-P1、[oc-vs-hermes-audit.md](oc-vs-hermes-audit.md) 严重度1。

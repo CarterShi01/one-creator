@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../../design/`](../../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 逐篇读官方文档梳理的 Hermes 原生能力地图,作能力背景参考。
+
 # Hermes 官方能力地图(for 1:N)
 
 > 来源:workflow `hermes-official-capability-map`(6 agent / 106 万 token),逐篇读 `reference/hermes-docs/`(官方 NousResearch/hermes-agent `website/docs` @ `526a1e24b`)。

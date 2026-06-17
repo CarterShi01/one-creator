@@ -30,7 +30,7 @@ kanban: ""
 > 放弃一切自造抽象与折中方案,以达成"OC = 原生 Hermes + 一种特殊 work(external_bridge)+ 一层薄治理",
 > 接受需要删除大量已提交代码 + 重建 team/eval 两个模块的代价。
 
-> ⚠️ **更正(2026-06-11,详见 [`docs/learning-routing-eval-evolution.md`](../learning-routing-eval-evolution.md))**:
+> ⚠️ **更正(2026-06-11,详见 [`docs/research/learning-routing-eval-evolution.md`](../research/learning-routing-eval-evolution.md))**:
 > 本 ADR 把**"优化 = `darwinian-evolver`(进化 profile 描述)"**列为原生路径——**这一条不成立**。
 > darwinian-evolver 是给【用户任务】用的通用优化器(优化用户给的 prompt/regex/SQL/code),**不是 Hermes
 > 优化团队/路由的原生做法,也没接进任何内部流程**;Hermes 真正的自改进项目是 `hermes-agent-self-evolution`

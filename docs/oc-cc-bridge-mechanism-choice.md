@@ -150,7 +150,7 @@ if handoff_cmd is not None:
 
 ## 8. 推论与连接
 
-- **handoff 角色的 profile 必须被物化**(`profile_exists=True`),否则卡在到达 bridge 覆盖之前就被 A 的跳过闸判成 `skipped_nonspawnable` 跳掉。→ 精修了 [lazy 物化] 的结论:**"profile 壳"(config.yaml 等)是必须在、且便宜的那部分;真正可惰性延后的是它背后的常驻服务/外部鉴权**(见 `docs/super-team-blueprint.md` §4 与那一轮讨论)。
+- **handoff 角色的 profile 必须被物化**(`profile_exists=True`),否则卡在到达 bridge 覆盖之前就被 A 的跳过闸判成 `skipped_nonspawnable` 跳掉。→ 精修了 [lazy 物化] 的结论:**"profile 壳"(config.yaml 等)是必须在、且便宜的那部分;真正可惰性延后的是它背后的常驻服务/外部鉴权**(见 `docs/research/super-team-blueprint.md` §4 与那一轮讨论)。
 - **role≡profile 是 B 的副产品**:正因为选 B(assignee=真 profile),你两轮前在意的"role≡profile≡assignee 三位一体"才成立;选 A 当场就破。
 - **取消通道**:board 侧 `archive→SIGKILL`(可达本地 bridge)+ 手侧 `check_run` 轮询自停 —— 同样复用原生生命周期。
 
@@ -228,5 +228,5 @@ if handoff_cmd is not None:
 ## 10. 元信息
 - 调研日期:2026-06-11(§1–8)、2026-06-14 追加 §9(卡/profile/skill-mcp 三平面澄清)
 - 方法:vendored `hermes-agent` 源码精读 + 工业队列/HITL/CC 编排项目的开源先例调研
-- 关联:ADR 0009/0010(Hermes-centric;`architecture-hermes-centric-pivot`)、ADR 0014(team 抽象简化)、ADR 0016(原生路由对齐;roster 描述物化进 profile.yaml)、`docs/super-team-blueprint.md`、`hermes-patches/0001-kanban-handoff-worker.patch`、`brain-mcp/bridge.py`
+- 关联:ADR 0009/0010(Hermes-centric;`architecture-hermes-centric-pivot`)、ADR 0014(team 抽象简化)、ADR 0016(原生路由对齐;roster 描述物化进 profile.yaml)、`docs/research/super-team-blueprint.md`、`hermes-patches/0001-kanban-handoff-worker.patch`、`brain-mcp/bridge.py`
 - 关键代码锚点:`kanban_db.py`(建表 `assignee:978`、`create_task:2052`、`_canonical_assignee:1986`、nonspawnable skip `6149-6170`、`_default_spawn:6470`、`_handoff_worker_argv:6428`、handoff override `6608-6617`、`claim_task:2972`)、`kanban_decompose.py`(`_build_roster:227`、系统提示 `60`、非法 assignee 改写 `30-34`)、`agent/prompt_builder.py`(派卡 `226-229`、orchestrator 模式 `238`、`<available_skills>:1270`)、`tools/delegate_tool.py:1918`、`brain-mcp/bridge.py`、`team/scripts/gen-handoff-roles.py`

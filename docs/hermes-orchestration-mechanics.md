@@ -1,3 +1,5 @@
+> 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
+
 # Hermes 原生编排机制 —— profile 派卡 / subagent 委派 / 卡间信息流(学习文档)
 
 > 维护:对 `vendor/hermes-agent` 逐函数核实(2026-06,pin 当前)。所有断言带 `file:line`。

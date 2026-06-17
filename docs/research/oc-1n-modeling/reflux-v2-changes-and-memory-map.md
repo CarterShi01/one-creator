@@ -1,6 +1,8 @@
+> 📐 **设计深挖(现行设计的深背景,非现状权威)。** 现状概要见 [`../../design/learning-loop.md`](../../design/learning-loop.md);本文是完整设计/实装稿,供深读。 reflux v2 实装变更 + 记忆映射,运行态参考。
+
 # reflux v2:改动清单 · 回流地图 · profile 模型机制
 
-> 配套 [reflux-v2-design.md](reflux-v2-design.md)(设计)与 [ADR 0021](../adr/0021-learning-plane-reflux-to-brain.md)。
+> 配套 [reflux-v2-design.md](reflux-v2-design.md)(设计)与 [ADR 0021](../../adr/0021-learning-plane-reflux-to-brain.md)。
 > 本文回答三个实操问题:**改了哪些代码 · 回流到哪(物理/逻辑/维度)· profile 为什么配模型**。
 > 落地状态:已实测闭环、master、native cron `oc-reflux-reflect`(周日 23:00)。
 

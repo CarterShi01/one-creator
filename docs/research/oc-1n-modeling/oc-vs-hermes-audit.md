@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../../design/`](../../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 OC vs Hermes 一次性审计;缺口结论已进 README §2 + ADR 0016。
+
 # OC vs Hermes 走对 / 走偏审计
 
 > 审计对象:One-Creator 在 Hermes 之上落的所有 glue。判据 = 官方 Hermes 能力地图 + OC 1:N 最终模型(头号结论:Hermes 原生几乎给全 1:N 脊柱;OC 真该自建的薄 glue 只 3 类:① 学习闭环回脑 ② async 外部手桥+run-id guard ③ as-code 一致性)。证据全部来自逐文件 Read/Grep + 官方文档 reference/hermes-docs/。

@@ -2,7 +2,7 @@
 doc: design
 title: "OC 系统模型 — 总览(章节地图)"
 adrs: ["0009", "0016", "0021", "0024"]
-last_reconciled: "2026-06-16"
+last_reconciled: "2026-06-18"
 ---
 
 # OC 系统模型 · 总览
@@ -33,6 +33,35 @@ last_reconciled: "2026-06-16"
 
 > 现状 vs 远景:**现行主路** = 单 CC 手 + 原生 Hermes + bridge;**蓝图/在建** = Codex 及四层手多引擎(engines.yaml DRAFT)、super-team ~75 角色(现 23×11)、自进化稳态运行(reflux 设计闭合·未证实)。第一个真产品 = **monge-ai**(传统蒙文,内蒙中老年,语音优先)。
 
+## 工具层抽象:三层能力栈(能力从哪来 · 开闭源与 ROI 的分层)
+
+> 上面的 **脑/手/缝** 是**运转结构**(活在哪发生);这里的**三层能力栈**是正交的另一镜头 —— **能力从哪来 + 谁掌控它**。两镜头看同一系统,别混。
+
+| 层 | 是什么 | 性质 | 谁能造 | OC 怎么用它 |
+|---|---|---|---|---|
+| **L1 · 脑(OC Hermes)** | 中枢:**项目 / 记忆 / team 经验 / 离创始人最近的 notebook** | **开源、灵活、可改、可随时集成新东西** | OC 自己(借开源 Hermes) | **完全掌控** —— OC 唯一能改造的层,"不锁死"的根 |
+| **L2 · 通用平台(CC · Codex · …)** | 强力**规划 + 细节执行**的外脑;正在**抢"入口"** | **闭源、强、ROI 最高的综合 LLM 能力,但不灵活、适配性差一级** | **只有最强模型提供者**能造 | 经 L1 **同步/异步切入**,最大化借其规划+执行力;**不依赖、随时可换** |
+| **L3 · 垂直工具(领域专业软件)** | 各领域专业能力,**以 MCP / A2A 暴露**(无协议时靠四层万能手够到) | 专业、即插即用 | 各领域厂商 | **借而不造**(glue-only),挂在 profile 上当装备 |
+
+**调用拓扑:**
+- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(`bridge/plugins.yaml` 引 wshobson / superpowers / official …)。
+- **自动化:L1 → L3 直连** —— 无人值守流程里大脑跳过 L2、直接调 MCP/A2A 工具。
+- **每层各有 HITL 操作界面**做调试与控制:L1 = webui/notebook;L2 = CC/Codex 各自 TUI/IDE(+ Happy 手机);L3 = 各工具自带面板 + 桥的可视化。
+
+**与使命对齐(为什么必须这样分层):**
+- 使命 = **能力复利放大 + 永不锁死**。**L2 闭源、强、且在抢入口** —— 把核心(记忆/team/编排/学习)建在 L2 上 = 把命脉交给别人 = 头号锁死。所以 OC 把**中枢死死焊在 L1 开源层**,L2 只当"可换的强力外脑"。
+- L2 **不灵活、适配差一级** → 适配靠 L1 的薄 glue + **profile 的 `hand` 维度**(同一逻辑 agent 可物化到任意 L2 引擎)。谁强用谁、随时换,OC 改一行 roster 的 `hand` 即切。
+- L3 借 MCP/A2A 即插即用、绝不自造 —— 正是"能借就借、只缝不造"。
+
+**映射回脑/手/缝:** L1 ≈ 脑;L2 ≈ 手的**引擎**(CC/Codex);L3 ≈ 脑/手挥舞的**工具**(MCP/A2A;四层万能手是无协议时够到 L3 的兜底)。**缝(OC glue)正交贯穿三层**,而缝里**最核心的概念 = 由 profile 组成的 team**。
+
+**🔑 拱心石:profile-team = 连接 L1 与 L2/L3 的关节(至关重要)。** team(`roster` → profile)是把三层咬合起来的唯一结构件:
+- `description` = **路由面**(L1 大脑据它把活派给哪个角色);
+- `hand` = 选 **L1 自跑** 还是 **哪个 L2 引擎**执行(= 脑↔通用平台的铰链);
+- `skills` / `mcp` / `plugins` = 角色挂载的 **L3 装备 + L2 生态手艺**。
+
+→ 没有 team,L1 够不到 L2/L3,三层是散的;有了 team,大脑才能把记忆/编排/经验**经角色**投射到任意通用平台与垂直工具上。**这就是为什么 profile 是第一公民、team 是 OC 的核心层。** 展开见下文「脊柱」节与 [`team-roster.md`](team-roster.md)。
+
 ## 一页心智模型
 
 - **OC = 一个原生 Hermes 实例 + 一层薄 glue。** 选非派卡 profile = 日常自主 LLM loop;选派卡 profile(orchestrator)= 拆卡进 kanban。
@@ -58,6 +87,8 @@ last_reconciled: "2026-06-16"
 - **没有带 `hand` 的角色 profile(= 没有 team)→ 只剩模式 1**(单个 default profile 自言自语、纯原生 Hermes);**有了它们 + 派卡 → 才进 2.a/2.b**,`hand` 再在 2.a(脑自跑)/2.b(CC 执行)之间选边。
 - **OC 的价值几乎全在 2.b。** 模式 1 = 纯原生;2.a = 也几乎纯原生(dispatcher/DAG/run-id 都是 Hermes 的、且 OC 休眠);**OC 自己写的代码(bridge / run-id 守卫 / 飞书通知 / `/work` 收窄 / reflux)+ 团队 as-code(roster/gen-profiles)几乎只在 2.b 落地。** 这是使命"可换的兵团之手 / 不锁死执行层"唯一成立的地方。
 - **承重墙:2.b 的代价 = 断了模式 1 的原生学习闭环。** 护城河(从对话学、造 skill、深化用户模型)只被"人↔脑主交互轮"喂;执行搬到 CC 后信号流进 CC 本地、脑断粮。**让"既用脑的能力、又用手的执行"同时成立,全靠 reflux(ADR 0021)把手学到的回流进脑可移植层** —— reflux 不是附加件,是 2.b 这条价值路线的配套承重墙(详见 [`learning-loop.md`](learning-loop.md))。
+- **profile 还自带 `model` 轴**(per-role 选 LLM + provider + base_url,跨 provider 热切;如 `agent-ops` pin `brain-model`、notebook 角色用便宜默认)——这正是 L2「谁强用谁、随时换」落到**角色粒度**的开关。
+- **⚠️ profile 是状态隔离,不是文件系统沙箱**(它不阻止 agent 访问目录外;MCP 还可能跨界泄漏)。真隔离靠 sandbox / `terminal.cwd` 纪律或独立实例 —— 别把 profile 当安全边界。
 - **概念对齐(profile = 业界 L2「Agent」)**:profile 就是业界的 Agent 层 —— CC 里叫 **subagent**、Hermes 里叫 **profile**、A2A 里叫 **AgentCard**、CrewAI 里叫 **Agent(role/goal/backstory)**,同一层;skill/mcp 是其下 L1 工具、team 是其上 L3 编排。逐系统对照表见 [`../../team/README.md`](../../team/README.md) 概念对齐节。
 - **项目域落 profile 这一根轴(不落 skill/mcp 独立轴)。** skill/mcp 从不被独立派卡、只在 agent loop 内消费 → "项目专属" = roster 里打 `project: <slug>` 标签的**角色**,skill/mcp 随角色进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。**OC 统一管理 + 投影,不碰项目 repo**:`roster`(+`project:`)→ `gen-profiles`/`install-team`(Hermes profile,chat 可选)+ `project.sh cc --apply` **项目感知**(按活动 slug 部署到执行器 `~/.claude`、prune 别项目;远程 Codex 同套 `OC_CC_HOME`)。首例 = `ruthless-vc`(`project: idea-factory`)。repo 的 `.claude` 只放"随仓走、仓主自管"的 skill(如 idea-factory `run-llm-batch`)。
 
@@ -76,7 +107,7 @@ multi-project(`project.py`/registry/sync,ADR 0004)· workflow 定义层(`workflo
 
 ## 姊妹文档
 - `docs/oc-cc-bridge-mechanism-choice.md`:bridge 占位 vs 自拉选型 + 卡/profile/skill-mcp 三平面(深挖)。
-- `docs/oc-1n-modeling/reflux-v2-design.md`:reflux v2 设计。
+- `docs/research/oc-1n-modeling/reflux-v2-design.md`:reflux v2 设计。
 
 ---
 *历史 / 变更记录不进本设计文档:决策史在 ADR(`docs/adr/`),代码演化在 git。本文只述当前状态。*

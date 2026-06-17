@@ -30,3 +30,4 @@
 | [0024](0024-skills-mcp-agents-federated-per-project-capability-bundle.md) | 能力三面(skill/MCP/agents)联邦分层:项目层落 hermes-home/projects/<slug>/,build 时统一激活,profile 守正交 | ✅ accepted | 2026-06-15 | founder, architect |  |
 | [0025](0025-team-management-as-chat-driven-agent-ops-profile.md) | 团队管理 = 对话式 agent-ops profile(team-ops 全生命链路的唯一入口) | ✅ accepted | 2026-06-16 | founder, architect |  |
 | [0026](0026-design-docs-first-class-in-records-standard.md) | 设计文档纳入记录标准成第一类:install 同时 scaffold docs/design/ + schema/CI(决策 diff 与设计 integral 一对) | ✅ accepted | 2026-06-18 | founder, architect |  |
+| [0027](0027-research-docs-as-fourth-tier-deanchored-archive.md) | 调研档 = 文档体系第四类:去锚定,归 docs/research/ | ✅ accepted | 2026-06-18 | founder, architect |  |

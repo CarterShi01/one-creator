@@ -1,6 +1,8 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 建议已收敛进 ADR 0024 + system-model/learning-loop。
+
 # 开源 skill 生态调研 + 能力管理流程(背书 ADR 0024)
 
-> **日期**:2026-06-15 · **类型**:调研/参考(非设计章节、非决策)· **背书**:[ADR 0024](adr/0024-skills-mcp-agents-federated-per-project-capability-bundle.md)
+> **日期**:2026-06-15 · **类型**:调研/参考(非设计章节、非决策)· **背书**:[ADR 0024](../adr/0024-skills-mcp-agents-federated-per-project-capability-bundle.md)
 >
 > ⚠️ **结论已精化(2026-06-16)**:本文 Part A/B 的调研有效,但"对 OC 的建议"里那些**独立的 skill/mcp 项目 scoping + tap/lockfile/CI 管理器**已被收敛 —— 项目域只落 **profile**,skill/mcp 随 profile;CC 侧用原生 `.claude/skills`+`.mcp.json`,Hermes 侧用 `roster`→`install-team`,不另造管理器。现状真相源见 `docs/design/system-model.md` 脊柱节。本文按"业界怎么做"保留。
 >

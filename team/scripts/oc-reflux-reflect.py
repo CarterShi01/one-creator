@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""oc-reflux-reflect.py — reflux v2 每周 reflect(ADR 0021 / docs/oc-1n-modeling/reflux-v2-design.md)。
+"""oc-reflux-reflect.py — reflux v2 每周 reflect(ADR 0021 / docs/research/oc-1n-modeling/reflux-v2-design.md)。
 
 主脑无人值守地从副脑(CC)的对话自进化:读本周 deposit 攒下的 pending(按 [role] 分组),
 在**每个角色 profile 下**跑文档化的 `AIAgent(skip_memory=False)`,让主脑用原生 skill_manage 把该角色

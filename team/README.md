@@ -130,7 +130,7 @@ bash team/scripts/gen-team.sh        # → .gen/TEAM.md 出现新角色
 
 - **要新能力?** 才动各 registry:新 CC 插件 marketplace → `bridge/plugins.yaml` 加一行;新 MCP 端点 → `tools.yaml`;
   自建 skill → `skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
-- **加中层/部门?** division 只是标签;**拆解集中在 cto 一个编排脑**,别指望中层角色当活的再拆 agent(见 `docs/learning-hermes-execution-model.md` 第十一节)。
+- **加中层/部门?** division 只是标签;**拆解集中在 cto 一个编排脑**,别指望中层角色当活的再拆 agent(见 `docs/research/learning-hermes-execution-model.md` 第十一节)。
 - **座位约束**:一个角色的全套 skill 要能装在它 `hand` 那张椅子上;装不下的手艺应分给坐别处的另一个角色(跨执行器 = 跨职业交接 = 卡依赖)。
 
 ## 迁移新机

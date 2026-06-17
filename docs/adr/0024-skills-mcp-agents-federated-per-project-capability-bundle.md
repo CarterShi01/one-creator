@@ -35,7 +35,7 @@ session: "2026-06-15 融合开源 skill 高频化 → 找/融/管流程 + 是否
 
 ## 后果
 
-落地机制(七条;详细 file:line 论据见本 PR 附的调研文档 `docs/skill-ecosystem-and-management-research.md`):
+落地机制(七条;详细 file:line 论据见本 PR 附的调研文档 `docs/research/skill-ecosystem-and-management-research.md`):
 
 1. **解析 = 三层 union,冲突项目胜**(与记忆 0021 同一方向,全系统一个心智模型):全局/profile 层(`HERMES_HOME/skills`、profile `mcp_servers`)永驻、不切;项目层(`projects/<slug>/`)切 workspace 时套用;精选 tap = 可信供应链来源(非覆盖层)。
 2. **项目 bundle 落 `hermes-home/projects/<slug>/`,扩展已存在 registry**(不造 `.oc-skills`):新增 `skills/`(→ external_dirs)、`mcp.yaml`(build 时 merge)、`team.yaml`(roster + `default_profile`),与现有 `project.yaml`+`memory.md` 同处,随 notebook cron 自动备份。

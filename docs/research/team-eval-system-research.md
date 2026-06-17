@@ -1,9 +1,11 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 自造 router/promptfoo 已被 ADR 0016 删除;但 §4–7 的 eval 方法论(订阅成本模型 / 记忆版本化 / 北极星 10pp 阈值)仍是**未落地的开放债**,保留于此。
+
 # team 评估体系:深度调研 + 批判式落地方案(终审定稿)
 
-> 🛑 **历史文档,已被 [ADR 0016](adr/0016-radical-realignment-to-native-hermes.md) 取代(2026-06-11)。**
+> 🛑 **历史文档,已被 [ADR 0016](../adr/0016-radical-realignment-to-native-hermes.md) 取代(2026-06-11)。**
 > 本报告设计的"自造 router(`router_provider`)+ promptfoo/`run_local` 离线 harness + anchor 漂移子系统"
 > **已整套删除**。现状:角色=原生 profile、路由=原生 `kanban_decompose`、评测引擎=原生 `batch_runner`;
-> 评测落地见 [`team/eval/README.md`](../team/eval/README.md)(`adapters/score_native.py` + `gate.py`)。
+> 评测落地见 [`team/eval/README.md`](../../team/eval/README.md)(`adapters/score_native.py` + `gate.py`)。
 > 下文仅作设计沿革与红队论证留档。
 
 > 适用对象:one-creator(一人公司 AI 操作系统)。被评对象:team(23 角色 × 11 部门)+ kanban dispatcher(gateway 内嵌)+ 联邦记忆。

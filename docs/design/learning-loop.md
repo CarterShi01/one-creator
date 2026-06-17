@@ -8,7 +8,7 @@ last_reconciled: "2026-06-16"
 # 学习回流
 
 > 当前状态。嘴搬到手(CC)后,Hermes 的学习闭环(只被人↔Hermes 交互轮喂)会断粮;reflux 把手执行学到的东西回流回脑。
-> 决策史:ADR 0021(学习面回流)、0005(记忆联邦:全局 + 每项目)。设计深挖:`docs/oc-1n-modeling/reflux-v2-design.md`。
+> 决策史:ADR 0021(学习面回流)、0005(记忆联邦:全局 + 每项目)。设计深挖:`docs/research/oc-1n-modeling/reflux-v2-design.md`。
 
 ## 两半,清楚切开
 

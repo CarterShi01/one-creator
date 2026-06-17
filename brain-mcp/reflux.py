@@ -10,7 +10,7 @@ ADR 0020 把交互/发起闭合在手(CC),但 Hermes 的核心价值是「从跟
      (hermes-home/memories/projects/<slug>/memory.md,git 备份/可移植),并排进每周「待回放」摘要。
      —— 复用 memory_tools.write(),不碰人工策展的 MEMORY.md/USER.md。
 
-  ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/oc-1n-modeling/reflux-v2-design.md):
+  ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/research/oc-1n-modeling/reflux-v2-design.md):
      **本模块只管 deposit 与 digest**;真正的「喂活脑」由 agent 容器侧的
      team/scripts/oc-reflux-reflect.py 用文档化的 `AIAgent(skip_memory=False)` 做(per-role:在每个
      角色 profile 下把该角色本周 digest 沉淀成该角色自己的 skill,curator 治理)。

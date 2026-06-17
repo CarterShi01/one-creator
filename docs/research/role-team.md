@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 结论(profile/Kanban/delegate 四机制 · 三铁律)已被 system-model/team-roster 吸收。
+
 # 一人公司 AI 角色团队 — 调研报告与落地规范
 
 > 两轮 deep-research(对抗验证 + 出处)+ vendored Hermes 源码核实的合成。
@@ -5,7 +7,7 @@
 > 这些角色——在 Hermes 内做成 profile/skill/subagent,还是接外部 SaaS tool,还是就是你本人。
 >
 > **可信度分级贯穿全文**:✅ 已对抗验证 + 一手源 · 🟡 一手源支撑的判据/强推断 · ⚠️ 自报/设计描述,非独立验证。
-> 心智模型导览见 [`docs/orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md)。
+> 心智模型导览见 [`docs/orthogonal-layers-and-orchestration.md`](../orthogonal-layers-and-orchestration.md)。
 
 ---
 
