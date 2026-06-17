@@ -6,6 +6,25 @@
 **四轴正交基(完整 + 封顶):** `/work`=执行 · `/team`=规划 · `/learn`=回流 · `/brain`=理解(只读·非功能)。
 前三"对脑做事",`/brain` "理解脑"。**`/brain` 是第 4 也是最后一个命令**——以后"读关于系统"的 meta 需求进它的 section,不开新命令。
 
+## 四个命令(各是什么 / 什么时候敲)
+
+**机制都一样**(CC 官方对 command 的定义):每个都是一份 markdown prompt 模板,**人敲 `/name` 时把它当一段提示词注入**,
+指挥模型怎么用底层的 brain-mcp 意图工具。CC 不区分它们——**区别在功能,不在机制**。
+
+**两个亚种:**
+- **过程命令(procedure)= `/work` `/team` `/learn`**:prompt 驱动模型走一段**有副作用、编排工具的流程**(领卡→回写 / 咨询→落卡 / 判断→回流)。这是 CC command 的**原型用途**——封装你不想反复手敲、且要一致执行的多步流程。
+- **参考命令(reference)= `/brain`**:prompt 驱动模型**渲染一段知识**(无副作用、几乎不调工具)。是 command 的**合法但非原型**用法,靠"给人的、按需的、可发现的系统讲解"立住;**纪律=只读、薄视图、章节寻址**,防它从参考滑成杂物。
+
+| 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
+|---|---|---|---|---|
+| `/work [n] [project]` | 执行 | 过程 | 领我被派的卡(bridge 已代持)→ 按 assignee 起收窄 subagent 干 → 自陈回写;撞 7 硬门停等创始人 | `work_next`/`work_context`/`work_signal`/`work_alive`/`work_report` |
+| `/team [目标\|role]` | 规划 | 过程 | 套原生 decompose prompt 拆任务/路由(dry-run)→ 反复改 → **显式点头**才落卡;或进子角色递归 | `team_surface`/`team_commit`/`team_roster`(座舱面 :8932) |
+| `/learn <结论> [role]` | 回流 | 过程 | 把"会改变未来跨任务决策"的高价值学习回流进可移植项目记忆 + 排周回放(只上浮高价值) | `learn_deposit` |
+| `/brain [section]` | 理解 | 参考 | 给操作的人讲全局心智模型 + 脑能干啥 + 怎么交互(8 节:model/flow/tools/persona/memory/notebook/adr/team);**只解释不做事** | (不调用;读活 tools/list + 真相源文档) |
+
+> **谁触发 = 选 command 还是 skill 的判据**:command 是**人**决定何时敲(prompt 只在敲时进上下文);skill 是**模型**按 description 自动加载。
+> 四个都是**人触发**才成立的(我要做活 / 我要规划 / 我要回流 / 我要理解);模型自己冷启动要懂系统,那是 session-start hook 注入的事,不是命令。
+
 ## per-hand 物化(一份源 → N 只手)
 
 | `surfaces:` 含 | 物化到 | 状态 |

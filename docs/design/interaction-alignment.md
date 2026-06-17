@@ -100,6 +100,12 @@ reflux 是手专有桥(§4)。两个极端都不对:**纯手动 = 漏**(靠模�
 - CC 约束:Stop hook 不能注入 additionalContext → 用 block 版 Stop 或周期 UserPromptSubmit nudge(不打断)。
 - **分阶段**:先"自动触发 + 模型判断 + 可审",验过内容质量再加重自动化;别在判断没验前全自动。
 
+> **`/learn` 的潜在管线(2026-06-18 记;同意但暂不实现,后面再改)**:`/learn` 现仅露 **deposit 一步**,但它本质是**过程命令**(非参考),
+> 完整管线 = **①判断/筛 → ②蒸馏 → ③定向(流向不同实地)→ ④回流/落 → ⑤沉淀**;现在被**摊在别处**(①在 reflux-deposit hook、
+> ②隐式、③只用 `role` 标签、⑤在 reflect cron),`/learn` 只攥同步的 ④。**演进纪律:复杂化时长在 `/learn` 命令内部**(吸收需要人在环的
+> ②蒸馏/③定向决策:该进项目还是上浮全局〔带审批〕、沉哪个角色 skill、热 memory vs 冷 notebook),**异步⑤留 cron,不开新命令**(守"封顶")。
+> **可证伪触发**(到了再做,否则 YAGNI):"全进项目记忆"太糙需项目/全局分流 · 重复 deposit 需去重 · 需 memory↔skill 显式分流 · notebook 冷晋升。
+
 ## 8. 状态:已落地(分支 `work/oc-cc-smoothness`,P1–P5 + 落地清单 #1–#8 全做)
 
 P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(每步 commit 带测试):
@@ -192,11 +198,54 @@ L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash�
 
 **落地(2026-06-18,分支 `refactor/brain-mcp-intent-layering`):** 全量改名 + 移除 8 写/家务原语出手面;
 RECALL = L2 可直调、不做命令;recall_board persona-aware 守失明;条件注册(非 call-time denied)。
-Phase A(brain-mcp 核心 + selftests)· Phase B(L1 命令/hook)已提交,vendor-free 自测全绿。
-**待补一条专属 ADR**(三层 + 纵切 + 两 persona 焊点 + recall_board 失明守卫)。
+Phase A–C + `/brain` + ADR 重编号已并入 master(a209859),vendor-free 自测 10/10、layering 19/19、
+线上 wire 实测 thin=9 / 座舱=20。**专属 ADR = [0029](../adr/0029-brain-mcp-three-layer-intent-api-vertical-slicing.md)**(已落)。
+
+## 10. 第二观测维度:L1 运行时协作 + 全生命周期(动态视角)
+
+> §9 是 brain-mcp 的**静态结构**镜头(分层 + 纵切:什么在哪层、哪个 persona 注册什么)。本节是**第二个镜头**——
+> **运行时协作**:第一层(L1)那些件在一次完整任务里怎么咬合。同一模块,两个维度:§9 看"长什么样",§10 看"怎么动"。
+
+### L1 全清单(按"谁消费"分 4 类)
+
+| 类 | 是什么 | 谁触发 | 物化位置 |
+|---|---|---|---|
+| **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `bootstrap.sh`/`project.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
+| **B 自动注入给模型** | 4 hook(`session-start`/`report-back`=SessionStart · `reflux-deposit`/`board-feedback`=UserPromptSubmit,全 gate 于 `oc-gate.py`:板有活卡才响)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin 9 / 座舱 20,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
+| **C 模型下放** | `@role` subagent(卡内收窄执行单元,tool-policy 最小授权,**不带 brain-mcp 工具**——board I/O 归 driver) | **模型**(/work spawn) | `~/.claude/agents/<role>.md` |
+| **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 审批 blocked/硬门,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/审批/移动) | 脑侧 webui / lark / happy |
+
+**分工(互补不重叠):** 命令=人发起的**显式过程入口**(一致+护栏)· hook=环境**自动补位**(补"人/模型会忘":开场 surface、回写纪律、周期回流 nudge、增量反馈)· MCP 工具=**模型的自主能力**(没注册的连看不到=失明)· subagent=**卡内收窄的手**· CLAUDE.md=**always-on 框架**· webui/飞书/Happy=**人的旁路**(不必坐 CC 前打字)。
+
+### 全生命周期例子(`[L1:…]` 标每步哪个件在动)
+
+场景:**给 monge-ai 加"分享卡片导出"**(前端+后端+测试+部署,中途跨界发现 + 撞硬门 + 学到教训 + 新人上手)。
+
+```
+0  装机(人,一次)         [A bootstrap]   bootstrap.sh→tailnet 自检→pull→project.sh cc --apply
+                                           装 4 命令+4 hook+subagents+注册 brain-mcp:8932(座舱)
+1  规划(人敲 /team,座舱)  [A /team][B session-start gate:无活卡→静默]
+                          team_surface 拆草案→founder 改→"落卡"→team_commit 落 5 卡+DAG(单写者)
+2  派发(脑自动)           [脑 dispatcher+bridge][D 飞书]  promote→bridge 代持→lark_notify 推 founder
+3  领活(人敲 /work)       [B session-start:有活卡→注入][A /work][C @frontend]
+                          work_next 列代持卡(run_id)→work_context 读上下文→spawn @frontend(write 类,无 brain-mcp)
+4  跨界发现(模型)         [B work_report]  发现竖排蒙文整形超本卡→work_report(discovery,suggest=mongolist),不自建卡
+5  撞硬门(模型,不自动)    [B work_signal][B report-back 纪律]  要线上桶写权限=硬门→work_signal(blocked)→bridge 原生 block
+6  审批(人,旁路)         [D webui+飞书]  founder 仪表盘看到 blocked→审+配凭证→Unblock
+7  完成回写(模型)         [B work_signal][脑 bridge run-id 守卫]  work_signal(done,PR#123)→bridge 原生 complete→qa promote
+8  增量反馈(hook 自动)    [B board-feedback]  下个 prompt 注入"📋 2 卡完成,1 待你 YES"
+9  学到东西(hook→人/learn)[B reflux-deposit][A /learn]  20min nudge→/learn 部署涉线上凭证 plan 阶段预标硬门→learn_deposit
+10 沉淀(脑异步,闭环)      [脑 reflect cron]  周 reflect 按 role 喂 AIAgent→沉淀 dev/devops 的 skill(curator 治理)
+11 新人上手(人敲 /brain)  [A /brain 参考命令]  partner /brain 看心智模型→/brain flow 看卡怎么走→/brain persona 懂失明
+```
+
+**咬合本质**:`/team`(人发起规划)→脑落卡→飞书/`session-start`(把活推到人眼前)→`/work`(人发起执行)下放 `subagent`
+→`work_report`/`work_signal`(模型经工具面自陈)→`webui`(人审硬门)→`board-feedback`(把结果推回人)→`reflux`+`/learn`
+(把教训回流)→`/brain`(把整套讲给下一个人)。**命令管显式动作,hook 管别漏,工具管模型的手,webui/飞书/Happy 管人的旁路**——
+环环咬合成"有人在环、失明可控、学习闭环"的回路。这是 §9 那张静态分层图**跑起来**的样子。
 
 ## 关联
 - [`control-plane.md`](control-plane.md)(persona 两实例 / plan_commit 单写者 / 手失明)· [`execution-model.md`](execution-model.md)(bridge / source-agnostic 后端)·
   [`card-sources.md`](card-sources.md)(源头② / 看板只在跨边界时出现)· [`learning-loop.md`](learning-loop.md)(reflux v2)。
-- ADR 0011(persona/失明)· 0013(work-mode)· 0020(交互面落手,superseded 核心并入)· 0021(reflux)· 0004(project resolver)。
-- 决策散在本轮对话,尚无专属 ADR(待补:`/team` 统一命令 + consult=原生 dry-run + reflux 自动触发)。
+- ADR 0011(persona/失明)· 0013(work-mode)· 0020(交互面落手,superseded 核心并入)· 0021(reflux)· 0004(project resolver)·
+  **0029(三层纵切 + 两 persona 焊点 + recall_board 失明守卫,本节 §9/§10 的决策档)**。
