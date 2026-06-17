@@ -11,7 +11,6 @@ devops|optional|claude-code
 pm|core|claude-code
 designer|optional|claude-code
 data|optional|claude-code
-mongolist|core|claude-code
 content-writer|optional|claude-code
 growth|optional|claude-code
 market-researcher|optional|claude-code

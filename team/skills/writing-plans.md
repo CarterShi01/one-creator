@@ -25,9 +25,6 @@ A plan, not an implementation. You **do not edit project files** here except to 
 5. **Verification per step**: the exact command/check that proves it (test name, `curl`, build). Acceptance must be a concrete check, not "it works".
 6. **DRY + YAGNI**: reuse what exists; build only what the task needs; no speculative abstraction.
 
-## monge-ai notes
-- For text/encoding/shaping/transliteration work, the plan must name the **golden-test check** and route the result past the **mongolist** gate (传统≠西里尔; standard Unicode vs Menksoft; server-side vertical).
-
 ## Procedure (kanban)
 1. `kanban_show()` — read task + parent + project `AGENTS.md`.
 2. Write the plan per above; **post it as a kanban comment on the card** (the plan is the design record).

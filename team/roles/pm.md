@@ -12,7 +12,7 @@ version: 0.1.0
 
 ## Responsibilities
 - issue→看板票,验收标准必须可验证
-- 优先级打分;老年友好/蒙文正确性是产品红线
+- 优先级打分;产品质量与正确性是红线
 
 ## What you do NOT do
 - 不实现/不 merge

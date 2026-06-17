@@ -66,7 +66,7 @@ team/
 │   ├── gen-team.sh       #   roster → .gen/TEAM.md ·  gen-handoff-roles.py ·  project.sh
 │   └── cc.sh  cc-headless-guard.sh   # ③ headless 成本闸
 ├── docs/                 # routing.md(任务→角色+交接)· HANDS.md(加手标准)
-├── eval/                 # 测『工作』:执行真值独立核验(validators:dev/qa/security/mongolist)
+├── eval/                 # 测『工作』:执行真值独立核验(validators:dev/qa/security)
 ├── reference/            # 外部 OSS 参考(只挖不跑;git submodule)
 └── .gen/                 # ★生成物(勿手编):TEAM.md(提交)· profiles/(gitignored 物化 staging)
 ```
@@ -77,14 +77,14 @@ team/
 **全景 + 带标记的组织树见 `.gen/TEAM.md`(★生成,真相源;计数以它为准)。** 按 division:
 - **leadership**:cto(只路由总指挥)· chief-consultant(咨询)· chief-of-staff · ruthless-vc(项目级)
 - **engineering**:architect · dev · frontend · qa · security · code-reviewer · devops
-- **product/design/data/domain**:pm · designer · data · **mongolist**(蒙文编码评审)
+- **product/design/data**:pm · designer · data
 - **gtm-marketing**:market-researcher · content-writer · seo · social-media · growth · marketing-lead
 - **gtm-sales / ops / strategy**:sales · finance · support · researcher
 - **meta(治理 OC 自身)**:oc-revolution(自我进化提案)· agent-ops(团队管理入口)
 - **knowledge(项目级 @notebook-manager)**:notebook-gardener · notebook-synthesizer · notebook-editor
 - **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `roles/_HUMAN.md`)
 
-**tier**:`core`(默认装:cto/chief-consultant/architect/dev/frontend/qa/security/pm/mongolist/oc-revolution/agent-ops/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
+**tier**:`core`(默认装:cto/chief-consultant/architect/dev/frontend/qa/security/pm/oc-revolution/agent-ops/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
 **autonomy**(尊重 build-vs-buy):`autonomous`(可自跑:工程/研究/编码审)· `hitl-assistant`(产草稿、创始人拍板;对外/不可逆动作必须人工门)。
 **project**:`ruthless-vc`@idea-factory · `notebook-*`@notebook-manager(只对该项目部署/可见;缺省=全局)。
 安装:`install-team.sh`(默认 core)/ `install-team.sh --all`(全建)。
@@ -116,7 +116,7 @@ cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engi
 #      skills:  [data-science]   # Hermes/marketplace 手艺(名字)
 #      mcp:     [playwright]     # 可选:MCP 工具(端点在 tools.yaml)
 #      plugins: [wshobson/data-engineering]   # CC 插件(来源在 bridge/plugins.yaml)
-#      description: "数据工程:纠错语料/质量评估;【交付物】纠错语料 / 质量评估;【不做】merge / 部署"
+#      description: "数据工程:数据管线/质量评估;【交付物】数据管线 / 质量评估;【不做】merge / 部署"
 #                                              # ★唯一路由面(原生 decompose 只读它);边界用 【交付物】/【不做】 写进文本
 #                                              #   (全原生:owns/does_not 已退役,非原生概念)
 

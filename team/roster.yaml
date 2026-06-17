@@ -9,7 +9,7 @@
 # tier: core=默认装 / optional=--all 才装。autonomy: autonomous=可自跑 / hitl-assistant=产草稿创始人拍板。
 # hand: 默认引擎(claude-code,=座位);none=脑侧无手。spawn: leaf / orchestrator。
 # project: <slug>(可选,ADR 0024 修订)= 项目级 profile,只对该项目部署/可见(projector 按活动 slug 过滤 + prune);缺省 = 全局角色,所有项目可用。
-team: monge-ai-startup
+team: oc
 defaults:
   model: tc-code
   hand: claude-code
@@ -75,7 +75,7 @@ roles:
     mcp: [playwright]
     skills: [software-development]
     plugins: [official/frontend-design]
-    description: "前端:微信小程序/H5,录音/分享/竖排图展示,老年友好大字语音优先;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署"
+    description: "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署"
   - name: qa
     tier: core
     division: engineering
@@ -108,8 +108,8 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [devops, github]
     plugins: [wshobson/cicd-automation, wshobson/kubernetes-operations]
-    description: "运维:部署/监控/通知/回滚(平台 TBD;⚠️ 旧 Vercel 逻辑需按 monge-ai 重写);【交付物】部署 / 监控 / 回滚;【不做】写实现"
-  # ── product / design / data / domain ──
+    description: "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现"
+  # ── product / design / data ──
   - name: pm
     tier: core
     division: product
@@ -127,7 +127,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [creative, diagramming]
     plugins: [knowledge-work/design, official/frontend-design]
-    description: "UX/UI 设计:老年友好、大字、语音优先、竖排蒙文排版"
+    description: "UX/UI 设计:交互、视觉、信息架构、可访问性"
   - name: data
     tier: optional
     division: data
@@ -135,16 +135,7 @@ roles:
     toolsets: [hermes-cli, terminal, file, code_execution]
     skills: [data-science, mlops]
     plugins: [wshobson/machine-learning-ops, wshobson/data-engineering]
-    description: "数据/ML 工程:纠错语料、质量评估、(后续)微调流水线"
-  - name: mongolist
-    tier: core
-    division: domain
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file]
-    skills: [software-development]
-    plugins: []   # 项目级(自建 encoding-review + mongolian MCP,先不在目录)
-    description: "传统蒙文编码/整形/转写专家:Unicode 整形、FVS/MVS、Menksoft 互操作;编码回归 block merge;【交付物】蒙文编码模块 / 编码回归审;【不做】merge"
-  # ── gtm-marketing ──
+    description: "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"
   - name: content-writer
     tier: optional
     division: gtm-marketing
@@ -153,7 +144,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [creative]
     plugins: [marketingskills, knowledge-work/brand-voice]
-    description: "内容创作:种草/科普/双语(中+传统蒙文)内容草稿,品牌嗓音"
+    description: "内容创作:种草/科普/文案内容草稿,品牌嗓音"
   - name: growth
     tier: optional
     division: gtm-marketing
@@ -171,7 +162,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research]
     plugins: [marketingskills]
-    description: "市场调研:用户/痛点/竞品/需求信号(内蒙传统蒙文中老年群体)"
+    description: "市场调研:用户/痛点/竞品/需求信号"
   - name: marketing-lead
     tier: optional
     division: gtm-marketing
@@ -226,7 +217,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [productivity]
     plugins: [knowledge-work/customer-support]
-    description: "客服:意图分类、回复草稿、升级规则(老年友好)"
+    description: "客服:意图分类、回复草稿、升级规则"
   - name: researcher
     tier: optional
     division: strategy

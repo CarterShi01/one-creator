@@ -33,7 +33,6 @@ roles:                 # role → class(未列的吃 default)
   dev: write
   frontend: write
   devops: write
-  mongolist: write
   data: write
   notebook-editor: write   # 交互编辑笔记(scope 限 /notebook,靠 SOUL+description 约束)
   # cto / chief-of-staff:hand=none(脑侧无手)→ projector 不生成 subagent

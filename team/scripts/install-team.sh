@@ -6,10 +6,16 @@
 # 在容器内跑(hermes + pyyaml 都在容器里):
 #   docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认建 default tier
 #   ... team/scripts/install-team.sh --all       # 含 optional 角色(chief-consultant 是 core,默认就建)
-#   ... team/scripts/install-team.sh --no-board  # 跳过建看板
+#   ... team/scripts/install-team.sh --board <slug>  # 顺带建/切该项目看板(默认不建,通用安装与项目解耦)
 set -euo pipefail
-WITH_ALL=0; MAKE_BOARD=1; BOARD_SLUG="monge-ai"; BOARD_WORKDIR="/workspace/monge-ai"
-for a in "$@"; do case "$a" in --all) WITH_ALL=1;; --no-board) MAKE_BOARD=0;; *) echo "未知参数 $a">&2; exit 2;; esac; done
+WITH_ALL=0; MAKE_BOARD=0; BOARD_SLUG="${OC_BOARD_SLUG:-}"; BOARD_WORKDIR="${OC_BOARD_WORKDIR:-}"
+while [ $# -gt 0 ]; do case "$1" in
+  --all) WITH_ALL=1;;
+  --no-board) MAKE_BOARD=0;;
+  --board) shift; BOARD_SLUG="${1:-}"; MAKE_BOARD=1;;
+  --board=*) BOARD_SLUG="${1#--board=}"; MAKE_BOARD=1;;
+  *) echo "未知参数 $1">&2; exit 2;; esac; shift; done
+[ "$MAKE_BOARD" -eq 1 ] && [ -z "$BOARD_WORKDIR" ] && BOARD_WORKDIR="/workspace/$BOARD_SLUG"
 
 TEAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOME_DIR="${HERMES_HOME:-$HOME/.hermes}"; PROFILES_DIR="$HOME_DIR/profiles"
@@ -206,4 +212,4 @@ echo "   全景:team/.gen/TEAM.md(scripts/gen-team.sh 生成)· 路由:team/docs
 echo "   CC config:已据 team/bridge/plugins.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"
 echo "   ⚠️ marketingskills(skillkit)需另跑:cd <profile>/claude-code && npx skillkit install coreyhaines31/marketingskills。"
-echo "   跑一轮:webui 切 cto → /goal 拆 monge-ai roadmap-phase1。"
+echo "   跑一轮:webui 切 cto → /goal 拆你的项目 roadmap。"

@@ -5,7 +5,7 @@
 > 本文件是 cto 拆解时的**人读参考**:① 信号→角色表(与描述一致的速查索引)+ ② **交接链** + ③ **HITL 护栏** +
 > ④ human-only。其中 ②③④ 是**编排/流程知识、原生描述里没有**,才是本表真正的增量价值。
 >
-> 跨项目默认;具体项目的 task DAG 见该项目 roadmap(如 monge-ai `docs/roadmap-phase1.md`)。
+> 跨项目默认;具体项目的 task DAG 见该项目自己的 roadmap。
 > 全景见 `.gen/TEAM.md`;能力真相源 `roster.yaml` + `roles/<role>.md`。借 squad `routing.md` 思路。
 
 ## 任务信号 → 角色
@@ -15,15 +15,14 @@
 | 全局状态/所有权/容量/简报 | chief-of-staff | leadership |
 | 选型 / 接口契约 / 架构 / 技术路线 | **architect**(先 writing-plans) | engineering |
 | 后端实现 / provider 适配 / 规范化 / 编排网关 | **dev** | engineering |
-| 微信小程序 / H5 / 前端展示 | frontend | engineering |
+| 前端 / Web / 移动端 | frontend | engineering |
 | 测试 / 回归 / 闭环 smoke / 正确性 | **qa** | engineering |
 | PR 安全 / secret / OWASP / 依赖 CVE | **security** | engineering |
 | 独立代码评审(非自评) | code-reviewer | engineering |
 | 部署 / 监控 / 回滚 | devops | engineering |
-| 纠错语料 / 数据质量 / (后续)微调 | data | data |
-| **传统蒙文 编码/整形/转写/竖排** | **mongolist**(编码回归 block) | domain |
+| 数据管线 / 数据质量 / (后续)微调 | data | data |
 | 需求澄清 / 优先级 / 写票 | **pm** | product |
-| UX/UI / 老年友好 / 竖排排版 | designer | design |
+| UX/UI / 交互 / 视觉 | designer | design |
 | 市场/用户/竞品调研 | market-researcher | gtm-marketing |
 | 深度研究(选型/技术/政策背景) | researcher | strategy |
 | 双语内容/种草/科普草稿 | content-writer | gtm-marketing |
@@ -37,7 +36,7 @@
 
 ## 研发交接链(dev 出 PR 后)
 ```
-dev ─▶ [mongolist:编码审,若动文本/编码] ─▶ security ─▶ [code-reviewer] ─▶ qa ─▶ cto(创始人审批) ─▶ merge ─▶ [devops]
+dev ─▶ security ─▶ [code-reviewer] ─▶ qa ─▶ cto(创始人审批) ─▶ merge ─▶ [devops]
 ```
 任一评审 block → 回 dev。**merge/发布永远等创始人 YES。**
 

@@ -9,7 +9,7 @@
 #  - per-profile 插件隔离有未修 bug anthropics/claude-code#15071,依赖前在装的版本上验证。
 #  - 'official/*' = 官方 marketplace claude-plugins-official(CC 启动自动可用,无需在此声明)。
 #  - skillkit 类(marketingskills)非 marketplace,install-team.sh 只提示,需另跑 `npx skillkit install`。
-#  - 蒙文/项目级 skill(encoding-review 等)是自建,不在此目录(见 team-hand-layer §6)。
+#  - 项目级自建 skill(如 encoding-review)不在此目录,随项目走(见 team-hand-layer §6)。
 #  - Codex 手是另一安装目标(.agents/skills + AGENTS.md),格式不同,另立目录(codex-skills.yaml 待建)。
 
 marketplaces:                          # OC别名 → repo + ★name(claude plugin add 后的实际注册名,install 用它,不是别名)

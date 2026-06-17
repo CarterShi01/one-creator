@@ -17,7 +17,6 @@
 | `dev.sh` | dev | 项目自己的测试命令退出码 | 测试 exit 0 |
 | `qa.sh` | qa | `gh pr checks`(CI) | qa 的判决与 CI 一致(green↔pass / red↔fail)——直接抓"qa 说绿但 CI 红" |
 | `security.sh` | security | gitleaks + pip-audit/npm audit | 报告与扫描器一致;**无扫描器装时 SKIP,绝不假 PASS** |
-| `mongolist.py` | mongolist | `fixtures/mongolian-shaping-fixtures.csv` | 产出 shaping 与权威对照逐条相符 |
 
 约定:退出码 **0 PASS / 1 FAIL / 2 SKIP**;SKIP 用于"没真值源就别误判"(诚实于覆盖度)。
 
@@ -27,7 +26,6 @@
 team/eval/validators/dev.sh <workdir> -- <测试命令...>     # PASS/FAIL/SKIP
 team/eval/validators/qa.sh <pr> <green|red>
 team/eval/validators/security.sh <workdir> <clean|issues>
-team/eval/validators/mongolist.py <produced.csv>
 # 每个都带 --selftest(全离线,无网络):
 team/eval/validators/dev.sh --selftest
 ```
