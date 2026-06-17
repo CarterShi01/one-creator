@@ -1,14 +1,14 @@
 # 决策&设计记录校验 —— install-adr.sh 落进项目 repo 的 .github/workflows/。
-# 改动 docs/adr/**(决策 diff)或 docs/design/**(设计 integral)时跑;
-# frontmatter 不合 schema / 编号或状态链不对 / ADR↔设计章节 provenance 半链 → 红。
+# 改动 docs/adr/**(决策 diff)/ docs/design/**(设计 integral)/ docs/research/**(去锚定调研档)时跑;
+# frontmatter 不合 schema / 编号或状态链不对 / ADR↔设计章节 provenance 半链 / 调研档缺去锚定 banner → 红。
 # ADR-as-code 的 "CI 当门"(对齐 hitl-governance:merge 人工门 + 架构卡 DoD=ADR+更新对应设计章节)。
-# validate-adr.py 一次跑同时校验两半(从 docs/adr 推出同级 docs/design)。
+# validate-adr.py 一次跑同时校验三类工件(从 docs/adr 推出同级 docs/design + docs/research)。
 name: adr-validate
 on:
   pull_request:
-    paths: ["docs/adr/**", "docs/design/**"]
+    paths: ["docs/adr/**", "docs/design/**", "docs/research/**"]
   push:
-    paths: ["docs/adr/**", "docs/design/**"]
+    paths: ["docs/adr/**", "docs/design/**", "docs/research/**"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: Validate ADR + design-doc frontmatter + 双向 provenance
+      - name: Validate ADR + design-doc + research-doc(frontmatter + 双向 provenance + 去锚定 banner)
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
       - name: ADR Index + 状态横幅 in sync(生成物应已提交;设计文档人工精选,不生成)
         run: |

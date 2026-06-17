@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator/adr/schema/research-doc.schema.json",
+  "title": "One-Creator research-doc frontmatter",
+  "description": "调研档(docs/research/)= 去锚定的历史档案(第三个被校验的工件类型,ADR-0027/0028)。调研档本身可不带 frontmatter(冻结历史);若带则合本 schema。真正的去锚定保证是【正文首部的 banner】(⚠️ 历史调研档 / 📐 设计深挖),由 validate-adr.py 强制存在。索引 README.md 须带 frontmatter(doc: research-index)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["doc", "title"],
+  "properties": {
+    "doc": {
+      "description": "research-index = 本目录索引 README(唯一一篇,banner 豁免);research = 普通调研档",
+      "type": "string",
+      "enum": ["research", "research-index"]
+    },
+    "title": { "type": "string", "minLength": 3 },
+    "adrs": {
+      "description": "与本调研相关的 ADR(4 位编号);CI 校验每个 id 是真 ADR。",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9]{4}$" }
+    },
+    "last_reconciled": { "type": "string", "format": "date" }
+  }
+}

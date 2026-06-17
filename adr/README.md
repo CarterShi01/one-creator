@@ -1,7 +1,12 @@
 # `adr/` —— 决策&设计记录标准(全局标准 → install 成项目机制)
 
 > **"项目里决策与设计怎么记/怎么校验"的机制与标准住这一处**(声明 + 版本化);各项目 `docs/adr/*.md` + `docs/design/*.md` 是 install 后的 **runtime**(项目粒度的实际记录,随该项目 git 走)。
-> 本标准管**一对**工件(ADR-0026):**ADR = 决策 diff**(`docs/adr/`,不可变 append-only)+ **设计文档 = 当前状态 integral**(`docs/design/`,人工精选、永远最新)。`adr/` 是业界熟名,沿用不改名;它现在管的是"ADR + ADR 驱动的设计文档"这一对。
+> 本标准的真义不是"一个 ADR 工具",而是 **"项目知识的归位 + 去锚定纪律"**:**铁律 = 现状只有一个真相源(`docs/design/` + 代码),其余全是历史、带 banner、不当 live 约束。** 机器据此守三类工件(都靠同一 validator + CI):
+> · **现状 / integral**:`docs/design/`(唯一真相源,人工精选、永远最新;schema+CI,ADR-0026)
+> · **决策 / diff**:`docs/adr/`(不可变 append-only,去锚定档案;schema+CI+自动 banner,ADR-0023)
+> · **调研 / 去锚定档案**:`docs/research/`(探索快照,无权威;banner-lint+CI,present 时才校验,ADR-0027/0028)
+>
+> 轴看法:`design↔adr` 是同一对象(架构)的 integral/diff 两视图;`research` 不是新轴,它和 `adr` 同在"去锚定档案"这条腿(对现状无权威),只在"决策 vs 探索"上分叉。`adr/` 是业界熟名,沿用不改名。
 > 范式与 [`../team/`](../team/) 同构:`team/` 装进 hermes-home;`adr/` 装进项目 repo。
 > 设计与全局认知:[`../docs/adr-as-code.md`](../docs/adr-as-code.md)。
 
@@ -20,16 +25,18 @@ adr/
   schema/
     adr.schema.json          ← ADR(diff)frontmatter JSON Schema(标准的心脏)
     design-doc.schema.json   ← 设计文档(integral)frontmatter Schema(ADR-0026)
+    research-doc.schema.json ← 调研档(去锚定档案)frontmatter Schema(ADR-0028)
   templates/
     adr-template.md          ← 新决策从它复制
     seed-0001-*.md           ← install 落进新项目的种子 ADR
     design-index.md          ← docs/design/README.md 体系索引种子(ADR-0026)
     design-chapter.md        ← 新设计章节从它复制(install 落为 design-chapter-template.md)
+    research-doc.md          ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
   scripts/
-    install-adr.sh           ← 装进项目 repo(单向 adr/ → 项目;同时 scaffold docs/adr/ + docs/design/)
-    validate-adr.py          ← 校验 ADR + 设计文档 frontmatter + 编号/状态链 + ADR↔章节双向 provenance
-    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引(设计文档人工精选,不生成)
-  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门(触发面含 docs/adr/** + docs/design/**)
+    install-adr.sh           ← 装进项目 repo(单向 adr/ → 项目;scaffold docs/adr/ + docs/design/,调研档 present 时才校验)
+    validate-adr.py          ← 校验 ADR + 设计 + 调研三类工件 frontmatter + 编号/状态链 + ADR↔章节双向 provenance + 调研档去锚定 banner
+    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引(设计/调研文档人工精选,不生成)
+  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门(触发面含 docs/adr/** + docs/design/** + docs/research/**)
   reference/README.md           ← vendored 开源参考(借心智)
 ```
 

@@ -23,8 +23,9 @@ ADR="$PROJ/$ADR_REL"
 mkdir -p "$ADR/scripts" "$PROJ/.github/workflows"
 
 # 标准件(幂等刷新)
-cp "$HERE/schema/adr.schema.json"        "$ADR/adr.schema.json"
-cp "$HERE/schema/design-doc.schema.json" "$ADR/design-doc.schema.json"   # 设计文档 schema(validator 从 ../ 找)
+cp "$HERE/schema/adr.schema.json"          "$ADR/adr.schema.json"
+cp "$HERE/schema/design-doc.schema.json"   "$ADR/design-doc.schema.json"   # 设计文档 schema(validator 从 ../ 找)
+cp "$HERE/schema/research-doc.schema.json" "$ADR/research-doc.schema.json"  # 调研档 schema(docs/research/ present 时才校验)
 cp "$HERE/templates/adr-template.md"     "$ADR/adr-template.md"
 cp "$HERE/scripts/validate-adr.py"       "$ADR/scripts/validate-adr.py"
 cp "$HERE/scripts/gen-adr-index.py"      "$ADR/scripts/gen-adr-index.py"
@@ -62,6 +63,9 @@ cat <<EOF
   设计(integral,当前状态真相源,人工精选):
   · 索引:  $DESIGN_REL/README.md · 章节模板 $DESIGN_REL/design-chapter-template.md → 新章节从它复制
   · schema: $ADR_REL/design-doc.schema.json
-  校验(同一道 CI 门):$ADR_REL/scripts/validate-adr.py(.github/workflows/adr-validate.yml,跨 ADR+设计双向 provenance)
+  调研(de-anchored 档案,present 时才校验 —— 不预铺空目录,涌现才有):
+  · 出新调研 → 落 docs/research/(从 one-creator/adr/templates/research-doc.md 复制),首行必带去锚定 banner
+  · schema: $ADR_REL/research-doc.schema.json(已装好,docs/research/ 一出现即生效)
+  校验(同一道 CI 门):$ADR_REL/scripts/validate-adr.py(.github/workflows/adr-validate.yml,跨 ADR+设计双向 provenance + 调研档 banner)
 下一步:纳入项目 git;架构类任务 DoD=附 ADR + 同 PR 更新它 design_refs 的设计章节;merge 人工门检查两者都在。
 EOF

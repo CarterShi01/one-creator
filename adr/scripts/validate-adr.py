@@ -53,6 +53,13 @@ def find_design_schema():
                  os.path.join(os.path.dirname(__file__), "design-doc.schema.json"),
                  "design-doc.schema.json")
 
+def find_research_schema():
+    return _find(os.environ.get("OC_RESEARCH_SCHEMA"),
+                 os.path.join(os.path.dirname(__file__), "..", "schema", "research-doc.schema.json"),  # 源布局
+                 os.path.join(os.path.dirname(__file__), "..", "research-doc.schema.json"),             # 安装布局 <ADR>/
+                 os.path.join(os.path.dirname(__file__), "research-doc.schema.json"),
+                 "research-doc.schema.json")
+
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
     if not m:
@@ -197,6 +204,39 @@ def main():
             for a in _as_list(dfm.get("adrs")):
                 if _z(a) not in metas:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
+
+    # ── 调研档(de-anchored archive)= 第三个被校验的工件类型(ADR-0028,present 时才校验)──
+    # 治和 ADR-0023 同款锚定病:调研快照冒充现状。teeth = ① 带 frontmatter 则合 research schema
+    # ② 每篇正文首部必带去锚定 banner(⚠️ 历史调研档 / 📐 设计深挖)。调研档可不带 frontmatter(冻结历史)。
+    research_dir = os.environ.get("OC_RESEARCH_DIR") or os.path.join(
+        os.path.dirname(os.path.normpath(adr_dir)) or ".", "research")
+    if os.path.isdir(research_dir):
+        r_schema_path = find_research_schema()
+        r_validator = None
+        if r_schema_path:
+            import json as _json
+            r_schema = _json.load(open(r_schema_path))
+            try:
+                import jsonschema  # type: ignore
+                r_validator = jsonschema.Draft202012Validator(r_schema)
+            except ImportError:
+                pass  # 无 jsonschema:跳过 schema,仍跑 banner-lint
+        BANNERS = ("历史调研档", "设计深挖")   # 两种去锚定 banner(ADR-0027)
+        for p in sorted(glob.glob(os.path.join(research_dir, "**", "*.md"), recursive=True)):
+            if "template" in os.path.basename(p).lower():
+                continue
+            text = open(p, encoding="utf-8").read()
+            rfm, rerr = parse_frontmatter(text, yaml)
+            is_index = isinstance(rfm, dict) and rfm.get("doc") == "research-index"
+            if not rerr and isinstance(rfm, dict) and rfm:   # 有 frontmatter 才按 schema 校验
+                if r_validator:
+                    for e in sorted(r_validator.iter_errors(rfm), key=str):
+                        errors.append(f"{p}: research schema: {e.message}")
+                for a in _as_list(rfm.get("adrs")):
+                    if _z(a) not in metas:
+                        errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
+            if not is_index and not any(b in text[:800] for b in BANNERS):   # 索引豁免;其余必带 banner
+                errors.append(f"{p}: 调研档缺去锚定 banner(正文首部需 ⚠️ 历史调研档 或 📐 设计深挖,ADR-0027/0028)")
 
     if errors:
         print(f"\n✗ {len(errors)} 处 ADR 校验问题:")

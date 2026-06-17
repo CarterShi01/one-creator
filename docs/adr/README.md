@@ -31,3 +31,4 @@
 | [0025](0025-team-management-as-chat-driven-agent-ops-profile.md) | 团队管理 = 对话式 agent-ops profile(team-ops 全生命链路的唯一入口) | ✅ accepted | 2026-06-16 | founder, architect |  |
 | [0026](0026-design-docs-first-class-in-records-standard.md) | 设计文档纳入记录标准成第一类:install 同时 scaffold docs/design/ + schema/CI(决策 diff 与设计 integral 一对) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0027](0027-research-docs-as-fourth-tier-deanchored-archive.md) | 调研档 = 文档体系第四类:去锚定,归 docs/research/ | ✅ accepted | 2026-06-18 | founder, architect |  |
+| [0028](0028-research-docs-machine-enforced-de-anchoring.md) | 调研档去锚定上机器牙:research-doc schema + banner-presence lint(L1→L3,补全 ADR-0027) | ✅ accepted | 2026-06-18 | founder, architect |  |

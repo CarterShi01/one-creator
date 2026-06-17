@@ -1,7 +1,7 @@
 ---
 doc: design-index
 title: "OC 设计文档体系 — 当前状态单一真相源 + ADR↔章节 provenance 机制"
-adrs: ["0022", "0023", "0026", "0027"]
+adrs: ["0022", "0023", "0026", "0027", "0028"]
 last_reconciled: "2026-06-18"
 ---
 
@@ -24,6 +24,8 @@ last_reconciled: "2026-06-18"
 **ADR 是 diff,设计文档是积分(HEAD)。** ADR 喂设计文档、**不生成**它——一堆决策增量(含被 supersede 的)拼不出连贯的当前状态,所以设计文档**人工精选维护**,机制只保证"纪律 + 一致性",不是生成器。
 
 **第四层 = 调研档(ADR-0027)。** 一次性调研/设计快照既非现状也非决策,若散在 `docs/` 顶层会**锚定**思考。纪律:它们住 [`../research/`](../research/) + 顶部 banner + **不当 live 约束**;现状只在本目录。区别于"活参考"(仍在 shop 的菜单 / 仍成立的机制规范,留 `docs/` 顶层带「活参考」头,如 `team-references` / `hermes-orchestration-mechanics`)—— 活参考是工具,调研档是历史。
+
+> **机器守(ADR-0028)**:调研档的去锚定不再靠人记得——`validate-adr.py` + CI 强制每篇调研档正文首部带去锚定 banner(`⚠️ 历史调研档` / `📐 设计深挖`),漏贴即红;调研档是 `adr/` 记录标准的**第三个被校验的工件类型**(present 时才校验,不预铺空目录)。三类工件(design 现状 / ADR 决策 / research 调研)现在一致由同一道 validator + CI 守同一条铁律:**现状只在 `docs/design/`**。
 
 ## 章节(chapters)
 

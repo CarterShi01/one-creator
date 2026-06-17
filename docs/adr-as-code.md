@@ -69,4 +69,5 @@ runtime   hermes-home/profiles/<role>     <project>/docs/adr/*.md + 该 repo 的
 - **已建**:`adr/` 骨架(schema/templates/scripts/ci/reference/README)。
 - **已扩(ADR-0022/0023)**:设计文档 `docs/design/` 立为"当前状态单一真相源",ADR 降为按需查的档案(diff vs integral);`design_refs ↔ adrs` 双向 provenance 进 CI;ADR 轻量化(必填只剩 id/title/status/date + 一句话);过期 ADR 自动加历史 banner。
 - **已扩(ADR-0026)**:设计文档成为本标准**第一类半边**——`schema/design-doc.schema.json` + `templates/{design-index,design-chapter}.md`;`install-adr.sh` 一次 scaffold `docs/adr/` + `docs/design/` 两半;`validate-adr.py` + CI 校验设计文档 frontmatter。**本标准现在管"决策 diff + 设计 integral"一对**(目录沿用 `adr/` 不改名)。
+- **已扩(ADR-0027/0028)**:调研档(`docs/research/`,去锚定的探索快照)成为**第三个被校验的工件类型**——`schema/research-doc.schema.json` + `templates/research-doc.md`;`validate-adr.py` 加 banner-presence lint(每篇首部必带 `⚠️ 历史调研档` / `📐 设计深挖`)+ CI 触发面加 `docs/research/**`。调研是**涌现的**,install 只装 schema、**不预铺空目录**(present 时才校验)。**上层抽象 = "项目知识归位 + 去锚定纪律":对 design(现状)/ adr(决策)/ research(调研)各上一道,守同一条铁律——现状只在 `docs/design/`。**
 - **下一步**:① 升级 `write-adr-from-decision` skill 模板到本 schema · ② 在某真实项目(如 monge-ai)`install-adr.sh` 跑一遍验证 · ③ 把 ADR DoD 接进 HITL 蓝图的 merge 门。
