@@ -91,21 +91,22 @@ def collect():
 
 # ── 稳定编号 ──────────────────────────────────────────────────────────────────
 def assign_ids(cats):
-    old = {}
+    # 稳定编号:已有的按 `type:name` 复用旧 id(确定性,避免 regen 伪 diff),新增的填最小空号。
+    # 历史 bug:旧 map 按裸 name 建索引,但查找用 `prefix:name` → 永远 miss → 每次重排(flip-flop)。
+    # 修:旧 map 也按 `type:name` 建索引(json item 自带 type),键对齐才真复用。
+    key2id, used = {}, set()
     if os.path.isfile(MAP_JSON):
         try:
             for it in json.load(open(MAP_JSON))["items"]:
-                old[it["id"]] = it["name"]
+                key2id[f"{it['type']}:{it['name']}"] = it["id"]
+                used.add(it["id"])
         except Exception:
-            pass
-    name2id = {v: k for k, v in old.items()}
-    items, used = [], set(old)
-    for prefix, lst in cats.items():
+            key2id, used = {}, set()
+    items = []
+    for prefix, lst in cats.items():           # cats 顺序固定(RSMP);每 lst 已 sorted/roster 序
         for it in lst:
-            key = f"{prefix}:{it['name']}"
-            if key in name2id:
-                cid = name2id[key]
-            else:
+            cid = key2id.get(f"{prefix}:{it['name']}")
+            if not cid:
                 n = 1
                 while f"{prefix}{n:02d}" in used:
                     n += 1
@@ -113,7 +114,6 @@ def assign_ids(cats):
             used.add(cid)
             items.append({"id": cid, "type": prefix, **it})
     items.sort(key=lambda x: (x["type"], int(x["id"][1:])))
-    # name2id 存的是 name→id,但我们按 prefix:name 建的;重存一份纯 id→name
     return items
 
 
