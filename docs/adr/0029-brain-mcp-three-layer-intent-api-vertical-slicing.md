@@ -1,5 +1,5 @@
 ---
-id: "0026"
+id: "0029"
 title: "brain-mcp 严格三层 + 纵切意图 API:30 铺平工具 → 12 意图工具,两 persona 条件注册焊死失明"
 status: accepted
 date: 2026-06-18
@@ -22,7 +22,7 @@ related_to: ["0013", "0016"]
 kanban: ""
 ---
 
-# 0026. brain-mcp 严格三层 + 纵切意图 API
+# 0029. brain-mcp 严格三层 + 纵切意图 API
 
 > **Y-statement**:在 brain-mcp 对外暴露 30 个横向铺平工具(意图/原语/脑侧家务混面、~16 个裸工具被手直调、
 > 绕过 `/work`·`/team`·`/learn` 前门)的背景下,面对"调用链无纵深、ADR 0011 失明只靠纪律不靠机制"的问题,
