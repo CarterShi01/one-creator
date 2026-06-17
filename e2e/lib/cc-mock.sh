@@ -42,6 +42,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# ── 工具须知前导(钉死意图工具名,防 mock 去 ToolSearch 已重命名的旧名)──────────────
+# brain-mcp 工具是 deferred(经 ToolSearch 加载);mock(真 claude -p)有时凭旧习惯搜 my_work/kanban_*
+# 这些【已重命名】的名字 → 找不到 → 误判"未挂载"(CC07 实测)。前导明确新意图名 + 旧名已废。
+BRIEF="【brain-mcp 工具须知】你的看板/团队能力 = brain-mcp 意图工具(MCP 名 mcp__brain-mcp__<name>):
+work_next(领等你的卡)· work_context(读卡,fetch=取附件)· work_signal(回写 done/blocked/failed)·
+work_alive(轮询存活)· work_report(跨界发现)· recall_board(看板,view=mine/list/boards/digest)·
+recall_memory · recall_notebook · team_surface/team_commit/team_roster(座舱)。
+若工具未直接出现在列表(deferred),用 ToolSearch 搜**这些新意图名**加载;
+⚠️**旧名 my_work / kanban_get / kanban_complete / kanban_list / signal 等已全部重命名,搜不到是正常,改用上面的新名**。
+回写卡只能 work_signal(桥做原生 complete),别直接 complete。
+
+$BRIEF"
+
 # ── Cost gates ────────────────────────────────────────────────────────────────
 refuse() { echo "⛔ cc-mock REFUSED ($1) — no claude -p invoked, zero spend." >&2; exit 3; }
 [ "${OC_E2E_ALLOW_CC:-0}" = "1" ]            || refuse "OC_E2E_ALLOW_CC!=1 (live mode only)"
@@ -90,7 +103,8 @@ try:
             ok = (ev.get("subtype")=="success") and not ev.get("is_error", False)
 except FileNotFoundError:
     pass
-expect_ok = (expect=="") or (expect in tools)
+# expect 用裸意图名(work_next),但 MCP 工具记录为全名(mcp__brain-mcp__work_next)→ 按后缀匹配
+expect_ok = (expect=="") or any(t==expect or t.split("__")[-1]==expect for t in tools)
 summary={"ok": bool(ok and rc==0 and expect_ok), "rc": rc, "turns": turns,
          "tools_used": sorted(set(tools)), "expect_tool": expect, "expect_met": expect_ok,
          "result": (result_text or "")[:600], "transcript": path}

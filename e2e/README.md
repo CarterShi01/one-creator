@@ -65,7 +65,7 @@ dry 全程不调计量模型:走真线的 MCP 调用是 Zone-0(免费),team 层 
 ## 记录 browser 用例
 
 pure-chat 渲染、看板 UI、team 面板、DAG 这类 UI 用例,经 Windows 的 a-browser
-对**公网** URL(`https://enjoyapier.cloud`,真实登录)人工操作,然后回写结果:
+对 **tailnet 私域** webui(`$WEBUI_PUBLIC` = `…ts.net:9443`,真实登录;公网入口已下线)人工操作,然后回写结果:
 
 ```bash
 ./run.sh record KB03 pass "看板 UI 卡显示 done,DAG 边正确"

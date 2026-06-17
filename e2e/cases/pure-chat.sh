@@ -14,7 +14,7 @@ tc_PC02() {
   else case_fail "/api/team not auth-gated — anonymous access risk"; fi
 }
 
-CASE PC03 pure-chat browser "login at enjoyapier.cloud with HERMES_WEBUI_PASSWORD succeeds"
+CASE PC03 pure-chat browser "login at tailnet webui (\$WEBUI_PUBLIC, 9443) with HERMES_WEBUI_PASSWORD succeeds"
 CASE PC04 pure-chat browser "switch composer chip to pure-chat; send msg; streamed reply, NO tool/kanban activity"
 CASE PC05 pure-chat browser "pure-chat multi-turn keeps context (follow-up references prior turn)"
 CASE PC06 pure-chat browser "toggle back to brain mode; same kind of msg now engages the agent (tools visible) — proves toggle is real"

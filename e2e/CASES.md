@@ -21,7 +21,7 @@
 |---|---|---|---|
 | **PC01** | auto | webui 本地面活着（200/302）| 服务是否在线 |
 | **PC02** | auto | 匿名访问 `/api/team` 被 401/403 挡住 → 鉴权到位 | 公网暴露面是否安全 |
-| **PC03** | browser | 在 enjoyapier.cloud 用密码登录成功 | 登录态门槛、密码可用性 |
+| **PC03** | browser | 在 tailnet webui(:9443)用密码登录成功 | 登录态门槛、密码可用性 |
 | **PC04** | browser | composer 切到 pure-chat chip → 发消息 → 流式回复，且**无任何工具/看板动作** | 模式切换是否直觉、是否真"无脑" |
 | **PC05** | browser | pure-chat 多轮：追问能引用上一轮上下文 | 会话连续性 |
 | **PC06** | browser | 切回 brain 模式 → 同类消息这次**真的调起 agent**（能看到工具/看板）| 两种模式区分是否清晰 |
