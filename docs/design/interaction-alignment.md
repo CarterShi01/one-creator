@@ -1,8 +1,8 @@
 ---
 doc: design
 title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + /team /work /learn"
-adrs: ["0011", "0013", "0020", "0021", "0004"]
-last_reconciled: "2026-06-16"
+adrs: ["0011", "0013", "0020", "0021", "0004", "0009"]
+last_reconciled: "2026-06-18"
 ---
 
 # 交互对齐(手 ↔ Hermes)
@@ -10,7 +10,7 @@ last_reconciled: "2026-06-16"
 > 本章讲**外部手(现行 CC,以后 Codex)的交互层怎么和 Hermes 原生对齐** —— 让你在 plain CC 和 OC 之间
 > 自由切换,且 **CC / Hermes chat / Hermes CLI** 三处体验一致。
 > ⚠️ **含已落地与待落地两部分**:§1–§7 是设计,**§8 明确标哪些已在分支 `work/oc-cc-smoothness`(P1–P5)、
-> 哪些还只是定了没做**。先看 §8 再读细节。
+> 哪些还只是定了没做**;**§9 是目标态重构(严格三层 + 纵切,未落地)**。先看 §8/§9 再读细节。
 
 ## 1. 核心:OC 是"文件夹属性",不是"模式"
 
@@ -121,6 +121,70 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 > 另:e2e 阶段(已入 master)还挂着两条 **brain-mcp 健壮性建议**(非本章主线,但相关):
 > ① `P.resolve` 对"不带 board/project 又不报 roots"的客户端应 **fail-fast/超时**,绝不无限死等 `roots/list`;
 > ② `_io` 的 `3×busy_timeout` 重试设总等待上限。详见 `e2e/report/oc-cc-iteration-findings.md` #7。
+
+## 9. 严格三层 + 纵切分层(目标态,**未落地**)
+
+> §1–§8 是已落地的"对齐",但 brain-mcp 对外是 **30 个横向铺平的工具**(意图 / 原语 / 脑侧家务混在一个 flat 面),
+> 其中约 16 个是**裸工具**——手在对话里直调,绕过 `/team /work /learn` 前门。**调用链无纵深、分层只在脑里不在面上。**
+> 本节定目标态:**严格三层 + 按能力纵切**,把 30 → 12 个意图 op,9 个原语/家务移出手面。
+
+**总原则(决定所有归属):**
+> **动作/写类能力 → 必须经 L1 命令(策展 + 7 硬门);只读 recall → L2 可直调(无副作用,hook 也靠它注入)。**
+> 这条解掉"中间层只被最上层调用"对只读的尴尬:读无副作用、且 hook 本就在调它,故 recall 直调不破分层。
+
+```
+L1  外部前门（默认装进每只手 CC/Codex）——只有命令 + hook
+    纵切① EXECUTE       纵切② ORCHESTRATE   纵切③ LEARN        横切④ RECALL(只读)
+    /work               /team               /learn            (无命令)
+    hook session-start  ─                   hook reflux-      hook board-feedback
+         report-back                             deposit
+      │ 命令/hook 调          │                    │                 │ 读直调 / hook 注入
+      ▼                      ▼                    ▼                 ▼
+L2  接口抽象层 = brain-mcp，按能力切【4 模块】，只暴露意图 op（~12）
+    work_*  │ work_next · work_context · work_signal · work_alive · work_report
+    team_*  │ team_surface · team_commit · team_roster
+    learn_* │ learn_deposit
+    recall_*│ recall_memory · recall_notebook · recall_board
+      │  每个 op 内部【组合】原语，绝不把原语 1:1 转出去；只有 L2 能调 L3
+      ▼
+L3  Hermes 原生（脑，单写者）——手永不直接碰
+    kanban_decompose._SYSTEM_PROMPT · build_worker_context · kanban_db · 学习闭环
+    脑侧异步：bridge.tick(消费 signal→原生 complete/block) · sweep · digest
+
+L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash，零 brain-mcp
+```
+
+**30 → 12 的去向(硬结论):**
+
+| 现工具 | 去向 | 理由 |
+|---|---|---|
+| awaiting_hand | `work_next` | EXECUTE 入口 |
+| kanban_get (+attachment_get) | `work_context` | attachment 收进 context 内部 |
+| signal | `work_signal` | 手唯一回写口 |
+| kanban_check | `work_alive` | cancel 通道手侧 |
+| report | `work_report` | 跨界发现 |
+| routing_surface | `team_surface` | 路由契约 |
+| plan_commit | `team_commit` | 落卡显式门 |
+| roster_query · team_manifest · consult | `team_roster`(合 3 为 1,consult 内部兜底) | 现在 3 口做一件事 |
+| reflux_deposit | `learn_deposit` | |
+| memory_search/read/list | `recall_memory` | 合并查询口 |
+| notebook_search/read | `recall_notebook` | 同上 |
+| kanban_list/list_ready/boards/digest | `recall_board` | 看板只读统一 |
+| **kanban_complete · kanban_block** | **下沉 L3,删出手面** | happy-path bridge 原生做,手只 signal——现冗余 |
+| **kanban_claim · kanban_cancel · kanban_comment** | **下沉 L3 / 归 cockpit** | claim 由 bridge 代持;cancel/comment 是创始人座舱动作 |
+| **kanban_sweep · kanban_digest** | **下沉 L3** | 脑侧家务 / Hermes 每轮刷新,非外部手 |
+| **memory_write · memory_ingest_adr** | **下沉 / 归 cockpit** | 手写记忆走 `learn_deposit`;直写 MEMORY=学习闭环/创始人(对齐"reflux 别喂 USER.md") |
+
+**怎么把分层焊死(不靠自觉,用已有杠杆):**
+1. **两实例物理隔离**(已存在,见 `control-plane.md`):thin 手实例 `:8930` **只注册 L2 那 12 个意图 op**;创始人座舱
+   `:8932` 保留原语/家务/cancel/comment。物理上手就够不到 L3 原语 = 真分层,不是纪律。
+2. **brain-mcp 按纵切重组**:`work_api.py` / `team_api.py` / `learn_api.py` / `recall_api.py` + 内部 `native.py`(L3 适配);
+   `server.py` 退成"按实例注册哪一层"的瘦装配。
+3. **扩 CI 不变量**(`selftest_routing.py`→泛化成 `selftest_layering.py`):*手实例工具集 ⊆ 12 意图 op*、
+   *每个意图 op 必经 native 不自实现*,漂了即红(对齐 `consistency-invariants-as-ci-rules`)。
+
+**决定(2026-06-18,与创始人):** 破坏性范围 = **全量改名 + 移除 9 口**(命令 spec/hook/tool-policy 一并改引用);
+RECALL = **L2 可直调、不做命令**。先成文(本节),定稿后排实施;**应补一条专属 ADR**(三层 + 纵切 + 两实例焊点)。
 
 ## 关联
 - [`control-plane.md`](control-plane.md)(persona 两实例 / plan_commit 单写者 / 手失明)· [`execution-model.md`](execution-model.md)(bridge / source-agnostic 后端)·
