@@ -38,7 +38,7 @@
 - copier `update`(中心改模板→回灌 N 个项目)是**规模工具**:1–3 个项目时是过度设计(YAGNI);真到 10+ 项目复杂结构再引回。
 
 → **决定:撤 oc-pattern 独立仓**;花名册落项目 repo `AGENTS.md ## Team`(或先靠 `profile list` + roadmap 不写)。
-> ⚠️ 执行(移除 `.gitignore` 的 `/oc-pattern/`、归档远端仓、把已建内容迁走)是**后续动作**,本文先记决定。
+> ✅ 执行已于 2026-06-18 完成:移除 `.gitignore`/README 的 `/oc-pattern/` 引用 + 清理各文档对 oc-pattern 的引用(`pattern-management.md` 改为 profile-distribution、`notebook-migration.md` 去举例)。远端独立仓 `CarterShi01/oc-pattern`(若存在)请手动归档。
 
 ## 4. project ↔ profile 要不要建强制 map?——不要(辩证结论)
 | | 该不该 |
@@ -71,7 +71,7 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 - 新 skill `write-adr-from-decision` 装入 architect profile(随 hermes-home 备份)。
 
 **待办**:
-- 执行 oc-pattern 塌缩(§3);
+- ~~执行 oc-pattern 塌缩(§3)~~ ✅ 已完成(2026-06-18);
 - 给项目 repo 落 `AGENTS.md`(含 `## Team` + `## Roadmap`)样板;
 - 各 profile 收尾:挂 MCP(qa/architect ← playwright)、按矩阵裁 skill(可选)。
 

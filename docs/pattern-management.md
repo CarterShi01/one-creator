@@ -44,7 +44,7 @@
 **关键(✅):profile 的 `--description` 可由 "installed skills + model" 自动生成,orchestrator 按它路由。**
 → 你给某 profile 装什么 skill,**直接决定大脑把什么活派给它**。skill→profile 映射不是装饰,是路由依据。
 
-> **结论:能力管理是 profile-centric 的成熟机制,无需自研。** 见 §4、§7 的"声明层"定位。
+> **结论:能力管理是 profile-centric 的成熟机制,无需自研。** 见 §4 的"声明层"定位(用标准格式,不自研)。
 
 ---
 
@@ -63,7 +63,7 @@
 | 角色身份 / 人格 | profile 的 **SOUL.md** | always-on(该 profile) |
 | 外部系统连接 + 凭证 | profile 的 **MCP(tools)**,按角色发工具箱 | 调用时 |
 | 整个角色打包复用 / 换机 | **profile-distribution**(git tag) | install/update |
-| "采纳哪些 skill、钉哪版、给哪个角色" 的声明 | **oc-pattern**(声明清单,版本控制) | setup 时应用 |
+| "采纳哪些 skill、钉哪版、给哪个角色" 的声明 | **profile-distribution**(profile 的 `skills/` + `distribution.yaml`,git-tag 钉版) | install/update |
 
 ---
 
@@ -78,7 +78,7 @@
 
 > ⚠️ 注意两点:① marketplace 的 JSON schema **Anthropic 尚未正式发布**(官方 marketplace.json 里链的 schema URL 实际 404),是**事实标准**而非已批准标准;② **格式 = SKILL.md + YAML frontmatter,是 `agentskills.io` 开放标准,跨 Codex/Gemini/Cursor/Copilot 通用**——选它不锁死。
 
-**给 one-creator 的取舍:** oc-pattern 的声明**应采用标准 `marketplace.json` 格式**(而非早期草稿的自定义 TSV),符合项目"标准名优先于自造抽象"的原则。
+**给 one-creator 的取舍:** 能力声明**用 Hermes 原生 profile-distribution**(`distribution.yaml` + git sha 钉版),不自研 catalog/TSV —— 符合项目"标准名优先于自造抽象"的原则。
 
 ---
 
@@ -120,19 +120,7 @@ ECC(251 个 skill 的货架)
 
 ---
 
-## 7. oc-pattern 的定位(声明层,不重造)
-
-Hermes 已有成熟的能力管理(§2)+ 业界已有标准格式(§4)。所以 **oc-pattern 只是一薄层声明**:
-- **记录"我采纳哪些 skill、从哪个源、钉哪个 sha、给哪个角色 profile"**,版本控制在 one-creator 里,可复现、可换机重建。
-- **格式用标准 `marketplace.json`**(待 §6 实测确认 Hermes 消费通路后定稿),不用自定义 TSV。
-- **一个应用脚本** 照声明跑 `hermes skills install`(幂等)。
-- 真正的安装/同步/打包/钉版,交给 Hermes 三件套 + git sha,oc-pattern 不碰。
-
-> 对应关系:声明 ≈ vendor 钉上游 · 应用脚本 ≈ up.sh · 自研 pattern ≈ glue。与本仓 vendor-pin-glue 哲学同构。
-
----
-
-## 8. 社区集合货架(发现源,选择性采纳)
+## 7. 社区集合货架(发现源,选择性采纳)
 
 | 源 | 是什么 | 角色 |
 |---|---|---|

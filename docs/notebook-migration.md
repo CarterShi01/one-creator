@@ -9,7 +9,7 @@
 - **webui 可操作**:notebook 变成可切的 workspace,在 webui 里直接管笔记(以前埋在大脑 home 里切不过去)。
 - **热/冷分家**:`hermes-home/memories`(MEMORY/USER)= 大脑热记忆;notebook(独立项目)= 冷知识库
   (素材 `imported-notion/` + 蒸馏 `knowledge/`),由学习回路上浮喂热记忆。边界更清。
-- 早有同款范式:`vendor/` `hermes-home/` `oc-pattern/` 都是"one-creator 一级目录 + 自有 gitignored repo"。
+- 早有同款范式:`vendor/` `hermes-home/` 都是"one-creator 一级目录 + 自有 gitignored repo"。
 
 ## 改了什么
 

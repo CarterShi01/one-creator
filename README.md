@@ -236,7 +236,6 @@ one-creator/
     plugins/runlog-export/   # 对话 transcript → memories/runlogs
     scripts/backup.sh        # Hermes no_agent cron 调用:commit + push(版本控制)
     memories/  cron/         # 大脑记忆 + 定时任务(版本控制)
-  oc-pattern/                # ★可复用机制区★ 独立 git 仓:scaffold/(roster→notebook 目录,copier 可演进回灌);见 oc-pattern/README.md
   docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
   deploy/nginx/              # nginx 站点配置
   docs/                      # 操作手册:upgrading / remote-access / claude-code / subscription / pitfalls
