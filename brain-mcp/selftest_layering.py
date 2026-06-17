@@ -102,7 +102,9 @@ def _cmd_tools(fn):
 _work_refs = _cmd_tools("work.md")
 if _work_refs is not None and ("work_next" in _work_refs or "awaiting_hand" not in _work_refs):
     # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
-    for cmd, allowed in (("work.md", HAND), ("learn.md", HAND), ("team.md", COCK)):
+    # brain.md(只读手册,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
+    # 它讲解 team_*/原语时用裸名(无 mcp__ 前缀)故不被算作"调用引用",合规。
+    for cmd, allowed in (("work.md", HAND), ("learn.md", HAND), ("team.md", COCK), ("brain.md", HAND)):
         refs = _cmd_tools(cmd) or set()
         bad = refs - allowed
         check(f"{cmd} 引用 ⊆ 对应 persona 面", not bad, f"悬空/越面: {bad}")

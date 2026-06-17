@@ -1,6 +1,6 @@
 ---
 doc: design
-title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + /team /work /learn"
+title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain"
 adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0026"]
 last_reconciled: "2026-06-18"
 ---
@@ -49,17 +49,20 @@ last_reconciled: "2026-06-18"
   原生学习),硬给它配 skill 是倒退。所以**不是** roster 那种"两处物化"——roster 物化角色,命令只物化进手。
 - **三处一致真正焊在 §2 的不变量**(brain-mcp 薄复用原生 contract),**不是**焊在"命令物化到 Hermes";CI `selftest_routing` 守它。
 
-## 4. 三个手命令 = 够到 Hermes 原生的假肢(不对称)
+## 4. 四个手命令 = 人↔脑交互的正交基(够到原生的假肢,不对称)
 
-这三个命令是**外部手为够到 Hermes 原生能力而装的假肢**;Hermes 侧三样全是原生/自动,一个命令都不要。
+四轴正交基:`/work`=执行 · `/team`=规划 · `/learn`=回流 · `/brain`=理解。前三**对脑做事**(功能),
+`/brain` **理解脑**(非功能,只读手册)。都是外部手的假肢;Hermes 侧全是原生/自动,一个命令都不要。
 
-| 手命令 | CC(显式敲) | Hermes(chat/CLI,原生) | 共享底座 |
+| 手命令 | 轴 | CC(显式敲) | Hermes(chat/CLI,原生) |
 |---|---|---|---|
-| `/team` | 命令,让 CC Opus 模拟 orchestrator | **跟 orchestrator profile 对话本身就是 team** | roster + 原生 decompose prompt + plan_commit |
-| `/work` | 拉卡(CC 是 pull 型外部手) | **dispatcher 自动派 native worker**(push),不用敲 | awaiting_hand/signal vs native worker,同块 board |
-| `/learn` | 命令(把学习送回脑;机制=reflux) | **Hermes 原生学习闭环(直接写自己记忆)** | 手专有桥;Hermes 没有也不需要 |
+| `/work` | 执行 | 拉卡(CC 是 pull 型外部手),work_next/work_signal | **dispatcher 自动派 native worker**(push),不用敲 |
+| `/team` | 规划 | 让 CC Opus 套原生 prompt 拆,team_surface/team_commit(座舱) | **跟 orchestrator profile 对话本身就是 team** |
+| `/learn` | 回流 | 把学习送回脑(机制=reflux,learn_deposit) | **Hermes 原生学习闭环(直接写自己记忆)** |
+| `/brain` | 理解 | 只读手册:全局心智模型 + 怎么交互(薄视图,指向真相源) | **Hermes 是脑本身**,不需要"理解脑"的手册 |
 
-> **`/learn`(机制 reflux)是纯外部手专有**:Hermes 是脑、原生就在学习(background_review/memory),不会"回流给自己"。
+> **`/learn`/`/brain` 是纯外部手专有**:Hermes 是脑——原生就在学习(background_review/memory)、也不需要向自己解释自己。
+> **`/brain` 是第 4 也是最后一个命令**:补"理解"这条唯一缺的非功能轴;以后 meta 只读需求进它的 section,封顶命令数。
 
 ## 5. `/team` — 统一规划(咨询 ↔ 拆 ↔ 落卡,一条对话,递归)
 
