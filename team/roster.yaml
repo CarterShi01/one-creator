@@ -39,17 +39,7 @@ roles:
     toolsets: [hermes-cli, kanban, memory]
     disabled_toolsets: [terminal, file, code_execution, web, browser]
     skills: [kanban-orchestrator]
-    description: "路由型总指挥:拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
-  - name: chief-of-staff
-    tier: optional
-    division: leadership
-    autonomy: hitl-assistant
-    hand: none
-    spawn: orchestrator
-    toolsets: [hermes-cli, kanban, memory]
-    disabled_toolsets: [terminal, file, code_execution, web, browser]
-    skills: [productivity]
-    description: "幕僚长:汇总各角色状态、追踪所有权/容量/阻塞、给创始人简报"
+    description: "路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
   # ── engineering ──
   - name: architect
     tier: core
@@ -84,7 +74,7 @@ roles:
     mcp: [playwright]
     skills: [dogfood, software-development]
     plugins: [wshobson/qa-orchestra]
-    description: "测试:审 PR(build/健康/正确性)→人话总结,如实报失败;【交付物】测试 / 测试报告;【不做】改实现 / merge"
+    description: "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审"
   - name: security
     tier: core
     division: engineering
@@ -100,7 +90,7 @@ roles:
     toolsets: [hermes-cli, terminal, file]
     skills: [software-development, github]
     plugins: [official/code-review, official/pr-review-toolkit]
-    description: "独立代码评审:质量/可维护性/最佳实践,绝不评审自己写的;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
+    description: "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
   - name: devops
     tier: optional
     division: engineering
@@ -154,15 +144,6 @@ roles:
     skills: [research, productivity]
     plugins: [marketingskills]
     description: "增长:转化漏斗、裂变路径、留存、增长实验"
-  - name: market-researcher
-    tier: optional
-    division: gtm-marketing
-    autonomy: autonomous
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [research]
-    plugins: [marketingskills]
-    description: "市场调研:用户/痛点/竞品/需求信号"
   - name: marketing-lead
     tier: optional
     division: gtm-marketing
@@ -171,7 +152,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research, productivity]
     plugins: [marketingskills, knowledge-work/marketing]
-    description: "营销负责人:品牌定位、营销策略、各渠道统筹"
+    description: "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge"
   - name: seo
     tier: optional
     division: gtm-marketing
@@ -226,7 +207,7 @@ roles:
     disabled_toolsets: [code_execution]
     skills: [research]
     plugins: []   # 本地 deep-research 已装(共享给 pm/finance/sales)
-    description: "深度研究:多源检索+核验+引用综合(选型/技术/政策背景)"
+    description: "深度研究:多源检索+核验+引用综合(选型/技术/政策/市场/竞品/用户);【交付物】研究报告;【不做】执行"
   - name: oc-revolution
     tier: core
     division: meta

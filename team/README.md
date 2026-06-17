@@ -75,10 +75,10 @@ team/
 
 ## 花名册(创业团队)
 **全景 + 带标记的组织树见 `.gen/TEAM.md`(★生成,真相源;计数以它为准)。** 按 division:
-- **leadership**:cto(只路由总指挥)· chief-consultant(咨询)· chief-of-staff · ruthless-vc(项目级)
+- **leadership**:cto(只路由总指挥)· chief-consultant(咨询)· ruthless-vc(项目级)
 - **engineering**:architect · dev · frontend · qa · security · code-reviewer · devops
 - **product/design/data**:pm · designer · data
-- **gtm-marketing**:market-researcher · content-writer · seo · social-media · growth · marketing-lead
+- **gtm-marketing**:content-writer · seo · social-media · growth · marketing-lead
 - **gtm-sales / ops / strategy**:sales · finance · support · researcher
 - **meta(治理 OC 自身)**:oc-revolution(自我进化提案)· agent-ops(团队管理入口)
 - **knowledge(项目级 @notebook-manager)**:notebook-gardener · notebook-synthesizer · notebook-editor

@@ -29,7 +29,7 @@ Tool hand 用 MCP 就够;**Agent hand 需要本标准**——它是"会自己思
 ## 3. Role × Engine 绑定(谁用哪个引擎)
 - 角色在 `roster.yaml` 的 `hand` 字段 = **默认引擎**(必须是 `bridge/engines.yaml` 的 key,如 `claude-code`);多引擎角色加 `engines: [claude-code, codex]`。
 - 该引擎为该角色的**能力配置**来自引擎的 `config.source`(CC→`team/bridge/plugins.yaml`;Codex→`team/bridge/codex-skills.yaml`),由 `install-team.sh` 写进 `profiles/<role>/<engine>/`。
-- **cto / chief-of-staff = 脑侧,无 agent hand**(只用 Hermes `kanban`+`memory` toolset)。
+- **cto = 脑侧,无 agent hand**(只用 Hermes `kanban`+`memory` toolset)。
 
 ## 4. Delegation Contract(L3 → L4 的统一调用标准)
 不论哪个引擎、本地还是跨机,Hermes 角色把任务交给 agent hand **都走同一份契约**:

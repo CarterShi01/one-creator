@@ -12,7 +12,6 @@
 | 信号 | 角色 | division |
 |---|---|---|
 | 拆解/路由/升级/日报 | **cto**(只路由) | leadership |
-| 全局状态/所有权/容量/简报 | chief-of-staff | leadership |
 | 选型 / 接口契约 / 架构 / 技术路线 | **architect**(先 writing-plans) | engineering |
 | 后端实现 / provider 适配 / 规范化 / 编排网关 | **dev** | engineering |
 | 前端 / Web / 移动端 | frontend | engineering |
@@ -23,7 +22,7 @@
 | 数据管线 / 数据质量 / (后续)微调 | data | data |
 | 需求澄清 / 优先级 / 写票 | **pm** | product |
 | UX/UI / 交互 / 视觉 | designer | design |
-| 市场/用户/竞品调研 | market-researcher | gtm-marketing |
+| 市场/用户/竞品/政策调研 | researcher | strategy |
 | 深度研究(选型/技术/政策背景) | researcher | strategy |
 | 双语内容/种草/科普草稿 | content-writer | gtm-marketing |
 | SEO / ASO / 关键词 | seo | gtm-marketing |
@@ -42,7 +41,7 @@ dev ─▶ security ─▶ [code-reviewer] ─▶ qa ─▶ cto(创始人审批)
 
 ## GTM/内容交接链
 ```
-market-researcher/researcher(依据) ─▶ marketing-lead(策略) ─▶ content-writer(草稿) ─▶ social-media/seo(渠道)
+researcher(依据) ─▶ marketing-lead(策略) ─▶ content-writer(草稿) ─▶ social-media/seo(渠道)
                                                                               └─▶ 创始人审 ─▶ 发布(人工门)
 ```
 

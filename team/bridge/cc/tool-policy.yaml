@@ -17,7 +17,6 @@ roles:                 # role → class(未列的吃 default)
   architect: read_only
   pm: read_only
   researcher: read_only
-  market-researcher: read_only
   code-reviewer: read_only
   designer: read_only
   growth: read_only
@@ -35,6 +34,6 @@ roles:                 # role → class(未列的吃 default)
   devops: write
   data: write
   notebook-editor: write   # 交互编辑笔记(scope 限 /notebook,靠 SOUL+description 约束)
-  # cto / chief-of-staff:hand=none(脑侧无手)→ projector 不生成 subagent
+  # cto / chief-consultant:hand=none(脑侧无手)→ projector 不生成 subagent
 
 default: read_only      # 未列角色=最小(只读),存疑收紧

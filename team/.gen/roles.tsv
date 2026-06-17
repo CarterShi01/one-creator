@@ -1,6 +1,5 @@
 chief-consultant|core|none
 cto|core|none
-chief-of-staff|optional|none
 architect|core|claude-code
 dev|core|claude-code
 frontend|core|claude-code
@@ -13,7 +12,6 @@ designer|optional|claude-code
 data|optional|claude-code
 content-writer|optional|claude-code
 growth|optional|claude-code
-market-researcher|optional|claude-code
 marketing-lead|optional|claude-code
 seo|optional|claude-code
 social-media|optional|claude-code

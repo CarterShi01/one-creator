@@ -6,7 +6,7 @@ hermes-patches/0001),而不是 LLM worker。roster.hand 改了就重跑:
     python team/scripts/gen-handoff-roles.py
 
 判定:hand != none = 有 agentic 外部手(CC/Codex);③ headless 焊死后,这些只能人驱动 = bridge。
-hand == none(cto/chief-of-staff 编排者)不执行,不在列。
+hand == none(cto 等编排者)不执行,不在列。
 """
 import os
 import sys
