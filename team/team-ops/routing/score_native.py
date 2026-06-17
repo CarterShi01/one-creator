@@ -52,12 +52,20 @@ def load_profiles():
 
 
 def _llm(system, user, max_tokens):
+    import time
     body = json.dumps({"model": MODEL, "temperature": 0, "max_tokens": max_tokens,
                        "messages": [{"role": "system", "content": system},
                                     {"role": "user", "content": user}]}).encode()
-    req = urllib.request.Request(BASE + "/chat/completions", data=body,
-                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {KEY}"})
-    return json.load(urllib.request.urlopen(req, timeout=120))["choices"][0]["message"]["content"]
+    last = None
+    for attempt in range(5):  # 容忍上游瞬时 502/503/429/timeout(突发不让整轮崩)
+        try:
+            req = urllib.request.Request(BASE + "/chat/completions", data=body,
+                                         headers={"Content-Type": "application/json", "Authorization": f"Bearer {KEY}"})
+            return json.load(urllib.request.urlopen(req, timeout=120))["choices"][0]["message"]["content"]
+        except Exception as e:
+            last = e
+            time.sleep(1.5 * (attempt + 1))
+    raise last
 
 
 # ── classify (default, gate): "which ONE role owns this?" — confusion-rich description-match probe ──
@@ -138,14 +146,14 @@ def _predict(rows, profiles, mode):
             mode = "classify"
         else:
             preds = [None] * len(rows)
-            with cf.ThreadPoolExecutor(max_workers=10) as ex:
+            with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("OC_ROUTE_WORKERS", "4"))) as ex:
                 futs = {ex.submit(route_decompose, t, profiles, fns): i for i, (t, _) in enumerate(rows)}
                 for f in cf.as_completed(futs):
                     preds[futs[f]] = f.result()
             return preds, (lambda g, p: g in p), "decompose:原生 prompt · UNION 召回", mode
     sysp = _classify_sys(profiles)
     preds = [None] * len(rows)
-    with cf.ThreadPoolExecutor(max_workers=10) as ex:
+    with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("OC_ROUTE_WORKERS", "4"))) as ex:
         futs = {ex.submit(route_classify, t, profiles, sysp): i for i, (t, _) in enumerate(rows)}
         for f in cf.as_completed(futs):
             preds[futs[f]] = {f.result()}
