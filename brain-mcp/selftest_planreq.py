@@ -37,8 +37,9 @@ def section_a_offline():
           any(n in names for n in ("dev", "devops", "architect")), str(names))
     check("consult 不再返回 gate_risk(已移除)", "gate_risk" not in r)
     r2 = TEAM.consult("市场调研和竞品分析")
-    check("consult 调研意图→market-researcher 居前",
-          r2.get("recommended_roles") and r2["recommended_roles"][0]["name"] == "market-researcher",
+    # market-researcher 已并入 researcher(2026-06-18 角色重构 29→27)。
+    check("consult 调研意图→researcher 居前",
+          r2.get("recommended_roles") and r2["recommended_roles"][0]["name"] == "researcher",
           str([x["name"] for x in r2.get("recommended_roles", [])][:3]))
     check("consult 空问题→error", "error" in TEAM.consult(""))
     rg = TEAM.consult("zzzqqq xxyy wwjj kkpp")  # 纯 ascii 乱码:roster 里无任何重叠

@@ -18,8 +18,14 @@ def check(name, cond, detail=""):
 
 def main():
     # --- roster ---
+    # 期望计数从 roster.yaml 实地派生(防硬编码漂移:角色增删时测试自动跟随,不再每次手改数字;
+    # 仍能抓 roster_query / team_manifest / role_names 三处彼此或与文件的不一致 = 真·一致性不变量)。
+    import yaml
+    _team_dir = os.environ.get("OC_TEAM_DIR", os.path.join(HERE, "..", "team"))
+    with open(os.path.join(_team_dir, "roster.yaml"), encoding="utf-8") as _rf:
+        N = len(yaml.safe_load(_rf).get("roles", []))
     allr = TEAM.roster_query()
-    check("roster_query() = 30 角色", allr.get("count") == 30, str(allr.get("count")))
+    check(f"roster_query() 计数 == roster.yaml 角色数({N})", allr.get("count") == N, str(allr.get("count")))
     cto = TEAM.roster_query(role="cto")
     check("roster_query(role=cto) 返完整记录",
           cto.get("division") == "leadership" and cto.get("spawn") == "orchestrator",
@@ -28,8 +34,8 @@ def main():
     check("roster_query(division=engineering) 有角色", eng.get("count", 0) > 0,
           str(eng.get("count")))
     names = TEAM.roster_role_names()
-    check("roster_role_names 含 cto/dev/qa,共 30",
-          len(names) == 30 and {"cto", "dev", "qa"} <= set(names), str(len(names)))
+    check(f"roster_role_names 含 cto/dev/qa,共 {N}",
+          len(names) == N and {"cto", "dev", "qa"} <= set(names), str(len(names)))
 
     # --- 不变式:roster.yaml 的 defaults(hand: claude-code)必须被解析进每个角色 ---
     # (回归 BUG-1:执行角色靠继承默认,roster_query 曾返回 hand=null)
@@ -48,7 +54,7 @@ def main():
     check("tools.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
           str(list(thn.keys())[:4]))
     mani = TEAM.team_manifest()
-    check("team_manifest roles=30", mani["super_team"]["roles"] == 30,
+    check(f"team_manifest roles=={N}(== roster.yaml)", mani["super_team"]["roles"] == N,
           str(mani["super_team"]["roles"]))
     check("team_manifest 默认执行器=claude-code",
           mani["super_team"]["default_executor"] == "claude-code")
@@ -72,8 +78,9 @@ def main():
 
     # consult(ADR 0020 决策信息只读面):推荐角色 + 缺口(2026-06-15:gate_risk 已移除)
     c = TEAM.consult("市场调研和竞品分析")
-    check("consult 调研意图→market-researcher 居前",
-          c.get("recommended_roles") and c["recommended_roles"][0]["name"] == "market-researcher",
+    # market-researcher 已并入 researcher(2026-06-18 角色重构 29→27);调研意图现路由到 researcher。
+    check("consult 调研意图→researcher 居前",
+          c.get("recommended_roles") and c["recommended_roles"][0]["name"] == "researcher",
           str([x["name"] for x in c.get("recommended_roles", [])][:3]))
     check("consult 不再返回 gate_risk(已移除)", "gate_risk" not in c)
     check("consult ascii 乱码→无匹配 + gap 提示(能力缺口)",
