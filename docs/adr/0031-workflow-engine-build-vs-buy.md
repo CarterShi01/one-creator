@@ -38,6 +38,7 @@ n8n 实证([n8n OEM/embed docs](https://docs.n8n.io/embed/white-labelling/) · [
 - **保留** workflow.py 作 profile 编排器(现状见 `docs/design/workflow.md`)。
 - **n8n 降级为边缘可选**:仅当有外部 SaaS 事件摄取需求时,headless 跑、UI 不 surface、`HTTP Request` 调 brain-mcp 建卡(=又一个卡源,`card-sources.md`),然后退场;无此需求则不上。
 - **Temporal tripwire(本 ADR 主动留的复查条件)**:出现长跑/有状态/跨小时-天 durable 重试 + 补偿(saga)+ 定时器 + exactly-once 需求(kanban+parents 撑不住)时,再评估 durable execution 引擎。**现在不需要,别提前上。**
+- **结论对薄 DAG 库同理(澄清,非平台专属)**:即便是 headless、可嵌入的纯 DAG 库(daglib / Hamilton / Conveyor 等,非 Airflow/Prefect 那种带 server+UI 的平台),也不集成——因为"纯 DAG 控制面"这个功能 kanban(`task_links`/`parents`)已提供,且更整合(webui 可视 + dispatcher spawn + 持久态 + 人闸);外部库只给单进程拓扑排序,还需把这些全桥回 kanban = 更多活、更少整合、多一底座。判据见 `docs/design/workflow.md`「为什么不集成纯 DAG 插件」。
 - 代价:放弃外部引擎的可视化编辑器与 400+ 连接器生态(只在边缘按需取用)。
 - 改了设计章节(=`design_refs`):新建 `docs/design/workflow.md`。
 
