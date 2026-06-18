@@ -15,9 +15,10 @@ from mcp.server.fastmcp import Context
 def register(mcp, *, io, persona=None):
     @mcp.tool()
     def team_surface(project: str | None = None) -> dict:
-        """路由契约只读面(Zone-0,**不跑 LLM**):返回**原生 `kanban_decompose` 的 system_prompt + 本项目
-        roster**,供 CC `/team` 用自己的 Opus 套它做 dry-run 路由 —— 和 Hermes 落卡**同源**(改 roster 描述 /
-        原生 prompt → 三处同变)。`project` 给则按项目作用域过滤;不给=全 roster。**裸客户端可直接调,不需 roots。**
+        """路由契约只读面(Zone-0,**不跑 LLM**):返回**本项目 roster(角色名+描述)**,供 CC `/team` 用自己的
+        Opus 读描述对任务做 dry-run 路由 —— 和 Hermes 落卡**同源**(同一份角色描述;改描述 → 路由随之变)。
+        ADR 0033 步①:不再返回原生 `kanban_decompose` 私有 prompt(去脆耦合);路由面 = 描述本身(ADR 0016)。
+        `project` 给则按项目作用域过滤;不给=全 roster。**裸客户端可直接调,不需 roots。**
         这是路由的正主;team_roster 的关键词匹配仅离线兜底。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("team_surface")

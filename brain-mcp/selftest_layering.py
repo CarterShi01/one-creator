@@ -2,7 +2,7 @@
 """selftest_layering — 三层纵切不变量门(docs/design/interaction-alignment.md §9)。
 
 漂了 = CI 红 = "声明分层 ↔ 现实漂移即编译失败"(对齐记忆 consistency-invariants-as-ci-rules)。
-模型同 selftest_routing:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
+两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
   1. 手面 ⊆ 12 意图;手面恰好 = 9 执行意图。

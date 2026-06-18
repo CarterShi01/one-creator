@@ -36,7 +36,7 @@ last_reconciled: "2026-06-18"
 **一致性焊点 = 不变量:`brain-mcp 永远薄复用原生、绝不重实现`。** 这样多少只手经它够到的都 == Hermes 原生的。
 - 已有正例:`plan_tools` reuse `hermes_cli.kanban_decompose`(NOT reimplemented)。
 - 反例(待修,见 §6):`team_tools.consult` 现在是个自造的关键词 router → **违反不变量**。
-- 该做成 **CI 不变量**:consult 引的 prompt 必须 == 原生 `_SYSTEM_PROMPT`,漂了编译失败(对齐 `consistency-invariants-as-ci-rules`)。
+- ~~该做成 CI 不变量:consult 引的 prompt 必须 == 原生 `_SYSTEM_PROMPT`~~ → **ADR 0033 步① 撤销**:复刻原生私有 prompt 本身是脆耦合,已删;路由面=描述(ADR 0016),CI 不变量改守残留 kanban_db 面(`selftest_hermes_contract`)。
 
 ## 3. "三处" = 其实只有两个运行时
 
@@ -80,14 +80,16 @@ last_reconciled: "2026-06-18"
 
 ## 6. consult 的"一致"= 面 + prompt 同源,LLM 故意不同
 
-"一致"**不是路由结果完全相同**,而是:**路由面(roster 的 description)+ 系统 prompt 和 Hermes 看到的同源;LLM 故意不同。**
+"一致"**不是路由结果完全相同**,而是:**路由面(roster 的 description)和 Hermes 看到的同源;LLM 故意不同。**
 
-- **路由契约(同源)**= 物化出的 profile description(`gen-profiles` 给原生 `_build_roster` 的那份)+ **`import` 原生
-  `kanban_decompose._SYSTEM_PROMPT/_USER_TEMPLATE`**(不抄)。三家(Hermes/CC consult/eval)共用。
-- **LLM(故意不同,省钱)**:Hermes/eval 用 ① 便宜模型(cli-proxy/brain-model,给异步);**CC consult 用 CC 自己的
-  Opus(flat 订阅 0 边际 + 更聪明,给交互)**。→ **除 LLM 外尽可能同源**。
-- 现成原语:`team-ops/routing/score_native.py:route_decompose` 已 `import` 原生 prompt 跑 dry-run,只是埋在 eval 里
-  没接到生产 consult。**consult 改坐它上面,关键词版降级为离线兜底。**
+- **路由契约(同源)= 物化出的 profile description**(`gen-profiles` 给原生 `_build_roster` 的那份)。三家
+  (Hermes 拆卡 / CC `/team` / eval)路由**同一份角色描述**。**ADR 0033 步①(2026-06-19):去掉了「`import` 原生
+  `kanban_decompose._SYSTEM_PROMPT/_USER_TEMPLATE`」那层** —— 那是对 Hermes 私有符号的最脆耦合(下划线、无契约、
+  升级即断)。路由面**本就是描述**(ADR 0016 owns 退役),CC 读描述用 Opus 自路由即可,不需复刻原生 prompt 包装。
+- **LLM(故意不同,省钱)**:Hermes/eval 用 ① 便宜模型(cli-proxy/brain-model,给异步);**CC `/team` 用 CC 自己的
+  Opus(flat 订阅 0 边际 + 更聪明,给交互)**。→ **除 LLM 外同源 = 同一份描述**。
+- eval 保真路径:`score_native.py` 的 `OC_SCORE_MODE=native` 走**公开 CLI** `hermes kanban decompose --json`
+  (非私有 prompt import);日常 gate 走 `classify`(自建 prompt、不碰 hermes 内部)。
 
 ## 7. `/learn`(机制 reflux)— 自动触发 + 判断把关(别纯手动,也别原样 dump)
 
@@ -114,9 +116,9 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 |---|---|---|
 | **#1** | 门改 **gate-B(board 有活卡)** + 空队列闭嘴(修正 P1 钉错 marker) | `hooks/lib/oc-gate.py` + 4 hook + projector |
 | **#2** | **`/team` 统一命令**(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent)+ **对齐 Hermes `cto.md`**(非 trivial 计划先草案后确认才落) | `commands/team.md` · `team/roles/cto.md` |
-| **#3** | **consult 改走原生 decompose dry-run** = `routing_surface` 暴露原生 `_SYSTEM_PROMPT`+roster;关键词 consult 降级兜底 | `brain-mcp/routing.py` · `server.py` |
+| **#3** | ~~consult 暴露原生 `_SYSTEM_PROMPT`+roster~~ → **ADR 0033 步① 改:`routing_surface` 只返 roster 描述,CC 读描述自路由(去私有 prompt 脆耦合;路由面=描述本身,ADR 0016)** | `brain-mcp/routing.py` |
 | **#4** | **`/track` 退役**并入 `/team`(projector 删 stale,不碰用户命令) | `project.sh` |
-| **#5** | **一致性 CI 不变量**:routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`,漂了 CI 红 | `selftest_routing.py`(进 CI) |
+| **#5** | ~~routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`~~ → **ADR 0033 退役 `selftest_routing`(它在给一个已删的耦合兜底);改由 `selftest_hermes_contract` 守残留 kanban_db 面** | (retired) |
 | **#6** | **command projector** = per-hand 物化(`surfaces:` 声明 cc/codex);**绝不进 Hermes**(动词原生,不对称) | `commands/README.md` · `project.sh` |
 | **#7** | **reflux 自动触发 + 判断把关**:开场提醒 → UserPromptSubmit 周期 nudge(限流、判断只上浮高价值) | `hooks/reflux-deposit.sh` |
 | **#8** | **项目作用域 `/team` roster**:`project_roster` 按 `project:` 标签过滤(本项目+全局) | `team_tools.project_roster` |

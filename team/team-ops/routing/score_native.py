@@ -13,14 +13,12 @@ So we offer two routing questions + the heavy real path:
     (pick the single best role). Fast (~12 tok/probe), gives the per-role recall + CONFUSION matrix
     (off-diagonal = owns-overlap = team-design debt). This is an eval instrument, not a production
     router. ~80% on probe-200. Used by gate.py.
-  · decompose (OC_SCORE_MODE=decompose, ★fidelity): runs the REAL native decompose prompt — ADR0016
-    #3 imports the actual ``_SYSTEM_PROMPT`` / ``_USER_TEMPLATE`` / ``_format_roster`` /
-    ``_normalize_assignee_choice`` from hermes_cli.kanban_decompose, feeds OUR descriptions, and
-    scores by UNION (did the labeled owner appear ANYWHERE in the decomposition?). Measures "does
-    production routing put the right specialist on the work" — ~92%. Slow (full JSON/probe). Falls
-    back to classify+warning if hermes isn't importable.
+  · decompose — ⚠️ RETIRED (ADR 0033 step ①). It imported 4 PRIVATE symbols (``_SYSTEM_PROMPT`` …)
+    from hermes_cli.kanban_decompose to replicate native routing in OC — the most fragile coupling
+    in the system. Removed; OC no longer replicates native routing. ``OC_SCORE_MODE=decompose`` now
+    warns + falls back to classify. For fidelity use the PUBLIC-CLI ``native`` mode below.
   · native (OC_SCORE_MODE=native): drive real ``hermes kanban decompose --json`` via OC_DECOMPOSE_CMD
-    (needs a card id; fans out). Heaviest fidelity; fails loudly.
+    (needs a card id; fans out). PUBLIC-CLI fidelity path; fails loudly.
 
 Usage:  python3 score_native.py <probe.csv>                  # classify (gate metric + confusion)
         python3 score_native.py <probe.csv> --repeat 5       # 5 轮均值±std + 混淆对稳定度(过噪声)
@@ -82,40 +80,12 @@ def route_classify(task, profiles, sys_prompt):
     return pred if pred in profiles else DEFAULT
 
 
-# ── decompose (fidelity): the REAL native decompose prompt (imported), scored by UNION recall ──
-def _native_prompt():
-    """Import the REAL native decompose prompt (ADR0016 #3). None if hermes isn't on the path."""
-    try:
-        if VENDOR not in sys.path:
-            sys.path.insert(0, VENDOR)
-        from hermes_cli.kanban_decompose import (  # noqa: E501
-            _SYSTEM_PROMPT, _USER_TEMPLATE, _format_roster, _normalize_assignee_choice)
-        return {"sys": _SYSTEM_PROMPT, "tmpl": _USER_TEMPLATE,
-                "fmt": _format_roster, "norm": _normalize_assignee_choice}
-    except Exception:  # noqa: BLE001 — bare host without hermes → caller falls back to classify
-        return None
-
-
+# ── decompose 模式已退役(ADR 0033 步①)──────────────────────────────────────────
+# 旧 `decompose` 保真模式 import 原生 `hermes_cli.kanban_decompose` 的 4 个【私有】符号
+# (`_SYSTEM_PROMPT` 等)在 OC 侧复刻原生路由 prompt —— 系统最脆的一处耦合(下划线私有、无契约)。
+# 已删除。保真评测改走【公开 CLI】模式 `OC_SCORE_MODE=native`(真 `hermes kanban decompose --json`);
+# 日常 gate 走 `classify`(自建 prompt、不碰 hermes 内部)。零私有 import。
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
-
-
-def route_decompose(task, profiles, fns):
-    """Feed OUR descriptions through the REAL native decompose prompt; return the full set of
-    assignees it routes the work to. Native fans 'build X' into research→design→build, so the ROOT
-    is often a planner — we score by UNION (was the labeled owner included anywhere?)."""
-    roster = [{"name": n, "description": d or f"(no description; profile named {n!r})",
-               "has_description": bool(d)} for n, d in profiles.items()]
-    user = fns["tmpl"].format(task_id="probe", title=task, body="(no body)",
-                              roster=fns["fmt"](roster), default_assignee=DEFAULT)
-    try:
-        obj = json.loads(_FENCE.sub("", _llm(fns["sys"], user, 2000)).strip())
-    except Exception:  # noqa: BLE001 — unparseable → default, like native
-        return {DEFAULT}
-    norm = fns["norm"]; valid = set(profiles)
-    if obj.get("fanout"):
-        tasks = obj.get("tasks") or []
-        return {norm(t.get("assignee"), default_assignee=DEFAULT, valid_names=valid) for t in tasks} or {DEFAULT}
-    return {norm(obj.get("assignee"), default_assignee=DEFAULT, valid_names=valid)}
 
 
 def route_real_decompose(task):
@@ -140,17 +110,11 @@ def _predict(rows, profiles, mode):
         return ([({route_real_decompose(t)}) for t, _ in rows],
                 (lambda g, p: g in p), "native(真 hermes kanban decompose)", mode)
     if mode == "decompose":
-        fns = _native_prompt()
-        if not fns:
-            print("⚠ 没 import 到原生 hermes_cli.kanban_decompose(hermes 不在 path)→ 回退 classify。", file=sys.stderr)
-            mode = "classify"
-        else:
-            preds = [None] * len(rows)
-            with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("OC_ROUTE_WORKERS", "4"))) as ex:
-                futs = {ex.submit(route_decompose, t, profiles, fns): i for i, (t, _) in enumerate(rows)}
-                for f in cf.as_completed(futs):
-                    preds[futs[f]] = f.result()
-            return preds, (lambda g, p: g in p), "decompose:原生 prompt · UNION 召回", mode
+        # ADR 0033 步①:decompose 保真模式(复刻原生私有 prompt)已退役 → 回退 classify;
+        # 要保真评测用公开 CLI 模式 OC_SCORE_MODE=native(真 hermes kanban decompose --json)。
+        print("⚠ OC_SCORE_MODE=decompose 已退役(ADR 0033 去私有耦合)→ 回退 classify;"
+              "保真请用 OC_SCORE_MODE=native(公开 CLI)。", file=sys.stderr)
+        mode = "classify"
     sysp = _classify_sys(profiles)
     preds = [None] * len(rows)
     with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("OC_ROUTE_WORKERS", "4"))) as ex:
