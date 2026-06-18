@@ -109,9 +109,16 @@ for _dep in ("track.md", "reflux.md"):
     if os.path.isfile(_dp):
         os.remove(_dp)
 
-# hooks(声明驱动:读 bridge/cc/hooks.yaml → 复制 oc-<name>.sh + 幂等合并 settings.json)。
-# ★加 hook = hooks/ 放脚本 + hooks.yaml 加一条;不改本脚本(ADR 0007 ③物化,范式可扩展)。
-hreg = yaml.safe_load(open(os.path.join(HARNESS, "hooks.yaml"), encoding="utf-8")) or {}
+# hooks(声明驱动:读平台中立 bridge/ambient.yaml → intent 映射成 CC 事件 → 复制 oc-<name>.sh + 幂等合并)。
+# ★加 ambient 注入 = hooks/ 放脚本 + ambient.yaml 加一条;不改本 adapter(ADR 0007 ③物化,范式可扩展)。
+# intent→CC 事件映射(Phase 3):平台中立意图点落到 CC 自家 hook 事件;别的平台 adapter 各自映射/降级。
+INTENT_TO_CC_EVENT = {
+    "session-start": "SessionStart",
+    "periodic-nudge": "UserPromptSubmit",
+    "post-turn": "PostToolUse",
+    "pre-tool": "PreToolUse",
+}
+hreg = yaml.safe_load(open(os.path.join(team, "bridge", "ambient.yaml"), encoding="utf-8")) or {}
 spath = os.path.join(HOME, "settings.json")
 settings = {}
 if os.path.exists(spath):
@@ -130,8 +137,9 @@ for h in (hreg.get("hooks") or []):
     if not h.get("enabled", True):
         continue
     if h.get("scope", "global") != "global":
-        continue            # role/project scope:范式预留,projector 暂只物化 global(见 hooks.yaml)
-    nm, event, fil = h.get("name"), h.get("event"), h.get("file")
+        continue            # role/project scope:范式预留,adapter 暂只物化 global(见 ambient.yaml)
+    nm, fil = h.get("name"), h.get("file")
+    event = INTENT_TO_CC_EVENT.get(h.get("intent"))   # 平台中立 intent → CC 事件
     if not (nm and event and fil):
         continue
     dst = os.path.join(HOME, "hooks", f"oc-{nm}.sh")

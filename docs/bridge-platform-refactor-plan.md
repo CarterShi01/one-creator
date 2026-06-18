@@ -4,6 +4,10 @@
 > 设计依据 = [`design/platform-projection.md`](design/platform-projection.md)(机制·§4 三刀 + §4.5 N 平台)
 > + [`design/l2-platforms.md`](design/l2-platforms.md)(平台模型:两轴 profile×project · 内容 1.5 公民 · 自动化悬崖 · MCP 总闸)。
 > 落地后回头把 `platform-projection.md` 的"现状"段更新 + 本文档归档。
+>
+> **进度(2026-06-19):Phase 0 ✅(engines.yaml 吸收 PLATFORM_TARGETS)· Phase 1 ✅(命令 spec 提层 bridge/commands)·
+> Phase 2 ✅(project.sh→bridge/ 派发器 + bridge/cc/apply.sh adapter)· Phase 3 ✅(hooks.yaml→bridge/ambient.yaml 意图点)。
+> 全程行为保持(selftest_projector 29/29 + 物化逐字节一致)。余下:Phase 4(conformance 自测)· Phase 5(Codex adapter 骨架)+ §4.5 描述符脊柱化。**
 
 ## 目标 & 守的不变量
 

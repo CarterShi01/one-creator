@@ -31,16 +31,19 @@ def fm_tools(agent_md):
 
 
 def expected_hooks_by_event():
-    """Derive expected installed hooks per event from the hooks.yaml registry (anti-drift:
-    don't hardcode counts — track whatever the registry declares enabled+global)."""
+    """Derive expected installed hooks per CC event from the ambient.yaml registry (anti-drift:
+    don't hardcode counts — track whatever the registry declares enabled+global). Phase 3:
+    registry is platform-neutral (intent:), so map intent→CC event like the CC adapter does."""
     import yaml
-    reg = yaml.safe_load(open(os.path.join(REPO, "team", "bridge", "cc", "hooks.yaml"),
+    INTENT_TO_CC_EVENT = {"session-start": "SessionStart", "periodic-nudge": "UserPromptSubmit",
+                          "post-turn": "PostToolUse", "pre-tool": "PreToolUse"}
+    reg = yaml.safe_load(open(os.path.join(REPO, "team", "bridge", "ambient.yaml"),
                               encoding="utf-8")) or {}
     out = {}
     for h in (reg.get("hooks") or []):
         if not h.get("enabled", True) or h.get("scope", "global") != "global":
             continue
-        ev, nm = h.get("event"), h.get("name")
+        ev, nm = INTENT_TO_CC_EVENT.get(h.get("intent")), h.get("name")
         if ev and nm:
             out.setdefault(ev, []).append(nm)
     return out
