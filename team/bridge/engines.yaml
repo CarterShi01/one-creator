@@ -21,6 +21,7 @@
 #                      content   内容 1.5 公民各格原生位 {skills_dir, rules_file, mcp}
 #                      ambient   自动化(hook/命令)支持 {supported, mechanism};不支持→降级成 rules standing 指令
 #                      projector 投影后端 ruler(在场免写)| self(OC 自投,如 CC 现行 / Hermes)
+#                      adapter   派发器平台简名 = bridge/<adapter>/apply.sh(引擎键如 claude-code → 简名 cc)
 #   invoke.local     本地 exec 模板(${dir}=config-dir,${brief}=任务简报,${mode}=权限档)
 #   invoke.remote    跨机调用(远程手桥;见 docs/remote-hand-bridge.md)
 #   permission_modes 引擎自身权限档(映射 L6 裁决)
@@ -49,6 +50,7 @@ engines:
         mcp: "native(.mcp.json / claude mcp add)"
       ambient: {supported: true, mechanism: "cc-hooks(SessionStart/UserPromptSubmit/PreToolUse)"}
       projector: self                    # 后端:self=project.sh 自投(CC 现行);ruler 适配 DRAFT
+      adapter: cc                        # 派发器平台名 = bridge/<adapter>/apply.sh(引擎键 claude-code → 简名 cc)
     invoke:
       # ⚠️ COST GATE: headless `claude -p` 自 2026-06-15 起计入按量 Agent-SDK 信用池
       #   (Max5x $100 / 20x $200,无滚存、烧完即停)。默认经 cc-headless-guard.sh 拦死,
@@ -80,6 +82,7 @@ engines:
         mcp: "native(codex config)"
       ambient: {supported: false, mechanism: "none(降级成 AGENTS.md standing 指令)"}
       projector: ruler                   # codex 在 ruler 名单 → ruler 投(在场免写,缺则 self 降级)
+      adapter: codex                     # 派发器平台名 = bridge/codex/apply.sh
     invoke:
       local: "CODEX_HOME=${dir} codex exec ${brief}"
       remote: "mcp-proxy(codex mcp-server stdio→HTTP)"

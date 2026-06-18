@@ -33,7 +33,7 @@ else
   MODE="vendor-free subset (no hermes_cli — bare CI / no container)"
   VENDOR_FREE=(selftest_memory selftest_notebook selftest_persona selftest_planreq
                selftest_projector selftest_projects selftest_reflux selftest_team selftest_routing
-               selftest_layering)
+               selftest_layering selftest_platform)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$HERE/$t.py"); done
 fi

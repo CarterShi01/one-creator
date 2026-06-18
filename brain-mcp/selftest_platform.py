@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""selftest_platform — per-L2-platform onboarding conformance (Phase 4).
+
+判一个平台"能不能当 OC 的手 + 加它有没有污染 L2 核心",对 engines.yaml 里每个引擎查:
+  1. ★红线:brain-mcp 意图层【无 if-platform 分支】(不按平台身份改行为)——加平台不准污染 L2 核心。
+  2. MCP 总闸(l2-platforms §6):persona 的 12 意图控制面 well-defined(可注入任一 MCP 客户端=能当手)。
+  3. 可投影:engines.yaml 有该平台 projection.content(rules/skill/mcp 原生位)。
+  4. 物化路径:声明 ambient.supported=true 的平台必须有 adapter(bridge/<platform>/apply.sh)且语法通过;
+     无 adapter = MCP-only 降级(允许,不阻塞接入——命令/hook 是延后的机会性 UX)。
+
+无网、可离线(brain 不必在跑)。可选 live 探测留给 selftest_layering #8(已做 wire 注册==surface)。
+Run:  python3 brain-mcp/selftest_platform.py [platform...]   # 缺省=engines.yaml 全部引擎
+"""
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+BRIDGE = os.path.join(REPO, "team", "bridge")
+ENGINES_F = os.path.join(BRIDGE, "engines.yaml")
+sys.path.insert(0, HERE)
+import persona as P  # noqa: E402
+
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+def _load(p):
+    import yaml
+    return (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
+
+
+# ── 1. 红线:意图层无 if-platform 分支 ────────────────────────────────────────────
+# 默认参数值(by="claude-code")是 passthrough 标签,允许;禁的是【按平台身份分支改行为】:
+# == / != / in (…) 对平台名字面的比较。intent 工具对调用它的是哪只手必须无感。
+_INTENT_FILES = ["work_api.py", "team_api.py", "learn_api.py", "recall_api.py",
+                 "cockpit_api.py", "server.py"]
+_BRANCH = re.compile(r"""(==|!=)\s*["'](cc|codex|claude-code)["']|"""
+                     r"""\bin\s*\(\s*["'](cc|codex|claude-code)["']""")
+violations = []
+for f in _INTENT_FILES:
+    src = open(os.path.join(HERE, f), encoding="utf-8").read() if os.path.isfile(os.path.join(HERE, f)) else ""
+    for i, line in enumerate(src.splitlines(), 1):
+        if _BRANCH.search(line):
+            violations.append(f"{f}:{i}")
+check("★红线:brain-mcp 意图层无 if-platform 分支(L2 核心平台无关)",
+      not violations, ("违规:" + ", ".join(violations)) if violations else "intent 层零平台分支")
+
+# ── 2. MCP 总闸:12 意图控制面 well-defined ───────────────────────────────────────
+check("MCP 总闸:INTENTS=12 意图", len(P.INTENTS) == 12, str(len(P.INTENTS)))
+check("MCP 总闸:hand surface well-defined 且 ⊆ INTENTS",
+      P.surface_for("hand") == P.HAND_SURFACE and P.HAND_SURFACE <= P.INTENTS, str(len(P.HAND_SURFACE)))
+check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",
+      P.surface_for("orchestrator") == P.COCKPIT_SURFACE and P.HAND_SURFACE <= P.COCKPIT_SURFACE,
+      str(len(P.COCKPIT_SURFACE)))
+
+# ── 3+4. 逐引擎 conformance ──────────────────────────────────────────────────────
+engines = _load(ENGINES_F).get("engines", {}) or {}
+targets = [a for a in sys.argv[1:] if not a.startswith("-")] or sorted(engines)
+for eng in targets:
+    cfg = engines.get(eng) or {}
+    proj = cfg.get("projection") or {}
+    content = proj.get("content") or {}
+    # 3. 可投影:projection.content 有 rules/skill/mcp 原生位
+    ok_content = all(content.get(k) and content.get(k) != "?" for k in ("skills_dir", "rules_file", "mcp"))
+    check(f"[{eng}] 可投影:engines.yaml projection.content 齐(rules/skill/mcp 原生位)",
+          ok_content, str(content) if not ok_content else f"rules={content.get('rules_file')}")
+    # 4. 物化路径:adapter 存在性 vs ambient 声明。引擎键(claude-code)→ 派发器简名(cc)经 projection.adapter。
+    adir = proj.get("adapter") or eng
+    adapter = os.path.join(BRIDGE, adir, "apply.sh")
+    has_adapter = os.path.isfile(adapter)
+    ambient_supported = bool((proj.get("ambient") or {}).get("supported"))
+    if has_adapter:
+        synt = subprocess.run(["bash", "-n", adapter], capture_output=True, text=True)
+        check(f"[{eng}] 物化 adapter bridge/{adir}/apply.sh 语法通过", synt.returncode == 0, synt.stderr[-160:])
+    elif ambient_supported:
+        check(f"[{eng}] 声明 ambient.supported 却缺 adapter(bridge/{adir}/apply.sh)", False,
+              "声明支持 ambient 就必须有物化器")
+    else:
+        check(f"[{eng}] 无 adapter = MCP-only 降级(允许;命令/hook 延后)", True,
+              "经 MCP 即可当手;命令/hook 为机会性 UX")
+
+_ok, _n = sum(results), len(results)
+print(f"\n== {_ok}/{_n} checks passed ==")
+if _ok != _n:
+    sys.exit(1)
+print("✅ 平台 onboarding conformance:红线守住 + MCP 总闸 well-defined + 各引擎可投影/物化路径自洽。")
