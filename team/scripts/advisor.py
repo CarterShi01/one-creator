@@ -27,6 +27,8 @@ try:
 except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml")
 
+import capability_scope as cs   # 1.5 公民 scope 解析器(同目录)
+
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen")
 MAP_JSON = os.path.join(GEN, "capability-map.json")
@@ -260,6 +262,46 @@ def cmd_advise(task):
                  f"在跑容器的主机上跑、或设 OC_BRAIN_LLM_BASE_URL。也可直接在 chat 选 chief-consultant 问。")
 
 
+def _ask_brain(prompt, temperature=0.2):
+    base = os.environ.get("OC_BRAIN_LLM_BASE_URL", "http://127.0.0.1:8317").rstrip("/")
+    model = os.environ.get("OC_BRAIN_LLM_MODEL", "brain-model")
+    key = os.environ.get("OC_BRAIN_LLM_API_KEY", "local-router-key")
+    body = json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
+                       "temperature": temperature}).encode()
+    req = urllib.request.Request(f"{base}/v1/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json",
+                                          "Authorization": f"Bearer {key}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)["choices"][0]["message"]["content"]
+
+
+# ── equip(/equip 的引擎):为任务推荐【该装哪些 skill/tool】(限本 scope,挑最小子集)──
+def cmd_equip(task, project, role=None):
+    resolved = cs.resolve(project, role)
+    skdesc = (_load("capability-descriptions.yaml").get("skills", {}) or {})
+    tools = (_load("tools.yaml").get("tools", {}) or {})
+    cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
+             + [f"[tool] {t}: {tools.get(t, {}).get('does', '')}" for t in resolved["tools"]])
+    if not cands:
+        print(f"本 scope(project={project}, role={role or '-'})无候选能力。")
+        return
+    prompt = (
+        f"你在给一只 L2 执行手装备能力(project={project}, role={role or '-'})。\n"
+        f"任务:{task}\n\n"
+        "从下面【本 scope 内候选】挑做这件事**真正需要的最小子集**(宁少勿多 —— 装多了拖累推理/上下文)。\n"
+        "只能从候选选,别发明候选外的。输出:`skills=[…] tools=[…]` + 每个一句理由 + 一句'不必装别的因为…'。\n\n"
+        f"=== 本 scope 候选({len(cands)})===\n" + "\n".join(cands))
+    print(f"# /equip 推荐 · project={project} role={role or '-'} · scope 候选 {len(cands)} 个\n")
+    try:
+        print(_ask_brain(prompt))
+    except Exception as e:
+        print(f"⚠ 调 ① router 失败({e})→ 降级:本 scope 候选清单(人工挑):\n")
+        print("\n".join(cands))
+    print(f"\n# 选定后装(默认建议、不静默装):"
+          f"python3 team/scripts/capability_projector.py --apply {project}"
+          + (f" {role}" if role else ""))
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -272,6 +314,11 @@ def main():
         cmd_show(sys.argv[2])
     elif cmd == "advise" and len(sys.argv) > 2:
         cmd_advise(" ".join(sys.argv[2:]))
+    elif cmd == "equip" and len(sys.argv) > 3:
+        # equip <project> <role|-> <task...>
+        proj = sys.argv[2]
+        role = None if sys.argv[3] == "-" else sys.argv[3]
+        cmd_equip(" ".join(sys.argv[4:]), proj, role)
     else:
         sys.exit(__doc__)
 
