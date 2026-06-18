@@ -89,17 +89,17 @@ def main():
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
     check("report-back hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
     rfx = os.path.join(home, "hooks", "oc-reflux-deposit.sh")
-    check("reflux-deposit hook 已装 + 可执行(ADR 0021,hooks.yaml registry 驱动)",
+    check("reflux-deposit hook 已装 + 可执行(ADR 0021,ambient.yaml registry 驱动)",
           os.path.exists(rfx) and os.access(rfx, os.X_OK))
-    # settings.json hooks — registry 驱动(anti-drift:期望计数从 hooks.yaml 推导,不硬编码;
-    # 加/删 hook 改 hooks.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
+    # settings.json hooks — registry 驱动(anti-drift:期望计数从 ambient.yaml(intent→event)推导,不硬编码;
+    # 加/删 hook 改 ambient.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
     import json
     EXP = expected_hooks_by_event()
     exp_ss, exp_ups = EXP.get("SessionStart", []), EXP.get("UserPromptSubmit", [])
     s = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
     ss_cmds = json.dumps(s["hooks"].get("SessionStart", []), ensure_ascii=False)
     ups_cmds = json.dumps(s["hooks"].get("UserPromptSubmit", []), ensure_ascii=False)
-    check(f"settings.json SessionStart 含全部 {len(exp_ss)} 个 oc hook(hooks.yaml registry 驱动)",
+    check(f"settings.json SessionStart 含全部 {len(exp_ss)} 个 oc hook(ambient.yaml registry 驱动)",
           all(f"oc-{n}.sh" in ss_cmds for n in exp_ss)
           and len(s["hooks"].get("SessionStart", [])) == len(exp_ss), f"expect {exp_ss}")
     check("settings.json UserPromptSubmit 含全部 registry 声明的 hook",

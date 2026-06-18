@@ -27,12 +27,14 @@ tc_EQ03() {
   else case_fail "projector selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→.agents/skills(原生目标)"
+CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(原生目标,源 engines.yaml projection.content)"
 tc_EQ04() {
+  # 原生目标 = engines.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
+  # CODEX_HOME/skills/<name>/SKILL.md(codex-cli 0.138),非旧假设的 .agents/skills。
   local out; out="$( cd "$REPO_DIR" && python3 team/scripts/capability_projector.py --plan notebook-manager 2>&1 )"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  if printf '%s' "$out" | grep -q ".claude/skills" && printf '%s' "$out" | grep -q ".agents/skills"; then
-    case_pass "manifest 含 CC/.claude/skills + Codex/.agents/skills 原生目标"
+  if printf '%s' "$out" | grep -q ".claude/skills" && printf '%s' "$out" | grep -qE "CODEX_HOME/skills|skills/"; then
+    case_pass "manifest 含 CC/.claude/skills + Codex/CODEX_HOME/skills 原生目标"
   else case_fail "manifest 缺平台原生目标"; fi
 }
 
