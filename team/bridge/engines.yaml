@@ -16,6 +16,11 @@
 #   config.kind      per-role 能力的表达方式(plugins / skills)
 #   config.source    该表达的真相源文件
 #   config.applied   install-team.sh 把它写到哪
+#   projection       平台投影描述符(单一真相源;capability_projector 读 content,加平台只填这一块):
+#                      landing   profile×project 两轴落点(谁/在哪;l2-platforms §2,跨平台唯一不变结构)
+#                      content   内容 1.5 公民各格原生位 {skills_dir, rules_file, mcp}
+#                      ambient   自动化(hook/命令)支持 {supported, mechanism};不支持→降级成 rules standing 指令
+#                      projector 投影后端 ruler(在场免写)| self(OC 自投,如 CC 现行 / Hermes)
 #   invoke.local     本地 exec 模板(${dir}=config-dir,${brief}=任务简报,${mode}=权限档)
 #   invoke.remote    跨机调用(远程手桥;见 docs/remote-hand-bridge.md)
 #   permission_modes 引擎自身权限档(映射 L6 裁决)
@@ -33,6 +38,17 @@ engines:
       kind: plugins
       source: team/bridge/plugins.yaml   # ADR 0015
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
+    # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。capability_projector 读 content。
+    projection:
+      landing:                           # profile×project 两轴落点(l2-platforms §2,跨平台唯一不变结构)
+        profile: "agents/<role>.md (.claude/agents)"
+        project: {repo: ".claude/", global: "~/.claude/"}
+      content:                           # 内容(1.5 公民)各格原生位 —— = capability_projector 的 targets
+        skills_dir: ".claude/skills/"
+        rules_file: "CLAUDE.md"
+        mcp: "native(.mcp.json / claude mcp add)"
+      ambient: {supported: true, mechanism: "cc-hooks(SessionStart/UserPromptSubmit/PreToolUse)"}
+      projector: self                    # 后端:self=project.sh 自投(CC 现行);ruler 适配 DRAFT
     invoke:
       # ⚠️ COST GATE: headless `claude -p` 自 2026-06-15 起计入按量 Agent-SDK 信用池
       #   (Max5x $100 / 20x $200,无滚存、烧完即停)。默认经 cc-headless-guard.sh 拦死,
@@ -54,6 +70,16 @@ engines:
       kind: skills
       source: team/bridge/codex-skills.yaml  # 待建
       applied: "<config_dir>/.agents/skills + AGENTS.md (agentskills.io 格式,≠ CC 插件)"
+    projection:
+      landing:
+        profile: ".agents/skills + AGENTS.md"
+        project: {repo: ".agents/ + AGENTS.md", global: "~/.codex/"}
+      content:
+        skills_dir: ".agents/skills/"
+        rules_file: "AGENTS.md"
+        mcp: "native(codex config)"
+      ambient: {supported: false, mechanism: "none(降级成 AGENTS.md standing 指令)"}
+      projector: ruler                   # codex 在 ruler 名单 → ruler 投(在场免写,缺则 self 降级)
     invoke:
       local: "CODEX_HOME=${dir} codex exec ${brief}"
       remote: "mcp-proxy(codex mcp-server stdio→HTTP)"
@@ -68,6 +94,9 @@ engines:
   #   config_dir_env: ...
   #   profile_root: hermes-home/profiles/<role>/<engine>
   #   config: {kind: ..., source: team/<engine>-config.yaml, applied: ...}
+  #   projection: {landing: {profile: ..., project: {repo: ..., global: ...}},
+  #                content: {skills_dir: ..., rules_file: ..., mcp: ...},
+  #                ambient: {supported: true|false, mechanism: ...}, projector: ruler|self}
   #   invoke: {local: "...", remote: "..."}
   #   permission_modes: [...]
   #   routing: "..."

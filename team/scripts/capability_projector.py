@@ -5,7 +5,7 @@ capability-projection 方案 Phase B。设计:
   · 真相源 = roster + capability-scope(经 capability_scope.resolve)+ tools.yaml(端点)+ bridge/engines.yaml(平台)
   · 输出【权威 manifest】(OC 自己的中间表示,确定性、可测)= 该 scope 下每个平台该有什么
   · ruler 适配:有 ruler → 生成 .ruler/ + `ruler apply`;无 ruler → dry-run + guard 降级(不静默失败)
-  · 平台原生目标(调研实测):CC skills→.claude/skills · rules→CLAUDE.md;Codex skills→.agents/skills · rules→AGENTS.md
+  · 平台原生目标 = engines.yaml 的 projection.content 单一真相源(Phase 0 起;不再本地硬编码平台表)
 
 ⚠️ ruler 的 .ruler/ 精确 schema 属【前置核实清单】项,本适配标 DRAFT,真 apply 需先装 ruler 并对齐其文档。
    manifest 是权威可测产物;ruler 适配是 best-effort 草案。
@@ -26,11 +26,9 @@ ENGINES_F = os.path.join(TEAM, "bridge", "engines.yaml")
 TOOLS_F = os.path.join(TEAM, "tools.yaml")
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
 
-# 平台原生目标(调研实测;ruler 缺位时 direct 降级也用它)
-PLATFORM_TARGETS = {
-    "claude-code": {"skills_dir": ".claude/skills/", "rules_file": "CLAUDE.md", "mcp": "native(.mcp.json / claude mcp add)"},
-    "codex":       {"skills_dir": ".agents/skills/", "rules_file": "AGENTS.md", "mcp": "native(codex config)"},
-}
+# 平台原生目标 = engines.yaml 单一真相源(Phase 0:删了本地 PLATFORM_TARGETS dict,
+# 改读 engines[<eng>].projection.content,消"第二张平台表"软耦合;加平台只填 engines.yaml)。
+_MISSING_TARGETS = {"skills_dir": "?", "rules_file": "?", "mcp": "?"}
 
 
 def _load(p, d=None):
@@ -39,8 +37,18 @@ def _load(p, d=None):
     return yaml.safe_load(open(p, encoding="utf-8")) or (d if d is not None else {})
 
 
+def _engines_cfg():
+    return _load(ENGINES_F, {}).get("engines", {}) or {}
+
+
+def platform_targets(eng):
+    """该平台内容(1.5 公民)各格原生位 = engines.yaml 的 projection.content;缺则 '?' 哨兵。"""
+    content = ((_engines_cfg().get(eng) or {}).get("projection") or {}).get("content")
+    return dict(content) if isinstance(content, dict) and content else dict(_MISSING_TARGETS)
+
+
 def active_engines(include_planned=False):
-    eng = _load(ENGINES_F, {}).get("engines", {}) or {}
+    eng = _engines_cfg()
     return [k for k, v in eng.items() if include_planned or (v or {}).get("status") == "active"]
 
 
@@ -56,7 +64,7 @@ def plan(project, role=None, include_planned=True):
     engines = active_engines(include_planned)
     out = {"project": project, "role": role, "engines": engines, "platforms": {}}
     for eng in engines:
-        tgt = PLATFORM_TARGETS.get(eng, {"skills_dir": "?", "rules_file": "?", "mcp": "?"})
+        tgt = platform_targets(eng)
         tools = []
         for t in resolved["tools"]:
             ep = _tool_endpoint(t)
@@ -132,10 +140,13 @@ def selftest():
         errs.append("plan(idea-factory) 不应含 notebook-gardening skill")
     if not cc1.get("tools"):
         errs.append("plan 应解析出 tools(全局 tool)")
-    # 平台原生目标存在
+    # 平台原生目标存在,且来自 engines.yaml 单一真相源(Phase 0 不变量:无本地硬编码平台表)
     for e in ("claude-code", "codex"):
         if e in m1["platforms"] and m1["platforms"][e]["targets"]["skills_dir"] == "?":
-            errs.append(f"{e} 缺原生目标映射")
+            errs.append(f"{e} 缺原生目标映射(应在 engines.yaml {e}.projection.content)")
+    for e in active_engines(include_planned=True):
+        if not (((_engines_cfg().get(e) or {}).get("projection") or {}).get("content")):
+            errs.append(f"engines.yaml {e} 缺 projection.content(加平台必填)")
     # emit-ruler 产出
     d, ns, nt = emit_ruler("notebook-manager")
     if not os.path.isfile(os.path.join(d, "ruler.toml")):
