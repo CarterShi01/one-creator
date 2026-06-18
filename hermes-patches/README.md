@@ -42,8 +42,9 @@ kanban:
 > **议事路由(ADR 0032 v1)**:`handoff_skill: discuss` 让 `team_discuss` 建的议事卡(`skills=[discuss]`)
 > 在 dispatcher 处匹配 handoff → spawn `handoff_worker_cmd`(bridge)→ bridge 见 `discuss` skill →
 > 起 `oc-discuss.py --card-worker`(chair 主持 + panel 真 profile 经 `hermes -p chat` 轮流议事 → 纪要回写卡 result)。
-> 纯增量:现有 bridge 卡靠 `handoff_roles`(assignee)路由,不依赖本 skill、不受影响。**config.yaml 被 gitignore
-> (含密钥),本块即其版本化真相源 —— 容器重建后照此重设 `handoff_skill: discuss`。**
+> 纯增量:现有 bridge 卡靠 `handoff_roles`(assignee)路由,不依赖本 skill、不受影响。**`config.yaml` 由 hermes-home
+> 版本控制(`.gitignore` 的 `!/config.yaml` 强制跟踪)并 cron 备份到 one-creator-notebook,故 `handoff_skill: discuss`
+> 随备份留存;本块是给读补丁者的文档。⚠️ 密钥归 `.env`(被排除),config.yaml 不应放真密钥。**
 
 `handoff_roles` is **derived from the team roster** (every role with `hand != none`, i.e. executed
 by an external agentic hand). Regenerate it when `roster.hand` changes:
