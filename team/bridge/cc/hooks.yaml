@@ -66,6 +66,31 @@ hooks:
     enabled: true
     desc: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
 
+  - name: equip-init             # → ~/.claude/hooks/oc-equip-init.sh
+    event: SessionStart
+    file: equip-init.sh
+    scope: global
+    gate: oc-board-live
+    enabled: true
+    desc: "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集→/equip 装(capability-projection Phase D)"
+
+  - name: equip-suggest          # → ~/.claude/hooks/oc-equip-suggest.sh
+    event: UserPromptSubmit
+    file: equip-suggest.sh
+    scope: global
+    gate: oc-board-live
+    enabled: true
+    desc: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 advisor equip 推荐→/equip 装,别硬撑/别铺平"
+
+  # equip-gap(PreToolUse 缺口检测)= 范式预留:真"想用某能力却没装"的检测需更深集成,暂用 init/suggest 自评代替。
+  - name: equip-gap
+    event: PreToolUse
+    file: equip-gap.sh
+    scope: global
+    gate: oc-board-live
+    enabled: false
+    desc: "(预留)缺口检测:检到想用却没装的能力→提示 /equip;需更深集成,暂关"
+
   # ── 范式预留示例(enabled:false,展示 role-scope 怎么声明;projector 暂只物化 global)──
   # - name: dev-postedit-lint
   #   event: PostToolUse
