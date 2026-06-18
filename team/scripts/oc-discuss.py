@@ -16,8 +16,10 @@
   (SOUL / 记忆 / skills / model)→ 免掉 reflux-reflect 里那个 `_model_kwargs()` hack。
 
 铁律对账(ADR 0032 §五条铁律):
-  ① 只产 memo,不写 board 结构(单写者不破);④ 学习护城河:发言这轮应 skip_memory
-  (讨论不污染 profile 记忆)—— ⚠️ CLI 这条的 skip_memory 默认值待 host 实测(见 README/ADR 0033)。
+  ① 只产 memo,不写 board 结构(单写者不破);④ 记忆模型(2026-06-19 定 a 案,ADR 0032):
+  CLI 无 skip-memory flag → 各轮以 skip_memory=False 跑,各 profile 记自己看到/说的那部分、
+  主持人(chief-consultant)累积全局议事史 —— 视为无害且有用(角色按视角积累经验,主持人记得
+  主持过的会),接受 background_review 据此造 skill;最终 memo 仍经 learn_deposit 回流项目记忆(v1)。
 
 跑在 agent 容器(有 hermes bin);经 native cron --no-agent --script,或座舱 /team discuss(team_discuss)触发。
 

@@ -74,6 +74,7 @@ OC 当前两个"面"只补齐了一个:
 - **正**:补上议事面;参与者是带记忆/身份的真 profile;纪要回流脑(护城河不断);复用 ADR-0019 + 现有 profile 调用,零新增编排器/服务;议事面 ⟂ 编排面,职责清爽。
 - **负 / 接受**:自己实现 speaker-selection/termination(薄);多一个 moderator 角色;议事=多次 profile 调用,有 token 成本(靠 `rounds` 上限 + 三层成本门约束)。
 - **不变量(验收红线)**:① 议事原语**只产出 artifact,绝不写 board 控制结构、不派活**(否则=第二个编排器,撞 0009/0010);② panel 成员是**真 profile**(经 brain-mcp 调用),非空壳;③ 议事过程/纪要回流脑(0021),不跑在大脑看不见处;④ 三层成本 / run-id / 单写者不动。
+- **记忆模型(2026-06-19 定,a 案)**:`hermes chat -q --quiet` 无 skip-memory flag → 各轮以 `skip_memory=False` 跑,**不强求 skip_memory=True**。后果=各 panelist 记自己那部分、主持人 chief-consultant 累积全局议事史(=主持人记得它主持过的会),接受 background_review 据此造 skill。判定:低频"开会"功能下**无害且有用**(角色按视角积累经验),非污染。最终 memo 仍经 `learn_deposit` 回流项目记忆(v1)。
 - **AutoGen-依赖 tripwire(主动留的复查条件)**:仅当辩论参与者**不是真 profile 而是大量一次性可抛弃角色**(典型=idea-factory 源③ 的"深度模拟用户专家组",见该项目演进岔路),且需要成熟 auto speaker-selection、不在乎 Hermes 记忆/身份时,再评估把 AutoGen 作为**那一个有界黑盒 worker**(L3,藏在一个 MCP tool 后面)接入——**仍不作编排器**。现在不需要,别提前上。
 - 改了设计章节(=`design_refs`):accept 时在 `docs/design/system-model.md` 补"议事面"节(与 §2.6 控制面并列),或新建 `docs/design/deliberation.md`;同 PR 落地。
 
