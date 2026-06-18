@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""selftest_hermes_contract — ADR 0033 兜底契约门(keystone)。
+
+OC 深耦合自有 fork 脑的进程内 `kanban_db` 事务面(经反腐层 hermes_native),且 Hermes 无 semver/
+稳定性契约。本测把那层耦合**焊牢**:bump pin / 升级 Hermes 时漂移即【硬红】(exit 1),不再静默到运行时。
+
+两档(同 selftest_layering):
+  · 静态(vendor-free,裸 CI 也跑):反腐层是唯一 import 站点 + 去脆耦合不变量(无私有 decompose、无 run_agent)。
+  · 运行(vendor 在场才跑):~25 个 kanban_db 函数【存在 + 关键参数名匹配】(签名漂移即红)+ claim→run-id 守卫→
+    complete 事务冒烟 + patch 符号在 + `hermes chat` CLI 契约(-q/-Q flag,给 ADR 0033 步② 新公开依赖兜底)。
+
+Run:  python3 brain-mcp/selftest_hermes_contract.py
+"""
+import inspect
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+# ── 契约清单(OC 实际依赖的 kanban_db 面;改 = 故意,改这里 + 同步代码)──────────────
+CONTRACT_SYMBOLS = [
+    "add_comment", "archive_task", "block_task", "board_exists", "build_worker_context",
+    "claim_task", "complete_task", "connect_closing", "create_task", "decompose_triage_task",
+    "get_current_board", "get_task", "heartbeat_worker", "kanban_db_path", "list_attachments",
+    "list_boards", "list_comments", "list_events", "list_tasks", "parent_results",
+    "recompute_ready", "release_stale_claims", "write_txn", "_append_event",
+]
+# 关键参数名(OC 按名传;rename 即破契约 → 红)
+CONTRACT_PARAMS = {
+    "create_task": ["title", "body", "assignee", "parents", "board", "initial_status"],
+    "claim_task": ["claimer"],
+    "complete_task": ["result", "expected_run_id"],
+    "block_task": ["reason", "expected_run_id"],
+    "list_tasks": ["status", "assignee", "limit"],
+    "get_task": ["task_id"],
+}
+PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:hermes-patches/0001
+
+# ── 静态档:反腐层单一站点 + 去脆耦合不变量 ────────────────────────────────────────
+# production 模块(排除 selftest_* 与反腐层自身);+ 被 ADR 0033 降耦的 team 侧文件。
+_PROD = [os.path.join(HERE, f) for f in os.listdir(HERE)
+         if f.endswith(".py") and not f.startswith("selftest") and f != "hermes_native.py"]
+_PROD += [os.path.join(REPO, "team", "team-ops", "routing", "score_native.py"),
+          os.path.join(REPO, "team", "scripts", "oc-reflux-reflect.py"),
+          os.path.join(REPO, "workflows", "scripts", "workflow.py")]
+
+
+def _src(p):
+    return open(p, encoding="utf-8").read() if os.path.isfile(p) else ""
+
+
+_kb_offenders = [os.path.basename(p) for p in _PROD
+                 if re.search(r"from\s+hermes_cli\s+import\s+kanban_db|import\s+hermes_cli\.kanban_db", _src(p))]
+check("反腐层是 kanban_db 唯一 import 站点(production 全经 hermes_native)",
+      not _kb_offenders, ("直 import 的:" + ", ".join(_kb_offenders)) if _kb_offenders else "仅 hermes_native")
+
+_dec = [os.path.basename(p) for p in _PROD
+        if "from hermes_cli.kanban_decompose import" in _src(p)]
+check("无 kanban_decompose 私有 import(步① 已删复刻面)",
+      not _dec, ("残留:" + ", ".join(_dec)) if _dec else "零私有 decompose 耦合")
+
+_ra = [os.path.basename(p) for p in _PROD
+       if re.search(r"from\s+run_agent\s+import|^\s*import\s+run_agent", _src(p), re.M)]
+check("无 run_agent/AIAgent import(步② 已转公开 CLI)",
+      not _ra, ("残留:" + ", ".join(_ra)) if _ra else "零 run_agent 耦合")
+
+# hermes_native 自身必须有且仅有那一处 import(按行首锚定,排除 docstring 里的散文提及)
+_hn = _src(os.path.join(HERE, "hermes_native.py"))
+_hn_imports = sum(1 for ln in _hn.splitlines() if ln.strip().startswith("from hermes_cli import kanban_db"))
+check("hermes_native.py 持有唯一的 from hermes_cli import kanban_db(其余全经它)",
+      _hn_imports == 1, f"实际 import 行数={_hn_imports}")
+
+# ── 运行档:vendor 在场才跑(签名契约 + 事务冒烟 + CLI 契约)──────────────────────
+try:
+    sys.path.insert(0, HERE)
+    import hermes_native
+    kb = hermes_native.kb()
+except Exception as e:  # noqa: BLE001 — 裸 host 无 hermes → 静态档已守,运行档跳过
+    print(f"⏭️  运行档跳过(hermes_cli 不可 import:{e})——静态档已守不变量")
+    kb = None
+
+if kb is not None:
+    missing = [s for s in CONTRACT_SYMBOLS + PATCH_SYMBOLS if not hasattr(kb, s)]
+    check(f"kanban_db 契约 {len(CONTRACT_SYMBOLS)} 函数 + {len(PATCH_SYMBOLS)} patch 符号全在",
+          not missing, ("缺:" + ", ".join(missing)) if missing else "全在")
+
+    drift = []
+    for fn, params in CONTRACT_PARAMS.items():
+        if not hasattr(kb, fn):
+            drift.append(f"{fn}(缺)")
+            continue
+        have = set(inspect.signature(getattr(kb, fn)).parameters)
+        miss = [p for p in params if p not in have]
+        if miss:
+            drift.append(f"{fn} 缺参 {miss}")
+    check("关键函数参数名匹配契约(rename 即漂移→红)",
+          not drift, ("漂移:" + " · ".join(drift)) if drift else "签名稳")
+
+    # 事务冒烟:create→claim(run_id)→check_run(alive)→[stale run 守卫]→complete(done)
+    try:
+        import kanban_tools as K
+        b = "hermes-contract-smoke"
+        cid = K.create("ADR0033 契约冒烟(临时)", assignee="dev", board=b)["id"]
+        run_id = K.claim(cid, board=b, claimer="contract").get("run_id")
+        alive = K.check_run(cid, run_id, board=b).get("alive")
+        # run-id 守卫:用错的 expected_run_id complete → 必须被拒(卡仍 running)
+        bad = K.complete(cid, result="x", expected_run_id=(run_id or 0) + 999, board=b)
+        guarded = (K.get(cid, board=b).get("status") == "running")
+        ok = K.complete(cid, result="contract ok", expected_run_id=run_id, board=b).get("ok")
+        done = (K.get(cid, board=b).get("status") == "done")
+        K.archive_task(cid, board=b) if hasattr(K, "archive_task") else None
+        check("事务冒烟:claim→run-id 守卫→complete 全对",
+              bool(run_id) and alive and guarded and ok and done,
+              f"run_id={run_id} alive={alive} guarded={guarded} ok={ok} done={done}")
+    except Exception as e:  # noqa: BLE001
+        check("事务冒烟:claim→run-id 守卫→complete 全对", False, f"异常:{e}")
+
+# ── CLI 契约(hermes chat 在 PATH 才跑):给 ADR 0033 步② 新公开依赖兜底 ─────────────
+_hermes = subprocess.run(["sh", "-c", "command -v hermes"], capture_output=True, text=True).returncode == 0
+if _hermes:
+    h = subprocess.run(["hermes", "chat", "--help"], capture_output=True, text=True)
+    flags_ok = h.returncode == 0 and "-q" in h.stdout and ("-Q" in h.stdout or "--quiet" in h.stdout)
+    check("hermes chat CLI 契约(-q/-Q flag 在;步②/议事依赖)", flags_ok,
+          "" if flags_ok else f"rc={h.returncode} stdout尾={h.stdout[-120:]}")
+else:
+    print("⏭️  hermes CLI 不在 PATH → 跳过 CLI 契约(裸 host;容器内必跑)")
+
+_ok, _n = sum(results), len(results)
+print(f"\n== {_ok}/{_n} checks passed ==")
+if _ok != _n:
+    sys.exit(1)
+print("✅ Hermes 耦合契约:反腐层单门 + 去脆耦合 + kanban_db 签名/事务 + CLI flag —— 焊牢,bump pin 漂移即红。")
