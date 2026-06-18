@@ -1,8 +1,8 @@
 ---
 doc: design
 title: "OC 系统模型 — 总览(章节地图)"
-adrs: ["0009", "0016", "0021", "0024"]
-last_reconciled: "2026-06-18"
+adrs: ["0009", "0016", "0021", "0024", "0033"]
+last_reconciled: "2026-06-19"
 ---
 
 # OC 系统模型 · 总览
@@ -114,6 +114,16 @@ last_reconciled: "2026-06-18"
 - **⚠️ profile 是状态隔离,不是文件系统沙箱**(它不阻止 agent 访问目录外;MCP 还可能跨界泄漏)。真隔离靠 sandbox / `terminal.cwd` 纪律或独立实例 —— 别把 profile 当安全边界。
 - **概念对齐(profile = 业界 L2「Agent」)**:profile 就是业界的 Agent 层 —— CC 里叫 **subagent**、Hermes 里叫 **profile**、A2A 里叫 **AgentCard**、CrewAI 里叫 **Agent(role/goal/backstory)**,同一层;skill/mcp 是其下 L1 工具、team 是其上 L3 编排。逐系统对照表见 [`team-roster.md`](team-roster.md) §三层概念(与业界对齐)。
 - **项目域:profile 是主轴,skill/mcp 是与之平行的 1.5 公民轴(ADR 0024 修订,正式 ADR 待选定工具后补)。** skill/mcp 仍**不被独立派卡、不进拆卡**(这是 1.5 ≠ 1 的那半级),但**有自己的 project scope** + **推荐式 JIT 投影路径**(任务初始化/过程中,人工或自动,装在 L2 手侧,**不需 kanban/profile**——见一页心智模型)。两种投影并存:① 随 profile 进项目(下文)② 推荐 JIT 直装 L2 手。〔修订动因:集中管理 skill/tool 本就是刚需(认知到位),原"全寄生 profile"是欠考虑;跨平台只是让它藏不住,不是成因。〕 "项目专属" = roster 里打 `project: <slug>` 标签的**角色**,skill/mcp 随角色进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。**OC 统一管理 + 投影,不碰项目 repo**:`roster`(+`project:`)→ `gen-profiles`/`install-team`(Hermes profile,chat 可选)+ `project.sh cc --apply` **项目感知**(按活动 slug 部署到执行器 `~/.claude`、prune 别项目;远程 Codex 同套 `OC_CC_HOME`)。首例 = `ruthless-vc`(`project: idea-factory`)。repo 的 `.claude` 只放"随仓走、仓主自管"的 skill(如 idea-factory `run-llm-batch`)。
+
+## 对 Hermes 内部面的耦合边界 + 反腐层(ADR 0033)
+
+OC = Hermes 上一层薄 glue;它**深耦合自有 fork 脑的进程内 `kanban_db` 事务面**(claim→run-id→complete 的事务/run-id 语义 CLI/HTTP 给不了,必须进程内 import)。Hermes 无 semver/稳定性契约,所以这层耦合是**架构代价、非供应商锁定**(脑是 OC 自有 fork、完全掌控;使命的可换层是手 L2,不是脑 L1),用**反腐层 + 契约测试焊牢**,不消除:
+
+- **单门**:`brain-mcp/hermes_native.py` 是对 `hermes_cli.kanban_db` 的**唯一 import 站点**(惰性 `kb()`)。kanban_tools/bridge/housekeeping/plan_tools/workflow 全经它 —— 上游一改只修这一处(blast radius 而非符号数)。
+- **去脆耦合(ADR 0033 步①–③)**:① 删了 routing/score_native 对 `kanban_decompose` 4 个**私有** prompt 符号的复刻(路由面 = roster 描述本身,ADR 0016);② reflux/议事从 `run_agent.AIAgent` 转**公开 CLI** `hermes chat -q -Q`(免 `_model_kwargs` hack);③ `config.load_config` → 直读 yaml。→ `run_agent`/私有 decompose/`load_config` import 全 = 0。
+- **契约门**:`brain-mcp/selftest_hermes_contract.py`(进 CI / bump pin 必跑):24 个 `kanban_db` 函数 + 2 patch 符号存在 + 关键参数名匹配 + claim→run-id 守卫→complete 事务冒烟 + `hermes chat` CLI flag。**升级 Hermes 漂移即 exit(1) 硬红**(不再静默到运行时)。
+- **不变量**:① 外部手(CC/Codex)永不直连 Hermes 内部,只经 brain-mcp;② 所有 `kanban_db` 进程内调用经 `hermes_native` 单门;③ profile 调用走公开 CLI 不走 `run_agent`;④ bump pin → 契约 selftest 必绿才提交。
+- 残留 1 个 vendor 补丁(`hermes-patches/0001`,handoff worker),真 upstream PR 待办;契约门覆盖其符号,没打即红。
 
 ## 章节地图
 
