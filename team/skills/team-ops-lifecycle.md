@@ -13,7 +13,7 @@ metadata:
 
 > 这是 **agent-ops**(团队管理者)的操作手艺:创始人在 chat 里说"我想要某能力 / 加个角色 / 这事谁来干",你照下面的链把它落到 team-as-code 并部署。**只缝不造**——每一站都是调既有工具,不重写。
 >
-> **概念锚点(必握)**:能力分三层(见 `team/README.md` 概念对齐节)——**L2 profile=业界 Agent**(roster 角色)/ **L1 skill·mcp·plugin=工具**(registry)/ **L3 team=编排**。"加能力"= 要么给某 profile 加 L1 装备,要么加一个 L2 profile(角色),要么调 L3 编排。先判断是哪一层。
+> **概念锚点(必握)**:能力分三层(见 `docs/design/team-roster.md` §三层概念)——**L2 profile=业界 Agent**(roster 角色)/ **L1 skill·mcp·plugin=工具**(registry)/ **L3 team=编排**。"加能力"= 要么给某 profile 加 L1 装备,要么加一个 L2 profile(角色),要么调 L3 编排。先判断是哪一层。
 
 ## 0. 铁律(门)
 - **改 roster/roles = as-code**:一切落 `team/roster.yaml` + `roles/<role>.md` + registry(`skills/`·`tools.yaml`·`bridge/plugins.yaml`),`git diff` 即变更记录。**绝不手塞进项目 repo 的 `.claude`**(那是仓主自管的;OC 角色走 roster→投影)。
