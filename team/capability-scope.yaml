@@ -1,0 +1,29 @@
+# team/capability-scope.yaml — 1.5 公民能力的【作用域层】(capability-projection 方案 Phase A)
+#
+# skill/tool 是 1.5 公民:被 team-ops 治理 + 有独立 scope,但不进路由/拆卡。
+# 本文件给 skill/tool 一个【独立于 profile】的作用域,供:
+#   · projector 按「活动 project ∩ scope」决定投哪些(不铺平)
+#   · advisor 推荐(/equip + hooks)按 scope 过滤候选
+#   · team-ops 体检(scope 膨胀 / 别铺平超阈值)
+#
+# 名字引用既有真相源,不复制定义:
+#   · tool 名 = team/tools.yaml 的 key       · skill 名 = team/skills/*.md 或 capability-descriptions.yaml:skills
+# 极简原则:【只列偏离默认的】。未列 = 默认(全局 direct)。validator 守"列的必须存在"。
+#
+# family/kind 心智:knowledge{rule,skill} = 注入式知识装备;tool = wired(mcp/cli)。
+# 改了本文件 → 跑 `python3 team/scripts/capability_scope.py --selftest` 校验。
+
+defaults:
+  scope: "*"            # "*" = 全局(所有 project 可投)
+  expose: direct        # direct = 直接投平台原生 MCP 配置;gateway = 经 B 网关 scoped 视图
+  flat_expose_max: 12   # 单 scope 暴露 tool 数软上限(超 = team-ops 体检告警"别铺平")
+
+# ── 偏离默认的 skill(其余全局)──
+skills:
+  notebook-gardening:  { projects: [notebook-manager] }
+  notebook-synthesis:  { projects: [notebook-manager] }
+  team-ops-lifecycle:  { roles: [agent-ops] }          # 只 agent-ops 这条命脉用
+
+# ── 偏离默认的 tool(scope 或 expose;其余全局 direct)──
+# 例(待 B 网关落地后启用):playwright: { expose: gateway }
+tools: {}
