@@ -2,19 +2,20 @@
 """oc-reflux-reflect.py — reflux v2 每周 reflect(ADR 0021 / docs/research/oc-1n-modeling/reflux-v2-design.md)。
 
 主脑无人值守地从副脑(CC)的对话自进化:读本周 deposit 攒下的 pending(按 [role] 分组),
-在**每个角色 profile 下**跑文档化的 `AIAgent(skip_memory=False)`,让主脑用原生 skill_manage 把该角色
+在**每个角色 profile 下**经【公开 CLI】`hermes chat -q -Q` 跑,让主脑用原生 skill_manage 把该角色
 的学习沉淀成【该角色自己的】skill(per-role,git-backed),curator 之后 7 天治理。
 记忆那半 deposit(scope=project)已做;本脚本只做 skill 自进化那半。
 
-零 vendor patch:只 import 公开 `run_agent.AIAgent`(`skip_memory` 文档化构造参数)+ native skill_manage。
-跑在 **agent 容器**(只有它能 import run_agent);经 native cron `--no-agent --script` 触发。
-切 profile = 设 HERMES_HOME=该 profile 目录(hermes_cli/profiles.py:853 实证)。
+ADR 0033 步②:从 `run_agent.AIAgent`(内部符号 + `_model_kwargs` hack)转成**公开 CLI** `hermes chat`
+—— CLI 自己解析 profile config(model 等),零 `run_agent` import、零 hack。memory 默认开(=skip_memory=False)。
+跑在 **agent 容器**(有 hermes bin);经 native cron `--no-agent --script` 触发。
+切 profile = 设 HERMES_HOME=该 profile 目录(hermes_cli/profiles.py:853 实证)→ CLI 在该 home 下解析角色配置。
 
 模式:
   (orchestrator,默认)  读 pending → 按 role 分组 → 每 role 起一个 `--role` 子进程
                         (HERMES_HOME=profiles/<role>,无该 profile 的 role[含 general]→落 base 主脑)→ 全完成后 rotate
-  --role <r> --digest-file <f>   worker:当前 HERMES_HOME(=该角色 profile)下 AIAgent(skip_memory=False).chat()
-  --dry-run             只打印分组/计划,不起 AIAgent、不 rotate(离线/agent 容器可验)
+  --role <r> --digest-file <f>   worker:当前 HERMES_HOME(=该角色 profile)下跑 `hermes chat -q -Q`
+  --dry-run             只打印分组/计划,不起 hermes、不 rotate(离线/agent 容器可验)
 """
 import argparse
 import json
@@ -37,64 +38,31 @@ FRAMING = (
 )
 
 
-def _import_aiagent():
-    """run_agent 在 agent 容器里(Hermes 安装)。容错:若默认 sys.path 没有,试常见位置。"""
-    try:
-        from run_agent import AIAgent
-        return AIAgent
-    except ImportError:
-        for cand in (os.environ.get("OC_HERMES_AGENT_DIR"),
-                     "/home/hermes/.hermes/hermes-agent",
-                     "/opt/hermes-agent", "/app"):
-            if cand and os.path.isdir(cand):
-                sys.path.insert(0, cand)
-                try:
-                    from run_agent import AIAgent
-                    return AIAgent
-                except ImportError:
-                    continue
-        raise
-
-
 def _profiles_dir():
     base = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
     return os.path.join(base, "profiles")
 
 
-def _model_kwargs():
-    """读当前 profile(HERMES_HOME)自己 config.yaml 的 model 块 → AIAgent 的 model 相关 kwarg。
-
-    裸 AIAgent 构造不会自动解析 profile config(那是 CLI/gateway 的活)→ 这里替它读,让每个角色
-    用**它自己配的模型**反思(如 dev=tc-code/LKEAP 省钱、architect 可配强模型),而非一刀切。
-    OC_REFLUX_MODEL 若设则覆盖模型名(provider/base_url/api_key 仍用 profile 的)。读不到 config → 兜底。"""
-    home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
-    kw = {}
-    try:
-        import yaml
-        with open(os.path.join(home, "config.yaml"), encoding="utf-8") as f:
-            m = ((yaml.safe_load(f) or {}).get("model")) or {}
-        if m.get("default"):
-            kw["model"] = m["default"]            # 模型名/别名在 model.default
-        for k in ("provider", "base_url", "api_key"):
-            if m.get(k):
-                kw[k] = m[k]
-    except Exception:  # noqa: BLE001 — config 读不到就走兜底,别让 reflect 崩
-        pass
-    override = os.environ.get("OC_REFLUX_MODEL")
-    if override:
-        kw["model"] = override
-    kw.setdefault("model", "brain-model")          # 兜底:cli-proxy-api 别名(计量,非 OAuth)
-    return kw
-
-
 def run_worker(role, digest_file):
-    """In-profile worker:HERMES_HOME 已被 orchestrator 设成该角色 profile;skill_manage 落该 profile 的 skills/。"""
+    """In-profile worker:HERMES_HOME 已被 orchestrator 设成该角色 profile → 经【公开 CLI】
+    `hermes chat -q -Q` 在该 profile 下跑(ADR 0033 步②:不再 import run_agent.AIAgent)。
+    CLI **自己解析 profile config**(model/provider 等)→ 免掉旧 `_model_kwargs` hack;memory 默认开
+    (skip_memory=False 等价 = chat 默认行为),skill_manage 落该 profile 的 skills/。"""
     with open(digest_file, encoding="utf-8") as f:
         digest = f.read()
-    AIAgent = _import_aiagent()
-    agent = AIAgent(quiet_mode=True, skip_memory=False, session_id=f"oc-reflux-{role}", **_model_kwargs())
-    out = agent.chat(FRAMING.format(role=role, digest=digest))
-    print(json.dumps({"role": role, "ok": True, "assistant": (out or "")[:1500]}, ensure_ascii=False))
+    # profile 经继承的 HERMES_HOME 选定;model 由 CLI 从 profile config.yaml 自解析。
+    # OC_REFLUX_MODEL 覆盖 → -m;OC_REFLUX_MAX_TURNS 控工具轮数。
+    cmd = ["hermes", "chat", "-q", FRAMING.format(role=role, digest=digest),
+           "-Q", "--max-turns", str(int(os.environ.get("OC_REFLUX_MAX_TURNS", "12")))]
+    if os.environ.get("OC_REFLUX_MODEL"):
+        cmd += ["-m", os.environ["OC_REFLUX_MODEL"]]
+    r = subprocess.run(cmd, capture_output=True, text=True,
+                       timeout=int(os.environ.get("OC_REFLUX_TIMEOUT", "600")))
+    ok = r.returncode == 0
+    payload = {"role": role, "ok": ok, "assistant": (r.stdout or "")[:1500]}
+    if not ok:
+        payload["error"] = (r.stderr or "")[-400:]
+    print(json.dumps(payload, ensure_ascii=False))
 
 
 def run_orchestrator(dry_run):

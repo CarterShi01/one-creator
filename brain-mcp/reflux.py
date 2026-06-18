@@ -12,7 +12,7 @@ ADR 0020 把交互/发起闭合在手(CC),但 Hermes 的核心价值是「从跟
 
   ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/research/oc-1n-modeling/reflux-v2-design.md):
      **本模块只管 deposit 与 digest**;真正的「喂活脑」由 agent 容器侧的
-     team/scripts/oc-reflux-reflect.py 用文档化的 `AIAgent(skip_memory=False)` 做(per-role:在每个
+     team/scripts/oc-reflux-reflect.py 经公开 CLI `hermes chat`(ADR 0033 步②,memory 默认开)做(per-role:在每个
      角色 profile 下把该角色本周 digest 沉淀成该角色自己的 skill,curator 治理)。
      —— v1 的 ":8642 POST 伪造 primary turn" 已删(reinvented-wheel + 耦合内部默认值,审计判 off-track)。
 
@@ -117,7 +117,7 @@ def _rotate_pending():
 
 
 # ── ② weekly reflect INPUT: group the pending digest by role ─────────────────
-# The reflect itself — AIAgent(skip_memory=False) per role → role-scoped skill
+# The reflect itself — `hermes chat` per role (ADR 0033 step②) → role-scoped skill
 # self-evolution — lives agent-side in team/scripts/oc-reflux-reflect.py (only that
 # container can import run_agent). This module only prepares + rotates its input.
 
@@ -140,7 +140,7 @@ def _parse_role(line):
 def build_digest_by_role(max_chars=8000):
     """Parse the pending queue → {role: digest_text}, grouped by the [role] tag.
 
-    Each role's digest is what the weekly reflect feeds to AIAgent(skip_memory=False) under THAT
+    Each role's digest is what the weekly reflect feeds to `hermes chat` (memory on) under THAT
     role's profile, so skill self-evolution lands in the right seat (ADR 0021 记忆/技能分层)。"""
     p = _pending_path()
     if not os.path.isfile(p):
