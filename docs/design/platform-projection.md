@@ -1,8 +1,8 @@
 ---
 doc: design
 title: "多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价)"
-adrs: ["0007", "0011", "0013", "0016", "0029"]
-last_reconciled: "2026-06-18"
+adrs: ["0007", "0011", "0013", "0016", "0024", "0029"]
+last_reconciled: "2026-06-19"
 ---
 
 # 多手平台投影 · L2 引擎抽象
@@ -60,6 +60,35 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
    - 顺手:`PLATFORM_TARGETS` 折进 `engines.yaml`,平台清单单一真相源(消软耦合)。
 
 **重构后加第三只手的代价** = engines.yaml 一条 + 各 spec `surfaces:` 加 target + **一个 `bridge/<platform>/adapter`**;brain-mcp 仍 0 改动。
+
+### 4.5 扩展到 N 个平台(~10 个 ruler 手)— 与 [`l2-platforms.md`](l2-platforms.md) 对齐的目标抽象
+
+§4 三刀对 **2 只手**(CC+Codex)够;但"每平台一个 adapter 文件"在 **10 只手**时又是一堆代码。结合 `l2-platforms`
+的平台模型(两轴 profile×project · 内容 1.5 公民 · 自动化悬崖 · MCP 总闸),把目标抽象再收四刀,使"加一路"≈ **填声明**:
+
+1. **描述符脊柱 = profile×project 落点,不是扁平 capability flag**。`l2-platforms` §2 证明真正跨平台不变的只有两轴。
+   `engines.yaml` 的平台 entry 以**两轴落点**为主干(subagent 配置位 = profile 落点;repo 级 vs 全局 = project 落点),
+   内容/自动化支持是挂在上面的可变标志 —— 描述符稳定、可变项隔离。
+
+2. **成本判据 = 平台原生能力,不是 ruler 表覆盖**。`l2-platforms` §6 铁律:**ruler 表是下界 ≠ 平台真实能力**
+   (Cline 原生 MCP 但 ruler 表 MCP 列"—")。所以:平台原生支持某内容 → 能投;**ruler 在场则免写,缺则 OC 自投那一格**。
+   `materialize()` 后端**可插拔**(ruler 投 30 编码手 · `gen-profiles` 投 Hermes · OC 自投 ruler 漏格),ruler 是一个后端非唯一脊柱。
+
+3. **MCP = onboarding 硬门,不是一个可选层**。`l2-platforms` §6 两问:"当不当得了手"看 MCP(总闸,二元)·
+   "复刻丝滑体验"看 hooks+命令(梯度)。落地:**最小可用平台 = MCP + 两轴落点 + rules 即成手;命令/hook 延后、绝不阻塞接入**。
+   降级阶梯:`富命令/hook → standing-rules(AGENTS.md 散文)→ 纯 MCP 工具`,最差也能干活,无平台因缺自动化而"坏"。
+
+4. **每平台 conformance 自测 = 实测 12 意图可达,不信 ruler 表**。加平台必带一个 `platform_selftest <platform>`:真去
+   调 work_*/recall_* 验"能当手"(正因 §6:ruler 说支持 ≠ 真支持)+ 断言 brain-mcp 内**无 if-platform 分支**(漂即红)。
+
+**收四刀后加第 N 路的代价** =
+```
+① engines.yaml 一条描述符(两轴落点 + 内容支持标志 + ruler_id|self)
+② 一个 conformance 自测(实测 MCP 可达 = 能当手)
+③ [可选·延后] 命令/hook adapter —— 不阻塞接入
+brain-mcp 仍 0 改动。
+```
+adapter 代码降级为"ruler+两轴表达不了的真·异类"的逃生舱,不再是默认路径。
 
 ## 5. 结论 / 后续
 
