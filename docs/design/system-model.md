@@ -64,6 +64,29 @@ last_reconciled: "2026-06-18"
 
 ## 一页心智模型
 
+**认知架构(两条正交纵轴 + 人机层):**
+
+```
+ 👤 创始人 ── 📓 notebook(第二大脑 · 人↔脑知识界面 · 贴 L1 · 最上层连人)
+        │
+ ┌── 纵向①:as-code 管理层(=缝/glue,OC 持有,跨 L1–L3)──┐        ┌── 纵向②:能力栈 ──┐
+ │ team〔管能力〕                                       │        │ L1 脑(Hermes)    │
+ │   · profile   = 1 公民  ──确定 bundle(看板拆卡驱动)────┼───────▶│  编排·记忆·学习    │
+ │   · skill/tool= 1.5 公民                            │        │  ↑也是"被管平台"之一│
+ │                         ──推荐 JIT(任务初始化+过程中,─┼───────▶├──────────────────┤
+ │                            人工/自动,装在 L2 手侧)     │        │ L2 通用平台 CC/Codex│
+ │ adr〔管决策〕 · workflow〔管编排模板〕                 │        │  强规划+执行       │
+ │ projector 投影↓ / reflux 回流↑                       │───────▶├──────────────────┤
+ └─────────────────────────────────────────────────────┘        │ L3 垂直工具 MCP/A2A│
+                                                                 │  经网关 scoped 视图│
+                                                                 └──────────────────┘
+```
+
+- **两条正交纵轴**:① **as-code 管理层(=「缝」的具体化)** —— OC 持有、跨 L1–L3,装 team(管能力)/ adr(管决策)/ workflow(管编排),三者共性=声明一处→install/投影的 as-code 模块(对齐 `adr/`·`team/`·`workflows/` 同套 install-*.sh);② **能力栈 L1/L2/L3** —— 能力从哪来。**profile 是唯一同时"被①管理"又"经看板串联②各层"的东西 = 拱心石。**
+- **公民分级**:**profile = 1 公民**(被路由/拆卡)· **skill/tool = 1.5 公民**(进 team-ops 治理 + 有独立 scope,但**不被路由/不进拆卡**——矮 profile 半级)· **notebook = 人机知识层**(连人,不在执行栈内)。
+- **两条投影路径(skill/tool 投影方式 ≠ profile)**:① **profile = 确定 bundle**(看板拆卡驱动,profile 已定义好它要的 skill/mcp,一次性物化);② **skill/tool = 推荐 JIT**(在**任务初始化阶段 + 过程中**,由 advisor/chief-consultant 能力图谱**推荐**——人工或自动——把按需子集**装在 L2 执行手侧**,**不需 kanban、不需 profile**)。后者正是"没用 work 卡 / 没链 profile 也能替 L2 手管 skill/tool"成立的机制,也是 skill/tool 当 1.5 公民(有独立投影路径)的依据。
+- **Hermes 双重身份**:既是**脑**(L1,路由 profile、编排、记忆、学习,中枢不变),也是**被管理的平台之一**(skill/tool 执行器=它→进其 LLM loop;执行器=L2→只投影出去、不进 Hermes loop —— 同 profile 的 `hand` 开关)。
+
 - **OC = 一个原生 Hermes 实例 + 一层薄 glue。** 选非派卡 profile = 日常自主 LLM loop;选派卡 profile(orchestrator)= 拆卡进 kanban。
 - **卡有 4 个源头**(OC chat / CC 意图通道 / workflow / 手动),**任一都喂同一个 source-agnostic 执行后端**。
 - **执行后端按 assignee 的 `hand` 分叉**:`hand=none` → 内部 LLM worker(原生,OC 几乎休眠);`hand≠none` → **bridge 占位进程 + 人在 CC 执行**(OC 自加,日常主路)。
@@ -80,7 +103,7 @@ last_reconciled: "2026-06-18"
 |---|---|---|
 | `description` | **路由面**(什么活派给它) | 拆卡 `kanban_decompose._build_roster` |
 | `hand` | **执行器开关**(脑自己 / 哪只手)= 脑↔手真正的铰链 | `hand=none`→2.a;`hand≠none`→2.b bridge |
-| `skills` / `mcp` | **携带的装备**(随 profile 走,**不独立 scope**) | `<profile>/skills`、`config.mcp_servers` |
+| `skills` / `mcp` | **携带的装备 + 1.5 公民**(profile 用时随它走;**也有独立 scope + 推荐 JIT 投影路径**,见一页心智模型) | `<profile>/skills`、`config.mcp_servers` |
 | 全局 / 项目专属 | **项目域单位**(见下) | roster |
 | 一组 profile | **团队维护单位**(team) | `team/roster.yaml` |
 
@@ -90,7 +113,7 @@ last_reconciled: "2026-06-18"
 - **profile 还自带 `model` 轴**(per-role 选 LLM + provider + base_url,跨 provider 热切;如 `agent-ops` pin `brain-model`、notebook 角色用便宜默认)——这正是 L2「谁强用谁、随时换」落到**角色粒度**的开关。
 - **⚠️ profile 是状态隔离,不是文件系统沙箱**(它不阻止 agent 访问目录外;MCP 还可能跨界泄漏)。真隔离靠 sandbox / `terminal.cwd` 纪律或独立实例 —— 别把 profile 当安全边界。
 - **概念对齐(profile = 业界 L2「Agent」)**:profile 就是业界的 Agent 层 —— CC 里叫 **subagent**、Hermes 里叫 **profile**、A2A 里叫 **AgentCard**、CrewAI 里叫 **Agent(role/goal/backstory)**,同一层;skill/mcp 是其下 L1 工具、team 是其上 L3 编排。逐系统对照表见 [`../../team/README.md`](../../team/README.md) 概念对齐节。
-- **项目域落 profile 这一根轴(不落 skill/mcp 独立轴)。** skill/mcp 从不被独立派卡、只在 agent loop 内消费 → "项目专属" = roster 里打 `project: <slug>` 标签的**角色**,skill/mcp 随角色进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。**OC 统一管理 + 投影,不碰项目 repo**:`roster`(+`project:`)→ `gen-profiles`/`install-team`(Hermes profile,chat 可选)+ `project.sh cc --apply` **项目感知**(按活动 slug 部署到执行器 `~/.claude`、prune 别项目;远程 Codex 同套 `OC_CC_HOME`)。首例 = `ruthless-vc`(`project: idea-factory`)。repo 的 `.claude` 只放"随仓走、仓主自管"的 skill(如 idea-factory `run-llm-batch`)。
+- **项目域:profile 是主轴,skill/mcp 是与之平行的 1.5 公民轴(ADR 0024 修订,正式 ADR 待选定工具后补)。** skill/mcp 仍**不被独立派卡、不进拆卡**(这是 1.5 ≠ 1 的那半级),但**有自己的 project scope** + **推荐式 JIT 投影路径**(任务初始化/过程中,人工或自动,装在 L2 手侧,**不需 kanban/profile**——见一页心智模型)。两种投影并存:① 随 profile 进项目(下文)② 推荐 JIT 直装 L2 手。〔修订动因:集中管理 skill/tool 本就是刚需(认知到位),原"全寄生 profile"是欠考虑;跨平台只是让它藏不住,不是成因。〕 "项目专属" = roster 里打 `project: <slug>` 标签的**角色**,skill/mcp 随角色进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。**OC 统一管理 + 投影,不碰项目 repo**:`roster`(+`project:`)→ `gen-profiles`/`install-team`(Hermes profile,chat 可选)+ `project.sh cc --apply` **项目感知**(按活动 slug 部署到执行器 `~/.claude`、prune 别项目;远程 Codex 同套 `OC_CC_HOME`)。首例 = `ruthless-vc`(`project: idea-factory`)。repo 的 `.claude` 只放"随仓走、仓主自管"的 skill(如 idea-factory `run-llm-batch`)。
 
 ## 章节地图
 
