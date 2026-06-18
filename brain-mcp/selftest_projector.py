@@ -10,7 +10,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-SCRIPT = os.path.join(REPO, "team", "scripts", "project.sh")
+SCRIPT = os.path.join(REPO, "team", "bridge", "project.sh")
 results = []
 
 

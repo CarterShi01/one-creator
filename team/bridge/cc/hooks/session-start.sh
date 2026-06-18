@@ -39,7 +39,7 @@ except Exception:
     head = ""
 if head and head != sha:
     print(f"⚠️ OC 声明已变(物化于 {sha[:7]},仓库现 {head[:7]}):先 git pull 再 "
-          "bash team/scripts/project.sh cc --apply 重新物化,免得角色/工具过时。")
+          "bash team/bridge/project.sh cc --apply 重新物化,免得角色/工具过时。")
 PY
 )"
 fi

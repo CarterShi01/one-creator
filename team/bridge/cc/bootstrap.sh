@@ -36,7 +36,7 @@ fi
 
 # 3) 本地物化:纯文件生成,零 Claude 交互(它会写 ~/.claude/agents、/work、hooks、settings + 版本戳)。
 echo "物化 work-mode (project.sh cc --apply)..."
-bash team/scripts/project.sh cc --apply
+bash team/bridge/project.sh cc --apply
 
 cat <<EOF
 
