@@ -30,6 +30,22 @@ def fm_tools(agent_md):
     return []
 
 
+def expected_hooks_by_event():
+    """Derive expected installed hooks per event from the hooks.yaml registry (anti-drift:
+    don't hardcode counts — track whatever the registry declares enabled+global)."""
+    import yaml
+    reg = yaml.safe_load(open(os.path.join(REPO, "team", "bridge", "cc", "hooks.yaml"),
+                              encoding="utf-8")) or {}
+    out = {}
+    for h in (reg.get("hooks") or []):
+        if not h.get("enabled", True) or h.get("scope", "global") != "global":
+            continue
+        ev, nm = h.get("event"), h.get("name")
+        if ev and nm:
+            out.setdefault(ev, []).append(nm)
+    return out
+
+
 def main():
     if not os.path.exists(SCRIPT):
         print(f"⚠ {SCRIPT} 不存在,跳过"); sys.exit(0)
@@ -72,16 +88,20 @@ def main():
     rfx = os.path.join(home, "hooks", "oc-reflux-deposit.sh")
     check("reflux-deposit hook 已装 + 可执行(ADR 0021,hooks.yaml registry 驱动)",
           os.path.exists(rfx) and os.access(rfx, os.X_OK))
-    # settings.json hooks — registry 驱动:SessionStart×2(session-start/report-back)+
-    # UserPromptSubmit×2(reflux-deposit/board-feedback;周期触发,Stop 不支持 additionalContext)
+    # settings.json hooks — registry 驱动(anti-drift:期望计数从 hooks.yaml 推导,不硬编码;
+    # 加/删 hook 改 hooks.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
     import json
+    EXP = expected_hooks_by_event()
+    exp_ss, exp_ups = EXP.get("SessionStart", []), EXP.get("UserPromptSubmit", [])
     s = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
     ss_cmds = json.dumps(s["hooks"].get("SessionStart", []), ensure_ascii=False)
     ups_cmds = json.dumps(s["hooks"].get("UserPromptSubmit", []), ensure_ascii=False)
-    check("settings.json SessionStart 含 2 个 oc hook(session-start/report-back)",
-          all(x in ss_cmds for x in ("oc-session-start.sh", "oc-report-back.sh")))
-    check("settings.json UserPromptSubmit 含 reflux-deposit/board-feedback",
-          all(x in ups_cmds for x in ("oc-reflux-deposit.sh", "oc-board-feedback.sh")))
+    check(f"settings.json SessionStart 含全部 {len(exp_ss)} 个 oc hook(hooks.yaml registry 驱动)",
+          all(f"oc-{n}.sh" in ss_cmds for n in exp_ss)
+          and len(s["hooks"].get("SessionStart", [])) == len(exp_ss), f"expect {exp_ss}")
+    check("settings.json UserPromptSubmit 含全部 registry 声明的 hook",
+          all(f"oc-{n}.sh" in ups_cmds for n in exp_ups)
+          and len(s["hooks"].get("UserPromptSubmit", [])) == len(exp_ups), f"expect {exp_ups}")
     check("settings.json 无 Stop hook(additionalContext 对 Stop 非法,已全移 SessionStart/UserPromptSubmit)",
           not s["hooks"].get("Stop"))
     # OC gate:不带 OC_SESSION → hook 静默放过(空输出);带 OC_SESSION=1 → 出合法 additionalContext
@@ -127,19 +147,19 @@ def main():
     # 重新物化恢复 stamp(后续幂等检查用)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
 
-    # 幂等:再跑一次,hook 不重复(SessionStart 稳定为 2)
+    # 幂等:再跑一次,hook 不重复(SessionStart 稳定为 registry 声明数)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
     s2 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
-    check("幂等:重复 apply SessionStart 稳定为 2 个 hook(不重复)",
-          len(s2["hooks"]["SessionStart"]) == 2, str(len(s2["hooks"]["SessionStart"])))
+    check(f"幂等:重复 apply SessionStart 稳定为 {len(exp_ss)} 个 hook(不重复)",
+          len(s2["hooks"]["SessionStart"]) == len(exp_ss), str(len(s2["hooks"]["SessionStart"])))
     # prune:模拟旧的 oc Stop hook 残留 → 再 apply 应被清掉(收敛到 registry,治本次 schema 迁移)
     s2["hooks"].setdefault("Stop", []).append(
         {"hooks": [{"type": "command", "command": os.path.join(home, "hooks", "oc-report-back.sh")}]})
     json.dump(s2, open(os.path.join(home, "settings.json"), "w", encoding="utf-8"), ensure_ascii=False)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
     s3 = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
-    check("prune:旧 oc Stop hook 残留被清(收敛 registry,只剩 SessionStart×2)",
-          not s3["hooks"].get("Stop") and len(s3["hooks"]["SessionStart"]) == 2)
+    check(f"prune:旧 oc Stop hook 残留被清(收敛 registry,只剩 SessionStart×{len(exp_ss)})",
+          not s3["hooks"].get("Stop") and len(s3["hooks"]["SessionStart"]) == len(exp_ss))
 
     # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
     import shutil as _sh, yaml as _yaml
