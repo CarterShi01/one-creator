@@ -140,6 +140,14 @@
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
 | **EQ09** | auto | `/equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
 
+## 8. 议事面 discuss（team_discuss / 多 profile 讨论 v1, ADR 0032）— 3 条
+
+| id | zone | 用例 | 验证点 |
+|---|---|---|---|
+| **DSC01** | auto | `team_discuss` 建一张带 `discuss` skill 的议事卡(异步,返回 id+started,不阻塞) | 触发面建卡 + 路由标记 |
+| **DSC02** | auto | 瘦手面(:8930)调 `team_discuss` 被拒(cockpit-only,ADR 0011 失明) | 议事=规划面,手够不到 |
+| **DSC03** | auto | `team_discuss` 拒空议题(不建卡) | 入参校验 |
+
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07
 - ✅ 看板操作 — KB01–16
