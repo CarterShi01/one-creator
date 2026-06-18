@@ -37,12 +37,16 @@ def _kb():
 
 
 def _load_cfg(cfg=None):
+    # ADR 0033 步③:直读 $HERMES_HOME/config.yaml,不 import hermes_cli.config.load_config
+    # (去一个内部符号;①-guard 是 best-effort smoke,直读 yaml 足够,与 oc-reflux-reflect 同范式)。
     if cfg is not None:
         return cfg
+    import yaml
+    home = os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes")
     try:
-        from hermes_cli.config import load_config
-        return load_config() or {}
-    except Exception:
+        with open(os.path.join(home, "config.yaml"), encoding="utf-8") as f:
+            return yaml.safe_load(f) or {}
+    except Exception:  # noqa: BLE001 — 读不到/无效 → 空,①-guard 走兜底,绝不崩
         return {}
 
 
