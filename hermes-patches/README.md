@@ -36,8 +36,14 @@ kanban:
   handoff_roles: [architect, dev, frontend, qa, security, code-reviewer, devops, pm, designer,
                   data, mongolist, content-writer, growth, market-researcher, marketing-lead, seo,
                   social-media, sales, finance, support, researcher]   # roster roles with hand != none
-  handoff_skill: external-bridge          # fallback: also matched if a card carries this skill
+  handoff_skill: discuss                  # ALSO route cards carrying this skill (ADR 0032 议事 v1)
 ```
+
+> **议事路由(ADR 0032 v1)**:`handoff_skill: discuss` 让 `team_discuss` 建的议事卡(`skills=[discuss]`)
+> 在 dispatcher 处匹配 handoff → spawn `handoff_worker_cmd`(bridge)→ bridge 见 `discuss` skill →
+> 起 `oc-discuss.py --card-worker`(chair 主持 + panel 真 profile 经 `hermes -p chat` 轮流议事 → 纪要回写卡 result)。
+> 纯增量:现有 bridge 卡靠 `handoff_roles`(assignee)路由,不依赖本 skill、不受影响。**config.yaml 被 gitignore
+> (含密钥),本块即其版本化真相源 —— 容器重建后照此重设 `handoff_skill: discuss`。**
 
 `handoff_roles` is **derived from the team roster** (every role with `hand != none`, i.e. executed
 by an external agentic hand). Regenerate it when `roster.hand` changes:
