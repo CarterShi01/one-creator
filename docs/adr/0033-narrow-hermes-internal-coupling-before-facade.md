@@ -42,7 +42,9 @@ trigger: "创始人:直连 Hermes 内部接口(AIAgent + brain-mcp L3 原生面)
 1. **消除 6 个私有 `kanban_decompose` 符号**(最脆,下划线=可无预警改):它们只为在 OC 侧**复刻**原生路由 prompt。按 `card-sources.md`,源① 落卡本就由原生 `decompose_task`(公开)拥有、源② 由 CC Opus 自拆——**复刻层可删**,贴合 ADR-0016 原生对齐。`selftest_routing` 逐字比对随之退役(它本就在给一个该删的耦合兜底)。
 2. **AIAgent → 公开 CLI `hermes chat -p`**:`run_agent.AIAgent` 最新最承重(reflux + ADR-0032 议事),且 `_model_kwargs()` 是"裸 AIAgent 不解析 profile 配置"的脆弱补丁。转 CLI subprocess 后用公开面 + CLI 自解析 profile + 丢 hack。**待核实** `hermes chat` 的 `-p/-q/--skip-memory` flag。
 3. **config.load_config → 直读 yaml**(reflux-reflect 已这么干),消 1 个。
-4. **upstream 那 1 个 kanban_db 补丁**(`_default_spawn`/`_handoff_worker_argv`),消补丁维护。
+4. **那 1 个 kanban_db 补丁**(`_default_spawn`/`_handoff_worker_argv`,handoff worker):**留作本地 tracked patch**
+   (`hermes-patches/0001`,钉上游 + 重克隆 `git apply`)。upstream PR **可选、不阻塞**——它设计上 no-op-unless-configured、
+   随时可提;merged 后才谈得上删 patch。契约门已把其符号纳入(没打即红),所以本地保留也不会静默漏。
 
 **残留 ≈ 29 个全公开命名的 kanban_db 函数**(读 + 事务,事务/run-id 绑定**必须**进程内)——最脆的 6 私有 + 最新的 AIAgent 已物理消除。这才轮到兜底件。
 
@@ -64,7 +66,7 @@ trigger: "创始人:直连 Hermes 内部接口(AIAgent + brain-mcp L3 原生面)
 - ✅ **降耦合后重数**:依赖 `kanban_db` 面 = 24 函数 + 2 patch 符号(≤30 ✓);`kanban_decompose` 私有 import = 0
   (步①删,routing.py/score_native.py 清);`run_agent`/`AIAgent` import = 0(步②转公开 CLI `hermes chat`);
   `config.load_config` import = 0(步③直读 yaml)。所有 `kanban_db`(含私有 `_append_event`)收进反腐层
-  `brain-mcp/hermes_native.py` **单门**(production import 站点 5→1);残留 1 个 patch(步④,真 upstream PR 待办)。
+  `brain-mcp/hermes_native.py` **单门**(production import 站点 5→1);残留 1 个 patch(步④ = 留作本地 patch,契约门已兜底;upstream PR 可选、不阻塞)。
 - ✅ **契约 selftest 双档**(`brain-mcp/selftest_hermes_contract.py`,进 run-selftests + CI):vendor 在场跑全集
   (签名 + claim→run-id 守卫→complete 事务冒烟 + `hermes chat` CLI flag);裸 CI 跑静态子集(单门 + 去脆耦合不变量)。
   **实测漂移门有效**:故意要求一个被 rename 的参数 → exit(1) 红。补丁失败也硬 fail(PATCH_SYMBOLS 缺即红)。
