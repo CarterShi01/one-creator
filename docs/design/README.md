@@ -38,7 +38,8 @@ last_reconciled: "2026-06-18"
 | [`learning-loop.md`](learning-loop.md) | reflux v2 · 记忆/skill 分层 · 诚实边界 | 0021 · 0005 |
 | [`workflow.md`](workflow.md) | 声明式确定性卡源 · FK roster · 骑 kanban · cron 触发 · webui 即 UI · 选型(不上 n8n) | 0019 · 0031 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 手↔Hermes 三处一致 · /team /work /learn 假肢 · OC=文件夹属性 · brain-mcp 薄复用不变量 · **含待落地清单** | 0011 · 0013 · 0020 · 0021 · 0004 |
-| [`platform-projection.md`](platform-projection.md) | 多手平台投影 · L2 引擎抽象 open-closed 评估 · 加一只手的代价 · 命令/hook 物化 adapter 三刀重构 · brain-mcp 零改动红线 | 0007 · 0011 · 0013 · 0016 · 0029 |
+| [`platform-projection.md`](platform-projection.md) | 多手平台投影**机制** · L2 引擎抽象 open-closed · 加一只手的代价 · 命令/hook 物化 adapter · brain-mcp 零改动红线 | 0007 · 0011 · 0013 · 0016 · 0029 |
+| [`l2-platforms.md`](l2-platforms.md) | L2 平台**特性/约束**(独立 LLM loop · profile×project 两轴 · 可移植性矩阵)—— 与 platform-projection 互补(它讲机制,本章讲平台本身) | 0024 · 0009 |
 
 > 待建章节:multi-project / deploy(ADR 0004/0018)。
 
