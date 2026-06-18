@@ -72,7 +72,17 @@ codex mcp get brain-mcp
 - `codex mcp get brain-mcp` 只看静态 config;要看 live 工具表用 `codex exec --skip-git-repo-check --sandbox read-only "List the tool names from MCP server brain-mcp"`。
 - **实测枚举出恰好 9 个意图**:work_next/work_context/work_signal/work_alive/work_report + learn_deposit + recall_memory/recall_notebook/recall_board(thin 面;整板/规划/写原语够不到 = ADR 0011 手失明)。
 - 列得出 = 12 意图控制面成功注入 Codex = **Codex 已是 OC 的手**。命令/hook(丝滑体验)是后续机会性 UX,不阻塞。
-- **待做(下一步)**:真 work-loop live —— 路由一张卡给 codex executor,Codex `work_next` 领卡→干→`work_signal(done)`;领卡是 project-scoped,届时验证 Codex 客户端是否报 MCP roots(若 hang 即 [brain-mcp roots] 风险,带 board 参数规避)。
+
+## 3.5 真 work-loop 闭环 —— ✅ 已跑通(2026-06-19)
+在 throwaway board `codex-smoke` 上 create→claim(run 1) 一张卡,Codex(Windows,gpt-5.5)端到端走完:
+1. `work_next(board='codex-smoke')` → 领到卡 + run_id(**带 board → P.resolve 跳过 roots,无 hang**,确认规避有效);
+2. `work_context(task_id, board=…)` → 读到完整原生 worker 上下文;
+3. `work_signal(task_id, run_id=1, sig='done', result=…)` → `{ok:true, sig:done}`。
+随后 bridge(测试里手动)`complete(expected_run_id=1)` → 卡 done。**hand 侧工作环在 wire 上证实可用。**
+
+⚠️ **`codex exec` 非交互审批细节**:`codex exec` 里 MCP 工具调用会被自动判「user cancelled」(无人批准副作用调用);`approval: never` 和 `default_tools_approval_mode="auto"` 都不放行。
+- **自动化(headless exec)**:需 `--dangerously-bypass-approvals-and-sandbox`(冒烟测试用过)或预置信任。
+- **真·交互手(人在 Codex TUI / 创始人驱动)**:首次调 brain-mcp 工具弹一次审批,批准(或「always allow brain-mcp」)即可——**不是阻塞**,是正常一次性授信。
 
 ## 4. 回滚
 - `codex mcp remove brain-mcp` + 删 `$CODEX_HOME/AGENTS.md`(若只为试)。完全可逆。
