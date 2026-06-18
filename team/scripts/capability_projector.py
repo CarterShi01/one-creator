@@ -41,10 +41,19 @@ def _engines_cfg():
     return _load(ENGINES_F, {}).get("engines", {}) or {}
 
 
+def _projection(eng):
+    return (_engines_cfg().get(eng) or {}).get("projection") or {}
+
+
 def platform_targets(eng):
     """该平台内容(1.5 公民)各格原生位 = engines.yaml 的 projection.content;缺则 '?' 哨兵。"""
-    content = ((_engines_cfg().get(eng) or {}).get("projection") or {}).get("content")
+    content = _projection(eng).get("content")
     return dict(content) if isinstance(content, dict) and content else dict(_MISSING_TARGETS)
+
+
+def platform_backend(eng):
+    """该平台投影后端(§4.5 可插拔):ruler(外部工具扇出)| self(OC 自投);缺省 self。"""
+    return _projection(eng).get("projector") or "self"
 
 
 def active_engines(include_planned=False):
@@ -71,6 +80,7 @@ def plan(project, role=None, include_planned=True):
             tools.append({"name": t, "expose": cs.expose_of(t, scope), **ep})
         out["platforms"][eng] = {
             "targets": tgt,
+            "backend": platform_backend(eng),   # §4.5 可插拔:ruler|self(每平台数据驱动)
             "skills": resolved["skills"],
             "tools": tools,
         }
@@ -112,15 +122,25 @@ def ruler_available():
 
 
 def apply(project, role=None):
+    # §4.5 可插拔后端:按每平台 projection.projector 分流。
+    #   self  → OC 自投(skill/rules 随 profile,经 project.sh/adapter 物化;本器不重复投)。
+    #   ruler → 外部工具扇出(在场则 ruler apply,缺则诚实 guard 降级,不静默失败)。
+    engs = active_engines(include_planned=True)
+    self_engs = [e for e in engs if platform_backend(e) == "self"]
+    ruler_engs = [e for e in engs if platform_backend(e) == "ruler"]
+    if self_engs:
+        print(f"# self 后端({', '.join(self_engs)}):skill/rules 随 profile 经 project.sh/adapter 物化,本器不动。")
+    if not ruler_engs:
+        print("# 无 ruler 后端平台 → 本器无需投影(全 self)。")
+        return 0
     if not ruler_available():
-        print("⚠ ruler 不可用 → guard 降级:不静默失败。")
+        print(f"⚠ ruler 后端平台({', '.join(ruler_engs)})需 ruler,但 ruler 不可用 → guard 降级:不静默失败。")
         d, ns, nt = emit_ruler(project, role)
         print(f"  已生成 .ruler/ 草案 → {d}(skills={ns} tools={nt})")
-        print("  真投影需:`npm i -g @intellectronica/ruler` 后对齐 schema 再 `ruler apply`;")
-        print("  或走 direct 降级(projector 直写各平台原生配置,待 Phase B+ 实现)。")
+        print("  真投影需:`npm i -g @intellectronica/ruler` 后对齐 schema 再 `ruler apply`。")
         return 2  # guard exit(非失败:是"未装外部工具"的诚实降级)
     d, ns, nt = emit_ruler(project, role)
-    print(f"ruler 在场 → apply {d}(skills={ns} tools={nt})")
+    print(f"ruler 在场 → apply {d}(skills={ns} tools={nt};平台 {', '.join(ruler_engs)})")
     r = subprocess.run(["ruler", "apply"], cwd=d)
     return r.returncode
 
@@ -140,6 +160,11 @@ def selftest():
         errs.append("plan(idea-factory) 不应含 notebook-gardening skill")
     if not cc1.get("tools"):
         errs.append("plan 应解析出 tools(全局 tool)")
+    # §4.5 可插拔后端:每平台 manifest 必带 backend(ruler|self),数据驱动来自 engines.yaml
+    if cc1.get("backend") != "self":
+        errs.append(f"claude-code 后端应为 self(project.sh 自投),实为 {cc1.get('backend')!r}")
+    if m1["platforms"].get("codex", {}).get("backend") != "ruler":
+        errs.append("codex 后端应为 ruler")
     # 平台原生目标存在,且来自 engines.yaml 单一真相源(Phase 0 不变量:无本地硬编码平台表)
     for e in ("claude-code", "codex"):
         if e in m1["platforms"] and m1["platforms"][e]["targets"]["skills_dir"] == "?":

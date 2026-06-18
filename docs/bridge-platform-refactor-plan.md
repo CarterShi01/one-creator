@@ -8,8 +8,10 @@
 > **进度(2026-06-19):Phase 0 ✅(engines.yaml 吸收 PLATFORM_TARGETS)· Phase 1 ✅(命令 spec 提层 bridge/commands)·
 > Phase 2 ✅(project.sh→bridge/ 派发器 + bridge/cc/apply.sh adapter)· Phase 3 ✅(hooks.yaml→bridge/ambient.yaml 意图点)·
 > Phase 4 ✅(brain-mcp/selftest_platform.py conformance + engines.yaml projection.adapter)· Phase 5 ✅(bridge/codex/apply.sh 骨架)。
-> 全程行为保持(selftest_projector 29/29 + 物化逐字节一致;selftest_platform 8/8)。
-> 余下:§4.5 描述符脊柱化(engines.yaml 两轴落点)+ 真 Codex 接入(登录/skills 格式/MCP 配置核实)。**
+> 全程行为保持(selftest_projector 29/29 + 物化逐字节一致;selftest_platform 10/10)。
+> **§4.5 ✅**:描述符脊柱(selftest_platform 强制每引擎填齐 landing 两轴 + content + ambient + projector + adapter)+
+> 后端可插拔(projection.projector: ruler|self,capability_projector.apply 按引擎分流)。
+> 余下(外部依赖):真 Codex 接入(登录态 / .agents/skills 格式 / 原生 MCP 配置核实——骨架+描述符已就位)。**
 
 ## 目标 & 守的不变量
 

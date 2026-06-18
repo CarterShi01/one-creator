@@ -67,7 +67,24 @@ for eng in targets:
     cfg = engines.get(eng) or {}
     proj = cfg.get("projection") or {}
     content = proj.get("content") or {}
-    # 3. 可投影:projection.content 有 rules/skill/mcp 原生位
+    # 3a. 描述符脊柱(§4.5 脊柱化):profile×project 两轴落点 + 内容/自动化/后端标志齐 = 加平台只填这一块。
+    landing = proj.get("landing") or {}
+    project_axis = landing.get("project") or {}
+    ambient = proj.get("ambient") or {}
+    spine_miss = []
+    if not landing.get("profile"):
+        spine_miss.append("landing.profile")
+    if not (isinstance(project_axis, dict) and project_axis.get("repo") and project_axis.get("global")):
+        spine_miss.append("landing.project.{repo,global}")
+    if "supported" not in ambient or not ambient.get("mechanism"):
+        spine_miss.append("ambient.{supported,mechanism}")
+    if proj.get("projector") not in ("ruler", "self"):
+        spine_miss.append("projector∈{ruler,self}")
+    if not proj.get("adapter"):
+        spine_miss.append("adapter")
+    check(f"[{eng}] 描述符脊柱齐(profile×project 两轴 + ambient + projector + adapter)",
+          not spine_miss, ("缺:" + ", ".join(spine_miss)) if spine_miss else "spine complete")
+    # 3b. 可投影:projection.content 有 rules/skill/mcp 原生位
     ok_content = all(content.get(k) and content.get(k) != "?" for k in ("skills_dir", "rules_file", "mcp"))
     check(f"[{eng}] 可投影:engines.yaml projection.content 齐(rules/skill/mcp 原生位)",
           ok_content, str(content) if not ok_content else f"rules={content.get('rules_file')}")

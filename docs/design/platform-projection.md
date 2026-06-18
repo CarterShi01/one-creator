@@ -65,6 +65,12 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
 
 ### 4.5 扩展到 N 个平台(~10 个 ruler 手)— 与 [`l2-platforms.md`](l2-platforms.md) 对齐的目标抽象
 
+> **状态(2026-06-19):四刀已落地 ①②③④。** ① 描述符脊柱 = `engines.yaml` 的 `projection`(landing 两轴 +
+> content + ambient + projector + adapter),`selftest_platform` 强制每引擎填齐(漂即红);② 后端可插拔 =
+> `projection.projector: ruler|self`,`capability_projector.apply()` 按引擎分流(self 经 adapter / ruler 经外部工具,缺则 guard 降级);
+> ③ MCP onboarding 硬门 + ④ conformance 自测 = `selftest_platform`(红线 + MCP 总闸 + 可投影 + 物化路径)。
+> **余下:真 Codex 接入**(登录态 / `.agents/skills` 格式 / 原生 MCP 配置核实——骨架已就位,属外部依赖)。
+
 §4 三刀对 **2 只手**(CC+Codex)够;但"每平台一个 adapter 文件"在 **10 只手**时又是一堆代码。结合 `l2-platforms`
 的平台模型(两轴 profile×project · 内容 1.5 公民 · 自动化悬崖 · MCP 总闸),把目标抽象再收四刀,使"加一路"≈ **填声明**:
 
@@ -96,7 +102,8 @@ adapter 代码降级为"ruler+两轴表达不了的真·异类"的逃生舱,不�
 
 - **骨对**:单源 spec + `surfaces:` + `engines.yaml` 注册 + 能力投影器参数化 + brain-mcp 全无关 → 加平台**不会损害 CC**。
 - **肉已补(Phase 1–5,2026-06-19)**:命令 spec 提层中立、`project.sh` 成派发器、CC 单体抽成 `bridge/cc/apply.sh` adapter、hook 抽象成 `ambient.yaml` 平台中立意图点、每平台 conformance 自测(`selftest_platform`)、Codex adapter 骨架(`bridge/codex/apply.sh`:AGENTS.md + ambient 降级成 standing 指令 + MCP 注册)→ **加一路 L2 已验证 = 写一个 adapter 文件**(brain-mcp/派发器/别的平台 0 改动)。
-- **余下**:§4.5 的描述符脊柱化(engines.yaml 两轴落点)+ 真 Codex 接入(登录态 / `.agents/skills` 格式 / Codex 原生 MCP 配置核实——骨架已就位)。
+- **§4.5 四刀已落地(2026-06-19)**:描述符脊柱(`selftest_platform` 强制填齐)+ 后端可插拔(`projector: ruler|self`,`capability_projector` 按引擎分流)+ MCP 硬门 + conformance 自测。
+- **余下(外部依赖,非抽象问题)**:真 Codex 接入 = 登录态(OpenAI 账号,跨机在 Windows VPS)+ `.agents/skills` 格式投影 + Codex 原生 MCP 配置核实。adapter 骨架 + 描述符已就位,接入是"填实现",不再是"改抽象"。
 - **不变量提醒**:任何"加平台"动作**绝不准在 brain-mcp 里加 if-platform 分支**(那会把 L2 核心从平台无关退化成平台耦合)——平台差异只准落在 team 的 adapter 层。这是本章要守的红线。
 
 > 注:这是**现状设计评估**,不是历史档。§4.5 落地后回来更新本章 + `last_reconciled`。
