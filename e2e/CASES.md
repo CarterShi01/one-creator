@@ -126,12 +126,27 @@
 
 > round 2 共 70 条:在原 50 条上新增 memory 5 · notebook 2 · reflux 2 · kanban-extra 3 · workflow 3 · routing 3 · governance 2。
 
+## 7. 装备面 capability-projection（1.5 公民 skill/tool）— 9 条
+
+| id | zone | 用例 | 验证点 |
+|---|---|---|---|
+| **EQ01** | auto | `capability_scope --selftest`(scope 一致性不变量 + 解析用例) | 1.5 公民 scope 层正确 |
+| **EQ02** | auto | scope 解析:notebook-manager 含 notebook-gardening,idea-factory 不含 | scope 过滤(不铺平)对 |
+| **EQ03** | auto | `capability_projector --selftest`(manifest + ruler 适配 + guard) | 投影器健全 |
+| **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→.agents/skills | 平台原生目标正确 |
+| **EQ05** | auto | `--apply` 在 ruler 缺位时 guard 降级(不崩、出草案、提示) | 不锁死降级路径 |
+| **EQ06** | brain1 | `advisor equip` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
+| **EQ07** | auto | `checkup` 能力健康节运行(scope 一致/孤儿/别铺平,零 LLM) | team-ops 扩域治理 |
+| **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
+| **EQ09** | auto | `/equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
+
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07
 - ✅ 看板操作 — KB01–16
 - ✅ cc 协同开发 — CC01–10、KB12/CP10（claude -p mock 闭环）
 - ✅ team 管理 — TM01–10
 - ✅ team 核心 profile — CP01–10、TM03/04
+- ✅ 装备面 capability-projection — EQ01–09(scope/投影器/推荐/hook/体检)
 
 ### 跑法速查
 ```bash
