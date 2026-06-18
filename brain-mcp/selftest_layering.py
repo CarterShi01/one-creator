@@ -88,7 +88,7 @@ check("team_api/cockpit_api.register 在 is_orchestrator 块内(条件注册)",
       0 <= m_if < m_team and 0 <= m_if < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
-CMD = os.path.normpath(os.path.join(HERE, "..", "team", "bridge", "cc", "commands"))
+CMD = os.path.normpath(os.path.join(HERE, "..", "team", "bridge", "commands"))
 
 
 def _cmd_tools(fn):

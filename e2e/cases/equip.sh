@@ -75,7 +75,7 @@ except Exception: print('0')" 2>/dev/null)"
 CASE EQ09 equip auto "/equip 命令 + equip hooks 已声明注册(as-code)"
 tc_EQ09() {
   local miss=""
-  [ -f "$REPO_DIR/team/bridge/cc/commands/equip.md" ] || miss="$miss commands/equip.md"
+  [ -f "$REPO_DIR/team/bridge/commands/equip.md" ] || miss="$miss commands/equip.md"
   grep -q "equip-init" "$REPO_DIR/team/bridge/cc/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-init"
   grep -q "equip-suggest" "$REPO_DIR/team/bridge/cc/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-suggest"
   [ -z "$miss" ] && case_pass "/equip 命令 + equip hooks 已注册" || case_fail "缺:$miss"

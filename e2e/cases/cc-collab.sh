@@ -50,7 +50,7 @@ CASE CC06 cc-collab auto "CC discipline artifacts exist (inner/outer-loop contra
 tc_CC06() {
   local ok=1
   [ -f "$REPO_DIR/docs/inner-outer-loop-contract.md" ] || ok=0
-  { [ -f "$HOME/.claude/commands/work.md" ] || [ -f "$REPO_DIR/team/bridge/cc/commands/work.md" ]; } || ok=0
+  { [ -f "$HOME/.claude/commands/work.md" ] || [ -f "$REPO_DIR/team/bridge/commands/work.md" ]; } || ok=0
   [ "$ok" = 1 ] && case_pass "contract doc + /work command present" || case_fail "missing CC discipline artifacts"
 }
 

@@ -43,7 +43,7 @@ last_reconciled: "2026-06-18"
 `scripts/oc` 头里写死:**Hermes chat(webui)和 Hermes CLI 跑同一个大脑、共享 `hermes-home`**(profile/skill/memory/session)——
 "换入口,不换脑"。→ **它俩一致是免费的**(定义一次都有)。真正要工程化的只有 **CC ↔ Hermes-agent**。
 
-- **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/bridge/cc/commands/*.md`,按 frontmatter
+- **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/bridge/commands/*.md`(平台中立,Phase 1 提层),按 frontmatter
   `surfaces:` 物化进各只手 —— `cc`(现行 `~/.claude/commands/`)/ `codex`(将来同份 spec)。机制见 `commands/README.md`。
 - **绝不物化进 Hermes(§4 不对称)**:`/team`/`/work`/`/learn` 在 Hermes 都是**原生**(对话拆派 / dispatcher 自动跑 /
   原生学习),硬给它配 skill 是倒退。所以**不是** roster 那种"两处物化"——roster 物化角色,命令只物化进手。

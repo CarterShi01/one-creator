@@ -93,7 +93,8 @@ for _r in roles:
 
 # 命令(#6 per-hand 物化):commands/*.md 是单一 spec 源;按 frontmatter `surfaces:` 决定物化到哪些手。
 # cc --apply 只装声明含 "cc" 的(缺省=[cc])。**绝不物化进 Hermes**——动词在 Hermes 是原生(见 commands/README.md)。
-_cmddir = os.path.join(HARNESS, "commands")
+# Phase 1:命令 spec 提层到 bridge/commands(平台中立,不再挂 cc/ 下;按 surfaces 投到各手)。
+_cmddir = os.path.join(team, "bridge", "commands")
 def _cmd_surfaces(_p):
     try:
         _m = re.match(r"^---\n(.*?)\n---", open(_p, encoding="utf-8").read(), re.S)
