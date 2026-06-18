@@ -6,8 +6,10 @@
 > 落地后回头把 `platform-projection.md` 的"现状"段更新 + 本文档归档。
 >
 > **进度(2026-06-19):Phase 0 ✅(engines.yaml 吸收 PLATFORM_TARGETS)· Phase 1 ✅(命令 spec 提层 bridge/commands)·
-> Phase 2 ✅(project.sh→bridge/ 派发器 + bridge/cc/apply.sh adapter)· Phase 3 ✅(hooks.yaml→bridge/ambient.yaml 意图点)。
-> 全程行为保持(selftest_projector 29/29 + 物化逐字节一致)。余下:Phase 4(conformance 自测)· Phase 5(Codex adapter 骨架)+ §4.5 描述符脊柱化。**
+> Phase 2 ✅(project.sh→bridge/ 派发器 + bridge/cc/apply.sh adapter)· Phase 3 ✅(hooks.yaml→bridge/ambient.yaml 意图点)·
+> Phase 4 ✅(brain-mcp/selftest_platform.py conformance + engines.yaml projection.adapter)· Phase 5 ✅(bridge/codex/apply.sh 骨架)。
+> 全程行为保持(selftest_projector 29/29 + 物化逐字节一致;selftest_platform 8/8)。
+> 余下:§4.5 描述符脊柱化(engines.yaml 两轴落点)+ 真 Codex 接入(登录/skills 格式/MCP 配置核实)。**
 
 ## 目标 & 守的不变量
 

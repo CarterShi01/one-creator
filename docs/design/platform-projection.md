@@ -95,8 +95,8 @@ adapter 代码降级为"ruler+两轴表达不了的真·异类"的逃生舱,不�
 ## 5. 结论 / 后续
 
 - **骨对**:单源 spec + `surfaces:` + `engines.yaml` 注册 + 能力投影器参数化 + brain-mcp 全无关 → 加平台**不会损害 CC**。
-- **肉已补(Phase 1–3,2026-06-19)**:命令 spec 提层中立、`project.sh` 成派发器、CC 单体抽成 `bridge/cc/apply.sh` adapter、hook 抽象成 `ambient.yaml` 平台中立意图点 → 加 Codex 现在是"写一个 `bridge/codex/apply.sh`",不复制改、不碰别人。
-- **余下**:§4.5 的描述符脊柱化(engines.yaml 两轴落点)+ 每平台 conformance 自测 + 真 Codex adapter 实现(`engines.yaml` codex 的 `projection` 已起头)。
+- **肉已补(Phase 1–5,2026-06-19)**:命令 spec 提层中立、`project.sh` 成派发器、CC 单体抽成 `bridge/cc/apply.sh` adapter、hook 抽象成 `ambient.yaml` 平台中立意图点、每平台 conformance 自测(`selftest_platform`)、Codex adapter 骨架(`bridge/codex/apply.sh`:AGENTS.md + ambient 降级成 standing 指令 + MCP 注册)→ **加一路 L2 已验证 = 写一个 adapter 文件**(brain-mcp/派发器/别的平台 0 改动)。
+- **余下**:§4.5 的描述符脊柱化(engines.yaml 两轴落点)+ 真 Codex 接入(登录态 / `.agents/skills` 格式 / Codex 原生 MCP 配置核实——骨架已就位)。
 - **不变量提醒**:任何"加平台"动作**绝不准在 brain-mcp 里加 if-platform 分支**(那会把 L2 核心从平台无关退化成平台耦合)——平台差异只准落在 team 的 adapter 层。这是本章要守的红线。
 
 > 注:这是**现状设计评估**,不是历史档。§4.5 落地后回来更新本章 + `last_reconciled`。
