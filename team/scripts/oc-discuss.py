@@ -72,10 +72,11 @@ def _render(transcript: list[tuple[str, str]]) -> str:
 def _invoke_profile(role: str, prompt: str, *, max_turns: int = 3, timeout: int = 300) -> str:
     """借 `role` 的身份发言一次 —— 走公开 CLI(ADR 0033 第 2 条),捕获 stdout。
 
-    `hermes -p <role> chat -q "<prompt>"`:`-p` 在 chat 前(dispatcher 原生同款),
-    `-q` 一次性查询、回答打到 stdout。CLI 自己解析该 profile 的 SOUL/记忆/skills/model。
+    `hermes -p <role> chat -q "<prompt>" --quiet`:`-p` 在 chat 前(dispatcher 原生同款),
+    `-q` 一次性查询;`--quiet`=programmatic 模式,stdout 只出 final response(去掉 banner/spinner/
+    tool 预览,session 信息走 stderr)。CLI 自己解析该 profile 的 SOUL/记忆/skills/model。
     """
-    cmd = ["hermes", "-p", role, "chat", "-q", prompt, "--max-turns", str(max_turns)]
+    cmd = ["hermes", "-p", role, "chat", "-q", prompt, "--quiet", "--max-turns", str(max_turns)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env={**os.environ})
     if r.returncode != 0:
         raise RuntimeError(f"hermes -p {role} chat 失败 rc={r.returncode}: {(r.stderr or '')[:300]}")
