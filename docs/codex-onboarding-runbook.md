@@ -23,8 +23,12 @@
 
 ---
 
-## 1.5 【founder · Ubuntu tailnet 管理】—— ⚠️ 前置硬门(当前唯一阻塞,2026-06-19 实测)
-> **实测**:brain-mcp 绑 `100.80.85.62:8930`(tailnet IP),但**未经 `tailscale serve` 前置、tailnet ACL 也未放行 Windows peer → :8930**。
+## 1.5 【founder · Ubuntu tailnet 管理】—— ✅ 已解决并 live 验证(2026-06-19)
+> **状态**:ACL 已放行 Windows peer → `100.80.85.62:8930`;Codex `codex mcp add brain-mcp --url http://100.80.85.62:8930/mcp` 成功,
+> `codex exec` 实测枚举出**恰好 9 个 thin-hand 意图**(work_*/learn_deposit/recall_*,无 team_*/写原语)= MCP 总闸通过 + ADR 0011 手失明在 wire 上由 Codex 客户端证实。
+> **Codex 已是 OC 的第二只手(live)。** 以下为历史记录(放行方式备查)。
+>
+> **实测过的阻塞(已解)**:brain-mcp 绑 `100.80.85.62:8930`(tailnet IP),曾**未经 `tailscale serve` 前置、tailnet ACL 也未放行 Windows peer → :8930**。
 > Windows ping 通 `100.80.85.62`(tailnet 活),但 TCP `:8930` 被拒 → Codex 连不上。**这步只有 founder 能做**(Tailscale admin / 以 session-owner 身份跑 tailscale CLI;a-win shell 跑 tailscale 报 401 = 被另一 Windows 用户占用),且属 [core/exposed 安全分区](../) 决策。
 > 安全前提:此 Windows = 新加坡 **CORE** 私 tailnet 成员(非北京 EXPOSED 测试机)→ 在核心私网内暴露 brain-mcp 合规。
 >
@@ -64,9 +68,11 @@ codex mcp get brain-mcp
 
 ---
 
-## 3. 验证判据(MCP 总闸 = 能不能当手)
-- `codex mcp get brain-mcp` 列出 work_next/work_context/work_signal/work_alive/work_report + learn_deposit + recall_memory/recall_notebook/recall_board = **9 个意图**(thin 面;整板/规划/写原语够不到 = ADR 0011 手失明)。
+## 3. 验证判据(MCP 总闸 = 能不能当手)—— ✅ 已通过(2026-06-19)
+- `codex mcp get brain-mcp` 只看静态 config;要看 live 工具表用 `codex exec --skip-git-repo-check --sandbox read-only "List the tool names from MCP server brain-mcp"`。
+- **实测枚举出恰好 9 个意图**:work_next/work_context/work_signal/work_alive/work_report + learn_deposit + recall_memory/recall_notebook/recall_board(thin 面;整板/规划/写原语够不到 = ADR 0011 手失明)。
 - 列得出 = 12 意图控制面成功注入 Codex = **Codex 已是 OC 的手**。命令/hook(丝滑体验)是后续机会性 UX,不阻塞。
+- **待做(下一步)**:真 work-loop live —— 路由一张卡给 codex executor,Codex `work_next` 领卡→干→`work_signal(done)`;领卡是 project-scoped,届时验证 Codex 客户端是否报 MCP roots(若 hang 即 [brain-mcp roots] 风险,带 board 参数规避)。
 
 ## 4. 回滚
 - `codex mcp remove brain-mcp` + 删 `$CODEX_HOME/AGENTS.md`(若只为试)。完全可逆。
