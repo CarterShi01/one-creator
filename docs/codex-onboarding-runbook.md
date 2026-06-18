@@ -23,8 +23,23 @@
 
 ---
 
+## 1.5 【founder · Ubuntu tailnet 管理】—— ⚠️ 前置硬门(当前唯一阻塞,2026-06-19 实测)
+> **实测**:brain-mcp 绑 `100.80.85.62:8930`(tailnet IP),但**未经 `tailscale serve` 前置、tailnet ACL 也未放行 Windows peer → :8930**。
+> Windows ping 通 `100.80.85.62`(tailnet 活),但 TCP `:8930` 被拒 → Codex 连不上。**这步只有 founder 能做**(Tailscale admin / 以 session-owner 身份跑 tailscale CLI;a-win shell 跑 tailscale 报 401 = 被另一 Windows 用户占用),且属 [core/exposed 安全分区](../) 决策。
+> 安全前提:此 Windows = 新加坡 **CORE** 私 tailnet 成员(非北京 EXPOSED 测试机)→ 在核心私网内暴露 brain-mcp 合规。
+>
+> **推荐(沿用 webui/notebook 的 `tailscale serve` 范式,tailnet-only HTTPS):**
+> ```bash
+> # 在 Ubuntu(以 tailscale session-owner 身份),给 brain-mcp worker 面开一个 tailnet-only HTTPS 前置:
+> tailscale serve --bg --https 9445 http://100.80.85.62:8930
+> tailscale serve status          # 应见 :9445 → brain-mcp
+> ```
+> 之后 Codex 注册用 `https://vm-0-13-ubuntu.tailc5ed2d.ts.net:9445/mcp`(替下面 §2 的 http://100.80.85.62:8930/mcp)。
+> 备选:Tailscale admin ACL 显式 grant Windows-peer → `100.80.85.62:8930`(raw HTTP,不如 serve 一致)。
+
 ## 2. 【Codex 侧 · Windows】—— 整段贴给 Windows 上操作的 agent/人
-> 前置:Windows 已 `codex login`(✓)、在 tailnet 上、能 ping 通 `100.80.85.62`。对 repo **只读**(只 pull,不 commit/push)。
+> 前置:Windows 已 `codex login`(✓)、在 tailnet 上;**且 §1.5 已放行**(否则 :8930 连不上)。对 repo **只读**(只 pull,不 commit/push)。
+> 端点二选一:§1.5 开了 serve → 用 `https://vm-0-13-ubuntu.tailc5ed2d.ts.net:9445/mcp`;ACL 放行 raw → `http://100.80.85.62:8930/mcp`。
 
 ```powershell
 # (1) 拉最新 OC 设计(只读)
