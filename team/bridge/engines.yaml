@@ -70,25 +70,29 @@ engines:
     creds: {mode: per-engine, note: "OpenAI 账号;中国/封号风险见 remote-hand-bridge §2"}
     config:
       kind: skills
-      source: team/bridge/codex-skills.yaml  # 待建
-      applied: "<config_dir>/.agents/skills + AGENTS.md (agentskills.io 格式,≠ CC 插件)"
+      source: roster.yaml(roles.skills)   # 同 CC:skill 真相源是 roster;无单独 codex-skills.yaml
+      # 实测 codex-cli 0.138.0(Windows VPS):skills 落 CODEX_HOME/skills/<name>/SKILL.md(name/description
+      # + metadata frontmatter,= Anthropic SKILL.md 同款格式,≠ 之前误写的 .agents/skills)。
+      applied: "$CODEX_HOME/skills/<skill>/SKILL.md + $CODEX_HOME/AGENTS.md(全局 work-mode)"
     projection:
       landing:
-        profile: ".agents/skills + AGENTS.md"
-        project: {repo: ".agents/ + AGENTS.md", global: "~/.codex/"}
+        profile: "AGENTS.md(单文件汇总角色;Codex 无 CC 的 per-subagent .md 机制)+ skills/<name>/SKILL.md"
+        project: {repo: "项目 AGENTS.md + .codex/config.toml(trusted)", global: "$CODEX_HOME(~/.codex):AGENTS.md/config.toml/skills/"}
       content:
-        skills_dir: ".agents/skills/"
+        skills_dir: "skills/ (CODEX_HOME/skills/<name>/SKILL.md)"
         rules_file: "AGENTS.md"
-        mcp: "native(codex config)"
-      ambient: {supported: false, mechanism: "none(降级成 AGENTS.md standing 指令)"}
+        # 实测 0.138.0:codex 原生支持 streamable-HTTP MCP(brain-mcp 直连,无需 mcp-proxy):
+        #   codex mcp add <name> --url <URL> [--bearer-token-env-var X]  → 写 config.toml [mcp_servers.<name>] {url,...}
+        mcp: "native streamable-http(codex mcp add --url / config.toml [mcp_servers].url)"
+      ambient: {supported: false, mechanism: "none(无 hook → 降级成 AGENTS.md standing 指令)"}
       projector: ruler                   # codex 在 ruler 名单 → ruler 投(在场免写,缺则 self 降级)
       adapter: codex                     # 派发器平台名 = bridge/codex/apply.sh
     invoke:
       local: "CODEX_HOME=${dir} codex exec ${brief}"
-      remote: "mcp-proxy(codex mcp-server stdio→HTTP)"
+      remote: "MCP-over-HTTP(brain-mcp :8930 worker 面;codex mcp add --url 原生直连,跨机经 tailnet)"
     permission_modes: [suggest, auto-edit, full-auto]   # 近似,以 Codex 版本为准
     routing: "targeted / 1-2 文件 / 快速修复 / 原型 → Codex"
-    caveat: "多 harness=同源各自生成,不复用 CC 插件;CC 已覆盖编码,Codex 作二供"
+    caveat: "跨机:codex 在 Windows VPS(CODEX_HOME=C:\\Users\\<u>\\.codex),OC 经 git 契约 + a-win 桥;物化在 Codex 主机本地跑(见 docs/codex-onboarding-runbook.md)"
 
   # 未来引擎模板:复制一条,填 config_dir_env / config.kind+source / invoke / routing 即接入。
   # <future-engine>:

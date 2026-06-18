@@ -68,7 +68,11 @@ for name, h in tools.items():
         flag = "--transport http" if tr == "http" else "--transport stdio --"
         print(f"claude mcp add --scope user {name} {flag} {ep}")
     elif ex == "codex":
-        print(f"# codex MCP '{name}' ({tr}) {ep}   (Codex 配置格式见 engines.yaml codex.config)")
+        # codex-cli 0.138+:codex mcp add <name> (--url <URL> | -- <CMD>...) → 写 config.toml [mcp_servers]
+        if tr == "http":
+            print(f"codex mcp add {name} --url {ep}")
+        else:  # stdio
+            print(f"codex mcp add {name} -- {ep}")
     else:  # brain
         print(f"# hermes-home/config.yaml mcp_servers.{name}: {{transport: {tr}, url: {ep}}}")
 if n == 0:
