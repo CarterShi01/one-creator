@@ -40,10 +40,10 @@ WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # workflows(本功能�
 ROOT = os.path.dirname(WORKFLOWS_DIR)                    # repo root
 ROSTER_YAML = os.path.join(ROOT, "team", "roster.yaml")  # 外键引用 team 域真相源
 
-# kanban_db 进程内直连(对齐 brain-mcp/kanban_tools.py:OC_HERMES_SRC 覆盖,默认 vendor)
-_SRC = os.environ.get("OC_HERMES_SRC") or os.path.join(ROOT, "vendor", "hermes-agent")
-if _SRC and _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
+# ADR 0033:kanban_db 经 brain-mcp 反腐层 hermes_native(全 OC 唯一 import 站点;它自管 vendor path)。
+_BRAIN = os.path.join(ROOT, "brain-mcp")
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
 
 PLACEHOLDER = re.compile(r"\{\{\s*([^}\s]+)\s*\}\}")  # 任意非空白非}的 token 即占位符(中文/typo 也要被 flag)
 GATE_KINDS = {"human"}
@@ -256,7 +256,8 @@ def instantiate(wf, *, board=None, overrides=None, run_id=None, dry=False):
             print(f"  │    {p['body'][:80]}{'…' if len(p['body']) > 80 else ''}")
         return {"anchor": None, "tasks": {}}
 
-    from hermes_cli import kanban_db as kb
+    import hermes_native  # ADR 0033:经反腐层取 kanban_db(唯一 import 站点)
+    kb = hermes_native.kb()
 
     created = {}
     with kb.connect_closing(board=board) as conn:

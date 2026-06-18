@@ -14,13 +14,9 @@ import json
 import os
 import sys
 
-# In the hermes-agent container, hermes_cli is already importable. For local /
-# selftest runs, point OC_HERMES_SRC at vendor/hermes-agent.
-_SRC = os.environ.get("OC_HERMES_SRC")
-if _SRC and _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
-
-from hermes_cli import kanban_db as kb  # noqa: E402
+# ADR 0033:kanban_db 只经反腐层 hermes_native(唯一 import 站点);path 设置也归它。
+import hermes_native  # noqa: E402
+kb = hermes_native.kb()  # eager(本模块原本就 eager;裸 host 无 hermes 时由调用方 try/except 兜)
 
 
 def _open(board=None, db_path=None):

@@ -32,8 +32,8 @@ if _SRC and _SRC not in sys.path:
 
 
 def _kb():
-    from hermes_cli import kanban_db as kb
-    return kb
+    import hermes_native  # ADR 0033:经反腐层取 kanban_db(唯一 import 站点)
+    return hermes_native.kb()
 
 
 def _load_cfg(cfg=None):

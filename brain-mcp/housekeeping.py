@@ -17,14 +17,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling imports
 import kanban_tools as K  # noqa: E402
 
-_SRC = os.environ.get("OC_HERMES_SRC")
-if _SRC and _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
-
-
 def _kb():
-    from hermes_cli import kanban_db as kb
-    return kb
+    import hermes_native  # ADR 0033:经反腐层取 kanban_db(唯一 import 站点;path 设置归它)
+    return hermes_native.kb()
 
 
 def sweep(*, board=None, db_path=None):
