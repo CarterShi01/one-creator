@@ -4,6 +4,9 @@
 打工手不规划,只 founder 座舱(orchestrator)注册本片(server.py 条件注册 + 此处 call-time 兜底)。
 薄包装 L3 适配层(team_tools / routing / plan_tools),**不碰 hermes_cli**(routing 内部才 import 原生)。
 """
+import json as _json
+
+import kanban_tools as K
 import persona as PERSONA
 import plan_tools as PLAN
 import project as P
@@ -60,3 +63,33 @@ def register(mcp, *, io, persona=None):
         if question:
             return TEAM.consult(question)
         return TEAM.roster_query(role=role, capability=capability, division=division, tier=tier)
+
+    @mcp.tool()
+    async def team_discuss(question: str, panel: list[str] | None = None,
+                           chair: str = "chief-consultant", rounds: int = 4,
+                           mode: str = "state_machine",
+                           project: str | None = None, board: str | None = None,
+                           ctx: Context | None = None) -> dict:
+        """召集多个 profile 就一个议题**异步讨论**(议事面,ADR 0032)。建一张议事卡(skills=[discuss]),
+        dispatcher 经 handoff 路由到议事 driver(oc-discuss):chair 主持 + panel 里的**真 profile** 经
+        `hermes -p <role> chat` 轮流发言(借 AutoGen speaker-selection + termination)→ 收敛出
+        【共识 / 分歧 / 建议】纪要,写回卡 result(webui 可看)+ 回流项目记忆 + 飞书通知。
+
+        异步:本调用建卡即返回 id,纪要稍后落 result(议事 ~分钟级,别同步等)。panel 默认 architect+security
+        (设计 vs 风险),chair 默认 chief-consultant。**只 founder 座舱(orchestrator)可调** —— 召集全队
+        议事是规划动作;且议事**只产纪要、不派活、不写 board 结构**(单写者不破,ADR 0008/0009)。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("team_discuss")
+        if not (question or "").strip():
+            return {"error": "empty question"}
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        spec = {"question": question.strip(), "panel": panel or ["architect", "security"],
+                "chair": chair, "rounds": rounds, "mode": mode}
+        r = await io(K.create, "讨论:" + question.strip()[:40], assignee=chair,
+                     body=_json.dumps(spec, ensure_ascii=False), board=sc["board"],
+                     skills=[K.DISCUSS_SKILL])
+        return {"project": sc["board"], "via": sc["via"], "discussion": "started (async)",
+                "panel": spec["panel"], "chair": chair,
+                "note": "议事 driver 异步跑;纪要将落卡 result + 飞书通知(数分钟)。", **r}

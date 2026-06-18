@@ -20,8 +20,8 @@ import os
 INTENTS = frozenset({
     # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
-    # ORCHESTRATE(team):路由契约 / 落卡 / 查团队(cockpit-only,见 COCKPIT_ONLY)
-    "team_surface", "team_commit", "team_roster",
+    # ORCHESTRATE(team):路由契约 / 落卡 / 查团队 / 议事(cockpit-only,见 COCKPIT_ONLY)
+    "team_surface", "team_commit", "team_roster", "team_discuss",
     # LEARN(learn):学习回流回脑
     "learn_deposit",
     # RECALL(横切只读):记忆 / 笔记本 / 看板
@@ -37,7 +37,7 @@ HAND_SURFACE = frozenset({
 })
 
 # team_* 意图 = 规划面,只 founder 座舱(orchestrator)。
-TEAM_INTENTS = frozenset({"team_surface", "team_commit", "team_roster"})
+TEAM_INTENTS = frozenset({"team_surface", "team_commit", "team_roster", "team_discuss"})
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。

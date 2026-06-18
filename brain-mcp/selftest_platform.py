@@ -3,7 +3,7 @@
 
 判一个平台"能不能当 OC 的手 + 加它有没有污染 L2 核心",对 engines.yaml 里每个引擎查:
   1. ★红线:brain-mcp 意图层【无 if-platform 分支】(不按平台身份改行为)——加平台不准污染 L2 核心。
-  2. MCP 总闸(l2-platforms §6):persona 的 12 意图控制面 well-defined(可注入任一 MCP 客户端=能当手)。
+  2. MCP 总闸(l2-platforms §6):persona 的 13 意图控制面 well-defined(可注入任一 MCP 客户端=能当手)。
   3. 可投影:engines.yaml 有该平台 projection.content(rules/skill/mcp 原生位)。
   4. 物化路径:声明 ambient.supported=true 的平台必须有 adapter(bridge/<platform>/apply.sh)且语法通过;
      无 adapter = MCP-only 降级(允许,不阻塞接入——命令/hook 是延后的机会性 UX)。
@@ -52,8 +52,8 @@ for f in _INTENT_FILES:
 check("★红线:brain-mcp 意图层无 if-platform 分支(L2 核心平台无关)",
       not violations, ("违规:" + ", ".join(violations)) if violations else "intent 层零平台分支")
 
-# ── 2. MCP 总闸:12 意图控制面 well-defined ───────────────────────────────────────
-check("MCP 总闸:INTENTS=12 意图", len(P.INTENTS) == 12, str(len(P.INTENTS)))
+# ── 2. MCP 总闸:13 意图控制面 well-defined(+team_discuss 议事,ADR 0032)──────────────
+check("MCP 总闸:INTENTS=13 意图", len(P.INTENTS) == 13, str(len(P.INTENTS)))
 check("MCP 总闸:hand surface well-defined 且 ⊆ INTENTS",
       P.surface_for("hand") == P.HAND_SURFACE and P.HAND_SURFACE <= P.INTENTS, str(len(P.HAND_SURFACE)))
 check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",

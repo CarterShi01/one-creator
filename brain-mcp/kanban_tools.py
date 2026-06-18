@@ -127,6 +127,7 @@ def get(task_id, board=None, db_path=None):
         return {"id": t.id, "title": t.title, "body": t.body,
                 "assignee": t.assignee, "status": t.status, "priority": t.priority,
                 "result": getattr(t, "result", None),
+                "skills": list(getattr(t, "skills", None) or []),
                 "parents": parents, "comments": comments,
                 "attachments": atts, "context": context}
 
@@ -234,14 +235,17 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
         return {"ok": bool(ok)}
 
 
-def create(title, assignee=None, body=None, board=None, db_path=None):
+def create(title, assignee=None, body=None, board=None, db_path=None, skills=None):
     """Create (stage) a card — low-level primitive (Hermes orchestrates via its own native
-    kanban; this is used internally / by selftests). Hands don't create cards (ADR 0009)."""
+    kanban; this is used internally / by selftests). Hands don't create cards (ADR 0009).
+
+    ``skills`` tags the card (e.g. [DISCUSS_SKILL]) so the patched dispatcher routes it to the
+    handoff worker (bridge → discuss driver) instead of a native LLM worker (_handoff_worker_argv)."""
     if not (title or "").strip():
         return {"error": "empty title"}
     with _open(board, db_path) as conn:
-        tid = kb.create_task(conn, title=title.strip(), body=body, assignee=assignee)
-        return {"ok": True, "id": tid, "assignee": assignee,
+        tid = kb.create_task(conn, title=title.strip(), body=body, assignee=assignee, skills=skills)
+        return {"ok": True, "id": tid, "assignee": assignee, "skills": list(skills or []),
                 "board": _label(board, db_path)}
 
 
@@ -318,6 +322,8 @@ def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
 
 # ── bridge:外部手 = 原生 worker 等信号(ADR bridge)─────────────────────────────────────
 BRIDGE_SKILL = "external-bridge"   # 带这个 skill 的卡 → dispatcher spawn bridge,不是 LLM worker
+DISCUSS_SKILL = "discuss"          # 带这个 skill 的卡 → bridge 再分流到议事 driver(oc-discuss.py --card-worker)
+                                   # 路由前置:hermes-home/config.yaml 设 kanban.handoff_skill: discuss(见 ADR 0032)
 SIGNAL_KINDS = {"done", "blocked", "failed"}
 
 

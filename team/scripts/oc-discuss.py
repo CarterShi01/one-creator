@@ -153,11 +153,96 @@ def discuss(
     }
 
 
+# ── card-worker 模式(v1):bridge 分流来的议事卡,跑完回写 result ──────────────────────
+# 路径:team_discuss 建卡(skills=[discuss],body=JSON spec)→ patched dispatcher 经 handoff_skill
+# 路由到 bridge → bridge 见 discuss skill → 起本脚本 --card-worker → 这里读卡跑议事 → K.complete。
+def _parse_spec(info: dict) -> dict:
+    """从卡解析议事参数。body 优先按 JSON {question,panel,chair,rounds,mode};解析不了就把 body/title 当议题。"""
+    body = (info or {}).get("body") or ""
+    spec = {}
+    try:
+        if body.strip().startswith("{"):
+            spec = json.loads(body)
+    except Exception:  # noqa: BLE001 — body 非 JSON 就走兜底
+        spec = {}
+    return {
+        "question": spec.get("question") or body.strip() or (info or {}).get("title") or "(无议题)",
+        "panel": spec.get("panel") or ["architect", "security"],
+        "chair": spec.get("chair") or "chief-consultant",
+        "rounds": int(spec.get("rounds") or 4),
+        "mode": spec.get("mode") or "state_machine",
+        "check_each_round": bool(spec.get("check_each_round", True)),
+    }
+
+
+def run_card(K, card: str, run_id: int, board, *, invoke=None, on_memo=None) -> dict:
+    """card-worker 纯核心(K / invoke / on_memo 可注入 → 离线 selftest)。
+
+    读卡 spec → 跑议事 loop → K.complete(memo, run-id 守卫)。on_memo(out, spec) 做 reflux+通知(best-effort)。
+    返回 {status: completed|superseded, ...}。**只回写 result,不写 board 结构**(ADR 0032 单写者红线)。
+    """
+    info = K.get(card, board=board) or {}
+    spec = _parse_spec(info)
+    out = discuss(spec["question"], spec["panel"], chair=spec["chair"], rounds=spec["rounds"],
+                  mode=spec["mode"], check_each_round=spec["check_each_round"], invoke=invoke)
+    res = K.complete(card, out["memo"], expected_run_id=run_id, board=board)
+    if not (res or {}).get("ok"):
+        return {"status": "superseded", "rounds_run": out["rounds_run"]}
+    if on_memo:
+        try:
+            on_memo(out, spec)
+        except Exception as e:  # noqa: BLE001 — reflux/通知与完成解耦
+            print(f"oc-discuss on_memo skip: {e}", file=sys.stderr)
+    return {"status": "completed", "rounds_run": out["rounds_run"], "stop_reason": out["stop_reason"]}
+
+
+def _card_worker() -> int:
+    """handoff worker 入口:从 HERMES_KANBAN_* env 读议事卡,跑完回写。bridge 在见到 discuss skill 时调本模式。"""
+    card = os.environ.get("HERMES_KANBAN_TASK")
+    run_id = os.environ.get("HERMES_KANBAN_RUN_ID")
+    board = os.environ.get("HERMES_KANBAN_BOARD")
+    if not (card and run_id):
+        print("oc-discuss card-worker: 缺 HERMES_KANBAN_TASK/RUN_ID", file=sys.stderr)
+        return 2
+    brain = os.environ.get("OC_BRAIN_MCP_DIR", "/one-creator/brain-mcp")
+    if brain not in sys.path:
+        sys.path.insert(0, brain)
+    import kanban_tools as K  # noqa: E402 — 容器内 brain-mcp(同 reflux-reflect 的 sys.path 技巧)
+    rid = int(run_id)
+
+    def _on_memo(out, spec):
+        try:
+            import reflux
+            reflux.deposit(out["memo"], slug=board, role="council", title="议事:" + spec["question"][:60])
+        except Exception as e:  # noqa: BLE001
+            print(f"oc-discuss reflux skip: {e}", file=sys.stderr)
+        try:
+            import lark_notify
+            info = K.get(card, board=board) or {}
+            lark_notify.send_text(f"🗣️ 议事完成:{info.get('title') or card}\n纪要已写回卡 {card} 的 result(webui 可看)。")
+        except Exception as e:  # noqa: BLE001
+            print(f"oc-discuss notify skip: {e}", file=sys.stderr)
+
+    try:
+        r = run_card(K, card, rid, board, on_memo=_on_memo)
+        print(f"oc-discuss {card} → {r['status']} ({r.get('rounds_run')}轮/{r.get('stop_reason','-')})")
+        return 0
+    except Exception as e:  # noqa: BLE001 — 任何失败 → block 交回 review(run-id 守卫)
+        try:
+            K.block(card, f"discuss failed: {e}", expected_run_id=rid, board=board)
+        except Exception:  # noqa: BLE001
+            pass
+        print(f"oc-discuss {card} → blocked: {e}", file=sys.stderr)
+        return 1
+
+
 # ── 离线 selftest(dry-run,不调 hermes;本沙箱 / CI 可跑)─────────────────────────
 def _selftest() -> int:
     fails = []
+    n = [0]
 
     def check(name, ok):
+        n[0] += 1
         print(("✅" if ok else "❌") + " " + name)
         if not ok:
             fails.append(name)
@@ -194,8 +279,46 @@ def _selftest() -> int:
     check("_is_stop 认 CONTINUE 不停", _is_stop("VERDICT: CONTINUE")[0] is False)
     check("_is_stop 取最后一条 VERDICT", _is_stop("VERDICT: CONTINUE\nVERDICT: DEADLOCK")[1] == "DEADLOCK")
 
+    # ── card-worker 核心:_parse_spec + run_card(v1)──
+    sp = _parse_spec({"body": '{"question":"做不做X?","panel":["architect","security"],"rounds":3}'})
+    check("_parse_spec 解析 JSON body",
+          sp["question"] == "做不做X?" and sp["panel"] == ["architect", "security"] and sp["rounds"] == 3)
+    sp2 = _parse_spec({"body": "纯文本议题", "title": "T"})
+    check("_parse_spec 非 JSON 兜底(body 当议题 + 默认 panel/chair)",
+          sp2["question"] == "纯文本议题" and sp2["panel"] == ["architect", "security"] and sp2["chair"] == "chief-consultant")
+
+    completed = {}
+
+    class _FakeK:
+        @staticmethod
+        def get(c, board=None):
+            return {"id": c, "title": "议事",
+                    "body": '{"question":"做不做X?","panel":["proposer","skeptic"],"chair":"chief-consultant","rounds":4}'}
+
+        @staticmethod
+        def complete(c, result, expected_run_id=None, board=None):
+            completed.update(card=c, result=result, run_id=expected_run_id)
+            return {"ok": True}
+
+    memo_seen = {}
+    r = run_card(_FakeK, "card-1", 77, "one-creator", invoke=stub,
+                 on_memo=lambda out, spec: memo_seen.update(q=spec["question"], memo=out["memo"]))
+    check("run_card → completed", r["status"] == "completed")
+    check("run_card complete 带 memo + run-id(77),不写 board 结构",
+          completed.get("card") == "card-1" and completed.get("run_id") == 77 and "共识" in completed.get("result", ""))
+    check("run_card 触发 on_memo(reflux/notify 钩子)",
+          memo_seen.get("q") == "做不做X?" and "建议" in memo_seen.get("memo", ""))
+
+    class _StaleK(_FakeK):
+        @staticmethod
+        def complete(c, result, expected_run_id=None, board=None):
+            return {"ok": False, "stale": True}
+
+    r2 = run_card(_StaleK, "card-2", 9, None, invoke=stub, on_memo=lambda *a: None)
+    check("run_card complete 被 run-id 守卫拒 → superseded(非错)", r2["status"] == "superseded")
+
     print()
-    print(f"{'PASS' if not fails else 'FAIL'} — {7 + 1} 项,{len(fails)} 失败")
+    print(f"{'PASS' if not fails else 'FAIL'} — {n[0]} 项,{len(fails)} 失败")
     return 0 if not fails else 1
 
 
@@ -209,11 +332,15 @@ def main(argv):
     ap.add_argument("--rounds", type=int, default=4, help="最大轮数(硬上限)")
     ap.add_argument("--mode", default="state_machine", choices=["state_machine", "round_robin"])
     ap.add_argument("--no-check", action="store_true", help="不每轮判终止(省调用,跑满 rounds)")
+    ap.add_argument("--card-worker", action="store_true",
+                    help="handoff worker 模式:从 HERMES_KANBAN_* env 读议事卡跑完回写 result(bridge 调,v1)")
     ap.add_argument("--selftest", action="store_true", help="离线 dry-run 自测,不调 hermes")
     a = ap.parse_args(argv)
 
     if a.selftest:
         return _selftest()
+    if a.card_worker:
+        return _card_worker()
     if not a.question:
         ap.error("需要 --question(panel/chair 有默认值;或用 --selftest)")
     out = discuss(a.question, a.panel, chair=a.chair, rounds=a.rounds,

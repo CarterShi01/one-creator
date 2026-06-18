@@ -5,7 +5,7 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面 ⊆ 12 意图;手面恰好 = 9 执行意图。
+  1. 手面 ⊆ 13 意图全集;手面恰好 = 9 执行意图。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_api/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
@@ -40,8 +40,8 @@ import persona as P  # noqa: E402
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM = set(P.DEMOTED), set(P.TEAM_INTENTS)
 
-# ── 1. 手面 ⊆ 12 意图 ───────────────────────────────────────────────────────
-check("len(INTENTS)==12 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 12 and HAND <= INT)
+# ── 1. 手面 ⊆ 意图全集(13:+team_discuss 议事,ADR 0032)────────────────────────
+check("len(INTENTS)==13 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 13 and HAND <= INT)
 check("HAND_SURFACE 恰好 9 执行意图",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
@@ -156,4 +156,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:手面=12 意图子集、写原语下沉 cockpit、薄复用原生、server 瘦装配 —— sound。")
+print("✅ 三层纵切不变量:手面=13 意图子集、写原语下沉 cockpit、薄复用原生、server 瘦装配 —— sound。")

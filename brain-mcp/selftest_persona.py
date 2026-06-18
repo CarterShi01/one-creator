@@ -42,7 +42,7 @@ def main():
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
 
-    check("INTENTS = 12 个意图", len(INT) == 12, str(sorted(INT)))
+    check("INTENTS = 13 个意图(+team_discuss 议事)", len(INT) == 13, str(sorted(INT)))
     check("HAND_SURFACE = 9 个执行意图 ⊆ INTENTS", len(HAND) == 9 and HAND <= INT)
     check("HAND_SURFACE 恰好 = work_*/learn_deposit/recall_*",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",

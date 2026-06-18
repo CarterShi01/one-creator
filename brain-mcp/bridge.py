@@ -37,6 +37,7 @@ if _SRC and _SRC not in sys.path:
 
 DONE, BLOCKED, FAILED = "done", "blocked", "failed"
 BRIDGE_SKILL = K.BRIDGE_SKILL   # cards carrying this skill spawn a bridge, not an LLM worker
+DISCUSS_SKILL = K.DISCUSS_SKILL  # cards with this skill → run the discuss driver, not the wait-loop (v1, ADR 0032)
 
 # Max-wait backstop: a human-driven external hand never "crashes" — it finishes, or is abandoned by
 # decision — so the bridge heartbeats the run open indefinitely while it waits. To stop a FORGOTTEN
@@ -189,6 +190,20 @@ def main():
     board = os.environ.get("HERMES_KANBAN_BOARD")
     if not card or not run_id:
         sys.exit("bridge: missing HERMES_KANBAN_TASK / HERMES_KANBAN_RUN_ID")
+
+    # 议事卡分流(v1, ADR 0032):带 discuss skill 的卡不是"占位等人驱动",而是跑议事 driver
+    # (oc-discuss --card-worker)。本进程 = 配置的 handoff_worker_cmd(单一入口),按 skill 二次分发
+    # → 零改补丁、零改部署配置。driver 完成卡后本进程随之干净退出(卡已 done,不触发 crash 断路器)。
+    info0 = K.get(card, board=board) or {}
+    if DISCUSS_SKILL in (info0.get("skills") or []):
+        import subprocess
+        script = os.environ.get(
+            "OC_DISCUSS_SCRIPT",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "team", "scripts", "oc-discuss.py"))
+        print(f"bridge {card}: discuss skill → 起议事 driver {os.path.basename(script)}")
+        r = subprocess.run([sys.executable, os.path.abspath(script), "--card-worker"], env=dict(os.environ))
+        sys.exit(r.returncode)
+
     interval = int(os.environ.get("OC_BRIDGE_INTERVAL_SECONDS", "120"))
     signal_poll = int(os.environ.get("OC_BRIDGE_SIGNAL_POLL_SECONDS", "5"))
 
