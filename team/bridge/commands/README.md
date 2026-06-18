@@ -46,5 +46,6 @@ frontmatter 缺 `surfaces` = 缺省 `[cc]`。**加命令 = 放个 .md(声明 sur
 | `/brain` | Hermes **是脑本身**,不需要"理解脑"的手册 | handbook 纯手侧,Hermes 不需要 |
 
 **三处一致焊在哪**:不是"把命令物化进 Hermes",而是 **命令底层都打 brain-mcp,而 brain-mcp 薄复用原生**
-(`team_surface` = 原生 `_SYSTEM_PROMPT`;`work_signal`/`team_commit` reuse 原生 `kanban_decompose`)。
-CI `brain-mcp/selftest_routing.py` 守这个不变量(漂了即红)。Hermes chat = Hermes CLI(同脑),一致免费。
+(`team_surface` = 同一份 roster 描述;`work_signal`/`team_commit` reuse 原生公开 `decompose_task`/`kanban_db`)。
+ADR 0033:去掉了对 `kanban_decompose` 私有 prompt 的复刻(路由面=描述,ADR 0016);CI `brain-mcp/selftest_hermes_contract.py`
+守残留 kanban_db 契约面(漂了即红)。Hermes chat = Hermes CLI(同脑),一致免费。

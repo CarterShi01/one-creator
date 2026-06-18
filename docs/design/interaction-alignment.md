@@ -47,7 +47,7 @@ last_reconciled: "2026-06-18"
   `surfaces:` 物化进各只手 —— `cc`(现行 `~/.claude/commands/`)/ `codex`(将来同份 spec)。机制见 `commands/README.md`。
 - **绝不物化进 Hermes(§4 不对称)**:`/team`/`/work`/`/learn` 在 Hermes 都是**原生**(对话拆派 / dispatcher 自动跑 /
   原生学习),硬给它配 skill 是倒退。所以**不是** roster 那种"两处物化"——roster 物化角色,命令只物化进手。
-- **三处一致真正焊在 §2 的不变量**(brain-mcp 薄复用原生 contract),**不是**焊在"命令物化到 Hermes";CI `selftest_routing` 守它。
+- **三处一致真正焊在 §2 的不变量**(brain-mcp 薄复用原生 contract),**不是**焊在"命令物化到 Hermes";路由面 = 同一份 roster 描述(ADR 0016/0033;原 `selftest_routing` 逐字比对已退役,改由 `selftest_hermes_contract` 守残留 kanban_db 契约面)。
 
 ## 4. 四个手命令 = 人↔脑交互的正交基(够到原生的假肢,不对称)
 
