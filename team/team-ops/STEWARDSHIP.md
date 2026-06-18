@@ -66,3 +66,21 @@ python3 team/team-ops/checkup.py --repeat 5
 | 日期 | 改动 | 为什么 |
 |------|------|--------|
 | 2026-06-12 | 建 team-ops 治理体系(binding+checkup+本 playbook) | 借 harness 方法论管原生队,复用底座、自建薄操作面 |
+
+---
+
+## skill / tool 生命周期(1.5 公民,capability-projection 方案)
+
+skill/tool 和 profile 一样进 team-ops 治理,但矮半级(有 scope、被治理,**不进路由/拆卡**)。
+真相源:`tools.yaml`(tool 端点)· `skills/`+`capability-descriptions.yaml`(skill)· `capability-scope.yaml`(作用域)。
+
+**加一个 skill/tool**:① 定义(tool→`tools.yaml`;skill→`skills/<name>.md` 或描述进 `capability-descriptions.yaml`)
+② 若非全局,在 `capability-scope.yaml` 加 scope(projects/roles)③ 跑 `capability_scope.py --selftest`(一致性)
+④ vet 第三方(看源/权限/license;skill 市场无安全保证,自己 curate)。
+
+**分配/调 scope**:改 `capability-scope.yaml`(只列偏离全局的);projector 按"活动 project ∩ scope"投影。
+**别铺平**:单 scope 暴露 tool 数有软上限(`defaults.flat_expose_max`),超了 `checkup` 告警 → 收窄。
+
+**退/合**:`checkup` 报"孤儿 skill(没角色用、没 scope 声明)"→ 确认是 equip-only 还是该退;重叠的合并定义。
+
+**体检**:`python3 team/team-ops/checkup.py --no-run`(零 LLM)= 角色审计 + **能力健康(scope 一致/孤儿/别铺平)**。
