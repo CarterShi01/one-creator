@@ -3,6 +3,9 @@
 在**同一台 Ubuntu(腾讯云)**上为 partner 建隔离 OS 用户,让其 CC 具备与 founder 等同的能力
 (同一个脑 + 同一批看板/记忆/团队 + Windows 桥),`ssh tx` 免密进。**首次实施:2026-06-13,用户 `tseme`。**
 
+> 📖 **本份 = 首次开机/provisioning(创始人 root 侧)**;partner 装好之后**怎么日常用 OC + CC**,
+> 见配套的 [`partner-oc-cc-operating-manual.md`](partner-oc-cc-operating-manual.md)(给 tseme 的零基础操作手册)。
+
 > 🔴 **凭证策略变更(2026-06-18,硬性)**:**partner 必须用自己的 Anthropic 账号**;**绝不再拷 founder 的
 > `.credentials.json`**。跨**用户**共享订阅凭证 = Anthropic 明确的封号触发(见记忆 `oauth-haiku-shim-caused-account-ban`)。
 > 下面 **Part 1 步骤 4 / Part 2 的"拷 token + 并账号字段"段已作废**,改为 partner 自登(已就地标注)。
