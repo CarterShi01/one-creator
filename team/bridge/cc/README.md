@@ -18,7 +18,8 @@
 ```
 team/bridge/cc/
 ├── README.md                 # 本文 = 设计
-├── bootstrap.sh              # 一条命令把 work-mode 装到「任意一台机」(tailnet 自检→pull→--apply→提示登录)
+├── oc-init.sh                # ★一条命令初始化(tailnet 自检→条件 pull→cc --apply→brain-mcp 座舱自动注册→可选 Windows 手→登录提示)
+├── bootstrap.sh              # [兼容别名] exec oc-init.sh(保留给既有跨机 runbook 引用)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
 ├── commands/
 │   └── work.md               # /work slash 命令(work_next→按 assignee spawn @<role>→并行→work_signal 回写)
@@ -70,10 +71,9 @@ team/scripts/project.sh cc --apply
 ```bash
 tailscale up                                              # 入网(同一 tailnet 才够得着 brain-mcp)
 git clone git@github.com:CarterShi01/one-creator.git && cd one-creator   # 取声明(对此 repo 只读)
-OC_TS_IP=100.80.85.62 bash team/bridge/cc/bootstrap.sh  # tailnet 自检 → pull → --apply → 提示后续
-# 之后按提示手跑(碰 Claude CLI / 需登录,脚本不替你做):
-#   claude mcp add --scope user brain-mcp --transport http http://100.80.85.62:8930/mcp   # --apply 已打印此行
-#   claude        # 首次交互登录
+OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --apply→brain-mcp 座舱自动注册
+# brain-mcp 已由 apply.sh 自动注册(无需手敲);之后只剩登录(脚本不替你做):
+#   claude        # 首次交互登录(自己账号)
 ```
 
 ### #1 项目身份寻址 + 两侧对齐(brain-mcp/project.py)
@@ -122,5 +122,5 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/bootstrap.sh  # tailnet 自检 → pul
   brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
 - ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`bootstrap.sh` 一键上新机;**#1** board 按 repo 身份寻址
   (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `.oc-harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。
-- ⬇ **装好后你还需手动跑一次**输出里的 `claude mcp add --scope user brain-mcp …`(注册手面),并设 `OC_TS_IP`;首次本机 `claude` 登录。
+- ✅ **brain-mcp 注册已自动**(apply.sh 内置 P1 块,座舱 :8932 默认 / `OC_BRAIN_PORT=8930` 失明);装好后只剩设 `OC_TS_IP` + 首次本机 `claude` 登录。
 - Codex 对等 = 未来 `team/bridge/codex/`(其隔离/工具收窄机制另核,ADR 0013)。
