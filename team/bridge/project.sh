@@ -9,7 +9,7 @@
 #
 # 用法:  team/bridge/project.sh <cc|codex|brain> [--apply]
 # 真相源 = team/tools.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
-# 兼容:旧路径 team/scripts/project.sh 是指向本文件的 softlink(过渡期;一版后删)。
+# (ADR 0034:旧 team/scripts/project.sh softlink 已删,所有引用统一到本路径。)
 set -euo pipefail
 # 经 readlink 解到真实位置 → softlink 调用也能正确定位 bridge/(否则 BRIDGE_DIR 会落到 scripts/)。
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"

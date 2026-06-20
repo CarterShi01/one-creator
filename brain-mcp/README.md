@@ -123,7 +123,7 @@ python3 brain-mcp/selftest_persona.py     # persona — hand 失明门(ADR 0011)
 python3 brain-mcp/selftest_multibrain.py  # 多脑 — create→executor-pull→complete(CC/Codex 各拉各的)
 python3 brain-mcp/selftest_notebook.py    # notebook — search/read/越界防护(隔离临时库)
 python3 brain-mcp/selftest_projector.py   # projector — roster→各执行器 subagent/注册物化
-bash team/scripts/project.sh cc           # projector:打印 CC 的 tool-hand 注册(物化)
+bash team/bridge/project.sh cc           # projector:打印 CC 的 tool-hand 注册(物化)
 ```
 - kanban selftest 用 `OC_HERMES_SRC=vendor/hermes-agent` 直接 import 真 `kanban_db`,跑全闭环,不碰真实看板。
 - project/memory selftest 用临时目录/假 ctx —— 全离线、零花费。

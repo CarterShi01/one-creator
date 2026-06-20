@@ -38,7 +38,7 @@ team/bridge/cc/
 
 ## 一条命令安装(扩展现有 projector)
 ```bash
-team/scripts/project.sh cc --apply
+team/bridge/project.sh cc --apply
 ```
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
 1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。

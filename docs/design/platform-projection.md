@@ -56,7 +56,7 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
    平台机制相关的(hooks、materializer)留 `bridge/<platform>/`(`cc/`)。**多 surface 的东西不再挂在某个平台名目录下。**
 2. ✅ **`project.sh` → 派发器 + 平台 adapter**:`bridge/project.sh` 是薄派发器,`--apply` → `bridge/<platform>/apply.sh`;
    CC 单体已抽成 `bridge/cc/apply.sh`(materialize_cc)。加平台 = **加一个 adapter 文件,不碰别人**(真 open-closed)。
-   旧路径 `team/scripts/project.sh` = 指向新位置的 softlink(过渡;一版后删)。
+   ~~旧路径 `team/scripts/project.sh` = 指向新位置的 softlink(过渡;一版后删)。~~ **已删(ADR 0034 减法)**:所有活引用已统一到 `team/bridge/project.sh`。
 3. ✅ **抽象"ambient 注入点"**:hook 从"CC 事件名"抽象成平台中立**意图点**(`session-start` / `periodic-nudge` /
    `post-turn` / `pre-tool`),声明在 `bridge/ambient.yaml`;intent→机制映射在 adapter(CC `INTENT_TO_CC_EVENT`;
    不支持 ambient 的平台降级成 `AGENTS.md` standing 指令)。

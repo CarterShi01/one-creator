@@ -56,7 +56,7 @@ python3 team/scripts/advisor.py show <ID>           # 查详情(R角色/S skill/
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认 core
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all  # 含 optional
 # 投影到 CC 执行器(subagent;项目感知,只装该项目的项目级角色):
-OC_PROJECT=<slug> bash team/scripts/project.sh cc --apply
+OC_PROJECT=<slug> bash team/bridge/project.sh cc --apply
 # 刷新全景 + 能力图谱:
 bash team/scripts/gen-team.sh && python3 team/scripts/advisor.py build
 ```

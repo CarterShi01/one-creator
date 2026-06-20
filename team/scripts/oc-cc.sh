@@ -24,7 +24,7 @@ case "${1:-}" in
   status)
     echo "== CC 已注册的 brain-mcp 端点 =="
     claude mcp list 2>/dev/null | grep -i brain-mcp \
-      || echo "(未注册 brain-mcp —— 跑 team/scripts/project.sh cc --apply,或本脚本)"
+      || echo "(未注册 brain-mcp —— 跑 team/bridge/project.sh cc --apply,或本脚本)"
     exit 0;;
 esac
 

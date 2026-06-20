@@ -3,7 +3,7 @@
 # tool = 无脑能力端点(MCP server / CLI),按动作调用一次(invoke: tool)。
 # 这是 ADR 0007 三层里【① 声明层】的一部分:结构进 git,部署值走 ${ENV}(不进 git)。
 # brain-mcp 的 team_manifest 从这里 + roster.yaml + engines.yaml 派生【② 发现面】;
-# team/scripts/project.sh 从这里【③ 物化】成各执行器的注册(claude mcp add / codex / 大脑 config.yaml)。
+# team/bridge/project.sh 从这里【③ 物化】成各执行器的注册(claude mcp add / codex / 大脑 config.yaml)。
 #
 # 字段:invoke(tool)· kind · transport(http/stdio/cli)· endpoint · identity · targets(谁能装/用)·
 #       does · 可选 note/ref。targets=[any-mcp] 表示任何 MCP 客户端(CC/Codex/Cursor…)都能连。

@@ -1,7 +1,7 @@
 # OC 手命令 spec(command-spec 单一源,#6)
 
 本目录的 `*.md` 是 OC 手命令的**单一真相源**(`/work` `/team` `/learn` `/brain`)。projector
-`team/scripts/project.sh cc --apply` 按每个 spec 的 frontmatter `surfaces:` 把它**物化进各只手**。
+`team/bridge/project.sh cc --apply` 按每个 spec 的 frontmatter `surfaces:` 把它**物化进各只手**。
 
 **四轴正交基(完整 + 封顶):** `/work`=执行 · `/team`=规划 · `/learn`=回流 · `/brain`=理解(只读·非功能)。
 前三"对脑做事",`/brain` "理解脑"。**`/brain` 是第 4 也是最后一个命令**——以后"读关于系统"的 meta 需求进它的 section,不开新命令。
