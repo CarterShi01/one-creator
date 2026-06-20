@@ -92,6 +92,7 @@ last_reconciled: "2026-06-20"
 - [x] 3.1(核心)`brain-mcp/surface.py`:`surface_for(principal, role)` 解析器 + `emit_manifests` → `.gen/surfaces/<role>.json`(28 份)。设计澄清:座舱面=founder principal 特权,非 roster 角色能力;worker 角色一律 HAND_SURFACE。待:把 emit 接进 build。
 - [ ] 3.2 `server.py` 工具注册改读连接 (principal,role) 的 manifest(替 `is_orchestrator()` env 二分);运行时按同一 manifest 断言(去重两套硬名单)  ⚠️ **碰 live brain-mcp,部署步骤**
 - [ ] 3.3 连接寻址 `role-in-URL`(`:8930/p/<principal>/role/<role>`);adapter 写进 `.mcp.json`;principal 落审计  ⚠️ **碰 live**
+  - ⚠️ **保功能审计发现的两处必修**(现行 env 部署不踩,role-in-URL 必处理):① `team_api`/`cockpit_api`/`recall_board` 的 14+1 处内部 `is_orchestrator()` 闸读 env,须改读连接的 (principal,role)——否则按连接发 cockpit 面但 env=hand 时工具被注册却被内部 deny;② `recall_api.py:62` recall_board 忽略传入 `persona` 参数直接读 env,须改读连接 role。即:把 (principal,role) 透进工具体,内部闸与注册闸同源于连接而非 env。
 - [ ] 3.4 下掉 `OC_MCP_PERSONA`;`persona.py` 工具集真相源保留、env 闸由 surface.py 取代  ⚠️ **碰 live**
 - [x] 3.5 **契约 #9/#1 硬校验**:`surface.py` selftest 证 worker manifest=执行面(无 team_*/写原语)+ 含 learn_deposit/recall;cockpit+founder=全面;未授权 cockpit **fail-closed 降级**
 - 验证:✅ surface selftest 过。待(部署步骤):e2e CC/codex 手枚举工具=执行面;reflux e2e 不断;**零 Hermes 改动**确认。
