@@ -49,21 +49,26 @@ PREAMBLE = ("你是 OC 的「{role}」执行 subagent(ADR 0011/0013 收窄单元
             "返回 `BLOCKED: <门>`,由 driver 交回创始人 YES;③ 发现需别的角色/跨项目的活 → 在结果里说明(suggest),"
             "**不自己建卡/改 board 结构**;④ 只在本卡 scope 内行动,不顺手碰别的。")
 
+# ADR 0034 v2:hand/project/skills/mcp/description 经 roster_v2.role_view 派生(v2 结构 labels/descriptor/bind)。
+sys.path.insert(0, os.path.join(team, "scripts"))
+import roster_v2 as rv2
+
 made = []
 for r in roles:
-    name = r.get("name")
-    hand = r.get("hand", defaults.get("hand", "claude-code"))
+    v = rv2.role_view(r, roster)
+    name = v["name"]
+    hand = v["hand"]
     if not name or hand == "none":
         continue
     # 项目级 profile:只在所属项目部署;别的项目 / 无项目上下文 → 跳过(下方 prune 删残留)。
-    proj = (r.get("project") or "").strip()
-    if proj and proj != active_slug:
+    proj = v["project"]
+    if proj != "*" and proj != active_slug:
         continue
     cls = role_class.get(name, default_class)
     tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
-    skills = r.get("skills", []) or []
-    mcp = r.get("mcp", []) or []
-    fm = ["---", f"name: {name}", f"description: {(r.get('description','') or '')[:200]}",
+    skills = v["skills"]
+    mcp = v["mcp"]
+    fm = ["---", f"name: {name}", f"description: {(v['description'] or '')[:200]}",
           f"tools: {', '.join(tools)}"]
     if skills:
         fm.append(f"skills: {', '.join(skills)}")
@@ -72,7 +77,7 @@ for r in roles:
     # 不写 model:继承 driver 会话模型(flat Max ②);绝不写 tc-code(那是 Hermes ①)。
     fm.append("---")
     body = (PREAMBLE.format(role=name) + "\n\n"
-            f"职责与边界:{r.get('description','') or ''}\n")   # 全原生:description 含 【交付物】/【不做】
+            f"职责与边界:{v['description'] or ''}\n")   # 全原生:description 含 【交付物】/【不做】
     with open(os.path.join(HOME, "agents", f"{name}.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(fm) + "\n\n" + body)
     made.append((name, cls, tools))

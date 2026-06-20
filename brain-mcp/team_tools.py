@@ -33,14 +33,19 @@ def _load_roster():
     if not isinstance(d, dict):
         return d or []
     roles = d.get("roles", []) or []
-    # roster.yaml declares team-wide `defaults:` (e.g. hand: claude-code); a role only
-    # writes a field when it OVERRIDES the default (orchestrators set hand: none). Merge
-    # defaults into each role so consumers see RESOLVED values, not None for inherited
-    # fields — otherwise roster_query reports hand=null for every executor role.
-    defaults = d.get("defaults", {}) or {}
-    if defaults:
-        roles = [({**defaults, **r} if isinstance(r, dict) else r) for r in roles]
-    return roles
+    # ADR 0034:roster 是 v2(labels/descriptor/bind),经 roster_v2.role_view 派生成 v1 形状 dict
+    # (name/hand/project/tier/division/autonomy/description/skills/mcp/plugins/toolsets resolved),
+    # 下游(roster_query/project_roster/routing_surface/role_executor/team_manifest/consult)零改动。
+    try:
+        import sys
+        sys.path.insert(0, os.path.join(_team_dir(), "scripts"))
+        import roster_v2 as rv2
+        return [rv2.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
+    except Exception:  # noqa: BLE001 — roster_v2 不可用 → 回退旧 defaults 合并(向后兼容 v1 roster)
+        defaults = d.get("defaults", {}) or {}
+        if defaults:
+            roles = [({**defaults, **r} if isinstance(r, dict) else r) for r in roles]
+        return roles
 
 
 def roster_query(role=None, capability=None, division=None, tier=None):
