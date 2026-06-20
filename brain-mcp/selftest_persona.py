@@ -42,10 +42,11 @@ def main():
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
 
-    check("INTENTS = 13 个意图(+team_discuss 议事)", len(INT) == 13, str(sorted(INT)))
-    check("HAND_SURFACE = 9 个执行意图 ⊆ INTENTS", len(HAND) == 9 and HAND <= INT)
-    check("HAND_SURFACE 恰好 = work_*/learn_deposit/recall_*",
-          HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
+    check("INTENTS = 14 个意图(+team_discuss 议事 + work_peek sibling Sprint 3.S1)",
+          len(INT) == 14, str(sorted(INT)))
+    check("HAND_SURFACE = 10 个执行意图 ⊆ INTENTS", len(HAND) == 10 and HAND <= INT)
+    check("HAND_SURFACE 恰好 = work_*/work_peek/learn_deposit/recall_*",
+          HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report", "work_peek",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
     check("team_* 是 cockpit-only(不在手面)", TEAM <= COCK and TEAM.isdisjoint(HAND))
     check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))

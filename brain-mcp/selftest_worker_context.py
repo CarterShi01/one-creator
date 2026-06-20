@@ -49,6 +49,54 @@ def main():
     check("context 含卡号 + assignee", c in g["context"] and "security-dev" in g["context"])
     check("结构化 parents 字段保留(back-compat)", any(pp["id"] == p for pp in g["parents"]))
 
+    # ── Sprint 1.B:cache_control hint(Tier S 省 input cost,Anthropic prompt cache 钩子)──
+    check("get 返回 cache_control 字段(ephemeral hint,prompt cache 接入点)",
+          g.get("cache_control") == {"type": "ephemeral"},
+          f"cache_control={g.get('cache_control')!r}")
+
+    # ── Sprint 2.F+S2:指针化 handoff 端到端(命题 1)──
+    # 父卡 PARENT2 用 K.complete 带 metadata(模拟 bridge 透传)→ 子卡 build_worker_context
+    # 第 4 段含 _metadata_: {confidence, evidence_refs}(原生输出格式)。
+    p2 = K.create("S2 父卡:指针化 handoff", assignee="researcher", db_path=db)["id"]
+    p2rid = K.claim(p2, db_path=db)["run_id"]
+    p2_evidence = ["git://monge-ai@a1b2c3d", "kanban://card-X/attachment/data.csv"]
+    r = K.complete(p2, result="结论:热点是怀旧不是养生",
+                   summary="50 条数据里 37 条养生被划走、13 条怀旧进收藏夹",
+                   metadata={"confidence": 0.85, "evidence_refs": p2_evidence},
+                   expected_run_id=p2rid, db_path=db)
+    check("K.complete 接受 metadata 字段(不破签名)", r.get("ok") is True)
+
+    c2 = K.create("S2 子卡:写文案", assignee="content-writer", body="参考父卡结论写", db_path=db)["id"]
+    with K._open(None, db) as conn:
+        kb.link_tasks(conn, p2, c2)
+    g2 = K.get(c2, db_path=db)
+    # build_worker_context 第 4 段输出格式:`_metadata_: \`{json}\``(kanban_db.py:7019)
+    check("★子卡 context 含父 confidence 透传(指针化 handoff trace)",
+          '"confidence"' in g2["context"] and '0.85' in g2["context"],
+          f"context 含 metadata 段: {'_metadata_' in g2['context']}")
+    check("★子卡 context 含父 evidence_refs(子按需 lazy-load)",
+          all(ref in g2["context"] for ref in p2_evidence))
+    check("子卡 context 同时含 summary(显式区别于 result)",
+          "37 条养生被划走" in g2["context"])
+
+    # ── bridge 透传 e2e:K.signal 带 confidence/evidence_refs → bridge tick 收 sig=done →
+    #    K.complete 带 metadata → kb.complete_task → 子卡读到 ──
+    import bridge as BR  # noqa: PLC0415 — local import for selftest only
+    p3 = K.create("S2 bridge 透传:父", assignee="researcher", db_path=db)["id"]
+    p3rid = K.claim(p3, db_path=db)["run_id"]
+    K.signal(p3, p3rid, "done", result="结论X", summary="精简X",
+             confidence=0.92, evidence_refs=["git://repo@deadbeef"], db_path=db)
+    # bridge.tick(heartbeat=False) 读 signal → K.complete 透传 metadata
+    action, _detail = BR.tick(p3, p3rid, db_path=db, heartbeat=False)
+    check("bridge tick 完成 sig=done", action == "completed")
+    c3 = K.create("S2 bridge 透传:子", assignee="content-writer", body="读父", db_path=db)["id"]
+    with K._open(None, db) as conn:
+        kb.link_tasks(conn, p3, c3)
+    g3 = K.get(c3, db_path=db)
+    check("★bridge 透传 confidence 到子卡 context", '0.92' in g3["context"])
+    check("★bridge 透传 evidence_refs 到子卡 context", "git://repo@deadbeef" in g3["context"])
+    check("bridge 透传 summary 到子卡 context", "精简X" in g3["context"])
+
     # ── 4. 附件:写 blob + add_attachment → get 列出(无绝对路径)→ attachment_get 取内容 ──
     att = os.path.join(tmp, "spec.txt")
     open(att, "w", encoding="utf-8").write("ATTACHMENT_CONTENT_附件正文")

@@ -120,12 +120,19 @@ def get(task_id, board=None, db_path=None):
             context = kb.build_worker_context(conn, task_id)   # the full native 6-item brief
         except Exception as e:  # never break get() on a context-render hiccup
             context = f"(build_worker_context unavailable: {e})"
+        # Sprint 1.B(Tier S 省 input cost):cache hint — 让 Anthropic prompt cache 命中 stable
+        # prefix。生效路径有二:① Hermes 原生 worker 的 anthropic_adapter.py:1737 已支持把 message
+        # 级 cache_control dict 透传到 tool_result block(adapter 在收到 MCP result 后,conversation_
+        # loop 需把本字段提到 message 级);② CC 客户端透传待 Anthropic SDK / MCP spec 升级一并接。
+        # 即使两条都未接,此字段无害(FastMCP 序列化进 JSON text,不直接到 API messages)。
+        # 同卡同 attempt 内反复读(5-min TTL)是当下最稳的命中场景。
         return {"id": t.id, "title": t.title, "body": t.body,
                 "assignee": t.assignee, "status": t.status, "priority": t.priority,
                 "result": getattr(t, "result", None),
                 "skills": list(getattr(t, "skills", None) or []),
                 "parents": parents, "comments": comments,
-                "attachments": atts, "context": context}
+                "attachments": atts, "context": context,
+                "cache_control": {"type": "ephemeral"}}
 
 
 _ATTACH_MAX_BYTES = 2 * 1024 * 1024  # 2 MB cap when streaming an attachment over MCP
@@ -180,12 +187,18 @@ def comment(task_id, body, board=None, author="claude-code", db_path=None):
         return {"ok": True, "comment_id": cid}
 
 
-def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None):
+def complete(task_id, result, summary=None, metadata=None, expected_run_id=None,
+             board=None, db_path=None):
     """Finish a card (->done). Pass expected_run_id (from claim) so a superseded run's
     completion is ATOMICALLY REJECTED by Hermes's run-id guard (complete_task WHERE
-    current_run_id=? ) — a cancelled/re-planned hand's late completion writes nothing."""
+    current_run_id=? ) — a cancelled/re-planned hand's late completion writes nothing.
+
+    Sprint 2.F+S2(指针化 handoff):metadata 是 free-form dict(典型 ``{'confidence': 0.85,
+    'evidence_refs': ['git://...', 'kanban://...']}``)→ 经 kb.complete_task 落 task_runs.metadata,
+    build_worker_context 第 4 段自动注入下游子卡(``_metadata_: ...`` 段),子卡按 confidence 阈值
+    lazy-load evidence。**handoff 不再是单根 summary 字符串,trace 经引用透传不丢。**"""
     with _open(board, db_path) as conn:
-        ok = kb.complete_task(conn, task_id, result=result, summary=summary,
+        ok = kb.complete_task(conn, task_id, result=result, summary=summary, metadata=metadata,
                               expected_run_id=expected_run_id)
         if not ok and expected_run_id is not None:
             return {"ok": False, "stale": True,
@@ -343,9 +356,19 @@ def awaiting_hand(board=None, db_path=None, limit=50):
 # on create);agent 建的卡若要订,应在建卡时用当前对话的 chat 订(编排层的事),不是这里。
 
 
-def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=None, db_path=None):
+def signal(card, run_id, sig, result=None, reason=None, summary=None,
+           confidence=None, evidence_refs=None, by="claude-code",
+           board=None, db_path=None):
     """External hand → bridge SIGNAL。手告诉 bridge(原生 run 的持有者)它干完了;bridge 才做原生完成。
-    sig ∈ {done,blocked,failed}。带 run_id → 旧 run 的信号不会被新 bridge 误吃。"""
+    sig ∈ {done,blocked,failed}。带 run_id → 旧 run 的信号不会被新 bridge 误吃。
+
+    Sprint 2.F+S2(命题 1 指针化 handoff):
+      · summary       : 精简结论文本(给下游子卡看的简报。kb.complete_task 缺时回退到 result)
+      · confidence    : 0.0–1.0(子卡按阈值决定是否 lazy-load evidence;<阈值则强制 lazy)
+      · evidence_refs : [str] 版本化引用(git SHA / kanban://card-id/attachment/<name> / URL),
+                        让子卡按需 lazy-load,不胀 context(指针化 handoff)
+    bridge 收到 sig=done 时把这三个字段透传给 K.complete(metadata 经 kb.complete_task 落到
+    task_runs.metadata,build_worker_context 第 4 段自动注入下游子卡)。"""
     if sig not in SIGNAL_KINDS:
         return {"error": f"sig must be one of {sorted(SIGNAL_KINDS)}"}
     payload = {"sig": sig, "run_id": run_id, "by": by}
@@ -353,6 +376,12 @@ def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=
         payload["result"] = result
     if reason is not None:
         payload["reason"] = reason
+    if summary is not None:
+        payload["summary"] = summary
+    if confidence is not None:
+        payload["confidence"] = float(confidence)
+    if evidence_refs:
+        payload["evidence_refs"] = list(evidence_refs)
     # 存在性检查 + 写事件放进同一个 write_txn(BEGIN IMMEDIATE):atomic check-then-write,
     # 不在读、写之间留 TOCTOU 窗口。
     # 注:K.signal 本身 0s(容器内直调实测 0.02s、真 MCP 客户端 0s)。e2e 早先看到的 signal
@@ -380,6 +409,67 @@ def read_signal(card, run_id, board=None, db_path=None):
         if ev.kind == "signal" and (ev.payload or {}).get("run_id") == run_id:
             return ev.payload
     return None
+
+
+# Sprint 3.S1(命题 1 sibling-peek):curated public 通道 — 哪些 outbox kinds + 哪些 payload 字段
+# 暴露给 sibling 手。守 ADR 0011 失明:不暴露 result/reason 等可能含 trace 的字段,只露动作型元数据。
+_PEEK_PUBLIC_KINDS = frozenset({"status", "done", "discovery", "blocked"})  # fail/gate/signal 不暴露
+_PEEK_PUBLIC_PAYLOAD_KEYS = frozenset({"by", "crosses", "suggest_role", "target_project",
+                                       "need", "sig"})
+
+
+def peek_siblings(card, board=None, db_path=None, limit=10, since_id=0):
+    """Sprint 3.S1(命题 1 sibling-peek):读当前卡 sibling(同父卡)近期 outbox 事件 — curated
+    public 通道。远程手在 work_alive checkpoint 调本接口看 sibling 在干什么/发现了什么。
+
+    设计要点(守不变量,**不破任何一条**):
+      · **只读**:不写 board / 不写 outbox,大脑仍是唯一写者(ADR 0009/0011)。
+      · **近实时,不严格**:延迟 = checkpoint 间隔(典型 ~2 分钟);无 mutable 共享状态(撞 sibling
+        scratchpad 是反模式 Cognition 等已实证)。
+      · **public 通道**:暴露的 kinds={status,done,discovery,blocked},不含 fail/gate/signal;
+        payload 字段白名单(by/crosses/suggest_role/need/sig),不暴露 result/reason。
+      · **手足限定**:只读"和当前卡共享一个 parent 的卡",不暴露全板(守 ADR 0011 失明)。无父
+        卡(top-level root)→ 返回空。
+
+    返回 [{id, card, kind, payload(filtered), created_at}, ...] oldest-first。
+    """
+    # 推导 sibling card ids(共享一个 parent,不含自己)
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT l2.child_id "
+            "  FROM task_links l1 "
+            "  JOIN task_links l2 ON l2.parent_id = l1.parent_id "
+            " WHERE l1.child_id = ? AND l2.child_id != ?",
+            (card, card),
+        ).fetchall()
+        sibling_ids = [r["child_id"] for r in rows]
+        if not sibling_ids:
+            return {"card": card, "siblings": [], "events": [],
+                    "note": "无 sibling(top-level root 或单独派卡);work_peek 只暴露同父卡的"
+                            "public outbox,守 ADR 0011 失明。"}
+        # 拉这些 sibling 的近期 events(走纯 SQL,filter 在 Python 侧)
+        ph = ",".join("?" * len(sibling_ids))
+        evs_rows = conn.execute(
+            f"SELECT id, task_id, kind, payload, created_at FROM task_events "
+            f"WHERE id > ? AND task_id IN ({ph}) "
+            f"  AND kind IN ('status','done','discovery','blocked') "
+            f"ORDER BY id DESC LIMIT ?",
+            (int(since_id), *sibling_ids, int(limit)),
+        ).fetchall()
+    out = []
+    for r in reversed(evs_rows):   # oldest-first 输出
+        try:
+            pl = json.loads(r["payload"]) if r["payload"] else {}
+        except Exception:
+            pl = {}
+        # 过滤 payload 字段到 public 白名单
+        pl_public = {k: v for k, v in (pl or {}).items() if k in _PEEK_PUBLIC_PAYLOAD_KEYS}
+        out.append({"id": r["id"], "card": r["task_id"], "kind": r["kind"],
+                    "payload": pl_public, "created_at": r["created_at"]})
+    return {"card": card, "siblings": sibling_ids, "events": out,
+            "note": "curated public 通道:kinds∈{status,done,discovery,blocked};"
+                    "payload 字段白名单(无 result/reason)。下一次 work_peek 用 since_id="
+                    f"{out[-1]['id'] if out else since_id} 增量拉。"}
 
 
 def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):

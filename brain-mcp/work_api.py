@@ -40,16 +40,30 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     async def work_signal(task_id: str, run_id: int, sig: str, result: str | None = None,
-                          reason: str | None = None, project: str | None = None,
+                          reason: str | None = None, summary: str | None = None,
+                          confidence: float | None = None,
+                          evidence_refs: list[str] | None = None,
+                          project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
         """作为外部手,SIGNAL bridge worker 你做完了**这个 run**(ADR bridge):
         sig='done'(+result) / 'blocked'(+reason) / 'failed'(+reason)。bridge(持有该卡原生 run)随后做
         原生 completion —— **你不自己写卡状态**。run_id 用 work_next 给的;期间 work_alive(run_id)
-        轮询知道是否被取消。撞 7 硬门 → work_signal(sig='blocked', reason=…)交回创始人,绝不自动执行。"""
+        轮询知道是否被取消。撞 7 硬门 → work_signal(sig='blocked', reason=…)交回创始人,绝不自动执行。
+
+        【Sprint 2.F+S2 指针化 handoff(命题 1)】给 sig='done' 时尽量带:
+          · summary       : 一句话精简结论(给下游子卡看,缺则回退 result)
+          · confidence    : 0.0–1.0 你对结论的把握(子卡按阈值决定是否 lazy-load evidence)
+          · evidence_refs : 版本化引用列表,如 ``["git://repo@sha", "kanban://card-X/attachment/data.csv"]``
+                            (让子卡按需 work_context(fetch=…) 拉,不胀 context)
+        这样下游子卡的 build_worker_context 第 4 段自动看到 ``_metadata_: {confidence, evidence_refs}``,
+        高 confidence 直接信 summary 走,低 confidence 强制按 ref lazy-load —— **不丢 trace 不胀 context**。
+        researcher 角色必须带 evidence_refs(每条 claim 至少 1 URL,ADR validator 校),其余角色 best-effort。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
-        return await io(K.signal, task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
+        return await io(K.signal, task_id, run_id, sig, result=result, reason=reason,
+                        summary=summary, confidence=confidence,
+                        evidence_refs=evidence_refs, board=sc["board"])
 
     @mcp.tool()
     async def work_alive(task_id: str, run_id: int, project: str | None = None,
@@ -60,6 +74,29 @@ def register(mcp, *, io, persona=None):
         if "error" in sc:
             return sc
         return await io(K.check_run, task_id, run_id, board=sc["board"])
+
+    @mcp.tool()
+    async def work_peek(task_id: str, since_id: int = 0, limit: int = 10,
+                        project: str | None = None, board: str | None = None,
+                        ctx: Context | None = None) -> dict:
+        """【Sprint 3.S1 命题 1 sibling-peek】偷看 sibling 卡(同父卡)近期 outbox 事件 — curated
+        public 通道,守 ADR 0011 失明(不暴露全板;payload 字段白名单,不暴露 result/reason)。
+
+        典型用法:你在内环干活,checkpoint 时(同 work_alive 节奏)偷看 sibling 在干啥/有什么发现
+        (status / done / discovery / blocked 四类事件),避免重复劳动或撞到 sibling 已踩的坑。
+        近实时(延迟≈checkpoint 间隔),不严格实时(无可写共享黑板,撞反模式)。无 sibling(top-level
+        root)→ 返回 events=[]。增量拉:下次传 since_id = 上次 events 最后一条 id。
+
+        规则:
+          · 只暴露同父卡(`task_links.parent_id` 相同),不暴露全板/全项目。
+          · kinds∈{status,done,discovery,blocked}(不含 fail/gate/signal,免泄露 trace)。
+          · payload 字段白名单(by/crosses/suggest_role/need/sig),无 result/reason。
+          · run_id 不必传(本工具不写状态、不绑定 run)。"""
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.peek_siblings, task_id, since_id=since_id, limit=limit,
+                        board=sc["board"])
 
     @mcp.tool()
     async def work_report(card: str, kind: str, need: str | None = None, crosses: str | None = None,

@@ -16,10 +16,12 @@ can't write control structure.
 """
 import os
 
-# ── L2 意图面(12 个,纵切 4 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# ── L2 意图面(14 个,纵切 4 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# Sprint 3.S1:work_peek 加入(命题 1 sibling-peek):curated public 通道,守 ADR 0011 失明
+# (只暴露同父卡 outbox 子集,不暴露全板/不写状态)。
 INTENTS = frozenset({
-    # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
-    "work_next", "work_context", "work_signal", "work_alive", "work_report",
+    # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询 + sibling 近实时偷看
+    "work_next", "work_context", "work_signal", "work_alive", "work_report", "work_peek",
     # ORCHESTRATE(team):路由契约 / 落卡 / 查团队 / 议事(cockpit-only,见 COCKPIT_ONLY)
     "team_surface", "team_commit", "team_roster", "team_discuss",
     # LEARN(learn):学习回流回脑
@@ -28,10 +30,10 @@ INTENTS = frozenset({
     "recall_memory", "recall_notebook", "recall_board",
 })
 
-# 手面(thin :8930)= 执行者能力:work_* + learn_deposit + recall_*(9 个)。
+# 手面(thin :8930)= 执行者能力:work_* + learn_deposit + recall_*(10 个)。
 # 不含 team_*(打工手不规划)、不含任何写/家务原语。
 HAND_SURFACE = frozenset({
-    "work_next", "work_context", "work_signal", "work_alive", "work_report",
+    "work_next", "work_context", "work_signal", "work_alive", "work_report", "work_peek",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
 })
