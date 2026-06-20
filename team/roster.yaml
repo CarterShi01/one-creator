@@ -14,11 +14,13 @@ defaults:
     project: "*"                     # 缺省全局
 
 # ── 组级/共享资源绑定(替掉 v1 的 defaults.plugins / division_plugins / 工程组重复 skill)──
-# 就近覆盖:select 越具体越胜(name== > 标签 > '*')。
+# 就近覆盖:select 越具体越胜(name== > 精确标签 > 子树 ~ > '*')。
+# 组级绑定用子树 `division ~ engineering`(= engineering 节点及其所有子孙)——这样把
+# division 加深成 engineering/backend 等多层时,子部门仍自动继承组级资源,不掉链(零父指针,树活在 label 里)。
 bindings:
   - { give: {plugin: anthropics-skills/document-skills}, select: "hand != none" }                              # 原 defaults.plugins:全 CC/codex 手共享
-  - { give: {plugin: superpowers/superpowers},           select: "division == engineering and hand != none" }  # 原 division_plugins.engineering
-  - { give: {skill: software-development},               select: "division == engineering and not name == devops" }  # 工程组共享(devops 除外,它无此 skill)
+  - { give: {plugin: superpowers/superpowers},           select: "division ~ engineering and hand != none" }   # 原 division_plugins.engineering(子树)
+  - { give: {skill: software-development},               select: "division ~ engineering and not name == devops" }  # 工程组共享(devops 除外,它无此 skill)
 
 roles:
   # ── leadership ──

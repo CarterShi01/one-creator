@@ -97,3 +97,33 @@ tc_EQ09() {
   [ ! -f "$REPO_DIR/team/bridge/commands/equip.md" ] || miss="$miss commands/equip.md-未删"
   [ -z "$miss" ] && case_pass "/team equip + equip hooks 已注册(顶层 /equip 已并入)" || case_fail "缺/错:$miss"
 }
+
+CASE EQ10 equip auto "组织树子树作用域:scope_resources(division ~ <node>) 选节点+子孙、跨树隔离、多层继承(ADR 0034 多层)"
+tc_EQ10() {
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
+import sys, copy; sys.path.insert(0,"team/scripts")
+import roster_v2 as rv2
+r=rv2.load_roster("team/roster.yaml")
+ok=True; msg=[]
+# ① engineering 子树并集含工程组 skill;gtm 子树隔离(不含)
+eng=rv2.scope_resources(r,"division ~ engineering"); gtm=rv2.scope_resources(r,"division ~ gtm-marketing")
+if "software-development" not in eng["skills"]: ok=False; msg.append("eng 子树缺 software-development")
+if "software-development" in gtm["skills"]: ok=False; msg.append("gtm 子树误收 software-development(隔离破)")
+# ② 多层:dev 下沉 engineering/backend → 仍继承组级(绑定走 ~ 子树)+ 子树查询命中
+r2=copy.deepcopy(r)
+for x in r2["roles"]:
+    if x["name"]=="dev": x["labels"]["division"]="engineering/backend"
+dev=rv2.resolve_resources(rv2.role_by_name(r2,"dev"), r2)
+if "software-development" not in dev["skill"]: ok=False; msg.append("dev@engineering/backend 未继承组级(多层断链)")
+back=rv2.scope_resources(r2,"division ~ engineering/backend")
+if "autonomous-ai-agents" not in back["skills"]: ok=False; msg.append("~ engineering/backend 未命中下沉的 dev")
+# ③ 父级 ~ engineering ⊇ 子部门并集
+if not set(back["skills"]).issubset(set(rv2.scope_resources(r2,"division ~ engineering")["skills"])): ok=False; msg.append("父树非超集")
+# ④ 边界防误伤:~ engineering 不收 engineeringX
+if rv2.selector_match(rv2.parse_selector("division ~ engineering"), {"division":"engineeringX"}): ok=False; msg.append("前缀误伤 engineeringX")
+print("OK" if ok else "FAIL: "+"; ".join(msg))
+PY
+)"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "子树选取/隔离/多层继承/边界 全过(eng∪gtm隔离·backend下沉仍继承·父⊇子·防前缀误伤)"
+  else case_fail "$out"; fi
+}

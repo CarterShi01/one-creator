@@ -141,6 +141,7 @@
 | **EQ07** | auto | `checkup` 能力健康节运行(scope 一致/孤儿/别铺平,零 LLM) | team-ops 扩域治理 |
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
 | **EQ09** | auto | `/equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
+| **EQ10** | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
 
 ## 8. 议事面 discuss（team_discuss / 多 profile 讨论 v1, ADR 0032）— 3 条
 

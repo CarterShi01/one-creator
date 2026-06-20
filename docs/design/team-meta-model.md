@@ -60,12 +60,23 @@ expr   := term (("and" | "or") term)*
 term   := "not"? atom
 atom   := "(" expr ")" | key op value
 key    := 任意硬轴(hand/project)或标签(division/tier/...)或 "name"
-op     := "==" | "!=" | "in"
-value  := bareword | "*" | "[" list "]"   ('in' 用列表)
+op     := "==" | "!=" | "in" | "~"
+value  := bareword(路径用 / 分层)| "*" | "[" list "]"   ('in' 用列表)
 ```
 - 求值对象 = 一个 profile 的 `{name} ∪ labels ∪ 硬轴值`。
 - `select: "*"` = 全选;省略 select = 不匹配(必须显式)。
-- **就近覆盖判定**:selector 的"特异度"= 它约束的键数;键数多者胜;并列时 `name==` > 标签 > `*`。否定绑定(`give` 标记 remove)可盖掉组级。
+- **`~` = 子树/层级前缀**:`division ~ engineering` 匹配【`engineering` 节点本身 + 其所有子孙】
+  (`engineering`、`engineering/backend`、`engineering/backend/payments`…)。边界对齐防误伤(`engineeringX` 不算)。
+- **就近覆盖判定**:特异度 = (name级, 约束数, 精度分);精度上 `==`/`in` 精确 > `~` 子树,同 op 下**路径越深越具体**(`~ engineering/backend` 盖过 `~ engineering`)。否定绑定(`give` 标 remove)可盖掉组级。
+
+### 组织树:多层 + 按节点加载资源(零父指针)
+**组织是一棵树,但树活在 label 命名空间里,不是父子指针。** 把分组标签做成路径(`division: engineering/backend`),
+就得到任意深度的组织树;"选一个节点 → 加载该节点及其所有子孙的资源"= 对 `key ~ <path>` 求资源并集:
+- **组级绑定用子树**(`select: division ~ engineering`):部门加深成子部门时,子部门**自动继承**组级资源,不掉链。
+- **按组织树取资源**:`roster_v2.scope_resources(roster, "division ~ engineering")` = engineering 子树所有角色资源并集
+  (`equip.py --scope` 即用它给"做开发任务的外部手"只圈开发部门的候选)。`project_resources` 是它在 project 轴上的特例。
+> 为什么不用 profile 父子树:Hermes 跑扁平 profile;父加载子孙进**单个运行时身份** = 上下文爆炸 + 权限上移(反最小权限)。
+> 子树加载只发生在**装备面/作用域圈选**(候选池),不是把子孙塞进某个 agent 的身份;运行时的"树"是看板 orchestrator 链(派卡委派)。
 
 > **生命周期止于 gen 期**:selector 在生成器内求值,出口是 `config.overrides.yaml` 里**展开后的列表**。Hermes/运行期永不见 selector,投影维度不增(防误读①)。
 

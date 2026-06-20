@@ -2,11 +2,16 @@
 """equip.py — `/team equip` 的推荐引擎:为某个任务推荐【该装哪些 skill/tool】。
 
 装备面(面 B 的子功能,见 team/bridge/commands/team.md):**只动本地这只手的能力配置**,
-不进看板 / 不碰 profile / 不做拆卡推理。候选 = 本项目作用域(roster v2 selector 解析出的
-全局共享角色 + 本项目独占角色 的 skill/tool 并集),借 ① router LLM 从候选里挑最小子集。
+不进看板 / 不碰 profile / 不做拆卡推理。候选 = roster v2 selector 解析出的资源并集,借 ① router LLM 挑最小子集。
+
+两种作用域(候选池怎么圈):
+  - **项目作用域**:本项目独占角色 + 全局共享角色 的 skill/tool 并集。
+  - **组织树子树作用域**:选组织树某节点(用 `division ~ <path>`)→ 该节点 + 其所有子孙的资源并集。
+    树活在 label 命名空间里(`division: engineering/backend`),`~` 选"节点及子孙",零父指针、任意深度。
 
 用法:
-  python3 team/scripts/equip.py <project> <role|-> "<任务>"
+  python3 team/scripts/equip.py <project> <role|-> "<任务>"            # 项目作用域
+  python3 team/scripts/equip.py --scope "division ~ engineering" "<任务>"   # 组织树子树作用域
 选定后真装(默认建议、绝不静默):capability_projector.py --apply <project> [role]。
 
 注:能力图谱/推荐/chief-consultant SOUL 注入(原 advisor.py 的 build/advise/list/show + _inject_soul)
@@ -46,42 +51,62 @@ def _ask_brain(prompt, temperature=0.2):
         return json.load(r)["choices"][0]["message"]["content"]
 
 
-def cmd_equip(task, project, role=None):
-    # 项目作用域候选 = roster v2 selector 已解析的 {skills, tools} 并集(同时含全局共享 + 本项目独占角色)。
-    # 旧的 capability_scope.resolve(SLIM 后恒返全局,过滤已搬到 roster selector)已退役,见 ADR 0034。
+def _resolve_scope(roster, project, role, scope_select):
+    """候选池 = roster v2 selector 解析出的资源并集。两种 scope:
+    ① 组织树子树:scope_select(如 'division ~ engineering')→ scope_resources(选节点+所有子孙)。
+    ② 项目作用域:project(+role)→ project_resources(全局共享 + 本项目独占角色)。
+    返回 (resolved{skills,tools}, scope_label)。"""
+    if scope_select:
+        r = rv2.scope_resources(roster, scope_select, role)
+        return r, f"scope='{scope_select}'" + (f" role={role}" if role else "")
+    r = rv2.project_resources(roster, project, role)
+    return r, f"project={project} role={role or '-'}"
+
+
+def cmd_equip(task, project=None, role=None, scope_select=None):
+    # roster v2 selector 是单一真相源(旧 capability_scope 已退役,ADR 0034)。
     roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
-    resolved = rv2.project_resources(roster, project, role)
+    resolved, label = _resolve_scope(roster, project, role, scope_select)
     skdesc = (_load("capability-descriptions.yaml").get("skills", {}) or {})
     tools = (_load("tools.yaml").get("tools", {}) or {})
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
              + [f"[tool] {t}: {tools.get(t, {}).get('does', '')}" for t in resolved["tools"]])
     if not cands:
-        print(f"本 scope(project={project}, role={role or '-'})无候选能力。")
+        print(f"本 scope({label})无候选能力。")
         return
     prompt = (
-        f"你在给一只 L2 执行手装备能力(project={project}, role={role or '-'})。\n"
+        f"你在给一只 L2 执行手装备能力({label})。\n"
         f"任务:{task}\n\n"
         "从下面【本 scope 内候选】挑做这件事**真正需要的最小子集**(宁少勿多 —— 装多了拖累推理/上下文)。\n"
         "只能从候选选,别发明候选外的。输出:`skills=[…] tools=[…]` + 每个一句理由 + 一句'不必装别的因为…'。\n\n"
         f"=== 本 scope 候选({len(cands)})===\n" + "\n".join(cands))
-    print(f"# /team equip 推荐 · project={project} role={role or '-'} · scope 候选 {len(cands)} 个\n")
+    print(f"# /team equip 推荐 · {label} · scope 候选 {len(cands)} 个\n")
     try:
         print(_ask_brain(prompt))
     except Exception as e:
         print(f"⚠ 调 ① router 失败({e})→ 降级:本 scope 候选清单(人工挑):\n")
         print("\n".join(cands))
-    print(f"\n# 选定后装(默认建议、不静默装):"
-          f"python3 team/scripts/capability_projector.py --apply {project}"
-          + (f" {role}" if role else ""))
+    if not scope_select:
+        print(f"\n# 选定后装(默认建议、不静默装):"
+              f"python3 team/scripts/capability_projector.py --apply {project}"
+              + (f" {role}" if role else ""))
 
 
 def main():
-    # equip.py <project> <role|-> <task...>
-    if len(sys.argv) < 4:
+    # 用法:
+    #   equip.py <project> <role|-> <task...>            项目作用域(候选=本项目+全局共享角色资源并集)
+    #   equip.py --scope "<selector>" <task...>          组织树子树作用域(候选=选中节点+所有子孙资源并集)
+    #       例:equip.py --scope "division ~ engineering" "实现登录后端接口并写测试"
+    av = sys.argv[1:]
+    if av and av[0] == "--scope":
+        if len(av) < 3:
+            sys.exit(__doc__)
+        cmd_equip(" ".join(av[2:]), scope_select=av[1])
+        return
+    if len(av) < 3:
         sys.exit(__doc__)
-    proj = sys.argv[1]
-    role = None if sys.argv[2] == "-" else sys.argv[2]
-    cmd_equip(" ".join(sys.argv[3:]), proj, role)
+    role = None if av[1] == "-" else av[1]
+    cmd_equip(" ".join(av[2:]), project=av[0], role=role)
 
 
 if __name__ == "__main__":

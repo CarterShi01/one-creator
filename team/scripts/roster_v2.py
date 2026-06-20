@@ -30,8 +30,10 @@ RESOURCE_KINDS = ("skill", "mcp", "plugin", "toolset")
 # 语法(team-meta-model §3):
 #   expr := or_expr ;  or := and (("or") and)* ;  and := not (("and") not)*
 #   not  := "not" not | atom ;  atom := "(" expr ")" | "*" | key op value
-#   op   := "==" | "!=" | "in" ;  value := bareword | "[" list "]"
-_TOKEN = re.compile(r"\s*(==|!=|\(|\)|\[|\]|,|\*|[A-Za-z0-9_./-]+)")
+#   op   := "==" | "!=" | "in" | "~" ;  value := bareword | "[" list "]"
+#   "~" = 子树/层级前缀:值是组织树某节点的路径(用 / 分层,如 engineering/backend),
+#         匹配【该节点本身 + 其所有子孙】。零父指针:树活在 label 命名空间里,选节点=写 selector。
+_TOKEN = re.compile(r"\s*(==|!=|~|\(|\)|\[|\]|,|\*|[A-Za-z0-9_./-]+)")
 _KEYWORDS = {"and", "or", "not", "in"}
 
 
@@ -107,7 +109,7 @@ def parse_selector(expr):
                     vals.append(eat())
             eat("]")
             return ("cmp", key, "in", vals)
-        if op not in ("==", "!="):
+        if op not in ("==", "!=", "~"):
             raise ValueError(f"selector:未知运算符 {op!r} in {expr!r}")
         return ("cmp", key, op, eat())
 
@@ -131,6 +133,13 @@ def selector_match(ast, ctx):
             return got != val
         if op == "in":
             return got in val
+        if op == "~":
+            # 子树:got 是 val 节点本身,或其子孙(路径以 / 分层)。
+            # 防误伤:'engineeringX' 不算 'engineering' 的子孙(必须整段边界对齐)。
+            if got is None:
+                return False
+            base = (val[:-2] if val.endswith("/*") else val).rstrip("/")
+            return got == base or got.startswith(base + "/")
     if tag == "not":
         return not selector_match(ast[1], ctx)
     if tag == "and":
@@ -157,6 +166,30 @@ def selector_keys(ast):
 def _specificity(keys):
     """就近覆盖排序:name 级最高,其次约束键数。返回可比较元组。"""
     return (1 if "name" in keys else 0, len(keys))
+
+
+def _cmps(ast):
+    """收集 AST 里所有 ('cmp', key, op, val) 比较节点。"""
+    tag = ast[0]
+    if tag == "cmp":
+        return [ast]
+    if tag == "not":
+        return _cmps(ast[1])
+    if tag in ("and", "or"):
+        return _cmps(ast[1]) + _cmps(ast[2])
+    return []
+
+
+def _spec(ast):
+    """就近覆盖排序键:(name级, 约束数, 精度分)。精度:== / in 精确 > ~ 子树;
+    同 op 下路径越深越具体(engineering/backend 覆盖 engineering)。个体 bind 见调用处置顶。"""
+    cmps = _cmps(ast)
+    name_lvl = 1 if any(c[1] == "name" for c in cmps) else 0
+    score = 0
+    for _, _key, op, val in cmps:
+        depth = str(val).count("/") if isinstance(val, str) else 0
+        score += (10 + depth) if op in ("==", "in") else (1 + depth) if op == "~" else 5
+    return (name_lvl, len(cmps), score)
 
 
 # ─────────────────────────── 标签与资源解析 ───────────────────────────
@@ -192,10 +225,10 @@ def resolve_resources(role, roster):
     for b in roster.get("bindings", []) or []:
         ast = parse_selector(b["select"])
         if selector_match(ast, ctx):
-            applies.append((_specificity(selector_keys(ast)), bool(b.get("remove")), _as_refs(b["give"])))
-    # 个体 bind = name 级语法糖(最高特异度)
+            applies.append((_spec(ast), bool(b.get("remove")), _as_refs(b["give"])))
+    # 个体 bind = name 级语法糖(最高特异度,置顶覆盖组级)
     for it in role.get("bind", []) or []:
-        applies.append(((1, 99), False, _as_refs(it)))
+        applies.append(((1, 99, 9999), False, _as_refs(it)))
 
     applies.sort(key=lambda x: x[0])  # 特异度升序:具体的后应用
     have = set()  # (kind, name)
@@ -301,6 +334,36 @@ def project_resources(roster, project=None, role=None):
     return {"skills": sorted(skills), "tools": sorted(mcps)}
 
 
+def scope_resources(roster, select="*", role=None):
+    """组织树作用域:对【匹配 selector `select` 的所有角色】求资源并集 → {skills, tools(=mcp), plugins}。
+
+    这是"选一个组织树节点 → 加载该节点及其所有子孙的资源"的落地:树活在 label 里,
+    选节点 = 写 selector。例:
+      scope_resources(roster, "division ~ engineering")            # engineering 部门整棵子树
+      scope_resources(roster, "division ~ engineering/backend")    # 只 backend 子部门及其下
+      scope_resources(roster, "tier == core and hand != none")     # 任意 selector 组合
+    `project_resources` 是它在 project 轴上的特例(project 的 None/'*' 通配语义略不同,故另留)。
+    role 限定 → 只算该角色。返回值与 project_resources 同形(skills/tools),另带 plugins。
+    """
+    defaults = roster.get("defaults", {}) or {}
+    ast = parse_selector(select)
+    acc = {"skills": set(), "tools": set(), "plugins": set()}
+    for r in roster.get("roles", []):
+        if not isinstance(r, dict) or not r.get("name"):
+            continue
+        if role and r["name"] != role:
+            continue
+        ctx = dict(effective_labels(r, defaults))
+        ctx["name"] = r["name"]
+        if not selector_match(ast, ctx):
+            continue
+        res = resolve_resources(r, roster)
+        acc["skills"].update(res.get("skill") or [])
+        acc["tools"].update(res.get("mcp") or [])
+        acc["plugins"].update(res.get("plugin") or [])
+    return {k: sorted(v) for k, v in acc.items()}
+
+
 # ─────────────────────────────── selftest ───────────────────────────────
 def selftest(path=None):
     roster = load_roster(path)
@@ -316,6 +379,14 @@ def selftest(path=None):
         ("tier in [core, optional]", {"tier": "optional"}, True),
         ("not division == engineering", {"division": "leadership"}, True),
         ("name == cto or name == dev", {"name": "dev"}, True),
+        # ── 子树 ~ (组织树多层:节点本身 + 任意深子孙;防前缀误伤)──
+        ("division ~ engineering", {"division": "engineering"}, True),                   # 节点本身
+        ("division ~ engineering", {"division": "engineering/backend"}, True),           # 子部门
+        ("division ~ engineering", {"division": "engineering/backend/payments"}, True),  # 深子孙(任意层)
+        ("division ~ engineering", {"division": "engineeringX"}, False),                 # 前缀但非子树(边界防误伤)
+        ("division ~ engineering", {"division": "gtm-marketing"}, False),                # 别的树
+        ("division ~ engineering/backend", {"division": "engineering"}, False),          # 父不在子树内(方向正确)
+        ("division ~ engineering/backend", {"division": "engineering/backend/payments"}, True),
     ]
     for expr, ctx, want in sel_cases:
         got = selector_match(parse_selector(expr), ctx)
@@ -347,6 +418,18 @@ def selftest(path=None):
         for kind, names in want.items():
             if res[role][kind] != names:
                 errs.append(f"{role}.{kind} 解析={res[role][kind]} 期望={names}")
+
+    # 2b) scope_resources:组织树子树资源并集
+    eng = scope_resources(roster, "division ~ engineering")
+    allres = scope_resources(roster, "*")
+    if "software-development" not in eng["skills"]:
+        errs.append(f"scope_resources(engineering 子树) 应含 software-development:{eng['skills']}")
+    if not set(eng["skills"]).issubset(set(allres["skills"])):
+        errs.append("engineering 子树资源 应是 全局(*) 并集的子集")
+    # 选别的子树不应混入(leadership 子树不含工程组 skill)
+    lead = scope_resources(roster, "division ~ leadership")
+    if "software-development" in lead["skills"]:
+        errs.append("leadership 子树不应含工程组 software-development(子树隔离破)")
 
     # 3) 双渲染器(同源 + 形状)
     cto = role_by_name(roster, "cto")
