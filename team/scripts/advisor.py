@@ -27,7 +27,7 @@ try:
 except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml")
 
-import capability_scope as cs   # 1.5 公民 scope 解析器(同目录)
+import roster_v2 as rv2   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen")
@@ -271,7 +271,10 @@ def _ask_brain(prompt, temperature=0.2):
 
 # ── equip(/equip 的引擎):为任务推荐【该装哪些 skill/tool】(限本 scope,挑最小子集)──
 def cmd_equip(task, project, role=None):
-    resolved = cs.resolve(project, role)
+    # 项目作用域候选 = roster v2 selector 已解析的 {skills, tools} 并集(同时含全局共享 + 本项目独占角色)。
+    # 旧的 capability_scope.resolve(SLIM 后恒返全局,过滤已搬到 roster selector)已退役,见 ADR 0034。
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    resolved = rv2.project_resources(roster, project, role)
     skdesc = (_load("capability-descriptions.yaml").get("skills", {}) or {})
     tools = (_load("tools.yaml").get("tools", {}) or {})
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]

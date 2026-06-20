@@ -18,7 +18,7 @@
 | 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
 |---|---|---|---|---|
 | `/work [n] [project]` | 执行 | 过程 | 领我被派的卡(bridge 已代持)→ 按 assignee 起收窄 subagent 干 → 自陈回写;撞 7 硬门停等创始人 | `work_next`/`work_context`/`work_signal`/`work_alive`/`work_report` |
-| `/team [目标\|role]` | 规划 | 过程 | 套原生 decompose prompt 拆任务/路由(dry-run)→ 反复改 → **显式点头**才落卡;或进子角色递归 | `team_surface`/`team_commit`/`team_roster`(座舱面 :8932) |
+| `/team [目标\|role\|equip <任务>\|discuss <议题>]` | 规划+装备+议事 | 过程 | 默认(无子)= 套原生 decompose prompt 拆任务/路由(dry-run)→ 反复改 → **显式点头**才落卡;或进子角色递归。`equip` 子 = JIT 装 skill/tool(顶层 `/equip` 已并入);`discuss` 子 = council 议事 | `team_surface`/`team_commit`/`team_roster`/`team_discuss`(座舱面 :8932) |
 | `/learn <结论> [role]` | 回流 | 过程 | 把"会改变未来跨任务决策"的高价值学习回流进可移植项目记忆 + 排周回放(只上浮高价值) | `learn_deposit` |
 | `/brain [section]` | 理解 | 参考 | 给操作的人讲全局心智模型 + 脑能干啥 + 怎么交互(8 节:model/flow/tools/persona/memory/notebook/adr/team);**只解释不做事** | (不调用;读活 tools/list + 真相源文档) |
 

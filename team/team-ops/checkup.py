@@ -58,44 +58,6 @@ def audit():
     return empty, thin, missing
 
 
-def capability_health():
-    """零-LLM:1.5 公民(skill/tool)能力健康——scope 一致性 + 孤儿 skill + 别铺平超阈值。"""
-    sys.path.insert(0, os.path.join(TEAM, "scripts"))
-    try:
-        import capability_scope as cs
-    except Exception as e:
-        return {"ok": False, "err": f"import capability_scope 失败:{e}"}
-    scope = cs.load_scope()
-    import roster_v2 as rv2
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml")) or {}
-    used_sk, used_tl = set(), set()
-    for x in roster.get("roles", []):
-        v = rv2.role_view(x, roster)
-        used_sk |= set(v["skills"])
-        used_tl |= set(v["mcp"])
-    all_sk, all_tl = set(cs.all_skills()), set(cs.all_tools())
-    scoped_sk = set((scope.get("skills", {}) or {}).keys())
-    # 孤儿 skill:既没角色用、也没在 scope 里特别声明 → 确认是 equip-only 还是该退
-    orphan_sk = sorted((all_sk - used_sk) - scoped_sk)
-    # scope 一致性(列的名字必须存在)= 复用 selftest 的不变量
-    drift = ([f"scope.skills 列了不存在的: {n}" for n in scoped_sk if n not in all_sk]
-             + [f"scope.tools 列了不存在的: {n}" for n in (scope.get("tools", {}) or {}) if n not in all_tl])
-    # 别铺平:每个出现过的 project 的 in-scope tool 数 vs 软上限
-    cap = (scope.get("defaults", {}) or {}).get("flat_expose_max", 12)
-    projects = set()
-    for kind in ("skills", "tools"):
-        for raw in (scope.get(kind, {}) or {}).values():
-            if isinstance(raw, dict):
-                projects |= set(raw.get("projects", []) or [])
-    sprawl = []
-    for proj in list(sorted(projects)) + [None]:
-        n = len(cs.resolve(proj, None, scope)["tools"])
-        if n > cap:
-            sprawl.append((proj or "<global>", n, cap))
-    return {"ok": True, "orphan_sk": orphan_sk, "drift": drift, "sprawl": sprawl,
-            "n_sk": len(all_sk), "n_tl": len(all_tl), "cap": cap}
-
-
 def measure(probe, repeat):
     """跑 score_native --repeat → 解析稳定混淆。需 proxy。"""
     scorer = os.path.join(ROUTING, "score_native.py")
@@ -136,22 +98,9 @@ def main():
     if not (missing or empty or thin):
         print("  ✓ 所有执行型角色都有像样的 description")
 
-    # ── 1.5 能力健康(skill/tool,1.5 公民;零 LLM)──
-    ch = capability_health()
-    print("\n【能力健康 · 1.5 公民】(零 LLM)")
-    if not ch.get("ok"):
-        print(f"  ⚠ 跳过:{ch.get('err')}")
-    else:
-        if ch["drift"]:
-            for d in ch["drift"]:
-                print(f"  ❌ scope 漂移:{d} → 改 capability-scope.yaml 或补能力定义")
-        if ch["sprawl"]:
-            for proj, n, cap in ch["sprawl"]:
-                print(f"  ⚠ 别铺平:scope '{proj}' 暴露 {n} 个 tool > 软上限 {cap}(会拖累推理)→ 收窄 scope")
-        if ch["orphan_sk"]:
-            print(f"  ◐ 孤儿 skill(没角色用、也没 scope 声明,确认 equip-only 还是该退):{ch['orphan_sk']}")
-        if not (ch["drift"] or ch["sprawl"] or ch["orphan_sk"]):
-            print(f"  ✓ skill={ch['n_sk']}/tool={ch['n_tl']}:scope 一致、无孤儿、无铺平超阈值")
+    # ADR 0034:capability_health 已删 —— sprawl(别铺平软门)已搬到 validate_roster(按 role 算);
+    # drift(scope 漂移)随 capability-scope.yaml 退役一起作废(scope 真相源已是 roster v2 selector);
+    # orphan-skill 检查弱(skills 目录可手扫),不再单设。
 
     # ── 2. 路由健康 + 稳定混淆 ──
     if not run:

@@ -2,7 +2,7 @@
 """capability_projector.py — 把 1.5 公民能力(skill/tool)按 scope 投影到各 L2 平台原生配置。
 
 capability-projection 方案 Phase B。设计:
-  · 真相源 = roster + capability-scope(经 capability_scope.resolve)+ tools.yaml(端点)+ bridge/engines.yaml(平台)
+  · 真相源 = roster v2(经 roster_v2.project_resources)+ tools.yaml(端点)+ bridge/engines.yaml(平台)
   · 输出【权威 manifest】(OC 自己的中间表示,确定性、可测)= 该 scope 下每个平台该有什么
   · ruler 适配:有 ruler → 生成 .ruler/ + `ruler apply`;无 ruler → dry-run + guard 降级(不静默失败)
   · 平台原生目标 = engines.yaml 的 projection.content 单一真相源(Phase 0 起;不再本地硬编码平台表)
@@ -18,7 +18,8 @@ CLI:
 """
 import os, sys, json, shutil, subprocess
 import yaml
-import capability_scope as cs
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import roster_v2 as rv2   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
@@ -68,8 +69,8 @@ def _tool_endpoint(name):
 
 def plan(project, role=None, include_planned=True):
     """生成投影 manifest:该 scope 下每个平台该有哪些 skill/tool。"""
-    scope = cs.load_scope()
-    resolved = cs.resolve(project, role, scope)
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    resolved = rv2.project_resources(roster, project, role)
     engines = active_engines(include_planned)
     out = {"project": project, "role": role, "engines": engines, "platforms": {}}
     for eng in engines:
@@ -77,7 +78,9 @@ def plan(project, role=None, include_planned=True):
         tools = []
         for t in resolved["tools"]:
             ep = _tool_endpoint(t)
-            tools.append({"name": t, "expose": cs.expose_of(t, scope), **ep})
+            # expose 模式("direct"|"gateway")曾由 capability-scope.yaml 配置;B 网关从未落地,
+            # 唯一 active 模式是 direct,这里固定常量(B 真接时再加 per-tool 配置)。
+            tools.append({"name": t, "expose": "direct", **ep})
         out["platforms"][eng] = {
             "targets": tgt,
             "backend": platform_backend(eng),   # §4.5 可插拔:ruler|self(每平台数据驱动)

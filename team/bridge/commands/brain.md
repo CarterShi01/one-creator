@@ -18,9 +18,9 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理�
 > **OC = 一人公司的 AI 操作系统:一个脑 — N 只可换的手 — 薄缝。**
 > - **脑** = Hermes(嘴+记忆+看板单写者);**手** = 你(CC,以后 Codex),人触发的执行器;**缝** = brain-mcp(把手伸进脑的薄门)。
 > - **你是手**:领脑派的活、干、回写;**不编排、不抢写 board 结构**(那是脑的事)。
-> - **五命令**:功能四轴 `/work`(执行)· `/team`(规划·控制面)· `/learn`(回流)· `/equip`(装备·给手配 skill/tool)+ 理解轴 `/brain`(本命令)。前四"对脑/手做事",本命令"理解脑"。
+> - **四命令**:功能三轴 `/work`(执行)· `/team`(规划/装备/议事统一前门——默认拆卡 + `equip`/`discuss` 子命令)· `/learn`(回流)+ 理解轴 `/brain`(本命令)。前三"对脑/手做事",本命令"理解脑"。
 > - **两条铁律**:① **你 `work_signal` 自陈,桥(bridge)替你做原生 complete/block——你不直接改卡**;② **写/动作经命令(策展+硬门),只读 `recall_*` 可直调**。
-> 章节:`model`(心智模型详)· `flow`(一张卡怎么走)· `tools`(你现在能调啥)· `persona`(你在哪个面/为啥失明)· `memory`(热记忆)· `notebook`(冷知识库)· `adr`(决策怎么记)· `team`(谁能干啥)· `equip`(给手配 skill/tool)。
+> 章节:`model`(心智模型详)· `flow`(一张卡怎么走)· `tools`(你现在能调啥)· `persona`(你在哪个面/为啥失明)· `memory`(热记忆)· `notebook`(冷知识库)· `adr`(决策怎么记)· `team`(谁能干啥)· `equip`(给手配 skill/tool;命令面 = `/team equip`)。
 
 ### `model` → 完整心智模型
 展开总览:一脑N手缝的由来(使命=能力复利 + 不锁死)、三层纵切(L1 命令/hook → L2 brain-mcp 意图 → L3 原生)、
@@ -62,14 +62,17 @@ ADR 0023 把它轻量化:**ADR = 按需查的决策档案,现状真相在 `docs/
 查角色/团队用 `team_roster`(座舱)。真相源:`docs/design/team-roster.md`。
 
 ### `equip` → 给手配能力(装备面,1.5 公民 skill/tool)
-**装备面 ≠ 控制面**:`/team` 拆卡落看板(走脑、profile=1 公民);`/equip` 给**当前这只手**按需配 **skill/tool(1.5 公民)** —— **不进看板、不进 profile、不进拆卡推理**(矮 profile 半级:被治理+有 scope,但不被路由)。
-- **两条投影路径**:① profile = 看板拆卡的**确定 bundle**(/team 路径);② skill/tool = **推荐 JIT** —— 任务初始化/过程中,`advisor.py equip <project> <role|-> "<任务>"` 从**本 scope 候选**挑最小子集(不铺平),你点头 `/equip` 装(`capability_projector --apply`,默认建议不静默装)。
-- **跨平台投影**:engine 注册表(`bridge/engines.yaml`)→ 各平台原生位(CC `.claude/skills`+CLAUDE.md / Codex `.agents/skills`+AGENTS.md);引擎 = ruler(在场则用,缺则 guard 降级)。
-- **自动推荐**:`oc-equip-init`(开局)/`oc-equip-suggest`(过程中节流提醒)hook 让你自评能力缺口 → 主动 /equip。
-- **谁管**:skill/tool 同 profile 进 team-ops 治理(`checkup` 查 scope 一致/孤儿/别铺平);Hermes 也是被投影平台之一(执行器=它才进其 loop)。
-真相源:`docs/capability-projection-plan.md` + `docs/design/system-model.md`(一页心智模型·两条投影路径)。
+**装备面 ≠ 控制面**:`/team` 默认(无子命令)= 控制面(拆卡落看板,走脑、profile=1 公民);`/team equip` = 装备面,
+给**当前这只手**按需配 **skill/tool(1.5 公民)** —— **不进看板、不进 profile、不进拆卡推理**(矮 profile 半级:被治理+有 scope,但不被路由)。
+- **两条投影路径**:① profile = 看板拆卡的**确定 bundle**(/team 默认拆卡路径);② skill/tool = **推荐 JIT** —— 任务初始化/过程中,
+  `advisor.py equip <project> <role|-> "<任务>"` 从**本 project 作用域候选**(roster v2 selector 解析,见 `roster_v2.project_resources`)
+  挑最小子集(不铺平),你点头 `/team equip` 装(`capability_projector --apply`,默认建议不静默装)。
+- **跨平台投影**:engine 注册表(`bridge/engines.yaml`)→ 各平台原生位(CC `.claude/skills`+CLAUDE.md / Codex `CODEX_HOME/skills`+AGENTS.md);引擎 = ruler(在场则用,缺则 guard 降级)。
+- **自动推荐**:`oc-equip-init`(开局)/`oc-equip-suggest`(过程中节流提醒)hook 让你自评能力缺口 → 主动 /team equip。
+- **谁管**:skill/tool 同 profile 进 team-ops 治理;Hermes 也是被投影平台之一(执行器=它才进其 loop)。
+真相源:`team/bridge/commands/team.md` 的 E 节 + `docs/capability-projection-plan.md` + `docs/design/system-model.md`。
 
 ## 规则
 - **只读、非功能**:本命令永不领卡/落卡/回写/写记忆;那是另外三轴。
 - **薄视图,不复制**:细节以上面各真相源 + 你的活工具面为准;它们变,本命令自动跟随(别背旧值)。
-- **理解轴的唯一命令**:功能轴是 /work·/team·/learn·/equip;**"读关于系统"的需求 → 进本命令的 section,不另开"读"命令**(本命令加了 `equip` 节解释装备面,但装备面的"做事"在 /equip,本命令只解释)。
+- **理解轴的唯一命令**:功能轴是 /work·/team·/learn(装备面 `/team equip`、议事面 `/team discuss` 是 /team 子命令);**"读关于系统"的需求 → 进本命令的 section,不另开"读"命令**(本命令加了 `equip` 节解释装备面,但装备面的"做事"在 `/team equip`,本命令只解释)。

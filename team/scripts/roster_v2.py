@@ -276,6 +276,31 @@ def role_by_name(roster, name):
     raise KeyError(name)
 
 
+def project_resources(roster, project=None, role=None):
+    """v2 项目作用域:本 project 下可装的 {skills, tools(=mcp)} 联合集 —— = 所有归属本项目的
+    角色经 resolve_resources 拿到的资源并集。归属判定:角色 effective_labels.project ∈
+    {None(未声明),'*'(通配/全局共享),==project}。role 限定 → 只算这一角色。
+
+    取代旧 `capability_scope.resolve`(SLIM 后恒返全局,无项目过滤)。/team equip 推荐候选、
+    capability_projector 投影 manifest 都走这里——roster v2 selector 已是单一真相源。
+    """
+    defaults = roster.get("defaults", {}) or {}
+    skills, mcps = set(), set()
+    for r in roster.get("roles", []):
+        if not isinstance(r, dict) or not r.get("name"):
+            continue
+        if role and r["name"] != role:
+            continue
+        if project is not None:
+            rp = effective_labels(r, defaults).get("project")
+            if rp not in (None, "*", project):
+                continue
+        res = resolve_resources(r, roster)
+        skills.update(res.get("skill") or [])
+        mcps.update(res.get("mcp") or [])
+    return {"skills": sorted(skills), "tools": sorted(mcps)}
+
+
 # ─────────────────────────────── selftest ───────────────────────────────
 def selftest(path=None):
     roster = load_roster(path)

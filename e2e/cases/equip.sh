@@ -1,25 +1,42 @@
 #!/usr/bin/env bash
-# Surface: equip — 能力投影层(capability-projection):1.5 公民 scope / 投影器 / /equip 推荐 / hook / 体检。
+# Surface: equip — 能力投影层(capability-projection):roster v2 项目作用域 / 投影器 / /team equip 推荐 / hook。
 # 全 auto(本地 CLI,免费),EQ06 走 brain1(advisor equip 调 ① router)。
+#
+# ADR 0034 减法②(2026-06-20):capability_scope.py + capability-scope.yaml 已退役,
+# 项目作用域真相源 = roster v2 selector(经 roster_v2.project_resources)。/equip 顶层命令并入
+# /team equip 子命令(team/bridge/commands/team.md mode E)。capability_health(checkup 节)已删
+# (sprawl 已搬 validate_roster,scope-drift 随 capability_scope 退役作废)。
 
-CASE EQ01 equip auto "capability_scope --selftest 通过(scope 一致性不变量 + 解析用例)"
+CASE EQ01 equip auto "roster_v2 --selftest 通过(selector/绑定/A2A/role_view 基础不变量)"
 tc_EQ01() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/capability_scope.py --selftest 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/roster_v2.py --selftest 2>&1 )"
   local rc=$?
-  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "scope selftest PASS"
-  else case_fail "scope selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "roster_v2 selftest PASS"
+  else case_fail "roster_v2 selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ02 equip auto "scope 解析正确:notebook-manager 含 notebook-gardening,idea-factory 不含"
+CASE EQ02 equip auto "项目作用域过滤正确:notebook-manager 含 notebook-gardening,idea-factory 不含(roster v2)"
 tc_EQ02() {
+  local out
+  out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
+import sys; sys.path.insert(0, 'team/scripts')
+import roster_v2 as rv2
+r = rv2.load_roster('team/roster.yaml')
+nm = rv2.project_resources(r, 'notebook-manager')
+idf = rv2.project_resources(r, 'idea-factory')
+a = 1 if 'notebook-gardening' in nm['skills'] else 0
+b = 1 if 'notebook-gardening' in idf['skills'] else 0
+print(f"notebook-manager={a} idea-factory={b}")
+PY
+  )"
   local a b
-  a="$( cd "$REPO_DIR" && python3 team/scripts/capability_scope.py --resolve notebook-manager 2>/dev/null | grep -c notebook-gardening )"
-  b="$( cd "$REPO_DIR" && python3 team/scripts/capability_scope.py --resolve idea-factory 2>/dev/null | grep -c notebook-gardening )"
-  if [ "${a:-0}" -ge 1 ] && [ "${b:-0}" = 0 ]; then case_pass "scope 过滤正确(in=$a out=$b)"
-  else case_fail "scope 过滤错:notebook-manager=$a(应≥1) idea-factory=$b(应0)"; fi
+  a="$( printf '%s' "$out" | sed -n 's/.*notebook-manager=\([01]\).*/\1/p' )"
+  b="$( printf '%s' "$out" | sed -n 's/.*idea-factory=\([01]\).*/\1/p' )"
+  if [ "${a:-0}" = 1 ] && [ "${b:-0}" = 0 ]; then case_pass "scope 过滤正确(in=$a out=$b · rv2 selector)"
+  else case_fail "scope 过滤错:notebook-manager=$a(应 1) idea-factory=$b(应 0) · $out"; fi
 }
 
-CASE EQ03 equip auto "capability_projector --selftest 通过(manifest + ruler 适配 + guard)"
+CASE EQ03 equip auto "capability_projector --selftest 通过(manifest + ruler 适配 + guard;走 rv2.project_resources)"
 tc_EQ03() {
   local out; out="$( cd "$REPO_DIR" && python3 team/scripts/capability_projector.py --selftest 2>&1 )"
   local rc=$?
@@ -48,18 +65,11 @@ tc_EQ05() {
   else case_fail "apply 异常 rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ06 equip brain1 "advisor equip 为任务从本 scope 推最小 skill/tool 子集(LLM 推荐)"
+CASE EQ06 equip brain1 "advisor equip 为任务从本项目作用域(rv2)推最小 skill/tool 子集(LLM 推荐)"
 tc_EQ06() {
   local out; out="$( cd "$REPO_DIR" && python3 team/scripts/advisor.py equip notebook-manager - "整理笔记库,找孤儿和断链" 2>&1 )"
   if printf '%s' "$out" | grep -qiE "notebook-gardening|skills=|推荐"; then case_pass "equip 推荐返回(scope 内子集)"
   else case_skip "equip 不可用(proxy?): $(printf '%s' "$out" | head -c 140)"; fi
-}
-
-CASE EQ07 equip auto "checkup 能力健康节运行(零 LLM:scope 一致/孤儿/别铺平)"
-tc_EQ07() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/checkup.py --no-run 2>&1 )"
-  if printf '%s' "$out" | grep -q "能力健康"; then case_pass "checkup 能力健康节已跑"
-  else case_fail "checkup 无能力健康节: $(printf '%s' "$out" | tail -c 140)"; fi
 }
 
 CASE EQ08 equip auto "装备 hook(equip-init)注入合法 SessionStart additionalContext"
@@ -74,11 +84,16 @@ except Exception: print('0')" 2>/dev/null)"
   else case_fail "equip-init 注入非法/空: $(printf '%s' "$out" | head -c 120)"; fi
 }
 
-CASE EQ09 equip auto "/equip 命令 + equip hooks 已声明注册(as-code)"
+CASE EQ09 equip auto "/team equip 子命令 + equip hooks 已声明注册(as-code)"
 tc_EQ09() {
   local miss=""
-  [ -f "$REPO_DIR/team/bridge/commands/equip.md" ] || miss="$miss commands/equip.md"
+  [ -f "$REPO_DIR/team/bridge/commands/team.md" ] || miss="$miss commands/team.md"
+  # team.md 必须含 equip 子命令段(标题或子命令名)
+  grep -qiE 'team equip|### E\.|### .* equip' "$REPO_DIR/team/bridge/commands/team.md" 2>/dev/null \
+    || miss="$miss team.md:equip-section"
   grep -q "equip-init" "$REPO_DIR/team/bridge/ambient.yaml" 2>/dev/null || miss="$miss ambient.yaml:equip-init"
   grep -q "equip-suggest" "$REPO_DIR/team/bridge/ambient.yaml" 2>/dev/null || miss="$miss ambient.yaml:equip-suggest"
-  [ -z "$miss" ] && case_pass "/equip 命令 + equip hooks 已注册" || case_fail "缺:$miss"
+  # 顶层 /equip 已并入 /team equip:不应再有 commands/equip.md
+  [ ! -f "$REPO_DIR/team/bridge/commands/equip.md" ] || miss="$miss commands/equip.md-未删"
+  [ -z "$miss" ] && case_pass "/team equip + equip hooks 已注册(顶层 /equip 已并入)" || case_fail "缺/错:$miss"
 }
