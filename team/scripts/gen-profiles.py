@@ -25,6 +25,7 @@ import sys
 import yaml
 
 import roster_v2 as rv2
+import manifest as mf   # ADR 00XX:统一 Manifest IR(profile 线生产者)
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen", "profiles")
@@ -43,6 +44,7 @@ def main(roster_path=None):
     roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
     tools = rv2.tools_view()   # ADR 00XX:派生自 resources.yaml(取代 tools.yaml 端点表)
+    reg = rv2.load_resources()
 
     for d in (GEN, CARDS):
         if os.path.isdir(d):
@@ -57,12 +59,15 @@ def main(roster_path=None):
         if not role or not os.path.isfile(soul_src):
             continue
 
-        labels = rv2.effective_labels(r, defaults)
-        hand = labels.get("hand")
-        is_external = hand not in (None, "none")
-        res = rv2.resolve_resources(r, roster)
-        descriptor = r.get("descriptor", {}) or {}
-        desc = rv2.render_hermes_description(descriptor)
+        # ADR 00XX:经 Manifest IR 物化(gen-profiles = profile 线的 self/Hermes 渲染器)。
+        m = mf.manifest_for_profile(r, roster, reg)
+        ident = m["identity"]
+        labels = rv2.effective_labels(r, defaults)    # tier 给 roles.tsv
+        hand = m["target"]["hand"]
+        is_external = ident["external_bridge"]
+        res = {"skill": m["resources"]["skills"], "mcp": mf.manifest_mcp_names(m),
+               "plugin": m["resources"]["plugins"], "toolset": m["resources"]["toolsets"]}
+        desc = ident["routing_description"]
 
         d = os.path.join(GEN, role)
         os.makedirs(os.path.join(d, "skills"), exist_ok=True)
@@ -83,9 +88,9 @@ def main(roster_path=None):
 
         # config overrides(install-team merge 进 native config.yaml)
         cfg = {
-            "model": {"default": r.get("model", defaults.get("model"))},
+            "model": {"default": ident["model"]},
             "toolsets": res["toolset"],
-            "agent": {"disabled_toolsets": r.get("disabled_toolsets", [])},
+            "agent": {"disabled_toolsets": m["enforcement"]["disabled_toolsets"]},
             "mcp_servers": {
                 name: {"url": tools[name]["endpoint"]} for name in res["mcp"] if name in tools
             },
@@ -94,10 +99,8 @@ def main(roster_path=None):
         # kanban.routing_scope 名单,喂给 hermes-patch 0002(native decompose 只在该子树里路由)。
         # 自动去掉自己防自环;未声明 routes = 不写 = native 全表(向后兼容)。组织树语义只在这翻译,
         # Hermes 只收到一个名字数组。
-        routes = (r.get("routes") or "").strip()
-        if routes:
-            scope = [n for n in rv2.roles_matching(roster, routes) if n != role]
-            cfg["kanban"] = {"routing_scope": sorted(scope)}
+        if m["enforcement"]["routing_scope"]:
+            cfg["kanban"] = {"routing_scope": m["enforcement"]["routing_scope"]}
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
 
@@ -111,8 +114,8 @@ def main(roster_path=None):
             json.dump({"skills": res["skill"], "plugins": res["plugin"], "mcp": res["mcp"], "toolsets": res["toolset"]},
                       f, ensure_ascii=False, indent=2)
 
-        # A2A Agent Card(对外名片,导出=恒等)
-        card = rv2.render_agent_card(role, descriptor, labels=labels)
+        # A2A Agent Card(对外名片,导出=恒等;= manifest.identity.agent_card)
+        card = ident["agent_card"]
         with open(os.path.join(CARDS, f"{role}.json"), "w", encoding="utf-8") as f:
             json.dump(card, f, ensure_ascii=False, indent=2)
 

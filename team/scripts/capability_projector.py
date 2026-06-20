@@ -20,6 +20,7 @@ import os, sys, json, shutil, subprocess
 import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import roster_v2 as rv2   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
+import manifest as mf     # ADR 00XX:统一 Manifest IR(scope 线生产者)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
@@ -69,7 +70,9 @@ def _tool_endpoint(name):
 def plan(project, role=None, include_planned=True):
     """生成投影 manifest:该 scope 下每个平台该有哪些 skill/tool。"""
     roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
-    resolved = rv2.project_resources(roster, project, role)
+    # ADR 00XX:经 Manifest IR(scope 线)解析资源 —— 两个 manifest 生产者统一到 manifest.py。
+    _m = mf.manifest_for_scope(project=project, role=role, roster=roster)
+    resolved = {"skills": mf.manifest_skills(_m), "tools": mf.manifest_mcp_names(_m)}
     engines = active_engines(include_planned)
     out = {"project": project, "role": role, "engines": engines, "platforms": {}}
     for eng in engines:

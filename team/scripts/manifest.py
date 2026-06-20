@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""manifest.py — 统一中间表示(Manifest IR;ADR 00XX 两线汇流)。
+
+team 编译器的【IR 层】:把"选谁(substrate selector)"和"怎么落地(projector)"切开。
+两条线产同一个 Manifest:
+  · manifest_for_profile(role)        —— profile 线(看板/work):带 identity(SOUL/Card/路由串)+ enforcement
+  · manifest_for_scope(project, hand) —— equip 线(咨询/装备):无 identity,纯 resources
+
+下游(Phase 2 projector)只认 Manifest、不认它来自哪条线:project(manifest, engine) → 各平台原生位
+(L2 手 ruler 兜底 self;Hermes self/gen-profiles)。本层平台无关、确定性、可对拍(manifest.schema.json)。
+
+CLI:
+  python3 manifest.py --profile <role> [<roster.yaml>]   # 打印某角色的 Manifest
+  python3 manifest.py --scope <project> [hand]            # 打印某 scope 的 Manifest
+  python3 manifest.py --selftest
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import roster_v2 as rv2
+
+TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCHEMA = "oc.manifest/1"
+
+
+def engine_for_hand(hand):
+    """hand 标签 → 引擎键。none/未声明 = Hermes(脑侧原生);其余 hand 值即引擎键(claude-code/codex)。"""
+    return "hermes" if hand in (None, "none") else hand
+
+
+def _mcp_entry(name, registry=None):
+    """资源名 → MCP 端点条目(transport/endpoint/identity),派生自 resources.yaml(tools_view)。"""
+    t = rv2.tools_view(registry).get(name, {}) or {}
+    return {"name": name, "transport": t.get("transport"),
+            "endpoint": t.get("endpoint"), "identity": t.get("identity")}
+
+
+def _resources_block(skills, mcp_names, plugins=None, toolsets=None, registry=None):
+    return {
+        "skills": sorted(skills or []),
+        "plugins": sorted(plugins or []),
+        "toolsets": list(toolsets or []),   # toolset 顺序非字典序无意义,保留 resolve 的 sorted
+        "mcp": [_mcp_entry(n, registry) for n in sorted(mcp_names or [])],
+    }
+
+
+def manifest_for_profile(role, roster, registry=None):
+    """profile 线:一个角色 → Manifest(identity + enforcement + resources;target=该角色的引擎)。
+    携带 gen-profiles/projector 物化所需的全部输入(SOUL 源、路由串、A2A Card、disabled、routing_scope)。"""
+    defaults = roster.get("defaults", {}) or {}
+    name = role.get("name")
+    labels = rv2.effective_labels(role, defaults)
+    hand = labels.get("hand")
+    res = rv2.resolve_resources(role, roster, registry)
+    descriptor = role.get("descriptor", {}) or {}
+    routes = (role.get("routes") or "").strip()
+    routing_scope = None
+    if routes:
+        routing_scope = sorted(n for n in rv2.roles_matching(roster, routes) if n != name)
+    return {
+        "schema": SCHEMA,
+        "line": "profile",
+        "target": {"engine": engine_for_hand(hand), "hand": hand, "project": labels.get("project")},
+        "identity": {
+            "name": name,
+            "soul_src": os.path.join("roles", f"{name}.md"),
+            "model": role.get("model") or defaults.get("model"),
+            "external_bridge": hand not in (None, "none"),
+            "routing_description": rv2.render_hermes_description(descriptor),
+            "agent_card": rv2.render_agent_card(name, descriptor, labels=labels),
+            "tier": labels.get("tier", "default"),
+        },
+        "enforcement": {
+            "disabled_toolsets": role.get("disabled_toolsets", []),
+            "routing_scope": routing_scope,
+        },
+        "resources": _resources_block(res["skill"], res["mcp"], res["plugin"], res["toolset"], registry),
+    }
+
+
+def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, subset=None,
+                       roster=None, registry=None):
+    """equip 线:一个作用域 → Manifest(无 identity,纯 resources)。
+    候选源:scope_select(组织树子树 scope_resources)| project(project_resources)。
+    subset = equip 推荐挑出的最小子集 {skills:[...], tools:[...]}(None=全候选)。"""
+    roster = roster if roster is not None else rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    if scope_select:
+        r = rv2.scope_resources(roster, scope_select, role)
+        skills, mcp_names, plugins = r["skills"], r["tools"], r.get("plugins", [])
+    else:
+        r = rv2.project_resources(roster, project, role)
+        skills, mcp_names, plugins = r["skills"], r["tools"], []
+    if subset:
+        if subset.get("skills") is not None:
+            skills = [s for s in skills if s in subset["skills"]]
+        if subset.get("tools") is not None:
+            mcp_names = [m for m in mcp_names if m in subset["tools"]]
+    return {
+        "schema": SCHEMA,
+        "line": "scope",
+        "target": {"engine": engine_for_hand(hand) if hand else None, "hand": hand, "project": project},
+        "identity": None,
+        "enforcement": {"disabled_toolsets": [], "routing_scope": None},
+        "resources": _resources_block(skills, mcp_names, plugins, [], registry),
+    }
+
+
+# ── 便捷取值(下游不必各自解构)──
+def manifest_skills(m):
+    return list(m["resources"]["skills"])
+
+
+def manifest_mcp_names(m):
+    return [e["name"] for e in m["resources"]["mcp"]]
+
+
+def selftest():
+    errs = []
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    reg = rv2.load_resources()
+
+    # profile 线:dev(工程 CC)应带 identity + 工程 skill;cto(hand:none)→ engine=hermes
+    dev = rv2.role_by_name(roster, "dev")
+    md = manifest_for_profile(dev, roster, reg)
+    if md["target"]["engine"] != "claude-code":
+        errs.append(f"dev target.engine 应=claude-code,实={md['target']['engine']}")
+    if "software-development" not in manifest_skills(md):
+        errs.append(f"dev manifest 应含 software-development:{manifest_skills(md)}")
+    if not md["identity"] or md["identity"]["name"] != "dev":
+        errs.append("dev manifest 缺 identity")
+    if md["identity"]["routing_description"] != rv2.render_hermes_description(dev["descriptor"]):
+        errs.append("manifest routing_description 与 substrate 渲染不同源")
+
+    cto = rv2.role_by_name(roster, "cto")
+    mc = manifest_for_profile(cto, roster, reg)
+    if mc["target"]["engine"] != "hermes":
+        errs.append(f"cto(hand:none) target.engine 应=hermes,实={mc['target']['engine']}")
+    if mc["identity"]["external_bridge"]:
+        errs.append("cto external_bridge 应=False(hand:none)")
+
+    # scope 线:notebook-manager 含 notebook-gardening、idea-factory 不含(= capability_projector 旧断言)
+    m1 = manifest_for_scope(project="notebook-manager")
+    m2 = manifest_for_scope(project="idea-factory")
+    if "notebook-gardening" not in manifest_skills(m1):
+        errs.append("scope(notebook-manager) 应含 notebook-gardening")
+    if "notebook-gardening" in manifest_skills(m2):
+        errs.append("scope(idea-factory) 不应含 notebook-gardening")
+    if m1["identity"] is not None:
+        errs.append("scope 线 identity 应为 None")
+
+    # subset 收窄
+    m3 = manifest_for_scope(project="notebook-manager", subset={"skills": ["notebook-gardening"], "tools": []})
+    if manifest_skills(m3) != ["notebook-gardening"]:
+        errs.append(f"subset 收窄失败:{manifest_skills(m3)}")
+
+    # schema 一致性(若 jsonschema 在)
+    try:
+        import jsonschema
+        s = json.load(open(os.path.join(TEAM, "schema", "manifest.schema.json"), encoding="utf-8"))
+        for m in (md, mc, m1):
+            jsonschema.validate(m, s)
+    except ImportError:
+        pass
+    except Exception as e:
+        errs.append(f"manifest 不过 schema:{str(e).splitlines()[0]}")
+
+    print("=== manifest selftest ===")
+    if errs:
+        for e in errs:
+            print("  ✗", e)
+        print(f"FAIL: {len(errs)} 错")
+        return 1
+    print("✓ PASS(profile 线 identity/engine + scope 线 resources/subset + 同源 + schema)")
+    return 0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--selftest" in args:
+        sys.exit(selftest())
+    if "--profile" in args:
+        i = args.index("--profile")
+        role_name = args[i + 1]
+        path = args[i + 2] if len(args) > i + 2 else None
+        roster = rv2.load_roster(path or os.path.join(TEAM, "roster.yaml"))
+        print(json.dumps(manifest_for_profile(rv2.role_by_name(roster, role_name), roster),
+                         ensure_ascii=False, indent=2))
+        sys.exit(0)
+    if "--scope" in args:
+        i = args.index("--scope")
+        project = args[i + 1]
+        hand = args[i + 2] if len(args) > i + 2 else None
+        print(json.dumps(manifest_for_scope(project=project, hand=hand), ensure_ascii=False, indent=2))
+        sys.exit(0)
+    print(__doc__)

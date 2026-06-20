@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OC Manifest IR (oc.manifest/1)",
+  "description": "team 编译器 IR：substrate 选择 → Manifest → projector 物化。两条线(profile/scope)同一形状。",
+  "type": "object",
+  "required": ["schema", "line", "target", "resources"],
+  "properties": {
+    "schema": {"const": "oc.manifest/1"},
+    "line": {"enum": ["profile", "scope"]},
+    "target": {
+      "type": "object",
+      "required": ["hand"],
+      "properties": {
+        "engine": {"type": ["string", "null"]},
+        "hand": {"type": ["string", "null"]},
+        "project": {"type": ["string", "null"]}
+      }
+    },
+    "identity": {
+      "type": ["object", "null"],
+      "properties": {
+        "name": {"type": "string"},
+        "soul_src": {"type": "string"},
+        "model": {"type": ["string", "null"]},
+        "external_bridge": {"type": "boolean"},
+        "routing_description": {"type": "string"},
+        "agent_card": {"type": "object"},
+        "tier": {"type": "string"}
+      }
+    },
+    "enforcement": {
+      "type": "object",
+      "properties": {
+        "disabled_toolsets": {"type": "array", "items": {"type": "string"}},
+        "routing_scope": {"type": ["array", "null"], "items": {"type": "string"}}
+      }
+    },
+    "resources": {
+      "type": "object",
+      "required": ["skills", "plugins", "toolsets", "mcp"],
+      "properties": {
+        "skills": {"type": "array", "items": {"type": "string"}},
+        "plugins": {"type": "array", "items": {"type": "string"}},
+        "toolsets": {"type": "array", "items": {"type": "string"}},
+        "mcp": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {"type": "string"},
+              "transport": {"type": ["string", "null"]},
+              "endpoint": {"type": ["string", "null"]},
+              "identity": {"type": ["string", "null"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}
