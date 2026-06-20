@@ -165,7 +165,7 @@ claude-user 自己的 `claude -p` Max 凭证,用不到那套,所以**绝不动�
 | ACT + ASSERT 走真线 | `lib/mcp_call.py`(经 `common.sh` 的 `mcp_orch`/`mcp_thin`) | **免费(Zone-0)** | 极简 Streamable-HTTP/JSON-RPC MCP 客户端:initialize 握手 → `mcp-session-id` → `tools/call`,解析 SSE。从不调模型。 |
 | 确定性状态断言 | brain-mcp 工具(`kanban_list`/`kanban_get`/`roster_query` 等) | 免费 | 读看板/roster 状态,与 UI 渲染的是同一份数据。 |
 | webui UI 用例 | a-browser 对**公网** URL,operator 驱动 | 免费 | pure-chat 渲染、看板 UI、team 面板、DAG;用 `run.sh record <id> pass\|fail "<note>"` 回写。 |
-| 团队层 CLI 用例 | `team/scripts/gen-profiles.py`、`team/scripts/advisor.py`、`team/team-ops/checkup.py`、`team/team-ops/routing/{gate.py,score_native.py}` | **可在 dry 跑** | 这些**可能**调便宜的 brain-①(LKEAP,经 `cli-proxy-api:8317`),**不是**计量的 Anthropic 池,所以 dry 模式允许。 |
+| 团队层 CLI 用例 | `team/scripts/gen-profiles.py`、`team/scripts/equip.py`、`team/team-ops/checkup.py`、`team/team-ops/routing/{gate.py,score_native.py}` | **可在 dry 跑** | 这些**可能**调便宜的 brain-①(LKEAP,经 `cli-proxy-api:8317`),**不是**计量的 Anthropic 池,所以 dry 模式允许。 |
 
 **唯一被门控/计量的路径只有 `claude -p`。** 其余皆免费或走便宜的 brain-①。
 

@@ -78,8 +78,8 @@
 | **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
 | **TM04** | auto | 编排角色（chief-consultant/cto）hand=none 不执行 | 编排/执行边界 |
 | **TM05** | auto | `gen-profiles.py` 确定性重生成 native profiles（.gen）| as-code 重生成 |
-| **TM06** | auto | `advisor.py build` 产出能力图谱（角色/skill/mcp/plugin）| 能力盘点 |
-| **TM07** | brain1 | `advisor.py advise <task>` 推荐角色（LLM）| 能力顾问可用性 |
+| ~~TM06~~ | — | ~~`advisor.py build` 能力图谱~~ → **退役(ADR 0035**,重造原生发现面） | — |
+| ~~TM07~~ | — | ~~`advisor.py advise` 推荐角色~~ → **退役（ADR 0035**,reinvent 原生 decompose；改座舱 Opus 读 team_surface） | — |
 | **TM08** | auto | `checkup.py --no-run` 审计描述（团队体检，零 LLM）| 团队健康度自检 |
 | **TM09** | auto | 磁盘上已装 profiles 含核心 tier | 安装落地是否一致 |
 | **TM10** | browser | team 面板 UI 渲染 roster + 复用矩阵 + 实时活动 | 团队面板可读性 |
@@ -135,7 +135,7 @@
 | **EQ03** | auto | `capability_projector --selftest`(manifest + ruler 适配 + guard) | 投影器健全 |
 | **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 engines.yaml projection.content) | 平台原生目标正确 |
 | **EQ05** | auto | `--apply` 在 ruler 缺位时 guard 降级(不崩、出草案、提示) | 不锁死降级路径 |
-| **EQ06** | brain1 | `advisor equip` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
+| **EQ06** | brain1 | `equip.py` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
 | **EQ07** | auto | `checkup` 能力健康节运行(scope 一致/孤儿/别铺平,零 LLM) | team-ops 扩域治理 |
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
 | **EQ09** | auto | `/equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |

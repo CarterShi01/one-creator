@@ -242,7 +242,7 @@ def render_agent_card(role_name, descriptor, labels=None, url=None):
 
 # ─────────────────────────────── IO ───────────────────────────────
 def role_view(role, roster):
-    """v1 兼容视图:给只读消费者(checkup/workflow/advisor/gen-team)一个 v1-shaped dict,
+    """v1 兼容视图:给只读消费者(checkup/workflow/gen-team)一个 v1-shaped dict,
     从 v2 派生——labels→hand/project/tier/division/autonomy;resolve→skills/mcp/plugins/toolsets;
     descriptor.summary→description。让 v1 消费者改动最小、不再各自解析 roster 结构。"""
     defaults = roster.get("defaults", {}) or {}

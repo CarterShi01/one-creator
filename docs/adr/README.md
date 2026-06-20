@@ -37,3 +37,5 @@
 | [0031](0031-workflow-engine-build-vs-buy.md) | workflow 引擎 build-vs-buy:留薄声明层 workflow.py 编排 profile,不上 n8n/外部引擎(约束驱动) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0032](0032-deliberation-plane-thin-council-primitive-not-autogen.md) | 议事面缺口:新增薄 council/deliberate 原语(真 profile 经 brain-mcp 状态机轮流议事),偷 AutoGen 的 speaker-selection + termination,不接 AutoGen 框架 | 🟡 proposed | 2026-06-19 | founder, architect |  |
 | [0033](0033-narrow-hermes-internal-coupling-before-facade.md) | 先收窄对 Hermes 内部接口的强耦合(消私有面 + 转公开 CLI),避不开的再用 facade + 契约测试兜底 | ✅ accepted | 2026-06-19 | founder, architect |  |
+| [0034](0034-team-meta-model-v2-neutral-apex-axes-labels-selectors.md) | team 元模型 v2 —— 中立顶点 + 2 硬轴 + 标签 + selector 绑定 + A2A 名片 | ✅ accepted | 2026-06-20 |  |  |
+| [0035](0035-team-interaction-planes-and-advisor-retire.md) | team 交互三面理顺 + advisor 退役(/team 顶层=咨询;拆卡=/team cto) | ✅ accepted | 2026-06-20 | founder, architect |  |

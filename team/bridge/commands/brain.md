@@ -62,10 +62,10 @@ ADR 0023 把它轻量化:**ADR = 按需查的决策档案,现状真相在 `docs/
 查角色/团队用 `team_roster`(座舱)。真相源:`docs/design/team-roster.md`。
 
 ### `equip` → 给手配能力(装备面,1.5 公民 skill/tool)
-**装备面 ≠ 控制面**:`/team` 默认(无子命令)= 控制面(拆卡落看板,走脑、profile=1 公民);`/team equip` = 装备面,
+**装备面 ≠ 编排面**:`/team <目标>` 默认 = 纯咨询(读 roster 答团队一切;拆卡要进 `/team cto`,走脑、profile=1 公民);`/team equip` = 装备面,
 给**当前这只手**按需配 **skill/tool(1.5 公民)** —— **不进看板、不进 profile、不进拆卡推理**(矮 profile 半级:被治理+有 scope,但不被路由)。
-- **两条投影路径**:① profile = 看板拆卡的**确定 bundle**(/team 默认拆卡路径);② skill/tool = **推荐 JIT** —— 任务初始化/过程中,
-  `advisor.py equip <project> <role|-> "<任务>"` 从**本 project 作用域候选**(roster v2 selector 解析,见 `roster_v2.project_resources`)
+- **两条投影路径**:① profile = 看板拆卡的**确定 bundle**(进 `/team cto` 拆卡路径);② skill/tool = **推荐 JIT** —— 任务初始化/过程中,
+  `equip.py <project> <role|-> "<任务>"` 从**本 project 作用域候选**(roster v2 selector 解析,见 `roster_v2.project_resources`)
   挑最小子集(不铺平),你点头 `/team equip` 装(`capability_projector --apply`,默认建议不静默装)。
 - **跨平台投影**:engine 注册表(`bridge/engines.yaml`)→ 各平台原生位(CC `.claude/skills`+CLAUDE.md / Codex `CODEX_HOME/skills`+AGENTS.md);引擎 = ruler(在场则用,缺则 guard 降级)。
 - **自动推荐**:`oc-equip-init`(开局)/`oc-equip-suggest`(过程中节流提醒)hook 让你自评能力缺口 → 主动 /team equip。

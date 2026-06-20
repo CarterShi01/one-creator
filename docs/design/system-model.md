@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "OC 系统模型 — 总览(章节地图)"
-adrs: ["0009", "0016", "0021", "0024", "0033"]
+adrs: ["0009", "0016", "0021", "0024", "0033", "0035"]
 last_reconciled: "2026-06-19"
 ---
 
@@ -84,7 +84,7 @@ last_reconciled: "2026-06-19"
 
 - **两条正交纵轴**:① **as-code 管理层(=「缝」的具体化)** —— OC 持有、跨 L1–L3,装 team(管能力)/ adr(管决策)/ workflow(管编排),三者共性=声明一处→install/投影的 as-code 模块(对齐 `adr/`·`team/`·`workflows/` 同套 install-*.sh);② **能力栈 L1/L2/L3** —— 能力从哪来。**profile 是唯一同时"被①管理"又"经看板串联②各层"的东西 = 拱心石。**
 - **公民分级**:**profile = 1 公民**(被路由/拆卡)· **skill/tool = 1.5 公民**(进 team-ops 治理 + 有独立 scope,但**不被路由/不进拆卡**——矮 profile 半级)· **notebook = 人机知识层**(连人,不在执行栈内)。
-- **两条投影路径(skill/tool 投影方式 ≠ profile)**:① **profile = 确定 bundle**(看板拆卡驱动,profile 已定义好它要的 skill/mcp,一次性物化);② **skill/tool = 推荐 JIT**(在**任务初始化阶段 + 过程中**,由 advisor/chief-consultant 能力图谱**推荐**——人工或自动——把按需子集**装在 L2 执行手侧**,**不需 kanban、不需 profile**)。后者正是"没用 work 卡 / 没链 profile 也能替 L2 手管 skill/tool"成立的机制,也是 skill/tool 当 1.5 公民(有独立投影路径)的依据。
+- **两条投影路径(skill/tool 投影方式 ≠ profile)**:① **profile = 确定 bundle**(看板拆卡驱动,profile 已定义好它要的 skill/mcp,一次性物化);② **skill/tool = 推荐 JIT**(在**任务初始化阶段 + 过程中**,由 `equip.py` 从本项目作用域候选**推荐**最小子集——人工或自动——把按需子集**装在 L2 执行手侧**,**不需 kanban、不需 profile**)。后者正是"没用 work 卡 / 没链 profile 也能替 L2 手管 skill/tool"成立的机制,也是 skill/tool 当 1.5 公民(有独立投影路径)的依据。
 - **Hermes 双重身份**:既是**脑**(L1,路由 profile、编排、记忆、学习,中枢不变),也是**被管理的平台之一**(skill/tool 执行器=它→进其 LLM loop;执行器=L2→只投影出去、不进 Hermes loop —— 同 profile 的 `hand` 开关)。
 
 - **OC = 一个原生 Hermes 实例 + 一层薄 glue。** 选非派卡 profile = 日常自主 LLM loop;选派卡 profile(orchestrator)= 拆卡进 kanban。

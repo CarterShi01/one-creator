@@ -1,54 +1,56 @@
 ---
-description: "团队管理统一前门:看团队 · 咨询拆卡(默认)· 装备能力 · 议事 · 进子profile —— 一条对话共享上下文"
-argument-hint: "[<目标> | <role> | equip <任务> | discuss <议题>]"
+description: "团队管理统一前门:看团队 · 咨询团队一切(默认)· 进子profile(cto 才拆卡)· 装备能力 · 议事 —— 一条对话共享上下文"
+argument-hint: "[<目标/问题> | <role> | equip <任务> | discuss <议题>]"
 surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不物化进 Hermes:动词在 Hermes 是原生(见 README)。
 # 注:/team 是【座舱命令】——team_surface/team_commit/team_roster/team_discuss 是 cockpit-only 意图(:8932)。
 # 远程打工手(:8930)无这些,跑 /team 会得到清晰"不在本面"。
 ---
 
-# /team — 团队管理统一前门(默认咨询+拆卡;equip/discuss 是场景增强)
+# /team — 团队管理统一前门(默认=咨询团队一切;拆卡=进 `/team cto`;equip/discuss 场景增强)
 
-进入【团队规划】。本命令把"咨询该给谁"和"实际拆卡执行"合成**一段对话** —— 你边聊边给的意见
-**直接带进落卡**,中途不丢。⚠️ **落卡是对共享 board 的真写,永远等我显式点头才做,绝不因为带了参数就自动落。**
+进入【团队规划】。**顶层 `/team <目标>` 是纯咨询**——关于团队的一切(谁干、结构、可行性、推荐),
+**只在对话里答,不写 board**。**真要拆卡派活 → 进 `/team cto`**(或别的有 `kanban-orchestrator` 的角色),
+拆卡是那个 orchestrator profile 里才特化出来的动作;咨询和拆卡共享同一段对话上下文,你的意见全程不丢。
+⚠️ **落卡是对共享 board 的真写,永远等我显式点头才做,绝不因为带了参数就自动落。**
 
-`equip` / `discuss` 是明确场景的增强子命令(和默认的 B/C 拆卡正交,见下面 E/F)。
+`equip` / `discuss` 是明确场景的增强子命令(和拆卡正交,见下面 E/F)。
 
 ## 先加载路由契约(只一次,整段复用)
 
 调 `mcp__brain-mcp__team_surface(project=<当前项目>)` —— 一次拿全:**本项目 roster**(项目作用域:只本项目角色 +
 共享 core,不是全 30)+ **原生 `kanban_decompose` 的 `system_prompt`**(和 Hermes 落卡时**同一份**)。整段对话复用,别重复拉。
-> 这份 roster + prompt 就是路由面:A 用 roster 列树,B 套 `system_prompt` 路由,D 看 roster 里谁能再拆。
+> 这份 roster + prompt 就是路由面:A 列树,B 用 roster 描述做咨询/推荐,C 进 orchestrator(cto)才套 `system_prompt` 拆卡。
 > (`team_surface` 不可达时才退到 `team_roster`(role/capability 查询)/ `team_roster(question=…)` 关键词兜底。)
 
 ## 按 `$ARGUMENTS` 分派
 
 ### A. `/team`(无参)→ 看团队
-按 division/tier 把本项目角色列成**树**,一句话说每个角色干啥、标出哪些是 orchestrator(能再拆)。
+按 division/tier 把本项目角色列成**树**,一句话说每个角色干啥、标出哪些是 orchestrator(有 `kanban-orchestrator` 能力 = 能拆卡)。
 
-### B. `/team <一句话目标>` → 咨询 + 拆(dry-run,**不落卡**)
-**你(Opus)套上面 `team_surface` 给的 `system_prompt`,对 `<目标>` 做拆解/路由** —— 这是原生 decompose 的
-**同一份** prompt + roster,只是用我这边更聪明的 Opus 读(免费,白嫖 flat 订阅)。给一个拆解草案:会拆成哪几块、各派给谁。
-**把草案讲给我**,然后:
-- 我给意见(换角色 / 合并 / 拆分 / 删某块)→ 你在**同一段对话**里改草案(我的意见全在,别丢重说);
-- 反复到我满意。**这一步只在对话里,绝不写 board。**
+### B. `/team <目标 / 问题>` → 纯咨询(关于 team 的一切,**不拆不落卡**)
+**你(Opus)读上面 `team_surface` 给的 roster + 描述,回答我关于团队的任何问题** —— 这个目标该派给谁、
+团队结构/能力地图、可行性、缺不缺角色或能力……**含"该派给谁"的推荐**(用 roster 描述判断,和原生路由同源)。
+- 这是默认面、安全面:**只在对话里答,绝不写 board、绝不落卡。**
+- 想真把活拆下去派出去 → 见 C:进 `/team cto`(或别的有 `kanban-orchestrator` 的角色),**拆卡是那里的特化动作**。
 
-### C. 我说"就这么落 / 落卡" → 真落(**显式门**)
-**只有我明确点头**,才调 `mcp__brain-mcp__team_commit(subtasks=[…])` 把**最终定稿**落成卡(大脑单写者,ADR 0009),
-assignee 用我们对话里定的。落完一句话回我:落了哪几张卡(id)+ 哪个板。之后走 dispatcher → bridge → `/work`。
-
-### D. `/team <role>` → 进子 profile(递归)
+### C. `/team <role>` → 进子 profile(能干什么由该 profile 的能力决定)
 起 `@<role>` subagent(它 roster 定义的窄身份 / 最小工具)。
-- **若它是 orchestrator**(roster 里该角色有 team_commit 能力)→ 在它里面可以再 `/team`(咨询它的子树)/ 再落卡,
-  **递归往下、深度无限**(= Hermes 看板 orchestrator 链)。子树落的卡和顶层一视同仁,落同一块 board。
-- **若它是 leaf 执行角色**(无 team_commit)→ 只能干活,不能再拆。
+- **若它是 orchestrator(有 `kanban-orchestrator` 能力,如 `cto`)→ 这里才特化出【拆卡】**:
+  你套 `team_surface` 给的原生 `system_prompt`(和 Hermes 落卡**同一份**,只是用更聪明的 Opus 读、白嫖 flat 订阅)
+  对目标做拆解草案 → 讲给我 → 我给意见(换角色 / 合并 / 拆分 / 删某块),你在**同一段对话**里改(我的意见全在,别丢重说)→
+  反复到我满意 → **我显式点头**才调 `mcp__brain-mcp__team_commit(subtasks=[…])` 落卡(大脑单写者,ADR 0009),
+  assignee 用对话里定的;落完报我:哪几张卡(id)+ 哪个板;之后走 dispatcher → bridge → `/work`。
+  可再 `/team <子role>` 递归往下、深度无限(= Hermes 看板 orchestrator 链),子树落同一块 board。
+  ⚠️ **落卡是对共享 board 的真写,永远等我显式点头,绝不因为带了参数就自动落。**
+- **若它是 leaf 执行角色(无 `kanban-orchestrator`)→ 干活 / 以该角色视角咨询,不能拆。**
 
 ### E. `/team equip [<任务/需求>]` → 装备面(按需给本地手配 skill/tool)
-**和 B/C 控制面正交** —— 控制面走脑写看板;**装备面只动本地这只手的能力配置,不进看板/profile/拆卡推理**。
+**和 C 的拆卡/编排面正交** —— 编排面走脑写看板;**装备面只动本地这只手的能力配置,不进看板/profile/拆卡推理**。
 背景:CC 默认上下文是轻的(roster 里 27 角色的全部 skill/mcp 不预装),`/team equip` 让你按当前任务真实需要 opt-in 装。
 顶层 `/equip` 已并入到这里。
 
 1. **推荐**(限本项目作用域,挑最小子集):
-   `python3 team/scripts/advisor.py equip <当前project> <role|-> "<任务>"`
+   `python3 team/scripts/equip.py <当前project> <role|-> "<任务>"`
    候选 = roster v2 selector 解析的本 project 资源并集(**全局共享角色 + 本项目独占角色**的 skill/tool 并集,
    见 `roster_v2.project_resources`)。LLM 从候选里挑做这件事真正需要的最小子集,每个带理由 + 一句"不必装别的因为…"。
    **宁少勿多**(装多了拖累推理)。
@@ -76,6 +78,6 @@ assignee 用我们对话里定的。落完一句话回我:落了哪几张卡(id)
 - 路由/拆解**永远复用原生契约**(`team_surface` 给原生 prompt+roster)——你只是用更聪明的 Opus 读**同一份**;
   编排单写者仍是脑(ADR 0009)。**改 roster 描述/原生 prompt → Hermes 和这里同时变(定义即一致)。**
 - 撞 7 硬门的活,落卡时标清;执行时 `/work` 会停等我 YES。
-- **E 装备 / F 议事 vs B/C 控制面**:三组**正交场景**,场景不同选不同;有歧义就问我。
-- 这是源头②的统一入口;`/track` 已并入(轻量 park 一张卡 = `/team <一句话>` 直接确认落);
+- **E 装备 / F 议事 vs C 编排/拆卡**:三组**正交场景**,场景不同选不同;有歧义就问我。
+- 这是源头②的统一入口;`/track` 已并入(轻量 park 一张卡 = 进 `/team cto` 拆一张直接确认落);
   顶层 `/equip` 已并入(= `/team equip`)。

@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "团队 — team-as-code(roster→profile)+ 概念对齐 + agent-ops 全生命链路"
-adrs: ["0007", "0024", "0025", "0034"]
+adrs: ["0007", "0024", "0025", "0034", "0035"]
 last_reconciled: "2026-06-20"
 ---
 
@@ -66,7 +66,7 @@ team 有两张正交的图,**别混**:**维度一 = 代码怎么组织**(`team/`
 ```
 team/
 ├── roster.yaml ★              # 唯一真相源:角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/tier/division/project)
-├── capability-descriptions.yaml  # 能力图谱描述(advisor 注入 chief-consultant 的素材)
+├── capability-descriptions.yaml  # skill/plugin 描述源(equip.py 推荐时的候选注解)
 ├── tools.yaml                 # 〈原生〉MCP/CLI 端点注册表 → config.mcp_servers
 ├── roles/                     # ★每角色身份 = 一个扁平 .md = SOUL/人格(唯一不可派生物;+ _HUMAN.md)
 ├── skills/                    # 〈原生〉自建 SKILL.md(writing-plans / write-adr / team-ops-lifecycle / notebook-*)
@@ -74,7 +74,7 @@ team/
 │   ├── engines.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
 │   └── cc/                    #   CC「工作模式」投影:commands/(team·work·reflux) · hooks/ · tool-policy.yaml
 ├── team-ops/                  # ★〈OC〉团队健康闭环(测团队设计):binding · STEWARDSHIP · checkup.py · routing/
-├── scripts/                   # 物化(声明→运行态):install-team · gen-profiles ★ · gen-team · advisor · oc-cc …
+├── scripts/                   # 物化(声明→运行态):install-team · gen-profiles ★ · gen-team · equip · oc-cc …
 ├── docs/                      # routing.md(任务→角色) · HANDS.md(加手标准)
 ├── eval/                      # 测『已交付工作』(独立核验):validators/(dev·qa·security·mongolist)
 ├── reference/                 # 外部 OSS 参考(git submodule,只挖不跑)
@@ -125,12 +125,12 @@ cto(唯一 orchestrator,经看板)
 
 | 站 | 工具 |
 |---|---|
-| 搜内部 / 推荐 | `advisor.py advise/list/show`(能力图谱;chief-consultant 也用这段) |
+| 搜内部 / 推荐 | 座舱 Opus 读实时 roster(`/team <目标>` / chief-consultant 只读咨询) |
 | 搜外部 | `/skills search` · `docs/team-references.md` 精选 · github/marketplace |
 | 评估 复用vs自写 | 概念对齐(L1/L2)+ 契合/成熟/license/可移植/座位约束 |
 | 写/取 → as-code | `roster.yaml` + `roles/<role>.md` + registry |
 | vet(第三方) | 看源/权限/license + 试一次 |
-| 装/部署(HITL) | `install-team.sh` + `project.sh cc --apply` + `gen-team.sh` + `advisor build` |
+| 装/部署(HITL) | `install-team.sh` + `project.sh cc --apply` + `gen-team.sh` |
 | 体检 | `team-ops/checkup.py`(混淆矩阵)· `routing/score_native.py` · `selftest_projector` |
 | 维护/合并/下线 | `team-ops/STEWARDSHIP.md` |
 

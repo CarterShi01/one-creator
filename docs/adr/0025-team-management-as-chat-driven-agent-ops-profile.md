@@ -17,6 +17,8 @@ session: "2026-06-16 落地 team-ops 全生命链路对话式管理 profile"
 
 # 0025. 团队管理 = 对话式 agent-ops profile
 
+> ⚠️ **部分更新(ADR 0035,2026-06-20)**:本 ADR 多处写"搜内部 = advisor 推荐"。advisor 的 build/advise/list/show + 静态能力图谱已退役(重造原生发现面 + 写活 SOUL);**"搜内部"一站改为座舱 Opus 读实时 roster(`/team <目标>` / chief-consultant 只读咨询)**。agent-ops profile 本身、team-ops 其余站不变 —— 0025 不被 supersede,仅此一站随 0035 更新。
+
 > **一句话(Y-statement)**:在"team-ops 的能力都散在脚本/文档里(advisor 推荐 · STEWARDSHIP playbook · checkup 体检 · install-team/project.sh 部署),缺一个对话入口把它们缝成一条可驱动的链"下,面对"按 profile=第一公民/L2 Agent,团队管理也该是一个能聊的 profile,而 chief-consultant 只读推荐、正主未建",我们决定**把团队管理做成 `agent-ops` 这个特殊 profile**(chat 驱动全生命链路、串既有工具不重写),放弃"继续散件 + 你记命令"和"纯 CLI 工具堆",以达成**对话即把队伍建好、且全程 as-code 可追溯**,接受**大动作(install/部署/push/装第三方)必须 HITL 创始人拍板**。
 
 ## 为什么 / 取舍

@@ -56,15 +56,20 @@ OC 整体方向是对的,而且对得相当扎实:它真的在按"glue-only + �
 - 偏因:官方缝是 post_llm_call hook(reference/hermes-docs/user-guide/features/hooks.md:590-634 的 sync_memory 示例几乎逐字)+ MemoryProvider.on_memory_write + pre_llm_call。README §2.1 明写"别再绕 :8642"。现做法多烧一次 LLM + 依赖内部默认值,升级即裂。
 - 迁回:按 README §5 P1 改写成 post_llm_call hook / MemoryProvider plugin;deposit 半不动。
 
-### 严重度 2 — 重造原生发现/推荐面 + 运行态写入
-**2. advisor.py 'advise' + chief-consultant 重造原生 decompose 推荐** [reinvented-wheel / conf:medium]
-- 证据:team/scripts/advisor.py:233-260。原生 kanban_decompose 已按同 description + 同 LLM 路由,advise 是平行手搓 recommender。迁回:见 critic 修正(改只读 shim,不是删——原生无 dry-run CLI)。
+### 严重度 2 — 重造原生发现/推荐面 + 运行态写入  ✅ 已解决(ADR 0035,2026-06-20)
+> **#2/#3/#4 一并落地:advisor.py(build/advise/list/show)+ capability-map 产物 + register-capability-cron.sh +
+> chief-consultant SOUL 注入块全删。** critic 担心的"别直接删 advise(原生无 dry-run CLI)"已被满足:`team_surface`
+> 暴露原生 `kanban_decompose` 的 `system_prompt` + 实时 roster = 正是那个只读 dry-run shim,座舱 Opus 套它读
+> = 同源推荐,无平行 recommender。advisor.py 仅保留 equip 引擎(→ `team/scripts/equip.py`)。详见 ADR 0035。
 
-**3. capability-descriptions.yaml + register-capability-cron.sh 手维护目录 + 周 cron web-search** [reinvented-wheel / conf:medium]
-- 证据:team/capability-descriptions.yaml + register-capability-cron.sh。README §1 明确不该造能力累积引擎(tap/Hub/.well-known/扫描器/curator 都有);skill 描述已在 SKILL.md frontmatter。迁回:建 OC 策展 skill tap,发现走 hermes skills search,退役 catalog+cron。
+**2. advisor.py 'advise' + chief-consultant 重造原生 decompose 推荐** [reinvented-wheel / conf:medium] — ✅ 删,改 team_surface+Opus 同源。
+- 证据:team/scripts/advisor.py:233-260。原生 kanban_decompose 已按同 description + 同 LLM 路由,advise 是平行手搓 recommender。
 
-**4. advisor.py _inject_soul 写 LIVE SOUL.md** [fork-risk / conf:medium]
-- 证据:team/scripts/advisor.py:169-186。原生纪律是单向 git→机器经 install-team,runtime 从不碰;build 脚本伸进 live HERMES_HOME 改 SOUL 绕过此纪律;skill 知识该进 skills/ 非永久加载的 SOUL。迁回:写 team/roles/*.md 经 install-team 投影。
+**3. capability-descriptions.yaml + register-capability-cron.sh 手维护目录 + 周 cron web-search** [reinvented-wheel / conf:medium] — ✅ cron+图谱产物删;capability-descriptions.yaml 降级为 equip.py 的 skill 描述源(不再是"图谱")。
+- 证据:team/capability-descriptions.yaml + register-capability-cron.sh。README §1 明确不该造能力累积引擎;skill 描述已在 SKILL.md frontmatter。
+
+**4. advisor.py _inject_soul 写 LIVE SOUL.md** [fork-risk / conf:medium] — ✅ 删 _inject_soul + 注入块;chief-consultant 改读实时 roster,as-code 单向纪律恢复。
+- 证据:team/scripts/advisor.py:169-186。原生纪律是单向 git→机器经 install-team,runtime 从不碰;build 脚本伸进 live HERMES_HOME 改 SOUL 绕过此纪律。
 
 ### 严重度 3 — 漂移
 **5. ADR 0021 'USER.md 经桥保鲜' 机制代码不存在** [drift-inconsistency / conf:high]

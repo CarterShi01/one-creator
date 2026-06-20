@@ -11,7 +11,7 @@
     (原生 v2 前向兼容列:只存/只过滤、暂不路由 —— 见 kanban_db.py:1006);
   - 不引擎、不新表、不调度器;就绪/gating/spawn 全归原生(别造第二个调度器)。
 
-子命令(裸 argv,对齐 advisor.py 风格):
+子命令(裸 argv):
   workflow.py validate [<yaml>|--all]          校验(role∈roster / skills∈已声明 / 无环 / 占位符∈inputs);漂移即非零退出
   workflow.py show <yaml> [--set k=v ...]       干跑预览:渲染后的拓扑+每卡 prompt+将得状态(不写 board)
   workflow.py instantiate <yaml> [opts]         展开成 kanban DAG(写 board);opts 见下

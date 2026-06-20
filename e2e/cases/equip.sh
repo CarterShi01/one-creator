@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Surface: equip — 能力投影层(capability-projection):roster v2 项目作用域 / 投影器 / /team equip 推荐 / hook。
-# 全 auto(本地 CLI,免费),EQ06 走 brain1(advisor equip 调 ① router)。
+# 全 auto(本地 CLI,免费),EQ06 走 brain1(equip.py 调 ① router)。
 #
 # ADR 0034 减法②(2026-06-20):capability_scope.py + capability-scope.yaml 已退役,
 # 项目作用域真相源 = roster v2 selector(经 roster_v2.project_resources)。/equip 顶层命令并入
@@ -65,9 +65,9 @@ tc_EQ05() {
   else case_fail "apply 异常 rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ06 equip brain1 "advisor equip 为任务从本项目作用域(rv2)推最小 skill/tool 子集(LLM 推荐)"
+CASE EQ06 equip brain1 "equip.py 为任务从本项目作用域(rv2)推最小 skill/tool 子集(LLM 推荐)"
 tc_EQ06() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/advisor.py equip notebook-manager - "整理笔记库,找孤儿和断链" 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/equip.py notebook-manager - "整理笔记库,找孤儿和断链" 2>&1 )"
   if printf '%s' "$out" | grep -qiE "notebook-gardening|skills=|推荐"; then case_pass "equip 推荐返回(scope 内子集)"
   else case_skip "equip 不可用(proxy?): $(printf '%s' "$out" | head -c 140)"; fi
 }

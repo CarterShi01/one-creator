@@ -1,6 +1,6 @@
 ---
 name: team-ops-lifecycle
-description: "团队能力全生命链路操作手艺:从'我需要某能力'→ 搜内部 → 搜外部 → 评估(复用业界 vs 自写)→ 写/取 → 安装 → 部署 → 验证 → 维护/合并/下线。把既有工具(advisor / gen-profiles / install-team / project.sh / checkup)串成一条可对话驱动的链。agent-ops 角色用。Trigger: 管理团队 / 加角色 / 搜 skill / 装能力 / team-ops。"
+description: "团队能力全生命链路操作手艺:从'我需要某能力'→ 搜内部 → 搜外部 → 评估(复用业界 vs 自写)→ 写/取 → 安装 → 部署 → 验证 → 维护/合并/下线。把既有工具(gen-profiles / install-team / project.sh / checkup)串成一条可对话驱动的链。agent-ops 角色用。Trigger: 管理团队 / 加角色 / 搜 skill / 装能力 / team-ops。"
 version: 1.0.0
 platforms: [linux, macos, windows]
 metadata:
@@ -24,12 +24,11 @@ metadata:
 听清创始人要什么:是"做某类活缺人"(→ 可能加 **L2 角色**)还是"某角色缺个本事"(→ 加 **L1 skill/mcp/plugin**)?要内部已有还是全新?哪个项目用(全局 / 某 `project:<slug>`)?
 
 ## 2. 搜内部(先看自己有没有)
-```bash
-python3 team/scripts/advisor.py advise "<这件事>"   # 借①router LLM 推荐最合适的【角色+skill/mcp/plugin】并排序
-python3 team/scripts/advisor.py list                # 全目录
-python3 team/scripts/advisor.py show <ID>           # 查详情(R角色/S skill/M mcp/P plugin)
-```
-内部已能满足 → 直接告诉创始人"用 R0x + S0x",收工(这就是 chief-consultant 那一段,你内含它)。
+读**实时 roster** 判断队里是否已有合适角色/能力:
+- 座舱里直接 `/team <这件事>`(Opus 读 `team_surface` 的 roster + 描述给排序推荐),或
+- 切到 `chief-consultant`(只读咨询/议事主持角色)问"这事谁来干、缺不缺能力"。
+内部已能满足 → 直接告诉创始人"用 <角色> + <skill>",收工(这就是 chief-consultant 那一段,你内含它)。
+> 注:旧的 `advisor.py advise/list/show` 能力图谱已退役(ADR 0035,重造原生发现面)—— 真相源改为实时 roster。
 
 ## 3. 搜外部(内部没有才搜)
 - 会话内原生:`/skills search <kw>`(Hermes 技能枢)、`/skills browse`(官方 hub)。
@@ -57,8 +56,8 @@ docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/instal
 docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all  # 含 optional
 # 投影到 CC 执行器(subagent;项目感知,只装该项目的项目级角色):
 OC_PROJECT=<slug> bash team/bridge/project.sh cc --apply
-# 刷新全景 + 能力图谱:
-bash team/scripts/gen-team.sh && python3 team/scripts/advisor.py build
+# 刷新全景(roster 总览):
+bash team/scripts/gen-team.sh
 ```
 (install-team 内部会先跑 `gen-profiles.py` 从 roster+roles 物化 `.gen/profiles/`。)
 

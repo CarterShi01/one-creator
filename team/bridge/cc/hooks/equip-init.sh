@@ -13,7 +13,7 @@ else
   [ "${OC_SESSION:-}" = "1" ] || exit 0
 fi
 
-CTX="OC 装备面(1.5 公民 skill/tool):开局评估这活要不要专门能力。要的话——用 \`python3 team/scripts/advisor.py equip <project> <role|-> \"<任务>\"\` 按【本 project scope 内候选】推最小子集(宁少勿多、不铺平),把推荐讲给我、我点头才 \`/team equip\` 装(capability_projector --apply,默认建议不静默装)。不需要专门能力就别装。这条只在装备面,不进看板/拆卡。"
+CTX="OC 装备面(1.5 公民 skill/tool):开局评估这活要不要专门能力。要的话——用 \`python3 team/scripts/equip.py <project> <role|-> \"<任务>\"\` 按【本 project scope 内候选】推最小子集(宁少勿多、不铺平),把推荐讲给我、我点头才 \`/team equip\` 装(capability_projector --apply,默认建议不静默装)。不需要专门能力就别装。这条只在装备面,不进看板/拆卡。"
 
 OUT="$(python3 - "$CTX" <<'PY' 2>/dev/null
 import json, sys

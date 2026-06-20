@@ -1,8 +1,10 @@
-# team/capability-descriptions.yaml — 能力图谱(advisor.py)的【描述源】。
-# - plugins:描述由 websearch 逐个查实 + 官方链接(cron 定期刷新;新增 plugin 由 cron 的 agent 补)。
+# team/capability-descriptions.yaml — skill/plugin 的【描述源】。
+# 现役消费者 = `team/scripts/equip.py`(/team equip 推荐时读 skills 描述当候选注解)。
 # - skills:人工写的功能描述(Hermes 原生 skill / 本地自建 skill)。
-# - MCP 描述来自 team/tools.yaml 的 does;角色来自 roster.yaml —— 都不在本文件,advisor.py build 直接读。
-# 改了 roster/tools/plugins → 跑 `python3 team/scripts/advisor.py build` 重建图谱。
+# - plugins:描述 + 官方链接(留作 plugin 说明素材)。
+# - MCP 描述在 team/tools.yaml 的 does;角色在 roster.yaml —— 不在本文件。
+# 注:原 advisor.py 能力图谱(build/advise + 周 cron + chief-consultant 注入)已退役(ADR 0035);
+#     团队咨询/推荐改由座舱 Opus 读 team_surface 实时 roster 直接做。
 
 skills:
   software-development: "软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。"
@@ -20,7 +22,7 @@ skills:
   kanban-orchestrator: "看板编排:拆目标→建卡→标依赖→派给角色→升级→日报(cto 编排手艺,自己不执行)。"
   write-adr-from-decision: "把一次决策写成标准 ADR(架构决策记录),含 Y-statement、上下文、取舍。本地自建 skill。"
   writing-plans: "把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。"
-  team-ops-lifecycle: "团队能力全生命链路:搜内部(advisor)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。agent-ops 角色用。本地自建 skill。"
+  team-ops-lifecycle: "团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。agent-ops 角色用。本地自建 skill。"
   notebook-gardening: "笔记库园丁巡检:扫 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。"
   notebook-synthesis: "笔记库知识综合/周复盘:读近期+跨库,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘笔记(只新增)。notebook-synthesizer 用,Hermes 原生自动化。本地自建 skill。"
 

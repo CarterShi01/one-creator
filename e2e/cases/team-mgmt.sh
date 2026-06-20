@@ -59,24 +59,8 @@ tc_TM05() {
   else case_skip "gen-profiles rc=$rc profiles=$n (see /tmp/e2e_genp_$RUN_ID.log)"; fi
 }
 
-CASE TM06 team-mgmt auto "advisor.py build produces the capability map (roles/skills/mcp/plugins)"
-tc_TM06() {
-  # NON-mutating: advisor build also injects into roles/chief-consultant.md — snapshot both.
-  local PATHS="team/.gen team/roles/chief-consultant.md"; local bak; bak="$(snap_paths "$PATHS")"
-  ( cd "$REPO_DIR" && python3 team/scripts/advisor.py build ) >/tmp/e2e_adv_$RUN_ID.log 2>&1
-  local rc=$?
-  local ok=0; [ "$rc" = 0 ] && [ -f "$REPO_DIR/team/.gen/capability-map.json" ] && ok=1
-  unsnap_paths "$bak" "$PATHS"
-  if [ "$ok" = 1 ]; then case_pass "capability map built (artifacts + chief-consultant.md restored)"
-  else case_skip "advisor build rc=$rc (see /tmp/e2e_adv_$RUN_ID.log)"; fi
-}
-
-CASE TM07 team-mgmt brain1 "advisor.py advise <task> recommends a role (LLM routing intel)"
-tc_TM07() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/advisor.py advise "实现一个用户登录后端接口并写测试" 2>&1 )"
-  if printf '%s' "$out" | grep -qiE "dev|architect|qa|推荐|role"; then case_pass "advise returned a recommendation"
-  else case_skip "advise unavailable (proxy?): $(printf '%s' "$out" | head -c 120)"; fi
-}
+# TM06/TM07 退役(ADR 0035):advisor build/advise 已删 —— 能力图谱重造原生发现面、且 advise
+# reinvent 原生 decompose 路由。团队咨询/推荐改由座舱 Opus 读 team_surface 直接做(EQ06 仍覆盖 equip 引擎)。
 
 CASE TM08 team-mgmt auto "checkup.py --no-run audits descriptions (team-health, zero-LLM)"
 tc_TM08() {
