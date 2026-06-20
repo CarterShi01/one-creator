@@ -96,7 +96,7 @@ event → 开 Kanban 卡 → architect/backend/qa 各自评论(现场,kanban_sho
 **为什么换**:它是"看板驱动的脑队 + 委派开源手"的现成 glue-only 实例,和本仓既有结论一致——能力在 profile、事件在 Kanban、人工 merge 门。比从零搭 4 角色更完整(自带 PM/Ops/Security + 全套 skill/workflow)。
 
 **与本文既有决策的关系(大多保留,两处分歧记下):**
-- ✅ 保留:花名册声明进项目 `AGENTS.md ## Team`(bootstrap.sh 已加);决策走 ADR;事件走 Kanban;一个脑、角色全局共享、workspace 切项目。
+- ✅ 保留:花名册声明进项目 `AGENTS.md ## Team`(oc-init.sh/project.sh cc --apply 投影);决策走 ADR;事件走 Kanban;一个脑、角色全局共享、workspace 切项目。
 - ⚠️ 分歧 1:oh-my-hermes 把 skill 装在**全局** `~/.hermes/skills/`,非 §1 理想的"每 profile 的 `skills/` + distribution.yaml"。可接受(全局 skill = 可复用能力,合 CLAUDE.md);未来要 distribution 语义再各角色 `distribution.yaml` 包一层。
 - ⚠️ 分歧 2:它是 installer 脚本,非 `hermes profile install` 的官方 distribution。
 

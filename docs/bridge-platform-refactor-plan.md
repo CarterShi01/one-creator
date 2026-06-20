@@ -62,7 +62,7 @@ team/bridge/
 ### Phase 2 — project.sh 移位 + 派发器/adapter 接口
 - `git mv team/scripts/project.sh → team/bridge/project.sh`;capability_projector → `bridge/projector/`。
 - 把 `cc --apply` 单体(`:18-202`)抽成 `bridge/cc/adapter.py:materialize_cc()`;`project.sh` 变薄:读 `engines.yaml` → 按 `platform` 派发 `materialize_*`。tools→endpoint 段并入或保留。
-- **过渡兼容**:`team/scripts/project.sh` 留 softlink → `../bridge/project.sh`(一版后删);grep-sweep 改所有引用(`bootstrap.sh`/cron/`CLAUDE.md`/docs/upgrade-runbook)。
+- **过渡兼容**:`team/scripts/project.sh` 留 softlink → `../bridge/project.sh`(一版后删);grep-sweep 改所有引用(`oc-init.sh`/cron/`CLAUDE.md`/docs/upgrade-runbook)。
 - 验证:`cc --apply` 前后 `~/.claude` diff 为空;`selftest_projector` 绿。
 
 ### Phase 3 — ambient 抽象(hook → 意图点)
@@ -80,7 +80,7 @@ team/bridge/
 
 ## 爆炸半径(要改引用的地方)
 
-`team/scripts/project.sh` 路径被引于:`team/bridge/cc/bootstrap.sh`、cron(`register-capability-cron.sh`)、`CLAUDE.md`、`docs/*runbook*`、upgrade 文档、e2e。→ Phase 2 统一 grep-sweep + softlink 过渡。`engines.yaml` 从 DRAFT 升为 capability_projector 的 load-bearing 源(Phase 0 起)。
+`team/scripts/project.sh` 路径被引于:`team/bridge/cc/oc-init.sh`、cron(`register-capability-cron.sh`)、`CLAUDE.md`、`docs/*runbook*`、upgrade 文档、e2e。→ Phase 2 统一 grep-sweep + softlink 过渡。`engines.yaml` 从 DRAFT 升为 capability_projector 的 load-bearing 源(Phase 0 起)。
 
 ## 测试 / 验证
 

@@ -212,7 +212,7 @@ Phase A–C + `/brain` + ADR 重编号已并入 master(a209859),vendor-free 自�
 
 | 类 | 是什么 | 谁触发 | 物化位置 |
 |---|---|---|---|
-| **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `bootstrap.sh`/`project.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
+| **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`project.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
 | **B 自动注入给模型** | 4 hook(`session-start`/`report-back`=SessionStart · `reflux-deposit`/`board-feedback`=UserPromptSubmit,全 gate 于 `oc-gate.py`:板有活卡才响)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin 9 / 座舱 20,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
 | **C 模型下放** | `@role` subagent(卡内收窄执行单元,tool-policy 最小授权,**不带 brain-mcp 工具**——board I/O 归 driver) | **模型**(/work spawn) | `~/.claude/agents/<role>.md` |
 | **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 审批 blocked/硬门,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/审批/移动) | 脑侧 webui / lark / happy |
@@ -224,7 +224,7 @@ Phase A–C + `/brain` + ADR 重编号已并入 master(a209859),vendor-free 自�
 场景:**给 monge-ai 加"分享卡片导出"**(前端+后端+测试+部署,中途跨界发现 + 撞硬门 + 学到教训 + 新人上手)。
 
 ```
-0  装机(人,一次)         [A bootstrap]   bootstrap.sh→tailnet 自检→pull→project.sh cc --apply
+0  装机(人,一次)         [A oc-init]     oc-init.sh→tailnet 自检→pull→project.sh cc --apply
                                            装 4 命令+4 hook+subagents+注册 brain-mcp:8932(座舱)
 1  规划(人敲 /team,座舱)  [A /team][B session-start gate:无活卡→静默]
                           team_surface 拆草案→founder 改→"落卡"→team_commit 落 5 卡+DAG(单写者)

@@ -19,7 +19,6 @@
 team/bridge/cc/
 ├── README.md                 # 本文 = 设计
 ├── oc-init.sh                # ★一条命令初始化(tailnet 自检→条件 pull→cc --apply→brain-mcp 座舱自动注册→可选 Windows 手→登录提示)
-├── bootstrap.sh              # [兼容别名] exec oc-init.sh(保留给既有跨机 runbook 引用)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
 ├── commands/
 │   └── work.md               # /work slash 命令(work_next→按 assignee spawn @<role>→并行→work_signal 回写)
@@ -120,7 +119,7 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 - ✅ **`project.sh cc --apply` 已实现**:生成 `agents/<role>.md`(tools 从 tool-policy 最小授权、skills/mcp 从 roster;
   只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 `/work` + hooks + 合并 settings(幂等)+ 打印
   brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
-- ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`bootstrap.sh` 一键上新机;**#1** board 按 repo 身份寻址
+- ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`oc-init.sh` 一键上新机;**#1** board 按 repo 身份寻址
   (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `.oc-harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。
 - ✅ **brain-mcp 注册已自动**(apply.sh 内置 P1 块,座舱 :8932 默认 / `OC_BRAIN_PORT=8930` 失明);装好后只剩设 `OC_TS_IP` + 首次本机 `claude` 登录。
 - Codex 对等 = 未来 `team/bridge/codex/`(其隔离/工具收窄机制另核,ADR 0013)。
