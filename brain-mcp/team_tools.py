@@ -173,10 +173,17 @@ def _load_engines():
 
 
 def _default_executor():
-    """The active agent-engine — unset roster.hand defaults to it (currently claude-code)."""
-    for name, e in _load_engines().items():
-        if (e or {}).get("status") == "active":
-            return name
+    """角色未显式设 hand 时落到的默认执行手 = roster `defaults.labels.hand`(currently claude-code)。
+    ADR 0034:不再"取第一个 active 引擎"——engines.yaml 现含 active 的 hermes(hand:none 的原生引擎),
+    那不是角色默认手;默认手的真相源是 roster defaults。"""
+    import yaml
+    try:
+        d = yaml.safe_load(open(os.path.join(_team_dir(), "roster.yaml"), encoding="utf-8")) or {}
+        h = ((d.get("defaults", {}) or {}).get("labels", {}) or {}).get("hand")
+        if h:
+            return h
+    except Exception:  # noqa: BLE001
+        pass
     return "claude-code"
 
 
