@@ -9,7 +9,7 @@
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_api/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
-  5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 在 is_orchestrator 块内)。
+  5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 按 surface 能力清单,ADR 0034)。
   6. (Phase B 加)命令 spec 无悬空工具引用,且引用面与 persona 对齐。
   7. 反回归:kanban_tools.py 仍导出 complete/block/claim/comment/cancel(bridge/housekeeping/plan 直调)。
   8. (运行档)hand persona 注册集 == HAND_SURFACE;orchestrator == COCKPIT_SURFACE。
@@ -81,11 +81,13 @@ check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
       re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
 check("server.py 无条件注册 work/learn/recall",
       all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api")))
-m_if = server_src.find("if PERSONA.is_orchestrator():")
+# ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
+m_team_gate = server_src.find("PERSONA.TEAM_INTENTS <= _surface")
+m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
 m_team = server_src.find("team_api.register(")
 m_cock = server_src.find("cockpit_api.register(")
-check("team_api/cockpit_api.register 在 is_orchestrator 块内(条件注册)",
-      0 <= m_if < m_team and 0 <= m_if < m_cock)
+check("team_api/cockpit_api.register 按 surface 能力清单条件注册(ADR 0034:含 TEAM_INTENTS/DEMOTED 才注册)",
+      0 <= m_team_gate < m_team and 0 <= m_demo_gate < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
 CMD = os.path.normpath(os.path.join(HERE, "..", "team", "bridge", "commands"))
@@ -125,14 +127,19 @@ try:
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
 
+    import surface as SURFACE  # noqa: E402  (ADR 0034:注册按能力清单,对齐 server.py)
+
     def _registered(persona_val):
         os.environ["OC_MCP_PERSONA"] = persona_val
+        role = "cockpit" if persona_val == "orchestrator" else "worker"
+        surf = SURFACE.surface_for("founder", role)
         m = FastMCP("layering-probe")
         work_api.register(m, io=_io, persona=persona_val)
         learn_api.register(m, io=_io, persona=persona_val)
         recall_api.register(m, io=_io, persona=persona_val)
-        if P.is_orchestrator():
+        if P.TEAM_INTENTS <= surf:
             team_api.register(m, io=_io, persona=persona_val)
+        if P.DEMOTED <= surf:
             cockpit_api.register(m, io=_io, persona=persona_val)
         tm = getattr(m, "_tool_manager", None)
         names = None
