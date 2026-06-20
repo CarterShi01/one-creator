@@ -79,10 +79,60 @@ def main():
           all(k in dg for k in ("running", "ready", "blocked", "text", "cursor"))
           and "看板快照" in dg["text"], str(list(dg.keys())))
 
-    # ---- zero spawn ----
+    # ---- Sprint 1.A:sweep_runaway_cards(远程手 runaway 兜底)----
+    # 造一张远程手卡:running + max_runtime_seconds 已设但小 + worker_pid IS NULL + started_at 远古
+    rcid = K.create("远程手跑飞", assignee="dev", db_path=db)["id"]
+    with K._open(None, db) as conn:
+        # claim 转 ready→running(原生 ready→running);Run 行由 claim 内部建
+        # 先把 todo 提到 ready(无父卡时通过 recompute_ready)
+        kb.recompute_ready(conn)
+        t = kb.claim_task(conn, rcid)
+    check("远程手卡已 claim 成 running", t is not None and t.status == "running")
+    with K._open(None, db) as conn:
+        with kb.write_txn(conn):
+            # 强制设 max_runtime_seconds=1 + started_at 倒回 1h 前 + 清 worker_pid 模拟远程
+            conn.execute("UPDATE tasks SET max_runtime_seconds=1, worker_pid=NULL, "
+                         "started_at=strftime('%s','now')-3600 WHERE id=?", (rcid,))
+            conn.execute("UPDATE task_runs SET started_at=strftime('%s','now')-3600 "
+                         "WHERE task_id=?", (rcid,))
+    # notify=False 测试时不真发飞书
+    rw = HK.sweep_runaway_cards(db_path=db, notify=False)
+    check("sweep_runaway 扫到 1 张超时", rw["scanned"] >= 1, str({k: v for k, v in rw.items() if k != 'blocked_cards'})[:120])
+    check("sweep_runaway block 远程超时卡", rw["blocked"] == 1)
+    check("sweep_runaway 出 blocked(reason=runaway_timeout)outbox 事件",
+          any(x["kind"] == "blocked" and (x.get("payload") or {}).get("reason") == "runaway_timeout"
+              for x in K.events_since(0, db_path=db)),
+          f"{len([x for x in K.events_since(0, db_path=db) if x['kind']=='blocked'])} blocked events total")
+    check("远程手卡已转 blocked", _status(db, rcid) == "blocked")
+
+    # ---- 本机 worker_pid 卡 sweep_runaway 不动(归 Hermes enforce_max_runtime)----
+    lcid = K.create("本机 worker", assignee="dev", db_path=db)["id"]
+    with K._open(None, db) as conn:
+        kb.recompute_ready(conn)
+        tl = kb.claim_task(conn, lcid)
+    check("本机 worker 卡已 claim 成 running", tl is not None and tl.status == "running")
+    with K._open(None, db) as conn:
+        with kb.write_txn(conn):
+            conn.execute("UPDATE tasks SET max_runtime_seconds=1, worker_pid=99999, "
+                         "started_at=strftime('%s','now')-3600 WHERE id=?", (lcid,))
+            conn.execute("UPDATE task_runs SET started_at=strftime('%s','now')-3600 "
+                         "WHERE task_id=?", (lcid,))
+    rw2 = HK.sweep_runaway_cards(db_path=db, notify=False)
+    check("sweep_runaway 不碰本机 worker_pid 卡(归 Hermes)", _status(db, lcid) == "running",
+          f"local card 状态={_status(db, lcid)}, blocked={rw2['blocked']}")
+
+    # ---- sweep(整套)集成 runaway 字段 ----
+    sw2 = HK.sweep(db_path=db)
+    check("sweep 返回含 runaway_* 字段",
+          all(k in sw2 for k in ("runaway_blocked", "runaway_notified", "runaway_errors")))
+
+    # ---- zero spawn(再校,确保 runaway sweep 不破不变量)----
     with K._open(None, db) as conn:
         running = kb.list_tasks(conn, status="running", limit=200)
-    check("零 spawn:没有卡被自动起成 running", running == [])
+    check("runaway 已 block(不再 running) + 本机卡未被 runaway sweep 误伤",
+          all(t.id != rcid for t in running)  # rcid 应在 blocked,lcid 仍 running 是本机由 Hermes 管的
+          and any(t.id == lcid for t in running),
+          f"running 卡 {len(running)} 张")
 
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)

@@ -82,6 +82,34 @@ def main():
     a, _ = bridge.tick(c4, r4, db_path=db)
     check("failed 信号 → ('blocked' 交回审查) + 卡 blocked", a == "blocked" and _status(db, c4) == "blocked", a)
 
+    # ---- 5.5) Sprint 3.C:bridge 自动 reflux deposit 失败(免手自觉)----
+    # 把 reflux/memory 目录指到 tmpdir 隔离,然后 trigger blocked + failed,看 pending.md 增条
+    reflux_tmp = os.path.join(d, "reflux-tmp")
+    memory_tmp = os.path.join(d, "memory-tmp")
+    os.environ["OC_REFLUX_DIR"] = reflux_tmp
+    os.environ["OC_MEMORY_ROOT"] = memory_tmp
+    pending_path = os.path.join(reflux_tmp, "pending.md")
+
+    c_c1, r_c1 = _running_card(db, title="S3.C blocked 自动 deposit")
+    K.signal(c_c1, r_c1, "blocked", reason="缺 X 凭证", db_path=db)
+    bridge.tick(c_c1, r_c1, db_path=db)
+    check("S3.C: blocked → pending.md 被自动写",
+          os.path.exists(pending_path), f"path={pending_path}")
+    if os.path.exists(pending_path):
+        body = open(pending_path, encoding="utf-8").read()
+        check("S3.C: pending 含 [blocked] tag + reason", "[blocked]" in body and "缺 X 凭证" in body)
+        check("S3.C: pending 含 role=dev(从 task.assignee)", "[dev]" in body)
+
+    c_c2, r_c2 = _running_card(db, title="S3.C failed 自动 deposit")
+    K.signal(c_c2, r_c2, "failed", reason="编译炸了", db_path=db)
+    bridge.tick(c_c2, r_c2, db_path=db)
+    body2 = open(pending_path, encoding="utf-8").read()
+    check("S3.C: failed → pending 增条 [failed]", "[failed]" in body2 and "编译炸了" in body2)
+
+    # 清理 env(免影响后续用例)
+    del os.environ["OC_REFLUX_DIR"]
+    del os.environ["OC_MEMORY_ROOT"]
+
     # ---- 6) run-scoped: 旧 run 的信号不被新 run 的 bridge 吃 ----
     c5, r5 = _running_card(db)
     K.signal(c5, r5 + 999, "done", result="别的 run 的", db_path=db)   # 信号挂在别的 run 上

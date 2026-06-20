@@ -79,7 +79,16 @@ def tick(card, run_id, *, board=None, db_path=None, heartbeat=True):
     kind = sig.get("sig")
 
     if kind == DONE:
+        # Sprint 2.F+S2:透传 summary + 指针化 metadata(confidence/evidence_refs)给原生 complete →
+        # 进 task_runs.metadata,build_worker_context 自动注入下游子卡。bridge 之前丢了 summary
+        # 和 metadata,handoff 只有 result 字符串(命题 1 stale/thin 痛点的根因之一,现已修)。
+        md = {}
+        for k in ("confidence", "evidence_refs"):
+            if sig.get(k) is not None:
+                md[k] = sig[k]
         res = K.complete(card, sig.get("result") or "done (external hand)",
+                         summary=sig.get("summary"),
+                         metadata=md or None,
                          expected_run_id=run_id, board=board, db_path=db_path)
         if res.get("ok"):
             return ("completed", sig.get("result"))
@@ -92,6 +101,20 @@ def tick(card, run_id, *, board=None, db_path=None, heartbeat=True):
         # run-id-guarded like complete(): a block that lost a reclaim race returns ok=False,
         # so we never sever a run we no longer own — we report 'cancelled' instead.
         ok = K.block(card, reason, expected_run_id=run_id, board=board, db_path=db_path).get("ok")
+        # Sprint 3.C(Tier A 免手自觉):block/fail 自动 reflux deposit → weekly reflect 沉成
+        # 该角色私有 skill(ADR 0021)。手不必主动 `learn_deposit`(以前是 advisory hook,不强制)。
+        # 失败绝不阻塞 bridge 关 run:任意异常静默吞(reflux 不是关键路径)。
+        if ok:
+            try:
+                with K._open(board, db_path) as _conn:
+                    _t = K.kb.get_task(_conn, card)
+                _assignee = (_t.assignee if _t else None) or "general"
+                from reflux import deposit as _reflux_deposit  # noqa: PLC0415 — deferred
+                _reflux_deposit(content=f"[{kind}] {reason}",
+                                role=_assignee,
+                                title=f"自动 deposit · {card}")
+            except Exception:  # noqa: BLE001 — reflux 绝不影响 bridge 关 run
+                pass
         return ("blocked", reason) if ok else ("cancelled", "run superseded during block")
 
     return ("continue", None)   # unknown sig kind → keep waiting

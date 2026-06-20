@@ -37,3 +37,24 @@ roles:                 # role → class(未列的吃 default)
   # cto / chief-consultant:hand=none(脑侧无手)→ projector 不生成 subagent
 
 default: read_only      # 未列角色=最小(只读),存疑收紧
+
+# limits(Sprint 1.A:Tier S 兜底硬上限)— 防 token/时长失控烧 Max 配额池(参见封号案例)。
+# 两路兜底,各管一段:
+#   · max_turns        : 写进 agent.md fm 作 metadata(CC 自守);上限按工具类分级
+#                        (写类活长、读类该快出结论)
+#   · max_runtime_seconds : 写进 work_next 时 task.max_runtime_seconds(Hermes 原生字段)。
+#                        本机 worker 由 Hermes enforce_max_runtime 兜(SIGTERM/SIGKILL→ready);
+#                        远程手由 brain-mcp/housekeeping.sweep_runaway_cards 兜(block+lark)。
+# roles: 子段可按角色覆盖类默认(暂留空,需要时填)。
+limits:
+  classes:
+    read_only:
+      max_turns: 30
+      max_runtime_seconds: 1800        # 30 min
+    read_test:
+      max_turns: 40
+      max_runtime_seconds: 3600        # 60 min
+    write:
+      max_turns: 60
+      max_runtime_seconds: 7200        # 120 min
+  roles: {}

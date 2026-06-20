@@ -94,6 +94,16 @@ hooks:
     enabled: false
     desc: "(预留)缺口检测:检到想用却没装的能力→提示 /equip;需更深集成,暂关"
 
+  # Sprint 3.D:7 硬门兜底硬拦 merge/push 主干 + gh pr merge(SOUL 软门 + 此协议硬门双层守)。
+  # **故意 no oc-board-live gate**:此 hook 在所有 CC 会话都生效(包括非 OC 项目),防 subagent 误 merge;
+  # 在非 OC 项目里只有命中 merge/push 主干才触发,无感知。OC_BYPASS_PREMERGE=1 创始人手动放行。
+  - name: pre-merge
+    intent: pre-tool
+    file: pre-merge.sh
+    scope: global
+    enabled: true
+    desc: "Sprint 3.D:7 硬门兜底硬拦 git merge/push 主干 + gh pr merge(子 agent 不许自动 merge;OC_BYPASS_PREMERGE=1 放行)"
+
   # ── 范式预留示例(enabled:false,展示 role-scope 怎么声明;adapter 暂只物化 global)──
   # - name: dev-postedit-lint
   #   intent: post-turn

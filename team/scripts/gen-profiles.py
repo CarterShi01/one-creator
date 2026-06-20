@@ -27,8 +27,10 @@ import yaml
 import roster_v2 as rv2
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GEN = os.path.join(TEAM, ".gen", "profiles")
-CARDS = os.path.join(TEAM, ".gen", "agent-cards")
+DEFAULT_GEN_ROOT = os.path.join(TEAM, ".gen")
+# GEN/CARDS 在 main() 内根据 gen_root 重新计算(Sprint 4.P2:--check 模式重定向到 tmpdir)
+GEN = os.path.join(DEFAULT_GEN_ROOT, "profiles")
+CARDS = os.path.join(DEFAULT_GEN_ROOT, "agent-cards")
 
 DIST_TMPL = {
     "version": "0.1.0",
@@ -39,7 +41,16 @@ DIST_TMPL = {
 }
 
 
-def main(roster_path=None):
+def main(roster_path=None, gen_root=None):
+    """Sprint 4.P2 起加 gen_root 重定向(--check 模式写到 tmpdir 后对比 .gen/)。"""
+    global GEN, CARDS  # noqa: PLW0603 — explicit module-level redirect for sub-callers
+    if gen_root:
+        GEN = os.path.join(gen_root, "profiles")
+        CARDS = os.path.join(gen_root, "agent-cards")
+    else:
+        GEN = os.path.join(DEFAULT_GEN_ROOT, "profiles")
+        CARDS = os.path.join(DEFAULT_GEN_ROOT, "agent-cards")
+
     roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
     tools = (yaml.safe_load(open(os.path.join(TEAM, "tools.yaml"), encoding="utf-8")) or {}).get("tools", {}) or {}
@@ -118,6 +129,76 @@ def main(roster_path=None):
           f" + {n} 张 A2A Agent Card → .gen/profiles/<role>/ + .gen/agent-cards/ + .gen/roles.tsv")
 
 
+def _check_drift():
+    """Sprint 4.P2:生成到 tmpdir,与现有 .gen/ 做完整文件树 diff;漂移 exit 1。
+    用法:`python3 gen-profiles.py --check`,挂 CI 守"声明改动 → .gen/ 必须重生"不变式。"""
+    import filecmp
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="oc-genprofiles-check-")
+    try:
+        main(gen_root=tmp)
+    except Exception as e:  # noqa: BLE001
+        print(f"❌ gen-profiles 在 --check 模式下挂了:{e}", file=sys.stderr)
+        shutil.rmtree(tmp, ignore_errors=True)
+        sys.exit(1)
+
+    real = DEFAULT_GEN_ROOT
+    if not os.path.isdir(real):
+        print(f"❌ 实际 .gen/ 目录不存在: {real}\n   先跑一次 `python3 gen-profiles.py` 生成,"
+              f"然后 commit .gen/,再跑 --check 守漂移", file=sys.stderr)
+        shutil.rmtree(tmp, ignore_errors=True)
+        sys.exit(1)
+
+    def _walk_diff(d1, d2, rel=""):
+        """递归对比 d1(tmpdir) vs d2(实际),返回 [(kind, rel_path), ...]。"""
+        diffs = []
+        if not (os.path.isdir(d1) and os.path.isdir(d2)):
+            diffs.append(("MISSING_DIR", rel or "<root>"))
+            return diffs
+        cmp = filecmp.dircmp(d1, d2)
+        for nm in cmp.left_only:
+            diffs.append(("ONLY_IN_FRESH(声明新加,未 regen)", os.path.join(rel, nm)))
+        for nm in cmp.right_only:
+            diffs.append(("ONLY_IN_REAL(声明已删,.gen/ 残留)", os.path.join(rel, nm)))
+        for nm in cmp.diff_files:
+            diffs.append(("DIFF(声明改动未 regen)", os.path.join(rel, nm)))
+        for nm in cmp.funny_files:
+            diffs.append(("FUNNY(无法对比)", os.path.join(rel, nm)))
+        for sub in cmp.common_dirs:
+            diffs.extend(_walk_diff(os.path.join(d1, sub), os.path.join(d2, sub),
+                                    os.path.join(rel, sub)))
+        return diffs
+
+    # 只关心 gen-profiles 自己的三个产物(.gen/ 还有 gen-roster-view 等别的脚本产物,不归我管)
+    diffs = []
+    for sub in ("profiles", "agent-cards"):
+        diffs.extend(_walk_diff(os.path.join(tmp, sub), os.path.join(real, sub), sub))
+    # roles.tsv 单文件
+    fresh_tsv = os.path.join(tmp, "roles.tsv")
+    real_tsv = os.path.join(real, "roles.tsv")
+    if os.path.isfile(fresh_tsv) and os.path.isfile(real_tsv):
+        if not filecmp.cmp(fresh_tsv, real_tsv, shallow=False):
+            diffs.append(("DIFF(声明改动未 regen)", "roles.tsv"))
+    elif os.path.isfile(fresh_tsv) != os.path.isfile(real_tsv):
+        diffs.append(("DIFF(声明改动未 regen)", "roles.tsv (存在性不一致)"))
+    if diffs:
+        print("❌ team/.gen/ 与 roster/tools/roles 声明漂移(改了 roster.yaml/tools.yaml/roles/* 但没"
+              "重跑 gen-profiles)\n  修法:repo 根 `python3 team/scripts/gen-profiles.py` 并 commit .gen/")
+        for kind, path in diffs[:40]:   # 最多列 40 条,够定位
+            print(f"  · [{kind}] {path}")
+        if len(diffs) > 40:
+            print(f"  ... 共 {len(diffs)} 处漂移,只列前 40")
+        shutil.rmtree(tmp, ignore_errors=True)
+        sys.exit(1)
+
+    print(f"✅ gen-profiles --check:team/.gen/ 与声明一致(无漂移)")
+    shutil.rmtree(tmp, ignore_errors=True)
+    sys.exit(0)
+
+
 if __name__ == "__main__":
+    flags = [a for a in sys.argv[1:] if a.startswith("-")]
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if "--check" in flags:
+        _check_drift()
     main(args[0] if args else None)

@@ -68,12 +68,20 @@ for r in roles:
     tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
     skills = v["skills"]
     mcp = v["mcp"]
+    # Sprint 1.A:limits 兜底硬上限(role 覆盖 > class 默认 > 无)。CC 读 fm metadata 自守 turns;
+    # max_runtime_seconds 由 driver(/work)起卡时透传到 task,Hermes/housekeeping 兜超时。
+    _lim_cfg = (pol.get("limits") or {})
+    _lim = (_lim_cfg.get("roles") or {}).get(name) or (_lim_cfg.get("classes") or {}).get(cls) or {}
     fm = ["---", f"name: {name}", f"description: {(v['description'] or '')[:200]}",
           f"tools: {', '.join(tools)}"]
     if skills:
         fm.append(f"skills: {', '.join(skills)}")
     if mcp:
         fm.append(f"mcpServers: {', '.join(mcp)}")
+    if _lim.get("max_turns"):
+        fm.append(f"max_turns: {int(_lim['max_turns'])}")
+    if _lim.get("max_runtime_seconds"):
+        fm.append(f"max_runtime_seconds: {int(_lim['max_runtime_seconds'])}")
     # 不写 model:继承 driver 会话模型(flat Max ②);绝不写 tc-code(那是 Hermes ①)。
     fm.append("---")
     body = (PREAMBLE.format(role=name) + "\n\n"
