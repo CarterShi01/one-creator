@@ -10,9 +10,10 @@
     树活在 label 命名空间里(`division: engineering/backend`),`~` 选"节点及子孙",零父指针、任意深度。
 
 用法:
-  python3 team/scripts/equip.py <project> <role|-> "<任务>"            # 项目作用域
-  python3 team/scripts/equip.py --scope "division ~ engineering" "<任务>"   # 组织树子树作用域
-选定后真装(默认建议、绝不静默):projector.py --apply <project> [role]。
+  python3 team/scripts/equip.py <project> <role|-> "<任务>"                # 项目作用域(角色派生 + 本项目 pin 资源)
+  python3 team/scripts/equip.py --scope "division ~ engineering" "<任务>"  # 组织树子树作用域
+  python3 team/scripts/equip.py --any "kind == skill and ..." "<任务>"     # ★逃生舱★:全注册表 selector(需写理由)
+选定后真装(默认建议、绝不静默):projector.py --apply <project> [role] [--dest <项目目录>]。
 
 注:能力图谱/推荐/chief-consultant SOUL 注入(原 advisor.py 的 build/advise/list/show + _inject_soul)
 已退役(ADR 0035)—— 那条线 reinvent 了原生 kanban_decompose 路由、且会写 live SOUL.md(fork-risk);
@@ -51,22 +52,36 @@ def _ask_brain(prompt, temperature=0.2):
         return json.load(r)["choices"][0]["message"]["content"]
 
 
-def _resolve_scope(roster, project, role, scope_select):
-    """候选池 = roster v2 selector 解析出的资源并集。两种 scope:
-    ① 组织树子树:scope_select(如 'division ~ engineering')→ scope_resources(选节点+所有子孙)。
-    ② 项目作用域:project(+role)→ project_resources(全局共享 + 本项目独占角色)。
+def _resolve_scope(roster, project, role, scope_select, any_select=None):
+    """候选池。四种来源(ADR 00XX 底座对称:角色派生 + 资源 label 派生 + 逃生舱):
+    ① --any <资源selector>:★逃生舱★从【全资源注册表】select_resources 选(不限 roster);需写理由。
+    ② 组织树子树:scope_select('division ~ engineering')→ scope_resources(节点+子孙)。
+    ③ 项目作用域:project_resources(角色派生)∪ 本项目【独占 label】资源(labels.project==project,
+       即创始人把某资源 pin 到本项目、即便无角色 bind 也浮出)。
     返回 (resolved{skills,tools}, scope_label)。"""
+    if any_select:
+        rs = rv2.select_resources(any_select)
+        sk = sorted(r["name"] for r in rs if r["kind"] == "skill")
+        tl = sorted(r["name"] for r in rs if r["kind"] in ("mcp", "cli"))
+        return {"skills": sk, "tools": tl}, f"--any '{any_select}'(全注册表逃生舱)"
     if scope_select:
         r = rv2.scope_resources(roster, scope_select, role)
         return r, f"scope='{scope_select}'" + (f" role={role}" if role else "")
     r = rv2.project_resources(roster, project, role)
-    return r, f"project={project} role={role or '-'}"
+    # 资源 label 派生:本项目独占(labels.project==project)资源,补进候选(角色没 bind 也浮出)
+    pinned = [x for x in rv2.load_resources().get("resources", [])
+              if (x.get("labels") or {}).get("project") == project]
+    skills = sorted(set(r["skills"]) | {x["name"] for x in pinned if x["kind"] == "skill"})
+    tools = sorted(set(r["tools"]) | {x["name"] for x in pinned if x["kind"] in ("mcp", "cli")})
+    return {"skills": skills, "tools": tools}, f"project={project} role={role or '-'}"
 
 
-def cmd_equip(task, project=None, role=None, scope_select=None):
+def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None):
     # roster v2 selector 是单一真相源(旧 capability_scope 已退役,ADR 0034)。
     roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
-    resolved, label = _resolve_scope(roster, project, role, scope_select)
+    resolved, label = _resolve_scope(roster, project, role, scope_select, any_select)
+    if any_select:
+        print("# ⚠ --any 逃生舱:绕过 roster 作用域、从全注册表选。装前请写一行理由(防能力面无序膨胀)。")
     skdesc = rv2.skill_descriptions()   # ADR 00XX:统一资源注册表(取代 capability-descriptions.yaml）
     tools = rv2.tools_view()            # ADR 00XX:派生自 resources.yaml(取代 tools.yaml）
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
@@ -98,6 +113,11 @@ def main():
     #   equip.py --scope "<selector>" <task...>          组织树子树作用域(候选=选中节点+所有子孙资源并集)
     #       例:equip.py --scope "division ~ engineering" "实现登录后端接口并写测试"
     av = sys.argv[1:]
+    if av and av[0] == "--any":          # 逃生舱:equip.py --any "<资源selector>" <task...>
+        if len(av) < 3:
+            sys.exit(__doc__)
+        cmd_equip(" ".join(av[2:]), any_select=av[1])
+        return
     if av and av[0] == "--scope":
         if len(av) < 3:
             sys.exit(__doc__)

@@ -58,6 +58,43 @@ def audit():
     return empty, thin, missing
 
 
+def resource_health():
+    """★资源注册表治理(零 LLM;ADR 00XX 底座对称:治理对象从 profile 扩到 resource)★。
+    孤儿(注册但无角色用的 skill/plugin)/ 缺描述(equip 无法标注)/ 重复描述(潜在 merge)/
+    project-scope 膨胀(单项目独占资源过多)。复用 substrate(resolve_resources / resources_in_scope)。"""
+    sys.path.insert(0, os.path.join(TEAM, "scripts"))
+    import roster_v2 as rv2
+    from collections import defaultdict
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    resources = rv2.load_resources().get("resources", [])
+    defaults = roster.get("defaults", {}) or {}
+    used = set()
+    for x in roster.get("roles", []):
+        for _kind, names in rv2.resolve_resources(x, roster).items():
+            used.update(names)
+    f = {"orphan": [], "no_desc": [], "dup_desc": [], "sprawl": []}
+    by_desc = defaultdict(list)
+    for r in resources:
+        nm, kind = r["name"], r.get("kind")
+        if kind in ("skill", "plugin") and nm not in used:
+            f["orphan"].append(f"{kind}:{nm}")
+        if not (r.get("does") or "").strip():
+            f["no_desc"].append(nm)
+        d = (r.get("does") or "").strip()
+        if d:
+            by_desc[d].append(nm)
+    f["dup_desc"] = [v for v in by_desc.values() if len(v) > 1]
+    # project-scope 膨胀:单项目独占(labels.project==<slug>)资源数 > 软上限(全局 project:* 不计)
+    CAP = 20
+    proj_count = defaultdict(int)
+    for r in resources:
+        p = (r.get("labels") or {}).get("project")
+        if p and p != "*":
+            proj_count[p] += 1
+    f["sprawl"] = [(p, n) for p, n in sorted(proj_count.items()) if n > CAP]
+    return f, len(resources), len(used)
+
+
 def measure(probe, repeat):
     """跑 score_native --repeat → 解析稳定混淆。需 proxy。"""
     scorer = os.path.join(ROUTING, "score_native.py")
@@ -98,9 +135,20 @@ def main():
     if not (missing or empty or thin):
         print("  ✓ 所有执行型角色都有像样的 description")
 
-    # ADR 0034:capability_health 已删 —— sprawl(别铺平软门)已搬到 validate_roster(按 role 算);
-    # drift(scope 漂移)随 capability-scope.yaml 退役一起作废(scope 真相源已是 roster v2 selector);
-    # orphan-skill 检查弱(skills 目录可手扫),不再单设。
+    # ── 1b. 资源注册表治理(ADR 00XX 底座对称:resource 与 role 同族治理)──
+    rf, n_res, n_used = resource_health()
+    print(f"\n【资源治理】(零 LLM)注册 {n_res} 资源 · 角色实际用到 {n_used}")
+    if rf["orphan"]:
+        print(f"  ◐ 孤儿(注册但无角色 resolve 到的 skill/plugin):{rf['orphan']}")
+        print(f"     → STEWARDSHIP:① 给某角色 bind/binding 用上,或 ② 从 resources.yaml 下线")
+    if rf["no_desc"]:
+        print(f"  ❌ 资源缺 does 描述(equip 无法标注、推荐失准):{rf['no_desc']}")
+    if rf["dup_desc"]:
+        print(f"  ◐ 描述完全相同(潜在重复/可合并):{rf['dup_desc']}")
+    if rf["sprawl"]:
+        print(f"  ◐ project-scope 膨胀(单项目独占资源 > 软上限):{rf['sprawl']}")
+    if not any(rf.values()):
+        print("  ✓ 资源注册表健康(无孤儿/缺描述/重复/膨胀)")
 
     # ── 2. 路由健康 + 稳定混淆 ──
     if not run:

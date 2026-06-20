@@ -179,8 +179,25 @@ def main():
         if ntool > FLAT_CAP:
             warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
 
+    # 9. 资源注册表(ADR 00XX 底座对称):名字唯一 + give-select 可解析(对称绑定不悬空)
+    reg = rv2.load_resources()
+    seen_r = set()
+    for r in reg.get("resources", []):
+        nm = r.get("name")
+        if nm in seen_r:
+            errs.append(f"[资源] resources.yaml 重名:{nm}")
+        seen_r.add(nm)
+    for b in roster.get("bindings", []) or []:
+        give = b["give"]
+        for it in (give if isinstance(give, list) else [give]):
+            if isinstance(it, dict) and "select" in it:
+                try:
+                    rv2.select_resources(it["select"], reg)   # 解析+求值不抛 = selector 合法
+                except Exception as e:
+                    errs.append(f"[资源] binding give-select {it['select']!r} 非法:{e}")
+
     print("=== validate_roster(as-code 一致性闸)===")
-    print(f"角色={len(roles)} · axes={sorted(axes)} · 已知 skill={len(known_sk)}/mcp={len(known_mcp)}")
+    print(f"角色={len(roles)} · axes={sorted(axes)} · 已知 skill={len(known_sk)}/mcp={len(known_mcp)} · 资源注册={len(seen_r)}")
     for w in warns:
         print("  ⚠", w)
     if errs:
