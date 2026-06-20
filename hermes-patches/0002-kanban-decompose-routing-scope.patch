@@ -1,0 +1,73 @@
+--- a/vendor/hermes-agent/hermes_cli/kanban_decompose.py
++++ b/vendor/hermes-agent/hermes_cli/kanban_decompose.py
+@@ -214,12 +214,48 @@
+         return "default"
+ 
+ 
+-def _build_roster() -> tuple[list[dict], set[str]]:
++def _profile_routing_scope(name: str) -> Optional[list]:
++    """Return the allow-list of profile names ``name``'s profile may route to, read from
++    its ``config.yaml`` key ``kanban.routing_scope``; ``None`` when unset.
++
++    This is the seam through which an external team-as-code layer scopes the decomposer's
++    roster per orchestrator WITHOUT this module knowing the team's structure: the org-tree /
++    sub-team semantics live wherever ``routing_scope`` (a plain list of profile names) is
++    written into each orchestrator profile's config. Stock Hermes never sets it → unchanged.
++    """
++    try:
++        import yaml
++        cfg_path = profiles_mod.get_profile_dir(name) / "config.yaml"
++        data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
++        names = (data.get("kanban", {}) or {}).get("routing_scope")
++        return list(names) if names else None
++    except Exception:
++        return None
++
++
++def _resolve_routing_scope(task: "Task", orchestrator: str) -> Optional[set]:
++    """Resolve the allow-list of profile names the decomposer may route to for ``task``.
++
++    Anchored to the orchestrator that OWNS this decomposition: the card's ``assignee``
++    (a sub-team orchestrator, when this is a re-triaged sub-goal) takes precedence, else the
++    board ``orchestrator``. ``None`` = every installed profile (stock behaviour). Because the
++    scope is a pure function of the owning orchestrator's config, no per-card storage or
++    propagation is needed — each level of an orchestrator chain is scoped to that level's owner.
++    """
++    owner = (getattr(task, "assignee", None) or orchestrator)
++    names = _profile_routing_scope(owner)
++    return set(names) if names else None
++
++
++def _build_roster(allowed: Optional[set] = None) -> tuple[list[dict], set[str]]:
+     """Return (roster_for_prompt, valid_assignee_names).
+ 
+     Each roster entry is ``{name, description, has_description}``. The
+     valid-set is used after the LLM responds to rewrite invalid
+     assignees to the default fallback.
++
++    When ``allowed`` is given, the roster is restricted to those profile names
++    (scoped / sub-team routing); ``None`` = every installed profile (default).
+     """
+     roster: list[dict] = []
+     valid: set[str] = set()
+@@ -229,6 +265,8 @@
+         logger.warning("decompose: failed to list profiles: %s", exc)
+         return roster, valid
+     for p in all_profiles:
++        if allowed is not None and p.name not in allowed:
++            continue
+         desc = (p.description or "").strip()
+         roster.append({
+             "name": p.name,
+@@ -295,7 +333,10 @@
+     default_assignee = _resolve_default_assignee(cfg)
+     kanban_cfg = cfg.get("kanban", {}) if isinstance(cfg, dict) else {}
+     auto_promote = bool(kanban_cfg.get("auto_promote_children", True))
+-    roster, valid_names = _build_roster()
++    # Scope the routing roster to the owning orchestrator's sub-team when it declares one
++    # (kanban.routing_scope); None → all profiles, i.e. stock behaviour.
++    allowed = _resolve_routing_scope(task, orchestrator)
++    roster, valid_names = _build_roster(allowed)
+ 
+     try:
+         from agent.auxiliary_client import (  # type: ignore

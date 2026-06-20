@@ -70,3 +70,44 @@ on ① / hermes-native, the bridge is non-LLM, and ② quality work goes to the 
 **Status:** written + applied to the local vendor copy; inert until the config above is set.
 Marking cards with `external-bridge` (which roles → handoff) belongs to the team-schema work
 (ADR 0011/0012).
+
+---
+
+## 0002 — kanban decompose: scoped routing roster (sub-team / org-tree routing)
+
+**What.** Lets the native kanban decomposer route over a *subset* of installed profiles instead of
+the whole flat roster. `_build_roster(allowed=None)` filters to an optional allow-list of profile
+names; `decompose_task` resolves that allow-list from the **owning orchestrator's** config
+(`kanban.routing_scope`) right after it already resolves `_resolve_orchestrator_profile`. Strict
+**no-op unless `kanban.routing_scope` is set** on a profile — stock Hermes lists every profile.
+
+**Why.** `_build_roster()` is upstream-hardcoded to `profiles_mod.list_profiles()` (all profiles,
+no scope) — confirmed on upstream `main` (2026-06). At ~100 profiles a single decompose prompt would
+list all 100 → token cost + poor 1-of-100 routing accuracy. Upstream's own answer ("restrict
+decomposition" → Manual mode + explicit assignees) is exactly OC source ②; this patch additionally
+lets the **native** path (source ① webui chat) scope per orchestrator, so an `engineering` leader's
+decompose only sees engineering leaves, never `cto`/`gtm`.
+
+**How it's anchored (no recursion risk added).** Scope is a pure function of the card's **owner**:
+`task.assignee` (a sub-team orchestrator on a re-triaged sub-goal) else the board orchestrator. No
+per-card storage, no propagation, no depth counter — native's existing **triage-gate** already makes
+decompose one-shot (only fires on `status == 'triage'`; children are created `todo`; the root flips
+`triage → todo`), so it never recurses on its own output. Multi-level only happens via explicit
+re-triage, each level scoped to its owner.
+
+**Generic + upstream-able.** Hermes stays semantics-free — it only knows "route within this set of
+profile names". The org-tree / `division ~ subtree` semantics live entirely in the team-as-code layer
+(OC), which materialises a plain name allow-list into each orchestrator profile's config:
+
+```yaml
+# <orchestrator profile>/config.yaml   (OC writes this via gen-profiles from roster_v2.scoped_roster)
+kanban:
+  routing_scope: [dev, qa, architect, security, code-reviewer, frontend, devops]   # engineering subtree leaves
+```
+
+**OC side.** `team/scripts/gen-profiles.py` writes `kanban.routing_scope` (= `scoped_roster("division ~
+<div>")` leaf names) into orchestrator profiles' `config.overrides.yaml`; `validate_roster.py` enforces
+the no-cycle invariant (an orchestrator's scope contains only strictly-lower / leaf profiles).
+
+**Status:** written + verified (`git apply --check` + AST parse + mock-logic test:
+top-level→leads, sub-card→leaves, unset→full roster). Inert until a profile sets `kanban.routing_scope`.
