@@ -66,7 +66,7 @@ ADR 0023 把它轻量化:**ADR = 按需查的决策档案,现状真相在 `docs/
 给**当前这只手**按需配 **skill/tool(1.5 公民)** —— **不进看板、不进 profile、不进拆卡推理**(矮 profile 半级:被治理+有 scope,但不被路由)。
 - **两条投影路径**:① profile = 看板拆卡的**确定 bundle**(进 `/team cto` 拆卡路径);② skill/tool = **推荐 JIT** —— 任务初始化/过程中,
   `equip.py <project> <role|-> "<任务>"` 从**本 project 作用域候选**(roster v2 selector 解析,见 `roster_v2.project_resources`)
-  挑最小子集(不铺平),你点头 `/team equip` 装(`capability_projector --apply`,默认建议不静默装)。
+  挑最小子集(不铺平),你点头 `/team equip` 装(`projector.py --apply`,默认建议不静默装)。
 - **跨平台投影**:engine 注册表(`bridge/engines.yaml`)→ 各平台原生位(CC `.claude/skills`+CLAUDE.md / Codex `CODEX_HOME/skills`+AGENTS.md);引擎 = ruler(在场则用,缺则 guard 降级)。
 - **自动推荐**:`oc-equip-init`(开局)/`oc-equip-suggest`(过程中节流提醒)hook 让你自评能力缺口 → 主动 /team equip。
 - **谁管**:skill/tool 同 profile 进 team-ops 治理;Hermes 也是被投影平台之一(执行器=它才进其 loop)。

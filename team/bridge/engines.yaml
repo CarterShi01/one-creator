@@ -16,7 +16,7 @@
 #   config.kind      per-role 能力的表达方式(plugins / skills)
 #   config.source    该表达的真相源文件
 #   config.applied   install-team.sh 把它写到哪
-#   projection       平台投影描述符(单一真相源;capability_projector 读 content,加平台只填这一块):
+#   projection       平台投影描述符(单一真相源;projector 读 content,加平台只填这一块):
 #                      landing   profile×project 两轴落点(谁/在哪;l2-platforms §2,跨平台唯一不变结构)
 #                      content   内容 1.5 公民各格原生位 {skills_dir, rules_file, mcp}
 #                      ambient   自动化(hook/命令)支持 {supported, mechanism};不支持→降级成 rules standing 指令
@@ -70,12 +70,12 @@ engines:
       kind: plugins
       source: team/resources.yaml   # ADR 00XX 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
-    # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。capability_projector 读 content。
+    # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。projector 读 content。
     projection:
       landing:                           # profile×project 两轴落点(l2-platforms §2,跨平台唯一不变结构)
         profile: "agents/<role>.md (.claude/agents)"
         project: {repo: ".claude/", global: "~/.claude/"}
-      content:                           # 内容(1.5 公民)各格原生位 —— = capability_projector 的 targets
+      content:                           # 内容(1.5 公民)各格原生位 —— = projector 的 targets
         skills_dir: ".claude/skills/"
         rules_file: "CLAUDE.md"
         mcp: "native(.mcp.json / claude mcp add)"

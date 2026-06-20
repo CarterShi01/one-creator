@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""projector.py — 统一投影器(ADR 00XX:Manifest → 各平台原生位)。
+
+team 编译器的【后端/codegen 层】。唯一入口:project(manifest, engine)——只认 Manifest IR,
+不认它来自哪条线(profile / scope)。按 engines.yaml 的 projection.projector 分流:
+  · self  → OC 自投(Hermes=gen-profiles;CC 现行=project.sh/cc-adapter)。本器对 self 不重复投。
+  · ruler → 外部工具扇出(subagent+rules+skill+mcp)。在场则 ruler apply;缺则诚实 guard 降级(.ruler 草案)。
+            ruler 投不了的(plugin 装 / 权限收窄 / hook)→ self_supplement(bridge/<adapter>/apply.sh)。
+
+平台原生位 = engines.yaml 的 projection.content(单一真相源;加平台只填这一块)。
+
+CLI:
+  python3 projector.py --plan <project> [role]        # 多引擎 dry-run 视图(每平台该有什么)
+  python3 projector.py --emit-ruler <project> [role]  # 生成 .ruler/ 草案到 .gen/ruler/<scope>/
+  python3 projector.py --apply <project> [role]       # 各 ruler 后端引擎:在场 apply,缺则 guard 降级
+  python3 projector.py --selftest
+
+⚠️ ruler 的 .ruler/ 精确 schema 属【前置核实清单】项,本适配标 DRAFT,真 apply 需先装 ruler 并对齐其文档。
+   Manifest 是权威可测产物;ruler 适配是 best-effort 草案(Phase 3 对齐后转真 apply)。
+"""
+import os
+import subprocess
+import sys
+
+import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import roster_v2 as rv2     # substrate(资源真相源)
+import manifest as mf       # 统一 Manifest IR
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEAM = os.path.dirname(HERE)
+ENGINES_F = os.path.join(TEAM, "bridge", "engines.yaml")
+GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
+BRIDGE = os.path.join(TEAM, "bridge")
+
+_MISSING_TARGETS = {"skills_dir": "?", "rules_file": "?", "mcp": "?"}
+
+
+def _load(p, d=None):
+    if not os.path.isfile(p):
+        return d if d is not None else {}
+    return yaml.safe_load(open(p, encoding="utf-8")) or (d if d is not None else {})
+
+
+# ─────────────────────── 引擎描述符(engines.yaml 单一真相源)───────────────────────
+def _engines_cfg():
+    return _load(ENGINES_F, {}).get("engines", {}) or {}
+
+
+def _projection(eng):
+    return (_engines_cfg().get(eng) or {}).get("projection") or {}
+
+
+def platform_targets(eng):
+    """该平台内容各格原生位 = engines.yaml projection.content;缺则 '?' 哨兵。"""
+    content = _projection(eng).get("content")
+    return dict(content) if isinstance(content, dict) and content else dict(_MISSING_TARGETS)
+
+
+def platform_backend(eng):
+    """投影后端(§4.5 可插拔):ruler(外部扇出)| self(OC 自投);缺省 self。"""
+    return _projection(eng).get("projector") or "self"
+
+
+def platform_adapter(eng):
+    """该引擎的派发器平台简名(= bridge/<adapter>/apply.sh)。缺则用引擎键。"""
+    return _projection(eng).get("adapter") or eng
+
+
+def active_engines(include_planned=False):
+    eng = _engines_cfg()
+    return [k for k, v in eng.items() if include_planned or (v or {}).get("status") == "active"]
+
+
+def ruler_available():
+    import shutil
+    if shutil.which("ruler"):
+        return True
+    try:
+        r = subprocess.run(["npx", "--no-install", "ruler", "--version"],
+                           capture_output=True, timeout=8)
+        return r.returncode == 0   # npx 非零退出(未装)不抛异常,必须查 returncode
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ─────────────────────── 多引擎 dry-run 视图(--plan)───────────────────────
+def plan(project, role=None, include_planned=True):
+    """生成多引擎 dry-run 视图:该 scope 下每个平台该有哪些 skill/tool + 原生目标 + 后端。
+    资源解析经 Manifest IR(scope 线);平台落点 = engines.yaml projection.content。"""
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    m = mf.manifest_for_scope(project=project, role=role, roster=roster)
+    skills = mf.manifest_skills(m)
+    mcp = m["resources"]["mcp"]
+    engines = active_engines(include_planned)
+    out = {"project": project, "role": role, "engines": engines, "platforms": {}}
+    for eng in engines:
+        tools = [{"name": e["name"], "expose": "direct",
+                  "transport": e.get("transport"), "endpoint": e.get("endpoint"),
+                  "kind": rv2.tools_view().get(e["name"], {}).get("kind")} for e in mcp]
+        out["platforms"][eng] = {
+            "targets": platform_targets(eng),
+            "backend": platform_backend(eng),
+            "skills": skills,
+            "tools": tools,
+        }
+    return out
+
+
+# ─────────────────────── ruler 后端:Manifest → .ruler/ ───────────────────────
+def emit_ruler(manifest, label=None):
+    """★Manifest → .ruler/ 草案★(.gen/ruler/<label>/)。rules(profile 线含 SOUL 指针+路由串)+ skills + mcp。
+    Phase 3 对齐 ruler 真实 schema 后转真 apply。返回 (dir, n_skills, n_mcp)。"""
+    import shutil
+    label = label or (manifest.get("target", {}).get("project") or "_global")
+    d = os.path.join(GEN_RULER, label)
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(os.path.join(d, "skills"), exist_ok=True)
+    skills = manifest["resources"]["skills"]
+    mcp = manifest["resources"]["mcp"]
+    ident = manifest.get("identity")
+    # instructions.md = rules(ruler 拼接→各平台 AGENTS.md/CLAUDE.md)。profile 线带 SOUL 指针 + 路由串。
+    head = [f"# (DRAFT) OC capability projection · line={manifest['line']} · target={manifest['target']}",
+            "# generated by projector.py — 待对齐 ruler 真实 .ruler/ schema"]
+    if ident:
+        head += [f"# role={ident['name']}  soul={ident['soul_src']}  external_bridge={ident['external_bridge']}",
+                 f"# routing: {ident['routing_description'].splitlines()[0] if ident.get('routing_description') else ''}"]
+    open(os.path.join(d, "instructions.md"), "w", encoding="utf-8").write("\n".join(head) + "\n")
+    open(os.path.join(d, "skills.list"), "w", encoding="utf-8").write("\n".join(skills) + "\n")
+    # MCP → ruler.toml 草案([mcp_servers])
+    lines = ["# (DRAFT) ruler.toml — MCP servers for this scope\n"]
+    for e in sorted(mcp, key=lambda x: x["name"]):
+        lines.append(f"[mcp_servers.{e['name']}]\n# transport={e.get('transport')}\n"
+                     f"endpoint = \"{e.get('endpoint', '')}\"\n")
+    open(os.path.join(d, "ruler.toml"), "w", encoding="utf-8").write("\n".join(lines))
+    open(os.path.join(d, "README.txt"), "w", encoding="utf-8").write(
+        "DRAFT .ruler/ 草案,非 ruler 官方 schema。真 apply 前:① 装 ruler ② 对齐其 .ruler 布局 ③ 改本生成器。\n")
+    return d, len(skills), len(mcp)
+
+
+def self_supplement(manifest, engine):
+    """ruler 投不了的部分(plugin 装 / 权限收窄 tool-policy / hook)由平台 adapter 补。
+    = bridge/<adapter>/apply.sh。Phase 2:adapter 存在则标注可补(真调用在 Phase 3 flip CC→ruler 时接);
+    缺 adapter 不报错(纯 MCP 平台靠 ruler 即可当手)。"""
+    adapter = os.path.join(BRIDGE, platform_adapter(engine), "apply.sh")
+    if os.path.isfile(adapter):
+        return adapter   # 存在 = 该平台 self_supplement 可用(plugin/permission/hook)
+    return None
+
+
+# ─────────────────────── ★统一入口:project(manifest, engine)★ ───────────────────────
+def project(manifest, engine):
+    """物化一个 Manifest 到一个引擎的原生位。后端 = engines.yaml projection.projector。
+    self → 本器不重复投(profile 经 gen-profiles;CC 现行经 project.sh/adapter)。
+    ruler → emit .ruler/;在场 ruler apply + self_supplement;缺则 guard 降级(草案 + 提示),exit 2。"""
+    backend = platform_backend(engine)
+    label = manifest.get("target", {}).get("project") or "_global"
+    if backend == "self":
+        print(f"# {engine}: self 后端 → profile/scope 随 gen-profiles / project.sh 物化(projector 不重复投)。")
+        return 0
+    # ruler 后端
+    d, ns, nt = emit_ruler(manifest, f"{label}.{engine}")
+    supp = self_supplement(manifest, engine)
+    if not ruler_available():
+        print(f"⚠ {engine} 为 ruler 后端但 ruler 不可用 → guard 降级:.ruler/ 草案 {d}(skills={ns} mcp={nt})")
+        print("  真投影需:`npm i -g @intellectronica/ruler` 后对齐 schema 再 `ruler apply`。")
+        if supp:
+            print(f"  self_supplement 可补(plugin/权限/hook):{os.path.relpath(supp, TEAM)}")
+        return 2  # guard exit(非失败:未装外部工具的诚实降级)
+    print(f"ruler 在场 → apply {d}(skills={ns} mcp={nt};平台 {engine})")
+    rc = subprocess.run(["ruler", "apply"], cwd=d).returncode
+    if supp:
+        print(f"  self_supplement → {os.path.relpath(supp, TEAM)}(plugin/权限/hook 补 ruler 漏)")
+    return rc
+
+
+def apply(project_name, role=None):
+    """装备线便捷入口:对每个 ruler 后端引擎,build manifest_for_scope → project()。
+    self 后端引擎(Hermes/CC 现行)只标注、不重复投。"""
+    engs = active_engines(include_planned=True)
+    self_engs = [e for e in engs if platform_backend(e) == "self"]
+    ruler_engs = [e for e in engs if platform_backend(e) == "ruler"]
+    if self_engs:
+        print(f"# self 后端({', '.join(self_engs)}):skill/rules 随 profile 经 gen-profiles/project.sh 物化,本器不动。")
+    if not ruler_engs:
+        print("# 无 ruler 后端平台 → 本器无需投影(全 self)。")
+        return 0
+    rc_any = 0
+    for eng in ruler_engs:
+        hand = eng if eng != "hermes" else "none"     # ruler 后端引擎键即 hand(codex 等)
+        m = mf.manifest_for_scope(project=project_name, role=role, hand=hand)
+        rc = project(m, eng)
+        rc_any = rc or rc_any
+    return rc_any
+
+
+# ─────────────────────────────── selftest ───────────────────────────────
+def selftest():
+    errs = []
+    eng = active_engines(include_planned=True)
+    if "claude-code" not in eng:
+        errs.append("engines.yaml 未含 claude-code")
+    m1 = plan("notebook-manager")
+    m2 = plan("idea-factory")
+    cc1 = m1["platforms"].get("claude-code", {})
+    cc2 = m2["platforms"].get("claude-code", {})
+    if "notebook-gardening" not in cc1.get("skills", []):
+        errs.append("plan(notebook-manager) 应含 notebook-gardening skill")
+    if "notebook-gardening" in cc2.get("skills", []):
+        errs.append("plan(idea-factory) 不应含 notebook-gardening skill")
+    if not cc1.get("tools"):
+        errs.append("plan 应解析出 tools(全局 tool)")
+    if cc1.get("backend") != "self":
+        errs.append(f"claude-code 后端应为 self,实为 {cc1.get('backend')!r}")
+    if m1["platforms"].get("codex", {}).get("backend") != "ruler":
+        errs.append("codex 后端应为 ruler")
+    for e in ("claude-code", "codex"):
+        if e in m1["platforms"] and m1["platforms"][e]["targets"]["skills_dir"] == "?":
+            errs.append(f"{e} 缺原生目标映射(应在 engines.yaml {e}.projection.content)")
+    for e in active_engines(include_planned=True):
+        if not (((_engines_cfg().get(e) or {}).get("projection") or {}).get("content")):
+            errs.append(f"engines.yaml {e} 缺 projection.content(加平台必填)")
+
+    # ★统一入口:project(manifest, engine)★
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    # profile 线 manifest 也能投(ruler 后端引擎)→ .ruler 草案产出 + guard 降级不崩
+    mprof = mf.manifest_for_profile(rv2.role_by_name(roster, "dev"), roster)
+    d, ns, nt = emit_ruler(mprof, "selftest-dev")
+    if not os.path.isfile(os.path.join(d, "ruler.toml")):
+        errs.append("emit_ruler(profile manifest) 未产出 ruler.toml")
+    if not os.path.isfile(os.path.join(d, "skills.list")):
+        errs.append("emit_ruler 未产出 skills.list")
+    # self 后端 → project() 返回 0(不重复投)
+    mc_cc = mf.manifest_for_scope(project="notebook-manager", hand="claude-code")
+    if project(mc_cc, "claude-code") != 0:
+        errs.append("project(self 后端) 应返回 0")
+    # ruler 后端 + ruler 缺 → guard 降级 exit 2(不崩)
+    mc_cx = mf.manifest_for_scope(project="notebook-manager", hand="codex")
+    rc = project(mc_cx, "codex")
+    if rc not in (0, 2):
+        errs.append(f"project(codex ruler 后端) 应 0(在场)/2(降级),实 {rc}")
+
+    print("=== projector selftest ===")
+    print(f"engines(含 planned)={eng} · plan(notebook-manager).cc skills={len(cc1.get('skills', []))} "
+          f"tools={len(cc1.get('tools', []))} · ruler_available={ruler_available()}")
+    if errs:
+        for e in errs:
+            print("  ✗", e)
+        print(f"FAIL: {len(errs)} 错")
+        return 1
+    print("✓ PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    a = sys.argv
+    if "--selftest" in a:
+        sys.exit(selftest())
+    for flag in ("--plan", "--emit-ruler", "--apply"):
+        if flag in a:
+            i = a.index(flag)
+            proj = a[i + 1] if len(a) > i + 1 else None
+            role = a[i + 2] if len(a) > i + 2 and not a[i + 2].startswith("--") else None
+            if flag == "--plan":
+                import json
+                print(json.dumps(plan(proj, role), ensure_ascii=False, indent=2))
+            elif flag == "--emit-ruler":
+                m = mf.manifest_for_scope(project=proj, role=role)
+                d, ns, nt = emit_ruler(m, proj)
+                print(f"生成 → {d}(skills={ns} mcp={nt})")
+            else:
+                sys.exit(apply(proj, role))
+            sys.exit(0)
+    print(__doc__)

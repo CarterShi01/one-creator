@@ -134,7 +134,7 @@
 |---|---|---|---|
 | **EQ01** | auto | `capability_scope --selftest`(scope 一致性不变量 + 解析用例) | 1.5 公民 scope 层正确 |
 | **EQ02** | auto | scope 解析:notebook-manager 含 notebook-gardening,idea-factory 不含 | scope 过滤(不铺平)对 |
-| **EQ03** | auto | `capability_projector --selftest`(manifest + ruler 适配 + guard) | 投影器健全 |
+| **EQ03** | auto | `projector --selftest`(manifest + ruler 适配 + guard) | 投影器健全 |
 | **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 engines.yaml projection.content) | 平台原生目标正确 |
 | **EQ05** | auto | `--apply` 在 ruler 缺位时 guard 降级(不崩、出草案、提示) | 不锁死降级路径 |
 | **EQ06** | brain1 | `equip.py` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |

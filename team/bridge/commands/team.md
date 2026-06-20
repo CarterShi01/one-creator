@@ -65,7 +65,7 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
    **宁少勿多**(装多了拖累推理)。
 2. **把推荐讲给我**,我点头/调整(去掉某个 / 加某个,但只能从候选里加)。
 3. **我确认后才装**(默认建议、**绝不静默装**):
-   `python3 team/scripts/capability_projector.py --apply <project> [role]`
+   `python3 team/scripts/projector.py --apply <project> [role]`
    投影器按 manifest 把选定的 skill/tool 投到当前平台原生位(CC=`.claude/skills/`+`.mcp`;Codex=`CODEX_HOME/skills/`+`AGENTS.md`);
    ruler 在场则经 ruler,否则 guard 降级(生成草案 + 提示)。
 

@@ -336,7 +336,7 @@ def project_resources(roster, project=None, role=None):
     {None(未声明),'*'(通配/全局共享),==project}。role 限定 → 只算这一角色。
 
     取代旧 `capability_scope.resolve`(SLIM 后恒返全局,无项目过滤)。/team equip 推荐候选、
-    capability_projector 投影 manifest 都走这里——roster v2 selector 已是单一真相源。
+    projector 投影 manifest 都走这里——roster v2 selector 已是单一真相源。
     """
     defaults = roster.get("defaults", {}) or {}
     skills, mcps = set(), set()

@@ -140,7 +140,7 @@ def selftest():
     if mc["identity"]["external_bridge"]:
         errs.append("cto external_bridge 应=False(hand:none)")
 
-    # scope 线:notebook-manager 含 notebook-gardening、idea-factory 不含(= capability_projector 旧断言)
+    # scope 线:notebook-manager 含 notebook-gardening、idea-factory 不含(= projector 旧断言)
     m1 = manifest_for_scope(project="notebook-manager")
     m2 = manifest_for_scope(project="idea-factory")
     if "notebook-gardening" not in manifest_skills(m1):

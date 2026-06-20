@@ -95,7 +95,7 @@ with open(agents_md, "w", encoding="utf-8") as f:
 
 print(f"# [codex adapter] materialize → {HOME}")
 print(f"# AGENTS.md 生成(角色 {len(deployed)} · standing ambient 指令降级自 ambient.yaml)")
-print("# skills 投影(roster.skills → CODEX_HOME/skills/<name>/SKILL.md)走 capability_projector(ruler 后端);本器只落 AGENTS.md + MCP。")
+print("# skills 投影(roster.skills → CODEX_HOME/skills/<name>/SKILL.md)走 projector(ruler 后端);本器只落 AGENTS.md + MCP。")
 print("#")
 print("# ⬇ MCP 注册命令(codex 0.138+ 原生;在 Codex 主机跑;brain-mcp 手面 = worker :8930):")
 _ip = os.environ.get("OC_TS_IP", "<OC_TS_IP>")

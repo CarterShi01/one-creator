@@ -36,9 +36,9 @@ PY
   else case_fail "scope 过滤错:notebook-manager=$a(应 1) idea-factory=$b(应 0) · $out"; fi
 }
 
-CASE EQ03 equip auto "capability_projector --selftest 通过(manifest + ruler 适配 + guard;走 rv2.project_resources)"
+CASE EQ03 equip auto "projector --selftest 通过(manifest + ruler 适配 + guard;走 rv2.project_resources)"
 tc_EQ03() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/capability_projector.py --selftest 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/projector.py --selftest 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "projector selftest PASS"
   else case_fail "projector selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
@@ -48,7 +48,7 @@ CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→
 tc_EQ04() {
   # 原生目标 = engines.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
   # CODEX_HOME/skills/<name>/SKILL.md(codex-cli 0.138),非旧假设的 .agents/skills。
-  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/capability_projector.py --plan notebook-manager 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/projector.py --plan notebook-manager 2>&1 )"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   if printf '%s' "$out" | grep -q ".claude/skills" && printf '%s' "$out" | grep -qE "CODEX_HOME/skills|skills/"; then
     case_pass "manifest 含 CC/.claude/skills + Codex/CODEX_HOME/skills 原生目标"
@@ -57,7 +57,7 @@ tc_EQ04() {
 
 CASE EQ05 equip auto "projector --apply 在 ruler 缺位时 guard 降级(不崩、生成草案、提示)"
 tc_EQ05() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/capability_projector.py --apply notebook-manager 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/scripts/projector.py --apply notebook-manager 2>&1 )"
   local rc=$?
   # ruler 缺 → exit 2 + 降级提示;ruler 在 → exit 0(也算过)。绝不能崩(rc=1/异常)。
   if printf '%s' "$out" | grep -qE "guard 降级|ruler 不可用|apply"; then case_pass "guard 降级正常(rc=$rc)"

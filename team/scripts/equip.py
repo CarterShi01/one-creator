@@ -12,7 +12,7 @@
 用法:
   python3 team/scripts/equip.py <project> <role|-> "<任务>"            # 项目作用域
   python3 team/scripts/equip.py --scope "division ~ engineering" "<任务>"   # 组织树子树作用域
-选定后真装(默认建议、绝不静默):capability_projector.py --apply <project> [role]。
+选定后真装(默认建议、绝不静默):projector.py --apply <project> [role]。
 
 注:能力图谱/推荐/chief-consultant SOUL 注入(原 advisor.py 的 build/advise/list/show + _inject_soul)
 已退役(ADR 0035)—— 那条线 reinvent 了原生 kanban_decompose 路由、且会写 live SOUL.md(fork-risk);
@@ -88,7 +88,7 @@ def cmd_equip(task, project=None, role=None, scope_select=None):
         print("\n".join(cands))
     if not scope_select:
         print(f"\n# 选定后装(默认建议、不静默装):"
-              f"python3 team/scripts/capability_projector.py --apply {project}"
+              f"python3 team/scripts/projector.py --apply {project}"
               + (f" {role}" if role else ""))
 
 
