@@ -165,10 +165,13 @@ def main():
           not s3["hooks"].get("Stop") and len(s3["hooks"]["SessionStart"]) == len(exp_ss))
 
     # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
-    import shutil as _sh, yaml as _yaml
-    roster = _yaml.safe_load(open(os.path.join(REPO, "team", "roster.yaml"), encoding="utf-8")) or {}
-    proj_roles = [(rr["name"], rr["project"]) for rr in (roster.get("roles") or [])
-                  if rr.get("project") and rr.get("hand", "claude-code") != "none"]
+    import shutil as _sh, yaml as _yaml, sys as _sys
+    _sys.path.insert(0, os.path.join(REPO, "team", "scripts"))   # ADR 0034:project/hand 在 labels,经 role_view
+    import roster_v2 as rv2
+    roster = rv2.load_roster(os.path.join(REPO, "team", "roster.yaml")) or {}
+    _pv = [rv2.role_view(rr, roster) for rr in (roster.get("roles") or [])]
+    proj_roles = [(v["name"], v["project"]) for v in _pv
+                  if v["project"] != "*" and v["hand"] != "none"]
     check("roster 至少有一个项目级 profile(带 project: 标签)", len(proj_roles) > 0, str(proj_roles))
     for nm, slug in proj_roles:
         h_in, h_out = tempfile.mkdtemp(), tempfile.mkdtemp()

@@ -2,20 +2,21 @@
 # 从 roster.yaml(角色元数据单一真相源)生成 TEAM.md(按 division 分组的全景;勿手编)。无副作用。
 set -euo pipefail; cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python3 - <<'PY'
-import yaml, os
+import os, sys
 from collections import defaultdict
-DIV_ORDER=['leadership','engineering','product','design','data','domain','gtm-marketing','gtm-sales','ops-finance','ops-support','strategy']
-d=yaml.safe_load(open('roster.yaml',encoding='utf-8')) or {}
-defaults=d.get('defaults',{}) or {}
-def g(r,k): return r.get(k, defaults.get(k))
+sys.path.insert(0, 'scripts')               # ADR 0034:经 roster_v2.role_view 派生(v2 结构)
+import roster_v2 as rv2
+DIV_ORDER=['leadership','engineering','product','design','data','domain','gtm-marketing','gtm-sales','ops-finance','ops-support','strategy','meta','knowledge']
+d=rv2.load_roster('roster.yaml')
 rows=defaultdict(list)
 for r in d.get('roles',[]):
-    hand=g(r,'hand'); hand='—' if (not hand or hand=='none') else hand
-    rows[r.get('division','?')].append((
-        r['name'], r.get('tier',''), r.get('autonomy',''), r.get('description',''),
-        ', '.join(r.get('skills',[]) or []),
-        ', '.join((r.get('toolsets') or [])+[f"mcp:{m}" for m in (r.get('mcp') or [])]),
-        hand, g(r,'spawn') or ''))
+    v=rv2.role_view(r,d)
+    hand=v['hand']; hand='—' if (not hand or hand=='none') else hand
+    rows[v.get('division','?')].append((
+        v['name'], v.get('tier',''), v.get('autonomy',''), v['description'],
+        ', '.join(v['skills']),
+        ', '.join((v['toolsets'])+[f"mcp:{m}" for m in v['mcp']]),
+        hand, '◇编排' if v['is_orchestrator'] else ''))
 n=sum(len(v) for v in rows.values())
 o=[f'# TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 scripts/gen-team.sh)','',
    f'**{n} 个 agent 角色 · {len(rows)} 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;'
@@ -23,7 +24,7 @@ o=[f'# TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster
    '> tier: core=默认安装 · optional=--all 才装。autonomy: autonomous=可自跑 · hitl-assistant=产草稿/创始人拍板,对外/不可逆动作必须人工门。','']
 for div in DIV_ORDER+[k for k in rows if k not in DIV_ORDER]:
     if div not in rows: continue
-    o+=[f'## {div}','','| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |','|---|---|---|---|---|---|---|---|']
+    o+=[f'## {div}','','| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |','|---|---|---|---|---|---|---|---|']
     for r in sorted(rows[div], key=lambda r:(r[1]!='core', r[0])): o.append('| %s | %s | %s | %s | %s | %s | %s | %s |'%r)
     o.append('')
 hm='roles/_HUMAN.md'

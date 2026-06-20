@@ -1,279 +1,336 @@
-# 创业团队花名册 —— ★角色元数据的单一真相源★(install-team.sh / gen-team.sh 都只读这里)。
-# ADR 0015:per-role 只剩一个扁平文件 roles/<role>.md(=SOUL/身份);Hermes 分发样板(config.overrides/
-#   distribution/skills)由 scripts/gen-profiles.py 物化时从本表 + roles/*.md + 各 registry 生成到 .gen/profiles/。
-# ADR 0016:catalog/ 壳解散,4 成员各归本层 —— 原生归原生、OC 归 OC:
-#   skills(自建技能)→ team/skills/ · tools(MCP/CLI 端点)→ team/tools.yaml(→config.mcp_servers)
-#   plugins(CC 插件 bundle 来源)→ team/bridge/plugins.yaml · engines(执行器注册表)→ team/bridge/engines.yaml
-# 分配/来源分离:每角色的"能力分配"(skills / mcp / plugins)都声明在本表(单一处),按 slug 引用上面各 registry。
-# 能力三类:skills(Hermes 手艺,座位绑定)/ mcp(MCP 工具,端点在 tools.yaml)/ plugins(CC 插件,来源在 bridge/plugins.yaml)。
-# tier: core=默认装 / optional=--all 才装。autonomy: autonomous=可自跑 / hitl-assistant=产草稿创始人拍板。
-# hand: 默认引擎(claude-code,=座位);none=脑侧无手。spawn: leaf / orchestrator。
-# project: <slug>(可选,ADR 0024 修订)= 项目级 profile,只对该项目部署/可见(projector 按活动 slug 过滤 + prune);缺省 = 全局角色,所有项目可用。
+# 创业团队花名册 v2 —— ★角色元数据单一真相源★(ADR 0034 元模型 v2)。
+# 模型见 docs/design/team-meta-model.md;schema 见 team/schema/roster.schema.json。
+# v1→v2 翻译:summary=v1 description 逐字保留(路由面零漂移);三特例(defaults.plugins/division_plugins/per-role)
+#   → 下方 3 条组级 bindings;per-role 资源 → role.bind;spawn 删(能拆卡=有 kanban-orchestrator 能力);
+#   disabled_toolsets=hermes-adapter passthrough;A2A skills[] 留作后续 enrich(本次只填 summary,保路由恒等)。
 team: oc
+
+axes: [hand, project]                # 硬轴(改它资源 resolve 变);其余 labels.* 软标签
+
 defaults:
   model: tc-code
-  hand: claude-code
-  spawn: leaf
-  plugins: [anthropics-skills/document-skills]                 # 全 CC 手共享(原 plugins.yaml shared)
-  division_plugins: {engineering: [superpowers/superpowers]}   # 按 division 共享(原 plugins.yaml shared_engineering)
+  labels:
+    hand: claude-code                # 缺省执行器(=座位);role 覆盖为 none/codex
+    project: "*"                     # 缺省全局
+
+# ── 组级/共享资源绑定(替掉 v1 的 defaults.plugins / division_plugins / 工程组重复 skill)──
+# 就近覆盖:select 越具体越胜(name== > 标签 > '*')。
+bindings:
+  - { give: {plugin: anthropics-skills/document-skills}, select: "hand != none" }                              # 原 defaults.plugins:全 CC/codex 手共享
+  - { give: {plugin: superpowers/superpowers},           select: "division == engineering and hand != none" }  # 原 division_plugins.engineering
+  - { give: {skill: software-development},               select: "division == engineering and not name == devops" }  # 工程组共享(devops 除外,它无此 skill)
 
 roles:
   # ── leadership ──
   - name: chief-consultant
-    tier: core
-    division: leadership
-    autonomy: hitl-assistant
-    hand: none                                 # 脑侧咨询座:借 ① LLM 在 chat 答,不执行
-    spawn: orchestrator
-    toolsets: [hermes-cli, memory]
+    labels: { hand: none, division: leadership, tier: core, autonomy: hitl-assistant }
+    descriptor:
+      summary: "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge"
     disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
-    skills: []                                 # 答案靠 SOUL 内嵌的能力图谱(advisor.py build 注入)
-    plugins: []
-    description: "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: memory }
   - name: cto
-    tier: core
-    division: leadership
-    autonomy: autonomous
-    hand: none
-    spawn: orchestrator
-    toolsets: [hermes-cli, kanban, memory]
+    labels: { hand: none, division: leadership, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
     disabled_toolsets: [terminal, file, code_execution, web, browser]
-    skills: [kanban-orchestrator]
-    description: "路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
-  # ── engineering ──
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: kanban }
+      - { toolset: memory }
+      - { skill: kanban-orchestrator }   # 个体能力:有它=能拆卡(取代 spawn:orchestrator)
+
+  # ── engineering(software-development 由组级 binding 注入)──
   - name: architect
-    tier: core
-    division: engineering
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file]
-    skills: [software-development, diagramming, write-adr-from-decision]
-    plugins: [wshobson/backend-development, wshobson/api-scaffolding]
-    description: "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge"
+    labels: { division: engineering, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { skill: diagramming }
+      - { skill: write-adr-from-decision }
+      - { plugin: wshobson/backend-development }
+      - { plugin: wshobson/api-scaffolding }
   - name: dev
-    tier: core
-    division: engineering
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file, code_execution]
-    skills: [software-development, autonomous-ai-agents, writing-plans]
-    plugins: [wshobson/backend-development, official/commit-commands]
-    description: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
+    labels: { division: engineering, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { toolset: code_execution }
+      - { skill: autonomous-ai-agents }
+      - { skill: writing-plans }
+      - { plugin: wshobson/backend-development }
+      - { plugin: official/commit-commands }
   - name: frontend
-    tier: core
-    division: engineering
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file, code_execution]
-    mcp: [playwright]
-    skills: [software-development]
-    plugins: [official/frontend-design]
-    description: "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署"
+    labels: { division: engineering, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { toolset: code_execution }
+      - { mcp: playwright }
+      - { plugin: official/frontend-design }
   - name: qa
-    tier: core
-    division: engineering
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file]
-    mcp: [playwright]
-    skills: [dogfood, software-development]
-    plugins: [wshobson/qa-orchestra]
-    description: "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审"
+    labels: { division: engineering, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { mcp: playwright }
+      - { skill: dogfood }
+      - { plugin: wshobson/qa-orchestra }
   - name: security
-    tier: core
-    division: engineering
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file]
-    skills: [software-development, github]
-    plugins: [semgrep/semgrep, official/security-guidance]
-    description: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge"
+    labels: { division: engineering, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { skill: github }
+      - { plugin: semgrep/semgrep }
+      - { plugin: official/security-guidance }
   - name: code-reviewer
-    tier: optional
-    division: engineering
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file]
-    skills: [software-development, github]
-    plugins: [official/code-review, official/pr-review-toolkit]
-    description: "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
+    labels: { division: engineering, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { skill: github }
+      - { plugin: official/code-review }
+      - { plugin: official/pr-review-toolkit }
   - name: devops
-    tier: optional
-    division: engineering
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, terminal, file, code_execution]
-    skills: [devops, github]
-    plugins: [wshobson/cicd-automation, wshobson/kubernetes-operations]
-    description: "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现"
+    labels: { division: engineering, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { toolset: code_execution }
+      - { skill: devops }
+      - { skill: github }
+      - { plugin: wshobson/cicd-automation }
+      - { plugin: wshobson/kubernetes-operations }
+
   # ── product / design / data ──
   - name: pm
-    tier: core
-    division: product
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
+    labels: { division: product, tier: core, autonomy: hitl-assistant }
+    descriptor:
+      summary: "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge"
     disabled_toolsets: [code_execution]
-    skills: [productivity, research]
-    plugins: [knowledge-work/product-management]
-    description: "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: productivity }
+      - { skill: research }
+      - { plugin: knowledge-work/product-management }
   - name: designer
-    tier: optional
-    division: design
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
+    labels: { division: design, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "UX/UI 设计:交互、视觉、信息架构、可访问性"
     disabled_toolsets: [code_execution]
-    skills: [creative, diagramming]
-    plugins: [knowledge-work/design, official/frontend-design]
-    description: "UX/UI 设计:交互、视觉、信息架构、可访问性"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: creative }
+      - { skill: diagramming }
+      - { plugin: knowledge-work/design }
+      - { plugin: official/frontend-design }
   - name: data
-    tier: optional
-    division: data
-    autonomy: autonomous
-    toolsets: [hermes-cli, terminal, file, code_execution]
-    skills: [data-science, mlops]
-    plugins: [wshobson/machine-learning-ops, wshobson/data-engineering]
-    description: "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"
-  - name: content-writer
-    tier: optional
-    division: gtm-marketing
-    autonomy: autonomous
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [creative]
-    plugins: [marketingskills, knowledge-work/brand-voice]
-    description: "内容创作:种草/科普/文案内容草稿,品牌嗓音"
-  - name: growth
-    tier: optional
-    division: gtm-marketing
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [research, productivity]
-    plugins: [marketingskills]
-    description: "增长:转化漏斗、裂变路径、留存、增长实验"
-  - name: marketing-lead
-    tier: optional
-    division: gtm-marketing
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [research, productivity]
-    plugins: [marketingskills, knowledge-work/marketing]
-    description: "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge"
-  - name: seo
-    tier: optional
-    division: gtm-marketing
-    autonomy: autonomous
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [research, productivity]
-    plugins: [seo-geo/seo-geo, aso/aso-skills]
-    description: "SEO/ASO:关键词、内容结构、应用商店优化"
-  - name: social-media
-    tier: optional
-    division: gtm-marketing
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [social-media]
-    plugins: [marketingskills]
-    description: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
-  # ── gtm-sales / ops / strategy ──
-  - name: sales
-    tier: optional
-    division: gtm-sales
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [productivity, research]
-    plugins: [knowledge-work/sales]
-    description: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
-  - name: finance
-    tier: optional
-    division: ops-finance
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [productivity, research]
-    plugins: [knowledge-work/finance, knowledge-work/small-business]
-    description: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
-  - name: support
-    tier: optional
-    division: ops-support
-    autonomy: hitl-assistant
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [productivity]
-    plugins: [knowledge-work/customer-support]
-    description: "客服:意图分类、回复草稿、升级规则"
-  - name: researcher
-    tier: optional
-    division: strategy
-    autonomy: autonomous
-    toolsets: [hermes-cli, web, file]
-    disabled_toolsets: [code_execution]
-    skills: [research]
-    plugins: []   # 本地 deep-research 已装(共享给 pm/finance/sales)
-    description: "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)"
-  - name: oc-revolution
-    tier: core
-    division: meta
-    autonomy: hitl-assistant       # 只提案,人决策(不自改系统)
-    toolsets: [hermes-cli, web, file, code_execution]
-    skills: [research, software-development, write-adr-from-decision]
-    plugins: []
-    description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
-  - name: agent-ops
-    tier: core
-    division: meta
-    autonomy: hitl-assistant        # 装/部署/改 roster 等大动作创始人拍板
-    hand: none                      # 脑侧 chat 驱动:在容器内(hermes + 挂载的 team/ 都在)直接跑 advisor/install-team/gen/checkup
-    spawn: leaf
-    model: brain-model              # ★默认走 Anthropic(tool-calling 强,agentic 全流程靠它);webui 下拉框选了别的则以下拉为准。tc-code/hy3-preview 对工具调用不够
-    toolsets: [hermes-cli, terminal, file]   # 跑 advisor/gen-profiles/install-team/checkup + 编辑 team/ as-code
-    skills: [team-ops-lifecycle]
-    plugins: []
-    description: "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo"
+    labels: { division: data, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { toolset: code_execution }
+      - { skill: data-science }
+      - { skill: mlops }
+      - { plugin: wshobson/machine-learning-ops }
+      - { plugin: wshobson/data-engineering }
 
-  # ── 项目级 profile(project: <slug> → 只对该项目部署/可见;projector 按活动 slug 过滤,ADR 0024 修订)──
+  # ── gtm-marketing ──
+  - name: content-writer
+    labels: { division: gtm-marketing, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "内容创作:种草/科普/文案内容草稿,品牌嗓音"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: creative }
+      - { plugin: marketingskills }
+      - { plugin: knowledge-work/brand-voice }
+  - name: growth
+    labels: { division: gtm-marketing, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "增长:转化漏斗、裂变路径、留存、增长实验"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: research }
+      - { skill: productivity }
+      - { plugin: marketingskills }
+  - name: marketing-lead
+    labels: { division: gtm-marketing, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: research }
+      - { skill: productivity }
+      - { plugin: marketingskills }
+      - { plugin: knowledge-work/marketing }
+  - name: seo
+    labels: { division: gtm-marketing, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "SEO/ASO:关键词、内容结构、应用商店优化"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: research }
+      - { skill: productivity }
+      - { plugin: seo-geo/seo-geo }
+      - { plugin: aso/aso-skills }
+  - name: social-media
+    labels: { division: gtm-marketing, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: social-media }
+      - { plugin: marketingskills }
+
+  # ── gtm-sales / ops / strategy / meta ──
+  - name: sales
+    labels: { division: gtm-sales, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: productivity }
+      - { skill: research }
+      - { plugin: knowledge-work/sales }
+  - name: finance
+    labels: { division: ops-finance, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: productivity }
+      - { skill: research }
+      - { plugin: knowledge-work/finance }
+      - { plugin: knowledge-work/small-business }
+  - name: support
+    labels: { division: ops-support, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "客服:意图分类、回复草稿、升级规则"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: productivity }
+      - { plugin: knowledge-work/customer-support }
+  - name: researcher
+    labels: { division: strategy, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)"
+    disabled_toolsets: [code_execution]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { skill: research }
+  - name: oc-revolution
+    labels: { division: meta, tier: core, autonomy: hitl-assistant }
+    descriptor:
+      summary: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: web }
+      - { toolset: file }
+      - { toolset: code_execution }
+      - { skill: research }
+      - { skill: software-development }   # meta 非工程,组级 binding 不覆盖→个体绑
+      - { skill: write-adr-from-decision }
+  - name: agent-ops
+    labels: { hand: none, division: meta, tier: core, autonomy: hitl-assistant }
+    model: brain-model                    # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准
+    descriptor:
+      summary: "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { skill: team-ops-lifecycle }
+
+  # ── 项目级 profile(project ≠ '*' → 只对该项目部署/可见)──
   - name: ruthless-vc
-    tier: core
-    division: leadership
-    autonomy: hitl-assistant        # 只产裁决/批判,创始人拍板
-    hand: claude-code
-    spawn: leaf
-    project: idea-factory           # ★项目级:只对 idea-factory 部署/可见
-    toolsets: [hermes-cli, file]    # 读 ideas.json/screened.json 来评;CC 侧默认 read_only(tool-policy)
-    skills: []                      # 人设/打法在 SOUL(roles/ruthless-vc.md)
-    plugins: []
-    description: "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge"
+    labels: { project: idea-factory, division: leadership, tier: core, autonomy: hitl-assistant }
+    descriptor:
+      summary: "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: file }
   - name: notebook-gardener
-    tier: optional
-    division: knowledge
-    autonomy: autonomous            # 自动巡检、只新增报告(不改原笔记,git-backed,低风险)
-    hand: none                      # ★走 Hermes 原生路径(brain 容器内读写挂载的 /notebook,不派 CC/Codex)
-    spawn: leaf
-    project: notebook-manager       # ★项目级:notebook-manager 知识库专属
-    # 用便宜默认模型(defaults.model: tc-code/hy3-preview)。⚠️ 该模型 tool-calling 偏弱,扫库可能打折;真不够再 pin brain-model
-    toolsets: [hermes-cli, file, terminal]
-    skills: [notebook-gardening]
-    plugins: []
-    description: "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送"
+    labels: { hand: none, project: notebook-manager, division: knowledge, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: file }
+      - { toolset: terminal }
+      - { skill: notebook-gardening }
   - name: notebook-synthesizer
-    tier: optional
-    division: knowledge
-    autonomy: autonomous            # 自动复盘、只新增一篇笔记(不改原笔记)
-    hand: none                      # ★走 Hermes 原生路径(同上)
-    spawn: leaf
-    project: notebook-manager
-    # 用便宜默认模型(同 gardener);⚠️ tool-calling 偏弱
-    toolsets: [hermes-cli, file, terminal]
-    skills: [notebook-synthesis]
-    plugins: []
-    description: "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送"
+    labels: { hand: none, project: notebook-manager, division: knowledge, tier: optional, autonomy: autonomous }
+    descriptor:
+      summary: "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: file }
+      - { toolset: terminal }
+      - { skill: notebook-synthesis }
   - name: notebook-editor
-    tier: optional
-    division: knowledge
-    autonomy: hitl-assistant        # 交互式、你驱动:CC 里帮你建/搜/链/整理笔记,你在环中
-    hand: claude-code               # ★交互手(与园丁/综合者 hand:none 相反):走 CC,装配 claude-obsidian
-    spawn: leaf
-    project: notebook-manager       # ★项目级:进 notebook-manager 工作区才投影为 CC subagent
-    toolsets: [hermes-cli, file]
-    skills: []                      # 笔记操作能力来自 plugin;本仓笔记约定写在 SOUL
-    plugins: [claude-obsidian/claude-obsidian]   # 交互操作 Obsidian 笔记库的命令(来源在 bridge/plugins.yaml)
-    description: "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送"
+    labels: { project: notebook-manager, division: knowledge, tier: optional, autonomy: hitl-assistant }
+    descriptor:
+      summary: "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: file }
+      - { plugin: claude-obsidian/claude-obsidian }
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting

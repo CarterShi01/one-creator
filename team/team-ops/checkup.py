@@ -40,14 +40,15 @@ def audit():
                        capture_output=True, text=True)
     if r.returncode != 0:
         print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
-    roster = yaml.safe_load(open(os.path.join(TEAM, "roster.yaml"), encoding="utf-8"))
-    d = roster.get("defaults", {})
+    sys.path.insert(0, os.path.join(TEAM, "scripts"))
+    import roster_v2 as rv2
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
     empty, thin, missing = [], [], []
     for x in roster.get("roles", []):
-        n = x["name"]
-        hand = x.get("hand", d.get("hand")); spawn = x.get("spawn", d.get("spawn"))
-        exec_leaf = hand != "none" and spawn == "leaf"   # 真正执行、需被路由认出的角色
-        desc = (x.get("description") or "").strip()
+        v = rv2.role_view(x, roster)
+        n = v["name"]
+        exec_leaf = v["hand"] != "none"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
+        desc = v["description"]
         if not os.path.isfile(os.path.join(GEN, n, "profile.yaml")):
             missing.append(n)
         if exec_leaf and not desc:
@@ -65,11 +66,13 @@ def capability_health():
     except Exception as e:
         return {"ok": False, "err": f"import capability_scope 失败:{e}"}
     scope = cs.load_scope()
-    roster = yaml.safe_load(open(os.path.join(TEAM, "roster.yaml"), encoding="utf-8")) or {}
+    import roster_v2 as rv2
+    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml")) or {}
     used_sk, used_tl = set(), set()
     for x in roster.get("roles", []):
-        used_sk |= set(x.get("skills", []) or [])
-        used_tl |= set(x.get("mcp", []) or [])
+        v = rv2.role_view(x, roster)
+        used_sk |= set(v["skills"])
+        used_tl |= set(v["mcp"])
     all_sk, all_tl = set(cs.all_skills()), set(cs.all_tools())
     scoped_sk = set((scope.get("skills", {}) or {}).keys())
     # 孤儿 skill:既没角色用、也没在 scope 里特别声明 → 确认是 equip-only 还是该退

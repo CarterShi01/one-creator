@@ -101,11 +101,13 @@ def selftest():
                 if k in raw and not isinstance(raw[k], list):
                     errs.append(f"{kind}.{name}.{k} 应为 list,得到 {type(raw[k]).__name__}")
     # 解析行为自测(用本仓真实数据)
+    # ADR 0034:skill 的项目/角色限定已移交 roster v2(labels.project + per-role bind),
+    # 故 capability-scope 层不再限定 skill → 全部全局(in_scope=True everywhere)。
     cases = [
         ("notebook-manager", None, "skill", "notebook-gardening", True),
-        ("idea-factory", None, "skill", "notebook-gardening", False),
+        ("idea-factory", None, "skill", "notebook-gardening", True),    # roster 接管限定,scope 层全局
         ("any-proj", "agent-ops", "skill", "team-ops-lifecycle", True),
-        ("any-proj", None, "skill", "team-ops-lifecycle", False),
+        ("any-proj", None, "skill", "team-ops-lifecycle", True),        # roster 接管限定,scope 层全局
         ("any-proj", None, "skill", "writing-plans", True),       # 未列=全局
         ("any-proj", None, "tool", "playwright", True),           # 未列=全局
     ]

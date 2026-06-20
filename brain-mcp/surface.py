@@ -1,0 +1,94 @@
+"""brain-mcp · surface — 能力清单解析(ADR 0034 §6,取代 OC_MCP_PERSONA env-var)。
+
+把"部分可见"拆成三正交关注点:
+  · 能力 scope = 看到哪些工具 —— 由 (principal, role) 解析出 manifest(本文件)。
+  · 强制      = 由 hand —— hand:none 走 Hermes 原生失明;外部手走 brain-mcp 的本 manifest 端点。
+  · 审计      = 由 principal —— 连接寻址 /p/<principal>/role/<role>,落审计 + 可单独收权。
+
+关键事实(为什么不是"role 决定座舱面"):team_* 座舱面是 **founder 座舱**(principal/模式)特权,
+不是某个 roster 角色的能力 —— cto/chief-consultant 虽是编排者但 hand:none、走原生 kanban 不连 brain-mcp。
+故映射:**所有 roster 角色 → HAND_SURFACE(worker 失明);只有特殊 `cockpit` 角色 + 授权 principal → COCKPIT_SURFACE**。
+单进程 role-in-URL 下,cockpit 必须按 principal 授权,否则任何手都能要座舱面 → fail-closed 降级为 HAND_SURFACE。
+
+保 ADR 0011 失明不变式:worker 的 manifest 缺 team_*/recall_board(full)/写原语;同 Hermes 原生给 hand:none 的收窄面同构。
+"""
+import json
+import os
+
+from persona import COCKPIT_SURFACE, HAND_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
+
+# 座舱角色名(founder 编排控制台;不是 roster 角色)。
+COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
+
+# 哪些 principal 可用座舱面(env 可配,默认仅 founder)。单进程下这是座舱授权闸,
+# 替代旧的"独占 :8932 端口 + tailnet ACL"。
+def cockpit_principals():
+    raw = os.environ.get("OC_COCKPIT_PRINCIPALS", "founder")
+    return frozenset(p.strip() for p in raw.split(",") if p.strip())
+
+
+def surface_for(principal, role):
+    """(principal, role) → 应注册/暴露的工具集(frozenset)。fail-closed:未授权座舱请求降级为手面。"""
+    role = (role or "").strip().lower()
+    principal = (principal or "").strip().lower()
+    if role in COCKPIT_ROLES:
+        return COCKPIT_SURFACE if principal in cockpit_principals() else HAND_SURFACE
+    return HAND_SURFACE   # 所有 roster worker 角色:失明手面
+
+
+def is_cockpit(principal, role):
+    return surface_for(principal, role) == COCKPIT_SURFACE
+
+
+# ── manifest 物化(编译期产物;server.py 按连接的 (principal,role) 读对应 manifest)──
+def emit_manifests(out_dir, roster_roles):
+    """为每个 roster 角色 + cockpit 写一份 manifest JSON 到 out_dir。
+    roster_roles = [role_name, ...]。worker 角色用一个代表 principal(不影响其手面结果)。"""
+    os.makedirs(out_dir, exist_ok=True)
+    written = []
+    for r in roster_roles:
+        surf = sorted(surface_for("worker", r))
+        json.dump({"role": r, "principal_class": "worker", "surface": surf, "cockpit": False},
+                  open(os.path.join(out_dir, f"{r}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        written.append(r)
+    # cockpit(founder 授权)
+    json.dump({"role": "cockpit", "principal_class": "founder", "surface": sorted(COCKPIT_SURFACE), "cockpit": True},
+              open(os.path.join(out_dir, "cockpit.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    written.append("cockpit")
+    return written
+
+
+def selftest():
+    errs = []
+    # 1) worker 角色 = 恰好 HAND_SURFACE(契约 #9 失明 + #1 保留 learn_deposit/recall)
+    for role in ("dev", "architect", "qa", "researcher", "notebook-editor"):
+        s = surface_for("worker", role)
+        if s != HAND_SURFACE:
+            errs.append(f"{role} 手面 != HAND_SURFACE")
+        for must in ("learn_deposit", "recall_memory", "recall_board"):
+            if must not in s:
+                errs.append(f"契约 #1:{role} 手面缺 {must}")
+        for forbidden in ("team_commit", "team_surface", "kanban_complete", "memory_write"):
+            if forbidden in s:
+                errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
+    # 2) cockpit + 授权 principal = COCKPIT_SURFACE
+    if surface_for("founder", "cockpit") != COCKPIT_SURFACE:
+        errs.append("founder+cockpit != COCKPIT_SURFACE")
+    if "team_commit" not in surface_for("founder", "cockpit"):
+        errs.append("座舱缺 team_commit")
+    # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)
+    if surface_for("tseme", "cockpit") != HAND_SURFACE:
+        errs.append("安全:未授权 principal 请求 cockpit 未 fail-closed 降级")
+    print("=== surface selftest ===")
+    if errs:
+        for e in errs:
+            print("  ✗", e)
+        print(f"FAIL: {len(errs)} 错")
+        return 1
+    print(f"✓ PASS:worker 失明面(含 learn_deposit/recall、无座舱/写原语)· cockpit 授权面 · 未授权 fail-closed")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(selftest())

@@ -29,6 +29,37 @@
 #   caveat           坑
 
 engines:
+  # ADR 0034:Hermes 是 team/ 中立顶点下的一条【平级 adapter】(hand:none 角色的执行器)。
+  # ⚠️ 这里说的"平级"只指 team authoring/物化层;Hermes 作脑/board 单写者/dispatcher 的【运行时角色不在此表、一行不动】。
+  # hermes-adapter 的投影器 = gen-profiles.py(把 A2A descriptor 渲染成 profile.yaml.description + config.overrides)。
+  hermes:
+    status: active
+    binary: hermes
+    config_dir_env: HERMES_HOME
+    profile_root: hermes-home/profiles/<role>
+    creds: {mode: shared, note: "脑侧原生 worker,无外部凭证;模型经 cli-proxy/LKEAP"}
+    config:
+      kind: profile-distribution
+      source: team/roster.yaml(descriptor + bindings)   # ADR 0034:中立源,selector 编译期压平
+      applied: "hermes-home/profiles/<role>/{profile.yaml,config.yaml,SOUL.md,skills/}"
+    projection:
+      landing:
+        profile: "profile.yaml.description(原生 kanban_decompose 路由面)"
+        project: {repo: "n/a(脑侧单实例,board=project)", global: "hermes-home/profiles/<role>/"}
+      content:
+        skills_dir: "skills/ (profile 内,install-team 按 resources.json 裁剪)"
+        rules_file: "SOUL.md"
+        mcp: "config.yaml mcp_servers(resources.json.mcp → tools.yaml 端点)"
+      ambient: {supported: true, mechanism: "Hermes 原生(cron/background_review/dispatcher)"}
+      projector: self                    # 后端:gen-profiles.py(OC 自投)
+      adapter: hermes                    # 派发器平台名(= 本表键)
+    invoke:
+      local: "hermes -p <role> chat / kanban worker(原生 dispatcher spawn)"
+      remote: "n/a(脑侧本地)"
+    permission_modes: [native]
+    routing: "hand:none 角色(cto/chief-consultant/agent-ops/notebook-gardener/notebook-synthesizer)→ Hermes 原生 worker"
+    caveat: "原生失明三道(一卡一进程/profile-env/钉板)即 hand:none 的'部分可见'强制(ADR 0011/0034 §6)"
+
   claude-code:
     status: active
     binary: claude

@@ -37,6 +37,8 @@ __pycache__/
 # ADR 0015: generated Hermes-distribution staging (rebuilt by gen-profiles.py each install).
 # .gen/TEAM.md (the committed org-chart snapshot) is NOT ignored.
 /team/.gen/profiles/
+/team/.gen/agent-cards/
+/team/.gen/surfaces/
 /team/.gen/ruler/
 
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example

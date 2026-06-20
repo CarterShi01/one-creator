@@ -45,16 +45,18 @@ if not active_slug:
 os.makedirs(HOME, exist_ok=True)
 
 # 部署集 = 全局角色 ∪ project==活动 slug 的角色(同 CC adapter 的项目感知)。
+# ADR 0034 v2:hand/project 在 labels,经 role_view 派生。
+sys.path.insert(0, os.path.join(team, "scripts"))
+import roster_v2 as rv2
 deployed = []
 for r in roles:
-    name = r.get("name")
-    hand = r.get("hand", defaults.get("hand", "claude-code"))
-    if not name or hand == "none":
+    v = rv2.role_view(r, roster)
+    if not v["name"] or v["hand"] == "none":
         continue
-    proj = (r.get("project") or "").strip()
-    if proj and proj != active_slug:
+    proj = v["project"]
+    if proj != "*" and proj != active_slug:
         continue
-    deployed.append(r)
+    deployed.append(v)
 
 # AGENTS.md:Codex always-on 指令(global $CODEX_HOME/AGENTS.md;profile/project 两轴 → 单文件汇总)。
 lines = [
@@ -79,7 +81,7 @@ lines += [
     "## 可用角色(profile 轴;边界含 【交付物】/【不做】)",
 ]
 for r in deployed:
-    lines.append(f"- **{r.get('name')}** — {(r.get('description','') or '')}")
+    lines.append(f"- **{r['name']}** — {r['description']}")
 lines += [
     "",
     "## 你的 brain-mcp 工具面(经 MCP 注入;= 你能调的意图工具)",

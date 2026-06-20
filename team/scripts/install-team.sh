@@ -85,12 +85,11 @@ PY
     echo "   ✓ config.overrides 合并(toolsets/mcp/disabled/model)"
   fi
 
-  # 4) 裁剪 skills 实现差异化:只保留 roster.yaml 声明的 skill;本地策展(team/skills/<x>.md)按需补
-  python3 - "$TEAM_DIR/roster.yaml" "$role" "$pdir/skills" "$TEAM_DIR/skills" <<'PY'
-import sys, yaml, os, shutil
-roster_p, role, skdir, localsk = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-R = yaml.safe_load(open(roster_p)) or {}
-want = next((r.get('skills',[]) or [] for r in R.get('roles',[]) if r.get('name')==role), [])
+  # 4) 裁剪 skills:只保留 resources.json 解析出的 skill(ADR 0034 v2:selector 压平后,含组级继承);本地策展按需补
+  python3 - "$dist/resources.json" "$pdir/skills" "$TEAM_DIR/skills" <<'PY'
+import sys, json, os, shutil
+res_p, skdir, localsk = sys.argv[1], sys.argv[2], sys.argv[3]
+want = (json.load(open(res_p)) or {}).get('skills', []) or []
 cats = {w.split('/')[0]: None for w in want}                          # 顶层类目
 subs = {}                                                            # 类目→指定子 skill 集
 for w in want:
@@ -125,17 +124,12 @@ PY
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
     if [ -f "$TEAM_DIR/bridge/plugins.yaml" ]; then
-      mapfile -t CMDS < <(python3 - "$TEAM_DIR/bridge/plugins.yaml" "$TEAM_DIR/roster.yaml" "$role" <<'PY'
-import sys, yaml
-pf, roster_p, role = sys.argv[1:4]
-P = yaml.safe_load(open(pf)) or {}; R = yaml.safe_load(open(roster_p)) or {}
+      mapfile -t CMDS < <(python3 - "$TEAM_DIR/bridge/plugins.yaml" "$dist/resources.json" <<'PY'
+import sys, yaml, json
+pf, res_p = sys.argv[1:3]
+P = yaml.safe_load(open(pf)) or {}
 mkts = P.get('marketplaces', {}) or {}                  # ADR 0014:marketplace 目录仍在 plugins.yaml
-defaults = R.get('defaults', {}) or {}                  # 分配已搬进 roster(单一处)
-rec = next((r for r in R.get('roles', []) if r.get('name') == role), {}) or {}
-division = rec.get('division', '')
-plugs = list(defaults.get('plugins', []) or [])                                  # 全局共享(原 shared)
-plugs += (defaults.get('division_plugins', {}) or {}).get(division, []) or []    # 分部共享(原 shared_engineering)
-plugs += rec.get('plugins', []) or []                                            # 角色专属(原 plugins.roles)
+plugs = (json.load(open(res_p)) or {}).get('plugins', []) or []   # ADR 0034 v2:selector 压平后(已含 defaults/division/role 三层 + 就近覆盖)
 adds, installs, skillkit, seen = [], [], [], set()
 for entry in plugs:
     mkt, plugin = (entry.split('/', 1) + [None])[:2] if '/' in entry else (entry, None)

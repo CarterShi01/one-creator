@@ -89,12 +89,9 @@
       "url": "https://github.com/anthropics/skills/tree/main/skills",
       "license": "source-available(参考用,免费)",
       "used_by": [
-        "agent-ops",
         "architect",
-        "chief-consultant",
         "code-reviewer",
         "content-writer",
-        "cto",
         "data",
         "designer",
         "dev",
@@ -104,8 +101,6 @@
         "growth",
         "marketing-lead",
         "notebook-editor",
-        "notebook-gardener",
-        "notebook-synthesizer",
         "oc-revolution",
         "pm",
         "qa",
@@ -425,9 +420,7 @@
       "does": "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge",
       "skills": [],
       "mcp": [],
-      "plugins": [
-        "anthropics-skills/document-skills"
-      ]
+      "plugins": []
     },
     {
       "id": "R02",
@@ -441,9 +434,7 @@
         "kanban-orchestrator"
       ],
       "mcp": [],
-      "plugins": [
-        "anthropics-skills/document-skills"
-      ]
+      "plugins": []
     },
     {
       "id": "R03",
@@ -454,8 +445,8 @@
       "hand": "claude-code",
       "does": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
       "skills": [
-        "software-development",
         "diagramming",
+        "software-development",
         "write-adr-from-decision"
       ],
       "mcp": [],
@@ -475,8 +466,8 @@
       "hand": "claude-code",
       "does": "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署",
       "skills": [
-        "software-development",
         "autonomous-ai-agents",
+        "software-development",
         "writing-plans"
       ],
       "mcp": [],
@@ -537,8 +528,8 @@
       "hand": "claude-code",
       "does": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge",
       "skills": [
-        "software-development",
-        "github"
+        "github",
+        "software-development"
       ],
       "mcp": [],
       "plugins": [
@@ -557,8 +548,8 @@
       "hand": "claude-code",
       "does": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge",
       "skills": [
-        "software-development",
-        "github"
+        "github",
+        "software-development"
       ],
       "mcp": [],
       "plugins": [
@@ -671,8 +662,8 @@
       "hand": "claude-code",
       "does": "增长:转化漏斗、裂变路径、留存、增长实验",
       "skills": [
-        "research",
-        "productivity"
+        "productivity",
+        "research"
       ],
       "mcp": [],
       "plugins": [
@@ -689,8 +680,8 @@
       "hand": "claude-code",
       "does": "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge",
       "skills": [
-        "research",
-        "productivity"
+        "productivity",
+        "research"
       ],
       "mcp": [],
       "plugins": [
@@ -708,8 +699,8 @@
       "hand": "claude-code",
       "does": "SEO/ASO:关键词、内容结构、应用商店优化",
       "skills": [
-        "research",
-        "productivity"
+        "productivity",
+        "research"
       ],
       "mcp": [],
       "plugins": [
@@ -835,9 +826,7 @@
         "team-ops-lifecycle"
       ],
       "mcp": [],
-      "plugins": [
-        "anthropics-skills/document-skills"
-      ]
+      "plugins": []
     },
     {
       "id": "R24",
@@ -865,9 +854,7 @@
         "notebook-gardening"
       ],
       "mcp": [],
-      "plugins": [
-        "anthropics-skills/document-skills"
-      ]
+      "plugins": []
     },
     {
       "id": "R53",
@@ -881,9 +868,7 @@
         "notebook-synthesis"
       ],
       "mcp": [],
-      "plugins": [
-        "anthropics-skills/document-skills"
-      ]
+      "plugins": []
     },
     {
       "id": "R54",

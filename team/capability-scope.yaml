@@ -19,11 +19,11 @@ defaults:
   flat_expose_max: 12   # 单 scope 暴露 tool 数软上限(超 = team-ops 体检告警"别铺平")
 
 # ── 偏离默认的 skill(其余全局)──
-skills:
-  notebook-gardening:  { projects: [notebook-manager] }
-  notebook-synthesis:  { projects: [notebook-manager] }
-  team-ops-lifecycle:  { roles: [agent-ops] }          # 只 agent-ops 这条命脉用
+# ADR 0034:skill 的【项目/角色限定】已上交给 roster v2 单一真相(labels.project + per-role bind:
+#   notebook-* 绑在 project:notebook-manager 的角色上、team-ops-lifecycle 只 bind 给 agent-ops),
+#   故此处不再重复限定(避免两套 scope 真相)。本文件只保留 roster 推不出的【expose 模式 / 别铺平软门】。
+skills: {}
 
-# ── 偏离默认的 tool(scope 或 expose;其余全局 direct)──
+# ── 偏离默认的 tool(expose 模式;scope 由 roster 决定)──
 # 例(待 B 网关落地后启用):playwright: { expose: gateway }
 tools: {}

@@ -51,23 +51,17 @@ def collect():
     sk_desc = desc.get("skills", {}) or {}
     pl_desc = desc.get("plugins", {}) or {}
 
-    roles = roster.get("roles", []) or []
-    # 每角色继承的全局/分部 plugin
-    def role_plugins(r):
-        out = list(defaults.get("plugins", []) or [])
-        out += (defaults.get("division_plugins", {}) or {}).get(r.get("division"), []) or []
-        out += r.get("plugins", []) or []
-        return sorted(set(out))
+    import roster_v2 as rv2   # ADR 0034:经 role_view 派生(plugins/skills 由 selector 压平,含组级继承)
+    views = [rv2.role_view(r, roster) for r in (roster.get("roles", []) or []) if r.get("name")]
 
     role_items = [{
-        "name": r["name"], "division": r.get("division"), "autonomy": r.get("autonomy"),
-        "hand": r.get("hand", defaults.get("hand")), "does": r.get("description", ""),
-        "skills": r.get("skills", []) or [],
-        "mcp": r.get("mcp", []) or [], "plugins": role_plugins(r),
-    } for r in roles if r.get("name")]
+        "name": v["name"], "division": v["division"], "autonomy": v["autonomy"],
+        "hand": v["hand"], "does": v["description"],
+        "skills": v["skills"], "mcp": v["mcp"], "plugins": v["plugins"],
+    } for v in views]
 
     # skill 全集 = roster 用到的 ∪ 描述源里的
-    sk_names = set(sk_desc) | {s for r in roles for s in (r.get("skills") or [])}
+    sk_names = set(sk_desc) | {s for v in views for s in v["skills"]}
     skill_items = [{
         "name": s, "description": sk_desc.get(s, "(描述待补)"),
         "used_by": sorted(r["name"] for r in role_items if s in r["skills"]),

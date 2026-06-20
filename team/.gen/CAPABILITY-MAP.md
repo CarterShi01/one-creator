@@ -9,23 +9,23 @@
 - 职责与边界:首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge
 - skills:—
 - mcp:—
-- plugins:anthropics-skills/document-skills
+- plugins:—
 
 ### [R02] cto  ·  leadership · hand=none · autonomous
 - 职责与边界:路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge
 - skills:kanban-orchestrator
 - mcp:—
-- plugins:anthropics-skills/document-skills
+- plugins:—
 
 ### [R03] architect  ·  engineering · hand=claude-code · autonomous
 - 职责与边界:系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge
-- skills:software-development, diagramming, write-adr-from-decision
+- skills:diagramming, software-development, write-adr-from-decision
 - mcp:—
 - plugins:anthropics-skills/document-skills, superpowers/superpowers, wshobson/api-scaffolding, wshobson/backend-development
 
 ### [R04] dev  ·  engineering · hand=claude-code · autonomous
 - 职责与边界:后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署
-- skills:software-development, autonomous-ai-agents, writing-plans
+- skills:autonomous-ai-agents, software-development, writing-plans
 - mcp:—
 - plugins:anthropics-skills/document-skills, official/commit-commands, superpowers/superpowers, wshobson/backend-development
 
@@ -43,13 +43,13 @@
 
 ### [R07] security  ·  engineering · hand=claude-code · autonomous
 - 职责与边界:安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge
-- skills:software-development, github
+- skills:github, software-development
 - mcp:—
 - plugins:anthropics-skills/document-skills, official/security-guidance, semgrep/semgrep, superpowers/superpowers
 
 ### [R08] code-reviewer  ·  engineering · hand=claude-code · autonomous
 - 职责与边界:独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge
-- skills:software-development, github
+- skills:github, software-development
 - mcp:—
 - plugins:anthropics-skills/document-skills, official/code-review, official/pr-review-toolkit, superpowers/superpowers
 
@@ -85,19 +85,19 @@
 
 ### [R14] growth  ·  gtm-marketing · hand=claude-code · hitl-assistant
 - 职责与边界:增长:转化漏斗、裂变路径、留存、增长实验
-- skills:research, productivity
+- skills:productivity, research
 - mcp:—
 - plugins:anthropics-skills/document-skills, marketingskills
 
 ### [R15] marketing-lead  ·  gtm-marketing · hand=claude-code · hitl-assistant
 - 职责与边界:营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge
-- skills:research, productivity
+- skills:productivity, research
 - mcp:—
 - plugins:anthropics-skills/document-skills, knowledge-work/marketing, marketingskills
 
 ### [R16] seo  ·  gtm-marketing · hand=claude-code · autonomous
 - 职责与边界:SEO/ASO:关键词、内容结构、应用商店优化
-- skills:research, productivity
+- skills:productivity, research
 - mcp:—
 - plugins:anthropics-skills/document-skills, aso/aso-skills, seo-geo/seo-geo
 
@@ -141,7 +141,7 @@
 - 职责与边界:团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo
 - skills:team-ops-lifecycle
 - mcp:—
-- plugins:anthropics-skills/document-skills
+- plugins:—
 
 ### [R24] ruthless-vc  ·  leadership · hand=claude-code · hitl-assistant
 - 职责与边界:毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge
@@ -153,13 +153,13 @@
 - 职责与边界:笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送
 - skills:notebook-gardening
 - mcp:—
-- plugins:anthropics-skills/document-skills
+- plugins:—
 
 ### [R53] notebook-synthesizer  ·  knowledge · hand=none · autonomous
 - 职责与边界:知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送
 - skills:notebook-synthesis
 - mcp:—
-- plugins:anthropics-skills/document-skills
+- plugins:—
 
 ### [R54] notebook-editor  ·  knowledge · hand=claude-code · hitl-assistant
 - 职责与边界:笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送
@@ -281,7 +281,7 @@
 - 办公文档产物技能包(anthropics/skills),4 个 skill:docx(目录/页眉脚/修订)、xlsx(图表/透视表/零公式错误)、pptx(母版/备注/批注)、pdf(提取/合并/水印/表单填充/OCR)。驱动 Claude 生成或编辑 Word/Excel/PPT/PDF。
 - 官方:https://github.com/anthropics/skills/tree/main/skills
 - license:source-available(参考用,免费)
-- 谁在用:agent-ops, architect, chief-consultant, code-reviewer, content-writer, cto, data, designer, dev, devops, finance, frontend, growth, marketing-lead, notebook-editor, notebook-gardener, notebook-synthesizer, oc-revolution, pm, qa, researcher, ruthless-vc, sales, security, seo, social-media, support
+- 谁在用:architect, code-reviewer, content-writer, data, designer, dev, devops, finance, frontend, growth, marketing-lead, notebook-editor, oc-revolution, pm, qa, researcher, ruthless-vc, sales, security, seo, social-media, support
 
 ### [P02] aso/aso-skills
 - App Store 优化(ASO)技能:关键词研究、元数据、截图优化、商店 listing A/B 测试,覆盖 App Store / Google Play(国内商店待自建)。

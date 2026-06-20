@@ -6,90 +6,90 @@
 
 ## leadership
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| chief-consultant | core | hitl-assistant | 首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge |  | hermes-cli, memory | — | orchestrator |
-| cto | core | autonomous | 路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge | kanban-orchestrator | hermes-cli, kanban, memory | — | orchestrator |
-| ruthless-vc | core | hitl-assistant | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge |  | hermes-cli, file | claude-code | leaf |
+| chief-consultant | core | hitl-assistant | 首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge |  | hermes-cli, memory | — |  |
+| cto | core | autonomous | 路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge | kanban-orchestrator | hermes-cli, kanban, memory | — | ◇编排 |
+| ruthless-vc | core | hitl-assistant | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge |  | file, hermes-cli | claude-code |  |
 
 ## engineering
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| architect | core | autonomous | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | software-development, diagramming, write-adr-from-decision | hermes-cli, terminal, file | claude-code | leaf |
-| dev | core | autonomous | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署 | software-development, autonomous-ai-agents, writing-plans | hermes-cli, terminal, file, code_execution | claude-code | leaf |
-| frontend | core | autonomous | 前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署 | software-development | hermes-cli, terminal, file, code_execution, mcp:playwright | claude-code | leaf |
-| qa | core | autonomous | 测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审 | dogfood, software-development | hermes-cli, terminal, file, mcp:playwright | claude-code | leaf |
-| security | core | autonomous | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge | software-development, github | hermes-cli, terminal, file | claude-code | leaf |
-| code-reviewer | optional | autonomous | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge | software-development, github | hermes-cli, terminal, file | claude-code | leaf |
-| devops | optional | hitl-assistant | 运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现 | devops, github | hermes-cli, terminal, file, code_execution | claude-code | leaf |
+| architect | core | autonomous | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | diagramming, software-development, write-adr-from-decision | file, hermes-cli, terminal | claude-code |  |
+| dev | core | autonomous | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署 | autonomous-ai-agents, software-development, writing-plans | code_execution, file, hermes-cli, terminal | claude-code |  |
+| frontend | core | autonomous | 前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署 | software-development | code_execution, file, hermes-cli, terminal, mcp:playwright | claude-code |  |
+| qa | core | autonomous | 测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审 | dogfood, software-development | file, hermes-cli, terminal, mcp:playwright | claude-code |  |
+| security | core | autonomous | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge | github, software-development | file, hermes-cli, terminal | claude-code |  |
+| code-reviewer | optional | autonomous | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge | github, software-development | file, hermes-cli, terminal | claude-code |  |
+| devops | optional | hitl-assistant | 运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现 | devops, github | code_execution, file, hermes-cli, terminal | claude-code |  |
 
 ## product
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| pm | core | hitl-assistant | 产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge | productivity, research | hermes-cli, web, file | claude-code | leaf |
+| pm | core | hitl-assistant | 产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge | productivity, research | file, hermes-cli, web | claude-code |  |
 
 ## design
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| designer | optional | hitl-assistant | UX/UI 设计:交互、视觉、信息架构、可访问性 | creative, diagramming | hermes-cli, web, file | claude-code | leaf |
+| designer | optional | hitl-assistant | UX/UI 设计:交互、视觉、信息架构、可访问性 | creative, diagramming | file, hermes-cli, web | claude-code |  |
 
 ## data
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| data | optional | autonomous | 数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线 | data-science, mlops | hermes-cli, terminal, file, code_execution | claude-code | leaf |
+| data | optional | autonomous | 数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线 | data-science, mlops | code_execution, file, hermes-cli, terminal | claude-code |  |
 
 ## gtm-marketing
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| content-writer | optional | autonomous | 内容创作:种草/科普/文案内容草稿,品牌嗓音 | creative | hermes-cli, web, file | claude-code | leaf |
-| growth | optional | hitl-assistant | 增长:转化漏斗、裂变路径、留存、增长实验 | research, productivity | hermes-cli, web, file | claude-code | leaf |
-| marketing-lead | optional | hitl-assistant | 营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge | research, productivity | hermes-cli, web, file | claude-code | leaf |
-| seo | optional | autonomous | SEO/ASO:关键词、内容结构、应用商店优化 | research, productivity | hermes-cli, web, file | claude-code | leaf |
-| social-media | optional | hitl-assistant | 社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台) | social-media | hermes-cli, web, file | claude-code | leaf |
+| content-writer | optional | autonomous | 内容创作:种草/科普/文案内容草稿,品牌嗓音 | creative | file, hermes-cli, web | claude-code |  |
+| growth | optional | hitl-assistant | 增长:转化漏斗、裂变路径、留存、增长实验 | productivity, research | file, hermes-cli, web | claude-code |  |
+| marketing-lead | optional | hitl-assistant | 营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge | productivity, research | file, hermes-cli, web | claude-code |  |
+| seo | optional | autonomous | SEO/ASO:关键词、内容结构、应用商店优化 | productivity, research | file, hermes-cli, web | claude-code |  |
+| social-media | optional | hitl-assistant | 社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台) | social-media | file, hermes-cli, web | claude-code |  |
 
 ## gtm-sales
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| sales | optional | hitl-assistant | 销售/BD:合作线索、商务方案草稿(对外承诺=人工门) | productivity, research | hermes-cli, web, file | claude-code | leaf |
+| sales | optional | hitl-assistant | 销售/BD:合作线索、商务方案草稿(对外承诺=人工门) | productivity, research | file, hermes-cli, web | claude-code |  |
 
 ## ops-finance
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| finance | optional | hitl-assistant | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | productivity, research | hermes-cli, web, file | claude-code | leaf |
+| finance | optional | hitl-assistant | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | productivity, research | file, hermes-cli, web | claude-code |  |
 
 ## ops-support
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| support | optional | hitl-assistant | 客服:意图分类、回复草稿、升级规则 | productivity | hermes-cli, web, file | claude-code | leaf |
+| support | optional | hitl-assistant | 客服:意图分类、回复草稿、升级规则 | productivity | file, hermes-cli, web | claude-code |  |
 
 ## strategy
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| researcher | optional | autonomous | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合,产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales) | research | hermes-cli, web, file | claude-code | leaf |
+| researcher | optional | autonomous | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales) | research | file, hermes-cli, web | claude-code |  |
 
 ## meta
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| agent-ops | core | hitl-assistant | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | team-ops-lifecycle | hermes-cli, terminal, file | — | leaf |
-| oc-revolution | core | hitl-assistant | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision | hermes-cli, web, file, code_execution | claude-code | leaf |
+| agent-ops | core | hitl-assistant | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | team-ops-lifecycle | file, hermes-cli, terminal | — |  |
+| oc-revolution | core | hitl-assistant | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision | code_execution, file, hermes-cli, web | claude-code |  |
 
 ## knowledge
 
-| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | spawn |
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| notebook-editor | optional | hitl-assistant | 笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送 |  | hermes-cli, file | claude-code | leaf |
-| notebook-gardener | optional | autonomous | 笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送 | notebook-gardening | hermes-cli, file, terminal | — | leaf |
-| notebook-synthesizer | optional | autonomous | 知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送 | notebook-synthesis | hermes-cli, file, terminal | — | leaf |
+| notebook-editor | optional | hitl-assistant | 笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送 |  | file, hermes-cli | claude-code |  |
+| notebook-gardener | optional | autonomous | 笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送 | notebook-gardening | file, hermes-cli, terminal | — |  |
+| notebook-synthesizer | optional | autonomous | 知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送 | notebook-synthesis | file, hermes-cli, terminal | — |  |
 
 ## 👤 Human-only(不建 agent,补全 org chart)
 

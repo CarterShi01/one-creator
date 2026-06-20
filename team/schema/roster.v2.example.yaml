@@ -1,0 +1,62 @@
+# roster v2 样例片段(ADR 0034)—— Phase 2 重写 roster.yaml 的模板。
+# 演示:axes 声明 + labels(硬轴与软标签统一) + 顶层 bindings(组级/共享,就近覆盖) + 每角色 A2A descriptor + bind(个体资源)。
+# 校验:python3 -c "import json,yaml,jsonschema; jsonschema.validate(yaml.safe_load(open('team/schema/roster.v2.example.yaml')), json.load(open('team/schema/roster.schema.json')))"
+
+team: oc
+
+# 被投影器分区的硬轴(改它资源 resolve 变)。其余 labels.* 皆软标签。未来加 tenant 只需在此加一词。
+axes: [hand, project]
+
+defaults:
+  model: tc-code
+  labels:
+    hand: claude-code        # 缺省执行器(=座位);role 可覆盖为 none/codex
+    project: "*"             # 缺省全局
+
+# ── 组级/共享资源绑定(替掉旧 defaults.plugins / division_plugins / per-role 三特例)──
+# 就近覆盖:select 越具体越胜(name== > 标签 > '*')。
+bindings:
+  - { give: {plugin: anthropics-skills/document-skills}, select: "hand != none" }          # 全 CC/codex 手共享(原 defaults.plugins)
+  - { give: {plugin: superpowers/superpowers},           select: "division == engineering and hand != none" }  # 原 division_plugins
+  - { give: {skill: software-development},                select: "division == engineering" }                   # 组级 skill 共享
+
+roles:
+  # ── 编排脑:hand:none,失明面之外的全权由能力清单解析(非 spawn 字段)──
+  - name: cto
+    labels: { hand: none, division: leadership, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行。【交付物】路由/看板卡/升级/日报。【不做】执行/merge。"
+      skills:
+        - { id: route-decompose, name: "目标拆解与路由", description: "把目标拆成看板卡、按 description 路由到角色", tags: [orchestration, kanban] }
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: kanban }
+      - { toolset: memory }
+      - { skill: kanban-orchestrator }   # 个体能力:有它=能拆卡(取代 spawn:orchestrator 的语义)
+
+  # ── 执行 leaf:cc 手,组级 skill/plugin 自动继承,个体补充──
+  - name: dev
+    labels: { hand: claude-code, division: engineering, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "后端/实现:挑顶票→choose-engine 委派→开 draft PR。【交付物】后端实现/draft-PR。【不做】写测试/改接口契约/merge/部署。"
+      skills:
+        - { id: backend-impl, name: "后端实现", description: "实现后端逻辑并开 draft PR", tags: [backend, implementation], outputModes: ["draft-pr"] }
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+      - { toolset: code_execution }
+      - { skill: autonomous-ai-agents }
+      - { skill: writing-plans }
+      - { plugin: official/commit-commands }   # 个体 plugin;backend-development 由组级 binding 继承
+
+  # ── 项目级 profile:project 硬轴 ≠ '*' → 只对该 project 投影──
+  - name: ruthless-vc
+    labels: { hand: claude-code, project: idea-factory, division: leadership, tier: core, autonomy: hitl-assistant }
+    descriptor:
+      summary: "毒辣早期投资人(项目级:idea-factory):对一条 idea 做 founder-fit 极限拷打,默认拒投。【交付物】裁决(投/试/毙)+objections。【不做】执行/建卡/merge。"
+      skills:
+        - { id: vc-screen, name: "idea 拷打", description: "founder-fit 优先的早期 idea 批判与裁决", tags: [evaluation, vc] }
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: file }     # 人设/打法在 SOUL(roles/ruthless-vc.md);CC 侧默认 read_only(tool-policy)
