@@ -28,6 +28,10 @@ existing="$(hermes profile list 2>/dev/null || true)"
 # 并顺带产出 .gen/roles.tsv(角色清单真相源 name|tier|hand)。
 python3 "$TEAM_DIR/scripts/gen-profiles.py"
 
+# ADR 0034:产出 webui Team tab 用的 v1 扁平 roster 视图(.gen/roster.v1.json,经 role_view 解析),
+# 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
+python3 "$TEAM_DIR/scripts/gen-roster-view.py"
+
 # 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
 # 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。
 [ -f "$TEAM_DIR/.gen/roles.tsv" ] || { echo "✗ gen-profiles 未产出 .gen/roles.tsv(它失败了?)">&2; exit 1; }
