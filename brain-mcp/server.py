@@ -9,9 +9,12 @@ housekeeping/plan_tools)。**手永不经 MCP 改 board 控制态**(complete/blo
 PROJECT SCOPING (ADR 0004): "project" 是唯一作用域轴。每个卡工具从请求的 project 解析目标 board —
 explicit project/board > MCP roots/list(CC 启动目录 → git 仓根 → slug)> error。
 
-PERSONA (ADR 0011 失明):env `OC_MCP_PERSONA`(默认 hand)。
-  hand        → 只注册执行意图(work_*/learn_deposit/recall_*,9 个);整板/team/原语连出现都不出现。
-  orchestrator→ 上面 + team_*(规划)+ 降级原语(座舱手动)。第二实例 :8932 跑此 persona。
+SURFACE (ADR 0011 失明 / ADR 0034 能力清单):注册哪一层由 `surface.surface_for(principal, role)` 解析,
+  不再是 persona 的 is_orchestrator 二分。truth = surface.py(principal scope/审计 + fail-closed)。
+  · 向后兼容:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),
+    现有 :8930(手,9 个执行意图)/ :8932(座舱,+team_*+降级原语)双实例部署一行不用改。
+  · principal:env `OC_MCP_PRINCIPAL`(默认 founder);未授权 principal 请求 cockpit → fail-closed 降手面。
+  · 完整 role-in-URL(单进程按连接 /p/<principal>/role/<role> 发不同面)待 FastMCP 多挂载,本步未做。
 
 Transport (OC_MCP_TRANSPORT):
   stdio (default) — same-host / selftest.
@@ -31,6 +34,7 @@ import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import team_api  # noqa: E402   (ORCHESTRATE 纵切,cockpit-only)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
+import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -62,16 +66,27 @@ async def _io(fn, *args, **kwargs):
 
 mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 
-# ── 条件注册(三层纵切的焊点)──────────────────────────────────────────────────
+# ── 条件注册(三层纵切的焊点)——ADR 0034:按 (principal, role) 解析的能力清单注册 ──────────
+# 解析本实例代表的 (principal, role)。向后兼容:只设旧 OC_MCP_PERSONA 时派生 role
+#   (orchestrator→cockpit / hand(默认)→worker),现有 :8930/:8932 双实例部署一行不用改。
+# 真相源 = surface.py(取代 persona 的 is_orchestrator 二分);fail-closed:未授权 principal 请求
+#   cockpit 会被 surface 降级为手面。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
+_principal = os.environ.get("OC_MCP_PRINCIPAL", "founder").strip().lower()
+_role = os.environ.get("OC_MCP_ROLE", "").strip().lower() or (
+    "cockpit" if PERSONA.persona() == "orchestrator" else "worker")
+_surface = SURFACE.surface_for(_principal, _role)
+_is_cockpit = SURFACE.is_cockpit(_principal, _role)
+_per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
+
 # 手 + 座舱共有:执行意图(work_*)、学习回流(learn_deposit)、只读召回(recall_*)。
-_per = PERSONA.persona()
 work_api.register(mcp, io=_io, persona=_per)
 learn_api.register(mcp, io=_io, persona=_per)
 recall_api.register(mcp, io=_io, persona=_per)
-# 仅 founder 座舱(orchestrator):规划面(team_*)+ 降级原语/家务。手 persona 干脆不注册 →
+# 座舱面按【能力清单含不含座舱工具】注册(非 env 二分)。手面 _surface 不含 → 干脆不注册 →
 # thin 手 `tools/list` = 恰好 9 个执行意图,降级工具连出现都不出现(ADR 0011 失明在 wire 上成立)。
-if PERSONA.is_orchestrator():
+if PERSONA.TEAM_INTENTS <= _surface:
     team_api.register(mcp, io=_io, persona=_per)
+if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)
 
 
