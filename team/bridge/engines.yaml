@@ -80,7 +80,9 @@ engines:
         rules_file: "CLAUDE.md"
         mcp: "native(.mcp.json / claude mcp add)"
       ambient: {supported: true, mechanism: "cc-hooks(SessionStart/UserPromptSubmit/PreToolUse)"}
-      projector: self                    # 后端:self=project.sh 自投(CC 现行);ruler 适配 DRAFT
+      projector: ruler                   # 后端(ADR 00XX):equip/scope 线经 ruler 投(rules+mcp+本地skill);
+                                         #   worker/profile 线仍 self(cc/apply.sh 出收窄 subagent)。缺 ruler→guard 降级。
+      ruler_agent: claude                # ruler apply --agents <id>(claude=Claude Code)
       adapter: cc                        # 派发器平台名 = bridge/<adapter>/apply.sh(引擎键 claude-code → 简名 cc)
     invoke:
       # ⚠️ COST GATE: headless `claude -p` 自 2026-06-15 起计入按量 Agent-SDK 信用池
@@ -117,6 +119,7 @@ engines:
         mcp: "native streamable-http(codex mcp add --url / config.toml [mcp_servers].url)"
       ambient: {supported: false, mechanism: "none(无 hook → 降级成 AGENTS.md standing 指令)"}
       projector: ruler                   # codex 在 ruler 名单 → ruler 投(在场免写,缺则 self 降级)
+      ruler_agent: codex                 # ruler apply --agents <id>(codex=Codex CLI)
       adapter: codex                     # 派发器平台名 = bridge/codex/apply.sh
     invoke:
       local: "CODEX_HOME=${dir} codex exec ${brief}"
