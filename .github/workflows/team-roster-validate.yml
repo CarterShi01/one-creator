@@ -1,0 +1,35 @@
+# team roster v2 as-code 一致性闸(ADR 0034 Phase 4)——"声明↔现实一致即编译失败"。
+# 改 roster / schema / 生成器 / 资源注册表时跑。漂移即红:
+#   schema · selector 键合法 · 资源无悬空 · card↔string 同源 · selector↔profile(.gen)· handoff↔hand · A2A 必填。
+name: team-roster-validate
+on:
+  pull_request:
+    paths:
+      - "team/roster.yaml"
+      - "team/schema/**"
+      - "team/scripts/roster_v2.py"
+      - "team/scripts/gen-profiles.py"
+      - "team/scripts/validate_roster.py"
+      - "team/tools.yaml"
+      - "team/capability-descriptions.yaml"
+  push:
+    paths:
+      - "team/roster.yaml"
+      - "team/schema/**"
+      - "team/scripts/roster_v2.py"
+      - "team/scripts/gen-profiles.py"
+      - "team/scripts/validate_roster.py"
+      - "team/tools.yaml"
+      - "team/capability-descriptions.yaml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml jsonschema
+      - name: roster_v2 selector/render selftest
+        run: python3 team/scripts/roster_v2.py --selftest
+      - name: as-code 一致性闸(--regen 全量比对 .gen)
+        run: python3 team/scripts/validate_roster.py --regen

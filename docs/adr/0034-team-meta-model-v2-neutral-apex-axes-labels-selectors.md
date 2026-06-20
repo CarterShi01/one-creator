@@ -1,7 +1,7 @@
 ---
 id: "0034"
 title: "team 元模型 v2 —— 中立顶点 + 2 硬轴 + 标签 + selector 绑定 + A2A 名片"
-status: proposed
+status: accepted
 date: 2026-06-20
 decision: "把 team/ 重构成平台中立顶点:profile 是节点,资源(skill/mcp/plugin/toolset)经 selector 绑定+编译期压平挂到节点;只保留 hand+project 两根硬轴(改它资源解析变),其余维度(division/tier/autonomy)降为扁平标签;role 能力面用 A2A-native 描述符单源,编译期渲染成 Hermes description 字符串 + A2A Agent Card;Hermes 降为与 cc/codex 平级的一个物化 adapter;删 spawn;persona env-var 换成 role 的能力清单端点。"
 why: "v0.1.0 team 尚未真用,趁早奔最佳终态:把散落的维度/特例(division_plugins/defaults.plugins/per-role + spawn + 按实例绑 persona)收敛成一套借自 OS/分布式的通用机制(namespace 判据 + K8s 标签/selector/RBAC + OverlayFS 继承 + capability 委派),既补行业空白(组级共享+覆盖),又对齐唯一事实标准(A2A Agent Card),保持可移植不锁死、可扩展兼容未来框架。"

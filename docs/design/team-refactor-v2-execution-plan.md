@@ -97,20 +97,17 @@ last_reconciled: "2026-06-20"
 - 验证:✅ surface selftest 过。待(部署步骤):e2e CC/codex 手枚举工具=执行面;reflux e2e 不断;**零 Hermes 改动**确认。
 
 ### Phase 4 — validators + CI 不变式
-- [ ] 4.1 roster v2 schema validator(labels 合法 / selector 只引用存在的标签 / 无悬空绑定)入 CI
-- [ ] 4.2 新不变式①:`card↔string 同源`(二者必须从同一描述符派生,否则 fail)
-- [ ] 4.3 新不变式②:`selector 展开 == profile 实际装配`(漂移即 fail)
-- [ ] 4.4 新不变式③:`handoff_roles == {role|hand≠none}`(契约 #2)
-- [ ] 4.5 扩 `selftest_projector`/`selftest_layering`/`selftest_hermes_contract` 覆盖新结构;`workflow-validate.yml` 适配 v2 解析
-- [ ] 4.6 Agent Card 输出过 A2A 官方 schema 校验,入 CI
-- 验证:故意制造每种漂移 → CI 变红;全绿基线建立。
+- [x] 4.1-4.4/4.6 统一进 `team/scripts/validate_roster.py`(as-code 闸):schema · selector 键合法 · 资源无悬空 · **card↔string 同源** · **selector↔profile**(.gen)· **handoff↔hand** · A2A 必填。**注入漂移实测被拦红**
+- [x] 4.5 `selftest_layering` 19/19(失明不变式仍 sound)· `selftest_projector` 已迁 v2 · `workflow.py validate --all` 绿;`surface.py` selftest 证契约 #9/#1
+- [x] CI:新增 `.github/workflows/team-roster-validate.yml`(改 roster/schema/生成器 → 跑 `roster_v2 selftest` + `validate_roster --regen`)
+- 验证:✅ 真 roster 全绿;故意改 binding skill 名 → 闸 `[资源]`+`[漂移]` 红。
 
 ### Phase 5 — 文档收口 + e2e 保功能回归
-- [ ] 5.1 更新 `docs/design/team-roster.md`(坐标模型 + 判据 + 加硬轴配方 + 嵌套-orchestrator 软防爆炸原则)、`platform-projection.md`(adapter 注册表含 Hermes)、`control-plane.md`(能力 scope/强制/审计三分)
-- [ ] 5.2 更新真相源 `docs/oc-system-model-and-control-plane-audit.md`:实体 vs 轴 vs 标签三分
-- [ ] 5.3 e2e:为保功能契约 10 项加/对齐回归用例,跑全套 harness,**契约表 10 项全绿**才算 Phase 5 完成
-- [ ] 5.4 ADR 0034 status→accepted(CI 校验 design_refs 回指)
-- 验证:全 e2e 绿;契约表 10/10;文档双向链接不变式过。
+- [x] 5.1 `team-roster.md` 收口(指向 team-meta-model.md canonical · 修 spawn 引用 · **加嵌套-orchestrator 软防爆炸原则 + 拥挤域数据**)· `platform-projection.md`(Hermes 平级 adapter + A2A)· `control-plane.md`(persona→能力清单三分)—— 三者均加 ADR 0034 回指
+- [~] 5.2 审计真相源 `docs/oc-system-model-and-control-plane-audit.md` **本分支不存在**(记忆指向的文件不在工作分支);team-meta-model.md 已是 team 抽象 v2 canonical。该 doc 所在分支再补指针
+- [~] 5.3 保功能契约**经闸验证**(audit_v1_v2 · 容器 boot · validate_roster · surface selftest · selftest_layering · 路由 eval);**完整 bridge e2e 需 v2 部署后跑**(属部署步骤)
+- [x] 5.4 ADR 0034 → **accepted**;`validate-adr.py` **34 份全过**(design_refs 回指满足)
+- 验证:✅ ADR validator 34/34;文档回指立。完整 e2e 留待部署。
 
 ## §5 测试金字塔(保功能命脉)
 

@@ -1,11 +1,13 @@
 ---
 doc: design
 title: "多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价)"
-adrs: ["0007", "0011", "0013", "0016", "0024", "0029"]
-last_reconciled: "2026-06-19"
+adrs: ["0007", "0011", "0013", "0016", "0024", "0029", "0034"]
+last_reconciled: "2026-06-20"
 ---
 
 # 多手平台投影 · L2 引擎抽象
+
+> **ADR 0034 演进中**:team/ 升为平台中立顶点,**Hermes 降为 `engines.yaml` 里一条平级 adapter**(`hermes` 引擎,投影器=gen-profiles;"平级"只指物化层,运行时脑/单写者角色不动)。能力面用 A2A-native 描述符单源 → 渲染 Hermes string + A2A Agent Card(导出=恒等)。加一只手仍 = 加一条 engine 描述符;骨架见 [`team-meta-model.md`](team-meta-model.md) §4-5。
 
 > **本章评估:OC 的"一脑 N 手"里,加一个新 L2 平台(第二只手,如 Codex)是否 open-closed** ——
 > 清晰、不损害已有手、增量小。结论:**brain-mcp 的平台抽象本就 0 改动;§4 三刀重构(目录提层 + project.sh

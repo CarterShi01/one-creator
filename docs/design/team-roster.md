@@ -1,14 +1,16 @@
 ---
 doc: design
 title: "团队 — team-as-code(roster→profile)+ 概念对齐 + agent-ops 全生命链路"
-adrs: ["0007", "0024", "0025"]
-last_reconciled: "2026-06-16"
+adrs: ["0007", "0024", "0025", "0034"]
+last_reconciled: "2026-06-20"
 ---
 
 # 团队(team-as-code)
 
 > 当前状态。team = 一支 **as-code 声明、可移植、一条命令重建**的 agent 天团;`team/` 是蓝图,`hermes-home/profiles/` 是实例。
-> 操作细节与花名册全景见 [`../../team/README.md`](../../team/README.md);决策史:ADR 0007(统一能力模型)、0024(profile 单轴 + 项目级)、0025(agent-ops)。
+> 操作细节与花名册全景见 [`../../team/README.md`](../../team/README.md);决策史:ADR 0007(统一能力模型)、0024(profile 单轴 + 项目级)、0025(agent-ops)、**0034(元模型 v2)**。
+>
+> **★抽象骨架(坐标系)的单一真相源 = [`team-meta-model.md`](team-meta-model.md)**(ADR 0034):节点=profile · 2 硬轴(hand·project)· 开放标签 · selector 资源绑定 · A2A 描述符 · adapter 注册表(含 Hermes 平级)· 部分可见三分(能力 scope/强制/审计)。本文只讲花名册/管理/组织视图,不复述骨架。
 
 ## 三层概念(与业界对齐)
 > 把 profile 钉到业界统一的三层 —— 这样抄花名册 / 复用能力 / 接编排范式才能即插即用。**本节是 team 概念模型的单一真相源**(team/README.md 不再复述,只指回这里)。
@@ -100,8 +102,8 @@ team/
 |---|---|---|
 | division | 汇报线 + 派活链 | **只是标签/分类**,不产生派活 |
 | 中层(marketing-lead…) | 把活拆给下属 | **不拆活**,自己也是 leaf 执行者 |
-| 拆解/编排 | 多级经理逐层下拆 | **集中在 cto 一个编排脑**(`spawn: orchestrator`),其余全 `leaf` |
-| 派活机制 | 组织层级 | **看板**:cto 建卡 → dispatcher 扫板 → spawn 收窄 subagent |
+| 拆解/编排 | 多级经理逐层下拆 | **集中在 cto 一个编排脑**(有 `kanban-orchestrator` 能力 = 能拆卡;ADR 0034 删 spawn 字段,"能拆卡"由能力表达),其余全 leaf |
+| 派活机制 | 组织层级 | **看板**:cto 建卡 → dispatcher 扫板 → 收窄 subagent |
 
 所以**真实控制流是扁平双层**(不是上面那棵多层树):
 
@@ -109,7 +111,9 @@ team/
 cto(唯一 orchestrator,经看板)
  └── 一跳直达任意 leaf(architect / dev / mongolist / content-writer / …)
 ```
-组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。`spawn: orchestrator` 仅 cto / chief-of-staff / chief-consultant(后两者是幕僚/咨询,不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../research/learning-hermes-execution-model.md`](../research/learning-hermes-execution-model.md) 第十一节。
+组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。能拆卡(`kanban-orchestrator` 能力)仅 cto(chief-consultant 是咨询、不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../research/learning-hermes-execution-model.md`](../research/learning-hermes-execution-model.md) 第十一节。
+
+> **何时引入中间 orchestrator(设计原则,ADR 0034)。** 原生用"嵌套编排者 × 描述粒度"软性防"全员挂 cto 头下"的跨度爆炸,无限深度就是为此(cto→leader→IC,每级是有 `kanban-orchestrator` 能力的具名 profile,深度无硬限)。OC 当前是**扁平退化态**(cto 唯一编排者)。**修法不是普遍加层,而是按实测路由准确率,在拥挤域定点插一个中间 orchestrator**——但注意:eval 测的原子路由混淆 = 角色设计重叠(该**合并/重切**,STEWARDSHIP),中间 orchestrator 解的是 cto 的**跨度控制/拆解质量**,是另一个维度。两者别混。(实测拥挤域:gtm 集群 · researcher 磁铁 · eng 集群;路由基线 80.6%。)
 
 ### 保持同步(及时 update)
 - **维度二(组织架构)= 自动,无需维护**:唯一真相源 = `roster.yaml`,三处视图各自从它渲染、零漂移 —— ① webui Team tab(Graph 树+实时态,读 roster)· ② `.gen/TEAM.md`(division 全景表,`gen-team.sh` 生成)· ③ webui Roster/Reuse/Calibrate 视图。改 roster 即全部跟新。本设计文档**只放 roster 推不出来的东西**:概念层级 +「组织图≠指挥链」控制流取舍(稳定洞察,故手维护)。
