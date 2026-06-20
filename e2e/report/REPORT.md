@@ -161,3 +161,40 @@ kanban sweep/digest/attachment 容错 · workflow list/validate/show · 路由(�
 
 ## 第二轮结论
 新增 20 条让覆盖从 50→70。**新增 3 个真问题(BUG-6 连发串行阻塞=最值得查、BUG-7 reflux_replay 断、BUG-8 路由跌破门)**,叠加第一轮的 BUG-1/2(已修待部署)、BUG-3(pure-chat 不无脑,已确认)、BUG-5(default profile 建不了卡)。memory/notebook/reflux/workflow/治理 这些第一轮没碰的面,机制本身大多是通的,主要问题在**并发健壮性(BUG-6)**和**两个断点(BUG-7/8)**。
+
+---
+
+# 第三轮（2026-06-20）— roster v2(ADR 0034)+ team 三面理顺/advisor 退役(ADR 0035)后全量回归
+
+**触发**:roster v2 元模型大重构 + team 交互理顺 落地后,跑**全部 4 个 tier**(auto · brain1 LKEAP · live `claude -p` 计量 · browser a-browser/Windows),并按改动调整/新增用例。
+
+## 0. 一句话结论
+**84 条用例:81 通过 · 0 失败 · 3 by-design 条件跳过(KB11/KB13/KB14,均需"恰好在飞行中的 running 卡"快照,已在 KB12/CC07 内隐含验证)。** roster v2 + advisor 退役**没有引入任何回归**;路由准确率 **80%(floor 75%)**——BUG-8(第二轮跌破门)已恢复。
+
+## 1. 各 tier 结果
+| tier | 结果 | 说明 |
+|---|---|---|
+| **auto + brain1**(免费/LKEAP) | **69 通过 / 0 失败** | 含 CC04/KB03/KB09(播种 demo 读 fixture 后跑通)。路由 CP01-08=80%、CC18 确定性②贯通(run_id 守卫) |
+| **live(`claude -p` 计量)** | **CC07✅ CC16✅ CP10✅ KB12✅** | ②工作环端到端:team_commit→bridge→`claude -p` mock 干活→work_signal done→卡 done;CP10 dev profile 真改 bug→pytest 绿 |
+| **browser(a-browser @ 公网 9443)** | **8/8 通过** | KB15 看板6列+卡 · KB16 DAG 节点+边+状态着色 · TM10 Team面板 27角色+复用矩阵 · PC03 登录 · **PC04-07 pure-chat:切换真实(无脑'无工具' vs brain'ran 4 tools')、多轮记忆、无痕** |
+
+## 2. 新增覆盖(对齐 v2)
+- **TM11**:gen-profiles 双投影 —— 27 个 profile 各一张 **A2A Agent Card**(`.gen/agent-cards`,A2A shape 合法)。
+- **TM12**:orchestrator = **`kanban-orchestrator` 能力**(取代已删 `spawn`):cto 唯一是、dev/qa/chief-consultant 都不是。
+
+## 3. 修掉的测试债(adjust-case-first)
+- **run.sh audit**:跳过 `~~ID~~` 删除线退役行(CC02/08·GV01/02·TM06/07 长期误报 DRIFT 的根)。
+- **WF03**:`show` 取 `workflows/` 相对路径(原传裸文件名→file-not-found 长期 skip)→ 现 pass。
+- **KB04**:`team_commit` 带 goal 会建 triage anchor 父卡,清理须连 `triage_id` 一起取消——**历史泄漏 18 张 ready 孤儿占满全局 `max_in_progress=2`**(也是 CC18/CC16 早前 skip 的根);已修 + 清存量。
+- **TM06/TM07 退役**(advisor build/advise 已删,ADR 0035);**EQ06→equip.py**。
+
+## 4. 旧 BUG 复核(本轮状态)
+- **BUG-3(pure-chat 不无脑)→ ✅ 已解**:PC04 实测 pure-chat 对"列看板卡"回 **"无工具"零工具活动**,brain 模式同问 **"ran 4 tools"**——切换真实。
+- **BUG-8(路由跌破门)→ ✅ 恢复**:CP01/CP02 probe-20 = **80% > floor 75%**(roster v2 描述未降分)。
+- **BUG-1(roster_query null-hand)**:TM03 仍记录 team_roster 对执行角色返回 null-hand(已知 finding,非本轮回归)。
+
+## 5. 环境修复(非 repo)
+- mock 的 `claude -p` 之前**连不上 brain-mcp**(claude-user user-scope 注册成 `http://x:8932/mcp` 占位坏 host)→ 重注册到真 tailnet `http://100.80.85.62:8932/mcp`,CC07/CC16/KB12 才从 fail/skip 转 pass。**这是运行态 `~/.claude.json` 修复,不进 repo**;若复现 mock 连不上 brain-mcp,先查这条注册。
+
+## 第三轮结论
+v2 大重构 + advisor 退役后**全 tier 0 失败**,含计量 `claude -p` 工作环与 Windows 浏览器 UI 全部实跑通过。3 条跳过均 by-design(in-flight running 卡快照)。测试债(audit 误报/WF03/KB04 泄漏)就地修掉,新增 A2A 名片 + orchestrator 能力两条 v2 覆盖。
