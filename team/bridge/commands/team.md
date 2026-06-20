@@ -20,9 +20,14 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 调 `mcp__brain-mcp__team_surface(project=<当前项目>)` —— 一次拿全:**本项目 roster**(项目作用域:只本项目角色 +
 共享 core,不是全 30)+ **原生 `kanban_decompose` 的 `system_prompt`**(和 Hermes 落卡时**同一份**)。整段对话复用,别重复拉。
 > 这份 roster + prompt 就是路由面:A 列树,B 用 roster 描述做咨询/推荐,C 进 orchestrator(cto)才套 `system_prompt` 拆卡。
-> **按组织树子树收窄(规模化)**:角色多时(奔 100+),拆卡前可传 `scope`(roster v2 selector)只在相关部门里路由,
-> 例 `team_surface(project=…, scope="division ~ engineering")` = 一个开发任务只在工程部门子树(~7 角色)里路由,
-> 不把全部角色塞进路由 prompt。扁平存储 + scoped 路由 = 可扩展;纯 OC 侧,不碰原生。
+> **大团队两阶段路由(规模化,奔 100+)**:别让 cto 一次在 100 个角色里选(1-of-100 token 贵、选不准)。两阶段:
+>   1. **选部门**:先 `team_surface(project=…)`,只看 division 维度(~12 个)→ 判这活归哪个部门(子树根)。
+>   2. **部门内路由**:再 `team_surface(project=…, scope="division ~ <选中部门>")`,只在该部门子树(~7 角色)里拆。
+>      子树多层时同理(`division ~ engineering/backend` 再下一层)。两次都是 scoped 只读面,纯 OC、零原生侵入。
+>      把 1-of-100 降成 1-of-12 + 1-of-7。
+> ⚠️ **此收窄只对源头②(本路径:CC/Opus 读 team_surface 自拆)有效**。源头①(webui 纯 Hermes 聊天)走原生
+>    `kanban_decompose._build_roster`,它枚举【全部已装 profile】、**无 scope 钩子**(aux slot 只换模型)——
+>    奔规模的路由请走本路径(②);别用 webui 原生聊天做 100-way 路由(要在 native 收窄 = 侵入 vendor,违 glue-only)。
 > (`team_surface` 不可达时才退到 `team_roster`(role/capability 查询)/ `team_roster(question=…)` 关键词兜底。)
 
 ## 按 `$ARGUMENTS` 分派
@@ -44,6 +49,7 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
   反复到我满意 → **我显式点头**才调 `mcp__brain-mcp__team_commit(subtasks=[…])` 落卡(大脑单写者,ADR 0009),
   assignee 用对话里定的;落完报我:哪几张卡(id)+ 哪个板;之后走 dispatcher → bridge → `/work`。
   可再 `/team <子role>` 递归往下、深度无限(= Hermes 看板 orchestrator 链),子树落同一块 board。
+  **角色多(奔 100+)→ 走上面【大团队两阶段路由】:先选部门、再 `scope="division ~ <部门>"` 在部门内拆,别一次在全表里选。**
   ⚠️ **落卡是对共享 board 的真写,永远等我显式点头,绝不因为带了参数就自动落。**
 - **若它是 leaf 执行角色(无 `kanban-orchestrator`)→ 干活 / 以该角色视角咨询,不能拆。**
 

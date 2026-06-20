@@ -20,6 +20,13 @@ last_reconciled: "2026-06-15"
 ### 模式 2 — 派卡 profile(如 cto):编排
 拆卡 → kanban DAG。拆卡路由面 = profile 的 `name+description`(`vendor .../kanban_decompose.py:227` `_build_roster`);OC 用 `gen-profiles` 把 roster 角色描述物化进 `profile.yaml`。卡怎么产生见 [`card-sources.md`](card-sources.md)。
 
+> **规模化路由(奔 100+ profile)—— 两条源头不一样(2026-06-20 核实容器源码):**
+> - **源头①(webui 原生 Hermes)**:`_build_roster()` 调 `profiles_mod.list_profiles()` 枚举【全部已装 profile】,
+>   **无参、无 scope 钩子**;aux slot `auxiliary.kanban_decomposer` 只换**模型**不换 roster 逻辑。⟹ 想按子树收窄 = **必侵入 vendor**(违 glue-only)。结论:源头①保持扁平、做轻量聊天,**不承担 100-way 路由**。
+> - **源头②(CC/Opus 读 `team_surface`)**:路由在 OC 侧,`team_surface(project, scope)` 支持**组织树子树收窄**
+>   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/bridge/commands/team.md` 路由契约段。
+> - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
+
 ## 卡上板之后:通用执行后端(source-agnostic)
 
 卡一旦在板上,**与它从哪个源头来无关**,走同一条后端:
