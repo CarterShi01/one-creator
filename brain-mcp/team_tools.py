@@ -190,7 +190,16 @@ def _load_yaml(name):
 
 
 def _load_tools():
-    return _load_yaml("tools.yaml")   # ADR 0016:tools registry 在 team 根
+    # ADR 00XX 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
+    try:
+        import sys
+        sd = os.path.join(_team_dir(), "scripts")
+        if sd not in sys.path:
+            sys.path.insert(0, sd)
+        import roster_v2 as _rv2
+        return {"tools": _rv2.tools_view()}
+    except Exception:  # noqa: BLE001 — 派生失败兜底空,never crash(同 _load_yaml 语义)
+        return {}
 
 
 def _load_engines():

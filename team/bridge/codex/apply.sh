@@ -103,5 +103,5 @@ _port = os.environ.get("OC_BRAIN_PORT", "8930")
 print(f"codex mcp add brain-mcp --url http://{_ip}:{_port}/mcp")
 PY
 
-# tools.yaml 里 targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。
+# resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。
 exec env -u TEAM_DIR bash "$TEAM_DIR/bridge/project.sh" codex

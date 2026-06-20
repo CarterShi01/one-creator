@@ -22,6 +22,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 EXAMPLE = os.path.join(TEAM, "schema", "roster.v2.example.yaml")
+RESOURCES = os.path.join(TEAM, "resources.yaml")   # 统一资源注册表(单一真相源)
 
 RESOURCE_KINDS = ("skill", "mcp", "plugin", "toolset")
 
@@ -201,22 +202,42 @@ def effective_labels(role, defaults):
     return out
 
 
-def _as_refs(give):
-    """give 可为单个 resourceRef 或列表 → [(kind, name), ...]。"""
+_REG_CACHE = None
+
+
+def _registry():
+    """模块级缓存的资源注册表(静态,一轮内不变)。"""
+    global _REG_CACHE
+    if _REG_CACHE is None:
+        _REG_CACHE = load_resources()
+    return _REG_CACHE
+
+
+def _as_refs(give, registry=None):
+    """give 可为:单个 resourceRef / 列表 / {select: <资源 selector>}。
+    后者 = ★对称绑定★:gen 期对资源注册表展开成字面 refs(profile-selector → resource-selector)。
+    展开止于 gen 期,运行期只见压平结果(防误读:投影维度不增)。cli 资源(shared-state binary)不入角色资源面。"""
     items = give if isinstance(give, list) else [give]
     refs = []
     for it in items:
+        if isinstance(it, dict) and "select" in it:
+            for r in select_resources(it["select"], registry):
+                if r.get("kind") in RESOURCE_KINDS:
+                    refs.append((r["kind"], r["name"]))
+            continue
         for kind in RESOURCE_KINDS:
             if kind in it:
                 refs.append((kind, it[kind]))
     return refs
 
 
-def resolve_resources(role, roster):
+def resolve_resources(role, roster, registry=None):
     """解析一个角色压平后的资源清单。
     顺序 = 按特异度升序应用(组级 bindings + 个体 bind),remove 就近覆盖。
+    give 支持字面 ref 或 {select: <资源selector>}(对称绑定,gen 期展开)。
     返回 {kind: sorted([name, ...])}。"""
     defaults = roster.get("defaults", {}) or {}
+    reg = registry if registry is not None else _registry()
     ctx = dict(effective_labels(role, defaults))
     ctx["name"] = role.get("name")
 
@@ -225,10 +246,10 @@ def resolve_resources(role, roster):
     for b in roster.get("bindings", []) or []:
         ast = parse_selector(b["select"])
         if selector_match(ast, ctx):
-            applies.append((_spec(ast), bool(b.get("remove")), _as_refs(b["give"])))
+            applies.append((_spec(ast), bool(b.get("remove")), _as_refs(b["give"], reg)))
     # 个体 bind = name 级语法糖(最高特异度,置顶覆盖组级)
     for it in role.get("bind", []) or []:
-        applies.append(((1, 99, 9999), False, _as_refs(it)))
+        applies.append(((1, 99, 9999), False, _as_refs(it, reg)))
 
     applies.sort(key=lambda x: x[0])  # 特异度升序:具体的后应用
     have = set()  # (kind, name)
@@ -380,6 +401,108 @@ def scope_resources(roster, select="*", role=None):
     return {k: sorted(v) for k, v in acc.items()}
 
 
+# ─────────── 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)───────────
+def load_resources(path=None):
+    """统一资源注册表(resources.yaml):{marketplaces, resources:[{name,kind,labels,does,...}]}。"""
+    p = path or RESOURCES
+    return yaml.safe_load(open(p, encoding="utf-8")) or {} if os.path.isfile(p) else {}
+
+
+def _resource_ctx(r):
+    """资源 → selector 求值上下文 = labels ∪ {name, kind}(与角色 ctx 同形,故同一 selector_match)。"""
+    ctx = dict(r.get("labels") or {})
+    ctx["name"] = r.get("name")
+    ctx["kind"] = r.get("kind")
+    ctx.setdefault("project", "*")
+    ctx.setdefault("hand", "*")
+    return ctx
+
+
+def select_resources(select, registry=None):
+    """★对称原语★:对资源注册表跑 selector(资源 labels 当 ctx)→ 匹配的资源 dict 列表。
+    与 roles_matching 完全对称 —— 同一 parse_selector/selector_match,只是求值对象换成资源。
+    例:select_resources("kind == skill and division ~ engineering")
+        select_resources("name == github")
+    `*` 全选;'project == X' 只匹配 project 标签恰为 X 的资源(全局资源标 project: '*')。
+    """
+    reg = registry or load_resources()
+    ast = parse_selector(select)
+    return [r for r in reg.get("resources", []) if selector_match(ast, _resource_ctx(r))]
+
+
+def resources_in_scope(project=None, hand=None, registry=None):
+    """equip 作用域可见性(含通配 containment):资源对 (project × hand) 可见 ⟺
+    资源 project 标签 ∈ {'*', project} 且 hand 标签 ∈ {'*', hand}。
+    = 资源自己声明的 scope 决定它在哪个项目/哪只手出现(profile-independent 装备线的候选源)。
+    返回匹配的资源 dict 列表。"""
+    reg = registry or load_resources()
+    out = []
+    for r in reg.get("resources", []):
+        ctx = _resource_ctx(r)
+        if project is not None and ctx["project"] not in ("*", project):
+            continue
+        if hand is not None and ctx["hand"] not in ("*", hand):
+            continue
+        out.append(r)
+    return out
+
+
+# ── legacy 形状派生(零漂移:旧 3 文件的消费者改读这些,resources.yaml 是唯一真相)──
+def tools_view(registry=None):
+    """派生旧 tools.yaml 的 {tools: {name: {invoke,kind,transport,endpoint,identity,targets,does,note?,ref?}}}。
+    kind 用资源的 category(原 tools.yaml kind,如 browser-automation);cli 资源 kind=cli。"""
+    reg = registry or load_resources()
+    out = {}
+    for r in reg.get("resources", []):
+        if r.get("kind") not in ("mcp", "cli"):
+            continue
+        t = {}
+        if "invoke" in r:
+            t["invoke"] = r["invoke"]
+        t["kind"] = r.get("category") or ("cli" if r["kind"] == "cli" else r["kind"])
+        for f in ("transport", "endpoint", "identity", "targets"):
+            if f in r:
+                t[f] = r[f]
+        t["does"] = r.get("does", "")
+        for f in ("note", "ref"):
+            if f in r:
+                t[f] = r[f]
+        out[r["name"]] = t
+    return out
+
+
+def skill_descriptions(registry=None):
+    reg = registry or load_resources()
+    return {r["name"]: r.get("does", "") for r in reg.get("resources", []) if r.get("kind") == "skill"}
+
+
+def plugin_descriptions(registry=None):
+    """派生旧 capability-descriptions.yaml 的 plugins 段:{name: {description,url?,license?}}。"""
+    reg = registry or load_resources()
+    out = {}
+    for r in reg.get("resources", []):
+        if r.get("kind") != "plugin":
+            continue
+        e = {"description": r.get("does", "")}
+        if r.get("url"):
+            e["url"] = r["url"]
+        if r.get("license"):
+            e["license"] = r["license"]
+        out[r["name"]] = e
+    return out
+
+
+def plugin_marketplaces(registry=None):
+    reg = registry or load_resources()
+    return dict(reg.get("marketplaces", {}) or {})
+
+
+def resource_names(kind=None, registry=None):
+    """注册表里某 kind 的全部资源名(校验/孤儿检测用)。"""
+    reg = registry or load_resources()
+    return sorted(r["name"] for r in reg.get("resources", []) if kind is None or r.get("kind") == kind)
+
+
 # ─────────────────────────────── selftest ───────────────────────────────
 def selftest(path=None):
     roster = load_roster(path)
@@ -446,6 +569,46 @@ def selftest(path=None):
     lead = scope_resources(roster, "division ~ leadership")
     if "software-development" in lead["skills"]:
         errs.append("leadership 子树不应含工程组 software-development(子树隔离破)")
+
+    # 2c) 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)
+    try:
+        reg = load_resources()
+        if reg.get("resources"):
+            # 对称原语:同一 selector 跑在资源上
+            eng_sk = [r["name"] for r in select_resources("kind == skill and division == engineering", reg)]
+            if "software-development" not in eng_sk:
+                errs.append(f"select_resources(engineering skill) 应含 software-development:{eng_sk}")
+            named = [r["name"] for r in select_resources("name == github", reg)]
+            if named != ["github"]:
+                errs.append(f"select_resources(name==github) 应=[github]:{named}")
+            # 子树 ~ 也能跑在资源上(与角色侧同一语义)
+            sub = [r["name"] for r in select_resources("division ~ engineering and kind == plugin", reg)]
+            if "superpowers/superpowers" not in sub:
+                errs.append(f"select_resources(~engineering plugin) 应含 superpowers/superpowers:{sub}")
+            # scope 可见性(通配 containment):全局资源对任意 project 可见
+            glob = {r["name"] for r in resources_in_scope(project="any-proj", hand="claude-code", registry=reg)}
+            allnames = {r["name"] for r in reg["resources"]}
+            if "software-development" not in glob:
+                errs.append("resources_in_scope:全局(project:*) 资源应对任意 project 可见")
+            if not glob.issubset(allnames):
+                errs.append("resources_in_scope 返回了注册表外的资源")
+            # 对称绑定:give: {select: <资源selector>} → resolve_resources gen 期展开成字面 refs
+            synth = {
+                "defaults": {"labels": {"hand": "claude-code", "project": "*"}},
+                "bindings": [{"give": {"select": "kind == skill and division == engineering"},
+                              "select": "name == tester"}],
+                "roles": [{"name": "tester", "labels": {"division": "engineering"}}],
+            }
+            got = resolve_resources(synth["roles"][0], synth, registry=reg)["skill"]
+            if "software-development" not in got:
+                errs.append(f"give-select 展开应含 software-development:{got}")
+            if "creative" in got:   # creative=gtm,不该进 engineering 展开(子集隔离)
+                errs.append(f"give-select 误展开 gtm skill creative:{got}")
+            # 派生保真(冒烟:数量)
+            if len(tools_view(reg)) < 5 or len(skill_descriptions(reg)) < 10:
+                errs.append("legacy 派生视图数量异常(tools/skill 太少)")
+    except Exception as e:
+        errs.append(f"资源注册表自测异常:{e}")
 
     # 3) 双渲染器(同源 + 形状)
     cto = role_by_name(roster, "cto")

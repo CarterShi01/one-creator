@@ -67,8 +67,8 @@ def cmd_equip(task, project=None, role=None, scope_select=None):
     # roster v2 selector 是单一真相源(旧 capability_scope 已退役,ADR 0034)。
     roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
     resolved, label = _resolve_scope(roster, project, role, scope_select)
-    skdesc = (_load("capability-descriptions.yaml").get("skills", {}) or {})
-    tools = (_load("tools.yaml").get("tools", {}) or {})
+    skdesc = rv2.skill_descriptions()   # ADR 00XX:统一资源注册表(取代 capability-descriptions.yaml）
+    tools = rv2.tools_view()            # ADR 00XX:派生自 resources.yaml(取代 tools.yaml）
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
              + [f"[tool] {t}: {tools.get(t, {}).get('does', '')}" for t in resolved["tools"]])
     if not cands:

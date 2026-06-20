@@ -49,7 +49,7 @@ engines:
       content:
         skills_dir: "skills/ (profile 内,install-team 按 resources.json 裁剪)"
         rules_file: "SOUL.md"
-        mcp: "config.yaml mcp_servers(resources.json.mcp → tools.yaml 端点)"
+        mcp: "config.yaml mcp_servers(resources.json.mcp → resources.yaml 端点)"
       ambient: {supported: true, mechanism: "Hermes 原生(cron/background_review/dispatcher)"}
       projector: self                    # 后端:gen-profiles.py(OC 自投)
       adapter: hermes                    # 派发器平台名(= 本表键)
@@ -68,7 +68,7 @@ engines:
     creds: {mode: shared, file: .credentials.json, from: "hermes-home/claude-code (Max OAuth, softlink)"}
     config:
       kind: plugins
-      source: team/bridge/plugins.yaml   # ADR 0015
+      source: team/resources.yaml   # ADR 00XX 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
     # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。capability_projector 读 content。
     projection:

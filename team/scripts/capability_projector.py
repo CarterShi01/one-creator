@@ -2,7 +2,7 @@
 """capability_projector.py — 把 1.5 公民能力(skill/tool)按 scope 投影到各 L2 平台原生配置。
 
 capability-projection 方案 Phase B。设计:
-  · 真相源 = roster v2(经 roster_v2.project_resources)+ tools.yaml(端点)+ bridge/engines.yaml(平台)
+  · 真相源 = roster v2(经 roster_v2.project_resources)+ resources.yaml(端点)+ bridge/engines.yaml(平台)
   · 输出【权威 manifest】(OC 自己的中间表示,确定性、可测)= 该 scope 下每个平台该有什么
   · ruler 适配:有 ruler → 生成 .ruler/ + `ruler apply`;无 ruler → dry-run + guard 降级(不静默失败)
   · 平台原生目标 = engines.yaml 的 projection.content 单一真相源(Phase 0 起;不再本地硬编码平台表)
@@ -24,7 +24,6 @@ import roster_v2 as rv2   # ADR 0034:项目作用域真相源(取代退役的 ca
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 ENGINES_F = os.path.join(TEAM, "bridge", "engines.yaml")
-TOOLS_F = os.path.join(TEAM, "tools.yaml")
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
 
 # 平台原生目标 = engines.yaml 单一真相源(Phase 0:删了本地 PLATFORM_TARGETS dict,
@@ -63,7 +62,7 @@ def active_engines(include_planned=False):
 
 
 def _tool_endpoint(name):
-    t = (_load(TOOLS_F, {}).get("tools", {}) or {}).get(name, {}) or {}
+    t = rv2.tools_view().get(name, {}) or {}   # ADR 00XX:派生自 resources.yaml(取代 tools.yaml)
     return {"transport": t.get("transport"), "endpoint": t.get("endpoint"), "kind": t.get("kind")}
 
 

@@ -9,7 +9,7 @@ role 能力面是 A2A-native descriptor,这里渲染成两份投影:
 每个角色产出 .gen/profiles/<role>/:
   · SOUL.md             ← roles/<role>.md
   · profile.yaml        ← name + description(渲染串)+ external_bridge marker
-  · config.overrides.yaml ← model + toolsets(resolved)+ agent.disabled_toolsets + mcp_servers(resolved→tools.yaml 端点)
+  · config.overrides.yaml ← model + toolsets(resolved)+ agent.disabled_toolsets + mcp_servers(resolved→resources.yaml 端点)
   · distribution.yaml   ← native manifest
   · resources.json      ← 压平后的 {skills,mcp,plugins,toolsets}(install-team / cc-adapter 消费,不再 re-parse roster)
 另:.gen/roles.tsv(name|tier|hand,install-team 角色清单)· .gen/agent-cards/<role>.json
@@ -42,7 +42,7 @@ DIST_TMPL = {
 def main(roster_path=None):
     roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
-    tools = (yaml.safe_load(open(os.path.join(TEAM, "tools.yaml"), encoding="utf-8")) or {}).get("tools", {}) or {}
+    tools = rv2.tools_view()   # ADR 00XX:派生自 resources.yaml(取代 tools.yaml 端点表)
 
     for d in (GEN, CARDS):
         if os.path.isdir(d):

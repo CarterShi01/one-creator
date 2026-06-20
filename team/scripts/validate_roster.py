@@ -7,7 +7,7 @@
 不变式:
   1. schema      —— roster.yaml 过 roster.schema.json
   2. selector 键 —— 每条 binding/inline 的 selector 只引用 axes ∪ 已用标签键 ∪ name
-  3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ tools.yaml(无悬空引用)
+  3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ resources.yaml(无悬空引用)
   4. card↔string 同源 —— 二者都从同一 descriptor.summary 派生(不可能两份真相)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
   6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
@@ -31,9 +31,7 @@ GEN = os.path.join(TEAM, ".gen")
 
 
 def _known_skills():
-    names = set()
-    cap = (yaml.safe_load(open(os.path.join(TEAM, "capability-descriptions.yaml"), encoding="utf-8")) or {}).get("skills", {}) or {}
-    names |= set(cap)
+    names = set(rv2.skill_descriptions())   # ADR 00XX:统一资源注册表(取代 capability-descriptions.yaml)
     sd = os.path.join(TEAM, "skills")
     if os.path.isdir(sd):
         for f in os.listdir(sd):
@@ -45,7 +43,7 @@ def _known_skills():
 
 
 def _known_mcp():
-    return set((yaml.safe_load(open(os.path.join(TEAM, "tools.yaml"), encoding="utf-8")) or {}).get("tools", {}) or {})
+    return set(rv2.tools_view())   # ADR 00XX:派生自 resources.yaml(取代 tools.yaml)
 
 
 def main():
@@ -54,15 +52,17 @@ def main():
     axes = set(roster.get("axes", []))
     errs, warns = [], []
 
-    # 1. schema
+    # 1. schema(roster + resources 统一注册表)
     try:
         import jsonschema
         schema = json.load(open(os.path.join(TEAM, "schema", "roster.schema.json"), encoding="utf-8"))
         jsonschema.validate(roster, schema)
+        rschema = json.load(open(os.path.join(TEAM, "schema", "resources.schema.json"), encoding="utf-8"))
+        jsonschema.validate(rv2.load_resources(), rschema)
     except ImportError:
         warns.append("jsonschema 未装,跳过 schema 校验")
     except Exception as e:
-        errs.append(f"[schema] roster 不过 schema:{str(e).splitlines()[0]}")
+        errs.append(f"[schema] roster/resources 不过 schema:{str(e).splitlines()[0]}")
 
     # 标签键全集(出现在任一角色 labels 里的键)+ name + axes
     label_keys = set()
