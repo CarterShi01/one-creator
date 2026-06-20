@@ -92,3 +92,27 @@ ADR 0002 把中心移到 CC、Hermes 当 MCP 大脑;0003 定 brain-mcp 经 tailn
 - **cwd 字段红鲱鱼**:[anthropics/claude-code #17565 Closed-not-planned](https://github.com/anthropics/claude-code/issues/17565)
 - 依赖 ADR:0002(中心移到 CC)、0003(暴露与鉴权);实现见 `brain-mcp/{project.py,server.py,selftest_project.py}`
 - Kanban:（本决策在重构会话直接拍板,无对应卡)
+
+---
+
+## Addendum 1 — OC 不开 Hermes 原生 `sessionStrategy=per-repo`(2026-06-20, Sprint 4.P1)
+
+**Context**:Sprint 4 Loop 体系复用度盘点 Explore 发现 `docs/memory-layering-cross-project.md §4` 推荐"开 Honcho/Hermes 原生 `sessionStrategy=per-repo`"作为项目记忆隔离的兜底机制,但 OC repo 的 `hermes-home/config.yaml` 未配此项;`sweep` 工具盘点也认证缺。
+
+**Decision**:**OC 故意不开 `sessionStrategy=per-repo`,以本 ADR 0004 选定的 project resolver(`slug_from_path` + canonical slug + `roots/list`)+ `hermes-home/projects/<slug>/memory.md`(reflux 写,git-backed)+ 项目 repo 的 `AGENTS.md`(随代码走) 三段为项目记忆唯一来源**。
+
+**Rationale**:
+1. **已有等价机制**:本 ADR 已选 project 为唯一 scope 轴;`hermes-home/projects/<slug>/` 已经按 slug 切割记忆,**项目隔离的语义不缺**(memory_tools.py、reflux.py 均已 scope=project)。
+2. **可移植 > vendor 自动**:`.git` + AGENTS.md 是跨机/跨工具携带的(CC↔Codex 经 git 总线协作,ADR 0009/ docs/cc-codex-collab-standard.md),`sessionStrategy=per-repo` 是 Hermes provider 私有,**撞 ADR 0033 反腐层方向**。
+3. **避免双轨**:同时开 vendor session 隔离 + OC project resolver = 双源解释"同一文件夹归哪个项目";CLAUDE.md 已规定"冲突时项目层优先",但**双轨本身就是 hazardous**,直接选一条更稳。
+4. **学习闭环已在 reflux**(ADR 0021):"嘴搬手"后的记忆回流走 reflux deposit → digest → reflect,**不需要 vendor session 自动累积**。
+
+**Consequences**:
+- ✓ OC 记忆完全在 git 可读路径(`hermes-home/projects/<slug>/memory.md` + 项目内 AGENTS.md),备份/移植无依赖
+- ✓ 跨机协作(CC 在 Ubuntu / Codex 在 Windows)直接经 git 同步项目记忆,无需 vendor session 重放
+- ✗ 失去 Hermes provider 自动 session 隔离的 trace(若以后需要可重审本 addendum)
+- 任何"按理应该开 sessionStrategy" 的 PR 必须先废止本 addendum
+
+**Validation**:`docs/memory-layering-cross-project.md §4` 推荐文字保留(供参考)但**不作行动指南**;有 CC 会话开始/审计时,以本 addendum 为准。
+
+**Related**:Sprint 4 P1 决断;Loop 增强 plan `loop-hermes-oc-hermes-hand-agile-scott.md` §"接缝缺口裁决"。
