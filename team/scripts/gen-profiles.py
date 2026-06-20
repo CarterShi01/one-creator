@@ -90,6 +90,14 @@ def main(roster_path=None):
                 name: {"url": tools[name]["endpoint"]} for name in res["mcp"] if name in tools
             },
         }
+        # 路由 scope(可选):编排者角色声明 `routes: <selector>`(组织树某子树)→ 物化成
+        # kanban.routing_scope 名单,喂给 hermes-patch 0002(native decompose 只在该子树里路由)。
+        # 自动去掉自己防自环;未声明 routes = 不写 = native 全表(向后兼容)。组织树语义只在这翻译,
+        # Hermes 只收到一个名字数组。
+        routes = (r.get("routes") or "").strip()
+        if routes:
+            scope = [n for n in rv2.roles_matching(roster, routes) if n != role]
+            cfg["kanban"] = {"routing_scope": sorted(scope)}
         with open(os.path.join(d, "config.overrides.yaml"), "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
 

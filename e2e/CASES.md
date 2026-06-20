@@ -142,6 +142,7 @@
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
 | **EQ09** | auto | `/equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
 | **EQ10** | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
+| **EQ11** | auto | 路由 scope 物化:`routes` selector → gen-profiles 写 `kanban.routing_scope`(去自己);无声明=inert | 喂 hermes-patch 0002 路由收窄 |
 
 ## 8. 议事面 discuss（team_discuss / 多 profile 讨论 v1, ADR 0032）— 3 条
 

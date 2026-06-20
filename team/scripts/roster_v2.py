@@ -334,6 +334,22 @@ def project_resources(roster, project=None, role=None):
     return {"skills": sorted(skills), "tools": sorted(mcps)}
 
 
+def roles_matching(roster, select):
+    """匹配 selector 的角色【名字】列表(供路由 scope:组织树某节点的子树成员)。
+    与 scope_resources 同源(都按 selector_match 过滤角色),只是返回名字而非资源并集。"""
+    defaults = roster.get("defaults", {}) or {}
+    ast = parse_selector(select)
+    out = []
+    for r in roster.get("roles", []):
+        if not isinstance(r, dict) or not r.get("name"):
+            continue
+        ctx = dict(effective_labels(r, defaults))
+        ctx["name"] = r["name"]
+        if selector_match(ast, ctx):
+            out.append(r["name"])
+    return out
+
+
 def scope_resources(roster, select="*", role=None):
     """组织树作用域:对【匹配 selector `select` 的所有角色】求资源并集 → {skills, tools(=mcp), plugins}。
 

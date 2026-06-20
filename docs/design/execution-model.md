@@ -21,8 +21,11 @@ last_reconciled: "2026-06-15"
 拆卡 → kanban DAG。拆卡路由面 = profile 的 `name+description`(`vendor .../kanban_decompose.py:227` `_build_roster`);OC 用 `gen-profiles` 把 roster 角色描述物化进 `profile.yaml`。卡怎么产生见 [`card-sources.md`](card-sources.md)。
 
 > **规模化路由(奔 100+ profile)—— 两条源头不一样(2026-06-20 核实容器源码):**
-> - **源头①(webui 原生 Hermes)**:`_build_roster()` 调 `profiles_mod.list_profiles()` 枚举【全部已装 profile】,
->   **无参、无 scope 钩子**;aux slot `auxiliary.kanban_decomposer` 只换**模型**不换 roster 逻辑。⟹ 想按子树收窄 = **必侵入 vendor**(违 glue-only)。结论:源头①保持扁平、做轻量聊天,**不承担 100-way 路由**。
+> - **源头①(webui 原生 Hermes)**:stock `_build_roster()` 调 `profiles_mod.list_profiles()` 枚举【全部已装 profile】,
+>   **无参、无 scope 钩子**(上游 main 现状)。**hermes-patch 0002** 给它加可选 `allowed` 过滤 + 在 `decompose_task`
+>   按【该卡 owner 编排者的 `kanban.routing_scope`】解析名单(锚 `assignee`,纯函数,无存储/无深度计数;递归仍由原生
+>   triage 门兜)。组织树语义不进 Hermes —— OC `gen-profiles` 把角色的 `routes: <selector>` 物化成名字数组写进
+>   该编排者 profile config,Hermes 只读名单。no-op unless `routing_scope` set = 老行为不变,且可上游 PR。
 > - **源头②(CC/Opus 读 `team_surface`)**:路由在 OC 侧,`team_surface(project, scope)` 支持**组织树子树收窄**
 >   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/bridge/commands/team.md` 路由契约段。
 > - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。

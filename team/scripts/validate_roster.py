@@ -12,6 +12,8 @@
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
   6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
+  8. routes 路由 scope —— 声明 routes=<selector> 的角色:selector 合法 + 去自己后非空 + 路由图无环
+                          (喂 hermes-patch 0002:native decompose 只在该子树里路由)
 
 用法:python3 team/scripts/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
 """
@@ -131,6 +133,42 @@ def main():
     expect = {r["name"] for r in roles if rv2.role_view(r, roster)["hand"] != "none"}
     if handoff != expect:
         errs.append(f"[handoff] 集合不一致:{handoff ^ expect}")
+
+    # 8. routes(路由 scope,hermes-patch 0002):selector 合法 + 解析非空(去自己后)+ 无路由环。
+    #    组织树某节点声明 routes=<selector> → 它的 native decompose 只在该子树里路由;
+    #    环(A 路由含 B、B 路由含 A)= 自动多层时会递归爆炸,as-code 期拦死。
+    role_names = {r.get("name") for r in roles}
+    routing = {}  # role -> set(它能路由到的角色名)
+    for r in roles:
+        sel = (r.get("routes") or "").strip()
+        if not sel:
+            continue
+        n = r.get("name")
+        try:
+            ast = rv2.parse_selector(sel)
+        except Exception as e:
+            errs.append(f"[routes] {n}.routes {sel!r} 解析失败:{e}"); continue
+        bad = rv2.selector_keys(ast) - allowed_keys
+        if bad:
+            errs.append(f"[routes] {n}.routes {sel!r} 引用未知键 {sorted(bad)}")
+        scope = {x for x in rv2.roles_matching(roster, sel) if x != n}
+        if not scope:
+            errs.append(f"[routes] {n}.routes {sel!r} 去掉自己后匹配为空(scope 写不出来,八成写错)")
+        routing[n] = scope & role_names
+    # 环检测(DFS):路由图里有环 = 配置事故
+    WHITE, GREY, BLACK = 0, 1, 2
+    color = {}
+    def _dfs(u, stack):
+        color[u] = GREY
+        for v in routing.get(u, ()):  # 只有声明了 routes 的节点才有出边
+            if color.get(v, WHITE) == GREY:
+                errs.append(f"[routes] 检测到路由环:{' → '.join(stack + [v])}(会致递归爆炸)"); return
+            if color.get(v, WHITE) == WHITE and v in routing:
+                _dfs(v, stack + [v])
+        color[u] = BLACK
+    for u in routing:
+        if color.get(u, WHITE) == WHITE:
+            _dfs(u, [u])
 
     # 别铺平软门(原 capability-scope.flat_expose_max,ADR 0034 移到这里按 role 算):
     # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。
