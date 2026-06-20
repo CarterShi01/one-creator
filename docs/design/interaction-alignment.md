@@ -191,6 +191,9 @@ L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash�
    (work_*/learn_deposit/recall_*);创始人座舱 `:8932`(persona=orchestrator)再注册 team_*(规划)+ cockpit_api
    原语/家务。**手 persona 干脆不注册 team/cockpit** → thin `tools/list` 恰好 9,写原语连出现都不出现 =
    ADR 0011 失明在 wire 上成立,不是纪律。(12 意图中 team_* 3 个是 cockpit-only,故手面 = 9。)
+   > **ADR 0034 Phase 3**:注册真相源升级为 `surface.surface_for(principal, role)` 能力清单(`brain-mcp/surface.py`,
+   > fail-closed),取代 `is_orchestrator()` env 二分。**向后兼容**:旧 `OC_MCP_PERSONA` 派生 role,两实例部署与
+   > 9/12 意图分割不变;新增 principal 维度供审计/单独收权。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 2. **brain-mcp 按纵切重组**:`work_api.py` / `team_api.py` / `learn_api.py` / `recall_api.py` / `cockpit_api.py`,
    各薄包装现有 L3 适配层(`kanban_tools`/`team_tools`/`routing`/`memory_tools`/`notebook_tools`/`reflux`/
    `housekeeping`),**绝不 import hermes_cli**;`server.py` 退成按 persona 条件注册的瘦装配器。

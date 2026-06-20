@@ -16,9 +16,11 @@
 ## 现状:三层纵切 = 12 意图工具 + cockpit 原语(docs/design/interaction-alignment.md §9)
 
 L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
-**persona 条件注册**(`persona.py` + `server.py`):
+**条件注册**(`server.py` 按能力清单):
 - **thin 手 `:8930`(persona=hand)** = 只注册 **9 个执行意图**(work_* / learn_deposit / recall_*)。写原语/team_* 连出现都不出现 → ADR 0011 失明在 wire 上成立。
 - **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务。
+
+> **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),上述两实例 :8930/:8932 部署与 9/12 意图分割**一行不用改**。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 
 > 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。每个意图薄包装 L3 适配层
 > (`from hermes_cli import kanban_db`,与 webui/dispatcher 同真相源),**绝不重写 Hermes、绝不在 *_api import hermes_cli**。
