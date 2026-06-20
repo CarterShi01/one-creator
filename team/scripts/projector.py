@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""projector.py — 统一投影器(ADR 00XX:Manifest → 各平台原生位)。
+"""projector.py — 统一投影器(ADR 0036:Manifest → 各平台原生位)。
 
 team 编译器的【后端/codegen 层】。唯一入口:project(manifest, engine)——只认 Manifest IR,
 不认它来自哪条线(profile / scope)。按 engines.yaml 的 projection.projector 分流:
@@ -287,7 +287,7 @@ def selftest():
         errs.append("plan(idea-factory) 不应含 notebook-gardening skill")
     if not cc1.get("tools"):
         errs.append("plan 应解析出 tools(全局 tool)")
-    if cc1.get("backend") != "ruler":   # ADR 00XX:CC equip 线已 flip 到 ruler 后端
+    if cc1.get("backend") != "ruler":   # ADR 0036:CC equip 线已 flip 到 ruler 后端
         errs.append(f"claude-code 后端应为 ruler,实为 {cc1.get('backend')!r}")
     if m1["platforms"].get("codex", {}).get("backend") != "ruler":
         errs.append("codex 后端应为 ruler")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""manifest.py — 统一中间表示(Manifest IR;ADR 00XX 两线汇流)。
+"""manifest.py — 统一中间表示(Manifest IR;ADR 0036 两线汇流)。
 
 team 编译器的【IR 层】:把"选谁(substrate selector)"和"怎么落地(projector)"切开。
 两条线产同一个 Manifest:

@@ -25,7 +25,7 @@ import sys
 import yaml
 
 import roster_v2 as rv2
-import manifest as mf   # ADR 00XX:统一 Manifest IR(profile 线生产者)
+import manifest as mf   # ADR 0036:统一 Manifest IR(profile 线生产者)
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen", "profiles")
@@ -43,7 +43,7 @@ DIST_TMPL = {
 def main(roster_path=None):
     roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
-    tools = rv2.tools_view()   # ADR 00XX:派生自 resources.yaml(取代 tools.yaml 端点表)
+    tools = rv2.tools_view()   # ADR 0036:派生自 resources.yaml(取代 tools.yaml 端点表)
     reg = rv2.load_resources()
 
     for d in (GEN, CARDS):
@@ -59,7 +59,7 @@ def main(roster_path=None):
         if not role or not os.path.isfile(soul_src):
             continue
 
-        # ADR 00XX:经 Manifest IR 物化(gen-profiles = profile 线的 self/Hermes 渲染器)。
+        # ADR 0036:经 Manifest IR 物化(gen-profiles = profile 线的 self/Hermes 渲染器)。
         m = mf.manifest_for_profile(r, roster, reg)
         ident = m["identity"]
         labels = rv2.effective_labels(r, defaults)    # tier 给 roles.tsv

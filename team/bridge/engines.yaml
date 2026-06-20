@@ -68,7 +68,7 @@ engines:
     creds: {mode: shared, file: .credentials.json, from: "hermes-home/claude-code (Max OAuth, softlink)"}
     config:
       kind: plugins
-      source: team/resources.yaml   # ADR 00XX 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
+      source: team/resources.yaml   # ADR 0036 统一注册表(marketplaces + plugin 资源;原 bridge/plugins.yaml）
       applied: "<config_dir>/settings.json (enabledPlugins + extraKnownMarketplaces)"
     # 平台投影描述符(platform-projection §4.5 + l2-platforms 两轴模型)。projector 读 content。
     projection:
@@ -80,7 +80,7 @@ engines:
         rules_file: "CLAUDE.md"
         mcp: "native(.mcp.json / claude mcp add)"
       ambient: {supported: true, mechanism: "cc-hooks(SessionStart/UserPromptSubmit/PreToolUse)"}
-      projector: ruler                   # 后端(ADR 00XX):equip/scope 线经 ruler 投(rules+mcp+本地skill);
+      projector: ruler                   # 后端(ADR 0036):equip/scope 线经 ruler 投(rules+mcp+本地skill);
                                          #   worker/profile 线仍 self(cc/apply.sh 出收窄 subagent)。缺 ruler→guard 降级。
       ruler_agent: claude                # ruler apply --agents <id>(claude=Claude Code)
       adapter: cc                        # 派发器平台名 = bridge/<adapter>/apply.sh(引擎键 claude-code → 简名 cc)

@@ -190,7 +190,7 @@ def _load_yaml(name):
 
 
 def _load_tools():
-    # ADR 00XX 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
+    # ADR 0036 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
     try:
         import sys
         sd = os.path.join(_team_dir(), "scripts")

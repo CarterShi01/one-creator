@@ -154,3 +154,113 @@ PY
   if printf '%s' "$out" | grep -q "^OK"; then case_pass "routes→routing_scope 物化正确(去自己/限子树)+ 无声明时 inert($(printf '%s' "$out" | grep -oE 'n=[0-9]+'))"
   else case_fail "$out"; fi
 }
+
+# ════════ ADR 0036 team substrate 重构(resources registry / manifest IR / projector / ruler)════════
+
+CASE EQ12 equip auto "统一资源注册表:resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删"
+tc_EQ12() {
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
+import sys, os; sys.path.insert(0,"team/scripts"); import roster_v2 as rv2
+reg=rv2.load_resources(); res=reg.get("resources",[])
+ok=True; msg=[]
+if len(res)<50: ok=False; msg.append(f"资源数异常 {len(res)}")
+tv=rv2.tools_view()
+if not ("a-browser" in tv and "lark" in tv and "playwright" in tv): ok=False; msg.append("tools_view 缺端点")
+if len(rv2.skill_descriptions())<15: ok=False; msg.append("skill_descriptions 太少")
+if len(rv2.plugin_marketplaces())<5: ok=False; msg.append("marketplaces 太少")
+# 3 个 legacy 文件必须已删(单一真相源)
+for f in ("team/tools.yaml","team/capability-descriptions.yaml","team/bridge/plugins.yaml"):
+    if os.path.exists(f): ok=False; msg.append(f"legacy 未删:{f}")
+print("OK" if ok else "FAIL: "+"; ".join(msg))
+PY
+)"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "resources.yaml 真相源 + 访问器保真 + legacy 3 文件已删"
+  else case_fail "$out"; fi
+}
+
+CASE EQ13 equip auto "资源侧对称 selector:select_resources + give:{select} 对称绑定 gen 期展开"
+tc_EQ13() {
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
+import sys; sys.path.insert(0,"team/scripts"); import roster_v2 as rv2
+reg=rv2.load_resources(); ok=True; msg=[]
+eng=[r["name"] for r in rv2.select_resources("kind == skill and division == engineering", reg)]
+if "software-development" not in eng: ok=False; msg.append("select_resources 工程 skill 缺")
+named=[r["name"] for r in rv2.select_resources("name == github", reg)]
+if named!=["github"]: ok=False; msg.append(f"name== 失败 {named}")
+# 子树 ~ 也跑在资源上
+sub=[r["name"] for r in rv2.select_resources("division ~ engineering and kind == plugin", reg)]
+if "superpowers/superpowers" not in sub: ok=False; msg.append("~ 子树资源选取失败")
+# 对称绑定 give:{select} gen 期展开
+synth={"defaults":{"labels":{"hand":"claude-code","project":"*"}},
+       "bindings":[{"give":{"select":"kind==skill and division==engineering"},"select":"name==t"}],
+       "roles":[{"name":"t","labels":{"division":"engineering"}}]}
+got=rv2.resolve_resources(synth["roles"][0],synth,registry=reg)["skill"]
+if "software-development" not in got: ok=False; msg.append("give-select 未展开")
+if "creative" in got: ok=False; msg.append("give-select 越界展开 gtm")
+print("OK" if ok else "FAIL: "+"; ".join(msg))
+PY
+)"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "资源侧 selector 对称(select_resources + ~ + give-select 展开)"
+  else case_fail "$out"; fi
+}
+
+CASE EQ14 equip auto "Manifest IR:manifest_for_profile/scope → 同一 schema(identity/resources)+ 同源 + selftest"
+tc_EQ14() {
+  local out rc; out="$( cd "$REPO_DIR" && python3 team/scripts/manifest.py --selftest 2>&1 )"; rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "manifest IR selftest PASS"
+  else case_fail "manifest selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+}
+
+CASE EQ15 equip auto "统一投影器:emit_ruler 产真 .ruler/(AGENTS.md+ruler.toml+skills);project(manifest,engine) 不崩"
+tc_EQ15() {
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
+import sys,os; sys.path.insert(0,"team/scripts")
+import roster_v2 as rv2, manifest as mf, projector as P
+roster=rv2.load_roster("team/roster.yaml")
+m=mf.manifest_for_scope(project="notebook-manager", hand="claude-code")
+stage,ns,nt=P.emit_ruler(m,"e2e-test")
+rd=os.path.join(stage,".ruler"); ok=True; msg=[]
+for f in ("AGENTS.md","ruler.toml"):
+    if not os.path.isfile(os.path.join(rd,f)): ok=False; msg.append(f"缺 .ruler/{f}")
+if ns and not os.path.isdir(os.path.join(rd,"skills")): ok=False; msg.append("缺 skills/")
+# self 后端 hermes → project 返回 0;codex ruler 后端 → 0(在场)/2(降级)
+if P.project(mf.manifest_for_scope(project="notebook-manager",hand="none"),"hermes")!=0: ok=False; msg.append("hermes self 应0")
+if P.project(m,"codex") not in (0,2): ok=False; msg.append("codex 应0/2")
+print("OK" if ok else "FAIL: "+"; ".join(msg))
+PY
+)"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "emit_ruler 真 .ruler/ + project(manifest,engine) 健全"
+  else case_fail "$out"; fi
+}
+
+CASE EQ16 equip auto "ruler 真投影 conformance:在场→CLAUDE.md+.mcp.json+.claude/skills 到达;缺→guard(都不崩)"
+tc_EQ16() {
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
+import sys; sys.path.insert(0,"team/scripts"); import projector as P
+if not P.ruler_available():
+    print("OK skip(ruler 不可用 → guard 路径,e2e 不强制装外部工具)"); raise SystemExit
+got,skip=P.conformance()
+ok = got and got["rc"]==0 and got["CLAUDE.md"] and got[".mcp.json"] and got[".claude/skills"]
+print("OK "+str(got) if ok else "FAIL "+str(got))
+PY
+)"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "ruler conformance($(printf '%s' "$out" | tail -c 90))"
+  else case_fail "$out"; fi
+}
+
+CASE EQ17 equip auto "equip --any 逃生舱:从全资源注册表 selector 选候选(绕 roster)+ 强制写理由"
+tc_EQ17() {
+  local out; out="$( cd "$REPO_DIR" && OC_BRAIN_LLM_BASE_URL=http://127.0.0.1:1 python3 team/scripts/equip.py --any "kind == skill and division ~ engineering" "实现后端" 2>&1 )"
+  # LLM 不可达会降级列候选;关键断言:逃生舱标识 + 候选含工程 skill
+  if printf '%s' "$out" | grep -q "逃生舱" && printf '%s' "$out" | grep -qE "software-development|autonomous-ai-agents|候选"; then
+    case_pass "equip --any 从全注册表选(逃生舱 + 工程 skill 候选)"
+  else case_fail "equip --any 异常: $(printf '%s' "$out" | head -c 160)"; fi
+}
+
+CASE EQ18 equip auto "资源治理:checkup resource_health(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑"
+tc_EQ18() {
+  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/checkup.py --no-run 2>&1 )"
+  if printf '%s' "$out" | grep -q "资源治理" && printf '%s' "$out" | grep -qE "资源注册表健康|孤儿|缺 does"; then
+    case_pass "checkup 资源治理跑出(底座对称:resource 与 role 同族治理)"
+  else case_fail "checkup 资源治理缺失: $(printf '%s' "$out" | tail -c 160)"; fi
+}

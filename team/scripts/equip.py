@@ -53,7 +53,7 @@ def _ask_brain(prompt, temperature=0.2):
 
 
 def _resolve_scope(roster, project, role, scope_select, any_select=None):
-    """候选池。四种来源(ADR 00XX 底座对称:角色派生 + 资源 label 派生 + 逃生舱):
+    """候选池。四种来源(ADR 0036 底座对称:角色派生 + 资源 label 派生 + 逃生舱):
     ① --any <资源selector>:★逃生舱★从【全资源注册表】select_resources 选(不限 roster);需写理由。
     ② 组织树子树:scope_select('division ~ engineering')→ scope_resources(节点+子孙)。
     ③ 项目作用域:project_resources(角色派生)∪ 本项目【独占 label】资源(labels.project==project,
@@ -82,8 +82,8 @@ def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None)
     resolved, label = _resolve_scope(roster, project, role, scope_select, any_select)
     if any_select:
         print("# ⚠ --any 逃生舱:绕过 roster 作用域、从全注册表选。装前请写一行理由(防能力面无序膨胀)。")
-    skdesc = rv2.skill_descriptions()   # ADR 00XX:统一资源注册表(取代 capability-descriptions.yaml）
-    tools = rv2.tools_view()            # ADR 00XX:派生自 resources.yaml(取代 tools.yaml）
+    skdesc = rv2.skill_descriptions()   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml）
+    tools = rv2.tools_view()            # ADR 0036:派生自 resources.yaml(取代 tools.yaml）
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
              + [f"[tool] {t}: {tools.get(t, {}).get('does', '')}" for t in resolved["tools"]])
     if not cands:

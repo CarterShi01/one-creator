@@ -1,6 +1,8 @@
 # 能力投影层 — 实施方案(capability-projection)
 
-> **性质**:前瞻实施路线图(不是 design 现状,不是 ADR)。落地后:现状沉淀进 `docs/design/`、决策落 ADR(0024 修订)、本文归档。
+> **✅ 已落地并归档(2026-06-21,ADR 0036)。** 本文是当时的前瞻路线图;现状真相已沉淀:底座对称 + Manifest IR + projector 三段式见 ADR 0036 与 [`docs/design/team-meta-model.md`](design/team-meta-model.md) §8 / [`docs/design/platform-projection.md`](design/platform-projection.md);ruler 已真接(equip 线 emit 真 `.ruler/` + `ruler apply`,conformance 实测到达)。原文下方保留作决策史。
+>
+> **性质(原文)**:前瞻实施路线图(不是 design 现状,不是 ADR)。落地后:现状沉淀进 `docs/design/`、决策落 ADR(0024 修订)、本文归档。
 > **目标**:把 OC 的 team 从"看板/profile 驱动"扩成**给所有 L2 通用平台集中管理 profile + skill + tool 的能力层**——即使不开看板、不链 profile,也能按 scope 把 skill/tool 投影到任意执行手。
 > last_reconciled: 2026-06-18
 

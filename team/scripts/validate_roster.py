@@ -31,7 +31,7 @@ GEN = os.path.join(TEAM, ".gen")
 
 
 def _known_skills():
-    names = set(rv2.skill_descriptions())   # ADR 00XX:统一资源注册表(取代 capability-descriptions.yaml)
+    names = set(rv2.skill_descriptions())   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml)
     sd = os.path.join(TEAM, "skills")
     if os.path.isdir(sd):
         for f in os.listdir(sd):
@@ -43,7 +43,7 @@ def _known_skills():
 
 
 def _known_mcp():
-    return set(rv2.tools_view())   # ADR 00XX:派生自 resources.yaml(取代 tools.yaml)
+    return set(rv2.tools_view())   # ADR 0036:派生自 resources.yaml(取代 tools.yaml)
 
 
 def main():
@@ -179,7 +179,7 @@ def main():
         if ntool > FLAT_CAP:
             warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
 
-    # 9. 资源注册表(ADR 00XX 底座对称):名字唯一 + give-select 可解析(对称绑定不悬空)
+    # 9. 资源注册表(ADR 0036 底座对称):名字唯一 + give-select 可解析(对称绑定不悬空)
     reg = rv2.load_resources()
     seen_r = set()
     for r in reg.get("resources", []):

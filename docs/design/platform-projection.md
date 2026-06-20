@@ -1,11 +1,13 @@
 ---
 doc: design
 title: "多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价)"
-adrs: ["0007", "0011", "0013", "0016", "0024", "0029", "0034"]
-last_reconciled: "2026-06-20"
+adrs: ["0007", "0011", "0013", "0016", "0024", "0029", "0034", "0036"]
+last_reconciled: "2026-06-21"
 ---
 
 # 多手平台投影 · L2 引擎抽象
+
+> **ADR 0036 落成(2026-06-21):投影器成形为 `project(manifest, engine)` 单入口 + ruler 真投影。** 把"选谁(substrate selector)"与"怎么落地(projector)"切开:两条线(profile/scope)产同一个 **Manifest IR**(`manifest.py`),`projector.py` 按 `engines.yaml projection.projector` 分流——**ruler 前置**(equip/scope 线:emit 真 `.ruler/` = AGENTS.md 规则 + `ruler.toml [mcp_servers]` + 本地 `skills/<n>/SKILL.md`,`ruler apply --agents <id> --skills` 投到平台原生位)、**self 兜底**(profile/worker 线 = gen-profiles/cc-apply,缺 ruler→guard 降级)。CC 的 `projector` 已 self→ruler(equip 线);worker 失明面仍 self(cc-apply 出收窄 subagent)。conformance 已实测:scope manifest 经 ruler 投到 dest → CLAUDE.md+.mcp.json+.claude/skills 到达。决策史 ADR 0036;IR/底座对称见 [`team-meta-model.md`](team-meta-model.md) §8。
 
 > **ADR 0034 演进中**:team/ 升为平台中立顶点,**Hermes 降为 `engines.yaml` 里一条平级 adapter**(`hermes` 引擎,投影器=gen-profiles;"平级"只指物化层,运行时脑/单写者角色不动)。能力面用 A2A-native 描述符单源 → 渲染 Hermes string + A2A Agent Card(导出=恒等)。加一只手仍 = 加一条 engine 描述符;骨架见 [`team-meta-model.md`](team-meta-model.md) §4-5。
 

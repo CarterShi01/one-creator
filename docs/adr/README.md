@@ -39,3 +39,4 @@
 | [0033](0033-narrow-hermes-internal-coupling-before-facade.md) | 先收窄对 Hermes 内部接口的强耦合(消私有面 + 转公开 CLI),避不开的再用 facade + 契约测试兜底 | ✅ accepted | 2026-06-19 | founder, architect |  |
 | [0034](0034-team-meta-model-v2-neutral-apex-axes-labels-selectors.md) | team 元模型 v2 —— 中立顶点 + 2 硬轴 + 标签 + selector 绑定 + A2A 名片 | ✅ accepted | 2026-06-20 |  |  |
 | [0035](0035-team-interaction-planes-and-advisor-retire.md) | team 交互三面理顺 + advisor 退役(/team 顶层=咨询;拆卡=/team cto) | ✅ accepted | 2026-06-20 | founder, architect |  |
+| [0036](0036-team-substrate-compiler-symmetric-base-manifest-ir-ruler.md) | team 底座对称 + 两线汇流 Manifest IR + ruler 前置/projector 兜底(team 编译器三段式) | ✅ accepted | 2026-06-21 | founder, architect |  |

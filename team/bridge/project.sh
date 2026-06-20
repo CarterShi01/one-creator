@@ -31,7 +31,7 @@ if [ "$MODE" = "--apply" ]; then
 fi
 
 # ── generate:resources.yaml(mcp/cli)→ 各执行器 MCP 端点(平台无关,wants() 参数化)────────────
-# ADR 00XX 底座对称:tools 端点派生自 resources.yaml(单一真相源,经 roster_v2.tools_view)。
+# ADR 0036 底座对称:tools 端点派生自 resources.yaml(单一真相源,经 roster_v2.tools_view)。
 python3 - "$TEAM_DIR/scripts" "$EXEC" <<'PY'
 import os
 import re

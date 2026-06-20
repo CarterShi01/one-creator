@@ -128,21 +128,27 @@
 
 > round 2 共 70 条:在原 50 条上新增 memory 5 · notebook 2 · reflux 2 · kanban-extra 3 · workflow 3 · routing 3 · governance 2。
 
-## 7. 装备面 capability-projection（1.5 公民 skill/tool）— 9 条
+## 7. 装备面 capability-projection（1.5 公民 skill/tool；ADR 0036 底座对称重构）— 17 条
 
 | id | zone | 用例 | 验证点 |
 |---|---|---|---|
-| **EQ01** | auto | `capability_scope --selftest`(scope 一致性不变量 + 解析用例) | 1.5 公民 scope 层正确 |
+| **EQ01** | auto | `roster_v2 --selftest`(selector/绑定/A2A/role_view 基础不变量 + 资源对称) | substrate 编译期核心正确 |
 | **EQ02** | auto | scope 解析:notebook-manager 含 notebook-gardening,idea-factory 不含 | scope 过滤(不铺平)对 |
-| **EQ03** | auto | `projector --selftest`(manifest + ruler 适配 + guard) | 投影器健全 |
+| **EQ03** | auto | `projector --selftest`(manifest IR + project(manifest,engine) + ruler conformance + 失明不变式) | 统一投影器健全 |
 | **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 engines.yaml projection.content) | 平台原生目标正确 |
-| **EQ05** | auto | `--apply` 在 ruler 缺位时 guard 降级(不崩、出草案、提示) | 不锁死降级路径 |
+| **EQ05** | auto | `--apply`:ruler 在场 dry-run / 缺位 guard 降级(都不崩) | 不锁死降级路径 |
 | **EQ06** | brain1 | `equip.py` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
-| **EQ07** | auto | `checkup` 能力健康节运行(scope 一致/孤儿/别铺平,零 LLM) | team-ops 扩域治理 |
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
-| **EQ09** | auto | `/equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
+| **EQ09** | auto | `/team equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
 | **EQ10** | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
 | **EQ11** | auto | 路由 scope 物化:`routes` selector → gen-profiles 写 `kanban.routing_scope`(去自己);无声明=inert | 喂 hermes-patch 0002 路由收窄 |
+| **EQ12** | auto | 统一资源注册表 resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删 | 资源注册表合一 |
+| **EQ13** | auto | 资源侧对称 selector:`select_resources` + `~` 子树 + `give:{select}` 对称绑定 gen 期展开 | 底座对称(资源也有 label selector) |
+| **EQ14** | auto | Manifest IR:`manifest_for_profile/scope` → 同一 schema(identity/resources)+ 同源 | 两线汇流 IR |
+| **EQ15** | auto | 统一投影器:`emit_ruler` 产真 `.ruler/`(AGENTS.md+ruler.toml+skills)；`project(manifest,engine)` 不崩 | projector 后端层 |
+| **EQ16** | auto | ruler 真投影 conformance:在场→CLAUDE.md+.mcp.json+.claude/skills 到达;缺→guard(都不崩) | ruler 真当投影后端 |
+| **EQ17** | auto | `equip --any` 逃生舱:从全资源注册表 selector 选候选(绕 roster)+ 强制写理由 | 逃生舱(curated 默认 + 例外) |
+| **EQ18** | auto | 资源治理:`checkup resource_health`(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑 | 底座对称治理(resource 同族) |
 
 ## 8. 议事面 discuss（team_discuss / 多 profile 讨论 v1, ADR 0032）— 3 条
 

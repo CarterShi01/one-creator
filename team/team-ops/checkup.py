@@ -59,7 +59,7 @@ def audit():
 
 
 def resource_health():
-    """★资源注册表治理(零 LLM;ADR 00XX 底座对称:治理对象从 profile 扩到 resource)★。
+    """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
     孤儿(注册但无角色用的 skill/plugin)/ 缺描述(equip 无法标注)/ 重复描述(潜在 merge)/
     project-scope 膨胀(单项目独占资源过多)。复用 substrate(resolve_resources / resources_in_scope)。"""
     sys.path.insert(0, os.path.join(TEAM, "scripts"))
@@ -135,7 +135,7 @@ def main():
     if not (missing or empty or thin):
         print("  ✓ 所有执行型角色都有像样的 description")
 
-    # ── 1b. 资源注册表治理(ADR 00XX 底座对称:resource 与 role 同族治理)──
+    # ── 1b. 资源注册表治理(ADR 0036 底座对称:resource 与 role 同族治理)──
     rf, n_res, n_used = resource_health()
     print(f"\n【资源治理】(零 LLM)注册 {n_res} 资源 · 角色实际用到 {n_used}")
     if rf["orphan"]:

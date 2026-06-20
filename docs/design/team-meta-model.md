@@ -1,8 +1,8 @@
 ---
 doc: design
 title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter)"
-adrs: ["0034"]
-last_reconciled: "2026-06-20"
+adrs: ["0034", "0036"]
+last_reconciled: "2026-06-21"
 ---
 
 # team 元模型(坐标系)
@@ -139,7 +139,19 @@ role 的能力面用 **A2A Agent Card 结构**存为单一真相,gen 期渲染�
 2. 写一个 adapter(`bridge/<hand>/apply.sh`)或复用 ruler 后端;
 3. 中立源 + 能力描述**零改动**——"加一路 = 写一个 adapter 文件"(已实测)。
 
+## 8. ADR 0036 演进:底座对称 + Manifest IR + projector 三段式
+
+元模型在 ADR 0036 落成**编译器三段式**(前端 substrate → IR manifest → 后端 projector),把 §1-7 的坐标系真正跑通成两条使用线:
+
+- **底座对称(§1-3 的补全)**:资源(skill/mcp/plugin/toolset)从"被节点 selector 选中的字面物"升为**带 labels 的第一公民**,落 `team/resources.yaml`(单一真相源,合并旧 tools.yaml + capability-descriptions.yaml + plugins.yaml)。**同一 `selector_match`** 既跑在角色上(`roles_matching`)也跑在资源上(`select_resources`)——`~` 子树同样适用。binding 的 `give` 除字面 ref 外可写 `{select:<资源selector>}`(profile-selector → resource-selector 的对称边,gen 期展开)。**不造第二套 selector 引擎**:对称靠"同一引擎 + 资源也当带 labels 的实体"。
+- **Manifest IR(§4 投影的中间表示)**:`team/scripts/manifest.py` 把"选谁"与"怎么落地"切开。两条线产同一个 Manifest(`target`/`identity`/`enforcement`/`resources`):**profile 线** `manifest_for_profile`(看板/work,带 identity=SOUL/A2A Card/路由串)· **equip 线** `manifest_for_scope`(咨询/装备,profile-independent,无 identity)。平台无关、确定性、可对拍(`manifest.schema.json`)。
+- **projector 单入口(§4 adapter 的后端)**:`projector.py` 的 `project(manifest, engine)` 按 `engines.yaml` 的 `projection.projector` 分流——**ruler**(equip/scope 线,真投 rules+mcp+本地 skill 到平台原生位)前置、**self**(profile/worker 线=gen-profiles/cc-apply)兜底,缺 ruler→guard 降级。CC 的 `projector` 已从 self flip 到 ruler(equip 线);worker 失明面仍归 cc-apply(self)。
+- **失明结构不变式**:resources.yaml 结构上不含 brain-mcp 板/特权工具 → equip/ruler 投不出板权限(§6 的 enforcement 延续)。
+- **治理同样对称**:checkup.resource_health 与 validate_roster 把治理/校验对象从 profile 扩到 resource。
+
+> 决策史与取舍见 ADR 0036;投影机制细节见 [`platform-projection.md`](platform-projection.md)。
+
 ## 关联
-- ADR 0034(本模型决策锚)。
+- ADR 0034(本模型决策锚)· ADR 0036(底座对称 + IR + projector)。
 - [`team-roster.md`](team-roster.md)(角色全景)· [`platform-projection.md`](platform-projection.md)(投影机制)· [`control-plane.md`](control-plane.md)(部分可见的运行态)。
 - 执行计划:[`team-refactor-v2-execution-plan.md`](team-refactor-v2-execution-plan.md)。

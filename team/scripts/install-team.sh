@@ -132,7 +132,7 @@ PY
 import sys, yaml, json
 pf, res_p = sys.argv[1:3]
 P = yaml.safe_load(open(pf)) or {}
-mkts = P.get('marketplaces', {}) or {}                  # ADR 00XX:marketplace 目录在 resources.yaml(统一注册表)
+mkts = P.get('marketplaces', {}) or {}                  # ADR 0036:marketplace 目录在 resources.yaml(统一注册表)
 plugs = (json.load(open(res_p)) or {}).get('plugins', []) or []   # ADR 0034 v2:selector 压平后(已含 defaults/division/role 三层 + 就近覆盖)
 adds, installs, skillkit, seen = [], [], [], set()
 for entry in plugs:
