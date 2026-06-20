@@ -132,6 +132,15 @@ def main():
     if handoff != expect:
         errs.append(f"[handoff] 集合不一致:{handoff ^ expect}")
 
+    # 别铺平软门(原 capability-scope.flat_expose_max,ADR 0034 移到这里按 role 算):
+    # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。
+    FLAT_CAP = 12
+    for r in roles:
+        res = rv2.resolve_resources(r, roster)
+        ntool = len(res["mcp"]) + len(res["toolset"])
+        if ntool > FLAT_CAP:
+            warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
+
     print("=== validate_roster(as-code 一致性闸)===")
     print(f"角色={len(roles)} · axes={sorted(axes)} · 已知 skill={len(known_sk)}/mcp={len(known_mcp)}")
     for w in warns:

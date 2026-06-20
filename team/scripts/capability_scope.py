@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """capability_scope.py — 1.5 公民能力的作用域解析器(capability-projection 方案 Phase A)。
 
+⚠️ SLIM / 半退役(ADR 0034):skill/tool 的【项目·角色作用域】已整体移交 roster v2 的 selector 绑定
+   (labels.project + per-role bind),capability-scope.yaml 的 skills/tools 已空,resolve/in_scope 恒返全局。
+   "别铺平"软门已移到 `validate_roster.py`(按 role 算)。本模块现仅剩:① expose 模式(direct/gateway,
+   B 网关未落地)② skill/tool 名册访问器,**且仅为 `capability_projector.py`(DRAFT,待定去留)+ checkup
+   的孤儿 skill 检查保留**。capability_projector 决策后(删/补 ruler),本模块可整删。
+
 唯一真相源 = team/capability-scope.yaml(只列偏离默认的;未列 = 全局 direct)。
 名字引用 tools.yaml(tool)/ skills/ + capability-descriptions.yaml(skill),不复制定义。
 
