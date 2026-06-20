@@ -27,9 +27,9 @@ def main():
     allr = TEAM.roster_query()
     check(f"roster_query() 计数 == roster.yaml 角色数({N})", allr.get("count") == N, str(allr.get("count")))
     cto = TEAM.roster_query(role="cto")
-    check("roster_query(role=cto) 返完整记录",
-          cto.get("division") == "leadership" and cto.get("spawn") == "orchestrator",
-          str(cto.get("division")))
+    check("roster_query(role=cto) 返完整记录(ADR 0034:spawn 删,编排者=有 kanban-orchestrator 能力)",
+          cto.get("division") == "leadership" and cto.get("is_orchestrator") is True,
+          str({"division": cto.get("division"), "is_orchestrator": cto.get("is_orchestrator")}))
     eng = TEAM.roster_query(division="engineering")
     check("roster_query(division=engineering) 有角色", eng.get("count", 0) > 0,
           str(eng.get("count")))
