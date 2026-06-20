@@ -33,6 +33,23 @@ def main():
     eng = TEAM.roster_query(division="engineering")
     check("roster_query(division=engineering) 有角色", eng.get("count", 0) > 0,
           str(eng.get("count")))
+
+    # scoped_roster:组织树子树收窄路由 roster(team_surface scope;扁平存储+scoped 路由 = 100+ 可扩展)
+    full_r = TEAM.project_roster(None)
+    eng_sub = TEAM.scoped_roster(None, "division ~ engineering")
+    gtm_sub = TEAM.scoped_roster(None, "division ~ gtm-marketing")
+    check("scoped_roster(division ~ engineering) 收窄 < 全量", 0 < len(eng_sub) < len(full_r),
+          f"{len(eng_sub)}/{len(full_r)}")
+    check("scoped_roster 子树跨部门隔离(eng ∩ gtm = ∅)",
+          set(r["name"] for r in eng_sub).isdisjoint(r["name"] for r in gtm_sub))
+    check("scoped_roster 子树只含该部门(engineering*)",
+          all((r.get("division") or "").startswith("engineering") for r in eng_sub))
+    try:
+        TEAM.scoped_roster(None, "division ~~~ bad"); _bad = False
+    except ValueError:
+        _bad = True
+    check("scoped_roster 非法 selector 明确报错(不静默返全量)", _bad)
+
     names = TEAM.roster_role_names()
     check(f"roster_role_names 含 cto/dev/qa,共 {N}",
           len(names) == N and {"cto", "dev", "qa"} <= set(names), str(len(names)))

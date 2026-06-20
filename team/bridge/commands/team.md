@@ -20,6 +20,9 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 调 `mcp__brain-mcp__team_surface(project=<当前项目>)` —— 一次拿全:**本项目 roster**(项目作用域:只本项目角色 +
 共享 core,不是全 30)+ **原生 `kanban_decompose` 的 `system_prompt`**(和 Hermes 落卡时**同一份**)。整段对话复用,别重复拉。
 > 这份 roster + prompt 就是路由面:A 列树,B 用 roster 描述做咨询/推荐,C 进 orchestrator(cto)才套 `system_prompt` 拆卡。
+> **按组织树子树收窄(规模化)**:角色多时(奔 100+),拆卡前可传 `scope`(roster v2 selector)只在相关部门里路由,
+> 例 `team_surface(project=…, scope="division ~ engineering")` = 一个开发任务只在工程部门子树(~7 角色)里路由,
+> 不把全部角色塞进路由 prompt。扁平存储 + scoped 路由 = 可扩展;纯 OC 侧,不碰原生。
 > (`team_surface` 不可达时才退到 `team_roster`(role/capability 查询)/ `team_roster(question=…)` 关键词兜底。)
 
 ## 按 `$ARGUMENTS` 分派

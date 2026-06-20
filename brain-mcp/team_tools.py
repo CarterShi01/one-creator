@@ -94,6 +94,32 @@ def project_roster(slug=None):
             or (r.get("project") or "").strip() == slug]       # 本项目专属角色
 
 
+def scoped_roster(slug=None, scope=None):
+    """路由 roster 的作用域过滤:先按 project(project_roster),再按可选 `scope` selector 收窄。
+    `scope` = roster v2 selector 串;典型 = 组织树子树 `division ~ engineering` —— 让一只做开发任务的手
+    **只在开发部门子树里路由**。扁平存储 + scoped 路由 = 100+ profile 可扩展(全量塞一个路由 prompt 才会崩)。
+
+    纯 OC 侧、不碰原生:OC 的路由决策本就是座舱 Opus 读这份 roster 自拆(ADR 0033/0016),
+    Hermes 只按已定 assignee 执行卡、不重新 route。所以收窄只发生在这份只读 roster 上。"""
+    roles = project_roster(slug)
+    if not scope:
+        return roles
+    try:
+        import sys
+        sys.path.insert(0, os.path.join(_team_dir(), "scripts"))
+        import roster_v2 as rv2
+        ast = rv2.parse_selector(scope)
+    except Exception as e:  # noqa: BLE001
+        raise ValueError(f"team_surface scope 非法 selector {scope!r}: {e}")
+    out = []
+    for r in roles:
+        ctx = {"name": r.get("name"), "division": r.get("division"), "tier": r.get("tier"),
+               "hand": r.get("hand"), "project": r.get("project"), "autonomy": r.get("autonomy")}
+        if rv2.selector_match(ast, ctx):
+            out.append(r)
+    return out
+
+
 # 常见词 → 去噪,免得 consult 的相关度被"做/帮/一个/需要"这类词带飞。
 _CONSULT_STOP = frozenset(
     "的 了 吗 和 与 或 一个 一下 帮 做 搞 弄 需要 想 要 谁 该 由 给 把 在 用 这 那 它 我 你 "
