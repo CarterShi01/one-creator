@@ -142,11 +142,14 @@ tc_WF02() {
   else case_skip "validate 无输出:$(printf '%s' "$out" | head -c 80)"; fi
 }
 
-CASE WF03 workflow auto "workflow.py show <file> 返回步骤"
+CASE WF03 workflow auto "workflow.py show <file> 返回步骤(干跑预览:拓扑 + parents/skills)"
 tc_WF03() {
-  local out; out="$( cd "$REPO_DIR" && timeout 25 python3 workflows/scripts/workflow.py show github-trending-weekly.yaml 2>&1 )"
-  if printf '%s' "$out" | grep -qiE '步|step|触发|cron'; then case_pass "show 返回步骤/触发"
-  else case_skip "show 用法/输出存疑(注:show 要 .yaml 文件名非工作流名):$(printf '%s' "$out" | head -c 80)"; fi
+  # show 取 workflows/ 下的相对路径(非裸文件名,非工作流名)——见 workflow.py 用法。
+  local out; out="$( cd "$REPO_DIR" && timeout 25 python3 workflows/scripts/workflow.py show workflows/github-trending-weekly.yaml 2>&1 )"
+  if printf '%s' "$out" | grep -qE 'parents=' && printf '%s' "$out" | grep -qE 'workflow.github-trending-weekly'; then
+    local nsteps; nsteps="$(printf '%s' "$out" | grep -cE 'parents=')"
+    case_pass "show 返回 $nsteps 个步骤(含拓扑 + parents/skills)"
+  else case_fail "show 未返回步骤:$(printf '%s' "$out" | head -c 100)"; fi
 }
 
 # ── 更多路由 / 治理 ─────────────────────────────────────────────────────────────

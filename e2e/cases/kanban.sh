@@ -42,8 +42,12 @@ tc_KB04() {
   fi
   local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
   if [ -z "$cid" ]; then case_fail "未落卡(staged 空):$(printf '%s' "$out" | head -c 160)"; return; fi
-  mcp_orch kanban_cancel "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" >/dev/null 2>&1   # cockpit-only primitive (orchestrator)
-  case_pass "team_commit 直接落卡(staged $cid 并取消)"
+  # 清理:team_commit 带 goal 时除了 staged 子卡,还建一张 triage anchor 父卡(triage_id)。
+  # 必须把 anchor + 所有 staged 全取消,否则 anchor 残留为 ready 会累积污染、占满 max_in_progress(历史:泄漏 18 张)。
+  local anchor; anchor="$(printf '%s' "$out" | jval "d.get('triage_id') or ''")"
+  local allids; allids="$(printf '%s' "$out" | jval "' '.join(filter(None,[d.get('triage_id')]+[c.get('id','') for c in (d.get('staged') or [])]))")"
+  local id; for id in $allids; do mcp_orch kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$BOARD\"}" >/dev/null 2>&1; done
+  case_pass "team_commit 直接落卡(staged $cid + anchor ${anchor:-none} 已全取消,无泄漏)"
 }
 
 CASE KB06 kanban auto "recall_board(view=mine) lists this executor's cards (read-only pickup)"

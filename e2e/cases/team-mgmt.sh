@@ -79,4 +79,40 @@ tc_TM09() {
   [ -z "$miss" ] && case_pass "core profiles installed in $pdir" || case_fail "missing profiles:$miss"
 }
 
+CASE TM11 team-mgmt auto "gen-profiles 双投影:每个 profile 一张 A2A Agent Card(.gen/agent-cards),A2A shape 合法(ADR 0034)"
+tc_TM11() {
+  local cd="$REPO_DIR/team/.gen/agent-cards" pd="$REPO_DIR/team/.gen/profiles"
+  [ -d "$cd" ] || { case_fail "no agent-cards dir at $cd (run gen-profiles)"; return; }
+  local ncard nprof; ncard="$(ls "$cd"/*.json 2>/dev/null | wc -l | tr -d ' ')"; nprof="$(ls -d "$pd"/*/ 2>/dev/null | wc -l | tr -d ' ')"
+  local bad; bad="$( cd "$REPO_DIR" && python3 - <<'PY'
+import json,glob,os
+bad=[]
+for f in glob.glob("team/.gen/agent-cards/*.json"):
+    try: c=json.load(open(f,encoding="utf-8"))
+    except Exception: bad.append(os.path.basename(f)+":unreadable"); continue
+    if not c.get("name") or not (c.get("description") or "").strip() or not c.get("version"): bad.append(os.path.basename(f)+":thin")
+print(",".join(bad))
+PY
+)"
+  if [ "$ncard" = "$nprof" ] && [ "${ncard:-0}" -ge 20 ] && [ -z "$bad" ]; then case_pass "$ncard A2A cards == $nprof profiles, all valid (name/description/version)"
+  else case_fail "cards=$ncard profiles=$nprof bad=[$bad]"; fi
+}
+
+CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/chief-consultant 不是"
+tc_TM12() {
+  local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
+import sys; sys.path.insert(0,"team/scripts")
+import roster_v2 as rv2
+roster=rv2.load_roster("team/roster.yaml")
+def orch(n):
+    v=[rv2.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
+    return v[0]["is_orchestrator"] if v else "MISSING"
+print(f"cto={orch('cto')} dev={orch('dev')} qa={orch('qa')} chief-consultant={orch('chief-consultant')}")
+PY
+)"
+  if printf '%s' "$out" | grep -q "cto=True" && ! printf '%s' "$out" | grep -qE "dev=True|qa=True|chief-consultant=True"; then
+    case_pass "cto 唯一 orchestrator(kanban-orchestrator);dev/qa/chief-consultant 都不是 — $out"
+  else case_fail "orchestrator 能力判定错: $out"; fi
+}
+
 CASE TM10 team-mgmt browser "team panel UI renders roster + reuse matrix + live activity (a-browser)"

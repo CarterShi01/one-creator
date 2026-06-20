@@ -82,6 +82,8 @@
 | ~~TM07~~ | — | ~~`advisor.py advise` 推荐角色~~ → **退役（ADR 0035**,reinvent 原生 decompose；改座舱 Opus 读 team_surface） | — |
 | **TM08** | auto | `checkup.py --no-run` 审计描述（团队体检，零 LLM）| 团队健康度自检 |
 | **TM09** | auto | 磁盘上已装 profiles 含核心 tier | 安装落地是否一致 |
+| **TM11** | auto | gen-profiles 双投影：每 profile 一张 A2A Agent Card（shape 合法）| roster v2 A2A 名片产物 |
+| **TM12** | auto | orchestrator = `kanban-orchestrator` 能力（取代 spawn）：cto 是、leaf 不是 | spawn→能力 替换正确 |
 | **TM10** | browser | team 面板 UI 渲染 roster + 复用矩阵 + 实时活动 | 团队面板可读性 |
 
 ## 5. Team 核心 Profile（路由 + 真实执行）— 8 条
