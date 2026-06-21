@@ -76,6 +76,29 @@ for h in (ambient.get("hooks") or []):
     if not h.get("enabled", True) or h.get("scope", "global") != "global":
         continue
     lines.append(f"- **{h.get('intent')}**:{h.get('desc', h.get('name'))}")
+
+# 命令降级(Codex 无 slash → 当创始人提这个意图时,读对应 spec 照做)。
+# bridge/commands/*.md 是平台中立单一 spec,按 frontmatter surfaces 投;含 'codex' 的降级成下面这段。
+cmd_dir = os.path.join(team, "bridge", "commands")
+cmd_lines = []
+if os.path.isdir(cmd_dir):
+    for fn in sorted(os.listdir(cmd_dir)):
+        if not fn.endswith(".md") or fn == "README.md":
+            continue
+        txt = open(os.path.join(cmd_dir, fn), encoding="utf-8").read()
+        fm = {}
+        if txt.startswith("---"):
+            try:
+                fm = yaml.safe_load(txt.split("---", 2)[1]) or {}
+            except Exception:
+                fm = {}
+        if "codex" not in (fm.get("surfaces") or ["cc"]):
+            continue
+        cmd_lines.append(f"- **/{fn[:-3]}**:{fm.get('description', '')}"
+                         f"(无 slash;有此意图时读 team/bridge/commands/{fn} 照其步骤做)")
+if cmd_lines:
+    lines += ["", "## 命令(Codex 无 slash → 当创始人提这个意图时,照对应 spec 做)"] + cmd_lines
+
 lines += [
     "",
     "## 可用角色(profile 轴;边界含 【交付物】/【不做】)",
@@ -97,10 +120,23 @@ print(f"# [codex adapter] materialize → {HOME}")
 print(f"# AGENTS.md 生成(角色 {len(deployed)} · standing ambient 指令降级自 ambient.yaml)")
 print("# skills 投影(roster.skills → CODEX_HOME/skills/<name>/SKILL.md)走 projector(ruler 后端);本器只落 AGENTS.md + MCP。")
 print("#")
-print("# ⬇ MCP 注册命令(codex 0.138+ 原生;在 Codex 主机跑;brain-mcp 手面 = worker :8930):")
-_ip = os.environ.get("OC_TS_IP", "<OC_TS_IP>")
+# brain-mcp 注册:同机有 codex CLI + 有真 OC_TS_IP → **自动注册**(像 CC apply 那样,无需人再敲);
+# 否则(跨机 / 没 codex / 没 IP)→ 打印命令供复制到 codex 主机跑。
+import shutil, subprocess
+_ip = os.environ.get("OC_TS_IP", "")
 _port = os.environ.get("OC_BRAIN_PORT", "8930")
-print(f"codex mcp add brain-mcp --url http://{_ip}:{_port}/mcp")
+_url = f"http://{_ip or '<OC_TS_IP>'}:{_port}/mcp"
+if _ip and shutil.which("codex"):
+    subprocess.run(["codex", "mcp", "remove", "brain-mcp"], capture_output=True)
+    _r = subprocess.run(["codex", "mcp", "add", "brain-mcp", "--url", _url], capture_output=True, text=True)
+    if _r.returncode == 0:
+        print(f"# ✅ 自动注册 brain-mcp → {_url}(本机 codex)")
+    else:
+        print(f"# ⚠ 自动注册失败(rc={_r.returncode}):{(_r.stderr or '').strip()[:140]}")
+        print(f"#   手动:codex mcp add brain-mcp --url {_url}")
+else:
+    print("# ⬇ 注册脑(本机无 codex CLI 或未设 OC_TS_IP → 复制到 codex 主机跑;worker 面 :8930):")
+    print(f"codex mcp add brain-mcp --url {_url}")
 PY
 
 # resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。

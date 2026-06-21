@@ -1,0 +1,95 @@
+# learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/learning-lines.md:
+#   Line A(/learn 写资源中心)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
+# 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
+
+CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/skills/<name>.md + resources.yaml 绑定)"
+tc_LN01() {
+  local T; T="$(mktemp -d)"; mkdir -p "$T/skills"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/resources.yaml"
+  printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
+  local out; out="$(python3 "$REPO_DIR/team/learn/learn-skill.py" --name ln01-skill \
+      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
+  local ok=0
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/skills/ln01-skill.md" ] \
+     && grep -q "name: ln01-skill" "$T/skills/ln01-skill.md" \
+     && grep -q "from: session" "$T/skills/ln01-skill.md" \
+     && grep -q "^- name: ln01-skill" "$T/resources.yaml"; then ok=1; fi
+  rm -rf "$T"
+  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/skills/<name>.md + resources.yaml 绑定 + from:session" \
+    || case_fail "Line A 写盘异常:$(printf '%s' "$out" | tail -c 140)"
+}
+
+CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"
+tc_LN02() {
+  local FIX; FIX="$(mktemp)"; echo '{"cards":[{"status":"done"}]}' > "$FIX"   # 0 活卡(done 非 live)
+  local G="$REPO_DIR/team/bridge/cc/hooks/lib/oc-gate.py" def bc
+  rm -f "$HOME"/.oc-gate-*.json
+  ( cd /tmp && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?
+  rm -f "$HOME"/.oc-gate-*.json
+  ( cd /tmp && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?
+  rm -f "$FIX" "$HOME"/.oc-gate-*.json
+  { [ "$def" = 1 ] && [ "$bc" = 0 ]; } \
+    && case_pass "0 活卡:默认静默(exit1)/ 广播激活(exit0)= 日常非卡也提醒" \
+    || case_fail "gate 判别错:default=$def(应1) broadcast=$bc(应0)"
+}
+
+CASE LN03 learn auto "搬运:promote-learned 把候选区 skill 搬进资源中心 + 删候选副本"
+tc_LN03() {
+  local T; T="$(mktemp -d)"; local HH="$T/hh" TD="$T/team"
+  mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/skills"
+  printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/resources.yaml"
+  printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/roster.yaml"
+  local out; out="$(python3 "$REPO_DIR/team/learn/promote-learned.py" --role dev --skill cand-x \
+      --hermes-home "$HH" --team-dir "$TD" 2>&1)"
+  local ok=0
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/skills/cand-x.md" ] \
+     && grep -q "^- name: cand-x" "$TD/resources.yaml" \
+     && grep -q "from: candidate" "$TD/skills/cand-x.md" \
+     && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ]; then ok=1; fi
+  rm -rf "$T"
+  [ "$ok" = 1 ] && case_pass "搬运:候选→资源中心(from:candidate)+ 候选副本已删" \
+    || case_fail "搬运异常:$(printf '%s' "$out" | tail -c 140)"
+}
+
+CASE LN04 learn auto "通用性:codex adapter 把 Line A(/learn)+ Line B(回流提醒)投进 AGENTS.md"
+tc_LN04() {
+  local H; H="$(mktemp -d)"
+  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/bridge/codex/apply.sh" >/dev/null 2>&1 || true
+  local ok=0 had=no
+  [ -f "$H/AGENTS.md" ] && had=yes
+  if [ -f "$H/AGENTS.md" ] && grep -q "/learn" "$H/AGENTS.md" \
+     && grep -q "team/bridge/commands/learn.md" "$H/AGENTS.md" \
+     && grep -q "learn_deposit" "$H/AGENTS.md"; then ok=1; fi
+  rm -rf "$H"
+  [ "$ok" = 1 ] \
+    && case_pass "codex AGENTS.md 带 /learn(读 spec 照做)+ Line B 回流(learn_deposit)= 两条线都通 codex" \
+    || case_fail "codex 投影缺 /learn 或回流(AGENTS.md=$had)= 平台通用性漂移"
+}
+
+CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"
+tc_LN05() {
+  local U="$REPO_DIR/team/bridge/oc-init.sh" S="$REPO_DIR/team/bridge/cc/oc-init.sh" ok=1
+  bash -n "$U" 2>/dev/null || ok=0                                  # 统一入口语法
+  bash -n "$S" 2>/dev/null || ok=0                                  # cc shim 语法
+  grep -q "command -v claude" "$U" && grep -q "command -v codex" "$U" || ok=0   # 检测 cc+codex
+  grep -q 'project.sh "$p" --apply' "$U" || ok=0                    # 逐平台 apply
+  grep -q "OC_INIT_PLATFORMS=cc" "$S" && grep -q "oc-init.sh" "$S" || ok=0      # cc 旧入口委托(锁 cc)
+  [ "$ok" = 1 ] \
+    && case_pass "统一 oc-init 检测 cc+codex 逐个 apply;cc 旧入口委托(锁 cc)= 一键多平台" \
+    || case_fail "oc-init 多平台入口结构不符"
+}
+
+CASE LN06 learn auto "一键:同机有 codex 时 adapter 自动注册 brain-mcp 进 config.toml(无 codex→skip)"
+tc_LN06() {
+  command -v codex >/dev/null 2>&1 || { case_skip "本机无 codex CLI,跳过自动注册测"; return; }
+  local H; H="$(mktemp -d)"   # CODEX_HOME 隔离 → 不碰真 ~/.codex
+  OC_TS_IP=100.80.85.62 CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" \
+    bash "$REPO_DIR/team/bridge/codex/apply.sh" >/dev/null 2>&1 || true
+  local ok=0
+  grep -q "mcp_servers.brain-mcp" "$H/config.toml" 2>/dev/null \
+    && grep -q "100.80.85.62" "$H/config.toml" 2>/dev/null && ok=1
+  rm -rf "$H"
+  [ "$ok" = 1 ] && case_pass "同机 codex:自动注册 brain-mcp 进 CODEX_HOME/config.toml(无需人敲)" \
+    || case_fail "自动注册未写进 config.toml"
+}

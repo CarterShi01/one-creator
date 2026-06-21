@@ -54,12 +54,12 @@ hooks:
     desc: "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)"
 
   - name: reflux-deposit         # → ~/.claude/hooks/oc-reflux-deposit.sh
-    intent: periodic-nudge       # #7:会话中周期自动触发回流判断(默认 20min/次,不打断)
+    intent: periodic-nudge       # 自动学习(Line B):会话中每 ~20min 提醒一次,不打断
     file: reflux-deposit.sh
     scope: global
-    gate: oc-board-live
+    gate: oc-project             # 任何 OC 项目里就提醒(不只领卡时);非 OC 目录静默
     enabled: true
-    desc: "#7 学习回流自动触发+判断把关:周期注入一次『有值得回流的就 learn_deposit』(判断只上浮高价值,ADR 0021)"
+    desc: "自动学习(Line B):任何 OC 项目的会话里,每 ~20min 提醒一句『刚才有值得记的就 learn_deposit 一句话』。攒进每周 Hermes 提炼(放角色 profile 当候选)。判断只上浮会改变未来做法的;无则免。"
 
   - name: board-feedback         # → ~/.claude/hooks/oc-board-feedback.sh
     intent: periodic-nudge       # 把看板增量顺手注入当前会话
