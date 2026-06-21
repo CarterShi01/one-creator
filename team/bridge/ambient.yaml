@@ -69,6 +69,14 @@ hooks:
     enabled: true
     desc: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
 
+  - name: gate-discipline        # → ~/.claude/hooks/oc-gate-discipline.sh
+    intent: session-start
+    file: gate-discipline.sh
+    scope: global
+    gate: oc-project             # 任何 OC 项目就注入(本地+看板两模式都覆盖);非 OC 静默
+    enabled: true
+    desc: "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用"
+
   - name: squad-restore          # → ~/.claude/hooks/oc-squad-restore.sh
     intent: session-start
     file: squad-restore.sh

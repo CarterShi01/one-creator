@@ -65,12 +65,27 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - **验**:[x] frontmatter 可解析;[x] apply 物化 work.md(含 plan)/team.md(含 enable);[x] 全 brain-mcp selftest 回归绿(squad11/project27/projects/projector30/team24/persona12);[x] 无 `/team equip|cto` 残留。
 - **🔲 部署后端到端**(P4):`/work plan` 单卡+完整、`/team enable`+本地委派、JIT spawn —— 需真 brain-mcp。
 
-## P4 — 安全提全局 + 切默认 disabled + 端到端收口
-- [ ] **7 硬门提全局**:写进 driver SOUL / 手 CLAUDE.md(本地 + 看板两模式都覆盖);确认 /work 跑卡仍标硬门。
-- [ ] **切默认 disabled**:P1-P3 验稳后,apply.sh 默认从 all-enabled → 全 disabled(squad 驱动);首跑提示"用 /team enable 组队"。
-- [ ] **文档 reconcile**:command-surface.md / per-project-home.md / commands/README.md 补"已实现"现状 + file:line + `last_reconciled`;本执行计划勾完。
-- [ ] **端到端测试矩阵**(下表)全过。
-- **风险**:切默认 disabled 是行为变更的最后一步,放最后且可秒回退(改默认值)。
+## P4 — 安全提全局 + 部署 + 端到端 ✅ 完成 2026-06-22(默认仍 all,切 disabled 见下)
+- [x] **7 硬门提全局**:新 hook `gate-discipline.sh`(intent session-start,gate oc-project=任何 OC 项目)注入 7 硬门 standing,**本地委派 + /work 跑卡两模式都覆盖**;+ ambient 注册。/work 跑卡仍标硬门(work.md step3)。
+- [x] **部署**:brain-mcp 两实例重启(加载 squad_api;预检容器内 import OK);apply.sh 部署真 `~/.claude`(库19/可见21、hooks+lib+命令、dev.md 纯 spec、brain-mcp 注册)。
+- [x] **修真 bug**:`team_tools.project_roster` 全局判据 漏 `*`(roster v2 缺省 project:"*")→ team_surface(<proj>) 返回空、/work plan 路由面空。修为"空或 *=全局";+ selftest_team 回归门(26/26)。
+- [x] **端到端(活脑 :8932)**:见下矩阵 —— squad set/get/disable + configured · production squad-sync sync/enable/disable→活脑→物化 · team_surface 24 角色含 cto · 两阶段 scope · worker :8930 恰好 9 意图(ADR 0011 失明)· gate/squad-restore hook 触发。
+- [ ] **切默认 disabled**(唯一遗留,**故意延后**):`OC_SQUAD_DEFAULT` 默认仍 `all`(=旧行为零回归)。切 `squad`(默认 disabled、squad 驱动)需多 session 真 CC 委派验证后再翻,可秒回退(改默认值)。当前 all 模式下 squad/enable/disable/JIT 全可用,只是 apply 仍铺满可见位。
+
+## 端到端测试矩阵(已验)
+| # | 场景 | 结果 |
+|---|---|---|
+| 部署 | 两 brain 实例重启 + apply 真 ~/.claude | ✅ up;库19;hooks/命令/纯spec 都对 |
+| squad wire | squad_set/get/disable(:8932)+ configured | ✅ 往返正确 |
+| squad-sync | production sync/enable/disable → 活脑 → 物化 | ✅ enable[dev,qa]→物化2;disable→1;sync 按脑物化 |
+| 降级 | 脑不可达 → 缓存物化 + 不删用户 agent | ✅ selftest 7/7 |
+| 路由契约 | team_surface(one-creator) 24 角色含 cto;scope 收窄 | ✅ 24;leadership 子树 3 |
+| ADR 0011 | worker :8930 工具数 | ✅ 恰好 9,无 squad |
+| 硬门 | gate-discipline hook 注入 7 硬门 | ✅ 合法 JSON |
+| 迁移安全 | squad-restore 未配置=no-op,不剪 all-enabled | ✅ 21→21 |
+| selftest | team26/squad11/projector30/project27/persona12/squad-sync7 | ✅ 全绿 |
+
+> 待真 CC 多 session 验(非脚本可达):`/work plan` 实际拆卡落板、本地 `/team enable`+对话委派、session 重启 squad 自动恢复(SessionStart hook 在真 CC 启动时机)。机制已全绿,差真人跑一轮。
 
 ## 端到端测试矩阵(P4 验收)
 | # | 场景 | 期望 |

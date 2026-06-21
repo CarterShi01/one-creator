@@ -82,16 +82,17 @@ def roster_role_names():
 
 
 def project_roster(slug=None):
-    """项目作用域 roster(#8,ADR 0024 项目级 profile 机制):**全局角色(无 `project:` 标签)+ 属于本项目
+    """项目作用域 roster(#8,ADR 0024 项目级 profile 机制):**全局角色(`project` 为空或 `*`)+ 属于本项目
     (`project == slug`)的角色**。slug=None → 全集(无项目上下文时退回全部,不漏)。
-    供 `routing_surface`(#3)给 `/team` **只暴露本项目的角色**(省 token + 路由更准,且与 Hermes 在该项目
-    workspace 只看得到本项目 installed profiles **同源**)。"""
+    供 `routing_surface`(#3)给 `/team` / `/work plan` **只暴露本项目的角色**(省 token + 路由更准,且与
+    Hermes 在该项目 workspace 只看得到本项目 installed profiles **同源**)。
+    注:roster v2 缺省 `project: "*"`(roster.yaml defaults)= 全局,故"*"也算全局(早期只判空 → 误剪掉全部全局角色)。"""
     roles = _load_roster()
     if not slug:
         return roles
     return [r for r in roles
-            if not (r.get("project") or "").strip()           # 全局/共享角色
-            or (r.get("project") or "").strip() == slug]       # 本项目专属角色
+            if (r.get("project") or "*").strip() in ("", "*")  # 全局/共享角色(缺省 "*")
+            or (r.get("project") or "").strip() == slug]        # 本项目专属角色
 
 
 def scoped_roster(slug=None, scope=None):
