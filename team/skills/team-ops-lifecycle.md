@@ -81,5 +81,16 @@ python3 brain-mcp/selftest_projector.py          # 投影/项目级 scoping 回�
 - **下线 = disable 或 删**(二选一,as-code):软 disable = roster 改 `tier: optional`(不默认装)/ 解 binding;硬删 = 删 roster 条目(+`roles/<role>.md`)或 resources.yaml 资源条目 → `install-team` 自动 prune 出运行时。
 - **生态 glue(ecosystem-glue-plan ⑨)**:`python3 team/team-ops/checkup.py --no-run --usage` —— 直接对 kanban board 聚合(GROUP BY assignee)出**真实派工量 + 0 派工角色(动态下线候选)**,补静态"孤儿"缺的运行维度。零新依赖(读 board)。**不引入 Langfuse/AgentOps**(那是 LLM-trace 粒度,非 STEWARDSHIP 的 role/card 粒度)。
 
+## 10. Promote 候选 skill(机器自学 → 资源中心)
+学习回流(`docs/design/learning-lines.md`)里,每周 Hermes 从各角色上报里自学出 **候选 skill**(蹲在 `profiles/<role>/skills/`,webui Team 体检面有红点列着,带全文/来源/近似提示)。创始人看顺眼某条 → 让你把它 **promote 进资源中心**(候选→declared,人工门)。做法:
+```
+# 把某角色的候选 skill 搬进 team/skills/ + resources.yaml(带 scope 绑定 labels)
+python3 team/learn/promote-learned.py --role <role> --skill <name> --division <div> [--hand '*'] [--project <slug>]
+# 成功后:git diff 留痕 + commit;再 install-team 把它分发到相关角色 profile
+bash team/scripts/install-team.sh
+```
+- **scope = 给谁用**:`--division` 决定哪个职能组拿到(创始人在 webui 表单填好后会把这些 label 一并给你)。默认 hand/project = `*`(所有)。
+- promote 后候选副本自动删、候选台账减一(webui 红点同步)。**先看 `--dry-run` 计划,再真跑**;改了 resources.yaml = 改真相源,commit + install 是 HITL,做完汇报。
+
 ## 收尾
 每完成一次,给创始人:**做了什么 + diff/影响 + 验证结果 + 下一步建议**。大动作(install/push)永远等创始人 YES。
