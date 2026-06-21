@@ -25,7 +25,7 @@ last_reconciled: "2026-06-21"
 - **蒸馏骑官方 skill-creator**(Anthropic / OpenAI Codex 都有原生的,`anthropics-skills` marketplace 已挂)+
   两家趋同的最佳实践(description=触发器写主动点 · 只补 agent 不知道的 · 祈使句+讲why 不堆 MUST · 渐进披露 ·
   name 小写连字符)——这套焊进 learn.md 的 prompt,**OC 不自维护蒸馏逻辑**(glue-only,价值全在 prompt)。
-- 落盘:`team/scripts/learn-skill.py`(写 `team/skills/<name>.md` + `resources.yaml` 一条绑定)。
+- 落盘:`team/learn/learn-skill.py`(写 `team/skills/<name>.md` + `resources.yaml` 一条绑定)。
 - 人就是质量门:**没等你确认,绝不写真相源。**
 
 ### Line B — hook 提醒 + 一句上报(自动,跑着看)
@@ -34,13 +34,13 @@ last_reconciled: "2026-06-21"
 
 - 提醒:`team/bridge/cc/hooks/reflux-deposit.sh`(闸 = 任何 OC 项目都提醒,不只领卡;非 OC 目录静默)。
 - 上报:`learn_deposit`(领卡时也顺带挂在 `work_signal` 上)→ 项目记忆 + 每周队列。
-- 提炼:`team/scripts/oc-reflux-reflect.py`(每周 `hermes chat` 把队列炼成候选 skill)。
+- 提炼:`team/learn/oc-reflux-reflect.py`(每周 `hermes chat` 把队列炼成候选 skill)。
 
 ## 搬运(候选 → 资源中心,人工门)
 
 候选区某条你看好了,搬进资源中心:
 ```
-python3 team/scripts/promote-learned.py --role dev --skill <name>
+python3 team/learn/promote-learned.py --role dev --skill <name>
 ```
 它复用 `learn-skill.py` 写进资源中心、删掉候选副本。搬进去后跟 Line A 的 skill 一样被 install-team 发下去。
 (给你点头用的前端 = 等 team webui 优化完再做;现在 CLI / 飞书回一句话即可。)
@@ -64,8 +64,8 @@ python3 team/scripts/promote-learned.py --role dev --skill <name>
 | 件 | 文件 |
 |---|---|
 | Line A 命令 | `team/bridge/commands/learn.md` |
-| 写资源中心(共用) | `team/scripts/learn-skill.py` |
+| 写资源中心(共用) | `team/learn/learn-skill.py` |
 | Line B 提醒(闸) | `team/bridge/cc/hooks/reflux-deposit.sh` + `hooks/lib/oc-gate.py` |
 | Line B 上报 | `brain-mcp/learn_api.py`(`learn_deposit`)· `brain-mcp/reflux.py` |
-| Line B 每周炼 | `team/scripts/oc-reflux-reflect.py` |
-| 搬运 | `team/scripts/promote-learned.py` |
+| Line B 每周炼 | `team/learn/oc-reflux-reflect.py` |
+| 搬运 | `team/learn/promote-learned.py` |
