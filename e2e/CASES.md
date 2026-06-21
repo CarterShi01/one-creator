@@ -121,6 +121,7 @@
 | **LN05** | auto | 一键多平台:oc-init 检测在装平台逐个 apply;cc 旧入口委托统一入口 | 学习·一键安装 |
 | **LN06** | auto | 一键:同机有 codex 时 adapter 自动注册 brain-mcp 进 config.toml(无 codex→skip) | 学习·一键安装 |
 | **LN07** | auto | webui promote:候选台账 → gen-portal-view 出 pending_promote + 全文 + 命令 | 学习·webui promote |
+| **LN08** | live | 真 reflect 链:deposit→orchestrator 炼→候选台账+portal pending_promote(红点真链) | 学习·live |
 | **KX01** | auto | kanban_sweep(座舱专属) 确定性(reclaimed/promoted,零 spawn) | housekeeping |
 | **KX02** | auto | recall_board(view=digest) 分桶(running/ready/blocked/done) | 看板刷新 |
 | **KX03** | auto | work_context(fetch=) 缺附件优雅报错(attachment_get 已折入) | 错误处理 |

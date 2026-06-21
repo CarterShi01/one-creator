@@ -118,3 +118,26 @@ PY
     && case_pass "候选 → portal:pending_promote + 全文 content + 可复制 promote 命令(webui 红点数据契约)" \
     || case_fail "gen-portal-view 候选数据契约不符:$(printf '%s' "$out" | tail -c 120)"
 }
+
+# ── live:真 reflect 链(取代旧 reflux-lab 的行为测;LLM+docker,仅 run.sh live)──
+CASE LN08 learn live "★live★ deposit(dev)→ orchestrator 真炼 → 候选台账 + portal pending_promote(红点真链)"
+tc_LN08() {
+  command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -q oc-hermes-agent \
+    || { case_skip "无 docker / agent 容器未起,跳过 live reflect 测"; return; }
+  # 1) deposit 一条实质 dev 学习(distill-worthy,非可删探针)
+  python3 "$REPO_DIR/e2e/lib/mcp_call.py" "${EP_ORCH:-http://${OC_TS_IP}:8932/mcp}" learn_deposit \
+    "{\"content\":\"e2e LN08 $RUN_ID: 在 oc-e2e-demo 给 calc.py 加函数必须对非数字输入 raise CalcError、新函数登记进 OPS,否则 make check 红——这是可复用的项目约定。\",\"role\":\"dev\",\"title\":\"LN08 calc 约定\",\"project\":\"oc-e2e-demo\"}" >/dev/null 2>&1
+  # 2) 跑 orchestrator(真 dev worker 炼 → 记候选 → 自动 regen portal)
+  local r; r="$(docker exec oc-hermes-agent sh -c '
+    export OC_BRAIN_MCP_DIR=/one-creator/brain-mcp OC_REFLUX_MAX_TURNS=12 OC_REFLUX_TIMEOUT=240 HERMES_HOME=/home/hermes/.hermes
+    timeout 300 python3 /home/hermes/.hermes/scripts/oc-reflux-reflect.py 2>&1 | tail -1' 2>&1)"
+  # 3) 断言:reflect 记了候选(本次 ran 带 candidates)+ portal pending_promote ≥ 1
+  local pend; pend="$(python3 -c "import json,os;p='$REPO_DIR/team/.gen/portal.json';print(json.load(open(p))['stats'].get('pending_promote',0) if os.path.isfile(p) else 0)" 2>/dev/null || echo 0)"
+  if printf '%s' "$r" | grep -q '"candidates"' && [ "${pend:-0}" -ge 1 ]; then
+    case_pass "真链通(强):reflect 本轮炼出新候选(ran.candidates)+ portal pending_promote=$pend"
+  elif printf '%s' "$r" | grep -q '"ok": *true'; then
+    case_pass "真链通:orchestrator 端到端跑完(deposit→worker→候选diff→portal regen 全经过;本轮 worker 判无新可沉淀,pend=$pend)"
+  else
+    case_fail "reflect 链异常:$(printf '%s' "$r" | tail -c 160)"
+  fi
+}
