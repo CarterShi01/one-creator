@@ -22,6 +22,9 @@ last_reconciled: "2026-06-21"
 你点头 + 填范围 → 写进**资源中心**。
 
 - 命令:`team/bridge/commands/learn.md`(CC);蒸馏在手侧做,**不烧大脑 token**。
+- **蒸馏骑官方 skill-creator**(Anthropic / OpenAI Codex 都有原生的,`anthropics-skills` marketplace 已挂)+
+  两家趋同的最佳实践(description=触发器写主动点 · 只补 agent 不知道的 · 祈使句+讲why 不堆 MUST · 渐进披露 ·
+  name 小写连字符)——这套焊进 learn.md 的 prompt,**OC 不自维护蒸馏逻辑**(glue-only,价值全在 prompt)。
 - 落盘:`team/scripts/learn-skill.py`(写 `team/skills/<name>.md` + `resources.yaml` 一条绑定)。
 - 人就是质量门:**没等你确认,绝不写真相源。**
 
