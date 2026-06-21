@@ -588,7 +588,7 @@ resources:
   does: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep。
   invoke: tool
   transport: cli
-  endpoint: team/scripts/oc-discover.sh
+  endpoint: team/team-ops/oc-discover.sh
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
@@ -599,7 +599,7 @@ resources:
   does: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
   invoke: tool
   transport: cli
-  endpoint: team/scripts/oss-health.sh
+  endpoint: team/team-ops/oss-health.sh
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④
@@ -610,7 +610,7 @@ resources:
   does: 第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。
   invoke: tool
   transport: cli
-  endpoint: team/scripts/vet.sh
+  endpoint: team/team-ops/vet.sh
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥

@@ -34,7 +34,7 @@ last_reconciled: "2026-06-21"
 
 ### ③ 搜外部 — 官方 MCP Registry API
 - 真相源:`https://registry.modelcontextprotocol.io/v0.1/servers?search=<kw>&limit=50`(MIT,免 auth,实测可直 fetch)。
-- glue:`team/scripts/oc-discover.sh <mode> <kw>`,**四类资源**(已登记 resources.yaml `cli`,agent-ops terminal 直跑,**全 live 实测通过**):
+- glue:`team/team-ops/oc-discover.sh <mode> <kw>`,**四类资源**(已登记 resources.yaml `cli`,agent-ops terminal 直跑,**全 live 实测通过**):
   - `mcp` → 官方 MCP Registry `…/v0.1/servers?search=`(响应 `.servers[].server.{name,description,repository.url}`)
   - `plugin` → `raw …/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json` + ccpi `marketplace.extended.json`(带 `verification.score`)
   - `profile` → `raw …/VoltAgent/awesome-claude-code-subagents/main/README.md`(name+desc+路径,grep)
@@ -43,7 +43,7 @@ last_reconciled: "2026-06-21"
 
 ### ④ 评估 — deps.dev API
 - `https://api.deps.dev/v3/projects/<整体 percent-encode 的 github.com/owner/repo>` → **license + starsCount + forksCount + openIssuesCount + description**(免 key,**实测 2026-06**)。⚠️ 该端点**无 scorecard 字段**(调研时误以为有,已修正)。
-- glue:`team/scripts/oss-health.sh <owner/repo>` → 标准化 JSON 信号;已登记 `resources.yaml` `cli`。**实测通过**(semgrep/semgrep → LGPL-2.1 / 15.5k★)。
+- glue:`team/team-ops/oss-health.sh <owner/repo>` → 标准化 JSON 信号;已登记 `resources.yaml` `cli`。**实测通过**(semgrep/semgrep → LGPL-2.1 / 15.5k★)。
 - 兜底:要 OpenSSF 安全分 → Scorecard CLI(`ghcr.io/ossf/scorecard`,需 GITHUB_AUTH_TOKEN);license 存疑 → ScanCode。
 - AI-agent/skill 质量评分器:生态暂无成熟件 → 继续人肉 + 用上面评底层 repo。
 

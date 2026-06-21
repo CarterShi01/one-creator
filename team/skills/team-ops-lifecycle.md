@@ -33,14 +33,14 @@ metadata:
 
 ## 3. 搜外部(内部没有才搜)
 - 会话内原生:`/skills search <kw>`(Hermes 技能枢)、`/skills browse`(官方 hub)。
-- **生态 glue(ecosystem-glue-plan ③;四类资源,全 curl 免 key 实测可用)**:`bash team/scripts/oc-discover.sh <mode> <kw>`,mode ∈ `mcp`(官方 MCP Registry)· `plugin`(官方 plugin marketplace + ccpi,带 verification.score)· `profile`(VoltAgent subagent 库索引=现成 agent 定义)· `skill`(awesome-list 粗筛)。发现≠安装,命中→走 vet→进真相源(mcp/plugin→resources.yaml;profile→roster role + roles/<role>.md;skill→取或自写)。
+- **生态 glue(ecosystem-glue-plan ③;四类资源,全 curl 免 key 实测可用)**:`bash team/team-ops/oc-discover.sh <mode> <kw>`,mode ∈ `mcp`(官方 MCP Registry)· `plugin`(官方 plugin marketplace + ccpi,带 verification.score)· `profile`(VoltAgent subagent 库索引=现成 agent 定义)· `skill`(awesome-list 粗筛)。发现≠安装,命中→走 vet→进真相源(mcp/plugin→resources.yaml;profile→roster role + roles/<role>.md;skill→取或自写)。
 - 现成花名册/库(已调研,见 `docs/team-references.md`):agency-agents(商业角色)· wshobson(工程)· VoltAgent(subagents)· anthropics/skills(skill 范例)· obra/superpowers(方法论)。
 > **L2 vs L1**:别人的 *agent/subagent* → 你的一个 **角色**(roster role);别人的 *skill/MCP/plugin* → 你的 **L1 装备**(registry)。
 > skip:find-skills(CC 插件,agent-ops hand:none 用不了);PulseMCP(B2B key)。
 
 ## 4. 评估:复用业界 vs 自写
 判据:**契合度**(描述对不对位、是不是真解决)· **成熟/维护**(stars/最近提交)· **license**(MIT/Apache 可抄;无 license 只当范式别 drop-in)· **可移植**(SKILL.md / AgentCard 标准 = 易接;锁某框架 = 慎)· **座位约束**(skill 要能装在目标角色的 `hand` 那张椅子上)。
-- **生态 glue(ecosystem-glue-plan ④;实测可用)**:`bash team/scripts/oss-health.sh <owner/repo>` → 客观信号 `{license, stars, forks, open_issues, desc}`(打 deps.dev 免 key);喂"复用 vs 自写"决策门。**OpenSSF Scorecard 安全分 deps.dev 此端点不给** → 需要时跑 Scorecard CLI 兜底(`ghcr.io/ossf/scorecard`,需 PAT);license 存疑 → ScanCode。
+- **生态 glue(ecosystem-glue-plan ④;实测可用)**:`bash team/team-ops/oss-health.sh <owner/repo>` → 客观信号 `{license, stars, forks, open_issues, desc}`(打 deps.dev 免 key);喂"复用 vs 自写"决策门。**OpenSSF Scorecard 安全分 deps.dev 此端点不给** → 需要时跑 Scorecard CLI 兜底(`ghcr.io/ossf/scorecard`,需 PAT);license 存疑 → ScanCode。
 - 能抄且干净 → **复用**(下一站取来改)。
 - 没有 / 都不对位 / 很薄 → **自写**(SKILL.md 或 roles/<role>.md)。
 
@@ -52,7 +52,7 @@ metadata:
 
 ## 6. vet(第三方才需要)
 读 SKILL.md/源 像攻击者:有没有 `curl|sh`、读凭证、网络外发、改权限的 hook?权限是否最小?**临时跑一次**验证行为(dry-run 或临时目录),再决定入库。
-- **生态 glue(ecosystem-glue-plan ⑥)**:`bash team/scripts/vet.sh <已下载目录> [--kind skill|mcp]` —— 链式跑 **skill-scanner / mcp-scanner**(cisco-ai-defense,Apache-2.0,AI 能力专扫:注入/凭证/外发,YARA 免 key)+ **gitleaks**(secret)+ **semgrep**(附带代码 SAST)。有 findings→非零退出=HITL 门。扫描器**装本身=deploy HITL**(未装时 vet.sh 给安装提示并跳过)。注:无 findings ≠ 绝对安全。
+- **生态 glue(ecosystem-glue-plan ⑥)**:`bash team/team-ops/vet.sh <已下载目录> [--kind skill|mcp]` —— 链式跑 **skill-scanner / mcp-scanner**(cisco-ai-defense,Apache-2.0,AI 能力专扫:注入/凭证/外发,YARA 免 key)+ **gitleaks**(secret)+ **semgrep**(附带代码 SAST)。有 findings→非零退出=HITL 门。扫描器**装本身=deploy HITL**(未装时 vet.sh 给安装提示并跳过)。注:无 findings ≠ 绝对安全。
 
 ## 7. 安装 / 部署(HITL:先方案后执行)
 ```bash
