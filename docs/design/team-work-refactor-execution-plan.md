@@ -57,20 +57,13 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - **风险**:已隔离 HOME 验,未碰真 `~/.claude`;默认 all-enabled 保零回归。
 - **🔲 待部署**:同 P1,brain-mcp force-recreate + 真客户端验 squad_get/set。
 
-## P3 — 命令面(work.md 加 plan / team.md 删 C 加 enable)
+## P3 — 命令面(work.md 加 plan / team.md 删 C 加 enable)✅ 代码完成 2026-06-22(待部署验)
 **目标**:拆卡迁 /work;/team 收为队伍 + enable/disable。
-- [ ] **work.md**(`team/bridge/commands/work.md`):加 `/work plan`:
-  - 软分派(一句话→单卡 park;目标→完整拆解:进任意 kanban-orchestrator 角色 + 两阶段路由 + 递归);
-  - 硬落卡(点头才 `team_commit`);头部带"先问要不要上板"边界纪律;cockpit-only 说明;
-  - 跑卡:**JIT-enable assignee**(库→可见位)+ **spawn 时注入 card 收窄壳**(本卡 scope/不碰 board/suggest-not-create)。
-- [ ] **team.md**(`team/bridge/commands/team.md`):
-  - 删 §C 编排段、删 "/track 并入" 说明、删 equip 旧动词;
-  - 加 `/team enable|disable <资源>`(接 brain-mcp squad_set + 本地物化原语);
-  - `/team <问题>` consult 吸收"该开什么"推荐(`equip.py` 降为后端引擎);
-  - **修文档漂移**:team_surface 已不返回 native `kanban_decompose` system_prompt(ADR 0033)→ 路由 = 描述本身。
-- [ ] apply.sh 命令物化:确认 work.md/team.md 按 surfaces 投;退役命令 prune 名单更新(track 早已在)。
-- **验**:① `/work plan "修登录"`→单卡草案→点头落;`/work plan "重构支付"`→多卡带依赖草案;② `/work` 领卡 JIT-enable assignee 能 spawn;③ `/team enable dev qa` 后本地直接对话能委派;④ `/team <问题>` 给推荐。
-- **风险**:命令 spec 改动靠 LLM 遵循;端到端要真跑(隔离 HOME + 真 brain-mcp)。
+- [x] **work.md** 三态:A 领卡执行(step2 加 **JIT-enable assignee** + **spawn 注入 card 收窄壳**)· B `/work plan`(软分派单卡park/完整拆解 + 多编排器 + 两阶段 + 递归 + 硬落卡 + 边界纪律 + cockpit-only)· `/work <卡号>`。
+- [x] **team.md** 重写:删 §C 拆卡/`/track`并入/equip 旧动词;A 看团队 · B `<问题>`只读咨询(吸收"该开什么"推荐,equip.py 后端) · **C `/team enable|disable`**(按 kind 路由:profile→squad-sync、skill/mcp→squad_set+projector) · D discuss;**修 team_surface drift**(路由=描述本身,ADR 0033)。
+- [x] 残留命令引用全清:equip 两 hook + ambient + brain.md 的 `/team equip`→`/team enable`、`/team cto 拆卡`→`/work plan`。
+- **验**:[x] frontmatter 可解析;[x] apply 物化 work.md(含 plan)/team.md(含 enable);[x] 全 brain-mcp selftest 回归绿(squad11/project27/projects/projector30/team24/persona12);[x] 无 `/team equip|cto` 残留。
+- **🔲 部署后端到端**(P4):`/work plan` 单卡+完整、`/team enable`+本地委派、JIT spawn —— 需真 brain-mcp。
 
 ## P4 — 安全提全局 + 切默认 disabled + 端到端收口
 - [ ] **7 硬门提全局**:写进 driver SOUL / 手 CLAUDE.md(本地 + 看板两模式都覆盖);确认 /work 跑卡仍标硬门。

@@ -90,7 +90,7 @@ hooks:
     scope: global
     gate: oc-board-live
     enabled: true
-    desc: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐→/team equip 装,别硬撑/别铺平"
+    desc: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐→/team enable 开,别硬撑/别铺平"
 
   # equip-gap(pre-tool 缺口检测)= 范式预留:真"想用某能力却没装"的检测需更深集成,暂用 init/suggest 自评代替。
   - name: equip-gap

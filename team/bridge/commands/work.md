@@ -1,37 +1,53 @@
 ---
-description: "拉我被派的卡(bridge 已代持)→ 起收窄 subagent 执行 → work_signal 回看板(OC work-mode)"
-argument-hint: "[n] [project]"   # n=本批最多几张(默认3);project=覆盖(默认按 cwd 自动)
-surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes 执行=dispatcher 自动派 worker,原生,见 README)
+description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
+argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+surfaces: [cc]   # per-hand 物化;不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段=座舱面(team_commit cockpit-only)。
 ---
 
-# /work — 一键领卡并执行(OC 工作模式)
+# /work — OC 工作模式(看板 / 卡)
 
-你现在是 OC 的执行 driver(交互式 ②)。按下面做,**全程不开 headless、不直接写 board 结构**。
-⚠️ `run_id` / `work_signal` / `board` 这些是机制细节,**你内部处理掉,别要用户管、别打印给用户**——用户只敲了 `/work`。
+`/work` 管【看板上的卡】(队伍的事归 `/team`)。三态,按 `$ARGUMENTS` 分派:
+- **`/work`**(无参 / `[n] [project]`)→ 领下一张派给我的 ready 卡执行(A)
+- **`/work plan [<orchestrator>] <目标>`** → 拆卡落板(B,座舱面)
+- **`/work <卡号>`** → 干指定的某张卡(= A 但只那张)
 
-1. **拿我的活**:调 `mcp__brain-mcp__work_next(project=$2)`(没传 $2 就不带,按 cwd 自动)。
-   它列出**已被 bridge 代持、正等人干**的卡,每张带 `id` / `title` / `run_id`。取前 **$1**(没传则 3)张。
-   - 空 → 一句"现在没有等我的卡",结束。
-   > (这些卡状态是 running、被 bridge 占着,所以**不在** ready 队列里——这就是为什么用 `work_next` 而不是 `recall_board`。)
+> ⚠️ `run_id` / `work_signal` / `board` / squad 这些是机制细节,**你内部处理掉,别要用户管、别打印**。
 
-2. **逐卡按角色起 subagent(最多 3 张并行)**:对每张卡
-   - `work_context(id)` 取完整上下文(body + 父卡 handoff summary;要某附件内容传 `fetch=<filename>`);
-   - 读它的 `assignee` 角色,**spawn 对应的 `@<assignee>` subagent**(它的 tools/skills/mcp 已按该角色
-     `owns` 最小授权,ADR 0012/0013)去做**这一张卡**,把卡的 title/body/父卡结果作为它的任务上下文;
-   - 多张独立卡 → 在一条消息里并行起多个 subagent(≤3)。
+## A. `/work` — 领卡执行(交互式 ②;全程不开 headless、不直接写 board 结构)
 
-3. **撞 7 硬门 → 停,交回创始人**:7 硬门写在你的 SOUL(profile)。⚠️ 你的 permission 是**全放宽(bypass)
-   —— 没有任何自动拦截兜底,全靠你自觉**:碰到 push/merge 主干 / 删数据 / 花钱 / 对外发送 / 改凭证 /
-   上线部署,**绝不执行**;改调 `work_signal(task_id=id, run_id=<那张卡的>, sig="blocked", reason=…)`,
-   在 chat 里告诉我等我 YES。**永不自动执行硬门动作。**
+1. **拿我的活**:调 `mcp__brain-mcp__work_next(project=$2)`(没传就按 cwd 自动)。列出**已被 bridge 代持、正等人干**的卡(各带 `id`/`title`/`run_id`/`assignee`)。取前 **$1**(默认 3)张。空 → 一句"现在没有等我的卡",结束。
+   > (这些卡是 running、被 bridge 占着,不在 ready 队列,所以用 `work_next` 而非 `recall_board`。)
 
-4. **回写(经 bridge,不直接改卡)**:每张卡 subagent 完成后,调
-   `work_signal(task_id=id, run_id=<work_next 给的那个>, sig="done", result="<一句话结果>")`
-   (失败 `sig="failed", reason=…`)。bridge 下一拍读到 signal 就**由它原生 complete/block**(run-id 守卫,
-   ADR 0008/0010)。**run_id 必须用 work_next 给本卡的那个**;若 work_next 是带 project 调的,
-   work_signal 也带同一个 `project`(或 `board`),免得落错板。**手不直接 complete / 不写 board 结构**(complete/block 是座舱原语,手只 work_signal)。
+2. **逐卡按角色起 subagent(≤3 并行)**:对每张卡
+   - `work_context(id)` 取完整上下文(body + 父卡 handoff summary;附件传 `fetch=<filename>`);
+   - **JIT-enable assignee**:`python3 ~/.claude/hooks/lib/squad-sync.py jit <assignee>`(把这张卡的角色从本地库点亮到可见位——squad 默认 disabled 时也能 spawn;纯本地、不写 squad flag);
+   - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
+     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡**;只在本卡 scope 内行动」。
+     (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)
 
-5. **收尾**:汇总"X 张完成 / Y 张撞门待你 YES / Z 张失败",一句话报给我。
+3. **撞 7 硬门 → 停**:7 硬门是手的全局规则(你的 SOUL / CLAUDE.md)。permission 全放宽=全靠自觉:push/merge 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 民族语言法务 · 上线部署 → **绝不执行**,改 `work_signal(task_id=id, run_id=…, sig="blocked", reason=…)`,chat 告诉我等 YES。
 
-> 规则:你只 **领卡 + 起 subagent 执行 + work_signal 自陈**;**编排/路由/建卡归 Hermes**(ADR 0009)。
+4. **回写(经 bridge)**:每卡完成 → `work_signal(task_id=id, run_id=<work_next 给的>, sig="done", result="<一句话>")`(失败 `sig="failed"`)。bridge 下一拍原生 complete/block(run-id 守卫)。run_id 必须用本卡的;带 project 调过就同带。**手不直接 complete / 不写 board**。
+
+5. **收尾**:汇总"X 完成 / Y 撞门待 YES / Z 失败",一句话报我。
+
+> `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号) → JIT-enable → spawn → work_signal)。
 > 跨界发现用 `work_report kind='discovery'`,不自己建卡。
+
+## B. `/work plan [<orchestrator>] <目标>` — 拆卡落板(座舱面)
+
+把目标拆成看板卡(源头②:借 CC 的 Opus 拆、大脑当单写者)。**只 founder 座舱(:8932)可调**;打工手跑会得到干净"不在本面"(team_commit 是 cockpit-only)。
+
+⚠️ **先问:这要不要上板?**(card-sources §0 边界纪律)——单人·当场·一气呵成的活 → **别上板,直接做最丝滑**;只有**跨边界**才值得付协调成本:① 跨时间(留着改天/换会话)② 跨手(派 Codex/远程/partner)③ 跨视野(要人看见/协作)。默认本地干活无命令(`/team enable` 组好队直接聊)。
+
+**软分派(选模式 = 你读这句话的颗粒度)**:
+- **一句话 / 明显单件** → **单卡 park**:直接草拟**一张**卡(= 旧 `/track`),跳过下面的编排器/两阶段机器。
+- **较大目标** → **完整拆解**:走下面流程。
+
+**完整拆解流程**:
+1. **加载路由契约(一次,整段复用)**:`mcp__brain-mcp__team_surface(project=<当前项目>)` —— 拿**本项目 roster(角色名+描述)**。路由面 = **角色描述本身**(ADR 0033;不再返回原生 decompose 私有 prompt)。
+2. **选编排器(多编排器,非 cto 专属)**:能拆卡 = 持 `kanban-orchestrator` 能力的角色(cto 是默认/通用那个,领域编排器可在各自域拆)。`[<orchestrator>]` 显式点名则用它,否则按目标域路由到合适的编排器。
+   - **大团队两阶段路由(奔 100+)**:先按 division 判归哪个部门 → `team_surface(project=…, scope="division ~ <部门>")` 在部门子树(~7 角色)里拆,把 1-of-100 降成 1-of-12 + 1-of-7。
+3. **拆解草案 → 讲给我 → 改**:进 `@<orchestrator>` 视角,把目标拆成 subtasks(每个 title/body/assignee/depends_on),**摊给我看**;我给意见(换角色/合并/拆分/删某块),同一段对话里改(我的意见全在)。
+4. **我显式点头才落卡(硬门)**:`mcp__brain-mcp__team_commit(subtasks=[…], goal=…)`(大脑单写者,ADR 0009;assignee 自动校验/改写到真 profile)。**绝不因为带了参数就自动落**——软分派只决定草案,真写等我 YES。落完报我:哪几张卡(id)+ 哪个板。
+5. 之后走 dispatcher → bridge → `/work` 执行。可再 `/work plan <子orchestrator> <子目标>` 递归往下,子树落同板(深度无限 = 看板 orchestrator 链)。
