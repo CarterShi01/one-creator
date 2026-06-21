@@ -1,0 +1,53 @@
+# learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/learning-lines.md:
+#   Line A(/learn 写资源中心)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
+# 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
+
+CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/skills/<name>.md + resources.yaml 绑定)"
+tc_LN01() {
+  local T; T="$(mktemp -d)"; mkdir -p "$T/skills"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/resources.yaml"
+  printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
+  local out; out="$(python3 "$REPO_DIR/team/scripts/learn-skill.py" --name ln01-skill \
+      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
+  local ok=0
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/skills/ln01-skill.md" ] \
+     && grep -q "name: ln01-skill" "$T/skills/ln01-skill.md" \
+     && grep -q "from: session" "$T/skills/ln01-skill.md" \
+     && grep -q "^- name: ln01-skill" "$T/resources.yaml"; then ok=1; fi
+  rm -rf "$T"
+  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/skills/<name>.md + resources.yaml 绑定 + from:session" \
+    || case_fail "Line A 写盘异常:$(printf '%s' "$out" | tail -c 140)"
+}
+
+CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"
+tc_LN02() {
+  local FIX; FIX="$(mktemp)"; echo '{"cards":[{"status":"done"}]}' > "$FIX"   # 0 活卡(done 非 live)
+  local G="$REPO_DIR/team/bridge/cc/hooks/lib/oc-gate.py" def bc
+  rm -f "$HOME"/.oc-gate-*.json
+  ( cd /tmp && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?
+  rm -f "$HOME"/.oc-gate-*.json
+  ( cd /tmp && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?
+  rm -f "$FIX" "$HOME"/.oc-gate-*.json
+  { [ "$def" = 1 ] && [ "$bc" = 0 ]; } \
+    && case_pass "0 活卡:默认静默(exit1)/ 广播激活(exit0)= 日常非卡也提醒" \
+    || case_fail "gate 判别错:default=$def(应1) broadcast=$bc(应0)"
+}
+
+CASE LN03 learn auto "搬运:promote-learned 把候选区 skill 搬进资源中心 + 删候选副本"
+tc_LN03() {
+  local T; T="$(mktemp -d)"; local HH="$T/hh" TD="$T/team"
+  mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/skills"
+  printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/resources.yaml"
+  printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/roster.yaml"
+  local out; out="$(python3 "$REPO_DIR/team/scripts/promote-learned.py" --role dev --skill cand-x \
+      --hermes-home "$HH" --team-dir "$TD" 2>&1)"
+  local ok=0
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/skills/cand-x.md" ] \
+     && grep -q "^- name: cand-x" "$TD/resources.yaml" \
+     && grep -q "from: candidate" "$TD/skills/cand-x.md" \
+     && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ]; then ok=1; fi
+  rm -rf "$T"
+  [ "$ok" = 1 ] && case_pass "搬运:候选→资源中心(from:candidate)+ 候选副本已删" \
+    || case_fail "搬运异常:$(printf '%s' "$out" | tail -c 140)"
+}

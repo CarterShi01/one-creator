@@ -114,6 +114,9 @@
 | **NB02** | auto | recall_notebook(path) 读到内容(参数契约) | 笔记读取 |
 | **RF01** | auto | learn_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
 | **RF02** | auto | reflux v2:reflux_replay 工具已删(不再绕 :8642)| off-track 修复回归门 |
+| **LN01** | auto | Line A:learn-skill 写资源中心(team/skills + resources.yaml 绑定) | 学习·人工策展 |
+| **LN02** | auto | Line B:oc-gate 广播模式(任何 OC 项目即提醒,日常非卡也上报) | 学习·自动 |
+| **LN03** | auto | 搬运:promote-learned 候选区→资源中心 + 删候选副本 | 学习·搬运 |
 | **KX01** | auto | kanban_sweep(座舱专属) 确定性(reclaimed/promoted,零 spawn) | housekeeping |
 | **KX02** | auto | recall_board(view=digest) 分桶(running/ready/blocked/done) | 看板刷新 |
 | **KX03** | auto | work_context(fetch=) 缺附件优雅报错(attachment_get 已折入) | 错误处理 |
