@@ -37,6 +37,15 @@ def _role_division(role):
     return "engineering"
 
 
+def _resolve_home(arg):
+    """找到真正有 profiles/ 的 hermes-home(主树=REPO/hermes-home;容器=/home/hermes/.hermes)。
+    让 agent-ops / 创始人在任何机器跑都不用纠结路径。"""
+    for h in (arg, os.environ.get("HERMES_HOME"), os.path.expanduser("~/.hermes"), "/home/hermes/.hermes"):
+        if h and os.path.isdir(os.path.join(h, "profiles")):
+            return h
+    return arg
+
+
 def _find_candidate(home, role, skill):
     """在 profiles/<role>/skills 下找名为 <skill> 的目录(含 SKILL.md)。返回 SKILL.md 路径或 None。"""
     base = os.path.join(home, "profiles", role, "skills")
@@ -58,6 +67,7 @@ def main(argv):
     ap.add_argument("--hermes-home", default=os.environ.get("HERMES_HOME", os.path.join(REPO, "hermes-home")))
     ap.add_argument("--team-dir", default=os.path.join(REPO, "team"))
     a = ap.parse_args(argv)
+    a.hermes_home = _resolve_home(a.hermes_home)
 
     src = _find_candidate(a.hermes_home, a.role, a.skill)
     if not src:
