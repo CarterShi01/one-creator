@@ -23,7 +23,7 @@ last_reconciled: "2026-06-21"
 | ① 澄清需求 | — | 无工具(纯对话) | — | — |
 | ② 搜内部 | 向量库/embedding | **skip(过度工程)** | — | 改为"LLM 读全表选"(28 角色/60 资源,整表塞进一次 Opus 调用比 RAG 更准、零依赖) |
 | ③ 搜外部 | **官方 MCP Registry REST API** | **adopt** | S | resources.yaml `cli`(curl+jq);ccpi/Glama=maybe;find-skills=skip(hand:none) |
-| ④ 评估 复用vs自写 | **deps.dev API**(Google OSS Insights) | **adopt** | S | resources.yaml `cli`(curl,免 key,一次拿 Scorecard+license+stars);OpenSSF Scorecard CLI=兜底;ScanCode=license 复核 |
+| ④ 评估 复用vs自写 | **deps.dev API**(Google OSS Insights) | **adopt** | S | resources.yaml `cli`(curl 免 key,拿 license+stars/forks/issues;**scorecard 需 CLI 兜底**);OpenSSF Scorecard CLI=安全分兜底;ScanCode=license 复核 |
 | ⑤ 写/取 → as-code | **Anthropic skill-creator** | **adopt** | S | 装进 agent-ops `skills/`(产 SKILL.md);CC `/agents`=手侧 subagent;obra/superpowers `writing-skills`=方法论模板;`roles/<role>.md`(L2/SOUL)生态无对应物→维持自有模板 |
 | ⑥ vet(第三方安全) | **Cisco skill-scanner + mcp-scanner** | **adopt** | S | resources.yaml `cli`(Apache-2.0,本地 YARA 模式免 key);+ gitleaks(secret,MIT);semgrep(已注册)留代码层 |
 | ⑦ 装/部署 | ruler(现有) | **维持** | — | 不替换;rulesync 仅作"触发线"(见下) |
@@ -34,14 +34,17 @@ last_reconciled: "2026-06-21"
 
 ### ③ 搜外部 — 官方 MCP Registry API
 - 真相源:`https://registry.modelcontextprotocol.io/v0.1/servers?search=<kw>&limit=50`(MIT,免 auth,实测可直 fetch)。
-- glue:`team/scripts/oc-discover.sh <kw>` —— curl + jq 投影出 `{name,description,repo,packages}`;注册成 `resources.yaml` 的 `cli`。agent-ops terminal 直跑。
-- skill/plugin 层:维持原生 `/skills search` + curl awesome-list raw 索引(VoltAgent/awesome-agent-skills、travisvn/awesome-claude-skills)。
-- skip:find-skills(6★ 且 CC 插件,hand:none 不可用);PulseMCP(B2B key)。
+- glue:`team/scripts/oc-discover.sh <mode> <kw>`,**四类资源**(已登记 resources.yaml `cli`,agent-ops terminal 直跑,**全 live 实测通过**):
+  - `mcp` → 官方 MCP Registry `…/v0.1/servers?search=`(响应 `.servers[].server.{name,description,repository.url}`)
+  - `plugin` → `raw …/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json` + ccpi `marketplace.extended.json`(带 `verification.score`)
+  - `profile` → `raw …/VoltAgent/awesome-claude-code-subagents/main/README.md`(name+desc+路径,grep)
+  - `skill` → `raw …/travisvn/awesome-claude-skills/main/README.md`(粗筛)+ 原生 `/skills search`
+- skip:find-skills(6★ 且 CC 插件,hand:none 不可用);PulseMCP(B2B key);目录站 SPA(无可 curl 索引)。
 
 ### ④ 评估 — deps.dev API
-- `https://api.deps.dev/v3/projects/github.com/{owner}/{repo}` → Scorecard 总分 + 各 check + license + stars/forks(免 key)。
-- glue:`team/scripts/oss-health.sh <owner/repo>` → 标准化 JSON 信号;注册 `resources.yaml` `cli`。
-- 兜底:deps.dev 无该 repo 或要最新全 24 项 → OpenSSF Scorecard CLI(`ghcr.io/ossf/scorecard`,需 GITHUB_AUTH_TOKEN);license 存疑 → ScanCode。
+- `https://api.deps.dev/v3/projects/<整体 percent-encode 的 github.com/owner/repo>` → **license + starsCount + forksCount + openIssuesCount + description**(免 key,**实测 2026-06**)。⚠️ 该端点**无 scorecard 字段**(调研时误以为有,已修正)。
+- glue:`team/scripts/oss-health.sh <owner/repo>` → 标准化 JSON 信号;已登记 `resources.yaml` `cli`。**实测通过**(semgrep/semgrep → LGPL-2.1 / 15.5k★)。
+- 兜底:要 OpenSSF 安全分 → Scorecard CLI(`ghcr.io/ossf/scorecard`,需 GITHUB_AUTH_TOKEN);license 存疑 → ScanCode。
 - AI-agent/skill 质量评分器:生态暂无成熟件 → 继续人肉 + 用上面评底层 repo。
 
 ### ⑤ 写/取 — skill-creator(+ superpowers 方法论)
@@ -66,7 +69,8 @@ last_reconciled: "2026-06-21"
 
 ### ⑨ 维护 — board SQL 聚合(零新依赖)
 - 关键发现:STEWARDSHIP 要的"角色被派多少/成功率"**已全在 board SQLite**:`tasks.assignee` + `task_runs.outcome`(completed/crashed/timed_out/gave_up)+ `created_at`。
-- glue:`checkup.py --usage` → GROUP BY assignee 出派工数/成功率/最近 N 天 0 派工(=动态下线候选);与现有静态信号(描述薄/混淆对)合并成 STEWARDSHIP 报告。读路径走 `hermes_native.kb()`(ADR 0033 唯一 import 站)。
+- glue:`checkup.py --usage` → GROUP BY assignee 出派工数/最近 0 派工(=动态下线候选);与现有静态信号(描述薄/混淆对)合并成 STEWARDSHIP 报告。读路径复用 brain-mcp `kanban_tools`(known_boards/list_cards,内部走 `hermes_native.kb()`,ADR 0033)。
+- **下线语义(founder 定:disable 或 删)**:无独立 `disabled` 字段,用现成机制 —— 软 disable=roster `tier: optional` / 解 binding(+webui 面板 `skills.disabled`);硬删=删 roster/resources 条目 → `git diff` 留痕 → `install-team` 自动 prune 出运行时。
 - skip:Langfuse/AgentOps/Phoenix/Helicone —— 都是 **LLM-trace 粒度**,与 STEWARDSHIP 的 **role/card 粒度**对不上;引入=多套服务+许可/收购风险,违 glue-only。Langfuse 记 backlog(仅当未来要 LLM 级可观测=另一个问题)。
 
 ### ⑦ 装/部署 — 维持 ruler,设触发线
@@ -84,7 +88,7 @@ last_reconciled: "2026-06-21"
 每阶段过 `validate_roster` + `check_doc_drift` + 相关 selftest;CLI 真实联网/安装验证留 deploy-time(沙箱 egress 受限,见 [[remote-hand-windows-vps-building]] 类网络纪律)。
 
 ## 风险 / 边界
-- **沙箱测不了真联网**:curl 类(MCP registry/deps.dev)glue 在本环境只能语法+逻辑验,真值验证在 deploy。
+- **联网 glue 已 live 实测**(2026-06,本环境 egress 通):oc-discover 四模式 + oss-health 真返结果(并据此修了 MCP `.server` 层级 + deps.dev 编码/字段两个 bug)。`--usage`(读 board)仍需 deploy 环境(无 vendor)。
 - **第三方 CLI 安装 = HITL**:skill-scanner/gitleaks/skill-creator 等装进运行时由创始人拍板;glue 只负责"装了就调、没装就提示"。
 - **计量红线**:skill-creator eval 的 executor 必须走计量通道,严禁订阅 OAuth shim([[oauth-haiku-shim-caused-account-ban]])。
 - **promptfoo 被 OpenAI 收购(2026-03)**:留意开源治理走向;当前 MIT 可用。

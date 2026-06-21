@@ -81,7 +81,7 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| agent-ops | core | hitl-assistant | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | team-ops-lifecycle | file, hermes-cli, terminal | — |  |
+| agent-ops | core | hitl-assistant | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | skill-creator, team-ops-lifecycle | file, hermes-cli, terminal | — |  |
 | oc-revolution | core | hitl-assistant | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision | code_execution, file, hermes-cli, web | — |  |
 
 ## knowledge

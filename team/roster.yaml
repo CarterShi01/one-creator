@@ -310,6 +310,10 @@ roles:
       - { toolset: terminal }
       - { toolset: file }
       - { skill: team-ops-lifecycle }
+      - { skill: skill-creator }  # ⑤写/取(官方 SKILL.md 脚手架,marketplace=anthropics-skills)
+      # 注:team-ops 生态 glue 的 cli(oc-discover/oss-health/vet/skill-scanner/mcp-scanner/gitleaks/promptfoo)
+      #     已登记进 resources.yaml(真相源,checkup 治理 + 可发现),但 cli=shared-state binary 不 per-role bind
+      #     (同 gh,roster_v2:219);agent-ops 经 terminal toolset 按 team-ops-lifecycle skill 调用它们。
 
   # ── 项目级 profile(project ≠ '*' → 只对该项目部署/可见)──
   - name: ruthless-vc

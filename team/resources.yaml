@@ -579,3 +579,90 @@ resources:
     hand: '*'
     project: '*'
   does: 联网检索工具集
+# ── team-ops 生态 glue(ecosystem-glue-plan;agent-ops 用,bind 在 roster)──
+# OC 自有 wrapper(team/scripts/,随 repo,无需安装)+ 外部工具(deploy 时 HITL 安装)。
+# 全部进真相源 = checkup.resource_health 治理 + 可发现 + install/projector 可感知。
+- name: oc-discover
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep。
+  invoke: tool
+  transport: cli
+  endpoint: team/scripts/oc-discover.sh
+  identity: none
+  targets: [brain]
+  note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
+  category: discovery
+- name: oss-health
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
+  invoke: tool
+  transport: cli
+  endpoint: team/scripts/oss-health.sh
+  identity: none
+  targets: [brain]
+  note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④
+  category: evaluation
+- name: vet
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: 第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。
+  invoke: tool
+  transport: cli
+  endpoint: team/scripts/vet.sh
+  identity: none
+  targets: [brain]
+  note: OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥
+  category: security
+- name: skill-scanner
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。
+  invoke: tool
+  transport: cli
+  endpoint: skill-scanner
+  identity: none
+  targets: [brain]
+  note: 'deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner'
+  category: security
+- name: mcp-scanner
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。
+  invoke: tool
+  transport: cli
+  endpoint: mcp-scanner
+  identity: none
+  targets: [brain]
+  note: 'deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner'
+  category: security
+- name: gitleaks
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: secret 扫描(MIT,离线):第三方源里硬编码凭证。
+  invoke: tool
+  transport: cli
+  endpoint: gitleaks
+  identity: none
+  targets: [brain]
+  note: 'deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks'
+  category: security
+- name: promptfoo
+  kind: cli
+  labels: { hand: '*', project: '*', division: meta }
+  does: skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。
+  invoke: tool
+  transport: cli
+  endpoint: promptfoo
+  identity: none
+  targets: [brain]
+  note: 'deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧'
+  category: evaluation
+- name: skill-creator
+  kind: skill
+  labels: { hand: '*', project: '*', division: meta }
+  does: 写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。agent-ops 写/取站用。
+  url: https://github.com/anthropics/skills/tree/main/skills/skill-creator
+  license: Apache-2.0
+  marketplace: anthropics-skills

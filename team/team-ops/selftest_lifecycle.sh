@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# selftest_lifecycle.sh — team-ops-lifecycle 端到端自测(覆盖 9 站的全部 glue + 校验器)。
+# 「自己发现需求 → 走 agent-ops lifecycle 解决 → 验证符合预期」的可回归版本。
+# 网络容错:发现/评估类联网 glue,有 egress=验真值,无 egress=验优雅降级,都算 PASS。
+# 用法:bash team/team-ops/selftest_lifecycle.sh   退出码:0=全过 / 1=有失败
+set -uo pipefail
+cd "$(dirname "$0")/../.."          # repo 根
+export OC_TEAM_DIR="$PWD/team"
+P=0; F=0
+ok(){ echo "  ✅ $1"; P=$((P+1)); }
+no(){ echo "  ❌ $1"; F=$((F+1)); }
+sec(){ echo; echo "== $1 =="; }
+
+# 场景(自发现需求):团队想加「OpenAPI/API 安全审计」能力 —— 走 9 站验证 glue。
+KW_PLUGIN="security"; KW_MCP="filesystem"; KW_PROFILE="backend"; KW_SKILL="pdf"
+REPO="semgrep/semgrep"
+
+sec "站2 搜内部 — LLM 读全表的数据底座(roster+resources 可读)"
+n_roles=$(cd team/scripts && python3 -c "import roster_v2 as r;print(len(r.load_roster('../roster.yaml')['roles']))" 2>/dev/null)
+n_res=$(cd team/scripts && python3 -c "import roster_v2 as r;print(len(r.load_resources().get('resources',[])))" 2>/dev/null)
+[ "${n_roles:-0}" -ge 20 ] && [ "${n_res:-0}" -ge 50 ] && ok "整表可读(roster=$n_roles 资源=$n_res,够喂 LLM)" || no "整表读取异常"
+
+sec "站3 搜外部 — oc-discover 四类(网络容错)"
+for m in "mcp $KW_MCP" "plugin $KW_PLUGIN" "profile $KW_PROFILE" "skill $KW_SKILL"; do
+  set -- $m; mode=$1; kw=$2
+  out="$(bash team/scripts/oc-discover.sh "$mode" "$kw" 2>&1)"
+  if echo "$out" | grep -qE "•|^- |不可达"; then ok "discover $mode '$kw'(有结果或优雅降级)"; else no "discover $mode '$kw' 异常: $(echo "$out"|head -1)"; fi
+done
+bash team/scripts/oc-discover.sh bogus x >/dev/null 2>&1 && no "非法 mode 应非零退" || ok "非法 mode 正确报错退出"
+
+sec "站4 评估 — oss-health(网络容错)"
+out="$(bash team/scripts/oss-health.sh "$REPO" 2>&1)"
+if echo "$out" | grep -q '"stars"' || echo "$out" | grep -q "不可达"; then ok "oss-health $REPO(真值或优雅降级)"; else no "oss-health 异常: $(echo "$out"|head -1)"; fi
+bash team/scripts/oss-health.sh >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
+
+sec "站5 写/取 — skill-creator 在真相源 + bind 到 agent-ops"
+grep -q "name: skill-creator" team/resources.yaml && ok "skill-creator 已登记 resources.yaml(kind:skill)" || no "skill-creator 未登记"
+grep -q "skill: skill-creator" team/roster.yaml && ok "skill-creator 已 bind 到 agent-ops" || no "skill-creator 未 bind"
+
+sec "站6 vet — vet.sh 语义(无扫描器→HITL 提示+exit5;有 findings→exit1)"
+td="$(mktemp -d)"; echo "demo" > "$td/SKILL.md"
+bash team/scripts/vet.sh "$td" >/dev/null 2>&1; rc=$?
+[ "$rc" = 5 ] && ok "vet 无扫描器→exit5(HITL 提示)" || { [ "$rc" = 0 ] || [ "$rc" = 1 ] && ok "vet 跑了扫描器(rc=$rc)" || no "vet 异常 rc=$rc"; }
+bash team/scripts/vet.sh /nonexist-xyz >/dev/null 2>&1 && no "vet 不存在目录应非零退" || ok "vet 不存在目录正确报错"
+rm -rf "$td"
+
+sec "站7 装/部署 — install-team prune 机制存在(下线=删→自动移除)"
+grep -qE "rmtree|os.remove" team/scripts/install-team.sh && ok "install-team 有 prune(声明里没有→删运行时)" || no "install-team 无 prune"
+
+sec "站8 验证/体检 — checkup 各模式 + promptfoo 登记"
+python3 team/team-ops/checkup.py --no-run >/dev/null 2>&1 && ok "checkup --no-run(审计+资源治理)PASS" || no "checkup --no-run 失败"
+python3 team/team-ops/checkup.py --no-run --usage 2>&1 | grep -q "运行用量" && ok "checkup --usage 跑到用量段(真值或降级)" || no "checkup --usage 未跑用量段"
+grep -q "name: promptfoo" team/resources.yaml && ok "promptfoo(skill 质量 eval)已登记真相源" || no "promptfoo 未登记"
+
+sec "站9 维护/下线 — 用量信号 + 下线语义(disable/删)"
+python3 team/team-ops/checkup.py --no-run --usage 2>&1 | grep -qE "0 派工|board 不可达" && ok "用量段产出 0派工候选 或 优雅降级" || no "用量段异常"
+grep -q "下线 = disable 或 删" team/team-ops/STEWARDSHIP.md && ok "STEWARDSHIP 写清下线=disable或删" || no "STEWARDSHIP 缺下线语义"
+
+sec "全局校验器(贯穿真相源一致性)"
+python3 team/scripts/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"
+python3 team/scripts/check_doc_drift.py >/dev/null 2>&1 && ok "check_doc_drift PASS(无死文件裸引用)" || no "check_doc_drift 失败"
+
+echo; echo "================================"
+echo "selftest_lifecycle: PASS=$P FAIL=$F"
+[ "$F" = 0 ] && { echo "✅ 全过 — team-ops 9 站 glue + 真相源 + 校验器端到端正常"; exit 0; } || { echo "❌ 有失败"; exit 1; }

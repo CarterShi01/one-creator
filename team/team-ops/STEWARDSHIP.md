@@ -84,6 +84,10 @@ python3 team/team-ops/checkup.py --no-run --usage   # 加读 board:真实派工�
 **分配/调 scope**:改 roster `bindings:` 的 selector(project/label 维度;就近覆盖,越具体越胜);projector 按"活动 project"解析投影(ADR 0036)。
 **别铺平**:单 scope 暴露 tool 数有软上限(原 `capability-scope.flat_expose_max`,ADR 0034 迁到 `validate_roster.py` 按 role 算),超了 `checkup` 告警 → 收窄。
 
-**退/合**:`checkup` 报"孤儿 skill(没角色用、没 scope 声明)"(静态)+ `--usage` 报"0 派工角色"(动态)→ 两信号合看,确认是 equip-only / 新角色未启用 / 该退;重叠的合并定义。
+**退/合**:`checkup` 报"孤儿 skill(没角色用)"(静态)+ `--usage` 报"0 派工角色"(动态)→ 两信号合看,确认是 equip-only / 新角色未启用 / 该退;重叠的合并定义。
+**下线 = disable 或 删(as-code,二选一;无独立 `disabled` 字段,用现成机制)**:
+- **软 disable**:角色 → roster 里改 `tier: optional`(不再默认装,`--all` 才装);资源 → 解除其 binding(没角色用 = checkup 报孤儿,留着备用)。runtime 侧也可在 webui 面板 toggle(`skills.disabled`,install-team 不覆盖)。
+- **硬删**:删掉 roster 该角色条目(+ `roles/<role>.md`)或 resources.yaml 该资源条目 → `git diff` 即下线记录 → **`install-team` 自动 prune**(声明里没有的类目从运行时移除)。
+- 合并:把被合角色的 description/skill 并入留存角色,删掉前者,regen + `checkup --repeat` 确认混淆消失。
 
 **体检**:`python3 team/team-ops/checkup.py --no-run --usage`(零 LLM)= 角色审计 + **资源健康(孤儿/重复/膨胀)** + **运行用量(派工量/0 派工候选)**。

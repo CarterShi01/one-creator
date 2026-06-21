@@ -195,8 +195,9 @@ def main():
                 print(f"      {n:18} {c:4}  {bar}")
             zero = [n for n, c in ranked if c == 0]
             if zero:
-                print(f"  ◐ 最近 0 派工的角色(动态下线候选,结合静态'孤儿'判断):{zero}")
-                print(f"     → STEWARDSHIP「维护/下线」:确认是新角色未启用 还是 该退役/合并")
+                print(f"  ◐ 0 派工角色(动态下线候选,结合静态'孤儿'判断):{zero}")
+                print(f"     → STEWARDSHIP「下线=disable或删」:软 disable=roster 改 tier:optional / 解 binding;")
+                print(f"       硬删=删 roster 条目(+roles/<role>.md)→ git diff 留痕 → install-team 自动 prune")
             extra = [a for a in tot if a not in names and a != "(未指派)"]
             if extra:
                 print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")

@@ -1,48 +1,69 @@
 #!/usr/bin/env bash
 # oc-discover.sh — team-ops-lifecycle「搜外部」薄 glue(ADR 0025 · ecosystem-glue-plan ③)。
-# 在生态里发现 MCP server / skill,供 agent-ops(hand:none,容器内 terminal)调。
-# 零安装:纯 curl + jq 打官方/公开只读源。真相源见 docs/design/team-ops-ecosystem-glue-plan.md。
+# 在生态里发现 4 类资源,供 agent-ops(hand:none,容器内 terminal)调。
+# 零安装:纯 curl + jq/grep 打官方/公开只读源(raw.githubusercontent.com 免 auth、无限流)。
+# 真相源/选型见 docs/design/team-ops-ecosystem-glue-plan.md;本工具登记于 resources.yaml(kind:cli)。
 #
 # 用法:
-#   oc-discover.sh mcp   <关键词>     # 官方 MCP Registry 子串搜 server
-#   oc-discover.sh skill <关键词>     # awesome-list raw 索引里 grep skill(粗筛)
+#   oc-discover.sh mcp     <关键词>   # 官方 MCP Registry 子串搜 server
+#   oc-discover.sh plugin  <关键词>   # 官方 plugin marketplace + ccpi 索引
+#   oc-discover.sh profile <关键词>   # subagent 库(VoltAgent)索引 = 现成 agent 定义
+#   oc-discover.sh skill   <关键词>   # awesome-list raw 索引粗筛
 #
-# 注:发现≠安装。命中后:MCP→走 vet→注册进 resources.yaml;skill→/skills search 取或自写。
-set -euo pipefail
+# 发现≠安装:命中后 → 走 vet → 进真相源(mcp/plugin→resources.yaml;profile→roster role + roles/<role>.md;skill→/skills search 取或自写)。
+set -uo pipefail
 
 MODE="${1:-}"; KW="${2:-}"
 MCP_REGISTRY="${OC_MCP_REGISTRY:-https://registry.modelcontextprotocol.io}"
-# 可被 env 覆盖的 awesome-list raw 源(skill 粗筛;逗号分隔)
-SKILL_INDEXES="${OC_SKILL_INDEXES:-https://raw.githubusercontent.com/travisvn/awesome-claude-skills/main/README.md}"
+RAW="https://raw.githubusercontent.com"
+PLUGIN_INDEXES="${OC_PLUGIN_INDEXES:-$RAW/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json,$RAW/jeremylongshore/claude-code-plugins-plus-skills/main/.claude-plugin/marketplace.extended.json}"
+PROFILE_INDEX="${OC_PROFILE_INDEX:-$RAW/VoltAgent/awesome-claude-code-subagents/main/README.md}"
+SKILL_INDEXES="${OC_SKILL_INDEXES:-$RAW/travisvn/awesome-claude-skills/main/README.md}"
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "✗ 缺 $1(装它或换环境);本脚本零业务依赖,只需 curl+jq" >&2; exit 3; }; }
+need() { command -v "$1" >/dev/null 2>&1 || { echo "✗ 缺 $1(本脚本只需 curl+jq)" >&2; exit 3; }; }
+nokw() { [ -n "$KW" ] || { echo "用法: oc-discover.sh $MODE <关键词>" >&2; exit 2; }; }
+fetch() { curl -fsSL --max-time 20 "$1" 2>/dev/null; }
+egress() { echo "✗ $1 不可达(沙箱 egress 受限时正常;deploy 环境重试)。" >&2; }
 
 case "$MODE" in
   mcp)
-    [ -n "$KW" ] || { echo "用法: oc-discover.sh mcp <关键词>" >&2; exit 2; }
-    need curl; need jq
+    nokw; need curl; need jq
     url="$MCP_REGISTRY/v0.1/servers?search=$(jq -rn --arg s "$KW" '$s|@uri')&limit=50"
-    if ! out="$(curl -fsS --max-time 20 "$url" 2>/dev/null)"; then
-      echo "✗ MCP Registry 不可达($MCP_REGISTRY)。沙箱 egress 受限时正常;deploy 环境重试。" >&2; exit 4
-    fi
-    echo "$out" | jq -r '.servers[]? | "• \(.name)\n    \(.description // "")\n    repo: \(.repository.url // "?")"'
-    n="$(echo "$out" | jq '.servers | length')"
-    echo "—— 命中 ${n} 个 MCP server(发现≠安装:命中→vet→注册 resources.yaml)"
+    out="$(fetch "$url")" || { egress "MCP Registry"; exit 4; }
+    # 响应结构:.servers[].server.{name,description,repository.url}(实测 2026-06,带 .server 包一层)
+    echo "$out" | jq -r '.servers[]?.server | "• \(.name)\n    \(.description // "")\n    repo: \(.repository.url // "?")"'
+    echo "—— MCP server 命中 $(echo "$out" | jq '.servers|length')(发现≠安装:命中→vet→注册 resources.yaml kind:mcp)"
+    ;;
+  plugin)
+    nokw; need curl; need jq
+    IFS=',' read -ra SRCS <<< "$PLUGIN_INDEXES"; hit=0
+    for u in "${SRCS[@]}"; do
+      out="$(fetch "$u")" || continue; hit=1
+      echo "## 源: ${u##*/githubusercontent.com/}"
+      echo "$out" | jq -r --arg kw "$KW" '.plugins[]?
+        | select((.name+" "+(.description//"")+" "+((.keywords//.tags//[])|join(" ")))|ascii_downcase|contains($kw|ascii_downcase))
+        | "• \(.name)  [\(.category // "-")\(if .verification.score then "; score="+(.verification.score|tostring) else "" end)]\n    \(.description // "")\n    src: \(.homepage // (.source.url? // .source))"'
+    done
+    [ "$hit" = 1 ] || { egress "plugin marketplace"; exit 4; }
+    echo "—— plugin(发现≠安装:命中→vet→resources.yaml kind:plugin + 创始人 /plugin install)"
+    ;;
+  profile)
+    nokw; need curl
+    out="$(fetch "$PROFILE_INDEX")" || { egress "subagent 库"; exit 4; }
+    echo "$out" | grep -iE '^- \[\*\*.*\]\(.*\.md\)' | grep -i "$KW" | sed 's/^- /• /' | head -30
+    echo "—— profile/agent(发现≠安装:命中→curl 该 .md → 1:1 映射成 roster role + roles/<role>.md;路径拼 $PROFILE_INDEX 同级)"
     ;;
   skill)
-    [ -n "$KW" ] || { echo "用法: oc-discover.sh skill <关键词>" >&2; exit 2; }
-    need curl
-    IFS=',' read -ra SRCS <<< "$SKILL_INDEXES"
-    hit=0
+    nokw; need curl
+    IFS=',' read -ra SRCS <<< "$SKILL_INDEXES"; hit=0
     for u in "${SRCS[@]}"; do
-      if md="$(curl -fsS --max-time 20 "$u" 2>/dev/null)"; then
-        echo "## 源: $u"
-        echo "$md" | grep -iE "$KW" | grep -iE 'skill|http' | head -20 && hit=1 || true
-      fi
+      md="$(fetch "$u")" || continue; hit=1
+      echo "## 源: ${u##*/githubusercontent.com/}"
+      echo "$md" | grep -iE "$KW" | grep -iE 'skill|http' | head -20 || true
     done
-    [ "$hit" = 1 ] || echo "✗ awesome-list 不可达或无命中(沙箱 egress 受限时正常)。也可原生 /skills search。" >&2
-    echo "—— skill 粗筛(发现≠安装:命中→/skills search 取或自写 SKILL.md)"
+    [ "$hit" = 1 ] || { egress "awesome-list"; exit 4; }
+    echo "—— skill 粗筛(也可原生 /skills search;命中→取或自写 SKILL.md)"
     ;;
   *)
-    echo "用法: oc-discover.sh {mcp|skill} <关键词>" >&2; exit 2 ;;
+    echo "用法: oc-discover.sh {mcp|plugin|profile|skill} <关键词>" >&2; exit 2 ;;
 esac

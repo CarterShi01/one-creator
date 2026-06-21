@@ -15,16 +15,21 @@ REPO="${1:-}"
 command -v curl >/dev/null 2>&1 || { echo "✗ 缺 curl" >&2; exit 3; }
 command -v jq   >/dev/null 2>&1 || { echo "✗ 缺 jq" >&2; exit 3; }
 
-API="${OC_DEPSDEV_API:-https://api.deps.dev}/v3/projects/github.com/$(printf '%s' "$REPO" | jq -rR '@uri')"
+# deps.dev v3:project_key 是单个路径参数,整体("github.com/owner/repo")percent-encode 成一段(斜杠→%2F)
+PKEY="$(jq -rn --arg s "github.com/$REPO" '$s|@uri')"
+API="${OC_DEPSDEV_API:-https://api.deps.dev}/v3/projects/$PKEY"
 if ! out="$(curl -fsS --max-time 20 "$API" 2>/dev/null)"; then
   echo "✗ deps.dev 不可达或无该 repo($REPO)。沙箱 egress 受限时正常;deploy 重试或上 Scorecard CLI 兜底。" >&2
   exit 4
 fi
+# deps.dev project 端点(实测 2026-06)顶层有 license/starsCount/forksCount/openIssuesCount/description,
+# 但【无 scorecard 字段】→ OpenSSF 安全分需 Scorecard CLI 兜底(见 ecosystem-glue-plan ④)。
 echo "$out" | jq '{
   repo: "'"$REPO"'",
-  scorecard: (.scorecard.overallScore // null),
-  scorecard_checks: ([.scorecard.checks[]? | {(.name): .score}] | add),
-  license: (.licenses // null),
+  license: (.license // null),
   stars: (.starsCount // null),
-  forks: (.forksCount // null)
+  forks: (.forksCount // null),
+  open_issues: (.openIssuesCount // null),
+  desc: (.description // null),
+  scorecard: "n/a(deps.dev 此端点无;要 OpenSSF 分→跑 scorecard CLI)"
 }'

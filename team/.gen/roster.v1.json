@@ -613,6 +613,7 @@
       "model": "brain-model",
       "description": "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo",
       "skills": [
+        "skill-creator",
         "team-ops-lifecycle"
       ],
       "mcp": [],

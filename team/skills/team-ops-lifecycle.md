@@ -33,14 +33,14 @@ metadata:
 
 ## 3. 搜外部(内部没有才搜)
 - 会话内原生:`/skills search <kw>`(Hermes 技能枢)、`/skills browse`(官方 hub)。
-- **生态 glue(ecosystem-glue-plan ③)**:`bash team/scripts/oc-discover.sh mcp <kw>`(官方 MCP Registry API 子串搜 server,免 key)· `oc-discover.sh skill <kw>`(awesome-list raw 索引粗筛)。发现≠安装,命中→走 vet→注册。
+- **生态 glue(ecosystem-glue-plan ③;四类资源,全 curl 免 key 实测可用)**:`bash team/scripts/oc-discover.sh <mode> <kw>`,mode ∈ `mcp`(官方 MCP Registry)· `plugin`(官方 plugin marketplace + ccpi,带 verification.score)· `profile`(VoltAgent subagent 库索引=现成 agent 定义)· `skill`(awesome-list 粗筛)。发现≠安装,命中→走 vet→进真相源(mcp/plugin→resources.yaml;profile→roster role + roles/<role>.md;skill→取或自写)。
 - 现成花名册/库(已调研,见 `docs/team-references.md`):agency-agents(商业角色)· wshobson(工程)· VoltAgent(subagents)· anthropics/skills(skill 范例)· obra/superpowers(方法论)。
 > **L2 vs L1**:别人的 *agent/subagent* → 你的一个 **角色**(roster role);别人的 *skill/MCP/plugin* → 你的 **L1 装备**(registry)。
 > skip:find-skills(CC 插件,agent-ops hand:none 用不了);PulseMCP(B2B key)。
 
 ## 4. 评估:复用业界 vs 自写
 判据:**契合度**(描述对不对位、是不是真解决)· **成熟/维护**(stars/最近提交)· **license**(MIT/Apache 可抄;无 license 只当范式别 drop-in)· **可移植**(SKILL.md / AgentCard 标准 = 易接;锁某框架 = 慎)· **座位约束**(skill 要能装在目标角色的 `hand` 那张椅子上)。
-- **生态 glue(ecosystem-glue-plan ④)**:`bash team/scripts/oss-health.sh <owner/repo>` → 客观信号(OpenSSF Scorecard 分 + license + stars/forks,打 deps.dev 免 key);喂"复用 vs 自写"决策门。deps.dev 无该 repo/要最新全项 → OpenSSF Scorecard CLI 兜底;license 存疑 → ScanCode。
+- **生态 glue(ecosystem-glue-plan ④;实测可用)**:`bash team/scripts/oss-health.sh <owner/repo>` → 客观信号 `{license, stars, forks, open_issues, desc}`(打 deps.dev 免 key);喂"复用 vs 自写"决策门。**OpenSSF Scorecard 安全分 deps.dev 此端点不给** → 需要时跑 Scorecard CLI 兜底(`ghcr.io/ossf/scorecard`,需 PAT);license 存疑 → ScanCode。
 - 能抄且干净 → **复用**(下一站取来改)。
 - 没有 / 都不对位 / 很薄 → **自写**(SKILL.md 或 roles/<role>.md)。
 
@@ -77,7 +77,8 @@ python3 brain-mcp/selftest_projector.py          # 投影/项目级 scoping 回�
 - **①skill 质量(新线,与②路由正交;ecosystem-glue-plan ⑧)**:测"装上这 skill 是否真提升任务表现" —— **Anthropic skill-creator eval**(`evals/evals.json`,with-skill vs baseline 双 subagent 跑 pass_rate delta;executor 走计量通道严禁订阅 OAuth shim)+ **promptfoo**(MIT,judge 一行接本地 `http://localhost:8317/v1`,作细粒度断言/CI 回归门)。**别塞进 checkup**(checkup 管②路由),skill 质量是独立一条线。
 
 ## 9. 维护 / 合并 / 下线(STEWARDSHIP)
-照 `team/team-ops/STEWARDSHIP.md`:用量低/重叠/过时 → 合并或退役角色;能力漂移 → 重评。每次变更 `git diff` 留痕 + commit(HITL push)。
+照 `team/team-ops/STEWARDSHIP.md`:用量低/重叠/过时 → 合并或退役;能力漂移 → 重评。每次变更 `git diff` 留痕 + commit(HITL push)。
+- **下线 = disable 或 删**(二选一,as-code):软 disable = roster 改 `tier: optional`(不默认装)/ 解 binding;硬删 = 删 roster 条目(+`roles/<role>.md`)或 resources.yaml 资源条目 → `install-team` 自动 prune 出运行时。
 - **生态 glue(ecosystem-glue-plan ⑨)**:`python3 team/team-ops/checkup.py --no-run --usage` —— 直接对 kanban board 聚合(GROUP BY assignee)出**真实派工量 + 0 派工角色(动态下线候选)**,补静态"孤儿"缺的运行维度。零新依赖(读 board)。**不引入 Langfuse/AgentOps**(那是 LLM-trace 粒度,非 STEWARDSHIP 的 role/card 粒度)。
 
 ## 收尾
