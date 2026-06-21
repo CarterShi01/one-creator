@@ -10,8 +10,8 @@
 ## 心智模型:team/ = 蓝图,hermes-home = 实例(ADR 0014/0015)
 - **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins + `description`=路由面)。
 - **`roles/<role>.md` = 每个角色的身份(扁平一个 .md = SOUL/人格,唯一不可派生的 per-role 物)。**
-- **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 从 `roster + roles/*.md + skills/ + tools.yaml`
-  展开成 `.gen/profiles/<role>/`(SOUL+config.overrides+distribution),`install-team.sh` 再单向 git→机器。
+- **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 经 Manifest IR(`manifest.py`)从 `roster + roles/*.md + skills/ + resources.yaml`
+  展开成 `.gen/profiles/<role>/`(SOUL+config.overrides+distribution),`install-team.sh` 再单向 git→机器。(ADR 0036:编译器三段式 substrate→manifest→projector。)
 - **`hermes-home/profiles/<role>/` = 装出来的运行实例**(+ memories/sessions/creds/state,**永不被覆盖**)。
 - 改一个角色 = 改 `roles/<role>.md` 或 `roster.yaml` 一行 → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
 
@@ -27,10 +27,10 @@ team/
 ├── roles/                # 角色身份(每个 = 一个扁平 .md = SOUL/人格)→ 物化成原生 profile 的 SOUL.md
 │   ├── dev.md  cto.md …  #   23 个角色 + _HUMAN.md(真人角色声明,不建 agent)
 ├── skills/               # 〈原生〉自建 SKILL.md(writing-plans / write-adr-from-decision)→ profile skills/
-├── tools.yaml        # 〈原生〉MCP/CLI 工具端点注册表 → config.mcp_servers
+├── resources.yaml ★      # 〈ADR 0036〉统一资源注册表:skill/mcp/cli/plugin/toolset(带 labels)+ marketplaces
+│                         #   合并了旧 tools.yaml + capability-descriptions.yaml + bridge/plugins.yaml(三表合一)
 ├── bridge/               # ★〈OC〉external_bridge + 外部执行层(原生没有)
-│   ├── engines.yaml      #   执行器(CC/Codex)descriptor 注册表
-│   ├── plugins.yaml      #   CC 插件 bundle 来源(per-engine;roster 按 slug 引用)
+│   ├── engines.yaml      #   执行器(CC/Codex)descriptor 注册表 + projection(ruler|self 后端)
 │   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
 │   └── README.md         #   external_bridge = OC 唯一特殊 work
 ├── team-ops/             # ★〈OC〉团队健康闭环:借 harness 方法论管原生队(底座复用+薄操作面)
@@ -93,8 +93,8 @@ cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engi
 #      toolsets: [hermes-cli, terminal, file, code_execution]
 #      disabled_toolsets: [...]  # 可选:要关掉的 toolset
 #      skills:  [data-science]   # Hermes/marketplace 手艺(名字)
-#      mcp:     [playwright]     # 可选:MCP 工具(端点在 tools.yaml)
-#      plugins: [wshobson/data-engineering]   # CC 插件(来源在 bridge/plugins.yaml)
+#      mcp:     [playwright]     # 可选:MCP 工具(端点在 resources.yaml)
+#      plugins: [wshobson/data-engineering]   # CC 插件(marketplace 来源在 resources.yaml)
 #      description: "数据工程:数据管线/质量评估;【交付物】数据管线 / 质量评估;【不做】merge / 部署"
 #                                              # ★唯一路由面(原生 decompose 只读它);边界用 【交付物】/【不做】 写进文本
 #                                              #   (全原生:owns/does_not 已退役,非原生概念)
@@ -105,10 +105,10 @@ bash team/scripts/gen-team.sh        # → .gen/TEAM.md 出现新角色
 ```
 
 **就这些。** `config.overrides`/`distribution`/`skills/` 等 Hermes 分发样板**不用手写** —— `install-team.sh` 会先跑
-`gen-profiles.py` 从 roster + `roles/<role>.md` + skills/ + tools.yaml 生成到 `.gen/profiles/<role>/`。
+`gen-profiles.py`(经 `manifest.py` IR)从 roster + `roles/<role>.md` + skills/ + resources.yaml 生成到 `.gen/profiles/<role>/`。
 
-- **要新能力?** 才动各 registry:新 CC 插件 marketplace → `bridge/plugins.yaml` 加一行;新 MCP 端点 → `tools.yaml`;
-  自建 skill → `skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
+- **要新能力?** 才动**统一资源注册表** `resources.yaml`:新 CC 插件 marketplace、新 MCP 端点、新 plugin/skill 资源都加在这一处
+  (旧的 tools.yaml / capability-descriptions.yaml / bridge/plugins.yaml 已三表合一,ADR 0036);自建 skill 的 SKILL.md 仍放 `skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
 - **加中层/部门?** division 只是标签;**拆解集中在 cto 一个编排脑**,别指望中层角色当活的再拆 agent(见 `docs/research/learning-hermes-execution-model.md` 第十一节)。
 - **座位约束**:一个角色的全套 skill 要能装在它 `hand` 那张椅子上;装不下的手艺应分给坐别处的另一个角色(跨执行器 = 跨职业交接 = 卡依赖)。
 

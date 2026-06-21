@@ -54,7 +54,7 @@ team/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ roles/<r
    │ project.sh cc --apply   项目感知投影
    ▼ ~/.claude/agents/<role>.md(CC subagent;按活动项目 prune)  ← L2 在手
 ```
-skill/mcp/plugin 各有 registry(`skills/`·`tools.yaml`·`bridge/plugins.yaml`),roster 按 slug 分配(零重复)。
+skill/mcp/plugin/toolset 全在**统一资源注册表** `resources.yaml`(ADR 0036,带 labels;旧三表 tools.yaml/capability-descriptions.yaml/bridge/plugins.yaml 已合一),roster 按 slug 分配(零重复)。
 
 ## 两个维度看 team
 
@@ -66,8 +66,8 @@ team 有两张正交的图,**别混**:**维度一 = 代码怎么组织**(`team/`
 ```
 team/
 ├── roster.yaml ★              # 唯一真相源:角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/tier/division/project)
-├── capability-descriptions.yaml  # skill/plugin 描述源(equip.py 推荐时的候选注解)
-├── tools.yaml                 # 〈原生〉MCP/CLI 端点注册表 → config.mcp_servers
+├── resources.yaml ★          # 〈ADR 0036〉统一资源注册表:skill/mcp/cli/plugin/toolset(带 labels)+ marketplaces + 描述
+│                             #   合并旧 capability-descriptions.yaml + tools.yaml + bridge/plugins.yaml;equip/manifest/projector 都读它
 ├── roles/                     # ★每角色身份 = 一个扁平 .md = SOUL/人格(唯一不可派生物;+ _HUMAN.md)
 ├── skills/                    # 〈原生〉自建 SKILL.md(writing-plans / write-adr / team-ops-lifecycle / notebook-*)
 ├── bridge/                    # ★〈OC〉external_bridge + 外部执行层(原生没有)

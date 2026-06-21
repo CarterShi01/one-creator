@@ -1,5 +1,7 @@
 # 落地执行方案 — `team/bridge/` 平台投影子系统重构
 
+> **✅ 已落地并归档(2026-06-21,ADR 0036)。** 现状真相:统一投影器 `team/scripts/projector.py`(`project(manifest, engine)`,ruler 前置/self 兜底)+ Manifest IR `manifest.py` + 统一资源注册表 `resources.yaml`。本文下方旧引用(tools.yaml / capability_projector / bridge/plugins.yaml)是当时执行计划的语境,现状见 ADR 0036 与 [`design/platform-projection.md`](design/platform-projection.md) / [`design/team-meta-model.md`](design/team-meta-model.md) §8。原文保留作决策史。
+>
 > **执行计划(非设计现状)。** 让"加一路 L2 平台"成本最低、改动最简洁。
 > 设计依据 = [`design/platform-projection.md`](design/platform-projection.md)(机制·§4 三刀 + §4.5 N 平台)
 > + [`design/l2-platforms.md`](design/l2-platforms.md)(平台模型:两轴 profile×project · 内容 1.5 公民 · 自动化悬崖 · MCP 总闸)。

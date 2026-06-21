@@ -44,7 +44,7 @@ last_reconciled: "2026-06-19"
 | **L3 · 垂直工具(领域专业软件)** | 各领域专业能力,**以 MCP / A2A 暴露**(无协议时靠四层万能手够到) | 专业、即插即用 | 各领域厂商 | **借而不造**(glue-only),挂在 profile 上当装备 |
 
 **调用拓扑:**
-- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(`bridge/plugins.yaml` 引 wshobson / superpowers / official …)。
+- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(统一资源注册表 `team/resources.yaml` 引 wshobson / superpowers / official …,ADR 0036)。
 - **自动化:L1 → L3 直连** —— 无人值守流程里大脑跳过 L2、直接调 MCP/A2A 工具。
 - **每层各有 HITL 操作界面**做调试与控制:L1 = webui/notebook;L2 = CC/Codex 各自 TUI/IDE(+ Happy 手机);L3 = 各工具自带面板 + 桥的可视化。
 

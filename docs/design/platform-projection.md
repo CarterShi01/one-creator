@@ -30,8 +30,8 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
 |---|---|---|---|
 | **brain-mcp 意图工具(L2 核心)** | MCP server + **env-persona**,与客户端无关 | ✅✅ **0 文件** | `persona.py` 按 `OC_MCP_PERSONA`;Codex=MCP 客户端直连 :8930/:8932 |
 | **引擎注册** | 声明式 `bridge/engines.yaml`(claude-code active / codex slot) | ✅ 加一条 entry | `engines.yaml:26,47` |
-| **tools.yaml → MCP 端点投影** | `wants()` **参数化** cc/codex/brain | ✅ 已认 codex | `bridge/project.sh` generate 段 `wants()` |
-| **能力投影(skill/tool,1.5 公民)** | 读 `engines.yaml.projection.content` 取原生位(Phase 0 消第二张表),缺则 guard 降级 | ✅✅ 单一真相源 | `capability_projector.py:platform_targets()` · `engines.yaml` projection 块 |
+| **resources.yaml → MCP 端点投影** | `wants()` **参数化** cc/codex/brain | ✅ 已认 codex | `bridge/project.sh` generate 段 `wants()` |
+| **能力投影(skill/tool,1.5 公民)** | 读 `engines.yaml.projection.content` 取原生位(Phase 0 消第二张表),缺则 guard 降级 | ✅✅ 单一真相源 | `projector.py:platform_targets()` · `engines.yaml` projection 块 |
 | **命令 spec** | 单一源 + `surfaces:` 字段(一源 → N 手) | ✅ 想法对 | spec frontmatter `surfaces:` |
 | **命令/hook 物化** | `project.sh` = 派发器 → `bridge/<platform>/apply.sh`(per-platform adapter);CC 单体已抽成 `bridge/cc/apply.sh` | ✅✅ **open-closed(Phase 2)** | `bridge/project.sh` 派发;`codex --apply`→清晰报"缺 adapter" |
 | **hooks 机制** | `bridge/ambient.yaml` 声明**平台中立意图点**(session-start/periodic-nudge/post-turn/pre-tool);intent→机制映射在 adapter | ✅ **跨平台抽象(Phase 3)** | `ambient.yaml` `intent:`;CC adapter `INTENT_TO_CC_EVENT` |
@@ -45,7 +45,7 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
 - **brain-mcp:`0` 文件** ← L2 核心真平台无关(铁证)。
 - `bridge/engines.yaml`:激活 codex + 填 `projection` 描述符(landing/content/ambient/projector;Phase 0 已起头)。
 - `bridge/commands/*.md`:`surfaces: [cc, codex]`(单源加 target,干净;Phase 1 已提到中立层)。
-- `capability_projector.py`:codex 原生位已在 `engines.yaml.projection.content`(几乎不动)。
+- `projector.py`:codex 原生位已在 `engines.yaml.projection.content`(几乎不动)。
 - **新写 `bridge/codex/apply.sh`**(materialize_codex):生成 AGENTS.md + MCP 注册 + ambient 意图按 Codex 机制实现或降级成 standing 指令 ← **现在是"填一个 adapter 文件",不碰派发器/不碰 CC**。
 - `bridge/ambient.yaml`:无需改(意图点平台中立);codex adapter 自己映射 intent→机制(或降级)。
 
@@ -71,7 +71,7 @@ OC = 一个脑(Hermes)+ N 只可换的手(CC 现行,Codex/其它将来)。手 = 
 
 > **状态(2026-06-19):四刀已落地 ①②③④。** ① 描述符脊柱 = `engines.yaml` 的 `projection`(landing 两轴 +
 > content + ambient + projector + adapter),`selftest_platform` 强制每引擎填齐(漂即红);② 后端可插拔 =
-> `projection.projector: ruler|self`,`capability_projector.apply()` 按引擎分流(self 经 adapter / ruler 经外部工具,缺则 guard 降级);
+> `projection.projector: ruler|self`,`projector.apply()` 按引擎分流(self 经 adapter / ruler 经外部工具,缺则 guard 降级);
 > ③ MCP onboarding 硬门 + ④ conformance 自测 = `selftest_platform`(红线 + MCP 总闸 + 可投影 + 物化路径)。
 > **余下:真 Codex 接入**(登录态 / `.agents/skills` 格式 / 原生 MCP 配置核实——骨架已就位,属外部依赖)。
 
@@ -106,7 +106,7 @@ adapter 代码降级为"ruler+两轴表达不了的真·异类"的逃生舱,不�
 
 - **骨对**:单源 spec + `surfaces:` + `engines.yaml` 注册 + 能力投影器参数化 + brain-mcp 全无关 → 加平台**不会损害 CC**。
 - **肉已补(Phase 1–5,2026-06-19)**:命令 spec 提层中立、`project.sh` 成派发器、CC 单体抽成 `bridge/cc/apply.sh` adapter、hook 抽象成 `ambient.yaml` 平台中立意图点、每平台 conformance 自测(`selftest_platform`)、Codex adapter 骨架(`bridge/codex/apply.sh`:AGENTS.md + ambient 降级成 standing 指令 + MCP 注册)→ **加一路 L2 已验证 = 写一个 adapter 文件**(brain-mcp/派发器/别的平台 0 改动)。
-- **§4.5 四刀已落地(2026-06-19)**:描述符脊柱(`selftest_platform` 强制填齐)+ 后端可插拔(`projector: ruler|self`,`capability_projector` 按引擎分流)+ MCP 硬门 + conformance 自测。
+- **§4.5 四刀已落地(2026-06-19)**:描述符脊柱(`selftest_platform` 强制填齐)+ 后端可插拔(`projector: ruler|self`,`projector` 按引擎分流)+ MCP 硬门 + conformance 自测。
 - **余下(外部依赖,非抽象问题)**:真 Codex 接入 = 登录态(OpenAI 账号,跨机在 Windows VPS)+ `.agents/skills` 格式投影 + Codex 原生 MCP 配置核实。adapter 骨架 + 描述符已就位,接入是"填实现",不再是"改抽象"。
 - **不变量提醒**:任何"加平台"动作**绝不准在 brain-mcp 里加 if-platform 分支**(那会把 L2 核心从平台无关退化成平台耦合)——平台差异只准落在 team 的 adapter 层。这是本章要守的红线。
 

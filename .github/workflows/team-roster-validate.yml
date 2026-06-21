@@ -4,23 +4,21 @@
 name: team-roster-validate
 on:
   pull_request:
-    paths:
+    paths: &paths
       - "team/roster.yaml"
+      - "team/resources.yaml"
       - "team/schema/**"
       - "team/scripts/roster_v2.py"
+      - "team/scripts/manifest.py"
+      - "team/scripts/projector.py"
       - "team/scripts/gen-profiles.py"
       - "team/scripts/validate_roster.py"
-      - "team/tools.yaml"
-      - "team/capability-descriptions.yaml"
+      - "team/scripts/check_doc_drift.py"
+      - "docs/design/**"
+      - "team/README.md"
+      - "team/docs/HANDS.md"
   push:
-    paths:
-      - "team/roster.yaml"
-      - "team/schema/**"
-      - "team/scripts/roster_v2.py"
-      - "team/scripts/gen-profiles.py"
-      - "team/scripts/validate_roster.py"
-      - "team/tools.yaml"
-      - "team/capability-descriptions.yaml"
+    paths: *paths
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -29,7 +27,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: roster_v2 selector/render selftest
+      - name: substrate selftest(roster_v2:selector/render/资源对称)
         run: python3 team/scripts/roster_v2.py --selftest
+      - name: Manifest IR selftest(两线汇流 + schema)
+        run: python3 team/scripts/manifest.py --selftest
+      - name: projector selftest(project(manifest,engine)+ 失明不变式)
+        run: python3 team/scripts/projector.py --selftest
       - name: as-code 一致性闸(--regen 全量比对 .gen)
         run: python3 team/scripts/validate_roster.py --regen
+      - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
+        run: python3 team/scripts/check_doc_drift.py

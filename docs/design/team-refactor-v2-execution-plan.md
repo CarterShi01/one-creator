@@ -1,11 +1,13 @@
 ---
 doc: design
 title: "team 元模型 v2 重构 — 详尽执行计划(保功能契约 + 分阶段细粒度清单)"
-adrs: ["0034"]
-last_reconciled: "2026-06-20"
+adrs: ["0034", "0036"]
+last_reconciled: "2026-06-21"
 ---
 
 # team 元模型 v2 重构 — 执行计划
+
+> **✅ v2(ADR 0034)已落地;其上 ADR 0036 又做了底座对称 + Manifest IR + 统一 projector(见 [`team-meta-model.md`](team-meta-model.md) §8)。** 本文下方若仍提 tools.yaml / capability_projector,是 v2 阶段语境;现状真相 = `resources.yaml` / `manifest.py` / `projector.py`。本执行计划保留作决策史。
 
 > 本文是 ADR 0034 的落地执行清单。**这次重构几乎触及每个自研一级目录**,故拆到足够细,每步带文件 + 验证(selftest/e2e)。
 > **第一节是《保功能契约表》——所有后续步骤都对着它走,任何一项悬空即停工。**
