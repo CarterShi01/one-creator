@@ -8,7 +8,7 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| cto | core | autonomous | 路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge | kanban-orchestrator | hermes-cli, kanban, memory | — | ◇编排 |
+| cto | core | autonomous | 路由型总指挥(通用/默认编排器,持 kanban-orchestrator 能力;领域编排器可在各自域内拆卡,非 cto 专属):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge | kanban-orchestrator | hermes-cli, kanban, memory | — | ◇编排 |
 | ruthless-vc | core | hitl-assistant | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge |  | file, hermes-cli | claude-code |  |
 | team-consult | core | hitl-assistant | 团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge |  | hermes-cli, memory | — |  |
 | team-discuss | core | hitl-assistant | 议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge |  | hermes-cli, memory | — |  |

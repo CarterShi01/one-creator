@@ -29,11 +29,11 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 
 ---
 
-## P0 — roster 去 cto "唯一" 硬编码(地基·低风险)
+## P0 — roster 去 cto "唯一" 硬编码(地基·低风险)✅ 完成 2026-06-22
 **目标**:让"能拆卡 = 持 kanban-orchestrator 能力"在 roster 文案上也成立(机制本就支持多编排器)。
-- [ ] `team/roster.yaml:50` cto descriptor:"唯一建卡派活的编排器,别的角色都不拆卡" → "通用/默认编排器(持 kanban-orchestrator;领域编排器可在各自域内拆卡)"。
-- [ ] 重生成:`team/scripts/gen-team.sh`(或对应 gen)。
-- **验**:`gate.py`/路由 selftest 分数恒等(纯文案,不应动路由);`selftest_team` 绿。
+- [x] `team/roster.yaml:49` cto descriptor → "通用/默认编排器(持 kanban-orchestrator;领域编排器可在各自域内拆卡,非 cto 专属)"。
+- [x] 重生成:`gen-team.sh` → TEAM.md/roster.v1.json/portal.json(28 agent / 0 orphan / 0 no-desc)。
+- **验**:[x] cto `is_orchestrator` 仍 True(能力未动);[x] `selftest_team` 24/24 绿。
 - **风险**:无(文案)。
 
 ## P1 — ★0039 中心化地基(squad 存储 + .oc/ 锚 + brain-mcp 意图)
