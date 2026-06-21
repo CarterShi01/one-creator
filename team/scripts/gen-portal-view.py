@@ -28,10 +28,15 @@ def build():
     roles = [r for r in roster.get("roles", []) or [] if isinstance(r, dict) and r.get("name")]
 
     # ── 角色视图 + 每角色解析出的资源(经 selector/继承引擎)──
-    role_views, consumers = [], {}   # consumers: (kind,name) -> [role,...]
+    # 三态来源:direct=角色自己的 bind(name 级);inherited=组级 bindings 就近覆盖得到。
+    role_views, consumers, c_direct, c_inherit = [], {}, {}, {}
     for r in roles:
         rv = rv2.role_view(r, roster)
         res = rv2.resolve_resources(r, roster, reg)
+        direct = set()                                   # (kind,name) 来自角色 bind
+        for item in (r.get("bind") or []):
+            for kind, nm in rv2._as_refs(item, reg):
+                direct.add((kind, nm))
         role_views.append({
             "name": rv["name"], "division": rv.get("division"), "tier": rv.get("tier"),
             "autonomy": rv.get("autonomy"), "hand": rv.get("hand"),
@@ -42,6 +47,7 @@ def build():
         for kind, names in res.items():
             for n in names:
                 consumers.setdefault((kind, n), []).append(rv["name"])
+                (c_direct if (kind, n) in direct else c_inherit).setdefault((kind, n), []).append(rv["name"])
 
     # ── 资源视图 + 反向依赖(consumers)+ health 徽章 ──
     res_views = []
@@ -60,6 +66,8 @@ def build():
             "marketplace": x.get("marketplace"), "url": x.get("url"), "license": x.get("license"),
             "category": x.get("category"), "endpoint": x.get("endpoint"), "note": x.get("note"),
             "consumers": cons, "consumer_count": len(cons), "health": health,
+            "consumers_direct": sorted(c_direct.get((kind, name), [])),       # L2 三态:role.bind
+            "consumers_inherited": sorted(c_inherit.get((kind, name), [])),   # L2 三态:组级 binding 继承
         })
 
     # 描述完全相同(潜在重复)→ 标 dup

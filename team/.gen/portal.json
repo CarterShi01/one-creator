@@ -35,7 +35,11 @@
         "dev"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "dev"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "creative",
@@ -57,7 +61,12 @@
         "designer"
       ],
       "consumer_count": 2,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "content-writer",
+        "designer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "data-science",
@@ -78,7 +87,11 @@
         "data"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "data"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "devops",
@@ -99,7 +112,11 @@
         "devops"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "devops"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "diagramming",
@@ -121,7 +138,12 @@
         "designer"
       ],
       "consumer_count": 2,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "architect",
+        "designer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "dogfood",
@@ -142,7 +164,11 @@
         "qa"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "qa"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "github",
@@ -165,7 +191,13 @@
         "security"
       ],
       "consumer_count": 3,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "code-reviewer",
+        "devops",
+        "security"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "kanban-orchestrator",
@@ -186,7 +218,11 @@
         "cto"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "cto"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "mlops",
@@ -207,7 +243,11 @@
         "data"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "data"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "notebook-gardening",
@@ -228,7 +268,11 @@
         "notebook-gardener"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "notebook-gardener"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "notebook-synthesis",
@@ -249,7 +293,11 @@
         "notebook-synthesizer"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "notebook-synthesizer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "productivity",
@@ -276,7 +324,17 @@
         "support"
       ],
       "consumer_count": 7,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "finance",
+        "growth",
+        "marketing-lead",
+        "pm",
+        "sales",
+        "seo",
+        "support"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "research",
@@ -303,7 +361,18 @@
         "seo"
       ],
       "consumer_count": 8,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "finance",
+        "growth",
+        "marketing-lead",
+        "oc-revolution",
+        "pm",
+        "researcher",
+        "sales",
+        "seo"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "social-media",
@@ -324,7 +393,11 @@
         "social-media"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "social-media"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "software-development",
@@ -351,7 +424,18 @@
         "security"
       ],
       "consumer_count": 7,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "oc-revolution"
+      ],
+      "consumers_inherited": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "frontend",
+        "qa",
+        "security"
+      ]
     },
     {
       "name": "team-ops-lifecycle",
@@ -372,7 +456,11 @@
         "agent-ops"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "agent-ops"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "write-adr-from-decision",
@@ -394,7 +482,12 @@
         "oc-revolution"
       ],
       "consumer_count": 2,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "architect",
+        "oc-revolution"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "writing-plans",
@@ -415,7 +508,11 @@
         "dev"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "dev"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "a-browser",
@@ -433,7 +530,9 @@
       "note": null,
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "a-cu",
@@ -451,7 +550,9 @@
       "note": null,
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "a-win",
@@ -469,7 +570,9 @@
       "note": null,
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "gh",
@@ -487,7 +590,9 @@
       "note": "非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "lark",
@@ -505,7 +610,9 @@
       "note": null,
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "notion",
@@ -523,7 +630,9 @@
       "note": null,
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "playwright",
@@ -545,7 +654,12 @@
         "qa"
       ],
       "consumer_count": 2,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "frontend",
+        "qa"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "anthropics-skills/document-skills",
@@ -585,7 +699,31 @@
         "support"
       ],
       "consumer_count": 21,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "architect",
+        "code-reviewer",
+        "content-writer",
+        "data",
+        "designer",
+        "dev",
+        "devops",
+        "finance",
+        "frontend",
+        "growth",
+        "marketing-lead",
+        "notebook-editor",
+        "pm",
+        "qa",
+        "researcher",
+        "ruthless-vc",
+        "sales",
+        "security",
+        "seo",
+        "social-media",
+        "support"
+      ]
     },
     {
       "name": "aso/aso-skills",
@@ -606,7 +744,11 @@
         "seo"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "seo"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "claude-obsidian/claude-obsidian",
@@ -627,7 +769,11 @@
         "notebook-editor"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "notebook-editor"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/brand-voice",
@@ -648,7 +794,11 @@
         "content-writer"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "content-writer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/customer-support",
@@ -669,7 +819,11 @@
         "support"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "support"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/design",
@@ -690,7 +844,11 @@
         "designer"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/finance",
@@ -711,7 +869,11 @@
         "finance"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "finance"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/marketing",
@@ -732,7 +894,11 @@
         "marketing-lead"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "marketing-lead"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/product-management",
@@ -753,7 +919,11 @@
         "pm"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "pm"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/sales",
@@ -774,7 +944,11 @@
         "sales"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "sales"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "knowledge-work/small-business",
@@ -795,7 +969,11 @@
         "finance"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "finance"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "marketingskills",
@@ -819,7 +997,14 @@
         "social-media"
       ],
       "consumer_count": 4,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "content-writer",
+        "growth",
+        "marketing-lead",
+        "social-media"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "official/code-review",
@@ -840,7 +1025,11 @@
         "code-reviewer"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "code-reviewer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "official/commit-commands",
@@ -861,7 +1050,11 @@
         "dev"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "dev"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "official/frontend-design",
@@ -883,7 +1076,12 @@
         "frontend"
       ],
       "consumer_count": 2,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "designer",
+        "frontend"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "official/pr-review-toolkit",
@@ -904,7 +1102,11 @@
         "code-reviewer"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "code-reviewer"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "official/security-guidance",
@@ -925,7 +1127,11 @@
         "security"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "semgrep/semgrep",
@@ -946,7 +1152,11 @@
         "security"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "seo-geo/seo-geo",
@@ -967,7 +1177,11 @@
         "seo"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "seo"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "superpowers/superpowers",
@@ -994,7 +1208,17 @@
         "security"
       ],
       "consumer_count": 7,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ]
     },
     {
       "name": "wshobson/api-scaffolding",
@@ -1015,7 +1239,11 @@
         "architect"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "wshobson/backend-development",
@@ -1037,7 +1265,12 @@
         "dev"
       ],
       "consumer_count": 2,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "architect",
+        "dev"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "wshobson/cicd-automation",
@@ -1058,7 +1291,11 @@
         "devops"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "devops"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "wshobson/data-engineering",
@@ -1079,7 +1316,11 @@
         "data"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "data"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "wshobson/kubernetes-operations",
@@ -1100,7 +1341,11 @@
         "devops"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "devops"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "wshobson/machine-learning-ops",
@@ -1121,7 +1366,11 @@
         "data"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "data"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "wshobson/qa-orchestra",
@@ -1142,7 +1391,11 @@
         "qa"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "qa"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "browser",
@@ -1160,7 +1413,9 @@
       "note": null,
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "code_execution",
@@ -1184,7 +1439,15 @@
         "oc-revolution"
       ],
       "consumer_count": 5,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "data",
+        "dev",
+        "devops",
+        "frontend",
+        "oc-revolution"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "file",
@@ -1228,7 +1491,35 @@
         "support"
       ],
       "consumer_count": 25,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "agent-ops",
+        "architect",
+        "code-reviewer",
+        "content-writer",
+        "data",
+        "designer",
+        "dev",
+        "devops",
+        "finance",
+        "frontend",
+        "growth",
+        "marketing-lead",
+        "notebook-editor",
+        "notebook-gardener",
+        "notebook-synthesizer",
+        "oc-revolution",
+        "pm",
+        "qa",
+        "researcher",
+        "ruthless-vc",
+        "sales",
+        "security",
+        "seo",
+        "social-media",
+        "support"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "hermes-cli",
@@ -1275,7 +1566,38 @@
         "team-discuss"
       ],
       "consumer_count": 28,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "agent-ops",
+        "architect",
+        "code-reviewer",
+        "content-writer",
+        "cto",
+        "data",
+        "designer",
+        "dev",
+        "devops",
+        "finance",
+        "frontend",
+        "growth",
+        "marketing-lead",
+        "notebook-editor",
+        "notebook-gardener",
+        "notebook-synthesizer",
+        "oc-revolution",
+        "pm",
+        "qa",
+        "researcher",
+        "ruthless-vc",
+        "sales",
+        "security",
+        "seo",
+        "social-media",
+        "support",
+        "team-consult",
+        "team-discuss"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "kanban",
@@ -1295,7 +1617,11 @@
         "cto"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "cto"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "memory",
@@ -1317,7 +1643,13 @@
         "team-discuss"
       ],
       "consumer_count": 3,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "cto",
+        "team-consult",
+        "team-discuss"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "terminal",
@@ -1347,7 +1679,21 @@
         "security"
       ],
       "consumer_count": 11,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "agent-ops",
+        "architect",
+        "code-reviewer",
+        "data",
+        "dev",
+        "devops",
+        "frontend",
+        "notebook-gardener",
+        "notebook-synthesizer",
+        "qa",
+        "security"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "web",
@@ -1378,7 +1724,22 @@
         "support"
       ],
       "consumer_count": 12,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "content-writer",
+        "designer",
+        "finance",
+        "growth",
+        "marketing-lead",
+        "oc-revolution",
+        "pm",
+        "researcher",
+        "sales",
+        "seo",
+        "social-media",
+        "support"
+      ],
+      "consumers_inherited": []
     },
     {
       "name": "oc-discover",
@@ -1397,7 +1758,9 @@
       "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "oss-health",
@@ -1416,7 +1779,9 @@
       "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "vet",
@@ -1435,7 +1800,9 @@
       "note": "OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "skill-scanner",
@@ -1454,7 +1821,9 @@
       "note": "deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "mcp-scanner",
@@ -1473,7 +1842,9 @@
       "note": "deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "gitleaks",
@@ -1492,7 +1863,9 @@
       "note": "deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "promptfoo",
@@ -1511,7 +1884,9 @@
       "note": "deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧",
       "consumers": [],
       "consumer_count": 0,
-      "health": []
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
     },
     {
       "name": "skill-creator",
@@ -1532,7 +1907,11 @@
         "agent-ops"
       ],
       "consumer_count": 1,
-      "health": []
+      "health": [],
+      "consumers_direct": [
+        "agent-ops"
+      ],
+      "consumers_inherited": []
     }
   ],
   "roles": [
