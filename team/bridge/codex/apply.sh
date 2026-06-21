@@ -76,6 +76,29 @@ for h in (ambient.get("hooks") or []):
     if not h.get("enabled", True) or h.get("scope", "global") != "global":
         continue
     lines.append(f"- **{h.get('intent')}**:{h.get('desc', h.get('name'))}")
+
+# 命令降级(Codex 无 slash → 当创始人提这个意图时,读对应 spec 照做)。
+# bridge/commands/*.md 是平台中立单一 spec,按 frontmatter surfaces 投;含 'codex' 的降级成下面这段。
+cmd_dir = os.path.join(team, "bridge", "commands")
+cmd_lines = []
+if os.path.isdir(cmd_dir):
+    for fn in sorted(os.listdir(cmd_dir)):
+        if not fn.endswith(".md") or fn == "README.md":
+            continue
+        txt = open(os.path.join(cmd_dir, fn), encoding="utf-8").read()
+        fm = {}
+        if txt.startswith("---"):
+            try:
+                fm = yaml.safe_load(txt.split("---", 2)[1]) or {}
+            except Exception:
+                fm = {}
+        if "codex" not in (fm.get("surfaces") or ["cc"]):
+            continue
+        cmd_lines.append(f"- **/{fn[:-3]}**:{fm.get('description', '')}"
+                         f"(无 slash;有此意图时读 team/bridge/commands/{fn} 照其步骤做)")
+if cmd_lines:
+    lines += ["", "## 命令(Codex 无 slash → 当创始人提这个意图时,照对应 spec 做)"] + cmd_lines
+
 lines += [
     "",
     "## 可用角色(profile 轴;边界含 【交付物】/【不做】)",

@@ -1,7 +1,7 @@
 ---
 description: "把这次 session 踩的坑/摸出的流程,蒸馏成一条 skill,经你确认后写进 team 资源中心(唯一真相源)"
 argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
-surfaces: [cc]
+surfaces: [cc, codex]   # codex 无 slash → adapter 降级成 AGENTS.md 指令(读本 spec 照做)
 ---
 
 # /learn — 把这次 session 学到的,蒸馏成一条 skill 进资源中心

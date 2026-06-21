@@ -51,3 +51,18 @@ tc_LN03() {
   [ "$ok" = 1 ] && case_pass "搬运:候选→资源中心(from:candidate)+ 候选副本已删" \
     || case_fail "搬运异常:$(printf '%s' "$out" | tail -c 140)"
 }
+
+CASE LN04 learn auto "通用性:codex adapter 把 Line A(/learn)+ Line B(回流提醒)投进 AGENTS.md"
+tc_LN04() {
+  local H; H="$(mktemp -d)"
+  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/bridge/codex/apply.sh" >/dev/null 2>&1 || true
+  local ok=0 had=no
+  [ -f "$H/AGENTS.md" ] && had=yes
+  if [ -f "$H/AGENTS.md" ] && grep -q "/learn" "$H/AGENTS.md" \
+     && grep -q "team/bridge/commands/learn.md" "$H/AGENTS.md" \
+     && grep -q "learn_deposit" "$H/AGENTS.md"; then ok=1; fi
+  rm -rf "$H"
+  [ "$ok" = 1 ] \
+    && case_pass "codex AGENTS.md 带 /learn(读 spec 照做)+ Line B 回流(learn_deposit)= 两条线都通 codex" \
+    || case_fail "codex 投影缺 /learn 或回流(AGENTS.md=$had)= 平台通用性漂移"
+}
