@@ -61,14 +61,15 @@ def main():
     check("defaults 已解析:执行角色 hand=claude-code(非 null)",
           hands.get("dev") == "claude-code" and hands.get("qa") == "claude-code" and nnull == 0,
           f"dev={hands.get('dev')} null数={nnull}")
-    check("编排角色 hand=none(显式覆盖默认)",
-          hands.get("cto") == "none" and hands.get("chief-consultant") == "none",
-          f"cto={hands.get('cto')}")
+    check("脑侧 hand=none 角色(显式覆盖默认):cto/team-consult/team-discuss",
+          hands.get("cto") == "none" and hands.get("team-consult") == "none"
+          and hands.get("team-discuss") == "none",
+          f"cto={hands.get('cto')} team-consult={hands.get('team-consult')} team-discuss={hands.get('team-discuss')}")
 
     # --- ADR 0007: tools / team_manifest / executor 映射 ---
     th = TEAM._load_tools()
     thn = th.get("tools") or {}
-    check("tools.yaml 读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
+    check("tools_view(派生自 resources.yaml,ADR 0036)读到 a-browser/lark", "a-browser" in thn and "lark" in thn,
           str(list(thn.keys())[:4]))
     mani = TEAM.team_manifest()
     check(f"team_manifest roles=={N}(== roster.yaml)", mani["super_team"]["roles"] == N,

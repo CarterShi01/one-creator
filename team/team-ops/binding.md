@@ -42,7 +42,7 @@ STEWARDSHIP 时自动用上更好的判断,**因为你从不拷贝它,只引用�
 | Phase 6 触发验证(should/near-miss) | 重定向 | `score_native` 探针 + 混淆矩阵(`checkup.py`) |
 | with/without 对照 | 重定向 | 改前/改后各跑一次 `score_native --repeat`,比均值(过噪声) |
 | Phase 7 演化反馈表 | 重定向 + ★**改造** | 见下"反馈路由表";**本会话教训:路由混淆→先想合并,后 sharpen(措辞是噪声)** |
-| orchestrator(Phase 5)/ TeamCreate / SendMessage / TaskCreate | **N/A** | Hermes 用 `spawn:orchestrator`(cto)+ 原生 decompose + kanban,不借 CC agent-team |
+| orchestrator(Phase 5)/ TeamCreate / SendMessage / TaskCreate | **N/A** | Hermes 用 `kanban-orchestrator` 能力(cto;ADR 0034 取代旧 spawn 字段)+ 原生 decompose + kanban,不借 CC agent-team |
 | CLAUDE.md harness 指针 | 重定向 | `roster.yaml` 是真相源;本 binding 是指针 |
 | "一句话生成一支队"(Phase 1-3 生成器) | **N/A** | 你明确不要;24 角色手写,~75 人 super-team 再议 team-architect |
 

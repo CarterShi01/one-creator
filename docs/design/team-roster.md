@@ -1,8 +1,8 @@
 ---
 doc: design
 title: "团队 — team-as-code(roster→profile)+ 概念对齐 + agent-ops 全生命链路"
-adrs: ["0007", "0024", "0025", "0034", "0035"]
-last_reconciled: "2026-06-20"
+adrs: ["0007", "0024", "0025", "0034", "0035", "0037"]
+last_reconciled: "2026-06-21"
 ---
 
 # 团队(team-as-code)
@@ -87,7 +87,7 @@ team/
 
 ```
 👤 founder-ceo(真人 · 最终决策 / 人工门;+ legal · accounting 走真人+SaaS)
-├─ 🧠 chief-of-staff(幕僚)· 🧠 chief-consultant(咨询,不在指挥链)
+├─ 🧠 chief-of-staff(幕僚)· 🧠 team-consult(咨询)· 🧠 team-discuss(议事 chair) ——均不在指挥链 *(由 chief-consultant 拆出,2026-06-21;见 §大脑=资源管理器)*
 ├─ 🧠 cto ★(路由型总指挥,唯一 orchestrator)
 │    └─ engineering / product / design / data / domain / gtm-* / ops / strategy 各 division 的 leaf 角色
 ├─ 🌀 meta(治理 OC 自身):oc-revolution(自我进化提案)· agent-ops(团队管理入口)
@@ -111,7 +111,7 @@ team/
 cto(唯一 orchestrator,经看板)
  └── 一跳直达任意 leaf(architect / dev / mongolist / content-writer / …)
 ```
-组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。能拆卡(`kanban-orchestrator` 能力)仅 cto(chief-consultant 是咨询、不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../research/learning-hermes-execution-model.md`](../research/learning-hermes-execution-model.md) 第十一节。
+组织树回答「谁是谁、归哪部门、有没有手」;**控制流由 cto + 看板的扁平派发决定**。能拆卡(`kanban-orchestrator` 能力)仅 cto(team-consult 是咨询、team-discuss 是议事,均不在派活链)。依据见 [`control-plane.md`](control-plane.md) 与 [`../research/learning-hermes-execution-model.md`](../research/learning-hermes-execution-model.md) 第十一节。
 
 > **何时引入中间 orchestrator(设计原则,ADR 0034)。** 原生用"嵌套编排者 × 描述粒度"软性防"全员挂 cto 头下"的跨度爆炸,无限深度就是为此(cto→leader→IC,每级是有 `kanban-orchestrator` 能力的具名 profile,深度无硬限)。OC 当前是**扁平退化态**(cto 唯一编排者)。**修法不是普遍加层,而是按实测路由准确率,在拥挤域定点插一个中间 orchestrator**——但注意:eval 测的原子路由混淆 = 角色设计重叠(该**合并/重切**,STEWARDSHIP),中间 orchestrator 解的是 cto 的**跨度控制/拆解质量**,是另一个维度。两者别混。(实测拥挤域:gtm 集群 · researcher 磁铁 · eng 集群;路由基线 80.6%。)
 
@@ -120,12 +120,39 @@ cto(唯一 orchestrator,经看板)
 - **维度一(模块树)= 手动**:改 `team/` 目录时同步本节 + `team/README.md`(两处手维护的注释蓝图,无生成器)。
 - 计数(N agent / M division)以 `roster.yaml` / webui Team tab 为准,本文不写死具体数字。
 
+## 大脑 = L2 手的资源管理器 · `/team` 面 ↔ 大脑 profile 对齐
+
+> **状态:已落地 2026-06-21(源码,见分支 work/team-surface-brain-rm + ADR 0037)。** rename(`chief-consultant`→`team-consult`、新建 `team-discuss`、`oc-revolution` 补 `hand:none`)已落 as-code;运行时生效随 `install-team.sh` 部署。
+
+**心智模型**:大脑 Hermes 是**所有 L2 手(CC/Codex/…)的资源管理器**;它管 4 类资源 —— **skill · mcp · plugin · profile**。手侧不直接持有/编排这些资源,而是统一经 **`/team` 命令**消费大脑的资源管理能力。`/team` 的每个面 = 从某类资源的管理角度切出来的一个动作,并与一个**大脑侧 profile** 一一对齐(同源、同行为,只是一个活在手的 slash command、一个活在 Hermes chat):
+
+| `/team` 面 | 操作的资源 | 层 | 动作 | 对齐的大脑 profile | 底层引擎/真相源 |
+|---|---|---|---|---|---|
+| `/team <目标>`(咨询) | **profile** | L2 | 推荐该用哪个 profile + 介绍 team 架构 + 指能力缺口(**只读**) | **team-consult** *(= 现 chief-consultant 拆出)* | `team_roster(question=)`→`consult()` + 实时 roster |
+| `/team <profile>` | **profile** | L2 | 进入/使用某 profile;若它有 `kanban-orchestrator` 能力→拆卡落卡 | 该 profile 自身(`cto` 是位置最高的 orchestrator,**非唯一**) | `team_surface` + `team_commit` |
+| `/team equip` | **skill/mcp/plugin** | L1 | 给当前手按需装 L1 能力 | (无 profile;本地投影) | `equip.py` + `projector.py` |
+| `/team discuss` | profile(借身份) | — | 召集多 profile 议事 council,产纪要 | **team-discuss**(chair) *(新建)* | `team_discuss`→`oc-discuss.py` |
+
+**两条正名(本次划分的关键):**
+
+1. **`chief-consultant` 一身二职 → 已拆成两个对齐 profile(2026-06-21)。** 原 chief-consultant 既做只读咨询、又当议事 chair;且其唯一**硬接线**其实是 chair(`team_discuss(chair=)` 默认值)。拆开后名字直接镜像 `/team` 子命令、两侧对齐:
+   - **`team-consult`**(`hand:none`,只读):介绍 team 架构 + 排序推荐 profile + 指缺口;与 `/team <目标>`(咨询面)同源。
+   - **`team-discuss`**(`hand:none`,chair):接管 council 主持;`team_discuss`/`oc-discuss.py`/`team.md` 的默认 chair 从 `chief-consultant` 改指它。
+2. **`/team cto` → `/team <profile>`(面命名正名)。** 能拆卡的不是 cto 一个,而是**任何持 `kanban-orchestrator` 能力的 profile**;cto 只是位置最高/默认的那个。所以"进 profile 用它(可拆卡)"这一面正名为 `/team <profile>`,`/team cto` 只是它的一个实例。(当前角色群事实上只有 cto 持该能力 —— 那是**人口**问题,见上节"扁平退化态";面的**命名**不该绑死某个角色。)
+
+**三条边界钉死(防新 profile 跟邻居混):**
+- **咨询(L2)vs equip(L1)**:咨询答"该找哪个 *profile*"(推荐角色);equip 答"给手配哪个 *skill/mcp/plugin*"(装能力)。一个找人、一个配装备,层不同。
+- **咨询(只读)vs agent-ops(读写超集)**:`team-consult` 只推荐不写;`agent-ops` 是超集,真写/装/部署/体检/下线。`team-consult` = agent-ops "搜内部/推荐"那一站的只读人格化前端。
+- **咨询(不落卡)vs `/team <profile>` 编排(落卡)**:推荐止于建议;真拆卡落共享 board 必须进有 orchestrator 能力的 profile + 创始人显式点头(单写者,ADR 0009)。
+
+**meta 治理 profile = 大脑独占,不下放 L2 手侧。** `agent-ops`(管理资源)、`oc-revolution`(进化资源)是大脑**自己**的治理功能,不是"手"——故 `hand: none`、**不投影成 CC subagent**。现状:`agent-ops` 已 `hand:none` ✓;`oc-revolution` 缺省落 `claude-code`(会被误投手侧),**待补 `hand: none`**。这与"大脑=资源管理器、手只经 `/team` 消费"的模型自洽:治理资源本身的活归大脑,手不持有。
+
 ## agent-ops — 团队管理的对话入口(ADR 0025)
 团队管理本身也是一个 **profile**(不是散脚本):`agent-ops`(meta/hand:none + terminal/file,在容器内跑)。创始人跟它 chat,它照 `team-ops-lifecycle` skill 把全链路落到 as-code 并部署 —— **串既有工具,不重写**:
 
 | 站 | 工具 |
 |---|---|
-| 搜内部 / 推荐 | 座舱 Opus 读实时 roster(`/team <目标>` / chief-consultant 只读咨询) |
+| 搜内部 / 推荐 | 座舱 Opus 读实时 roster(`/team <目标>` / `team-consult` 只读咨询 *(现 chief-consultant)*) |
 | 搜外部 | `/skills search` · `docs/team-references.md` 精选 · github/marketplace |
 | 评估 复用vs自写 | 概念对齐(L1/L2)+ 契合/成熟/license/可移植/座位约束 |
 | 写/取 → as-code | `roster.yaml` + `roles/<role>.md` + registry |
@@ -135,7 +162,21 @@ cto(唯一 orchestrator,经看板)
 | 维护/合并/下线 | `team-ops/STEWARDSHIP.md` |
 
 - **门**:install/部署/push/装第三方/改凭证 = HITL(先方案+diff+影响,创始人 YES);一切 as-code,不手塞项目 repo。
-- **分工**:`chief-consultant`=只读推荐;`agent-ops`=超集(还真写/装/部署/体检/下线)。
+- **分工**:`team-consult` *(现 chief-consultant)*=只读推荐;`team-discuss`=议事主持;`agent-ops`=超集(还真写/装/部署/体检/下线)。
+
+### agent-ops(操作者)↔ team-ops/(工具箱):分界线
+**一句话:`team-ops/` 是"用什么 + 怎么做"(能力与纪律的集合);`agent-ops` 是"谁来做"(拿起这套工具箱干活的人格化入口)。** 类比:`team-ops/` = 军械库 + SOP 手册;`agent-ops` = 照 SOP 拿起军械干活的军械官。二者不是上下层,是"工具 vs 用工具的人"。
+
+| | **`team-ops/`**(子系统 / 工具箱) | **`agent-ops`**(profile / 操作者) |
+|---|---|---|
+| 是什么 | 一个**目录**:`binding.md`(harness 概念映射)· `STEWARDSHIP.md`(playbook 纪律)· `checkup.py`(体检脚本)· `patterns.md` · `routing/`(遥测) | 一个 **roster 角色**(profile),hand:none + `team-ops-lifecycle` skill |
+| 主/被动 | **被动**:方法 + 脚本,自己不会跑 | **主动**:创始人跟它 chat,它会判断、决策、推进 |
+| 谁调用谁 | 被 `agent-ops` / CI / 创始人调用 | **调用 `team-ops/` 里的件** + `team/` 脚本(gen-profiles/install-team/projector)|
+| 答什么 | "怎么管这支队"(方法论 + 体检 + 纪律) | "把这件团队变更端到端落地"(全生命链路入口) |
+| 测什么 | 测**团队设计**对不对(混淆矩阵 / 路由召回) | 不测——它是操作者,跑体检时**调** team-ops 的 checkup |
+
+- **边界铁律**:`team-ops/` 只增**方法与工具**(glue 复用生态,不长"人格");`agent-ops` **不重写工具**(只缝既有),缺工具就回 `team-ops/` 加件,再在 lifecycle 里调。
+- **不重叠证据**:`agent-ops` 的 9 站(`team-ops-lifecycle` skill)每一站的"工具"列(见上表)全部指向 `team-ops/` 的件或 `team/` 脚本 —— agent-ops 是这条链的**驱动者**,team-ops 是链上**被调的工具集**。
 
 ## 触发 ⊥ profile(别把"何时跑"塞进 profile)
 **profile 只定义 who + what + where(`hand`),不定义 when / how-often。** 一个 profile 被谁/何时叫起来 —— 手动 chat、定时 **cron**、看板卡、workflow、按需 —— 是**正交的『触发层』**,住在调度器(`hermes-home/cron/jobs.json` 等),`cron --profile <name>` 指向 profile,profile 不知情。这和[`card-sources.md`](card-sources.md)的"卡 4 源头"同构:**cron 只是又一个触发源**,profile 永远在它下游。

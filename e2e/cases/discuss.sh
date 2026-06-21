@@ -16,8 +16,8 @@ tc_DSC01() {
   assert_contains "$out" "started" "discussion started (async)" || { case_fail "$CASE_ERR"; return; }
   local has_skill; has_skill="$(printf '%s' "$out" | jval "'discuss' in (d.get('skills') or [])")"
   local chair; chair="$(printf '%s' "$out" | jval "d.get('chair')")"
-  if [ "$has_skill" = "True" ] && [ "$chair" = "chief-consultant" ]; then
-    case_pass "card $cid staged with discuss skill, chair=chief-consultant, async"
+  if [ "$has_skill" = "True" ] && [ "$chair" = "team-discuss" ]; then
+    case_pass "card $cid staged with discuss skill, chair=team-discuss, async"
   else
     case_fail "missing routing skill / chair: skill=$has_skill chair=$chair ($out)"
   fi

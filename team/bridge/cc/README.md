@@ -7,9 +7,9 @@
 
 ## 为什么归 bridge/、为什么按执行器分目录
 - **harness / 执行器** = agent 的运行时/CLI(Claude Code、Codex 都是一个 harness)。本目录 = OC 对**某个执行器的工作模式适配**,
-  与 `bridge/` 已有的执行层关注点同族(`engines.yaml` = 引擎注册表 · `plugins.yaml` = CC 插件来源 · `bridge.py` = 人驱动 worker),
+  与 `bridge/` 已有的执行层关注点同族(`engines.yaml` = 引擎注册表 · `bridge.py` = 人驱动 worker),
   所以归 `team/bridge/<executor>/`(`cc` 现在,`codex` 将来)。与下列概念正交:
-  - `roster.yaml` = 角色 + 能力(owns/does_not/skills) · `tools.yaml` = 工具端点 · `roles/<role>.md` = 角色身份。
+  - `roster.yaml` = 角色 + 能力(`description` 路由面 + bindings/selector) · `resources.yaml` = 资源端点(skill/mcp/cli/plugin/toolset,ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml) · `roles/<role>.md` = 角色身份。
   - 这些都不是"CC 该怎么操作"。**"CC 的工作模式(命令/hook/subagent 装配)"是执行器关注点 → `team/bridge/<executor>/`**。
   - ⚠️ 注意区分:组队**方法论**(seat-validator/模式/team-architect)在 `team/team-ops/`,不在这里;本目录只管"把声明投影到某个执行器"。
 - 这是 ADR 0007 **③物化层**的 CC 目标声明源(物理 `.claude/` 永不手写,从这里 + roster 派生)。

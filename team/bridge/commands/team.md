@@ -6,11 +6,12 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 # 远程打工手(:8930)无这些,跑 /team 会得到清晰"不在本面"。
 ---
 
-# /team — 团队管理统一前门(默认=咨询团队一切;拆卡=进 `/team cto`;equip/discuss 场景增强)
+# /team — 团队管理统一前门(默认=咨询团队一切;拆卡=进 `/team <profile>`;equip/discuss 场景增强)
 
 进入【团队规划】。**顶层 `/team <目标>` 是纯咨询**——关于团队的一切(谁干、结构、可行性、推荐),
-**只在对话里答,不写 board**。**真要拆卡派活 → 进 `/team cto`**(或别的有 `kanban-orchestrator` 的角色),
-拆卡是那个 orchestrator profile 里才特化出来的动作;咨询和拆卡共享同一段对话上下文,你的意见全程不丢。
+**只在对话里答,不写 board**。**真要拆卡派活 → 进 `/team <profile>`**(任何有 `kanban-orchestrator` 能力的角色,如 `cto`;
+能拆卡是能力决定的,cto 只是位置最高/默认那个,非唯一),拆卡是那个 orchestrator profile 里才特化出来的动作;
+咨询和拆卡共享同一段对话上下文,你的意见全程不丢。
 ⚠️ **落卡是对共享 board 的真写,永远等我显式点头才做,绝不因为带了参数就自动落。**
 
 `equip` / `discuss` 是明确场景的增强子命令(和拆卡正交,见下面 E/F)。
@@ -39,9 +40,9 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 **你(Opus)读上面 `team_surface` 给的 roster + 描述,回答我关于团队的任何问题** —— 这个目标该派给谁、
 团队结构/能力地图、可行性、缺不缺角色或能力……**含"该派给谁"的推荐**(用 roster 描述判断,和原生路由同源)。
 - 这是默认面、安全面:**只在对话里答,绝不写 board、绝不落卡。**
-- 想真把活拆下去派出去 → 见 C:进 `/team cto`(或别的有 `kanban-orchestrator` 的角色),**拆卡是那里的特化动作**。
+- 想真把活拆下去派出去 → 见 C:进 `/team <profile>`(任何有 `kanban-orchestrator` 能力的角色,如 `cto`),**拆卡是那里的特化动作**。
 
-### C. `/team <role>` → 进子 profile(能干什么由该 profile 的能力决定)
+### C. `/team <profile>` → 进子 profile(能干什么由该 profile 的能力决定;`/team cto` 是其一例)
 起 `@<role>` subagent(它 roster 定义的窄身份 / 最小工具)。
 - **若它是 orchestrator(有 `kanban-orchestrator` 能力,如 `cto`)→ 这里才特化出【拆卡】**:
   你套 `team_surface` 给的原生 `system_prompt`(和 Hermes 落卡**同一份**,只是用更聪明的 Opus 读、白嫖 flat 订阅)
@@ -74,11 +75,11 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 
 ### F. `/team discuss <议题> [--panel a,b,c] [--rounds N]` → 议事面(council 多角色讨论)
 **和 B 正交** —— B 是"对目标拆出执行计划";F 是"对一个开放问题让若干角色辩论",**不必产出可执行卡**。
-默认 chair = chief-consultant(neutral hand=none 角色),默认 panel 由 chair 现场挑(可显式 `--panel architect,security`);
+默认 chair = team-discuss(议事面对齐的 neutral hand=none council-chair profile),默认 panel 由 chair 现场挑(可显式 `--panel architect,security`);
 默认 rounds=4。
 
 底层调:
-`mcp__brain-mcp__team_discuss(question=<议题>, panel=[…], chair="chief-consultant", rounds=N)`
+`mcp__brain-mcp__team_discuss(question=<议题>, panel=[…], chair="team-discuss", rounds=N)`
 异步起一张议事卡(skills=[discuss]),后台跑完后 memo 落 notebook 或回贴到该卡。本命令是 chat 侧的薄包装
 (参数解析 + 起卡 → 把卡 id 报给我,我之后看 memo)。
 

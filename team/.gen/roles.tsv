@@ -1,4 +1,5 @@
-chief-consultant|core|none
+team-consult|core|none
+team-discuss|core|none
 cto|core|none
 architect|core|claude-code
 dev|core|claude-code
@@ -19,7 +20,7 @@ sales|optional|claude-code
 finance|optional|claude-code
 support|optional|claude-code
 researcher|optional|claude-code
-oc-revolution|core|claude-code
+oc-revolution|core|none
 agent-ops|core|none
 ruthless-vc|core|claude-code
 notebook-gardener|optional|none

@@ -57,7 +57,7 @@ engines:
       local: "hermes -p <role> chat / kanban worker(原生 dispatcher spawn)"
       remote: "n/a(脑侧本地)"
     permission_modes: [native]
-    routing: "hand:none 角色(cto/chief-consultant/agent-ops/notebook-gardener/notebook-synthesizer)→ Hermes 原生 worker"
+    routing: "hand:none 角色(cto/team-consult/team-discuss/agent-ops/notebook-gardener/notebook-synthesizer)→ Hermes 原生 worker"
     caveat: "原生失明三道(一卡一进程/profile-env/钉板)即 hand:none 的'部分可见'强制(ADR 0011/0034 §6)"
 
   claude-code:

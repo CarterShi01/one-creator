@@ -24,10 +24,21 @@ bindings:
 
 roles:
   # ── leadership ──
-  - name: chief-consultant
+  # team-consult / team-discuss = chief-consultant 一身二职拆分(决定 2026-06-21,见 docs/design/team-roster.md
+  #   §大脑=资源管理器):名字镜像 /team 子命令、与手侧两侧对齐。team-consult=咨询面(只读推荐 profile),
+  #   team-discuss=议事面(council chair)。
+  - name: team-consult
     labels: { hand: none, division: leadership, tier: core, autonomy: hitl-assistant }
     descriptor:
-      summary: "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge"
+      summary: "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge"
+    disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: memory }
+  - name: team-discuss
+    labels: { hand: none, division: leadership, tier: core, autonomy: hitl-assistant }
+    descriptor:
+      summary: "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge"
     disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
     bind:
       - { toolset: hermes-cli }
@@ -278,7 +289,7 @@ roles:
       - { toolset: file }
       - { skill: research }
   - name: oc-revolution
-    labels: { division: meta, tier: core, autonomy: hitl-assistant }
+    labels: { hand: none, division: meta, tier: core, autonomy: hitl-assistant }   # 大脑独占治理 profile,不投影 L2 手侧(决定 2026-06-21)
     descriptor:
       summary: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
     bind:

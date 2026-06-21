@@ -35,12 +35,13 @@ tc_TM03() {
   else case_fail "missing:$miss orchestrator-leak:$noexec"; fi
 }
 
-CASE TM04 team-mgmt auto "orchestrator roles (chief-consultant/cto) have hand=none (no execution)"
+CASE TM04 team-mgmt auto "脑侧 hand=none 角色 (team-consult/team-discuss/cto) have hand=none (no execution)"
 tc_TM04() {
   local out; out="$(mcp_orch team_roster '{}' 2>&1)"
   local bad=""
-  # 2026-06 角色重构:chief-of-staff 已删;现行 orchestrator(spawn=orchestrator, hand=none)= chief-consultant/cto。
-  for role in chief-consultant cto; do
+  # 2026-06 角色重构:chief-of-staff 已删;2026-06-21 chief-consultant 拆为 team-consult(咨询)/team-discuss(议事 chair)。
+  # 现行脑侧 hand=none 座(不下手执行)= team-consult / team-discuss / cto。
+  for role in team-consult team-discuss cto; do
     local h; h="$(printf '%s' "$out" | jval "([r['hand'] for r in d['roles'] if r['name']=='$role'] or ['?'])[0]")"
     [ "$h" = "none" ] || bad="$bad $role=$h"
   done
@@ -98,7 +99,7 @@ PY
   else case_fail "cards=$ncard profiles=$nprof bad=[$bad]"; fi
 }
 
-CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/chief-consultant 不是"
+CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/team-consult/team-discuss 不是"
 tc_TM12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
 import sys; sys.path.insert(0,"team/scripts")
@@ -107,11 +108,11 @@ roster=rv2.load_roster("team/roster.yaml")
 def orch(n):
     v=[rv2.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
     return v[0]["is_orchestrator"] if v else "MISSING"
-print(f"cto={orch('cto')} dev={orch('dev')} qa={orch('qa')} chief-consultant={orch('chief-consultant')}")
+print(f"cto={orch('cto')} dev={orch('dev')} qa={orch('qa')} team-consult={orch('team-consult')} team-discuss={orch('team-discuss')}")
 PY
 )"
-  if printf '%s' "$out" | grep -q "cto=True" && ! printf '%s' "$out" | grep -qE "dev=True|qa=True|chief-consultant=True"; then
-    case_pass "cto 唯一 orchestrator(kanban-orchestrator);dev/qa/chief-consultant 都不是 — $out"
+  if printf '%s' "$out" | grep -q "cto=True" && ! printf '%s' "$out" | grep -qE "dev=True|qa=True|team-consult=True|team-discuss=True"; then
+    case_pass "cto 唯一 orchestrator(kanban-orchestrator);dev/qa/team-consult/team-discuss 都不是 — $out"
   else case_fail "orchestrator 能力判定错: $out"; fi
 }
 

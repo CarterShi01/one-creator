@@ -45,7 +45,7 @@ last_reconciled: "2026-06-15"
 
 ### 2.a — 内部 profile 消费(执行体 = Hermes 自己)
 `_default_spawn` 起 `hermes -p <profile> chat`(原生自治 LLM worker)。
-**OC 当前几乎休眠**:roster 叶子角色全 `hand: claude-code`(只 cto/chief-of-staff/chief-consultant 是 `hand: none`),且 headless `claude -p` 被 `cc.sh lock`(封号红线)。在、是备用,非主路。
+**OC 当前几乎休眠**:roster 叶子角色全 `hand: claude-code`(只 cto/team-consult/team-discuss 是 `hand: none`),且 headless `claude -p` 被 `cc.sh lock`(封号红线)。在、是备用,非主路。
 
 ### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
 `hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge.py`**(非 LLM 占位进程):

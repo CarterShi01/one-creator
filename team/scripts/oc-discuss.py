@@ -20,16 +20,16 @@
   保有全能力(可做小实验/查证佐证观点),按纪律不启动真工程、不派卡;真派卡等方案定了走 plan_commit +
   创始人门(现实会议机制:开会只做最少支撑性动作,真活等方案定了再干)。④ 记忆模型(2026-06-19 定 a 案,ADR 0032):
   CLI 无 skip-memory flag → 各轮以 skip_memory=False 跑,各 profile 记自己看到/说的那部分、
-  主持人(chief-consultant)累积全局议事史 —— 视为无害且有用(角色按视角积累经验,主持人记得
+  主持人(team-discuss)累积全局议事史 —— 视为无害且有用(角色按视角积累经验,主持人记得
   主持过的会),接受 background_review 据此造 skill;最终 memo 仍经 learn_deposit 回流项目记忆(v1)。
 
 跑在 agent 容器(有 hermes bin);经 native cron --no-agent --script,或座舱 /team discuss(team_discuss)触发。
 
 用法:
-  oc-discuss.py --question "..." [--panel architect security] [--chair chief-consultant] [--rounds 4] [--mode state_machine]
+  oc-discuss.py --question "..." [--panel architect security] [--chair team-discuss] [--rounds 4] [--mode state_machine]
   oc-discuss.py --selftest        # 离线 dry-run 验循环逻辑(本沙箱 / CI 可跑,不调 hermes)
 
-默认 panel/chair = 现有 roster 角色(无需新建 profile;ADR 0032 第 7 条:MVP 复用 chief-consultant
+默认 panel/chair = roster 角色(ADR 0032 第 7 条:chair 用专职 council-chair profile team-discuss
 当主持人,architect/security 当两个对立视角=设计 vs 风险)。panel 成员须是已物化的 Hermes profile
 (gen-profiles 已生成);`hermes -p <role>` 自己解析该 profile,driver 不必设 HERMES_HOME。
 """
@@ -114,7 +114,7 @@ def discuss(
     question: str,
     panel: list[str],
     *,
-    chair: str = "chief-consultant",
+    chair: str = "team-discuss",
     rounds: int = 4,
     mode: str = "state_machine",
     check_each_round: bool = True,
@@ -172,7 +172,7 @@ def _parse_spec(info: dict) -> dict:
     return {
         "question": spec.get("question") or body.strip() or (info or {}).get("title") or "(无议题)",
         "panel": spec.get("panel") or ["architect", "security"],
-        "chair": spec.get("chair") or "chief-consultant",
+        "chair": spec.get("chair") or "team-discuss",
         "rounds": int(spec.get("rounds") or 4),
         "mode": spec.get("mode") or "state_machine",
         "check_each_round": bool(spec.get("check_each_round", True)),
@@ -265,7 +265,7 @@ def _selftest() -> int:
             return "开场:核心问题是 …,评判标准 …。开始。"
         return f"({role} 的发言)"
 
-    out = discuss("要不要做 X?", ["proposer", "skeptic"], chair="chief-consultant",
+    out = discuss("要不要做 X?", ["proposer", "skeptic"], chair="team-discuss",
                   rounds=4, mode="state_machine", invoke=stub)
 
     check("transcript 含开场 + 至少 2 轮发言", len(out["transcript"]) >= 3)
@@ -289,7 +289,7 @@ def _selftest() -> int:
           sp["question"] == "做不做X?" and sp["panel"] == ["architect", "security"] and sp["rounds"] == 3)
     sp2 = _parse_spec({"body": "纯文本议题", "title": "T"})
     check("_parse_spec 非 JSON 兜底(body 当议题 + 默认 panel/chair)",
-          sp2["question"] == "纯文本议题" and sp2["panel"] == ["architect", "security"] and sp2["chair"] == "chief-consultant")
+          sp2["question"] == "纯文本议题" and sp2["panel"] == ["architect", "security"] and sp2["chair"] == "team-discuss")
 
     completed = {}
 
@@ -297,7 +297,7 @@ def _selftest() -> int:
         @staticmethod
         def get(c, board=None):
             return {"id": c, "title": "议事",
-                    "body": '{"question":"做不做X?","panel":["proposer","skeptic"],"chair":"chief-consultant","rounds":4}'}
+                    "body": '{"question":"做不做X?","panel":["proposer","skeptic"],"chair":"team-discuss","rounds":4}'}
 
         @staticmethod
         def complete(c, result, expected_run_id=None, board=None):
@@ -331,8 +331,8 @@ def main(argv):
     ap.add_argument("--question", help="议题")
     ap.add_argument("--panel", nargs="+", default=["architect", "security"],
                     help="与会 profile 列表(默认现有 roster 角色 architect security=设计 vs 风险)")
-    ap.add_argument("--chair", default="chief-consultant",
-                    help="主持人 profile(默认复用现有 chief-consultant,ADR 0032 第 7 条 MVP)")
+    ap.add_argument("--chair", default="team-discuss",
+                    help="主持人 profile(默认 team-discuss = 专职 council-chair,/team discuss 面对齐)")
     ap.add_argument("--rounds", type=int, default=4, help="最大轮数(硬上限)")
     ap.add_argument("--mode", default="state_machine", choices=["state_machine", "round_robin"])
     ap.add_argument("--no-check", action="store_true", help="不每轮判终止(省调用,跑满 rounds)")

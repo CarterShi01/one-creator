@@ -1,6 +1,6 @@
 # TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 scripts/gen-team.sh)
 
-**27 个 agent 角色 · 12 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`bridge/plugins.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
+**28 个 agent 角色 · 12 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`resources.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
 
 > tier: core=默认安装 · optional=--all 才装。autonomy: autonomous=可自跑 · hitl-assistant=产草稿/创始人拍板,对外/不可逆动作必须人工门。
 
@@ -8,9 +8,10 @@
 
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
-| chief-consultant | core | hitl-assistant | 首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge |  | hermes-cli, memory | — |  |
 | cto | core | autonomous | 路由型总指挥(唯一建卡派活的编排器,别的角色都不拆卡):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge | kanban-orchestrator | hermes-cli, kanban, memory | — | ◇编排 |
 | ruthless-vc | core | hitl-assistant | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge |  | file, hermes-cli | claude-code |  |
+| team-consult | core | hitl-assistant | 团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge |  | hermes-cli, memory | — |  |
+| team-discuss | core | hitl-assistant | 议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge |  | hermes-cli, memory | — |  |
 
 ## engineering
 
@@ -81,7 +82,7 @@
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
 | agent-ops | core | hitl-assistant | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | team-ops-lifecycle | file, hermes-cli, terminal | — |  |
-| oc-revolution | core | hitl-assistant | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision | code_execution, file, hermes-cli, web | claude-code |  |
+| oc-revolution | core | hitl-assistant | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision | code_execution, file, hermes-cli, web | — |  |
 
 ## knowledge
 

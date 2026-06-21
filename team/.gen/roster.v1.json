@@ -3,14 +3,14 @@
   "defaults": {},
   "roles": [
     {
-      "name": "chief-consultant",
+      "name": "team-consult",
       "hand": "none",
       "project": "*",
       "tier": "core",
       "division": "leadership",
       "autonomy": "hitl-assistant",
       "model": "tc-code",
-      "description": "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge",
+      "description": "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge",
       "skills": [],
       "mcp": [],
       "plugins": [],
@@ -19,7 +19,26 @@
         "memory"
       ],
       "is_orchestrator": false,
-      "does": "首席咨询顾问:给一件事推荐最合适的【角色+skill/mcp/plugin】并排序,多轮讨论;只推荐不执行;【交付物】能力推荐;【不做】执行 / 建卡 / 派活 / merge"
+      "does": "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge"
+    },
+    {
+      "name": "team-discuss",
+      "hand": "none",
+      "project": "*",
+      "tier": "core",
+      "division": "leadership",
+      "autonomy": "hitl-assistant",
+      "model": "tc-code",
+      "description": "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge",
+      "skills": [],
+      "mcp": [],
+      "plugins": [],
+      "toolsets": [
+        "hermes-cli",
+        "memory"
+      ],
+      "is_orchestrator": false,
+      "does": "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge"
     },
     {
       "name": "cto",
@@ -561,7 +580,7 @@
     },
     {
       "name": "oc-revolution",
-      "hand": "claude-code",
+      "hand": "none",
       "project": "*",
       "tier": "core",
       "division": "meta",
@@ -574,9 +593,7 @@
         "write-adr-from-decision"
       ],
       "mcp": [],
-      "plugins": [
-        "anthropics-skills/document-skills"
-      ],
+      "plugins": [],
       "toolsets": [
         "code_execution",
         "file",

@@ -73,7 +73,7 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     async def team_discuss(question: str, panel: list[str] | None = None,
-                           chair: str = "chief-consultant", rounds: int = 4,
+                           chair: str = "team-discuss", rounds: int = 4,
                            mode: str = "state_machine",
                            project: str | None = None, board: str | None = None,
                            ctx: Context | None = None) -> dict:
@@ -83,7 +83,7 @@ def register(mcp, *, io, persona=None):
         【共识 / 分歧 / 建议】纪要,写回卡 result(webui 可看)+ 回流项目记忆 + 飞书通知。
 
         异步:本调用建卡即返回 id,纪要稍后落 result(议事 ~分钟级,别同步等)。panel 默认 architect+security
-        (设计 vs 风险),chair 默认 chief-consultant。**只 founder 座舱(orchestrator)可调** —— 召集全队
+        (设计 vs 风险),chair 默认 team-discuss(议事面对齐 profile)。**只 founder 座舱(orchestrator)可调** —— 召集全队
         议事是规划动作;且议事**只产纪要、不派活、不写 board 结构**(单写者不破,ADR 0008/0009)。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("team_discuss")

@@ -54,7 +54,7 @@ team/
 
 ## 花名册(创业团队)
 **全景 + 带标记的组织树见 `.gen/TEAM.md`(★生成,真相源;计数以它为准)。** 按 division:
-- **leadership**:cto(只路由总指挥)· chief-consultant(咨询)· ruthless-vc(项目级)
+- **leadership**:cto(只路由总指挥)· team-consult(咨询)· team-discuss(议事 chair)· ruthless-vc(项目级)
 - **engineering**:architect · dev · frontend · qa · security · code-reviewer · devops
 - **product/design/data**:pm · designer · data
 - **gtm-marketing**:content-writer · seo · social-media · growth · marketing-lead
@@ -63,7 +63,7 @@ team/
 - **knowledge(项目级 @notebook-manager)**:notebook-gardener · notebook-synthesizer · notebook-editor
 - **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `roles/_HUMAN.md`)
 
-**tier**:`core`(默认装:cto/chief-consultant/architect/dev/frontend/qa/security/pm/oc-revolution/agent-ops/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
+**tier**:`core`(默认装:cto/team-consult/team-discuss/architect/dev/frontend/qa/security/pm/oc-revolution/agent-ops/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
 **autonomy**(尊重 build-vs-buy):`autonomous`(可自跑:工程/研究/编码审)· `hitl-assistant`(产草稿、创始人拍板;对外/不可逆动作必须人工门)。
 **project**:`ruthless-vc`@idea-factory · `notebook-*`@notebook-manager(只对该项目部署/可见;缺省=全局)。
 安装:`install-team.sh`(默认 core)/ `install-team.sh --all`(全建)。

@@ -16,7 +16,7 @@ metadata:
 > **概念锚点(必握)**:能力分三层(见 `docs/design/team-roster.md` §三层概念)——**L2 profile=业界 Agent**(roster 角色)/ **L1 skill·mcp·plugin=工具**(registry)/ **L3 team=编排**。"加能力"= 要么给某 profile 加 L1 装备,要么加一个 L2 profile(角色),要么调 L3 编排。先判断是哪一层。
 
 ## 0. 铁律(门)
-- **改 roster/roles = as-code**:一切落 `team/roster.yaml` + `roles/<role>.md` + registry(`skills/`·`tools.yaml`·`bridge/plugins.yaml`),`git diff` 即变更记录。**绝不手塞进项目 repo 的 `.claude`**(那是仓主自管的;OC 角色走 roster→投影)。
+- **改 roster/roles = as-code**:一切落 `team/roster.yaml`(角色 + 组级 bindings/selector)+ `roles/<role>.md` + registry(自建 SKILL.md→`skills/` · mcp/cli/plugin/toolset→统一 `resources.yaml`,ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml),`git diff` 即变更记录。**绝不手塞进项目 repo 的 `.claude`**(那是仓主自管的;OC 角色走 roster→投影)。
 - **安装/部署/对外/改凭证 = HITL**:你**先给方案 + diff + 影响**,创始人 YES 才执行 `install-team` / `project.sh --apply` / commit-push。不可逆动作绝不自作主张。
 - **第三方能力 = 不可信代码**:装之前看源/权限/license,试一次(dry-run / 临时 OC_CC_HOME),再入库。
 
@@ -26,8 +26,8 @@ metadata:
 ## 2. 搜内部(先看自己有没有)
 读**实时 roster** 判断队里是否已有合适角色/能力:
 - 座舱里直接 `/team <这件事>`(Opus 读 `team_surface` 的 roster + 描述给排序推荐),或
-- 切到 `chief-consultant`(只读咨询/议事主持角色)问"这事谁来干、缺不缺能力"。
-内部已能满足 → 直接告诉创始人"用 <角色> + <skill>",收工(这就是 chief-consultant 那一段,你内含它)。
+- 切到 `team-consult`(只读咨询/推荐角色)问"这事谁来干、缺不缺能力"(多角色议事另走 `team-discuss`)。
+内部已能满足 → 直接告诉创始人"用 <角色> + <skill>",收工(这就是 team-consult 那一段,你内含它)。
 > 注:旧的 `advisor.py advise/list/show` 能力图谱已退役(ADR 0035,重造原生发现面)—— 真相源改为实时 roster。
 
 ## 3. 搜外部(内部没有才搜)
@@ -42,7 +42,7 @@ metadata:
 - 没有 / 都不对位 / 很薄 → **自写**(SKILL.md 或 roles/<role>.md)。
 
 ## 5. 写 / 取(落进 as-code)
-- **加 L1 skill**:`team/skills/<name>.md`(自写,SKILL.md 格式)或 `bridge/plugins.yaml` 加一行(CC 插件来源)或 `tools.yaml` 加端点(MCP)。→ 再在 `roster.yaml` 对应角色 `skills:`/`plugins:`/`mcp:` 里**点名字**分配。
+- **加 L1 skill/mcp/plugin**:自写 skill→`team/skills/<name>.md`(SKILL.md 格式);mcp/cli 端点、plugin 来源、toolset → 统一 `team/resources.yaml` 加一条(带 labels,ADR 0036)。→ 再在 `roster.yaml` 里分配:per-role 用 `bind:`(语法糖=`select: name==<this>`),组级/共享用顶层 `bindings:` selector(`give`+`select`)。
 - **加 L2 角色(Agent)**:`cp roles/<相近>.md roles/<new>.md` 改人设(SOUL)+ `roster.yaml` 加一行(name/tier/division/autonomy/hand/toolsets/skills/description;项目专属再加 `project:<slug>`)。参考概念对齐表把别人的 agent 1:1 映射进来。
 - 边界写进 `description` 的 【交付物】/【不做】(唯一路由面)。
 

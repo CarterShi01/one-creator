@@ -180,7 +180,7 @@ kanban sweep/digest/attachment 容错 · workflow list/validate/show · 路由(�
 
 ## 2. 新增覆盖(对齐 v2)
 - **TM11**:gen-profiles 双投影 —— 27 个 profile 各一张 **A2A Agent Card**(`.gen/agent-cards`,A2A shape 合法)。
-- **TM12**:orchestrator = **`kanban-orchestrator` 能力**(取代已删 `spawn`):cto 唯一是、dev/qa/chief-consultant 都不是。
+- **TM12**:orchestrator = **`kanban-orchestrator` 能力**(取代已删 `spawn`):cto 唯一是、dev/qa/team-consult/team-discuss 都不是。
 
 ## 3. 修掉的测试债(adjust-case-first)
 - **run.sh audit**:跳过 `~~ID~~` 删除线退役行(CC02/08·GV01/02·TM06/07 长期误报 DRIFT 的根)。

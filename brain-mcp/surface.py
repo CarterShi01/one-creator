@@ -6,7 +6,7 @@
   · 审计      = 由 principal —— 连接寻址 /p/<principal>/role/<role>,落审计 + 可单独收权。
 
 关键事实(为什么不是"role 决定座舱面"):team_* 座舱面是 **founder 座舱**(principal/模式)特权,
-不是某个 roster 角色的能力 —— cto/chief-consultant 虽是编排者但 hand:none、走原生 kanban 不连 brain-mcp。
+不是某个 roster 角色的能力 —— cto/team-consult/team-discuss 虽脑侧但 hand:none、走原生 kanban 不连 brain-mcp。
 故映射:**所有 roster 角色 → HAND_SURFACE(worker 失明);只有特殊 `cockpit` 角色 + 授权 principal → COCKPIT_SURFACE**。
 单进程 role-in-URL 下,cockpit 必须按 principal 授权,否则任何手都能要座舱面 → fail-closed 降级为 HAND_SURFACE。
 

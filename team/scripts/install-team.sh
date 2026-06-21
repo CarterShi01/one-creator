@@ -5,7 +5,7 @@
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
 #   docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认建 default tier
-#   ... team/scripts/install-team.sh --all       # 含 optional 角色(chief-consultant 是 core,默认就建)
+#   ... team/scripts/install-team.sh --all       # 含 optional 角色(team-consult/team-discuss 是 core,默认就建)
 #   ... team/scripts/install-team.sh --board <slug>  # 顺带建/切该项目看板(默认不建,通用安装与项目解耦)
 set -euo pipefail
 WITH_ALL=0; MAKE_BOARD=0; BOARD_SLUG="${OC_BOARD_SLUG:-}"; BOARD_WORKDIR="${OC_BOARD_WORKDIR:-}"
@@ -115,7 +115,7 @@ print('   ✓ skills 裁剪为:', ', '.join(want))
 PY
 
   # 5) CC 手(workmode 杠杆②):worker 角色挂 per-profile claude-code(creds 软链→共享 + .claude.json)
-  # CC 手只给 hand != none 的执行座(脑侧 hand:none 座 cto/chief-consultant 不配 CC 手)。
+  # CC 手只给 hand != none 的执行座(脑侧 hand:none 座 cto/team-consult/team-discuss 不配 CC 手)。
   if [ "$hand" != "none" ] && [ -d "$HOME_DIR/claude-code" ]; then
     cc="$pdir/claude-code"; mkdir -p "$cc"
     # [-e] 对【断链】返回 false → 旧逻辑会 ln 撞 "File exists" + set -e abort 整脚本。

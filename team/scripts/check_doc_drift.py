@@ -14,11 +14,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))   # repo 根
 
-# 已删/改名的件(ADR 0036 三表合一 + projector 改名);出现在活跃文档=漂移。
-DENY = ["tools.yaml", "capability-descriptions.yaml", "bridge/plugins.yaml", "capability_projector"]
+# 已删/改名的件(ADR 0036 三表合一 + projector 改名;ADR 0034 capability-scope 退役);出现在活跃文档=漂移。
+DENY = ["tools.yaml", "capability-descriptions.yaml", "bridge/plugins.yaml", "capability_projector",
+        "capability-scope.yaml", "capability_scope.py"]
 
 # 允许标记:带这些的行=历史/迁移语境,不算漂移。
-MARKERS = ["ADR 0036", "0036", "旧", "合一", "取代", "归档", "决策史", "landed", "superseded", "已落地", "原 "]
+MARKERS = ["ADR 0036", "0036", "ADR 0034", "0034", "旧", "合一", "合并", "取代", "归档", "决策史",
+           "landed", "superseded", "已落地", "已退役", "退役", "原 "]
 
 # 只扫这些"活跃真相源"文档(相对 repo 根)。
 ACTIVE_DOCS = [
@@ -28,6 +30,11 @@ ACTIVE_DOCS = [
     "docs/design/team-roster.md",
     "team/README.md",
     "team/docs/HANDS.md",
+    # team-ops / agent-ops 操作面也是活跃真相源(此前漂移未被守卫,2026-06-21 纳入)
+    "team/team-ops/STEWARDSHIP.md",
+    "team/skills/team-ops-lifecycle.md",
+    "team/roles/agent-ops.md",
+    "team/bridge/cc/README.md",
 ]
 
 

@@ -15,7 +15,7 @@
   python3 team/scripts/equip.py --any "kind == skill and ..." "<任务>"     # ★逃生舱★:全注册表 selector(需写理由)
 选定后真装(默认建议、绝不静默):projector.py --apply <project> [role] [--dest <项目目录>]。
 
-注:能力图谱/推荐/chief-consultant SOUL 注入(原 advisor.py 的 build/advise/list/show + _inject_soul)
+注:能力图谱/推荐/team-consult SOUL 注入(原 advisor.py 的 build/advise/list/show + _inject_soul)
 已退役(ADR 0035)—— 那条线 reinvent 了原生 kanban_decompose 路由、且会写 live SOUL.md(fork-risk);
 团队咨询/推荐改由座舱 Opus 读 team_surface 直接做(/team <目标>)。
 """

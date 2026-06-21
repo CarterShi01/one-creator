@@ -76,7 +76,7 @@
 | **TM01** | auto | `team_roster` 返回完整 roster，每个角色都有描述 | 团队画像完整度 |
 | **TM02** | auto | `team_roster(manifest=true)` 列出 divisions + default_executor=claude-code | 团队结构是否清楚 |
 | **TM03** | auto | 核心工程角色齐（dev/qa/architect/security）且 hand=claude-code | 核心队是否到位 |
-| **TM04** | auto | 编排角色（chief-consultant/cto）hand=none 不执行 | 编排/执行边界 |
+| **TM04** | auto | 脑侧 hand=none 角色（team-consult/team-discuss/cto）不执行 | 编排/执行边界 |
 | **TM05** | auto | `gen-profiles.py` 确定性重生成 native profiles（.gen）| as-code 重生成 |
 | ~~TM06~~ | — | ~~`advisor.py build` 能力图谱~~ → **退役(ADR 0035**,重造原生发现面） | — |
 | ~~TM07~~ | — | ~~`advisor.py advise` 推荐角色~~ → **退役（ADR 0035**,reinvent 原生 decompose；改座舱 Opus 读 team_surface） | — |
