@@ -127,6 +127,9 @@ def main():
     slug = _slug()
     if not slug:
         return 1
+    # OC_GATE_ANY_PROJECT=1:广播模式 —— 只要这是个 OC 项目(board 可达)就激活,**不要求有活卡**。
+    # 学习回流的"日常非卡也提醒"用它;默认仍是"有活卡才激活"(板可达 + live>0),非 OC 目录静默。
+    any_proj = os.environ.get("OC_GATE_ANY_PROJECT") == "1"
     ttl = int(os.environ.get("OC_GATE_TTL", "60"))
     timeout = float(os.environ.get("OC_GATE_TIMEOUT", "3"))
     now = int(time.time())
@@ -134,18 +137,18 @@ def main():
     if not os.environ.get("OC_GATE_FIXTURE"):
         try:
             c = json.load(open(cache, encoding="utf-8"))
-            if now - int(c.get("ts", 0)) < ttl:
-                return 0 if int(c.get("live", 0)) > 0 else 1
+            if now - int(c.get("ts", 0)) < ttl:  # 缓存存在 = 上次板可达
+                return 0 if (any_proj or int(c.get("live", 0)) > 0) else 1
         except Exception:
             pass
     live = _live_count(slug, timeout)
     if live is None:
-        return 1  # brain 够不到 / 解析不了 → 静默,绝不拖垮/挡住 plain CC
+        return 1  # brain 够不到 / 板不存在 → 静默,绝不拖垮/挡住 plain CC
     try:
         json.dump({"ts": now, "live": live}, open(cache, "w", encoding="utf-8"))
     except Exception:
         pass
-    return 0 if live > 0 else 1
+    return 0 if (any_proj or live > 0) else 1
 
 
 if __name__ == "__main__":

@@ -12,10 +12,11 @@
 # + 排进每周 reflect 回放(喂活 Hermes 学习闭环);founder 可在周报里看回流了啥、随手 prune(自动≠失控)。
 set -euo pipefail
 
-# gate-B(#1):board 有活卡才自检,否则静默(= 原生 CC)。helper 由 projector 装到 hooks/lib/oc-gate.py。
+# 闸:在【任何 OC 项目】里就提醒(不只领卡时)——日常非卡也把有价值的顺手上报。
+# OC_GATE_ANY_PROJECT=1 = 广播模式(board 可达即激活,不要求有活卡);非 OC 目录仍静默(= 原生 CC)。
 _OC_GATE="${HOME}/.claude/hooks/lib/oc-gate.py"
 if command -v python3 >/dev/null 2>&1 && [ -f "$_OC_GATE" ]; then
-  python3 "$_OC_GATE" || exit 0
+  OC_GATE_ANY_PROJECT=1 python3 "$_OC_GATE" || exit 0
 else
   [ "${OC_SESSION:-}" = "1" ] || exit 0
 fi
@@ -33,7 +34,7 @@ cat <<'JSON'
 {
   "hookSpecificOutput": {
     "hookEventName": "UserPromptSubmit",
-    "additionalContext": "学习回流自检(OC, ADR 0021):本会话至此若产生了【会改变未来跨任务决策】的高价值结论 / 教训 / 用户偏好 / 可复用做法 → 调 mcp__brain-mcp__learn_deposit(content=\"<一句话>\", role=\"<可选>\") 回流进可移植脑(判断把关:只上浮高价值;跨项目的全局事实归 MEMORY/USER、不走这条;无则免)。可复用『做法/流程』→ 沉淀成 skill。"
+    "additionalContext": "自动学习提醒(OC):本会话至此若踩到【会改变未来做法】的坑、或摸出可复用流程 → 调 mcp__brain-mcp__learn_deposit(content=\"<一句话>\", role=\"<可选>\") 顺手记一句(只上浮高价值;跨项目的全局事实归 MEMORY/USER、不走这条;无则免)。攒一周由 Hermes 提炼成候选 skill。想当场把整段 session 蒸馏成一条正式 skill 进资源中心,用 /learn。"
   }
 }
 JSON
