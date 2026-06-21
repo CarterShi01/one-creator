@@ -112,8 +112,23 @@ tc_KB12() {
   else case_fail "mock did not complete a card: $(printf '%s' "$r" | head -c 200)"; fi
 }
 
-CASE KB13 kanban live "run-id guard: completing with a stale run_id is rejected (ADR-0010)"
-tc_KB13() { case_skip "exercised within KB12/CC07 transcripts; standalone needs a live run_id snapshot"; }
+CASE KB13 kanban auto "run-id guard: stale run_id → work_alive=false（被取代,ADR-0010）"
+tc_KB13() {
+  # 取一张 bridge-held(running)卡 + 真实 run_id。run-id 守卫=手侧 work_alive 半边(ADR-0010):
+  # 错的 run_id → alive=false(superseded,停手);真 run_id → alive=true。守卫在 bridge 侧,
+  # 故用 work_alive 直接验,不靠 work_signal 返回值(work_signal 记录信号即 ok,由 bridge 按 run_id 过滤)。
+  local wn cid rid; wn="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" 2>&1)"
+  cid="$(printf '%s' "$wn" | jval "(d.get('awaiting') or [{}])[0].get('id','')")"
+  rid="$(printf '%s' "$wn" | jval "(d.get('awaiting') or [{}])[0].get('run_id','')")"
+  [ -n "$cid" ] && [ -n "$rid" ] || { case_skip "no bridge-held card with run_id (dispatch a card first)"; return; }
+  local bad=$(( rid + 99999 ))
+  local sa ra
+  sa="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$bad,\"project\":\"$PROJECT\"}" 2>&1 | jval "d.get('alive')")"
+  ra="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$rid,\"project\":\"$PROJECT\"}" 2>&1 | jval "d.get('alive')")"
+  if [ "$sa" = "False" ] && [ "$ra" = "True" ]; then
+    case_pass "run-id 守卫:错 run_id($bad)→alive=false;真 run_id($rid)→alive=true (ADR-0010)"
+  else case_fail "run-id 守卫异常:stale.alive=$sa(应 False) real.alive=$ra(应 True)"; fi
+}
 
 CASE KB14 kanban live "cancel channel: kanban_cancel in-flight -> work_alive alive=false"
 tc_KB14() {

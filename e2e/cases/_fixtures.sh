@@ -28,9 +28,10 @@ try: print(eval(sys.argv[1]))
 except Exception: print("")' "$1"; }
 
 # pick_card <board> [status] -> echoes first card id matching status (or any). '' if none.
+# status="" → recall_board 返回全状态(否则默认只返 ready,找不到 running/todo/done 卡)。
 pick_card() {
   local board="$1" want="${2:-}"
-  mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$board\"}" 2>/dev/null | python3 -c "
+  mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$board\",\"status\":\"\"}" 2>/dev/null | python3 -c "
 import json,sys
 try: d=json.load(sys.stdin)
 except Exception: sys.exit()
@@ -41,9 +42,9 @@ for c in d.get('cards',[]):
 "
 }
 
-# board_card_count <board> -> integer
+# board_card_count <board> -> integer(全状态)
 board_card_count() {
-  mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$1\"}" 2>/dev/null | jval "d.get('count',0)"
+  mcp_orch recall_board "{\"view\":\"list\",\"board\":\"$1\",\"status\":\"\"}" 2>/dev/null | jval "d.get('count',0)"
 }
 
 # snap_paths "<repo-relative paths, space-sep>" -> echoes a tmp dir holding a backup.
