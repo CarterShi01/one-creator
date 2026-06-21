@@ -82,16 +82,47 @@ def build():
 
     from collections import Counter
     kinds = Counter(rv["kind"] for rv in res_views)
+
+    # ── L6 体检/治理:静态信号聚合(动态用量=0派工 需 live board,见 checkup --usage)──
+    THIN = 28
+    role_names = {rv["name"] for rv in role_views}
+    res_names = {rv["name"] for rv in res_views}
+    thin_roles = [{"name": rv["name"], "len": len(rv["does"])} for rv in role_views
+                  if rv["hand"] != "none" and 0 < len(rv["does"]) < THIN]
+    health = {
+        "orphans": [rv["name"] for rv in res_views if "orphan" in rv["health"]],
+        "no_desc": [rv["name"] for rv in res_views if "no_desc" in rv["health"]],
+        "dup_desc": sorted(dup),
+        "thin_roles": thin_roles,
+    }
+
+    # ── L5 面 & 生命周期(OC 策展结构;带存在性校验=诚实)──
+    PLANES = [
+        ("咨询 consult", "team-consult", "/team <目标>", "推荐 profile/架构/缺口(只读)"),
+        ("议事 discuss", "team-discuss", "/team discuss", "召集多角色辩论、收敛 memo"),
+        ("装备 equip", None, "/team equip", "给手装 skill/mcp/plugin(L1)"),
+        ("编排 orchestrate", "cto", "/team <profile>", "拆卡派活(kanban-orchestrator 能力)"),
+        ("治理 team-ops", "agent-ops", "agent-ops chat", "管团队全生命链路(读写超集)"),
+    ]
+    planes = [{"plane": p, "profile": prof, "profile_exists": (prof in role_names) if prof else None,
+               "entry": entry, "does": does} for (p, prof, entry, does) in PLANES]
+    LIFECYCLE = [("1 澄清需求", None), ("2 搜内部", None), ("3 搜外部", "oc-discover"),
+                 ("4 评估", "oss-health"), ("5 写/取", "skill-creator"), ("6 vet", "vet"),
+                 ("7 装/部署", None), ("8 验证", "promptfoo"), ("9 维护/下线", None)]
+    lifecycle = [{"station": s, "tool": t, "tool_exists": (t in res_names) if t else None}
+                 for (s, t) in LIFECYCLE]
+
     stats = {
         "resources": len(res_views), "roles": len(role_views),
         "by_kind": dict(kinds), "marketplaces": len(marketplaces),
-        "orphans": sum(1 for rv in res_views if "orphan" in rv["health"]),
-        "no_desc": sum(1 for rv in res_views if "no_desc" in rv["health"]),
+        "orphans": len(health["orphans"]), "no_desc": len(health["no_desc"]),
+        "thin_roles": len(thin_roles),
     }
     return {
         "schema": "portal/v1", "team": roster.get("team", "team"),
         "stats": stats, "resources": res_views, "roles": role_views,
-        "marketplaces": marketplaces,
+        "marketplaces": marketplaces, "health": health,
+        "planes": planes, "lifecycle": lifecycle,
     }
 
 

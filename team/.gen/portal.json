@@ -13,7 +13,8 @@
     },
     "marketplaces": 9,
     "orphans": 0,
-    "no_desc": 0
+    "no_desc": 0,
+    "thin_roles": 6
   },
   "resources": [
     {
@@ -2644,5 +2645,120 @@
       "repo": "AgriciDaniel/claude-obsidian",
       "name": "agricidaniel-claude-obsidian"
     }
-  }
+  },
+  "health": {
+    "orphans": [],
+    "no_desc": [],
+    "dup_desc": [],
+    "thin_roles": [
+      {
+        "name": "designer",
+        "len": 24
+      },
+      {
+        "name": "content-writer",
+        "len": 22
+      },
+      {
+        "name": "growth",
+        "len": 20
+      },
+      {
+        "name": "seo",
+        "len": 23
+      },
+      {
+        "name": "sales",
+        "len": 27
+      },
+      {
+        "name": "support",
+        "len": 17
+      }
+    ]
+  },
+  "planes": [
+    {
+      "plane": "咨询 consult",
+      "profile": "team-consult",
+      "profile_exists": true,
+      "entry": "/team <目标>",
+      "does": "推荐 profile/架构/缺口(只读)"
+    },
+    {
+      "plane": "议事 discuss",
+      "profile": "team-discuss",
+      "profile_exists": true,
+      "entry": "/team discuss",
+      "does": "召集多角色辩论、收敛 memo"
+    },
+    {
+      "plane": "装备 equip",
+      "profile": null,
+      "profile_exists": null,
+      "entry": "/team equip",
+      "does": "给手装 skill/mcp/plugin(L1)"
+    },
+    {
+      "plane": "编排 orchestrate",
+      "profile": "cto",
+      "profile_exists": true,
+      "entry": "/team <profile>",
+      "does": "拆卡派活(kanban-orchestrator 能力)"
+    },
+    {
+      "plane": "治理 team-ops",
+      "profile": "agent-ops",
+      "profile_exists": true,
+      "entry": "agent-ops chat",
+      "does": "管团队全生命链路(读写超集)"
+    }
+  ],
+  "lifecycle": [
+    {
+      "station": "1 澄清需求",
+      "tool": null,
+      "tool_exists": null
+    },
+    {
+      "station": "2 搜内部",
+      "tool": null,
+      "tool_exists": null
+    },
+    {
+      "station": "3 搜外部",
+      "tool": "oc-discover",
+      "tool_exists": true
+    },
+    {
+      "station": "4 评估",
+      "tool": "oss-health",
+      "tool_exists": true
+    },
+    {
+      "station": "5 写/取",
+      "tool": "skill-creator",
+      "tool_exists": true
+    },
+    {
+      "station": "6 vet",
+      "tool": "vet",
+      "tool_exists": true
+    },
+    {
+      "station": "7 装/部署",
+      "tool": null,
+      "tool_exists": null
+    },
+    {
+      "station": "8 验证",
+      "tool": "promptfoo",
+      "tool_exists": true
+    },
+    {
+      "station": "9 维护/下线",
+      "tool": null,
+      "tool_exists": null
+    }
+  ]
 }
