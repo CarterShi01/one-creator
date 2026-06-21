@@ -15,6 +15,7 @@
   python3 team/team-ops/checkup.py --repeat 5
   python3 team/team-ops/checkup.py --probe routing/probe-20.csv --repeat 3
   python3 team/team-ops/checkup.py --no-run        # 只审计(不打 LLM,proxy 不可达也能跑)
+  python3 team/team-ops/checkup.py --no-run --usage # 审计 + 资源治理 + 运行用量(读 board,零 LLM)
 退出码:0 = 体检完成(有发现也算完成);1 = 跑不通(regen 失败 / proxy 不可达且要测)。
 """
 import json, os, subprocess, sys
@@ -95,6 +96,31 @@ def resource_health():
     return f, len(resources), len(used)
 
 
+def usage(days=None):
+    """★STEWARDSHIP 动态信号(ADR 0025 · ecosystem-glue-plan ⑨):per-role 真实派工用量。
+    零新依赖:复用 brain-mcp/kanban_tools 的安全读 API(known_boards/list_cards,内部走 kb.list_tasks)
+    聚合 board 上每 assignee 的派工数 × 状态 → 谁在被用、谁 0 派工(动态下线候选,补静态'孤儿'缺的运行维度)。
+    board 不可达(裸 host/无 vendor)→ 返回 (None, 原因),不影响 checkup 其余部分。
+    注:v1 用 task 级 status;task_runs.outcome 的成功率维度留 deploy 环境(有 live board)再加。"""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(TEAM), "brain-mcp"))
+        import kanban_tools as kt   # 注:kanban_tools 在 import 时 eager kb()=hermes_native.kb();裸 host 抛 ImportError
+    except Exception as e:
+        return None, f"board 不可达(裸 host/无 vendor:{type(e).__name__})—— 用量需在 deploy 环境(有 Hermes board)跑"
+    from collections import defaultdict
+    counts = defaultdict(lambda: defaultdict(int))   # assignee -> status -> n
+    total = defaultdict(int)
+    try:
+        for b in kt.known_boards():
+            for c in kt.list_cards(board=b, limit=1000):
+                a = (c.get("assignee") or "(未指派)")
+                counts[a][c.get("status") or "?"] += 1
+                total[a] += 1
+    except Exception as e:
+        return None, f"board 查询失败:{type(e).__name__}: {e}"
+    return {"counts": counts, "total": dict(total)}, None
+
+
 def measure(probe, repeat):
     """跑 score_native --repeat → 解析稳定混淆。需 proxy。"""
     scorer = os.path.join(ROUTING, "score_native.py")
@@ -149,6 +175,31 @@ def main():
         print(f"  ◐ project-scope 膨胀(单项目独占资源 > 软上限):{rf['sprawl']}")
     if not any(rf.values()):
         print("  ✓ 资源注册表健康(无孤儿/缺描述/重复/膨胀)")
+
+    # ── 1c. 运行用量(STEWARDSHIP 动态信号;--usage 才跑,零 LLM)──
+    if "--usage" in sys.argv:
+        u, err = usage()
+        print("\n【运行用量】(零 LLM,读 board)")
+        if err:
+            print(f"  ⏭  {err}")
+        else:
+            sys.path.insert(0, os.path.join(TEAM, "scripts"))
+            import roster_v2 as rv2
+            roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+            names = [rv2.role_view(x, roster)["name"] for x in roster.get("roles", [])]
+            tot = u["total"]
+            ranked = sorted(((n, tot.get(n, 0)) for n in names), key=lambda kv: -kv[1])
+            print(f"  派工量(按 assignee,跨全部 board):")
+            for n, c in ranked:
+                bar = "█" * min(c, 30)
+                print(f"      {n:18} {c:4}  {bar}")
+            zero = [n for n, c in ranked if c == 0]
+            if zero:
+                print(f"  ◐ 最近 0 派工的角色(动态下线候选,结合静态'孤儿'判断):{zero}")
+                print(f"     → STEWARDSHIP「维护/下线」:确认是新角色未启用 还是 该退役/合并")
+            extra = [a for a in tot if a not in names and a != "(未指派)"]
+            if extra:
+                print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")
 
     # ── 2. 路由健康 + 稳定混淆 ──
     if not run:

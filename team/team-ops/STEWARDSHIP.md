@@ -46,8 +46,10 @@
 
 ```
 python3 team/team-ops/checkup.py --repeat 5
+python3 team/team-ops/checkup.py --no-run --usage   # 加读 board:真实派工量 + 0 派工角色(动态下线候选)
 ```
-读报告三段:① 审计(空/薄描述)② 路由健康(acc±std)③ **稳定混淆 + 磁铁**。
+读报告:① 审计(空/薄描述)② 资源治理(孤儿/重复)③ **运行用量(per-role 派工量 + 0 派工候选)** ④ 路由健康(acc±std)⑤ **稳定混淆 + 磁铁**。
+> 用量(`--usage`)= STEWARDSHIP 的**动态**信号(读 kanban board,零依赖,ecosystem-glue-plan ⑨),补静态"孤儿"缺的运行维度;判退役/合并先看它。
 → 空描述 = 纪律 2 补写;稳定混淆/磁铁 = 纪律 3 合并;能力缺口(没人接某类活)= 纪律 1 加角色。
 
 ## 反馈路由表(症状 → 改哪;详见 [`binding.md`](binding.md))
@@ -82,6 +84,6 @@ python3 team/team-ops/checkup.py --repeat 5
 **分配/调 scope**:改 roster `bindings:` 的 selector(project/label 维度;就近覆盖,越具体越胜);projector 按"活动 project"解析投影(ADR 0036)。
 **别铺平**:单 scope 暴露 tool 数有软上限(原 `capability-scope.flat_expose_max`,ADR 0034 迁到 `validate_roster.py` 按 role 算),超了 `checkup` 告警 → 收窄。
 
-**退/合**:`checkup` 报"孤儿 skill(没角色用、没 scope 声明)"→ 确认是 equip-only 还是该退;重叠的合并定义。
+**退/合**:`checkup` 报"孤儿 skill(没角色用、没 scope 声明)"(静态)+ `--usage` 报"0 派工角色"(动态)→ 两信号合看,确认是 equip-only / 新角色未启用 / 该退;重叠的合并定义。
 
-**体检**:`python3 team/team-ops/checkup.py --no-run`(零 LLM)= 角色审计 + **能力健康(scope 一致/孤儿/别铺平)**。
+**体检**:`python3 team/team-ops/checkup.py --no-run --usage`(零 LLM)= 角色审计 + **资源健康(孤儿/重复/膨胀)** + **运行用量(派工量/0 派工候选)**。

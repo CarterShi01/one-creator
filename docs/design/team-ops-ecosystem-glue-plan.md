@@ -1,0 +1,93 @@
+---
+doc: design
+title: "team-ops-lifecycle 链路 × 生态工具薄 glue 方案(逐节点调研 + 分阶段落地)"
+adrs: ["0025", "0036"]
+last_reconciled: "2026-06-21"
+---
+
+# team-ops-lifecycle × 生态工具薄 glue 方案
+
+> 状态:**方案设计 + 分阶段落地中(分支 `work/team-ops-ecosystem-glue`,不进 master,待 founder review)。**
+> 缘起:agent-ops 照 `team-ops-lifecycle`(9 站)管团队;每站调研生态有无"强大、成熟、可薄 glue"的开源工具,**能用直接用、不自建**(glue-only)。每节点一个研究 subagent 实证(2026-06-21)。
+
+## 评估约束(为什么有的 adopt 有的 skip)
+- **agent-ops 是 `hand:none`**:在 Hermes 容器内跑、有 `terminal`+`file` toolset → **能直接跑 CLI / curl**,但**用不了 CC `/plugin`**(那是 hand:cc 资源)。所以"CC 插件"形态的工具(如 find-skills)对 agent-ops 不可用。
+- **薄 glue 优先级**:① 纯 HTTP(curl,零安装) > ② 单 CLI(容器内可装) > ③ 需 token/SaaS(降级或弃)。
+- **别重造 OC 已有**:原生 kanban_decompose 路由、ruler 投影、checkup 混淆矩阵、score_native 路由 eval —— 已有的不推荐替换。
+- **第三方 = 不可信代码**:任何外部工具装进来前过 vet 节点;装/部署是 **HITL**(创始人 YES 才执行)。
+
+## 逐节点裁决
+
+| 节点 | 选用 | 裁决 | glue | 接入点 |
+|---|---|---|---|---|
+| ① 澄清需求 | — | 无工具(纯对话) | — | — |
+| ② 搜内部 | 向量库/embedding | **skip(过度工程)** | — | 改为"LLM 读全表选"(28 角色/60 资源,整表塞进一次 Opus 调用比 RAG 更准、零依赖) |
+| ③ 搜外部 | **官方 MCP Registry REST API** | **adopt** | S | resources.yaml `cli`(curl+jq);ccpi/Glama=maybe;find-skills=skip(hand:none) |
+| ④ 评估 复用vs自写 | **deps.dev API**(Google OSS Insights) | **adopt** | S | resources.yaml `cli`(curl,免 key,一次拿 Scorecard+license+stars);OpenSSF Scorecard CLI=兜底;ScanCode=license 复核 |
+| ⑤ 写/取 → as-code | **Anthropic skill-creator** | **adopt** | S | 装进 agent-ops `skills/`(产 SKILL.md);CC `/agents`=手侧 subagent;obra/superpowers `writing-skills`=方法论模板;`roles/<role>.md`(L2/SOUL)生态无对应物→维持自有模板 |
+| ⑥ vet(第三方安全) | **Cisco skill-scanner + mcp-scanner** | **adopt** | S | resources.yaml `cli`(Apache-2.0,本地 YARA 模式免 key);+ gitleaks(secret,MIT);semgrep(已注册)留代码层 |
+| ⑦ 装/部署 | ruler(现有) | **维持** | — | 不替换;rulesync 仅作"触发线"(见下) |
+| ⑧ 验证/体检 | **skill-creator eval + promptfoo** | **adopt** | S–M | skill 质量=**新独立线**(不进 checkup);promptfoo 接本地 cli-proxy:8317;路由仍走 score_native |
+| ⑨ 维护/合并/下线 | **kanban board SQL 聚合(零依赖)** | **adopt** | S | `checkup.py --usage`(GROUP BY assignee + task_runs.outcome);Langfuse=maybe-later(LLM 级,非 STEWARDSHIP) |
+
+## 接入细节(每个 adopt 项)
+
+### ③ 搜外部 — 官方 MCP Registry API
+- 真相源:`https://registry.modelcontextprotocol.io/v0.1/servers?search=<kw>&limit=50`(MIT,免 auth,实测可直 fetch)。
+- glue:`team/scripts/oc-discover.sh <kw>` —— curl + jq 投影出 `{name,description,repo,packages}`;注册成 `resources.yaml` 的 `cli`。agent-ops terminal 直跑。
+- skill/plugin 层:维持原生 `/skills search` + curl awesome-list raw 索引(VoltAgent/awesome-agent-skills、travisvn/awesome-claude-skills)。
+- skip:find-skills(6★ 且 CC 插件,hand:none 不可用);PulseMCP(B2B key)。
+
+### ④ 评估 — deps.dev API
+- `https://api.deps.dev/v3/projects/github.com/{owner}/{repo}` → Scorecard 总分 + 各 check + license + stars/forks(免 key)。
+- glue:`team/scripts/oss-health.sh <owner/repo>` → 标准化 JSON 信号;注册 `resources.yaml` `cli`。
+- 兜底:deps.dev 无该 repo 或要最新全 24 项 → OpenSSF Scorecard CLI(`ghcr.io/ossf/scorecard`,需 GITHUB_AUTH_TOKEN);license 存疑 → ScanCode。
+- AI-agent/skill 质量评分器:生态暂无成熟件 → 继续人肉 + 用上面评底层 repo。
+
+### ⑤ 写/取 — skill-creator(+ superpowers 方法论)
+- skill-creator(`anthropics/skills`,Apache-2.0):装进 agent-ops `skills/`,7 阶段产 SKILL.md + 自带 eval(见 ⑧)。
+- superpowers `writing-skills`/`brainstorming`(MIT):写作纪律/模板,抄进 OC skill 模板或装入 agent-ops。
+- CC `/agents`(原生):手侧生成 `.claude/agents/*.md` subagent。
+- 缺口:`roles/<role>.md`(L2/SOUL)无生态对应物 → 维持 OC 自有模板 + roster 一行。
+
+### ⑥ vet — Cisco skill-scanner + mcp-scanner(+ gitleaks)
+- skill-scanner(`cisco-ai-defense/skill-scanner`,Apache-2.0,~2.2k★):静态+YARA+命令管道 taint,扫 skill/plugin 的 `curl|sh`/读凭证/外发/prompt-injection;输出 json/sarif。
+- mcp-scanner(`cisco-ai-defense/mcp-scanner`,Apache-2.0):扫 MCP server tool 描述(tool-poisoning/注入);YARA 模式免 key。
+- gitleaks(MIT):secret 扫描,纯离线。
+- semgrep(已在 resources.yaml):留作 plugin/MCP 附带**代码**的 SAST 层。
+- 流水线:fetch/clone 候选 → `skill-scanner`(或 mcp-scanner)+ gitleaks + semgrep → 非空 findings = HITL 门 → 通过才 install-team。
+- **装这些 CLI 本身 = deploy-time + HITL**;本方案只落"注册 + 调用 glue + 未装时降级提示"。
+
+### ⑧ 验证 — skill-creator eval(skill 质量)+ promptfoo
+- **两条线分清**:①skill 质量(新,本节点)vs ②路由(已有 checkup/score_native,不动)。
+- skill-creator eval:`evals/evals.json` → with-skill vs baseline 双 subagent 跑分 → benchmark pass_rate delta。配置随 skill 走 `team/skills/<skill>/evals/`。executor 走 CC 计量通道(**禁用订阅 OAuth shim,封号线**)。
+- promptfoo(MIT,Anthropic 自用):`promptfooconfig.yaml`,judge 一行接 `http://localhost:8317/v1`(同 score_native 范式);作细粒度断言/CI 回归门。
+- skip:DeepEval/OpenAI evals(与 promptfoo 重叠 + 本地 grader 可靠性差)。
+
+### ⑨ 维护 — board SQL 聚合(零新依赖)
+- 关键发现:STEWARDSHIP 要的"角色被派多少/成功率"**已全在 board SQLite**:`tasks.assignee` + `task_runs.outcome`(completed/crashed/timed_out/gave_up)+ `created_at`。
+- glue:`checkup.py --usage` → GROUP BY assignee 出派工数/成功率/最近 N 天 0 派工(=动态下线候选);与现有静态信号(描述薄/混淆对)合并成 STEWARDSHIP 报告。读路径走 `hermes_native.kb()`(ADR 0033 唯一 import 站)。
+- skip:Langfuse/AgentOps/Phoenix/Helicone —— 都是 **LLM-trace 粒度**,与 STEWARDSHIP 的 **role/card 粒度**对不上;引入=多套服务+许可/收购风险,违 glue-only。Langfuse 记 backlog(仅当未来要 LLM 级可观测=另一个问题)。
+
+### ⑦ 装/部署 — 维持 ruler,设触发线
+- OC 已"自有 IR(roster_v2→manifest)+ 租 fan-out(ruler)" = 正确的 glue 缝;无工具胜过此架构。
+- **rulesync 触发线**(`dyoshikawa/rulesync`,MIT,更活跃,hooks/permissions/subagents 一等公民):仅当 OC 的投影 IR **真要扇出 hooks/permissions/per-role 最小权限**(对齐 [[card-must-carry-role]])时,才考虑换后端;现在不换(ruler 的 skills/subagents 实验态够用)。
+
+## 分阶段落地(D1–D5;均不进 master)
+
+- **D1 发现+评估 glue**(③④):`oc-discover.sh` + `oss-health.sh` + resources.yaml `cli` 两条 + lifecycle §3/§4 接线。纯 curl,零安装。
+- **D2 vet 扫描**(⑥):resources.yaml 注册 skill-scanner/mcp-scanner/gitleaks `cli` + lifecycle §6 vet 流水线 + 一个 `vet.sh` 包装(未装→HITL 安装提示降级)。
+- **D3 维护用量**(⑨):`checkup.py --usage` SQL 聚合 + STEWARDSHIP 接线。
+- **D4 写+验证**(⑤⑧):skill-creator/superpowers 注册为 agent-ops 能力(deploy-time 装) + promptfoo `cli` 注册 + lifecycle §5/§8 + skill 质量线模板 `evals/` 约定。
+- **D5 搜内部 prompt 改造**(②):lifecycle §2 改"LLM 读全表选";⑦ 写入 rulesync 触发线说明。
+
+每阶段过 `validate_roster` + `check_doc_drift` + 相关 selftest;CLI 真实联网/安装验证留 deploy-time(沙箱 egress 受限,见 [[remote-hand-windows-vps-building]] 类网络纪律)。
+
+## 风险 / 边界
+- **沙箱测不了真联网**:curl 类(MCP registry/deps.dev)glue 在本环境只能语法+逻辑验,真值验证在 deploy。
+- **第三方 CLI 安装 = HITL**:skill-scanner/gitleaks/skill-creator 等装进运行时由创始人拍板;glue 只负责"装了就调、没装就提示"。
+- **计量红线**:skill-creator eval 的 executor 必须走计量通道,严禁订阅 OAuth shim([[oauth-haiku-shim-caused-account-ban]])。
+- **promptfoo 被 OpenAI 收购(2026-03)**:留意开源治理走向;当前 MIT 可用。
+
+## 来源(逐节点 subagent 实证)
+MCP Registry API · deps.dev/OpenSSF Scorecard/ScanCode · anthropics/skills skill-creator + obra/superpowers · cisco-ai-defense/skill-scanner + mcp-scanner + gitleaks · ruler/rulesync · promptfoo + skill-creator eval · kanban board schema(task_runs/tasks)+ Langfuse。
