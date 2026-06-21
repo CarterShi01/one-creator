@@ -49,4 +49,16 @@ RUN set -eux; REAL="$(command -v gh)"; \
     chmod +x "$REAL"
 ENV GH_CONFIG_DIR=/home/hermeswebui/.hermes/gh
 
+# Cache-bust root-fix (kept LAST so it never invalidates the costly node/gh layers
+# above). Static is served `?v=<WEBUI_VERSION>` with immutable 1y cache (routes.py
+# _serve_static). The base image has no .git/_version.py → version detection returns
+# the CONSTANT "unknown" → ?v=unknown never changes → edited team.js/style.css stay
+# cached forever (the "must hard-refresh after every deploy" bug). Stamp a per-build
+# version into api/_version.py (the designed fallback): this RUN re-executes whenever
+# the base image changes (static changed → base rebuilt → FROM digest changes → cache
+# miss → fresh timestamp), so ?v= flips and the immutable cache busts exactly when
+# content changed; stays cached (same version) when nothing changed.
+RUN set -eux; APIDIR="$(python3 -c 'import api,os;print(os.path.dirname(api.__file__))')"; \
+    printf "__version__ = 'oc-%s'\n" "$(date +%Y%m%d%H%M%S)" > "$APIDIR/_version.py"
+
 # CMD (/hermeswebui_init.bash) inherited from base — do not override.
