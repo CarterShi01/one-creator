@@ -1,5 +1,7 @@
 # Team 管理面板设计 — 在 WebUI 看到并管理我的 team
 
+> ⚠️ **已被取代(2026-06-21)→ [`design/team-portal-ui.md`](design/team-portal-ui.md)**(resource-centric 资源管理总门户,v2 元模型后从 0 重设计)。本文是 **role-centric org-chart 旧设计**(v2 前),其 4 个已实现视图(Graph/Roster/Reuse/Calibrate)在新设计里降级为镜头之一并入。保留作决策史 + webui fork plumbing 实现参考。
+
 > 目标:在 webui 里**看到全局 + 钻取每层/每角色/每工具的能力(skill+tool+来源)+ 体现复用层级 + 每个 skill/tool 详情 + (未来)LLM 命中率校准节点定位**。
 > 经 3 路 OSS 调研(2026-06)。数据真相源已就位:`team/roster.yaml`(角色元数据单一源)· `team/plugins.yaml`(CC 插件+共享层)· `team/engines.yaml`(引擎)· `team/routing.md`(任务→角色+交接)· `docs/super-team-map.md`(L0–L6)· `team/HANDS.md`(L4a/L4b)。
 
