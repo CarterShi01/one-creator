@@ -23,6 +23,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 # reflux 模块(deposit/digest/rotate)——agent 容器把 ./brain-mcp 挂到 /one-creator/brain-mcp:ro
 BRAIN_MCP = os.environ.get("OC_BRAIN_MCP_DIR", "/one-creator/brain-mcp")
@@ -65,6 +66,55 @@ def run_worker(role, digest_file):
     print(json.dumps(payload, ensure_ascii=False))
 
 
+# ── 候选台账(webui promote 红点 + gen-portal-view 枚举的数据源)──────────────────────────
+# reflect 跑完 diff skills 目录 → 新建/改动的 skill = 候选,记进全局 hermes-home/.oc-candidates.json
+# (role/skill/path/learned_at/note)。门户读它出红点;promote-learned.py 搬运后由 gen-portal 重算消失。
+# ★最小标记:只为"能枚举候选"存在,不是重的 provenance 系统。
+
+
+def _skill_files(skills_dir):
+    snap = {}
+    for root, _d, files in os.walk(skills_dir):
+        if "SKILL.md" in files:
+            p = os.path.join(root, "SKILL.md")
+            try:
+                snap[p] = os.stat(p).st_mtime_ns
+            except OSError:
+                pass
+    return snap
+
+
+def _record_candidates(base_home, role, changed_paths, note, owner):
+    """把本轮新建/改动的 skill 记进全局候选台账(按 role+skill 去重)。path 相对 hermes-home 根。"""
+    led = os.path.join(base_home, ".oc-candidates.json")
+    data = []
+    if os.path.isfile(led):
+        try:
+            data = json.load(open(led, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            data = []
+    if not isinstance(data, list):
+        data = []
+    existing = {(e.get("role"), e.get("skill")): e for e in data if isinstance(e, dict)}
+    learned_at = time.strftime("%Y-%m-%d", time.localtime())
+    recorded = []
+    for p in changed_paths:
+        skill_dir = os.path.dirname(p)
+        skill = os.path.basename(skill_dir)
+        existing[(role, skill)] = {"role": role, "skill": skill,
+                                   "path": os.path.relpath(skill_dir, base_home),
+                                   "learned_at": learned_at, "note": (note or "")[:160]}
+        recorded.append(skill)
+    try:
+        with open(led, "w", encoding="utf-8") as f:
+            json.dump(list(existing.values()), f, ensure_ascii=False, indent=1)
+        if owner is not None and os.geteuid() == 0:
+            os.chown(led, owner.st_uid, owner.st_gid)
+    except OSError:
+        pass
+    return recorded
+
+
 def run_orchestrator(dry_run):
     import reflux
     groups = reflux.build_digest_by_role()
@@ -91,18 +141,26 @@ def run_orchestrator(dry_run):
         # ★UID:agent 容器跑 root,但 hermes-home 属主是 host 对齐用户(如 1003)。worker 写 skill/memory
         # 必须以该 UID 落盘,否则 root 属主文件 = 全栈 1003 读不了 + git-backup 不一致 = 破坏可移植。
         # root 才能 setuid;非 root(如离线测试)就按当前用户跑。
-        popen_kw = {}
+        popen_kw, owner = {}, None
         try:
             owner = os.stat(target_home if os.path.isdir(target_home) else base_home)
             if os.geteuid() == 0 and owner.st_uid != 0:
                 popen_kw = {"user": owner.st_uid, "group": owner.st_gid}
         except (OSError, AttributeError):
             pass
+        # diff skills 前后快照 → 记候选(给 webui promote 红点)
+        skills_dir = os.path.join(target_home, "skills")
+        before = _skill_files(skills_dir)
         try:
             r = subprocess.run([sys.executable, os.path.abspath(__file__),
                                 "--role", role, "--digest-file", df],
                                env=env, timeout=900, **popen_kw)
-            ran.append({"role": role, "rc": r.returncode, "as_uid": popen_kw.get("user", "self")})
+            entry = {"role": role, "rc": r.returncode, "as_uid": popen_kw.get("user", "self")}
+            changed = [p for p, m in _skill_files(skills_dir).items() if before.get(p) != m]
+            if changed:
+                note = (digest.strip().splitlines() or [""])[0]
+                entry["candidates"] = _record_candidates(base_home, role, changed, note, owner)
+            ran.append(entry)
         except subprocess.TimeoutExpired:
             ran.append({"role": role, "rc": "timeout"})
         finally:

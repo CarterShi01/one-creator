@@ -93,3 +93,28 @@ tc_LN06() {
   [ "$ok" = 1 ] && case_pass "同机 codex:自动注册 brain-mcp 进 CODEX_HOME/config.toml(无需人敲)" \
     || case_fail "自动注册未写进 config.toml"
 }
+
+CASE LN07 learn auto "webui promote:候选台账 → gen-portal-view 出 pending_promote + 全文 + promote 命令"
+tc_LN07() {
+  local H; H="$(mktemp -d)"
+  local sk="$H/profiles/dev/skills/sd/ln07-cand"; mkdir -p "$sk"
+  printf -- '---\nname: ln07-cand\ndescription: 测试候选\n---\n# 全文\nXYZ-marker\n' > "$sk/SKILL.md"
+  printf '[{"role":"dev","skill":"ln07-cand","path":"profiles/dev/skills/sd/ln07-cand","learned_at":"2026-06-22","note":"测试来源"}]' \
+    > "$H/.oc-candidates.json"
+  # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
+  local out; out="$(OC_HERMES_HOME="$H" python3 - "$REPO_DIR" <<'PY' 2>&1
+import sys, importlib.util as u
+repo=sys.argv[1]; sys.path.insert(0, repo+"/team/scripts")
+s=u.spec_from_file_location("g", repo+"/team/scripts/gen-portal-view.py"); g=u.module_from_spec(s); s.loader.exec_module(g)
+c=g._candidates(set())
+ok = bool(c) and c[0]["skill"]=="ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
+     and "promote-learned.py --role dev --skill ln07-cand" in (c[0].get("promote_cmd") or "") \
+     and c[0].get("note")=="测试来源"
+print("OK" if ok else "FAIL "+str(c)[:120])
+PY
+)"
+  rm -rf "$H"
+  printf '%s' "$out" | grep -q "^OK" \
+    && case_pass "候选 → portal:pending_promote + 全文 content + 可复制 promote 命令(webui 红点数据契约)" \
+    || case_fail "gen-portal-view 候选数据契约不符:$(printf '%s' "$out" | tail -c 120)"
+}

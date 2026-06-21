@@ -90,10 +90,19 @@ def main(argv):
         res = json.loads(r.stdout)
     except Exception:  # noqa: BLE001
         res = {"error": (r.stderr or r.stdout)[-300:]}
-    # 写进资源中心成功 → 删候选副本(内容已进 as-code,可溯)
+    # 写进资源中心成功 → 删候选副本(内容已进 as-code,可溯)+ 从候选台账删该条(红点减一)
     if res.get("ok") and not a.dry_run:
         shutil.rmtree(os.path.dirname(src), ignore_errors=True)
         res["removed_candidate"] = os.path.relpath(os.path.dirname(src), a.hermes_home)
+        _led = os.path.join(a.hermes_home, ".oc-candidates.json")
+        if os.path.isfile(_led):
+            try:
+                _data = [e for e in json.load(open(_led, encoding="utf-8"))
+                         if not (isinstance(e, dict) and e.get("role") == a.role and e.get("skill") == a.skill)]
+                json.dump(_data, open(_led, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                res["ledger_updated"] = True
+            except Exception:  # noqa: BLE001
+                pass
     print(json.dumps(res, ensure_ascii=False, indent=2))
     sys.exit(0 if "error" not in res else 1)
 

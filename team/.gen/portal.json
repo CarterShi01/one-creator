@@ -14,7 +14,8 @@
     "marketplaces": 9,
     "orphans": 0,
     "no_desc": 0,
-    "thin_roles": 6
+    "thin_roles": 6,
+    "pending_promote": 0
   },
   "resources": [
     {
@@ -2760,5 +2761,6 @@
       "tool": null,
       "tool_exists": null
     }
-  ]
+  ],
+  "candidates": []
 }

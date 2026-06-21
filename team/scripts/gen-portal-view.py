@@ -12,12 +12,57 @@ P2/P3 再加 matrix(资源×角色三态)· pipeline(真相源→手血缘)· pl
 """
 import json
 import os
+import re
 import sys
+
+import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import roster_v2 as rv2  # noqa: E402
+
+
+def _toks(s):
+    return {t for t in re.split(r"[-_]", (s or "").lower()) if len(t) > 2}
+
+
+def _candidates(res_names):
+    """读候选台账(reflect 记的 Hermes 自学 skill)→ webui promote 评审用:描述/来源/近似已有/promote 命令。
+    门户只读;真正 promote 仍人工跑命令。台账 = hermes-home/.oc-candidates.json(OC_HERMES_HOME 可覆盖)。"""
+    home = os.environ.get("OC_HERMES_HOME") or os.path.join(os.path.dirname(TEAM), "hermes-home")
+    led = os.path.join(home, ".oc-candidates.json")
+    if not os.path.isfile(led):
+        return []
+    try:
+        data = json.load(open(led, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for e in data if isinstance(data, list) else []:
+        if not isinstance(e, dict) or not e.get("skill"):
+            continue
+        role, skill, rel = e.get("role"), e.get("skill"), e.get("path") or ""
+        smd = os.path.join(home, rel, "SKILL.md")
+        desc, content = "", ""
+        if os.path.isfile(smd):
+            try:
+                txt = open(smd, encoding="utf-8").read()
+                content = txt[:4000]                      # 全文(点开看;门户读不到 hermes-home 故 gen 期嵌入)
+                if txt.startswith("---"):
+                    fm = yaml.safe_load(txt.split("---", 2)[1]) or {}
+                    desc = (fm.get("description") or "").strip()
+            except Exception:  # noqa: BLE001
+                pass
+        # 近似已有(防重复 promote):资源中心有没有名字共享有意义 token 的
+        similar = sorted(n for n in res_names if n != skill and (_toks(skill) & _toks(n)))
+        out.append({
+            "role": role, "skill": skill, "path": rel, "desc": desc, "content": content,
+            "learned_at": e.get("learned_at"), "note": e.get("note") or "",
+            "exists": os.path.isfile(smd), "similar_declared": similar[:3],
+            "promote_cmd": f"python3 team/learn/promote-learned.py --role {role} --skill {skill}",
+        })
+    return out
 
 
 def build():
@@ -112,17 +157,20 @@ def build():
     lifecycle = [{"station": s, "tool": t, "tool_exists": (t in res_names) if t else None}
                  for (s, t) in LIFECYCLE]
 
+    # ── 候选 skill(Line B 自学的,待人工 promote;门户红点 + L6 评审)──
+    candidates = _candidates(res_names)
+
     stats = {
         "resources": len(res_views), "roles": len(role_views),
         "by_kind": dict(kinds), "marketplaces": len(marketplaces),
         "orphans": len(health["orphans"]), "no_desc": len(health["no_desc"]),
-        "thin_roles": len(thin_roles),
+        "thin_roles": len(thin_roles), "pending_promote": len(candidates),
     }
     return {
         "schema": "portal/v1", "team": roster.get("team", "team"),
         "stats": stats, "resources": res_views, "roles": role_views,
         "marketplaces": marketplaces, "health": health,
-        "planes": planes, "lifecycle": lifecycle,
+        "planes": planes, "lifecycle": lifecycle, "candidates": candidates,
     }
 
 
