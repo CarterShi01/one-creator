@@ -69,6 +69,13 @@ hooks:
     enabled: true
     desc: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
 
+  - name: squad-restore          # → ~/.claude/hooks/oc-squad-restore.sh
+    intent: session-start
+    file: squad-restore.sh
+    scope: global
+    enabled: true
+    desc: "squad 恢复(ADR 0038/0039):按 slug 从脑拉本项目 squad→物化角色到可见位;脑不可达用缓存降级。自门控(未配置=no-op),无需 gate"
+
   - name: equip-init             # → ~/.claude/hooks/oc-equip-init.sh
     intent: session-start
     file: equip-init.sh

@@ -65,7 +65,10 @@ def register(mcp, *, io, persona=None):
         slug = await P.slug_only(ctx, project=project)
         if not slug:
             return {"error": "no project resolved(传 project= 或让客户端报 roots)"}
-        return {"slug": slug, "enabled": _read(slug)}
+        # configured = squad.yaml 已存在(用户开过)。迁移期未配置时手侧 sync 应 no-op,不剪掉
+        # apply 铺的 all-enabled(否则空 squad 会误删全部)。一旦 enable 过即 configured=True。
+        return {"slug": slug, "enabled": _read(slug),
+                "configured": os.path.isfile(REG.squad_path(slug))}
 
     @mcp.tool()
     async def squad_set(project: str | None = None, kind: str = "profile",

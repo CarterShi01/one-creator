@@ -39,15 +39,22 @@ if not active_slug:
     except Exception:
         active_slug = ""
 
-for sub in ("agents", "commands", "hooks"):
+for sub in ("agents", "agents-library", "commands", "hooks"):
     os.makedirs(os.path.join(HOME, sub), exist_ok=True)
 
-PREAMBLE = ("你是 OC 的「{role}」执行 subagent(ADR 0011/0013 收窄单元)。只做交给你的【这一张卡】:"
-            "用你被授予的工具在卡的 scope 内完成,做完返回**简明结果**(做了什么 + 是否满足验收)给 driver。\n"
-            "铁律:① 你**没有看板/brain-mcp 工具**——board I/O 归 driver,你不碰;② 若这张卡要做的动作命中 "
-            "**7 类硬门**(merge/push 主干·删数据·花钱·对外发送·改凭证·民族语言法务·改运行栈上线)→ **不要做**,"
-            "返回 `BLOCKED: <门>`,由 driver 交回创始人 YES;③ 发现需别的角色/跨项目的活 → 在结果里说明(suggest),"
-            "**不自己建卡/改 board 结构**;④ 只在本卡 scope 内行动,不顺手碰别的。")
+# ADR 0038/0039 物化模型:全部角色 spec 装【本地库 agents-library/】(默认全 disabled),
+# 手侧 squad-sync 按本项目 squad 物化到可见位 agents/。OC_SQUAD_DEFAULT:
+#   "all"(默认,迁移期)= apply 时把全部角色也铺到 agents/(= 旧行为,零回归);
+#   "squad"            = 只装库,active 交给 squad-sync(SessionStart 按 slug 物化)。
+LIBDIR = os.path.join(HOME, "agents-library")
+ACTIVEDIR = os.path.join(HOME, "agents")
+_SQUAD_MODE = os.environ.get("OC_SQUAD_DEFAULT", "all")
+
+# 纯 spec preamble(ADR 0038):profile 文件 = 干净角色 spec,**无"卡"字样**。card 收窄壳
+# (本卡 scope / 不碰 board / suggest-not-create)由 /work 在 spawn 时临场注入;7 硬门是手的全局规则
+# (driver SOUL / CLAUDE.md),不在每个 profile 里兜。这样同一 spec 服务【本地委派】与【/work 跑卡】两途。
+PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,用你被授予的工具完成,"
+            "返回简明结果(做了什么 + 是否满足验收)。职责与边界见下。")
 
 # ADR 0034 v2:hand/project/skills/mcp/description 经 roster_v2.role_view 派生(v2 结构 labels/descriptor/bind)。
 sys.path.insert(0, os.path.join(team, "scripts"))
@@ -78,17 +85,29 @@ for r in roles:
     fm.append("---")
     body = (PREAMBLE.format(role=name) + "\n\n"
             f"职责与边界:{v['description'] or ''}\n")   # 全原生:description 含 【交付物】/【不做】
-    with open(os.path.join(HOME, "agents", f"{name}.md"), "w", encoding="utf-8") as f:
-        f.write("\n".join(fm) + "\n\n" + body)
+    doc = "\n".join(fm) + "\n\n" + body
+    # 全部角色 spec → 本地库(默认 disabled);squad-sync 据本项目 squad 物化到可见位。
+    with open(os.path.join(LIBDIR, f"{name}.md"), "w", encoding="utf-8") as f:
+        f.write(doc)
+    if _SQUAD_MODE != "squad":   # 迁移期 "all":也铺到可见位 = 旧行为零回归
+        with open(os.path.join(ACTIVEDIR, f"{name}.md"), "w", encoding="utf-8") as f:
+            f.write(doc)
     made.append((name, cls, tools))
 
-# prune:roster 里存在但本次未部署的角色(别的项目的项目级 profile / hand=none)→ 删其 agent 残留。
-# 只动 roster 定义的角色名,绝不碰用户自有的 agents(真·收敛,与下面 hooks prune 同philosophy)。
+# prune:roster 里存在但本次未部署的角色(别的项目的项目级 profile / hand=none)→ 删其库 + 可见位残留。
+# 只动 roster 定义的角色名,绝不碰用户自有的 agents(真·收敛)。
 _deployed = {n for n, _, _ in made}
 for _r in roles:
     _nm = _r.get("name")
     if _nm and _nm not in _deployed:
-        _ap = os.path.join(HOME, "agents", f"{_nm}.md")
+        for _d in (LIBDIR, ACTIVEDIR):
+            _ap = os.path.join(_d, f"{_nm}.md")
+            if os.path.exists(_ap):
+                os.remove(_ap)
+# "squad" 模式:apply 不铺可见位 → 清掉本次已部署角色在可见位的旧残留(交给 squad-sync 按 squad 重铺)。
+if _SQUAD_MODE == "squad":
+    for _n in _deployed:
+        _ap = os.path.join(ACTIVEDIR, f"{_n}.md")
         if os.path.exists(_ap):
             os.remove(_ap)
 

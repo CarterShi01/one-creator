@@ -69,7 +69,9 @@ def main():
     check("dev.md 生成", bool(dev))
     check("dev = write 工具(Edit/Write/Bash)", set(["Read", "Edit", "Write", "Bash"]) <= set(fm_tools(dev)), str(fm_tools(dev)))
     check("dev 不写 model: tc-code(继承会话,非 Hermes①)", "tc-code" not in dev)
-    check("dev 含硬门 BLOCKED 规则 + 无看板工具说明", "BLOCKED" in dev and "没有看板" in dev)
+    # ADR 0038:profile 文件 = 纯 spec,**无 card 收窄壳**(7 硬门提全局、无看板工具说明/卡 scope 由 /work spawn 注入)。
+    check("dev 是纯 spec(无'这一张卡'/'没有看板'卡语言)", "这一张卡" not in dev and "没有看板" not in dev)
+    check("dev 含角色身份 + 职责边界", "「dev」" in dev and "职责与边界" in dev)
     # 只读+测试:qa = read_test(Bash 有,Edit/Write 无)
     qa = read(os.path.join(A, "qa.md"))
     check("qa = read_test(有 Bash 无 Edit/Write)",

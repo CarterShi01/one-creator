@@ -47,15 +47,15 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - **风险**:动 `project.py` resolve → 已保 legacy 兼容 + 既有 selftest 全绿 ✓。
 - **🔲 待部署**:改 brain-mcp 源码 → `--force-recreate brain-mcp`(挂载改 py 须 force)+ 真 MCP 客户端打 squad_get/set。**需 founder 显式 OK 才动 live 脑**(reflux-v3 运行态保护)。
 
-## P2 — 物化层(apply.sh 库化 + enable/disable 原语 + SessionStart)
+## P2 — 物化层(apply.sh 库化 + enable/disable 原语 + SessionStart)✅ 代码完成 2026-06-22(待部署验)
 **目标**:profile 装本地库 + 按 squad 物化到可见位;手侧 enable/disable 本地瞬时;session 重启恢复。
-- [ ] **apply.sh 改物化语义**(`team/bridge/cc/apply.sh`):
-  - 全部 `hand!=none` 角色 spec → 本地库(`~/.claude/agents-library/`);**默认 all-enabled 全物化到 `~/.claude/agents/`(迁移期=现行为零回归)**。
-  - profile 文件**去 card-scoped PREAMBLE**(:45),回归纯 spec(SOUL+描述+工具);card 壳移到 P3 的 /work spawn 注入。
-- [ ] **enable/disable 平台中立原语**(新 `team/scripts/squad.py` 或并入 projector):读 squad(经 brain-mcp 或本地)→ 把指定资源在"库 ↔ 可见位"搬;按 kind 投(profile→agents/、skill→skills/、mcp→.mcp)。CC adapter 实现"投到可见位"。
-- [ ] **SessionStart 物化钩子**(扩 `team/bridge/cc/hooks/equip-init.sh` 或新 `squad-restore`):读 `.oc/` 拿 slug → brain-mcp `squad_get` → 物化 enabled 到可见位;脑不可达 → 用落盘副本 + 提示"未对齐"。`ambient.yaml` 注册。
-- **验**:① `enable dev` → `~/.claude/agents/dev.md` 出现、`disable dev` → 移回库,瞬时无后台;② 杀 session 重开 → SessionStart 自动恢复 squad;③ profile 文件无"卡"字样;④ 断 brain-mcp → 落盘副本仍在 + 提示。
-- **风险**:apply.sh 是物化核心 + JIT 依赖它。**默认 all-enabled 保零回归**;隔离 HOME(`OC_CC_HOME`)先验再动真 `~/.claude`。
+- [x] **apply.sh 库化**:全部角色 spec → 本地库 `~/.claude/agents-library/`;**`OC_SQUAD_DEFAULT=all`(默认迁移期)也铺可见位 = 零回归**,`=squad` 则只装库交 squad-sync;profile 文件**去 card PREAMBLE → 纯 spec**(角色身份+职责边界,无"卡"字样)。
+- [x] **enable/disable/jit 原语**:`team/bridge/cc/hooks/lib/squad-sync.py`(jit 纯本地库→可见;sync/enable/disable 经脑 squad_get/set + 缓存降级)。**worker 用 jit(纯本地)→ 不需 squad_get,ADR 0011 失明不破**。
+- [x] **共享 brain-mcp 客户端** `hooks/lib/oc_mcp.py`(生产侧,不依赖 e2e;squad-sync 复用,去重)。
+- [x] **SessionStart 物化钩子** `hooks/squad-restore.sh` + ambient.yaml:按 slug squad_get→物化;脑不可达→缓存降级;**自门控**(未配置 squad=no-op,迁移期不剪 all-enabled)。
+- **验**:[x] apply 迁移模式 19 库/19 可见;squad 模式 19 库/0 可见;[x] profile 纯 spec(grep 无卡语言);[x] squad-sync jit/sync/disable/enable + 缓存降级 + 不删用户自有 agent(selftest 7/7);[x] selftest_projector 30/30(纯 spec 断言);squad 11/11。
+- **风险**:已隔离 HOME 验,未碰真 `~/.claude`;默认 all-enabled 保零回归。
+- **🔲 待部署**:同 P1,brain-mcp force-recreate + 真客户端验 squad_get/set。
 
 ## P3 — 命令面(work.md 加 plan / team.md 删 C 加 enable)
 **目标**:拆卡迁 /work;/team 收为队伍 + enable/disable。
