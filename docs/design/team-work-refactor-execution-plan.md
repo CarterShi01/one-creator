@@ -1,0 +1,105 @@
+---
+doc: design
+title: "执行计划 — ADR 0038(/team↔/work 命令面)+ 0039(每项目资产中心化)落地"
+adrs: ["0038", "0039", "0004", "0037"]
+last_reconciled: "2026-06-22"
+---
+
+# 执行计划:0038 + 0039 落地
+
+> **transient 执行计划**(实现完成后,现状归 [command-surface](command-surface.md) + [per-project-home](per-project-home.md),本文留作落地轨迹)。
+> 实现**在分支上做,不直接推 master**(代码改动比文档风险高)。每阶段独立可验、**迁移期零回归优先**。
+> 勾选 `[x]` 标完成。真相源 = 代码;每阶段完成把现状补进对应 design 章节 + `last_reconciled`。
+
+## 依赖与顺序(为什么这个次序)
+
+```
+P0 roster 去硬编码(独立·trivial)
+        │
+P1 ★地基:0039 中心化(squad 存储 + .oc/ 锚 + brain-mcp 意图)   ← 物化层依赖它
+        │
+P2 物化层(apply.sh 库化 + enable/disable 原语 + SessionStart)  ← 命令依赖它
+        │
+P3 命令面(work.md 加 plan / team.md 删C加enable)
+        │
+P4 安全提全局 + 切默认 disabled + 端到端收口
+```
+
+**零回归铁律**:P2 把 apply.sh 改"库 + 按 squad 物化"时,**默认 all-enabled(= 完全等于现行为)**;只有等 P2 的 enable/disable + SessionStart 物化、P1 的 squad 读写都验稳,P4 才把默认切 disabled。任何一步都能停在"和今天一样"的安全态。
+
+---
+
+## P0 — roster 去 cto "唯一" 硬编码(地基·低风险)
+**目标**:让"能拆卡 = 持 kanban-orchestrator 能力"在 roster 文案上也成立(机制本就支持多编排器)。
+- [ ] `team/roster.yaml:50` cto descriptor:"唯一建卡派活的编排器,别的角色都不拆卡" → "通用/默认编排器(持 kanban-orchestrator;领域编排器可在各自域内拆卡)"。
+- [ ] 重生成:`team/scripts/gen-team.sh`(或对应 gen)。
+- **验**:`gate.py`/路由 selftest 分数恒等(纯文案,不应动路由);`selftest_team` 绿。
+- **风险**:无(文案)。
+
+## P1 — ★0039 中心化地基(squad 存储 + .oc/ 锚 + brain-mcp 意图)
+**目标**:每项目 squad 能脑侧按 slug 存、手经 brain-mcp 取;`.oc/` 锚统一。**这是物化层的前提**。
+- [ ] **squad.yaml schema**:定 `hermes-home/projects/<slug>/squad.yaml` 结构(enabled: {profiles:[], skills:[], mcp:[], plugins:[]})。写 `hermes-home/projects/README.md` 一节。
+- [ ] **brain-mcp 意图**:新 `brain-mcp/squad_api.py`(或并入 project 域):
+  - `squad_get(project=None)` → 读 `projects/<slug>/squad.yaml`(slug 经 `project.py` resolve);空文件返回空集。
+  - `squad_set(project=None, enable=[], disable=[])` → 改写该文件(幂等)。
+  - **hand 面 + cockpit 都注册**(squad 管理是手的日常,非 cockpit-only);`server.py` register。
+- [ ] **.oc/ 锚统一**:
+  - `brain-mcp/project.py`:`_marker_slug` 增读 `.oc/project`(一行 slug),**保留兼容读 legacy `.oc-project`**;新写一律 `.oc/`。
+  - `brain-mcp/projects_sync.py`:远程壳写 `.oc/project`(统一,替 `.oc/project.yaml` 或并存兼容)。
+- [ ] **selftest_squad**:建临时 slug → squad_set → squad_get 往返;`.oc/project` 解析;legacy `.oc-project` 兼容。
+- **验**:① 一个 slug 写 enable=[dev,qa] → 另"进程"squad_get 拿到(模拟跨机经 brain-mcp);② `.oc/project` 与 legacy 都解析到同 slug;③ 非 git 临时目录放 `.oc/project` 也能 resolve。
+- **风险**:动 `project.py` resolve(身份核心)→ 必须保 legacy 兼容 + 现有 project selftest 全绿。
+- **部署**:改 brain-mcp 源码 → `--force-recreate brain-mcp`(挂载改 py 须 force,见记忆),重连。
+
+## P2 — 物化层(apply.sh 库化 + enable/disable 原语 + SessionStart)
+**目标**:profile 装本地库 + 按 squad 物化到可见位;手侧 enable/disable 本地瞬时;session 重启恢复。
+- [ ] **apply.sh 改物化语义**(`team/bridge/cc/apply.sh`):
+  - 全部 `hand!=none` 角色 spec → 本地库(`~/.claude/agents-library/`);**默认 all-enabled 全物化到 `~/.claude/agents/`(迁移期=现行为零回归)**。
+  - profile 文件**去 card-scoped PREAMBLE**(:45),回归纯 spec(SOUL+描述+工具);card 壳移到 P3 的 /work spawn 注入。
+- [ ] **enable/disable 平台中立原语**(新 `team/scripts/squad.py` 或并入 projector):读 squad(经 brain-mcp 或本地)→ 把指定资源在"库 ↔ 可见位"搬;按 kind 投(profile→agents/、skill→skills/、mcp→.mcp)。CC adapter 实现"投到可见位"。
+- [ ] **SessionStart 物化钩子**(扩 `team/bridge/cc/hooks/equip-init.sh` 或新 `squad-restore`):读 `.oc/` 拿 slug → brain-mcp `squad_get` → 物化 enabled 到可见位;脑不可达 → 用落盘副本 + 提示"未对齐"。`ambient.yaml` 注册。
+- **验**:① `enable dev` → `~/.claude/agents/dev.md` 出现、`disable dev` → 移回库,瞬时无后台;② 杀 session 重开 → SessionStart 自动恢复 squad;③ profile 文件无"卡"字样;④ 断 brain-mcp → 落盘副本仍在 + 提示。
+- **风险**:apply.sh 是物化核心 + JIT 依赖它。**默认 all-enabled 保零回归**;隔离 HOME(`OC_CC_HOME`)先验再动真 `~/.claude`。
+
+## P3 — 命令面(work.md 加 plan / team.md 删 C 加 enable)
+**目标**:拆卡迁 /work;/team 收为队伍 + enable/disable。
+- [ ] **work.md**(`team/bridge/commands/work.md`):加 `/work plan`:
+  - 软分派(一句话→单卡 park;目标→完整拆解:进任意 kanban-orchestrator 角色 + 两阶段路由 + 递归);
+  - 硬落卡(点头才 `team_commit`);头部带"先问要不要上板"边界纪律;cockpit-only 说明;
+  - 跑卡:**JIT-enable assignee**(库→可见位)+ **spawn 时注入 card 收窄壳**(本卡 scope/不碰 board/suggest-not-create)。
+- [ ] **team.md**(`team/bridge/commands/team.md`):
+  - 删 §C 编排段、删 "/track 并入" 说明、删 equip 旧动词;
+  - 加 `/team enable|disable <资源>`(接 brain-mcp squad_set + 本地物化原语);
+  - `/team <问题>` consult 吸收"该开什么"推荐(`equip.py` 降为后端引擎);
+  - **修文档漂移**:team_surface 已不返回 native `kanban_decompose` system_prompt(ADR 0033)→ 路由 = 描述本身。
+- [ ] apply.sh 命令物化:确认 work.md/team.md 按 surfaces 投;退役命令 prune 名单更新(track 早已在)。
+- **验**:① `/work plan "修登录"`→单卡草案→点头落;`/work plan "重构支付"`→多卡带依赖草案;② `/work` 领卡 JIT-enable assignee 能 spawn;③ `/team enable dev qa` 后本地直接对话能委派;④ `/team <问题>` 给推荐。
+- **风险**:命令 spec 改动靠 LLM 遵循;端到端要真跑(隔离 HOME + 真 brain-mcp)。
+
+## P4 — 安全提全局 + 切默认 disabled + 端到端收口
+- [ ] **7 硬门提全局**:写进 driver SOUL / 手 CLAUDE.md(本地 + 看板两模式都覆盖);确认 /work 跑卡仍标硬门。
+- [ ] **切默认 disabled**:P1-P3 验稳后,apply.sh 默认从 all-enabled → 全 disabled(squad 驱动);首跑提示"用 /team enable 组队"。
+- [ ] **文档 reconcile**:command-surface.md / per-project-home.md / commands/README.md 补"已实现"现状 + file:line + `last_reconciled`;本执行计划勾完。
+- [ ] **端到端测试矩阵**(下表)全过。
+- **风险**:切默认 disabled 是行为变更的最后一步,放最后且可秒回退(改默认值)。
+
+## 端到端测试矩阵(P4 验收)
+| # | 场景 | 期望 |
+|---|---|---|
+| T1 | `/work plan` 一句话 | 单卡草案 → 点头 → 落板 |
+| T2 | `/work plan` 复杂目标 | 多卡带依赖草案 → 点头 → 落板 |
+| T3 | `/work` 领卡 | JIT-enable assignee → spawn → work_signal 回写 |
+| T4 | 本地无卡:`/team enable dev qa` → 对话 | 原生委派给 dev/qa,无看板 |
+| T5 | session 断重开 | SessionStart 按 slug 恢复 squad |
+| T6 | 跨机(手≠脑) | 手经 brain-mcp squad_get 拿到同 slug squad |
+| T7 | 非 git 项目目录 + `.oc/project` | resolve slug + squad 正常 |
+| T8 | 脑不可达 | 落盘副本可用 + "未对齐"提示 |
+| T9 | `/team <问题>` | 推荐该开哪些角色+能力(只读) |
+| T10 | 多编排器 | 给某角色 bind kanban-orchestrator → `/work plan` 能路由到它 |
+
+## 落地纪律
+- **分支做,不推 master**(代码);每阶段一个 commit,message 引 ADR 0038/0039 + 阶段号。
+- **brain-mcp 改 py → `--force-recreate brain-mcp`**;改 env 须 force(记忆)。
+- **隔离 HOME 先验**(`OC_CC_HOME`=临时目录)再碰真 `~/.claude`。
+- **vendor 不碰**(本次全在 team/ + brain-mcp + docs;不动 hermes-agent/webui fork)。
+- 每阶段完成:更新本文件勾选 + 对应 design 章节现状。
