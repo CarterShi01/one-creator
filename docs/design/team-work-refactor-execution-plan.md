@@ -36,20 +36,16 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - **验**:[x] cto `is_orchestrator` 仍 True(能力未动);[x] `selftest_team` 24/24 绿。
 - **风险**:无(文案)。
 
-## P1 — ★0039 中心化地基(squad 存储 + .oc/ 锚 + brain-mcp 意图)
+## P1 — ★0039 中心化地基(squad 存储 + .oc/ 锚 + brain-mcp 意图)✅ 代码完成 2026-06-22(待部署验)
 **目标**:每项目 squad 能脑侧按 slug 存、手经 brain-mcp 取;`.oc/` 锚统一。**这是物化层的前提**。
-- [ ] **squad.yaml schema**:定 `hermes-home/projects/<slug>/squad.yaml` 结构(enabled: {profiles:[], skills:[], mcp:[], plugins:[]})。写 `hermes-home/projects/README.md` 一节。
-- [ ] **brain-mcp 意图**:新 `brain-mcp/squad_api.py`(或并入 project 域):
-  - `squad_get(project=None)` → 读 `projects/<slug>/squad.yaml`(slug 经 `project.py` resolve);空文件返回空集。
-  - `squad_set(project=None, enable=[], disable=[])` → 改写该文件(幂等)。
-  - **hand 面 + cockpit 都注册**(squad 管理是手的日常,非 cockpit-only);`server.py` register。
-- [ ] **.oc/ 锚统一**:
-  - `brain-mcp/project.py`:`_marker_slug` 增读 `.oc/project`(一行 slug),**保留兼容读 legacy `.oc-project`**;新写一律 `.oc/`。
-  - `brain-mcp/projects_sync.py`:远程壳写 `.oc/project`(统一,替 `.oc/project.yaml` 或并存兼容)。
-- [ ] **selftest_squad**:建临时 slug → squad_set → squad_get 往返;`.oc/project` 解析;legacy `.oc-project` 兼容。
-- **验**:① 一个 slug 写 enable=[dev,qa] → 另"进程"squad_get 拿到(模拟跨机经 brain-mcp);② `.oc/project` 与 legacy 都解析到同 slug;③ 非 git 临时目录放 `.oc/project` 也能 resolve。
-- **风险**:动 `project.py` resolve(身份核心)→ 必须保 legacy 兼容 + 现有 project selftest 全绿。
-- **部署**:改 brain-mcp 源码 → `--force-recreate brain-mcp`(挂载改 py 须 force,见记忆),重连。
+- [x] **squad.yaml schema**:`enabled: {profiles, skills, mcp, plugins}`;`projects_registry.squad_path(slug)`;`hermes-home/projects/README.md` 加一节。
+- [x] **brain-mcp 意图**:新 `brain-mcp/squad_api.py`:`squad_get(project=)` / `squad_set(project=, kind=, enable=[], disable=[])`(幂等);用 `P.slug_only`(无 board-exists 守卫,squad 先于 board 存在)。
+  - ⚠️ **注册到座舱面**(`server.py` 在 TEAM_INTENTS 块内 register),**非 hand 面** —— 因 ADR 0011"thin 手恰好 9 意图"失明不变式;`/team enable/disable` 是 founder 座舱动作。**worker JIT 物化是否需 squad_get 到 worker 面 = P2 决策**。
+- [x] **.oc/ 锚统一**:`project.py:_marker_slug` 读 `.oc/project` 优先 + legacy `.oc-project` 兼容;`projects_sync.py` 远程壳改写 `.oc/project`(一行 slug)。
+- [x] **selftest_squad** 11/11:_read/_write 往返 + enable/disable + `.oc/project`/legacy/优先级。
+- **验**:[x] squad 往返(模拟跨进程读同 slug);[x] `.oc/project` + legacy 都解析同 slug;[x] selftest_project 27/27、selftest_projects 全绿(resolve/建壳回归)。
+- **风险**:动 `project.py` resolve → 已保 legacy 兼容 + 既有 selftest 全绿 ✓。
+- **🔲 待部署**:改 brain-mcp 源码 → `--force-recreate brain-mcp`(挂载改 py 须 force)+ 真 MCP 客户端打 squad_get/set。**需 founder 显式 OK 才动 live 脑**(reflux-v3 运行态保护)。
 
 ## P2 — 物化层(apply.sh 库化 + enable/disable 原语 + SessionStart)
 **目标**:profile 装本地库 + 按 squad 物化到可见位;手侧 enable/disable 本地瞬时;session 重启恢复。

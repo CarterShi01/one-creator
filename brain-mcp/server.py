@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import persona as PERSONA  # noqa: E402  (ADR 0011: persona 决定注册哪一层)
 import work_api  # noqa: E402   (EXECUTE 纵切)
+import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import team_api  # noqa: E402   (ORCHESTRATE 纵切,cockpit-only)
@@ -86,6 +87,7 @@ recall_api.register(mcp, io=_io, persona=_per)
 # thin 手 `tools/list` = 恰好 9 个执行意图,降级工具连出现都不出现(ADR 0011 失明在 wire 上成立)。
 if PERSONA.TEAM_INTENTS <= _surface:
     team_api.register(mcp, io=_io, persona=_per)
+    squad_api.register(mcp, io=_io, persona=_per)   # squad 管理随座舱面(同 team;worker 失明保 9)
 if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)
 

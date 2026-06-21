@@ -71,18 +71,21 @@ def _git_root(path):
 
 
 def _marker_slug(root):
-    """`<repo-root>/.oc-project` first non-comment line → slug. Explicit override that
-    is host- & clone-dir-name-independent (the most robust cross-machine key)."""
-    try:
-        p = os.path.join(root, ".oc-project")
-        if os.path.isfile(p):
-            with open(p, encoding="utf-8") as fh:
-                for line in fh:
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        return normalize(line)
-    except OSError:
-        pass
+    """Project-side slug anchor, first non-comment line → slug. Host- & clone-dir-name-
+    independent, **git not required** (a plain file in any dir) — the robust cross-machine
+    key for non-git projects (ADR 0039). Unified location `.oc/project`; legacy single-file
+    `.oc-project` still read for back-compat. New writers use `.oc/project`."""
+    for rel in (".oc/project", ".oc-project"):   # 统一 .oc/ 优先;legacy 单文件兜底
+        try:
+            p = os.path.join(root, rel)
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as fh:
+                    for line in fh:
+                        line = line.strip()
+                        if line and not line.startswith("#"):
+                            return normalize(line)
+        except OSError:
+            pass
     return None
 
 
@@ -171,6 +174,17 @@ def _known_boards():
         return K.known_boards()
     except Exception:
         return []
+
+
+async def slug_only(ctx=None, *, project=None):
+    """Resolve just the project slug — **no board-exists guard** (unlike resolve()).
+    For per-project assets (squad/memory, ADR 0039) that exist independent of whether a
+    kanban board was created yet: explicit project > roots(launch dir) > None."""
+    if project:
+        s = normalize(project)
+        if s:
+            return s
+    return await _roots_slug(ctx)
 
 
 async def resolve(ctx=None, *, project=None, board=None, exists_check=None):

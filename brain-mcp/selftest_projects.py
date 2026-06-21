@@ -108,10 +108,11 @@ def main():
     # 远程项目 mogo-remote 应建出壳 + .oc 指针
     stub = reg.read("mogo-remote")["local_workdir"]
     check("远程项目建出壳目录", os.path.isdir(stub), stub)
-    check("壳内有 .oc/project.yaml 指针", os.path.isfile(os.path.join(stub, ".oc", "project.yaml")),
-          os.path.join(stub, ".oc", "project.yaml"))
-    ptr = reg._load_yaml(os.path.join(stub, ".oc", "project.yaml"))
-    check("壳指针 slug 正确", ptr.get("slug") == "mogo-remote", ptr)
+    # ADR 0039:统一锚 = .oc/project(一行 slug),非旧 .oc/project.yaml
+    anchor = os.path.join(stub, ".oc", "project")
+    check("壳内有 .oc/project 锚", os.path.isfile(anchor), anchor)
+    import project as proj
+    check("壳锚 slug 正确(project._marker_slug)", proj._marker_slug(stub) == "mogo-remote", proj._marker_slug(stub))
     check("壳内有 REMOTE-PROJECT.md 说明", os.path.isfile(os.path.join(stub, "REMOTE-PROJECT.md")), stub)
 
     # 全局 workspaces.json:含 idea-evl(本地真目录)+ mogo-remote(壳),不含缺 clone 的

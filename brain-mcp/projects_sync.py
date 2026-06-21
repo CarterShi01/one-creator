@@ -81,15 +81,15 @@ def seed_from_workspaces(dry=False):
 # ── sync:注册表 → 句柄(建壳)+ 全局 workspaces.json ─────────────────────────
 
 def _ensure_stub(handle, slug, dry=False):
-    """远程项目的薄壳:建目录 + .oc/project.yaml 指针(slug)。返回 (action)。"""
+    """远程项目的薄壳:建目录 + .oc/project slug 锚(统一锚,ADR 0039)。返回 (action)。"""
     if dry:
         return "would-stub" if not os.path.isdir(handle) else "stub-exists"
     os.makedirs(os.path.join(handle, ".oc"), exist_ok=True)
-    ptr = os.path.join(handle, ".oc", "project.yaml")
+    # 统一 slug 锚 = .oc/project(一行 slug,project.py:_marker_slug 读这个);免 git、本地/远程同款。
+    ptr = os.path.join(handle, ".oc", "project")
     if not os.path.isfile(ptr):
         with open(ptr, "w", encoding="utf-8") as f:
-            f.write(f"# OC remote-project stub handle → 中心记录见 hermes-home/projects/{slug}/\n"
-                    f"slug: {slug}\nremote: true\n")
+            f.write(f"# OC remote-project stub → 中心记录 hermes-home/projects/{slug}/\n{slug}\n")
     # 一个可见的占位说明,免得有人以为是空 repo
     rm = os.path.join(handle, "REMOTE-PROJECT.md")
     if not os.path.isfile(rm):

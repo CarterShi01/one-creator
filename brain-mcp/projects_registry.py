@@ -45,6 +45,12 @@ def memory_path(slug):
     return os.path.join(project_dir(slug), "memory.md")
 
 
+def squad_path(slug):
+    """本项目手上开了哪些资源 = projects/<slug>/squad.yaml(ADR 0039,运行态,按 slug,
+    脑侧权威;手经 brain-mcp 读、物化到平台可见位)。与 memory.md/project.yaml 同处。"""
+    return os.path.join(project_dir(slug), "squad.yaml")
+
+
 # ── 扁平 yaml(k: v)读写,无 pyyaml 依赖 ─────────────────────────────────────
 
 def _coerce(v):
