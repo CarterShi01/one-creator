@@ -73,8 +73,9 @@ team/
 ├── bridge/                    # ★〈OC〉external_bridge + 外部执行层(原生没有)
 │   ├── engines.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
 │   └── cc/                    #   CC「工作模式」投影:commands/(team·work·reflux) · hooks/ · tool-policy.yaml
-├── team-ops/                  # ★〈OC〉团队健康闭环(测团队设计):binding · STEWARDSHIP · checkup.py · routing/
-├── scripts/                   # 物化(声明→运行态):install-team · gen-profiles ★ · gen-team · equip · oc-cc …
+├── team-ops/                  # ★〈OC〉治理 team(operate ON):checkup.py · STEWARDSHIP · binding · routing/ · oc-discover/oss-health/vet(生命周期节点)
+├── discuss/                   # ★〈OC〉议事面(operate WITH,ADR 0032):oc-discuss.py council 驱动器 —— 独立线,非 team-ops
+├── scripts/                   # 物化(声明→运行态)的编译/校验机器:roster_v2 · manifest · projector · install-team · gen-* · validate_roster · check_doc_drift · equip · oc-cc …
 ├── docs/                      # routing.md(任务→角色) · HANDS.md(加手标准)
 ├── eval/                      # 测『已交付工作』(独立核验):validators/(dev·qa·security·mongolist)
 ├── reference/                 # 外部 OSS 参考(git submodule,只挖不跑)
