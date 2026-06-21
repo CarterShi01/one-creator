@@ -66,3 +66,16 @@ tc_LN04() {
     && case_pass "codex AGENTS.md 带 /learn(读 spec 照做)+ Line B 回流(learn_deposit)= 两条线都通 codex" \
     || case_fail "codex 投影缺 /learn 或回流(AGENTS.md=$had)= 平台通用性漂移"
 }
+
+CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"
+tc_LN05() {
+  local U="$REPO_DIR/team/bridge/oc-init.sh" S="$REPO_DIR/team/bridge/cc/oc-init.sh" ok=1
+  bash -n "$U" 2>/dev/null || ok=0                                  # 统一入口语法
+  bash -n "$S" 2>/dev/null || ok=0                                  # cc shim 语法
+  grep -q "command -v claude" "$U" && grep -q "command -v codex" "$U" || ok=0   # 检测 cc+codex
+  grep -q 'project.sh "$p" --apply' "$U" || ok=0                    # 逐平台 apply
+  grep -q "OC_INIT_PLATFORMS=cc" "$S" && grep -q "oc-init.sh" "$S" || ok=0      # cc 旧入口委托(锁 cc)
+  [ "$ok" = 1 ] \
+    && case_pass "统一 oc-init 检测 cc+codex 逐个 apply;cc 旧入口委托(锁 cc)= 一键多平台" \
+    || case_fail "oc-init 多平台入口结构不符"
+}
