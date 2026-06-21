@@ -120,10 +120,23 @@ print(f"# [codex adapter] materialize → {HOME}")
 print(f"# AGENTS.md 生成(角色 {len(deployed)} · standing ambient 指令降级自 ambient.yaml)")
 print("# skills 投影(roster.skills → CODEX_HOME/skills/<name>/SKILL.md)走 projector(ruler 后端);本器只落 AGENTS.md + MCP。")
 print("#")
-print("# ⬇ MCP 注册命令(codex 0.138+ 原生;在 Codex 主机跑;brain-mcp 手面 = worker :8930):")
-_ip = os.environ.get("OC_TS_IP", "<OC_TS_IP>")
+# brain-mcp 注册:同机有 codex CLI + 有真 OC_TS_IP → **自动注册**(像 CC apply 那样,无需人再敲);
+# 否则(跨机 / 没 codex / 没 IP)→ 打印命令供复制到 codex 主机跑。
+import shutil, subprocess
+_ip = os.environ.get("OC_TS_IP", "")
 _port = os.environ.get("OC_BRAIN_PORT", "8930")
-print(f"codex mcp add brain-mcp --url http://{_ip}:{_port}/mcp")
+_url = f"http://{_ip or '<OC_TS_IP>'}:{_port}/mcp"
+if _ip and shutil.which("codex"):
+    subprocess.run(["codex", "mcp", "remove", "brain-mcp"], capture_output=True)
+    _r = subprocess.run(["codex", "mcp", "add", "brain-mcp", "--url", _url], capture_output=True, text=True)
+    if _r.returncode == 0:
+        print(f"# ✅ 自动注册 brain-mcp → {_url}(本机 codex)")
+    else:
+        print(f"# ⚠ 自动注册失败(rc={_r.returncode}):{(_r.stderr or '').strip()[:140]}")
+        print(f"#   手动:codex mcp add brain-mcp --url {_url}")
+else:
+    print("# ⬇ 注册脑(本机无 codex CLI 或未设 OC_TS_IP → 复制到 codex 主机跑;worker 面 :8930):")
+    print(f"codex mcp add brain-mcp --url {_url}")
 PY
 
 # resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。

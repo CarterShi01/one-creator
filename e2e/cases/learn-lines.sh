@@ -79,3 +79,17 @@ tc_LN05() {
     && case_pass "统一 oc-init 检测 cc+codex 逐个 apply;cc 旧入口委托(锁 cc)= 一键多平台" \
     || case_fail "oc-init 多平台入口结构不符"
 }
+
+CASE LN06 learn auto "一键:同机有 codex 时 adapter 自动注册 brain-mcp 进 config.toml(无 codex→skip)"
+tc_LN06() {
+  command -v codex >/dev/null 2>&1 || { case_skip "本机无 codex CLI,跳过自动注册测"; return; }
+  local H; H="$(mktemp -d)"   # CODEX_HOME 隔离 → 不碰真 ~/.codex
+  OC_TS_IP=100.80.85.62 CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" \
+    bash "$REPO_DIR/team/bridge/codex/apply.sh" >/dev/null 2>&1 || true
+  local ok=0
+  grep -q "mcp_servers.brain-mcp" "$H/config.toml" 2>/dev/null \
+    && grep -q "100.80.85.62" "$H/config.toml" 2>/dev/null && ok=1
+  rm -rf "$H"
+  [ "$ok" = 1 ] && case_pass "同机 codex:自动注册 brain-mcp 进 CODEX_HOME/config.toml(无需人敲)" \
+    || case_fail "自动注册未写进 config.toml"
+}

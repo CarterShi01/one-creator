@@ -119,6 +119,7 @@
 | **LN03** | auto | 搬运:promote-learned 候选区→资源中心 + 删候选副本 | 学习·搬运 |
 | **LN04** | auto | 通用性:codex adapter 把 Line A(/learn)+ Line B(回流)投进 AGENTS.md | 学习·平台通用 |
 | **LN05** | auto | 一键多平台:oc-init 检测在装平台逐个 apply;cc 旧入口委托统一入口 | 学习·一键安装 |
+| **LN06** | auto | 一键:同机有 codex 时 adapter 自动注册 brain-mcp 进 config.toml(无 codex→skip) | 学习·一键安装 |
 | **KX01** | auto | kanban_sweep(座舱专属) 确定性(reclaimed/promoted,零 spawn) | housekeeping |
 | **KX02** | auto | recall_board(view=digest) 分桶(running/ready/blocked/done) | 看板刷新 |
 | **KX03** | auto | work_context(fetch=) 缺附件优雅报错(attachment_get 已折入) | 错误处理 |
