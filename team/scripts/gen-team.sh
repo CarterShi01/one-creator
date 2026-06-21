@@ -32,3 +32,6 @@ if os.path.exists(hm): o+=['## 👤 Human-only(不建 agent,补全 org chart)','
 os.makedirs('.gen',exist_ok=True)
 open('.gen/TEAM.md','w',encoding='utf-8').write('\n'.join(o)+'\n'); print(f".gen/TEAM.md 生成:{n} agent / {len(rows)} division")
 PY
+# webui 视图派生物(前端零绑定逻辑;同源 role_view/resolve_resources)
+python3 scripts/gen-roster-view.py    # .gen/roster.v1.json(org tree 镜头)
+python3 scripts/gen-portal-view.py    # .gen/portal.json(资源门户,design/team-portal-ui.md)
