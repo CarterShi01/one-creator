@@ -31,6 +31,8 @@ python3 "$TEAM_DIR/scripts/gen-profiles.py"
 # ADR 0034:产出 webui Team tab 用的 v1 扁平 roster 视图(.gen/roster.v1.json,经 role_view 解析),
 # 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
 python3 "$TEAM_DIR/scripts/gen-roster-view.py"
+# resource-centric 门户数据(.gen/portal.json;含 webui promote 红点的 candidates/pending_promote)
+python3 "$TEAM_DIR/scripts/gen-portal-view.py"
 
 # 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
 # 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。

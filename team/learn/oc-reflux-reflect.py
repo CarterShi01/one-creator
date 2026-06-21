@@ -115,6 +115,19 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
     return recorded
 
 
+def _regen_portal():
+    """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。容器(/one-creator)与主树都试一遍。"""
+    src_repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for base in ("/one-creator/team", os.path.join(src_repo, "team")):
+        gp = os.path.join(base, "scripts", "gen-portal-view.py")
+        if os.path.isfile(gp):
+            try:
+                subprocess.run([sys.executable, gp], capture_output=True, timeout=60)
+            except Exception:  # noqa: BLE001
+                pass
+            return
+
+
 def run_orchestrator(dry_run):
     import reflux
     groups = reflux.build_digest_by_role()
@@ -173,6 +186,8 @@ def run_orchestrator(dry_run):
         return
     # 全部角色处理完 → 归档 pending,下周从干净开始(可回滚不删)
     rotated = reflux._rotate_pending()
+    if any(e.get("candidates") for e in ran):   # 有新候选 → 刷新 portal.json(webui 红点)
+        _regen_portal()
     print(json.dumps({"ok": True, "ran": ran, "rotated_to": rotated}, ensure_ascii=False))
 
 
