@@ -1,7 +1,8 @@
 ---
 id: "0024"
 title: "能力三面(skill/MCP/agents)联邦分层:项目层落 hermes-home/projects/<slug>/,build 时统一激活,profile 守正交"
-status: accepted
+status: superseded
+superseded_by: "0039"
 date: 2026-06-15
 decision: "把 skill/MCP/agents 从『profile 专属资源』升级为『联邦分层资产』(全局永驻 + 项目层 `hermes-home/projects/<slug>/` + 精选 tap 供应链),切 workspace 时由一个『build 时 workspace-activation 钩子』统一套用三面(绕开 mcp 无热重载),profile 保持正交、仅用 `default_profile` 指针绑定;并配 discover→vet→integrate→maintain 融合流水线(`/skill-intake`)。"
 why: "融合开源 skill 将高频化,但 Hermes 现在把 skill/mcp 只挂在 profile 一根轴上(skill 的 external_dirs 显式不认 cwd;mcp_servers 在 per-profile config.yaml、build 时加载、无 per-workspace reload)——想让某能力只在某项目生效,今天只能克隆 profile = 撞 CLAUDE.md 禁的『每项目一个 profile』反模式;且 skill 一多就拖垮选对率与上下文预算(>90%→~13%、超 ~30-50 个明显退化)。正确范式我们已为『记忆』写过(0021/0005 两层联邦、冲突项目胜、引用不吞并),能力是第二类该遵守同一法的资产;分层 scoping 本身就是限爆炸的主控手段。"
@@ -17,6 +18,8 @@ session: "2026-06-15 融合开源 skill 高频化 → 找/融/管流程 + 是否
 ---
 
 # 0024. 能力三面(skill/MCP/agents)联邦分层
+
+> ⛔ **已被 [ADR 0039](0039-per-project-assets-centralized-brain-slug-anchor.md) 取代**(2026-06-22)。本 ADR 的每项目能力路线(roster `project:` 标签 + repo `.claude/` + 项目感知 apply.sh)押在"项目是 git + 手脑同机"假设上,跨机 / 非 git 项目不成立。每项目资产改走 0039 的中心化模式(脑侧 `projects/<slug>/squad.yaml` 按 slug + `.oc/` 免 git 锚 + 手经 brain-mcp 物化)。下文留作决策史。
 
 > **一句话(Y-statement)**:在"融合开源 skill 将高频化、而 Hermes 把 skill/mcp **只挂在 profile 一根轴**上(`external_dirs` 不认 cwd、`mcp_servers` build 时加载)"下,面对"想要项目专属能力就被迫克隆 profile = 反模式,且 skill 一多拖垮选对率/上下文",我们决定**把 skill/MCP/agents 升级为联邦分层资产**(沿用记忆 0021/0005 的两层联邦法),项目层落**已存在且已随 notebook 自动备份**的 `hermes-home/projects/<slug>/`,**build 时由一个 workspace-activation 钩子统一套用三面**,profile 用 `default_profile` 指针绑定、**保持身份正交**;放弃"破坏正交做项目专属人格"与"把能力塞进各自代码 repo",以达成**能力随项目精确收窄、又不锁死身份、不污染外部 repo、随 notebook 复利**,接受 **mcp 项目层只能 build 时(非会话中途)切换**。
 
