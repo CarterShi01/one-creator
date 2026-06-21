@@ -145,7 +145,8 @@ golden set task→role → 混淆矩阵 + per-role precision/recall。off-diagon
 - **真相源单向**:门户只读;改 team 仍改 repo 的 roster/resources(bindings)。
 - **代码 + commit 全英文**(社区可回流,同 kanban-graph)。
 
-### 分期
+### 分期(P1-P3 已实现,代码完成待 deploy 视觉验证;P4 待做)
+> 进度(2026-06-21):P1 ✅ · P2 ✅ · P3 ✅ 代码完成(one-creator `work/team-portal-ui` 数据层 + fork `oc-deploy` 前端;node 逻辑实测过,视觉验证需 deploy)。P4 待做。
 | 期 | 交付 | 价值 |
 |---|---|---|
 | **P1 资源库存** | gen-portal-view + /api/team/portal + **L1 目录**(kind 切换/facet/health 徽章/label 列)+ 资源详情抽屉 + search-first | 立刻"看到我所有资源",中心转向资源 |
