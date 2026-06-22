@@ -603,7 +603,7 @@ resources:
   does: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。
   invoke: tool
   transport: cli
-  endpoint: team/team-ops/pipeline/discover/discover.sh
+  endpoint: team/team-ops/pipeline/discover/discover.py
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
@@ -614,7 +614,7 @@ resources:
   does: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
   invoke: tool
   transport: cli
-  endpoint: team/team-ops/pipeline/evaluate/health.sh
+  endpoint: team/team-ops/pipeline/evaluate/health.py
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④

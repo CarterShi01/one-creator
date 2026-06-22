@@ -23,15 +23,15 @@ n_res=$(cd team/scripts && python3 -c "import roster_v2 as r;print(len(r.load_re
 sec "站3 搜外部 — oc-discover 四类(网络容错)"
 for m in "mcp $KW_MCP" "plugin $KW_PLUGIN" "profile $KW_PROFILE" "skill $KW_SKILL"; do
   set -- $m; mode=$1; kw=$2
-  out="$(bash team/team-ops/pipeline/discover/discover.sh "$mode" "$kw" 2>&1)"
+  out="$(python3 team/team-ops/pipeline/discover/discover.py "$mode" "$kw" 2>&1)"
   if echo "$out" | grep -qE "•|^- |不可达"; then ok "discover $mode '$kw'(有结果或优雅降级)"; else no "discover $mode '$kw' 异常: $(echo "$out"|head -1)"; fi
 done
-bash team/team-ops/pipeline/discover/discover.sh bogus x >/dev/null 2>&1 && no "非法 mode 应非零退" || ok "非法 mode 正确报错退出"
+python3 team/team-ops/pipeline/discover/discover.py bogus x >/dev/null 2>&1 && no "非法 mode 应非零退" || ok "非法 mode 正确报错退出"
 
 sec "站4 评估 — oss-health(网络容错)"
-out="$(bash team/team-ops/pipeline/evaluate/health.sh "$REPO" 2>&1)"
+out="$(python3 team/team-ops/pipeline/evaluate/health.py "$REPO" 2>&1)"
 if echo "$out" | grep -q '"stars"' || echo "$out" | grep -q "不可达"; then ok "oss-health $REPO(真值或优雅降级)"; else no "oss-health 异常: $(echo "$out"|head -1)"; fi
-bash team/team-ops/pipeline/evaluate/health.sh >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
+python3 team/team-ops/pipeline/evaluate/health.py >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
 
 sec "站5 写/取 — skill-creator 在真相源 + bind 到 team-builder"
 grep -q "name: skill-creator" team/resources.yaml && ok "skill-creator 已登记 resources.yaml(kind:skill)" || no "skill-creator 未登记"
@@ -63,7 +63,7 @@ sec "team-ops-mcp — 工具集 == 节点 == 注册(R1 一致性不变式)"
 TOOLS=$(grep -oE "^def team_[a-z_]+" team/team-ops/mcp/server.py 2>/dev/null | sed 's/^def //' | sort | tr '\n' ' ')
 [ "$TOOLS" = "team_apply team_checkup team_discover team_evaluate team_roster_read team_vet " ] \
   && ok "server.py 暴露恰好 6 个预期工具" || no "team-ops-mcp 工具集漂移: [$TOOLS]"
-miss=""; for s in discover/discover.sh evaluate/health.sh vet/vet.sh apply/apply.sh; do
+miss=""; for s in discover/discover.py evaluate/health.py vet/vet.sh apply/apply.sh; do
   [ -f "team/team-ops/pipeline/$s" ] || miss="$miss $s"; done
 [ -z "$miss" ] && ok "pipeline 节点脚本齐(discover/evaluate/vet/apply)" || no "缺节点脚本:$miss"
 grep -q "name: team-ops" team/resources.yaml && grep -q "mcp: team-ops" team/roster.yaml \

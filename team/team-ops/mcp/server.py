@@ -58,7 +58,7 @@ def team_discover(kind: str, query: str) -> dict:
     """
     if kind not in {"skill", "mcp", "plugin", "profile"}:
         return {"ok": False, "error": f"kind 必须是 skill/mcp/plugin/profile,收到 {kind!r}"}
-    return _run(["bash", os.path.join(PIPE, "discover", "discover.sh"), kind, query])
+    return _run(["python3", os.path.join(PIPE, "discover", "discover.py"), kind, query])
 
 
 @mcp.tool()
@@ -69,7 +69,7 @@ def team_evaluate(repo: str) -> dict:
     返回:{license, stars, forks, open_issues, desc}(打 deps.dev,免 key)。
     注:OpenSSF 安全分此端点不给,要分需另跑 Scorecard CLI。
     """
-    return _run(["bash", os.path.join(PIPE, "evaluate", "health.sh"), repo])
+    return _run(["python3", os.path.join(PIPE, "evaluate", "health.py"), repo])
 
 
 @mcp.tool()

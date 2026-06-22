@@ -13,8 +13,8 @@
 team/team-ops/
 ├── README.md                本文(team-ops 索引)
 ├── pipeline/                ← 生命链路的可执行节点工具,一节点一目录
-│   ├── discover/discover.sh     ③ 搜外部:MCP Registry / OpenAgentSkill / plugin marketplace / awesome-list
-│   ├── evaluate/health.sh       ④ 评估复用:deps.dev 健康信号(license/stars/forks/issues)
+│   ├── discover/discover.py     ③ 搜外部:MCP Registry / OpenAgentSkill / plugin marketplace / awesome-list
+│   ├── evaluate/health.py       ④ 评估复用:deps.dev 健康信号(license/stars/forks/issues)
 │   ├── vet/vet.sh               ⑥ 第三方安全 vet:链式扫描器(未装→降级 checklist)
 │   └── apply/apply.sh           ⑦ 落地:path-scoped 提交 team/ + 脑侧 install-team(立即生效)
 ├── mcp/                     ← team-ops-mcp(stdio):把 pipeline/* 包成 typed 工具给 team-builder 调
