@@ -22,3 +22,6 @@
 [submodule "team/reference/harness"]
 	path = team/reference/harness
 	url = https://github.com/revfactory/harness
+[submodule "team/reference/SkillClaw"]
+	path = team/reference/SkillClaw
+	url = https://github.com/AMAP-ML/SkillClaw
