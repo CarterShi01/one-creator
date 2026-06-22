@@ -29,8 +29,9 @@ last_reconciled: "2026-06-22"
 ② 项目侧锚点 — <项目目录>/.oc/                  只放 slug 指针;纯文件、免 git、跨机无关
      .oc/project    一行 = slug(本地/远程统一;吸收旧 .oc-project 文件 + 远程壳 .oc/project.yaml)
 
-③ 手侧物化 — ~/.claude/… 或平台原生位          一次性、可弃,每 session 重建,不是真相
-     SessionStart:读 .oc/ 拿 slug → brain-mcp 按 slug 拉 squad → 物化角色/能力到可见位
+③ 手侧 — ~/.claude/… 或平台原生位             可弃,从脑刷新,不是真相
+     SessionStart/启动前:读 .oc/ 拿 slug → brain-mcp 按 slug 拉 squad → 刷新本地 squad 缓存
+     CC:全加载(角色都在)+ PreToolUse 门按缓存放行;Codex:adapter 只装 squad 的 .toml(详见 command-surface §4)
 ```
 
 ## 2. 脑侧:`hermes-home/projects/<slug>/`

@@ -7,7 +7,7 @@ last_reconciled: "2026-06-22"
 
 # 手侧命令面
 
-> 当前状态(目标态;实现按 ADR 0038 分阶段落地,迁移期默认全 enabled 保零回归)。
+> 当前状态(已实现+部署,ADR 0038/0039)。CC = 全加载 + PreToolUse 门按 squad 放行(默认 **B**:未配置 squad = 全拦 OC 角色 = 就当没 team);Codex = 只装 squad 的 `.toml`。
 > 手(CC/Codex/… L2 通用手)消费 OC 的入口 = **两条 slash 命令**。本文讲"手怎么用 OC",
 > 与"卡怎么产生"([card-sources](card-sources.md))、"卡怎么执行"([execution-model](execution-model.md))、
 > "大脑侧意图纵切"([interaction-alignment](interaction-alignment.md))分层。决策史见 ADR 0038;行为以代码为准。
@@ -42,8 +42,8 @@ last_reconciled: "2026-06-22"
 | `/team` | 看团队树 + 资源(标 kind / 已开-未开 / 谁是 orchestrator) | `team_surface`/`team_roster` |
 | `/team <问题>` | **只读咨询**:谁来干 / 结构 / 可行性 / 缺啥能力 / **为这任务该开什么**(推荐,不动手) | `team_surface` 描述路由 → team-consult;`equip.py` 当推荐引擎 |
 | `/team discuss <议题>` | 多角色异步议事出纪要 | `team_discuss` → team-discuss(chair) |
-| `/team enable <资源…>` | **开**:把资源 spec 暴露到可见位;**经 brain-mcp 写脑侧 squad**(按 slug)= 当场持久 + 跨 session/跨机自动恢复 | brain-mcp squad_set + adapter 物化 |
-| `/team disable <资源…>` | **关**:脑侧 squad 去掉 + 本地从可见位移回库 | brain-mcp squad_set + adapter |
+| `/team enable <资源…>` | **开**:经 brain-mcp 写脑侧 squad + 本地缓存(按 slug)→ CC 的 PreToolUse 门 live 读 → **同会话即时放行**;持久 + 跨机 | brain-mcp squad_set + squad 缓存 |
+| `/team disable <资源…>` | **关**:脑侧 squad 去掉 + 本地缓存 → 门即时拦该角色 | brain-mcp squad_set + squad 缓存 |
 
 **读写分明**:`<问题>` 只读(含"该开什么"的推荐)· `enable/disable` 才写。没有 suggest —— 推荐归 consult、执行归 enable。
 
@@ -71,39 +71,43 @@ last_reconciled: "2026-06-22"
 - **cockpit-only**:`team_commit`/`team_surface` 是 `is_orchestrator()` 闸的座舱意图;打工手跑 `/work plan` 得到干净"不在本面"。
 
 ### 跑卡时的收窄壳(spawn 时注入,不写死进 profile)
-`/work` 干卡前对 assignee **JIT-enable**(库 → 可见位,纯本地)再 spawn;spawn 时**临场注入**:本卡 scope + "不碰 board(I/O 归 driver)" + suggest-not-create。
+`/work` 干卡:assignee 须在本项目 squad(全加载 + PreToolUse 门按 squad 放行,见 §4)。门挡了就 `/team enable <assignee>`(即时生效,无需重启)再 spawn;spawn 时**临场注入**:本卡 scope + "不碰 board(I/O 归 driver)" + suggest-not-create。
 → profile 文件本身 = **干净 spec**(无"卡"字样);card 收窄只在执行卡这条路径出现。
 
-## 4. 物化:装全本地库 + 手侧本地开关
+## 4. 物化:全加载 + 运行期硬门(选 B)
+
+CC **不热重载** agent(会话启动定死注册表;实测 mid-session 物化的角色 `Agent type not found`)。故弃"文件增删"模型,改**全加载 + 运行期门**:
 
 ```
-一次性静态装(apply.sh 跑少数几次)
-   全部资源 spec → 本地"库"(CC=~/.claude/agents-library/ 等),默认全 disabled(不进可见位)
+一次性静态装(apply.sh)
+   全部角色 spec → 库 agents-library/ + 可见位 agents/(CC 启动全进注册表)
 
-手侧本地开关(/team enable|disable;每次,零后台往返)
-   库 ⇄ 平台可见位   纯本地文件操作,瞬时,不跑 LLM,不回 OC 后台
+运行期门(PreToolUse oc-squad-gate;每次 Agent 调用)
+   读本项目 squad 缓存 → 非 squad 的 OC 角色 → permissionDecision:deny(内置 agent 放行)
+   选 B:未配置 squad = 全拦 OC 角色 = 就当没 team
 
-card 模式 JIT-enable
-   /work 干卡前自动把 assignee 从库搬进可见位再 spawn
+enable/disable(/team)
+   改脑侧 squad + 本地缓存 → 门每次 live 读缓存 → 即时生效、零重启
 ```
 
-- **enabled 集 = 脑侧按 slug 存的 squad**(中心化,见 §4.1 + [per-project-home](per-project-home.md)),**不进 as-code `roster.yaml`**(roster = 队伍池子真相;squad = 这项目开了谁)。
-- **平台中立**:每个 `bridge/<plat>/apply.sh` 实现一个原语 = "把 enabled 资源 spec 投到本平台可见位"。加 L2 平台 = 加一个 adapter(ADR 0007 ③物化),其他通用手白拿同套开关。
+- **CC = 全加载 + PreToolUse 硬门**:物理全装(无文件增删 → 绕开 CC 不热重载),运行期由门按 squad 放行/deny。enable 改缓存 → 门 live 读 → **同会话即时生效**。
+- **Codex = 只装 squad 的 .toml**:Codex 的 PreToolUse 不覆盖 subagent 调用、SubagentStart 不能 block → 无 hook 硬门,故用**文件在不在**当门:adapter 只写 enabled 角色的 `agents/<role>.toml`,B 未配置=不写=没 team;改 squad 要重 apply(Codex 无 live 门)。spawn 显式-only。
+- **enabled 集 = 脑侧按 slug 存的 squad**(`projects/<slug>/squad.yaml`),**不进 as-code `roster.yaml`**(roster=池子真相;squad=这项目开了谁)。
+- **平台差异收在 adapter**(ADR 0007):CC=门、Codex=文件;同读一份脑侧 squad,殊途同归到"用什么 enable 什么"。
 
-### 4.1 持久化/生命周期(中心化 + JIT,ADR 0039)
+### 4.1 持久化/生命周期(中心化,ADR 0039)
 
-squad 持久化**复用每项目之家的中心化范式**(脑侧按 slug 存、手经 brain-mcp 取),因为执行手与脑**不一定同机**、项目**不一定是 git** —— 押在项目 git 的本地文件方案不成立。详见 [per-project-home](per-project-home.md)。
+squad 真相**脑侧按 slug 存**(`hermes-home/projects/<slug>/squad.yaml`,随 hermes-home git 备份),手经 brain-mcp 取 —— 因执行手与脑**不一定同机**、项目**不一定是 git**(押项目 git 的本地文件方案不成立)。详见 [per-project-home](per-project-home.md)。
 
 | | 存哪 | 生命周期 |
 |---|---|---|
-| **项目 squad(唯一真相)** | **脑侧** `hermes-home/projects/<slug>/squad.yaml`(随 hermes-home 自身 git 备份,不碰项目 git) | enable/disable 经 brain-mcp 写它 = 当场持久 + 任何手按同一 slug 都可见 |
-| **手侧物化** | `~/.claude/…`(可弃) | SessionStart 读 `.oc/` 拿 slug → brain-mcp 拉 squad → 物化;每 session 可重建 |
-| **JIT(/work 跑卡)** | 不落盘 | 临时借 assignee,用完即弃,不写 squad |
+| **项目 squad(唯一真相)** | **脑侧** `projects/<slug>/squad.yaml` | enable/disable 经 brain-mcp 写它 = 持久 + 任何手按同一 slug 可见 |
+| **手侧 squad 缓存** | `~/.claude/.oc-squad/<slug>.json`(可弃) | SessionStart / oc-cc.sh 启动前 sync 从脑刷新;**门 live 读它** |
 
-- **跨 session/换机恢复**:真相在脑、按 slug 一拉就回(中心化的 payoff);手侧落盘副本兜底,脑暂不可达也不裸奔。
-- **写脑即持久 + 跨机可见**:故**删掉 `/team save`**(无"本地 vs 共享"两态)与押项目 git 的 `.oc/squad.yaml`(早期版,跨机/非 git 下作废)。
+- **跨 session/换机恢复**:真相在脑、按 slug 一拉就回;手侧缓存兜底(脑暂不可达用旧缓存,门照判)。
+- **写脑即持久 + 跨机可见**:故无 `/team save`;押项目 git 的 `.oc/squad.yaml`(早期版)已作废。
 - **项目侧只留 `.oc/` slug 锚**(免 git);其余每项目资产(身份/记忆/squad)全在脑侧按 slug。
-- **对齐最早设计**:system-model §two-projection-paths 的 skill 侧早用 `skills.disabled` 兑现"装全→默认 disabled→选择打开";本面把 profile 侧补齐同款,并把开关统一成 enable/disable。
+- **对齐最早设计**:system-model §two-projection-paths 的 skill 侧早用 `skills.disabled` 兑现"装全→默认 disabled→选择打开";本面把 profile 侧补齐(全加载 + 门)。
 
 ## 5. 安全护栏
 - **7 硬门 = 手的全局规则**(driver SOUL / 手 CLAUDE.md),本地 + 看板两模式都覆盖:merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 民族语言法务 · 改运行栈上线 —— 撞门停手交回创始人,绝不自动执行。
