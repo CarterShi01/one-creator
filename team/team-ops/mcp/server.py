@@ -119,13 +119,17 @@ def team_roster_read(what: str = "roster", slug: str = "") -> dict:
     elif what == "squad":
         if not slug:
             return {"ok": False, "error": "what=squad 需传 slug"}
-        path = os.path.join(REPO, "hermes-home", "projects", slug, "squad.yaml")
+        hh = _hermes_home()  # ★squad 在 HERMES_HOME(/home/*/.hermes),不在 REPO 下
+        if not hh:
+            return {"ok": False, "error": "找不到 hermes-home"}
+        path = os.path.join(hh, "projects", slug, "squad.yaml")
     else:
         return {"ok": False, "error": f"what 必须是 roster/resources/squad,收到 {what!r}"}
     if not os.path.isfile(path):
         return {"ok": False, "error": f"不存在: {path}"}
+    rel = os.path.relpath(path, REPO) if path.startswith(REPO) else path
     with open(path, encoding="utf-8") as f:
-        return {"ok": True, "path": os.path.relpath(path, REPO), "content": f.read()}
+        return {"ok": True, "path": rel, "content": f.read()}
 
 
 @mcp.tool()
