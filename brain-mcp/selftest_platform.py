@@ -93,12 +93,18 @@ for eng in targets:
     adapter = os.path.join(BRIDGE, adir, "apply.sh")
     has_adapter = os.path.isfile(adapter)
     ambient_supported = bool((proj.get("ambient") or {}).get("supported"))
+    _backend = proj.get("projector") or "self"
     if has_adapter:
         synt = subprocess.run(["bash", "-n", adapter], capture_output=True, text=True)
         check(f"[{eng}] 物化 adapter bridge/{adir}/apply.sh 语法通过", synt.returncode == 0, synt.stderr[-160:])
+    elif _backend == "self":
+        # self 后端(如 hermes)自投影(gen-profiles/install-team),ambient 是引擎原生(cron/dispatcher),
+        # 不经 bridge/<adapter>/apply.sh →"ambient.supported 必须有 bridge adapter"对 self 不适用。
+        check(f"[{eng}] self 后端 → 自投影(gen-profiles 等)+ 原生 ambient,无需 bridge adapter", True,
+              "self 引擎自物化;ambient 是引擎本身提供(非 OC 经 apply.sh 物化)")
     elif ambient_supported:
-        check(f"[{eng}] 声明 ambient.supported 却缺 adapter(bridge/{adir}/apply.sh)", False,
-              "声明支持 ambient 就必须有物化器")
+        check(f"[{eng}] 声明 ambient.supported(非 self 后端)却缺 adapter(bridge/{adir}/apply.sh)", False,
+              "ruler/外部后端声明支持 ambient 就必须有物化器")
     else:
         check(f"[{eng}] 无 adapter = MCP-only 降级(允许;命令/hook 延后)", True,
               "经 MCP 即可当手;命令/hook 为机会性 UX")
