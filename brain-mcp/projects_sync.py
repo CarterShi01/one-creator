@@ -147,6 +147,101 @@ def sync(dry=False):
     return report
 
 
+# ── 统一物化器(ADR 0040 续):registry × squad → 全局 + per-profile scoped 视图 ──────
+# 取代旧 sync(只全局)+ project-workspace-shared.sh(全员软链,无 scope、绝对软链跨容器断)。
+# 写【实文件】→ 经 hermes-home host bind 共享,条目里的路径(/workspace/*)由 webui 容器解析,
+# 故运行位置无关(host / brain-mcp 容器都行)。从 registry 重建(不 merge)→ 自动清非注册表残留。
+
+_NONPROJECT_NAMES = {"home"}   # 保留的非项目入口(Home = /workspace 根),给每个视图都带上
+
+
+def _enabled_profiles(slug):
+    """读 squad.yaml 的 enabled.profiles(stdlib-only mini 解析;缺文件/缺段 → [])。"""
+    try:
+        lines = open(reg.squad_path(slug), encoding="utf-8").read().splitlines()
+    except OSError:
+        return []
+    out, in_profiles = [], False
+    for ln in lines:
+        s = ln.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.endswith(":"):                 # 裸 key(如 enabled: / profiles:)
+            in_profiles = (s[:-1].strip() == "profiles")
+            continue
+        if in_profiles and s.startswith("- "):
+            out.append(s[2:].strip())
+        else:                               # 任何非列表项 → 退出 profiles 段
+            in_profiles = False
+    return out
+
+
+def _project_entries(dry=False):
+    """所有 registry 项目 → [{path,name,slug}](远程项目顺带建薄壳;不做存在性过滤 —— webui 容器自己过滤)。"""
+    out = []
+    for rec in reg.list_all():
+        slug = rec.get("slug")
+        if not slug:
+            continue
+        handle = os.path.abspath(os.path.expanduser(
+            rec.get("local_workdir") or os.path.join(_workspace_root(), slug))).rstrip("/")
+        if bool(rec.get("remote")):
+            _ensure_stub(handle, slug, dry=dry)
+        out.append({"path": handle, "name": slug, "slug": slug})
+    return out
+
+
+def _home_entries(projects):
+    """从现有全局文件里捞出要保留的非项目入口(Home),路径不与项目重叠。"""
+    pset = {p["path"].rstrip("/") for p in projects}
+    existing = _load_json(_global_workspaces_file(), [])
+    return [w for w in existing
+            if (w.get("path") or "").rstrip("/") not in pset
+            and (w.get("name") or "").strip().lower() in _NONPROJECT_NAMES]
+
+
+def _write_views(path, entries, dry):
+    if dry:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.islink(path):                # 旧绝对软链 → 换实文件(根治跨容器 dangling)
+        os.unlink(path)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+
+
+def materialize_views(dry=False):
+    """统一物化:全局(default,全部项目)+ 每个 named profile 的 scoped 视图(= 它在 squad 里的项目)。
+    profile 看哪些项目 = 它被 enable 进哪些项目的 squad(项目粒度 scope 天然落出);Home 给每个视图兜底。"""
+    projects = _project_entries(dry=dry)
+    home = _home_entries(projects)
+    report = {"global": len(home) + len(projects), "profiles": []}
+
+    # 1) 全局(default profile 读它)= Home + 全部项目(从 registry 重建)
+    _write_views(_global_workspaces_file(),
+                 home + [{"path": p["path"], "name": p["name"]} for p in projects], dry)
+
+    # 2) project→enabled profiles 反转 → profile→[projects]
+    prof2projs = {}
+    for p in projects:
+        for prof in _enabled_profiles(p["slug"]):
+            prof2projs.setdefault(prof, []).append(p)
+
+    # 3) 每个 named profile 写自己的 scoped 视图(实文件,替换旧软链)
+    profiles_dir = os.path.join(_hermes_home(), "profiles")
+    try:
+        names = sorted(d for d in os.listdir(profiles_dir)
+                       if os.path.isdir(os.path.join(profiles_dir, d)))
+    except OSError:
+        names = []
+    for prof in names:
+        scoped = prof2projs.get(prof, [])
+        _write_views(os.path.join(profiles_dir, prof, "webui_state", "workspaces.json"),
+                     home + [{"path": p["path"], "name": p["name"]} for p in scoped], dry)
+        report["profiles"].append((prof, [p["slug"] for p in scoped]))
+    return report
+
+
 def main():
     ap = argparse.ArgumentParser(description="注册表 → webui workspace 句柄(建壳)")
     ap.add_argument("--seed-from-workspaces", action="store_true",
@@ -162,16 +257,13 @@ def main():
         for slug, act, path in s:
             print(f"     · {slug:18} {act:11} {path}")
 
-    r = sync(dry=args.dry_run)
-    print(f"  本地 OK:{len(r['local_ok'])}  本地缺 clone(warn):{len(r['local_missing'])}  "
-          f"远程壳:{len(r['remote_stub'])}")
-    for slug, path in r["local_missing"]:
-        print(f"     ⚠ 本地缺工作副本:{slug} → {path}(不登记,请 clone 或改 remote:true)")
-    for slug, act, path in r["remote_stub"]:
-        print(f"     · 远程壳 {slug:18} {act:11} {path}")
-    print(f"  → 写 {r['workspaces_count']} 条进 {r['workspaces_file']}"
-          + ("(dry)" if args.dry_run else ""))
-    print("  下一步:team/scripts/project-workspace-shared.sh 把全局清单软链给各 profile。")
+    r = materialize_views(dry=args.dry_run)
+    print(f"  全局(default profile):{r['global']} 条" + ("(dry)" if args.dry_run else ""))
+    print(f"  per-profile scoped 视图:{len(r['profiles'])} 个 profile(= 它被 enable 进的项目 squad)")
+    for prof, slugs in r["profiles"]:
+        if slugs:
+            print(f"     · {prof:18} → {', '.join(slugs)}")
+    print("  统一物化器:registry × squad → 全局 + per-profile(实文件;取代 project-workspace-shared 软链)。")
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ def main():
     os.environ["OC_MEMORY_ROOT"] = os.path.join(tmp, "memories")
     os.environ["HERMES_WEBUI_STATE_DIR"] = os.path.join(tmp, "webui")
     os.environ["OC_WORKSPACE_ROOT"] = os.path.join(tmp, "workspace")
+    os.environ["HERMES_HOME"] = tmp   # 隔离 _hermes_home()(materialize 写 profiles 目录),不碰真 hermes-home
     os.makedirs(os.environ["OC_WORKSPACE_ROOT"], exist_ok=True)
 
     import projects_registry as reg
@@ -124,6 +125,39 @@ def main():
     check("本地缺 clone 的项目不登记(monge-ai)",
           "/workspace/monge-ai" not in paths and ("monge-ai", "/workspace/monge-ai") in
           [(s, p) for s, p in rep["local_missing"]], rep["local_missing"])
+
+    # ── 5. materialize_views:registry × squad → 全局(全部)+ per-profile scoped(实文件)─────
+    for pslug in ("one-creator", "idea-factory"):
+        wd = os.path.join(os.environ["OC_WORKSPACE_ROOT"], pslug)
+        os.makedirs(wd, exist_ok=True)
+        reg.write(pslug, {"slug": pslug, "local_workdir": wd, "remote": False})
+
+    def _wsq(slug, profiles):   # 写 squad.yaml(enabled.profiles)
+        p = reg.squad_path(slug)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "w").write("enabled:\n  profiles:\n" + "".join(f"  - {x}\n" for x in profiles))
+    _wsq("one-creator", ["agent-ops"])         # 元角色进 one-creator
+    _wsq("idea-factory", ["ruthless-vc"])       # 项目级角色进 idea-factory
+
+    prof_dir = os.path.join(tmp, "profiles")
+    for r in ("agent-ops", "ruthless-vc", "security"):
+        os.makedirs(os.path.join(prof_dir, r), exist_ok=True)
+
+    sync.materialize_views(dry=False)
+
+    def _names(prof):
+        f = os.path.join(prof_dir, prof, "webui_state", "workspaces.json")
+        return [w["name"] for w in json.load(open(f))] if os.path.isfile(f) else []
+    check("materialize: agent-ops 视图含 one-creator(在其 squad)", "one-creator" in _names("agent-ops"), _names("agent-ops"))
+    check("materialize: agent-ops 不含 idea-factory(scope 隔离)", "idea-factory" not in _names("agent-ops"), _names("agent-ops"))
+    check("materialize: ruthless-vc 仅 idea-factory(项目粒度 scope)",
+          "idea-factory" in _names("ruthless-vc") and "one-creator" not in _names("ruthless-vc"), _names("ruthless-vc"))
+    check("materialize: security(空 squad)无任何项目",
+          "one-creator" not in _names("security") and "idea-factory" not in _names("security"), _names("security"))
+    g2 = [w["name"] for w in json.load(open(sync._global_workspaces_file()))]
+    check("materialize: 全局含全部本地项目", "one-creator" in g2 and "idea-factory" in g2, g2)
+    aof = os.path.join(prof_dir, "agent-ops", "webui_state", "workspaces.json")
+    check("materialize: 写实文件非软链(根治跨容器 dangling)", os.path.isfile(aof) and not os.path.islink(aof), aof)
 
     print()
     if _fails:

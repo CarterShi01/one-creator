@@ -196,10 +196,10 @@ if [ "$MAKE_BOARD" -eq 1 ]; then
     && echo "▶ 看板 '$BOARD_SLUG' 已建/切换" || echo "▶ 看板可能已存在(跳过)"
 fi
 
-# 共享 webui workspace 清单:把各 profile 的 webui_state/workspaces.json 软链到全局那份
-# → 在任一 profile 加项目,全员可见(零同步、骑原生)。非致命:出问题只 warn,不中断安装。
-bash "$TEAM_DIR/scripts/project-workspace-shared.sh" "$TEAM_DIR/.gen/roles.tsv" \
-  || echo "⚠️ project-workspace-shared 失败(跳过,不影响其余安装);可单独重跑该脚本"
+# webui 项目视图物化(统一物化器,ADR 0040 续):registry × squad → 全局(default)+ per-profile scoped(实文件)。
+# 取代旧 project-workspace-shared.sh(全员软链、无 scope、绝对软链跨容器 dangling)。非致命:出问题只 warn。
+python3 "$TEAM_DIR/../brain-mcp/projects_sync.py" \
+  || echo "⚠️ projects_sync(webui 视图物化)失败(跳过,不影响其余安装);可单独重跑"
 
 # root 跑(sudo)→ 归还 hermes-home 属主,否则 CC 手读不了 root 的 600 文件
 if [ "$(id -u)" = "0" ]; then

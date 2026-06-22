@@ -94,4 +94,11 @@ def register(mcp, *, io, persona=None):
             cur = [n for n in cur if n not in dset]
         enabled[key] = sorted(cur)
         _write(slug, enabled)
+        # 动态触发:项目下拉 = 谁被 enable 进哪些项目 squad → profile 变即重物化 webui 视图(实时)。
+        if kind == "profile":
+            try:
+                import projects_sync
+                projects_sync.materialize_views()
+            except Exception:
+                pass   # 物化失败不拖垮 squad 写(下次 sync / install-team 自愈)
         return {"slug": slug, "kind": kind, "enabled": enabled}
