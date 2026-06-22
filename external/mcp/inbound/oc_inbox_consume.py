@@ -1,26 +1,27 @@
 #!/usr/bin/env python3
-"""oc_inbox_consume —— LangBot 入站感知的【脑侧消费者】(ADR 0042)。
+"""oc_inbox_consume —— 入站感知的【脑侧消费者 / push 面】(ADR 0042)。
 
-LangBot 转发插件(哑管)只把飞书群里转发的素材写成一个 JSON 落进共享 inbox 目录;
-本脚本跑在 **brain/agent 容器**(有 vendor hermes_cli + 活的 kanban.db),扫 inbox,
+入站子系统 `external/mcp/inbound/` 的 push 脸(pull 脸 = 同目录 server.py 的 MCP)。两脸共用一个
+inbox 基底 + 同一个 `inbox_reader`(路径解析 + URL 抽取一处真相);连接器(LangBot 插件)只写 inbox,
+保持纯哑管。本脚本跑在 **brain/agent 容器**(有 vendor hermes_cli + 活的 kanban.db),扫 inbox,
 每条素材调 `workflow.py instantiate oc-content-intel.yaml --board oc-content --set ...` 落卡 → 触发分析 DAG,
 然后把 JSON 归档。零 LLM、纯 stdlib + subprocess。
 
 ★事件驱动(`--watch`,推荐):inotify 阻塞等 inbox 出新文件,来一条立刻落卡 —— 零轮询、零 cron。
-  飞书是 push 源(长连接 → 插件即时写文件),消费侧也该 push,不该拿 cron 去 poll。
+  IM 是 push 源(长连接 → 插件即时写文件),消费侧也该 push,不该拿 cron 去 poll。
 
-为什么"inbox 文件 + watcher"而非 LangBot 直连大脑:
+为什么"inbox 文件 + watcher"而非连接器直连大脑:
   落卡的唯一路径是 workflow.py(进程内写 kanban.db,需 vendor hermes_cli),它住在脑容器。
-  让 LangBot 只丢文件 = 它保持纯哑管(零依赖、零网络、不撞 6-15);落卡留在脑里(正确归属)。
+  让连接器只丢文件 = 它保持纯哑管(零依赖、零网络、不撞 6-15);落卡留在脑里(正确归属)。
   文件 = 持久缓冲(长连接事件不可重放,trigger 偶尔挂掉文件还在);inotify = 即时触发。两者兼得。
 
-inbox JSON 约定(LangBot 转发插件写):
+inbox JSON 约定(连接器写,见 ../langbot/):
   {"msg_id": "...", "text": "...", "sender": "...", "chat_id": "...", "links": ["https://..."], "ts": 0}
 
 用法:
   oc_inbox_consume.py --watch [--inbox DIR] [--board SLUG]      ← 常驻、事件驱动(生产用这个)
   oc_inbox_consume.py [--inbox DIR] [--board SLUG] [--dry]       ← 扫一遍即退(手动/排障)
-  生产部署 = compose 服务 oc-inbox-watcher(脑镜像跑 --watch);见 docker-compose.langbot.yml。
+  生产部署 = compose 服务 oc-inbox-watcher(脑镜像跑 --watch);见 docker-compose.inbound.yml。
 """
 import argparse
 import json
@@ -30,14 +31,15 @@ import subprocess
 import sys
 import time
 
-DEFAULT_INBOX = os.environ.get("OC_LARK_INBOX", "/one-creator-inbox")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inbox_reader as R  # 共享 inbox 路径解析 + URL 抽取(pull/push 同一处真相)
+
+DEFAULT_INBOX = R.inbox_dir()
 DEFAULT_WORKFLOW = os.environ.get(
     "OC_CONTENT_WORKFLOW", "/one-creator/workflows/oc-content-intel.yaml")
 DEFAULT_BOARD = os.environ.get("OC_CONTENT_BOARD", "oc-content")
 WORKFLOW_PY = os.environ.get(
     "OC_WORKFLOW_PY", "/one-creator/workflows/scripts/workflow.py")
-
-_URL_RE = re.compile(r"https?://[^\s<>\"'，。、]+")
 
 
 def _slug(msg_id, text):
@@ -47,20 +49,13 @@ def _slug(msg_id, text):
     return s[:48] or "item"
 
 
-def _first_url(item):
-    if item.get("links"):
-        return item["links"][0]
-    m = _URL_RE.search(item.get("text") or "")
-    return m.group(0) if m else ""
-
-
 def _is_processable(item):
     """有链接、或有像样的文本 → 值得喂给分析(甄别价值交给 workflow 的 read 步,这里只挡空)。"""
-    return bool(_first_url(item)) or len((item.get("text") or "").strip()) >= 8
+    return bool(R.first_url(item)) or len((item.get("text") or "").strip()) >= 8
 
 
 def instantiate(item, *, board, workflow, dry):
-    url = _first_url(item)
+    url = R.first_url(item)
     text = (item.get("text") or "").strip()
     slug = _slug(item.get("msg_id"), text)
     cmd = [sys.executable, WORKFLOW_PY, "instantiate", workflow,

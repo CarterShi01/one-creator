@@ -210,6 +210,20 @@ resources:
   - any-mcp
   ref: docs/windows-vps-build-runbook.md
   category: windows-uia
+- name: oc-inbound
+  kind: mcp
+  labels:
+    hand: '*'
+    project: '*'
+  does: 查 IM 入站日志(某群最近转发了什么);Hermes 对话里感知外部消息的 pull 面(ADR 0042)。零 LLM 只读 inbox。
+  invoke: tool
+  transport: http
+  endpoint: http://${OC_TS_IP}:8933/mcp
+  identity: tailnet
+  targets:
+  - any-mcp
+  ref: external/mcp/inbound/README.md
+  category: im-inbound-sensing
 - name: gh
   kind: cli
   labels:

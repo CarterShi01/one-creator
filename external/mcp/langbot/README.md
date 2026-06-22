@@ -29,13 +29,16 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
 - **Hermes Kanban** = 跨角色**任务 DAG 编排**(要 LLM 判断的协作)。
 - 衔接:LangBot 感知到料 → **落 Kanban 卡 / 触发 workflow** 把活交回大脑 → oc-revolution 分析 → 报告写 notebook + `lark_notify` 回推。
 
-## 组成(已建)
+## 组成(收口后:本目录 = 纯连接器)
 | 件 | 作用 |
 |---|---|
 | `plugins/oc-forward/` | LangBot 哑管插件:群消息 → 抽文本/链接 → 写 inbox JSON → `prevent_default`(抑制 LLM) |
-| `oc_inbox_consume.py` | 脑侧消费者(**事件驱动 `--watch`/inotify**,非 cron):inbox 一来文件立刻 `workflow.py instantiate` 落卡 → 归档 |
-| `docker-compose.langbot.yml` | compose 覆盖片:`langbot`+`langbot_plugin_runtime`(无 box)+ `oc-inbox-watcher`(脑镜像跑 --watch) |
-| `../../../workflows/oc-content-intel.yaml` | 分析 DAG:read(读+甄别)→ analyze(提炼借鉴点)→ evolve(oc-revolution 评估)→ notebook + 飞书 |
+| `inbox/` | 共享 inbox 卷(连接器写 → 脑侧读)。运行时数据 gitignore,只留占位 |
+| `docker-compose.langbot.yml` | compose 覆盖片:**纯连接器** `langbot`+`langbot_plugin_runtime`(无 box) |
+
+> **脑侧入站子系统已收口到 [`../inbound/`](../inbound/README.md)**(ADR 0042):push 消费者
+> `oc_inbox_consume.py`(原在本目录)+ pull MCP `server.py` 两脸同处、共享 `inbox_reader.py`。
+> 本目录只剩**连接器**(持飞书长连接 + 插件写 inbox)。分析 DAG = `../../../workflows/oc-content-intel.yaml`。
 
 数据流(全程 push,零轮询):`飞书群 @OrgBot 转发 →(长连接)→ langbot → oc-forward 插件即时写 ./external/mcp/langbot/inbox/<msgid>.json → inotify 即时触发 oc-inbox-watcher → workflow → oc-revolution → notebook + lark_notify`
 
@@ -52,8 +55,13 @@ LangBot 飞书 adapter **默认 WebSocket 长连接**(bot 主动外连飞书收�
    ```
 3. **WebUI 配飞书 adapter**(`http://127.0.0.1:5300`,VPS 经 `ssh -L 5300:127.0.0.1:5300`):加飞书机器人 → 填 `app_id/app_secret`(= .env)→ 订阅方式选**长连接** → bot name 填 `OrgBot-v1`(须与飞书 app 名一致)→ 该 bot 的 pipeline **不绑 LLM**。
 4. **启用插件**:WebUI 插件页启用 `oc-forward`,配 `group_id`=MongoAI 群(`oc_e40b25ffbbf3095c54c91dd5af20c4c7`,或留空走 env `OC_LARK_GROUP`)。
-5. **事件驱动消费者**(随 `--profile langbot` 一起起的 `oc-inbox-watcher` 服务,inotify 常驻,**无 cron**):
-   inbox 一来文件 → 立刻 `workflow.py instantiate` 落卡。无需配 cron。
+5. **脑侧入站子系统**(收口到 [`../inbound/`](../inbound/README.md)):起 push 消费者 `oc-inbox-watcher`
+   (inotify 常驻、**无 cron**)+ pull MCP `oc-inbound-mcp`:
+   ```bash
+   docker compose -f docker-compose.yml -f external/mcp/inbound/docker-compose.inbound.yml \
+     --profile inbound up -d oc-inbox-watcher oc-inbound-mcp
+   ```
+   inbox 一来文件 → push 立刻 `workflow.py instantiate` 落卡;pull MCP 供 Hermes 对话里查入站日志。
 6. **建板**:`hermes kanban boards create oc-content --default-workdir /workspace/oc-content`(workflow 落卡的目标板)。
 
 ## 测试进度(2026-06-22/23)

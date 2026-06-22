@@ -44,13 +44,30 @@ session: "2026-06-22 IM 入站感知层选型(多 IM↔LLM 框架调研 + LangBo
 
 ## 后果
 
-- **落位**:`external/mcp/langbot/`(D 类执行手·入站方向;README 已建)。与 `n8n/`(出站编排+非 IM 事件总线)、Hermes Kanban(LLM 判断的 DAG 编排)三者边界写在 README。
+- **落位(三层收口)**:**连接器** `external/mcp/langbot/`(只持飞书长连接 + oc-forward 插件写 inbox,纯哑管)
+  → **总线** `external/mcp/langbot/inbox/`(留存 + `_processed/` 归档)→ **脑侧入站子系统** `external/mcp/inbound/`
+  (push 消费者 `oc_inbox_consume.py` + pull MCP `server.py` 两脸同处、共享 `inbox_reader.py`)。与 `n8n/`
+  (出站编排+非 IM 事件总线)、Hermes Kanban(LLM 判断的 DAG 编排)边界写在各 README。
+- **两条互补管线(push + pull,业界共识印证)**:入站感知不是一条管线而是两条 ——
+  - **push(主动反应)**:connector 写 inbox → `oc-inbox-watcher`(inotify)→ `workflow.py instantiate` 落卡
+    → dispatcher spawn → oc-revolution 分析。**这才是"主动感知":外部事件 → 卡 → Hermes 原生唤醒环。**
+  - **pull(按需查)**:`oc-inbound-mcp`(HTTP MCP)暴露 `recall_inbound` / `inbound_groups`,**Hermes 本体**
+    在对话里查入站日志("某群最近转发了什么")。
+  - 调研坐实(Confluent/AWS EDA + MCP 官方 Triggers/Events WG):**MCP 协议本质 pull,做不了主动唤醒**;
+    proactive 必须靠 MCP 之外的 trigger。故 push 走"卡→dispatcher"、pull 走 MCP,二者不可互相替代。
+- **pull 面为何是独立外围 MCP,不进 brain-mcp**:**ADR-0009 — Hermes(脑)不消费 brain-mcp**(那是外部手 +
+  创始人座舱的面)。要让**脑本体**对话里感知外部消息,必须是 Hermes 可注册、手也可配的外围 MCP(同 `lark/`
+  `asr-tts/`)。落 `team/resources.yaml` 的 `kind: mcp` 条目(gen-profiles 可注入手)+ Hermes `config.yaml`
+  的 `mcp_servers`(url 走 hermes-net 容器名 `http://oc-inbound-mcp:8933/mcp`)。
 - **复用,零改**:分析管线 = 新 `workflows/oc-content-intel.yaml`(镜像 `oc-self-evolution-weekly`)+ oc-revolution + notebook 存档(可搜索)+ ASR-TTS(视频转写)。
 - **视频两阶段**:Phase 1 先公众号文章/可访问网页(WebFetch 即用);Phase 2 加 yt-dlp→音轨→现成 ASR-TTS 转写抖音/视频号视频(接受反爬/住宅 IP/封号风险)。
 - **✅ 飞书控制台(已做+实测,2026-06-23)**:事件订阅=长连接 + `im.message.receive_v1`;权限 **`im:message.group_at_msg:readonly`(群里 @机器人消息)** + `im:message.p2p_msg:readonly`;发版 v1.0.2。**坑(实测)**:群 @ 事件必须 `im:message.group_at_msg:readonly`,`im:message:readonly` 只是 API scope 不触发事件;**交互模型=转发时 @OrgBot**(免审,已验证);「不@读全群」需更重权限,本期不做。
 - **✅ 入站端到端 LIVE 验证(2026-06-23)**:真人在 MongoAI 群 @OrgBot 发带抖音链接消息 → 长连接收到 `im.message.receive_v1`(group,含链接,sender=user)→ 插件可抽链接。传输全链路坐实。
-- **🔴 创始人人工门(剩)**:上 live 栈 = L6「改正在跑的栈」硬门:`docker compose -f docker-compose.yml -f external/mcp/langbot/docker-compose.langbot.yml --profile langbot up`(`langbot`+`langbot_plugin_runtime`,**不要 box**),复用 `.env` 的 `LARK_APP_ID/SECRET`;WebUI 配 lark adapter(长连接)+ 启用 oc-forward 插件;建 `oc-content` 板。落卡消费=**事件驱动 `oc-inbox-watcher`(inotify,随栈起,非 cron)**。
-- **🟢 已实现(代码全建 + 自测/集成测全过)**:转发插件 `oc-forward`(event listener→prevent_default→写 inbox)、脑侧消费者 `oc_inbox_consume.py`、`oc-content-intel.yaml`、compose 覆盖片。Phase 2 视频转写(yt-dlp+ASR)待接。
+- **✅ pull 面已 LIVE(2026-06-23)**:`oc-inbound-mcp` 起在 hermes-net `:8933`,已注册进 Hermes `config.yaml`
+  的 `mcp_servers`(`oc-inbound`)+ 重启加载;**真 MCP 客户端往返验过**(`list_tools` + `call_tool("recall_inbound")`
+  经 hermes-net 返回真实 inbox 数据)。Hermes 对话里即可查入站日志。未给手(按需再 gen-profiles 注入)。
+- **🔴 创始人人工门(连接器侧)**:起连接器 = L6「改正在跑的栈」硬门:`docker compose -f docker-compose.yml -f external/mcp/langbot/docker-compose.langbot.yml --profile langbot up`(`langbot`+`langbot_plugin_runtime`,**不要 box**),复用 `.env` 的 `LARK_APP_ID/SECRET`;WebUI 配 lark adapter(长连接)+ 启用 oc-forward 插件;建 `oc-content` 板。脑侧子系统 = `external/mcp/inbound/docker-compose.inbound.yml --profile inbound up`(`oc-inbox-watcher` push + `oc-inbound-mcp` pull)。
+- **🟢 已实现(代码全建 + 自测/集成测全过)**:连接器插件 `oc-forward`(event listener→prevent_default→写 inbox);脑侧子系统 `external/mcp/inbound/`(push 消费者 `oc_inbox_consume.py` + pull MCP `server.py` + 共享 `inbox_reader.py` + selftest);`oc-content-intel.yaml`;两片 compose;`team/resources.yaml` 的 mcp 条目。Phase 2 视频转写(yt-dlp+ASR)待接。
 - **设计文档**:本系统**尚未建成**,按 ADR-0022/0026「design/ = 现状真相源」纪律,**不预写** `docs/design/` 章节;accept + 建成后再补 `docs/design/im-inbound.md` 并回填本 ADR `design_refs`(CI 守)。
 - **复查 tripwire**:若飞书长连接在生产不稳/被限,退 NoneBot2(MIT,纯框架)自写薄路由;若 LangBot 升级强耦 box,重估剥脑可行性。
 

@@ -1,8 +1,10 @@
-# OC 入站感知层 —— LangBot 哑管前门(ADR 0042)。compose 覆盖片,与根 docker-compose.yml 合并使用:
+# OC 入站【连接器】层 —— LangBot 哑管前门(ADR 0042)。compose 覆盖片,与根 docker-compose.yml 合并:
 #   docker compose -f docker-compose.yml -f external/mcp/langbot/docker-compose.langbot.yml --profile langbot up -d langbot langbot_plugin_runtime
 # 纪律(ADR 0042):只起 langbot 核心 + plugin_runtime,★绝不起 langbot_box(那是它的 agent 沙箱脑)。
 # ⚠️ 起停=L6「改正在跑的栈」硬门 → 由创始人执行。
 #
+# 本片 = 纯【连接器】:只持飞书长连接 + oc-forward 插件写 inbox。脑侧入站子系统(push 消费者 +
+# pull MCP)在 ../inbound/docker-compose.inbound.yml —— 收口后两脸同处、共享 inbox_reader。
 # 飞书入站走【长连接】(已在飞书后台配好,零公网):故不发布 2280-2285(那是反向 webhook 用),
 # 也不暴露 5300 到公网(只 127.0.0.1 调试)。bot 的 pipeline 不绑 LLM —— 哑管。
 services:
@@ -42,27 +44,5 @@ services:
     networks:
       - hermes-net
 
-  # ★事件驱动消费者(替代 cron 轮询,ADR 0042):inbox 一来文件,inotify 立刻触发 → workflow 落卡。零轮询。
-  # 用脑镜像(有 vendor hermes_cli + 经 hermes-home 连到活的 kanban.db);挂 workflow.py/yaml/roster/consumer/inbox。
-  # ⚠️ image/user/env 镜像 hermes-agent(若主 compose 的 hermes-agent 设了 user/UID-GID,这里照抄,否则写 kanban.db 权限不符)。
-  oc-inbox-watcher:
-    profiles: ["langbot"]
-    image: one-creator/hermes-agent:cc          # = 脑镜像,自带 hermes_cli
-    container_name: oc-inbox-watcher
-    restart: on-failure
-    environment:
-      - HOME=/home/hermes
-      - TZ=Asia/Shanghai
-      - OC_LARK_INBOX=/one-creator-inbox
-      - OC_CONTENT_BOARD=oc-content
-      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
-    volumes:
-      - ./hermes-home:/home/hermes/.hermes        # 活的 kanban.db + config + .env(同脑)
-      - ./workflows:/one-creator/workflows:ro      # workflow.py + oc-content-intel.yaml
-      - ./team:/one-creator/team:ro                # load_roster 读 roster
-      - ./brain-mcp:/one-creator/brain-mcp:ro      # lark_notify(报告推送,workflow 用)
-      - ./external/mcp/langbot:/one-creator/external/mcp/langbot:ro   # 消费者脚本
-      - ./external/mcp/langbot/inbox:/one-creator-inbox         # ★与插件共享的 inbox(插件写 → 这里 inotify 监听)
-    command: ["python3", "/one-creator/external/mcp/langbot/oc_inbox_consume.py", "--watch", "--board", "oc-content"]
-    networks:
-      - hermes-net
+  # 注:脑侧 push 消费者 oc-inbox-watcher 已收口到 ../inbound/docker-compose.inbound.yml
+  # (与 pull MCP 同处、共享 inbox_reader)。本片只剩纯连接器。
