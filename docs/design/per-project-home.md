@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化"
-adrs: ["0040", "0039", "0004", "0021", "0005", "0038"]
+adrs: ["0041", "0040", "0039", "0004", "0021", "0005", "0038"]
 last_reconciled: "2026-06-22"
 ---
 
@@ -60,7 +60,7 @@ last_reconciled: "2026-06-22"
 
 - **统一写法**:本地 repo 单行文件 + 远程壳锚 → 归并为 **`.oc/project`**(本地/远程同款)。`.oc/` 已在远程壳存在,扩成通用约定。
 - **解析优先级**(ADR 0004 不变):中心 registry > `.oc/` 锚 > remote > basename;只是把锚的物理写法统一。
-- **`.oc/` 只放 slug 锚**,不放 squad/memory/任何需 travel 的状态(避免押在可能非 git 的项目目录上)。
+- **`.oc/` 放:slug 锚 + 可弃本地缓存**(`squad.json` / `team.json`,从脑物化、永不权威;ADR 0041)。**不放需 travel 的 truth** —— 权威 squad/记忆仍在脑侧 `projects/<slug>/`;`.oc/` 的缓存只是脑的本地投影(SessionStart 经 brain-mcp 刷新),丢了从脑重生成。这不违反"不押 travel truth":缓存不 travel、不权威。
 
 ## 5. 手侧物化 + 恢复
 
@@ -71,7 +71,7 @@ last_reconciled: "2026-06-22"
 
 ## 6. 不变式
 - **真相只在脑(按 slug)**:手侧 `~/.claude/…` 是可弃物化,不当真相源回读/回写。
-- **`.oc/` 只放 slug 锚**:不放需 travel 的状态。
+- **`.oc/` = 锚 + 可弃缓存(ADR 0041)**:slug 锚 + 脑物化的 `squad.json`/`team.json` 缓存(**永不权威**,丢了从脑重生成,门/咨询优先读它、兜底旧路径);不放需 travel 的 truth(真相在脑,按 slug)。
 - **squad 是运行态、不进 `roster.yaml`**:roster = 队伍池子真相(谁存在 + 描述);squad = 这项目开了谁(脑侧、按 slug)。
 - **跨机一律经 brain-mcp**:不假设手能直读脑侧文件系统。
 - **webui 项目下拉 = squad scope**:named profile 只见它被 enable 进的项目(§7);default 见全部。

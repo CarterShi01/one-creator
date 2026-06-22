@@ -112,6 +112,21 @@ def main():
     bare = tempfile.mkdtemp(prefix="oc-bare-")
     check("无锚目录 → 非 OC 项目 → Agent dev deny(硬隔离)", gate_cwd(home, AG, bare) == "deny")
 
+    # ── ADR 0041:门优先读 <cwd>/.oc/squad.json(锚==slug),旧 ~/.claude/.oc-squad/ 兜底 ──
+    ocp = tempfile.mkdtemp(prefix="oc-ocp-")
+    os.makedirs(os.path.join(ocp, ".oc"))
+    open(os.path.join(ocp, ".oc", "project"), "w").write("ocp\n")
+    json.dump({"profiles": ["dev"]}, open(os.path.join(ocp, ".oc", "squad.json"), "w"))   # .oc/ 有 dev
+    json.dump({"profiles": []}, open(os.path.join(cdir, "ocp.json"), "w"))                  # 旧缓存空(冲突)
+    check("ADR 0041:.oc/squad.json 优先于旧缓存(dev 在 .oc/、旧缓存空 → 放行 = 读了 .oc/)",
+          gate_cwd(home, AG, ocp) is None)
+    # 锚 != slug(OC_PROJECT 覆盖)→ 不读该 .oc/,回旧缓存(防写错/读错别项目)
+    e = env(home); e["OC_PROJECT"] = "ocp"   # slug=ocp,但 cwd=bare 无锚 → 不应读 ocp/.oc/(它在别处)
+    import subprocess as _sp
+    r = _sp.run([sys.executable, GATE], env=e, cwd=bare, input=json.dumps(AG), capture_output=True, text=True, timeout=15)
+    dec = (lambda o: json.loads(o)["hookSpecificOutput"]["permissionDecision"] if o else None)((r.stdout or "").strip())
+    check("OC_PROJECT 覆盖但 cwd 无匹配锚 → 回旧缓存(此处旧缓存空 → deny)", dec == "deny")
+
     print(f"\n== {_ok}/{_ok + _fail} checks passed ==")
     return 1 if _fail else 0
 

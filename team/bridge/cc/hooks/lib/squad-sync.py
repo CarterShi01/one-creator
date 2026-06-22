@@ -40,20 +40,71 @@ def _mcp_call(tool, args):
     return oc_mcp.call(oc_mcp.brain_url(), tool, args, timeout=TIMEOUT)
 
 
+def _oc_dir(slug):
+    """当前 cwd 的 `.oc/` 目录 —— **仅当其锚内容 == slug**(否则 OC_PROJECT env 覆盖时会写错别的项目 .oc/)。
+    ADR 0041:per-project OC 缓存(squad/team)统一住 `.oc/`。"""
+    d = os.path.join(os.getcwd(), ".oc")
+    try:
+        for line in open(os.path.join(d, "project"), encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return d if line == slug else None
+    except OSError:
+        pass
+    return None
+
+
 def _cache_path(slug):
     return os.path.join(CACHE_DIR, f"{slug}.json")
 
 
+def _cache_targets(slug):
+    """缓存写/读位置(优先序):新 `.oc/squad.json`(锚==slug)→ 旧 `~/.claude/.oc-squad/<slug>.json`(兜底)。"""
+    ocd = _oc_dir(slug)
+    return [p for p in (
+        (os.path.join(ocd, "squad.json") if ocd else None),
+        _cache_path(slug)) if p]
+
+
 def _cache_write(slug, enabled):
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    json.dump(enabled, open(_cache_path(slug), "w", encoding="utf-8"), ensure_ascii=False)
+    # 双写(ADR 0041 + 不损伤原功能):新 .oc/squad.json(门优先读)+ 旧路径(兜底,过渡期)。
+    for path in _cache_targets(slug):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            json.dump(enabled, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+        except Exception:
+            pass
 
 
 def _cache_read(slug):
-    try:
-        return json.load(open(_cache_path(slug), encoding="utf-8"))
-    except Exception:
-        return None
+    # 优先 .oc/squad.json(新),兜底旧路径 —— 与门读序一致。
+    for path in _cache_targets(slug):
+        try:
+            return json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+    return None
+
+
+def _team_cache_refresh(slug):
+    """ADR 0041:把团队真相(roster + 资源候选)从脑物化到 `.oc/team.json` —— 给 `/team` 咨询读本地缓存
+    (快/离线/任何手;源头仍是脑,不读 team/ 源文件)。脑不可达 → 保留旧 .oc/team.json,不裸奔。"""
+    ocd = _oc_dir(slug)
+    if not ocd:
+        return
+    surf = _mcp_call("team_surface", {"project": slug})
+    res = _mcp_call("team_resources", {"project": slug})
+    data = {}
+    if surf and isinstance(surf.get("roster"), list):
+        data["roster"] = surf["roster"]
+    if res and "candidates" in res:
+        data["resources"] = res["candidates"]
+        data["counts"] = res.get("counts", {})
+    if data:   # 至少拿到一半才写(脑全不可达 → 不动旧缓存)
+        try:
+            json.dump(data, open(os.path.join(ocd, "team.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        except Exception:
+            pass
 
 
 def _report(slug, enabled, source):
@@ -68,6 +119,7 @@ def cmd_sync(_roles):
     if not slug:
         print("no project resolved (无 .oc/project / git / OC_PROJECT)", file=sys.stderr)
         return 0
+    _team_cache_refresh(slug)   # ADR 0041:同时刷 .oc/team.json(roster + 资源候选,给 /team 咨询读)
     got = _mcp_call("squad_get", {"project": slug})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])

@@ -50,13 +50,29 @@ def _slug():
     return oc_slug()
 
 
-def _squad_profiles(slug):
-    """本项目已 enable 的 profile 集(squad 缓存;无=空=B 下全拦)。"""
+def _oc_squad_path(slug):
+    """`<cwd>/.oc/squad.json` —— **仅当 cwd 锚内容 == slug**(防 OC_PROJECT env 覆盖时读错别项目 .oc/)。"""
+    d = os.path.join(os.getcwd(), ".oc")
     try:
-        data = json.load(open(os.path.join(CACHE_DIR, f"{slug}.json"), encoding="utf-8"))
-        return set(data.get("profiles") or [])
-    except Exception:
-        return set()
+        for line in open(os.path.join(d, "project"), encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return os.path.join(d, "squad.json") if line == slug else None
+    except OSError:
+        pass
+    return None
+
+
+def _squad_profiles(slug):
+    """本项目已 enable 的 profile 集(squad 缓存;无=空=B 下全拦)。
+    优先 `<cwd>/.oc/squad.json`(锚==slug,ADR 0041 统一位置),兜底旧 `~/.claude/.oc-squad/<slug>.json`(过渡,不损伤原功能)。"""
+    for path in (p for p in (_oc_squad_path(slug), os.path.join(CACHE_DIR, f"{slug}.json")) if p):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+            return set(data.get("profiles") or [])
+        except Exception:
+            continue
+    return set()
 
 
 def main():

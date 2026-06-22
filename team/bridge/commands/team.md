@@ -11,12 +11,13 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 `/team` 管【队伍】:看团队、咨询、议事、给这只手配本地队(开关资源)。**看板上的卡(拆卡/领卡/执行)归 `/work`**。
 按 `$ARGUMENTS` 分派:
 
-## 先加载路由契约(只一次,整段复用)
-调 `mcp__brain-mcp__team_surface(project=<当前项目>)` —— 拿**本项目 roster(角色名 + 描述)**。
-**路由面 = 角色描述本身**(ADR 0033;`team_surface` 不再返回原生 `kanban_decompose` 私有 prompt)。整段对话复用。
-> 不可达时退到 `team_roster`(role/capability 查询)。
->
-> 🔒 **铁律(团队信息一律经脑)**:`/team` 的**所有团队原始信息**(roster / 资源候选 / squad / 描述)**只经 brain-mcp 意图读** —— `team_surface` / `team_roster` / `team_resources` / `squad_get`。**绝不跨进 OC 项目读 `team/` 文件**(roster.yaml / resources.yaml / equip.py / projector.py / .gen)。**默认你这只手在远端另一台机,根本没有 one-creator repo。** 你能读的本地文件只有【你自己当前工作项目】的(README / 代码),那是你的工作区,不是团队真相源。
+## 先加载团队真相(只一次,整段复用)
+团队信息**两个来源,都源自脑**(ADR 0041):
+1. **优先**读 `<当前项目目录>/.oc/team.json`(SessionStart 从脑物化的本地缓存:`roster` 数组 + 资源候选 `resources`{skill/mcp/plugin}+`counts`)—— 快、离线、任何手。
+2. 缓存缺失 / 要最新 → 调 `mcp__brain-mcp__team_surface(project=…)`(roster)+ `mcp__brain-mcp__team_resources(project=…)`(资源候选)。
+
+**路由面 = 角色描述本身**(ADR 0033;`team_surface` 不返回原生私有 prompt)。整段对话复用,别重复拉。
+> 🔒 **铁律(团队信息只源自脑)**:roster / 资源候选 / squad / 描述 —— **要么读 `.oc/` 缓存(脑物化的)、要么调 brain-mcp 意图**(team_surface/roster/resources/squad_get)。**绝不跨进 OC 项目读 `team/` 源文件**(roster.yaml / resources.yaml / equip.py / projector.py / .gen)。**默认你这只手在远端、没有 one-creator repo。** 能读的本地文件只有【你自己当前工作项目】的(README / 代码)+ 上面那个 `.oc/` 缓存。
 
 ## A. `/team`(无参)→ 看团队 + 已装能力
 渲染三块:
@@ -25,7 +26,7 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 
 **(2) 已装能力(skill / mcp / plugin)**:本项目 squad 里 enable 的 **skill** 和 **mcp**(及 plugin)各列一行 + 一句解释。
 - **只列已开的**——候选 skill/mcp 太多,**不在此铺**;要看全部候选 / 该开什么 → `/team <问题>` 咨询(B,经 `team_resources`)。
-- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释取自 `team_resources` 返回的候选描述(经脑)** —— 别读本地 `team/resources.yaml`;描述里查不到就标资源名 + kind。
+- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释优先取自 `.oc/team.json` 的 `resources`(脑物化缓存)、缺则 `team_resources`(经脑)** —— 别读本地 `team/resources.yaml`;查不到就标资源名 + kind。
 - 该 kind 一个都没开 → 标 `(无;按需 /team enable <skill/mcp>)`。
 
 **(3) 收尾给选项**(让用户知道下一步可干啥,**含开和关**):
@@ -38,7 +39,7 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 > 🚫 **绝不**跟用户讲:`team/` 在不在本仓、equip 引擎在哪、502/路由挂了/降级 —— 这些是内部管道,用户不关心,**静默处理、直接给答案**。
 
 1. **先快速懂项目**(一句话):读 cwd 的 `README` / `CLAUDE.md` / `AGENTS.md` + 扫一眼代码结构 → 它在干啥、什么阶段、硬约束(如"离线 CLI · 无 Web · 走 PR")。
-2. **拿候选**:调 `mcp__brain-mcp__team_resources(project=<本项目>)` —— **经脑返回本项目可装的 skill/mcp/plugin + 描述**(任何手都能查,不依赖本地 `team/`)。**别去本地找 equip.py / team/**(项目手没有,那是机制误区)。
+2. **拿候选**:**优先**读 `<本项目>/.oc/team.json` 的 `resources`(skill/mcp/plugin + 描述,脑物化缓存,快);**缺失/要最新**才调 `mcp__brain-mcp__team_resources(project=<本项目>)`(经脑)。两者都源自脑、任何手都能拿。**别去本地找 equip.py / team/**(那是机制误区)。
 3. **推荐最小子集**:每条一行 = `资源名 · kind · 一句为什么`(咬合项目当前要干的活)。**宁少勿多**;真不需要某 kind(如本项目无 Web → 无 mcp)就直说"这次不用开"。
 4. **简洁**:小表格 / 短列表;"不装的"最多一句话带过,别长篇大论。
 
