@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [onboarding, oc-init, anchor-driven, isolation, slug, two-verb, glue-only]
 decision: "把'某目录用不用 OC'的判据从'board 可达 + slug 启发式(basename/git-remote)'收敛成唯一 opt-in 真相 = `.oc/project` 锚是否存在(或 OC_PROJECT env 显式);手侧三处(oc-gate 激活门 / squad_gate 路由门 / squad-sync 写路径)共用单一判据 `oc_project.oc_slug`(env > `.oc/project` 锚 > 非 OC 项目,**不回落 git-remote/basename**)→ 没锚 = 硬静默零干扰、修撞名漏。彻底删旧扁平 `.oc-project` 锚(脑侧 project.py 也统一只读 `.oc/project`),不留兼容歧义。把 oc-init 拆成两动词:`oc-init [slug]`(项目目录里跑)= 接入(建 `.oc/project` 锚[slug=arg 或 basename + 回显确认] + 幂等 ensure 脑侧 registry/board + webui workspace + 惰性幂等确保 env);`oc-init --fresh`(任意目录)= 只刷 env(声明投影)。commands 不纳门(全局可见但惰性,不主动敲无干扰)。"
 why: "排查'没锚能不能保证对其它项目零污染'时读码发现:当时的隔离不是锚驱动,而是 board 可达 + slug 启发式 + fail-silent 凑出的软隔离 —— 三个真漏:① 撞名(非接入目录凭 basename/git-remote 撞上已接入 slug → 漏别人 squad / 误激活 hooks);② oc-gate 只读旧 `.oc-project`、看不见新 `.oc/project`(漂移 bug);③ 命令面全局裸露。创始人要的心智模型本就是'没锚=不使用=隔离',而代码没做到。把判据收敛到锚(声明即真相,符合 as-code 纪律)使'没锚=硬静默零污染'成为确定性保证。此前 oc-init 是'每机从 repo 跑一次'的机器级脚本,与'在项目目录接入'的设计矛盾;按动词切(接入 / --fresh)消解机器级那个'产出为零的独立步骤'——机器前置(声明投影,幂等)变成接入的惰性确保 + 显式 --fresh 刷新。旧 `.oc-project` 已无人写、现存项目零遗留,保留兼容读只是歧义,创始人定直接删(别的机器遗留靠重新接入补锚)。"
-design_refs: ["onboarding"]
+design_refs: ["onboarding", "per-project-home"]
 superseded_by: null
 depends_on: ["0038", "0039", "0004"]
 related_to: ["0007", "0011", "0013"]

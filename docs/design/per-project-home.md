@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化"
-adrs: ["0039", "0004", "0021", "0005", "0038"]
+adrs: ["0040", "0039", "0004", "0021", "0005", "0038"]
 last_reconciled: "2026-06-22"
 ---
 
@@ -74,9 +74,26 @@ last_reconciled: "2026-06-22"
 - **`.oc/` 只放 slug 锚**:不放需 travel 的状态。
 - **squad 是运行态、不进 `roster.yaml`**:roster = 队伍池子真相(谁存在 + 描述);squad = 这项目开了谁(脑侧、按 slug)。
 - **跨机一律经 brain-mcp**:不假设手能直读脑侧文件系统。
+- **webui 项目下拉 = squad scope**:named profile 只见它被 enable 进的项目(§7);default 见全部。
+
+## 7. webui 项目下拉 = registry × squad 的 scope-aware 物化(ADR 0040 续)
+
+webui chat 的「项目下拉」按 profile **项目粒度 scope**,不是全员共享一份:
+
+- **default profile** → 全局 `webui/workspaces.json` = **全部项目**(founder 全菜单)。
+- **named profile P**(agent-ops / ruthless-vc / dev …)→ `profiles/<P>/webui_state/workspaces.json` =
+  **它被 enable 进的项目 squad**(`{slug : P ∈ squad(slug).profiles}` + Home 兜底)。
+  → ruthless-vc(只在 idea-factory squad)只见 idea-factory;空 squad 角色只见 Home;agent-ops/oc-revolution seed 进 one-creator。
+
+**唯一物化器** `brain-mcp/projects_sync.py:materialize_views()`:从 `registry × squad` **重建**(不 merge)→ 写全局 + 每个 named profile 的 scoped 视图。要点:
+- **写实文件,不用软链**:旧绝对软链在多容器(webui=`/home/hermeswebui` · agent=`/home/hermes` · 宿主)间 dangling;实文件经 hermes-home host bind 共享,条目里的容器路径(`/workspace/*`)由 webui 容器解析,**运行位置无关**。
+- **从 registry 重建** → 自动清非注册表残留(测试污染、已删项目)。
+- **三触发**:① `oc-init` 接入项目 ② `install-team` ③ **`squad_set`(`/team enable·disable`)in-process 即时重物化**。
+- **实时**:webui `/api/workspaces` 每请求现读 `workspaces.json`(无模块缓存)→ 重物化即反映、**无需重启 webui**(但 squad_set 触发的**代码**改动需 brain-mcp 重启才 load)。
+- 取代旧 `project-workspace-shared.sh`(全员软链 / 无 scope / 跨容器 dangling)—— 已退役成重定向 shim。
 
 ## 维护 / 证据
 - 加/改项目:编辑 `<slug>/project.yaml`(或经 brain-mcp)。
-- 同步 webui workspace(建壳 + workspaces.json):容器内 `python3 brain-mcp/projects_sync.py` → `team/scripts/project-workspace-shared.sh` 软链。
+- 同步 webui 项目视图(下拉):`python3 brain-mcp/projects_sync.py`(= `materialize_views`,§7);`/team enable·disable` 自动触发(brain-mcp restart 后 live)。旧 `project-workspace-shared.sh` 已退役。
 - 备份:整个 `projects/` 随 hermes-home → one-creator-notebook。
-- 代码:`hermes-home/projects/README.md`(操作 how-to)· `brain-mcp/project.py`(slug 解析)· `brain-mcp/projects_registry.py`(身份)· `brain-mcp/projects_sync.py`(远程壳/`.oc/`)· squad 读写意图(ADR 0039 落地)。
+- 代码:`hermes-home/projects/README.md`(操作 how-to)· `brain-mcp/project.py`(slug 解析)· `brain-mcp/projects_registry.py`(身份)· `brain-mcp/projects_sync.py`(远程壳 + `materialize_views` 视图物化,§7)· `brain-mcp/squad_api.py`(squad 读写 + 视图触发)· `brain-mcp/selftest_projects.py`(materialize scope 用例)。
