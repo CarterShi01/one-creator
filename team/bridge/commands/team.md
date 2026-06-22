@@ -16,8 +16,18 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 **路由面 = 角色描述本身**(ADR 0033;`team_surface` 不再返回原生 `kanban_decompose` 私有 prompt)。整段对话复用。
 > 不可达时退到 `team_roster`(role/capability 查询)。
 
-## A. `/team`(无参)→ 看团队
-按 division/tier 把本项目角色列成**树**,一句话说每个角色干啥,标出哪些是 orchestrator(有 `kanban-orchestrator` 能力 = 能拆卡,非 cto 专属),并标 squad 状态(已 enable / 可 enable)。
+## A. `/team`(无参)→ 看团队 + 已装能力
+渲染三块:
+
+**(1) 角色树**:按 division/tier 把本项目角色列成**树**,一句话说每个角色干啥,标出哪些是 orchestrator(有 `kanban-orchestrator` 能力 = 能拆卡,非 cto 专属),并标 squad 状态(✅ 已 enable / ○ 可 enable)。
+
+**(2) 已装能力(skill / mcp / plugin)**:本项目 squad 里 enable 的 **skill** 和 **mcp**(及 plugin)各列一行 + 一句解释。
+- **只列已开的**——候选 skill/mcp 太多,**不在此铺**;要看全部候选 / 该开什么 → `/team <问题>` 咨询(B,`equip.py` 当引擎)。
+- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(你判定 ✅ 角色用的同一份 squad 数据);一句解释取自资源注册表 `team/resources.yaml` 描述,查不到就标资源名 + kind。
+- 该 kind 一个都没开 → 标 `(无;按需 /team enable <skill/mcp>)`。
+
+**(3) 收尾给选项**(让用户知道下一步可干啥,**含开和关**):
+`/team <问题>` 咨询 · `/team enable <资源>` 开 · **`/team disable <资源>` 关** · `/team discuss <议题>` 议事 · 拆卡/领卡 → `/work`。
 
 ## B. `/team <问题>` → 只读咨询(默认面;含"该开什么"推荐)
 **你(Opus)读 `team_surface` 的 roster + 描述,回答关于团队的任何问题** —— 谁来干 / 团队结构 / 可行性 / 缺不缺角色或能力,**含"为这个任务该 enable 哪些角色 + 能力"的推荐**(最小子集;能力推荐复用 `team/scripts/equip.py` 当后端引擎,宁少勿多)。
