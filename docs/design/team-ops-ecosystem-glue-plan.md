@@ -2,7 +2,7 @@
 doc: design
 title: "team-ops-lifecycle 链路 × 生态工具薄 glue 方案(逐节点调研 + 分阶段落地)"
 adrs: ["0025", "0036"]
-last_reconciled: "2026-06-21"
+last_reconciled: "2026-06-23"
 ---
 
 # team-ops-lifecycle × 生态工具薄 glue 方案
@@ -16,13 +16,24 @@ last_reconciled: "2026-06-21"
 - **别重造 OC 已有**:原生 kanban_decompose 路由、ruler 投影、checkup 混淆矩阵、score_native 路由 eval —— 已有的不推荐替换。
 - **第三方 = 不可信代码**:任何外部工具装进来前过 vet 节点;装/部署是 **HITL**(创始人 YES 才执行)。
 
+## 这层在三层里的位置(底座)
+team-builder 管的能力栈分三层(2026-06-23 调研):**顶层 bridge**(异步手 run-id 一致性 + 失明面)+ **中层 scope**(resources labels 双轴 hand×project + squad + per-hand 投影)= **OC 骑在 Hermes 上的薄 glue,通用 registry 给不了、不可替**;**底座**(原始 skill/mcp/plugin 的【搜索/评估/管理】)= 本文档范围 = **可骑开源件的那层**。agentregistry/ToolHive 属"底座 registry",单盒+小策展团队下**现在不值得骑**(违最简),只偷字段;详见记忆 `OC能力层+bridge对开源registry=底座非替换关系`。
+
+## 市场对标复核(2026-06-23)
+对底座四子能力(发现/评估-健康/评估-安全/评估-质量)做了一轮市场 SOTA 对标,**结论:本文档选型大体经得起对标**,且多数风险此前已自捕:
+- **已自带、本轮确认**:deps.dev **无 scorecard**(④已修正,要分得跑 Scorecard CLI)· promptfoo **被 OpenAI 收购**预警(已记)· **DeepEval skip**(重叠,复核仍 skip)。
+- **本轮新增三条**(此前文档没有):
+  1. **发现层:OpenAgentSkill**(2026 新)—— 已接进 `oc-discover.sh skill`(排序+安全门),补 awesome-list grep 短板(见 ③)。
+  2. **安全层:Invariant `mcp-scan`** —— Cisco 之外的更轻第二道(poisoning 专精)+ **Cisco YARA 78% 误报**警示、靠 LLM-judge(见 ⑥)。
+  3. **质量层:Inspect AI** —— 留作将来"路由+轨迹"评估的 backlog(见 ⑧)。
+
 ## 逐节点裁决
 
 | 节点 | 选用 | 裁决 | glue | 接入点 |
 |---|---|---|---|---|
 | ① 澄清需求 | — | 无工具(纯对话) | — | — |
 | ② 搜内部 | 向量库/embedding | **skip(过度工程)** | — | 改为"LLM 读全表选"(28 角色/60 资源,整表塞进一次 Opus 调用比 RAG 更准、零依赖) |
-| ③ 搜外部 | **官方 MCP Registry REST API** | **adopt** | S | resources.yaml `cli`(curl+jq);ccpi/Glama=maybe;find-skills=skip(hand:none) |
+| ③ 搜外部 | **官方 MCP Registry REST API** + **OpenAgentSkill resolve API** | **adopt** | S | resources.yaml `cli`(curl+jq);skill 子模式接 OpenAgentSkill(排序+安全门,胜过 grep);ccpi/Glama=maybe;find-skills=skip(hand:none) |
 | ④ 评估 复用vs自写 | **deps.dev API**(Google OSS Insights) | **adopt** | S | resources.yaml `cli`(curl 免 key,拿 license+stars/forks/issues;**scorecard 需 CLI 兜底**);OpenSSF Scorecard CLI=安全分兜底;ScanCode=license 复核 |
 | ⑤ 写/取 → as-code | **Anthropic skill-creator** | **adopt** | S | 装进 team-builder `skills/`(产 SKILL.md);CC `/agents`=手侧 subagent;obra/superpowers `writing-skills`=方法论模板;`roles/<role>.md`(L2/SOUL)生态无对应物→维持自有模板 |
 | ⑥ vet(第三方安全) | **Cisco skill-scanner + mcp-scanner** | **adopt** | S | resources.yaml `cli`(Apache-2.0,本地 YARA 模式免 key);+ gitleaks(secret,MIT);semgrep(已注册)留代码层 |
@@ -38,7 +49,8 @@ last_reconciled: "2026-06-21"
   - `mcp` → 官方 MCP Registry `…/v0.1/servers?search=`(响应 `.servers[].server.{name,description,repository.url}`)
   - `plugin` → `raw …/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json` + ccpi `marketplace.extended.json`(带 `verification.score`)
   - `profile` → `raw …/VoltAgent/awesome-claude-code-subagents/main/README.md`(name+desc+路径,grep)
-  - `skill` → `raw …/travisvn/awesome-claude-skills/main/README.md`(粗筛)+ 原生 `/skills search`
+  - `skill` → **① OpenAgentSkill `…/api/agent/resolve?task=<活>&agent=claude`**(免 auth;返回 选中skill+备选+`match_score`+`recommendation_reasons`+**安全门** `safety_gate`{badge/permission 提示/安全分};**2026-06-23 已接入并 live 验证**)+ **② awesome-list 粗筛兜底** + 原生 `/skills search`
+- **OpenAgentSkill(2026 新,"agent skill 界的 npm")补位的正是旧 awesome-list grep 的短板**:把"活"映射成排序后的候选 + 自带审计/权限/安全分,team-builder 不必再手肉排序。当**额外货源**接(它是托管 API=外部依赖,不替自有 curl 源;不可达即降级看兜底)。
 - skip:find-skills(6★ 且 CC 插件,hand:none 不可用);PulseMCP(B2B key);目录站 SPA(无可 curl 索引)。
 
 ### ④ 评估 — deps.dev API
@@ -55,7 +67,9 @@ last_reconciled: "2026-06-21"
 
 ### ⑥ vet — Cisco skill-scanner + mcp-scanner(+ gitleaks)
 - skill-scanner(`cisco-ai-defense/skill-scanner`,Apache-2.0,~2.2k★):静态+YARA+命令管道 taint,扫 skill/plugin 的 `curl|sh`/读凭证/外发/prompt-injection;输出 json/sarif。
-- mcp-scanner(`cisco-ai-defense/mcp-scanner`,Apache-2.0):扫 MCP server tool 描述(tool-poisoning/注入);YARA 模式免 key。
+- mcp-scanner(`cisco-ai-defense/mcp-scanner`,Apache-2.0):扫 MCP server tool 描述(tool-poisoning/注入);三引擎 inspect-API + YARA + LLM-judge,可独立或合用。
+  - ⚠️ **YARA 单独用误报高**(2026 审计:433 工具中 YARA 标 27、真问题仅 6 ≈ **78% 误报**)→ **靠它的 LLM-judge 引擎**(judge 接本地 cli-proxy:8317,同 score_native 范式),别只吃 YARA。
+  - **备选/第二道:`invariantlabs-ai/mcp-scan`**(2026 另一主力,更轻、专打 tool-poisoning/rug-pull/cross-origin shadowing,**只读 metadata**)。Cisco=语义全面但重,Invariant=poisoning 专精但轻;二者可叠(Invariant 快筛 poisoning + Cisco LLM-judge 语义)。
 - gitleaks(MIT):secret 扫描,纯离线。
 - semgrep(已在 resources.yaml):留作 plugin/MCP 附带**代码**的 SAST 层。
 - 流水线:fetch/clone 候选 → `skill-scanner`(或 mcp-scanner)+ gitleaks + semgrep → 非空 findings = HITL 门 → 通过才 install-team。
@@ -65,7 +79,8 @@ last_reconciled: "2026-06-21"
 - **两条线分清**:①skill 质量(新,本节点)vs ②路由(已有 checkup/score_native,不动)。
 - skill-creator eval:`evals/evals.json` → with-skill vs baseline 双 subagent 跑分 → benchmark pass_rate delta。配置随 skill 走 `team/skills/<skill>/evals/`。executor 走 CC 计量通道(**禁用订阅 OAuth shim,封号线**)。
 - promptfoo(MIT,Anthropic 自用):`promptfooconfig.yaml`,judge 一行接 `http://localhost:8317/v1`(同 score_native 范式);作细粒度断言/CI 回归门。
-- skip:DeepEval/OpenAI evals(与 promptfoo 重叠 + 本地 grader 可靠性差)。
+- skip:DeepEval/OpenAI evals(与 promptfoo 重叠 + 本地 grader 可靠性差;2026-06-23 复核仍 skip——DeepEval 偏 pytest-CI 门,OC 路由门已有 score_native,不重复)。
+- **backlog:Inspect AI(英国 AISI,开源)** —— 它强在 **agent 轨迹评估**(评整条执行路径:每次工具调用/每步推理/每轮,非只看终答)。当前 OC 的"评 skill 质量"用 promptfoo 够;**将来若要评团队【路由+多步执行轨迹】的质量**(超出 score_native 的单步分类),再上 Inspect AI。
 
 ### ⑨ 维护 — board SQL 聚合(零新依赖)
 - 关键发现:STEWARDSHIP 要的"角色被派多少/成功率"**已全在 board SQLite**:`tasks.assignee` + `task_runs.outcome`(completed/crashed/timed_out/gave_up)+ `created_at`。
@@ -94,4 +109,5 @@ last_reconciled: "2026-06-21"
 - **promptfoo 被 OpenAI 收购(2026-03)**:留意开源治理走向;当前 MIT 可用。
 
 ## 来源(逐节点 subagent 实证)
-MCP Registry API · deps.dev/OpenSSF Scorecard/ScanCode · anthropics/skills skill-creator + obra/superpowers · cisco-ai-defense/skill-scanner + mcp-scanner + gitleaks · ruler/rulesync · promptfoo + skill-creator eval · kanban board schema(task_runs/tasks)+ Langfuse。
+MCP Registry API · **OpenAgentSkill resolve API** · deps.dev/OpenSSF Scorecard/ScanCode · anthropics/skills skill-creator + obra/superpowers · cisco-ai-defense/skill-scanner + mcp-scanner(+ **invariantlabs-ai/mcp-scan**)+ gitleaks · ruler/rulesync · promptfoo + skill-creator eval(+ **Inspect AI** backlog)· kanban board schema(task_runs/tasks)+ Langfuse。
+> 2026-06-23 市场对标复核见上节;OpenAgentSkill 已接入 `oc-discover.sh` 并 live 验证。

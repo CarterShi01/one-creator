@@ -585,7 +585,7 @@ resources:
 - name: oc-discover
   kind: cli
   labels: { hand: '*', project: '*', division: meta }
-  does: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep。
+  does: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。
   invoke: tool
   transport: cli
   endpoint: team/team-ops/oc-discover.sh

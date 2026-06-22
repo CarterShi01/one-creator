@@ -19,6 +19,9 @@ RAW="https://raw.githubusercontent.com"
 PLUGIN_INDEXES="${OC_PLUGIN_INDEXES:-$RAW/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json,$RAW/jeremylongshore/claude-code-plugins-plus-skills/main/.claude-plugin/marketplace.extended.json}"
 PROFILE_INDEX="${OC_PROFILE_INDEX:-$RAW/VoltAgent/awesome-claude-code-subagents/main/README.md}"
 SKILL_INDEXES="${OC_SKILL_INDEXES:-$RAW/travisvn/awesome-claude-skills/main/README.md}"
+# OpenAgentSkill:把"活"映射成 选中skill+备选+安全门 的排序/审计 API(免 auth,GET /api/agent/resolve)。
+# 胜过 awesome-list grep 处:自带 match_score / 质量分 / 安全门(audit/credentials/shell/network 风险) / 安装计划。
+OAS_API="${OC_OAS_API:-https://www.openagentskill.com}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "✗ 缺 $1(本脚本只需 curl+jq)" >&2; exit 3; }; }
 nokw() { [ -n "$KW" ] || { echo "用法: oc-discover.sh $MODE <关键词>" >&2; exit 2; }; }
@@ -54,15 +57,31 @@ case "$MODE" in
     echo "—— profile/agent(发现≠安装:命中→curl 该 .md → 1:1 映射成 roster role + roles/<role>.md;路径拼 $PROFILE_INDEX 同级)"
     ;;
   skill)
-    nokw; need curl
-    IFS=',' read -ra SRCS <<< "$SKILL_INDEXES"; hit=0
+    nokw; need curl; need jq
+    # ① OpenAgentSkill resolve:活→选中skill+备选+安全门(排序/审计自带,胜过 grep)。task 用关键词即可。
+    if oas="$(fetch "$OAS_API/api/agent/resolve?task=$(jq -rn --arg s "$KW" '$s|@uri')&agent=claude")"; then
+      echo "## 源: OpenAgentSkill(排序+审计 API)"
+      echo "$oas" | jq -r '
+        ([.selected] + (.alternatives // [])) | map(select(.skill)) | .[]
+        | "• \(.skill.name // .skill.slug)  [\(.skill.category // "-"); match=\(.match_score // "?")]"
+          + "\n    \(.skill.description // "")"
+          + "\n    repo: \(.skill.github_repo // "?")  | \((.recommendation_reasons // [])[0] // "")"
+          + ((.safety_gate // .decision) as $g
+             | if ($g|type)=="object"
+               then "\n    gate: \($g.badge // $g.tier // "?") · \($g.recommended_action // "") [\(($g.reasons // [])|join("; "))]"
+               else "\n    gate: \($g // "n/a" | tostring)" end)
+      ' 2>/dev/null || echo "  (resolve 响应解析失败,看 ② 兜底)"
+    else
+      echo "## 源: OpenAgentSkill 不可达(沙箱 egress 受限时正常;deploy 重试)"
+    fi
+    # ② awesome-list raw 粗筛(兜底/补充,无排序无审计)
+    IFS=',' read -ra SRCS <<< "$SKILL_INDEXES"
     for u in "${SRCS[@]}"; do
-      md="$(fetch "$u")" || continue; hit=1
+      md="$(fetch "$u")" || continue
       echo "## 源: ${u##*/githubusercontent.com/}"
       echo "$md" | grep -iE "$KW" | grep -iE 'skill|http' | head -20 || true
     done
-    [ "$hit" = 1 ] || { egress "awesome-list"; exit 4; }
-    echo "—— skill 粗筛(也可原生 /skills search;命中→取或自写 SKILL.md)"
+    echo "—— skill(① OpenAgentSkill 排序+安全门优先,② awesome-list 粗筛兜底;也可原生 /skills search;命中→vet→取或自写 SKILL.md)"
     ;;
   *)
     echo "用法: oc-discover.sh {mcp|plugin|profile|skill} <关键词>" >&2; exit 2 ;;
