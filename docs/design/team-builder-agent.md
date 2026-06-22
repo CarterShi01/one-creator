@@ -155,3 +155,24 @@ team/team-ops/
 - **第三方装 = HITL**:gitleaks/promptfoo 等装进运行时仍创始人拍板;工具只"装了就调、没装就降级"。
 - **改运行栈 = 门**:注册 team-ops-mcp 到 profile + 重启 = 上线动作,先方案后 YES。
 - **不可逆动作**:目录 `git mv` + 引用更新一批做、一次过 CI,避免半迁移态。
+
+## 8. 未来设计点(backlog,待设计实现)
+
+### 8.1 情境感知:project + hand 边界感知(★大设计点)
+team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感知的团队顾问"还差两维:
+
+**(a) project 维度**:用户聊某个具体项目的 team 建设时,team-builder 应**基于该项目的状况判断**,而非泛泛而谈。需要:
+- 从对话/上下文**解析当前 project slug**(或问清);
+- 加载该 slug 的**实际状况**:squad(启用了哪些角色/装备)+ 项目是干啥的/阶段/硬约束(读项目 README/`.oc/` 或 `team_roster_read(squad)` 已有基础)+ 该项目近期团队决策;
+- 据此给**项目特定**建议(如"idea-factory 现在 squad 只有 dev/pm,缺个 researcher 才能跑假设验证")。
+- 雏形工具:`team_project_context(slug)` → 返回 squad + 项目画像 + 缺口。
+
+**(b) hand 维度**:team-builder 应知道**现在接入了哪些 L2 手(执行器)+ 各自长处**,才能把活派到对的手:
+- 哪些 hand 在线/已接(CC / Codex / 未来),各自 adapter 状态;
+- 各 hand 的**能力与约束**(CC=强编码/PR/有 hook;Codex=Windows GUI/登录态/无 hook 降级;等)——真相源在 `team/bridge/engines.yaml`(平台描述符)+ adapter 状态;
+- 据此判断"这是 coding → CC""这要 Windows 操作 → Codex"。
+- 雏形工具:`team_hands()` → 返回已接 hand + 能力卡 + 在线状态(读 engines.yaml + 探活)。
+
+**与现有的衔接**:project 维度建在 squad 模型(ADR 0038/0039)+ `hand`×`project` 两轴(ADR 0034)之上;hand 维度建在 `engines.yaml`/bridge 之上。两者都应作为 **team-ops-mcp 的新 typed 工具**暴露(延续 R1 范式),并在 SOUL 里要求"聊项目/派活前先调这两个工具拿情境"。
+
+> 记录于 2026-06-23;创始人定为"很大的设计点,先记着随后设计实现"。设计时连同 R2(瘦 skill)一起把"先加载情境"写进决策剧本。
