@@ -18,7 +18,7 @@
 - `hermes-paperclip-adapter`(NousResearch)—— 双源 skill 解析、JSON profile schema、per-agent home 隔离(Issue #20)。
 - `PAI`(danielmiessler)—— 个人 AI OS:protect-list、声明 vs runtime、Releases 快照、记忆三层。
 - `squad`(bradygaster,微软 CoreAI,Alpha)—— **版本化团队治理范式**:`.squad/` 进 git(team.md/routing.md/decisions.md/agents/<x>/history.md)。已挖两点接入:`team/routing.md`(显式路由表)+ worker 经验沉淀纪律。Copilot 专属、非标准——参考不照搬。
-- `SkillClaw`(AMAP-ML / 阿里高德,MIT,arXiv 2604.08377)—— **技能集体进化 + 共享**(≠ 团队管理):client proxy 记 session + evolve server(summarize→aggregate→execute + PRM 打分 + verify)把会话蒸馏成可移植 `SKILL.md`,去重/质量/版本/跨手共享。对标我方**学习回流(Line B)+ 技能库**,非 roster/路由。取舍见 [`docs/design/skillclaw-vs-oc-learning-skills.md`](../../docs/design/skillclaw-vs-oc-learning-skills.md)。⚠️ 试点只用 local 存储(绝不阿里 OSS,撞私域红线)、别让它自动改 agent 配置(撞 cli-proxy-api/gen-profiles)。
+- `SkillClaw`(AMAP-ML / 阿里高德,MIT,arXiv 2604.08377)—— **技能集体进化 + 共享**(≠ 团队管理):evolve server 把会话蒸馏成 `SKILL.md`,去重/PRM 质量/版本/跨手共享。对标我方 **Line B + promote**(自底向上从用法蒸馏 skill→进库),**非** roster/路由。**🚫 结论:现阶段不采纳** —— 那一段 Hermes 原生(skill_manage + curator + memory)已覆盖且是专家、OC 已接上,再上=重复造 + 与 curator 抢目录 + 护城河方向反。完整评估+触发再议条件见 [`docs/design/skillclaw-vs-oc-learning-skills.md`](../../docs/design/skillclaw-vs-oc-learning-skills.md)。留作挖矿源。
 
 - `agency-agents`(msitarzewski,108k★,MIT)—— **业务 org chart 权威源**:232 agent/16 division(Sales/Marketing/Finance/Support...)。本次创业团队的 division 划分与业务角色参考它。
 - `voltagent-subagents`(VoltAgent,MIT)—— 工程 subagent 库参考。

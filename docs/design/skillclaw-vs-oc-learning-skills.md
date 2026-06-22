@@ -1,55 +1,57 @@
 ---
 doc: design
-title: "SkillClaw vs OC 学习回流/技能库:对照 + 采纳取舍"
+title: "SkillClaw 评估与结论(现阶段不采纳)"
 last_reconciled: "2026-06-23"
 ---
 
-# SkillClaw vs OC —— 对照与采纳取舍
+# SkillClaw 评估与结论 —— 现阶段不采纳
 
-> 评估文档(非已定决策)。源:`team/reference/SkillClaw`(submodule,AMAP-ML/阿里高德,MIT,arXiv 2604.08377)。
-> 一句话结论:**SkillClaw 是"技能集体进化 + 共享"系统,不是团队(roster/角色)管理系统。它对标我方的「学习回流(Line B)+ 技能库」,不对标 `team/` 的 roster/路由。可作那一层的候选引擎试点,但有三条红线。**
+> **结论:现阶段不采纳 SkillClaw。** 它对标的"技能从用法自进化"那一段,**Hermes 原生已覆盖、Hermes 就是这方面专家、OC 也已接上**;再上 = 重复造(违 glue-only)+ 与 Hermes curator 抢同一批 skill 目录(冲突)+ 把记忆/用户模型(护城河)往外交(方向反)。**保留为 `team/reference/` 参考源**,仅在两个触发条件下再议(§6)。
+> 源:`team/reference/SkillClaw`(submodule,AMAP-ML/阿里高德,MIT,arXiv 2604.08377)。
 
-## 1. 它到底是什么(读码结论)
+## 1. 它是什么(读码结论)
 
 两件套,只经共享存储相遇:
 - **client proxy** —— 拦 `/v1/chat/completions`+`/v1/messages`,记录 session、管本地 `SKILL.md` 库、改 agent 配置指向自己。
 - **evolve server** —— 读共享存储的 session → `summarize → aggregate → execute(merge/create)` + `session_judge` + `skill_verifier` + **PRM 质量打分** → 写回库;引擎 `workflow`(固定3段)/ `agent`(openclaw 直接编辑)。
 
-存储 = OSS/S3/**local**/Nacos;格式 = `SKILL.md`(Anthropic 标准);能力 = 多 agent/多设备/多用户 → 一个统一库(去重+互授+回灌)+ `validation worker`(候选→空闲客户端复核→达阈值发布)+ dashboard。~21k LoC。
+存储 = OSS/S3/**local**/Nacos;格式 = `SKILL.md`(Anthropic 标准);能力 = 多 agent/多设备/多用户 → 一个统一库(去重+互授+回灌)+ `validation worker` + dashboard。~21k LoC。**它的"team" = 一个 shared group 喂同一个进化库,不是组织结构。**
 
-**它的"team" = 一个 shared group 喂同一个进化库,不是组织结构。**
+## 2. 它对标我方哪一段(精确)
 
-## 2. 与 OC 的一致处(同频)
+SkillClaw = **自底向上"从用法蒸馏 skill → 候选 → 策展进库"**那一整段 = 我方 **Line B(deposit→reflect→候选)+ promote(候选→资源中心)**,且做得更全(去重/PRM/verify/版本)。**它不对标** team-builder 的"搜现成复用"(自顶向下采购),也不碰 roster/路由(平库,无组织结构)。
 
-| OC | SkillClaw |
+```
+自动半(SkillClaw 对标)= Line B + promote:usage → 蒸馏/去重/质量/版本 → 进库
+治理半(OC 独有,SkillClaw 没有)= team-builder:绑角色/路由 · 体检 · 下线 · 顶向下采购
+```
+
+## 3. 关键事实:Hermes 原生自进化已经在跑(不采纳的根据)
+
+live `hermes-home/config.yaml` + cron 实证 —— **自动半其实 Hermes 原生已包办**:
+
+| 件 | 状态(live) |
 |---|---|
-| 学习回流 Line B(hook+deposit→reflect→promote) | session→evolve→publish —— **同一思想,它更完整**(去重/PRM 质量分/版本/验证) |
-| skill-creator + `SKILL.md` | 同格式 → **天然兼容** |
-| 使命:复利 + 不锁死 | 会话经验复利成可移植 `SKILL.md` → 同频 |
-| 硬门 / 盖章 | `validated publish`(候选→复核→阈值)≈ HITL 门 |
-| 一脑 N 手 + 技能投影 | 多 agent/跨设备共享一个进化库 —— 该理念的**具体机制** |
-| `cli-proxy-api` 路由位 | 它的 proxy 链上游 → 可坐在我方 `:8317` **前面**(agents→skillclaw→8317→provider) |
+| 记忆 + 用户模型(护城河) | `memory_enabled: true` · `user_profile_enabled: true` |
+| skill 生成(skill_manage) | Line B `oc-reflux-reflect` cron 每周经 `hermes chat` 驱动**原生 skill_manage** |
+| skill 治理(curator) | `curator.enabled: true`(168h/周,stale 30d→archive 90d,prune builtins,带备份) |
 
-## 3. 可直接拿来用的能力
+即 OC 的 Line B 本就是**薄触发**,真活由 **Hermes 原生 skill_manage + curator + memory** 干(有意的"A+旋钮":Hermes 当记忆/技能权威)。
 
-- **`evolve_server` 的 session→skill 进化管道**(summarize/aggregate/execute/verify + PRM)→ 驱动/替代我方 Line B 尚未建全的 reflect+promote。
-- **技能去重 / 质量分 / 版本管理**(`skill_manager`/`prm_scorer`/`nacos_versions`)→ 治"skill 库乱、重复、过时"。
-- **跨手/跨设备同步**(`skills pull/push/sync` + 共享存储)→ CC/Codex/Hermes 共享一个进化库。
-- **dashboard**(看本地/共享 skill、版本、session 溯源)+ **validation worker**。
+## 4. 为什么不采纳(三条)
 
-## 4. 它取代不了的(`team/` 核心保留)
+1. **重复造**:自动半 Hermes 原生已覆盖,且 NousResearch 的核心就是学习闭环 + 用户模型 —— Hermes 是这方面专家,OC 已接上。再引 SkillClaw 违 glue-only。
+2. **治理冲突**:SkillClaw 的 skill 治理会与 **Hermes curator 抢同一批 skill 目录**(两个治理器打架)。
+3. **护城河方向反**:记忆/用户模型是 Hermes 护城河;SkillClaw 想接管 proxy + 库 = 把护城河往外交。
 
-roster / 角色 / 描述路由(ADR 0033)/ squad / install-team / team-ops-mcp / 治理 —— SkillClaw **完全没有这层**。"取代一部分 `team/`" 只可能是**技能进化/库管理**那部分,**绝不动** roster/role/routing。
+## 5. OC 独有、SkillClaw 给不了
 
-## 5. 采纳取舍(决断)+ 三条红线
+roster / 角色 / 描述路由(ADR 0033)/ squad / install-team / team-ops-mcp / 治理 —— 这是 team-builder 那层,SkillClaw 完全没有。
 
-**建议**:把它当「学习回流 + 技能库」层的**候选引擎试点**,别让它接管配置/路由,别用它的云存储。
+## 6. 触发再议的条件(到了才动,且优先"借模式"非整套采纳)
 
-- 🔒 **只用 `local` 存储,绝不 Alibaba OSS** —— session 出境 = 撞「核心机绝对私域」安全分区红线。
-- ⚠️ **别让它自动改配置** —— 它的 proxy 会重写 `~/.hermes/config.yaml`、`~/.claude`,与 `gen-profiles/install-team` + `cli-proxy-api` **打架**;setup 选 `none`,手动把它 upstream 链到 `:8317`。
-- ⚠️ **试点不 all-in** —— 2026-04 才开源(~2 月)、README 营销味重,维护/稳定性未知。
-
-**下一步候选**:① local 存储跑一个最小闭环(喂真实 OC session → 看产出 `SKILL.md` 质量)对比 Line B;② 若达标,把 evolve 管道作为 Line B 的 reflect/promote 实现接进来(引用不吞并:产出落 OC 自己的技能库,不依赖其 proxy/云)。
+1. **跨引擎集体进化**:需要 skill 在 CC↔Codex↔Hermes、多设备间**合并去重、互相授粉成一个共享库** —— 这是 Hermes 原生够不到的(它只进化自己 profile 的 skill),也是 SkillClaw **唯一的净增量**。
+2. **真实"重复/质量"痛点**:Hermes curator 是**按时间归档**,不主动 merge 重复、不打质量分;若 skill 库真出现重复/低质泛滥,**借 SkillClaw 的 merge + PRM 一个模式**焊进 reflux 即可,不必整套上。
 
 ## 相关
 - 学习线现状:[`learning-lines.md`](learning-lines.md) · [`learning-loop.md`](learning-loop.md)
