@@ -158,21 +158,63 @@ team/team-ops/
 
 ## 8. 未来设计点(backlog,待设计实现)
 
-### 8.1 情境感知:project + hand 边界感知(★大设计点)
-team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感知的团队顾问"还差两维:
+### 8.1 情境感知:project + hand 边界感知(★大设计点,已细化,待实现)
+team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感知的团队顾问"还差 project + hand 两维。
 
-**(a) project 维度**:用户聊某个具体项目的 team 建设时,team-builder 应**基于该项目的状况判断**,而非泛泛而谈。需要:
-- 从对话/上下文**解析当前 project slug**(或问清);
-- 加载该 slug 的**实际状况**:squad(启用了哪些角色/装备)+ 项目是干啥的/阶段/硬约束(读项目 README/`.oc/` 或 `team_roster_read(squad)` 已有基础)+ 该项目近期团队决策;
-- 据此给**项目特定**建议(如"idea-factory 现在 squad 只有 dev/pm,缺个 researcher 才能跑假设验证")。
-- 雏形工具:`team_project_context(slug)` → 返回 squad + 项目画像 + 缺口。
+**设计原则(agent 专家定调,2026-06-23 与创始人讨论敲定):不做静态说明书。**
+静态文档描述"项目都有啥/手都有啥"= 快照,当天过期 → agent 据快照判断 = 回到"凭印象"反模式(我们做 `team_roster_read` 正是为消灭它)。三类知识分开放:
+| 知识类型 | 例子 | 放哪 |
+|---|---|---|
+| 稳定元模型 | 手分 none/cc/codex;squad 是啥 | SOUL(OC 背景)✓ |
+| 慢变能力卡(说明书味)| CC 擅编码/PR/有 hook;Codex 擅 Windows GUI | **as-code:`engines.yaml`**(工具来端,非塞 prompt)|
+| 动态实例态 | 现有哪些项目/squad/进度;哪些手在线 | **工具 live 查**,绝不写死 |
 
-**(b) hand 维度**:team-builder 应知道**现在接入了哪些 L2 手(执行器)+ 各自长处**,才能把活派到对的手:
-- 哪些 hand 在线/已接(CC / Codex / 未来),各自 adapter 状态;
-- 各 hand 的**能力与约束**(CC=强编码/PR/有 hook;Codex=Windows GUI/登录态/无 hook 降级;等)——真相源在 `team/bridge/engines.yaml`(平台描述符)+ adapter 状态;
-- 据此判断"这是 coding → CC""这要 Windows 操作 → Codex"。
-- 雏形工具:`team_hands()` → 返回已接 hand + 能力卡 + 在线状态(读 engines.yaml + 探活)。
+#### (a) project 维度 — `team_project_context(slug)`
+现场聚合**脑侧数据**成项目画像(team-builder 在脑容器够得到,不碰远端手 repo,不违反失明)。返回**原料,不算缺口**(创始人定:gaps 由 LLM 判断,工具只给料):
+```
+{ slug,
+  squad:    {roles:[…], resources:{skill/mcp/plugin}},      # 启用了谁/什么(hermes-home/projects/<slug>/squad.yaml)
+  identity: {about, stage, constraints},                     # 项目画像,见下「身份来源」
+  board:    {todo, doing, done, blocked}                     # 进度(kanban 该 slug 板)
+}
+```
+- **身份来源(创始人「听你的」→ 定)**:主源 = 脑侧已有数据自动聚合(`projects/<slug>/memory.md` reflux 决策 + squad);**可选** `hermes-home/projects/<slug>/about.yaml`(人工策展一句话+阶段+硬约束)—— **存在就读、不强制**(不新增必维护的工件;要准就策展,不策展就靠 reflux)。
+- team-builder 据这张画像**自己判断缺口**(如"idea-factory squad 只有 dev/pm,要跑假设验证缺 researcher")。
 
-**与现有的衔接**:project 维度建在 squad 模型(ADR 0038/0039)+ `hand`×`project` 两轴(ADR 0034)之上;hand 维度建在 `engines.yaml`/bridge 之上。两者都应作为 **team-ops-mcp 的新 typed 工具**暴露(延续 R1 范式),并在 SOUL 里要求"聊项目/派活前先调这两个工具拿情境"。
+#### (b) hand 维度 — `team_hands()`
+现场算"手的画像":读 `engines.yaml` 的能力卡 + **探活**。返回:
+```
+{ hands: [ { name, status: online|offline|unprobed, card: {…见下…} }, … ] }
+```
+- **能力卡 schema(创始人定:更结构化、可扩充)** —— 在 `engines.yaml` 每个 engine 下加 `card:` 块,设计成可持续加字段:
+  ```yaml
+  card:
+    display: "Claude Code"
+    role: executor              # executor / brain
+    maturity: production        # production / experimental
+    strengths: [编码实现/重构, PR·CI·git, 有 hook→squad门·ambient注入, skill/plugin/MCP 生态最全]
+    constraints: [headless 走计量池(订阅红线), …]
+    seat: { supports: [skill, mcp, plugin, subagent, hook] }   # 座位约束:能装哪些资源
+    when_to_use: "coding / repo 操作 / 需 hook 或最小权限 subagent"
+    probe: { kind: bridge|mcp|self, target: <socket/endpoint> }  # 探活方式
+  # 未来可加:cost_profile / region / auth_state / skill_inventory …
+  ```
+- **探活(创始人:能简单实现就真 ping)**:按 `card.probe.kind` ——
+  - `mcp`(Codex/Windows 手:a-win/a-cu/a-browser 在 `OC_WIN_TS_IP:89xx`)→ TCP/HTTP 可达探测(便宜,实现);
+  - `bridge`(CC 手)→ 查 bridge 心跳/ socket;
+  - `self`(Hermes,hand:none)→ 恒 online。
+  - 探不动的标 `unprobed`(不死路)。
 
-> 记录于 2026-06-23;创始人定为"很大的设计点,先记着随后设计实现"。设计时连同 R2(瘦 skill)一起把"先加载情境"写进决策剧本。
+#### 衔接 + 落地
+- 两工具都进 **team-ops-mcp**(延续 R1 范式);engines.yaml 加 `card:` 块(as-code,checkup 可治理)。
+- **SOUL/skill 薄指令**:"聊具体项目 → 先 `team_project_context(slug)`;要派活/选手 → 先 `team_hands()`。据 live 情境判断缺口/选手,不凭印象。"(与 R1"先拿事实"同款)
+- 建在:squad 模型(ADR 0038/0039)+ `hand`×`project` 两轴(ADR 0034)+ `engines.yaml`/bridge 之上。
+
+#### 实现步骤(建议序)
+1. **engines.yaml 加 `card:` 块**(cc/codex/hermes 各一张能力卡)+ 一条 selftest 校验每个 engine 有 card。
+2. **`team_hands()`**:读 card + 按 probe.kind 探活 → 先做(自包含,不依赖项目数据)。
+3. **`team_project_context(slug)`**:聚合 squad + project memory + board(+ 可选 about.yaml);board 读路径复用 kanban_tools。
+4. **SOUL/skill** 补"先加载情境"指令 + selftest 工具集从 6 → 8。
+5. 部署 + `hermes mcp test` + `hermes -z` 真跑闭环验证。
+
+> 记录 2026-06-23(创始人讨论敲定 4 项决策:身份来源听 agent 专家、能力卡更结构化可扩充、ping 能做就做、gaps 归 LLM)。

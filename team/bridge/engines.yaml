@@ -59,6 +59,24 @@ engines:
     permission_modes: [native]
     routing: "hand:none 角色(cto/team-consult/team-discuss/team-builder/notebook-gardener/notebook-synthesizer)→ Hermes 原生 worker"
     caveat: "原生失明三道(一卡一进程/profile-env/钉板)即 hand:none 的'部分可见'强制(ADR 0011/0034 §6)"
+    # card — team_hands 端给 team-builder 的能力卡(§8.1;结构化、可持续扩字段)
+    card:
+      display: "Hermes(原生脑 worker)"
+      role: brain-worker
+      maturity: production
+      excels_at:                         # ★本征强项:脑独有、外部手做不到的(选手的真正依据)
+        - 原生学习闭环 + 持久记忆 —— 从交互自学、跨会话携带;外部手的学习锁在本地 session、带不走
+        - 原生多角色多级看板编排 / dispatcher / cron(无需外部工具)
+        - 零外部依赖、零额外计量(它就是脑本身)
+      strengths:                         # OC 用法边界(我构建的:在 OC 里它承担什么)
+        - hand:none 角色的执行器(纯脑:咨询/编排/治理)
+        - 原生失明三道天然合规(一卡一进程/profile-env/钉板)
+      constraints:
+        - 无 GUI / computer-use(那是手层工具)
+        - 模型经 cli-proxy / LKEAP(非订阅)
+      seat: {supports: [skill, mcp, toolset]}
+      when_to_use: "纯脑 hand:none 角色(cto / team-* / notebook-*);咨询·编排·治理,不碰具体 repo 执行"
+      probe: {kind: self}                # 它就是运行中的脑 → 恒 online
 
   claude-code:
     status: active
@@ -94,6 +112,24 @@ engines:
     permission_modes: [default, acceptEdits, plan, auto, dontAsk, bypassPermissions]
     routing: "复杂/多文件/需架构判断/写测试 → CC(但需先 cc.sh on 解开成本门)"
     caveat: "per-profile 插件隔离 bug anthropics/claude-code#15071"
+    # card — team_hands 能力卡(§8.1)
+    card:
+      display: "Claude Code"
+      role: executor
+      maturity: production
+      excels_at:                         # ★本征强项:CC 比别的手做得更好的(工具固有)
+        - 最强 agentic 编码 —— 复杂推理 / 大型代码库导航 / 重构
+        - 最成熟的 agent 扩展生态 —— hook + skill + plugin + subagent + MCP,数量与成熟度领先
+        - 深度多文件 / 架构级判断(长上下文 + 强指令遵循)
+      strengths:                         # OC 用法边界(我构建的)
+        - PR · CI · git 工作流
+        - 有 hook → 能装 squad 门 · ambient 注入 · 最小权限 subagent(OC 据此投影收窄)
+      constraints:
+        - "headless `claude -p` 计入按量信用池(订阅红线)→ 默认 cost-gate 拦死,经 cc.sh 手动开关"
+        - per-profile 插件隔离 bug(claude-code#15071)
+      seat: {supports: [skill, mcp, plugin, subagent, hook]}
+      when_to_use: "复杂/多文件/需架构判断/写测试/repo 操作/需 hook 或最小权限 subagent"
+      probe: {kind: local-config, target: "claude-code/.claude.json"}   # claude-code 配置在=configured(凭证可能在宿主/成本门 cc.sh 控)
 
   codex:
     status: planned
@@ -127,6 +163,24 @@ engines:
     permission_modes: [suggest, auto-edit, full-auto]   # 近似,以 Codex 版本为准
     routing: "targeted / 1-2 文件 / 快速修复 / 原型 → Codex"
     caveat: "跨机:codex 在 Windows VPS(CODEX_HOME=C:\\Users\\<u>\\.codex),OC 经 git 契约 + a-win 桥;物化在 Codex 主机本地跑(见 docs/codex-onboarding-runbook.md)"
+    # card — team_hands 能力卡(§8.1)
+    card:
+      display: "Codex CLI"
+      role: executor
+      maturity: planned                  # status: planned → team_hands 标 planned(未真接)
+      excels_at:                         # ★本征强项:Codex 对 CC 的绝对优势
+        - 原生 Windows / 桌面环境 —— CC 在 Linux 容器碰不到 Windows GUI;桌面/登录态/UIA 操作 Codex 独有
+        - o 系列推理,targeted 小改 / 快速原型更快更省
+        - 模型多样性(OpenAI,非 Anthropic)→ 第二意见 / 不单一供应商
+      strengths:                         # OC 用法边界(我构建的)
+        - 经远程手桥(a-win/a-cu/a-browser)驱 Windows 桌面
+        - 原生 streamable-HTTP MCP 直连 brain-mcp(无需 mcp-proxy)
+      constraints:
+        - 无 hook → 降级成 AGENTS.md standing 指令(装不了 PreToolUse 门)
+        - OpenAI 账号(中国/封号风险);跨机经 git 契约 + a-win 桥
+      seat: {supports: [skill, mcp, rules]}
+      when_to_use: "targeted/1-2 文件/快速修复/原型;Windows 桌面操作"
+      probe: {kind: tcp, target: "${OC_WIN_TS_IP}:8930"}   # Codex 侧直连 brain-mcp worker 面;tailnet 可达=likely online
 
   # 未来引擎模板:复制一条,填 config_dir_env / config.kind+source / invoke / routing 即接入。
   # <future-engine>:

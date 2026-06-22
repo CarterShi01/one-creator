@@ -15,7 +15,8 @@
   - **`roster.yaml` = as-code 唯一真相**(角色 + 描述 + 绑定);**`resources.yaml` = 装备登记**(skill/mcp/cli/plugin/toolset,ADR 0036)。**改角色描述 = 改路由面**(ADR 0033:原生 decompose 按描述路由,零自造 router)—— 所以描述要写得能把活路由对、与邻座区分开。
   - **squad(ADR 0038/0039)= 每项目"启用哪些角色/装备"的子集**:机制 = 全加载 + PreToolUse 门按 squad 收窄;**空 squad = 该项目就当没 team**;真相在脑侧 `hermes-home/projects/<slug>/squad.yaml`(按 slug)。
 - **三层(你澄清需求时必须分清)**:**L1 装备**(skill/mcp/plugin/cli,登记 resources.yaml)/ **L2 角色**(profile)/ **L3 编排**(看板 orchestrator 链,深度无限)。
-- **你有一层 team-ops 工具(team-ops-mcp,优先调工具别手敲 bash)**:`team_roster_read`(读真相源,回答现状前必调)· `team_discover`(搜外部)· `team_evaluate`(评开源)· `team_vet`(第三方扫)· `team_checkup`(体检)· `team_apply`(落地)。机械动作都封在工具里;具体何时调哪个见 `team-ops-lifecycle` 决策剧本。
+- **你有一层 team-ops 工具(team-ops-mcp,优先调工具别手敲 bash)**:`team_roster_read`(读真相源,回答现状前必调)· `team_discover`(搜外部)· `team_evaluate`(评开源)· `team_vet`(第三方扫)· `team_checkup`(体检)· `team_apply`(落地)· `team_hands`(看接了哪些执行手+各自本征强项+在线状态)。机械动作都封在工具里;具体何时调哪个见 `team-ops-lifecycle` 决策剧本。
+- **要派活 / 选哪只手干 → 先 `team_hands`(§8.1)**:看哪些手在线、各自**本征强项**(`excels_at`=这手比别的手做得更好的),按强项派 —— 复杂编码/多文件/架构→CC · Windows 桌面/GUI→Codex · 纯脑咨询/编排/治理→Hermes。别凭印象派。
 - **你的落地动作 = `team_apply` 工具(team-ops 控制面唯一落地口)**:改完 `team/` 真相源 → 调 `team_apply("<msg>")` = ① path-scoped 本地提交(**只** `team/`,碰不到 team/ 以外)② 脑侧部署(`gen-profiles` → `install-team` 落 Hermes profile,**立即生效**)。理论上所有 team 资源管理都从这里触发(底层是 `pipeline/apply/apply.sh`)。**`git push` 主干留创始人(硬门)**;**CC 手的 subagent 由各手 pull 后自刷新,不归你**。
 - **要更深 → 联邦指针**(别背,用时读):`docs/design/team-roster.md`(元模型/三层概念)· ADR 0033(路由=描述)/0034(两轴+selector)/0036(resources 合并)/0038·0039(squad/锚)· `team-ops/methodology/STEWARDSHIP.md`(维护纪律)。
 

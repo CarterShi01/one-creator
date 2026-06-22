@@ -12,8 +12,10 @@
     python3 team/team-ops/mcp/server.py
 注册:team-builder profile config.yaml 的 mcp_servers 加一条 stdio command 指向本文件。
 """
+import glob
 import json
 import os
+import socket
 import subprocess
 
 from mcp.server.fastmcp import FastMCP
@@ -141,6 +143,49 @@ def team_apply(message: str, deploy_only: bool = False, install_args: str = "") 
     if install_args.strip():
         cmd += install_args.split()
     return _run(cmd, timeout=300)
+
+
+def _probe_hand(eng):
+    """探一个引擎/手的在线状态(§8.1,best-effort,绝不抛)。
+    status≠active → planned;self → online;tcp → 端口可达;local-config → 凭证在=configured。"""
+    if eng.get("status") != "active":
+        return "planned"
+    probe = (eng.get("card") or {}).get("probe") or {}
+    kind = probe.get("kind")
+    if kind == "self":
+        return "online"
+    if kind == "tcp":
+        target = os.path.expandvars(probe.get("target", ""))
+        host, _, port = target.rpartition(":")
+        if not host or not port.isdigit():
+            return "unprobed"
+        try:
+            socket.create_connection((host, int(port)), timeout=2).close()
+            return "online"
+        except OSError:
+            return "offline"
+    if kind == "local-config":
+        cands = glob.glob("/home/*/.hermes/claude-code/.claude.json") + glob.glob("/home/*/.hermes/claude-code/.credentials.json")
+        return "configured" if any(os.path.isfile(c) for c in cands) else "unprobed"
+    return "unprobed"
+
+
+@mcp.tool()
+def team_hands() -> dict:
+    """列出现在接入的 L2 执行手(+ hand:none 脑 worker)+ 各自能力卡 + 在线状态(§8.1)。
+
+    派活/选手前调:据此把活派到对的手 —— coding/多文件→CC · Windows 桌面→Codex · 纯脑咨询治理→Hermes。
+    数据源:team/bridge/engines.yaml 的能力卡(strengths/constraints/seat/when_to_use)+ 现场探活。
+    status:online(在线)/configured(配好但未真探)/offline/planned(未真接)/unprobed。
+    """
+    try:
+        import yaml
+        with open(os.path.join(REPO, "team", "bridge", "engines.yaml"), encoding="utf-8") as f:
+            engines = (yaml.safe_load(f) or {}).get("engines") or {}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"读 engines.yaml 失败: {e}"}
+    hands = [{"name": n, "status": _probe_hand(e), "card": e.get("card") or {}} for n, e in engines.items()]
+    return {"ok": True, "hands": hands}
 
 
 if __name__ == "__main__":
