@@ -190,6 +190,28 @@ def _load_yaml(name):
         return {}
 
 
+def project_resource_candidates(project=None, hand="cc"):
+    """本项目可装的资源候选(skill/mcp/plugin,带描述)—— 供 /team 咨询面挑装备,经 brain 返回
+    (任何手都能查,不依赖本地 team/)。候选 = resources.yaml(单一真相源,ADR 0036)里
+    labels.project ∈ {未声明,'*',project} 且 labels.hand ∈ {未声明,'*',hand} 的资源,按 kind 分组。
+    cli/toolset 不是手侧 toggle(ADR 0038),不列。手侧 Opus 据描述挑最小子集(只读,不 enable)。"""
+    res = (_load_yaml("resources.yaml") or {}).get("resources") or []
+    if not res:
+        return {"error": "resources.yaml 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
+    out = {"skill": [], "mcp": [], "plugin": []}
+    for r in res:
+        if not isinstance(r, dict) or r.get("kind") not in out:
+            continue
+        labels = r.get("labels") or {}
+        if labels.get("project") not in (None, "*", project):
+            continue
+        if labels.get("hand") not in (None, "*", hand):
+            continue
+        out[r["kind"]].append({"name": r.get("name"), "does": (r.get("does") or "").strip()})
+    return {"project": project or "*", "hand": hand,
+            "counts": {k: len(v) for k, v in out.items()}, "candidates": out}
+
+
 def _load_tools():
     # ADR 0036 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
     try:

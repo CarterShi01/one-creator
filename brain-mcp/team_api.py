@@ -72,6 +72,16 @@ def register(mcp, *, io, persona=None):
         return TEAM.roster_query(role=role, capability=capability, division=division, tier=tier)
 
     @mcp.tool()
+    def team_resources(project: str | None = None, hand: str = "cc") -> dict:
+        """本项目可装的**资源候选**(skill/mcp/plugin,带描述),供 `/team` 咨询面挑装备 —— 经 brain 返回,
+        **任何项目手都能查**(不依赖本地 `team/`;和 team_surface 一样走脑,这才让"装备咨询"在项目手里成立)。
+        候选 = `resources.yaml` 按 labels.project/hand scope 过滤(单一真相源,ADR 0036);手侧 Opus 据描述挑
+        最小子集(只读,不 enable;真开走 `/team enable`)。cli/toolset 不收(ADR 0038)。**cockpit-only**。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("team_resources")
+        return TEAM.project_resource_candidates(project, hand)
+
+    @mcp.tool()
     async def team_discuss(question: str, panel: list[str] | None = None,
                            chair: str = "team-discuss", rounds: int = 4,
                            mode: str = "state_machine",

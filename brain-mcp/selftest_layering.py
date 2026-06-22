@@ -40,8 +40,8 @@ import persona as P  # noqa: E402
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM = set(P.DEMOTED), set(P.TEAM_INTENTS)
 
-# ── 1. 手面 ⊆ 意图全集(13:+team_discuss 议事,ADR 0032)────────────────────────
-check("len(INTENTS)==13 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 13 and HAND <= INT)
+# ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
+check("len(INTENTS)==14 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 14 and HAND <= INT)
 check("HAND_SURFACE 恰好 9 执行意图",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
