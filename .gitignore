@@ -52,3 +52,6 @@ external/router/logs/
 # LangBot 入站感知共享 inbox(运行时数据,ADR 0042)— 只留占位,不进 git
 external/mcp/langbot/inbox/*
 !external/mcp/langbot/inbox/.gitkeep
+# RSSHub 连接器②(ADR 0042):seen 去重状态 + 真实 feeds 配置(运行时,不进 git)
+external/mcp/rsshub/.state/
+external/mcp/rsshub/feeds.yaml
