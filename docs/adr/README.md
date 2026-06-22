@@ -27,7 +27,7 @@
 | [0021](0021-learning-plane-reflux-to-brain.md) | 学习面回流回脑:嘴在手上时,把记忆/skill/用户模型的喂养闭合回大脑(可移植),不让思维资产锁进 CC | ✅ accepted | 2026-06-13 | founder, architect |  |
 | [0022](0022-design-doc-as-living-single-source-of-truth.md) | 设计文档作为当前状态单一真相源 + ADR↔章节双向 provenance(docs/design/) | ✅ accepted | 2026-06-15 | founder, architect |  |
 | [0023](0023-adr-lightweight-archive-not-context.md) | ADR 轻量化 + 去锚定:ADR 降为按需查的决策档案,现状归设计文档 | ✅ accepted | 2026-06-15 |  |  |
-| [0024](0024-skills-mcp-agents-federated-per-project-capability-bundle.md) | 能力三面(skill/MCP/agents)联邦分层:项目层落 hermes-home/projects/<slug>/,build 时统一激活,profile 守正交 | ✅ accepted | 2026-06-15 | founder, architect |  |
+| [0024](0024-skills-mcp-agents-federated-per-project-capability-bundle.md) | 能力三面(skill/MCP/agents)联邦分层:项目层落 hermes-home/projects/<slug>/,build 时统一激活,profile 守正交 | ↩️ superseded | 2026-06-15 | founder, architect | → 0039 |
 | [0025](0025-team-management-as-chat-driven-agent-ops-profile.md) | 团队管理 = 对话式 agent-ops profile(team-ops 全生命链路的唯一入口) | ✅ accepted | 2026-06-16 | founder, architect |  |
 | [0026](0026-design-docs-first-class-in-records-standard.md) | 设计文档纳入记录标准成第一类:install 同时 scaffold docs/design/ + schema/CI(决策 diff 与设计 integral 一对) | ✅ accepted | 2026-06-18 | founder, architect |  |
 | [0027](0027-research-docs-as-fourth-tier-deanchored-archive.md) | 调研档 = 文档体系第四类:去锚定,归 docs/research/ | ✅ accepted | 2026-06-18 | founder, architect |  |
@@ -41,3 +41,6 @@
 | [0035](0035-team-interaction-planes-and-advisor-retire.md) | team 交互三面理顺 + advisor 退役(/team 顶层=咨询;拆卡=/team cto) | ✅ accepted | 2026-06-20 | founder, architect |  |
 | [0036](0036-team-substrate-compiler-symmetric-base-manifest-ir-ruler.md) | team 底座对称 + 两线汇流 Manifest IR + ruler 前置/projector 兜底(team 编译器三段式) | ✅ accepted | 2026-06-21 | founder, architect |  |
 | [0037](0037-team-interaction-planes-brain-resource-manager-consult-discuss-split.md) | 大脑=L2手资源管理器 · /team 面↔大脑 profile 两侧对齐(chief-consultant 拆 team-consult/team-discuss · /team <profile>) | ✅ accepted | 2026-06-21 | founder, architect |  |
+| [0038](0038-team-work-command-split-hire-expose-profile-local-squad.md) | 手侧两命令切分:/team(队伍)↔/work(看板/卡)· 拆卡迁入 /work plan(软分派/硬落卡)· 资源开关统一 enable/disable · 装全本地库 + 手侧本地开关 | 🟡 proposed | 2026-06-22 | founder, architect |  |
+| [0039](0039-per-project-assets-centralized-brain-slug-anchor.md) | 每项目资产中心化:脑侧 projects/<slug>/ 权威 + 统一 .oc/ slug 锚 + 手侧物化(扛跨机 + 非 git) | 🟡 proposed | 2026-06-22 | founder, architect |  |
+| [0040](0040-anchor-driven-onboarding-and-oc-init-two-verb.md) | 锚驱动的项目接入与隔离 + oc-init 两动词模型(接入 / --fresh) | ✅ accepted | 2026-06-22 | founder, architect |  |

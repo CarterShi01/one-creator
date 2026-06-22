@@ -17,6 +17,10 @@ model: claude-opus-4-8
 session: "2026-06-15 融合开源 skill 高频化 → 找/融/管流程 + 是否拆 skill↔profile↔project 正交"
 ---
 
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0039](0039-per-project-assets-centralized-brain-slug-anchor.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
+
 # 0024. 能力三面(skill/MCP/agents)联邦分层
 
 > ⛔ **已被 [ADR 0039](0039-per-project-assets-centralized-brain-slug-anchor.md) 取代**(2026-06-22)。本 ADR 的每项目能力路线(roster `project:` 标签 + repo `.claude/` + 项目感知 apply.sh)押在"项目是 git + 手脑同机"假设上,跨机 / 非 git 项目不成立。每项目资产改走 0039 的中心化模式(脑侧 `projects/<slug>/squad.yaml` 按 slug + `.oc/` 免 git 锚 + 手经 brain-mcp 物化)。下文留作决策史。
