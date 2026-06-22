@@ -23,8 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LLM_BASE = os.environ.get("OC_BRAIN_LLM_BASE_URL", "http://cli-proxy-api:8317").rstrip("/")
 LLM_KEY = os.environ.get("OC_BRAIN_LLM_API_KEY", "local-router-key")
 VLM_MODEL = os.environ.get("OC_VLM_MODEL", "brain-model")   # claude-sonnet-4-6:视觉 + 中文强
-# chubbyskills 仓库路径(submodule/clone;消费者容器挂入)。缺省 = 与本仓同级 vendor 位。
-SKILLS_DIR = os.environ.get("OC_SKILLS_DIR", os.path.join(HERE, "skills"))
+# chubbyskills 仓库路径(submodule;消费者容器挂入)。MIT,Hermes 兼容,内容抽取引擎。
+SKILLS_DIR = os.environ.get("OC_SKILLS_DIR", os.path.join(HERE, "skills", "chubbyskills"))
 
 # 防幻觉 prompt(研究坐实:VLM OCR 在长截图上会编造 → 明令只转写可见、不清标记、不脑补)。
 _VLM_PROMPT = (
@@ -70,18 +70,11 @@ def _mime_of(path):
 
 # ── 文章正文抽取(公众号/网页)────────────────────────────────────────────────
 def article_to_text(url, *, timeout=60):
-    """公众号/网页文章 → 正文文本。优先 chubbyskills wechat-article-ingest 脚本;
-    回退 trafilatura(纯 HTTP,公众号成熟);都不可用则空(交回上层兜底)。"""
-    script = os.path.join(SKILLS_DIR, "wechat-article-ingest", "scripts", "fetch_article.py")
-    if os.path.isfile(script):
-        try:
-            r = subprocess.run([sys.executable, script, url], capture_output=True, text=True, timeout=timeout)
-            if r.returncode == 0 and r.stdout.strip():
-                return r.stdout.strip()
-        except Exception:
-            pass
+    """公众号/网页文章 → 正文文本(**可选预取**)。trafilatura(纯 HTTP,公众号成熟)装了就用;
+    没装 / 抓不到 → 返回空,上层透传 source_url,交回 workflow read 步用 web 工具直接读(原设计)。
+    (chubbyskills wechat-article-ingest 是写文件式、非 stdout,不在此处用;它的价值在视频转写 Phase 2。)"""
     try:
-        import trafilatura  # 可选依赖;装了就用
+        import trafilatura  # 可选依赖;装了 = watcher 端预取正文(更稳,绕 read 步可能的 CAPTCHA)
         downloaded = trafilatura.fetch_url(url)
         if downloaded:
             txt = trafilatura.extract(downloaded, include_comments=False)
