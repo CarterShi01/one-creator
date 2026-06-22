@@ -87,6 +87,16 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 
 > 待真 CC 多 session 验(非脚本可达):`/work plan` 实际拆卡落板、本地 `/team enable`+对话委派、session 重启 squad 自动恢复(SessionStart hook 在真 CC 启动时机)。机制已全绿,差真人跑一轮。
 
+## claude -p mock e2e(2026-06-22,Opus 4.8,计量通道)✅ 两尾巴过
+用 `e2e/lib/cc-mock.sh`(headless `claude -p`,三重成本门,计量池)mock 真人:
+- **Tail A `/team enable dev qa`**:LLM→`/team` skill→`squad-sync enable`(Bash)→**脑侧 squad.yaml=[dev,qa]**+物化。✅
+- **Tail B `/work plan 登录页`**:LLM→`team_surface`(描述路由)→**选 `cto`(持 kanban-orchestrator;判定"无领域编排器→通用路由")**→3 卡草案(dev/dev/qa+依赖)→**未 commit**(硬门尊重)。✅ tools=[Bash,Skill,ToolSearch,team_surface,work_next]。
+- 过程修真 bug:① `apply.sh` 未传 `OC_TS_IP` 时把 brain-mcp 注册成坏值(`http://x:8932`)→ 重注册 `100.80.85.62:8932`(**部署铁律:apply 须带 `OC_TS_IP`**,见 [[brain-mcp-live-and-registration]])。
+- 政策核实:6-15 的 Agent-SDK/`claude -p` 计量拆分**已暂停**,官方 `claude -p` 仍走订阅、受支持、**非封号线**(只 brain 拿 OAuth 当后端那个 shim 才是);当时 529 = 6-22 Anthropic 线上故障(Sonnet 4.6 抖,Opus 4.8 已恢复),换 Opus 4.8 即过。
+
+## 唯一遗留:`OC_SQUAD_DEFAULT` 翻 `squad`(founder 自主门)
+默认仍 `all`(零回归)。翻 `squad`(默认 disabled、纯 squad 驱动)= 改 founder 日常手 UX(每项目首次需 `/team enable` 才有角色),且其唯一无法用 headless `claude -p` 验的点 = **SessionStart squad-restore 在真 CC 跨 session 启动时机能否赶在 agent 加载前物化**。故留作 founder 在真 CC 里试一轮后自己翻(改默认值,可秒回退)。实现/部署/机制 e2e 全部完成。
+
 ## 端到端测试矩阵(P4 验收)
 | # | 场景 | 期望 |
 |---|---|---|
