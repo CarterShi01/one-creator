@@ -1,78 +1,132 @@
 ---
-description: "脑速览 / 总控手册:全局心智模型 + 脑能干啥 + 怎么和它交互(只读·非功能轴·随时查)"
-argument-hint: "[model|flow|tools|persona|memory|notebook|adr|team|equip]"   # 空=总览 + 章节清单
+description: "脑速览 / 上手指引:OC 给这只 CC 加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)"
+argument-hint: "[memory|flow|team|equip|notebook|model|persona|tools|adr]"   # 空=增益总览 + 章节清单
 surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理解脑"的手册,见 commands/README §不对称)
 ---
 
-# /brain — 脑的总控手册(第 4 轴:理解,非功能)
+# /brain — 脑速览 / 上手指引(第 4 轴:理解,非功能)
 
-进入【只读手册】。本命令是**人 ↔ 脑的非功能沟通唯一接口**:帮操作这只手的人建立**全局心智模型**、
-看清脑能干啥、怎么和它交互。**它只解释,永不做事**(领卡/落卡/回写是 `/work` `/team` `/learn` 的事)。
-⚠️ 你(模型)按下面**呈现**,不调用任何会改 board/记忆的工具;要展示"当前能调什么"时,**从你自己已加载的
-工具面描述里读**,不臆造。内容以**真相源文档 + 你的活工具面**为准——本命令是它们的薄视图,别背诵旧记忆。
+进入【只读手册】。本命令的读者是**操作这只 CC 的人**;作用是用大白话讲清:**OC 给你这只 CC 加了什么本事、
+这些本事怎么用、要动手去哪操作**。**它只解释、给指引,永不做事**(领卡/落卡/回写是 `/work` `/team` `/learn` 的事)。
 
-## 按 `$ARGUMENTS` 选章节(空 = 总览)
+⚠️ 呈现纪律:
+- **说人话,不堆行话**。先讲"对你有什么用",再讲机制;能用"打个比方"就用。
+- 要展示"当前能调什么"→ **从你已加载的工具面读**,不臆造。
+- 内容以**真相源文档 + 活工具面**为准——本命令是它们的薄视图,**别背旧值**(尤其链接/端口,以 `docs/remote-access.md` 为准)。
 
-### (空)→ 总览 + 心智模型
-讲清这套的骨架,然后列出可深入的章节(`/brain <section>`):
-> **OC = 一人公司的 AI 操作系统:一个脑 — N 只可换的手 — 薄缝。**
-> - **脑** = Hermes(嘴+记忆+看板单写者);**手** = 你(CC,以后 Codex),人触发的执行器;**缝** = brain-mcp(把手伸进脑的薄门)。
-> - **你是手**:领脑派的活、干、回写;**不编排、不抢写 board 结构**(那是脑的事)。
-> - **四命令**:功能三轴 `/work`(执行)· `/team`(规划/装备/议事统一前门——默认拆卡 + `equip`/`discuss` 子命令)· `/learn`(回流)+ 理解轴 `/brain`(本命令)。前三"对脑/手做事",本命令"理解脑"。
-> - **两条铁律**:① **你 `work_signal` 自陈,桥(bridge)替你做原生 complete/block——你不直接改卡**;② **写/动作经命令(策展+硬门),只读 `recall_*` 可直调**。
-> 章节:`model`(心智模型详)· `flow`(一张卡怎么走)· `tools`(你现在能调啥)· `persona`(你在哪个面/为啥失明)· `memory`(热记忆)· `notebook`(冷知识库)· `adr`(决策怎么记)· `team`(谁能干啥)· `equip`(给手配 skill/tool;命令面 = `/team enable`)。
+## 按 `$ARGUMENTS` 选章节(空 = 增益总览)
 
-### `model` → 完整心智模型
-展开总览:一脑N手缝的由来(使命=能力复利 + 不锁死)、三层纵切(L1 命令/hook → L2 brain-mcp 意图 → L3 原生)、
-为什么手薄、缝薄。真相源(从仓库根读):`docs/design/interaction-alignment.md` §9。
-> 想知道**某处为什么这么设计**(决策原理)→ 见 `adr` 节(脑统一管理的决策记录机制)。
+---
 
-### `flow` → 一张卡的生命周期(你的操作环)
-讲清内环:`work_next` 领卡(拿 run_id)→ `work_context` 读上下文 → 干 → checkpoint `work_alive` 查存活 / `work_report` 投跨界发现 →
-完成 `work_signal(done)`(桥据此原生 complete)。撞 7 硬门 → `work_signal(blocked)` 交回创始人,**绝不自动执行**。
-真相源:`docs/inner-outer-loop-contract.md`。
+### (空)→ OC 给这只 CC 带来什么(增益总览)
 
-### `tools` → 你**现在**能调的意图工具
-**从你已加载的工具面**逐个列出(name + 一句话),按 4 纵切分组(work_* / learn_deposit / recall_* / 若在座舱再有 team_* 与原语)。
-强调:你看到几个就是几个——**没在你工具面里的能力 = 这个 persona 故意够不到**(失明,见 `persona`)。
+按下面**这样**呈现(可微调措辞,保持大白话):
 
-### `persona` → 你在哪个面 / 为什么有些东西看不到
-两面:**thin 手(:8930)** 只 9 个执行意图(work_*/learn_deposit/recall_*),整板视野/规划/写原语**连出现都没有**;
-**座舱(:8932)** 才有 team_*(规划)+ 原语。这是 ADR 0011"手失明"——条件注册落成机制,不是纪律。`recall_board` 在手上只回本人卡。
-真相源:`docs/design/interaction-alignment.md` §9 + `docs/design/control-plane.md`。
+> **打个比方:你手上这只 CC 本来是个单兵**——开一个会话、干一个活、关掉就忘,所有规划/记忆都得你自己扛。
+> **OC = 给这只 CC 接上一个常驻的"脑"(Hermes)**。同一只 CC,接上脑之后,多了 7 样它单独没有的本事:
+>
+> | 单独的 CC | 接上 OC 之后 | 想用 / 想懂 → |
+> |---|---|---|
+> | 只有通用能力,啥任务都拿同一套上 | **按当前任务临时配 skill/tool**(用完即弃) | `/brain equip` |
+> | 你一个人单打 | **一个脑指挥一队专家角色 + 多只手**(CC/Codex/远程) | `/brain team` |
+> | 一次一个活、得自己规划全程 | **脑把活拆成卡、排好序、派给你**,你只管领→干→回 | `/brain flow` |
+> | 这次摸出的经验,关掉就丢、下次重踩 | **一句 `/learn` 把学到的沉淀进脑**,换会话/换机都还在 | `/learn` |
+> | 不认识你——偏好习惯每次都得重说 | **跨会话、跨项目记得你**,越用越懂你 | `/brain memory` |
+> | 自己拍板,回头忘了当初为啥 | **决策落 ADR、跟代码同 repo 可追溯** | `/brain adr` |
+> | 攒下的知识没处长期沉淀 | **跨项目蒸馏的知识库**,随时召回 | `/brain notebook` |
+>
+> **你怎么操作 OC?就 4 个命令——这是你跟脑打交道的全部入口:**
+>
+> | 命令 | 干啥 |
+> |---|---|
+> | `/work` | **干活**:领脑派给你的卡 → 做 → 交回进度(`/work plan` 还能把活拆成卡落到看板) |
+> | `/team` | **团队**:看/问团队该谁干 · 给这只手配能力(`/team enable`)· 议事(`/team discuss`) |
+> | `/learn` | **回流**:把这次学到的沉淀进脑,下次、换台机、甚至别的 CC 会话都还在 |
+> | `/brain` | **理解**(就是本命令):搞懂 OC 怎么回事、去哪操作——**只解释,不做事** |
+>
+> 前 3 个是"对脑/手做事",`/brain` 是"帮你看懂这套"。
+>
+> **两条底线(OC 怎么保证不出乱子,你心里有数就行):**
+> ① **看板只有脑能改**——你这只手只报"干完了/卡住了",不直接动卡,所以多手并行也乱不了;
+> ② **会改东西、对外、花钱这类动作都走命令 + 安全门**(撞门会停下来等你点头);纯查看不改的,随便看。
+>
+> **想动手操作脑去哪?** → 主操作台 = **webui 看板**(脑的仪表盘:看板 / 记忆 / 团队面板,审批也在这);
+> 知识库 = **notebook**(SilverBullet)。确切地址见 `docs/remote-access.md` 或你的浏览器书签(私域 tailnet 访问)。
+>
+> **想深入哪一面,就敲 `/brain <下面的词>`(顺序 = 增益从重到轻):**
+> - **想用 OC**(7 样本事怎么落地):`equip` 装备 · `team` 团队 · `flow` 看板/一张卡怎么走 · `learn` 回流(命令 `/learn`)· `memory` 记忆 · `adr` 决策怎么记 · `notebook` 知识库
+> - **想看懂 OC**(背后怎么运转):`model` 心智模型 · `persona` 你在哪个面/为啥有些能力够不到 · `tools` 你现在能调啥
 
-### `memory` → 脑怎么记(联邦两层)
-全局层(你是谁/偏好/跨项目约定;MEMORY.md/USER.md 只读)+ 每项目层(项目记忆)。你学到的高价值结论用 `/learn`(`learn_deposit`)
-回流进**可移植**项目记忆,别锁死在 CC 本地;召回用 `recall_memory`。**引用而不吞并**。真相源:`docs/design/learning-loop.md`、ADR 0005/0021。
-> 这是**热**记忆(高频、有界、随脑注入)。冷知识库见 `notebook`。
+---
 
-### `notebook` → 冷知识库(跨项目蒸馏知识)
-与热记忆分家(热/冷分家):notebook = **跨项目蒸馏的知识/教训**,独立 repo、容器挂 `/notebook`,召回用 `recall_notebook`
-(`query=`搜 · `path=`读)。学到的东西先 `/learn` 进热记忆,够沉淀了才蒸馏进 notebook。真相源:ADR `notebook-moved-to-own-repo`、`docs/notebook-migration.md`。
+## 第一组:想用 OC(7 样本事怎么落地)
 
-### `adr` → 决策怎么记(ADR-as-code,文档体系的事实标准)
-脑统一管理的**决策记录机制**:重要架构决策落成 ADR(`docs/adr/NNNN-*.md`),**与代码同 repo、同 PR、CI 校验**——
-MADR + provenance schema,双向不变量(ADR 的 `design_refs` ↔ 设计文档的 `adrs` 互指,漂了即编译失败)。
-ADR 0023 把它轻量化:**ADR = 按需查的决策档案,现状真相在 `docs/design/`**(别拿 ADR 当推理上下文)。
-脑可经 `memory_ingest_adr`(座舱)把某 ADR 吸收进项目记忆,没签出仓库也能召回该决策。
-真相源:`adr/`(声明 + schema + validator)+ `docs/adr/`(运行)+ ADR 0001(为何用 ADR-as-code)/0023(轻量化)。
+顺序 = 增益从重到轻。每节按固定四行讲:**一句话**(大白话)· **怎么用**(命令)· **去哪操作**(webui/链接,若有)· **想深挖**(真相源)。
 
-### `team` → 谁能干啥 / 活怎么路由
-团队=roster 角色(全局复用,项目用 board 分);路由=原生 decompose 的 prompt+roster(`team_surface`,座舱);落卡=`team_commit`(单写者)。
-查角色/团队用 `team_roster`(座舱)。真相源:`docs/design/team-roster.md`。
+### `equip` → 装备:按任务给这只手临时配 skill/tool
+- **一句话**:同一只 CC,不同任务需要的趁手家伙不一样。**装备面 = 按当前任务,给这只手临时配 skill/tool**(用完即弃,不污染身份)。
+- **怎么用**:命令面 = **`/team enable`**(本命令只解释、不装)。开局/过程中有提醒(hook)帮你自评能力缺口,从**本项目作用域候选**里挑最小子集,你点头才装。
+- **关键区分**:**装备 ≠ 编排**。skill/tool 是"1.5 公民"——被治理、有 scope,但**不进看板、不进身份(profile)、不进拆卡推理**(拆卡用的确定 bundle 是 profile)。
+- **去哪操作**:装在这只手的原生位(CC 的 `.claude/skills` + `CLAUDE.md`;Codex 对应 `CODEX_HOME/skills` + `AGENTS.md`)。
+- **想深挖**:`team/bridge/commands/team.md` 的 E 节 + `docs/capability-projection-plan.md`。
 
-### `equip` → 给手配能力(装备面,1.5 公民 skill/tool)
-**装备面 ≠ 编排面**:`/team <目标>` 默认 = 纯咨询(读 roster 答团队一切;拆卡走 `/work plan`(进任意 kanban-orchestrator 角色,非 cto 专属),脑当单写者、profile=1 公民);`/team enable` = 装备面,
-给**当前这只手**按需配 **skill/tool(1.5 公民)** —— **不进看板、不进 profile、不进拆卡推理**(矮 profile 半级:被治理+有 scope,但不被路由)。
-- **两条投影路径**:① profile = 看板拆卡的**确定 bundle**(`/work plan` 拆卡路径);② skill/tool = **推荐 JIT** —— 任务初始化/过程中,
-  `equip.py <project> <role|-> "<任务>"` 从**本 project 作用域候选**(roster v2 selector 解析,见 `roster_v2.project_resources`)
-  挑最小子集(不铺平),你点头 `/team enable` 装(`projector.py --apply`,默认建议不静默装)。
-- **跨平台投影**:engine 注册表(`bridge/engines.yaml`)→ 各平台原生位(CC `.claude/skills`+CLAUDE.md / Codex `CODEX_HOME/skills`+AGENTS.md);引擎 = ruler(在场则用,缺则 guard 降级)。
-- **自动推荐**:`oc-equip-init`(开局)/`oc-equip-suggest`(过程中节流提醒)hook 让你自评能力缺口 → 主动 /team enable。
-- **谁管**:skill/tool 同 profile 进 team-ops 治理;Hermes 也是被投影平台之一(执行器=它才进其 loop)。
-真相源:`team/bridge/commands/team.md` 的 E 节 + `docs/capability-projection-plan.md` + `docs/design/system-model.md`。
+### `team` → 团队:一个脑指挥一队专家 + 多只手
+- **一句话**:不再你一个人干。脑有一份 **roster(角色花名册)**——产品/架构/前端/后端/测试/安全… 各司其职;活会被**路由**到对的角色,再落到对的手(CC/Codex/远程)。
+- **怎么用**:`/team <目标>` 默认 = 纯咨询(问团队一切,含"这事该谁干/该开什么能力");拆卡落板走 `/work plan`(脑当**单写者**落卡);配能力走 `/team enable`、议事走 `/team discuss`。
+- **去哪操作**:webui **团队面板**(看角色/分工);看板里看每张卡派给了谁。
+- **想深挖**:`docs/design/team-roster.md`、`docs/design/team-meta-model.md`。
+
+### `flow` → 看板:一张卡怎么走(你的干活内环)
+- **一句话**:你不用自己规划全程——**脑把活拆成卡、排好序、派到你面前**;你的活就是一张卡的生命周期:领→读→干→回。
+- **怎么用**:命令入口就一个 **`/work`**:它替你领卡、喂上下文、干完把进度交回看板;干活中撞到安全门(merge/push 主干、删数据、花钱、对外发送…)它会停下等你点头,**绝不自动闯关**。
+- **去哪操作**:webui **看板**(看卡流转 / 依赖关系图 / 审批放行卡住的卡)。
+- **想深挖**:`docs/inner-outer-loop-contract.md`。
+
+### `learn`(命令 `/learn`)→ 回流:把这次学到的沉淀进脑
+- **一句话**:单独的 CC 这次摸出的经验,关掉就丢、下次重踩;OC 让你**一句 `/learn` 把它沉淀进脑**——下次、换台机、甚至别的 CC 会话都还在(可移植,不锁死在本地)。
+- **怎么用**:直接 **`/learn`**——它会把这次会话里的高价值结论蒸馏成一条,经你确认后写进**资源中心(唯一真相源)**。原则=**引用而不吞并**(只上浮会改变未来决策的高价值结论)。
+- **去哪操作**:沉淀后用 `/brain memory` / `/brain notebook` 那两面查;webui 记忆面板也能看到。
+- **想深挖**:`docs/design/learning-lines.md`、`docs/design/learning-loop.md`。
+
+### `memory` → 记忆:脑跨会话、跨项目都记得你
+- **一句话**:单独的 CC 不认识你;接上脑后,**你是谁、你的偏好、跨项目的约定和教训**都被记着,越用越懂你。分两层——全局层(跟你走)+ 每项目层(随项目);冲突时项目层优先。
+- **怎么用**:**存**靠 `/learn`(见上一节);**查**用 `recall_memory`(只读,随便调)。
+- **去哪操作**:webui **记忆面板**(看/管全局记忆);全局层文件 `MEMORY.md` / `USER.md` 对你只读。
+- **想深挖**:`docs/design/learning-loop.md`、ADR 0005 / 0021。这是**热**记忆;冷知识库见 `/brain notebook`。
+
+### `adr` → 决策怎么记(ADR-as-code)
+- **一句话**:重要架构决策不靠口口相传——落成 **ADR 文档**(`docs/adr/NNNN-*.md`),**跟代码同 repo、同 PR、CI 校验**,谁、为什么、什么时候定的都可追溯。
+- **怎么用**:平时**现状真相看 `docs/design/`**;**ADR = 按需翻的决策档案**,别拿它当日常推理上下文(ADR 0023 已把它轻量化)。
+- **想深挖**:`adr/`(声明 + schema + validator)+ `docs/adr/`(运行)+ ADR 0001(为何用)/ 0023(轻量化)。
+
+### `notebook` → 知识库:跨项目沉淀的知识,随时召回
+- **一句话**:记忆(热)是高频小抄;**notebook(冷)是跨项目蒸馏的知识/教训**,独立 repo、容器挂 `/notebook`。学到的东西先 `/learn` 进热记忆,够沉淀了才蒸馏进 notebook。
+- **怎么用**:召回 `recall_notebook`(`query=` 搜 · `path=` 读)。
+- **去哪操作**:**notebook 编辑器(SilverBullet)** 网页直接读写;地址见 `docs/remote-access.md`(子域名形式,私域访问)。
+- **想深挖**:ADR `notebook-moved-to-own-repo`、`docs/notebook-migration.md`。
+
+---
+
+## 第二组:想看懂 OC(背后怎么运转)
+
+### `model` → 一句话心智模型:一个脑 — N 只可换的手 — 薄缝
+- **一句话**:**脑** = Hermes(嘴 + 记忆 + 看板唯一写者);**手** = 你(CC,以后 Codex),人触发的执行器;**缝** = brain-mcp(把手伸进脑的薄门)。设计的两个使命=**能力复利**(越用越强)+ **不锁死**(思维资产可移植、执行层随时换手)。
+- **为什么手薄、缝薄**:手只执行不编排、缝只做让流程跑通的 glue——这样换掉任何一只手都不伤脑。三层纵切:L1 命令/hook → L2 brain-mcp 意图 → L3 原生 Hermes。
+- **想深挖**:`docs/design/interaction-alignment.md` §9、`docs/design/system-model.md`。想知道**某处为什么这么设计**→ 见 `/brain adr`。
+
+### `persona` → 你在哪个面 / 为什么有些能力你够不到
+- **一句话**:你能调几个工具,取决于你挂在哪个面——**这是机制,不是纪律**(ADR 0011"手失明")。
+- **两个面**:**thin 手(:8930)** 只有 9 个执行意图(干活 + 回流 + 只读查),整板视野/规划/写看板的能力**连出现都没有**;**座舱(:8932)** 才多出团队规划 + 写看板。在手上查看板只回你本人的卡。
+- **怎么理解**:你工具面里**看到几个就是几个**;没出现的能力 = 这个 persona 故意够不到。要清点 → `/brain tools`。
+- **想深挖**:`docs/design/interaction-alignment.md` §9 + `docs/design/control-plane.md`。
+
+### `tools` → 你**现在**能调的意图工具(活清单)
+- **怎么呈现**:**从你已加载的工具面**逐个列出(name + 一句话),按 4 纵切分组:干活(`work_*`)/ 回流(`learn_deposit`)/ 只读查(`recall_*`)/ 若在座舱再有团队规划(`team_*`)与写看板原语。
+- **强调**:这是**活清单**,以工具面为准、不背旧值;少了某个能力先想"是不是 persona 失明"(见 `/brain persona`)。
+
+---
 
 ## 规则
-- **只读、非功能**:本命令永不领卡/落卡/回写/写记忆;那是另外三轴。
-- **薄视图,不复制**:细节以上面各真相源 + 你的活工具面为准;它们变,本命令自动跟随(别背旧值)。
-- **理解轴的唯一命令**:功能轴是 /work·/team·/learn(装备面 `/team enable`、议事面 `/team discuss` 是 /team 子命令);**"读关于系统"的需求 → 进本命令的 section,不另开"读"命令**(本命令加了 `equip` 节解释装备面,但装备面的"做事"在 `/team enable`,本命令只解释)。
+- **只读、非功能、给指引**:本命令永不领卡/落卡/回写/写记忆;那是 `/work` `/team` `/learn` 三轴的事。它最多**告诉你去哪操作**(给命令名 / webui 入口 / 真相源链接)。
+- **薄视图,不复制**:细节以各节"想深挖"的真相源 + 你的活工具面为准;它们变,本命令自动跟随(尤其**链接/端口看 `docs/remote-access.md`**,别背旧值)。
+- **理解轴的唯一命令**:功能轴是 `/work` · `/team`(装备面 `/team enable`、议事面 `/team discuss` 是其子命令)· `/learn`;**"想读懂关于系统的事" → 进本命令的 section,不另开"读"命令**。
