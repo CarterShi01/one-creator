@@ -42,20 +42,23 @@ def main():
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
 
-    check("INTENTS = 13 个意图(+team_discuss 议事)", len(INT) == 13, str(sorted(INT)))
-    check("HAND_SURFACE = 9 个执行意图 ⊆ INTENTS", len(HAND) == 9 and HAND <= INT)
-    check("HAND_SURFACE 恰好 = work_*/learn_deposit/recall_*",
+    check("INTENTS = 14 个意图(+team_resources 资源候选)", len(INT) == 14, str(sorted(INT)))
+    check("HAND_SURFACE = 12(9 执行 + 3 只读团队咨询)⊆ INTENTS", len(HAND) == 12 and HAND <= INT)
+    check("HAND_SURFACE 恰好 = work_*/learn/recall + 只读团队咨询(ADR 0041)",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
-                   "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
-    check("team_* 是 cockpit-only(不在手面)", TEAM <= COCK and TEAM.isdisjoint(HAND))
+                   "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
+                   "team_surface", "team_roster", "team_resources"})
+    check("team 写/编排(commit/discuss)cockpit-only;只读咨询(surface/roster/resources)在手面(ADR 0041)",
+          TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
+          and {"team_surface", "team_roster", "team_resources"} <= HAND)
     check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))
     check("COCKPIT_SURFACE = HAND | team_* | DEMOTED",
           COCK == HAND | TEAM | DEM)
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
-    # 关键失明不变量:整板/team/写原语永不在手面
-    leaks = HAND & ({"team_surface", "team_commit", "team_roster"} | DEM)
-    check("手面零泄漏(无 team_*、无写原语)", not leaks, str(leaks))
+    # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041)
+    leaks = HAND & ({"team_commit", "team_discuss"} | DEM)
+    check("手面零泄漏(无 team 写/编排、无写原语)", not leaks, str(leaks))
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

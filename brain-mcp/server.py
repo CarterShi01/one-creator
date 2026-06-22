@@ -83,11 +83,12 @@ _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此
 work_api.register(mcp, io=_io, persona=_per)
 learn_api.register(mcp, io=_io, persona=_per)
 recall_api.register(mcp, io=_io, persona=_per)
-# 座舱面按【能力清单含不含座舱工具】注册(非 env 二分)。手面 _surface 不含 → 干脆不注册 →
-# thin 手 `tools/list` = 恰好 9 个执行意图,降级工具连出现都不出现(ADR 0011 失明在 wire 上成立)。
+# 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
+team_api.register_read(mcp, io=_io, persona=_per)
+# team 写/编排(commit/discuss)+ squad 管理 = cockpit-only(单写者 ADR 0009;worker 失明:wire 上连出现都不出现)。
 if PERSONA.TEAM_INTENTS <= _surface:
-    team_api.register(mcp, io=_io, persona=_per)
-    squad_api.register(mcp, io=_io, persona=_per)   # squad 管理随座舱面(同 team;worker 失明保 9)
+    team_api.register_write(mcp, io=_io, persona=_per)
+    squad_api.register(mcp, io=_io, persona=_per)
 if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)
 

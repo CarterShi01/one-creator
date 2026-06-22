@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "控制面 — persona 两实例 + plan_commit 单写者(交互落手/控制落脑)"
-adrs: ["0011", "0008", "0009", "0020", "0034"]
+adrs: ["0011", "0008", "0009", "0020", "0034", "0041"]
 last_reconciled: "2026-06-20"
 ---
 
@@ -9,7 +9,7 @@ last_reconciled: "2026-06-20"
 
 > 当前状态。"控制面落脑 / 交互面落手":大脑是 board 控制结构的**唯一写者**,CC 是主座舱。
 >
-> **ADR 0034 演进中**:"部分可见"从按实例绑 `OC_MCP_PERSONA` env-var,改为按连接 `(principal, role)` 解析能力清单(`brain-mcp/surface.py`,fail-closed)——能力 scope=role / 强制=hand / 审计=principal 三分。失明不变式(ADR 0011)保留(worker manifest 缺 team_*/写原语,含 learn_deposit/recall)。server.py 接线 + role-in-URL 寻址属部署步骤;模型见 [`team-meta-model.md`](team-meta-model.md) §6。
+> **ADR 0034 演进中**:"部分可见"从按实例绑 `OC_MCP_PERSONA` env-var,改为按连接 `(principal, role)` 解析能力清单(`brain-mcp/surface.py`,fail-closed)——能力 scope=role / 强制=hand / 审计=principal 三分。失明不变式(ADR 0011)保留,**边界按 ADR 0041 收正**:失明只护**执行路径**(干卡的窄能力 / 一卡一作用域 / 不能写),worker manifest 缺 **team 写/编排(commit/discuss)+ 写原语**;**只读团队咨询(team_surface/roster/resources)在手面**(读团队真相不在执行路径,不违反失明 —— HAND_SURFACE = 9 执行 + 3 只读团队咨询 = 12)。server.py 接线 + role-in-URL 寻址属部署步骤;模型见 [`team-meta-model.md`](team-meta-model.md) §6。
 > 历史上的自造推理层(think_tools)+ HITL 治理层**已整体移除**,本章只述现行形态。
 > 决策史:ADR 0011(手失明/persona)、0008(单写者 OUTBOX)、0009(控制结构单写者)、0020(交互/控制面拆,superseded)。
 

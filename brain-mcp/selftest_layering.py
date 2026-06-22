@@ -42,9 +42,10 @@ DEM, TEAM = set(P.DEMOTED), set(P.TEAM_INTENTS)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==14 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 14 and HAND <= INT)
-check("HAND_SURFACE 恰好 9 执行意图",
+check("HAND_SURFACE 恰好 12(9 执行 + 3 只读团队咨询,ADR 0041)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
-               "learn_deposit", "recall_memory", "recall_notebook", "recall_board"})
+               "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
+               "team_surface", "team_roster", "team_resources"})
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
@@ -84,10 +85,11 @@ check("server.py 无条件注册 work/learn/recall",
 # ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
 m_team_gate = server_src.find("PERSONA.TEAM_INTENTS <= _surface")
 m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
-m_team = server_src.find("team_api.register(")
+m_team_read = server_src.find("team_api.register_read(")
+m_team_write = server_src.find("team_api.register_write(")
 m_cock = server_src.find("cockpit_api.register(")
-check("team_api/cockpit_api.register 按 surface 能力清单条件注册(ADR 0034:含 TEAM_INTENTS/DEMOTED 才注册)",
-      0 <= m_team_gate < m_team and 0 <= m_demo_gate < m_cock)
+check("team_api 读/写拆注册(ADR 0041:register_read 无条件对手注册、register_write 在 TEAM_INTENTS 门后;cockpit 同)",
+      0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
 CMD = os.path.normpath(os.path.join(HERE, "..", "team", "bridge", "commands"))

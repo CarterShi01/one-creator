@@ -28,16 +28,20 @@ INTENTS = frozenset({
     "recall_memory", "recall_notebook", "recall_board",
 })
 
-# 手面(thin :8930)= 执行者能力:work_* + learn_deposit + recall_*(9 个)。
-# 不含 team_*(打工手不规划)、不含任何写/家务原语。
+# 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
+READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
+
+# 手面(thin :8930)= 执行者能力(9)+ 只读团队咨询(3,ADR 0041)= 12。
+# 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相不在其内。
+# 不含 team 写/编排(commit/discuss)、不含任何写/家务原语。
 HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-})
+}) | READ_TEAM
 
-# team_* 意图 = 规划面,只 founder 座舱(orchestrator)。
-TEAM_INTENTS = frozenset({"team_surface", "team_commit", "team_roster", "team_discuss", "team_resources"})
+# team 写/编排意图 = 控制面,只 founder 座舱(单写者,ADR 0009)。只读咨询见 READ_TEAM(手面)。
+TEAM_INTENTS = frozenset({"team_commit", "team_discuss"})
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
