@@ -14,8 +14,11 @@
 #   · ambient:Codex 无 ambient hook → 降级成 AGENTS.md standing 指令。
 #   · MCP(总闸):`codex mcp add <name> --url <URL>`(写 config.toml [mcp_servers].url),brain-mcp HTTP 直连。
 #
-# 跨机:Codex 在 Windows VPS,CODEX_HOME=C:\Users\<u>\.codex;本器在 Codex 主机本地跑(git-bash)
-#       或经 a-win 桥执行;OC(Ubuntu)只出设计 + git 契约。见 docs/codex-onboarding-runbook.md。
+# 跨机部署模型(2026-06-22 实测纠正):**本器在 founder 侧(Ubuntu)跑** —— 它要查脑 :8932 squad_get
+#       (cockpit-only)+ 读 repo;而 Codex 盒子(Windows)**够不到 :8932**(worker 只通 :8930,设计如此)、
+#       **无 repo、无 git-bash**。故:Ubuntu 跑本器(OC_CODEX_HOME=<staging>)生成 squad-filtered agents/*.toml,
+#       再 **ship 到盒子 CODEX_HOME**(本次经 a-win 写文件;长久走 git/projects_sync)。别为跑本器放开 :8932 给盒子。
+#       已上盒验证:codex 0.141 识别 OC 生成的 agents/<role>.toml + spawn_agent 可委派。见 docs/codex-onboarding-runbook.md。
 #
 # env:OC_CODEX_HOME/CODEX_HOME(目标,默认 ~/.codex)· OC_TS_IP(brain tailnet IP)·
 #     OC_BRAIN_PORT(默认 8930 = worker/thin 面;座舱手设 8932)· OC_PROJECT(活动项目 slug)。
