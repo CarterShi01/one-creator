@@ -30,10 +30,10 @@ ACTIVE_DOCS = [
     "docs/design/team-roster.md",
     "team/README.md",
     "team/docs/HANDS.md",
-    # team-ops / agent-ops 操作面也是活跃真相源(此前漂移未被守卫,2026-06-21 纳入)
+    # team-ops / team-builder 操作面也是活跃真相源(此前漂移未被守卫,2026-06-21 纳入)
     "team/team-ops/STEWARDSHIP.md",
     "team/skills/team-ops-lifecycle.md",
-    "team/roles/agent-ops.md",
+    "team/roles/team-builder.md",
     "team/bridge/cc/README.md",
 ]
 

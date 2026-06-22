@@ -1,17 +1,17 @@
 ---
 name: team-ops-lifecycle
-description: "团队能力全生命链路操作手艺:从'我需要某能力'→ 搜内部 → 搜外部 → 评估(复用业界 vs 自写)→ 写/取 → 安装 → 部署 → 验证 → 维护/合并/下线。把既有工具(gen-profiles / install-team / project.sh / checkup)串成一条可对话驱动的链。agent-ops 角色用。Trigger: 管理团队 / 加角色 / 搜 skill / 装能力 / team-ops。"
+description: "团队能力全生命链路操作手艺:从'我需要某能力'→ 搜内部 → 搜外部 → 评估(复用业界 vs 自写)→ 写/取 → 安装 → 部署 → 验证 → 维护/合并/下线。把既有工具(gen-profiles / install-team / project.sh / checkup)串成一条可对话驱动的链。team-builder 角色用。Trigger: 管理团队 / 加角色 / 搜 skill / 装能力 / team-ops。"
 version: 1.0.0
 platforms: [linux, macos, windows]
 metadata:
   hermes:
-    tags: [team-ops, agent-ops, capability, lifecycle, roster, skill-management, install, deploy]
+    tags: [team-ops, team-builder, capability, lifecycle, roster, skill-management, install, deploy]
     related_skills: []
 ---
 
 # 团队能力全生命链路(team-ops-lifecycle)
 
-> 这是 **agent-ops**(团队管理者)的操作手艺:创始人在 chat 里说"我想要某能力 / 加个角色 / 这事谁来干",你照下面的链把它落到 team-as-code 并部署。**只缝不造**——每一站都是调既有工具,不重写。
+> 这是 **team-builder**(团队管理者)的操作手艺:创始人在 chat 里说"我想要某能力 / 加个角色 / 这事谁来干",你照下面的链把它落到 team-as-code 并部署。**只缝不造**——每一站都是调既有工具,不重写。
 >
 > **概念锚点(必握)**:能力分三层(见 `docs/design/team-roster.md` §三层概念)——**L2 profile=业界 Agent**(roster 角色)/ **L1 skill·mcp·plugin=工具**(registry)/ **L3 team=编排**。"加能力"= 要么给某 profile 加 L1 装备,要么加一个 L2 profile(角色),要么调 L3 编排。先判断是哪一层。
 
@@ -36,7 +36,7 @@ metadata:
 - **生态 glue(ecosystem-glue-plan ③;四类资源,全 curl 免 key 实测可用)**:`bash team/team-ops/oc-discover.sh <mode> <kw>`,mode ∈ `mcp`(官方 MCP Registry)· `plugin`(官方 plugin marketplace + ccpi,带 verification.score)· `profile`(VoltAgent subagent 库索引=现成 agent 定义)· `skill`(awesome-list 粗筛)。发现≠安装,命中→走 vet→进真相源(mcp/plugin→resources.yaml;profile→roster role + roles/<role>.md;skill→取或自写)。
 - 现成花名册/库(已调研,见 `docs/team-references.md`):agency-agents(商业角色)· wshobson(工程)· VoltAgent(subagents)· anthropics/skills(skill 范例)· obra/superpowers(方法论)。
 > **L2 vs L1**:别人的 *agent/subagent* → 你的一个 **角色**(roster role);别人的 *skill/MCP/plugin* → 你的 **L1 装备**(registry)。
-> skip:find-skills(CC 插件,agent-ops hand:none 用不了);PulseMCP(B2B key)。
+> skip:find-skills(CC 插件,team-builder hand:none 用不了);PulseMCP(B2B key)。
 
 ## 4. 评估:复用业界 vs 自写
 判据:**契合度**(描述对不对位、是不是真解决)· **成熟/维护**(stars/最近提交)· **license**(MIT/Apache 可抄;无 license 只当范式别 drop-in)· **可移植**(SKILL.md / AgentCard 标准 = 易接;锁某框架 = 慎)· **座位约束**(skill 要能装在目标角色的 `hand` 那张椅子上)。
@@ -47,7 +47,7 @@ metadata:
 ## 5. 写 / 取(落进 as-code)
 - **加 L1 skill/mcp/plugin**:自写 skill→`team/skills/<name>.md`(SKILL.md 格式);mcp/cli 端点、plugin 来源、toolset → 统一 `team/resources.yaml` 加一条(带 labels,ADR 0036)。→ 再在 `roster.yaml` 里分配:per-role 用 `bind:`(语法糖=`select: name==<this>`),组级/共享用顶层 `bindings:` selector(`give`+`select`)。
 - **加 L2 角色(Agent)**:`cp roles/<相近>.md roles/<new>.md` 改人设(SOUL)+ `roster.yaml` 加一行(name/tier/division/autonomy/hand/toolsets/skills/description;项目专属再加 `project:<slug>`)。参考概念对齐表把别人的 agent 1:1 映射进来。
-- **生态 glue(ecosystem-glue-plan ⑤)**:写 SKILL.md 用 **Anthropic skill-creator**(装进 agent-ops skills/,7 阶段产 SKILL.md+自带 eval)+ **obra/superpowers `writing-skills`** 当写作纪律模板;CC subagent 用原生 `/agents`。`roles/<role>.md`(L2/SOUL)生态无对应物→维持 OC 自有模板。
+- **生态 glue(ecosystem-glue-plan ⑤)**:写 SKILL.md 用 **Anthropic skill-creator**(装进 team-builder skills/,7 阶段产 SKILL.md+自带 eval)+ **obra/superpowers `writing-skills`** 当写作纪律模板;CC subagent 用原生 `/agents`。`roles/<role>.md`(L2/SOUL)生态无对应物→维持 OC 自有模板。
 - 边界写进 `description` 的 【交付物】/【不做】(唯一路由面)。
 
 ## 6. vet(第三方才需要)

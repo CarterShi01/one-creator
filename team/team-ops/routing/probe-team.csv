@@ -20,7 +20,7 @@ task,expected_role,level,rationale
 用户说'我要投诉'，但没说投诉啥，你先回一句探清楚他到底什么问题,support,gen-casual,
 帮我看看现在市面上做订阅制 SaaS 的，定价策略都怎么搞的，我们要出个新产品不知道怎么定价,researcher,gen-casual,
 最近看到好多团队在用 cursor rules 那套东西管 AI 协作流程，咱们 OC 要不要跟进？能不能融进去？,oc-revolution,gen-casual,
-帮我看看团队现在有哪些人、能干啥，给我列个清单,agent-ops,gen-casual,
+帮我看看团队现在有哪些人、能干啥，给我列个清单,team-builder,gen-casual,
 "我有个想法,你帮我看看值不值得做,别客气",ruthless-vc,gen-casual,
 笔记里有没有哪些页面根本没人链接到？感觉可能有一堆孤岛，帮我查一下,notebook-gardener,gen-casual,
 上周的笔记太散了，帮我串一下，看看最近到底在搞什么、往哪走,notebook-synthesizer,gen-casual,

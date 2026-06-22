@@ -87,7 +87,7 @@ last_reconciled: "2026-06-21"
 - [ ] 2.2 把现有 `defaults.plugins`/`division_plugins`/per-role 三层改写成 bindings(`select:*` / `select:division==engineering` / `select:name==X`)
 - [ ] 2.3 **删 `spawn`**;同步改读 spawn 的处:`team-ops/checkup.py:48`(exec_leaf 改判据=无 kanban-orchestrator 能力)、`gen-team.sh`(去 spawn 列)、`selftest_team.py:31`(删断言)、`STEWARDSHIP.md` 文档
 - [ ] 2.4 按 `checkup.py --repeat 3` 混淆矩阵,识别拥挤域(gtm/research 集群);在确证拥挤处插一个中间 orchestrator role(coarse description),其余保 cto 直派 leaf
-- [ ] 2.5 `capability-scope.yaml` 的 project 限定(notebook-*/agent-ops)迁成 bindings 的 project selector(契约 #7)
+- [ ] 2.5 `capability-scope.yaml` 的 project 限定(notebook-*/team-builder)迁成 bindings 的 project selector(契约 #7)
 - 验证:`workflow.py validate` 过(契约 #8,role 名稳定);`checkup.py --repeat 3` 准确率 ≥ 旧基线(目标冲高);全套 selftest 绿。
 
 ### Phase 3 — persona env-var → 能力清单端点(唯一动 brain-mcp)

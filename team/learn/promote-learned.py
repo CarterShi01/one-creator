@@ -39,7 +39,7 @@ def _role_division(role):
 
 def _resolve_home(arg):
     """找到真正有 profiles/ 的 hermes-home(主树=REPO/hermes-home;容器=/home/hermes/.hermes)。
-    让 agent-ops / 创始人在任何机器跑都不用纠结路径。"""
+    让 team-builder / 创始人在任何机器跑都不用纠结路径。"""
     for h in (arg, os.environ.get("HERMES_HOME"), os.path.expanduser("~/.hermes"), "/home/hermes/.hermes"):
         if h and os.path.isdir(os.path.join(h, "profiles")):
             return h

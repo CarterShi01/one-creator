@@ -59,11 +59,11 @@ team/
 - **product/design/data**:pm · designer · data
 - **gtm-marketing**:content-writer · seo · social-media · growth · marketing-lead
 - **gtm-sales / ops / strategy**:sales · finance · support · researcher
-- **meta(治理 OC 自身)**:oc-revolution(自我进化提案)· agent-ops(团队管理入口)
+- **meta(治理 OC 自身)**:oc-revolution(自我进化提案)· team-builder(团队管理入口)
 - **knowledge(项目级 @notebook-manager)**:notebook-gardener · notebook-synthesizer · notebook-editor
 - **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `roles/_HUMAN.md`)
 
-**tier**:`core`(默认装:cto/team-consult/team-discuss/architect/dev/frontend/qa/security/pm/oc-revolution/agent-ops/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
+**tier**:`core`(默认装:cto/team-consult/team-discuss/architect/dev/frontend/qa/security/pm/oc-revolution/team-builder/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
 **autonomy**(尊重 build-vs-buy):`autonomous`(可自跑:工程/研究/编码审)· `hitl-assistant`(产草稿、创始人拍板;对外/不可逆动作必须人工门)。
 **project**:`ruthless-vc`@idea-factory · `notebook-*`@notebook-manager(只对该项目部署/可见;缺省=全局)。
 安装:`install-team.sh`(默认 core)/ `install-team.sh --all`(全建)。

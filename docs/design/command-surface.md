@@ -21,7 +21,7 @@ last_reconciled: "2026-06-22"
 | **`/team`** | 队伍(角色池 + 你这只手的本地队) | operate **ON** the team —— 看/问/议/配 |
 | **`/work`** | 看板上的卡 | operate **WITH** the team —— 拆/领/干 |
 
-> **队伍的事 → /team;看板卡的事(含拆卡)→ /work。** 没有第三条命令;治理全局 roster 走"跟 agent-ops 聊"(大脑侧)。
+> **队伍的事 → /team;看板卡的事(含拆卡)→ /work。** 没有第三条命令;治理全局 roster 走"跟 team-builder 聊"(大脑侧)。
 
 ## 1. 两种干活模式(正交于命令)
 

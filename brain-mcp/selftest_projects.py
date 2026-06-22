@@ -136,11 +136,11 @@ def main():
         p = reg.squad_path(slug)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "w").write("enabled:\n  profiles:\n" + "".join(f"  - {x}\n" for x in profiles))
-    _wsq("one-creator", ["agent-ops"])         # 元角色进 one-creator
+    _wsq("one-creator", ["team-builder"])         # 元角色进 one-creator
     _wsq("idea-factory", ["ruthless-vc"])       # 项目级角色进 idea-factory
 
     prof_dir = os.path.join(tmp, "profiles")
-    for r in ("agent-ops", "ruthless-vc", "security"):
+    for r in ("team-builder", "ruthless-vc", "security"):
         os.makedirs(os.path.join(prof_dir, r), exist_ok=True)
 
     sync.materialize_views(dry=False)
@@ -148,15 +148,15 @@ def main():
     def _names(prof):
         f = os.path.join(prof_dir, prof, "webui_state", "workspaces.json")
         return [w["name"] for w in json.load(open(f))] if os.path.isfile(f) else []
-    check("materialize: agent-ops 视图含 one-creator(在其 squad)", "one-creator" in _names("agent-ops"), _names("agent-ops"))
-    check("materialize: agent-ops 不含 idea-factory(scope 隔离)", "idea-factory" not in _names("agent-ops"), _names("agent-ops"))
+    check("materialize: team-builder 视图含 one-creator(在其 squad)", "one-creator" in _names("team-builder"), _names("team-builder"))
+    check("materialize: team-builder 不含 idea-factory(scope 隔离)", "idea-factory" not in _names("team-builder"), _names("team-builder"))
     check("materialize: ruthless-vc 仅 idea-factory(项目粒度 scope)",
           "idea-factory" in _names("ruthless-vc") and "one-creator" not in _names("ruthless-vc"), _names("ruthless-vc"))
     check("materialize: security(空 squad)无任何项目",
           "one-creator" not in _names("security") and "idea-factory" not in _names("security"), _names("security"))
     g2 = [w["name"] for w in json.load(open(sync._global_workspaces_file()))]
     check("materialize: 全局含全部本地项目", "one-creator" in g2 and "idea-factory" in g2, g2)
-    aof = os.path.join(prof_dir, "agent-ops", "webui_state", "workspaces.json")
+    aof = os.path.join(prof_dir, "team-builder", "webui_state", "workspaces.json")
     check("materialize: 写实文件非软链(根治跨容器 dangling)", os.path.isfile(aof) and not os.path.islink(aof), aof)
 
     print()

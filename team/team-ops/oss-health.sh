@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # oss-health.sh — team-ops-lifecycle「评估 复用vs自写」薄 glue(ADR 0025 · ecosystem-glue-plan ④)。
 # 给一个 GitHub repo 打客观健康信号(OpenSSF Scorecard 分 + license + stars/forks),
-# 喂 agent-ops 的"复用 vs 自写"决策门。零安装:打 Google deps.dev 公开 API(免 key)。
+# 喂 team-builder 的"复用 vs 自写"决策门。零安装:打 Google deps.dev 公开 API(免 key)。
 # 真相源见 docs/design/team-ops-ecosystem-glue-plan.md。
 #
 # 用法:  oss-health.sh <owner/repo>        例: oss-health.sh obra/superpowers

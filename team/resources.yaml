@@ -153,7 +153,7 @@ resources:
     hand: '*'
     project: '*'
     division: meta
-  does: 团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。agent-ops 角色用。本地自建 skill。
+  does: 团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。team-builder 角色用。本地自建 skill。
 - name: write-adr-from-decision
   kind: skill
   labels:
@@ -579,7 +579,7 @@ resources:
     hand: '*'
     project: '*'
   does: 联网检索工具集
-# ── team-ops 生态 glue(ecosystem-glue-plan;agent-ops 用,bind 在 roster)──
+# ── team-ops 生态 glue(ecosystem-glue-plan;team-builder 用,bind 在 roster)──
 # OC 自有 wrapper(team/scripts/,随 repo,无需安装)+ 外部工具(deploy 时 HITL 安装)。
 # 全部进真相源 = checkup.resource_health 治理 + 可发现 + install/projector 可感知。
 - name: oc-discover
@@ -662,7 +662,7 @@ resources:
 - name: skill-creator
   kind: skill
   labels: { hand: '*', project: '*', division: meta }
-  does: 写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。agent-ops 写/取站用。
+  does: 写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。team-builder 写/取站用。
   url: https://github.com/anthropics/skills/tree/main/skills/skill-creator
   license: Apache-2.0
   marketplace: anthropics-skills

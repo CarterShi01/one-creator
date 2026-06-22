@@ -54,4 +54,4 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 - **队伍的事在 /team,看板卡的事在 /work**:拆卡(含轻量单卡 park)、领卡、执行 → `/work`(`/work plan` / `/work`)。
 - **读写分明**:`<问题>`=只读咨询(含推荐);`enable/disable`=才改状态。无独立 suggest(推荐归 consult)。
 - 路由/描述**永远复用原生契约**(`team_surface` 给原生 roster+描述);改 roster 描述 → Hermes 和这里同时变(定义即一致)。
-- 永久改全局 roster(加/改/合/下线角色与能力)= 跟 `agent-ops` 聊(as-code),不在本命令。
+- 永久改全局 roster(加/改/合/下线角色与能力)= 跟 `team-builder` 聊(as-code),不在本命令。

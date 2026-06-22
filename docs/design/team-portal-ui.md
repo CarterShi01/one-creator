@@ -101,7 +101,7 @@ team_routes.py  GET /api/team/portal  ──▶ portal.json(整包)
 保留旧 org tree(division→role,autonomy 着色,◇ 脑侧,tier 排)+ kanban 实时 ring(running 琥珀脉冲/blocked 红/ready 蓝,读 `/api/kanban/board`)。**但它现在是镜头之一,不是门户主轴**——回答"谁是谁、谁在干",不回答"有什么资源"。
 
 ### L5 · 面 & 生命周期(Planes & Lifecycle)★新 — 操作面
-两块:① **功能面图**:consult(team-consult)/ discuss(team-discuss)/ equip / orchestrate(cto)/ team-ops(agent-ops)各一条线 + 对齐的 profile + `/team` 入口。② **agent-ops 9 站生命周期**:澄清→搜内部→搜外部→评估→写取→vet→装部署→验证→维护,每站标出接的 glue 工具(oc-discover/oss-health/vet/checkup…)+ 该工具是否 live(deploy 装没装)。
+两块:① **功能面图**:consult(team-consult)/ discuss(team-discuss)/ equip / orchestrate(cto)/ team-ops(team-builder)各一条线 + 对齐的 profile + `/team` 入口。② **team-builder 9 站生命周期**:澄清→搜内部→搜外部→评估→写取→vet→装部署→验证→维护,每站标出接的 glue 工具(oc-discover/oss-health/vet/checkup…)+ 该工具是否 live(deploy 装没装)。
 → 把"team 作为资源管理器的操作流程"可视化;点某站 → 看它的工具 + 文档(team-ops-lifecycle)。
 
 ### L6 · 体检 / 治理(Stewardship / Health)★新 — 管理者 dashboard

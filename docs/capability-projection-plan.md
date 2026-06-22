@@ -23,7 +23,7 @@
 
 ```
 OC roster/registry(单一真相源:profile + 能力注册表[rule/skill/tool] + scope)
-   │  agent-ops/team-ops:增删改 + 分配 scope + 体检 + vet(统一治理三类)
+   │  team-builder/team-ops:增删改 + 分配 scope + 体检 + vet(统一治理三类)
    ├─ profile 路径(确定):看板拆卡 → profile 的 skill/mcp bundle → gen-profiles/install-team(Hermes)+ projector(手)
    └─ skill/tool 路径(1.5 公民,两种投影):
         ① 随 profile 进项目(上一行)

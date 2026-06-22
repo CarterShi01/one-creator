@@ -1,6 +1,6 @@
 ---
 doc: design
-title: "团队 — team-as-code(roster→profile)+ 概念对齐 + agent-ops 全生命链路"
+title: "团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路"
 adrs: ["0007", "0024", "0025", "0034", "0035", "0037"]
 last_reconciled: "2026-06-21"
 ---
@@ -8,7 +8,7 @@ last_reconciled: "2026-06-21"
 # 团队(team-as-code)
 
 > 当前状态。team = 一支 **as-code 声明、可移植、一条命令重建**的 agent 天团;`team/` 是蓝图,`hermes-home/profiles/` 是实例。
-> 操作细节与花名册全景见 [`../../team/README.md`](../../team/README.md);决策史:ADR 0007(统一能力模型)、0024(profile 单轴 + 项目级)、0025(agent-ops)、**0034(元模型 v2)**。
+> 操作细节与花名册全景见 [`../../team/README.md`](../../team/README.md);决策史:ADR 0007(统一能力模型)、0024(profile 单轴 + 项目级)、0025(team-builder)、**0034(元模型 v2)**。
 >
 > **★抽象骨架(坐标系)的单一真相源 = [`team-meta-model.md`](team-meta-model.md)**(ADR 0034):节点=profile · 2 硬轴(hand·project)· 开放标签 · selector 资源绑定 · A2A 描述符 · adapter 注册表(含 Hermes 平级)· 部分可见三分(能力 scope/强制/审计)。本文只讲花名册/管理/组织视图,不复述骨架。
 
@@ -91,7 +91,7 @@ team/
 ├─ 🧠 chief-of-staff(幕僚)· 🧠 team-consult(咨询)· 🧠 team-discuss(议事 chair) ——均不在指挥链 *(由 chief-consultant 拆出,2026-06-21;见 §大脑=资源管理器)*
 ├─ 🧠 cto ★(路由型总指挥,唯一 orchestrator)
 │    └─ engineering / product / design / data / domain / gtm-* / ops / strategy 各 division 的 leaf 角色
-├─ 🌀 meta(治理 OC 自身):oc-revolution(自我进化提案)· agent-ops(团队管理入口)
+├─ 🌀 meta(治理 OC 自身):oc-revolution(自我进化提案)· team-builder(团队管理入口)
 └─ 📦 项目级(project:<slug>,只对该项目可见):ruthless-vc@idea-factory · notebook-*@notebook-manager
 ```
 > **可视化组织架构图 = webui「Team」tab → Graph 视图**(`vendor` webui `static/team.js`,经 `/api/team` → `team_routes.py` **直接读 `roster.yaml`** 客户端渲染):`root → division → role` 树,按 autonomy 着色、`◇` 标脑侧、按 tier 排,**并叠加实时看板态**(节点外环 run/ready/blocked)。**读 roster → 自动新鲜、零漂移**,无需任何生成器。
@@ -143,13 +143,13 @@ cto(唯一 orchestrator,经看板)
 
 **三条边界钉死(防新 profile 跟邻居混):**
 - **咨询(L2)vs equip(L1)**:咨询答"该找哪个 *profile*"(推荐角色);equip 答"给手配哪个 *skill/mcp/plugin*"(装能力)。一个找人、一个配装备,层不同。
-- **咨询(只读)vs agent-ops(读写超集)**:`team-consult` 只推荐不写;`agent-ops` 是超集,真写/装/部署/体检/下线。`team-consult` = agent-ops "搜内部/推荐"那一站的只读人格化前端。
+- **咨询(只读)vs team-builder(读写超集)**:`team-consult` 只推荐不写;`team-builder` 是超集,真写/装/部署/体检/下线。`team-consult` = team-builder "搜内部/推荐"那一站的只读人格化前端。
 - **咨询(不落卡)vs `/team <profile>` 编排(落卡)**:推荐止于建议;真拆卡落共享 board 必须进有 orchestrator 能力的 profile + 创始人显式点头(单写者,ADR 0009)。
 
-**meta 治理 profile = 大脑独占,不下放 L2 手侧。** `agent-ops`(管理资源)、`oc-revolution`(进化资源)是大脑**自己**的治理功能,不是"手"——故 `hand: none`、**不投影成 CC subagent**。现状:`agent-ops` 已 `hand:none` ✓;`oc-revolution` 缺省落 `claude-code`(会被误投手侧),**待补 `hand: none`**。这与"大脑=资源管理器、手只经 `/team` 消费"的模型自洽:治理资源本身的活归大脑,手不持有。
+**meta 治理 profile = 大脑独占,不下放 L2 手侧。** `team-builder`(管理资源)、`oc-revolution`(进化资源)是大脑**自己**的治理功能,不是"手"——故 `hand: none`、**不投影成 CC subagent**。现状:`team-builder` 已 `hand:none` ✓;`oc-revolution` 缺省落 `claude-code`(会被误投手侧),**待补 `hand: none`**。这与"大脑=资源管理器、手只经 `/team` 消费"的模型自洽:治理资源本身的活归大脑,手不持有。
 
-## agent-ops — 团队管理的对话入口(ADR 0025)
-团队管理本身也是一个 **profile**(不是散脚本):`agent-ops`(meta/hand:none + terminal/file,在容器内跑)。创始人跟它 chat,它照 `team-ops-lifecycle` skill 把全链路落到 as-code 并部署 —— **串既有工具,不重写**:
+## team-builder — 团队管理的对话入口(ADR 0025)
+团队管理本身也是一个 **profile**(不是散脚本):`team-builder`(meta/hand:none + terminal/file,在容器内跑)。创始人跟它 chat,它照 `team-ops-lifecycle` skill 把全链路落到 as-code 并部署 —— **串既有工具,不重写**:
 
 | 站 | 工具 |
 |---|---|
@@ -163,21 +163,21 @@ cto(唯一 orchestrator,经看板)
 | 维护/合并/下线 | `team-ops/STEWARDSHIP.md` |
 
 - **门**:install/部署/push/装第三方/改凭证 = HITL(先方案+diff+影响,创始人 YES);一切 as-code,不手塞项目 repo。
-- **分工**:`team-consult` *(现 chief-consultant)*=只读推荐;`team-discuss`=议事主持;`agent-ops`=超集(还真写/装/部署/体检/下线)。
+- **分工**:`team-consult` *(现 chief-consultant)*=只读推荐;`team-discuss`=议事主持;`team-builder`=超集(还真写/装/部署/体检/下线)。
 
-### agent-ops(操作者)↔ team-ops/(工具箱):分界线
-**一句话:`team-ops/` 是"用什么 + 怎么做"(能力与纪律的集合);`agent-ops` 是"谁来做"(拿起这套工具箱干活的人格化入口)。** 类比:`team-ops/` = 军械库 + SOP 手册;`agent-ops` = 照 SOP 拿起军械干活的军械官。二者不是上下层,是"工具 vs 用工具的人"。
+### team-builder(操作者)↔ team-ops/(工具箱):分界线
+**一句话:`team-ops/` 是"用什么 + 怎么做"(能力与纪律的集合);`team-builder` 是"谁来做"(拿起这套工具箱干活的人格化入口)。** 类比:`team-ops/` = 军械库 + SOP 手册;`team-builder` = 照 SOP 拿起军械干活的军械官。二者不是上下层,是"工具 vs 用工具的人"。
 
-| | **`team-ops/`**(子系统 / 工具箱) | **`agent-ops`**(profile / 操作者) |
+| | **`team-ops/`**(子系统 / 工具箱) | **`team-builder`**(profile / 操作者) |
 |---|---|---|
 | 是什么 | 一个**目录**:`binding.md`(harness 概念映射)· `STEWARDSHIP.md`(playbook 纪律)· `checkup.py`(体检脚本)· `patterns.md` · `routing/`(遥测) | 一个 **roster 角色**(profile),hand:none + `team-ops-lifecycle` skill |
 | 主/被动 | **被动**:方法 + 脚本,自己不会跑 | **主动**:创始人跟它 chat,它会判断、决策、推进 |
-| 谁调用谁 | 被 `agent-ops` / CI / 创始人调用 | **调用 `team-ops/` 里的件** + `team/` 脚本(gen-profiles/install-team/projector)|
+| 谁调用谁 | 被 `team-builder` / CI / 创始人调用 | **调用 `team-ops/` 里的件** + `team/` 脚本(gen-profiles/install-team/projector)|
 | 答什么 | "怎么管这支队"(方法论 + 体检 + 纪律) | "把这件团队变更端到端落地"(全生命链路入口) |
 | 测什么 | 测**团队设计**对不对(混淆矩阵 / 路由召回) | 不测——它是操作者,跑体检时**调** team-ops 的 checkup |
 
-- **边界铁律**:`team-ops/` 只增**方法与工具**(glue 复用生态,不长"人格");`agent-ops` **不重写工具**(只缝既有),缺工具就回 `team-ops/` 加件,再在 lifecycle 里调。
-- **不重叠证据**:`agent-ops` 的 9 站(`team-ops-lifecycle` skill)每一站的"工具"列(见上表)全部指向 `team-ops/` 的件或 `team/` 脚本 —— agent-ops 是这条链的**驱动者**,team-ops 是链上**被调的工具集**。
+- **边界铁律**:`team-ops/` 只增**方法与工具**(glue 复用生态,不长"人格");`team-builder` **不重写工具**(只缝既有),缺工具就回 `team-ops/` 加件,再在 lifecycle 里调。
+- **不重叠证据**:`team-builder` 的 9 站(`team-ops-lifecycle` skill)每一站的"工具"列(见上表)全部指向 `team-ops/` 的件或 `team/` 脚本 —— team-builder 是这条链的**驱动者**,team-ops 是链上**被调的工具集**。
 
 ## 触发 ⊥ profile(别把"何时跑"塞进 profile)
 **profile 只定义 who + what + where(`hand`),不定义 when / how-often。** 一个 profile 被谁/何时叫起来 —— 手动 chat、定时 **cron**、看板卡、workflow、按需 —— 是**正交的『触发层』**,住在调度器(`hermes-home/cron/jobs.json` 等),`cron --profile <name>` 指向 profile,profile 不知情。这和[`card-sources.md`](card-sources.md)的"卡 4 源头"同构:**cron 只是又一个触发源**,profile 永远在它下游。
@@ -198,5 +198,5 @@ cto(唯一 orchestrator,经看板)
 > 深背景:[`../research/role-team.md`](../research/role-team.md)(四机制+三铁律调研)· [`../research/learning-routing-eval-evolution.md`](../research/learning-routing-eval-evolution.md)(描述不盲改的实测)。
 
 ## 关联
-- ADR 0007(统一能力模型 + OC connector)· 0024(profile 单轴 + 项目级)· 0025(agent-ops 对话式管理)· 0013(subagent 收窄)· 0016(对齐原生)。
+- ADR 0007(统一能力模型 + OC connector)· 0024(profile 单轴 + 项目级)· 0025(team-builder 对话式管理)· 0013(subagent 收窄)· 0016(对齐原生)。
 - 操作手册:`team/README.md`(加角色/迁移)· `team/team-ops/STEWARDSHIP.md`(playbook)。

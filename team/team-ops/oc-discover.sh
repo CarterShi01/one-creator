@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # oc-discover.sh — team-ops-lifecycle「搜外部」薄 glue(ADR 0025 · ecosystem-glue-plan ③)。
-# 在生态里发现 4 类资源,供 agent-ops(hand:none,容器内 terminal)调。
+# 在生态里发现 4 类资源,供 team-builder(hand:none,容器内 terminal)调。
 # 零安装:纯 curl + jq/grep 打官方/公开只读源(raw.githubusercontent.com 免 auth、无限流)。
 # 真相源/选型见 docs/design/team-ops-ecosystem-glue-plan.md;本工具登记于 resources.yaml(kind:cli)。
 #

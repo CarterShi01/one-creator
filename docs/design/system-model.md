@@ -110,7 +110,7 @@ last_reconciled: "2026-06-19"
 - **没有带 `hand` 的角色 profile(= 没有 team)→ 只剩模式 1**(单个 default profile 自言自语、纯原生 Hermes);**有了它们 + 派卡 → 才进 2.a/2.b**,`hand` 再在 2.a(脑自跑)/2.b(CC 执行)之间选边。
 - **OC 的价值几乎全在 2.b。** 模式 1 = 纯原生;2.a = 也几乎纯原生(dispatcher/DAG/run-id 都是 Hermes 的、且 OC 休眠);**OC 自己写的代码(bridge / run-id 守卫 / 飞书通知 / `/work` 收窄 / reflux)+ 团队 as-code(roster/gen-profiles)几乎只在 2.b 落地。** 这是使命"可换的兵团之手 / 不锁死执行层"唯一成立的地方。
 - **承重墙:2.b 的代价 = 断了模式 1 的原生学习闭环。** 护城河(从对话学、造 skill、深化用户模型)只被"人↔脑主交互轮"喂;执行搬到 CC 后信号流进 CC 本地、脑断粮。**让"既用脑的能力、又用手的执行"同时成立,全靠 reflux(ADR 0021)把手学到的回流进脑可移植层** —— reflux 不是附加件,是 2.b 这条价值路线的配套承重墙(详见 [`learning-loop.md`](learning-loop.md))。
-- **profile 还自带 `model` 轴**(per-role 选 LLM + provider + base_url,跨 provider 热切;如 `agent-ops` pin `brain-model`、notebook 角色用便宜默认)——这正是 L2「谁强用谁、随时换」落到**角色粒度**的开关。
+- **profile 还自带 `model` 轴**(per-role 选 LLM + provider + base_url,跨 provider 热切;如 `team-builder` pin `brain-model`、notebook 角色用便宜默认)——这正是 L2「谁强用谁、随时换」落到**角色粒度**的开关。
 - **⚠️ profile 是状态隔离,不是文件系统沙箱**(它不阻止 agent 访问目录外;MCP 还可能跨界泄漏)。真隔离靠 sandbox / `terminal.cwd` 纪律或独立实例 —— 别把 profile 当安全边界。
 - **概念对齐(profile = 业界 L2「Agent」)**:profile 就是业界的 Agent 层 —— CC 里叫 **subagent**、Hermes 里叫 **profile**、A2A 里叫 **AgentCard**、CrewAI 里叫 **Agent(role/goal/backstory)**,同一层;skill/mcp 是其下 L1 工具、team 是其上 L3 编排。逐系统对照表见 [`team-roster.md`](team-roster.md) §三层概念(与业界对齐)。
 - **项目域:profile 是主轴,skill/mcp 是与之平行的 1.5 公民轴(ADR 0024 修订,正式 ADR 待选定工具后补)。** skill/mcp 仍**不被独立派卡、不进拆卡**(这是 1.5 ≠ 1 的那半级),但**有自己的 project scope** + **推荐式 JIT 投影路径**(任务初始化/过程中,人工或自动,装在 L2 手侧,**不需 kanban/profile**——见一页心智模型)。两种投影并存:① 随 profile 进项目(下文)② 推荐 JIT 直装 L2 手。〔修订动因:集中管理 skill/tool 本就是刚需(认知到位),原"全寄生 profile"是欠考虑;跨平台只是让它藏不住,不是成因。〕 "项目专属" = roster 里打 `project: <slug>` 标签的**角色**,skill/mcp 随角色进项目(联邦:共享全局角色 + 少量项目专属角色,**非每项目克隆整队**)。**OC 统一管理 + 投影,不碰项目 repo**:`roster`(+`project:`)→ `gen-profiles`/`install-team`(Hermes profile,chat 可选)+ `project.sh cc --apply` **项目感知**(按活动 slug 部署到执行器 `~/.claude`、prune 别项目;远程 Codex 同套 `OC_CC_HOME`)。首例 = `ruthless-vc`(`project: idea-factory`)。repo 的 `.claude` 只放"随仓走、仓主自管"的 skill(如 idea-factory `run-llm-batch`)。
@@ -133,7 +133,7 @@ OC = Hermes 上一层薄 glue;它**深耦合自有 fork 脑的进程内 `kanban_
 | [`card-sources.md`](card-sources.md) | 卡 4 源头 · ②借 CC 大脑拆卡 · ①↔②等价性 · profile/project 两维对齐 | 0020(superseded) · 0019 · 0004 |
 | [`control-plane.md`](control-plane.md) | persona 两实例 · plan_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
 | [`learning-loop.md`](learning-loop.md) | reflux v2 · 记忆/skill 分层 · 诚实边界 | 0021 · 0005 |
-| [`team-roster.md`](team-roster.md) | team-as-code(roster→profile)· 概念对齐(L1/L2/L3)· 项目级 profile · agent-ops 全生命链路 | 0007 · 0024 · 0025 |
+| [`team-roster.md`](team-roster.md) | team-as-code(roster→profile)· 概念对齐(L1/L2/L3)· 项目级 profile · team-builder 全生命链路 | 0007 · 0024 · 0025 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台特性/约束 · 独立 LLM loop · profile×project 两轴 · 跨平台可移植性矩阵 | 0024 · 0009 |
 
 ## 还没成章的层(待建)

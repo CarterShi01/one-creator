@@ -147,7 +147,7 @@ def build():
         ("议事 discuss", "team-discuss", "/team discuss", "召集多角色辩论、收敛 memo"),
         ("装备 equip", None, "/team equip", "给手装 skill/mcp/plugin(L1)"),
         ("编排 orchestrate", "cto", "/team <profile>", "拆卡派活(kanban-orchestrator 能力)"),
-        ("治理 team-ops", "agent-ops", "agent-ops chat", "管团队全生命链路(读写超集)"),
+        ("治理 team-ops", "team-builder", "team-builder chat", "管团队全生命链路(读写超集)"),
     ]
     planes = [{"plane": p, "profile": prof, "profile_exists": (prof in role_names) if prof else None,
                "entry": entry, "does": does} for (p, prof, entry, does) in PLANES]

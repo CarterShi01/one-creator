@@ -300,7 +300,7 @@ roles:
       - { skill: research }
       - { skill: software-development }   # meta 非工程,组级 binding 不覆盖→个体绑
       - { skill: write-adr-from-decision }
-  - name: agent-ops
+  - name: team-builder
     labels: { hand: none, division: meta, tier: core, autonomy: hitl-assistant }
     model: brain-model                    # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准
     descriptor:
@@ -313,7 +313,7 @@ roles:
       - { skill: skill-creator }  # ⑤写/取(官方 SKILL.md 脚手架,marketplace=anthropics-skills)
       # 注:team-ops 生态 glue 的 cli(oc-discover/oss-health/vet/skill-scanner/mcp-scanner/gitleaks/promptfoo)
       #     已登记进 resources.yaml(真相源,checkup 治理 + 可发现),但 cli=shared-state binary 不 per-role bind
-      #     (同 gh,roster_v2:219);agent-ops 经 terminal toolset 按 team-ops-lifecycle skill 调用它们。
+      #     (同 gh,roster_v2:219);team-builder 经 terminal toolset 按 team-ops-lifecycle skill 调用它们。
 
   # ── 项目级 profile(project ≠ '*' → 只对该项目部署/可见)──
   - name: ruthless-vc

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # selftest_lifecycle.sh — team-ops-lifecycle 端到端自测(覆盖 9 站的全部 glue + 校验器)。
-# 「自己发现需求 → 走 agent-ops lifecycle 解决 → 验证符合预期」的可回归版本。
+# 「自己发现需求 → 走 team-builder lifecycle 解决 → 验证符合预期」的可回归版本。
 # 网络容错:发现/评估类联网 glue,有 egress=验真值,无 egress=验优雅降级,都算 PASS。
 # 用法:bash team/team-ops/selftest_lifecycle.sh   退出码:0=全过 / 1=有失败
 set -uo pipefail
@@ -33,9 +33,9 @@ out="$(bash team/team-ops/oss-health.sh "$REPO" 2>&1)"
 if echo "$out" | grep -q '"stars"' || echo "$out" | grep -q "不可达"; then ok "oss-health $REPO(真值或优雅降级)"; else no "oss-health 异常: $(echo "$out"|head -1)"; fi
 bash team/team-ops/oss-health.sh >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
 
-sec "站5 写/取 — skill-creator 在真相源 + bind 到 agent-ops"
+sec "站5 写/取 — skill-creator 在真相源 + bind 到 team-builder"
 grep -q "name: skill-creator" team/resources.yaml && ok "skill-creator 已登记 resources.yaml(kind:skill)" || no "skill-creator 未登记"
-grep -q "skill: skill-creator" team/roster.yaml && ok "skill-creator 已 bind 到 agent-ops" || no "skill-creator 未 bind"
+grep -q "skill: skill-creator" team/roster.yaml && ok "skill-creator 已 bind 到 team-builder" || no "skill-creator 未 bind"
 
 sec "站6 vet — vet.sh 语义(无扫描器→HITL 提示+exit5;有 findings→exit1)"
 td="$(mktemp -d)"; echo "demo" > "$td/SKILL.md"

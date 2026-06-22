@@ -81,9 +81,9 @@ last_reconciled: "2026-06-22"
 webui chat 的「项目下拉」按 profile **项目粒度 scope**,不是全员共享一份:
 
 - **default profile** → 全局 `webui/workspaces.json` = **全部项目**(founder 全菜单)。
-- **named profile P**(agent-ops / ruthless-vc / dev …)→ `profiles/<P>/webui_state/workspaces.json` =
+- **named profile P**(team-builder / ruthless-vc / dev …)→ `profiles/<P>/webui_state/workspaces.json` =
   **它被 enable 进的项目 squad**(`{slug : P ∈ squad(slug).profiles}` + Home 兜底)。
-  → ruthless-vc(只在 idea-factory squad)只见 idea-factory;空 squad 角色只见 Home;agent-ops/oc-revolution seed 进 one-creator。
+  → ruthless-vc(只在 idea-factory squad)只见 idea-factory;空 squad 角色只见 Home;team-builder/oc-revolution seed 进 one-creator。
 
 **唯一物化器** `brain-mcp/projects_sync.py:materialize_views()`:从 `registry × squad` **重建**(不 merge)→ 写全局 + 每个 named profile 的 scoped 视图。要点:
 - **写实文件,不用软链**:旧绝对软链在多容器(webui=`/home/hermeswebui` · agent=`/home/hermes` · 宿主)间 dangling;实文件经 hermes-home host bind 共享,条目里的容器路径(`/workspace/*`)由 webui 容器解析,**运行位置无关**。

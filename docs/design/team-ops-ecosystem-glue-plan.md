@@ -8,10 +8,10 @@ last_reconciled: "2026-06-21"
 # team-ops-lifecycle × 生态工具薄 glue 方案
 
 > 状态:**方案设计 + 分阶段落地中(分支 `work/team-ops-ecosystem-glue`,不进 master,待 founder review)。**
-> 缘起:agent-ops 照 `team-ops-lifecycle`(9 站)管团队;每站调研生态有无"强大、成熟、可薄 glue"的开源工具,**能用直接用、不自建**(glue-only)。每节点一个研究 subagent 实证(2026-06-21)。
+> 缘起:team-builder 照 `team-ops-lifecycle`(9 站)管团队;每站调研生态有无"强大、成熟、可薄 glue"的开源工具,**能用直接用、不自建**(glue-only)。每节点一个研究 subagent 实证(2026-06-21)。
 
 ## 评估约束(为什么有的 adopt 有的 skip)
-- **agent-ops 是 `hand:none`**:在 Hermes 容器内跑、有 `terminal`+`file` toolset → **能直接跑 CLI / curl**,但**用不了 CC `/plugin`**(那是 hand:cc 资源)。所以"CC 插件"形态的工具(如 find-skills)对 agent-ops 不可用。
+- **team-builder 是 `hand:none`**:在 Hermes 容器内跑、有 `terminal`+`file` toolset → **能直接跑 CLI / curl**,但**用不了 CC `/plugin`**(那是 hand:cc 资源)。所以"CC 插件"形态的工具(如 find-skills)对 team-builder 不可用。
 - **薄 glue 优先级**:① 纯 HTTP(curl,零安装) > ② 单 CLI(容器内可装) > ③ 需 token/SaaS(降级或弃)。
 - **别重造 OC 已有**:原生 kanban_decompose 路由、ruler 投影、checkup 混淆矩阵、score_native 路由 eval —— 已有的不推荐替换。
 - **第三方 = 不可信代码**:任何外部工具装进来前过 vet 节点;装/部署是 **HITL**(创始人 YES 才执行)。
@@ -24,7 +24,7 @@ last_reconciled: "2026-06-21"
 | ② 搜内部 | 向量库/embedding | **skip(过度工程)** | — | 改为"LLM 读全表选"(28 角色/60 资源,整表塞进一次 Opus 调用比 RAG 更准、零依赖) |
 | ③ 搜外部 | **官方 MCP Registry REST API** | **adopt** | S | resources.yaml `cli`(curl+jq);ccpi/Glama=maybe;find-skills=skip(hand:none) |
 | ④ 评估 复用vs自写 | **deps.dev API**(Google OSS Insights) | **adopt** | S | resources.yaml `cli`(curl 免 key,拿 license+stars/forks/issues;**scorecard 需 CLI 兜底**);OpenSSF Scorecard CLI=安全分兜底;ScanCode=license 复核 |
-| ⑤ 写/取 → as-code | **Anthropic skill-creator** | **adopt** | S | 装进 agent-ops `skills/`(产 SKILL.md);CC `/agents`=手侧 subagent;obra/superpowers `writing-skills`=方法论模板;`roles/<role>.md`(L2/SOUL)生态无对应物→维持自有模板 |
+| ⑤ 写/取 → as-code | **Anthropic skill-creator** | **adopt** | S | 装进 team-builder `skills/`(产 SKILL.md);CC `/agents`=手侧 subagent;obra/superpowers `writing-skills`=方法论模板;`roles/<role>.md`(L2/SOUL)生态无对应物→维持自有模板 |
 | ⑥ vet(第三方安全) | **Cisco skill-scanner + mcp-scanner** | **adopt** | S | resources.yaml `cli`(Apache-2.0,本地 YARA 模式免 key);+ gitleaks(secret,MIT);semgrep(已注册)留代码层 |
 | ⑦ 装/部署 | ruler(现有) | **维持** | — | 不替换;rulesync 仅作"触发线"(见下) |
 | ⑧ 验证/体检 | **skill-creator eval + promptfoo** | **adopt** | S–M | skill 质量=**新独立线**(不进 checkup);promptfoo 接本地 cli-proxy:8317;路由仍走 score_native |
@@ -34,7 +34,7 @@ last_reconciled: "2026-06-21"
 
 ### ③ 搜外部 — 官方 MCP Registry API
 - 真相源:`https://registry.modelcontextprotocol.io/v0.1/servers?search=<kw>&limit=50`(MIT,免 auth,实测可直 fetch)。
-- glue:`team/team-ops/oc-discover.sh <mode> <kw>`,**四类资源**(已登记 resources.yaml `cli`,agent-ops terminal 直跑,**全 live 实测通过**):
+- glue:`team/team-ops/oc-discover.sh <mode> <kw>`,**四类资源**(已登记 resources.yaml `cli`,team-builder terminal 直跑,**全 live 实测通过**):
   - `mcp` → 官方 MCP Registry `…/v0.1/servers?search=`(响应 `.servers[].server.{name,description,repository.url}`)
   - `plugin` → `raw …/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json` + ccpi `marketplace.extended.json`(带 `verification.score`)
   - `profile` → `raw …/VoltAgent/awesome-claude-code-subagents/main/README.md`(name+desc+路径,grep)
@@ -48,8 +48,8 @@ last_reconciled: "2026-06-21"
 - AI-agent/skill 质量评分器:生态暂无成熟件 → 继续人肉 + 用上面评底层 repo。
 
 ### ⑤ 写/取 — skill-creator(+ superpowers 方法论)
-- skill-creator(`anthropics/skills`,Apache-2.0):装进 agent-ops `skills/`,7 阶段产 SKILL.md + 自带 eval(见 ⑧)。
-- superpowers `writing-skills`/`brainstorming`(MIT):写作纪律/模板,抄进 OC skill 模板或装入 agent-ops。
+- skill-creator(`anthropics/skills`,Apache-2.0):装进 team-builder `skills/`,7 阶段产 SKILL.md + 自带 eval(见 ⑧)。
+- superpowers `writing-skills`/`brainstorming`(MIT):写作纪律/模板,抄进 OC skill 模板或装入 team-builder。
 - CC `/agents`(原生):手侧生成 `.claude/agents/*.md` subagent。
 - 缺口:`roles/<role>.md`(L2/SOUL)无生态对应物 → 维持 OC 自有模板 + roster 一行。
 
@@ -82,7 +82,7 @@ last_reconciled: "2026-06-21"
 - **D1 发现+评估 glue**(③④):`oc-discover.sh` + `oss-health.sh` + resources.yaml `cli` 两条 + lifecycle §3/§4 接线。纯 curl,零安装。
 - **D2 vet 扫描**(⑥):resources.yaml 注册 skill-scanner/mcp-scanner/gitleaks `cli` + lifecycle §6 vet 流水线 + 一个 `vet.sh` 包装(未装→HITL 安装提示降级)。
 - **D3 维护用量**(⑨):`checkup.py --usage` SQL 聚合 + STEWARDSHIP 接线。
-- **D4 写+验证**(⑤⑧):skill-creator/superpowers 注册为 agent-ops 能力(deploy-time 装) + promptfoo `cli` 注册 + lifecycle §5/§8 + skill 质量线模板 `evals/` 约定。
+- **D4 写+验证**(⑤⑧):skill-creator/superpowers 注册为 team-builder 能力(deploy-time 装) + promptfoo `cli` 注册 + lifecycle §5/§8 + skill 质量线模板 `evals/` 约定。
 - **D5 搜内部 prompt 改造**(②):lifecycle §2 改"LLM 读全表选";⑦ 写入 rulesync 触发线说明。
 
 每阶段过 `validate_roster` + `check_doc_drift` + 相关 selftest;CLI 真实联网/安装验证留 deploy-time(沙箱 egress 受限,见 [[remote-hand-windows-vps-building]] 类网络纪律)。
