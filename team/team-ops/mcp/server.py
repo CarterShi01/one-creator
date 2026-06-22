@@ -188,5 +188,67 @@ def team_hands() -> dict:
     return {"ok": True, "hands": hands}
 
 
+def _hermes_home():
+    h = os.environ.get("HERMES_HOME")
+    if h and os.path.isdir(os.path.join(h, "projects")):
+        return h
+    for c in glob.glob("/home/*/.hermes"):
+        if os.path.isdir(os.path.join(c, "projects")):
+            return c
+    return None
+
+
+@mcp.tool()
+def team_project_context(slug: str) -> dict:
+    """聊某个具体项目的 team 建设时先调:拿该项目的 live 实况,据此给项目特定判断(§8.1)。
+
+    slug: 项目 slug(= board 名)。返回**脑侧聚合的原料**(不替你算缺口 —— 缺口你据此自己判断):
+    - squad:    该项目启用了哪些角色/装备(projects/<slug>/squad.yaml)
+    - identity: 项目画像(可选 about.yaml + 项目 memory 近期决策尾段)
+    - board:    看板各状态卡数(kanban/boards/<slug>/kanban.db;无专属板=null)
+    用法:回答"X 项目团队缺什么/谁来干"前先调,据 squad+identity+board 判断该项目真正缺的能力。
+    """
+    if not slug:
+        return {"ok": False, "error": "需传 slug"}
+    hh = _hermes_home()
+    if not hh:
+        return {"ok": False, "error": "找不到 hermes-home(HERMES_HOME 未设且 /home/*/.hermes 无 projects)"}
+    pdir = os.path.join(hh, "projects", slug)
+    out = {"ok": True, "slug": slug}
+    # squad
+    try:
+        import yaml
+        sp = os.path.join(pdir, "squad.yaml")
+        out["squad"] = yaml.safe_load(open(sp, encoding="utf-8")) if os.path.isfile(sp) else None
+    except Exception as e:  # noqa: BLE001
+        out["squad"] = {"error": str(e)}
+    # identity = 可选 about.yaml(人工策展)+ 项目 memory 近期尾段(reflux 沉淀)
+    identity = {}
+    ap = os.path.join(pdir, "about.yaml")
+    if os.path.isfile(ap):
+        try:
+            import yaml
+            identity["about"] = yaml.safe_load(open(ap, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            pass
+    mp = os.path.join(pdir, "memory.md")
+    if os.path.isfile(mp):
+        identity["memory_tail"] = open(mp, encoding="utf-8").read()[-2000:]
+    out["identity"] = identity or None
+    # board:每 slug 独立 kanban.db,只读聚合各状态卡数
+    bdb = os.path.join(hh, "kanban", "boards", slug, "kanban.db")
+    if os.path.isfile(bdb):
+        try:
+            import sqlite3
+            con = sqlite3.connect(f"file:{bdb}?mode=ro", uri=True, timeout=3)
+            out["board"] = dict(con.execute("select status, count(*) from tasks group by status").fetchall())
+            con.close()
+        except Exception as e:  # noqa: BLE001
+            out["board"] = {"error": str(e)}
+    else:
+        out["board"] = None
+    return out
+
+
 if __name__ == "__main__":
     mcp.run()

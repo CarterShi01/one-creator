@@ -158,7 +158,8 @@ team/team-ops/
 
 ## 8. 未来设计点(backlog,待设计实现)
 
-### 8.1 情境感知:project + hand 边界感知(★大设计点,已细化,待实现)
+### 8.1 情境感知:project + hand 边界感知(★大设计点,✅已实现 2026-06-23)
+> 落地:`team_hands`(engines.yaml 能力卡 excels_at/strengths/probe + 探活)+ `team_project_context`(squad+memory+board 聚合)两个 team-ops-mcp 工具 + SOUL"先加载情境"指令。selftest 工具集 8 + 每手有 card.excels_at。
 team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感知的团队顾问"还差 project + hand 两维。
 
 **设计原则(agent 专家定调,2026-06-23 与创始人讨论敲定):不做静态说明书。**

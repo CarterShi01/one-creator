@@ -61,8 +61,8 @@ grep -q "下线 = disable 或 删" team/team-ops/methodology/STEWARDSHIP.md && o
 
 sec "team-ops-mcp — 工具集 == 节点 == 注册(R1 一致性不变式)"
 TOOLS=$(grep -oE "^def team_[a-z_]+" team/team-ops/mcp/server.py 2>/dev/null | sed 's/^def //' | sort | tr '\n' ' ')
-[ "$TOOLS" = "team_apply team_checkup team_discover team_evaluate team_hands team_roster_read team_vet " ] \
-  && ok "server.py 暴露恰好 7 个预期工具(含 §8.1 team_hands)" || no "team-ops-mcp 工具集漂移: [$TOOLS]"
+[ "$TOOLS" = "team_apply team_checkup team_discover team_evaluate team_hands team_project_context team_roster_read team_vet " ] \
+  && ok "server.py 暴露恰好 8 个预期工具(含 §8.1 team_hands/team_project_context)" || no "team-ops-mcp 工具集漂移: [$TOOLS]"
 miss=""; for s in discover/discover.py evaluate/health.py vet/vet.sh apply/apply.sh; do
   [ -f "team/team-ops/pipeline/$s" ] || miss="$miss $s"; done
 [ -z "$miss" ] && ok "pipeline 节点脚本齐(discover/evaluate/vet/apply)" || no "缺节点脚本:$miss"
