@@ -173,8 +173,12 @@ services:
       # 只挂安全部分,排除 external/router / hermes-home / vendor / .env / docker-compose.yml。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
-      # team-as-code source for the WebUI Team panel (/api/team reads team/*.yaml + eval); read-only
-      - ./team:/one-creator/team:ro
+      # team-as-code 真相源:team-builder(进程内 agent)在 chat 里直接写 + 部署(team-ops 控制面)。
+      # 故 RW(不再 :ro);配合下面挂 .git 让它能 path-scoped 提交(oc-team-apply.sh)。
+      # 仍不挂 external/router / .env / vendor → team-builder 拿不到密钥(管团队用不到)。push 留宿主(硬门)。
+      - ./team:/one-creator/team
+      # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
+      - ./.git:/one-creator/.git
       # workflows(ADR 0019):cron 实例化器若在本容器跑也须可见 workflow.py + *.yaml
       - ./workflows:/one-creator/workflows:ro
       - ./docs:/one-creator/docs

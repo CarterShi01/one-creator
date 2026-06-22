@@ -311,6 +311,8 @@ roles:
       - { toolset: file }
       - { skill: team-ops-lifecycle }
       - { skill: skill-creator }  # ⑤写/取(官方 SKILL.md 脚手架,marketplace=anthropics-skills)
+      - { skill: research }       # ①搜:第一步常做生态调研(多源检索 + 核验)
+      - { skill: github }         # ①搜:翻 marketplace/仓库,看生态有无现成可复用资源
       # 注:team-ops 生态 glue 的 cli(oc-discover/oss-health/vet/skill-scanner/mcp-scanner/gitleaks/promptfoo)
       #     已登记进 resources.yaml(真相源,checkup 治理 + 可发现),但 cli=shared-state binary 不 per-role bind
       #     (同 gh,roster_v2:219);team-builder 经 terminal toolset 按 team-ops-lifecycle skill 调用它们。
