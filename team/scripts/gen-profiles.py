@@ -40,6 +40,21 @@ DIST_TMPL = {
 }
 
 
+def _mcp_cfg(t):
+    """resources.yaml 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
+    Hermes 按 transport 分:stdio = command + args(端点是命令串,空格切分);
+    http/streamable = url;sse = url + transport: sse(见 vendor mcp_tool.py / native-mcp.md)。
+    旧实现无脑写 url,stdio 会当 URL 解析失败 → 这里按 transport 正确投影。"""
+    ep = (t.get("endpoint") or "").strip()
+    if t.get("transport") == "stdio":
+        parts = ep.split()
+        return {"command": parts[0], "args": parts[1:]} if len(parts) > 1 else {"command": ep}
+    cfg = {"url": ep}
+    if t.get("transport") == "sse":
+        cfg["transport"] = "sse"
+    return cfg
+
+
 def main(roster_path=None):
     roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
@@ -92,7 +107,7 @@ def main(roster_path=None):
             "toolsets": res["toolset"],
             "agent": {"disabled_toolsets": m["enforcement"]["disabled_toolsets"]},
             "mcp_servers": {
-                name: {"url": tools[name]["endpoint"]} for name in res["mcp"] if name in tools
+                name: _mcp_cfg(tools[name]) for name in res["mcp"] if name in tools
             },
         }
         # 路由 scope(可选):编排者角色声明 `routes: <selector>`(组织树某子树)→ 物化成
