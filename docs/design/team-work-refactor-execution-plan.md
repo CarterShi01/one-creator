@@ -41,7 +41,7 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - [x] **squad.yaml schema**:`enabled: {profiles, skills, mcp, plugins}`;`projects_registry.squad_path(slug)`;`hermes-home/projects/README.md` 加一节。
 - [x] **brain-mcp 意图**:新 `brain-mcp/squad_api.py`:`squad_get(project=)` / `squad_set(project=, kind=, enable=[], disable=[])`(幂等);用 `P.slug_only`(无 board-exists 守卫,squad 先于 board 存在)。
   - ⚠️ **注册到座舱面**(`server.py` 在 TEAM_INTENTS 块内 register),**非 hand 面** —— 因 ADR 0011"thin 手恰好 9 意图"失明不变式;`/team enable/disable` 是 founder 座舱动作。**worker JIT 物化是否需 squad_get 到 worker 面 = P2 决策**。
-- [x] **.oc/ 锚统一**:`project.py:_marker_slug` 读 `.oc/project` 优先 + legacy `.oc-project` 兼容;`projects_sync.py` 远程壳改写 `.oc/project`(一行 slug)。
+- [x] **.oc/ 锚统一**:`project.py:_marker_slug` 读 `.oc/project`(统一锚);`projects_sync.py` 远程壳改写 `.oc/project`(一行 slug)。
 - [x] **selftest_squad** 11/11:_read/_write 往返 + enable/disable + `.oc/project`/legacy/优先级。
 - **验**:[x] squad 往返(模拟跨进程读同 slug);[x] `.oc/project` + legacy 都解析同 slug;[x] selftest_project 27/27、selftest_projects 全绿(resolve/建壳回归)。
 - **风险**:动 `project.py` resolve → 已保 legacy 兼容 + 既有 selftest 全绿 ✓。

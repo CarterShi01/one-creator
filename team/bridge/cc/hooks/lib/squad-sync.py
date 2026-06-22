@@ -22,37 +22,18 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oc_mcp   # 生产侧共享 brain-mcp 客户端(hooks/lib/oc_mcp.py;不依赖 e2e 测试代码)
+import oc_project  # 锚驱动 slug 判据(与 oc-gate/squad_gate 共用唯一判据)
 
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
 CACHE_DIR = os.path.join(HOME, ".oc-squad")
 TIMEOUT = float(os.environ.get("OC_SQUAD_TIMEOUT", "4"))
 
 
-# ── slug 解析(手侧启发式,对齐 oc-gate / squad_gate;脑 project.py 是权威)──────────
+# ── slug 解析:锚驱动(与 oc-gate / squad_gate 共用唯一判据 oc_project;脑 project.py 是权威)──
 def _slug():
-    if os.environ.get("OC_PROJECT", "").strip():
-        return os.environ["OC_PROJECT"].strip()
-    d = os.getcwd().rstrip("/") or "/"
-    for rel in (".oc/project", ".oc-project"):
-        p = os.path.join(d, rel)
-        if os.path.isfile(p):
-            try:
-                for line in open(p, encoding="utf-8"):
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        return line
-            except OSError:
-                pass
-    try:
-        o = subprocess.run(["git", "config", "--get", "remote.origin.url"],
-                           capture_output=True, text=True, timeout=2)
-        url = (o.stdout or "").strip()
-        if url:
-            name = url.rstrip("/").split("/")[-1]
-            return name[:-4] if name.endswith(".git") else name
-    except Exception:
-        pass
-    return os.path.basename(d) or ""
+    # OC_PROJECT env > `.oc/project` 锚 > ""(非 OC 项目)。不回落 git-remote/basename
+    # —— 与两个门一致:没锚 = 不接入,enable/disable 不该落到一个没接入的目录上。
+    return oc_project.oc_slug()
 
 
 def _mcp_call(tool, args):

@@ -40,8 +40,9 @@ last_reconciled: "2026-06-18"
 | [`interaction-alignment.md`](interaction-alignment.md) | 手↔Hermes 三处一致 · /team /work /learn 假肢 · OC=文件夹属性 · brain-mcp 薄复用不变量 · **含待落地清单** | 0011 · 0013 · 0020 · 0021 · 0004 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影**机制** · L2 引擎抽象 open-closed · 加一只手的代价 · 命令/hook 物化 adapter · brain-mcp 零改动红线 | 0007 · 0011 · 0013 · 0016 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 平台**特性/约束**(独立 LLM loop · profile×project 两轴 · 可移植性矩阵)—— 与 platform-projection 互补(它讲机制,本章讲平台本身) | 0024 · 0009 |
+| [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
 
-> 待建章节:multi-project / deploy(ADR 0004/0018)。
+> 待建章节:deploy/触达(ADR 0018)。
 
 ## 机制:ADR 怎么指导设计文档更新(ADR-0022)
 

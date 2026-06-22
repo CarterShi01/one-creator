@@ -20,11 +20,11 @@ command -v python3 >/dev/null 2>&1 || exit 0
 python3 - 2>/dev/null <<'PY' || exit 0
 import json, os, time, urllib.request
 
-# 1) board slug = 从 cwd 上溯最近的 .oc-project marker
+# 1) board slug = 从 cwd 上溯最近的 .oc/project 锚
 def find_board():
     d = os.getcwd()
     while d and d != "/":
-        p = os.path.join(d, ".oc-project")
+        p = os.path.join(d, ".oc", "project")
         if os.path.isfile(p):
             try:
                 v = open(p, encoding="utf-8").read().strip().splitlines()

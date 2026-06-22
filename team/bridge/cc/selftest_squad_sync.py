@@ -40,6 +40,21 @@ def gate(home, payload):
         return "?"
 
 
+def gate_cwd(home, payload, cwd):
+    """跑 squad_gate,**不设 OC_PROJECT**,靠 cwd 的锚解析 slug(测锚驱动 / 撞名修复)。"""
+    e = env(home)
+    e.pop("OC_PROJECT", None)
+    r = subprocess.run([sys.executable, GATE], env=e, input=json.dumps(payload),
+                       cwd=cwd, capture_output=True, text=True, timeout=15)
+    out = (r.stdout or "").strip()
+    if not out:
+        return None
+    try:
+        return json.loads(out)["hookSpecificOutput"]["permissionDecision"]
+    except Exception:
+        return "?"
+
+
 def main():
     home = tempfile.mkdtemp(prefix="oc-squad-")
     lib = os.path.join(home, "agents-library")
@@ -73,6 +88,29 @@ def main():
     os.remove(os.path.join(home, ".oc-squad", "testproj.json"))
     check("选B:未配置 squad → Agent dev 也 deny(就当没 team)",
           gate(home, {"tool_name": "Agent", "tool_input": {"subagent_type": "dev"}}) == "deny")
+
+    # ── 锚驱动 + 撞名修复(docs/design/onboarding.md §3/§6;slug 不再回落 git-remote/basename)──
+    cdir = os.path.join(home, ".oc-squad")
+    os.makedirs(cdir, exist_ok=True)
+    json.dump({"profiles": ["dev"]}, open(os.path.join(cdir, "collide.json"), "w"))
+    AG = {"tool_name": "Agent", "tool_input": {"subagent_type": "dev"}}
+    # 撞名:目录 basename = "collide" 且存在 collide squad 缓存,但**没锚** → 旧码凭 basename 漏放行;新码 deny。
+    collide = os.path.join(tempfile.mkdtemp(prefix="oc-noanchor-"), "collide")
+    os.makedirs(collide)
+    check("撞名修复:无锚目录(basename=collide)不漏别人 squad → Agent dev deny",
+          gate_cwd(home, AG, collide) == "deny")
+    # 补 `.oc/project=collide` 锚 → 是 OC 项目,slug=锚内容,dev 在 collide squad → 放行。
+    os.makedirs(os.path.join(collide, ".oc"))
+    open(os.path.join(collide, ".oc", "project"), "w").write("collide\n")
+    check("锚驱动:有 .oc/project=collide → Agent dev 放行(锚=opt-in)",
+          gate_cwd(home, AG, collide) is None)
+    # 旧扁平锚 `.oc-project` 已退役 → 不再认 = 非 OC 项目 → OC 角色 deny(不留歧义)。
+    flat = tempfile.mkdtemp(prefix="oc-flat-")
+    open(os.path.join(flat, ".oc-project"), "w").write("collide\n")
+    check("旧锚退役:.oc-project=collide 不再认 → Agent dev deny", gate_cwd(home, AG, flat) == "deny")
+    # 彻底无锚目录 → 非 OC 项目 → OC 角色 deny(硬隔离)。
+    bare = tempfile.mkdtemp(prefix="oc-bare-")
+    check("无锚目录 → 非 OC 项目 → Agent dev deny(硬隔离)", gate_cwd(home, AG, bare) == "deny")
 
     print(f"\n== {_ok}/{_ok + _fail} checks passed ==")
     return 1 if _fail else 0

@@ -2,7 +2,7 @@
 """selftest_squad — squad 中心化读写 + .oc/ slug 锚(ADR 0039)。
 
 不上 MCP wire,直接测核心:squad_api._read/_write 往返 + project._marker_slug 的
-`.oc/project` 统一锚 + legacy `.oc-project` 兼容。临时 OC_PROJECTS_ROOT,不碰真 hermes-home。
+`.oc/project` 统一唯一锚。临时 OC_PROJECTS_ROOT,不碰真 hermes-home。
 """
 import os
 import sys
@@ -62,21 +62,11 @@ def main():
     # 6. KINDS 边界:cli/toolset 不在手侧 toggle
     check("KINDS 只含 4 类(无 cli/toolset)", set(S.KINDS) == {"profile", "skill", "mcp", "plugin"})
 
-    # 7. .oc/ slug 锚:统一 .oc/project + legacy .oc-project 兼容 + .oc/ 优先
+    # 7. .oc/ slug 锚:统一唯一锚 .oc/project
     d1 = tempfile.mkdtemp(prefix="oc-anchor-")
     os.makedirs(os.path.join(d1, ".oc"), exist_ok=True)
-    open(os.path.join(d1, ".oc", "project"), "w").write("alpha\n")
-    check(".oc/project 解析", P._marker_slug(d1) == "alpha")
-
-    d2 = tempfile.mkdtemp(prefix="oc-legacy-")
-    open(os.path.join(d2, ".oc-project"), "w").write("# c\nbeta\n")
-    check("legacy .oc-project 兼容", P._marker_slug(d2) == "beta")
-
-    d3 = tempfile.mkdtemp(prefix="oc-both-")
-    os.makedirs(os.path.join(d3, ".oc"), exist_ok=True)
-    open(os.path.join(d3, ".oc", "project"), "w").write("newkey\n")
-    open(os.path.join(d3, ".oc-project"), "w").write("oldkey\n")
-    check(".oc/ 优先于 legacy", P._marker_slug(d3) == "newkey")
+    open(os.path.join(d1, ".oc", "project"), "w").write("# c\nalpha\n")
+    check(".oc/project 解析(忽略注释行)", P._marker_slug(d1) == "alpha")
 
     print(f"\n== {_ok}/{_ok + _fail} checks passed ==")
     return 1 if _fail else 0

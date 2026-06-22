@@ -27,7 +27,7 @@ last_reconciled: "2026-06-22"
      squad.yaml  ★  本项目开了哪些角色/能力(enable/disable 的真相;ADR 0039,目标态)
 
 ② 项目侧锚点 — <项目目录>/.oc/                  只放 slug 指针;纯文件、免 git、跨机无关
-     .oc/project    一行 = slug(本地/远程统一;吸收旧 .oc-project 文件 + 远程壳 .oc/project.yaml)
+     .oc/project    一行 = slug(本地/远程统一的唯一锚)
 
 ③ 手侧 — ~/.claude/… 或平台原生位             可弃,从脑刷新,不是真相
      SessionStart/启动前:读 .oc/ 拿 slug → brain-mcp 按 slug 拉 squad → 刷新本地 squad 缓存
@@ -40,7 +40,7 @@ last_reconciled: "2026-06-22"
 
 | 文件 | 内容 | 谁读 / 怎么读 |
 |---|---|---|
-| `project.yaml` | 身份:`slug`(=board)· `local_workdir` 本地句柄 · `remote` 标志 · `git_remote`/`remote_host` | `projects_registry.py`;`.oc-project` 单行 marker 已迁入此,身份从此中心化 |
+| `project.yaml` | 身份:`slug`(=board)· `local_workdir` 本地句柄 · `remote` 标志 · `git_remote`/`remote_host` | `projects_registry.py`;`.oc/project` 单行 marker 已迁入此,身份从此中心化 |
 | `memory.md` | 项目维度记忆 | brain-mcp memory_tools,**按 slug**(远程也覆盖) |
 | `squad.yaml` ★ | 本项目 enable 了哪些角色 + 能力(运行态,**不进 as-code `roster.yaml`**) | brain-mcp `squad_get/set`,**按 slug**;手物化时读 |
 
@@ -58,7 +58,7 @@ last_reconciled: "2026-06-22"
 
 项目侧只需回答"我在哪个项目"(slug),好让手知道去脑里取哪条记录 —— 这只需一个**一行 slug 指针**,**不需要项目是 git 仓库**。
 
-- **统一写法**:旧 `.oc-project`(repo 单行文件)+ 远程壳 `.oc/project.yaml`(另一套)→ 归并为 **`.oc/project`**(本地/远程同款)。`.oc/` 已在远程壳存在,扩成通用约定。
+- **统一写法**:本地 repo 单行文件 + 远程壳锚 → 归并为 **`.oc/project`**(本地/远程同款)。`.oc/` 已在远程壳存在,扩成通用约定。
 - **解析优先级**(ADR 0004 不变):中心 registry > `.oc/` 锚 > remote > basename;只是把锚的物理写法统一。
 - **`.oc/` 只放 slug 锚**,不放 squad/memory/任何需 travel 的状态(避免押在可能非 git 的项目目录上)。
 

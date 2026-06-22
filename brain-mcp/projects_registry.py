@@ -2,7 +2,7 @@
 
 方案 A / ADR 0004+0005 的落地。每个项目 = `hermes-home/projects/<slug>/`:
   · project.yaml  — 身份记录(slug=board、local_workdir 本地句柄、remote 标志、git_remote)
-                    .oc-project 单行 marker 迁入此处,身份从此中心化。
+                    项目侧只留 .oc/project 一行 slug 锚;身份中心化在此。
   · memory.md     — 项目维度记忆(由 memory_tools 读写)。
 
 它是【全集】注册表:本地 + 远程项目都在。webui workspace 列表是【本地子集】
@@ -170,3 +170,17 @@ def slug_for_workdir(workdir):
         if _norm(rec.get("local_workdir")) == target:
             return rec.get("slug")
     return None
+
+
+# ── CLI(oc-init onboard 用:幂等确保某项目的 registry 记录;同机/共享 hermes-home 直写)──
+if __name__ == "__main__":
+    import sys as _sys
+    if len(_sys.argv) >= 3 and _sys.argv[1] == "ensure":
+        _slug = _sys.argv[2].strip()
+        _wd = _sys.argv[3] if len(_sys.argv) > 3 else None
+        rec = ensure(_slug, local_workdir=_wd)
+        print(f"✓ registry {yaml_path(_slug)} "
+              f"(slug={rec['slug']} board={rec['board']} local_workdir={rec.get('local_workdir', '')})")
+    else:
+        print("用法: projects_registry.py ensure <slug> [local_workdir]", file=_sys.stderr)
+        _sys.exit(2)

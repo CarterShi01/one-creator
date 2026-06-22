@@ -2,8 +2,8 @@
 # oc-cc.sh — OC 工作会话的【可选显式入口】:接好 brain-mcp + 起 claude。
 #
 # ★P1 之后,OC 仓里直接用 plain `claude` 就自带 OC:brain-mcp 已一键注册(project.sh cc --apply),
-#   OC hook 按项目根 .oc-project marker 上下文自动激活。所以本脚本不再是日常必经 —— 只在你想
-#   【显式切端点】或【在没 marker 的目录强开 OC hook】时用。
+#   OC hook 按项目根 .oc/project 锚上下文自动激活。所以本脚本不再是日常必经 —— 只在你想
+#   【显式切端点】或【在没锚的目录强开 OC hook】时用。
 #
 #   oc-cc.sh [founder]   (默认,无参即此)founder 座舱面(:8932)—— 能 plan_commit/整板/cancel。
 #                        **单人单机就用这个**(或直接 plain claude)。
@@ -12,7 +12,7 @@
 #   oc-cc.sh status      打印当前 CC 已注册的 brain-mcp 端点。
 #   其余参数透传给 claude:oc-cc.sh --resume / oc-cc.sh worker --resume。
 #
-# OC_SESSION=1(本脚本自动置)= 显式覆盖,在没 .oc-project marker 的目录也激活 OC hook。
+# OC_SESSION=1(本脚本自动置)= 显式覆盖,在没 .oc/project 锚的目录也激活 OC hook。
 # OC_NO_LAUNCH=1 = 只接线不起 claude。端点 IP:本机 127.0.0.1;漫游设 OC_TS_IP=<Ubuntu tailnet IP>
 #   (★:8930/:8932 绑 tailnet IP 非 127.0.0.1 时本机也要设)。tailnet 成员即鉴权、无 token(ADR 0003)。
 set -euo pipefail

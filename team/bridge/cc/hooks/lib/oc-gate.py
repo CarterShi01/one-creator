@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""OC 上下文门(gate-B,#1)。判据 = 当前目录解析出的 board 有没有【活卡】
-(todo/ready/running/blocked)。exit 0 = 激活(有活卡,或 OC_SESSION=1);exit 1 = 静默。
+"""OC 上下文门(gate-B,#1)。判据 = ① 当前目录是不是 OC 项目(有锚?`oc_project`,§3)→ **没锚硬静默**;
+② 是 OC 项目时,默认看 board 有没有【活卡】(todo/ready/running/blocked),广播模式(OC_GATE_ANY_PROJECT)锚在即激活。
+exit 0 = 激活(有活卡 / 广播模式锚在 / OC_SESSION=1);exit 1 = 静默。
 供 4 个 hook 当门:gate-B 一旦失败,hook 直接退出 → 在非 OC / 已消费完的目录里和原生 CC 一样安静。
 因为 session-start 也门控在此,所以"空队列彻底闭嘴"是 gate-B 的天然结果,不用额外逻辑。
 
-- slug 解析:.oc-project marker > git remote 仓名 > cwd basename(脑侧 project.py 是权威;这里够用的启发式)。
+- **opt-in / slug:锚驱动**(`oc_project.oc_slug`:OC_PROJECT env > `.oc/project` 锚 > 非 OC 项目)。
+  没锚 = 硬静默(不查脑)。**不回落 git-remote/basename**(消除撞名误激活;docs/design/onboarding.md §3/§6)。
 - 只读查 brain-mcp recall_board(view=list, slug),免费、无 LLM;**短超时(默认 3s)**,brain 不在也不拖慢启动。
   (注:recall_board 整板视图是 cockpit-only;founder 默认连 :8932 座舱即可。手面 :8930 取不到则 live=None→静默,可接受。)
 - **TTL 缓存**(默认 60s,按 slug):多数启动一次文件读即返回,不每次都查。
@@ -13,37 +15,14 @@
 """
 import json
 import os
-import subprocess
 import sys
 import time
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from oc_project import oc_slug  # noqa: E402 — 锚驱动判据,与 squad_gate 共用(docs/design/onboarding.md §3)
+
 LIVE = {"todo", "ready", "running", "blocked"}
-
-
-def _slug():
-    d = os.getcwd().rstrip("/") or "/"
-    marker = os.path.join(d, ".oc-project")
-    if os.path.isfile(marker):
-        try:
-            v = open(marker, encoding="utf-8").read().strip().splitlines()
-            if v and v[0].strip():
-                return v[0].strip()
-        except Exception:
-            pass
-    try:  # git remote 仓名(对齐 project.py 的 remote 档)
-        o = subprocess.run(["git", "config", "--get", "remote.origin.url"],
-                           capture_output=True, text=True, timeout=2)
-        url = (o.stdout or "").strip()
-        if url:
-            name = url.rstrip("/").split("/")[-1]
-            if name.endswith(".git"):
-                name = name[:-4]
-            if name:
-                return name
-    except Exception:
-        pass
-    return os.path.basename(d) or ""
 
 
 def _brain_url():
@@ -124,12 +103,15 @@ def _live_count(slug, timeout):
 def main():
     if os.environ.get("OC_SESSION") == "1":
         return 0
-    slug = _slug()
+    # opt-in = 锚存在(docs/design/onboarding.md §3)。没锚 = 非 OC 项目 → 硬静默:
+    # 不解析 slug 启发式、不查脑、不注入。彻底消除"撞名误激活"与非 OC 目录的脑往返。
+    slug = oc_slug()
     if not slug:
         return 1
-    # OC_GATE_ANY_PROJECT=1:广播模式 —— 只要这是个 OC 项目(board 可达)就激活,**不要求有活卡**。
-    # 学习回流的"日常非卡也提醒"用它;默认仍是"有活卡才激活"(板可达 + live>0),非 OC 目录静默。
-    any_proj = os.environ.get("OC_GATE_ANY_PROJECT") == "1"
+    # OC_GATE_ANY_PROJECT=1:广播模式 —— 锚在即激活,**不查板**(学习回流"日常非卡也提醒"用它)。
+    if os.environ.get("OC_GATE_ANY_PROJECT") == "1":
+        return 0
+    # 默认模式:锚在 + 看本项目有没有活卡(查板)→ 有则激活,空队列/板不可达则静默。
     ttl = int(os.environ.get("OC_GATE_TTL", "60"))
     timeout = float(os.environ.get("OC_GATE_TIMEOUT", "3"))
     now = int(time.time())
@@ -138,7 +120,7 @@ def main():
         try:
             c = json.load(open(cache, encoding="utf-8"))
             if now - int(c.get("ts", 0)) < ttl:  # 缓存存在 = 上次板可达
-                return 0 if (any_proj or int(c.get("live", 0)) > 0) else 1
+                return 0 if int(c.get("live", 0)) > 0 else 1
         except Exception:
             pass
     live = _live_count(slug, timeout)
@@ -148,7 +130,7 @@ def main():
         json.dump({"ts": now, "live": live}, open(cache, "w", encoding="utf-8"))
     except Exception:
         pass
-    return 0 if (any_proj or live > 0) else 1
+    return 0 if live > 0 else 1
 
 
 if __name__ == "__main__":

@@ -246,7 +246,7 @@ OC = **一人公司的 AI 操作系统**。骨架:**一个脑 —— N 只可换
 
 ## C.5 和创始人协作的纪律
 - **看板共享**:你落的卡、完成的卡,创始人都看得到,反之亦然。**落卡 = 真写共享 board**,慎重、等点头。
-- **项目自动分流**:`brain-mcp` 按你 **CC 启动目录** → repo 根 → slug 自动 scope 到对应项目看板,不串项目。要指定别的项目:命令带 `项目名`;跨机/改名对齐:项目根放 `.oc-project`(内容 = board slug)。
+- **项目自动分流**:`brain-mcp` 按你 **CC 启动目录** → repo 根 → slug 自动 scope 到对应项目看板,不串项目。要指定别的项目:命令带 `项目名`;跨机/改名对齐:项目根放 `.oc/project`(内容 = board slug)。
 - **改代码走 git**:要改 OC 本身 → **自己 clone 一份 repo**、改、走 git/PR,**不碰创始人工作树**(`/home/claude-user/...`)。共享仓库你**只读**(跑 `--apply` 那种读声明的操作)。
 - **不给你 docker**(= root 等价,会抹掉隔离)→ 改 OC 自己 clone + git。
 - **飞书群发**:派卡提醒发到「MongoAI讨论群」(非点对点)。**让创始人把你拉进群**才收得到。
@@ -267,7 +267,7 @@ webui、CLI、你的 CC **跑的是同一个脑**(共享 `./hermes-home`)。换�
 | a-browser 连不上/驱不动 Windows | 缺 `Host` 头,或 Windows 侧没开/访不了公网 | 注册带 `--header "Host: host.docker.internal:<port>"`;Windows 要能访 `enjoyapier.cloud` |
 | 收不到派卡提醒 | 没在飞书群里 | 让创始人把你拉进「MongoAI讨论群」 |
 | `claude` 启动弹登录 | 自己账号没登 | 跑 `claude` 走 OAuth 登**你自己**订阅(🔴 别拷创始人 creds) |
-| 卡落错项目板 | 项目 scope 判定错 | 项目根放 `.oc-project`(=board slug);或命令显式带项目名 |
+| 卡落错项目板 | 项目 scope 判定错 | 项目根放 `.oc/project`(=board slug);或命令显式带项目名 |
 
 **一句话自检**:`cd <项目> && claude` → `/brain` 出手册 + `/work` 能跑 = 你这只手通了。
 

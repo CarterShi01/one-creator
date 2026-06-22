@@ -91,10 +91,11 @@ async def main():
         subprocess.run(["git", "-C", renamed, "remote", "set-url", "origin", url], check=True)
         check(f"remote url 归一: {url} → {want}", P.slug_from_path(renamed) == want,
               P.slug_from_path(renamed))
-    # .oc-project marker 压过 remote(显式 override,离线也成立)
-    with open(os.path.join(renamed, ".oc-project"), "w", encoding="utf-8") as fh:
+    # .oc/project marker 压过 remote(显式 override,离线也成立)
+    os.makedirs(os.path.join(renamed, ".oc"), exist_ok=True)
+    with open(os.path.join(renamed, ".oc", "project"), "w", encoding="utf-8") as fh:
         fh.write("# 本仓库的规范 project id\nMy Canonical Proj\n")
-    check("slug_from_path: .oc-project marker 压过 remote",
+    check("slug_from_path: .oc/project marker 压过 remote",
           P.slug_from_path(renamed) == "my-canonical-proj", P.slug_from_path(renamed))
     # 无 remote 无 marker → 回退 repo 根目录名(向后兼容,老用例不变)
     check("slug_from_path: 无 remote/marker → 回退仓库根名(向后兼容)",
@@ -109,10 +110,11 @@ async def main():
     check("不向上追溯:非 git 子目录 = 自身名(opened dir is the project)",
           P.slug_from_path(os.path.join(proj, "a", "b")) == "b",
           P.slug_from_path(os.path.join(proj, "a", "b")))
-    # .oc-project 在该目录根 = 显式覆盖(想自定义 slug / 跨机对齐时)
-    with open(os.path.join(proj, ".oc-project"), "w", encoding="utf-8") as fh:
+    # .oc/project 在该目录根 = 显式覆盖(想自定义 slug / 跨机对齐时)
+    os.makedirs(os.path.join(proj, ".oc"), exist_ok=True)
+    with open(os.path.join(proj, ".oc", "project"), "w", encoding="utf-8") as fh:
         fh.write("Canonical X\n")
-    check("非 git 目录根的 .oc-project = 覆盖目录名",
+    check("非 git 目录根的 .oc/project = 覆盖目录名",
           P.slug_from_path(proj) == "canonical-x", P.slug_from_path(proj))
     # marker 只在被打开的那个目录根生效,不会泄漏到它的子目录(无向上追溯)
     check("marker 不向下泄漏:子目录仍是自身名(不继承父 marker)",

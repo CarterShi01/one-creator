@@ -22,7 +22,7 @@ last_reconciled: "2026-06-18"
   **第一张活卡 = 开关打开;消费完 = 开关熄灭**(board/记忆永久留在 hub,只是提示层静默)。
 - **工具 ≠ 门**:brain-mcp 工具(consult/plan_commit/…)注册一次后**任何会话都在**;门只管被动提示,不管工具。
   所以"看这活该给谁"这类能力**随时够得着**,不依赖 chrome 或 persona。
-- `.oc-project` marker 是 ADR 0004 的 legacy(身份已迁入 registry),**不再当激活信号**。
+- `.oc/project` marker 是 ADR 0004 的 legacy(身份已迁入 registry),**不再当激活信号**。
 
 ## 2. 共享底座 + brain-mcp = 薄复用门(一致性不变量)
 

@@ -12,8 +12,10 @@ fail-open:任何异常都放行(绝不因门自身故障卡住正常工具)。
 """
 import json
 import os
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from oc_project import oc_slug  # noqa: E402 — 锚驱动判据,与 oc-gate 共用(docs/design/onboarding.md §3)
 
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
 LIB = os.path.join(HOME, "agents-library")
@@ -42,29 +44,10 @@ def _oc_roles():
 
 
 def _slug():
-    if os.environ.get("OC_PROJECT", "").strip():
-        return os.environ["OC_PROJECT"].strip()
-    d = os.getcwd().rstrip("/") or "/"
-    for rel in (".oc/project", ".oc-project"):
-        p = os.path.join(d, rel)
-        if os.path.isfile(p):
-            try:
-                for line in open(p, encoding="utf-8"):
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        return line
-            except OSError:
-                pass
-    try:
-        o = subprocess.run(["git", "config", "--get", "remote.origin.url"],
-                           capture_output=True, text=True, timeout=2)
-        url = (o.stdout or "").strip()
-        if url:
-            name = url.rstrip("/").split("/")[-1]
-            return name[:-4] if name.endswith(".git") else name
-    except Exception:
-        pass
-    return os.path.basename(d) or ""
+    # 锚驱动判据(docs/design/onboarding.md §3):OC_PROJECT env > `.oc/project` 锚 > ""。
+    # **不回落 git-remote/basename** —— 没锚 = slug="" = 无 squad 缓存 = 选 B 下 OC 角色全拦,
+    # 消除"非接入目录凭 basename/仓名撞上已接入 slug → 漏别人 squad"(§6)。
+    return oc_slug()
 
 
 def _squad_profiles(slug):

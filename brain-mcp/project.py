@@ -14,7 +14,7 @@ A DIRECTORY *is* a project (Codex-desktop style): the dir you open / launch CC i
 the project — no git required, no marker required, never walked up to a parent. The
 project root is the git repo root when inside a repo (so all of a repo's worktrees /
 clones are ONE project), otherwise the directory itself. At that project root, slug is:
-  a. `.oc-project` (one non-comment line) — explicit override; host-, clone-name- and
+  a. `.oc/project` (one non-comment line) — explicit override; host-, clone-name- and
      git-independent. Use it to pin a custom slug or align across machines.
   b. git `remote.origin.url` repo name — identity-derived; every clone/worktree of one
      repo shares it regardless of local dir name. THIS is what makes cross-machine work.
@@ -40,7 +40,7 @@ except Exception:  # noqa: BLE001 — registry optional; dir→slug falls back t
 
 def _registry_slug(path):
     """注册表反查(中心化权威):某 local_workdir == path 的项目 → slug,否则 None。
-    .oc-project marker 已迁入 registry,所以本地身份优先走注册表显式映射。"""
+    .oc/project marker 已迁入 registry,所以本地身份优先走注册表显式映射。"""
     if _registry is None or not path:
         return None
     try:
@@ -73,19 +73,17 @@ def _git_root(path):
 def _marker_slug(root):
     """Project-side slug anchor, first non-comment line → slug. Host- & clone-dir-name-
     independent, **git not required** (a plain file in any dir) — the robust cross-machine
-    key for non-git projects (ADR 0039). Unified location `.oc/project`; legacy single-file
-    `.oc-project` still read for back-compat. New writers use `.oc/project`."""
-    for rel in (".oc/project", ".oc-project"):   # 统一 .oc/ 优先;legacy 单文件兜底
-        try:
-            p = os.path.join(root, rel)
-            if os.path.isfile(p):
-                with open(p, encoding="utf-8") as fh:
-                    for line in fh:
-                        line = line.strip()
-                        if line and not line.startswith("#"):
-                            return normalize(line)
-        except OSError:
-            pass
+    key for non-git projects (ADR 0039). Unified, single anchor `.oc/project`."""
+    try:
+        p = os.path.join(root, ".oc", "project")
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        return normalize(line)
+    except OSError:
+        pass
     return None
 
 
@@ -112,7 +110,7 @@ def slug_from_path(path):
     """A DIRECTORY is a project (Codex-desktop style): the dir you open/launch in IS the
     project, identified by itself — no marker required, git not required, never walked up.
     Resolution at the project root (= git repo root if inside a repo, else the dir itself):
-      projects registry (centralized, .oc-project 迁入此) > .oc-project marker (legacy) >
+      projects registry (centralized, .oc/project 迁入此) > .oc/project marker (统一唯一锚) >
       git remote name (unifies clones/worktrees) > dir name.
     Any plain dir is a project = its folder name; a git repo is one project across all its
     worktrees/clones; the registry pins a custom / cross-machine slug (ADR 0004)."""
@@ -121,7 +119,7 @@ def slug_from_path(path):
     p = os.path.abspath(os.path.expanduser(path))
     root = _git_root(p)
     proj_root = root or (p if os.path.isdir(p) else os.path.dirname(p) or p)
-    # 中心化注册表反查优先(launch 路径或 git root 命中);marker 留作 legacy 兜底。
+    # 中心化注册表反查优先(launch 路径或 git root 命中);marker(.oc/project)留作兜底。
     return (_registry_slug(p) or _registry_slug(proj_root)
             or _marker_slug(proj_root)
             or (_git_remote_slug(root) if root else None)
@@ -196,7 +194,7 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
     Alignment guard (两侧对齐): 脑侧 board 是人显式建的(current/?board=);手侧目录
     派生的 slug 若不匹配,connect() 会**静默新建**一个分叉 board.db。所以当 slug 是
     【自动从 roots 识别】且 Hermes 里**没有**这个 board 时,不静默放行,而是报响亮错误,
-    列出现有 board,提示用 .oc-project / 显式 project= 对齐。**显式传 project= 视为用户
+    列出现有 board,提示用 .oc/project / 显式 project= 对齐。**显式传 project= 视为用户
     断言意图(允许首次创建),不拦。** exists_check 可注入(测试)。"""
     check = exists_check or _board_exists
     explicit = project or board
@@ -210,7 +208,7 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
             known = _known_boards()
             return {"error": f"自动识别到项目 '{s}',但 Hermes 看板里没有这个 board。"
                              f"现有 board:{known or '(无)'}。这通常是项目身份没对齐——"
-                             f"在项目根放 .oc-project=<上面某个现有 board>,或显式传 project=;"
+                             f"在项目根放 .oc/project=<上面某个现有 board>,或显式传 project=;"
                              f"若确属新项目,显式传 project='{s}' 确认创建(自动识别不静默建库,以免串项目)。",
                     "resolved": s, "via": "roots", "known_boards": known}
         return {"board": s, "via": "roots"}
