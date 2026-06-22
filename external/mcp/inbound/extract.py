@@ -86,6 +86,41 @@ def article_to_text(url, *, timeout=60):
 
 
 _WX_ARTICLE = re.compile(r"https?://mp\.weixin\.qq\.com/", re.I)
+_DOUYIN = re.compile(r"https?://(v\.douyin\.com|www\.douyin\.com|www\.iesdouyin\.com)/", re.I)
+_MOBILE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 "
+              "(KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1")
+
+
+def douyin_caption(url, *, timeout=20):
+    """抖音链接 → 文案/标题(desc),**无需 ASR、无需下载视频**:解析分享页 _ROUTER_DATA。
+    脆(研究坐实:抖音风控会变即坏)→ 失败返回空,交回上层透传链接给 read 步。口播转写 = Phase 2b(ASR)。"""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": _MOBILE_UA})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            html = r.read().decode("utf-8", "ignore")
+        m = re.search(r"window\._ROUTER_DATA\s*=\s*(\{.*?\})\s*</script>", html, re.DOTALL)
+        if not m:
+            return ""
+        data = json.loads(m.group(1))
+        # 在 loaderData 里找带 desc 的 item(抖音页面结构会变,做宽松搜索)
+        def _find_desc(o):
+            if isinstance(o, dict):
+                d = o.get("desc")
+                if isinstance(d, str) and d.strip():
+                    return d.strip()
+                for v in o.values():
+                    r = _find_desc(v)
+                    if r:
+                        return r
+            elif isinstance(o, list):
+                for v in o:
+                    r = _find_desc(v)
+                    if r:
+                        return r
+            return ""
+        return _find_desc(data)
+    except Exception:
+        return ""
 
 
 # ── 分流入口 ──────────────────────────────────────────────────────────────────
@@ -116,8 +151,14 @@ def enrich(item, inbox_dir):
             merged = "\n\n".join(([text] if text else []) + [body]).strip()
             return {"source_text": merged, "source_kind": "article"}
 
-    # 3) 抖音/小红书/B站等短视频链接 → Phase 2(转写 skill,需 ASR);暂原样透传文本+链接
-    #    (分析步 read 仍能据标题/分享文案 + 链接做初判;接 ASR 后这里补口播转写)
+    # 3) 抖音短视频链接 → 文案(desc,无需 ASR);口播完整转写 = Phase 2b(chubbyskills + ASR)
+    if url and _DOUYIN.search(url):
+        cap = douyin_caption(url)
+        if cap:
+            merged = "\n\n".join(([text] if text else []) + [f"【抖音文案】{cap}"]).strip()
+            return {"source_text": merged, "source_kind": "douyin_caption"}
+        # 拿不到文案 → 透传链接给 read 步(标注口播未转写)
+    #    小红书/B站等其余短视频:Phase 2 chubbyskills 转写;暂透传文本+链接给 read 步初判
 
     # 4) 纯文字/其他 → 原样(视频号文字分享 / 临时一次性)
     return {"source_text": text, "source_kind": "text"}
