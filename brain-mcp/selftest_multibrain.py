@@ -49,10 +49,13 @@ def main():
     # ---- 第二个脑:临时 roster 带 codex-hand 角色 → 各拉各的(CC/Codex 同级) ----
     t = tempfile.mkdtemp()
     with open(os.path.join(t, "roster.yaml"), "w", encoding="utf-8") as f:
-        f.write("roles:\n"
-                "  - {name: dev, hand: claude-code}\n"
-                "  - {name: codex-fixer, hand: codex}\n"
-                "  - {name: cto, hand: none}\n")
+        # v2 schema(ADR 0034;v1 顶层 hand 已下线)—— hand 落 labels,_load_roster 经 role_view 派生。
+        f.write("axes: [hand, project]\n"
+                "defaults: {labels: {hand: claude-code, project: \"*\"}}\n"
+                "roles:\n"
+                "  - {name: dev, labels: {hand: claude-code}}\n"
+                "  - {name: codex-fixer, labels: {hand: codex}}\n"
+                "  - {name: cto, labels: {hand: none}}\n")
     os.makedirs(os.path.join(t, "bridge"), exist_ok=True)   # ADR 0016:engines 移到 bridge/
     with open(os.path.join(t, "bridge", "engines.yaml"), "w", encoding="utf-8") as f:
         f.write("engines:\n  claude-code: {status: active}\n  codex: {status: planned}\n")
