@@ -5,10 +5,11 @@ brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
 (CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure.
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 ~12 个
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 14 个
 **意图工具**(work_*/team_*/learn_*/recall_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 干脆不注册 team_*/原语,thin 手 `tools/list` = 恰好 9 个执行意图(降级工具连出现都不出现)。
+手 persona 不注册 team 写/编排(commit/discuss)与降级原语,thin 手 `tools/list` = 12 个意图
+(9 执行 + 3 只读团队咨询 team_surface/roster/resources,ADR 0041;写/编排与降级工具连出现都不出现)。
 要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
 总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡

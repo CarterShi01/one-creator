@@ -108,7 +108,9 @@ if _work_refs is not None and ("work_next" in _work_refs or "awaiting_hand" not 
     # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
     # brain.md(只读手册,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
     # 它讲解 team_*/原语时用裸名(无 mcp__ 前缀)故不被算作"调用引用",合规。
-    for cmd, allowed in (("work.md", HAND), ("learn.md", HAND), ("team.md", COCK), ("brain.md", HAND)):
+    # work.md 主体是手面(领卡 work_*),但含 /work plan 段=座舱写(team_commit,单写者 ADR 0009);
+    # 打工手跑 plan 得到干净"不在本面",故 work.md 显式引用 team_commit 是有意的、文档化的越面。
+    for cmd, allowed in (("work.md", HAND | {"team_commit"}), ("learn.md", HAND), ("team.md", COCK), ("brain.md", HAND)):
         refs = _cmd_tools(cmd) or set()
         bad = refs - allowed
         check(f"{cmd} 引用 ⊆ 对应 persona 面", not bad, f"悬空/越面: {bad}")
