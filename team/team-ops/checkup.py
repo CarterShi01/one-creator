@@ -233,7 +233,7 @@ def main():
         print(f"\n  (另有 {len(noisy)} 个混淆对只出现于部分轮 = 噪声,已忽略)")
 
     print("\n" + "=" * 66)
-    print("  体检完成。判断(合并/sharpen/加角色)→ 走 team-ops/STEWARDSHIP.md")
+    print("  体检完成。判断(合并/sharpen/加角色)→ 走 team-ops/methodology/STEWARDSHIP.md")
     print("=" * 66)
     return 0
 

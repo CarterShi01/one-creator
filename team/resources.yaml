@@ -266,6 +266,21 @@ resources:
   targets:
   - any-mcp
   category: browser-automation
+- name: team-ops
+  kind: mcp
+  labels:
+    hand: none
+    project: '*'
+    division: meta
+  does: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。
+  invoke: tool
+  transport: stdio
+  endpoint: python3 /one-creator/team/team-ops/mcp/server.py
+  identity: none
+  targets:
+  - any-mcp
+  note: stdio MCP,由 Hermes profile 拉起;只 team-builder bind(hand:none/meta)。glue-only=wrap 现有脚本。
+  category: team-ops
 - name: anthropics-skills/document-skills
   kind: plugin
   labels:
@@ -588,7 +603,7 @@ resources:
   does: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。
   invoke: tool
   transport: cli
-  endpoint: team/team-ops/oc-discover.sh
+  endpoint: team/team-ops/pipeline/discover/discover.sh
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
@@ -599,7 +614,7 @@ resources:
   does: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
   invoke: tool
   transport: cli
-  endpoint: team/team-ops/oss-health.sh
+  endpoint: team/team-ops/pipeline/evaluate/health.sh
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④
@@ -610,7 +625,7 @@ resources:
   does: 第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。
   invoke: tool
   transport: cli
-  endpoint: team/team-ops/vet.sh
+  endpoint: team/team-ops/pipeline/vet/vet.sh
   identity: none
   targets: [brain]
   note: OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥

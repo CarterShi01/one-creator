@@ -313,9 +313,10 @@ roles:
       - { skill: skill-creator }  # ⑤写/取(官方 SKILL.md 脚手架,marketplace=anthropics-skills)
       - { skill: research }       # ①搜:第一步常做生态调研(多源检索 + 核验)
       - { skill: github }         # ①搜:翻 marketplace/仓库,看生态有无现成可复用资源
-      # 注:team-ops 生态 glue 的 cli(oc-discover/oss-health/vet/skill-scanner/mcp-scanner/gitleaks/promptfoo)
-      #     已登记进 resources.yaml(真相源,checkup 治理 + 可发现),但 cli=shared-state binary 不 per-role bind
-      #     (同 gh,roster_v2:219);team-builder 经 terminal toolset 按 team-ops-lifecycle skill 调用它们。
+      - { mcp: team-ops }         # R1:team-ops 工具层(typed:discover/evaluate/vet/checkup/roster_read/apply,stdio),取代"经 terminal 重构 bash"
+      # 注:team-ops 流水线节点脚本(pipeline/{discover,evaluate,vet,apply}/ + checkup)经上面的 team-ops-mcp
+      #     包成 typed 工具供 team-builder 调(描述路由);第三方扫描器(skill-scanner/mcp-scanner/gitleaks/promptfoo)
+      #     仍登记 resources.yaml(checkup 治理 + 可发现),装本身=deploy HITL,vet 工具未装时降级提示。
 
   # ── 项目级 profile(project ≠ '*' → 只对该项目部署/可见)──
   - name: ruthless-vc

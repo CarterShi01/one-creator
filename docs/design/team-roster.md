@@ -160,7 +160,7 @@ cto(唯一 orchestrator,经看板)
 | vet(第三方) | 看源/权限/license + 试一次 |
 | 装/部署(HITL) | `install-team.sh` + `project.sh cc --apply` + `gen-team.sh` |
 | 体检 | `team-ops/checkup.py`(混淆矩阵)· `routing/score_native.py` · `selftest_projector` |
-| 维护/合并/下线 | `team-ops/STEWARDSHIP.md` |
+| 维护/合并/下线 | `team-ops/methodology/STEWARDSHIP.md` |
 
 - **门**:install/部署/push/装第三方/改凭证 = HITL(先方案+diff+影响,创始人 YES);一切 as-code,不手塞项目 repo。
 - **分工**:`team-consult` *(现 chief-consultant)*=只读推荐;`team-discuss`=议事主持;`team-builder`=超集(还真写/装/部署/体检/下线)。
@@ -199,4 +199,4 @@ cto(唯一 orchestrator,经看板)
 
 ## 关联
 - ADR 0007(统一能力模型 + OC connector)· 0024(profile 单轴 + 项目级)· 0025(team-builder 对话式管理)· 0013(subagent 收窄)· 0016(对齐原生)。
-- 操作手册:`team/README.md`(加角色/迁移)· `team/team-ops/STEWARDSHIP.md`(playbook)。
+- 操作手册:`team/README.md`(加角色/迁移)· `team/team-ops/methodology/STEWARDSHIP.md`(playbook)。

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""team-ops-mcp — team-builder 的工具层(stdio MCP)。
+
+把 team-ops 9 站流水线的节点脚本(pipeline/* + checkup)包成 **typed 工具**,
+让 team-builder(Hermes profile)像调函数一样调,而不是从 prose 重构 bash。
+工具描述 = team-builder 看到的「描述路由面」(Hermes 按描述让 agent 选对工具)。
+
+设计:docs/design/team-builder-agent.md(R1)。glue-only:本服务只 wrap 既有脚本,
+不重造分析/扫描引擎;脚本未装第三方件时各自降级(不死路)。
+
+运行(profile 经 stdio 拉起):
+    python3 team/team-ops/mcp/server.py
+注册:team-builder profile config.yaml 的 mcp_servers 加一条 stdio command 指向本文件。
+"""
+import json
+import os
+import subprocess
+
+from mcp.server.fastmcp import FastMCP
+
+# repo 根:team/team-ops/mcp/server.py 往上四级。容器内 = /one-creator;宿主 = 真实 repo 根。
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+PIPE = os.path.join(REPO, "team", "team-ops", "pipeline")
+CHECKUP = os.path.join(REPO, "team", "team-ops", "checkup.py")
+
+mcp = FastMCP("team-ops")
+
+
+def _run(cmd, timeout=90):
+    """跑一个脚本,返回结构化结果。stdout 若是 JSON 则解析进 data,否则放 text。
+    永不抛:失败也返回 {ok:false,...},让 agent 拿到清晰反馈而非异常。"""
+    try:
+        p = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "timeout", "cmd": cmd, "timeout_s": timeout}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e), "cmd": cmd}
+    out = (p.stdout or "").strip()
+    res = {"ok": p.returncode == 0, "exit_code": p.returncode}
+    if p.stderr and p.stderr.strip():
+        res["stderr_tail"] = p.stderr.strip()[-600:]
+    try:
+        res["data"] = json.loads(out)
+    except (ValueError, TypeError):
+        res["text"] = out
+    return res
+
+
+@mcp.tool()
+def team_discover(kind: str, query: str) -> dict:
+    """搜外部生态,发现可复用的能力(发现≠安装)。
+
+    kind: 要找哪类资源 —— "skill"(技能,经 OpenAgentSkill 排序+安全门 + awesome-list)
+          / "mcp"(官方 MCP Registry server)/ "plugin"(plugin marketplace)
+          / "profile"(现成 subagent/agent 定义)。
+    query: 关键词或一句"要干的活"(如 "scrape website")。
+    返回:候选列表(skill 模式带 match 分/安全门/权限提示)。命中后走 team_vet → team_write 入库。
+    """
+    if kind not in {"skill", "mcp", "plugin", "profile"}:
+        return {"ok": False, "error": f"kind 必须是 skill/mcp/plugin/profile,收到 {kind!r}"}
+    return _run(["bash", os.path.join(PIPE, "discover", "discover.sh"), kind, query])
+
+
+@mcp.tool()
+def team_evaluate(repo: str) -> dict:
+    """评估一个开源项目的健康度,喂"复用 vs 自写"决策门。
+
+    repo: "owner/name" 形式的 GitHub repo(如 "unclecode/crawl4ai")。
+    返回:{license, stars, forks, open_issues, desc}(打 deps.dev,免 key)。
+    注:OpenSSF 安全分此端点不给,要分需另跑 Scorecard CLI。
+    """
+    return _run(["bash", os.path.join(PIPE, "evaluate", "health.sh"), repo])
+
+
+@mcp.tool()
+def team_vet(target: str, kind: str = "skill") -> dict:
+    """第三方安全 vet:装进队伍前扫一遍(注入/凭证外发/secret)。
+
+    target: 已下载到本地的候选目录路径。
+    kind: "skill" 或 "mcp"(决定用哪个专扫)。
+    返回:findings + 门结论。扫描器未装时降级为安装提示(非死路);有 findings = HITL 门。
+    第三方=不可信代码,装本身仍是创始人 HITL。
+    """
+    return _run(["bash", os.path.join(PIPE, "vet", "vet.sh"), target, "--kind", kind])
+
+
+@mcp.tool()
+def team_checkup(mode: str = "resource") -> dict:
+    """团队体检(横切治理):查结构债,出"该治理什么"报告。
+
+    mode: "resource"(孤儿/缺描述/重复描述/scope 膨胀,静态、零 LLM、最快)
+          / "roster"(角色描述质量 + 路由混淆矩阵,需 cli-proxy)
+          / "usage"(对 kanban board 聚合派工量/0 派工角色,需 board)。
+    据报告走 methodology/STEWARDSHIP.md 的加/改/合/下线纪律。
+    """
+    if mode == "resource":
+        return _run(["python3", CHECKUP, "--no-run"], timeout=120)
+    if mode == "roster":
+        return _run(["python3", CHECKUP, "--repeat", "3"], timeout=300)
+    if mode == "usage":
+        return _run(["python3", CHECKUP, "--no-run", "--usage"], timeout=120)
+    return {"ok": False, "error": f"mode 必须是 resource/roster/usage,收到 {mode!r}"}
+
+
+@mcp.tool()
+def team_roster_read(what: str = "roster", slug: str = "") -> dict:
+    """读当前团队真相源(回答团队现状前必读,绝不凭印象)。
+
+    what: "roster"(角色+描述+绑定)/ "resources"(装备登记)/ "squad"(某项目启用子集,需 slug)。
+    slug: what="squad" 时的项目 slug。
+    返回:对应真相源文件内容。
+    """
+    if what == "roster":
+        path = os.path.join(REPO, "team", "roster.yaml")
+    elif what == "resources":
+        path = os.path.join(REPO, "team", "resources.yaml")
+    elif what == "squad":
+        if not slug:
+            return {"ok": False, "error": "what=squad 需传 slug"}
+        path = os.path.join(REPO, "hermes-home", "projects", slug, "squad.yaml")
+    else:
+        return {"ok": False, "error": f"what 必须是 roster/resources/squad,收到 {what!r}"}
+    if not os.path.isfile(path):
+        return {"ok": False, "error": f"不存在: {path}"}
+    with open(path, encoding="utf-8") as f:
+        return {"ok": True, "path": os.path.relpath(path, REPO), "content": f.read()}
+
+
+@mcp.tool()
+def team_apply(message: str, deploy_only: bool = False, install_args: str = "") -> dict:
+    """落地动作:把 team/ 真相源的改动 path-scoped 本地提交 + 脑侧部署(立即生效)。
+
+    message: commit message(deploy_only=True 时忽略)。
+    deploy_only: 不提交,只重新部署(gen-profiles → install-team)。
+    install_args: install-team 额外参数(如 "--all")。
+    返回:commit short-sha + 部署结果。⚠️ git push 主干不在此(创始人硬门);
+    调本工具前若涉及不可逆/对外动作,先给创始人方案 + diff,YES 才调。
+    """
+    cmd = ["bash", os.path.join(PIPE, "apply", "apply.sh")]
+    cmd += ["--deploy-only"] if deploy_only else [message]
+    if install_args.strip():
+        cmd += install_args.split()
+    return _run(cmd, timeout=300)
+
+
+if __name__ == "__main__":
+    mcp.run()

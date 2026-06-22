@@ -23,15 +23,15 @@ n_res=$(cd team/scripts && python3 -c "import roster_v2 as r;print(len(r.load_re
 sec "站3 搜外部 — oc-discover 四类(网络容错)"
 for m in "mcp $KW_MCP" "plugin $KW_PLUGIN" "profile $KW_PROFILE" "skill $KW_SKILL"; do
   set -- $m; mode=$1; kw=$2
-  out="$(bash team/team-ops/oc-discover.sh "$mode" "$kw" 2>&1)"
+  out="$(bash team/team-ops/pipeline/discover/discover.sh "$mode" "$kw" 2>&1)"
   if echo "$out" | grep -qE "•|^- |不可达"; then ok "discover $mode '$kw'(有结果或优雅降级)"; else no "discover $mode '$kw' 异常: $(echo "$out"|head -1)"; fi
 done
-bash team/team-ops/oc-discover.sh bogus x >/dev/null 2>&1 && no "非法 mode 应非零退" || ok "非法 mode 正确报错退出"
+bash team/team-ops/pipeline/discover/discover.sh bogus x >/dev/null 2>&1 && no "非法 mode 应非零退" || ok "非法 mode 正确报错退出"
 
 sec "站4 评估 — oss-health(网络容错)"
-out="$(bash team/team-ops/oss-health.sh "$REPO" 2>&1)"
+out="$(bash team/team-ops/pipeline/evaluate/health.sh "$REPO" 2>&1)"
 if echo "$out" | grep -q '"stars"' || echo "$out" | grep -q "不可达"; then ok "oss-health $REPO(真值或优雅降级)"; else no "oss-health 异常: $(echo "$out"|head -1)"; fi
-bash team/team-ops/oss-health.sh >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
+bash team/team-ops/pipeline/evaluate/health.sh >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
 
 sec "站5 写/取 — skill-creator 在真相源 + bind 到 team-builder"
 grep -q "name: skill-creator" team/resources.yaml && ok "skill-creator 已登记 resources.yaml(kind:skill)" || no "skill-creator 未登记"
@@ -39,9 +39,9 @@ grep -q "skill: skill-creator" team/roster.yaml && ok "skill-creator 已 bind �
 
 sec "站6 vet — vet.sh 语义(无扫描器→HITL 提示+exit5;有 findings→exit1)"
 td="$(mktemp -d)"; echo "demo" > "$td/SKILL.md"
-bash team/team-ops/vet.sh "$td" >/dev/null 2>&1; rc=$?
+bash team/team-ops/pipeline/vet/vet.sh "$td" >/dev/null 2>&1; rc=$?
 [ "$rc" = 5 ] && ok "vet 无扫描器→exit5(HITL 提示)" || { [ "$rc" = 0 ] || [ "$rc" = 1 ] && ok "vet 跑了扫描器(rc=$rc)" || no "vet 异常 rc=$rc"; }
-bash team/team-ops/vet.sh /nonexist-xyz >/dev/null 2>&1 && no "vet 不存在目录应非零退" || ok "vet 不存在目录正确报错"
+bash team/team-ops/pipeline/vet/vet.sh /nonexist-xyz >/dev/null 2>&1 && no "vet 不存在目录应非零退" || ok "vet 不存在目录正确报错"
 rm -rf "$td"
 
 sec "站7 装/部署 — install-team prune 机制存在(下线=删→自动移除)"
@@ -54,7 +54,7 @@ grep -q "name: promptfoo" team/resources.yaml && ok "promptfoo(skill 质量 eval
 
 sec "站9 维护/下线 — 用量信号 + 下线语义(disable/删)"
 python3 team/team-ops/checkup.py --no-run --usage 2>&1 | grep -qE "0 派工|board 不可达" && ok "用量段产出 0派工候选 或 优雅降级" || no "用量段异常"
-grep -q "下线 = disable 或 删" team/team-ops/STEWARDSHIP.md && ok "STEWARDSHIP 写清下线=disable或删" || no "STEWARDSHIP 缺下线语义"
+grep -q "下线 = disable 或 删" team/team-ops/methodology/STEWARDSHIP.md && ok "STEWARDSHIP 写清下线=disable或删" || no "STEWARDSHIP 缺下线语义"
 
 sec "全局校验器(贯穿真相源一致性)"
 python3 team/scripts/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# oc-team-apply.sh — team-builder 的「提交 + 脑侧部署」唯一落地口(team-ops 控制面)。
+# apply.sh(team-ops/pipeline/apply)— team-builder 的「提交 + 脑侧部署」唯一落地口(team-ops 控制面)。
+# 前身 team/scripts/oc-team-apply.sh(2026-06-23 移入 pipeline/apply 作为 apply 节点)。
 #
 # team-builder(webui 进程内 agent)在 chat 里改完 team/ 真相源后,调用本脚本:
 #   ① path-scoped 提交(只 `git add/commit -- team/`,绝不 -A)——本地提交,push 留创始人(7 硬门)。
@@ -13,8 +14,8 @@
 # 连 CC 手也是这样 —— 见 docs/design/ 与 team-builder SOUL。
 #
 # 用法(容器内或宿主皆可,脚本自定位 repo 根):
-#   bash team/scripts/oc-team-apply.sh "<commit message>" [install-team 额外参数,如 --all]
-#   bash team/scripts/oc-team-apply.sh --deploy-only          # 不提交,只重新部署
+#   bash team/team-ops/pipeline/apply/apply.sh "<commit message>" [install-team 额外参数,如 --all]
+#   bash team/team-ops/pipeline/apply/apply.sh --deploy-only      # 不提交,只重新部署
 set -euo pipefail
 
 if [ "${1:-}" = "" ]; then
@@ -22,8 +23,8 @@ if [ "${1:-}" = "" ]; then
   exit 2
 fi
 
-# repo 根:team/scripts/ 往上两级。容器内 = /one-creator;宿主 = 真实 repo 根。
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+# repo 根:team/team-ops/pipeline/apply/ 往上四级。容器内 = /one-creator;宿主 = 真实 repo 根。
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 cd "$REPO"
 
 # HERMES_HOME:webui 容器里默认没设(HOME=/root 会指错),自动探测已挂载的 .hermes。
