@@ -49,3 +49,6 @@ external/router/logs/
 
 # OC 项目锚(手侧 opt-in,免 git;ADR 0039 / docs/design/onboarding.md)
 .oc/
+# LangBot 入站感知共享 inbox(运行时数据,ADR 0042)— 只留占位,不进 git
+external/mcp/langbot/inbox/*
+!external/mcp/langbot/inbox/.gitkeep
