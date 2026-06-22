@@ -33,6 +33,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import inbox_reader as R  # 共享 inbox 路径解析 + URL 抽取(pull/push 同一处真相)
+import extract            # 抽取分流(截图→VLM / 文章→正文 / 链接→转写),落卡前把素材统一成文本
 
 DEFAULT_INBOX = R.inbox_dir()
 DEFAULT_WORKFLOW = os.environ.get(
@@ -50,19 +51,23 @@ def _slug(msg_id, text):
 
 
 def _is_processable(item):
-    """有链接、或有像样的文本 → 值得喂给分析(甄别价值交给 workflow 的 read 步,这里只挡空)。"""
-    return bool(R.first_url(item)) or len((item.get("text") or "").strip()) >= 8
+    """有链接、或有像样文本、或有截图 → 值得喂给分析(甄别价值交给 workflow 的 read 步,这里只挡空)。"""
+    return (bool(R.first_url(item)) or len((item.get("text") or "").strip()) >= 8
+            or bool(item.get("image_files")) or bool(item.get("image_ids")))
 
 
-def instantiate(item, *, board, workflow, dry):
+def instantiate(item, *, board, workflow, dry, source_text=None, source_kind="text"):
     url = R.first_url(item)
     text = (item.get("text") or "").strip()
-    slug = _slug(item.get("msg_id"), text)
+    if source_text is None:
+        source_text = text
+    slug = _slug(item.get("msg_id"), text or source_text)
     cmd = [sys.executable, WORKFLOW_PY, "instantiate", workflow,
            "--board", board,
            "--run-id", slug,        # ★稳定 run-id(= msg 派生 slug)→ idempotency_key 固定 → 同一条消息重处理不重复落卡
            "--set", f"source_url={url}",
-           "--set", f"source_text={text}",
+           "--set", f"source_text={source_text}",
+           "--set", f"source_kind={source_kind}",
            "--set", f"slug={slug}"]
     if dry:
         cmd.append("--dry")
@@ -93,7 +98,15 @@ def consume(inbox, *, board, workflow, dry):
             os.replace(path, os.path.join(done_dir, name))
             n_skip += 1
             continue
-        ok, detail = instantiate(item, board=board, workflow=workflow, dry=dry)
+        # 落卡前抽取分流:截图→VLM / 公众号→正文 / 链接→转写(Phase 2)/ 文字→原样
+        try:
+            enriched = extract.enrich(item, pending_dir)
+        except Exception as e:
+            print(f"  ! {name}: 抽取异常,退回原文 ({e})")
+            enriched = {"source_text": (item.get("text") or "").strip(), "source_kind": "text"}
+        ok, detail = instantiate(item, board=board, workflow=workflow, dry=dry,
+                                 source_text=enriched.get("source_text"),
+                                 source_kind=enriched.get("source_kind", "text"))
         if ok:
             print(f"✓ {name}: 已落卡 → {board}" + (" (dry)" if dry else ""))
             if not dry:

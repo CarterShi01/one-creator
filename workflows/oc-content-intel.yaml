@@ -13,7 +13,8 @@ trigger:
 
 inputs:
   source_url: ""                                                  # 转发素材的链接(--set source_url=...)
-  source_text: ""                                                 # 转发消息的文本/标题/文案(--set source_text=...)
+  source_text: ""                                                 # 抽取后的统一文本(截图→VLM/公众号→正文/链接→转写/文字原样,--set source_text=...)
+  source_kind: "text"                                             # 素材类型:screenshot/article/text(抽取分流产出,read 步据此调措辞)
   slug: "item"                                                    # 报告文件名片段(--set slug=<msgid>,保唯一)
   notebook_dir: "/notebook/knowledge/oc-content-intel"            # 报告落盘(容器内 /notebook)
   notebook_url: "https://notebook.enjoyapier.cloud/knowledge/oc-content-intel"
@@ -28,11 +29,15 @@ tasks:
     skills: [research]
     prompt: |
       有人把一条外部素材转发进飞书,要你读懂它讲什么。
-      素材链接:{{source_url}}
-      素材文本/文案:{{source_text}}
-      做:① 用 web 工具打开链接读正文(公众号文章/可访问网页直接读)。
-      ② 若是抖音/视频号短视频链接(app 跳转、无开放 API、当前 Phase 1 还没接视频转写),
-         **别硬抓**——就凭转发文本/标题 + 链接落地页可见信息,标注"视频正文未深读(Phase 2 yt-dlp+ASR)"。
+      素材类型:{{source_kind}}   素材链接:{{source_url}}
+      素材内容(已由入站层抽取统一成文本):
+      {{source_text}}
+      做:① **优先直接读上面已抽取的 source_text** —— 它已按类型抽好:
+         · screenshot = 截图经 VLM OCR+理解出的文字(视频号/小红书截图主力,可能有 [不清] 标记);
+         · article = 公众号/网页正文;· transcribe = 短视频口播转写;· text = 原始转发文字。
+      ② 仅当 source_text 明显太薄、且有链接(article/可访问网页)时,才用 web 工具补读正文。
+         抖音/视频号短视频若 source_text 只是标题/文案(未转写),据其 + 链接落地页可见信息判断,
+         标注"视频口播未转写"。**不硬抓 app 封闭内容。**
       ③ 输出结构化摘要:它在讲什么、核心观点/方法、面向谁、出处。先甄别:这条对"一人公司 AI 操作系统 OC"
          **有没有借鉴价值**(有/弱/无 + 一句理由);无价值就直说,后续步骤照走但结论可为"不值得"。
 

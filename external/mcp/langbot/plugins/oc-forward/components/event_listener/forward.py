@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -51,6 +52,51 @@ class Forwarder(EventListener):
         return _URL_RE.findall(text or "")
 
     @staticmethod
+    def _has_image(message_chain) -> bool:
+        return any(type(c).__name__ == "Image" for c in (message_chain or []))
+
+    @staticmethod
+    def _save_images(message_chain, inbox: str, msg_id: str):
+        """把消息里的图片(截图,视频号/小红书主力)落盘到 inbox,返回 (image_files, image_refs)。
+        langbot Image 字段 = base64/path/url/image_id。优先 base64/path 存字节(收时落盘最稳);
+        否则记 {image_id,url} 供脑侧兜底下载(飞书 API)。"""
+        files, refs = [], []
+        idx = 0
+        for comp in (message_chain or []):
+            if type(comp).__name__ != "Image":
+                continue
+            idx += 1
+            data = None
+            b64 = getattr(comp, "base64", None)
+            p = getattr(comp, "path", None)
+            if b64:
+                try:
+                    data = base64.b64decode(b64.split(",", 1)[-1])
+                except Exception:
+                    data = None
+            elif p and os.path.isfile(p):
+                try:
+                    with open(p, "rb") as f:
+                        data = f.read()
+                except Exception:
+                    data = None
+            if data:
+                fn = f"{msg_id}-{idx}.png"
+                try:
+                    tmp = os.path.join(inbox, fn + ".tmp")
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    os.replace(tmp, os.path.join(inbox, fn))  # 原子落盘
+                    files.append(fn)
+                    continue
+                except Exception as e:
+                    logger.error("oc-forward: save image fail %s: %s", fn, e)
+            ref = {a: getattr(comp, a) for a in ("image_id", "url") if getattr(comp, a, None)}
+            if ref:
+                refs.append(ref)
+        return files, refs
+
+    @staticmethod
     def _msg_id(event, text: str, chat_id: str) -> str:
         for attr in ("message_id", "msg_id", "id"):
             v = getattr(event, attr, None)
@@ -92,13 +138,21 @@ class Forwarder(EventListener):
             if is_group and want_group and chat_id != want_group:
                 return
 
-            text = self._extract_text(getattr(event, "message_chain", []) or [])
+            message_chain = getattr(event, "message_chain", []) or []
+            text = self._extract_text(message_chain)
             links = self._links(text)
+            has_image = self._has_image(message_chain)
             min_len = int(config.get("min_text_length", 4) or 4)
-            if not links and len(text) < min_len:
-                return  # 空/过短且无链接 → 不值得喂
+            if not links and not has_image and len(text) < min_len:
+                return  # 空/过短且无链接无图 → 不值得喂(截图分享=有图,放行)
 
             msg_id = self._msg_id(event, text, chat_id)
+            inbox = self._inbox_dir()
+            os.makedirs(inbox, exist_ok=True)
+
+            # 截图落盘(视频号/小红书主力):脑侧 extract 读图 → VLM OCR
+            image_files, image_refs = self._save_images(message_chain, inbox, msg_id)
+
             item = {
                 "msg_id": msg_id,
                 "text": text,
@@ -106,11 +160,11 @@ class Forwarder(EventListener):
                 "chat_id": chat_id,
                 "is_group": is_group,
                 "links": links,
+                "image_files": image_files,   # 已落盘的截图文件名(相对 inbox)
+                "image_refs": image_refs,     # 兜底:{image_id,url}(脑侧飞书下载)
                 "ts": int(time.time()),
             }
 
-            inbox = self._inbox_dir()
-            os.makedirs(inbox, exist_ok=True)
             path = os.path.join(inbox, f"{msg_id}.json")
             if os.path.exists(path):
                 logger.info("oc-forward: dup %s, skip", msg_id)
@@ -119,7 +173,7 @@ class Forwarder(EventListener):
                 with open(tmp, "w", encoding="utf-8") as f:
                     json.dump(item, f, ensure_ascii=False)
                 os.replace(tmp, path)  # 原子写(tmp→rename):watcher 的 inotify 等 MOVED_TO,不会读到半截
-                logger.info("oc-forward: inbox <- %s (%d links)", msg_id, len(links))
+                logger.info("oc-forward: inbox <- %s (%d links, %d imgs)", msg_id, len(links), len(image_files))
 
             # 抑制默认 LLM 回复:哑管不回话,真正分析交脑侧 workflow(ADR 0042,零 token)
             event_context.prevent_default()
