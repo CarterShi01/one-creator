@@ -1,6 +1,6 @@
 ---
 description: "脑速览 / 上手指引:OC 给这只 CC 加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)"
-argument-hint: "[memory|flow|team|equip|notebook|model|persona|tools|adr]"   # 空=增益总览 + 章节清单
+argument-hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|persona|tools]"   # 空=增益总览 + 章节清单
 surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理解脑"的手册,见 commands/README §不对称)
 ---
 
@@ -55,6 +55,7 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理�
 >
 > **想深入哪一面,就敲 `/brain <下面的词>`(顺序 = 增益从重到轻):**
 > - **想用 OC**(7 样本事怎么落地):`equip` 装备 · `team` 团队 · `flow` 看板/一张卡怎么走 · `learn` 回流(命令 `/learn`)· `memory` 记忆 · `adr` 决策怎么记 · `notebook` 知识库
+> - **OC 自身有哪些专职大脑**:`profiles` 一级 profile(meta 线——管团队 / 演进系统,会越来越长)
 > - **想看懂 OC**(背后怎么运转):`model` 心智模型 · `persona` 你在哪个面/为啥有些能力够不到 · `tools` 你现在能调啥
 
 ---
@@ -75,6 +76,15 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理�
 - **怎么用**:`/team <目标>` 默认 = 纯咨询(问团队一切,含"这事该谁干/该开什么能力");拆卡落板走 `/work plan`(脑当**单写者**落卡);配能力走 `/team enable`、议事走 `/team discuss`。
 - **去哪操作**:webui **团队面板**(看角色/分工);看板里看每张卡派给了谁。
 - **想深挖**:`docs/design/team-roster.md`、`docs/design/team-meta-model.md`。
+
+### `profiles` → 一级 profile:管 OC 自身的专职大脑(meta 线,会越来越长)
+- **一句话**:除了被派活的执行角色,OC 还有几顶**专职"帽子"**(roster 里 `division: meta` 的 profile)——它们不干业务活,而是**管 OC 自己**:管这支团队、演进这套系统。你在 webui 切到对应 profile 跟它对话。
+- **当前在场(2 个,会长大)**:
+  - **`team-builder`** — 团队管理者(队长/HR/军械官)。你说"加个角色 / 这事谁来干 / 团队体检一下",它端到端落到 team-as-code 并部署;是 team-ops 全生命链路的**唯一对话入口**。
+  - **`oc-revolution`** — OC 自我进化架构师。持 OC 的 mission/架构/升级手册,据外部新理念判断"该不该融入 OC、怎么融、风险几何",产出 **ADR 草案级**优化决策报告(自己优化自己);每周 cron 自动跑一轮。
+- **怎么用**:webui **切 profile** → 跟它对话(team-builder 随时问;oc-revolution 也会自动周跑)。
+- **会长大**:这是**一条会越来越长的重要线路**——以后新的 meta 专职大脑都加在这。**判据 = roster `division: meta`;live 列表**用 `team_roster` 或读 `team/roster.yaml` 取 `division: meta` 的角色,别背这里的快照。
+- **想深挖**:`team/roles/team-builder.md`、`team/roles/oc-revolution.md`、`docs/design/system-model.md`(自进化)。
 
 ### `flow` → 看板:一张卡怎么走(你的干活内环)
 - **一句话**:你不用自己规划全程——**脑把活拆成卡、排好序、派到你面前**;你的活就是一张卡的生命周期:领→读→干→回。
@@ -116,12 +126,12 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理�
 
 ### `persona` → 你在哪个面 / 为什么有些能力你够不到
 - **一句话**:你能调几个工具,取决于你挂在哪个面——**这是机制,不是纪律**(ADR 0011"手失明")。
-- **两个面**:**thin 手(:8930)** 只有 9 个执行意图(干活 + 回流 + 只读查),整板视野/规划/写看板的能力**连出现都没有**;**座舱(:8932)** 才多出团队规划 + 写看板。在手上查看板只回你本人的卡。
+- **两个面**:**thin 手(:8930)= 12 个意图** = 9 执行(干活 + 回流 + 只读查)+ 3 只读团队咨询(看 roster/资源候选/路由:`team_surface`/`team_roster`/`team_resources`,ADR 0041——读团队真相不在执行路径上,不违反失明);**座舱(:8932)** 才多出**团队写/编排**(落卡 `team_commit`、议事 `team_discuss`)+ 写看板原语。失明护的是干活路径(窄能力/一卡一作用域/board 钉死/不能写),**不是**禁你读团队;在手上查看板仍只回你本人的卡。
 - **怎么理解**:你工具面里**看到几个就是几个**;没出现的能力 = 这个 persona 故意够不到。要清点 → `/brain tools`。
 - **想深挖**:`docs/design/interaction-alignment.md` §9 + `docs/design/control-plane.md`。
 
 ### `tools` → 你**现在**能调的意图工具(活清单)
-- **怎么呈现**:**从你已加载的工具面**逐个列出(name + 一句话),按 4 纵切分组:干活(`work_*`)/ 回流(`learn_deposit`)/ 只读查(`recall_*`)/ 若在座舱再有团队规划(`team_*`)与写看板原语。
+- **怎么呈现**:**从你已加载的工具面**逐个列出(name + 一句话),按纵切分组:干活(`work_*`)/ 回流(`learn_deposit`)/ 只读查(`recall_*`)/ 只读团队咨询(`team_surface`/`team_roster`/`team_resources`,手面也有,ADR 0041)/ 若在座舱再有团队写编排(`team_commit`/`team_discuss`)与写看板原语。
 - **强调**:这是**活清单**,以工具面为准、不背旧值;少了某个能力先想"是不是 persona 失明"(见 `/brain persona`)。
 
 ---
