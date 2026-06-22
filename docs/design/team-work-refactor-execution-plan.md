@@ -94,7 +94,30 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - 过程修真 bug:① `apply.sh` 未传 `OC_TS_IP` 时把 brain-mcp 注册成坏值(`http://x:8932`)→ 重注册 `100.80.85.62:8932`(**部署铁律:apply 须带 `OC_TS_IP`**,见 [[brain-mcp-live-and-registration]])。
 - 政策核实:6-15 的 Agent-SDK/`claude -p` 计量拆分**已暂停**,官方 `claude -p` 仍走订阅、受支持、**非封号线**(只 brain 拿 OAuth 当后端那个 shim 才是);当时 529 = 6-22 Anthropic 线上故障(Sonnet 4.6 抖,Opus 4.8 已恢复),换 Opus 4.8 即过。
 
-## 唯一遗留:`OC_SQUAD_DEFAULT` 翻 `squad`(founder 自主门)
+## 日后增强:CC/Codex subagent 字段没吃满(记下,以后做)
+OC 物化的 agent 现只用 CC 原生字段子集(`name`/`description`/`tools`/`skills`/`mcpServers`)。CC 原生还支持、可按角色增强的:
+`disallowedTools`(denylist)· `permissionMode`(每角色权限档)· `maxTurns`(轮数上限)· `model`(每角色模型)· `hooks`(角色级钩子)· `memory`(user/project/local)· `effort` · `isolation: worktree` · `color`。
+Codex .toml 侧对应可吃:`model_reasoning_effort` · `sandbox_mode`(读写档)· `nickname_candidates`。
+→ 日后据角色风险/成本给每角色设 permissionMode/maxTurns/model 等(如高危角色 read-only + 低 maxTurns)。本次不做。
+
+## ★ squad 硬门机制(2026-06-22 定稿,选 B)+ 两平台
+实测 CC **不热重载** agent(mid-session 物化的 Agent 工具看不到)。两平台按各自天花板实现 squad(脑侧 `squad.yaml` 真相不变):
+
+| | 物理策略 | 门机制 | 热更 | 选择方式 |
+|---|---|---|---|---|
+| **CC** | **全加载**(所有角色 .md 都在 active) | **PreToolUse 钩子硬 DENY**:读 `tool_input.subagent_type`,非本项目 squad 的 OC 角色 → `permissionDecision:deny`(内置 agent 放行) | **live、零重启**(钩子每调用读 squad 缓存) | 自动委派(description)+ 显式 |
+| **Codex** | **只装 squad**(只写 enabled 角色的 `agents/<role>.toml`) | **文件在不在**(PreToolUse 不覆盖 subagent 调用、SubagentStart 不能 block → 无 hook 门) | 改 squad → 重生成 .toml(重 apply);热重载未文档化 | **显式-only**(Codex 无自动委派) |
+
+- **选 B(默认全拦)**:squad 未配置 → CC 钩子拦所有 OC 角色(内置放行)、Codex 不写任何角色 .toml = **就当没 team**。enable 后才放行/才写。
+- **CC live 关键**:enable/disable 改脑 + 本地 squad 缓存 → PreToolUse 钩子每次调用读缓存 → **即时生效不重启**(解决热重载死结)。
+- **Codex 前提**:需 codex-cli 升到带 subagents+hooks 的版本(0.138.0 可能 predate);Codex 是远程 Windows 盒子,adapter 代码可在 repo 写,**验证需上盒子**(a-win 桥 / founder 在盒子上)。
+
+### ✅ 实现完成 2026-06-22(CC 全验 · Codex 代码+本地验,上盒待)
+- **CC**(commit `5255e1b`):apply.sh 全加载 + hook matcher;`squad_gate.py`+`squad-gate.sh`(PreToolUse,matcher Agent|Task,选 B deny);`squad-sync.py` 重写成缓存管理器;squad-restore/oc-cc.sh 改刷缓存。**验**:gate 单测 + selftest 7/7、projector 30/30;**HOME 隔离 claude -p e2e 证 enable qa 后同会话即时放行(step3→4)、B 未配置全拦**。
+- **Codex**(commit `827825f`):adapter 升级出 per-role `agents/<role>.toml`(squad-filtered,选 B),squad 查脑 :8932;sandbox_mode by tool-policy。**验**:squad=[dev]→只 dev.toml(有效 TOML)、B disable→空;bash 语法 + selftest_platform codex 绿。**待**:codex-cli 需带 subagents(0.138 可能 predate)+ 上盒端到端 + 富字段(mcp/skills/model)。
+- **预存在无关失败**:selftest_platform `[hermes]` ambient adapter 缺(engines 声明 hermes ambient.supported 但无 bridge/hermes/apply.sh)—— 非本次改动,team/work 重构之外的 hermes 引擎 drift,留记。
+
+## 遗留:`OC_SQUAD_DEFAULT` 翻 `squad`(founder 自主门)
 默认仍 `all`(零回归)。翻 `squad`(默认 disabled、纯 squad 驱动)= 改 founder 日常手 UX(每项目首次需 `/team enable` 才有角色),且其唯一无法用 headless `claude -p` 验的点 = **SessionStart squad-restore 在真 CC 跨 session 启动时机能否赶在 agent 加载前物化**。故留作 founder 在真 CC 里试一轮后自己翻(改默认值,可秒回退)。实现/部署/机制 e2e 全部完成。
 
 ## 端到端测试矩阵(P4 验收)
