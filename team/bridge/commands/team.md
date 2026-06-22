@@ -15,6 +15,8 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 调 `mcp__brain-mcp__team_surface(project=<当前项目>)` —— 拿**本项目 roster(角色名 + 描述)**。
 **路由面 = 角色描述本身**(ADR 0033;`team_surface` 不再返回原生 `kanban_decompose` 私有 prompt)。整段对话复用。
 > 不可达时退到 `team_roster`(role/capability 查询)。
+>
+> 🔒 **铁律(团队信息一律经脑)**:`/team` 的**所有团队原始信息**(roster / 资源候选 / squad / 描述)**只经 brain-mcp 意图读** —— `team_surface` / `team_roster` / `team_resources` / `squad_get`。**绝不跨进 OC 项目读 `team/` 文件**(roster.yaml / resources.yaml / equip.py / projector.py / .gen)。**默认你这只手在远端另一台机,根本没有 one-creator repo。** 你能读的本地文件只有【你自己当前工作项目】的(README / 代码),那是你的工作区,不是团队真相源。
 
 ## A. `/team`(无参)→ 看团队 + 已装能力
 渲染三块:
@@ -22,8 +24,8 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 **(1) 角色树**:按 division/tier 把本项目角色列成**树**,一句话说每个角色干啥,标出哪些是 orchestrator(有 `kanban-orchestrator` 能力 = 能拆卡,非 cto 专属),并标 squad 状态(✅ 已 enable / ○ 可 enable)。
 
 **(2) 已装能力(skill / mcp / plugin)**:本项目 squad 里 enable 的 **skill** 和 **mcp**(及 plugin)各列一行 + 一句解释。
-- **只列已开的**——候选 skill/mcp 太多,**不在此铺**;要看全部候选 / 该开什么 → `/team <问题>` 咨询(B,`equip.py` 当引擎)。
-- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(你判定 ✅ 角色用的同一份 squad 数据);一句解释取自资源注册表 `team/resources.yaml` 描述,查不到就标资源名 + kind。
+- **只列已开的**——候选 skill/mcp 太多,**不在此铺**;要看全部候选 / 该开什么 → `/team <问题>` 咨询(B,经 `team_resources`)。
+- enabled 集 = 本项目 squad 的 `skills[]` / `mcp[]` / `plugins[]`(= 你判定 ✅ 角色用的同一份 squad 数据,经脑/缓存);**一句解释取自 `team_resources` 返回的候选描述(经脑)** —— 别读本地 `team/resources.yaml`;描述里查不到就标资源名 + kind。
 - 该 kind 一个都没开 → 标 `(无;按需 /team enable <skill/mcp>)`。
 
 **(3) 收尾给选项**(让用户知道下一步可干啥,**含开和关**):
