@@ -49,5 +49,12 @@ if [ "${OC_NO_LAUNCH:-0}" = "1" ]; then
   echo "（OC_NO_LAUNCH=1:只接线,未起 claude）"
   exit 0
 fi
+# 启动前刷新本项目 squad 缓存(ADR 0038):全加载下角色都在,运行期由 PreToolUse 门按 squad 缓存放行。
+# 启动前 sync 一次 = 让门一开场就读到与脑对齐的 squad(脑不可达则用旧缓存);fail-safe 不挡启动。
+_SQUAD_SYNC="${HOME}/.claude/hooks/lib/squad-sync.py"
+if [ -f "$_SQUAD_SYNC" ] && command -v python3 >/dev/null 2>&1; then
+  timeout 8 python3 "$_SQUAD_SYNC" sync 2>/dev/null || true
+fi
+
 echo "▶ 起 OC 工作会话(OC_SESSION=1)。注:OC 仓里 plain claude 也自带 OC(P1),本入口可选。"
 exec env OC_SESSION=1 claude "$@"

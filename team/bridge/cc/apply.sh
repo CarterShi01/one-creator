@@ -42,13 +42,14 @@ if not active_slug:
 for sub in ("agents", "agents-library", "commands", "hooks"):
     os.makedirs(os.path.join(HOME, sub), exist_ok=True)
 
-# ADR 0038/0039 物化模型:全部角色 spec 装【本地库 agents-library/】(默认全 disabled),
-# 手侧 squad-sync 按本项目 squad 物化到可见位 agents/。OC_SQUAD_DEFAULT:
-#   "all"(默认,迁移期)= apply 时把全部角色也铺到 agents/(= 旧行为,零回归);
-#   "squad"            = 只装库,active 交给 squad-sync(SessionStart 按 slug 物化)。
+# ADR 0038/0039 物化模型(2026-06-22 定稿:全加载 + 运行期硬门):
+#   全部角色 spec **同时**写【库 agents-library/】(= OC 角色权威清单,给 PreToolUse 门判定用)+
+#   【可见位 agents/】(全加载,CC 启动时全进注册表 —— CC 不热重载,所以物理全装、不靠文件增删)。
+#   运行期"用什么开什么"由 **PreToolUse 门 oc-squad-gate** 实现:每次 Agent 调用读【本项目 squad 缓存】,
+#   非 squad 的 OC 角色 → permissionDecision:deny(内置 agent 放行)。选 B:squad 未配置 = 全拦 OC 角色。
+#   → enable/disable 改 squad 缓存即【即时生效、零重启】(门每次调用 live 读);彻底绕开"CC 不热重载"。
 LIBDIR = os.path.join(HOME, "agents-library")
 ACTIVEDIR = os.path.join(HOME, "agents")
-_SQUAD_MODE = os.environ.get("OC_SQUAD_DEFAULT", "all")
 
 # 纯 spec preamble(ADR 0038):profile 文件 = 干净角色 spec,**无"卡"字样**。card 收窄壳
 # (本卡 scope / 不碰 board / suggest-not-create)由 /work 在 spawn 时临场注入;7 硬门是手的全局规则
@@ -86,12 +87,11 @@ for r in roles:
     body = (PREAMBLE.format(role=name) + "\n\n"
             f"职责与边界:{v['description'] or ''}\n")   # 全原生:description 含 【交付物】/【不做】
     doc = "\n".join(fm) + "\n\n" + body
-    # 全部角色 spec → 本地库(默认 disabled);squad-sync 据本项目 squad 物化到可见位。
+    # 全加载:同时写库(OC 角色权威清单,给门用)+ 可见位(CC 启动全进注册表)。运行期由 PreToolUse 门收窄。
     with open(os.path.join(LIBDIR, f"{name}.md"), "w", encoding="utf-8") as f:
         f.write(doc)
-    if _SQUAD_MODE != "squad":   # 迁移期 "all":也铺到可见位 = 旧行为零回归
-        with open(os.path.join(ACTIVEDIR, f"{name}.md"), "w", encoding="utf-8") as f:
-            f.write(doc)
+    with open(os.path.join(ACTIVEDIR, f"{name}.md"), "w", encoding="utf-8") as f:
+        f.write(doc)
     made.append((name, cls, tools))
 
 # prune:roster 里存在但本次未部署的角色(别的项目的项目级 profile / hand=none)→ 删其库 + 可见位残留。
@@ -104,12 +104,6 @@ for _r in roles:
             _ap = os.path.join(_d, f"{_nm}.md")
             if os.path.exists(_ap):
                 os.remove(_ap)
-# "squad" 模式:apply 不铺可见位 → 清掉本次已部署角色在可见位的旧残留(交给 squad-sync 按 squad 重铺)。
-if _SQUAD_MODE == "squad":
-    for _n in _deployed:
-        _ap = os.path.join(ACTIVEDIR, f"{_n}.md")
-        if os.path.exists(_ap):
-            os.remove(_ap)
 
 # 命令(#6 per-hand 物化):commands/*.md 是单一 spec 源;按 frontmatter `surfaces:` 决定物化到哪些手。
 # cc --apply 只装声明含 "cc" 的(缺省=[cc])。**绝不物化进 Hermes**——动词在 Hermes 是原生(见 commands/README.md)。
@@ -171,7 +165,11 @@ for h in (hreg.get("hooks") or []):
     os.chmod(dst, 0o755)
     lst = settings["hooks"].setdefault(event, [])
     if not any(dst in json.dumps(e) for e in lst):   # 幂等去重 by command(重复 apply 不长)
-        lst.append({"hooks": [{"type": "command", "command": dst}]})
+        _entry = {"hooks": [{"type": "command", "command": dst}]}
+        _matcher = h.get("matcher")                  # 选填:CC 工具名匹配(如 PreToolUse 只在 Agent|Task 触发,省全局开销)
+        if _matcher:
+            _entry["matcher"] = _matcher
+        lst.append(_entry)
     installed_hooks.append(f"oc-{nm}({event})")
 json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 

@@ -77,12 +77,20 @@ hooks:
     enabled: true
     desc: "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用"
 
+  - name: squad-gate             # → ~/.claude/hooks/oc-squad-gate.sh
+    intent: pre-tool
+    file: squad-gate.sh
+    scope: global
+    matcher: "Agent|Task"        # 只在子代理调用时触发(读 squad_gate.py),非 Agent 工具零开销
+    enabled: true
+    desc: "squad 硬门(ADR 0038 选 B):全加载下,非本项目 squad 的 OC 角色 Agent 调用→permissionDecision:deny;enable 改缓存即即时生效(门 live 读),绕开 CC 不热重载"
+
   - name: squad-restore          # → ~/.claude/hooks/oc-squad-restore.sh
     intent: session-start
     file: squad-restore.sh
     scope: global
     enabled: true
-    desc: "squad 恢复(ADR 0038/0039):按 slug 从脑拉本项目 squad→物化角色到可见位;脑不可达用缓存降级。自门控(未配置=no-op),无需 gate"
+    desc: "squad 缓存刷新(ADR 0038/0039):会话开场按 slug 从脑拉 squad→刷新本地 squad 缓存(给 PreToolUse 门 live 读);脑不可达保留旧缓存。不再搬 agent 文件(全加载)"
 
   - name: equip-init             # → ~/.claude/hooks/oc-equip-init.sh
     intent: session-start

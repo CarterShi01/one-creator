@@ -20,7 +20,8 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(动词在 Hermes 是原生,见 
 
 2. **逐卡按角色起 subagent(≤3 并行)**:对每张卡
    - `work_context(id)` 取完整上下文(body + 父卡 handoff summary;附件传 `fetch=<filename>`);
-   - **JIT-enable assignee**:`python3 ~/.claude/hooks/lib/squad-sync.py jit <assignee>`(把这张卡的角色从本地库点亮到可见位——squad 默认 disabled 时也能 spawn;纯本地、不写 squad flag);
+   - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
+     squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 ~/.claude/hooks/lib/squad-sync.py enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
    - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
      「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡**;只在本卡 scope 内行动」。
      (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)
@@ -31,7 +32,7 @@ surfaces: [cc]   # per-hand 物化;不进 Hermes(动词在 Hermes 是原生,见 
 
 5. **收尾**:汇总"X 完成 / Y 撞门待 YES / Z 失败",一句话报我。
 
-> `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号) → JIT-enable → spawn → work_signal)。
+> `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号) → 确保 assignee 在 squad(门挡则 enable,即时)→ spawn → work_signal)。
 > 跨界发现用 `work_report kind='discovery'`,不自己建卡。
 
 ## B. `/work plan [<orchestrator>] <目标>` — 拆卡落板(座舱面)

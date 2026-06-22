@@ -23,17 +23,18 @@ surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不�
 **你(Opus)读 `team_surface` 的 roster + 描述,回答关于团队的任何问题** —— 谁来干 / 团队结构 / 可行性 / 缺不缺角色或能力,**含"为这个任务该 enable 哪些角色 + 能力"的推荐**(最小子集;能力推荐复用 `team/scripts/equip.py` 当后端引擎,宁少勿多)。
 - **只读、不改状态**:只在对话里答 + 推荐,**不 enable、不落卡**。要真开 → 见 C;要拆卡 → `/work plan`。
 
-## C. `/team enable|disable <资源…>` → 配本地队(开关资源,写脑侧 squad)
-把资源在这只手上 开/关。**真相写脑侧 `projects/<slug>/squad.yaml`(按 slug,ADR 0039)**——写进脑即当场持久 + 任何手按同一 slug 都可见(故无 save 一说);session 断/换机自动恢复。
+## C. `/team enable|disable <资源…>` → 配本地队(开关资源)
+把资源在这只手上 开/关。**真相写脑侧 `projects/<slug>/squad.yaml`(按 slug,ADR 0039)** + 本地 squad 缓存——写进脑即当场持久 + 任何手按同一 slug 都可见(故无 save 一说)。
 覆盖 4 类 kind:`profile`(角色)/ `skill` / `mcp` / `plugin`(`cli`/`toolset` 不是手侧 toggle,不收)。
+
+机制(选 B,2026-06-22):**所有 OC 角色都已加载(全加载),运行期由 PreToolUse 门按 squad 收窄** —— 默认(未配置 squad)**门全拦 OC 角色 = 就当没 team**;`/team enable` 后该角色即被放行。**门每次调用 live 读 squad 缓存 → enable/disable 即时生效、无需重启**。
 
 做法(默认建议、确认后才真开):
 1. 把要开/关的资源讲给我,确认。
 2. 按 kind 路由:
-   - **profile** → `python3 ~/.claude/hooks/lib/squad-sync.py enable <角色…>`(写脑 squad + 物化角色到可见位;disable 同理)。
+   - **profile** → `python3 ~/.claude/hooks/lib/squad-sync.py enable <角色…>`(写脑 squad + 本地缓存;门 live 读 → 同会话即时放行。disable 同理)。
    - **skill/mcp/plugin** → 记进脑 squad(`squad_set`)+ 用 `projector.py --apply` 物化到平台原生位(`equip.py` 推荐已在 B 给过)。
-> enable = **把资源 spec 暴露到手能看见的位置**;怎么用(subagent 自动委派 / 读作上下文 / 手动调)交给手与平台,OC 不锁死(ADR 0038)。
-> 全部装好的角色在本地库 `~/.claude/agents-library/`(apply 一次性装全、默认 disabled);enable 只是按 squad flag 点亮。
+> enable = **把资源 spec 暴露到手能用的位置**;OC 不锁死执行方式(ADR 0038)。CC 实现:全加载 + PreToolUse 门按 squad 放行(Codex 实现不同——只装 enabled 角色的 .toml,见 adapter)。
 
 ## D. `/team discuss <议题> [--panel a,b,c] [--rounds N]` → 议事面(council)
 召集多 profile 就一个开放问题**异步讨论**,不必产可执行卡。底层:
