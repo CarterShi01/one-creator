@@ -30,30 +30,42 @@ cd "$REPO"
 HHOME="${HERMES_HOME:-$(ls -d /home/*/.hermes 2>/dev/null | head -1)}"
 HHOME="${HHOME:-$HOME/.hermes}"
 
+# python:webui 容器的 bare python3 没 yaml(Hermes 跑在 venv);gen-profiles / install-team 都需 yaml。
+# 探测带 yaml 的 venv 并 prepend PATH(install-team 内部也调 python3)。宿主上 python3 自带 yaml → 不改。
+if ! python3 -c 'import yaml' >/dev/null 2>&1; then
+  for vbin in /app/venv/bin $(ls -d /home/*/.hermes/hermes-agent/.venv/bin 2>/dev/null); do
+    if [ -x "$vbin/python3" ] && "$vbin/python3" -c 'import yaml' >/dev/null 2>&1; then
+      export PATH="$vbin:$PATH"; break
+    fi
+  done
+fi
+python3 -c 'import yaml' >/dev/null 2>&1 || { echo "✗ 找不到带 yaml 的 python(gen-profiles/install-team 跑不了)" >&2; exit 4; }
+
 # 容器 root 操作 claude-user 拥有的 .git → 关掉 "dubious ownership" 拦截;固定提交身份。
 GIT="git -C $REPO -c safe.directory=$REPO -c safe.directory=* -c user.name=team-builder -c user.email=team-builder@one-creator.local"
 
 MODE_COMMIT=1
-[ "$1" = "--deploy-only" ] && MODE_COMMIT=0
+[ "$1" = "--deploy-only" ] && { MODE_COMMIT=0; shift || true; }
+MSG=""
+[ "$MODE_COMMIT" = "1" ] && { MSG="$1"; shift || true; }
 
+# ① 先从最新 source 重生成 .gen —— .gen 在 team/ 下且被 git 追踪,必须和 source 一起提交,否则漂移。
+echo "▶ gen-profiles(从 source 重生成 .gen)"
+python3 "$REPO/team/scripts/gen-profiles.py"
+
+# ② path-scoped 提交(source + .gen,只 team/;绝不 -A)。提交的是当前所有 team/ 改动。
 if [ "$MODE_COMMIT" = "1" ]; then
-  MSG="$1"; shift || true
-  # 只暂存 team/(绝不 -A);若无改动则跳过提交,仍继续部署。
   $GIT add -- team/
   if $GIT diff --cached --quiet -- team/; then
     echo "▶ team/ 无改动 → 跳过提交,直接部署。"
   else
-    echo "▶ 即将提交的 team/ 改动:"
-    $GIT diff --cached --stat -- team/
+    echo "▶ 即将提交的 team/ 改动:"; $GIT diff --cached --stat -- team/
     $GIT commit -m "$MSG" -- team/
     echo "✓ 已本地提交 $($GIT rev-parse --short HEAD)。push 留创始人(硬门),宿主上 \`git push\` 即可。"
   fi
-else
-  shift || true   # 丢掉 --deploy-only
 fi
 
-# 脑侧部署:gen-profiles(物化 .gen/profiles)→ install-team(落 hermes-home/profiles)。
-echo "▶ 脑侧部署:gen-profiles → install-team(HERMES_HOME=$HHOME)"
-python3 "$REPO/team/scripts/gen-profiles.py"
+# ③ 脑侧部署:install-team(读 .gen → 落 hermes-home/profiles,立即生效)。
+echo "▶ install-team(HERMES_HOME=$HHOME)"
 HERMES_HOME="$HHOME" bash "$REPO/team/scripts/install-team.sh" "$@"
 echo "✓ 脑侧部署完成。Hermes profile 立即生效;CC 手 subagent 由各自 pull + project.sh cc --apply 自刷新。"

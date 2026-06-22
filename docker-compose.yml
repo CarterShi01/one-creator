@@ -179,6 +179,8 @@ services:
       - ./team:/one-creator/team
       # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
       - ./.git:/one-creator/.git
+      # brain-mcp(只读):install-team 末尾跑 brain-mcp/projects_sync.py 物化 webui 项目视图;纯代码无密钥。
+      - ./brain-mcp:/one-creator/brain-mcp:ro
       # workflows(ADR 0019):cron 实例化器若在本容器跑也须可见 workflow.py + *.yaml
       - ./workflows:/one-creator/workflows:ro
       - ./docs:/one-creator/docs
