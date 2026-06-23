@@ -10,6 +10,7 @@
   3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ resources.yaml(无悬空引用)
   4. card↔string 同源 —— 二者都从同一 descriptor.summary 派生(不可能两份真相)
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
+  4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
   6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
@@ -119,10 +120,19 @@ def main():
         miss = sorted(a for a in axes if a not in (r.get("labels") or {}))
         if miss:
             errs.append(f"[硬轴] role {r.get('name')}:labels 缺显式硬轴 {miss}(硬轴须显式声明,不许继承 defaults)")
+    # 4c. hand-fused kind 名 ↔ hand 标签一致(ADR 0045 结构不变式):个性化 kind 把 hand 编进名
+    #     (cc-* / codex-*)→ 该资源 labels.hand 必须 == 前缀对应的手,不许 '*'(结构性杜绝 hand:'*' 漂移)。
+    HAND_PREFIX = {"cc-": "claude-code", "codex-": "codex"}
     for x in rv2.load_resources().get("resources", []):
-        miss = sorted(a for a in axes if a not in (x.get("labels") or {}))
+        kind = x.get("kind") or ""
+        labels = x.get("labels") or {}
+        miss = sorted(a for a in axes if a not in labels)
         if miss:
             errs.append(f"[硬轴] resource {x.get('name')}:labels 缺显式硬轴 {miss}")
+        for pfx, want_hand in HAND_PREFIX.items():
+            if kind.startswith(pfx) and labels.get("hand") != want_hand:
+                errs.append(f"[hand-fused] resource {x.get('name')}:kind={kind} 应 hand=={want_hand},"
+                            f"实为 {labels.get('hand')!r}(hand 编进 kind 名=结构不变式,见 ADR 0045)")
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:
@@ -135,7 +145,7 @@ def main():
             got = json.load(open(rj, encoding="utf-8"))
             want = rv2.resolve_resources(r, roster)
             for kind in ("skills", "mcp", "plugins", "toolsets"):
-                gk = {"skills": "skill", "mcp": "mcp", "plugins": "plugin", "toolsets": "toolset"}[kind]
+                gk = {"skills": "skill", "mcp": "mcp", "plugins": "cc-plugin", "toolsets": "toolset"}[kind]
                 if sorted(got.get(kind, [])) != want[gk]:
                     errs.append(f"[漂移] {n}.{kind}:resources.json={got.get(kind)} != resolve={want[gk]}(跑 gen-profiles)")
 

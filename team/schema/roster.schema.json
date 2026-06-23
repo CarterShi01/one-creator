@@ -92,7 +92,7 @@
       "properties": {
         "skill": { "type": "string" },
         "mcp": { "type": "string" },
-        "plugin": { "type": "string" },
+        "cc-plugin": { "type": "string" },
         "toolset": { "type": "string" }
       }
     },

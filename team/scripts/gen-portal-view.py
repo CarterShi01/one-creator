@@ -117,7 +117,7 @@ def build():
         does = (x.get("description") or "").strip()   # 读源字段(已改名 description);下游输出键 does 保留(webui 契约)
         health = []
         # 孤儿:可绑定类(skill/plugin)无任何角色消费(cli=ambient/toolset 不算孤儿)
-        if kind in ("skill", "plugin") and not cons:
+        if kind in ("skill", "cc-plugin") and not cons:
             health.append("orphan")
         if not does:
             health.append("no_desc")

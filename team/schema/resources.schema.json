@@ -27,7 +27,7 @@
         "additionalProperties": true,
         "properties": {
           "name": {"type": "string", "minLength": 1},
-          "kind": {"enum": ["skill", "mcp", "cli", "plugin", "toolset"]},
+          "kind": {"enum": ["skill", "mcp", "cli", "cc-plugin", "toolset"]},
           "labels": {
             "type": "object",
             "description": "资源 scope/适配面;hand/project 缺省 '*'(全局)。",

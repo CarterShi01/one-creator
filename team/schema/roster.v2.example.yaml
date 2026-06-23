@@ -16,8 +16,8 @@ defaults:
 # ── 组级/共享资源绑定(替掉旧 defaults.plugins / division_plugins / per-role 三特例)──
 # 就近覆盖:select 越具体越胜(name== > 标签 > '*')。
 bindings:
-  - { give: {plugin: anthropics-skills/document-skills}, select: "hand != none" }          # 全 CC/codex 手共享(原 defaults.plugins)
-  - { give: {plugin: superpowers/superpowers},           select: "division == engineering and hand != none" }  # 原 division_plugins
+  - { give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != none" }          # 全 CC/codex 手共享(原 defaults.plugins)
+  - { give: {cc-plugin: superpowers/superpowers},           select: "division == engineering and hand != none" }  # 原 division_plugins
   - { give: {skill: software-development},                select: "division == engineering" }                   # 组级 skill 共享
 
 roles:
@@ -48,7 +48,7 @@ roles:
       - { toolset: code_execution }
       - { skill: autonomous-ai-agents }
       - { skill: writing-plans }
-      - { plugin: official/commit-commands }   # 个体 plugin;backend-development 由组级 binding 继承
+      - { cc-plugin: official/commit-commands }   # 个体 plugin;backend-development 由组级 binding 继承
 
   # ── 项目级 profile:project 硬轴 ≠ '*' → 只对该 project 投影──
   - name: ruthless-vc

@@ -188,7 +188,7 @@ if "software-development" not in eng: ok=False; msg.append("select_resources 工
 named=[r["name"] for r in rv2.select_resources("name == github", reg)]
 if named!=["github"]: ok=False; msg.append(f"name== 失败 {named}")
 # 子树 ~ 也跑在资源上
-sub=[r["name"] for r in rv2.select_resources("division ~ engineering and kind == plugin", reg)]
+sub=[r["name"] for r in rv2.select_resources("division ~ engineering and kind == cc-plugin", reg)]
 if "superpowers/superpowers" not in sub: ok=False; msg.append("~ 子树资源选取失败")
 # 对称绑定 give:{select} gen 期展开
 synth={"defaults":{"labels":{"hand":"claude-code","project":"*"}},

@@ -24,7 +24,7 @@ TEAM = os.path.dirname(HERE)
 EXAMPLE = os.path.join(TEAM, "schema", "roster.v2.example.yaml")
 RESOURCES = os.path.join(TEAM, "resources.yaml")   # 统一资源注册表(单一真相源)
 
-RESOURCE_KINDS = ("skill", "mcp", "plugin", "toolset")
+RESOURCE_KINDS = ("skill", "mcp", "cc-plugin", "toolset")
 
 
 # ─────────────────────────────── selector ───────────────────────────────
@@ -313,7 +313,7 @@ def role_view(role, roster):
         "description": (role.get("descriptor", {}) or {}).get("summary", "").strip(),
         "skills": res["skill"],
         "mcp": res["mcp"],
-        "plugins": res["plugin"],
+        "plugins": res["cc-plugin"],
         "toolsets": res["toolset"],
         "is_orchestrator": "kanban-orchestrator" in res["skill"],   # 能拆卡=有此能力(取代 spawn)
     }
@@ -397,7 +397,7 @@ def scope_resources(roster, select="*", role=None):
         res = resolve_resources(r, roster)
         acc["skills"].update(res.get("skill") or [])
         acc["tools"].update(res.get("mcp") or [])
-        acc["plugins"].update(res.get("plugin") or [])
+        acc["plugins"].update(res.get("cc-plugin") or [])
     return {k: sorted(v) for k, v in acc.items()}
 
 
@@ -481,7 +481,7 @@ def plugin_descriptions(registry=None):
     reg = registry or load_resources()
     out = {}
     for r in reg.get("resources", []):
-        if r.get("kind") != "plugin":
+        if r.get("kind") != "cc-plugin":
             continue
         e = {"description": r.get("description", "")}
         if r.get("url"):
@@ -538,15 +538,15 @@ def selftest(path=None):
         "cto": {  # hand:none → 不继承任何 hand!=none 的组级 plugin
             "toolset": ["hermes-cli", "kanban", "memory"],
             "skill": ["kanban-orchestrator"],
-            "plugin": [],
+            "cc-plugin": [],
         },
         "dev": {  # 工程 + cc → 继承组级 software-development/superpowers/document-skills
             "skill": ["autonomous-ai-agents", "software-development", "writing-plans"],
-            "plugin": ["anthropics-skills/document-skills", "official/commit-commands", "superpowers/superpowers"],
+            "cc-plugin": ["anthropics-skills/document-skills", "official/commit-commands", "superpowers/superpowers"],
         },
         "ruthless-vc": {  # leadership + cc → 只继承全手共享 document-skills,无工程组级
             "toolset": ["file", "hermes-cli"],
-            "plugin": ["anthropics-skills/document-skills"],
+            "cc-plugin": ["anthropics-skills/document-skills"],
             "skill": [],
         },
     }
@@ -582,7 +582,7 @@ def selftest(path=None):
             if named != ["github"]:
                 errs.append(f"select_resources(name==github) 应=[github]:{named}")
             # 子树 ~ 也能跑在资源上(与角色侧同一语义)
-            sub = [r["name"] for r in select_resources("division ~ engineering and kind == plugin", reg)]
+            sub = [r["name"] for r in select_resources("division ~ engineering and kind == cc-plugin", reg)]
             if "superpowers/superpowers" not in sub:
                 errs.append(f"select_resources(~engineering plugin) 应含 superpowers/superpowers:{sub}")
             # scope 可见性(通配 containment):全局资源对任意 project 可见

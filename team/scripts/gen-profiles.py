@@ -81,7 +81,7 @@ def main(roster_path=None):
         hand = m["target"]["hand"]
         is_external = ident["external_bridge"]
         res = {"skill": m["resources"]["skills"], "mcp": mf.manifest_mcp_names(m),
-               "plugin": m["resources"]["plugins"], "toolset": m["resources"]["toolsets"]}
+               "cc-plugin": m["resources"]["plugins"], "toolset": m["resources"]["toolsets"]}
         desc = ident["routing_description"]
 
         d = os.path.join(GEN, role)
@@ -126,7 +126,7 @@ def main(roster_path=None):
 
         # resources.json — 压平资源(install-team/cc-adapter 消费,不再 re-parse roster)
         with open(os.path.join(d, "resources.json"), "w", encoding="utf-8") as f:
-            json.dump({"skills": res["skill"], "plugins": res["plugin"], "mcp": res["mcp"], "toolsets": res["toolset"]},
+            json.dump({"skills": res["skill"], "plugins": res["cc-plugin"], "mcp": res["mcp"], "toolsets": res["toolset"]},
                       f, ensure_ascii=False, indent=2)
 
         # A2A Agent Card(对外名片,导出=恒等;= manifest.identity.agent_card)

@@ -15,8 +15,8 @@ defaults:
 # 组级绑定用子树 `division ~ engineering`(= engineering 节点及其所有子孙)——这样把
 # division 加深成 engineering/backend 等多层时,子部门仍自动继承组级资源,不掉链(零父指针,树活在 label 里)。
 bindings:
-  - { give: {plugin: anthropics-skills/document-skills}, select: "hand != none" }                              # 原 defaults.plugins:全 CC/codex 手共享
-  - { give: {plugin: superpowers/superpowers},           select: "division ~ engineering and hand != none" }   # 原 division_plugins.engineering(子树)
+  - { give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != none" }                              # 原 defaults.plugins:全 CC/codex 手共享
+  - { give: {cc-plugin: superpowers/superpowers},           select: "division ~ engineering and hand != none" }   # 原 division_plugins.engineering(子树)
   - { give: {skill: software-development},               select: "division ~ engineering and not name == devops" }  # 工程组共享(devops 除外,它无此 skill)
 
 roles:
@@ -62,8 +62,8 @@ roles:
       - { toolset: file }
       - { skill: diagramming }
       - { skill: write-adr-from-decision }
-      - { plugin: wshobson/backend-development }
-      - { plugin: wshobson/api-scaffolding }
+      - { cc-plugin: wshobson/backend-development }
+      - { cc-plugin: wshobson/api-scaffolding }
   - name: dev
     labels: { hand: claude-code, project: "*", division: engineering, tier: core, autonomy: autonomous }
     descriptor:
@@ -75,8 +75,8 @@ roles:
       - { toolset: code_execution }
       - { skill: autonomous-ai-agents }
       - { skill: writing-plans }
-      - { plugin: wshobson/backend-development }
-      - { plugin: official/commit-commands }
+      - { cc-plugin: wshobson/backend-development }
+      - { cc-plugin: official/commit-commands }
   - name: frontend
     labels: { hand: claude-code, project: "*", division: engineering, tier: core, autonomy: autonomous }
     descriptor:
@@ -87,7 +87,7 @@ roles:
       - { toolset: file }
       - { toolset: code_execution }
       - { mcp: playwright }
-      - { plugin: official/frontend-design }
+      - { cc-plugin: official/frontend-design }
   - name: qa
     labels: { hand: claude-code, project: "*", division: engineering, tier: core, autonomy: autonomous }
     descriptor:
@@ -98,7 +98,7 @@ roles:
       - { toolset: file }
       - { mcp: playwright }
       - { skill: dogfood }
-      - { plugin: wshobson/qa-orchestra }
+      - { cc-plugin: wshobson/qa-orchestra }
   - name: security
     labels: { hand: claude-code, project: "*", division: engineering, tier: core, autonomy: autonomous }
     descriptor:
@@ -108,8 +108,8 @@ roles:
       - { toolset: terminal }
       - { toolset: file }
       - { skill: github }
-      - { plugin: semgrep/semgrep }
-      - { plugin: official/security-guidance }
+      - { cc-plugin: semgrep/semgrep }
+      - { cc-plugin: official/security-guidance }
   - name: code-reviewer
     labels: { hand: claude-code, project: "*", division: engineering, tier: optional, autonomy: autonomous }
     descriptor:
@@ -119,8 +119,8 @@ roles:
       - { toolset: terminal }
       - { toolset: file }
       - { skill: github }
-      - { plugin: official/code-review }
-      - { plugin: official/pr-review-toolkit }
+      - { cc-plugin: official/code-review }
+      - { cc-plugin: official/pr-review-toolkit }
   - name: devops
     labels: { hand: claude-code, project: "*", division: engineering, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -132,8 +132,8 @@ roles:
       - { toolset: code_execution }
       - { skill: devops }
       - { skill: github }
-      - { plugin: wshobson/cicd-automation }
-      - { plugin: wshobson/kubernetes-operations }
+      - { cc-plugin: wshobson/cicd-automation }
+      - { cc-plugin: wshobson/kubernetes-operations }
 
   # ── product / design / data ──
   - name: pm
@@ -147,7 +147,7 @@ roles:
       - { toolset: file }
       - { skill: productivity }
       - { skill: research }
-      - { plugin: knowledge-work/product-management }
+      - { cc-plugin: knowledge-work/product-management }
   - name: designer
     labels: { hand: claude-code, project: "*", division: design, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -159,8 +159,8 @@ roles:
       - { toolset: file }
       - { skill: creative }
       - { skill: diagramming }
-      - { plugin: knowledge-work/design }
-      - { plugin: official/frontend-design }
+      - { cc-plugin: knowledge-work/design }
+      - { cc-plugin: official/frontend-design }
   - name: data
     labels: { hand: claude-code, project: "*", division: data, tier: optional, autonomy: autonomous }
     descriptor:
@@ -172,8 +172,8 @@ roles:
       - { toolset: code_execution }
       - { skill: data-science }
       - { skill: mlops }
-      - { plugin: wshobson/machine-learning-ops }
-      - { plugin: wshobson/data-engineering }
+      - { cc-plugin: wshobson/machine-learning-ops }
+      - { cc-plugin: wshobson/data-engineering }
 
   # ── gtm-marketing ──
   - name: content-writer
@@ -186,8 +186,8 @@ roles:
       - { toolset: web }
       - { toolset: file }
       - { skill: creative }
-      - { plugin: marketingskills }
-      - { plugin: knowledge-work/brand-voice }
+      - { cc-plugin: marketingskills }
+      - { cc-plugin: knowledge-work/brand-voice }
   - name: growth
     labels: { hand: claude-code, project: "*", division: gtm-marketing, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -199,7 +199,7 @@ roles:
       - { toolset: file }
       - { skill: research }
       - { skill: productivity }
-      - { plugin: marketingskills }
+      - { cc-plugin: marketingskills }
   - name: marketing-lead
     labels: { hand: claude-code, project: "*", division: gtm-marketing, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -211,8 +211,8 @@ roles:
       - { toolset: file }
       - { skill: research }
       - { skill: productivity }
-      - { plugin: marketingskills }
-      - { plugin: knowledge-work/marketing }
+      - { cc-plugin: marketingskills }
+      - { cc-plugin: knowledge-work/marketing }
   - name: seo
     labels: { hand: claude-code, project: "*", division: gtm-marketing, tier: optional, autonomy: autonomous }
     descriptor:
@@ -224,8 +224,8 @@ roles:
       - { toolset: file }
       - { skill: research }
       - { skill: productivity }
-      - { plugin: seo-geo/seo-geo }
-      - { plugin: aso/aso-skills }
+      - { cc-plugin: seo-geo/seo-geo }
+      - { cc-plugin: aso/aso-skills }
   - name: social-media
     labels: { hand: claude-code, project: "*", division: gtm-marketing, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -236,7 +236,7 @@ roles:
       - { toolset: web }
       - { toolset: file }
       - { skill: social-media }
-      - { plugin: marketingskills }
+      - { cc-plugin: marketingskills }
 
   # ── gtm-sales / ops / strategy / meta ──
   - name: sales
@@ -250,7 +250,7 @@ roles:
       - { toolset: file }
       - { skill: productivity }
       - { skill: research }
-      - { plugin: knowledge-work/sales }
+      - { cc-plugin: knowledge-work/sales }
   - name: finance
     labels: { hand: claude-code, project: "*", division: ops-finance, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -262,8 +262,8 @@ roles:
       - { toolset: file }
       - { skill: productivity }
       - { skill: research }
-      - { plugin: knowledge-work/finance }
-      - { plugin: knowledge-work/small-business }
+      - { cc-plugin: knowledge-work/finance }
+      - { cc-plugin: knowledge-work/small-business }
   - name: support
     labels: { hand: claude-code, project: "*", division: ops-support, tier: optional, autonomy: hitl-assistant }
     descriptor:
@@ -274,7 +274,7 @@ roles:
       - { toolset: web }
       - { toolset: file }
       - { skill: productivity }
-      - { plugin: knowledge-work/customer-support }
+      - { cc-plugin: knowledge-work/customer-support }
   - name: researcher
     labels: { hand: claude-code, project: "*", division: strategy, tier: optional, autonomy: autonomous }
     descriptor:
@@ -357,6 +357,6 @@ roles:
     bind:
       - { toolset: hermes-cli }
       - { toolset: file }
-      - { plugin: claude-obsidian/claude-obsidian }
+      - { cc-plugin: claude-obsidian/claude-obsidian }
 
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting

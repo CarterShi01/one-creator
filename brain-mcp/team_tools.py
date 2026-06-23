@@ -198,7 +198,7 @@ def project_resource_candidates(project=None, hand="cc"):
     res = (_load_yaml("resources.yaml") or {}).get("resources") or []
     if not res:
         return {"error": "resources.yaml 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
-    out = {"skill": [], "mcp": [], "plugin": []}
+    out = {"skill": [], "mcp": [], "cc-plugin": []}
     for r in res:
         if not isinstance(r, dict) or r.get("kind") not in out:
             continue

@@ -60,7 +60,7 @@ def main():
     check("disable 去掉 dev", "dev" not in S._read(slug)["profiles"])
 
     # 6. KINDS 边界:cli/toolset 不在手侧 toggle
-    check("KINDS 只含 4 类(无 cli/toolset)", set(S.KINDS) == {"profile", "skill", "mcp", "plugin"})
+    check("KINDS 只含 4 类(无 cli/toolset)", set(S.KINDS) == {"profile", "skill", "mcp", "cc-plugin"})
 
     # 7. .oc/ slug 锚:统一唯一锚 .oc/project
     d1 = tempfile.mkdtemp(prefix="oc-anchor-")
