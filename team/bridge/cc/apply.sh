@@ -197,7 +197,9 @@ def _sha(d):
         return ""
 stamp = {"sha": _sha(team), "repo": os.path.abspath(os.path.join(team, "..")),
          "ts_ip": ts, "agents": [n for n, _, _ in made]}
-with open(os.path.join(HOME, ".oc-harness-version"), "w", encoding="utf-8") as f:
+_ocdir = os.path.join(HOME, "oc")                 # 手全局戳/缓存收进 ~/.claude/oc/(= session-start 读处)
+os.makedirs(_ocdir, exist_ok=True)
+with open(os.path.join(_ocdir, "harness-version"), "w", encoding="utf-8") as f:
     json.dump(stamp, f, ensure_ascii=False, indent=2)
 
 print(f"# ADR 0013 projector cc --apply → {HOME}  (active project: {active_slug or '<none>'})")

@@ -60,7 +60,7 @@ last_reconciled: "2026-06-22"
 
 - **统一写法**:本地 repo 单行文件 + 远程壳锚 → 归并为 **`.oc/project`**(本地/远程同款)。`.oc/` 已在远程壳存在,扩成通用约定。
 - **解析优先级**(ADR 0004 不变):中心 registry > `.oc/` 锚 > remote > basename;只是把锚的物理写法统一。
-- **`.oc/` 放:slug 锚 + 可弃本地缓存**(`squad.json` / `team.json`,从脑物化、永不权威;ADR 0041)。**不放需 travel 的 truth** —— 权威 squad/记忆仍在脑侧 `projects/<slug>/`;`.oc/` 的缓存只是脑的本地投影(SessionStart 经 brain-mcp 刷新),丢了从脑重生成。这不违反"不押 travel truth":缓存不 travel、不权威。
+- **`.oc/` 放:slug 锚 + 可弃本地缓存**(`squad.json` / `team.json` / `gate.json`(板活卡 TTL)/ `board-seen.json`(板轮询 dedup),从脑物化或手运行时累积、永不权威;ADR 0041)。**所有 per-project 缓存收一处**(原散在手 `$HOME` 根的 `~/.oc-gate-*`/`~/.oc-board-seen-*` 迁入 `.oc/`;手全局戳 `harness-version`/`reflux-nudge-ts` 无所属项目 → 留 CC 配置目录 `~/.claude/oc/`)。**不放需 travel 的 truth** —— 权威 squad/记忆仍在脑侧 `projects/<slug>/`;`.oc/` 缓存只是本地投影/运行态,丢了从脑重生成或重新累积。这不违反"不押 travel truth":缓存不 travel、不权威。
 
 ## 5. 手侧物化 + 恢复
 

@@ -120,9 +120,9 @@ def main():
         rfx_ok = False
     check("OC 会话(OC_SESSION=1)reflux hook 出合法 additionalContext 且提示 learn_deposit", rfx_ok, r_rfx.stderr[-120:])
 
-    # 版本戳(跨机防漂移,#2):.oc-harness-version 带 sha/repo/agents
-    vp = os.path.join(home, ".oc-harness-version")
-    check("写版本戳 .oc-harness-version", os.path.exists(vp))
+    # 版本戳(跨机防漂移,#2):oc/harness-version 带 sha/repo/agents(ADR 0041:手全局戳收进 ~/.claude/oc/)
+    vp = os.path.join(home, "oc", "harness-version")
+    check("写版本戳 oc/harness-version", os.path.exists(vp))
     if os.path.exists(vp):
         vs = json.load(open(vp, encoding="utf-8"))
         check("版本戳含 sha + repo + agents 列表",

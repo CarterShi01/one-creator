@@ -20,7 +20,10 @@ fi
 # 漂移自检(跨机,ADR 0013):读 --apply 写的版本戳,比对仓库 HEAD(纯本地,不联网)。
 # 落后 = 你 pull 了新声明却没重跑 --apply → 角色/工具可能过时。便宜检查,只读 git。
 DRIFT=""
-STAMP="$HOME/.oc-harness-version"
+# 手全局戳 = CC 配置目录下 oc/harness-version(= apply.sh 的 OC_CC_HOME/oc/ 写处)。
+# 用 CC 规范配置目录解析 ${CLAUDE_CONFIG_DIR:-$HOME/.claude}:测试(=OC_CC_HOME)与生产(=~/.claude)都对齐;
+# 修旧版读 $HOME 根 `.oc-harness-version`、而 apply 写 OC_CC_HOME 的路径不一致 bug。
+STAMP="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/oc/harness-version"
 if command -v python3 >/dev/null 2>&1 && [ -f "$STAMP" ]; then
   DRIFT="$(python3 - "$STAMP" <<'PY' 2>/dev/null || true
 import json, subprocess, sys

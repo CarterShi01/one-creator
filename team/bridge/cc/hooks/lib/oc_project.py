@@ -42,3 +42,11 @@ def oc_slug(cwd=None):
 def is_oc_project(cwd=None):
     """是不是 OC 项目 = 有锚 或 OC_PROJECT env 显式(= oc_slug 非空)。"""
     return bool(oc_slug(cwd))
+
+
+def oc_dir(slug, cwd=None):
+    """当前 cwd 的 `.oc/` 目录 —— **仅当其锚内容 == slug**(防 OC_PROJECT env 覆盖时写错别项目的 .oc/)。
+    ADR 0041:per-project OC 缓存(squad/gate/board-seen/team)统一住 `<repo>/.oc/`(可弃、从脑重生成)。
+    返回 `.oc/` 路径,或 None(无匹配锚 → 调用方跳过/兜底,绝不破坏)。与 squad_gate/squad-sync 同款判据。"""
+    base = (cwd or os.getcwd()).rstrip("/") or "/"
+    return os.path.join(base, ".oc") if (slug and _read_anchor(base) == slug) else None

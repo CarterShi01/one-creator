@@ -22,12 +22,14 @@ else
 fi
 
 # 周期限流:每 OC_REFLUX_NUDGE_INTERVAL(默认 1200s)最多 nudge 一次,多数 prompt 一次文件读即返回、零打扰。
-_TS="${HOME}/.oc-reflux-nudge-ts"
+_OCDIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/oc"   # 手全局戳收进 CC 配置目录 oc/(不散在 $HOME 根;容器手 CLAUDE_CONFIG_DIR 也对)
+_TS="${_OCDIR}/reflux-nudge-ts"
 _IV="${OC_REFLUX_NUDGE_INTERVAL:-1200}"
 _now="$(date +%s)"
 _last="$(cat "$_TS" 2>/dev/null || echo 0)"
 case "$_last" in (''|*[!0-9]*) _last=0;; esac
 if [ "$(( _now - _last ))" -lt "$_IV" ]; then exit 0; fi
+mkdir -p "$_OCDIR" 2>/dev/null || true
 echo "$_now" > "$_TS" 2>/dev/null || true
 
 cat <<'JSON'
