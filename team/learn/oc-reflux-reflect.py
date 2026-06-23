@@ -30,6 +30,12 @@ BRAIN_MCP = os.environ.get("OC_BRAIN_MCP_DIR", "/one-creator/brain-mcp")
 if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
 
+# team/scripts 上 path → 复用 oc_paths(OC 母项目台账规范路径,单一真相源)
+_SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+import oc_paths  # noqa: E402
+
 FRAMING = (
     "【每周 skill 自进化 · 角色:{role}】下面是本周你的操作员经 Claude Code 以 **{role}** 身份完成的"
     "高价值工作摘要。项目实质已写进项目记忆,**无需重复记**。请你只做一件事:把其中**可复用的做法/"
@@ -85,8 +91,9 @@ def _skill_files(skills_dir):
 
 
 def _record_candidates(base_home, role, changed_paths, note, owner):
-    """把本轮新建/改动的 skill 记进全局候选台账(按 role+skill 去重)。path 相对 hermes-home 根。"""
-    led = os.path.join(base_home, ".oc-candidates.json")
+    """把本轮新建/改动的 skill 记进候选台账(按 role+skill 去重)。
+    台账落 OC 母项目 home(projects/one-creator/);path 字段仍相对 hermes-home 根(skill 文件在根下)。"""
+    led = oc_paths.oc_ledger(base_home, ".oc-candidates.json", ensure_dir=True)
     data = []
     if os.path.isfile(led):
         try:

@@ -20,6 +20,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
 import roster_v2 as rv2  # noqa: E402
 
 
@@ -29,9 +30,9 @@ def _toks(s):
 
 def _candidates(res_names):
     """读候选台账(reflect 记的 Hermes 自学 skill)→ webui promote 评审用:描述/来源/近似已有/promote 命令。
-    门户只读;真正 promote 仍人工跑命令。台账 = hermes-home/.oc-candidates.json(OC_HERMES_HOME 可覆盖)。"""
-    home = os.environ.get("OC_HERMES_HOME") or os.path.join(os.path.dirname(TEAM), "hermes-home")
-    led = os.path.join(home, ".oc-candidates.json")
+    门户只读;真正 promote 仍人工跑命令。台账 = projects/one-creator/.oc-candidates.json(见 oc_paths)。"""
+    home = oc_paths.resolve_hermes_home(TEAM)
+    led = oc_paths.oc_ledger(home, ".oc-candidates.json")
     if not os.path.isfile(led):
         return []
     try:
@@ -63,6 +64,20 @@ def _candidates(res_names):
             "promote_cmd": f"python3 team/learn/promote-learned.py --role {role} --skill {skill}",
         })
     return out
+
+
+def _suggestions():
+    """读团队优化建议台账 → webui Health 视图浮现(候选 skill 的对偶;前端配套)。
+    ★台账由 team-builder 自己写★(它用 LLM 判断产建议,非机械生成器)—— 见 docs/design/team-suggestions.md。
+    台账 = projects/one-creator/.oc-suggestions.json(见 oc_paths,与 _candidates 同源解析)。门户只读。"""
+    led = oc_paths.oc_ledger(oc_paths.resolve_hermes_home(TEAM), ".oc-suggestions.json")
+    if not os.path.isfile(led):
+        return []
+    try:
+        data = json.load(open(led, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return []
+    return [e for e in (data if isinstance(data, list) else []) if isinstance(e, dict) and e.get("id")]
 
 
 def build():
@@ -159,18 +174,22 @@ def build():
 
     # ── 候选 skill(Line B 自学的,待人工 promote;门户红点 + L6 评审)──
     candidates = _candidates(res_names)
+    # ── 团队优化建议(team-builder 定期体检自己写的台账,待创始人处理;候选 skill 的对偶)──
+    suggestions = _suggestions()
 
     stats = {
         "resources": len(res_views), "roles": len(role_views),
         "by_kind": dict(kinds), "marketplaces": len(marketplaces),
         "orphans": len(health["orphans"]), "no_desc": len(health["no_desc"]),
         "thin_roles": len(thin_roles), "pending_promote": len(candidates),
+        "pending_suggestions": len(suggestions),
     }
     return {
         "schema": "portal/v1", "team": roster.get("team", "team"),
         "stats": stats, "resources": res_views, "roles": role_views,
         "marketplaces": marketplaces, "health": health,
         "planes": planes, "lifecycle": lifecycle, "candidates": candidates,
+        "suggestions": suggestions,
     }
 
 
