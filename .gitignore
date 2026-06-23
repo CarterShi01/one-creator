@@ -58,3 +58,6 @@ external/mcp/rsshub/feeds.yaml
 
 # 云 ASR 真实脚本(含 key,运行时;模板=.example,ADR 0042 决策 B)
 external/mcp/inbound/asr/transcribe.sh
+
+# 入站路由 policy(含真实 chat_id/sender,运行时;模板=.example,ADR 0043)
+external/mcp/inbound/policy.yaml

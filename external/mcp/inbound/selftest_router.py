@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""selftest_router —— 入站路由 + 能力网格(ADR 0043)单测,内置 policy,无需 yaml 文件。"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import router as R  # noqa: E402
+
+_results = []
+
+
+def check(name, ok, detail=""):
+    _results.append(bool(ok))
+    print(("✅" if ok else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+POLICY = {
+    "access_control": {"mode": "whitelist", "list": ["feishu:grpA", "feishu:grpB/ouFounder"]},
+    "trust_tiers": [
+        {"match": {"sender": "ouFounder"}, "trust": "founder"},
+        {"match": {"chat_id": "grpA"}, "trust": "trusted"},
+        {"match": {}, "trust": "untrusted"},
+    ],
+    "routes": [
+        {"match": {"has_image": True}, "plan_mode": "fixed", "workflow": "oc-content-intel", "risk": "low"},
+        {"match": {"contains_any": ["douyin.com", "mp.weixin.qq.com"]}, "plan_mode": "fixed",
+         "workflow": "oc-content-intel", "risk": "low"},
+        {"match": {}, "plan_mode": "dynamic", "risk": "medium"},
+    ],
+    "bundles": {"founder": "cockpit", "trusted": "researcher", "untrusted": "researcher"},
+    "gate": {
+        "founder": {"low": "auto", "medium": "auto", "high": "hitl"},
+        "trusted": {"low": "auto", "medium": "hitl", "high": "hitl"},
+        "untrusted": {"low": "hitl", "medium": "hitl", "high": "hitl"},
+        "hard_gates_always_hitl": True,
+    },
+    "rule_of_two": {"enforce": True, "untrusted_tiers": ["untrusted", "semi"]},
+}
+
+
+def rt(item):
+    return R.route(item, policy=POLICY)
+
+
+def main():
+    # ① 访问控制:grpA 放行,未知群丢弃
+    check("白名单群 grpA → process", rt({"chat_id": "grpA", "text": "hi there"})["action"] == "process")
+    d = rt({"chat_id": "unknownGrp", "text": "hi there"})
+    check("未知群 → discard", d["action"] == "discard", d.get("reason", ""))
+    check("grpB 仅 ouFounder 放行(grpB 其他人丢弃)",
+          rt({"chat_id": "grpB", "sender": "ouFounder", "text": "x" * 9})["action"] == "process"
+          and rt({"chat_id": "grpB", "sender": "ouOther", "text": "x" * 9})["action"] == "discard")
+
+    # ② 信任级
+    check("sender=ouFounder → founder", rt({"chat_id": "grpA", "sender": "ouFounder", "text": "hi"})["trust"] == "founder")
+    check("grpA 普通人 → trusted", rt({"chat_id": "grpA", "sender": "x", "text": "hi"})["trust"] == "trusted")
+
+    # ③ 内容路由
+    r_img = rt({"chat_id": "grpA", "image_files": ["a.png"]})
+    check("有截图 → fixed oc-content-intel", r_img["plan_mode"] == "fixed" and r_img["workflow"] == "oc-content-intel")
+    r_link = rt({"chat_id": "grpA", "text": "看 https://v.douyin.com/x", "links": ["https://v.douyin.com/x"]})
+    check("抖音链接 → fixed", r_link["plan_mode"] == "fixed")
+    r_open = rt({"chat_id": "grpA", "sender": "ouFounder", "text": "帮我调研下竞品的定价策略"})
+    check("开放式消息 → dynamic 现场规划", r_open["plan_mode"] == "dynamic")
+
+    # ④ 能力包 = 信任目标
+    check("founder → cockpit bundle", rt({"chat_id": "grpB", "sender": "ouFounder", "text": "x" * 9})["bundle"] == "cockpit")
+    check("trusted → researcher bundle", rt({"chat_id": "grpA", "text": "hi"})["bundle"] == "researcher")
+
+    # ⑤ 门:founder+low=auto;founder+open(medium)=auto;trusted+open(medium)=hitl
+    check("founder + 截图(low) → auto",
+          rt({"chat_id": "grpB", "sender": "ouFounder", "image_files": ["a.png"]})["gate"] == "auto")
+    check("founder + 开放式(medium) → auto",
+          rt({"chat_id": "grpB", "sender": "ouFounder", "text": "调研竞品定价"})["gate"] == "auto")
+    check("trusted + 开放式(medium) → hitl",
+          rt({"chat_id": "grpA", "text": "调研竞品定价帮我看看"})["gate"] == "hitl")
+
+    # ⑥ Rule-of-Two:untrusted 来源即便低风险也 hitl(不自治)
+    # (untrusted 需先过白名单 → 用 blacklist 模拟一个 untrusted-but-allowed 场景)
+    pol2 = dict(POLICY); pol2["access_control"] = {"mode": "blacklist", "list": []}
+    r_unt = R.route({"chat_id": "randomGrp", "image_files": ["a.png"]}, policy=pol2)
+    check("untrusted + low → hitl(Rule-of-Two:不可信不自治)", r_unt["trust"] == "untrusted" and r_unt["gate"] == "hitl")
+
+    ok, n = sum(_results), len(_results)
+    print(f"\n== {ok}/{n} checks passed ==")
+    if ok != n:
+        sys.exit(1)
+    print("✅ router:访问控制 · 信任分级 · 内容路由(固定/现场)· 能力包 · 门 · Rule-of-Two —— sound。")
+
+
+if __name__ == "__main__":
+    main()
