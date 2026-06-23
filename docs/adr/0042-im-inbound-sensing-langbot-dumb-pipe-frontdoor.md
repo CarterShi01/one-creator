@@ -1,8 +1,10 @@
 ---
 id: "0042"
 title: "IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析"
-status: proposed
+status: superseded
 date: 2026-06-22
+superseded_by: "0044"
+superseded_note: "被 ADR-0044 取代:核实发现 Hermes 原生有完整飞书/企业微信/QQ adapter(gateway/platforms/feishu.py,5144 行,进站→脑→回原群整条环原生),LangBot 自缝前门是重造原生已有的环。LangBot 从『飞书哑管前门』降级为『原生覆盖不到的个人微信连接器』;飞书入站改走原生 adapter → 信息交互官 profile。现状见 docs/design/info-interaction.md。"
 decision: "为'人把外部素材(视频号/抖音/公众号链接)转发进飞书群 → 大脑主动感知 → 甄别 → 深读 → 产出可借鉴评估报告'这条闭环,新增一个【入站感知层】:用 OSS LangBot(rockchin/langbot)当多 IM 前门,飞书走长连接(零公网),装一个转发插件(event listener → prevent_default 抑制 LLM 回复 → 调 workflow.py instantiate 落卡),把活交回大脑现有 oc-revolution 分析 DAG。LangBot 只当【哑管】:不开它的 box 沙箱/agent 脑、不绑 LLM pipeline。抖音/视频号/小红书无任何入站 API → 不接入,只作经飞书漏斗进来的内容源。落位 external/mcp/langbot/(D 类执行手·入站方向)。"
 why: "缺口是飞书【只出站】(lark_notify 只推通知,ADR-0018),没有入站感知。自写飞书长连接适配器能跑但要逐平台重写;而'多 IM 入站归一化'是成熟 OSS 品类。选 LangBot 理由:① 唯一原生把'脑'当外部可插拔后端(Dify/n8n/hermes agent),架构上就是哑管前门,阉割成本最低;② 飞书 adapter 默认 WebSocket 长连接=零公网暴露,守 core-exposed-security-zoning'核心机永不公网';③ 一个组件覆盖飞书+微信全系+钉钉+QQ+海外 IM 入站=未来多平台一次到位。不选 star 更高的 CowAgent(45k)/AstrBot(35k):它们已长成 agent harness=和 Hermes 抢脑,违'一个脑'铁律。本决策是 ADR-0031'n8n 仅作 headless 边缘适配器(webhook→建卡)'同一原则的 IM 子类实例,不是新方向。"
 design_refs: []
@@ -14,6 +16,10 @@ agent: architect
 model: claude-opus-4-8
 session: "2026-06-22 IM 入站感知层选型(多 IM↔LLM 框架调研 + LangBot spike)"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0044](0044-external-info-interaction-two-planes-hub-and-mcp-gateway.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0042. IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡)
 

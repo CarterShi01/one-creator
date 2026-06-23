@@ -2,11 +2,11 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 69,
-    "roles": 28,
+    "resources": 70,
+    "roles": 29,
     "by_kind": {
       "skill": 19,
-      "mcp": 7,
+      "mcp": 8,
       "cli": 8,
       "plugin": 27,
       "toolset": 8
@@ -574,6 +574,26 @@
       "license": null,
       "category": "windows-uia",
       "endpoint": "http://${OC_WIN_TS_IP}:8951/mcp",
+      "note": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "oc-inbound",
+      "kind": "mcp",
+      "labels": {
+        "hand": "*",
+        "project": "*"
+      },
+      "does": "查 IM 入站日志(某群最近转发了什么);Hermes 对话里感知外部消息的 pull 面(ADR 0042)。零 LLM 只读 inbox。",
+      "marketplace": null,
+      "url": null,
+      "license": null,
+      "category": "im-inbound-sensing",
+      "endpoint": "http://${OC_TS_IP}:8933/mcp",
       "note": null,
       "consumers": [],
       "consumer_count": 0,
@@ -1506,6 +1526,7 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "notebook-editor",
         "notebook-gardener",
@@ -1522,7 +1543,7 @@
         "support",
         "team-builder"
       ],
-      "consumer_count": 25,
+      "consumer_count": 26,
       "health": [],
       "consumers_direct": [
         "architect",
@@ -1535,6 +1556,7 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "notebook-editor",
         "notebook-gardener",
@@ -1579,6 +1601,7 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "notebook-editor",
         "notebook-gardener",
@@ -1597,7 +1620,7 @@
         "team-consult",
         "team-discuss"
       ],
-      "consumer_count": 28,
+      "consumer_count": 29,
       "health": [],
       "consumers_direct": [
         "architect",
@@ -1611,6 +1634,7 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "notebook-editor",
         "notebook-gardener",
@@ -1746,6 +1770,7 @@
         "designer",
         "finance",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "oc-revolution",
         "pm",
@@ -1755,13 +1780,14 @@
         "social-media",
         "support"
       ],
-      "consumer_count": 12,
+      "consumer_count": 13,
       "health": [],
       "consumers_direct": [
         "content-writer",
         "designer",
         "finance",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "oc-revolution",
         "pm",
@@ -2519,6 +2545,25 @@
         "plugin": [],
         "toolset": [
           "code_execution",
+          "file",
+          "hermes-cli",
+          "web"
+        ]
+      }
+    },
+    {
+      "name": "info-interaction-officer",
+      "division": "meta",
+      "tier": "core",
+      "autonomy": "hitl-assistant",
+      "hand": "none",
+      "is_orchestrator": false,
+      "does": "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。",
+      "resources": {
+        "skill": [],
+        "mcp": [],
+        "plugin": [],
+        "toolset": [
           "file",
           "hermes-cli",
           "web"

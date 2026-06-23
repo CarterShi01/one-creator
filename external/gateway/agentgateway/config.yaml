@@ -1,0 +1,15 @@
+# agentgateway test config —— 2 路 remote MCP backend 聚合成一个 Streamable HTTP /mcp 端点
+config:
+  adminAddr: "0.0.0.0:15000"     # Admin UI/Playground 绑 0.0.0.0,host 映射可达
+binds:
+- port: 3000                      # 数据面:客户端打 /mcp
+  listeners:
+  - protocol: HTTP
+    routes:
+    - backends:
+      - mcp:
+          targets:
+          - name: alpha
+            mcp: { host: http://oc-agw-test-alpha:9000/mcp }
+          - name: beta
+            mcp: { host: http://oc-agw-test-beta:9000/mcp }
