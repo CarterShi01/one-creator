@@ -308,6 +308,7 @@ roles:
       - { toolset: hermes-cli }
       - { toolset: web }
       - { toolset: file }
+      - { mcp: oc-workflows }     # workflow as tool:run_workflow → 把内容素材路由到 oc-content-intel(替代 SOUL 硬编码 shell)
   - name: team-builder
     labels: { hand: none, division: meta, tier: core, autonomy: hitl-assistant }
     model: brain-model                    # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准

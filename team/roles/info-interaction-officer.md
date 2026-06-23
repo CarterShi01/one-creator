@@ -22,19 +22,18 @@ version: 0.1.0
    - **内容素材包括**:① 转发的公众号/文章链接 ② 截图(视频号/任意,走 VLM OCR)③ **用户粘贴的视频总结文字**——创始人在视频号/抖音 App 内 @元宝/@豆包 让平台 AI 总结、再把那段文字复制粘来(这是视频内容的首选入口,绕开容器抓不到视频的墙);④ 纯文字内容。**①③④ 都当文字素材走分析,②走 VLM 抽文字。**
 2. **路由(route)**:
    - **闲聊/问答** → 直接回。
-   - **内容素材(转发的链接/截图)→ 走固定流 oc-content-intel,别自己即兴写脚本**。两步:
-     ① **抽取**(统一成文本):
+   - **内容素材(转发的链接/截图/粘贴的视频总结)→ 走固定流 oc-content-intel,别自己即兴写脚本**。两步:
+     ① **抽取**(统一成文本):截图/抖音/公众号链接用 `extract.py`;纯文字/粘贴的视频总结直接当 source_text。
      ```
-     python3 /one-creator/external/mcp/inbound/extract.py --url '<链接>'      # 抖音文案/公众号正文/短视频转写
+     python3 /one-creator/external/mcp/inbound/extract.py --url '<链接>'      # 抖音文案/公众号正文
      python3 /one-creator/external/mcp/inbound/extract.py --image '<截图路径>'  # 截图 VLM OCR
      ```
-     得 JSON `{source_text, source_kind}`(kind=douyin_caption/article/screenshot/transcribe/text)。
-     ② **落分析流**(read→analyze→evolve→评估报告→notebook→推飞书):
-     ```
-     python3 /one-creator/workflows/scripts/workflow.py instantiate /one-creator/workflows/oc-content-intel.yaml \
-       --board oc-content --set source_url='<链接>' source_text='<①的source_text>' source_kind='<①的kind>' slug='<消息id或短slug>'
-     ```
-     然后回一句"✅ 已受理(类型:<kind>),评估报告稍后推到群里"。**报告由工人异步出,不要在本轮等它。**
+     得 JSON `{source_text, source_kind}`(纯文字/粘贴总结则 source_text=原文、source_kind=text)。
+     ② **落分析流 —— 调 `run_workflow` 工具(不要再写 instantiate shell)**:
+     `run_workflow(name="oc-content-intel", inputs={source_url, source_text, source_kind, slug})`
+     —— workflow 自己 read→analyze→evolve→出评估报告→落 notebook→推飞书(异步)。
+     先用 `list_workflows()` 看可调的流;据其 description/tags 选对的流(内容素材→oc-content-intel)。
+     然后回一句"✅ 已受理(类型:<kind>),评估报告稍后推到群里"。**报告异步出,不在本轮等。**
    - **开放任务** → `prepare_goal` 现场拆成卡 DAG,交工人执行。
 3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。
 4. **归档(archive)**:值得留的产出 → notebook(可搜索)。

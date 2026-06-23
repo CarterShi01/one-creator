@@ -2,11 +2,11 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 70,
+    "resources": 71,
     "roles": 29,
     "by_kind": {
       "skill": 19,
-      "mcp": 8,
+      "mcp": 9,
       "cli": 8,
       "plugin": 27,
       "toolset": 8
@@ -599,6 +599,30 @@
       "consumer_count": 0,
       "health": [],
       "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "oc-workflows",
+      "kind": "mcp",
+      "labels": {
+        "hand": "*",
+        "project": "*"
+      },
+      "does": "workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。",
+      "marketplace": null,
+      "url": null,
+      "license": null,
+      "category": "workflow-orchestration",
+      "endpoint": "http://oc-workflows-mcp:8934/mcp",
+      "note": null,
+      "consumers": [
+        "info-interaction-officer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "info-interaction-officer"
+      ],
       "consumers_inherited": []
     },
     {
@@ -2561,7 +2585,9 @@
       "does": "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。",
       "resources": {
         "skill": [],
-        "mcp": [],
+        "mcp": [
+          "oc-workflows"
+        ],
         "plugin": [],
         "toolset": [
           "file",

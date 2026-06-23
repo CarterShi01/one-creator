@@ -9,6 +9,7 @@ services:
       OC_ROOT: /one-creator
       OC_WORKFLOWS_PORT: "8934"
       OC_HERMES_SRC: /opt/hermes
+      HERMES_HOME: /home/hermes/.hermes      # v1 instantiate 落卡须能找到 kanban DB
     volumes:
       - ./../../../workflows:/one-creator/workflows:ro                 # 引擎 + 模板
       - ./../../../external/mcp/workflows:/one-creator/external/mcp/workflows:ro

@@ -224,6 +224,20 @@ resources:
   - any-mcp
   ref: external/mcp/inbound/README.md
   category: im-inbound-sensing
+- name: oc-workflows
+  kind: mcp
+  labels:
+    hand: '*'
+    project: '*'
+  does: workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。
+  invoke: tool
+  transport: http
+  endpoint: http://oc-workflows-mcp:8934/mcp
+  identity: hermes-net
+  targets:
+  - any-mcp
+  ref: external/mcp/workflows/README.md
+  category: workflow-orchestration
 - name: gh
   kind: cli
   labels:
