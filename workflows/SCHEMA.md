@@ -92,3 +92,56 @@ python3 workflows/scripts/workflow.py validate --all     # 全量;CI 钩子跑�
 ```
 硬错(非零退出):缺 name/version/tasks、role∉roster、skill∉已声明能力、parent 悬空、依赖有环、
 prompt 引用了未声明的 input。软提示(⚠ 不阻断):name≠文件名、角色平时不带该 skill。
+
+---
+
+# workflow v2 —— state-graph 抽象(nodes: 触发;ADR 待写)
+
+> **向后兼容铁律**:yaml 有 `tasks:` → **v1**(上面那套,骑 kanban 异步 DAG,引擎零改动);
+> 有 `nodes:` → **v2**(本段,`workflow_v2.py` 同步图执行器)。现有 workflow 全是 `tasks:`,永不进 v2。
+> v2 采用 **LangGraph 的概念**(state+reducer / nodes / edges / conditional_edges / map-fork / checkpoint),
+> 但**运行时是 OC 自己的薄同步执行器**(不引 LangGraph 运行时)。节点经**可插拔 runner**(llm/tool/code)执行。
+
+## v2 顶层字段
+
+| 字段 | 说明 |
+|---|---|
+| `meta` | `{name, description, version, tags}`。**description+tags = LLM 路由面**(workflow as tool 据此路由) |
+| `state_schema` | `{fields: [{name, type, reducer?}]}`。贯穿数据。type=str/list/dict/int/bool/float;reducer=overwrite(默认)/append/merge |
+| `nodes` | `[{id, kind, ...}]`。kind=`llm`(role+prompt)/`tool`(tool_ref+args)/`code`(code_ref)/`human_approval`。`writes`=输出写哪个 state 字段(默认=node id)。`timeout`/`retry` 可选。★OC 扩展:llm 节点带 `role`(映 roster=路由键+最小权限) |
+| `edges` | `[{from, to}]` 静态边 |
+| `conditional_edges` | `[{from, router:{kind, expr?/prompt?/tool_ref?}, cases:{key:target, __default__:target}}]`。router kind=`code_expr`(eval state)/`llm_classifier`(轻 LLM)/`eval_tool`(调工具)出 key → 选 case |
+| `forks` | `[{id, kind:map, source_field, worker_node, collect_into}]`。对 state[source_field] 每项跑 worker_node(item 在 `state.__item__`)→ 收进 state[collect_into]。★OC 扩展:fork 带 `id`(图里可寻址) |
+| `checkpoint` | `{enabled, at_nodes: [...]|"all"}`。在 at_nodes 后落 state 盘;`run --resume --checkpoint <p>` 从断点带 state 续跑 |
+
+## v2 子命令
+
+```
+workflow.py validate <v2.yaml>          # v2 校验(node/edge/fork/router/reducer 合法 + 占位符⊆state)
+workflow.py show <v2.yaml>              # 打印图结构(state/nodes/edges/conditional/forks)
+workflow.py run <v2.yaml> [--set k=v] [--checkpoint p] [--resume]   # 同步执行,遇 human_approval 落 cp 退出
+```
+
+## workflow as tool(进 LLM 路由面)
+
+`external/mcp/workflows/server.py`(oc-workflows MCP)把每个 workflow 经 meta 暴露成工具:
+`list_workflows()` 给目录、`run_workflow(name, inputs)` 启动(v1 异步落卡 / v2 同步执行)。
+→ 信息交互官不再 SOUL 硬编码 `instantiate` shell,而是**调 run_workflow 工具**,LLM 据 description/tags 自然路由。
+
+## v2 示例
+
+```yaml
+meta: { name: demo, version: 1, description: "分类→扇出/人闸", tags: [content] }
+state_schema:
+  fields: [{name: kind, type: str}, {name: items, type: list}, {name: results, type: list, reducer: append}]
+nodes:
+  - { id: classify, kind: code, code_ref: classify.py, writes: kind }
+  - { id: per, kind: code, code_ref: one.py }
+  - { id: gate, kind: human_approval }
+  - { id: finish, kind: llm, role: researcher, prompt: "汇总 {{results}}" }
+forks:   [{ id: mapper, kind: map, source_field: items, worker_node: per, collect_into: results }]
+conditional_edges:
+  - { from: classify, router: {kind: code_expr, expr: "state.kind"}, cases: {batch: mapper, single: gate, __default__: finish} }
+edges:   [{from: mapper, to: finish}, {from: gate, to: finish}]
+checkpoint: { enabled: true, at_nodes: ["after classify"] }
+```

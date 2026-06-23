@@ -1,0 +1,21 @@
+# oc-workflows MCP(workflow as tool)。把 workflows/*.yaml 经 meta 暴露成 LLM 路由面工具。
+# 起: docker compose -f external/mcp/workflows/docker-compose.workflows.yml up -d
+services:
+  oc-workflows-mcp:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-workflows-mcp
+    entrypoint: ["/opt/hermes/.venv/bin/python", "/one-creator/external/mcp/workflows/server.py"]
+    environment:
+      OC_ROOT: /one-creator
+      OC_WORKFLOWS_PORT: "8934"
+      OC_HERMES_SRC: /opt/hermes
+    volumes:
+      - ./../../../workflows:/one-creator/workflows:ro                 # 引擎 + 模板
+      - ./../../../external/mcp/workflows:/one-creator/external/mcp/workflows:ro
+      - ./../../../brain-mcp:/one-creator/brain-mcp:ro                 # hermes_native(kanban 反腐层)
+      - ./../../../team:/one-creator/team:ro                          # roster(validate 用)
+      - ../../../hermes-home:/home/hermes/.hermes                     # kanban DB(v1 instantiate 落卡)
+    networks: [hermes-net]
+    restart: unless-stopped
+networks:
+  hermes-net: { external: true, name: one-creator_hermes-net }

@@ -50,6 +50,18 @@ GATE_KINDS = {"human"}
 WORKSPACE_KINDS = {"scratch", "worktree"}
 
 
+# ── shape 检测(向后兼容铁律)──────────────────────────────────────────────────
+# yaml 有 `tasks:` → v1(骑 kanban 异步 DAG,本文件,零改动);有 `nodes:` → v2(workflow_v2.py)。
+# 现有 5 个 workflow 全是 tasks: → 永不进 v2 代码路径。
+def is_v2(wf):
+    return isinstance(wf, dict) and "nodes" in wf and "tasks" not in wf
+
+
+def _v2():
+    import workflow_v2
+    return workflow_v2
+
+
 # ── 读取层 ────────────────────────────────────────────────────────────────
 def _load_yaml(path):
     if not os.path.isfile(path):
@@ -336,7 +348,8 @@ def instantiate(wf, *, board=None, overrides=None, run_id=None, dry=False):
 # ── CLI ──────────────────────────────────────────────────────────────────
 def _parse_sets(argv):
     """从 argv 抽 --set k=v(多次)与 --board/--run-id/--dry,返回 (opts, 剩余位置参数)。"""
-    opts = {"sets": {}, "board": None, "run_id": None, "dry": False, "all": False}
+    opts = {"sets": {}, "board": None, "run_id": None, "dry": False, "all": False,
+            "checkpoint": None, "resume": False}
     rest = []
     i = 0
     while i < len(argv):
@@ -349,6 +362,10 @@ def _parse_sets(argv):
             opts["board"] = argv[i + 1]; i += 2
         elif a == "--run-id" and i + 1 < len(argv):
             opts["run_id"] = argv[i + 1]; i += 2
+        elif a == "--checkpoint" and i + 1 < len(argv):
+            opts["checkpoint"] = argv[i + 1]; i += 2
+        elif a == "--resume":
+            opts["resume"] = True; i += 1
         elif a == "--dry":
             opts["dry"] = True; i += 1
         elif a == "--all":
@@ -367,7 +384,10 @@ def cmd_validate(argv):
     total_err = 0
     for path in paths:
         wf = _load_yaml(path)
-        errs, warns = validate_workflow(wf, roles, skills, path=path)
+        if is_v2(wf):
+            errs, warns = _v2().validate_v2(wf, roles, path=path)
+        else:
+            errs, warns = validate_workflow(wf, roles, skills, path=path)
         for w in warns:
             print(f"⚠ {w}")
         for e in errs:
@@ -384,6 +404,26 @@ def cmd_show(argv):
         sys.exit("用法:workflow.py show <yaml> [--set k=v ...]")
     wf = _load_yaml(rest[0])
     roles, skills = load_roster()
+    if is_v2(wf):
+        errs, warns = _v2().validate_v2(wf, roles, path=rest[0])
+        for w in warns:
+            print(f"⚠ {w}")
+        if errs:
+            for e in errs:
+                print(f"❌ {e}")
+            sys.exit("(先修校验错误再预览)")
+        meta = wf.get("meta") or {}
+        print(f"⚙ v2 图『{meta.get('name')}』v{meta.get('version','?')}  tags={meta.get('tags', [])}")
+        print(f"  state: {[f['name'] + (':' + f.get('reducer','') if f.get('reducer') else '') for f in (wf.get('state_schema') or {}).get('fields', [])]}")
+        for n in wf.get("nodes", []):
+            print(f"  ◆ {n['id']:<14} [{n.get('kind')}]" + (f" @{n['role']}" if n.get('role') else ""))
+        for e in wf.get("edges", []) or []:
+            print(f"  → {e['from']} → {e['to']}")
+        for ce in wf.get("conditional_edges", []) or []:
+            print(f"  ⑂ {ce['from']} ?{(ce.get('router') or {}).get('kind')} → {ce.get('cases')}")
+        for fk in wf.get("forks", []) or []:
+            print(f"  ⇉ {fk.get('id')} map({fk.get('source_field')}) → {fk.get('worker_node')} ⇉ {fk.get('collect_into')}")
+        return
     errs, warns = validate_workflow(wf, roles, skills, path=rest[0])
     for w in warns:
         print(f"⚠ {w}")
@@ -422,11 +462,55 @@ def cmd_list(argv):
     roles, skills = load_roster()
     for path in paths:
         wf = _load_yaml(path)
-        errs, _ = validate_workflow(wf, roles, skills, path=path)
-        n = len(wf.get("tasks", []) or [])
-        trig = (wf.get("trigger") or {}).get("type", "manual")
-        flag = "✅" if not errs else "❌"
-        print(f"{flag} {wf.get('name','?'):<32} v{wf.get('version','?')}  {n} 步  触发={trig}  ({os.path.basename(path)})")
+        if is_v2(wf):
+            errs, _ = _v2().validate_v2(wf, roles, path=path)
+            meta = wf.get("meta") or {}
+            n = len(wf.get("nodes", []) or [])
+            flag = "✅" if not errs else "❌"
+            print(f"{flag} {meta.get('name','?'):<32} v{meta.get('version','?')}  {n} 节点  [v2 图]  ({os.path.basename(path)})")
+        else:
+            errs, _ = validate_workflow(wf, roles, skills, path=path)
+            n = len(wf.get("tasks", []) or [])
+            trig = (wf.get("trigger") or {}).get("type", "manual")
+            flag = "✅" if not errs else "❌"
+            print(f"{flag} {wf.get('name','?'):<32} v{wf.get('version','?')}  {n} 步  触发={trig}  ({os.path.basename(path)})")
+
+
+def cmd_run(argv):
+    """v2 同步执行 state-graph。workflow.py run <v2-yaml> [--set k=v] [--checkpoint p] [--resume]
+    遇 human_approval 未批 → 落 checkpoint 并退出(提示 resume)。"""
+    opts, rest = _parse_sets(argv)
+    if not rest:
+        sys.exit("用法:workflow.py run <v2-yaml> [--set k=v] [--checkpoint p] [--resume]")
+    wf = _load_yaml(rest[0])
+    if not is_v2(wf):
+        sys.exit("❌ run 仅用于 v2 图(nodes:);v1 模板(tasks:)用 instantiate")
+    v2 = _v2()
+    roles, _ = load_roster()
+    errs, warns = v2.validate_v2(wf, roles, path=rest[0])
+    for w in warns:
+        print(f"⚠ {w}")
+    if errs:
+        for e in errs:
+            print(f"❌ {e}")
+        sys.exit("❌ 校验未过,拒绝执行")
+    resume_state, approvals = None, set()
+    if opts["resume"] and opts["checkpoint"] and os.path.isfile(opts["checkpoint"]):
+        cp = json.load(open(opts["checkpoint"], encoding="utf-8"))
+        resume_state = dict(cp["state"]); resume_state["__next__"] = cp.get("next")
+        approvals = set(cp.get("approved", []))  # resume 时视已到的 human_approval 为已批
+        if cp.get("next"):
+            approvals.add(cp["next"])
+    try:
+        state = v2.run_graph(wf, opts["sets"], v2.default_runners(),
+                             checkpoint_path=opts["checkpoint"], resume_state=resume_state,
+                             approvals=approvals)
+    except v2.HumanApprovalPending as e:
+        print(f"⏸ human_approval 待批:{e.node_id}(已落 checkpoint {opts['checkpoint']})")
+        print("   创始人审后:workflow.py run <yaml> --checkpoint <p> --resume")
+        sys.exit(2)
+    print(f"✅ workflow『{(wf.get('meta') or {}).get('name')}』执行完成。最终 state:")
+    print(json.dumps(state, ensure_ascii=False, indent=2))
 
 
 def main():
@@ -439,6 +523,8 @@ def main():
         cmd_show(argv)
     elif cmd == "instantiate":
         cmd_instantiate(argv)
+    elif cmd == "run":
+        cmd_run(argv)
     elif cmd == "list":
         cmd_list(argv)
     else:
