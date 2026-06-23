@@ -1,0 +1,28 @@
+name: cross-validate
+version: 1
+description: >
+  交叉验证模板(team 精简范式 P8 / 运行期正交线):同一产物交给【多个独立执行体】各自评审,
+  再 join 汇总裁决。证"多 hand 交叉验证 ≠ 新原语,本质是一个 workflow 定义"——fan(独立多份)
+  → join(对比/找分歧/裁决)。今天用同手不同角色(code-reviewer/security 不同 lens)即可跑;
+  当 roster 出现别的手(codex 角色)时,把这些 review 步骤的 role 换成那只手上的角色 = 真·多 hand
+  交叉验证,模板不变(per-hand 由 role 的 hand 标签决定)。
+trigger: { type: manual }
+inputs:
+  target: "<要交叉验证的产物 / PR / 方案>"
+tasks:
+  - id: review-correctness
+    role: code-reviewer
+    title: "交叉验证 · 正确性 lens"
+    prompt: "独立评审 {{target}} 的正确性/可维护性/最佳实践(不看其他评审)。给结论 + 具体问题清单。"
+  - id: review-security
+    role: security
+    title: "交叉验证 · 安全 lens"
+    prompt: "独立评审 {{target}} 的安全面(secret / OWASP / 依赖 CVE)。Critical 必标。不看其他评审。"
+  - id: cross-validate
+    role: qa
+    parents: [review-correctness, review-security]
+    gate: human
+    title: "交叉验证 · join 裁决"
+    prompt: >
+      汇总【正确性】与【安全】两份独立评审:交叉验证哪些结论一致(高可信)、哪些分歧(需复核)、
+      有无互相遗漏。产出裁决报告(可合/需改/阻断)。创始人 webui 放行。
