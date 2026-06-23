@@ -41,6 +41,7 @@ last_reconciled: "2026-06-18"
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影**机制** · L2 引擎抽象 open-closed · 加一只手的代价 · 命令/hook 物化 adapter · brain-mcp 零改动红线 | 0007 · 0011 · 0013 · 0016 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 平台**特性/约束**(独立 LLM loop · profile×project 两轴 · 可移植性矩阵)—— 与 platform-projection 互补(它讲机制,本章讲平台本身) | 0024 · 0009 |
 | [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
+| [`capability-materialization.md`](capability-materialization.md) | **能力 kind 与物化**:三类资源(原子/手特化/peer)· cc-plugin 正名(hand 编进 kind 名)· (kind×hand) 物化器**现状缺口 + 根因 + 提议**(诊断章,待 ADR) | 0024 · 0036 · 0038 · 0039 |
 
 > 待建章节:deploy/触达(ADR 0018)。
 
