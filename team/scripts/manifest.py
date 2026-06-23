@@ -46,6 +46,21 @@ def _resources_block(skills, mcp_names, plugins=None, toolsets=None, registry=No
     }
 
 
+def _a2a_skills_from_resources(res, registry=None):
+    """ADR 0045/P5:从绑定的能力资源派生 A2A AgentSkill[](让 A2A 卡的 discovery 面真实反映装备)。
+    源=绑定的 skill 资源;id/name=资源名,description=资源 description(P1 改名),tags=[skill, division?]。
+    ★只喂 A2A 卡(discovery/peer 面),不进 Hermes 原生路由串★——路由面保持 summary-only,
+    免动路由准确率(team-roster §197 教训:盲改 description 降分;路由准确率门需 live LLM 跑,不在沙箱)。"""
+    reg = registry or rv2.load_resources()
+    desc_by = rv2.skill_descriptions(reg)
+    div_by = {r.get("name"): (r.get("labels") or {}).get("division") for r in reg.get("resources", [])}
+    out = []
+    for name in res.get("skill", []) or []:
+        tags = ["skill"] + ([div_by[name]] if div_by.get(name) else [])
+        out.append({"id": name, "name": name, "description": desc_by.get(name, ""), "tags": tags})
+    return out
+
+
 def manifest_for_profile(role, roster, registry=None):
     """profile 线:一个角色 → Manifest(identity + enforcement + resources;target=该角色的引擎)。
     携带 gen-profiles/projector 物化所需的全部输入(SOUL 源、路由串、A2A Card、disabled、routing_scope)。"""
@@ -55,6 +70,9 @@ def manifest_for_profile(role, roster, registry=None):
     hand = labels.get("hand")
     res = rv2.resolve_resources(role, roster, registry)
     descriptor = role.get("descriptor", {}) or {}
+    # P5:A2A 卡 skills[] 从 bind 派生(hand-authored 优先,否则派生);只喂卡,路由串仍用原 descriptor
+    card_descriptor = (descriptor if descriptor.get("skills")
+                       else {**descriptor, "skills": _a2a_skills_from_resources(res, registry)})
     routes = (role.get("routes") or "").strip()
     routing_scope = None
     if routes:
@@ -68,8 +86,8 @@ def manifest_for_profile(role, roster, registry=None):
             "soul_src": os.path.join("roles", f"{name}.md"),
             "model": role.get("model") or defaults.get("model"),
             "external_bridge": hand not in (None, "none"),
-            "routing_description": rv2.render_hermes_description(descriptor),
-            "agent_card": rv2.render_agent_card(name, descriptor, labels=labels),
+            "routing_description": rv2.render_hermes_description(descriptor),   # 原 descriptor(summary-only)→ 路由串不变
+            "agent_card": rv2.render_agent_card(name, card_descriptor, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
             "tier": labels.get("tier", "default"),
         },
         "enforcement": {
