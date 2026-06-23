@@ -55,3 +55,6 @@ external/mcp/langbot/inbox/*
 # RSSHub 连接器②(ADR 0042):seen 去重状态 + 真实 feeds 配置(运行时,不进 git)
 external/mcp/rsshub/.state/
 external/mcp/rsshub/feeds.yaml
+
+# 云 ASR 真实脚本(含 key,运行时;模板=.example,ADR 0042 决策 B)
+external/mcp/inbound/asr/transcribe.sh

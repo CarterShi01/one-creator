@@ -87,6 +87,28 @@ def article_to_text(url, *, timeout=60):
 
 _WX_ARTICLE = re.compile(r"https?://mp\.weixin\.qq\.com/", re.I)
 _DOUYIN = re.compile(r"https?://(v\.douyin\.com|www\.douyin\.com|www\.iesdouyin\.com)/", re.I)
+_SHORTVIDEO = re.compile(r"https?://[^\s]*(douyin\.com|xiaohongshu\.com|xhslink\.com|bilibili\.com|b23\.tv)", re.I)
+
+# 云 ASR 视频口播转写(B 决策:用云 ASR,key 由创始人配)。env 驱动,零 key 则不转写、降级。
+#   OC_TRANSCRIBE_CMD = 一个命令:收 <视频URL> 参数,stdout 出转写文本(创始人按自己的云 ASR 写,带 key)。
+#     例:OC_TRANSCRIBE_CMD="/one-creator/external/mcp/inbound/asr/transcribe.sh"(模板见 asr/,填通义/火山 key)。
+#   没配 OC_TRANSCRIBE_CMD → transcribe_video 返回空 → 上层降级(抖音用文案 / 透传链接给 read 步)。
+OC_TRANSCRIBE_CMD = os.environ.get("OC_TRANSCRIBE_CMD", "")
+
+
+def transcribe_video(url, *, timeout=600):
+    """短视频链接 → 口播转写文本(经创始人配的云 ASR 命令)。未配则返回空(降级)。
+    脏活(解析直链 → 云 ASR)封装在 OC_TRANSCRIBE_CMD 里;本函数只做调度,不绑死某家 ASR。"""
+    if not OC_TRANSCRIBE_CMD:
+        return ""
+    try:
+        r = subprocess.run(OC_TRANSCRIBE_CMD.split() + [url],
+                           capture_output=True, text=True, timeout=timeout)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    except Exception:
+        pass
+    return ""
 _MOBILE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 "
               "(KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1")
 
@@ -151,14 +173,18 @@ def enrich(item, inbox_dir):
             merged = "\n\n".join(([text] if text else []) + [body]).strip()
             return {"source_text": merged, "source_kind": "article"}
 
-    # 3) 抖音短视频链接 → 文案(desc,无需 ASR);口播完整转写 = Phase 2b(chubbyskills + ASR)
-    if url and _DOUYIN.search(url):
-        cap = douyin_caption(url)
-        if cap:
-            merged = "\n\n".join(([text] if text else []) + [f"【抖音文案】{cap}"]).strip()
-            return {"source_text": merged, "source_kind": "douyin_caption"}
-        # 拿不到文案 → 透传链接给 read 步(标注口播未转写)
-    #    小红书/B站等其余短视频:Phase 2 chubbyskills 转写;暂透传文本+链接给 read 步初判
+    # 3) 短视频链接(抖音/小红书/B站)→ 口播转写优先(云 ASR,若配),降级抖音文案 / 透传
+    if url and _SHORTVIDEO.search(url):
+        tr = transcribe_video(url)   # 配了 OC_TRANSCRIBE_CMD(云 ASR)才出口播
+        if tr:
+            merged = "\n\n".join(([text] if text else []) + [f"【口播转写】{tr}"]).strip()
+            return {"source_text": merged, "source_kind": "transcribe"}
+        if _DOUYIN.search(url):       # 没转写 → 抖音退而求文案(desc,无需 ASR)
+            cap = douyin_caption(url)
+            if cap:
+                merged = "\n\n".join(([text] if text else []) + [f"【抖音文案】{cap}"]).strip()
+                return {"source_text": merged, "source_kind": "douyin_caption"}
+        # 都没拿到 → 透传链接 + 转发文本给 read 步初判(标注口播未转写)
 
     # 4) 纯文字/其他 → 原样(视频号文字分享 / 临时一次性)
     return {"source_text": text, "source_kind": "text"}
