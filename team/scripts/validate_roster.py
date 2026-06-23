@@ -9,6 +9,7 @@
   2. selector 键 —— 每条 binding/inline 的 selector 只引用 axes ∪ 已用标签键 ∪ name
   3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ resources.yaml(无悬空引用)
   4. card↔string 同源 —— 二者都从同一 descriptor.summary 派生(不可能两份真相)
+  4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
   6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
@@ -111,6 +112,17 @@ def main():
             errs.append(f"[同源] {n}:Agent Card.description != summary")
         if not (card.get("name") and isinstance(card.get("skills"), list)):
             errs.append(f"[A2A] {n}:Agent Card 缺 name/skills(A2A 必填)")
+
+    # 4b. 硬轴显式必填(ADR 0045 防漂移):axes 声明的每个硬轴必须在每个 role/resource 的 labels 里
+    #     显式出现,不许靠 defaults 继承 —— 继承硬轴=漂移向量(同 cc-plugin hand:'*' bug 根)。
+    for r in roles:
+        miss = sorted(a for a in axes if a not in (r.get("labels") or {}))
+        if miss:
+            errs.append(f"[硬轴] role {r.get('name')}:labels 缺显式硬轴 {miss}(硬轴须显式声明,不许继承 defaults)")
+    for x in rv2.load_resources().get("resources", []):
+        miss = sorted(a for a in axes if a not in (x.get("labels") or {}))
+        if miss:
+            errs.append(f"[硬轴] resource {x.get('name')}:labels 缺显式硬轴 {miss}")
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:
