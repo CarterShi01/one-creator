@@ -1,0 +1,33 @@
+# RSSHub 订阅源示例(连接器②,ADR 0042)。
+# 用法:cp feeds.example.yaml feeds.yaml,填真实 route。feeds.yaml 走 gitignore(运行时配置)。
+#
+# url = RSSHub feed 地址。容器内走 RSSHub 服务名:http://rsshub:1200/<route>(由 RSSHUB_BASE 决定基址,
+#       本文件直接写完整 URL 即可;留全路径最直观)。route 目录见 https://docs.rsshub.app/
+# name = 这个源的显示名(进 inbox 的 sender/chat_id,pull 面按它分组)。取个一眼能认的名。
+#
+# 成熟度见 README「覆盖现实」表:B站/Reddit 稳;抖音/X/小红书 需 cookie 且会随平台改版坏;
+# 公众号靠第三方中继;视频号无 route(走连接器① LangBot 人转发)。
+
+feeds:
+  # --- ✅ 成熟稳定(放心订) ---
+  - name: bilibili-某UP主
+    url: http://rsshub:1200/bilibili/user/dynamic/2267573        # B站 UP 主动态(uid 换成真实)
+  - name: reddit-LocalLLaMA
+    url: http://rsshub:1200/reddit/r/LocalLLaMA                  # Reddit 板块新帖(海外源,容器需出海外网)
+
+  # --- ⚠️ 脆源:需 cookie + 偶尔随平台改版失效需修(cookie 写根 .env,compose 注入 RSSHub) ---
+  # 抖音用户文案(只拿文案/链接;视频正文要脑侧 yt-dlp+ASR 二段):
+  # - name: douyin-某账号
+  #   url: http://rsshub:1200/douyin/user/MS4wLjABAAAA...        # 需 DOUYIN_COOKIE(.env → RSSHub 容器 env)
+  # X/Twitter 用户(需 TWITTER_AUTH_TOKEN 之类,平台限制多):
+  # - name: x-某账号
+  #   url: http://rsshub:1200/twitter/user/某handle
+  # 小红书用户(需 cookie,反爬强,route 不稳):
+  # - name: xhs-某账号
+  #   url: http://rsshub:1200/xiaohongshu/user/某id/notes
+
+  # --- ⚠️ 微信公众号:RSSHub 原生无官方接口,靠第三方中继(wechat2rss/搜狗等),需额外配 ---
+  # - name: 公众号-某号
+  #   url: http://rsshub:1200/wechat/...                          # 具体看所用中继的 route,质量看中继
+
+  # --- ❌ 视频号:平台完全封闭,RSSHub 无 route。只能走连接器① LangBot(人转发链接进飞书群)。

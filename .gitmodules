@@ -25,3 +25,6 @@
 [submodule "team/reference/SkillClaw"]
 	path = team/reference/SkillClaw
 	url = https://github.com/AMAP-ML/SkillClaw
+[submodule "external/mcp/inbound/skills/chubbyskills"]
+	path = external/mcp/inbound/skills/chubbyskills
+	url = https://github.com/chubbyguan/chubbyskills.git

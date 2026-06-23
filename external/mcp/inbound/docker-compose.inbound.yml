@@ -1,0 +1,56 @@
+# OC 脑侧入站子系统(ADR 0042)。compose 覆盖片,与根合并:
+#   docker compose -f docker-compose.yml -f external/mcp/inbound/docker-compose.inbound.yml \
+#     --profile inbound up -d oc-inbound-mcp oc-inbox-watcher
+#
+# 收口后:连接器(LangBot 插件,../langbot/)只写 inbox;脑侧两脸同处此片、共享 inbox_reader:
+#   · oc-inbox-watcher = push 面:inotify 监 inbox → workflow 落卡 → oc-revolution 分析(写 kanban.db)。
+#   · oc-inbound-mcp   = pull 面:HTTP MCP,Hermes 对话里查入站日志(只读 inbox)。
+# 两者都复用 hermes-agent:cc 镜像,★覆盖 entrypoint 绕过 s6(否则 s6 拉起整套大脑监督树与正在跑的
+# hermes-agent 争 hermes-home 锁)。pull 只读零 token;push 写 kanban.db(经 hermes_cli)。
+services:
+  oc-inbound-mcp:
+    profiles: ["inbound"]
+    image: one-creator/hermes-agent:cc
+    container_name: oc-inbound-mcp
+    entrypoint: ["/opt/hermes/.venv/bin/python"]   # 绕过 s6,只跑这一个进程
+    command: ["/one-creator/external/mcp/inbound/server.py"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OC_INBOUND_TRANSPORT=http
+      - OC_INBOUND_HOST=0.0.0.0       # 容器内绑 0.0.0.0;tailnet 限制靠 ports 只发布在 TS IP
+      - OC_INBOUND_PORT=8933
+      - OC_LARK_INBOX=/one-creator-inbox
+    volumes:
+      - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro   # 服务代码
+      - ./external/mcp/langbot/inbox:/one-creator-inbox:ro            # ★只读同一个 LangBot inbox(push 写、本服务读)
+    ports:
+      - "${OC_TS_IP:-127.0.0.1}:8933:8933"   # 只在 Ubuntu Tailscale IP 发布,零公网
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # push 面:事件驱动消费者(替代 cron,ADR 0042)。inbox 来文件 → inotify → workflow 落卡。
+  # 脑镜像(有 vendor hermes_cli + 经 hermes-home 连活的 kanban.db);★entrypoint python3 绕 s6。
+  oc-inbox-watcher:
+    profiles: ["inbound"]
+    image: one-creator/hermes-agent:cc
+    container_name: oc-inbox-watcher
+    entrypoint: ["python3"]
+    command: ["/one-creator/external/mcp/inbound/oc_inbox_consume.py", "--watch", "--board", "oc-content"]
+    environment:
+      - HOME=/home/hermes
+      - TZ=Asia/Shanghai
+      - OC_LARK_INBOX=/one-creator-inbox
+      - OC_CONTENT_BOARD=oc-content
+      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
+    volumes:
+      - ./hermes-home:/home/hermes/.hermes        # 活的 kanban.db + config + .env(同脑)
+      - ./workflows:/one-creator/workflows:ro      # workflow.py + oc-content-intel.yaml
+      - ./team:/one-creator/team:ro                # load_roster 读 roster
+      - ./brain-mcp:/one-creator/brain-mcp:ro      # lark_notify(报告推送,workflow 用)
+      - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro   # 消费者 + 共享 reader
+      - ./external/mcp/langbot/inbox:/one-creator-inbox               # ★与插件共享 inbox(插件写 → 这里 inotify 监听)
+    restart: unless-stopped
+    networks:
+      - hermes-net

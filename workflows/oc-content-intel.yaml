@@ -1,0 +1,66 @@
+# OC 内容情报环(ADR 0042):人把刷到的视频号/抖音/公众号素材转发进飞书 MongoAI 群 → LangBot 入站感知
+# → 落卡触发本 workflow → 读取 → 甄别对 OC 是否有用 → 产出"可借鉴评估报告"写 notebook + 推飞书。
+# 镜像 oc-self-evolution-weekly,但触发是【事件驱动·每条素材一实例】(LangBot 经 inbox 触发),source 经 --set 注入。
+name: oc-content-intel
+version: 1
+description: 飞书转发的外部素材(视频号/抖音/公众号链接)→ 读取 → 甄别 → 产出对 OC 的可借鉴评估报告,写 notebook + 推飞书。
+
+# 触发不是 cron,而是 LangBot 入站感知 → 落 inbox → 消费脚本 instantiate(见 external/mcp/langbot/)。
+# 这里留触发说明,workflow 本身与触发正交(ADR 0019)。
+trigger:
+  type: event
+  source: "langbot-feishu-inbound"
+
+inputs:
+  source_url: ""                                                  # 转发素材的链接(--set source_url=...)
+  source_text: ""                                                 # 抽取后的统一文本(截图→VLM/公众号→正文/链接→转写/文字原样,--set source_text=...)
+  source_kind: "text"                                             # 素材类型:screenshot/article/text(抽取分流产出,read 步据此调措辞)
+  slug: "item"                                                    # 报告文件名片段(--set slug=<msgid>,保唯一)
+  notebook_dir: "/notebook/knowledge/oc-content-intel"            # 报告落盘(容器内 /notebook)
+  notebook_url: "https://notebook.enjoyapier.cloud/knowledge/oc-content-intel"
+  feishu: "python3 /one-creator/brain-mcp/lark_notify.py send"    # 推飞书命令(凭证读 .env/env)
+
+defaults:
+  workspace: scratch
+
+tasks:
+  - id: read
+    role: researcher
+    skills: [research]
+    prompt: |
+      有人把一条外部素材转发进飞书,要你读懂它讲什么。
+      素材类型:{{source_kind}}   素材链接:{{source_url}}
+      素材内容(已由入站层抽取统一成文本):
+      {{source_text}}
+      做:① **优先直接读上面已抽取的 source_text** —— 它已按类型抽好:
+         · screenshot = 截图经 VLM OCR+理解出的文字(视频号/小红书截图主力,可能有 [不清] 标记);
+         · article = 公众号/网页正文;· transcribe = 短视频口播转写;· text = 原始转发文字。
+      ② 仅当 source_text 明显太薄、且有链接(article/可访问网页)时,才用 web 工具补读正文。
+         抖音/视频号短视频若 source_text 只是标题/文案(未转写),据其 + 链接落地页可见信息判断,
+         标注"视频口播未转写"。**不硬抓 app 封闭内容。**
+      ③ 输出结构化摘要:它在讲什么、核心观点/方法、面向谁、出处。先甄别:这条对"一人公司 AI 操作系统 OC"
+         **有没有借鉴价值**(有/弱/无 + 一句理由);无价值就直说,后续步骤照走但结论可为"不值得"。
+
+  - id: analyze
+    role: researcher
+    skills: [research]
+    parents: [read]
+    prompt: |
+      基于上一步摘要,把素材里**可能对 OC 有用的点**提炼出来(具体到机制/做法,不泛泛):
+      ① 它解决的问题是什么;② 有什么可迁移到 OC 的理念/技巧/工具/工作流;
+      ③ OC 主轴自查:若借鉴,会不会撞 Hermes 单编排 / board 单写者 / glue-only / 不锁死?先标出来。
+      若上一步已判"无借鉴价值",这里简短给出"为何不适合 OC"即可。
+
+  - id: evolve
+    role: researcher
+    skills: [research]
+    parents: [analyze]
+    prompt: |
+      基于上一步 analyze,产出《OC 可借鉴评估报告》写入 {{notebook_dir}}/{{slug}}.md(目录不存在则建,用 Bash mkdir -p)。
+      报告结构:① 素材是什么(一句)② 对 OC 有没有借鉴价值(有/弱/无 + 理由)③ 若有:最小 glue 怎么接(具体)
+      ④ OC 主轴自查(不撞 Hermes 单编排 / board 单写者 / glue-only / 不锁死)⑤ 处置建议(归档/待办/不动)。
+      **OC 主轴提醒(内联,无需读整摞文档)**:一人公司 AI 操作系统 = Hermes 大脑 + 开源的手,薄 glue 缝起来;
+      使命=能力放大(复利)+ 不被任何技术锁死(思维资产可移植、执行层可换);铁律=能用开源就不自研。
+      **纪律:不自改系统,只提案**(落地走 ADR+PR)。需要时才用 web/读文件查证,别预载整摞文档(会锚定 + 拖慢)。
+      写完用 Bash 跑:{{feishu}} "🧠 OC内容情报已出({{slug}}):本条<值得融X/暂不动Y>,理由<一句>。在线全文 {{notebook_url}}/{{slug}}"
+      (★推的是在线 SilverBullet 链接、点开即看)。

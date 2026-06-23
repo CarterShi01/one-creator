@@ -45,3 +45,4 @@
 | [0039](0039-per-project-assets-centralized-brain-slug-anchor.md) | 每项目资产中心化:脑侧 projects/<slug>/ 权威 + 统一 .oc/ slug 锚 + 手侧物化(扛跨机 + 非 git) | 🟡 proposed | 2026-06-22 | founder, architect |  |
 | [0040](0040-anchor-driven-onboarding-and-oc-init-two-verb.md) | 锚驱动的项目接入与隔离 + oc-init 两动词模型(接入 / --fresh) | ✅ accepted | 2026-06-22 | founder, architect |  |
 | [0041](0041-oc-local-cache-and-readonly-team-consultation-not-blind.md) | .oc/ = 项目本地 OC 缓存(锚 + team/squad 视图)+ 只读团队咨询不受失明约束 | ✅ accepted | 2026-06-22 | founder, architect |  |
+| [0042](0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md) | IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析 | 🟡 proposed | 2026-06-22 | founder, architect |  |
