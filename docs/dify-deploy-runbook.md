@@ -15,6 +15,30 @@
 
 ---
 
+## ✅ 实战记录(2026-06-24 首次部署,北京 VM-0-15,4G,踩过的国内网络坑)
+
+> 结果:**12 服务全 running,pgvector healthy,`/install`=200,4G 机器占 ~1.9G**。下次重建照这节,别重踩。
+
+1. **装 docker:`get.docker.com` 在国内反复 `Connection reset`** → 改**阿里云 apt 源**全程装,绕开 docker.com:
+   ```bash
+   sudo install -m 0755 -d /etc/apt/keyrings
+   sudo curl -fsSL https://mirrors.aliyun.com/docker-ce/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+   sudo chmod a+r /etc/apt/keyrings/docker.asc
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://mirrors.aliyun.com/docker-ce/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" | sudo tee /etc/apt/sources.list.d/docker.list
+   sudo apt-get update && sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   ```
+2. **拉镜像:单个腾讯加速器对某些镜像层恒定 `500`**(重试无效)→ `/etc/docker/daemon.json` 配**多个 fallback**(docker 按序试、一个 500 换下一个):
+   ```json
+   {"registry-mirrors":["https://docker.m.daocloud.io","https://docker.1ms.run","https://mirror.ccs.tencentyun.com"]}
+   ```
+   `sudo systemctl restart docker` 后 `docker compose up -d` 续传即过(已拉的层有缓存)。
+3. **权限**:`deploy` 用户**无 passwordless sudo + 不在 docker 组**。特权 bootstrap(装 docker、写 daemon.json、`usermod -aG docker deploy`)用 **`ubuntu`** 跑;之后 deploy 免 sudo 跑 docker(**deploy 密码不需要**,SSH 密钥登录)。
+4. **端口冲突**:host **已有 nginx 占 80/443**(serving idea.enjoyapier.cloud)→ Dify nginx 改映射到 **8080/8444**:`.env` 设 `EXPOSE_NGINX_PORT=8080` `EXPOSE_NGINX_SSL_PORT=8444`。公网访问将来由 host nginx 反代 `127.0.0.1:8080`(别在 Lighthouse 直开 8080)。
+5. **pgvector**:`.env` 只需 `VECTOR_STORE=pgvector` —— `COMPOSE_PROFILES=${VECTOR_STORE},...` 会自动拉起 pgvector 服务(`profiles: [pgvector]`),连接走 `envs/vectorstores/pgvector.env` 默认值。
+6. **nginx 启动竞速**:首次 `up` 后 nginx `Restarting`,日志 `host not found in upstream "api"`(nginx 比 api 先起、解析不到就硬崩)→ **等 `api` healthy 后 `docker compose up -d` 重建 nginx** 即好。
+
+---
+
 ## 【北京执行机】Part 1 — 前置
 
 ```bash
