@@ -2,7 +2,6 @@
 doc: design
 title: "团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现)"
 adrs: ["0019", "0025"]
-status: implemented-pending-review
 last_reconciled: "2026-06-23"
 ---
 
