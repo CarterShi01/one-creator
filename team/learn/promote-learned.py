@@ -24,6 +24,8 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(REPO, "team", "scripts"))
+import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
 
 
 def _role_division(role):
@@ -104,7 +106,7 @@ def main(argv):
     if res.get("ok") and not a.dry_run:
         shutil.rmtree(os.path.dirname(src), ignore_errors=True)
         res["removed_candidate"] = os.path.relpath(os.path.dirname(src), a.hermes_home)
-        _led = os.path.join(a.hermes_home, ".oc-candidates.json")
+        _led = oc_paths.oc_ledger(a.hermes_home, ".oc-candidates.json")
         if os.path.isfile(_led):
             try:
                 _data = [e for e in json.load(open(_led, encoding="utf-8"))

@@ -99,8 +99,9 @@ tc_LN07() {
   local H; H="$(mktemp -d)"
   local sk="$H/profiles/dev/skills/sd/ln07-cand"; mkdir -p "$sk"
   printf -- '---\nname: ln07-cand\ndescription: 测试候选\n---\n# 全文\nXYZ-marker\n' > "$sk/SKILL.md"
+  mkdir -p "$H/projects/one-creator"
   printf '[{"role":"dev","skill":"ln07-cand","path":"profiles/dev/skills/sd/ln07-cand","learned_at":"2026-06-22","note":"测试来源"}]' \
-    > "$H/.oc-candidates.json"
+    > "$H/projects/one-creator/.oc-candidates.json"
   # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
   local out; out="$(OC_HERMES_HOME="$H" python3 - "$REPO_DIR" <<'PY' 2>&1
 import sys, importlib.util as u
