@@ -403,7 +403,7 @@ def scope_resources(roster, select="*", role=None):
 
 # ─────────── 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)───────────
 def load_resources(path=None):
-    """统一资源注册表(resources.yaml):{marketplaces, resources:[{name,kind,labels,does,...}]}。"""
+    """统一资源注册表(resources.yaml):{marketplaces, resources:[{name,kind,labels,description,...}]}。"""
     p = path or RESOURCES
     return yaml.safe_load(open(p, encoding="utf-8")) or {} if os.path.isfile(p) else {}
 
@@ -463,7 +463,7 @@ def tools_view(registry=None):
         for f in ("transport", "endpoint", "identity", "targets"):
             if f in r:
                 t[f] = r[f]
-        t["does"] = r.get("does", "")
+        t["does"] = r.get("description", "")   # 输出键 does 保留(tools.yaml legacy/webui 契约);源字段已改名 description
         for f in ("note", "ref"):
             if f in r:
                 t[f] = r[f]
@@ -473,7 +473,7 @@ def tools_view(registry=None):
 
 def skill_descriptions(registry=None):
     reg = registry or load_resources()
-    return {r["name"]: r.get("does", "") for r in reg.get("resources", []) if r.get("kind") == "skill"}
+    return {r["name"]: r.get("description", "") for r in reg.get("resources", []) if r.get("kind") == "skill"}
 
 
 def plugin_descriptions(registry=None):
@@ -483,7 +483,7 @@ def plugin_descriptions(registry=None):
     for r in reg.get("resources", []):
         if r.get("kind") != "plugin":
             continue
-        e = {"description": r.get("does", "")}
+        e = {"description": r.get("description", "")}
         if r.get("url"):
             e["url"] = r["url"]
         if r.get("license"):

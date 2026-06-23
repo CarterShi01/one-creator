@@ -50,7 +50,7 @@ def _load_roster():
 
 def roster_query(role=None, capability=None, division=None, tier=None):
     """Query the roster (23 roles × 11 div). role=exact name → full record; else filter
-    by capability (keyword over does/skills/toolsets) / division / tier; None = list all."""
+    by capability (keyword over description/skills/toolsets) / division / tier; None = list all."""
     roles = _load_roster()
     if not roles:
         return {"error": "roster 读不到(team/roster.yaml 未挂载?设 OC_TEAM_DIR)"}
@@ -207,7 +207,7 @@ def project_resource_candidates(project=None, hand="cc"):
             continue
         if labels.get("hand") not in (None, "*", hand):
             continue
-        out[r["kind"]].append({"name": r.get("name"), "does": (r.get("does") or "").strip()})
+        out[r["kind"]].append({"name": r.get("name"), "does": (r.get("description") or "").strip()})
     return {"project": project or "*", "hand": hand,
             "counts": {k: len(v) for k, v in out.items()}, "candidates": out}
 

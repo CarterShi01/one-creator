@@ -114,7 +114,7 @@ def build():
     for x in resources:
         name, kind = x.get("name"), x.get("kind")
         cons = sorted(consumers.get((kind, name), []))
-        does = (x.get("does") or "").strip()
+        does = (x.get("description") or "").strip()   # 读源字段(已改名 description);下游输出键 does 保留(webui 契约)
         health = []
         # 孤儿:可绑定类(skill/plugin)无任何角色消费(cli=ambient/toolset 不算孤儿)
         if kind in ("skill", "plugin") and not cons:

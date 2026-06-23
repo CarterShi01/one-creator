@@ -39,7 +39,7 @@
               "tags": {"type": "array", "items": {"type": "string"}}
             }
           },
-          "does": {"type": "string"},
+          "description": {"type": "string"},
           "invoke": {"type": "string"},
           "transport": {"enum": ["http", "stdio", "cli"]},
           "endpoint": {"type": "string"},
