@@ -106,7 +106,7 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 
 ### #2 版本戳 + 漂移自检,杜绝「Mac 声明陈旧」
 多机最常见坑:你在 Ubuntu 改了 roster,Mac 还按旧角色/旧工具跑。机制:
-- `--apply` 物化时写 **`~/.claude/.oc-harness-version`**(记 `sha`=本次声明的 git HEAD、`repo`=仓库路径、`agents`=生成的角色)。
+- `--apply` 物化时写 **`~/.claude/oc/harness-version`**(手全局戳收进 CC 配置目录 `oc/`,ADR 0041;记 `sha`=本次声明的 git HEAD、`repo`=仓库路径、`agents`=生成的角色)。
 - **session-start hook** 每次开场读它,比对仓库当前 HEAD(**纯本地、不联网**):落后就在 surface 里加一句
   `⚠️ OC 声明已变…先 git pull 再 --apply 重新物化`。便宜、自动、不烦人。验证:`selftest_projector.py`(18/18,含漂移用例)。
 
@@ -120,6 +120,6 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
   只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 `/work` + hooks + 合并 settings(幂等)+ 打印
   brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
 - ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`oc-init.sh` 一键上新机;**#1** board 按 repo 身份寻址
-  (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `.oc-harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。
+  (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `oc/harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。
 - ✅ **brain-mcp 注册已自动**(apply.sh 内置 P1 块,座舱 :8932 默认 / `OC_BRAIN_PORT=8930` 失明);装好后只剩设 `OC_TS_IP` + 首次本机 `claude` 登录。
 - Codex 对等 = 未来 `team/bridge/codex/`(其隔离/工具收窄机制另核,ADR 0013)。

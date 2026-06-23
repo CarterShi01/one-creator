@@ -20,25 +20,27 @@ command -v python3 >/dev/null 2>&1 || exit 0
 python3 - 2>/dev/null <<'PY' || exit 0
 import json, os, time, urllib.request
 
-# 1) board slug = 从 cwd 上溯最近的 .oc/project 锚
+# 1) board slug + 该项目 .oc/ 目录 = 从 cwd 上溯最近的 .oc/project 锚
 def find_board():
     d = os.getcwd()
     while d and d != "/":
-        p = os.path.join(d, ".oc", "project")
+        ocd = os.path.join(d, ".oc")
+        p = os.path.join(ocd, "project")
         if os.path.isfile(p):
             try:
                 v = open(p, encoding="utf-8").read().strip().splitlines()
-                return (v[0].strip() if v else "") or os.path.basename(d)
+                return ((v[0].strip() if v else "") or os.path.basename(d)), ocd
             except Exception:
-                return os.path.basename(d)
+                return os.path.basename(d), ocd
         d = os.path.dirname(d)
-    return ""
-board = find_board()
+    return "", None
+board, ocdir = find_board()
 if not board:
     raise SystemExit(0)
 
-# 2) last-seen + 限流(同 board 默认 60s 最多查一次)
-seen_path = os.path.expanduser(f"~/.oc-board-seen-{board}.json")
+# 2) last-seen + 限流(ADR 0041:per-project 缓存住 <repo>/.oc/;无锚目录兜底手侧)
+seen_path = (os.path.join(ocdir, "board-seen.json") if ocdir
+             else os.path.expanduser(f"~/.oc-board-seen-{board}.json"))
 try:
     state = json.load(open(seen_path, encoding="utf-8"))
 except Exception:

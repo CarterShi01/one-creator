@@ -20,7 +20,7 @@ import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from oc_project import oc_slug  # noqa: E402 — 锚驱动判据,与 squad_gate 共用(docs/design/onboarding.md §3)
+from oc_project import oc_slug, oc_dir  # noqa: E402 — 锚驱动判据,与 squad_gate 共用(docs/design/onboarding.md §3)
 
 LIVE = {"todo", "ready", "running", "blocked"}
 
@@ -115,7 +115,8 @@ def main():
     ttl = int(os.environ.get("OC_GATE_TTL", "60"))
     timeout = float(os.environ.get("OC_GATE_TIMEOUT", "3"))
     now = int(time.time())
-    cache = os.path.expanduser(f"~/.oc-gate-{slug}.json")
+    _ocd = oc_dir(slug)                                       # ADR 0041:per-project 缓存住 <repo>/.oc/
+    cache = os.path.join(_ocd, "gate.json") if _ocd else None  # None=无匹配锚 → 不缓存(读写 try/except 已容 None)
     if not os.environ.get("OC_GATE_FIXTURE"):
         try:
             c = json.load(open(cache, encoding="utf-8"))
