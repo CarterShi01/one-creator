@@ -33,6 +33,8 @@ jobs:
         run: python3 team/scripts/manifest.py --selftest
       - name: projector selftest(project(manifest,engine)+ 失明不变式)
         run: python3 team/scripts/projector.py --selftest
+      - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
+        run: python3 team/scripts/materialize.py --selftest
       - name: as-code 一致性闸(--regen 全量比对 .gen)
         run: python3 team/scripts/validate_roster.py --regen
       - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)

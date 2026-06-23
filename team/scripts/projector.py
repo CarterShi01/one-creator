@@ -177,13 +177,17 @@ def emit_ruler(manifest, label=None):
 
 
 def self_supplement(manifest, engine):
-    """ruler 投不了的部分(plugin 装 / 权限收窄 tool-policy / hook)由平台 adapter 补。
-    = bridge/<adapter>/apply.sh。Phase 2:adapter 存在则标注可补(真调用在 Phase 3 flip CC→ruler 时接);
-    缺 adapter 不报错(纯 MCP 平台靠 ruler 即可当手)。"""
-    adapter = os.path.join(BRIDGE, platform_adapter(engine), "apply.sh")
-    if os.path.isfile(adapter):
-        return adapter   # 存在 = 该平台 self_supplement 可用(plugin/permission/hook)
-    return None
+    """ruler 投不了的【个性化 kind】真物化计划(ADR 0045 P4):经 materialize.py 按 (kind×hand) 派发。
+    今天 cc-plugin × claude-code 一格(claude plugin marketplace add + install,纯 CLI 零计费);
+    cc-workflow / codex-* 待真资源各加一格。返回 {kind: plan} 或 {}(无个性化资源 / 该手无物化器)。
+    执行 = `materialize.py --apply`(per-enable)或 bridge/<adapter>/apply.sh(批量)。"""
+    try:
+        import materialize as mz
+    except Exception:  # noqa: BLE001 — materialize 不可用 → 退化成空(不报错,纯 MCP 平台靠 ruler 即可当手)
+        return {}
+    res = manifest.get("resources", {}) or {}
+    resources = {"cc-plugin": res.get("plugins", []) or []}   # manifest 复数键 plugins(P3 保留)→ cc-plugin 名单
+    return mz.materialize_plan(resources, engine, mz.load_marketplaces())
 
 
 # ─────────────────────── ★统一入口:project(manifest, engine)★ ───────────────────────
@@ -206,8 +210,9 @@ def project(manifest, engine, dest=None):
         why = "ruler 不可用" if not ruler_available() else "engines.yaml 缺 ruler_agent"
         print(f"⚠ {engine} 为 ruler 后端但 {why} → guard 降级:.ruler/ 草案 {stage}(skills={ns} mcp={nt})")
         print("  真投影需:`npm i -g @intellectronica/ruler` + engines.yaml ruler_agent。")
-        if supp:
-            print(f"  self_supplement 可补(plugin/权限/hook):{os.path.relpath(supp, TEAM)}")
+        for kind, plan in (supp or {}).items():
+            print(f"  self_supplement[{kind}]: marketplace+{len(plan.get('marketplace_add', []))} "
+                  f"install+{len(plan.get('install', []))}(materialize.py --apply 真装)")
         return 2  # guard exit(非失败:未装外部工具的诚实降级)
     root = dest or stage
     if dest:                                   # 真投影:把 .ruler 放到目标根再 apply
@@ -222,8 +227,9 @@ def project(manifest, engine, dest=None):
     print(f"ruler apply [{agent}] {mode}(skills={ns} mcp={nt};rc={r.returncode})")
     if r.returncode != 0:
         print((r.stderr or r.stdout or "")[-400:])
-    if supp:
-        print(f"  self_supplement(plugin/权限/hook):{os.path.relpath(supp, TEAM)}")
+    for kind, plan in (supp or {}).items():
+        print(f"  self_supplement[{kind}]: marketplace+{len(plan.get('marketplace_add', []))} "
+              f"install+{len(plan.get('install', []))}(materialize.py --apply 真装)")
     return r.returncode
 
 

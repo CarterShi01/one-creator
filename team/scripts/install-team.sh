@@ -130,32 +130,8 @@ PY
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
     if [ -f "$TEAM_DIR/resources.yaml" ]; then
-      mapfile -t CMDS < <(python3 - "$TEAM_DIR/resources.yaml" "$dist/resources.json" <<'PY'
-import sys, yaml, json
-pf, res_p = sys.argv[1:3]
-P = yaml.safe_load(open(pf)) or {}
-mkts = P.get('marketplaces', {}) or {}                  # ADR 0036:marketplace 目录在 resources.yaml(统一注册表)
-plugs = (json.load(open(res_p)) or {}).get('plugins', []) or []   # ADR 0034 v2:selector 压平后(已含 defaults/division/role 三层 + 就近覆盖)
-adds, installs, skillkit, seen = [], [], [], set()
-for entry in plugs:
-    mkt, plugin = (entry.split('/', 1) + [None])[:2] if '/' in entry else (entry, None)
-    if mkt == 'official':
-        # 官方源理论上"自动可用",但实测部分 CC 版本不自动注册 → 显式 add anthropics/claude-plugins-official
-        if 'official' not in seen: adds.append(('official', 'anthropics/claude-plugins-official')); seen.add('official')
-        if plugin: installs.append(f'{plugin}@claude-plugins-official')
-        continue
-    spec = mkts.get(mkt, {})
-    if spec.get('type') == 'github':
-        market = spec.get('name', mkt)   # ★实际注册名(claude plugin add 后的名),不是 OC 别名;否则 install 找不到
-        if mkt not in seen: adds.append((mkt, spec['repo'])); seen.add(mkt)
-        if plugin: installs.append(f'{plugin}@{market}')
-    elif spec.get('type') == 'skillkit':
-        skillkit.append(spec['repo'])
-for mkt, repo in adds: print(f'MARKETPLACE {repo}')
-for i in installs: print(f'INSTALL {i}')
-for s in skillkit: print(f'SKILLKIT {s}')
-PY
-)
+      # ADR 0045 P4:cc-plugin 物化命令由单一真相源 materialize.py 出(install-team 批量 / per-enable / self_supplement 共用,不再内联重复)
+      mapfile -t CMDS < <(python3 "$TEAM_DIR/scripts/materialize.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/resources.yaml")
       if command -v claude >/dev/null 2>&1; then
         ( export CLAUDE_CONFIG_DIR="$cc"
           for c in "${CMDS[@]}"; do case "$c" in
