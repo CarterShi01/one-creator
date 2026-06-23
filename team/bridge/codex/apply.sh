@@ -145,8 +145,10 @@ for h in (ambient.get("hooks") or []):
 # 命令降级(Codex 无 slash → 当创始人提这个意图时,读对应 spec 照做)。
 # bridge/commands/*.md 是平台中立单一 spec,按 frontmatter surfaces 投;含 'codex' 的降级成下面这段。
 cmd_dir = os.path.join(team, "bridge", "commands")
+cmd_out = os.path.join(HOME, "oc-commands")   # 盒子本地 spec 副本(盒子无 repo → 随 AGENTS.md ship,指针指本地)
 cmd_lines = []
 if os.path.isdir(cmd_dir):
+    os.makedirs(cmd_out, exist_ok=True)
     for fn in sorted(os.listdir(cmd_dir)):
         if not fn.endswith(".md") or fn == "README.md":
             continue
@@ -159,10 +161,13 @@ if os.path.isdir(cmd_dir):
                 fm = {}
         if "codex" not in (fm.get("surfaces") or ["cc"]):
             continue
+        # 把 spec 随 AGENTS.md ship 到盒子本地(盒子无 repo)→ 离线可读;AGENTS.md 只列指针,procedure
+        # 进单独文件按需读 = 不撑爆 always-on 上下文(per-hand 投影,不分裂单一源:源仍是 bridge/commands)。
+        open(os.path.join(cmd_out, fn), "w", encoding="utf-8").write(txt)
         cmd_lines.append(f"- **/{fn[:-3]}**:{fm.get('description', '')}"
-                         f"(无 slash;有此意图时读 team/bridge/commands/{fn} 照其步骤做)")
+                         f"(无 slash;有此意图时读 `$CODEX_HOME/oc-commands/{fn}` 照其步骤做)")
 if cmd_lines:
-    lines += ["", "## 命令(Codex 无 slash → 当创始人提这个意图时,照对应 spec 做)"] + cmd_lines
+    lines += ["", "## 命令(Codex 无 slash → 提这意图时照对应 spec 做;spec 已随附 oc-commands/,离线可读)"] + cmd_lines
 
 lines += [
     "",

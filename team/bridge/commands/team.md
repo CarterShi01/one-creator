@@ -1,7 +1,7 @@
 ---
 description: "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文"
 argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"
-surfaces: [cc]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不物化进 Hermes:动词在 Hermes 是原生(见 README)。
+surfaces: [cc, codex]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。绝不物化进 Hermes:动词在 Hermes 是原生(见 README)。
 # 注:/team 的【只读咨询】(team_surface/team_roster/team_resources)= **任何手可读**(ADR 0041:读团队真相不在执行路径,不违反失明)。
 # 【写/编排】(enable→写 squad / discuss→team_discuss)= cockpit-only(:8932);远程打工手能咨询、改不了,跑写会得到清晰"不在本面"。拆卡已迁 /work plan(看板/卡归 /work)。
 ---
