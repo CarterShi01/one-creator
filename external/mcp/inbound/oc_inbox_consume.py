@@ -69,6 +69,13 @@ def instantiate(item, *, board, workflow, dry, source_text=None, source_kind="te
            "--set", f"source_text={source_text}",
            "--set", f"source_kind={source_kind}",
            "--set", f"slug={slug}"]
+    # evolve 由 host claude -p worker 做 → 需 host 路径(覆盖 yaml 的容器路径默认)。经 watcher env 配。
+    for key, env in (("notebook_dir", "OC_REPORT_NOTEBOOK_DIR"),
+                     ("notebook_url", "OC_REPORT_NOTEBOOK_URL"),
+                     ("feishu", "OC_REPORT_FEISHU")):
+        v = os.environ.get(env)
+        if v:
+            cmd += ["--set", f"{key}={v}"]
     if dry:
         cmd.append("--dry")
     r = subprocess.run(cmd, capture_output=True, text=True)

@@ -52,16 +52,15 @@ tasks:
       若上一步已判"无借鉴价值",这里简短给出"为何不适合 OC"即可。
 
   - id: evolve
-    role: oc-revolution
-    skills: [write-adr-from-decision]
+    role: researcher
+    skills: [research]
     parents: [analyze]
     prompt: |
-      你是 OC 自我进化架构师。**先读 charter `/one-creator/team/roles/oc-revolution.md` + OC 现状真相源
-      `/one-creator/docs/design/`(README + system-model 起)+ mission `/one-creator/CLAUDE.md`**;
-      判断旧决策后果时再按需翻对应 `/one-creator/docs/adr/` 那一篇(别预载整摞 — 会锚定,ADR-0023)。
-      基于上一步分析,产出《OC 可借鉴评估报告》(ADR 草案级:Context / 这条素材是什么 / Considered:值得融或不融 /
-      Decision(融的话最小 glue 怎么接;不融的话为什么)/ Consequences / 落地路径)写入
-      {{notebook_dir}}/{{slug}}.md(目录不存在则建)。
-      纪律:**不自改系统,只提案**(落地走正常 ADR+PR);能上游 PR 的优先反哺社区。
-      写完用 `{{feishu}} "🧠 OC内容情报已出({{slug}}):本条<值得融X/暂不动Y>,理由<一句>。在线全文 {{notebook_url}}/{{slug}}"` 推飞书
+      基于上一步 analyze,产出《OC 可借鉴评估报告》写入 {{notebook_dir}}/{{slug}}.md(目录不存在则建,用 Bash mkdir -p)。
+      报告结构:① 素材是什么(一句)② 对 OC 有没有借鉴价值(有/弱/无 + 理由)③ 若有:最小 glue 怎么接(具体)
+      ④ OC 主轴自查(不撞 Hermes 单编排 / board 单写者 / glue-only / 不锁死)⑤ 处置建议(归档/待办/不动)。
+      **OC 主轴提醒(内联,无需读整摞文档)**:一人公司 AI 操作系统 = Hermes 大脑 + 开源的手,薄 glue 缝起来;
+      使命=能力放大(复利)+ 不被任何技术锁死(思维资产可移植、执行层可换);铁律=能用开源就不自研。
+      **纪律:不自改系统,只提案**(落地走 ADR+PR)。需要时才用 web/读文件查证,别预载整摞文档(会锚定 + 拖慢)。
+      写完用 Bash 跑:{{feishu}} "🧠 OC内容情报已出({{slug}}):本条<值得融X/暂不动Y>,理由<一句>。在线全文 {{notebook_url}}/{{slug}}"
       (★推的是在线 SilverBullet 链接、点开即看)。
