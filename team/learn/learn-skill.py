@@ -58,7 +58,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
         f"    hand: '{labels['hand']}'\n"
         f"    project: '{labels['project']}'\n"
         f"    division: {labels['division']}\n"
-        f"  does: {json.dumps(str(fm['description']), ensure_ascii=False)}\n"
+        f"  description: {json.dumps(str(fm['description']), ensure_ascii=False)}\n"
     )
 
     if os.path.isfile(dest) and not force:
@@ -88,7 +88,8 @@ def main(argv):
     ap.add_argument("--hand", default="*")
     ap.add_argument("--project", default="*")
     ap.add_argument("--division", default="engineering")
-    ap.add_argument("--from", dest="source", default="session", choices=["session", "candidate"])
+    ap.add_argument("--from", dest="source", default="session",
+                    choices=["session", "candidate", "reverse-import"])
     ap.add_argument("--team-dir", default=os.path.join(REPO, "team"))
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--dry-run", action="store_true")

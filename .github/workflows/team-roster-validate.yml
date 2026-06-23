@@ -35,6 +35,8 @@ jobs:
         run: python3 team/scripts/projector.py --selftest
       - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
         run: python3 team/scripts/materialize.py --selftest
+      - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)
+        run: python3 team/learn/reverse-import.py --selftest
       - name: as-code 一致性闸(--regen 全量比对 .gen)
         run: python3 team/scripts/validate_roster.py --regen
       - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
