@@ -48,3 +48,5 @@
 | [0042](0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md) | IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析 | ↩️ superseded | 2026-06-22 | founder, architect | → 0044 |
 | [0043](0043-im-inbound-routing-capability-mesh.md) | IM 入站路由 + 能力网格:消息→认证分级→(固定流|现场规划)→受限资源执行(薄路由器,复用既有引擎) | ↩️ superseded | 2026-06-23 | founder, architect | → 0044 |
 | [0044](0044-external-info-interaction-two-planes-hub-and-mcp-gateway.md) | 外部信息交互:A/B 双线 + 信息交互官枢纽 + 单 MCP gateway(三客户端共指,L1/L2/L3) | ✅ accepted | 2026-06-23 | founder, architect | 取代 ['0042', '0043'] |
+| [0045](0045-capability-kind-two-families-hand-fused-materializer.md) | 能力 kind 二族(标准件/个性化)+ hand-fused 命名 + (kind×hand) 物化器 | 🟡 proposed | 2026-06-24 | founder, architect |  |
+| [0046](0046-reverse-projection-gated-skill-promote.md) | 能力反向投射 + 有门 skill-promote(手商店 → 中心抽象) | 🟡 proposed | 2026-06-24 | founder, architect |  |
