@@ -101,8 +101,8 @@ def build():
             for kind, nm in rres._as_refs(item, reg):
                 direct.add((kind, nm))
         role_views.append({
-            "name": rv["name"], "division": rv.get("division"), "tier": rv.get("tier"),
-            "autonomy": rv.get("autonomy"), "hand": rv.get("hand"),
+            "name": rv["name"], "division": rv.get("division"), 
+            "hand": rv.get("hand"),
             "is_orchestrator": rv.get("is_orchestrator", False),
             "does": rv.get("description", ""),
             "resources": {k: res.get(k, []) for k in rres.RESOURCE_KINDS},

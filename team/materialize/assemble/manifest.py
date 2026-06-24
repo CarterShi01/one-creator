@@ -91,7 +91,6 @@ def manifest_for_profile(role, roster, registry=None):
             "external_bridge": hand not in (None, "none", "hermes"),
             "routing_description": rres.render_hermes_description(description),   # = description 本体
             "agent_card": rres.render_agent_card(name, description, skills=card_skills, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
-            "tier": labels.get("tier", "default"),
         },
         "enforcement": {
             "disabled_toolsets": role.get("disabled_toolsets", []),

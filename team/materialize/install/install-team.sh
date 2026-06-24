@@ -41,9 +41,8 @@ mapfile -t LINES < "$TEAM_DIR/.gen/roles.tsv"
 [ "${#LINES[@]}" -gt 0 ] || { echo "✗ .gen/roles.tsv 为空(roster 无可建角色?)">&2; exit 1; }
 
 for line in "${LINES[@]}"; do
-  IFS='|' read -r role tier hand <<< "$line"
+  IFS="|" read -r role hand <<< "$line"
   [ -z "$role" ] && continue
-  if [ "$tier" = "optional" ] && [ "$WITH_ALL" -ne 1 ]; then echo "  · 跳过 optional '$role'(--all 才建)"; continue; fi
   dist="$TEAM_DIR/.gen/profiles/$role"   # ADR 0015:gen-profiles.py 生成的分发 staging(源 = roles/$role.md)
   [ -d "$dist" ] || { echo "  ⚠ 缺生成分发 $dist(roles/$role.md 缺失?),跳过 [raw行=「$line」]">&2; continue; }
   echo "── $role"

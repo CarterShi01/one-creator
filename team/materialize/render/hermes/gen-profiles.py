@@ -12,7 +12,7 @@ role 能力面是 A2A-native descriptor,这里渲染成两份投影:
   · config.overrides.yaml ← model + toolsets(resolved)+ agent.disabled_toolsets + mcp_servers(resolved→resources.yaml 端点)
   · distribution.yaml   ← native manifest
   · resources.json      ← 压平后的 {skills,mcp,plugins,toolsets}(install-team / cc-adapter 消费,不再 re-parse roster)
-另:.gen/roles.tsv(name|tier|hand,install-team 角色清单)· .gen/agent-cards/<role>.json
+另:.gen/roles.tsv(name|hand,install-team 角色清单)· .gen/agent-cards/<role>.json
 
 hand != none → external_bridge(human-driven CC);handoff dispatcher 据此分流。可重跑(从头重建 .gen/)。
 用法:python3 gen-profiles.py [<roster.yaml>]   # 默认 team/roster.yaml
@@ -71,7 +71,7 @@ def main(roster_path=None):
     os.makedirs(CARDS, exist_ok=True)
 
     n = ext = 0
-    rows = []  # name|tier|hand —— install-team 角色清单真相源
+    rows = []  # name|hand —— install-team 角色清单真相源
     for r in roster.get("roles", []):
         role = r.get("name")
         soul_src = os.path.join(TEAM, "core", "roles", f"{role}.md")
@@ -138,7 +138,7 @@ def main(roster_path=None):
         with open(os.path.join(CARDS, f"{role}.json"), "w", encoding="utf-8") as f:
             json.dump(card, f, ensure_ascii=False, indent=2)
 
-        rows.append(f"{role}|{labels.get('tier', 'default')}|{hand or 'none'}")
+        rows.append(f"{role}|{hand}")
         n += 1
         ext += is_external
 

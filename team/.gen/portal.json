@@ -14,7 +14,7 @@
     "orphans": 0,
     "no_desc": 0,
     "thin_roles": 6,
-    "pending_promote": 1,
+    "pending_promote": 0,
     "pending_suggestions": 0
   },
   "resources": [
@@ -708,7 +708,7 @@
       "kind": "mcp",
       "labels": {
         "kind": "mcp",
-        "hand": "none",
+        "hand": "hermes",
         "project": "*",
         "division": "meta",
         "tags": [
@@ -1855,9 +1855,7 @@
     {
       "name": "team-consult",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge",
       "resources": {
@@ -1873,9 +1871,7 @@
     {
       "name": "team-discuss",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge",
       "resources": {
@@ -1891,9 +1887,7 @@
     {
       "name": "cto",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "autonomous",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": true,
       "does": "路由型总指挥(通用/默认编排器,持 kanban-orchestrator 能力;领域编排器可在各自域内拆卡,非 cto 专属):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge",
       "resources": {
@@ -1912,8 +1906,6 @@
     {
       "name": "architect",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
@@ -1940,8 +1932,6 @@
     {
       "name": "dev",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署",
@@ -1969,8 +1959,6 @@
     {
       "name": "frontend",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署",
@@ -1997,8 +1985,6 @@
     {
       "name": "qa",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审",
@@ -2025,8 +2011,6 @@
     {
       "name": "security",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge",
@@ -2052,8 +2036,6 @@
     {
       "name": "code-reviewer",
       "division": "engineering",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge",
@@ -2079,8 +2061,6 @@
     {
       "name": "devops",
       "division": "engineering",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现",
@@ -2107,8 +2087,6 @@
     {
       "name": "pm",
       "division": "product",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge",
@@ -2132,8 +2110,6 @@
     {
       "name": "designer",
       "division": "design",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "UX/UI 设计:交互、视觉、信息架构、可访问性",
@@ -2158,8 +2134,6 @@
     {
       "name": "data",
       "division": "data",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线",
@@ -2185,8 +2159,6 @@
     {
       "name": "mongolist",
       "division": "domain",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)",
@@ -2206,8 +2178,6 @@
     {
       "name": "content-writer",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "内容创作:种草/科普/文案内容草稿,品牌嗓音",
@@ -2231,8 +2201,6 @@
     {
       "name": "growth",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "增长:转化漏斗、裂变路径、留存、增长实验",
@@ -2256,8 +2224,6 @@
     {
       "name": "marketing-lead",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge",
@@ -2282,8 +2248,6 @@
     {
       "name": "seo",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "SEO/ASO:关键词、内容结构、应用商店优化",
@@ -2308,8 +2272,6 @@
     {
       "name": "social-media",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)",
@@ -2332,8 +2294,6 @@
     {
       "name": "sales",
       "division": "gtm-sales",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)",
@@ -2357,8 +2317,6 @@
     {
       "name": "finance",
       "division": "ops-finance",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)",
@@ -2383,8 +2341,6 @@
     {
       "name": "support",
       "division": "ops-support",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "客服:意图分类、回复草稿、升级规则",
@@ -2407,8 +2363,6 @@
     {
       "name": "researcher",
       "division": "strategy",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)",
@@ -2430,9 +2384,7 @@
     {
       "name": "oc-revolution",
       "division": "meta",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。",
       "resources": {
@@ -2454,9 +2406,7 @@
     {
       "name": "info-interaction-officer",
       "division": "meta",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。",
       "resources": {
@@ -2477,9 +2427,7 @@
     {
       "name": "team-builder",
       "division": "meta",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo",
       "resources": {
@@ -2503,8 +2451,6 @@
     {
       "name": "ruthless-vc",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge",
@@ -2523,9 +2469,7 @@
     {
       "name": "notebook-gardener",
       "division": "knowledge",
-      "tier": "optional",
-      "autonomy": "autonomous",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送",
       "resources": {
@@ -2544,9 +2488,7 @@
     {
       "name": "notebook-synthesizer",
       "division": "knowledge",
-      "tier": "optional",
-      "autonomy": "autonomous",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送",
       "resources": {
@@ -2565,8 +2507,6 @@
     {
       "name": "notebook-editor",
       "division": "knowledge",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送",
@@ -2745,21 +2685,6 @@
       "tool_exists": null
     }
   ],
-  "candidates": [
-    {
-      "role": "dev",
-      "skill": "one-creator-dev-pitfalls",
-      "path": "profiles/dev/skills/software-development/one-creator-dev-pitfalls",
-      "desc": "one-creator 项目 dev 踩坑记录：ruler emit、brain-mcp 调试等可复用的 pitfall 和 conformance 验证方法。",
-      "content": "---\nname: one-creator-dev-pitfalls\ndescription: one-creator 项目 dev 踩坑记录：ruler emit、brain-mcp 调试等可复用的 pitfall 和 conformance\n  验证方法。\nversion: 1.0.0\nauthor: dev\nlicense: MIT\nplatforms:\n- linux\nmetadata:\n  hermes:\n    tags:\n    - one-creator\n    - dev\n    - pitfall\n    - ruler\n    - brain-mcp\n  oc:\n    provenance: learned\n    role: dev\n    source: reflux\n    learned_at: '2026-06-21'\n    note: '- (2026-06-20 17:04) [one-creator][dev] 自动 deposit · t_b439753c: [blocked]\n      缺凭证'\n---\n\n# one-creator Dev Pitfalls\n\ndev 在 one-creator 项目中踩过的坑和可复用做法。只收真正改变未来做法的高价值结论。\n\n---\n\n## Pitfall 1: ruler emit .ruler/ 时 MCP 端点 transport 分流\n\n**现象**: ruler apply rc=0 但 .mcp.json 里某个 mcp server 静默丢失，无报错。\n\n**根因**: ruler emit .ruler/ 时，MCP 端点必须按 transport 类型分流写法：\n- `http` transport → 写 `url=`\n- `stdio` / `cli` transport → 写 `command=` + `args=`\n\n混写（比如 http 端点同时写了 command+args，或 stdio 端点写了 url）会让 ruler apply 静默丢掉那个 mcp server，**无任何报错**。\n\n**正确做法**:\n```yaml\n# http transport\nmcpServers:\n  some-http-server:\n    url: \"http://localhost:8080/mcp\"\n\n# stdio transport\nmcpServers:\n  some-stdio-server:\n    command: \"npx\"\n    args: [\"-y\", \"@some/mcp-server\"]\n```\n\n**Conformance 验证**（必须做）:\nruler apply 返回 rc=0 **不等于** 配置真的生效。必须实测 .mcp.json 真到达：\n1. 检查目标路径下 .mcp.json 内容是否完整\n2. 验证 mcp server 是否可被实际连接（用 hermes mcp test 或实际调用验证）\n\n---\n\n## Pitfall 2: brain-mcp work_next 拿不到卡 —— scope 注册位置陷阱\n\n**现象**: cc-mock e2e 调 work_next 拿不到卡，但手动检查 brain-mcp 数据看起来正常。\n\n**根因**: brain-mcp 的注册 scope 决定了哪些 cwd 能看到数据：\n- `--scope user` → 全局注册，所有 cwd 都可见\n- `--scope project` → 只在当前 cwd（项目目录）注册，切换到别的 cwd 就看不到\n\n最常见的假阴性根因：brain-mcp 是按 `--scope user` 注册的，但测试/调用时 cwd 不在预期路径，或者反过来——brain-mcp 是 project-scope 注册的，但调用方在别的 cwd 下执行 work_next。\n\n**调试 checklist**:\n1. 先查 brain-mcp 注册 scope：`hermes mcp list` 看对应 server 的 scope\n2. 确认当前 cwd 和 brain-mcp 注册时的 cwd 是否一致\n3. 如果 scope=project 但需要在多处访问 → 改为 `--scope user` 重新注册\n\n---\n\n## Pitfall 3: 自动 deposit 任务反复 blocked —— 缺凭证未预检\n\n**现象**: 自动 deposit 任务（如 t_b439753c、t_c08fd414 等）多次 blocked，原因都是\"缺凭证\"，每次都要等人工补凭证才能继续。\n\n**根因**: dev 在接 task 时没有先做凭证预检，直接开始执行，跑到外部调用/构建步骤才发现有凭证缺失，浪费了整轮执行。\n\n**正确做法**（接 task 时必做预检）:\n1. 先看 task 描述里有没有提到外部 provider / 构建步骤\n2. 快速检查对应凭证是否在 `external/router/config.yaml` 里已配置（绝不碰 .env 里的 ANTHROPIC_API_KEY 等绕过 router 的键）\n3. 如果凭证明显缺失 → 直接 `kanban_block(reason=\"缺凭证: 需要配置 XXX\")`，不要白跑\n4. 凭证问题属于\"碰红线即停\"范畴，不要自己猜着补\n\n**预防**: 所有涉及 external/router 外部调用的 task，接卡第一件事就是查凭证，不预检就是浪费轮次。\n\n---\n\n## Pitfall 4: external hand failed —— 构建炸了的标准排查路径\n\n**现象**: 自动 deposit 任务 external hand failed，报错\"构建炸了\"，多次重试都失败（如 t_5a083c92、t_2af98f74、t_874b8f25、t_d82378e8）。\n\n**根因**: external hand 构建失败通常有几类原因，需要按固定顺序排查，而不是反复重试同样的命令。\n\n**标准排查路径**（按顺序）:\n1. **先看完整构建日志** —— 不要只看最后一行报错，往前翻找第一个 ERROR/WARNING\n2. **检查构建环境依赖** —— 是否缺少系统包 / 构建工具版本不对（如 gcc、make、python-dev）\n3. **检查 external/ 目录下的构建脚本** —— 是否有硬编码路径、过期的依赖版本\n4. **检查 router 配置是否影响构建** —— 某些构建步骤会读 config.yaml，配置错误会导致构建失败\n5. **尝试本地手动复现** —— 在 terminal 里手动跑一遍构建命令，看是否能复现同样错误\n\n**关键纪律**:\n- 构建失败后不要立即重试，先搞清楚第一个失败点\n- 如果是依赖/环境问题 → 记录到项目记忆，下次预检时提前装好\n- 如果是代码问题 → 先 `kanban_block` 回 architect，不要自己改接口契约\n\n---\n\n## Pitfall 5: calc.py 加函数忘了两件事 —— make check 必红\n\n**现象**: 在 oc-e2e-demo 的 calc.py 里加了新函数，本地手动测没问题，但 `make check` 红，返工。\n\n**根因**: calc 模块有契约检查（make check），新函数必须同时满足两个约定，少一个就红：\n1. **非数字输入必须 raise CalcError** —— 不能 silently return / 返回 None\n2. **新函数必须登记进顶部 OPS 列表** —— 这是 make check 扫描的注册表，漏登记就报 \"unregistered op\"\n\n**正确做法**（加函数 checklist）:\n```python\n# 1. 顶部 OPS 列表登记（必须）\nOPS = ['add', 'sub', 'mul', 'div', 'new_op']  # ← new_op 加这里\n\n# 2. 函数体对非数字输入 raise CalcError（必须）\ndef new_op(a, b):\n    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):\n        raise CalcError(f\"new_op requires numbers, got {type(a).__name__}, {type(b).__name__}\")\n    # ... 正常逻辑\n```\n\n**Conformance 验证**（必须做）:\n加完函数立刻跑 `make check`，不要等后续步骤才暴露：\n```bash\ncd /path/to/oc-e2e-demo && make check\n```\n如果 check 报错 \"unregistered op: new_op\" → 漏登记 OPS；如果报错 \"CalcError not raised\" → 漏加输入校验。\n\n---\n\n## 沉淀原则\n\n- 只收可复用的 pitfall / 验证方法，不收一次性调试记录\n- 每个 pitfall 必须包含：现象、根因、正确做法\n- conformance 验证方法单独标注，强调\"rc=0 ≠ 真生效\"\n",
-      "learned_at": "2026-06-21",
-      "note": "- (2026-06-21 17:03) [oc-e2e-demo][dev] calc 加函数约定: 在 oc-e2e-demo 给 calc.py 加函数的坑:必须对非数字输入 raise CalcError、新函数登记进顶部 OPS 列表,否则 make check 红还得返工。",
-      "exists": true,
-      "similar_declared": [
-        "skill-creator"
-      ],
-      "promote_cmd": "python3 team/team-ops/pipeline/ingest/promote-learned.py --role dev --skill one-creator-dev-pitfalls"
-    }
-  ],
+  "candidates": [],
   "suggestions": []
 }

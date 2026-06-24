@@ -25,12 +25,7 @@ dimensions:
 
   division:                                # 组织树(支持 selector `~` 子树匹配;gtm = gtm-marketing/gtm-sales 的父)
     closed: true
-    values: [leadership, engineering, product, design, data, domain,
-             gtm, gtm-marketing, gtm-sales, ops-finance, ops-support, strategy, meta, knowledge]
-
-  tier:                                    # 角色装配策略(role 专属:core=默认装 / optional=--all 才装)
-    closed: true
-    values: [core, optional]
+    values: [leadership, engineering, product, design, data, domain, gtm, gtm-marketing, gtm-sales, ops-finance, ops-support, strategy, meta, knowledge]
 
   tags:                                    # 自由分类(开集,不登记)
     closed: false

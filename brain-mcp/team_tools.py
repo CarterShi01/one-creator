@@ -71,7 +71,7 @@ def roster_query(role=None, capability=None, division=None, tier=None):
             if cap not in hay:
                 continue
         out.append({"name": x.get("name"), "division": x.get("division"),
-                    "autonomy": x.get("autonomy"), "hand": x.get("hand"),
+                    "hand": x.get("hand"),
                     "description": x.get("description")})  # 全原生:边界写进 description(含 【交付物】/【不做】)
     return {"count": len(out), "roles": out}
 
@@ -115,7 +115,7 @@ def scoped_roster(slug=None, scope=None):
     out = []
     for r in roles:
         ctx = {"name": r.get("name"), "division": r.get("division"), "tier": r.get("tier"),
-               "hand": r.get("hand"), "project": r.get("project"), "autonomy": r.get("autonomy")}
+               "hand": r.get("hand"), "project": r.get("project")}
         if rres.selector_match(ast, ctx):
             out.append(r)
     return out
