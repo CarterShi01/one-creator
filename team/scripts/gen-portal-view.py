@@ -84,7 +84,7 @@ def build():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     reg = rres.load_resources()
     resources = reg.get("resources", []) or []
-    marketplaces = reg.get("marketplaces", {}) or {}
+    marketplaces = rres.plugin_marketplaces()   # ADR 0047:住 hands.yaml.claude-code(CC 专属)
     roles = [r for r in roster.get("roles", []) or [] if isinstance(r, dict) and r.get("name")]
 
     # ── 角色视图 + 每角色解析出的资源(经 selector/继承引擎)──

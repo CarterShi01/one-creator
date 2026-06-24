@@ -6,19 +6,6 @@
   "required": ["resources"],
   "additionalProperties": false,
   "properties": {
-    "marketplaces": {
-      "type": "object",
-      "description": "plugin 安装源目录:OC别名 → {type, repo, name?}。",
-      "additionalProperties": {
-        "type": "object",
-        "required": ["type", "repo"],
-        "properties": {
-          "type": {"enum": ["github", "skillkit"]},
-          "repo": {"type": "string"},
-          "name": {"type": "string"}
-        }
-      }
-    },
     "resources": {
       "type": "array",
       "items": {

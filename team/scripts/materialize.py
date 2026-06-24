@@ -27,10 +27,11 @@ RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
 
 
 def load_marketplaces(resources_yaml=None):
-    """resources.yaml 顶层 marketplaces 目录(OC 别名 → {type, repo, name?})。"""
-    p = resources_yaml or RESOURCES
+    """cc-plugin 装源目录(OC 别名 → {type, repo, name?})。ADR 0047:marketplace 是 Claude Code 专属机制,
+    住 hands.yaml 的 claude-code 条目(不在通用 resources.yaml 顶层)。"""
+    p = os.path.join(TEAM, "bridge", "hands.yaml")
     d = yaml.safe_load(open(p, encoding="utf-8")) or {}
-    return d.get("marketplaces", {}) or {}
+    return ((d.get("hands") or {}).get("claude-code") or {}).get("marketplaces", {}) or {}
 
 
 def plan_cc_plugins(plugin_names, marketplaces):

@@ -6,42 +6,6 @@
 # marketplaces:plugin 安装源目录(install-team 用);OC别名→repo+name。
 # 字段:name·kind·labels{hand,project,division?}·does;mcp/cli 另带 invoke/transport/endpoint/identity/targets/category;
 #       plugin 另带 url/license/marketplace;toolset=Hermes 原生(无端点)。
-marketplaces:
-  superpowers:
-    type: github
-    repo: obra/superpowers-marketplace
-    name: superpowers-marketplace
-  wshobson:
-    type: github
-    repo: wshobson/agents
-    name: claude-code-workflows
-  knowledge-work:
-    type: github
-    repo: anthropics/knowledge-work-plugins
-    name: knowledge-work-plugins
-  anthropics-skills:
-    type: github
-    repo: anthropics/skills
-    name: anthropic-agent-skills
-  seo-geo:
-    type: github
-    repo: aaron-he-zhu/seo-geo-claude-skills
-    name: aaron-seo-geo
-  aso:
-    type: github
-    repo: eronred/aso-skills
-    name: aso
-  semgrep:
-    type: github
-    repo: semgrep/mcp-marketplace
-    name: semgrep-marketplace
-  marketingskills:
-    type: skillkit
-    repo: coreyhaines31/marketingskills
-  claude-obsidian:
-    type: github
-    repo: AgriciDaniel/claude-obsidian
-    name: agricidaniel-claude-obsidian
 resources:
 - name: autonomous-ai-agents
   labels:
