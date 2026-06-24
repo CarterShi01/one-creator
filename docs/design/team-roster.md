@@ -71,7 +71,7 @@ team/
 ├── roles/                     # ★每角色身份 = 一个扁平 .md = SOUL/人格(唯一不可派生物;+ _HUMAN.md)
 ├── skills/                    # 〈原生〉自建 SKILL.md(writing-plans / write-adr / team-ops-lifecycle / notebook-*)
 ├── bridge/                    # ★〈OC〉external_bridge + 外部执行层(原生没有)
-│   ├── engines.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
+│   ├── hands.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
 │   └── cc/                    #   CC「工作模式」投影:commands/(team·work·reflux) · hooks/ · tool-policy.yaml
 ├── team-ops/                  # ★〈OC〉治理 team(operate ON):checkup.py · STEWARDSHIP · binding · routing/ · oc-discover/oss-health/vet(生命周期节点)
 ├── discuss/                   # ★〈OC〉议事面(operate WITH,ADR 0032):oc-discuss.py council 驱动器 —— 独立线,非 team-ops

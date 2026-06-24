@@ -28,7 +28,7 @@
 #   routing          choose-engine 何时选它
 #   caveat           坑
 
-engines:
+hands:
   # ADR 0034:Hermes 是 team/ 中立顶点下的一条【平级 adapter】(hand:none 角色的执行器)。
   # ⚠️ 这里说的"平级"只指 team authoring/物化层;Hermes 作脑/board 单写者/dispatcher 的【运行时角色不在此表、一行不动】。
   # hermes-adapter 的投影器 = gen-profiles.py(把 A2A descriptor 渲染成 profile.yaml.description + config.overrides)。

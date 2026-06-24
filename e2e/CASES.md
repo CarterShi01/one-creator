@@ -143,7 +143,7 @@
 | **EQ01** | auto | `roster_v2 --selftest`(selector/绑定/A2A/role_view 基础不变量 + 资源对称) | substrate 编译期核心正确 |
 | **EQ02** | auto | scope 解析:notebook-manager 含 notebook-gardening,idea-factory 不含 | scope 过滤(不铺平)对 |
 | **EQ03** | auto | `projector --selftest`(manifest IR + project(manifest,engine) + ruler conformance + 失明不变式) | 统一投影器健全 |
-| **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 engines.yaml projection.content) | 平台原生目标正确 |
+| **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 hands.yaml projection.content) | 平台原生目标正确 |
 | **EQ05** | auto | `--apply`:ruler 在场 dry-run / 缺位 guard 降级(都不崩) | 不锁死降级路径 |
 | **EQ06** | brain1 | `equip.py` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |

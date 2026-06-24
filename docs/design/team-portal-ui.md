@@ -18,7 +18,7 @@ last_reconciled: "2026-06-21"
 | | 旧(role-centric) | 新(resource-centric) |
 |---|---|---|
 | 中心对象 | role(组织树节点) | **resource**(skill/mcp/cli/plugin/toolset,68 个) |
-| 真相源 | roster.yaml + plugins.yaml + engines.yaml(三表) | **resources.yaml**(统一注册表)+ roster bindings/selector |
+| 真相源 | roster.yaml + plugins.yaml + hands.yaml(三表) | **resources.yaml**(统一注册表)+ roster bindings/selector |
 | 角色的地位 | 主角 | **资源的一个消费者 + 一个镜头** |
 | 缺的主线 | —— | **分发管线**(真相源→selector→manifest→projector→手) |
 

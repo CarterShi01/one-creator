@@ -179,15 +179,15 @@ def team_hands() -> dict:
     """列出现在接入的 L2 执行手(+ hand:none 脑 worker)+ 各自能力卡 + 在线状态(§8.1)。
 
     派活/选手前调:据此把活派到对的手 —— coding/多文件→CC · Windows 桌面→Codex · 纯脑咨询治理→Hermes。
-    数据源:team/bridge/engines.yaml 的能力卡(strengths/constraints/seat/when_to_use)+ 现场探活。
+    数据源:team/bridge/hands.yaml 的能力卡(strengths/constraints/seat/when_to_use)+ 现场探活。
     status:online(在线)/configured(配好但未真探)/offline/planned(未真接)/unprobed。
     """
     try:
         import yaml
-        with open(os.path.join(REPO, "team", "bridge", "engines.yaml"), encoding="utf-8") as f:
-            engines = (yaml.safe_load(f) or {}).get("engines") or {}
+        with open(os.path.join(REPO, "team", "bridge", "hands.yaml"), encoding="utf-8") as f:
+            engines = (yaml.safe_load(f) or {}).get("hands") or {}
     except Exception as e:  # noqa: BLE001
-        return {"ok": False, "error": f"读 engines.yaml 失败: {e}"}
+        return {"ok": False, "error": f"读 hands.yaml 失败: {e}"}
     hands = [{"name": n, "status": _probe_hand(e), "card": e.get("card") or {}} for n, e in engines.items()]
     return {"ok": True, "hands": hands}
 

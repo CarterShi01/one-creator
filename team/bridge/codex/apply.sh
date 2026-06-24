@@ -36,7 +36,7 @@ HOME = os.path.expanduser(os.environ.get("OC_CODEX_HOME") or os.environ.get("COD
 roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
-ambient = yaml.safe_load(open(os.path.join(team, "bridge", "ambient.yaml"), encoding="utf-8")) or {}
+ambient = yaml.safe_load(open(os.path.join(team, "bridge", "hooks.yaml"), encoding="utf-8")) or {}
 
 # 活动项目 slug:复用 brain-mcp 规范解析器(同 CC adapter,不另造)。
 active_slug = (os.environ.get("OC_PROJECT") or "").strip()
@@ -190,7 +190,7 @@ with open(agents_md, "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
 print(f"# [codex adapter] materialize → {HOME}")
-print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 ambient.yaml)")
+print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 hooks.yaml)")
 _squad_note = ("脑不可达/未判定→保守空" if squad_roles is None else
                ("未配置=B 全拦,无 .toml" if not _enabled else f"squad={_written}"))
 print(f"# agents/*.toml(subagents,只写本项目 squad,选 B):{len(_written)} 个 — {_squad_note}")

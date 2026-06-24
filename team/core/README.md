@@ -13,8 +13,8 @@
 | 东西 | 为何出 core | 住哪 |
 |---|---|---|
 | **manifest**(IR) | **派生**:从 core 编译出来的中间形态,机器算的,不是你写的 | `team/schema/manifest.schema.json` + `team/scripts/` |
-| **hooks**(原 `ambient.yaml`) | **动作**:在某时刻自动注入纪律,不是"谁配什么" | `team/bridge/` |
-| **hands**(原 `engines.yaml`) | **过程**:同一份装配单怎么物理落地到各只手 | `team/bridge/` |
+| **hooks**(原 `ambient.yaml`) | **动作**:在某时刻自动注入纪律,不是"谁配什么" | `team/bridge/hooks.yaml` |
+| **hands**(原 `engines.yaml`) | **过程**:同一份装配单怎么物理落地到各只手 | `team/bridge/hands.yaml` |
 | **squad** | **运行态**:某项目现场实际启用的子集,运行期人手 toggle | `hermes-home/projects/<slug>/`(**不在 repo**) |
 
 > 一句话:**core = 源码;其余 = 编译器 / 适配 / 运行态。** 改 team,先改这里;改完跑

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """selftest_platform — per-L2-platform onboarding conformance (Phase 4).
 
-判一个平台"能不能当 OC 的手 + 加它有没有污染 L2 核心",对 engines.yaml 里每个引擎查:
+判一个平台"能不能当 OC 的手 + 加它有没有污染 L2 核心",对 hands.yaml 里每个引擎查:
   1. ★红线:brain-mcp 意图层【无 if-platform 分支】(不按平台身份改行为)——加平台不准污染 L2 核心。
   2. MCP 总闸(l2-platforms §6):persona 的 14 意图控制面 well-defined(可注入任一 MCP 客户端=能当手)。
-  3. 可投影:engines.yaml 有该平台 projection.content(rules/skill/mcp 原生位)。
+  3. 可投影:hands.yaml 有该平台 projection.content(rules/skill/mcp 原生位)。
   4. 物化路径:声明 ambient.supported=true 的平台必须有 adapter(bridge/<platform>/apply.sh)且语法通过;
      无 adapter = MCP-only 降级(允许,不阻塞接入——命令/hook 是延后的机会性 UX)。
 
 无网、可离线(brain 不必在跑)。可选 live 探测留给 selftest_layering #8(已做 wire 注册==surface)。
-Run:  python3 brain-mcp/selftest_platform.py [platform...]   # 缺省=engines.yaml 全部引擎
+Run:  python3 brain-mcp/selftest_platform.py [platform...]   # 缺省=hands.yaml 全部引擎
 """
 import os
 import re
@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 BRIDGE = os.path.join(REPO, "team", "bridge")
-ENGINES_F = os.path.join(BRIDGE, "engines.yaml")
+ENGINES_F = os.path.join(BRIDGE, "hands.yaml")
 sys.path.insert(0, HERE)
 import persona as P  # noqa: E402
 
@@ -61,7 +61,7 @@ check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",
       str(len(P.COCKPIT_SURFACE)))
 
 # ── 3+4. 逐引擎 conformance ──────────────────────────────────────────────────────
-engines = _load(ENGINES_F).get("engines", {}) or {}
+engines = _load(ENGINES_F).get("hands", {}) or {}
 targets = [a for a in sys.argv[1:] if not a.startswith("-")] or sorted(engines)
 for eng in targets:
     cfg = engines.get(eng) or {}
@@ -86,7 +86,7 @@ for eng in targets:
           not spine_miss, ("缺:" + ", ".join(spine_miss)) if spine_miss else "spine complete")
     # 3b. 可投影:projection.content 有 rules/skill/mcp 原生位
     ok_content = all(content.get(k) and content.get(k) != "?" for k in ("skills_dir", "rules_file", "mcp"))
-    check(f"[{eng}] 可投影:engines.yaml projection.content 齐(rules/skill/mcp 原生位)",
+    check(f"[{eng}] 可投影:hands.yaml projection.content 齐(rules/skill/mcp 原生位)",
           ok_content, str(content) if not ok_content else f"rules={content.get('rules_file')}")
     # 4. 物化路径:adapter 存在性 vs ambient 声明。引擎键(claude-code)→ 派发器简名(cc)经 projection.adapter。
     adir = proj.get("adapter") or eng

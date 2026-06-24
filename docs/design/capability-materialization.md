@@ -55,7 +55,7 @@ cc plugin 是学 CC 时引进的概念,**不是业界标准原语**,但它有真
 
 ## 4. 根因:派发只到 hand 层,self 内部缺 (kind×hand) 物化器表
 
-`projector.py` 的派发**只到 hand 这一层**:`project(manifest, engine)` 按 `engines.yaml.projection.projector`
+`projector.py` 的派发**只到 hand 这一层**:`project(manifest, engine)` 按 `hands.yaml.projection.projector`
 分流 `ruler | self`(`team/scripts/projector.py:190`)。**self 内部没有一张按 kind 的物化器表**:
 
 - `self_supplement`(`team/scripts/projector.py:179`)**只是个指针**——返回 adapter 路径、打印"plugin/权限/hook 走 self_supplement",

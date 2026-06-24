@@ -129,7 +129,7 @@ last_reconciled: "2026-06-24"
 | **手特化**(cc-plugin/cc-workflow,个性化)| 注册成 hand-fused kind | ✅ 自动 | ⚠️ 锁在该手 |
 | **peer 产品/agent**(如 Codex 桌面独立产品)| 注册成独立 **A2A 名片 / MCP peer**,路由委派 | ✅ 自动 | — 它自己跑 |
 
-> **不是"反向回流都打 codex-skill/codex-profile"**:codex 的 skill 就是标准 SKILL.md(`engines.yaml:106` "同 CC,无单独 codex-skills.yaml")→ 落标准 `skill`,别劈成手锁件;codex 的 profile 是 L2 不是 kind → role 或 peer。**只有真·L2 专有件才打手特化 kind。**
+> **不是"反向回流都打 codex-skill/codex-profile"**:codex 的 skill 就是标准 SKILL.md(`hands.yaml:106` "同 CC,无单独 codex-skills.yaml")→ 落标准 `skill`,别劈成手锁件;codex 的 profile 是 L2 不是 kind → role 或 peer。**只有真·L2 专有件才打手特化 kind。**
 
 ---
 
@@ -153,7 +153,7 @@ last_reconciled: "2026-06-24"
 **【决议】分层:**
 - **slash 命令 = CC 糖**(个性化,无跨 L2 标准)。
 - **实质 = brain-mcp 工具(标准件,12 意图 work_*/team_*/learn_deposit/recall_*) + 一段 procedure**。
-- **Codex 无 slash 的等同路径**:① `codex mcp add --url <brain-mcp:8930>`(原生 streamable-http,`engines.yaml` 实测)→ 12 意图整套可调;② 把命令 procedure 落成 **SKILL.md**(Codex 支持)或 `AGENTS.md` standing 指令;③ 自然语言触发 → 等同 `/work plan` 语义。
+- **Codex 无 slash 的等同路径**:① `codex mcp add --url <brain-mcp:8930>`(原生 streamable-http,`hands.yaml` 实测)→ 12 意图整套可调;② 把命令 procedure 落成 **SKILL.md**(Codex 支持)或 `AGENTS.md` standing 指令;③ 自然语言触发 → 等同 `/work plan` 语义。
 
 **【待办/提议】把 `/work //team //learn //brain` 从 `bridge/commands`(CC 糖)提升成 SKILL.md skills(标准件)** —— CC/Codex 共用,CC 的 slash 退化成"该 skill 的便捷入口"。控制面也按 个性化(糖)/标准件(skill+MCP) 分,一处声明两手共用。
 
@@ -214,4 +214,4 @@ last_reconciled: "2026-06-24"
 - ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— **更根一层**:底座/资源(内容件·服务件)/profile 三层 · profile 自包含分发 · gateway 工具收窄 · 两使用模式(A严/B松)+ squad↔roster 边界。本章"标准件/个性化"是其"内容件/服务件 + kind"的投影。
 - [`team-meta-model.md`](team-meta-model.md)(骨架真相源:节点/2 硬轴/标签/selector/A2A/adapter)· [`capability-materialization.md`](capability-materialization.md)(三类资源 + (kind×hand) 物化器缺口)· [`l2-platforms.md`](l2-platforms.md)(标准件/平移悬崖)· [`platform-projection.md`](platform-projection.md)(投影机制 self/ruler)· [`team-roster.md`](team-roster.md)(花名册/1.5 公民)· [`info-interaction.md`](info-interaction.md)(agentgateway / B 线)。
 - ADR 0024(能力联邦)· 0034(元模型 v2)· 0036(底座编译器 + ruler)· 0038(/team↔/work)· 0039(每项目 squad)· 0044(单 MCP gateway)· 0021(reflux)· 0009(Hermes 中心)· 0011(hand 失明)。
-- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/scripts/roster_v2.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/scripts/projector.py`(self/ruler 双后端)· `team/scripts/gen-profiles.py`· `team/core/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/bridge/engines.yaml`· `external/gateway/`(agentgateway)。
+- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/scripts/roster_v2.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/scripts/projector.py`(self/ruler 双后端)· `team/scripts/gen-profiles.py`· `team/core/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/bridge/hands.yaml`· `external/gateway/`(agentgateway)。

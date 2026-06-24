@@ -2,7 +2,7 @@
 
 > 跨机任务,按 [`cc-codex-collab-standard`](cc-codex-collab-standard.md):**Ubuntu = 设计/repo 权威**(CC 出 adapter/spec/commit)·
 > **Windows = 执行机**(Codex,只 `pull` 照做,对 repo 只读)· **介质 = git**。下面 CC 侧与 Codex 侧 prompt **物理分开**,各贴各机。
-> 真相源:`team/bridge/codex/apply.sh`(materializer)· `team/bridge/engines.yaml` codex 描述符 · `docs/design/platform-projection.md`。
+> 真相源:`team/bridge/codex/apply.sh`(materializer)· `team/bridge/hands.yaml` codex 描述符 · `docs/design/platform-projection.md`。
 
 ## 0. 事实基线(实测 codex-cli 0.138.0,Windows VPS)
 - `CODEX_HOME = C:\Users\<user>\.codex`(config.toml / AGENTS.md / skills/)。
@@ -16,7 +16,7 @@
 
 ## 1. 【CC 侧 · Ubuntu】—— 已完成(设计 + 物化器,随 repo 走)
 > 这段不用贴给 Codex;是 Ubuntu/CC 的活,已 commit。
-- `team/bridge/engines.yaml` codex 描述符(真实事实:skills_dir=CODEX_HOME/skills、mcp=native http、AGENTS.md)。
+- `team/bridge/hands.yaml` codex 描述符(真实事实:skills_dir=CODEX_HOME/skills、mcp=native http、AGENTS.md)。
 - `team/bridge/codex/apply.sh`:生成 `$CODEX_HOME/AGENTS.md`(work-mode + 角色 + ambient 降级)+ 打印 `codex mcp add` 注册命令。
 - `team/bridge/project.sh codex`(generate 模式):打印 tools.yaml 里 codex-targeted MCP 的 `codex mcp add` 命令。
 - conformance:`python3 brain-mcp/selftest_platform.py codex` 绿(描述符脊柱齐 + adapter 语法通过)。

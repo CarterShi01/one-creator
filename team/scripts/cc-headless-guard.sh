@@ -8,7 +8,7 @@
 # now costs real money. This guard makes headless CC OFF-by-default; the founder
 # flips it on manually for a batch (the manual one-creator↔cc switch).
 #
-# Wiring: team/engines.yaml invoke.local calls this instead of raw `claude`, and
+# Wiring: team/hands.yaml invoke.local calls this instead of raw `claude`, and
 # the brain skills (implement-with-claude-code / autonomous-ai-agents/claude-code)
 # are instructed to route through it. Toggle lives under team/ (mounted into the
 # agent container), so the in-container guard sees it.

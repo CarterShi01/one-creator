@@ -2,12 +2,12 @@
 """projector.py — 统一投影器(ADR 0036:Manifest → 各平台原生位)。
 
 team 编译器的【后端/codegen 层】。唯一入口:project(manifest, engine)——只认 Manifest IR,
-不认它来自哪条线(profile / scope)。按 engines.yaml 的 projection.projector 分流:
+不认它来自哪条线(profile / scope)。按 hands.yaml 的 projection.projector 分流:
   · self  → OC 自投(Hermes=gen-profiles;CC 现行=project.sh/cc-adapter)。本器对 self 不重复投。
   · ruler → 外部工具扇出(subagent+rules+skill+mcp)。在场则 ruler apply;缺则诚实 guard 降级(.ruler 草案)。
             ruler 投不了的(plugin 装 / 权限收窄 / hook)→ self_supplement(bridge/<adapter>/apply.sh)。
 
-平台原生位 = engines.yaml 的 projection.content(单一真相源;加平台只填这一块)。
+平台原生位 = hands.yaml 的 projection.content(单一真相源;加平台只填这一块)。
 
 CLI:
   python3 projector.py --plan <project> [role]        # 多引擎 dry-run 视图(每平台该有什么)
@@ -30,7 +30,7 @@ import manifest as mf       # 统一 Manifest IR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
-ENGINES_F = os.path.join(TEAM, "bridge", "engines.yaml")
+ENGINES_F = os.path.join(TEAM, "bridge", "hands.yaml")
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
 BRIDGE = os.path.join(TEAM, "bridge")
 
@@ -43,9 +43,9 @@ def _load(p, d=None):
     return yaml.safe_load(open(p, encoding="utf-8")) or (d if d is not None else {})
 
 
-# ─────────────────────── 引擎描述符(engines.yaml 单一真相源)───────────────────────
+# ─────────────────────── 引擎描述符(hands.yaml 单一真相源)───────────────────────
 def _engines_cfg():
-    return _load(ENGINES_F, {}).get("engines", {}) or {}
+    return _load(ENGINES_F, {}).get("hands", {}) or {}
 
 
 def _projection(eng):
@@ -53,7 +53,7 @@ def _projection(eng):
 
 
 def platform_targets(eng):
-    """该平台内容各格原生位 = engines.yaml projection.content;缺则 '?' 哨兵。"""
+    """该平台内容各格原生位 = hands.yaml projection.content;缺则 '?' 哨兵。"""
     content = _projection(eng).get("content")
     return dict(content) if isinstance(content, dict) and content else dict(_MISSING_TARGETS)
 
@@ -96,7 +96,7 @@ def ruler_available():
 # ─────────────────────── 多引擎 dry-run 视图(--plan)───────────────────────
 def plan(project, role=None, include_planned=True):
     """生成多引擎 dry-run 视图:该 scope 下每个平台该有哪些 skill/tool + 原生目标 + 后端。
-    资源解析经 Manifest IR(scope 线);平台落点 = engines.yaml projection.content。"""
+    资源解析经 Manifest IR(scope 线);平台落点 = hands.yaml projection.content。"""
     roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     m = mf.manifest_for_scope(project=project, role=role, roster=roster)
     skills = mf.manifest_skills(m)
@@ -192,7 +192,7 @@ def self_supplement(manifest, engine):
 
 # ─────────────────────── ★统一入口:project(manifest, engine)★ ───────────────────────
 def project(manifest, engine, dest=None):
-    """物化一个 Manifest 到一个引擎的原生位。后端 = engines.yaml projection.projector。
+    """物化一个 Manifest 到一个引擎的原生位。后端 = hands.yaml projection.projector。
     self → 本器不重复投(profile/worker 经 gen-profiles / cc-apply)。
     ruler → emit 真 .ruler/;ruler apply --agents <id> --skills(dest 给=真投到 dest;无 dest=dry-run 预览);
             缺 ruler / 无 ruler_agent → guard 降级 exit 2。plugin/权限/hook → self_supplement。"""
@@ -207,9 +207,9 @@ def project(manifest, engine, dest=None):
     agent = platform_ruler_agent(engine)
     supp = self_supplement(manifest, engine)
     if not ruler_available() or not agent:
-        why = "ruler 不可用" if not ruler_available() else "engines.yaml 缺 ruler_agent"
+        why = "ruler 不可用" if not ruler_available() else "hands.yaml 缺 ruler_agent"
         print(f"⚠ {engine} 为 ruler 后端但 {why} → guard 降级:.ruler/ 草案 {stage}(skills={ns} mcp={nt})")
-        print("  真投影需:`npm i -g @intellectronica/ruler` + engines.yaml ruler_agent。")
+        print("  真投影需:`npm i -g @intellectronica/ruler` + hands.yaml ruler_agent。")
         for kind, plan in (supp or {}).items():
             print(f"  self_supplement[{kind}]: marketplace+{len(plan.get('marketplace_add', []))} "
                   f"install+{len(plan.get('install', []))}(materialize.py --apply 真装)")
@@ -282,7 +282,7 @@ def selftest():
     errs = []
     eng = active_engines(include_planned=True)
     if "claude-code" not in eng:
-        errs.append("engines.yaml 未含 claude-code")
+        errs.append("hands.yaml 未含 claude-code")
     m1 = plan("notebook-manager")
     m2 = plan("idea-factory")
     cc1 = m1["platforms"].get("claude-code", {})
@@ -299,10 +299,10 @@ def selftest():
         errs.append("codex 后端应为 ruler")
     for e in ("claude-code", "codex"):
         if e in m1["platforms"] and m1["platforms"][e]["targets"]["skills_dir"] == "?":
-            errs.append(f"{e} 缺原生目标映射(应在 engines.yaml {e}.projection.content)")
+            errs.append(f"{e} 缺原生目标映射(应在 hands.yaml {e}.projection.content)")
     for e in active_engines(include_planned=True):
         if not (((_engines_cfg().get(e) or {}).get("projection") or {}).get("content")):
-            errs.append(f"engines.yaml {e} 缺 projection.content(加平台必填)")
+            errs.append(f"hands.yaml {e} 缺 projection.content(加平台必填)")
 
     # ★统一入口:project(manifest, engine)★ + 真 .ruler/ 产出
     roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))

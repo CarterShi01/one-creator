@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-21
 deciders: [founder, architect]
 tags: [team, substrate, resources-registry, label-selector, manifest-ir, projector, ruler, compiler, glue-only, base-symmetry]
-decision: "把 team 重构成编译器三段式:① 底座(声明真相源)对称 —— 新建 team/core/resources.yaml 统一资源注册表(合并 tools.yaml+capability-descriptions.yaml+bridge/plugins.yaml),每条资源带 labels,与 profile 共用同一套 selector(substrate.select_resources / resources_in_scope),binding 的 give 支持 {select:<资源selector>} 对称绑定;② IR(中间表示)—— 新建 team/scripts/manifest.py,manifest_for_profile / manifest_for_scope 两条线产同一个 Manifest(target/identity/enforcement/resources),平台无关、确定性、可对拍;③ 后端(投影)—— capability_projector.py → projector.py,唯一入口 project(manifest,engine) 按 engines.yaml projection.projector 分流:ruler(L2 equip/scope 线,真投 rules+mcp+本地skill)前置、self 兜底(profile/worker 线仍 gen-profiles/cc-apply),缺 ruler→guard 降级。装 @intellectronica/ruler 并把 CC 的 projector 从 self flip 到 ruler。治理(checkup.resource_health)与校验(validate_roster 资源不变式)同样把对象从 profile 扩到 resource(底座对称)。"
+decision: "把 team 重构成编译器三段式:① 底座(声明真相源)对称 —— 新建 team/core/resources.yaml 统一资源注册表(合并 tools.yaml+capability-descriptions.yaml+bridge/plugins.yaml),每条资源带 labels,与 profile 共用同一套 selector(substrate.select_resources / resources_in_scope),binding 的 give 支持 {select:<资源selector>} 对称绑定;② IR(中间表示)—— 新建 team/scripts/manifest.py,manifest_for_profile / manifest_for_scope 两条线产同一个 Manifest(target/identity/enforcement/resources),平台无关、确定性、可对拍;③ 后端(投影)—— capability_projector.py → projector.py,唯一入口 project(manifest,engine) 按 hands.yaml projection.projector 分流:ruler(L2 equip/scope 线,真投 rules+mcp+本地skill)前置、self 兜底(profile/worker 线仍 gen-profiles/cc-apply),缺 ruler→guard 降级。装 @intellectronica/ruler 并把 CC 的 projector 从 self flip 到 ruler。治理(checkup.resource_health)与校验(validate_roster 资源不变式)同样把对象从 profile 扩到 resource(底座对称)。"
 why: "四轮设计追问收敛出的结构债:(a) 资源(skill/mcp/plugin)能独立于 profile 安装分发、且真实使用里大多不派卡 —— 但 v2 只有节点(profile)侧 selector,资源没有等同的 label 管控,profile 被当成唯一 L1↔L2 抽象;(b) tools/capability-descriptions/plugins 三张表分裂、gen-profiles 与 capability_projector 两个 manifest 生产者、gen-profiles/cc-apply/capability_projector 三套物化器,没有单一 IR 与单一投影入口;(c) ruler 自 2026-06-18 引入起就是 DRAFT、从未真 apply,'A 投影引擎=ruler'的原始设计(capability-projection-plan)在 v2 被降格成未装的可选后端。对称化(资源也带 label+selector)+ Manifest IR(把'选谁'与'怎么落地'切开)+ projector 单入口(ruler 前置/self 兜底)三刀,既补齐 equip 线(profile-independent 的咨询+分发)、又让 ruler 真正当跨平台投影后端、还保住 worker 失明(resources.yaml 结构上不含 brain-mcp 板/特权工具 → equip/ruler 投不出板权限;worker 收窄面仍归 cc-apply 的 self)。glue-only:不自造投影器,projector 留 self 直连兜底,ruler 缺则 guard 降级不静默失败。"
 design_refs: ["team-meta-model", "platform-projection"]
 superseded_by: null
@@ -27,7 +27,7 @@ L1 底座/前端   roster.yaml(profiles) + resources.yaml(资源,带 labels)
 L2 IR(keystone) manifest.py:manifest_for_profile / manifest_for_scope → 同一 Manifest
                     │ 平台无关、确定性、可对拍(manifest.schema.json)。两条线在此汇流
                     ▼
-L3 后端/投影    projector.py:project(manifest, engine) 按 engines.yaml projection.projector 分流
+L3 后端/投影    projector.py:project(manifest, engine) 按 hands.yaml projection.projector 分流
                     ├─ ruler(L2 equip/scope 线):emit 真 .ruler/(AGENTS.md+ruler.toml+skills)→ ruler apply --agents
                     └─ self(Hermes profile / CC worker 线):gen-profiles / cc-apply;ruler 缺→guard 降级
 ```
@@ -53,4 +53,4 @@ equip/ruler 线只能投 `resources.yaml` 里的资源,而注册表**结构上�
 ## 取舍 / 后续
 - **保住已有功能**:resolve_resources(literal give)输出不变;tools_view/skill_descriptions/plugin_* 逐字段重现 legacy 3 文件(删表零行为变);gen-profiles `.gen/profiles` 逐字节一致;selftest_team 24/24;e2e 装备面 EQ01-18 全过 + 全量 75/0/18(0 fail)。
 - **外部依赖**:ruler 真 apply(已 conformance 实测到达);真 Codex 接入(登录态/跨机)仍待。
-- **真相源**:resources.yaml(资源)· roster.yaml(角色)· manifest.py(IR)· projector.py(后端)· engines.yaml projection(每引擎落点+后端)。
+- **真相源**:resources.yaml(资源)· roster.yaml(角色)· manifest.py(IR)· projector.py(后端)· hands.yaml projection(每引擎落点+后端)。

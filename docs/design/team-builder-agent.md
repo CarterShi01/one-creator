@@ -158,7 +158,7 @@ team/team-ops/
 ## 8. 未来设计点(backlog,待设计实现)
 
 ### 8.1 情境感知:project + hand 边界感知(★大设计点,✅已实现 2026-06-23)
-> 落地:`team_hands`(engines.yaml 能力卡 excels_at/strengths/probe + 探活)+ `team_project_context`(squad+memory+board 聚合)两个 team-ops-mcp 工具 + SOUL"先加载情境"指令。selftest 工具集 8 + 每手有 card.excels_at。
+> 落地:`team_hands`(hands.yaml 能力卡 excels_at/strengths/probe + 探活)+ `team_project_context`(squad+memory+board 聚合)两个 team-ops-mcp 工具 + SOUL"先加载情境"指令。selftest 工具集 8 + 每手有 card.excels_at。
 team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感知的团队顾问"还差 project + hand 两维。
 
 **设计原则(agent 专家定调,2026-06-23 与创始人讨论敲定):不做静态说明书。**
@@ -166,7 +166,7 @@ team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感�
 | 知识类型 | 例子 | 放哪 |
 |---|---|---|
 | 稳定元模型 | 手分 none/cc/codex;squad 是啥 | SOUL(OC 背景)✓ |
-| 慢变能力卡(说明书味)| CC 擅编码/PR/有 hook;Codex 擅 Windows GUI | **as-code:`engines.yaml`**(工具来端,非塞 prompt)|
+| 慢变能力卡(说明书味)| CC 擅编码/PR/有 hook;Codex 擅 Windows GUI | **as-code:`hands.yaml`**(工具来端,非塞 prompt)|
 | 动态实例态 | 现有哪些项目/squad/进度;哪些手在线 | **工具 live 查**,绝不写死 |
 
 #### (a) project 维度 — `team_project_context(slug)`
@@ -182,11 +182,11 @@ team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感�
 - team-builder 据这张画像**自己判断缺口**(如"idea-factory squad 只有 dev/pm,要跑假设验证缺 researcher")。
 
 #### (b) hand 维度 — `team_hands()`
-现场算"手的画像":读 `engines.yaml` 的能力卡 + **探活**。返回:
+现场算"手的画像":读 `hands.yaml` 的能力卡 + **探活**。返回:
 ```
 { hands: [ { name, status: online|offline|unprobed, card: {…见下…} }, … ] }
 ```
-- **能力卡 schema(创始人定:更结构化、可扩充)** —— 在 `engines.yaml` 每个 engine 下加 `card:` 块,设计成可持续加字段:
+- **能力卡 schema(创始人定:更结构化、可扩充)** —— 在 `hands.yaml` 每个 engine 下加 `card:` 块,设计成可持续加字段:
   ```yaml
   card:
     display: "Claude Code"
@@ -206,12 +206,12 @@ team-builder 现在能管 roster,但缺**情境感知** —— 升到"情境感�
   - 探不动的标 `unprobed`(不死路)。
 
 #### 衔接 + 落地
-- 两工具都进 **team-ops-mcp**(延续 R1 范式);engines.yaml 加 `card:` 块(as-code,checkup 可治理)。
+- 两工具都进 **team-ops-mcp**(延续 R1 范式);hands.yaml 加 `card:` 块(as-code,checkup 可治理)。
 - **SOUL/skill 薄指令**:"聊具体项目 → 先 `team_project_context(slug)`;要派活/选手 → 先 `team_hands()`。据 live 情境判断缺口/选手,不凭印象。"(与 R1"先拿事实"同款)
-- 建在:squad 模型(ADR 0038/0039)+ `hand`×`project` 两轴(ADR 0034)+ `engines.yaml`/bridge 之上。
+- 建在:squad 模型(ADR 0038/0039)+ `hand`×`project` 两轴(ADR 0034)+ `hands.yaml`/bridge 之上。
 
 #### 实现步骤(建议序)
-1. **engines.yaml 加 `card:` 块**(cc/codex/hermes 各一张能力卡)+ 一条 selftest 校验每个 engine 有 card。
+1. **hands.yaml 加 `card:` 块**(cc/codex/hermes 各一张能力卡)+ 一条 selftest 校验每个 engine 有 card。
 2. **`team_hands()`**:读 card + 按 probe.kind 探活 → 先做(自包含,不依赖项目数据)。
 3. **`team_project_context(slug)`**:聚合 squad + project memory + board(+ 可选 about.yaml);board 读路径复用 kanban_tools。
 4. **SOUL/skill** 补"先加载情境"指令 + selftest 工具集从 6 → 8。

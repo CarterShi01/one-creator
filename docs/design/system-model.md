@@ -20,7 +20,7 @@ last_reconciled: "2026-06-19"
 
 - **脑**(原生 Hermes,跑便宜可换的非-Anthropic LLM):持有**可移植记忆** + **一支 super-team**(`roster` → 原生 profile)+ **看板编排** + **自学习/自进化闭环**。= 思考 / 记忆 / 编排,**落脑**。
 - **手**(可换、可叠、跨机的执行层):执行 / 交互 / 并当强推理脑。**= 落手**。
-  - 引擎:CC(现行)· Codex(`engines.yaml` planned)· 未来 X;`roster.hand` 决定每角色坐哪只手。
+  - 引擎:CC(现行)· Codex(`hands.yaml` planned)· 未来 X;`roster.hand` 决定每角色坐哪只手。
   - 四层万能手:官方通道 / 浏览器(a-browser)/ Windows UIA(a-win)/ computer-use(a-cu)。
   - 跨机:Ubuntu(CC,设计权威)+ Windows(Codex+四层 MCP,执行)+ Mac + iPhone,同一私 tailnet,**git 当总线**。
 - **缝**(OC 真正持有的那点 glue):`bridge` 占位 worker / `persona` 闸 / `roster`+`gen-profiles` 物化 / `reflux` 回流 / 多项目 resolver。把脑和**任意一只手**接起来,用原生 kanban 当 source-agnostic 管道。
@@ -31,7 +31,7 @@ last_reconciled: "2026-06-19"
 - **一脑、N 项目、N 可换手、记忆复利、系统自进化**:一个 Hermes 实例 + 每项目一个 workspace + 两层记忆(全局跟你走 / 每项目隔离);经验经 `reflux` 复利累积;`oc-revolution` 让系统提案自己的架构演进。
 - **铁律 = "能借就借、只缝不造"**:Hermes / CC / Codex 已有的绝不重造 —— **OC 的价值在于拒绝造什么**(不造→不锁死→能力可无限放大而不被具体技术绑架)。
 
-> 现状 vs 远景:**现行主路** = 单 CC 手 + 原生 Hermes + bridge;**蓝图/在建** = Codex 及四层手多引擎(engines.yaml DRAFT)、super-team ~75 角色(现 23×11)、自进化稳态运行(reflux 设计闭合·未证实)。第一个真产品 = **monge-ai**(传统蒙文,内蒙中老年,语音优先)。
+> 现状 vs 远景:**现行主路** = 单 CC 手 + 原生 Hermes + bridge;**蓝图/在建** = Codex 及四层手多引擎(hands.yaml DRAFT)、super-team ~75 角色(现 23×11)、自进化稳态运行(reflux 设计闭合·未证实)。第一个真产品 = **monge-ai**(传统蒙文,内蒙中老年,语音优先)。
 
 ## 工具层抽象:三层能力栈(能力从哪来 · 开闭源与 ROI 的分层)
 

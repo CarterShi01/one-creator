@@ -1,7 +1,7 @@
 # team/bridge — 外部执行层:OC 接外部执行器/手的所有粘合(ADR 0016)
 
 > **本目录 = 执行器关注点的家**,三块:
-> - `engines.yaml` / `plugins.yaml` — 引擎注册表 + CC 插件来源(声明)。
+> - `hands.yaml` / `plugins.yaml` — 引擎注册表 + CC 插件来源(声明)。
 > - `cc/`(`codex/` 将来)— 某个执行器的**工作模式投影**(/work · hooks · tool-policy;←原 `team/harness/cc`)。详见 `cc/README.md`。
 > - `bridge.py`(实体在 brain-mcp)+ 下文 = **external_bridge**:让人驱动的外部 CC 插进原生 worker 生命周期。
 >

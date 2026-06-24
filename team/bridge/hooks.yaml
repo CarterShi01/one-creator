@@ -1,4 +1,4 @@
-# team/bridge/ambient.yaml — ambient 注入声明注册表(平台中立;ADR 0007 ③物化 / ADR 0013)。
+# team/bridge/hooks.yaml — ambient 注入声明注册表(平台中立;ADR 0007 ③物化 / ADR 0013)。
 #
 # Phase 3:从"绑 CC 事件名"抽象成**平台中立的 ambient 意图点**。一条 entry 声明"在某个意图点
 # 自动注入一段 ambient 上下文/纪律";**intent→各平台机制的映射在平台 adapter 里**(bridge/<platform>/),

@@ -186,5 +186,5 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 
 ## 关联
 - [`team-paradigm.md`](team-paradigm.md)(范式 + §11 决议清单,本计划的来源)· [`capability-materialization.md`](capability-materialization.md)(P3/P4 的诊断来源)· [`team-meta-model.md`](team-meta-model.md)(骨架)· [`team-roster.md`](team-roster.md)(路由准确率/盲改 description 教训)。
-- 代码锚点:`team/core/resources.yaml` · `team/schema/{roster,resources}.schema.json` · `team/scripts/{roster_v2,validate_roster,gen-profiles,projector,equip}.py` · `team/bridge/{commands,cc/hooks,engines.yaml}` · `brain-mcp/selftest_squad.py` · `team/team-ops/routing/score_native.py`。
+- 代码锚点:`team/core/resources.yaml` · `team/schema/{roster,resources}.schema.json` · `team/scripts/{roster_v2,validate_roster,gen-profiles,projector,equip}.py` · `team/bridge/{commands,cc/hooks,hands.yaml}` · `brain-mcp/selftest_squad.py` · `team/team-ops/routing/score_native.py`。
 - 拟出 ADR:**0045**(kind 二族 + hand-fused + (kind×hand) 物化器)· **0046**(反向投射 + 有门 skill-promote)。

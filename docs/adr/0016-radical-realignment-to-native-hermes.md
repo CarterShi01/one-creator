@@ -66,7 +66,7 @@ capability 抽象(0007/0012/0014)、一套 eval harness(run_local/keyword)。深
 
 **🔴 删(重造了原生,彻底删除):**
 - `brain-mcp/` 里的自造路由(若有)、`team/eval/router_provider.py` 的**生产路由角色**(keyword/llm 模式作为"路由器")、`run_local.py`(被 batch_runner 取代)、keyword `SIGNALS` 表。
-- `catalog/` 作为独立概念**解散**(它把原生+OC 混一处)。✅已执行:`skills/`→`team/skills/`、`tools.yaml`→`team/` 根(均〈原生〉),`engines.yaml`+`plugins.yaml`→`team/bridge/`(均〈OC〉保留)。详见上"catalog 解散的定论"。
+- `catalog/` 作为独立概念**解散**(它把原生+OC 混一处)。✅已执行:`skills/`→`team/skills/`、`tools.yaml`→`team/` 根(均〈原生〉),`hands.yaml`+`plugins.yaml`→`team/bridge/`(均〈OC〉保留)。详见上"catalog 解散的定论"。
 - team 自造的"能力分配二维矩阵"心智里**只有 skills/tools 降为原生**(skill 库 / config.mcp_servers);**plugins/engines 不是原生概念、保留为 bridge/ 的 OC 层**(plugin=engine-agnostic CC bundle 封装,原生没有)。
 
 **🟢 留(原生没有,OC 真增量):**
@@ -97,14 +97,14 @@ team/
 │   └── install-team.sh  # 调原生 profile distribution 装上;external 角色走 bridge
 ├── bridge/              # ★〈OC〉原生没有、保留的执行层:
 │   ├── (bridge.py + patch + handoff)  # external_bridge = 唯一特殊 work
-│   ├── engines.yaml     #   执行器(CC/Codex)注册表       ← 原 catalog/engines.yaml
+│   ├── hands.yaml     #   执行器(CC/Codex)注册表       ← 原 catalog/hands.yaml
 │   └── plugins.yaml     #   plugin 层:per-engine CC 插件 bundle 来源 ← 原 catalog/plugins.yaml
 └── (catalog/ 壳解散)
 ```
 
 > **catalog 解散的定论(2026-06-11 讨论):** catalog 是个混装柜(原生+OC 混一处),才显得"要折叠"。解散后
 > 4 成员各归本层:**〈原生〉** `skills/`(自建技能)、`tools.yaml`(MCP 端点)随 roster 物化进原生 profile
-> config;**〈OC,保留〉** `engines.yaml`(执行器注册)、`plugins.yaml`(plugin 层)进 `bridge/`。
+> config;**〈OC,保留〉** `hands.yaml`(执行器注册)、`plugins.yaml`(plugin 层)进 `bridge/`。
 > **澄清两个易混点:**(a)**原生 Hermes 自己有 `plugin`**(PluginManager:Python 运行时扩展/hooks/providers)——
 > 和 OC 的 `plugin`(= **CC 插件 bundle 标准**,superpowers/wshobson…)**同名不同物**;OC 的 plugin 是 engine-agnostic
 > 封装(CC 今天、codex 将来),按 role 声明、物化到各引擎原生格式,**这层 glue 原生没有 → 保留**。

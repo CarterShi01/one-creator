@@ -30,7 +30,7 @@ team/
 ├── resources.yaml ★      # 〈ADR 0036〉统一资源注册表:skill/mcp/cli/plugin/toolset(带 labels)+ marketplaces
 │                         #   合并了旧 tools.yaml + capability-descriptions.yaml + bridge/plugins.yaml(三表合一)
 ├── bridge/               # ★〈OC〉external_bridge + 外部执行层(原生没有)
-│   ├── engines.yaml      #   执行器(CC/Codex)descriptor 注册表 + projection(ruler|self 后端)
+│   ├── hands.yaml      #   执行器(CC/Codex)descriptor 注册表 + projection(ruler|self 后端)
 │   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
 │   └── README.md         #   external_bridge = OC 唯一特殊 work
 ├── team-ops/             # ★〈OC〉团队健康闭环:借 harness 方法论管原生队(底座复用+薄操作面)

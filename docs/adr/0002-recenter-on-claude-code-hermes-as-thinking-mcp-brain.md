@@ -30,7 +30,7 @@ kanban: ""
 
 ## Context and Problem Statement
 
-one-creator 原模型(见 `AAAAA_文档.md`、`docs/super-team-map.md`):**一个常驻 Hermes 大脑 + 5 条正交轴**,CC 只是轴④(一只可换的手)。运行时靠 kanban dispatcher 每 60s 派 `hermes -p <role> … chat`,worker 经 `engines.yaml` 的 `claude -p` 落地。
+one-creator 原模型(见 `AAAAA_文档.md`、`docs/super-team-map.md`):**一个常驻 Hermes 大脑 + 5 条正交轴**,CC 只是轴④(一只可换的手)。运行时靠 kanban dispatcher 每 60s 派 `hermes -p <role> … chat`,worker 经 `hands.yaml` 的 `claude -p` 落地。
 
 2026-06-15 计费改版(已核实,见 Links)把账本劈成两半:
 - **交互式**(终端里的 Claude Code、聊天、Cowork)→ 仍走订阅,**flat、不受影响**。
@@ -95,7 +95,7 @@ one-creator 原模型(见 `AAAAA_文档.md`、`docs/super-team-map.md`):**一个
 - **好**:routine 成本回到"想-便宜 + 做-flat";免封号;外围拓扑变干净(CC 直接 `claude mcp add` 远程手);护城河资产(roster/HITL/ADR/记忆/notebook)原样保留;贴合"执行层随时可换"。
 - **坏 / 代价**:**flat Max 上没有无人值守的 CC 执行舰队**——大脑可 7×24 廉价思考(①),但"手"的执行要么你在环里(②),要么掉进③计量池。吞吐受"你在环里"限制。Phase B 需要净新工程(MCP 工具/传输/webui 改造)。
 - **后续动作**:
-  - 维持成本门:`team/scripts/cc.sh` 默认关、`engines.yaml` invoke 经 guard。
+  - 维持成本门:`team/scripts/cc.sh` 默认关、`hands.yaml` invoke 经 guard。
   - Phase 1:把 chat-graph 的 brain 侧扫描-派发 loop 落进本 repo(手动/半手动)。
   - Phase 2:实现 `hermes mcp serve` 的 `memory_/kanban_/skills_` 工具(现仅消息桥),传输上 streamable-HTTP。
   - 评估系统(`team/eval/`)模型段确保路由①,不走②/③。
@@ -103,7 +103,7 @@ one-creator 原模型(见 `AAAAA_文档.md`、`docs/super-team-map.md`):**一个
 
 ## Links
 
-- **决策依据(本仓)**:`docs/research/team-eval-system-research.md`(评估体系)、`AAAAA_文档.md`、`docs/super-team-map.md`、`docs/hitl-governance.md`、`team/HANDS.md`、`team/engines.yaml`、`external/router/oauth-haiku-shim/README.md`(封号复盘)、`team/scripts/{cc.sh,cc-headless-guard.sh}`。
+- **决策依据(本仓)**:`docs/research/team-eval-system-research.md`(评估体系)、`AAAAA_文档.md`、`docs/super-team-map.md`、`docs/hitl-governance.md`、`team/HANDS.md`、`team/hands.yaml`、`external/router/oauth-haiku-shim/README.md`(封号复盘)、`team/scripts/{cc.sh,cc-headless-guard.sh}`。
 - **6-15 计费(已核实)**:[TechTimes](https://www.techtimes.com/articles/317625/20260602/anthropic-ends-subscription-subsidy-agents-june-15-credit-pool-replaces-flat-rate-access.htm) · [Zed 博客](https://zed.dev/blog/anthropic-subscription-changes) · [codersera 指南](https://codersera.com/blog/anthropic-june-2026-billing-change-claude-code/) · [The New Stack](https://thenewstack.io/anthropic-agent-sdk-credits/)
 - **MCP / Agent SDK 架构(锚点)**:[Anthropic: Introducing MCP](https://www.anthropic.com/news/model-context-protocol) · [Building agents with the Claude Agent SDK](https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk)
 - **Direction B 先例**:[mem0/OpenMemory 记忆-MCP](https://mem0.ai/openmemory) · [claude-task-master 任务-MCP](https://github.com/eyaltoledano/claude-task-master)（其 `claude-code` provider 走③,故只借存储骨架）

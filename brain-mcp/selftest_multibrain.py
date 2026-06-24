@@ -57,7 +57,7 @@ def main():
                 "  - {name: codex-fixer, labels: {hand: codex}}\n"
                 "  - {name: cto, labels: {hand: none}}\n")
     os.makedirs(os.path.join(t, "bridge"), exist_ok=True)   # ADR 0016:engines 移到 bridge/
-    with open(os.path.join(t, "bridge", "engines.yaml"), "w", encoding="utf-8") as f:
+    with open(os.path.join(t, "bridge", "hands.yaml"), "w", encoding="utf-8") as f:
         f.write("engines:\n  claude-code: {status: active}\n  codex: {status: planned}\n")
     os.environ["OC_TEAM_DIR"] = t
     check("role_executor(codex-fixer)=codex", TEAM.role_executor("codex-fixer") == "codex")

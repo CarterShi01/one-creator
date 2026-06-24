@@ -226,13 +226,13 @@ def _load_tools():
 
 
 def _load_engines():
-    d = _load_yaml("bridge/engines.yaml")         # ADR 0016:engines 在 bridge/
-    return d.get("engines", {}) if isinstance(d, dict) else {}
+    d = _load_yaml("bridge/hands.yaml")         # ADR 0016:engines 在 bridge/
+    return d.get("hands", {}) if isinstance(d, dict) else {}
 
 
 def _default_executor():
     """角色未显式设 hand 时落到的默认执行手 = roster `defaults.labels.hand`(currently claude-code)。
-    ADR 0034:不再"取第一个 active 引擎"——engines.yaml 现含 active 的 hermes(hand:none 的原生引擎),
+    ADR 0034:不再"取第一个 active 引擎"——hands.yaml 现含 active 的 hermes(hand:none 的原生引擎),
     那不是角色默认手;默认手的真相源是 roster defaults。"""
     import yaml
     try:

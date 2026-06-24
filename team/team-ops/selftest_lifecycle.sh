@@ -69,9 +69,9 @@ miss=""; for s in discover/discover.py evaluate/health.py vet/vet.sh apply/apply
 grep -q "name: team-ops" team/core/resources.yaml && grep -q "mcp: team-ops" team/core/roster.yaml \
   && ok "team-ops mcp 已注册 resources.yaml + bind team-builder" || no "team-ops mcp 注册/bind 缺"
 # §8.1 hand 卡:每个 engine 有 card.excels_at(本征强项)
-ncard=$(python3 -c "import yaml;e=yaml.safe_load(open('team/bridge/engines.yaml'))['engines'];print(sum(1 for v in e.values() if (v.get('card') or {}).get('excels_at')))" 2>/dev/null)
-neng=$(python3 -c "import yaml;print(len(yaml.safe_load(open('team/bridge/engines.yaml'))['engines']))" 2>/dev/null)
-[ -n "$neng" ] && [ "$ncard" = "$neng" ] && ok "engines.yaml 每个手有 card.excels_at($ncard/$neng)" || no "有手缺 card.excels_at($ncard/$neng)"
+ncard=$(python3 -c "import yaml;e=yaml.safe_load(open('team/bridge/hands.yaml'))['engines'];print(sum(1 for v in e.values() if (v.get('card') or {}).get('excels_at')))" 2>/dev/null)
+neng=$(python3 -c "import yaml;print(len(yaml.safe_load(open('team/bridge/hands.yaml'))['engines']))" 2>/dev/null)
+[ -n "$neng" ] && [ "$ncard" = "$neng" ] && ok "hands.yaml 每个手有 card.excels_at($ncard/$neng)" || no "有手缺 card.excels_at($ncard/$neng)"
 
 sec "全局校验器(贯穿真相源一致性)"
 python3 team/scripts/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"

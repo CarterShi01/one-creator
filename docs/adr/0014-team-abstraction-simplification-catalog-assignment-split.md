@@ -60,7 +60,7 @@ kanban: ""
 - **为 super-team 扩张优化**:目录(catalog)复用度随角色数线性上升 → 必须 DRY,不能 denormalize。
 - **不碰承重核心**:bridge + run-id、`owns`/`does_not` 切卡、`/work`+subagent harness、7 硬门、
   roster 单一真相源、`spawn: leaf/orchestrator`、eval。
-- **不破坏展示**:webui Team 面板只读 `roster.yaml` / `plugins.yaml` / `engines.yaml` / `routing.md` /
+- **不破坏展示**:webui Team 面板只读 `roster.yaml` / `plugins.yaml` / `hands.yaml` / `routing.md` /
   `eval/eval-summary.json` 五个文件(`api/team_routes.py:24-30`,缺文件优雅显示空、不崩);kanban 看板
   读 `kanban.db`,与本 ADR 无关。**凡碰这 5 个文件,必须同步改 webui 两行(team_routes 字典 + team.js)。**
 
@@ -99,7 +99,7 @@ kanban: ""
 - [x] per-role 能力分配**全部进 roster**:`role.plugins`(角色专属)+ `defaults.plugins`(全局共享)+
       `defaults.division_plugins`(分部共享)。21 个 CC-hand 角色各加一行 `plugins:`,cto/chief-of-staff
       (hand:none)不加。
-- [x] `toolhands.yaml` / `engines.yaml` 保持**纯目录**(未动)。`project.sh` 读 `roster.skills/mcp`(未变)
+- [x] `toolhands.yaml` / `hands.yaml` 保持**纯目录**(未动)。`project.sh` 读 `roster.skills/mcp`(未变)
       生成 subagent frontmatter,**无需改**。
 - [x] 配套改 webui(`vendor/hermes-webui`):`static/team.js` 的 `_teamPluginsFor` 改读 roster
       (`defaults.plugins`/`division_plugins`/`role.plugins`);marketplace 查询仍读 plugins.yaml。
@@ -112,7 +112,7 @@ kanban: ""
 ### Phase 3 · 座位校验 + B 类归档(后续)
 - [ ] **座位校验器**:每 role 的全套 skill 的 `targets` 交集必须含其 `hand`;空集=该 role 跨执行器=
       **响亮报错,必须拆成 per-executor 角色**(沿 commit 234e742"不静默裂库"风格)。
-- [ ] `engines.yaml` 升级成显式 **支持+物化矩阵**(`supports: [mcp, skill-kind]` + `installed: bool`);
+- [ ] `hands.yaml` 升级成显式 **支持+物化矩阵**(`supports: [mcp, skill-kind]` + `installed: bool`);
       projector 只物化"座位已装"的角色,未装的(codex)**响亮列为 pending**,不藏注释里。
 - [ ] **B 类归档**:ADR 0011 并发那套 + HITL L1–L4 棘轮,文档标"休眠,规模到再启";**结论保留**
       (单写者 + 手只 report + 7 永久硬门)。**eval 保留**(用户决定,super-team 扩张需要路由校准)。

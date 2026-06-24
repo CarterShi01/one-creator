@@ -44,9 +44,9 @@ tc_EQ03() {
   else case_fail "projector selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(原生目标,源 engines.yaml projection.content)"
+CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(原生目标,源 hands.yaml projection.content)"
 tc_EQ04() {
-  # 原生目标 = engines.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
+  # 原生目标 = hands.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
   # CODEX_HOME/skills/<name>/SKILL.md(codex-cli 0.138),非旧假设的 .agents/skills。
   local out; out="$( cd "$REPO_DIR" && python3 team/scripts/projector.py --plan notebook-manager 2>&1 )"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
@@ -91,8 +91,8 @@ tc_EQ09() {
   # team.md 必须含 equip 子命令段(标题或子命令名)
   grep -qiE 'team equip|### E\.|### .* equip' "$REPO_DIR/team/bridge/commands/team.md" 2>/dev/null \
     || miss="$miss team.md:equip-section"
-  grep -q "equip-init" "$REPO_DIR/team/bridge/ambient.yaml" 2>/dev/null || miss="$miss ambient.yaml:equip-init"
-  grep -q "equip-suggest" "$REPO_DIR/team/bridge/ambient.yaml" 2>/dev/null || miss="$miss ambient.yaml:equip-suggest"
+  grep -q "equip-init" "$REPO_DIR/team/bridge/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-init"
+  grep -q "equip-suggest" "$REPO_DIR/team/bridge/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-suggest"
   # 顶层 /equip 已并入 /team equip:不应再有 commands/equip.md
   [ ! -f "$REPO_DIR/team/bridge/commands/equip.md" ] || miss="$miss commands/equip.md-未删"
   [ -z "$miss" ] && case_pass "/team equip + equip hooks 已注册(顶层 /equip 已并入)" || case_fail "缺/错:$miss"
