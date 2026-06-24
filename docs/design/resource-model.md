@@ -114,6 +114,20 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 - **gateway 必须 per-consumer 收窄**(profile bound leaf 子集),不全暴露。
 - **Mode A 严 / Mode B 松**,经 squad↔roster + P6 隔离。
 
+## 8. 收口:模型焊死后,核心抽象工作收敛成一件
+
+| 层 | 状态 | 还需持续设计? |
+|---|---|---|
+| 底座 | 固定(平台/部署,起一次) | ❌ 加平台才动(infra,非抽象) |
+| 资源 | 必属于 profile(E5 机制保证不飘) | ❌ kind/两族已定 |
+| **profile 架构** | **唯一可变设计自由度** | ✅ **核心抽象工作** |
+
+**底座固定 + 资源不飘 + profile 自包含 = 只剩一个自由度:怎么切 profile。** 这就是创始人的持续核心抽象工作,**全归 team-ops(度量:混淆矩阵/路由准确率/STEWARDSHIP)+ team-builder(执行:搜/评/写/装/合并/下线 role)**。
+
+**不是"越拆越细",是"在对的关节切"**(team-roster §194 三铁律:角色多≠好、瓶颈是设计重叠不是措辞、先合并混淆角色;实测盲拆降准确率 80→75):真专精→拆 · 重叠混淆→**合** · 路由拥挤域→插中间 orchestrator(按实测,不普遍加层)。**方向标准 = 路由准确率 + 混淆矩阵,不是"细"本身。**
+
+> 一句话:资源模型(本章 + E5 机制)是**一次性结构决策**;焊死后,持续抽象工作 = 按路由准确率/混淆矩阵把 profile 切在对的关节(拆/合/插中层),team-ops 度量、team-builder 落地。
+
 ## 关联
 - [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
 - 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)。ADR 0047 / 0048。

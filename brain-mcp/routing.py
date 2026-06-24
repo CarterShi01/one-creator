@@ -24,3 +24,33 @@ def routing_surface(project_roster):
             "roster": roster,
             "note": "路由面 = roster 描述(ADR 0016 owns 退役 / 0033 去私有 prompt 耦合):"
                     "CC 读描述用 Opus 自路由(源②);源① 落卡归原生公开 decompose_task。三处同源 = 同一份描述。"}
+
+
+# ── E1 守门(ADR 0047/0048):路由面是 profile 粒度,永不暴露资源/MCP(1.5 公民对路由面不可见)──
+# 谁想往路由面塞 skills/mcp/工具描述 → 这个 selftest 红。守住"路由面只 name+description"。
+_SURFACE_ALLOWED = {"name", "description", "has_description"}
+
+
+def _selftest():
+    # 喂一份带资源/MCP 字段的 roster,断言路由面输出只剩 name+description,不漏资源
+    src = [{"name": "dev", "description": "后端", "skills": ["x"], "mcp": ["a-browser"],
+            "plugins": ["p"], "toolsets": ["t"], "is_orchestrator": False}]
+    out = routing_surface(src)
+    ok = True
+
+    def chk(n, c):
+        nonlocal ok
+        print(("✓" if c else "✗"), n); ok = ok and c
+    keys = set().union(*(set(r) for r in out["roster"])) if out["roster"] else set()
+    chk("路由面每条只 {name,description,has_description}", keys <= _SURFACE_ALLOWED)
+    chk("路由面不漏 skills/mcp/plugins/toolsets(profile 粒度·资源不可见)",
+        not (keys & {"skills", "mcp", "plugins", "toolsets", "tools"}))
+    chk("描述透传", out["roster"][0]["description"] == "后端")
+    chk("空 roster 不崩", routing_surface([])["roster"] == [])
+    print("\n" + ("== routing surface 守门 PASS ==" if ok else "== FAIL =="))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(_selftest())

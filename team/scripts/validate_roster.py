@@ -134,6 +134,22 @@ def main():
                 errs.append(f"[hand-fused] resource {x.get('name')}:kind={kind} 应 hand=={want_hand},"
                             f"实为 {labels.get('hand')!r}(hand 编进 kind 名=结构不变式,见 ADR 0045)")
 
+    # 4d. 无 profile-less 持久资源(ADR 0048/E5,强约束):每个【资源(citizen)】必须被 ≥1 profile 绑定;
+    #     底座(substrate)豁免——cli/toolset = 引擎/host 提供不经 bind(结构性底座),或显式 `substrate: true`
+    #     标注的 infra(如远程手桥 a-browser/a-win)。citizen 飘在 profile 外 = 红(1.5 公民不得 profile-less 持久存在)。
+    SUBSTRATE_KINDS = {"cli", "toolset"}
+    bound_res = set()
+    for r in roles:
+        for k, names in rv2.resolve_resources(r, roster).items():
+            for n in names:
+                bound_res.add((k, n))
+    for x in rv2.load_resources().get("resources", []):
+        k, n = x.get("kind"), x.get("name")
+        if (k, n) in bound_res or k in SUBSTRATE_KINDS or x.get("substrate"):
+            continue
+        errs.append(f"[孤儿] resource {n}({k}):无 profile 绑定且非底座 —— citizen 不得 profile-less 持久存在"
+                    f"(绑给某 profile,或若是 infra 标 substrate: true;ADR 0048)")
+
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:
         subprocess.run([sys.executable, os.path.join(TEAM, "scripts", "gen-profiles.py")],

@@ -170,6 +170,7 @@ resources:
   description: 把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。
 - name: a-browser
   kind: mcp
+  substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
     hand: '*'
     project: '*'
@@ -184,6 +185,7 @@ resources:
   category: browser-automation
 - name: a-cu
   kind: mcp
+  substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
     hand: '*'
     project: '*'
@@ -198,6 +200,7 @@ resources:
   category: computer-use
 - name: a-win
   kind: mcp
+  substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
     hand: '*'
     project: '*'

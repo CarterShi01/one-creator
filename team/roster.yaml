@@ -306,6 +306,9 @@ roles:
       - { toolset: web }
       - { toolset: file }
       - { mcp: oc-workflows }     # workflow as tool:run_workflow → 把内容素材路由到 oc-content-intel(替代 SOUL 硬编码 shell)
+      - { mcp: oc-inbound }      # 入站感知 leaf(A 线事件源)
+      - { mcp: lark }            # 对外飞书 leaf(B 线出站)
+      - { mcp: notion }          # 对外写 Notion leaf(B 线出站)
   - name: team-builder
     labels: { hand: none, project: "*", division: meta, tier: core, autonomy: hitl-assistant }
     model: brain-model                    # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准
