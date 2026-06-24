@@ -61,8 +61,8 @@ def audit():
 
 def resource_health():
     """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
-    孤儿(注册但无角色用的 skill/plugin)/ 缺描述(equip 无法标注)/ 重复描述(潜在 merge)/
-    project-scope 膨胀(单项目独占资源过多)。复用 substrate(resolve_resources / resources_in_scope)。"""
+    孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;底座 substrate/cli/toolset 豁免,ADR 0047/0048)/
+    缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
     sys.path.insert(0, os.path.join(TEAM, "scripts"))
     import roster_v2 as rv2
     from collections import defaultdict
@@ -77,11 +77,12 @@ def resource_health():
     by_desc = defaultdict(list)
     for r in resources:
         nm, kind = r["name"], r.get("kind")
-        if kind in ("skill", "plugin") and nm not in used:
+        # 孤儿 = citizen(skill/mcp/cc-plugin)无 profile 绑;底座(substrate: true / cli / toolset)豁免(=E5 口径)
+        if kind in ("skill", "mcp", "cc-plugin") and nm not in used and not r.get("substrate"):
             f["orphan"].append(f"{kind}:{nm}")
-        if not (r.get("does") or "").strip():
+        if not (r.get("description") or "").strip():
             f["no_desc"].append(nm)
-        d = (r.get("does") or "").strip()
+        d = (r.get("description") or "").strip()
         if d:
             by_desc[d].append(nm)
     f["dup_desc"] = [v for v in by_desc.values() if len(v) > 1]
