@@ -74,7 +74,7 @@ hands:
       constraints:
       - 无 GUI / computer-use(那是手层工具)
       - 模型经 cli-proxy / LKEAP(非订阅)
-      seat: {supports: [skill, mcp, toolset]}
+      seat: {supports: [skill, mcp]}   # toolset 已非资源 kind(引擎原生工具面默认全开,disabled_toolsets 减法)
       when_to_use: "纯脑 hand:none 角色(cto / team-* / notebook-*);咨询·编排·治理,不碰具体 repo 执行"
       probe: {kind: self}                # 它就是运行中的脑 → 恒 online
 

@@ -1,5 +1,5 @@
 # team/resources.yaml — 统一资源注册表(★单一真相源★;ADR 0036 底座对称)。
-# 每条 = 一个资源(skill/mcp/cc-plugin/toolset),带 labels(= 它的 scope/适配面,
+# 每条 = 一个资源(skill/mcp/cc-plugin;toolset/cli 已移出=引擎原生工具面/底座二进制,非可分发资源),带 labels(= 它的 scope/适配面,
 # 与 profile 共用同一套 selector 语法可被选中 —— substrate.select_resources)。
 # 合并自 tools.yaml(mcp/cli 端点)+ capability-descriptions.yaml(描述)+ bridge/plugins.yaml(plugin 源)。
 # legacy 形状经 substrate.{tools_view,skill_descriptions,plugin_descriptions,plugin_marketplaces} 派生(零漂移,CI 校验)。
@@ -178,6 +178,7 @@ resources:
     project: '*'
     tags:
     - workflow-orchestration
+    - system
   description: workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。
   transport: http
   endpoint: http://oc-workflows-mcp:8934/mcp
@@ -228,6 +229,7 @@ resources:
     division: meta
     tags:
     - team-ops
+    - system
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。
   transport: stdio
   endpoint: python3 /one-creator/team/team-ops/mcp/server.py
@@ -503,54 +505,9 @@ resources:
   license: MIT
   metadata:
     source: https://github.com/Anasss/qa-orchestra
-- name: browser
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: 浏览器工具集
-- name: code_execution
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: 代码执行工具集
-- name: file
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: 文件读写工具集
-- name: hermes-cli
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: Hermes CLI 工具集(原生)
-- name: kanban
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: Hermes 看板工具集:建卡/派活/依赖/状态(原生)
-- name: memory
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: Hermes 记忆工具集:learn/recall(原生)
-- name: terminal
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: 终端/shell 执行工具集
-- name: web
-  labels:
-    kind: toolset
-    hand: '*'
-    project: '*'
-  description: 联网检索工具集
+# ── 引擎原生工具面(toolset)已移出资源注册表(kind 收敛,resource-kind-convergence-execution-plan)──
+# 注:browser/code_execution/file/hermes-cli/kanban/memory/terminal/web 是 Hermes 引擎原生 toolset,
+#     引擎默认全开(model_tools.py 规则#3),非可分发资源;收窄靠 profile 的 disabled_toolsets passthrough。
 # ── team-ops 生态 glue(ecosystem-glue-plan;team-builder 用,bind 在 roster)──
 # 注:发现/评估/vet 的 CLI(oc-discover/oss-health/vet + 扫描器 skill-scanner/mcp-scanner/gitleaks/
 #     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/team-ops/pipeline/*

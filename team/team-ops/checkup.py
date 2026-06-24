@@ -61,7 +61,7 @@ def audit():
 
 def resource_health():
     """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
-    孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;底座 substrate/cli/toolset 豁免,ADR 0047/0048)/
+    孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;toolset/cli 已非资源 kind,ADR 0047/0048)/
     缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
     sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
     import roster_resolver as rres
@@ -82,7 +82,7 @@ def resource_health():
     by_desc = defaultdict(list)
     for r in resources:
         nm, kind = r["name"], r.get("kind")
-        # 孤儿 = citizen(skill/mcp/cc-plugin)无任何 binding give;底座(toolset)豁免(=E5 口径)
+        # 孤儿 = citizen(skill/mcp/cc-plugin)无任何 binding give(=E5 口径;toolset/cli 已非资源 kind)
         if kind in ("skill", "mcp", "cc-plugin") and nm not in used:
             f["orphan"].append(f"{kind}:{nm}")
         if not (r.get("description") or "").strip():

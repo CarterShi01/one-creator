@@ -71,12 +71,12 @@ python3 team/team-ops/checkup.py --no-run --usage   # 加读 board:真实派工�
 
 ---
 
-## skill / mcp / plugin / toolset 生命周期(资源 = 带 labels 的 1.5 公民,ADR 0036 底座对称)
+## skill / mcp / cc-plugin 生命周期(资源 = 带 labels 的 1.5 公民,ADR 0036 底座对称)
 
 资源和 profile 一样进 team-ops 治理,但矮半级(有 labels=scope、被治理,**不进路由/拆卡**)。
-真相源:统一资源注册表 `resources.yaml`(每条 = 一个 skill/mcp/cli/plugin/toolset,带 labels;ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml 三表);自写 skill 的 SKILL.md 仍在 `skills/`;**作用域由 labels + roster `bindings:` 的 selector 表达**(capability-scope.yaml 已退役,ADR 0034)。
+真相源:统一资源注册表 `resources.yaml`(每条 = 一个 skill/mcp/cc-plugin,带 labels;ADR 0036 合并旧 tools.yaml/capability-descriptions.yaml/plugins.yaml 三表;toolset/cli 已移出=引擎原生工具面/底座二进制,非可分发资源);自写 skill 的 SKILL.md 仍在 `skills/`;**作用域由 labels + roster `bindings:` 的 selector 表达**(capability-scope.yaml 已退役,ADR 0034)。
 
-**加一个 skill/mcp/plugin/toolset**:① 定义(mcp/cli 端点·plugin 源·toolset → `resources.yaml` 加一条带 labels;自写 skill → `skills/<name>.md`)
+**加一个 skill/mcp/cc-plugin**:① 定义(mcp 端点·plugin 源 → `resources.yaml` 加一条带 labels;自写 skill → `skills/<name>.md`)
 ② 分配:per-role 用 roster `bind:`(语法糖 = `select: name==<this>`),组级/共享/项目级用顶层 `bindings:` 的 selector(`give`+`select`,project 维度即作用域)
 ③ 跑 `python3 team/scripts/validate_roster.py`(资源存在/selector 键/card↔string 同源 一致性)
 ④ vet 第三方(看源/权限/license;skill 市场无安全保证,自己 curate)。

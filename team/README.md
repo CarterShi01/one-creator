@@ -21,7 +21,7 @@ team/
 ├── core/            ① 源:唯一手写真相源
 │   ├── roster.yaml(+schema)   名册:有哪些角色 + 配装(labels/descriptor/bind)
 │   ├── roles/<role>.md         角色身份 SOUL(物化成原生 profile 的 SOUL.md)
-│   ├── resources.yaml(+schema) 统一资源注册表:skill/mcp/cli/cc-plugin/toolset
+│   ├── resources.yaml(+schema) 统一资源注册表:skill/mcp/cc-plugin(toolset/cli 已移出=引擎原生/底座)
 │   ├── skills/<name>.md         OC 自建 SKILL.md 本体
 │   └── roster.example.yaml      roster v2 样例
 ├── materialize/     ② 确定性编译器:core → 运行的手(无 agent;机器/CI 跑)
@@ -67,7 +67,7 @@ cp team/core/roles/dev.md team/core/roles/<role>.md && $EDITOR team/core/roles/<
 #    - name: <role>
 #      labels: { hand: claude-code, project: "*", division: <div>, tier: optional, autonomy: autonomous }
 #      description: "干什么;【交付物】… ;【不做】…"
-#      bind: [ { toolset: hermes-cli }, { skill: <skill> } ]
+#      bind: [ { skill: <skill> }, { cc-plugin: <plugin> } ]
 
 # 3) 装 + 重生成全景:
 docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh --all

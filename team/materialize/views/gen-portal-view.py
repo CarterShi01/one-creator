@@ -119,7 +119,7 @@ def build():
         cons = sorted(consumers.get((kind, name), []))
         does = (x.get("description") or "").strip()   # 读源字段(已改名 description);下游输出键 does 保留(webui 契约)
         health = []
-        # 孤儿:可绑定类(skill/plugin)无任何角色消费(cli=ambient/toolset 不算孤儿)
+        # 孤儿:可绑定类(skill/cc-plugin)无任何角色消费(toolset/cli 已非资源 kind)
         if kind in ("skill", "cc-plugin") and not cons:
             health.append("orphan")
         if not does:

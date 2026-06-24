@@ -26,7 +26,7 @@ while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
 EXAMPLE = os.path.join(TEAM, "core", "roster.example.yaml")
 RESOURCES = os.path.join(TEAM, "core", "resources.yaml")   # 统一资源注册表(单一真相源)
 
-RESOURCE_KINDS = ("skill", "mcp", "cc-plugin", "toolset")
+RESOURCE_KINDS = ("skill", "mcp", "cc-plugin")
 
 
 # ─────────────────────────────── selector ───────────────────────────────
@@ -341,7 +341,7 @@ def role_view(role, roster):
         "skills": res["skill"],
         "mcp": res["mcp"],
         "plugins": res["cc-plugin"],
-        "toolsets": res["toolset"],
+        "toolsets": res.get("toolset", []),   # toolset 已非资源 kind(引擎默认全开);保留字段恒空,v1 兼容
         "is_orchestrator": "kanban-orchestrator" in res["skill"],   # 能拆卡=有此能力(取代 spawn)
     }
 
@@ -575,8 +575,7 @@ def selftest(path=None):
     # 2) 资源解析(对样例 fixture 断言压平结果 = 契约 #3 等价)
     res = {r["name"]: resolve_resources(r, roster) for r in roster.get("roles", [])}
     expect = {
-        "cto": {  # hand:none → 不继承任何 hand!=none 的组级 plugin
-            "toolset": ["hermes-cli", "kanban", "memory"],
+        "cto": {  # hand:none → 不继承任何 hand!=none 的组级 plugin(toolset 已非 kind)
             "skill": ["kanban-orchestrator"],
             "cc-plugin": [],
         },
@@ -585,7 +584,6 @@ def selftest(path=None):
             "cc-plugin": ["anthropics-skills/document-skills", "official/commit-commands", "superpowers/superpowers"],
         },
         "ruthless-vc": {  # leadership + cc → 只继承全手共享 document-skills,无工程组级
-            "toolset": ["file", "hermes-cli"],
             "cc-plugin": ["anthropics-skills/document-skills"],
             "skill": [],
         },

@@ -11,9 +11,9 @@
 # 加新值 = 加一行(刻意注册):新项目 → project 加一行(同建 board);新执行手 → hand 加一行(同写 hands.yaml 条目)。
 
 dimensions:
-  kind:                                    # 资源类型判别(resource 专属)
+  kind:                                    # 资源类型判别(resource 专属;真·可分发资源)
     closed: true
-    values: [skill, mcp, cc-plugin, toolset]
+    values: [skill, mcp, cc-plugin]        # toolset/cli 已移出:引擎原生工具面/底座二进制,非可分发资源
 
   hand:                                    # 执行器轴(须对齐 hands.yaml 的 hands 键)
     closed: true

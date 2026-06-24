@@ -96,7 +96,7 @@ def manifest_for_profile(role, roster, registry=None):
             "disabled_toolsets": role.get("disabled_toolsets", []),
             "routing_scope": routing_scope,
         },
-        "resources": _resources_block(res["skill"], res["mcp"], res["cc-plugin"], res["toolset"], registry),
+        "resources": _resources_block(res["skill"], res["mcp"], res["cc-plugin"], res.get("toolset", []), registry),
     }
 
 
