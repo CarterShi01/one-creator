@@ -40,7 +40,7 @@ ADR-0042 的入站只走 **源③(固定 workflow)**:消息 → `workflow.py ins
 
 | 能力 | 已有件 | 怎么复用 |
 |---|---|---|
-| **资源池 + label 匹配**(网格) | `team/resources.yaml`(带 labels 的资源注册表)+ `roster_v2.select_resources(selector)` —— and/or/not/通配/特异度的 selector 引擎(同 **ABAC / Cedar / Istio AuthorizationPolicy** 的标签匹配;★注意**不是 K8s RBAC**——RBAC 按名枚举、无 label selector,业界常见误解)| router 选**路由目标 profile**,该 profile 的 `resolve_resources` 即其能力子集(选目标=选能力) |
+| **资源池 + label 匹配**(网格) | `team/core/resources.yaml`(带 labels 的资源注册表)+ `roster_v2.select_resources(selector)` —— and/or/not/通配/特异度的 selector 引擎(同 **ABAC / Cedar / Istio AuthorizationPolicy** 的标签匹配;★注意**不是 K8s RBAC**——RBAC 按名枚举、无 label selector,业界常见误解)| router 选**路由目标 profile**,该 profile 的 `resolve_resources` 即其能力子集(选目标=选能力) |
 | **能力面门**(principal×role→工具) | `surface.py`:`(principal, role)→{HAND_SURFACE\|COCKPIT_SURFACE}`,失明守 ADR-0011 | 信任级映射到 principal/role → 既有面门决定意图工具可见性 |
 | **现场规划脑** | `plan_tools.prepare_goal(goal)` → 原生 `hermes_cli.kanban_decompose`(系统唯一自动拆解器)| 开放式消息 → `prepare_goal(消息文本, scope)` → 卡 DAG(不执行) |
 | **门控** | HITL 蓝图(7 硬门 + 结构性安全:手容器够不到 push/花钱/prod 凭证)+ 撞门 `kanban_block` | 高风险/不可信 → 撞门 → 创始人 |

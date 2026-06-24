@@ -44,7 +44,7 @@ last_reconciled: "2026-06-19"
 | **L3 · 垂直工具(领域专业软件)** | 各领域专业能力,**以 MCP / A2A 暴露**(无协议时靠四层万能手够到) | 专业、即插即用 | 各领域厂商 | **借而不造**(glue-only),挂在 profile 上当装备 |
 
 **调用拓扑:**
-- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(统一资源注册表 `team/resources.yaml` 引 wshobson / superpowers / official …,ADR 0036)。
+- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(统一资源注册表 `team/core/resources.yaml` 引 wshobson / superpowers / official …,ADR 0036)。
 - **自动化:L1 → L3 直连** —— 无人值守流程里大脑跳过 L2、直接调 MCP/A2A 工具。
 - **每层各有 HITL 操作界面**做调试与控制:L1 = webui/notebook;L2 = CC/Codex 各自 TUI/IDE(+ Happy 手机);L3 = 各工具自带面板 + 桥的可视化。
 
@@ -105,7 +105,7 @@ last_reconciled: "2026-06-19"
 | `hand` | **执行器开关**(脑自己 / 哪只手)= 脑↔手真正的铰链 | `hand=none`→2.a;`hand≠none`→2.b bridge |
 | `skills` / `mcp` | **携带的装备 + 1.5 公民**(profile 用时随它走;**也有独立 scope + 推荐 JIT 投影路径**,见一页心智模型) | `<profile>/skills`、`config.mcp_servers` |
 | 全局 / 项目专属 | **项目域单位**(见下) | roster |
-| 一组 profile | **团队维护单位**(team) | `team/roster.yaml` |
+| 一组 profile | **团队维护单位**(team) | `team/core/roster.yaml` |
 
 - **没有带 `hand` 的角色 profile(= 没有 team)→ 只剩模式 1**(单个 default profile 自言自语、纯原生 Hermes);**有了它们 + 派卡 → 才进 2.a/2.b**,`hand` 再在 2.a(脑自跑)/2.b(CC 执行)之间选边。
 - **OC 的价值几乎全在 2.b。** 模式 1 = 纯原生;2.a = 也几乎纯原生(dispatcher/DAG/run-id 都是 Hermes 的、且 OC 休眠);**OC 自己写的代码(bridge / run-id 守卫 / 飞书通知 / `/work` 收窄 / reflux)+ 团队 as-code(roster/gen-profiles)几乎只在 2.b 落地。** 这是使命"可换的兵团之手 / 不锁死执行层"唯一成立的地方。

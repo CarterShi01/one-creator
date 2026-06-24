@@ -85,7 +85,7 @@ OC 整体方向是对的,而且对得相当扎实:它真的在按"glue-only + �
 - **lark_notify vs 原生飞书 gateway 卡片审批**(brain-mcp/lark_notify.py, feishu.md:278-307):现薄并行有理由,但审批未骑原生卡片;README §0#4/§5 P4 待决策。
 - **plan_tools HITL 门关键词近似**(brain-mcp/plan_tools.py:91-116):自标不完备;官方 pre_tool_call hook 才是确定性门(README §4.3)。
 - **7 硬门 SOUL 软提示 + CC bypassPermissions**(gen-profiles.py:39-46):主动选软路径,README §4.3 说该 pre_tool_call 硬门。
-- **27 角色 roster 对单产品是否过早**(team/roster.yaml):多 optional 角色从未被路由,稀释描述空间;sizing 题。
+- **27 角色 roster 对单产品是否过早**(team/core/roster.yaml):多 optional 角色从未被路由,稀释描述空间;sizing 题。
 - **selftest_workflow.py 真覆盖**:未逐行核实。
 - **Windows VPS 桥成熟度 vs N=1**:persona-b 槽位预留但仅 1 个在跑。
 

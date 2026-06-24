@@ -24,7 +24,7 @@ def _team_dir():
 
 def _load_roster():
     import yaml
-    path = os.path.join(_team_dir(), "roster.yaml")
+    path = os.path.join(_team_dir(), "core", "roster.yaml")
     try:
         with open(path, encoding="utf-8") as f:
             d = yaml.safe_load(f)
@@ -195,7 +195,7 @@ def project_resource_candidates(project=None, hand="cc"):
     (任何手都能查,不依赖本地 team/)。候选 = resources.yaml(单一真相源,ADR 0036)里
     labels.project ∈ {未声明,'*',project} 且 labels.hand ∈ {未声明,'*',hand} 的资源,按 kind 分组。
     cli/toolset 不是手侧 toggle(ADR 0038),不列。手侧 Opus 据描述挑最小子集(只读,不 enable)。"""
-    res = (_load_yaml("resources.yaml") or {}).get("resources") or []
+    res = (_load_yaml("core/resources.yaml") or {}).get("resources") or []
     if not res:
         return {"error": "resources.yaml 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
     out = {"skill": [], "mcp": [], "cc-plugin": []}
@@ -236,7 +236,7 @@ def _default_executor():
     那不是角色默认手;默认手的真相源是 roster defaults。"""
     import yaml
     try:
-        d = yaml.safe_load(open(os.path.join(_team_dir(), "roster.yaml"), encoding="utf-8")) or {}
+        d = yaml.safe_load(open(os.path.join(_team_dir(), "core", "roster.yaml"), encoding="utf-8")) or {}
         h = ((d.get("defaults", {}) or {}).get("labels", {}) or {}).get("hand")
         if h:
             return h

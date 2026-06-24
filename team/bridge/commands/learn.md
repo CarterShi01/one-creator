@@ -7,7 +7,7 @@ surfaces: [cc, codex]   # codex 无 slash → adapter 降级成 AGENTS.md 指令
 # /learn — 把这次 session 学到的,蒸馏成一条 skill 进资源中心
 
 这是**人工策展**入口:由你主动触发,我(手)读这次 session + 项目记忆,蒸馏出**一条成型 skill**,
-**停下来给你看 + 问你给谁用**,你点头了才写进 **team 资源中心**(`team/resources.yaml` + `team/skills/`,
+**停下来给你看 + 问你给谁用**,你点头了才写进 **team 资源中心**(`team/core/resources.yaml` + `team/skills/`,
 唯一真相源)。写进去后跑 install-team,它就发到相关角色。
 
 > 跟"自动学习"分工:那条是后台 hook 顺手记一句、每周 Hermes 慢慢炼(放角色 profile 当候选);

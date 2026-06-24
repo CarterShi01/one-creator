@@ -73,7 +73,7 @@ capability 抽象(0007/0012/0014)、一套 eval harness(run_local/keyword)。深
 - `brain-mcp/bridge.py` + `hermes-patches/0001-kanban-handoff-worker.patch` + `make_spawn_fn` —— **external_bridge,唯一的特殊 work**。
 - run-id 一致性 + cancel(ADR 0010,bridge 用)。
 - 7 硬门治理 —— 但**降为 SOUL 指令 + 原生 approval hook**,不再是独立精密层。
-- `team/roster.yaml` —— **降为"生成原生 profile distribution 的 DRY 源"**(ADR 0015 的 gen-profiles 思路),不再是自造 schema 真相源。
+- `team/core/roster.yaml` —— **降为"生成原生 profile distribution 的 DRY 源"**(ADR 0015 的 gen-profiles 思路),不再是自造 schema 真相源。
 
 **🔵 交原生(把该原生干的交给原生):**
 - **路由** → 原生 `kanban_decompose`(喂好 `profile.yaml description` = 角色 does/owns)。

@@ -33,7 +33,7 @@ import yaml
 team = sys.argv[1]
 HOME = os.path.expanduser(os.environ.get("OC_CODEX_HOME") or os.environ.get("CODEX_HOME") or "~/.codex")
 
-roster = yaml.safe_load(open(os.path.join(team, "roster.yaml"), encoding="utf-8")) or {}
+roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
 ambient = yaml.safe_load(open(os.path.join(team, "bridge", "ambient.yaml"), encoding="utf-8")) or {}

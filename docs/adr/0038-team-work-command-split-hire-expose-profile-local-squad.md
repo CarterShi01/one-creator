@@ -133,7 +133,7 @@ cto descriptor 的"**唯一**建卡派活的编排器,别的角色都不拆卡"�
 - `team/bridge/cc/apply.sh:45-83`:全量物化所有 `hand!=none` 角色 agent + card-scoped PREAMBLE(本 ADR §5/§6 改这里)。
 - `team/scripts/equip.py`:能力推荐引擎(本 ADR §3 降为 consult 后端)。
 - `team/scripts/roster_v2.py:318`:`is_orchestrator = "kanban-orchestrator" in skills`(能力决定,非角色)。
-- `team/roster.yaml:50`:cto descriptor "唯一…别的角色都不拆卡"(本 ADR §7 改这里)。
+- `team/core/roster.yaml:50`:cto descriptor "唯一…别的角色都不拆卡"(本 ADR §7 改这里)。
 - `brain-mcp/team_api.py` / `work_api.py`:两纵切意图 + `is_orchestrator()` 闸(本 ADR **不改**)。
 - `brain-mcp/team_api.py team_surface` docstring:ADR 0033 已删 native prompt 返回(team.md 漂移源)。
 - `docs/design/system-model.md:87`:两条投影路径——本 ADR 给 profile 侧补"装全 disabled + 本地开关"。

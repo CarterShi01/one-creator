@@ -87,7 +87,7 @@ surfaces: [cc, codex]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需�
   - **`team-builder`** — 团队管理者(队长/HR/军械官)。你说"加个角色 / 这事谁来干 / 团队体检一下",它端到端落到 team-as-code 并部署;是 team-ops 全生命链路的**唯一对话入口**。
   - **`oc-revolution`** — OC 自我进化架构师。持 OC 的 mission/架构/升级手册,据外部新理念判断"该不该融入 OC、怎么融、风险几何",产出 **ADR 草案级**优化决策报告(自己优化自己);每周 cron 自动跑一轮。
 - **怎么用**:webui **切 profile** → 跟它对话(team-builder 随时问;oc-revolution 也会自动周跑)。
-- **会长大**:这是**一条会越来越长的重要线路**——以后新的 meta 专职大脑都加在这。**判据 = roster `division: meta`;live 列表**用 `team_roster` 或读 `team/roster.yaml` 取 `division: meta` 的角色,别背这里的快照。
+- **会长大**:这是**一条会越来越长的重要线路**——以后新的 meta 专职大脑都加在这。**判据 = roster `division: meta`;live 列表**用 `team_roster` 或读 `team/core/roster.yaml` 取 `division: meta` 的角色,别背这里的快照。
 - **想深挖**:`team/roles/team-builder.md`、`team/roles/oc-revolution.md`、`docs/design/system-model.md`(自进化)。
 
 ### `flow` → 看板:一张卡怎么走(你的干活内环)

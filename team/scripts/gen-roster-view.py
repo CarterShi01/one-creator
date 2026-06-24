@@ -38,7 +38,7 @@ def build(roster):
 
 
 def main():
-    roster = yaml.safe_load(open(os.path.join(TEAM, "roster.yaml"), encoding="utf-8")) or {}
+    roster = yaml.safe_load(open(os.path.join(TEAM, "core", "roster.yaml"), encoding="utf-8")) or {}
     out = build(roster)
     gen_dir = os.path.join(TEAM, ".gen")
     os.makedirs(gen_dir, exist_ok=True)

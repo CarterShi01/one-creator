@@ -97,7 +97,7 @@ def ruler_available():
 def plan(project, role=None, include_planned=True):
     """生成多引擎 dry-run 视图:该 scope 下每个平台该有哪些 skill/tool + 原生目标 + 后端。
     资源解析经 Manifest IR(scope 线);平台落点 = engines.yaml projection.content。"""
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     m = mf.manifest_for_scope(project=project, role=role, roster=roster)
     skills = mf.manifest_skills(m)
     mcp = m["resources"]["mcp"]
@@ -305,7 +305,7 @@ def selftest():
             errs.append(f"engines.yaml {e} 缺 projection.content(加平台必填)")
 
     # ★统一入口:project(manifest, engine)★ + 真 .ruler/ 产出
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     mprof = mf.manifest_for_profile(rv2.role_by_name(roster, "dev"), roster)
     stage, ns, nt = emit_ruler(mprof, "selftest-dev")
     rdir = os.path.join(stage, ".ruler")

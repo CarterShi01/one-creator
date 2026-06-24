@@ -43,7 +43,7 @@ def audit():
         print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
     sys.path.insert(0, os.path.join(TEAM, "scripts"))
     import roster_v2 as rv2
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     empty, thin, missing = [], [], []
     for x in roster.get("roles", []):
         v = rv2.role_view(x, roster)
@@ -66,7 +66,7 @@ def resource_health():
     sys.path.insert(0, os.path.join(TEAM, "scripts"))
     import roster_v2 as rv2
     from collections import defaultdict
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     resources = rv2.load_resources().get("resources", [])
     defaults = roster.get("defaults", {}) or {}
     used = set()
@@ -186,7 +186,7 @@ def main():
         else:
             sys.path.insert(0, os.path.join(TEAM, "scripts"))
             import roster_v2 as rv2
-            roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+            roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
             names = [rv2.role_view(x, roster)["name"] for x in roster.get("roles", [])]
             tot = u["total"]
             ranked = sorted(((n, tot.get(n, 0)) for n in names), key=lambda kv: -kv[1])

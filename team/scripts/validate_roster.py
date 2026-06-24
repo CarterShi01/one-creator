@@ -49,7 +49,7 @@ def _known_mcp():
 
 
 def main():
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
     axes = set(roster.get("axes", []))
     errs, warns = [], []
@@ -57,9 +57,9 @@ def main():
     # 1. schema(roster + resources 统一注册表)
     try:
         import jsonschema
-        schema = json.load(open(os.path.join(TEAM, "schema", "roster.schema.json"), encoding="utf-8"))
+        schema = json.load(open(os.path.join(TEAM, "core", "roster.schema.json"), encoding="utf-8"))
         jsonschema.validate(roster, schema)
-        rschema = json.load(open(os.path.join(TEAM, "schema", "resources.schema.json"), encoding="utf-8"))
+        rschema = json.load(open(os.path.join(TEAM, "core", "resources.schema.json"), encoding="utf-8"))
         jsonschema.validate(rv2.load_resources(), rschema)
     except ImportError:
         warns.append("jsonschema 未装,跳过 schema 校验")

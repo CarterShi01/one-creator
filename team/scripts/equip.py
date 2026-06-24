@@ -78,7 +78,7 @@ def _resolve_scope(roster, project, role, scope_select, any_select=None):
 
 def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None):
     # roster v2 selector 是单一真相源(旧 capability_scope 已退役,ADR 0034)。
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     resolved, label = _resolve_scope(roster, project, role, scope_select, any_select)
     if any_select:
         print("# ⚠ --any 逃生舱:绕过 roster 作用域、从全注册表选。装前请写一行理由(防能力面无序膨胀)。")

@@ -38,7 +38,7 @@ except ImportError:
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))     # workflows/scripts
 WORKFLOWS_DIR = os.path.dirname(SCRIPTS)                 # workflows(本功能域根:模板 + SCHEMA)
 ROOT = os.path.dirname(WORKFLOWS_DIR)                    # repo root
-ROSTER_YAML = os.path.join(ROOT, "team", "roster.yaml")  # 外键引用 team 域真相源
+ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # 外键引用 team 域真相源
 
 # ADR 0033:kanban_db 经 brain-mcp 反腐层 hermes_native(全 OC 唯一 import 站点;它自管 vendor path)。
 _BRAIN = os.path.join(ROOT, "brain-mcp")

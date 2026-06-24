@@ -21,7 +21,7 @@ tc_EQ02() {
   out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
 import sys; sys.path.insert(0, 'team/scripts')
 import roster_v2 as rv2
-r = rv2.load_roster('team/roster.yaml')
+r = rv2.load_roster('team/core/roster.yaml')
 nm = rv2.project_resources(r, 'notebook-manager')
 idf = rv2.project_resources(r, 'idea-factory')
 a = 1 if 'notebook-gardening' in nm['skills'] else 0
@@ -103,7 +103,7 @@ tc_EQ10() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
 import sys, copy; sys.path.insert(0,"team/scripts")
 import roster_v2 as rv2
-r=rv2.load_roster("team/roster.yaml")
+r=rv2.load_roster("team/core/roster.yaml")
 ok=True; msg=[]
 # ① engineering 子树并集含工程组 skill;gtm 子树隔离(不含)
 eng=rv2.scope_resources(r,"division ~ engineering"); gtm=rv2.scope_resources(r,"division ~ gtm-marketing")
@@ -133,7 +133,7 @@ tc_EQ11() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
 import sys; sys.path.insert(0,"team/scripts")
 import roster_v2 as rv2
-r=rv2.load_roster("team/roster.yaml")
+r=rv2.load_roster("team/core/roster.yaml")
 ok=True; msg=[]
 # routes → 名单(去自己),全是该子树角色 —— 喂 hermes-patch 0002 的 kanban.routing_scope
 scope=[n for n in rv2.roles_matching(r,"division ~ engineering") if n!="cto"]
@@ -216,7 +216,7 @@ tc_EQ15() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
 import sys,os; sys.path.insert(0,"team/scripts")
 import roster_v2 as rv2, manifest as mf, projector as P
-roster=rv2.load_roster("team/roster.yaml")
+roster=rv2.load_roster("team/core/roster.yaml")
 m=mf.manifest_for_scope(project="notebook-manager", hand="claude-code")
 stage,ns,nt=P.emit_ruler(m,"e2e-test")
 rd=os.path.join(stage,".ruler"); ok=True; msg=[]

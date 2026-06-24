@@ -84,7 +84,7 @@ bash team/scripts/gen-team.sh        # → .gen/TEAM.md
 # 1) 写人格:roles/<role>.md(就一个文件 = SOUL/身份)。可拷一个相近角色起步:
 cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engineer.md
 
-# 2) 花名册加一行:team/roster.yaml 的 roles: 下,从 catalog 里"点菜"
+# 2) 花名册加一行:team/core/roster.yaml 的 roles: 下,从 catalog 里"点菜"
 #    - name: data-engineer
 #      tier: optional            # core=默认装 / optional=--all 才装
 #      division: data

@@ -26,7 +26,7 @@ last_reconciled: "2026-06-24"
 
 ## 1. 五正交轴(分清三个 strata)
 
-**【现状·已验真】** `team/roster.yaml` 顶层 `axes: [hand, project]`(+schema `tenant` 预留);`defaults.labels = {hand: claude-code, project: '*'}`。
+**【现状·已验真】** `team/core/roster.yaml` 顶层 `axes: [hand, project]`(+schema `tenant` 预留);`defaults.labels = {hand: claude-code, project: '*'}`。
 
 正交层里其实混了**三个不同层级**,别塞进同一个 `axes`:
 
@@ -44,7 +44,7 @@ last_reconciled: "2026-06-24"
 
 ## 2. 资源:标准件 vs 个性化(+ 引擎原生异类)
 
-**【现状·已验真】** `team/resources.yaml` 每条资源 = `{name, kind, labels, does, …}`;`kind ∈ {skill, mcp, plugin, toolset, cli}`(`RESOURCE_KINDS` 代码里是 `skill/mcp/plugin/toolset`,registry 另有 `cli`)。
+**【现状·已验真】** `team/core/resources.yaml` 每条资源 = `{name, kind, labels, does, …}`;`kind ∈ {skill, mcp, plugin, toolset, cli}`(`RESOURCE_KINDS` 代码里是 `skill/mcp/plugin/toolset`,registry 另有 `cli`)。
 
 **【决议】按"标准化程度"重组成两族 + 一异类:**
 
@@ -55,7 +55,7 @@ last_reconciled: "2026-06-24"
 | **引擎原生(异类)** | `toolset` | 引擎内置工具面(terminal/file/web/kanban…),非"获取来的资源" | — 引擎内置,enable/disable |
 
 **关键决议:**
-- **个性化族 hand 编进 kind 名 = 结构性不变式**(沿用 [`capability-materialization.md`](capability-materialization.md) §2):`cc-plugin` 这名字本身钉死 `hand==cc`,`hand:'*'` 不可能再填错(修 `team/resources.yaml` plugin 标 `hand:'*'` 的真 bug)。**正交与否按标准化程度逐 kind 自动判定,不是全局"彻底非正交"。**
+- **个性化族 hand 编进 kind 名 = 结构性不变式**(沿用 [`capability-materialization.md`](capability-materialization.md) §2):`cc-plugin` 这名字本身钉死 `hand==cc`,`hand:'*'` 不可能再填错(修 `team/core/resources.yaml` plugin 标 `hand:'*'` 的真 bug)。**正交与否按标准化程度逐 kind 自动判定,不是全局"彻底非正交"。**
 - **个性化族至少含 cc-plugin / cc-command / cc-hook / cc-workflow**(hooks/slash 均 CC 专有:`team/bridge/cc/hooks/` 存在,Codex `ambient:supported:false → 降级 AGENTS.md`)。**注意分两种**:OC 自带的假肢命令/hook(`/work`/reflux-deposit…)是**常驻桥基线**、对任何 OC 手默认全开,不必做成可 enable 的 kind;只有要**选择性启用第三方** command/hook 时才升成个性化 enable 资源。
 - **`toolset` 该移出资源 → 归 enforcement/引擎原生**【待办】:它和 `disabled_toolsets` 同类,塞进资源注册表是类别模糊。
 
@@ -214,4 +214,4 @@ last_reconciled: "2026-06-24"
 - ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— **更根一层**:底座/资源(内容件·服务件)/profile 三层 · profile 自包含分发 · gateway 工具收窄 · 两使用模式(A严/B松)+ squad↔roster 边界。本章"标准件/个性化"是其"内容件/服务件 + kind"的投影。
 - [`team-meta-model.md`](team-meta-model.md)(骨架真相源:节点/2 硬轴/标签/selector/A2A/adapter)· [`capability-materialization.md`](capability-materialization.md)(三类资源 + (kind×hand) 物化器缺口)· [`l2-platforms.md`](l2-platforms.md)(标准件/平移悬崖)· [`platform-projection.md`](platform-projection.md)(投影机制 self/ruler)· [`team-roster.md`](team-roster.md)(花名册/1.5 公民)· [`info-interaction.md`](info-interaction.md)(agentgateway / B 线)。
 - ADR 0024(能力联邦)· 0034(元模型 v2)· 0036(底座编译器 + ruler)· 0038(/team↔/work)· 0039(每项目 squad)· 0044(单 MCP gateway)· 0021(reflux)· 0009(Hermes 中心)· 0011(hand 失明)。
-- 代码锚点:`team/roster.yaml`(axes/defaults)· `team/scripts/roster_v2.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/scripts/projector.py`(self/ruler 双后端)· `team/scripts/gen-profiles.py`· `team/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/bridge/engines.yaml`· `external/gateway/`(agentgateway)。
+- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/scripts/roster_v2.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/scripts/projector.py`(self/ruler 双后端)· `team/scripts/gen-profiles.py`· `team/core/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/bridge/engines.yaml`· `external/gateway/`(agentgateway)。

@@ -124,7 +124,7 @@ def main(argv):
     if not (a.config_dir and a.name and a.role):
         print(json.dumps({"error": "--config-dir / --name / --role 必填(--role=归属,反向投射不自动灌)"},
                          ensure_ascii=False)); sys.exit(2)
-    roster_path = a.roster or os.path.join(a.team_dir, "roster.yaml")
+    roster_path = a.roster or os.path.join(a.team_dir, "core", "roster.yaml")
     cls, path = locate(a.hand, a.config_dir, a.name)
     if cls is None:
         print(json.dumps({"error": f"{a.hand} store({a.config_dir}) 里没找到 '{a.name}'(skills/<n>/SKILL.md 或 plugins/<n>)"},

@@ -134,7 +134,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 |---|---|---|---|
 | **autonomous 角色**(产出可自动验证) | ✅ 自动放 | **验证门**(tests/CI/critic 绿→自动放,否则 block) | 🔴 永久人工 |
 | **hitl-assistant 角色**(主观/对外) | ✅ 起草自动 | 草稿 + 人工 | 🔴 永久人工 |
-- 维度 A 角色自治类 = `team/roster.yaml` 的 `autonomy`(真相源)。维度 B 动作风险档 = 策略判定。
+- 维度 A 角色自治类 = `team/core/roster.yaml` 的 `autonomy`(真相源)。维度 B 动作风险档 = 策略判定。
 
 ### 6.2 7 类永久硬门(任何角色任何阶段都不自动)
 merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 法务/民族语言内容 · 改正在跑的栈。

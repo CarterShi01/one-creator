@@ -35,7 +35,7 @@ python3 workflows/scripts/workflow.py validate $PROJ/workflows/<name>.yaml
 python3 workflows/scripts/workflow.py instantiate $PROJ/workflows/<name>.yaml --board $NAME
 \`\`\`
 
-角色(role)与能力(skills)外键引用 one-creator/team/roster.yaml;漂移由 one-creator 的
+角色(role)与能力(skills)外键引用 one-creator/team/core/roster.yaml;漂移由 one-creator 的
 workflow-validate CI 兜(改 roster 角色名却没同步本目录 yaml → 红)。改流程永远改 yaml → PR。
 EOF
 

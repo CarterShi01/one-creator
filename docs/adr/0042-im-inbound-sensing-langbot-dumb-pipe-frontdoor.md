@@ -63,7 +63,7 @@ session: "2026-06-22 IM 入站感知层选型(多 IM↔LLM 框架调研 + LangBo
     proactive 必须靠 MCP 之外的 trigger。故 push 走"卡→dispatcher"、pull 走 MCP,二者不可互相替代。
 - **pull 面为何是独立外围 MCP,不进 brain-mcp**:**ADR-0009 — Hermes(脑)不消费 brain-mcp**(那是外部手 +
   创始人座舱的面)。要让**脑本体**对话里感知外部消息,必须是 Hermes 可注册、手也可配的外围 MCP(同 `lark/`
-  `asr-tts/`)。落 `team/resources.yaml` 的 `kind: mcp` 条目(gen-profiles 可注入手)+ Hermes `config.yaml`
+  `asr-tts/`)。落 `team/core/resources.yaml` 的 `kind: mcp` 条目(gen-profiles 可注入手)+ Hermes `config.yaml`
   的 `mcp_servers`(url 走 hermes-net 容器名 `http://oc-inbound-mcp:8933/mcp`)。
 - **复用,零改**:分析管线 = 新 `workflows/oc-content-intel.yaml`(镜像 `oc-self-evolution-weekly`)+ oc-revolution + notebook 存档(可搜索)+ ASR-TTS(视频转写)。
 - **视频两阶段**:Phase 1 先公众号文章/可访问网页(WebFetch 即用);Phase 2 加 yt-dlp→音轨→现成 ASR-TTS 转写抖音/视频号视频(接受反爬/住宅 IP/封号风险)。
@@ -73,7 +73,7 @@ session: "2026-06-22 IM 入站感知层选型(多 IM↔LLM 框架调研 + LangBo
   的 `mcp_servers`(`oc-inbound`)+ 重启加载;**真 MCP 客户端往返验过**(`list_tools` + `call_tool("recall_inbound")`
   经 hermes-net 返回真实 inbox 数据)。Hermes 对话里即可查入站日志。未给手(按需再 gen-profiles 注入)。
 - **🔴 创始人人工门(连接器侧)**:起连接器 = L6「改正在跑的栈」硬门:`docker compose -f docker-compose.yml -f external/mcp/langbot/docker-compose.langbot.yml --profile langbot up`(`langbot`+`langbot_plugin_runtime`,**不要 box**),复用 `.env` 的 `LARK_APP_ID/SECRET`;WebUI 配 lark adapter(长连接)+ 启用 oc-forward 插件;建 `oc-content` 板。脑侧子系统 = `external/mcp/inbound/docker-compose.inbound.yml --profile inbound up`(`oc-inbox-watcher` push + `oc-inbound-mcp` pull)。
-- **🟢 已实现(代码全建 + 自测/集成测全过)**:连接器插件 `oc-forward`(event listener→prevent_default→写 inbox);脑侧子系统 `external/mcp/inbound/`(push 消费者 `oc_inbox_consume.py` + pull MCP `server.py` + 共享 `inbox_reader.py` + selftest);`oc-content-intel.yaml`;两片 compose;`team/resources.yaml` 的 mcp 条目。Phase 2 视频转写(yt-dlp+ASR)待接。
+- **🟢 已实现(代码全建 + 自测/集成测全过)**:连接器插件 `oc-forward`(event listener→prevent_default→写 inbox);脑侧子系统 `external/mcp/inbound/`(push 消费者 `oc_inbox_consume.py` + pull MCP `server.py` + 共享 `inbox_reader.py` + selftest);`oc-content-intel.yaml`;两片 compose;`team/core/resources.yaml` 的 mcp 条目。Phase 2 视频转写(yt-dlp+ASR)待接。
 - **设计文档**:本系统**尚未建成**,按 ADR-0022/0026「design/ = 现状真相源」纪律,**不预写** `docs/design/` 章节;accept + 建成后再补 `docs/design/im-inbound.md` 并回填本 ADR `design_refs`(CI 守)。
 - **复查 tripwire**:若飞书长连接在生产不稳/被限,退 NoneBot2(MIT,纯框架)自写薄路由;若 LangBot 升级强耦 box,重估剥脑可行性。
 

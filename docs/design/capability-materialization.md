@@ -33,7 +33,7 @@ cc plugin 是学 CC 时引进的概念,**不是业界标准原语**,但它有真
 
 - **改名 `plugin → cc-plugin`**,未来 `codex-plugin` / `codex-agent` 等同理。
 - **把 hand 编进 kind 名 = 结构性不变式**:`cc-plugin` 这个名字本身钉死 `hand==cc`,hand 不再是一个可填错的 label。
-- **修真 bug**:现 `resources.yaml` 里 plugin 条目标 `hand: '*'`(如 `team/resources.yaml:301`),与"plugin=cc 专属"
+- **修真 bug**:现 `resources.yaml` 里 plugin 条目标 `hand: '*'`(如 `team/core/resources.yaml:301`),与"plugin=cc 专属"
   自相矛盾——正是"hand 当可填 label 会漂"的症状。改名后此 bug 结构上不可能再现。
 
 > 为什么不是"folding into profile":`team-meta-model.md` §1 钉死 `profile ≠ plugin`(agent *用* tool,agent ≠ tool)。
@@ -101,6 +101,6 @@ cc plugin 是学 CC 时引进的概念,**不是业界标准原语**,但它有真
 - [`team-meta-model.md`](team-meta-model.md)(节点/资源/hand 硬轴/adapter/A2A 名片)· [`platform-projection.md`](platform-projection.md)(投影机制 · self vs ruler 后端)。
 - [`workflow.md`](workflow.md)(cc-workflow 当 1.5 公民、不进路由面的上游论证)。
 - ADR 0024(能力联邦)· 0036(底座对称 + projector 三段式)· 0038(/team↔/work 切分)· 0039(每项目 squad 中心化)。
-- 代码锚点:`team/scripts/projector.py:179,190` · `team/bridge/cc/apply.sh:50,81` · `team/scripts/install-team.sh:163,213` · `brain-mcp/selftest_squad.py:36` · `team/resources.yaml:301`。
+- 代码锚点:`team/scripts/projector.py:179,190` · `team/bridge/cc/apply.sh:50,81` · `team/scripts/install-team.sh:163,213` · `brain-mcp/selftest_squad.py:36` · `team/core/resources.yaml:301`。
 </content>
 </invoke>

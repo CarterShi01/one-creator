@@ -48,7 +48,7 @@ def adoption_counts(roster, registry=None):
 def pk(query, kind, roster=None, registry=None, top=5):
     """同 kind 候选按 (相关度 + 采用度) 排序。返回 ranked [{name, score, relevance, adoption, description}]。"""
     reg = registry or rv2.load_resources()
-    roster = roster if roster is not None else rv2.load_roster(os.path.join(rv2.TEAM, "roster.yaml"))
+    roster = roster if roster is not None else rv2.load_roster(os.path.join(rv2.TEAM, "core", "roster.yaml"))
     adopt = adoption_counts(roster, reg)
     out = []
     for r in reg.get("resources", []):

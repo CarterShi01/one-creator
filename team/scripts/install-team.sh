@@ -126,12 +126,12 @@ PY
     [ -f "$cc/.claude.json" ] || { [ -f "$HOME_DIR/claude-code/.claude.json" ] && cp "$HOME_DIR/claude-code/.claude.json" "$cc/.claude.json"; }
     echo "   ✓ CC 手已挂"
 
-    # 5b) CC config = 插件清单(team/resources.yaml)→ 用官方 `claude plugin` CLI 装(blessed path,
+    # 5b) CC config = 插件清单(team/core/resources.yaml)→ 用官方 `claude plugin` CLI 装(blessed path,
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
-    if [ -f "$TEAM_DIR/resources.yaml" ]; then
+    if [ -f "$TEAM_DIR/core/resources.yaml" ]; then
       # ADR 0045 P4:cc-plugin 物化命令由单一真相源 materialize.py 出(install-team 批量 / per-enable / self_supplement 共用,不再内联重复)
-      mapfile -t CMDS < <(python3 "$TEAM_DIR/scripts/materialize.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/resources.yaml")
+      mapfile -t CMDS < <(python3 "$TEAM_DIR/scripts/materialize.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/core/resources.yaml")
       if command -v claude >/dev/null 2>&1; then
         ( export CLAUDE_CONFIG_DIR="$cc"
           for c in "${CMDS[@]}"; do case "$c" in
@@ -183,9 +183,9 @@ if [ "$(id -u)" = "0" ]; then
   echo "▶ root 运行 → 已 chown 回 hermes-home 属主"
 fi
 
-echo; echo "✅ team 已安装到 hermes-home。源在 team/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
+echo; echo "✅ team 已安装到 hermes-home。源在 team/core/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
 echo "   全景:team/.gen/TEAM.md(scripts/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
-echo "   CC config:已据 team/resources.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
+echo "   CC config:已据 team/core/resources.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"
 echo "   ⚠️ marketingskills(skillkit)需另跑:cd <profile>/claude-code && npx skillkit install coreyhaines31/marketingskills。"
 echo "   跑一轮:webui 切 cto → /goal 拆你的项目 roadmap。"

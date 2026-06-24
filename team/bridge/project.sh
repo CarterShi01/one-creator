@@ -2,13 +2,13 @@
 # team/bridge/project.sh — ADR 0007 projector 派发器(③物化层;Phase 2 抽成 dispatcher + per-platform adapter)
 #
 # 两个职责:
-#   ① generate 模式(默认):从 team/resources.yaml(声明真相源,mcp/cli)派生某执行器的 MCP 端点注册命令。
+#   ① generate 模式(默认):从 team/core/resources.yaml(声明真相源,mcp/cli)派生某执行器的 MCP 端点注册命令。
 #      平台无关(wants() 参数化 cc/codex/brain),打印供复制/手动跑。
 #   ② --apply 模式:派发到平台 adapter `bridge/<platform>/apply.sh` 真物化(commands/hooks/agents/
 #      settings/MCP 注册)。CC = bridge/cc/apply.sh。**加一个 L2 平台 = 加一个 adapter 文件,不碰本派发器。**
 #
 # 用法:  team/bridge/project.sh <cc|codex|brain> [--apply]
-# 真相源 = team/resources.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
+# 真相源 = team/core/resources.yaml;${OC_WIN_TS_IP} 等部署值从环境取,未设则原样保留供你填。
 # (ADR 0034:旧 team/scripts/project.sh softlink 已删,所有引用统一到本路径。)
 set -euo pipefail
 # 经 readlink 解到真实位置 → softlink 调用也能正确定位 bridge/(否则 BRIDGE_DIR 会落到 scripts/)。
@@ -56,7 +56,7 @@ def sub(s):  # ${VAR} → env,未设留原样供填
     return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), m.group(0)), s or "")
 
 
-print(f"# ADR 0007 projector → executor='{ex}'  (源:team/resources.yaml)")
+print(f"# ADR 0007 projector → executor='{ex}'  (源:team/core/resources.yaml)")
 n = 0
 for name, h in tools.items():
     if not wants(h.get("targets")):

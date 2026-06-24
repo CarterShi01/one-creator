@@ -63,7 +63,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
 
     if os.path.isfile(dest) and not force:
         return {"error": f"team/skills/{name}.md 已存在(--force 覆盖,或换个 name)。"}
-    rp = os.path.join(team_dir, "resources.yaml")
+    rp = os.path.join(team_dir, "core", "resources.yaml")
     if f"- name: {name}\n" in open(rp, encoding="utf-8").read() and not force:
         return {"error": f"resources.yaml 已有同名资源 {name}(换个 name 或 --force)。"}
 

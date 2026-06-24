@@ -4,7 +4,7 @@
 > 自治不是开关,是「**角色自治类 × 动作风险档**」的矩阵;涌现不是一次性放开,是「**从保守起、按证据单调拓宽**」的棘轮。
 >
 > 配套:[`workflow-playbook.md`](workflow-playbook.md)(§1 HITL 阶梯,焦点 A)· [`hermes-team-playbook.md`](hermes-team-playbook.md)(per-role preset + greenlight)·
-> [`role-team.md`](role-team.md)(角色自治映射调研)· [`team-references.md`](team-references.md)(开源花名册/框架参考)· `team/roster.yaml`(autonomy 标签真相源)。
+> [`role-team.md`](role-team.md)(角色自治映射调研)· [`team-references.md`](team-references.md)(开源花名册/框架参考)· `team/core/roster.yaml`(autonomy 标签真相源)。
 >
 > 可信度:✅ 一手源 + 对抗验证 · 🟡 一手源支撑的强推断 · ⚠️ 设计/厂商定位,非独立验证。
 
@@ -31,7 +31,7 @@
 
 单一"autonomy 开关"是错的抽象。两个正交维度相交才是一个动作该不该自动:
 
-### 维度 A — 角色自治类(行;`team/roster.yaml` 的 `autonomy` 字段,真相源)
+### 维度 A — 角色自治类(行;`team/core/roster.yaml` 的 `autonomy` 字段,真相源)
 | 类 | 判据 | 角色(当前 23 人中) |
 |---|---|---|
 | **autonomous**(可自跑) | 产出**可自动验证**(tests/CI/critic/编码回归/可核验检索) | architect · dev · frontend · qa · security · code-reviewer · data · mongolist · content-writer · market-researcher · seo · researcher · cto(路由型) |

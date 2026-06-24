@@ -43,8 +43,8 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 - **目标**:资源描述字段对齐标准(= role 的 `descriptor.summary` / A2A `description` 同概念),去自造词。
 - **前置**:无。**最先做**(因为 P5 的 A2A `skill.description` 以它为源)。
 - **改什么**(全是 `does:` → `description:`):
-  - `team/resources.yaml`:68 条资源的 `does:` 字段。
-  - `team/schema/resources.schema.json`:property 重命名(保持 required 不变)。
+  - `team/core/resources.yaml`:68 条资源的 `does:` 字段。
+  - `team/schema/core/resources.schema.json`:property 重命名(保持 required 不变)。
   - 消费者:`equip.py:88` · `gen-portal-view.py:44/57/65/76-77/90-91/108` · `gen-roster-view.py:33` · `roster_v2.py:466/476/486` · `team_tools.py:264`。
   - regen:`.gen/`(portal.json / roster views / TEAM.md)。
 - **怎么验**:`validate_roster --selftest --regen` 全绿;`git grep -n '\bdoes\b' team/` 在改后**清零**(除注释解释);`.gen` 重生成无报错。
@@ -59,7 +59,7 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 - **目标**:`hand`/`project` 每个 role 显式声明、**不再从 defaults 继承**(继承硬轴=漂移向量,同 cc-plugin `hand:'*'` bug 根)。
 - **前置**:无(隔离;可与 P1 并行)。
 - **改什么**:
-  - `team/roster.yaml`:① 从 `defaults.labels` 移除 `hand`/`project`(保留 `model` 等软属性默认);② 给所有靠继承的 role 显式补 `hand`/`project`(如 `architect` 补 `hand: claude-code`、`project: '*'`)。
+  - `team/core/roster.yaml`:① 从 `defaults.labels` 移除 `hand`/`project`(保留 `model` 等软属性默认);② 给所有靠继承的 role 显式补 `hand`/`project`(如 `architect` 补 `hand: claude-code`、`project: '*'`)。
   - `team/scripts/validate_roster.py`:加不变式 —— **`axes` 里声明的每个硬轴,必须在每个 role(及 resource)的 labels 里显式存在**,缺即报错。
 - **怎么验**:validator 能抓"某 role 漏 hand";**关键回归门 = 改前/改后 `gen-profiles.py` 产出的 `.gen` 必须逐字节相同**(只是"把隐式变显式",值不变)——`.gen` 有 diff 即说明改错了值。
 - **回滚**:revert roster.yaml + validator。
@@ -74,8 +74,8 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 - **前置**:P1(命名)。**出 ADR(暂记 0045「能力 kind 二族 + hand-fused 命名 + (kind×hand) 物化器」)**,收编 capability-materialization §5。
 - **改什么**:
   - **ADR 0045**:决议 portable vs hand-bound 判据、hand 编进 hand-bound kind 名、cc-plugin 正名、toolset 出资源、cli 归类;`design_refs: [team-paradigm, capability-materialization]`。
-  - `team/schema/resources.schema.json`:给资源加 `portability: portable | hand-bound`(机器可校验);hand-bound kind 名须带 hand 前缀。
-  - `team/resources.yaml`:`plugin → cc-plugin`(27 条);逐条标 portability;**修 `:301` 等 cc-plugin 的 `hand:'*'` → `hand: cc`**(改名后结构上不可能再错);`toolset`(8 条)移出资源 → 引擎原生位(或单列 enforcement);`cli`(8 条,如 gh)归类(portable + install-hint,沿用 projector 发安装提示)。
+  - `team/schema/core/resources.schema.json`:给资源加 `portability: portable | hand-bound`(机器可校验);hand-bound kind 名须带 hand 前缀。
+  - `team/core/resources.yaml`:`plugin → cc-plugin`(27 条);逐条标 portability;**修 `:301` 等 cc-plugin 的 `hand:'*'` → `hand: cc`**(改名后结构上不可能再错);`toolset`(8 条)移出资源 → 引擎原生位(或单列 enforcement);`cli`(8 条,如 gh)归类(portable + install-hint,沿用 projector 发安装提示)。
   - `team/scripts/roster_v2.py`:`RESOURCE_KINDS`(:27)更新(`plugin→cc-plugin`)。
   - `team/scripts/validate_roster.py`:加不变式 —— **hand-bound kind ⇒ kind 名带 hand 前缀 且 `labels.hand == 该 hand`(≠ `'*'`)**;portable ⇒ 可 `hand:'*'`。(结构性抓住 `hand:'*'` bug。)
 - **怎么验**:validator 抓"hand-bound 资源标 hand:'*'";gen-profiles regen;全 selftest;CI。
@@ -186,5 +186,5 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 
 ## 关联
 - [`team-paradigm.md`](team-paradigm.md)(范式 + §11 决议清单,本计划的来源)· [`capability-materialization.md`](capability-materialization.md)(P3/P4 的诊断来源)· [`team-meta-model.md`](team-meta-model.md)(骨架)· [`team-roster.md`](team-roster.md)(路由准确率/盲改 description 教训)。
-- 代码锚点:`team/resources.yaml` · `team/schema/{roster,resources}.schema.json` · `team/scripts/{roster_v2,validate_roster,gen-profiles,projector,equip}.py` · `team/bridge/{commands,cc/hooks,engines.yaml}` · `brain-mcp/selftest_squad.py` · `team/team-ops/routing/score_native.py`。
+- 代码锚点:`team/core/resources.yaml` · `team/schema/{roster,resources}.schema.json` · `team/scripts/{roster_v2,validate_roster,gen-profiles,projector,equip}.py` · `team/bridge/{commands,cc/hooks,engines.yaml}` · `brain-mcp/selftest_squad.py` · `team/team-ops/routing/score_native.py`。
 - 拟出 ADR:**0045**(kind 二族 + hand-fused + (kind×hand) 物化器)· **0046**(反向投射 + 有门 skill-promote)。

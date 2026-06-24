@@ -23,7 +23,7 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
-RESOURCES = os.path.join(TEAM, "resources.yaml")
+RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
 
 
 def load_marketplaces(resources_yaml=None):

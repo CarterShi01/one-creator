@@ -22,7 +22,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 EXAMPLE = os.path.join(TEAM, "schema", "roster.v2.example.yaml")
-RESOURCES = os.path.join(TEAM, "resources.yaml")   # 统一资源注册表(单一真相源)
+RESOURCES = os.path.join(TEAM, "core", "resources.yaml")   # 统一资源注册表(单一真相源)
 
 RESOURCE_KINDS = ("skill", "mcp", "cc-plugin", "toolset")
 

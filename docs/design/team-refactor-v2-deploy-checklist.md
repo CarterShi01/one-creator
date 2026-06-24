@@ -22,7 +22,7 @@ git status                                  # 确认干净(无未提交改动)
 git merge work/oc-cc-smoothness             # 干净 merge:零代码冲突(岔路仅 3 docs commit)
 git log --oneline -4                        # 应见 v2 三个 commit
 ```
-- **验证**:`grep -m1 '^axes:' team/roster.yaml` → 有 `axes:`(=v2 已在主目录)。
+- **验证**:`grep -m1 '^axes:' team/core/roster.yaml` → 有 `axes:`(=v2 已在主目录)。
 - **回滚**:`git merge --abort`(若冲突)或 `git reset --hard ORIG_HEAD`(merge 后想撤)。
 
 ## 步骤 2 — 部署 brain-mcp(源码挂载,改 .py 只需 restart)

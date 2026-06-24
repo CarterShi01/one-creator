@@ -30,7 +30,7 @@ import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
 
 def _role_division(role):
     try:
-        roster = yaml.safe_load(open(os.path.join(REPO, "team", "roster.yaml"), encoding="utf-8"))
+        roster = yaml.safe_load(open(os.path.join(REPO, "team", "core", "roster.yaml"), encoding="utf-8"))
         for node in roster.get("roles", roster.get("nodes", [])) or []:
             if node.get("name") == role:
                 return (node.get("labels") or {}).get("division") or "engineering"

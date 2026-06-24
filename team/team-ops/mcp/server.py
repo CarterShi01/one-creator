@@ -113,9 +113,9 @@ def team_roster_read(what: str = "roster", slug: str = "") -> dict:
     返回:对应真相源文件内容。
     """
     if what == "roster":
-        path = os.path.join(REPO, "team", "roster.yaml")
+        path = os.path.join(REPO, "team", "core", "roster.yaml")
     elif what == "resources":
-        path = os.path.join(REPO, "team", "resources.yaml")
+        path = os.path.join(REPO, "team", "core", "resources.yaml")
     elif what == "squad":
         if not slug:
             return {"ok": False, "error": "what=squad 需传 slug"}

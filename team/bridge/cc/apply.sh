@@ -20,7 +20,7 @@ team = sys.argv[1]
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
 HARNESS = os.path.join(team, "bridge", "cc")
 
-roster = yaml.safe_load(open(os.path.join(team, "roster.yaml"), encoding="utf-8")) or {}
+roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
 pol = yaml.safe_load(open(os.path.join(HARNESS, "tool-policy.yaml"), encoding="utf-8")) or {}

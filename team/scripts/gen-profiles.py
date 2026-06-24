@@ -56,7 +56,7 @@ def _mcp_cfg(t):
 
 
 def main(roster_path=None):
-    roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
     tools = rv2.tools_view()   # ADR 0036:派生自 resources.yaml(取代 tools.yaml 端点表)
     reg = rv2.load_resources()

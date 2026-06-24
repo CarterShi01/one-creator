@@ -17,7 +17,7 @@ TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def handoff_roles(roster_path=None):
-    roster = rv2.load_roster(roster_path or os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
     return [r["name"] for r in roster.get("roles", [])
             if rv2.effective_labels(r, defaults).get("hand") != "none"]

@@ -5,8 +5,9 @@ name: team-roster-validate
 on:
   pull_request:
     paths: &paths
-      - "team/roster.yaml"
-      - "team/resources.yaml"
+      - "team/core/roster.yaml"
+      - "team/core/resources.yaml"
+      - "team/core/**"
       - "team/schema/**"
       - "team/scripts/roster_v2.py"
       - "team/scripts/manifest.py"

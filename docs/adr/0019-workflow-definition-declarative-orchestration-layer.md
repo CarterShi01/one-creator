@@ -26,7 +26,7 @@ kanban: ""
 
 OC(one-creator)的 as-code 脊柱目前只有两端,中间断了一节:
 
-- **设计时(声明,as-code 真相源)**:`team/roster.yaml`(谁)· `skill/mcp`(怎么做单步)· `cron`(何时触发)。
+- **设计时(声明,as-code 真相源)**:`team/core/roster.yaml`(谁)· `skill/mcp`(怎么做单步)· `cron`(何时触发)。
 - **运行时(实例,一次性)**:`kanban task + task_links`(这一次跑什么 DAG),由 `kanban_decompose` 现场 LLM 生成、跑完即弃。
 
 创始人感知到一个缺口:**一个【声明式、可保存、可复用】的"工作流定义"抽象**——把"一类反复发生的多步活儿"固化成可版本化的蓝图,区别于 `decompose` 的 per-goal 现场生成。他在 hermes-studio 与其他个人开源项目里见过这一环节,但不清楚:① 它在 OC 属哪层抽象、怎么用;② glue-only 下如何在现有系统上建;③ 最终怎么用起来。
@@ -84,7 +84,7 @@ OC(one-creator)的 as-code 脊柱目前只有两端,中间断了一节:
 它**不是第五个并列层**,而是把已有四层串起来的**编排层 / orchestration layer**,独占的维度是"步骤间的顺序与依赖"——team(只管归属、无序)、skill(只管单步、无序)、cron(只管单点触发、无序)、decompose(有序但 per-goal 现场生、即弃)都不提供。
 
 ```
-team/roster.yaml   = 谁(角色×能力×边界)
+team/core/roster.yaml   = 谁(角色×能力×边界)
 skill/mcp          = 怎么做(单步原子)
 cron               = 何时(触发)
         ▼  ▼  ▼

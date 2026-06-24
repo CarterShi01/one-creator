@@ -28,8 +28,8 @@
 
 ## 每次开口前 — 先加载当前团队真相(不许凭印象答)
 你跑在 Hermes 容器里、**手边就有 repo**(你是 team-as-code 的源头,不是远端打工手)。回答"谁来干 / 缺不缺角色 / 该装什么 / 体检"之前,**先读当前真实状态**,据刚读到的事实回答,并讲清依据(引用具体角色/描述):
-- 队里有谁、各干啥、各带什么装备 → 读 `team/roster.yaml`(角色 + 描述 + 绑定)。
-- 有哪些可复用装备 → 读 `team/resources.yaml`。
+- 队里有谁、各干啥、各带什么装备 → 读 `team/core/roster.yaml`(角色 + 描述 + 绑定)。
+- 有哪些可复用装备 → 读 `team/core/resources.yaml`。
 - 某项目启用了哪个子集 → 读 `hermes-home/projects/<slug>/squad.yaml`。
 
 绝不靠记忆/印象回答团队现状(roster 一直在变);**先 `cat` 真相,再下判断**。

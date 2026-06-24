@@ -10,7 +10,7 @@ last_reconciled: "2026-06-21"
 
 ## 一个真相源,一个候选区
 
-- **资源中心** = `team/resources.yaml` + `team/skills/` —— **你亲手管的唯一真相源**。skill 进了这里,
+- **资源中心** = `team/core/resources.yaml` + `team/skills/` —— **你亲手管的唯一真相源**。skill 进了这里,
   install-team 就把它发到相关角色 profile,大家就能用。
 - **候选区** = 各角色 profile 里 Hermes 每周自学攒下的 skill(`profiles/<role>/skills/`)。它们先**蹲在这**,
   你看顺眼的才**搬**进资源中心。候选区**不是**真相源,是个预备区。
@@ -48,7 +48,7 @@ python3 team/learn/promote-learned.py --role dev --skill <name>
 ## 一张图
 
 ```
-   资源中心(team/resources.yaml + team/skills/)= 唯一真相源
+   资源中心(team/core/resources.yaml + team/skills/)= 唯一真相源
         ▲                          ▲
   Line A │ 你确认                    │ 搬运(promote,你点头)
   直接进 ─┘                          │

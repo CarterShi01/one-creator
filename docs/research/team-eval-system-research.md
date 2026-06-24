@@ -9,7 +9,7 @@
 > 下文仅作设计沿革与红队论证留档。
 
 > 适用对象:one-creator(一人公司 AI 操作系统)。被评对象:team(23 角色 × 11 部门)+ kanban dispatcher(gateway 内嵌)+ 联邦记忆。
-> 写作纪律:本报告把红队结论**吸收进方案本体**——凡被判 Goodhart / 不适用一人公司 / 违反 glue-only / 在动态系统失效的指标,要么砍掉、要么给护栏与裁剪形态,并说明理由。所有落地点都 grounded 在真实文件并给到**行级锚点**:`team/eval/{router_provider.py, summarize.py, eval-summary.json, golden.csv, promptfooconfig.yaml}`、`team/roster.yaml`、`team/routing.md`、`docs/hitl-governance.md`、`vendor/hermes-agent/hermes_cli/kanban_db.py`、`hermes-home/plugins/runlog-export/__init__.py`、`hermes-home/memories/runlogs/`。
+> 写作纪律:本报告把红队结论**吸收进方案本体**——凡被判 Goodhart / 不适用一人公司 / 违反 glue-only / 在动态系统失效的指标,要么砍掉、要么给护栏与裁剪形态,并说明理由。所有落地点都 grounded 在真实文件并给到**行级锚点**:`team/eval/{router_provider.py, summarize.py, eval-summary.json, golden.csv, promptfooconfig.yaml}`、`team/core/roster.yaml`、`team/routing.md`、`docs/hitl-governance.md`、`vendor/hermes-agent/hermes_cli/kanban_db.py`、`hermes-home/plugins/runlog-export/__init__.py`、`hermes-home/memories/runlogs/`。
 
 ---
 
@@ -204,7 +204,7 @@
 **D1. 棘轮爬升速度** **[MVP 必做,动态高效性真 KPI]**
 - 定义:多少角色从 hitl-assistant 晋升到 autonomous / 从 L0 升 L1/L2。
 - 公式:`晋升率 = 周期内 autonomy 档位提升的角色数 / 处于该档可晋升角色数`;纵向看趋势。
-- 数据源:`roster.yaml` 的 `autonomy` 字段**变更历史 = `git log -p team/roster.yaml`**(单文件,变更靠 git 追,不另设记录;晋升=一次显式 commit,本身就是审计点)。
+- 数据源:`roster.yaml` 的 `autonomy` 字段**变更历史 = `git log -p team/core/roster.yaml`**(单文件,变更靠 git 追,不另设记录;晋升=一次显式 commit,本身就是审计点)。
 - **冷启动信号(消除"分子恒为 0"盲点)**:当前全员 L0(`approvals.mode: manual`,见 MEMORY `team=23-role all at L0`),分子=0,该 KPI 短期无信号。**冷启动期改用领先指标**:`L0→L1 的就绪度` = 某 autonomous 角色**连续多少张卡 execution-validator 绿 + 零回归 + 零越界**(hitl §1 落地:连续 N 张绿才拓宽)。把"连续绿卡计数"当 D1 的**前导信号**,等首个角色满 N(建议 N=5,与 hitl L1 门一致)触发首次晋升,KPI 才从 0 起跳。冷启动期看"连续绿计数增长"而非"晋升率"。
 - 红线("慢"的数字红线):autonomous core 角色(architect/dev/qa/security)运行 **≥ 4 周期 / ≥ 20 张已验证卡**仍无任一满足 N=5 连续绿 → 判定"验证门设计有问题或角色不可靠",触发人工复盘该角色 `does` 定义与 validator 是否过严。
 
@@ -597,7 +597,7 @@
 - `team/eval/eval-summary.json` — 真实字段 `generated`/`engine`/`provider`/`sample`(**无 `date`**);`sample:true` 标当前是 baseline。
 - `team/eval/golden.csv` — 21 行;实测 4 条 false:`researcher→architect`、`market-researcher→mongolist`、`social-media→content-writer`、`growth→designer`(17/21=81%)。
 - `team/eval/promptfooconfig.yaml` — `defaultTest.assert: type: equals`(当前零 judge 依赖);`tests: file://golden.csv`(写死,anchor 需独立 config)。
-- `team/roster.yaml` — cto `hand:none`/`spawn:orchestrator`;architect/dev/qa/security `autonomy:autonomous`、`hand:claude-code`(默认);8 core / 15 optional;autonomy 变更靠 `git log`。
+- `team/core/roster.yaml` — cto `hand:none`/`spawn:orchestrator`;architect/dev/qa/security `autonomy:autonomous`、`hand:claude-code`(默认);8 core / 15 optional;autonomy 变更靠 `git log`。
 - `team/routing.md` — 任务信号→角色表 + 「未知 assignee 被 dispatcher 静默丢弃」+ 7 类人工门 + human-only 角色。
 - `docs/hitl-governance.md` — L0→L4 棘轮;`greenlightRequiredFor:[merge,push,destructive,spend,external-send,credential-change,stack-change]`(7 硬门 L75);17% FNR(L60);cto dispatcher-only / worker 回 STATUS/RESULT/CREATED/SUMMARY/ISSUES(L90)。
 - `vendor/hermes-agent/hermes_cli/kanban_db.py` — `tasks.result TEXT`(L934)、`task_runs`(L1016-1022,status 枚举)、`_add_column_if_missing`(L1506-1528)、`_canonical_assignee`(L1986);dispatcher 入口 `hermes kanban daemon`(systemd unit 已标 DEPRECATED 改 gateway 内嵌)。

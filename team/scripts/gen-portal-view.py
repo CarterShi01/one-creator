@@ -81,7 +81,7 @@ def _suggestions():
 
 
 def build():
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     reg = rv2.load_resources()
     resources = reg.get("resources", []) or []
     marketplaces = reg.get("marketplaces", {}) or {}

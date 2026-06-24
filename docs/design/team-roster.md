@@ -46,7 +46,7 @@ last_reconciled: "2026-06-21"
 
 ## 蓝图→实例的管线(单一真相源 = roster)
 ```
-team/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ roles/<role>.md(SOUL)
+team/core/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ roles/<role>.md(SOUL)
    │ gen-profiles.py        物化分发样板
    ▼ team/.gen/profiles/<role>/(SOUL+config+distribution+skills)
    │ install-team.sh         单向 git→机器

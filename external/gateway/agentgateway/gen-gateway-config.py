@@ -63,7 +63,7 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
 
 def _selftest():
     # 用真 roster:有 leaf mcp 的 profile 各出一条收窄路由,且不含底座(a-browser substrate)/brain-mcp
-    roster = rv2.load_roster(os.path.join(REPO, "team", "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(REPO, "team", "core", "roster.yaml"))
     reg = rv2.load_resources()
     cfg = build_config(roster, reg)
     ok = True
@@ -95,7 +95,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--selftest":
         sys.exit(_selftest())
-    roster_path = os.path.join(REPO, "team", "roster.yaml")
+    roster_path = os.path.join(REPO, "team", "core", "roster.yaml")
     out = None
     i = 0
     while i < len(a):

@@ -37,7 +37,7 @@ last_reconciled: "2026-06-24"
 ## 4. 物化(roster as-code → 运行 profile)
 
 源 = roster + 角色 md(SOUL)+ bind,经 `install-team.sh` 物化进 `hermes-home/profiles/<role>/`:
-1. `team/roster.yaml` 加条目(`name` + `labels` + `descriptor.summary` + `bind: [hermes-cli, web, file]`)。
+1. `team/core/roster.yaml` 加条目(`name` + `labels` + `descriptor.summary` + `bind: [hermes-cli, web, file]`)。
 2. `team/roles/info-interaction-officer.md` = charter(物化成 `SOUL.md`)。
 3. `validate_roster.py` 校验(PASS)→ `gen-profiles.py` 生成分发样板 → `install-team.sh` 物化。
 

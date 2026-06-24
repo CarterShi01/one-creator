@@ -5,7 +5,7 @@
 CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/skills/<name>.md + resources.yaml 绑定)"
 tc_LN01() {
   local T; T="$(mktemp -d)"; mkdir -p "$T/skills"
-  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/resources.yaml"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
   local out; out="$(python3 "$REPO_DIR/team/learn/learn-skill.py" --name ln01-skill \
       --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
@@ -13,7 +13,7 @@ tc_LN01() {
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/skills/ln01-skill.md" ] \
      && grep -q "name: ln01-skill" "$T/skills/ln01-skill.md" \
      && grep -q "from: session" "$T/skills/ln01-skill.md" \
-     && grep -q "^- name: ln01-skill" "$T/resources.yaml"; then ok=1; fi
+     && grep -q "^- name: ln01-skill" "$T/core/resources.yaml"; then ok=1; fi
   rm -rf "$T"
   [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/skills/<name>.md + resources.yaml 绑定 + from:session" \
     || case_fail "Line A 写盘异常:$(printf '%s' "$out" | tail -c 140)"
@@ -38,13 +38,13 @@ tc_LN03() {
   local T; T="$(mktemp -d)"; local HH="$T/hh" TD="$T/team"
   mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/skills"
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
-  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/resources.yaml"
-  printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/roster.yaml"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/core/resources.yaml"
+  printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
   local out; out="$(python3 "$REPO_DIR/team/learn/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/skills/cand-x.md" ] \
-     && grep -q "^- name: cand-x" "$TD/resources.yaml" \
+     && grep -q "^- name: cand-x" "$TD/core/resources.yaml" \
      && grep -q "from: candidate" "$TD/skills/cand-x.md" \
      && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ]; then ok=1; fi
   rm -rf "$T"

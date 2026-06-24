@@ -103,7 +103,7 @@ def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, su
     """equip 线:一个作用域 → Manifest(无 identity,纯 resources)。
     候选源:scope_select(组织树子树 scope_resources)| project(project_resources)。
     subset = equip 推荐挑出的最小子集 {skills:[...], tools:[...]}(None=全候选)。"""
-    roster = roster if roster is not None else rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = roster if roster is not None else rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     if scope_select:
         r = rv2.scope_resources(roster, scope_select, role)
         skills, mcp_names, plugins = r["skills"], r["tools"], r.get("plugins", [])
@@ -136,7 +136,7 @@ def manifest_mcp_names(m):
 
 def selftest():
     errs = []
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     reg = rv2.load_resources()
 
     # profile 线:dev(工程 CC)应带 identity + 工程 skill;cto(hand:none)→ engine=hermes
@@ -202,7 +202,7 @@ if __name__ == "__main__":
         i = args.index("--profile")
         role_name = args[i + 1]
         path = args[i + 2] if len(args) > i + 2 else None
-        roster = rv2.load_roster(path or os.path.join(TEAM, "roster.yaml"))
+        roster = rv2.load_roster(path or os.path.join(TEAM, "core", "roster.yaml"))
         print(json.dumps(manifest_for_profile(rv2.role_by_name(roster, role_name), roster),
                          ensure_ascii=False, indent=2))
         sys.exit(0)

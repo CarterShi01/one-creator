@@ -65,7 +65,7 @@ last_reconciled: "2026-06-21"
 - [x] 0.2 执行计划 + 保功能契约表 → 本文件
 - [x] 0.3 `docs/design/team-meta-model.md`:坐标模型(节点·2 硬轴·开放标签·selector 绑定·就近覆盖·A2A 描述符·adapter 注册表含 Hermes·能力 scope/强制/审计三分)+ 四防误读 + 加硬轴/加手两配方
 - [x] 0.4 selector 语法规格 → team-meta-model §3(`key op value`,op∈`==/!=/in`,`and/or/not`;就近覆盖=特异度判定)
-- [x] 0.5 roster v2 JSON schema → `team/schema/roster.schema.json`(labels 统一硬轴+软标签、顶层 `axes`、bindings、A2A descriptor/skills[])
+- [x] 0.5 roster v2 JSON schema → `team/schema/core/roster.schema.json`(labels 统一硬轴+软标签、顶层 `axes`、bindings、A2A descriptor/skills[])
 - [x] 0.6 A2A Agent Card 对齐表 → team-meta-model §5(descriptor 单源→Hermes string + Card 双投影,导出=恒等)
 - [x] 0.7 v2 roster 样例 → `team/schema/roster.v2.example.yaml`(cto/dev/ruthless-vc,**已过 schema 校验**)
 - 验证:✅ 样例过 roster.schema.json;无任何运行链路改动。待 0.4 ADR validator 在 accept 时校验 design_refs 回指。
@@ -83,7 +83,7 @@ last_reconciled: "2026-06-21"
 - **验证全过**:schema 校验 · v1↔v2 资源等价 · gen-profiles artifact 等价 · handoff 一致 · **8 消费者冒烟 8/8 绿**(gen-profiles/handoff/roster_v2/workflow-validate/checkup/advisor/gen-team/capability_scope)。待:容器内 install-team 端到端 boot + 路由 eval 重基线(需 :8317 proxy)。
 
 ### Phase 2 — greenfield 写 roster v2 内容 + 正确分层
-- [ ] 2.1 按 v2 schema 重写 `team/roster.yaml`:顶层 `axes:[hand,project]` + `labels`(division/tier/autonomy 入此)+ `bindings`(资源声明 selector)+ 每角色 A2A `skills[]`
+- [ ] 2.1 按 v2 schema 重写 `team/core/roster.yaml`:顶层 `axes:[hand,project]` + `labels`(division/tier/autonomy 入此)+ `bindings`(资源声明 selector)+ 每角色 A2A `skills[]`
 - [ ] 2.2 把现有 `defaults.plugins`/`division_plugins`/per-role 三层改写成 bindings(`select:*` / `select:division==engineering` / `select:name==X`)
 - [ ] 2.3 **删 `spawn`**;同步改读 spawn 的处:`team-ops/checkup.py:48`(exec_leaf 改判据=无 kanban-orchestrator 能力)、`gen-team.sh`(去 spawn 列)、`selftest_team.py:31`(删断言)、`STEWARDSHIP.md` 文档
 - [ ] 2.4 按 `checkup.py --repeat 3` 混淆矩阵,识别拥挤域(gtm/research 集群);在确证拥挤处插一个中间 orchestrator role(coarse description),其余保 cto 直派 leaf
@@ -127,4 +127,4 @@ last_reconciled: "2026-06-21"
 
 ## 关联
 - ADR 0034(本计划的决策锚)· 0011/0021/0019/0024(保功能契约引用的不变式)· 0016(description 即路由)· 0029(brain-mcp 三层纵切)。
-- 规格:`team-meta-model.md`(Phase 0.3 产出)· `team/schema/roster.schema.json`(Phase 0.5)。
+- 规格:`team-meta-model.md`(Phase 0.3 产出)· `team/schema/core/roster.schema.json`(Phase 0.5)。

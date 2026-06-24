@@ -170,7 +170,7 @@ def main():
     import shutil as _sh, yaml as _yaml, sys as _sys
     _sys.path.insert(0, os.path.join(REPO, "team", "scripts"))   # ADR 0034:project/hand 在 labels,经 role_view
     import roster_v2 as rv2
-    roster = rv2.load_roster(os.path.join(REPO, "team", "roster.yaml")) or {}
+    roster = rv2.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")) or {}
     _pv = [rv2.role_view(rr, roster) for rr in (roster.get("roles") or [])]
     proj_roles = [(v["name"], v["project"]) for v in _pv
                   if v["project"] != "*" and v["hand"] != "none"]

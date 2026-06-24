@@ -22,7 +22,7 @@ def main():
     # 仍能抓 roster_query / team_manifest / role_names 三处彼此或与文件的不一致 = 真·一致性不变量)。
     import yaml
     _team_dir = os.environ.get("OC_TEAM_DIR", os.path.join(HERE, "..", "team"))
-    with open(os.path.join(_team_dir, "roster.yaml"), encoding="utf-8") as _rf:
+    with open(os.path.join(_team_dir, "core", "roster.yaml"), encoding="utf-8") as _rf:
         N = len(yaml.safe_load(_rf).get("roles", []))
     allr = TEAM.roster_query()
     check(f"roster_query() 计数 == roster.yaml 角色数({N})", allr.get("count") == N, str(allr.get("count")))
