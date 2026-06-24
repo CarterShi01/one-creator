@@ -85,16 +85,25 @@
 
     "resourceRef": {
       "type": "object",
-      "description": "一份资源引用:skill/mcp/plugin/toolset 之一,值=对应 registry 的 key。",
-      "minProperties": 1,
-      "maxProperties": 1,
+      "description": "一份资源引用:skill/mcp/cc-plugin/toolset 之一,值=对应 registry 的 key。mcp 可附 allow(工具 allow-list)。",
       "additionalProperties": false,
       "properties": {
         "skill": { "type": "string" },
         "mcp": { "type": "string" },
         "cc-plugin": { "type": "string" },
-        "toolset": { "type": "string" }
-      }
+        "toolset": { "type": "string" },
+        "allow": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "(仅 mcp)工具 allow-list,工具名 glob(server 由 mcp 键隐含)。缺省=全部工具(不收窄,向后兼容);[]=全禁。业界 MCP RBAC 标准(对齐 CC permissions.allow + agentgateway mcpAuthorization):投影成 agentgateway route 级 mcpAuthorization.rules(CEL mcp.tool.target+mcp.tool.name)+ CC permissions.allow(mcp__<server>__<glob>)。"
+        }
+      },
+      "oneOf": [
+        { "required": ["skill"] },
+        { "required": ["mcp"] },
+        { "required": ["cc-plugin"] },
+        { "required": ["toolset"] }
+      ]
     },
 
     "binding": {

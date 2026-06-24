@@ -39,8 +39,34 @@ def leaf_mcp_endpoints(registry):
     return out
 
 
+def _glob_pred(glob):
+    """工具名 glob → CEL 谓词(精确=`==`,带 `*`=锚定 matches)。"""
+    if "*" not in glob:
+        return f'mcp.tool.name == "{glob}"'
+    import re
+    rx = "^" + re.escape(glob).replace(r"\*", ".*") + "$"
+    return f'mcp.tool.name.matches("{rx}")'
+
+
+def _mcp_authz_rules(sub, allow):
+    """route 级 mcpAuthorization.rules(spike 实证:route 级 enforce、per-target 不 enforce)。
+    每个 target 一条子句,按 server 区分(mcp.tool.target):全放=`target==X`;收窄=`target==X && (谓词 OR)`;
+    []空=不出子句(=该 server 全禁)。allowlist 语义:有 rules 就只显示匹配的,故每个要保留的 target 都得有子句。"""
+    rules = []
+    for m in sub:
+        a = allow.get(m)                       # None=全放 / [globs]=收窄 / []=全禁
+        if a is None:
+            rules.append(f'mcp.tool.target == "{m}"')
+        elif a:
+            preds = " || ".join(_glob_pred(g) for g in a)
+            rules.append(f'mcp.tool.target == "{m}" && ({preds})')
+        # a == [] → 全禁:不出子句
+    return rules
+
+
 def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
-    """roster → agentgateway 配置:每 profile 一条 path 路由(/<profile>/mcp),targets=其 bound leaf 子集。"""
+    """roster → agentgateway 配置:每 profile 一条 path 路由(/<profile>/mcp),targets=其 bound leaf 子集。
+    若该 profile 任一 bound mcp 带工具 allow-list(resolve_mcp_allow),emit route 级 mcpAuthorization 收窄到工具级。"""
     leaf = leaf_mcp_endpoints(registry)
     routes = []
     for role in roster.get("roles", []):
@@ -49,12 +75,16 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
         sub = [m for m in bound if m in leaf]    # 只取 leaf 服务件(底座/控制面已排除)
         if not sub:
             continue
-        routes.append({
+        route = {
             "matches": [{"path": {"pathPrefix": f"/{name}"}}],
             "backends": [{"mcp": {"targets": [
                 {"name": m, "mcp": {"host": leaf[m]}} for m in sub
             ]}}],
-        })
+        }
+        allow = rv2.resolve_mcp_allow(role, roster)
+        if any(allow.get(m) is not None for m in sub):   # 有 target 被收窄 → 加工具级 authz
+            route["policies"] = {"mcpAuthorization": {"rules": _mcp_authz_rules(sub, allow)}}
+        routes.append(route)
     return {
         "config": {"adminAddr": admin_addr},
         "binds": [{"port": port, "listeners": [{"protocol": "HTTP", "routes": routes}]}],
@@ -87,6 +117,17 @@ def _selftest():
     # 每条路由有唯一 path
     paths = [r["matches"][0]["path"]["pathPrefix"] for r in routes]
     chk("path 唯一(每 profile 一个收窄视图)", len(paths) == len(set(paths)))
+    # 工具级收窄(ADR 0047):frontend 绑 playwright 带 allow → route 级 mcpAuthorization(spike 实证 route 级 enforce);
+    # qa 绑 playwright 无 allow → 不加(全放,向后兼容)。规则按 server 区分(mcp.tool.target)+ 工具名(mcp.tool.name)。
+    fe = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend"), None)
+    qa = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/qa"), None)
+    if fe:
+        rules = fe.get("policies", {}).get("mcpAuthorization", {}).get("rules", [])
+        chk("frontend(playwright 带 allow)→ route 级 mcpAuthorization 工具级收窄",
+            bool(rules) and all("mcp.tool.target" in r for r in rules)
+            and any("mcp.tool.name" in r for r in rules))
+    if qa:
+        chk("qa(playwright 无 allow)→ 不加 mcpAuthorization(全放·向后兼容)", "policies" not in qa)
     print("\n" + ("== gen-gateway-config selftest PASS ==" if ok else "== FAIL =="))
     return 0 if ok else 1
 

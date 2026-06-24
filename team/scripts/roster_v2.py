@@ -265,6 +265,36 @@ def resolve_resources(role, roster, registry=None):
     return {k: sorted(v) for k, v in out.items()}
 
 
+def resolve_mcp_allow(role, roster):
+    """{mcp_name: allow_globs|None} —— 一个角色每个 bound mcp 的工具 allow-list(业界 MCP RBAC 标准)。
+    None=全部工具(无 allow 或含 '*');[]=全禁;[globs]=仅匹配。多 binding 给同 mcp:并集;任一全放=全放。
+    ★旁路解析★:不进 resolve_resources 主契约(避免 ripple 全 consumer);只供 gateway(mcpAuthorization)+ CC 投影。"""
+    defaults = roster.get("defaults", {}) or {}
+    ctx = dict(effective_labels(role, defaults))
+    ctx["name"] = role.get("name")
+    acc = {}  # name -> set(globs) | None(=全放)
+
+    def consume(give):
+        for it in (give if isinstance(give, list) else [give]):
+            if not isinstance(it, dict) or "mcp" not in it:
+                continue
+            name = it["mcp"]
+            if acc.get(name, False) is None:    # 已判全放 → 锁定
+                continue
+            allow = it.get("allow")
+            if allow is None or "*" in allow:
+                acc[name] = None
+            else:
+                acc[name] = (acc.get(name) or set()) | set(allow)
+
+    for b in roster.get("bindings", []) or []:
+        if selector_match(parse_selector(b["select"]), ctx):
+            consume(b["give"])
+    for it in role.get("bind", []) or []:
+        consume(it)
+    return {k: (None if v is None else sorted(v)) for k, v in acc.items()}
+
+
 # ─────────────────────────── A2A 双渲染器 ───────────────────────────
 def render_hermes_description(descriptor):
     """descriptor → Hermes kanban_decompose 的路由字符串(单一真相的投影之一)。

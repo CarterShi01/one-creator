@@ -86,7 +86,7 @@ roles:
       - { toolset: terminal }
       - { toolset: file }
       - { toolset: code_execution }
-      - { mcp: playwright }
+      - { mcp: playwright, allow: [browser_navigate, browser_navigate_back, browser_click, browser_type, browser_fill_form, browser_select_option, browser_hover, browser_press_key, browser_snapshot, browser_take_screenshot, browser_wait_for, browser_resize] }
       - { cc-plugin: official/frontend-design }
   - name: qa
     labels: { hand: claude-code, project: "*", division: engineering, tier: core, autonomy: autonomous }
