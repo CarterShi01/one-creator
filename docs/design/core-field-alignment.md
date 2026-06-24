@@ -5,7 +5,7 @@ refs:
   - docs/reference/agent-standard-protocols.md   # 三协议字段权威学习文档(本计划的标准依据)
   - docs/design/resource-model.md                # 资源模型(三层/两族/两模式)
 last_reconciled: "2026-06-24"
-status: planned
+status: landed
 ---
 
 # core 字段对齐三协议 — 决策记录 + 执行计划
@@ -95,6 +95,15 @@ DRIFT:python3 team/scripts/check_doc_drift.py
 - top-level 只进协议字段;OC 分类只进 labels;不为"协议完整"加空壳字段。
 - 不动 `roster.v1.json`(真 legacy 投影);不碰 `team/reference/`(vendored)。
 - 每 Phase 必过 GATE(validate_roster --regen)——它比对全量 .gen,漏改即红。
+
+
+## ✅ 落地完成(2026-06-24)
+
+Phase 1-6 全部落地、每刀全套测试绿(Phase 7 A2A 网络字段缓做:card.skills 派生早已实现于 P5)。最终态:
+- **resources 顶层只剩协议字段**:name · description · transport · endpoint · identity · license · metadata;OC 分类(kind/hand/project/division/tier/tags/substrate)全在 **labels**;`additionalProperties:false` 封死。
+- **roster 角色**:`descriptor` 塌成扁平 `description`(=A2A AgentCard.description=路由串);card.skills 由 bind⋈resources 派生不存。
+- **marketplaces** 移 hands.yaml.claude-code(CC 专属)。
+- kind/substrate 真相源=labels.*;load_resources 归一化回升供只读消费者(normalize=False 供 schema 校验)。
 
 ## 5. 关联
 - 标准依据:[`agent-standard-protocols.md`](../reference/agent-standard-protocols.md)(三协议字段表)。

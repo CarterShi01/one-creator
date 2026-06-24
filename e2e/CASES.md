@@ -136,7 +136,7 @@
 
 > round 2 共 70 条:在原 50 条上新增 memory 5 · notebook 2 · reflux 2 · kanban-extra 3 · workflow 3 · routing 3 · governance 2。
 
-## 7. 装备面 capability-projection（1.5 公民 skill/tool；ADR 0036 底座对称重构）— 17 条
+## 7. 装备面 capability-projection（资源 skill/tool；ADR 0036 底座对称重构）— 17 条
 
 | id | zone | 用例 | 验证点 |
 |---|---|---|---|
