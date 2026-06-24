@@ -2950,7 +2950,7 @@
       "similar_declared": [
         "skill-creator"
       ],
-      "promote_cmd": "python3 team/learn/promote-learned.py --role dev --skill one-creator-dev-pitfalls"
+      "promote_cmd": "python3 team/team-ops/pipeline/ingest/promote-learned.py --role dev --skill one-creator-dev-pitfalls"
     }
   ],
   "suggestions": []

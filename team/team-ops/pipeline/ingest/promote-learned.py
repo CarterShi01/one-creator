@@ -23,7 +23,7 @@ import tempfile
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))  # ingest→pipeline→team-ops→team→repo
 sys.path.insert(0, os.path.join(REPO, "team", "scripts"))
 import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
 

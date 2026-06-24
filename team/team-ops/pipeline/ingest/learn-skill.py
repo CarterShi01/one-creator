@@ -22,7 +22,8 @@ import sys
 
 import yaml
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))))   # ingest→pipeline→team-ops→team→repo(本文件在 repo 下 5 层)
 
 
 def _split_frontmatter(txt):

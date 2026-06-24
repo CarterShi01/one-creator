@@ -33,7 +33,7 @@ surfaces: [cc, codex]   # codex 无 slash → adapter 降级成 AGENTS.md 指令
    - 把草稿写到一个临时文件,例如 `/tmp/learn-<name>.md`;
    - 跑:
      ```
-     python3 team/learn/learn-skill.py --name <name> --content-file /tmp/learn-<name>.md \
+     python3 team/team-ops/pipeline/ingest/learn-skill.py --name <name> --content-file /tmp/learn-<name>.md \
         --desc "<一句话>" --division <division> [--project <slug 或省略=所有>] --from session
      ```
      它会写 `team/skills/<name>.md` + 在 `resources.yaml` 加一条绑定。

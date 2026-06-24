@@ -26,7 +26,7 @@ import tempfile
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))  # ingest→pipeline→team-ops→team→repo
 
 
 def locate(hand, config_dir, name):
