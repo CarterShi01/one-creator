@@ -92,7 +92,7 @@ PY
   fi
 
   # 4) 裁剪 skills:只保留 resources.json 解析出的 skill(ADR 0034 v2:selector 压平后,含组级继承);本地策展按需补
-  python3 - "$dist/resources.json" "$pdir/skills" "$TEAM_DIR/skills" <<'PY'
+  python3 - "$dist/resources.json" "$pdir/skills" "$TEAM_DIR/core/skills" <<'PY'
 import sys, json, os, shutil
 res_p, skdir, localsk = sys.argv[1], sys.argv[2], sys.argv[3]
 want = (json.load(open(res_p)) or {}).get('skills', []) or []

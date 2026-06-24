@@ -34,7 +34,7 @@ GEN = os.path.join(TEAM, ".gen")
 
 def _known_skills():
     names = set(rv2.skill_descriptions())   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml)
-    sd = os.path.join(TEAM, "skills")
+    sd = os.path.join(TEAM, "core", "skills")
     if os.path.isdir(sd):
         for f in os.listdir(sd):
             if f.endswith(".md") and f != "README.md":

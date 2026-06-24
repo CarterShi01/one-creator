@@ -70,7 +70,7 @@ def main(roster_path=None):
     rows = []  # name|tier|hand —— install-team 角色清单真相源
     for r in roster.get("roles", []):
         role = r.get("name")
-        soul_src = os.path.join(TEAM, "roles", f"{role}.md")
+        soul_src = os.path.join(TEAM, "core", "roles", f"{role}.md")
         if not role or not os.path.isfile(soul_src):
             continue
 

@@ -73,7 +73,7 @@ def platform_ruler_agent(eng):
     return _projection(eng).get("ruler_agent")
 
 
-SKILLS_SRC = os.path.join(TEAM, "skills")   # 本地自建 SKILL.md 源(ruler 可投;plugin skill 走 self_supplement)
+SKILLS_SRC = os.path.join(TEAM, "core", "skills")   # 本地自建 SKILL.md 源(ruler 可投;plugin skill 走 self_supplement)
 
 
 def active_engines(include_planned=False):
@@ -125,7 +125,7 @@ def emit_ruler(manifest, label=None):
     """★Manifest → 真 .ruler/ 目录★(.gen/ruler/<label>/.ruler/,对齐 ruler 0.3 schema)。
       · AGENTS.md            ← rules(profile 线带 SOUL 指针 + 路由串;scope 线带 scope 头)→ ruler 拼成 CLAUDE.md/AGENTS.md
       · ruler.toml           ← [mcp_servers.<name>](http→url / stdio→command+args)→ ruler 投 .mcp.json
-      · skills/<n>/SKILL.md  ← 本地自建 skill(team/skills/<n>.md;plugin skill 不在此,走 self_supplement 装)
+      · skills/<n>/SKILL.md  ← 本地自建 skill(team/core/skills/<n>.md;plugin skill 不在此,走 self_supplement 装)
     返回 (staging_dir, n_skills_projected, n_mcp)。staging_dir 含 .ruler/,供 `ruler apply --project-root`。"""
     import shutil
     label = label or (manifest.get("target", {}).get("project") or "_global")

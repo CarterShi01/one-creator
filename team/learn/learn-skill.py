@@ -6,7 +6,7 @@
   - 搬运(promote-learned.py):把【候选区】(角色 profile 里 Hermes 自学的)某条搬进资源中心。
 
 写两处:
-  ① team/skills/<name>.md  —— 成型 SKILL.md(本地源)
+  ① team/core/skills/<name>.md  —— 成型 SKILL.md(本地源)
   ② resources.yaml         —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
 然后你跑 install-team,它就被发到相关角色 profile。
 
@@ -50,7 +50,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
     md.setdefault("oc", {})["from"] = source
     skill_md = "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---" + body
 
-    dest = os.path.join(team_dir, "skills", f"{name}.md")
+    dest = os.path.join(team_dir, "core", "skills", f"{name}.md")
     res_entry = (
         f"- name: {name}\n"
         f"  kind: skill\n"
@@ -62,20 +62,20 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
     )
 
     if os.path.isfile(dest) and not force:
-        return {"error": f"team/skills/{name}.md 已存在(--force 覆盖,或换个 name)。"}
+        return {"error": f"team/core/skills/{name}.md 已存在(--force 覆盖,或换个 name)。"}
     rp = os.path.join(team_dir, "core", "resources.yaml")
     if f"- name: {name}\n" in open(rp, encoding="utf-8").read() and not force:
         return {"error": f"resources.yaml 已有同名资源 {name}(换个 name 或 --force)。"}
 
     if dry_run:
-        return {"dry_run": True, "writes": [f"team/skills/{name}.md", "resources.yaml(+1)"],
+        return {"dry_run": True, "writes": [f"team/core/skills/{name}.md", "resources.yaml(+1)"],
                 "labels": labels, "skill_md_head": skill_md[:300], "resources_entry": res_entry}
 
-    os.makedirs(os.path.join(team_dir, "skills"), exist_ok=True)
+    os.makedirs(os.path.join(team_dir, "core", "skills"), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(skill_md)
     with open(rp, "a", encoding="utf-8") as f:
         f.write(("" if open(rp, encoding="utf-8").read().endswith("\n") else "\n") + res_entry)
-    return {"ok": True, "name": name, "wrote": [f"team/skills/{name}.md", "resources.yaml"],
+    return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", "resources.yaml"],
             "labels": labels,
             "next": "跑 `bash team/scripts/install-team.sh` 让它发到相关角色 profile。"}
 

@@ -2,7 +2,7 @@
 #   Line A(/learn 写资源中心)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
 
-CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/skills/<name>.md + resources.yaml 绑定)"
+CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/core/skills/<name>.md + resources.yaml 绑定)"
 tc_LN01() {
   local T; T="$(mktemp -d)"; mkdir -p "$T/skills"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
@@ -15,7 +15,7 @@ tc_LN01() {
      && grep -q "from: session" "$T/skills/ln01-skill.md" \
      && grep -q "^- name: ln01-skill" "$T/core/resources.yaml"; then ok=1; fi
   rm -rf "$T"
-  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/skills/<name>.md + resources.yaml 绑定 + from:session" \
+  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/core/skills/<name>.md + resources.yaml 绑定 + from:session" \
     || case_fail "Line A 写盘异常:$(printf '%s' "$out" | tail -c 140)"
 }
 

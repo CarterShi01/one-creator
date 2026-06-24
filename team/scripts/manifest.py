@@ -83,7 +83,7 @@ def manifest_for_profile(role, roster, registry=None):
         "target": {"engine": engine_for_hand(hand), "hand": hand, "project": labels.get("project")},
         "identity": {
             "name": name,
-            "soul_src": os.path.join("roles", f"{name}.md"),
+            "soul_src": os.path.join("core", "roles", f"{name}.md"),
             "model": role.get("model") or defaults.get("model"),
             "external_bridge": hand not in (None, "none"),
             "routing_description": rv2.render_hermes_description(descriptor),   # 原 descriptor(summary-only)→ 路由串不变

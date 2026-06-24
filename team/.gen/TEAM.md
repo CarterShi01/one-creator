@@ -93,9 +93,3 @@
 | notebook-gardener | optional | autonomous | 笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送 | notebook-gardening | file, hermes-cli, terminal | — |  |
 | notebook-synthesizer | optional | autonomous | 知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送 | notebook-synthesis | file, hermes-cli, terminal | — |  |
 
-## 👤 Human-only(不建 agent,补全 org chart)
-
-- founder-ceo(方向/拍板/对外承诺/验收)
-- legal(民族语言内容监管/微信内容安全/个人语音数据/ICP备案 —— 真人+专业SaaS)
-- accounting(审计/税务/合规 —— 真人+记账SaaS)
-

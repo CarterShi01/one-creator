@@ -3,10 +3,15 @@
 打开这个目录 = 团队的**全部第一性定义**。判据只有一条:**只放「元素定义」**——
 名词,回答"有哪些能力 / 有哪些角色"。动作、状态、派生、过程一律不进。
 
-| 文件 | 是什么(元素/名词) |
-|---|---|
-| `roster.yaml`(+ `roster.schema.json`) | **团队名册**:有哪些角色、各配什么装备 |
-| `resources.yaml`(+ `resources.schema.json`) | **能力清单**:有哪些技能 / 服务 / 工具,定义一次被引用 |
+| 文件 | 索引 / 本体 | 是什么(元素/名词) |
+|---|---|---|
+| `roster.yaml`(+ `roster.schema.json`) | 索引 | **团队名册**:有哪些角色、各配什么装备 |
+| `roles/<role>.md` | 本体 | **角色灵魂**:每个角色的系统提示(roster 指向它)|
+| `resources.yaml`(+ `resources.schema.json`) | 索引 | **能力清单**:有哪些技能 / 服务 / 工具,定义一次被引用 |
+| `skills/<name>.md` | 本体 | **自建技能体**:OC 手写的 SKILL.md(resources 指向它;外部 skill 装时拉,不在此)|
+
+> **索引 + 本体都在这** = core 是团队唯一真相源。注:**MCP 是服务件(指针),不是内容件(本体)**——
+> 它只在 `resources.yaml` 留 `kind: mcp` 指针(endpoint),服务器本体跑在底座(`external/mcp/` + docker),不进 core。
 
 ## 刻意不在 core 的(及其原因)
 
