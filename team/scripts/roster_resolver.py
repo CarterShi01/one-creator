@@ -296,31 +296,28 @@ def resolve_mcp_allow(role, roster):
 
 
 # ─────────────────────────── A2A 双渲染器 ───────────────────────────
-def render_hermes_description(descriptor):
-    """descriptor → Hermes kanban_decompose 的路由字符串(单一真相的投影之一)。
-    summary 为主(已含 【交付物】/【不做】 边界);附 skill 名增信号。"""
-    summary = (descriptor.get("summary") or "").strip()
-    skills = descriptor.get("skills") or []
-    if skills:
-        tags = " · ".join(s.get("name", s.get("id", "")) for s in skills)
-        return f"{summary}\n能力:{tags}" if tags else summary
-    return summary
+def render_hermes_description(description):
+    """role.description → Hermes kanban_decompose 路由串(= description 本体,已含【交付物】/【不做】边界)。
+    对齐 A2A:AgentCard.description 与路由串同源(就是 description 字段本身)。"""
+    return (description or "").strip()
 
 
-def render_agent_card(role_name, descriptor, labels=None, url=None):
-    """descriptor → A2A Agent Card(对外能力真相;导出=恒等)。"""
+def render_agent_card(role_name, description, skills=None, labels=None, url=None,
+                      capabilities=None, securitySchemes=None):
+    """role.description + 派生 skills → A2A AgentCard(name/description/skills;对外能力真相)。
+    skills 由调用方从 bind ⋈ resources 派生(不在 roster 硬存);capabilities/securitySchemes 发布时按需补。"""
     card = {
         "name": role_name,
-        "description": (descriptor.get("summary") or "").strip(),
+        "description": (description or "").strip(),
         "version": "0.1.0",
-        "skills": descriptor.get("skills") or [],
+        "skills": skills or [],
     }
     if url:
         card["url"] = url
-    if descriptor.get("capabilities"):
-        card["capabilities"] = descriptor["capabilities"]
-    if descriptor.get("securitySchemes"):
-        card["securitySchemes"] = descriptor["securitySchemes"]
+    if capabilities:
+        card["capabilities"] = capabilities
+    if securitySchemes:
+        card["securitySchemes"] = securitySchemes
     return card
 
 
@@ -340,7 +337,7 @@ def role_view(role, roster):
         "division": labels.get("division"),
         "autonomy": labels.get("autonomy"),
         "model": role.get("model") or defaults.get("model"),
-        "description": (role.get("descriptor", {}) or {}).get("summary", "").strip(),
+        "description": (role.get("description") or "").strip(),
         "skills": res["skill"],
         "mcp": res["mcp"],
         "plugins": res["cc-plugin"],
@@ -640,19 +637,19 @@ def selftest(path=None):
     except Exception as e:
         errs.append(f"资源注册表自测异常:{e}")
 
-    # 3) 双渲染器(同源 + 形状)
+    # 3) 双渲染器(同源 + 形状):description → 路由串 + A2A card(skills 派生,此处传入)
     cto = role_by_name(roster, "cto")
-    desc = cto["descriptor"]
+    desc = (cto.get("description") or "").strip()
     hstr = render_hermes_description(desc)
-    card = render_agent_card("cto", desc)
-    if desc["summary"][:10] not in hstr:
-        errs.append("render_hermes_description 未含 summary")
-    if card["description"] != desc["summary"].strip():
-        errs.append("Agent Card.description 与 summary 不同源")
-    if card["skills"] != desc["skills"]:
-        errs.append("Agent Card.skills 非恒等映射")
-    # 同源不变式:二者都从同一 summary 派生
-    if desc["summary"].strip() not in hstr or card["description"] != desc["summary"].strip():
+    card = render_agent_card("cto", desc, skills=[{"id": "x", "name": "x", "description": "d"}])
+    if desc[:10] not in hstr:
+        errs.append("render_hermes_description 未含 description")
+    if card["description"] != desc:
+        errs.append("Agent Card.description 与 role.description 不同源")
+    if not isinstance(card["skills"], list):
+        errs.append("Agent Card.skills 非 list")
+    # 同源不变式:路由串与 card.description 都=role.description
+    if desc not in hstr or card["description"] != desc:
         errs.append("string↔card 同源不变式破")
 
     print("=== roster_resolver selftest ===")
@@ -680,8 +677,8 @@ if __name__ == "__main__":
         out = {
             "labels": effective_labels(role, roster.get("defaults", {}) or {}),
             "resources": resolve_resources(role, roster),
-            "hermes_description": render_hermes_description(role["descriptor"]),
-            "agent_card": render_agent_card(role_name, role["descriptor"]),
+            "hermes_description": render_hermes_description(role.get("description")),
+            "agent_card": render_agent_card(role_name, role.get("description")),
         }
         print(json.dumps(out, ensure_ascii=False, indent=2))
         sys.exit(0)

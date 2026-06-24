@@ -103,14 +103,13 @@ def main():
                 errs.append(f"[资源] {n}.bind 给了不存在的 skill: {name}")
             if kind == "mcp" and name not in known_mcp:
                 errs.append(f"[资源] {n}.bind 给了不存在的 mcp: {name}")
-        desc = r.get("descriptor", {}) or {}
-        summary = (desc.get("summary") or "").strip()
-        hstr = rres.render_hermes_description(desc)
-        card = rres.render_agent_card(n, desc)
-        if summary and summary not in hstr:
-            errs.append(f"[同源] {n}:Hermes string 未含 summary(card↔string 漂移)")
-        if card.get("description") != summary:
-            errs.append(f"[同源] {n}:Agent Card.description != summary")
+        description = (r.get("description") or "").strip()
+        hstr = rres.render_hermes_description(description)
+        card = rres.render_agent_card(n, description)
+        if description and description not in hstr:
+            errs.append(f"[同源] {n}:Hermes string 未含 description(card↔string 漂移)")
+        if card.get("description") != description:
+            errs.append(f"[同源] {n}:Agent Card.description != role.description")
         if not (card.get("name") and isinstance(card.get("skills"), list)):
             errs.append(f"[A2A] {n}:Agent Card 缺 name/skills(A2A 必填)")
 

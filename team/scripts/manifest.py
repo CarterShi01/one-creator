@@ -69,10 +69,9 @@ def manifest_for_profile(role, roster, registry=None):
     labels = rres.effective_labels(role, defaults)
     hand = labels.get("hand")
     res = rres.resolve_resources(role, roster, registry)
-    descriptor = role.get("descriptor", {}) or {}
-    # P5:A2A 卡 skills[] 从 bind 派生(hand-authored 优先,否则派生);只喂卡,路由串仍用原 descriptor
-    card_descriptor = (descriptor if descriptor.get("skills")
-                       else {**descriptor, "skills": _a2a_skills_from_resources(res, registry)})
+    description = (role.get("description") or "").strip()
+    # P5:A2A 卡 skills[] 从 bind ⋈ resources 派生(不在 roster 硬存);路由串=description 本体
+    card_skills = _a2a_skills_from_resources(res, registry)
     routes = (role.get("routes") or "").strip()
     routing_scope = None
     if routes:
@@ -86,8 +85,8 @@ def manifest_for_profile(role, roster, registry=None):
             "soul_src": os.path.join("core", "roles", f"{name}.md"),
             "model": role.get("model") or defaults.get("model"),
             "external_bridge": hand not in (None, "none"),
-            "routing_description": rres.render_hermes_description(descriptor),   # 原 descriptor(summary-only)→ 路由串不变
-            "agent_card": rres.render_agent_card(name, card_descriptor, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
+            "routing_description": rres.render_hermes_description(description),   # = description 本体
+            "agent_card": rres.render_agent_card(name, description, skills=card_skills, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
             "tier": labels.get("tier", "default"),
         },
         "enforcement": {
@@ -148,8 +147,8 @@ def selftest():
         errs.append(f"dev manifest 应含 software-development:{manifest_skills(md)}")
     if not md["identity"] or md["identity"]["name"] != "dev":
         errs.append("dev manifest 缺 identity")
-    if md["identity"]["routing_description"] != rres.render_hermes_description(dev["descriptor"]):
-        errs.append("manifest routing_description 与 substrate 渲染不同源")
+    if md["identity"]["routing_description"] != rres.render_hermes_description(dev.get("description")):
+        errs.append("manifest routing_description 与 description 渲染不同源")
 
     cto = rres.role_by_name(roster, "cto")
     mc = manifest_for_profile(cto, roster, reg)
