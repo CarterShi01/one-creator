@@ -23,11 +23,13 @@ CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(
 tc_LN02() {
   local FIX; FIX="$(mktemp)"; echo '{"cards":[{"status":"done"}]}' > "$FIX"   # 0 活卡(done 非 live)
   local G="$REPO_DIR/team/materialize/render/cc/hooks/lib/oc-gate.py" def bc
+  # gate 设计:broadcast 也【锚在才激活】(没锚硬静默)→ 测试须在带 .oc/project 锚的目录跑(非裸 /tmp)
+  local PD; PD="$(mktemp -d)"; mkdir -p "$PD/.oc"; echo oc-e2e-gate > "$PD/.oc/project"
   rm -f "$HOME"/.oc-gate-*.json
-  ( cd /tmp && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?
+  ( cd "$PD" && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?     # 锚在 + 0 活卡 → 默认静默
   rm -f "$HOME"/.oc-gate-*.json
-  ( cd /tmp && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?
-  rm -f "$FIX" "$HOME"/.oc-gate-*.json
+  ( cd "$PD" && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?  # 锚在 + 广播 → 激活
+  rm -rf "$FIX" "$PD" "$HOME"/.oc-gate-*.json
   { [ "$def" = 1 ] && [ "$bc" = 0 ]; } \
     && case_pass "0 活卡:默认静默(exit1)/ 广播激活(exit0)= 日常非卡也提醒" \
     || case_fail "gate 判别错:default=$def(应1) broadcast=$bc(应0)"

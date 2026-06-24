@@ -88,8 +88,8 @@ CASE EQ09 equip auto "/team equip 子命令 + equip hooks 已声明注册(as-cod
 tc_EQ09() {
   local miss=""
   [ -f "$REPO_DIR/team/materialize/render/commands/team.md" ] || miss="$miss commands/team.md"
-  # team.md 必须含 equip 子命令段(标题或子命令名)
-  grep -qiE 'team equip|### E\.|### .* equip' "$REPO_DIR/team/materialize/render/commands/team.md" 2>/dev/null \
+  # team.md 必须含 equip 段(/team equip 已并入 §B 咨询面 = 「装备推荐」)
+  grep -qiE 'team equip|装备推荐|### E\.|### .* equip' "$REPO_DIR/team/materialize/render/commands/team.md" 2>/dev/null \
     || miss="$miss team.md:equip-section"
   grep -q "equip-init" "$REPO_DIR/team/materialize/render/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-init"
   grep -q "equip-suggest" "$REPO_DIR/team/materialize/render/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-suggest"
