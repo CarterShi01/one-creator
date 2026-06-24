@@ -1,0 +1,36 @@
+# team/core/labels.yaml — 可枚举 label 取值登记(selector 合法值域的单一真相源)。
+#
+# 闭集(closed)label 的合法值在这里登记;validate_roster 校验 roster/resources 里每个闭集
+# label 的值 ∈ 此表(含 '*' 通配)——typo/漂移即编译失败("声明↔现实一致即红")。
+# 开集(closed:false,如 tags / name)自由,不登记。
+#
+# selector 语义:遵循 K8s label selector(== / != / in)+ OC 两处明示扩展:
+#   · 布尔组合 and/or/not/()        · `~` 子树匹配(值取 division 树节点,匹配该节点+子孙)
+# 详见 docs/design/team-meta-model.md §3。
+#
+# 加新值 = 加一行(刻意注册):新项目 → project 加一行(同建 board);新执行手 → hand 加一行(同写 hands.yaml 条目)。
+
+dimensions:
+  kind:                                    # 资源类型判别(resource 专属)
+    closed: true
+    values: [skill, mcp, cc-plugin, toolset]
+
+  hand:                                    # 执行器轴(须对齐 hands.yaml 的 hands 键)
+    closed: true
+    values: ["*", hermes, claude-code, codex, none]   # none = 脑原生(待 reconcile 成 hermes)
+
+  project:                                 # 项目轴 = 看板 slug;接入新项目 = 加一行
+    closed: true
+    values: ["*", one-creator, monge-ai, idea-factory, notebook-manager]
+
+  division:                                # 组织树(支持 selector `~` 子树匹配;gtm = gtm-marketing/gtm-sales 的父)
+    closed: true
+    values: [leadership, engineering, product, design, data, domain,
+             gtm, gtm-marketing, gtm-sales, ops-finance, ops-support, strategy, meta, knowledge]
+
+  tier:                                    # 角色装配策略(role 专属:core=默认装 / optional=--all 才装)
+    closed: true
+    values: [core, optional]
+
+  tags:                                    # 自由分类(开集,不登记)
+    closed: false

@@ -123,6 +123,26 @@ def main():
         miss = sorted(a for a in axes if a not in (r.get("labels") or {}))
         if miss:
             errs.append(f"[硬轴] role {r.get('name')}:labels 缺显式硬轴 {miss}(硬轴须显式声明,不许继承 defaults)")
+    # 4b2. label 值域(core/labels.yaml,ADR 0047):闭集 label 的每个值 ∈ 登记表(含 '*');typo/漂移即红。
+    #      selector 的合法值域单一真相;加新值=改 labels.yaml(刻意注册)。开集(tags/name 等)不校验。
+    import yaml as _yaml
+    _lp = os.path.join(TEAM, "core", "labels.yaml")
+    _dims = (_yaml.safe_load(open(_lp, encoding="utf-8")) or {}).get("dimensions", {}) if os.path.isfile(_lp) else {}
+    _closed = {k: set(v.get("values", [])) for k, v in _dims.items() if v.get("closed")}
+
+    def _check_domain(labels, who):
+        for k, val in (labels or {}).items():
+            if k not in _closed:
+                continue
+            vs = val if isinstance(val, list) else [val]   # tags 不在 _closed,这里都是标量
+            for v in vs:
+                if v not in _closed[k] and v != "*":
+                    errs.append(f"[值域] {who}:labels.{k}={v!r} 不在 core/labels.yaml 登记(加值→改 labels.yaml)")
+    for r in roles:
+        _check_domain(r.get("labels"), f"role {r.get('name')}")
+    for x in rres.load_resources(normalize=False).get("resources", []):
+        _check_domain(x.get("labels"), f"resource {x.get('name')}")
+
     # 4c. hand-fused kind 名 ↔ hand 标签一致(ADR 0045 结构不变式):个性化 kind 把 hand 编进名
     #     (cc-* / codex-*)→ 该资源 labels.hand 必须 == 前缀对应的手,不许 '*'(结构性杜绝 hand:'*' 漂移)。
     HAND_PREFIX = {"cc-": "claude-code", "codex-": "codex"}
