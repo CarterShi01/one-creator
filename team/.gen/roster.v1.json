@@ -346,6 +346,28 @@
       "does": "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"
     },
     {
+      "name": "mongolist",
+      "hand": "claude-code",
+      "project": "monge-ai",
+      "tier": "core",
+      "division": "domain",
+      "autonomy": "autonomous",
+      "model": "tc-code",
+      "description": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)",
+      "skills": [],
+      "mcp": [],
+      "plugins": [
+        "anthropics-skills/document-skills"
+      ],
+      "toolsets": [
+        "file",
+        "hermes-cli",
+        "terminal"
+      ],
+      "is_orchestrator": false,
+      "does": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)"
+    },
+    {
       "name": "content-writer",
       "hand": "claude-code",
       "project": "*",

@@ -175,6 +175,16 @@ roles:
       - { cc-plugin: wshobson/machine-learning-ops }
       - { cc-plugin: wshobson/data-engineering }
 
+  # ── domain(项目专属:project 硬轴投影,只对该 project 出;非全局)──
+  - name: mongolist
+    labels: { hand: claude-code, project: monge-ai, division: domain, tier: core, autonomy: autonomous }
+    descriptor:
+      summary: "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)"
+    bind:
+      - { toolset: hermes-cli }
+      - { toolset: terminal }
+      - { toolset: file }
+
   # ── gtm-marketing ──
   - name: content-writer
     labels: { hand: claude-code, project: "*", division: gtm-marketing, tier: optional, autonomy: autonomous }

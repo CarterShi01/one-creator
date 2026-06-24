@@ -1,6 +1,6 @@
 # TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 scripts/gen-team.sh)
 
-**29 个 agent 角色 · 12 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`resources.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
+**30 个 agent 角色 · 13 个 division**。元数据真相源=`roster.yaml`;身份=`roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`resources.yaml`;安装=`scripts/install-team.sh`(team→hermes-home,单向)。
 
 > tier: core=默认安装 · optional=--all 才装。autonomy: autonomous=可自跑 · hitl-assistant=产草稿/创始人拍板,对外/不可逆动作必须人工门。
 
@@ -42,6 +42,12 @@
 | 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|---|---|
 | data | optional | autonomous | 数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线 | data-science, mlops | code_execution, file, hermes-cli, terminal | claude-code |  |
+
+## domain
+
+| 角色 | tier | autonomy | 干什么 | skills | tools/MCP | 手 | 编排 |
+|---|---|---|---|---|---|---|---|
+| mongolist | core | autonomous | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) |  | file, hermes-cli, terminal | claude-code |  |
 
 ## gtm-marketing
 
