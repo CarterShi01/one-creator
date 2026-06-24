@@ -128,6 +128,23 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 
 > 一句话:资源模型(本章 + E5 机制)是**一次性结构决策**;焊死后,持续抽象工作 = 按路由准确率/混淆矩阵把 profile 切在对的关节(拆/合/插中层),team-ops 度量、team-builder 落地。
 
+## 9. 文件级同心圈:core(元素定义)vs 非 core(派生/动作/过程/运行态)
+
+抽象焊死后,文件级也按"是不是第一性元素定义"分层。**判据**:`core` 只放**元素定义**(名词:有哪些能力 / 有哪些角色);**派生 / 动作 / 过程 / 运行态一律不进 core**(它们能从 core 推导,或是另一种关注点)。
+
+| 圈 | 文件 | 类别 | 是否 core |
+|---|---|---|---|
+| **内核** | `team/core/resources.yaml`(+schema) | 元素:有哪些能力 | ✅ **core**(你手写)|
+| **内核** | `team/core/roster.yaml`(+schema) | 元素:有哪些角色 + 配装 | ✅ **core**(你手写)|
+| 编译态 | `team/schema/manifest.schema.json` | **派生**:roster→编译 IR(机器算)| ❌ 非 core(管线)|
+| 适配 | `team/bridge/hands.yaml`(原 engines)| **过程**:各手怎么落地 | ❌ 非 core |
+| 横切 | `team/bridge/hooks.yaml`(原 ambient)| **动作**:某时刻自动注入 | ❌ 非 core |
+| 运行态 | `hermes-home/projects/<slug>/squad.yaml` | **状态**:项目现场启用子集 | ❌ 非 core(不在 repo)|
+
+- **第一性结论**:有 3 只手 + 多项目 + 横切纪律,上述 6 类概念一个都删不掉;能改进的是**命名 + "core 源码 vs 管线"的分层**,不是删结构。
+- **心智模型**:core = 源码;manifest = 编译器 IR;hands = 后端代码生成器;hooks = 全局 lint;squad = 运行期加载哪些模块。**创始人只需记"源码 = core 两个文件",其余是编译器。**
+- 详见 [`team/core/README.md`](../../team/core/README.md)。
+
 ## 关联
 - [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
 - 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)。ADR 0047 / 0048。
