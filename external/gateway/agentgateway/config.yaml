@@ -14,6 +14,16 @@ binds:
           - name: playwright
             mcp:
               host: http://playwright-mcp:8931/mcp
+      policies:
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "playwright" && (mcp.tool.name == "browser_click" ||
+            mcp.tool.name == "browser_fill_form" || mcp.tool.name == "browser_hover"
+            || mcp.tool.name == "browser_navigate" || mcp.tool.name == "browser_navigate_back"
+            || mcp.tool.name == "browser_press_key" || mcp.tool.name == "browser_resize"
+            || mcp.tool.name == "browser_select_option" || mcp.tool.name == "browser_snapshot"
+            || mcp.tool.name == "browser_take_screenshot" || mcp.tool.name == "browser_type"
+            || mcp.tool.name == "browser_wait_for")
     - matches:
       - path:
           pathPrefix: /qa
