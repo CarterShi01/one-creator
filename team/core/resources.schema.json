@@ -30,13 +30,8 @@
             ],
             "properties": {
               "kind": {
-                "enum": [
-                  "skill",
-                  "mcp",
-                  "cc-plugin",
-                  "toolset"
-                ],
-                "description": "资源类型判别(skill=Agent Skills · mcp=MCP · cc-plugin=CC 手格式 · toolset=引擎原生底座,待 §8 移出)。cli 已移除(底座二进制,不绑角色/不进 gateway)。"
+                "description": "资源类型判别(值域=core/labels.yaml.dimensions.kind,validate_roster 校验)。skill=Agent Skills · mcp=MCP · cc-plugin=CC 手格式 · toolset=引擎原生底座。",
+                "type": "string"
               },
               "hand": {
                 "type": "string"

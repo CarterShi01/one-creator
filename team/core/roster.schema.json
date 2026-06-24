@@ -64,12 +64,8 @@
       "description": "开放标签集。硬轴(hand/project/tenant)与软标签(division/tier/autonomy/...)统一住这里;axes 声明哪些是硬轴。",
       "properties": {
         "hand": {
-          "enum": [
-            "claude-code",
-            "codex",
-            "hermes"
-          ],
-          "description": "执行器硬轴(对齐 hands.yaml):hermes=脑原生 · claude-code · codex。"
+          "description": "执行器硬轴(值域=core/labels.yaml.dimensions.hand,validate_roster 校验)。hermes=脑原生 · claude-code · codex。",
+          "type": "string"
         },
         "project": {
           "type": "string",
