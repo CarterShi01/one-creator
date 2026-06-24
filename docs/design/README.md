@@ -43,6 +43,8 @@ last_reconciled: "2026-06-18"
 | [`team-paradigm.md`](team-paradigm.md) | **team 精简范式**:5 正交轴(provider=属性非轴)· 资源标准件/个性化 · 物化↔反向投射同表 · labels/axes/kind 三轴系(kind 非 label · 硬轴显式不继承)· slash=糖实质=MCP+skill · does→description · 决议清单 | 0034 · 0036 · 0024 · 0044 |
 | [`team-paradigm-execution-plan.md`](team-paradigm-execution-plan.md) | **精简范式落地计划**:P1-P8 分阶段(依赖有序·可独立验收/回滚)· 排序三原则 · 全局反杂质红线 · 明确不做清单 · 分支/PR 编排 · 拟出 ADR 0045/0046 | 0034 · 0036 · 0024 |
 | [`resource-model.md`](resource-model.md) | **资源模型(单一真相源)**:底座/资源/profile 三层 · 资源两族(内容件含·服务件指针)· profile=自包含分发单元 · gateway per-profile 工具收窄 · 两使用模式(A严/B松)· squad↔roster 边界 · P6 上匝道 | 0047 · 0048 · 0044 |
+| [`team-layout.md`](team-layout.md) | **team/ 顶层目录设计**:一源(core)+ 确定性编译器(materialize:resolve→check→assemble→render→install)+ team-builder 治理工具箱(team-ops)+ 验证(eval)· team↔brain-mcp 边界 · 完整文件映射 · 高层迁移波次 | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 |
+| [`team-layout-execution-plan.md`](team-layout-execution-plan.md) | **team/ 重组执行落地计划**:per-file 迁移 + 引用依赖图(什么会断)+ 共享库 shim 三步 + 9 波逐步(文件/改行/CI/验收/回滚)· 基线 master f1d8a41 | 0016 · 0034 · 0036 · 0021 · 0039 |
 | [`resource-model-execution-plan.md`](resource-model-execution-plan.md) | **资源模型落地计划**:E1-E6(routing 守门/squad 语义/gateway 收窄/Mode-A 供给/不变式/base profile)· 反杂质红线 · 明确不做 | 0047 · 0048 |
 | [`capability-materialization.md`](capability-materialization.md) | **能力 kind 与物化诊断**:三类资源(可投影/手特化/peer)· cc-plugin 正名 · (kind×hand) 物化器现状缺口与根因 | 0024 · 0036 · 0038 · 0039 |
 | [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
