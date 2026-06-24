@@ -25,14 +25,15 @@ import sys
 import tempfile
 import time
 
-# reflux 模块(deposit/digest/rotate)= 同目录兄弟(本文件已在 brain-mcp/);env 覆盖供容器
-BRAIN_MCP = os.environ.get("OC_BRAIN_MCP_DIR", os.path.dirname(os.path.abspath(__file__)))
+# 位置鲁棒:本文件两处运行 —— ① in-repo `brain-mcp/`(=own-dir 有 reflux.py)② 部署到
+# `hermes-home/scripts/`(own-dir 无 reflux → 回退容器内挂载的 /one-creator/brain-mcp)。env 最高优先。
+_OWN = os.path.dirname(os.path.abspath(__file__))
+BRAIN_MCP = (os.environ.get("OC_BRAIN_MCP_DIR")
+             or (_OWN if os.path.isfile(os.path.join(_OWN, "reflux.py")) else "/one-creator/brain-mcp"))
 if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
-
-# materialize/resolve 上 path → 复用 oc_paths(OC 母项目台账规范路径,单一真相源)
-_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # brain-mcp/ 上一级 = repo 根
-_RESOLVE = os.path.join(_REPO, "team", "materialize", "resolve")
+# oc_paths(OC 母项目台账规范路径,单一真相源)住 team/materialize/resolve;repo = BRAIN_MCP 上一级。
+_RESOLVE = os.path.join(os.path.dirname(BRAIN_MCP), "team", "materialize", "resolve")
 if _RESOLVE not in sys.path:
     sys.path.insert(0, _RESOLVE)
 import oc_paths  # noqa: E402
