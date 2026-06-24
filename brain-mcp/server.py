@@ -28,6 +28,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
+import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 import persona as PERSONA  # noqa: E402  (ADR 0011: persona 决定注册哪一层)
 import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)

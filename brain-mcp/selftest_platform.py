@@ -21,6 +21,7 @@ REPO = os.path.dirname(HERE)
 BRIDGE = os.path.join(REPO, "team", "materialize", "render")
 ENGINES_F = os.path.join(BRIDGE, "hands.yaml")
 sys.path.insert(0, HERE)
+import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 import persona as P  # noqa: E402
 
 results = []

@@ -10,6 +10,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+sys.path.insert(0, HERE); import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 SCRIPT = os.path.join(REPO, "team", "materialize", "render", "dispatch.sh")
 results = []
 

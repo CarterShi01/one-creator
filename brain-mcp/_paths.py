@@ -1,0 +1,12 @@
+"""brain-mcp · _paths — 导入引导:把所有子目录加进 sys.path,使扁平 `import X` 在重构后仍解析。
+沿用 team/materialize 的 sys.path-flat 模式(零 import 重写)。server.py + 每个 selftest 先 `import _paths`。"""
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+for _sub in ("", "gate", "intent/serve", "intent/control", "intent/cockpit",
+             "native", "native/kanban", "native/team", "native/memory", "native/notebook",
+             "bridge/dispatch", "bridge/sourcing", "bridge/housekeeping", "registry"):
+    _p = os.path.join(_ROOT, _sub)
+    if os.path.isdir(_p) and _p not in sys.path:
+        sys.path.insert(0, _p)

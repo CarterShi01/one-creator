@@ -13,6 +13,7 @@ import shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 os.environ.setdefault("OC_HERMES_SRC", os.path.join(HERE, "..", "vendor", "hermes-agent"))
 
 import kanban_tools as K  # noqa: E402
