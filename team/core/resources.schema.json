@@ -23,15 +23,16 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "kind", "labels"],
+        "required": ["name", "labels"],
         "additionalProperties": true,
         "properties": {
           "name": {"type": "string", "minLength": 1},
-          "kind": {"enum": ["skill", "mcp", "cli", "cc-plugin", "toolset"]},
           "labels": {
             "type": "object",
-            "description": "资源 scope/适配面;hand/project 缺省 '*'(全局)。",
+            "description": "资源 scope/分类(OC 分类全进 labels;K8s 扩展槽)。kind=协议判别;hand/project 缺省 '*'(全局)。",
+            "required": ["kind"],
             "properties": {
+              "kind": {"enum": ["skill", "mcp", "cli", "cc-plugin", "toolset"], "description": "资源类型判别(skill=Agent Skills · mcp=MCP · cli/toolset=本地底座 · cc-plugin=CC 手格式)。"},
               "hand": {"type": "string"},
               "project": {"type": "string"},
               "division": {"type": "string"},

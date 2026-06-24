@@ -430,9 +430,17 @@ def scope_resources(roster, select="*", role=None):
 
 # ─────────── 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)───────────
 def load_resources(path=None):
-    """统一资源注册表(resources.yaml):{marketplaces, resources:[{name,kind,labels,description,...}]}。"""
+    """统一资源注册表(resources.yaml):{marketplaces, resources:[{name,labels:{kind,...},description,...}]}。
+    ★归一化:kind 真相源 = labels.kind(ADR 0047:kind 是 OC 分类→K8s labels)。load 时回升到顶层 r['kind']
+    供下游只读消费者(同 role_view 派生 v1 形状,不改散落读点)。文件/schema 真相仍是 labels.kind。"""
     p = path or RESOURCES
-    return yaml.safe_load(open(p, encoding="utf-8")) or {} if os.path.isfile(p) else {}
+    reg = (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
+    for r in reg.get("resources", []) or []:
+        if isinstance(r, dict):
+            lk = (r.get("labels") or {}).get("kind")
+            if lk:
+                r["kind"] = lk            # 回升:labels.kind → r['kind'](运行期便利,非持久)
+    return reg
 
 
 def _resource_ctx(r):

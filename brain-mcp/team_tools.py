@@ -200,14 +200,17 @@ def project_resource_candidates(project=None, hand="cc"):
         return {"error": "resources.yaml 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
     out = {"skill": [], "mcp": [], "cc-plugin": []}
     for r in res:
-        if not isinstance(r, dict) or r.get("kind") not in out:
+        if not isinstance(r, dict):
             continue
         labels = r.get("labels") or {}
+        kind = labels.get("kind")            # ADR 0047:kind 真相源 = labels.kind
+        if kind not in out:
+            continue
         if labels.get("project") not in (None, "*", project):
             continue
         if labels.get("hand") not in (None, "*", hand):
             continue
-        out[r["kind"]].append({"name": r.get("name"), "does": (r.get("description") or "").strip()})
+        out[kind].append({"name": r.get("name"), "does": (r.get("description") or "").strip()})
     return {"project": project or "*", "hand": hand,
             "counts": {k: len(v) for k, v in out.items()}, "candidates": out}
 

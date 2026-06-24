@@ -44,134 +44,134 @@ marketplaces:
     name: agricidaniel-claude-obsidian
 resources:
 - name: autonomous-ai-agents
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 构建自治 AI agent 的方法论:目标分解、工具设计、ReAct 循环、护栏与失败兜底。
 - name: creative
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: gtm
   description: 创意创作:文案、内容、品牌叙事、种草/科普类文字。
 - name: data-science
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: data
   description: 数据科学:数据清洗/分析、统计建模、特征工程、可视化与质量评估。
 - name: devops
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 运维工程:部署、CI/CD、容器/编排、监控可观测、回滚。
 - name: diagramming
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 画图:架构图/流程图/时序图(mermaid 等),把设计可视化。
 - name: dogfood
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 自用验证(dogfooding):像真实用户一样跑产品、抓 bug、出可用性反馈。
 - name: github
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: GitHub 操作:PR、issue、CI、release,经 gh CLI 与仓库协作。
 - name: kanban-orchestrator
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: leadership
   description: 看板编排:拆目标→建卡→标依赖→派给角色→升级→日报(cto 编排手艺,自己不执行)。
 - name: mlops
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: data
   description: ML 运维:训练流水线、微调、模型部署自动化、实验追踪与监控。
 - name: notebook-gardening
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: notebook-manager
     division: knowledge
   description: 笔记库园丁巡检:扫 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。
 - name: notebook-synthesis
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: notebook-manager
     division: knowledge
   description: 笔记库知识综合/周复盘:读近期+跨库,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘笔记(只新增)。notebook-synthesizer 用,Hermes 原生自动化。本地自建 skill。
 - name: productivity
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: leadership
   description: 生产力/办公:状态汇总、所有权与容量追踪、简报、任务组织(幕僚/PM 类)。
 - name: research
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
   description: 深度研究:多源检索 + 事实核验 + 引用综合,产出有据可查的研究结论(选型/技术/政策背景)。
 - name: social-media
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: gtm-marketing
   description: 社媒运营:平台内容、社区互动、种草(小红书/抖音/视频号/公众号)。
 - name: software-development
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。
 - name: team-ops-lifecycle
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: meta
   description: 团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。team-builder 角色用。本地自建 skill。
 - name: write-adr-from-decision
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 把一次决策写成标准 ADR(架构决策记录),含 Y-statement、上下文、取舍。本地自建 skill。
 - name: writing-plans
-  kind: skill
   labels:
+    kind: skill
     hand: '*'
     project: '*'
     division: engineering
   description: 把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。
 - name: a-browser
-  kind: mcp
   substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
   description: 驱动远程 Windows 浏览器(网页操作/截图)
@@ -182,9 +182,9 @@ resources:
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: a-cu
-  kind: mcp
   substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
   description: computer-use:屏幕 + 鼠标键盘
@@ -195,9 +195,9 @@ resources:
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: a-win
-  kind: mcp
   substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
   description: Windows GUI 自动化(UIA)
@@ -208,8 +208,8 @@ resources:
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: oc-workflows
-  kind: mcp
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
   description: workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。
@@ -220,8 +220,8 @@ resources:
   metadata:
     source: external/mcp/workflows/README.md
 - name: gh
-  kind: cli
   labels:
+    kind: cli
     hand: '*'
     project: '*'
   description: GitHub CLI:PR / issue / CI
@@ -232,8 +232,8 @@ resources:
   metadata:
     note: 非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add
 - name: lark
-  kind: mcp
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
   description: 飞书 IM / 文档 / 多维表格
@@ -244,8 +244,8 @@ resources:
   metadata:
     source: docs/hand-lark.md
 - name: notion
-  kind: mcp
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
   description: Notion 文档读写
@@ -254,8 +254,8 @@ resources:
   identity: notion-token
   category: docs
 - name: playwright
-  kind: mcp
   labels:
+    kind: mcp
     hand: '*'
     project: '*'
     division: engineering
@@ -265,8 +265,8 @@ resources:
   identity: none
   category: browser-automation
 - name: team-ops
-  kind: mcp
   labels:
+    kind: mcp
     hand: none
     project: '*'
     division: meta
@@ -278,8 +278,8 @@ resources:
   metadata:
     note: stdio MCP,由 Hermes profile 拉起;只 team-builder bind(hand:none/meta)。glue-only=wrap 现有脚本。
 - name: anthropics-skills/document-skills
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
   description: 办公文档产物技能包(anthropics/skills),4 个 skill:docx(目录/页眉脚/修订)、xlsx(图表/透视表/零公式错误)、pptx(母版/备注/批注)、pdf(提取/合并/水印/表单填充/OCR)。驱动 Claude 生成或编辑 Word/Excel/PPT/PDF。
@@ -287,8 +287,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/skills/tree/main/skills
 - name: aso/aso-skills
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: gtm-marketing
@@ -297,8 +297,8 @@ resources:
   metadata:
     source: https://github.com/eronred/aso-skills
 - name: claude-obsidian/claude-obsidian
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: notebook-manager
     division: knowledge
@@ -307,8 +307,8 @@ resources:
   metadata:
     source: https://github.com/AgriciDaniel/claude-obsidian
 - name: knowledge-work/brand-voice
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: gtm-marketing
@@ -317,8 +317,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/partner-built/brand-voice
 - name: knowledge-work/customer-support
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: ops-support
@@ -327,8 +327,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/customer-support
 - name: knowledge-work/design
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: design
@@ -337,8 +337,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/design
 - name: knowledge-work/finance
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: ops-finance
@@ -347,8 +347,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/finance
 - name: knowledge-work/marketing
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: gtm-marketing
@@ -357,8 +357,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/marketing
 - name: knowledge-work/product-management
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: product
@@ -367,8 +367,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/product-management
 - name: knowledge-work/sales
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: gtm-sales
@@ -377,8 +377,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/sales
 - name: knowledge-work/small-business
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: ops-finance
@@ -387,8 +387,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/knowledge-work-plugins/tree/main/small-business
 - name: marketingskills
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: gtm-marketing
@@ -397,8 +397,8 @@ resources:
   metadata:
     source: https://github.com/coreyhaines31/marketingskills
 - name: official/code-review
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -407,8 +407,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/claude-code/tree/main/plugins/code-review
 - name: official/commit-commands
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -417,8 +417,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/claude-code/tree/main/plugins/commit-commands
 - name: official/frontend-design
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -427,8 +427,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/claude-code/tree/main/plugins/frontend-design
 - name: official/pr-review-toolkit
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -437,8 +437,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/claude-code/tree/main/plugins/pr-review-toolkit
 - name: official/security-guidance
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -447,8 +447,8 @@ resources:
   metadata:
     source: https://github.com/anthropics/claude-code/tree/main/plugins/security-guidance
 - name: semgrep/semgrep
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -457,8 +457,8 @@ resources:
   metadata:
     source: https://github.com/semgrep/mcp
 - name: seo-geo/seo-geo
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: gtm-marketing
@@ -467,8 +467,8 @@ resources:
   metadata:
     source: https://github.com/aaron-he-zhu/seo-geo-claude-skills
 - name: superpowers/superpowers
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -477,8 +477,8 @@ resources:
   metadata:
     source: https://github.com/obra/superpowers
 - name: wshobson/api-scaffolding
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -487,8 +487,8 @@ resources:
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/api-scaffolding
 - name: wshobson/backend-development
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -497,8 +497,8 @@ resources:
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/backend-development
 - name: wshobson/cicd-automation
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -507,8 +507,8 @@ resources:
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/cicd-automation
 - name: wshobson/data-engineering
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: data
@@ -517,8 +517,8 @@ resources:
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/data-engineering
 - name: wshobson/kubernetes-operations
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -527,8 +527,8 @@ resources:
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/kubernetes-operations
 - name: wshobson/machine-learning-ops
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: data
@@ -537,8 +537,8 @@ resources:
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/machine-learning-ops
 - name: wshobson/qa-orchestra
-  kind: cc-plugin
   labels:
+    kind: cc-plugin
     hand: claude-code
     project: '*'
     division: engineering
@@ -547,50 +547,50 @@ resources:
   metadata:
     source: https://github.com/Anasss/qa-orchestra
 - name: browser
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: 浏览器工具集
 - name: code_execution
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: 代码执行工具集
 - name: file
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: 文件读写工具集
 - name: hermes-cli
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: Hermes CLI 工具集(原生)
 - name: kanban
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: Hermes 看板工具集:建卡/派活/依赖/状态(原生)
 - name: memory
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: Hermes 记忆工具集:learn/recall(原生)
 - name: terminal
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: 终端/shell 执行工具集
 - name: web
-  kind: toolset
   labels:
+    kind: toolset
     hand: '*'
     project: '*'
   description: 联网检索工具集
@@ -598,8 +598,7 @@ resources:
 # OC 自有 wrapper(team/scripts/,随 repo,无需安装)+ 外部工具(deploy 时 HITL 安装)。
 # 全部进真相源 = checkup.resource_health 治理 + 可发现 + install/projector 可感知。
 - name: oc-discover
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。
   transport: cli
   endpoint: team/team-ops/pipeline/discover/discover.py
@@ -608,8 +607,7 @@ resources:
   metadata:
     note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
 - name: oss-health
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
   transport: cli
   endpoint: team/team-ops/pipeline/evaluate/health.py
@@ -618,8 +616,7 @@ resources:
   metadata:
     note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④
 - name: vet
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: 第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。
   transport: cli
   endpoint: team/team-ops/pipeline/vet/vet.sh
@@ -628,8 +625,7 @@ resources:
   metadata:
     note: OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥
 - name: skill-scanner
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。
   transport: cli
   endpoint: skill-scanner
@@ -638,8 +634,7 @@ resources:
   metadata:
     note: 'deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner'
 - name: mcp-scanner
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。
   transport: cli
   endpoint: mcp-scanner
@@ -648,8 +643,7 @@ resources:
   metadata:
     note: 'deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner'
 - name: gitleaks
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: secret 扫描(MIT,离线):第三方源里硬编码凭证。
   transport: cli
   endpoint: gitleaks
@@ -658,8 +652,7 @@ resources:
   metadata:
     note: 'deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks'
 - name: promptfoo
-  kind: cli
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta}
   description: skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。
   transport: cli
   endpoint: promptfoo
@@ -668,8 +661,7 @@ resources:
   metadata:
     note: 'deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧'
 - name: skill-creator
-  kind: skill
-  labels: {hand: '*', project: '*', division: meta}
+  labels: {kind: skill, hand: '*', project: '*', division: meta}
   description: 写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。team-builder 写/取站用。
   license: Apache-2.0
   metadata:

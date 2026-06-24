@@ -23,6 +23,7 @@
       "name": "autonomous-ai-agents",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -47,6 +48,7 @@
       "name": "creative",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "gtm"
@@ -73,6 +75,7 @@
       "name": "data-science",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "data"
@@ -97,6 +100,7 @@
       "name": "devops",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -121,6 +125,7 @@
       "name": "diagramming",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -147,6 +152,7 @@
       "name": "dogfood",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -171,6 +177,7 @@
       "name": "github",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -201,6 +208,7 @@
       "name": "kanban-orchestrator",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "leadership"
@@ -225,6 +233,7 @@
       "name": "mlops",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "data"
@@ -249,6 +258,7 @@
       "name": "notebook-gardening",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "notebook-manager",
         "division": "knowledge"
@@ -273,6 +283,7 @@
       "name": "notebook-synthesis",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "notebook-manager",
         "division": "knowledge"
@@ -297,6 +308,7 @@
       "name": "productivity",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "leadership"
@@ -333,6 +345,7 @@
       "name": "research",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*"
       },
@@ -372,6 +385,7 @@
       "name": "social-media",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "gtm-marketing"
@@ -396,6 +410,7 @@
       "name": "software-development",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -433,6 +448,7 @@
       "name": "team-ops-lifecycle",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -457,6 +473,7 @@
       "name": "write-adr-from-decision",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -483,6 +500,7 @@
       "name": "writing-plans",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -507,6 +525,7 @@
       "name": "a-browser",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*"
       },
@@ -526,6 +545,7 @@
       "name": "a-cu",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*"
       },
@@ -545,6 +565,7 @@
       "name": "a-win",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*"
       },
@@ -564,6 +585,7 @@
       "name": "oc-workflows",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*"
       },
@@ -587,6 +609,7 @@
       "name": "gh",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*"
       },
@@ -606,6 +629,7 @@
       "name": "lark",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*"
       },
@@ -629,6 +653,7 @@
       "name": "notion",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*"
       },
@@ -652,6 +677,7 @@
       "name": "playwright",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*",
         "division": "engineering"
@@ -678,6 +704,7 @@
       "name": "team-ops",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "none",
         "project": "*",
         "division": "meta"
@@ -702,6 +729,7 @@
       "name": "anthropics-skills/document-skills",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*"
       },
@@ -767,6 +795,7 @@
       "name": "aso/aso-skills",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
@@ -791,6 +820,7 @@
       "name": "claude-obsidian/claude-obsidian",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "notebook-manager",
         "division": "knowledge"
@@ -815,6 +845,7 @@
       "name": "knowledge-work/brand-voice",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
@@ -839,6 +870,7 @@
       "name": "knowledge-work/customer-support",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "ops-support"
@@ -863,6 +895,7 @@
       "name": "knowledge-work/design",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "design"
@@ -887,6 +920,7 @@
       "name": "knowledge-work/finance",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "ops-finance"
@@ -911,6 +945,7 @@
       "name": "knowledge-work/marketing",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
@@ -935,6 +970,7 @@
       "name": "knowledge-work/product-management",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "product"
@@ -959,6 +995,7 @@
       "name": "knowledge-work/sales",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "gtm-sales"
@@ -983,6 +1020,7 @@
       "name": "knowledge-work/small-business",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "ops-finance"
@@ -1007,6 +1045,7 @@
       "name": "marketingskills",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
@@ -1037,6 +1076,7 @@
       "name": "official/code-review",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1061,6 +1101,7 @@
       "name": "official/commit-commands",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1085,6 +1126,7 @@
       "name": "official/frontend-design",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1111,6 +1153,7 @@
       "name": "official/pr-review-toolkit",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1135,6 +1178,7 @@
       "name": "official/security-guidance",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1159,6 +1203,7 @@
       "name": "semgrep/semgrep",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1183,6 +1228,7 @@
       "name": "seo-geo/seo-geo",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
@@ -1207,6 +1253,7 @@
       "name": "superpowers/superpowers",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1243,6 +1290,7 @@
       "name": "wshobson/api-scaffolding",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1267,6 +1315,7 @@
       "name": "wshobson/backend-development",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1293,6 +1342,7 @@
       "name": "wshobson/cicd-automation",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1317,6 +1367,7 @@
       "name": "wshobson/data-engineering",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "data"
@@ -1341,6 +1392,7 @@
       "name": "wshobson/kubernetes-operations",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1365,6 +1417,7 @@
       "name": "wshobson/machine-learning-ops",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "data"
@@ -1389,6 +1442,7 @@
       "name": "wshobson/qa-orchestra",
       "kind": "cc-plugin",
       "labels": {
+        "kind": "cc-plugin",
         "hand": "claude-code",
         "project": "*",
         "division": "engineering"
@@ -1413,6 +1467,7 @@
       "name": "browser",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1432,6 +1487,7 @@
       "name": "code_execution",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1463,6 +1519,7 @@
       "name": "file",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1538,6 +1595,7 @@
       "name": "hermes-cli",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1619,6 +1677,7 @@
       "name": "kanban",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1642,6 +1701,7 @@
       "name": "memory",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1669,6 +1729,7 @@
       "name": "terminal",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1714,6 +1775,7 @@
       "name": "web",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
@@ -1761,6 +1823,7 @@
       "name": "oc-discover",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1781,6 +1844,7 @@
       "name": "oss-health",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1801,6 +1865,7 @@
       "name": "vet",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1821,6 +1886,7 @@
       "name": "skill-scanner",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1841,6 +1907,7 @@
       "name": "mcp-scanner",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1861,6 +1928,7 @@
       "name": "gitleaks",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1881,6 +1949,7 @@
       "name": "promptfoo",
       "kind": "cli",
       "labels": {
+        "kind": "cli",
         "hand": "*",
         "project": "*",
         "division": "meta"
@@ -1901,6 +1970,7 @@
       "name": "skill-creator",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "meta"
