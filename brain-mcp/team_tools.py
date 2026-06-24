@@ -255,7 +255,7 @@ def role_executor(role):
     if not r:
         return None
     h = r.get("hand")
-    if h == "none":
+    if h in ("none", "hermes"):  # 脑原生(reconcile 后=hermes;留 none 兼容)
         return None
     return h or _default_executor()
 

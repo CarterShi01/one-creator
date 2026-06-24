@@ -23,7 +23,7 @@ def handoff_roles(roster_path=None):
     roster = rres.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
     return [r["name"] for r in roster.get("roles", [])
-            if rres.effective_labels(r, defaults).get("hand") != "none"]
+            if rres.effective_labels(r, defaults).get("hand") != "hermes"]
 
 
 if __name__ == "__main__":

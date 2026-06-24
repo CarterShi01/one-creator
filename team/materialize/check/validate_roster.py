@@ -191,8 +191,8 @@ def main():
 
     # 6. handoff↔hand
     defaults = roster.get("defaults", {}) or {}
-    handoff = {r["name"] for r in roles if rres.effective_labels(r, defaults).get("hand") != "none"}
-    expect = {r["name"] for r in roles if rres.role_view(r, roster)["hand"] != "none"}
+    handoff = {r["name"] for r in roles if rres.effective_labels(r, defaults).get("hand") != "hermes"}
+    expect = {r["name"] for r in roles if rres.role_view(r, roster)["hand"] != "hermes"}
     if handoff != expect:
         errs.append(f"[handoff] 集合不一致:{handoff ^ expect}")
 

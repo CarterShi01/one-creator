@@ -45,7 +45,7 @@
       "type": "object",
       "description": "开放标签集。硬轴(hand/project/tenant)与软标签(division/tier/autonomy/...)统一住这里;axes 声明哪些是硬轴。",
       "properties": {
-        "hand": { "enum": ["claude-code", "codex", "none"], "description": "执行器硬轴。none=Hermes 原生。" },
+        "hand": { "enum": ["claude-code", "codex", "hermes"], "description": "执行器硬轴(对齐 hands.yaml):hermes=脑原生 · claude-code · codex。" },
         "project": { "type": "string", "description": "项目硬轴。'*'=全局;<slug>=项目级,只对该 project 投影。", "default": "*" },
         "tenant": { "type": "string", "description": "(预留)principal/租户硬轴;未启用前留空。" },
         "division": { "type": "string", "description": "软标签:职能分组(供 selector + 文档分组,不产生派活)。" },

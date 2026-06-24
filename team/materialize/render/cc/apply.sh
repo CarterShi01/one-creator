@@ -66,7 +66,7 @@ for r in roles:
     v = rres.role_view(r, roster)
     name = v["name"]
     hand = v["hand"]
-    if not name or hand == "none":
+    if not name or hand == "hermes":
         continue
     # 项目级 profile:只在所属项目部署;别的项目 / 无项目上下文 → 跳过(下方 prune 删残留)。
     proj = v["project"]

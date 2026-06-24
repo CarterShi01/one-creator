@@ -48,7 +48,7 @@ def audit():
     for x in roster.get("roles", []):
         v = rres.role_view(x, roster)
         n = v["name"]
-        exec_leaf = v["hand"] != "none"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
+        exec_leaf = v["hand"] != "hermes"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
         desc = v["description"]
         if not os.path.isfile(os.path.join(GEN, n, "profile.yaml")):
             missing.append(n)

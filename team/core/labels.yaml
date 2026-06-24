@@ -17,7 +17,7 @@ dimensions:
 
   hand:                                    # 执行器轴(须对齐 hands.yaml 的 hands 键)
     closed: true
-    values: ["*", hermes, claude-code, codex, none]   # none = 脑原生(待 reconcile 成 hermes)
+    values: ["*", hermes, claude-code, codex]
 
   project:                                 # 项目轴 = 看板 slug;接入新项目 = 加一行
     closed: true

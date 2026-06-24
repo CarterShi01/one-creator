@@ -152,7 +152,7 @@ def build():
     role_names = {rv["name"] for rv in role_views}
     res_names = {rv["name"] for rv in res_views}
     thin_roles = [{"name": rv["name"], "len": len(rv["does"])} for rv in role_views
-                  if rv["hand"] != "none" and 0 < len(rv["does"]) < THIN]
+                  if rv["hand"] != "hermes" and 0 < len(rv["does"]) < THIN]
     health = {
         "orphans": [rv["name"] for rv in res_views if "orphan" in rv["health"]],
         "no_desc": [rv["name"] for rv in res_views if "no_desc" in rv["health"]],

@@ -249,7 +249,7 @@ def apply(project_name, role=None, dest=None):
         return 0
     rc_any = 0
     for eng in ruler_engs:
-        hand = eng if eng != "hermes" else "none"     # ruler 后端引擎键即 hand(claude-code/codex)
+        hand = eng  # eng 即 hand(hermes/claude-code/codex)     # ruler 后端引擎键即 hand(claude-code/codex)
         m = mf.manifest_for_scope(project=project_name, role=role, hand=hand)
         rc = project(m, eng, dest=dest)
         rc_any = rc or rc_any

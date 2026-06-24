@@ -226,7 +226,7 @@ resources:
 - name: team-ops
   labels:
     kind: mcp
-    hand: none
+    hand: hermes
     project: '*'
     division: meta
     tags:

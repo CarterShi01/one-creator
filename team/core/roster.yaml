@@ -15,8 +15,8 @@ defaults:
 # 组级绑定用子树 `division ~ engineering`(= engineering 节点及其所有子孙)——这样把
 # division 加深成 engineering/backend 等多层时,子部门仍自动继承组级资源,不掉链(零父指针,树活在 label 里)。
 bindings:
-  - { give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != none" }                              # 原 defaults.plugins:全 CC/codex 手共享
-  - { give: {cc-plugin: superpowers/superpowers},           select: "division ~ engineering and hand != none" }   # 原 division_plugins.engineering(子树)
+  - { give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != hermes" }                              # 原 defaults.plugins:全 CC/codex 手共享
+  - { give: {cc-plugin: superpowers/superpowers},           select: "division ~ engineering and hand != hermes" }   # 原 division_plugins.engineering(子树)
   - { give: {skill: software-development},               select: "division ~ engineering and not name == devops" }  # 工程组共享(devops 除外,它无此 skill)
 
 roles:
@@ -25,21 +25,21 @@ roles:
   #   §大脑=资源管理器):名字镜像 /team 子命令、与手侧两侧对齐。team-consult=咨询面(只读推荐 profile),
   #   team-discuss=议事面(council chair)。
   - name: team-consult
-    labels: { hand: none, project: "*", division: leadership, tier: core, autonomy: hitl-assistant }
+    labels: { hand: hermes, project: "*", division: leadership, tier: core, autonomy: hitl-assistant }
     description: "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge"
     disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
     bind:
       - { toolset: hermes-cli }
       - { toolset: memory }
   - name: team-discuss
-    labels: { hand: none, project: "*", division: leadership, tier: core, autonomy: hitl-assistant }
+    labels: { hand: hermes, project: "*", division: leadership, tier: core, autonomy: hitl-assistant }
     description: "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge"
     disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
     bind:
       - { toolset: hermes-cli }
       - { toolset: memory }
   - name: cto
-    labels: { hand: none, project: "*", division: leadership, tier: core, autonomy: autonomous }
+    labels: { hand: hermes, project: "*", division: leadership, tier: core, autonomy: autonomous }
     description: "路由型总指挥(通用/默认编排器,持 kanban-orchestrator 能力;领域编排器可在各自域内拆卡,非 cto 专属):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
     disabled_toolsets: [terminal, file, code_execution, web, browser]
     bind:
@@ -273,7 +273,7 @@ roles:
       - { toolset: file }
       - { skill: research }
   - name: oc-revolution
-    labels: { hand: none, project: "*", division: meta, tier: core, autonomy: hitl-assistant }   # 大脑独占治理 profile,不投影 L2 手侧(决定 2026-06-21)
+    labels: { hand: hermes, project: "*", division: meta, tier: core, autonomy: hitl-assistant }   # 大脑独占治理 profile,不投影 L2 手侧(决定 2026-06-21)
     description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"
     bind:
       - { toolset: hermes-cli }
@@ -284,7 +284,7 @@ roles:
       - { skill: software-development }   # meta 非工程,组级 binding 不覆盖→个体绑
       - { skill: write-adr-from-decision }
   - name: info-interaction-officer
-    labels: { hand: none, project: "*", division: meta, tier: core, autonomy: hitl-assistant }   # 大脑独占·外部信息交互总线单写者(ADR-0044),不投影 L2 手侧
+    labels: { hand: hermes, project: "*", division: meta, tier: core, autonomy: hitl-assistant }   # 大脑独占·外部信息交互总线单写者(ADR-0044),不投影 L2 手侧
     description: "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。"
     bind:
       - { toolset: hermes-cli }
@@ -294,7 +294,7 @@ roles:
       - { mcp: lark }            # 对外飞书 leaf(B 线出站)
       - { mcp: notion }          # 对外写 Notion leaf(B 线出站)
   - name: team-builder
-    labels: { hand: none, project: "*", division: meta, tier: core, autonomy: hitl-assistant }
+    labels: { hand: hermes, project: "*", division: meta, tier: core, autonomy: hitl-assistant }
     model: brain-model                    # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准
     description: "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo"
     bind:
@@ -318,7 +318,7 @@ roles:
       - { toolset: hermes-cli }
       - { toolset: file }
   - name: notebook-gardener
-    labels: { hand: none, project: notebook-manager, division: knowledge, tier: optional, autonomy: autonomous }
+    labels: { hand: hermes, project: notebook-manager, division: knowledge, tier: optional, autonomy: autonomous }
     description: "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送"
     bind:
       - { toolset: hermes-cli }
@@ -326,7 +326,7 @@ roles:
       - { toolset: terminal }
       - { skill: notebook-gardening }
   - name: notebook-synthesizer
-    labels: { hand: none, project: notebook-manager, division: knowledge, tier: optional, autonomy: autonomous }
+    labels: { hand: hermes, project: notebook-manager, division: knowledge, tier: optional, autonomy: autonomous }
     description: "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送"
     bind:
       - { toolset: hermes-cli }

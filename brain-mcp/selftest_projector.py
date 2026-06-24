@@ -173,7 +173,7 @@ def main():
     roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")) or {}
     _pv = [rres.role_view(rr, roster) for rr in (roster.get("roles") or [])]
     proj_roles = [(v["name"], v["project"]) for v in _pv
-                  if v["project"] != "*" and v["hand"] != "none"]
+                  if v["project"] != "*" and v["hand"] != "hermes"]
     check("roster 至少有一个项目级 profile(带 project: 标签)", len(proj_roles) > 0, str(proj_roles))
     for nm, slug in proj_roles:
         h_in, h_out = tempfile.mkdtemp(), tempfile.mkdtemp()

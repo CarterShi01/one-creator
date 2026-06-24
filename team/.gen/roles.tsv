@@ -1,6 +1,6 @@
-team-consult|core|none
-team-discuss|core|none
-cto|core|none
+team-consult|core|hermes
+team-discuss|core|hermes
+cto|core|hermes
 architect|core|claude-code
 dev|core|claude-code
 frontend|core|claude-code
@@ -21,10 +21,10 @@ sales|optional|claude-code
 finance|optional|claude-code
 support|optional|claude-code
 researcher|optional|claude-code
-oc-revolution|core|none
-info-interaction-officer|core|none
-team-builder|core|none
+oc-revolution|core|hermes
+info-interaction-officer|core|hermes
+team-builder|core|hermes
 ruthless-vc|core|claude-code
-notebook-gardener|optional|none
-notebook-synthesizer|optional|none
+notebook-gardener|optional|hermes
+notebook-synthesizer|optional|hermes
 notebook-editor|optional|claude-code

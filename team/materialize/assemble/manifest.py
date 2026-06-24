@@ -31,7 +31,7 @@ SCHEMA = "oc.manifest/1"
 
 def engine_for_hand(hand):
     """hand 标签 → 引擎键。none/未声明 = Hermes(脑侧原生);其余 hand 值即引擎键(claude-code/codex)。"""
-    return "hermes" if hand in (None, "none") else hand
+    return "hermes" if hand in (None, "none", "hermes") else hand
 
 
 def _mcp_entry(name, registry=None):
@@ -88,7 +88,7 @@ def manifest_for_profile(role, roster, registry=None):
             "name": name,
             "soul_src": os.path.join("core", "roles", f"{name}.md"),
             "model": role.get("model") or defaults.get("model"),
-            "external_bridge": hand not in (None, "none"),
+            "external_bridge": hand not in (None, "none", "hermes"),
             "routing_description": rres.render_hermes_description(description),   # = description 本体
             "agent_card": rres.render_agent_card(name, description, skills=card_skills, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
             "tier": labels.get("tier", "default"),

@@ -57,7 +57,7 @@ import roster_resolver as rres
 deployed = []
 for r in roles:
     v = rres.role_view(r, roster)
-    if not v["name"] or v["hand"] == "none":
+    if not v["name"] or v["hand"] == "hermes":
         continue
     proj = v["project"]
     if proj != "*" and proj != active_slug:

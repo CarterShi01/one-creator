@@ -75,8 +75,8 @@ def main():
           hands.get("dev") == "claude-code" and hands.get("qa") == "claude-code" and nnull == 0,
           f"dev={hands.get('dev')} null数={nnull}")
     check("脑侧 hand=none 角色(显式覆盖默认):cto/team-consult/team-discuss",
-          hands.get("cto") == "none" and hands.get("team-consult") == "none"
-          and hands.get("team-discuss") == "none",
+          hands.get("cto") == "hermes" and hands.get("team-consult") == "hermes"
+          and hands.get("team-discuss") == "hermes",
           f"cto={hands.get('cto')} team-consult={hands.get('team-consult')} team-discuss={hands.get('team-discuss')}")
 
     # --- ADR 0007: tools / team_manifest / executor 映射 ---
