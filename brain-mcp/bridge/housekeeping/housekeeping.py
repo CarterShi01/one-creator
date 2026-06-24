@@ -14,7 +14,12 @@ discovery、re-plan)归 **Hermes chat**(它是 ① 编排环、board 的唯一�
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling imports
+# restructure: 本文件在 bridge/housekeeping/ → 上溯找 brain-mcp 根 + import _paths(kanban_tools/hermes_native 跨域)
+_R = os.path.dirname(os.path.abspath(__file__))
+while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
+    _R = os.path.dirname(_R)
+sys.path.insert(0, _R)
+import _paths  # noqa: F401,E402
 import kanban_tools as K  # noqa: E402
 
 def _kb():

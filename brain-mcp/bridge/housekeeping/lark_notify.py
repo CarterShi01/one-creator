@@ -27,7 +27,9 @@ def _env_file():
     if _ENV_CACHE is not None:
         return _ENV_CACHE
     _ENV_CACHE = {}
-    for p in ("/one-creator/.env", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")):
+    # restructure: 本文件现在 brain-mcp/bridge/housekeeping/ → repo 根上溯四级(host 兜底;容器用 /one-creator/.env)
+    _repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    for p in ("/one-creator/.env", os.path.join(_repo, ".env")):
         if os.path.isfile(p):
             with open(p, encoding="utf-8") as f:
                 for line in f:

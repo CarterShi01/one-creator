@@ -8,13 +8,18 @@ complete_task; this catches crashed-worker reclaim + non-completion-path promote
 
 Usage (crontab / systemd timer,例:每 5 分钟):
     */5 * * * *  OC_HERMES_SRC=/opt/hermes /opt/hermes/.venv/bin/python \\
-                 /one-creator/brain-mcp/housekeeping_tick.py [board]
+                 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py [board]
 """
 import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# restructure: 上溯找 brain-mcp 根 + import _paths(housekeeping 同目录;其依赖跨 native/ 域)
+_R = os.path.dirname(os.path.abspath(__file__))
+while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
+    _R = os.path.dirname(_R)
+sys.path.insert(0, _R)
+import _paths  # noqa: F401,E402
 import housekeeping as HK  # noqa: E402
 
 

@@ -28,7 +28,12 @@ import os
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling imports
+# restructure: 本文件在 bridge/dispatch/(dispatcher spawn 的独立进程)→ 上溯找 brain-mcp 根 + import _paths
+_R = os.path.dirname(os.path.abspath(__file__))
+while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
+    _R = os.path.dirname(_R)
+sys.path.insert(0, _R)
+import _paths  # noqa: F401,E402 — kanban_tools(native/kanban)·hermes_native(native)·lark_notify(bridge/housekeeping) 解析
 import kanban_tools as K  # noqa: E402
 
 _SRC = os.environ.get("OC_HERMES_SRC")
