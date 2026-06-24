@@ -33,9 +33,9 @@ for _s in ("resolve", "assemble", "render"):           # materialize 各阶段�
 import roster_resolver as rres     # substrate(资源真相源)
 import manifest as mf       # 统一 Manifest IR
 
-ENGINES_F = os.path.join(TEAM, "bridge", "hands.yaml")   # Wave7 迁 render/ 后改
+ENGINES_F = os.path.join(HERE, "hands.yaml")             # hands.yaml = render/ 同目录
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
-BRIDGE = os.path.join(TEAM, "bridge")                    # Wave7 迁 render/ 后改
+BRIDGE = HERE                                            # per-hand adapter = render/<adapter>/apply.sh
 
 _MISSING_TARGETS = {"skills_dir": "?", "rules_file": "?", "mcp": "?"}
 

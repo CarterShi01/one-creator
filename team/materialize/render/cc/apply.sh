@@ -8,9 +8,9 @@
 #
 # ★ 加一个 L2 平台 = 加 bridge/<platform>/apply.sh(一个 adapter 文件,不碰本文件、不碰别的平台)。
 set -euo pipefail
-# TEAM_DIR:派发器传入;直接跑时从自身位置回推(cc/../.. = team)。
+# TEAM_DIR:派发器传入;直接跑时从自身位置回推(render/cc/../../.. = team)。
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
-TEAM_DIR="${TEAM_DIR:-$(cd "$(dirname "$SELF")/../.." && pwd)}"
+TEAM_DIR="${TEAM_DIR:-$(cd "$(dirname "$SELF")/../../.." && pwd)}"
 
 python3 - "$TEAM_DIR" <<'PY'
 import json, os, re, shutil, sys
@@ -18,7 +18,7 @@ import yaml
 
 team = sys.argv[1]
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
-HARNESS = os.path.join(team, "bridge", "cc")
+HARNESS = os.path.join(team, "materialize", "render", "cc")
 
 roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
@@ -108,7 +108,7 @@ for _r in roles:
 # 命令(#6 per-hand 物化):commands/*.md 是单一 spec 源;按 frontmatter `surfaces:` 决定物化到哪些手。
 # cc --apply 只装声明含 "cc" 的(缺省=[cc])。**绝不物化进 Hermes**——动词在 Hermes 是原生(见 commands/README.md)。
 # Phase 1:命令 spec 提层到 bridge/commands(平台中立,不再挂 cc/ 下;按 surfaces 投到各手)。
-_cmddir = os.path.join(team, "bridge", "commands")
+_cmddir = os.path.join(team, "materialize", "render", "commands")
 def _cmd_surfaces(_p):
     try:
         _m = re.match(r"^---\n(.*?)\n---", open(_p, encoding="utf-8").read(), re.S)
@@ -136,7 +136,7 @@ INTENT_TO_CC_EVENT = {
     "post-turn": "PostToolUse",
     "pre-tool": "PreToolUse",
 }
-hreg = yaml.safe_load(open(os.path.join(team, "bridge", "hooks.yaml"), encoding="utf-8")) or {}
+hreg = yaml.safe_load(open(os.path.join(team, "materialize", "render", "hooks.yaml"), encoding="utf-8")) or {}
 spath = os.path.join(HOME, "settings.json")
 settings = {}
 if os.path.exists(spath):

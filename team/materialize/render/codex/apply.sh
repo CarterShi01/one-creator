@@ -24,7 +24,7 @@
 #     OC_BRAIN_PORT(默认 8930 = worker/thin 面;座舱手设 8932)· OC_PROJECT(活动项目 slug)。
 set -euo pipefail
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
-TEAM_DIR="${TEAM_DIR:-$(cd "$(dirname "$SELF")/../.." && pwd)}"
+TEAM_DIR="${TEAM_DIR:-$(cd "$(dirname "$SELF")/../../.." && pwd)}"   # render/codex/../../.. = team
 
 python3 - "$TEAM_DIR" <<'PY'
 import os, sys
@@ -36,7 +36,7 @@ HOME = os.path.expanduser(os.environ.get("OC_CODEX_HOME") or os.environ.get("COD
 roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
-ambient = yaml.safe_load(open(os.path.join(team, "bridge", "hooks.yaml"), encoding="utf-8")) or {}
+ambient = yaml.safe_load(open(os.path.join(team, "materialize", "render", "hooks.yaml"), encoding="utf-8")) or {}
 
 # 活动项目 slug:复用 brain-mcp 规范解析器(同 CC adapter,不另造)。
 active_slug = (os.environ.get("OC_PROJECT") or "").strip()
@@ -70,7 +70,7 @@ for r in roles:
 #    squad 真相在脑(squad_get 是 cockpit :8932 意图;deploy 是 founder 动作,查 :8932 不破 worker 失明)。
 squad_roles = None   # None = 脑不可达/无法判定;[] = 明确空(B 全拦);[...] = enabled 名单
 try:
-    sys.path.insert(0, os.path.join(team, "bridge", "cc", "hooks", "lib"))
+    sys.path.insert(0, os.path.join(team, "materialize", "render", "cc", "hooks", "lib"))
     import oc_mcp  # 生产侧共享 brain-mcp 客户端
     _ip = os.environ.get("OC_TS_IP", "")
     if _ip and active_slug:
@@ -89,7 +89,7 @@ _by_name = {v["name"]: v for v in deployed}
 # 工具策略 → Codex sandbox_mode(读类=read-only,写类=workspace-write)。复用 CC tool-policy 能力分级。
 _pol = {}
 try:
-    _pol = yaml.safe_load(open(os.path.join(team, "bridge", "cc", "tool-policy.yaml"), encoding="utf-8")) or {}
+    _pol = yaml.safe_load(open(os.path.join(team, "materialize", "render", "cc", "tool-policy.yaml"), encoding="utf-8")) or {}
 except Exception:
     _pol = {}
 _role_class = _pol.get("roles", {}) or {}
@@ -144,7 +144,7 @@ for h in (ambient.get("hooks") or []):
 
 # 命令降级(Codex 无 slash → 当创始人提这个意图时,读对应 spec 照做)。
 # bridge/commands/*.md 是平台中立单一 spec,按 frontmatter surfaces 投;含 'codex' 的降级成下面这段。
-cmd_dir = os.path.join(team, "bridge", "commands")
+cmd_dir = os.path.join(team, "materialize", "render", "commands")
 cmd_out = os.path.join(HOME, "oc-commands")   # 盒子本地 spec 副本(盒子无 repo → 随 AGENTS.md ship,指针指本地)
 cmd_lines = []
 if os.path.isdir(cmd_dir):
@@ -216,4 +216,4 @@ else:
 PY
 
 # resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。
-exec env -u TEAM_DIR bash "$TEAM_DIR/bridge/project.sh" codex
+exec env -u TEAM_DIR bash "$TEAM_DIR/materialize/render/dispatch.sh" codex

@@ -536,7 +536,7 @@ def plugin_descriptions(registry=None):
 
 def plugin_marketplaces(registry=None):
     """cc-plugin 装源目录。ADR 0047:marketplace 是 CC 专属机制,住 hands.yaml.claude-code(不在通用 resources)。"""
-    hp = os.path.join(TEAM, "bridge", "hands.yaml")
+    hp = os.path.join(TEAM, "materialize", "render", "hands.yaml")
     d = yaml.safe_load(open(hp, encoding="utf-8")) or {} if os.path.isfile(hp) else {}
     return dict(((d.get("hands") or {}).get("claude-code") or {}).get("marketplaces", {}) or {})
 

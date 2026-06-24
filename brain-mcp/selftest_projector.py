@@ -10,7 +10,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-SCRIPT = os.path.join(REPO, "team", "bridge", "project.sh")
+SCRIPT = os.path.join(REPO, "team", "materialize", "render", "dispatch.sh")
 results = []
 
 
@@ -37,7 +37,7 @@ def expected_hooks_by_event():
     import yaml
     INTENT_TO_CC_EVENT = {"session-start": "SessionStart", "periodic-nudge": "UserPromptSubmit",
                           "post-turn": "PostToolUse", "pre-tool": "PreToolUse"}
-    reg = yaml.safe_load(open(os.path.join(REPO, "team", "bridge", "hooks.yaml"),
+    reg = yaml.safe_load(open(os.path.join(REPO, "team", "materialize", "render", "hooks.yaml"),
                               encoding="utf-8")) or {}
     out = {}
     for h in (reg.get("hooks") or []):

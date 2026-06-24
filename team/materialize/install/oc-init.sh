@@ -15,7 +15,7 @@
 # 端口默认座舱 8932(同机全权手);远程/不可信手设 OC_BRAIN_PORT=8930(失明)。
 # ⚠️ OC_TS_IP 要匹配现有 brain-mcp 注册 IP,否则 apply 默认 127.0.0.1 会 clobber 脑连接(见 onboarding.md / runlog)。
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"   # materialize/install/ → team → repo
 
 # ── 共享:平台检测 + env 物化(两动词共用的"惰性幂等确保 env")────────────────────
 _detect() {
@@ -53,11 +53,11 @@ _apply_env() {
   echo "检测到平台:$platforms"
   local p
   for p in $platforms; do
-    if [ -f "$REPO/team/bridge/$p/apply.sh" ]; then
-      echo "→ 物化 $p(project.sh $p --apply)..."
-      ( cd "$REPO" && bash team/bridge/project.sh "$p" --apply )
+    if [ -f "$REPO/team/materialize/render/$p/apply.sh" ]; then
+      echo "→ 物化 $p(dispatch.sh $p --apply)..."
+      ( cd "$REPO" && bash team/materialize/render/dispatch.sh "$p" --apply )
     else
-      echo "⚠ 平台 $p 无 adapter(缺 team/bridge/$p/apply.sh),跳过"
+      echo "⚠ 平台 $p 无 adapter(缺 team/materialize/render/$p/apply.sh),跳过"
     fi
   done
   [ "${OC_WIN_HANDS:-0}" = "1" ] && _register_win_hands

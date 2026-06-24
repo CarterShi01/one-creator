@@ -229,7 +229,7 @@ def _load_tools():
 
 
 def _load_engines():
-    d = _load_yaml("bridge/hands.yaml")         # ADR 0016:engines 在 bridge/
+    d = _load_yaml("materialize/render/hands.yaml")         # ADR 0016:engines 在 bridge/
     return d.get("hands", {}) if isinstance(d, dict) else {}
 
 

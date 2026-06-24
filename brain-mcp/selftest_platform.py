@@ -18,7 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-BRIDGE = os.path.join(REPO, "team", "bridge")
+BRIDGE = os.path.join(REPO, "team", "materialize", "render")
 ENGINES_F = os.path.join(BRIDGE, "hands.yaml")
 sys.path.insert(0, HERE)
 import persona as P  # noqa: E402
