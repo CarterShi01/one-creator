@@ -73,7 +73,7 @@ value  := bareword(路径用 / 分层)| "*" | "[" list "]"   ('in' 用列表)
 **组织是一棵树,但树活在 label 命名空间里,不是父子指针。** 把分组标签做成路径(`division: engineering/backend`),
 就得到任意深度的组织树;"选一个节点 → 加载该节点及其所有子孙的资源"= 对 `key ~ <path>` 求资源并集:
 - **组级绑定用子树**(`select: division ~ engineering`):部门加深成子部门时,子部门**自动继承**组级资源,不掉链。
-- **按组织树取资源**:`roster_v2.scope_resources(roster, "division ~ engineering")` = engineering 子树所有角色资源并集
+- **按组织树取资源**:`roster_resolver.scope_resources(roster, "division ~ engineering")` = engineering 子树所有角色资源并集
   (`equip.py --scope` 即用它给"做开发任务的外部手"只圈开发部门的候选)。`project_resources` 是它在 project 轴上的特例。
 > 为什么不用 profile 父子树:Hermes 跑扁平 profile;父加载子孙进**单个运行时身份** = 上下文爆炸 + 权限上移(反最小权限)。
 > 子树加载只发生在**装备面/作用域圈选**(候选池),不是把子孙塞进某个 agent 的身份;运行时的"树"是看板 orchestrator 链(派卡委派)。

@@ -17,7 +17,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import roster_v2 as rv2  # noqa: E402
+import roster_resolver as rres  # noqa: E402
 
 _STOP = frozenset("的 了 和 与 或 一个 帮 做 需要 想 要 谁 该 用 这 那 a an the to of for and or".split())
 
@@ -38,7 +38,7 @@ def adoption_counts(roster, registry=None):
     """每个资源被多少角色 resolve 到(绑定计数=采用度/被验证信号)。{name: count}。"""
     counts = {}
     for role in roster.get("roles", []) or []:
-        res = rv2.resolve_resources(role, roster, registry)
+        res = rres.resolve_resources(role, roster, registry)
         for names in res.values():
             for n in names:
                 counts[n] = counts.get(n, 0) + 1
@@ -47,8 +47,8 @@ def adoption_counts(roster, registry=None):
 
 def pk(query, kind, roster=None, registry=None, top=5):
     """同 kind 候选按 (相关度 + 采用度) 排序。返回 ranked [{name, score, relevance, adoption, description}]。"""
-    reg = registry or rv2.load_resources()
-    roster = roster if roster is not None else rv2.load_roster(os.path.join(rv2.TEAM, "core", "roster.yaml"))
+    reg = registry or rres.load_resources()
+    roster = roster if roster is not None else rres.load_roster(os.path.join(rres.TEAM, "core", "roster.yaml"))
     adopt = adoption_counts(roster, reg)
     out = []
     for r in reg.get("resources", []):

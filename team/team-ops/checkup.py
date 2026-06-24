@@ -42,11 +42,11 @@ def audit():
     if r.returncode != 0:
         print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
     sys.path.insert(0, os.path.join(TEAM, "scripts"))
-    import roster_v2 as rv2
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    import roster_resolver as rres
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     empty, thin, missing = [], [], []
     for x in roster.get("roles", []):
-        v = rv2.role_view(x, roster)
+        v = rres.role_view(x, roster)
         n = v["name"]
         exec_leaf = v["hand"] != "none"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
         desc = v["description"]
@@ -64,14 +64,14 @@ def resource_health():
     孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;底座 substrate/cli/toolset 豁免,ADR 0047/0048)/
     缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
     sys.path.insert(0, os.path.join(TEAM, "scripts"))
-    import roster_v2 as rv2
+    import roster_resolver as rres
     from collections import defaultdict
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
-    resources = rv2.load_resources().get("resources", [])
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    resources = rres.load_resources().get("resources", [])
     defaults = roster.get("defaults", {}) or {}
     used = set()
     for x in roster.get("roles", []):
-        for _kind, names in rv2.resolve_resources(x, roster).items():
+        for _kind, names in rres.resolve_resources(x, roster).items():
             used.update(names)
     f = {"orphan": [], "no_desc": [], "dup_desc": [], "sprawl": []}
     by_desc = defaultdict(list)
@@ -185,9 +185,9 @@ def main():
             print(f"  ⏭  {err}")
         else:
             sys.path.insert(0, os.path.join(TEAM, "scripts"))
-            import roster_v2 as rv2
-            roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
-            names = [rv2.role_view(x, roster)["name"] for x in roster.get("roles", [])]
+            import roster_resolver as rres
+            roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+            names = [rres.role_view(x, roster)["name"] for x in roster.get("roles", [])]
             tot = u["total"]
             ranked = sorted(((n, tot.get(n, 0)) for n in names), key=lambda kv: -kv[1])
             print(f"  派工量(按 assignee,跨全部 board):")

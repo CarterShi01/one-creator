@@ -31,7 +31,7 @@ if [ "$MODE" = "--apply" ]; then
 fi
 
 # ── generate:resources.yaml(mcp/cli)→ 各执行器 MCP 端点(平台无关,wants() 参数化)────────────
-# ADR 0036 底座对称:tools 端点派生自 resources.yaml(单一真相源,经 roster_v2.tools_view)。
+# ADR 0036 底座对称:tools 端点派生自 resources.yaml(单一真相源,经 roster_resolver.tools_view)。
 python3 - "$TEAM_DIR/scripts" "$EXEC" <<'PY'
 import os
 import re
@@ -41,8 +41,8 @@ scripts_dir, ex = sys.argv[1], sys.argv[2]
 if ex not in ("cc", "codex", "brain"):
     sys.exit(f"executor 必须是 cc|codex|brain,收到 {ex!r}")
 sys.path.insert(0, scripts_dir)
-import roster_v2 as rv2
-tools = rv2.tools_view()   # {name: {transport, endpoint, targets, kind, ...}} —— 派生自 resources.yaml
+import roster_resolver as rres
+tools = rres.tools_view()   # {name: {transport, endpoint, targets, kind, ...}} —— 派生自 resources.yaml
 
 
 def wants(targets):

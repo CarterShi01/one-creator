@@ -53,10 +53,10 @@ os.makedirs(HOME, exist_ok=True)
 # 部署集 = 全局角色 ∪ project==活动 slug 的角色(同 CC adapter 的项目感知)。
 # ADR 0034 v2:hand/project 在 labels,经 role_view 派生。
 sys.path.insert(0, os.path.join(team, "scripts"))
-import roster_v2 as rv2
+import roster_resolver as rres
 deployed = []
 for r in roles:
-    v = rv2.role_view(r, roster)
+    v = rres.role_view(r, roster)
     if not v["name"] or v["hand"] == "none":
         continue
     proj = v["project"]

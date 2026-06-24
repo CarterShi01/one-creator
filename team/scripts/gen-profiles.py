@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen-profiles.py — 从 roster v2 物化 NATIVE Hermes profile 分发样板(ADR 0034 元模型 v2)。
 
-v2 起:roster 是中立顶点,资源经 selector 绑定+编译期压平(roster_v2.resolve_resources);
+v2 起:roster 是中立顶点,资源经 selector 绑定+编译期压平(roster_resolver.resolve_resources);
 role 能力面是 A2A-native descriptor,这里渲染成两份投影:
   · profile.yaml.description  = render_hermes_description(descriptor)  ← 原生 kanban_decompose 路由面
   · .gen/agent-cards/<role>.json = render_agent_card(...)             ← A2A 对外名片(导出=恒等)
@@ -24,7 +24,7 @@ import sys
 
 import yaml
 
-import roster_v2 as rv2
+import roster_resolver as rres
 import manifest as mf   # ADR 0036:统一 Manifest IR(profile 线生产者)
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,10 +56,10 @@ def _mcp_cfg(t):
 
 
 def main(roster_path=None):
-    roster = rv2.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
+    roster = rres.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
-    tools = rv2.tools_view()   # ADR 0036:派生自 resources.yaml(取代 tools.yaml 端点表)
-    reg = rv2.load_resources()
+    tools = rres.tools_view()   # ADR 0036:派生自 resources.yaml(取代 tools.yaml 端点表)
+    reg = rres.load_resources()
 
     for d in (GEN, CARDS):
         if os.path.isdir(d):
@@ -77,7 +77,7 @@ def main(roster_path=None):
         # ADR 0036:经 Manifest IR 物化(gen-profiles = profile 线的 self/Hermes 渲染器)。
         m = mf.manifest_for_profile(r, roster, reg)
         ident = m["identity"]
-        labels = rv2.effective_labels(r, defaults)    # tier 给 roles.tsv
+        labels = rres.effective_labels(r, defaults)    # tier 给 roles.tsv
         hand = m["target"]["hand"]
         is_external = ident["external_bridge"]
         res = {"skill": m["resources"]["skills"], "mcp": mf.manifest_mcp_names(m),

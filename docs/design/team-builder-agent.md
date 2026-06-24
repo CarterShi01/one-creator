@@ -41,7 +41,7 @@ team-builder(管理团队的唯一 chat 入口,Hermes profile)+ team-ops(9 站�
 │ B. 补充能力 = research / arxiv / github / blogwatcher 基础 skill   │
 │    经 roster `bind` 配到这个 profile(现有 team 设计直接支持)        │
 ├────────────────────────────────────────────────────────────────┤
-│ C. 底座 = team/scripts/ 编译器(roster_v2→manifest→projector→      │
+│ C. 底座 = team/scripts/ 编译器(roster_resolver→manifest→projector→      │
 │    gen-profiles→install-team);apply 工具包 oc-team-apply 调它      │
 └────────────────────────────────────────────────────────────────┘
 ```

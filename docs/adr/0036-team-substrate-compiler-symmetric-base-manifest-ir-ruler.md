@@ -21,7 +21,7 @@ related_to: ["0007", "0011", "0013", "0016", "0024", "0029", "0035"]
 
 ```
 L1 底座/前端   roster.yaml(profiles) + resources.yaml(资源,带 labels)
-               substrate(roster_v2):一套 selector 对【role 与 resource 同形 ctx】求值
+               substrate(roster_resolver):一套 selector 对【role 与 resource 同形 ctx】求值
                     │ 纯函数,无 IO 无平台。select_resources / resources_in_scope / give:{select} 对称绑定
                     ▼
 L2 IR(keystone) manifest.py:manifest_for_profile / manifest_for_scope → 同一 Manifest

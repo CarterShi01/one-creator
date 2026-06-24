@@ -4,13 +4,13 @@ set -euo pipefail; cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python3 - <<'PY'
 import os, sys
 from collections import defaultdict
-sys.path.insert(0, 'scripts')               # ADR 0034:经 roster_v2.role_view 派生(v2 结构)
-import roster_v2 as rv2
+sys.path.insert(0, 'scripts')               # ADR 0034:经 roster_resolver.role_view 派生(v2 结构)
+import roster_resolver as rres
 DIV_ORDER=['leadership','engineering','product','design','data','domain','gtm-marketing','gtm-sales','ops-finance','ops-support','strategy','meta','knowledge']
-d=rv2.load_roster('core/roster.yaml')
+d=rres.load_roster('core/roster.yaml')
 rows=defaultdict(list)
 for r in d.get('roles',[]):
-    v=rv2.role_view(r,d)
+    v=rres.role_view(r,d)
     hand=v['hand']; hand='—' if (not hand or hand=='none') else hand
     rows[v.get('division','?')].append((
         v['name'], v.get('tier',''), v.get('autonomy',''), v['description'],

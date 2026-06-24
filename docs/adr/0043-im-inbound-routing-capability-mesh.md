@@ -5,8 +5,8 @@ status: superseded
 date: 2026-06-23
 superseded_by: "0044"
 superseded_note: "被 ADR-0044 取代:薄路由器(信任分级/访问门/Rule-of-Two)从『独立消费者前置』降级为『信息交互官 profile charter 内的确定性安全地板 + 原生 allowed_group_users』;入站不再走自缝 consumer,改走 Hermes 原生 handle_message → 信息交互官。现状见 docs/design/info-interaction.md。"
-decision: "为'IM 入站消息能像 OpenClaw 式 ambient agent 一样:被动触发 → 现场规划 → 执行,且不把全部内部资源(skill/mcp/plugin/profile/project/workflow)无差别暴露给任何消息'这条诉求,新增一个【入站路由器 + 能力网格】薄层:消息进来 →(认证 source→信任级 / 分类 content→intent)→ 产出 request context →(① 识别模式套固定 workflow 现状 / ② 开放式交原生 prepare_goal(kanban_decompose)现场规划)→ 执行时只能碰被 selector 授权的资源子集 → 高风险/不可信/高权限撞门 HITL。**权限/网格/匹配引擎不自造** —— 复用 roster_v2 的 selector 资源匹配 + surface.py 的 (principal,role)→工具面 + HITL 7 硬门 + 结构性安全;新增的只是一张声明式 policy(信任级→scope selector / intent→规划模式 / 信任×风险→auto|HITL)+ 一个薄 router。落位 external/mcp/inbound/。"
-why: "ADR-0042 把 IM 入站接通了,但入站消息只走【源③固定 workflow】(oc-content-intel 写死 read→analyze→evolve),没有'现场规划'(Hermes 看着消息现决定干啥),也没有'能力网格'(每条消息能碰哪些资源)。创始人核心诉求 = 像 Hermes/OpenClaw 的 ambient agent:接外部消息→被动触发→**规划**→执行;且全部内部资源是个池子,不能无差别暴露给所有 IM 消息(权限/匹配是大工程)。关键洞:这个'大工程'OC 其实已经建好——roster_v2 是 label-based selector 资源匹配引擎(像 k8s selector/ABAC),surface.py 是 (principal,role)→面门,HITL 蓝图是 role×risk + 7 硬门,prepare_goal 是原生现场拆解。**真缺的只是一个薄路由器**把入站消息映射成 (principal, 信任级, project, scope, 规划模式, 风险) 元组,其余交既有引擎。另:plan_tools 注释明写'等加了自治①执行器再重新引入确定性门'——ADR-0042 加的 claude -p 自治 worker 正是这个触发条件,故此 ADR 顺带把门接回。glue-only:不引重型权限/路由框架,只声明 policy + 薄 router,骑既有 selector/surface/decompose/HITL。"
+decision: "为'IM 入站消息能像 OpenClaw 式 ambient agent 一样:被动触发 → 现场规划 → 执行,且不把全部内部资源(skill/mcp/plugin/profile/project/workflow)无差别暴露给任何消息'这条诉求,新增一个【入站路由器 + 能力网格】薄层:消息进来 →(认证 source→信任级 / 分类 content→intent)→ 产出 request context →(① 识别模式套固定 workflow 现状 / ② 开放式交原生 prepare_goal(kanban_decompose)现场规划)→ 执行时只能碰被 selector 授权的资源子集 → 高风险/不可信/高权限撞门 HITL。**权限/网格/匹配引擎不自造** —— 复用 roster_resolver 的 selector 资源匹配 + surface.py 的 (principal,role)→工具面 + HITL 7 硬门 + 结构性安全;新增的只是一张声明式 policy(信任级→scope selector / intent→规划模式 / 信任×风险→auto|HITL)+ 一个薄 router。落位 external/mcp/inbound/。"
+why: "ADR-0042 把 IM 入站接通了,但入站消息只走【源③固定 workflow】(oc-content-intel 写死 read→analyze→evolve),没有'现场规划'(Hermes 看着消息现决定干啥),也没有'能力网格'(每条消息能碰哪些资源)。创始人核心诉求 = 像 Hermes/OpenClaw 的 ambient agent:接外部消息→被动触发→**规划**→执行;且全部内部资源是个池子,不能无差别暴露给所有 IM 消息(权限/匹配是大工程)。关键洞:这个'大工程'OC 其实已经建好——roster_resolver 是 label-based selector 资源匹配引擎(像 k8s selector/ABAC),surface.py 是 (principal,role)→面门,HITL 蓝图是 role×risk + 7 硬门,prepare_goal 是原生现场拆解。**真缺的只是一个薄路由器**把入站消息映射成 (principal, 信任级, project, scope, 规划模式, 风险) 元组,其余交既有引擎。另:plan_tools 注释明写'等加了自治①执行器再重新引入确定性门'——ADR-0042 加的 claude -p 自治 worker 正是这个触发条件,故此 ADR 顺带把门接回。glue-only:不引重型权限/路由框架,只声明 policy + 薄 router,骑既有 selector/surface/decompose/HITL。"
 design_refs: []
 deciders: [founder, architect]
 tags: [inbound, im, routing, capability-mesh, authorization, ambient-agent, planning, hitl, glue-only]
@@ -40,7 +40,7 @@ ADR-0042 的入站只走 **源③(固定 workflow)**:消息 → `workflow.py ins
 
 | 能力 | 已有件 | 怎么复用 |
 |---|---|---|
-| **资源池 + label 匹配**(网格) | `team/core/resources.yaml`(带 labels 的资源注册表)+ `roster_v2.select_resources(selector)` —— and/or/not/通配/特异度的 selector 引擎(同 **ABAC / Cedar / Istio AuthorizationPolicy** 的标签匹配;★注意**不是 K8s RBAC**——RBAC 按名枚举、无 label selector,业界常见误解)| router 选**路由目标 profile**,该 profile 的 `resolve_resources` 即其能力子集(选目标=选能力) |
+| **资源池 + label 匹配**(网格) | `team/core/resources.yaml`(带 labels 的资源注册表)+ `roster_resolver.select_resources(selector)` —— and/or/not/通配/特异度的 selector 引擎(同 **ABAC / Cedar / Istio AuthorizationPolicy** 的标签匹配;★注意**不是 K8s RBAC**——RBAC 按名枚举、无 label selector,业界常见误解)| router 选**路由目标 profile**,该 profile 的 `resolve_resources` 即其能力子集(选目标=选能力) |
 | **能力面门**(principal×role→工具) | `surface.py`:`(principal, role)→{HAND_SURFACE\|COCKPIT_SURFACE}`,失明守 ADR-0011 | 信任级映射到 principal/role → 既有面门决定意图工具可见性 |
 | **现场规划脑** | `plan_tools.prepare_goal(goal)` → 原生 `hermes_cli.kanban_decompose`(系统唯一自动拆解器)| 开放式消息 → `prepare_goal(消息文本, scope)` → 卡 DAG(不执行) |
 | **门控** | HITL 蓝图(7 硬门 + 结构性安全:手容器够不到 push/花钱/prod 凭证)+ 撞门 `kanban_block` | 高风险/不可信 → 撞门 → 创始人 |
@@ -108,7 +108,7 @@ IM 消息(inbox item:chat_id/sender/is_group/text/links/images)
 
 - **落位**:`external/mcp/inbound/router.py` + `external/mcp/inbound/policy.yaml`(声明式策略)+ 消费者改为「先过 router → 按 plan_mode 落卡」。
 - **入站成为受治理的第 5 卡源**:有规划脑选择(固定流/现场拆)+ 能力网格(scope)+ 门(信任×风险),不再是"全进一个流、写死角色"。
-- **零自造引擎**:资源匹配=roster_v2 selector、面门=surface、规划=prepare_goal、门=HITL 7 门 —— 全复用;新增仅 router(薄)+ policy(表)。
+- **零自造引擎**:资源匹配=roster_resolver selector、面门=surface、规划=prepare_goal、门=HITL 7 门 —— 全复用;新增仅 router(薄)+ policy(表)。
 - **OpenClaw 同构**:router = Binding(最具体优先 = selector 特异度);LangBot pipeline = 本流水线。
 - **安全立场**:不可信外部输入 → 收窄 bundle(无写/无 7 门工具)+ 高风险 HITL + 结构性兜底(worker 容器拓扑隔离 > 策略 ACL,Zentera/Claude-auto-mode 同理)。prompt-injection 不能让一条群消息触发 push/花钱/删数据。
 - **★安全硬不变式 = Meta「Rule of Two」(写成 CI 规则,OC as-code 风格)**:任一 `(来源信任级 × 路由目标 bundle)` 组合若同时满足三条腿——[A 处理不可信输入]+[B 接触敏感数据/写]+[C 改状态或对外发]——则**禁自治**,强制 HITL(或 dual-LLM 隔离)。= Lethal Trifecta 去一条腿。落地:`policy.yaml` 的组合 + bundle 解析出的工具集跑一个 trifecta-check,撞三腿即编译失败/强制 hitl。信任梯子语义对标 **CSA L1 只读 → L2 建议要批 → L3 护栏内执行 → L4 域内自治**。

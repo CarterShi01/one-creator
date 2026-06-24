@@ -53,4 +53,4 @@ session: "2026-06-24 team 精简范式梳理(资源两族 + labels/axes/kind 三
 ## 关联
 - design:[`team-paradigm.md`](../design/team-paradigm.md)(§2 资源两族 · §3 labels/axes/kind 三轴系 · §4 物化双后端)· [`capability-materialization.md`](../design/capability-materialization.md)(三类资源 + (kind×hand) 缺口诊断)· [`team-paradigm-execution-plan.md`](../design/team-paradigm-execution-plan.md)(P2-P4)。
 - ADR:0034(元模型 v2,profile≠tool)· 0036(底座编译器 + ruler/projector)· 0024(能力联邦)· 0044(agentgateway,mcp 物化=共享指针)· 0011(hand 失明)· 0039(每项目 squad)。
-- 代码锚点:`team/core/resources.yaml:301`(hand:'*' bug)· `team/scripts/roster_v2.py:27`(RESOURCE_KINDS)· `team/scripts/projector.py:179-190`(self_supplement/project)· `team/scripts/install-team.sh:163,213`(plugin 批量装)· `brain-mcp/selftest_squad.py:36`(squad 槽)· `team/bridge/hands.yaml:106`(codex skill=标准 SKILL.md)。
+- 代码锚点:`team/core/resources.yaml:301`(hand:'*' bug)· `team/scripts/roster_resolver.py:27`(RESOURCE_KINDS)· `team/scripts/projector.py:179-190`(self_supplement/project)· `team/scripts/install-team.sh:163,213`(plugin 批量装)· `brain-mcp/selftest_squad.py:36`(squad 槽)· `team/bridge/hands.yaml:106`(codex skill=标准 SKILL.md)。

@@ -15,7 +15,7 @@
     "orphans": 0,
     "no_desc": 0,
     "thin_roles": 6,
-    "pending_promote": 1,
+    "pending_promote": 0,
     "pending_suggestions": 0
   },
   "resources": [
@@ -2886,21 +2886,6 @@
       "tool_exists": null
     }
   ],
-  "candidates": [
-    {
-      "role": "dev",
-      "skill": "one-creator-dev-pitfalls",
-      "path": "profiles/dev/skills/software-development/one-creator-dev-pitfalls",
-      "desc": "one-creator 项目 dev 踩坑记录：ruler emit、brain-mcp 调试等可复用的 pitfall 和 conformance 验证方法。",
-      "content": "---\nname: one-creator-dev-pitfalls\ndescription: one-creator 项目 dev 踩坑记录：ruler emit、brain-mcp 调试等可复用的 pitfall 和 conformance\n  验证方法。\nversion: 1.0.0\nauthor: dev\nlicense: MIT\nplatforms:\n- linux\nmetadata:\n  hermes:\n    tags:\n    - one-creator\n    - dev\n    - pitfall\n    - ruler\n    - brain-mcp\n  oc:\n    provenance: learned\n    role: dev\n    source: reflux\n    learned_at: '2026-06-21'\n    note: '- (2026-06-20 17:04) [one-creator][dev] 自动 deposit · t_b439753c: [blocked]\n      缺凭证'\n---\n\n# one-creator Dev Pitfalls\n\ndev 在 one-creator 项目中踩过的坑和可复用做法。只收真正改变未来做法的高价值结论。\n\n---\n\n## Pitfall 1: ruler emit .ruler/ 时 MCP 端点 transport 分流\n\n**现象**: ruler apply rc=0 但 .mcp.json 里某个 mcp server 静默丢失，无报错。\n\n**根因**: ruler emit .ruler/ 时，MCP 端点必须按 transport 类型分流写法：\n- `http` transport → 写 `url=`\n- `stdio` / `cli` transport → 写 `command=` + `args=`\n\n混写（比如 http 端点同时写了 command+args，或 stdio 端点写了 url）会让 ruler apply 静默丢掉那个 mcp server，**无任何报错**。\n\n**正确做法**:\n```yaml\n# http transport\nmcpServers:\n  some-http-server:\n    url: \"http://localhost:8080/mcp\"\n\n# stdio transport\nmcpServers:\n  some-stdio-server:\n    command: \"npx\"\n    args: [\"-y\", \"@some/mcp-server\"]\n```\n\n**Conformance 验证**（必须做）:\nruler apply 返回 rc=0 **不等于** 配置真的生效。必须实测 .mcp.json 真到达：\n1. 检查目标路径下 .mcp.json 内容是否完整\n2. 验证 mcp server 是否可被实际连接（用 hermes mcp test 或实际调用验证）\n\n---\n\n## Pitfall 2: brain-mcp work_next 拿不到卡 —— scope 注册位置陷阱\n\n**现象**: cc-mock e2e 调 work_next 拿不到卡，但手动检查 brain-mcp 数据看起来正常。\n\n**根因**: brain-mcp 的注册 scope 决定了哪些 cwd 能看到数据：\n- `--scope user` → 全局注册，所有 cwd 都可见\n- `--scope project` → 只在当前 cwd（项目目录）注册，切换到别的 cwd 就看不到\n\n最常见的假阴性根因：brain-mcp 是按 `--scope user` 注册的，但测试/调用时 cwd 不在预期路径，或者反过来——brain-mcp 是 project-scope 注册的，但调用方在别的 cwd 下执行 work_next。\n\n**调试 checklist**:\n1. 先查 brain-mcp 注册 scope：`hermes mcp list` 看对应 server 的 scope\n2. 确认当前 cwd 和 brain-mcp 注册时的 cwd 是否一致\n3. 如果 scope=project 但需要在多处访问 → 改为 `--scope user` 重新注册\n\n---\n\n## Pitfall 3: 自动 deposit 任务反复 blocked —— 缺凭证未预检\n\n**现象**: 自动 deposit 任务（如 t_b439753c、t_c08fd414 等）多次 blocked，原因都是\"缺凭证\"，每次都要等人工补凭证才能继续。\n\n**根因**: dev 在接 task 时没有先做凭证预检，直接开始执行，跑到外部调用/构建步骤才发现有凭证缺失，浪费了整轮执行。\n\n**正确做法**（接 task 时必做预检）:\n1. 先看 task 描述里有没有提到外部 provider / 构建步骤\n2. 快速检查对应凭证是否在 `external/router/config.yaml` 里已配置（绝不碰 .env 里的 ANTHROPIC_API_KEY 等绕过 router 的键）\n3. 如果凭证明显缺失 → 直接 `kanban_block(reason=\"缺凭证: 需要配置 XXX\")`，不要白跑\n4. 凭证问题属于\"碰红线即停\"范畴，不要自己猜着补\n\n**预防**: 所有涉及 external/router 外部调用的 task，接卡第一件事就是查凭证，不预检就是浪费轮次。\n\n---\n\n## Pitfall 4: external hand failed —— 构建炸了的标准排查路径\n\n**现象**: 自动 deposit 任务 external hand failed，报错\"构建炸了\"，多次重试都失败（如 t_5a083c92、t_2af98f74、t_874b8f25、t_d82378e8）。\n\n**根因**: external hand 构建失败通常有几类原因，需要按固定顺序排查，而不是反复重试同样的命令。\n\n**标准排查路径**（按顺序）:\n1. **先看完整构建日志** —— 不要只看最后一行报错，往前翻找第一个 ERROR/WARNING\n2. **检查构建环境依赖** —— 是否缺少系统包 / 构建工具版本不对（如 gcc、make、python-dev）\n3. **检查 external/ 目录下的构建脚本** —— 是否有硬编码路径、过期的依赖版本\n4. **检查 router 配置是否影响构建** —— 某些构建步骤会读 config.yaml，配置错误会导致构建失败\n5. **尝试本地手动复现** —— 在 terminal 里手动跑一遍构建命令，看是否能复现同样错误\n\n**关键纪律**:\n- 构建失败后不要立即重试，先搞清楚第一个失败点\n- 如果是依赖/环境问题 → 记录到项目记忆，下次预检时提前装好\n- 如果是代码问题 → 先 `kanban_block` 回 architect，不要自己改接口契约\n\n---\n\n## Pitfall 5: calc.py 加函数忘了两件事 —— make check 必红\n\n**现象**: 在 oc-e2e-demo 的 calc.py 里加了新函数，本地手动测没问题，但 `make check` 红，返工。\n\n**根因**: calc 模块有契约检查（make check），新函数必须同时满足两个约定，少一个就红：\n1. **非数字输入必须 raise CalcError** —— 不能 silently return / 返回 None\n2. **新函数必须登记进顶部 OPS 列表** —— 这是 make check 扫描的注册表，漏登记就报 \"unregistered op\"\n\n**正确做法**（加函数 checklist）:\n```python\n# 1. 顶部 OPS 列表登记（必须）\nOPS = ['add', 'sub', 'mul', 'div', 'new_op']  # ← new_op 加这里\n\n# 2. 函数体对非数字输入 raise CalcError（必须）\ndef new_op(a, b):\n    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):\n        raise CalcError(f\"new_op requires numbers, got {type(a).__name__}, {type(b).__name__}\")\n    # ... 正常逻辑\n```\n\n**Conformance 验证**（必须做）:\n加完函数立刻跑 `make check`，不要等后续步骤才暴露：\n```bash\ncd /path/to/oc-e2e-demo && make check\n```\n如果 check 报错 \"unregistered op: new_op\" → 漏登记 OPS；如果报错 \"CalcError not raised\" → 漏加输入校验。\n\n---\n\n## 沉淀原则\n\n- 只收可复用的 pitfall / 验证方法，不收一次性调试记录\n- 每个 pitfall 必须包含：现象、根因、正确做法\n- conformance 验证方法单独标注，强调\"rc=0 ≠ 真生效\"\n",
-      "learned_at": "2026-06-21",
-      "note": "- (2026-06-21 17:03) [oc-e2e-demo][dev] calc 加函数约定: 在 oc-e2e-demo 给 calc.py 加函数的坑:必须对非数字输入 raise CalcError、新函数登记进顶部 OPS 列表,否则 make check 红还得返工。",
-      "exists": true,
-      "similar_declared": [
-        "skill-creator"
-      ],
-      "promote_cmd": "python3 team/learn/promote-learned.py --role dev --skill one-creator-dev-pitfalls"
-    }
-  ],
+  "candidates": [],
   "suggestions": []
 }

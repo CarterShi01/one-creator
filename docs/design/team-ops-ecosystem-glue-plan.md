@@ -89,7 +89,7 @@ team-builder 管的能力栈分三层(2026-06-23 调研):**顶层 bridge**(异�
 - skip:Langfuse/AgentOps/Phoenix/Helicone —— 都是 **LLM-trace 粒度**,与 STEWARDSHIP 的 **role/card 粒度**对不上;引入=多套服务+许可/收购风险,违 glue-only。Langfuse 记 backlog(仅当未来要 LLM 级可观测=另一个问题)。
 
 ### ⑦ 装/部署 — 维持 ruler,设触发线
-- OC 已"自有 IR(roster_v2→manifest)+ 租 fan-out(ruler)" = 正确的 glue 缝;无工具胜过此架构。
+- OC 已"自有 IR(roster_resolver→manifest)+ 租 fan-out(ruler)" = 正确的 glue 缝;无工具胜过此架构。
 - **rulesync 触发线**(`dyoshikawa/rulesync`,MIT,更活跃,hooks/permissions/subagents 一等公民):仅当 OC 的投影 IR **真要扇出 hooks/permissions/per-role 最小权限**(对齐 [[card-must-carry-role]])时,才考虑换后端;现在不换(ruler 的 skills/subagents 实验态够用)。
 
 ## 分阶段落地(D1–D5;均不进 master)

@@ -1,6 +1,6 @@
 # roster v2 样例片段(ADR 0034)—— Phase 2 重写 roster.yaml 的模板。
 # 演示:axes 声明 + labels(硬轴与软标签统一) + 顶层 bindings(组级/共享,就近覆盖) + 每角色 A2A descriptor + bind(个体资源)。
-# 校验:python3 -c "import json,yaml,jsonschema; jsonschema.validate(yaml.safe_load(open('team/schema/roster.v2.example.yaml')), json.load(open('team/schema/roster.schema.json')))"
+# 校验:python3 -c "import json,yaml,jsonschema; jsonschema.validate(yaml.safe_load(open('team/schema/roster.example.yaml')), json.load(open('team/schema/roster.schema.json')))"
 
 team: oc
 

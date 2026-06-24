@@ -9,7 +9,7 @@ on:
       - "team/core/resources.yaml"
       - "team/core/**"
       - "team/schema/**"
-      - "team/scripts/roster_v2.py"
+      - "team/scripts/roster_resolver.py"
       - "team/scripts/manifest.py"
       - "team/scripts/projector.py"
       - "team/scripts/gen-profiles.py"
@@ -28,8 +28,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: substrate selftest(roster_v2:selector/render/资源对称)
-        run: python3 team/scripts/roster_v2.py --selftest
+      - name: substrate selftest(roster_resolver:selector/render/资源对称)
+        run: python3 team/scripts/roster_resolver.py --selftest
       - name: Manifest IR selftest(两线汇流 + schema)
         run: python3 team/scripts/manifest.py --selftest
       - name: projector selftest(project(manifest,engine)+ 失明不变式)

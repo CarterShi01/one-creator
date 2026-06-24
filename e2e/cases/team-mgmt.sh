@@ -103,10 +103,10 @@ CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删
 tc_TM12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
 import sys; sys.path.insert(0,"team/scripts")
-import roster_v2 as rv2
-roster=rv2.load_roster("team/core/roster.yaml")
+import roster_resolver as rres
+roster=rres.load_roster("team/core/roster.yaml")
 def orch(n):
-    v=[rv2.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
+    v=[rres.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
     return v[0]["is_orchestrator"] if v else "MISSING"
 print(f"cto={orch('cto')} dev={orch('dev')} qa={orch('qa')} team-consult={orch('team-consult')} team-discuss={orch('team-discuss')}")
 PY

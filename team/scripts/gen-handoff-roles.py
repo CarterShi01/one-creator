@@ -6,21 +6,21 @@ hermes-patches/0001),而不是 LLM worker。roster 的 hand 标签改了就重�
     python team/scripts/gen-handoff-roles.py [<roster.yaml>]
 
 判定:labels.hand != none = 有 agentic 外部手(CC/Codex);③ headless 焊死后,这些只能人驱动 = bridge。
-hand == none(cto 等编排者)不执行,不在列。(ADR 0034 v2:hand 移进 labels,经 roster_v2 解析)
+hand == none(cto 等编排者)不执行,不在列。(ADR 0034 v2:hand 移进 labels,经 roster_resolver 解析)
 """
 import os
 import sys
 
-import roster_v2 as rv2
+import roster_resolver as rres
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def handoff_roles(roster_path=None):
-    roster = rv2.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
+    roster = rres.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
     return [r["name"] for r in roster.get("roles", [])
-            if rv2.effective_labels(r, defaults).get("hand") != "none"]
+            if rres.effective_labels(r, defaults).get("hand") != "none"]
 
 
 if __name__ == "__main__":

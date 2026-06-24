@@ -137,7 +137,7 @@ last_reconciled: "2026-06-24"
 
 **【现状·已验真】** `ROLE = labels + descriptor(summary + skills[]) + bind(资源)`。A2A AgentCard = `render_agent_card(descriptor)`(**从 descriptor 渲染,不取 bind**);bind → `resolve_resources` → `resources.json`(角色携带的装备,**不自动进 A2A 卡**)。
 
-`descriptor.skills[]` 现状**全 26 张卡为空**:schema 里它是**可选**(`required` 只 `summary`)、官方示例 `roster.v2.example.yaml` **填了**、**无自动派生路径** → 结论=**team 构造未健全(未填),不是 bug**。
+`descriptor.skills[]` 现状**全 26 张卡为空**:schema 里它是**可选**(`required` 只 `summary`)、官方示例 `roster.example.yaml` **填了**、**无自动派生路径** → 结论=**team 构造未健全(未填),不是 bug**。
 
 **【待办·高杠杆】让 `descriptor.skills[]` 从 bind 派生。** 这一步同时闭合三件:
 1. A2A 卡的 `skills[]` 真实反映角色装备;
@@ -162,7 +162,7 @@ last_reconciled: "2026-06-24"
 ## 8. 命名对齐(去自造词)
 
 **【决议】两处改名/重归类,对齐标准:**
-1. **`does` → `description`**:`does` 就是资源的一句话描述(代码里直接当 description 用:`roster_v2` skill_descriptions/tools_view、gen-roster-view `v["does"]=v.get("description")`),与 role 的 `descriptor.summary`、A2A 卡 `description` 同概念。**改名统一**(touch `resources.yaml` + `resources.schema.json` + `equip.py`/`gen-portal-view.py`/`gen-roster-view.py`/`roster_v2.py`/`team_tools.py` + regen)。
+1. **`does` → `description`**:`does` 就是资源的一句话描述(代码里直接当 description 用:`roster_resolver` skill_descriptions/tools_view、gen-roster-view `v["does"]=v.get("description")`),与 role 的 `descriptor.summary`、A2A 卡 `description` 同概念。**改名统一**(touch `resources.yaml` + `resources.schema.json` + `equip.py`/`gen-portal-view.py`/`gen-roster-view.py`/`roster_resolver.py`/`team_tools.py` + regen)。
    - **不对称备注**:role 的描述(summary)是**功能件**(喂路由);resource 的描述(原 does)现仅显示/推荐消费,**待 §6 落地后**升为 A2A `skill.description` 功能件。
 2. **`toolset` 移出资源 → 引擎原生/enforcement**(同 §2 异类)。
 
@@ -214,4 +214,4 @@ last_reconciled: "2026-06-24"
 - ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— **更根一层**:底座/资源(内容件·服务件)/profile 三层 · profile 自包含分发 · gateway 工具收窄 · 两使用模式(A严/B松)+ squad↔roster 边界。本章"标准件/个性化"是其"内容件/服务件 + kind"的投影。
 - [`team-meta-model.md`](team-meta-model.md)(骨架真相源:节点/2 硬轴/标签/selector/A2A/adapter)· [`capability-materialization.md`](capability-materialization.md)(三类资源 + (kind×hand) 物化器缺口)· [`l2-platforms.md`](l2-platforms.md)(标准件/平移悬崖)· [`platform-projection.md`](platform-projection.md)(投影机制 self/ruler)· [`team-roster.md`](team-roster.md)(花名册/1.5 公民)· [`info-interaction.md`](info-interaction.md)(agentgateway / B 线)。
 - ADR 0024(能力联邦)· 0034(元模型 v2)· 0036(底座编译器 + ruler)· 0038(/team↔/work)· 0039(每项目 squad)· 0044(单 MCP gateway)· 0021(reflux)· 0009(Hermes 中心)· 0011(hand 失明)。
-- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/scripts/roster_v2.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/scripts/projector.py`(self/ruler 双后端)· `team/scripts/gen-profiles.py`· `team/core/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/bridge/hands.yaml`· `external/gateway/`(agentgateway)。
+- 代码锚点:`team/core/roster.yaml`(axes/defaults)· `team/scripts/roster_resolver.py`(`_resource_ctx`/`render_*`/`resolve_resources`)· `team/scripts/projector.py`(self/ruler 双后端)· `team/scripts/gen-profiles.py`· `team/core/resources.yaml`· `team/schema/{roster,resources}.schema.json`· `team/bridge/hands.yaml`· `external/gateway/`(agentgateway)。

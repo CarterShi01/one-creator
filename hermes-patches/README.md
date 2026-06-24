@@ -100,7 +100,7 @@ profile names". The org-tree / `division ~ subtree` semantics live entirely in t
 (OC), which materialises a plain name allow-list into each orchestrator profile's config:
 
 ```yaml
-# <orchestrator profile>/config.yaml   (OC writes this via gen-profiles from roster_v2.scoped_roster)
+# <orchestrator profile>/config.yaml   (OC writes this via gen-profiles from roster_resolver.scoped_roster)
 kanban:
   routing_scope: [dev, qa, architect, security, code-reviewer, frontend, devops]   # engineering subtree leaves
 ```

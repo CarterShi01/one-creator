@@ -12,7 +12,7 @@ last_reconciled: "2026-06-20"
 
 ## 前置(已完成,worktree 侧)
 - [x] 3 commit 在 `work/oc-cc-smoothness`:`6c6d68c` `cb1b92e` `9427ed6`
-- [x] selftest 全绿:roster_v2 / surface / validate_roster / layering(容器内运行档:hand==HAND_SURFACE·orch==COCKPIT_SURFACE)/ persona 12/12 / validate-adr 34/34
+- [x] selftest 全绿:roster_resolver / surface / validate_roster / layering(容器内运行档:hand==HAND_SURFACE·orch==COCKPIT_SURFACE)/ persona 12/12 / validate-adr 34/34
 - [x] 一次性容器端到端:27 profile boot · skills 裁剪含组级继承 · 路由 80.6%==v1
 
 ## 步骤 1 — 把 v2 merge 进主目录(容器挂的工作树)

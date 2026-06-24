@@ -19,7 +19,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import roster_v2 as rv2
+import roster_resolver as rres
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA = "oc.manifest/1"
@@ -32,7 +32,7 @@ def engine_for_hand(hand):
 
 def _mcp_entry(name, registry=None):
     """资源名 → MCP 端点条目(transport/endpoint/identity),派生自 resources.yaml(tools_view)。"""
-    t = rv2.tools_view(registry).get(name, {}) or {}
+    t = rres.tools_view(registry).get(name, {}) or {}
     return {"name": name, "transport": t.get("transport"),
             "endpoint": t.get("endpoint"), "identity": t.get("identity")}
 
@@ -51,8 +51,8 @@ def _a2a_skills_from_resources(res, registry=None):
     源=绑定的 skill 资源;id/name=资源名,description=资源 description(P1 改名),tags=[skill, division?]。
     ★只喂 A2A 卡(discovery/peer 面),不进 Hermes 原生路由串★——路由面保持 summary-only,
     免动路由准确率(team-roster §197 教训:盲改 description 降分;路由准确率门需 live LLM 跑,不在沙箱)。"""
-    reg = registry or rv2.load_resources()
-    desc_by = rv2.skill_descriptions(reg)
+    reg = registry or rres.load_resources()
+    desc_by = rres.skill_descriptions(reg)
     div_by = {r.get("name"): (r.get("labels") or {}).get("division") for r in reg.get("resources", [])}
     out = []
     for name in res.get("skill", []) or []:
@@ -66,9 +66,9 @@ def manifest_for_profile(role, roster, registry=None):
     携带 gen-profiles/projector 物化所需的全部输入(SOUL 源、路由串、A2A Card、disabled、routing_scope)。"""
     defaults = roster.get("defaults", {}) or {}
     name = role.get("name")
-    labels = rv2.effective_labels(role, defaults)
+    labels = rres.effective_labels(role, defaults)
     hand = labels.get("hand")
-    res = rv2.resolve_resources(role, roster, registry)
+    res = rres.resolve_resources(role, roster, registry)
     descriptor = role.get("descriptor", {}) or {}
     # P5:A2A 卡 skills[] 从 bind 派生(hand-authored 优先,否则派生);只喂卡,路由串仍用原 descriptor
     card_descriptor = (descriptor if descriptor.get("skills")
@@ -76,7 +76,7 @@ def manifest_for_profile(role, roster, registry=None):
     routes = (role.get("routes") or "").strip()
     routing_scope = None
     if routes:
-        routing_scope = sorted(n for n in rv2.roles_matching(roster, routes) if n != name)
+        routing_scope = sorted(n for n in rres.roles_matching(roster, routes) if n != name)
     return {
         "schema": SCHEMA,
         "line": "profile",
@@ -86,8 +86,8 @@ def manifest_for_profile(role, roster, registry=None):
             "soul_src": os.path.join("core", "roles", f"{name}.md"),
             "model": role.get("model") or defaults.get("model"),
             "external_bridge": hand not in (None, "none"),
-            "routing_description": rv2.render_hermes_description(descriptor),   # 原 descriptor(summary-only)→ 路由串不变
-            "agent_card": rv2.render_agent_card(name, card_descriptor, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
+            "routing_description": rres.render_hermes_description(descriptor),   # 原 descriptor(summary-only)→ 路由串不变
+            "agent_card": rres.render_agent_card(name, card_descriptor, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
             "tier": labels.get("tier", "default"),
         },
         "enforcement": {
@@ -103,12 +103,12 @@ def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, su
     """equip 线:一个作用域 → Manifest(无 identity,纯 resources)。
     候选源:scope_select(组织树子树 scope_resources)| project(project_resources)。
     subset = equip 推荐挑出的最小子集 {skills:[...], tools:[...]}(None=全候选)。"""
-    roster = roster if roster is not None else rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    roster = roster if roster is not None else rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     if scope_select:
-        r = rv2.scope_resources(roster, scope_select, role)
+        r = rres.scope_resources(roster, scope_select, role)
         skills, mcp_names, plugins = r["skills"], r["tools"], r.get("plugins", [])
     else:
-        r = rv2.project_resources(roster, project, role)
+        r = rres.project_resources(roster, project, role)
         skills, mcp_names, plugins = r["skills"], r["tools"], []
     if subset:
         if subset.get("skills") is not None:
@@ -136,11 +136,11 @@ def manifest_mcp_names(m):
 
 def selftest():
     errs = []
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
-    reg = rv2.load_resources()
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    reg = rres.load_resources()
 
     # profile 线:dev(工程 CC)应带 identity + 工程 skill;cto(hand:none)→ engine=hermes
-    dev = rv2.role_by_name(roster, "dev")
+    dev = rres.role_by_name(roster, "dev")
     md = manifest_for_profile(dev, roster, reg)
     if md["target"]["engine"] != "claude-code":
         errs.append(f"dev target.engine 应=claude-code,实={md['target']['engine']}")
@@ -148,10 +148,10 @@ def selftest():
         errs.append(f"dev manifest 应含 software-development:{manifest_skills(md)}")
     if not md["identity"] or md["identity"]["name"] != "dev":
         errs.append("dev manifest 缺 identity")
-    if md["identity"]["routing_description"] != rv2.render_hermes_description(dev["descriptor"]):
+    if md["identity"]["routing_description"] != rres.render_hermes_description(dev["descriptor"]):
         errs.append("manifest routing_description 与 substrate 渲染不同源")
 
-    cto = rv2.role_by_name(roster, "cto")
+    cto = rres.role_by_name(roster, "cto")
     mc = manifest_for_profile(cto, roster, reg)
     if mc["target"]["engine"] != "hermes":
         errs.append(f"cto(hand:none) target.engine 应=hermes,实={mc['target']['engine']}")
@@ -202,8 +202,8 @@ if __name__ == "__main__":
         i = args.index("--profile")
         role_name = args[i + 1]
         path = args[i + 2] if len(args) > i + 2 else None
-        roster = rv2.load_roster(path or os.path.join(TEAM, "core", "roster.yaml"))
-        print(json.dumps(manifest_for_profile(rv2.role_by_name(roster, role_name), roster),
+        roster = rres.load_roster(path or os.path.join(TEAM, "core", "roster.yaml"))
+        print(json.dumps(manifest_for_profile(rres.role_by_name(roster, role_name), roster),
                          ensure_ascii=False, indent=2))
         sys.exit(0)
     if "--scope" in args:

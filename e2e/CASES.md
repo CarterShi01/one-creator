@@ -140,7 +140,7 @@
 
 | id | zone | 用例 | 验证点 |
 |---|---|---|---|
-| **EQ01** | auto | `roster_v2 --selftest`(selector/绑定/A2A/role_view 基础不变量 + 资源对称) | substrate 编译期核心正确 |
+| **EQ01** | auto | `roster_resolver --selftest`(selector/绑定/A2A/role_view 基础不变量 + 资源对称) | substrate 编译期核心正确 |
 | **EQ02** | auto | scope 解析:notebook-manager 含 notebook-gardening,idea-factory 不含 | scope 过滤(不铺平)对 |
 | **EQ03** | auto | `projector --selftest`(manifest IR + project(manifest,engine) + ruler conformance + 失明不变式) | 统一投影器健全 |
 | **EQ04** | auto | `--plan` 产 manifest:CC→.claude/skills,Codex→CODEX_HOME/skills(源 hands.yaml projection.content) | 平台原生目标正确 |

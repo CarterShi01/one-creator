@@ -56,4 +56,4 @@ session: "2026-06-24 team 精简范式梳理(物化↔反向投射同表 + 反�
 ## 关联
 - design:[`team-paradigm.md`](../design/team-paradigm.md)(§5 反向投射 · §6 descriptor.skills 从 bind 派生)· [`capability-materialization.md`](../design/capability-materialization.md)(§1 三类判据)· [`team-paradigm-execution-plan.md`](../design/team-paradigm-execution-plan.md)(P6)。
 - ADR:0045(kind 二族 = 三类落点)· 0021(reflux = `/learn` 引擎 + 记忆 promote 门型)· 0009(Hermes 中心 + 单写者)· 0034(profile≠tool,descriptor/A2A)· 0024(能力联邦)· 0044(A2A 名片 / peer 结构)· 0005(全局记忆 write_approval 门型镜像)。
-- 代码锚点:`brain-mcp/learn_api.py`(learn_deposit)· `brain-mcp/reflux.py`(deposit/reflect)· `team/scripts/oc-reflux-reflect.py`(周 reflect)· `team/scripts/roster_v2.py`(render_agent_card / descriptor.skills)· `team/.gen/agent-cards/`(A2A 名片产物)。
+- 代码锚点:`brain-mcp/learn_api.py`(learn_deposit)· `brain-mcp/reflux.py`(deposit/reflect)· `team/scripts/oc-reflux-reflect.py`(周 reflect)· `team/scripts/roster_resolver.py`(render_agent_card / descriptor.skills)· `team/.gen/agent-cards/`(A2A 名片产物)。

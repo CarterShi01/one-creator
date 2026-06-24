@@ -57,13 +57,13 @@ ACTIVEDIR = os.path.join(HOME, "agents")
 PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,用你被授予的工具完成,"
             "返回简明结果(做了什么 + 是否满足验收)。职责与边界见下。")
 
-# ADR 0034 v2:hand/project/skills/mcp/description 经 roster_v2.role_view 派生(v2 结构 labels/descriptor/bind)。
+# ADR 0034 v2:hand/project/skills/mcp/description 经 roster_resolver.role_view 派生(v2 结构 labels/descriptor/bind)。
 sys.path.insert(0, os.path.join(team, "scripts"))
-import roster_v2 as rv2
+import roster_resolver as rres
 
 made = []
 for r in roles:
-    v = rv2.role_view(r, roster)
+    v = rres.role_view(r, roster)
     name = v["name"]
     hand = v["hand"]
     if not name or hand == "none":

@@ -26,14 +26,14 @@ import sys
 
 import yaml
 
-import roster_v2 as rv2
+import roster_resolver as rres
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen")
 
 
 def _known_skills():
-    names = set(rv2.skill_descriptions())   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml)
+    names = set(rres.skill_descriptions())   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml)
     sd = os.path.join(TEAM, "core", "skills")
     if os.path.isdir(sd):
         for f in os.listdir(sd):
@@ -45,11 +45,11 @@ def _known_skills():
 
 
 def _known_mcp():
-    return set(rv2.tools_view())   # ADR 0036:派生自 resources.yaml(取代 tools.yaml)
+    return set(rres.tools_view())   # ADR 0036:派生自 resources.yaml(取代 tools.yaml)
 
 
 def main():
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
     axes = set(roster.get("axes", []))
     errs, warns = [], []
@@ -60,7 +60,7 @@ def main():
         schema = json.load(open(os.path.join(TEAM, "core", "roster.schema.json"), encoding="utf-8"))
         jsonschema.validate(roster, schema)
         rschema = json.load(open(os.path.join(TEAM, "core", "resources.schema.json"), encoding="utf-8"))
-        jsonschema.validate(rv2.load_resources(), rschema)
+        jsonschema.validate(rres.load_resources(), rschema)
     except ImportError:
         warns.append("jsonschema 未装,跳过 schema 校验")
     except Exception as e:
@@ -76,8 +76,8 @@ def main():
     # 2. selector 键合法
     for b in roster.get("bindings", []) or []:
         try:
-            ast = rv2.parse_selector(b["select"])
-            bad = rv2.selector_keys(ast) - allowed_keys
+            ast = rres.parse_selector(b["select"])
+            bad = rres.selector_keys(ast) - allowed_keys
             if bad:
                 errs.append(f"[selector] binding select {b['select']!r} 引用未知键 {sorted(bad)}")
         except Exception as e:
@@ -88,10 +88,10 @@ def main():
     def _refs(role):
         out = []
         for it in (role.get("bind") or []):
-            out += rv2._as_refs(it)
+            out += rres._as_refs(it)
         return out
     for b in roster.get("bindings", []) or []:
-        for kind, name in rv2._as_refs(b["give"]):
+        for kind, name in rres._as_refs(b["give"]):
             if kind == "skill" and name not in known_sk:
                 errs.append(f"[资源] binding 给了不存在的 skill: {name}")
             if kind == "mcp" and name not in known_mcp:
@@ -105,8 +105,8 @@ def main():
                 errs.append(f"[资源] {n}.bind 给了不存在的 mcp: {name}")
         desc = r.get("descriptor", {}) or {}
         summary = (desc.get("summary") or "").strip()
-        hstr = rv2.render_hermes_description(desc)
-        card = rv2.render_agent_card(n, desc)
+        hstr = rres.render_hermes_description(desc)
+        card = rres.render_agent_card(n, desc)
         if summary and summary not in hstr:
             errs.append(f"[同源] {n}:Hermes string 未含 summary(card↔string 漂移)")
         if card.get("description") != summary:
@@ -123,7 +123,7 @@ def main():
     # 4c. hand-fused kind 名 ↔ hand 标签一致(ADR 0045 结构不变式):个性化 kind 把 hand 编进名
     #     (cc-* / codex-*)→ 该资源 labels.hand 必须 == 前缀对应的手,不许 '*'(结构性杜绝 hand:'*' 漂移)。
     HAND_PREFIX = {"cc-": "claude-code", "codex-": "codex"}
-    for x in rv2.load_resources().get("resources", []):
+    for x in rres.load_resources().get("resources", []):
         kind = x.get("kind") or ""
         labels = x.get("labels") or {}
         miss = sorted(a for a in axes if a not in labels)
@@ -140,10 +140,10 @@ def main():
     SUBSTRATE_KINDS = {"cli", "toolset"}
     bound_res = set()
     for r in roles:
-        for k, names in rv2.resolve_resources(r, roster).items():
+        for k, names in rres.resolve_resources(r, roster).items():
             for n in names:
                 bound_res.add((k, n))
-    for x in rv2.load_resources().get("resources", []):
+    for x in rres.load_resources().get("resources", []):
         k, n = x.get("kind"), x.get("name")
         if (k, n) in bound_res or k in SUBSTRATE_KINDS or x.get("substrate"):
             continue
@@ -159,7 +159,7 @@ def main():
         rj = os.path.join(GEN, "profiles", n, "resources.json")
         if os.path.isfile(rj):
             got = json.load(open(rj, encoding="utf-8"))
-            want = rv2.resolve_resources(r, roster)
+            want = rres.resolve_resources(r, roster)
             for kind in ("skills", "mcp", "plugins", "toolsets"):
                 gk = {"skills": "skill", "mcp": "mcp", "plugins": "cc-plugin", "toolsets": "toolset"}[kind]
                 if sorted(got.get(kind, [])) != want[gk]:
@@ -167,8 +167,8 @@ def main():
 
     # 6. handoff↔hand
     defaults = roster.get("defaults", {}) or {}
-    handoff = {r["name"] for r in roles if rv2.effective_labels(r, defaults).get("hand") != "none"}
-    expect = {r["name"] for r in roles if rv2.role_view(r, roster)["hand"] != "none"}
+    handoff = {r["name"] for r in roles if rres.effective_labels(r, defaults).get("hand") != "none"}
+    expect = {r["name"] for r in roles if rres.role_view(r, roster)["hand"] != "none"}
     if handoff != expect:
         errs.append(f"[handoff] 集合不一致:{handoff ^ expect}")
 
@@ -183,13 +183,13 @@ def main():
             continue
         n = r.get("name")
         try:
-            ast = rv2.parse_selector(sel)
+            ast = rres.parse_selector(sel)
         except Exception as e:
             errs.append(f"[routes] {n}.routes {sel!r} 解析失败:{e}"); continue
-        bad = rv2.selector_keys(ast) - allowed_keys
+        bad = rres.selector_keys(ast) - allowed_keys
         if bad:
             errs.append(f"[routes] {n}.routes {sel!r} 引用未知键 {sorted(bad)}")
-        scope = {x for x in rv2.roles_matching(roster, sel) if x != n}
+        scope = {x for x in rres.roles_matching(roster, sel) if x != n}
         if not scope:
             errs.append(f"[routes] {n}.routes {sel!r} 去掉自己后匹配为空(scope 写不出来,八成写错)")
         routing[n] = scope & role_names
@@ -212,13 +212,13 @@ def main():
     # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。
     FLAT_CAP = 12
     for r in roles:
-        res = rv2.resolve_resources(r, roster)
+        res = rres.resolve_resources(r, roster)
         ntool = len(res["mcp"]) + len(res["toolset"])
         if ntool > FLAT_CAP:
             warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
 
     # 9. 资源注册表(ADR 0036 底座对称):名字唯一 + give-select 可解析(对称绑定不悬空)
-    reg = rv2.load_resources()
+    reg = rres.load_resources()
     seen_r = set()
     for r in reg.get("resources", []):
         nm = r.get("name")
@@ -230,7 +230,7 @@ def main():
         for it in (give if isinstance(give, list) else [give]):
             if isinstance(it, dict) and "select" in it:
                 try:
-                    rv2.select_resources(it["select"], reg)   # 解析+求值不抛 = selector 合法
+                    rres.select_resources(it["select"], reg)   # 解析+求值不抛 = selector 合法
                 except Exception as e:
                     errs.append(f"[资源] binding give-select {it['select']!r} 非法:{e}")
 

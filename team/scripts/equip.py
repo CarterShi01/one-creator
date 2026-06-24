@@ -25,11 +25,11 @@ import sys
 import urllib.request
 
 try:
-    import yaml  # noqa: F401  (roster_v2 / _load 用)
+    import yaml  # noqa: F401  (roster_resolver / _load 用)
 except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml")
 
-import roster_v2 as rv2   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
+import roster_resolver as rres   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
 
 TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -60,16 +60,16 @@ def _resolve_scope(roster, project, role, scope_select, any_select=None):
        即创始人把某资源 pin 到本项目、即便无角色 bind 也浮出)。
     返回 (resolved{skills,tools}, scope_label)。"""
     if any_select:
-        rs = rv2.select_resources(any_select)
+        rs = rres.select_resources(any_select)
         sk = sorted(r["name"] for r in rs if r["kind"] == "skill")
         tl = sorted(r["name"] for r in rs if r["kind"] in ("mcp", "cli"))
         return {"skills": sk, "tools": tl}, f"--any '{any_select}'(全注册表逃生舱)"
     if scope_select:
-        r = rv2.scope_resources(roster, scope_select, role)
+        r = rres.scope_resources(roster, scope_select, role)
         return r, f"scope='{scope_select}'" + (f" role={role}" if role else "")
-    r = rv2.project_resources(roster, project, role)
+    r = rres.project_resources(roster, project, role)
     # 资源 label 派生:本项目独占(labels.project==project)资源,补进候选(角色没 bind 也浮出)
-    pinned = [x for x in rv2.load_resources().get("resources", [])
+    pinned = [x for x in rres.load_resources().get("resources", [])
               if (x.get("labels") or {}).get("project") == project]
     skills = sorted(set(r["skills"]) | {x["name"] for x in pinned if x["kind"] == "skill"})
     tools = sorted(set(r["tools"]) | {x["name"] for x in pinned if x["kind"] in ("mcp", "cli")})
@@ -78,12 +78,12 @@ def _resolve_scope(roster, project, role, scope_select, any_select=None):
 
 def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None):
     # roster v2 selector 是单一真相源(旧 capability_scope 已退役,ADR 0034)。
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     resolved, label = _resolve_scope(roster, project, role, scope_select, any_select)
     if any_select:
         print("# ⚠ --any 逃生舱:绕过 roster 作用域、从全注册表选。装前请写一行理由(防能力面无序膨胀)。")
-    skdesc = rv2.skill_descriptions()   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml）
-    tools = rv2.tools_view()            # ADR 0036:派生自 resources.yaml(取代 tools.yaml）
+    skdesc = rres.skill_descriptions()   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml）
+    tools = rres.tools_view()            # ADR 0036:派生自 resources.yaml(取代 tools.yaml）
     cands = ([f"[skill] {s}: {skdesc.get(s, '')}" for s in resolved["skills"]]
              + [f"[tool] {t}: {tools.get(t, {}).get('does', '')}" for t in resolved["tools"]])
     if not cands:

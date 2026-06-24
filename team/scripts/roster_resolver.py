@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""roster_v2.py — team 元模型 v2 的编译期核心(ADR 0034)。
+"""roster_resolver.py — team 元模型 v2 的编译期核心(ADR 0034)。
 
 纯函数,运行期不可见(Hermes 只见展开后的扁平 profile)。三件事:
   1. selector 求值器        —— key op value + and/or/not + '*';就近覆盖按特异度。
@@ -9,8 +9,8 @@
 吸收 capability_scope.py 的"按 project/role 限定"——那只是 selector 的特例(select: project==X / name==role)。
 
 CLI:
-  python3 roster_v2.py --selftest [<roster.yaml>]   # 对样例 fixture 跑求值/渲染自测
-  python3 roster_v2.py --resolve <role> [<roster.yaml>]  # 打印某角色解析出的资源 + 渲染产物
+  python3 roster_resolver.py --selftest [<roster.yaml>]   # 对样例 fixture 跑求值/渲染自测
+  python3 roster_resolver.py --resolve <role> [<roster.yaml>]  # 打印某角色解析出的资源 + 渲染产物
 """
 import json
 import os
@@ -21,7 +21,7 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
-EXAMPLE = os.path.join(TEAM, "schema", "roster.v2.example.yaml")
+EXAMPLE = os.path.join(TEAM, "schema", "roster.example.yaml")
 RESOURCES = os.path.join(TEAM, "core", "resources.yaml")   # 统一资源注册表(单一真相源)
 
 RESOURCE_KINDS = ("skill", "mcp", "cc-plugin", "toolset")
@@ -655,7 +655,7 @@ def selftest(path=None):
     if desc["summary"].strip() not in hstr or card["description"] != desc["summary"].strip():
         errs.append("string↔card 同源不变式破")
 
-    print("=== roster_v2 selftest ===")
+    print("=== roster_resolver selftest ===")
     print(f"selector 用例={len(sel_cases)} · 解析角色={list(res)} · 渲染=cto")
     if errs:
         for e in errs:

@@ -123,4 +123,4 @@ squad 真相**脑侧按 slug 存**(`hermes-home/projects/<slug>/squad.yaml`,随 
 
 ## 待补 / 证据
 - 端到端:`/work plan` 单卡 + 完整各一、本地无卡委派 各跑通一次(ADR 0038 阶段 7)。
-- 现状代码:`team/bridge/commands/{team,work}.md`(命令 spec)· `team/bridge/cc/apply.sh`(物化)· `brain-mcp/{team,work}_api.py`(意图)· `team/scripts/{equip,roster_v2}.py`。
+- 现状代码:`team/bridge/commands/{team,work}.md`(命令 spec)· `team/bridge/cc/apply.sh`(物化)· `brain-mcp/{team,work}_api.py`(意图)· `team/scripts/{equip,roster_resolver}.py`。

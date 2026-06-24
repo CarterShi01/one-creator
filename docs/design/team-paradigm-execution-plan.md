@@ -21,7 +21,7 @@ last_reconciled: "2026-06-24"
 - **brain-mcp 0 改动** —— 所有物化/反向投射在 team adapter 层;**不准 if-platform / if-kind 进 L2 核心**。
 - **路由面不感知物化** —— dispatcher 只按 role description 路由;plugin/workflow 是携带装备,不进路由面。
 - **glue-only,不造平行系统** —— 复用 ruler / agentgateway / workflow_v2 / team-builder / `/learn` 引擎 / 记忆 promote 门型;缺什么回既有件加,不另起炉灶。
-- **每阶段过门**:`validate_roster.py --selftest --regen` + roster_v2/manifest/projector selftest + `check_doc_drift.py` + CI `team-roster-validate` 全绿才算完。
+- **每阶段过门**:`validate_roster.py --selftest --regen` + roster_resolver/manifest/projector selftest + `check_doc_drift.py` + CI `team-roster-validate` 全绿才算完。
 - **不预建空件** —— kind/squad 槽只在有真资源时才加(不预铺 cc-workflow/cc-command 空 kind)。
 - **不静默截断/铺平** —— 任何上限(路由标签数、top-N)必须 `log` 出来。
 - **架构显著的阶段必须先出 ADR**(P3/P6);纯机械阶段(P1/P2/P7)不需要。
@@ -45,7 +45,7 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 - **改什么**(全是 `does:` → `description:`):
   - `team/core/resources.yaml`:68 条资源的 `does:` 字段。
   - `team/schema/core/resources.schema.json`:property 重命名(保持 required 不变)。
-  - 消费者:`equip.py:88` · `gen-portal-view.py:44/57/65/76-77/90-91/108` · `gen-roster-view.py:33` · `roster_v2.py:466/476/486` · `team_tools.py:264`。
+  - 消费者:`equip.py:88` · `gen-portal-view.py:44/57/65/76-77/90-91/108` · `gen-roster-view.py:33` · `roster_resolver.py:466/476/486` · `team_tools.py:264`。
   - regen:`.gen/`(portal.json / roster views / TEAM.md)。
 - **怎么验**:`validate_roster --selftest --regen` 全绿;`git grep -n '\bdoes\b' team/` 在改后**清零**(除注释解释);`.gen` 重生成无报错。
 - **回滚**:单次 revert(纯重命名)。
@@ -76,7 +76,7 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
   - **ADR 0045**:决议 portable vs hand-bound 判据、hand 编进 hand-bound kind 名、cc-plugin 正名、toolset 出资源、cli 归类;`design_refs: [team-paradigm, capability-materialization]`。
   - `team/schema/core/resources.schema.json`:给资源加 `portability: portable | hand-bound`(机器可校验);hand-bound kind 名须带 hand 前缀。
   - `team/core/resources.yaml`:`plugin → cc-plugin`(27 条);逐条标 portability;**修 `:301` 等 cc-plugin 的 `hand:'*'` → `hand: cc`**(改名后结构上不可能再错);`toolset`(8 条)移出资源 → 引擎原生位(或单列 enforcement);`cli`(8 条,如 gh)归类(portable + install-hint,沿用 projector 发安装提示)。
-  - `team/scripts/roster_v2.py`:`RESOURCE_KINDS`(:27)更新(`plugin→cc-plugin`)。
+  - `team/scripts/roster_resolver.py`:`RESOURCE_KINDS`(:27)更新(`plugin→cc-plugin`)。
   - `team/scripts/validate_roster.py`:加不变式 —— **hand-bound kind ⇒ kind 名带 hand 前缀 且 `labels.hand == 该 hand`(≠ `'*'`)**;portable ⇒ 可 `hand:'*'`。(结构性抓住 `hand:'*'` bug。)
 - **怎么验**:validator 抓"hand-bound 资源标 hand:'*'";gen-profiles regen;全 selftest;CI。
 - **回滚**:revert + ADR 标 superseded。
@@ -107,7 +107,7 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 - **目标**:让角色的 A2A 能力面**真实反映装备** —— 一次闭合 team-paradigm §6 三件:A2A 卡 skills 非空 / "ROLE = bind 拼成 A2A" 成立 / 资源 `description` 升为 A2A `skill.description` 功能件。
 - **前置**:P1(description 作 skill.description 源)+ P3(kind 家族:只广告 portable 可感知件)。
 - **改什么**:
-  - `team/scripts/roster_v2.py`:gen/manifest 期从 `resolve_resources` 派生 `descriptor.skills[]` —— 每个绑定的可感知能力 → 一个 A2A `AgentSkill {id, name, description(取自资源 description), tags}`;保留 descriptor 手写覆盖能力。
+  - `team/scripts/roster_resolver.py`:gen/manifest 期从 `resolve_resources` 派生 `descriptor.skills[]` —— 每个绑定的可感知能力 → 一个 A2A `AgentSkill {id, name, description(取自资源 description), tags}`;保留 descriptor 手写覆盖能力。
   - `render_agent_card` / `render_hermes_description`:skills 现非空;**`render_hermes_description` 给路由行的技能标签设上限/截断**(防"名字汤"——多装备时路由行膨胀)。
   - `team/scripts/validate_roster.py`:加 `descriptor.skills ⊆ resolved resources`(无幻影技能);card↔string 同源不变式仍守。
 - **怎么验**:regen → agent-cards skills 非空;**路由准确率门** —— 改前/改后跑 `team-ops/routing/score_native.py` + `checkup.py`,**准确率不得回退**(守 team-roster §197「盲改 description 降 80→75」教训);若回退则收窄派生范围/调标签上限。
@@ -186,5 +186,5 @@ P8 资源PK / 多hand验证(workflow 线,future,独立) ────────
 
 ## 关联
 - [`team-paradigm.md`](team-paradigm.md)(范式 + §11 决议清单,本计划的来源)· [`capability-materialization.md`](capability-materialization.md)(P3/P4 的诊断来源)· [`team-meta-model.md`](team-meta-model.md)(骨架)· [`team-roster.md`](team-roster.md)(路由准确率/盲改 description 教训)。
-- 代码锚点:`team/core/resources.yaml` · `team/schema/{roster,resources}.schema.json` · `team/scripts/{roster_v2,validate_roster,gen-profiles,projector,equip}.py` · `team/bridge/{commands,cc/hooks,hands.yaml}` · `brain-mcp/selftest_squad.py` · `team/team-ops/routing/score_native.py`。
+- 代码锚点:`team/core/resources.yaml` · `team/schema/{roster,resources}.schema.json` · `team/scripts/{roster_resolver,validate_roster,gen-profiles,projector,equip}.py` · `team/bridge/{commands,cc/hooks,hands.yaml}` · `brain-mcp/selftest_squad.py` · `team/team-ops/routing/score_native.py`。
 - 拟出 ADR:**0045**(kind 二族 + hand-fused + (kind×hand) 物化器)· **0046**(反向投射 + 有门 skill-promote)。

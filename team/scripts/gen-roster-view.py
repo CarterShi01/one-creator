@@ -4,7 +4,7 @@
 webui 的 static/team.js 在客户端解析 roster 并直读 v1 扁平字段
 (r.division / r.tier / r.autonomy / r.hand / r.does / r.skills / r.mcp / r.plugins / r.toolsets)。
 v2 roster 把这些挪进了 labels / descriptor / bind,team.js 直读全是 undefined → 组织树塌成
-一个 `undefined` division。role_view()(roster_v2.py)是 v2→v1 形状的唯一真相源(它持有
+一个 `undefined` division。role_view()(roster_resolver.py)是 v2→v1 形状的唯一真相源(它持有
 selector 绑定引擎:组级继承 + 就近覆盖)。这里在 gen 时跑它(Python 才有 v2 绑定引擎),
 产出 team/.gen/roster.v1.json,由 webui 后端 team_routes.py 直接发给前端 → webui 永远
 不在 JS 里复刻 v2 绑定逻辑(避免声明↔现实漂移)。
@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import roster_v2 as rv2  # noqa: E402
+import roster_resolver as rres  # noqa: E402
 import yaml  # noqa: E402
 
 
@@ -29,7 +29,7 @@ def build(roster):
     for r in roles:
         if not (isinstance(r, dict) and r.get("name")):
             continue
-        v = rv2.role_view(r, roster)
+        v = rres.role_view(r, roster)
         v["does"] = v.get("description", "")  # team.js 表格列读 r.does
         views.append(v)
     # defaults 留空:每个角色的 plugins/skills 已 role_view 完全解析(含继承),

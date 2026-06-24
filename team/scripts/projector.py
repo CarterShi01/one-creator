@@ -25,7 +25,7 @@ import sys
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import roster_v2 as rv2     # substrate(资源真相源)
+import roster_resolver as rres     # substrate(资源真相源)
 import manifest as mf       # 统一 Manifest IR
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,7 +97,7 @@ def ruler_available():
 def plan(project, role=None, include_planned=True):
     """生成多引擎 dry-run 视图:该 scope 下每个平台该有哪些 skill/tool + 原生目标 + 后端。
     资源解析经 Manifest IR(scope 线);平台落点 = hands.yaml projection.content。"""
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     m = mf.manifest_for_scope(project=project, role=role, roster=roster)
     skills = mf.manifest_skills(m)
     mcp = m["resources"]["mcp"]
@@ -106,7 +106,7 @@ def plan(project, role=None, include_planned=True):
     for eng in engines:
         tools = [{"name": e["name"], "expose": "direct",
                   "transport": e.get("transport"), "endpoint": e.get("endpoint"),
-                  "kind": rv2.tools_view().get(e["name"], {}).get("kind")} for e in mcp]
+                  "kind": rres.tools_view().get(e["name"], {}).get("kind")} for e in mcp]
         out["platforms"][eng] = {
             "targets": platform_targets(eng),
             "backend": platform_backend(eng),
@@ -305,8 +305,8 @@ def selftest():
             errs.append(f"hands.yaml {e} 缺 projection.content(加平台必填)")
 
     # ★统一入口:project(manifest, engine)★ + 真 .ruler/ 产出
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
-    mprof = mf.manifest_for_profile(rv2.role_by_name(roster, "dev"), roster)
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    mprof = mf.manifest_for_profile(rres.role_by_name(roster, "dev"), roster)
     stage, ns, nt = emit_ruler(mprof, "selftest-dev")
     rdir = os.path.join(stage, ".ruler")
     if not os.path.isfile(os.path.join(rdir, "ruler.toml")):
@@ -323,7 +323,7 @@ def selftest():
 
     # ★失明结构不变式★:equip/ruler 线只能投 resources.yaml 里的资源;注册表绝不含 brain-mcp
     # 板/特权工具(team_*/plan_commit/recall_board/board)→ ruler 投不出板权限。worker 失明面归 cc-apply(self)。
-    _priv = [r["name"] for r in rv2.load_resources().get("resources", [])
+    _priv = [r["name"] for r in rres.load_resources().get("resources", [])
              if any(k in r["name"].lower() for k in ("team_", "plan_commit", "recall_board", "brain-mcp"))]
     if _priv:
         errs.append(f"失明不变式破:resources.yaml 含特权/板工具 {_priv}(equip/ruler 不该能投板权限)")

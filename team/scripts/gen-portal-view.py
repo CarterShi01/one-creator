@@ -2,13 +2,13 @@
 """gen-portal-view.py — 生成 webui Team 资源门户用的 portal.json(design/team-portal-ui.md)。
 
 门户是 resource-centric:中心=资源,角色=消费者。前端**零绑定逻辑**——所有 selector/继承
-解析在 gen 期(Python 才有 roster_v2 绑定引擎)跑完,产出扁平 portal.json 给前端只渲染。
+解析在 gen 期(Python 才有 roster_resolver 绑定引擎)跑完,产出扁平 portal.json 给前端只渲染。
 同 gen-roster-view.py 原则(避免声明↔现实漂移):webui 永不在 JS 复刻 v2 绑定。
 
 P1 范围(资源库存):resources[](含反向依赖 consumers + health 徽章)· roles[] · marketplaces · stats。
 P2/P3 再加 matrix(资源×角色三态)· pipeline(真相源→手血缘)· planes。
 
-跟 brain-mcp/team_tools 与 gen-roster-view 同源:都经 roster_v2,座舱/webui/门户看同一份解析。
+跟 brain-mcp/team_tools 与 gen-roster-view 同源:都经 roster_resolver,座舱/webui/门户看同一份解析。
 """
 import json
 import os
@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
-import roster_v2 as rv2  # noqa: E402
+import roster_resolver as rres  # noqa: E402
 
 
 def _toks(s):
@@ -81,8 +81,8 @@ def _suggestions():
 
 
 def build():
-    roster = rv2.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
-    reg = rv2.load_resources()
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    reg = rres.load_resources()
     resources = reg.get("resources", []) or []
     marketplaces = reg.get("marketplaces", {}) or {}
     roles = [r for r in roster.get("roles", []) or [] if isinstance(r, dict) and r.get("name")]
@@ -91,18 +91,18 @@ def build():
     # 三态来源:direct=角色自己的 bind(name 级);inherited=组级 bindings 就近覆盖得到。
     role_views, consumers, c_direct, c_inherit = [], {}, {}, {}
     for r in roles:
-        rv = rv2.role_view(r, roster)
-        res = rv2.resolve_resources(r, roster, reg)
+        rv = rres.role_view(r, roster)
+        res = rres.resolve_resources(r, roster, reg)
         direct = set()                                   # (kind,name) 来自角色 bind
         for item in (r.get("bind") or []):
-            for kind, nm in rv2._as_refs(item, reg):
+            for kind, nm in rres._as_refs(item, reg):
                 direct.add((kind, nm))
         role_views.append({
             "name": rv["name"], "division": rv.get("division"), "tier": rv.get("tier"),
             "autonomy": rv.get("autonomy"), "hand": rv.get("hand"),
             "is_orchestrator": rv.get("is_orchestrator", False),
             "does": rv.get("description", ""),
-            "resources": {k: res.get(k, []) for k in rv2.RESOURCE_KINDS},
+            "resources": {k: res.get(k, []) for k in rres.RESOURCE_KINDS},
         })
         for kind, names in res.items():
             for n in names:

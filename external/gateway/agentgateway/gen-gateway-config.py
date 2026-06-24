@@ -20,7 +20,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.join(REPO, "team", "scripts"))
-import roster_v2 as rv2  # noqa: E402
+import roster_resolver as rres  # noqa: E402
 
 
 def leaf_mcp_endpoints(registry):
@@ -71,7 +71,7 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
     routes = []
     for role in roster.get("roles", []):
         name = role.get("name")
-        bound = rv2.resolve_resources(role, roster, registry).get("mcp", [])
+        bound = rres.resolve_resources(role, roster, registry).get("mcp", [])
         sub = [m for m in bound if m in leaf]    # 只取 leaf 服务件(底座/控制面已排除)
         if not sub:
             continue
@@ -81,7 +81,7 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
                 {"name": m, "mcp": {"host": leaf[m]}} for m in sub
             ]}}],
         }
-        allow = rv2.resolve_mcp_allow(role, roster)
+        allow = rres.resolve_mcp_allow(role, roster)
         if any(allow.get(m) is not None for m in sub):   # 有 target 被收窄 → 加工具级 authz
             route["policies"] = {"mcpAuthorization": {"rules": _mcp_authz_rules(sub, allow)}}
         routes.append(route)
@@ -93,8 +93,8 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
 
 def _selftest():
     # 用真 roster:有 leaf mcp 的 profile 各出一条收窄路由,且不含底座(a-browser substrate)/brain-mcp
-    roster = rv2.load_roster(os.path.join(REPO, "team", "core", "roster.yaml"))
-    reg = rv2.load_resources()
+    roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml"))
+    reg = rres.load_resources()
     cfg = build_config(roster, reg)
     ok = True
 
@@ -146,7 +146,7 @@ if __name__ == "__main__":
             out = a[i + 1]; i += 2
         else:
             i += 1
-    cfg = build_config(rv2.load_roster(roster_path), rv2.load_resources())
+    cfg = build_config(rres.load_roster(roster_path), rres.load_resources())
     text = yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False)
     if out:
         open(out, "w", encoding="utf-8").write(text)
