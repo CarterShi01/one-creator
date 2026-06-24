@@ -12,7 +12,7 @@ ADR 0020 把交互/发起闭合在手(CC),但 Hermes 的核心价值是「从跟
 
   ② skill 自进化(reflux v2,每周,见 ADR 0021 2026-06-14 修订 + docs/research/oc-1n-modeling/reflux-v2-design.md):
      **本模块只管 deposit 与 digest**;真正的「喂活脑」由 agent 容器侧的
-     team/scripts/oc-reflux-reflect.py 经公开 CLI `hermes chat`(ADR 0033 步②,memory 默认开)做(per-role:在每个
+     brain-mcp/oc-reflux-reflect.py 经公开 CLI `hermes chat`(ADR 0033 步②,memory 默认开)做(per-role:在每个
      角色 profile 下把该角色本周 digest 沉淀成该角色自己的 skill,curator 治理)。
      —— v1 的 ":8642 POST 伪造 primary turn" 已删(reinvented-wheel + 耦合内部默认值,审计判 off-track)。
 
@@ -118,7 +118,7 @@ def _rotate_pending():
 
 # ── ② weekly reflect INPUT: group the pending digest by role ─────────────────
 # The reflect itself — `hermes chat` per role (ADR 0033 step②) → role-scoped skill
-# self-evolution — lives agent-side in team/scripts/oc-reflux-reflect.py (only that
+# self-evolution — lives agent-side in brain-mcp/oc-reflux-reflect.py (only that
 # container can import run_agent). This module only prepares + rotates its input.
 
 

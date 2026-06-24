@@ -51,8 +51,8 @@ PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:he
 _PROD = [os.path.join(HERE, f) for f in os.listdir(HERE)
          if f.endswith(".py") and not f.startswith("selftest") and f != "hermes_native.py"]
 _PROD += [os.path.join(REPO, "team", "team-ops", "routing", "score_native.py"),
-          os.path.join(REPO, "team", "scripts", "oc-reflux-reflect.py"),
           os.path.join(REPO, "workflows", "scripts", "workflow.py")]
+# 注:oc-reflux-reflect.py 现在 brain-mcp/ 内,已由上面 listdir(HERE) 自动纳入。
 
 
 def _src(p):

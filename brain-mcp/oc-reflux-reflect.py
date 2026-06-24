@@ -25,13 +25,14 @@ import sys
 import tempfile
 import time
 
-# reflux 模块(deposit/digest/rotate)——agent 容器把 ./brain-mcp 挂到 /one-creator/brain-mcp:ro
-BRAIN_MCP = os.environ.get("OC_BRAIN_MCP_DIR", "/one-creator/brain-mcp")
+# reflux 模块(deposit/digest/rotate)= 同目录兄弟(本文件已在 brain-mcp/);env 覆盖供容器
+BRAIN_MCP = os.environ.get("OC_BRAIN_MCP_DIR", os.path.dirname(os.path.abspath(__file__)))
 if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
 
 # team/scripts 上 path → 复用 oc_paths(OC 母项目台账规范路径,单一真相源)
-_SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # brain-mcp/ 上一级 = repo 根
+_SCRIPTS = os.path.join(_REPO, "team", "scripts")
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 import oc_paths  # noqa: E402
