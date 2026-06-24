@@ -208,7 +208,7 @@ def _card_worker() -> int:
     if not (card and run_id):
         print("oc-discuss card-worker: 缺 HERMES_KANBAN_TASK/RUN_ID", file=sys.stderr)
         return 2
-    brain = os.environ.get("OC_BRAIN_MCP_DIR", "/one-creator/brain-mcp")
+    brain = os.environ.get("OC_BRAIN_MCP_DIR", os.path.dirname(os.path.abspath(__file__)))  # 本文件已在 brain-mcp/
     if brain not in sys.path:
         sys.path.insert(0, brain)
     import kanban_tools as K  # noqa: E402 — 容器内 brain-mcp(同 reflux-reflect 的 sys.path 技巧)
