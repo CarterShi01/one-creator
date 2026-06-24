@@ -1,14 +1,12 @@
 ---
 doc: design
 title: "core 字段对齐三协议(Agent Skills / MCP / A2A)— 决策记录 + 分步执行计划"
-refs:
-  - docs/reference/agent-standard-protocols.md   # 三协议字段权威学习文档(本计划的标准依据)
-  - docs/design/resource-model.md                # 资源模型(三层/两族/两模式)
 last_reconciled: "2026-06-24"
-status: landed
 ---
 
 # core 字段对齐三协议 — 决策记录 + 执行计划
+
+> 状态:landed。依据:[`../reference/agent-standard-protocols.md`](../reference/agent-standard-protocols.md)(三协议字段权威学习文档)· [`resource-model.md`](resource-model.md)(资源模型 三层/两族/两模式)。
 
 > **目标(创始人钦定)**:core 两文件的**字段与业界协议完全对齐**——能用协议字段就用协议的**确切名字+结构**;
 > 只为 OC 自身架构/功能,在协议**没有**的地方加字段,且这些扩展走**协议自带的扩展槽**或带命名空间。

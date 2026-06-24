@@ -1,123 +1,88 @@
-# team/ — 我的 agent 天团(team-as-code · monorepo-of-profile-distributions)
+# team/ — 我的 agent 天团(team-as-code)
 
-> 🧭 **架构 / 现状以设计文档为准**:[`../docs/design/team-roster.md`](../docs/design/team-roster.md)(team 子系统的当前状态 + 概念模型)。
-> 本 README = 该子系统的**操作面**(目录 / 用法 / 加角色 / 迁移);架构真相不在这里复述,见设计文档(单一真相源,ADR-0030)。
-<!-- design-ref: team-roster -->
+> 🧭 **架构/现状以设计文档为准**:[`../docs/design/team-layout.md`](../docs/design/team-layout.md)(顶层目录设计)+
+> [`team-roster.md`](../docs/design/team-roster.md)/[`team-paradigm.md`](../docs/design/team-paradigm.md)(概念模型)。
+> 本 README = 该子系统的**操作面**(目录/用法);架构真相不在这里复述(ADR-0030)。
+<!-- design-ref: team-layout -->
 
-把"团队建设"列为系统一级目标:**一处声明 + 版本化 + 一眼看清整个团队的能力集**(profile→skill→tool→workmode + 什么事交给谁),迁移环境一条命令重建。
-设计依据见 [`../docs/team-references.md`](../docs/team-references.md)(业界调研:Hermes profile-distribution + A2A AgentCard + squad 布局)。
+一处声明 + 版本化 + 一眼看清整个团队的能力集,迁移环境一条命令重建。
 
-## 心智模型:team/ = 蓝图,hermes-home = 实例(ADR 0014/0015)
-- **唯一真相源 = `roster.yaml`**(谁存在 + 点菜:tier/division/autonomy/hand/toolsets/disabled_toolsets/skills/mcp/plugins + `description`=路由面)。
-- **`roles/<role>.md` = 每个角色的身份(扁平一个 .md = SOUL/人格,唯一不可派生的 per-role 物)。**
-- **Hermes 分发样板(config/distribution)不手存,物化时生成**:`gen-profiles.py` 经 Manifest IR(`manifest.py`)从 `roster + roles/*.md + skills/ + resources.yaml`
-  展开成 `.gen/profiles/<role>/`(SOUL+config.overrides+distribution),`install-team.sh` 再单向 git→机器。(ADR 0036:编译器三段式 substrate→manifest→projector。)
-- **`hermes-home/profiles/<role>/` = 装出来的运行实例**(+ memories/sessions/creds/state,**永不被覆盖**)。
-- 改一个角色 = 改 `roles/<role>.md` 或 `roster.yaml` 一行 → `install-team.sh` → 生效;`git diff` 就是能力变更记录。
+## 组织公理(新文件先问它属于哪一层)
 
-## 概念模型(profile = 业界 L2 Agent)→ 见设计文档
-**概念模型(三层 L1–L3 · profile=业界 Agent · `hand` 第四维 · 逐框架对照表 · 复用红利)= 架构真相,住设计文档**,本 README 不复述(单一真相源,防漂移,ADR-0030):
-→ [`../docs/design/team-roster.md`](../docs/design/team-roster.md) **§三层概念(与业界对齐)**。
+> **team/ = 一份声明源(core),被确定性编译器物化到多手(materialize),被 team-builder 治理(team-ops),被验证(eval)。**
+> 声明 → `core/` · 机械物化 → `materialize/` · team-builder 治理动作 → `team-ops/` · 交付物验证 → `eval/`。
+> **答不出 = 不属于 team**:运行时(意图/squad/bridge worker/reflux 闭环)→ `brain-mcp/`;底座 → infra;外部件 → `reference/`。
+> **永远不再有名叫 `scripts` 的筐。**
 
-## 目录(ADR 0016:catalog 壳解散 —— 原生件归原生层、OC 件归 OC 层;文档进 docs/,生成物进 .gen/)
+## 目录
+
 ```
 team/
-├── README.md
-├── roster.yaml ★         # 唯一真相源:23 角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/disabled_toolsets)
-├── roles/                # 角色身份(每个 = 一个扁平 .md = SOUL/人格)→ 物化成原生 profile 的 SOUL.md
-│   ├── dev.md  cto.md …  #   23 个角色 + _HUMAN.md(真人角色声明,不建 agent)
-├── skills/               # 〈原生〉自建 SKILL.md(writing-plans / write-adr-from-decision)→ profile skills/
-├── resources.yaml ★      # 〈ADR 0036〉统一资源注册表:skill/mcp/cli/plugin/toolset(带 labels)+ marketplaces
-│                         #   合并了旧 tools.yaml + capability-descriptions.yaml + bridge/plugins.yaml(三表合一)
-├── bridge/               # ★〈OC〉external_bridge + 外部执行层(原生没有)
-│   ├── hands.yaml      #   执行器(CC/Codex)descriptor 注册表 + projection(ruler|self 后端)
-│   ├── cc/               #   CC 执行器「工作模式」投影(/work · hooks · tool-policy;←原 harness/cc)
-│   └── README.md         #   external_bridge = OC 唯一特殊 work
-├── team-ops/             # ★〈OC〉团队健康闭环:借 harness 方法论管原生队(底座复用+薄操作面)
-│   ├── binding.md        #   ★字典:harness 概念→Hermes 映射+复用/N/A(操作面心脏)
-│   ├── STEWARDSHIP.md    #   playbook:加/改/合角色 + 定期体检(你照着走的纪律)
-│   ├── checkup.py        #   机械脊柱:一键体检(审计+跑混淆,直接能跑)
-│   ├── patterns.md       #   6 模式→spawn/decompose 绑定(定义在 reference/harness)
-│   └── routing/          #   路由遥测传感器(score_native[--repeat] · gate · bench · 探针)
-├── scripts/              # 物化(声明→运行态)+ 成本闸
-│   ├── install-team.sh   #   team → hermes-home 单向安装
-│   ├── gen-profiles.py   #   ★从 roster+roles/*.md 生成 .gen/profiles/<role>/ 分发样板(install 先跑它)
-│   ├── gen-team.sh       #   roster → .gen/TEAM.md ·  gen-handoff-roles.py ·  project.sh
-│   └── cc.sh  cc-headless-guard.sh   # ③ headless 成本闸
-├── docs/                 # routing.md(任务→角色+交接)· HANDS.md(加手标准)
-├── eval/                 # 测『工作』:执行真值独立核验(validators:dev/qa/security)
-├── reference/            # 外部 OSS 参考(只挖不跑;git submodule)
-└── .gen/                 # ★生成物(勿手编):TEAM.md(提交)· profiles/(gitignored 物化 staging)
+├── core/            ① 源:唯一手写真相源
+│   ├── roster.yaml(+schema)   名册:有哪些角色 + 配装(labels/descriptor/bind)
+│   ├── roles/<role>.md         角色身份 SOUL(物化成原生 profile 的 SOUL.md)
+│   ├── resources.yaml(+schema) 统一资源注册表:skill/mcp/cli/cc-plugin/toolset
+│   ├── skills/<name>.md         OC 自建 SKILL.md 本体
+│   └── roster.example.yaml      roster v2 样例
+├── materialize/     ② 确定性编译器:core → 运行的手(无 agent;机器/CI 跑)
+│   ├── resolve/     解析:roster_resolver(selector/绑定/双渲染)+ oc_paths(brain-mcp 也 import)
+│   ├── check/       校验闸:validate_roster + check_doc_drift(声明↔现实漂移即红)
+│   ├── assemble/    组装平台无关 IR:manifest(+schema)
+│   ├── render/      per-hand 后端(加手=加子目录):dispatch.sh + projector + hands.yaml + hooks.yaml +
+│   │                  cc/ codex/ hermes/(gen-profiles)+ commands/(命令 spec)+ plugins.py
+│   ├── install/     部署到运行实例:install-team.sh + oc-init.sh
+│   └── views/       派生只读视图:gen-team / gen-portal-view / gen-roster-view / gen-handoff-roles
+├── team-ops/        ③ 治理:team-builder agent 的 9 步生命链路 + 治理闭环(经 team-ops-mcp)
+│   ├── pipeline/    discover→evaluate→vet→ingest→apply(ingest = 反向摄取 promote/reverse-import)
+│   ├── measure/     路由遥测 / 混淆矩阵 / checkup / methodology
+│   ├── recommend/   咨询/推荐引擎:equip(/team equip)+ resource_pk
+│   └── mcp/         team-ops-mcp:把 pipeline 暴露成 typed 工具
+├── eval/            ④ 验证:交付物独立真值核验(validators:dev/qa/security/mongolist)
+├── reference/       外部 OSS(submodule,只挖不跑)
+├── docs/            操作面文档(routing.md · HANDS.md)
+└── .gen/            ★生成物(勿手编):TEAM.md · portal.json · roster.v1.json · profiles/ · agent-cards/
 ```
-> **质量两分(测团队 vs 测工作)**:`team-ops/`(含 routing 遥测)= 团队设计对不对(闭环);
-> `eval/` = 已交付工作对不对(独立核验)。〈OC〉增量:`bridge/`(外部执行层)+ `team-ops/`(团队健康闭环)。
 
-## 花名册(创业团队)
-**全景 + 带标记的组织树见 `.gen/TEAM.md`(★生成,真相源;计数以它为准)。** 按 division:
-- **leadership**:cto(只路由总指挥)· team-consult(咨询)· team-discuss(议事 chair)· ruthless-vc(项目级)
-- **engineering**:architect · dev · frontend · qa · security · code-reviewer · devops
-- **product/design/data**:pm · designer · data
-- **gtm-marketing**:content-writer · seo · social-media · growth · marketing-lead
-- **gtm-sales / ops / strategy**:sales · finance · support · researcher
-- **meta(治理 OC 自身)**:oc-revolution(自我进化提案)· team-builder(团队管理入口)
-- **knowledge(项目级 @notebook-manager)**:notebook-gardener · notebook-synthesizer · notebook-editor
-- **👤 human-only(不建 agent)**:founder-ceo · legal · accounting(见 `roles/_HUMAN.md`)
-
-**tier**:`core`(默认装:cto/team-consult/team-discuss/architect/dev/frontend/qa/security/pm/oc-revolution/team-builder/ruthless-vc)· `optional`(`--all` 才装,gtm/ops/strategy/knowledge 等)。
-**autonomy**(尊重 build-vs-buy):`autonomous`(可自跑:工程/研究/编码审)· `hitl-assistant`(产草稿、创始人拍板;对外/不可逆动作必须人工门)。
-**project**:`ruthless-vc`@idea-factory · `notebook-*`@notebook-manager(只对该项目部署/可见;缺省=全局)。
-安装:`install-team.sh`(默认 core)/ `install-team.sh --all`(全建)。
+> 读法:`core → materialize → team-ops → eval`,即「声明 → 物化到手 → 治理演化 → 验证」。
+> materialize 内部是一条流水线:`resolve → check → assemble → render → install`(+views 旁路)。
 
 ## 用法
+
 ```bash
 # 重建/同步团队到运行时(容器内;-u hermes 免 chown):
-docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认核心4
-docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all  # 含 optional
+docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh        # 默认 core tier
+docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh --all  # 含 optional
+
 # 改完 roles/<role>.md 或 roster.yaml 后重生成全景:
-bash team/scripts/gen-team.sh        # → .gen/TEAM.md
+bash team/materialize/views/gen-team.sh        # → .gen/TEAM.md(+ roster.v1.json + portal.json)
 ```
 
-## 加一个新角色(ADR 0015:source 端就两处)
-扩 super-team 的标准动作 —— **只写"角色身份"+"花名册一行",样板物化时自动生成**:
+## 加一个新角色(source 端就两处)
 
 ```bash
-# 1) 写人格:roles/<role>.md(就一个文件 = SOUL/身份)。可拷一个相近角色起步:
-cp team/roles/dev.md team/roles/data-engineer.md && $EDITOR team/roles/data-engineer.md
+# 1) 写人格:core/roles/<role>.md(就一个文件 = SOUL/身份)。可拷相近角色起步:
+cp team/core/roles/dev.md team/core/roles/<role>.md && $EDITOR team/core/roles/<role>.md
 
-# 2) 花名册加一行:team/core/roster.yaml 的 roles: 下,从 catalog 里"点菜"
-#    - name: data-engineer
-#      tier: optional            # core=默认装 / optional=--all 才装
-#      division: data
-#      autonomy: autonomous      # 或 hitl-assistant(产草稿、创始人拍板)
-#      hand: claude-code         # 坐哪张椅子(= 默认引擎);none=脑侧编排不下手
-#      toolsets: [hermes-cli, terminal, file, code_execution]
-#      disabled_toolsets: [...]  # 可选:要关掉的 toolset
-#      skills:  [data-science]   # Hermes/marketplace 手艺(名字)
-#      mcp:     [playwright]     # 可选:MCP 工具(端点在 resources.yaml)
-#      plugins: [wshobson/data-engineering]   # CC 插件(marketplace 来源在 resources.yaml)
-#      description: "数据工程:数据管线/质量评估;【交付物】数据管线 / 质量评估;【不做】merge / 部署"
-#                                              # ★唯一路由面(原生 decompose 只读它);边界用 【交付物】/【不做】 写进文本
-#                                              #   (全原生:owns/does_not 已退役,非原生概念)
+# 2) core/roster.yaml 的 roles: 下加一行(labels 硬轴 hand/project 必显式;description=唯一路由面):
+#    - name: <role>
+#      labels: { hand: claude-code, project: "*", division: <div>, tier: optional, autonomy: autonomous }
+#      description: "干什么;【交付物】… ;【不做】…"
+#      bind: [ { toolset: hermes-cli }, { skill: <skill> } ]
 
 # 3) 装 + 重生成全景:
-docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh --all
-bash team/scripts/gen-team.sh        # → .gen/TEAM.md 出现新角色
+docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh --all
+bash team/materialize/views/gen-team.sh
 ```
 
-**就这些。** `config.overrides`/`distribution`/`skills/` 等 Hermes 分发样板**不用手写** —— `install-team.sh` 会先跑
-`gen-profiles.py`(经 `manifest.py` IR)从 roster + `roles/<role>.md` + skills/ + resources.yaml 生成到 `.gen/profiles/<role>/`。
+`config.overrides`/`distribution`/分发样板**不用手写** —— `install-team.sh` 先跑 `materialize/render/hermes/gen-profiles.py`
+(经 `materialize/assemble/manifest.py` IR)从 core 展开成 `.gen/profiles/<role>/`,再单向 git→机器。
 
-- **要新能力?** 才动**统一资源注册表** `resources.yaml`:新 CC 插件 marketplace、新 MCP 端点、新 plugin/skill 资源都加在这一处
-  (旧的 tools.yaml / capability-descriptions.yaml / bridge/plugins.yaml 已三表合一,ADR 0036);自建 skill 的 SKILL.md 仍放 `skills/<name>.md`。已有的直接在 roster 里"点名字"即可。
-- **加中层/部门?** division 只是标签;**拆解集中在 cto 一个编排脑**,别指望中层角色当活的再拆 agent(见 `docs/research/learning-hermes-execution-model.md` 第十一节)。
-- **座位约束**:一个角色的全套 skill 要能装在它 `hand` 那张椅子上;装不下的手艺应分给坐别处的另一个角色(跨执行器 = 跨职业交接 = 卡依赖)。
+## 边界(与 brain-mcp 的缝)
+
+- **team/** = 设计时 as-code(声明 + 编译 + 治理 + 验证)。
+- **brain-mcp/** = 运行时:手经 MCP 调的意图(work/team/squad/learn/recall)+ 运行态(squad/projects/bridge worker)+ **学习闭环本体(reflux)**。
+- **共享缝**:brain-mcp `import materialize/resolve/roster_resolver` 读 `core/roster.yaml` —— team 是源、brain 是消费者。
 
 ## 迁移新机
-`git clone` → `git submodule update --init team/reference/*`(参考项目)→ `install-team.sh` → 能力齐活;
+`git clone` → `git submodule update --init team/reference/*` → `materialize/install/install-team.sh` → 能力齐活;
 记忆/sessions 从 0 或从 one-creator-notebook 备份恢复。**能力(team/,可复现)与记忆(notebook,累积态)解耦、各自一个 git 仓。**
-
-## 设计取舍(为什么这样)
-- **每角色 = 真 distribution**,能力**声明且差异化**(config.overrides + 裁剪 skills),不再 `--clone` 出 N 个一模一样。
-- **TEAM.md 生成**(非手写,从 `roster.yaml`)→ 真"一眼看清"且不漂移;**角色元数据单一真相源 = `roster.yaml`**(不再三处重复:原 agent-card.x-oc / distribution 的重复已去)。
-- 仍 **glue-only**:Hermes 原生 distribution + A2A 标准 + 两个脚本,不 fork、不锁框架。
-- 落地是本仓 `docs/role-capability-and-decision-records.md` §1/§2 的真正实现(能力 = profile-distribution,非手写 catalog)。
