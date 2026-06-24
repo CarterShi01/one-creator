@@ -1,0 +1,216 @@
+---
+doc: design
+title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录四类、skill/契约/review 三分、分发模型与实施计划"
+adrs: ["0044"]
+last_reconciled: "2026-06-25"
+---
+
+# IDP 标准层 + records 标准
+
+> **本章 = OC「标准层」这一面的当前设计 + 一份实施计划。** 它把"OC 里那些声明一次、装进每个项目的标准件"正式认作一个 **IDP(Internal Developer Platform)层**,与会跑的 runtime 脑分开;并把原 `adr/` 正名为 `records/`、补上缺失的 product 根、把 CI 收回到"只守形"、钉死 skill↔契约的消费关系。
+> "为什么这么定"的辩论沉在本章 §6 决策清单(待立 ADR);"实际怎么跑"以代码为准。
+
+## 0. 一句话
+
+**OC = 一人公司的 AI 操作系统 = IDP(标准层,被 install)+ runtime(Hermes 脑,在 run)+ glue。** 本章设计 IDP 层:① 认下 `team/`+`records/`+`workflows/` 是 OC 的 paved-road 标准层(业界成熟模式,非臆想);② `adr/` 正名 `records/`(它管的是四类记录,ADR 只是一类);③ 补 **product/PRD 根**(产品真相的缺失层,是"决策悬在空中"的总根因);④ CI **只守形、判断交 review**;⑤ skill(食谱)消费 records 契约,**schema 不进 skill**;⑥ 分发先 vendor、N 大再 reference-by-version。
+
+## 1. 分层模型:装 vs 跑(承重边界)
+
+one-creator 的自我定义是 **AI 操作系统**(不是 platform)。一个 OS 比一个 IDP 大,它装着两类**生命周期相反**的东西:
+
+```
+one-creator(AI 操作系统)
+├─ IDP 层 = 标准件        声明→install→进项目/profile;版本钉、可 vendored、每项目隔离
+│    team/ · records/ · workflows/ · (将来 lint / scaffold / security…)
+├─ runtime 层 = 脑+控制面  一个常驻 Hermes 实例;跑卡、单写者、学习回路、手桥;不"装进项目"
+└─ glue = 把上面缝起来的薄层
+        ↑ 全程配合 skill(食谱)+ profile(角色)消费
+```
+
+| | IDP 层(标准件) | runtime 层(脑) |
+|---|---|---|
+| 动词 | **被安装** declare→install→runtime | **在运行** 常驻服务 |
+| 数量 | 每项目一份快照 | 永远 1 个 Hermes 实例 |
+| 跑代码吗 | 否(只定标准、铺路) | 是(编排/派卡/学习) |
+| 类比 | ESLint config / Backstage golden path | OS 内核 + 调度器 |
+
+> **为什么这刀承重**:两层生命周期相反——标准件"装"(钉版本、可 vendored、隔离),脑"跑"(单实例、常驻、跨项目)。**若把整个 one-creator 都叫 IDP,就抹掉了"装 vs 跑"这条边界**,而这条边界正是"1 个 Hermes 实例 / profile / workspace 三层别混"成立的根。结论:**IDP ⊊ one-creator**。IDP 是 OS 的标准子层,不是 OS 本身;会跑的那颗脑不是标准件。
+
+## 2. IDP 层 = paved road(业界成熟,非臆想)
+
+"一族 skill 共享一个中央维护、一键装进所有项目的标准底座"——这是软件业最成熟的模式之一,只是各领域名字不同:
+
+| 领域 | 共享标准 | 校验器 | 分发 | 一族消费者 |
+|---|---|---|---|---|
+| JS lint | ESLint shareable config | ESLint | npm `extends` | IDE 修 + pre-commit + CI |
+| 文档 lint | Vale styles(MS/GitLab/RedHat) | Vale | 拉 style 包 | 写作助手 + 本地 + CI |
+| API 契约 | 一份 OpenAPI/JSON Schema | 各 validator | `$ref`/vendored | 生成客户端 + 校验 + 文档 + mock |
+| 提交规范 | Conventional Commits | commitlint | 共享 config + CI | changelog + semantic-release + 写提交助手 |
+| CI 本身 | GitHub reusable workflow | — | `uses: org/repo@v1` | 所有 repo 流水线 |
+| 平台工程 | Backstage `catalog-info.yaml` + 模板 | 中央校验 | 平台团队 stamp | 目录 + TechDocs + N 插件 |
+
+统一名:**Internal Developer Platform / golden path / paved road**。
+
+> **唯一真·新的一点 = "谁来装":由大脑/agent 当安装器把标准 stamp 进项目**。底座(schema/lint/CI/模板/paved-road)是二十年成熟实践,**直接抄、零风险、glue-only**;OC 的增量只在最后一公里的 agent-installer。
+
+## 3. records 标准(`adr/` 正名)
+
+`adr/` 是**错名**:它实际维护**四类记录**,ADR 只是其中一类。这个错名让人误以为它只管"决策",是前期"和 CC 交流悬在空中"的来源之一(把一堆抽象 ADR 当 live 上下文喂)。正名为 **`records/`**(ADR 的全称就是 …Decision **Records**;`records` 是准确的上位词,仍是业界熟词)。
+
+四类记录(同一套 schema+validator+CI 守同一条铁律 = **现状只有一个真相源**):
+
+| 记录 | 目录 | 定位 | 真相性 | owner |
+|---|---|---|---|---|
+| **产品**(新根) | `docs/product/` | 做什么·为用户解决什么 | ✅ 产品真相源 | **PM** |
+| **设计** | `docs/design/` | 系统现在怎么搭(integral) | ✅ 解的真相源 | architect |
+| **决策(ADR)** | `docs/adr/` | 为什么这么决(diff) | append-only 档案 | architect |
+| **调研** | `docs/research/` | 探索快照(去锚定) | ⚠️ 无权威 | architect/PM |
+
+> 轴:`design↔adr` 是同一对象(解)的 integral/diff;`product` 是它们脚下的**根**(题);`research` 与 `adr` 同属"去锚定档案",只在"决策 vs 探索"分叉。
+
+### 3.1 product 根 — 缺失层(决策悬空的总根因)
+
+ADR 飘移的机械根因:**ADR 的 `why` 在每个 session 被架构 agent 从脑子里重新发明一遍**,因为没有可指的上游产品真相。design/adr/research **求的都是"解(架构)",没有任何东西钉住"题(产品需求)"**。补 `docs/product/`(PM 拥有的 PRD 真相)即根:
+
+> **新边:ADR 的 `why` 不再写产品论证散文,只准 `prd_ref: [产品条目]`。** 写不出产品锚点 = 这条决策还悬在空中,不该立。架构 agent **没权限发明"为什么"**,只能引一个由 PM 拥有的、稳定的产品真相。
+
+## 4. 三件分工:skill / 契约 / review(谁该装什么)
+
+| | skill(食谱) | records 契约(schema+validator+CI) | review |
+|---|---|---|---|
+| 形态 | 自然语言 prompt + 内嵌模板/示例/清单 | JSON Schema(声明)+ Python(命令)+ CI yml | 人/reviewer agent |
+| 住哪 | 大脑侧 profile(`team/skills/`) | 项目 repo(install 进去,被一族 skill 共享) | — |
+| 谁执行 | LLM agent(角色) | 机器(CI / pre-commit / 角色自检) | 判断 |
+| 何时 | 写作时 | merge 时 + 提交前 | 评审时 |
+| 管什么 | 怎么产出一份 | **形**:frontmatter 合 schema、字段在、链接/指针存在 | **义**:决策对不对、引用准不准 |
+
+三条铁律:
+
+1. **schema 不进 skill**。理由:① 被 `write-adr`/`write-prd`/`write-design-doc` 一族共享,不归任一条;② 物理上 CI 必须在项目 repo 的 GitHub Actions 跑,大脑侧 skill 装不下。**判别尺:资产只在 agent 会话内跑→可 bundle 进 skill;要在 CI/pre-commit 独立跑、或被多 skill 共享→留作独立 installed 模块。** 本 case 两条都中,故分离(= docs-as-code:style guide 指向 linter,从不把 linter 抄进 guide)。
+2. **CI 只守形,不守义**。砍掉现 `validate-adr.py` 的**语义双向门**(`design_refs↔adrs` 强制"accept 却没更章节就红")——它超出业界常规且**已被你自己咬过**(README 已删"总误报的 supersede 双向 CI")。语义耦合做硬门必出假阳性,而**写文档最怕跟编译器打架→人干脆不写**。`prd_ref` 只校验"**文件存在**"(形),不校验"是不是那条对的"(义→review)。
+3. **接口 = frontmatter**。一份记录两半:frontmatter(结构化→机器查→CI)+ 正文(散文→判断→review)。skill 两半都写,CI 只查结构化那半。
+
+### 4.1 角色与子角色(skill 攒多了再升格)
+
+文员/裁决/调研**不是角色,是 skill**(一套"怎么写某类文档"的规则 = skill 的定义)。塌缩成 **2 个真相 owner + N 条 skill**:
+
+```
+PM(产品真相 owner)        ── skill: write-prd · do-product-research
+architect(解的真相 owner) ── skill: write-adr(已有) · write-design-doc · do-tech-research
+```
+
+> **判别尺:要独立身份/卡队列→角色;只是父角色干某类活的程序帽→skill。** 写文档是程序=skill。当某条 skill 攒到大得需要自己的卡队列时,**再自然升格为子角色**(Hermes team v2 有组级继承,底座支持),和真实组织"一个岗位事杂到多不过来就分平行/子岗"一样——但那是涌现,不是现在。
+
+## 5. 分发模型
+
+现状 `install-records.sh <repo>`(原 `install-adr.sh`)= **vendor**:把 schema+validator+CI 拷进每个项目 repo。
+
+- **远端 CC 怎么指向**:CC 的 cwd 就在项目 repo,标准已 install 进去 → skill 只写 repo 相对路径 `python docs/adr/scripts/validate-adr.py docs/adr`,**零网络、零远端解析、每项目版本自钉**。三方(本地/远端/CI)跑同一个 repo 内同一个 validator。
+- **代价**:vendor 快照会**版本漂移**,中央修 bug 要重跑 install 传播。小 N 成本低,**保持现状**。
+- **N 大再升级(业界成熟终态 = reference-by-version)**:可执行件(validator/CI)发成 **GitHub composite action / reusable workflow(`uses: …@v1`)或 pip 包**,各 repo 按 tag 拉,改一处 bump tag 全拉。**schema 永远留 vendor**(要每项目版本隔离,免得中央一升级把所有 CI 刷红)。
+
+## 6. 决策清单(待立 ADR,可追溯)
+
+| # | 决策 | 理由(一行) | 代价 |
+|---|---|---|---|
+| **D1** | `adr/` → `records/` 正名 | 实管四类记录,ADR 只一类;错名造成"只管决策"误读 | 改 install 脚本 + 交叉引用 + 1 条记忆 |
+| **D2** | 认下 IDP 标准层(team/records/workflows),与 runtime 分开 | 装 vs 跑边界承重 | 概念入设计文档(零成本) |
+| **D3** | 补 `docs/product/` 产品根 + PM owner | 决策悬空的总根因 = 缺产品真相 | 新目录 + product schema + PM charter |
+| **D4** | CI 只守形:砍语义双向门,`prd_ref` 只校验存在 | 语义硬门必假阳性、劝退写文档 | 改 `validate-adr.py`(减法) |
+| **D5** | schema 不进 skill;补 `write-prd`/`write-design-doc` skill | 共享底座 + repo/CI 绑定;skill=食谱 | 写 2 条 skill |
+| **D6** | 分发先 vendor、N≥4 再 reference-by-version | 成熟终态 = 发布+按版本引用 | 升级时一次性 |
+| **D7** | 伞目录名**锁定 `standards/`**(小写),但**暂不建** | 名定了避免再议;3 个平铺顶层已清楚,嵌套无收益 | 推迟到 Phase 3(team/records/workflows 一起搬)|
+
+## 7. 实施计划(分阶段,按价值/风险排序)
+
+### Phase 1 — 正名 + CI 收形(✅ 已完成 2026-06-24)
+1. ✅ `git mv adr/ records/` + `install-adr.sh` → `install-records.sh`(内部路径/提示/HERE 注释已改)。
+2. ✅ 全仓交叉引用批改 `one-creator/adr/` → `one-creator/records/`(20 文件 + 记忆 `adr-as-code-standard` + `adr-as-code.md` 加正名 banner);`docs/adr/` runtime 不改名;破损根-adr 链接 0。
+3. ✅ `validate-adr.py`(中央 + runtime 双副本同步):`design_refs↔adrs` 语义回指门 → **warning**(非阻塞);保留形检(schema/编号/状态链/指针存在/调研 banner)。顺带修预存漂移 `team-builder-agent.md` 多余 `status` 字段。
+4. ✅ 回归绿:`records/` 与 `docs/adr/` 两 validator 均 **43/43 exit 0**;`install-records.sh` 装进 throwaway 项目端到端通(seed ADR 1/1 过)。
+
+### Phase 2 — product 根 + skill(✅ 已完成 2026-06-24)
+**PRD 形态(待决点)已定:一 PRD 一文件** `docs/product/P-NNNN-slug.md`(与 ADR 对称、prd_ref 可精确引、合 deanpeters"一初始计划一文档")。
+5. ✅ `records/schema/product-doc.schema.json`(`id(P-NNNN)/title/status/date` 必填 + `need`/`outcome` 一句话核心 + personas/metrics/adrs 反向 provenance)+ 模板 `product-doc.md`(deanpeters 8 段);`install-records.sh` 装 schema+模板,**present 时才校验**(不预铺空目录,同 research);修了 seed-drop 启发式(排除 *template*)。
+6. ✅ `adr.schema.json` 加 `prd_ref`(`^P-[0-9]{4}$` 数组);validator 加**形检**:`prd_ref` 必须指向存在的产品记录 id(不校验语义);product 记录走 schema 校验 + `adrs` 反向 provenance。
+7. ✅ skill:`team/skills/write-prd.md`(PM,**蓝本 = deanpeters `prd-development` 8 阶段**)+ `team/skills/write-design-doc.md`(architect);均"提交前自跑 validator"。roster:pm 悬空 bind `plugin: knowledge-work/product-management` → `skill: write-prd`;architect + `skill: write-design-doc`;pm.md/architect.md charter 补"产品根拥有/ADR 必带 prd_ref"。gen-profiles 重生成 + `validate_roster` PASS。
+8. ✅ 测试:7/7 端到端(基线/合规PRD/prd_ref正例/prd_ref反例/非法id/多余字段/Phase1门降级回归)全过;OC 自身 43/43 green;install 端到端通。
+8. PM 角色补 PRD-ownership charter(`team/roles/…`),architect charter 加"ADR 必引 prd_ref"。
+
+### Phase 3 — 推迟,触发条件驱动(别提前做)
+9. **N≥4 项目**或 re-sync 开始疼:validator/CI 升 reference-by-version(action@tag / 包);schema 留 vendor。
+10. **顶层目录 ≥4 个标准件**:建小写伞目录 `idp/`(或 `standards/`)收 team/records/workflows。
+
+## 8. 决策状态
+
+- ✅ **D7 伞目录名 = `standards/`**(founder 拍板 2026-06-24);**Phase 3 才建**(team/records/workflows 一起搬),现仅锁名。
+- ✅ **PRD 形态 = 一 PRD 一文件**(`P-NNNN-slug.md`;Phase 2 已实现)。
+- 🔲 **本章是否立成 ADR**:D1–D7 是架构决策,建议落一篇 ADR(`docs/adr/0044-idp-standards-layer-and-records-rename.md`,`prd_ref` 可留空——本身是元/治理决策,`design_refs: ["idp-standards-layer"]` 回指本章)。**唯一剩余待办**(Phase 1/2 代码已落)。
+
+> 已决(本轮):伞名 `standards/`(D7)· PRD 一文件一记录 · §9 调研+对账完成 · Phase 1+2 已实现并测试通过。**Phase 3 推迟**(触发条件:N≥4 项目或顶层标准件≥4)。
+
+## 9. 调研:内部现状 + 业界 skill + 目标一致性对账(删旧前的体检)
+
+> 铁律:**删/换任何现有机制前,先证"新机制覆盖旧机制的目标"。** 本节是这道体检。
+
+### 9.1 内部现状(老机制到底在做什么)
+
+| 件 | 位置 | 现状 | 缺口 |
+|---|---|---|---|
+| **ADR 写作 skill** | `team/skills/write-adr-from-decision.md`(v2.0.0,MIT) | 成熟:读卡+评论→蒸馏→MADR+Y-statement+AgDR provenance→design_refs 回流→kanban 回链→跑 validator+索引 | 无缺口;唯 CI 语义双向门过严 |
+| **ADR 标准件** | `adr/`(schema/validator/CI/install) | 落在 L3,业界超集 | 同上 |
+| **PRD 角色** | `team/roles/pm.md`(v0.2.0)| PM 已存在,产"需求票"模板(用户&场景/问题/价值/范围/验收 Given-When-Then/RICE)| ⚠️ 票是**看板临时卡内容**,非耐久记录 |
+| **PRD 写作 skill** | —— | **不存在**(只有 pm.md charter 里的票模板;bind 的 `plugin: knowledge-work/product-management` 在库内**找不到实体** = 悬空引用)| ⚠️ 无 `write-prd` skill、无 `docs/product/` 记录类型、`prd_ref` 无处可指 |
+
+**结论**:ADR 侧老机制**强且完备**(别推翻,只松 CI);PRD 侧**有角色无记录、有方法无 skill**——这正是 §3.1 "产品根缺失"的实证。
+
+### 9.2 业界知名 skill(调研 + 已下载)
+
+**确认非臆想**:ADR/PRD 两类都有成熟开源 skill。已 vendored(见 [`records/reference/skills/README.md`](../../records/reference/skills/README.md)):
+
+- **ADR**:`affaan-m/everything-claude-code` 的 architecture-decision-records skill —— 决策侦测 + MADR 模板 + proposed→accepted→superseded 生命周期 + docs/adr 索引。**是 OC 现有 skill 的子集**。
+- **PRD**:① `deanpeters/Product-Manager-Skills`(52 技能框架,**金标准** `prd-development`:8 阶段 + template.md + 示例,JTBD/OKR/epic-hypothesis/user-story+Gherkin/out-of-scope);② `jamesrochabrun/prd-generator`(13 段);③ `iannuttall/prd-writer`(10 段 + US-NNN)。
+- **方法论底座**:`obra/superpowers`(brainstorming → writing-plans,OC 已有同名 `team/skills/writing-plans.md`)。
+
+### 9.3 目标一致性对账(✅ = 新机制保留 / ➕ = 新增 / ⤵️ = 降级但不丢业界目标)
+
+**ADR**:
+
+| 旧 OC ADR 机制的目标 | 业界 skill 有? | 新机制 |
+|---|---|---|
+| 卡决策 → 耐久可溯记录 | ✅ affaan-m | ✅ 保留 skill |
+| MADR 模板 + 生命周期 + 永不删 | ✅ | ✅ |
+| Y-statement / AgDR provenance / kanban 回链 | ✗(OC 增量)| ✅ 保留 |
+| 索引 + DoD 门 | ✅/部分 | ✅ |
+| **design_refs↔design 双向 CI 硬门** | ✗(**业界无人做**)| ⤵️ 降为 warning(形检)|
+| 产品锚点 | —— | ➕ 加 `prd_ref`(形检:存在性)|
+
+> **判定:旧 ADR 机制的每条"普适目标"都保留;唯一被砍的(双向 CI 硬门)是 OC 自造、非业界目标,砍它不丢任何业界认可的 ADR 目标。** 故"删旧"实为"松一道自造门 + 留全部内核",**安全**。
+
+**PRD**:
+
+| 旧 OC(pm.md 票)| 业界 deanpeters | 新机制 |
+|---|---|---|
+| 问题/谁/痛/价值 · 验收 Given-When-Then · RICE · 范围守门 | ✅ 全覆盖(同源)| ✅ 保留方法论 |
+| Personas/JTBD · 成功指标 · out-of-scope · 风险/开问 | 部分 | ✅ 采 deanpeters 8 阶段补全 |
+| **耐久 `docs/product/` 记录 + schema + CI** | ✗(deanpeters 也只是文档,无 schema/CI)| ➕ OC 叠 frontmatter+形检,落耐久根 |
+
+> **判定:PRD 侧不是"删",是"从无到有 + 升耐久"。** OC 的 pm.md 方法论已与金标准同源 → 采 deanpeters 结构为 `write-prd` 蓝本、叠 OC 的 schema/CI/frontmatter,落进 `docs/product/`。**无旧目标可丢,只补缺。**
+
+### 9.4 对账总结(给"删旧"放行)
+
+1. **ADR**:不删 skill(业界超集),只把 CI 语义硬门→warning。零普适目标损失。
+2. **PRD**:无旧机制可删,纯补缺;采 deanpeters `prd-development` 为蓝本,glue-only 叠 OC 形检。
+3. **悬空引用**:pm.md 的 `plugin: knowledge-work/product-management` 在库内无实体 → Phase 2 用 `write-prd` skill 替换该 bind。
+
+→ **放行**:Phase 1/2 不会丢任何"旧机制原本想做的事";净效果 = 砍一道自造严门 + 补上缺失的产品根 + 用业界蓝本而非自创。
+
+## 关键不变量 / 边界
+
+- **IDP ⊊ one-creator**:标准层"被装",runtime 脑"在跑";别让"IDP"吃掉会跑的脑。
+- **schema/CI 永远在项目 repo,不进 skill**;skill 永远指 repo 相对路径,不指远端 URL。
+- **CI 只守形,义交 review**;任何"语义是否正确"的判断都不该做成阻塞硬门。
+- **现状只有一个真相源** = `docs/design/` + 代码;product/adr/research 都是档案,不当 live 约束喂 LLM。
+
+---
+*维护:IDP 层 / records 标准有新取舍就**就地更新本章 + 刷 `last_reconciled`**;实施进度在 §7 就地勾。*

@@ -1,13 +1,16 @@
-# `adr/` —— 决策&设计记录标准(全局标准 → install 成项目机制)
+# `records/` —— 决策&设计记录标准(全局标准 → install 成项目机制)
+
+> 🧭 本模块 2026-06-24 由 `adr/` **正名为 `records/`**(它管四类记录,ADR 只是一类;见 [`../docs/design/idp-standards-layer.md`](../docs/design/idp-standards-layer.md) §3)。项目内 runtime 目录 `docs/adr/` 名实相符,**不改名**。
 
 > **"项目里决策与设计怎么记/怎么校验"的机制与标准住这一处**(声明 + 版本化);各项目 `docs/adr/*.md` + `docs/design/*.md` 是 install 后的 **runtime**(项目粒度的实际记录,随该项目 git 走)。
-> 本标准的真义不是"一个 ADR 工具",而是 **"项目知识的归位 + 去锚定纪律"**:**铁律 = 现状只有一个真相源(`docs/design/` + 代码),其余全是历史、带 banner、不当 live 约束。** 机器据此守三类工件(都靠同一 validator + CI):
+> 本标准的真义不是"一个 ADR 工具",而是 **"项目知识的归位 + 去锚定纪律"**:**铁律 = 现状只有一个真相源(`docs/design/` + 代码),其余全是历史、带 banner、不当 live 约束。** 机器据此守**四类工件**(都靠同一 validator + CI):
+> · **产品 / 根**:`docs/product/`(产品真相的根 = 题:做什么·为谁·解决什么;一 PRD 一文件 `P-NNNN`;schema+CI,present 时才校验,idp-standards-layer §3.1)
 > · **现状 / integral**:`docs/design/`(唯一真相源,人工精选、永远最新;schema+CI,ADR-0026)
-> · **决策 / diff**:`docs/adr/`(不可变 append-only,去锚定档案;schema+CI+自动 banner,ADR-0023)
+> · **决策 / diff**:`docs/adr/`(不可变 append-only,去锚定档案;schema+CI+自动 banner,ADR-0023;`prd_ref` 回指产品根作"为什么"锚点)
 > · **调研 / 去锚定档案**:`docs/research/`(探索快照,无权威;banner-lint+CI,present 时才校验,ADR-0027/0028)
 >
-> 轴看法:`design↔adr` 是同一对象(架构)的 integral/diff 两视图;`research` 不是新轴,它和 `adr` 同在"去锚定档案"这条腿(对现状无权威),只在"决策 vs 探索"上分叉。`adr/` 是业界熟名,沿用不改名。
-> 范式与 [`../team/`](../team/) 同构:`team/` 装进 hermes-home;`adr/` 装进项目 repo。
+> 轴看法:`product` 是"题"的根(integral),`design↔adr` 是"解"的 integral/diff 两视图(ADR 用 `prd_ref` 把解锚回题),`research` 与 `adr` 同属"去锚定档案"。模块名 `records` 是准确上位词(ADR 全称 …Decision **Records**)。
+> 范式与 [`../team/`](../team/) 同构:`team/` 装进 hermes-home;`records/` 装进项目 repo。
 > 设计与全局认知:[`../docs/adr-as-code.md`](../docs/adr-as-code.md)。
 
 > ⚠️ **ADR 是按需查的决策档案,不是推理上下文(ADR-0023)。** 推理现状/下一步从 `docs/design/`(当前状态真相源)出发,**别把 ADR 堆当 live 约束喂 LLM**(过期决策会锚定、压住更好的新想法)。ADR 已**轻量化**:必填只剩 `id/title/status/date` + 一句话 `decision`/`why`;退役改廉价(`status: superseded` + `superseded_note` 一行去向);去掉总误报的 supersede 双向 CI。过期 ADR 自动加"历史·不代表现行"banner。
@@ -20,24 +23,27 @@ ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演
 
 ## 目录(声明层)
 ```
-adr/
+records/
   README.md         ← 本文:机制与标准
   schema/
-    adr.schema.json          ← ADR(diff)frontmatter JSON Schema(标准的心脏)
+    product-doc.schema.json  ← 产品记录 PRD(根/题)frontmatter Schema(idp-standards-layer §3.1)
+    adr.schema.json          ← ADR(diff)frontmatter JSON Schema(标准的心脏;含 prd_ref 产品锚点)
     design-doc.schema.json   ← 设计文档(integral)frontmatter Schema(ADR-0026)
     research-doc.schema.json ← 调研档(去锚定档案)frontmatter Schema(ADR-0028)
   templates/
+    product-doc.md           ← 新 PRD 从它复制(install 落为 product-doc-template.md;deanpeters 8 段)
     adr-template.md          ← 新决策从它复制
     seed-0001-*.md           ← install 落进新项目的种子 ADR
     design-index.md          ← docs/design/README.md 体系索引种子(ADR-0026)
     design-chapter.md        ← 新设计章节从它复制(install 落为 design-chapter-template.md)
     research-doc.md          ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
   scripts/
-    install-adr.sh           ← 装进项目 repo(单向 adr/ → 项目;scaffold docs/adr/ + docs/design/,调研档 present 时才校验)
-    validate-adr.py          ← 校验 ADR + 设计 + 调研三类工件 frontmatter + 编号/状态链 + ADR↔章节双向 provenance + 调研档去锚定 banner
-    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引(设计/调研文档人工精选,不生成)
-  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门(触发面含 docs/adr/** + docs/design/** + docs/research/**)
+    install-records.sh       ← 装进项目 repo(单向 records/ → 项目;scaffold docs/adr/ + docs/design/;product/research present 时才校验)
+    validate-adr.py          ← 校验四类工件(product/design/adr/research)frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在(回指降 warning)+ 调研档 banner
+    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引(产品/设计/调研人工精选,不生成)
+  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门(触发面含 docs/adr/** + docs/design/** + docs/research/** + docs/product/**)
   reference/README.md           ← vendored 开源参考(借心智)
+  reference/skills/             ← vendored 业界 ADR/PRD 写作 skill(write-prd/write-adr 蓝本)
 ```
 
 ## 生命周期(状态机)
@@ -46,7 +52,7 @@ adr/
 ## 用法
 ```bash
 # 给某项目装上标准(install→runtime;一次落两半 docs/adr/ + docs/design/):
-adr/scripts/install-adr.sh ../../oc-hands-workspace/monge-ai monge-ai
+adr/scripts/install-records.sh ../../oc-hands-workspace/monge-ai monge-ai
 # 项目里新决策(diff):
 cp docs/adr/adr-template.md docs/adr/0007-xxx.md   # 改 frontmatter + 正文;accept 时同 PR 更新 design_refs 章节
 # 项目里新设计章节 / 更新现状(integral,人工精选):

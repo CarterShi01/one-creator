@@ -5,7 +5,7 @@ status: accepted
 date: 2026-06-18
 deciders: [founder, architect]
 tags: [process, governance, docs-as-code]
-decision: "把设计文档(integral)提升为 adr/ 记录标准的第一类公民,与 ADR(diff)成对:新增 design-doc.schema.json + 索引/章节模板;install-adr.sh 同时 scaffold docs/design/;validate-adr.py + CI 校验设计文档 frontmatter 并保留 ADR↔章节双向 provenance。目录名保留 adr/(不改名),作为显式取舍记录。"
+decision: "把设计文档(integral)提升为 adr/ 记录标准的第一类公民,与 ADR(diff)成对:新增 design-doc.schema.json + 索引/章节模板;install-records.sh 同时 scaffold docs/design/;validate-adr.py + CI 校验设计文档 frontmatter 并保留 ADR↔章节双向 provenance。目录名保留 adr/(不改名),作为显式取舍记录。"
 why: "此前 adr/ 是真第一类标准(声明→install→runtime),但只覆盖 ADR;而设计文档——按 ADR-0022/0023 反而是更重要的『当前状态单一真相源』——没有 schema/模板/install,只作为 ADR provenance 链的另一端被读。后果:install 进项目只得决策半边,validator 的 design_refs 检查会指向 install 从未创建的 docs/design/。补齐 integral 半边,让『决策溯源 = diff + integral 一对』整体成为第一类概念。"
 design_refs: ["README"]
 related_to: ["0022", "0023"]
@@ -28,7 +28,7 @@ ADR-0022 立"设计文档=integral(当前状态真相源)、ADR=diff",ADR-0023 �
 但标准的**机制**只长在 ADR 半边:`adr/` 有 schema/模板/validator/CI/install,设计文档却只是 `validate-adr.py`
 里 `design_refs ↔ adrs` 那段交叉校验的"另一端",**没有自己的声明件**。直接后果:
 
-- `install-adr.sh <project>` 只 scaffold `docs/adr/`,**完全不碰 `docs/design/`**;
+- `install-records.sh <project>` 只 scaffold `docs/adr/`,**完全不碰 `docs/design/`**;
 - 项目装完拿到决策机制,却没有设计文档骨架/schema/模板;
 - validator 的正向 `design_refs` 检查会去找 `docs/design/<stem>.md`——install 从没给它建过。
 
@@ -44,11 +44,11 @@ ADR-0022 立"设计文档=integral(当前状态真相源)、ADR=diff",ADR-0023 �
 
 ## 后果
 
-- **好**:`install-adr.sh` 一次落两半——`docs/adr/`(diff)+ `docs/design/`(integral 索引 + 章节模板);
+- **好**:`install-records.sh` 一次落两半——`docs/adr/`(diff)+ `docs/design/`(integral 索引 + 章节模板);
   `design_refs` 校验不再指向 install 没建过的目录;设计文档 frontmatter 进 CI 强制(与 ADR 半边对称)。
-- **新增声明件**:`adr/schema/design-doc.schema.json`、`adr/templates/{design-index,design-chapter}.md`;
+- **新增声明件**:`records/schema/design-doc.schema.json`、`records/templates/{design-index,design-chapter}.md`;
   `validate-adr.py` 加设计 frontmatter schema 校验(模板文件按 basename 含 `template` 跳过);
-  CI(`adr/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml`)触发面加 `docs/design/**`。
+  CI(`records/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml`)触发面加 `docs/design/**`。
 - **设计文档仍人工精选、不生成**:`gen-adr-index.py` 只管 ADR 索引/横幅;设计索引 `docs/design/README.md` 人工维护(ADR-0022 原则:integral 拼不出,只能精选)。
 - **顺手修**:`docs/design/system-model.md` 的 `doc:` 由误标 `design-index` 改回 `design`(`design-index` 仅体系索引 README 用)。
 - **代价**:`adr/` 目录名略名不副实(已作为显式取舍记录);设计章节多一道 frontmatter 校验。

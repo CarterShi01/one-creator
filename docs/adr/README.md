@@ -1,6 +1,6 @@
 # 决策记录(ADR)索引
 
-> ★自动生成★(`adr/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
+> ★自动生成★(`records/scripts/gen-adr-index.py`),勿手编。新决策从 `adr-template.md` 起。
 
 | # | 决策 | 状态 | 日期 | Deciders | 演化 |
 |---|---|---|---|---|---|
@@ -46,4 +46,5 @@
 | [0040](0040-anchor-driven-onboarding-and-oc-init-two-verb.md) | 锚驱动的项目接入与隔离 + oc-init 两动词模型(接入 / --fresh) | ✅ accepted | 2026-06-22 | founder, architect |  |
 | [0041](0041-oc-local-cache-and-readonly-team-consultation-not-blind.md) | .oc/ = 项目本地 OC 缓存(锚 + team/squad 视图)+ 只读团队咨询不受失明约束 | ✅ accepted | 2026-06-22 | founder, architect |  |
 | [0042](0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md) | IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析 | 🟡 proposed | 2026-06-22 | founder, architect |  |
-| [0043](0043-im-inbound-routing-capability-mesh.md) | IM 入站路由 + 能力网格:消息→认证分级→(固定流\|现场规划)→受限资源执行(薄路由器,复用既有引擎) | 🟡 proposed | 2026-06-23 | founder, architect |  |
+| [0043](0043-im-inbound-routing-capability-mesh.md) | IM 入站路由 + 能力网格:消息→认证分级→(固定流|现场规划)→受限资源执行(薄路由器,复用既有引擎) | 🟡 proposed | 2026-06-23 | founder, architect |  |
+| [0044](0044-idp-standards-layer-and-records-rename.md) | 认下 IDP 标准层 + adr/ 正名 records/ + 补 product 根 + CI 只守形 | ✅ accepted | 2026-06-25 | founder, architect |  |

@@ -65,5 +65,5 @@ kanban: ""
 ## Links
 
 - 设计文档体系:`docs/design/README.md` · 种子章节:`docs/design/system-model.md`
-- 机制代码:`adr/schema/adr.schema.json`(+`docs/adr/` 运行态)· `adr/scripts/validate-adr.py` 的 design_refs 双向块
+- 机制代码:`records/schema/adr.schema.json`(+`docs/adr/` 运行态)· `records/scripts/validate-adr.py` 的 design_refs 双向块
 - 依赖:ADR-0001(ADR 机制本身)· 关联:ADR-0017(as-code 治理)

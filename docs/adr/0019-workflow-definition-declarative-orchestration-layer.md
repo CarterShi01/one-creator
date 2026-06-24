@@ -102,7 +102,7 @@ kanban task + task_links = 这一次跑什么(runtime DAG)
 底层实证(决定 glue 怎么写):`kanban_swarm.py` 的 `create_swarm(conn, *, goal, workers, verifier_assignee, synthesizer_assignee)` 已是"代码硬编码的固定 DAG 模板"——它把 root→并行 workers→verifier→synthesizer 用纯 `kb.create_task(..., parents=[...], skills=[...])` 写进 kernel,共享态走 root 卡的 `[swarm:blackboard]` JSON 注释(零新表)。**OC 的 instantiate 函数 = `create_swarm` 去掉"固定 3 段拓扑",改为"读 yaml 的任意 DAG、按 parents 拓扑建卡"。** 完全在 glue-only 边界内(消费 kernel,不重写)。
 
 - **阶段 0 — schema 冻结(0 代码)**:借 studio `workflow.ts` 的 `{tasks,edges}` 最小形状 + roster as-code 范式,产出 `workflows/SCHEMA.md` + 样例 yaml(节点用内联 `parents` 表达边,直映 `create_task(parents=)`)。验收:能表达"线性 + fan-out + HITL 闸 + 末端确定性动作"四种形状。
-- **阶段 1 — instantiate 引擎(~120 行核心 glue)**:新写 `workflows/scripts/workflow.py`(workflow 自成功能域,引擎随域走,对齐 `adr/scripts/`),含 `load`(读 yaml + 渲染 `{{inputs}}`)、`validate`(role∈roster / skills∈能力 / parents 无环且存在,漂移即非零退出)、`instantiate`(拓扑序循环 `kb.create_task(...parents=已建父卡id, skills=, assignee=role_to_profile(role))`,HITL 节点注入"完成前须人确认",末尾 `post_blackboard_update` 写审计锚 `{name,version,inputs}`)。验收:跑一次 → board 出现 N 卡 + 依赖边,根节点 ready、其余 todo。
+- **阶段 1 — instantiate 引擎(~120 行核心 glue)**:新写 `workflows/scripts/workflow.py`(workflow 自成功能域,引擎随域走,对齐 `records/scripts/`),含 `load`(读 yaml + 渲染 `{{inputs}}`)、`validate`(role∈roster / skills∈能力 / parents 无环且存在,漂移即非零退出)、`instantiate`(拓扑序循环 `kb.create_task(...parents=已建父卡id, skills=, assignee=role_to_profile(role))`,HITL 节点注入"完成前须人确认",末尾 `post_blackboard_update` 写审计锚 `{name,version,inputs}`)。验收:跑一次 → board 出现 N 卡 + 依赖边,根节点 ready、其余 todo。
 - **阶段 2 — install + validator 进治理链**:新建顶层 `workflows/`(全局复用,跟你走)+ 项目专属放 `oc-hands-workspace/<proj>/workflows/`(随 repo,冲突项目层优先);`install-workflow.sh`(选择性合并,不碰运行态)+ CI 钩子把 `workflow.py validate --all` 接进现有 validator(与 roster owns↔description、ADR status↔superseded_by 同一不变式范式)。验收:把某 role 改成 roster 不存在的名字 → CI 红。
 - **阶段 3 — 触发面(0 引擎,纯配置)**:复用原生 cron(`script`/`context_from`/`no_agent` 链)+ webhook 订阅,**不写调度器**。三种触发:手动(`workflow.py instantiate <yaml>`)、定时(`hermes cron create --no-agent --script "...workflow.py instantiate <yaml>"`)、事件(webhook 命中即跑同一 instantiate)。验收:cron 到点自动建出 DAG,dispatcher 下一 tick 自动认领根节点。
 
@@ -217,7 +217,7 @@ CC 无"保存式工作流定义";CC 的"workflow" = **会话内编排原语**(su
 
 - **目录归属(按功能域,非按文件类型)**:workflow 是独立功能域(编排层),整域装在 `workflows/`——
   模板 `*.yaml` + `SCHEMA.md` 在域根,引擎/测试/install 在 `workflows/scripts/`(对齐 `adr/` 域自持
-  `adr/scripts/`,**不寄 team/scripts**:那是 team 域)。测试 `selftest_workflow.py` 跟被测对象走、同放
+  `records/scripts/`,**不寄 team/scripts**:那是 team 域)。测试 `selftest_workflow.py` 跟被测对象走、同放
   `workflows/scripts/`(与 brain-mcp selftest 测 brain-mcp 模块同理),不寄 brain-mcp。CI yml 因 GitHub
   Actions 硬性要求留 `.github/workflows/`。**好处:整域一个目录,社区出方案即一键删,无残留。**
 - **引擎** `workflows/scripts/workflow.py`(~360 行,含 validate/show/instantiate/list):进程内直连 `kanban_db`,

@@ -41,6 +41,7 @@ version: 0.2.0
   ```
 - backlog 优先级排序表(分值 + 依据 + "挤掉了谁")
 - 范围决策记录:本期做 / 本期不做 / 下期候选
+- **耐久 PRD(产品真相的根)= `docs/product/P-NNNN-slug.md`**:一个主要功能/初始计划进入实现前,用 `write-prd` skill 把需求固化成符合记录标准的 PRD(frontmatter `need`/`outcome` + 8 段正文)。**我拥有产品真相**;ADR 用 `prd_ref: ["P-NNNN"]` 回指它当"为什么"的锚点(架构 agent 不再凭空发明动机)。临时票留看板,**耐久的"题"落 `docs/product/`**(小 bug/琐碎功能不写 PRD,直接卡)。
 
 ## 边界:我不做 + 交给谁
 - **不实现、不执行、不 merge**:写完票交给 dev/frontend 落地。

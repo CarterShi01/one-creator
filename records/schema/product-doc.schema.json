@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator/records/schema/product-doc.schema.json",
+  "title": "One-Creator product-doc (PRD) frontmatter",
+  "description": "产品记录(docs/product/)= 产品真相的根:做什么 / 为谁 / 解决什么 / 怎么算成功。一 PRD 一文件(P-NNNN-slug.md),与 ADR 对称(id 制)。ADR 用 prd_ref 指向本记录的 id 作为'为什么'的锚点(决策悬空根因补丁,idp-standards-layer §3.1)。正文=deanpeters 8 段(problem/personas/strategic/solution/metrics/stories/scope/deps),frontmatter 只放轻量核心。present 时才校验(install 不预铺空目录)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "status", "date"],
+  "properties": {
+    "id": {
+      "description": "产品记录编号,与文件名前缀一致(P-0007)",
+      "type": "string",
+      "pattern": "^P-[0-9]{4}$"
+    },
+    "title": { "type": "string", "minLength": 3 },
+    "status": {
+      "description": "产品生命周期;superseded/dropped 是退役态",
+      "type": "string",
+      "enum": ["proposed", "accepted", "shipped", "superseded", "dropped"]
+    },
+    "date": { "type": "string", "format": "date" },
+
+    "need": { "description": "一句话需求(谁 × 痛 × 价值;轻量核心)", "type": "string" },
+    "outcome": { "description": "一句话成功判据(做了改变什么指标/体验;轻量核心)", "type": "string" },
+    "owner": { "description": "产品真相 owner(默认 pm)", "type": "string" },
+    "personas": { "description": "目标用户/画像", "type": "array", "items": { "type": "string" } },
+    "success_metrics": { "description": "成功指标(主/次/护栏)", "type": "array", "items": { "type": "string" } },
+
+    "adrs": {
+      "description": "实现本 PRD 的决策(4 位 ADR 编号);CI 校验每个 id 是真 ADR(= prd_ref 的反向)",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9]{4}$" }
+    },
+    "supersedes": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^P-[0-9]{4}$" },
+        { "type": "array", "items": { "type": "string", "pattern": "^P-[0-9]{4}$" }, "minItems": 1 }
+      ]
+    },
+    "superseded_by": { "type": ["string", "null"], "pattern": "^P-[0-9]{4}$" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "project": { "type": "string" },
+    "kanban": { "description": "看板卡 id(现场需求澄清在卡评论)", "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "superseded" } } },
+      "then": { "anyOf": [ { "required": ["superseded_by"] } ] }
+    }
+  ]
+}

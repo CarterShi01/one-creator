@@ -62,6 +62,13 @@ def find_research_schema():
                  os.path.join(os.path.dirname(__file__), "research-doc.schema.json"),
                  "research-doc.schema.json")
 
+def find_product_schema():
+    return _find(os.environ.get("OC_PRODUCT_SCHEMA"),
+                 os.path.join(os.path.dirname(__file__), "..", "schema", "product-doc.schema.json"),  # 源布局
+                 os.path.join(os.path.dirname(__file__), "..", "product-doc.schema.json"),             # 安装布局 <ADR>/
+                 os.path.join(os.path.dirname(__file__), "product-doc.schema.json"),
+                 "product-doc.schema.json")
+
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
     if not m:
@@ -78,8 +85,14 @@ def main():
         b = os.path.basename(f).lower()
         return b.startswith("readme") or "template" in b   # 索引/模板不是 ADR
     files = sorted(f for f in glob.glob(os.path.join(adr_dir, "*.md")) if not _skip(f))
-    if not files:
-        print(f"(no ADRs in {adr_dir}/)"); return 0
+    # present-only 工件(product/design/research)即使没有 ADR 也要校验 → 只在四类全空时才早退
+    _base = os.path.dirname(os.path.normpath(adr_dir)) or "."
+    _sibs = [os.environ.get("OC_PRODUCT_DIR") or os.path.join(_base, "product"),
+             os.environ.get("OC_DESIGN_DIR")  or os.path.join(_base, "design"),
+             os.environ.get("OC_RESEARCH_DIR") or os.path.join(_base, "research")]
+    _has_sib = any(os.path.isdir(d) and glob.glob(os.path.join(d, "**", "*.md"), recursive=True) for d in _sibs)
+    if not files and not _has_sib:
+        print(f"(no records in {adr_dir}/ or sibling product/design/research)"); return 0
 
     schema = None
     schema_path = find_schema()
@@ -93,7 +106,7 @@ def main():
         except ImportError:
             print("note: jsonschema 未装,退回内置必填/枚举检查(pip install jsonschema 可启用完整校验)")
 
-    errors, ids = [], {}
+    errors, warnings, ids = [], [], {}
     for f in files:
         fm, err = parse_frontmatter(open(f, encoding="utf-8").read(), yaml)
         if err:
@@ -150,8 +163,10 @@ def main():
             if x not in metas:
                 errors.append(f"{f}: supersedes 指向不存在的 ADR {x}")
 
-    # ── design_refs ↔ 设计文档 provenance 双向校验(ADR 指导设计文档更新,ADR-0022)──
+    # ── design_refs ↔ 设计文档 provenance(ADR-0022;CI 只守形,不守义 —— idp-standards-layer §4.2/D4)──
     # 设计文档 = 当前状态唯一真相源(docs/design/);ADR.design_refs ⟷ 章节 frontmatter.adrs。
+    # 形检(error,保留):指针存在性(design_refs 指向的章节在;章节 adrs 引的是真 ADR)。
+    # 语义耦合(降为 warning):"章节是否已回指本 ADR" = 判断,不做阻塞硬门(语义门必假阳性、劝退写文档)。
     design_dir = os.environ.get("OC_DESIGN_DIR") or os.path.join(
         os.path.dirname(os.path.normpath(adr_dir)) or ".", "design")
     def _design_adrs(stem):
@@ -163,7 +178,7 @@ def main():
         if derr or not isinstance(dfm, dict):
             return []
         return [_z(x) for x in _as_list(dfm.get("adrs"))]
-    # 正向:每篇 accepted ADR 的 design_refs 章节必存在 + 其 adrs 回指本 ADR
+    # 正向:design_refs 章节必存在(形,error);章节是否回指本 ADR(义,warning)
     for fid, (f, fm) in metas.items():
         if fm.get("status") != "accepted":
             continue
@@ -172,8 +187,8 @@ def main():
             if dadrs is None:
                 errors.append(f"{f}: design_refs 指向不存在的设计章节 {design_dir}/{stem}.md")
             elif fid not in dadrs:
-                errors.append(f"{f}: design_refs 含 '{stem}',但 {stem}.md 的 adrs 未回指 {fid} "
-                              f"——ADR 改了设计文档却没登记 provenance(半链;accept 一篇 ADR 必须更新对应章节)")
+                warnings.append(f"{f}: design_refs 含 '{stem}',但 {stem}.md 的 adrs 未回指 {fid} "
+                                f"——建议 accept 同 PR 更新该章节并登记 provenance(非阻塞;CI 只守形)")
     # 反向:每个设计章节 frontmatter 合 design-doc schema + adrs 里的 id 必须是真 ADR(防 provenance 笔误)
     # 设计文档 = integral(当前状态真相源),与 ADR(diff)成对、同一标准管(ADR-0026)。
     if os.path.isdir(design_dir):
@@ -207,6 +222,49 @@ def main():
             for a in _as_list(dfm.get("adrs")):
                 if _z(a) not in metas:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
+
+    # ── 产品记录(PRD,docs/product/)= 产品真相的根(idp-standards-layer §3.1)──
+    # present 时才校验(install 不预铺空目录,同 research);建 prod_ids 供 ADR.prd_ref 形检。
+    prod_ids = set()
+    product_dir = os.environ.get("OC_PRODUCT_DIR") or os.path.join(
+        os.path.dirname(os.path.normpath(adr_dir)) or ".", "product")
+    if os.path.isdir(product_dir):
+        p_schema_path = find_product_schema()
+        p_validator = None
+        if p_schema_path:
+            import json as _json
+            p_schema = _json.load(open(p_schema_path))
+            try:
+                import jsonschema  # type: ignore
+                p_validator = jsonschema.Draft202012Validator(p_schema)
+            except ImportError:
+                pass  # 无 jsonschema:跳过 schema,仍建 id 表 + 形检
+        for p in sorted(glob.glob(os.path.join(product_dir, "*.md"))):
+            base = os.path.basename(p).lower()
+            if "template" in base or base == "readme.md":   # 模板/索引不是真记录
+                continue
+            pfm, perr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
+            if perr:
+                errors.append(f"{p}: 产品记录缺 frontmatter({perr})——PRD 必须声明 id/title/status/date")
+                continue
+            if not isinstance(pfm, dict):
+                continue
+            if p_validator:
+                for e in sorted(p_validator.iter_errors(pfm), key=str):
+                    errors.append(f"{p}: product schema: {e.message}")
+            pid = pfm.get("id")
+            if pid:
+                prod_ids.add(pid)
+            for a in _as_list(pfm.get("adrs")):   # PRD.adrs 反向 provenance:必是真 ADR
+                if _z(a) not in metas:
+                    errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
+
+    # prd_ref 形检:ADR 声明的产品锚点必须存在(指针存在性,不校验语义;idp-standards-layer §4.2/§3.1)
+    for fid, (f, fm) in metas.items():
+        for pref in _as_list(fm.get("prd_ref")):
+            if pref not in prod_ids:
+                errors.append(f"{f}: prd_ref 指向不存在的产品记录 {pref}"
+                              f"(docs/product/ 里没有 id={pref} 的 PRD;'为什么'的产品锚点必须落地)")
 
     # ── 调研档(de-anchored archive)= 第三个被校验的工件类型(ADR-0028,present 时才校验)──
     # 治和 ADR-0023 同款锚定病:调研快照冒充现状。teeth = ① 带 frontmatter 则合 research schema
@@ -260,11 +318,14 @@ def main():
                 errors.append(f"{rp}: README design-ref 指向不存在的设计章节 "
                               f"{design_dir}/{stem}.md(改名/删除致指针悬空?ADR-0030)")
 
+    if warnings:
+        print(f"\n⚠ {len(warnings)} 处建议(非阻塞,CI 只守形):")
+        for w in warnings: print("  -", w)
     if errors:
         print(f"\n✗ {len(errors)} 处 ADR 校验问题:")
         for e in errors: print("  -", e)
         return 1
-    print(f"✓ {len(files)} 份 ADR 全部通过校验")
+    print(f"✓ {len(files)} 份 ADR 全部通过校验" + (f"({len(warnings)} 条建议见上)" if warnings else ""))
     return 0
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# 决策&设计记录校验 —— install-adr.sh 落进项目 repo 的 .github/workflows/。
+# 决策&设计记录校验 —— install-records.sh 落进项目 repo 的 .github/workflows/。
 # 改动 docs/adr/**(决策 diff)/ docs/design/**(设计 integral)/ docs/research/**(去锚定调研档)时跑;
 # frontmatter 不合 schema / 编号或状态链不对 / ADR↔设计章节 provenance 半链 / 调研档缺去锚定 banner → 红。
 # ADR-as-code 的 "CI 当门"(对齐 hitl-governance:merge 人工门 + 架构卡 DoD=ADR+更新对应设计章节)。
@@ -6,9 +6,9 @@
 name: adr-validate
 on:
   pull_request:
-    paths: ["docs/adr/**", "docs/design/**", "docs/research/**"]
+    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**"]
   push:
-    paths: ["docs/adr/**", "docs/design/**", "docs/research/**"]
+    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**"]
 jobs:
   validate:
     runs-on: ubuntu-latest

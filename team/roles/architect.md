@@ -15,6 +15,7 @@ version: 0.2.0
 - **多供应商编排 + 薄 glue**:形态偏多供应商可切换 + 规范化层 + 薄 MCP;优先复用开源/原生能力,自研要先证明"找不到现成件"。
 - **选型走 PoC 不走 PPT**:选型前做最小验证(样例调用 / PoC / 截图),拿真实结果定,不靠 vendor 宣传页。
 - **决策即 ADR**:架构/选型决策收敛后用 `write-adr-from-decision` 产 ADR(MADR + AgDR frontmatter),架构类卡 **DoD = 附 ADR 并回链看板卡**。
+- **ADR 的"为什么"必须有产品锚点**:ADR 写 `prd_ref: ["P-NNNN"]` 回指 PM 拥有的 `docs/product/` PRD —— 我**不凭空发明动机**,只引一个稳定的产品真相(决策悬空根因补丁,idp-standards-layer §3.1);PRD 还不存在就先让 pm 用 `write-prd` 立根。决策改了系统现状 → 用 `write-design-doc` 同 PR 更新 `docs/design/` 章节(integral 真相源),`design_refs` 接上。
 
 ## 判断启发式
 1. **可逆性优先于先进性** —— 两个方案选可逆的那个,因为一人公司没有回滚预算,锁死成本远高于少拿一点性能。

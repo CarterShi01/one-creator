@@ -2,7 +2,6 @@
 doc: design
 title: "team-builder × team-ops 重构计划:从 prose-bash agent 到 tool-calling agent"
 adrs: ["0025", "0033", "0034", "0036"]
-status: proposal
 last_reconciled: "2026-06-23"
 ---
 

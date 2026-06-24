@@ -41,6 +41,7 @@ last_reconciled: "2026-06-18"
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影**机制** · L2 引擎抽象 open-closed · 加一只手的代价 · 命令/hook 物化 adapter · brain-mcp 零改动红线 | 0007 · 0011 · 0013 · 0016 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 平台**特性/约束**(独立 LLM loop · profile×project 两轴 · 可移植性矩阵)—— 与 platform-projection 互补(它讲机制,本章讲平台本身) | 0024 · 0009 |
 | [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
+| [`idp-standards-layer.md`](idp-standards-layer.md) | **IDP 标准层**:装 vs 跑分层(IDP⊊OS)· `adr/`→`records/` 正名 · 记录四类(product 根/design/adr/research)· skill/契约/review 三分 · 分发(vendor→reference)· **含决策清单 D1–D7 + 分阶段实施计划** | 0044 |
 
 > 待建章节:deploy/触达(ADR 0018)。
 
@@ -60,8 +61,8 @@ last_reconciled: "2026-06-18"
 
 设计文档不只是 ADR provenance 的"另一端",它和 ADR 是**一对、同一标准管**(`adr/`:决策 diff + 设计 integral):
 
-- **schema**:章节 frontmatter 合 `adr/schema/design-doc.schema.json`(`doc` ∈ {design, design-index}、`title`、`adrs`、`last_reconciled`);`validate-adr.py` 强制(CI 守)。`design-index` 仅本 README 用,普通章节用 `design`。
-- **install**:`install-adr.sh <project>` **同时 scaffold** `docs/design/`(本体系索引种子 + `design-chapter-template.md` 章节模板)和 `docs/adr/`——装一次两半齐备。
+- **schema**:章节 frontmatter 合 `records/schema/design-doc.schema.json`(`doc` ∈ {design, design-index}、`title`、`adrs`、`last_reconciled`);`validate-adr.py` 强制(CI 守)。`design-index` 仅本 README 用,普通章节用 `design`。
+- **install**:`install-records.sh <project>` **同时 scaffold** `docs/design/`(本体系索引种子 + `design-chapter-template.md` 章节模板)和 `docs/adr/`——装一次两半齐备。
 - **不生成**:设计索引/章节**人工精选维护**(integral 拼不出);机制只保证 schema + 双向 provenance + 漂移纪律(`last_reconciled`)。ADR 索引/横幅才由 `gen-adr-index.py` 生成。
 
 ## 不要混:决策 / 当前状态 / 学习 / 记忆(四工件定位)

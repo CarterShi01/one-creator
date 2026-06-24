@@ -65,6 +65,7 @@ roles:
       - { toolset: file }
       - { skill: diagramming }
       - { skill: write-adr-from-decision }
+      - { skill: write-design-doc }
       - { plugin: wshobson/backend-development }
       - { plugin: wshobson/api-scaffolding }
   - name: dev
@@ -150,7 +151,7 @@ roles:
       - { toolset: file }
       - { skill: productivity }
       - { skill: research }
-      - { plugin: knowledge-work/product-management }
+      - { skill: write-prd }
   - name: designer
     labels: { division: design, tier: optional, autonomy: hitl-assistant }
     descriptor:

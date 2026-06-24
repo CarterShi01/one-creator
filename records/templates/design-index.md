@@ -23,11 +23,11 @@ last_reconciled: "YYYY-MM-DD"
 
 | 文件 | 内容 | 主 ADR |
 |---|---|---|
-| _(从 `design-chapter.md` 复制起新章节)_ | | |
+| _(从 `design-chapter-template.md` 复制起新章节)_ | | |
 
 ## 机制:ADR 怎么指导设计文档更新(ADR-0022)
 
-**双向 provenance 链路 + CI 不变量(`adr/scripts/validate-adr.py` 守):**
+**双向 provenance 链路 + CI 不变量(`records/scripts/validate-adr.py` 守):**
 
 1. **ADR frontmatter** 加 `design_refs: [<章节文件名 stem>]` —— 这篇 ADR 改了哪些设计章节。
 2. **设计章节 frontmatter** 加 `adrs: [<adr-id>]` —— 这章由哪些 ADR 塑造。

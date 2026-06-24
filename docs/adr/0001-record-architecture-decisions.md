@@ -11,7 +11,7 @@ project: "one-creator"
 agent: architect
 model: ""
 session: ""
-trigger: "install-adr.sh 初始化本项目 ADR 机制"
+trigger: "install-records.sh 初始化本项目 ADR 机制"
 supersedes: null
 superseded_by: null
 depends_on: []
