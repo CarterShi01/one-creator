@@ -8,7 +8,7 @@
   1. schema      —— roster.yaml 过 roster.schema.json
   2. selector 键 —— 每条 binding/inline 的 selector 只引用 axes ∪ 已用标签键 ∪ name
   3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ resources.yaml(无悬空引用)
-  4. card↔string 同源 —— 二者都从同一 descriptor.summary 派生(不可能两份真相)
+  4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
@@ -60,7 +60,7 @@ def main():
         schema = json.load(open(os.path.join(TEAM, "core", "roster.schema.json"), encoding="utf-8"))
         jsonschema.validate(roster, schema)
         rschema = json.load(open(os.path.join(TEAM, "core", "resources.schema.json"), encoding="utf-8"))
-        jsonschema.validate(rres.load_resources(), rschema)
+        jsonschema.validate(rres.load_resources(normalize=False), rschema)   # 校验原始结构(kind/substrate 仅在 labels)
     except ImportError:
         warns.append("jsonschema 未装,跳过 schema 校验")
     except Exception as e:
@@ -135,7 +135,7 @@ def main():
 
     # 4d. 无 profile-less 持久资源(ADR 0048/E5,强约束):每个【资源(citizen)】必须被 ≥1 profile 绑定;
     #     底座(substrate)豁免——cli/toolset = 引擎/host 提供不经 bind(结构性底座),或显式 `substrate: true`
-    #     标注的 infra(如远程手桥 a-browser/a-win)。citizen 飘在 profile 外 = 红(1.5 公民不得 profile-less 持久存在)。
+    #     标注的 infra(如远程手桥 a-browser/a-win)。citizen 飘在 profile 外 = 红(citizen 资源不得 profile-less 持久存在)。
     SUBSTRATE_KINDS = {"cli", "toolset"}
     bound_res = set()
     for r in roles:

@@ -429,12 +429,15 @@ def scope_resources(roster, select="*", role=None):
 
 
 # ─────────── 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)───────────
-def load_resources(path=None):
-    """统一资源注册表(resources.yaml):{marketplaces, resources:[{name,labels:{kind,...},description,...}]}。
-    ★归一化:kind 真相源 = labels.kind(ADR 0047:kind 是 OC 分类→K8s labels)。load 时回升到顶层 r['kind']
-    供下游只读消费者(同 role_view 派生 v1 形状,不改散落读点)。文件/schema 真相仍是 labels.kind。"""
+def load_resources(path=None, normalize=True):
+    """统一资源注册表(resources.yaml):{resources:[{name,labels:{kind,...},description,...}]}。
+    ★归一化(normalize=True):kind/substrate 真相源 = labels.*(ADR 0047:OC 分类→K8s labels)。load 时回升到
+    顶层 r['kind']/r['substrate'] 供下游只读消费者(同 role_view 派生 v1,不改散落读点)。文件/schema 真相在 labels。
+    normalize=False = 原始结构(供 schema 校验)。"""
     p = path or RESOURCES
     reg = (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
+    if not normalize:
+        return reg                                 # 原始结构(供 schema 校验:kind/substrate 仅在 labels)
     for r in reg.get("resources", []) or []:
         if isinstance(r, dict):
             lab = r.get("labels") or {}

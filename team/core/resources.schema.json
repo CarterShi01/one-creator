@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "team resources registry (统一资源注册表)",
-  "description": "1.5 公民资源(skill/mcp/cli/plugin/toolset)的单一真相源;每条带 labels(= scope/适配面,同 profile selector 可选中)。",
+  "description": "资源(skill/mcp/cli/cc-plugin/toolset)单一真相源。top-level 只放协议标准字段(Agent Skills/MCP);OC 分类(kind/hand/project/division/tier/tags/substrate)全进 labels;松散元数据进 metadata(ADR 0047)。",
   "type": "object",
   "required": ["resources"],
   "additionalProperties": false,
@@ -11,7 +11,7 @@
       "items": {
         "type": "object",
         "required": ["name", "labels"],
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "name": {"type": "string", "minLength": 1},
           "labels": {
