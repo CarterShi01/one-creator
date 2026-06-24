@@ -173,7 +173,7 @@ fi
 
 # webui 项目视图物化(统一物化器,ADR 0040 续):registry × squad → 全局(default)+ per-profile scoped(实文件)。
 # 取代旧的全员软链方案(无 scope、绝对软链跨容器 dangling)。非致命:出问题只 warn。
-python3 "$TEAM_DIR/../brain-mcp/projects_sync.py" \
+python3 "$TEAM_DIR/../brain-mcp/registry/projects_sync.py" \
   || echo "⚠️ projects_sync(webui 视图物化)失败(跳过,不影响其余安装);可单独重跑"
 
 # root 跑(sudo)→ 归还 hermes-home 属主,否则 CC 手读不了 root 的 600 文件
