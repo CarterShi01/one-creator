@@ -173,7 +173,7 @@ if [ "$MAKE_BOARD" -eq 1 ]; then
 fi
 
 # webui 项目视图物化(统一物化器,ADR 0040 续):registry × squad → 全局(default)+ per-profile scoped(实文件)。
-# 取代旧 project-workspace-shared.sh(全员软链、无 scope、绝对软链跨容器 dangling)。非致命:出问题只 warn。
+# 取代旧的全员软链方案(无 scope、绝对软链跨容器 dangling)。非致命:出问题只 warn。
 python3 "$TEAM_DIR/../brain-mcp/projects_sync.py" \
   || echo "⚠️ projects_sync(webui 视图物化)失败(跳过,不影响其余安装);可单独重跑"
 

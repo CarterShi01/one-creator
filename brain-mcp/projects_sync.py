@@ -5,7 +5,7 @@
   · 本地项目(remote=false):句柄 = local_workdir = 真 clone。存在→登记;缺失→响亮 warn(不自动 clone)。
   · 远程项目(remote=true):句柄 = local_workdir = 【薄壳】。建空目录 + 写 .oc/project.yaml 指针(slug),
     让它在 webui workspace 下拉里可选、可作为 chat 的项目 scope;真执行在远端(board 那条线)。
-然后把所有句柄写进【全局 workspaces.json】(各 profile 由 project-workspace-shared.sh 软链共享)。
+然后把所有句柄写进【全局 workspaces.json】(写实文件,经 hermes-home bind 共享;旧全员软链方案已退役)。
 
 为什么要壳:webui chat 的项目上下文来自选中 workspace;远程项目本机没 repo,给个壳(指向中心记录)
 → 远程项目也能在 chat 里被选中、scope 到它的 board + projects/<slug>/memory.md。壳是 handle,不是 repo。
@@ -148,7 +148,7 @@ def sync(dry=False):
 
 
 # ── 统一物化器(ADR 0040 续):registry × squad → 全局 + per-profile scoped 视图 ──────
-# 取代旧 sync(只全局)+ project-workspace-shared.sh(全员软链,无 scope、绝对软链跨容器断)。
+# 取代旧 sync(只全局)+ 旧全员软链方案(无 scope、绝对软链跨容器断)。
 # 写【实文件】→ 经 hermes-home host bind 共享,条目里的路径(/workspace/*)由 webui 容器解析,
 # 故运行位置无关(host / brain-mcp 容器都行)。从 registry 重建(不 merge)→ 自动清非注册表残留。
 
@@ -263,7 +263,7 @@ def main():
     for prof, slugs in r["profiles"]:
         if slugs:
             print(f"     · {prof:18} → {', '.join(slugs)}")
-    print("  统一物化器:registry × squad → 全局 + per-profile(实文件;取代 project-workspace-shared 软链)。")
+    print("  统一物化器:registry × squad → 全局 + per-profile(实文件;取代旧全员软链)。")
 
 
 if __name__ == "__main__":
