@@ -19,7 +19,7 @@
             "description": "资源 scope/分类(OC 分类全进 labels;K8s 扩展槽)。kind=协议判别;hand/project 缺省 '*'(全局)。",
             "required": ["kind"],
             "properties": {
-              "kind": {"enum": ["skill", "mcp", "cli", "cc-plugin", "toolset"], "description": "资源类型判别(skill=Agent Skills · mcp=MCP · cli/toolset=本地底座 · cc-plugin=CC 手格式)。"},
+              "kind": {"enum": ["skill", "mcp", "cc-plugin", "toolset"], "description": "资源类型判别(skill=Agent Skills · mcp=MCP · cc-plugin=CC 手格式 · toolset=引擎原生底座,待 §8 移出)。cli 已移除(底座二进制,不绑角色/不进 gateway)。"},
               "hand": {"type": "string"},
               "project": {"type": "string"},
               "division": {"type": "string"},

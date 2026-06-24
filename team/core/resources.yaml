@@ -1,11 +1,11 @@
 # team/resources.yaml — 统一资源注册表(★单一真相源★;ADR 0036 底座对称)。
-# 每条 = 一个资源(skill/mcp/cli/cc-plugin/toolset),带 labels(= 它的 scope/适配面,
+# 每条 = 一个资源(skill/mcp/cc-plugin/toolset),带 labels(= 它的 scope/适配面,
 # 与 profile 共用同一套 selector 语法可被选中 —— substrate.select_resources)。
 # 合并自 tools.yaml(mcp/cli 端点)+ capability-descriptions.yaml(描述)+ bridge/plugins.yaml(plugin 源)。
 # legacy 形状经 substrate.{tools_view,skill_descriptions,plugin_descriptions,plugin_marketplaces} 派生(零漂移,CI 校验)。
 # marketplaces:plugin 安装源目录(install-team 用);OC别名→repo+name。
-# 字段:name·kind·labels{hand,project,division?}·does;mcp/cli 另带 invoke/transport/endpoint/identity/targets/category;
-#       plugin 另带 url/license/marketplace;toolset=Hermes 原生(无端点)。
+# 字段:name·labels{kind,hand,project,division?}·description;mcp 另带 transport/endpoint/identity;
+#       cc-plugin 另带 license;toolset=Hermes 原生(无端点);松散元数据进 metadata。(cli 已移出=底座二进制)
 resources:
 - name: autonomous-ai-agents
   labels:
@@ -187,19 +187,6 @@ resources:
   identity: hermes-net
   metadata:
     source: external/mcp/workflows/README.md
-- name: gh
-  labels:
-    kind: cli
-    hand: '*'
-    project: '*'
-    tags:
-    - cli
-  description: GitHub CLI:PR / issue / CI
-  transport: cli
-  endpoint: gh
-  identity: github-pat
-  metadata:
-    note: 非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add
 - name: lark
   labels:
     kind: mcp
@@ -568,64 +555,9 @@ resources:
     project: '*'
   description: 联网检索工具集
 # ── team-ops 生态 glue(ecosystem-glue-plan;team-builder 用,bind 在 roster)──
-# OC 自有 wrapper(team/scripts/,随 repo,无需安装)+ 外部工具(deploy 时 HITL 安装)。
-# 全部进真相源 = checkup.resource_health 治理 + 可发现 + install/projector 可感知。
-- name: oc-discover
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [discovery]}
-  description: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。
-  transport: cli
-  endpoint: team/team-ops/pipeline/discover/discover.py
-  identity: none
-  metadata:
-    note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
-- name: oss-health
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [evaluation]}
-  description: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
-  transport: cli
-  endpoint: team/team-ops/pipeline/evaluate/health.py
-  identity: none
-  metadata:
-    note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④
-- name: vet
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
-  description: 第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。
-  transport: cli
-  endpoint: team/team-ops/pipeline/vet/vet.sh
-  identity: none
-  metadata:
-    note: OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥
-- name: skill-scanner
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
-  description: AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。
-  transport: cli
-  endpoint: skill-scanner
-  identity: none
-  metadata:
-    note: 'deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner'
-- name: mcp-scanner
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
-  description: MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。
-  transport: cli
-  endpoint: mcp-scanner
-  identity: none
-  metadata:
-    note: 'deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner'
-- name: gitleaks
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
-  description: secret 扫描(MIT,离线):第三方源里硬编码凭证。
-  transport: cli
-  endpoint: gitleaks
-  identity: none
-  metadata:
-    note: 'deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks'
-- name: promptfoo
-  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [evaluation]}
-  description: skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。
-  transport: cli
-  endpoint: promptfoo
-  identity: none
-  metadata:
-    note: 'deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧'
+# 注:发现/评估/vet 的 CLI(oc-discover/oss-health/vet + 扫描器 skill-scanner/mcp-scanner/gitleaks/
+#     promptfoo)+ gh 不再登记为 cli 资源 —— 它们是底座/team-ops 内部二进制,由 team/team-ops/pipeline/*
+#     按名直接调(vet.sh `have <bin>` 未装即降级),不绑角色、不进 gateway,故移出资源注册表。
 - name: skill-creator
   labels: {kind: skill, hand: '*', project: '*', division: meta}
   description: 写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。team-builder 写/取站用。

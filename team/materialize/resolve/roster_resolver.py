@@ -492,11 +492,11 @@ def resources_in_scope(project=None, hand=None, registry=None):
 # ── legacy 形状派生(零漂移:旧 3 文件的消费者改读这些,resources.yaml 是唯一真相)──
 def tools_view(registry=None):
     """派生旧 tools.yaml 的 {tools: {name: {invoke,kind,transport,endpoint,identity,targets,does,note?,ref?}}}。
-    kind 用资源的 category(原 tools.yaml kind,如 browser-automation);cli 资源 kind=cli。"""
+    只含 mcp 服务件(cli 已移出资源注册表:底座二进制按名直接调)。"""
     reg = registry or load_resources()
     out = {}
     for r in reg.get("resources", []):
-        if r.get("kind") not in ("mcp", "cli"):
+        if r.get("kind") != "mcp":
             continue
         t = {}
         labels = r.get("labels") or {}

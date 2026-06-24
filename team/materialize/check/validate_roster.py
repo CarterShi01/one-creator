@@ -138,9 +138,10 @@ def main():
                             f"实为 {labels.get('hand')!r}(hand 编进 kind 名=结构不变式,见 ADR 0045)")
 
     # 4d. 无 profile-less 持久资源(ADR 0048/E5,强约束):每个【资源(citizen)】必须被 ≥1 profile 绑定;
-    #     底座(substrate)豁免——cli/toolset = 引擎/host 提供不经 bind(结构性底座),或显式 `substrate: true`
+    #     底座(substrate)豁免——toolset = 引擎原生工具面不经 bind(结构性底座,待 §8 移出),或显式 `substrate: true`
     #     标注的 infra(如远程手桥 a-browser/a-win)。citizen 飘在 profile 外 = 红(citizen 资源不得 profile-less 持久存在)。
-    SUBSTRATE_KINDS = {"cli", "toolset"}
+    #     (cli 已移出资源注册表:底座二进制 gh/扫描器,按名直接调,见 resources.yaml team-ops glue 注。)
+    SUBSTRATE_KINDS = {"toolset"}
     bound_res = set()
     for r in roles:
         for k, names in rres.resolve_resources(r, roster).items():

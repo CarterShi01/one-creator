@@ -2,12 +2,11 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 70,
+    "resources": 62,
     "roles": 30,
     "by_kind": {
       "skill": 19,
       "mcp": 8,
-      "cli": 8,
       "cc-plugin": 27,
       "toolset": 8
     },
@@ -618,29 +617,6 @@
       "consumers_direct": [
         "info-interaction-officer"
       ],
-      "consumers_inherited": []
-    },
-    {
-      "name": "gh",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "tags": [
-          "cli"
-        ]
-      },
-      "does": "GitHub CLI:PR / issue / CI",
-      "license": null,
-      "source": null,
-      "note": "非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add",
-      "category": null,
-      "endpoint": "gh",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
       "consumers_inherited": []
     },
     {
@@ -1850,174 +1826,6 @@
       "consumers_inherited": []
     },
     {
-      "name": "oc-discover",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "discovery"
-        ]
-      },
-      "does": "搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。",
-      "license": null,
-      "source": null,
-      "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③",
-      "category": null,
-      "endpoint": "team/team-ops/pipeline/discover/discover.py",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "oss-health",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "evaluation"
-        ]
-      },
-      "does": "评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。",
-      "license": null,
-      "source": null,
-      "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④",
-      "category": null,
-      "endpoint": "team/team-ops/pipeline/evaluate/health.py",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "vet",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "security"
-        ]
-      },
-      "does": "第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。",
-      "license": null,
-      "source": null,
-      "note": "OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥",
-      "category": null,
-      "endpoint": "team/team-ops/pipeline/vet/vet.sh",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "skill-scanner",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "security"
-        ]
-      },
-      "does": "AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。",
-      "license": null,
-      "source": null,
-      "note": "deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner",
-      "category": null,
-      "endpoint": "skill-scanner",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "mcp-scanner",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "security"
-        ]
-      },
-      "does": "MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。",
-      "license": null,
-      "source": null,
-      "note": "deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner",
-      "category": null,
-      "endpoint": "mcp-scanner",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "gitleaks",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "security"
-        ]
-      },
-      "does": "secret 扫描(MIT,离线):第三方源里硬编码凭证。",
-      "license": null,
-      "source": null,
-      "note": "deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks",
-      "category": null,
-      "endpoint": "gitleaks",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "promptfoo",
-      "kind": "cli",
-      "labels": {
-        "kind": "cli",
-        "hand": "*",
-        "project": "*",
-        "division": "meta",
-        "tags": [
-          "evaluation"
-        ]
-      },
-      "does": "skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。",
-      "license": null,
-      "source": null,
-      "note": "deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧",
-      "category": null,
-      "endpoint": "promptfoo",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
       "name": "skill-creator",
       "kind": "skill",
       "labels": {
@@ -2904,12 +2712,12 @@
     {
       "station": "3 搜外部",
       "tool": "oc-discover",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "4 评估",
       "tool": "oss-health",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "5 写/取",
@@ -2919,7 +2727,7 @@
     {
       "station": "6 vet",
       "tool": "vet",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "7 装/部署",
@@ -2929,7 +2737,7 @@
     {
       "station": "8 验证",
       "tool": "promptfoo",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "9 维护/下线",
