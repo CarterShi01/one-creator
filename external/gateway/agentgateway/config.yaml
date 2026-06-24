@@ -1,15 +1,37 @@
-# agentgateway test config —— 2 路 remote MCP backend 聚合成一个 Streamable HTTP /mcp 端点
 config:
-  adminAddr: "0.0.0.0:15000"     # Admin UI/Playground 绑 0.0.0.0,host 映射可达
+  adminAddr: 0.0.0.0:15000
 binds:
-- port: 3000                      # 数据面:客户端打 /mcp
+- port: 3000
   listeners:
   - protocol: HTTP
     routes:
-    - backends:
+    - matches:
+      - path:
+          pathPrefix: /frontend
+      backends:
       - mcp:
           targets:
-          - name: alpha
-            mcp: { host: http://oc-agw-test-alpha:9000/mcp }
-          - name: beta
-            mcp: { host: http://oc-agw-test-beta:9000/mcp }
+          - name: playwright
+            mcp:
+              host: http://playwright-mcp:8931/mcp
+    - matches:
+      - path:
+          pathPrefix: /qa
+      backends:
+      - mcp:
+          targets:
+          - name: playwright
+            mcp:
+              host: http://playwright-mcp:8931/mcp
+    - matches:
+      - path:
+          pathPrefix: /info-interaction-officer
+      backends:
+      - mcp:
+          targets:
+          - name: lark
+            mcp:
+              host: http://lark-mcp:3000/mcp
+          - name: oc-workflows
+            mcp:
+              host: http://oc-workflows-mcp:8934/mcp

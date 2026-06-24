@@ -274,10 +274,12 @@ services:
       - "0.0.0.0"               # 容器内必须绑 0.0.0.0,别的容器/发布端口才够得到
       - --port
       - "8931"
-      # Host 头校验:默认只认 localhost:8931,会把内网 http://playwright-mcp:8931 的请求 403。
-      # 放行手在内网用的服务名 + 宿主调试口(该端口只绑 127.0.0.1 + hermes-net,未公网暴露)。
+      # Host 头校验(DNS-rebinding 防护)。本服务只在内网 hermes-net + 宿主口仅绑 127.0.0.1,
+      # 未公网暴露 → 网络边界即安全边界,该检查冗余。且经 oc-agentgateway 收窄代理时,网关转发的是
+      # 入站 :authority(随客户端入口变:oc-agentgateway:3000 / 宿主口 / tailnet),逐一枚举脆弱。
+      # 故 '*' 关检查(官方支持),把 host 信任交给网络分区。
       - --allowed-hosts
-      - "playwright-mcp:8931,localhost:8931"
+      - "*"
     ports:
       # 宿主调试用(localhost only);手在内网用 http://playwright-mcp:8931/mcp
       - "127.0.0.1:8931:8931"
