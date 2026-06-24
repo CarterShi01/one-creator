@@ -121,10 +121,11 @@ def build():
             health.append("orphan")
         if not does:
             health.append("no_desc")
+        meta = x.get("metadata") or {}
         res_views.append({
             "name": name, "kind": kind, "labels": x.get("labels") or {}, "does": does,
-            "marketplace": x.get("marketplace"), "url": x.get("url"), "license": x.get("license"),
-            "category": x.get("category"), "endpoint": x.get("endpoint"), "note": x.get("note"),
+            "license": x.get("license"), "source": meta.get("source"), "note": meta.get("note"),
+            "category": x.get("category"), "endpoint": x.get("endpoint"),
             "consumers": cons, "consumer_count": len(cons), "health": health,
             "consumers_direct": sorted(c_direct.get((kind, name), [])),       # L2 三态:role.bind
             "consumers_inherited": sorted(c_inherit.get((kind, name), [])),   # L2 三态:组级 binding 继承

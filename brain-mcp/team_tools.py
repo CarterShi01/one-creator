@@ -282,9 +282,8 @@ def team_manifest():
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
-    tools = [{"name": k, "invoke": v.get("invoke", "tool"), "kind": v.get("kind"),
-                  "transport": v.get("transport"), "targets": v.get("targets"),
-                  "does": v.get("does")}
+    tools = [{"name": k, "kind": v.get("kind"),
+                  "transport": v.get("transport"), "description": v.get("description")}
                  for k, v in (th.get("tools") or {}).items()]
     return {
         "super_team": {

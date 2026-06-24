@@ -40,18 +40,16 @@
             }
           },
           "description": {"type": "string"},
-          "invoke": {"type": "string"},
-          "transport": {"enum": ["http", "stdio", "cli"]},
-          "endpoint": {"type": "string"},
-          "identity": {"type": "string"},
-          "targets": {"type": "array", "items": {"type": "string"}},
+          "transport": {"enum": ["http", "stdio", "cli"], "description": "MCP transport(kind=mcp 专属)。"},
+          "endpoint": {"type": "string", "description": "MCP server URL(kind=mcp 专属)。"},
+          "identity": {"type": "string", "description": "连接凭证引用(OC cred bundle;≈ MCP transport auth / A2A securityScheme)。"},
+          "license": {"type": "string", "description": "Agent Skills 标准 frontmatter:许可。"},
           "category": {"type": ["string", "null"]},
-          "note": {"type": "string"},
-          "ref": {"type": "string"},
-          "url": {"type": "string"},
-          "license": {"type": "string"},
-          "marketplace": {"type": "string"},
-          "source": {"type": ["string", "object"]}
+          "metadata": {
+            "type": "object",
+            "description": "Agent Skills 标准扩展槽:spec 外的元数据(source=出处 url/doc 路径、note=注释)。非承重。",
+            "additionalProperties": true
+          }
         }
       }
     }
