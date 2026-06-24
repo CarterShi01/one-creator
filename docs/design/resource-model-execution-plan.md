@@ -16,12 +16,18 @@ last_reconciled: "2026-06-24"
 
 **反杂质红线**:① 底座不进 roster(brain-mcp/gateway/引擎/db/toolset 永不 bind/enable);② 路由面保持 profile 粒度(**不**往团队路由面加 MCP desc);③ 复用既有(squad/P6/gen-profiles/gateway policy),不造平行件;④ 每阶段过 selftest+validate;⑤ Mode B 的便利不准被堵(ad-hoc 一等公民);⑥ 模型按理想 per-profile,执行层 best-effort 处 honest 标注、不把模型定松。
 
-## 1. 阶段
+## 1. 阶段(实施状态 2026-06-24)
 
-| 阶段 | 目标 | 依赖 | 可沙箱验? |
+> **核心对齐已达成**:三层(底座/资源/profile)+ 资源不飘(E5 强约束机制)+ 路由面 profile 粒度(E1)+ gateway 收窄(E3 LIVE 验证)+ 两模式(roster=Mode A 经 E5 守、squad=Mode B 现有、P6 上匝道现有)。E2/E4 由现有架构满足(部署物化 + /work auto-enable)、本节钉清语义;E6 可选 uniformity。
+
+| 阶段 | 目标 | 状态 | 验证 |
 |---|---|---|---|
-| **E1** routing 面守门 | 团队路由面**确保只 profile 粒度**(不漏 MCP/资源进去);加注释/测固化"不暴露资源"不变式 | — | ✅ |
-| **E2** squad 语义对齐两族 | squad 的 profile-enable **原子带其内容件**(resolve 的 skill/plugin/workflow);服务件=指针(标注);squad 文档/槽明确"内容件含 vs 服务件指针" | — | ✅(squad/物化层) |
+| **E1** routing 面守门 | 团队路由面只 profile 粒度、不暴露资源/MCP | ✅ **已实现** | `brain-mcp/routing.py` 守门 selftest(断言只 name+description、不漏 skills/mcp)+ CI |
+| **E2** squad 语义对齐两族 | profile-enable 原子带内容件;服务件=指针 | ✅ **已满足(现有架构)** | 内容件随 **install-team 物化进 profile 部署目录**(非 squad 槽)→ enable 角色=带已部署内容跑,部署层即原子;squad skill 槽=JIT-extra(Mode B 细粒度)。无需改码 |
+| **E3** gateway per-profile 收窄 | 每 profile 的 bound leaf 子集 → path 收窄视图 | ✅ **已实现 + LIVE 验证** | `gen-gateway-config.py`(roster→收窄配置,只收 http leaf、排底座/控制面);Docker 真起 agentgateway:/alpha-view 只见 alpha、/beta-view 只见 beta;真 config `--validate-only`=valid;selftest 进 CI |
+| **E4** Mode-A 供给(路由⟹环境就绪) | 路由到的 profile 执行前环境就绪 | ✅ **已满足(现有架构)** | `/work` 的 **squad-sync auto-enable**(spawn assignee 撞门→自动 enable)= Mode-A 供给;所有卡(原生 cto + team_commit)经 /work 领卡→全覆盖。dispatch 点前移=可选优化,非对齐缺口 |
+| **E5** 无孤儿资源 validator | 每 citizen 被 ≥1 profile 绑定,底座豁免 | ✅ **已实现(强约束机制)** | `validate_roster` 4d;15 孤儿→0(a-browser/a-cu/a-win=substrate · oc-inbound/lark/notion 绑 officer · cli/toolset 豁免);负向测试验红 |
+| **E6** base profile 显式化 | OC 假肢基线归一 base profile | 🔲 **轻量/可选** | 假肢=command(非 resource),不在 E5 孤儿检查内、非强约束必需;uniformity 优化,待需要归位(P7 常驻基线已能用)|
 | **E3** gateway per-profile 收窄 | gateway 按 profile 的 **bound leaf 子集** 出 per-consumer 过滤视图(virtual server / token scope);客户端从"一个 url 全拿"→"收窄视图" | 0044 gateway live | ⚠️ 需 live gateway |
 | **E4** Mode-A 供给(路由⟹环境就绪) | dispatch 卡→手绑定点:据 assignee 保证 profile 在 squad + 其内容件环境就绪(没部署 on-demand 物化整包);`/work` auto-enable 降兜底 | 0046/squad | ⚠️ 需 dispatcher/live |
 | **E5** 不变式 validator | 加规则:**无 profile-less 持久 1.5 公民**(每 resource 至少被一个 binding 归属;base-profile/宽绑算);底座资源**不**出现在 bind | — | ✅ |
