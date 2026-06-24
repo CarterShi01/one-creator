@@ -37,18 +37,18 @@ def _arg(name, default=None):
 
 def audit():
     """零-LLM Phase-0:regen 对齐 + 列空/薄描述的执行型角色。"""
-    r = subprocess.run([sys.executable, os.path.join(TEAM, "scripts", "gen-profiles.py")],
+    r = subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "render", "hermes", "gen-profiles.py")],
                        capture_output=True, text=True)
     if r.returncode != 0:
         print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
-    sys.path.insert(0, os.path.join(TEAM, "scripts"))
-    import roster_v2 as rv2
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
+    sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
+    import roster_resolver as rres
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     empty, thin, missing = [], [], []
     for x in roster.get("roles", []):
-        v = rv2.role_view(x, roster)
+        v = rres.role_view(x, roster)
         n = v["name"]
-        exec_leaf = v["hand"] != "none"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
+        exec_leaf = v["hand"] != "hermes"   # ADR 0034:spawn 删,hand!=none 即外部执行 leaf(需被路由认出)
         desc = v["description"]
         if not os.path.isfile(os.path.join(GEN, n, "profile.yaml")):
             missing.append(n)
@@ -61,27 +61,33 @@ def audit():
 
 def resource_health():
     """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
-    孤儿(注册但无角色用的 skill/plugin)/ 缺描述(equip 无法标注)/ 重复描述(潜在 merge)/
-    project-scope 膨胀(单项目独占资源过多)。复用 substrate(resolve_resources / resources_in_scope)。"""
-    sys.path.insert(0, os.path.join(TEAM, "scripts"))
-    import roster_v2 as rv2
+    孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;底座 substrate/cli/toolset 豁免,ADR 0047/0048)/
+    缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
+    sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
+    import roster_resolver as rres
     from collections import defaultdict
-    roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
-    resources = rv2.load_resources().get("resources", [])
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    resources = rres.load_resources().get("resources", [])
     defaults = roster.get("defaults", {}) or {}
     used = set()
     for x in roster.get("roles", []):
-        for _kind, names in rv2.resolve_resources(x, roster).items():
+        for _kind, names in rres.resolve_resources(x, roster).items():
             used.update(names)
+    for b in roster.get("bindings", []) or []:          # 声明即绑(=E5 口径):give 引用即归属,哪怕 selector 匹配 0 角色
+        used.update(n for _k, n in rres._as_refs(b["give"]))
+    for x in roster.get("roles", []):
+        for it in (x.get("bind") or []):
+            used.update(n for _k, n in rres._as_refs(it))
     f = {"orphan": [], "no_desc": [], "dup_desc": [], "sprawl": []}
     by_desc = defaultdict(list)
     for r in resources:
         nm, kind = r["name"], r.get("kind")
-        if kind in ("skill", "plugin") and nm not in used:
+        # 孤儿 = citizen(skill/mcp/cc-plugin)无任何 binding give;底座(toolset)豁免(=E5 口径)
+        if kind in ("skill", "mcp", "cc-plugin") and nm not in used:
             f["orphan"].append(f"{kind}:{nm}")
-        if not (r.get("does") or "").strip():
+        if not (r.get("description") or "").strip():
             f["no_desc"].append(nm)
-        d = (r.get("does") or "").strip()
+        d = (r.get("description") or "").strip()
         if d:
             by_desc[d].append(nm)
     f["dup_desc"] = [v for v in by_desc.values() if len(v) > 1]
@@ -183,10 +189,10 @@ def main():
         if err:
             print(f"  ⏭  {err}")
         else:
-            sys.path.insert(0, os.path.join(TEAM, "scripts"))
-            import roster_v2 as rv2
-            roster = rv2.load_roster(os.path.join(TEAM, "roster.yaml"))
-            names = [rv2.role_view(x, roster)["name"] for x in roster.get("roles", [])]
+            sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
+            import roster_resolver as rres
+            roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+            names = [rres.role_view(x, roster)["name"] for x in roster.get("roles", [])]
             tot = u["total"]
             ranked = sorted(((n, tot.get(n, 0)) for n in names), key=lambda kv: -kv[1])
             print(f"  派工量(按 assignee,跨全部 board):")

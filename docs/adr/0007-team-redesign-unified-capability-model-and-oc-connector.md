@@ -120,7 +120,7 @@ team/
   team.yaml          # 队形聚合:roles(身份外壳 + has:[capability])+ routing + governance(roster.yaml 升级版)
   skills/            # skill 原子(SKILL.md),每个带 invoke/targets
   toolhands.yaml     # tool-hand 端点(MCP/CLI),带 invoke/targets
-  engines.yaml       # agent-engine descriptor(CC/Codex);peer-agent 在此声明 invoke:agent
+  hands.yaml       # agent-engine descriptor(CC/Codex);peer-agent 在此声明 invoke:agent
   HANDS.md / governance.md   # 标准 + 7 硬门 + autonomy 矩阵
   scripts/project.sh # ★ projector:声明 → ②MCP 清单 + ③按 target 物化(遍历 capability×target,泛化 install-team)
 brain-mcp/           # 发现/获取面 + 链接者入口:roster_query/governance_check/team_manifest/memory/kanban/notebook(+未来 delegate)

@@ -73,7 +73,7 @@ value  := bareword(路径用 / 分层)| "*" | "[" list "]"   ('in' 用列表)
 **组织是一棵树,但树活在 label 命名空间里,不是父子指针。** 把分组标签做成路径(`division: engineering/backend`),
 就得到任意深度的组织树;"选一个节点 → 加载该节点及其所有子孙的资源"= 对 `key ~ <path>` 求资源并集:
 - **组级绑定用子树**(`select: division ~ engineering`):部门加深成子部门时,子部门**自动继承**组级资源,不掉链。
-- **按组织树取资源**:`roster_v2.scope_resources(roster, "division ~ engineering")` = engineering 子树所有角色资源并集
+- **按组织树取资源**:`roster_resolver.scope_resources(roster, "division ~ engineering")` = engineering 子树所有角色资源并集
   (`equip.py --scope` 即用它给"做开发任务的外部手"只圈开发部门的候选)。`project_resources` 是它在 project 轴上的特例。
 > 为什么不用 profile 父子树:Hermes 跑扁平 profile;父加载子孙进**单个运行时身份** = 上下文爆炸 + 权限上移(反最小权限)。
 > 子树加载只发生在**装备面/作用域圈选**(候选池),不是把子孙塞进某个 agent 的身份;运行时的"树"是看板 orchestrator 链(派卡委派)。
@@ -88,11 +88,11 @@ team/ 是**平台中立顶点**;每只手(含 Hermes)是平级 adapter,消费同
 team/ 中立源(描述符 + labels + bindings + engines 注册表)
    ↓ 一个生成器
  ├─ 中立渲染 → A2A Agent Card(能力真相,hand 无关)
- └─ 平级 adapter(engines.yaml 每条一引擎):
+ └─ 平级 adapter(hands.yaml 每条一引擎):
       · hermes-adapter → profile config + description 串(喂原生路由)+ hand:none worker
       · cc-adapter     → .claude/(ruler 后端 + self 补 plugin)
       · codex-adapter  → CODEX_HOME/(ruler 后端 + self 补降级:无 hook→standing 指令)
-      · 未来手          → engines.yaml 加一条
+      · 未来手          → hands.yaml 加一条
 ```
 
 - **ruler** = 通用扇出后端(rules/skills/mcp 三合一),`engines.<eng>.projection.projector: ruler|self`;self 补 ruler 漏的(plugin、Hermes profile、平台降级)。
@@ -135,7 +135,7 @@ role 的能力面用 **A2A Agent Card 结构**存为单一真相,gen 期渲染�
 > 判据守门:只有"改它 resolve 变"才配当硬轴;否则留标签。预计终身封顶 3–4 根。
 
 **加一只手(如 codex):**
-1. `engines.yaml` 加一条引擎(binary/profile_root/projection/projector);
+1. `hands.yaml` 加一条引擎(binary/profile_root/projection/projector);
 2. 写一个 adapter(`bridge/<hand>/apply.sh`)或复用 ruler 后端;
 3. 中立源 + 能力描述**零改动**——"加一路 = 写一个 adapter 文件"(已实测)。
 
@@ -143,15 +143,16 @@ role 的能力面用 **A2A Agent Card 结构**存为单一真相,gen 期渲染�
 
 元模型在 ADR 0036 落成**编译器三段式**(前端 substrate → IR manifest → 后端 projector),把 §1-7 的坐标系真正跑通成两条使用线:
 
-- **底座对称(§1-3 的补全)**:资源(skill/mcp/plugin/toolset)从"被节点 selector 选中的字面物"升为**带 labels 的第一公民**,落 `team/resources.yaml`(单一真相源,合并旧 tools.yaml + capability-descriptions.yaml + plugins.yaml)。**同一 `selector_match`** 既跑在角色上(`roles_matching`)也跑在资源上(`select_resources`)——`~` 子树同样适用。binding 的 `give` 除字面 ref 外可写 `{select:<资源selector>}`(profile-selector → resource-selector 的对称边,gen 期展开)。**不造第二套 selector 引擎**:对称靠"同一引擎 + 资源也当带 labels 的实体"。
+- **底座对称(§1-3 的补全)**:资源(skill/mcp/plugin/toolset)从"被节点 selector 选中的字面物"升为**带 labels 的第一公民**,落 `team/core/resources.yaml`(单一真相源,合并旧 tools.yaml + capability-descriptions.yaml + plugins.yaml)。**同一 `selector_match`** 既跑在角色上(`roles_matching`)也跑在资源上(`select_resources`)——`~` 子树同样适用。binding 的 `give` 除字面 ref 外可写 `{select:<资源selector>}`(profile-selector → resource-selector 的对称边,gen 期展开)。**不造第二套 selector 引擎**:对称靠"同一引擎 + 资源也当带 labels 的实体"。
 - **Manifest IR(§4 投影的中间表示)**:`team/scripts/manifest.py` 把"选谁"与"怎么落地"切开。两条线产同一个 Manifest(`target`/`identity`/`enforcement`/`resources`):**profile 线** `manifest_for_profile`(看板/work,带 identity=SOUL/A2A Card/路由串)· **equip 线** `manifest_for_scope`(咨询/装备,profile-independent,无 identity)。平台无关、确定性、可对拍(`manifest.schema.json`)。
-- **projector 单入口(§4 adapter 的后端)**:`projector.py` 的 `project(manifest, engine)` 按 `engines.yaml` 的 `projection.projector` 分流——**ruler**(equip/scope 线,真投 rules+mcp+本地 skill 到平台原生位)前置、**self**(profile/worker 线=gen-profiles/cc-apply)兜底,缺 ruler→guard 降级。CC 的 `projector` 已从 self flip 到 ruler(equip 线);worker 失明面仍归 cc-apply(self)。
+- **projector 单入口(§4 adapter 的后端)**:`projector.py` 的 `project(manifest, engine)` 按 `hands.yaml` 的 `projection.projector` 分流——**ruler**(equip/scope 线,真投 rules+mcp+本地 skill 到平台原生位)前置、**self**(profile/worker 线=gen-profiles/cc-apply)兜底,缺 ruler→guard 降级。CC 的 `projector` 已从 self flip 到 ruler(equip 线);worker 失明面仍归 cc-apply(self)。
 - **失明结构不变式**:resources.yaml 结构上不含 brain-mcp 板/特权工具 → equip/ruler 投不出板权限(§6 的 enforcement 延续)。
 - **治理同样对称**:checkup.resource_health 与 validate_roster 把治理/校验对象从 profile 扩到 resource。
 
 > 决策史与取舍见 ADR 0036;投影机制细节见 [`platform-projection.md`](platform-projection.md)。
 
 ## 关联
+- ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— 本骨架"资源(skill/mcp/plugin)"那一层的**分层精化**:底座(brain-mcp/gateway/引擎/db/toolset,不进 roster)/ 资源(内容件含·服务件指针)/ profile(自包含分发单元);+ 两使用模式(A严/B松)+ squad↔roster 边界。
 - ADR 0034(本模型决策锚)· ADR 0036(底座对称 + IR + projector)。
 - [`team-roster.md`](team-roster.md)(角色全景)· [`platform-projection.md`](platform-projection.md)(投影机制)· [`control-plane.md`](control-plane.md)(部分可见的运行态)。
 - 执行计划:[`team-refactor-v2-execution-plan.md`](team-refactor-v2-execution-plan.md)。

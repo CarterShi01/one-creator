@@ -6,9 +6,9 @@
 name: brain-mcp-selftest
 on:
   pull_request:
-    paths: ["brain-mcp/**", "team/scripts/oc-reflux-reflect.py"]
+    paths: ["brain-mcp/**"]
   push:
-    paths: ["brain-mcp/**", "team/scripts/oc-reflux-reflect.py"]
+    paths: ["brain-mcp/**"]
 jobs:
   selftest:
     runs-on: ubuntu-latest

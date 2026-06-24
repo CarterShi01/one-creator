@@ -26,7 +26,7 @@ except ImportError:  # pragma: no cover
     yaml = None
 
 # 手侧可开关的资源 kind(cli=共享态、toolset=Hermes 原生,不在手侧 toggle — 见 ADR 0038)。
-KINDS = {"profile": "profiles", "skill": "skills", "mcp": "mcp", "plugin": "plugins"}
+KINDS = {"profile": "profiles", "skill": "skills", "mcp": "mcp", "cc-plugin": "plugins"}
 _EMPTY = {"profiles": [], "skills": [], "mcp": [], "plugins": []}
 
 
@@ -75,7 +75,7 @@ def register(mcp, *, io, persona=None):
                         enable: list[str] | None = None, disable: list[str] | None = None,
                         ctx: Context | None = None) -> dict:
         """改本项目 squad(ADR 0039):把若干资源加进/移出本项目的"已开"集(脑侧权威,幂等)。
-        kind ∈ {profile, skill, mcp, plugin}(cli/toolset 不是手侧 toggle,不收)。
+        kind ∈ {profile, skill, mcp, cc-plugin}(cli/toolset 不是手侧 toggle,不收)。
         '写进脑'即当场持久 + 任何手按同一 slug 都可见(故无需 /team save)。
         手侧物化(库↔可见位)由 adapter 在本调用后据返回的 enabled 集执行。"""
         if kind not in KINDS:

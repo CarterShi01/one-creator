@@ -10,7 +10,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-SCRIPT = os.path.join(REPO, "team", "bridge", "project.sh")
+SCRIPT = os.path.join(REPO, "team", "materialize", "render", "dispatch.sh")
 results = []
 
 
@@ -31,13 +31,13 @@ def fm_tools(agent_md):
 
 
 def expected_hooks_by_event():
-    """Derive expected installed hooks per CC event from the ambient.yaml registry (anti-drift:
+    """Derive expected installed hooks per CC event from the hooks.yaml registry (anti-drift:
     don't hardcode counts — track whatever the registry declares enabled+global). Phase 3:
     registry is platform-neutral (intent:), so map intent→CC event like the CC adapter does."""
     import yaml
     INTENT_TO_CC_EVENT = {"session-start": "SessionStart", "periodic-nudge": "UserPromptSubmit",
                           "post-turn": "PostToolUse", "pre-tool": "PreToolUse"}
-    reg = yaml.safe_load(open(os.path.join(REPO, "team", "bridge", "ambient.yaml"),
+    reg = yaml.safe_load(open(os.path.join(REPO, "team", "materialize", "render", "hooks.yaml"),
                               encoding="utf-8")) or {}
     out = {}
     for h in (reg.get("hooks") or []):
@@ -91,17 +91,17 @@ def main():
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
     check("report-back hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
     rfx = os.path.join(home, "hooks", "oc-reflux-deposit.sh")
-    check("reflux-deposit hook 已装 + 可执行(ADR 0021,ambient.yaml registry 驱动)",
+    check("reflux-deposit hook 已装 + 可执行(ADR 0021,hooks.yaml registry 驱动)",
           os.path.exists(rfx) and os.access(rfx, os.X_OK))
-    # settings.json hooks — registry 驱动(anti-drift:期望计数从 ambient.yaml(intent→event)推导,不硬编码;
-    # 加/删 hook 改 ambient.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
+    # settings.json hooks — registry 驱动(anti-drift:期望计数从 hooks.yaml(intent→event)推导,不硬编码;
+    # 加/删 hook 改 hooks.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
     import json
     EXP = expected_hooks_by_event()
     exp_ss, exp_ups = EXP.get("SessionStart", []), EXP.get("UserPromptSubmit", [])
     s = json.load(open(os.path.join(home, "settings.json"), encoding="utf-8"))
     ss_cmds = json.dumps(s["hooks"].get("SessionStart", []), ensure_ascii=False)
     ups_cmds = json.dumps(s["hooks"].get("UserPromptSubmit", []), ensure_ascii=False)
-    check(f"settings.json SessionStart 含全部 {len(exp_ss)} 个 oc hook(ambient.yaml registry 驱动)",
+    check(f"settings.json SessionStart 含全部 {len(exp_ss)} 个 oc hook(hooks.yaml registry 驱动)",
           all(f"oc-{n}.sh" in ss_cmds for n in exp_ss)
           and len(s["hooks"].get("SessionStart", [])) == len(exp_ss), f"expect {exp_ss}")
     check("settings.json UserPromptSubmit 含全部 registry 声明的 hook",
@@ -120,9 +120,9 @@ def main():
         rfx_ok = False
     check("OC 会话(OC_SESSION=1)reflux hook 出合法 additionalContext 且提示 learn_deposit", rfx_ok, r_rfx.stderr[-120:])
 
-    # 版本戳(跨机防漂移,#2):.oc-harness-version 带 sha/repo/agents
-    vp = os.path.join(home, ".oc-harness-version")
-    check("写版本戳 .oc-harness-version", os.path.exists(vp))
+    # 版本戳(跨机防漂移,#2):oc/harness-version 带 sha/repo/agents(ADR 0041:手全局戳收进 ~/.claude/oc/)
+    vp = os.path.join(home, "oc", "harness-version")
+    check("写版本戳 oc/harness-version", os.path.exists(vp))
     if os.path.exists(vp):
         vs = json.load(open(vp, encoding="utf-8"))
         check("版本戳含 sha + repo + agents 列表",
@@ -168,12 +168,12 @@ def main():
 
     # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
     import shutil as _sh, yaml as _yaml, sys as _sys
-    _sys.path.insert(0, os.path.join(REPO, "team", "scripts"))   # ADR 0034:project/hand 在 labels,经 role_view
-    import roster_v2 as rv2
-    roster = rv2.load_roster(os.path.join(REPO, "team", "roster.yaml")) or {}
-    _pv = [rv2.role_view(rr, roster) for rr in (roster.get("roles") or [])]
+    _sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))   # ADR 0034:project/hand 在 labels,经 role_view
+    import roster_resolver as rres
+    roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")) or {}
+    _pv = [rres.role_view(rr, roster) for rr in (roster.get("roles") or [])]
     proj_roles = [(v["name"], v["project"]) for v in _pv
-                  if v["project"] != "*" and v["hand"] != "none"]
+                  if v["project"] != "*" and v["hand"] != "hermes"]
     check("roster 至少有一个项目级 profile(带 project: 标签)", len(proj_roles) > 0, str(proj_roles))
     for nm, slug in proj_roles:
         h_in, h_out = tempfile.mkdtemp(), tempfile.mkdtemp()

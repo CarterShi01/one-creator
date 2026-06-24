@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""learn-skill.py — 把一条成型的 skill 写进【资源中心】(team 唯一真相源)。
+
+两个调用方共用这一段写盘逻辑:
+  - /learn(人工策展):你在 session 结束时策展出的 skill,直接进资源中心。
+  - 搬运(promote-learned.py):把【候选区】(角色 profile 里 Hermes 自学的)某条搬进资源中心。
+
+写两处:
+  ① team/core/skills/<name>.md  —— 成型 SKILL.md(本地源)
+  ② resources.yaml         —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
+然后你跑 install-team,它就被发到相关角色 profile。
+
+用法:
+  learn-skill.py --name <skill-name> --content-file <draft.md> \
+     [--desc "<一句话>"] [--hand '*'] [--project '*'] [--division engineering] \
+     [--from session|candidate] [--team-dir <dir>] [--force] [--dry-run]
+"""
+import argparse
+import json
+import os
+import sys
+
+import yaml
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))))   # ingest→pipeline→team-ops→team→repo(本文件在 repo 下 5 层)
+
+
+def _split_frontmatter(txt):
+    """成型 SKILL.md → (frontmatter dict, body str)。无 frontmatter → ({}, 全文)。"""
+    if txt.startswith("---"):
+        parts = txt.split("---", 2)
+        if len(parts) >= 3:
+            try:
+                fm = yaml.safe_load(parts[1]) or {}
+            except Exception:  # noqa: BLE001
+                fm = {}
+            return (fm if isinstance(fm, dict) else {}), parts[2]
+    return {}, ("\n" + txt if not txt.startswith("\n") else txt)
+
+
+def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
+    """把成型 skill 写进资源中心。content = 草稿 SKILL.md 全文(可带或不带 frontmatter)。"""
+    fm, body = _split_frontmatter(content)
+    fm["name"] = name
+    fm["description"] = (desc or fm.get("description") or name)
+    fm.setdefault("platforms", ["linux", "macos", "windows"])
+    # 留一点来源痕迹(谁写的:人策展 / 从候选搬来),纯记录,不引入校验
+    md = fm.get("metadata") if isinstance(fm.get("metadata"), dict) else {}
+    fm["metadata"] = md
+    md.setdefault("oc", {})["from"] = source
+    skill_md = "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---" + body
+
+    dest = os.path.join(team_dir, "core", "skills", f"{name}.md")
+    res_entry = (
+        f"- name: {name}\n"
+        f"  kind: skill\n"
+        f"  labels:\n"
+        f"    hand: '{labels['hand']}'\n"
+        f"    project: '{labels['project']}'\n"
+        f"    division: {labels['division']}\n"
+        f"  description: {json.dumps(str(fm['description']), ensure_ascii=False)}\n"
+    )
+
+    if os.path.isfile(dest) and not force:
+        return {"error": f"team/core/skills/{name}.md 已存在(--force 覆盖,或换个 name)。"}
+    rp = os.path.join(team_dir, "core", "resources.yaml")
+    if f"- name: {name}\n" in open(rp, encoding="utf-8").read() and not force:
+        return {"error": f"resources.yaml 已有同名资源 {name}(换个 name 或 --force)。"}
+
+    if dry_run:
+        return {"dry_run": True, "writes": [f"team/core/skills/{name}.md", "resources.yaml(+1)"],
+                "labels": labels, "skill_md_head": skill_md[:300], "resources_entry": res_entry}
+
+    os.makedirs(os.path.join(team_dir, "core", "skills"), exist_ok=True)
+    open(dest, "w", encoding="utf-8").write(skill_md)
+    with open(rp, "a", encoding="utf-8") as f:
+        f.write(("" if open(rp, encoding="utf-8").read().endswith("\n") else "\n") + res_entry)
+    return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", "resources.yaml"],
+            "labels": labels,
+            "next": "跑 `bash team/materialize/install/install-team.sh` 让它发到相关角色 profile。"}
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="把成型 skill 写进资源中心(/learn 与 搬运 共用)")
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--content-file", required=True, help="草稿 SKILL.md 路径")
+    ap.add_argument("--desc", default=None)
+    ap.add_argument("--hand", default="*")
+    ap.add_argument("--project", default="*")
+    ap.add_argument("--division", default="engineering")
+    ap.add_argument("--from", dest="source", default="session",
+                    choices=["session", "candidate", "reverse-import"])
+    ap.add_argument("--team-dir", default=os.path.join(REPO, "team"))
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    if not os.path.isfile(a.content_file):
+        print(json.dumps({"error": f"草稿文件不存在:{a.content_file}"}, ensure_ascii=False)); sys.exit(1)
+    content = open(a.content_file, encoding="utf-8").read()
+    labels = {"hand": a.hand, "project": a.project, "division": a.division}
+    out = write_skill(a.name, content, a.desc, labels, a.source, a.team_dir, a.force, a.dry_run)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    sys.exit(0 if "error" not in out else 1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

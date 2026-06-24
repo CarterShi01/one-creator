@@ -35,7 +35,7 @@ L2  编排 + 协作            cto(orchestrator profile,只路由不执行) ⇄ 
 L3  角色层(23 profiles,按 division)  每个=身份 SOUL + autonomy 类 + 选哪个引擎(roster.yaml hand)
         │ 按 Delegation Contract 委派任务 brief 给手(team/HANDS.md)↓
 L4  执行手层(两类,标准见 team/HANDS.md)
-   ├ L4a Agent hand(自带脑)= Engine × Role-profile:每角色一个 CC(Model B,~17 身份);引擎注册表 team/engines.yaml,Codex/未来 X 加一条即接
+   ├ L4a Agent hand(自带脑)= Engine × Role-profile:每角色一个 CC(Model B,~17 身份);引擎注册表 team/hands.yaml,Codex/未来 X 加一条即接
    └ L4b Tool hand(无脑端点,MCP/CLI):playwright · lark · gh · n8n ·〔媒体 MCP:另 session〕
         │ 每个动作落地前过 ↓
 L6  治理控制面(横切!不在底部) ── 矩阵裁决[角色autonomy × 动作风险] → 自动放 / 验证门 / 人工门
@@ -51,7 +51,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 | L1 Hermes 实例 | 常驻脑/OS | 底座 | **永远 1** |
 | L2 cto + Kanban | 路由 + 任务 DAG | 协作轴 | cto 1 · 每项目 1 板 |
 | L3 角色 = profile | 身份+skill+config+凭证+autonomy | 角色轴 | 每角色 1 套 |
-| L4a Agent hand | 自带脑的手 = Engine × Role-profile(每 profile 一个 CC,Model B) | 执行轴 | 每角色 1 个 agent hand;引擎注册表 engines.yaml |
+| L4a Agent hand | 自带脑的手 = Engine × Role-profile(每 profile 一个 CC,Model B) | 执行轴 | 每角色 1 个 agent hand;引擎注册表 hands.yaml |
 | L4b Tool hand | 无脑 MCP/CLI 端点,跨角色共享 | 执行轴 | 按需(playwright/lark/gh/n8n…) |
 | L5 workspace | repo/worktree/notebook | 项目轴 | 每项目 1 |
 | L6 治理控制面 | 角色×风险 裁决矩阵 + 棘轮 + 7 硬门 | 横切(自动化) | — |
@@ -71,12 +71,12 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 
 ## 4. L4 执行手层(两类:L4a Agent hand + L4b Tool hand · 标准见 [`team/HANDS.md`](../team/HANDS.md))
 **L4 有两类手,别混**(完整标准见 `team/HANDS.md`):
-- **L4a Agent hand(自带脑)** = **Engine × Role-profile**——CC/Codex/未来 X 这类自带 LLM 脑的工具,**委派一个任务**(它自己多步推理后交付)。引擎由 [`team/engines.yaml`](../team/engines.yaml) 注册;**加未来 agentic 工具 = 加一条 descriptor**,系统其余 engine-agnostic。
+- **L4a Agent hand(自带脑)** = **Engine × Role-profile**——CC/Codex/未来 X 这类自带 LLM 脑的工具,**委派一个任务**(它自己多步推理后交付)。引擎由 [`team/hands.yaml`](../team/hands.yaml) 注册;**加未来 agentic 工具 = 加一条 descriptor**,系统其余 engine-agnostic。
 - **L4b Tool hand(无脑端点)** = MCP/CLI 能力端点,**按动作调用**(playwright/lark/gh/n8n/媒体 MCP…)。
 - **L3→L4a 走统一 Delegation Contract**:`brief(goal/验收/workdir/身份/approval)→ choose-engine 选引擎 → 按 descriptor 的 invoke dispatch(本地/跨机)→ 结构化 result 回执 → 全程过 L6`。
 
 ### 4.1 · L4a — Agent hand:每 profile 各驱"它自己的"CC(Model B,= engine=claude-code 的特例)
-- **per-role CC profile = Agent hand 在 engine=claude-code 时的实例**;换/加引擎(Codex…)不特事特办,走 `engines.yaml`。当前 ~17 种 CC 身份的配置真相源 = [`team/plugins.yaml`](../team/plugins.yaml)。
+- **per-role CC profile = Agent hand 在 engine=claude-code 时的实例**;换/加引擎(Codex…)不特事特办,走 `hands.yaml`。当前 ~17 种 CC 身份的配置真相源 = [`team/plugins.yaml`](../team/plugins.yaml)。
 - **每个角色一个属于自己的 CC**:`CLAUDE_CONFIG_DIR → profiles/<role>/claude-code`,装该角色的插件包(`team/plugins.yaml`)。**编码 / PPT / 视频脚本 / 文档 / 调研 全委托给它那只 CC**——CC 在这些领域够专业,不另接。
 - **凭证共享**:各 CC 的 `.credentials.json` softlink → 一份 Max OAuth(一次登录,全角色用)。
 - **profile : CC 默认 1:1(推荐),但不锁死**:`CLAUDE_CONFIG_DIR` 只是环境变量,一个 profile 想驱第二套 CC 配置可显式调 `claude.real` 指另一目录;但通常**用"一个 CC 装满 skill"代替**,不为多能力把角色切碎。
@@ -107,7 +107,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 
 > 命中 C/D/E 里的对外发送/花钱/删数据,一律走 L6 七类硬门(见 §6.2)。
 
-### 4.4 · L4a 隔离机制(per-role config 定位 = engines.yaml 的 `config_dir_env`)
+### 4.4 · L4a 隔离机制(per-role config 定位 = hands.yaml 的 `config_dir_env`)
 | 模式 | 何时 | 例 |
 |---|---|---|
 | **②config-var-shim**(指 per-profile) | 手有专属 config-dir 变量 | CC=`CLAUDE_CONFIG_DIR`、Codex=`CODEX_HOME` |
@@ -134,7 +134,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 |---|---|---|---|
 | **autonomous 角色**(产出可自动验证) | ✅ 自动放 | **验证门**(tests/CI/critic 绿→自动放,否则 block) | 🔴 永久人工 |
 | **hitl-assistant 角色**(主观/对外) | ✅ 起草自动 | 草稿 + 人工 | 🔴 永久人工 |
-- 维度 A 角色自治类 = `team/roster.yaml` 的 `autonomy`(真相源)。维度 B 动作风险档 = 策略判定。
+- 维度 A 角色自治类 = `team/core/roster.yaml` 的 `autonomy`(真相源)。维度 B 动作风险档 = 策略判定。
 
 ### 6.2 7 类永久硬门(任何角色任何阶段都不自动)
 merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 法务/民族语言内容 · 改正在跑的栈。

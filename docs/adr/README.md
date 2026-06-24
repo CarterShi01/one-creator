@@ -45,6 +45,11 @@
 | [0039](0039-per-project-assets-centralized-brain-slug-anchor.md) | 每项目资产中心化:脑侧 projects/<slug>/ 权威 + 统一 .oc/ slug 锚 + 手侧物化(扛跨机 + 非 git) | 🟡 proposed | 2026-06-22 | founder, architect |  |
 | [0040](0040-anchor-driven-onboarding-and-oc-init-two-verb.md) | 锚驱动的项目接入与隔离 + oc-init 两动词模型(接入 / --fresh) | ✅ accepted | 2026-06-22 | founder, architect |  |
 | [0041](0041-oc-local-cache-and-readonly-team-consultation-not-blind.md) | .oc/ = 项目本地 OC 缓存(锚 + team/squad 视图)+ 只读团队咨询不受失明约束 | ✅ accepted | 2026-06-22 | founder, architect |  |
-| [0042](0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md) | IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析 | 🟡 proposed | 2026-06-22 | founder, architect |  |
-| [0043](0043-im-inbound-routing-capability-mesh.md) | IM 入站路由 + 能力网格:消息→认证分级→(固定流|现场规划)→受限资源执行(薄路由器,复用既有引擎) | 🟡 proposed | 2026-06-23 | founder, architect |  |
-| [0044](0044-idp-standards-layer-and-records-rename.md) | 认下 IDP 标准层 + adr/ 正名 records/ + 补 product 根 + CI 只守形 | ✅ accepted | 2026-06-25 | founder, architect |  |
+| [0042](0042-im-inbound-sensing-langbot-dumb-pipe-frontdoor.md) | IM 入站感知层:LangBot 当哑管前门(多 IM 入站归一化 → 落卡),复用 oc-revolution 分析 | ↩️ superseded | 2026-06-22 | founder, architect | → 0044 |
+| [0043](0043-im-inbound-routing-capability-mesh.md) | IM 入站路由 + 能力网格:消息→认证分级→(固定流|现场规划)→受限资源执行(薄路由器,复用既有引擎) | ↩️ superseded | 2026-06-23 | founder, architect | → 0044 |
+| [0044](0044-external-info-interaction-two-planes-hub-and-mcp-gateway.md) | 外部信息交互:A/B 双线 + 信息交互官枢纽 + 单 MCP gateway(三客户端共指,L1/L2/L3) | ✅ accepted | 2026-06-23 | founder, architect | 取代 ['0042', '0043'] |
+| [0045](0045-capability-kind-two-families-hand-fused-materializer.md) | 能力 kind 二族(标准件/个性化)+ hand-fused 命名 + (kind×hand) 物化器 | ✅ accepted | 2026-06-24 | founder, architect |  |
+| [0046](0046-reverse-projection-gated-skill-promote.md) | 能力反向投射 + 有门 skill-promote(手商店 → 中心抽象) | ✅ accepted | 2026-06-24 | founder, architect |  |
+| [0047](0047-resource-three-layers-profile-self-contained-distribution.md) | 资源三层模型(底座/资源/profile)+ profile 自包含分发 + gateway per-profile 工具收窄 | ✅ accepted | 2026-06-24 | founder, architect |  |
+| [0048](0048-two-usage-modes-strictness-follows-autonomy.md) | 两使用模式 — 严格度随自治度(A严/B松)+ squad↔roster 边界 + B→A 上匝道 | ✅ accepted | 2026-06-24 | founder, architect |  |
+| [0049](0049-idp-standards-layer-and-records-rename.md) | 认下 IDP 标准层 + adr/ 正名 records/ + 补 product 根 + CI 只守形 | ✅ accepted | 2026-06-25 | founder, architect |  |

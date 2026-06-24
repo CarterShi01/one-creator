@@ -1,4 +1,4 @@
-> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 ~75 角色蓝图的真相源已迁 `team/roster.yaml`;留深度论证档。
+> ⚠️ **历史调研档(已归档 · 非现行真相源)。** 一次性调研/设计快照,反映写作当时认知。系统现状以 [`../design/`](../design/) 为准(尤其 system-model.md / team-roster.md);本文只供「怎么来的 / 更深背景」追溯。归档 2026-06-18(调研资产去锚定,见 ADR-0027)。 ~75 角色蓝图的真相源已迁 `team/core/roster.yaml`;留深度论证档。
 
 # OC Super-Team 蓝图 —— 一人超级个体的全职能 AI 团队(免费 SOTA 组合)
 
@@ -10,7 +10,7 @@
 
 ## 0. 怎么用这份文档
 
-- **真相源仍是 `team/roster.yaml`(assignment)+ `team/tools.yaml` + `team/bridge/{engines,plugins}.yaml`(ADR 0016:catalog 已解散)。** 本文是"该往里填什么"的设计依据,不是第二套真相源。
+- **真相源仍是 `team/core/roster.yaml`(assignment)+ `team/tools.yaml` + `team/bridge/{engines,plugins}.yaml`(ADR 0016:catalog 已解散)。** 本文是"该往里填什么"的设计依据,不是第二套真相源。
 - 每个角色给 ①②③ 三档组合,**默认采用 ①**;②③ 是降级/场景化备选。
 - "需新增目录条目" = 该 marketplace/MCP 当前不在 catalog,落地时要先加 catalog 再在 roster 引用。
 - **plugin slug 以装时 `/plugin` 列表为准**(本文为调研推断,可能需校正);per-profile 插件隔离有未修 bug `anthropics/claude-code#15071`,依赖前在装的版本验证。
@@ -298,5 +298,5 @@
 
 - 调研日期:2026-06-11
 - 方法:20 方向 × 1 subagent web 深调研,对齐 ADR 0014/0015 team 组织模型
-- 真相源:`team/roster.yaml` + `team/tools.yaml` + `team/bridge/{engines,plugins}.yaml`
+- 真相源:`team/core/roster.yaml` + `team/tools.yaml` + `team/bridge/{engines,plugins}.yaml`
 - 关联:ADR 0014(team 抽象简化)、ADR 0009/0010(Hermes-centric)、`card-must-carry-role-for-subagent-routing`(MEMORY)、`hitl-governance-blueprint`(docs/hitl-governance.md)

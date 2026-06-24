@@ -3,7 +3,7 @@
 > ⚠️ **已被取代(2026-06-21)→ [`design/team-portal-ui.md`](design/team-portal-ui.md)**(resource-centric 资源管理总门户,v2 元模型后从 0 重设计)。本文是 **role-centric org-chart 旧设计**(v2 前),其 4 个已实现视图(Graph/Roster/Reuse/Calibrate)在新设计里降级为镜头之一并入。保留作决策史 + webui fork plumbing 实现参考。
 
 > 目标:在 webui 里**看到全局 + 钻取每层/每角色/每工具的能力(skill+tool+来源)+ 体现复用层级 + 每个 skill/tool 详情 + (未来)LLM 命中率校准节点定位**。
-> 经 3 路 OSS 调研(2026-06)。数据真相源已就位:`team/roster.yaml`(角色元数据单一源)· `team/plugins.yaml`(CC 插件+共享层)· `team/engines.yaml`(引擎)· `team/routing.md`(任务→角色+交接)· `docs/super-team-map.md`(L0–L6)· `team/HANDS.md`(L4a/L4b)。
+> 经 3 路 OSS 调研(2026-06)。数据真相源已就位:`team/core/roster.yaml`(角色元数据单一源)· `team/plugins.yaml`(CC 插件+共享层)· `team/hands.yaml`(引擎)· `team/routing.md`(任务→角色+交接)· `docs/super-team-map.md`(L0–L6)· `team/HANDS.md`(L4a/L4b)。
 
 ## 0. 调研定论(先定方向,别造错轮子)
 - **没有现成的"agent team 能力浏览器"** 能一站满足这 5 点。业界 OSS 要么是 flow/graph 编排器(Langflow/Flowise/Dify),要么是观测/回放(AgentOps/Phoenix)——都不解决"org 能力目录 + 来源 + 复用层级"。→ **自建面板,借模式**(glue-only)。
@@ -25,7 +25,7 @@
 |---|---|
 | 角色元数据(role/tier/division/autonomy/hand/toolsets/skills/mcp/does) | `roster.yaml` |
 | 每角色 CC 插件 + 共享层(shared / shared_engineering / per-role) | `plugins.yaml` |
-| 引擎(CC/Codex…)+ descriptor | `engines.yaml` |
+| 引擎(CC/Codex…)+ descriptor | `hands.yaml` |
 | 任务→角色路由 + 交接链 + 护栏 | `routing.md` |
 | 层级模型(L0–L6 / L4a-L4b)| `super-team-map.md` / `HANDS.md` |
 > 最便宜实现:`server.py` 静态服 `team/*.yaml`,前端 **js-yaml 客户端解析**(零后端改动);或加只读 `GET /api/team`。先走静态+客户端解析。
@@ -35,7 +35,7 @@
 cytoscape+dagre(复用 kanban-graph)。节点按**层**分组:L0 创始人 → L1 Hermes → L2 cto+Kanban → L3 角色(按 division 11 组)→ L4a Agent hand(每角色的引擎)/ L4b Tool hand(MCP/CLI)→ L5 workspace。角色按 division/autonomy 着色,按 tier 排。**一眼看清整支团队**。
 
 ### V2 · 角色钻取(点角色 → 侧栏)
-identity(SOUL `does`)· autonomy 类 · **手**(引擎,来自 engines.yaml)· toolsets · **skills(带来源徽章)** · **CC 插件**(plugins.yaml)· MCP 工具 · **路由**(routing.md:什么任务进它 + 上下游交接链)。
+identity(SOUL `does`)· autonomy 类 · **手**(引擎,来自 hands.yaml)· toolsets · **skills(带来源徽章)** · **CC 插件**(plugins.yaml)· MCP 工具 · **路由**(routing.md:什么任务进它 + 上下游交接链)。
 
 ### V3 · 能力详情(点 skill / tool / 插件)
 是什么 · **来源徽章**(见 §4)· **被哪些角色用(复用计数)** · 指向出处(repo/marketplace/自建文件)· 是 base 层还是角色专属。

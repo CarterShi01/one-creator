@@ -52,7 +52,7 @@ related_to: ["0007", "0011", "0013", "0016", "0032", "0033", "0035", "0039"]
 ADR 0037 把编排面命名 `/team <profile>`;本 ADR 把它**整体迁入 `/work`**(产物是看板卡,归"卡"命令)。逐项接住:
 - **软分派(选模式 = Opus 读自然语言)**:一句话 → **单卡 park**(=旧 /track,跳过编排机器);目标 → **完整拆解**。延续 `/track→/team` 已立的合并先例(ebbc686→943a613:一个命令按输入缩放仪式)。
 - **硬落卡(真写 = 点头门)**:`team_surface`/`team_commit` 是 `is_orchestrator()` 闸的 cockpit 意图;无论软分派选了哪种模式,**真落卡永远等创始人显式点头**才 `team_commit`(单写者,ADR 0009)。→ 软分派只决定草案长什么样,选错当场看得见、可改,没点头前 board 上什么都没发生。
-- **多编排器**:进**任意持 `kanban-orchestrator` 能力的角色**(`roster_v2.role_view.is_orchestrator`),**非 cto 专属**;不写死角色名,路由面是同一份 `description`(与咨询、原生 decompose 同源)。可选 `[<orchestrator>]` 显式点名当硬逃生舱。
+- **多编排器**:进**任意持 `kanban-orchestrator` 能力的角色**(`roster_resolver.role_view.is_orchestrator`),**非 cto 专属**;不写死角色名,路由面是同一份 `description`(与咨询、原生 decompose 同源)。可选 `[<orchestrator>]` 显式点名当硬逃生舱。
 - **大团队两阶段路由**:先选 division → `team_surface(scope="division ~ <部门>")` 部门内拆(奔 100+,1-of-100 → 1-of-12 + 1-of-7)。内部机制,非用户模式,按规模自动触发。
 - **深度无限递归**:`/work plan <子orchestrator> <子目标>` 可往下,子树落同板(Hermes 看板 orchestrator 链)。
 - **边界纪律**:头部带 card-sources.md §0"先问:这要不要上板?"(单人·当场·一气呵成 → 不上板;跨时间/跨手/跨视野才上板)。
@@ -132,8 +132,8 @@ cto descriptor 的"**唯一**建卡派活的编排器,别的角色都不拆卡"�
 - `team/bridge/commands/work.md`:现 /work 仅领卡执行,明示"编排/路由/建卡归 Hermes"。
 - `team/bridge/cc/apply.sh:45-83`:全量物化所有 `hand!=none` 角色 agent + card-scoped PREAMBLE(本 ADR §5/§6 改这里)。
 - `team/scripts/equip.py`:能力推荐引擎(本 ADR §3 降为 consult 后端)。
-- `team/scripts/roster_v2.py:318`:`is_orchestrator = "kanban-orchestrator" in skills`(能力决定,非角色)。
-- `team/roster.yaml:50`:cto descriptor "唯一…别的角色都不拆卡"(本 ADR §7 改这里)。
+- `team/scripts/roster_resolver.py:318`:`is_orchestrator = "kanban-orchestrator" in skills`(能力决定,非角色)。
+- `team/core/roster.yaml:50`:cto descriptor "唯一…别的角色都不拆卡"(本 ADR §7 改这里)。
 - `brain-mcp/team_api.py` / `work_api.py`:两纵切意图 + `is_orchestrator()` 闸(本 ADR **不改**)。
 - `brain-mcp/team_api.py team_surface` docstring:ADR 0033 已删 native prompt 返回(team.md 漂移源)。
 - `docs/design/system-model.md:87`:两条投影路径——本 ADR 给 profile 侧补"装全 disabled + 本地开关"。

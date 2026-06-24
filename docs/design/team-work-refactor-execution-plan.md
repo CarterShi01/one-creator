@@ -31,7 +31,7 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 
 ## P0 — roster 去 cto "唯一" 硬编码(地基·低风险)✅ 完成 2026-06-22
 **目标**:让"能拆卡 = 持 kanban-orchestrator 能力"在 roster 文案上也成立(机制本就支持多编排器)。
-- [x] `team/roster.yaml:49` cto descriptor → "通用/默认编排器(持 kanban-orchestrator;领域编排器可在各自域内拆卡,非 cto 专属)"。
+- [x] `team/core/roster.yaml:49` cto descriptor → "通用/默认编排器(持 kanban-orchestrator;领域编排器可在各自域内拆卡,非 cto 专属)"。
 - [x] 重生成:`gen-team.sh` → TEAM.md/roster.v1.json/portal.json(28 agent / 0 orphan / 0 no-desc)。
 - **验**:[x] cto `is_orchestrator` 仍 True(能力未动);[x] `selftest_team` 24/24 绿。
 - **风险**:无(文案)。
@@ -52,7 +52,7 @@ P4 安全提全局 + 切默认 disabled + 端到端收口
 - [x] **apply.sh 库化**:全部角色 spec → 本地库 `~/.claude/agents-library/`;**`OC_SQUAD_DEFAULT=all`(默认迁移期)也铺可见位 = 零回归**,`=squad` 则只装库交 squad-sync;profile 文件**去 card PREAMBLE → 纯 spec**(角色身份+职责边界,无"卡"字样)。
 - [x] **enable/disable/jit 原语**:`team/bridge/cc/hooks/lib/squad-sync.py`(jit 纯本地库→可见;sync/enable/disable 经脑 squad_get/set + 缓存降级)。**worker 用 jit(纯本地)→ 不需 squad_get,ADR 0011 失明不破**。
 - [x] **共享 brain-mcp 客户端** `hooks/lib/oc_mcp.py`(生产侧,不依赖 e2e;squad-sync 复用,去重)。
-- [x] **SessionStart 物化钩子** `hooks/squad-restore.sh` + ambient.yaml:按 slug squad_get→物化;脑不可达→缓存降级;**自门控**(未配置 squad=no-op,迁移期不剪 all-enabled)。
+- [x] **SessionStart 物化钩子** `hooks/squad-restore.sh` + hooks.yaml:按 slug squad_get→物化;脑不可达→缓存降级;**自门控**(未配置 squad=no-op,迁移期不剪 all-enabled)。
 - **验**:[x] apply 迁移模式 19 库/19 可见;squad 模式 19 库/0 可见;[x] profile 纯 spec(grep 无卡语言);[x] squad-sync jit/sync/disable/enable + 缓存降级 + 不删用户自有 agent(selftest 7/7);[x] selftest_projector 30/30(纯 spec 断言);squad 11/11。
 - **风险**:已隔离 HOME 验,未碰真 `~/.claude`;默认 all-enabled 保零回归。
 - **🔲 待部署**:同 P1,brain-mcp force-recreate + 真客户端验 squad_get/set。

@@ -80,7 +80,7 @@ auto-dispatch 下 `plan_commit` 正确拒绝铺卡（ADR-0002 守卫，✓ 这�
 - 正属创始人常踩的"声明契约↔现实漂移"类，建议补一条 CI 不变式（resolve 默认后断言 hand 非空）。
 
 ### 🟡 BUG-4 [低] webui Team 面板「does」列空白
-roster 表里 role/tier/autonomy/hand/skills 都渲染了，但 **does（角色描述）列对所有角色为空**——而 roster_query/roster.yaml 里描述是有的。面板没把它渲染出来，新用户看不到每个角色"到底干啥"。
+roster 表里 role/tier/autonomy/hand/skills 都渲染了，但 **does（角色描述）列对所有角色为空**——而 roster_query/core/roster.yaml 里描述是有的。面板没把它渲染出来，新用户看不到每个角色"到底干啥"。
 
 ### ⚪ 设计取舍 [info] auto-dispatch 下"手不能建卡"
 现栈 auto-dispatch=ON，卡的产生只能由大脑 decompose（聊天入口）→ 正确执行 ADR-0009"大脑是 board 控制结构唯一写者"。**但**对测试/新用户意味着：从手侧（MCP）没有 create-card 路径，确定性播种要么走 webui 聊天、要么创始人临时把 `dispatch_in_gateway` 设 false。建议在文档里点明这条"卡从哪来"。

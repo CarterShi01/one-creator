@@ -22,7 +22,7 @@ related_to: ["0009", "0011", "0024", "0025", "0032"]
 | 面 | 是什么 | 真相源 / 底层 | 用户级入口 |
 |---|---|---|---|
 | **A 编排 / 路由** | 把目标拆成卡、派给角色、落共享 board | 实时 roster 的 A2A 描述 + 原生 `kanban_decompose` 的 `system_prompt`(`team_surface`);落卡 `team_commit`(大脑单写者,ADR 0009) | **进 `/team cto`**(或任何有 `kanban-orchestrator` 能力的 profile)→ 拆解草案 → 显式点头 → 落卡 |
-| **B 咨询 / 装备** | 答关于团队的一切 + 给手按需配能力 | 座舱 Opus 读 `team_surface` / `team_roster` 的实时 roster;装备候选 = `roster_v2.project_resources` | `/team <目标/问题>`(纯咨询)· `/team equip <任务>`(装备,引擎 `equip.py`) |
+| **B 咨询 / 装备** | 答关于团队的一切 + 给手按需配能力 | 座舱 Opus 读 `team_surface` / `team_roster` 的实时 roster;装备候选 = `roster_resolver.project_resources` | `/team <目标/问题>`(纯咨询)· `/team equip <任务>`(装备,引擎 `equip.py`) |
 | **C 议事** | 让若干角色就开放问题辩论、收敛 memo | `oc-discuss.py` council(ADR 0032),chair=chief-consultant | `/team discuss <议题>` |
 
 三面**正交**:A 写看板、B 不写 board(只答/只装本地手)、C 不必产出可执行卡。有歧义就问创始人。

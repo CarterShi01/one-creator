@@ -39,7 +39,7 @@ ADR 0002 把中心移到 CC、Hermes 当 MCP 大脑;0003 定 brain-mcp 经 tailn
 
 - 看板/记忆必须**始终 project-scoped、跨客户端一致**,绝不串。
 - **零启动参数**:CC 用户只 `cd <项目> && claude`,不该记 flag。
-- **client-agnostic**:接新客户端(Codex/桌面)只加一个 resolver,其余不动(同 `engines.yaml` 思路)。
+- **client-agnostic**:接新客户端(Codex/桌面)只加一个 resolver,其余不动(同 `hands.yaml` 思路)。
 - **并行天然**:多会话/多 worktree 并行时,共享一个脑、各自 scope。
 
 ## Considered Options

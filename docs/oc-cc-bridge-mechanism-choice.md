@@ -30,7 +30,7 @@
 | **kanban** | 共享任务队列 + 状态机(triage→todo→ready→running→done) | ❌ 原生不感知"角色边界" | `hermes_cli/kanban_db.py` |
 | **delegate_task** | 本轮 run 内 spawn 的**匿名**子 agent | ❌ 不是"派给某角色" | `tools/delegate_tool.py:1918` |
 
-原生**没有**:角色、能力边界(owns/does_not)、跨角色路由、role-aware 看板视图。这些**全是 OC 在 `team/roster.yaml` + `brain-mcp/team_tools.py` 加的**。
+原生**没有**:角色、能力边界(owns/does_not)、跨角色路由、role-aware 看板视图。这些**全是 OC 在 `team/core/roster.yaml` + `brain-mcp/team_tools.py` 加的**。
 
 ---
 

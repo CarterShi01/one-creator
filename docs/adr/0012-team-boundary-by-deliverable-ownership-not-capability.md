@@ -41,7 +41,7 @@ kanban: ""
 ADR 0011:一个通用手会把本不属于它卡的活吞掉(①)、并行手会重叠(②);**能不能机制兜住,前提是卡能被
 切成边界不相交的单元**。而**卡的边界继承自角色的边界**——所以 team 怎么切角色,是 0011 的上游。
 
-现状 `team/roster.yaml`(实读):
+现状 `team/core/roster.yaml`(实读):
 - **角色按『职责/交付物』分(`does:`)是对的本能**:cto「只路由、自己绝不执行」、pm「不实现」、
   code-reviewer「绝不评审自己写的」、architect「接口契约」vs dev「实现」vs qa「测试」。
 - **但三处隐患**:① **能力重叠**——`software-development` 横跨 7 个 eng 角色,任一手**有能力**做别人的活,只靠
@@ -91,5 +91,5 @@ cto/pm/chief-of-staff 的 `owns` 是『卡/路由/票/简报』,`does_not: [执�
 ## Links
 
 - 依赖 ADR:**0011**(吞并/重叠;本 ADR 是其上游 team 侧解,提供"不相交的卡")、**0007**(capability 声明层,`owns/does_not` 进①)。相关 **0005**(OC 定位)、**0008**(单写者;orchestrator 不执行同源)。
-- 实读:`team/roster.yaml`(能力重叠现状)、`team/TEAM.md`、`team/routing.md`(信号→角色 + 交接链 + 护栏)、`brain-mcp/team_tools.py`(`roster_query`)。
+- 实读:`team/core/roster.yaml`(能力重叠现状)、`team/TEAM.md`、`team/routing.md`(信号→角色 + 交接链 + 护栏)、`brain-mcp/team_tools.py`(`roster_query`)。
 - Kanban:(讨论中直接拍板,无对应卡)

@@ -2,32 +2,34 @@
 #   Line A(/learn 写资源中心)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
 
-CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/skills/<name>.md + resources.yaml 绑定)"
+CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/core/skills/<name>.md + resources.yaml 绑定)"
 tc_LN01() {
-  local T; T="$(mktemp -d)"; mkdir -p "$T/skills"
-  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/resources.yaml"
+  local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills"
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
-  local out; out="$(python3 "$REPO_DIR/team/learn/learn-skill.py" --name ln01-skill \
+  local out; out="$(python3 "$REPO_DIR/team/team-ops/pipeline/ingest/learn-skill.py" --name ln01-skill \
       --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
   local ok=0
-  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/skills/ln01-skill.md" ] \
-     && grep -q "name: ln01-skill" "$T/skills/ln01-skill.md" \
-     && grep -q "from: session" "$T/skills/ln01-skill.md" \
-     && grep -q "^- name: ln01-skill" "$T/resources.yaml"; then ok=1; fi
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/core/skills/ln01-skill.md" ] \
+     && grep -q "name: ln01-skill" "$T/core/skills/ln01-skill.md" \
+     && grep -q "from: session" "$T/core/skills/ln01-skill.md" \
+     && grep -q "^- name: ln01-skill" "$T/core/resources.yaml"; then ok=1; fi
   rm -rf "$T"
-  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/skills/<name>.md + resources.yaml 绑定 + from:session" \
+  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/core/skills/<name>.md + resources.yaml 绑定 + from:session" \
     || case_fail "Line A 写盘异常:$(printf '%s' "$out" | tail -c 140)"
 }
 
 CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"
 tc_LN02() {
   local FIX; FIX="$(mktemp)"; echo '{"cards":[{"status":"done"}]}' > "$FIX"   # 0 活卡(done 非 live)
-  local G="$REPO_DIR/team/bridge/cc/hooks/lib/oc-gate.py" def bc
+  local G="$REPO_DIR/team/materialize/render/cc/hooks/lib/oc-gate.py" def bc
+  # gate 设计:broadcast 也【锚在才激活】(没锚硬静默)→ 测试须在带 .oc/project 锚的目录跑(非裸 /tmp)
+  local PD; PD="$(mktemp -d)"; mkdir -p "$PD/.oc"; echo oc-e2e-gate > "$PD/.oc/project"
   rm -f "$HOME"/.oc-gate-*.json
-  ( cd /tmp && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?
+  ( cd "$PD" && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?     # 锚在 + 0 活卡 → 默认静默
   rm -f "$HOME"/.oc-gate-*.json
-  ( cd /tmp && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?
-  rm -f "$FIX" "$HOME"/.oc-gate-*.json
+  ( cd "$PD" && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?  # 锚在 + 广播 → 激活
+  rm -rf "$FIX" "$PD" "$HOME"/.oc-gate-*.json
   { [ "$def" = 1 ] && [ "$bc" = 0 ]; } \
     && case_pass "0 活卡:默认静默(exit1)/ 广播激活(exit0)= 日常非卡也提醒" \
     || case_fail "gate 判别错:default=$def(应1) broadcast=$bc(应0)"
@@ -36,16 +38,16 @@ tc_LN02() {
 CASE LN03 learn auto "搬运:promote-learned 把候选区 skill 搬进资源中心 + 删候选副本"
 tc_LN03() {
   local T; T="$(mktemp -d)"; local HH="$T/hh" TD="$T/team"
-  mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/skills"
+  mkdir -p "$HH/profiles/dev/skills/sd/cand-x" "$TD/core/skills"
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
-  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/resources.yaml"
-  printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/roster.yaml"
-  local out; out="$(python3 "$REPO_DIR/team/learn/promote-learned.py" --role dev --skill cand-x \
+  printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/core/resources.yaml"
+  printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
+  local out; out="$(python3 "$REPO_DIR/team/team-ops/pipeline/ingest/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
-  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/skills/cand-x.md" ] \
-     && grep -q "^- name: cand-x" "$TD/resources.yaml" \
-     && grep -q "from: candidate" "$TD/skills/cand-x.md" \
+  if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/cand-x.md" ] \
+     && grep -q "^- name: cand-x" "$TD/core/resources.yaml" \
+     && grep -q "from: candidate" "$TD/core/skills/cand-x.md" \
      && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ]; then ok=1; fi
   rm -rf "$T"
   [ "$ok" = 1 ] && case_pass "搬运:候选→资源中心(from:candidate)+ 候选副本已删" \
@@ -55,11 +57,11 @@ tc_LN03() {
 CASE LN04 learn auto "通用性:codex adapter 把 Line A(/learn)+ Line B(回流提醒)投进 AGENTS.md"
 tc_LN04() {
   local H; H="$(mktemp -d)"
-  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/bridge/codex/apply.sh" >/dev/null 2>&1 || true
+  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/render/codex/apply.sh" >/dev/null 2>&1 || true
   local ok=0 had=no
   [ -f "$H/AGENTS.md" ] && had=yes
   if [ -f "$H/AGENTS.md" ] && grep -q "/learn" "$H/AGENTS.md" \
-     && grep -q "team/bridge/commands/learn.md" "$H/AGENTS.md" \
+     && grep -q "oc-commands/learn.md" "$H/AGENTS.md" \
      && grep -q "learn_deposit" "$H/AGENTS.md"; then ok=1; fi
   rm -rf "$H"
   [ "$ok" = 1 ] \
@@ -69,11 +71,11 @@ tc_LN04() {
 
 CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"
 tc_LN05() {
-  local U="$REPO_DIR/team/bridge/oc-init.sh" S="$REPO_DIR/team/bridge/cc/oc-init.sh" ok=1
+  local U="$REPO_DIR/team/materialize/install/oc-init.sh" S="$REPO_DIR/team/materialize/render/cc/oc-init.sh" ok=1
   bash -n "$U" 2>/dev/null || ok=0                                  # 统一入口语法
   bash -n "$S" 2>/dev/null || ok=0                                  # cc shim 语法
   grep -q "command -v claude" "$U" && grep -q "command -v codex" "$U" || ok=0   # 检测 cc+codex
-  grep -q 'project.sh "$p" --apply' "$U" || ok=0                    # 逐平台 apply
+  grep -q 'dispatch.sh "$p" --apply' "$U" || ok=0                    # 逐平台 apply
   grep -q "OC_INIT_PLATFORMS=cc" "$S" && grep -q "oc-init.sh" "$S" || ok=0      # cc 旧入口委托(锁 cc)
   [ "$ok" = 1 ] \
     && case_pass "统一 oc-init 检测 cc+codex 逐个 apply;cc 旧入口委托(锁 cc)= 一键多平台" \
@@ -85,7 +87,7 @@ tc_LN06() {
   command -v codex >/dev/null 2>&1 || { case_skip "本机无 codex CLI,跳过自动注册测"; return; }
   local H; H="$(mktemp -d)"   # CODEX_HOME 隔离 → 不碰真 ~/.codex
   OC_TS_IP=100.80.85.62 CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" \
-    bash "$REPO_DIR/team/bridge/codex/apply.sh" >/dev/null 2>&1 || true
+    bash "$REPO_DIR/team/materialize/render/codex/apply.sh" >/dev/null 2>&1 || true
   local ok=0
   grep -q "mcp_servers.brain-mcp" "$H/config.toml" 2>/dev/null \
     && grep -q "100.80.85.62" "$H/config.toml" 2>/dev/null && ok=1
@@ -99,13 +101,14 @@ tc_LN07() {
   local H; H="$(mktemp -d)"
   local sk="$H/profiles/dev/skills/sd/ln07-cand"; mkdir -p "$sk"
   printf -- '---\nname: ln07-cand\ndescription: 测试候选\n---\n# 全文\nXYZ-marker\n' > "$sk/SKILL.md"
+  mkdir -p "$H/projects/one-creator"
   printf '[{"role":"dev","skill":"ln07-cand","path":"profiles/dev/skills/sd/ln07-cand","learned_at":"2026-06-22","note":"测试来源"}]' \
-    > "$H/.oc-candidates.json"
+    > "$H/projects/one-creator/.oc-candidates.json"
   # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
   local out; out="$(OC_HERMES_HOME="$H" python3 - "$REPO_DIR" <<'PY' 2>&1
 import sys, importlib.util as u
-repo=sys.argv[1]; sys.path.insert(0, repo+"/team/scripts")
-s=u.spec_from_file_location("g", repo+"/team/scripts/gen-portal-view.py"); g=u.module_from_spec(s); s.loader.exec_module(g)
+repo=sys.argv[1]; sys.path.insert(0, repo+"/team/materialize/resolve")
+s=u.spec_from_file_location("g", repo+"/team/materialize/views/gen-portal-view.py"); g=u.module_from_spec(s); s.loader.exec_module(g)
 c=g._candidates(set())
 ok = bool(c) and c[0]["skill"]=="ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
      and "promote-learned.py --role dev --skill ln07-cand" in (c[0].get("promote_cmd") or "") \

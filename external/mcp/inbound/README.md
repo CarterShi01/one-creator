@@ -44,7 +44,7 @@ docker compose -f docker-compose.yml -f external/mcp/inbound/docker-compose.inbo
 ```
 - pull MCP 只发布在 `OC_TS_IP:8933`(零公网);tailnet 成员即鉴权,无 token。
 - **注册给 Hermes**:Hermes `config.yaml` 的 `mcp_servers` 加 `oc-inbound`(url `http://oc-inbound-mcp:8933/mcp`,
-  走 hermes-net 容器名)→ 重启 hermes-agent。已落 `team/resources.yaml` 的 mcp 条目(gen-profiles 可注入手)。
+  走 hermes-net 容器名)→ 重启 hermes-agent。已落 `team/core/resources.yaml` 的 mcp 条目(gen-profiles 可注入手)。
 - **漫游手**:`claude mcp add oc-inbound --transport http http://<OC_TS_IP>:8933/mcp`。
 
 ## 自测

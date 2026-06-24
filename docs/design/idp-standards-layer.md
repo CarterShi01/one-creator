@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录四类、skill/契约/review 三分、分发模型与实施计划"
-adrs: ["0044"]
+adrs: ["0049"]
 last_reconciled: "2026-06-25"
 ---
 
@@ -79,7 +79,7 @@ ADR 飘移的机械根因:**ADR 的 `why` 在每个 session 被架构 agent 从�
 | | skill(食谱) | records 契约(schema+validator+CI) | review |
 |---|---|---|---|
 | 形态 | 自然语言 prompt + 内嵌模板/示例/清单 | JSON Schema(声明)+ Python(命令)+ CI yml | 人/reviewer agent |
-| 住哪 | 大脑侧 profile(`team/skills/`) | 项目 repo(install 进去,被一族 skill 共享) | — |
+| 住哪 | 大脑侧 profile(`team/core/skills/`) | 项目 repo(install 进去,被一族 skill 共享) | — |
 | 谁执行 | LLM agent(角色) | 机器(CI / pre-commit / 角色自检) | 判断 |
 | 何时 | 写作时 | merge 时 + 提交前 | 评审时 |
 | 管什么 | 怎么产出一份 | **形**:frontmatter 合 schema、字段在、链接/指针存在 | **义**:决策对不对、引用准不准 |
@@ -133,7 +133,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 **PRD 形态(待决点)已定:一 PRD 一文件** `docs/product/P-NNNN-slug.md`(与 ADR 对称、prd_ref 可精确引、合 deanpeters"一初始计划一文档")。
 5. ✅ `records/schema/product-doc.schema.json`(`id(P-NNNN)/title/status/date` 必填 + `need`/`outcome` 一句话核心 + personas/metrics/adrs 反向 provenance)+ 模板 `product-doc.md`(deanpeters 8 段);`install-records.sh` 装 schema+模板,**present 时才校验**(不预铺空目录,同 research);修了 seed-drop 启发式(排除 *template*)。
 6. ✅ `adr.schema.json` 加 `prd_ref`(`^P-[0-9]{4}$` 数组);validator 加**形检**:`prd_ref` 必须指向存在的产品记录 id(不校验语义);product 记录走 schema 校验 + `adrs` 反向 provenance。
-7. ✅ skill:`team/skills/write-prd.md`(PM,**蓝本 = deanpeters `prd-development` 8 阶段**)+ `team/skills/write-design-doc.md`(architect);均"提交前自跑 validator"。roster:pm 悬空 bind `plugin: knowledge-work/product-management` → `skill: write-prd`;architect + `skill: write-design-doc`;pm.md/architect.md charter 补"产品根拥有/ADR 必带 prd_ref"。gen-profiles 重生成 + `validate_roster` PASS。
+7. ✅ skill:`team/core/skills/write-prd.md`(PM,**蓝本 = deanpeters `prd-development` 8 阶段**)+ `team/core/skills/write-design-doc.md`(architect);均"提交前自跑 validator"。roster:pm 加 `skill: write-prd`(produces 记录标准 PRD,与官方 `cc-plugin: knowledge-work/product-management` 广义 PM 工具箱**互补并存**);architect + `skill: write-design-doc`;pm.md/architect.md charter 补"产品根拥有/ADR 必带 prd_ref"。gen-profiles 重生成 + `validate_roster` PASS。
 8. ✅ 测试:7/7 端到端(基线/合规PRD/prd_ref正例/prd_ref反例/非法id/多余字段/Phase1门降级回归)全过;OC 自身 43/43 green;install 端到端通。
 8. PM 角色补 PRD-ownership charter(`team/roles/…`),architect charter 加"ADR 必引 prd_ref"。
 
@@ -157,10 +157,10 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 | 件 | 位置 | 现状 | 缺口 |
 |---|---|---|---|
-| **ADR 写作 skill** | `team/skills/write-adr-from-decision.md`(v2.0.0,MIT) | 成熟:读卡+评论→蒸馏→MADR+Y-statement+AgDR provenance→design_refs 回流→kanban 回链→跑 validator+索引 | 无缺口;唯 CI 语义双向门过严 |
+| **ADR 写作 skill** | `team/core/skills/write-adr-from-decision.md`(v2.0.0,MIT) | 成熟:读卡+评论→蒸馏→MADR+Y-statement+AgDR provenance→design_refs 回流→kanban 回链→跑 validator+索引 | 无缺口;唯 CI 语义双向门过严 |
 | **ADR 标准件** | `adr/`(schema/validator/CI/install) | 落在 L3,业界超集 | 同上 |
 | **PRD 角色** | `team/roles/pm.md`(v0.2.0)| PM 已存在,产"需求票"模板(用户&场景/问题/价值/范围/验收 Given-When-Then/RICE)| ⚠️ 票是**看板临时卡内容**,非耐久记录 |
-| **PRD 写作 skill** | —— | **不存在**(只有 pm.md charter 里的票模板;bind 的 `plugin: knowledge-work/product-management` 在库内**找不到实体** = 悬空引用)| ⚠️ 无 `write-prd` skill、无 `docs/product/` 记录类型、`prd_ref` 无处可指 |
+| **PRD 写作 skill** | —— | pm 有官方 `cc-plugin: knowledge-work/product-management`(广义 PM 工具箱:/write-spec、roadmap、stakeholder…),但**无产出"记录标准 PRD(docs/product/ + schema/CI)"的 skill** | ⚠️ 无 `write-prd` 落 `docs/product/` 记录、`prd_ref` 无处可指 |
 
 **结论**:ADR 侧老机制**强且完备**(别推翻,只松 CI);PRD 侧**有角色无记录、有方法无 skill**——这正是 §3.1 "产品根缺失"的实证。
 
@@ -170,7 +170,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 - **ADR**:`affaan-m/everything-claude-code` 的 architecture-decision-records skill —— 决策侦测 + MADR 模板 + proposed→accepted→superseded 生命周期 + docs/adr 索引。**是 OC 现有 skill 的子集**。
 - **PRD**:① `deanpeters/Product-Manager-Skills`(52 技能框架,**金标准** `prd-development`:8 阶段 + template.md + 示例,JTBD/OKR/epic-hypothesis/user-story+Gherkin/out-of-scope);② `jamesrochabrun/prd-generator`(13 段);③ `iannuttall/prd-writer`(10 段 + US-NNN)。
-- **方法论底座**:`obra/superpowers`(brainstorming → writing-plans,OC 已有同名 `team/skills/writing-plans.md`)。
+- **方法论底座**:`obra/superpowers`(brainstorming → writing-plans,OC 已有同名 `team/core/skills/writing-plans.md`)。
 
 ### 9.3 目标一致性对账(✅ = 新机制保留 / ➕ = 新增 / ⤵️ = 降级但不丢业界目标)
 
@@ -201,7 +201,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 1. **ADR**:不删 skill(业界超集),只把 CI 语义硬门→warning。零普适目标损失。
 2. **PRD**:无旧机制可删,纯补缺;采 deanpeters `prd-development` 为蓝本,glue-only 叠 OC 形检。
-3. **悬空引用**:pm.md 的 `plugin: knowledge-work/product-management` 在库内无实体 → Phase 2 用 `write-prd` skill 替换该 bind。
+3. **补 records-标准 PRD 能力**:pm 原有官方 `knowledge-work/product-management` plugin 是广义 PM 工具箱,不产 `docs/product/` 记录 → Phase 2 加 `write-prd` skill **并存**(plugin 起草/调研,write-prd 落记录标准产物 + prd_ref 锚点)。
 
 → **放行**:Phase 1/2 不会丢任何"旧机制原本想做的事";净效果 = 砍一道自造严门 + 补上缺失的产品根 + 用业界蓝本而非自创。
 

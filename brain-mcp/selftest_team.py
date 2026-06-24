@@ -22,7 +22,7 @@ def main():
     # 仍能抓 roster_query / team_manifest / role_names 三处彼此或与文件的不一致 = 真·一致性不变量)。
     import yaml
     _team_dir = os.environ.get("OC_TEAM_DIR", os.path.join(HERE, "..", "team"))
-    with open(os.path.join(_team_dir, "roster.yaml"), encoding="utf-8") as _rf:
+    with open(os.path.join(_team_dir, "core", "roster.yaml"), encoding="utf-8") as _rf:
         N = len(yaml.safe_load(_rf).get("roles", []))
     allr = TEAM.roster_query()
     check(f"roster_query() 计数 == roster.yaml 角色数({N})", allr.get("count") == N, str(allr.get("count")))
@@ -38,8 +38,14 @@ def main():
     # 早期只判 project 为空=全局,但 v2 缺省 "*",导致 team_surface(<proj>) 返回空 → /work plan / 咨询 路由面空)
     full_r = TEAM.project_roster(None)
     oc_r = TEAM.project_roster("one-creator")
-    check("project_roster(<proj>) 含全局角色(project='*' 算全局,非误剪)", len(oc_r) >= len(full_r) - 4 and len(oc_r) > 10,
-          f"one-creator={len(oc_r)} full={len(full_r)}")
+    # 健壮判定:全局角色(project ∈ {*,空})必须全在 project_roster(<proj>) 里(别误剪);
+    # 他项目专属角色(如 mongolist@monge-ai)本就不该进 → 不用硬编码容差(那随项目专属角色增减而脆)。
+    _proj = lambda r: (r.get("project") or "*").strip()
+    global_names = {r["name"] for r in full_r if _proj(r) in ("", "*")}
+    oc_names = {r["name"] for r in oc_r}
+    check("project_roster(<proj>) 含全部全局角色(project='*' 算全局,非误剪)",
+          global_names <= oc_names and len(oc_r) > 10,
+          f"全局 {len(global_names)} ⊆ one-creator {len(oc_r)}(full={len(full_r)});缺={sorted(global_names - oc_names)[:5]}")
     check("project_roster 含 cto(全局编排器进路由面)", any(r["name"] == "cto" for r in oc_r))
 
     # scoped_roster:组织树子树收窄路由 roster(team_surface scope;扁平存储+scoped 路由 = 100+ 可扩展)
@@ -69,8 +75,8 @@ def main():
           hands.get("dev") == "claude-code" and hands.get("qa") == "claude-code" and nnull == 0,
           f"dev={hands.get('dev')} null数={nnull}")
     check("脑侧 hand=none 角色(显式覆盖默认):cto/team-consult/team-discuss",
-          hands.get("cto") == "none" and hands.get("team-consult") == "none"
-          and hands.get("team-discuss") == "none",
+          hands.get("cto") == "hermes" and hands.get("team-consult") == "hermes"
+          and hands.get("team-discuss") == "hermes",
           f"cto={hands.get('cto')} team-consult={hands.get('team-consult')} team-discuss={hands.get('team-discuss')}")
 
     # --- ADR 0007: tools / team_manifest / executor 映射 ---

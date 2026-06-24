@@ -4,9 +4,9 @@
 name: workflow-validate
 on:
   pull_request:
-    paths: ["workflows/**", "team/roster.yaml"]
+    paths: ["workflows/**", "team/core/roster.yaml"]
   push:
-    paths: ["workflows/**", "team/roster.yaml"]
+    paths: ["workflows/**", "team/core/roster.yaml"]
 jobs:
   validate:
     runs-on: ubuntu-latest

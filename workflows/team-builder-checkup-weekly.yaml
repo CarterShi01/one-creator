@@ -1,0 +1,80 @@
+# 团队定期治理体检环(ADR 0019 workflow)—— 把创始人平时在 team-builder chat 里"整队形"的对话过程 pipeline 化。
+# team-builder 作自主 agent,用现有工具链(team_checkup / team_roster_read / team_hands / team_project_context)
+# 像创始人整队形那样:盘现状 → 逐维体检(D1 完整性·D2 边界·D3 装备·D4 编制·D5 执行)→ 综合开方。
+# ★治理"系统 prompt"全内嵌在下面三节点的 prompt 里(workflow 自包含,不改通用 team-ops-lifecycle skill)★。
+# 产建议 = team-builder 的 LLM 判断(能判语义合并,机械脚本抓不到);浮现 = 前端配套(gen-portal _suggestions + team.js)。
+name: team-builder-checkup-weekly
+version: 1
+description: 每周 team-builder 自主整队形 —— 盘现状→多维诊断(完整性/边界/装备/编制/执行)→综合开方,出优化建议浮到 webui + 推飞书。只产建议不自改。
+
+trigger:
+  type: cron
+  expr: "0 9 * * 1"                 # 每周一 09:00(注册命令见 docs/design/team-suggestions.md;HITL,创始人跑)
+
+inputs:
+  notebook_dir: "/notebook/knowledge/team-health"
+  notebook_url: "https://notebook.enjoyapier.cloud/knowledge/team-health"
+  feishu: "python3 /one-creator/brain-mcp/lark_notify.py send"
+
+defaults:
+  workspace: scratch
+
+tasks:
+  - id: survey
+    role: team-builder
+    prompt: |
+      你是 team-builder,周期性帮创始人「整队形」(整顿团队结构)—— 这是把创始人平时在 chat 里跟你对话治理团队的过程自动化。
+      第一步【盘现状】(像创始人开口先问"团队现在啥样"):
+        · `team_roster_read("roster")` —— 全部角色 + 描述 + 绑定
+        · `team_roster_read("resources")` —— 全部装备(skill/mcp/plugin/cli)
+        · `team_hands()` —— 接了哪些执行手(CC/Codex/Hermes)、各自本征强项 + 在线状态
+        · 看 `hermes-home/projects/` —— 在跑哪些项目(供下一步按项目查缺口)
+      给出团队全景基线:多少角色、哪些 division、各角色干啥、接了哪些手、覆盖哪些 project。
+      **只盘现状、不诊断** —— 这是后面逐维体检的底图,整理好留给下一步。
+
+  - id: diagnose
+    role: team-builder
+    parents: [survey]
+    prompt: |
+      你是 team-builder。基于上一步的现状底图,做【多维诊断】—— 像创始人整队形那样逐个维度找问题
+      (用工具拿信号 + 你的 LLM 判断;每个维度记下"有问题的点 + 你一眼的判断"):
+
+      **D1 完整性(缺口 + 冗余)**
+        · 缺口:对在跑的项目调 `team_project_context(<slug>)` 看 squad/board,要干的活有没有角色能干?
+        · 冗余:`team_checkup("usage")` 找 0 派工角色(board 不可达就跳过);`team_checkup("resource")` 找孤儿装备。
+      **D2 边界清晰(重叠/混淆/描述)**
+        · `team_checkup("roster")`(proxy 不可达就跳过,别卡住)找稳定混淆对、磁铁角色;留意空/薄描述的执行角色。
+      **D3 装备适配**
+        · `team_checkup("resource")` 找重复描述(语义重叠的 skill 可合并)、缺描述;判装备和角色座位是否匹配。
+      **D4 编制 / scope**
+        · 从底图看 division 是否平衡(某部门角色过多/过少);`team_checkup("resource")` 的 scope 膨胀(某项目独占资源过多)。
+      **D5 执行适配**
+        · `team_hands()` 看手覆盖(coding / Windows 桌面 / 纯脑 各有没有对的手);各活是否派给对的手;项目 squad 够不够。
+
+      把五维的问题点整理成一份"诊断清单"留给下一步。**只诊断、不开方、不动手。**
+
+  - id: prescribe
+    role: team-builder
+    parents: [diagnose]
+    prompt: |
+      你是 team-builder。基于诊断清单,做【综合开方】—— 跨维度判断、排优先级、出整改建议(全用你的 LLM 判断):
+      ① **跨维度综合**:哪些是真结构债(稳定混淆/磁铁/语义重叠该合/空描述 = high),哪些是噪声(单轮混淆/纯措辞 = 低或忽略)。
+         按"影响 × 紧迫"排优先级;同一根因的多条合成一条(别把一个磁铁角色拆成 5 条)。
+      ② 每条建议 `type` ∈ {merge(合并)/ disable(下线)/ sharpen(收紧描述)/ scope(调编制)/ describe(补描述)/ add(加角色或装备)}。
+      ③ 纪律:**只产建议、不自改 —— 本轮绝不 `team_apply`**(创始人 review 后把某条交回给你才动手)。
+      ④ 落地·两个去处:
+         (a) **写 webui 台账**(让 Team「Health」浮现 + 导航红点,= Line-B 候选 skill 同款配套):
+             把建议写成 JSON 数组写到 **`$HERMES_HOME/projects/one-creator/.oc-suggestions.json`**
+             (OC 母项目 home,= gen-portal 读台账的同一规范路径;**就写这个确切路径、别写别处**,否则前端读不到),用 terminal,如
+             `python3 -c "import json,os; d=os.path.join(os.environ['HERMES_HOME'],'projects','one-creator'); os.makedirs(d,exist_ok=True); json.dump([...], open(os.path.join(d,'.oc-suggestions.json'),'w'), ensure_ascii=False, indent=2)"`,
+             每条 schema(前端 gen-portal-view + team.js 按此渲染):
+               {"id":"sug-NN", "type":"merge|disable|sharpen|scope|describe|add", "priority":"high|medium|low",
+                "title":"<一句话>", "targets":["<角色/资源>"], "reason":"<你的判断:为什么>",
+                "handoff":"<复制给 team-builder 处理这条的指令>"}
+             写完跑 `python3 /one-creator/team/scripts/gen-portal-view.py` 刷门户 → Team 导航出红点、Health 视图列出每条 +「复制给 team-builder」按钮。
+         (b) **写报告 + 推飞书**:写《团队整队形周报》到 {{notebook_dir}}/checkup-<当前 ISO 周 YYYY-Www>.md(目录不存在则建):
+               # 团队整队形 · <YYYY-Www>
+               ## 本周 N 条优化建议(按 high/medium/low 分档计数)
+               ## 逐条(维度 D1-D5 / 目标 / 动作 / 理由 / 优先级 / 你的判断)
+               ## 总评:队形健康度一句话 + 最该先处理哪条
+             写完用 `{{feishu}} "🩺 团队整队形周报(<YYYY-Www>):N 条建议(high X 条),最该先<一句>。webui Team→Health 可一键交我处理。在线全文 {{notebook_url}}/checkup-<YYYY-Www>"` 推飞书。

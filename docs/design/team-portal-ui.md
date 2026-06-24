@@ -18,7 +18,7 @@ last_reconciled: "2026-06-21"
 | | 旧(role-centric) | 新(resource-centric) |
 |---|---|---|
 | 中心对象 | role(组织树节点) | **resource**(skill/mcp/cli/plugin/toolset,68 个) |
-| 真相源 | roster.yaml + plugins.yaml + engines.yaml(三表) | **resources.yaml**(统一注册表)+ roster bindings/selector |
+| 真相源 | roster.yaml + plugins.yaml + hands.yaml(三表) | **resources.yaml**(统一注册表)+ roster bindings/selector |
 | 角色的地位 | 主角 | **资源的一个消费者 + 一个镜头** |
 | 缺的主线 | —— | **分发管线**(真相源→selector→manifest→projector→手) |
 
@@ -36,7 +36,7 @@ last_reconciled: "2026-06-21"
 ```
 roster.yaml + resources.yaml ──(gen 期跑 Python,持 selector 引擎)──▶ team/.gen/portal.json
                                   team/scripts/gen-portal-view.py
-                                  复用 roster_v2.* + manifest.* + checkup.*
+                                  复用 roster_resolver.* + manifest.* + checkup.*
 team_routes.py  GET /api/team/portal  ──▶ portal.json(整包)
                 GET /api/kanban/board ──▶ 实时态(已有)
 前端 team.js 只渲染,不算绑定。
@@ -141,7 +141,7 @@ golden set task→role → 混淆矩阵 + per-role precision/recall。off-diagon
 ## 7. 实现路径(glue-only,建在现有 webui fork)
 
 - **底座不变**:vendor/hermes-webui fork(无构建 vanilla JS + cytoscape+dagre + js-yaml 已 vendored)。Team tab 的 rail/panel/切换 plumbing **已存在**(team-panel-design.md §6),本设计是**数据模型 + 视图的演进**,非新框架。
-- **数据 plumbing(关键改动)**:新增 `team/scripts/gen-portal-view.py`(复用 roster_v2/manifest/checkup 产 `portal.json`)+ team_routes 加 `GET /api/team/portal`。**前端零绑定逻辑**。CI 加 portal.json 重生成校验(同 roster.v1.json)。
+- **数据 plumbing(关键改动)**:新增 `team/scripts/gen-portal-view.py`(复用 roster_resolver/manifest/checkup 产 `portal.json`)+ team_routes 加 `GET /api/team/portal`。**前端零绑定逻辑**。CI 加 portal.json 重生成校验(同 roster.v1.json)。
 - **真相源单向**:门户只读;改 team 仍改 repo 的 roster/resources(bindings)。
 - **代码 + commit 全英文**(社区可回流,同 kanban-graph)。
 

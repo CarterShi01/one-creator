@@ -24,7 +24,7 @@ def _team_dir():
 
 def _load_roster():
     import yaml
-    path = os.path.join(_team_dir(), "roster.yaml")
+    path = os.path.join(_team_dir(), "core", "roster.yaml")
     try:
         with open(path, encoding="utf-8") as f:
             d = yaml.safe_load(f)
@@ -33,15 +33,15 @@ def _load_roster():
     if not isinstance(d, dict):
         return d or []
     roles = d.get("roles", []) or []
-    # ADR 0034:roster 是 v2(labels/descriptor/bind),经 roster_v2.role_view 派生成 v1 形状 dict
+    # ADR 0034:roster 是 v2(labels/descriptor/bind),经 roster_resolver.role_view 派生成 v1 形状 dict
     # (name/hand/project/tier/division/autonomy/description/skills/mcp/plugins/toolsets resolved),
     # 下游(roster_query/project_roster/routing_surface/role_executor/team_manifest/consult)零改动。
     try:
         import sys
-        sys.path.insert(0, os.path.join(_team_dir(), "scripts"))
-        import roster_v2 as rv2
-        return [rv2.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
-    except Exception:  # noqa: BLE001 — roster_v2 不可用 → 回退旧 defaults 合并(向后兼容 v1 roster)
+        sys.path.insert(0, os.path.join(_team_dir(), "materialize", "resolve"))
+        import roster_resolver as rres
+        return [rres.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
+    except Exception:  # noqa: BLE001 — roster_resolver 不可用 → 回退旧 defaults 合并(向后兼容 v1 roster)
         defaults = d.get("defaults", {}) or {}
         if defaults:
             roles = [({**defaults, **r} if isinstance(r, dict) else r) for r in roles]
@@ -50,7 +50,7 @@ def _load_roster():
 
 def roster_query(role=None, capability=None, division=None, tier=None):
     """Query the roster (23 roles × 11 div). role=exact name → full record; else filter
-    by capability (keyword over does/skills/toolsets) / division / tier; None = list all."""
+    by capability (keyword over description/skills/toolsets) / division / tier; None = list all."""
     roles = _load_roster()
     if not roles:
         return {"error": "roster 读不到(team/roster.yaml 未挂载?设 OC_TEAM_DIR)"}
@@ -71,7 +71,7 @@ def roster_query(role=None, capability=None, division=None, tier=None):
             if cap not in hay:
                 continue
         out.append({"name": x.get("name"), "division": x.get("division"),
-                    "autonomy": x.get("autonomy"), "hand": x.get("hand"),
+                    "hand": x.get("hand"),
                     "description": x.get("description")})  # 全原生:边界写进 description(含 【交付物】/【不做】)
     return {"count": len(out), "roles": out}
 
@@ -107,16 +107,16 @@ def scoped_roster(slug=None, scope=None):
         return roles
     try:
         import sys
-        sys.path.insert(0, os.path.join(_team_dir(), "scripts"))
-        import roster_v2 as rv2
-        ast = rv2.parse_selector(scope)
+        sys.path.insert(0, os.path.join(_team_dir(), "materialize", "resolve"))
+        import roster_resolver as rres
+        ast = rres.parse_selector(scope)
     except Exception as e:  # noqa: BLE001
         raise ValueError(f"team_surface scope 非法 selector {scope!r}: {e}")
     out = []
     for r in roles:
         ctx = {"name": r.get("name"), "division": r.get("division"), "tier": r.get("tier"),
-               "hand": r.get("hand"), "project": r.get("project"), "autonomy": r.get("autonomy")}
-        if rv2.selector_match(ast, ctx):
+               "hand": r.get("hand"), "project": r.get("project")}
+        if rres.selector_match(ast, ctx):
             out.append(r)
     return out
 
@@ -195,19 +195,22 @@ def project_resource_candidates(project=None, hand="cc"):
     (任何手都能查,不依赖本地 team/)。候选 = resources.yaml(单一真相源,ADR 0036)里
     labels.project ∈ {未声明,'*',project} 且 labels.hand ∈ {未声明,'*',hand} 的资源,按 kind 分组。
     cli/toolset 不是手侧 toggle(ADR 0038),不列。手侧 Opus 据描述挑最小子集(只读,不 enable)。"""
-    res = (_load_yaml("resources.yaml") or {}).get("resources") or []
+    res = (_load_yaml("core/resources.yaml") or {}).get("resources") or []
     if not res:
         return {"error": "resources.yaml 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
-    out = {"skill": [], "mcp": [], "plugin": []}
+    out = {"skill": [], "mcp": [], "cc-plugin": []}
     for r in res:
-        if not isinstance(r, dict) or r.get("kind") not in out:
+        if not isinstance(r, dict):
             continue
         labels = r.get("labels") or {}
+        kind = labels.get("kind")            # ADR 0047:kind 真相源 = labels.kind
+        if kind not in out:
+            continue
         if labels.get("project") not in (None, "*", project):
             continue
         if labels.get("hand") not in (None, "*", hand):
             continue
-        out[r["kind"]].append({"name": r.get("name"), "does": (r.get("does") or "").strip()})
+        out[kind].append({"name": r.get("name"), "does": (r.get("description") or "").strip()})
     return {"project": project or "*", "hand": hand,
             "counts": {k: len(v) for k, v in out.items()}, "candidates": out}
 
@@ -216,27 +219,27 @@ def _load_tools():
     # ADR 0036 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
     try:
         import sys
-        sd = os.path.join(_team_dir(), "scripts")
+        sd = os.path.join(_team_dir(), "materialize", "resolve")
         if sd not in sys.path:
             sys.path.insert(0, sd)
-        import roster_v2 as _rv2
-        return {"tools": _rv2.tools_view()}
+        import roster_resolver as _rres
+        return {"tools": _rres.tools_view()}
     except Exception:  # noqa: BLE001 — 派生失败兜底空,never crash(同 _load_yaml 语义)
         return {}
 
 
 def _load_engines():
-    d = _load_yaml("bridge/engines.yaml")         # ADR 0016:engines 在 bridge/
-    return d.get("engines", {}) if isinstance(d, dict) else {}
+    d = _load_yaml("materialize/render/hands.yaml")         # ADR 0016:engines 在 bridge/
+    return d.get("hands", {}) if isinstance(d, dict) else {}
 
 
 def _default_executor():
     """角色未显式设 hand 时落到的默认执行手 = roster `defaults.labels.hand`(currently claude-code)。
-    ADR 0034:不再"取第一个 active 引擎"——engines.yaml 现含 active 的 hermes(hand:none 的原生引擎),
+    ADR 0034:不再"取第一个 active 引擎"——hands.yaml 现含 active 的 hermes(hand:none 的原生引擎),
     那不是角色默认手;默认手的真相源是 roster defaults。"""
     import yaml
     try:
-        d = yaml.safe_load(open(os.path.join(_team_dir(), "roster.yaml"), encoding="utf-8")) or {}
+        d = yaml.safe_load(open(os.path.join(_team_dir(), "core", "roster.yaml"), encoding="utf-8")) or {}
         h = ((d.get("defaults", {}) or {}).get("labels", {}) or {}).get("hand")
         if h:
             return h
@@ -252,7 +255,7 @@ def role_executor(role):
     if not r:
         return None
     h = r.get("hand")
-    if h == "none":
+    if h in ("none", "hermes"):  # 脑原生(reconcile 后=hermes;留 none 兼容)
         return None
     return h or _default_executor()
 
@@ -282,9 +285,8 @@ def team_manifest():
                   "status": (e or {}).get("status"), "binary": (e or {}).get("binary"),
                   "routing": (e or {}).get("routing")}
                  for k, e in (engines or {}).items()]
-    tools = [{"name": k, "invoke": v.get("invoke", "tool"), "kind": v.get("kind"),
-                  "transport": v.get("transport"), "targets": v.get("targets"),
-                  "does": v.get("does")}
+    tools = [{"name": k, "kind": v.get("kind"),
+                  "transport": v.get("transport"), "description": v.get("description")}
                  for k, v in (th.get("tools") or {}).items()]
     return {
         "super_team": {

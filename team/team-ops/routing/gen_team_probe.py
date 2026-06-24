@@ -16,7 +16,7 @@ KEY = os.environ.get("OC_ROUTER_LLM_KEY", "local-router-key")
 N = int(os.environ.get("OC_GEN_PER_ROLE", "8"))
 CTX = "场景=一个一人公司的通用软件/互联网产品团队(领域不限定,别绑定任何具体行业/语言/人群)"
 
-roster = yaml.safe_load(open(os.path.join(HERE, "..", "..", "roster.yaml")))
+roster = yaml.safe_load(open(os.path.join(HERE, "..", "..", "core", "roster.yaml")))
 roles = [r for r in roster["roles"] if r["name"] != "cto"]   # cto = orchestrator, tested separately
 
 

@@ -1,7 +1,7 @@
 # `reference/skills/` —— 业界 ADR/PRD 写作 skill(借心智,不照搬)
 
 > records 标准"写作劳动"(skill)层的上游参考。**vendored 原文** + 一句"借什么"。
-> 我们的 `team/skills/write-*.md` 综合这些结论,守 glue-only;**对账见** [`docs/design/idp-standards-layer.md`](../../../docs/design/idp-standards-layer.md) §9。
+> 我们的 `team/core/skills/write-*.md` 综合这些结论,守 glue-only;**对账见** [`docs/design/idp-standards-layer.md`](../../../docs/design/idp-standards-layer.md) §9。
 
 | 文件 / 库 | 来源 | 借什么 | 与 OC 现状关系 |
 |---|---|---|---|

@@ -191,9 +191,24 @@ def enrich(item, inbox_dir):
 
 
 if __name__ == "__main__":
-    # 手测:extract.py <图片路径>  → 打印 VLM 文本
-    if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
-        with open(sys.argv[1], "rb") as f:
-            print(vlm_image_to_text(f.read(), mime=_mime_of(sys.argv[1])))
+    # CLI(信息交互官内容素材分支调用,ADR-0044):抽取统一文本 → 打印 JSON {source_text, source_kind}。
+    #   extract.py --url <链接>       抖音/公众号/文章/短视频 → 文案/正文/转写
+    #   extract.py --image <截图路径>   截图 → VLM OCR
+    #   extract.py --text "<纯文本>"    原样
+    import argparse
+    import json as _json
+    ap = argparse.ArgumentParser(description="OC 内容抽取:链接/截图/文本 → 统一文本 JSON")
+    ap.add_argument("--url", default="", help="内容链接(抖音/公众号/文章/短视频)")
+    ap.add_argument("--image", default="", help="截图路径(VLM OCR)")
+    ap.add_argument("--text", default="", help="纯文本(原样)")
+    a = ap.parse_args()
+    if a.image and os.path.isfile(a.image):
+        item = {"image_files": [os.path.basename(a.image)], "text": a.text}
+        out = enrich(item, os.path.dirname(os.path.abspath(a.image)))
+    elif a.url:
+        out = enrich({"text": a.text, "links": [a.url]}, "")
+    elif a.text:
+        out = {"source_text": a.text, "source_kind": "text"}
     else:
-        print("用法:extract.py <图片路径>(测 VLM);或作模块被消费者 import 调 enrich()")
+        ap.print_help(); sys.exit(1)
+    print(_json.dumps(out, ensure_ascii=False))

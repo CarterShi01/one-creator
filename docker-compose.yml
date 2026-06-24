@@ -45,6 +45,9 @@ services:
       - LARK_APP_ID=${LARK_APP_ID}
       - LARK_APP_SECRET=${LARK_APP_SECRET}
       - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
+      # ADR-0044 原生飞书 adapter(WS 长连接)激活:复用同 app(与 LangBot 互斥,切换式)
+      - FEISHU_APP_ID=${LARK_APP_ID}
+      - FEISHU_APP_SECRET=${LARK_APP_SECRET}
       # Claude Code (first hand) reads its subscription creds from here (under the
       # host ./hermes-home dir; shared with webui → one login serves both).
       - CLAUDE_CONFIG_DIR=/home/hermes/.hermes/claude-code
@@ -101,6 +104,9 @@ services:
       - ./team:/one-creator/team
       # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
       - ./workflows:/one-creator/workflows:ro
+      # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
+      # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
+      - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro
       # bridge worker(ADR bridge / hermes-patches/0001):dispatcher 在本容器 spawn bridge.py 代持
       # 外包给远程交互手(Mac CC)的卡的 run。只读(bridge 只读自身代码,写库经上面 hermes-home RW)。
       - ./brain-mcp:/one-creator/brain-mcp:ro
@@ -268,10 +274,12 @@ services:
       - "0.0.0.0"               # 容器内必须绑 0.0.0.0,别的容器/发布端口才够得到
       - --port
       - "8931"
-      # Host 头校验:默认只认 localhost:8931,会把内网 http://playwright-mcp:8931 的请求 403。
-      # 放行手在内网用的服务名 + 宿主调试口(该端口只绑 127.0.0.1 + hermes-net,未公网暴露)。
+      # Host 头校验(DNS-rebinding 防护)。本服务只在内网 hermes-net + 宿主口仅绑 127.0.0.1,
+      # 未公网暴露 → 网络边界即安全边界,该检查冗余。且经 oc-agentgateway 收窄代理时,网关转发的是
+      # 入站 :authority(随客户端入口变:oc-agentgateway:3000 / 宿主口 / tailnet),逐一枚举脆弱。
+      # 故 '*' 关检查(官方支持),把 host 信任交给网络分区。
       - --allowed-hosts
-      - "playwright-mcp:8931,localhost:8931"
+      - "*"
     ports:
       # 宿主调试用(localhost only);手在内网用 http://playwright-mcp:8931/mcp
       - "127.0.0.1:8931:8931"

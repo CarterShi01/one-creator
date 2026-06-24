@@ -36,7 +36,7 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 - [`team-eval-system-research.md`](team-eval-system-research.md) — team 评估体系深度调研(自造件已被 ADR 0016 删;**§4–7 的成本/记忆版本化/10pp 阈值仍是未落地开放债**)。
 
 ### Super-team 蓝图
-- [`super-team-blueprint.md`](super-team-blueprint.md) — ~75 角色推导 + 每角色 3 个【免费·SOTA】组合(真相源已迁 `team/roster.yaml`)。
+- [`super-team-blueprint.md`](super-team-blueprint.md) — ~75 角色推导 + 每角色 3 个【免费·SOTA】组合(真相源已迁 `team/core/roster.yaml`)。
 
 ### 1:N 建模(一脑 N 手 + 记忆复利)
 - [`oc-1n-modeling/`](oc-1n-modeling/) — 1:N 建模调研集:[README](oc-1n-modeling/README.md) · [Hermes 官方能力地图](oc-1n-modeling/hermes-official-capability-map.md) · [调研合成+评审](oc-1n-modeling/research-synthesis-and-review.md) · [OC vs Hermes 审计](oc-1n-modeling/oc-vs-hermes-audit.md)。

@@ -45,4 +45,4 @@ route-rank 长进 vendor fork 不可移植 · TOOL slug 绑 transport 则换接�
 3. **TOOL 记忆读路径**(memory_tools 加 scope,slug 绑稳定工具身份,roster/persona 注入时按手收窄)——纯扩字段、避开写路径分类失败面。
 
 ### Verdict
-**批准方向,重排执行**,不要照搬阶段图。核心诊断已核实正确(memory 缺 TOOL 轴 / 路由是纯描述单 LLM / capability cron 只刷新已声明 / reflux 已 live)。三处必先修:route-rank 不是干净接缝(先角色去重)· 红线必须硬门 · 砍 capability-engine 安全门 + reflux 别喂用户模型。关键文件:`brain-mcp/memory_tools.py`、`brain-mcp/reflux.py`、`team/tools.yaml`、`team/roster.yaml`、`vendor/hermes-agent/hermes_cli/kanban_decompose.py`。
+**批准方向,重排执行**,不要照搬阶段图。核心诊断已核实正确(memory 缺 TOOL 轴 / 路由是纯描述单 LLM / capability cron 只刷新已声明 / reflux 已 live)。三处必先修:route-rank 不是干净接缝(先角色去重)· 红线必须硬门 · 砍 capability-engine 安全门 + reflux 别喂用户模型。关键文件:`brain-mcp/memory_tools.py`、`brain-mcp/reflux.py`、`team/tools.yaml`、`team/core/roster.yaml`、`vendor/hermes-agent/hermes_cli/kanban_decompose.py`。

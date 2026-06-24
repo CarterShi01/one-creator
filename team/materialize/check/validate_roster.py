@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""validate_roster.py — team roster v2 的 as-code 一致性闸(ADR 0034 Phase 4)。
+
+把"声明↔现实一致即编译失败"写成可跑的不变式(创始人反复踩的漂移类 bug → CI 拦死)。
+漂移即非零退出。CI(.github/workflows/team-roster-validate.yml)在改 roster/scripts 时跑。
+
+不变式:
+  1. schema      —— roster.yaml 过 roster.schema.json
+  2. selector 键 —— 每条 binding/inline 的 selector 只引用 axes ∪ 已用标签键 ∪ name
+  3. 资源存在    —— give 的 skill ∈ skills/+capdesc · mcp ∈ resources.yaml(无悬空引用)
+  4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
+  4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
+  4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
+  5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
+  6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
+  7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
+  8. routes 路由 scope —— 声明 routes=<selector> 的角色:selector 合法 + 去自己后非空 + 路由图无环
+                          (喂 hermes-patch 0002:native decompose 只在该子树里路由)
+
+用法:python3 team/materialize/check/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
+"""
+import json
+import os
+import subprocess
+import sys
+
+import yaml
+
+TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
+for _s in ("resolve", "assemble", "render"):
+    sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
+import roster_resolver as rres
+
+GEN = os.path.join(TEAM, ".gen")
+
+
+def _known_skills():
+    names = set(rres.skill_descriptions())   # ADR 0036:统一资源注册表(取代 capability-descriptions.yaml)
+    sd = os.path.join(TEAM, "core", "skills")
+    if os.path.isdir(sd):
+        for f in os.listdir(sd):
+            if f.endswith(".md") and f != "README.md":
+                names.add(f[:-3])
+            elif os.path.isdir(os.path.join(sd, f)):
+                names.add(f)
+    return names
+
+
+def _known_mcp():
+    return set(rres.tools_view())   # ADR 0036:派生自 resources.yaml(取代 tools.yaml)
+
+
+def main():
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    roles = roster.get("roles", [])
+    axes = set(roster.get("axes", []))
+    errs, warns = [], []
+
+    # 1. schema(roster + resources 统一注册表)
+    try:
+        import jsonschema
+        schema = json.load(open(os.path.join(TEAM, "core", "roster.schema.json"), encoding="utf-8"))
+        jsonschema.validate(roster, schema)
+        rschema = json.load(open(os.path.join(TEAM, "core", "resources.schema.json"), encoding="utf-8"))
+        jsonschema.validate(rres.load_resources(normalize=False), rschema)   # 校验原始结构(kind/substrate 仅在 labels)
+    except ImportError:
+        warns.append("jsonschema 未装,跳过 schema 校验")
+    except Exception as e:
+        errs.append(f"[schema] roster/resources 不过 schema:{str(e).splitlines()[0]}")
+
+    # 标签键全集(出现在任一角色 labels 里的键)+ name + axes
+    label_keys = set()
+    for r in roles:
+        label_keys |= set((r.get("labels") or {}).keys())
+    label_keys |= set((roster.get("defaults", {}).get("labels") or {}).keys())
+    allowed_keys = label_keys | axes | {"name"}
+
+    # 2. selector 键合法
+    for b in roster.get("bindings", []) or []:
+        try:
+            ast = rres.parse_selector(b["select"])
+            bad = rres.selector_keys(ast) - allowed_keys
+            if bad:
+                errs.append(f"[selector] binding select {b['select']!r} 引用未知键 {sorted(bad)}")
+        except Exception as e:
+            errs.append(f"[selector] 解析失败 {b.get('select')!r}:{e}")
+
+    # 3. 资源存在(no dangling)+ 4. card↔string 同源 + 7. Agent Card
+    known_sk, known_mcp = _known_skills(), _known_mcp()
+    def _refs(role):
+        out = []
+        for it in (role.get("bind") or []):
+            out += rres._as_refs(it)
+        return out
+    for b in roster.get("bindings", []) or []:
+        for kind, name in rres._as_refs(b["give"]):
+            if kind == "skill" and name not in known_sk:
+                errs.append(f"[资源] binding 给了不存在的 skill: {name}")
+            if kind == "mcp" and name not in known_mcp:
+                errs.append(f"[资源] binding 给了不存在的 mcp: {name}")
+    for r in roles:
+        n = r.get("name")
+        for kind, name in _refs(r):
+            if kind == "skill" and name not in known_sk:
+                errs.append(f"[资源] {n}.bind 给了不存在的 skill: {name}")
+            if kind == "mcp" and name not in known_mcp:
+                errs.append(f"[资源] {n}.bind 给了不存在的 mcp: {name}")
+        description = (r.get("description") or "").strip()
+        hstr = rres.render_hermes_description(description)
+        card = rres.render_agent_card(n, description)
+        if description and description not in hstr:
+            errs.append(f"[同源] {n}:Hermes string 未含 description(card↔string 漂移)")
+        if card.get("description") != description:
+            errs.append(f"[同源] {n}:Agent Card.description != role.description")
+        if not (card.get("name") and isinstance(card.get("skills"), list)):
+            errs.append(f"[A2A] {n}:Agent Card 缺 name/skills(A2A 必填)")
+
+    # 4b. 硬轴显式必填(ADR 0045 防漂移):axes 声明的每个硬轴必须在每个 role/resource 的 labels 里
+    #     显式出现,不许靠 defaults 继承 —— 继承硬轴=漂移向量(同 cc-plugin hand:'*' bug 根)。
+    for r in roles:
+        miss = sorted(a for a in axes if a not in (r.get("labels") or {}))
+        if miss:
+            errs.append(f"[硬轴] role {r.get('name')}:labels 缺显式硬轴 {miss}(硬轴须显式声明,不许继承 defaults)")
+    # 4b2. label 值域(core/labels.yaml,ADR 0047):闭集 label 的每个值 ∈ 登记表(含 '*');typo/漂移即红。
+    #      selector 的合法值域单一真相;加新值=改 labels.yaml(刻意注册)。开集(tags/name 等)不校验。
+    import yaml as _yaml
+    _lp = os.path.join(TEAM, "core", "labels.yaml")
+    _dims = (_yaml.safe_load(open(_lp, encoding="utf-8")) or {}).get("dimensions", {}) if os.path.isfile(_lp) else {}
+    _closed = {k: set(v.get("values", [])) for k, v in _dims.items() if v.get("closed")}
+
+    def _check_domain(labels, who):
+        for k, val in (labels or {}).items():
+            if k not in _closed:
+                continue
+            vs = val if isinstance(val, list) else [val]   # tags 不在 _closed,这里都是标量
+            for v in vs:
+                if v not in _closed[k] and v != "*":
+                    errs.append(f"[值域] {who}:labels.{k}={v!r} 不在 core/labels.yaml 登记(加值→改 labels.yaml)")
+    for r in roles:
+        _check_domain(r.get("labels"), f"role {r.get('name')}")
+    for x in rres.load_resources(normalize=False).get("resources", []):
+        _check_domain(x.get("labels"), f"resource {x.get('name')}")
+
+    # 4c. hand-fused kind 名 ↔ hand 标签一致(ADR 0045 结构不变式):个性化 kind 把 hand 编进名
+    #     (cc-* / codex-*)→ 该资源 labels.hand 必须 == 前缀对应的手,不许 '*'(结构性杜绝 hand:'*' 漂移)。
+    HAND_PREFIX = {"cc-": "claude-code", "codex-": "codex"}
+    for x in rres.load_resources().get("resources", []):
+        kind = x.get("kind") or ""
+        labels = x.get("labels") or {}
+        miss = sorted(a for a in axes if a not in labels)
+        if miss:
+            errs.append(f"[硬轴] resource {x.get('name')}:labels 缺显式硬轴 {miss}")
+        for pfx, want_hand in HAND_PREFIX.items():
+            if kind.startswith(pfx) and labels.get("hand") != want_hand:
+                errs.append(f"[hand-fused] resource {x.get('name')}:kind={kind} 应 hand=={want_hand},"
+                            f"实为 {labels.get('hand')!r}(hand 编进 kind 名=结构不变式,见 ADR 0045)")
+
+    # 4d. 无 profile-less 持久资源(ADR 0048/E5):每个【资源(citizen)】必须被某 binding 给出(归属);
+    #     ★声明即绑:只要被任一 binding/bind 的 give 引用即非孤儿——哪怕 selector 当前匹配 0 角色
+    #     (如远程手桥 a-browser/a-cu/a-win → hand==codex,暂无 codex 角色,仍是"给 codex 手"的明确归属,非遗忘)。
+    #     toolset = 引擎原生工具面不经 bind(结构性底座,待 §8 移出),kind 豁免。
+    #     (cli 已移出资源注册表:底座二进制 gh/扫描器,按名直接调,见 resources.yaml team-ops glue 注。)
+    SUBSTRATE_KINDS = {"toolset"}
+    bound_res = set()
+    for r in roles:
+        for k, names in rres.resolve_resources(r, roster).items():
+            for n in names:
+                bound_res.add((k, n))
+    for b in roster.get("bindings", []) or []:          # 声明即绑:give 引用即归属(含匹配 0 角色的 binding)
+        for k, n in rres._as_refs(b["give"]):
+            bound_res.add((k, n))
+    for r in roles:
+        for it in (r.get("bind") or []):
+            for k, n in rres._as_refs(it):
+                bound_res.add((k, n))
+    for x in rres.load_resources().get("resources", []):
+        k, n = x.get("kind"), x.get("name")
+        if (k, n) in bound_res or k in SUBSTRATE_KINDS:
+            continue
+        errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
+                    f"(给某 profile,或宽 selector 给某手;ADR 0048)")
+
+    # 5. selector↔profile(.gen resources.json 与 resolve 一致)
+    if "--regen" in sys.argv:
+        subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "render", "hermes", "gen-profiles.py")],
+                       capture_output=True, text=True)
+    for r in roles:
+        n = r.get("name")
+        rj = os.path.join(GEN, "profiles", n, "resources.json")
+        if os.path.isfile(rj):
+            got = json.load(open(rj, encoding="utf-8"))
+            want = rres.resolve_resources(r, roster)
+            for kind in ("skills", "mcp", "plugins", "toolsets"):
+                gk = {"skills": "skill", "mcp": "mcp", "plugins": "cc-plugin", "toolsets": "toolset"}[kind]
+                if sorted(got.get(kind, [])) != want[gk]:
+                    errs.append(f"[漂移] {n}.{kind}:resources.json={got.get(kind)} != resolve={want[gk]}(跑 gen-profiles)")
+
+    # 6. handoff↔hand
+    defaults = roster.get("defaults", {}) or {}
+    handoff = {r["name"] for r in roles if rres.effective_labels(r, defaults).get("hand") != "hermes"}
+    expect = {r["name"] for r in roles if rres.role_view(r, roster)["hand"] != "hermes"}
+    if handoff != expect:
+        errs.append(f"[handoff] 集合不一致:{handoff ^ expect}")
+
+    # 8. routes(路由 scope,hermes-patch 0002):selector 合法 + 解析非空(去自己后)+ 无路由环。
+    #    组织树某节点声明 routes=<selector> → 它的 native decompose 只在该子树里路由;
+    #    环(A 路由含 B、B 路由含 A)= 自动多层时会递归爆炸,as-code 期拦死。
+    role_names = {r.get("name") for r in roles}
+    routing = {}  # role -> set(它能路由到的角色名)
+    for r in roles:
+        sel = (r.get("routes") or "").strip()
+        if not sel:
+            continue
+        n = r.get("name")
+        try:
+            ast = rres.parse_selector(sel)
+        except Exception as e:
+            errs.append(f"[routes] {n}.routes {sel!r} 解析失败:{e}"); continue
+        bad = rres.selector_keys(ast) - allowed_keys
+        if bad:
+            errs.append(f"[routes] {n}.routes {sel!r} 引用未知键 {sorted(bad)}")
+        scope = {x for x in rres.roles_matching(roster, sel) if x != n}
+        if not scope:
+            errs.append(f"[routes] {n}.routes {sel!r} 去掉自己后匹配为空(scope 写不出来,八成写错)")
+        routing[n] = scope & role_names
+    # 环检测(DFS):路由图里有环 = 配置事故
+    WHITE, GREY, BLACK = 0, 1, 2
+    color = {}
+    def _dfs(u, stack):
+        color[u] = GREY
+        for v in routing.get(u, ()):  # 只有声明了 routes 的节点才有出边
+            if color.get(v, WHITE) == GREY:
+                errs.append(f"[routes] 检测到路由环:{' → '.join(stack + [v])}(会致递归爆炸)"); return
+            if color.get(v, WHITE) == WHITE and v in routing:
+                _dfs(v, stack + [v])
+        color[u] = BLACK
+    for u in routing:
+        if color.get(u, WHITE) == WHITE:
+            _dfs(u, [u])
+
+    # 别铺平软门(原 capability-scope.flat_expose_max,ADR 0034 移到这里按 role 算):
+    # 单角色暴露的 tool(mcp+toolset)过多 = 拖累推理,warn 非 fail。
+    FLAT_CAP = 12
+    for r in roles:
+        res = rres.resolve_resources(r, roster)
+        ntool = len(res["mcp"]) + len(res["toolset"])
+        if ntool > FLAT_CAP:
+            warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
+
+    # 9. 资源注册表(ADR 0036 底座对称):名字唯一 + give-select 可解析(对称绑定不悬空)
+    reg = rres.load_resources()
+    seen_r = set()
+    for r in reg.get("resources", []):
+        nm = r.get("name")
+        if nm in seen_r:
+            errs.append(f"[资源] resources.yaml 重名:{nm}")
+        seen_r.add(nm)
+    for b in roster.get("bindings", []) or []:
+        give = b["give"]
+        for it in (give if isinstance(give, list) else [give]):
+            if isinstance(it, dict) and "select" in it:
+                try:
+                    rres.select_resources(it["select"], reg)   # 解析+求值不抛 = selector 合法
+                except Exception as e:
+                    errs.append(f"[资源] binding give-select {it['select']!r} 非法:{e}")
+
+    print("=== validate_roster(as-code 一致性闸)===")
+    print(f"角色={len(roles)} · axes={sorted(axes)} · 已知 skill={len(known_sk)}/mcp={len(known_mcp)} · 资源注册={len(seen_r)}")
+    for w in warns:
+        print("  ⚠", w)
+    if errs:
+        for e in errs:
+            print("  ✗", e)
+        print(f"FAIL: {len(errs)} 处漂移/错误")
+        return 1
+    print(f"✓ PASS:schema · selector 键 · 资源存在 · card↔string 同源 · selector↔profile · handoff↔hand · A2A 全过")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

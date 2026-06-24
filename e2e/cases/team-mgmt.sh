@@ -52,7 +52,7 @@ CASE TM05 team-mgmt auto "gen-profiles.py regenerates native profiles determinis
 tc_TM05() {
   # NON-mutating: snapshot the generated artifacts, run, assert, then restore.
   local PATHS="team/.gen"; local bak; bak="$(snap_paths "$PATHS")"
-  ( cd "$REPO_DIR" && python3 team/scripts/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
+  ( cd "$REPO_DIR" && python3 team/materialize/render/hermes/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
   local rc=$?
   local n; n="$(ls -d "$REPO_DIR"/team/.gen/profiles/*/ 2>/dev/null | wc -l | tr -d ' ')"
   unsnap_paths "$bak" "$PATHS"
@@ -102,11 +102,11 @@ PY
 CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/team-consult/team-discuss 不是"
 tc_TM12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys; sys.path.insert(0,"team/scripts")
-import roster_v2 as rv2
-roster=rv2.load_roster("team/roster.yaml")
+import sys; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble")
+import roster_resolver as rres
+roster=rres.load_roster("team/core/roster.yaml")
 def orch(n):
-    v=[rv2.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
+    v=[rres.role_view(r,roster) for r in roster["roles"] if r.get("name")==n]
     return v[0]["is_orchestrator"] if v else "MISSING"
 print(f"cto={orch('cto')} dev={orch('dev')} qa={orch('qa')} team-consult={orch('team-consult')} team-discuss={orch('team-discuss')}")
 PY

@@ -40,8 +40,20 @@ last_reconciled: "2026-06-18"
 | [`interaction-alignment.md`](interaction-alignment.md) | 手↔Hermes 三处一致 · /team /work /learn 假肢 · OC=文件夹属性 · brain-mcp 薄复用不变量 · **含待落地清单** | 0011 · 0013 · 0020 · 0021 · 0004 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影**机制** · L2 引擎抽象 open-closed · 加一只手的代价 · 命令/hook 物化 adapter · brain-mcp 零改动红线 | 0007 · 0011 · 0013 · 0016 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 平台**特性/约束**(独立 LLM loop · profile×project 两轴 · 可移植性矩阵)—— 与 platform-projection 互补(它讲机制,本章讲平台本身) | 0024 · 0009 |
+| [`team-paradigm.md`](team-paradigm.md) | **team 精简范式**:5 正交轴(provider=属性非轴)· 资源标准件/个性化 · 物化↔反向投射同表 · labels/axes/kind 三轴系(kind 非 label · 硬轴显式不继承)· slash=糖实质=MCP+skill · does→description · 决议清单 | 0034 · 0036 · 0024 · 0044 |
+| [`team-paradigm-execution-plan.md`](team-paradigm-execution-plan.md) | **精简范式落地计划**:P1-P8 分阶段(依赖有序·可独立验收/回滚)· 排序三原则 · 全局反杂质红线 · 明确不做清单 · 分支/PR 编排 · 拟出 ADR 0045/0046 | 0034 · 0036 · 0024 |
+| [`resource-model.md`](resource-model.md) | **资源模型(单一真相源)**:底座/资源/profile 三层 · 资源两族(内容件含·服务件指针)· profile=自包含分发单元 · gateway per-profile 工具收窄 · 两使用模式(A严/B松)· squad↔roster 边界 · P6 上匝道 | 0047 · 0048 · 0044 |
+| [`team-layout.md`](team-layout.md) | **team/ 顶层目录设计**:一源(core)+ 确定性编译器(materialize:resolve→check→assemble→render→install)+ team-builder 治理工具箱(team-ops)+ 验证(eval)· team↔brain-mcp 边界 · 完整文件映射 · 高层迁移波次 | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 |
+| [`team-layout-execution-plan.md`](team-layout-execution-plan.md) | **team/ 重组执行落地计划**:per-file 迁移 + 引用依赖图(什么会断)+ 共享库 shim 三步 + 9 波逐步(文件/改行/CI/验收/回滚)· 基线 master f1d8a41 | 0016 · 0034 · 0036 · 0021 · 0039 |
+| [`resource-model-execution-plan.md`](resource-model-execution-plan.md) | **资源模型落地计划**:E1-E6(routing 守门/squad 语义/gateway 收窄/Mode-A 供给/不变式/base profile)· 反杂质红线 · 明确不做 | 0047 · 0048 |
+| [`capability-materialization.md`](capability-materialization.md) | **能力 kind 与物化诊断**:三类资源(可投影/手特化/peer)· cc-plugin 正名 · (kind×hand) 物化器现状缺口与根因 | 0024 · 0036 · 0038 · 0039 |
 | [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
-| [`idp-standards-layer.md`](idp-standards-layer.md) | **IDP 标准层**:装 vs 跑分层(IDP⊊OS)· `adr/`→`records/` 正名 · 记录四类(product 根/design/adr/research)· skill/契约/review 三分 · 分发(vendor→reference)· **含决策清单 D1–D7 + 分阶段实施计划** | 0044 |
+| [`info-interaction.md`](info-interaction.md) | **外部信息交互·总览**:A/B双线 · 种类×方向 · L1/L2/L3 + N×M→N+M · 三角色目录 · 章节地图 | 0044 |
+| [`info-interaction-inbound.md`](info-interaction-inbound.md) | **A线入站**:原生 adapter(整环原生)· per-profile 网关 · 总线单写者 · 连接器(原生/LangBot/RSSHub)· 白名单 · 回原群 | 0044 |
+| [`info-interaction-gateway.md`](info-interaction-gateway.md) | **B线工具枢纽**:三客户端共指一端点 · L1不变/L2可逆 · agentgateway选型(vs ContextForge)· 扁平+前缀 · 全链路测试 | 0044 |
+| [`info-interaction-officer.md`](info-interaction-officer.md) | **信息交互官**:charter · 四步职责 · 门(对外经脑/7硬门)· 物化 + active profile 绑定 | 0044 |
+| [`content-intel.md`](content-intel.md) | **内容情报流水线**:原始case · extract.py(VLM/文章/抖音/转写)· oc-content-intel · 三入口 · 视频走@元宝豆包粘贴 | 0044 |
+| [`idp-standards-layer.md`](idp-standards-layer.md) | **IDP 标准层**:装 vs 跑分层(IDP⊊OS)· `adr/`→`records/` 正名 · 记录四类(product 根/design/adr/research)· skill/契约/review 三分 · 分发(vendor→reference)· **含决策清单 D1–D7 + 分阶段实施计划** | 0049 |
 
 > 待建章节:deploy/触达(ADR 0018)。
 

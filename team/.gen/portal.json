@@ -2,37 +2,37 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 69,
-    "roles": 28,
+    "resources": 62,
+    "roles": 30,
     "by_kind": {
       "skill": 19,
-      "mcp": 7,
-      "cli": 8,
-      "plugin": 27,
+      "mcp": 8,
+      "cc-plugin": 27,
       "toolset": 8
     },
     "marketplaces": 9,
     "orphans": 0,
     "no_desc": 0,
     "thin_roles": 6,
-    "pending_promote": 0
+    "pending_promote": 0,
+    "pending_suggestions": 0
   },
   "resources": [
     {
       "name": "autonomous-ai-agents",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "构建自治 AI agent 的方法论:目标分解、工具设计、ReAct 循环、护栏与失败兜底。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "dev"
       ],
@@ -47,17 +47,17 @@
       "name": "creative",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "gtm"
       },
       "does": "创意创作:文案、内容、品牌叙事、种草/科普类文字。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "content-writer",
         "designer"
@@ -74,17 +74,17 @@
       "name": "data-science",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "data"
       },
       "does": "数据科学:数据清洗/分析、统计建模、特征工程、可视化与质量评估。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "data"
       ],
@@ -99,17 +99,17 @@
       "name": "devops",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "运维工程:部署、CI/CD、容器/编排、监控可观测、回滚。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "devops"
       ],
@@ -124,17 +124,17 @@
       "name": "diagramming",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "画图:架构图/流程图/时序图(mermaid 等),把设计可视化。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "designer"
@@ -151,17 +151,17 @@
       "name": "dogfood",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "自用验证(dogfooding):像真实用户一样跑产品、抓 bug、出可用性反馈。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "qa"
       ],
@@ -176,17 +176,17 @@
       "name": "github",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "GitHub 操作:PR、issue、CI、release,经 gh CLI 与仓库协作。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "code-reviewer",
         "devops",
@@ -207,17 +207,17 @@
       "name": "kanban-orchestrator",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "leadership"
       },
       "does": "看板编排:拆目标→建卡→标依赖→派给角色→升级→日报(cto 编排手艺,自己不执行)。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "cto"
       ],
@@ -232,17 +232,17 @@
       "name": "mlops",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "data"
       },
       "does": "ML 运维:训练流水线、微调、模型部署自动化、实验追踪与监控。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "data"
       ],
@@ -257,17 +257,17 @@
       "name": "notebook-gardening",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "notebook-manager",
         "division": "knowledge"
       },
       "does": "笔记库园丁巡检:扫 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告(只新增、不改原笔记)。notebook-gardener 用,Hermes 原生自动化。本地自建 skill。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "notebook-gardener"
       ],
@@ -282,17 +282,17 @@
       "name": "notebook-synthesis",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "notebook-manager",
         "division": "knowledge"
       },
       "does": "笔记库知识综合/周复盘:读近期+跨库,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘笔记(只新增)。notebook-synthesizer 用,Hermes 原生自动化。本地自建 skill。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "notebook-synthesizer"
       ],
@@ -307,17 +307,17 @@
       "name": "productivity",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "leadership"
       },
       "does": "生产力/办公:状态汇总、所有权与容量追踪、简报、任务组织(幕僚/PM 类)。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "finance",
         "growth",
@@ -344,16 +344,16 @@
       "name": "research",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*"
       },
       "does": "深度研究:多源检索 + 事实核验 + 引用综合,产出有据可查的研究结论(选型/技术/政策背景)。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "finance",
         "growth",
@@ -384,17 +384,17 @@
       "name": "social-media",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "gtm-marketing"
       },
       "does": "社媒运营:平台内容、社区互动、种草(小红书/抖音/视频号/公众号)。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "social-media"
       ],
@@ -409,17 +409,17 @@
       "name": "software-development",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "code-reviewer",
@@ -447,17 +447,17 @@
       "name": "team-ops-lifecycle",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "meta"
       },
       "does": "团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。team-builder 角色用。本地自建 skill。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "team-builder"
       ],
@@ -472,17 +472,17 @@
       "name": "write-adr-from-decision",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "把一次决策写成标准 ADR(架构决策记录),含 Y-statement、上下文、取舍。本地自建 skill。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "oc-revolution"
@@ -499,17 +499,17 @@
       "name": "writing-plans",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "engineering"
       },
       "does": "把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "dev"
       ],
@@ -524,16 +524,19 @@
       "name": "a-browser",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "browser-automation"
+        ]
       },
       "does": "驱动远程 Windows 浏览器(网页操作/截图)",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "browser-automation",
-      "endpoint": "http://${OC_WIN_TS_IP}:8931/mcp",
+      "source": "docs/windows-vps-build-runbook.md",
       "note": null,
+      "category": null,
+      "endpoint": "http://${OC_WIN_TS_IP}:8931/mcp",
       "consumers": [],
       "consumer_count": 0,
       "health": [],
@@ -544,16 +547,19 @@
       "name": "a-cu",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "computer-use"
+        ]
       },
       "does": "computer-use:屏幕 + 鼠标键盘",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "computer-use",
-      "endpoint": "http://${OC_WIN_TS_IP}:8971/mcp",
+      "source": "docs/windows-vps-build-runbook.md",
       "note": null,
+      "category": null,
+      "endpoint": "http://${OC_WIN_TS_IP}:8971/mcp",
       "consumers": [],
       "consumer_count": 0,
       "health": [],
@@ -564,16 +570,19 @@
       "name": "a-win",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "windows-uia"
+        ]
       },
       "does": "Windows GUI 自动化(UIA)",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "windows-uia",
-      "endpoint": "http://${OC_WIN_TS_IP}:8951/mcp",
+      "source": "docs/windows-vps-build-runbook.md",
       "note": null,
+      "category": null,
+      "endpoint": "http://${OC_WIN_TS_IP}:8951/mcp",
       "consumers": [],
       "consumer_count": 0,
       "health": [],
@@ -581,80 +590,104 @@
       "consumers_inherited": []
     },
     {
-      "name": "gh",
-      "kind": "cli",
+      "name": "oc-workflows",
+      "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "workflow-orchestration"
+        ]
       },
-      "does": "GitHub CLI:PR / issue / CI",
-      "marketplace": null,
-      "url": null,
+      "does": "workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。",
       "license": null,
-      "category": "cli",
-      "endpoint": "gh",
-      "note": "非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add",
-      "consumers": [],
-      "consumer_count": 0,
+      "source": "external/mcp/workflows/README.md",
+      "note": null,
+      "category": null,
+      "endpoint": "http://oc-workflows-mcp:8934/mcp",
+      "consumers": [
+        "info-interaction-officer"
+      ],
+      "consumer_count": 1,
       "health": [],
-      "consumers_direct": [],
+      "consumers_direct": [
+        "info-interaction-officer"
+      ],
       "consumers_inherited": []
     },
     {
       "name": "lark",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "im-docs"
+        ]
       },
       "does": "飞书 IM / 文档 / 多维表格",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "im-docs",
-      "endpoint": "http://lark-mcp:3000/mcp",
+      "source": "docs/hand-lark.md",
       "note": null,
-      "consumers": [],
-      "consumer_count": 0,
+      "category": null,
+      "endpoint": "http://lark-mcp:3000/mcp",
+      "consumers": [
+        "info-interaction-officer"
+      ],
+      "consumer_count": 1,
       "health": [],
-      "consumers_direct": [],
+      "consumers_direct": [
+        "info-interaction-officer"
+      ],
       "consumers_inherited": []
     },
     {
       "name": "notion",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "docs"
+        ]
       },
       "does": "Notion 文档读写",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "docs",
-      "endpoint": "npx @notionhq/notion-mcp-server",
+      "source": null,
       "note": null,
-      "consumers": [],
-      "consumer_count": 0,
+      "category": null,
+      "endpoint": "npx @notionhq/notion-mcp-server",
+      "consumers": [
+        "info-interaction-officer"
+      ],
+      "consumer_count": 1,
       "health": [],
-      "consumers_direct": [],
+      "consumers_direct": [
+        "info-interaction-officer"
+      ],
       "consumers_inherited": []
     },
     {
       "name": "playwright",
       "kind": "mcp",
       "labels": {
+        "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering"
+        "division": "engineering",
+        "tags": [
+          "browser-automation"
+        ]
       },
       "does": "本地浏览器自动化(headless)",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "browser-automation",
-      "endpoint": "http://playwright-mcp:8931/mcp",
+      "source": null,
       "note": null,
+      "category": null,
+      "endpoint": "http://playwright-mcp:8931/mcp",
       "consumers": [
         "frontend",
         "qa"
@@ -671,17 +704,20 @@
       "name": "team-ops",
       "kind": "mcp",
       "labels": {
-        "hand": "none",
+        "kind": "mcp",
+        "hand": "hermes",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "team-ops"
+        ]
       },
       "does": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。",
-      "marketplace": null,
-      "url": null,
       "license": null,
-      "category": "team-ops",
-      "endpoint": "python3 /one-creator/team/team-ops/mcp/server.py",
+      "source": null,
       "note": "stdio MCP,由 Hermes profile 拉起;只 team-builder bind(hand:none/meta)。glue-only=wrap 现有脚本。",
+      "category": null,
+      "endpoint": "python3 /one-creator/team/team-ops/mcp/server.py",
       "consumers": [
         "team-builder"
       ],
@@ -694,18 +730,18 @@
     },
     {
       "name": "anthropics-skills/document-skills",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*"
       },
       "does": "办公文档产物技能包(anthropics/skills),4 个 skill:docx(目录/页眉脚/修订)、xlsx(图表/透视表/零公式错误)、pptx(母版/备注/批注)、pdf(提取/合并/水印/表单填充/OCR)。驱动 Claude 生成或编辑 Word/Excel/PPT/PDF。",
-      "marketplace": "anthropics-skills",
-      "url": "https://github.com/anthropics/skills/tree/main/skills",
       "license": "source-available(参考用,免费)",
+      "source": "https://github.com/anthropics/skills/tree/main/skills",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "code-reviewer",
@@ -718,6 +754,7 @@
         "frontend",
         "growth",
         "marketing-lead",
+        "mongolist",
         "notebook-editor",
         "pm",
         "qa",
@@ -729,7 +766,7 @@
         "social-media",
         "support"
       ],
-      "consumer_count": 21,
+      "consumer_count": 22,
       "health": [],
       "consumers_direct": [],
       "consumers_inherited": [
@@ -744,6 +781,7 @@
         "frontend",
         "growth",
         "marketing-lead",
+        "mongolist",
         "notebook-editor",
         "pm",
         "qa",
@@ -758,19 +796,19 @@
     },
     {
       "name": "aso/aso-skills",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
       },
       "does": "App Store 优化(ASO)技能:关键词研究、元数据、截图优化、商店 listing A/B 测试,覆盖 App Store / Google Play(国内商店待自建)。",
-      "marketplace": "aso",
-      "url": "https://github.com/eronred/aso-skills",
       "license": "MIT",
+      "source": "https://github.com/eronred/aso-skills",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "seo"
       ],
@@ -783,19 +821,19 @@
     },
     {
       "name": "claude-obsidian/claude-obsidian",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "notebook-manager",
         "division": "knowledge"
       },
       "does": "在 Claude Code 里交互操作 Obsidian 笔记库:建/搜/链/整理笔记、按 vault 约定组织。notebook-editor 角色用(配本仓 /notebook = Obsidian 主力 + SilverBullet 只读)。",
-      "marketplace": "claude-obsidian",
-      "url": "https://github.com/AgriciDaniel/claude-obsidian",
       "license": "(开源,见 repo)",
+      "source": "https://github.com/AgriciDaniel/claude-obsidian",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "notebook-editor"
       ],
@@ -808,19 +846,19 @@
     },
     {
       "name": "knowledge-work/brand-voice",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
       },
       "does": "官方品牌声音(partner Tribe AI):/discover-brand(跨平台搜集品牌素材)、/generate-guidelines(voice pillars + We Are/We Are Not)、/enforce-voice。让所有产出口径统一。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/partner-built/brand-voice",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/partner-built/brand-voice",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "content-writer"
       ],
@@ -833,19 +871,19 @@
     },
     {
       "name": "knowledge-work/customer-support",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "ops-support"
       },
       "does": "官方客服:/triage(工单分级路由)、/research、/draft-response、/escalate、/kb-article;P1-P4 工单框架。集成 Intercom/HubSpot/Jira/Zendesk 类。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/customer-support",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/customer-support",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "support"
       ],
@@ -858,19 +896,19 @@
     },
     {
       "name": "knowledge-work/design",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "design"
       },
       "does": "官方设计:评审/设计系统/UX 文案/无障碍/研究综合/开发交付。6 命令:/critique、/design-system、/handoff、/ux-copy、/accessibility(WCAG)、/research-synthesis。可接 Figma 增强。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/design",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/design",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "designer"
       ],
@@ -883,19 +921,19 @@
     },
     {
       "name": "knowledge-work/finance",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "ops-finance"
       },
       "does": "官方财务会计(仅辅助、不提供财税建议):/journal-entry、/reconciliation、/income-statement、/variance-analysis、/sox-testing;覆盖记账/对账/财报/差异/close/SOX。集成 Snowflake/BigQuery。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/finance",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/finance",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "finance"
       ],
@@ -908,19 +946,19 @@
     },
     {
       "name": "knowledge-work/marketing",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
       },
       "does": "官方营销:内容/活动/品牌/竞品/绩效。7 命令:/draft-content、/campaign-plan、/brand-review、/competitive-brief、/performance-report、/seo-audit、/email-sequence。集成 HubSpot/Canva/Ahrefs 等。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/marketing",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/marketing",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "marketing-lead"
       ],
@@ -933,19 +971,19 @@
     },
     {
       "name": "knowledge-work/product-management",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "product"
       },
       "does": "官方产品管理,战略到执行全流程。7 命令:/write-spec(PRD)、/roadmap-update、/stakeholder-update、/synthesize-research、/competitive-brief、/metrics-review、/brainstorm;集成 Linear/Jira/Figma/Amplitude 等。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/product-management",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/product-management",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "pm"
       ],
@@ -958,19 +996,19 @@
     },
     {
       "name": "knowledge-work/sales",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "gtm-sales"
       },
       "does": "官方销售:潜客调研/管线/成交。命令 /call-summary、/forecast、/pipeline-review;skill account-research、call-prep、draft-outreach、competitive-intelligence 等。集成 HubSpot/Clay/ZoomInfo。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/sales",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/sales",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "sales"
       ],
@@ -983,19 +1021,19 @@
     },
     {
       "name": "knowledge-work/small-business",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "ops-finance"
       },
       "does": "官方小微企业:15 atomic skill + 15 命令 + 自然语言路由。覆盖财务(/plan-payroll、/close-month、/price-check、/tax-prep)、销售营销、客户运营、经营情报(/monday-brief、/quarterly-review)。一人公司端到端经营。",
-      "marketplace": "knowledge-work",
-      "url": "https://github.com/anthropics/knowledge-work-plugins/tree/main/small-business",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/knowledge-work-plugins/tree/main/small-business",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "finance"
       ],
@@ -1008,19 +1046,19 @@
     },
     {
       "name": "marketingskills",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
       },
       "does": "Corey Haines 的营销技能包(skillkit,42 skill):文案、内容策略、SEO、邮件、CRO、增长、定位、AARRR 等市场营销全域。需 `npx skillkit install`。",
-      "marketplace": "marketingskills",
-      "url": "https://github.com/coreyhaines31/marketingskills",
       "license": "MIT",
+      "source": "https://github.com/coreyhaines31/marketingskills",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "content-writer",
         "growth",
@@ -1039,19 +1077,19 @@
     },
     {
       "name": "official/code-review",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "官方 PR 自动代码审查。/code-review 并行起 5 个 Sonnet 子 agent,从 CLAUDE.md 合规、bug 检测、git 历史、过往 PR 评论、注释核对五角度审改动,按置信度汇总。合入前抓 bug 与规范违规。",
-      "marketplace": null,
-      "url": "https://github.com/anthropics/claude-code/tree/main/plugins/code-review",
       "license": "随 Claude Code 自带(免费)",
+      "source": "https://github.com/anthropics/claude-code/tree/main/plugins/code-review",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "code-reviewer"
       ],
@@ -1064,19 +1102,19 @@
     },
     {
       "name": "official/commit-commands",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "官方 git 工作流自动化:/commit(匹配项目提交风格暂存并提交)、/commit-push-pr(提交+推送+建 PR 一步)、/clean_gone(清理远端已删的本地分支)。",
-      "marketplace": null,
-      "url": "https://github.com/anthropics/claude-code/tree/main/plugins/commit-commands",
       "license": "随 Claude Code 自带(免费)",
+      "source": "https://github.com/anthropics/claude-code/tree/main/plugins/commit-commands",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "dev"
       ],
@@ -1089,19 +1127,19 @@
     },
     {
       "name": "official/frontend-design",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "官方前端设计指导。frontend-design skill 在前端工作时自动触发,引导在排版/动效/视觉细节上做大胆专业的设计,避免千篇一律的 AI 默认审美。",
-      "marketplace": null,
-      "url": "https://github.com/anthropics/claude-code/tree/main/plugins/frontend-design",
       "license": "随 Claude Code 自带(免费)",
+      "source": "https://github.com/anthropics/claude-code/tree/main/plugins/frontend-design",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "designer",
         "frontend"
@@ -1116,19 +1154,19 @@
     },
     {
       "name": "official/pr-review-toolkit",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "官方 PR 深度审查工具箱。/pr-review-toolkit:review-pr 可指定维度(comments/tests/errors/types/code/simplify),背后 6 个专精子 agent:comment-analyzer、pr-test-analyzer、silent-failure-hunter、type-design-analyzer、code-reviewer、code-simplifier。",
-      "marketplace": null,
-      "url": "https://github.com/anthropics/claude-code/tree/main/plugins/pr-review-toolkit",
       "license": "随 Claude Code 自带(免费)",
+      "source": "https://github.com/anthropics/claude-code/tree/main/plugins/pr-review-toolkit",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "code-reviewer"
       ],
@@ -1141,19 +1179,19 @@
     },
     {
       "name": "official/security-guidance",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "官方实时安全护栏(2026)。PreToolUse hook 编辑文件时模式匹配约 25 类高危模式(注入/XSS/eval/反序列化等,零模型成本),每轮结束后台模型审完整 git diff 抓逻辑级漏洞(授权绕过/IDOR)。内部数据 PR 安全评论降 30–40%。需 CC≥2.1.144。",
-      "marketplace": null,
-      "url": "https://github.com/anthropics/claude-code/tree/main/plugins/security-guidance",
       "license": "免费(所有套餐)",
+      "source": "https://github.com/anthropics/claude-code/tree/main/plugins/security-guidance",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "security"
       ],
@@ -1166,19 +1204,19 @@
     },
     {
       "name": "semgrep/semgrep",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "Semgrep 真 SAST/SCA/secret 扫描的 MCP:5000+ OSS 规则、语义级静态分析(非正则),在 CC 内即扫即修,覆盖注入/反序列化/SSRF/硬编码凭证等。",
-      "marketplace": "semgrep",
-      "url": "https://github.com/semgrep/mcp",
       "license": "Semgrep OSS(社区规则免费)",
+      "source": "https://github.com/semgrep/mcp",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "security"
       ],
@@ -1191,19 +1229,19 @@
     },
     {
       "name": "seo-geo/seo-geo",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "gtm-marketing"
       },
       "does": "SEO + GEO(生成式引擎优化/AI 搜索可见性)技能:关键词、内容结构、技术 SEO,以及面向 ChatGPT/Perplexity/Gemini AI 回答的 GEO 优化(robots/llms.txt/JSON-LD)。",
-      "marketplace": "seo-geo",
-      "url": "https://github.com/aaron-he-zhu/seo-geo-claude-skills",
       "license": "(开源,见 repo)",
+      "source": "https://github.com/aaron-he-zhu/seo-geo-claude-skills",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "seo"
       ],
@@ -1216,19 +1254,19 @@
     },
     {
       "name": "superpowers/superpowers",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "Jesse Vincent(obra)的工程方法论技能套件:强制 brainstorm→plan→implement 的纪律化工作流、TDD、调试方法、git/PR 规范、子 agent 调度。给工程手装上'怎么严谨地干活'的元方法。",
-      "marketplace": "superpowers",
-      "url": "https://github.com/obra/superpowers",
       "license": "(开源,见 repo)",
+      "source": "https://github.com/obra/superpowers",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "code-reviewer",
@@ -1253,19 +1291,19 @@
     },
     {
       "name": "wshobson/api-scaffolding",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "REST/GraphQL API 脚手架:backend-architect、graphql-architect、django-pro、fastapi-pro agent + fastapi-templates。框架选型与项目骨架生成。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/wshobson/agents/tree/main/plugins/api-scaffolding",
       "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/api-scaffolding",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect"
       ],
@@ -1278,19 +1316,19 @@
     },
     {
       "name": "wshobson/backend-development",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "后端全流程:backend-architect、event-sourcing-architect、temporal-python-pro、tdd-orchestrator、performance-engineer、security-auditor 等 agent + /feature-development;CQRS/event-store/saga/微服务/Temporal 编排 skill。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/wshobson/agents/tree/main/plugins/backend-development",
       "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/backend-development",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "dev"
@@ -1305,19 +1343,19 @@
     },
     {
       "name": "wshobson/cicd-automation",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "CI/CD 自动化:deployment-engineer、devops-troubleshooter、terraform-specialist 等 agent + /workflow-automate;GitHub Actions/GitLab CI 模板、部署流水线、密钥管理 skill。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/wshobson/agents/tree/main/plugins/cicd-automation",
       "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/cicd-automation",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "devops"
       ],
@@ -1330,19 +1368,19 @@
     },
     {
       "name": "wshobson/data-engineering",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "data"
       },
       "does": "数据工程:data-engineer agent + /data-pipeline、/data-driven-feature;Airflow DAG、dbt、Spark 优化、数据质量框架 skill。ETL/数仓/批处理。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/wshobson/agents/tree/main/plugins/data-engineering",
       "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/data-engineering",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "data"
       ],
@@ -1355,19 +1393,19 @@
     },
     {
       "name": "wshobson/kubernetes-operations",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "K8s 运维:kubernetes-architect agent + k8s manifest 生成、Helm 脚手架、安全策略、GitOps 工作流 skill。清单/网络/安全/可观测/扩缩容。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/wshobson/agents/tree/main/plugins/kubernetes-operations",
       "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/kubernetes-operations",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "devops"
       ],
@@ -1380,19 +1418,19 @@
     },
     {
       "name": "wshobson/machine-learning-ops",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "data"
       },
       "does": "MLOps:ml-engineer、mlops-engineer、data-scientist agent + /ml-pipeline;训练流水线、超参调优、模型部署、实验追踪、推荐系统流水线 skill。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/wshobson/agents/tree/main/plugins/machine-learning-ops",
       "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/machine-learning-ops",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "data"
       ],
@@ -1405,19 +1443,19 @@
     },
     {
       "name": "wshobson/qa-orchestra",
-      "kind": "plugin",
+      "kind": "cc-plugin",
       "labels": {
-        "hand": "*",
+        "kind": "cc-plugin",
+        "hand": "claude-code",
         "project": "*",
         "division": "engineering"
       },
       "does": "多 agent QA 编排(实为 Anasss 出品,wshobson 仅收录):10 个 agent(orchestrator/functional-reviewer/test-scenario-designer/browser-validator/automation-writer/bug-reporter 等)+ Chrome MCP 实时验证。一次变更跑全 QA 流程到出 bug 报告,栈无关。",
-      "marketplace": "wshobson",
-      "url": "https://github.com/Anasss/qa-orchestra",
       "license": "MIT",
+      "source": "https://github.com/Anasss/qa-orchestra",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "qa"
       ],
@@ -1432,16 +1470,16 @@
       "name": "browser",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "浏览器工具集",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [],
       "consumer_count": 0,
       "health": [],
@@ -1452,16 +1490,16 @@
       "name": "code_execution",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "代码执行工具集",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "data",
         "dev",
@@ -1484,16 +1522,16 @@
       "name": "file",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "文件读写工具集",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "code-reviewer",
@@ -1505,7 +1543,9 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
+        "mongolist",
         "notebook-editor",
         "notebook-gardener",
         "notebook-synthesizer",
@@ -1521,7 +1561,7 @@
         "support",
         "team-builder"
       ],
-      "consumer_count": 25,
+      "consumer_count": 27,
       "health": [],
       "consumers_direct": [
         "architect",
@@ -1534,7 +1574,9 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
+        "mongolist",
         "notebook-editor",
         "notebook-gardener",
         "notebook-synthesizer",
@@ -1556,16 +1598,16 @@
       "name": "hermes-cli",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "Hermes CLI 工具集(原生)",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "code-reviewer",
@@ -1578,7 +1620,9 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
+        "mongolist",
         "notebook-editor",
         "notebook-gardener",
         "notebook-synthesizer",
@@ -1596,7 +1640,7 @@
         "team-consult",
         "team-discuss"
       ],
-      "consumer_count": 28,
+      "consumer_count": 30,
       "health": [],
       "consumers_direct": [
         "architect",
@@ -1610,7 +1654,9 @@
         "finance",
         "frontend",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
+        "mongolist",
         "notebook-editor",
         "notebook-gardener",
         "notebook-synthesizer",
@@ -1634,16 +1680,16 @@
       "name": "kanban",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "Hermes 看板工具集:建卡/派活/依赖/状态(原生)",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "cto"
       ],
@@ -1658,16 +1704,16 @@
       "name": "memory",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "Hermes 记忆工具集:learn/recall(原生)",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "cto",
         "team-consult",
@@ -1686,16 +1732,16 @@
       "name": "terminal",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "终端/shell 执行工具集",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "architect",
         "code-reviewer",
@@ -1703,13 +1749,14 @@
         "dev",
         "devops",
         "frontend",
+        "mongolist",
         "notebook-gardener",
         "notebook-synthesizer",
         "qa",
         "security",
         "team-builder"
       ],
-      "consumer_count": 11,
+      "consumer_count": 12,
       "health": [],
       "consumers_direct": [
         "architect",
@@ -1718,6 +1765,7 @@
         "dev",
         "devops",
         "frontend",
+        "mongolist",
         "notebook-gardener",
         "notebook-synthesizer",
         "qa",
@@ -1730,21 +1778,22 @@
       "name": "web",
       "kind": "toolset",
       "labels": {
+        "kind": "toolset",
         "hand": "*",
         "project": "*"
       },
       "does": "联网检索工具集",
-      "marketplace": null,
-      "url": null,
       "license": null,
+      "source": null,
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "content-writer",
         "designer",
         "finance",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "oc-revolution",
         "pm",
@@ -1754,13 +1803,14 @@
         "social-media",
         "support"
       ],
-      "consumer_count": 12,
+      "consumer_count": 13,
       "health": [],
       "consumers_direct": [
         "content-writer",
         "designer",
         "finance",
         "growth",
+        "info-interaction-officer",
         "marketing-lead",
         "oc-revolution",
         "pm",
@@ -1773,167 +1823,20 @@
       "consumers_inherited": []
     },
     {
-      "name": "oc-discover",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "discovery",
-      "endpoint": "team/team-ops/pipeline/discover/discover.py",
-      "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "oss-health",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "evaluation",
-      "endpoint": "team/team-ops/pipeline/evaluate/health.py",
-      "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "vet",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "security",
-      "endpoint": "team/team-ops/pipeline/vet/vet.sh",
-      "note": "OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "skill-scanner",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "security",
-      "endpoint": "skill-scanner",
-      "note": "deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "mcp-scanner",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "security",
-      "endpoint": "mcp-scanner",
-      "note": "deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "gitleaks",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "secret 扫描(MIT,离线):第三方源里硬编码凭证。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "security",
-      "endpoint": "gitleaks",
-      "note": "deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "promptfoo",
-      "kind": "cli",
-      "labels": {
-        "hand": "*",
-        "project": "*",
-        "division": "meta"
-      },
-      "does": "skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。",
-      "marketplace": null,
-      "url": null,
-      "license": null,
-      "category": "evaluation",
-      "endpoint": "promptfoo",
-      "note": "deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧",
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
       "name": "skill-creator",
       "kind": "skill",
       "labels": {
+        "kind": "skill",
         "hand": "*",
         "project": "*",
         "division": "meta"
       },
       "does": "写 SKILL.md 的官方脚手架(anthropics/skills,Apache-2.0):7 阶段产 SKILL.md + 自带 with/without eval。team-builder 写/取站用。",
-      "marketplace": "anthropics-skills",
-      "url": "https://github.com/anthropics/skills/tree/main/skills/skill-creator",
       "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/skills/tree/main/skills/skill-creator",
+      "note": null,
       "category": null,
       "endpoint": null,
-      "note": null,
       "consumers": [
         "team-builder"
       ],
@@ -1949,15 +1852,13 @@
     {
       "name": "team-consult",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge",
       "resources": {
         "skill": [],
         "mcp": [],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "hermes-cli",
           "memory"
@@ -1967,15 +1868,13 @@
     {
       "name": "team-discuss",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge",
       "resources": {
         "skill": [],
         "mcp": [],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "hermes-cli",
           "memory"
@@ -1985,9 +1884,7 @@
     {
       "name": "cto",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "autonomous",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": true,
       "does": "路由型总指挥(通用/默认编排器,持 kanban-orchestrator 能力;领域编排器可在各自域内拆卡,非 cto 专属):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge",
       "resources": {
@@ -1995,7 +1892,7 @@
           "kanban-orchestrator"
         ],
         "mcp": [],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "hermes-cli",
           "kanban",
@@ -2006,8 +1903,6 @@
     {
       "name": "architect",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
@@ -2018,7 +1913,7 @@
           "write-adr-from-decision"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "superpowers/superpowers",
           "wshobson/api-scaffolding",
@@ -2034,8 +1929,6 @@
     {
       "name": "dev",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署",
@@ -2046,7 +1939,7 @@
           "writing-plans"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/commit-commands",
           "superpowers/superpowers",
@@ -2063,8 +1956,6 @@
     {
       "name": "frontend",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署",
@@ -2075,7 +1966,7 @@
         "mcp": [
           "playwright"
         ],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/frontend-design",
           "superpowers/superpowers"
@@ -2091,8 +1982,6 @@
     {
       "name": "qa",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审",
@@ -2104,7 +1993,7 @@
         "mcp": [
           "playwright"
         ],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "superpowers/superpowers",
           "wshobson/qa-orchestra"
@@ -2119,8 +2008,6 @@
     {
       "name": "security",
       "division": "engineering",
-      "tier": "core",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge",
@@ -2130,7 +2017,7 @@
           "software-development"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/security-guidance",
           "semgrep/semgrep",
@@ -2146,8 +2033,6 @@
     {
       "name": "code-reviewer",
       "division": "engineering",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge",
@@ -2157,7 +2042,7 @@
           "software-development"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/code-review",
           "official/pr-review-toolkit",
@@ -2173,8 +2058,6 @@
     {
       "name": "devops",
       "division": "engineering",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现",
@@ -2184,7 +2067,7 @@
           "github"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "superpowers/superpowers",
           "wshobson/cicd-automation",
@@ -2201,8 +2084,6 @@
     {
       "name": "pm",
       "division": "product",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge",
@@ -2212,7 +2093,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/product-management"
         ],
@@ -2226,8 +2107,6 @@
     {
       "name": "designer",
       "division": "design",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "UX/UI 设计:交互、视觉、信息架构、可访问性",
@@ -2237,7 +2116,7 @@
           "diagramming"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/design",
           "official/frontend-design"
@@ -2252,8 +2131,6 @@
     {
       "name": "data",
       "division": "data",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线",
@@ -2263,7 +2140,7 @@
           "mlops"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "wshobson/data-engineering",
           "wshobson/machine-learning-ops"
@@ -2277,10 +2154,27 @@
       }
     },
     {
+      "name": "mongolist",
+      "division": "domain",
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "does": "传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)",
+      "resources": {
+        "skill": [],
+        "mcp": [],
+        "cc-plugin": [
+          "anthropics-skills/document-skills"
+        ],
+        "toolset": [
+          "file",
+          "hermes-cli",
+          "terminal"
+        ]
+      }
+    },
+    {
       "name": "content-writer",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "内容创作:种草/科普/文案内容草稿,品牌嗓音",
@@ -2289,7 +2183,7 @@
           "creative"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/brand-voice",
           "marketingskills"
@@ -2304,8 +2198,6 @@
     {
       "name": "growth",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "增长:转化漏斗、裂变路径、留存、增长实验",
@@ -2315,7 +2207,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "marketingskills"
         ],
@@ -2329,8 +2221,6 @@
     {
       "name": "marketing-lead",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge",
@@ -2340,7 +2230,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/marketing",
           "marketingskills"
@@ -2355,8 +2245,6 @@
     {
       "name": "seo",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "SEO/ASO:关键词、内容结构、应用商店优化",
@@ -2366,7 +2254,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "aso/aso-skills",
           "seo-geo/seo-geo"
@@ -2381,8 +2269,6 @@
     {
       "name": "social-media",
       "division": "gtm-marketing",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)",
@@ -2391,7 +2277,7 @@
           "social-media"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "marketingskills"
         ],
@@ -2405,8 +2291,6 @@
     {
       "name": "sales",
       "division": "gtm-sales",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)",
@@ -2416,7 +2300,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/sales"
         ],
@@ -2430,8 +2314,6 @@
     {
       "name": "finance",
       "division": "ops-finance",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)",
@@ -2441,7 +2323,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/finance",
           "knowledge-work/small-business"
@@ -2456,8 +2338,6 @@
     {
       "name": "support",
       "division": "ops-support",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "客服:意图分类、回复草稿、升级规则",
@@ -2466,7 +2346,7 @@
           "productivity"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "knowledge-work/customer-support"
         ],
@@ -2480,8 +2360,6 @@
     {
       "name": "researcher",
       "division": "strategy",
-      "tier": "optional",
-      "autonomy": "autonomous",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)",
@@ -2490,7 +2368,7 @@
           "research"
         ],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills"
         ],
         "toolset": [
@@ -2503,9 +2381,7 @@
     {
       "name": "oc-revolution",
       "division": "meta",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。",
       "resources": {
@@ -2515,7 +2391,7 @@
           "write-adr-from-decision"
         ],
         "mcp": [],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "code_execution",
           "file",
@@ -2525,11 +2401,30 @@
       }
     },
     {
+      "name": "info-interaction-officer",
+      "division": "meta",
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "does": "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。",
+      "resources": {
+        "skill": [],
+        "mcp": [
+          "lark",
+          "notion",
+          "oc-workflows"
+        ],
+        "cc-plugin": [],
+        "toolset": [
+          "file",
+          "hermes-cli",
+          "web"
+        ]
+      }
+    },
+    {
       "name": "team-builder",
       "division": "meta",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo",
       "resources": {
@@ -2542,7 +2437,7 @@
         "mcp": [
           "team-ops"
         ],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "file",
           "hermes-cli",
@@ -2553,15 +2448,13 @@
     {
       "name": "ruthless-vc",
       "division": "leadership",
-      "tier": "core",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病;【交付物】裁决(投/试/毙)+ objections + killer_objection + doomed_assumption;【不做】执行 / 改实现 / 建卡 / merge",
       "resources": {
         "skill": [],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills"
         ],
         "toolset": [
@@ -2573,9 +2466,7 @@
     {
       "name": "notebook-gardener",
       "division": "knowledge",
-      "tier": "optional",
-      "autonomy": "autonomous",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增 .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送",
       "resources": {
@@ -2583,7 +2474,7 @@
           "notebook-gardening"
         ],
         "mcp": [],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "file",
           "hermes-cli",
@@ -2594,9 +2485,7 @@
     {
       "name": "notebook-synthesizer",
       "division": "knowledge",
-      "tier": "optional",
-      "autonomy": "autonomous",
-      "hand": "none",
+      "hand": "hermes",
       "is_orchestrator": false,
       "does": "知识综合者(项目级:notebook-manager):读近期+跨库笔记,提炼主题/连接/正在成形的想法+下一步/线头,写周复盘;【交付物】周复盘笔记(只新增 daily/);【不做】改删已有笔记 / 替创始人拍板 / 库外操作 / 对外发送",
       "resources": {
@@ -2604,7 +2493,7 @@
           "notebook-synthesis"
         ],
         "mcp": [],
-        "plugin": [],
+        "cc-plugin": [],
         "toolset": [
           "file",
           "hermes-cli",
@@ -2615,15 +2504,13 @@
     {
       "name": "notebook-editor",
       "division": "knowledge",
-      "tier": "optional",
-      "autonomy": "hitl-assistant",
       "hand": "claude-code",
       "is_orchestrator": false,
       "does": "笔记编辑助手(项目级:notebook-manager):在 CC 里交互帮你捕获/编辑/搜索/建链/整理 /notebook(Obsidian 主力);你驱动,它用 claude-obsidian 干活;【交付物】按你的指令对笔记的增改/整理;【不做】自主乱改(你在环中)/ 删大段内容不确认 / 库外操作 / 对外发送",
       "resources": {
         "skill": [],
         "mcp": [],
-        "plugin": [
+        "cc-plugin": [
           "anthropics-skills/document-skills",
           "claude-obsidian/claude-obsidian"
         ],
@@ -2762,12 +2649,12 @@
     {
       "station": "3 搜外部",
       "tool": "oc-discover",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "4 评估",
       "tool": "oss-health",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "5 写/取",
@@ -2777,7 +2664,7 @@
     {
       "station": "6 vet",
       "tool": "vet",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "7 装/部署",
@@ -2787,7 +2674,7 @@
     {
       "station": "8 验证",
       "tool": "promptfoo",
-      "tool_exists": true
+      "tool_exists": false
     },
     {
       "station": "9 维护/下线",
@@ -2795,5 +2682,6 @@
       "tool_exists": null
     }
   ],
-  "candidates": []
+  "candidates": [],
+  "suggestions": []
 }

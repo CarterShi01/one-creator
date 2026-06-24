@@ -20,7 +20,7 @@ last_reconciled: "2026-06-19"
 
 - **脑**(原生 Hermes,跑便宜可换的非-Anthropic LLM):持有**可移植记忆** + **一支 super-team**(`roster` → 原生 profile)+ **看板编排** + **自学习/自进化闭环**。= 思考 / 记忆 / 编排,**落脑**。
 - **手**(可换、可叠、跨机的执行层):执行 / 交互 / 并当强推理脑。**= 落手**。
-  - 引擎:CC(现行)· Codex(`engines.yaml` planned)· 未来 X;`roster.hand` 决定每角色坐哪只手。
+  - 引擎:CC(现行)· Codex(`hands.yaml` planned)· 未来 X;`roster.hand` 决定每角色坐哪只手。
   - 四层万能手:官方通道 / 浏览器(a-browser)/ Windows UIA(a-win)/ computer-use(a-cu)。
   - 跨机:Ubuntu(CC,设计权威)+ Windows(Codex+四层 MCP,执行)+ Mac + iPhone,同一私 tailnet,**git 当总线**。
 - **缝**(OC 真正持有的那点 glue):`bridge` 占位 worker / `persona` 闸 / `roster`+`gen-profiles` 物化 / `reflux` 回流 / 多项目 resolver。把脑和**任意一只手**接起来,用原生 kanban 当 source-agnostic 管道。
@@ -31,7 +31,7 @@ last_reconciled: "2026-06-19"
 - **一脑、N 项目、N 可换手、记忆复利、系统自进化**:一个 Hermes 实例 + 每项目一个 workspace + 两层记忆(全局跟你走 / 每项目隔离);经验经 `reflux` 复利累积;`oc-revolution` 让系统提案自己的架构演进。
 - **铁律 = "能借就借、只缝不造"**:Hermes / CC / Codex 已有的绝不重造 —— **OC 的价值在于拒绝造什么**(不造→不锁死→能力可无限放大而不被具体技术绑架)。
 
-> 现状 vs 远景:**现行主路** = 单 CC 手 + 原生 Hermes + bridge;**蓝图/在建** = Codex 及四层手多引擎(engines.yaml DRAFT)、super-team ~75 角色(现 23×11)、自进化稳态运行(reflux 设计闭合·未证实)。第一个真产品 = **monge-ai**(传统蒙文,内蒙中老年,语音优先)。
+> 现状 vs 远景:**现行主路** = 单 CC 手 + 原生 Hermes + bridge;**蓝图/在建** = Codex 及四层手多引擎(hands.yaml DRAFT)、super-team ~75 角色(现 23×11)、自进化稳态运行(reflux 设计闭合·未证实)。第一个真产品 = **monge-ai**(传统蒙文,内蒙中老年,语音优先)。
 
 ## 工具层抽象:三层能力栈(能力从哪来 · 开闭源与 ROI 的分层)
 
@@ -44,7 +44,7 @@ last_reconciled: "2026-06-19"
 | **L3 · 垂直工具(领域专业软件)** | 各领域专业能力,**以 MCP / A2A 暴露**(无协议时靠四层万能手够到) | 专业、即插即用 | 各领域厂商 | **借而不造**(glue-only),挂在 profile 上当装备 |
 
 **调用拓扑:**
-- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(统一资源注册表 `team/resources.yaml` 引 wshobson / superpowers / official …,ADR 0036)。
+- **常规:L1 → L2 → L3** —— 大脑编排,通用平台做规划与细节,垂直工具干专业活;**L2 的开源生态(skill/plugin marketplace)沉淀大量"怎么更好用 L3"的手艺**,OC 直接复用(统一资源注册表 `team/core/resources.yaml` 引 wshobson / superpowers / official …,ADR 0036)。
 - **自动化:L1 → L3 直连** —— 无人值守流程里大脑跳过 L2、直接调 MCP/A2A 工具。
 - **每层各有 HITL 操作界面**做调试与控制:L1 = webui/notebook;L2 = CC/Codex 各自 TUI/IDE(+ Happy 手机);L3 = 各工具自带面板 + 桥的可视化。
 
@@ -105,7 +105,7 @@ last_reconciled: "2026-06-19"
 | `hand` | **执行器开关**(脑自己 / 哪只手)= 脑↔手真正的铰链 | `hand=none`→2.a;`hand≠none`→2.b bridge |
 | `skills` / `mcp` | **携带的装备 + 1.5 公民**(profile 用时随它走;**也有独立 scope + 推荐 JIT 投影路径**,见一页心智模型) | `<profile>/skills`、`config.mcp_servers` |
 | 全局 / 项目专属 | **项目域单位**(见下) | roster |
-| 一组 profile | **团队维护单位**(team) | `team/roster.yaml` |
+| 一组 profile | **团队维护单位**(team) | `team/core/roster.yaml` |
 
 - **没有带 `hand` 的角色 profile(= 没有 team)→ 只剩模式 1**(单个 default profile 自言自语、纯原生 Hermes);**有了它们 + 派卡 → 才进 2.a/2.b**,`hand` 再在 2.a(脑自跑)/2.b(CC 执行)之间选边。
 - **OC 的价值几乎全在 2.b。** 模式 1 = 纯原生;2.a = 也几乎纯原生(dispatcher/DAG/run-id 都是 Hermes 的、且 OC 休眠);**OC 自己写的代码(bridge / run-id 守卫 / 飞书通知 / `/work` 收窄 / reflux)+ 团队 as-code(roster/gen-profiles)几乎只在 2.b 落地。** 这是使命"可换的兵团之手 / 不锁死执行层"唯一成立的地方。

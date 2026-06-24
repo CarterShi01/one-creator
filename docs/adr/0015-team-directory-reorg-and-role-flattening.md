@@ -57,7 +57,7 @@ team/
 ├── roles/                 # 角色 = 一个扁平文件(原 profiles/<role>/SOUL.md)
 │   ├── dev.md  cto.md … + _HUMAN.md
 ├── catalog/               # 菜单
-│   ├── skills/*.md  plugins.yaml  toolhands.yaml  engines.yaml
+│   ├── skills/*.md  plugins.yaml  toolhands.yaml  hands.yaml
 ├── scripts/               # 物化(从 roster+catalog 生成 Hermes 分发)+ 成本闸
 ├── harness/cc/            # CC 执行纪律
 ├── docs/                  # routing.md  HANDS.md
@@ -72,12 +72,12 @@ team/
   + distribution;`plugins.yaml`→`catalog/plugins.yaml`。
 - `scripts/project.sh`:`toolhands.yaml`→`catalog/toolhands.yaml`。
 - `scripts/gen-team.sh`:`profiles/_HUMAN.md`→`roles/_HUMAN.md`;输出 `TEAM.md`→`.gen/TEAM.md`;头文本。
-- `brain-mcp/team_tools.py`:`toolhands.yaml`/`engines.yaml`→`catalog/`。
-- `brain-mcp/selftest_multibrain.py`:临时 fixture 写 `engines.yaml`→`catalog/engines.yaml`。
+- `brain-mcp/team_tools.py`:`toolhands.yaml`/`hands.yaml`→`catalog/`。
+- `brain-mcp/selftest_multibrain.py`:临时 fixture 写 `hands.yaml`→`catalog/hands.yaml`。
 - `vendor/hermes-webui/api/team_routes.py`:`plugins`/`engines`→`catalog/`,`routing`→`docs/`(键名不变→`team.js` 不动)。
 
 **不受影响**:`cc.sh`(读 hermes-home/profiles 运行态)· `gen-handoff-roles.py`(只读 roster)· eval(mirror routing,不读文件)· `team.js`(API 键名不变)。
-**文档地图更新**:`README.md` `roster.yaml` 注释 `harness/cc/README.md` `catalog/engines.yaml` config.source。**历史 ADR/docs 不回改**(点时记录;本 ADR 即新布局真相)。
+**文档地图更新**:`README.md` `roster.yaml` 注释 `harness/cc/README.md` `catalog/hands.yaml` config.source。**历史 ADR/docs 不回改**(点时记录;本 ADR 即新布局真相)。
 
 ## 回归手段(★ 删任何东西之前先建安全网)
 

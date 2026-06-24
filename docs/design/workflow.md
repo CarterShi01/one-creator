@@ -25,7 +25,7 @@ kanban 看板(单底座 / 单写者,ADR-0009/0010)
 profile 执行 → 完成回写 → parents 满足 → 下游卡 ready
 ```
 
-- **与 team 正交、单向 FK**:workflow task 的 `role` 字段是**指向 roster 的外键**(`workflow.py:165` 校验 `role ∈ roster`,SCHEMA `role==profile==路由键 必须∈roster`;`workflow.py:41` 把 `team/roster.yaml` 当"外键引用 team 域真相源")。**workflow 引用 team,team 不知 workflow**;漂移(role 不在 roster)→ validate 红。概念关系详见 [`team-roster.md`](team-roster.md)。
+- **与 team 正交、单向 FK**:workflow task 的 `role` 字段是**指向 roster 的外键**(`workflow.py:165` 校验 `role ∈ roster`,SCHEMA `role==profile==路由键 必须∈roster`;`workflow.py:41` 把 `team/core/roster.yaml` 当"外键引用 team 域真相源")。**workflow 引用 team,team 不知 workflow**;漂移(role 不在 roster)→ validate 红。概念关系详见 [`team-roster.md`](team-roster.md)。
 - **与 cto 动态编排是兄弟卡源**:workflow = **预声明的确定性** DAG;cto = **LLM 动态拆**的 DAG。两者都坐在 team 之上、都喂同一 kanban(卡的多源头见 [`card-sources.md`](card-sources.md))。team 是被编排对象,不是编排者。
 - **webui 即其 UI**:实例化出的卡 = webui 看板 DAG(`kanban-graph` 从 `board.edges` 渲染,节点外环叠实时 run/ready/blocked 态)——**workflow 的可视化零新增 UI**。
 

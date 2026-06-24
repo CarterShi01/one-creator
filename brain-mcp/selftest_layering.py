@@ -92,7 +92,7 @@ check("team_api 读/写拆注册(ADR 0041:register_read 无条件对手注册、
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
-CMD = os.path.normpath(os.path.join(HERE, "..", "team", "bridge", "commands"))
+CMD = os.path.normpath(os.path.join(HERE, "..", "team", "materialize", "render", "commands"))
 
 
 def _cmd_tools(fn):

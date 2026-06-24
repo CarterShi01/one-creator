@@ -46,7 +46,7 @@ last_reconciled: "2026-06-21"
 
 ## 蓝图→实例的管线(单一真相源 = roster)
 ```
-team/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ roles/<role>.md(SOUL)
+team/core/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ roles/<role>.md(SOUL)
    │ gen-profiles.py        物化分发样板
    ▼ team/.gen/profiles/<role>/(SOUL+config+distribution+skills)
    │ install-team.sh         单向 git→机器
@@ -71,11 +71,11 @@ team/
 ├── roles/                     # ★每角色身份 = 一个扁平 .md = SOUL/人格(唯一不可派生物;+ _HUMAN.md)
 ├── skills/                    # 〈原生〉自建 SKILL.md(writing-plans / write-adr / team-ops-lifecycle / notebook-*)
 ├── bridge/                    # ★〈OC〉external_bridge + 外部执行层(原生没有)
-│   ├── engines.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
+│   ├── hands.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
 │   └── cc/                    #   CC「工作模式」投影:commands/(team·work·reflux) · hooks/ · tool-policy.yaml
 ├── team-ops/                  # ★〈OC〉治理 team(operate ON):checkup.py · STEWARDSHIP · binding · routing/ · oc-discover/oss-health/vet(生命周期节点)
 ├── discuss/                   # ★〈OC〉议事面(operate WITH,ADR 0032):oc-discuss.py council 驱动器 —— 独立线,非 team-ops
-├── scripts/                   # 物化(声明→运行态)的编译/校验机器:roster_v2 · manifest · projector · install-team · gen-* · validate_roster · check_doc_drift · equip · oc-cc …
+├── scripts/                   # 物化(声明→运行态)的编译/校验机器:roster_resolver · manifest · projector · install-team · gen-* · validate_roster · check_doc_drift · equip · oc-cc …
 ├── docs/                      # routing.md(任务→角色) · HANDS.md(加手标准)
 ├── eval/                      # 测『已交付工作』(独立核验):validators/(dev·qa·security·mongolist)
 ├── reference/                 # 外部 OSS 参考(git submodule,只挖不跑)

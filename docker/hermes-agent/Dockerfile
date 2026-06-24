@@ -51,4 +51,16 @@ RUN set -eux; REAL="$(command -v gh)"; \
     chmod +x "$REAL"
 ENV GH_CONFIG_DIR=/home/hermes/.hermes/gh
 
+# ADR-0044: lark-oapi — required by the native Feishu platform adapter
+# (vendor gateway/platforms/feishu.py: WS long-connection + im/v1). Base image
+# ships it as an OPTIONAL dep that isn't installed, so the adapter logs
+# "lark-oapi not installed / No adapter available for feishu" without this. Bake
+# it into the venv so native Feishu survives --force-recreate (verified 2026-06-23).
+RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache lark-oapi
+
+# ADR-0044 内容抽取(信息交互官内容素材分支):
+#   trafilatura = 公众号/文章正文抽取;yt-dlp = 短视频(抖音/B站)解析直链+抽音轨(ASR stage①,需 ffmpeg=base已有)。
+#   云 ASR(stage②)的 key 走运行时 OC_TRANSCRIBE_CMD/transcribe.sh(创始人配),不入镜像。
+RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache trafilatura yt-dlp
+
 # ENTRYPOINT/CMD (s6 /init) inherited from base — do not override.

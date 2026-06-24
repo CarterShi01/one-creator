@@ -30,7 +30,7 @@ last_reconciled: "2026-06-21"
 | 2🔴 | **handoff_roles 生成**(hand≠none→dispatcher 分流桥) | `team/scripts/gen-handoff-roles.py:1-24` | 仍从 roster `labels.hand≠none` 派生;删 spawn 不碰 hand | CI 不变式:handoff_roles == {role\|hand≠none};`selftest` 重跑 |
 | 3🔴 | **skills 细粒度裁剪**(按 roster.skills 删类目/子技能) | `team/scripts/install-team.sh:88-112` | selector 驱动:skill 绑定 selector 解析后压平成同样的子集 | golden 对照(仅本项保留旧→新等价断言);`selftest_capability` |
 | 4 | **tier 分级部署**(--all 才装 optional) | `install-team.sh:38-40` | `tier` 降标签,provisioning 策略读 `labels.tier`;--all 逻辑保留 | `selftest`:默认装=core 集,--all=全集 |
-| 5 | **ambient hooks**(intent→CC event + codex 无 hook 降级) | `team/bridge/ambient.yaml`;`bridge/cc/apply.sh` | 不动(本就是 adapter 模式);按 hand 投影 | `selftest_platform`;e2e session/reflux hook |
+| 5 | **ambient hooks**(intent→CC event + codex 无 hook 降级) | `team/bridge/hooks.yaml`;`bridge/cc/apply.sh` | 不动(本就是 adapter 模式);按 hand 投影 | `selftest_platform`;e2e session/reflux hook |
 | 6 | **CC creds softlink**(共享 .credentials.json) | `install-team.sh:~114-190` | 不动;**别改 profile_root 路径** | install 后 softlink 存在性检查(脚本断言) |
 | 7 | **项目级能力 override**(projects/<slug>/ build 时激活) | ADR 0024;`capability-scope.yaml:23-25`(projects 限定) | selector 的 `project` 维度覆盖;编译期按活动 slug 解析 | `selftest_capability`:project-scoped 资源只投该 project |
 | 8 | **workflow role 绑定 + 漂移门**(tasks[].role∈roster) | `workflows/scripts/workflow.py`;`.github/workflows/workflow-validate.yml` | greenfield **保 role 名稳定**;改名则同步改 workflows + validate 解析 | `workflow.py validate`(CI);`selftest_workflow` 25/25 |
@@ -65,25 +65,25 @@ last_reconciled: "2026-06-21"
 - [x] 0.2 执行计划 + 保功能契约表 → 本文件
 - [x] 0.3 `docs/design/team-meta-model.md`:坐标模型(节点·2 硬轴·开放标签·selector 绑定·就近覆盖·A2A 描述符·adapter 注册表含 Hermes·能力 scope/强制/审计三分)+ 四防误读 + 加硬轴/加手两配方
 - [x] 0.4 selector 语法规格 → team-meta-model §3(`key op value`,op∈`==/!=/in`,`and/or/not`;就近覆盖=特异度判定)
-- [x] 0.5 roster v2 JSON schema → `team/schema/roster.schema.json`(labels 统一硬轴+软标签、顶层 `axes`、bindings、A2A descriptor/skills[])
+- [x] 0.5 roster v2 JSON schema → `team/schema/core/roster.schema.json`(labels 统一硬轴+软标签、顶层 `axes`、bindings、A2A descriptor/skills[])
 - [x] 0.6 A2A Agent Card 对齐表 → team-meta-model §5(descriptor 单源→Hermes string + Card 双投影,导出=恒等)
-- [x] 0.7 v2 roster 样例 → `team/schema/roster.v2.example.yaml`(cto/dev/ruthless-vc,**已过 schema 校验**)
+- [x] 0.7 v2 roster 样例 → `team/schema/roster.example.yaml`(cto/dev/ruthless-vc,**已过 schema 校验**)
 - 验证:✅ 样例过 roster.schema.json;无任何运行链路改动。待 0.4 ADR validator 在 accept 时校验 design_refs 回指。
 
 ### Phase 1 — 干净生成器(合并,不新建)
-- [x] 1.1 selector 求值器 + 资源绑定解析(就近覆盖)→ `team/scripts/roster_v2.py`(吸收 `capability_scope.py` 的 project/role 限定为特例);**selftest 绿**(8 selector 用例 + 3 角色压平断言)
-- [x] 1.2 A2A 双渲染器 `render_hermes_description` + `render_agent_card`(同入参=同一 descriptor)→ `roster_v2.py`;**selftest 含 string↔card 同源不变式**
-- [x] 1.3 `gen-profiles.py` 重写为消费 `roster_v2`:产 `profile.yaml`(渲染串)+ `config.overrides.yaml`(selector 解析)+ `.gen/agent-cards/<role>.json` + `resources.json`(压平,供 install-team)。**v2 产物对 v1 快照 artifact 级零 diff**(27 角色)
+- [x] 1.1 selector 求值器 + 资源绑定解析(就近覆盖)→ `team/scripts/roster_resolver.py`(吸收 `capability_scope.py` 的 project/role 限定为特例);**selftest 绿**(8 selector 用例 + 3 角色压平断言)
+- [x] 1.2 A2A 双渲染器 `render_hermes_description` + `render_agent_card`(同入参=同一 descriptor)→ `roster_resolver.py`;**selftest 含 string↔card 同源不变式**
+- [x] 1.3 `gen-profiles.py` 重写为消费 `roster_resolver`:产 `profile.yaml`(渲染串)+ `config.overrides.yaml`(selector 解析)+ `.gen/agent-cards/<role>.json` + `resources.json`(压平,供 install-team)。**v2 产物对 v1 快照 artifact 级零 diff**(27 角色)
 - [x] 1.4 capability scope 单一真相:`capability-scope.yaml` 的 skill 项目/角色限定移交 roster v2(labels.project + per-role bind),只留 expose/flat 软门;`capability_scope` selftest 更新、checkup 能力健康✓(无孤儿/scope 一致)
-- [x] 1.5 Hermes 加进 `team/bridge/engines.yaml` 作平级 `hermes` 引擎(注明"平级"只指物化层、运行时脑角色不动)
+- [x] 1.5 Hermes 加进 `team/bridge/hands.yaml` 作平级 `hermes` 引擎(注明"平级"只指物化层、运行时脑角色不动)
 - [x] 1.6 `install-team.sh` 退化:§4 skills 裁剪/§5b plugins 装配改读 `resources.json`(不再 re-parse roster);**creds softlink 路径未动**(契约 #6)。**已 swap `roster.v2.yaml`→`roster.yaml`**(v1 暂存 `roster.v1.yaml.bak`,commit 后删)
 - [x] 1.7 `gen-handoff-roles.py` 适配 v2(读 `labels.hand`);**输出 22 角色,与 v1 一致**(契约 #2)
-- [x] **下游消费者全迁**(swap 暴露的耦合):`workflow.py`(CI 门)/`checkup.py`(spawn→hand!=none)/`advisor.py`/`gen-team.sh`/`selftest_projector.py`/`codex/apply.sh` —— 经新增 `roster_v2.role_view`(v1 兼容视图)迁移
+- [x] **下游消费者全迁**(swap 暴露的耦合):`workflow.py`(CI 门)/`checkup.py`(spawn→hand!=none)/`advisor.py`/`gen-team.sh`/`selftest_projector.py`/`codex/apply.sh` —— 经新增 `roster_resolver.role_view`(v1 兼容视图)迁移
 - 已合并 Phase 2 内容:`roster.yaml`=v2(27 角色,labels+bindings+descriptor,删 spawn,三特例→3 bindings,project-scope→labels.project)· `audit_v1_v2.py` **资源 v1≡v2 零 diff、路由逐字恒等**(契约 #3/#10)。
-- **验证全过**:schema 校验 · v1↔v2 资源等价 · gen-profiles artifact 等价 · handoff 一致 · **8 消费者冒烟 8/8 绿**(gen-profiles/handoff/roster_v2/workflow-validate/checkup/advisor/gen-team/capability_scope)。待:容器内 install-team 端到端 boot + 路由 eval 重基线(需 :8317 proxy)。
+- **验证全过**:schema 校验 · v1↔v2 资源等价 · gen-profiles artifact 等价 · handoff 一致 · **8 消费者冒烟 8/8 绿**(gen-profiles/handoff/roster_resolver/workflow-validate/checkup/advisor/gen-team/capability_scope)。待:容器内 install-team 端到端 boot + 路由 eval 重基线(需 :8317 proxy)。
 
 ### Phase 2 — greenfield 写 roster v2 内容 + 正确分层
-- [ ] 2.1 按 v2 schema 重写 `team/roster.yaml`:顶层 `axes:[hand,project]` + `labels`(division/tier/autonomy 入此)+ `bindings`(资源声明 selector)+ 每角色 A2A `skills[]`
+- [ ] 2.1 按 v2 schema 重写 `team/core/roster.yaml`:顶层 `axes:[hand,project]` + `labels`(division/tier/autonomy 入此)+ `bindings`(资源声明 selector)+ 每角色 A2A `skills[]`
 - [ ] 2.2 把现有 `defaults.plugins`/`division_plugins`/per-role 三层改写成 bindings(`select:*` / `select:division==engineering` / `select:name==X`)
 - [ ] 2.3 **删 `spawn`**;同步改读 spawn 的处:`team-ops/checkup.py:48`(exec_leaf 改判据=无 kanban-orchestrator 能力)、`gen-team.sh`(去 spawn 列)、`selftest_team.py:31`(删断言)、`STEWARDSHIP.md` 文档
 - [ ] 2.4 按 `checkup.py --repeat 3` 混淆矩阵,识别拥挤域(gtm/research 集群);在确证拥挤处插一个中间 orchestrator role(coarse description),其余保 cto 直派 leaf
@@ -102,7 +102,7 @@ last_reconciled: "2026-06-21"
 ### Phase 4 — validators + CI 不变式
 - [x] 4.1-4.4/4.6 统一进 `team/scripts/validate_roster.py`(as-code 闸):schema · selector 键合法 · 资源无悬空 · **card↔string 同源** · **selector↔profile**(.gen)· **handoff↔hand** · A2A 必填。**注入漂移实测被拦红**
 - [x] 4.5 `selftest_layering` 19/19(失明不变式仍 sound)· `selftest_projector` 已迁 v2 · `workflow.py validate --all` 绿;`surface.py` selftest 证契约 #9/#1
-- [x] CI:新增 `.github/workflows/team-roster-validate.yml`(改 roster/schema/生成器 → 跑 `roster_v2 selftest` + `validate_roster --regen`)
+- [x] CI:新增 `.github/workflows/team-roster-validate.yml`(改 roster/schema/生成器 → 跑 `roster_resolver selftest` + `validate_roster --regen`)
 - 验证:✅ 真 roster 全绿;故意改 binding skill 名 → 闸 `[资源]`+`[漂移]` 红。
 
 ### Phase 5 — 文档收口 + e2e 保功能回归
@@ -127,4 +127,4 @@ last_reconciled: "2026-06-21"
 
 ## 关联
 - ADR 0034(本计划的决策锚)· 0011/0021/0019/0024(保功能契约引用的不变式)· 0016(description 即路由)· 0029(brain-mcp 三层纵切)。
-- 规格:`team-meta-model.md`(Phase 0.3 产出)· `team/schema/roster.schema.json`(Phase 0.5)。
+- 规格:`team-meta-model.md`(Phase 0.3 产出)· `team/schema/core/roster.schema.json`(Phase 0.5)。
