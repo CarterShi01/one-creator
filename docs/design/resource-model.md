@@ -1,0 +1,119 @@
+---
+doc: design
+title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
+adrs: ["0047", "0048", "0034", "0036", "0044", "0024"]
+last_reconciled: "2026-06-24"
+---
+
+# 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
+
+> **本章 = OC 资源抽象的单一真相源。** 回答四个基础问题:① 1.5 公民(skill/mcp/plugin/workflow)与 profile 的
+> 包含关系;② 什么东西不是资源(底座);③ profile 是不是分发的基本单元;④ 严格约束到底该施加在哪。
+> 抽象骨架(节点/硬轴/selector/A2A)仍见 [`team-meta-model.md`](team-meta-model.md);本章是其上"资源怎么分层、怎么分发、什么时候严"的精化。
+> 决策档:ADR 0047(三层 + 自包含分发)· 0048(两模式 + 严格度随自治)。
+
+## 0. 一页结论
+
+- **三层**:`底座(substrate)` ▷ `资源(citizens)` ▷ `profile`。底座是普遍前提(不被管理),资源 per-profile 可变(被 bind/squad),profile 是携带资源的 agent。
+- **资源两族**:`内容件`(skill/plugin/workflow/rules,**拷进 profile**)+ `服务件`(leaf mcp 等,**profile 持指针**)。
+- **profile = 路由 + 分发 + 原子供给的统一基本单元**:它**自包含其资源声明全集**(内容件嵌入 + 服务件指针),引用中心 DRY 源、依赖共享底座 —— 但运行所需的"知识"对 profile 完全自足。**1.5 公民从不 profile-less 持久存在。**
+- **严格度随自治度**(关键):**Mode A**(系统驱动·自动化·系统闭环)→ **严**(profile 自包含 + 路由绑分发,roster 真相);**Mode B**(人驱动·手工开发 + 团队增强·人闭环)→ **松**(ad-hoc 独立 enable 一等公民,squad/本地真相)。两模式经 **squad↔roster** 天然隔离,**P6/learn-promote** 是唯一有门的 B→A 上匝道。
+
+## 1. 三层:底座 / 资源 / profile
+
+判据是一条**二分**(不是编号):**普遍前提(底座)vs per-profile 可变(资源)**。
+
+| 层 | 是什么 | 例 | 被管理? | 与 profile |
+|---|---|---|---|---|
+| **底座 substrate** | 普遍前提:"成为一只 OC 手"的条件,不绑也永远在,起一次给所有人 | **brain-mcp**(控制面)· **agentgateway**(聚合点)· **引擎二进制**(claude/codex/gh)· **db** · **引擎原生 toolset** | ❌ 不进 roster、不 `/team enable`、不分发 | 被依赖,不被包含 |
+| **资源 citizens** | per-profile 变:绑/不绑、开/不开 | 内容件:skill/plugin/workflow/rules · 服务件:leaf mcp(a-browser/lark/notion) | ✅ bind / squad / 分发 | 内容件含进、服务件指针进 |
+| **profile** | 携带资源的 agent(人格 + 资源声明) | roster 角色 | 是被管理的单元 | — |
+
+**钉死的两点:**
+- **"必须通用存在"的 ≠ 资源,是底座。** brain-mcp/gateway/引擎/db/toolset 不是某级"公民"——叫"公民"会误导(公民=被管理被分发)。它们是**底座**:不绑、不分发、起一次。
+- **gateway 是底座,但它背后的 leaf MCP 是资源。** 聚合点(共享)归底座;被 profile 绑的 leaf 子集(可选)归资源(服务件)。
+
+## 2. 资源两族:内容件 vs 服务件
+
+延续 [`team-paradigm.md`](team-paradigm.md) §2 的 `标准件物化 vs 声明式共享` 轴,从"包含关系"再投影一次:
+
+| 族 | 本质 | 与 profile 的包含 | 分发 | 判据(数据里就有) |
+|---|---|---|---|---|
+| **内容件** | 内容/prompt-ware/文件/bundle | **被包含**(拷进 profile) | 随 profile,从不单独 | `resources.yaml` 无 transport/endpoint |
+| **服务件** | 共享运行服务(端点/进程/二进制) | **不被包含**,profile 持**指针** | 服务独立部署(infra),profile 带指针 | 有 `transport`/`endpoint`/`invoke:tool` |
+
+> **两种"共享"必须分开**:① superpowers 绑给多 profile、**各含一份** = 共享-by-绑定(内容件,包含);② brain-mcp/a-browser 被 N profile 连**同一实例** = 共享-by-运行实例(服务件/底座,不含)。"被多 profile 用" ≠ "不被包含"。
+
+## 3. profile = 自包含的分发基本单元
+
+| 维度 | profile 完整包含 | profile 刻意【不】含(且都对) |
+|---|---|---|
+| 内容件 | 内容本体嵌入 | — |
+| 服务件 | 指针/配置列入 | 运行实例(底座,共享) |
+| 源定义 | — | 中心 DRY 源 `resources.yaml`(定义一次、被引用,不每 profile 复制定义) |
+| 结果 | **自描述、自足、可移植**(= A2A AgentCard 本质):运行所需的"知识"完全在 profile 内 | 不重复源、不重复运行实例 |
+
+- **源 vs 分发别混**:`resources.yaml`=源(DRY,superpowers 定义只一份);`gen-profiles/install-team`=分发(把 profile 的 **resolve 后声明**物化进它)。"profile 为分发单元" **≠** 取消注册表。
+- **业界一致**:A2A AgentCard / CrewAI Agent / Letta / OpenAI Assistant —— agent 都是自包含 tool/skill 声明的单元;**没有谁把"agent 的能力声明"独立于 agent 分发**。独立分发的是**底座**与**源**,不是能力声明。
+
+## 4. gateway 的 per-profile 工具收窄(底座/资源 二分的必然)
+
+这里有**两个不同的"面"**,MCP description 在第二个:
+
+| 面 | 暴露 | 谁消费 | MCP desc 在? |
+|---|---|---|---|
+| **团队路由面**(profile 路由) | 角色 name+description | cto/Opus 拆卡 | ❌ profile 粒度,不暴露 MCP |
+| **工具面**(LLM tool-list) | 这只手连到的 MCP 工具+desc | LLM 选 tool | ✅ MCP desc 在此(给模型选工具,不给 cto 选角色) |
+
+**问题**:gateway 单端点 = 默认把背后所有 leaf 工具暴露给每个 client → 撞 l2-platforms 约束④「工具铺平即退化」。分离端点时代靠 `gen-profiles` 写 profile 的 `mcp_servers`(只它 bind 的)收窄;上 gateway 后这层收窄**若不补就丢**。
+
+**解(业界一致)**:gateway 按 **profile 的 bound leaf 子集** 给每个 profile/手一个**过滤视图**(virtual server / token scope / namespace)。聚合 + per-consumer 过滤,不是全暴露。= 把"靠 bind 收窄"从 client config 搬进 gateway policy。**gateway(底座)负责把 profile 持的 leaf 子集指针,兑现成一个收窄工具视图。**
+
+## 5. 两使用模式:严格度随"谁来闭环"
+
+严格不是 OC 的偏好,是**自动化的硬要求**——环靠谁闭,决定能多松。
+
+| | **Mode A · 自闭环自动化** | **Mode B · 人手工 + 团队增强** |
+|---|---|---|
+| 谁驱动 | 系统(cto 路由 → spawn worker) | 人(在 CC/Codex 里手工开发) |
+| 谁闭"路由→环境就绪"环 | **系统**(没人在中间) | **人**(随手 enable 缺的) |
+| 故约束 | **严**:profile 自包含 · 路由⟹环境就绪 · 绑定自闭 | **松**:ad-hoc 独立 enable = **一等公民** |
+| 团队是 | 编排主体 | **增强项**(咨询/推荐,可不用) |
+| 真相在 | **roster**(as-code,全局) | **squad / 本地**(per-project,人 toggle) |
+| 目标 | 完全自动化 | 人被 OC 增强,本质仍人手工 |
+
+- **§3 的"profile 自包含 + 路由绑分发"严格不变式,作用域 = Mode A**,不是普世。
+- **Mode B 的 ad-hoc 是一等公民、不是临时实验**:人正常工作方式;promote(P6)是**可选上匝道**,非义务。
+- **通用于所有 L2**:任何手都能跑两模式(被路由 spawn=A / 人在里面手工+/team 增强=B)。Codex 同(squad=装 enabled .toml、无 live 门,机制不同,二分一样)。
+
+## 6. squad ↔ roster 边界 + B→A 上匝道
+
+两模式不是新机器——**就是 squad 和 roster 的分界**:
+
+```
+Mode A 真相 = roster(as-code · 全局 · 严):profile 自包含 · bind · 路由⟹provision · 自闭环
+        ↑  P6 / learn-promote(唯一·有门的 B→A 上匝道)
+Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enable 一等公民
+```
+
+| | roster | squad / 本地 |
+|---|---|---|
+| 模式 | A(严·自动化真相) | B(松·人手工运行态) |
+| 粒度 | profile 自包含、绑定 | 四槽各自 toggle(细粒度,对人手工恰当) |
+| 改它 | as-code PR + 部署 | live、即时、ad-hoc |
+| 污染 | B 进不来(除非过门) | 自由试 |
+| 桥 | ← **P6/learn-promote(有门)** ← | → 想自动化才上匝道 → |
+
+> **关键纠偏**:squad-vs-roster 把 profile/skill 拆成独立槽,以前当"断点",**其实是两模式的边界=特性**。B 模式人手工细粒度 toggle 对;A 模式严格(profile 自包含、路由带环境)作用在 roster+dispatch 侧。两者经 P6 这道门单向流(B→A),天然隔离不互污染。
+
+## 7. 不变式 / 红线
+
+- **1.5 公民不得 profile-less 持久存在**:任何持久 skill/plugin/workflow 必经 binding 归属某 profile(具体角色 / base profile / 宽绑);roster 是其存在的唯一完整真相。ad-hoc 独立引入仅 Mode B **运行态**容许,持久化必经 P6 入 profile。
+- **模型按理想 per-profile 定,执行层 best-effort**:如 CC plugin 物理用户级全局(anthropics/claude-code#15071 隔离 bug)——模型层 profile-bound 干净,执行层物理松绑 honest 标注,**别为迁就 CC 当前的松把模型也定松**。
+- **底座不进 roster**:brain-mcp/gateway/引擎/db/toolset 起一次共享,不 enable、不分发。
+- **gateway 必须 per-consumer 收窄**(profile bound leaf 子集),不全暴露。
+- **Mode A 严 / Mode B 松**,经 squad↔roster + P6 隔离。
+
+## 关联
+- [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
+- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)。ADR 0047 / 0048。

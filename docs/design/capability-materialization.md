@@ -97,6 +97,7 @@ cc plugin 是学 CC 时引进的概念,**不是业界标准原语**,但它有真
   (沿用 [`workflow.md`](workflow.md) 与 routing 退役 owns 的结论)。
 
 ## 关联
+- ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— 本章三类(原子/手特化/peer)的**更根分层**:底座/资源(内容件·服务件)/profile;peer≈底座或服务件、原子=内容件。
 - [`team-meta-model.md`](team-meta-model.md)(节点/资源/hand 硬轴/adapter/A2A 名片)· [`platform-projection.md`](platform-projection.md)(投影机制 · self vs ruler 后端)。
 - [`workflow.md`](workflow.md)(cc-workflow 当 1.5 公民、不进路由面的上游论证)。
 - ADR 0024(能力联邦)· 0036(底座对称 + projector 三段式)· 0038(/team↔/work 切分)· 0039(每项目 squad 中心化)。

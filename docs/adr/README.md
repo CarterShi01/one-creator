@@ -50,3 +50,5 @@
 | [0044](0044-external-info-interaction-two-planes-hub-and-mcp-gateway.md) | 外部信息交互:A/B 双线 + 信息交互官枢纽 + 单 MCP gateway(三客户端共指,L1/L2/L3) | ✅ accepted | 2026-06-23 | founder, architect | 取代 ['0042', '0043'] |
 | [0045](0045-capability-kind-two-families-hand-fused-materializer.md) | 能力 kind 二族(标准件/个性化)+ hand-fused 命名 + (kind×hand) 物化器 | ✅ accepted | 2026-06-24 | founder, architect |  |
 | [0046](0046-reverse-projection-gated-skill-promote.md) | 能力反向投射 + 有门 skill-promote(手商店 → 中心抽象) | ✅ accepted | 2026-06-24 | founder, architect |  |
+| [0047](0047-resource-three-layers-profile-self-contained-distribution.md) | 资源三层模型(底座/资源/profile)+ profile 自包含分发 + gateway per-profile 工具收窄 | ✅ accepted | 2026-06-24 | founder, architect |  |
+| [0048](0048-two-usage-modes-strictness-follows-autonomy.md) | 两使用模式 — 严格度随自治度(A严/B松)+ squad↔roster 边界 + B→A 上匝道 | ✅ accepted | 2026-06-24 | founder, architect |  |

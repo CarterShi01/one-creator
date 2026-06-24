@@ -112,4 +112,5 @@ last_reconciled: "2026-06-19"
 
 ## 关联
 - **姊妹章 [`platform-projection.md`](platform-projection.md)** —— 互补:**那章讲"投影机制"**(L2 引擎抽象 open-closed、加一只手的代价、命令/hook 物化 adapter、brain-mcp 零改动);**本章讲"平台本身"**(特性/约束/可移植性)。机制怎么落看那章,平台是什么/能不能平移看本章。
+- ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— 资源**底座/资源(内容件·服务件)/profile 三层** + profile 自包含分发 + 两使用模式;本章"L2 平台两轴/1.5 公民"在那里被分层精化(底座=普遍前提、不进 roster)。
 - [`system-model.md`](system-model.md)(三层能力栈 · profile 第一公民 · 两条投影路径)· [`team-roster.md`](team-roster.md)(1.5 公民)· [`../capability-projection-plan.md`](../capability-projection-plan.md)(投影层实施)· ADR 0024(能力联邦)· 0009(Hermes 中心 + 外部手)· 0029(L2 引擎抽象)· 0021(reflux)。

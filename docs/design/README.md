@@ -42,6 +42,8 @@ last_reconciled: "2026-06-18"
 | [`l2-platforms.md`](l2-platforms.md) | L2 平台**特性/约束**(独立 LLM loop · profile×project 两轴 · 可移植性矩阵)—— 与 platform-projection 互补(它讲机制,本章讲平台本身) | 0024 · 0009 |
 | [`team-paradigm.md`](team-paradigm.md) | **team 精简范式**:5 正交轴(provider=属性非轴)· 资源标准件/个性化 · 物化↔反向投射同表 · labels/axes/kind 三轴系(kind 非 label · 硬轴显式不继承)· slash=糖实质=MCP+skill · does→description · 决议清单 | 0034 · 0036 · 0024 · 0044 |
 | [`team-paradigm-execution-plan.md`](team-paradigm-execution-plan.md) | **精简范式落地计划**:P1-P8 分阶段(依赖有序·可独立验收/回滚)· 排序三原则 · 全局反杂质红线 · 明确不做清单 · 分支/PR 编排 · 拟出 ADR 0045/0046 | 0034 · 0036 · 0024 |
+| [`resource-model.md`](resource-model.md) | **资源模型(单一真相源)**:底座/资源/profile 三层 · 资源两族(内容件含·服务件指针)· profile=自包含分发单元 · gateway per-profile 工具收窄 · 两使用模式(A严/B松)· squad↔roster 边界 · P6 上匝道 | 0047 · 0048 · 0044 |
+| [`resource-model-execution-plan.md`](resource-model-execution-plan.md) | **资源模型落地计划**:E1-E6(routing 守门/squad 语义/gateway 收窄/Mode-A 供给/不变式/base profile)· 反杂质红线 · 明确不做 | 0047 · 0048 |
 | [`capability-materialization.md`](capability-materialization.md) | **能力 kind 与物化诊断**:三类资源(可投影/手特化/peer)· cc-plugin 正名 · (kind×hand) 物化器现状缺口与根因 | 0024 · 0036 · 0038 · 0039 |
 | [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
 | [`info-interaction.md`](info-interaction.md) | **外部信息交互·总览**:A/B双线 · 种类×方向 · L1/L2/L3 + N×M→N+M · 三角色目录 · 章节地图 | 0044 |

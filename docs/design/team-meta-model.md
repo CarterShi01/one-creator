@@ -152,6 +152,7 @@ role 的能力面用 **A2A Agent Card 结构**存为单一真相,gen 期渲染�
 > 决策史与取舍见 ADR 0036;投影机制细节见 [`platform-projection.md`](platform-projection.md)。
 
 ## 关联
+- ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— 本骨架"资源(skill/mcp/plugin)"那一层的**分层精化**:底座(brain-mcp/gateway/引擎/db/toolset,不进 roster)/ 资源(内容件含·服务件指针)/ profile(自包含分发单元);+ 两使用模式(A严/B松)+ squad↔roster 边界。
 - ADR 0034(本模型决策锚)· ADR 0036(底座对称 + IR + projector)。
 - [`team-roster.md`](team-roster.md)(角色全景)· [`platform-projection.md`](platform-projection.md)(投影机制)· [`control-plane.md`](control-plane.md)(部分可见的运行态)。
 - 执行计划:[`team-refactor-v2-execution-plan.md`](team-refactor-v2-execution-plan.md)。
