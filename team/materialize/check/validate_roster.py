@@ -157,9 +157,10 @@ def main():
                 errs.append(f"[hand-fused] resource {x.get('name')}:kind={kind} 应 hand=={want_hand},"
                             f"实为 {labels.get('hand')!r}(hand 编进 kind 名=结构不变式,见 ADR 0045)")
 
-    # 4d. 无 profile-less 持久资源(ADR 0048/E5,强约束):每个【资源(citizen)】必须被 ≥1 profile 绑定;
-    #     底座(substrate)豁免——toolset = 引擎原生工具面不经 bind(结构性底座,待 §8 移出),或显式 `substrate: true`
-    #     标注的 infra(如远程手桥 a-browser/a-win)。citizen 飘在 profile 外 = 红(citizen 资源不得 profile-less 持久存在)。
+    # 4d. 无 profile-less 持久资源(ADR 0048/E5):每个【资源(citizen)】必须被某 binding 给出(归属);
+    #     ★声明即绑:只要被任一 binding/bind 的 give 引用即非孤儿——哪怕 selector 当前匹配 0 角色
+    #     (如远程手桥 a-browser/a-cu/a-win → hand==codex,暂无 codex 角色,仍是"给 codex 手"的明确归属,非遗忘)。
+    #     toolset = 引擎原生工具面不经 bind(结构性底座,待 §8 移出),kind 豁免。
     #     (cli 已移出资源注册表:底座二进制 gh/扫描器,按名直接调,见 resources.yaml team-ops glue 注。)
     SUBSTRATE_KINDS = {"toolset"}
     bound_res = set()
@@ -167,12 +168,19 @@ def main():
         for k, names in rres.resolve_resources(r, roster).items():
             for n in names:
                 bound_res.add((k, n))
+    for b in roster.get("bindings", []) or []:          # 声明即绑:give 引用即归属(含匹配 0 角色的 binding)
+        for k, n in rres._as_refs(b["give"]):
+            bound_res.add((k, n))
+    for r in roles:
+        for it in (r.get("bind") or []):
+            for k, n in rres._as_refs(it):
+                bound_res.add((k, n))
     for x in rres.load_resources().get("resources", []):
         k, n = x.get("kind"), x.get("name")
-        if (k, n) in bound_res or k in SUBSTRATE_KINDS or x.get("substrate"):
+        if (k, n) in bound_res or k in SUBSTRATE_KINDS:
             continue
-        errs.append(f"[孤儿] resource {n}({k}):无 profile 绑定且非底座 —— citizen 不得 profile-less 持久存在"
-                    f"(绑给某 profile,或若是 infra 标 substrate: true;ADR 0048)")
+        errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
+                    f"(给某 profile,或宽 selector 给某手;ADR 0048)")
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:

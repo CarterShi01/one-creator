@@ -19,6 +19,12 @@ bindings:
 - {give: {cc-plugin: superpowers/superpowers}, select: "division ~ engineering and hand != hermes"}                 # 原 division_plugins.engineering(子树)
 - {give: {skill: software-development}, select: "division ~ engineering and not name == devops"}                    # 工程组共享(devops 除外,它无此 skill)
 
+-                                                                                                                   # 远程 Windows 手桥(原 substrate;归 codex 手)
+  give:
+  - mcp: a-browser
+  - mcp: a-cu
+  - mcp: a-win
+  select: hand == codex
 roles:
   # ── leadership ──
   # team-consult / team-discuss = chief-consultant 一身二职拆分(决定 2026-06-21,见 docs/design/team-roster.md

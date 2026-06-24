@@ -137,7 +137,6 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
-    substrate: true
     tags:
     - browser-automation
   description: 驱动远程 Windows 浏览器(网页操作/截图)
@@ -151,7 +150,6 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
-    substrate: true
     tags:
     - computer-use
   description: computer-use:屏幕 + 鼠标键盘
@@ -165,7 +163,6 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
-    substrate: true
     tags:
     - windows-uia
   description: Windows GUI 自动化(UIA)

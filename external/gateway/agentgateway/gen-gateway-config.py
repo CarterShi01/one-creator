@@ -29,7 +29,7 @@ def leaf_mcp_endpoints(registry):
     非 substrate(底座如远程手桥)· 非控制面 brain-mcp。"""
     out = {}
     for r in registry.get("resources", []):
-        if r.get("kind") != "mcp" or r.get("substrate"):
+        if r.get("kind") != "mcp":
             continue
         if r.get("transport") != "http":          # gateway 只聚合 http remote;stdio 走直连
             continue
@@ -112,7 +112,7 @@ def _selftest():
             set(tnames) <= {"lark", "oc-workflows"} and "lark" in tnames and "notion" not in tnames)
     # 底座(a-browser substrate)+ 控制面 brain-mcp 不进任何路由 target
     all_targets = {t["name"] for r in routes for t in r["backends"][0]["mcp"]["targets"]}
-    chk("底座 a-browser(substrate)不进 gateway", "a-browser" not in all_targets)
+    chk("a-browser(绑 codex,0 codex 角色)不进现有路由", "a-browser" not in all_targets)
     chk("控制面 brain-mcp 不进 gateway", "brain-mcp" not in all_targets)
     # 每条路由有唯一 path
     paths = [r["matches"][0]["path"]["pathPrefix"] for r in routes]

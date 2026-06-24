@@ -73,12 +73,17 @@ def resource_health():
     for x in roster.get("roles", []):
         for _kind, names in rres.resolve_resources(x, roster).items():
             used.update(names)
+    for b in roster.get("bindings", []) or []:          # 声明即绑(=E5 口径):give 引用即归属,哪怕 selector 匹配 0 角色
+        used.update(n for _k, n in rres._as_refs(b["give"]))
+    for x in roster.get("roles", []):
+        for it in (x.get("bind") or []):
+            used.update(n for _k, n in rres._as_refs(it))
     f = {"orphan": [], "no_desc": [], "dup_desc": [], "sprawl": []}
     by_desc = defaultdict(list)
     for r in resources:
         nm, kind = r["name"], r.get("kind")
-        # 孤儿 = citizen(skill/mcp/cc-plugin)无 profile 绑;底座(substrate: true / cli / toolset)豁免(=E5 口径)
-        if kind in ("skill", "mcp", "cc-plugin") and nm not in used and not r.get("substrate"):
+        # 孤儿 = citizen(skill/mcp/cc-plugin)无任何 binding give;底座(toolset)豁免(=E5 口径)
+        if kind in ("skill", "mcp", "cc-plugin") and nm not in used:
             f["orphan"].append(f"{kind}:{nm}")
         if not (r.get("description") or "").strip():
             f["no_desc"].append(nm)

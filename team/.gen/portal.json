@@ -527,7 +527,6 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "substrate": true,
         "tags": [
           "browser-automation"
         ]
@@ -551,7 +550,6 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "substrate": true,
         "tags": [
           "computer-use"
         ]
@@ -575,7 +573,6 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "substrate": true,
         "tags": [
           "windows-uia"
         ]
