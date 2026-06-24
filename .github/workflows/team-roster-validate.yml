@@ -8,13 +8,8 @@ on:
       - "team/core/roster.yaml"
       - "team/core/resources.yaml"
       - "team/core/**"
-      - "team/schema/**"
-      - "team/scripts/roster_resolver.py"
-      - "team/scripts/manifest.py"
-      - "team/scripts/projector.py"
-      - "team/scripts/gen-profiles.py"
-      - "team/scripts/validate_roster.py"
-      - "team/scripts/check_doc_drift.py"
+      - "team/materialize/**"
+      - "team/team-ops/**"
       - "docs/design/**"
       - "team/README.md"
       - "team/docs/HANDS.md"
@@ -29,22 +24,22 @@ jobs:
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
       - name: substrate selftest(roster_resolver:selector/render/资源对称)
-        run: python3 team/scripts/roster_resolver.py --selftest
+        run: python3 team/materialize/resolve/roster_resolver.py --selftest
       - name: Manifest IR selftest(两线汇流 + schema)
-        run: python3 team/scripts/manifest.py --selftest
+        run: python3 team/materialize/assemble/manifest.py --selftest
       - name: projector selftest(project(manifest,engine)+ 失明不变式)
-        run: python3 team/scripts/projector.py --selftest
+        run: python3 team/materialize/render/projector.py --selftest
       - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
-        run: python3 team/scripts/materialize.py --selftest
+        run: python3 team/materialize/render/plugins.py --selftest
       - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)
         run: python3 team/team-ops/pipeline/ingest/reverse-import.py --selftest
       - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
         run: python3 brain-mcp/routing.py
       - name: resource_pk selftest(资源 PK:同 kind 候选 相关度+采用度 排序)
-        run: python3 team/scripts/resource_pk.py --selftest
+        run: python3 team/team-ops/recommend/resource_pk.py --selftest
       - name: gateway 收窄 config selftest(per-profile leaf 子集路由,E3/ADR 0047)
         run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
       - name: as-code 一致性闸(--regen 全量比对 .gen)
-        run: python3 team/scripts/validate_roster.py --regen
+        run: python3 team/materialize/check/validate_roster.py --regen
       - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
-        run: python3 team/scripts/check_doc_drift.py
+        run: python3 team/materialize/check/check_doc_drift.py

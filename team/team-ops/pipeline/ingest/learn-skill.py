@@ -78,7 +78,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
         f.write(("" if open(rp, encoding="utf-8").read().endswith("\n") else "\n") + res_entry)
     return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", "resources.yaml"],
             "labels": labels,
-            "next": "跑 `bash team/scripts/install-team.sh` 让它发到相关角色 profile。"}
+            "next": "跑 `bash team/materialize/install/install-team.sh` 让它发到相关角色 profile。"}
 
 
 def main(argv):

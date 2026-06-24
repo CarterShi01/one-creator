@@ -18,8 +18,11 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+TEAM = HERE                                            # 向上找 team/(深度无关)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
+for _s in ("resolve", "assemble", "render"):
+    sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
 import roster_resolver as rres  # noqa: E402
 

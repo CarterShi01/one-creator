@@ -4,9 +4,9 @@
 #   物化时生成到 .gen/profiles/<role>/(本脚本消费它)。单向 git→机器;运行态(memories/sessions/creds)永不动。
 #
 # 在容器内跑(hermes + pyyaml 都在容器里):
-#   docker compose exec -u hermes hermes-agent bash /one-creator/team/scripts/install-team.sh        # 默认建 default tier
-#   ... team/scripts/install-team.sh --all       # 含 optional 角色(team-consult/team-discuss 是 core,默认就建)
-#   ... team/scripts/install-team.sh --board <slug>  # 顺带建/切该项目看板(默认不建,通用安装与项目解耦)
+#   docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/install/install-team.sh        # 默认建 default tier
+#   ... team/materialize/install/install-team.sh --all       # 含 optional 角色(team-consult/team-discuss 是 core,默认就建)
+#   ... team/materialize/install/install-team.sh --board <slug>  # 顺带建/切该项目看板(默认不建,通用安装与项目解耦)
 set -euo pipefail
 WITH_ALL=0; MAKE_BOARD=0; BOARD_SLUG="${OC_BOARD_SLUG:-}"; BOARD_WORKDIR="${OC_BOARD_WORKDIR:-}"
 while [ $# -gt 0 ]; do case "$1" in
@@ -17,7 +17,7 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "未知参数 $1">&2; exit 2;; esac; shift; done
 [ "$MAKE_BOARD" -eq 1 ] && [ -z "$BOARD_WORKDIR" ] && BOARD_WORKDIR="/workspace/$BOARD_SLUG"
 
-TEAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TEAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # materialize/install/ → team/
 HOME_DIR="${HERMES_HOME:-$HOME/.hermes}"; PROFILES_DIR="$HOME_DIR/profiles"
 command -v hermes >/dev/null || { echo "✗ 需在 hermes-agent 容器内跑(找不到 hermes)";>&2 exit 1; }
 echo "▶ team=$TEAM_DIR  →  HERMES_HOME=$HOME_DIR"; echo
@@ -26,13 +26,13 @@ existing="$(hermes profile list 2>/dev/null || true)"
 
 # ADR 0015:把扁平 source(roster + roles/*.md + skills/ + tools + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),
 # 并顺带产出 .gen/roles.tsv(角色清单真相源 name|tier|hand)。
-python3 "$TEAM_DIR/scripts/gen-profiles.py"
+python3 "$TEAM_DIR/materialize/render/hermes/gen-profiles.py"
 
 # ADR 0034:产出 webui Team tab 用的 v1 扁平 roster 视图(.gen/roster.v1.json,经 role_view 解析),
 # 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
-python3 "$TEAM_DIR/scripts/gen-roster-view.py"
+python3 "$TEAM_DIR/materialize/views/gen-roster-view.py"
 # resource-centric 门户数据(.gen/portal.json;含 webui promote 红点的 candidates/pending_promote)
-python3 "$TEAM_DIR/scripts/gen-portal-view.py"
+python3 "$TEAM_DIR/materialize/views/gen-portal-view.py"
 
 # 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
 # 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。
@@ -130,8 +130,8 @@ PY
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
     if [ -f "$TEAM_DIR/core/resources.yaml" ]; then
-      # ADR 0045 P4:cc-plugin 物化命令由单一真相源 materialize.py 出(install-team 批量 / per-enable / self_supplement 共用,不再内联重复)
-      mapfile -t CMDS < <(python3 "$TEAM_DIR/scripts/materialize.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/core/resources.yaml")
+      # ADR 0045 P4:cc-plugin 物化命令由单一真相源 plugins.py(原 materialize.py)出(install-team 批量 / per-enable / self_supplement 共用,不再内联重复)
+      mapfile -t CMDS < <(python3 "$TEAM_DIR/materialize/render/plugins.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/core/resources.yaml")
       if command -v claude >/dev/null 2>&1; then
         ( export CLAUDE_CONFIG_DIR="$cc"
           for c in "${CMDS[@]}"; do case "$c" in
@@ -184,7 +184,7 @@ if [ "$(id -u)" = "0" ]; then
 fi
 
 echo; echo "✅ team 已安装到 hermes-home。源在 team/core/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
-echo "   全景:team/.gen/TEAM.md(scripts/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
+echo "   全景:team/.gen/TEAM.md(materialize/views/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
 echo "   CC config:已据 team/core/resources.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"
 echo "   ⚠️ marketingskills(skillkit)需另跑:cd <profile>/claude-code && npx skillkit install coreyhaines31/marketingskills。"

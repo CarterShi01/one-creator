@@ -10,9 +10,9 @@
     树活在 label 命名空间里(`division: engineering/backend`),`~` 选"节点及子孙",零父指针、任意深度。
 
 用法:
-  python3 team/scripts/equip.py <project> <role|-> "<任务>"                # 项目作用域(角色派生 + 本项目 pin 资源)
-  python3 team/scripts/equip.py --scope "division ~ engineering" "<任务>"  # 组织树子树作用域
-  python3 team/scripts/equip.py --any "kind == skill and ..." "<任务>"     # ★逃生舱★:全注册表 selector(需写理由)
+  python3 team/team-ops/recommend/equip.py <project> <role|-> "<任务>"                # 项目作用域(角色派生 + 本项目 pin 资源)
+  python3 team/team-ops/recommend/equip.py --scope "division ~ engineering" "<任务>"  # 组织树子树作用域
+  python3 team/team-ops/recommend/equip.py --any "kind == skill and ..." "<任务>"     # ★逃生舱★:全注册表 selector(需写理由)
 选定后真装(默认建议、绝不静默):projector.py --apply <project> [role] [--dest <项目目录>]。
 
 注:能力图谱/推荐/team-consult SOUL 注入(原 advisor.py 的 build/advise/list/show + _inject_soul)
@@ -29,9 +29,11 @@ try:
 except ImportError:
     sys.exit("需要 pyyaml:pip install pyyaml")
 
+TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关:team-ops/recommend/ 下)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
+sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
 import roster_resolver as rres   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
-
-TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _load(*parts):
@@ -103,7 +105,7 @@ def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None)
         print("\n".join(cands))
     if not scope_select:
         print(f"\n# 选定后装(默认建议、不静默装):"
-              f"python3 team/scripts/projector.py --apply {project}"
+              f"python3 team/materialize/render/projector.py --apply {project}"
               + (f" {role}" if role else ""))
 
 

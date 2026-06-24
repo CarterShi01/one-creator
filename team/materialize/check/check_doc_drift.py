@@ -6,13 +6,16 @@
   · 任一行提到 DENY 里的已删件名 → 红,**除非**该行带迁移/历史标记(MARKERS:ADR 0036 / 旧 / 合一 / 取代 / 归档 / 决策史 / landed / superseded)。
 非零退出 = 漂移。CI(team-roster-validate)在改 team/docs 时跑。
 
-用法:python3 team/scripts/check_doc_drift.py
+用法:python3 team/materialize/check/check_doc_drift.py
 """
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))   # repo 根
+_TEAM = HERE                                     # 向上找 team/(深度无关:materialize/check/ 下)
+while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
+    _TEAM = os.path.dirname(_TEAM)
+ROOT = os.path.dirname(_TEAM)   # repo 根 = team/ 的上一级
 
 # 已删/改名的件(ADR 0036 三表合一 + projector 改名;ADR 0034 capability-scope 退役);出现在活跃文档=漂移。
 DENY = ["tools.yaml", "capability-descriptions.yaml", "bridge/plugins.yaml", "capability_projector",

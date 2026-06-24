@@ -168,7 +168,7 @@ def main():
 
     # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
     import shutil as _sh, yaml as _yaml, sys as _sys
-    _sys.path.insert(0, os.path.join(REPO, "team", "scripts"))   # ADR 0034:project/hand 在 labels,经 role_view
+    _sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))   # ADR 0034:project/hand 在 labels,经 role_view
     import roster_resolver as rres
     roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")) or {}
     _pv = [rres.role_view(rr, roster) for rr in (roster.get("roles") or [])]

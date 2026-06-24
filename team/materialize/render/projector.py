@@ -24,15 +24,18 @@ import sys
 
 import yaml
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEAM = HERE                                            # 向上找 team/(深度无关)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
+for _s in ("resolve", "assemble", "render"):           # materialize 各阶段供兄弟 import
+    sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres     # substrate(资源真相源)
 import manifest as mf       # 统一 Manifest IR
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = os.path.dirname(HERE)
-ENGINES_F = os.path.join(TEAM, "bridge", "hands.yaml")
+ENGINES_F = os.path.join(TEAM, "bridge", "hands.yaml")   # Wave7 迁 render/ 后改
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
-BRIDGE = os.path.join(TEAM, "bridge")
+BRIDGE = os.path.join(TEAM, "bridge")                    # Wave7 迁 render/ 后改
 
 _MISSING_TARGETS = {"skills_dir": "?", "rules_file": "?", "mcp": "?"}
 

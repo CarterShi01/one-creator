@@ -30,11 +30,11 @@ BRAIN_MCP = os.environ.get("OC_BRAIN_MCP_DIR", os.path.dirname(os.path.abspath(_
 if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
 
-# team/scripts 上 path → 复用 oc_paths(OC 母项目台账规范路径,单一真相源)
+# materialize/resolve 上 path → 复用 oc_paths(OC 母项目台账规范路径,单一真相源)
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # brain-mcp/ 上一级 = repo 根
-_SCRIPTS = os.path.join(_REPO, "team", "scripts")
-if _SCRIPTS not in sys.path:
-    sys.path.insert(0, _SCRIPTS)
+_RESOLVE = os.path.join(_REPO, "team", "materialize", "resolve")
+if _RESOLVE not in sys.path:
+    sys.path.insert(0, _RESOLVE)
 import oc_paths  # noqa: E402
 
 FRAMING = (
@@ -125,9 +125,9 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
 
 def _regen_portal():
     """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。容器(/one-creator)与主树都试一遍。"""
-    src_repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    src_repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # brain-mcp/ → repo 根
     for base in ("/one-creator/team", os.path.join(src_repo, "team")):
-        gp = os.path.join(base, "scripts", "gen-portal-view.py")
+        gp = os.path.join(base, "materialize", "views", "gen-portal-view.py")
         if os.path.isfile(gp):
             try:
                 subprocess.run([sys.executable, gp], capture_output=True, timeout=60)

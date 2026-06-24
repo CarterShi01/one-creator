@@ -24,10 +24,14 @@ import sys
 
 import yaml
 
+TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关:render/hermes/ 下)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
+for _s in ("resolve", "assemble", "render"):
+    sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
 import manifest as mf   # ADR 0036:统一 Manifest IR(profile 线生产者)
 
-TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(TEAM, ".gen", "profiles")
 CARDS = os.path.join(TEAM, ".gen", "agent-cards")
 

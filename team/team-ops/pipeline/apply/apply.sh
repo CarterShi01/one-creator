@@ -52,7 +52,7 @@ MSG=""
 
 # ① 先从最新 source 重生成 .gen —— .gen 在 team/ 下且被 git 追踪,必须和 source 一起提交,否则漂移。
 echo "▶ gen-profiles(从 source 重生成 .gen)"
-python3 "$REPO/team/scripts/gen-profiles.py"
+python3 "$REPO/team/materialize/render/hermes/gen-profiles.py"
 
 # ② path-scoped 提交(source + .gen,只 team/;绝不 -A)。提交的是当前所有 team/ 改动。
 if [ "$MODE_COMMIT" = "1" ]; then
@@ -68,5 +68,5 @@ fi
 
 # ③ 脑侧部署:install-team(读 .gen → 落 hermes-home/profiles,立即生效)。
 echo "▶ install-team(HERMES_HOME=$HHOME)"
-HERMES_HOME="$HHOME" bash "$REPO/team/scripts/install-team.sh" "$@"
+HERMES_HOME="$HHOME" bash "$REPO/team/materialize/install/install-team.sh" "$@"
 echo "✓ 脑侧部署完成。Hermes profile 立即生效;CC 手 subagent 由各自 pull + project.sh cc --apply 自刷新。"

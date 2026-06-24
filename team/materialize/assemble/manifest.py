@@ -18,10 +18,14 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+TEAM = _HERE                                            # 向上找 team/(深度无关)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
+for _s in ("resolve", "assemble", "render"):           # materialize 各阶段供兄弟 import
+    sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
 
-TEAM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA = "oc.manifest/1"
 
 
@@ -175,7 +179,7 @@ def selftest():
     # schema 一致性(若 jsonschema 在)
     try:
         import jsonschema
-        s = json.load(open(os.path.join(TEAM, "schema", "manifest.schema.json"), encoding="utf-8"))
+        s = json.load(open(os.path.join(_HERE, "manifest.schema.json"), encoding="utf-8"))
         for m in (md, mc, m1):
             jsonschema.validate(m, s)
     except ImportError:

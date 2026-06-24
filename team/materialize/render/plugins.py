@@ -22,7 +22,9 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = os.path.dirname(HERE)
+TEAM = HERE                                            # 向上找 team/(深度无关)
+while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
+    TEAM = os.path.dirname(TEAM)
 RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
 
 

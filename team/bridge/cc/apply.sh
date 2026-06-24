@@ -58,7 +58,7 @@ PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,�
             "返回简明结果(做了什么 + 是否满足验收)。职责与边界见下。")
 
 # ADR 0034 v2:hand/project/skills/mcp/description 经 roster_resolver.role_view 派生(v2 结构 labels/descriptor/bind)。
-sys.path.insert(0, os.path.join(team, "scripts"))
+sys.path.insert(0, os.path.join(team, "materialize", "resolve"))
 import roster_resolver as rres
 
 made = []

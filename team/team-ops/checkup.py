@@ -37,11 +37,11 @@ def _arg(name, default=None):
 
 def audit():
     """零-LLM Phase-0:regen 对齐 + 列空/薄描述的执行型角色。"""
-    r = subprocess.run([sys.executable, os.path.join(TEAM, "scripts", "gen-profiles.py")],
+    r = subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "render", "hermes", "gen-profiles.py")],
                        capture_output=True, text=True)
     if r.returncode != 0:
         print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
-    sys.path.insert(0, os.path.join(TEAM, "scripts"))
+    sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
     import roster_resolver as rres
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     empty, thin, missing = [], [], []
@@ -63,7 +63,7 @@ def resource_health():
     """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
     孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;底座 substrate/cli/toolset 豁免,ADR 0047/0048)/
     缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
-    sys.path.insert(0, os.path.join(TEAM, "scripts"))
+    sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
     import roster_resolver as rres
     from collections import defaultdict
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
@@ -184,7 +184,7 @@ def main():
         if err:
             print(f"  ⏭  {err}")
         else:
-            sys.path.insert(0, os.path.join(TEAM, "scripts"))
+            sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
             import roster_resolver as rres
             roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
             names = [rres.role_view(x, roster)["name"] for x in roster.get("roles", [])]

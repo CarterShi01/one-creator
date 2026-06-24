@@ -16,8 +16,8 @@ KW_PLUGIN="security"; KW_MCP="filesystem"; KW_PROFILE="backend"; KW_SKILL="pdf"
 REPO="semgrep/semgrep"
 
 sec "站2 搜内部 — LLM 读全表的数据底座(roster+resources 可读)"
-n_roles=$(cd team/scripts && python3 -c "import roster_resolver as r;print(len(r.load_roster('../core/roster.yaml')['roles']))" 2>/dev/null)
-n_res=$(cd team/scripts && python3 -c "import roster_resolver as r;print(len(r.load_resources().get('resources',[])))" 2>/dev/null)
+n_roles=$(cd team/materialize/resolve && python3 -c "import roster_resolver as r;print(len(r.load_roster('../../core/roster.yaml')['roles']))" 2>/dev/null)
+n_res=$(cd team/materialize/resolve && python3 -c "import roster_resolver as r;print(len(r.load_resources().get('resources',[])))" 2>/dev/null)
 [ "${n_roles:-0}" -ge 20 ] && [ "${n_res:-0}" -ge 50 ] && ok "整表可读(roster=$n_roles 资源=$n_res,够喂 LLM)" || no "整表读取异常"
 
 sec "站3 搜外部 — oc-discover 四类(网络容错)"
@@ -48,7 +48,7 @@ bash team/team-ops/pipeline/vet/vet.sh /nonexist-xyz >/dev/null 2>&1 && no "vet 
 rm -rf "$td" "$tb"
 
 sec "站7 装/部署 — install-team prune 机制存在(下线=删→自动移除)"
-grep -qE "rmtree|os.remove" team/scripts/install-team.sh && ok "install-team 有 prune(声明里没有→删运行时)" || no "install-team 无 prune"
+grep -qE "rmtree|os.remove" team/materialize/install/install-team.sh && ok "install-team 有 prune(声明里没有→删运行时)" || no "install-team 无 prune"
 
 sec "站8 验证/体检 — checkup 各模式 + promptfoo 登记"
 python3 team/team-ops/checkup.py --no-run >/dev/null 2>&1 && ok "checkup --no-run(审计+资源治理)PASS" || no "checkup --no-run 失败"
@@ -74,8 +74,8 @@ neng=$(python3 -c "import yaml;print(len(yaml.safe_load(open('team/bridge/hands.
 [ -n "$neng" ] && [ "$ncard" = "$neng" ] && ok "hands.yaml 每个手有 card.excels_at($ncard/$neng)" || no "有手缺 card.excels_at($ncard/$neng)"
 
 sec "全局校验器(贯穿真相源一致性)"
-python3 team/scripts/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"
-python3 team/scripts/check_doc_drift.py >/dev/null 2>&1 && ok "check_doc_drift PASS(无死文件裸引用)" || no "check_doc_drift 失败"
+python3 team/materialize/check/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"
+python3 team/materialize/check/check_doc_drift.py >/dev/null 2>&1 && ok "check_doc_drift PASS(无死文件裸引用)" || no "check_doc_drift 失败"
 
 echo; echo "================================"
 echo "selftest_lifecycle: PASS=$P FAIL=$F"

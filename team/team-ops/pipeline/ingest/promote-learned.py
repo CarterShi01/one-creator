@@ -24,7 +24,7 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))  # ingest→pipeline→team-ops→team→repo
-sys.path.insert(0, os.path.join(REPO, "team", "scripts"))
+sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))
 import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
 
 
@@ -116,7 +116,7 @@ def main(argv):
             except Exception:  # noqa: BLE001
                 pass
         # 刷新 portal.json(webui 红点减一)— best-effort
-        _gp = os.path.join(REPO, "team", "scripts", "gen-portal-view.py")
+        _gp = os.path.join(REPO, "team", "materialize", "views", "gen-portal-view.py")
         if os.path.isfile(_gp):
             try:
                 subprocess.run([sys.executable, _gp], capture_output=True, timeout=60)

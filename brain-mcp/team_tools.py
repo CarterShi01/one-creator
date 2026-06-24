@@ -38,7 +38,7 @@ def _load_roster():
     # 下游(roster_query/project_roster/routing_surface/role_executor/team_manifest/consult)零改动。
     try:
         import sys
-        sys.path.insert(0, os.path.join(_team_dir(), "scripts"))
+        sys.path.insert(0, os.path.join(_team_dir(), "materialize", "resolve"))
         import roster_resolver as rres
         return [rres.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
     except Exception:  # noqa: BLE001 — roster_resolver 不可用 → 回退旧 defaults 合并(向后兼容 v1 roster)
@@ -107,7 +107,7 @@ def scoped_roster(slug=None, scope=None):
         return roles
     try:
         import sys
-        sys.path.insert(0, os.path.join(_team_dir(), "scripts"))
+        sys.path.insert(0, os.path.join(_team_dir(), "materialize", "resolve"))
         import roster_resolver as rres
         ast = rres.parse_selector(scope)
     except Exception as e:  # noqa: BLE001
@@ -219,7 +219,7 @@ def _load_tools():
     # ADR 0036 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
     try:
         import sys
-        sd = os.path.join(_team_dir(), "scripts")
+        sd = os.path.join(_team_dir(), "materialize", "resolve")
         if sd not in sys.path:
             sys.path.insert(0, sd)
         import roster_resolver as _rres

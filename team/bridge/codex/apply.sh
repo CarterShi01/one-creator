@@ -52,7 +52,7 @@ os.makedirs(HOME, exist_ok=True)
 
 # 部署集 = 全局角色 ∪ project==活动 slug 的角色(同 CC adapter 的项目感知)。
 # ADR 0034 v2:hand/project 在 labels,经 role_view 派生。
-sys.path.insert(0, os.path.join(team, "scripts"))
+sys.path.insert(0, os.path.join(team, "materialize", "resolve"))
 import roster_resolver as rres
 deployed = []
 for r in roles:
