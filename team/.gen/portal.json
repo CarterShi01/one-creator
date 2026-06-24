@@ -527,13 +527,17 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "substrate": true,
+        "tags": [
+          "browser-automation"
+        ]
       },
       "does": "驱动远程 Windows 浏览器(网页操作/截图)",
       "license": null,
       "source": "docs/windows-vps-build-runbook.md",
       "note": null,
-      "category": "browser-automation",
+      "category": null,
       "endpoint": "http://${OC_WIN_TS_IP}:8931/mcp",
       "consumers": [],
       "consumer_count": 0,
@@ -547,13 +551,17 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "substrate": true,
+        "tags": [
+          "computer-use"
+        ]
       },
       "does": "computer-use:屏幕 + 鼠标键盘",
       "license": null,
       "source": "docs/windows-vps-build-runbook.md",
       "note": null,
-      "category": "computer-use",
+      "category": null,
       "endpoint": "http://${OC_WIN_TS_IP}:8971/mcp",
       "consumers": [],
       "consumer_count": 0,
@@ -567,13 +575,17 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "substrate": true,
+        "tags": [
+          "windows-uia"
+        ]
       },
       "does": "Windows GUI 自动化(UIA)",
       "license": null,
       "source": "docs/windows-vps-build-runbook.md",
       "note": null,
-      "category": "windows-uia",
+      "category": null,
       "endpoint": "http://${OC_WIN_TS_IP}:8951/mcp",
       "consumers": [],
       "consumer_count": 0,
@@ -587,13 +599,16 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "workflow-orchestration"
+        ]
       },
       "does": "workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。",
       "license": null,
       "source": "external/mcp/workflows/README.md",
       "note": null,
-      "category": "workflow-orchestration",
+      "category": null,
       "endpoint": "http://oc-workflows-mcp:8934/mcp",
       "consumers": [
         "info-interaction-officer"
@@ -611,13 +626,16 @@
       "labels": {
         "kind": "cli",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "cli"
+        ]
       },
       "does": "GitHub CLI:PR / issue / CI",
       "license": null,
       "source": null,
       "note": "非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add",
-      "category": "cli",
+      "category": null,
       "endpoint": "gh",
       "consumers": [],
       "consumer_count": 0,
@@ -631,13 +649,16 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "im-docs"
+        ]
       },
       "does": "飞书 IM / 文档 / 多维表格",
       "license": null,
       "source": "docs/hand-lark.md",
       "note": null,
-      "category": "im-docs",
+      "category": null,
       "endpoint": "http://lark-mcp:3000/mcp",
       "consumers": [
         "info-interaction-officer"
@@ -655,13 +676,16 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*"
+        "project": "*",
+        "tags": [
+          "docs"
+        ]
       },
       "does": "Notion 文档读写",
       "license": null,
       "source": null,
       "note": null,
-      "category": "docs",
+      "category": null,
       "endpoint": "npx @notionhq/notion-mcp-server",
       "consumers": [
         "info-interaction-officer"
@@ -680,13 +704,16 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering"
+        "division": "engineering",
+        "tags": [
+          "browser-automation"
+        ]
       },
       "does": "本地浏览器自动化(headless)",
       "license": null,
       "source": null,
       "note": null,
-      "category": "browser-automation",
+      "category": null,
       "endpoint": "http://playwright-mcp:8931/mcp",
       "consumers": [
         "frontend",
@@ -707,13 +734,16 @@
         "kind": "mcp",
         "hand": "none",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "team-ops"
+        ]
       },
       "does": "team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。",
       "license": null,
       "source": null,
       "note": "stdio MCP,由 Hermes profile 拉起;只 team-builder bind(hand:none/meta)。glue-only=wrap 现有脚本。",
-      "category": "team-ops",
+      "category": null,
       "endpoint": "python3 /one-creator/team/team-ops/mcp/server.py",
       "consumers": [
         "team-builder"
@@ -1826,13 +1856,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "discovery"
+        ]
       },
       "does": "搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。",
       "license": null,
       "source": null,
       "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③",
-      "category": "discovery",
+      "category": null,
       "endpoint": "team/team-ops/pipeline/discover/discover.py",
       "consumers": [],
       "consumer_count": 0,
@@ -1847,13 +1880,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "evaluation"
+        ]
       },
       "does": "评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。",
       "license": null,
       "source": null,
       "note": "OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④",
-      "category": "evaluation",
+      "category": null,
       "endpoint": "team/team-ops/pipeline/evaluate/health.py",
       "consumers": [],
       "consumer_count": 0,
@@ -1868,13 +1904,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "security"
+        ]
       },
       "does": "第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。",
       "license": null,
       "source": null,
       "note": "OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥",
-      "category": "security",
+      "category": null,
       "endpoint": "team/team-ops/pipeline/vet/vet.sh",
       "consumers": [],
       "consumer_count": 0,
@@ -1889,13 +1928,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "security"
+        ]
       },
       "does": "AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。",
       "license": null,
       "source": null,
       "note": "deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner",
-      "category": "security",
+      "category": null,
       "endpoint": "skill-scanner",
       "consumers": [],
       "consumer_count": 0,
@@ -1910,13 +1952,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "security"
+        ]
       },
       "does": "MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。",
       "license": null,
       "source": null,
       "note": "deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner",
-      "category": "security",
+      "category": null,
       "endpoint": "mcp-scanner",
       "consumers": [],
       "consumer_count": 0,
@@ -1931,13 +1976,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "security"
+        ]
       },
       "does": "secret 扫描(MIT,离线):第三方源里硬编码凭证。",
       "license": null,
       "source": null,
       "note": "deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks",
-      "category": "security",
+      "category": null,
       "endpoint": "gitleaks",
       "consumers": [],
       "consumer_count": 0,
@@ -1952,13 +2000,16 @@
         "kind": "cli",
         "hand": "*",
         "project": "*",
-        "division": "meta"
+        "division": "meta",
+        "tags": [
+          "evaluation"
+        ]
       },
       "does": "skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。",
       "license": null,
       "source": null,
       "note": "deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧",
-      "category": "evaluation",
+      "category": null,
       "endpoint": "promptfoo",
       "consumers": [],
       "consumer_count": 0,

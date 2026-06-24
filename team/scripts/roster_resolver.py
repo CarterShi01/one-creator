@@ -437,9 +437,11 @@ def load_resources(path=None):
     reg = (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
     for r in reg.get("resources", []) or []:
         if isinstance(r, dict):
-            lk = (r.get("labels") or {}).get("kind")
-            if lk:
-                r["kind"] = lk            # 回升:labels.kind → r['kind'](运行期便利,非持久)
+            lab = r.get("labels") or {}
+            if lab.get("kind"):
+                r["kind"] = lab["kind"]            # 回升:labels.kind → r['kind'](运行期便利,非持久)
+            if lab.get("substrate"):
+                r["substrate"] = lab["substrate"]  # 回升:labels.substrate → r['substrate'](E5/gateway 读)
     return reg
 
 
@@ -492,16 +494,16 @@ def tools_view(registry=None):
         if r.get("kind") not in ("mcp", "cli"):
             continue
         t = {}
-        if "invoke" in r:
-            t["invoke"] = r["invoke"]
-        t["kind"] = r.get("category") or ("cli" if r["kind"] == "cli" else r["kind"])
-        for f in ("transport", "endpoint", "identity", "targets"):
+        labels = r.get("labels") or {}
+        tags = labels.get("tags") or []
+        t["kind"] = (tags[0] if tags else r.get("kind"))   # legacy tools.yaml kind:原 category → 现 labels.tags[0]
+        for f in ("transport", "endpoint", "identity"):
             if f in r:
                 t[f] = r[f]
-        t["does"] = r.get("description", "")   # 输出键 does 保留(tools.yaml legacy/webui 契约);源字段已改名 description
-        for f in ("note", "ref"):
-            if f in r:
-                t[f] = r[f]
+        t["does"] = r.get("description", "")   # 输出键 does 保留(tools.yaml legacy/webui 契约);源字段=description
+        meta = r.get("metadata") or {}
+        if meta.get("note"):
+            t["note"] = meta["note"]
         out[r["name"]] = t
     return out
 

@@ -169,42 +169,45 @@ resources:
     division: engineering
   description: 把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。
 - name: a-browser
-  substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
     kind: mcp
     hand: '*'
     project: '*'
+    substrate: true
+    tags:
+    - browser-automation
   description: 驱动远程 Windows 浏览器(网页操作/截图)
   transport: http
   endpoint: http://${OC_WIN_TS_IP}:8931/mcp
   identity: tailnet
-  category: browser-automation
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: a-cu
-  substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
     kind: mcp
     hand: '*'
     project: '*'
+    substrate: true
+    tags:
+    - computer-use
   description: computer-use:屏幕 + 鼠标键盘
   transport: http
   endpoint: http://${OC_WIN_TS_IP}:8971/mcp
   identity: tailnet
-  category: computer-use
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: a-win
-  substrate: true   # 远程 Windows 手桥基础设施(底座),非可选 leaf 资源
   labels:
     kind: mcp
     hand: '*'
     project: '*'
+    substrate: true
+    tags:
+    - windows-uia
   description: Windows GUI 自动化(UIA)
   transport: http
   endpoint: http://${OC_WIN_TS_IP}:8951/mcp
   identity: tailnet
-  category: windows-uia
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: oc-workflows
@@ -212,11 +215,12 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
+    tags:
+    - workflow-orchestration
   description: workflow as tool —— list_workflows/run_workflow,把声明式 workflow 暴露成 LLM 路由面工具(workflow v2)。信息交互官据 description/tags 把内容素材路由到 oc-content-intel。
   transport: http
   endpoint: http://oc-workflows-mcp:8934/mcp
   identity: hermes-net
-  category: workflow-orchestration
   metadata:
     source: external/mcp/workflows/README.md
 - name: gh
@@ -224,11 +228,12 @@ resources:
     kind: cli
     hand: '*'
     project: '*'
+    tags:
+    - cli
   description: GitHub CLI:PR / issue / CI
   transport: cli
   endpoint: gh
   identity: github-pat
-  category: cli
   metadata:
     note: 非 MCP(shared-state binary,见 docs/hand-github-cli.md);projector 对它发安装提示而非 mcp add
 - name: lark
@@ -236,11 +241,12 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
+    tags:
+    - im-docs
   description: 飞书 IM / 文档 / 多维表格
   transport: http
   endpoint: http://lark-mcp:3000/mcp
   identity: feishu-tenant
-  category: im-docs
   metadata:
     source: docs/hand-lark.md
 - name: notion
@@ -248,33 +254,36 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
+    tags:
+    - docs
   description: Notion 文档读写
   transport: stdio
   endpoint: npx @notionhq/notion-mcp-server
   identity: notion-token
-  category: docs
 - name: playwright
   labels:
     kind: mcp
     hand: '*'
     project: '*'
     division: engineering
+    tags:
+    - browser-automation
   description: 本地浏览器自动化(headless)
   transport: http
   endpoint: http://playwright-mcp:8931/mcp
   identity: none
-  category: browser-automation
 - name: team-ops
   labels:
     kind: mcp
     hand: none
     project: '*'
     division: meta
+    tags:
+    - team-ops
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。
   transport: stdio
   endpoint: python3 /one-creator/team/team-ops/mcp/server.py
   identity: none
-  category: team-ops
   metadata:
     note: stdio MCP,由 Hermes profile 拉起;只 team-builder bind(hand:none/meta)。glue-only=wrap 现有脚本。
 - name: anthropics-skills/document-skills
@@ -598,66 +607,59 @@ resources:
 # OC 自有 wrapper(team/scripts/,随 repo,无需安装)+ 外部工具(deploy 时 HITL 安装)。
 # 全部进真相源 = checkup.resource_health 治理 + 可发现 + install/projector 可感知。
 - name: oc-discover
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [discovery]}
   description: 搜外部发现(skill/tool/plugin/profile 四类):curl 官方 MCP Registry / plugin marketplace / subagent 库索引 + jq/grep;skill 子模式接 OpenAgentSkill resolve API(排序+安全门,优于 grep)。
   transport: cli
   endpoint: team/team-ops/pipeline/discover/discover.py
   identity: none
-  category: discovery
   metadata:
     note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ③
 - name: oss-health
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [evaluation]}
   description: 评估开源项目健康(复用 vs 自写决策门):curl deps.dev → license+stars/forks/open_issues+desc(实测;OpenSSF 安全分需 Scorecard CLI 兜底)。
   transport: cli
   endpoint: team/team-ops/pipeline/evaluate/health.py
   identity: none
-  category: evaluation
   metadata:
     note: OC 自有 glue(随 repo,无需安装);ecosystem-glue-plan ④
 - name: vet
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
   description: 第三方安全 vet:链式跑 skill-scanner/mcp-scanner/gitleaks/semgrep,有 findings→HITL 门。
   transport: cli
   endpoint: team/team-ops/pipeline/vet/vet.sh
   identity: none
-  category: security
   metadata:
     note: OC 自有 glue(随 repo);依赖下列扫描器(未装则降级提示);ecosystem-glue-plan ⑥
 - name: skill-scanner
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
   description: AI 能力专扫(cisco-ai-defense,Apache-2.0):skill/plugin 的注入/读凭证/外发/curl|sh,YARA 免 key。
   transport: cli
   endpoint: skill-scanner
   identity: none
-  category: security
   metadata:
     note: 'deploy HITL 装:uv tool install skill-scanner;https://github.com/cisco-ai-defense/skill-scanner'
 - name: mcp-scanner
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
   description: MCP server tool 描述专扫(cisco-ai-defense,Apache-2.0):tool-poisoning/注入,YARA 免 key。
   transport: cli
   endpoint: mcp-scanner
   identity: none
-  category: security
   metadata:
     note: 'deploy HITL 装:uv tool install mcp-scanner;https://github.com/cisco-ai-defense/mcp-scanner'
 - name: gitleaks
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [security]}
   description: secret 扫描(MIT,离线):第三方源里硬编码凭证。
   transport: cli
   endpoint: gitleaks
   identity: none
-  category: security
   metadata:
     note: 'deploy HITL 装 gitleaks(MIT);https://github.com/gitleaks/gitleaks'
 - name: promptfoo
-  labels: {kind: cli, hand: '*', project: '*', division: meta}
+  labels: {kind: cli, hand: '*', project: '*', division: meta, tags: [evaluation]}
   description: skill/prompt 质量 eval(MIT,Anthropic 自用):judge 接本地 cli-proxy:8317,断言/CI 回归门。
   transport: cli
   endpoint: promptfoo
   identity: none
-  category: evaluation
   metadata:
     note: 'deploy HITL 装:npm i -g promptfoo;ecosystem-glue-plan ⑧'
 - name: skill-creator

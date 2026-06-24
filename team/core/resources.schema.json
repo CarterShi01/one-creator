@@ -37,7 +37,8 @@
               "project": {"type": "string"},
               "division": {"type": "string"},
               "tier": {"type": "string"},
-              "tags": {"type": "array", "items": {"type": "string"}}
+              "tags": {"type": "array", "items": {"type": "string"}},
+              "substrate": {"type": "boolean", "description": "底座 infra(远程手桥等):E5 孤儿豁免 + gateway 不聚合。"}
             }
           },
           "description": {"type": "string"},
@@ -45,7 +46,6 @@
           "endpoint": {"type": "string", "description": "MCP server URL(kind=mcp 专属)。"},
           "identity": {"type": "string", "description": "连接凭证引用(OC cred bundle;≈ MCP transport auth / A2A securityScheme)。"},
           "license": {"type": "string", "description": "Agent Skills 标准 frontmatter:许可。"},
-          "category": {"type": ["string", "null"]},
           "metadata": {
             "type": "object",
             "description": "Agent Skills 标准扩展槽:spec 外的元数据(source=出处 url/doc 路径、note=注释)。非承重。",
