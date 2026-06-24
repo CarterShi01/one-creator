@@ -49,8 +49,14 @@ PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:he
 
 # ── 静态档:反腐层单一站点 + 去脆耦合不变量 ────────────────────────────────────────
 # production 模块(排除 selftest_* 与反腐层自身);+ 被 ADR 0033 降耦的 team 侧文件。
-_PROD = [os.path.join(HERE, f) for f in os.listdir(HERE)
-         if f.endswith(".py") and not f.startswith("selftest") and f != "hermes_native.py"]
+# restructure: production .py 已分语义子目录,递归收集(排除 selftest_*、反腐层自身、引导、tests/)
+_PROD = []
+for _root, _dirs, _files in os.walk(HERE):
+    if "tests" in _root.split(os.sep):
+        continue
+    for _f in _files:
+        if _f.endswith(".py") and not _f.startswith("selftest") and _f not in ("hermes_native.py", "_paths.py"):
+            _PROD.append(os.path.join(_root, _f))
 _PROD += [os.path.join(REPO, "team", "team-ops", "routing", "score_native.py"),
           os.path.join(REPO, "workflows", "scripts", "workflow.py")]
 # 注:oc-reflux-reflect.py 现在 brain-mcp/ 内,已由上面 listdir(HERE) 自动纳入。
@@ -76,7 +82,9 @@ check("无 run_agent/AIAgent import(步② 已转公开 CLI)",
       not _ra, ("残留:" + ", ".join(_ra)) if _ra else "零 run_agent 耦合")
 
 # hermes_native 自身必须有且仅有那一处 import(按行首锚定,排除 docstring 里的散文提及)
-_hn = _src(os.path.join(HERE, "hermes_native.py"))
+_hn_path = next((os.path.join(r, "hermes_native.py") for r, _d, fs in os.walk(HERE)
+                 if "hermes_native.py" in fs), os.path.join(HERE, "hermes_native.py"))
+_hn = _src(_hn_path)
 _hn_imports = sum(1 for ln in _hn.splitlines() if ln.strip().startswith("from hermes_cli import kanban_db"))
 check("hermes_native.py 持有唯一的 from hermes_cli import kanban_db(其余全经它)",
       _hn_imports == 1, f"实际 import 行数={_hn_imports}")

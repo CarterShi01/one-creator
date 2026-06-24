@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def _nb_dir():
     base = os.environ.get("OC_NOTEBOOK_DIR")
     if not base:
-        base = "/notebook" if os.path.isdir("/notebook") else os.path.join(HERE, "..", "notebook")
+        # restructure: HERE 现为 brain-mcp/native/notebook/ → repo 根上溯三级(host 兜底;容器用 /notebook)
+        base = "/notebook" if os.path.isdir("/notebook") else os.path.join(HERE, "..", "..", "..", "notebook")
     return os.path.abspath(os.path.expanduser(base))
 
 

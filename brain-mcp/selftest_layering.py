@@ -30,10 +30,14 @@ def check(name, ok, detail=""):
 
 
 def _read(p):
-    try:
-        return open(os.path.join(HERE, p), encoding="utf-8").read()
-    except Exception:
-        return ""
+    # restructure: 模块已分语义子目录,按 basename 在 brain-mcp/ 子树解析(tests/ 除外)
+    base = os.path.basename(p)
+    for root, _dirs, files in os.walk(HERE):
+        if "tests" in root.split(os.sep):
+            continue
+        if base in files:
+            return open(os.path.join(root, base), encoding="utf-8").read()
+    return ""
 
 
 import persona as P  # noqa: E402
