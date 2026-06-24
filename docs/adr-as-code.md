@@ -24,7 +24,7 @@ ADR-as-code = **决策与代码同住、同 PR 评审、CI 强制、状态机演
 | **L2 工具** | new/supersede/index/时间线、git 元数据抽取、静态站 | [Log4brains](https://github.com/thomvaill/log4brains) · adr-tools · pyadr |
 | **L3 schema+CI** | **YAML frontmatter + JSON Schema + CI validator**,机器可校验/可查询 | **[Structured MADR](https://github.com/zircote/structured-madr)**(带 GH Action validator)· **[adr-architecture-kit](https://github.com/egallmann/adr-architecture-kit)**(project-scoped `validate`/`generate-index`)|
 
-> 我们直接落在 **L3**:schema 采 Structured-MADR 思路,叠 AgDR provenance,自带轻量 validator(见 `records/scripts/`)。
+> 我们直接落在 **L3**:schema 采 Structured-MADR 思路,叠 AgDR provenance,自带轻量 validator(见 `idp-standards/records/scripts/`)。
 
 ## 3. Agent 维度(角色=agent,这条最贴)
 **[Agent Decision Records(AgDR,me2resh)](https://www.me2resh.com/blog/agent-decision-records)** = ADR 的 AI 扩展:
@@ -54,7 +54,7 @@ ADR-as-code = **决策与代码同住、同 PR 评审、CI 强制、状态机演
 runtime   hermes-home/profiles/<role>     <project>/docs/adr/*.md + 该 repo 的 ADR CI check + index
 ```
 
-- **全局标准层** = `one-creator/records/`:**"项目里 ADR 怎么管"的机制 + 标准 + schema + 校验 + 模板 + install 脚本**,版本化、单一真相源。
+- **全局标准层** = `one-creator/idp-standards/records/`:**"项目里 ADR 怎么管"的机制 + 标准 + schema + 校验 + 模板 + install 脚本**,版本化、单一真相源。
 - **install** = `install-records.sh <project>`:把模板 + CI 校验 + `docs/adr/` 骨架 + index 生成器**装进项目 repo**。
 - **per-project runtime** = 各项目 `docs/adr/*.md` + CI(**项目粒度细节,随该项目 git 走**)。
 - **脑侧** = `write-adr-from-decision` skill 升级成本 schema(MADR+AgDR frontmatter),装相关 profile;CI validator + merge 人工门把关(对齐 [`hitl-governance.md`](hitl-governance.md):ADR 在不在 = 架构卡 DoD)。
@@ -62,7 +62,7 @@ runtime   hermes-home/profiles/<role>     <project>/docs/adr/*.md + 该 repo 的
 **一句话**:标准定义一处、install 成机制;决策内容各项目 git。与 `team/` 同范式。
 
 ## 6. 落地取向(glue-only,不自造)
-1. **schema** 采 Structured-MADR 思路 + 叠 AgDR provenance 字段(见 `records/schema/adr.schema.json`)。
+1. **schema** 采 Structured-MADR 思路 + 叠 AgDR provenance 字段(见 `idp-standards/records/schema/adr.schema.json`)。
 2. **validator** 自带轻量 python(frontmatter+schema 校验,任意 CI/pre-commit 可跑);可选接 adr-architecture-kit 出机器可查 index。
 3. **index/时间线** 先 `gen-adr-index.py` 出 `docs/adr/README.md`;要站点再上 Log4brains。
 4. **CI** = install 时落下的 GH Action(校验 frontmatter + 编号 + 状态链)。

@@ -42,11 +42,11 @@ ADR/设计每个项目 day-one 就有(决策日志 + 现状),所以 install scaf
 
 ## 落地
 
-- **schema**:`records/schema/research-doc.schema.json`(`doc: research|research-index`、`title`;`adrs`/`last_reconciled` 可选)。调研档**可不带 frontmatter**(冻结历史),带则合 schema;索引 `README.md` 须带(`doc: research-index`,banner 豁免)。
+- **schema**:`idp-standards/records/schema/research-doc.schema.json`(`doc: research|research-index`、`title`;`adrs`/`last_reconciled` 可选)。调研档**可不带 frontmatter**(冻结历史),带则合 schema;索引 `README.md` 须带(`doc: research-index`,banner 豁免)。
 - **banner-presence lint**(`validate-adr.py`,递归 `docs/research/**`):每篇(索引除外)正文首 800 字符须含 `历史调研档` 或 `设计深挖`,否则红。这是 research 版的"去锚定 banner 存在性断言"(对应 ADR 的 gen-index 自动 banner——但 research 无 status 可推,故是存在性检查)。`*template*` 文件跳过。
-- **CI**:`records/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml` 触发面加 `docs/research/**`;一道门跑三类工件。
-- **install**:`install-records.sh` 多 cp 一个 `research-doc.schema.json`,**不** scaffold `docs/research/`。新调研从 `records/templates/research-doc.md` 复制(首行 banner)。
-- **模板**:新增 `records/templates/research-doc.md`。
+- **CI**:`idp-standards/records/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml` 触发面加 `docs/research/**`;一道门跑三类工件。
+- **install**:`install-records.sh` 多 cp 一个 `research-doc.schema.json`,**不** scaffold `docs/research/`。新调研从 `idp-standards/records/templates/research-doc.md` 复制(首行 banner)。
+- **模板**:新增 `idp-standards/records/templates/research-doc.md`。
 
 ## 影响
 

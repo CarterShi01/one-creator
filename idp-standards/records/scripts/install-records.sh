@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # install-records —— 把 one-creator 的记录标准/机制装进一个项目 repo(单向:records/ → 项目)。
-# 与 install-team.sh 同范式:标准声明在 one-creator/records/,install 成项目里的 runtime。
+# 与 install-team.sh 同范式:标准声明在 one-creator/idp-standards/records/,install 成项目里的 runtime。
 #
-# 用法:  records/scripts/install-records.sh <项目repo路径> [项目名] [ADR目录=docs/adr]
-#   例:  records/scripts/install-records.sh ../../oc-hands-workspace/monge-ai monge-ai
+# 用法:  idp-standards/records/scripts/install-records.sh <项目repo路径> [项目名] [ADR目录=docs/adr]
+#   例:  idp-standards/records/scripts/install-records.sh ../../oc-hands-workspace/monge-ai monge-ai
 #   例:  install-records.sh ../../oc-hands-workspace/monge-ai monge-ai docs/decisions   # 沿用项目既有目录
 #
 # 装下两半(ADR-0026:决策 diff + 设计 integral 是一对,同一标准管):
@@ -12,7 +12,7 @@
 #   CI → <项目>/.github/workflows/adr-validate.yml(同时校验 ADR + 设计文档,路径跟随)
 # 不覆盖已存在的 ADR / 设计索引;模板/schema/scripts/CI 幂等刷新。
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")/.." && pwd)"            # = one-creator/records
+HERE="$(cd "$(dirname "$0")/.." && pwd)"            # = one-creator/idp-standards/records
 PROJ="${1:?用法: install-records.sh <项目repo路径> [项目名] [ADR目录]}"
 NAME="${2:-$(basename "$PROJ")}"
 ADR_REL="${3:-docs/adr}"                            # 项目内 ADR 目录(适配已有 docs/decisions 等)
@@ -69,7 +69,7 @@ cat <<EOF
   · 出新 PRD → 落 docs/product/P-NNNN-slug.md(从 $ADR_REL/product-doc-template.md 复制);ADR 用 prd_ref: ["P-NNNN"] 回指作"为什么"锚点
   · schema: $ADR_REL/product-doc.schema.json(已装好,docs/product/ 一出现即生效)
   调研(de-anchored 档案,present 时才校验 —— 不预铺空目录,涌现才有):
-  · 出新调研 → 落 docs/research/(从 one-creator/records/templates/research-doc.md 复制),首行必带去锚定 banner
+  · 出新调研 → 落 docs/research/(从 one-creator/idp-standards/records/templates/research-doc.md 复制),首行必带去锚定 banner
   · schema: $ADR_REL/research-doc.schema.json(已装好,docs/research/ 一出现即生效)
   校验(同一道 CI 门,只守形):$ADR_REL/scripts/validate-adr.py(.github/workflows/adr-validate.yml,ADR/设计 frontmatter+编号+状态链+指针存在 + 调研档 banner;design_refs↔adrs 回指为 warning 非阻塞)
 下一步:纳入项目 git;架构类任务 DoD=附 ADR + 同 PR 更新它 design_refs 的设计章节;merge 人工门检查两者都在。

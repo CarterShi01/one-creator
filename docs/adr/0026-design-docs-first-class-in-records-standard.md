@@ -46,9 +46,9 @@ ADR-0022 立"设计文档=integral(当前状态真相源)、ADR=diff",ADR-0023 �
 
 - **好**:`install-records.sh` 一次落两半——`docs/adr/`(diff)+ `docs/design/`(integral 索引 + 章节模板);
   `design_refs` 校验不再指向 install 没建过的目录;设计文档 frontmatter 进 CI 强制(与 ADR 半边对称)。
-- **新增声明件**:`records/schema/design-doc.schema.json`、`records/templates/{design-index,design-chapter}.md`;
+- **新增声明件**:`idp-standards/records/schema/design-doc.schema.json`、`idp-standards/records/templates/{design-index,design-chapter}.md`;
   `validate-adr.py` 加设计 frontmatter schema 校验(模板文件按 basename 含 `template` 跳过);
-  CI(`records/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml`)触发面加 `docs/design/**`。
+  CI(`idp-standards/records/ci/adr-validate.yml` + 本仓 `.github/workflows/adr-validate.yml`)触发面加 `docs/design/**`。
 - **设计文档仍人工精选、不生成**:`gen-adr-index.py` 只管 ADR 索引/横幅;设计索引 `docs/design/README.md` 人工维护(ADR-0022 原则:integral 拼不出,只能精选)。
 - **顺手修**:`docs/design/system-model.md` 的 `doc:` 由误标 `design-index` 改回 `design`(`design-index` 仅体系索引 README 用)。
 - **代价**:`adr/` 目录名略名不副实(已作为显式取舍记录);设计章节多一道 frontmatter 校验。
