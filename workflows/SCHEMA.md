@@ -124,8 +124,9 @@ workflow.py run <v2.yaml> [--set k=v] [--checkpoint p] [--resume]   # 同步执�
 
 ## workflow as tool(进 LLM 路由面)
 
-`external/mcp/workflows/server.py`(oc-workflows MCP)把每个 workflow 经 meta 暴露成工具:
-`list_workflows()` 给目录、`run_workflow(name, inputs)` 启动(v1 异步落卡 / v2 同步执行)。
+`workflows/mcp/server.py`(oc-workflows MCP,stdio)把**每个可路由 workflow(trigger event/manual)投成一个独立 typed 工具**
+(名=workflow 名,desc=meta.description)→ LLM 按描述一步选中;`run_workflow(name, inputs)`=dispatch 原语/逃生口、
+`list_workflows()`=自省。管理面(改/校验)在 `workflows/mcp/ops_server.py`(workflow-ops MCP,workflow-builder 用)。
 → 信息交互官不再 SOUL 硬编码 `instantiate` shell,而是**调 run_workflow 工具**,LLM 据 description/tags 自然路由。
 
 ## v2 示例

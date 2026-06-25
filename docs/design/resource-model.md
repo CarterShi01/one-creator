@@ -177,7 +177,24 @@ OC 自己造的系统模块能力(team-ops 流水线、oc-workflows、未来 not
 
 ### 10.4 workflow 非 kind;cron = 触发器
 
-OC workflow 是**数据**(`workflows/*.yaml`),对 LLM 的暴露面 = `oc-workflows` mcp 的 `run_workflow`/`list_workflows`(已是 mcp,tags:system)。**workflow 不是资源 kind**(`RESOURCE_KINDS` 本就不含它)。**cron** 是 workflow 的另一触发器(`--no-agent --script`),非资源。一条 workflow 可两路触发:LLM 调 `run_workflow` / cron 定时。
+OC workflow 是**数据**(`workflows/*.yaml`),对 LLM 的暴露面经 mcp(tags:system)。**workflow 不是资源 kind**(`RESOURCE_KINDS` 本就不含它)。**cron** 是 workflow 的另一触发器(`--no-agent --script`),非资源。一条 workflow 可两路触发:LLM 调工具 / cron 定时。
+
+#### 10.4.1 ★workflow 的两个对称面:跑(消费)vs 管(建设)★(2026-06-25 定稿)
+
+workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自一个 `LLM profile + 系统 mcp`(§10.3 模型),互不污染:
+
+| | 跑(消费) | 管(建设) |
+|---|---|---|
+| profile | **info-interaction-officer** | **workflow-builder**(对称 team-builder) |
+| 系统 mcp | **oc-workflows**(tags:system) | **workflow-ops**(tags:system) |
+| 工具 | 每个 *可路由* workflow → 一个 typed 工具(见下)+ `run_workflow`(dispatch 原语/逃生口)+ `list_workflows`(自省) | `wf_list`/`wf_show`/`wf_validate`/`wf_run(dry)`/`wf_catalog_json`(wrap `workflow.py` 子命令) |
+| 类比 | — | **= team-ops 之于 team-builder**(wrap 现有引擎成 typed 工具) |
+
+**★per-workflow 工具投影(路由面=description)★**:`oc-workflows` mcp **不再**只暴露一个通用 `run_workflow`,而是把**每个 workflow 投成一个独立 typed 工具**(工具名=workflow 名,description=该 workflow 的 `meta.description`+入参清单)。这样 LLM 在工具列表里**直接按描述一步选中**(符合 OC「路由面=description」律,见 [[routing-surface-is-description-owns-retired]]),不必先 `list_workflows` 再选。`run_workflow(name,inputs)` **降级为 dispatch 原语 / 逃生口**(给未投影的、泛调用、cron 不经此)。
+
+**★选择性投影(用已有 `trigger.type`,非新概念)★**:只投 `trigger ∈ {event, manual}` 的流(被消息/手动触发、该上 LLM 路由面);`trigger == cron` 的定时流(weekly 等)**不投成 per-workflow 工具**(避免污染信息交互官工具面),但仍在 `list_workflows` 可见、`run_workflow` 可泛调、cron 自触发。**没引入新字段**——`trigger.type` 是 workflow yaml 本就有的。
+
+**作用域纪律**:per-workflow run 工具只随 `oc-workflows` 给 **info-interaction-officer**(roster 只此一处 bind);workflow-ops 管理工具只随 **workflow-builder**。两个 mcp 各自只 bind 一个 profile → 其它 profile 全不生效。**无 core 新概念**:全是已有的 role/mcp/bind/trigger;实现纯在 mcp server 端(`workflows/mcp/{server,ops_server}.py`,均 **stdio** 内部 MCP=profile 拉起、不进 agentgateway,同 team-ops),`team/core/` 只各加一行 role + 一条 mcp 登记。**放置规则**:MCP server 与其 wrap 的子系统同住(workflow MCP 在 `workflows/mcp/`,对称 team-ops 在 `team/team-ops/mcp/`);`external/mcp/` 留给通向外部/第三方服务的连接器。真相源代码:`workflows/mcp/server.py`(per-workflow 投影 + `_tool_specs` 选择性)· `ops_server.py`(workflow-ops)· `selftest_workflows.py`。
 
 ### 10.5 ★拆卡(decompose)是实例级系统能力,不是 profile 属性★
 

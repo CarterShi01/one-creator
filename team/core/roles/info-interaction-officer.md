@@ -29,11 +29,12 @@ version: 0.1.0
      python3 /one-creator/external/mcp/inbound/extract.py --image '<截图路径>'  # 截图 VLM OCR
      ```
      得 JSON `{source_text, source_kind}`(纯文字/粘贴总结则 source_text=原文、source_kind=text)。
-     ② **落分析流 —— 调 `run_workflow` 工具(不要再写 instantiate shell)**:
-     `run_workflow(name="oc-content-intel", inputs={source_url, source_text, source_kind, slug})`
+     ② **落分析流 —— 直接调对应 workflow 工具(每个 workflow 各是一个工具,按其描述选)**:
+     `oc-content-intel(inputs={source_url, source_text, source_kind, slug})`
      —— workflow 自己 read→analyze→evolve→出评估报告→落 notebook→推飞书(异步)。
-     先用 `list_workflows()` 看可调的流;据其 description/tags 选对的流(内容素材→oc-content-intel)。
-     然后回一句"✅ 已受理(类型:<kind>),评估报告稍后推到群里"。**报告异步出,不在本轮等。**
+     内容素材就选 `oc-content-intel`(工具描述已写明用途);拿不准有哪些流时 `list_workflows()` 自省、
+     或用 `run_workflow(name=...)` 泛调。然后回一句"✅ 已受理(类型:<kind>),评估报告稍后推到群里"。
+     **报告异步出,不在本轮等。**
    - **开放任务** → `prepare_goal` 现场拆成卡 DAG,交工人执行。
 3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。
 4. **归档(archive)**:值得留的产出 → notebook(可搜索)。

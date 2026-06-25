@@ -42,6 +42,3 @@ binds:
           - name: lark
             mcp:
               host: http://lark-mcp:3000/mcp
-          - name: oc-workflows
-            mcp:
-              host: http://oc-workflows-mcp:8934/mcp

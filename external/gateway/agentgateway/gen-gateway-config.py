@@ -103,13 +103,13 @@ def _selftest():
         print(("✓" if c else "✗"), n); ok = ok and c
     routes = cfg["binds"][0]["listeners"][0]["routes"]
     chk("生成 ≥1 条 per-profile 路由", len(routes) >= 1)
-    # info-interaction-officer 绑了 lark/notion/oc-workflows(oc-inbound 已随 ADR 0044 退役)→ 应有它的收窄路由
+    # info-interaction-officer 绑了 lark(http)/notion(stdio)/oc-workflows(现 stdio,不进网关)→ 应有它的收窄路由
     off = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/info-interaction-officer"), None)
     chk("officer 有收窄路由", off is not None)
     if off:
         tnames = sorted(t["name"] for t in off["backends"][0]["mcp"]["targets"])
-        chk("officer 路由只含它 bound 的 http leaf(lark/oc-workflows;notion=stdio 不进)",
-            set(tnames) <= {"lark", "oc-workflows"} and "lark" in tnames and "notion" not in tnames)
+        chk("officer 路由只含它 bound 的 http leaf(lark;notion/oc-workflows=stdio 不进)",
+            set(tnames) == {"lark"})
     # 底座(a-browser substrate)+ 控制面 brain-mcp 不进任何路由 target
     all_targets = {t["name"] for r in routes for t in r["backends"][0]["mcp"]["targets"]}
     chk("a-browser(绑 codex,0 codex 角色)不进现有路由", "a-browser" not in all_targets)
