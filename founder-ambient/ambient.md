@@ -1,6 +1,7 @@
 # Ambient — 我的物理世界（数字孪生 · 只记录）
 
-> 这是**模板**。复制成 `ambient.local.md`（gitignore，不进 GitHub）再填真实内容。
+> 这是**模板**（只示结构）。真实内容填到 ambient-officer 私有 profile 目录的 `ambient.local.md`
+> （`hermes-home/profiles/ambient-officer/ambient.local.md`）——隔离:只这只角色感知得到,不进 GitHub/备份/共享树。
 > 这是一份**记录/档案**：只写"世界是什么"（事实/状态），**不写判断、不写推理、不下结论**（那些归 notebook 或读它的角色）。
 > 下面每一段都是"填事实"，没有"下结论"的位置。想改什么、加什么，随手编辑即可。
 > 读它的 `ambient-officer` 角色会自己去做判断/规划——但那是角色的事，不写回这份记录。
