@@ -1,0 +1,18 @@
+# situational.template.yaml — 态势 digest 样板(校验 schemas/situational.schema.yaml)
+# 真实产物由 reflect job 写到 ./situational.local.yaml(gitignore)。
+generated_at: 2026-06-25T01:00:00Z
+alerts:
+  - domain: portfolios
+    severity: warn
+    message: "crypto 敞口 42%,超阈值 35%"
+    policy: crypto-exposure-cap
+digest:
+  - "workspace/build-machine: disk > 85%, 建议清理"
+  - "portfolio: crypto 敞口 42%"
+  - "relation @张某: 3 周无联系"
+context_for_brain:
+  current_focus: "ambient-as-code schema 设计"
+  available_bandwidth: medium
+  blocking:
+    - "build 机磁盘"
+    - "portfolio rebalance 决策"
