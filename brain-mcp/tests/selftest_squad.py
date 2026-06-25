@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # restructure: tests/ → brain-mcp 根
 import _paths  # noqa: F401,E402  (restructure: brain-mcp 子目录入 sys.path → import registry/intent 下的模块)
 
 _ok = 0

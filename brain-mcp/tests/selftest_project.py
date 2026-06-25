@@ -10,7 +10,7 @@ import tempfile
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
 import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 import project as P  # noqa: E402
 

@@ -10,7 +10,7 @@ import sys
 import tempfile
 import shutil
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # restructure: tests/ → brain-mcp 根(import _paths 解析)
 import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 import kanban_tools as K  # noqa: E402
 from hermes_cli import kanban_db as kb  # noqa: E402
