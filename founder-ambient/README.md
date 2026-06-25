@@ -1,34 +1,48 @@
-# founder-ambient — 我的物理世界，声明式（MVP）
+# founder-ambient — 创始人的数字孪生（Digital Twin · 物理世界声明式）
 
-**一句话**：一个你手写的 markdown 文件（[`ambient.md`](ambient.md)）记下你的物理世界——
-人设 / 工作环境 / 人际 / 系统构建环境 / 投资——大脑的 `ambient-officer` 角色读它，帮你规划应对。
-*Everything is code* 最朴素的样子。
+**定位（一句话）**：ambient 是创始人的**数字孪生**——忠实**记录**你物理世界的信息与状态。
+**它只记录，不判断、不推理、不下结论。** 像一面镜子 / 一份档案，不是分析师。
 
-## 就两样东西
+## 三条边界（定位的核心，务必守住）
 
+**① ambient ≠ notebook**
+- notebook = **思想**：主观、判断、推理过程、结论（你*怎么想*）。
+- ambient = **事实记录**：客观、纯数据、镜像现实（世界*是什么*）。
+
+**② ambient ≠ 推理（最关键，别越界）**
+- ambient 本身**不产生任何判断 / 推理 / 结论 / 建议**。它只把"你是谁、你有什么、你的环境怎样"如实记下来。
+- 任何"基于 ambient 的分析 / 规划 / 建议"，都是**消费者**（读 ambient 的大脑角色）的职能，**不写进 ambient**。
+- 类比：ambient = 体检报告上的**原始数值**；诊断是医生的事，不会被写回数值表。
+
+**③ 数据层 vs 消费层（架构上的硬分离）**
 ```
-founder-ambient/
-├── ambient.md          # 模板:你的物理世界(5 段)。复制成 ambient.local.md 填真实内容
-└── README.md           # 本文件
-team/core/roles/ambient-officer.md   # 读 ambient 的大脑角色(已入 roster)
+┌─ 数据层 = ambient（数字孪生 · 纯记录 · 不推理）────────────────┐
+│  founder-ambient/                                              │
+│    ambient.md        模板（committed）                         │  只有事实
+│    ambient.local.md  你的真实记录（gitignore，本地）           │  无判断
+└────────────────────────────┬──────────────────────────────────┘
+                            │ 它就是一份档案，任何大脑角色都能读
+                            ▼
+┌─ 消费层 = 推理在这里，不在 ambient ────────────────────────────┐
+│  team/core/roles/ambient-officer.md                            │
+│    读 ambient 记录 → 判断 / 规划 / 出提案（这是【角色】的职能） │  推理属于角色
+└────────────────────────────────────────────────────────────────┘
 ```
+> 关键不变式：**founder-ambient/ 里永远只有"记录"，没有一行"判断/结论"。** 推理代码/提示词只允许出现在消费层（角色），不允许出现在本模块。
 
-- **填**：`cp ambient.md ambient.local.md`，编辑 `ambient.local.md`。
-- **用**：让大脑切到 `ambient-officer`，问它"按我现在的 ambient，帮我规划/判断 X"——它读文件给你带依据的建议。
+## 它记录什么（5 类创始人信息）
+人设 · 工作/系统构建环境 · 人际关系 · 投资/财务 · 其它。字段见 [`ambient.md`](ambient.md) 模板——全是"填事实"，没有"下结论"的位置。
 
-## 边界与隐私
+## 怎么用
+- **填记录**：`cp ambient.md ambient.local.md`，在 `.local` 里如实记录（gitignore，不上传）。
+- **被读**：消费者（如 `ambient-officer` 角色）读这份档案去做它自己的判断/规划。**ambient 不参与那一步。**
 
-- **ambient ≠ notebook**：ambient 记"世界是什么"（事实/状态，思考的*输入*）；notebook 记"我怎么想"（思想/观点，思考的*产出*）。
-- **隐私**：`ambient.md` 是模板（提交、可上 GitHub）；`ambient.local.md` 是真实数据（**gitignore，本地**，绝不进 git 历史，撞 [[core-exposed-security-zoning]] 红线）。数据长大了再按 notebook 先例毕业成独立私有 repo。
+## 隐私
+`ambient.md`（模板）提交；`ambient.local.md`（真实记录）gitignore、本地、绝不进 GitHub 历史（撞 [[core-exposed-security-zoning]] 红线）。
 
-## 为什么这么简单（设计取舍）
-
-消费者是**大脑（LLM）**，它读的接口就是**结构化 markdown**——不需要 schema 校验、数据管线、采集器。
-所以 MVP 只有"声明的文件 + 读它的角色"，今天就能 run。
+## 为什么这么简单（设计取舍，也是定位的延伸）
+消费者是 LLM，它读结构化 markdown 就够了 → ambient 只是一份 markdown **记录**，无 schema / 采集管线 / MCP / 端点。
+越简单越像一份"忠实的档案"，而不是一个会自作主张的"系统"。
 
 ## Phase 2（不在 MVP，真有需要再做）
-
-自动采集 + 态势感知：用现成开源件把"观测数据"自动喂进 ambient——
-**HPI**（通用人生数据）· **beancount**（投资）· **dogsheep/github-to-sqlite**（系统环境）· **ActivityWatch**（活动），
-经 Hermes cron 周期归约 + 阈值提醒。glue-only：那时也是复用现成件，不自研。
-> v1 曾把 Phase 2 整套先写了（schemas/管线/采集/MCP），评估后判定**对 MVP 过重**，已回收（仍在 git 历史里）。
+自动采集（HPI / beancount / ActivityWatch）把观测数据**记进** ambient——注意：采集仍是"记录"，**不改变定位**（采集器只搬运事实，不做判断）。

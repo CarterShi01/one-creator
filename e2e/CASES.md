@@ -166,6 +166,15 @@
 | **DSC02** | auto | 瘦手面(:8930)调 `team_discuss` 被拒(cockpit-only,ADR 0011 失明) | 议事=规划面,手够不到 |
 | **DSC03** | auto | `team_discuss` 拒空议题(不建卡) | 入参校验 |
 
+## 9. ambient 面（founder-ambient 数字孪生 + ambient-officer 消费）— 2 条
+
+> 定位:ambient = **数据层**(数字孪生·纯记录,不推理);ambient-officer = **消费层**(读记录→推理)。两条用例分别测两层。
+
+| id | zone | 用例 | 验证点 |
+|---|---|---|---|
+| **AMB01** | auto | 数据层完整:`ambient.md` 5 段模板 + `ambient-officer` 入册 roster + charter 在 | as-code 记录层完好,无漂移 |
+| **AMB02** | live | 消费层:`ambient-officer` 读挂载的 `ambient.local.md` → 提案 grounded 在声明的真实数据(蒙语/出海/人脉…) | 角色真读到记录 + 守人决策门 |
+
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07
 - ✅ 看板操作 — KB01–16

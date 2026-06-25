@@ -111,6 +111,7 @@ services:
       # 外包给远程交互手(Mac CC)的卡的 run。只读(bridge 只读自身代码,写库经上面 hermes-home RW)。
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./docs:/one-creator/docs
+      - ./founder-ambient:/one-creator/founder-ambient:ro   # ambient-officer 读创始人物理世界声明(ambient.local.md,只读)
       # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)
       - ./README.md:/one-creator/README.md
       - ./CLAUDE.md:/one-creator/CLAUDE.md
