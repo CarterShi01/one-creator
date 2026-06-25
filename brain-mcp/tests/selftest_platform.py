@@ -17,11 +17,12 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+BRAIN = os.path.dirname(HERE)   # restructure: selftests 住 brain-mcp/tests/ → 源码/引导在 brain-mcp/
+REPO = os.path.dirname(BRAIN)   # → repo 根(brain-mcp 上一级)
 BRIDGE = os.path.join(REPO, "team", "materialize", "render")
 ENGINES_F = os.path.join(BRIDGE, "hands.yaml")
-sys.path.insert(0, HERE)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+sys.path.insert(0, BRAIN)
+import _paths  # noqa: F401,E402  (restructure: brain-mcp 全子目录入 sys.path)
 import persona as P  # noqa: E402
 
 results = []
@@ -46,7 +47,7 @@ _INTENT_FILES = ["work_api.py", "team_read.py", "dispatch.py", "learn_api.py", "
 
 
 def _find_in_subtree(base):
-    for root, _dirs, files in os.walk(HERE):
+    for root, _dirs, files in os.walk(BRAIN):
         if "tests" in root.split(os.sep):
             continue
         if base in files:

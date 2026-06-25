@@ -18,8 +18,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
-sys.path.insert(0, HERE); import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+BRAIN = os.path.dirname(HERE)   # restructure: selftests 住 brain-mcp/tests/ → 源码/引导在 brain-mcp/
+REPO = os.path.dirname(BRAIN)   # → repo 根(brain-mcp 上一级)
+sys.path.insert(0, BRAIN); import _paths  # noqa: F401,E402  (restructure: brain-mcp 全子目录入 sys.path)
 results = []
 
 
@@ -51,7 +52,7 @@ PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:he
 # production 模块(排除 selftest_* 与反腐层自身);+ 被 ADR 0033 降耦的 team 侧文件。
 # restructure: production .py 已分语义子目录,递归收集(排除 selftest_*、反腐层自身、引导、tests/)
 _PROD = []
-for _root, _dirs, _files in os.walk(HERE):
+for _root, _dirs, _files in os.walk(BRAIN):
     if "tests" in _root.split(os.sep):
         continue
     for _f in _files:
@@ -82,7 +83,7 @@ check("无 run_agent/AIAgent import(步② 已转公开 CLI)",
       not _ra, ("残留:" + ", ".join(_ra)) if _ra else "零 run_agent 耦合")
 
 # hermes_native 自身必须有且仅有那一处 import(按行首锚定,排除 docstring 里的散文提及)
-_hn_path = next((os.path.join(r, "hermes_native.py") for r, _d, fs in os.walk(HERE)
+_hn_path = next((os.path.join(r, "hermes_native.py") for r, _d, fs in os.walk(BRAIN)
                  if "hermes_native.py" in fs), os.path.join(HERE, "hermes_native.py"))
 _hn = _src(_hn_path)
 _hn_imports = sum(1 for ln in _hn.splitlines() if ln.strip().startswith("from hermes_cli import kanban_db"))

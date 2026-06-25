@@ -70,7 +70,7 @@ def main():
 
     # --- ADR ingest (parse a REAL docs/adr md → project memory summary) ---
     import glob
-    repo = os.path.abspath(os.path.join(HERE, ".."))
+    repo = os.path.abspath(os.path.join(HERE, "..", ".."))  # restructure: tests/→brain-mcp→repo
     adr = glob.glob(os.path.join(repo, "docs", "adr", "0002-*.md"))
     if adr:
         with open(adr[0], encoding="utf-8") as f:

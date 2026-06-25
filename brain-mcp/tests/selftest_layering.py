@@ -19,8 +19,9 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
+BRAIN = os.path.dirname(HERE)   # restructure: selftests 住 brain-mcp/tests/ → 源码/引导在上一级 brain-mcp/
+sys.path.insert(0, BRAIN)
+import _paths  # noqa: F401,E402  (restructure: brain-mcp 全子目录入 sys.path)
 _results = []
 
 
@@ -32,7 +33,7 @@ def check(name, ok, detail=""):
 def _read(p):
     # restructure: 模块已分语义子目录,按 basename 在 brain-mcp/ 子树解析(tests/ 除外)
     base = os.path.basename(p)
-    for root, _dirs, files in os.walk(HERE):
+    for root, _dirs, files in os.walk(BRAIN):
         if "tests" in root.split(os.sep):
             continue
         if base in files:
@@ -100,7 +101,7 @@ check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
-CMD = os.path.normpath(os.path.join(HERE, "..", "team", "materialize", "render", "commands"))
+CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "render", "commands"))
 
 
 def _cmd_tools(fn):

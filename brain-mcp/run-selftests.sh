@@ -20,22 +20,26 @@
 # Usage:  bash brain-mcp/run-selftests.sh
 set -uo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # brain-mcp/
 ROOT="$(cd "$HERE/.." && pwd)"
+TESTDIR="$HERE/tests"                                  # restructure: selftests 集中到 brain-mcp/tests/
+
+# restructure: 把 brain-mcp 根入 PYTHONPATH → tests/ 下的 `import _paths` 可解析(_paths 再把子目录全入 path)。
+export PYTHONPATH="$HERE:${PYTHONPATH:-}"
 
 # Resolve vendor (same default as the selftests: ../vendor/hermes-agent).
 VENDOR="${OC_HERMES_SRC:-$ROOT/vendor/hermes-agent}"
 if [ -d "$VENDOR/hermes_cli" ]; then
   export OC_HERMES_SRC="$VENDOR"
   MODE="full (vendor at $VENDOR)"
-  mapfile -t TESTS < <(ls "$HERE"/selftest_*.py "$HERE"/selftest.py 2>/dev/null | sort -u)
+  mapfile -t TESTS < <(ls "$TESTDIR"/selftest_*.py "$TESTDIR"/selftest.py 2>/dev/null | sort -u)
 else
   MODE="vendor-free subset (no hermes_cli — bare CI / no container)"
   VENDOR_FREE=(selftest_memory selftest_notebook selftest_persona selftest_planreq
                selftest_projector selftest_projects selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_hermes_contract)
   TESTS=()
-  for t in "${VENDOR_FREE[@]}"; do TESTS+=("$HERE/$t.py"); done
+  for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi
 
 echo "== brain-mcp selftests :: $MODE =="

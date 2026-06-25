@@ -13,6 +13,38 @@
 > "把原生数据面暴露成远程 MCP + 透传 run-id + OC 分层语义"。原生唯一的 MCP(`mcp_serve.py`)只暴露
 > 消息桥、不暴露 kanban/memory/team —— 这就是 brain-mcp 必须存在的理由。
 
+## 目录结构(按架构语义组织,名字即架构 — 像 MVC,非 l1/l2/l3 层号)
+
+横向 = **手前门 → 意图层 → Hermes 原生** 三层;每层内再按**能力域 / 模式**纵切。
+导入策略 = **`_paths.py` 把所有子目录加进 `sys.path`**(沿用 `team/materialize` 模式):模块文件名不变 →
+`import work_api` 不管搬到哪都解析 → **零 import 重写**。`server.py` + 每个 selftest 先 `import _paths`。
+
+```
+brain-mcp/
+├── server.py            装配器(按 persona 条件注册各意图模块)
+├── _paths.py            导入引导:把所有子目录加进 sys.path
+├── gate/                前门:persona · surface(谁看到什么 = 失明门 ADR 0011)
+├── intent/              手面意图(L2)— 按模式
+│   ├── serve/           模式 A 资源中心(脑→手读):recall_api · team_read(team 本身即资源:roster/consult)
+│   ├── control/         模式 B 控制中心(脑统筹+采集):work_api · dispatch(team_commit/discuss) · learn_api
+│   └── cockpit/         座舱专属:cockpit_api(降级原语/家务) · squad_api
+├── native/              Hermes 原生适配(手不直碰)— 按资源域;hermes_native.py = 反腐层(kanban_db 唯一 import 站点)
+│   ├── kanban/          kanban_tools · plan_tools
+│   ├── team/            team_tools · routing
+│   ├── memory/          memory_tools
+│   └── notebook/        notebook_tools
+├── bridge/              脑侧异步桥(手↔脑)— 按方向
+│   ├── dispatch/        出向(脑→手派卡):bridge(代持 run)· oc-discuss(议事 driver)
+│   ├── sourcing/        入向(手→脑采集):reflux · oc-reflux-reflect · reverse-import · promote-learned · learn-skill
+│   └── housekeeping/    家务:housekeeping(reclaim/promote)· housekeeping_tick · lark_notify(零 token 飞书通知)
+├── registry/            项目身份:project(roots→slug)· projects_registry · projects_sync(webui 视图)
+└── tests/               全部 selftest_*(跨层 layering/contract 在此根;run-selftests.sh 经 PYTHONPATH 引导)
+```
+
+> **入向桥 = sourcing**(ADR 0021):`reflux` 把手上学习回流进可移植项目记忆;`oc-reflux-reflect` 每周经
+> `hermes chat` 把队列炼成 per-role skill;`reverse-import/promote-learned/learn-skill` 把成型 skill 搬进
+> 资源中心。从 `team-ops/pipeline/ingest` 迁来——它本就是 bridge(手→脑)本身,不属 team 能力管理。
+
 ## 现状:三层纵切 = 12 意图工具 + cockpit 原语(docs/design/interaction-alignment.md §9)
 
 L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
@@ -111,19 +143,21 @@ cd ~/work/monge-ai && claude    # 项目自动 = monge-ai(经 roots/list → rep
 ## 验证(离线、确定性、不碰真看板)
 
 ```bash
-python3 brain-mcp/selftest.py             # kanban — 隔离临时库 pull→own→progress→finish + block + list/boards
-python3 brain-mcp/selftest_runid.py       # run-id 守卫 — 过期完成被原子拒
-python3 brain-mcp/selftest_bridge.py      # bridge — 占位 heartbeat + 读信号 + 原生收尾
-python3 brain-mcp/selftest_worker_context.py  # work_context 复用原生 build_worker_context + 附件 fetch 远程取
-python3 brain-mcp/selftest_housekeeping.py# housekeeping — reclaim + promote(薄包原生)
-python3 brain-mcp/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
-python3 brain-mcp/selftest_memory.py      # memory — read/search/write + 真 ADR ingest + list
-python3 brain-mcp/selftest_team.py        # team — roster + manifest + 执行器映射
-python3 brain-mcp/selftest_persona.py     # persona — hand 失明门(ADR 0011)
-python3 brain-mcp/selftest_multibrain.py  # 多脑 — create→executor-pull→complete(CC/Codex 各拉各的)
-python3 brain-mcp/selftest_notebook.py    # notebook — search/read/越界防护(隔离临时库)
-python3 brain-mcp/selftest_projector.py   # projector — roster→各执行器 subagent/注册物化
-bash team/bridge/project.sh cc           # projector:打印 CC 的 tool-hand 注册(物化)
+bash brain-mcp/run-selftests.sh           # ★ 一键全套门(自动 vendor 探测 + PYTHONPATH 引导 tests/ 下的 import _paths)
+# 单跑(selftests 现集中在 brain-mcp/tests/;须 PYTHONPATH=brain-mcp 让 import _paths 解析):
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest.py             # kanban — 隔离临时库 pull→own→progress→finish + block + list/boards
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_runid.py       # run-id 守卫 — 过期完成被原子拒
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_bridge.py      # bridge — 占位 heartbeat + 读信号 + 原生收尾
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_worker_context.py  # work_context 复用原生 build_worker_context + 附件 fetch 远程取
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_housekeeping.py# housekeeping — reclaim + promote(薄包原生)
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_project.py     # project — 显式>roots(repo根)>error、worktree 归并(假 ctx)
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_memory.py      # memory — read/search/write + 真 ADR ingest + list
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_team.py        # team — roster + manifest + 执行器映射
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_persona.py     # persona — hand 失明门(ADR 0011)
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_multibrain.py  # 多脑 — create→executor-pull→complete(CC/Codex 各拉各的)
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_notebook.py    # notebook — search/read/越界防护(隔离临时库)
+PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_projector.py   # projector — roster→各执行器 subagent/注册物化
+bash team/materialize/render/dispatch.sh cc   # projector:打印 CC 的 tool-hand 注册(物化)
 ```
 - kanban selftest 用 `OC_HERMES_SRC=vendor/hermes-agent` 直接 import 真 `kanban_db`,跑全闭环,不碰真实看板。
 - project/memory selftest 用临时目录/假 ctx —— 全离线、零花费。

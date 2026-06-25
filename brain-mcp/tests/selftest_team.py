@@ -22,7 +22,7 @@ def main():
     # 期望计数从 roster.yaml 实地派生(防硬编码漂移:角色增删时测试自动跟随,不再每次手改数字;
     # 仍能抓 roster_query / team_manifest / role_names 三处彼此或与文件的不一致 = 真·一致性不变量)。
     import yaml
-    _team_dir = os.environ.get("OC_TEAM_DIR", os.path.join(HERE, "..", "team"))
+    _team_dir = os.environ.get("OC_TEAM_DIR", os.path.join(HERE, "..", "..", "team"))
     with open(os.path.join(_team_dir, "core", "roster.yaml"), encoding="utf-8") as _rf:
         N = len(yaml.safe_load(_rf).get("roles", []))
     allr = TEAM.roster_query()
