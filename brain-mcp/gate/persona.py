@@ -72,7 +72,7 @@ def surface_for(p=None):
 def denied(tool_name):
     """call-time 兜底:cockpit-only 工具在手面被调时的早退 payload。
     正常情况下手面**根本不注册**这些工具(条件注册);本函数是 belt-and-suspenders,
-    防装配逻辑回归(team_api 内部仍带这层守卫)。"""
+    防装配逻辑回归(dispatch 内部仍带这层守卫)。"""
     return {
         "error": "orchestrator-only",
         "tool": tool_name,

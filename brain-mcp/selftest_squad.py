@@ -8,6 +8,8 @@ import os
 import sys
 import tempfile
 
+import _paths  # noqa: F401,E402  (restructure: brain-mcp 子目录入 sys.path → import registry/intent 下的模块)
+
 _ok = 0
 _fail = 0
 

@@ -40,13 +40,26 @@ def _load(p):
 # ── 1. 红线:意图层无 if-platform 分支 ────────────────────────────────────────────
 # 默认参数值(by="claude-code")是 passthrough 标签,允许;禁的是【按平台身份分支改行为】:
 # == / != / in (…) 对平台名字面的比较。intent 工具对调用它的是哪只手必须无感。
-_INTENT_FILES = ["work_api.py", "team_api.py", "learn_api.py", "recall_api.py",
+# restructure: 意图体已分 intent/{serve,control,cockpit};team_api 拆成 team_read+dispatch。按 basename 子树解析。
+_INTENT_FILES = ["work_api.py", "team_read.py", "dispatch.py", "learn_api.py", "recall_api.py",
                  "cockpit_api.py", "server.py"]
+
+
+def _find_in_subtree(base):
+    for root, _dirs, files in os.walk(HERE):
+        if "tests" in root.split(os.sep):
+            continue
+        if base in files:
+            return os.path.join(root, base)
+    return None
+
+
 _BRANCH = re.compile(r"""(==|!=)\s*["'](cc|codex|claude-code)["']|"""
                      r"""\bin\s*\(\s*["'](cc|codex|claude-code)["']""")
 violations = []
 for f in _INTENT_FILES:
-    src = open(os.path.join(HERE, f), encoding="utf-8").read() if os.path.isfile(os.path.join(HERE, f)) else ""
+    _p = _find_in_subtree(f)
+    src = open(_p, encoding="utf-8").read() if _p else ""
     for i, line in enumerate(src.splitlines(), 1):
         if _BRANCH.search(line):
             violations.append(f"{f}:{i}")

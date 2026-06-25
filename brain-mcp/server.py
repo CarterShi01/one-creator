@@ -2,7 +2,7 @@
 """brain-mcp · MCP server — one-creator's brain, exposed to Claude Code over MCP.
 
 三层纵切(docs/design/interaction-alignment.md §9):本文件 = **瘦装配器**,按 persona 条件注册
-L2 意图模块;所有 `@mcp.tool()` 意图体住在能力模块(work_api/team_api/learn_api/recall_api/cockpit_api),
+L2 意图模块;所有 `@mcp.tool()` 意图体住在能力模块(work_api/team_read/dispatch/learn_api/recall_api/cockpit_api),
 各模块薄包装 L3 原生适配层(kanban_tools/team_tools/routing/memory_tools/notebook_tools/reflux/
 housekeeping/plan_tools)。**手永不经 MCP 改 board 控制态**(complete/block 归 bridge 原生,ADR 0010)。
 
@@ -34,7 +34,8 @@ import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
-import team_api  # noqa: E402   (ORCHESTRATE 纵切,cockpit-only)
+import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
+import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 
@@ -85,10 +86,12 @@ work_api.register(mcp, io=_io, persona=_per)
 learn_api.register(mcp, io=_io, persona=_per)
 recall_api.register(mcp, io=_io, persona=_per)
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
-team_api.register_read(mcp, io=_io, persona=_per)
+# 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
+team_read.register(mcp, io=_io, persona=_per)
 # team 写/编排(commit/discuss)+ squad 管理 = cockpit-only(单写者 ADR 0009;worker 失明:wire 上连出现都不出现)。
+# 控制中心(模式 B):落卡/议事 → intent/control/dispatch。
 if PERSONA.TEAM_INTENTS <= _surface:
-    team_api.register_write(mcp, io=_io, persona=_per)
+    dispatch.register(mcp, io=_io, persona=_per)
     squad_api.register(mcp, io=_io, persona=_per)
 if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)

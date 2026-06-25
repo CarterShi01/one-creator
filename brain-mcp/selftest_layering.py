@@ -7,7 +7,7 @@
 守的不变量:
   1. 手面 ⊆ 13 意图全集;手面恰好 = 9 执行意图。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
-  3. team_*/降级原语 的 @mcp.tool def 只在 team_api/cockpit_api。
+  3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
   5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 按 surface 能力清单,ADR 0034)。
   6. (Phase B 加)命令 spec 无悬空工具引用,且引用面与 persona 对齐。
@@ -60,9 +60,11 @@ leaked = {f: [d for d in (DEM | TEAM) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(asy
 leaked = {f: ds for f, ds in leaked.items() if ds}
 check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/降级原语", not leaked, str(leaked))
 
-# ── 3. team_*/降级原语 的 @mcp.tool def 只在 team_api/cockpit_api ────────────────
-team_api_src, cockpit_src = _read("team_api.py"), _read("cockpit_api.py")
-check("team_* 的 @mcp.tool def 在 team_api.py",
+# ── 3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch / cockpit_api ──────
+# restructure: team_api 拆成 intent/serve/team_read(读) + intent/control/dispatch(写)。
+team_api_src = _read("team_read.py") + "\n" + _read("dispatch.py")
+cockpit_src = _read("cockpit_api.py")
+check("team_* 的 @mcp.tool def 在 team_read.py/dispatch.py",
       all(re.search(rf"def\s+{t}\b", team_api_src) for t in TEAM))
 check("降级原语的 @mcp.tool def 在 cockpit_api.py",
       all(re.search(rf"def\s+{d}\b", cockpit_src) for d in DEM))
@@ -70,7 +72,8 @@ check("降级原语的 @mcp.tool def 在 cockpit_api.py",
 # ── 4. 薄复用:每个 *_api import L3 适配层、不直接 import hermes_cli ──────────────
 ADAPTERS = {
     "work_api.py": ["kanban_tools"],
-    "team_api.py": ["team_tools", "routing", "plan_tools"],
+    "team_read.py": ["team_tools", "routing"],
+    "dispatch.py": ["plan_tools", "kanban_tools"],
     "learn_api.py": ["reflux"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
@@ -90,10 +93,10 @@ check("server.py 无条件注册 work/learn/recall",
 # ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
 m_team_gate = server_src.find("PERSONA.TEAM_INTENTS <= _surface")
 m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
-m_team_read = server_src.find("team_api.register_read(")
-m_team_write = server_src.find("team_api.register_write(")
+m_team_read = server_src.find("team_read.register(")
+m_team_write = server_src.find("dispatch.register(")
 m_cock = server_src.find("cockpit_api.register(")
-check("team_api 读/写拆注册(ADR 0041:register_read 无条件对手注册、register_write 在 TEAM_INTENTS 门后;cockpit 同)",
+check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch 在 TEAM_INTENTS 门后;cockpit 同)",
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
@@ -131,7 +134,7 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
-    import work_api, learn_api, recall_api, team_api, cockpit_api  # noqa: E402
+    import work_api, learn_api, recall_api, team_read, dispatch, cockpit_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -147,7 +150,8 @@ try:
         learn_api.register(m, io=_io, persona=persona_val)
         recall_api.register(m, io=_io, persona=persona_val)
         if P.TEAM_INTENTS <= surf:
-            team_api.register(m, io=_io, persona=persona_val)
+            team_read.register(m, io=_io, persona=persona_val)
+            dispatch.register(m, io=_io, persona=persona_val)
         if P.DEMOTED <= surf:
             cockpit_api.register(m, io=_io, persona=persona_val)
         tm = getattr(m, "_tool_manager", None)

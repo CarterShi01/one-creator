@@ -204,7 +204,7 @@ def main():
         import subprocess
         script = os.environ.get(
             "OC_DISCUSS_SCRIPT",
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "team", "discuss", "oc-discuss.py"))
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "oc-discuss.py"))  # restructure: sibling(同 bridge/dispatch/)
         print(f"bridge {card}: discuss skill → 起议事 driver {os.path.basename(script)}")
         r = subprocess.run([sys.executable, os.path.abspath(script), "--card-worker"], env=dict(os.environ))
         sys.exit(r.returncode)
