@@ -1,0 +1,25 @@
+# portfolio.schema.yaml — 持仓/现金/敞口快照
+# kind: observed —— 由 sources/broker.yaml 经 beancount/券商 API 归约,不手改。
+kind: observed
+type: object
+properties:
+  as_of: { type: timestamp }
+  base_currency: { type: string, example: "CNY" }
+  net_worth: { type: number }                 # 由 beancount 算到分,见 sources
+  cash: { type: number }
+  positions:
+    type: array
+    items:
+      type: object
+      properties:
+        symbol: { type: string }
+        asset_class: { type: string, enum: [equity, crypto, fund, bond, cash, other] }
+        quantity: { type: number }
+        value: { type: number }
+        weight: { type: number }              # 占净值比,situational/policy 用它判敞口
+      required: [symbol, value]
+  exposure:                                    # 归约出的聚合,policy 阈值直接读
+    type: object
+    additionalProperties: { type: number }
+    example: { crypto: 0.42, equity: 0.30 }
+required: [as_of, positions]

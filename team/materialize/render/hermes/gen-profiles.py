@@ -108,12 +108,15 @@ def main(roster_path=None):
         # config overrides(install-team merge 进 native config.yaml)
         cfg = {
             "model": {"default": ident["model"]},
-            "toolsets": res["toolset"],
             "agent": {"disabled_toolsets": m["enforcement"]["disabled_toolsets"]},
             "mcp_servers": {
                 name: _mcp_cfg(tools[name]) for name in res["mcp"] if name in tools
             },
         }
+        # ★toolsets 非空才写(规则#3 全开)；空列表 = 规则#1「只给列的」= 零工具陷阱 → 省略 key。
+        # kind 收敛后 res["toolset"] 恒空(toolset 已非资源 kind),此处天然不写。
+        if res.get("toolset"):
+            cfg["toolsets"] = res["toolset"]
         # 路由 scope(可选):编排者角色声明 `routes: <selector>`(组织树某子树)→ 物化成
         # kanban.routing_scope 名单,喂给 hermes-patch 0002(native decompose 只在该子树里路由)。
         # 自动去掉自己防自环;未声明 routes = 不写 = native 全表(向后兼容)。组织树语义只在这翻译,

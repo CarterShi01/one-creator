@@ -29,9 +29,6 @@ roles:
       skills:
         - { id: route-decompose, name: "目标拆解与路由", description: "把目标拆成看板卡、按 description 路由到角色", tags: [orchestration, kanban] }
     bind:
-      - { toolset: hermes-cli }
-      - { toolset: kanban }
-      - { toolset: memory }
       - { skill: kanban-orchestrator }   # 个体能力:有它=能拆卡(取代 spawn:orchestrator 的语义)
 
   # ── 执行 leaf:cc 手,组级 skill/plugin 自动继承,个体补充──
@@ -42,10 +39,6 @@ roles:
       skills:
         - { id: backend-impl, name: "后端实现", description: "实现后端逻辑并开 draft PR", tags: [backend, implementation], outputModes: ["draft-pr"] }
     bind:
-      - { toolset: hermes-cli }
-      - { toolset: terminal }
-      - { toolset: file }
-      - { toolset: code_execution }
       - { skill: autonomous-ai-agents }
       - { skill: writing-plans }
       - { cc-plugin: official/commit-commands }   # 个体 plugin;backend-development 由组级 binding 继承
@@ -57,6 +50,4 @@ roles:
       summary: "毒辣早期投资人(项目级:idea-factory):对一条 idea 做 founder-fit 极限拷打,默认拒投。【交付物】裁决(投/试/毙)+objections。【不做】执行/建卡/merge。"
       skills:
         - { id: vc-screen, name: "idea 拷打", description: "founder-fit 优先的早期 idea 批判与裁决", tags: [evaluation, vc] }
-    bind:
-      - { toolset: hermes-cli }
-      - { toolset: file }     # 人设/打法在 SOUL(roles/ruthless-vc.md);CC 侧默认 read_only(tool-policy)
+    # 资源全由组级 binding 继承(全 CC 手共享 document-skills);人设/打法在 SOUL(roles/ruthless-vc.md);CC 侧默认 read_only(tool-policy)

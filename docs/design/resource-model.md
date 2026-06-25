@@ -2,7 +2,7 @@
 doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
 adrs: ["0047", "0048", "0034", "0036", "0044", "0024"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-06-25"
 ---
 
 # 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
@@ -145,6 +145,59 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 - **心智模型**:core = 源码;manifest = 编译器 IR;hands = 后端代码生成器;hooks = 全局 lint;squad = 运行期加载哪些模块。**创始人只需记"源码 = core 两个文件",其余是编译器。**
 - 详见 [`team/core/README.md`](../../team/core/README.md)。
 
+## 10. 资源 kind 收敛 + 拆卡是实例级能力(2026-06-25 定稿)
+
+把"资源 kind"收敛到**只有真·分发资源**,引擎原生/底座/调度/系统能力各归其位。判据:**这个东西是"从生态获取来、per-profile 分发"的吗?** 是 → kind;否 → 别塞进资源注册表。
+
+### 10.1 kind 只剩三个:`skill / mcp / cc-plugin`
+
+| 原 kind | 去向 | 为什么 |
+|---|---|---|
+| `skill` | **保留**(标准件·内容) | 跨 L2 SKILL.md,per-profile 分发 |
+| `mcp` | **保留**(标准件·服务,含 stdio 本地 / http 服务) | MCP 协议,per-profile 绑 + gateway 收窄 |
+| `cc-plugin` | **保留**(个性化·CC) | CC 专属 bundle,per-profile 装 |
+| `toolset` | **删** | = 引擎原生工具面(Hermes profile toolsets / CC `tools:` 白名单),不是获取来的资源;见 §10.2 |
+| `cli` | **删**(已落 2026-06-24) | = 底座二进制(gh / 扫描器),按名直接调,不绑角色/不进 gateway |
+
+### 10.2 引擎原生工具(原 `toolset`)= 引擎默认,不进资源注册表
+
+官方依据:Hermes `model_tools.get_tool_definitions`(`vendor/hermes-agent/model_tools.py`)—— **不写 `enabled_toolsets` → 默认全部 toolset**(规则#3);写 `disabled_toolsets` → 全部减 disabled(规则#2)。CC(`code.claude.com/docs/.../sub-agents`)—— subagent **省略 `tools:` 即继承全部内置**,原生工具是 harness 自带、无需注册。
+
+→ 所以 OC **不声明 `toolset` 资源、不在 roster 绑 toolset**:
+- **执行角色**:不 emit `toolsets:` → 引擎默认全开;`disabled_toolsets`(profile 字段,引擎原生命名,passthrough)保留作"减法旋钮"。
+- **CC 侧**:`tool-policy.yaml` → subagent `tools:` 白名单收窄(原生工具,非资源)。
+- 引擎工具是 **per-hand 引擎面**,不是跨生态分发的资源,故不在 `core/resources.yaml`。
+
+### 10.3 OC 自建系统能力 = `mcp` + `tags: [system]`(不新增 kind)
+
+OC 自己造的系统模块能力(team-ops 流水线、oc-workflows、未来 notebook/adr/org 模块内部),**暴露给 LLM profile 当工具用的唯一正路就是 MCP**(typed、可发现、tool-use 路由)。本质区别不是"本地 vs 部署服务"——**MCP 有 stdio(本地子进程,如 team-ops)和 http(部署服务,如 lark)两种 transport**,都是 mcp。
+- OC 自建系统 mcp(team-ops / oc-workflows)打 **`labels.tags: [system]`** 标系统内;外部借来的(lark/notion/playwright/a-*)不标。
+- **`tags` vs `label` 键**:tags = labels 里的自由字符串数组(无 key、当前 selector 查不了、纯分组);label 键 = 有名坐标(`kind`/`hand`/`project`/`division`,硬轴驱动 resolve)。`system` 用 tag 足够(只需"知道它是系统内的");将来要 selector 强搜再升 label 键 `origin`。
+- 模型:**OC 一级系统模块 = 一个 LLM profile + 它的系统 mcp(tags:system)**。team-ops = team-builder profile + team-ops mcp;notebook/adr 模块照此复制。
+
+### 10.4 workflow 非 kind;cron = 触发器
+
+OC workflow 是**数据**(`workflows/*.yaml`),对 LLM 的暴露面 = `oc-workflows` mcp 的 `run_workflow`/`list_workflows`(已是 mcp,tags:system)。**workflow 不是资源 kind**(`RESOURCE_KINDS` 本就不含它)。**cron** 是 workflow 的另一触发器(`--no-agent --script`),非资源。一条 workflow 可两路触发:LLM 调 `run_workflow` / cron 定时。
+
+### 10.5 ★拆卡(decompose)是实例级系统能力,不是 profile 属性★
+
+**这是本轮最重要的认知纠偏。** 原生 Hermes `kanban_decompose.py`(`vendor/hermes-agent/hermes_cli/`)docstring 定论:
+- 拆卡由 **`hermes kanban decompose` 或 gateway dispatcher 的 auto-decompose 循环**触发;读 **profile roster(名+描述)**,让**辅助模型 `auxiliary.kanban_decomposer`** 返回任务图 → 原子建子卡、连 root、root `triage→todo`。
+- 拆卡是**系统行为**(dispatcher + aux 模型 + DB 原子写),**不是某个 profile 调工具**;路由靠 roster 的 `description`(选错回落 `default_assignee`)。
+- "orchestrator profile" = root/triage 任务的 **assignee**(子卡全完后醒来判完成/加卡),任何 profile 可当,无需特殊配置。
+
+→ **拆卡的真开关 = 实例 `config.yaml`**:`auto_decompose: true` + `auxiliary.kanban_decomposer`(模型)+ `dispatch_in_gateway: true`(OC 已全配)。**profile 侧零配置**:只需有好 `description`(被路由)。
+
+**推论**:
+- `toolset`(含 kanban)删除**不影响拆卡** —— 拆卡从不在 profile 的 toolsets 里。worker 领卡时 `HERMES_KANBAN_TASK` 自动给 kanban 工具(用于 complete/heartbeat/在递归子拆里 create);顶层拆卡走座舱 `team_commit`(brain-mcp 单写者,persona 闸,ADR 0009)。两路都不读 profile toolsets。
+- `kanban-orchestrator` skill + `is_orchestrator` = **纯 OC 层 sugar**(OC 的 `/work plan` 路由 + `team_surface` 显示 + SOUL know-how),**原生拆卡不需要它**。保留与否是 OC 路由面的事,与拆卡能力无关。
+
+### 10.6 schema 设计(扁平 union,非 per-kind 子 schema)
+
+`resources.schema.json` 每条 = 扁平对象:`name` + `labels{kind, hand, project, division?, tier?, tags?, substrate?}` + **top-level 标准协议字段**(`transport`/`endpoint`/`identity` for mcp · `license` for cc-plugin)+ `metadata`(松散)。设计规则(schema 自述):**top-level 只放行业标准协议字段;OC 分类全进 labels;松散进 metadata**。是 **K8s 式 envelope + kind 判别**,**非** per-kind `if/then` 条件 schema —— kind↔字段匹配靠约定/description,不被 schema 强制(`additionalProperties:false` 只挡未知字段)。标准字段集小(4 个)时够用;膨胀了再升 per-kind 子 schema。
+
+---
+
 ## 关联
 - [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
-- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)。ADR 0047 / 0048。
+- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)(资源模型 E1-E6)· [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md)(§10 kind 收敛:删 toolset + tags:system 落地)。ADR 0047 / 0048。

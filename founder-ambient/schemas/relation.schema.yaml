@@ -1,0 +1,19 @@
+# relation.schema.yaml — 人际图:谁→角色→信任→最近交互
+# kind: declared —— 关系的"意义/角色/信任"是人声明的;最近交互时间可由 observed(IM/日历)回填。
+kind: declared
+type: object
+properties:
+  people:
+    type: array
+    items:
+      type: object
+      properties:
+        name: { type: string }
+        handle: { type: string, example: "@zhang" }
+        role: { type: string, enum: [investor, partner, builder, mentor, customer, friend, family, other] }
+        trust: { type: string, enum: [high, medium, low] }
+        cadence: { type: string, example: "monthly" }   # 期望联系节奏
+        last_touch: { type: timestamp }                  # observed 可回填(IM/日历)
+        notes: { type: string }
+      required: [name, role]
+required: [people]

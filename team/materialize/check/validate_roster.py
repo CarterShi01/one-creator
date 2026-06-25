@@ -160,9 +160,9 @@ def main():
     # 4d. 无 profile-less 持久资源(ADR 0048/E5):每个【资源(citizen)】必须被某 binding 给出(归属);
     #     ★声明即绑:只要被任一 binding/bind 的 give 引用即非孤儿——哪怕 selector 当前匹配 0 角色
     #     (如远程手桥 a-browser/a-cu/a-win → hand==codex,暂无 codex 角色,仍是"给 codex 手"的明确归属,非遗忘)。
-    #     toolset = 引擎原生工具面不经 bind(结构性底座,待 §8 移出),kind 豁免。
-    #     (cli 已移出资源注册表:底座二进制 gh/扫描器,按名直接调,见 resources.yaml team-ops glue 注。)
-    SUBSTRATE_KINDS = {"toolset"}
+    #     toolset/cli 已移出资源注册表(引擎原生工具面/底座二进制 gh/扫描器,按名直接调,非可分发资源)
+    #     → kind 收敛后无 kind 级豁免:所有 citizen(skill/mcp/cc-plugin)必绑。
+    SUBSTRATE_KINDS = set()
     bound_res = set()
     for r in roles:
         for k, names in rres.resolve_resources(r, roster).items():
@@ -194,7 +194,7 @@ def main():
             want = rres.resolve_resources(r, roster)
             for kind in ("skills", "mcp", "plugins", "toolsets"):
                 gk = {"skills": "skill", "mcp": "mcp", "plugins": "cc-plugin", "toolsets": "toolset"}[kind]
-                if sorted(got.get(kind, [])) != want[gk]:
+                if sorted(got.get(kind, [])) != want.get(gk, []):
                     errs.append(f"[漂移] {n}.{kind}:resources.json={got.get(kind)} != resolve={want[gk]}(跑 gen-profiles)")
 
     # 6. handoff↔hand
@@ -245,7 +245,7 @@ def main():
     FLAT_CAP = 12
     for r in roles:
         res = rres.resolve_resources(r, roster)
-        ntool = len(res["mcp"]) + len(res["toolset"])
+        ntool = len(res["mcp"]) + len(res.get("toolset", []))
         if ntool > FLAT_CAP:
             warns.append(f"[别铺平] {r.get('name')} 暴露 {ntool} 个 tool(mcp+toolset)> 软上限 {FLAT_CAP}")
 

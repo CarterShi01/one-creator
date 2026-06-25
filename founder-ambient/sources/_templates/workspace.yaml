@@ -1,0 +1,14 @@
+# sources/workspace.yaml — 声明"系统构建环境怎么采"
+id: workspace
+domain: workspaces
+# 多采集件聚合(每个满足 workspace.schema 的一部分):
+collectors:
+  - provider: github            # 复用 dogsheep/github-to-sqlite:repo/commit/CI
+    scope: [repos, commits, actions]
+  - provider: host-probe        # 薄 runner:df/uptime/服务探针
+    metrics: [disk_used_pct, services_status]
+  - provider: activitywatch     # 可选:本地活动 lifelog
+    optional: true
+output:
+  derived: derived/workspaces.amb.yaml
+secrets_from: env

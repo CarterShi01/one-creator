@@ -1,0 +1,18 @@
+# founder.policy.yaml — 声明式阈值(样板)
+# 求值不在本模块:Hermes cron 跑 reflect → 命中 → 写进 situational/ → ambient-officer 处置。
+# 含真实阈值的私有版本另存 ../<name>.local.yaml(gitignore)。
+policies:
+  - id: crypto-exposure-cap
+    when: { domain: portfolios, path: exposure.crypto, op: gt, value: 0.35 }
+    severity: warn
+    action: { notify: feishu, ask_brain: true, message: "crypto 敞口超 35%,要不要 rebalance?" }
+
+  - id: build-disk-pressure
+    when: { domain: workspaces, path: "machines[role=build].disk_used_pct", op: gt, value: 85 }
+    severity: warn
+    action: { notify: feishu, ask_brain: false, message: "build 机磁盘 >85%,建议清理" }
+
+  - id: relation-stale
+    when: { domain: relations, path: "people[trust=high].last_touch", op: stale_for, value: 21d }
+    severity: info
+    action: { notify: todo, ask_brain: false, message: "高信任关系 3 周无联系" }

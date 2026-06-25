@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "team resources registry (统一资源注册表)",
-  "description": "资源(skill/mcp/cli/cc-plugin/toolset)单一真相源。top-level 只放协议标准字段(Agent Skills/MCP);OC 分类(kind/hand/project/division/tier/tags/substrate)全进 labels;松散元数据进 metadata(ADR 0047)。",
+  "description": "资源(skill/mcp/cc-plugin)单一真相源。top-level 只放协议标准字段(Agent Skills/MCP);OC 分类(kind/hand/project/division/tier/tags)全进 labels;松散元数据进 metadata(ADR 0047)。toolset/cli 已移出(引擎原生工具面/底座二进制,非可分发资源)。",
   "type": "object",
   "required": [
     "resources"
@@ -30,7 +30,7 @@
             ],
             "properties": {
               "kind": {
-                "description": "资源类型判别(值域=core/labels.yaml.dimensions.kind,validate_roster 校验)。skill=Agent Skills · mcp=MCP · cc-plugin=CC 手格式 · toolset=引擎原生底座。",
+                "description": "资源类型判别(值域=core/labels.yaml.dimensions.kind,validate_roster 校验)。skill=Agent Skills · mcp=MCP · cc-plugin=CC 手格式。",
                 "type": "string"
               },
               "hand": {

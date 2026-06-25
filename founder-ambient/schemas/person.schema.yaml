@@ -1,0 +1,26 @@
+# person.schema.yaml — 你是谁 + 当前状态(人设向量)
+# kind: declared —— 人手写。这是权威设定,不是采集副产物。
+kind: declared
+type: object
+properties:
+  identity:
+    type: object
+    properties:
+      name: { type: string }
+      role: { type: string, example: "solo founder" }
+      timezone: { type: string, example: "Asia/Shanghai" }
+      location: { type: string }
+    required: [name, role]
+  # 给 agent 用的"人设向量":大脑规划前读这几个值决定怎么对你
+  context:
+    type: object
+    properties:
+      currently_focused_on: { type: string, example: "ambient-as-code schema" }
+      bandwidth: { type: string, enum: [high, medium, low] }
+      mood_hint: { type: string }
+      hard_constraints:
+        type: array
+        items: { type: string }
+        example: ["不接外部承诺", "深度工作时段 9-12"]
+  updated_at: { type: timestamp }
+required: [identity]

@@ -1,0 +1,35 @@
+# situational.schema.yaml — 态势 digest,喂给 brain role 的产物
+# 由 reflect job(Hermes cron,同 learning-loop Line B)周期生成:
+#   declared + derived  →  diff/聚合  →  policy 命中  →  这份 digest
+kind: observed
+type: object
+properties:
+  generated_at: { type: timestamp }
+  # 命中 policy 且需要你/大脑动作的事
+  alerts:
+    type: array
+    items:
+      type: object
+      properties:
+        domain: { type: string, example: "portfolios" }
+        severity: { type: string, enum: [info, warn, critical] }
+        message: { type: string }
+        policy: { type: string }              # 命中的 policy id
+  # 人话摘要(不一定 alert,只是值得知道)
+  digest:
+    type: array
+    items: { type: string }
+    example:
+      - "workspace/build-machine: disk > 85%, 建议清理"
+      - "portfolio: crypto 敞口 42%,超阈值 35%"
+      - "relation @张某: 3 周无联系"
+  # ★ 直接注入 ambient-officer 的 context block
+  context_for_brain:
+    type: object
+    properties:
+      current_focus: { type: string }
+      available_bandwidth: { type: string, enum: [high, medium, low] }
+      blocking:
+        type: array
+        items: { type: string }
+required: [generated_at, context_for_brain]

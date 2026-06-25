@@ -87,7 +87,7 @@
     },
     "resourceRef": {
       "type": "object",
-      "description": "一份资源引用:skill/mcp/cc-plugin/toolset 之一,值=对应 registry 的 key。mcp 可附 allow(工具 allow-list)。",
+      "description": "一份资源引用:skill/mcp/cc-plugin 之一,值=对应 registry 的 key。mcp 可附 allow(工具 allow-list)。(toolset/cli 已非资源 kind:引擎原生工具面靠 disabled_toolsets 减法。)",
       "additionalProperties": false,
       "properties": {
         "skill": {
@@ -97,9 +97,6 @@
           "type": "string"
         },
         "cc-plugin": {
-          "type": "string"
-        },
-        "toolset": {
           "type": "string"
         },
         "allow": {
@@ -124,11 +121,6 @@
         {
           "required": [
             "cc-plugin"
-          ]
-        },
-        {
-          "required": [
-            "toolset"
           ]
         }
       ]
@@ -199,7 +191,7 @@
         },
         "bind": {
           "type": "array",
-          "description": "个体资源(语法糖 = select: name==<this>)。组级/共享资源用顶层 bindings。toolsets 也走这里(give:{toolset:...})。",
+          "description": "个体资源(语法糖 = select: name==<this>)。组级/共享资源用顶层 bindings。",
           "items": {
             "$ref": "#/$defs/resourceRef"
           }

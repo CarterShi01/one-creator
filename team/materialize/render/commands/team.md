@@ -47,7 +47,7 @@ surfaces: [cc, codex]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。
 
 ## C. `/team enable|disable <资源…>` → 配本地队(开关资源)
 把资源在这只手上 开/关。**真相写脑侧 `projects/<slug>/squad.yaml`(按 slug,ADR 0039)** + 本地 squad 缓存——写进脑即当场持久 + 任何手按同一 slug 都可见(故无 save 一说)。
-覆盖 4 类 kind:`profile`(角色)/ `skill` / `mcp` / `plugin`(`cli`/`toolset` 不是手侧 toggle,不收)。
+覆盖:`profile`(角色)/ `skill` / `mcp` / `cc-plugin`(`toolset`/`cli` 已非资源 kind=引擎原生工具面/底座,不是手侧 toggle,不收)。
 
 机制(选 B,2026-06-22):**所有 OC 角色都已加载(全加载),运行期由 PreToolUse 门按 squad 收窄** —— 默认(未配置 squad)**门全拦 OC 角色 = 就当没 team**;`/team enable` 后该角色即被放行。**门每次调用 live 读 squad 缓存 → enable/disable 即时生效、无需重启**。
 

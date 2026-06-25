@@ -46,6 +46,7 @@ last_reconciled: "2026-06-18"
 | [`team-layout.md`](team-layout.md) | **team/ 顶层目录设计**:一源(core)+ 确定性编译器(materialize:resolve→check→assemble→render→install)+ team-builder 治理工具箱(team-ops)+ 验证(eval)· team↔brain-mcp 边界 · 完整文件映射 · 高层迁移波次 | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 |
 | [`team-layout-execution-plan.md`](team-layout-execution-plan.md) | **team/ 重组执行落地计划**:per-file 迁移 + 引用依赖图(什么会断)+ 共享库 shim 三步 + 9 波逐步(文件/改行/CI/验收/回滚)· 基线 master f1d8a41 | 0016 · 0034 · 0036 · 0021 · 0039 |
 | [`resource-model-execution-plan.md`](resource-model-execution-plan.md) | **资源模型落地计划**:E1-E6(routing 守门/squad 语义/gateway 收窄/Mode-A 供给/不变式/base profile)· 反杂质红线 · 明确不做 | 0047 · 0048 |
+| [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md) | **资源 kind 收敛落地**:删 toolset(引擎默认全开)· OC 系统能力=mcp+tags:system · 拆卡是实例级(profile 零配)· per-file + 空 toolsets 省略 key 陷阱 | 0047 · 0048 · 0036 · 0034 |
 | [`capability-materialization.md`](capability-materialization.md) | **能力 kind 与物化诊断**:三类资源(可投影/手特化/peer)· cc-plugin 正名 · (kind×hand) 物化器现状缺口与根因 | 0024 · 0036 · 0038 · 0039 |
 | [`onboarding.md`](onboarding.md) | **接入/初始化**:oc-init 两动词(接入 + --refresh)· 锚驱动隔离(没锚=硬静默零污染)· 机器前置惰性确保 · 当前软隔离的差距(目标态设计) | 0039 · 0038 · 0007 |
 | [`info-interaction.md`](info-interaction.md) | **外部信息交互·总览**:A/B双线 · 种类×方向 · L1/L2/L3 + N×M→N+M · 三角色目录 · 章节地图 | 0044 |

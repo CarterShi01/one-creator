@@ -52,8 +52,8 @@ metadata:
 - 干净可抄 → 复用;没有/不对位/很薄 → 自写。
 
 ## 5. 写 / 取(落进 as-code,用 file 工具直接编辑)
-- **L1 装备**:自写 skill → `team/skills/<name>.md`(SKILL.md 格式);mcp/cli/plugin/toolset → `team/core/resources.yaml` 加一条(带 `labels`,ADR 0036)。
-  - **🔒 无飘铁律(ADR 0047/0048,E5=`validate_roster` 4d 硬门)**:加 citizen(skill/mcp/cc-plugin)→ **必须当场在 `roster.yaml` 绑给 ≥1 profile**(per-role `bind:` 或组级 `bindings:` selector),**不许只登记不绑**(孤儿=CI 红)。若是**底座 infra**(共享运行服务/远程手桥等普遍前提)→ 资源条目加 `substrate: true`(不绑;cli/toolset 由 kind 自动豁免)。区分:内容件(拷进 profile)vs 服务件(leaf mcp,持指针)。
+- **L1 装备**:自写 skill → `team/skills/<name>.md`(SKILL.md 格式);mcp/cc-plugin → `team/core/resources.yaml` 加一条(带 `labels`,ADR 0036)。(toolset/cli 已非资源 kind:引擎原生工具面/底座二进制,不登记。)
+  - **🔒 无飘铁律(ADR 0047/0048,E5=`validate_roster` 4d 硬门)**:加 citizen(skill/mcp/cc-plugin)→ **必须当场在 `roster.yaml` 绑给 ≥1 profile**(per-role `bind:` 或组级 `bindings:` selector,声明即绑),**不许只登记不绑**(孤儿=CI 红)。kind 收敛后无 kind 级豁免。区分:内容件(拷进 profile)vs 服务件(leaf mcp,持指针)。
 - **L2 角色**:`roles/<相近>.md` 起底改 SOUL → `roster.yaml` 加一行(labels 两轴 + descriptor;项目专属加 `project:<slug>`)。
 - **边界写进 `description`**(【交付物】/【不做】)——那是唯一路由面(ADR 0033)。
 
