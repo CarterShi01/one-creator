@@ -7,19 +7,10 @@
 # notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/notebook-manager). Managed by the notebook-manager profile; exposed to hands at container /notebook.
 /notebook/
 
-# founder-ambient (ambient-as-code): glue is committed (scheme/schemas/templates/sources/docs);
-# real personal data is NEVER committed (would land in GitHub history = one-way door, breaks
-# core-exposed-security-zoning). Graduates to its own private repo `founder-ambient-data` later.
-# See founder-ambient/README.md.
-/founder-ambient/declared/*.local.md
-/founder-ambient/snapshots/*
-!/founder-ambient/snapshots/README.md
-/founder-ambient/derived/*
-!/founder-ambient/derived/README.md
-/founder-ambient/situational/*
-!/founder-ambient/situational/README.md
-!/founder-ambient/situational/situational.template.yaml
-/founder-ambient/policies/*.local.yaml
+# founder-ambient: ambient.md (template) is committed; the founder's real world data
+# (ambient.local.md) is NEVER committed — it'd land in GitHub history (one-way door),
+# breaking core-exposed-security-zoning. See founder-ambient/README.md.
+/founder-ambient/*.local.md
 
 # Secrets / runtime state — never commit.
 /.env

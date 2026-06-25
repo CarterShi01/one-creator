@@ -1,6 +1,6 @@
 # TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 materialize/views/gen-team.sh)
 
-**30 个 agent 角色 · 13 个 division**。元数据真相源=`core/roster.yaml`;身份=`core/roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`core/resources.yaml`;安装=`materialize/install/install-team.sh`(team→hermes-home,单向)。
+**31 个 agent 角色 · 13 个 division**。元数据真相源=`core/roster.yaml`;身份=`core/roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`core/resources.yaml`;安装=`materialize/install/install-team.sh`(team→hermes-home,单向)。
 
 > 手: hermes=脑原生 · claude-code · codex。
 
@@ -87,6 +87,7 @@
 
 | 角色 | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|
+| ambient-officer | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。【交付物】结合 ambient 的规划应对提案报告。【不做】不改世界 / 不改声明文件 / 不绕门对外发,只读与提案、人决策门。 | research |  | hermes |  |
 | info-interaction-officer | 信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。 |  | mcp:lark, mcp:notion, mcp:oc-workflows | hermes |  |
 | oc-revolution | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision |  | hermes |  |
 | team-builder | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | github, research, skill-creator, team-ops-lifecycle | mcp:team-ops | hermes |  |
