@@ -7,10 +7,9 @@
 # notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/notebook-manager). Managed by the notebook-manager profile; exposed to hands at container /notebook.
 /notebook/
 
-# founder-ambient: ambient.md (template) is committed; the founder's real world data
-# (ambient.local.md) is NEVER committed — it'd land in GitHub history (one-way door),
-# breaking core-exposed-security-zoning. See founder-ambient/README.md.
-/founder-ambient/*.local.md
+# founder-ambient: both ambient.md (template) AND ambient.local.md (real record) are tracked —
+# 创始人决定把 ambient 跟项目一起维护在 repo（2026-06-25）。⚠️ ambient.local.md 含人设/人脉/财务，
+# 仅在 repo 私有的前提下提交;若 repo 改公开务必先移出。
 
 # Secrets / runtime state — never commit.
 /.env

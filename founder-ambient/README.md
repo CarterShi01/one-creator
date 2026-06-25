@@ -14,33 +14,30 @@
 - 任何"基于 ambient 的分析 / 规划 / 建议"，都是**消费者**（读 ambient 的大脑角色）的职能，**不写进 ambient**。
 - 类比：ambient = 体检报告上的**原始数值**；诊断是医生的事，不会被写回数值表。
 
-**③ 数据层 vs 消费层 + 归属隔离（架构硬规则）**
+**③ 数据层 vs 消费层（架构硬分离）**
 ```
-┌─ 模板/scheme（repo · committed）= ambient 长什么样 ───────────┐
-│  founder-ambient/ambient.md    字段结构(只有"填事实"的位置)   │
-│  founder-ambient/README.md     定位/边界(本文件)             │
-└──────────────────────────────────────────────────────────────┘
-┌─ 真实记录（隔离 · 只 ambient-officer 能感知）─────────────────┐
-│  hermes-home/profiles/ambient-officer/ambient.local.md         │  只有事实·无判断
-│  (在角色私有 profile 目录;不在共享 /one-creator 树;不进备份)  │
-└────────────────────────────┬──────────────────────────────────┘
-                            │ 只有 ambient-officer 读它自己这份私有记录
+┌─ 数据层 = ambient（数字孪生 · 纯记录 · 不推理 · 跟项目一起维护在 repo）──┐
+│  founder-ambient/ambient.md        模板/字段结构(committed)            │  只有事实
+│  founder-ambient/ambient.local.md  你的真实记录(已 track,跟项目走)     │  无判断
+└────────────────────────────┬────────────────────────────────────────────┘
+                            │ 它就是一份档案;ambient-officer 读它
                             ▼
 ┌─ 消费层 = 推理在这里，不在 ambient ────────────────────────────┐
 │  team/core/roles/ambient-officer.md：读记录 → 判断/规划/提案   │  推理属于角色
 └────────────────────────────────────────────────────────────────┘
 ```
-> 两条不变式:**①** ambient 里永远只有"记录",判断只在消费层(角色);**②** 真实记录**只放在 ambient-officer 私有 profile 目录**、不挂进共享 `/one-creator` 树 —— **别的 profile 感知不到**。(OC 单容器下 profile 非硬 FS 沙箱,这是"按归属位置隔离":数据只在它私有空间、不在任何共享面、只它的 context 引用;要硬 OS 强制得另起实例,过度。)
+> 关键不变式：**founder-ambient/ 里永远只有"记录"，没有一行"判断/结论"**；推理只允许在消费层（角色）。
 
 ## 它记录什么（5 类创始人信息）
 人设 · 工作/系统构建环境 · 人际关系 · 投资/财务 · 其它。字段见 [`ambient.md`](ambient.md) 模板——全是"填事实"，没有"下结论"的位置。
 
 ## 怎么用
-- **填记录**：在 ambient-officer 私有 profile 目录维护 `ambient.local.md`（host 路径 `hermes-home/profiles/ambient-officer/ambient.local.md`；结构照 [`ambient.md`](ambient.md) 模板填）。只在这一处，别的 profile 看不到。
-- **被读**：`ambient-officer` 角色读它自己这份私有记录去做判断/规划。**ambient（记录）不参与那一步。**
+- **填记录**：直接编辑 `founder-ambient/ambient.local.md`（跟项目一起维护、版本化；结构照 [`ambient.md`](ambient.md) 模板）。
+- **被读**：`ambient-officer` 角色读这份记录去做判断/规划。**ambient（记录）不参与那一步。**
 
-## 隐私 / 隔离
-真实记录 `ambient.local.md` 三重不外泄:**① 不进 GitHub**（gitignore）· **② 不进 notebook 备份**（hermes-home `/profiles/*/*`）· **③ 不在共享 `/one-creator` 树**——只在 ambient-officer 私有 profile 目录。撞 [[core-exposed-security-zoning]] 红线的东西,只有这一只角色碰得到。`ambient.md`（模板,无真实数据）照常提交。
+## 隐私（创始人决定:跟项目一起维护）
+`ambient.local.md` 现**已 track 进 repo**（创始人 2026-06-25 决定跟项目一块维护/版本管理）。
+⚠️ 它含人设/人脉/财务——**仅在 OC repo 私有的前提下提交**;若 repo 改为公开,务必先把它移出（撞 [[core-exposed-security-zoning]] 红线）。
 
 ## 为什么这么简单（设计取舍，也是定位的延伸）
 消费者是 LLM，它读结构化 markdown 就够了 → ambient 只是一份 markdown **记录**，无 schema / 采集管线 / MCP / 端点。
