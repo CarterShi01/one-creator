@@ -26,7 +26,19 @@ import tempfile
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))  # ingest→pipeline→team-ops→team→repo
+
+
+def _repo_root(start):
+    # restructure: sourcing 迁入 brain-mcp/bridge/sourcing/;向上找含 team/+brain-mcp/ 的 repo 根(深度无关)
+    d = start
+    while d != os.path.dirname(d):
+        if os.path.isdir(os.path.join(d, "team")) and os.path.isdir(os.path.join(d, "brain-mcp")):
+            return d
+        d = os.path.dirname(d)
+    return os.path.dirname(os.path.dirname(os.path.dirname(start)))  # 兜底:sourcing→bridge→brain-mcp→repo
+
+
+REPO = _repo_root(HERE)
 
 
 def locate(hand, config_dir, name):

@@ -7,7 +7,7 @@ tc_LN01() {
   local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
-  local out; out="$(python3 "$REPO_DIR/team/team-ops/pipeline/ingest/learn-skill.py" --name ln01-skill \
+  local out; out="$(python3 "$REPO_DIR/brain-mcp/bridge/sourcing/learn-skill.py" --name ln01-skill \
       --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/core/skills/ln01-skill.md" ] \
@@ -42,7 +42,7 @@ tc_LN03() {
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/core/resources.yaml"
   printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
-  local out; out="$(python3 "$REPO_DIR/team/team-ops/pipeline/ingest/promote-learned.py" --role dev --skill cand-x \
+  local out; out="$(python3 "$REPO_DIR/brain-mcp/bridge/sourcing/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/cand-x.md" ] \

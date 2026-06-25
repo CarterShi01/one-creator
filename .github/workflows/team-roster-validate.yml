@@ -32,7 +32,7 @@ jobs:
       - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
         run: python3 team/materialize/render/plugins.py --selftest
       - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)
-        run: python3 team/team-ops/pipeline/ingest/reverse-import.py --selftest
+        run: python3 brain-mcp/bridge/sourcing/reverse-import.py --selftest
       - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
         run: python3 brain-mcp/native/team/routing.py
       - name: resource_pk selftest(资源 PK:同 kind 候选 相关度+采用度 排序)
