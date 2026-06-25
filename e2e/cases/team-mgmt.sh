@@ -20,32 +20,33 @@ tc_TM02() {
   if [ "${divs:-0}" -ge 8 ]; then case_pass "$divs divisions, executor=claude-code"; else case_fail "too few divisions: $divs"; fi
 }
 
-CASE TM03 team-mgmt auto "core engineering roles present (dev/qa/architect/security) and are executors (hand!=none)"
+CASE TM03 team-mgmt auto "core engineering roles present (dev/qa/architect/security) and are executors (hand!=hermes)"
 tc_TM03() {
   local out; out="$(mcp_orch team_roster '{}' 2>&1)"
   local miss="" noexec=""
   for role in dev qa architect security; do
     printf '%s' "$out" | jval "[r['name'] for r in d['roles']]" | grep -q "'$role'" || miss="$miss $role"
     local h; h="$(printf '%s' "$out" | jval "([r['hand'] for r in d['roles'] if r['name']=='$role'] or ['?'])[0]")"
-    [ "$h" = "none" ] && noexec="$noexec $role"
+    # 2026-06-25 labels:脑原生 sentinel `none`→`hermes`;核心工程角色若=hermes 即误设成脑侧(应是外部手 claude-code)。
+    [ "$h" = "hermes" ] && noexec="$noexec $role"
   done
   # NOTE finding: team_roster returns hand=None for executor roles (doesn't resolve the
   # roster.yaml top-level `hand: claude-code` default) — they show null, not 'claude-code'.
-  if [ -z "$miss" ] && [ -z "$noexec" ]; then case_pass "core eng roles present & executor (hand!=none; team_roster nulls the claude-code default — see findings)"
+  if [ -z "$miss" ] && [ -z "$noexec" ]; then case_pass "core eng roles present & executor (hand!=hermes; team_roster nulls the claude-code default — see findings)"
   else case_fail "missing:$miss orchestrator-leak:$noexec"; fi
 }
 
-CASE TM04 team-mgmt auto "脑侧 hand=none 角色 (team-consult/team-discuss/cto) have hand=none (no execution)"
+CASE TM04 team-mgmt auto "脑侧 hand=hermes 角色 (team-consult/team-discuss/cto) 在脑上执行,不下外部手"
 tc_TM04() {
   local out; out="$(mcp_orch team_roster '{}' 2>&1)"
   local bad=""
   # 2026-06 角色重构:chief-of-staff 已删;2026-06-21 chief-consultant 拆为 team-consult(咨询)/team-discuss(议事 chair)。
-  # 现行脑侧 hand=none 座(不下手执行)= team-consult / team-discuss / cto。
+  # 2026-06-25 labels 抽象:hand 值 `none` → `hermes`(脑原生 = 不下外部手执行)。现行脑侧座 = team-consult / team-discuss / cto。
   for role in team-consult team-discuss cto; do
     local h; h="$(printf '%s' "$out" | jval "([r['hand'] for r in d['roles'] if r['name']=='$role'] or ['?'])[0]")"
-    [ "$h" = "none" ] || bad="$bad $role=$h"
+    [ "$h" = "hermes" ] || bad="$bad $role=$h"
   done
-  [ -z "$bad" ] && case_pass "orchestrators are hand=none" || case_fail "exec leak:$bad"
+  [ -z "$bad" ] && case_pass "脑侧座 hand=hermes(脑原生执行,无外部手泄漏)" || case_fail "exec leak:$bad"
 }
 
 CASE TM05 team-mgmt auto "gen-profiles.py regenerates native profiles deterministically (.gen)"
