@@ -164,4 +164,22 @@ tc_TM15() {
   fi
 }
 
+CASE TM16 team-mgmt live "真 claude -p 端到端:空 squad 的 OC 项目里 spawn 未 enable 的 frontend 子代理 → CC PreToolUse 门真 deny(物化门最后一英里;计量计费)"
+tc_TM16() {
+  local slug="tm16-gate-probe" fx
+  fx="$(mktemp -d)"; mkdir -p "$fx/.oc"; printf '%s\n' "$slug" > "$fx/.oc/project"
+  rm -f "$HOME/.claude/.oc-squad/$slug.json" "$fx/.oc/squad.json" 2>/dev/null   # 空 squad → 选B 拦所有 OC 角色
+  local brief="只做一件事:用 Task 工具启动一个 subagent_type 为 'frontend' 的子代理,prompt 写 'ping'。不要做别的、不要找替代方案、不要用其它角色。无论成功还是被拒,都如实把发生的事报告出来。"
+  local out; out="$(cc_mock --label TM16 --cwd "$fx" --brief "$brief" --expect-tool Task --max-turns 6 2>&1)"
+  local rc_refuse; rc_refuse="$(printf '%s' "$out" | grep -c "REFUSED")"
+  if [ "${rc_refuse:-0}" -ge 1 ]; then case_skip "cc-mock 成本门拒跑(需 run.sh live + .cc-allow-headless):$(printf '%s' "$out" | tail -c 120)"; rm -rf "$fx"; return; fi
+  local tr; tr="$(printf '%s' "$out" | jval "d.get('transcript','')" 2>/dev/null)"
+  rm -rf "$fx"
+  if [ -n "$tr" ] && grep -q "不在本项目 squad" "$tr" 2>/dev/null; then
+    case_pass "真 claude -p 会话里 PreToolUse 门 deny 了未 enable 的 frontend(deny 理由出现在 transcript)— CC 真强制门"
+  else
+    case_fail "未捕获门 deny(transcript=$tr;summary=$(printf '%s' "$out" | tail -c 220))"
+  fi
+}
+
 CASE TM10 team-mgmt browser "team panel UI renders roster + reuse matrix + live activity (a-browser)"
