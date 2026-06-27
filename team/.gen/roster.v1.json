@@ -54,17 +54,23 @@
       "model": "tc-code",
       "description": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
       "skills": [
+        "architecture-review-rubric",
         "diagramming",
+        "mcp-builder",
         "software-development",
         "write-adr-from-decision",
         "write-design-doc"
       ],
-      "mcp": [],
+      "mcp": [
+        "context7",
+        "serena"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
         "superpowers/superpowers",
         "wshobson/api-scaffolding",
-        "wshobson/backend-development"
+        "wshobson/backend-development",
+        "wshobson/c4-architecture"
       ],
       "toolsets": [],
       "is_orchestrator": false,
@@ -82,7 +88,11 @@
         "software-development",
         "writing-plans"
       ],
-      "mcp": [],
+      "mcp": [
+        "context7",
+        "github-mcp",
+        "serena"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
         "official/commit-commands",
@@ -104,7 +114,13 @@
         "software-development"
       ],
       "mcp": [
-        "playwright"
+        "a11y-mcp",
+        "chrome-devtools",
+        "context7",
+        "figma-context",
+        "playwright",
+        "serena",
+        "shadcn-ui"
       ],
       "plugins": [
         "anthropics-skills/document-skills",
@@ -123,11 +139,17 @@
       "model": "tc-code",
       "description": "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审",
       "skills": [
+        "api-contract-fuzz",
+        "build-smoke",
         "dogfood",
         "software-development"
       ],
       "mcp": [
-        "playwright"
+        "a11y-mcp",
+        "context7",
+        "mcp-k6",
+        "playwright",
+        "serena"
       ],
       "plugins": [
         "anthropics-skills/document-skills",
@@ -147,9 +169,16 @@
       "description": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge",
       "skills": [
         "github",
+        "owasp-asvs-review",
+        "secret-scan",
         "software-development"
       ],
-      "mcp": [],
+      "mcp": [
+        "context7",
+        "mcp-scan",
+        "serena",
+        "trivy"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
         "official/security-guidance",
@@ -171,7 +200,11 @@
         "github",
         "software-development"
       ],
-      "mcp": [],
+      "mcp": [
+        "context7",
+        "github-mcp",
+        "serena"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
         "official/code-review",
@@ -193,12 +226,19 @@
         "devops",
         "github"
       ],
-      "mcp": [],
+      "mcp": [
+        "context7",
+        "github-mcp",
+        "serena"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
         "superpowers/superpowers",
         "wshobson/cicd-automation",
-        "wshobson/kubernetes-operations"
+        "wshobson/deployment-strategies",
+        "wshobson/incident-response",
+        "wshobson/kubernetes-operations",
+        "wshobson/observability-monitoring"
       ],
       "toolsets": [],
       "is_orchestrator": false,
@@ -216,10 +256,13 @@
         "research",
         "write-prd"
       ],
-      "mcp": [],
+      "mcp": [
+        "github-mcp"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
-        "knowledge-work/product-management"
+        "knowledge-work/product-management",
+        "product-on-purpose/pm-skills"
       ],
       "toolsets": [],
       "is_orchestrator": false,
@@ -236,9 +279,18 @@
         "creative",
         "diagramming"
       ],
-      "mcp": [],
+      "mcp": [
+        "a11y-mcp",
+        "figma-context"
+      ],
       "plugins": [
         "anthropics-skills/document-skills",
+        "designer-skills/design-research",
+        "designer-skills/design-systems",
+        "designer-skills/interaction-design",
+        "designer-skills/ui-design",
+        "designer-skills/ux-strategy",
+        "designer-skills/visual-critique",
         "knowledge-work/design",
         "official/frontend-design"
       ],
