@@ -133,4 +133,35 @@ tc_TM14() {
   else case_fail "squad gate+sync selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
+CASE TM15 team-mgmt auto "部署态全回路(真实用户操作):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"
+tc_TM15() {
+  local GATE="$HOME/.claude/hooks/lib/squad_gate.py" SYNC="$HOME/.claude/hooks/lib/squad-sync.py"
+  { [ -f "$GATE" ] && [ -f "$SYNC" ]; } || { case_skip "门未物化到 ~/.claude(先 oc-init --fresh):$GATE"; return; }
+  # 隔离:临时 CC home(agents-library + 缓存)+ 临时项目 fixture(.oc 锚 + team.json 管辖候选)。
+  local home proj; home="$(mktemp -d)"; proj="$(mktemp -d)"
+  mkdir -p "$home/agents-library" "$proj/.oc"
+  : > "$home/agents-library/dev.md"                         # dev = OC 管辖角色(profile 管辖集)
+  printf 'tm15proj\n' > "$proj/.oc/project"                 # 锚 = slug
+  printf '%s\n' '{"resources":{"mcp":[{"name":"a-browser"}],"skill":[]}}' > "$proj/.oc/team.json"  # a-browser = OC 管辖 mcp 候选
+  local E="OC_CC_HOME=$home OC_PROJECT=tm15proj OC_BRAIN_URL=http://127.0.0.1:1/mcp OC_SQUAD_TIMEOUT=1"
+  # 门裁决:空输出=放行,JSON=deny。
+  _g() { ( cd "$proj" && printf '%s' "$1" | env $E python3 "$GATE" 2>/dev/null ); }
+  _verdict() { [ -z "$1" ] && echo allow || echo deny; }
+  local MCP='{"tool_name":"mcp__a-browser__browser_navigate","tool_input":{}}'
+  local NONOC='{"tool_name":"mcp__brain-mcp__work_next","tool_input":{}}'
+  local d1 a1 d2 pass_nonoc
+  d1="$(_verdict "$(_g "$MCP")")"                                          # 冷态:管辖未开 → deny
+  ( cd "$proj" && env $E python3 "$SYNC" enable  --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team enable
+  a1="$(_verdict "$(_g "$MCP")")"                                          # 即时放行(零重启)
+  ( cd "$proj" && env $E python3 "$SYNC" disable --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team disable
+  d2="$(_verdict "$(_g "$MCP")")"                                          # 又 deny
+  pass_nonoc="$(_verdict "$(_g "$NONOC")")"                                # 非 OC(brain-mcp)恒放行
+  rm -rf "$home" "$proj"
+  if [ "$d1" = deny ] && [ "$a1" = allow ] && [ "$d2" = deny ] && [ "$pass_nonoc" = allow ]; then
+    case_pass "部署态回路闭合:冷拦→enable即放行(零重启)→disable又拦;非OC恒放行 [d1=$d1 a1=$a1 d2=$d2 nonoc=$pass_nonoc]"
+  else
+    case_fail "回路不符:期望 deny/allow/deny/allow,实得 [$d1/$a1/$d2/$pass_nonoc]"
+  fi
+}
+
 CASE TM10 team-mgmt browser "team panel UI renders roster + reuse matrix + live activity (a-browser)"
