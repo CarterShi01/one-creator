@@ -174,10 +174,15 @@ for h in (hreg.get("hooks") or []):
 json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 # hooks/lib/:hook 共享 helper(gate-B 的 oc-gate.py 等)→ HOME/hooks/lib/(加 helper=放文件,不改本脚本)。
-_libsrc = os.path.join(HARNESS, "hooks", "lib")
-if os.path.isdir(_libsrc):
-    _libdst = os.path.join(HOME, "hooks", "lib")
-    os.makedirs(_libdst, exist_ok=True)
+# 来源两处,都平铺进同一个 hooks/lib/(运行期 import 无需包路径):
+#   ① CC 专属 adapter/helper:render/cc/hooks/lib/(squad_gate.py 等本平台件)
+#   ② hand-neutral 内核:    render/_shared/(squad_policy.py 等 —— codex/L2 adapter 复用同一份,ADR 0050)
+_libdst = os.path.join(HOME, "hooks", "lib")
+os.makedirs(_libdst, exist_ok=True)
+for _libsrc in (os.path.join(HARNESS, "hooks", "lib"),
+                os.path.join(HARNESS, "..", "_shared")):
+    if not os.path.isdir(_libsrc):
+        continue
     for _lf in sorted(os.listdir(_libsrc)):
         if _lf.endswith((".py", ".sh")):
             _d = os.path.join(_libdst, _lf)

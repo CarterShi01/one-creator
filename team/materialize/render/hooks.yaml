@@ -81,9 +81,9 @@ hooks:
     intent: pre-tool
     file: squad-gate.sh
     scope: global
-    matcher: "Agent|Task"        # 只在子代理调用时触发(读 squad_gate.py),非 Agent 工具零开销
+    matcher: "Agent|Task|Skill|mcp__.*"   # ADR 0050:统一门控 profile(Agent/Task)+ skill(Skill)+ mcp(mcp__*);其它工具不触发=零开销
     enabled: true
-    desc: "squad 硬门(ADR 0038 选 B):全加载下,非本项目 squad 的 OC 角色 Agent 调用→permissionDecision:deny;enable 改缓存即即时生效(门 live 读),绕开 CC 不热重载"
+    desc: "squad 运行期门(ADR 0050 两阶段统一):全加载下,非本项目 squad 的 OC 管辖资源(profile/skill/mcp)调用→permissionDecision:deny;只 police OC 管辖资源(非 OC 工具放行);enable 改缓存即即时生效(门 live 读)。策略内核 squad_policy.py(hand-neutral)"
 
   - name: squad-restore          # → ~/.claude/hooks/oc-squad-restore.sh
     intent: session-start

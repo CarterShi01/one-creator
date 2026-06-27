@@ -6,11 +6,12 @@
   `~/.claude/.oc-squad/<slug>.json` —— **PreToolUse 门(squad_gate.py)每次调用 live 读这个缓存**。
 故 enable/disable 改缓存即【即时生效、零重启】(绕开 CC 不热重载)。
 
-模式:
-  sync               脑 squad_get → 写本地缓存(会话开场刷新,给门 live 读);脑不可达 → 保留旧缓存
-  enable  <role...>  脑 squad_set(enable=) + 写缓存(脑不可达 → 仅改本地缓存,下次 sync 对齐)
-  disable <role...>  脑 squad_set(disable=) + 写缓存
-  show               打印本项目当前 squad(已 enable 的 profile)
+模式(ADR 0050:四 kind 统一,enable 只写 squad,运行期门 live 读 → 即时生效):
+  sync                          脑 squad_get → 写本地缓存(会话开场刷新,给门 live 读);脑不可达 → 保留旧缓存
+  enable  [--kind K] <name...>  脑 squad_set(kind=K, enable=) + 写缓存(脑不可达 → 仅改本地缓存,下次 sync 对齐)
+  disable [--kind K] <name...>  脑 squad_set(kind=K, disable=) + 写缓存
+  show                          打印本项目当前 squad(已 enable 的各 kind)
+  --kind ∈ {profile(默认), skill, mcp, cc-plugin}(对齐 brain-mcp squad_api.KINDS)
 
 env:OC_CC_HOME(默认 ~/.claude)· OC_PROJECT(覆盖 slug)· OC_SQUAD_TIMEOUT(默认 4s)·
     OC_BRAIN_URL(覆盖,默认读 ~/.claude.json mcpServers.brain-mcp.url)。
@@ -20,9 +21,12 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "..", "_shared")))  # 源码态:render/_shared/
 import oc_mcp   # 生产侧共享 brain-mcp 客户端(hooks/lib/oc_mcp.py;不依赖 e2e 测试代码)
 import oc_project  # 锚驱动 slug 判据(与 oc-gate/squad_gate 共用唯一判据)
+from squad_policy import KIND_TO_KEY  # kind→缓存复数键映射(单一真相,与门同源)
 
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
 CACHE_DIR = os.path.join(HOME, ".oc-squad")
@@ -108,8 +112,11 @@ def _team_cache_refresh(slug):
 
 
 def _report(slug, enabled, source):
-    prof = enabled.get("profiles", []) if isinstance(enabled, dict) else []
-    print(f"squad[{slug}] via {source}: 已 enable profiles={prof or '(空=就当没 team,门全拦 OC 角色)'}")
+    e = enabled if isinstance(enabled, dict) else {}
+    parts = [f"{k}={e.get(k) or '∅'}" for k in ("profiles", "skills", "mcp", "plugins")]
+    empty = not any(e.get(k) for k in ("profiles", "skills", "mcp", "plugins"))
+    tail = "  (全空=就当没 team,门全拦 OC 管辖资源)" if empty else ""
+    print(f"squad[{slug}] via {source}: " + " ".join(parts) + tail)
     return 0
 
 
@@ -132,24 +139,30 @@ def cmd_sync(_roles):
     return 0
 
 
-def _cmd_set(roles, key):
+def _cmd_set(names, key, kind="profile"):
+    """enable/disable 某 kind 的若干资源:脑 squad_set 为权威 + 写本地缓存(门 live 读)。
+    ADR 0050:这是 enable 的唯一动作 —— 只改 squad,不再调 projector 物化(物化属阶段一/install)。"""
+    if kind not in KIND_TO_KEY:
+        print(f"unknown --kind '{kind}'(应 {sorted(KIND_TO_KEY)})", file=sys.stderr)
+        return 64
     slug = _slug()
     if not slug:
         print("no project resolved", file=sys.stderr)
         return 1
-    got = _mcp_call("squad_set", {"project": slug, "kind": "profile", key: roles})
+    got = _mcp_call("squad_set", {"project": slug, "kind": kind, key: names})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])
-        print(f"✅ {key} {roles} —— 即时生效(PreToolUse 门 live 读缓存,无需重启)")
-        return _report(slug, got["enabled"], f"brain({key})")
-    # 脑不可达:仅改本地缓存(门照样 live 读;下次 sync 与脑对齐)
-    cached = _cache_read(slug) or {"profiles": [], "skills": [], "mcp": [], "plugins": []}
-    cur = set(cached.get("profiles", []))
-    cur = (cur | set(roles)) if key == "enable" else (cur - set(roles))
-    cached["profiles"] = sorted(cur)
+        print(f"✅ {kind} {key} {names} —— 即时生效(PreToolUse 门 live 读缓存,无需重启)")
+        return _report(slug, got["enabled"], f"brain({kind}.{key})")
+    # 脑不可达:仅改本地缓存对应 kind 键(门照样 live 读;下次 sync 与脑对齐)
+    cache_key = KIND_TO_KEY[kind]
+    cached = _cache_read(slug) or {v: [] for v in KIND_TO_KEY.values()}
+    cur = set(cached.get(cache_key, []))
+    cur = (cur | set(names)) if key == "enable" else (cur - set(names))
+    cached[cache_key] = sorted(cur)
     _cache_write(slug, cached)
     print("⚠️ 脑不可达,仅改本地缓存(门即时生效;下次 sync 与脑对齐)", file=sys.stderr)
-    return _report(slug, cached, f"cache({key},降级)")
+    return _report(slug, cached, f"cache({kind}.{key},降级)")
 
 
 def cmd_show(_roles):
@@ -158,19 +171,29 @@ def cmd_show(_roles):
     return _report(slug or "(无项目)", cached, "cache")
 
 
+def _parse_kind(args):
+    """从 args 抽出 `--kind K` / `-k K`(默认 profile),返回 (kind, 剩余 names)。"""
+    kind, names, it = "profile", [], iter(args)
+    for a in it:
+        if a in ("--kind", "-k"):
+            kind = next(it, "profile")
+        else:
+            names.append(a)
+    return kind, names
+
+
 def main(argv):
     if not argv:
         print(__doc__, file=sys.stderr)
         return 64
-    mode, roles = argv[0], argv[1:]
+    mode, rest = argv[0], argv[1:]
     if mode == "sync":
-        return cmd_sync(roles)
-    if mode == "enable":
-        return _cmd_set(roles, "enable")
-    if mode == "disable":
-        return _cmd_set(roles, "disable")
+        return cmd_sync(rest)
+    if mode in ("enable", "disable"):
+        kind, names = _parse_kind(rest)
+        return _cmd_set(names, mode, kind)
     if mode == "show":
-        return cmd_show(roles)
+        return cmd_show(rest)
     print(f"unknown mode '{mode}'", file=sys.stderr)
     return 64
 

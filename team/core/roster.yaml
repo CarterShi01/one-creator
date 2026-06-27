@@ -24,7 +24,7 @@ bindings:
 - {give: {mcp: a11y-mcp}, select: "name == frontend or name == designer or name == qa"}                             # 无障碍 axe-core:前端/设计/QA 共享(可访问性当前零覆盖)
 - {give: {mcp: figma-context}, select: "name == frontend or name == designer"}                                     # Figma→代码:前端/设计共享 surface
 
--                                                                                                                   # 远程 Windows 手桥(原 substrate;归 codex 手)
+-                                                                                                                   # 远程 Windows 手桥(原 substrate;默认随 codex 手;CC 按需经 /team enable 开,见 ADR 0050)
   give:
   - mcp: a-browser
   - mcp: a-cu
