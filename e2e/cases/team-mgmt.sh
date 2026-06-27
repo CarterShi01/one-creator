@@ -117,4 +117,20 @@ PY
   else case_fail "orchestrator 能力判定错: $out"; fi
 }
 
+CASE TM13 team-mgmt auto "squad_policy 策略内核 selftest 通过(hand-neutral decide:profile/skill/mcp allow/deny/passthrough + 每 kind 强度)"
+tc_TM13() {
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/_shared/selftest_squad_policy.py 2>&1 )"
+  local rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad_policy 内核 selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
+  else case_fail "squad_policy selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+}
+
+CASE TM14 team-mgmt auto "squad 运行期门 + enable 端到端 selftest 通过(squad-sync 四 kind 写 + 门 profile/mcp/skill 放行/拦/fail-open;ADR 0050 两阶段)"
+tc_TM14() {
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/cc/selftest_squad_sync.py 2>&1 )"
+  local rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad gate+sync selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
+  else case_fail "squad gate+sync selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+}
+
 CASE TM10 team-mgmt browser "team panel UI renders roster + reuse matrix + live activity (a-browser)"
