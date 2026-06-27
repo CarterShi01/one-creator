@@ -42,6 +42,9 @@ last_reconciled: "2026-06-27"
  │                                                  +oc-self-evolution-weekly │
  │                                                  +/learn(只提案不自改)    │
  └───────────────────────────────────────────────────────────────────────────┘
+ ══ 工具层 L3(★感知/执行 够到世界的装备 · 两族对称 · 共用同一 MCP 总线)═════════════
+   借用:别人的 MCP tool(lark/playwright/抖音…)  ∪  ★自封装:自己的流程/逻辑→MCP(Dify 引擎)
+        └──────────────► 触达世界:代码仓·网页·桌面·IM·支付·内容平台·信息流 ◄──────┘
  ══ 治理 GOVERN(横切全程)═════════════════════════════════════════════════════
    7 硬门 brain-mcp/gate(ADR 0050)· persona 闸 thin:8930/orchestrator:8932
    安全分区 CORE(SG tailnet)⟂ EXPOSED(北京)只经 GitHub 单向 · CI as-code 一致性门
@@ -60,6 +63,19 @@ last_reconciled: "2026-06-27"
 | **记忆** | 把学到的复利沉淀成可移植资产 | `hermes-home/memories`(MEMORY/USER 全局)· `hermes-home/projects/<slug>/memory.md`(项目隔离,reflux 落点)· `notebook/` | 两层记忆(全局跟人走 / 项目隔离);reflux 把手学到的回流进脑。见 [`learning-loop.md`](learning-loop.md),ADR 0021 |
 | **进化** | 改进技能/团队/自身架构 | `oc-revolution` profile · `workflows/oc-self-evolution-weekly.yaml`(cron)· `/learn` skill | **只提案不自改**;reflux promote 把候选搬进资源中心。见 [`learning-lines.md`](learning-lines.md) |
 | **治理** | 风险硬门 + 不锁死 + 分区 | `brain-mcp/gate`(7 硬门,SessionStart hook 物化)· CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 风险动作绝不自动执行,停手交回创始人;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050 |
+
+### 3.5 工具层(L3)的两族:借用 vs 自封装 —— 都经同一个 MCP 边界
+
+执行/感知够到的"垂直工具"(L3)不是一种,而是**两族,按来源对称**;无论哪族,进 OC 的接口都是**同一个 MCP 边界**(统一总闸、统一收窄、统一可换):
+
+| | **借用 L3**(用别人的能力) | **自封装 L3**(把自己的能力发布成 MCP) |
+|---|---|---|
+| 是什么 | 别人现成的 MCP tool | 自己的**自定义 agent 流程 + 固定逻辑** |
+| 例 | `lark` / `playwright` / `抖音` / `小红书` / `posthog` … | idea-factory 的因子流、自定义多步 LLM 流、确定性服务逻辑 |
+| 引擎/落点 | `external/mcp/*`(挂 profile) | **Dify = 自封装引擎**(可视化编排 LLM 流 → publish 成 MCP 叶子);纯确定性逻辑也可直接写成 MCP server(如 `brain-mcp` 本身) |
+| 合 glue-only? | 借而不造 ✅ | Dify 本身是借来的开源**车间**;在里面**封装的是你自己的能力**——不是造轮子,是声明式编排 + 经 MCP 暴露 ✅ |
+
+> **关键对称**:OC 的工具层 = **借来的 + 自封的**,两族共用一条 MCP 总线。所以"借而不造"不等于"只能用别人现成工具" —— 你能把**自己独有的 agent 流程/固定逻辑**封成 MCP 叶子,与借来的工具在同一层、同一接口被手/卡调用。**Dify 就是这一族的封装引擎(不是编排器,见 [`dify-integration.md`](dify-integration.md) 红线)。** 北京公网 Dify 只是它的**首个部署实例**(暴露区),不等于这个能力本身。
 
 ## 4. 三轴折中:复利 / 灵活 / 成本
 
@@ -114,7 +130,8 @@ last_reconciled: "2026-06-27"
 | **治理** | 7 硬门 + persona 闸 + CI 一致性 | 🟢 LIVE | TM16 真 claude -p PreToolUse 门已验(ADR 0050) |
 | | 安全分区 CORE⟂EXPOSED | 🟡 在建 | CORE(SG)锁定 done;北京 EXPOSED 接入 pending |
 | **成本** | router / model 轴 / no_agent / 免费通道 | 🟢 LIVE | 全部旋钮可用 |
-| **☆ 北图** | Dify 叶子引擎(北京) | 🔵 设计 | 架构定稿,尚未实现(`vendor/dify` 待加,见 [`dify-integration.md`](dify-integration.md)) |
+| **工具层 L3** | 借用 L3(别人的 MCP tool) | 🟡 在建 | lark/playwright/inbound 等已接,蒙文/中国平台多为占位待接(见 §3.5) |
+| **☆ 自封装 L3** | 自定义能力→MCP(Dify 封装引擎) | 🔵 设计 | 把自己的 agent 流程/固定逻辑发布成 MCP 叶子;Dify 实例架构定稿未实现(`vendor/dify` 待加,北京公网为首个部署),见 [`dify-integration.md`](dify-integration.md) |
 
 ### 完成度真相(一眼读)
 
@@ -126,6 +143,7 @@ last_reconciled: "2026-06-27"
 治理   ████████████████░░░░  ~80%  🟢硬门 / 🟡北京分区
 进化   ██████████████░░░░░░  ~70%  🟢自进化跑通 / 🔵promote 卡在 reflux
 记忆   ████████████░░░░░░░░  ~60%  🟢存储 / 🔵reflux 回流未证实   ← 承重墙
+工具层 ███████████░░░░░░░░░  ~55%  🟡借用L3部分接 / 🔵自封装L3(Dify)纯设计
 ★感知  ████████░░░░░░░░░░░░  ~40%  🟢创始人侧 / 🔵世界信息流侧全是设计  ← 命门之一,最空
 ```
 
@@ -139,4 +157,4 @@ last_reconciled: "2026-06-27"
 - [`system-model.md`](system-model.md):结构镜头(脑/手/缝 + L1/L2/L3 + profile 拱心石)——本章的姊妹镜头。
 - [`info-interaction.md`](info-interaction.md):感知★ 世界信息流侧的完整设计(当前最空的能力域)。
 - [`learning-loop.md`](learning-loop.md):reflux 承重墙(当前唯一承重墙级风险)。
-- [`dify-integration.md`](dify-integration.md):北图 Dify 叶子引擎 + no-straddle 双实例。
+- [`dify-integration.md`](dify-integration.md):自封装 L3 的封装引擎(Dify=自定义流程→MCP,非编排器)+ no-straddle 双实例。
