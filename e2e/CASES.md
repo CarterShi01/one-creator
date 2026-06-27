@@ -86,7 +86,7 @@
 | **TM12** | auto | orchestrator = `kanban-orchestrator` 能力（取代 spawn）：cto 是、leaf 不是 | spawn→能力 替换正确 |
 | **TM13** | auto | `selftest_squad_policy`（hand-neutral 策略内核：profile/skill/mcp allow/deny/passthrough + 每 kind 强度）| 阶段二门策略正确（ADR 0050） |
 | **TM14** | auto | squad 运行期门 + enable 端到端（squad-sync 四 kind 写 + 门放行/拦/fail-open）| enable 两阶段闭环（ADR 0050） |
-| **TM15** | auto | 部署态全回路（真实用户操作）：`~/.claude` 物化的门+squad-sync 走 冷拦→`/team enable`→即时放行（零重启）→`disable`→又拦；非 OC 恒放行 | 物化副本真生效 + 即时性（ADR 0050） |
+| **TM15** | auto | 部署态脚本回路（hook **JSON 契约层**，非 claude -p）：`~/.claude` 物化的门+squad-sync 走 冷拦→enable→即时放行（零重启）→`disable`→又拦；非 OC 恒放行 | 物化副本真生效 + 即时性（ADR 0050） |
 | **TM10** | browser | team 面板 UI 渲染 roster + 复用矩阵 + 实时活动 | 团队面板可读性 |
 
 ## 5. Team 核心 Profile（路由 + 真实执行）— 8 条

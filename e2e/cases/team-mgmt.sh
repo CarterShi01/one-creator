@@ -133,7 +133,7 @@ tc_TM14() {
   else case_fail "squad gate+sync selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
 
-CASE TM15 team-mgmt auto "部署态全回路(真实用户操作):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"
+CASE TM15 team-mgmt auto "部署态脚本回路(hook JSON 契约层,非 claude -p):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"
 tc_TM15() {
   local GATE="$HOME/.claude/hooks/lib/squad_gate.py" SYNC="$HOME/.claude/hooks/lib/squad-sync.py"
   { [ -f "$GATE" ] && [ -f "$SYNC" ]; } || { case_skip "门未物化到 ~/.claude(先 oc-init --fresh):$GATE"; return; }
