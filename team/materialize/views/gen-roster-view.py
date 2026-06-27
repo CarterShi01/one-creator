@@ -2,7 +2,8 @@
 """生成 webui Team tab 用的 v1 扁平 roster 视图(ADR 0034)。
 
 webui 的 static/team.js 在客户端解析 roster 并直读 v1 扁平字段
-(r.division / r.tier / r.autonomy / r.hand / r.does / r.skills / r.mcp / r.plugins / r.toolsets)。
+(r.division / r.hand / r.does / r.skills / r.mcp / r.plugins / r.toolsets / r.is_orchestrator)。
+# 注:tier/autonomy 已随 core 简化移除(Step3a 删 tier/autonomy/tenant),v1 视图与 team.js 都不再带。
 v2 roster 把这些挪进了 labels / descriptor / bind,team.js 直读全是 undefined → 组织树塌成
 一个 `undefined` division。role_view()(roster_resolver.py)是 v2→v1 形状的唯一真相源(它持有
 selector 绑定引擎:组级继承 + 就近覆盖)。这里在 gen 时跑它(Python 才有 v2 绑定引擎),
