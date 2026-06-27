@@ -32,6 +32,7 @@ last_reconciled: "2026-06-18"
 | 文件 | 内容 | 主 ADR |
 |---|---|---|
 | [`system-model.md`](system-model.md) | **总览**:一页心智模型 + 章节地图 | 0009 · 0016 |
+| [`capability-map.md`](capability-map.md) | **能力镜头**:能力面(★感知/★组队)· 能力→落点 · 复利/灵活/成本三轴 · 成熟度快照 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 |
 | [`execution-model.md`](execution-model.md) | 两运行模式 · 2.a 内部 worker · 2.b bridge · source-agnostic 后端 · 取消 | 0009 · 0010 |
 | [`card-sources.md`](card-sources.md) | 卡 4 源头 · ②借 CC 大脑拆卡 · ①↔②等价性 · profile/project 两维对齐 | 0020(superseded) · 0019 · 0004 |
 | [`control-plane.md`](control-plane.md) | persona 两实例 · plan_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
