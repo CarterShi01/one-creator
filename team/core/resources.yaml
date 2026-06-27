@@ -687,18 +687,38 @@ resources:
   license: MIT
   metadata:
     source: https://github.com/wshobson/agents/tree/main/plugins/observability-monitoring
-- name: Owl-Listener/designer-skills
+# designer-skills marketplace(Owl-Listener,name=designer-skills,12 子插件;1.7k★ MIT)——按需取子插件,非整包
+- name: designer-skills/design-research
   labels: {kind: cc-plugin, hand: claude-code, project: '*', division: design}
-  description: 设计技能集(Owl-Listener,Marie-Claire Dean):9 plugin/97 skill/30 cmd——UX 研究(persona/journey)、设计系统(token)、UX 策略、交互、原型/测试、design-ops、视觉评审、/handoff。升级 designer 当前偏薄的 prompt-ware。1.7k★ MIT。
+  description: 设计-研究(Owl-Listener designer-skills):用户研究/persona/journey/JTBD。升级 designer 薄 prompt-ware。MIT。
   license: MIT
-  metadata:
-    source: https://github.com/Owl-Listener/designer-skills
-- name: superdesigndev/superdesign
+  metadata: {source: https://github.com/Owl-Listener/designer-skills}
+- name: designer-skills/ux-strategy
   labels: {kind: cc-plugin, hand: claude-code, project: '*', division: design}
-  description: Superdesign:首个开源设计 agent(以 Claude Code skill 运行),并行 canvas→repo 生成屏幕(NL→mockup)。一人公司"不用设计师也出像样 UI"的高杠杆件。MIT。
+  description: 设计-UX 策略(Owl-Listener designer-skills):信息架构/策略/流程。MIT。
   license: MIT
-  metadata:
-    source: https://github.com/superdesigndev/superdesign
+  metadata: {source: https://github.com/Owl-Listener/designer-skills}
+- name: designer-skills/design-systems
+  labels: {kind: cc-plugin, hand: claude-code, project: '*', division: design}
+  description: 设计-设计系统(Owl-Listener designer-skills):token/组件库/规范。MIT。
+  license: MIT
+  metadata: {source: https://github.com/Owl-Listener/designer-skills}
+- name: designer-skills/ui-design
+  labels: {kind: cc-plugin, hand: claude-code, project: '*', division: design}
+  description: 设计-UI(Owl-Listener designer-skills):视觉/排版/布局。MIT。
+  license: MIT
+  metadata: {source: https://github.com/Owl-Listener/designer-skills}
+- name: designer-skills/interaction-design
+  labels: {kind: cc-plugin, hand: claude-code, project: '*', division: design}
+  description: 设计-交互(Owl-Listener designer-skills):状态/动效/微交互。MIT。
+  license: MIT
+  metadata: {source: https://github.com/Owl-Listener/designer-skills}
+- name: designer-skills/visual-critique
+  labels: {kind: cc-plugin, hand: claude-code, project: '*', division: design}
+  description: 设计-视觉评审(Owl-Listener designer-skills):critique/handoff。MIT。
+  license: MIT
+  metadata: {source: https://github.com/Owl-Listener/designer-skills}
+# superdesign 已移除:经核为 VS Code/Cursor 扩展(package.json/esbuild),非 CC plugin marketplace,装不进 CC 手。
 - name: product-on-purpose/pm-skills
   labels: {kind: cc-plugin, hand: claude-code, project: '*', division: product}
   description: PM 技能集(product-on-purpose,Apache-2.0,许可证干净):68 skill(Triple-Diamond)、Foundation/Design-Sprint 引导、lean-canvas、OKR、CI 校验的 skill 契约(合 OC as-code)。择取与官方 PM 插件不重叠的优先级/发现/sprint 部分。

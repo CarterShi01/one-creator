@@ -143,8 +143,13 @@ roles:
   - {skill: diagramming}
   - {cc-plugin: knowledge-work/design}
   - {cc-plugin: official/frontend-design}
-  - {cc-plugin: Owl-Listener/designer-skills}        # P1:UX 研究/IA/设计系统/handoff(升级薄 prompt-ware)
-  - {cc-plugin: superdesigndev/superdesign}          # P1:NL→屏幕生成(一人公司出像样 UI)
+  # P1(已修):designer-skills marketplace 取 6 个子插件(原误写成单插件名 Owl-Listener/designer-skills;superdesign 经核非 CC 插件已删)
+  - {cc-plugin: designer-skills/design-research}
+  - {cc-plugin: designer-skills/ux-strategy}
+  - {cc-plugin: designer-skills/design-systems}
+  - {cc-plugin: designer-skills/ui-design}
+  - {cc-plugin: designer-skills/interaction-design}
+  - {cc-plugin: designer-skills/visual-critique}
 - name: data
   labels: {hand: claude-code, project: "*", division: data}
   description: "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"
