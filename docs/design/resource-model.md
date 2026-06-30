@@ -1,8 +1,8 @@
 ---
 doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
-adrs: ["0047", "0048", "0034", "0036", "0044", "0024"]
-last_reconciled: "2026-06-25"
+adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0050", "0051"]
+last_reconciled: "2026-06-30"
 ---
 
 # 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
@@ -215,6 +215,32 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 
 ---
 
+## 11. tier/usage 双字段 + 外部学习源溯源 + 入册前评估门(2026-06-30 · ADR 0050/0051)
+
+> 资源治理的两个**新增轴**:① 资源**该多基础/实际多常用**(0050);② 资源**从哪学来、入册前怎么评**(0051)。判据贯穿:**声明的进 `team/core`,实测的进 state 库;顶层只放协议标准信封,自定义沉 metadata/labels。**
+
+### 11.1 双字段:声明 `tier`(Priority)vs 实测 `usage`(popcon)
+治理的两个量是**不同种类**,必须分开存(否则『声明↔现实漂移』):
+
+| | `tier` | `usage` |
+|---|---|---|
+| 性质 / 业界对应 | 声明、稳定 / Debian `Priority` | 实测、时变 / Debian popcon |
+| 家 | `team/core`(`labels.tier`,git,可 select) | state 库(`$HERMES_HOME/projects/one-creator/`,经 `oc_paths.py`) |
+| 谁写 / 谁读 | 人 / selector·gen·推荐器 | 机器(dispatch+CC hook,metadata-only)/ checkup·推荐器 |
+
+铁律:usage 绝不进 `resources.yaml`;tier 绝不进 state 库。只在**推荐器读时**撮合 `sort_key=f(tier 先验, usage 证据)`,不回写。反例钉死:`a-win` = tier-0 基础件**但** usage 极低,合并就表达不了。
+
+### 11.2 `tier:0` = 共享货架(取代 execution-plan E6 base profile)
+`tier:0` 资源装在**手全局作用域**(`~/.claude/` 等),供手**裸用(无 profile)**时有默认 skill/mcp/plugin;per-role profile 在货架默认上叠自己的 `bind`。对 E5『citizen 不得 profile-less』**豁免**(它是手全局默认,非某角色公民)。用 `hand`/`project` 既有轴定向。**比 E6 干净**:属性长在资源自身(单源),不造合成 base profile、不散进 `hands.yaml`。
+
+### 11.3 `provenance`(SLSA 出处)+ 学习源注册表
+从外部开源项目学来的资源/角色,带 `metadata.provenance`{`derived_from`→`reference/sources.yaml` id 外键, `ref`, `via`}。叫 `provenance` 不叫 `source`(业界 `source`=本制品自己仓库,与『从 X 派生』相反;SLSA `provenance` 才对)。每个学习源(yao-meta-skill/databuff…)= `reference/sources.yaml` 一条 + `reference/<id>/` 镜像 + `learn-from-<id>` miner skill + `sync-<id>.sh` 定期刷(= `reference/hermes-docs` 套路泛化 = 0046『源 C』)。`validate_roster` 4e 校验 `derived_from` ∈ 注册表(声明↔现实一致)。
+
+### 11.4 入册前 subagent 评估门(扩 0046)
+在 0046 的 HITL promote **之前**插一道 subagent:借 yao-meta-skill 8 维 rubric(裁剪)给 candidate 打分 → `keep/block/promotable` → **喂**创始人 HITL 门、**绝不自动 promote**(守 0046 红线:盲自动 promote 灌路由面降准 80→75)。借 yao 的**概念**(rubric/词汇),不 vendor 其运行时。
+
+---
+
 ## 关联
 - [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
-- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)(资源模型 E1-E6)· [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md)(§10 kind 收敛:删 toolset + tags:system 落地)。ADR 0047 / 0048。
+- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)(资源模型 E1-E6 + tier/usage/provenance E7-E11)· [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md)(§10 kind 收敛:删 toolset + tags:system 落地)。ADR 0047 / 0048 / 0050 / 0051。

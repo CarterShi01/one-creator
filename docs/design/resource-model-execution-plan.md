@@ -1,8 +1,8 @@
 ---
 doc: design
-title: "资源模型落地改造计划(ADR 0047/0048)— gateway 收窄 · squad 语义 · Mode-A 供给 · 不变式守门"
-adrs: ["0047", "0048"]
-last_reconciled: "2026-06-24"
+title: "资源模型落地改造计划(ADR 0047/0048/0050/0051)— gateway 收窄 · squad 语义 · Mode-A 供给 · 不变式守门 · tier/usage/provenance"
+adrs: ["0047", "0048", "0050", "0051"]
+last_reconciled: "2026-06-30"
 ---
 
 # 资源模型 · 落地改造计划
@@ -27,7 +27,7 @@ last_reconciled: "2026-06-24"
 | **E3** gateway per-profile 收窄 | 每 profile 的 bound leaf 子集 → path 收窄视图 | ✅ **已实现 + LIVE 验证** | `gen-gateway-config.py`(roster→收窄配置,只收 http leaf、排底座/控制面);Docker 真起 agentgateway:/alpha-view 只见 alpha、/beta-view 只见 beta;真 config `--validate-only`=valid;selftest 进 CI |
 | **E4** Mode-A 供给(路由⟹环境就绪) | 路由到的 profile 执行前环境就绪 | ✅ **已满足(现有架构)** | `/work` 的 **squad-sync auto-enable**(spawn assignee 撞门→自动 enable)= Mode-A 供给;所有卡(原生 cto + team_commit)经 /work 领卡→全覆盖。dispatch 点前移=可选优化,非对齐缺口 |
 | **E5** 无孤儿资源 validator | 每 citizen 被 ≥1 profile 绑定,底座豁免 | ✅ **已实现(强约束机制)** | `validate_roster` 4d;15 孤儿→0(a-browser/a-cu/a-win=substrate · oc-inbound/lark/notion 绑 officer · cli/toolset 豁免);负向测试验红 |
-| **E6** base profile 显式化 | OC 假肢基线归一 base profile | 🔲 **轻量/可选** | 假肢=command(非 resource),不在 E5 孤儿检查内、非强约束必需;uniformity 优化,待需要归位(P7 常驻基线已能用)|
+| **E6** base profile 显式化 | OC 假肢基线归一 base profile | ⛔ **superseded by E7(ADR 0050)** | 不再合成 base profile:共享基线改由资源自带 `tier:0` label 表达(属性长在资源自身=单源,装手全局货架,豁免 E5),比合成假 profile 干净。详见 E7。|
 | **E3** gateway per-profile 收窄 | gateway 按 profile 的 **bound leaf 子集** 出 per-consumer 过滤视图(virtual server / token scope);客户端从"一个 url 全拿"→"收窄视图" | 0044 gateway live | ⚠️ 需 live gateway |
 | **E4** Mode-A 供给(路由⟹环境就绪) | dispatch 卡→手绑定点:据 assignee 保证 profile 在 squad + 其内容件环境就绪(没部署 on-demand 物化整包);`/work` auto-enable 降兜底 | 0046/squad | ⚠️ 需 dispatcher/live |
 | **E5** 不变式 validator | 加规则:**无 profile-less 持久 1.5 公民**(每 resource 至少被一个 binding 归属;base-profile/宽绑算);底座资源**不**出现在 bind | — | ✅ |
@@ -65,6 +65,43 @@ last_reconciled: "2026-06-24"
 - **改**:把 OC 假肢基线(/work·/team·/learn·/brain + 通用 skill)归到一个显式 **base profile**(或 `hand != none` 宽绑),使"1.5 公民都在某 profile 内"无例外。
 - **验**:validate(E5)对基线不报 profile-less;gen-profiles 正常。
 - **反杂质**:不预建——基线本就存在(P7),E6 只是把它**显式建模成 profile**,不是新增能力。
+
+## 2b. tier/usage/provenance/评估门 阶段(ADR 0050/0051)
+
+> 这批是 0050(资源治理双字段)+ 0051(外部学习源溯源 + 评估门)的落地。排序:声明/schema 先(E7/E8,已随本批落)→ 纯读侧 validator(E7/E8 的校验)→ 物化(E7 货架装手全局)→ 管道/运行态(E9/E10/E11)。**反杂质红线沿用 §0**,另加:⑦ 声明(tier/provenance)与实测(usage)永不互写;⑧ 评估门只喂 0046 HITL、绝不自动 promote。
+
+| 阶段 | 目标 | 依赖 | 状态 |
+|---|---|---|---|
+| **E7** tier-0 共享货架(取代 E6) | `tier` label + tier-0 装手全局 + E5 豁免 | 0050 | 🔲 schema 已落,待 validator/gen-profiles |
+| **E8** provenance + 学习源注册表 | `metadata.provenance` + `reference/sources.yaml` + validator 4e FK | 0051 | 🔲 schema/注册表已落,待 validator |
+| **E9** 外部源镜像管道 | `reference/<id>/` 镜像 + `sync-<id>.sh` + `learn-from-<id>` miner skill | E8 | 🔲 |
+| **E10** 入册前评估门 | subagent 借 yao 8 维 rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | 🔲 |
+| **E11** 资源级 usage 台账 | dispatch 计数 + CC hook spool → `$HERMES_HOME/projects/one-creator/` → `checkup --usage` 资源级 + advisor 撮合 | E8 | 🔲 |
+
+### E7 — tier-0 共享货架(取代 E6)
+- **改**:① `team/core/labels.yaml` 加 `tier` 维度(✅ 已落);② `resources.schema.json` 加 `labels.tier`(✅);③ `validate_roster.py` 4d 孤儿检查:`tier==0` 资源【豁免】(它是手全局货架,非某角色公民);④ `gen-profiles.py`/install:`tier:0` 装到**手全局作用域**(`~/.claude/` 等),不进 per-role profile。
+- **验**:造一个 `tier:0` 未被任何 bind 的资源 → validate 不报孤儿(正);非 tier-0 未绑 → 仍报红(负);裸用手(无 profile)能看到 tier-0 货架。
+- **反杂质**:tier-0 是**资源自身属性**(单源在 `resources.yaml`),**不**回退到 `hands.yaml.baseline`/合成 base profile(那会把 team 细节扯出 `team/core`)。
+
+### E8 — provenance + 学习源注册表
+- **改**:① `resources.schema.json`/`roster.schema.json` 加 `metadata.provenance`(✅ 已落);② `reference/sources.yaml` + `sources.schema.json`(✅);③ `validate_roster.py` 加规则 **4e**:每个带 `provenance.derived_from` 的资源/角色,其值 ∈ `reference/sources.yaml` 的 id(缺即红 = 声明↔现实一致不变式);④ 迁移现有非结构化 `metadata.source` → `metadata.provenance`(若有)。
+- **验**:provenance.derived_from 指向不存在的 id → 红;指向已注册 → 绿。
+- **反杂质**:provenance 只进 `metadata`(顶层只放协议标准信封);叫 `provenance` 不叫 `source`(语义相反)。
+
+### E9 — 外部学习源镜像管道
+- **改**:每个学习源(首发 `yao-meta-skill`)= ① `reference/<id>/` 镜像;② `scripts/sync-<id>.sh`(克隆 `scripts/sync-hermes-docs.sh`,cron/手动刷,回写 `sources.yaml` 的 `ref`);③ `team/core/skills/learn-from-<id>.md` miner skill(扫镜像 → 出 candidate,带 `provenance.via=repo-learn`)。
+- **验**:跑 sync → 镜像落地 + `ref` 更新;miner skill 跑出至少一个 candidate(带正确 provenance)。
+- **反杂质**:镜像是**被挖的知识**(`reference/`,不跑其代码);要跑某源 CLI 才进 `vendor/`(ADR 0049 D6)。
+
+### E10 — 入册前 subagent 评估门(扩 0046)
+- **改**:在 0046 的『①运行态私有 → ②`descriptor.skills`』HITL promote **之前**,插一个 subagent:fetch candidate → 借 yao 8 维 rubric(裁剪)在 holdout 上打分 → 出 `keep/block/promotable` + 分 → **喂**创始人 HITL 门(0046 的 `write_approval`)。回写 `team-paradigm.md` §5。
+- **验**:一个明显劣质 candidate → 评估出 block + 低分;门仍要求创始人点头(**无 YES 不 promote**,硬验收);**绝不自动 promote**(继承 0046 红线)。
+- **反杂质**:评估**不取代**人工门、**不自动**放行;rubric 借 yao【概念】,不 vendor yao 运行时。
+
+### E11 — 资源级 usage 台账(popcon)
+- **改**:① brain-mcp dispatch 处给 MCP-kind 资源 `+1`(已有 chokepoint);② CC hook(复用 `reflux-deposit.sh` 面)spool skill 激活事件(metadata-only:name+outcome+ts,无 args/内容);③ 落 `$HERMES_HOME/projects/one-creator/resource-usage.*`(经 `oc_paths.py`,**不**进 `team/core`);④ `checkup.py --usage` 扩到资源级;⑤ `advisor.py` 排序 `sort_key=f(tier 先验, usage 证据)`,读时撮合、不回写。
+- **验**:跑若干 dispatch/skill 调用 → 台账计数正确;checkup 出资源级用量;advisor 排序受 usage 影响。
+- **反杂质**:usage **绝不写进 `resources.yaml`**(实测塞声明=漂移);metadata-only(不抓 args/内容)。
 
 ## 3. 明确不做(防杂质)
 - ❌ 把底座(brain-mcp/gateway/引擎/db/toolset)塞进 roster/resources 当资源管理。

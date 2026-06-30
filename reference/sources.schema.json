@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "external learning-source registry (外部学习源注册表 · ADR 0051)",
+  "description": "策展的外部开源项目 = 学习源(0046 源 C)。每条 = 一个被挖知识的 repo;id 是 provenance.derived_from 的外键靶子。声明的真相源;镜像物在 reference/<id>/,定期经 refresh 脚本刷新(克隆 sync-hermes-docs.sh 套路)。注意区分:这里登记的是【被读/被挖的知识源】(reference/,非 vendor/——不跑它的代码);若要跑某源的 CLI 则另进 vendor/(ADR 0049 D6:vendor-first)。",
+  "type": "object",
+  "required": ["sources"],
+  "additionalProperties": false,
+  "properties": {
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "repository"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "学习源短 id = reference/<id>/ 镜像目录名 = resources 的 metadata.provenance.derived_from 外键靶子。"
+          },
+          "repository": {
+            "type": "string",
+            "description": "上游仓库(= npm package.json `repository` / SPDX downloadLocation)。"
+          },
+          "ref": {
+            "type": "string",
+            "description": "当前镜像锚定的上游点(commit/tag;= SLSA source commit)。refresh 时更新。"
+          },
+          "license": {
+            "type": "string",
+            "description": "上游许可(SPDX 标识符)。"
+          },
+          "refresh": {
+            "type": "string",
+            "description": "刷新脚本路径(克隆 scripts/sync-hermes-docs.sh;cron/手动跑,= 定期更新 reference)。"
+          },
+          "miner_skill": {
+            "type": "string",
+            "description": "挖这个源的 skill 名(= team/core/skills/<name>.md;FK→resources)。一个学习系统配一个 miner skill。"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

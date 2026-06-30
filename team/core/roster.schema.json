@@ -195,6 +195,23 @@
           "items": {
             "$ref": "#/$defs/resourceRef"
           }
+        },
+        "metadata": {
+          "type": "object",
+          "description": "spec 外元数据扩展槽(非承重;顶层只放 AgentCard 标准字段,自定义沉此)。",
+          "additionalProperties": true,
+          "properties": {
+            "provenance": {
+              "type": "object",
+              "description": "SLSA 式出处(ADR 0051):角色若从外部 import(0046 三类落点之手特化/peer 蓝图),记从哪派生。derived_from = reference/sources.yaml 的 id(E7 校验)。原生 OC 角色不带。",
+              "additionalProperties": false,
+              "properties": {
+                "derived_from": { "type": "string" },
+                "ref": { "type": "string" },
+                "via": { "enum": ["repo-learn", "store-import", "learn-session", "manual"] }
+              }
+            }
+          }
         }
       }
     }

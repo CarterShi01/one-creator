@@ -179,8 +179,28 @@ def main():
         k, n = x.get("kind"), x.get("name")
         if (k, n) in bound_res or k in SUBSTRATE_KINDS:
             continue
+        if x.get("labels", {}).get("tier") == 0:        # tier-0 = 共享货架(装手全局、非某角色公民)→ 豁免孤儿(ADR 0050)
+            continue
         errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
-                    f"(给某 profile,或宽 selector 给某手;ADR 0048)")
+                    f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0050)")
+
+    # 4e. provenance FK(ADR 0051):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ reference/sources.yaml 的 id。
+    _src_path = os.path.join(os.path.dirname(TEAM), "reference", "sources.yaml")
+    _src_ids = set()
+    if os.path.isfile(_src_path):
+        _src = yaml.safe_load(open(_src_path, encoding="utf-8")) or {}
+        _src_ids = {s.get("id") for s in (_src.get("sources") or [])}
+
+    def _check_prov(meta, who):
+        df = ((meta or {}).get("provenance") or {}).get("derived_from")
+        if df and df not in _src_ids:
+            errs.append(f"[provenance] {who}:derived_from={df!r} 不在 reference/sources.yaml 注册表 —— "
+                        f"先注册学习源(ADR 0051,validator 规则 4e)")
+
+    for x in rres.load_resources().get("resources", []):
+        _check_prov(x.get("metadata"), f"resource {x.get('name')}")
+    for r in roles:
+        _check_prov(r.get("metadata"), f"role {r.get('name')}")
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:

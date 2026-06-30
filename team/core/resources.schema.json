@@ -42,6 +42,10 @@
               "division": {
                 "type": "string"
               },
+              "tier": {
+                "description": "声明的本质层级(= Debian Priority;ADR 0050;值域 core/labels.yaml.dimensions.tier)。0=基础共享货架(profile-less,装手全局,validate_roster E5 豁免) · 越小越基础/通用 · 当推荐先验。≠ usage(实测流行度=popcon,在 state 库不在 labels)。",
+                "type": "integer"
+              },
               "tags": {
                 "type": "array",
                 "items": {
@@ -75,8 +79,29 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Agent Skills 标准扩展槽:spec 外的元数据(source=出处 url/doc 路径、note=注释)。非承重。",
-            "additionalProperties": true
+            "description": "Agent Skills 标准扩展槽:spec 外的元数据(note=注释)。非承重。provenance 见下(ADR 0051;顶层只放协议标准信封,自定义出处沉 metadata)。",
+            "additionalProperties": true,
+            "properties": {
+              "provenance": {
+                "type": "object",
+                "description": "SLSA 式出处(ADR 0051):从哪个外部学习源派生。叫 provenance 不叫 source——业界 source=本制品自己的仓库,与『从 X 派生』相反。",
+                "additionalProperties": false,
+                "properties": {
+                  "derived_from": {
+                    "type": "string",
+                    "description": "外键 → reference/sources.yaml 的 id(validate_roster E7 校验存在)。"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "上游派生点 commit/tag(= SLSA source commit)。"
+                  },
+                  "via": {
+                    "enum": ["repo-learn", "store-import", "learn-session", "manual"],
+                    "description": "怎么进来的:repo-learn=从策展外部 repo 挖(源 C)· store-import=手本地 store 反导(0046 源 B)· learn-session=/learn 蒸馏(源 A)· manual=人工。"
+                  }
+                }
+              }
+            }
           }
         }
       }

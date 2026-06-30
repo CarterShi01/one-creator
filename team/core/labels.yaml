@@ -27,5 +27,9 @@ dimensions:
     closed: true
     values: [leadership, engineering, product, design, data, domain, gtm, gtm-marketing, gtm-sales, ops-finance, ops-support, strategy, meta, knowledge]
 
+  tier:                                    # 【声明的】本质层级(= Debian Priority;ADR 0050)。越小越基础/通用。
+    closed: true                           #   声明判断,非实测流行度——流行度是 usage 台账(popcon,不在 labels)。
+    values: [0, 1, 2, 3]                   #   0=基础共享货架(profile-less,装手全局,豁免 E5 孤儿) · 1=组级共享 · 2=角色专属 · 3=实验。
+                                           #   selector 用 ==/in;"越小越通用"的【序】只供推荐器当先验,不进 selector。
   tags:                                    # 自由分类(开集,不登记)
     closed: false
