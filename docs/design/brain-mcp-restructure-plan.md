@@ -1,8 +1,7 @@
 ---
 doc: design
-title: "brain-mcp 目录重构 — 按层(语义名)组织 + sourcing 入向桥归位"
+title: "brain-mcp 目录重构(已 live)— 按层(语义名)组织 + sourcing 入向桥归位"
 last_reconciled: "2026-06-25"
-status: done
 ---
 
 # brain-mcp 目录重构 — 实施计划

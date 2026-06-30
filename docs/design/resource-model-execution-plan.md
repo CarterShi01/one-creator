@@ -72,16 +72,21 @@ last_reconciled: "2026-06-30"
 
 | 阶段 | 目标 | 依赖 | 状态 |
 |---|---|---|---|
-| **E7** tier-0 共享货架(取代 E6) | `tier` label + tier-0 装手全局 + E5 豁免 | 0050 | 🔲 schema 已落,待 validator/gen-profiles |
+| **E7** tier-0 共享货架(取代 E6) | `tier` label + tier-0 装手全局 + E5 豁免 | 0050 | ✅ schema+validator(4d 豁免)+gen-profiles(算货架→`.gen/hands/`)+selftest;🔲 install-team 装手全局 dir(deploy 步) |
 | **E8** provenance + 学习源注册表 | `metadata.provenance` + `reference/sources.yaml` + validator 4e FK | 0051 | 🔲 schema/注册表已落,待 validator |
 | **E9** 外部源镜像管道 | `reference/<id>/` 镜像 + `sync-<id>.sh` + `learn-from-<id>` miner skill | E8 | 🔲 |
 | **E10** 入册前评估门 | subagent 借 yao 8 维 rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | 🔲 |
 | **E11** 资源级 usage 台账 | dispatch 计数 + CC hook spool → `$HERMES_HOME/projects/one-creator/` → `checkup --usage` 资源级 + advisor 撮合 | E8 | 🔲 |
 
 ### E7 — tier-0 共享货架(取代 E6)
-- **改**:① `team/core/labels.yaml` 加 `tier` 维度(✅ 已落);② `resources.schema.json` 加 `labels.tier`(✅);③ `validate_roster.py` 4d 孤儿检查:`tier==0` 资源【豁免】(它是手全局货架,非某角色公民);④ `gen-profiles.py`/install:`tier:0` 装到**手全局作用域**(`~/.claude/` 等),不进 per-role profile。
-- **验**:造一个 `tier:0` 未被任何 bind 的资源 → validate 不报孤儿(正);非 tier-0 未绑 → 仍报红(负);裸用手(无 profile)能看到 tier-0 货架。
-- **反杂质**:tier-0 是**资源自身属性**(单源在 `resources.yaml`),**不**回退到 `hands.yaml.baseline`/合成 base profile(那会把 team 细节扯出 `team/core`)。
+- **改(✅ 已落,沙箱可验)**:① `labels.yaml` 加 `tier` 维度;② `resources.schema.json` 加 `labels.tier`;③ `validate_roster.py` 4d 孤儿检查 `tier==0` 资源【豁免】;④ `gen-profiles.py` 算出**每只手的货架** = `tier0_shelf(resources, hand)`(纯函数,`tier==0 且 hand∈{'*',该手}`)→ 写 `.gen/hands/<hand>/global-resources.json`{skills,mcp,plugins};⑤ `gen-profiles --selftest` + 接入 CI(team-roster-validate)。
+- **改(🔲 deploy 步,需 live;本批未做)**:`install-team.sh` 读 `.gen/hands/<hand>/global-resources.json` → 装到**该手的全局 config dir**。规格:
+  - **CC**:装到裸用 CC 的默认 `CLAUDE_CONFIG_DIR`(`~/.claude/`):skills→`~/.claude/skills/`、mcp→全局 `.mcp.json`/`claude mcp add`、plugins→全局 enable。
+  - **Codex**:`$CODEX_HOME`(`~/.codex`)的 `skills/` + `config.toml`。
+  - **Hermes**:无干净"全局"(本就 per-profile);裸脑货架待定——可暂不为 hermes 装(它无 profile-less 裸用场景),或落某共享 profile-base。**这条决策留 deploy 时定。**
+  - ⚠️ 写真实 `~/.claude`/`$CODEX_HOME` 不可沙箱验证、且碰创始人真实 config → 必须 live 验证,不在沙箱盲写。
+- **验(已过)**:`gen-profiles --selftest`(hand=*→所有手、hand=cc→只 cc、非 tier:0 不进);临时标 tier:0 regen → 货架路由正确(已验后回退);`validate_roster --regen` 全绿、`.gen/profiles` 零漂移。
+- **反杂质**:tier-0 是**资源自身属性**(单源 `resources.yaml`),**不**回退到 `hands.yaml.baseline`/合成 base profile;货架**不进 per-role profile**(那是 tier>0 经 bind)。
 
 ### E8 — provenance + 学习源注册表
 - **改**:① `resources.schema.json`/`roster.schema.json` 加 `metadata.provenance`(✅ 已落);② `reference/sources.yaml` + `sources.schema.json`(✅);③ `validate_roster.py` 加规则 **4e**:每个带 `provenance.derived_from` 的资源/角色,其值 ∈ `reference/sources.yaml` 的 id(缺即红 = 声明↔现实一致不变式);④ 迁移现有非结构化 `metadata.source` → `metadata.provenance`(若有)。

@@ -29,6 +29,8 @@ jobs:
         run: python3 team/materialize/assemble/manifest.py --selftest
       - name: projector selftest(project(manifest,engine)+ 失明不变式)
         run: python3 team/materialize/render/projector.py --selftest
+      - name: gen-profiles tier-0 货架 selftest(tier:0→手全局货架路由,E7/ADR 0050)
+        run: python3 team/materialize/render/hermes/gen-profiles.py --selftest
       - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
         run: python3 team/materialize/render/plugins.py --selftest
       - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)

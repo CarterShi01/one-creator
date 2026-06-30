@@ -59,6 +59,21 @@ def _mcp_cfg(t):
     return cfg
 
 
+def tier0_shelf(resources, hand):
+    """tier-0 共享货架(ADR 0050):labels.tier==0 且 hand∈{'*',该手} 的资源,按 kind 分组排序。
+    纯函数(可 selftest)。语义:装手全局作用域、供 profile-less 裸用、★不进任何 per-role profile。"""
+    KIND2KEY = {"skill": "skills", "mcp": "mcp", "cc-plugin": "plugins"}
+    shelf = {"skills": [], "mcp": [], "plugins": []}
+    for x in resources:
+        lab = x.get("labels", {}) or {}
+        if lab.get("tier") != 0 or lab.get("hand", "*") not in ("*", hand):
+            continue
+        key = KIND2KEY.get(lab.get("kind"))
+        if key:
+            shelf[key].append(x.get("name"))
+    return {k: sorted(v) for k, v in shelf.items()}
+
+
 def main(roster_path=None):
     roster = rres.load_roster(roster_path or os.path.join(TEAM, "core", "roster.yaml"))
     defaults = roster.get("defaults", {}) or {}
@@ -147,10 +162,46 @@ def main(roster_path=None):
 
     with open(os.path.join(os.path.dirname(GEN), "roles.tsv"), "w", encoding="utf-8") as f:
         f.write("\n".join(rows) + ("\n" if rows else ""))
+
+    # tier-0 共享货架(ADR 0050):per-hand 的全局默认资源,装【手全局作用域】(CC ~/.claude/ 等),
+    # 供手【裸用(无 profile)】时有默认 skill/mcp/plugin。★不进任何 per-role profile(那是 tier>0 经 bind);
+    # 这里只算"每只手的货架"清单 → install-team/apply 据此装到手全局 dir。命中 = labels.tier==0 且 hand∈{'*',该手}。
+    HANDS_GEN = os.path.join(os.path.dirname(GEN), "hands")
+    if os.path.isdir(HANDS_GEN):
+        shutil.rmtree(HANDS_GEN)
+    _labels = yaml.safe_load(open(os.path.join(TEAM, "core", "labels.yaml"), encoding="utf-8")) or {}
+    all_hands = [h for h in (((_labels.get("dimensions") or {}).get("hand") or {}).get("values") or []) if h != "*"]
+    shelf_summary = []
+    for hand in all_hands:
+        shelf = tier0_shelf(reg.get("resources", []), hand)
+        hd = os.path.join(HANDS_GEN, hand)
+        os.makedirs(hd, exist_ok=True)
+        out = {"hand": hand, "scope": "hand-global", **shelf}
+        with open(os.path.join(hd, "global-resources.json"), "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        shelf_summary.append(f"{hand}:{sum(len(shelf[k]) for k in shelf)}")
+
     print(f"gen-profiles(v2/ADR 0034): 生成 {n} 个 profile distribution(其中 {ext} 个 external_bridge)"
           f" + {n} 张 A2A Agent Card → .gen/profiles/<role>/ + .gen/agent-cards/ + .gen/roles.tsv")
+    print(f"tier-0 共享货架(ADR 0050)→ .gen/hands/<hand>/global-resources.json [{' '.join(shelf_summary)}]")
+
+
+def _selftest():
+    R = [
+        {"name": "all-skill", "labels": {"kind": "skill", "hand": "*", "tier": 0}},
+        {"name": "cc-mcp", "labels": {"kind": "mcp", "hand": "claude-code", "tier": 0}},
+        {"name": "bound-skill", "labels": {"kind": "skill", "hand": "*"}},  # tier 未设 → 不进货架(经 bind)
+    ]
+    assert tier0_shelf(R, "claude-code") == {"skills": ["all-skill"], "mcp": ["cc-mcp"], "plugins": []}
+    assert tier0_shelf(R, "codex") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
+    assert tier0_shelf(R, "hermes") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
+    print("✓ tier0_shelf:hand=* 进所有手 · hand=cc 只进 cc · 非 tier:0 不进货架(ADR 0050)")
+    print("== gen-profiles selftest PASS ==")
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    main(args[0] if args else None)
+    if "--selftest" in sys.argv:
+        _selftest()
+    else:
+        args = [a for a in sys.argv[1:] if not a.startswith("-")]
+        main(args[0] if args else None)
