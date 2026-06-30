@@ -31,6 +31,14 @@
 ## 它记录什么（5 类创始人信息）
 人设 · 工作/系统构建环境 · 人际关系 · 投资/财务 · 其它。字段见 [`ambient.md`](ambient.md) 模板——全是"填事实"，没有"下结论"的位置。
 
+## 孪生：system（OC 系统的数字孪生）
+同一套声明式机制，多一个**孪生主体**：[`system.md`](system.md) / [`system.local.md`](system.local.md) 记录 **OC 系统的物理世界**（机器 / 角色 / 安全区 / 服务落点），无 IP。
+- **主体不同**：ambient = 创始人；system = OC 系统（基础设施）。
+- **消费者不同**：ambient → `ambient-officer`（读人）；system → `oc-revolution`（读架构，出演进/提效提案）。
+- **同样只记录不推理**；IP/ACL 等运维细节归 [`../docs/core-zone-firewall-baseline.local.md`](../docs/core-zone-firewall-baseline.local.md)（gitignored），两层用指针互链、不重复。
+
+→ 它是 `oc-revolution`（自我进化架构师）做架构级推理时的事实底座 —— 与软件架构（`docs/design/`）合起来构成它的全架构视野。**与 `/brain` 命令无关**：`/brain` 是 per-hand 的手↔脑视角解释器（只读、不推理），不消费这份事实，两者别绑。
+
 ## 怎么用
 - **填记录**：直接编辑 `founder-ambient/ambient.local.md`（跟项目一起维护、版本化；结构照 [`ambient.md`](ambient.md) 模板）。
 - **被读**：`ambient-officer` 角色读这份记录去做判断/规划。**ambient（记录）不参与那一步。**

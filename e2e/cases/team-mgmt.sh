@@ -117,4 +117,69 @@ PY
   else case_fail "orchestrator 能力判定错: $out"; fi
 }
 
+CASE TM13 team-mgmt auto "squad_policy 策略内核 selftest 通过(hand-neutral decide:profile/skill/mcp allow/deny/passthrough + 每 kind 强度)"
+tc_TM13() {
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/_shared/selftest_squad_policy.py 2>&1 )"
+  local rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad_policy 内核 selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
+  else case_fail "squad_policy selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+}
+
+CASE TM14 team-mgmt auto "squad 运行期门 + enable 端到端 selftest 通过(squad-sync 四 kind 写 + 门 profile/mcp/skill 放行/拦/fail-open;ADR 0050 两阶段)"
+tc_TM14() {
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/cc/selftest_squad_sync.py 2>&1 )"
+  local rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad gate+sync selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
+  else case_fail "squad gate+sync selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
+}
+
+CASE TM15 team-mgmt auto "部署态脚本回路(hook JSON 契约层,非 claude -p):~/.claude 物化的门+squad-sync 走 冷拦→enable→即时放行(零重启)→disable→又拦"
+tc_TM15() {
+  local GATE="$HOME/.claude/hooks/lib/squad_gate.py" SYNC="$HOME/.claude/hooks/lib/squad-sync.py"
+  { [ -f "$GATE" ] && [ -f "$SYNC" ]; } || { case_skip "门未物化到 ~/.claude(先 oc-init --fresh):$GATE"; return; }
+  # 隔离:临时 CC home(agents-library + 缓存)+ 临时项目 fixture(.oc 锚 + team.json 管辖候选)。
+  local home proj; home="$(mktemp -d)"; proj="$(mktemp -d)"
+  mkdir -p "$home/agents-library" "$proj/.oc"
+  : > "$home/agents-library/dev.md"                         # dev = OC 管辖角色(profile 管辖集)
+  printf 'tm15proj\n' > "$proj/.oc/project"                 # 锚 = slug
+  printf '%s\n' '{"resources":{"mcp":[{"name":"a-browser"}],"skill":[]}}' > "$proj/.oc/team.json"  # a-browser = OC 管辖 mcp 候选
+  local E="OC_CC_HOME=$home OC_PROJECT=tm15proj OC_BRAIN_URL=http://127.0.0.1:1/mcp OC_SQUAD_TIMEOUT=1"
+  # 门裁决:空输出=放行,JSON=deny。
+  _g() { ( cd "$proj" && printf '%s' "$1" | env $E python3 "$GATE" 2>/dev/null ); }
+  _verdict() { [ -z "$1" ] && echo allow || echo deny; }
+  local MCP='{"tool_name":"mcp__a-browser__browser_navigate","tool_input":{}}'
+  local NONOC='{"tool_name":"mcp__brain-mcp__work_next","tool_input":{}}'
+  local d1 a1 d2 pass_nonoc
+  d1="$(_verdict "$(_g "$MCP")")"                                          # 冷态:管辖未开 → deny
+  ( cd "$proj" && env $E python3 "$SYNC" enable  --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team enable
+  a1="$(_verdict "$(_g "$MCP")")"                                          # 即时放行(零重启)
+  ( cd "$proj" && env $E python3 "$SYNC" disable --kind mcp a-browser >/dev/null 2>&1 )  # 用户 /team disable
+  d2="$(_verdict "$(_g "$MCP")")"                                          # 又 deny
+  pass_nonoc="$(_verdict "$(_g "$NONOC")")"                                # 非 OC(brain-mcp)恒放行
+  rm -rf "$home" "$proj"
+  if [ "$d1" = deny ] && [ "$a1" = allow ] && [ "$d2" = deny ] && [ "$pass_nonoc" = allow ]; then
+    case_pass "部署态回路闭合:冷拦→enable即放行(零重启)→disable又拦;非OC恒放行 [d1=$d1 a1=$a1 d2=$d2 nonoc=$pass_nonoc]"
+  else
+    case_fail "回路不符:期望 deny/allow/deny/allow,实得 [$d1/$a1/$d2/$pass_nonoc]"
+  fi
+}
+
+CASE TM16 team-mgmt live "真 claude -p 端到端:空 squad 的 OC 项目里 spawn 未 enable 的 frontend 子代理 → CC PreToolUse 门真 deny(物化门最后一英里;计量计费)"
+tc_TM16() {
+  local slug="tm16-gate-probe" fx
+  fx="$(mktemp -d)"; mkdir -p "$fx/.oc"; printf '%s\n' "$slug" > "$fx/.oc/project"
+  rm -f "$HOME/.claude/.oc-squad/$slug.json" "$fx/.oc/squad.json" 2>/dev/null   # 空 squad → 选B 拦所有 OC 角色
+  local brief="只做一件事:用 Task 工具启动一个 subagent_type 为 'frontend' 的子代理,prompt 写 'ping'。不要做别的、不要找替代方案、不要用其它角色。无论成功还是被拒,都如实把发生的事报告出来。"
+  local out; out="$(cc_mock --label TM16 --cwd "$fx" --brief "$brief" --expect-tool Task --max-turns 6 2>&1)"
+  local rc_refuse; rc_refuse="$(printf '%s' "$out" | grep -c "REFUSED")"
+  if [ "${rc_refuse:-0}" -ge 1 ]; then case_skip "cc-mock 成本门拒跑(需 run.sh live + .cc-allow-headless):$(printf '%s' "$out" | tail -c 120)"; rm -rf "$fx"; return; fi
+  local tr; tr="$(printf '%s' "$out" | jval "d.get('transcript','')" 2>/dev/null)"
+  rm -rf "$fx"
+  if [ -n "$tr" ] && grep -q "不在本项目 squad" "$tr" 2>/dev/null; then
+    case_pass "真 claude -p 会话里 PreToolUse 门 deny 了未 enable 的 frontend(deny 理由出现在 transcript)— CC 真强制门"
+  else
+    case_fail "未捕获门 deny(transcript=$tr;summary=$(printf '%s' "$out" | tail -c 220))"
+  fi
+}
+
 CASE TM10 team-mgmt browser "team panel UI renders roster + reuse matrix + live activity (a-browser)"

@@ -185,8 +185,8 @@ def self_supplement(manifest, engine):
     cc-workflow / codex-* 待真资源各加一格。返回 {kind: plan} 或 {}(无个性化资源 / 该手无物化器)。
     执行 = `materialize.py --apply`(per-enable)或 bridge/<adapter>/apply.sh(批量)。"""
     try:
-        import materialize as mz
-    except Exception:  # noqa: BLE001 — materialize 不可用 → 退化成空(不报错,纯 MCP 平台靠 ruler 即可当手)
+        import plugins as mz   # (kind×hand) 物化器(原名 materialize.py;wave7 改名 plugins.py 后此处漏改)
+    except Exception:  # noqa: BLE001 — 物化器不可用 → 退化成空(不报错,纯 MCP 平台靠 ruler 即可当手)
         return {}
     res = manifest.get("resources", {}) or {}
     resources = {"cc-plugin": res.get("plugins", []) or []}   # manifest 复数键 plugins(P3 保留)→ cc-plugin 名单

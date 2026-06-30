@@ -167,6 +167,14 @@ hands:
         type: github
         repo: AgriciDaniel/claude-obsidian
         name: agricidaniel-claude-obsidian
+      designer-skills:                       # P1:Owl-Listener 设计 marketplace(12 子插件)
+        type: github
+        repo: Owl-Listener/designer-skills
+        name: designer-skills
+      product-on-purpose:                    # P1:PM skills marketplace
+        type: github
+        repo: product-on-purpose/pm-skills
+        name: pm-skills-marketplace
   codex:
     status: planned
     binary: codex

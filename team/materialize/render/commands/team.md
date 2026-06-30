@@ -49,14 +49,15 @@ surfaces: [cc, codex]   # 物化到哪些手(per-hand;cc 现行,codex 将来)。
 把资源在这只手上 开/关。**真相写脑侧 `projects/<slug>/squad.yaml`(按 slug,ADR 0039)** + 本地 squad 缓存——写进脑即当场持久 + 任何手按同一 slug 都可见(故无 save 一说)。
 覆盖:`profile`(角色)/ `skill` / `mcp` / `cc-plugin`(`toolset`/`cli` 已非资源 kind=引擎原生工具面/底座,不是手侧 toggle,不收)。
 
-机制(选 B,2026-06-22):**所有 OC 角色都已加载(全加载),运行期由 PreToolUse 门按 squad 收窄** —— 默认(未配置 squad)**门全拦 OC 角色 = 就当没 team**;`/team enable` 后该角色即被放行。**门每次调用 live 读 squad 缓存 → enable/disable 即时生效、无需重启**。
+机制(ADR 0050 两阶段统一):资源**全局物化在先**(阶段一:install/onboarding 期把全量资源铺到各手原生位,profile→agents / skill→skills / mcp→注册端点),**运行期 PreToolUse 门按本项目 squad 收窄**(阶段二)。默认(未配置 squad)**门全拦 OC 管辖资源 = 就当没 team**;`/team enable` 后即被放行。**门每次调用 live 读 squad 缓存 → enable/disable 即时生效、无需重启**;门只 police OC 管辖资源(非 OC 工具放行)。
 
-做法(默认建议、确认后才真开):
-1. 把要开/关的资源讲给我,确认。
-2. 按 kind 路由:
-   - **profile** → `python3 ~/.claude/hooks/lib/squad-sync.py enable <角色…>`(写脑 squad + 本地缓存;门 live 读 → 同会话即时放行。disable 同理)。
-   - **skill/mcp/plugin** → 记进脑 squad(`squad_set`)+ 用 `projector.py --apply` 物化到平台原生位(`equip.py` 推荐已在 B 给过)。
-> enable = **把资源 spec 暴露到手能用的位置**;OC 不锁死执行方式(ADR 0038)。CC 实现:全加载 + PreToolUse 门按 squad 放行(Codex 实现不同——只装 enabled 角色的 .toml,见 adapter)。
+做法(**模糊输入 OK** —— 你 LLM 负责把描述解析成确切资源名,squad-sync 只认精确名):
+1. **解析(支持模糊,不要求用户报精确名)**:用户给的可能是精确名,也可能是一段能力诉求(如"能开浏览器的"/"帮我看无障碍那个"/"装个能查实时库文档的")。你按候选集做**语义匹配**:
+   - **enable** → 匹配 `.oc/team.json` 的 `resources`(name + does;缺则 `team_resources`)。
+   - **disable** → 匹配**当前已开的** squad 集(`.oc/squad.json` / `squad_get`)——只能关已开的。
+   - 判定:**唯一高置信** → 回显"我理解你要开 **X**(does…),确认?"等点头;**多个/不确定** → 列 top 2–3(`name · kind · does`)让用户选(**可多轮澄清**);**零匹配** → 说明"注册表里没有对得上的",转 `/team <问题>`(B 咨询/推荐)或跟 `team-builder` 加新资源。**绝不把没解析出的模糊串当名字直接写**(=写废一条死 squad 条目)。
+2. **精确写**:解析出确切资源名后,调 `python3 ~/.claude/hooks/lib/squad-sync.py enable --kind <profile|skill|mcp|cc-plugin> <精确名…>`(写脑 squad + 本地缓存;门 live 读 → 同会话即时放行。`disable` 同理;`--kind` 缺省 = profile)。
+> **分层**:模糊→精确的解析是**你(LLM)**的活(语义匹配 candidates,比字符串距离强);`squad-sync` 保持**精确确定性写**,不在脚本里做模糊匹配。enable = 运行期把**已物化**的资源对这只手放行;物化(铺 spec 到原生位)是阶段一的事(install-team / projector),不在 enable 路径——故解析必须落到一个**真实存在的候选**(否则 squad 开了也无物可放行)。OC 不锁死执行方式(ADR 0038/0050)。cc-plugin 不设运行期门(它带的 skill/agent 由 skill/profile 门收窄),enable 仅作 squad 记账。
 
 ## D. `/team discuss <议题> [--panel a,b,c] [--rounds N]` → 议事面(council)
 召集多 profile 就一个开放问题**异步讨论**,不必产可执行卡。底层:

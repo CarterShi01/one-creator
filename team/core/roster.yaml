@@ -18,8 +18,13 @@ bindings:
 - {give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != hermes"}                                  # 原 defaults.plugins:全 CC/codex 手共享
 - {give: {cc-plugin: superpowers/superpowers}, select: "division ~ engineering and hand != hermes"}                 # 原 division_plugins.engineering(子树)
 - {give: {skill: software-development}, select: "division ~ engineering and not name == devops"}                    # 工程组共享(devops 除外,它无此 skill)
+# ── 研发部门 Phase-1 组级增量(力量倍增/共享 surface,经组级 binding 去重,见 rnd-team-buildout-phase1.md)──
+- {give: {mcp: serena}, select: "division ~ engineering and hand != hermes"}                                        # 语义代码 IDE:全工程组共享(dev/architect/reviewer/qa 共同最大缺口)
+- {give: {mcp: context7}, select: "division ~ engineering and hand != hermes"}                                      # 实时库文档:全工程组共享(杀过期 API 幻觉)
+- {give: {mcp: a11y-mcp}, select: "name == frontend or name == designer or name == qa"}                             # 无障碍 axe-core:前端/设计/QA 共享(可访问性当前零覆盖)
+- {give: {mcp: figma-context}, select: "name == frontend or name == designer"}                                     # Figma→代码:前端/设计共享 surface
 
--                                                                                                                   # 远程 Windows 手桥(原 substrate;归 codex 手)
+-                                                                                                                   # 远程 Windows 手桥(原 substrate;默认随 codex 手;CC 按需经 /team enable 开,见 ADR 0050)
   give:
   - mcp: a-browser
   - mcp: a-cu
@@ -53,14 +58,18 @@ roles:
   - {skill: diagramming}
   - {skill: write-adr-from-decision}
   - {skill: write-design-doc}
+  - {skill: mcp-builder}                  # P1:MCP 契约设计方法论(OC 护城河)
+  - {skill: architecture-review-rubric}  # P1-T3:架构评审 rubric(设计↔评审分离)
   - {cc-plugin: wshobson/backend-development}
   - {cc-plugin: wshobson/api-scaffolding}
+  - {cc-plugin: wshobson/c4-architecture} # P1:C4 架构分层图
 - name: dev
   labels: {hand: claude-code, project: "*", division: engineering}
   description: "后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署"
   bind:
   - {skill: autonomous-ai-agents}
   - {skill: writing-plans}
+  - {mcp: github-mcp, allow: [get_issue, list_issues, get_pull_request, list_pull_requests, create_pull_request, get_file_contents, search_code, list_commits]}  # P1:开 draft PR + 读顶票
   - {cc-plugin: wshobson/backend-development}
   - {cc-plugin: official/commit-commands}
 - name: frontend
@@ -68,19 +77,28 @@ roles:
   description: "前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署"
   bind:
   - {mcp: playwright, allow: [browser_navigate, browser_navigate_back, browser_click, browser_type, browser_fill_form, browser_select_option, browser_hover, browser_press_key, browser_snapshot, browser_take_screenshot, browser_wait_for, browser_resize]}
+  - {mcp: chrome-devtools}                # P1:性能 trace/heap/网络/source-mapped 调试(playwright 缺的层)
+  - {mcp: shadcn-ui}                       # P1:设计系统组件即取即用
   - {cc-plugin: official/frontend-design}
 - name: qa
   labels: {hand: claude-code, project: "*", division: engineering}
   description: "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审"
   bind:
   - {mcp: playwright}
+  - {mcp: mcp-k6}                          # P1:k6 负载/性能(load/perf 当前零覆盖)
   - {skill: dogfood}
+  - {skill: build-smoke}                   # P1-T3:PR build-health 冒烟
+  - {skill: api-contract-fuzz}             # P1-T3:OpenAPI/GraphQL 契约模糊(schemathesis)
   - {cc-plugin: wshobson/qa-orchestra}
 - name: security
   labels: {hand: claude-code, project: "*", division: engineering}
   description: "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge"
   bind:
   - {skill: github}
+  - {skill: secret-scan}                   # P1-T3:gitleaks+trufflehog 确定性 secret 扫(补 charter 硬缺口)
+  - {skill: owasp-asvs-review}             # P1-T3:OWASP/ASVS 逻辑级漏洞 rubric
+  - {mcp: trivy}                           # P1:SCA CVE + 容器 + IaC + secret + SBOM(角色 charter 写了却没绑)
+  - {mcp: mcp-scan}                        # P1:扫 MCP/skill 的 tool-poisoning(OC 自有攻击面,零覆盖)
   - {cc-plugin: semgrep/semgrep}
   - {cc-plugin: official/security-guidance}
 - name: code-reviewer
@@ -88,6 +106,7 @@ roles:
   description: "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
   bind:
   - {skill: github}
+  - {mcp: github-mcp, allow: [get_pull_request, get_pull_request_diff, get_pull_request_files, list_pull_requests, create_pending_pull_request_review, submit_pending_pull_request_review, get_file_contents, search_code]}  # P1:读 diff + 贴结构化 review(serena 走组级)
   - {cc-plugin: official/code-review}
   - {cc-plugin: official/pr-review-toolkit}
 - name: devops
@@ -96,8 +115,12 @@ roles:
   bind:
   - {skill: devops}
   - {skill: github}
+  - {mcp: github-mcp, allow: [list_workflow_runs, get_workflow_run, get_job_logs, list_workflow_jobs, get_pull_request, list_commits, get_file_contents]}  # P1:活 Actions/CI 遥测(部署验证/回滚判据)
   - {cc-plugin: wshobson/cicd-automation}
   - {cc-plugin: wshobson/kubernetes-operations}
+  - {cc-plugin: wshobson/deployment-strategies}      # P1:canary/blue-green/rollout 校验
+  - {cc-plugin: wshobson/incident-response}          # P1:事故分诊/回滚 runbook
+  - {cc-plugin: wshobson/observability-monitoring}   # P1:监控/告警/SLO agentware
 
   # ── product / design / data ──
 - name: pm
@@ -108,7 +131,9 @@ roles:
   - {skill: productivity}
   - {skill: research}
   - {skill: write-prd}
+  - {mcp: github-mcp, allow: [create_issue, update_issue, get_issue, list_issues, add_issue_comment, list_pull_requests, search_issues]}  # P1:"写清票"落进真 tracker(OC git-native)
   - {cc-plugin: knowledge-work/product-management}
+  - {cc-plugin: product-on-purpose/pm-skills}        # P1:优先级框架/发现/sprint(择取不重叠部分)
 - name: designer
   labels: {hand: claude-code, project: "*", division: design}
   description: "UX/UI 设计:交互、视觉、信息架构、可访问性"
@@ -118,6 +143,13 @@ roles:
   - {skill: diagramming}
   - {cc-plugin: knowledge-work/design}
   - {cc-plugin: official/frontend-design}
+  # P1(已修):designer-skills marketplace 取 6 个子插件(原误写成单插件名 Owl-Listener/designer-skills;superdesign 经核非 CC 插件已删)
+  - {cc-plugin: designer-skills/design-research}
+  - {cc-plugin: designer-skills/ux-strategy}
+  - {cc-plugin: designer-skills/design-systems}
+  - {cc-plugin: designer-skills/ui-design}
+  - {cc-plugin: designer-skills/interaction-design}
+  - {cc-plugin: designer-skills/visual-critique}
 - name: data
   labels: {hand: claude-code, project: "*", division: data}
   description: "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线"

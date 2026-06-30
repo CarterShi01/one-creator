@@ -1,97 +1,89 @@
 #!/usr/bin/env python3
-"""squad_gate.py — PreToolUse 硬门(ADR 0038,选 B)。
+"""squad_gate.py — CC 侧 squad 运行期门的【平台 adapter】(ADR 0050:enable 两阶段统一)。
 
-全加载模型:所有 OC 角色都在 ~/.claude/agents(CC 启动全进注册表)。运行期"用什么开什么"靠本门:
-每次 Agent/Task 调用,读【本项目 squad 缓存】,**非本项目 squad 的 OC 角色 → permissionDecision:deny**。
-- 内置/非 OC agent(claude/Explore/Plan/general-purpose…)→ 放行(只管 OC 角色)。
-- 选 B:squad 未配置(无缓存/空)→ OC 角色一律 deny(= 就当没 team)。
-- enable/disable 改 squad 缓存 → 本门每次调用 live 读 → **即时生效、零重启**(绕开 CC 不热重载)。
+**薄 adapter** —— 整门只需本文件补**三样 hand-specific 件**,其余全复用 `_shared/`:
+  ① classify  : CC 工具语法 → 平台中立 ResourceRef
+  ② emit      : Verdict → CC permissionDecision JSON
+  ③ _oc_roles : profile 管辖集来源(CC = ~/.claude/agents-library;各手 agent 库位置不同)
+共享件(hand-neutral,加 Codex/L2 直接复用,不再抄):
+  · squad_policy.decide        策略内核(该不该放行)
+  · squad_runtime.read_enabled / read_managed_resources   从 .oc/ 读 squad + mcp/skill 管辖集(ADR 0041)
+  · oc_project.oc_slug/oc_dir  锚驱动 slug 判据
 
-读 stdin 的 PreToolUse JSON(tool_name + tool_input.subagent_type)。deny 用官方契约输出 JSON;放行=静默 exit 0。
-fail-open:任何异常都放行(绝不因门自身故障卡住正常工具)。
+CC 工具语法 → kind:Agent/Task→profile · mcp__<server>__*→mcp(<server>) · Skill→skill · 其它→放行。
+门每次调用 **live 读** → enable/disable 即时生效、零重启;fail-open:任何异常都放行。
 """
 import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from oc_project import oc_slug  # noqa: E402 — 锚驱动判据,与 oc-gate 共用(docs/design/onboarding.md §3)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)                                              # 部署态:_shared/*.py 与本文件同住 hooks/lib/
+sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "..", "..", "_shared")))  # 源码态:render/_shared/
+import squad_policy as policy  # noqa: E402 — hand-neutral 策略内核
+import squad_runtime as rt  # noqa: E402 — hand-neutral 运行期 I/O(.oc/ 读取)
+from oc_project import oc_slug, oc_dir  # noqa: E402 — 锚驱动 slug 判据(与 oc-gate / squad-sync 共用)
 
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
 LIB = os.path.join(HOME, "agents-library")
 CACHE_DIR = os.path.join(HOME, ".oc-squad")
 
 
-def _allow():
-    sys.exit(0)   # 静默 = 走正常权限流(放行)
+# ─────────────── ① 平台事件 → ResourceRef(CC 工具语法)───────────────
+def classify(tool_name, tool_input):
+    """CC PreToolUse 工具 → 平台中立 ResourceRef;不门控的工具 → None。"""
+    ti = tool_input or {}
+    if tool_name in ("Agent", "Task"):
+        return policy.ResourceRef("profile", ti.get("subagent_type") or "")
+    if tool_name == "Skill":
+        return policy.ResourceRef("skill", ti.get("skill") or ti.get("command") or "")
+    if tool_name.startswith("mcp__"):
+        # mcp__<server>__<tool> → server 名(MCP 客户端命名约定,CC/Codex 通用)。
+        server = tool_name[len("mcp__"):].split("__", 1)[0]
+        return policy.ResourceRef("mcp", server)
+    return None
 
 
-def _deny(role, reason):
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse",
-        "permissionDecision": "deny",
-        "permissionDecisionReason": reason,
-    }}, ensure_ascii=False))
-    sys.exit(0)   # 决定经 JSON 表达;exit 0(deny 也 0,靠 JSON)
-
-
+# ─────────────── ③ profile 管辖集来源(CC 特定)+ 组装管辖清单 ───────────────
 def _oc_roles():
-    """OC 角色权威清单 = 库里的 .md 名(apply.sh 写)。"""
+    """profile 管辖集 = 库里的 .md 名(apply.sh 写的 OC 角色权威清单;CC 特定路径)。"""
     try:
         return {f[:-3] for f in os.listdir(LIB) if f.endswith(".md")}
     except OSError:
         return set()
 
 
-def _slug():
-    # 锚驱动判据(docs/design/onboarding.md §3):OC_PROJECT env > `.oc/project` 锚 > ""。
-    # **不回落 git-remote/basename** —— 没锚 = slug="" = 无 squad 缓存 = 选 B 下 OC 角色全拦,
-    # 消除"非接入目录凭 basename/仓名撞上已接入 slug → 漏别人 squad"(§6)。
-    return oc_slug()
+def managed(ocdir):
+    """OC 管辖清单 {kind: set(names)}:mcp/skill 共享读 .oc/team.json,profile 用 CC 库。"""
+    m = rt.read_managed_resources(ocdir)   # {mcp, skill}(hand-neutral)
+    m["profile"] = _oc_roles()             # profile 源 = CC agents-library(hand-specific)
+    return m
 
 
-def _oc_squad_path(slug):
-    """`<cwd>/.oc/squad.json` —— **仅当 cwd 锚内容 == slug**(防 OC_PROJECT env 覆盖时读错别项目 .oc/)。"""
-    d = os.path.join(os.getcwd(), ".oc")
-    try:
-        for line in open(os.path.join(d, "project"), encoding="utf-8"):
-            line = line.strip()
-            if line and not line.startswith("#"):
-                return os.path.join(d, "squad.json") if line == slug else None
-    except OSError:
-        pass
-    return None
-
-
-def _squad_profiles(slug):
-    """本项目已 enable 的 profile 集(squad 缓存;无=空=B 下全拦)。
-    优先 `<cwd>/.oc/squad.json`(锚==slug,ADR 0041 统一位置),兜底旧 `~/.claude/.oc-squad/<slug>.json`(过渡,不损伤原功能)。"""
-    for path in (p for p in (_oc_squad_path(slug), os.path.join(CACHE_DIR, f"{slug}.json")) if p):
-        try:
-            data = json.load(open(path, encoding="utf-8"))
-            return set(data.get("profiles") or [])
-        except Exception:
-            continue
-    return set()
+# ─────────────── ② Verdict → CC 裁决 JSON ───────────────
+def _emit(verdict):
+    if verdict.allowed:
+        sys.exit(0)   # 放行 = 静默(走正常权限流)
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": verdict.reason,
+    }}, ensure_ascii=False))
+    sys.exit(0)       # 决定经 JSON 表达;exit 0(deny 也 0)
 
 
 def main():
     try:
         ev = json.load(sys.stdin)
     except Exception:
-        _allow()
-    tool = ev.get("tool_name") or ""
-    if tool not in ("Agent", "Task"):     # 只管子代理调用(matcher 已限,这里二次保险)
-        _allow()
-    role = (ev.get("tool_input") or {}).get("subagent_type") or ""
-    if not role or role not in _oc_roles():
-        _allow()                          # 非 OC 角色(内置/通用)→ 放行
-    squad = _squad_profiles(_slug())
-    if role in squad:
-        _allow()                          # 已 enable → 放行
-    # OC 角色但不在本项目 squad(含选 B 的未配置=空 squad)→ 硬拦
-    _deny(role, f"角色 '{role}' 不在本项目 squad(用什么开什么)。"
-                f"先 /team enable {role}(即时生效,无需重启)再委派;就当没 team 时一律不放行。")
+        sys.exit(0)   # 读不到事件 → 放行(fail-open)
+    ref = classify(ev.get("tool_name") or "", ev.get("tool_input") or {})
+    if ref is None or not ref.name:
+        sys.exit(0)   # 不门控的工具 → 放行
+    slug = oc_slug()
+    ocdir = oc_dir(slug)
+    squad = rt.read_enabled(ocdir, CACHE_DIR, slug)   # hand-neutral:.oc/squad.json 优先,旧缓存兜底
+    _emit(policy.decide(ref, squad, managed(ocdir)))
 
 
 if __name__ == "__main__":

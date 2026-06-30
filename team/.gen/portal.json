@@ -2,14 +2,14 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 55,
+    "resources": 82,
     "roles": 32,
     "by_kind": {
-      "skill": 19,
-      "mcp": 9,
-      "cc-plugin": 27
+      "skill": 25,
+      "mcp": 19,
+      "cc-plugin": 38
     },
-    "marketplaces": 9,
+    "marketplaces": 11,
     "orphans": 0,
     "no_desc": 0,
     "thin_roles": 6,
@@ -1522,6 +1522,753 @@
         "team-builder"
       ],
       "consumers_inherited": []
+    },
+    {
+      "name": "mcp-builder",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "官方 MCP 服务端设计方法论(anthropics/skills):工具面设计、workflow-vs-coverage 取舍、错误契约、eval 驱动验证、Streamable-HTTP 指引。OC 的护城河=MCP 契约设计,architect/dev 写 MCP 时必备。",
+      "license": "source-available(参考用,免费)",
+      "source": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "serena",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "semantic-code"
+        ]
+      },
+      "does": "LSP 支撑的语义代码检索+编辑(40+ 语言):find-symbol/find-referencing-symbols/调用层级/项目级影响分析。给编码 agent 装上\"符号级 IDE\",改既有代码的头号力量倍增器。25.8k★ MIT。",
+      "license": null,
+      "source": "https://github.com/oraios/serena",
+      "note": "官方 launch 命令(clients.md);CC 侧每次按 --project <repo> 注入。首次 uvx-from-git 会克隆+构建(LSP 依赖,~分钟级)。勿用 marketplace 安装命令(README 明示其过时)。",
+      "category": null,
+      "endpoint": "uvx --from git+https://github.com/oraios/serena serena start-mcp-server --context claude-code",
+      "consumers": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ],
+      "consumer_count": 7,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ]
+    },
+    {
+      "name": "github-mcp",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "repo-ops"
+        ]
+      },
+      "does": "GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。",
+      "license": null,
+      "source": "https://github.com/github/github-mcp-server",
+      "note": "亦有官方远程 Streamable-HTTP 端点 https://api.githubcopilot.com/mcp/(需 GitHub OAuth)。",
+      "category": null,
+      "endpoint": "docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server",
+      "consumers": [
+        "code-reviewer",
+        "dev",
+        "devops",
+        "pm"
+      ],
+      "consumer_count": 4,
+      "health": [],
+      "consumers_direct": [
+        "code-reviewer",
+        "dev",
+        "devops",
+        "pm"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "context7",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "live-docs"
+        ]
+      },
+      "does": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT,亦有远程端点 https://mcp.context7.com/mcp。",
+      "license": null,
+      "source": "https://github.com/upstash/context7",
+      "note": null,
+      "category": null,
+      "endpoint": "npx -y @upstash/context7-mcp",
+      "consumers": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ],
+      "consumer_count": 7,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ]
+    },
+    {
+      "name": "chrome-devtools",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "browser-automation",
+          "perf"
+        ]
+      },
+      "does": "Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。",
+      "license": null,
+      "source": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "note": null,
+      "category": null,
+      "endpoint": "npx -y chrome-devtools-mcp@latest",
+      "consumers": [
+        "frontend"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "frontend"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "shadcn-ui",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "design-system"
+        ]
+      },
+      "does": "shadcn/ui v4 组件源/blocks/demo MCP(Jpisnice):React/Svelte5/Vue/RN 多框架,设计系统组件即取即用。2.8k★ MIT。",
+      "license": null,
+      "source": "https://github.com/Jpisnice/shadcn-ui-mcp-server",
+      "note": null,
+      "category": null,
+      "endpoint": "npx -y @jpisnice/shadcn-ui-mcp-server",
+      "consumers": [
+        "frontend"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "frontend"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "figma-context",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "design",
+        "tags": [
+          "design-to-code"
+        ]
+      },
+      "does": "Framelink Figma-Context-MCP(GLips):粘 Figma 链接→蒸馏布局/样式→一发出框架代码,仅需 Figma API token(比官方 Dev Mode 免付费席位)。15.2k★ MIT。frontend+designer 共享。",
+      "license": null,
+      "source": "https://github.com/GLips/Figma-Context-MCP",
+      "note": null,
+      "category": null,
+      "endpoint": "npx -y figma-developer-mcp --stdio",
+      "consumers": [
+        "designer",
+        "frontend"
+      ],
+      "consumer_count": 2,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "designer",
+        "frontend"
+      ]
+    },
+    {
+      "name": "a11y-mcp",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "accessibility"
+        ]
+      },
+      "does": "axe-core 无障碍审计 MCP(priyankark):对 URL 跑 WCAG2a/2aa/21 审计 + agentic 修复环 + HTML 修复片段。frontend/designer/qa 的\"可访问性\"职责当前零覆盖。47★ MPL-2.0。",
+      "license": null,
+      "source": "https://github.com/priyankark/a11y-mcp",
+      "note": null,
+      "category": null,
+      "endpoint": "npx -y a11y-mcp",
+      "consumers": [
+        "designer",
+        "frontend",
+        "qa"
+      ],
+      "consumer_count": 3,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "designer",
+        "frontend",
+        "qa"
+      ]
+    },
+    {
+      "name": "trivy",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "sca",
+          "container",
+          "iac",
+          "sbom"
+        ]
+      },
+      "does": "Aqua Trivy 一体化扫描 MCP(`trivy mcp`):依赖/SCA CVE + 容器镜像 + IaC 配置错误 + secret + SBOM,一把覆盖 security 角色\"依赖 CVE 审\"四类缺口。36.6k★ Apache-2.0(需 trivy 二进制)。",
+      "license": null,
+      "source": "https://github.com/aquasecurity/trivy",
+      "note": null,
+      "category": null,
+      "endpoint": "trivy mcp",
+      "consumers": [
+        "security"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "mcp-scan",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "mcp-security",
+          "supply-chain"
+        ]
+      },
+      "does": "Invariant/Snyk mcp-scan:扫 MCP 服务端/agent skill 的 prompt-injection、tool-poisoning、tool-shadowing、rug-pull(工具固定);proxy 模式可运行时护栏。OC 本身=MCP+skill+plugin 重组装,这是当前零覆盖的自有攻击面。Apache-2.0。",
+      "license": null,
+      "source": "https://github.com/invariantlabs-ai/mcp-scan",
+      "note": "实验/快速演进,绑前确认最新 CLI 形态(invariantlabs→snyk/agent-scan 迁移中)。",
+      "category": null,
+      "endpoint": "uvx mcp-scan@latest",
+      "consumers": [
+        "security"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "mcp-k6",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering",
+        "tags": [
+          "load-test",
+          "perf"
+        ]
+      },
+      "does": "Grafana 官方 k6 负载/性能 MCP:校验+执行 k6 脚本(VU/时长)、NL→脚本、k6 文档。qa 当前零 load/perf 覆盖。41★ AGPL-3.0(工具经 MCP 调用,非链接)。",
+      "license": null,
+      "source": "https://github.com/grafana/mcp-k6",
+      "note": "AGPL-3.0——作为外部工具经 MCP 调用(非代码链接),用前确认许可证姿态可接受。",
+      "category": null,
+      "endpoint": "mcp-k6",
+      "consumers": [
+        "qa"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "qa"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "secret-scan",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "security 角色 secret 泄漏确定性扫描方法论:壳调 gitleaks(广)+ trufflehog(验活),命中已验证凭证=Critical block merge,输出脱敏定位。补 charter \"PR secret 审\" 硬缺口。本地自建 skill。",
+      "license": "MIT",
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "security"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "owasp-asvs-review",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "security 角色 OWASP Top-10 + ASVS 结构化评审 rubric:逐条过访问控制/注入/认证/SSRF/反序列化等,补 SAST 抓不到的逻辑级漏洞(越权/IDOR),Critical block merge。本地自建 skill。",
+      "license": "MIT",
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "security"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "build-smoke",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "qa 角色 PR build-health 冒烟:取分支→装→build→起服务→健康探针→基本流,如实报失败(测运行不评质量)。重 E2E 之前的最便宜确定性证据。本地自建 skill。",
+      "license": "MIT",
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "qa"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "qa"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "api-contract-fuzz",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "qa 角色 API 契约/模糊测试:壳调 schemathesis 对 OpenAPI/GraphQL schema 自动生成边界/畸形请求,抓 500/契约违背/未声明码,出可复现用例。补 playwright/qa-orchestra 缺的契约层。本地自建 skill。",
+      "license": "MIT",
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "qa"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "qa"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "architecture-review-rubric",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "architect 角色架构/选型/契约评审 rubric:逐维过可逆性/降级路径/契约清晰度/最小权限/复杂度预算/glue-only,收敛产 ADR。把 OC 架构信条变成可复核 checklist(设计↔评审分离)。本地自建 skill。",
+      "license": "MIT",
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "wshobson/c4-architecture",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "C4 架构可视化(wshobson/agents marketplace):Context/Container/Component/Code 分层建模+图生成。补 architect 通用 `diagramming` 缺的架构专属分层。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/c4-architecture",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "wshobson/incident-response",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "事故响应(wshobson/agents):事故分诊/runbook/回滚 agent。填 devops 角色 charter 里\"通知/回滚\"被两个 CI/K8s 插件漏掉的一环。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/incident-response",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "devops"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "devops"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "wshobson/deployment-strategies",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "部署策略(wshobson/agents):blue/green、canary、灰度发布与 rollout 校验 agent。直接=devops \"部署/回滚\"职责。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/deployment-strategies",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "devops"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "devops"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "wshobson/observability-monitoring",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "可观测/监控(wshobson/agents):监控/告警/SLO agent+skill。devops \"监控\" 的 agentware,配 grafana/prometheus MCP(实时数据)用。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/wshobson/agents/tree/main/plugins/observability-monitoring",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "devops"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "devops"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "designer-skills/design-research",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "design"
+      },
+      "does": "设计-研究(Owl-Listener designer-skills):用户研究/persona/journey/JTBD。升级 designer 薄 prompt-ware。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/Owl-Listener/designer-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "designer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "designer-skills/ux-strategy",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "design"
+      },
+      "does": "设计-UX 策略(Owl-Listener designer-skills):信息架构/策略/流程。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/Owl-Listener/designer-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "designer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "designer-skills/design-systems",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "design"
+      },
+      "does": "设计-设计系统(Owl-Listener designer-skills):token/组件库/规范。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/Owl-Listener/designer-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "designer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "designer-skills/ui-design",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "design"
+      },
+      "does": "设计-UI(Owl-Listener designer-skills):视觉/排版/布局。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/Owl-Listener/designer-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "designer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "designer-skills/interaction-design",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "design"
+      },
+      "does": "设计-交互(Owl-Listener designer-skills):状态/动效/微交互。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/Owl-Listener/designer-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "designer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "designer-skills/visual-critique",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "design"
+      },
+      "does": "设计-视觉评审(Owl-Listener designer-skills):critique/handoff。MIT。",
+      "license": "MIT",
+      "source": "https://github.com/Owl-Listener/designer-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "designer"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "designer"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "product-on-purpose/pm-skills",
+      "kind": "cc-plugin",
+      "labels": {
+        "kind": "cc-plugin",
+        "hand": "claude-code",
+        "project": "*",
+        "division": "product"
+      },
+      "does": "PM 技能集(product-on-purpose,Apache-2.0,许可证干净):68 skill(Triple-Diamond)、Foundation/Design-Sprint 引导、lean-canvas、OKR、CI 校验的 skill 契约(合 OC as-code)。择取与官方 PM 插件不重叠的优先级/发现/sprint 部分。",
+      "license": "Apache-2.0",
+      "source": "https://github.com/product-on-purpose/pm-skills",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "pm"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "pm"
+      ],
+      "consumers_inherited": []
     }
   ],
   "roles": [
@@ -1571,17 +2318,23 @@
       "does": "系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge",
       "resources": {
         "skill": [
+          "architecture-review-rubric",
           "diagramming",
+          "mcp-builder",
           "software-development",
           "write-adr-from-decision",
           "write-design-doc"
         ],
-        "mcp": [],
+        "mcp": [
+          "context7",
+          "serena"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
           "superpowers/superpowers",
           "wshobson/api-scaffolding",
-          "wshobson/backend-development"
+          "wshobson/backend-development",
+          "wshobson/c4-architecture"
         ]
       }
     },
@@ -1597,7 +2350,11 @@
           "software-development",
           "writing-plans"
         ],
-        "mcp": [],
+        "mcp": [
+          "context7",
+          "github-mcp",
+          "serena"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/commit-commands",
@@ -1617,7 +2374,13 @@
           "software-development"
         ],
         "mcp": [
-          "playwright"
+          "a11y-mcp",
+          "chrome-devtools",
+          "context7",
+          "figma-context",
+          "playwright",
+          "serena",
+          "shadcn-ui"
         ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
@@ -1634,11 +2397,17 @@
       "does": "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审",
       "resources": {
         "skill": [
+          "api-contract-fuzz",
+          "build-smoke",
           "dogfood",
           "software-development"
         ],
         "mcp": [
-          "playwright"
+          "a11y-mcp",
+          "context7",
+          "mcp-k6",
+          "playwright",
+          "serena"
         ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
@@ -1656,9 +2425,16 @@
       "resources": {
         "skill": [
           "github",
+          "owasp-asvs-review",
+          "secret-scan",
           "software-development"
         ],
-        "mcp": [],
+        "mcp": [
+          "context7",
+          "mcp-scan",
+          "serena",
+          "trivy"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/security-guidance",
@@ -1678,7 +2454,11 @@
           "github",
           "software-development"
         ],
-        "mcp": [],
+        "mcp": [
+          "context7",
+          "github-mcp",
+          "serena"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
           "official/code-review",
@@ -1698,12 +2478,19 @@
           "devops",
           "github"
         ],
-        "mcp": [],
+        "mcp": [
+          "context7",
+          "github-mcp",
+          "serena"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
           "superpowers/superpowers",
           "wshobson/cicd-automation",
-          "wshobson/kubernetes-operations"
+          "wshobson/deployment-strategies",
+          "wshobson/incident-response",
+          "wshobson/kubernetes-operations",
+          "wshobson/observability-monitoring"
         ]
       }
     },
@@ -1719,10 +2506,13 @@
           "research",
           "write-prd"
         ],
-        "mcp": [],
+        "mcp": [
+          "github-mcp"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
-          "knowledge-work/product-management"
+          "knowledge-work/product-management",
+          "product-on-purpose/pm-skills"
         ]
       }
     },
@@ -1737,9 +2527,18 @@
           "creative",
           "diagramming"
         ],
-        "mcp": [],
+        "mcp": [
+          "a11y-mcp",
+          "figma-context"
+        ],
         "cc-plugin": [
           "anthropics-skills/document-skills",
+          "designer-skills/design-research",
+          "designer-skills/design-systems",
+          "designer-skills/interaction-design",
+          "designer-skills/ui-design",
+          "designer-skills/ux-strategy",
+          "designer-skills/visual-critique",
           "knowledge-work/design",
           "official/frontend-design"
         ]
@@ -2120,6 +2919,16 @@
       "type": "github",
       "repo": "AgriciDaniel/claude-obsidian",
       "name": "agricidaniel-claude-obsidian"
+    },
+    "designer-skills": {
+      "type": "github",
+      "repo": "Owl-Listener/designer-skills",
+      "name": "designer-skills"
+    },
+    "product-on-purpose": {
+      "type": "github",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "pm-skills-marketplace"
     }
   },
   "health": {

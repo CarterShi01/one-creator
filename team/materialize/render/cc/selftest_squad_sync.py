@@ -127,6 +127,37 @@ def main():
     dec = (lambda o: json.loads(o)["hookSpecificOutput"]["permissionDecision"] if o else None)((r.stdout or "").strip())
     check("OC_PROJECT 覆盖但 cwd 无匹配锚 → 回旧缓存(此处旧缓存空 → deny)", dec == "deny")
 
+    # ── ADR 0050:统一门控 mcp / skill(端到端穿过 CC adapter)──
+    # 受管集来自 <cwd>/.oc/team.json resources.{mcp,skill};squad 来自 .oc/squad.json。
+    proj = tempfile.mkdtemp(prefix="oc-0050-")
+    os.makedirs(os.path.join(proj, ".oc"))
+    open(os.path.join(proj, ".oc", "project"), "w").write("p50\n")
+    json.dump({"resources": {
+        "mcp": [{"name": "a-browser"}, {"name": "a-cu"}],
+        "skill": [{"name": "build-smoke"}, {"name": "software-development"}],
+    }}, open(os.path.join(proj, ".oc", "team.json"), "w"))
+    json.dump({"profiles": [], "skills": [], "mcp": ["a-browser"], "plugins": []},
+              open(os.path.join(proj, ".oc", "squad.json"), "w"))
+    MCP_ON = {"tool_name": "mcp__a-browser__browser_navigate", "tool_input": {}}
+    MCP_OFF = {"tool_name": "mcp__a-cu__click", "tool_input": {}}
+    MCP_NONOC = {"tool_name": "mcp__brain-mcp__work_next", "tool_input": {}}
+    check("mcp 门:a-browser 在 squad → 放行", gate_cwd(home, MCP_ON, proj) is None)
+    check("mcp 门:a-cu OC管辖未开 → deny", gate_cwd(home, MCP_OFF, proj) == "deny")
+    check("mcp 门:brain-mcp 非 OC 管辖 → 放行(不误伤工作环)", gate_cwd(home, MCP_NONOC, proj) is None)
+    # skill 宽默认:squad.skills 空 → 放行(保护角色自带 skill)
+    SK = {"tool_name": "Skill", "tool_input": {"skill": "software-development"}}
+    check("skill 门:squad.skills 空 → software-development 放行(采纳前宽)", gate_cwd(home, SK, proj) is None)
+    # 采纳 skill 后(squad.skills 非空)→ 未开的转 deny
+    json.dump({"profiles": [], "skills": ["build-smoke"], "mcp": ["a-browser"], "plugins": []},
+              open(os.path.join(proj, ".oc", "squad.json"), "w"))
+    check("skill 门:已采纳(skills=[build-smoke])→ 未开的 software-development deny", gate_cwd(home, SK, proj) == "deny")
+    check("skill 门:已采纳 → build-smoke 自身放行", gate_cwd(home, {"tool_name": "Skill", "tool_input": {"skill": "build-smoke"}}, proj) is None)
+    # team.json 缺失 → mcp/skill 管辖集空 → 放行(fail-open,不误伤)
+    noTeam = tempfile.mkdtemp(prefix="oc-noteam-")
+    os.makedirs(os.path.join(noTeam, ".oc"))
+    open(os.path.join(noTeam, ".oc", "project"), "w").write("nt\n")
+    check("无 team.json → mcp 管辖集空 → a-browser 放行(fail-open)", gate_cwd(home, MCP_ON, noTeam) is None)
+
     print(f"\n== {_ok}/{_ok + _fail} checks passed ==")
     return 1 if _fail else 0
 
