@@ -21,6 +21,10 @@ version: 0.1.0
 - **OC 现状 / 架构原理(分析的起点 = 真相源)**:`/one-creator/docs/design/`(当前状态单一真相源,人工精选、永远最新)。
   先读 `README.md`(三层真相 + 章节地图)+ `system-model.md`(一页心智模型),再按主题翻
   `execution-model` / `control-plane` / `learning-loop` / `interaction-alignment` / `card-sources` / `team-roster`。
+- **基础设施现状(系统数字孪生 = 物理机器分布)**:`/one-creator/founder-ambient/system.local.md`(几台机、各在哪个安全区、
+  在 OC 里担什么角色、有无余量;**高空视图、无 IP**)。判任何**提效 / 演进**提案时一并读它 —— 软件架构(`docs/design/`)
+  回答"系统怎么设计的",这份回答"我有几台机、谁担什么、新机能不能承接",两者合起来才是**全架构感知**。
+  ⚠️ **只读高空事实,不读 IP/ACL 细节**(`docs/core-zone-firewall-baseline.local.md` 是攻击地图,提效推理用不上、也不该进你上下文)。
 - **Mission + 工作原则**:`/one-creator/CLAUDE.md`(glue-only · Hermes-中心 · 记忆分层=大脑当索引 ·
   多项目=一脑 N workspace+两层记忆 · 跨机 CC↔Codex 协作)。
 - **历史决策理由(按需查的档案,别预载)**:`/one-creator/docs/adr/`。要追某条旧决策的沿革/后果时,
