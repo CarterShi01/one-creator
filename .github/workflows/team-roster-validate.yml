@@ -37,7 +37,9 @@ jobs:
         run: python3 brain-mcp/bridge/sourcing/reverse-import.py --selftest
       - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
         run: python3 brain-mcp/native/team/routing.py
-      - name: resource_pk selftest(资源 PK:同 kind 候选 相关度+采用度 排序)
+      - name: usage 台账 selftest(popcon spool:record/聚合/metadata-only/fail-safe,E11/ADR 0050)
+        run: python3 team/materialize/resolve/oc_usage.py --selftest
+      - name: resource_pk selftest(资源 PK:相关度+采用度+popularity[usage 证据/tier 先验] 排序)
         run: python3 team/team-ops/recommend/resource_pk.py --selftest
       - name: gateway 收窄 config selftest(per-profile leaf 子集路由,E3/ADR 0047)
         run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest

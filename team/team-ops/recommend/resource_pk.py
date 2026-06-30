@@ -21,6 +21,7 @@ while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
 sys.path.insert(0, os.path.join(_TEAM, "materialize", "resolve"))
 import roster_resolver as rres  # noqa: E402
+import oc_usage  # noqa: E402  (ADR 0050/E11:实测 usage = popcon 证据)
 
 _STOP = frozenset("的 了 和 与 或 一个 帮 做 需要 想 要 谁 该 用 这 那 a an the to of for and or".split())
 
@@ -48,22 +49,35 @@ def adoption_counts(roster, registry=None):
     return counts
 
 
-def pk(query, kind, roster=None, registry=None, top=5):
-    """同 kind 候选按 (相关度 + 采用度) 排序。返回 ranked [{name, score, relevance, adoption, description}]。"""
+def _popularity(name, usage, tier):
+    """popcon 信号(ADR 0050):实测 usage 优先(证据);无 usage 数据时回落 tier 先验(冷启动)。
+    usage 封顶防 runaway;tier 越小越基础 → 先验越高。"""
+    u = usage.get(name, 0)
+    if u > 0:
+        return min(u, 10)
+    return max(0, 3 - tier) if isinstance(tier, int) else 0
+
+
+def pk(query, kind, roster=None, registry=None, top=5, usage=None):
+    """同 kind 候选按 (相关度 + 采用度 + popularity) 排序。popularity = 实测 usage 证据(无则 tier 先验,ADR 0050)。
+    返回 ranked [{name, score, relevance, adoption, usage, tier, popularity, description}]。"""
     reg = registry or rres.load_resources()
     roster = roster if roster is not None else rres.load_roster(os.path.join(rres.TEAM, "core", "roster.yaml"))
     adopt = adoption_counts(roster, reg)
+    usage = usage if usage is not None else oc_usage.usage_counts()   # 实测台账(裸 host 不存在=空→回落 tier)
     out = []
     for r in reg.get("resources", []):
         if r.get("kind") != kind:
             continue
         name, desc = r.get("name", ""), (r.get("description") or "")
+        tier = (r.get("labels") or {}).get("tier")
         rel = _relevance(query, f"{name} {desc}")
         ad = adopt.get(name, 0)
-        score = rel + ad                      # 相关度为主,采用度兜底/破平
+        pop = _popularity(name, usage, tier)
+        score = rel + ad + pop                # 相关度为主;采用度(绑定)+ popularity(实测/先验)兜底破平
         out.append({"name": name, "score": score, "relevance": rel, "adoption": ad,
-                    "description": desc[:80]})
-    return sorted(out, key=lambda x: (-x["score"], -x["adoption"], x["name"]))[:top]
+                    "usage": usage.get(name, 0), "tier": tier, "popularity": pop, "description": desc[:80]})
+    return sorted(out, key=lambda x: (-x["score"], -x["popularity"], -x["adoption"], x["name"]))[:top]
 
 
 def _selftest():
@@ -86,6 +100,12 @@ def _selftest():
     chk("software-development 采用度>0(被工程组绑)", sd is not None and sd["adoption"] > 0)
     # 纯函数:相关度计算
     chk("_relevance 整词命中加权", _relevance("浏览器", "驱动浏览器截图") > _relevance("浏览器", "写文档"))
+    # E11(ADR 0050):实测 usage 喂 popularity(证据);裸 host 空台账 → 回落 tier 先验
+    ru = pk("软件开发 工程", "skill", usage={"software-development": 8}, top=5)
+    sd2 = next((x for x in ru if x["name"] == "software-development"), None)
+    chk("usage 证据喂排序(usage=8→popularity≥8、usage 字段透出)",
+        sd2 is not None and sd2["popularity"] >= 8 and sd2["usage"] == 8)
+    chk("空 usage(裸 host)优雅回落 tier 先验,不抛", isinstance(pk("软件开发", "skill", usage={}, top=3), list))
     print("\n" + ("== resource_pk selftest PASS ==" if ok else "== FAIL =="))
     return 0 if ok else 1
 

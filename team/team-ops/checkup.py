@@ -208,6 +208,18 @@ def main():
             if extra:
                 print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")
 
+        # 资源级用量(ADR 0050/E11:popcon 台账;裸 host 即可读,不需 board —— 补 role 级的缺)
+        sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
+        import oc_usage
+        rc = oc_usage.usage_counts()
+        print(f"\n  资源用量(实测 popcon · {os.path.basename(oc_usage.LEDGER_NAME)}):")
+        if not rc:
+            print("    ⏭  台账空(写方 brain-mcp dispatch / CC hook 未上线,或本环境无用量)→ 推荐器回落 tier 先验")
+        else:
+            for n, c in sorted(rc.items(), key=lambda kv: -kv[1]):
+                print(f"      {n:24} {c:5}  {'█' * min(c, 30)}")
+            print("    → 低用量+高 tier(声明非基础)= 下线候选;高用量 = promote/加固优先(撮合在 resource_pk)")
+
     # ── 2. 路由健康 + 稳定混淆 ──
     if not run:
         print("\n【路由健康】跳过(--no-run);只做了审计。")

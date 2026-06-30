@@ -76,7 +76,7 @@ last_reconciled: "2026-06-30"
 | **E8** provenance + 学习源注册表 | `metadata.provenance` + `reference/sources.yaml` + validator 4e FK | 0051 | 🔲 schema/注册表已落,待 validator |
 | **E9** 外部源镜像管道 | `reference/<id>/` 镜像 + `sync-<id>.sh` + `learn-from-<id>` miner skill | E8 | 🔲 |
 | **E10** 入册前评估门 | subagent 借 yao 8 维 rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | 🔲 |
-| **E11** 资源级 usage 台账 | dispatch 计数 + CC hook spool → `$HERMES_HOME/projects/one-creator/` → `checkup --usage` 资源级 + advisor 撮合 | E8 | 🔲 |
+| **E11** 资源级 usage 台账 | popcon spool → `oc_usage` → `resource_pk` 撮合 + `checkup --usage` 资源级 | E8 | ✅ 台账(`oc_usage.py` JSONL spool)+读侧(`resource_pk` tier×usage 撮合、`checkup --usage` 资源级)+selftest+CI;🔲 写侧 brain-mcp dispatch / CC hook(live wiring,API 就绪) |
 
 ### E7 — tier-0 共享货架(取代 E6)
 - **改(✅ 已落,沙箱可验)**:① `labels.yaml` 加 `tier` 维度;② `resources.schema.json` 加 `labels.tier`;③ `validate_roster.py` 4d 孤儿检查 `tier==0` 资源【豁免】;④ `gen-profiles.py` 算出**每只手的货架** = `tier0_shelf(resources, hand)`(纯函数,`tier==0 且 hand∈{'*',该手}`)→ 写 `.gen/hands/<hand>/global-resources.json`{skills,mcp,plugins};⑤ `gen-profiles --selftest` + 接入 CI(team-roster-validate)。
@@ -104,9 +104,10 @@ last_reconciled: "2026-06-30"
 - **反杂质**:评估**不取代**人工门、**不自动**放行;rubric 借 yao【概念】,不 vendor yao 运行时。
 
 ### E11 — 资源级 usage 台账(popcon)
-- **改**:① brain-mcp dispatch 处给 MCP-kind 资源 `+1`(已有 chokepoint);② CC hook(复用 `reflux-deposit.sh` 面)spool skill 激活事件(metadata-only:name+outcome+ts,无 args/内容);③ 落 `$HERMES_HOME/projects/one-creator/resource-usage.*`(经 `oc_paths.py`,**不**进 `team/core`);④ `checkup.py --usage` 扩到资源级;⑤ `advisor.py` 排序 `sort_key=f(tier 先验, usage 证据)`,读时撮合、不回写。
-- **验**:跑若干 dispatch/skill 调用 → 台账计数正确;checkup 出资源级用量;advisor 排序受 usage 影响。
-- **反杂质**:usage **绝不写进 `resources.yaml`**(实测塞声明=漂移);metadata-only(不抓 args/内容)。
+- **改(✅ 已落,沙箱可验)**:① `team/materialize/resolve/oc_usage.py` —— **JSONL append-only spool**(并发安全=每事件一行,读时聚合)落 `$HERMES_HOME/projects/one-creator/resource-usage.jsonl`(经 `oc_paths.oc_ledger`,**不**进 `team/core`);`record()` 写方 API(fail-safe,metadata-only:name/kind/hand/outcome/ts,无 args/内容)+ `usage_counts()` 读方 + `oc_usage.py record` CLI;② **读侧撮合** `resource_pk.py`:`popularity = 实测 usage 证据(无则 tier 先验)`,排序 `score = relevance + adoption + popularity`(ADR 0050「tier 先验 × usage 证据」,读时算、不回写);③ `checkup.py --usage` 加**资源级**用量(裸 host 即读,补 role 级需 board 的缺);④ `oc_usage --selftest` + `resource_pk --selftest`(usage 喂排序)接入 CI。
+- **改(🔲 写侧 live wiring;API 就绪,本批未做)**:① brain-mcp dispatch chokepoint 给 MCP-kind `+1`(一行 `oc_usage.record(name, kind='mcp', hand=...)`;碰 live brain-mcp);② CC hook(复用 `reflux-deposit.sh` 面,PostToolUse/Skill)→ `oc_usage.py record --name <skill> --kind skill --hand claude-code`(碰 live CC hook)。两者沙箱不可验,故只备 API/CLI。
+- **验(已过)**:`oc_usage --selftest`(空台账→{}、聚合计数、metadata-only、写 fail-safe);`resource_pk --selftest`(usage=8→popularity≥8 透出、空 usage 回落 tier);台账空时读方优雅回落。
+- **反杂质**:usage **绝不写进 `resources.yaml`**(实测塞声明=漂移);metadata-only(不抓 args/内容);写方 fail-safe(遥测不阻塞主流程);spool 无界增长 → 后续可加周期 compaction(本批不做)。
 
 ## 3. 明确不做(防杂质)
 - ❌ 把底座(brain-mcp/gateway/引擎/db/toolset)塞进 roster/resources 当资源管理。
