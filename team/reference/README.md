@@ -10,6 +10,13 @@
 - **产出落进你自己的 `team/`**(souls/skills/roster/build.sh),**不回写进 source/ 内部**。
 - 不在这里运行任何服务;不当依赖构建。
 
+## 结构化注册表 + per-source miner(ADR 0051/E9)
+本 README 的散文清单已结构化进 **`sources.yaml`**(过 `sources.schema.json`):每源 = `id/repository/ref/license/mined_for/status/miner_skill`,`id` 是 `provenance.derived_from` 的**外键靶子**(`validate_roster` 4e 校验)。
+- **每源配一个 per-source miner skill**(`team/core/skills/learn-from-<id>.md`)= **这个源的挖矿方法沉淀地**(搜索方法 + 融合方法 + 历次决策/坑)。骨架见 [`reference-miner-template.md`](reference-miner-template.md)。
+- **挖什么是异质的**(`mined_for`):agency-agents=division/业务角色 · yao-meta-skill=methodology · oh-my-hermes=skill/workflow。miner 按 `mined_for` 挖、产出落不同 team 位。
+- 刷镜像:`./sync-source.sh <id>`(或 `--all`)→ 拉上游 + 回写 ref。
+- **来一个 team 项目就加一个 = 三步**:① `sources.yaml` 注册一行 ② `git submodule add` 镜像 ③ 照模板写 `learn-from-<id>.md`。
+
 ## 当前
 - **oh-my-hermes/**(Salomondiei08,MIT)—— 一人公司研发天团(CTO/PM/Dev/QA/Ops/Security)+ 23 skill + 5 workflow。`team/build.sh` 从这装 skill/workflow;SOUL 已策展进 `team/souls/`。本地适配记录见其 `OC-ADAPTATIONS.md`。
 
@@ -23,6 +30,7 @@
 - `agency-agents`(msitarzewski,108k★,MIT)—— **业务 org chart 权威源**:232 agent/16 division(Sales/Marketing/Finance/Support...)。本次创业团队的 division 划分与业务角色参考它。
 - `voltagent-subagents`(VoltAgent,MIT)—— 工程 subagent 库参考。
 - `wshobson-agents`(wshobson,MIT)—— 工程花名册 + model 分层参考。
+- `yao-meta-skill`(yaojingang,MIT)—— **skill 治理方法论源**(mined_for=methodology):maturity 层级 + 8 维加权评分 + eval-lab + promotion-policy + metadata-only 遥测。借【概念】不 vendor 运行时;其 8 维 rubric = E10 入册前评估门(`team/core/skills/skill-eval-gate.md`)的打分蓝本。
 
 ## 计划中的源(以后会有很多)
 - `Personal_AI_Infrastructure`(danielmiessler)—— protect-list、声明 vs runtime、Releases 快照。

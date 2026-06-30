@@ -31,3 +31,6 @@
 [submodule "team/reference/Product-Manager-Skills"]
 	path = team/reference/Product-Manager-Skills
 	url = https://github.com/deanpeters/Product-Manager-Skills.git
+[submodule "team/reference/yao-meta-skill"]
+	path = team/reference/yao-meta-skill
+	url = https://github.com/yaojingang/yao-meta-skill

@@ -234,7 +234,7 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 `tier:0` 资源装在**手全局作用域**(`~/.claude/` 等),供手**裸用(无 profile)**时有默认 skill/mcp/plugin;per-role profile 在货架默认上叠自己的 `bind`。对 E5『citizen 不得 profile-less』**豁免**(它是手全局默认,非某角色公民)。用 `hand`/`project` 既有轴定向。**比 E6 干净**:属性长在资源自身(单源),不造合成 base profile、不散进 `hands.yaml`。
 
 ### 11.3 `provenance`(SLSA 出处)+ 学习源注册表
-从外部开源项目学来的资源/角色,带 `metadata.provenance`{`derived_from`→`reference/sources.yaml` id 外键, `ref`, `via`}。叫 `provenance` 不叫 `source`(业界 `source`=本制品自己仓库,与『从 X 派生』相反;SLSA `provenance` 才对)。每个学习源(yao-meta-skill/databuff…)= `reference/sources.yaml` 一条 + `reference/<id>/` 镜像 + `learn-from-<id>` miner skill + `sync-<id>.sh` 定期刷(= `reference/hermes-docs` 套路泛化 = 0046『源 C』)。`validate_roster` 4e 校验 `derived_from` ∈ 注册表(声明↔现实一致)。
+从外部开源项目学来的资源/角色,带 `metadata.provenance`{`derived_from`→`team/reference/sources.yaml` id 外键, `ref`, `via`}。叫 `provenance` 不叫 `source`(业界 `source`=本制品自己仓库,与『从 X 派生』相反;SLSA `provenance` 才对)。每个学习源(yao-meta-skill/databuff…)= `team/reference/sources.yaml` 一条 + `team/reference/<id>/` 镜像 + `learn-from-<id>` miner skill + `sync-<id>.sh` 定期刷(= `reference/hermes-docs` 套路泛化 = 0046『源 C』)。`validate_roster` 4e 校验 `derived_from` ∈ 注册表(声明↔现实一致)。
 
 ### 11.4 入册前 subagent 评估门(扩 0046)
 在 0046 的 HITL promote **之前**插一道 subagent:借 yao-meta-skill 8 维 rubric(裁剪)给 candidate 打分 → `keep/block/promotable` → **喂**创始人 HITL 门、**绝不自动 promote**(守 0046 红线:盲自动 promote 灌路由面降准 80→75)。借 yao 的**概念**(rubric/词汇),不 vendor 其运行时。

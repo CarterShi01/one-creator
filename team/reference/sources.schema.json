@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "team 外部学习源注册表(team/reference · ADR 0051)",
+  "description": "team/reference/ 下策展的外部开源项目 = 学习源(0046 源 C)。把 team/reference/README.md 的散文清单结构化:每条 = 一个被挖知识的 repo;id 是 provenance.derived_from 的外键靶子 + reference/<id>/ 镜像目录名 + per-source miner skill(learn-from-<id>)的锚。声明的真相源;镜像物在 team/reference/<id>/,经 sync 脚本定期刷新。注意:这里登记的是【被读/被挖的知识源】(team/reference/=只挖不跑);要【跑】某源 CLI 才进 vendor/(ADR 0049 D6)。",
+  "type": "object",
+  "required": ["sources"],
+  "additionalProperties": false,
+  "properties": {
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "repository", "mined_for", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "学习源短 id = team/reference/<id>/ 镜像目录名 = resources 的 metadata.provenance.derived_from 外键靶子 = learn-from-<id> miner skill 的锚。"
+          },
+          "repository": {
+            "type": "string",
+            "description": "上游仓库(= npm package.json repository / SPDX downloadLocation)。"
+          },
+          "ref": {
+            "type": "string",
+            "description": "当前镜像锚定的上游点(commit/tag = SLSA source commit);sync 时回写。"
+          },
+          "license": {
+            "type": "string",
+            "description": "上游许可(SPDX 标识符)。"
+          },
+          "stars": {
+            "type": "string",
+            "description": "上游热度(★,粗略;非承重,仅参考)。"
+          },
+          "mined_for": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string"},
+            "description": "★【挖什么】(一等字段:学习源异质=这是关键维度)。常见值:skill · role · division · business-role · methodology · pattern · workflow · soul · model-tier。决定 miner 怎么挖、产出落 team 哪。"
+          },
+          "status": {
+            "enum": ["adopted", "concepts-borrowed", "source-only", "rejected", "planned"],
+            "description": "采纳状态:adopted=已挖进 team · concepts-borrowed=借概念非内容 · source-only=仅留作挖矿源 · rejected=评估后不采(如 SkillClaw,留作源)· planned=计划接入。"
+          },
+          "miner_skill": {
+            "type": "string",
+            "description": "挖这个源的 per-source skill 名(= team/core/skills/learn-from-<id>.md;沉淀此源的搜索方法 + 融合方法)。FK→resources。"
+          },
+          "note": {"type": "string"}
+        }
+      }
+    }
+  }
+}

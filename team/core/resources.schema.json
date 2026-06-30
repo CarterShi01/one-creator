@@ -89,7 +89,7 @@
                 "properties": {
                   "derived_from": {
                     "type": "string",
-                    "description": "外键 → reference/sources.yaml 的 id(validate_roster E7 校验存在)。"
+                    "description": "外键 → team/reference/sources.yaml 的 id(validate_roster 4e 校验存在)。"
                   },
                   "ref": {
                     "type": "string",

@@ -73,9 +73,9 @@ last_reconciled: "2026-06-30"
 | 阶段 | 目标 | 依赖 | 状态 |
 |---|---|---|---|
 | **E7** tier-0 共享货架(取代 E6) | `tier` label + tier-0 装手全局 + E5 豁免 | 0050 | ✅ schema+validator(4d 豁免)+gen-profiles(算货架→`.gen/hands/`)+selftest;🔲 install-team 装手全局 dir(deploy 步) |
-| **E8** provenance + 学习源注册表 | `metadata.provenance` + `reference/sources.yaml` + validator 4e FK | 0051 | 🔲 schema/注册表已落,待 validator |
-| **E9** 外部源镜像管道 | `reference/<id>/` 镜像 + `sync-<id>.sh` + `learn-from-<id>` miner skill | E8 | 🔲 |
-| **E10** 入册前评估门 | subagent 借 yao 8 维 rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | 🔲 |
+| **E8** provenance + 学习源注册表 | `metadata.provenance` + `team/reference/sources.yaml` + validator 4e FK | 0051 | ✅ provenance schema + 注册表(过 schema)+ validator 4e(已验:FK 自洽/坏 id 报红) |
+| **E9** 外部源镜像管道 | `team/reference/` 注册表 + 镜像(submodule)+ per-source miner skill + sync | E8 | ✅ 收口 team/reference/(移+删顶层)· 注册 agency-agents/yao(submodule)· per-source miner(learn-from-agency-agents/learn-from-yao)+ 骨架模板 + sync-source.sh · 绑 team-builder;validate_roster --regen 全绿 |
+| **E10** 入册前评估门 | subagent 借 yao rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | ✅ `skill-eval-gate.md`(OC 消费侧 5 维 rubric 裁自 yao + 安全一票否决 + keep/block/promotable);🔲 接进 0046 live promote 尾巴(deploy) |
 | **E11** 资源级 usage 台账 | popcon spool → `oc_usage` → `resource_pk` 撮合 + `checkup --usage` 资源级 | E8 | ✅ 台账(`oc_usage.py` JSONL spool)+读侧(`resource_pk` tier×usage 撮合、`checkup --usage` 资源级)+selftest+CI;🔲 写侧 brain-mcp dispatch / CC hook(live wiring,API 就绪) |
 
 ### E7 — tier-0 共享货架(取代 E6)
@@ -89,17 +89,19 @@ last_reconciled: "2026-06-30"
 - **反杂质**:tier-0 是**资源自身属性**(单源 `resources.yaml`),**不**回退到 `hands.yaml.baseline`/合成 base profile;货架**不进 per-role profile**(那是 tier>0 经 bind)。
 
 ### E8 — provenance + 学习源注册表
-- **改**:① `resources.schema.json`/`roster.schema.json` 加 `metadata.provenance`(✅ 已落);② `reference/sources.yaml` + `sources.schema.json`(✅);③ `validate_roster.py` 加规则 **4e**:每个带 `provenance.derived_from` 的资源/角色,其值 ∈ `reference/sources.yaml` 的 id(缺即红 = 声明↔现实一致不变式);④ 迁移现有非结构化 `metadata.source` → `metadata.provenance`(若有)。
+- **改**:① `resources.schema.json`/`roster.schema.json` 加 `metadata.provenance`(✅ 已落);② `team/reference/sources.yaml` + `sources.schema.json`(✅);③ `validate_roster.py` 加规则 **4e**:每个带 `provenance.derived_from` 的资源/角色,其值 ∈ `team/reference/sources.yaml` 的 id(缺即红 = 声明↔现实一致不变式);④ 迁移现有非结构化 `metadata.source` → `metadata.provenance`(若有)。
 - **验**:provenance.derived_from 指向不存在的 id → 红;指向已注册 → 绿。
 - **反杂质**:provenance 只进 `metadata`(顶层只放协议标准信封);叫 `provenance` 不叫 `source`(语义相反)。
 
-### E9 — 外部学习源镜像管道
-- **改**:每个学习源(首发 `yao-meta-skill`)= ① `reference/<id>/` 镜像;② `scripts/sync-<id>.sh`(克隆 `scripts/sync-hermes-docs.sh`,cron/手动刷,回写 `sources.yaml` 的 `ref`);③ `team/core/skills/learn-from-<id>.md` miner skill(扫镜像 → 出 candidate,带 `provenance.via=repo-learn`)。
-- **验**:跑 sync → 镜像落地 + `ref` 更新;miner skill 跑出至少一个 candidate(带正确 provenance)。
-- **反杂质**:镜像是**被挖的知识**(`reference/`,不跑其代码);要跑某源 CLI 才进 `vendor/`(ADR 0049 D6)。
+### E9 — 外部学习源镜像管道(per-source skill + 共享底座)
+- **改(✅ 已落)**:① **reference 收口**:`sources.{yaml,schema}` 移进 `team/reference/`、删臆造的顶层 `reference/`;validator 4e + 全部路径引用改指 `team/reference/`。② **注册表结构化**:`team/reference/sources.yaml`(过 schema)加 `mined_for`/`status`/`miner_skill`,把 README 散文清单结构化;注册 **agency-agents**(mined_for=division/business-role)+ **yao-meta-skill**(methodology),二者皆 git submodule(ref 钉定)。③ **per-source miner skill**(不是单个通用):`learn-from-agency-agents` + `learn-from-yao`,各沉淀该源的**搜索方法 + 融合方法 + 沉淀日志**;骑共享 [`reference-miner-template.md`](reference-miner-template.md) 骨架。④ `team/reference/sync-source.sh <id>`(submodule 拉最新 + 回写 ref)。⑤ 3 个 skill 入 `resources.yaml`(带 provenance)+ 绑 `team-builder`。
+- **验(已过)**:`sources.yaml` 过 schema;`validate_roster --regen` 全绿(4e:3 skill 的 `derived_from` ∈ 注册表;4d:绑 team-builder 非孤儿;58 资源/24 skill)。
+- **反杂质**:镜像是**被挖的知识**(`team/reference/`=只挖不跑);要跑某源 CLI 才进 `vendor/`(ADR 0049 D6)。per-source skill = 方法沉淀地(分歧),共享底座 = 注册表/模板/promote/provenance(不分歧)。
 
 ### E10 — 入册前 subagent 评估门(扩 0046)
-- **改**:在 0046 的『①运行态私有 → ②`descriptor.skills`』HITL promote **之前**,插一个 subagent:fetch candidate → 借 yao 8 维 rubric(裁剪)在 holdout 上打分 → 出 `keep/block/promotable` + 分 → **喂**创始人 HITL 门(0046 的 `write_approval`)。回写 `team-paradigm.md` §5。
+- **改(✅ 已落 rubric+协议)**:`team/core/skills/skill-eval-gate.md` —— 把 yao 8 维加权评分**裁成 OC 消费侧 5 维**(功能正确 30% · 安全 25% · 契合/不重复 20% · 触发质量 15% · 可靠性 10%;砍出版侧维度),确定性阈值(promotable ≥70 且每维 ≥4 · **安全 <4 一票 block**)→ 出 `keep/block/promotable` + 分 + 理由 YAML。绑 team-builder。
+- **改(🔲 deploy 步)**:接进 0046 的 live promote 尾巴 —— 在 `learn_api`/`oc-reflux-reflect`/`promote-learned` 的 HITL `write_approval` **之前**调 `skill-eval-gate`,把 verdict 喂门。**碰 live brain-mcp promote 管道,沙箱不可验**;skill(rubric+协议)已就绪。回写 `team-paradigm.md` §5。
+- **不变式**:**绝不自动 promote**(评估只喂门)· 安全一票否决 · rubric 借 yao 概念不依赖其运行时。
 - **验**:一个明显劣质 candidate → 评估出 block + 低分;门仍要求创始人点头(**无 YES 不 promote**,硬验收);**绝不自动 promote**(继承 0046 红线)。
 - **反杂质**:评估**不取代**人工门、**不自动**放行;rubric 借 yao【概念】,不 vendor yao 运行时。
 
