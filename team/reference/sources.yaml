@@ -1,4 +1,4 @@
-# team/reference/sources.yaml — team 外部学习源注册表(ADR 0051;结构化 team/reference/README.md)。
+# team/reference/sources.yaml — team 外部学习源注册表(ADR 0052;结构化 team/reference/README.md)。
 #
 # team/reference/ = 第三类桶「只挖不跑」(vendor/=跑 · external/=集成)。这里把 README 的散文清单
 # 结构化成机器可读 + CI 可校验:每条 = 一个被挖知识的 repo。

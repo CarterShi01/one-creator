@@ -60,7 +60,7 @@ def _mcp_cfg(t):
 
 
 def tier0_shelf(resources, hand):
-    """tier-0 共享货架(ADR 0050):labels.tier==0 且 hand∈{'*',该手} 的资源,按 kind 分组排序。
+    """tier-0 共享货架(ADR 0051):labels.tier==0 且 hand∈{'*',该手} 的资源,按 kind 分组排序。
     纯函数(可 selftest)。语义:装手全局作用域、供 profile-less 裸用、★不进任何 per-role profile。"""
     KIND2KEY = {"skill": "skills", "mcp": "mcp", "cc-plugin": "plugins"}
     shelf = {"skills": [], "mcp": [], "plugins": []}
@@ -163,7 +163,7 @@ def main(roster_path=None):
     with open(os.path.join(os.path.dirname(GEN), "roles.tsv"), "w", encoding="utf-8") as f:
         f.write("\n".join(rows) + ("\n" if rows else ""))
 
-    # tier-0 共享货架(ADR 0050):per-hand 的全局默认资源,装【手全局作用域】(CC ~/.claude/ 等),
+    # tier-0 共享货架(ADR 0051):per-hand 的全局默认资源,装【手全局作用域】(CC ~/.claude/ 等),
     # 供手【裸用(无 profile)】时有默认 skill/mcp/plugin。★不进任何 per-role profile(那是 tier>0 经 bind);
     # 这里只算"每只手的货架"清单 → install-team/apply 据此装到手全局 dir。命中 = labels.tier==0 且 hand∈{'*',该手}。
     HANDS_GEN = os.path.join(os.path.dirname(GEN), "hands")
@@ -183,7 +183,7 @@ def main(roster_path=None):
 
     print(f"gen-profiles(v2/ADR 0034): 生成 {n} 个 profile distribution(其中 {ext} 个 external_bridge)"
           f" + {n} 张 A2A Agent Card → .gen/profiles/<role>/ + .gen/agent-cards/ + .gen/roles.tsv")
-    print(f"tier-0 共享货架(ADR 0050)→ .gen/hands/<hand>/global-resources.json [{' '.join(shelf_summary)}]")
+    print(f"tier-0 共享货架(ADR 0051)→ .gen/hands/<hand>/global-resources.json [{' '.join(shelf_summary)}]")
 
 
 def _selftest():
@@ -195,7 +195,7 @@ def _selftest():
     assert tier0_shelf(R, "claude-code") == {"skills": ["all-skill"], "mcp": ["cc-mcp"], "plugins": []}
     assert tier0_shelf(R, "codex") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
     assert tier0_shelf(R, "hermes") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
-    print("✓ tier0_shelf:hand=* 进所有手 · hand=cc 只进 cc · 非 tier:0 不进货架(ADR 0050)")
+    print("✓ tier0_shelf:hand=* 进所有手 · hand=cc 只进 cc · 非 tier:0 不进货架(ADR 0051)")
     print("== gen-profiles selftest PASS ==")
 
 

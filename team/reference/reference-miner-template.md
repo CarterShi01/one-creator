@@ -1,4 +1,4 @@
-# reference-miner 骨架模板(ADR 0051 · E9)
+# reference-miner 骨架模板(ADR 0052 · E9)
 
 > **每个学习源配一个 `team/core/skills/learn-from-<id>.md` per-source miner skill。** 它是**这个源的挖矿方法沉淀地**——
 > 搜索方法(怎么在这个 repo 里找)+ 融合方法(怎么映进 OC team 协议)+ 历次决策/坑。**复制本模板,填两段方法。**

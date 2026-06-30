@@ -1,5 +1,5 @@
 ---
-id: "0050"
+id: "0051"
 title: "资源治理双字段:声明 tier(Priority)+ 实测 usage(popcon);tier-0 = profile-less 共享货架"
 status: accepted
 date: 2026-06-30
@@ -7,7 +7,7 @@ decision: "把资源治理的两个【不同种类】的量拆成两个永不互
 why: "资源治理要回答两个【种类不同】的问题:『这资源该多基础/通用』(设计判断,稳定)与『它实际多被用』(现实测量,时变)。把后者塞进声明文件 = 立刻『声明↔现实漂移』(创始人头号反模式:你拍的数字不会自己改);把前者塞进运行态台账 = 丢了人工评审与 git 追踪。Debian 二十年就是分开存——control 文件的 `Priority`(声明该多基础)vs popcon 服务器的实测流行度——我们直接照抄:tier 在 `team/core`(声明、git、可 select),usage 在 state 库(机器写、实测、不进 git 当声明真相)。具体反例钉死必须分开:`a-win`(Windows 控制)是 Codex 的【基础共享件 tier=0】但【极少被调用(usage 低)】——合并成一个字段就表达不了『基础但冷门』。tier-0 解决『手裸用(无 profile)时也要有默认装备』:它是装在手全局层的共享货架,不强绑 per-role profile,故豁免 E5;这比 E6『合成一个 base profile 装基线』更干净——资源的属性长在资源自己身上(单一真相源 = `team/core/resources.yaml`),不另造假 profile、不把基线散进 `hands.yaml`(后者在 `team/materialize/`,会把 team 细节扯出 core)。"
 design_refs: ["resource-model", "resource-model-execution-plan"]
 depends_on: ["0047", "0048", "0034"]
-related_to: ["0045", "0046", "0051"]
+related_to: ["0045", "0046", "0052"]
 deciders: [founder, architect]
 tags: [resource-model, tier, priority, usage, popcon, recommendation, declare-vs-measure, profile-less, glue-only]
 agent: architect
@@ -15,7 +15,7 @@ model: claude-opus-4-8
 session: "2026-06-30 team 深度:tier/usage 双字段(Debian Priority+popcon)+ tier-0 共享货架取代 base-profile"
 ---
 
-# 0050. 资源治理双字段:声明 tier(Priority)+ 实测 usage(popcon)
+# 0051. 资源治理双字段:声明 tier(Priority)+ 实测 usage(popcon)
 
 > 决议来自 [`resource-model.md`](../design/resource-model.md) §11;落地编排见 [`resource-model-execution-plan.md`](../design/resource-model-execution-plan.md) E7/E11。
 
@@ -48,5 +48,5 @@ session: "2026-06-30 team 深度:tier/usage 双字段(Debian Priority+popcon)+ t
 
 ## 关联
 - design:[`resource-model.md`](../design/resource-model.md) §11 · [`resource-model-execution-plan.md`](../design/resource-model-execution-plan.md) E7/E11。
-- ADR:0047(资源三层/E5 孤儿不变式)· 0048(两模式)· 0034(labels/selector)· 0045(kind 家族)· 0046(promote)· 0051(provenance/usage 消费侧)。
+- ADR:0047(资源三层/E5 孤儿不变式)· 0048(两模式)· 0034(labels/selector)· 0045(kind 家族)· 0046(promote)· 0052(provenance/usage 消费侧)。
 - 代码锚点:`team/core/labels.yaml`(tier 维度)· `team/core/resources.yaml`(`labels.tier`)· `team/materialize/check/validate_roster.py`(E5 豁免)· `team/materialize/render/hermes/gen-profiles.py`(货架装手全局)· `team/scripts/oc_paths.py`(usage 台账定位)· `team/team-ops/checkup.py`(`--usage`)· `team/scripts/advisor.py`(撮合)。

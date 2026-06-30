@@ -125,7 +125,7 @@ resources:
     project: '*'
     division: meta
     tags: [system, team-ops, reference-miner]
-  description: 从 team/reference/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0051/E9;team-builder 用。
+  description: 从 team/reference/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0052/E9;team-builder 用。
   metadata:
     provenance: {derived_from: agency-agents, via: repo-learn}
 - name: learn-from-yao
@@ -135,7 +135,7 @@ resources:
     project: '*'
     division: meta
     tags: [system, team-ops, reference-miner]
-  description: 从 team/reference/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0051/E9;team-builder 用。
+  description: 从 team/reference/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0052/E9;team-builder 用。
   metadata:
     provenance: {derived_from: yao-meta-skill, via: repo-learn}
 - name: skill-eval-gate
@@ -145,7 +145,7 @@ resources:
     project: '*'
     division: meta
     tags: [system, team-ops, eval-gate]
-  description: 入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 HITL 门、不自动 promote。ADR 0051/E10;team-builder 用。
+  description: 入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 HITL 门、不自动 promote。ADR 0052/E10;team-builder 用。
   metadata:
     provenance: {derived_from: yao-meta-skill, via: repo-learn}
 - name: write-adr-from-decision

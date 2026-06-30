@@ -1,6 +1,6 @@
 ---
 name: skill-eval-gate
-description: 入册前给 skill candidate 当场打分的评估门(E10/ADR 0051)。candidate(来自 learn-from-* miner / Line A·B)在 promote 进资源中心前,subagent 按 rubric 打分 → keep/block/promotable + 分,喂创始人 HITL 门。当要 promote 一个 candidate skill、或评估外部 skill 能否入册时用。
+description: 入册前给 skill candidate 当场打分的评估门(E10/ADR 0052)。candidate(来自 learn-from-* miner / Line A·B)在 promote 进资源中心前,subagent 按 rubric 打分 → keep/block/promotable + 分,喂创始人 HITL 门。当要 promote 一个 candidate skill、或评估外部 skill 能否入册时用。
 license: MIT
 metadata:
   provenance: {derived_from: yao-meta-skill, via: repo-learn}   # rubric 裁自 yao 8 维加权评分
@@ -10,7 +10,7 @@ metadata:
 
 # skill-eval-gate — 入册前 subagent 评估门(喂 0046 HITL,不自动 promote)
 
-> **位置(ADR 0051)**:插在 0046 的『① 运行态私有 skill → ② 资源中心/descriptor.skills』**HITL promote 之前**。
+> **位置(ADR 0052)**:插在 0046 的『① 运行态私有 skill → ② 资源中心/descriptor.skills』**HITL promote 之前**。
 > 评估**只出分 + 建议**,放行仍是创始人一次一条点头(0046 红线:**绝不自动 promote**——盲自动灌路由面降准 80→75)。
 > rubric 裁自 `team/reference/yao-meta-skill` 的 8 维加权评分,**砍掉出版侧维度**(OC 是消费者不是出版者),保留"能不能装到我手上 + 安不安全 + 契不契合"。
 
@@ -27,7 +27,7 @@ metadata:
 | **触发质量** | 15% | description/trigger 清晰、可被路由准确命中?(路由准确率是 OC 已知瓶颈) |
 | **可靠性** | 10% | 确定性、无 flaky 外部依赖、可重跑 |
 
-> 砍掉的 yao 维度(出版侧,OC 不需要):portability-adapter(OC 手已知)· onboarding/review-cadence · release-lock/claim-guard。yao 的 maturity 四档**不引入**——OC 的轴是 `tier`(声明)+ `usage`(实测),见 ADR 0050,别混。
+> 砍掉的 yao 维度(出版侧,OC 不需要):portability-adapter(OC 手已知)· onboarding/review-cadence · release-lock/claim-guard。yao 的 maturity 四档**不引入**——OC 的轴是 `tier`(声明)+ `usage`(实测),见 ADR 0051,别混。
 
 ## 判定(确定性阈值)
 - **block**:安全维 < 4(硬底,安全一票否决)**或** 总分 < 50。→ 不入册,附理由。

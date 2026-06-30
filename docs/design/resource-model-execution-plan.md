@@ -1,7 +1,7 @@
 ---
 doc: design
-title: "资源模型落地改造计划(ADR 0047/0048/0050/0051)— gateway 收窄 · squad 语义 · Mode-A 供给 · 不变式守门 · tier/usage/provenance"
-adrs: ["0047", "0048", "0050", "0051"]
+title: "资源模型落地改造计划(ADR 0047/0048/0051/0052)— gateway 收窄 · squad 语义 · Mode-A 供给 · 不变式守门 · tier/usage/provenance"
+adrs: ["0047", "0048", "0051", "0052"]
 last_reconciled: "2026-06-30"
 ---
 
@@ -27,7 +27,7 @@ last_reconciled: "2026-06-30"
 | **E3** gateway per-profile 收窄 | 每 profile 的 bound leaf 子集 → path 收窄视图 | ✅ **已实现 + LIVE 验证** | `gen-gateway-config.py`(roster→收窄配置,只收 http leaf、排底座/控制面);Docker 真起 agentgateway:/alpha-view 只见 alpha、/beta-view 只见 beta;真 config `--validate-only`=valid;selftest 进 CI |
 | **E4** Mode-A 供给(路由⟹环境就绪) | 路由到的 profile 执行前环境就绪 | ✅ **已满足(现有架构)** | `/work` 的 **squad-sync auto-enable**(spawn assignee 撞门→自动 enable)= Mode-A 供给;所有卡(原生 cto + team_commit)经 /work 领卡→全覆盖。dispatch 点前移=可选优化,非对齐缺口 |
 | **E5** 无孤儿资源 validator | 每 citizen 被 ≥1 profile 绑定,底座豁免 | ✅ **已实现(强约束机制)** | `validate_roster` 4d;15 孤儿→0(a-browser/a-cu/a-win=substrate · oc-inbound/lark/notion 绑 officer · cli/toolset 豁免);负向测试验红 |
-| **E6** base profile 显式化 | OC 假肢基线归一 base profile | ⛔ **superseded by E7(ADR 0050)** | 不再合成 base profile:共享基线改由资源自带 `tier:0` label 表达(属性长在资源自身=单源,装手全局货架,豁免 E5),比合成假 profile 干净。详见 E7。|
+| **E6** base profile 显式化 | OC 假肢基线归一 base profile | ⛔ **superseded by E7(ADR 0051)** | 不再合成 base profile:共享基线改由资源自带 `tier:0` label 表达(属性长在资源自身=单源,装手全局货架,豁免 E5),比合成假 profile 干净。详见 E7。|
 | **E3** gateway per-profile 收窄 | gateway 按 profile 的 **bound leaf 子集** 出 per-consumer 过滤视图(virtual server / token scope);客户端从"一个 url 全拿"→"收窄视图" | 0044 gateway live | ⚠️ 需 live gateway |
 | **E4** Mode-A 供给(路由⟹环境就绪) | dispatch 卡→手绑定点:据 assignee 保证 profile 在 squad + 其内容件环境就绪(没部署 on-demand 物化整包);`/work` auto-enable 降兜底 | 0046/squad | ⚠️ 需 dispatcher/live |
 | **E5** 不变式 validator | 加规则:**无 profile-less 持久 1.5 公民**(每 resource 至少被一个 binding 归属;base-profile/宽绑算);底座资源**不**出现在 bind | — | ✅ |
@@ -66,16 +66,16 @@ last_reconciled: "2026-06-30"
 - **验**:validate(E5)对基线不报 profile-less;gen-profiles 正常。
 - **反杂质**:不预建——基线本就存在(P7),E6 只是把它**显式建模成 profile**,不是新增能力。
 
-## 2b. tier/usage/provenance/评估门 阶段(ADR 0050/0051)
+## 2b. tier/usage/provenance/评估门 阶段(ADR 0051/0052)
 
-> 这批是 0050(资源治理双字段)+ 0051(外部学习源溯源 + 评估门)的落地。排序:声明/schema 先(E7/E8,已随本批落)→ 纯读侧 validator(E7/E8 的校验)→ 物化(E7 货架装手全局)→ 管道/运行态(E9/E10/E11)。**反杂质红线沿用 §0**,另加:⑦ 声明(tier/provenance)与实测(usage)永不互写;⑧ 评估门只喂 0046 HITL、绝不自动 promote。
+> 这批是 0051(资源治理双字段)+ 0052(外部学习源溯源 + 评估门)的落地。排序:声明/schema 先(E7/E8,已随本批落)→ 纯读侧 validator(E7/E8 的校验)→ 物化(E7 货架装手全局)→ 管道/运行态(E9/E10/E11)。**反杂质红线沿用 §0**,另加:⑦ 声明(tier/provenance)与实测(usage)永不互写;⑧ 评估门只喂 0046 HITL、绝不自动 promote。
 >
 > **🔧 live/deploy 接线**(凡碰 live brain-mcp / agentgateway / 真实 ~/.claude 的 🔲 项):见 [`../resource-model-deploy-runbook.md`](../resource-model-deploy-runbook.md) —— 含 E7 货架装手全局 / E10 评估门接 promote(+ 确定性安全底线)/ E11 写侧(CC hook + agentgateway 日志折叠)的精确 patch 点 + 验证 + 回滚。沙箱侧已全绿;部署机照该 runbook 接。
 
 | 阶段 | 目标 | 依赖 | 状态 |
 |---|---|---|---|
-| **E7** tier-0 共享货架(取代 E6) | `tier` label + tier-0 装手全局 + E5 豁免 | 0050 | ✅ schema+validator(4d 豁免)+gen-profiles(算货架→`.gen/hands/`)+selftest;🔲 install-team 装手全局 dir(deploy 步) |
-| **E8** provenance + 学习源注册表 | `metadata.provenance` + `team/reference/sources.yaml` + validator 4e FK | 0051 | ✅ provenance schema + 注册表(过 schema)+ validator 4e(已验:FK 自洽/坏 id 报红) |
+| **E7** tier-0 共享货架(取代 E6) | `tier` label + tier-0 装手全局 + E5 豁免 | 0051 | ✅ schema+validator(4d 豁免)+gen-profiles(算货架→`.gen/hands/`)+selftest;🔲 install-team 装手全局 dir(deploy 步) |
+| **E8** provenance + 学习源注册表 | `metadata.provenance` + `team/reference/sources.yaml` + validator 4e FK | 0052 | ✅ provenance schema + 注册表(过 schema)+ validator 4e(已验:FK 自洽/坏 id 报红) |
 | **E9** 外部源镜像管道 | `team/reference/` 注册表 + 镜像(submodule)+ per-source miner skill + sync | E8 | ✅ 收口 team/reference/(移+删顶层)· 注册 agency-agents/yao(submodule)· per-source miner(learn-from-agency-agents/learn-from-yao)+ 骨架模板 + sync-source.sh · 绑 team-builder;validate_roster --regen 全绿 |
 | **E10** 入册前评估门 | subagent 借 yao rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | ✅ `skill-eval-gate.md`(OC 消费侧 5 维 rubric 裁自 yao + 安全一票否决 + keep/block/promotable);🔲 接进 0046 live promote 尾巴(deploy) |
 | **E11** 资源级 usage 台账 | popcon spool → `oc_usage` → `resource_pk` 撮合 + `checkup --usage` 资源级 | E8 | ✅ 台账(`oc_usage.py` JSONL spool)+读侧(`resource_pk` tier×usage 撮合、`checkup --usage` 资源级)+selftest+CI;🔲 写侧 brain-mcp dispatch / CC hook(live wiring,API 就绪) |
@@ -108,7 +108,7 @@ last_reconciled: "2026-06-30"
 - **反杂质**:评估**不取代**人工门、**不自动**放行;rubric 借 yao【概念】,不 vendor yao 运行时。
 
 ### E11 — 资源级 usage 台账(popcon)
-- **改(✅ 已落,沙箱可验)**:① `team/materialize/resolve/oc_usage.py` —— **JSONL append-only spool**(并发安全=每事件一行,读时聚合)落 `$HERMES_HOME/projects/one-creator/resource-usage.jsonl`(经 `oc_paths.oc_ledger`,**不**进 `team/core`);`record()` 写方 API(fail-safe,metadata-only:name/kind/hand/outcome/ts,无 args/内容)+ `usage_counts()` 读方 + `oc_usage.py record` CLI;② **读侧撮合** `resource_pk.py`:`popularity = 实测 usage 证据(无则 tier 先验)`,排序 `score = relevance + adoption + popularity`(ADR 0050「tier 先验 × usage 证据」,读时算、不回写);③ `checkup.py --usage` 加**资源级**用量(裸 host 即读,补 role 级需 board 的缺);④ `oc_usage --selftest` + `resource_pk --selftest`(usage 喂排序)接入 CI。
+- **改(✅ 已落,沙箱可验)**:① `team/materialize/resolve/oc_usage.py` —— **JSONL append-only spool**(并发安全=每事件一行,读时聚合)落 `$HERMES_HOME/projects/one-creator/resource-usage.jsonl`(经 `oc_paths.oc_ledger`,**不**进 `team/core`);`record()` 写方 API(fail-safe,metadata-only:name/kind/hand/outcome/ts,无 args/内容)+ `usage_counts()` 读方 + `oc_usage.py record` CLI;② **读侧撮合** `resource_pk.py`:`popularity = 实测 usage 证据(无则 tier 先验)`,排序 `score = relevance + adoption + popularity`(ADR 0051「tier 先验 × usage 证据」,读时算、不回写);③ `checkup.py --usage` 加**资源级**用量(裸 host 即读,补 role 级需 board 的缺);④ `oc_usage --selftest` + `resource_pk --selftest`(usage 喂排序)接入 CI。
 - **改(🔲 写侧 live wiring;API 就绪,本批未做)**:① brain-mcp dispatch chokepoint 给 MCP-kind `+1`(一行 `oc_usage.record(name, kind='mcp', hand=...)`;碰 live brain-mcp);② CC hook(复用 `reflux-deposit.sh` 面,PostToolUse/Skill)→ `oc_usage.py record --name <skill> --kind skill --hand claude-code`(碰 live CC hook)。两者沙箱不可验,故只备 API/CLI。
 - **验(已过)**:`oc_usage --selftest`(空台账→{}、聚合计数、metadata-only、写 fail-safe);`resource_pk --selftest`(usage=8→popularity≥8 透出、空 usage 回落 tier);台账空时读方优雅回落。
 - **反杂质**:usage **绝不写进 `resources.yaml`**(实测塞声明=漂移);metadata-only(不抓 args/内容);写方 fail-safe(遥测不阻塞主流程);spool 无界增长 → 后续可加周期 compaction(本批不做)。

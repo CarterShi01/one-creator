@@ -203,7 +203,7 @@
           "properties": {
             "provenance": {
               "type": "object",
-              "description": "SLSA 式出处(ADR 0051):角色若从外部 import(0046 三类落点之手特化/peer 蓝图),记从哪派生。derived_from = team/reference/sources.yaml 的 id(4e 校验)。原生 OC 角色不带。",
+              "description": "SLSA 式出处(ADR 0052):角色若从外部 import(0046 三类落点之手特化/peer 蓝图),记从哪派生。derived_from = team/reference/sources.yaml 的 id(4e 校验)。原生 OC 角色不带。",
               "additionalProperties": false,
               "properties": {
                 "derived_from": { "type": "string" },

@@ -43,7 +43,7 @@
                 "type": "string"
               },
               "tier": {
-                "description": "声明的本质层级(= Debian Priority;ADR 0050;值域 core/labels.yaml.dimensions.tier)。0=基础共享货架(profile-less,装手全局,validate_roster E5 豁免) · 越小越基础/通用 · 当推荐先验。≠ usage(实测流行度=popcon,在 state 库不在 labels)。",
+                "description": "声明的本质层级(= Debian Priority;ADR 0051;值域 core/labels.yaml.dimensions.tier)。0=基础共享货架(profile-less,装手全局,validate_roster E5 豁免) · 越小越基础/通用 · 当推荐先验。≠ usage(实测流行度=popcon,在 state 库不在 labels)。",
                 "type": "integer"
               },
               "tags": {
@@ -79,12 +79,12 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Agent Skills 标准扩展槽:spec 外的元数据(note=注释)。非承重。provenance 见下(ADR 0051;顶层只放协议标准信封,自定义出处沉 metadata)。",
+            "description": "Agent Skills 标准扩展槽:spec 外的元数据(note=注释)。非承重。provenance 见下(ADR 0052;顶层只放协议标准信封,自定义出处沉 metadata)。",
             "additionalProperties": true,
             "properties": {
               "provenance": {
                 "type": "object",
-                "description": "SLSA 式出处(ADR 0051):从哪个外部学习源派生。叫 provenance 不叫 source——业界 source=本制品自己的仓库,与『从 X 派生』相反。",
+                "description": "SLSA 式出处(ADR 0052):从哪个外部学习源派生。叫 provenance 不叫 source——业界 source=本制品自己的仓库,与『从 X 派生』相反。",
                 "additionalProperties": false,
                 "properties": {
                   "derived_from": {

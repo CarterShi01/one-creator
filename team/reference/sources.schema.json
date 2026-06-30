@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "team 外部学习源注册表(team/reference · ADR 0051)",
+  "title": "team 外部学习源注册表(team/reference · ADR 0052)",
   "description": "team/reference/ 下策展的外部开源项目 = 学习源(0046 源 C)。把 team/reference/README.md 的散文清单结构化:每条 = 一个被挖知识的 repo;id 是 provenance.derived_from 的外键靶子 + reference/<id>/ 镜像目录名 + per-source miner skill(learn-from-<id>)的锚。声明的真相源;镜像物在 team/reference/<id>/,经 sync 脚本定期刷新。注意:这里登记的是【被读/被挖的知识源】(team/reference/=只挖不跑);要【跑】某源 CLI 才进 vendor/(ADR 0049 D6)。",
   "type": "object",
   "required": ["sources"],

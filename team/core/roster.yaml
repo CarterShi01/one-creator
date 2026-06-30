@@ -231,9 +231,9 @@ roles:
   description: "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo"
   bind:
   - {skill: team-ops-lifecycle}
-  - {skill: learn-from-agency-agents}   # ①搜外部:从 agency-agents 挖 division/业务角色(ADR 0051/E9 per-source miner)
+  - {skill: learn-from-agency-agents}   # ①搜外部:从 agency-agents 挖 division/业务角色(ADR 0052/E9 per-source miner)
   - {skill: learn-from-yao}             # ①搜外部:从 yao-meta-skill 挖 skill 治理方法论(per-source miner)
-  - {skill: skill-eval-gate}            # ③评估:入册前给 candidate 打分,喂 HITL promote(ADR 0051/E10)
+  - {skill: skill-eval-gate}            # ③评估:入册前给 candidate 打分,喂 HITL promote(ADR 0052/E10)
   - {skill: skill-creator}        # ⑤写/取(官方 SKILL.md 脚手架,marketplace=anthropics-skills)
   - {skill: research}             # ①搜:第一步常做生态调研(多源检索 + 核验)
   - {skill: github}               # ①搜:翻 marketplace/仓库,看生态有无现成可复用资源

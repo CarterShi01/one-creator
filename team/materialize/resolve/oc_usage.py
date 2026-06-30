@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""oc_usage.py — 资源级用量台账(popcon;ADR 0050 / execution-plan E11)。
+"""oc_usage.py — 资源级用量台账(popcon;ADR 0051 / execution-plan E11)。
 
-资源"实际多被用"= **实测**信号,与**声明**的 tier(= Debian Priority)分开存(ADR 0050 铁律:
+资源"实际多被用"= **实测**信号,与**声明**的 tier(= Debian Priority)分开存(ADR 0051 铁律:
 实测绝不进 team/core)。落 `$HERMES_HOME/projects/one-creator/resource-usage.jsonl`(经 oc_paths,
 **append-only spool**:每事件一行 = 并发安全、无 read-modify-write 竞态,读时聚合 = popcon「事件→聚合」)。
 
@@ -15,7 +15,7 @@
   · resource_pk —— 撮合 tier 先验 × usage 证据(推荐排序)
   · checkup --usage —— 资源级用量(裸 host 可读,补 role 级需 board 的缺)
 
-与 tier 关系(ADR 0050):tier=声明先验(team/core,可 select);usage=实测证据(本台账,机器写)。
+与 tier 关系(ADR 0051):tier=声明先验(team/core,可 select);usage=实测证据(本台账,机器写)。
 推荐器读时撮合,二者永不互写。
 """
 import json

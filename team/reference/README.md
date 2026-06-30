@@ -10,7 +10,7 @@
 - **产出落进你自己的 `team/`**(souls/skills/roster/build.sh),**不回写进 source/ 内部**。
 - 不在这里运行任何服务;不当依赖构建。
 
-## 结构化注册表 + per-source miner(ADR 0051/E9)
+## 结构化注册表 + per-source miner(ADR 0052/E9)
 本 README 的散文清单已结构化进 **`sources.yaml`**(过 `sources.schema.json`):每源 = `id/repository/ref/license/mined_for/status/miner_skill`,`id` 是 `provenance.derived_from` 的**外键靶子**(`validate_roster` 4e 校验)。
 - **每源配一个 per-source miner skill**(`team/core/skills/learn-from-<id>.md`)= **这个源的挖矿方法沉淀地**(搜索方法 + 融合方法 + 历次决策/坑)。骨架见 [`reference-miner-template.md`](reference-miner-template.md)。
 - **挖什么是异质的**(`mined_for`):agency-agents=division/业务角色 · yao-meta-skill=methodology · oh-my-hermes=skill/workflow。miner 按 `mined_for` 挖、产出落不同 team 位。

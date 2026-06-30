@@ -208,7 +208,7 @@ def main():
             if extra:
                 print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")
 
-        # 资源级用量(ADR 0050/E11:popcon 台账;裸 host 即可读,不需 board —— 补 role 级的缺)
+        # 资源级用量(ADR 0051/E11:popcon 台账;裸 host 即可读,不需 board —— 补 role 级的缺)
         sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
         import oc_usage
         rc = oc_usage.usage_counts()

@@ -23,7 +23,7 @@ metadata:
 ## 🔗 融合方法(怎么映进 OC team 协议)
 - **8 维 rubric → OC 的 E10 入册前评估门**:裁剪 yao 的加权评分(eval/测试 20% · 方法论 15% · 工具链 15% · 治理 15% · 可移植 10% · 上下文 10% · 可靠性 10% · 上手 5%)成 OC 评估门的打分维度。OC 量小、消费侧,**砍掉出版相关维度**,保留与"能不能装到我手上"相关的。落进 `team/core/skills/skill-eval-gate.md`。
 - **eval 方法 → 评估门的打分协议**:借 trigger-eval(holdout)+ judge-backed blind eval 的思路,做成"subagent 在 sandbox/holdout 上打分 → keep/block/promotable"。
-- **maturity 档 ⚠️ 不照搬**:yao 的 `scaffold/production/library/governed` 是**作者侧成熟度**;OC 已有自己的 `tier`(= Debian Priority,声明本质层级,ADR 0050)——**两者不是一回事,别混**。yao maturity 可作"评估门给 candidate 打的成熟度建议"的参考,但 OC 的轴是 tier(声明)+ usage(实测),不引入 yao 的四档。
+- **maturity 档 ⚠️ 不照搬**:yao 的 `scaffold/production/library/governed` 是**作者侧成熟度**;OC 已有自己的 `tier`(= Debian Priority,声明本质层级,ADR 0051)——**两者不是一回事,别混**。yao maturity 可作"评估门给 candidate 打的成熟度建议"的参考,但 OC 的轴是 tier(声明)+ usage(实测),不引入 yao 的四档。
 - **落点**:methodology → 产出 **OC 工件**(`skill-eval-gate.md` 的 rubric + 协议),**不进 roster、不走 skill promote 管道**(它本身就是 promote 管道的门)。带 `metadata.provenance.derived_from: yao-meta-skill`。
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)

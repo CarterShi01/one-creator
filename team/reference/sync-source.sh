@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync-source.sh — 刷新 team/reference 学习源镜像(ADR 0051/E9)+ 回写 sources.yaml 的 ref。
+# sync-source.sh — 刷新 team/reference 学习源镜像(ADR 0052/E9)+ 回写 sources.yaml 的 ref。
 #
 # 源 = git submodule(team/reference/<id>)。sync = 拉上游最新 + 把新 commit 钉回 sources.yaml.ref。
 # 用法:

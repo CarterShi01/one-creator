@@ -179,12 +179,12 @@ def main():
         k, n = x.get("kind"), x.get("name")
         if (k, n) in bound_res or k in SUBSTRATE_KINDS:
             continue
-        if x.get("labels", {}).get("tier") == 0:        # tier-0 = 共享货架(装手全局、非某角色公民)→ 豁免孤儿(ADR 0050)
+        if x.get("labels", {}).get("tier") == 0:        # tier-0 = 共享货架(装手全局、非某角色公民)→ 豁免孤儿(ADR 0051)
             continue
         errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
-                    f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0050)")
+                    f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0051)")
 
-    # 4e. provenance FK(ADR 0051):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ team/reference/sources.yaml 的 id。
+    # 4e. provenance FK(ADR 0052):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ team/reference/sources.yaml 的 id。
     _src_path = os.path.join(TEAM, "reference", "sources.yaml")
     _src_ids = set()
     if os.path.isfile(_src_path):
@@ -195,14 +195,14 @@ def main():
         df = ((meta or {}).get("provenance") or {}).get("derived_from")
         if df and df not in _src_ids:
             errs.append(f"[provenance] {who}:derived_from={df!r} 不在 team/reference/sources.yaml 注册表 —— "
-                        f"先注册学习源(ADR 0051,validator 规则 4e)")
+                        f"先注册学习源(ADR 0052,validator 规则 4e)")
 
     for x in rres.load_resources().get("resources", []):
         _check_prov(x.get("metadata"), f"resource {x.get('name')}")
     for r in roles:
         _check_prov(r.get("metadata"), f"role {r.get('name')}")
 
-    # 4f. tier:0 不得同时 per-role 绑定(ADR 0050:tier:0=手全局货架,经 .gen/hands 自动到位;
+    # 4f. tier:0 不得同时 per-role 绑定(ADR 0051:tier:0=手全局货架,经 .gen/hands 自动到位;
     #     再被 binding/bind 给某角色 = per-role profile 里重复安装(双装)。bound_res 在 4d 已算好。
     for x in rres.load_resources().get("resources", []):
         if x.get("labels", {}).get("tier") == 0 and (x.get("kind"), x.get("name")) in bound_res:

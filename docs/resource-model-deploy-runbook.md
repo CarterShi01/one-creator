@@ -1,4 +1,4 @@
-# resource-model deploy runbook — tier/usage/eval 的 live 接线(ADR 0050/0051)
+# resource-model deploy runbook — tier/usage/eval 的 live 接线(ADR 0051/0052)
 
 > **范围**:把 `work/resource-model` 分支里**沙箱不可验、碰 live brain-mcp / agentgateway / 真实 ~/.claude** 的接线,在**部署机**照此接通。沙箱侧(schema/validator/skill/rubric/台账/货架算法)已全绿合入,API 就绪。
 > **前提**:本分支已 merge + `install-team` 跑过(team-builder 已带 `learn-from-*`/`skill-eval-gate`)。
@@ -28,7 +28,7 @@ E7 货架在没有 `tier:0` 资源时是空的。先在 `team/core/resources.yam
 即便 agent 漏跑 LLM 评估,也给 `promote-learned.py` 加一道**确定性安全预检**(secret/破坏性命令),硬 block:
 - **WHERE**:`brain-mcp/bridge/sourcing/promote-learned.py` `main()`,**在读完 `content`(行 ~90)之后、调 `learn-skill.py`(行 ~103)之前**插:
   ```python
-  # E10 确定性安全底线(ADR 0051;LLM 5 维评估在 agent 侧,这里只兜安全一票否决)
+  # E10 确定性安全底线(ADR 0052;LLM 5 维评估在 agent 侧,这里只兜安全一票否决)
   import re
   _DANGER = [r'-----BEGIN [A-Z ]*PRIVATE KEY', r'AKIA[0-9A-Z]{16}', r'sk-[A-Za-z0-9-]{20,}',
              r'rm\s+-rf\s+/', r'curl[^\n]*\|\s*(sh|bash)']   # sk- 含连字符(覆盖 sk-ant-/sk-proj-);去掉 eval( (markdown 里太常见,误伤)
@@ -75,7 +75,7 @@ E7 货架在没有 `tier:0` 资源时是空的。先在 `team/core/resources.yam
 
 - **WHERE**:`team/materialize/install/install-team.sh`,**per-role 循环之后**加一段 per-hand 货架安装:
   ```bash
-  # E7 tier-0 共享货架(ADR 0050):装到手裸用的全局 config dir(非 per-role profile)
+  # E7 tier-0 共享货架(ADR 0051):装到手裸用的全局 config dir(非 per-role profile)
   for hand in claude-code codex; do
     shelf="$TEAM_DIR/.gen/hands/$hand/global-resources.json"
     [ -f "$shelf" ] || continue

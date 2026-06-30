@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
-adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0050", "0051"]
+adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052"]
 last_reconciled: "2026-06-30"
 ---
 
@@ -215,9 +215,9 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 
 ---
 
-## 11. tier/usage 双字段 + 外部学习源溯源 + 入册前评估门(2026-06-30 · ADR 0050/0051)
+## 11. tier/usage 双字段 + 外部学习源溯源 + 入册前评估门(2026-06-30 · ADR 0051/0052)
 
-> 资源治理的两个**新增轴**:① 资源**该多基础/实际多常用**(0050);② 资源**从哪学来、入册前怎么评**(0051)。判据贯穿:**声明的进 `team/core`,实测的进 state 库;顶层只放协议标准信封,自定义沉 metadata/labels。**
+> 资源治理的两个**新增轴**:① 资源**该多基础/实际多常用**(0051);② 资源**从哪学来、入册前怎么评**(0052)。判据贯穿:**声明的进 `team/core`,实测的进 state 库;顶层只放协议标准信封,自定义沉 metadata/labels。**
 
 ### 11.1 双字段:声明 `tier`(Priority)vs 实测 `usage`(popcon)
 治理的两个量是**不同种类**,必须分开存(否则『声明↔现实漂移』):
@@ -243,4 +243,4 @@ workflow 跟 team 一样有**消费侧**和**建设侧**两个对称面,各自�
 
 ## 关联
 - [`team-meta-model.md`](team-meta-model.md)(抽象骨架:节点/硬轴/selector/A2A)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化 · labels/axes/kind)· [`capability-materialization.md`](capability-materialization.md)(kind×hand 物化)· [`l2-platforms.md`](l2-platforms.md)(平台两轴/约束)· [`info-interaction-gateway.md`](info-interaction-gateway.md)(agentgateway)。
-- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)(资源模型 E1-E6 + tier/usage/provenance E7-E11)· [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md)(§10 kind 收敛:删 toolset + tags:system 落地)。ADR 0047 / 0048 / 0050 / 0051。
+- 落地见 [`resource-model-execution-plan.md`](resource-model-execution-plan.md)(资源模型 E1-E6 + tier/usage/provenance E7-E11)· [`resource-kind-convergence-execution-plan.md`](resource-kind-convergence-execution-plan.md)(§10 kind 收敛:删 toolset + tags:system 落地)。ADR 0047 / 0048 / 0051 / 0052。
