@@ -69,6 +69,8 @@ last_reconciled: "2026-06-30"
 ## 2b. tier/usage/provenance/评估门 阶段(ADR 0050/0051)
 
 > 这批是 0050(资源治理双字段)+ 0051(外部学习源溯源 + 评估门)的落地。排序:声明/schema 先(E7/E8,已随本批落)→ 纯读侧 validator(E7/E8 的校验)→ 物化(E7 货架装手全局)→ 管道/运行态(E9/E10/E11)。**反杂质红线沿用 §0**,另加:⑦ 声明(tier/provenance)与实测(usage)永不互写;⑧ 评估门只喂 0046 HITL、绝不自动 promote。
+>
+> **🔧 live/deploy 接线**(凡碰 live brain-mcp / agentgateway / 真实 ~/.claude 的 🔲 项):见 [`../resource-model-deploy-runbook.md`](../resource-model-deploy-runbook.md) —— 含 E7 货架装手全局 / E10 评估门接 promote(+ 确定性安全底线)/ E11 写侧(CC hook + agentgateway 日志折叠)的精确 patch 点 + 验证 + 回滚。沙箱侧已全绿;部署机照该 runbook 接。
 
 | 阶段 | 目标 | 依赖 | 状态 |
 |---|---|---|---|
