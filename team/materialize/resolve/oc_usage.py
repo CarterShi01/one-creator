@@ -38,27 +38,32 @@ def ledger_path(ensure_dir=False, hermes_home=None):
     return oc_paths.oc_ledger(h, LEDGER_NAME, ensure_dir=ensure_dir)
 
 
+FAIL_OUTCOMES = {"error", "crashed", "timed_out", "gave_up", "fail", "failed", "blocked"}
+
+
 def record(name, kind=None, hand=None, outcome=None, ts=None, path=None):
-    """append 一条用量事件(metadata-only)。并发安全(O_APPEND 单行);失败静默(遥测 fail-safe)。"""
+    """append 一条用量事件(metadata-only)。并发安全(O_APPEND 单行);失败静默(遥测 fail-safe,
+    含 ev 构造在内——坏 ts 也不抛进调用方,review #8 修)。"""
     if not name:
         return
-    ev = {"ts": int(ts if ts is not None else time.time()), "name": name}
-    if kind:
-        ev["kind"] = kind
-    if hand:
-        ev["hand"] = hand
-    if outcome:
-        ev["outcome"] = outcome
     try:
+        ev = {"ts": int(ts if ts is not None else time.time()), "name": name}
+        if kind:
+            ev["kind"] = kind
+        if hand:
+            ev["hand"] = hand
+        if outcome:
+            ev["outcome"] = outcome
         p = path or ledger_path(ensure_dir=True)
         with open(p, "a", encoding="utf-8") as f:
             f.write(json.dumps(ev, ensure_ascii=False) + "\n")
     except Exception:
-        pass  # 遥测绝不阻塞主流程
+        pass  # 遥测绝不阻塞主流程(含 ev 构造)
 
 
 def usage_counts(path=None, hermes_home=None):
-    """聚合 spool → {name: count}。台账不存在 = 空 dict(优雅:读方回落 tier 先验)。"""
+    """聚合 spool → {name: count}。★只数成功(已知失败 outcome 不计入,防坏资源靠重试刷 popularity,
+    review #3 修)。台账不存在 = 空 dict(优雅:读方回落 tier 先验)。"""
     p = path or ledger_path(hermes_home=hermes_home)
     counts = {}
     if not os.path.isfile(p):
@@ -70,10 +75,11 @@ def usage_counts(path=None, hermes_home=None):
                 if not line:
                     continue
                 try:
-                    n = json.loads(line).get("name")
+                    ev = json.loads(line)
                 except Exception:
                     continue
-                if n:
+                n = ev.get("name")
+                if n and ev.get("outcome") not in FAIL_OUTCOMES:
                     counts[n] = counts.get(n, 0) + 1
     except Exception:
         pass
@@ -94,8 +100,11 @@ def _selftest():
     record("git-ops", kind="skill", hand="claude-code", outcome="ok", path=p)
     record("git-ops", kind="skill", path=p)
     record("lark-mcp", kind="mcp", path=p)
+    record("flaky-mcp", kind="mcp", outcome="error", path=p)   # 失败 outcome 不计
+    record("flaky-mcp", kind="mcp", outcome="crashed", path=p)
     record("", path=p)  # 空 name 忽略
     chk("聚合计数正确(git-ops:2 lark-mcp:1)", usage_counts(path=p) == {"git-ops": 2, "lark-mcp": 1})
+    chk("失败 outcome 不计入(flaky-mcp 全 error → 不进 counts)", "flaky-mcp" not in usage_counts(path=p))
     chk("事件 metadata-only(无 args/内容字段)",
         all(set(json.loads(l)) <= {"ts", "name", "kind", "hand", "outcome"} for l in open(p) if l.strip()))
     chk("写 fail-safe(坏路径不抛)", (record("x", path="/no/such/dir/x.jsonl") or True))

@@ -202,6 +202,13 @@ def main():
     for r in roles:
         _check_prov(r.get("metadata"), f"role {r.get('name')}")
 
+    # 4f. tier:0 不得同时 per-role 绑定(ADR 0050:tier:0=手全局货架,经 .gen/hands 自动到位;
+    #     再被 binding/bind 给某角色 = per-role profile 里重复安装(双装)。bound_res 在 4d 已算好。
+    for x in rres.load_resources().get("resources", []):
+        if x.get("labels", {}).get("tier") == 0 and (x.get("kind"), x.get("name")) in bound_res:
+            errs.append(f"[tier:0 双装] resource {x.get('name')}({x.get('kind')}):tier:0=手全局货架,"
+                        f"却又被 binding/bind 给了某角色 → per-role 重复安装;删掉对它的 bind(它经货架自动到位)")
+
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:
         subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "render", "hermes", "gen-profiles.py")],

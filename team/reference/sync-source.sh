@@ -18,20 +18,31 @@ ids() { python3 -c "import yaml,sys; print('\n'.join(s['id'] for s in (yaml.safe
 sync_one() {
   local id="$1" path="team/reference/$1"
   [ -d "$path" ] || { echo "✗ $id:$path 不存在(先 git submodule add 或检查 sources.yaml)" >&2; return 1; }
+  local before; before="$(git -C "$path" rev-parse --short HEAD 2>/dev/null || echo none)"
   echo "→ $id:拉上游最新…"
-  git submodule update --remote --init -- "$path" >/dev/null 2>&1 || git -C "$path" pull --ff-only >/dev/null 2>&1 || true
+  # 失败不假成功(review #4):update 失败就报错返回,不 re-pin 旧 ref
+  if ! git submodule update --remote --init -- "$path" >/dev/null 2>&1; then
+    echo "✗ $id:submodule update 失败(网络/上游不可达?)—— ref 未变($before),未钉回" >&2
+    return 1
+  fi
   local ref; ref="$(git -C "$path" rev-parse --short HEAD)"
-  # 回写 sources.yaml 的 ref(只改该 id 那条)
+  # 回写 ref —— ★只改该 id 块里的 ref 行,保留所有注释(不 full-rewrite,review #5 修)
   python3 - "$SOURCES" "$id" "$ref" <<'PY'
-import sys, yaml
+import sys, re
 p, sid, ref = sys.argv[1], sys.argv[2], sys.argv[3]
-d = yaml.safe_load(open(p))
-for s in d.get("sources", []):
-    if s.get("id") == sid:
-        s["ref"] = ref
-yaml.safe_dump(d, open(p, "w"), allow_unicode=True, sort_keys=False)
+lines = open(p, encoding="utf-8").read().splitlines(keepends=True)
+in_block = False
+for i, ln in enumerate(lines):
+    m = re.match(r'^- id:\s*(\S+)', ln)
+    if m:
+        in_block = (m.group(1) == sid)
+        continue
+    if in_block and re.match(r'^\s+ref:\s*', ln):
+        lines[i] = re.sub(r'(^\s+ref:\s*)\S*(.*\n?)$', lambda x: x.group(1) + ref + x.group(2), ln)
+        in_block = False   # 一个块只改第一处 ref
+open(p, "w", encoding="utf-8").write("".join(lines))
 PY
-  echo "✓ $id @ $ref(已钉回 sources.yaml)"
+  if [ "$ref" = "$before" ]; then echo "✓ $id @ $ref(已是最新,无变化)"; else echo "✓ $id @ $ref(已更新 + 钉回 sources.yaml)"; fi
 }
 
 case "${1:-}" in

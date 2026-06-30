@@ -10,6 +10,8 @@ on:
       - "team/core/**"
       - "team/materialize/**"
       - "team/team-ops/**"
+      - "team/reference/sources.yaml"        # 4e provenance FK 真相源(review #6:validator 读它,改它须触发)
+      - "team/reference/sources.schema.json"
       - "docs/design/**"
       - "team/README.md"
       - "team/docs/HANDS.md"

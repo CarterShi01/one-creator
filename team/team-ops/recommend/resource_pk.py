@@ -50,12 +50,11 @@ def adoption_counts(roster, registry=None):
 
 
 def _popularity(name, usage, tier):
-    """popcon 信号(ADR 0050):实测 usage 优先(证据);无 usage 数据时回落 tier 先验(冷启动)。
-    usage 封顶防 runaway;tier 越小越基础 → 先验越高。"""
-    u = usage.get(name, 0)
-    if u > 0:
-        return min(u, 10)
-    return max(0, 3 - tier) if isinstance(tier, int) else 0
+    """popcon 信号(ADR 0050):tier 先验当【地板】,实测 usage 当【证据】只能抬高不能压低。
+    单调:用得越多 popularity 越高;绝不让"用过一次"反低于"没用过"(review #2 修)。usage 封顶防 runaway。"""
+    measured = min(usage.get(name, 0), 10)
+    prior = max(0, 3 - tier) if isinstance(tier, int) else 0
+    return max(measured, prior)
 
 
 def pk(query, kind, roster=None, registry=None, top=5, usage=None):

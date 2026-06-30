@@ -30,8 +30,8 @@ E7 货架在没有 `tier:0` 资源时是空的。先在 `team/core/resources.yam
   ```python
   # E10 确定性安全底线(ADR 0051;LLM 5 维评估在 agent 侧,这里只兜安全一票否决)
   import re
-  _DANGER = [r'-----BEGIN [A-Z ]*PRIVATE KEY', r'AKIA[0-9A-Z]{16}', r'sk-[A-Za-z0-9]{20,}',
-             r'rm\s+-rf\s+/', r'curl[^\n]*\|\s*(sh|bash)', r'eval\s*\(']
+  _DANGER = [r'-----BEGIN [A-Z ]*PRIVATE KEY', r'AKIA[0-9A-Z]{16}', r'sk-[A-Za-z0-9-]{20,}',
+             r'rm\s+-rf\s+/', r'curl[^\n]*\|\s*(sh|bash)']   # sk- 含连字符(覆盖 sk-ant-/sk-proj-);去掉 eval( (markdown 里太常见,误伤)
   _hit = [p for p in _DANGER if re.search(p, content)]
   if _hit and not a.force:
       print(json.dumps({"error": f"eval-gate 安全底线 block:命中 {_hit};人工核 + --force 方可越过",
