@@ -11,7 +11,7 @@ metadata:
 # learn-from-agency-agents — 从 agency-agents 挖业务组织图
 
 ## 源速览
-- **mined_for**:`division` + `business-role`(232 agent / 17 division 的业务组织图权威源)。**status**:adopted。**license**:MIT。
+- **mined_for**:面**resource(role)**(232 agent / 17 division 的业务组织图权威源;单面·数据面·自助闭环)。**status**:adopted。**license**:MIT。
 - 上游:`github.com/msitarzewski/agency-agents`(镜像 `team/reference/agency-agents/`)。
 - 一句话:它是"一人公司该有哪些 division、每个 division 有哪些业务角色"的权威参考——**不是 skill 源、不是方法论源**,是 **roster 设计源**。
 
@@ -30,6 +30,7 @@ metadata:
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)
 - 2026-06-30 首次建档:确认 mined_for=division+business-role(非 skill/方法论);定下"division 参考不照抄、agent→role 重写 description 不拷 SOUL、china-marketing 是最对口部分"三条映射规则;标记 game-dev/gis/spatial/academic 跳过。
+- 2026-07-01 四面重构:mined_for 从扁平串 `[division, business-role]` 收敛成面 `[{face: resource, kinds: [role]}]`(ADR 0052 §入向学习四面)。本源单面·数据面·自助闭环,映射规则不变。
 
 ## 流程
 1. `team/reference/sync-source.sh agency-agents` 刷镜像(或确认已最新)。

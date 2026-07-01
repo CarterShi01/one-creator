@@ -3,7 +3,9 @@
 # team/reference/ = 第三类桶「只挖不跑」(vendor/=跑 · external/=集成)。这里把 README 的散文清单
 # 结构化成机器可读 + CI 可校验:每条 = 一个被挖知识的 repo。
 #   `id`         = team/reference/<id>/ 镜像目录名 = provenance.derived_from 外键靶子(validate_roster 4e 校验)
-#   `mined_for`  = ★挖什么(学习源异质=关键维度)
+#   `mined_for`  = ★挖什么·落哪个平面 —— 每条 = 一个学习面 face(四面,ADR 0052 §入向学习):
+#                    resource=资源公民→core(数据·自助闭环) · team-ops-method / materialize-method / eval-method
+#                    =三条机制面→治理/编译器/验证(代码·只提案)。一源可多面;face 决定闭合(validate_roster 4f)。
 #   `miner_skill`= 挖它的 per-source skill(learn-from-<id>:沉淀此源的搜索方法 + 融合方法)
 #
 # 加一个 team 相关项目 = 机械三步:① 这里注册一行 ② team/reference/<id>/ 放镜像(sync-source.sh <id> 刷)
@@ -17,7 +19,8 @@ sources:
   ref: a077c9a                               # submodule 钉定 commit
   license: MIT
   stars: "108k★"
-  mined_for: [division, business-role]       # 232 agent / 17 division 业务组织图 → 喂 roster 设计
+  mined_for:                                 # 面①resource(role):232 agent / 17 division 业务组织图 → core roster
+    - {face: resource, kinds: [role]}
   status: adopted
   miner_skill: learn-from-agency-agents
   note: "业务 org chart 权威源:17 division(Sales/Marketing/Finance/Support/GIS/Game...)。中国市场营销角色(小红书/微信/知乎/抖音/B站/快手...)尤其对口 OC 蒙文/中国 GTM。CC-native subagent .md(frontmatter name/description/color/emoji/vibe)。"
@@ -27,7 +30,9 @@ sources:
   ref: 4eef8d8                               # submodule 钉定 commit
   license: MIT
   stars: ""
-  mined_for: [methodology]                   # 8 维加权 rubric / maturity 词汇 / eval-lab → 喂 E10 入册前评估门
+  mined_for:                                 # 双面:①meta-skill 本体=造skill的skill → core/skills · ②8维rubric → team-ops evaluate 站
+    - {face: resource, kinds: [skill]}
+    - {face: team-ops-method}
   status: concepts-borrowed
   miner_skill: learn-from-yao
-  note: "skill 治理方法论:maturity 层级(scaffold/production/library/governed)+ 8 维加权评分(eval 20%/方法论 15%/工具链 15%/治理 15%/可移植 10%/上下文 10%/可靠性 10%/上手 5%)+ eval-lab(trigger/blind/judge)+ promotion-policy + metadata-only 遥测。借【概念】(rubric/词汇)不 vendor 运行时;其 8 维 rubric = E10 评估门打分蓝本。"
+  note: "双面源。面①resource(skill):仓库本体 SKILL.md=『造 skill 的 skill』+ templates/*.j2 脚手架 → 定位已拍定(2026-07-01=选1 具身方法论):折进 /learn/Line B 升级现有 `learn` skill 蒸馏 prompt + 引入 j2 模板,不装独立 skill(避撞原生 background_review+curator 造 skill);examples/ 4 个成品 skill=fixture·跳过。面②team-ops-method:skill 治理方法论:maturity 层级(scaffold/production/library/governed)+ 8 维加权评分(eval 20%/方法论 15%/工具链 15%/治理 15%/可移植 10%/上下文 10%/可靠性 10%/上手 5%)+ eval-lab(trigger/blind/judge)+ promotion-policy + metadata-only 遥测。借【概念】(rubric/词汇)不 vendor 运行时;其 8 维 rubric = E10 评估门打分蓝本。"

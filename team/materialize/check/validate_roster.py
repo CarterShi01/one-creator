@@ -11,6 +11,9 @@
   4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
+  4e. provenance FK —— 资源/角色的 metadata.provenance.derived_from ∈ team/reference/sources.yaml 的 id(ADR 0052)
+  4f. 学习源面 —— sources.yaml mined_for = 四面(resource/team-ops-method/materialize-method/eval-method):
+                  过 sources.schema.json + kinds 仅 resource 面(数据面·自助闭环 vs 机制面·只提案,派生不变式,ADR 0052)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
   6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
@@ -202,7 +205,35 @@ def main():
     for r in roles:
         _check_prov(r.get("metadata"), f"role {r.get('name')}")
 
-    # (原 4f「tier:0 不得双装」已删除 —— tier:0 语义 = 【允许不绑(豁免 must-bind)】,但**不禁止**绑;
+    # 4f. 学习源 mined_for 面结构 + 派生闭合模式(ADR 0052 §入向学习四面):
+    #     sources.yaml 每条 mined_for = 一个学习面 face(reference 学习按『产出落哪个平面』分流,
+    #     = materialize/team-ops/eval 三正交轴入向投影 + core)。face ∈ 四枚举。
+    #     ★派生不变式:face=resource ⇒ 数据面·自助闭环(可带 kinds);face=*-method ⇒ 代码面·只提案(不得带 kinds)。
+    #     完成模式由 face 派生、不落库(无可漂移存储)→ 此处只守结构:过 schema + 合法 face + kinds 仅 resource 面。
+    if os.path.isfile(_src_path):
+        try:
+            import jsonschema as _js
+            _sschema = json.load(open(os.path.join(TEAM, "reference", "sources.schema.json"), encoding="utf-8"))
+            _js.validate(_src, _sschema)
+        except ImportError:
+            pass
+        except Exception as e:
+            errs.append(f"[学习源] sources.yaml 不过 sources.schema.json:{str(e).splitlines()[0]}")
+        _FACES = {"resource", "team-ops-method", "materialize-method", "eval-method"}
+        for s in (_src.get("sources") or []):
+            for mf in (s.get("mined_for") or []):
+                if not isinstance(mf, dict):
+                    errs.append(f"[学习源] {s.get('id')}:mined_for 应为面对象 {{face,kinds?}},实为 {mf!r}"
+                                f"(旧扁平串式已废,ADR 0052 四面)")
+                    continue
+                face = mf.get("face")
+                if face not in _FACES:
+                    errs.append(f"[学习源] {s.get('id')}:未知学习面 face={face!r}(合法:{sorted(_FACES)})")
+                if "kinds" in mf and face != "resource":
+                    errs.append(f"[学习源] {s.get('id')}:face={face!r} 不得带 kinds"
+                                f"(kinds 仅 resource 数据面有意义;*-method=代码面·提案,ADR 0052 4f)")
+
+    # (原「tier:0 不得双装」规则已删除 —— tier:0 语义 = 【允许不绑(豁免 must-bind)】,但**不禁止**绑;
     #  双装是允许的特性,非错。ADR 0051 更正:tier:0 是许可(relaxes E5),不加禁止。)
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)

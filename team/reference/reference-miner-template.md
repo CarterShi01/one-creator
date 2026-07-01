@@ -20,27 +20,36 @@ metadata:
 ---
 
 ## 源速览
-- mined_for:<挖什么>(skill/role/division/methodology/...)· status:<adopted/...>· license · 上游 repo
+- mined_for:<命中哪些面>(四面:resource(role/skill/mcp/cc-plugin)/ team-ops-method / materialize-method / eval-method;一源可多面)· status · license · 上游 repo
 - 一句话:这个源是什么、为什么挖它
 
-## 🔍 搜索方法(怎么在这个 repo 里找)   ← per-source 分歧①,沉淀于此
-- 目录/组织约定:<这个 repo 怎么摆内容>
-- 定位手段:<grep/code-index/按 frontmatter/按 division 目录...>
-- 噪音/陷阱:<哪些目录别挖、哪些是过时/示例>
+> **四面(reference 学习按『产出落哪个平面』分流,ADR 0052)**:
+> **resource** = 资源公民→core(**数据面 · 自助闭环**:team-ops eval→ingest→materialize install,HITL 点头,不改代码)。
+> **team-ops-method / materialize-method / eval-method** = 团队构建方法论 / 物化抽象 / 交付真值预言机 →治理/编译器/验证(**代码面 · 只提案**:出 ADR 建议改 pipeline 代码,webui 不能完成)。
+> **只填这个源实际命中的面;没命中的面留空、删掉。**
 
-## 🔗 融合方法(怎么映进 OC team 协议)   ← per-source 分歧②,沉淀于此
-- 映射规则:<源对象 → OC 的 role/skill/division/rubric 的转换>
-- 命名/边界对齐:<改名、去重、与现有角色冲突怎么处理>
-- 落点:skill→0046 promote 管道(带 provenance.via=repo-learn)· role/division→提 roster 建议(HITL)· methodology→产出对应 OC 工件
+## 🔍 搜索方法(怎么在这个 repo 里找)   ← per-source 分歧①,按面沉淀
+### 面 resource(→core)
+- 目录/定位:<公民摆在哪、按 frontmatter/division grep 怎么找>· 噪音/陷阱:<哪些是 fixture/示例/过时,别挖>
+### 面 team-ops-method(→治理)     <哪些 references/evals 藏方法论;没命中删本节>
+### 面 materialize-method(→编译器) <有没有更统一/抽象的物化编译写法;没命中删本节>
+### 面 eval-method(→验证)         <有没有更好的交付真值预言机/validator;没命中删本节>
+
+## 🔗 融合方法(怎么映进 OC team 协议)   ← per-source 分歧②,按面沉淀
+### 面 resource → core           [**self-serve**]
+- 映射规则:<源对象 → OC role/skill/mcp/cc-plugin 的转换>· 命名/去重/边界对齐:<改名、查混淆、与现有冲突>
+- 落点:role→提 roster 建议(HITL)· skill→0046 promote 管道 · 全过 team-ops evaluate/vet + validate_roster,带 `provenance.derived_from=<id>`
+### 面 *-method → ADR/design      [**proposal-only**]
+- 裁剪成 OC 工件**建议**(不是数据入口)→ 提 ADR(带 AgDR provenance)→ 你审 → CC 改 team-ops/materialize/eval 代码。**miner 不改 pipeline,只出建议。**
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)   ← 复利在这里
-- <日期> <这次挖了什么、定了什么映射、踩了什么坑>
+- <日期> <这次挖了哪面、定了什么映射、踩了什么坑>
 
 ## 流程
 1. `sync-source.sh <id>` 刷镜像(或确认已最新)
-2. 按【搜索方法】定位候选
+2. 按【搜索方法】逐命中面定位候选
 3. 按【融合方法】抽取 + 转换
-4. 落 team/(skill 走 0046 promote;role/division 提建议;methodology 产工件),记 provenance
+4. 落 team/:resource 面→提候选(role 提 roster 建议 / skill 走 0046 promote),过 team-ops eval + HITL ingest;*-method 面→提 ADR/设计建议(不自改 pipeline)。均记 provenance
 5. 把这次的新方法/坑追加进【沉淀日志】← 不可省,这是 per-source skill 的核心价值
 ```
 

@@ -81,6 +81,29 @@ team/ 本质 = 一份**平台无关的声明源**(core),被一个**确定性编�
 
 > **一句话**:分界不靠目录名对齐,靠"答哪个问题"。**声明→手(零 LLM,机械)= materialize · 设计队伍(LLM,治理)= team-ops · 验交付(零 LLM,真值)= eval**。
 
+### 2.2 入向学习:`reference/` 的四面(反投影三正交轴,ADR 0052 · 定性 2026-07-01)
+
+§2.1 三条轴是**出向**(把 core 造成手、评交付)。`reference/`(只挖不跑的外部 OSS)是**入向**——从社区学东西回 team。关键洞察:**入向学习 = 把每个源按『产出落到哪个平面』分流**,而"哪些平面"正是三正交轴的**入向投影 + core**。落成**四面**(`sources.yaml` 的 `mined_for`,一源可多面):
+
+| 面 | 挖什么 | 落哪(平面) | 闭合方式 | webui 能完成? |
+|---|---|---|---|---|
+| **resource** | 资源公民(role/skill/mcp/cc-plugin) | **core** | 自助闭环:team-ops evaluate/vet → HITL ingest → materialize install | ✅ 能(数据面) |
+| **team-ops-method** | 团队构建方法论(9 步链路/评估) | team-ops(改代码) | 只提案:出 ADR → 人审 → CC 改 `team-ops/` | ❌ 提案 |
+| **materialize-method** | 更统一/抽象的物化编译 | materialize(改代码) | 只提案:出 ADR → 人审 → CC 改 `materialize/` | ❌ 提案 |
+| **eval-method** | 更好的交付真值预言机/validator | eval(改代码) | 只提案:出 ADR → 人审 → CC 改 `eval/validators/` | ❌ 提案 |
+
+**闭环 vs 开环的第一性根因 = 学习产物是「数据」还是「代码」**:
+- `resource` 产出**数据**(as-code 公民)。现有 `team-ops pipeline + materialize` 管道天生吃它 → **自助闭环**,创始人只在 webui 点头(HITL),不碰一行 pipeline 代码。
+- 三个 `-method` 产出**机制**(管道本身的流程/编译/预言机)。没有数据入口能改机制,改它 = 重写子系统代码 → **只能出 ADR 建议**,交 CC 实现。
+
+> **判据一句话:webui 能不能完成 = 学习产物是「数据(as-code 公民)」还是「代码(管道机制)」。** 前者自助闭环(resource),后者提案开环(三 `-method`)。
+
+**命名不对称是刻意的**:四面 = 1 个名词(`resource`)+ 3 个 `-method`。这个不对称**本身编码了上面的判据**——唯一的名词面是数据面(自助),三个 `-method` 是机制面(提案);强行凑对称会把这个关键区分抹掉。
+
+**派生不变式(`validate_roster` 规则 4f,CI 强制)**:`face=resource ⇒ 自助闭环(可带 kinds)`;`face=*-method ⇒ 只提案(不得带 kinds)`。完成模式由 `face` **派生、不落库**(无可漂移的存储),validator 只守结构:合法 face 枚举 + `kinds` 仅 `resource` 面。
+
+**每源一个 miner skill**(`team/core/skills/learn-from-<id>.md`):按命中面分节沉淀"搜索方法 + 融合方法 + 历次决策/坑"(骨架见 `team/reference/reference-miner-template.md`)。产出带 `provenance.derived_from=<id>`(4e FK 校验)。
+
 ---
 
 ## 3. 顶层目录(目标态)

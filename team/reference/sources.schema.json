@@ -37,8 +37,24 @@
           "mined_for": {
             "type": "array",
             "minItems": 1,
-            "items": {"type": "string"},
-            "description": "★【挖什么】(一等字段:学习源异质=这是关键维度)。常见值:skill · role · division · business-role · methodology · pattern · workflow · soul · model-tier。决定 miner 怎么挖、产出落 team 哪。"
+            "description": "★【挖什么·落哪个平面】(一等字段)。每条 = 一个学习面 face —— reference 学习按『产出落到哪个平面』分流(= materialize/team-ops/eval 三条正交轴的入向投影 + core)。一源可多面。face 决定闭合方式(派生不变式,validate_roster 4f):resource=数据面·自助闭环(team-ops eval→ingest→materialize install);*-method=代码面·只提案(出 ADR 建议改 pipeline 代码,webui 不能完成)。",
+            "items": {
+              "type": "object",
+              "required": ["face"],
+              "additionalProperties": false,
+              "properties": {
+                "face": {
+                  "enum": ["resource", "team-ops-method", "materialize-method", "eval-method"],
+                  "description": "学习面(四面,唯一名词 resource + 三个 -method,不对称=刻意:1 数据面 + 3 机制面):resource=资源公民→core(role/skill/mcp/cc-plugin,数据·自助闭环) · team-ops-method=团队构建方法论→治理(代码·提案) · materialize-method=物化抽象→编译器(代码·提案) · eval-method=交付真值预言机→验证(代码·提案)。"
+                },
+                "kinds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {"enum": ["role", "skill", "mcp", "cc-plugin"]},
+                  "description": "仅 face=resource 有意义:挖哪种资源公民(对齐 kind 收敛 skill/mcp/cc-plugin + roster 的 role)。*-method 面不得带 kinds(validate_roster 4f 强制)。"
+                }
+              }
+            }
           },
           "status": {
             "enum": ["adopted", "concepts-borrowed", "source-only", "rejected", "planned"],
