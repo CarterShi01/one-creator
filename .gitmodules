@@ -29,7 +29,7 @@
 	path = external/mcp/inbound/skills/chubbyskills
 	url = https://github.com/chubbyguan/chubbyskills.git
 [submodule "team/reference/Product-Manager-Skills"]
-	path = team/reference/Product-Manager-Skills
+	path = team/reference/product-manager-skills
 	url = https://github.com/deanpeters/Product-Manager-Skills.git
 [submodule "team/reference/yao-meta-skill"]
 	path = team/reference/yao-meta-skill

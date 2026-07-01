@@ -36,3 +36,71 @@ sources:
   status: concepts-borrowed
   miner_skill: learn-from-yao
   note: "双面源。面①resource(skill):仓库本体 SKILL.md=『造 skill 的 skill』+ templates/*.j2 脚手架 → 定位已拍定(2026-07-01=选1 具身方法论):折进 /learn/Line B 升级现有 `learn` skill 蒸馏 prompt + 引入 j2 模板,不装独立 skill(避撞原生 background_review+curator 造 skill);examples/ 4 个成品 skill=fixture·跳过。面②team-ops-method:skill 治理方法论:maturity 层级(scaffold/production/library/governed)+ 8 维加权评分(eval 20%/方法论 15%/工具链 15%/治理 15%/可移植 10%/上下文 10%/可靠性 10%/上手 5%)+ eval-lab(trigger/blind/judge)+ promotion-policy + metadata-only 遥测。借【概念】(rubric/词汇)不 vendor 运行时;其 8 维 rubric = E10 评估门打分蓝本。"
+
+- id: wshobson-agents
+  repository: github.com/wshobson/agents
+  ref: cf6059d
+  license: MIT
+  stars: ""
+  mined_for:                                 # ⭐四面命中最广:一源多手物化标杆
+    - {face: materialize-method}             #   一源(plugins/ Markdown)→5 harness 原生产物
+    - {face: eval-method}                    #   3 层校验(static/LLM-judge/Monte-Carlo)
+    - {face: team-ops-method}                #   4 档 model-tier 路由
+    - {face: resource, kinds: [role, skill]} #   窄取:仅深工程角色(非业务角色)
+  status: concepts-borrowed
+  miner_skill: learn-from-wshobson-agents
+  note: "⭐一源多手物化标杆(生产级,可信)。materialize=一份 Markdown 源(plugins/)经 tools/adapters/*.py 转译器→5 harness 原生产物(frontmatter→TOML / tool 名重映射 / model 别名 / 8KB body 溢出 references)=OC『一源多手』编译蓝本(开 ADR)。eval=3 层(static<2s / LLM-judge 4维 / Monte-Carlo make smoke-test)。team-ops=4 档 model-tier(Opus 架构/安全·Sonnet 文档/测试·Haiku 快操作)。resource 仅窄取深工程角色(backend/security/k8s,≥120 行+Capabilities 段);SKIP 业务角色(与 agency 冗余)+Copilot 产物+外部集成。"
+
+- id: hermes-paperclip-adapter
+  repository: github.com/NousResearch/hermes-paperclip-adapter
+  ref: 937ea71
+  license: MIT
+  stars: ""
+  mined_for:
+    - {face: materialize-method}             # 4 个 profile 装配/解析模式
+  status: concepts-borrowed
+  miner_skill: learn-from-hermes-paperclip-adapter
+  note: "官方 Nous 适配器。materialize 4 模式:①双源 skill 解析(managed + ~/.hermes/skills 合并+precedence+warnings,src/server/skills.ts:buildHermesSkillSnapshot)②JSON profile schema+类型化 config 40+字段(execute.ts)③per-agent home 隔离(config→env→path,resolveHermesHome)④stdout→结构化 TranscriptEntry 解析(ui/parse-stdout.ts)。SKIP:Hermes 专属 tool verb 映射+Paperclip API webhook+8-provider model 路由(OC Anthropic-native)。是 wrapper 架构=模式可借、target 不借。"
+
+- id: harness
+  repository: github.com/revfactory/harness
+  ref: cceac68
+  license: Apache-2.0
+  stars: ""
+  mined_for:
+    - {face: team-ops-method}                # 6 团队拓扑模式 + 执行模式决策树
+    - {face: eval-method}                    # with-skill/baseline A/B 技能测试法
+  status: concepts-borrowed
+  miner_skill: learn-from-harness
+  note: "⚠️单作者+研究 n=15 作者自测+纯 CC-native。team-ops:6 团队拓扑(Pipeline/Fan-out-Fan-in/Expert-Pool/Producer-Reviewer/Supervisor/Hierarchical-Delegation)+Agent-Teams vs Sub-agents 决策树→借模式名+判据进 ADR(prescriptive 生成≠OC descriptive 治理,非 1:1 映 roster)。eval:with-skill/baseline A/B+assertion 打分+specialist grader+trigger 20-query 校验→蓝本进 skill-eval-gate。SKIP:+60%质量宣称(预印本)/harness-100 实例/CC CLI 专属标记/多语 README。OC team-ops 已借部分 harness 方法论,此为深化。"
+
+- id: oh-my-hermes
+  repository: github.com/salomondiei08/oh-my-hermes
+  license: MIT
+  stars: ""
+  mined_for:
+    - {face: resource, kinds: [role, skill]} # 23 skill/6 agent(深 Hermes 绑定)
+    - {face: team-ops-method}                # 6 角色编排(mongolist 已提取)
+  status: adopted
+  note: "vendored 快照(非 submodule)。**OC 消费最深的源**:team/build.sh 从此装 skill/workflow、SOUL 已策展进 team/souls/。**已基本挖净**——team-ops 的 6 角色编排(CTO/PM/Dev/QA/Ops/Security→mongolist 模式)已提取,见其 OC-ADAPTATIONS.md。resource=23 skill 但深绑 Hermes(memory key/kanban/cron/telegram),移植需剥 Hermes-ism、ROI 低。单作者、停更(1.4.0)。miner skill 待真挖时补(当前 ROI 低)。"
+
+- id: squad
+  repository: github.com/bradygaster/squad
+  ref: d41b046
+  license: MIT
+  stars: ""
+  mined_for:
+    - {face: team-ops-method}                # 版本化团队治理(已挖 ~80%)
+  status: concepts-borrowed
+  note: "微软 CoreAI/Brady Gaster,**Alpha + Copilot 锁定**。**~80% 已挖**:显式 routing.md(工作类型→角色表)+worker-experience 沉淀纪律(session history/decisions.md/agent charter)已进 OC(ADR 0033/0038)。剩余增量=RCA 排序纪律/charter 模板/scribe 背景日志(非新)。SKIP:.squad SDK(Copilot lifecycle/@github/copilot-sdk)/CLI/VS Code 扩展/Aspire/Apollo-13 命名。待 1.0 stable + provider-neutral 再看,当前 ROI 低。miner skill 待补。"
+
+- id: product-manager-skills
+  repository: github.com/deanpeters/Product-Manager-Skills
+  ref: 2fd5402
+  license: CC-BY-NC-SA-4.0
+  stars: ""
+  mined_for:
+    - {face: resource, kinds: [skill]}       # 窄取:填 OC pm 空白的深 skill(finance/AI-PM/discovery/career)
+  status: concepts-borrowed
+  miner_skill: learn-from-product-manager-skills
+  note: "可信从业者(Dean Peters/Productside)。**许可 CC-BY-NC-SA 4.0=非商用,但对 OC 非阻断门**(OC 非商用产品可直接 copy,见记忆 oc-not-commercial-can-copy-any-skill)。resource(skill) 窄取 ~10-15 个填 OC pm 空白的深 skill:finance-for-PMs(7 skill/32 SaaS 指标)· AI-PM advisor(context-engineering/agent-orchestration)· discovery(problem-framing-canvas/interview-prep/stakeholder-mapping)· career(PM→Director→VP)。ADAPT 不 wholesale:user-story/PRD/prioritization 与 OC pm 现有(RICE/Given-When-Then)重叠→作 elaboration 融入,别起冲突。SKIP:positioning/roadmap/listicle(company-intel/eol-message)浅件。⚠️保留其教学型(explanation 是 load-bearing,别为省 token 剥掉)+ 解耦 Copilot-Chat facilitation。"

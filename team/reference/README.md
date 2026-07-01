@@ -17,22 +17,26 @@
 - 刷镜像:`./sync-source.sh <id>`(或 `--all`)→ 拉上游 + 回写 ref。
 - **来一个 team 项目就加一个 = 三步**:① `sources.yaml` 注册一行 ② `git submodule add` 镜像 ③ 照模板写 `learn-from-<id>.md`。
 
-## 当前
-- **oh-my-hermes/**(Salomondiei08,MIT)—— 一人公司研发天团(CTO/PM/Dev/QA/Ops/Security)+ 23 skill + 5 workflow。`team/build.sh` 从这装 skill/workflow;SOUL 已策展进 `team/souls/`。本地适配记录见其 `OC-ADAPTATIONS.md`。
+## 已登记源(真相在 `sources.yaml`;四面 · 只挖不跑)
+> 详细「挖什么/SKIP 什么/坑」全在 `sources.yaml` 的 `mined_for`+`note`;下表仅速览。四面定义见 [`docs/design/team-layout.md`](../../docs/design/team-layout.md) §2.2。
 
-## 已加(git submodule,钉 commit、只读挖矿)
-- `oh-my-codex`(Yeachan-Heo,MIT)—— 组织/协议:三轴分离、marker 管理块、shared-fragment、adapt 引用不吞并。
-- `hermes-paperclip-adapter`(NousResearch)—— 双源 skill 解析、JSON profile schema、per-agent home 隔离(Issue #20)。
-- `PAI`(danielmiessler)—— 个人 AI OS:protect-list、声明 vs runtime、Releases 快照、记忆三层。
-- `squad`(bradygaster,微软 CoreAI,Alpha)—— **版本化团队治理范式**:`.squad/` 进 git(team.md/routing.md/decisions.md/agents/<x>/history.md)。已挖两点接入:`team/routing.md`(显式路由表)+ worker 经验沉淀纪律。Copilot 专属、非标准——参考不照搬。
-- `SkillClaw`(AMAP-ML / 阿里高德,MIT,arXiv 2604.08377)—— **技能集体进化 + 共享**(≠ 团队管理):evolve server 把会话蒸馏成 `SKILL.md`,去重/PRM 质量/版本/跨手共享。对标我方 **Line B + promote**(自底向上从用法蒸馏 skill→进库),**非** roster/路由。**🚫 结论:现阶段不采纳** —— 那一段 Hermes 原生(skill_manage + curator + memory)已覆盖且是专家、OC 已接上,再上=重复造 + 与 curator 抢目录 + 护城河方向反。完整评估+触发再议条件见 [`docs/design/skillclaw-vs-oc-learning-skills.md`](../../docs/design/skillclaw-vs-oc-learning-skills.md)。留作挖矿源。
+| id | 命中面 | status | 一句话 |
+|---|---|---|---|
+| `agency-agents` | resource(role) | adopted | 232 agent/17 division 业务 org chart 权威源 |
+| `yao-meta-skill` | resource(skill)+team-ops-method | concepts-borrowed | 造 skill 的 meta-skill + 8 维治理 rubric |
+| `oh-my-hermes` | resource(role,skill)+team-ops-method | adopted | OC 消费最深(build.sh 源);已基本挖净 |
+| `wshobson-agents` | materialize+eval+team-ops+resource(role,skill) | concepts-borrowed | ⭐一源多手物化标杆(转译器框架) |
+| `hermes-paperclip-adapter` | materialize-method | concepts-borrowed | 官方 Nous:双源解析/profile schema/home 隔离 |
+| `harness` | team-ops-method+eval-method | concepts-borrowed | 6 团队拓扑 + A/B 技能测试(⚠️n=15) |
+| `squad` | team-ops-method | concepts-borrowed | 版本化团队治理(~80% 已挖·Copilot 锁·alpha) |
+| `product-manager-skills` | resource(skill) | concepts-borrowed | 深 PM skill(finance/AI-PM/discovery,窄取) |
 
-- `agency-agents`(msitarzewski,108k★,MIT)—— **业务 org chart 权威源**:232 agent/16 division(Sales/Marketing/Finance/Support...)。本次创业团队的 division 划分与业务角色参考它。
-- `voltagent-subagents`(VoltAgent,MIT)—— 工程 subagent 库参考。
-- `wshobson-agents`(wshobson,MIT)—— 工程花名册 + model 分层参考。
-- `yao-meta-skill`(yaojingang,MIT)—— **双面源**(mined_for=resource(skill)+team-ops-method):**面①** 仓库本体 `SKILL.md`=『造 skill 的 skill』+ 模板 → 定位已拍定(2026-07-01=选1 具身方法论):折进 `/learn`/Line B 升级现有 `learn` skill 蒸馏 prompt + 引入 j2 模板,**不装独立 skill**(避撞 Hermes 原生 background_review+curator);examples/ 成品=fixture·跳过;**面②** skill 治理方法论(maturity 层级 + 8 维加权评分 + eval-lab + promotion-policy + metadata-only 遥测)→ 借【概念】不 vendor 运行时,其 8 维 rubric = E10 入册前评估门(`team/core/skills/skill-eval-gate.md`)的打分蓝本。
+## 已评估 → 不采纳/SKIP(防重爬,不进 sources.yaml)
+> 2026-07-01 五手并行批判性勘察结论。留作只读镜像,**不**登记为学习源;记于此防日后重爬。
 
-## 计划中的源(以后会有很多)
-- `Personal_AI_Infrastructure`(danielmiessler)—— protect-list、声明 vs runtime、Releases 快照。
+- `voltagent-subagents`(VoltAgent,MIT)—— **SKIP**:154 个浅模板角色堆(role + 50-100 行 checklist,无战术指导),与 `agency-agents` 冗余、无方法论、角色膨胀违 OC「多≠好」。整堆是噪音。
+- `oh-my-codex`(Yeachan-Heo,MIT,多维护者活跃)—— **SKIP**:47 skill 全是 Codex 专属 orchestration prompt(`ask_codex`),provider 锁定违「不锁死」;唯 RALPLAN-DR 审议框架概念可**读不挖**。
+- `SkillClaw`(AMAP-ML / 阿里高德,arXiv 2604.08377)—— **REJECTED-STANDS**:原生 `skill_manage`+`curator`+memory 已覆盖「自底向上技能进化」,拒绝仍成立(专文 [`docs/design/skillclaw-vs-oc-learning-skills.md`](../../docs/design/skillclaw-vs-oc-learning-skills.md));唯 `v<N>_evidence` 历史审计结构可窄取。
+- `PAI` / Personal_AI_Infrastructure(danielmiessler,高星个人品牌)—— **SKIP**:剥掉个人品牌(DA/Telos)+ 属 brain 的记忆系统(out-of-scope,归 brain-mcp 非 team)+ OC 已有的 tier(ADR 0051)/安全分区后,team 面 gap 太薄;protect-list 发布卫生概念可读作参考,不进 sources.yaml。
 
-> 形态可用 vendored 快照(去 .git,便于挖+改)或 git submodule(钉 commit,保持只读)。当前 oh-my-hermes 是 vendored 快照。
+> 形态:vendored 快照(去 .git,便于挖+改)或 git submodule(钉 commit,只读)。当前 `oh-my-hermes` 是 vendored 快照,其余为 submodule。
