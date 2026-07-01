@@ -34,3 +34,6 @@
 [submodule "team/reference/yao-meta-skill"]
 	path = team/reference/yao-meta-skill
 	url = https://github.com/yaojingang/yao-meta-skill
+[submodule "team/reference/mattpocock-skills"]
+	path = team/reference/mattpocock-skills
+	url = https://github.com/mattpocock/skills

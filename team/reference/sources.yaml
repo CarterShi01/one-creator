@@ -104,3 +104,15 @@ sources:
   status: concepts-borrowed
   miner_skill: learn-from-product-manager-skills
   note: "可信从业者(Dean Peters/Productside)。**许可 CC-BY-NC-SA 4.0=非商用,但对 OC 非阻断门**(OC 非商用产品可直接 copy,见记忆 oc-not-commercial-can-copy-any-skill)。resource(skill) 窄取 ~10-15 个填 OC pm 空白的深 skill:finance-for-PMs(7 skill/32 SaaS 指标)· AI-PM advisor(context-engineering/agent-orchestration)· discovery(problem-framing-canvas/interview-prep/stakeholder-mapping)· career(PM→Director→VP)。ADAPT 不 wholesale:user-story/PRD/prioritization 与 OC pm 现有(RICE/Given-When-Then)重叠→作 elaboration 融入,别起冲突。SKIP:positioning/roadmap/listicle(company-intel/eol-message)浅件。⚠️保留其教学型(explanation 是 load-bearing,别为省 token 剥掉)+ 解耦 Copilot-Chat facilitation。"
+
+- id: mattpocock-skills
+  repository: github.com/mattpocock/skills
+  ref: ca85062
+  license: MIT
+  stars: ""
+  mined_for:                                 # 双面;⚠️非 CC 独有(README:works with any model + .agents/ + skills.sh 多 agent)
+    - {face: resource, kinds: [skill]}       # 36 工程/生产力纪律 skill:角色无关→tier:0,领域相关→profile
+    - {face: team-ops-method}                # invocation 分类学(user/model 触发轴)+ writing-great-skills 质量规范
+  status: concepts-borrowed
+  miner_skill: learn-from-mattpocock-skills
+  note: "Matt Pocock『给真工程师的 skill』(36 个,MIT,扎根 DDD/TDD/Ousterhout 深模块/XP)。哲学=小·可组合·反重流程,合 glue-only。**⚠️非 CC 独有**(works with any model + .agents/ 中性格式 + skills.sh 多 agent),内容本就 L1 中性,你的 IR+adapter 自动投到手。★两个比 skill 更值钱:①**invocation 分类学**=user-invoked(编排入口·零 context load·花 cognitive load)vs model-invoked(可复用纪律·带 description·占 context)+ 组合律(user 可调 model,不调 user)+ router 兜 → OC 加 `invocation: user|model` **facet**(非新 kind;command=user-invoked skill 的每手投影面,归 materialize);②**writing-great-skills**=精瘦 skill 质量规范(predictability/信息阶梯/completion criterion/双成本)→ 作 yao 的**并行 rubric**待对比。resource 挖:tier:0(角色无关:grilling/grill-me/handoff)vs profile(engineering:tdd/diagnosing-bugs/domain-modeling/codebase-design;pm:to-prd/to-issues/triage);先审与 oh-my-hermes 现有 skill 重叠。SKIP:personal//in-progress//deprecated//Matt TS 课专属(migrate-to-shoehorn/scaffold-exercises)/setup-matt-pocock-skills。"
