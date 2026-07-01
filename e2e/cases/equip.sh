@@ -86,16 +86,20 @@ except Exception: print('0')" 2>/dev/null)"
 
 CASE EQ09 equip auto "/team equip 子命令 + equip hooks 已声明注册(as-code)"
 tc_EQ09() {
+  # flat-artifact-kinds(ed9fd3e):command 迁 core/commands/;hook 升一等 kind 迁 resources.yaml(render/hooks.yaml 退役)。
   local miss=""
-  [ -f "$REPO_DIR/team/materialize/render/commands/team.md" ] || miss="$miss commands/team.md"
+  local cmd="$REPO_DIR/team/core/commands/team.md"
+  local res="$REPO_DIR/team/core/resources.yaml"
+  [ -f "$cmd" ] || miss="$miss core/commands/team.md"
   # team.md 必须含 equip 段(/team equip 已并入 §B 咨询面 = 「装备推荐」)
-  grep -qiE 'team equip|装备推荐|### E\.|### .* equip' "$REPO_DIR/team/materialize/render/commands/team.md" 2>/dev/null \
+  grep -qiE 'team equip|装备推荐|### E\.|### .* equip' "$cmd" 2>/dev/null \
     || miss="$miss team.md:equip-section"
-  grep -q "equip-init" "$REPO_DIR/team/materialize/render/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-init"
-  grep -q "equip-suggest" "$REPO_DIR/team/materialize/render/hooks.yaml" 2>/dev/null || miss="$miss hooks.yaml:equip-suggest"
+  # equip hooks 现为一等 kind:hook,登记在 resources.yaml(非旧 render/hooks.yaml)
+  grep -A1 "name: equip-init" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-init(kind:hook)"
+  grep -A1 "name: equip-suggest" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-suggest(kind:hook)"
   # 顶层 /equip 已并入 /team equip:不应再有 commands/equip.md
-  [ ! -f "$REPO_DIR/team/materialize/render/commands/equip.md" ] || miss="$miss commands/equip.md-未删"
-  [ -z "$miss" ] && case_pass "/team equip + equip hooks 已注册(顶层 /equip 已并入)" || case_fail "缺/错:$miss"
+  [ ! -f "$REPO_DIR/team/core/commands/equip.md" ] || miss="$miss core/commands/equip.md-未删"
+  [ -z "$miss" ] && case_pass "/team equip + equip hooks 已注册(顶层 /equip 已并入,hook 升一等 kind)" || case_fail "缺/错:$miss"
 }
 
 CASE EQ10 equip auto "组织树子树作用域:scope_resources(division ~ <node>) 选节点+子孙、跨树隔离、多层继承(ADR 0034 多层)"
