@@ -22,6 +22,7 @@ nodes:
   - id: decompose
     kind: agent                         # ADR 0054:派成一张 kanban 卡,委派原生 kanban 异步跑
     role: cto                           # → 卡 assignee(cto 持 kanban-orchestrator,原生拆卡)
+    board: idea-factory                 # 卡落 idea-factory 看板(该 workflow 的归属板)
     gate: human                         # 卡 park 在 blocked:创始人审 top-3 后放行
     writes: dispatched
     prompt: |
