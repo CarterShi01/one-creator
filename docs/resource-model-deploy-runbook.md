@@ -66,6 +66,16 @@ E7 货架在没有 `tier:0` 资源时是空的。先在 `team/core/resources.yam
 | **Codex** | OTel-logs(`exec` 有 logs 无 metrics,issue #12913) | 从 Codex OTLP logs 的 tool-result 事件派生 → record;或先留缺口(`planned` 状态) | 后 |
 - **VERIFY**:CC 开 OTel 后用 skill → collector fold → `counts` 见该 skill。**ROLLBACK**:关 OTLP export / 停 collector。
 
+**CC adapter 具体件(已实现)**:`team/team-ops/usage/otel_ingest.py` —— 轻 OTLP/HTTP-JSON 接收器,fold CC 的 `claude_code.skill_activated`(属性 `skill.name`)+ `tool_result{tool_name=Skill}` → `oc_usage.record(kind=skill, hand=claude-code)`。**不数 MCP**(层①网关,免双计)。
+- **起接收器**(daemon,靠近 CC 手的网络位):`python3 team/team-ops/usage/otel_ingest.py --port 4318`(或塞进 hermes-agent 容器 / 一个 sidecar)。
+- **CC 侧开关**(OC 的 CC 手 env — 容器 `hermes-agent` 或 spawn CC 的 invoke 模板):
+  ```bash
+  CLAUDE_CODE_ENABLE_TELEMETRY=1  OTEL_LOGS_EXPORTER=otlp  OTEL_LOG_TOOL_DETAILS=1
+  OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://<otel_ingest-host>:4318/v1/logs
+  ```
+- **Hermes/Codex** 同 adapter 模式:Hermes 脑内直接 record(不发网络)、Codex 发 OTLP-logs 到同一接收器(exec 无 metrics,靠 logs 事件)——接收器已平台无关(任何手发 `skill_activated`/tool_result 都 fold)。
+
 > **加新平台 = 加一个 skill-adapter(表里加一行)**;`oc_usage`/`resource_pk`/台账 schema 零改。leaf-mcp 真流量收敛到 gateway 的进度依赖 ADR 0044/0047 统一部署——未满前该部分由各手 OTel(它同时发 mcp+skill 工具事件)兜底。
 
 ---
