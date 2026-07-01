@@ -159,15 +159,13 @@ def validate_v2(wf, roles, *, path=""):
             if tgt not in allnodes:
                 errs.append(f"{tag}conditional_edge({ce.get('from')}) case『{key}』→『{tgt}』不存在")
 
-    # ADR 0054 增量:agent 节点只支持【终端】(无出边)。后接【在线节点】需"卡完成→恢复"钩子(本增量未实现);
-    # 后接【别的 agent 节点】(纯派卡链、无在线依赖)属 v2⊇v1 的 Tier-2,亦留后续。故先统一要求终端。
+    # ADR 0054:agent 非终端(有出边)已由"派卡→挂起→卡完成 resume"支持(串行多步 agent DAG)。
+    # 仍未支持:agent 作 fork worker(并行异步扇出 + 等齐)—— 留后续增量(fork 同步循环不 wait 卡完成)。
     agent_ids = {n.get("id") for n in nodes if n.get("kind") == "agent"}
-    edge_froms = {e.get("from") for e in (wf.get("edges") or [])} | \
-                 {ce.get("from") for ce in (wf.get("conditional_edges") or [])}
     fork_workers = {fk.get("worker_node") for fk in (wf.get("forks") or [])}
-    for aid in sorted(agent_ids & (edge_froms | fork_workers)):
-        errs.append(f"{tag}node({aid}) agent 有下游:本增量 agent 只支持终端节点(派卡即完成,卡在 kanban 异步跑);"
-                    f"后接在线节点需 ADR 0054 的『卡完成→run --resume 恢复钩子』(未实现)")
+    for aid in sorted(agent_ids & fork_workers):
+        errs.append(f"{tag}node({aid}) agent 作 fork worker(并行异步扇出)暂不支持:fork 同步循环不会等卡完成,"
+                    f"收集到的是 card_id 非结果。留 ADR 0054 后续增量;当前用串行 agent 链(edges)")
 
     # checkpoint at_nodes 合法
     cp = wf.get("checkpoint") or {}
@@ -249,6 +247,14 @@ class HumanApprovalPending(Exception):
         super().__init__(f"human_approval 待批:{node_id}")
 
 
+class CardPending(Exception):
+    """ADR 0054:非终端 agent 节点派卡后挂起 —— 等这张卡(及其 kanban 子树)完成再 resume。
+    带 checkpoint(next=本 agent 节点,card_id 记在 state.__cards__),卡完成后 --resume 把 summary 灌回。"""
+    def __init__(self, node_id, card_id, state):
+        self.node_id, self.card_id, self.state = node_id, card_id, state
+        super().__init__(f"agent 卡待完成:node={node_id} card={card_id}")
+
+
 def _save_checkpoint(path, node_id, state):
     if not path:
         return
@@ -267,10 +273,11 @@ def _cp_hit(checkpoint, node_id):
 
 
 def run_graph(wf, inputs, runners, *, checkpoint_path=None, resume_state=None,
-              approvals=None, max_steps=1000):
+              approvals=None, card_results=None, max_steps=1000):
     """同步执行 v2 图。runners={kind: fn(node,state)->update_dict}。
-    approvals=已批的 human_approval 节点 id 集合(resume 用)。返回最终 state。
-    遇未批 human_approval 抛 HumanApprovalPending(已落 checkpoint)。"""
+    approvals=已批的 human_approval 节点 id 集合(resume 用)。
+    card_results={agent_node_id: 卡完成 summary}(ADR 0054:非终端 agent 卡完成后 resume 时灌入)。返回最终 state。
+    遇未批 human_approval 抛 HumanApprovalPending;遇非终端 agent 派卡抛 CardPending(均已落 checkpoint,可 resume)。"""
     nodes, forks, static, cond, entries = _build_graph(wf)
     state_schema = wf.get("state_schema")
     checkpoint = wf.get("checkpoint")
@@ -304,11 +311,17 @@ def run_graph(wf, inputs, runners, *, checkpoint_path=None, resume_state=None,
             if kind == "human_approval" and cur not in approvals:
                 _save_checkpoint(checkpoint_path, cur, state)
                 raise HumanApprovalPending(cur, state)
-            out = runners[kind](node, state)
-            if isinstance(out, dict):
-                apply_update(state, out, state_schema)
-            elif out is not None:
-                apply_update(state, {node.get("writes", node["id"]): out}, state_schema)
+            # ADR 0054:agent 节点 resume —— 卡已完成,把 summary 灌入 writes 字段,不再派卡
+            _agent_resumed = kind == "agent" and cur in (card_results or {})
+            if _agent_resumed:
+                apply_update(state, {node.get("writes", node["id"]): (card_results or {})[cur]}, state_schema)
+                out = None
+            else:
+                out = runners[kind](node, state)
+                if isinstance(out, dict):
+                    apply_update(state, out, state_schema)
+                elif out is not None:
+                    apply_update(state, {node.get("writes", node["id"]): out}, state_schema)
             # 下一步:conditional 优先,否则 static edge
             if cur in cond:
                 key = eval_router(cond[cur]["router"], state, runners)
@@ -316,6 +329,14 @@ def run_graph(wf, inputs, runners, *, checkpoint_path=None, resume_state=None,
                 nxt = cases.get(key, cases.get("__default__"))
             else:
                 nxt = static.get(cur)
+            # ADR 0054:agent 派卡(非 resume)且【非终端】→ 挂起,等这张卡(及 kanban 子树)完成再 resume。
+            # next=本节点:resume 时重入,届时 cur∈card_results → 走上面的灌入分支、推进下游。
+            if kind == "agent" and not _agent_resumed and nxt is not None:
+                _ov = out.get(node.get("writes", node["id"])) if isinstance(out, dict) else None
+                card_id = _ov.get("card_id") if isinstance(_ov, dict) else None
+                state.setdefault("__cards__", {})[cur] = card_id
+                _save_checkpoint(checkpoint_path, cur, state)
+                raise CardPending(cur, card_id, state)
 
         if _cp_hit(checkpoint, cur):
             _save_checkpoint(checkpoint_path, nxt, state)

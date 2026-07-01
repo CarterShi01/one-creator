@@ -160,15 +160,21 @@ def t_human_approval():
 
 # ── ③e agent 节点(ADR 0054:派卡 → 委派 kanban)──
 def t_agent():
-    # validate:缺 role / 缺 prompt / role 漂移 / 有下游(非终端)
+    # validate:role 漂移(非终端 dec→tail 现已合法,不再报错)
     bad = {"meta": {"name": "a", "version": 1},
            "nodes": [{"id": "fetch", "kind": "code", "code_ref": "x.py", "writes": "ideas"},
                      {"id": "dec", "kind": "agent", "prompt": "拆 {{ideas}}", "role": "ghost"},
                      {"id": "tail", "kind": "code", "code_ref": "y.py"}],
-           "edges": [{"from": "fetch", "to": "dec"}, {"from": "dec", "to": "tail"}]}  # dec 有下游 → 非终端
+           "edges": [{"from": "fetch", "to": "dec"}, {"from": "dec", "to": "tail"}]}
     errs, _ = v2.validate_v2(bad, roles={"cto"})
     check("agent:role 漂移被抓", any("ghost" in e for e in errs), str(errs))
-    check("agent:非终端(有下游)被抓", any("终端" in e for e in errs), str(errs))
+    check("agent:非终端不再报错(挂起/恢复已支持)", not any("终端" in e for e in errs), str(errs))
+    # fork worker 用 agent(并行异步扇出)→ 仍守卫
+    forkbad = {"meta": {"name": "f", "version": 1},
+               "nodes": [{"id": "w", "kind": "agent", "role": "cto", "prompt": "p"}],
+               "forks": [{"id": "m", "kind": "map", "source_field": "xs", "worker_node": "w", "collect_into": "rs"}]}
+    errs, _ = v2.validate_v2(forkbad, roles={"cto"})
+    check("agent:作 fork worker 被守卫", any("fork worker" in e for e in errs), str(errs))
     miss = {"meta": {"name": "a"}, "nodes": [{"id": "d", "kind": "agent"}]}  # 缺 role + prompt
     errs, _ = v2.validate_v2(miss, roles={"cto"})
     check("agent:缺 role/prompt 被抓", any("缺 role" in e for e in errs) and any("缺 prompt" in e for e in errs), str(errs))
@@ -188,6 +194,35 @@ def t_agent():
           and st["dispatched"]["assignee"] == "cto", str(st.get("dispatched")))
 
 
+# ── ③f agent 挂起/恢复(ADR 0054:非终端 agent 派卡 → CardPending → resume 灌 summary → 下游)──
+def t_agent_resume():
+    cp = os.path.join(tempfile.mkdtemp(prefix="wf-cp-"), "cp.json")
+    g = {"meta": {"name": "chain", "version": 1},
+         "state_schema": {"fields": [{"name": "ideas", "type": "str"},
+                                     {"name": "dispatched", "type": "str"},
+                                     {"name": "report", "type": "str"}]},
+         "nodes": [{"id": "fetch", "kind": "code", "code_ref": "_", "writes": "ideas", "_out": {"ideas": "i3"}},
+                   {"id": "decompose", "kind": "agent", "role": "cto", "writes": "dispatched", "prompt": "拆 {{ideas}}"},
+                   {"id": "report", "kind": "code", "code_ref": "_", "writes": "report", "_out": {"report": "done:{{dispatched}}"}}],
+         "edges": [{"from": "fetch", "to": "decompose"}, {"from": "decompose", "to": "report"}]}
+    # 首跑:fetch → decompose 派卡(非终端)→ CardPending 挂起(report 不该跑)
+    pended = False
+    try:
+        v2.run_graph(g, {}, stub_runners(), checkpoint_path=cp)
+    except v2.CardPending as e:
+        pended = (e.node_id == "decompose" and e.card_id == "stub-decompose")
+    check("agent resume:非终端派卡 → CardPending 挂起", pended)
+    saved = json.load(open(cp, encoding="utf-8"))
+    check("agent resume:checkpoint 记 card_id(__cards__)",
+          saved["state"].get("__cards__", {}).get("decompose") == "stub-decompose", str(saved.get("state", {}).get("__cards__")))
+    check("agent resume:挂起时下游未跑(report 空)", not saved["state"].get("report"), str(saved["state"].get("report")))
+    # 卡完成 → resume:card_results 把 summary 灌入 decompose 的 writes(dispatched)→ 下游 report 用它
+    rs = dict(saved["state"]); rs["__next__"] = "decompose"
+    st = v2.run_graph(g, {}, stub_runners(), resume_state=rs, card_results={"decompose": "3卡已建"})
+    check("agent resume:summary 灌入 + 下游跑完",
+          st.get("dispatched") == "3卡已建" and st.get("report") == "done:3卡已建", str(st))
+
+
 # ── ④ shape 检测 + ⑤ v1 零回归 ──
 def t_shape_and_v1():
     check("shape:nodes → v2", wf1.is_v2({"nodes": []}))
@@ -201,7 +236,8 @@ def t_shape_and_v1():
 
 
 def main():
-    for t in (t_state, t_validate, t_linear, t_conditional, t_fork, t_human_approval, t_agent, t_shape_and_v1):
+    for t in (t_state, t_validate, t_linear, t_conditional, t_fork, t_human_approval,
+              t_agent, t_agent_resume, t_shape_and_v1):
         t()
     print(f"\n== {_ok[0]}/{_n[0]} checks passed ==")
     if _ok[0] != _n[0]:

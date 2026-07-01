@@ -114,6 +114,15 @@ v2(`workflow_v2.py`,ADR 0019 之后于 2026-06-24 `6e15832` 落地)带来 LangGr
 - 跑通后复盘 v2 是否"挣到存在":顺=保留并推广;绕/无价值=有据收缩(甚至只留 workflow-as-tool 那半)。
 - 并行异步扇出(fork 的 agent 节点)作为独立增量,需要时再做。
 
+## 实现状态(2026-07-01)
+
+- ✅ **agent runner**(`workflow_v2.py`):节点→`kb.create_task`(role→assignee、prompt→body、gate:human→park blocked);验 role/prompt。
+- ✅ **挂起/恢复核心(L1)**:非终端 agent 派卡后抛 `CardPending`(checkpoint 记 `__cards__[node]=card_id`);`run_graph(card_results={node: summary})` resume 时把 summary 灌入 writes、推进下游。selftest 35/35 跨所有 PYTHONHASHSEED。
+- ✅ **自动触发(L3)**:`workflow.py try-resume <yaml> --checkpoint <cp>` —— 读挂起点,卡(及子树)`status==done` → `latest_summary` 取摘要 → resume;未完成打印 pending(幂等,watcher/cron 反复调=自动推进,不改 vendor kanban)。`run`/`try-resume` 均优雅处理 CardPending。
+- ✅ **端到端活验**:非终端 agent 图 run→挂起(卡 blocked)→完成卡→try-resume→summary 灌入下游 code 节点跑完、checkpoint 自动删。**多步 agent DAG 成立**。
+- ✅ 顺带修 2 个 v2 预存 bug:fork worker_node 误入 entries + set 序非确定性(PYTHONHASHSEED flaky);brain-mcp 重构后 `import hermes_native` 断裂(v1 建卡也一起断,补 `import _paths`)。
+- 🔲 **仍未做(留后续增量)**:并行异步扇出(`fork` 的 agent worker + 等齐,需从"单 `__next__`"升级成"一组在飞节点"的 resume 态);L3 watcher/cron 的常驻编排(现为手动/可脚本调 try-resume)。
+
 > 注:这是**决策档案**,不是现状参考。系统**现在**怎么样看 `docs/design/` 与代码;v2 执行器真相源 = `workflows/scripts/workflow_v2.py` + `workflows/SCHEMA.md`。本文过期会被加历史 banner。
 
 ## Links

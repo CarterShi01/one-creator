@@ -515,8 +515,61 @@ def cmd_run(argv):
         print(f"⏸ human_approval 待批:{e.node_id}(已落 checkpoint {opts['checkpoint']})")
         print("   创始人审后:workflow.py run <yaml> --checkpoint <p> --resume")
         sys.exit(2)
+    except v2.CardPending as e:
+        cp = opts.get("checkpoint") or "(未指定 --checkpoint,状态未持久!)"
+        print(f"⏸ 非终端 agent 节点『{e.node_id}』已派卡 {e.card_id},挂起等它(及 kanban 子树)完成。")
+        print(f"   已落 checkpoint {cp};卡完成后:workflow.py try-resume <yaml> --checkpoint {cp}(watcher/cron 反复调即自动推进)。")
+        sys.exit(2)
     print(f"✅ workflow『{(wf.get('meta') or {}).get('name')}』执行完成。最终 state:")
     print(json.dumps(state, ensure_ascii=False, indent=2))
+
+
+def cmd_try_resume(argv):
+    """ADR 0054 L3 自动触发:非终端 agent 派的卡(及 kanban 子树)完成 → 取 summary → resume 图。
+    workflow.py try-resume <v2-yaml> --checkpoint <cp> [--board <b>]
+    卡未完成 → 打印 pending 退 0(幂等,可反复试);又挂起下一张卡 → 退 2;整图跑完 → 删 checkpoint 退 0。
+    watcher/cron 对每个活 checkpoint 反复调它即成"卡完成自动推进"(不改 vendor kanban)。"""
+    opts, rest = _parse_sets(argv)
+    cp_path = opts.get("checkpoint")
+    if not rest or not cp_path:
+        sys.exit("用法:workflow.py try-resume <v2-yaml> --checkpoint <cp> [--board <b>]")
+    if not os.path.isfile(cp_path):
+        sys.exit(f"❌ checkpoint 不存在:{cp_path}")
+    wf = _load_yaml(rest[0])
+    if not is_v2(wf):
+        sys.exit("❌ try-resume 仅用于 v2 图(nodes:)")
+    cp = json.load(open(cp_path, encoding="utf-8"))
+    node, state = cp.get("next"), (cp.get("state") or {})
+    card_id = (state.get("__cards__") or {}).get(node)
+    if not card_id:
+        sys.exit(f"❌ checkpoint 无挂起 agent 卡(next={node},__cards__={state.get('__cards__')})")
+    board = opts.get("board") or os.environ.get("OC_WF_BOARD")
+    import hermes_native
+    kb = hermes_native.kb()
+    with kb.connect_closing(board=board) as conn:
+        task = kb.get_task(conn, card_id)
+        status = getattr(task, "status", None) if task else None
+        if status != "done":
+            print(f"⏳ 卡 {card_id} 未完成(status={status});下游按兵不动,卡完成后再 try-resume。")
+            return
+        summary = kb.latest_summary(conn, card_id) or getattr(task, "result", "") or ""
+    v2 = _v2()
+    rs = dict(state); rs["__next__"] = node
+    try:
+        st = v2.run_graph(wf, {}, v2.default_runners(), resume_state=rs,
+                          card_results={node: summary}, checkpoint_path=cp_path)
+    except v2.CardPending as e:
+        print(f"⏸ 下一张 agent 卡待完成:node={e.node_id} card={e.card_id}(checkpoint 已更新,卡完成后再 try-resume)")
+        sys.exit(2)
+    except v2.HumanApprovalPending as e:
+        print(f"⏸ human_approval 待批:{e.node_id}(webui 放行后 --resume)")
+        sys.exit(2)
+    try:
+        os.remove(cp_path)
+    except OSError:
+        pass
+    print(f"✅ workflow『{(wf.get('meta') or {}).get('name')}』resume 跑完(卡 {card_id} 的 summary 已灌入 {node})。")
+    print(json.dumps(st, ensure_ascii=False, indent=2)[:600])
 
 
 def main():
@@ -531,6 +584,8 @@ def main():
         cmd_instantiate(argv)
     elif cmd == "run":
         cmd_run(argv)
+    elif cmd == "try-resume":
+        cmd_try_resume(argv)
     elif cmd == "list":
         cmd_list(argv)
     else:

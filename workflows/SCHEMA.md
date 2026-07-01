@@ -109,7 +109,7 @@ prompt 引用了未声明的 input。软提示(⚠ 不阻断):name≠文件名�
 | `meta` | `{name, description, version, tags}`。**description+tags = LLM 路由面**(workflow as tool 据此路由) |
 | `state_schema` | `{fields: [{name, type, reducer?}]}`。贯穿数据。type=str/list/dict/int/bool/float;reducer=overwrite(默认)/append/merge |
 | `nodes` | `[{id, kind, ...}]`。kind=`llm`(role+prompt)/`tool`(tool_ref+args)/`code`(code_ref)/`human_approval`/`agent`。`writes`=输出写哪个 state 字段(默认=node id)。`timeout`/`retry` 可选。★OC 扩展:llm 节点带 `role`(映 roster=路由键+最小权限) |
-| `agent` 节点 | **ADR 0054:上层业务节点 → 下层 kanban 卡**。`role`(→卡 assignee,∈roster)+ `prompt`(→卡 body,可 `{{state}}`)+ 可选 `skills`/`board`/`gate:human`/`title`。派一张卡、**委派原生 kanban 异步跑**(cto 等 orchestrator 再原生拆成子 DAG),不自造异步引擎。`writes` 得到 `{card_id,assignee,status}`。`gate:human`→卡 park 在 blocked(创始人 webui 放行)。**本增量 agent 须【终端】**(无出边);后接在线节点需"卡完成→resume"钩子(ADR 0054 增量,未实现)|
+| `agent` 节点 | **ADR 0054:上层业务节点 → 下层 kanban 卡**。`role`(→卡 assignee,∈roster)+ `prompt`(→卡 body,可 `{{state}}`)+ 可选 `skills`/`board`/`gate:human`/`title`。派一张卡、**委派原生 kanban 异步跑**(cto 等 orchestrator 再原生拆成子 DAG),不自造异步引擎。`writes` 得到 `{card_id,assignee,status}`。`gate:human`→卡 park 在 blocked(创始人 webui 放行)。**非终端 agent(有出边)**:派卡后抛 `CardPending` 挂起(checkpoint 记 card_id);卡(及子树)完成 → `try-resume` 取其 summary 灌入 `writes`、推进下游 = **多步 agent DAG**。仍未支持:agent 作 `fork` worker(并行异步扇出)|
 | `edges` | `[{from, to}]` 静态边 |
 | `conditional_edges` | `[{from, router:{kind, expr?/prompt?/tool_ref?}, cases:{key:target, __default__:target}}]`。router kind=`code_expr`(eval state)/`llm_classifier`(轻 LLM)/`eval_tool`(调工具)出 key → 选 case |
 | `forks` | `[{id, kind:map, source_field, worker_node, collect_into}]`。对 state[source_field] 每项跑 worker_node(item 在 `state.__item__`)→ 收进 state[collect_into]。★OC 扩展:fork 带 `id`(图里可寻址) |
@@ -120,7 +120,8 @@ prompt 引用了未声明的 input。软提示(⚠ 不阻断):name≠文件名�
 ```
 workflow.py validate <v2.yaml>          # v2 校验(node/edge/fork/router/reducer 合法 + 占位符⊆state)
 workflow.py show <v2.yaml>              # 打印图结构(state/nodes/edges/conditional/forks)
-workflow.py run <v2.yaml> [--set k=v] [--checkpoint p] [--resume]   # 同步执行,遇 human_approval 落 cp 退出
+workflow.py run <v2.yaml> [--set k=v] [--checkpoint p] [--resume]   # 同步执行,遇 human_approval/非终端 agent 落 cp 退出
+workflow.py try-resume <v2.yaml> --checkpoint p [--board b]         # ADR 0054 L3:agent 卡完成→取 summary 自动 resume(watcher/cron 反复调=自动推进)
 ```
 
 ## workflow as tool(进 LLM 路由面)
