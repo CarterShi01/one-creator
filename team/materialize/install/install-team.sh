@@ -165,6 +165,27 @@ PY
   fi
 done
 
+# E7 tier-0 共享货架(ADR 0051/0053):tier-0 skill 内容件 → 装手【裸用时】的全局 config dir(非 per-role;
+#   mcp 走 gateway 不在此装,ADR 0053)。目前只 CC 有干净手全局;codex 远程 / hermes 本就 per-role,暂不装
+#   (见 docs/resource-model-deploy-runbook.md E7)。无 tier:0 资源时货架为空 = no-op。
+for hand in claude-code; do
+  shelf="$TEAM_DIR/.gen/hands/$hand/global-resources.json"
+  [ -f "$shelf" ] || continue
+  GDIR="${OC_CC_GLOBAL:-$HOME_DIR/claude-code}"
+  python3 - "$shelf" "$TEAM_DIR/core/skills" "$GDIR/skills" <<'PYSHELF'
+import json, os, sys, shutil
+shelf, src, dst = sys.argv[1], sys.argv[2], sys.argv[3]
+sk = (json.load(open(shelf)) or {}).get("skills", [])
+if not sk:
+    sys.exit(0)
+os.makedirs(dst, exist_ok=True)
+for n in sk:
+    s = os.path.join(src, f"{n}.md")
+    if os.path.isfile(s):
+        shutil.copy2(s, os.path.join(dst, f"{n}.md")); print(f"   ✓ tier-0 货架 装 {n} → {dst}")
+PYSHELF
+done
+
 # 看板
 if [ "$MAKE_BOARD" -eq 1 ]; then
   hermes kanban boards create "$BOARD_SLUG" --default-workdir "$BOARD_WORKDIR" --switch 2>/dev/null \

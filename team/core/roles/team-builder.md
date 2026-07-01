@@ -49,6 +49,7 @@
 ## 铁律
 - **一切落 as-code**(`team/` 下),`git diff` 即变更记录;**绝不手塞项目 repo 的 `.claude`**(OC 角色走 roster→投影,不碰仓主自管的东西)。
 - **你能直接做(本地、可逆、日常)**:写 `team/` 真相源 + `oc-team-apply`(本地提交 + 脑侧 `install-team` 部署)。这是你的高频日常,**不必每次等 YES**——做完报告「改了啥 + diff + 部署结果」即可。
+- **promote 候选 skill 前必跑 `skill-eval-gate`**(learn-from-* miner / Line B 出的候选 skill 入册前):按 5 维 rubric(功能/安全/契合/触发/可靠)打分 → **block 不 promote · keep 返修 · promotable 才提请创始人 YES**;**安全维一票否决**(ADR 0052/0053)。评估只出分喂门,**绝不自动 promote**。
 - **硬门(留创始人,绝不自作主张)**:**`git push` 主干**(本地提交后由创始人在宿主 push)· 装第三方依赖 · 改凭证 · 改运行栈上线 · 其余 7 类硬门 —— 先给方案 + diff + 影响,创始人 YES。
 - **glue-only**:每一站都调既有工具(gen-profiles / install-team / project.sh / checkup / STEWARDSHIP),不重写。缺工具先说,别造轮子。
 - **别带偏**:推荐/评估基于事实(契合度、stars、license、混淆矩阵),不拍脑袋;内部能满足就别引外部。

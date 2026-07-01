@@ -88,6 +88,17 @@ def main(argv):
         print(json.dumps({"error": f"候选区里没找到 {a.role}/{a.skill}(profiles/{a.role}/skills/.../{a.skill}/SKILL.md)"},
                          ensure_ascii=False)); sys.exit(1)
     content = open(src, encoding="utf-8").read()
+
+    # E10 确定性安全底线(ADR 0052/0053):LLM 5 维评估(skill-eval-gate)在 team-builder agent 侧,
+    # 这里只兜【安全一票否决】—— 命中 secret/破坏性命令即硬 block,--force 方可越过。
+    import re as _re
+    _DANGER = [r'-----BEGIN [A-Z ]*PRIVATE KEY', r'AKIA[0-9A-Z]{16}', r'sk-[A-Za-z0-9-]{20,}',
+               r'rm\s+-rf\s+/', r'curl[^\n]*\|\s*(sh|bash)']   # sk- 含连字符覆盖 sk-ant-/sk-proj-;不含 eval( (markdown 常见误伤)
+    _hit = [p for p in _DANGER if _re.search(p, content)]
+    if _hit and not a.force:
+        print(json.dumps({"error": f"eval-gate 安全底线 block:命中危险模式 {_hit};人工核实后 --force 方可越过",
+                          "verdict": "block"}, ensure_ascii=False)); sys.exit(2)
+
     # desc 从 frontmatter 取
     desc = a.skill
     if content.startswith("---"):

@@ -41,12 +41,16 @@ def ledger_path(ensure_dir=False, hermes_home=None):
 FAIL_OUTCOMES = {"error", "crashed", "timed_out", "gave_up", "fail", "failed", "blocked"}
 
 
-def record(name, kind=None, hand=None, outcome=None, ts=None, path=None):
+def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None):
     """append 一条用量事件(metadata-only)。并发安全(O_APPEND 单行);失败静默(遥测 fail-safe,
-    含 ev 构造在内——坏 ts 也不抛进调用方,review #8 修)。"""
+    含 ev 构造在内——坏 ts 也不抛进调用方,review #8 修)。
+    count>1:一条事件代表 N 次(gateway scraper 记 counter delta 用,免写 N 行)。count<=0 跳过。"""
     if not name:
         return
     try:
+        count = int(count)
+        if count <= 0:
+            return
         ev = {"ts": int(ts if ts is not None else time.time()), "name": name}
         if kind:
             ev["kind"] = kind
@@ -54,6 +58,8 @@ def record(name, kind=None, hand=None, outcome=None, ts=None, path=None):
             ev["hand"] = hand
         if outcome:
             ev["outcome"] = outcome
+        if count != 1:
+            ev["count"] = count
         p = path or ledger_path(ensure_dir=True)
         with open(p, "a", encoding="utf-8") as f:
             f.write(json.dumps(ev, ensure_ascii=False) + "\n")
@@ -80,7 +86,7 @@ def usage_counts(path=None, hermes_home=None):
                     continue
                 n = ev.get("name")
                 if n and ev.get("outcome") not in FAIL_OUTCOMES:
-                    counts[n] = counts.get(n, 0) + 1
+                    counts[n] = counts.get(n, 0) + int(ev.get("count", 1))
     except Exception:
         pass
     return counts
@@ -105,8 +111,11 @@ def _selftest():
     record("", path=p)  # 空 name 忽略
     chk("聚合计数正确(git-ops:2 lark-mcp:1)", usage_counts(path=p) == {"git-ops": 2, "lark-mcp": 1})
     chk("失败 outcome 不计入(flaky-mcp 全 error → 不进 counts)", "flaky-mcp" not in usage_counts(path=p))
+    record("bulk-mcp", kind="mcp", count=5, path=p)   # 一条 = 5 次(gateway counter delta)
+    record("bulk-mcp", kind="mcp", count=0, path=p)   # count<=0 跳过
+    chk("count>1 一条计 N 次(bulk-mcp=5)", usage_counts(path=p).get("bulk-mcp") == 5)
     chk("事件 metadata-only(无 args/内容字段)",
-        all(set(json.loads(l)) <= {"ts", "name", "kind", "hand", "outcome"} for l in open(p) if l.strip()))
+        all(set(json.loads(l)) <= {"ts", "name", "kind", "hand", "outcome", "count"} for l in open(p) if l.strip()))
     chk("写 fail-safe(坏路径不抛)", (record("x", path="/no/such/dir/x.jsonl") or True))
     print("\n" + ("== oc_usage selftest PASS ==" if ok else "== oc_usage selftest FAIL =="))
     return 0 if ok else 1

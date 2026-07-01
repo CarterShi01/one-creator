@@ -41,6 +41,8 @@ jobs:
         run: python3 brain-mcp/native/team/routing.py
       - name: usage 台账 selftest(popcon spool:record/聚合/metadata-only/fail-safe,E11/ADR 0051)
         run: python3 team/materialize/resolve/oc_usage.py --selftest
+      - name: gateway 用量 scraper selftest(agentgateway metric→oc_usage delta,E11①/ADR 0053)
+        run: python3 team/team-ops/usage/gateway_scrape.py --selftest
       - name: resource_pk selftest(资源 PK:相关度+采用度+popularity[usage 证据/tier 先验] 排序)
         run: python3 team/team-ops/recommend/resource_pk.py --selftest
       - name: gateway 收窄 config selftest(per-profile leaf 子集路由,E3/ADR 0047)
