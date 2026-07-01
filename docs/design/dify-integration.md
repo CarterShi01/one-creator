@@ -2,7 +2,7 @@
 doc: design
 title: "Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动"
 adrs: ["0031", "0009", "0042"]
-last_reconciled: "2026-06-23"
+last_reconciled: "2026-07-01"
 ---
 
 # Dify 集成(叶子引擎 · 信任区双实例 · idea-factory 联动)
@@ -68,15 +68,40 @@ Dify UI 画/改流 → 导出 DSL(.yml) → commit 进 idea-factory/dify/flows/*
 
 | | 公网实例(北京暴露区) | 私域实例(新加坡核心区) |
 |---|---|---|
-| 服务谁 | idea-factory(同机本地)+ 任意公网产品调用 | 只 OC 核心调 |
+| 服务谁 | idea-factory(同机本地)+ 任意公网产品调用 | 只 OC 核心调（含：作核心区 **DMZ 消毒代理** outbound 拉暴露区运行期数据，见 §4a） |
 | 公网 | 是 | **永不**(tailnet-only) |
 | OC 核心运行时碰? | **绝不** | 是(同区无跨区) |
 | 爆炸半径 | 全在暴露区,够不到核心 | 全在核心区 |
-| 建设时序 | **先建(本期)** | **deferred(短期不建)** |
+| 建设时序 | **先建(本期)** | **✅ 已建**(L3 承载机 `vm-4-13`,2026-07;Dify 1.15 live,经 agentgateway 供核心调) |
 
 **推论(本期生效):OC 核心运行时根本不调北京 Dify** → 没有跨区链路、不开核心→北京防火墙洞。
 OC 对 idea-factory 的关系 = **代码(git→GitHub→北京,单向)+ 编排(kanban/bridge 发卡)**,不是运行时调它的 endpoint。
 **开发纪律**:核心/本地跑 idea-factory 用 `--gen-backend rule|mock`(自带 offline);指向北京 Dify 的 backend 配置 = 北京 prod 专属。
+（上面推论管**代码**通路;**运行期数据**跨区取用见 §4a。）
+
+### 4a. 跨区取运行期数据:DMZ 消毒代理(idea-factory 日更 top-3 通路)
+
+**场景**:核心要每天拿 idea-factory 的**运行期 top-3 推荐 idea**(在北京暴露 Dify 里跑出来的),再内部拆卡实现。
+
+**难点**:top-3 是**暴露区生成的运行期状态**,git 单向流(核心→GitHub→北京)搬不动它;硬走 git 得让**北京 push**(反转单向流 + 给暴露机 push 权)= **比一条受控 outbound 更危险**。
+
+**解 = DMZ 消毒代理(方向:核心区代理主动 outbound 拉)**:
+```
+[北京 EXPOSED: 公网 idea-factory Dify] ←─outbound pull─ [L3 CORE: 私域 Dify(代理)] ─MCP→ [OC 核心脑]
+```
+- 核心**从不直连**暴露区;由**核心区的私域 Dify** 去够北京、消毒后经 MCP(→ agentgateway)再喂脑。
+- 暴露区永远无法 initiate 进核心 → **北京被攻陷也无法网络横移进核心**(no-straddle 真正防的灾难,堵死)。
+
+**为什么不违反 no-straddle**:私域 Dify **只服务核心**(无公网面),它是暴露数据的**消费者/代理**,不是"同时服务两区的共享组件"。straddle 之祸在共享状态被公网面污染后 pivot;这里剩的只是"读暴露数据"的**内容信任**问题——那是**任何**把暴露产物送进核心的方案都有的,非本模式独有。
+
+**三条件(缺一则退化成只剩网络隔离)**:
+1. **代理【提取消毒】不【透传】**:私域 Dify 把 idea-factory 原始输出**结构化抽取**成 `{title, one_liner, score}` 的干净 top-3、丢自由文本——否则注入面等同直连。**这是代理的核心价值,非可选。**
+2. **`L3→北京` 严格单向 outbound**:只开 L3 出向 + 北京 API 入;**绝不给北京任何回连核心的口**(防火墙 + 私域 Dify 不开 inbound webhook)。开这条链路碰**硬门⑦**,按 [`core-zone-firewall-baseline.local.md`](../core-zone-firewall-baseline.local.md) 走。
+3. **下游 HITL 兜底**:脑据 top-3 拆卡 = **人门**(脑是 board 单写者、建卡人审);消毒漏了也自动执行不了,爆炸半径被既有硬门框死。
+
+**架构定性** = 成熟的 **DMZ 出口/消毒代理**模式(可信区代理去够不可信区、消毒后再服务内部)。
+
+**修订 §4 推论**:核心运行时**仍不直连**北京 Dify;但**核心区代理(私域 Dify)可在上述三条件下 outbound 拉暴露区运行期数据**。git 单向流 = **代码**通路;DMZ 代理 = **运行期数据**通路。**待补 ADR 固化本决策**(扩 ADR-0031 / 挂 core-exposed-security-zoning)。
 
 ## 5. 部署拓扑与连通性(已实测)
 
