@@ -516,60 +516,126 @@ def cmd_run(argv):
         print("   创始人审后:workflow.py run <yaml> --checkpoint <p> --resume")
         sys.exit(2)
     except v2.CardPending as e:
-        cp = opts.get("checkpoint") or "(未指定 --checkpoint,状态未持久!)"
+        cp = opts.get("checkpoint")
+        if cp:  # 补 wf_path/board 使 checkpoint 自足 → resume-watch 可无参接手
+            _enrich_checkpoint(cp, rest[0], opts.get("board") or os.environ.get("OC_WF_BOARD"))
         print(f"⏸ 非终端 agent 节点『{e.node_id}』已派卡 {e.card_id},挂起等它(及 kanban 子树)完成。")
-        print(f"   已落 checkpoint {cp};卡完成后:workflow.py try-resume <yaml> --checkpoint {cp}(watcher/cron 反复调即自动推进)。")
+        print(f"   已落 checkpoint {cp or '(未指定 --checkpoint,状态未持久!)'};卡完成后 resume-watch/try-resume 自动推进。")
         sys.exit(2)
     print(f"✅ workflow『{(wf.get('meta') or {}).get('name')}』执行完成。最终 state:")
     print(json.dumps(state, ensure_ascii=False, indent=2))
 
 
-def cmd_try_resume(argv):
-    """ADR 0054 L3 自动触发:非终端 agent 派的卡(及 kanban 子树)完成 → 取 summary → resume 图。
-    workflow.py try-resume <v2-yaml> --checkpoint <cp> [--board <b>]
-    卡未完成 → 打印 pending 退 0(幂等,可反复试);又挂起下一张卡 → 退 2;整图跑完 → 删 checkpoint 退 0。
-    watcher/cron 对每个活 checkpoint 反复调它即成"卡完成自动推进"(不改 vendor kanban)。"""
-    opts, rest = _parse_sets(argv)
-    cp_path = opts.get("checkpoint")
-    if not rest or not cp_path:
-        sys.exit("用法:workflow.py try-resume <v2-yaml> --checkpoint <cp> [--board <b>]")
-    if not os.path.isfile(cp_path):
-        sys.exit(f"❌ checkpoint 不存在:{cp_path}")
-    wf = _load_yaml(rest[0])
-    if not is_v2(wf):
-        sys.exit("❌ try-resume 仅用于 v2 图(nodes:)")
-    cp = json.load(open(cp_path, encoding="utf-8"))
+# ADR 0054 L3:活 checkpoint 目录(watcher 扫它)。checkpoint 自带 wf_path+board → 自足恢复。
+_CP_DIR = os.environ.get("OC_WF_CP_DIR",
+                         os.path.join(os.environ.get("HERMES_HOME", os.path.expanduser("~/.hermes")), "wf-checkpoints"))
+
+
+def _enrich_checkpoint(cp_path, wf_path, board):
+    """给 run_graph 落的裸 checkpoint(只有 next/state/ts)补上 wf_path+board,使 watcher 自足。"""
+    try:
+        cp = json.load(open(cp_path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    cp["wf_path"] = os.path.abspath(wf_path)
+    if board is not None:
+        cp["board"] = board
+    with open(cp_path, "w", encoding="utf-8") as f:
+        json.dump(cp, f, ensure_ascii=False)
+
+
+def _resume_one(cp_path):
+    """尝试推进一个挂起的 v2 run(自足:wf_path+board 读自 checkpoint)。
+    返回 (status, detail):pending(卡未完)/ done(整图跑完,已删 cp)/ suspended(又挂在下张卡)/
+    human(待人批)/ error。不 sys.exit,供 watcher 批量调。"""
+    try:
+        cp = json.load(open(cp_path, encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return ("error", f"读 checkpoint 失败:{e}")
+    wf_path, board = cp.get("wf_path"), cp.get("board")
     node, state = cp.get("next"), (cp.get("state") or {})
     card_id = (state.get("__cards__") or {}).get(node)
+    if not wf_path or not os.path.isfile(wf_path):
+        return ("error", f"checkpoint 缺可用 wf_path({wf_path})")
     if not card_id:
-        sys.exit(f"❌ checkpoint 无挂起 agent 卡(next={node},__cards__={state.get('__cards__')})")
-    board = opts.get("board") or os.environ.get("OC_WF_BOARD")
+        return ("error", f"无挂起 agent 卡(next={node})")
+    wf = _load_yaml(wf_path)
     import hermes_native
     kb = hermes_native.kb()
     with kb.connect_closing(board=board) as conn:
         task = kb.get_task(conn, card_id)
         status = getattr(task, "status", None) if task else None
         if status != "done":
-            print(f"⏳ 卡 {card_id} 未完成(status={status});下游按兵不动,卡完成后再 try-resume。")
-            return
+            return ("pending", f"卡 {card_id} status={status}")
         summary = kb.latest_summary(conn, card_id) or getattr(task, "result", "") or ""
     v2 = _v2()
     rs = dict(state); rs["__next__"] = node
     try:
-        st = v2.run_graph(wf, {}, v2.default_runners(), resume_state=rs,
-                          card_results={node: summary}, checkpoint_path=cp_path)
+        v2.run_graph(wf, {}, v2.default_runners(), resume_state=rs,
+                     card_results={node: summary}, checkpoint_path=cp_path)
     except v2.CardPending as e:
-        print(f"⏸ 下一张 agent 卡待完成:node={e.node_id} card={e.card_id}(checkpoint 已更新,卡完成后再 try-resume)")
-        sys.exit(2)
+        _enrich_checkpoint(cp_path, wf_path, board)  # run_graph 覆写了裸 cp,补回 wf_path/board
+        return ("suspended", f"又挂在下张卡:node={e.node_id} card={e.card_id}")
     except v2.HumanApprovalPending as e:
-        print(f"⏸ human_approval 待批:{e.node_id}(webui 放行后 --resume)")
-        sys.exit(2)
+        _enrich_checkpoint(cp_path, wf_path, board)
+        return ("human", f"待人批:{e.node_id}")
     try:
         os.remove(cp_path)
     except OSError:
         pass
-    print(f"✅ workflow『{(wf.get('meta') or {}).get('name')}』resume 跑完(卡 {card_id} 的 summary 已灌入 {node})。")
-    print(json.dumps(st, ensure_ascii=False, indent=2)[:600])
+    return ("done", f"卡 {card_id} 的 summary 已灌入 {node},整图跑完")
+
+
+def cmd_try_resume(argv):
+    """ADR 0054 L3:非终端 agent 派的卡(及子树)完成 → 取 summary → resume。
+    workflow.py try-resume <v2-yaml> --checkpoint <cp> [--board <b>]"""
+    opts, rest = _parse_sets(argv)
+    cp_path = opts.get("checkpoint")
+    if not rest or not cp_path:
+        sys.exit("用法:workflow.py try-resume <v2-yaml> --checkpoint <cp> [--board <b>]")
+    if not os.path.isfile(cp_path):
+        sys.exit(f"❌ checkpoint 不存在:{cp_path}")
+    # 补 wf_path/board 使 checkpoint 自足(watcher 也能接手)
+    _enrich_checkpoint(cp_path, rest[0], opts.get("board") or os.environ.get("OC_WF_BOARD"))
+    st, detail = _resume_one(cp_path)
+    icon = {"done": "✅", "pending": "⏳", "suspended": "⏸", "human": "⏸", "error": "❌"}.get(st, "•")
+    print(f"{icon} {st}:{detail}")
+    sys.exit(0 if st in ("done", "pending") else 2)
+
+
+def cmd_resume_watch(argv):
+    """ADR 0054 L3 watcher:扫活 checkpoint 目录,对每个尝试 _resume_one。cron 反复调=卡完成自动推进。
+    workflow.py resume-watch [--dir <checkpoints-dir>] [--quiet]  (默认 $HERMES_HOME/wf-checkpoints)
+    --quiet:仅当有实质进展(done/suspended/error)才出声,否则静默(配 cron --no-agent 免刷屏)。"""
+    cp_dir = os.environ.get("OC_WF_CP_DIR") or _CP_DIR
+    quiet = "--quiet" in argv
+    for i, a in enumerate(argv):
+        if a == "--dir" and i + 1 < len(argv):
+            cp_dir = argv[i + 1]
+    if not os.path.isdir(cp_dir):
+        if not quiet:
+            print(f"(无活 checkpoint 目录 {cp_dir},watcher 空转)")
+        return
+    cps = sorted(f for f in os.listdir(cp_dir) if f.endswith(".json"))
+    if not cps:
+        if not quiet:
+            print(f"(checkpoint 目录 {cp_dir} 空,无挂起 run)")
+        return
+    tally, actioned = {}, []
+    for f in cps:
+        st, detail = _resume_one(os.path.join(cp_dir, f))
+        tally[st] = tally.get(st, 0) + 1
+        line = f"  [{st}] {f} — {detail}"
+        if st != "pending":          # pending=按兵不动,quiet 下不吭声
+            actioned.append(line)
+        if not quiet:
+            print(line)
+    if quiet and actioned:           # quiet:只报有进展的,附一句 tally
+        for ln in actioned:
+            print(ln)
+        print(f"resume-watch:{tally}")
+    elif not quiet:
+        print(f"resume-watch 扫 {len(cps)} 个:{tally}")
 
 
 def main():
@@ -586,6 +652,8 @@ def main():
         cmd_run(argv)
     elif cmd == "try-resume":
         cmd_try_resume(argv)
+    elif cmd == "resume-watch":
+        cmd_resume_watch(argv)
     elif cmd == "list":
         cmd_list(argv)
     else:
