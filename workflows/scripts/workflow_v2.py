@@ -14,7 +14,8 @@ import re
 import time
 
 _PH = re.compile(r"\{\{\s*([^}\s]+)\s*\}\}")
-NODE_KINDS = {"llm", "tool", "code", "human_approval"}
+# ADR 0054:agent 节点 = 把节点派成一张 kanban 卡、委派原生 kanban 异步跑(下层执行/分解层)。
+NODE_KINDS = {"llm", "tool", "code", "human_approval", "agent"}
 REDUCERS = {"overwrite", "append", "merge"}
 ROUTER_KINDS = {"llm_classifier", "code_expr", "eval_tool"}
 
@@ -110,6 +111,14 @@ def validate_v2(wf, roles, *, path=""):
             errs.append(f"{tag}node({nid}) tool 缺 tool_ref")
         if kind == "code" and not n.get("code_ref"):
             errs.append(f"{tag}node({nid}) code 缺 code_ref")
+        if kind == "agent":  # ADR 0054:派卡节点,role→assignee、prompt→卡 body
+            if not n.get("prompt"):
+                errs.append(f"{tag}node({nid}) agent 缺 prompt(=卡 body)")
+            role = n.get("role")
+            if not role:
+                errs.append(f"{tag}node({nid}) agent 缺 role(=卡 assignee)")
+            elif roles is not None and role not in roles:
+                errs.append(f"{tag}node({nid}) role『{role}』不在 roster(漂移)")
     dups = sorted({x for x in ids if ids.count(x) > 1})
     if dups:
         errs.append(f"{tag}重复 node id:{dups}")
@@ -150,6 +159,16 @@ def validate_v2(wf, roles, *, path=""):
             if tgt not in allnodes:
                 errs.append(f"{tag}conditional_edge({ce.get('from')}) case『{key}』→『{tgt}』不存在")
 
+    # ADR 0054 增量:agent 节点只支持【终端】(无出边)。后接【在线节点】需"卡完成→恢复"钩子(本增量未实现);
+    # 后接【别的 agent 节点】(纯派卡链、无在线依赖)属 v2⊇v1 的 Tier-2,亦留后续。故先统一要求终端。
+    agent_ids = {n.get("id") for n in nodes if n.get("kind") == "agent"}
+    edge_froms = {e.get("from") for e in (wf.get("edges") or [])} | \
+                 {ce.get("from") for ce in (wf.get("conditional_edges") or [])}
+    fork_workers = {fk.get("worker_node") for fk in (wf.get("forks") or [])}
+    for aid in sorted(agent_ids & (edge_froms | fork_workers)):
+        errs.append(f"{tag}node({aid}) agent 有下游:本增量 agent 只支持终端节点(派卡即完成,卡在 kanban 异步跑);"
+                    f"后接在线节点需 ADR 0054 的『卡完成→run --resume 恢复钩子』(未实现)")
+
     # checkpoint at_nodes 合法
     cp = wf.get("checkpoint") or {}
     at = cp.get("at_nodes")
@@ -186,7 +205,11 @@ def _build_graph(wf):
     for fk in forks.values():
         pass
     allids = set(nodes) | set(forks)
-    entries = [i for i in allids if i not in targets]
+    # 修 flaky:fork 的 worker_node 只经 map 到达、绝不是图入口;不排除会混进 entries;
+    # 且 entries 从 set 派生 → 多入口时 entries[0] 随 PYTHONHASHSEED 变(预存非确定性 bug)。
+    # 解:排除 worker_node + sorted 稳定序。
+    worker_nodes = {fk.get("worker_node") for fk in (wf.get("forks") or [])}
+    entries = sorted(i for i in allids if i not in targets and i not in worker_nodes)
     return nodes, forks, static, cond, entries
 
 
@@ -360,7 +383,33 @@ def default_runners():
                     return "".join(getattr(c, "text", "") for c in res.content)
         return {node.get("writes", node["id"]): asyncio.run(_call())}
 
-    return {"llm": llm_runner, "code": code_runner, "tool": tool_runner}
+    def agent_runner(node, state):
+        # ADR 0054:把节点派成一张 kanban 卡,委派原生 kanban 异步跑(下层执行/分解层),不自造异步引擎。
+        # role→assignee、渲染后 prompt→卡 body;gate:human → 卡 park 在 blocked(HITL,创始人 webui 放行),
+        # 既防误触发 dispatcher spawn(spend),又落实 §4a 下游 HITL。board 走 node.board / OC_WF_BOARD / 当前板。
+        import hermes_native  # ADR 0033:kanban_db 唯一 import 站点(与 v1 instantiate 同一原语)
+        kb = hermes_native.kb()
+        body = render(node.get("prompt", ""), state)
+        title = render(node.get("title") or node["id"], state)
+        board = node.get("board") or os.environ.get("OC_WF_BOARD")
+        gate = node.get("gate")
+        with kb.connect_closing(board=board) as conn:
+            cid = kb.create_task(
+                conn, title=title, body=body,
+                assignee=node["role"], created_by="workflow-v2",
+                skills=node.get("skills"), board=board,
+                initial_status="blocked" if gate == "human" else "running",
+            )
+            if gate == "human":  # 补发 sticky blocked,否则 recompute_ready 会自动放行(同 v1 人闸机制)
+                with kb.write_txn(conn):
+                    kb._append_event(conn, cid, "blocked", {
+                        "reason": f"HITL:创始人 webui 审阅后 Unblock,交 @{node['role']} 拆卡(workflow-v2 agent)",
+                        "by": "workflow-v2"})
+        return {node.get("writes", node["id"]): {
+            "card_id": cid, "assignee": node["role"], "board": board,
+            "status": "blocked(HITL)" if gate == "human" else "dispatched"}}
+
+    return {"llm": llm_runner, "code": code_runner, "tool": tool_runner, "agent": agent_runner}
 
 
 WF_DIR_FALLBACK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # repo root(code_ref 相对锚)

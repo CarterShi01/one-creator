@@ -38,7 +38,11 @@ def stub_runners():
         if isinstance(out, dict):
             return {k: (v2.render(v, state) if isinstance(v, str) else v) for k, v in out.items()}
         return v2.render(out, state)
-    return {"llm": run, "code": run, "tool": run, "human_approval": run}
+
+    def agent(node, state):  # stub:模拟派卡,不碰真 kanban
+        return {node.get("writes", node["id"]): {
+            "card_id": f"stub-{node['id']}", "assignee": node.get("role"), "status": "dispatched"}}
+    return {"llm": run, "code": run, "tool": run, "human_approval": run, "agent": agent}
 
 
 # ── ① state + reducers ──
@@ -154,18 +158,50 @@ def t_human_approval():
     check("human_approval:resume 批准后跑完 post", st.get("y") == "post", str(st))
 
 
+# ── ③e agent 节点(ADR 0054:派卡 → 委派 kanban)──
+def t_agent():
+    # validate:缺 role / 缺 prompt / role 漂移 / 有下游(非终端)
+    bad = {"meta": {"name": "a", "version": 1},
+           "nodes": [{"id": "fetch", "kind": "code", "code_ref": "x.py", "writes": "ideas"},
+                     {"id": "dec", "kind": "agent", "prompt": "拆 {{ideas}}", "role": "ghost"},
+                     {"id": "tail", "kind": "code", "code_ref": "y.py"}],
+           "edges": [{"from": "fetch", "to": "dec"}, {"from": "dec", "to": "tail"}]}  # dec 有下游 → 非终端
+    errs, _ = v2.validate_v2(bad, roles={"cto"})
+    check("agent:role 漂移被抓", any("ghost" in e for e in errs), str(errs))
+    check("agent:非终端(有下游)被抓", any("终端" in e for e in errs), str(errs))
+    miss = {"meta": {"name": "a"}, "nodes": [{"id": "d", "kind": "agent"}]}  # 缺 role + prompt
+    errs, _ = v2.validate_v2(miss, roles={"cto"})
+    check("agent:缺 role/prompt 被抓", any("缺 role" in e for e in errs) and any("缺 prompt" in e for e in errs), str(errs))
+
+    # 好图:fetch(code)→ decompose(agent,终端);validate 无错 + run_graph 跑完带派卡信息
+    good = {"meta": {"name": "idea2cto", "version": 1},
+            "state_schema": {"fields": [{"name": "ideas", "type": "dict"}, {"name": "dispatched", "type": "dict"}]},
+            "nodes": [{"id": "fetch", "kind": "code", "code_ref": "x.py", "writes": "ideas", "_out": {"ideas": {"n": 3}}},
+                      {"id": "decompose", "kind": "agent", "role": "cto", "writes": "dispatched",
+                       "prompt": "把 {{ideas}} 拆成实现卡"}],
+            "edges": [{"from": "fetch", "to": "decompose"}]}
+    errs, _ = v2.validate_v2(good, roles={"cto"})
+    check("agent:终端好图无错", not errs, str(errs))
+    st = v2.run_graph(good, {}, stub_runners())
+    check("agent:跑完 → 派卡信息进 state",
+          st.get("dispatched", {}).get("card_id") == "stub-decompose"
+          and st["dispatched"]["assignee"] == "cto", str(st.get("dispatched")))
+
+
 # ── ④ shape 检测 + ⑤ v1 零回归 ──
 def t_shape_and_v1():
     check("shape:nodes → v2", wf1.is_v2({"nodes": []}))
     check("shape:tasks → v1(非 v2)", not wf1.is_v2({"tasks": []}))
-    # 现有真 yaml 全是 v1
-    paths = wf1.list_workflows()
-    allv1 = all(not wf1.is_v2(wf1._load_yaml(p)) for p in paths)
-    check(f"v1 零回归:现有 {len(paths)} 个 yaml 全走 v1", allv1)
+    # 按形状分派:tasks: 型必走 v1(零回归)、nodes: 型走 v2(ADR 0054 起有真 v2 yaml)
+    paths = [(p, wf1._load_yaml(p)) for p in wf1.list_workflows()]
+    v1s = [p for p, w in paths if "tasks" in w]
+    v2s = [p for p, w in paths if "nodes" in w and "tasks" not in w]
+    check(f"tasks: 型全走 v1(零回归,{len(v1s)} 个)", all(not wf1.is_v2(wf1._load_yaml(p)) for p in v1s))
+    check(f"nodes: 型走 v2({len(v2s)} 个)", len(v2s) >= 1 and all(wf1.is_v2(wf1._load_yaml(p)) for p in v2s))
 
 
 def main():
-    for t in (t_state, t_validate, t_linear, t_conditional, t_fork, t_human_approval, t_shape_and_v1):
+    for t in (t_state, t_validate, t_linear, t_conditional, t_fork, t_human_approval, t_agent, t_shape_and_v1):
         t()
     print(f"\n== {_ok[0]}/{_n[0]} checks passed ==")
     if _ok[0] != _n[0]:

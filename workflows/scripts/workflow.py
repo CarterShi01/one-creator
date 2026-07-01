@@ -44,6 +44,12 @@ ROSTER_YAML = os.path.join(ROOT, "team", "core", "roster.yaml")  # 外键引用 
 _BRAIN = os.path.join(ROOT, "brain-mcp")
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
+# brain-mcp 语义重构后 hermes_native 挪进 brain-mcp/native/:先 import _paths 触发 sys.path-flat 引导,
+# 否则扁平 `import hermes_native`(v1 instantiate + v2 agent runner 都用)会 ModuleNotFoundError。
+try:
+    import _paths  # noqa: F401
+except ImportError:
+    pass
 
 PLACEHOLDER = re.compile(r"\{\{\s*([^}\s]+)\s*\}\}")  # 任意非空白非}的 token 即占位符(中文/typo 也要被 flag)
 GATE_KINDS = {"human"}
