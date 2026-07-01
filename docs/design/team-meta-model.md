@@ -33,11 +33,9 @@ last_reconciled: "2026-06-21"
 | **hand**(执行器) | cc / codex / none(=Hermes) | 决定哪类资源**适用**(plugin=cc 专属) | 改它 plugin 存不存在 → 解析变 |
 | **project** | 全局`*` / `<slug>` | 操作对象 / 租户边界 | 改它看哪块 board、哪份记忆 → 解析变 |
 
-**其余全是开放标签**(改它不改 resolve,只换分组):`division` · `tier` · `autonomy` · 未来任意新维度。顶层声明一次:
+**其余全是开放标签**(改它不改 resolve,只换分组):`division` · `tier` · `autonomy` · 未来任意新维度。
 
-```yaml
-axes: [hand, project]      # 被投影器分区的硬轴;其余 labels.* 皆软标签
-```
+> ⚠️ **已收敛(flat-artifact-kinds,2026-07-01)**:硬轴集合 `hand/project` 极稳定,已从 roster `axes:` 字段收敛成 `validate_roster` 常量 `HARD_AXES`(单读点的声明不值当作数据字段);校验行为不变(硬轴仍须每条显式声明,4b)。加硬轴 = 改 validator 那一行常量,不再改 roster。
 
 > 标签是**开放集**:迎接未来框架的新 team 概念 = 加一个标签,selector 照常工作,零重构。
 
@@ -130,7 +128,7 @@ role 的能力面用 **A2A Agent Card 结构**存为单一真相,gen 期渲染�
 
 **加一根硬轴(罕见,如未来"租户"):**
 1. 它本就能在 selector 里当标签写(`tenant == acme`)——零语法改动;
-2. 在 `axes:` 加 `tenant`;
+2. 在 `validate_roster` 的 `HARD_AXES` 常量加 `tenant`(原 roster `axes:` 字段已收敛成此常量);
 3. 教投影器按它分区(分 board/creds)——一处。
 > 判据守门:只有"改它 resolve 变"才配当硬轴;否则留标签。预计终身封顶 3–4 根。
 

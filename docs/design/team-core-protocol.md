@@ -107,7 +107,7 @@ OC 不给资源/角色发明专用字段来表达"给谁/在哪用",**统一用 
 
 **selector**(唯一查询语)= `== / != / in / ~(子树)/ and / or / not / *`;资源侧与角色侧**同一套**(对称原语 `select_resources` ⟷ `roles_matching`)。完整语法见 [`team-meta-model.md`](team-meta-model.md) §3。
 
-**硬轴(`axes: [hand, project]`)= 改它资源 resolve 就变**,故有额外纪律:**每条 role/resource 的 labels 必须显式声明硬轴,不许靠 `defaults` 继承**(`validate_roster` 4b;继承硬轴 = 漂移向量)。
+**硬轴 = `hand` / `project`(改它资源 resolve 就变)**,故有额外纪律:**每条 role/resource 的 labels 必须显式声明硬轴,不许靠 `defaults` 继承**(`validate_roster` 4b;继承硬轴 = 漂移向量)。硬轴集合极稳定(改它=重大架构变),故**由 `validate_roster` 常量 `HARD_AXES` 强制,不再作 roster `axes:` 字段**(flat-artifact-kinds 收敛:单读点的声明不值当作数据字段)。
 
 ### 3.3 kind 速览(五平级,详见 flat-artifact-kinds)
 

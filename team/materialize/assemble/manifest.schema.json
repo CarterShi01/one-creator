@@ -31,7 +31,6 @@
     "enforcement": {
       "type": "object",
       "properties": {
-        "disabled_toolsets": {"type": "array", "items": {"type": "string"}},
         "routing_scope": {"type": ["array", "null"], "items": {"type": "string"}}
       }
     },

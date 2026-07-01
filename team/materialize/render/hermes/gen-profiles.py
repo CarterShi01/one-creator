@@ -79,6 +79,11 @@ def main(roster_path=None):
     defaults = roster.get("defaults", {}) or {}
     tools = rres.tools_view()   # ADR 0036:派生自 resources.yaml(取代 tools.yaml 端点表)
     reg = rres.load_resources()
+    # Hermes 纯脑角色 toolset 收窄:源 = render/hermes/toolset-policy.yaml(镜像 CC tool-policy;hand-specific
+    #   收窄归 adapter,不进中立 roster —— flat-artifact-kinds)。role → 禁用 toolset 列表;未列 = 不禁用。
+    _tp = os.path.join(TEAM, "materialize", "render", "hermes", "toolset-policy.yaml")
+    toolset_policy = ((yaml.safe_load(open(_tp, encoding="utf-8")) or {}).get("roles", {})
+                      if os.path.isfile(_tp) else {})
 
     for d in (GEN, CARDS):
         if os.path.isdir(d):
@@ -121,13 +126,16 @@ def main(roster_path=None):
             yaml.safe_dump(prof, f, allow_unicode=True, sort_keys=False)
 
         # config overrides(install-team merge 进 native config.yaml)
+        # disabled_toolsets 源 = toolset-policy.yaml(按角色名;未列=不禁用),非 roster 字段(已移出中立 roster)。
+        _disabled = toolset_policy.get(role) or []
         cfg = {
             "model": {"default": ident["model"]},
-            "agent": {"disabled_toolsets": m["enforcement"]["disabled_toolsets"]},
             "mcp_servers": {
                 name: _mcp_cfg(tools[name]) for name in res["mcp"] if name in tools
             },
         }
+        if _disabled:                       # 非空才写(未列角色省略 agent.disabled_toolsets)
+            cfg["agent"] = {"disabled_toolsets": _disabled}
         # ★toolsets 非空才写(规则#3 全开)；空列表 = 规则#1「只给列的」= 零工具陷阱 → 省略 key。
         # kind 收敛后 res["toolset"] 恒空(toolset 已非资源 kind),此处天然不写。
         if res.get("toolset"):

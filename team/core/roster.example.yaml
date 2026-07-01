@@ -4,8 +4,7 @@
 
 team: oc
 
-# 被投影器分区的硬轴(改它资源 resolve 变)。其余 labels.* 皆软标签。未来加 tenant 只需在此加一词。
-axes: [hand, project]
+# 硬轴(hand/project)= 被投影器分区、必须每条显式声明的 label;由 validate_roster 常量强制(不再用 roster `axes:` 字段)。
 
 defaults:
   model: tc-code

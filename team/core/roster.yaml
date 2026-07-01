@@ -2,10 +2,10 @@
 # 模型见 docs/design/team-meta-model.md;schema 见 team/core/roster.schema.json。
 # v1→v2 翻译:summary=v1 description 逐字保留(路由面零漂移);三特例(defaults.plugins/division_plugins/per-role)
 #   → 下方 3 条组级 bindings;per-role 资源 → role.bind;spawn 删(能拆卡=有 kanban-orchestrator 能力);
-#   disabled_toolsets=hermes-adapter passthrough;A2A skills[] 留作后续 enrich(本次只填 summary,保路由恒等)。
+#   A2A skills[] 留作后续 enrich(本次只填 summary,保路由恒等)。
+# 注:Hermes 纯脑角色的 toolset 收窄已移出 roster → render/hermes/toolset-policy.yaml(按角色名;hand-specific 归 adapter);
+#     硬轴(hand/project)不再用 roster `axes:` 声明,由 validate_roster 常量强制显式(flat-artifact-kinds 收敛)。
 team: oc
-
-axes: [hand, project]                # 硬轴(改它资源 resolve 变);其余 labels.* 软标签
 
 defaults:
   model: tc-code
@@ -24,8 +24,8 @@ bindings:
 - {give: {mcp: a11y-mcp}, select: "name == frontend or name == designer or name == qa"}                             # 无障碍 axe-core:前端/设计/QA 共享(可访问性当前零覆盖)
 - {give: {mcp: figma-context}, select: "name == frontend or name == designer"}                                     # Figma→代码:前端/设计共享 surface
 
--                                                                                                                   # 远程 Windows 手桥(原 substrate;默认随 codex 手;CC 按需经 /team enable 开,见 ADR 0050)
-  give:
+                                                                                                                    # 远程 Windows 手桥(原 substrate;默认随 codex 手;CC 按需经 /team enable 开,见 ADR 0050)
+- give:
   - mcp: a-browser
   - mcp: a-cu
   - mcp: a-win
@@ -38,15 +38,12 @@ roles:
 - name: team-consult
   labels: {hand: hermes, project: "*", division: leadership}
   description: "团队咨询顾问(/team 咨询面的大脑侧对齐):读实时 roster 给一件事推荐最合适的 profile(及其配套 skill/mcp/plugin 建议)+ 介绍 team 架构 + 指能力缺口,排序多轮;只读不执行(真装能力走 /team equip);【交付物】profile 推荐 / 架构介绍 / 能力缺口;【不做】执行 / 建卡 / 派活 / 议事主持 / merge"
-  disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
 - name: team-discuss
   labels: {hand: hermes, project: "*", division: leadership}
   description: "议事主持(/team discuss 面的大脑侧对齐 · council chair):中立挑 panel、组织多 profile 就一个开放问题轮流辩论、收敛出会议纪要 memo;不必产出可执行卡;【交付物】议事纪要(共识/分歧/建议);【不做】执行 / 建卡 / 派活 / 替某角色站台 / merge"
-  disabled_toolsets: [kanban, terminal, file, code_execution, web, browser]
 - name: cto
   labels: {hand: hermes, project: "*", division: leadership}
   description: "路由型总指挥(通用/默认编排器,持 kanban-orchestrator 能力;领域编排器可在各自域内拆卡,非 cto 专属):拆目标→建看板卡派给角色→升级→日报,自己绝不执行;【交付物】路由 / 看板卡 / 升级 / 日报;【不做】执行 / merge"
-  disabled_toolsets: [terminal, file, code_execution, web, browser]
   bind:
   - {skill: kanban-orchestrator}         # 个体能力:有它=能拆卡(取代 spawn:orchestrator)
 
@@ -126,7 +123,6 @@ roles:
 - name: pm
   labels: {hand: claude-code, project: "*", division: product}
   description: "产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: productivity}
   - {skill: research}
@@ -137,7 +133,6 @@ roles:
 - name: designer
   labels: {hand: claude-code, project: "*", division: design}
   description: "UX/UI 设计:交互、视觉、信息架构、可访问性"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: creative}
   - {skill: diagramming}
@@ -168,7 +163,6 @@ roles:
 - name: content-writer
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
   description: "内容创作:种草/科普/文案内容草稿,品牌嗓音"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: creative}
   - {cc-plugin: marketingskills}
@@ -176,7 +170,6 @@ roles:
 - name: growth
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
   description: "增长:转化漏斗、裂变路径、留存、增长实验"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: research}
   - {skill: productivity}
@@ -184,7 +177,6 @@ roles:
 - name: marketing-lead
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
   description: "营销策略:品牌定位、渠道与活动策略草稿(产草稿,不统筹/不指挥他人);【交付物】营销策略 / 品牌定位草稿;【不做】统筹他人 / 执行 / merge"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: research}
   - {skill: productivity}
@@ -193,7 +185,6 @@ roles:
 - name: seo
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
   description: "SEO/ASO:关键词、内容结构、应用商店优化"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: research}
   - {skill: productivity}
@@ -202,7 +193,6 @@ roles:
 - name: social-media
   labels: {hand: claude-code, project: "*", division: gtm-marketing}
   description: "社媒运营:小红书/抖音/视频号/公众号 种草与社区(中国平台)"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: social-media}
   - {cc-plugin: marketingskills}
@@ -211,7 +201,6 @@ roles:
 - name: sales
   labels: {hand: claude-code, project: "*", division: gtm-sales}
   description: "销售/BD:合作线索、商务方案草稿(对外承诺=人工门)"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: productivity}
   - {skill: research}
@@ -219,7 +208,6 @@ roles:
 - name: finance
   labels: {hand: claude-code, project: "*", division: ops-finance}
   description: "财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: productivity}
   - {skill: research}
@@ -228,14 +216,12 @@ roles:
 - name: support
   labels: {hand: claude-code, project: "*", division: ops-support}
   description: "客服:意图分类、回复草稿、升级规则"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: productivity}
   - {cc-plugin: knowledge-work/customer-support}
 - name: researcher
   labels: {hand: claude-code, project: "*", division: strategy}
   description: "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)"
-  disabled_toolsets: [code_execution]
   bind:
   - {skill: research}
 - name: oc-revolution

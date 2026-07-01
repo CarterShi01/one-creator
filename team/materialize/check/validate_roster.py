@@ -58,7 +58,10 @@ def _known_mcp():
 def main():
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     roles = roster.get("roles", [])
-    axes = set(roster.get("axes", []))
+    # 硬轴 = 投影器分区、必须每条显式声明的 label(flat-artifact-kinds:从 roster `axes:` 字段收敛成常量——
+    #   硬轴极稳定[改它=重大架构变],单一读点在此,不值得作数据字段;改硬轴=改这一行)。
+    HARD_AXES = ("hand", "project")
+    axes = set(HARD_AXES)
     errs, warns = [], []
 
     # 1. schema(roster + resources 统一注册表)

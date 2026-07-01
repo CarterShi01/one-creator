@@ -97,7 +97,8 @@ def manifest_for_profile(role, roster, registry=None):
             "agent_card": rres.render_agent_card(name, description, skills=card_skills, labels=labels),   # 派生 skills → A2A 卡真实反映 bind
         },
         "enforcement": {
-            "disabled_toolsets": role.get("disabled_toolsets", []),
+            # disabled_toolsets 已移出 roster/IR:Hermes toolset 收窄归 render/hermes/toolset-policy.yaml
+            # (hand-specific 归 adapter,flat-artifact-kinds;gen-profiles 按角色名直接读)。
             "routing_scope": routing_scope,
         },
         "resources": _resources_block(res["skill"], res["mcp"], res["cc-plugin"], res.get("toolset", []), registry),
@@ -126,7 +127,7 @@ def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, su
         "line": "scope",
         "target": {"engine": engine_for_hand(hand) if hand else None, "hand": hand, "project": project},
         "identity": None,
-        "enforcement": {"disabled_toolsets": [], "routing_scope": None},
+        "enforcement": {"routing_scope": None},
         "resources": _resources_block(skills, mcp_names, plugins, [], registry),
     }
 
@@ -145,7 +146,7 @@ def manifest_for_hand(hand, roster=None, registry=None):
         "line": "hand",
         "target": {"engine": engine_for_hand(hand), "hand": hand, "project": None},
         "identity": None,
-        "enforcement": {"disabled_toolsets": [], "routing_scope": None},
+        "enforcement": {"routing_scope": None},
         "resources": _resources_block([], [], [], [], reg, commands=cmds, hooks=hks),
     }
 

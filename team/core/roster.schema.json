@@ -2,11 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://one-creator/team/roster.schema.json",
   "title": "OC team roster v2 (ADR 0034)",
-  "description": "节点(profile)+ 2 硬轴 + 开放标签 + selector 资源绑定 + A2A 描述符。资源经 bindings 解析、编译期压平;运行期 Hermes 只见扁平 profile。",
+  "description": "节点(profile)+ 开放标签(硬轴 hand/project 由 validate_roster 强制显式)+ selector 资源绑定 + A2A 描述符。资源经 bindings 解析、编译期压平;运行期 Hermes 只见扁平 profile。",
   "type": "object",
   "required": [
     "team",
-    "axes",
     "roles"
   ],
   "additionalProperties": false,
@@ -14,21 +13,6 @@
     "team": {
       "type": "string",
       "description": "团队 slug"
-    },
-    "axes": {
-      "type": "array",
-      "description": "被投影器分区的硬轴(改它资源 resolve 变)。判据见 team-meta-model §2。其余 labels.* 皆软标签。",
-      "items": {
-        "enum": [
-          "hand",
-          "project"
-        ]
-      },
-      "default": [
-        "hand",
-        "project"
-      ],
-      "uniqueItems": true
     },
     "defaults": {
       "type": "object",
@@ -177,13 +161,6 @@
         "model": {
           "type": "string",
           "description": "per-role 模型覆盖(如 brain-model)。"
-        },
-        "disabled_toolsets": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "hermes-adapter passthrough:显式关闭的 toolset(Hermes profile 概念,写进 config.overrides.agent.disabled_toolsets)。"
         },
         "description": {
           "type": "string",
