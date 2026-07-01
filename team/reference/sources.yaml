@@ -49,7 +49,7 @@ sources:
     - {face: resource, kinds: [role, skill]} #   窄取:仅深工程角色(非业务角色)
   status: concepts-borrowed
   miner_skill: learn-from-wshobson-agents
-  note: "⭐一源多手物化标杆(生产级,可信)。materialize=一份 Markdown 源(plugins/)经 tools/adapters/*.py 转译器→5 harness 原生产物(frontmatter→TOML / tool 名重映射 / model 别名 / 8KB body 溢出 references)=OC『一源多手』编译蓝本(开 ADR)。eval=3 层(static<2s / LLM-judge 4维 / Monte-Carlo make smoke-test)。team-ops=4 档 model-tier(Opus 架构/安全·Sonnet 文档/测试·Haiku 快操作)。resource 仅窄取深工程角色(backend/security/k8s,≥120 行+Capabilities 段);SKIP 业务角色(与 agency 冗余)+Copilot 产物+外部集成。"
+  note: "生产级、可信。materialize=一份 Markdown 源(plugins/)经 tools/adapters/*.py 转译器→5 harness 原生产物(frontmatter→TOML / tool 名重映射 / model 别名 / 8KB body 溢出 references)。⚠️**对 OC 是佐证非新建**:OC 已有 IR+adapter(Manifest IR manifest.py / projector / per-hand apply.sh,ADR 0036/0007;曾误起 ADR 0054 提议新建、已撤)——微增量仅把 model-别名/body-溢出 补进 hands.yaml transform 目录,不值 ADR。**真差异化在 eval**:OC 只有结构校验(validate_roster),缺 wshobson 的运行时 conformance(3 层 static/LLM-judge/Monte-Carlo make smoke-test)→若开 ADR 从 conformance 开。team-ops=4 档 model-tier。resource 仅窄取深工程角色(backend/security/k8s,≥120 行+Capabilities 段);SKIP 业务角色(与 agency 冗余)+Copilot 产物+外部集成。"
 
 - id: hermes-paperclip-adapter
   repository: github.com/NousResearch/hermes-paperclip-adapter
