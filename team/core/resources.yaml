@@ -250,6 +250,7 @@ resources:
     kind: mcp
     hand: '*'
     project: '*'
+    tier: 0                # 共享货架:被 workflow(idea-top3-to-cto)tool 节点经 agentgateway /cto 消费,非某角色所有(ADR 0048/0051 无孤儿)
     tags:
     - l3-tool
     - idea-factory

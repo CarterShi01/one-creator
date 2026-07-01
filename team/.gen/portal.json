@@ -772,6 +772,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
+        "tier": 0,
         "tags": [
           "l3-tool",
           "idea-factory"
