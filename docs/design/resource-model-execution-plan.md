@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "资源模型落地改造计划(ADR 0047/0048/0051/0052)— gateway 收窄 · squad 语义 · Mode-A 供给 · 不变式守门 · tier/usage/provenance"
-adrs: ["0047", "0048", "0051", "0052"]
+adrs: ["0047", "0048", "0051", "0052", "0053"]
 last_reconciled: "2026-06-30"
 ---
 
@@ -70,7 +70,7 @@ last_reconciled: "2026-06-30"
 
 > 这批是 0051(资源治理双字段)+ 0052(外部学习源溯源 + 评估门)的落地。排序:声明/schema 先(E7/E8,已随本批落)→ 纯读侧 validator(E7/E8 的校验)→ 物化(E7 货架装手全局)→ 管道/运行态(E9/E10/E11)。**反杂质红线沿用 §0**,另加:⑦ 声明(tier/provenance)与实测(usage)永不互写;⑧ 评估门只喂 0046 HITL、绝不自动 promote。
 >
-> **🔧 live/deploy 接线**(凡碰 live brain-mcp / agentgateway / 真实 ~/.claude 的 🔲 项):见 [`../resource-model-deploy-runbook.md`](../resource-model-deploy-runbook.md) —— 含 E7 货架装手全局 / E10 评估门接 promote(+ 确定性安全底线)/ E11 写侧(CC hook + agentgateway 日志折叠)的精确 patch 点 + 验证 + 回滚。沙箱侧已全绿;部署机照该 runbook 接。
+> **🔧 live/deploy 接线**(凡碰 live brain-mcp / agentgateway / 真实 ~/.claude 的 🔲 项):见 [`../resource-model-deploy-runbook.md`](../resource-model-deploy-runbook.md) —— 含 E7 货架装手全局 / E10 评估门接 promote(+ 确定性安全底线)/ E11 写侧(三层收敛 + OTel adapter,ADR 0053)的精确 patch 点 + 验证 + 回滚。沙箱侧已全绿;部署机照该 runbook 接。
 
 | 阶段 | 目标 | 依赖 | 状态 |
 |---|---|---|---|
@@ -78,7 +78,7 @@ last_reconciled: "2026-06-30"
 | **E8** provenance + 学习源注册表 | `metadata.provenance` + `team/reference/sources.yaml` + validator 4e FK | 0052 | ✅ provenance schema + 注册表(过 schema)+ validator 4e(已验:FK 自洽/坏 id 报红) |
 | **E9** 外部源镜像管道 | `team/reference/` 注册表 + 镜像(submodule)+ per-source miner skill + sync | E8 | ✅ 收口 team/reference/(移+删顶层)· 注册 agency-agents/yao(submodule)· per-source miner(learn-from-agency-agents/learn-from-yao)+ 骨架模板 + sync-source.sh · 绑 team-builder;validate_roster --regen 全绿 |
 | **E10** 入册前评估门 | subagent 借 yao rubric → keep/block/promotable,喂 0046 HITL | E9 + 0046 | ✅ `skill-eval-gate.md`(OC 消费侧 5 维 rubric 裁自 yao + 安全一票否决 + keep/block/promotable);🔲 接进 0046 live promote 尾巴(deploy) |
-| **E11** 资源级 usage 台账 | popcon spool → `oc_usage` → `resource_pk` 撮合 + `checkup --usage` 资源级 | E8 | ✅ 台账(`oc_usage.py` JSONL spool)+读侧(`resource_pk` tier×usage 撮合、`checkup --usage` 资源级)+selftest+CI;🔲 写侧 brain-mcp dispatch / CC hook(live wiring,API 就绪) |
+| **E11** 资源级 usage 台账 | popcon spool → `oc_usage` → `resource_pk` 撮合 + `checkup --usage` 资源级 | E8 | ✅ 台账(`oc_usage.py` JSONL spool)+读侧(`resource_pk` tier×usage 撮合、`checkup --usage` 资源级)+selftest+CI;🔲 写侧=三层收敛(leaf-mcp→gateway·role→board·skill→per-hand OTel;ADR 0053) |
 
 ### E7 — tier-0 共享货架(取代 E6)
 - **改(✅ 已落,沙箱可验)**:① `labels.yaml` 加 `tier` 维度;② `resources.schema.json` 加 `labels.tier`;③ `validate_roster.py` 4d 孤儿检查 `tier==0` 资源【豁免】;④ `gen-profiles.py` 算出**每只手的货架** = `tier0_shelf(resources, hand)`(纯函数,`tier==0 且 hand∈{'*',该手}`)→ 写 `.gen/hands/<hand>/global-resources.json`{skills,mcp,plugins};⑤ `gen-profiles --selftest` + 接入 CI(team-roster-validate)。
@@ -109,7 +109,11 @@ last_reconciled: "2026-06-30"
 
 ### E11 — 资源级 usage 台账(popcon)
 - **改(✅ 已落,沙箱可验)**:① `team/materialize/resolve/oc_usage.py` —— **JSONL append-only spool**(并发安全=每事件一行,读时聚合)落 `$HERMES_HOME/projects/one-creator/resource-usage.jsonl`(经 `oc_paths.oc_ledger`,**不**进 `team/core`);`record()` 写方 API(fail-safe,metadata-only:name/kind/hand/outcome/ts,无 args/内容)+ `usage_counts()` 读方 + `oc_usage.py record` CLI;② **读侧撮合** `resource_pk.py`:`popularity = 实测 usage 证据(无则 tier 先验)`,排序 `score = relevance + adoption + popularity`(ADR 0051「tier 先验 × usage 证据」,读时算、不回写);③ `checkup.py --usage` 加**资源级**用量(裸 host 即读,补 role 级需 board 的缺);④ `oc_usage --selftest` + `resource_pk --selftest`(usage 喂排序)接入 CI。
-- **改(🔲 写侧 live wiring;API 就绪,本批未做)**:① brain-mcp dispatch chokepoint 给 MCP-kind `+1`(一行 `oc_usage.record(name, kind='mcp', hand=...)`;碰 live brain-mcp);② CC hook(复用 `reflux-deposit.sh` 面,PostToolUse/Skill)→ `oc_usage.py record --name <skill> --kind skill --hand claude-code`(碰 live CC hook)。两者沙箱不可验,故只备 API/CLI。
+- **改(🔲 写侧 = 三层收敛 + OTel adapter;ADR 0053 重设计,取代原 CC-hook)**:采集分三层,各映成中立 event 喂 `oc_usage.record()`:
+  - ① **MCP·leaf 服务 → agentgateway**:抓 `:15020` 的 `agentgateway_mcp_requests_total{method=tools/call, server, resource}` → fold 成 `{name=server/resource, kind=mcp}`。单一汇聚、所有手过它。**通用型/系统 mcp(serena/github/team-ops…)= 正当特例**(直连/stdio、tier-0/系统、不排 usage,与 tier 咬合)。
+  - ② **profile/role → brain-mcp/board**:已 live(`checkup --usage` 读 board 派工数,单写者 ADR 0009/0010),不新增。
+  - ③ **in-hand skill → 各手薄 adapter**(不可收敛):**CC**=消费原生 OTel(tool_decision 带 skill/tool 名;非重造 hook)· **Hermes 原生**=脑内进程直接观测(不经 brain-mcp)· **Codex**=OTel-logs(`exec` 无 metrics,issue #12913,排后)。
+  - **加新平台 = +1 个 skill-adapter;`oc_usage`/`resource_pk` 零改**。碰 live(gateway scraper / 各手 OTel),沙箱不可验,故 API 就绪、采集器逐个接。
 - **验(已过)**:`oc_usage --selftest`(空台账→{}、聚合计数、metadata-only、写 fail-safe);`resource_pk --selftest`(usage=8→popularity≥8 透出、空 usage 回落 tier);台账空时读方优雅回落。
 - **反杂质**:usage **绝不写进 `resources.yaml`**(实测塞声明=漂移);metadata-only(不抓 args/内容);写方 fail-safe(遥测不阻塞主流程);spool 无界增长 → 后续可加周期 compaction(本批不做)。
 
