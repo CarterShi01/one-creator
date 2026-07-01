@@ -2,12 +2,14 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 87,
+    "resources": 101,
     "roles": 33,
     "by_kind": {
       "skill": 28,
       "mcp": 21,
-      "cc-plugin": 38
+      "cc-plugin": 38,
+      "command": 4,
+      "hook": 10
     },
     "marketplaces": 11,
     "orphans": 0,
@@ -478,9 +480,7 @@
         "project": "*",
         "division": "meta",
         "tags": [
-          "system",
-          "team-ops",
-          "reference-miner"
+          "system"
         ]
       },
       "does": "从 team/reference/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0052/E9;team-builder 用。",
@@ -508,9 +508,7 @@
         "project": "*",
         "division": "meta",
         "tags": [
-          "system",
-          "team-ops",
-          "reference-miner"
+          "system"
         ]
       },
       "does": "从 team/reference/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0052/E9;team-builder 用。",
@@ -538,9 +536,7 @@
         "project": "*",
         "division": "meta",
         "tags": [
-          "system",
-          "team-ops",
-          "eval-gate"
+          "system"
         ]
       },
       "does": "入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 HITL 门、不自动 promote。ADR 0052/E10;team-builder 用。",
@@ -618,10 +614,7 @@
         "kind": "mcp",
         "hand": "*",
         "tier": 0,
-        "project": "*",
-        "tags": [
-          "browser-automation"
-        ]
+        "project": "*"
       },
       "does": "驱动远程 Windows 浏览器(网页操作/截图)",
       "license": null,
@@ -642,10 +635,7 @@
         "kind": "mcp",
         "hand": "*",
         "tier": 0,
-        "project": "*",
-        "tags": [
-          "computer-use"
-        ]
+        "project": "*"
       },
       "does": "computer-use:屏幕 + 鼠标键盘",
       "license": null,
@@ -666,10 +656,7 @@
         "kind": "mcp",
         "hand": "*",
         "tier": 0,
-        "project": "*",
-        "tags": [
-          "windows-uia"
-        ]
+        "project": "*"
       },
       "does": "Windows GUI 自动化(UIA)",
       "license": null,
@@ -691,7 +678,6 @@
         "hand": "*",
         "project": "*",
         "tags": [
-          "workflow-orchestration",
           "system"
         ]
       },
@@ -717,10 +703,7 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*",
-        "tags": [
-          "im-docs"
-        ]
+        "project": "*"
       },
       "does": "飞书 IM / 文档 / 多维表格",
       "license": null,
@@ -774,8 +757,7 @@
         "project": "*",
         "tier": 0,
         "tags": [
-          "l3-tool",
-          "idea-factory"
+          "l3-tool"
         ]
       },
       "does": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
@@ -796,10 +778,7 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
-        "project": "*",
-        "tags": [
-          "docs"
-        ]
+        "project": "*"
       },
       "does": "Notion 文档读写",
       "license": null,
@@ -825,10 +804,7 @@
         "hand": "*",
         "tier": 0,
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "browser-automation"
-        ]
+        "division": "engineering"
       },
       "does": "本地浏览器自动化(headless)",
       "license": null,
@@ -857,7 +833,6 @@
         "project": "*",
         "division": "meta",
         "tags": [
-          "team-ops",
           "system"
         ]
       },
@@ -886,7 +861,6 @@
         "project": "*",
         "division": "meta",
         "tags": [
-          "workflow-ops",
           "system"
         ]
       },
@@ -1703,10 +1677,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "semantic-code"
-        ]
+        "division": "engineering"
       },
       "does": "LSP 支撑的语义代码检索+编辑(40+ 语言):find-symbol/find-referencing-symbols/调用层级/项目级影响分析。给编码 agent 装上\"符号级 IDE\",改既有代码的头号力量倍增器。25.8k★ MIT。",
       "license": null,
@@ -1743,10 +1714,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "repo-ops"
-        ]
+        "division": "engineering"
       },
       "does": "GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。",
       "license": null,
@@ -1777,10 +1745,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "live-docs"
-        ]
+        "division": "engineering"
       },
       "does": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT,亦有远程端点 https://mcp.context7.com/mcp。",
       "license": null,
@@ -1818,11 +1783,7 @@
         "tier": 0,
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "browser-automation",
-          "perf"
-        ]
+        "division": "engineering"
       },
       "does": "Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。",
       "license": null,
@@ -1847,10 +1808,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "design-system"
-        ]
+        "division": "engineering"
       },
       "does": "shadcn/ui v4 组件源/blocks/demo MCP(Jpisnice):React/Svelte5/Vue/RN 多框架,设计系统组件即取即用。2.8k★ MIT。",
       "license": null,
@@ -1875,10 +1833,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "design",
-        "tags": [
-          "design-to-code"
-        ]
+        "division": "design"
       },
       "does": "Framelink Figma-Context-MCP(GLips):粘 Figma 链接→蒸馏布局/样式→一发出框架代码,仅需 Figma API token(比官方 Dev Mode 免付费席位)。15.2k★ MIT。frontend+designer 共享。",
       "license": null,
@@ -1905,10 +1860,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "accessibility"
-        ]
+        "division": "engineering"
       },
       "does": "axe-core 无障碍审计 MCP(priyankark):对 URL 跑 WCAG2a/2aa/21 审计 + agentic 修复环 + HTML 修复片段。frontend/designer/qa 的\"可访问性\"职责当前零覆盖。47★ MPL-2.0。",
       "license": null,
@@ -1937,13 +1889,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "sca",
-          "container",
-          "iac",
-          "sbom"
-        ]
+        "division": "engineering"
       },
       "does": "Aqua Trivy 一体化扫描 MCP(`trivy mcp`):依赖/SCA CVE + 容器镜像 + IaC 配置错误 + secret + SBOM,一把覆盖 security 角色\"依赖 CVE 审\"四类缺口。36.6k★ Apache-2.0(需 trivy 二进制)。",
       "license": null,
@@ -1968,11 +1914,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "mcp-security",
-          "supply-chain"
-        ]
+        "division": "engineering"
       },
       "does": "Invariant/Snyk mcp-scan:扫 MCP 服务端/agent skill 的 prompt-injection、tool-poisoning、tool-shadowing、rug-pull(工具固定);proxy 模式可运行时护栏。OC 本身=MCP+skill+plugin 重组装,这是当前零覆盖的自有攻击面。Apache-2.0。",
       "license": null,
@@ -1997,11 +1939,7 @@
         "kind": "mcp",
         "hand": "*",
         "project": "*",
-        "division": "engineering",
-        "tags": [
-          "load-test",
-          "perf"
-        ]
+        "division": "engineering"
       },
       "does": "Grafana 官方 k6 负载/性能 MCP:校验+执行 k6 脚本(VU/时长)、NL→脚本、k6 文档。qa 当前零 load/perf 覆盖。41★ AGPL-3.0(工具经 MCP 调用,非链接)。",
       "license": null,
@@ -2417,6 +2355,300 @@
       "consumers_direct": [
         "pm"
       ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "work",
+      "kind": "command",
+      "labels": {
+        "kind": "command",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "team",
+      "kind": "command",
+      "labels": {
+        "kind": "command",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "learn",
+      "kind": "command",
+      "labels": {
+        "kind": "command",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "把这次 session 踩的坑/摸出的流程,蒸馏成一条 skill,经你确认后写进 team 资源中心(唯一真相源)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "brain",
+      "kind": "command",
+      "labels": {
+        "kind": "command",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "脑速览 / 上手指引:OC 给这只编码手(CC/Codex…)加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "session-start",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "report-back",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "reflux-deposit",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "自动学习(Line B):任何 OC 项目的会话里,每 ~20min 提醒一句『刚才有值得记的就 learn_deposit 一句话』。攒进每周 Hermes 提炼(放角色 profile 当候选)。判断只上浮会改变未来做法的;无则免。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "board-feedback",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "gate-discipline",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "squad-gate",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "squad 运行期门(ADR 0050 两阶段统一):全加载下,非本项目 squad 的 OC 管辖资源(profile/skill/mcp)调用→permissionDecision:deny;只 police OC 管辖资源(非 OC 工具放行);enable 改缓存即即时生效(门 live 读)。策略内核 squad_policy.py(hand-neutral)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "squad-restore",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "squad 缓存刷新(ADR 0038/0039):会话开场按 slug 从脑拉 squad→刷新本地 squad 缓存(给 PreToolUse 门 live 读);脑不可达保留旧缓存。不再搬 agent 文件(全加载)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "equip-init",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集→/equip 装(capability-projection Phase D)",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "equip-suggest",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐→/team enable 开,别硬撑/别铺平",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "equip-gap",
+      "kind": "hook",
+      "labels": {
+        "kind": "hook",
+        "hand": "*",
+        "project": "*",
+        "tier": 0
+      },
+      "does": "(预留)缺口检测:检到想用却没装的能力→提示 /equip;需更深集成,暂关",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
       "consumers_inherited": []
     }
   ],

@@ -1,6 +1,6 @@
 # TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 materialize/views/gen-team.sh)
 
-**32 个 agent 角色 · 13 个 division**。元数据真相源=`core/roster.yaml`;身份=`core/roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`core/resources.yaml`;安装=`materialize/install/install-team.sh`(team→hermes-home,单向)。
+**33 个 agent 角色 · 13 个 division**。元数据真相源=`core/roster.yaml`;身份=`core/roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`core/resources.yaml`;安装=`materialize/install/install-team.sh`(team→hermes-home,单向)。
 
 > 手: hermes=脑原生 · claude-code · codex。
 
@@ -17,25 +17,25 @@
 
 | 角色 | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|
-| architect | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | diagramming, software-development, write-adr-from-decision, write-design-doc |  | claude-code |  |
-| code-reviewer | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge | github, software-development |  | claude-code |  |
-| dev | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署 | autonomous-ai-agents, software-development, writing-plans |  | claude-code |  |
-| devops | 运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现 | devops, github |  | claude-code |  |
-| frontend | 前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署 | software-development | mcp:playwright | claude-code |  |
-| qa | 测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审 | dogfood, software-development | mcp:playwright | claude-code |  |
-| security | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge | github, software-development |  | claude-code |  |
+| architect | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | architecture-review-rubric, diagramming, mcp-builder, software-development, write-adr-from-decision, write-design-doc | mcp:context7, mcp:serena | claude-code |  |
+| code-reviewer | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge | github, software-development | mcp:context7, mcp:github-mcp, mcp:serena | claude-code |  |
+| dev | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署 | autonomous-ai-agents, software-development, writing-plans | mcp:context7, mcp:github-mcp, mcp:serena | claude-code |  |
+| devops | 运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现 | devops, github | mcp:context7, mcp:github-mcp, mcp:serena | claude-code |  |
+| frontend | 前端:Web/移动端实现,交互/可视化/分享/可访问性;【交付物】前端实现 / draft-PR;【不做】写测试 / merge / 部署 | software-development | mcp:a11y-mcp, mcp:chrome-devtools, mcp:context7, mcp:figma-context, mcp:playwright, mcp:serena, mcp:shadcn-ui | claude-code |  |
+| qa | 测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审 | api-contract-fuzz, build-smoke, dogfood, software-development | mcp:a11y-mcp, mcp:context7, mcp:mcp-k6, mcp:playwright, mcp:serena | claude-code |  |
+| security | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge | github, owasp-asvs-review, secret-scan, software-development | mcp:context7, mcp:mcp-scan, mcp:serena, mcp:trivy | claude-code |  |
 
 ## product
 
 | 角色 | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|
-| pm | 产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge | productivity, research, write-prd |  | claude-code |  |
+| pm | 产品经理:需求澄清、优先级、写清票;不实现;【交付物】需求票 / 优先级 / 验收标准;【不做】实现 / 执行 / merge | productivity, research, write-prd | mcp:github-mcp | claude-code |  |
 
 ## design
 
 | 角色 | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|
-| designer | UX/UI 设计:交互、视觉、信息架构、可访问性 | creative, diagramming |  | claude-code |  |
+| designer | UX/UI 设计:交互、视觉、信息架构、可访问性 | creative, diagramming | mcp:a11y-mcp, mcp:figma-context | claude-code |  |
 
 ## data
 
@@ -89,8 +89,9 @@
 |---|---|---|---|---|---|
 | ambient-officer | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。【交付物】结合 ambient 的规划应对提案报告。【不做】不改世界 / 不改声明文件 / 不绕门对外发,只读与提案、人决策门。 | research |  | hermes |  |
 | info-interaction-officer | 信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。 |  | mcp:lark, mcp:notion, mcp:oc-workflows | hermes |  |
+| mcp-canary | 接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。 |  | mcp:dify-canary | claude-code |  |
 | oc-revolution | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision |  | hermes |  |
-| team-builder | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | github, research, skill-creator, team-ops-lifecycle | mcp:team-ops | hermes |  |
+| team-builder | 团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo | github, learn-from-agency-agents, learn-from-yao, research, skill-creator, skill-eval-gate, team-ops-lifecycle | mcp:team-ops | hermes |  |
 | workflow-builder | workflow 管理者(workflow 全生命链路对话入口,对称 team-builder):盘点现有流 → 看结构 → 改/写 workflows/*.yaml → 对 roster 校验 → dry 试跑;【交付物】workflow 变更(增改流)+ 校验通过 + 流盘点;【不做】干业务活(交对应角色)/ 绕过 HITL 真跑对外流 / 改 team roster |  | mcp:workflow-ops | hermes |  |
 
 ## knowledge
