@@ -25,6 +25,8 @@
 
 # oauth-haiku-shim secret env (holds the sk-ant-oat01 subscription token).
 /external/router/oauth-haiku-shim/.shim.env
+# agentgateway L3 桥的真实 L3 tailnet IP(攻击地图)——只本地,模板见 .env.example
+/external/gateway/agentgateway/.env
 
 # Python bytecode — the webui writes __pycache__ into bind-mounted plugins (rw).
 __pycache__/

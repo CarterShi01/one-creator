@@ -21,6 +21,16 @@ services:
     networks: [hermes-net]
     restart: unless-stopped
 
+  # ── L3 承载机桥(cross-machine relay,声明式)。agentgateway(hermes-net)经此够到 L3 tailnet 上的 MCP(如私域 Dify)。 ──
+  # network_mode: host → 借宿主 tailscale 直达 L3;监听绑 hermes-net 网关 172.18.0.1 供网关容器消费。
+  # ★一台远程机一条桥、该机全部 MCP 共享(不是每个 MCP 一条);L3 真 IP 走 gitignored .env(L3_HOST_IP),不进 git。
+  l3-bridge:
+    image: alpine/socat:1.8.0.1
+    container_name: oc-l3-bridge
+    network_mode: host
+    command: ["TCP-LISTEN:2280,fork,reuseaddr,bind=172.18.0.1", "TCP:${L3_HOST_IP}:80"]
+    restart: unless-stopped
+
   # ── 测试 2 路(--profile test)。生产时删掉,config.yaml 的 targets 换成真叶子。 ──
   agw-test-alpha:
     image: one-creator/hermes-agent:cc
