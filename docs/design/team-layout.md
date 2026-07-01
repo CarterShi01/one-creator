@@ -2,7 +2,7 @@
 doc: design
 title: "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(目标态布局 + 落地波次)"
 adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-01"
 ---
 
 # team/ 顶层目录设计
@@ -62,6 +62,24 @@ team/ 本质 = 一份**平台无关的声明源**(core),被一个**确定性编�
 - **eval = 验证闸**:交付物独立真值核验(测工作,与 team-ops 的"测团队"正交)。
 
 你前几轮的洞察落进此模式:**compiler 与 bridge 是同一条物化流水线的 frontend / per-hand backend**(故合并进 `materialize`);**`materialize`(机械编译)与 `team-ops`(agent 治理)是两种东西**,不强求对称;**学习闭环(reflux)出 team 回 brain**,team-ops 只经 ingest 站接收其产出 —— 故不混。
+
+### 2.1 三者正交:各答一个不同问题(读码定性 2026-07-01)
+
+`materialize` / `team-ops` / `eval` 不是同一件事的三段,是**三条正交轴**——**对象不同、时机不同、要不要 LLM 不同**。判一个文件属谁,就问它在答哪个问题:
+
+| 层 | 唯一提问 | 对象 | 时机 | LLM? |
+|---|---|---|---|---|
+| **materialize** | 「把 core 声明**翻译并装配**成手,对不对?」 | 声明 → 手 | 改 roster/resources 时(CI/机器) | **零** |
+| **team-ops** | 「这支**队伍设计**得对不对、该加/改/并谁?」 | 团队本身 | 人 / team-builder 驱动 | **重度**(routing/equip) |
+| **eval** | 「这次**任务执行**得对不对?」 | 一次交付 | 任务跑完后 | **零**(客观真值源) |
+
+三条两两的**分界测试**(读码得出,可当 reviewer 判据):
+
+- **materialize ↔ team-ops** —— 看**谁 orchestrate 谁**。team-ops 的 `pipeline/apply/apply.sh` *调用* `materialize/render/hermes/gen-profiles.py` + `materialize/install/install-team.sh`,这是 **controller→compiler**:治理层编排编译层,编译逻辑本体全在 materialize。**materialize 里没有一个 LLM 调用、没有一处发现/评估/摄取动作**;team-ops 里也没有任何物化逻辑(只 import/subprocess 调 materialize 产物)。
+- **team-ops ↔ eval** —— 看**对象是队还是活**(即既有说法「测团队 vs 测工作」)。`team-ops/measure/routing/score_native.py` 用 LLM 探针测路由准确率+混淆矩阵 = roster **设计质量**,喂 STEWARDSHIP 的合并/磨描述动作;`eval/validators/*` 用退出码/gh CI/gitleaks/fixture 测**某只手这次干得对不对**,零 LLM。`score_native` 永不看某个 PR 的 CI,`qa.sh` 永不碰 roster schema。
+- **materialize/check ↔ 两者** —— `check/validate_roster.py` = **静态 as-code 不变式**(schema/悬空引用/环),阻塞式 CI 门,只看 `roster.yaml` **结构**;与 eval(运行时交付)、team-ops/measure(内容质量启发,非阻塞)不同轴。同一个 roster 被两处看,但问的问题不同(结构合法 vs 描述够不够区分),**互补不重叠**。
+
+> **一句话**:分界不靠目录名对齐,靠"答哪个问题"。**声明→手(零 LLM,机械)= materialize · 设计队伍(LLM,治理)= team-ops · 验交付(零 LLM,真值)= eval**。
 
 ---
 
@@ -207,6 +225,7 @@ bash    <materialize>/views/gen-team.sh                      # regen .gen 无漂
 - **core 不动**:重组只动 core 周围的机器;源文件(roster/roles/resources/skills)路径稳定。
 - **team-ops / eval 不改名**:它们已有清晰身份(team-builder 治理工具箱 / 测工作),保留;不为对称强行改名。
 - **materialize ≠ team-ops**:前者是确定性编译器(无 agent),后者是 team-builder agent 的治理工具箱(经 MCP);不并、不强求对称。
+- **三者正交,各答一个问题**(§2.1,判据):声明→手(零 LLM,机械)= materialize · 设计队伍(LLM,治理)= team-ops · 验交付(零 LLM,真值)= eval。分界测试:apply=controller→compiler(materialize 零 LLM)· score_native 测队 / qa.sh 测活 · validate_roster 只看 roster 结构。
 - **共享库经 shim 迁**:任何被 brain-mcp import 的 team 文件,迁移必经"留 shim→改 importer→撤 shim"三步。
 - **每波 CI 绿**:不绿不进下一波;每波可独立回滚。
 - **render 开闭**:加一只手 = 在 `materialize/render/` 下加一个子目录,不动 resolve/check/assemble。
