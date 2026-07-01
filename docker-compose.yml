@@ -373,6 +373,26 @@ services:
     networks:
       - hermes-net
 
+  # ── otel-ingest:用量遥测接收器(ADR 0053 层③ skill-adapter)────────────────────────
+  # CC(及任何发 OTLP 的手)的 skill_activated 事件 → oc_usage(kind=skill)。轻 stdlib HTTP,
+  # 不数 MCP(层①走 agentgateway)。CC 侧经 hands.yaml invoke 的 OTEL_* env 指向 oc-otel-ingest:4318。
+  otel-ingest:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-otel-ingest
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["/one-creator/team/team-ops/usage/otel_ingest.py", "--port", "4318"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - HERMES_HOME=/home/hermes/.hermes        # oc_usage 台账写这(= consumers 同一个 ledger)
+    volumes:
+      - ./team:/one-creator/team:ro
+      - ./hermes-home:/home/hermes/.hermes      # RW:写 resource-usage.jsonl
+      - hermes-agent-src:/opt/hermes
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
   # ── brain-mcp-orchestrator:founder 座舱面(ADR 0020 交互面落手)────────────────────
   # 与上面 brain-mcp 同代码同镜像,只换 persona+端口:这是**创始人自己的 CC**(主座舱)连的胖面。
   # 多出 plan_commit(审过的计划落卡)/ 整板 kanban_list / kanban_cancel / roster_query / digest 等
