@@ -166,6 +166,7 @@ resources:
   labels:
     kind: mcp
     hand: '*'
+    tier: 0
     project: '*'
     tags:
     - browser-automation
@@ -179,6 +180,7 @@ resources:
   labels:
     kind: mcp
     hand: '*'
+    tier: 0
     project: '*'
     tags:
     - computer-use
@@ -192,6 +194,7 @@ resources:
   labels:
     kind: mcp
     hand: '*'
+    tier: 0
     project: '*'
     tags:
     - windows-uia
@@ -244,6 +247,7 @@ resources:
   labels:
     kind: mcp
     hand: '*'
+    tier: 0
     project: '*'
     division: engineering
     tags:
@@ -608,7 +612,7 @@ resources:
 
 # ── 前端 / 设计 surface(mcp;部分 frontend↔designer↔qa 共享,组级 binding)──
 - name: chrome-devtools
-  labels: {kind: mcp, hand: '*', project: '*', division: engineering, tags: [browser-automation, perf]}
+  labels: {kind: mcp, tier: 0, hand: '*', project: '*', division: engineering, tags: [browser-automation, perf]}
   description: Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。
   transport: stdio
   endpoint: npx -y chrome-devtools-mcp@latest

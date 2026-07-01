@@ -2,6 +2,12 @@
   "hand": "hermes",
   "scope": "hand-global",
   "skills": [],
-  "mcp": [],
+  "mcp": [
+    "a-browser",
+    "a-cu",
+    "a-win",
+    "chrome-devtools",
+    "playwright"
+  ],
   "plugins": []
 }

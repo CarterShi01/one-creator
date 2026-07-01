@@ -88,7 +88,8 @@ last_reconciled: "2026-06-30"
   - **Hermes**:无干净"全局"(本就 per-profile);裸脑货架待定——可暂不为 hermes 装(它无 profile-less 裸用场景),或落某共享 profile-base。**这条决策留 deploy 时定。**
   - ⚠️ 写真实 `~/.claude`/`$CODEX_HOME` 不可沙箱验证、且碰创始人真实 config → 必须 live 验证,不在沙箱盲写。
 - **验(已过)**:`gen-profiles --selftest`(hand=*→所有手、hand=cc→只 cc、非 tier:0 不进);临时标 tier:0 regen → 货架路由正确(已验后回退);`validate_roster --regen` 全绿、`.gen/profiles` 零漂移。
-- **反杂质**:tier-0 是**资源自身属性**(单源 `resources.yaml`),**不**回退到 `hands.yaml.baseline`/合成 base profile;货架**不进 per-role profile**(那是 tier>0 经 bind)。
+- **反杂质**:tier-0 是**资源自身属性**(单源 `resources.yaml`),**不**回退到 `hands.yaml.baseline`/合成 base profile。
+- **tier:0 语义 = 许可,非禁止(2026-07-01 更正)**:tier:0 **允许不绑**(豁免 must-bind/孤儿检查),但**不禁止绑**——双装(同时 tier:0 + per-role bind)是允许的特性。故原「4f tier:0 双装拦截」已删。skill 的 shelf 分发是 skill-only(mcp 走 gateway / 各自绑定);tier:0 只影响推荐排序(universal 咬合)+ 豁免 must-bind,不强制/不禁止任何分发。
 
 ### E8 — provenance + 学习源注册表
 - **改**:① `resources.schema.json`/`roster.schema.json` 加 `metadata.provenance`(✅ 已落);② `team/reference/sources.yaml` + `sources.schema.json`(✅);③ `validate_roster.py` 加规则 **4e**:每个带 `provenance.derived_from` 的资源/角色,其值 ∈ `team/reference/sources.yaml` 的 id(缺即红 = 声明↔现实一致不变式);④ 迁移现有非结构化 `metadata.source` → `metadata.provenance`(若有)。
