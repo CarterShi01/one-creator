@@ -70,5 +70,5 @@ external/mcp/inbound/policy.yaml
 
 # 核心区防火墙 + Tailscale ACL 基线:含公网/tailnet IP + 完整 ACL — 仅本地,绝不进 git。
 docs/core-zone-firewall-baseline.local.md
-# idea-factory-top3 DMZ 代理真 key(gitignored)
-/external/mcp/idea-factory-top3/.env
+# oc-dmz-proxy DMZ 代理真 key(gitignored;各工具 *_KEY)
+/external/mcp/dmz-proxy/.env

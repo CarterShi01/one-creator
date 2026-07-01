@@ -7,6 +7,17 @@ binds:
     routes:
     - matches:
       - path:
+          pathPrefix: /cto
+      backends:
+      - mcp:
+          targets:
+          - name: idea-factory-top3
+            mcp:
+              # DMZ 消毒代理落 L3 独立盒(更严格隔离:L3→大脑 tailnet default-deny)。
+              # 经 l3-bridge-top3(172.18.0.1:8100 → L3:8100)到达。旧大脑本地容器已下线。
+              host: http://172.18.0.1:8100/mcp
+    - matches:
+      - path:
           pathPrefix: /frontend
       backends:
       - mcp:
@@ -42,3 +53,12 @@ binds:
           - name: lark
             mcp:
               host: http://lark-mcp:3000/mcp
+    - matches:
+      - path:
+          pathPrefix: /mcp-canary
+      backends:
+      - mcp:
+          targets:
+          - name: dify-canary
+            mcp:
+              host: http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp

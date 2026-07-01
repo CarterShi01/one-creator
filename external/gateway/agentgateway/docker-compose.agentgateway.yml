@@ -31,6 +31,15 @@ services:
     command: ["TCP-LISTEN:2280,fork,reuseaddr,bind=172.18.0.1", "TCP:${L3_HOST_IP}:80"]
     restart: unless-stopped
 
+  # oc-dmz-proxy(L3 独立盒,消毒代理)专用桥:172.18.0.1:8100 → L3:8100。
+  # 与上面 l3-bridge 同机不同 MCP;之所以单开一条 = dmz-proxy 监听 8100(与 Dify 的 80 不同端口)。
+  l3-bridge-top3:
+    image: alpine/socat:1.8.0.1
+    container_name: oc-l3-bridge-top3
+    network_mode: host
+    command: ["TCP-LISTEN:8100,fork,reuseaddr,bind=172.18.0.1", "TCP:${L3_HOST_IP}:8100"]
+    restart: unless-stopped
+
   # ── 测试 2 路(--profile test)。生产时删掉,config.yaml 的 targets 换成真叶子。 ──
   agw-test-alpha:
     image: one-creator/hermes-agent:cc

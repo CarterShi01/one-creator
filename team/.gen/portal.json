@@ -2,11 +2,11 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 82,
-    "roles": 32,
+    "resources": 87,
+    "roles": 33,
     "by_kind": {
-      "skill": 25,
-      "mcp": 19,
+      "skill": 28,
+      "mcp": 21,
       "cc-plugin": 38
     },
     "marketplaces": 11,
@@ -470,6 +470,96 @@
       "consumers_inherited": []
     },
     {
+      "name": "learn-from-agency-agents",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta",
+        "tags": [
+          "system",
+          "team-ops",
+          "reference-miner"
+        ]
+      },
+      "does": "从 team/reference/agency-agents 挖 division/业务角色、融进 OC roster 的方法(per-source miner,沉淀此源的搜索/融合方法)。ADR 0052/E9;team-builder 用。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "team-builder"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "team-builder"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "learn-from-yao",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta",
+        "tags": [
+          "system",
+          "team-ops",
+          "reference-miner"
+        ]
+      },
+      "does": "从 team/reference/yao-meta-skill 挖 skill 治理方法论(8 维 rubric/maturity/eval-lab)的方法(per-source miner)。产出落 E10 评估门。ADR 0052/E9;team-builder 用。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "team-builder"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "team-builder"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "skill-eval-gate",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta",
+        "tags": [
+          "system",
+          "team-ops",
+          "eval-gate"
+        ]
+      },
+      "does": "入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 HITL 门、不自动 promote。ADR 0052/E10;team-builder 用。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "team-builder"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "team-builder"
+      ],
+      "consumers_inherited": []
+    },
+    {
       "name": "write-adr-from-decision",
       "kind": "skill",
       "labels": {
@@ -527,6 +617,7 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
+        "tier": 0,
         "project": "*",
         "tags": [
           "browser-automation"
@@ -550,6 +641,7 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
+        "tier": 0,
         "project": "*",
         "tags": [
           "computer-use"
@@ -573,6 +665,7 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
+        "tier": 0,
         "project": "*",
         "tags": [
           "windows-uia"
@@ -646,6 +739,57 @@
       "consumers_inherited": []
     },
     {
+      "name": "dify-canary",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "tags": [
+          "l3-tool"
+        ]
+      },
+      "does": "私域 Dify canary chatbot(hy3-preview)—— L3 承载机 → agentgateway 接线验证件",
+      "license": null,
+      "source": "docs/l3-host-tailnet-onboarding-runbook.md",
+      "note": "经 l3-bridge(172.18.0.1:2280→L3:80)到达 L3 私域 Dify;server_code 可 refresh 轮换",
+      "category": null,
+      "endpoint": "http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp",
+      "consumers": [
+        "mcp-canary"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "mcp-canary"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "idea-factory-top3",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "tags": [
+          "l3-tool",
+          "idea-factory"
+        ]
+      },
+      "does": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
+      "license": null,
+      "source": "docs/design/dify-integration.md",
+      "note": "由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 HITL 主力,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md",
+      "category": null,
+      "endpoint": "http://172.18.0.1:8100/mcp",
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
       "name": "notion",
       "kind": "mcp",
       "labels": {
@@ -678,6 +822,7 @@
       "labels": {
         "kind": "mcp",
         "hand": "*",
+        "tier": 0,
         "project": "*",
         "division": "engineering",
         "tags": [
@@ -786,6 +931,7 @@
         "frontend",
         "growth",
         "marketing-lead",
+        "mcp-canary",
         "mongolist",
         "notebook-editor",
         "pm",
@@ -798,7 +944,7 @@
         "social-media",
         "support"
       ],
-      "consumer_count": 22,
+      "consumer_count": 23,
       "health": [],
       "consumers_direct": [],
       "consumers_inherited": [
@@ -813,6 +959,7 @@
         "frontend",
         "growth",
         "marketing-lead",
+        "mcp-canary",
         "mongolist",
         "notebook-editor",
         "pm",
@@ -1667,6 +1814,7 @@
       "kind": "mcp",
       "labels": {
         "kind": "mcp",
+        "tier": 0,
         "hand": "*",
         "project": "*",
         "division": "engineering",
@@ -2793,8 +2941,11 @@
       "resources": {
         "skill": [
           "github",
+          "learn-from-agency-agents",
+          "learn-from-yao",
           "research",
           "skill-creator",
+          "skill-eval-gate",
           "team-ops-lifecycle"
         ],
         "mcp": [
@@ -2871,6 +3022,22 @@
         "cc-plugin": [
           "anthropics-skills/document-skills",
           "claude-obsidian/claude-obsidian"
+        ]
+      }
+    },
+    {
+      "name": "mcp-canary",
+      "division": "meta",
+      "hand": "claude-code",
+      "is_orchestrator": false,
+      "does": "接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。",
+      "resources": {
+        "skill": [],
+        "mcp": [
+          "dify-canary"
+        ],
+        "cc-plugin": [
+          "anthropics-skills/document-skills"
         ]
       }
     }

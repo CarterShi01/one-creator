@@ -300,4 +300,11 @@ roles:
   bind:
   - {cc-plugin: claude-obsidian/claude-obsidian}
 
+  # ── 接线验证件(throwaway,验完删)──
+- name: mcp-canary
+  labels: {hand: claude-code, project: "*", division: meta}
+  description: "接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。"
+  bind:
+  - {mcp: dify-canary}
+
 # Human-only(不建 agent,真人+专业 SaaS;见 roles/_HUMAN.md):founder-ceo · legal · accounting

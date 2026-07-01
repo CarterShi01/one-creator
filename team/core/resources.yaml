@@ -232,6 +232,33 @@ resources:
   identity: feishu-tenant
   metadata:
     source: docs/hand-lark.md
+- name: dify-canary
+  labels:
+    kind: mcp
+    hand: '*'
+    project: '*'
+    tags:
+    - l3-tool
+  description: 私域 Dify canary chatbot(hy3-preview)—— L3 承载机 → agentgateway 接线验证件
+  transport: http
+  endpoint: http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp
+  metadata:
+    source: docs/l3-host-tailnet-onboarding-runbook.md
+    note: 经 l3-bridge(172.18.0.1:2280→L3:80)到达 L3 私域 Dify;server_code 可 refresh 轮换
+- name: idea-factory-top3
+  labels:
+    kind: mcp
+    hand: '*'
+    project: '*'
+    tags:
+    - l3-tool
+    - idea-factory
+  description: idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）
+  transport: http
+  endpoint: http://172.18.0.1:8100/mcp   # 经 l3-bridge-top3 → L3 独立盒的 oc-dmz-proxy(gateway /cto 后端)
+  metadata:
+    source: docs/design/dify-integration.md
+    note: 由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 HITL 主力,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md
 - name: notion
   labels:
     kind: mcp
