@@ -1,0 +1,65 @@
+# OC 开放事项台账(TODO)
+
+> 项目级"挂着的事"单一清单 —— 已定但没做完 / 等某条件 / 等创始人拍板的开放项。
+> 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
+> 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
+
+最近更新:2026-07-01
+
+---
+
+## workflow v2(ADR 0054)
+
+### 并行异步扇出(fork 的 agent worker + 等齐)
+- **状态**:📌 已记,延后(ADR 0054 明列增量)
+- **归属**:CC(需要时做)
+- **堵点/why**:现 `run_graph` 挂起/恢复是单个 `__next__`(线性);并行需把恢复态升级成"一组在飞节点"。当前串行 agent 链(edges)已够用。
+- **下一步**:出现真需要并行派多卡的 workflow 时再做。
+- **引用**:`docs/adr/0054-*.md` §实现状态 🔲 · `workflows/scripts/workflow_v2.py`
+
+---
+
+## idea-factory 数据通路
+
+### idea-top3-to-cto 每日 cron(注册与否)
+- **状态**:⏸ 等创始人拍板(A 先不注册 / B 照常注册 / C 先修北京)
+- **归属**:创始人决策
+- **堵点/why**:北京 idea-factory 的 top-3 是陈数据(2026-06-15,未再生成)→ 每日跑会从同一份陈数据反复建 cto 卡=噪音。workflow 本身 as-code 已就绪(定 idea-factory 板 + `idea-top3-cron.sh` 已装 `$HERMES_HOME/scripts/`,cron 未注册)。
+- **下一步**:定 A/B/C;若 A/C,待北京生成恢复后 `hermes cron create ... --script idea-top3-cron.sh`。
+- **引用**:`workflows/idea-top3-to-cto.yaml` · `workflows/scripts/idea-top3-cron.sh`
+
+### 北京侧 top-3 生成 cron 恢复
+- **状态**:🔴 未做(数据不新的根因)
+- **归属**:创始人 / 北京暴露机(CC 够不到)
+- **堵点/why**:北京 idea-factory 的当天榜生成 cron 近期没在跑;下游一切(消毒代理/workflow)拉到的都是陈数据。
+- **下一步**:登北京暴露机确认/拉起生成 cron。
+- **引用**:`docs/design/dify-integration.md` §4a
+
+---
+
+## L3 / 安全分区
+
+### L3 proxy 主机防火墙 egress-only(可选加固)
+- **状态**:☐ 未做(非阻塞,纵深加固)
+- **归属**:创始人(碰硬门⑦:动网络栈)
+- **堵点/why**:主隔离已由 tailnet ACL 提供(`L3→大脑` default-deny);L3 ufw 当前 inactive。加主机层 egress-only(只准出向北京、deny 核心内部)是纵深加固,但错规则会锁死 SSH,需谨慎。真 IP/端口走 gitignored baseline.local。
+- **下一步**:按 runbook §3c 在 L3 配 ufw egress 白名单 + 负向验证。
+- **引用**:`docs/l3-dmz-proxy-deployment-runbook.md` §3c · `docs/core-zone-firewall-baseline.local.md`(gitignored)
+
+### 私域 Dify 去留
+- **状态**:⏸ 等创始人拍板
+- **归属**:创始人决策
+- **堵点/why**:它当初为"安全中转"引入,但该角色已归瘦 Python 消毒代理(小 TCB 更安全)。私域 Dify 只剩"叶子 LLM 工作流→MCP tool"这一甜区价值(可视化调 prompt / RAG / 分支)。有此类叶子流需求→留并正名为"核心区叶子工具工作室";无→下线(canary 已证接线,flows 在 git,重起成本低)。
+- **下一步**:定"近期有没有一条要用可视化/RAG 的单工具流";据此留/下线。
+- **引用**:memory「DMZ消毒proxy的安全边界」· `docs/design/dify-integration.md` §4
+
+---
+
+## team 注册表清理
+
+### canary 接线验证件下线(throwaway,验完删)
+- **状态**:☐ 未做(接线已验完,可清)
+- **归属**:CC(创始人确认后)
+- **堵点/why**:`mcp-canary` 角色 + `dify-canary` 资源 + agentgateway `/mcp-canary` 路由 = 当初验"网关→L3 私域 Dify"接线的一次性件,已验通。留着是注册表噪音。**但**若"私域 Dify 去留"定为保留,dify-canary/mcp-canary 可能转正,故先等那条决策。
+- **下一步**:待"私域 Dify 去留"定案 → 删 canary 三件(roster 角色 / resources 资源 / config.yaml 路由)+ 重生成 .gen。
+- **引用**:`team/core/roster.yaml`(mcp-canary)· `team/core/resources.yaml`(dify-canary)· `external/gateway/agentgateway/config.yaml`(/mcp-canary)
