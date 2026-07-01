@@ -53,5 +53,6 @@
 | [0047](0047-resource-three-layers-profile-self-contained-distribution.md) | 资源三层模型(底座/资源/profile)+ profile 自包含分发 + gateway per-profile 工具收窄 | ✅ accepted | 2026-06-24 | founder, architect |  |
 | [0048](0048-two-usage-modes-strictness-follows-autonomy.md) | 两使用模式 — 严格度随自治度(A严/B松)+ squad↔roster 边界 + B→A 上匝道 | ✅ accepted | 2026-06-24 | founder, architect |  |
 | [0049](0049-idp-standards-layer-and-records-rename.md) | 认下 IDP 标准层 + adr/ 正名 records/ + 补 product 根 + CI 只守形 | ✅ accepted | 2026-06-25 | founder, architect |  |
+| [0050](0050-enable-unification-two-stage-materialize-and-runtime-gate.md) | enable 统一:全局物化(阶段一)+ 运行期门(阶段二)+ squad 单写,策略内核 hand-neutral | ✅ accepted | 2026-06-27 | founder, architect |  |
 | [0051](0051-resource-governance-two-fields-tier-priority-usage-popcon.md) | 资源治理双字段:声明 tier(Priority)+ 实测 usage(popcon);tier-0 = profile-less 共享货架 | ✅ accepted | 2026-06-30 | founder, architect |  |
 | [0052](0052-external-learning-source-provenance-registry-and-subagent-eval-gate.md) | 外部学习源溯源(provenance)+ 学习源注册表 + 入册前 subagent 评估门(扩 0046) | ✅ accepted | 2026-06-30 | founder, architect |  |

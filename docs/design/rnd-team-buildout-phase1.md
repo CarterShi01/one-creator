@@ -1,3 +1,9 @@
+---
+doc: design
+title: "研发团队部门建设 · Phase 1 报告 — GitHub 调研 + as-code diff(未部署)"
+last_reconciled: "2026-06-27"
+---
+
 # 研发团队部门建设 · Phase 1 报告
 
 > 状态:建议 + 已验证 as-code diff(**未部署、未 push**;部署=硬门⑦,创始人 review 后自行跑)
