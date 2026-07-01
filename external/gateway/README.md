@@ -43,16 +43,28 @@ docker run --rm --network one-creator_hermes-net --entrypoint /opt/hermes/.venv/
 - **MCP 数据面**:`127.0.0.1:8955` → `/mcp`(三客户端共指)
 - **Admin UI / Playground**:`127.0.0.1:15000/ui`(可视化看聚合的 server/工具、交互测 MCP)
 
-## 加一个真叶子(= 加集成的常态:配置,不写码)
+### ⚠️ 部署纪律:只从 master worktree 起(防漂移)
 
-编辑 `agentgateway/config.yaml` 的 `targets`,加一行指向叶子 MCP server(社区/官方的从目录拉、自托管;OC 自写的如 recall 用 FastMCP):
+agentgateway 必须从 **master(`workspace/one-creator`)的 compose** 起,**别从 feature worktree**(如 `one-creator-work`)。否则它挂那个 worktree 的 `config.yaml`,你在 master 改 config-as-code **不生效**(2026-07-01 踩过:agentgateway 挂在 `one-creator-work` 导致新路由 404、排障半天)。
+- **查它挂哪个 worktree**:`docker inspect oc-agentgateway --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' | grep config`
+- **修漂移**:`docker rm -f oc-agentgateway` + 从 master compose `up -d agentgateway`(只重建它,不碰别 worktree 的脏改动)。
+- 通用:配置改了不生效,先 `docker inspect` 看容器挂的是哪个 worktree,别假设 = master。
 
-```yaml
-          - name: lark              # → 工具变成 lark_*(飞书文档/日历;消息走原生 adapter 不在这)
-            mcp: { host: http://oc-lark-mcp:3000/mcp }
-```
+## 加一个真叶子(config-as-code,★不手改 config.yaml)
 
-**只有 OC 独有逻辑才自写 MCP 叶子**(放 `external/mcp/`);多数 SaaS 社区已有 server,配置启用即可。
+`config.yaml` 是**生成物** —— `gen-gateway-config.py` 从 `team/core/roster.yaml` + `resources.yaml` 生成(ADR-0047:每 profile 一条 `/<profile>/mcp` 路由 = 其 bound leaf MCP 子集,per-consumer 收窄防工具铺平)。**手改 config.yaml 会被下次重生成覆盖**。改真相源 + 重生成:
+
+**A. 本机叶子(hermes-net 容器,如 lark)—— 零基建:**
+1. `resources.yaml` 登记:`kind: mcp` / `transport: http` / 非 `substrate` / `endpoint: http://oc-<svc>:<port>/mcp`
+2. `roster.yaml` bind 给消费 role:`bind: - {mcp: <name>}`
+3. `python3 external/gateway/agentgateway/gen-gateway-config.py --out external/gateway/agentgateway/config.yaml` → 重启 agentgateway
+
+**B. 跨机叶子(另一台机上的 MCP,如 L3 私域 Dify)—— 多一次性一条桥:**
+- compose 里加 `l3-bridge`(`network_mode: host` + socat,借宿主 tailscale 直达远程机)——**一台远程机一条、该机全部 MCP 共享**,不是每 MCP 一条;远程机真 IP 走 gitignored `.env` 的 `L3_HOST_IP`(见 `docker-compose.agentgateway.yml` + `.env.example`)。
+- 之后 `endpoint` 用经桥的 `http://172.18.0.1:2280/mcp/server/<code>/mcp`,其余同 A。
+- **完整实例**(建 Dify app → 发布 MCP `POST /apps/<id>/server` 拿 server_code → 桥 → 登记 → 绑 → regen → 端到端验证)见 [`docs/l3-host-tailnet-onboarding-runbook.md`](../../docs/l3-host-tailnet-onboarding-runbook.md) §7。
+
+**只有 OC 独有逻辑才自写 MCP 叶子**(放 `external/mcp/`);多数 SaaS 社区已有 server,登记启用即可。
 
 ## 客户端怎么接(三客户端,L1 不变量)
 

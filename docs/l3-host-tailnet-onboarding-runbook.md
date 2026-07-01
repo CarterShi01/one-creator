@@ -75,5 +75,21 @@ WantedBy=multi-user.target
 
 ## 6. 下一步(不在本 runbook):部署 L3 栈
 - **私域 Dify + 自定义 MCP + 重型 L3** → 见 [`design/dify-integration.md`](design/dify-integration.md) §4(私域实例)。私域版部署细节可仿 [`dify-deploy-runbook.md`](dify-deploy-runbook.md)(注意:那篇是**北京公网**实例,信任区/no-straddle 假设不同,别照搬安全边界)。
-- **大脑注册这些 L3 MCP**:经 `hermes-home/config.yaml` 的 `mcp_servers:`(脑侧消费)或手侧 `.claude.json`(看消费者是谁)。届时回 §2 给 brain→L3 加对应端口 grant。
-```
+- **大脑注册这些 L3 MCP**:见 §7(统一经 agentgateway,非直接 mcp_servers)。
+
+## 7. ✅ 把 L3 MCP 接进 agentgateway(已端到端验证:Dify canary 2026-07-01)
+
+外部 MCP 统一经 **agentgateway 单入口**暴露(创始人架构主轴,ADR-0044)。完整配方(Dify 为例,实测通:消费方经 gateway 调 → Dify → LKEAP hy3-preview → 混元回答):
+
+1. **Dify 建 app + 发布 MCP**(console API,UI 够不到时):
+   - `POST /console/api/apps` `{name, mode:"chat"}` → `app_id`(自动绑已配模型 hy3-preview)
+   - `POST /console/api/apps/<app_id>/server` `{description, parameters:{}}` → **`server_code`**
+   - MCP 端点 = `http://<L3>:80/mcp/server/<server_code>/mcp`(Streamable HTTP)
+   - (Dify console API 认证坑:密码 base64、token 走 cookie、GET 也要 X-CSRF-Token —— 详见项目记忆)
+2. **跨机桥**(声明式,★一台机一条、该机全部 MCP 共享):compose 的 `l3-bridge`(`network_mode:host` socat,`172.18.0.1:2280 → L3:80`);L3 真 IP 走 gitignored `.env` 的 `L3_HOST_IP`。
+3. **登记**:`team/core/resources.yaml` 加(`kind: mcp`/`transport: http`/非 `substrate`/endpoint 经桥 `http://172.18.0.1:2280/mcp/server/<code>/mcp`)。
+4. **绑**:`team/core/roster.yaml` 给消费 role `bind: - {mcp: <name>}`。
+5. **重生成 + 重启**:`gen-gateway-config.py --out config.yaml` → 重建 agentgateway(★**从 master compose**,防 worktree 漂移,见 [`../external/gateway/README.md`](../external/gateway/README.md) 部署纪律)。
+6. **验证**:消费方连 `http://oc-agentgateway:3000/<profile>/mcp`(容器内)或 `127.0.0.1:8955/<profile>/mcp`(host)→ initialize + tools/list 看到工具 → tools/call 得回答。
+
+> ⚠️ `config.yaml` 是生成物(ADR-0047),**别手改**。稳态成本:加一个 MCP = `resources.yaml` +1 行;接一台新机 = 一次性一条桥。真 IP/server_code 处置见项目安全纪律。
