@@ -27,6 +27,22 @@
 #   permission_modes 引擎自身权限档(映射 L6 裁决)
 #   routing          choose-engine 何时选它
 #   caveat           坑
+#
+# ── flat-artifact-kinds capability-matrix(projection.emit;吸收原 apply.sh command/hook 特判)──
+# 每手 projection.emit 逐 flat-kind(command/hook)声明投影策略:native(原生 emit)| degrade(降级)| skip(不投)。
+# 清单由 render/emit.py 按 hand-global 作用域从 resources.yaml 解析(kind:command/hook,hand ∈ {'*',该手});
+# 各 adapter(cc/apply.sh · codex/apply.sh)按策略落盘,平台机制留各 adapter(加一路手 = 写它的 adapter)。
+#
+# 平台中立 hook intent 词汇(原 render/hooks.yaml 已退役,声明迁入 resources.yaml,词汇迁此):
+#   session-start   会话开场注入一次(standing 纪律,整会话有效)
+#   periodic-nudge  会话中周期/节流注入(提醒类,不打断)
+#   post-turn       每轮结束后注入(回合级反馈)
+#   pre-tool        工具调用前注入/把关(缺口检测类;常配 matcher 省全局开销)
+# CC 的 intent→事件映射(cc/apply.sh INTENT_TO_CC_EVENT):
+#   session-start→SessionStart · periodic-nudge→UserPromptSubmit · post-turn→PostToolUse · pre-tool→PreToolUse
+#   ★additionalContext(非阻塞注入)仅 SessionStart/UserPromptSubmit/PostToolUse 合法,Stop 非法 → 纪律类落 session-start。
+# hook gate(脚本侧实现):oc-board-live=cwd 解析 board 有活卡才激活 · oc-project=任何 OC 项目就激活。
+# Codex(emit.hook=degrade):无 hook → hook 降级成 AGENTS.md standing 指令;command 降级成 oc-commands/ spec + 指针。
 
 hands:
   # ADR 0034:Hermes 是 team/ 中立顶点下的一条【平级 adapter】(hand:none 角色的执行器)。
@@ -51,6 +67,9 @@ hands:
         rules_file: "SOUL.md"
         mcp: "config.yaml mcp_servers(resources.json.mcp → resources.yaml 端点)"
       ambient: {supported: true, mechanism: "Hermes 原生(cron/background_review/dispatcher)"}
+      emit:                              # flat-artifact-kinds capability-matrix
+        command: skip                    #   动词在 Hermes 原生(跟 orchestrator 对话即拆派)→ OC 不投 command
+        hook: skip                       #   Hermes 有原生 cron/background_review(非 CC bash impl)→ OC flat-kind 投影器不投;原生 ambient 归脑自身
       projector: self                    # 后端:gen-profiles.py(OC 自投)
       adapter: hermes                    # 派发器平台名(= 本表键)
     invoke:
@@ -98,6 +117,10 @@ hands:
         rules_file: "CLAUDE.md"
         mcp: "native(.mcp.json / claude mcp add)"
       ambient: {supported: true, mechanism: "cc-hooks(SessionStart/UserPromptSubmit/PreToolUse)"}
+      emit:                              # flat-artifact-kinds capability-matrix:flat-kind(command/hook)逐类型投影策略。
+        command: native                  #   native → ~/.claude/commands/<name>.md(CC slash;render/emit.py 给清单,cc/apply.sh 落盘)
+        hook: native                     #   native → settings.json 事件 + ~/.claude/hooks/oc-<name>.sh(= ambient.supported:true)
+        # 微增量(flat-artifact-kinds §9,可选,MVP 未实现):skill_body_max: 0 · tool_name_case: CamelCase · model_alias: bare
       projector: ruler                   # 后端(ADR 0036):equip/scope 线经 ruler 投(rules+mcp+本地skill);
                                          #   worker/profile 线仍 self(cc/apply.sh 出收窄 subagent)。缺 ruler→guard 降级。
       ruler_agent: claude                # ruler apply --agents <id>(claude=Claude Code)
@@ -199,6 +222,10 @@ hands:
         #   codex mcp add <name> --url <URL> [--bearer-token-env-var X]  → 写 config.toml [mcp_servers.<name>] {url,...}
         mcp: "native streamable-http(codex mcp add --url / config.toml [mcp_servers].url)"
       ambient: {supported: false, mechanism: "none(无 hook → 降级成 AGENTS.md standing 指令)"}
+      emit:                              # flat-artifact-kinds capability-matrix
+        command: degrade                 #   无 slash → 降级:$CODEX_HOME/oc-commands/<name>.md + AGENTS.md 指针(有此意图时读 spec 照做)
+        hook: degrade                    #   无 hook → 降级:AGENTS.md standing 指令(= ambient.supported:false)
+        # 微增量(可选):skill_body_max: 8192(超则切分溢出 references/)· tool_name_case: none · model_alias: gpt-5 系
       projector: ruler                   # codex 在 ruler 名单 → ruler 投(在场免写,缺则 self 降级)
       ruler_agent: codex                 # ruler apply --agents <id>(codex=Codex CLI)
       adapter: codex                     # 派发器平台名 = bridge/codex/apply.sh

@@ -1,7 +1,7 @@
 ---
 description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
 argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
-surfaces: [cc, codex]   # per-hand 物化;不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段=座舱面(team_commit cockpit-only)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段=座舱面(team_commit cockpit-only)。
 ---
 
 # /work — OC 工作模式(看板 / 卡)

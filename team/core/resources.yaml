@@ -787,3 +787,104 @@ resources:
   license: Apache-2.0
   metadata:
     source: https://github.com/product-on-purpose/pm-skills
+
+# ─────────────────────────────────────────────────────────────────────────────
+# flat-artifact-kinds:command / hook 升为一等 kind(与 skill/mcp/cc-plugin 平级注册)。
+#   · command = 用户编排入口(有可移植本体 core/commands/<name>.md);投哪些手/native-slash 还是降级
+#               由 hands.yaml capability-matrix(projection.emit.command)决定,不再靠 frontmatter surfaces。
+#   · hook    = harness 事件自动化(plumbing;无可移植本体,CC impl 留 render/cc/hooks/<file>);
+#               native 与否由 hands.yaml projection.ambient.supported(= emit.hook)决定,Codex 降级 AGENTS standing。
+#   两者均 tier:0(hand-global 货架,豁免孤儿 E5)。解析走 hand-global(render/emit.py),非 per-role RESOURCE_KINDS。
+#   平台中立 intent 词汇 + gate 语义 + CC 事件映射:见 render/hands.yaml capability-matrix 段(原 hooks.yaml 已退役)。
+# ── command(4:四轴正交基;控制面 tier:0)──
+- name: work
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
+  argument_hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+  metadata: {nature: capability}
+- name: team
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文"
+  argument_hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"
+  metadata: {nature: capability}
+- name: learn
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "把这次 session 踩的坑/摸出的流程,蒸馏成一条 skill,经你确认后写进 team 资源中心(唯一真相源)"
+  argument_hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
+  metadata: {nature: capability}
+- name: brain
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "脑速览 / 上手指引:OC 给这只编码手(CC/Codex…)加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)"
+  argument_hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|persona|tools]"
+  metadata: {nature: capability}
+# ── hook(harness 事件自动化;plumbing;impl 相对 render/cc/hooks/;全 tier:0 global)──
+- name: session-start
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
+  intent: session-start
+  file: session-start.sh
+  gate: oc-board-live
+  metadata: {nature: plumbing}
+- name: report-back
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)"
+  intent: session-start
+  file: report-back.sh
+  gate: oc-board-live
+  metadata: {nature: plumbing}
+- name: reflux-deposit
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "自动学习(Line B):任何 OC 项目的会话里,每 ~20min 提醒一句『刚才有值得记的就 learn_deposit 一句话』。攒进每周 Hermes 提炼(放角色 profile 当候选)。判断只上浮会改变未来做法的;无则免。"
+  intent: periodic-nudge
+  file: reflux-deposit.sh
+  gate: oc-project
+  metadata: {nature: plumbing}
+- name: board-feedback
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
+  intent: periodic-nudge
+  file: board-feedback.sh
+  gate: oc-board-live
+  metadata: {nature: plumbing}
+- name: gate-discipline
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用"
+  intent: session-start
+  file: gate-discipline.sh
+  gate: oc-project
+  metadata: {nature: plumbing}
+- name: squad-gate
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "squad 运行期门(ADR 0050 两阶段统一):全加载下,非本项目 squad 的 OC 管辖资源(profile/skill/mcp)调用→permissionDecision:deny;只 police OC 管辖资源(非 OC 工具放行);enable 改缓存即即时生效(门 live 读)。策略内核 squad_policy.py(hand-neutral)"
+  intent: pre-tool
+  file: squad-gate.sh
+  matcher: "Agent|Task|Skill|mcp__.*"
+  metadata: {nature: plumbing}
+- name: squad-restore
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "squad 缓存刷新(ADR 0038/0039):会话开场按 slug 从脑拉 squad→刷新本地 squad 缓存(给 PreToolUse 门 live 读);脑不可达保留旧缓存。不再搬 agent 文件(全加载)"
+  intent: session-start
+  file: squad-restore.sh
+  metadata: {nature: plumbing}
+- name: equip-init
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集→/equip 装(capability-projection Phase D)"
+  intent: session-start
+  file: equip-init.sh
+  gate: oc-board-live
+  metadata: {nature: plumbing}
+- name: equip-suggest
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐→/team enable 开,别硬撑/别铺平"
+  intent: periodic-nudge
+  file: equip-suggest.sh
+  gate: oc-board-live
+  metadata: {nature: plumbing}
+- name: equip-gap
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "(预留)缺口检测:检到想用却没装的能力→提示 /equip;需更深集成,暂关"
+  intent: pre-tool
+  file: equip-gap.sh
+  gate: oc-board-live
+  enabled: false
+  metadata: {nature: plumbing}

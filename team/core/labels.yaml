@@ -13,7 +13,9 @@
 dimensions:
   kind:                                    # 资源类型判别(resource 专属;真·可分发资源)
     closed: true
-    values: [skill, mcp, cc-plugin]        # toolset/cli 已移出:引擎原生工具面/底座二进制,非可分发资源
+    values: [skill, mcp, cc-plugin, command, hook]   # toolset/cli 已移出(引擎原生工具面/底座二进制)。
+                                           #   command/hook = flat-artifact-kinds:command(用户编排入口·有本体·hand-global)+
+                                           #   hook(harness 事件自动化·plumbing·impl 每手·hand-global);解析走 hand-global 非 per-role(见 flat-artifact-kinds.md §4)。
 
   hand:                                    # 执行器轴(须对齐 hands.yaml 的 hands 键)
     closed: true

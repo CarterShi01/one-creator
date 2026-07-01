@@ -1,7 +1,9 @@
 # OC 手命令 spec(command-spec 单一源,#6)
 
-本目录的 `*.md` 是 OC 手命令的**单一真相源**(`/work` `/team` `/learn` `/brain`)。projector
-`team/bridge/project.sh cc --apply` 按每个 spec 的 frontmatter `surfaces:` 把它**物化进各只手**。
+本目录(`team/core/commands/`)的 `*.md` 是 OC 手命令 prompt 本体的**单一真相源**(`/work` `/team` `/learn` `/brain`)。
+命令自身作为 **`kind:command` 资源**登记进 `team/core/resources.yaml`(name+labels.hand+tier:0+argument_hint);
+投哪些手、native 装 slash 还是降级 = `render/hands.yaml` 的 **capability-matrix**(`projection.emit.command`)决定,
+不再靠 frontmatter `surfaces`(已退役,flat-artifact-kinds.md §5.1)。
 
 **四轴正交基(完整 + 封顶):** `/work`=执行 · `/team`=规划 · `/learn`=回流 · `/brain`=理解(只读·非功能)。
 前三"对脑做事",`/brain` "理解脑"。**`/brain` 是第 4 也是最后一个命令**——以后"读关于系统"的 meta 需求进它的 section,不开新命令。
@@ -27,12 +29,14 @@
 
 ## per-hand 物化(一份源 → N 只手)
 
-| `surfaces:` 含 | 物化到 | 状态 |
+| capability-matrix `emit.command` | 物化到 | 状态 |
 |---|---|---|
-| `cc` | `~/.claude/commands/<name>.md`(CC slash 命令) | 现行 |
-| `codex` | Codex 命令(`project.sh codex` 将来接同一份 spec) | 预留(第二只手) |
+| CC `native` | `~/.claude/commands/<name>.md`(CC slash 命令) | 现行 |
+| Codex `degrade` | `$CODEX_HOME/oc-commands/<name>.md` + AGENTS.md 指针(无 slash) | 现行(降级) |
+| Hermes `skip` | 不物化(动词在 Hermes 原生) | 现行 |
 
-frontmatter 缺 `surfaces` = 缺省 `[cc]`。**加命令 = 放个 .md(声明 surfaces),不改 projector。**
+**加命令 = 放个 `core/commands/<name>.md`(本体)+ `resources.yaml` 登记一条 `kind:command`(hand+tier:0+argument_hint);不改 adapter。**
+清单/策略由 `render/emit.py`(hand-global 解析)+ `hands.yaml` capability-matrix 统一给出(flat-artifact-kinds.md §5)。
 
 ## ⚠️ 绝不物化进 Hermes —— 这些动词在 Hermes 是【原生】
 

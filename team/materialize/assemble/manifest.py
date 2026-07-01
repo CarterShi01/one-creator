@@ -41,12 +41,16 @@ def _mcp_entry(name, registry=None):
             "endpoint": t.get("endpoint"), "identity": t.get("identity")}
 
 
-def _resources_block(skills, mcp_names, plugins=None, toolsets=None, registry=None):
+def _resources_block(skills, mcp_names, plugins=None, toolsets=None, registry=None,
+                     commands=None, hooks=None):
     return {
         "skills": sorted(skills or []),
         "plugins": sorted(plugins or []),
         "toolsets": list(toolsets or []),   # toolset 顺序非字典序无意义,保留 resolve 的 sorted
         "mcp": [_mcp_entry(n, registry) for n in sorted(mcp_names or [])],
+        # flat-artifact-kinds:command/hook 仅 hand-global 线(manifest_for_hand)填;profile/scope 恒空。
+        "commands": sorted(commands or []),
+        "hooks": sorted(hooks or []),
     }
 
 
@@ -127,6 +131,25 @@ def manifest_for_scope(project=None, hand=None, role=None, scope_select=None, su
     }
 
 
+def manifest_for_hand(hand, roster=None, registry=None):
+    """hand-global 线(flat-artifact-kinds §5.3):一只手 → Manifest(无 identity;
+    resources.commands/hooks 由 render/emit.py 按 hand-global 作用域填 —— = command/hook 打平进 IR 的载体)。
+    skill/mcp/cc-plugin 走 profile/scope 线(per-role/scope),不在此;故此处 skills/mcp/plugins 恒空。"""
+    sys.path.insert(0, os.path.join(TEAM, "materialize", "render"))
+    import emit  # hand-global 解析 + capability-matrix 策略层
+    reg = registry if registry is not None else rres.load_resources()
+    cmds = [r["name"] for r in emit.commands_for_hand(hand, reg)]
+    hks = [h["name"] for h in emit.hooks_for_hand(hand, reg)]
+    return {
+        "schema": SCHEMA,
+        "line": "hand",
+        "target": {"engine": engine_for_hand(hand), "hand": hand, "project": None},
+        "identity": None,
+        "enforcement": {"disabled_toolsets": [], "routing_scope": None},
+        "resources": _resources_block([], [], [], [], reg, commands=cmds, hooks=hks),
+    }
+
+
 # ── 便捷取值(下游不必各自解构)──
 def manifest_skills(m):
     return list(m["resources"]["skills"])
@@ -175,11 +198,25 @@ def selftest():
     if manifest_skills(m3) != ["notebook-gardening"]:
         errs.append(f"subset 收窄失败:{manifest_skills(m3)}")
 
+    # hand-global 线(flat-artifact-kinds):command/hook 进 IR;skill/mcp/plugin 恒空
+    mh = manifest_for_hand("claude-code", roster, reg)
+    if mh["line"] != "hand" or mh["identity"] is not None:
+        errs.append("manifest_for_hand:line 应=hand 且 identity=None")
+    if "work" not in mh["resources"]["commands"]:
+        errs.append(f"manifest_for_hand(cc).commands 应含 work:{mh['resources']['commands']}")
+    if "session-start" not in mh["resources"]["hooks"]:
+        errs.append(f"manifest_for_hand(cc).hooks 应含 session-start:{mh['resources']['hooks']}")
+    if mh["resources"]["skills"] or mh["resources"]["mcp"]:
+        errs.append("manifest_for_hand:skill/mcp 应恒空(它们走 profile/scope 线)")
+    # profile/scope 线不得带 command/hook(打平不泄漏进 per-role/scope)
+    if md["resources"].get("commands") or md["resources"].get("hooks"):
+        errs.append("profile 线 resources.commands/hooks 应恒空")
+
     # schema 一致性(若 jsonschema 在)
     try:
         import jsonschema
         s = json.load(open(os.path.join(_HERE, "manifest.schema.json"), encoding="utf-8"))
-        for m in (md, mc, m1):
+        for m in (md, mc, m1, mh):
             jsonschema.validate(m, s)
     except ImportError:
         pass
@@ -213,5 +250,10 @@ if __name__ == "__main__":
         project = args[i + 1]
         hand = args[i + 2] if len(args) > i + 2 else None
         print(json.dumps(manifest_for_scope(project=project, hand=hand), ensure_ascii=False, indent=2))
+        sys.exit(0)
+    if "--hand" in args:
+        i = args.index("--hand")
+        hand = args[i + 1] if len(args) > i + 1 else "claude-code"
+        print(json.dumps(manifest_for_hand(hand), ensure_ascii=False, indent=2))
         sys.exit(0)
     print(__doc__)

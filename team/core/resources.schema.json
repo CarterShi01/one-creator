@@ -77,6 +77,34 @@
             "type": "string",
             "description": "Agent Skills 标准 frontmatter:许可。"
           },
+          "argument_hint": {
+            "type": "string",
+            "description": "kind=command 专属:slash 命令参数提示(= CC frontmatter argument-hint)。"
+          },
+          "intent": {
+            "enum": ["session-start", "periodic-nudge", "post-turn", "pre-tool"],
+            "description": "kind=hook 专属:平台中立意图点(词汇/语义见 render/hands.yaml capability-matrix 段)。"
+          },
+          "file": {
+            "type": "string",
+            "description": "kind=hook 专属:CC impl 脚本名,相对 render/cc/hooks/(per-hand 实现件;非可移植本体)。"
+          },
+          "gate": {
+            "type": "string",
+            "description": "kind=hook 选填:激活门(oc-board-live=有活卡才触发 / oc-project=任何 OC 项目)。"
+          },
+          "matcher": {
+            "type": "string",
+            "description": "kind=hook 选填:CC 工具名匹配(如 pre-tool 只在 Agent|Task|Skill|mcp__.* 触发,省全局开销)。"
+          },
+          "scope": {
+            "enum": ["global", "role", "project"],
+            "description": "kind=hook 选填(默认 global):role/project=范式预留,adapter 暂只物化 global。"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "kind=hook 选填(默认 true):false=声明但不物化。"
+          },
           "metadata": {
             "type": "object",
             "description": "Agent Skills 标准扩展槽:spec 外的元数据(note=注释)。非承重。provenance 见下(ADR 0052;顶层只放协议标准信封,自定义出处沉 metadata)。",

@@ -6,7 +6,7 @@
   "required": ["schema", "line", "target", "resources"],
   "properties": {
     "schema": {"const": "oc.manifest/1"},
-    "line": {"enum": ["profile", "scope"]},
+    "line": {"enum": ["profile", "scope", "hand"]},
     "target": {
       "type": "object",
       "required": ["hand"],
@@ -42,6 +42,8 @@
         "skills": {"type": "array", "items": {"type": "string"}},
         "plugins": {"type": "array", "items": {"type": "string"}},
         "toolsets": {"type": "array", "items": {"type": "string"}},
+        "commands": {"type": "array", "items": {"type": "string"}, "description": "flat-artifact-kinds:hand-global command 名(仅 line=hand 填;profile/scope 恒空)。"},
+        "hooks": {"type": "array", "items": {"type": "string"}, "description": "flat-artifact-kinds:hand-global hook 名(仅 line=hand 填;profile/scope 恒空)。"},
         "mcp": {
           "type": "array",
           "items": {

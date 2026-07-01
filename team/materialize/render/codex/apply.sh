@@ -36,7 +36,11 @@ HOME = os.path.expanduser(os.environ.get("OC_CODEX_HOME") or os.environ.get("COD
 roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
-ambient = yaml.safe_load(open(os.path.join(team, "materialize", "render", "hooks.yaml"), encoding="utf-8")) or {}
+# flat-artifact-kinds:command/hook 清单从 render/emit.py hand-global 解析(resources.yaml),策略从 capability-matrix。
+sys.path.insert(0, os.path.join(team, "materialize", "render"))
+import emit as _emit
+_hook_strat = _emit.emit_strategy("codex", "hook")        # degrade(Codex 无 hook → AGENTS standing)
+_codex_hooks = _emit.hooks_for_hand("codex") if _hook_strat != "skip" else []
 
 # 活动项目 slug:复用 brain-mcp 规范解析器(同 CC adapter,不另造)。
 active_slug = (os.environ.get("OC_PROJECT") or "").strip()
@@ -137,35 +141,30 @@ lines = [
     "",
     "## standing ambient 指令(Codex 无 hook → 由你自觉遵守;= CC 的 ambient hook 降级)",
 ]
-for h in (ambient.get("hooks") or []):
-    if not h.get("enabled", True) or h.get("scope", "global") != "global":
-        continue
-    lines.append(f"- **{h.get('intent')}**:{h.get('desc', h.get('name'))}")
+# hook 降级(capability-matrix emit.hook=degrade):emit.hooks_for_hand 已过滤 enabled+hand;此处再滤 scope。
+if _hook_strat == "degrade":
+    for h in _codex_hooks:
+        if h.get("scope", "global") != "global":
+            continue
+        lines.append(f"- **{h.get('intent')}**:{h.get('description', h.get('name'))}")
 
-# 命令降级(Codex 无 slash → 当创始人提这个意图时,读对应 spec 照做)。
-# bridge/commands/*.md 是平台中立单一 spec,按 frontmatter surfaces 投;含 'codex' 的降级成下面这段。
-cmd_dir = os.path.join(team, "materialize", "render", "commands")
+# 命令降级(capability-matrix emit.command=degrade;Codex 无 slash → 提该意图时读对应 spec 照做)。
+# 清单从 emit.commands_for_hand('codex')(resources.yaml kind:command,hand∈{'*',codex}),本体在 core/commands/;
+# description 从注册表取(不再解析 frontmatter surfaces)。spec 随 AGENTS.md ship 到盒子本地(盒子无 repo → 离线可读)。
+cmd_dir = os.path.join(team, "core", "commands")
 cmd_out = os.path.join(HOME, "oc-commands")   # 盒子本地 spec 副本(盒子无 repo → 随 AGENTS.md ship,指针指本地)
 cmd_lines = []
-if os.path.isdir(cmd_dir):
+if _emit.emit_strategy("codex", "command") == "degrade" and os.path.isdir(cmd_dir):
     os.makedirs(cmd_out, exist_ok=True)
-    for fn in sorted(os.listdir(cmd_dir)):
-        if not fn.endswith(".md") or fn == "README.md":
+    for _r in _emit.commands_for_hand("codex"):
+        _nm = _r["name"]
+        _src = os.path.join(cmd_dir, f"{_nm}.md")
+        if not os.path.isfile(_src):
             continue
-        txt = open(os.path.join(cmd_dir, fn), encoding="utf-8").read()
-        fm = {}
-        if txt.startswith("---"):
-            try:
-                fm = yaml.safe_load(txt.split("---", 2)[1]) or {}
-            except Exception:
-                fm = {}
-        if "codex" not in (fm.get("surfaces") or ["cc"]):
-            continue
-        # 把 spec 随 AGENTS.md ship 到盒子本地(盒子无 repo)→ 离线可读;AGENTS.md 只列指针,procedure
-        # 进单独文件按需读 = 不撑爆 always-on 上下文(per-hand 投影,不分裂单一源:源仍是 bridge/commands)。
-        open(os.path.join(cmd_out, fn), "w", encoding="utf-8").write(txt)
-        cmd_lines.append(f"- **/{fn[:-3]}**:{fm.get('description', '')}"
-                         f"(无 slash;有此意图时读 `$CODEX_HOME/oc-commands/{fn}` 照其步骤做)")
+        txt = open(_src, encoding="utf-8").read()
+        open(os.path.join(cmd_out, f"{_nm}.md"), "w", encoding="utf-8").write(txt)
+        cmd_lines.append(f"- **/{_nm}**:{_r.get('description', '')}"
+                         f"(无 slash;有此意图时读 `$CODEX_HOME/oc-commands/{_nm}.md` 照其步骤做)")
 if cmd_lines:
     lines += ["", "## 命令(Codex 无 slash → 提这意图时照对应 spec 做;spec 已随附 oc-commands/,离线可读)"] + cmd_lines
 
@@ -190,7 +189,7 @@ with open(agents_md, "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
 print(f"# [codex adapter] materialize → {HOME}")
-print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 hooks.yaml)")
+print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 resources.yaml kind:hook)")
 _squad_note = ("脑不可达/未判定→保守空" if squad_roles is None else
                ("未配置=B 全拦,无 .toml" if not _enabled else f"squad={_written}"))
 print(f"# agents/*.toml(subagents,只写本项目 squad,选 B):{len(_written)} 个 — {_squad_note}")

@@ -32,17 +32,17 @@ def fm_tools(agent_md):
 
 
 def expected_hooks_by_event():
-    """Derive expected installed hooks per CC event from the hooks.yaml registry (anti-drift:
-    don't hardcode counts — track whatever the registry declares enabled+global). Phase 3:
-    registry is platform-neutral (intent:), so map intent→CC event like the CC adapter does."""
-    import yaml
+    """Derive expected installed hooks per CC event from the unified resources.yaml registry
+    (flat-artifact-kinds: hook is a first-class kind, resolved hand-global via render/emit.py).
+    Anti-drift: don't hardcode counts — track whatever the registry declares enabled+global for
+    claude-code; map platform-neutral intent→CC event like the CC adapter does."""
+    sys.path.insert(0, os.path.join(REPO, "team", "materialize", "render"))
+    import emit as _emit
     INTENT_TO_CC_EVENT = {"session-start": "SessionStart", "periodic-nudge": "UserPromptSubmit",
                           "post-turn": "PostToolUse", "pre-tool": "PreToolUse"}
-    reg = yaml.safe_load(open(os.path.join(REPO, "team", "materialize", "render", "hooks.yaml"),
-                              encoding="utf-8")) or {}
     out = {}
-    for h in (reg.get("hooks") or []):
-        if not h.get("enabled", True) or h.get("scope", "global") != "global":
+    for h in _emit.hooks_for_hand("claude-code"):   # already filters enabled + hand
+        if h.get("scope", "global") != "global":
             continue
         ev, nm = INTENT_TO_CC_EVENT.get(h.get("intent")), h.get("name")
         if ev and nm:

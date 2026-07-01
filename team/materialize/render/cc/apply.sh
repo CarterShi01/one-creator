@@ -13,7 +13,7 @@ SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 TEAM_DIR="${TEAM_DIR:-$(cd "$(dirname "$SELF")/../../.." && pwd)}"
 
 python3 - "$TEAM_DIR" <<'PY'
-import json, os, re, shutil, sys
+import json, os, shutil, sys
 import yaml
 
 team = sys.argv[1]
@@ -105,38 +105,35 @@ for _r in roles:
             if os.path.exists(_ap):
                 os.remove(_ap)
 
-# 命令(#6 per-hand 物化):commands/*.md 是单一 spec 源;按 frontmatter `surfaces:` 决定物化到哪些手。
-# cc --apply 只装声明含 "cc" 的(缺省=[cc])。**绝不物化进 Hermes**——动词在 Hermes 是原生(见 commands/README.md)。
-# Phase 1:命令 spec 提层到 bridge/commands(平台中立,不再挂 cc/ 下;按 surfaces 投到各手)。
-_cmddir = os.path.join(team, "materialize", "render", "commands")
-def _cmd_surfaces(_p):
-    try:
-        _m = re.match(r"^---\n(.*?)\n---", open(_p, encoding="utf-8").read(), re.S)
-        if not _m:
-            return []   # 无 frontmatter(如 README.md)→ 不是命令 spec,不物化
-        _s = (yaml.safe_load(_m.group(1)) or {}).get("surfaces")
-        return _s if isinstance(_s, list) and _s else ["cc"]
-    except Exception:
-        return []
-for _f in sorted(os.listdir(_cmddir)):
-    if _f.endswith(".md") and "cc" in _cmd_surfaces(os.path.join(_cmddir, _f)):
-        shutil.copyfile(os.path.join(_cmddir, _f), os.path.join(HOME, "commands", _f))
+# 命令(flat-artifact-kinds:command 一等 kind):清单从 render/emit.py hand-global 解析
+# (resources.yaml kind:command,hand ∈ {'*',claude-code}),策略从 hands.yaml capability-matrix
+# (projection.emit.command);本体在 core/commands/<name>.md。不再 listdir + 读 frontmatter surfaces。
+# **绝不物化进 Hermes**——动词在 Hermes 原生(matrix hermes.emit.command=skip;见 commands/README.md)。
+sys.path.insert(0, os.path.join(team, "materialize", "render"))
+import emit as _emit
+_cmddir = os.path.join(team, "core", "commands")
+if _emit.emit_strategy("claude-code", "command") == "native":
+    for _r in _emit.commands_for_hand("claude-code"):
+        _src = os.path.join(_cmddir, f"{_r['name']}.md")
+        if os.path.isfile(_src):
+            shutil.copyfile(_src, os.path.join(HOME, "commands", f"{_r['name']}.md"))
 # 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令(#4 /track 并入 /team;reflux→learn 改名)。只删点名的。
 for _dep in ("track.md", "reflux.md"):
     _dp = os.path.join(HOME, "commands", _dep)
     if os.path.isfile(_dp):
         os.remove(_dp)
 
-# hooks(声明驱动:读平台中立 bridge/hooks.yaml → intent 映射成 CC 事件 → 复制 oc-<name>.sh + 幂等合并)。
-# ★加 ambient 注入 = hooks/ 放脚本 + hooks.yaml 加一条;不改本 adapter(ADR 0007 ③物化,范式可扩展)。
-# intent→CC 事件映射(Phase 3):平台中立意图点落到 CC 自家 hook 事件;别的平台 adapter 各自映射/降级。
+# hooks(flat-artifact-kinds:hook 一等 kind):清单从 render/emit.py hand-global 解析
+# (resources.yaml kind:hook,hand ∈ {'*',claude-code},enabled != false),策略从 capability-matrix
+# (projection.emit.hook=native)→ intent 映射成 CC 事件 → 复制 oc-<name>.sh + 幂等合并 settings.json。
+# ★加 ambient 注入 = render/cc/hooks/ 放脚本 + resources.yaml 加一条 kind:hook;不改本 adapter(范式可扩展)。
 INTENT_TO_CC_EVENT = {
     "session-start": "SessionStart",
     "periodic-nudge": "UserPromptSubmit",
     "post-turn": "PostToolUse",
     "pre-tool": "PreToolUse",
 }
-hreg = yaml.safe_load(open(os.path.join(team, "materialize", "render", "hooks.yaml"), encoding="utf-8")) or {}
+_cc_hooks = _emit.hooks_for_hand("claude-code") if _emit.emit_strategy("claude-code", "hook") == "native" else []
 spath = os.path.join(HOME, "settings.json")
 settings = {}
 if os.path.exists(spath):
@@ -151,11 +148,9 @@ _oc_prefix = os.path.join(HOME, "hooks", "oc-")
 for _ev in list(settings.get("hooks", {}).keys()):
     settings["hooks"][_ev] = [e for e in settings["hooks"][_ev] if _oc_prefix not in json.dumps(e)]
 installed_hooks = []
-for h in (hreg.get("hooks") or []):
-    if not h.get("enabled", True):
-        continue
+for h in _cc_hooks:         # emit.hooks_for_hand 已过滤 enabled + hand;此处只再滤 scope
     if h.get("scope", "global") != "global":
-        continue            # role/project scope:范式预留,adapter 暂只物化 global(见 hooks.yaml)
+        continue            # role/project scope:范式预留,adapter 暂只物化 global(见 hands.yaml capability-matrix)
     nm, fil = h.get("name"), h.get("file")
     event = INTENT_TO_CC_EVENT.get(h.get("intent"))   # 平台中立 intent → CC 事件
     if not (nm and event and fil):

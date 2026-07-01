@@ -1,113 +1,284 @@
-# flat-artifact-kinds —— command/hook 升为一等 kind + capability-matrix 统一投影(提案)
+---
+doc: design
+title: "flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 驱动的统一投影"
+adrs: ["0045", "0036", "0007", "0047", "0051", "0052", "0034"]
+last_reconciled: "2026-07-01"
+---
 
-> **状态:提案 / 探索(2026-07-01),未决 —— 非现状。** 现状见 §3 与 [`team-layout.md`](team-layout.md)。
-> 本文由 reference 挖矿引出:`wshobson-agents`(转译器 capability-matrix)+ `mattpocock-skills`(invocation 分类学)。
-> **待创始人拍两个决策(§7)后转 ADR + 实施。** 下一会话处理。
-> provenance:derived_from `wshobson-agents` + `mattpocock-skills`(见 `team/reference/sources.yaml`)。
+# flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 统一投影
 
-## 1. 诉求
+> **状态:设计定稿(2026-07-01),实施在分支 `flat-artifact-kinds`,未合 master(等 review)。**
+> 本文取代同名提案(git 968043f):提案只到"待拍两决策";本文把两决策按 /goal 拍定、深挖 OC 现有 team 实现 + 两个 reference,给出**最小入侵**的落地设计 + 分阶段实施 + 测试。
+> provenance:derived_from `wshobson-agents`(capability-matrix)+ `mattpocock-skills`(invocation 分类学),见 `team/reference/sources.yaml`。
 
-把所有 artifact 类型**打平成一等平行 kind**(wshobson 式):`team/core/skills/` 目录已有,`command`/`hook` 也应有对等的家 + 对等的声明/物化,而不是像现在被特判在 resource 管线之外。
+## 0. 一页结论
 
-## 2. Reframe:"打平" ≠ 每 kind 语义相同
+- **打平 = command / hook 收进和 skill/mcp/cc-plugin 同一套「注册表 → 解析 → Manifest IR → 投影/降级」管线**,用**声明式 capability-matrix** 替掉 `apply.sh` 里手写的 command/hook 特判。诉求不是"制造一致行为",是"消除现有的特判不一致"(提案 §2 reframe 保留)。
+- **两决策(按 /goal「和参考项目一样」拍定)**:
+  - **A**:command = **独立一等 `kind:command`**(wshobson 方向,非 mattpocock 的 `invocation` facet 收敛)。
+  - **B**:hook 默认 **`tier:0` 全局货架**(plumbing,不逐角色绑;role/project scope 作范式预留)。
+- **关键设计取舍(本文对提案 §9 的唯一实质修正)**:command/hook **不进 `RESOURCE_KINDS`(per-role 解析),按 hand-global 作用域解析**。理由见 §4——它们是**每手全局面/plumbing**,不是**每 subagent 能力**;硬塞进 per-role 解析会把它们泄进 subagent profile frontmatter = **制造新特判**,与打平初衷相反。"打平 = 同一注册表 + 同一 IR + 同一 matrix 投影器",**不等于**"同一解析作用域"(呼应提案 §2:打平 ≠ 每 kind 语义相同)。
+- **入侵面**:新增 1 个薄模块(`render/emit.py`,决策层)+ 迁移文件位置(`render/commands/` → `core/commands/`;`render/hooks.yaml` 声明 → `resources.yaml`)+ 扩 3 个 enum/schema + 两个 `apply.sh` 的 command/hook 段**改数据源**(从 listdir/hooks.yaml → 注册表),执行代码几乎不动。核心解析/IR/投影器的既有契约**零破坏**。
 
-打平 = **同一条 `resolve → Manifest IR → projector → degrade` 管线,每个 kind 声明自己的 payload + 每手 emit/降级规则**(= wshobson 的 capability matrix)。**不是**"command/hook 要和 skill 行为一样"。
+---
 
-关键洞察:**现在 command/hook 被特判在管线之外**(`render/cc/apply.sh` 手写读 `render/commands/` + `render/hooks.yaml`)。**打平反而更一致**——把它们收进同一条管线、用声明式规则替掉特判代码。诉求不是"制造不一致",是"消除现有的特判不一致"。
+## 1. 现状(读码勘察,file:line 锚点)
 
-> 记录:早先曾判"command/hook 不是 resource"——那是在旧的分层前提(它们=脚手架)下成立;目标换成 wshobson 式统一后,打平才对。目标变,结论变。
+### 1.1 统一管线(skill/mcp/cc-plugin 已在其中)
 
-## 3. 现状(读码,手 2 勘察)
+```
+core/resources.yaml(注册表:name+labels.kind+kind-specific 字段)   ← 单一真相源(ADR 0036)
+  + core/skills/<name>.md(skill 的可移植 SKILL.md 本体)
+        │  labels.kind ∈ {skill, mcp, cc-plugin}(闭集,labels.yaml:16)
+        ▼
+resolve/roster_resolver.py
+  · RESOURCE_KINDS = ("skill","mcp","cc-plugin")           (roster_resolver.py:29)
+  · resolve_resources(role) → {kind:[name]}  (per-role;bindings ∪ bind,就近覆盖)  (:236)
+  · select_resources / resources_in_scope     (对称原语:同一 selector 跑在资源上)  (:459/:471)
+        ▼
+assemble/manifest.py
+  · manifest_for_profile(role)  → IR(identity + resources{skills/plugins/toolsets/mcp})  (:68)
+  · manifest_for_scope(project) → IR(无 identity,纯 resources)                          (:103)
+  · _resources_block()  = skills/plugins/toolsets/mcp                                    (:44)
+        ▼
+render/projector.py  project(manifest, engine)  按 hands.yaml projection.projector 分流  (:197)
+  · self  → OC 自投(Hermes=gen-profiles;CC 现行=cc/apply.sh)
+  · ruler → 外部扇出(rules+skill+mcp);缺则 guard 降级
+render/hands.yaml  每手投影描述符:projection.content{skills_dir,rules_file,mcp} + projection.ambient{supported,mechanism}
+render/cc/apply.sh    CC 的 self 后端(写 agents/;★另特判 commands + hooks)
+render/codex/apply.sh Codex 的 self 后端(写 AGENTS.md/agents.toml;★另特判 commands 降级 + hooks 降级)
+```
 
-**允许的 kind(定义处)**:`team/core/labels.yaml:16` `kind.values: [skill, mcp, cc-plugin]`(闭集)· `roster_resolver.py:29` `RESOURCE_KINDS = ("skill","mcp","cc-plugin")`。toolset/cli 已删(引擎原生工具面/底座二进制,非可分发资源)。
+### 1.2 command / hook —— 为何在管线之外(= 要打平的"特判")
 
-**resource 声明**:`resources.yaml` + `resources.schema.json`,必填 `name`+`labels.kind`;label 有 `kind/hand/project/division/tier/tags`;kind-specific 字段(mcp: transport/endpoint/identity · cc-plugin: license)。
+- **command 源** = `render/commands/*.md`(frontmatter `description`/`argument-hint`/`surfaces:[cc,codex]`)。**不在 resources.yaml、不进 IR、不可被 selector 选中**。
+  - CC:`cc/apply.sh:108-128` 直接 `listdir(render/commands)` → 按 frontmatter `surfaces` 含 `cc` → copy 到 `~/.claude/commands/`。
+  - Codex:`codex/apply.sh:145-170` 按 `surfaces` 含 `codex` → 降级成 AGENTS.md 指针 + copy spec 到 `$CODEX_HOME/oc-commands/`。
+- **hook 源** = `render/hooks.yaml`(平台中立 intent 注册表:`name/intent/file/scope/gate/matcher/enabled/desc`)。**不在 resources.yaml、全局**。
+  - CC:`cc/apply.sh:130-174` `INTENT_TO_CC_EVENT` 映射 + copy `render/cc/hooks/<file>` → `~/.claude/hooks/oc-<name>.sh` + 幂等合并 settings.json。
+  - Codex:`codex/apply.sh:140-143` 降级成 AGENTS.md standing 指令(遍历 `hooks.yaml`,只吐 desc)。
 
-**绑定**:`roster.yaml` 硬轴 `[hand, project]`;selector(`==/!=/~/in/and/or/not`)+ 个体 `bind`;`resolve_resources(role)` 返回 `{kind: [name...]}`(roster_resolver.py:236)。`tier:0` = 基础共享货架/装手全局/孤儿豁免(labels.yaml:32,如 a-browser/a-cu/a-win)。
+> 特判的代价:两个 adapter 各自硬编码"读哪个源、怎么 emit、怎么降级",数据源分散(listdir + hooks.yaml,不在注册表),**新增/校验 command/hook 无 as-code 覆盖**(validate_roster 看不见它们),也**不能被 selector/scope 统一处理**。
 
-**skill/mcp/cc-plugin 物化**:`resources.yaml → resolve → Manifest IR(manifest.py:44 resources block: skills/plugins/toolsets/mcp)→ projector(hands.yaml projection.content: skills_dir/rules_file/mcp)→ 每手`。Hermes=self(gen-profiles)、CC/Codex=ruler + self_supplement。
+### 1.3 现有能力矩阵雏形(`hands.yaml projection`)
 
-**command/hook —— 为何在系统外**:
-- command 源 = `render/commands/*.md`(frontmatter `surfaces:[cc,codex]`),**不在 resources.yaml、不进 IR、全局不可绑**;cc/apply.sh:108 直接 copy 到 `~/.claude/commands/`。
-- hook 源 = `render/hooks.yaml`(平台中立 intent 注册表:session-start/periodic-nudge/post-turn/pre-tool),**不在 resources.yaml、全局**;cc/apply.sh:130 `INTENT_TO_CC_EVENT` 映射 + 复制脚本 + 合并 settings.json;codex 无 hook → 降级 AGENTS.md standing。
+每手已声明(`render/hands.yaml`):
+- `projection.content` = `{skills_dir, rules_file, mcp}` —— 内容各格原生位(= wshobson 的 `context_file_name` + emit target)。
+- `projection.ambient` = `{supported, mechanism}` —— **已经是 hook 的 native/degrade 开关**(CC `supported:true` 装原生 hook;Codex `supported:false` 降级 AGENTS standing;Hermes `supported:true` = 原生 cron/background)。
 
-## 4. command / hook / skill 的本质(两个 reference 的相反抽象)
+**结论:capability-matrix 不用新建,`projection` 就是它的家。打平只需补 `command` 的 emit 策略这一格**(hook 的 native/degrade 已由 `ambient.supported` 表达)。
 
-- **species**:skill 与 command = **模型面 prompt 内容**(模型读);hook = **harness 面事件自动化**(确定性,harness 跑,非模型内容)。
-- **触发轴**:user-pull(command / user-invoked skill)· model-reach(model-invoked skill)· event-push(hook)。
-- skill 与 command **同 species**,差在**触发 + 丰满度**:command = 薄的 user-invoked skill(内容一多变 skill)。hook 是真正不同的那个。
-- **wshobson**:agent/skill/command/hook **4 类平级一等**,capability-flag 逐类型转译 + 降级(= 诉求的"都是 resource")。
-- **mattpocock**:相反,**收敛**——command = `disable-model-invocation:true` 的 skill(invocation facet),不单列。
-- 本提案取 wshobson 方向(创始人明确要分开的一等 kind),但用 mattpocock 的 invocation 角色做 skill↔command 消歧(§7 决策 A)。
+---
 
-## 5. wshobson 机制(手 1 勘察,可复用蓝图)
+## 2. reference 佐证(两源,已勘察)
 
-- **capability matrix**(`tools/adapters/capabilities.py`)= 每手一行 struct:`skills_native/agents_native/commands_native/hooks/...` + 格式字段 `skill_body_max_bytes / tool_name_case / bare_model_aliases / context_file_name` + `MODEL_ALIASES` + `TOOL_NAME_MAPS`。**= 降级逻辑的单一真相源。**
-- **逐类型 emit + 降级**:adapter 查 capability → 原生 emit 或降级。例:command 在 Codex 不原生 → **降级成 skill**(collision 检测);skill body >8KB → 切分溢出 `references/`;tool 名/model 别名按手重映射;权限块生成(CC `tools:` → OpenCode `permission:` deny)。
-- **IR-less**(adapter 直读 PluginSource dataclass)——⚠️**OC 更强:已有 Manifest IR(ADR 0036)**,不退回 IR-less。
-- 加一手 = 填一行 capability + 一个 adapter;加一类型 = 一个 source dataclass + 各 adapter 一条规则。单一真相源 plugins/,生成物 gitignore。
+### 2.1 wshobson-agents — capability-matrix 转译器(蓝图)
 
-## 6. 目标架构:5 个平级 kind,一条管线,capability-matrix 驱动
+`tools/adapters/capabilities.py:13-42` `@dataclass(frozen=True) Capability`:每 harness 一行 —— `skills_native/agents_native/commands_native/hooks/plugin_marketplace`(布尔原生位)+ `context_file_name/skill_body_max_bytes/tool_name_case/bare_model_aliases`(格式约束)。adapter 读 Capability → 原生 emit 或降级(`codex.py:442-503`:body >cap 切分溢出 `references/`、frontmatter 字段裁剪、tool 名/model 别名重映射、`sandbox_mode` 从 `tools:` 推断)。源 = authored-once markdown(`plugins/<p>/{agents,skills,commands}/`),`PluginSource/SkillSource/CommandSource` 三 dataclass 平级。
 
-| kind | 有本地文件体? | core/ 家 | 默认 scope | 每手投影面 |
-|---|---|---|---|---|
-| **skill** | ✅ | `core/skills/`(已有) | 角色可绑 / tier:0 | skills_dir |
-| **command** | ✅ | `core/commands/`(**新**) | 能力型可绑 / 控制面 tier:0 | slash 命令面(降级 skill/指针) |
-| **hook** | ✅ | `core/hooks/`(**新**) | 多为 tier:0 全局 | 原生 hook(降级 standing 指令) |
-| **cc-plugin** | ❌(外部 marketplace 引用) | 无(注册表项) | 角色可绑 | marketplace 装 |
-| **mcp** | ❌(endpoint) | 无(注册表项) | 角色可绑 / tier:0 | mcp 端点注册 |
+**对 OC 的意义**:OC 已有 Manifest IR + per-hand adapter(ADR 0036/0007),**不退回 wshobson 的 IR-less**。OC 只借**"capability-matrix 逐 kind 声明 emit/degrade"**这一个概念,落到既有 `hands.yaml projection`。wshobson 的 body-溢出 / model-别名 / tool-名重映射 = **微增量**(sources.yaml 已判"不值 ADR"),本文列为 §9 可选后续,不进 MVP。
 
-打平 = **统一注册进 resources.yaml(kind + labels)+ 统一走 Manifest IR + projector**。有文件体的(skill/command/hook)给 `core/<type>/` 目录;endpoint/外部引用的(mcp/cc-plugin)本就注册表项、无需目录。**"cc-plugin 也该有"——它已是平级 kind,只是无本地文件体故无目录;真正要补目录的是 command + hook。**
+### 2.2 mattpocock-skills — invocation 分类学(消歧规则)
 
-**心脏 = 把 wshobson capability matrix 吸进 `hands.yaml`**(替掉 apply.sh 特判):
+`.agents/invocation.md`:`disable-model-invocation:true` = user-invoked(描述人面、零 context load、只人能敲);省略 = model-invoked(描述模型面带触发词、占 context、模型/人/别的 skill 可达)。组合律:user-invoked 可调 model-invoked,不可调 user-invoked。
 
-| 每手声明 | CC | Codex | Hermes |
+**对 OC 的意义**:mattpocock 主张把 command **收敛**成 `invocation:user` 的 skill;OC 按决策 A 取**相反**方向(独立 kind),但**借其 invocation 语义做 skill↔command 消歧**(§3.2)。invocation 作为 **facet**(非新 kind)是廉价可加项,列 §9 后续,不进 MVP。
+
+---
+
+## 3. 目标架构:5 个平级 kind,一条管线,capability-matrix 驱动
+
+### 3.1 五 kind 的 payload 差异(打平 ≠ 语义相同)
+
+| kind | 可移植本体 | core/ 家 | 注册表 kind-specific 字段 | 默认 scope | 解析作用域 |
+|---|---|---|---|---|---|
+| **skill** | ✅ SKILL.md | `core/skills/`(已有) | —(license/metadata) | 角色可绑 / tier:0 | **per-role** |
+| **mcp** | ❌(endpoint) | 无(注册表项) | transport/endpoint/identity | 角色可绑 / tier:0 | **per-role** |
+| **cc-plugin** | ❌(marketplace 引用) | 无(注册表项) | license/url | 角色可绑 | **per-role** |
+| **command**(新) | ✅ prompt.md | `core/commands/`(**新**) | argument_hint | **tier:0 控制面**(能力型可绑=预留) | **hand-global** |
+| **hook**(新) | ❌(impl 每手) | 无(impl 留 `render/cc/hooks/`) | intent/gate/matcher/scope/enabled/file | **tier:0 全局**(决策 B) | **hand-global** |
+
+**要点**:
+- **command 像 skill**(有可移植 prompt 本体 → `core/commands/`);**hook 像 mcp/cc-plugin**(无可移植本体 —— impl 是每手的 CC bash,注册表只放中立声明 + 一个 `file` 指针,impl 留 `render/cc/hooks/`)。**故不为 hook 造 `core/hooks/` 本体目录**(修正提案 §6 表:hook 无可移植本体,与 mcp/cc-plugin 同类,不与 skill 同类)。
+- 打平 = 五 kind **统一注册进 resources.yaml(kind + labels)+ 统一走同一 IR + 同一 capability-matrix 投影器**。payload/作用域差异是**声明的**(每 kind 一行 emit+degrade 规则),不是特判代码。
+
+#### 3.1.1 物化的两种性质:内容搬运 vs 指针握手(为何 cc-plugin/mcp 无 `core/` 目录)
+
+"物化"对不同 kind 是**两种本质不同的动作**——这是理解"为什么 cc-plugin/mcp 声明式、无本地目录"的关键:
+
+| 性质 | kind | 物化 = 做什么 | OC 存不存副本 |
 |---|---|---|---|
-| `command_native` | ✅ `.claude/commands/` | ❌→降级 skill / AGENTS 指针 | ❌(动词原生,不投) |
-| `hook_native` | ✅ settings.json(26 事件) | ❌→降级 AGENTS standing | ✅ 原生 cron/background |
-| `skill_body_max` | 0 | 8192(切分溢出) | 0 |
-| `tool_name_case` / `model_alias` | CamelCase / bare | none / gpt-5 映射 | (脑侧原生) |
+| **内容搬运** | skill / command | OC 把**可移植本体** copy 进手的原生位(`.claude/skills/`、`.claude/commands/`) | ✅ 存(`core/` 有本体) |
+| **指针握手** | **cc-plugin / mcp** | OC **不搬内容**,只把声明指针递给手的**原生包管理器/连接器**,真正的下载与生效在手侧、从**源仓库/endpoint** | ❌ 零副本(无 `core/`) |
+| (居中) | hook | 声明进注册表(指针),但 CC impl 脚本 copy 进 `~/.claude/hooks/`(内容搬运,只是 impl 是每手件、非可移植) | 半:声明是指针,impl 是每手本体 |
 
-projector 读 matrix → 每 kind 按规则 emit 或降级。**apply.sh 里现有的降级(command→AGENTS 指针、hook→standing)本就在做,打平只是从手写代码提成 matrix 声明。**
+**cc-plugin 的"指针握手"具体两形态**(均 OC 零副本、从源生效):
+1. **配置模型**(hands.yaml `config.applied` 记的):把声明写进手 `settings.json`(`enabledPlugins` + `extraKnownMarketplaces`)→ CC 启动时自己从 marketplace 源装。
+2. **CLI 模型**(install-team.sh 实际走的,躲 settings 合并 bug #27247/#17832):OC 显式跑 `claude plugin marketplace add <repo>` + `claude plugin install <slug>@<market>` 到 profile config dir。
 
-## 7. 待拍的 2 个决策
+> 一句话:**cc-plugin = 声明式引用,OC 零内容物化;"物化"退化成一个薄薄的"把声明递给手原生包管理器"的握手,下载与生效都在手侧、从源仓库。** 这就是它与 mcp 同列"无 `core/` 目录"、而 skill/command 有本体目录的根本原因。mcp 同理(握手 = 注册 endpoint,不搬 server 代码)。
 
-**决策 A(crux):command = 独立 kind,还是 skill + `invocation:user` facet?**
-- 创始人明确要 wshobson 式分开目录 → **推荐:独立 `kind:command`**(`core/commands/`)。
-- 代价:command 与 skill 同 species,需**消歧规则**:用 mattpocock 的 invocation 角色切——**command = 用户打的编排入口(薄,可调 skill);skill = 模型可达的复用纪律**。两者都想要 → 它是 command,内部指向 skill(user→model 组合律)。
-- 落点:grill-me → `kind:command`(能力型,可绑角色);`/work //team //learn //brain` → `kind:command`+`tier:0`(控制面全局)。
+### 3.2 skill ↔ command 消歧(借 mattpocock invocation 语义)
 
-**决策 B:hook 的默认 scope。** hook 多是全局 plumbing、不该逐角色绑。推荐 **hook 默认 `tier:0`(全局货架)**,role/project scope 作范式预留(hooks.yaml 本有 role-scope 预留字段)。结构上支持"角色绑 hook"但不默认发生。
+command 与 skill 同 species(都是模型面 prompt)。区分靠**触发轴**:
+- **command = 用户打的编排入口**(人决定何时敲,prompt 只在敲时进上下文;= mattpocock user-invoked)。
+- **skill = 模型可达的复用纪律**(按 description 自动加载;= model-invoked)。
+- 两者都想要 → 它是 **command**,内部指向 skill(user→model 组合律)。
+- 落点:`/work //team //learn //brain` → `kind:command` + `tier:0`(控制面全局)。能力型可绑 command(如 grill-me)= 结构上支持(§4 留门),MVP 不落。
 
-## 8. 张力化解(手 2 列的 8 条,逐条声明式处理)
+### 3.3 hook 的本质(species 不同)
 
-| 张力 | 化解 |
-|---|---|
-| command 是平台特定入口非统一能力 | 接受:kind 带 payload 差异 + `surfaces` label;projector 按手投不同面(schema 本就 kind-specific)|
-| hook 是 harness 自动化非可委派工作 | 默认 `tier:0` 全局(决策 B);不强制角色绑 |
-| 4 控制面命令是全局 glue | `kind:command`+`tier:0`;flat 不等于强制角色绑 |
-| mcp endpoint vs command/hook 文件体 | kind 允许不同 payload;mcp/cc-plugin 注册表项无目录、skill/command/hook 有目录 |
-| Codex 无 hook 事件 | capability matrix `hook_native:false` → 降级 AGENTS standing(现已如此)|
-| 角色可绑命令破坏"命令全局"假设 | 控制面命令 tier:0、能力命令才可绑;label/tier 同时支持两者 |
-| tier:0 语义对 hook 不贴 | 备注 `nature: capability\|plumbing`;tier:0 取"全局 scope"义,不取"能力"义 |
-| 降级路径不对称 | 正是 capability matrix 的职责:每 kind 一条 emit+degrade 规则 |
+hook = **harness 面事件自动化**(确定性,harness 跑,非模型内容)。与 command/skill(模型面)**species 不同**。故:
+- hook 默认 `tier:0`(决策 B),`nature: plumbing`(备注);tier:0 对 hook 取"全局 scope"义,不取"能力"义(提案 §8 张力表)。
+- 唯一要守的纪律:kind 语义分清「能力 kind(skill/mcp/cc-plugin/command)」vs「plumbing kind(hook)」,别让"模型能干什么"和"harness 自动做什么"糊在一起 —— 用 `nature` 备注即可。
 
-> **唯一要守住的纪律**:kind 语义分清「能力 kind(skill/mcp/cc-plugin/command)」vs「plumbing kind(hook)」,别让"模型能干什么"和"harness 自动做什么"糊在一起。用 kind 字段 + `nature: capability\|plumbing` 备注即可。
+---
 
-## 9. 迁移波次(手 2 已定位文件)
+## 4. 关键取舍:command/hook 走 hand-global 解析,不进 RESOURCE_KINDS
 
-1. **enum**:`labels.yaml` kind 加 `command, hook`;`roster_resolver.py:29` `RESOURCE_KINDS` 加两项(resolve 自动覆盖 roster_resolver.py:227)。
-2. **迁移**:`render/commands/*.md` → `core/commands/` + resources.yaml(kind:command,`surfaces`→label);`render/hooks.yaml` → `core/hooks/` + resources.yaml(kind:hook,`intent`→label)。CC 实现脚本 `render/cc/hooks/*.sh` 留原地(per-hand 实现件)。
-3. **IR**:`manifest.py:44` resources block 加 commands/hooks。
-4. **capability matrix**:`hands.yaml` 每手加 `command_native/hook_native/skill_body_max/tool_name_case/model_alias`;`projector.py`(platform_targets + emit_ruler + self_supplement)按 matrix emit+降级,吸收 `cc/apply.sh:108-174` + `codex/apply.sh` 的特判。
-5. **校验**:`validate_roster` `_known_*` 认新 kind + hand-fused(cc-command→hand==claude-code)+ tier:0 孤儿豁免。
+### 4.1 问题
+
+提案 §9 wave-1 说"`RESOURCE_KINDS` 加 command/hook"。但 `RESOURCE_KINDS` 驱动的是 **`resolve_resources(role)` = per-role subagent profile 解析**(roster_resolver.py:264;结果经 `role_view` → `cc/apply.sh` 写进 `agents/<role>.md` frontmatter,per-subagent)。
+
+若把 command/hook 塞进 `RESOURCE_KINDS`:
+- `resolve_resources` 会把它们算进每个角色 → `role_view` / manifest_for_profile 携带 → **cc/apply.sh 会把 command/hook 写进 subagent frontmatter**(错:command/hook 是**每手全局**装的,不是 per-subagent);
+- 要避免泄漏,就得在 apply.sh 里**加过滤特判** —— 制造新特判,与打平初衷相反。
+
+### 4.2 结论
+
+command/hook 是**每手全局面/plumbing**,天然作用域 = **hand-global**(装一次,全手可见),不是 per-subagent 能力。所以:
+
+- **skill/mcp/cc-plugin** 走 **per-role** 解析(`RESOURCE_KINDS` / `resolve_resources`)—— 它们是每 subagent 能力,不变。
+- **command/hook** 走 **hand-global** 解析 —— 复用**已存在**的对称原语 `resources_in_scope(hand=<hand>)`(roster_resolver.py:471),加 kind 过滤即可。**不动 `RESOURCE_KINDS`、不动 `resolve_resources`、不动 `role_view`、不动 per-role profile 线** = 零破坏既有契约。
+
+**"打平"守住的**:同一注册表(resources.yaml)、同一 IR(Manifest)、同一 capability-matrix 投影器。**"打平"不强求的**:同一解析作用域 —— 每 kind 在**它天然的作用域**解析(skill 每角色 / command·hook 每手),正是提案 §2 "打平 ≠ 每 kind 语义相同"的落地。
+
+### 4.3 能力型 command 的门(预留,不落)
+
+决策 A 提到能力型 command(grill-me)可绑角色。结构上:hand-global 解析器可后续扩成"先取 hand-global tier:0,再叠 per-role 绑定的 command"。MVP 只做 hand-global tier:0(现有 4 个控制面命令全是),能力型可绑 = §9 后续。注册表/labels/selector 已天然支持(command 资源可带 `division`/角色 selector),只差解析器多读一层 —— 不阻断。
+
+---
+
+## 5. 目标数据结构
+
+### 5.1 注册表(`core/resources.yaml`)新增条目形态
+
+command(4 条,tier:0):
+```yaml
+- name: work
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板 · /work <卡号> 干指定卡"
+  argument_hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+  metadata: {nature: capability}
+```
+- `hand:'*'` = 提供给所有手;**哪个手真装/降级/跳过由 capability-matrix 决定**(取代旧 `surfaces` —— surfaces 是"没有 matrix 时的替身",打平后由 `hand` label + matrix 表达,frontmatter `surfaces` 退役)。
+- 本体 `core/commands/<name>.md`(移自 `render/commands/`),保留 CC slash 所需 frontmatter(`description`/`argument-hint`)。
+
+hook(~10 条,tier:0):
+```yaml
+- name: session-start
+  labels: {kind: hook, hand: '*', project: '*', tier: 0}
+  description: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
+  intent: session-start          # 平台中立意图点
+  file: session-start.sh         # CC impl,相对 render/cc/hooks/
+  gate: oc-board-live            # 选填
+  # matcher / scope / enabled 选填
+  metadata: {nature: plumbing}
+```
+- 中立声明进注册表;**impl `render/cc/hooks/*.sh` 留原地**(per-hand 实现件,非可移植本体)。
+- `render/hooks.yaml` **退役**(内容迁入 resources.yaml);其 intent 词汇 + gate 语义 + CC 事件映射说明**迁入 `hands.yaml` capability-matrix 段**(就近文档)。
+
+### 5.2 capability-matrix(`hands.yaml projection.emit`,新增一格)
+
+每手 `projection` 补 `emit`(command 的 native/degrade/skip;hook 沿用 `ambient.supported` 派生,亦可显式对齐):
+```yaml
+# CC
+projection:
+  content: {skills_dir: ".claude/skills/", rules_file: "CLAUDE.md", mcp: "native"}
+  ambient: {supported: true, mechanism: "cc-hooks(...)"}       # = hook: native
+  emit:
+    command: native       # → ~/.claude/commands/<name>.md
+    hook: native          # (= ambient.supported;显式列出求 uniform)
+    # 微增量(§9,可选):skill_body_max: 0 / tool_name_case: CamelCase / model_alias: bare
+# Codex
+  emit: {command: degrade, hook: degrade}   # command→AGENTS 指针+oc-commands/;hook→AGENTS standing
+# Hermes
+  emit: {command: skip, hook: skip}         # 动词在 Hermes 原生;hook=原生 cron/background,OC 投影器不投
+```
+
+### 5.3 Manifest IR(`_resources_block` 扩 + 新 `manifest_for_hand`)
+
+- `_resources_block(...)` 加 `commands: []` / `hooks: []`(默认空;profile/scope 线保持空 → schema uniform,既有断言不破)。
+- 新 `manifest_for_hand(hand, roster, registry)`:`line:"hand"`,`identity:None`,`resources.commands/hooks` 由 `emit.py` 从注册表按 hand-global 填充。这是 command/hook 打平进 IR 的载体。
+
+### 5.4 决策层薄模块(`render/emit.py`,新增 ~120 行)
+
+hand-neutral 决策层(单一"什么 + 何策略"真相):
+- `commands_for_hand(hand, registry)` → hand-global command 资源列表(`resources_in_scope(hand)` ∩ kind==command)。
+- `hooks_for_hand(hand, registry)` → hand-global hook 资源列表(∩ kind==hook,`enabled != false`)。
+- `emit_strategy(hand, kind)` → 读 `hands.yaml projection.emit`(hook 缺则派生自 `ambient.supported`)→ `'native'|'degrade'|'skip'`。
+
+**平台机制留在各 adapter**(守 apply.sh 头部不变式"加一路平台 = 它的 adapter 自己决定怎么实现"):emit.py 只给"清单 + 策略",`cc/apply.sh` 执行 native emit(既有代码),`codex/apply.sh` 执行 degrade(既有代码)。
+
+---
+
+## 6. 数据流(打平后)
+
+```
+core/resources.yaml(skill/mcp/cc-plugin/command/hook 五 kind 一注册表)
+  + core/skills/*.md + core/commands/*.md + render/cc/hooks/*.sh(hook per-hand impl)
+        │
+        ├─ per-role:   resolve_resources(role)  → skill/mcp/cc-plugin  → manifest_for_profile → agents/<role>.md   [不变]
+        └─ hand-global: emit.py.{commands,hooks}_for_hand(hand) → manifest_for_hand → 各 adapter 按 emit_strategy:
+                                                                           · native  → cc/apply.sh emit(既有执行代码,数据源改注册表)
+                                                                           · degrade → codex/apply.sh emit(既有执行代码,数据源改注册表)
+                                                                           · skip    → hermes 不投
+        ▼
+validate_roster:五 kind 统一覆盖(域/孤儿/本体存在)
+```
+
+---
+
+## 7. 迁移波次(= 实施阶段)
+
+- **Phase 0**:本设计文档(done)。
+- **Phase 1 — enum + 注册表迁移**:
+  1. `labels.yaml` `kind.values` += `command, hook`。
+  2. `render/commands/*.md` → `core/commands/*.md`(去 frontmatter `surfaces`)。
+  3. `resources.yaml` 加 4 command + ~10 hook 条目(kind+labels.tier:0 + kind-specific 字段)。
+  4. `render/hooks.yaml` 退役(内容入注册表;词汇/映射注释迁 `hands.yaml`)。
+  5. `resources.schema.json` 加 command/hook 字段(`argument_hint`;`intent/gate/matcher/scope/enabled/file`)。
+- **Phase 2 — 解析器 + IR**:`render/emit.py`(3 函数);`manifest.py` `_resources_block` 扩 + `manifest_for_hand`;`manifest.schema.json` 加 commands/hooks。
+- **Phase 3 — capability-matrix + adapter**:`hands.yaml` 每手 `projection.emit`;`cc/apply.sh` command/hook 段改从 `emit.py` 取清单 + 按 `emit_strategy` 分流;`codex/apply.sh` 同理(degrade)。
+- **Phase 4 — 校验 + 测试**:`validate_roster` 新规则(§8);更新 selftest(roster_resolver/manifest/projector)+ 新 `emit` selftest;跑全套;更新 `team-layout.md` §3/§4 与本 provenance。
+
+---
+
+## 8. as-code 一致性不变式(`validate_roster` 增补)
+
+- **域(4b2 复用)**:`labels.yaml` kind 加 command/hook 后,闭集值域自动覆盖 —— typo 即红。
+- **孤儿(4d 复用)**:command/hook 均 `tier:0` → 现有 tier:0 豁免直接覆盖(ADR 0051)。能力型可绑 command 落地时才需绑定检查。
+- **hand-fused(4c 复用)**:command/hook 无 `cc-`/`codex-` 前缀 → `hand:'*'` 合法,现有规则不误伤。
+- **新规则 4g — flat-kind 本体存在**:`kind==command` ⇒ `core/commands/<name>.md` 存在;`kind==hook` ⇒ `intent ∈` 词汇 且(该手 emit=native 时)`render/cc/hooks/<file>` 存在。漂移即红。
+- **`_known_skills` 不动**;`emit.py` 的清单函数供 validate 复用(hook `file` 悬空检测)。
+
+---
+
+## 9. 明确不做 / 后续(保 MVP 最小入侵)
+
+- **wshobson 微增量**(model 别名 / tool 名重映射 / skill body 溢出 references/):sources.yaml 已判"不值 ADR"。落 `hands.yaml projection.emit` 的 transform 目录(`skill_body_max`/`tool_name_case`/`model_alias`),Phase 3 结构已留位,**MVP 不实现**。
+- **mattpocock `invocation:user|model` facet**:廉价可加的 skill/command 属性(影响 description 面 + context load)。MVP 用决策 A 的 kind 分离已够消歧,facet 留后续。
+- **能力型可绑 command**(grill-me 类):§4.3 已留门,MVP 只 hand-global tier:0。
+- **hook role/project scope**:hooks.yaml 本有预留字段;MVP 只物化 global(现状 adapter 亦然)。
+
+---
 
 ## 10. 关联
 
-- **学习源**:`wshobson-agents`(capability-matrix,via learn-from-wshobson-agents)· `mattpocock-skills`(invocation 分类学,via learn-from-mattpocock-skills)。
-- **ADR**:0045(kind 收敛=本提案的边界起点,加 kind 需论证不撞收敛精神)· 0036(Manifest IR)· 0007(projector/adapter)· 0051(tier:0 全局货架)· 0047(顶层信封 vs metadata)。
-- **代码锚点**:`team/core/labels.yaml` · `resources.schema.json` · `roster_resolver.py` · `assemble/manifest.py` · `render/hands.yaml` · `render/projector.py` · `render/commands/` · `render/hooks.yaml` · `render/cc/apply.sh` · `render/codex/apply.sh` · `check/validate_roster.py`。
+- **ADR**:0045(kind 收敛 = 边界起点,加 kind 须论证不撞收敛精神:command/hook 是**真·可分发/可声明面**,非引擎默认工具面,故合收敛精神)· 0036(Manifest IR)· 0007(projector/adapter)· 0047(顶层信封 vs metadata:kind-specific 字段沿 mcp/plugin 既有惯例上顶层,OC 分类进 labels)· 0051(tier:0 全局货架)· 0052(reference provenance)· 0034(元模型 v2 / selector)。
+- **学习源**:`wshobson-agents`(capability-matrix)· `mattpocock-skills`(invocation 分类学),见 `team/reference/sources.yaml`。
+- **代码锚点**:`team/core/labels.yaml:16` · `team/core/resources.yaml` · `team/core/resources.schema.json` · `team/materialize/resolve/roster_resolver.py:29/:471` · `team/materialize/assemble/manifest.py:44/:68/:103` · `team/materialize/assemble/manifest.schema.json` · `team/materialize/render/hands.yaml`(projection)· `team/materialize/render/emit.py`(新)· `team/materialize/render/commands/`(→ `core/commands/`)· `team/materialize/render/hooks.yaml`(退役)· `team/materialize/render/cc/apply.sh:108-190` · `team/materialize/render/codex/apply.sh:140-170` · `team/materialize/check/validate_roster.py`。
 
 ## 11. 下一步
 
-拍决策 A+B → 起草 ADR「command/hook 升一等 kind + capability-matrix 驱动的统一投影(吸收 apply.sh 特判)」→ 按 §9 波次实施 + 更新 `team-layout.md` §3 目录 & §4 render 流水线。
+Phase 1→4 依序实施(本分支)。全绿后:起草 ADR「command/hook 升一等 kind + capability-matrix 驱动统一投影(吸收 apply.sh 特判)」+ 更新 `team-layout.md`。**代码不合 master,等创始人 review。**

@@ -1,7 +1,7 @@
 ---
 description: "脑速览 / 上手指引:OC 给这只编码手(CC/Codex…)加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)"
 argument-hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|persona|tools]"   # 空=增益总览 + 章节清单
-surfaces: [cc, codex]   # per-hand 物化;不进 Hermes(Hermes=脑本身,不需要"理解脑"的手册,见 commands/README §不对称)
+# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(Hermes=脑本身,不需要"理解脑"的手册,见 commands/README §不对称)
 ---
 
 # /brain — 脑速览 / 上手指引(第 4 轴:理解,非功能)

@@ -138,8 +138,8 @@ materialize/            物化(core → 运行的手)
 ├── resolve/    ① 解析   读 core → selector/绑定解析成模型      (roster_resolver + oc_paths;brain-mcp 也 import 这层)
 ├── check/      ② 校验   一致性闸(声明↔现实漂移即红)          (validate_roster + check_doc_drift)
 ├── assemble/   ③ 组装   平台无关 IR(ADR 0036 中段)            (manifest.py + manifest.schema.json)
-├── render/     ④ 渲染   per-hand 后端(加手=加子目录)          (dispatch.sh + projector.py + hands.yaml + hooks.yaml +
-│                                                              cc/ codex/ hermes/;命令糖从 core/skills 渲染,见 §5.3)
+├── render/     ④ 渲染   per-hand 后端(加手=加子目录)          (dispatch.sh + projector.py + hands.yaml + emit.py +
+│                                                              cc/ codex/ hermes/;command/hook 一等 kind 见 flat-artifact-kinds.md、§5.3)
 ├── install/    ⑤ 部署   推到运行实例                          (install-team.sh + oc-init.sh)
 └── views/         (旁路) 派生只读视图                          (gen-team / gen-portal-view / gen-roster-view / gen-handoff-roles)
 ```
@@ -162,7 +162,7 @@ learn 不是 team 的一个层,是横跨**手 / 大脑 / team** 三子系统的�
 
 | 层 | 文件 | 真正 owner | 落哪 |
 |---|---|---|---|
-| **L1 手命令** | `/learn` spec | 手侧命令面(=控制面命令,见 §5.3) | procedure→`core/skills`;per-hand 糖→`render/<hand>` |
+| **L1 手命令** | `/learn` spec | 手侧命令面(=控制面命令,见 §5.3) | 本体→`core/commands`(kind:command,flat-artifact-kinds);per-hand 糖→`render/<hand>` |
 | **L2 学习闭环** | `oc-reflux-reflect.py` | **大脑 Hermes(不属于 team)** | **迁出 → brain-mcp/**(回 `reflux.py`/`learn_api.py` 身边) |
 | **L3 反向摄取** | `promote-learned.py` `reverse-import.py` `learn-skill.py` | team-builder 摄取链 | `team-ops/pipeline/ingest/`(team-ops 既有 pipeline 加一站) |
 
@@ -170,15 +170,17 @@ learn 不是 team 的一个层,是横跨**手 / 大脑 / team** 三子系统的�
 
 ### 5.3 那 4 个控制面命令(/brain //team //work //learn)三层拆解(team-paradigm §7)
 
-slash 命令 = CC 糖,**实质 = brain-mcp 工具 + 可移植 procedure**。故不立独立目录、也不全塞 brain-mcp,而是按既有层拆:
+> ⚠️ **已被 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 修订(2026-07-01,分支 flat-artifact-kinds)**:command **不再折进 `core/skills`**,而是**升为独立一等 `kind:command`**(wshobson 方向)——本体住 **`core/commands/<name>.md`**、登记进 `resources.yaml`(kind:command + hand + tier:0 + argument_hint)、hand-global 解析(`render/emit.py`)、投影策略由 `hands.yaml` capability-matrix(`projection.emit.command`)决定。hook 同样升为 `kind:hook`(声明入 resources.yaml,impl 留 `render/cc/hooks/`,`render/hooks.yaml` 退役)。下表的"命令 procedure→core/skills"一行以 flat-artifact-kinds 为准。
+
+slash 命令 = CC 糖,**实质 = brain-mcp 工具 + 可移植 procedure**。故不全塞 brain-mcp,而是:
 
 | 部分 | 落哪 | 说明 |
 |---|---|---|
 | 链接本身(work_*/team_*/squad_*/learn_deposit/recall_* 工具) | **brain-mcp**(底座) | 运行时端点,不进 roster、不打 project 标签 |
-| 命令的可移植 procedure | **`core/skills/`** | §7:提升成 SKILL.md;`labels.project: "*"`(全局作用域)+ 常驻 baseline(标签细节待定,不在本章纠) |
-| per-hand slash 糖 + brain-mcp 注册 | **`materialize/render/<hand>/`** | CC 的 `.md` slash / Codex 的 AGENTS.md 条目,由该手 adapter 渲染;apply.sh 已做 `claude mcp add` |
+| 命令的可移植 procedure(本体) | **`core/commands/`**(kind:command,flat-artifact-kinds) | 登记进 `resources.yaml`(hand:'*' + tier:0 + argument_hint);`project:'*'` 全局作用域 |
+| per-hand slash 糖 + brain-mcp 注册 | **`materialize/render/<hand>/`** | CC 的 `.md` slash(native)/ Codex 的 AGENTS.md 指针(degrade),由 capability-matrix 分流;apply.sh 已做 `claude mcp add` |
 
-> **判据**:`project` 标签 = **作用域(谁得到它)**,非**出身(谁造的)**。系统级命令作用域 = 全局 `*`;"归 one-creator"体现在**源住 one-creator/core/skills**(出身),不体现在 project 标签。
+> **判据**:`project` 标签 = **作用域(谁得到它)**,非**出身(谁造的)**。系统级命令作用域 = 全局 `*`;"归 one-creator"体现在**源住 one-creator/core/commands**(出身),不体现在 project 标签。
 
 ### 5.2 其余归位
 
@@ -283,12 +285,12 @@ bash    <materialize>/views/gen-team.sh                      # regen .gen 无漂
 ### `bridge/` → 拆(render + core + brain-mcp)
 | 现状 | 目标 |
 |---|---|
-| `hands.yaml` · `hooks.yaml` | `materialize/render/` |
+| `hands.yaml`(+capability-matrix)· ~~`hooks.yaml`~~(**已退役**,hook 声明→`resources.yaml` kind:hook)· `emit.py`(新) | `materialize/render/` |
 | `project.sh` | `materialize/render/dispatch.sh`(改名免撞"项目") |
 | `oc-init.sh` | `materialize/install/` |
 | `cc/`(apply.sh, hooks/, tool-policy.yaml, selftest_*) | `materialize/render/cc/` |
 | `codex/apply.sh` | `materialize/render/codex/` |
-| `commands/{brain,learn,team,work}.md` | **拆**:procedure→`core/skills`,per-hand 糖→`render/<hand>`(§5.3) |
+| `commands/{brain,learn,team,work}.md` | **已迁 `core/commands/`**(kind:command,flat-artifact-kinds);登记 `resources.yaml`;per-hand 投影由 capability-matrix 分流(§5.3) |
 | `README.md` + external_bridge 指针 | `materialize/render/README.md`(实体在 `brain-mcp/bridge.py`) |
 
 ### `team-ops/`(21 文件)✅ 治理(保留;加 ingest 站)

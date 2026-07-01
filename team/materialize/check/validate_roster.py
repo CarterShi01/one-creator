@@ -187,6 +187,25 @@ def main():
         errs.append(f"[孤儿] resource {n}({k}):无任何 binding give 它 —— citizen 不得 profile-less"
                     f"(给某 profile,或宽 selector 给某手,或标 tier:0 共享货架;ADR 0048/0051)")
 
+    # 4g. flat-kind 本体/impl 存在(flat-artifact-kinds §8):command 须有可移植本体 core/commands/<name>.md;
+    #     hook 须有合法 intent + CC impl render/cc/hooks/<file>(声明↔本体一致,漂移即红)。
+    _HOOK_INTENTS = {"session-start", "periodic-nudge", "post-turn", "pre-tool"}
+    _cmd_dir = os.path.join(TEAM, "core", "commands")
+    _cc_hooks_dir = os.path.join(TEAM, "materialize", "render", "cc", "hooks")
+    for x in rres.load_resources().get("resources", []):
+        k, n = x.get("kind"), x.get("name")
+        if k == "command":
+            if not os.path.isfile(os.path.join(_cmd_dir, f"{n}.md")):
+                errs.append(f"[flat-kind] command {n}:缺可移植本体 core/commands/{n}.md")
+        elif k == "hook":
+            if x.get("intent") not in _HOOK_INTENTS:
+                errs.append(f"[flat-kind] hook {n}:intent={x.get('intent')!r} 不在词汇 {sorted(_HOOK_INTENTS)}")
+            fil = x.get("file")
+            if not fil:
+                errs.append(f"[flat-kind] hook {n}:缺 file(CC impl 脚本名)")
+            elif not os.path.isfile(os.path.join(_cc_hooks_dir, fil)):
+                errs.append(f"[flat-kind] hook {n}:CC impl render/cc/hooks/{fil} 不存在(声明↔impl 漂移)")
+
     # 4e. provenance FK(ADR 0052):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ team/reference/sources.yaml 的 id。
     _src_path = os.path.join(TEAM, "reference", "sources.yaml")
     _src_ids = set()
@@ -329,7 +348,7 @@ def main():
             print("  ✗", e)
         print(f"FAIL: {len(errs)} 处漂移/错误")
         return 1
-    print(f"✓ PASS:schema · selector 键 · 资源存在 · card↔string 同源 · selector↔profile · handoff↔hand · A2A 全过")
+    print(f"✓ PASS:schema · selector 键 · 资源存在 · card↔string 同源 · flat-kind 本体/impl · selector↔profile · handoff↔hand · A2A 全过")
     return 0
 
 
