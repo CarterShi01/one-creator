@@ -56,6 +56,23 @@ ssh <user>@<L3 机 tailnet IP>     # 走隧道,不受云安全组公网规则影
 - **`core-zone-firewall-baseline.local.md`**(gitignored):把"新 MCP 机(待入 tailnet)"那行改成实测态 —— 填真 IP + §2 的 grant + test + Phase-2 已删的公网口。
 - **`founder-ambient/system.local.md`**:#5 机的状态从"待入 tailnet"改为"已入 tailnet,角色=L3 承载;L3 栈待部署"。
 
+## 5.5 CC agent → L3 的桥(B 路径)+ socat 持久化(已落地)
+CC agent(`claude-user`)在容器里**够不到 tailnet**(沙箱出网受限),故复用 `beijing-idea-factory` 同款:**宿主 socat 把 `172.17.0.1:2223` 转到 L3 tailnet `:22`**(宿主走 tailscale,ACL `大脑→L3:22` 已放行);agent 侧 `~/.ssh/config` 加 `Host l3-host`(HostName 172.17.0.1 / Port 2223 / User ubuntu / 我的 key)。
+**持久化 = systemd**(`enable --now`,崩了自愈 + 开机自启,补上北京 socat「未持久化」那条债):
+```ini
+# /etc/systemd/system/socat-l3.service(宿主)
+[Unit]
+After=network-online.target tailscaled.service docker.service
+Wants=network-online.target
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:2223,fork,reuseaddr,bind=172.17.0.1 TCP:<L3 机 IP>:22
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
+```
+> 关键 `After=docker.service`(`bind=172.17.0.1` 需 docker0 先在)+ `tailscaled.service`(够到 L3 tailnet)+ `Restart=always` 自愈。验证 = agent 侧 `ssh l3-host`。真 IP 见 baseline.local。
+
 ## 6. 下一步(不在本 runbook):部署 L3 栈
 - **私域 Dify + 自定义 MCP + 重型 L3** → 见 [`design/dify-integration.md`](design/dify-integration.md) §4(私域实例)。私域版部署细节可仿 [`dify-deploy-runbook.md`](dify-deploy-runbook.md)(注意:那篇是**北京公网**实例,信任区/no-straddle 假设不同,别照搬安全边界)。
 - **大脑注册这些 L3 MCP**:经 `hermes-home/config.yaml` 的 `mcp_servers:`(脑侧消费)或手侧 `.claude.json`(看消费者是谁)。届时回 §2 给 brain→L3 加对应端口 grant。
