@@ -33,5 +33,11 @@ dimensions:
     closed: true                           #   声明判断,非实测流行度——流行度是 usage 台账(popcon,不在 labels)。
     values: [0, 1, 2, 3]                   #   0=基础共享货架(profile-less,装手全局,豁免 E5 孤儿) · 1=组级共享 · 2=角色专属 · 3=实验。
                                            #   selector 用 ==/in;"越小越通用"的【序】只供推荐器当先验,不进 selector。
-  tags:                                    # 自由分类(开集,不登记)
-    closed: false
+  tags:                                    # 【系统分界线轴】—— 闭集,粒度受 boundary_only 约束。
+    closed: true                           #   R1:每个值 ∈ values(功能类新词 perf/security/... 自动报红)。
+    boundary_only: true                    #   R2:加值唯一门槛=它必须标记一条【系统边界】——归属(谁造的)/信任
+                                           #   (原生 vs 外部)/生命周期(核心 vs 实验),【不是】"能做什么"的功能/领域分类。
+                                           #   加值必须在该值后写一行 `# boundary: <归属|信任|生命周期> — 理由`,validate_roster 强制。
+    values:
+    - system                               # boundary: 归属 — OC 自建机件(属于 OS 本身);缺省无 tag = 通用能力工具。
+    - l3-tool                              # boundary: 信任 — 经 L3 承载机/DMZ 消毒代理到达的暴露区工具(非核心私域原生,跨安全分区)。

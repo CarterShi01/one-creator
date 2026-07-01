@@ -127,17 +127,20 @@ def main():
         if miss:
             errs.append(f"[硬轴] role {r.get('name')}:labels 缺显式硬轴 {miss}(硬轴须显式声明,不许继承 defaults)")
     # 4b2. label 值域(core/labels.yaml,ADR 0047):闭集 label 的每个值 ∈ 登记表(含 '*');typo/漂移即红。
-    #      selector 的合法值域单一真相;加新值=改 labels.yaml(刻意注册)。开集(tags/name 等)不校验。
+    #      selector 的合法值域单一真相;加新值=改 labels.yaml(刻意注册)。开集(name 等)不校验。
+    #      tags = 系统分界线轴(闭集 + boundary_only):R1 值域由本段覆盖;R2 粒度守卫见 4b3。
+    import re as _re
     import yaml as _yaml
     _lp = os.path.join(TEAM, "core", "labels.yaml")
-    _dims = (_yaml.safe_load(open(_lp, encoding="utf-8")) or {}).get("dimensions", {}) if os.path.isfile(_lp) else {}
+    _lp_txt = open(_lp, encoding="utf-8").read() if os.path.isfile(_lp) else ""
+    _dims = (_yaml.safe_load(_lp_txt) or {}).get("dimensions", {}) if _lp_txt else {}
     _closed = {k: set(v.get("values", [])) for k, v in _dims.items() if v.get("closed")}
 
     def _check_domain(labels, who):
         for k, val in (labels or {}).items():
             if k not in _closed:
                 continue
-            vs = val if isinstance(val, list) else [val]   # tags 不在 _closed,这里都是标量
+            vs = val if isinstance(val, list) else [val]   # tags 是 list(系统分界线轴),其余闭集是标量
             for v in vs:
                 if v not in _closed[k] and v != "*":
                     errs.append(f"[值域] {who}:labels.{k}={v!r} 不在 core/labels.yaml 登记(加值→改 labels.yaml)")
@@ -145,6 +148,20 @@ def main():
         _check_domain(r.get("labels"), f"role {r.get('name')}")
     for x in rres.load_resources(normalize=False).get("resources", []):
         _check_domain(x.get("labels"), f"resource {x.get('name')}")
+
+    # 4b3. 粒度守卫(R2):boundary_only 轴(如 tags)的每个登记值必须是【系统边界】而非功能类。
+    #      语义无法从字符串机判 → 强制人书面自证:labels.yaml 里该值那行须带 `# boundary: <归属|信任|生命周期> …`。
+    #      功能类新词(perf/browser-automation/…)编不出边界理由=进不来,粒度不被稀释。
+    for k, v in _dims.items():
+        if not v.get("boundary_only"):
+            continue
+        for val in v.get("values", []):
+            # 在原文里找该值的列表项行(`- <val>`),要求同行带 `# boundary:` 理由注释。
+            pat = _re.compile(r"^\s*-\s*" + _re.escape(str(val)) + r"\b(.*)$", _re.M)
+            m = pat.search(_lp_txt)
+            if not m or "# boundary:" not in m.group(1):
+                errs.append(f"[粒度] labels.{k}={val!r}:boundary_only 轴的值须在 labels.yaml 该行注明 "
+                            f"`# boundary: <归属|信任|生命周期> — 理由`(证明它是系统边界,不是功能类)")
 
     # 4c. hand-fused kind 名 ↔ hand 标签一致(ADR 0045 结构不变式):个性化 kind 把 hand 编进名
     #     (cc-* / codex-*)→ 该资源 labels.hand 必须 == 前缀对应的手,不许 '*'(结构性杜绝 hand:'*' 漂移)。
