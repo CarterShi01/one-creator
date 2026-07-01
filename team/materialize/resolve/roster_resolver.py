@@ -431,18 +431,26 @@ def scope_resources(roster, select="*", role=None):
 # ─────────── 资源注册表(底座对称:resource 也带 label,同一 selector 可选中)───────────
 def load_resources(path=None, normalize=True):
     """统一资源注册表(resources.yaml):{resources:[{name,labels:{kind,...},description,...}]}。
-    ★归一化(normalize=True):kind 真相源 = labels.kind(ADR 0047:OC 分类→K8s labels)。load 时回升到
-    顶层 r['kind'] 供下游只读消费者(同 role_view 派生 v1,不改散落读点)。文件/schema 真相在 labels.kind。
-    normalize=False = 原始结构(供 schema 校验)。"""
+    ★归一化(normalize=True):两处回升(运行期便利,非持久;文件/schema 真相在嵌套形)——
+      ① kind 真相源 = labels.kind(ADR 0047:OC 分类→K8s labels)→ 回升到顶层 r['kind']。
+      ② kind-exclusive payload 块(flat-artifact-kinds opt-B:mcp/cc-plugin/command/hook 各一个 <kind> 块)
+         → 回升块内字段到顶层 r[field],让既有消费者(tools_view/emit/adapter…)读 r['transport']/r['intent']
+         等不变(同 kind 回升的老办法,零散落读点改动)。
+    normalize=False = 原始嵌套结构(供 schema 校验)。"""
     p = path or RESOURCES
     reg = (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
     if not normalize:
-        return reg                                 # 原始结构(供 schema 校验:kind/substrate 仅在 labels)
+        return reg                                 # 原始嵌套结构(供 schema 校验:payload 在 <kind> 块内)
     for r in reg.get("resources", []) or []:
         if isinstance(r, dict):
             lab = r.get("labels") or {}
-            if lab.get("kind"):
-                r["kind"] = lab["kind"]            # 回升:labels.kind → r['kind'](运行期便利,非持久)
+            kind = lab.get("kind")
+            if kind:
+                r["kind"] = kind                   # 回升 ①:labels.kind → r['kind']
+                blk = r.get(kind)                  # 回升 ②:<kind> 块(块名 = kind)内 payload → 顶层
+                if isinstance(blk, dict):
+                    for k, v in blk.items():
+                        r.setdefault(k, v)         # setdefault:不覆盖既有顶层键(共享标准如 license 仍在顶层)
     return reg
 
 

@@ -64,24 +64,27 @@ last_reconciled: "2026-07-01"
     tier: 0|1|2|3                     # 选填
     tags: [...]                       # 选填(开集)
   description: "..."                  # 选填(路由/展示面)
-  # ── kind-specific payload(沿 mcp/plugin 既有惯例上顶层)──
-  #   mcp:       transport / endpoint / identity
-  #   cc-plugin: license / url
-  #   command:   argument_hint
-  #   hook:      intent / file / gate / matcher / scope / enabled
+  license: MIT                        # 选填,顶层信封:Agent Skills 跨-kind 共享标准(skill + cc-plugin 共用)
+  # ── kind-exclusive payload 收进【<kind> 块】(opt-B:不平铺顶层,块名 = kind)──
+  mcp:       {transport, endpoint, identity}
+  cc-plugin: {url}                    # license 是共享标准 → 留顶层,不入块
+  command:   {argument-hint}          # 逐字对齐 CC frontmatter(连字符)
+  hook:      {intent, file, gate, matcher, scope, enabled}
   metadata: {provenance: {derived_from, ref, via}, note, nature}   # 选填
 ```
 
-- **schema = `resources.schema.json`**,`additionalProperties:false` → **加字段必须先登记进 schema**(挡拼写漂移)。
+- **顶层信封 vs kind 块(ADR 0047 + opt-B 收敛)**:顶层只放**跨-kind 共享/协议标准**字段(`name/labels/description/license/metadata`);**某 kind 独占的 payload/机制**一律收进以 **kind 名**为键的嵌套块,**不平铺顶层信封**(避免单一 kind 把共享信封撑胖)。
+- **schema = `resources.schema.json`**,顶层 + 每个 kind 块都 `additionalProperties:false` → **加字段必须先登记进对应块**(挡拼写漂移)。
+- **运行期回升(非持久)**:`roster_resolver.load_resources(normalize=True)` 把 `<kind>` 块内字段回升到顶层 `r[field]`(同 `labels.kind → r['kind']` 老办法),故下游消费者(tools_view/emit/adapter…)读 `r['endpoint']`/`r['intent']` 不变;文件/schema 真相是嵌套形。
 - **每 kind 的 payload 差异是声明的,不是特判**:
 
-| kind | 顶层 payload | 有可移植本体? | core/ 家 |
-|---|---|---|---|
-| skill | —(license/metadata) | ✅ SKILL.md | `core/skills/` |
-| command | `argument_hint` | ✅ prompt.md | `core/commands/` |
-| mcp | `transport/endpoint/identity` | ❌(endpoint) | 无 |
-| cc-plugin | `license/url` | ❌(marketplace 引用) | 无 |
-| hook | `intent/file/gate/matcher/scope/enabled` | ❌(impl 每手) | 无(impl 住 `render/cc/hooks/`) |
+| kind | kind 块 payload | 共享顶层字段 | 有可移植本体? | core/ 家 |
+|---|---|---|---|---|
+| skill | —(无块) | license | ✅ SKILL.md | `core/skills/` |
+| command | `command:{argument-hint}` | — | ✅ prompt.md | `core/commands/` |
+| mcp | `mcp:{transport,endpoint,identity}` | — | ❌(endpoint) | 无 |
+| cc-plugin | `cc-plugin:{url}`(通常空) | license | ❌(marketplace 引用) | 无 |
+| hook | `hook:{intent,file,gate,matcher,scope,enabled}` | — | ❌(impl 每手) | 无(impl 住 `render/cc/hooks/`) |
 
 ---
 

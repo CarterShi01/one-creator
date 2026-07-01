@@ -169,9 +169,7 @@ resources:
     tier: 0
     project: '*'
   description: 驱动远程 Windows 浏览器(网页操作/截图)
-  transport: http
-  endpoint: http://${OC_WIN_TS_IP}:8931/mcp
-  identity: tailnet
+  mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8931/mcp', identity: tailnet}
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: a-cu
@@ -181,9 +179,7 @@ resources:
     tier: 0
     project: '*'
   description: computer-use:屏幕 + 鼠标键盘
-  transport: http
-  endpoint: http://${OC_WIN_TS_IP}:8971/mcp
-  identity: tailnet
+  mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8971/mcp', identity: tailnet}
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: a-win
@@ -193,9 +189,7 @@ resources:
     tier: 0
     project: '*'
   description: Windows GUI 自动化(UIA)
-  transport: http
-  endpoint: http://${OC_WIN_TS_IP}:8951/mcp
-  identity: tailnet
+  mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8951/mcp', identity: tailnet}
   metadata:
     source: docs/windows-vps-build-runbook.md
 - name: oc-workflows
@@ -205,9 +199,7 @@ resources:
     project: '*'
     tags: [system]
   description: workflow as tool —— 每个可路由 workflow 投成一个 typed 工具(名=workflow 名,desc=meta.description),信息交互官按描述一步选中(如 oc-content-intel);run_workflow=dispatch 原语/逃生口,list_workflows=自省。
-  transport: stdio
-  endpoint: python3 /one-creator/workflows/mcp/server.py
-  identity: none
+  mcp: {transport: stdio, endpoint: python3 /one-creator/workflows/mcp/server.py, identity: none}
   metadata:
     source: workflows/mcp/README.md
     note: stdio MCP(内部,Hermes profile 拉起,同 team-ops;非 http、不进 agentgateway)。只 info-interaction-officer bind。
@@ -217,9 +209,7 @@ resources:
     hand: '*'
     project: '*'
   description: 飞书 IM / 文档 / 多维表格
-  transport: http
-  endpoint: http://lark-mcp:3000/mcp
-  identity: feishu-tenant
+  mcp: {transport: http, endpoint: http://lark-mcp:3000/mcp, identity: feishu-tenant}
   metadata:
     source: docs/hand-lark.md
 - name: dify-canary
@@ -229,8 +219,7 @@ resources:
     project: '*'
     tags: [l3-tool]
   description: 私域 Dify canary chatbot(hy3-preview)—— L3 承载机 → agentgateway 接线验证件
-  transport: http
-  endpoint: http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp
+  mcp: {transport: http, endpoint: http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp}
   metadata:
     source: docs/l3-host-tailnet-onboarding-runbook.md
     note: 经 l3-bridge(172.18.0.1:2280→L3:80)到达 L3 私域 Dify;server_code 可 refresh 轮换
@@ -242,8 +231,7 @@ resources:
     tier: 0                # 共享货架:被 workflow(idea-top3-to-cto)tool 节点经 agentgateway /cto 消费,非某角色所有(ADR 0048/0051 无孤儿)
     tags: [l3-tool]
   description: idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）
-  transport: http
-  endpoint: http://172.18.0.1:8100/mcp   # 经 l3-bridge-top3 → L3 独立盒的 oc-dmz-proxy(gateway /cto 后端)
+  mcp: {transport: http, endpoint: http://172.18.0.1:8100/mcp}
   metadata:
     source: docs/design/dify-integration.md
     note: 由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 HITL 主力,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md
@@ -253,9 +241,7 @@ resources:
     hand: '*'
     project: '*'
   description: Notion 文档读写
-  transport: stdio
-  endpoint: npx @notionhq/notion-mcp-server
-  identity: notion-token
+  mcp: {transport: stdio, endpoint: npx @notionhq/notion-mcp-server, identity: notion-token}
 - name: playwright
   labels:
     kind: mcp
@@ -264,9 +250,7 @@ resources:
     project: '*'
     division: engineering
   description: 本地浏览器自动化(headless)
-  transport: http
-  endpoint: http://playwright-mcp:8931/mcp
-  identity: none
+  mcp: {transport: http, endpoint: http://playwright-mcp:8931/mcp, identity: none}
 - name: team-ops
   labels:
     kind: mcp
@@ -275,9 +259,7 @@ resources:
     division: meta
     tags: [system]
   description: team-builder 的工具层(team-ops 流水线 typed 工具):team_discover(搜外部)/ team_evaluate(deps.dev 健康)/ team_vet(第三方安全扫)/ team_checkup(团队体检)/ team_roster_read(读真相源)/ team_apply(提交+脑侧部署)。把 pipeline/* 脚本包成函数调用,team-builder 不再从 prose 重构 bash(R1,docs/design/team-builder-agent.md)。
-  transport: stdio
-  endpoint: python3 /one-creator/team/team-ops/mcp/server.py
-  identity: none
+  mcp: {transport: stdio, endpoint: python3 /one-creator/team/team-ops/mcp/server.py, identity: none}
   metadata:
     note: stdio MCP,由 Hermes profile 拉起;只 team-builder bind(hand:none/meta)。glue-only=wrap 现有脚本。
 - name: workflow-ops
@@ -288,9 +270,7 @@ resources:
     division: meta
     tags: [system]
   description: workflow-builder 的工具层(对称 team-ops:wrap workflows/scripts/workflow.py 的 typed 工具):wf_list(列流+校验态)/ wf_show(看结构)/ wf_validate(对 roster 校验=治理核心)/ wf_run(dry 试跑)/ wf_catalog_json(机读目录)。authoring 走直接编辑 workflows/*.yaml。glue-only=wrap 现有引擎不重造。
-  transport: stdio
-  endpoint: python3 /one-creator/workflows/mcp/ops_server.py
-  identity: none
+  mcp: {transport: stdio, endpoint: python3 /one-creator/workflows/mcp/ops_server.py, identity: none}
   metadata:
     note: stdio MCP,由 Hermes profile 拉起;只 workflow-builder bind(hand:hermes/meta)。glue-only=wrap workflow.py。
 - name: anthropics-skills/document-skills
@@ -593,27 +573,21 @@ resources:
 - name: serena
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: LSP 支撑的语义代码检索+编辑(40+ 语言):find-symbol/find-referencing-symbols/调用层级/项目级影响分析。给编码 agent 装上"符号级 IDE",改既有代码的头号力量倍增器。25.8k★ MIT。
-  transport: stdio
-  endpoint: uvx --from git+https://github.com/oraios/serena serena start-mcp-server --context claude-code
-  identity: none
+  mcp: {transport: stdio, endpoint: uvx --from git+https://github.com/oraios/serena serena start-mcp-server --context claude-code, identity: none}
   metadata:
     source: https://github.com/oraios/serena
     note: 官方 launch 命令(clients.md);CC 侧每次按 --project <repo> 注入。首次 uvx-from-git 会克隆+构建(LSP 依赖,~分钟级)。勿用 marketplace 安装命令(README 明示其过时)。
 - name: github-mcp
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。
-  transport: stdio
-  endpoint: docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server
-  identity: github-pat
+  mcp: {transport: stdio, endpoint: docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN ghcr.io/github/github-mcp-server, identity: github-pat}
   metadata:
     source: https://github.com/github/github-mcp-server
     note: 亦有官方远程 Streamable-HTTP 端点 https://api.githubcopilot.com/mcp/(需 GitHub OAuth)。
 - name: context7
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: 版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT,亦有远程端点 https://mcp.context7.com/mcp。
-  transport: stdio
-  endpoint: npx -y @upstash/context7-mcp
-  identity: none
+  mcp: {transport: stdio, endpoint: npx -y @upstash/context7-mcp, identity: none}
   metadata:
     source: https://github.com/upstash/context7
 
@@ -621,33 +595,25 @@ resources:
 - name: chrome-devtools
   labels: {kind: mcp, tier: 0, hand: '*', project: '*', division: engineering}
   description: Chrome DevTools 官方 MCP(Google):40+ 工具——性能 trace + insights、网络/console/heap 快照、source-mapped 栈、设备模拟。补 playwright(动作/截图)缺的性能/调试层。44.5k★ Apache-2.0。
-  transport: stdio
-  endpoint: npx -y chrome-devtools-mcp@latest
-  identity: none
+  mcp: {transport: stdio, endpoint: npx -y chrome-devtools-mcp@latest, identity: none}
   metadata:
     source: https://github.com/ChromeDevTools/chrome-devtools-mcp
 - name: shadcn-ui
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: shadcn/ui v4 组件源/blocks/demo MCP(Jpisnice):React/Svelte5/Vue/RN 多框架,设计系统组件即取即用。2.8k★ MIT。
-  transport: stdio
-  endpoint: npx -y @jpisnice/shadcn-ui-mcp-server
-  identity: none
+  mcp: {transport: stdio, endpoint: npx -y @jpisnice/shadcn-ui-mcp-server, identity: none}
   metadata:
     source: https://github.com/Jpisnice/shadcn-ui-mcp-server
 - name: figma-context
   labels: {kind: mcp, hand: '*', project: '*', division: design}
   description: Framelink Figma-Context-MCP(GLips):粘 Figma 链接→蒸馏布局/样式→一发出框架代码,仅需 Figma API token(比官方 Dev Mode 免付费席位)。15.2k★ MIT。frontend+designer 共享。
-  transport: stdio
-  endpoint: npx -y figma-developer-mcp --stdio
-  identity: figma-token
+  mcp: {transport: stdio, endpoint: npx -y figma-developer-mcp --stdio, identity: figma-token}
   metadata:
     source: https://github.com/GLips/Figma-Context-MCP
 - name: a11y-mcp
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: axe-core 无障碍审计 MCP(priyankark):对 URL 跑 WCAG2a/2aa/21 审计 + agentic 修复环 + HTML 修复片段。frontend/designer/qa 的"可访问性"职责当前零覆盖。47★ MPL-2.0。
-  transport: stdio
-  endpoint: npx -y a11y-mcp
-  identity: none
+  mcp: {transport: stdio, endpoint: npx -y a11y-mcp, identity: none}
   metadata:
     source: https://github.com/priyankark/a11y-mcp
 
@@ -655,17 +621,13 @@ resources:
 - name: trivy
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: Aqua Trivy 一体化扫描 MCP(`trivy mcp`):依赖/SCA CVE + 容器镜像 + IaC 配置错误 + secret + SBOM,一把覆盖 security 角色"依赖 CVE 审"四类缺口。36.6k★ Apache-2.0(需 trivy 二进制)。
-  transport: stdio
-  endpoint: trivy mcp
-  identity: none
+  mcp: {transport: stdio, endpoint: trivy mcp, identity: none}
   metadata:
     source: https://github.com/aquasecurity/trivy
 - name: mcp-scan
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: Invariant/Snyk mcp-scan:扫 MCP 服务端/agent skill 的 prompt-injection、tool-poisoning、tool-shadowing、rug-pull(工具固定);proxy 模式可运行时护栏。OC 本身=MCP+skill+plugin 重组装,这是当前零覆盖的自有攻击面。Apache-2.0。
-  transport: stdio
-  endpoint: uvx mcp-scan@latest
-  identity: none
+  mcp: {transport: stdio, endpoint: uvx mcp-scan@latest, identity: none}
   metadata:
     source: https://github.com/invariantlabs-ai/mcp-scan
     note: 实验/快速演进,绑前确认最新 CLI 形态(invariantlabs→snyk/agent-scan 迁移中)。
@@ -674,9 +636,7 @@ resources:
 - name: mcp-k6
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: Grafana 官方 k6 负载/性能 MCP:校验+执行 k6 脚本(VU/时长)、NL→脚本、k6 文档。qa 当前零 load/perf 覆盖。41★ AGPL-3.0(工具经 MCP 调用,非链接)。
-  transport: stdio
-  endpoint: mcp-k6
-  identity: none
+  mcp: {transport: stdio, endpoint: mcp-k6, identity: none}
   metadata:
     source: https://github.com/grafana/mcp-k6
     note: AGPL-3.0——作为外部工具经 MCP 调用(非代码链接),用前确认许可证姿态可接受。
@@ -779,91 +739,71 @@ resources:
 - name: work
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
-  argument_hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+  command: {argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}
   metadata: {nature: capability}
 - name: team
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文"
-  argument_hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"
+  command: {argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"}
   metadata: {nature: capability}
 - name: learn
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "把这次 session 踩的坑/摸出的流程,蒸馏成一条 skill,经你确认后写进 team 资源中心(唯一真相源)"
-  argument_hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
+  command: {argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"}
   metadata: {nature: capability}
 - name: brain
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "脑速览 / 上手指引:OC 给这只编码手(CC/Codex…)加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)"
-  argument_hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|persona|tools]"
+  command: {argument-hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|persona|tools]"}
   metadata: {nature: capability}
 # ── hook(harness 事件自动化;plumbing;impl 相对 render/cc/hooks/;全 tier:0 global)──
 - name: session-start
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
-  intent: session-start
-  file: session-start.sh
-  gate: oc-board-live
+  hook: {intent: session-start, file: session-start.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: report-back
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)"
-  intent: session-start
-  file: report-back.sh
-  gate: oc-board-live
+  hook: {intent: session-start, file: report-back.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: reflux-deposit
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "自动学习(Line B):任何 OC 项目的会话里,每 ~20min 提醒一句『刚才有值得记的就 learn_deposit 一句话』。攒进每周 Hermes 提炼(放角色 profile 当候选)。判断只上浮会改变未来做法的;无则免。"
-  intent: periodic-nudge
-  file: reflux-deposit.sh
-  gate: oc-project
+  hook: {intent: periodic-nudge, file: reflux-deposit.sh, gate: oc-project}
   metadata: {nature: plumbing}
 - name: board-feedback
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
-  intent: periodic-nudge
-  file: board-feedback.sh
-  gate: oc-board-live
+  hook: {intent: periodic-nudge, file: board-feedback.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: gate-discipline
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用"
-  intent: session-start
-  file: gate-discipline.sh
-  gate: oc-project
+  hook: {intent: session-start, file: gate-discipline.sh, gate: oc-project}
   metadata: {nature: plumbing}
 - name: squad-gate
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "squad 运行期门(ADR 0050 两阶段统一):全加载下,非本项目 squad 的 OC 管辖资源(profile/skill/mcp)调用→permissionDecision:deny;只 police OC 管辖资源(非 OC 工具放行);enable 改缓存即即时生效(门 live 读)。策略内核 squad_policy.py(hand-neutral)"
-  intent: pre-tool
-  file: squad-gate.sh
-  matcher: "Agent|Task|Skill|mcp__.*"
+  hook: {intent: pre-tool, file: squad-gate.sh, matcher: "Agent|Task|Skill|mcp__.*"}
   metadata: {nature: plumbing}
 - name: squad-restore
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "squad 缓存刷新(ADR 0038/0039):会话开场按 slug 从脑拉 squad→刷新本地 squad 缓存(给 PreToolUse 门 live 读);脑不可达保留旧缓存。不再搬 agent 文件(全加载)"
-  intent: session-start
-  file: squad-restore.sh
+  hook: {intent: session-start, file: squad-restore.sh}
   metadata: {nature: plumbing}
 - name: equip-init
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集→/equip 装(capability-projection Phase D)"
-  intent: session-start
-  file: equip-init.sh
-  gate: oc-board-live
+  hook: {intent: session-start, file: equip-init.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: equip-suggest
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐→/team enable 开,别硬撑/别铺平"
-  intent: periodic-nudge
-  file: equip-suggest.sh
-  gate: oc-board-live
+  hook: {intent: periodic-nudge, file: equip-suggest.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: equip-gap
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "(预留)缺口检测:检到想用却没装的能力→提示 /equip;需更深集成,暂关"
-  intent: pre-tool
-  file: equip-gap.sh
-  gate: oc-board-live
-  enabled: false
+  hook: {intent: pre-tool, file: equip-gap.sh, gate: oc-board-live, enabled: false}
   metadata: {nature: plumbing}

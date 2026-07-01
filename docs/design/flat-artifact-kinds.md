@@ -163,12 +163,14 @@ command/hook 是**每手全局面/plumbing**,天然作用域 = **hand-global**(�
 
 ### 5.1 注册表(`core/resources.yaml`)新增条目形态
 
+> **payload 放置(opt-B 收敛,2026-07-01)**:kind-exclusive 机制字段收进以 **kind 名**为键的嵌套块(`command:{...}` / `hook:{...}` / `mcp:{...}`),**不平铺顶层信封**;跨-kind 共享标准(`license`)留顶层。`load_resources` 回升块内字段到 `r[field]`(非持久),消费者读法不变。详见 [`team-core-protocol.md`](team-core-protocol.md) §2。
+
 command(4 条,tier:0):
 ```yaml
 - name: work
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板 · /work <卡号> 干指定卡"
-  argument_hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+  command: {argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}   # 逐字对齐 CC
   metadata: {nature: capability}
 ```
 - `hand:'*'` = 提供给所有手;**哪个手真装/降级/跳过由 capability-matrix 决定**(取代旧 `surfaces` —— surfaces 是"没有 matrix 时的替身",打平后由 `hand` label + matrix 表达,frontmatter `surfaces` 退役)。
@@ -179,13 +181,10 @@ hook(~10 条,tier:0):
 - name: session-start
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
-  intent: session-start          # 平台中立意图点
-  file: session-start.sh         # CC impl,相对 render/cc/hooks/
-  gate: oc-board-live            # 选填
-  # matcher / scope / enabled 选填
+  hook: {intent: session-start, file: session-start.sh, gate: oc-board-live}   # matcher/scope/enabled 选填
   metadata: {nature: plumbing}
 ```
-- 中立声明进注册表;**impl `render/cc/hooks/*.sh` 留原地**(per-hand 实现件,非可移植本体)。
+- 中立声明(`hook` 块)进注册表;**impl `render/cc/hooks/*.sh` 留原地**(per-hand 实现件,非可移植本体)。
 - `render/hooks.yaml` **退役**(内容迁入 resources.yaml);其 intent 词汇 + gate 语义 + CC 事件映射说明**迁入 `hands.yaml` capability-matrix 段**(就近文档)。
 
 ### 5.2 capability-matrix(`hands.yaml projection.emit`,新增一格)

@@ -135,8 +135,8 @@ def selftest():
     if not (ss and ss.get("intent") == "session-start" and ss.get("file") == "session-start.sh"):
         errs.append(f"session-start hook 资源缺 intent/file:{ss}")
     wk = next((r for r in commands_for_hand("claude-code", reg) if r["name"] == "work"), None)
-    if not (wk and wk.get("argument_hint")):
-        errs.append(f"work command 资源缺 argument_hint:{wk}")
+    if not (wk and wk.get("argument-hint")):   # opt-B:命名对齐 CC 的 argument-hint(连字符)
+        errs.append(f"work command 资源缺 argument-hint:{wk}")
 
     print("=== emit selftest ===")
     print(f"cc.command={cc_cmd} · cc.hook={len(cc_hook)} · "
