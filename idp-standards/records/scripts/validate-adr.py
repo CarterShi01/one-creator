@@ -69,6 +69,13 @@ def find_product_schema():
                  os.path.join(os.path.dirname(__file__), "product-doc.schema.json"),
                  "product-doc.schema.json")
 
+def find_ops_schema():
+    return _find(os.environ.get("OC_OPS_SCHEMA"),
+                 os.path.join(os.path.dirname(__file__), "..", "schema", "ops-doc.schema.json"),  # 源布局
+                 os.path.join(os.path.dirname(__file__), "..", "ops-doc.schema.json"),             # 安装布局 <ADR>/
+                 os.path.join(os.path.dirname(__file__), "ops-doc.schema.json"),
+                 "ops-doc.schema.json")
+
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
     if not m:
@@ -191,6 +198,8 @@ def main():
                                 f"——建议 accept 同 PR 更新该章节并登记 provenance(非阻塞;CI 只守形)")
     # 反向:每个设计章节 frontmatter 合 design-doc schema + adrs 里的 id 必须是真 ADR(防 provenance 笔误)
     # 设计文档 = integral(当前状态真相源),与 ADR(diff)成对、同一标准管(ADR-0026)。
+    canon_holders = {}   # domain -> [(file, status)]  收集 canon 声明,循环后查唯一性(ADR 0057)
+    canon_refs = []      # [(file, domain)]  canon_ref 声明,循环后查存在性
     if os.path.isdir(design_dir):
         d_schema_path = find_design_schema()
         d_validator = None
@@ -205,7 +214,8 @@ def main():
         for p in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
             if "template" in os.path.basename(p).lower():   # 章节模板不是真章节
                 continue
-            dfm, derr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
+            dtext = open(p, encoding="utf-8").read()
+            dfm, derr = parse_frontmatter(dtext, yaml)
             if derr:
                 errors.append(f"{p}: 设计文档缺 frontmatter({derr})——design-doc 必须声明 doc/title")
                 continue
@@ -222,6 +232,34 @@ def main():
             for a in _as_list(dfm.get("adrs")):
                 if _z(a) not in metas:
                     errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
+            # ── 生命周期(ADR 0057 §10.2)──────────────────────────────────────
+            st = dfm.get("status")
+            # 目录×status 矩阵:design/ 只许 draft|current;done/superseded 应退役(删或搬 research/)
+            if st in ("done", "superseded"):
+                errors.append(f"{p}: status='{st}' 不该滞留 docs/design/(ADR 0057:计划完成/被取代即退役"
+                              f"——同 PR 删除[历史在 git]或搬 docs/research/ 打归档 banner)")
+            # ── canon 收集(ADR 0057 §10.3)────────────────────────────────────
+            c, cref = dfm.get("canon"), dfm.get("canon_ref")
+            if c and cref:
+                errors.append(f"{p}: 不能同时持 canon='{c}' 和 canon_ref='{cref}'(canonical 与附属互斥)")
+            if c:
+                canon_holders.setdefault(c, []).append((p, st))
+            if cref:
+                canon_refs.append((p, cref))
+            # "单一真相源"字样承重转注册表:含此字样但无 canon 字段 → warn(引导迁移)
+            if c is None and re.search(r"(单一|唯一)真相源", dtext):
+                warnings.append(f"{p}: 正文含'单一/唯一真相源'字样但 frontmatter 无 canon 声明"
+                                f"——真相源应经 canon 注册机检,而非 prose 自称(ADR 0057;非阻塞)")
+    # canon 唯一性:每个域恰好一篇 status:current 持有者
+    for domain, holders in canon_holders.items():
+        current = [f for f, s in holders if s == "current"]
+        if len(current) > 1:
+            errors.append(f"canon 域 '{domain}' 有 {len(current)} 篇 status:current 争夺 canonical:{current}"
+                          f"(ADR 0057:每域恰好一篇;其余降 canon_ref 附属)")
+    # canon_ref 存在性:指向的域必须有 canonical 持有者
+    for f, domain in canon_refs:
+        if domain not in canon_holders:
+            errors.append(f"{f}: canon_ref='{domain}' 指向的域无任何 canonical(该域没有一篇持 canon:{domain})")
 
     # ── 产品记录(PRD,docs/product/)= 产品真相的根(idp-standards-layer §3.1)──
     # present 时才校验(install 不预铺空目录,同 research);建 prod_ids 供 ADR.prd_ref 形检。
@@ -298,6 +336,49 @@ def main():
                         errors.append(f"{p}: adrs 引用了不存在的 ADR {a}(provenance 笔误?)")
             if not is_index and not any(b in text[:800] for b in BANNERS):   # 索引豁免;其余必带 banner
                 errors.append(f"{p}: 调研档缺去锚定 banner(正文首部需 ⚠️ 历史调研档 或 📐 设计深挖,ADR-0027/0028)")
+            # 活 TODO 收割补丁(ADR 0057 §10.5):归档里埋着的待办永不会被执行 → 该搬 docs/TODO.md
+            if not is_index and re.search(r"\bTODO\b|待办|待落地", text):
+                warnings.append(f"{p}: 调研归档含活 TODO 标记(TODO/待办/待落地)——应收割进 docs/TODO.md"
+                                f"(归档无权威,埋在这里的待办不会被执行;ADR 0057,非阻塞)")
+
+    # ── 顶层 docs/*.md 运维面(runbook / reference,ADR 0057 §10.1)──────────────
+    # 顶层散着 runbook(会再执行的操作程序)+ reference(活参考)+ 历史遗留一次性产物。
+    # P1:有 ops frontmatter 则合 schema;无 frontmatter → warn(P3.2 补齐后,P3.5 经
+    # OC_DOC_LIFECYCLE_STRICT=1 转 error)。README/顶层索引豁免。
+    docs_dir = os.path.dirname(os.path.normpath(adr_dir)) or "."
+    _strict = os.environ.get("OC_DOC_LIFECYCLE_STRICT", "").lower() in ("1", "true", "yes")
+    if os.path.isdir(docs_dir):
+        o_schema_path = find_ops_schema()
+        o_validator = None
+        if o_schema_path:
+            import json as _json
+            o_schema = _json.load(open(o_schema_path))
+            try:
+                import jsonschema  # type: ignore
+                o_validator = jsonschema.Draft202012Validator(o_schema)
+            except ImportError:
+                pass
+        for p in sorted(glob.glob(os.path.join(docs_dir, "*.md"))):   # 非递归=只顶层,不碰 design/adr/…
+            base = os.path.basename(p).lower()
+            if base == "readme.md" or "template" in base:
+                continue
+            ofm, oerr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
+            # 缺 frontmatter 或缺 doc 字段(含 ad-hoc frontmatter 但没规范化)→ 纳管缺口:
+            # P1 warn / P3.5 strict error。P3.2 补齐后清零。
+            if oerr or not isinstance(ofm, dict) or not ofm or ofm.get("doc") is None:
+                msg = (f"{p}: 顶层文档缺 ops frontmatter(doc: runbook|reference + title)"
+                       f"——ADR 0057 顶层纳管:runbook=会再执行的程序,一次性记录/调查/评估归 research/")
+                (errors if _strict else warnings).append(msg)
+                continue
+            if ofm.get("doc") not in ("runbook", "reference"):
+                errors.append(f"{p}: 顶层 doc='{ofm.get('doc')}' 非法(应 runbook|reference;"
+                              f"其余 kind 不属顶层)")
+                continue
+            if o_validator:
+                for e in sorted(o_validator.iter_errors(ofm), key=str):
+                    errors.append(f"{p}: ops schema: {e.message}")
+            if ofm.get("status") == "superseded":
+                errors.append(f"{p}: status=superseded 不该滞留顶层(ADR 0057:删或搬 research/)")
 
     # ── README ↔ 设计文档 指针完整性(ADR-0030,opt-in)──
     # 治"README 复述架构真相 → 双源漂移":子系统 README 不复述、改持指针。带机读标记

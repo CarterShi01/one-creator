@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""selftest_doc_lifecycle.py — ADR 0057 生命周期规则的红/绿例(离线、临时目录、不碰真 docs)。
+
+搭一个最小 docs/ 布局(adr + design + research + 顶层),逐条制造违规,断言 validate-adr.py
+报出对应 error/warning。跑法:python3 docs/adr/scripts/selftest_doc_lifecycle.py
+"""
+import os, sys, subprocess, tempfile, shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VALIDATOR = os.path.join(HERE, "validate-adr.py")
+SCHEMA_DIR = os.path.join(HERE, "..")   # docs/adr/ 下有 *.schema.json
+
+
+def _write(p, s):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "w", encoding="utf-8").write(s)
+
+
+def _run(docs_root, strict=False):
+    env = {**os.environ}
+    env["ADR_SCHEMA"] = os.path.join(SCHEMA_DIR, "adr.schema.json")
+    env["OC_DESIGN_SCHEMA"] = os.path.join(SCHEMA_DIR, "design-doc.schema.json")
+    env["OC_RESEARCH_SCHEMA"] = os.path.join(SCHEMA_DIR, "research-doc.schema.json")
+    env["OC_PRODUCT_SCHEMA"] = os.path.join(SCHEMA_DIR, "product-doc.schema.json")
+    env["OC_OPS_SCHEMA"] = os.path.join(SCHEMA_DIR, "ops-doc.schema.json")
+    if strict:
+        env["OC_DOC_LIFECYCLE_STRICT"] = "1"
+    r = subprocess.run([sys.executable, VALIDATOR, os.path.join(docs_root, "adr")],
+                       capture_output=True, text=True, env=env)
+    return r.returncode, r.stdout + r.stderr
+
+
+def _scaffold():
+    d = tempfile.mkdtemp()
+    # 一个合法 ADR,让 present-only 校验有锚
+    _write(os.path.join(d, "adr", "0001-x.md"),
+           "---\nid: \"0001\"\ntitle: seed\nstatus: accepted\ndate: 2026-01-01\n---\n# seed\n")
+    return d
+
+
+def main():
+    ok = True
+
+    def chk(name, cond):
+        nonlocal ok
+        print(("✓" if cond else "✗"), name)
+        ok = ok and cond
+
+    # 绿:一篇合法 current design + 顶层 runbook,非严格 → 通过
+    d = _scaffold()
+    _write(os.path.join(d, "design", "a.md"),
+           "---\ndoc: design\ntitle: chapter A\nstatus: current\nsummary: hi\ncanon: dom-a\n---\n# A\n")
+    _write(os.path.join(d, "a-runbook.md"),
+           "---\ndoc: runbook\ntitle: run book\nstatus: current\nsummary: how\n---\n# rb\n")
+    rc, out = _run(d)
+    chk("绿:合法 current design + runbook 顶层 → rc=0", rc == 0)
+    shutil.rmtree(d)
+
+    # 红:design status=done 应退役
+    d = _scaffold()
+    _write(os.path.join(d, "design", "b.md"),
+           "---\ndoc: design\ntitle: done plan\nstatus: done\n---\n# b\n")
+    rc, out = _run(d)
+    chk("红:design status=done → rc!=0 + 提示退役", rc != 0 and "不该滞留" in out)
+    shutil.rmtree(d)
+
+    # 红:同域两篇 current 争 canonical
+    d = _scaffold()
+    for n in ("c1", "c2"):
+        _write(os.path.join(d, "design", f"{n}.md"),
+               f"---\ndoc: design\ntitle: {n}\nstatus: current\ncanon: dupe\n---\n# {n}\n")
+    rc, out = _run(d)
+    chk("红:canon 域两篇 current → rc!=0 + 争夺提示", rc != 0 and "争夺 canonical" in out)
+    shutil.rmtree(d)
+
+    # 红:canon_ref 指向无 canonical 的域
+    d = _scaffold()
+    _write(os.path.join(d, "design", "orphan.md"),
+           "---\ndoc: design\ntitle: orphan\nstatus: current\ncanon_ref: ghost\n---\n# o\n")
+    rc, out = _run(d)
+    chk("红:canon_ref 指向无 canonical 域 → rc!=0", rc != 0 and "无任何 canonical" in out)
+    shutil.rmtree(d)
+
+    # 红:同持 canon + canon_ref
+    d = _scaffold()
+    _write(os.path.join(d, "design", "both.md"),
+           "---\ndoc: design\ntitle: both\nstatus: current\ncanon: x\ncanon_ref: y\n---\n# b\n")
+    rc, out = _run(d)
+    chk("红:同持 canon 与 canon_ref → rc!=0", rc != 0 and "互斥" in out)
+    shutil.rmtree(d)
+
+    # 绿+warn:含"单一真相源"字样但无 canon → warn(不阻塞)
+    d = _scaffold()
+    _write(os.path.join(d, "design", "prose.md"),
+           "---\ndoc: design\ntitle: prose\nstatus: current\n---\n# p\n本章 = 单一真相源。\n")
+    rc, out = _run(d)
+    chk("warn:真相源字样无 canon → rc=0 但有建议", rc == 0 and "真相源" in out)
+    shutil.rmtree(d)
+
+    # warn→严格 error:顶层缺 ops frontmatter
+    d = _scaffold()
+    _write(os.path.join(d, "legacy.md"), "# 没有 frontmatter 的老顶层文档\n正文\n")
+    rc, out = _run(d, strict=False)
+    chk("warn:顶层缺 ops frontmatter 非严格 → rc=0", rc == 0 and "顶层文档缺 ops" in out)
+    rc2, out2 = _run(d, strict=True)
+    chk("红:同上严格模式 → rc!=0", rc2 != 0 and "顶层文档缺 ops" in out2)
+    shutil.rmtree(d)
+
+    # 红:顶层 doc 值非法(明确写错 kind)
+    d = _scaffold()
+    _write(os.path.join(d, "wrong.md"),
+           "---\ndoc: design\ntitle: misplaced\n---\n# w\n")
+    rc, out = _run(d)
+    chk("红:顶层 doc=design 非法 → rc!=0", rc != 0 and "非法" in out)
+    shutil.rmtree(d)
+
+    # warn:research 含活 TODO
+    d = _scaffold()
+    _write(os.path.join(d, "research", "old.md"),
+           "# 旧调研\n> ⚠️ 历史调研档\n\nTODO: 还要做 X\n")
+    rc, out = _run(d)
+    chk("warn:research 含活 TODO → rc=0 但有建议", rc == 0 and "活 TODO" in out)
+    shutil.rmtree(d)
+
+    print("\n" + ("== selftest_doc_lifecycle PASS ==" if ok else "== selftest_doc_lifecycle FAIL =="))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
