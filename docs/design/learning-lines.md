@@ -32,7 +32,7 @@ last_reconciled: "2026-07-02"
 后台 hook 每 ~20min 在**任何 OC 项目**里提醒一句"刚才有值得记的就 `learn_deposit` 一句话" →
 攒一周 → Hermes 一并提炼成 skill,放**角色 profile 候选区**。
 
-- 提醒:`team/materialize/render/cc/hooks/reflux-deposit.sh`(闸 = 任何 OC 项目都提醒,不只领卡;非 OC 目录静默)。
+- 提醒:`team/materialize/compile/cc/hooks/reflux-deposit.sh`(闸 = 任何 OC 项目都提醒,不只领卡;非 OC 目录静默)。
 - 上报:`learn_deposit`(领卡时也顺带挂在 `work_signal` 上)→ 项目记忆 + 每周队列。
 - 提炼:`brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(每周 `hermes chat` 把队列炼成候选 skill)。
 
@@ -65,7 +65,7 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 |---|---|
 | Line A 命令 | `team/core/commands/learn.md` |
 | 写资源中心(共用) | `brain-mcp/bridge/sourcing/learn-skill.py` |
-| Line B 提醒(闸) | `team/materialize/render/cc/hooks/reflux-deposit.sh` + `hooks/lib/oc-gate.py` |
+| Line B 提醒(闸) | `team/materialize/compile/cc/hooks/reflux-deposit.sh` + `hooks/lib/oc-gate.py` |
 | Line B 上报 | `brain-mcp/intent/control/learn_api.py`(`learn_deposit`)· `brain-mcp/bridge/sourcing/reflux.py` |
 | Line B 每周炼 | `brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(cron 注册在 `hermes-home/cron/jobs.json`,周日 23:00) |
 | 搬运 | `brain-mcp/bridge/sourcing/promote-learned.py` |

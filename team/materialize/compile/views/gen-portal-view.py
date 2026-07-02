@@ -31,6 +31,22 @@ def _toks(s):
     return {t for t in re.split(r"[-_]", (s or "").lower()) if len(t) > 2}
 
 
+def _usage_evidence(home, rel, skill):
+    """候选的使用证据(ADR 0056):读它所在 skills 树的原生 .usage.json → use+view 计数。
+    被自己角色用过 N 次的候选和从没被碰过的候选,评审权重完全不同。拿不到 → None(不显示)。"""
+    if "/skills/" not in "/" + rel + "/":
+        return None
+    try:
+        skills_root = os.path.join(home, rel.split("/skills/")[0], "skills")
+        data = json.load(open(os.path.join(skills_root, ".usage.json"), encoding="utf-8"))
+        e = data.get(skill)
+        if isinstance(e, dict):
+            return int(e.get("use_count", 0)) + int(e.get("view_count", 0))
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def _candidates(res_names):
     """读候选台账(reflect 记的 Hermes 自学 skill)→ webui promote 评审用:描述/来源/近似已有/promote 命令。
     门户只读;真正 promote 仍人工跑命令。台账 = projects/one-creator/.oc-candidates.json(见 oc_paths)。"""
@@ -64,6 +80,7 @@ def _candidates(res_names):
             "role": role, "skill": skill, "path": rel, "desc": desc, "content": content,
             "learned_at": e.get("learned_at"), "note": e.get("note") or "",
             "exists": os.path.isfile(smd), "similar_declared": similar[:3],
+            "usage": _usage_evidence(home, rel, skill),   # 使用证据(ADR 0056;None=无数据)
             "promote_cmd": f"python3 brain-mcp/bridge/sourcing/promote-learned.py --role {role} --skill {skill}",
         })
     return out

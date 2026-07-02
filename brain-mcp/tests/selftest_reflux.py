@@ -28,6 +28,8 @@ def main():
     import importlib
     d = tempfile.mkdtemp()
     os.environ["HERMES_HOME"] = d
+    usage_ledger = os.path.join(d, "usage.jsonl")
+    os.environ["OC_USAGE_LEDGER"] = usage_ledger   # 漏斗埋点(ADR 0056)隔离到临时账本 + 可断言
     import reflux
     importlib.reload(reflux)
 
@@ -43,6 +45,10 @@ def main():
     pending = reflux._pending_path()
     ptext = open(pending, encoding="utf-8").read() if os.path.isfile(pending) else ""
     check("pending 行带 [slug][role] 标签(供 reflect 按职责分组)", "[one-creator][dev]" in ptext, ptext[:80])
+    utext = open(usage_ledger, encoding="utf-8").read() if os.path.isfile(usage_ledger) else ""
+    check("deposit 漏斗事件入账(ADR 0056:kind=learn_deposit,name=slug,hand=role)",
+          '"kind": "learn_deposit"' in utext and '"name": "one-creator"' in utext and '"hand": "dev"' in utext,
+          utext[:100])
     check("deposit 空内容→error", "error" in reflux.deposit(""))
 
     # --- deposit without role → 'general' (不绑某职责) ---

@@ -35,6 +35,20 @@ def _repo_root(start):
 REPO = _repo_root(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _emit_promoted(name, source):
+    """学习漏斗埋点 skill_promoted(ADR 0056),经 materialize 公共门(ADR 0055)。
+    outcome 复用为来源标记(session/candidate/reverse-import,均非失败词,正常计数)。
+    fail-safe:遥测绝不阻塞写真相源的主流程。"""
+    try:
+        team = os.path.join(REPO, "team")
+        if team not in sys.path:
+            sys.path.insert(0, team)
+        from materialize import api
+        api.usage.record(name, kind="skill_promoted", outcome=source)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _split_frontmatter(txt):
     """成型 SKILL.md → (frontmatter dict, body str)。无 frontmatter → ({}, 全文)。"""
     if txt.startswith("---"):
@@ -85,6 +99,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
     open(dest, "w", encoding="utf-8").write(skill_md)
     with open(rp, "a", encoding="utf-8") as f:
         f.write(("" if open(rp, encoding="utf-8").read().endswith("\n") else "\n") + res_entry)
+    _emit_promoted(name, source)   # 漏斗④(ADR 0056):进真相源即 promoted;/learn 与搬运两路都经这里
     return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", "resources.yaml"],
             "labels": labels,
             "next": "跑 `bash team/materialize/install/install-team.sh` 让它发到相关角色 profile。"}

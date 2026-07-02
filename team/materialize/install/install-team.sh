@@ -200,6 +200,14 @@ fi
 python3 "$TEAM_DIR/../brain-mcp/registry/projects_sync.py" \
   || echo "⚠️ projects_sync(webui 视图物化)失败(跳过,不影响其余安装);可单独重跑"
 
+# 学习环 cron 脚本单源部署(ADR 0056 §3.3):repo 是唯一真相,$HERMES_HOME/scripts/ 的副本每次
+# install 重刷 —— 杜绝"repo 改了、部署副本还是旧 import 路径"的漂移(2026-07-02 实测已漂过一次)。
+if [ -d "$HOME_DIR/scripts" ] || mkdir -p "$HOME_DIR/scripts" 2>/dev/null; then
+  cp -f "$TEAM_DIR/../brain-mcp/bridge/sourcing/oc-reflux-reflect.py" "$HOME_DIR/scripts/oc-reflux-reflect.py" \
+    && echo "▶ 学习环脚本已单源刷新:scripts/oc-reflux-reflect.py(源=brain-mcp/bridge/sourcing/)" \
+    || echo "⚠️ oc-reflux-reflect.py 部署失败(跳过)"
+fi
+
 # root 跑(sudo)→ 归还 hermes-home 属主,否则 CC 手读不了 root 的 600 文件
 if [ "$(id -u)" = "0" ]; then
   for line in "${LINES[@]}"; do IFS='|' read -r r _ <<< "$line"; [ -d "$PROFILES_DIR/$r" ] && chown -R --reference="$HOME_DIR" "$PROFILES_DIR/$r" 2>/dev/null || true; done

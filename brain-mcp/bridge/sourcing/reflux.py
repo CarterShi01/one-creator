@@ -25,9 +25,25 @@ CLI:
 """
 import json
 import os
+import sys
 import time
 
 import memory_tools as M  # sibling — reuse the portable write path (never touches curated MEMORY/USER)
+
+
+def _emit_usage(**kw):
+    """学习漏斗埋点(ADR 0056)→ oc_usage 账本,经 materialize 公共门(ADR 0055)。
+    fail-safe:遥测绝不阻塞 deposit 主流程(门不可达/沙箱无 team 目录 → 静默)。"""
+    try:
+        team = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))), "team")
+        if team not in sys.path:
+            sys.path.insert(0, team)
+        from materialize import api
+        api.usage.record(**kw)
+    except Exception:  # noqa: BLE001 — telemetry must never break the caller
+        pass
+
 
 # ── paths ──────────────────────────────────────────────────────────────────
 
@@ -82,6 +98,8 @@ def deposit(content, slug=None, role=None, title=None, queue=True):
             queued = {"ok": True, "pending": os.path.relpath(_pending_path(), _reflux_dir())}
         except OSError as e:  # noqa: BLE001 — queue is best-effort; the durable write already happened
             queued = {"error": f"queue failed: {e}"}
+    if "error" not in persisted:
+        _emit_usage(name=slug, kind="learn_deposit", hand=role)   # 漏斗①(ADR 0056)
     return {"persisted": persisted, "queued": queued}
 
 

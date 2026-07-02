@@ -34,11 +34,24 @@ LEDGER_NAME = "resource-usage.jsonl"
 
 
 def ledger_path(ensure_dir=False, hermes_home=None):
+    # OC_USAGE_LEDGER:显式指定台账文件(e2e/沙箱隔离用 —— 埋点方(learn-skill 等)在临时目录跑时
+    # 绝不能落真台账/在 worktree 凭空建 hermes-home;测试还能借它断言事件)。
+    envp = os.environ.get("OC_USAGE_LEDGER")
+    if envp:
+        if ensure_dir:
+            d = os.path.dirname(os.path.abspath(envp))
+            if d:
+                os.makedirs(d, exist_ok=True)
+        return envp
     h = hermes_home or oc_paths.resolve_hermes_home(_TEAM)
     return oc_paths.oc_ledger(h, LEDGER_NAME, ensure_dir=ensure_dir)
 
 
 FAIL_OUTCOMES = {"error", "crashed", "timed_out", "gave_up", "fail", "failed", "blocked"}
+
+# 学习漏斗事件(ADR 0056):与资源用量共账本、不同 kind。usage_counts 默认排除它们 ——
+# 资源 popularity(resource_pk/checkup)只该数 skill/mcp 激活,漏斗事件另有读方(learning-report/心跳)。
+FUNNEL_KINDS = {"learn_deposit", "reflect_run", "skill_candidate", "skill_promoted"}
 
 
 def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None):
@@ -67,13 +80,13 @@ def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None
         pass  # 遥测绝不阻塞主流程(含 ev 构造)
 
 
-def usage_counts(path=None, hermes_home=None):
-    """聚合 spool → {name: count}。★只数成功(已知失败 outcome 不计入,防坏资源靠重试刷 popularity,
-    review #3 修)。台账不存在 = 空 dict(优雅:读方回落 tier 先验)。"""
+def read_events(path=None, hermes_home=None, since_ts=None, kinds=None):
+    """逐条读事件(解析失败的行跳过)→ list[dict]。since_ts=只要 ts>=它;kinds=只要这些 kind。
+    漏斗读方(learning-report / 心跳)用这个;资源 popularity 用 usage_counts。台账不存在 = []。"""
     p = path or ledger_path(hermes_home=hermes_home)
-    counts = {}
+    out = []
     if not os.path.isfile(p):
-        return counts
+        return out
     try:
         with open(p, encoding="utf-8") as f:
             for line in f:
@@ -84,11 +97,29 @@ def usage_counts(path=None, hermes_home=None):
                     ev = json.loads(line)
                 except Exception:
                     continue
-                n = ev.get("name")
-                if n and ev.get("outcome") not in FAIL_OUTCOMES:
-                    counts[n] = counts.get(n, 0) + int(ev.get("count", 1))
+                if not isinstance(ev, dict) or not ev.get("name"):
+                    continue
+                if since_ts is not None and int(ev.get("ts", 0)) < int(since_ts):
+                    continue
+                if kinds is not None and ev.get("kind") not in kinds:
+                    continue
+                out.append(ev)
     except Exception:
         pass
+    return out
+
+
+def usage_counts(path=None, hermes_home=None, kinds=None):
+    """聚合 spool → {name: count}。★只数成功(已知失败 outcome 不计入,防坏资源靠重试刷 popularity,
+    review #3 修)。★默认排除学习漏斗事件(ADR 0056:FUNNEL_KINDS 不是资源激活,混进会虚增 popularity);
+    kinds= 显式白名单时按白名单取(漏斗读方自取)。台账不存在 = 空 dict(优雅:读方回落 tier 先验)。"""
+    counts = {}
+    for ev in read_events(path=path, hermes_home=hermes_home, kinds=kinds):
+        if kinds is None and ev.get("kind") in FUNNEL_KINDS:
+            continue
+        if ev.get("outcome") not in FAIL_OUTCOMES:
+            n = ev["name"]
+            counts[n] = counts.get(n, 0) + int(ev.get("count", 1))
     return counts
 
 
@@ -114,6 +145,20 @@ def _selftest():
     record("bulk-mcp", kind="mcp", count=5, path=p)   # 一条 = 5 次(gateway counter delta)
     record("bulk-mcp", kind="mcp", count=0, path=p)   # count<=0 跳过
     chk("count>1 一条计 N 次(bulk-mcp=5)", usage_counts(path=p).get("bulk-mcp") == 5)
+    # ── 学习漏斗事件(ADR 0056)──
+    record("one-creator", kind="learn_deposit", hand="dev", path=p, ts=100)
+    record("weekly-reflect", kind="reflect_run", outcome="ok", path=p, ts=200)
+    record("weekly-reflect", kind="reflect_run", outcome="error", path=p, ts=300)
+    record("my-skill", kind="skill_candidate", hand="dev", path=p, ts=400)
+    record("my-skill", kind="skill_promoted", outcome="candidate", path=p, ts=500)
+    chk("漏斗事件默认不进资源 popularity(usage_counts 无 learn_deposit/weekly-reflect/skill_*)",
+        not ({"one-creator", "weekly-reflect", "my-skill"} & set(usage_counts(path=p))))
+    chk("kinds 白名单显式取漏斗(skill_promoted → my-skill:1)",
+        usage_counts(path=p, kinds={"skill_promoted"}) == {"my-skill": 1})
+    evs = read_events(path=p, kinds=FUNNEL_KINDS)
+    chk("read_events 按 kinds 取全漏斗(5 条,含 error 的 reflect_run)", len(evs) == 5)
+    chk("read_events since_ts 过滤(ts>=300 → 3 条)",
+        len(read_events(path=p, since_ts=300, kinds=FUNNEL_KINDS)) == 3)
     chk("事件 metadata-only(无 args/内容字段)",
         all(set(json.loads(l)) <= {"ts", "name", "kind", "hand", "outcome", "count"} for l in open(p) if l.strip()))
     chk("写 fail-safe(坏路径不抛)", (record("x", path="/no/such/dir/x.jsonl") or True))

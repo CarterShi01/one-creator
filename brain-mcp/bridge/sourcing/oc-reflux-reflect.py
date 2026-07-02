@@ -128,6 +128,7 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
                                    "path": os.path.relpath(skill_dir, base_home),
                                    "learned_at": learned_at, "note": (note or "")[:160]}
         recorded.append(skill)
+        api.usage.record(skill, kind="skill_candidate", hand=role)   # 漏斗③(ADR 0056;record 自身 fail-safe)
     try:
         with open(led, "w", encoding="utf-8") as f:
             json.dump(list(existing.values()), f, ensure_ascii=False, indent=1)
@@ -150,6 +151,9 @@ def run_orchestrator(dry_run):
     import reflux
     groups = reflux.build_digest_by_role()
     if not groups:
+        # 空队列也是一次健康的 run(ADR 0056:心跳靠 reflect_run 事件年龄判环活死,skip ≠ 断)
+        if not dry_run:
+            api.usage.record("weekly-reflect", kind="reflect_run", outcome="ok")
         print(json.dumps({"skipped": "no pending reflections — nothing to reflect"}, ensure_ascii=False))
         return
     pdir = _profiles_dir()
@@ -206,6 +210,9 @@ def run_orchestrator(dry_run):
     rotated = reflux._rotate_pending()
     if any(e.get("candidates") for e in ran):   # 有新候选 → 刷新 portal.json(webui 红点)
         _regen_portal()
+    # 漏斗②(ADR 0056):本次 reflect 的成败入账(任一角色 rc!=0/timeout → error;失败不计入聚合但心跳可见)
+    all_ok = all(e.get("rc") == 0 for e in ran)
+    api.usage.record("weekly-reflect", kind="reflect_run", outcome="ok" if all_ok else "error")
     print(json.dumps({"ok": True, "ran": ran, "rotated_to": rotated}, ensure_ascii=False))
 
 

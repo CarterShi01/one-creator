@@ -7,16 +7,18 @@ tc_LN01() {
   local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
-  local out; out="$(python3 "$REPO_DIR/brain-mcp/bridge/sourcing/learn-skill.py" --name ln01-skill \
+  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/bridge/sourcing/learn-skill.py" --name ln01-skill \
       --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/core/skills/ln01-skill.md" ] \
      && grep -q "name: ln01-skill" "$T/core/skills/ln01-skill.md" \
      && grep -q "from: session" "$T/core/skills/ln01-skill.md" \
-     && grep -q "^- name: ln01-skill" "$T/core/resources.yaml"; then ok=1; fi
+     && grep -q "^- name: ln01-skill" "$T/core/resources.yaml" \
+     && grep -q '"kind": "skill_promoted"' "$T/usage.jsonl" 2>/dev/null \
+     && grep -q '"outcome": "session"' "$T/usage.jsonl" 2>/dev/null; then ok=1; fi   # 漏斗④(ADR 0056)
   rm -rf "$T"
-  [ "$ok" = 1 ] && case_pass "Line A 落资源中心:team/core/skills/<name>.md + resources.yaml 绑定 + from:session" \
-    || case_fail "Line A 写盘异常:$(printf '%s' "$out" | tail -c 140)"
+  [ "$ok" = 1 ] && case_pass "Line A 落资源中心 + from:session + 漏斗事件 skill_promoted(outcome=session)入账" \
+    || case_fail "Line A 写盘/漏斗异常:$(printf '%s' "$out" | tail -c 140)"
 }
 
 CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"
@@ -42,16 +44,18 @@ tc_LN03() {
   printf -- '---\nname: cand-x\ndescription: 候选一条\n---\n# b\nz\n' > "$HH/profiles/dev/skills/sd/cand-x/SKILL.md"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$TD/core/resources.yaml"
   printf 'roles:\n- name: dev\n  labels:\n    division: engineering\n' > "$TD/core/roster.yaml"
-  local out; out="$(python3 "$REPO_DIR/brain-mcp/bridge/sourcing/promote-learned.py" --role dev --skill cand-x \
+  local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/bridge/sourcing/promote-learned.py" --role dev --skill cand-x \
       --hermes-home "$HH" --team-dir "$TD" 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$TD/core/skills/cand-x.md" ] \
      && grep -q "^- name: cand-x" "$TD/core/resources.yaml" \
      && grep -q "from: candidate" "$TD/core/skills/cand-x.md" \
-     && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ]; then ok=1; fi
+     && [ ! -d "$HH/profiles/dev/skills/sd/cand-x" ] \
+     && grep -q '"kind": "skill_promoted"' "$T/usage.jsonl" 2>/dev/null \
+     && grep -q '"outcome": "candidate"' "$T/usage.jsonl" 2>/dev/null; then ok=1; fi   # 漏斗④(ADR 0056)
   rm -rf "$T"
-  [ "$ok" = 1 ] && case_pass "搬运:候选→资源中心(from:candidate)+ 候选副本已删" \
-    || case_fail "搬运异常:$(printf '%s' "$out" | tail -c 140)"
+  [ "$ok" = 1 ] && case_pass "搬运:候选→资源中心(from:candidate)+ 候选副本已删 + 漏斗事件入账" \
+    || case_fail "搬运/漏斗异常:$(printf '%s' "$out" | tail -c 140)"
 }
 
 CASE LN04 learn auto "通用性:codex adapter 把 Line A(/learn)+ Line B(回流提醒)投进 AGENTS.md"

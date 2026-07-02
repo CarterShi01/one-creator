@@ -60,8 +60,8 @@ kanban: ""
   materialize 内部重排(ADR 0055 阶段2+)零感知。
 - **代价**:宿主 crontab 一条系统外依赖(接受,刻意);账本新增 5 个 kind,读端聚合须 kind-aware(一次小改)。
 - **实施顺序硬约束**:代码在 `feat/adr-0055-install-plane`(api 门)合入后动工;一切 import 走 `from materialize import api`;
-  reflect 脚本向 hermes-home 的单源部署收进 `api.deploy(hermes)` 的 applier(不再指 install-team.sh);
-  portal 使用证据落 0055 阶段2 后的 views 新位置。
+  reflect 脚本向 hermes-home 的单源部署焊进部署入口(0055 后 = install-team.sh 的 bundle/部署原子刷新段;
+  它日后若溶解进 `api.deploy()`,该步随之迁移);portal 使用证据落 views 现位置。
 - **运维前置(非本 ADR 内容,已另行处置)**:live 原生 cron 调度器停摆的排障与 39 条积压的一次性 reflect 清欠。
 - 改动的设计章节:`docs/design/learning-loop.md` §观测与度量(同 PR 更新);实施步骤见
   `docs/design/learning-loop-execution-plan.md`。
