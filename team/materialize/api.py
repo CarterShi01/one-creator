@@ -1,0 +1,124 @@
+"""team/materialize/api.py — materialize 引擎的唯一公共门(ADR 0055 / docs/design/install-architecture.md §4)。
+
+外部消费者(team-ops / brain-mcp / e2e / gateway / workflows)一律经此门用 materialize:
+
+    from materialize import api          # 需 team/ 在 sys.path(包边界,稳定)
+    roster = api.roster()                # 解析后的 roster
+    v      = api.role_view(role, roster) # 单角色派生视图(hand/project/skills/mcp/description)
+    tools  = api.tools_view()            # 资源→端点视图(mcp/cli)
+    engines = api.hands()                # 引擎注册表(hands.yaml;位置由门屏蔽)
+    api.usage.record(...)                # 运行态用量台账
+    api.paths.resolve_hermes_home()      # 运行态路径解析
+    api.validate()                       # 一致性闸 → (rc, output)
+    api.compile()                        # 声明 → .gen 制品(profiles + views)
+
+设计契约(§3):
+- 本门是全仓**唯一**一处操作 materialize 内部 sys.path 的地方。消费者不再 sys.path.insert
+  `.../materialize/resolve`;内部模块一移,只改本文件,消费者零感知。
+- compile/deploy 有副作用(写 .gen / 落手);model/roster/hands/role_view/tools_view 纯读。
+"""
+import os
+import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))   # team/materialize/
+_TEAM = os.path.dirname(_HERE)                        # team/
+_REPO = os.path.dirname(_TEAM)                        # repo root
+
+# ── 内部 path 自举(全仓唯一一处 materialize 内部 sys.path 操作)──────────────────
+# 把内部子目录加进 sys.path,让内部模块的裸 import(import roster_resolver / oc_paths / emit …)
+# 继续工作。子目录若在阶段2重排,只改这一处清单。
+for _sub in ("resolve", "render", "assemble", "check"):
+    _p = os.path.join(_HERE, _sub)
+    if os.path.isdir(_p) and _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# 重导内部模块(消费者可 api.resolver / api.emit / api.usage / api.paths;优先用下方便捷函数)
+import roster_resolver as resolver   # noqa: E402
+import emit                          # noqa: E402
+import oc_usage as usage             # noqa: E402
+import oc_paths as paths             # noqa: E402
+import projector                     # noqa: E402  (render 后端;消费者可 api.projector)
+import plugins                       # noqa: E402  (cc-plugin 物化命令出处)
+
+import yaml as _yaml                 # noqa: E402
+
+
+# 真相源路径(门屏蔽内部约定):真 roster/resources 在 core/。
+# ⚠️ resolver.load_roster() 无参默认加载 roster.example.yaml(3 角色 fixture,仅 selftest 用);
+# 生产真相是 core/roster.yaml(33 角色)。本门默认加载**真** roster,消费者不必自拼路径。
+CORE_ROSTER = os.path.join(_TEAM, "core", "roster.yaml")
+
+
+# ── 读侧:模型 / 角色 / 资源 / 引擎(纯函数,无副作用)────────────────────────────
+def roster(path=None):
+    """解析后的**真** roster(core/roster.yaml,含 defaults + 全量 roles)。
+    传 path 可覆盖(如 selftest fixture)。"""
+    return resolver.load_roster(path or CORE_ROSTER)
+
+
+def resources(path=None, normalize=True):
+    """解析后的资源注册表。"""
+    return resolver.load_resources(path, normalize)
+
+
+def role_view(role, roster_data):
+    """单角色派生视图(name/hand/project/skills/mcp/description),selector 已压平。"""
+    return resolver.role_view(role, roster_data)
+
+
+def role_by_name(roster_data, name):
+    return resolver.role_by_name(roster_data, name)
+
+
+def tools_view(registry=None):
+    """资源→端点视图({name: {transport, endpoint, targets, kind, ...}}),派生自 resources.yaml。"""
+    return resolver.tools_view(registry)
+
+
+def model():
+    """完整团队模型:roster + resources(均解析后)。"""
+    return {"roster": resolver.load_roster(), "resources": resolver.load_resources()}
+
+
+def hands():
+    """引擎注册表(hands.yaml)。ADR 0055 后 hands.yaml 迁 core/;本门优先读 core/,回落 render/,
+    位置变化对消费者透明。"""
+    for cand in (os.path.join(_TEAM, "core", "hands.yaml"),
+                 os.path.join(_HERE, "render", "hands.yaml")):
+        if os.path.isfile(cand):
+            with open(cand, encoding="utf-8") as f:
+                return _yaml.safe_load(f) or {}
+    raise FileNotFoundError("hands.yaml 未找到(core/ 或 render/)")
+
+
+# ── 写侧:校验 / 编译(有副作用,子进程隔离,返回结果供消费者判断)──────────────────
+def validate(regen=False):
+    """一致性闸(validate_roster)。返回 (rc, combined_output)。regen=True 顺带重生成 .gen。"""
+    import subprocess
+    cmd = [sys.executable, os.path.join(_HERE, "check", "validate_roster.py")]
+    if regen:
+        cmd.append("--regen")
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 builtin 同名(api.compile)
+    """声明 → .gen 制品(gen-profiles + 视图)。hands 预留(当前全量)。
+    返回 [(script, rc, output), ...]。"""
+    import subprocess
+    scripts = [
+        os.path.join(_HERE, "render", "hermes", "gen-profiles.py"),
+        os.path.join(_HERE, "views", "gen-roster-view.py"),
+        os.path.join(_HERE, "views", "gen-portal-view.py"),
+    ]
+    outs = []
+    for s in scripts:
+        r = subprocess.run([sys.executable, s], capture_output=True, text=True)
+        outs.append((s, r.returncode, (r.stdout or "") + (r.stderr or "")))
+    return outs
+
+
+# 常用路径常量(供消费者定位,不必自拼)
+TEAM_DIR = _TEAM
+REPO_DIR = _REPO
+MATERIALIZE_DIR = _HERE

@@ -36,8 +36,9 @@ def expected_hooks_by_event():
     (flat-artifact-kinds: hook is a first-class kind, resolved hand-global via render/emit.py).
     Anti-drift: don't hardcode counts — track whatever the registry declares enabled+global for
     claude-code; map platform-neutral intent→CC event like the CC adapter does."""
-    sys.path.insert(0, os.path.join(REPO, "team", "materialize", "render"))
-    import emit as _emit
+    sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:materialize 公共门
+    from materialize import api
+    _emit = api.emit
     INTENT_TO_CC_EVENT = {"session-start": "SessionStart", "periodic-nudge": "UserPromptSubmit",
                           "post-turn": "PostToolUse", "pre-tool": "PreToolUse"}
     out = {}
@@ -169,8 +170,9 @@ def main():
 
     # ── 项目级 profile scoping(ADR 0024 修订):roster project:<slug> → 只对该项目部署/可见 ──
     import shutil as _sh, yaml as _yaml, sys as _sys
-    _sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))   # ADR 0034:project/hand 在 labels,经 role_view
-    import roster_resolver as rres
+    _sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:materialize 公共门
+    from materialize import api
+    rres = api.resolver
     roster = rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")) or {}
     _pv = [rres.role_view(rr, roster) for rr in (roster.get("roles") or [])]
     proj_roles = [(v["name"], v["project"]) for v in _pv

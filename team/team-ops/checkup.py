@@ -22,6 +22,8 @@ import json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
+sys.path.insert(0, TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部(消除下方 ×4 重复 insert)
+from materialize import api  # noqa: E402
 ROUTING = os.path.join(HERE, "routing")
 GEN = os.path.join(TEAM, ".gen", "profiles")
 RESULT = os.path.join(ROUTING, "score_native_result.json")
@@ -41,8 +43,7 @@ def audit():
                        capture_output=True, text=True)
     if r.returncode != 0:
         print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
-    sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
-    import roster_resolver as rres
+    rres = api.resolver
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     empty, thin, missing = [], [], []
     for x in roster.get("roles", []):
@@ -63,8 +64,7 @@ def resource_health():
     """★资源注册表治理(零 LLM;ADR 0036 底座对称:治理对象从 profile 扩到 resource)★。
     孤儿(注册但无 profile 绑的 citizen=skill/mcp/cc-plugin;toolset/cli 已非资源 kind,ADR 0047/0048)/
     缺描述 / 重复描述(潜在 merge)/ project-scope 膨胀。orphan 口径对齐 validate_roster 4d(E5)。"""
-    sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
-    import roster_resolver as rres
+    rres = api.resolver
     from collections import defaultdict
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     resources = rres.load_resources().get("resources", [])
@@ -189,8 +189,7 @@ def main():
         if err:
             print(f"  ⏭  {err}")
         else:
-            sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
-            import roster_resolver as rres
+            rres = api.resolver
             roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
             names = [rres.role_view(x, roster)["name"] for x in roster.get("roles", [])]
             tot = u["total"]
@@ -209,8 +208,7 @@ def main():
                 print(f"  ⚠ board 上有 roster 外的 assignee(漂移?):{extra}")
 
         # 资源级用量(ADR 0051/E11:popcon 台账;裸 host 即可读,不需 board —— 补 role 级的缺)
-        sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
-        import oc_usage
+        oc_usage = api.usage
         rc = oc_usage.usage_counts()
         print(f"\n  资源用量(实测 popcon · {os.path.basename(oc_usage.LEDGER_NAME)}):")
         if not rc:

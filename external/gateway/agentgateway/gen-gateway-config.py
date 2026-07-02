@@ -19,8 +19,9 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))
-import roster_resolver as rres  # noqa: E402
+sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:走 materialize 公共门,不深捅内部
+from materialize import api  # noqa: E402
+rres = api.resolver
 
 
 def leaf_mcp_endpoints(registry):

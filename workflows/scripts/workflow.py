@@ -79,8 +79,9 @@ def _load_yaml(path):
 def load_roster():
     """→ (roles:set[str], skills:set[str]) ;skills=全 roster 已声明能力的并集。
     ADR 0034 v2:经 roster_resolver.role_view 派生(skills 由 selector 压平,含组级继承)。"""
-    sys.path.insert(0, os.path.join(ROOT, "team", "materialize", "resolve"))
-    import roster_resolver as rres
+    sys.path.insert(0, os.path.join(ROOT, "team"))   # ADR 0055:走 materialize 公共门
+    from materialize import api  # noqa: E402
+    rres = api.resolver
     d = _load_yaml(ROSTER_YAML)
     roles, skills = set(), set()
     for r in d.get("roles", []) or []:

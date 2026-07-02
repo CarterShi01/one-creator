@@ -32,6 +32,17 @@ def _team_dir():
         os.environ.get("OC_TEAM_DIR", os.path.join(_repo_root(), "team"))))
 
 
+def _api():
+    """materialize 公共门(ADR 0055)。懒加载 + 缓存;失败由各调用方 try/except 兜底(never crash)。
+    团队目录入 sys.path 即可 `from materialize import api`,不再深捅 .../materialize/resolve。"""
+    import sys
+    td = _team_dir()
+    if td not in sys.path:
+        sys.path.insert(0, td)
+    from materialize import api
+    return api
+
+
 def _load_roster():
     import yaml
     path = os.path.join(_team_dir(), "core", "roster.yaml")
@@ -47,9 +58,7 @@ def _load_roster():
     # (name/hand/project/tier/division/autonomy/description/skills/mcp/plugins/toolsets resolved),
     # 下游(roster_query/project_roster/routing_surface/role_executor/team_manifest/consult)零改动。
     try:
-        import sys
-        sys.path.insert(0, os.path.join(_team_dir(), "materialize", "resolve"))
-        import roster_resolver as rres
+        rres = _api().resolver
         return [rres.role_view(r, d) for r in roles if isinstance(r, dict) and r.get("name")]
     except Exception:  # noqa: BLE001 — roster_resolver 不可用 → 回退旧 defaults 合并(向后兼容 v1 roster)
         defaults = d.get("defaults", {}) or {}
@@ -116,9 +125,7 @@ def scoped_roster(slug=None, scope=None):
     if not scope:
         return roles
     try:
-        import sys
-        sys.path.insert(0, os.path.join(_team_dir(), "materialize", "resolve"))
-        import roster_resolver as rres
+        rres = _api().resolver
         ast = rres.parse_selector(scope)
     except Exception as e:  # noqa: BLE001
         raise ValueError(f"team_surface scope 非法 selector {scope!r}: {e}")
@@ -228,12 +235,7 @@ def project_resource_candidates(project=None, hand="cc"):
 def _load_tools():
     # ADR 0036 底座对称:tools registry 派生自 resources.yaml(单一真相源),形状不变。
     try:
-        import sys
-        sd = os.path.join(_team_dir(), "materialize", "resolve")
-        if sd not in sys.path:
-            sys.path.insert(0, sd)
-        import roster_resolver as _rres
-        return {"tools": _rres.tools_view()}
+        return {"tools": _api().resolver.tools_view()}
     except Exception:  # noqa: BLE001 — 派生失败兜底空,never crash(同 _load_yaml 语义)
         return {}
 

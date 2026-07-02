@@ -26,8 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, os.path.join(_TEAM, "materialize", "resolve"))
-import oc_usage    # noqa: E402
+sys.path.insert(0, _TEAM)   # ADR 0055:走 materialize 公共门
+from materialize import api  # noqa: E402
+oc_usage = api.usage
 
 SKILL_EVENT = "claude_code.skill_activated"
 TOOL_RESULT = "claude_code.tool_result"

@@ -36,8 +36,9 @@ def _repo_root(start):
 
 
 REPO = _repo_root(HERE)
-sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))
-import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
+sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:走 materialize 公共门
+from materialize import api  # noqa: E402
+oc_paths = api.paths  # OC 母项目台账规范路径(单一真相源)
 
 
 def _role_division(role):

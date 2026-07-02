@@ -46,10 +46,11 @@ if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
 import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 sys.path(import reflux/memory_tools 等解析)
 # oc_paths(OC 母项目台账规范路径,单一真相源)住 team/materialize/resolve;repo = BRAIN_MCP 上一级。
-_RESOLVE = os.path.join(os.path.dirname(BRAIN_MCP), "team", "materialize", "resolve")
-if _RESOLVE not in sys.path:
-    sys.path.insert(0, _RESOLVE)
-import oc_paths  # noqa: E402
+_TEAM = os.path.join(os.path.dirname(BRAIN_MCP), "team")   # ADR 0055:走 materialize 公共门
+if _TEAM not in sys.path:
+    sys.path.insert(0, _TEAM)
+from materialize import api  # noqa: E402
+oc_paths = api.paths
 
 FRAMING = (
     "【每周 skill 自进化 · 角色:{role}】下面是本周你的操作员经 Claude Code 以 **{role}** 身份完成的"
