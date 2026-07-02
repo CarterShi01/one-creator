@@ -5,18 +5,33 @@
   "description": "设计文档(docs/design/)章节 frontmatter 标准:当前状态单一真相源(integral),与 ADR(diff)成对。ADR 喂设计文档、不生成它;设计文档人工精选、永远最新。机制见 ADR-0022/0023/0026/0057。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["doc", "title"],
+  "required": [
+    "doc",
+    "title",
+    "status"
+  ],
   "properties": {
     "doc": {
       "description": "design-index = 体系索引(本目录 README.md,唯一一篇);design = 普通章节",
       "type": "string",
-      "enum": ["design", "design-index"]
+      "enum": [
+        "design",
+        "design-index"
+      ]
     },
-    "title": { "type": "string", "minLength": 3 },
-    "status": {
-      "description": "生命周期(ADR 0057):draft=在写;current=现状真相;done=计划类已完成(应退役,design/ 出现即由 validator 报红→删或搬 research/);superseded=被取代(同上)。design-index 恒 current。P3 清仓后转 required。",
+    "title": {
       "type": "string",
-      "enum": ["draft", "current", "done", "superseded"]
+      "minLength": 3
+    },
+    "status": {
+      "description": "生命周期(ADR 0057):draft=在写;current=现状真相;done=计划类已完成(应退役,design/ 出现即由 validator 报红→删或搬 research/);superseded=被取代(同上)。design-index 恒 current。required(P3 已 flip,2026-07-03)。",
+      "type": "string",
+      "enum": [
+        "draft",
+        "current",
+        "done",
+        "superseded"
+      ]
     },
     "summary": {
       "description": "一句话摘要,供 gen-design-index 生成索引(与内容同文件同 commit,不漂)。status:current 应填。",
@@ -35,7 +50,10 @@
     "adrs": {
       "description": "塑造本章的 ADR(4 位编号,图的边)。CI:每个 id 必是真 ADR;accepted 且 design_refs 指向本章的 ADR 应出现在此(半链=warning,ADR 0049 form-only)。",
       "type": "array",
-      "items": { "type": "string", "pattern": "^[0-9]{4}$" }
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{4}$"
+      }
     },
     "last_reconciled": {
       "description": "本章上次与代码对齐的日期(漂移防线;旧结论过时就地更新并标新日期——漂移的设计文档比没有更糟)。",

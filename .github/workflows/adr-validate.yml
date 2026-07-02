@@ -18,7 +18,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: Validate 全部记录类 frontmatter + provenance + 生命周期(ADR 0057)
+      - name: Validate 全部记录类 frontmatter + provenance + 生命周期(ADR 0057;strict)
+        env:
+          OC_DOC_LIFECYCLE_STRICT: "1"   # P3 清仓已毕:顶层缺 ops frontmatter = error(非 warn)
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
       - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn 红绿例)
         run: python3 docs/adr/scripts/selftest_doc_lifecycle.py

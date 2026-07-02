@@ -1,6 +1,7 @@
 ---
 doc: design-index
 title: "OC 设计文档体系 — 当前状态单一真相源 + ADR↔章节 provenance 机制"
+status: current
 adrs: ["0022", "0023", "0026", "0027", "0028", "0030"]
 last_reconciled: "2026-06-18"
 ---
