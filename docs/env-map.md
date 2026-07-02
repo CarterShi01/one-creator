@@ -1,3 +1,11 @@
+---
+doc: reference
+title: ".env 地图 —— 哪个 .env、谁读、装什么"
+status: current
+summary: ".env 地图 —— 哪个 .env、谁读、装什么"
+last_reconciled: "2026-07-03"
+---
+
 # .env 地图 —— 哪个 .env、谁读、装什么
 
 `.env` 分层不是冗余,是 **least-privilege**:不同消费者、不同信任边界,不该混一个文件。

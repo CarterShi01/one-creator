@@ -360,7 +360,7 @@ def main():
                 pass
         for p in sorted(glob.glob(os.path.join(docs_dir, "*.md"))):   # 非递归=只顶层,不碰 design/adr/…
             base = os.path.basename(p).lower()
-            if base == "readme.md" or "template" in base:
+            if base in ("readme.md", "todo.md") or "template" in base:  # 索引/开放事项台账豁免
                 continue
             ofm, oerr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
             # 缺 frontmatter 或缺 doc 字段(含 ad-hoc frontmatter 但没规范化)→ 纳管缺口:

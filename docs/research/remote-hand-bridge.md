@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # 远程「手」桥 — CC/大脑驱动一台远程 Windows 机器(最终方案 · 🚧 构建中)
 
 > **状态:机已买/已到,Codex 已装机,正按 runbook 构建 → 执行清单见 [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md)(传输已定 A·Cloudflare)。** 本文保留为蓝图(四层/坑/决策依据)。在一台**专用、可丢弃、隔离的 Windows VPS** 上做,**不在个人机/Mac 上做**。

@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "VPS ↔ Mac 桥 — VPS 这一端落地(夜间预备 + 晨间清单)"
+status: current
+summary: "VPS 这一端落地(夜间预备 + 晨间清单)"
+last_reconciled: "2026-07-03"
+---
+
 # VPS ↔ Mac 桥 — VPS 这一端落地(夜间预备 + 晨间清单)
 
 > 目标:让 VPS 上的「手」(Claude Code,跑在 hermes-agent/webui 容器内)能用 Mac 上经 Tailscale 暴露的两个 MCP:

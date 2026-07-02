@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿)"
+status: current
+summary: "从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿)"
+last_reconciled: "2026-07-03"
+---
+
 # 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿)
 
 把 Notion 笔记拉进个人 notebook 库(plain-md vault),走 one-creator 的 MCP glue:

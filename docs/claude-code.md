@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "接 Claude Code(第一只手)"
+status: current
+summary: "接 Claude Code(第一只手)"
+last_reconciled: "2026-07-03"
+---
+
 # 接 Claude Code(第一只手)
 
 大脑把编码任务下派给 Claude Code:用内置 `terminal` 工具跑 `claude`,CC 在容器沙箱里改代码,结果回流 webui。

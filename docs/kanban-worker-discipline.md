@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "Kanban-worker 执行纪律(#2 草案)— 让'主厨边做边写'自动发生"
+status: current
+summary: "Kanban-worker 执行纪律(#2 草案)— 让'主厨边做边写'自动发生"
+last_reconciled: "2026-07-03"
+---
+
 # Kanban-worker 执行纪律(#2 草案)— 让"主厨边做边写"自动发生
 
 > **状态:🟡 草案,待落地。** 这是 ADR 0006「执行回流=主厨边做边写」要的那条**行为约定**:

@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # ADR-as-code —— 决策标准化的全局认知 + 架构设计
 
 > 🧭 **本文是早期设计认知;当前权威章节 = [`docs/design/idp-standards-layer.md`](design/idp-standards-layer.md)。** 模块 2026-06-24 由 `adr/` **正名 `records/`**(管四类记录,ADR 只一类);下文凡 `adr/` 指中央模块处均应读作 `records/`,凡 `docs/adr/` 是项目 runtime 不改名。

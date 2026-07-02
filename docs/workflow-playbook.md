@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "超级个体工作流手册 — 一人 + Hermes agent 团队怎么把项目跑起来"
+status: current
+summary: "一人 + Hermes agent 团队怎么把项目跑起来"
+last_reconciled: "2026-07-03"
+---
+
 # 超级个体工作流手册 — 一人 + Hermes agent 团队怎么把项目跑起来
 
 > 三轮 deep-research(对抗验证 + 出处)+ vendored Hermes 源码核实的合成。配套:

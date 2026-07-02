@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # notebook 迁移记录:hermes-home/notebook → one-creator/notebook(独立 repo)
 
 > 2026-06-08 决议:把 notebook 从大脑私人 home(`hermes-home/notebook`)迁出,成为 one-creator 的

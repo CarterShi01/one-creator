@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "手(外部 subagent)与 Hermes 的契约 — 内外环 + run-id 一致性"
+status: current
+summary: "内外环 + run-id 一致性"
+last_reconciled: "2026-07-03"
+---
+
 # 手(外部 subagent)与 Hermes 的契约 — 内外环 + run-id 一致性
 
 > 形式化推理见 **ADR 0008**(内外环 / outbox)、**ADR 0009**(Hermes 为中心 / 手=异步 subagent)、

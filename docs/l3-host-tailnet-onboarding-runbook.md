@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "新加坡 L3 承载机 — 接入 tailnet runbook(核心私域 · tailnet-only)"
+status: current
+summary: "接入 tailnet runbook(核心私域 · tailnet-only)"
+last_reconciled: "2026-07-03"
+---
+
 # 新加坡 L3 承载机 — 接入 tailnet runbook(核心私域 · tailnet-only)
 
 > **状态(2026-06-30):✅ tailnet 接入已完成**(入网 + ACL brain-centric + CC agent→L3 SSH 经宿主 socat:2223 验通 + 防 pivot 实测 + 公网口已删=tailnet-only)。**剩 L3 栈部署**(§6,注意 1.9G RAM)。机器 = 新买的新加坡 Ubuntu 云机(腾讯云 SG,2核/1.9G/59G)。

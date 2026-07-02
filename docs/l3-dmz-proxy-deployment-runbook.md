@@ -1,7 +1,10 @@
 ---
+doc: runbook
 title: "oc-dmz-proxy 部署 + 网络隔离 runbook(L3 承载机)"
-status: requirement — 待创始人执行(涉硬门⑦:动网络/防火墙/运行栈)
-related: docs/design/dify-integration.md §4a · docs/core-zone-firewall-baseline.local.md · docs/l3-host-tailnet-onboarding-runbook.md
+status: current
+summary: "L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(硬门⑦,待创始人执行)"
+design_ref: dify-integration
+last_reconciled: "2026-07-03"
 ---
 
 # oc-dmz-proxy 部署 + 网络隔离 runbook

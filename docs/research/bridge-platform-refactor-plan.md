@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # 落地执行方案 — `team/bridge/` 平台投影子系统重构
 
 > **✅ 已落地并归档(2026-06-21,ADR 0036)。** 现状真相:统一投影器 `team/scripts/projector.py`(`project(manifest, engine)`,ruler 前置/self 兜底)+ Manifest IR `manifest.py` + 统一资源注册表 `resources.yaml`。本文下方旧引用(tools.yaml / capability_projector / bridge/plugins.yaml)是当时执行计划的语境,现状见 ADR 0036 与 [`design/platform-projection.md`](design/platform-projection.md) / [`design/team-meta-model.md`](design/team-meta-model.md) §8。原文保留作决策史。

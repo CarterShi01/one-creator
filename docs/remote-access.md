@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "远程访问:把 enjoyapier.cloud 切到 one-creator"
+status: current
+summary: "把 enjoyapier.cloud 切到 one-creator"
+last_reconciled: "2026-07-03"
+---
+
 # 远程访问:把 enjoyapier.cloud 切到 one-creator
 
 这台 VPS 上已有 **host nginx + Certbot(Let's Encrypt)**,域名 `enjoyapier.cloud`。切到 one-creator =

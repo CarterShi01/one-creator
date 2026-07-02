@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "跨机协作标准 — CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约"
+status: current
+summary: "CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约"
+last_reconciled: "2026-07-03"
+---
+
 # 跨机协作标准 — CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约
 
 > **状态:现行标准,自 [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md) 起执行。** 凡是"一台机设计/一台机执行"的跨机任务,**都按本标准的文档模板写**。

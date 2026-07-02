@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # Notebook 学习回路 — 设计记录(deep-research 综合)
 
 > **姊妹篇**:[`notebook-architecture.md`](./notebook-architecture.md) 定了**壳/存储/event-sourcing**(笔记放哪、什么格式);

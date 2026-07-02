@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "one-creator 的抽象层级(总览入口)"
+status: current
+summary: "one-creator 的抽象层级(总览入口)"
+last_reconciled: "2026-07-03"
+---
+
 # one-creator 的抽象层级(总览入口)
 
 > 一句话:**一个常驻实例,上面挂若干条能独立拨的正交轴;profile 和"手"相交处用 WorkMode

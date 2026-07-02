@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "Codex onboarding runbook —— 把 Codex(Windows VPS)接成 OC 的第二只手"
+status: current
+summary: "Codex onboarding runbook —— 把 Codex(Windows VPS)接成 OC 的第二只手"
+last_reconciled: "2026-07-03"
+---
+
 # Codex onboarding runbook —— 把 Codex(Windows VPS)接成 OC 的第二只手
 
 > 跨机任务,按 [`cc-codex-collab-standard`](cc-codex-collab-standard.md):**Ubuntu = 设计/repo 权威**(CC 出 adapter/spec/commit)·

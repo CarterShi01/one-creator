@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "Team / Reference 精选清单(权威 + 活跃,2026-06-08 调研)"
+status: current
+summary: "Team / Reference 精选清单(权威 + 活跃,2026-06-08 调研)"
+last_reconciled: "2026-07-03"
+---
+
 > 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
 
 # Team / Reference 精选清单(权威 + 活跃,2026-06-08 调研)

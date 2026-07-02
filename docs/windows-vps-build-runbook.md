@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)"
+status: current
+summary: "让大脑/CC 从 4 层控制这台机(传输=Tailscale B)"
+last_reconciled: "2026-07-03"
+---
+
 # Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)
 
 > **状态:🎉 单 persona 桥端到端打通(2026-06-10)。P1–P6 连通性全过:`claude mcp list` 中 `a-browser`/`a-win`/`a-cu` 全 ✓ Connected,收紧态(ACL 锁死 + 防火墙限源 + socat 绑私网)。剩:功能验证(截 GitHub 图)+ 常驻化(✅ 宿主 socat 已转 compose sidecar;待 Windows MCP→登录启动项)+ 克隆 persona-b。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。

@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "Partner 手册 —— 合伙人上机 + 日常操作(OC × CC)"
+status: current
+summary: "Partner 手册 —— 合伙人上机 + 日常操作(OC × CC)"
+last_reconciled: "2026-07-03"
+---
+
 # Partner 手册 —— 合伙人上机 + 日常操作(OC × CC)
 
 > **一份顶两份**:合并了原 `partner-onboarding-runbook`(首次开机/provisioning)+

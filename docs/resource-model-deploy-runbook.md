@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "resource-model deploy runbook — tier/usage/eval 的 live 接线(ADR 0051/0052)"
+status: current
+summary: "tier/usage/eval 的 live 接线(ADR 0051/0052)"
+last_reconciled: "2026-07-03"
+---
+
 # resource-model deploy runbook — tier/usage/eval 的 live 接线(ADR 0051/0052)
 
 > **范围**:把 `work/resource-model` 分支里**沙箱不可验、碰 live brain-mcp / agentgateway / 真实 ~/.claude** 的接线,在**部署机**照此接通。沙箱侧(schema/validator/skill/rubric/台账/货架算法)已全绿合入,API 就绪。

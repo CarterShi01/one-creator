@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "接订阅省钱:OAuth-Haiku shim"
+status: current
+summary: "OAuth-Haiku shim"
+last_reconciled: "2026-07-03"
+---
+
 # 接订阅省钱:OAuth-Haiku shim
 
 想用 Claude 订阅(Max)替大脑省钱。**注意:不是 `--claude-login`** —— 那条已被 Anthropic 封死,

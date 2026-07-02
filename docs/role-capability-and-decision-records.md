@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "角色能力 与 决策记录 —— 落地约定(谁住哪)"
+status: current
+summary: "角色能力 与 决策记录 —— 落地约定(谁住哪)"
+last_reconciled: "2026-07-03"
+---
+
 > 📌 **活参考(非现状权威)。** 仍在用的菜单 / 仍成立的机制参考;系统**现状**以 [`design/`](design/) 为准,历史调研在 [`research/`](research/)。
 
 # 角色能力 与 决策记录 —— 落地约定(谁住哪)

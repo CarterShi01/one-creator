@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "Claude Code — Hermes 环境特殊坑点"
+status: current
+summary: "Hermes 环境特殊坑点"
+last_reconciled: "2026-07-03"
+---
+
 # Claude Code — Hermes 环境特殊坑点
 
 ## ⛔ `--dangerously-skip-permissions` 被 Hermes 安全策略拦截

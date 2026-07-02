@@ -1,3 +1,11 @@
+---
+doc: reference
+title: "NotebookManager —— 笔记管家 profile"
+status: current
+summary: "NotebookManager —— 笔记管家 profile"
+last_reconciled: "2026-07-03"
+---
+
 # NotebookManager —— 笔记管家 profile
 
 把个人笔记库(`notebook`:`growth/` `knowledge/` `daily/`)当一个"项目"来管,

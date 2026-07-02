@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "升级:跟进社区最新版(改钉子,不是自动)"
+status: current
+summary: "跟进社区最新版(改钉子,不是自动)"
+last_reconciled: "2026-07-03"
+---
+
 # 升级:跟进社区最新版(改钉子,不是自动)
 
 升级是**有意为之**的(钉新 commit → 测 → 提交新钉子),不自动漂移。版本钉子记录在 `README.md` 的「钉死的版本」表。以 hermes-agent 为例:

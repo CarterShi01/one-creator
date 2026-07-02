@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化)"
+status: current
+summary: "新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化)"
+last_reconciled: "2026-07-03"
+---
+
 # 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化)
 
 > **✅ 状态(2026-06-24):已打通。** `ssh beijing-idea-factory` 通,Dify 已在北京部署成功。**真凶 = 北京 Lighthouse 防火墙 `43.156.82.236/32→22` 规则一开始没生效**(80/443 一直通证明路没问题);次要 = OC host 屏蔽容器出站 22(故走 socat 中继)。**⚠️ socat 当前是手动进程、未持久化**(§5 待办未做),host 重启会断。

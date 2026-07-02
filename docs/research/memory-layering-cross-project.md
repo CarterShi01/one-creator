@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # 跨项目记忆分层 — 设计记录(deep-research 综合)
 
 > 问题:一个 Hermes 大脑 + 一组复用 profile(architect/backend/orchestrator/qa…)跨多项目。

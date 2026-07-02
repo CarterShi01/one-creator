@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "手:GitHub CLI(`gh`)—— 共享态 repo-ops"
+status: current
+summary: "GitHub CLI(`gh`)—— 共享态 repo-ops"
+last_reconciled: "2026-07-03"
+---
+
 # 手:GitHub CLI(`gh`)—— 共享态 repo-ops
 
 第二只接入的"开源手"。负责 repo 操作:开 PR / 看 CI / 发 release / 管 issue。

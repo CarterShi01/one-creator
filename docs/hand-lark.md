@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "手:Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化)"
+status: current
+summary: "Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化)"
+last_reconciled: "2026-07-03"
+---
+
 # 手:Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化)
 
 飞书能力经官方 [larksuite/lark-openapi-mcp](https://github.com/larksuite/lark-openapi-mcp) 接入。

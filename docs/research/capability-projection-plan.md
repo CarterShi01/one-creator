@@ -1,3 +1,5 @@
+> ⚠️ **历史调研档(去锚定,无权威)。** 一次性调研/落地记录/被取代的旧设计;系统现状以 docs/design/ 为准。
+
 # 能力投影层 — 实施方案(capability-projection)
 
 > **✅ 已落地并归档(2026-06-21,ADR 0036)。** 本文是当时的前瞻路线图;现状真相已沉淀:底座对称 + Manifest IR + projector 三段式见 ADR 0036 与 [`docs/design/team-meta-model.md`](design/team-meta-model.md) §8 / [`docs/design/platform-projection.md`](design/platform-projection.md);ruler 已真接(equip 线 emit 真 `.ruler/` + `ruler apply`,conformance 实测到达)。原文下方保留作决策史。

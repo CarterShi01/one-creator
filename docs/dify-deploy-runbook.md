@@ -1,3 +1,11 @@
+---
+doc: runbook
+title: "北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector)"
+status: current
+summary: "北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector)"
+last_reconciled: "2026-07-03"
+---
+
 # 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector)
 
 > **跨机协作**:本文档 CC(新加坡核心机)产出,**北京暴露机照做**。架构/取舍见 [`design/dify-integration.md`](design/dify-integration.md);

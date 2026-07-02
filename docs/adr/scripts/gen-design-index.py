@@ -29,7 +29,12 @@ STATUS_TAG = {"draft": "🟡draft", "current": "", "done": "⚠️done(应退役
 
 def _fm(path):
     m = FM_RE.match(open(path, encoding="utf-8").read())
-    return (yaml.safe_load(m.group(1)) or {}) if m else {}
+    if not m:
+        return {}
+    try:
+        return yaml.safe_load(m.group(1)) or {}
+    except Exception:   # 坏 frontmatter 不该让生成器崩(validator 会另行报它)
+        return {}
 
 
 def _row(base, fm, indent=False):
