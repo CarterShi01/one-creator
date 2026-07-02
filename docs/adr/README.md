@@ -58,3 +58,4 @@
 | [0052](0052-external-learning-source-provenance-registry-and-subagent-eval-gate.md) | 外部学习源溯源(provenance)+ 学习源注册表 + 入册前 subagent 评估门(扩 0046) | ✅ accepted | 2026-06-30 | founder, architect |  |
 | [0053](0053-usage-telemetry-three-tier-convergence-otel-neutral-event.md) | 用量遥测:三层收敛(leaf-mcp→gateway / role→board / skill→per-hand OTel adapter)+ OTel 对齐 + 中立 event | ✅ accepted | 2026-07-01 | founder, architect |  |
 | [0054](0054-workflow-v2-two-layer-orchestration-over-kanban-agent-runner.md) | workflow v2 二层架构:业务编排层(v2 图)骑执行层(kanban)+ agent runner 委派,不造第二异步引擎 | ✅ accepted | 2026-07-01 | founder, architect |  |
+| [0055](0055-install-plane-client-server-distribution-and-materialize-engine-api.md) | 安装/分发平面:脑=编译器+分发服务器(bundle over HTTP,git 退役运输队)+ materialize 引擎库化(api 唯一门)+ oc 客户端动词 | ✅ accepted | 2026-07-02 | founder, architect |  |
