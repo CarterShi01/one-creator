@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价)"
+status: current
 adrs: ["0007", "0011", "0013", "0016", "0024", "0029", "0034", "0036"]
 last_reconciled: "2026-06-21"
 ---

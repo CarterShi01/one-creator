@@ -1,8 +1,10 @@
 ---
-doc: design
+doc: research
 title: "SkillClaw 评估与结论(现阶段不采纳)"
 last_reconciled: "2026-06-23"
 ---
+
+> ⚠️ **历史调研档(去锚定,无权威)。** SkillClaw 评估快照(结论:现阶段不采纳);现状真相以 docs/design/ 为准。
 
 # SkillClaw 评估与结论 —— 现阶段不采纳
 

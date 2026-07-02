@@ -1,14 +1,17 @@
 ---
 doc: design
 title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter)"
+status: current
+canon: team-abstraction
 adrs: ["0034", "0036"]
-last_reconciled: "2026-06-21"
+last_reconciled: 2026-07-03
 ---
 
 # team 元模型(坐标系)
 
 > 当前状态。team 的**抽象骨架**:谁是节点、资源怎么挂、按什么轴特化、怎么投到各手。
-> 角色全景/管理入口见 [`team-roster.md`](team-roster.md);投影机制见 [`platform-projection.md`](platform-projection.md);决策史 ADR 0034。
+> **本文 = `team-abstraction` 域的 canonical**(坐标系:节点/硬轴/selector/绑定/A2A/IR/adapter)。同域附属(canon_ref)各持不同轴、不重复:
+> [`team-core-protocol`](team-core-protocol.md)(core/ 声明协议 + labels-as-domain)· [`flat-artifact-kinds`](flat-artifact-kinds.md)(command/hook kind 机制 + capability-matrix)· [`team-paradigm`](team-paradigm.md)(标准件/个性化)· [`team-roster`](team-roster.md)(角色全景/管理入口)。投影机制见 [`platform-projection`](platform-projection.md);决策史 ADR 0034/0036。
 
 ## 一句话
 
@@ -17,10 +20,10 @@ last_reconciled: "2026-06-21"
 ## 1. 实体:节点 vs 资源(别混)
 
 - **节点 = profile**:坐标系里的"点"= 一个角色/座位。不是资源,是携带资源的 agent(L2)。
-- **资源 = skill / mcp / plugin / toolset**:挂在节点上、沿继承向下传的"装备"。
+- **资源 = 五平级 kind**:`skill / mcp / cc-plugin / command / hook`(闭集在 `team/core/labels.yaml`;`toolset`/`cli` 已移出=引擎原生默认全开 / 底座)。挂在节点上、沿继承向下传的"装备"。kind 机制详见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md)。
 - **匹配键 = name + 描述符**:节点怎么被路由匹配(描述符见 §5),不是 scope 轴。
 
-> 钉死:`profile ≠ skill/mcp/plugin`。业界一致——agent *用* tool,agent ≠ tool。装备随节点走、不独立 scope。
+> 钉死:`profile ≠ skill/mcp/cc-plugin`。业界一致——agent *用* tool,agent ≠ tool。装备随节点走、不独立 scope。
 
 ## 2. 坐标轴:2 硬轴 + 开放标签
 
@@ -30,10 +33,10 @@ last_reconciled: "2026-06-21"
 
 | | 取值 | 它管什么 | 为何是硬轴 |
 |---|---|---|---|
-| **hand**(执行器) | cc / codex / none(=Hermes) | 决定哪类资源**适用**(plugin=cc 专属) | 改它 plugin 存不存在 → 解析变 |
+| **hand**(执行器) | `*` / `hermes` / `claude-code` / `codex`(`labels.yaml` 注册值;`none` 仅代码防御性等价 hermes) | 决定哪类资源**适用**(cc-plugin=claude-code 专属) | 改它 cc-plugin 存不存在 → 解析变 |
 | **project** | 全局`*` / `<slug>` | 操作对象 / 租户边界 | 改它看哪块 board、哪份记忆 → 解析变 |
 
-**其余全是开放标签**(改它不改 resolve,只换分组):`division` · `tier` · `autonomy` · 未来任意新维度。
+**其余全是闭集标签**(改它不改 resolve,只换分组):`division` · `tier` · `tags`(闭集 + `boundary_only`,仅 `system`/`l3-tool` 两值)。
 
 > ⚠️ **已收敛(flat-artifact-kinds,2026-07-01)**:硬轴集合 `hand/project` 极稳定,已从 roster `axes:` 字段收敛成 `validate_roster` 常量 `HARD_AXES`(单读点的声明不值当作数据字段);校验行为不变(硬轴仍须每条显式声明,4b)。加硬轴 = 改 validator 那一行常量,不再改 roster。
 
@@ -45,9 +48,9 @@ last_reconciled: "2026-06-21"
 
 ```yaml
 bindings:
-  - { give: {plugin: superpowers/superpowers}, select: division == engineering }
-  - { give: {mcp: github},   select: division == engineering and hand != none }
-  - { give: {skill: kanban-orchestrator, toolset: kanban}, select: name == cto }
+  - { give: {cc-plugin: superpowers/superpowers}, select: division == engineering }
+  - { give: {mcp: github},   select: division == engineering and hand != hermes }
+  - { give: {skill: kanban-orchestrator}, select: name == cto }
 ```
 
 **就近覆盖(OverlayFS)**:更具体的 selector 胜过更泛的。三层 `select:*`(根)→ `select:division==X`(组)→ `select:name==Y`(个体)= 同一机制的三个高度,旧的 `defaults.plugins`/`division_plugins`/per-role 三特例**合一**。
@@ -98,18 +101,19 @@ team/ 中立源(描述符 + labels + bindings + engines 注册表)
 
 ## 5. 能力描述:A2A-native 单源 → 双投影
 
-role 的能力面用 **A2A Agent Card 结构**存为单一真相,gen 期渲染两份。
+role 的能力面 gen 期渲染两份(Hermes 路由 string + A2A Agent Card),二者同源。
 
-| roster 描述符字段 | → Hermes string(路由) | → A2A Agent Card |
+> ⚠️ **代码核验更正(2026-07-03)**:`card.skills` **不是 roster 存储字段,是从 `bind ⋈ resources` 派生**(`manifest.py:_a2a_skills_from_resources`;`roster.schema.json` 明注"card.skills 由 bind⋈resources 派生(不存)")。roster 里存的是 `bind`(绑哪些资源)+ 角色 `description`;A2A skills 是绑定的资源集在 gen 期投影出来的。下表"描述符字段"指**派生后的 Card 结构**,非 roster 手写字段。
+
+| 派生出的 Card 结构 | → Hermes string(路由) | → A2A Agent Card |
 |---|---|---|
-| `skills[].{id,name,description,tags}` | 拼成 description 段落(决定 decompose 路由) | 原样 emit |
-| `skills[].{inputModes,outputModes}` | (略) | 原样 emit |
+| `skills[].{id,name,description,tags}`(由绑定资源派生) | 拼成 description 段落(决定 decompose 路由) | 原样 emit |
 | `name` + 角色一句话 | description 首句 | `name`/`description` |
 | identity/creds 声明 | — | `securitySchemes` |
 | `capabilities`(streaming 等) | — | `capabilities` |
 
-- **导出=恒等**:Agent Card 不是"转换",是描述符的直接投影 → 接任何未来 A2A 框架零摩擦。
-- **防误读④**:string 与 Card 都从同一描述符派生,本质不可漂移;CI 加"同源派生"不变式兜底。
+- **导出=恒等**:Agent Card 不是"转换",是绑定资源的直接投影 → 接任何未来 A2A 框架零摩擦。
+- **防误读④**:string 与 Card 都从同一 `bind ⋈ resources` 派生,本质不可漂移;CI 加"同源派生"不变式兜底。
 
 ## 6. 部分可见:能力 scope / 强制 / 审计(三正交关注点)
 

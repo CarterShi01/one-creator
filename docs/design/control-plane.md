@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "控制面 — persona 两实例 + plan_commit 单写者(交互落手/控制落脑)"
+status: current
 adrs: ["0011", "0008", "0009", "0020", "0034", "0041"]
 last_reconciled: "2026-06-20"
 ---

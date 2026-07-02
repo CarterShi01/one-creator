@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "team-ops-lifecycle 链路 × 生态工具薄 glue 方案(逐节点调研 + 分阶段落地)"
+status: draft
 adrs: ["0025", "0036"]
 last_reconciled: "2026-06-23"
 ---

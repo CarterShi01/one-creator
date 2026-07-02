@@ -1,6 +1,8 @@
 ---
 doc: design
 title: "外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色)"
+canon: info-interaction
+status: current
 adrs: ["0044", "0042", "0043"]
 last_reconciled: "2026-06-24"
 ---

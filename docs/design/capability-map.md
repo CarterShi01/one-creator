@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度"
+status: current
 adrs: ["0009", "0016", "0021", "0034", "0044", "0050"]
 last_reconciled: "2026-06-27"
 ---

@@ -1,6 +1,8 @@
 ---
 doc: design
 title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
+status: current
+canon: doc-standard
 adrs: ["0049", "0057"]
 last_reconciled: "2026-07-03"
 ---

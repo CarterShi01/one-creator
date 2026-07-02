@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "执行模型 — 运行模式 + source-agnostic 执行后端"
+status: current
 adrs: ["0009", "0010"]
 last_reconciled: "2026-06-15"
 ---

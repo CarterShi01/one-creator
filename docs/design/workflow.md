@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI)"
+status: current
 adrs: ["0019", "0031"]
 last_reconciled: "2026-06-18"
 ---

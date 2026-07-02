@@ -1,6 +1,8 @@
 ---
 doc: design
 title: "团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路"
+status: current
+canon_ref: team-abstraction
 adrs: ["0007", "0024", "0025", "0034", "0035", "0037"]
 last_reconciled: "2026-06-21"
 ---

@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动"
+status: draft
 adrs: ["0031", "0009", "0042"]
 last_reconciled: "2026-07-01"
 ---

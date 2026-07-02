@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保"
+status: current
 adrs: ["0040", "0039", "0038", "0007", "0004"]
 last_reconciled: "2026-06-22"
 ---

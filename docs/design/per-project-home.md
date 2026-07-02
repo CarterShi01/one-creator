@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化"
+status: current
 adrs: ["0041", "0040", "0039", "0004", "0021", "0005", "0038"]
 last_reconciled: "2026-06-22"
 ---

@@ -1,15 +1,18 @@
 ---
 doc: design
 title: "flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 驱动的统一投影"
+status: current
+canon_ref: team-abstraction
 adrs: ["0045", "0036", "0007", "0047", "0051", "0052", "0034"]
-last_reconciled: "2026-07-01"
+last_reconciled: 2026-07-03
 ---
 
 # flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 统一投影
 
-> **状态:设计定稿(2026-07-01),实施在分支 `flat-artifact-kinds`,未合 master(等 review)。**
-> 本文取代同名提案(git 968043f):提案只到"待拍两决策";本文把两决策按 /goal 拍定、深挖 OC 现有 team 实现 + 两个 reference,给出**最小入侵**的落地设计 + 分阶段实施 + 测试。
-> provenance:derived_from `wshobson-agents`(capability-matrix)+ `mattpocock-skills`(invocation 分类学),见 `team/reference/sources.yaml`。
+> **状态(2026-07-03 代码核验更正):已 LIVE on master,本文所述机制全部实现并接线。** `command`/`hook` 是一等 kind(`team/core/labels.yaml` 闭集 + `resources.yaml` 14 条 + `resources.schema.json` 专块);capability-matrix(`projection.emit`)在 `team/core/hands.yaml` 有数据、`team/materialize/compile/emit.py` 出 `emit_strategy`、`cc/apply.sh`+`codex/apply.sh` 分支消费、`validate_roster.py` 4g 规则 + selftest 守。**原"未合 master、等 review"横幅系严重漂移(实已 landed),已更正。** §7 的 Phase 0–4 迁移计划均已完成——留作历史,不再是待办。
+> 本文取代同名提案(git 968043f)。provenance:derived_from `wshobson-agents`(capability-matrix)+ `mattpocock-skills`(invocation 分类学),见 `team/reference/sources.yaml`。
+> **同域分工(canon: [team-meta-model](team-meta-model.md) team-abstraction)**:本文专注 command/hook kind 机制 + capability-matrix 深度;坐标系(selector/binding/A2A/IR)见 meta-model;core/ 声明协议 + labels 见 [team-core-protocol](team-core-protocol.md)。
+> ⚠️ 文内 `render/`·`resolve/`·`assemble/`·`check/` 路径锚点是重构前旧名(现为 `materialize/compile/`+`materialize/model/`),代码注释亦有同款滞后,属仓库级迁移待清,非本文独有。
 
 ## 0. 一页结论
 

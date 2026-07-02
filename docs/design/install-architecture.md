@@ -1,6 +1,8 @@
 ---
 doc: design
 title: "安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门)"
+status: current
+canon: install-distribution
 adrs: ["0055", "0040", "0013", "0007", "0034", "0036"]
 last_reconciled: "2026-07-02"
 ---

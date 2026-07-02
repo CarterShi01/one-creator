@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "core 字段对齐三协议(Agent Skills / MCP / A2A)— 决策记录 + 分步执行计划"
+status: current
 last_reconciled: "2026-06-24"
 ---
 

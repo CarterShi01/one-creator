@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "手侧命令面 — /team(队伍)↔ /work(看板/卡) + 本地/看板两模式"
+status: current
 adrs: ["0038", "0037", "0033", "0013", "0009"]
 last_reconciled: "2026-06-22"
 ---

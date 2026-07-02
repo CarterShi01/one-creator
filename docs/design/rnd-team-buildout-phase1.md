@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "研发团队部门建设 · Phase 1 报告 — GitHub 调研 + as-code diff(未部署)"
+status: draft
 last_reconciled: "2026-06-27"
 ---
 

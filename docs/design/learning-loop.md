@@ -1,6 +1,8 @@
 ---
 doc: design
 title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056)"
+canon: learning-loop
+status: current
 adrs: ["0021", "0005", "0024", "0056"]
 last_reconciled: "2026-07-02"
 ---

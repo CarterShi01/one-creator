@@ -1,6 +1,8 @@
 ---
 doc: design
 title: "学习这条线(大白话版):两条入口,一个资源中心"
+status: current
+canon_ref: learning-loop
 last_reconciled: "2026-07-02"
 ---
 

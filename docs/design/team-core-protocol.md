@@ -1,8 +1,10 @@
 ---
 doc: design
 title: "team/core — 标准声明协议与物化设计(资源协议 + label 体系〔重点 hand〕+ 物化两性质 + 管线)"
+status: current
+canon_ref: team-abstraction
 adrs: ["0034", "0036", "0045", "0047", "0048", "0051", "0007"]
-last_reconciled: "2026-07-01"
+last_reconciled: 2026-07-03
 ---
 
 # team/core — 标准声明协议与物化设计
@@ -133,15 +135,9 @@ core 里的每条声明,最终要**渲染进某只手的原生位**。但**"物�
 | **指针握手** | cc-plugin / mcp | 只递指针给手原生包管理器,从源下载生效 | ❌ 零副本、无 `core/` |
 | **居中** | hook | 声明是指针,CC impl 是每手本体 | 半 |
 
-展开:
-
-- **内容搬运(skill / command)**:OC **持有可移植本体**(`core/skills/<n>.md`、`core/commands/<n>.md`),物化 = 把本体 **copy** 进手的原生位。所以它们**有 `core/` 目录**。
-- **指针握手(cc-plugin / mcp)**:OC **不搬内容**,只把声明指针递给**手的原生包管理器/连接器**,真正的下载与生效在手侧、从**源仓库 / endpoint**。所以它们**零副本、无 `core/` 目录**。
-  - cc-plugin 两形态(均零副本、从源生效):① **配置模型**——写手 `settings.json`(`enabledPlugins` + `extraKnownMarketplaces`)→ CC 启动自装;② **CLI 模型**(install-team 实际走的,躲 settings 合并 bug)——`claude plugin marketplace add <repo>` + `claude plugin install <slug>@<market>`。
-  - mcp 同理:握手 = 注册 endpoint(`claude mcp add` / `codex mcp add --url`),不搬 server 代码。
-- **居中(hook)**:**声明**(intent/gate/scope)是**指针**、进 `resources.yaml`;但 **CC impl bash 是每手本体**、copy 进 `~/.claude/hooks/oc-<name>.sh`。故 impl 住 `render/cc/hooks/`(挨着 CC adapter,**非可移植 → 不进 core**);Codex 无 hook → 降级成 AGENTS.md standing 文字。
-
-> **一句话锁死:core 里有没有某 kind 的目录,取决于它物化时是"内容搬运"还是"指针握手"。** skill/command 内容搬运 → 有 `core/` 本体;cc-plugin/mcp 指针握手 → 零副本无目录;hook 居中 → 声明进注册表、impl 留 adapter。这就是为什么 `core/` 只有 `commands/ roles/ skills/` 三个本体目录。
+> **一句话锁死(本文只取"决定 core/ 目录"的结论)**:core 里有没有某 kind 的目录,取决于它物化时是"内容搬运"(skill/command → 有 `core/` 本体)还是"指针握手"(cc-plugin/mcp → 零副本无目录);hook 居中(声明进注册表、CC impl 留 adapter)。**这就是为什么 `core/` 只有 `commands/ roles/ skills/` 三个本体目录。**
+>
+> **两性质的完整机制(cc-plugin 双形态 · mcp endpoint 握手 · hook 每手 impl · 代码落点)= [`flat-artifact-kinds.md` §3.1.1](flat-artifact-kinds.md) 的单一真相源**,本文不复述(去重,ADR 0057)。
 
 #### 3.4.3 hand 的能力矩阵(`render/hands.yaml` `projection`)
 

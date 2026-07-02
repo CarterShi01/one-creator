@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "卡的源头 — 4 个发起面 + 源头② 借用 CC 的大脑拆卡"
+status: current
 adrs: ["0020", "0019", "0004"]
 last_reconciled: "2026-06-16"
 ---

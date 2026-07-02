@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain"
+status: current
 adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0029"]
 last_reconciled: "2026-06-18"
 ---

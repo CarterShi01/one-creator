@@ -1,6 +1,7 @@
 ---
 doc: design
 title: "team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(目标态布局 + 落地波次)"
+status: current
 adrs: ["0016", "0034", "0036", "0047", "0048", "0021", "0039"]
 last_reconciled: "2026-07-01"
 ---
