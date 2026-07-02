@@ -63,3 +63,21 @@
 - **堵点/why**:`mcp-canary` 角色 + `dify-canary` 资源 + agentgateway `/mcp-canary` 路由 = 当初验"网关→L3 私域 Dify"接线的一次性件,已验通。留着是注册表噪音。**但**若"私域 Dify 去留"定为保留,dify-canary/mcp-canary 可能转正,故先等那条决策。
 - **下一步**:待"私域 Dify 去留"定案 → 删 canary 三件(roster 角色 / resources 资源 / config.yaml 路由)+ 重生成 .gen。
 - **引用**:`team/core/roster.yaml`(mcp-canary)· `team/core/resources.yaml`(dify-canary)· `external/gateway/agentgateway/config.yaml`(/mcp-canary)
+
+---
+
+## 从 research 归档收割的待办(ADR 0057 P3.4)
+
+### notebook 自动化 Phase A 的 durable creds 续期(硬前置)
+- **状态**:☐ 未做(挂 notebook-fold cron 前的硬前置)
+- **归属**:CC / 创始人
+- **堵点/why**:per-profile 手的 OAuth token ~8–24h 过期,headless `claude -p` 不自动续 → 定时 out-of-band 跑会 401 静默失败(2026-06-08 实测)。挂 cron 前必须先有续期机制:每次 cron 前 re-copy 宿主新鲜 creds 进 `hermes-home/profiles/notebook-manager/claude-code/.credentials.json`。
+- **下一步**:① 解决 durable creds 续期 → ② 写 cron brief 喊 notebook-manager `wiki-fold`(低频)→ ③ 接 wiki-ingest/save。
+- **引用**:`docs/research/notebook-learning-loop.md`(已收割,原文归档)· 记忆 `hand-claude-code-auth-via-cred-copy`
+
+### (条件性)迁 Mac 本地部署的一次性待办
+- **状态**:⏸ 冻结(当前决策=暂不迁,见 `docs/research/deployment-mac-local-migration-assessment.md`)
+- **堵点/why**:仅当"24×7 在线"约束改变、决定迁 Mac 时才激活;当前不适用。
+- **下一步**:若将来决定迁移,按该评估档 §八 清单执行。
+
+> 注(P3.4 triage):`docs/research/super-team-blueprint.md` 里的 seat-validator/gen-profiles.py 待办**已过时**(seat-validator 方案已废弃,见记忆 `routing-surface-is-description-owns-retired`;gen-profiles.py 现存于 `team/materialize/compile/hermes/`),不收割。
