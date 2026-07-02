@@ -1,8 +1,8 @@
 ---
 doc: design
-title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)"
-adrs: ["0021", "0005", "0024"]
-last_reconciled: "2026-06-16"
+title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056)"
+adrs: ["0021", "0005", "0024", "0056"]
+last_reconciled: "2026-07-02"
 ---
 
 # 学习回流
@@ -14,17 +14,43 @@ last_reconciled: "2026-06-16"
 
 | 半 | 谁做 | 何时 | 落哪 | 共享性 |
 |---|---|---|---|---|
-| **记忆**(项目结论/事实) | `reflux_deposit`(brain-mcp 手面工具) | CC 会话末(hook 提醒) | 项目记忆 `hermes-home/.../projects/<slug>/memory.md`(scope=project),git 备份/可移植 | 同项目所有角色可见 |
-| **skill 自进化**(可复用做法/坑) | `team/scripts/oc-reflux-reflect.py`(agent 容器,每周 cron) | 每周 | **该角色** profile 的 `skills/`(原生 `skill_manage`)| **不互通**(按职责) |
+| **记忆**(项目结论/事实) | `learn_deposit`(brain-mcp 手面工具,曾名 `reflux_deposit`) | CC 会话末(hook 提醒) | 项目记忆 `hermes-home/.../projects/<slug>/memory.md`(scope=project),git 备份/可移植 | 同项目所有角色可见 |
+| **skill 自进化**(可复用做法/坑) | `brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(agent 容器,每周 cron) | 每周 | **该角色** profile 的 `skills/`(原生 `skill_manage`)| **不互通**(按职责) |
 
-- `reflux_deposit` 给每条带 `[slug][role]` 标签,供 reflect 按角色确定性分组;`role` = 卡的 assignee。
+- `learn_deposit` 给每条带 `[slug][role]` 标签,供 reflect 按角色确定性分组;`role` = 卡的 assignee。
 - reflect:在**每个角色 profile 下**(`HERMES_HOME=profiles/<role>`)跑文档化 `AIAgent(skip_memory=False)` → 让脑用原生 `skill_manage` 把该角色本周学习沉淀成**该角色自己的 skill**,curator 7 天治理。**零 vendor patch**(只 import 公开 `run_agent.AIAgent`)。
 - **USER.md / 用户模型谁都不碰**(语义错配:手干的≠你说的)。
 
 ## 诚实边界(批判)
 - **设计层面已闭合**:端到端、无人值守、零 patch、记忆按项目共享 / skill 按职责私有。
-- **运行层面未证实**:只手测一次,未跑完一个真实无人值守周期,无 skill 质量/去重门。
+- **运行层面已实证会静默断供**(2026-07-02 取证):原生 cron 调度器 6-23 起停摆,deposit 队列(`memories/.reflux/pending.md`)只进不出 10 天、39 条积压,同期每 10 分钟的 hermes-home 备份 commit 一并停——**"没学到东西"和"学习环坏了"外观完全一样**。这是 ADR 0056(观测与度量)的直接动因。
 - **本质边界**:自进化 ⊆ deposit 纪律 —— 入口靠手**自愿**上交一句话结论(hook 是提醒,非自动捕获),不是自动深度蒸馏执行痕迹。
+- promote 门当前只有安全 regex 否决;LLM 5 维质量门(ADR 0052)留 backlog,先用**使用证据**(见下节)+ 人审。
+
+## 观测与度量 — 学习漏斗(ADR 0056)
+
+> 北极星:**复利率 = promote 出去的 skill 在 30 天内被真实激活的比例。** 引擎(上两节)已建,本节给它装表:
+> 漏斗账本 + 学习周报 + 独立心跳。全部骑现有件,零新模块;代码落点与实施顺序见
+> [`learning-loop-execution-plan.md`](learning-loop-execution-plan.md)。
+
+**① 漏斗账本(骑 ADR 0053 中性事件账本,经 `api.usage.record`,ADR 0055 唯一门)**:
+
+```
+learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_activated
+(reflux.deposit)  (reflect 编排器,     (_record_candidates)  (promote-learned +   (已有:CC 侧 otel_ingest;
+                   成败 outcome 都记)                          learn-skill/Line A)   脑侧 = 下条 adapter)
+```
+
+- 事件仍是 metadata-only(`{name, kind, hand, outcome, ts}`);读端 `usage_counts()` 补按 `kind` 过滤,防学习事件混进资源 popularity。
+- **脑侧激活 adapter** = 补齐 ADR 0053 层③ 的 Hermes 格子:扫各 `profiles/<role>/skills/.usage.json`(**原生**用量边车,`skill_view`/`skill_manage` 自动 bump),delta 镜像成 `kind=skill, hand=hermes` 事件(样式同 `gateway_scrape.py`)。
+
+**② 学习周报**(`team-ops/measure/learning-report.py`,周 cron,零前端):本周漏斗数(deposit 按 role/project、reflect 成败、新候选、promote 数)+ **复利榜**(已 promote skill 的激活数;连续 4 周零激活点名)+ **代谢**(原生 curator 的 pinned/stale/archived 计数)+ **健康**(上次 reflect 成功时间、pending 最老条目年龄、备份 commit 年龄)。投递 = notebook + `lark_notify`(零 token)。
+
+**③ 独立心跳**(宿主 crontab,~30 行零 LLM,**刻意在 Hermes/OC 调度体系之外**——看门狗不与被看的狗共用调度器):每日查三个年龄(备份 commit >1h / pending 最老 >8d / 账本最新 `reflect_run` >8d),超限 `lark_notify` 告警。
+
+**④ 借原生"越用越聪明"的另一半**:候选区本来就是 `created_by:agent` 的 per-role skill → 日常保洁(stale 30d→archive 90d、pin、合并)**直接交原生 curator**,OC 只在周报晒它的状态;promote 审批面(portal/周报)给每个候选标注原生 `use_count` 作**使用证据**。
+
+**Non-goals**:不写 USER.md(ADR 0021 红线)· 不上 Honcho(Grade 2)· 不建独立 dashboard(周报 md + 飞书 + portal 红点够)· 不自建 LLM 质量门(ADR 0052 留 backlog)· 不碰 materialize 内部(一切经 `api` 门)。
 
 ## 记忆分层(联邦,ADR 0005 / CLAUDE.md)
 - **全局**(`hermes-home/memories` MEMORY.md/USER.md):跨项目高层事实 + 用户画像 + **指针**,有界精选。
