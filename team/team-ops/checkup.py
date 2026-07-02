@@ -39,10 +39,9 @@ def _arg(name, default=None):
 
 def audit():
     """零-LLM Phase-0:regen 对齐 + 列空/薄描述的执行型角色。"""
-    r = subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "render", "hermes", "gen-profiles.py")],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        print("❌ gen-profiles 失败:\n" + (r.stderr or r.stdout)[-500:]); sys.exit(1)
+    rc, out = api.render_profiles()   # ADR 0055:经门,不自拼 materialize 脚本路径
+    if rc != 0:
+        print("❌ gen-profiles 失败:\n" + out[-500:]); sys.exit(1)
     rres = api.resolver
     roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
     empty, thin, missing = [], [], []

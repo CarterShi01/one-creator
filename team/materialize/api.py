@@ -102,6 +102,25 @@ def validate(regen=False):
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
+def render_profiles():
+    """gen-profiles(声明 → .gen/profiles + roles.tsv);返回 (rc, combined_output)。"""
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(_HERE, "render", "hermes", "gen-profiles.py")],
+                       capture_output=True, text=True)
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def render_portal(timeout=60):
+    """gen-portal-view(→ .gen/portal.json,webui 门户数据);best-effort,返回 rc(异常→None)。"""
+    import subprocess
+    try:
+        r = subprocess.run([sys.executable, os.path.join(_HERE, "views", "gen-portal-view.py")],
+                           capture_output=True, timeout=timeout)
+        return r.returncode
+    except Exception:
+        return None
+
+
 def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 builtin 同名(api.compile)
     """声明 → .gen 制品(gen-profiles + 视图)。hands 预留(当前全量)。
     返回 [(script, rc, output), ...]。"""
@@ -116,6 +135,21 @@ def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 built
         r = subprocess.run([sys.executable, s], capture_output=True, text=True)
         outs.append((s, r.returncode, (r.stdout or "") + (r.stderr or "")))
     return outs
+
+
+def deploy(all=True, board=None):  # noqa: A002 —— 门动词
+    """让声明**生效落到手**(= install-team:materialize profiles 进 live hermes-home)。
+    这正是 team-ops"最后一步落手"的正名(ADR 0055 §4.2:耦合在契约不在路径)。
+    过渡期 = 薄封装 install-team.sh(§7 步4 溶解留 shim);须在 hermes-agent 容器内跑(需 hermes CLI)。
+    ⚠️ 写 live hermes-home + 可能 restart hermes-agent = 硬门⑦,由创始人在部署机执行。返回 (rc, output)。"""
+    import subprocess
+    cmd = ["bash", os.path.join(_HERE, "install", "install-team.sh")]
+    if all:
+        cmd.append("--all")
+    if board:
+        cmd += ["--board", board]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
 # 常用路径常量(供消费者定位,不必自拼)

@@ -139,13 +139,11 @@ def main(argv):
                 res["ledger_updated"] = True
             except Exception:  # noqa: BLE001
                 pass
-        # 刷新 portal.json(webui 红点减一)— best-effort
-        _gp = os.path.join(REPO, "team", "materialize", "views", "gen-portal-view.py")
-        if os.path.isfile(_gp):
-            try:
-                subprocess.run([sys.executable, _gp], capture_output=True, timeout=60)
-            except Exception:  # noqa: BLE001
-                pass
+        # 刷新 portal.json(webui 红点减一)— best-effort;ADR 0055:经门,不自拼路径
+        try:
+            api.render_portal()
+        except Exception:  # noqa: BLE001
+            pass
     print(json.dumps(res, ensure_ascii=False, indent=2))
     sys.exit(0 if "error" not in res else 1)
 

@@ -139,16 +139,11 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
 
 
 def _regen_portal():
-    """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。容器(/one-creator)与主树都试一遍。"""
-    src_repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # brain-mcp/ → repo 根
-    for base in ("/one-creator/team", os.path.join(src_repo, "team")):
-        gp = os.path.join(base, "materialize", "views", "gen-portal-view.py")
-        if os.path.isfile(gp):
-            try:
-                subprocess.run([sys.executable, gp], capture_output=True, timeout=60)
-            except Exception:  # noqa: BLE001
-                pass
-            return
+    """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。ADR 0055:经门,门自解析 materialize 位置。"""
+    try:
+        api.render_portal()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def run_orchestrator(dry_run):
