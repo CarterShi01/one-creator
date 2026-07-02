@@ -40,7 +40,7 @@ jobs:
       - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
         run: python3 brain-mcp/native/team/routing.py
       - name: usage 台账 selftest(popcon spool:record/聚合/metadata-only/fail-safe,E11/ADR 0051)
-        run: python3 team/materialize/resolve/oc_usage.py --selftest
+        run: python3 team/materialize/state/oc_usage.py --selftest   # ADR 0055:运行态归 state/
       - name: gateway 用量 scraper selftest(agentgateway metric→oc_usage delta,E11①/ADR 0053)
         run: python3 team/team-ops/usage/gateway_scrape.py --selftest
       - name: OTel ingest selftest(CC skill_activated→oc_usage,E11③/ADR 0053)
@@ -53,3 +53,7 @@ jobs:
         run: python3 team/materialize/check/validate_roster.py --regen
       - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
         run: python3 team/materialize/check/check_doc_drift.py
+      - name: api 边界闸(门④:产品代码零裸捅 materialize 内部,唯一门=api,ADR 0055)
+        run: python3 team/materialize/check/check_api_boundary.py
+      - name: 分发层逐字节门(bundle-apply == repo-apply 手侧终态一致,ADR 0055)
+        run: python3 team/materialize/tests/selftest_bundle.py
