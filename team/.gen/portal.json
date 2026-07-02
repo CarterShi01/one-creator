@@ -15,7 +15,7 @@
     "orphans": 0,
     "no_desc": 0,
     "thin_roles": 6,
-    "pending_promote": 1,
+    "pending_promote": 16,
     "pending_suggestions": 0
   },
   "resources": [
@@ -3459,7 +3459,226 @@
       "similar_declared": [
         "skill-creator"
       ],
+      "usage": null,
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill one-creator-dev-pitfalls"
+    },
+    {
+      "role": "devops",
+      "skill": "deploy-drift-check",
+      "path": "profiles/devops/skills/devops/deploy-drift-check",
+      "desc": "部署漂移排查：容器挂载了错误 worktree / 配置改了不生效的快速诊断流程",
+      "content": "---\nname: deploy-drift-check\ndescription: \"部署漂移排查：容器挂载了错误 worktree / 配置改了不生效的快速诊断流程\"\ntags: [deploy, docker, worktree, drift, devops, debug]\ntriggers:\n  - user says \"配置改了不生效\", \"容器读不到新配置\"\n  - user mentions \"部署漂移\", \"worktree 挂载错了\"\n  - docker container not picking up config changes\n---\n\n# Deploy Drift Check\n\n## 症状\n改了配置文件，但容器里的服务行为没变 —— 常见原因：**容器挂载的是错误的 worktree**（如 feature 分支），而不是你正在改的 master。\n\n## 诊断流程\n\n### Step 1: 查容器真实挂载源\n```bash\ndocker inspect <container> --format '{{range .Mounts}}{{.Source}} {{.Destination}}{{\"\\n\"}}{{end}}'\n```\n\n对比：\n- `oc-agentgateway` 可能挂 `one-creator-work`（feature 分支）\n- `brain-mcp` / `hermes` 挂 `one-creator`（master）\n\n### Step 2: 确认哪个 worktree 有你的改动\n```bash\ncd /one-creator\ngit worktree list\n# 看哪个 worktree 在 master 分支\n```\n\n### Step 3: 修复\n```bash\ndocker rm -f <container>\n# 从正确 worktree 目录跑 compose\ncd /one-creator   # 或正确 worktree 路径\ndocker compose up -d <service>\n```\n\n## agentgateway 特例\n\nagentgateway 后端 `config.yaml` 是 `gen-gateway-config.py` 从 `roster + resources.yaml` 自动生成的（ADR 0047），**别手改**。\n\n改配置的正确路径：\n1. 改 `resources.yaml` 或 `roster`\n2. 跑 `gen-gateway-config.py` 重新生成\n3. 重建容器\n\n## 跨机 MCP（如 L3 Dify）入 gateway\n\n声明式 socat 桥容器：\n```yaml\n# docker-compose 片段\nsocat-l3:\n  image: alpine/socat\n  network_mode: host\n  command: TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\n  restart: always\n```\n\n+ `resources.yaml` 登记 + `roster` 绑 role → 重生成 gateway config。\n\n## Pitfalls\n\n- **`docker restart` 不修挂载漂移** —— restart 保留原挂载源，必须 rm + up\n- **改 master 的 config 不生效** —— 先查容器挂的是哪个 worktree，别假设 = master\n- **agentgateway config.yaml 手改** —— 会被下次 gen 覆盖，改源文件（roster/resources.yaml）\n- **gen-gateway-config.py 生成的文件** —— 属于构建产物，不 commit，gitignore 它\n",
+      "learned_at": "2026-07-02",
+      "note": "的 mcp server【代码】(如 team-ops/mcp/server.py)后,已打开的会话不会自动用上新代码:Hermes 的 mcp auto-reload 只在 config.yaml 的 mcp_servers 段【mtime/内容变化】时触发(vendor cli.py:10688),改脚本本身不算 ",
+      "exists": true,
+      "similar_declared": [],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role devops --skill deploy-drift-check"
+    },
+    {
+      "role": "devops",
+      "skill": "hermes-cronjob",
+      "path": "profiles/devops/skills/devops/hermes-cronjob",
+      "desc": "Hermes cron jobs: create, update, manage scheduled tasks via cronjob tool",
+      "content": "---\nname: hermes-cronjob\ndescription: \"Hermes cron jobs: create, update, manage scheduled tasks via cronjob tool\"\ntags: [cron, scheduler, automation, devops, hermes]\ntriggers:\n  - user wants to schedule a recurring or one-shot task\n  - user mentions \"定时任务\", \"每X分钟\", \"cron\", \"schedule\"\n  - user asks to backup, poll, or run something periodically\n---\n\n# Hermes CronJob Management\n\n## Key parameters\n\n| 参数 | 说明 |\n|---|---|\n| `schedule` | `'10m'` / `'every 2h'` / `'0 9 * * *'` / ISO timestamp |\n| `no_agent` | `true` = 纯脚本，不走 LLM；`false`（默认）= agent 模式 |\n| `deliver` | `'origin'`（回当前对话）/ `'local'`（只存不发）/ `'all'` / 平台地址 |\n| `script` | 脚本路径，相对路径解析到 `~/.hermes/scripts/` |\n| `repeat` | 省略 = 默认行为（**见陷阱**） |\n\n## Pitfalls\n\n### ⚠️ MCP 工具缓存刷新（重要）\nHermes MCP auto-reload 只在**全局 config.yaml 的 mcp_servers 段** mtime/内容变化时触发（vendor cli.py:10688），改 server.py 本身不算。旧会话缓存旧工具定义，合成 mcp client 每次 fresh spawn 掩盖此问题。\n\n**正确刷新方式（profile 级 mcp）**:\n1. `docker restart oc-hermes-agent`（重启 agent）\n2. **开新会话**（旧会话缓存不会自动刷）\n\n**禁止**:\n- ❌ `/reload-mcp` — 只读全局 config.yaml 的 mcp_servers，会把 profile 级 mcp 整个移除\n- ❌ 只改 server.py 不改配置就指望自动刷新\n\n**验证闭环**（别只用 `hermes mcp test`，它每次 fresh spawn 必显最新）:\n```bash\nhermes profile use <profile>\nhermes mcp test <mcp-name>          # 列工具（fresh spawn，会显最新）\nhermes -z \"请调用 <tool-name>\" --yolo  # 真跑 LLM→工具调用（最权威）\nhermes profile use <original>        # 测完还原\n```\n\n### ⚠️ 部署漂移：容器挂载了错误 worktree\nlive 容器可能从不同 worktree 挂载源文件（如 oc-agentgateway 挂 feature 分支，而 brain-mcp 挂 master），改 master 的 config 不生效。\n\n**排查**:\n```bash\ndocker inspect <container> --format '{{range .Mounts}}{{.Source}} {{.Destination}}{{\"\\n\"}}{{end}}'\n```\n\n**修复**: `docker rm -f <c>` + 从正确分支的 `docker compose up -d` 重建。\n\n**注意**: agentgateway 后端 config.yaml 是 `gen-gateway-config.py` 从 roster+resources.yaml 生成（ADR 0047），别手改。\n\n### ⚠️ repeat 默认值陷阱（重要）\n`cronjob action='create'` 时：\n- **省略 `repeat`**：one-shot 任务默认只跑一次（`repeat: \"once\"`），循环任务默认永远重复\n- **`schedule='10m'` 实际生成 `\"once in 10m\"`**，即 10 分钟后跑一次就结束\n- **要循环执行**，必须在创建后立即用 `action='update'` 修正，或确认 schedule 格式触发了循环语义\n\n**正确做法**：要循环执行，**必须使用 cron 表达式**作为 schedule，短格式（`'10m'`、`'every 10m'`）无论是 create 还是 update 都只产生 `repeat: \"once\"`。\n\n```\n# ✅ 每分钟循环\ncronjob(action='create', schedule='* * * * *', ...)\n\n# ✅ 每10分钟循环\ncronjob(action='create', schedule='*/10 * * * *', ...)\n\n# ❌ 只跑一次（即使用 update 也不解决）\ncronjob(action='create', schedule='10m', ...)\n```\n\n若已用短格式创建，需**删除重建**（update 无法修复），新建时直接用 cron 表达式。\n\n### no_agent=true 的 deliver 语义\n- stdout 非空 → 原样发送给用户\n- stdout 为空 → **静默**，用户不会看到任何输出（watchdog 模式）\n- 非零退出码 → 发送错误告警\n\n### 脚本路径\n- 相对路径从 `~/.hermes/scripts/` 解析\n- `.sh`/`.bash` 用 bash 执行，其他用 Python\n\n## 标准流程\n\n1. **循环任务直接用 cron 表达式**（`* * * * *`、`*/10 * * * *` 等），不要用短格式\n2. `action='create'`，设好 `schedule`、`no_agent`、`script`、`deliver`\n3. 检查返回的 `repeat` 字段：`\"forever\"` = 正确，`\"once\"` = 需删除重建\n4. 用 `action='list'` 验证任务状态\n\n## 用户偏好\n- 回复简洁，用中文确认结果\n- 发现问题（如 repeat 不符）主动告知并询问是否修正\n",
+      "learned_at": "2026-07-02",
+      "note": "的 mcp server【代码】(如 team-ops/mcp/server.py)后,已打开的会话不会自动用上新代码:Hermes 的 mcp auto-reload 只在 config.yaml 的 mcp_servers 段【mtime/内容变化】时触发(vendor cli.py:10688),改脚本本身不算 ",
+      "exists": true,
+      "similar_declared": [],
+      "usage": 2,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role devops --skill hermes-cronjob"
+    },
+    {
+      "role": "devops",
+      "skill": "dmz-proxy-security",
+      "path": "profiles/devops/skills/devops/dmz-proxy-security",
+      "desc": "DMZ 消毒 proxy 安全边界设计 + L3/服务节点 tailnet ACL 设计原则（纵深防御，非单点）",
+      "content": "---\nname: dmz-proxy-security\ndescription: \"DMZ 消毒 proxy 安全边界设计 + L3/服务节点 tailnet ACL 设计原则（纵深防御，非单点）\"\ntags: [security, dmz, proxy, tailnet, acl, firewall, devops]\ntriggers:\n  - user asks about DMZ security, proxy safety, \"消毒 proxy 够不够安全\"\n  - user needs tailnet ACL design for service nodes\n  - user mentions \"纵深防御\", \"pivot 防护\", \"SSRF\"\n---\n\n# DMZ Proxy Security & Tailnet ACL Design\n\n## Core Principle: 纵深栈，非单点\n\n**DMZ 消毒 proxy 不是安全主力**。\"proxy 够不够安全\" 是错问题。\n\n真正扛住 \"暴露区（北京）被攻陷\" 的是**纵深栈**：\n\n| Layer | 机制 | 负责什么 |\n|-------|------|---------|\n| Layer 1 | 网络单向隔离（firewall / tailnet 基线） | 北京绝不能回连核心，核心只 outbound 拉 |\n| Layer 2 | 下游 HITL + 硬门 | top-3 只能提案不能自执行 |\n\n消毒 proxy（白名单 + 剥控制字符 + 截断）只**减面**，挡不住语义注入（恶意指令可藏进合法 title 字段过白名单）。\n\n## 消毒 Proxy 的两个真硬伤\n\n若 proxy 在 hermes-net 且北京公网可敌：\n\n1. **urllib 默认跟随重定向 → SSRF pivot**\n   - proxy 能访问核心内部服务 / 云 metadata\n   - **修法**: 关重定向 + pin host\n\n2. **`r.read()` 无响应大小上限 → 超大响应 OOM/DoS**\n   - **修法**: 加 cap（如 max 1MB）\n\n## \"多一层中转\" 的安全价值\n\n在于**网络隔离**（egress-only 到北京、deny 核心内部），不在于把中介做厚。\n\n> Dify 更厚 = 更大攻击面，不加分。\n\n## Tailnet ACL 设计原则\n\n### 判据：谁是 consumer + deployer？\n\n| 节点类型 | consumer | deployer | ACL 方向 |\n|---------|-----------|----------|---------|\n| 服务宿主（L3 / 北京）| 大脑机 | 大脑机 | 大脑 → 节点（出向 grant）|\n| 管理面（Mac / iPhone）| 人 | 人 | 个人设备 → 节点（入向 grant）|\n\n**防 pivot**: 节点 → 大脑 deny（与大脑 → 节点出向 grant 方向相反，不冲突，可并存）。\n\niPhone 等纯交互设备通常**不需要** grant 到服务宿主。\n\n### 示例：L3 机 ACL\n```\n# 大脑 → L3（出向，大脑驱动部署 + 消费工具端口）\nL3 节点: 允许 from <大脑 tailnet IP> to <L3 IP> port 22, <tool-port>\n\n# 防 pivot\nL3 节点: deny from <L3 IP> to <大脑 tailnet IP>\n```\n\n## CC Agent SSH 到 Tailnet 节点（容器内沙箱够不到 tailnet）\n\n标准做法：**宿主 socat 中继** + agent `~/.ssh/config` 别名\n\n```bash\n# host 上起 socat（172.17.0.1 需 docker0 起来）\nsocat TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\n```\n\nagent `~/.ssh/config`:\n```\nHost l3\n    HostName 172.17.0.1\n    Port 2223\n    User root\n```\n\n**持久化**（别用 `&` 临时进程，host 重启即断）:\n```ini\n# systemd unit\n[Unit]\nAfter=docker.service tailscaled.service\n# docker0 需 docker 起来才能 bind 172.17.0.1\n\n[Service]\nExecStart=/usr/bin/socat TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\nRestart=always\n\n[Install]\nWantedBy=multi-user.target\n```\n\n端口区分：L3 机走 2223，北京走 2222。\n\n## 公网暴露 + IP 白名单（sslh 占 443 时）\n\nsslh 在中间转发 → nginx 只看到 127.0.0.1 → geo 白名单失效。sslh-fork 1.22c 不支持 proxyprotocol。\n\n**最简解**（确认不需要 SSH-over-443 时）:\n1. 先改全部 vhost + `nginx -t`（sslh 还在，旧站不受影响）\n2. `systemctl stop sslh && systemctl disable sslh`\n3. nginx 直听 `0.0.0.0:443` 按 SNI 分流（各 vhost `listen 443 ssl`）\n4. 配 `deny-default`（`listen 443 ssl default_server → return 444`）堵 raw IP/未知 SNI\n\n## Pitfalls\n\n- **消毒 proxy 硬伤** — urllib 重定向 + 无响应大小 cap，两个都要修\n- **proxy 安全误判** — 别把 proxy 当安全主力，纵深栈才是\n- **ACL 方向搞反** — 服务宿主 = 大脑驱动，不是个人设备管理\n- **socat 用 & 临时进程** — host 重启即断，必须用 systemd unit\n- **sslh 藏真实 IP** — 停用 sslh 让 nginx 直听 443，真实 IP 原生可见\n- **tailnet ACL /32 规则\"显示对但不生效\"** — 必须删掉重建一条全新 /32 才下发；实在不行用 /30\n",
+      "learned_at": "2026-07-02",
+      "note": "的 mcp server【代码】(如 team-ops/mcp/server.py)后,已打开的会话不会自动用上新代码:Hermes 的 mcp auto-reload 只在 config.yaml 的 mcp_servers 段【mtime/内容变化】时触发(vendor cli.py:10688),改脚本本身不算 ",
+      "exists": true,
+      "similar_declared": [],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role devops --skill dmz-proxy-security"
+    },
+    {
+      "role": "devops",
+      "skill": "dify-self-hosted",
+      "path": "profiles/devops/skills/devops/dify-self-hosted",
+      "desc": "Dify 1.15 私域部署 + API 配置模型 provider 的完整可复用方法（L3 实战踩坑合集）",
+      "content": "---\nname: dify-self-hosted\ndescription: \"Dify 1.15 私域部署 + API 配置模型 provider 的完整可复用方法（L3 实战踩坑合集）\"\ntags: [dify, self-hosted, llm, deployment, api, devops]\ntriggers:\n  - user wants to deploy Dify self-hosted\n  - user mentions \"Dify 部署\", \"Dify API\", \"Dify provider\"\n  - user needs to configure model providers in Dify via API\n---\n\n# Dify 1.15 Self-Hosted Deployment & API Provider Configuration\n\n## Hardware Requirements\n- **Minimum**: 4GB RAM（1.9G 机靠 swap 勉强跑主体，但装插件吃真 RAM，建议 4G）\n- **Plugin install**: 需要真 RAM，不靠 swap\n- **Browser-rendering heavy SPA**: 2G 机器（如 a-browser Windows 机剩 130M）跑不动\n\n## Plugin Daemon & Provider Installation\n\n### Prerequisites\n1. `ssrf_proxy` 容器必须在跑（plugin API 下载走它，**腾内存时别停 ssrf_proxy！**）\n2. `dify_plugin` Python 库必须存在（plugin_daemon 依赖）\n   - 初始化竞速下该库可能没建成 → 装插件 \"finished\" 但 `plugin_installations` rows=0、`plugin/list` 永远 0\n   - **修法**: down/up 或建库后 clean 重装\n\n### Install Provider (Marketplace Plugin)\n```bash\nPOST /console/api/workspaces/<id>/plugin/install/marketplace\n# 需要认证三件套（见下）\n```\n\n### ⚠️ 保存自定义模型的正确端点\n```bash\n# ✅ 正确\nPOST /console/api/workspaces/<id>/model-providers/<provider>/models/credentials\n\n# ❌ 错误（返回 success 但 count 仍 0）\nPOST /console/api/workspaces/<id>/models\n```\n\n**Payload**:\n```json\n{\n  \"model\": \"<model-name>\",\n  \"model_type\": \"llm\",\n  \"credentials\": {\n    \"api_key\": \"<key>\",\n    \"endpoint_url\": \"<base-url>\",\n    \"mode\": \"chat\",\n    \"context_size\": 4096\n  }\n}\n```\n\n**验证凭证**: `POST .../model-providers/<provider>/models/credentials/validate`\n\n## Authentication (Console API)\n\nDify 1.15 console API 认证有三条铁律：\n\n1. **登录密码要 base64 编码**（不是明文、也不是 RSA）\n2. **Token 走 httpOnly cookie**（`Set-Cookie`），不在响应体里\n3. **GET 也要 CSRF Token**（一旦带 cookie 就触发 CSRF 强制）\n\n### 认证三件套（所有 API 调用都要带）\n```\n-c cookies.txt              # httpOnly cookie（login 后存）\n-H \"Authorization: Bearer <token>\"\n-H \"X-CSRF-Token: <csrf_token cookie value>\"\n```\n\n### 获取 CSRF Token\n登录后从 `cookies.txt` 里取 `csrf_token` 的值，塞进 `X-CSRF-Token` header。\n\n### 常见误区\n- ❌ 只带 Bearer Token，不带 cookie → 触发 CSRF 强制，GET 返回被误读成空\n- ❌ 只带 cookie，不带 CSRF Token → 同上\n- ❌ 认为 GET 不需要 CSRF → 只要带 cookie，GET 也要\n\n## LKEAP OpenAI 兼容配置\n```json\n{\n  \"base_url\": \"https://api.lkeap.cloud.tencent.com/plan/v3\",\n  \"model\": \"hy3-preview\"\n}\n```\n\n## Dify App 发布 MCP\n```bash\nPOST /apps/<app-id>/server\n# 返回 server_code\n# MCP 端点: /mcp/server/<server_code>/mcp\n```\n\n## Pitfalls\n\n- **plugin/list 显 0 但 model-providers 正常** → 看后者，plugin/list 可能不准\n- **装插件 \"finished\" 但没效果** → 检查 `dify_plugin` 库是否存在 + `ssrf_proxy` 是否在跑\n- **内存不足** → 4G 起步，别在 2G 机上试\n- **provider 是 marketplace 插件** → 必须走 `/plugin/install/marketplace`，不是手动配置\n- **保存模型用错端点** → 必须用 `/model-providers/<provider>/models/credentials`，不是 `/models`\n",
+      "learned_at": "2026-07-02",
+      "note": "的 mcp server【代码】(如 team-ops/mcp/server.py)后,已打开的会话不会自动用上新代码:Hermes 的 mcp auto-reload 只在 config.yaml 的 mcp_servers 段【mtime/内容变化】时触发(vendor cli.py:10688),改脚本本身不算 ",
+      "exists": true,
+      "similar_declared": [
+        "dify-canary"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role devops --skill dify-self-hosted"
+    },
+    {
+      "role": "dev",
+      "skill": "oc-anchor-isolation",
+      "path": "profiles/dev/skills/software-development/oc-anchor-isolation",
+      "desc": "OC (One-Creator) per-project 隔离的正确模式：锚驱动硬隔离，避免撞名污染。包含软隔离的坑、锚存在判据、commands/hooks 纳入门的做法。",
+      "content": "---\nname: oc-anchor-isolation\ndescription: \"OC (One-Creator) per-project 隔离的正确模式：锚驱动硬隔离，避免撞名污染。包含软隔离的坑、锚存在判据、commands/hooks 纳入门的做法。\"\n---\n\n# OC 锚驱动隔离模式\n\n## 背景与坑\n\nOC 早期 per-project 隔离是\"软隔离\"，根因是**用 slug 启发式而不是锚存在**作为判据，导致撞名污染：\n\n- commands (`/team` `/work` `/learn` `/brain`) 在 `~/.claude/commands` 全局，无任何 per-project 门\n- hooks 全局每 session fire，靠 `oc-gate.py` 自我静默，判据 = resolved slug 的 board 可达 + 活卡（不是锚）→ 撞名目录误激活\n- `squad_gate.py` 选 B（无 squad 缓存→deny OC 角色）靠 slug 不是锚，撞名漏别人的 squad\n- **真漂移 bug**：`oc-gate.py` 只读旧 `.oc-project` 扁平文件，不读新 `.oc/project` 形式（`squad_gate` 两个都读）\n\n## 正确模式：锚驱动硬隔离\n\n**锚 = 唯一 opt-in 真相**，判据从\"board 可达 + slug 启发式\"改成\"锚存在\"：\n\n```\n没锚 = 硬静默零污染\n有锚 = 才加载 per-project 配置\n```\n\n### 锚的位置与形式\n\n- 旧形式：`.oc-project`（扁平文件）\n- 新形式：`.oc/project`（目录结构）\n- **两个都读**，不假设单一形式\n\n### commands 纳入门\n\n全局 commands 必须加 per-project 门：检查锚存在 + 锚内容 == 当前项目 slug，否则硬静默。\n\n## 验证方法\n\n1. 在撞名目录（basename/git 仓名撞已接入 slug）下验证不会误激活\n2. 验证 `.oc/project` 和 `.oc-project` 两种形式都能被读到\n3. 验证无锚时 commands/hooks 完全不 fire OC 逻辑\n\n## 相关文件\n\n- `squad_gate.py` — 角色隔离，键是 resolved slug（需改成锚）\n- `oc-gate.py` — per-project 门，只读旧形式（需修）\n- `~/.claude/commands` — 全局 commands（需加门）\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 09:15) [one-creator][dev] OC隔离非锚驱动=软隔离不保证零污染(commands裸露/hooks靠board可达撞名漏/oc-gate不读.oc-project新形式): OC 当前 per-project 隔离不是\"锚驱动\"的,是软隔离,不保证零污染——读 squ",
+      "exists": true,
+      "similar_declared": [],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill oc-anchor-isolation"
+    },
+    {
+      "role": "dev",
+      "skill": "dify-console-api-workflow",
+      "path": "profiles/dev/skills/software-development/dify-console-api-workflow",
+      "desc": "Dify console API 建流一条龙：加模型只能 UI、真 key 位置、X-CSRF-Token 浏览器会话、import yaml→publish→取 key→验流的完整流程。",
+      "content": "---\nname: dify-console-api-workflow\ndescription: \"Dify console API 建流一条龙：加模型只能 UI、真 key 位置、X-CSRF-Token 浏览器会话、import yaml→publish→取 key→验流的完整流程。\"\n---\n\n# Dify Console API 建流一条龙\n\n## 关键事实（Pitfalls）\n\n| 事实 | 说明 |\n|------|------|\n| 加模型只能通过 UI | console API `POST .../models` 返回 success 但不持久化，cc_status 仍 no-configure |\n| 真 key 位置 | 在 cli-proxy-api config 的 `api-key-entries`（`.env` 里的是代理客户端 key，直连 401） |\n| 模型 ID / endpoint | 如 `hy3-preview`（代理别名 `tc-code`），endpoint `https://api.lkeap.cloud.tencent.com/plan/v3` |\n| 需要 X-CSRF-Token | console API 需要浏览器会话的 CSRF token，不能用纯 API key |\n\n## 建流流程\n\n### 1. 用浏览器会话取 CSRF Token\n\n```javascript\n// 浏览器 DevTools Console\n// 从浏览器会话取 cookie + CSRF token\nconst csrfToken = document.querySelector('meta[name=\"csrf-token\"]').content;\nconst cookies = document.cookie;\n```\n\n### 2. Import YAML 建流\n\n```bash\ncurl -X POST 'https://<dify-host>/console/api/apps/imports' \\\n  -H \"Cookie: <browser-cookies>\" \\\n  -H \"X-CSRF-Token: <csrf-token>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"yaml_content\": \"<base64-encoded-yaml>\"}'\n# 返回 app_id\n```\n\nYAML 内容示例（瘦穿透流）：\n\n```yaml\n# Start[system,user,schema] → LLM → End[result]\napp:\n  name: \"idea-factory-pipeline\"\n  mode: \"workflow\"\n  workflow:\n    nodes:\n      - id: start\n        type: \"start\"\n        data:\n          inputs:\n            - name: \"system_prompt\"\n              type: \"string\"\n            - name: \"user_input\"\n              type: \"string\"\n            - name: \"output_schema\"\n              type: \"string\"\n      - id: llm\n        type: \"llm\"\n        data:\n          model: \"hy3-preview\"\n          prompt:\n            - type: \"system\"\n              content: \"{{ system_prompt }}\"\n            - type: \"user\"\n              content: \"{{ user_input }}\"\n      - id: end\n        type: \"end\"\n        data:\n          outputs:\n            - name: \"result\"\n              type: \"string\"\n```\n\n### 3. 发布流\n\n```bash\ncurl -X POST \"https://<dify-host>/console/api/apps/<app_id>/workflows/publish\" \\\n  -H \"Cookie: <browser-cookies>\" \\\n  -H \"X-CSRF-Token: <csrf-token>\"\n```\n\n### 4. 取 API Key（只在创建时返回！）\n\n```bash\ncurl -X POST \"https://<dify-host>/console/api/apps/<app_id>/api-keys\" \\\n  -H \"Cookie: <browser-cookies>\" \\\n  -H \"X-CSRF-Token: <csrf-token>\"\n# 返回 token，只在此处返回！立即保存\n```\n\n### 5. 验流\n\n```bash\ncurl -X POST \"https://<dify-host>/v1/workflows/run\" \\\n  -H \"Authorization: Bearer <api-key>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"inputs\": {\n      \"system_prompt\": \"...\",\n      \"user_input\": \"...\",\n      \"output_schema\": \"...\"\n    }\n  }'\n```\n\n## 完整一键脚本（浏览器 fetch）\n\n```javascript\n// 浏览器 DevTools Console 一键执行\nconst csrf = document.querySelector('meta[name=\"csrf-token\"]').content;\nconst headers = {\n  'Cookie': document.cookie,\n  'X-CSRF-Token': csrf,\n  'Content-Type': 'application/json'\n};\n\n// 1. Import\nconst importRes = await fetch('/console/api/apps/imports', {\n  method: 'POST',\n  headers,\n  body: JSON.stringify({ yaml_content: btoa(yamlContent) })\n}).then(r => r.json());\n\n// 2. Publish\nawait fetch(`/console/api/apps/${importRes.app_id}/workflows/publish`, {\n  method: 'POST', headers\n});\n\n// 3. Get Key\nconst keyRes = await fetch(`/console/api/apps/${importRes.app_id}/api-keys`, {\n  method: 'POST', headers\n}).then(r => r.json());\n\nconsole.log('API Key (save now!):', keyRes.token);\n```\n\n## Pitfalls\n\n| Pitfall | 症状 | 修复 |\n|---------|------|------|\n| 用 API key 调 console API | 401 | 用浏览器会话 Cookie + CSRF Token |\n| 用 .env 的 key 直连 LKEAP | 401 | 用 cli-proxy-api config 的 api-key-entries |\n| 没保存创建时的 key | key 丢失 | 创建后立即保存，无法再次获取 |\n| 用 console API 加模型 | 不持久化 | 必须 UI 手动加 |\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 09:15) [one-creator][dev] OC隔离非锚驱动=软隔离不保证零污染(commands裸露/hooks靠board可达撞名漏/oc-gate不读.oc-project新形式): OC 当前 per-project 隔离不是\"锚驱动\"的,是软隔离,不保证零污染——读 squ",
+      "exists": true,
+      "similar_declared": [
+        "api-contract-fuzz",
+        "dify-canary",
+        "workflow-ops"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill dify-console-api-workflow"
+    },
+    {
+      "role": "dev",
+      "skill": "dify-plugin-uv-deadlock-fix",
+      "path": "profiles/dev/skills/software-development/dify-plugin-uv-deadlock-fix",
+      "desc": "Dify 插件安装时 uv sync 死锁的修法：daemon 下 uv verbose 输出塞满管道导致写阻塞，套壳排空输出是通用修法。含 PIP_MIRROR_URL 国内镜像配置。",
+      "content": "---\nname: dify-plugin-uv-deadlock-fix\ndescription: \"Dify 插件安装时 uv sync 死锁的修法：daemon 下 uv verbose 输出塞满管道导致写阻塞，套壳排空输出是通用修法。含 PIP_MIRROR_URL 国内镜像配置。\"\n---\n\n# Dify 插件 uv 死锁修法\n\n## 症状\n\nDify 安装插件（如 `langgenius/openai_api_compatible`）时 `uv sync` 死锁，进程卡住不返回。\n\n## 根因\n\n`uv` daemon 模式下，`uv -v`（verbose）输出塞满管道，daemon 不读 → `uv` 写阻塞 → 死锁。\n\n## 修法：给 uv 套壳排空输出\n\n```bash\n# 1. 找到真实 uv\nwhich uv  # 假设 /usr/local/bin/uv.real\n\n# 2. 重命名真实 uv\nmv /usr/local/bin/uv /usr/local/bin/uv.real\n\n# 3. 写套壳脚本\ncat > /usr/local/bin/uv << 'EOF'\n#!/bin/bash\nexec /usr/local/bin/uv.real \"$@\" >/tmp/uv-wrap.log 2>&1\nEOF\n\n# 4. 加执行权限\nchmod +x /usr/local/bin/uv\n```\n\n套壳后 `uv` 所有输出排空到 `/tmp/uv-wrap.log`，管道不再阻塞。\n\n## 后续步骤\n\n```bash\n# 清旧 venv（若有）\nrm -rf .venv\n\n# 重装，deps 走国内镜像\nPIP_MIRROR_URL=https://pypi.tuna.tsinghua.edu.cn/simple uv sync\n```\n\n## 国内镜像配置\n\npypi.org 被墙时：\n\n```bash\nexport PIP_MIRROR_URL=https://pypi.tuna.tsinghua.edu.cn/simple\n# 或写进 .env\necho \"PIP_MIRROR_URL=https://pypi.tuna.tsinghua.edu.cn/simple\" >> .env\n```\n\n## Pitfalls\n\n| Pitfall | 症状 | 修复 |\n|---------|------|------|\n| 没清旧 venv | 死锁依旧 | `rm -rf .venv` 后重装 |\n| 套壳没加执行权限 | command not found | `chmod +x /usr/local/bin/uv` |\n| 忘了镜像 | deps 下载超时 | 设 `PIP_MIRROR_URL` |\n\n## 适用范围\n\n不仅限于 Dify 插件，任何 daemon 下调用 `uv` 且输出管道可能被阻塞的场景都适用。\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 09:15) [one-creator][dev] OC隔离非锚驱动=软隔离不保证零污染(commands裸露/hooks靠board可达撞名漏/oc-gate不读.oc-project新形式): OC 当前 per-project 隔离不是\"锚驱动\"的,是软隔离,不保证零污染——读 squ",
+      "exists": true,
+      "similar_declared": [
+        "dify-canary"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill dify-plugin-uv-deadlock-fix"
+    },
+    {
+      "role": "dev",
+      "skill": "safe-cache-migration",
+      "path": "profiles/dev/skills/software-development/safe-cache-migration",
+      "desc": "载重缓存安全迁移模式：双写+优先新兜底旧+锚==slug守卫+锁定测试。适用于任何要把缓存位置从全局迁到 per-project .oc/ 的场景。",
+      "content": "---\nname: safe-cache-migration\ndescription: \"载重缓存安全迁移模式：双写+优先新兜底旧+锚==slug守卫+锁定测试。适用于任何要把缓存位置从全局迁到 per-project .oc/ 的场景。\"\n---\n\n# 载重缓存安全迁移模式\n\n## 适用场景\n\n任何\"载重缓存\"（非轻量临时数据，如 squad 门缓存、team 真相缓存）需要迁移位置，且不损伤原功能。\n\n## 四步模式\n\n### 1. 双写（Dual Write）\n\n新位置 + 旧位置都写，旧调用/旧测试全靠兜底继续过：\n\n```python\n# 旧位置（兜底）\nwrite_old_cache(slug, data)\n\n# 新位置（优先）\nwrite_new_cache(project_path, data)\n```\n\n### 2. 读时优先新、兜底旧（Prefer New, Fallback Old）\n\n```python\ndef read_cache(slug, project_path):\n    # 优先新位置\n    if new_cache_exists(project_path):\n        return read_new_cache(project_path)\n    # 兜底旧位置\n    return read_old_cache(slug)\n```\n\n### 3. 锚==slug 守卫（Anchor Guard）\n\n**关键坑**：若缓存位置依赖 cwd 的 `.oc/` 锚，但 slug 可被 `OC_PROJECT` env 覆盖，必须加守卫：\n\n```python\ndef get_cache_path(cwd, slug):\n    anchor = read_anchor(cwd)  # 读 .oc/project 或 .oc-project\n    if anchor and anchor.slug == slug:\n        return Path(cwd) / \".oc\" / \"cache.json\"\n    else:\n        # 锚不存在或 slug 不匹配，回退旧位置\n        return Path.home() / \".claude\" / \".oc-squad\" / f\"{slug}.json\"\n```\n\n否则测试在 one-creator 跑（cwd 锚=one-creator）但 slug=testproj 时会写错/污染真项目的 `.oc/`。\n\n### 4. 锁定测试\n\n给两个关键路径各加一个锁定测试：\n\n- `test_prefer_new_location` — 验证优先读新位置\n- `test_anchor_mismatch_fallback` — 验证锚!=slug 时回退旧位置\n\n## 实战案例：ADR 0041 squad/team 缓存进 .oc/\n\n- 从 `~/.claude/.oc-squad/<slug>.json` 迁到 `<项目>/.oc/squad.json`\n- 新增 `.oc/team.json`（团队真相缓存，SessionStart 物化）\n- 回归 13/13 + 真 `.oc/` 零污染\n\n## Pitfalls\n\n| Pitfall | 症状 | 修复 |\n|---------|------|------|\n| 忘了双写 | 旧调用失败 | 旧位置也写 |\n| 没加锚守卫 | 测试污染真项目 .oc/ | 锚内容==slug 才用该 .oc/ |\n| 没加锁定测试 | 未来回退 | 两个关键路径各一个测试 |\n| 只读旧锚形式 | 新项目不工作 | 两个锚形式都读 |\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 09:15) [one-creator][dev] OC隔离非锚驱动=软隔离不保证零污染(commands裸露/hooks靠board可达撞名漏/oc-gate不读.oc-project新形式): OC 当前 per-project 隔离不是\"锚驱动\"的,是软隔离,不保证零污染——读 squ",
+      "exists": true,
+      "similar_declared": [],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill safe-cache-migration"
+    },
+    {
+      "role": "architect",
+      "skill": "cross-trust-zone-data-path",
+      "path": "profiles/architect/skills/software-development/cross-trust-zone-data-path",
+      "desc": "跨信任区取运行期数据的安全通路设计模式。适用于 architect 设计\"暴露区 → 核心区\"的数据流。",
+      "content": "---\nname: cross-trust-zone-data-path\ndescription: 跨信任区取运行期数据的安全通路设计模式。适用于 architect 设计\"暴露区 → 核心区\"的数据流。\n---\n\n# 跨信任区运行期数据通路设计\n\n## DMZ 消毒代理模式\n\n### 场景\n核心区（可信）需要从暴露区（不可信，如公网北京 idea-factory）取运行期数据。\n\n### 错误方案：反转 git 流\n让暴露机 `push` 到核心区 = **更危险**（暴露机被攻陷可写核心）\n\n### 正确方案：DMZ 消毒代理\n\n```\n核心区 → [消毒代理] → 暴露区\n       (outbound)    (不可信)\n```\n\n**方向是关键**：核心区代理去拉（outbound），暴露区**绝不能** initiate 进核心。\n\n## 三条件\n\n### ① 代理必须提取消毒不透传\n- 否则注入面等同直连\n- 这是代理的**核心价值**\n- 提取结构化数据，不原样转发\n\n### ② 跨区链路严格单向 outbound\n- 硬门：**绝不开回连口**\n- 暴露区被攻陷也无法网络横移\n\n### ③ 下游靠既有 HITL 兜内容注入\n- OC 的建卡人审机制\n- 即使消毒漏了，人工审核兜底\n\n## 与 no-straddle 原则的关系\n\n- 代理**只服务核心**、无公网面 = 消费者不是共享跨区组件\n- **不违反** no-straddle 原则\n\n## 两种通路分工\n\n| 通路 | 用途 | 流向 |\n|------|------|------|\n| git 单向流 | 代码通路 | 暴露 → 核心（push） |\n| DMZ 消毒代理 | 运行期数据通路 | 核心 → 暴露（pull） |\n\n## 实例\n\n**dify-integration 场景**：\n- 可信区：L3 私域 Dify（消毒代理）\n- 不可信区：北京公网 idea-factory\n- 通路：Dify outbound 拉取 → 结构化消毒 → MCP 喂核心脑\n- 真相源：`docs/design/dify-integration.md §4a`\n\n## Pitfalls\n\n- ❌ 让暴露区主动连接核心（攻陷即横移）\n- ❌ 代理透传原始数据（消毒失败 = 直连）\n- ❌ 把 git 流当运行期数据通路（git = 代码，不是运行期数据）\n- ✅ 方向是 outbound pull，不是 inbound push\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 16:55) [one-creator][architect] OC能力层+bridge对开源registry=底座非替换关系:bridge(run-id+失明)/scope(labels双轴+squad+per-hand投影)换不了;agentregistry/ToolHive只是可选底座",
+      "exists": true,
+      "similar_declared": [
+        "data-science"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role architect --skill cross-trust-zone-data-path"
+    },
+    {
+      "role": "architect",
+      "skill": "oss-base-vs-glue-judgment",
+      "path": "profiles/architect/skills/software-development/oss-base-vs-glue-judgment",
+      "desc": "判断开源底座（agentregistry/ToolHive/MCP registry）能否替换自研 glue 层的决策框架。适用于 architect 在做技术选型时判断\"骑上去\"还是\"自研薄 glue\"。",
+      "content": "---\nname: oss-base-vs-glue-judgment\ndescription: 判断开源底座（agentregistry/ToolHive/MCP registry）能否替换自研 glue 层的决策框架。适用于 architect 在做技术选型时判断\"骑上去\"还是\"自研薄 glue\"。\n---\n\n# 开源底座 vs 自研 Glue 判断框架\n\n## 决策三维模型\n\n遇到\"能否用开源 X 替换自研 Y\"类问题，按三层解剖：\n\n### 层1：底座层（可替换）\n- 原始编目、版本、vet、MCP 运行时\n- 判断：开源项目是否原生覆盖这些能力？\n- 结论：可骑（可选底座）\n\n### 层2：Scope 层（换不了）\n- 资源标签双轴（hand × project）\n- squad per-slug、projector per-hand 原生投影\n- 判断：开源项目的抽象模型是否匹配你的双轴投影？\n- 结论：不匹配 = 换不了，只能 glue\n\n### 层3：Bridge 层（命门，换不了）\n- 异步手 run-id 原子一致性\n- 失明面（条件注册）\n- 判断：开源项目是否有完全相同的 bridge 语义？\n- 结论：没有 = 换不了\n\n## 决断输出模板\n\n```\n结论 = [替换 / substrate(底座)关系 / 无关]\n三层：\n- 底座: [可骑 / 不匹配]\n- 中层 scope: [换不了原因]\n- 顶层 bridge: [换不了原因]\n决断: [保留自研 / 骑上去 / 部分骑]\n触发骑上去的条件: [编目大到手维护疼 / 跑大量第三方MCP要隔离]\n当前不骑的原因: [单盒+小团队 / 违反最简]\n```\n\n## 骑底座的渐进策略\n\n**别一次全骑**。采用\"偷字段 + 安全清单\"策略：\n\n1. 给自研元数据加 `version` 钉 / `provenance` / `enrichment` 字段\n2. 把开源项目的安全模型当\"装第三方 MCP 的清单\"用\n3. 等触发条件到达再全骑\n\n## Pitfalls\n\n- ❌ 把\"底座可骑\"等同于\"全量替换\" — 三层要分别判断\n- ❌ 单盒小团队硬上 K8s + agentregistry — 违反最简原则\n- ❌ 没对代码核实就下结论 — 必须核实关键文件路径和行号\n- ✅ 把决断写成 ADR，记录触发条件\n\n## 验证方法\n\n核实代码时记录：\n- 关键文件路径（如 `team_tools.py:193`）\n- 行号标注（如 `squad_gate.py:78`）\n- 结论附带\"已对代码核实\"声明\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 16:55) [one-creator][architect] OC能力层+bridge对开源registry=底座非替换关系:bridge(run-id+失明)/scope(labels双轴+squad+per-hand投影)换不了;agentregistry/ToolHive只是可选底座",
+      "exists": true,
+      "similar_declared": [],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role architect --skill oss-base-vs-glue-judgment"
+    },
+    {
+      "role": "architect",
+      "skill": "agent-judgment-vs-hardcode",
+      "path": "profiles/architect/skills/software-development/agent-judgment-vs-hardcode",
+      "desc": "判断\"agent LLM 产判断\"还是\"硬编码 Python 规则\"的分工铁律。防止把 agent 该做的事写成代码。",
+      "content": "---\nname: agent-judgment-vs-hardcode\ndescription: 判断\"agent LLM 产判断\"还是\"硬编码 Python 规则\"的分工铁律。防止把 agent 该做的事写成代码。\n---\n\n# Agent 判断 vs 硬编码规则 分工铁律\n\n## 核心区分\n\n| 场景 | 正确做法 | 错误反模式 |\n|------|---------|-----------|\n| 语义合并判断（research ↔ deep-research 是否该合） | 自主 agent + LLM 判断 | recommend.py 机械映射 |\n| 定期扫团队产优化建议 | agent 用工具 + LLM 判断 | 硬编码 Python 规则 |\n| 运行期数据提取消毒 | agent 或代理 + 结构化提取 | 透传原始数据 |\n\n## 设计判断树\n\n```\n这个需求是不是\"定期扫 → 产建议\"类？\n└─ 是 → 让自主 agent 用现有工具 + LLM 判断产\n   └─ 唯一该写的 .py = 前端只读数据管道\n└─ 否 → 可以考虑代码实现\n```\n\n## 正确设计模式\n\n### 产建议 = agent 做判断\n\n```\ncron 触发\n  → scan 节点（team-builder 调 team_checkup/team_roster_read）\n  → suggest 节点（LLM 跨维度判断）\n  → 写 .oc-suggestions.json\n```\n\n### 浮现 = 前端只读\n\n```\nagent 写的 .oc-suggestions.json\n  → gen-portal _suggestions 读\n  → portal.json suggestions[]\n  → team.js Health 视图卡 + 红点 + 复制按钮\n```\n\n### 真正的设计点 = workflow node + 系统 prompt\n\n- **不是代码**，是 prompt / 配置\n- 参考：`team-ops-lifecycle` skill §11 跨维度判断表\n- 核心系统 prompt 定义判断维度\n\n## 错误反模式清单\n\n- ❌ 把 agent 该做的判断硬编码成 Python 规则\n- ❌ 写 `recommend.py` 抓字面 exact-dup（抓不到语义重叠）\n- ❌ 让 .py 当\"建议生成器\"（LLM 的判断力强太多）\n- ✅ agent 的 LLM 产判断、前端只读浮现\n\n## 铁律\n\n**分工铁律**：agent 的 LLM 产判断、前端只读浮现。\n\n**唯一该写的 .py** = 前端只读数据管道，不是生成器。\n\n## Pitfalls\n\n- ❌ 忘记\"设计点是 workflow node + 系统 prompt 不是代码\"\n- ❌ 把 R2 瘦 skill 当独立功能写（应该写进决策剧本）\n- ✅ 把\"先加载情境\"写进 agent 决策剧本（team_project_context + team_hands）\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 16:55) [one-creator][architect] OC能力层+bridge对开源registry=底座非替换关系:bridge(run-id+失明)/scope(labels双轴+squad+per-hand投影)换不了;agentregistry/ToolHive只是可选底座",
+      "exists": true,
+      "similar_declared": [],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role architect --skill agent-judgment-vs-hardcode"
+    },
+    {
+      "role": "architect",
+      "skill": "hermes-profile-stdio-mcp-pattern",
+      "path": "profiles/architect/skills/software-development/hermes-profile-stdio-mcp-pattern",
+      "desc": "给 Hermes profile 接入 stdio FastMCP server 的完整范式 + 潜伏 bug 集。适用于 architect 给角色绑定 typed 工具层。",
+      "content": "---\nname: hermes-profile-stdio-mcp-pattern\ndescription: 给 Hermes profile 接入 stdio FastMCP server 的完整范式 + 潜伏 bug 集。适用于 architect 给角色绑定 typed 工具层。\n---\n\n# Hermes Profile 接入 stdio MCP 范式\n\n## 四步范式（R1 team-ops-mcp 实证）\n\n### ① 写 stdio FastMCP server\n\n```python\n# team/team-ops/mcp/server.py\nfrom fastmcp import FastMCP\nmcp = FastMCP(\"team-ops\")\n\n@mcp.tool\ndef team_checkup() -> dict:\n    \"\"\"描述路由面：团队成员健康检查\"\"\"\n    ...\n```\n\n- 用 `@mcp.tool` 装饰\n- **docstring = 描述路由面**（LLM 靠这个理解工具用途）\n\n### ② resources.yaml 注册\n\n```yaml\n- name: team-ops\n  kind: mcp\n  transport: stdio\n  endpoint: \"python3 /opt/hermes/team/team-ops/mcp/server.py\"\n```\n\n- `transport: stdio` 不是 `http`\n- `endpoint` 是**命令字符串**，不是 URL\n\n### ③ roster bind 到角色\n\n```\nroster bind {mcp: team-ops} --to <role>\n```\n\n### ④ install-team 落进 profile config.yaml\n\n自动生成 `mcp_servers` 配置。\n\n## 潜伏 Bug：gen-profiles stdio 配置错误\n\n**症状**：`install-team` 后 profile 的 `config.yaml` 里 stdio MCP 被写成 `{url: endpoint}` 格式。\n\n**根因**：`gen-profiles.py` 无脑把端点写成 HTTP 格式。Hermes 的 stdio MCP 要求 `{command, args}`。\n\n**修复**：`_mcp_cfg` 按 `transport` 分投影：\n- `stdio` → `{command, args}`\n- `http` → `{url}`\n- `sse` → `{url, transport: sse}`\n\n参考：`vendor/hermes-agent/tools/mcp_tool.py` + `native-mcp.md`\n\n## 验证铁证\n\nprofile 级 MCP 是**会话激活才 spawn**，boot 日志看不到。\n\n正确验证法：\n```python\nfrom mcp.client.stdio import stdio_client\n# 连 server.py 能 list_tools 出全部工具 = 配置正确\n```\n\n## 环境噪音（别误判）\n\n### 噪音①：`.gen` 归属 ping-pong\n- 容器 root 跑 `gen-profiles` / `install-team` vs host `claude-user` 互相删不动\n- host 报 `PermissionError`\n- 解：要 host 干净就先容器 `rm .gen` 再 host 跑\n\n### 噪音②：Port 8642 already in use\n- 每-profile gateway（s6 `gateway-<profile>`）抢默认端口的既有噪音\n- `/health` 返回 200 = 栈健康，**非故障**\n\n## Pitfalls\n\n- ❌ 把 `endpoint` 写成 URL（stdio 要 command/args）\n- ❌ 靠 boot 日志验证 MCP 是否生效（会话激活才 spawn）\n- ❌ 忽略 `docstring` — 这是 LLM 理解工具的路由面\n- ✅ 用 `mcp.client.stdio.stdio_client` 做真实验证\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 16:55) [one-creator][architect] OC能力层+bridge对开源registry=底座非替换关系:bridge(run-id+失明)/scope(labels双轴+squad+per-hand投影)换不了;agentregistry/ToolHive只是可选底座",
+      "exists": true,
+      "similar_declared": [
+        "a11y-mcp",
+        "github-mcp",
+        "mcp-builder"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role architect --skill hermes-profile-stdio-mcp-pattern"
+    },
+    {
+      "role": "architect",
+      "skill": "workflow-v2-missing-runner-diagnosis",
+      "path": "profiles/architect/skills/software-development/workflow-v2-missing-runner-diagnosis",
+      "desc": "诊断 workflow v2 \"不见卡/不能异步\"问题的框架。核心结论：v2 抽象与同步/异步无关，缺的是派卡 runner。",
+      "content": "---\nname: workflow-v2-missing-runner-diagnosis\ndescription: 诊断 workflow v2 \"不见卡/不能异步\"问题的框架。核心结论：v2 抽象与同步/异步无关，缺的是派卡 runner。\n---\n\n# Workflow v2 缺 Runner 诊断框架\n\n## 常见误判\n\n**误判**：v2 = 同步专用，本质建不了卡。\n**真相**：v2 的 LangGraph 式抽象（`nodes/edges/state/reducer/conditional/fork/checkpoint`）与\"同步/异步\"**无关**，只描述 DAG。\n\n## 诊断三步法\n\n### ① 看抽象层\nv2 的 `run_graph` 已有\"挂起 → 落盘 checkpoint → `--resume` 续跑\"机制（`human_approval` 在用）= **异步本质已具备**。\n\n### ② 看 default_runners\n```python\ndefault_runners = ['llm', 'tool', 'code']  # 只有进程内 runner\n```\n\n**真因**：缺一个\"派卡 runner\"（把节点建成 kanban 卡、卡完成再恢复图）。\n\n### ③ 看接缝\nv2 \"不见卡\" = 不是设计错，是**半成品**：\n- `workflow_template_id` / `current_step_key` 两列已现成 correlation\n- 缺：`agent runner`（复用 `kb.create_task`）+ 卡完成 → `run --resume` 恢复钩子\n\n## 北极星\n\n```\nv1 = 所有节点都是派卡 runner 的 v2 图\nv2 ⊇ v1\n```\n\nv2 是统一 spec 的\"同步半边\"，v1 是 v2 的异步特化。\n\n## 硬约束\n\n**派卡 runner 必须委派原生 kanban**：\n- kanban 本就是异步卡-DAG 执行器\n- **绝不自造第二个异步引擎**（否则 = 真冗余 = 两套 DAG 运行时）\n\n## 待写 ADR\n\nv2 ↔ kanban 接缝需要 ADR，至今待写。\n\n## 诊断输出模板\n\n```\n误判: [是/否]\n真因: default_runners 缺 [X] runner\nv2 状态: [半成品 / 完整]\n北极星: v1 = v2 的 [X] 特化\n硬约束: [委派 kanban / 自造引擎]\n缺口: [agent runner + 恢复钩子]\nADR 状态: [待写 / 已写]\n```\n\n## Pitfalls\n\n- ❌ 把\"缺 runner\"当成\"v2 设计错\"（只是半成品）\n- ❌ 给 v2 自造异步引擎（真冗余）\n- ❌ 以为 v2 = 同步专用（抽象与同步/异步无关）\n- ✅ 用 `workflow_template_id` / `current_step_key` 做 correlation\n- ✅ 派卡 runner 委派原生 kanban\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-22 16:55) [one-creator][architect] OC能力层+bridge对开源registry=底座非替换关系:bridge(run-id+失明)/scope(labels双轴+squad+per-hand投影)换不了;agentregistry/ToolHive只是可选底座",
+      "exists": true,
+      "similar_declared": [
+        "workflow-ops"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role architect --skill workflow-v2-missing-runner-diagnosis"
+    },
+    {
+      "role": "general",
+      "skill": "coding-agents",
+      "path": "skills/autonomous-ai-agents/coding-agents",
+      "desc": "Autonomous coding agents: Claude Code, Codex, OpenCode. Consolidated from claude-code, codex, opencode.",
+      "content": "---\nname: coding-agents\ndescription: \"Autonomous coding agents: Claude Code, Codex, OpenCode. Consolidated from claude-code, codex, opencode.\"\nversion: 2.0.0\nauthor: Hermes Agent\nlicense: MIT\nplatforms: [linux, macos, windows]\nmetadata:\n  hermes:\n    tags: [Coding-Agent, Claude, Codex, OpenCode, Anthropic, OpenAI, Automation, Refactoring, Code-Review]\n    related_skills: [hermes-agent, subagent-driven-development]\n---\n\n# Autonomous Coding Agents (Consolidated)\n\nThis umbrella skill covers three autonomous coding agents that can be orchestrated via Hermes terminal/process tools:\n- **Claude Code** (Anthropic) — `claude` / `claude -p`\n- **Codex** (OpenAI) — `codex exec`\n- **OpenCode** (Open-source, provider-agnostic) — `opencode` / `opencode run`\n\n## Quick Selection Guide\n\n| Need | Recommended Agent |\n|------|-------------------|\n| Complex multi-step refactoring | Claude Code (best reasoning) |\n| Quick one-shot fixes | Codex (fastest) |\n| Provider flexibility (OpenRouter, etc.) | OpenCode |\n| PR review with deep context | Claude Code |\n| Long-running background task | Any (use `background=true, pty=true`) |\n\n---\n\n## Common Orchestration Patterns\n\n### Mode 1: Print Mode (Non-Interactive, Preferred)\n\nAll three agents support a print/one-shot mode that returns result and exits.\n\n**Claude Code:**\n```bash\nterminal(command=\"claude -p 'Add error handling to API calls' --max-turns 10\", workdir=\"/project\", timeout=120)\n```\n\n**Codex:**\n```bash\nterminal(command=\"codex exec 'Add dark mode toggle' --full-auto\", workdir=\"~/project\", pty=true)\n```\n\n**OpenCode:**\n```bash\nterminal(command=\"opencode run 'Add retry logic to API calls' -f config.yaml\", workdir=\"~/project\")\n```\n\n### Mode 2: Interactive PTY via tmux\n\nFor multi-turn sessions requiring follow-up prompts.\n\n```bash\n# Start tmux session\nterminal(command=\"tmux new-session -d -s agent1 -x 140 -y 40\")\n\n# Launch agent\nterminal(command=\"tmux send-keys -t agent1 'cd /project && claude' Enter\")\n\n# Send task after startup\nterminal(command=\"sleep 5 && tmux send-keys -t agent1 'Refactor the auth module' Enter\")\n\n# Monitor\nterminal(command=\"sleep 15 && tmux capture-pane -t agent1 -p -S -50\")\n\n# Exit\nterminal(command=\"tmux send-keys -t agent1 '/exit' Enter\")\n```\n\n### Mode 3: Background Long Tasks\n\n```bash\nterminal(\n  command=\"claude -p 'Build CI/CD pipeline' --max-turns 20\",\n  workdir=\"/project\",\n  background=true,\n  notify_on_complete=true\n)\n```\n\n---\n\n## Agent-Specific Setup\n\n### Claude Code\n\n**Install:** `npm install -g @anthropic-ai/claude-code`\n**Auth:** `claude auth login` (browser OAuth) or `ANTHROPIC_API_KEY`\n**Health:** `claude doctor`\n**Key flag:** `--dangerously-skip-permissions` for automation (handle dialog with `tmux send-keys Down Enter`)\n\n### Enabling MCP Servers on Claude Code\n\n**Scenario:** Brain (Hermes) wants to enable an MCP server on a CC (Claude Code) hand instance.\n\n**Full procedure:**\n\n1. **Squad accounting (brain side):** The brain does NOT have `squad_set`/`squad_get` tools exposed in its session tool list. Squad state must be tracked via local cache at `.oc/squad.json` (the same降级 path `squad-sync.py` uses when the brain is unreachable).\n\n2. **Add the MCP server (CC side):**\n   ```bash\n   # Remote Windows hands reached via host socat relay:\n   claude mcp add --scope user <name> \\\n     --transport http <url> \\\n     --header \"Host: <host>\"\n   # Example (a-browser/a-cu/a-win on Windows via socat):\n   claude mcp add --scope user a-browser \\\n     --transport http http://host.docker.internal:8931/mcp \\\n     --header \"Host: a-browser\"\n   ```\n\n3. **CRITICAL PITFALL — MCP tools NOT available until session restart:**\n   `claude mcp add` adds the config, but the CC session's tool list is fixed at session start. **The newly added MCP tools will NOT appear in the current session.** You must tell the user to **restart the CC session** before the MCP tools become callable.\n\n   > This is a CC limitation: MCP discovery happens at agent bootstrap. Mid-session `claude mcp add` only affects futu",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-24 14:12) [oc-e2e-demo][general] e2e reflux probe: e2e 20260624-221105: harness 验证回流(可删)",
+      "exists": true,
+      "similar_declared": [
+        "autonomous-ai-agents",
+        "learn-from-agency-agents"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role general --skill coding-agents"
+    },
+    {
+      "role": "team-builder",
+      "skill": "team-cc-plugin-add",
+      "path": "profiles/team-builder/skills/devops/team-cc-plugin-add",
+      "desc": "向 team roster 加 cc-plugin 资源的完整流程与踩坑",
+      "content": "---\nname: team-cc-plugin-add\ndescription: 向 team roster 加 cc-plugin 资源的完整流程与踩坑\ntriggers:\n  - 加 cc-plugin 到 team\n  - cc-plugin 资源登记\n  - Claude Code plugin 进 roster\ntags: [team-ops, cc-plugin, roster, resources]\n---\n\n# 加 cc-plugin 资源到 team roster\n\n## 前置：三步核安装形态（必做，顺序不可跳）\n\n### 1. curl 仓库的 marketplace.json 确认插件类型\n\n```bash\ncurl -s https://raw.githubusercontent.com/<owner>/<repo>/main/.claude-plugin/marketplace.json\n```\n\n- 有返回 → 是真 CC plugin；记录 `name` 字段（这是 marketplace 别名，不等于 repo 名）\n- 404 → **不是 CC plugin**（可能是 VS Code 扩展、普通 npm 包等），停止，不要登记\n\n### 2. 区分 single-plugin vs marketplace（看 JSON 结构）\n\n- `plugins` 数组存在且有多条 → 是含多子插件的 **marketplace**，资源名格式：`<marketplace-name>/<子插件名>`\n- 单个 plugin → 直接用 `name` 字段值\n\n### 3. 在 hands.yaml 登记 marketplace 别名\n\n若是 marketplace，必须在 `team/bridge/hands.yaml` 的 `cc` 手的 `marketplace` 别名表里加一条：\n\n```yaml\nmarketplace:\n  <marketplace-name>: <owner>/<repo>\n```\n\n否则 `plugins.py` 解析时找不到别名，**静默 emit 空安装命令**（validate 不检查此项，会绿通过但实际装不上）。\n\n## 资源登记（resources.yaml）\n\n```yaml\n- id: <unique-id>\n  kind: cc-plugin\n  name: <marketplace-name>/<子插件名>   # 或单插件的 name 字段值\n  description: ...\n  source: https://github.com/<owner>/<repo>\n```\n\n## 绑定（roster.yaml）\n\n在对应 profile 的 `bind:` 列表里加 resource id（无飘铁律：必须绑 ≥1 profile）。\n\n## 部署后验证\n\n```\nteam_apply(\"<msg>\")\n```\n\n检查 install-team 输出里该 plugin 行：\n- `✓ plugin <name>` → 真装上\n- `⚠ plugin <name>` 或静默无输出 → 别名/marketplace 未登记，回头查 step 3\n\n**只信 install-team 的 ✓，不信 validate 绿。**\n\n## Pitfalls\n\n| 坑 | 现象 | 修复 |\n|---|---|---|\n| marketplace 别名没加 hands.yaml | validate 绿但 install-team 无 ✓ | 补 marketplace 表再 apply |\n| 资源名用了 repo 名而非 marketplace.json 的 name 字段 | 同上 | 改 resources.yaml 的 name |\n| repo 是 marketplace 但资源名写成顶层名（缺子插件路径） | 子插件全部漏装 | 改为 `<marketplace>/<子插件>` |\n| 目标根本不是 CC plugin（如 VS Code 扩展） | marketplace.json 404 | 不登记，换其他形态 |\n\n## 已知别名案例\n\n- `Owl-Listener/designer-skills` → marketplace name=`designer-skills`，子插件需单独列\n- `pm-skills` → marketplace.json 的 name=`pm-skills-marketplace`（≠ repo 名）\n- `superdesign` → VS Code 扩展，无 `.claude-plugin/`，**不能装进 CC**\n",
+      "learned_at": "2026-07-02",
+      "note": "- (2026-06-27 06:55) [one-creator][team-builder] cc-plugin 加资源前先核安装形态+登记 marketplace 别名(validate 不查): 加 cc-plugin 资源到 team 前必须先核对它的真实安装形态(curl 仓库的 .claude-plugi",
+      "exists": true,
+      "similar_declared": [
+        "team",
+        "team-ops",
+        "team-ops-lifecycle"
+      ],
+      "usage": null,
+      "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role team-builder --skill team-cc-plugin-add"
     }
   ],
   "suggestions": []
