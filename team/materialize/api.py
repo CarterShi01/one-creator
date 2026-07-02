@@ -27,7 +27,7 @@ _REPO = os.path.dirname(_TEAM)                        # repo root
 # ── 内部 path 自举(全仓唯一一处 materialize 内部 sys.path 操作)──────────────────
 # 把内部子目录加进 sys.path,让内部模块的裸 import(import roster_resolver / oc_paths / emit …)
 # 继续工作。子目录若在阶段2重排,只改这一处清单。
-for _sub in ("resolve", "render", "assemble", "check"):
+for _sub in ("resolve", "render", "assemble", "check", "state"):
     _p = os.path.join(_HERE, _sub)
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)

@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, os.path.join(_TEAM, "materialize", "resolve"))
+sys.path.insert(0, os.path.join(_TEAM, "materialize", "state"))   # ADR 0055:运行态模块归 state/
 import oc_paths  # noqa: E402
 
 LEDGER_NAME = "resource-usage.jsonl"
