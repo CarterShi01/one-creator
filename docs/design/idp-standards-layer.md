@@ -1,8 +1,8 @@
 ---
 doc: design
-title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录四类、skill/契约/review 三分、分发模型与实施计划"
-adrs: ["0049"]
-last_reconciled: "2026-06-25"
+title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
+adrs: ["0049", "0057"]
+last_reconciled: "2026-07-03"
 ---
 
 # IDP 标准层 + records 标准
@@ -146,7 +146,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 - ✅ **D7 一级目录 = `idp-standards/`**(founder 拍板 2026-06-25),`records/` 已迁入 `idp-standards/records/`;`idp-standards/` 是 as-code 标准模块的家,**会扩展**(未来 lint/scaffold/security)。team/ 与 workflows/ 是另两类 paved-road 件,各自保持顶层(team/ 已被 master materialize 重组,不并入)。
 - ✅ **PRD 形态 = 一 PRD 一文件**(`P-NNNN-slug.md`;Phase 2 已实现)。
-- 🔲 **本章是否立成 ADR**:D1–D7 是架构决策,建议落一篇 ADR(`docs/adr/0044-idp-standards-layer-and-records-rename.md`,`prd_ref` 可留空——本身是元/治理决策,`design_refs: ["idp-standards-layer"]` 回指本章)。**唯一剩余待办**(Phase 1/2 代码已落)。
+- ✅ **本章已立成 ADR**:实际落为 **ADR 0049**(2026-06-25;原文误写 0044 已更正)。生命周期/canon/索引生成的后续决策 = **ADR 0057**(2026-07-03,机制细节见 §10)。
 
 > 已决:一级目录 `idp-standards/`,records 迁入 `idp-standards/records/`(D7)· PRD 一文件一记录 · §9 调研+对账完成 · Phase 1+2 已实现并测试通过 · 已合并 origin/master(records 标准 + master team materialize 重组)。
 
@@ -206,12 +206,98 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 → **放行**:Phase 1/2 不会丢任何"旧机制原本想做的事";净效果 = 砍一道自造严门 + 补上缺失的产品根 + 用业界蓝本而非自创。
 
+## 10. 记录生命周期与顶层 docs 纳管(ADR 0057)
+
+> 动因:2026-07-03 三层审计(规则/执行/实践)实证系统"只生不死"——design/ 历史**零删除**、
+> 21/47 篇脱册(含被钦定 canonical 的 team-meta-model=孤儿)、同一抽象域 6+ 个"单一真相源"prose 宣称、
+> 5 篇已完成执行计划永生、顶层 51 篇里 ~25 篇一次性产物无标记。本节 = 补"死"机制的单一真相源。
+> **硬边界:ADR 子系统零改动**(创始人拍板 2026-07-03:56 篇、schema、gen-adr-index、banner 全维持现状)。
+
+### 10.1 记录 kind:四类 → 六类(补运维面)
+
+| kind | 目录 | 回答 | 生命周期 | 过期后果 |
+|---|---|---|---|---|
+| product | docs/product/ | 什么问题/为谁 | 活(PM 维护) | 误导方向 |
+| design | docs/design/ | 现状怎么样 | 活(status 管理,见 10.2) | agent 猜错真相 |
+| adr | docs/adr/ | 为什么这么决定 | **冻结档案**,只增不改 | 无害(banner 标记) |
+| research | docs/research/ | 当时探索了什么 | **归档**,banner 去锚定 | 无害(已去权威) |
+| **runbook**(新) | docs/ 顶层 | **怎么做**(会再执行的操作程序) | **活**——系统一变必须跟改,否则照跑会坏 | **有害**→ 必须维护或退役 |
+| **reference**(新) | docs/ 顶层 | 心智模型/机制考证(活参考) | 活(现有"活参考"banner 的机器化) | 轻度误导 |
+
+- **runbook 判据 = 还会被再次执行**。带日期的一次性执行记录(如 `upgrade-2026-06-runbook`)不是 runbook
+  是 log → 跑完归 research/。调查/评估/旧计划同理:干完活即出清(research/ 或删,历史在 git)。
+- runbook 与 ADR 的分界:runbook 是现在祈使句的 how(活文档),ADR 是过去完成时的 why(冻结档案)。
+
+### 10.2 status 受控生命周期(design + 顶层)
+
+frontmatter 新增(schema 受控,`additionalProperties:false` 下显式加入):
+
+```yaml
+status: draft | current | done | superseded   # 必填(P3 清仓后 flip 为 required)
+summary: "<一句话,供索引生成>"                 # status:current 必填
+canon: <domain-slug>        # 可选:本篇是该抽象域的 canonical(每域恰好一篇)
+canon_ref: <stem>           # 可选:本篇附属于某 canonical(同域非 canon 必填)
+```
+
+**目录 × status 合法矩阵(validator 硬门)**:
+
+| 目录 | 允许的 status | 违规处置 |
+|---|---|---|
+| docs/design/ | draft · current | **done/superseded 出现即红** → 同 PR 删(历史在 git)或搬 research/(打归档 banner) |
+| docs/ 顶层 | current(runbook/reference) | superseded 即红 → 删或搬 research/ |
+| docs/research/ | (恒为归档,banner 已管,status 可省) | — |
+
+- **执行计划的原子退役**:计划模板尾步 = "flip status:done **并在同一 commit** 删/搬"。
+  "做完一步删一步"从自觉(实证零执行)变成 CI 挡 merge 的机制。
+- ADR 的 status 沿用原有枚举与 banner 机制,**不动**。
+
+### 10.3 canon 唯一仲裁(真相源从 prose 变注册表)
+
+- validator 不变式:**每个 `canon: <domain>` 值,恰好一篇 status:current 的持有者**;
+  `canon_ref` 目标必须存在且持有 canon;持 canon_ref 者不得同时自持 canon。
+- 正文"单一真相源/唯一真相源"字样**不再承重**;含此字样但无 canon 字段 → warn(引导迁移)。
+- 现存 6+ 宣称在 P2 摊牌一次(域清单与推荐见执行计划);此后新文档想自立门户在 CI 撞墙。
+
+### 10.4 索引生成化(照抄 gen-adr-index 模式)
+
+- `gen-design-index.py`:扫 design/ frontmatter(title/summary/status/canon/last_reconciled/adrs)→
+  README.md 的 AUTO 标记区块(按 canon 域分组,附属文档缩进挂在 canonical 下);人写导语留在标记外。
+- `gen-docs-index.py`(或同脚本 `--root docs`):生成顶层 `docs/README.md`(runbook 组 / reference 组)。
+- CI:生成后 `git diff --exit-code`(与 ADR 索引同一守法)。
+- **效果:"不在索引里"这个状态物理消失**——索引=frontmatter 的投影,不可能滞后;
+  孤儿 canonical 不可能再发生。手写元数据只剩每篇自己的 summary(与内容同文件同 commit,不漂)。
+
+### 10.5 research 归档铁律补丁(TODO 收割)
+
+0027 铁律"归档前收割仍有效的现状结论"补一句:**连同活 TODO 一起收割进 `docs/TODO.md`**
+(项目级开放事项台账)。validator:research 正文含 `TODO|待办|待落地` → warn(index/模板豁免;
+warn 不 hard-fail,避免误伤引用性提及)。
+
+### 10.6 出生控制(write-design-doc skill 的"先查户口"步)
+
+skill 第一步:读生成索引(=canon 注册表)→ 判定本次写作落在哪个域:
+- 同域已有 canonical → **默认外科手术改写它**(status/last_reconciled 就地刷);
+- 确需新开篇 → frontmatter 必须显式声明关系(`canon_ref` 附属 / 新域自持 `canon` / `supersedes` 取代);
+- 无声明关系的新 design 文档 → validator 红。
+治的是根因"会话边界=文档边界":agent 动笔前被迫回答"这篇和谁是什么关系"。
+
+### 10.7 分发一致性
+
+schema/validator/gen-* 的改动落**两处**:`idp-standards/records/`(标准声明,装进 N 项目)+
+`docs/adr/scripts/` 等(本 repo 安装的运行时)。这是 0049 既定的 vendor 分发模型,两侧必须同 commit 同步
+(现状二者逐字节一致,保持)。
+
+---
+
 ## 关键不变量 / 边界
 
 - **IDP ⊊ one-creator**:标准层"被装",runtime 脑"在跑";别让"IDP"吃掉会跑的脑。
 - **schema/CI 永远在项目 repo,不进 skill**;skill 永远指 repo 相对路径,不指远端 URL。
 - **CI 只守形,义交 review**;任何"语义是否正确"的判断都不该做成阻塞硬门。
+  (0057 的 status/canon/索引门都是**形检**:检查字段与唯一性,不判断内容对错——与本不变量一致。)
 - **现状只有一个真相源** = `docs/design/` + 代码;product/adr/research 都是档案,不当 live 约束喂 LLM。
+- **多不是病,不死才是病**:append-only 档案(ADR)越多越无所谓;活文档(design/runbook)每篇都是
+  维护负债,必须有 status 生命周期与退役出口。
 
 ---
 *维护:IDP 层 / records 标准有新取舍就**就地更新本章 + 刷 `last_reconciled`**;实施进度在 §7 就地勾。*
