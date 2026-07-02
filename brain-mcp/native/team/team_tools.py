@@ -241,7 +241,10 @@ def _load_tools():
 
 
 def _load_engines():
-    d = _load_yaml("materialize/render/hands.yaml")         # ADR 0016:engines 在 bridge/
+    try:
+        d = _api().hands()                                  # ADR 0055:hands.yaml 迁 core/,经门读(位置透明)
+    except Exception:  # noqa: BLE001 — never crash(同 _load_yaml 语义)
+        d = _load_yaml("core/hands.yaml") or _load_yaml("materialize/render/hands.yaml")
     return d.get("hands", {}) if isinstance(d, dict) else {}
 
 

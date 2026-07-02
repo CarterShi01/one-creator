@@ -33,7 +33,7 @@ for _s in ("resolve", "assemble", "render"):           # materialize 各阶段�
 import roster_resolver as rres     # substrate(资源真相源)
 import manifest as mf       # 统一 Manifest IR
 
-ENGINES_F = os.path.join(HERE, "hands.yaml")             # hands.yaml = render/ 同目录
+ENGINES_F = os.path.join(TEAM, "core", "hands.yaml")     # ADR 0055:hands.yaml 迁 core/(声明层)
 GEN_RULER = os.path.join(TEAM, ".gen", "ruler")
 BRIDGE = HERE                                            # per-hand adapter = render/<adapter>/apply.sh
 

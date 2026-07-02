@@ -184,7 +184,7 @@ def team_hands() -> dict:
     """
     try:
         import yaml
-        with open(os.path.join(REPO, "team", "materialize", "render", "hands.yaml"), encoding="utf-8") as f:
+        with open(os.path.join(REPO, "team", "core", "hands.yaml"), encoding="utf-8") as f:
             engines = (yaml.safe_load(f) or {}).get("hands") or {}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": f"读 hands.yaml 失败: {e}"}
