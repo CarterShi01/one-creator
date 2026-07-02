@@ -72,7 +72,8 @@ kanban: ""
   schema/validator 双份(idp-standards/records 标准侧 + docs/adr 运行时侧)需同步改——本就是 0049 的
   既定分发模型,非新增负担。
 - **顺带修正**:idp-standards-layer.md §8 残留的"待立 ADR 0044"过时行(实际已落为 0049)就地更新。
-- 实施排序与验收:`docs/design/doc-lifecycle-execution-plan.md`(P1 机制 / P2 摊牌 / P3 清仓)。
+- 实施排序与验收:曾有 `docs/design/doc-lifecycle-execution-plan.md`(P1 机制 / P2 canon 摊牌 / P3 清仓);
+  该计划已按本 ADR 自己的规矩执行完毕并**退役删除**(done 计划不留 design/,历史在 git)——它是新机制下第一篇被正规退役的执行计划。
 
 ## Verification
 

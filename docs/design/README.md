@@ -59,7 +59,6 @@ last_reconciled: "2026-06-18"
 | [`control-plane.md`](control-plane.md) | 控制面 — persona 两实例 + plan_commit 单写者(交互落手/控制落脑) | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 |
 | [`core-field-alignment.md`](core-field-alignment.md) | core 字段对齐三协议(Agent Skills / MCP / A2A)— 决策记录 + 分步执行计划 |  |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 — 🟡draft | 0031 · 0009 · 0042 |
-| [`doc-lifecycle-execution-plan.md`](doc-lifecycle-execution-plan.md) | 文档生命周期 — 执行计划(ADR 0057;P1 机制 / P2 canon 摊牌 / P3 清仓治理) — 🟡draft | 0057 · 0049 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — 运行模式 + source-agnostic 执行后端 | 0009 · 0010 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
