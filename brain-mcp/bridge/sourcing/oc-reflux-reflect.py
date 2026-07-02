@@ -95,15 +95,53 @@ def run_worker(role, digest_file):
 
 
 def _skill_files(skills_dir):
+    """skills 树快照 {SKILL.md 路径: 内容哈希}。
+    ★必须内容哈希不能 mtime:worker(hermes chat)启动会把 bundled skills 同步进 profile、
+    刷全体 mtime → mtime diff 把 ~80 个自带 skill 全误报成"本轮学到的候选"(2026-07-02 live
+    实测污染 327 条台账)。内容不变哈希不变,bundled 同步天然免疫。"""
+    import hashlib
     snap = {}
     for root, _d, files in os.walk(skills_dir):
         if "SKILL.md" in files:
             p = os.path.join(root, "SKILL.md")
             try:
-                snap[p] = os.stat(p).st_mtime_ns
+                with open(p, "rb") as f:
+                    snap[p] = hashlib.sha1(f.read()).hexdigest()
             except OSError:
                 pass
     return snap
+
+
+def _bundled_names(skills_dir):
+    """读 `<skills>/.bundled_manifest`(引擎 bundled 同步清单,`name:hash` 行式)→ name 集合。
+    manifest key == SKILL.md frontmatter 的 name(≠目录名,如 audiocraft/ 的 name 是
+    audiocraft-audio-generation,live 实证)。用于把首次 bundled 同步"新出现"的自带 skill
+    挡在候选之外(内容哈希 diff 挡不住"新文件出现"这种情况)。"""
+    names = set()
+    m = os.path.join(skills_dir, ".bundled_manifest")
+    try:
+        with open(m, encoding="utf-8") as f:
+            for line in f:
+                if ":" in line:
+                    names.add(line.split(":", 1)[0].strip())
+    except OSError:
+        pass
+    return names
+
+
+def _frontmatter_name(skill_md_path):
+    """SKILL.md → frontmatter 的 name(拿不到 → None)。"""
+    try:
+        head = open(skill_md_path, encoding="utf-8").read(600)
+    except OSError:
+        return None
+    if head.startswith("---"):
+        for line in head.splitlines()[1:12]:
+            if line.strip() == "---":
+                break
+            if line.startswith("name:"):
+                return line.split(":", 1)[1].strip().strip('"').strip("'")
+    return None
 
 
 def _record_candidates(base_home, role, changed_paths, note, owner):
@@ -191,7 +229,9 @@ def run_orchestrator(dry_run):
                                 "--role", role, "--digest-file", df],
                                env=env, timeout=900, **popen_kw)
             entry = {"role": role, "rc": r.returncode, "as_uid": popen_kw.get("user", "self")}
-            changed = [p for p, m in _skill_files(skills_dir).items() if before.get(p) != m]
+            bundled = _bundled_names(skills_dir)
+            changed = [p for p, m in _skill_files(skills_dir).items()
+                       if before.get(p) != m and _frontmatter_name(p) not in bundled]
             if changed:
                 note = (digest.strip().splitlines() or [""])[0]
                 entry["candidates"] = _record_candidates(base_home, role, changed, note, owner)
