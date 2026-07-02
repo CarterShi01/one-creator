@@ -38,6 +38,7 @@ import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何�
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
+import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -88,6 +89,9 @@ recall_api.register(mcp, io=_io, persona=_per)
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 team_read.register(mcp, io=_io, persona=_per)
+# 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
+# 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
+bundle_routes.register(mcp)
 # team 写/编排(commit/discuss)+ squad 管理 = cockpit-only(单写者 ADR 0009;worker 失明:wire 上连出现都不出现)。
 # 控制中心(模式 B):落卡/议事 → intent/control/dispatch。
 if PERSONA.TEAM_INTENTS <= _surface:
