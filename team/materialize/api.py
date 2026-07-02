@@ -129,6 +129,7 @@ def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 built
         os.path.join(_HERE, "render", "hermes", "gen-profiles.py"),
         os.path.join(_HERE, "views", "gen-roster-view.py"),
         os.path.join(_HERE, "views", "gen-portal-view.py"),
+        os.path.join(_HERE, "serve", "build_bundle.py"),   # ADR 0055:bundle 与制品原子刷新
     ]
     outs = []
     for s in scripts:

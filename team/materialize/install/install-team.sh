@@ -33,6 +33,9 @@ python3 "$TEAM_DIR/materialize/render/hermes/gen-profiles.py"
 python3 "$TEAM_DIR/materialize/views/gen-roster-view.py"
 # resource-centric 门户数据(.gen/portal.json;含 webui promote 红点的 candidates/pending_promote)
 python3 "$TEAM_DIR/materialize/views/gen-portal-view.py"
+# ADR 0055:分发 bundle 与部署原子刷新 —— bundle 永远 == **已部署声明状态**(不追 core/ HEAD,杜绝
+# bundle 比 live profiles 新的 skew)。纯 stdlib,容器裸 python3 可跑;brain-mcp GET 端点静态发它。
+python3 "$TEAM_DIR/materialize/serve/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
 
 # 角色清单【直接读 gen-profiles 写的 .gen/roles.tsv】(它用脚本文件解析 roster,结果可靠)——
 # 不再在这里自己 `python3 -c` 解析 roster:容器 bash 里那个多行 -c 会诡异地把首行输出成 "33"(已实测,raw=「33」)。
