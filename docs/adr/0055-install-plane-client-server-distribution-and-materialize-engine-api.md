@@ -75,6 +75,9 @@ kanban: ""
   **逐字节门 PASS**:bundle-apply == repo-apply 手侧终态逐字节一致(`tests/selftest_bundle.py`)+ 端到端远端 oc join 实测。
 - ✅ **阶段2(部分)**:运行态 `oc_paths/oc_usage` → `state/`。
 - ✅ **阶段4a**:`hands.yaml` 升声明层入 `core/`(与 roster/resources 平级)。
-- 🔲 **余项(非目标,cleanup)**:阶段2 subprocess 路径收口(4 文件,门④ 已跟踪)+ 内部 dir 全 rename(model/compile,cosmetic)+ 阶段4b install-team 溶解为 `api.deploy()`。
+- ✅ **阶段2 全 dir 重排**:`resolve/assemble/check`→`model/`、`render`→`compile/`、`views`→`compile/views/`;
+  ~38 文件路径引用 + `_s` 兄弟目录 tuple 同步;subprocess 路径收口(门④ soft 4→1,余 1 = equip UI 串)。
+  materialize 终态 = `api.py + model/compile/state/serve/client/tests/install`。
+- 🔲 **余项(非目标)**:阶段4b install-team.sh 完整重写为 Python(`api.deploy()` shim 已建,足够)。
 - 🔴 **硬门⑦/①(等创始人)**:brain-mcp GET 路由上线 · install-team 部署进 live · 远端盒子实测 · merge/push。
 - 已决(2026-07-02 创始人):① 分发端点 = brain-mcp 只读 GET 路由;② `oc run` 不进 v1。
