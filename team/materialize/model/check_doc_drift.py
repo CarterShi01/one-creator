@@ -6,13 +6,13 @@
   · 任一行提到 DENY 里的已删件名 → 红,**除非**该行带迁移/历史标记(MARKERS:ADR 0036 / 旧 / 合一 / 取代 / 归档 / 决策史 / landed / superseded)。
 非零退出 = 漂移。CI(team-roster-validate)在改 team/docs 时跑。
 
-用法:python3 team/materialize/check/check_doc_drift.py
+用法:python3 team/materialize/model/check_doc_drift.py
 """
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_TEAM = HERE                                     # 向上找 team/(深度无关:materialize/check/ 下)
+_TEAM = HERE                                     # 向上找 team/(深度无关:materialize/model/ 下)
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
 ROOT = os.path.dirname(_TEAM)   # repo 根 = team/ 的上一级
@@ -37,7 +37,7 @@ ACTIVE_DOCS = [
     "team/team-ops/methodology/STEWARDSHIP.md",
     "team/core/skills/team-ops-lifecycle.md",
     "team/core/roles/team-builder.md",
-    "team/materialize/render/cc/README.md",
+    "team/materialize/compile/cc/README.md",
 ]
 
 

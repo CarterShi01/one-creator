@@ -34,7 +34,7 @@ def _team_dir():
 
 def _api():
     """materialize 公共门(ADR 0055)。懒加载 + 缓存;失败由各调用方 try/except 兜底(never crash)。
-    团队目录入 sys.path 即可 `from materialize import api`,不再深捅 .../materialize/resolve。"""
+    团队目录入 sys.path 即可 `from materialize import api`,不再深捅 .../materialize/model。"""
     import sys
     td = _team_dir()
     if td not in sys.path:
@@ -244,7 +244,7 @@ def _load_engines():
     try:
         d = _api().hands()                                  # ADR 0055:hands.yaml 迁 core/,经门读(位置透明)
     except Exception:  # noqa: BLE001 — never crash(同 _load_yaml 语义)
-        d = _load_yaml("core/hands.yaml") or _load_yaml("materialize/render/hands.yaml")
+        d = _load_yaml("core/hands.yaml") or _load_yaml("materialize/compile/hands.yaml")
     return d.get("hands", {}) if isinstance(d, dict) else {}
 
 

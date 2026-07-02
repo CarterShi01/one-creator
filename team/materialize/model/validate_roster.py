@@ -20,7 +20,7 @@
   8. routes 路由 scope —— 声明 routes=<selector> 的角色:selector 合法 + 去自己后非空 + 路由图无环
                           (喂 hermes-patch 0002:native decompose 只在该子树里路由)
 
-用法:python3 team/materialize/check/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
+用法:python3 team/materialize/model/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
 """
 import json
 import os
@@ -32,7 +32,7 @@ import yaml
 TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("resolve", "assemble", "render"):
+for _s in ("model", "compile", "state"):
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
 
@@ -211,7 +211,7 @@ def main():
     #     hook 须有合法 intent + CC impl render/cc/hooks/<file>(声明↔本体一致,漂移即红)。
     _HOOK_INTENTS = {"session-start", "periodic-nudge", "post-turn", "pre-tool"}
     _cmd_dir = os.path.join(TEAM, "core", "commands")
-    _cc_hooks_dir = os.path.join(TEAM, "materialize", "render", "cc", "hooks")
+    _cc_hooks_dir = os.path.join(TEAM, "materialize", "compile", "cc", "hooks")
     for x in rres.load_resources().get("resources", []):
         k, n = x.get("kind"), x.get("name")
         if k == "command":
@@ -277,7 +277,7 @@ def main():
 
     # 5. selector↔profile(.gen resources.json 与 resolve 一致)
     if "--regen" in sys.argv:
-        subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "render", "hermes", "gen-profiles.py")],
+        subprocess.run([sys.executable, os.path.join(TEAM, "materialize", "compile", "hermes", "gen-profiles.py")],
                        capture_output=True, text=True)
     for r in roles:
         n = r.get("name")

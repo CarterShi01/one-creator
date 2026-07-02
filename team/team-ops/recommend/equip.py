@@ -106,7 +106,7 @@ def cmd_equip(task, project=None, role=None, scope_select=None, any_select=None)
         print("\n".join(cands))
     if not scope_select:
         print(f"\n# 选定后装(默认建议、不静默装):"
-              f"python3 team/materialize/render/projector.py --apply {project}"
+              f"python3 team/materialize/compile/projector.py --apply {project}"
               + (f" {role}" if role else ""))
 
 

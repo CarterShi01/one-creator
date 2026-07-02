@@ -18,7 +18,7 @@ import yaml
 
 team = sys.argv[1]
 HOME = os.path.expanduser(os.environ.get("OC_CC_HOME", "~/.claude"))
-HARNESS = os.path.join(team, "materialize", "render", "cc")
+HARNESS = os.path.join(team, "materialize", "compile", "cc")
 
 roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding="utf-8")) or {}
 defaults = roster.get("defaults", {}) or {}
@@ -58,7 +58,7 @@ PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,�
             "返回简明结果(做了什么 + 是否满足验收)。职责与边界见下。")
 
 # ADR 0034 v2:hand/project/skills/mcp/description 经 roster_resolver.role_view 派生(v2 结构 labels/descriptor/bind)。
-sys.path.insert(0, os.path.join(team, "materialize", "resolve"))
+sys.path.insert(0, os.path.join(team, "materialize", "model"))
 import roster_resolver as rres
 
 made = []
@@ -109,7 +109,7 @@ for _r in roles:
 # (resources.yaml kind:command,hand ∈ {'*',claude-code}),策略从 hands.yaml capability-matrix
 # (projection.emit.command);本体在 core/commands/<name>.md。不再 listdir + 读 frontmatter surfaces。
 # **绝不物化进 Hermes**——动词在 Hermes 原生(matrix hermes.emit.command=skip;见 commands/README.md)。
-sys.path.insert(0, os.path.join(team, "materialize", "render"))
+sys.path.insert(0, os.path.join(team, "materialize", "compile"))
 import emit as _emit
 _cmddir = os.path.join(team, "core", "commands")
 if _emit.emit_strategy("claude-code", "command") == "native":

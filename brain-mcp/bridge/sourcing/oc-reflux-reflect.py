@@ -45,7 +45,7 @@ BRAIN_MCP = (os.environ.get("OC_BRAIN_MCP_DIR")
 if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
 import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 sys.path(import reflux/memory_tools 等解析)
-# oc_paths(OC 母项目台账规范路径,单一真相源)住 team/materialize/resolve;repo = BRAIN_MCP 上一级。
+# oc_paths(OC 母项目台账规范路径,单一真相源)住 team/materialize/model;repo = BRAIN_MCP 上一级。
 _TEAM = os.path.join(os.path.dirname(BRAIN_MCP), "team")   # ADR 0055:走 materialize 公共门
 if _TEAM not in sys.path:
     sys.path.insert(0, _TEAM)

@@ -22,7 +22,7 @@ tc_LN01() {
 CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"
 tc_LN02() {
   local FIX; FIX="$(mktemp)"; echo '{"cards":[{"status":"done"}]}' > "$FIX"   # 0 活卡(done 非 live)
-  local G="$REPO_DIR/team/materialize/render/cc/hooks/lib/oc-gate.py" def bc
+  local G="$REPO_DIR/team/materialize/compile/cc/hooks/lib/oc-gate.py" def bc
   # gate 设计:broadcast 也【锚在才激活】(没锚硬静默)→ 测试须在带 .oc/project 锚的目录跑(非裸 /tmp)
   local PD; PD="$(mktemp -d)"; mkdir -p "$PD/.oc"; echo oc-e2e-gate > "$PD/.oc/project"
   rm -f "$HOME"/.oc-gate-*.json
@@ -57,7 +57,7 @@ tc_LN03() {
 CASE LN04 learn auto "通用性:codex adapter 把 Line A(/learn)+ Line B(回流提醒)投进 AGENTS.md"
 tc_LN04() {
   local H; H="$(mktemp -d)"
-  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/render/codex/apply.sh" >/dev/null 2>&1 || true
+  CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/compile/codex/apply.sh" >/dev/null 2>&1 || true
   local ok=0 had=no
   [ -f "$H/AGENTS.md" ] && had=yes
   if [ -f "$H/AGENTS.md" ] && grep -q "/learn" "$H/AGENTS.md" \
@@ -71,7 +71,7 @@ tc_LN04() {
 
 CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"
 tc_LN05() {
-  local U="$REPO_DIR/team/materialize/install/oc-init.sh" S="$REPO_DIR/team/materialize/render/cc/oc-init.sh" ok=1
+  local U="$REPO_DIR/team/materialize/install/oc-init.sh" S="$REPO_DIR/team/materialize/compile/cc/oc-init.sh" ok=1
   bash -n "$U" 2>/dev/null || ok=0                                  # 统一入口语法
   bash -n "$S" 2>/dev/null || ok=0                                  # cc shim 语法
   grep -q "command -v claude" "$U" && grep -q "command -v codex" "$U" || ok=0   # 检测 cc+codex
@@ -87,7 +87,7 @@ tc_LN06() {
   command -v codex >/dev/null 2>&1 || { case_skip "本机无 codex CLI,跳过自动注册测"; return; }
   local H; H="$(mktemp -d)"   # CODEX_HOME 隔离 → 不碰真 ~/.codex
   OC_TS_IP=100.80.85.62 CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" \
-    bash "$REPO_DIR/team/materialize/render/codex/apply.sh" >/dev/null 2>&1 || true
+    bash "$REPO_DIR/team/materialize/compile/codex/apply.sh" >/dev/null 2>&1 || true
   local ok=0
   grep -q "mcp_servers.brain-mcp" "$H/config.toml" 2>/dev/null \
     && grep -q "100.80.85.62" "$H/config.toml" 2>/dev/null && ok=1
@@ -107,8 +107,8 @@ tc_LN07() {
   # 直测 _candidates()(不跑 build/不写真 portal.json → 零副作用)
   local out; out="$(OC_HERMES_HOME="$H" python3 - "$REPO_DIR" <<'PY' 2>&1
 import sys, importlib.util as u
-repo=sys.argv[1]; sys.path.insert(0, repo+"/team/materialize/resolve")
-s=u.spec_from_file_location("g", repo+"/team/materialize/views/gen-portal-view.py"); g=u.module_from_spec(s); s.loader.exec_module(g)
+repo=sys.argv[1]; sys.path.insert(0, repo+"/team/materialize/model")
+s=u.spec_from_file_location("g", repo+"/team/materialize/compile/views/gen-portal-view.py"); g=u.module_from_spec(s); s.loader.exec_module(g)
 c=g._candidates(set())
 ok = bool(c) and c[0]["skill"]=="ln07-cand" and "XYZ-marker" in (c[0].get("content") or "") \
      and "promote-learned.py --role dev --skill ln07-cand" in (c[0].get("promote_cmd") or "") \

@@ -37,7 +37,7 @@ roster = yaml.safe_load(open(os.path.join(team, "core", "roster.yaml"), encoding
 defaults = roster.get("defaults", {}) or {}
 roles = roster.get("roles", []) or []
 # flat-artifact-kinds:command/hook 清单从 render/emit.py hand-global 解析(resources.yaml),策略从 capability-matrix。
-sys.path.insert(0, os.path.join(team, "materialize", "render"))
+sys.path.insert(0, os.path.join(team, "materialize", "compile"))
 import emit as _emit
 _hook_strat = _emit.emit_strategy("codex", "hook")        # degrade(Codex 无 hook → AGENTS standing)
 _codex_hooks = _emit.hooks_for_hand("codex") if _hook_strat != "skip" else []
@@ -56,7 +56,7 @@ os.makedirs(HOME, exist_ok=True)
 
 # 部署集 = 全局角色 ∪ project==活动 slug 的角色(同 CC adapter 的项目感知)。
 # ADR 0034 v2:hand/project 在 labels,经 role_view 派生。
-sys.path.insert(0, os.path.join(team, "materialize", "resolve"))
+sys.path.insert(0, os.path.join(team, "materialize", "model"))
 import roster_resolver as rres
 deployed = []
 for r in roles:
@@ -74,7 +74,7 @@ for r in roles:
 #    squad 真相在脑(squad_get 是 cockpit :8932 意图;deploy 是 founder 动作,查 :8932 不破 worker 失明)。
 squad_roles = None   # None = 脑不可达/无法判定;[] = 明确空(B 全拦);[...] = enabled 名单
 try:
-    sys.path.insert(0, os.path.join(team, "materialize", "render", "cc", "hooks", "lib"))
+    sys.path.insert(0, os.path.join(team, "materialize", "compile", "cc", "hooks", "lib"))
     import oc_mcp  # 生产侧共享 brain-mcp 客户端
     _ip = os.environ.get("OC_TS_IP", "")
     if _ip and active_slug:
@@ -93,7 +93,7 @@ _by_name = {v["name"]: v for v in deployed}
 # 工具策略 → Codex sandbox_mode(读类=read-only,写类=workspace-write)。复用 CC tool-policy 能力分级。
 _pol = {}
 try:
-    _pol = yaml.safe_load(open(os.path.join(team, "materialize", "render", "cc", "tool-policy.yaml"), encoding="utf-8")) or {}
+    _pol = yaml.safe_load(open(os.path.join(team, "materialize", "compile", "cc", "tool-policy.yaml"), encoding="utf-8")) or {}
 except Exception:
     _pol = {}
 _role_class = _pol.get("roles", {}) or {}
@@ -215,4 +215,4 @@ else:
 PY
 
 # resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。
-exec env -u TEAM_DIR bash "$TEAM_DIR/materialize/render/dispatch.sh" codex
+exec env -u TEAM_DIR bash "$TEAM_DIR/materialize/compile/dispatch.sh" codex

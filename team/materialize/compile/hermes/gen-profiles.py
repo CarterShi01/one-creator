@@ -27,7 +27,7 @@ import yaml
 TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关:render/hermes/ 下)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("resolve", "assemble", "render"):
+for _s in ("model", "compile", "state"):
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
 import manifest as mf   # ADR 0036:统一 Manifest IR(profile 线生产者)
@@ -81,7 +81,7 @@ def main(roster_path=None):
     reg = rres.load_resources()
     # Hermes 纯脑角色 toolset 收窄:源 = render/hermes/toolset-policy.yaml(镜像 CC tool-policy;hand-specific
     #   收窄归 adapter,不进中立 roster —— flat-artifact-kinds)。role → 禁用 toolset 列表;未列 = 不禁用。
-    _tp = os.path.join(TEAM, "materialize", "render", "hermes", "toolset-policy.yaml")
+    _tp = os.path.join(TEAM, "materialize", "compile", "hermes", "toolset-policy.yaml")
     toolset_policy = ((yaml.safe_load(open(_tp, encoding="utf-8")) or {}).get("roles", {})
                       if os.path.isfile(_tp) else {})
 

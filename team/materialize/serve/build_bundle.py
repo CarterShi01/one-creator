@@ -24,8 +24,8 @@ _TEAM = os.path.dirname(_MZ)                                # team
 # bundle 收哪些(apply 所需的声明 + materialize 源;排除 reference/.gen/serve/client/tests = bundle 不需)。
 _TEAM_INCLUDE = ["core"]                                    # 声明层(roster/resources/commands/skills/labels/roles/hands)
 _MZ_INCLUDE = ["__init__.py", "api.py",                     # 门
-               "resolve", "state", "assemble", "check",     # model 侧
-               "render", "views"]                           # compile 侧(render 含各手 applier + hooks + _shared)
+               "model", "state",                            # model(resolve/assemble/check 合并)+ 运行态
+               "compile"]                                   # compile 侧(含 views + 各手 applier + hooks + _shared)
 _MZ_EXCLUDE_DIRS = {"serve", "client", "tests", "install", "__pycache__"}
 # 真凭证/本地敏感文件的精确模式(非名字含 "secret" 的声明文档 —— secret-scan.md 是 skill,不是密)。
 _SECRET_RE = re.compile(
@@ -74,7 +74,7 @@ export TEAM_DIR="$HERE/team"
 export OC_CC_HOME="${OC_CC_HOME:-$HOME/.claude}"
 export OC_CODEX_HOME="${OC_CODEX_HOME:-${CODEX_HOME:-$HOME/.codex}}"
 export OC_HARNESS_VERSION="__VERSION__"   # 版本戳 = bundle 内容哈希(session-start 漂移检测据此)
-bash "$HERE/team/materialize/render/__HAND__/apply.sh"
+bash "$HERE/team/materialize/compile/__HAND__/apply.sh"
 """
 
 

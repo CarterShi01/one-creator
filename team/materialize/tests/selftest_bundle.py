@@ -19,7 +19,7 @@ _TEAM = os.path.dirname(_MZ)
 
 def _apply_repo(home):
     env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home, TEAM_DIR=os.path.join(_TEAM))
-    subprocess.run(["bash", os.path.join(_MZ, "render", "cc", "apply.sh")],
+    subprocess.run(["bash", os.path.join(_MZ, "compile", "cc", "apply.sh")],
                    env=env, capture_output=True, text=True, timeout=120)
 
 

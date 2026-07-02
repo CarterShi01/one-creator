@@ -8,7 +8,7 @@
   · 报告(不 fail):产品代码里 subprocess 调 materialize/<子目录>/*.py 的**路径串**(gen-profiles/
      gen-portal-view 等)= 阶段2待经 api.compile()/api.deploy() 收口;测试(selftest/e2e)白盒直跑内部脚本 = 容许。
 
-用法:python3 team/materialize/check/check_api_boundary.py
+用法:python3 team/materialize/model/check_api_boundary.py
 """
 import os
 import re

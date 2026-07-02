@@ -101,7 +101,7 @@ check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
-CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "render", "commands"))
+CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "compile", "commands"))
 
 
 def _cmd_tools(fn):

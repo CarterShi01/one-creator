@@ -3,7 +3,7 @@
 hermes-home/config.yaml 用。这些角色的卡由 dispatcher 分流到 bridge(ADR bridge /
 hermes-patches/0001),而不是 LLM worker。roster 的 hand 标签改了就重跑:
 
-    python team/materialize/views/gen-handoff-roles.py [<roster.yaml>]
+    python team/materialize/compile/views/gen-handoff-roles.py [<roster.yaml>]
 
 判定:labels.hand != none = 有 agentic 外部手(CC/Codex);③ headless 焊死后,这些只能人驱动 = bridge。
 hand == none(cto 等编排者)不执行,不在列。(ADR 0034 v2:hand 移进 labels,经 roster_resolver 解析)
@@ -14,7 +14,7 @@ import sys
 TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("resolve", "assemble", "render"):
+for _s in ("model", "compile", "state"):
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
 

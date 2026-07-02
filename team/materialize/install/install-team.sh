@@ -26,13 +26,13 @@ existing="$(hermes profile list 2>/dev/null || true)"
 
 # ADR 0015:把扁平 source(roster + roles/*.md + skills/ + tools + bridge/*)展开成 Hermes 分发 staging(.gen/profiles/),
 # 并顺带产出 .gen/roles.tsv(角色清单真相源 name|tier|hand)。
-python3 "$TEAM_DIR/materialize/render/hermes/gen-profiles.py"
+python3 "$TEAM_DIR/materialize/compile/hermes/gen-profiles.py"
 
 # ADR 0034:产出 webui Team tab 用的 v1 扁平 roster 视图(.gen/roster.v1.json,经 role_view 解析),
 # 让 vendor webui 后端直接发给前端、team.js 零解析 v2 结构(避免在 JS 复刻 selector 绑定)。
-python3 "$TEAM_DIR/materialize/views/gen-roster-view.py"
+python3 "$TEAM_DIR/materialize/compile/views/gen-roster-view.py"
 # resource-centric 门户数据(.gen/portal.json;含 webui promote 红点的 candidates/pending_promote)
-python3 "$TEAM_DIR/materialize/views/gen-portal-view.py"
+python3 "$TEAM_DIR/materialize/compile/views/gen-portal-view.py"
 # ADR 0055:分发 bundle 与部署原子刷新 —— bundle 永远 == **已部署声明状态**(不追 core/ HEAD,杜绝
 # bundle 比 live profiles 新的 skew)。纯 stdlib,容器裸 python3 可跑;brain-mcp GET 端点静态发它。
 python3 "$TEAM_DIR/materialize/serve/build_bundle.py" || echo "⚠️ build_bundle 失败(非致命,分发 bundle 未刷新)"
@@ -133,7 +133,7 @@ PY
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
     if [ -f "$TEAM_DIR/core/resources.yaml" ]; then
       # ADR 0045 P4:cc-plugin 物化命令由单一真相源 plugins.py(原 materialize.py)出(install-team 批量 / per-enable / self_supplement 共用,不再内联重复)
-      mapfile -t CMDS < <(python3 "$TEAM_DIR/materialize/render/plugins.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/core/resources.yaml")
+      mapfile -t CMDS < <(python3 "$TEAM_DIR/materialize/compile/plugins.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/core/resources.yaml")
       if command -v claude >/dev/null 2>&1; then
         ( export CLAUDE_CONFIG_DIR="$cc"
           for c in "${CMDS[@]}"; do case "$c" in
@@ -207,7 +207,7 @@ if [ "$(id -u)" = "0" ]; then
 fi
 
 echo; echo "✅ team 已安装到 hermes-home。源在 team/core/roster.yaml + roles/<role>.md;改了它重跑本脚本即同步。"
-echo "   全景:team/.gen/TEAM.md(materialize/views/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
+echo "   全景:team/.gen/TEAM.md(materialize/compile/views/gen-team.sh 生成)· 路由:team/docs/routing.md · 手层:team/docs/HANDS.md"
 echo "   CC config:已据 team/core/resources.yaml 写各 profile claude-code/settings.json(enabledPlugins)。"
 echo "   ⚠️ 真正装插件:CC 启动会按 settings 提示安装;headless 强装用 'CLAUDE_CONFIG_DIR=<profile>/claude-code claude plugin install <p>@<mkt>'。"
 echo "   ⚠️ marketingskills(skillkit)需另跑:cd <profile>/claude-code && npx skillkit install coreyhaines31/marketingskills。"

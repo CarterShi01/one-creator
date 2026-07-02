@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = HERE                                            # 向上找 team/(深度无关)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("resolve", "assemble", "render"):
+for _s in ("model", "compile", "state"):
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres  # noqa: E402
 import yaml  # noqa: E402

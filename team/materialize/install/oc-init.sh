@@ -53,11 +53,11 @@ _apply_env() {
   echo "检测到平台:$platforms"
   local p
   for p in $platforms; do
-    if [ -f "$REPO/team/materialize/render/$p/apply.sh" ]; then
+    if [ -f "$REPO/team/materialize/compile/$p/apply.sh" ]; then
       echo "→ 物化 $p(dispatch.sh $p --apply)..."
-      ( cd "$REPO" && bash team/materialize/render/dispatch.sh "$p" --apply )
+      ( cd "$REPO" && bash team/materialize/compile/dispatch.sh "$p" --apply )
     else
-      echo "⚠ 平台 $p 无 adapter(缺 team/materialize/render/$p/apply.sh),跳过"
+      echo "⚠ 平台 $p 无 adapter(缺 team/materialize/compile/$p/apply.sh),跳过"
     fi
   done
   [ "${OC_WIN_HANDS:-0}" = "1" ] && _register_win_hands

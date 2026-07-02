@@ -22,7 +22,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = _HERE                                            # 向上找 team/(深度无关)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("resolve", "assemble", "render"):           # materialize 各阶段供兄弟 import
+for _s in ("model", "compile", "state"):           # materialize 各阶段供兄弟 import
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres
 
@@ -136,7 +136,7 @@ def manifest_for_hand(hand, roster=None, registry=None):
     """hand-global 线(flat-artifact-kinds §5.3):一只手 → Manifest(无 identity;
     resources.commands/hooks 由 render/emit.py 按 hand-global 作用域填 —— = command/hook 打平进 IR 的载体)。
     skill/mcp/cc-plugin 走 profile/scope 线(per-role/scope),不在此;故此处 skills/mcp/plugins 恒空。"""
-    sys.path.insert(0, os.path.join(TEAM, "materialize", "render"))
+    sys.path.insert(0, os.path.join(TEAM, "materialize", "compile"))
     import emit  # hand-global 解析 + capability-matrix 策略层
     reg = registry if registry is not None else rres.load_resources()
     cmds = [r["name"] for r in emit.commands_for_hand(hand, reg)]

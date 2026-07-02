@@ -26,15 +26,15 @@ jobs:
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
       - name: substrate selftest(roster_resolver:selector/render/资源对称)
-        run: python3 team/materialize/resolve/roster_resolver.py --selftest
+        run: python3 team/materialize/model/roster_resolver.py --selftest
       - name: Manifest IR selftest(两线汇流 + schema)
-        run: python3 team/materialize/assemble/manifest.py --selftest
+        run: python3 team/materialize/model/manifest.py --selftest
       - name: projector selftest(project(manifest,engine)+ 失明不变式)
-        run: python3 team/materialize/render/projector.py --selftest
+        run: python3 team/materialize/compile/projector.py --selftest
       - name: gen-profiles tier-0 货架 selftest(tier:0→手全局货架路由,E7/ADR 0051)
-        run: python3 team/materialize/render/hermes/gen-profiles.py --selftest
+        run: python3 team/materialize/compile/hermes/gen-profiles.py --selftest
       - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
-        run: python3 team/materialize/render/plugins.py --selftest
+        run: python3 team/materialize/compile/plugins.py --selftest
       - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)
         run: python3 brain-mcp/bridge/sourcing/reverse-import.py --selftest
       - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
@@ -50,10 +50,10 @@ jobs:
       - name: gateway 收窄 config selftest(per-profile leaf 子集路由,E3/ADR 0047)
         run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
       - name: as-code 一致性闸(--regen 全量比对 .gen)
-        run: python3 team/materialize/check/validate_roster.py --regen
+        run: python3 team/materialize/model/validate_roster.py --regen
       - name: 设计文档↔现实一致闸(防已删件漂移,ADR 0036)
-        run: python3 team/materialize/check/check_doc_drift.py
+        run: python3 team/materialize/model/check_doc_drift.py
       - name: api 边界闸(门④:产品代码零裸捅 materialize 内部,唯一门=api,ADR 0055)
-        run: python3 team/materialize/check/check_api_boundary.py
+        run: python3 team/materialize/model/check_api_boundary.py
       - name: 分发层逐字节门(bundle-apply == repo-apply 手侧终态一致,ADR 0055)
         run: python3 team/materialize/tests/selftest_bundle.py

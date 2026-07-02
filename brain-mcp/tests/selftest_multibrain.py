@@ -58,7 +58,7 @@ def main():
                 "  - {name: dev, labels: {hand: claude-code}}\n"
                 "  - {name: codex-fixer, labels: {hand: codex}}\n"
                 "  - {name: cto, labels: {hand: none}}\n")
-    os.makedirs(os.path.join(t, "materialize", "render"), exist_ok=True)   # ADR 0016:engines 移到 bridge/
+    os.makedirs(os.path.join(t, "materialize", "compile"), exist_ok=True)   # ADR 0016:engines 移到 bridge/
     with open(os.path.join(t, "core", "hands.yaml"), "w", encoding="utf-8") as f:
         f.write("engines:\n  claude-code: {status: active}\n  codex: {status: planned}\n")
     os.environ["OC_TEAM_DIR"] = t

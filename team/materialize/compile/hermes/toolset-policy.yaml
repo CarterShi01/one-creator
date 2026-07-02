@@ -1,4 +1,4 @@
-# team/materialize/render/hermes/toolset-policy.yaml — Hermes 纯脑角色的 toolset 收窄(镜像 render/cc/tool-policy.yaml)。
+# team/materialize/compile/hermes/toolset-policy.yaml — Hermes 纯脑角色的 toolset 收窄(镜像 render/cc/tool-policy.yaml)。
 #
 # 为什么在这:toolset 是 Hermes 原生概念(引擎默认全开,这里做减法)。工具收窄机制归各手 adapter、不进中立 roster
 #   —— CC 的收窄住 render/cc/tool-policy.yaml,Hermes 的住这里,对称(flat-artifact-kinds:hand-specific 归 adapter)。

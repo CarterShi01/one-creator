@@ -20,7 +20,7 @@ import sys
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEAM = HERE                                            # 向上找 team/(深度无关:materialize/resolve/ 下)
+TEAM = HERE                                            # 向上找 team/(深度无关:materialize/model/ 下)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 EXAMPLE = os.path.join(TEAM, "core", "roster.example.yaml")

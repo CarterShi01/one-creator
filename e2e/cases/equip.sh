@@ -9,7 +9,7 @@
 
 CASE EQ01 equip auto "roster_resolver --selftest 通过(selector/绑定/A2A/role_view 基础不变量)"
 tc_EQ01() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/resolve/roster_resolver.py --selftest 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/model/roster_resolver.py --selftest 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "roster_resolver selftest PASS"
   else case_fail "roster_resolver selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
@@ -19,7 +19,7 @@ CASE EQ02 equip auto "项目作用域过滤正确:notebook-manager 含 notebook-
 tc_EQ02() {
   local out
   out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys; sys.path.insert(0,'team/materialize/resolve');sys.path.insert(0,'team/materialize/render');sys.path.insert(0,'team/materialize/assemble')
+import sys; sys.path.insert(0,'team/materialize/model');sys.path.insert(0,'team/materialize/compile');sys.path.insert(0,'team/materialize/model')
 import roster_resolver as rres
 r = rres.load_roster('team/core/roster.yaml')
 nm = rres.project_resources(r, 'notebook-manager')
@@ -38,7 +38,7 @@ PY
 
 CASE EQ03 equip auto "projector --selftest 通过(manifest + ruler 适配 + guard;走 rres.project_resources)"
 tc_EQ03() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/projector.py --selftest 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --selftest 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "projector selftest PASS"
   else case_fail "projector selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
@@ -48,7 +48,7 @@ CASE EQ04 equip auto "projector --plan 产 manifest:CC→.claude/skills,Codex→
 tc_EQ04() {
   # 原生目标 = hands.yaml projection.content(Phase 0 起单一真相源)。Codex skills 实测落
   # CODEX_HOME/skills/<name>/SKILL.md(codex-cli 0.138),非旧假设的 .agents/skills。
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/projector.py --plan notebook-manager 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --plan notebook-manager 2>&1 )"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
   if printf '%s' "$out" | grep -q ".claude/skills" && printf '%s' "$out" | grep -qE "CODEX_HOME/skills|skills/"; then
     case_pass "manifest 含 CC/.claude/skills + Codex/CODEX_HOME/skills 原生目标"
@@ -57,7 +57,7 @@ tc_EQ04() {
 
 CASE EQ05 equip auto "projector --apply 在 ruler 缺位时 guard 降级(不崩、生成草案、提示)"
 tc_EQ05() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/projector.py --apply notebook-manager 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/projector.py --apply notebook-manager 2>&1 )"
   local rc=$?
   # ruler 缺 → exit 2 + 降级提示;ruler 在 → exit 0(也算过)。绝不能崩(rc=1/异常)。
   if printf '%s' "$out" | grep -qE "guard 降级|ruler 不可用|apply"; then case_pass "guard 降级正常(rc=$rc)"
@@ -74,7 +74,7 @@ tc_EQ06() {
 
 CASE EQ08 equip auto "装备 hook(equip-init)注入合法 SessionStart additionalContext"
 tc_EQ08() {
-  local out; out="$( cd "$REPO_DIR" && OC_SESSION=1 bash team/materialize/render/cc/hooks/equip-init.sh 2>/dev/null )"
+  local out; out="$( cd "$REPO_DIR" && OC_SESSION=1 bash team/materialize/compile/cc/hooks/equip-init.sh 2>/dev/null )"
   local ok; ok="$(printf '%s' "$out" | python3 -c "import json,sys
 try:
   d=json.load(sys.stdin); h=d['hookSpecificOutput']
@@ -105,7 +105,7 @@ tc_EQ09() {
 CASE EQ10 equip auto "组织树子树作用域:scope_resources(division ~ <node>) 选节点+子孙、跨树隔离、多层继承(ADR 0034 多层)"
 tc_EQ10() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys, copy; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble")
+import sys, copy; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
 import roster_resolver as rres
 r=rres.load_roster("team/core/roster.yaml")
 ok=True; msg=[]
@@ -135,7 +135,7 @@ PY
 CASE EQ11 equip auto "路由 scope 物化:routes selector → gen-profiles 写 kanban.routing_scope(去自己);无 routes=不写(向后兼容)"
 tc_EQ11() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble")
+import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
 import roster_resolver as rres
 r=rres.load_roster("team/core/roster.yaml")
 ok=True; msg=[]
@@ -164,7 +164,7 @@ PY
 CASE EQ12 equip auto "统一资源注册表:resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删"
 tc_EQ12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys, os; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble"); import roster_resolver as rres
+import sys, os; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import roster_resolver as rres
 reg=rres.load_resources(); res=reg.get("resources",[])
 ok=True; msg=[]
 if len(res)<50: ok=False; msg.append(f"资源数异常 {len(res)}")
@@ -185,7 +185,7 @@ PY
 CASE EQ13 equip auto "资源侧对称 selector:select_resources + give:{select} 对称绑定 gen 期展开"
 tc_EQ13() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble"); import roster_resolver as rres
+import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import roster_resolver as rres
 reg=rres.load_resources(); ok=True; msg=[]
 eng=[r["name"] for r in rres.select_resources("kind == skill and division == engineering", reg)]
 if "software-development" not in eng: ok=False; msg.append("select_resources 工程 skill 缺")
@@ -210,7 +210,7 @@ PY
 
 CASE EQ14 equip auto "Manifest IR:manifest_for_profile/scope → 同一 schema(identity/resources)+ 同源 + selftest"
 tc_EQ14() {
-  local out rc; out="$( cd "$REPO_DIR" && python3 team/materialize/assemble/manifest.py --selftest 2>&1 )"; rc=$?
+  local out rc; out="$( cd "$REPO_DIR" && python3 team/materialize/model/manifest.py --selftest 2>&1 )"; rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "PASS"; then case_pass "manifest IR selftest PASS"
   else case_fail "manifest selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
 }
@@ -218,7 +218,7 @@ tc_EQ14() {
 CASE EQ15 equip auto "统一投影器:emit_ruler 产真 .ruler/(AGENTS.md+ruler.toml+skills);project(manifest,engine) 不崩"
 tc_EQ15() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys,os; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble")
+import sys,os; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
 import roster_resolver as rres, manifest as mf, projector as P
 roster=rres.load_roster("team/core/roster.yaml")
 m=mf.manifest_for_scope(project="notebook-manager", hand="claude-code")
@@ -240,7 +240,7 @@ PY
 CASE EQ16 equip auto "ruler 真投影 conformance:在场→CLAUDE.md+.mcp.json+.claude/skills 到达;缺→guard(都不崩)"
 tc_EQ16() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
-import sys; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble"); import projector as P
+import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model"); import projector as P
 if not P.ruler_available():
     print("OK skip(ruler 不可用 → guard 路径,e2e 不强制装外部工具)"); raise SystemExit
 got,skip=P.conformance()

@@ -13,7 +13,7 @@
 set -euo pipefail
 # 经 readlink 解到真实位置 → softlink 调用也能正确定位 render/(否则 RENDER_DIR 会落错)。
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
-RENDER_DIR="$(cd "$(dirname "$SELF")" && pwd)"          # materialize/render/
+RENDER_DIR="$(cd "$(dirname "$SELF")" && pwd)"          # materialize/compile/
 TEAM_DIR="$(cd "$RENDER_DIR/../.." && pwd)"             # render → materialize → team
 EXEC="${1:?用法: dispatch.sh <cc|codex|brain> [--apply]}"
 MODE="${2:-generate}"
@@ -25,14 +25,14 @@ if [ "$MODE" = "--apply" ]; then
     exec env TEAM_DIR="$TEAM_DIR" bash "$ADAPTER"
   fi
   _avail="$(for d in "$RENDER_DIR"/*/apply.sh; do [ -f "$d" ] && basename "$(dirname "$d")"; done | paste -sd' ' -)"
-  echo "✗ 平台 '$EXEC' 暂无物化 adapter(缺 materialize/render/$EXEC/apply.sh)。已支持:${_avail:-<none>}" >&2
-  echo "  加一路 = 写 materialize/render/$EXEC/apply.sh(一个 adapter 文件)。" >&2
+  echo "✗ 平台 '$EXEC' 暂无物化 adapter(缺 materialize/compile/$EXEC/apply.sh)。已支持:${_avail:-<none>}" >&2
+  echo "  加一路 = 写 materialize/compile/$EXEC/apply.sh(一个 adapter 文件)。" >&2
   exit 1
 fi
 
 # ── generate:resources.yaml(mcp/cli)→ 各执行器 MCP 端点(平台无关,wants() 参数化)────────────
 # ADR 0036 底座对称:tools 端点派生自 resources.yaml(单一真相源,经 roster_resolver.tools_view)。
-python3 - "$TEAM_DIR/materialize/resolve" "$EXEC" <<'PY'
+python3 - "$TEAM_DIR/materialize/model" "$EXEC" <<'PY'
 import os
 import re
 import sys

@@ -16,8 +16,8 @@ KW_PLUGIN="security"; KW_MCP="filesystem"; KW_PROFILE="backend"; KW_SKILL="pdf"
 REPO="semgrep/semgrep"
 
 sec "站2 搜内部 — LLM 读全表的数据底座(roster+resources 可读)"
-n_roles=$(cd team/materialize/resolve && python3 -c "import roster_resolver as r;print(len(r.load_roster('../../core/roster.yaml')['roles']))" 2>/dev/null)
-n_res=$(cd team/materialize/resolve && python3 -c "import roster_resolver as r;print(len(r.load_resources().get('resources',[])))" 2>/dev/null)
+n_roles=$(cd team/materialize/model && python3 -c "import roster_resolver as r;print(len(r.load_roster('../../core/roster.yaml')['roles']))" 2>/dev/null)
+n_res=$(cd team/materialize/model && python3 -c "import roster_resolver as r;print(len(r.load_resources().get('resources',[])))" 2>/dev/null)
 [ "${n_roles:-0}" -ge 20 ] && [ "${n_res:-0}" -ge 50 ] && ok "整表可读(roster=$n_roles 资源=$n_res,够喂 LLM)" || no "整表读取异常"
 
 sec "站3 搜外部 — oc-discover 四类(网络容错)"
@@ -74,8 +74,8 @@ neng=$(python3 -c "import yaml;print(len(yaml.safe_load(open('team/core/hands.ya
 [ -n "$neng" ] && [ "$ncard" = "$neng" ] && ok "hands.yaml 每个手有 card.excels_at($ncard/$neng)" || no "有手缺 card.excels_at($ncard/$neng)"
 
 sec "全局校验器(贯穿真相源一致性)"
-python3 team/materialize/check/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"
-python3 team/materialize/check/check_doc_drift.py >/dev/null 2>&1 && ok "check_doc_drift PASS(无死文件裸引用)" || no "check_doc_drift 失败"
+python3 team/materialize/model/validate_roster.py >/dev/null 2>&1 && ok "validate_roster PASS(资源不悬空/schema/同源)" || no "validate_roster 失败"
+python3 team/materialize/model/check_doc_drift.py >/dev/null 2>&1 && ok "check_doc_drift PASS(无死文件裸引用)" || no "check_doc_drift 失败"
 
 echo; echo "================================"
 echo "selftest_lifecycle: PASS=$P FAIL=$F"

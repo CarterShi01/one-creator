@@ -53,7 +53,7 @@ CASE TM05 team-mgmt auto "gen-profiles.py regenerates native profiles determinis
 tc_TM05() {
   # NON-mutating: snapshot the generated artifacts, run, assert, then restore.
   local PATHS="team/.gen"; local bak; bak="$(snap_paths "$PATHS")"
-  ( cd "$REPO_DIR" && python3 team/materialize/render/hermes/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
+  ( cd "$REPO_DIR" && python3 team/materialize/compile/hermes/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
   local rc=$?
   local n; n="$(ls -d "$REPO_DIR"/team/.gen/profiles/*/ 2>/dev/null | wc -l | tr -d ' ')"
   unsnap_paths "$bak" "$PATHS"
@@ -103,7 +103,7 @@ PY
 CASE TM12 team-mgmt auto "orchestrator = kanban-orchestrator 能力(取代已删 spawn):cto 是、dev/qa/team-consult/team-discuss 不是"
 tc_TM12() {
   local out; out="$( cd "$REPO_DIR" && python3 - <<'PY'
-import sys; sys.path.insert(0,"team/materialize/resolve");sys.path.insert(0,"team/materialize/render");sys.path.insert(0,"team/materialize/assemble")
+import sys; sys.path.insert(0,"team/materialize/model");sys.path.insert(0,"team/materialize/compile");sys.path.insert(0,"team/materialize/model")
 import roster_resolver as rres
 roster=rres.load_roster("team/core/roster.yaml")
 def orch(n):
@@ -119,7 +119,7 @@ PY
 
 CASE TM13 team-mgmt auto "squad_policy 策略内核 selftest 通过(hand-neutral decide:profile/skill/mcp allow/deny/passthrough + 每 kind 强度)"
 tc_TM13() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/_shared/selftest_squad_policy.py 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/_shared/selftest_squad_policy.py 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad_policy 内核 selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
   else case_fail "squad_policy selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi
@@ -127,7 +127,7 @@ tc_TM13() {
 
 CASE TM14 team-mgmt auto "squad 运行期门 + enable 端到端 selftest 通过(squad-sync 四 kind 写 + 门 profile/mcp/skill 放行/拦/fail-open;ADR 0050 两阶段)"
 tc_TM14() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/render/cc/selftest_squad_sync.py 2>&1 )"
+  local out; out="$( cd "$REPO_DIR" && python3 team/materialize/compile/cc/selftest_squad_sync.py 2>&1 )"
   local rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "checks passed"; then case_pass "squad gate+sync selftest PASS ($(printf '%s' "$out" | grep -oE '[0-9]+/[0-9]+ checks passed'))"
   else case_fail "squad gate+sync selftest rc=$rc: $(printf '%s' "$out" | tail -c 160)"; fi

@@ -5,7 +5,7 @@
 # 注:board 经 brain-mcp(MCP,模型侧)读,shell hook 不直接拿数据;故本 hook 用 additionalContext
 # 注入一条指令,让 CC 一开场就自己去 work_next + 列待审硬门。这是"零命令看全局"的实现。
 #
-# projector(team/materialize/render/dispatch.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
+# projector(team/materialize/compile/dispatch.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
 set -euo pipefail
 
 # gate-B(#1):board 有活卡(todo/ready/running/blocked)才激活,否则静默(= 原生 CC);
@@ -42,7 +42,7 @@ except Exception:
     head = ""
 if head and head != sha:
     print(f"⚠️ OC 声明已变(物化于 {sha[:7]},仓库现 {head[:7]}):先 git pull 再 "
-          "bash team/materialize/render/dispatch.sh cc --apply 重新物化,免得角色/工具过时。")
+          "bash team/materialize/compile/dispatch.sh cc --apply 重新物化,免得角色/工具过时。")
 PY
 )"
 fi

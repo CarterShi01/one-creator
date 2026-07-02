@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = HERE                                            # 向上找 team/(深度无关)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-for _s in ("resolve", "assemble", "render"):           # materialize 各阶段供兄弟 import
+for _s in ("model", "compile", "state"):           # materialize 各阶段供兄弟 import
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
 import roster_resolver as rres     # substrate(资源真相源)
 import manifest as mf       # 统一 Manifest IR

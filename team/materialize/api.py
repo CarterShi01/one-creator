@@ -14,7 +14,7 @@
 
 设计契约(§3):
 - 本门是全仓**唯一**一处操作 materialize 内部 sys.path 的地方。消费者不再 sys.path.insert
-  `.../materialize/resolve`;内部模块一移,只改本文件,消费者零感知。
+  `.../materialize/model`;内部模块一移,只改本文件,消费者零感知。
 - compile/deploy 有副作用(写 .gen / 落手);model/roster/hands/role_view/tools_view 纯读。
 """
 import os
@@ -27,7 +27,7 @@ _REPO = os.path.dirname(_TEAM)                        # repo root
 # ── 内部 path 自举(全仓唯一一处 materialize 内部 sys.path 操作)──────────────────
 # 把内部子目录加进 sys.path,让内部模块的裸 import(import roster_resolver / oc_paths / emit …)
 # 继续工作。子目录若在阶段2重排,只改这一处清单。
-for _sub in ("resolve", "render", "assemble", "check", "state"):
+for _sub in ("model", "compile", "state"):
     _p = os.path.join(_HERE, _sub)
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
@@ -84,7 +84,7 @@ def hands():
     """引擎注册表(hands.yaml)。ADR 0055 后 hands.yaml 迁 core/;本门优先读 core/,回落 render/,
     位置变化对消费者透明。"""
     for cand in (os.path.join(_TEAM, "core", "hands.yaml"),
-                 os.path.join(_HERE, "render", "hands.yaml")):
+                 os.path.join(_HERE, "compile", "hands.yaml")):
         if os.path.isfile(cand):
             with open(cand, encoding="utf-8") as f:
                 return _yaml.safe_load(f) or {}
@@ -95,7 +95,7 @@ def hands():
 def validate(regen=False):
     """一致性闸(validate_roster)。返回 (rc, combined_output)。regen=True 顺带重生成 .gen。"""
     import subprocess
-    cmd = [sys.executable, os.path.join(_HERE, "check", "validate_roster.py")]
+    cmd = [sys.executable, os.path.join(_HERE, "model", "validate_roster.py")]
     if regen:
         cmd.append("--regen")
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -105,7 +105,7 @@ def validate(regen=False):
 def render_profiles():
     """gen-profiles(声明 → .gen/profiles + roles.tsv);返回 (rc, combined_output)。"""
     import subprocess
-    r = subprocess.run([sys.executable, os.path.join(_HERE, "render", "hermes", "gen-profiles.py")],
+    r = subprocess.run([sys.executable, os.path.join(_HERE, "compile", "hermes", "gen-profiles.py")],
                        capture_output=True, text=True)
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
@@ -114,7 +114,7 @@ def render_portal(timeout=60):
     """gen-portal-view(→ .gen/portal.json,webui 门户数据);best-effort,返回 rc(异常→None)。"""
     import subprocess
     try:
-        r = subprocess.run([sys.executable, os.path.join(_HERE, "views", "gen-portal-view.py")],
+        r = subprocess.run([sys.executable, os.path.join(_HERE, "compile", "views", "gen-portal-view.py")],
                            capture_output=True, timeout=timeout)
         return r.returncode
     except Exception:
@@ -126,9 +126,9 @@ def compile(hands=None):  # noqa: A001 —— 门上的动词名,故意与 built
     返回 [(script, rc, output), ...]。"""
     import subprocess
     scripts = [
-        os.path.join(_HERE, "render", "hermes", "gen-profiles.py"),
-        os.path.join(_HERE, "views", "gen-roster-view.py"),
-        os.path.join(_HERE, "views", "gen-portal-view.py"),
+        os.path.join(_HERE, "compile", "hermes", "gen-profiles.py"),
+        os.path.join(_HERE, "compile", "views", "gen-roster-view.py"),
+        os.path.join(_HERE, "compile", "views", "gen-portal-view.py"),
         os.path.join(_HERE, "serve", "build_bundle.py"),   # ADR 0055:bundle 与制品原子刷新
     ]
     outs = []
