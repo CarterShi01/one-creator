@@ -46,10 +46,11 @@ if BRAIN_MCP not in sys.path:
     sys.path.insert(0, BRAIN_MCP)
 import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 sys.path(import reflux/memory_tools 等解析)
 # oc_paths(OC 母项目台账规范路径,单一真相源)住 team/materialize/resolve;repo = BRAIN_MCP 上一级。
-_RESOLVE = os.path.join(os.path.dirname(BRAIN_MCP), "team", "materialize", "resolve")
-if _RESOLVE not in sys.path:
-    sys.path.insert(0, _RESOLVE)
-import oc_paths  # noqa: E402
+_TEAM = os.path.join(os.path.dirname(BRAIN_MCP), "team")   # ADR 0055:走 materialize 公共门
+if _TEAM not in sys.path:
+    sys.path.insert(0, _TEAM)
+from materialize import api  # noqa: E402
+oc_paths = api.paths
 
 FRAMING = (
     "【每周 skill 自进化 · 角色:{role}】下面是本周你的操作员经 Claude Code 以 **{role}** 身份完成的"
@@ -138,16 +139,11 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
 
 
 def _regen_portal():
-    """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。容器(/one-creator)与主树都试一遍。"""
-    src_repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # brain-mcp/ → repo 根
-    for base in ("/one-creator/team", os.path.join(src_repo, "team")):
-        gp = os.path.join(base, "materialize", "views", "gen-portal-view.py")
-        if os.path.isfile(gp):
-            try:
-                subprocess.run([sys.executable, gp], capture_output=True, timeout=60)
-            except Exception:  # noqa: BLE001
-                pass
-            return
+    """best-effort 重生成 portal.json(候选变了 → webui 红点刷新)。ADR 0055:经门,门自解析 materialize 位置。"""
+    try:
+        api.render_portal()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def run_orchestrator(dry_run):

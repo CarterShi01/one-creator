@@ -29,7 +29,7 @@ while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
 sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
 import roster_resolver as rres     # 注册表 + 对称原语(resources_in_scope)
 
-ENGINES_F = os.path.join(HERE, "hands.yaml")
+ENGINES_F = os.path.join(TEAM, "core", "hands.yaml")   # ADR 0055:hands.yaml 迁 core/(声明层)
 STRATEGIES = ("native", "degrade", "skip")
 
 

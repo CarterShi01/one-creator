@@ -32,8 +32,9 @@ except ImportError:
 TEAM = os.path.dirname(os.path.abspath(__file__))      # 向上找 team/(深度无关:team-ops/recommend/ 下)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-sys.path.insert(0, os.path.join(TEAM, "materialize", "resolve"))
-import roster_resolver as rres   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
+sys.path.insert(0, TEAM)   # ADR 0055:走 materialize 公共门
+from materialize import api  # noqa: E402
+rres = api.resolver   # ADR 0034:项目作用域真相源(取代退役的 capability_scope)
 
 
 def _load(*parts):

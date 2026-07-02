@@ -195,7 +195,9 @@ def _sha(d):
         return o.stdout.strip() if o.returncode == 0 else ""
     except Exception:
         return ""
-stamp = {"sha": _sha(team), "repo": os.path.abspath(os.path.join(team, "..")),
+# ADR 0055:版本 = 制品内容哈希(bundle 路经 OC_HARNESS_VERSION 传入);有 repo 仍用 git SHA。
+stamp = {"sha": os.environ.get("OC_HARNESS_VERSION") or _sha(team),
+         "repo": os.path.abspath(os.path.join(team, "..")),
          "ts_ip": ts, "agents": [n for n, _, _ in made]}
 _ocdir = os.path.join(HOME, "oc")                 # 手全局戳/缓存收进 ~/.claude/oc/(= session-start 读处)
 os.makedirs(_ocdir, exist_ok=True)

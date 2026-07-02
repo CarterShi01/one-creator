@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)   # restructure: selftests 住 brain-mcp/tests/ → 源码/引导在 brain-mcp/
 REPO = os.path.dirname(BRAIN)   # → repo 根(brain-mcp 上一级)
 BRIDGE = os.path.join(REPO, "team", "materialize", "render")
-ENGINES_F = os.path.join(BRIDGE, "hands.yaml")
+ENGINES_F = os.path.join(REPO, "team", "core", "hands.yaml")   # ADR 0055:hands.yaml 迁 core/
 sys.path.insert(0, BRAIN)
 import _paths  # noqa: F401,E402  (restructure: brain-mcp 全子目录入 sys.path)
 import persona as P  # noqa: E402

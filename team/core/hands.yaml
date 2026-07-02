@@ -1,4 +1,4 @@
-# team/bridge/engines.yaml — Agentic 引擎注册表(CC / Codex / 未来 X;ADR 0016 catalog 解散→进 bridge/)
+# team/core/hands.yaml — Agentic 引擎注册表(CC / Codex / 未来 X;ADR 0055:hands 升声明层入 core/,与 roster/resources 平级)
 #
 # ⚠️ 状态:DRAFT / 未启用。单引擎期(只 CC)实际机制直接用 oh-my-hermes 的 choose-engine +
 #    implement-with-* skill(reference/oh-my-hermes)。本注册表是"多引擎"的未来插槽,Codex 真落地再启用

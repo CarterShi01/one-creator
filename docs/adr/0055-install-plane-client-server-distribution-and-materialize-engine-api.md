@@ -66,5 +66,15 @@ kanban: ""
 
 ## 实现状态
 
-- 🔲 全部待实现;蓝图与迁移四步见 [`docs/design/install-architecture.md`](../design/install-architecture.md)。
-- 已决(2026-07-02 创始人):① 分发端点 = brain-mcp 只读 GET 路由;② `oc run` 不进 v1(plain claude 即产品体验,不造第二启动路径;oc-cc.sh 留 founder 工具箱)。
+分支 `feat/adr-0055-install-plane`(2026-07-02 实现;蓝图与迁移四步见 [`install-architecture.md`](../design/install-architecture.md)):
+
+- ✅ **阶段1 api库化(目标③)**:`materialize` 包化 + `api.py` 唯一门(model/hands/validate/compile/paths/usage);
+  全仓消费者(team-ops 8·brain-mcp 6·e2e 4·gateway·workflows)import 耦合清零,改走门。门④ `check_api_boundary.py` 机器守。
+- ✅ **阶段3 分发层(目标①②)**:`serve/build_bundle.py`(自足 bundle + 内容哈希版本 + secret-scan)·
+  `serve/bundle_server.py`(只读端点)· `client/oc`(join/sync/doctor,同机 fast-path / 远端 bundle 自动探测)。
+  **逐字节门 PASS**:bundle-apply == repo-apply 手侧终态逐字节一致(`tests/selftest_bundle.py`)+ 端到端远端 oc join 实测。
+- ✅ **阶段2(部分)**:运行态 `oc_paths/oc_usage` → `state/`。
+- ✅ **阶段4a**:`hands.yaml` 升声明层入 `core/`(与 roster/resources 平级)。
+- 🔲 **余项(非目标,cleanup)**:阶段2 subprocess 路径收口(4 文件,门④ 已跟踪)+ 内部 dir 全 rename(model/compile,cosmetic)+ 阶段4b install-team 溶解为 `api.deploy()`。
+- 🔴 **硬门⑦/①(等创始人)**:brain-mcp GET 路由上线 · install-team 部署进 live · 远端盒子实测 · merge/push。
+- 已决(2026-07-02 创始人):① 分发端点 = brain-mcp 只读 GET 路由;② `oc run` 不进 v1。

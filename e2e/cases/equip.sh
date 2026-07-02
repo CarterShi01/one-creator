@@ -4,7 +4,7 @@
 #
 # ADR 0034 减法②(2026-06-20):capability_scope.py + capability-scope.yaml 已退役,
 # 项目作用域真相源 = roster v2 selector(经 roster_resolver.project_resources)。/equip 顶层命令并入
-# /team equip 子命令(team/materialize/render/commands/team.md mode E)。capability_health(checkup 节)已删
+# /team equip 子命令(team/core/commands/team.md mode E)。capability_health(checkup 节)已删
 # (sprawl 已搬 validate_roster,scope-drift 随 capability_scope 退役作废)。
 
 CASE EQ01 equip auto "roster_resolver --selftest 通过(selector/绑定/A2A/role_view 基础不变量)"

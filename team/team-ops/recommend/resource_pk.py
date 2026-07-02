@@ -19,9 +19,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _TEAM = HERE                                            # 向上找 team/(深度无关)
 while os.path.basename(_TEAM) != "team" and _TEAM != os.path.dirname(_TEAM):
     _TEAM = os.path.dirname(_TEAM)
-sys.path.insert(0, os.path.join(_TEAM, "materialize", "resolve"))
-import roster_resolver as rres  # noqa: E402
-import oc_usage  # noqa: E402  (ADR 0051/E11:实测 usage = popcon 证据)
+sys.path.insert(0, _TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部
+from materialize import api  # noqa: E402
+rres = api.resolver
+oc_usage = api.usage  # (ADR 0051/E11:实测 usage = popcon 证据)
 
 _STOP = frozenset("的 了 和 与 或 一个 帮 做 需要 想 要 谁 该 用 这 那 a an the to of for and or".split())
 

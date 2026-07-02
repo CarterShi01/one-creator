@@ -36,8 +36,9 @@ def _repo_root(start):
 
 
 REPO = _repo_root(HERE)
-sys.path.insert(0, os.path.join(REPO, "team", "materialize", "resolve"))
-import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源)
+sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:走 materialize 公共门
+from materialize import api  # noqa: E402
+oc_paths = api.paths  # OC 母项目台账规范路径(单一真相源)
 
 
 def _role_division(role):
@@ -138,13 +139,11 @@ def main(argv):
                 res["ledger_updated"] = True
             except Exception:  # noqa: BLE001
                 pass
-        # 刷新 portal.json(webui 红点减一)— best-effort
-        _gp = os.path.join(REPO, "team", "materialize", "views", "gen-portal-view.py")
-        if os.path.isfile(_gp):
-            try:
-                subprocess.run([sys.executable, _gp], capture_output=True, timeout=60)
-            except Exception:  # noqa: BLE001
-                pass
+        # 刷新 portal.json(webui 红点减一)— best-effort;ADR 0055:经门,不自拼路径
+        try:
+            api.render_portal()
+        except Exception:  # noqa: BLE001
+            pass
     print(json.dumps(res, ensure_ascii=False, indent=2))
     sys.exit(0 if "error" not in res else 1)
 
