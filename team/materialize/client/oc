@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# oc — OC 手侧哑客户端(ADR 0055 / docs/design/install-architecture.md §1)。
+#
+# partner 全程只碰这一个命令。前提:已登录自己的 CC/Codex(oc 只检测,绝不搬运凭证 = 封号线)。
+#
+#   oc join [slug]   接入本项目(建锚 + registry + board + 惰性确保机器前置)。= 旧 oc-init 语义。
+#   oc sync          声明变了刷新 env(对比脑端 manifest 版本,已最新则 no-op)。= 旧 oc-init --fresh。
+#   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
+#
+# 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
+#   ① 有 repo(创始人本机 / 核心区手):直读 repo,委派 team/materialize/install/oc-init.sh(证过的语义)。
+#   ② 无 repo(暴露/外部 partner):从脑拉 bundle(HTTP,tailnet 私域)→ 解包 → 本地 applier。
+#
+# env:OC_REPO 显式指仓库根;OC_BRAIN 脑分发端点(无 repo 时必需);OC_TS_IP 脑 tailnet IP;
+#     OC_BRAIN_PORT(座舱 8932 / 打工 8930,默认按 §2 打工手);OC_HAND(cc|codex,默认自动检测)。
+set -euo pipefail
+
+# ── 定位 repo(fast-path 判据):OC_REPO > 从 cwd 上溯找 oc-init.sh > 无(远端 bundle 路)──
+_find_repo() {
+  if [ -n "${OC_REPO:-}" ] && [ -f "$OC_REPO/team/materialize/install/oc-init.sh" ]; then
+    printf '%s\n' "$OC_REPO"; return 0
+  fi
+  local d; d="$(pwd)"
+  while [ "$d" != "/" ]; do
+    [ -f "$d/team/materialize/install/oc-init.sh" ] && { printf '%s\n' "$d"; return 0; }
+    d="$(dirname "$d")"
+  done
+  # oc 自身在 repo 内(源码位)?(团队装到 ~/.local/bin 时不成立,交远端路)
+  local self; self="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/../../.." 2>/dev/null && pwd || true)"
+  [ -n "$self" ] && [ -f "$self/team/materialize/install/oc-init.sh" ] && { printf '%s\n' "$self"; return 0; }
+  return 1
+}
+
+_detect_hand() {
+  if [ -n "${OC_HAND:-}" ]; then printf '%s\n' "$OC_HAND"; return; fi
+  command -v claude >/dev/null 2>&1 || [ -d "$HOME/.claude" ] && { printf 'cc\n'; return; }
+  command -v codex  >/dev/null 2>&1 || [ -d "${CODEX_HOME:-$HOME/.codex}" ] && { printf 'codex\n'; return; }
+  printf '\n'
+}
+
+_brain_base() {  # 端点基址(bundle 拉取用);OC_BRAIN 优先,否则由 IP+PORT 拼
+  if [ -n "${OC_BRAIN:-}" ]; then printf '%s\n' "${OC_BRAIN%/}"; return; fi
+  local ip="${OC_TS_IP:-127.0.0.1}" port="${OC_BRAIN_PORT:-8930}"
+  printf 'http://%s:%s\n' "$ip" "$port"
+}
+
+# ── 远端路:拉 bundle → 解包 → applier(repo-less;§2 client-server)────────────────
+_remote_apply() {
+  local hand="$1" base bundle_url tmp
+  base="$(_brain_base)"
+  bundle_url="$base/bundle/$hand"
+  command -v curl >/dev/null 2>&1 || { echo "✗ 需要 curl 拉 bundle(装 curl 或用有 repo 的机)"; return 1; }
+  tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  echo "· 连大脑 · 拉装备:$bundle_url"
+  if ! curl -fsSL "$bundle_url" -o "$tmp/bundle.tar.gz"; then
+    echo "✗ 拉 bundle 失败(脑分发端点未起 / tailnet 未连 / OC_BRAIN 未设)"; return 1
+  fi
+  tar -xzf "$tmp/bundle.tar.gz" -C "$tmp"
+  [ -f "$tmp/apply.sh" ] || { echo "✗ bundle 缺 apply.sh(脑侧 serve/build-bundle 未产出?)"; return 1; }
+  echo "· 应用装备(bundle → 本机原生位)"
+  ( cd "$tmp" && OC_BUNDLE_DIR="$tmp" bash "$tmp/apply.sh" )
+  echo "✅ 完成(远端 bundle)。打开 $hand:/team enable 配队,/work 干活。"
+}
+
+# ── 动词 ─────────────────────────────────────────────────────────────────────────
+cmd_join() {
+  local slug="${1:-}" repo hand
+  hand="$(_detect_hand)"
+  [ -z "$hand" ] && { echo "✗ 未检测到 claude 或 codex —— 先登录你自己的 CC/Codex(oc 不搬运凭证)"; exit 1; }
+  if repo="$(_find_repo)"; then
+    echo "· 检测到 $hand(已登录)· repo fast-path"
+    OC_INIT_YES="${OC_INIT_YES:-0}" bash "$repo/team/materialize/install/oc-init.sh" ${slug:+"$slug"}
+  else
+    echo "· 检测到 $hand(已登录)· 无 repo → 远端 bundle"
+    _remote_apply "$hand"
+    [ -n "$slug" ] && echo "· 项目接入(建锚 .oc/project=$slug)需脑侧 registry —— 远端接入见 onboarding §5"
+  fi
+}
+
+cmd_sync() {
+  local repo hand; hand="$(_detect_hand)"
+  if repo="$(_find_repo)"; then
+    echo "· sync(repo fast-path):按最新声明重物化"
+    bash "$repo/team/materialize/install/oc-init.sh" --fresh
+  else
+    echo "· sync(远端):重拉 bundle"
+    _remote_apply "$hand"
+  fi
+}
+
+cmd_doctor() {
+  local hand base repo
+  echo "== oc doctor =="
+  hand="$(_detect_hand)"; echo "  手:${hand:-未检测到(装并登录 claude/codex)}"
+  if repo="$(_find_repo)"; then echo "  repo:$repo(fast-path 可用)"; else echo "  repo:无 → 走远端 bundle"; fi
+  base="$(_brain_base)"; echo "  脑端点:$base"
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fsS -o /dev/null -m 4 "$base/bundle/${hand:-cc}" 2>/dev/null; then echo "  脑连接:✓ 可达"
+    else echo "  脑连接:✗ 不可达(端点未起 / tailnet 未连 / OC_BRAIN 未设)"; fi
+  fi
+  # 版本戳漂移(cc/apply 写 ~/.claude/oc/harness-version;codex 写 CODEX_HOME/oc/…)
+  local stamp="$HOME/.claude/oc/harness-version"
+  [ -f "$stamp" ] && echo "  装备版本戳:$(python3 -c "import json;print(json.load(open('$stamp')).get('sha') or json.load(open('$stamp')).get('version','?'))" 2>/dev/null || echo '?')" || echo "  装备版本戳:无(还没 oc join?)"
+  echo "  brain-mcp 注册:$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || echo '未注册(oc join 会挂)')"
+}
+
+case "${1:-}" in
+  join)   shift; cmd_join "$@" ;;
+  sync)   shift; cmd_sync "$@" ;;
+  doctor) shift; cmd_doctor "$@" ;;
+  ""|-h|--help)
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "未知动词:$1(用 join / sync / doctor)" >&2; exit 2 ;;
+esac

@@ -46,6 +46,7 @@ __pycache__/
 /team/.gen/agent-cards/
 /team/.gen/surfaces/
 /team/.gen/ruler/
+/team/.gen/bundles/       # ADR 0055: 分发 bundle 制品(build_bundle.py 每次重建;tar.gz 不进 git)
 
 # Happy 自托管 relay 真实环境(含 master secret / DB 密码),勿提交;模板见 .env.happy.example
 /.env.happy
