@@ -19,8 +19,8 @@ bindings:
 - {give: {cc-plugin: superpowers/superpowers}, select: "division ~ engineering and hand != hermes"}                 # 原 division_plugins.engineering(子树)
 - {give: {skill: software-development}, select: "division ~ engineering and not name == devops"}                    # 工程组共享(devops 除外,它无此 skill)
 # ── 研发部门 Phase-1 组级增量(力量倍增/共享 surface,经组级 binding 去重,见 rnd-team-buildout-phase1.md)──
-- {give: {mcp: serena}, select: "division ~ engineering and hand != hermes"}                                        # 语义代码 IDE:全工程组共享(dev/architect/reviewer/qa 共同最大缺口)
-- {give: {mcp: codebase-memory}, select: "division ~ engineering and hand != hermes"}                               # 仓库结构索引/图谱:读侧,与 serena(写侧)互补(2026-07-03 拍板采纳)
+- {give: {mcp: serena}, select: "division ~ engineering and hand == claude-code"}                                   # 语义代码 IDE:咬工作树(stdio),只绑「代码在其本机」的 CC 手;codex 等异构手不背(2026-07-03 收窄)
+- {give: {mcp: codebase-memory}, select: "division ~ engineering and hand == claude-code"}                          # 仓库结构索引/图谱:读侧,与 serena(写侧)互补;同咬工作树,只绑 CC 手(2026-07-03 拍板采纳+收窄)
 - {give: {mcp: context7}, select: "division ~ engineering and hand != hermes"}                                      # 实时库文档:全工程组共享(杀过期 API 幻觉)
 - {give: {mcp: a11y-mcp}, select: "name == frontend or name == designer or name == qa"}                             # 无障碍 axe-core:前端/设计/QA 共享(可访问性当前零覆盖)
 - {give: {mcp: figma-context}, select: "name == frontend or name == designer"}                                     # Figma→代码:前端/设计共享 surface
