@@ -55,9 +55,10 @@ project: one-creator
   - Codex 侧须 Streamable HTTP(Codex 不支持 SSE)——网关 route 用 HTTP,满足。
 - **后续动作**:
   1. ✅ **灰度 lark 先行已落地(2026-07-03)**:`gen-profiles._mcp_cfg` 对 `GATEWAY_ROUTED={"lark"}` 改写手侧 URL 到 `http://agentgateway:3000/info-interaction-officer/mcp`;live 端到端验证(直连/经网关 `tools/list` 均 24 条,serverInfo 同为 Feishu/Lark 0.5.1);两生成器端口同源断言进 `gen-profiles --selftest`(CI)。
-  2. 泛化到全部 http leaf(逐个加进 `GATEWAY_ROUTED`,每个 live 验证)+ 把「同源」从端口常量升级成完整 route-name↔hand-URL CI 校验器。
-  3. lark 通了之后,#2 的 context7/notion/github 迁 http 才有干净的落点(凭证在网关一处配)。
-  4. 复核 agentgateway 的 `critical` 级别与「进热路径=共享单点」地位对齐(system.yaml)。
+  2. **泛化撞到手侧物化分叉(2026-07-03 侦察发现)**:ADR 0060 的改写在 `gen-profiles`,只覆盖 **Hermes-native profile**(消费 `config.yaml` mcp_servers)。而 **lark 是唯一的 Hermes-native http-leaf 绑定**——Hermes 侧已穷尽。其余 http leaf(playwright→frontend/qa、dify→mcp-canary)全在 **CC 手**,其 MCP server 定义活在 **`.claude.json`**(CC 运行态,经 `claude mcp add` 注册),`cc/apply.sh` 当前只写 mcpServers **名字**、不写 server 定义 → **ADR 0060 机制够不到 CC 手**。要泛化到 CC 手须先建**CC 侧 MCP 物化**(cc/apply.sh 以 merge 方式管 `.claude.json` mcpServers,把 gateway-routed http leaf 的 URL 指向 `/<profile>/mcp`);**风险=`.claude.json` 还含手调项(a-browser/a-win/a-cu 的 host.docker.internal Host 覆盖,ADR 0050),必须 merge 保留、绝不整写**。此为独立前置决策,不在 lark 灰度范围内。
+  3. 把「同源」从端口常量升级成完整 route-name↔hand-URL CI 校验器。
+  4. context7/notion/github 迁 http:这些也绑 **CC 手**,同样要等 #2 的 CC 侧物化就位;且 github/notion 还需创始人出凭证(SSH key 认证不了 HTTP MCP;github Copilot 端点要 OAuth)。凭证到位后落点=网关一处配。
+  5. 复核 agentgateway 的 `critical` 级别与「进热路径=共享单点」地位对齐(system.yaml)。
 - **改了哪些设计章节(design_refs)**:`resource-model.md §4`(收窄从「client config 搬 gateway policy」补上「手侧 URL 指向网关」这一物化步)· `capability-map.md:114`(网关状态从「未部署」推进)。accept 的同一 PR 要更新它们(CI 守)。
 
 > 注:这是**决策档案(proposed 草案)**,待创始人 accept。系统**现在**怎么样看 `docs/design/`;本文只记「决定往哪走」。
