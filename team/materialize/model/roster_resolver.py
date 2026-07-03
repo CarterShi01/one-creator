@@ -267,6 +267,22 @@ def resolve_resources(role, roster, registry=None):
     return {k: sorted(v) for k, v in out.items()}
 
 
+# ── ADR 0060:agentgateway 接进手的数据路径(per-profile 路由)──
+# 名单内的 http leaf,手侧 URL 一律改写成 per-profile 网关路由(不再直连 upstream);
+# 消费者 = gen-profiles(Hermes 手 config.yaml)+ install-team 5d(CC 手 .claude.json)。
+# 灰度纪律:加一个名字前必须 curl 基线比对(直连 vs 经网关 tools/list;有 allow-list 的按声明收窄)。
+# 已验:lark(24=24)· playwright(直连23/frontend经authz=12=声明收窄首次强制/qa=23)· dify-canary(1,活)。
+# HOST/PORT 与 gen-gateway-config.build_config(port=3000)同源(gen-profiles --selftest 断言守着)。
+GATEWAY_ROUTED = {"lark", "playwright", "dify-canary"}
+GATEWAY_HOST = "agentgateway"   # docker service 名(hermes-agent 容器内可解析;CC 手也在该网络跑)
+GATEWAY_PORT = 3000
+
+
+def gateway_url(role):
+    """ADR 0060:某 profile 的统一网关端点(其全部 bound http leaf 的收窄聚合视图)。"""
+    return f"http://{GATEWAY_HOST}:{GATEWAY_PORT}/{role}/mcp"
+
+
 def resolve_mcp_allow(role, roster):
     """{mcp_name: allow_globs|None} —— 一个角色每个 bound mcp 的工具 allow-list(业界 MCP RBAC 标准)。
     None=全部工具(无 allow 或含 '*');[]=全禁;[globs]=仅匹配。多 binding 给同 mcp:并集;任一全放=全放。

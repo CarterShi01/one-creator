@@ -45,16 +45,8 @@ DIST_TMPL = {
 
 
 # ADR 0060:gateway 可聚合的 http leaf MCP,手侧 URL 改写成 per-profile 网关路由
-# `http://<host>:<port>/<profile>/mcp`(手经 agentgateway 收窄+聚合视图消费,不再直连
-# upstream;凭证集中网关、进 ADR 0059 用量账本)。**灰度先行**:只有列进 GATEWAY_ROUTED
-# 的名字现在改道,验证一个加一个(lark 已端到端验证:直连/经网关 tools 数一致=24)。
-# HOST/PORT 与 gen-gateway-config.build_config(port=3000)同源——两生成器一致性 CI 门待加
-# (ADR 0060 后续动作),现阶段单点常量 + 本注释锚定。
-GATEWAY_ROUTED = {"lark"}
-GATEWAY_HOST = "agentgateway"   # docker service 名(hermes-agent 容器内可解析)
-GATEWAY_PORT = 3000
-
-
+# (手经 agentgateway 收窄+聚合视图消费,不再直连 upstream;凭证集中网关、进 ADR 0059
+# 用量账本)。名单/host/port 单一真相源 = roster_resolver(CC 侧 install-team 5d 同源消费)。
 def _mcp_cfg(t, name=None, role=None):
     """resources.yaml 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
     Hermes 按 transport 分:stdio = command + args(端点是命令串,空格切分);
@@ -65,8 +57,8 @@ def _mcp_cfg(t, name=None, role=None):
         parts = ep.split()
         return {"command": parts[0], "args": parts[1:]} if len(parts) > 1 else {"command": ep}
     # ADR 0060 灰度:改道的 http leaf → 手连 per-profile 网关路由,不写 upstream。
-    if role and name in GATEWAY_ROUTED and t.get("transport") == "http":
-        return {"url": f"http://{GATEWAY_HOST}:{GATEWAY_PORT}/{role}/mcp"}
+    if role and name in rres.GATEWAY_ROUTED and t.get("transport") == "http":
+        return {"url": rres.gateway_url(role)}
     cfg = {"url": ep}
     if t.get("transport") == "sse":
         cfg["transport"] = "sse"
@@ -219,20 +211,25 @@ def _selftest():
     assert tier0_shelf(R, "hermes") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
     print("✓ tier0_shelf:hand=* 进所有手 · hand=cc 只进 cc · 非 tier:0 不进货架(ADR 0051)")
 
-    # ── ADR 0060:gateway 路由改写 + 两生成器同源 ──
+    # ── ADR 0060:gateway 路由改写 + 两生成器同源(名单/host/port 真相源=roster_resolver)──
     LARK = {"transport": "http", "endpoint": "http://lark-mcp:3000/mcp"}
     # 改道名单内 + http + 有 role → 手连 per-profile 网关路由(不写 upstream)
     assert _mcp_cfg(LARK, "lark", "info-interaction-officer") == \
-        {"url": f"http://{GATEWAY_HOST}:{GATEWAY_PORT}/info-interaction-officer/mcp"}
-    # 名单外 → 保持直连 upstream(灰度不外溢到别的 http leaf)
-    assert _mcp_cfg(LARK, "playwright", "frontend") == {"url": "http://lark-mcp:3000/mcp"}
+        {"url": rres.gateway_url("info-interaction-officer")}
+    # 名单外 → 保持直连 upstream(灰度不外溢到没验证过的 http leaf)
+    assert "not-yet-verified" not in rres.GATEWAY_ROUTED
+    assert _mcp_cfg(LARK, "not-yet-verified", "frontend") == {"url": "http://lark-mcp:3000/mcp"}
     # 名单内但缺 role 上下文 → 安全回退直连,绝不产半截 URL
     assert _mcp_cfg(LARK, "lark", None) == {"url": "http://lark-mcp:3000/mcp"}
-    # 两生成器同源:gen-profiles 写的网关端口必须 == gen-gateway-config.build_config 默认端口
+    # 两生成器同源:roster_resolver 的网关端口必须 == gen-gateway-config.build_config 默认端口
     _gw = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..",
                "external", "gateway", "agentgateway", "gen-gateway-config.py")).read()
-    assert f"port={GATEWAY_PORT}" in _gw, "网关端口在两生成器间漂移(ADR 0060 同源不变式)"
-    print("✓ ADR 0060:名单内 http leaf→网关路由 · 名单外/无 role 保持直连 · 两生成器端口同源")
+    assert f"port={rres.GATEWAY_PORT}" in _gw, "网关端口在两生成器间漂移(ADR 0060 同源不变式)"
+    # 名单成员必须真是 http leaf(防手滑把 stdio 名加进名单变哑弹)
+    _tv = rres.tools_view()
+    for _n in rres.GATEWAY_ROUTED:
+        assert _tv.get(_n, {}).get("transport") == "http", f"GATEWAY_ROUTED 含非 http leaf:{_n}"
+    print("✓ ADR 0060:名单内 http leaf→网关路由 · 名单外/无 role 直连 · 端口同源 · 名单成员皆 http")
     print("== gen-profiles selftest PASS ==")
 
 

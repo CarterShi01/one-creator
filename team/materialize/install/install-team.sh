@@ -165,6 +165,38 @@ os.makedirs(os.path.dirname(settings_p), exist_ok=True)
 json.dump(s, open(settings_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 print("   ✓ CC permission 策略=bypassPermissions(全放宽,零摩擦;7 门硬强制 OFF,靠结构性+SOUL+block 兜)")
 PY
+
+    # 5d) ★ADR 0060:CC 手 MCP 供给层(此前缺失=声明绑了但运行态无定义,serena 等悬空;http leaf 先行)。
+    #     bound 的 http leaf → upsert 进 .claude.json mcpServers:GATEWAY_ROUTED 名单内写 per-profile
+    #     网关路由(不直连 upstream),名单外写 upstream。铁律=additive merge:只 upsert 本角色 bound
+    #     的 http leaf、绝不删/动其他 key(保手调项 a-browser/a-win/a-cu 的 Host 覆盖 + brain-mcp)。
+    #     stdio 供给(serena 等,涉 --project 注入设计)= 独立后续决策,本步不碰。
+    python3 - "$cc/.claude.json" "$dist/resources.json" "$TEAM_DIR" "$role" <<'PY'
+import sys, os, json
+cj_p, res_p, team, role = sys.argv[1:5]
+sys.path.insert(0, os.path.join(team, "materialize", "model"))
+import roster_resolver as rres
+bound = (json.load(open(res_p)).get("mcp") or [])
+tv = rres.tools_view()
+d = {}
+if os.path.isfile(cj_p):
+    try: d = json.load(open(cj_p)) or {}
+    except Exception: d = {}
+ms = d.setdefault("mcpServers", {})
+changed = []
+for name in bound:
+    t = tv.get(name) or {}
+    if t.get("transport") != "http":
+        continue                                  # stdio 不在本步(见块注)
+    url = rres.gateway_url(role) if name in rres.GATEWAY_ROUTED else (t.get("endpoint") or "")
+    if not url:
+        continue
+    entry = {"type": "http", "url": url}
+    if ms.get(name) != entry:
+        ms[name] = entry; changed.append(f"{name}→{'gateway' if name in rres.GATEWAY_ROUTED else 'direct'}")
+json.dump(d, open(cj_p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+print(f"   ✓ CC mcpServers 物化(http leaf,ADR 0060):{', '.join(changed) if changed else '无变化'}")
+PY
   fi
 done
 

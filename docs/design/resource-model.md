@@ -71,7 +71,7 @@ last_reconciled: "2026-06-30"
 
 **解(业界一致)**:gateway 按 **profile 的 bound leaf 子集** 给每个 profile/手一个**过滤视图**(virtual server / token scope / namespace)。聚合 + per-consumer 过滤,不是全暴露。= 把"靠 bind 收窄"从 client config 搬进 gateway policy。**gateway(底座)负责把 profile 持的 leaf 子集指针,兑现成一个收窄工具视图。**
 
-**落地(ADR 0060)**:此前只做到「设计闭合」——`gen-profiles` 把 http leaf 的**原始 upstream URL** 写进手 config,手绕过网关直连。ADR 0060 补上缺的物化步:`gen-profiles` 对 `GATEWAY_ROUTED` 名单内的 http leaf,把手侧 URL 改写成 per-profile 网关路由 `http://agentgateway:3000/<profile>/mcp`(N→1 聚合 + 收窄搬进 gateway policy + 凭证集中 + 进 ADR 0059 用量账本);stdio/底座 MCP 不受影响、仍直连。**灰度先行 = lark**(info-interaction-officer)已 live 端到端验证(直连/经网关 `tools/list` 均 24 条),其余 http leaf 逐个纳入名单。
+**落地(ADR 0060)**:此前只做到「设计闭合」——`gen-profiles` 把 http leaf 的**原始 upstream URL** 写进手 config,手绕过网关直连。ADR 0060 补上缺的物化步:`gen-profiles` 对 `GATEWAY_ROUTED` 名单内的 http leaf,把手侧 URL 改写成 per-profile 网关路由 `http://agentgateway:3000/<profile>/mcp`(N→1 聚合 + 收窄搬进 gateway policy + 凭证集中 + 进 ADR 0059 用量账本);stdio/底座 MCP 不受影响、仍直连。**已 live**:lark(info-interaction-officer,直连/经网关均 24 工具)+ playwright(frontend 经 authz=12=**声明 allow-list 首次运行期强制**/qa=23)。**CC 手供给层 = install-team 5d**(additive merge 管 `.claude.json` mcpServers,只动 bound http leaf、保手调项;此前 CC 侧 MCP 定义从未被物化管过)。名单/host/port 真相源 = `roster_resolver.GATEWAY_ROUTED`。余量:stdio 供给(--project 注入)独立决策;凭证类 http 迁移(github/notion)待凭证。
 
 ## 5. 两使用模式:严格度随"谁来闭环"
 

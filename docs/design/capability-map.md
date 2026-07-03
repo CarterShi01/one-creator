@@ -111,7 +111,7 @@ last_reconciled: "2026-06-27"
 |---|---|---|---|
 | **★感知** | founder-ambient(数字孪生) | 🟢 LIVE | install+挂载+e2e(AMB01/02)全绿;Phase2 自动采集 deferred |
 | | info A 线入站(langbot/rsshub) | 🔵 设计闭合 | scaffold 已立、原生飞书 adapter 存在但没启 |
-| | info B 线枢纽(agentgateway) | 🟡 灰度部署 | lark 经网关 live(ADR 0060 兑现 0047 收窄);余 http leaf 逐个纳入 GATEWAY_ROUTED |
+| | info B 线枢纽(agentgateway) | 🟡 灰度部署 | lark+playwright 经网关 live(ADR 0060);CC 手 MCP 供给层已建(install-team 5d);余量=stdio 供给决策 + 凭证类 http 迁移 |
 | | 信息交互官 profile | 🔵 设计闭合 | charter 定稿,未物化绑定 |
 | **编排** | 看板/plan_commit/dispatcher/卡4源头 | 🟢 LIVE | 全链路 e2e 验证,日常主路 |
 | **★组队** | roster 33 角色 + team-ops + eval | 🟢 LIVE | v2 meta-model(ADR 0034)已 deploy,组级继承验过 |
