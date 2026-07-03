@@ -57,13 +57,19 @@ codex exec --skip-git-repo-check --sandbox read-only "List the tool names from M
 
 # (5) 可选:免网关直连 context7(官方远程,免凭证;组级 binding 已声明给工程席位)
 codex mcp add context7 --url https://mcp.context7.com/mcp
+
+# (6) 核验:custom prompts 能不能当真 slash 用(升级 OC command 物化的前置)
+#     新版 codex 支持 ~/.codex/prompts/<name>.md → slash 菜单;hands.yaml 现按 0.138 实测标 degrade。
+mkdir -p ~/.codex/prompts && printf -- '---\ndescription: OC probe\n---\nSay OC-PROMPT-OK.\n' > ~/.codex/prompts/oc-probe.md
+codex   # 交互里敲 / 看菜单有没有 oc-probe;有→回报 CC,升级 emit.command degrade→native(真能敲 /team /work)
 ```
 
 **领卡闭环(交互 TUI 里)**:`work_next(role='dev-codex', board=<slug>)` → `work_context` → 干活(targeted 修复/原型;评审卡用 role='code-reviewer-codex')→ `work_signal(sig='done', result=…)`。首次调 brain-mcp 工具会弹一次审批,选 always allow 即可。
 ⚠️ headless `codex exec` 会把 MCP 副作用调用自动判 cancelled,自动化需 `--dangerously-bypass-approvals-and-sandbox`;日常推荐交互 TUI。
 
 ## 3. 验证判据
-- `codex mcp` 枚举出**恰好 9 个意图** = MCP 总闸 + ADR 0011 手失明成立(Windows 时代 wire 实证过,协议不变)。
+- `codex mcp` 枚举出 **12 个工具**(work_*×5 + learn_deposit + recall_*×3 + team_surface/team_roster/team_resources)= MCP 总闸 + ADR 0011 手失明 + ADR 0041 团队只读咨询任何手可读(2026-07-03 实测 :8930;Windows 时代为 9,后加 team 读面)。
+- **custom prompts 核验**(§2(6)):`/oc-probe` 出现在 slash 菜单 → 回报 CC 把 `hands.yaml` `emit.command` 从 `degrade` 升 `native`(四个 OC 命令 /team /work /learn /brain 变真 slash;不出现则维持 degrade=AGENTS.md 指针照做,功能等价)。
 - 真 work-loop:throwaway board 上 create→`work_next`(**带 board,避 roots hang**)→`work_context`→`work_signal done`→bridge complete。
 - 端到端真验:脑侧给 dev-codex 建一张 targeted 小卡 → 飞书提醒 → Mac 领卡跑完 → webui 卡 done → `hands.yaml` status 翻 active。
 
