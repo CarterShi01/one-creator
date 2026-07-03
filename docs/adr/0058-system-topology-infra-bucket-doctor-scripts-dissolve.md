@@ -51,9 +51,12 @@ L1 常驻栈(compose ~19 服务)、L2 容器内动态(s6 per-profile gateway/原
 根一级目录**净减** 11→9。判据 = OC 桶公理"形态进目录":infra = 让系统跑起来的形态(build/compose/deploy/operate)。
 `scripts/` 违此公理(按"是脚本"这个**文件类型**攒,不是形态)——恰是 team 早已立的"永不再有 scripts 筐"公理在根上没治的另一处。
 
-**联邦不吞并(回应"会不会打乱功能划分")**:`include:` 只加聚合入口,external 各功能区 compose **原地不动**;
-system.yaml 只存 `declared_in` 指针不复制内容;各层保留原生机制(compose 管容器/s6 管 gateway/crontab 管宿主)。
-= "联邦记忆,引用而不吞并"在拓扑层的同构应用。derper/happy 等独立生命周期副栈**不强收进主 compose**,靠清单兜底不遗忘。
+**联邦不吞并(回应"会不会打乱功能划分")**:拓扑单一声明 = `system.yaml`(存 `declared_in` 指针不复制内容);
+external 各功能区 compose **原地不动、自持网络**;各层保留原生机制(compose 管容器/s6 管 gateway/crontab 管宿主)。
+= "联邦记忆,引用而不吞并"在拓扑层的同构应用。
+> **修正(2026-07-03 核实各 compose 后)**:初稿拟用 compose `include:` 聚合"一键起停",否决——agentgateway 的
+> `hermes-net` 是 external 网络、独立栈各自网络隔离,`include` 合进同一 project 会改运行网络语义(违本不变式)。
+> 故一键起停靠 `infra/ops/up.sh` **编排**(起主栈+按需副栈,各栈保留自己的 `docker compose -f` 与网络),不合并 compose。
 
 ## 后果
 

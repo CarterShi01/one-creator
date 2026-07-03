@@ -24,7 +24,7 @@ OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,�
 | 层 | 里面是什么 | 期望态权威 | 原生管理机制 |
 |---|---|---|---|
 | **L0 宿主** | docker daemon · tailscale · host crontab(心跳/notebook 备份/watchdog)· socat systemd · nginx | `infra/system.yaml`(声明)+ crontab | 宿主 systemd/cron |
-| **L1 常驻栈** | ~19 compose 服务(脑/看板/router/MCP/桥/otel) | `docker-compose.yml`(include 各功能区) | docker compose |
+| **L1 常驻栈** | ~19 compose 服务(脑/看板/router/MCP/桥/otel) | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
 | **L2 容器内动态** | hermes per-profile gateway(s6)· 原生 cron(`hermes-home/cron/jobs.json` 7 job)· kanban dispatcher | `gateway_state.json` + `jobs.json`(原生已有) | s6-overlay / hermes gateway |
 | **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows VPS(Codex/a-win/a-cu/a-browser)· Mac | 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
 | **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· router config(gitignored,4 worktree 手同步)· creds(刻意不备份=封号线) | git 备份白名单 + `system.yaml` 声明 | git / 各自 |
@@ -60,6 +60,13 @@ infra/
 | notebook-{backup,fold-now,public-up}.sh · notion-import.py · mac/ | notebook 功能区宿主侧 glue | `external/notebook/` |
 | lark-refresh.sh | lark 功能区 glue | `external/mcp/lark/` |
 | oc | 产品前门(见 §4) | 并入 ADR 0055 `oc` 客户端 |
+
+### 2.2 为什么不做 compose `include`(代码核验修正)
+
+设计初稿曾拟用 compose `include:` 把 external 各功能区 compose 聚进主栈"一键起停"。**2026-07-03 核实各 compose 后否决**:agentgateway 把 `hermes-net` 声明为 **external 网络**(期望预存),rsshub/dmz-proxy/langbot 各自默认网络隔离——`include` 合进同一 project 会**改运行网络语义**(external-net 变自建、独立栈落进主 project 默认网),违反本章"联邦不吞并"不变式。故:
+- **拓扑单一声明 = `system.yaml`**(不是合并 compose);各功能区 compose **原地不动、自持网络**。
+- **一键起停 = `infra/ops/up.sh` 编排**(起主栈,按需起副栈),各栈保留自己的 `docker compose -f` 与网络拓扑。
+- 这与"联邦记忆引用不吞并"、materialize 的 api 门"聚合不搬家"同构:门做索引,不改被索引者的运行语义。
 
 ## 3. infra 三件套(声明 → 生成 → 校验)
 
