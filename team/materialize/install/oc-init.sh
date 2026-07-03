@@ -117,6 +117,22 @@ fi
 mkdir -p "$PROJ_DIR/.oc"; printf '%s\n' "$SLUG" > "$PROJ_DIR/.oc/project"
 echo "  ✓ 锚 $PROJ_DIR/.oc/project = $SLUG"
 
+# 1b) T1 地板:本地 git(ADR 0061 ⑨,创始人拍板)。文档标准的死亡机制("删除,历史在 git")
+#     依赖 git;裸目录上退役=永久丢失。git init 免费/离线/无托管,惰性幂等(已有 .git 跳过)。
+if git -C "$PROJ_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  echo "  ✓ git:已有仓库(T1+)"
+else
+  git -C "$PROJ_DIR" init -q && echo "  ✓ git init(T1 地板:本地版本化,未上任何托管)" \
+    || echo "  ⚠ git init 失败 —— T0 裸目录:文档退役与回滚无保障(ADR 0061 ⑨)" >&2
+fi
+
+# 1c) records 文档标准(两面一协议,ADR 0061 ⑧:进接入关键路径;install 幂等,重跑无副作用)
+if bash "$REPO/idp-standards/records/scripts/install-records.sh" "$PROJ_DIR" "$SLUG" >/dev/null 2>&1; then
+  echo "  ✓ records 标准已装(schema/模板/validator/CI;docs/work 由 write-spec 按需建)"
+else
+  echo "  ⚠ records 标准安装失败 —— 手动:idp-standards/records/scripts/install-records.sh $PROJ_DIR $SLUG" >&2
+fi
+
 # 2) 脑侧 registry 记录 + board(同机 / 共享 hermes-home 直写;board=slug)
 if python3 "$REPO/brain-mcp/registry/projects_registry.py" ensure "$SLUG" "$PROJ_DIR"; then :; else
   echo "  ⚠ registry 写失败 —— 跨机/远程手需经 brain-mcp(见 docs/design/onboarding.md §5)" >&2

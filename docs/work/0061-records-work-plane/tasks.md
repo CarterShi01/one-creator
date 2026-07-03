@@ -4,7 +4,7 @@ title: "ADR 0061 落地五波任务表(G1-G5)"
 status: in-progress
 owner: architect
 card: "0061"
-summary: "G1✅ G2✅ G3✅;G4 分发与 G5 脑侧可达性待做;完成记录随波回填"
+summary: "G1✅ G2✅ G3✅ G4✅;剩 G5 脑侧可达性;完成记录随波回填"
 ---
 
 # Tasks:落地 ADR 0061
@@ -49,10 +49,15 @@ summary: "G1✅ G2✅ G3✅;G4 分发与 G5 脑侧可达性待做;完成记录�
 
 **内嵌上下文**:要动 `idp-standards/records/scripts/install-records.sh`(cp 清单补 selftest_doc_lifecycle.py/gen-design-index.py[0057 漏拷]+gen-work-index.py/work-doc.schema.json/genres.yaml[G2 新增]+templates/work/;OC_DOC_LIFECYCLE_STRICT 参数化)+ `team/materialize/install/oc-init.sh`(调 install-records;无 .git 惰性 git init=T1 地板,0061 ⑨已拍板)。验收=throwaway 端到端 [Source: docs/adr/0061 ⑧⑨ · spec.md 故事4]。
 
-- [ ] T030 修 install-records cp 清单 + strict 参数化
-- [ ] T031 install 工作面(模板/schema/genres/gen-work-index + docs/work/ scaffold)
-- [ ] T032 oc-init 接 install-records + 惰性 git init
-- [ ] T033 throwaway 项目端到端(含 CI 引用完整性回归)+ 存量项目补装清单(只列不动)
+- [x] T030 修 install-records cp 清单 + strict 参数化
+- [x] T031 install 工作面(模板/schema/genres/gen-work-index;docs/work 不预铺,守涌现纪律)
+- [x] T032 oc-init 接 install-records + 惰性 git init(1b/1c 步)
+- [x] T033 throwaway 项目端到端(E2E 七段:直装/CI 引用完整性/脚本真跑/建单元/重装幂等/oc-init 隔离/重跑幂等)
+
+### 完成记录(G4)
+- **完成说明**:cp 清单补 6 件(0057 漏拷 gen-design-index/selftest + ops-doc.schema[E2E 新抓] + G2 三件);strict 经 __OC_STRICT__ 占位参数化(新装默认 0,OC 母仓 1);oc-init 加 1b(T1 地板 git init)/1c(install-records)两步,幂等重跑验证过;HERMES_HOME 环境隔离测 oc-init 全动词,未碰 live。
+- **坑**:E2E 又抓到第三件漏拷(ops-doc.schema.json)+ design-index 种子模板缺 status 必填(0057 加 required 时模板没跟)——"CI 引用完整性回归"这步该进 CI 常驻(留 G5 后评估)。
+- **存量补装清单(只列不动,待创始人拍板)**:本机 creator-mesh / oc-e2e-demo / agentic-infra 均无锚未装(T1+);容器/oc-hands-workspace 侧项目(idea-factory、monge-ai 等)不在本机可见,补装时逐个跑 install-records 即可(幂等,不覆盖既有内容)。
 
 ## Phase 5:故事 5 - 可达性(G5,脑侧,最后单独审)
 

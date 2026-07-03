@@ -1,6 +1,7 @@
 ---
 doc: design-index
 title: "<PROJECT> 设计文档体系 — 当前状态单一真相源 + ADR↔章节 provenance"
+status: current
 adrs: []
 last_reconciled: "YYYY-MM-DD"
 ---
