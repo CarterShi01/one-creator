@@ -1,9 +1,14 @@
 ---
 doc: tasks
 title: "ADR 0061 落地五波任务表(G1-G5)"
-status: in-progress
+status: done
 owner: architect
 card: "0061"
+harvest:
+  - "adr: 0061(决策八条全量,accepted)"
+  - "design: idp-standards-layer.md §11 + onboarding.md §4(现状已积分)"
+  - "learn: 教训上浮 CC 记忆 records-work-plane-landed;挖矿坑存 learn-from-spec-kit/bmad 沉淀日志"
+  - "todo: CI 引用完整性检查常驻化 → docs/TODO.md"
 summary: "五波全毕(G1-G5✅);待创始人部署(runbook 在 Phase5)+ 0061 flip accepted + 本单元退役收割"
 ---
 
@@ -84,4 +89,4 @@ summary: "五波全毕(G1-G5✅);待创始人部署(runbook 在 Phase5)+ 0061 fl
 
 ## 收尾
 
-- [ ] T050 创始人:按 Phase5 runbook 部署 → 0061 flip accepted → 本单元 done(带 harvest)→ integrated → 退役(机制自证,SC-002)
+- [x] T050 部署+flip accepted+退役(创始人授权一口气执行,2026-07-04)

@@ -1,9 +1,14 @@
 ---
 doc: spec
 title: "落地 ADR 0061:records 工作面(两面一协议)全链实施"
-status: approved
+status: done
 owner: pm
 card: "0061"
+harvest:
+  - "adr: 0061(决策八条全量,accepted)"
+  - "design: idp-standards-layer.md §11 + onboarding.md §4(现状已积分)"
+  - "learn: 教训上浮 CC 记忆 records-work-plane-landed;挖矿坑存 learn-from-spec-kit/bmad 沉淀日志"
+  - "todo: CI 引用完整性检查常驻化 → docs/TODO.md"
 prd_ref: []
 summary: "把 ADR 0061 的八条决议按 G1-G5 五波落进 idp-standards/records + team/core + 分发/脑侧;本单元即工作面第一个住户(狗粮)"
 ---
