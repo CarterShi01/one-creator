@@ -1,10 +1,10 @@
 ---
 doc: design
-title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
+title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
 status: current
 canon: doc-standard
-adrs: ["0049", "0057"]
-last_reconciled: "2026-07-03"
+adrs: ["0049", "0057", "0061"]
+last_reconciled: "2026-07-04"
 ---
 
 # IDP 标准层 + records 标准
@@ -288,6 +288,37 @@ skill 第一步:读生成索引(=canon 注册表)→ 判定本次写作落在哪
 schema/validator/gen-* 的改动落**两处**:`idp-standards/records/`(标准声明,装进 N 项目)+
 `docs/adr/scripts/` 等(本 repo 安装的运行时)。这是 0049 既定的 vendor 分发模型,两侧必须同 commit 同步
 (现状二者逐字节一致,保持)。
+
+## 11. 工作面:records 第二平面(ADR 0061,两面一协议)
+
+records 原六类全是**知识面**(存量:系统的状态)。0061 补第二平面**工作面**(流量:一次改变的状态),
+治"长程任务多 session/多手协作时,卡间瞬时信息装不下任务的权威状态"。**卡 = 控制面只带指针,文档 = 载荷。**
+
+### 11.1 分界线与生命周期
+
+一句话判据:**任务结束后这份文档还成立还被引用吗?** 成立→知识面;使命随任务完结→工作面。
+0057 审计抓到的"done 执行计划赖在 design/"= 工作文种无户口寄生知识面的实证,本平面就是给它们造的户籍。
+
+- 住址:`<project>/docs/work/<卡号>-<slug>/{spec,plan,tasks,report-*}.md`(单元键 = 看板卡)。
+- 生命周期:`draft→approved→in-progress→done→integrated`;**done/integrated 必带 `harvest`**
+  (积分边收割清单:决策→ADR · 现状→design 章节 · 教训→/learn · 活 TODO→docs/TODO.md);
+  **integrated 滞留 docs/work/ = validator 红**(残余收割完即退役:归档 research/ 或删,历史在 git)。
+- 唯一性:知识面靠 canon(每域一篇);工作面靠单元键(每卡一套,不许第二套)。
+
+### 11.2 机制件(一台机器,第二个刀头;知识面 0057 规则零改动)
+
+| 件 | 落点 | 干什么 |
+|---|---|---|
+| 文种注册表 | `records/genres.yaml`(+`schema/genres.schema.json`) | 文种的出生控制:genre/plane/template/schema/默认 owner/divisions/external;工作面文档 `doc:` 必须在册(validator 强制);per-division 文种包 = 在此登记(摩擦驱动升格) |
+| 工作面 schema | `schema/work-doc.schema.json` | 共用一个 schema,`doc` 字段区分文种(合法值单源在注册表,schema 不硬编码枚举);done/integrated 条件必填 harvest;spec 条件必填 prd_ref |
+| validator 刀头 | `scripts/validate-adr.py`(工作面节,present 时才校验) | 缺 frontmatter/文种不在册/integrated 滞留/done 无 harvest = 红;spec 空 prd_ref = warn 引导(product/ 出生后转硬门);prd_ref 指针存在性 = 红;card↔目录名 = warn |
+| 工作面索引 | `scripts/gen-work-index.py` → `docs/work/README.md` | 活跃单元表(状态 chips/owner/本地可判定标记:缺 spec/integrated 滞留/card 不符);AUTO 标记区块,CI diff 守;真孤儿检测(卡已关文档活)需看板状态→脑侧 sweep(0061 ⑨,待落) |
+| selftest | `scripts/selftest_doc_lifecycle.py` | 工作面每条规则红绿例(共 19 例) |
+| CI | `ci/adr-validate.yml`(+本仓 workflow) | paths 加 `docs/work/**`;生成物 diff 门加工作面索引 |
+
+模板(`templates/work/`,G1 已 vendor,带 provenance):spec/plan/tasks/report;tasks 内嵌 BMAD story
+契约(每故事带上下文切片 + 完成记录回填)。owner↔roster-bind 一致性检查在 team 侧 validate_roster(项目侧
+validator 看不到 roster;待落,0061 ⑤)。
 
 ---
 

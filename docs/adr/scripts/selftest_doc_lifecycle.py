@@ -23,6 +23,8 @@ def _run(docs_root, strict=False):
     env["OC_RESEARCH_SCHEMA"] = os.path.join(SCHEMA_DIR, "research-doc.schema.json")
     env["OC_PRODUCT_SCHEMA"] = os.path.join(SCHEMA_DIR, "product-doc.schema.json")
     env["OC_OPS_SCHEMA"] = os.path.join(SCHEMA_DIR, "ops-doc.schema.json")
+    env["OC_WORK_SCHEMA"] = os.path.join(SCHEMA_DIR, "work-doc.schema.json")
+    env["OC_GENRES"] = os.path.join(SCHEMA_DIR, "genres.yaml")
     if strict:
         env["OC_DOC_LIFECYCLE_STRICT"] = "1"
     r = subprocess.run([sys.executable, VALIDATOR, os.path.join(docs_root, "adr")],
@@ -120,6 +122,76 @@ def main():
            "# 旧调研\n> ⚠️ 历史调研档\n\nTODO: 还要做 X\n")
     rc, out = _run(d)
     chk("warn:research 含活 TODO → rc=0 但有建议", rc == 0 and "活 TODO" in out)
+    shutil.rmtree(d)
+
+    # ══ 工作面(ADR 0061 ②④)══════════════════════════════════════════════
+
+    def _spec(status="draft", extra=""):
+        return (f"---\ndoc: spec\ntitle: s\nstatus: {status}\nowner: pm\ncard: \"042\"\n"
+                f"prd_ref: []\n{extra}---\n# s\n")
+
+    # 绿:合法工作单元(spec+plan;spec 空 prd_ref 只 warn)→ rc=0
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"), _spec("approved"))
+    _write(os.path.join(d, "work", "042-x", "plan.md"),
+           "---\ndoc: plan\ntitle: p\nstatus: draft\nowner: architect\ncard: \"042\"\n---\n# p\n")
+    rc, out = _run(d)
+    chk("绿:合法工作单元(spec+plan)→ rc=0", rc == 0)
+    chk("warn:spec 空 prd_ref → 有引导建议", "prd_ref 为空" in out)
+    shutil.rmtree(d)
+
+    # 红:工作面文档缺 frontmatter
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"), "# 裸文档没有 frontmatter\n")
+    rc, out = _run(d)
+    chk("红:work 文档缺 frontmatter → rc!=0", rc != 0 and "缺 frontmatter" in out)
+    shutil.rmtree(d)
+
+    # 红:status 非法
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"), _spec("finished"))
+    rc, out = _run(d)
+    chk("红:work status 非法值 → rc!=0", rc != 0 and "spec.md" in out)
+    shutil.rmtree(d)
+
+    # 红:doc 文种不在 genres.yaml 注册(出生控制)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "banana.md"),
+           "---\ndoc: banana\ntitle: b\nstatus: draft\nowner: pm\ncard: \"042\"\n---\n# b\n")
+    rc, out = _run(d)
+    chk("红:work 文种未注册 → rc!=0 + 出生控制提示", rc != 0 and "genres.yaml" in out)
+    shutil.rmtree(d)
+
+    # 红:integrated 滞留 docs/work/(退役死门)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("integrated", "harvest: [\"design: 已并入章节\"]\n"))
+    rc, out = _run(d)
+    chk("红:integrated 滞留 work/ → rc!=0 + 积分边提示", rc != 0 and "不该滞留 docs/work/" in out)
+    shutil.rmtree(d)
+
+    # 红:done 无 harvest(积分边收割清单形检)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"), _spec("done"))
+    rc, out = _run(d)
+    chk("红:done 无 harvest → rc!=0", rc != 0 and "harvest" in out)
+    shutil.rmtree(d)
+
+    # 红:spec 的 prd_ref 指向不存在的 PRD(指针存在性)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\ncard: \"042\"\n"
+           "prd_ref: [\"P-9999\"]\n---\n# s\n")
+    rc, out = _run(d)
+    chk("红:prd_ref 指向不存在 PRD → rc!=0", rc != 0 and "P-9999" in out)
+    shutil.rmtree(d)
+
+    # warn:card 与单元目录名不符(非阻塞)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\ncard: \"099\"\nprd_ref: []\n---\n# s\n")
+    rc, out = _run(d)
+    chk("warn:card↔目录名不符 → rc=0 但有建议", rc == 0 and "不符" in out)
     shutil.rmtree(d)
 
     print("\n" + ("== selftest_doc_lifecycle PASS ==" if ok else "== selftest_doc_lifecycle FAIL =="))

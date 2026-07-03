@@ -9,7 +9,7 @@
 |---|---|
 | [`bridge-setup-vps.md`](bridge-setup-vps.md) | VPS 这一端落地(夜间预备 + 晨间清单) |
 | [`claude-code.md`](claude-code.md) | 接 Claude Code(第一只手) |
-| [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | Codex onboarding runbook —— 把 Codex(Windows VPS)接成 OC 的第二只手 |
+| [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | Codex onboarding runbook —— Mac(核心 tailnet)上的 Codex 接入 OC:brain-mcp 注册、work-mode 物化、领卡闭环;Windows 时代实证留附录 |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
 | [`hand-github-cli.md`](hand-github-cli.md) | GitHub CLI(`gh`)—— 共享态 repo-ops |

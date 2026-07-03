@@ -1,15 +1,16 @@
 # 记录校验 —— install-records.sh 落进项目 repo 的 .github/workflows/。
 # 改动任一记录类(docs/adr 决策 diff · docs/design 现状 integral · docs/research 去锚定归档 ·
-# docs/product PRD · 顶层 docs runbook/reference)时跑。frontmatter 不合 schema / 编号或状态链不对 /
-# ADR↔设计章节 provenance 半链(warn) / research 缺 banner / 生命周期矩阵越界(ADR 0057)→ 红。
+# docs/product PRD · 顶层 docs runbook/reference · docs/work 工作面)时跑。frontmatter 不合 schema /
+# 编号或状态链不对 / ADR↔设计章节 provenance 半链(warn) / research 缺 banner / 生命周期矩阵越界
+# (ADR 0057)/ 工作面文种不在册·integrated 滞留·done 无 harvest(ADR 0061)→ 红。
 # ADR-as-code 的 "CI 当门"(对齐 hitl-governance:merge 人工门 + 架构卡 DoD=ADR+更新对应设计章节)。
-# validate-adr.py 一次跑校验全部记录类;两份生成物(ADR 索引 · 设计/顶层索引)必须已提交(diff 门)。
+# validate-adr.py 一次跑校验全部记录类;生成物(ADR 索引 · 设计/顶层索引 · 工作面索引)必须已提交(diff 门)。
 name: adr-validate
 on:
   pull_request:
-    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**", "docs/*.md"]
+    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**", "docs/work/**", "docs/*.md"]
   push:
-    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**", "docs/*.md"]
+    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**", "docs/work/**", "docs/*.md"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -22,12 +23,13 @@ jobs:
         env:
           OC_DOC_LIFECYCLE_STRICT: "1"   # P3 清仓已毕:顶层缺 ops frontmatter = error(非 warn)
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
-      - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn 红绿例)
+      - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn / 工作面 红绿例)
         run: python3 docs/adr/scripts/selftest_doc_lifecycle.py
-      - name: 生成物 in sync(ADR 索引+横幅 · 设计索引 · 顶层索引;皆应已提交)
+      - name: 生成物 in sync(ADR 索引+横幅 · 设计索引 · 顶层索引 · 工作面索引;皆应已提交)
         run: |
           python3 docs/adr/scripts/gen-adr-index.py docs/adr
           python3 docs/adr/scripts/gen-design-index.py docs/design
           python3 docs/adr/scripts/gen-design-index.py --ops docs
-          git diff --exit-code docs/adr/ docs/design/README.md docs/README.md \
-            || (echo "::error::索引过期(ADR/设计/顶层 README 或 superseded 横幅未刷新),请跑 gen-adr-index.py + gen-design-index.py 并提交"; exit 1)
+          python3 docs/adr/scripts/gen-work-index.py docs/work
+          git diff --exit-code -- docs/adr/ docs/design/README.md docs/README.md docs/work/README.md \
+            || (echo "::error::索引过期(ADR/设计/顶层/工作面 README 或 superseded 横幅未刷新),请跑 gen-adr-index.py + gen-design-index.py + gen-work-index.py 并提交"; exit 1)
