@@ -61,6 +61,20 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 
 **人定的直接进真相源;机器学的先蹲候选区,你点头才进。**
 
+## 记忆边界与档案纪律(2026-07-04 定)
+
+- **deposit 判据(手记忆 ↔ 脑项目记忆的边界,成文)**:凡是**换一只手 / 换一个会话也该知道**的结论
+  → `learn_deposit` 上脑(`projects/<slug>/memory.md`);只关于"**这只手自己**怎么干活"的偏好/细节
+  → 留手侧原生记忆(CC auto-memory 等),脑不吞。判断在手侧 LLM 就地做,门槛 = 「会改变未来跨任务决策」。
+- **raw 不过界**:原始会话谁产谁归档,永不跨界——手 transcript 留手侧原生位置(要回溯就地
+  grep/`--resume`);脑的会话由 runlog-export 自归档 `memories/runlogs/`(它是脑的自归档,
+  **不是**手→脑通道)。跨界只有三样蒸馏物:**state**(`work_signal` 卡摘要)→ 看板 ·
+  **lesson**(deposit 结论)→ 项目记忆 · **skill**(`/learn`·promote)→ 资源中心。
+- **注入频率 ⇄ 准入门槛**:一层记忆被注入/读得越频繁,写入门槛越高——MEMORY.md/USER.md 每轮注入
+  = 只收人工/curator 精选;项目记忆按需 recall = 一句话高价值结论即可;runlogs 无人主动读 = 无门槛全收。
+- **修剪(记而不动)**:`projects/<slug>/memory.md` append-only 无 curator;涨到影响 recall 信噪时
+  挂进 checkup/prune 既有机制(ADR 0059 同款"只举手"通道),现在不建。
+
 ## 代码在哪(功能净逻辑 ~200 行)
 
 | 件 | 文件 |

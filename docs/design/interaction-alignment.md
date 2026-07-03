@@ -207,6 +207,24 @@ RECALL = L2 可直调、不做命令;recall_board persona-aware 守失明;条件
 Phase A–C + `/brain` + ADR 重编号已并入 master(a209859),vendor-free 自测 10/10、layering 19/19、
 线上 wire 实测 thin=9 / 座舱=20。**专属 ADR = [0029](../adr/0029-brain-mcp-three-layer-intent-api-vertical-slicing.md)**(已落)。
 
+### 9.1 recall 检索实现分级(2026-07-04 定;现在不动,只记触发条件)
+
+**现状**:`recall_memory` / `recall_notebook` 的实现是**精确子串 grep**(逐行 `q in line.lower()`,
+max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebook/notebook_tools.py`)。
+语料 ~130 个 md(memories 67 + notebook 65),一轮 grep 全覆盖;语义容错靠调用方本身是 LLM
+(多关键词改写重试 = agentic retrieval)。**embedding RAG 现阶段是负收益**:embedding 索引是派生状态、
+源一改就漂移(违反 as-code 一致性不变式)、常驻向量库吃小机器、多一个可锁死依赖;OC 真正的
+"检索排序"问题(团队路由面)已用 LLM 分类 + 混淆矩阵 eval 解掉。
+
+**升级只按触发条件走**;`recall_*` 意图签名不变、实现在 L2 后面可换:
+1. **L+1 词级排序(SQLite FTS5/BM25)** —— 触发:recall 漏召回真实积累("记过但换了个词就查不到")。
+   零新依赖、~1 小时活,这已是"检索排序",不需要 embedding。
+2. **L+2 embedding RAG(开源件,glue-only)** —— 触发:notebook/runlogs 涨到**数千条以上**,或 grep
+   循环明显烧 token/漏召回。打法 = 挂现成 embedding MCP(qdrant/chroma/mem0 类),**藏在 `recall_*`
+   接口后面**,对手/脑透明、可拔可换,不自建管线。语料范围 = 脑侧所有 md(runlogs 是**脑**的会话
+   自归档,首选增长源);**手的 transcript 不上脑、不进此语料**,要查就地用手原生工具
+   (纪律见 [`learning-lines.md`](learning-lines.md) §记忆边界与档案纪律)。
+
 ## 10. 第二观测维度:L1 运行时协作 + 全生命周期(动态视角)
 
 > §9 是 brain-mcp 的**静态结构**镜头(分层 + 纵切:什么在哪层、哪个 persona 注册什么)。本节是**第二个镜头**——
