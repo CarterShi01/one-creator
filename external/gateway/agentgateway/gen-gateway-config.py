@@ -66,8 +66,11 @@ def _mcp_authz_rules(sub, allow):
 
 
 def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
-    """roster → agentgateway 配置:每 profile 一条 path 路由(/<profile>/mcp),targets=其 bound leaf 子集。
-    若该 profile 任一 bound mcp 带工具 allow-list(resolve_mcp_allow),emit route 级 mcpAuthorization 收窄到工具级。"""
+    """roster → agentgateway 配置(ADR 0060 命名纪律:路由**永远单 target**)。
+    多 target 一条路由 = agentgateway 强制 `<target>_` 工具名前缀(2026-07-03 实证)= 工具键漂移。故:
+    单 http leaf 的 profile → `/<profile>`(兼容既有消费者,含外部 /cto);
+    ≥2 个 → `/<profile>/<leaf>` per-leaf 路由。路径规则单一真相源 = rres.gateway_route_path
+    (gen-profiles / install-team 5d 同源)。allow-list(resolve_mcp_allow)按 leaf 挂到它自己的路由。"""
     leaf = leaf_mcp_endpoints(registry)
     routes = []
     for role in roster.get("roles", []):
@@ -76,16 +79,20 @@ def build_config(roster, registry, admin_addr="0.0.0.0:15000", port=3000):
         sub = [m for m in bound if m in leaf]    # 只取 leaf 服务件(底座/控制面已排除)
         if not sub:
             continue
-        route = {
-            "matches": [{"path": {"pathPrefix": f"/{name}"}}],
-            "backends": [{"mcp": {"targets": [
-                {"name": m, "mcp": {"host": leaf[m]}} for m in sub
-            ]}}],
-        }
         allow = rres.resolve_mcp_allow(role, roster)
-        if any(allow.get(m) is not None for m in sub):   # 有 target 被收窄 → 加工具级 authz
-            route["policies"] = {"mcpAuthorization": {"rules": _mcp_authz_rules(sub, allow)}}
-        routes.append(route)
+        for m in sub:                            # 单 target 一条路由(零前缀零漂移)
+            route = {
+                "matches": [{"path": {"pathPrefix": rres.gateway_route_path(name, m, len(sub))}}],
+                "backends": [{"mcp": {"targets": [{"name": m, "mcp": {"host": leaf[m]}}]}}],
+            }
+            if allow.get(m) is not None:         # 该 leaf 被收窄 → 工具级 authz 挂它自己的路由
+                route["policies"] = {"mcpAuthorization": {"rules": _mcp_authz_rules([m], allow)}}
+            routes.append(route)
+    # 非 profile 的静态路由(static-routes.yaml:tier-0 货架/workflow 消费/外部契约 path,如 /cto)。
+    # 教训(2026-07-03):/cto 曾只活在手编 config.yaml 里,重生成即被冲掉断了 workflow 消费者 —— 静态路由必须 as-code。
+    sr_path = os.path.join(HERE, "static-routes.yaml")
+    if os.path.isfile(sr_path):
+        routes += (yaml.safe_load(open(sr_path, encoding="utf-8")) or {}).get("routes", [])
     return {
         "config": {"adminAddr": admin_addr},
         "binds": [{"port": port, "listeners": [{"protocol": "HTTP", "routes": routes}]}],
@@ -103,40 +110,63 @@ def _selftest():
         nonlocal ok
         print(("✓" if c else "✗"), n); ok = ok and c
     routes = cfg["binds"][0]["listeners"][0]["routes"]
-    chk("生成 ≥1 条 per-profile 路由", len(routes) >= 1)
-    # info-interaction-officer 绑了 lark(http)/notion(stdio)/oc-workflows(现 stdio,不进网关)→ 应有它的收窄路由
+    chk("生成 ≥1 条路由", len(routes) >= 1)
+    # ADR 0060 命名纪律:每条路由永远单 target(多 target=工具名强制前缀=键漂移,实证)
+    chk("每条路由单 target(零前缀零漂移)",
+        all(len(r["backends"][0]["mcp"]["targets"]) == 1 for r in routes))
+    # officer 单 http leaf(lark)→ 兼容路径 /<profile>(notion/oc-workflows=stdio 不进)
     off = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/info-interaction-officer"), None)
-    chk("officer 有收窄路由", off is not None)
-    if off:
-        tnames = sorted(t["name"] for t in off["backends"][0]["mcp"]["targets"])
-        chk("officer 路由只含它 bound 的 http leaf(lark;notion/oc-workflows=stdio 不进)",
-            set(tnames) == {"lark"})
+    chk("officer 单 leaf → /<profile> 兼容路径,target=lark",
+        off is not None and off["backends"][0]["mcp"]["targets"][0]["name"] == "lark")
+    # frontend 绑 playwright+context7(2 个 http leaf)→ per-leaf 路由
+    fe_pw = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/playwright"), None)
+    fe_c7 = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend/context7"), None)
+    chk("frontend ≥2 leaf → per-leaf 路由(/frontend/playwright + /frontend/context7)",
+        fe_pw is not None and fe_c7 is not None)
     # 底座(a-browser substrate)+ 控制面 brain-mcp 不进任何路由 target
     all_targets = {t["name"] for r in routes for t in r["backends"][0]["mcp"]["targets"]}
     chk("a-browser(绑 codex,0 codex 角色)不进现有路由", "a-browser" not in all_targets)
     chk("控制面 brain-mcp 不进 gateway", "brain-mcp" not in all_targets)
+    # 静态路由(非 profile 契约,如 workflow 消费的 /cto)必须存活于生成结果(2026-07-03 教训:曾被重生成冲掉)
+    chk("/cto 静态路由在(static-routes.yaml 合并)",
+        any(r["matches"][0]["path"]["pathPrefix"] == "/cto" for r in routes))
     # 每条路由有唯一 path
     paths = [r["matches"][0]["path"]["pathPrefix"] for r in routes]
-    chk("path 唯一(每 profile 一个收窄视图)", len(paths) == len(set(paths)))
-    # 工具级收窄(ADR 0047):frontend 绑 playwright 带 allow → route 级 mcpAuthorization(spike 实证 route 级 enforce);
-    # qa 绑 playwright 无 allow → 不加(全放,向后兼容)。规则按 server 区分(mcp.tool.target)+ 工具名(mcp.tool.name)。
-    fe = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/frontend"), None)
-    qa = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/qa"), None)
-    if fe:
-        rules = fe.get("policies", {}).get("mcpAuthorization", {}).get("rules", [])
-        chk("frontend(playwright 带 allow)→ route 级 mcpAuthorization 工具级收窄",
+    chk("path 唯一", len(paths) == len(set(paths)))
+    # 工具级收窄(ADR 0047):playwright 的 allow 挂在 frontend 自己的 per-leaf 路由;context7 无 allow 不挂;
+    # qa 的 playwright 无 allow → 不加(全放,向后兼容)。
+    if fe_pw:
+        rules = fe_pw.get("policies", {}).get("mcpAuthorization", {}).get("rules", [])
+        chk("frontend/playwright(带 allow)→ 工具级 mcpAuthorization",
             bool(rules) and all("mcp.tool.target" in r for r in rules)
             and any("mcp.tool.name" in r for r in rules))
-    if qa:
-        chk("qa(playwright 无 allow)→ 不加 mcpAuthorization(全放·向后兼容)", "policies" not in qa)
+    if fe_c7:
+        chk("frontend/context7(无 allow)→ 不加 authz(全放)", "policies" not in fe_c7)
+    qa_pw = next((r for r in routes if r["matches"][0]["path"]["pathPrefix"] == "/qa/playwright"), None)
+    if qa_pw:
+        chk("qa/playwright(无 allow)→ 不加 authz(全放·向后兼容)", "policies" not in qa_pw)
     print("\n" + ("== gen-gateway-config selftest PASS ==" if ok else "== FAIL =="))
     return 0 if ok else 1
+
+
+def _check(config_path):
+    """--check:on-disk config.yaml 必须 == 按当前 roster 重新生成的结果(漂移即红;CI 用)。"""
+    want = yaml.safe_dump(build_config(rres.load_roster(os.path.join(REPO, "team", "core", "roster.yaml")),
+                                       rres.load_resources()), allow_unicode=True, sort_keys=False)
+    have = open(config_path, encoding="utf-8").read() if os.path.isfile(config_path) else ""
+    if yaml.safe_load(have) == yaml.safe_load(want):
+        print(f"✓ {config_path} 与 roster 同步(ADR 0060 路由面无漂移)")
+        return 0
+    print(f"✗ {config_path} 与 roster 漂移 —— 重跑 gen-gateway-config.py --out {config_path} 并 restart oc-agentgateway")
+    return 1
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--selftest":
         sys.exit(_selftest())
+    if a and a[0] == "--check":
+        sys.exit(_check(a[1] if len(a) > 1 else os.path.join(HERE, "config.yaml")))
     roster_path = os.path.join(REPO, "team", "core", "roster.yaml")
     out = None
     i = 0

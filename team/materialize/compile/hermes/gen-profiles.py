@@ -47,7 +47,7 @@ DIST_TMPL = {
 # ADR 0060:gateway 可聚合的 http leaf MCP,手侧 URL 改写成 per-profile 网关路由
 # (手经 agentgateway 收窄+聚合视图消费,不再直连 upstream;凭证集中网关、进 ADR 0059
 # 用量账本)。名单/host/port 单一真相源 = roster_resolver(CC 侧 install-team 5d 同源消费)。
-def _mcp_cfg(t, name=None, role=None):
+def _mcp_cfg(t, name=None, role=None, n_http=1):
     """resources.yaml 端点 → Hermes profile config.yaml 的 mcp_servers 条目。
     Hermes 按 transport 分:stdio = command + args(端点是命令串,空格切分);
     http/streamable = url;sse = url + transport: sse(见 vendor mcp_tool.py / native-mcp.md)。
@@ -56,9 +56,9 @@ def _mcp_cfg(t, name=None, role=None):
     if t.get("transport") == "stdio":
         parts = ep.split()
         return {"command": parts[0], "args": parts[1:]} if len(parts) > 1 else {"command": ep}
-    # ADR 0060 灰度:改道的 http leaf → 手连 per-profile 网关路由,不写 upstream。
+    # ADR 0060 灰度:改道的 http leaf → 手连网关路由(单/多 leaf 路径规则见 rres.gateway_route_path),不写 upstream。
     if role and name in rres.GATEWAY_ROUTED and t.get("transport") == "http":
-        return {"url": rres.gateway_url(role)}
+        return {"url": rres.gateway_url(role, name, n_http)}
     cfg = {"url": ep}
     if t.get("transport") == "sse":
         cfg["transport"] = "sse"
@@ -134,10 +134,12 @@ def main(roster_path=None):
         # config overrides(install-team merge 进 native config.yaml)
         # disabled_toolsets 源 = toolset-policy.yaml(按角色名;未列=不禁用),非 roster 字段(已移出中立 roster)。
         _disabled = toolset_policy.get(role) or []
+        # ADR 0060:该 profile bound 的 http leaf 总数(决定网关路径形状:1→/<role>,≥2→/<role>/<leaf>)
+        _nhttp = sum(1 for _m in res["mcp"] if _m in tools and tools[_m].get("transport") == "http")
         cfg = {
             "model": {"default": ident["model"]},
             "mcp_servers": {
-                name: _mcp_cfg(tools[name], name, role) for name in res["mcp"] if name in tools
+                name: _mcp_cfg(tools[name], name, role, _nhttp) for name in res["mcp"] if name in tools
             },
         }
         if _disabled:                       # 非空才写(未列角色省略 agent.disabled_toolsets)
@@ -211,11 +213,15 @@ def _selftest():
     assert tier0_shelf(R, "hermes") == {"skills": ["all-skill"], "mcp": [], "plugins": []}
     print("✓ tier0_shelf:hand=* 进所有手 · hand=cc 只进 cc · 非 tier:0 不进货架(ADR 0051)")
 
-    # ── ADR 0060:gateway 路由改写 + 两生成器同源(名单/host/port 真相源=roster_resolver)──
+    # ── ADR 0060:gateway 路由改写 + 两生成器同源(名单/host/port/路径规则 真相源=roster_resolver)──
     LARK = {"transport": "http", "endpoint": "http://lark-mcp:3000/mcp"}
-    # 改道名单内 + http + 有 role → 手连 per-profile 网关路由(不写 upstream)
-    assert _mcp_cfg(LARK, "lark", "info-interaction-officer") == \
+    # 单 http leaf 的 profile → /<profile>/mcp(兼容既有消费者)
+    assert _mcp_cfg(LARK, "lark", "info-interaction-officer", 1) == \
         {"url": rres.gateway_url("info-interaction-officer")}
+    assert rres.gateway_url("info-interaction-officer").endswith("/info-interaction-officer/mcp")
+    # ≥2 个 http leaf → /<profile>/<leaf>/mcp(per-leaf 单 target;多 target=工具名强制前缀=键漂移,实证 47 工具全带前缀)
+    assert _mcp_cfg(LARK, "lark", "frontend", 2) == \
+        {"url": f"http://{rres.GATEWAY_HOST}:{rres.GATEWAY_PORT}/frontend/lark/mcp"}
     # 名单外 → 保持直连 upstream(灰度不外溢到没验证过的 http leaf)
     assert "not-yet-verified" not in rres.GATEWAY_ROUTED
     assert _mcp_cfg(LARK, "not-yet-verified", "frontend") == {"url": "http://lark-mcp:3000/mcp"}
@@ -225,11 +231,12 @@ def _selftest():
     _gw = open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..",
                "external", "gateway", "agentgateway", "gen-gateway-config.py")).read()
     assert f"port={rres.GATEWAY_PORT}" in _gw, "网关端口在两生成器间漂移(ADR 0060 同源不变式)"
+    assert "gateway_route_path" in _gw, "gen-gateway-config 未消费 rres 路径规则(ADR 0060 同源不变式)"
     # 名单成员必须真是 http leaf(防手滑把 stdio 名加进名单变哑弹)
     _tv = rres.tools_view()
     for _n in rres.GATEWAY_ROUTED:
         assert _tv.get(_n, {}).get("transport") == "http", f"GATEWAY_ROUTED 含非 http leaf:{_n}"
-    print("✓ ADR 0060:名单内 http leaf→网关路由 · 名单外/无 role 直连 · 端口同源 · 名单成员皆 http")
+    print("✓ ADR 0060:单 leaf=/<p> · 多 leaf=/<p>/<leaf>(单 target 零前缀)· 名单外直连 · 端口/路径规则同源 · 名单皆 http")
     print("== gen-profiles selftest PASS ==")
 
 

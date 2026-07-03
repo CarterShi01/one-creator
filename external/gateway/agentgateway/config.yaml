@@ -7,18 +7,34 @@ binds:
     routes:
     - matches:
       - path:
-          pathPrefix: /cto
+          pathPrefix: /architect
       backends:
       - mcp:
           targets:
-          - name: idea-factory-top3
+          - name: context7
             mcp:
-              # DMZ 消毒代理落 L3 独立盒(更严格隔离:L3→大脑 tailnet default-deny)。
-              # 经 l3-bridge-top3(172.18.0.1:8100 → L3:8100)到达。旧大脑本地容器已下线。
-              host: http://172.18.0.1:8100/mcp
+              host: https://mcp.context7.com/mcp
     - matches:
       - path:
-          pathPrefix: /frontend
+          pathPrefix: /dev
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
+          pathPrefix: /frontend/context7
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
+          pathPrefix: /frontend/playwright
       backends:
       - mcp:
           targets:
@@ -37,13 +53,49 @@ binds:
             || mcp.tool.name == "browser_wait_for")
     - matches:
       - path:
-          pathPrefix: /qa
+          pathPrefix: /qa/context7
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
+          pathPrefix: /qa/playwright
       backends:
       - mcp:
           targets:
           - name: playwright
             mcp:
               host: http://playwright-mcp:8931/mcp
+    - matches:
+      - path:
+          pathPrefix: /security
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
+          pathPrefix: /code-reviewer
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
+          pathPrefix: /devops
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
     - matches:
       - path:
           pathPrefix: /info-interaction-officer
@@ -62,3 +114,12 @@ binds:
           - name: dify-canary
             mcp:
               host: http://172.18.0.1:2280/mcp/server/gLkTqE1aeTvj24xK/mcp
+    - matches:
+      - path:
+          pathPrefix: /cto
+      backends:
+      - mcp:
+          targets:
+          - name: idea-factory-top3
+            mcp:
+              host: http://172.18.0.1:8100/mcp

@@ -593,10 +593,11 @@ resources:
     note: 亦有官方远程 Streamable-HTTP 端点 https://api.githubcopilot.com/mcp/(需 GitHub OAuth)。
 - name: context7
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
-  description: 版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT,亦有远程端点 https://mcp.context7.com/mcp。
-  mcp: {transport: stdio, endpoint: npx -y @upstash/context7-mcp, identity: none}
+  description: 版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT。
+  mcp: {transport: http, endpoint: https://mcp.context7.com/mcp, identity: none}
   metadata:
     source: https://github.com/upstash/context7
+    note: 2026-07-03 迁官方远程端点(免凭证;ADR 0060 脱耦型 stdio→http,经 agentgateway=零本机 node 进程+进用量账本)。免费档有限速,若触顶可加 API key(header)或回退 stdio `npx -y @upstash/context7-mcp`。
 
 # ── 前端 / 设计 surface(mcp;部分 frontend↔designer↔qa 共享,组级 binding)──
 - name: chrome-devtools

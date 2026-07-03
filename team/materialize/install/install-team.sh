@@ -184,11 +184,12 @@ if os.path.isfile(cj_p):
     except Exception: d = {}
 ms = d.setdefault("mcpServers", {})
 changed = []
+n_http = sum(1 for m in bound if (tv.get(m) or {}).get("transport") == "http")   # 路径形状(同源 rres 规则)
 for name in bound:
     t = tv.get(name) or {}
     if t.get("transport") != "http":
         continue                                  # stdio 不在本步(见块注)
-    url = rres.gateway_url(role) if name in rres.GATEWAY_ROUTED else (t.get("endpoint") or "")
+    url = rres.gateway_url(role, name, n_http) if name in rres.GATEWAY_ROUTED else (t.get("endpoint") or "")
     if not url:
         continue
     entry = {"type": "http", "url": url}

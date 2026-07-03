@@ -33,6 +33,10 @@ jobs:
         run: python3 team/materialize/compile/projector.py --selftest
       - name: gen-profiles tier-0 货架 selftest(tier:0→手全局货架路由,E7/ADR 0051)
         run: python3 team/materialize/compile/hermes/gen-profiles.py --selftest
+      - name: gateway 路由生成 selftest(单 target 纪律 + 静态路由,ADR 0060)
+        run: python3 external/gateway/agentgateway/gen-gateway-config.py --selftest
+      - name: gateway config 漂移门(on-disk == roster 重生成,ADR 0060)
+        run: python3 external/gateway/agentgateway/gen-gateway-config.py --check
       - name: materialize selftest((kind×hand) 物化器:cc-plugin plan + 派发)
         run: python3 team/materialize/compile/plugins.py --selftest
       - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)

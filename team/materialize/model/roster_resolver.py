@@ -268,19 +268,30 @@ def resolve_resources(role, roster, registry=None):
 
 
 # ── ADR 0060:agentgateway 接进手的数据路径(per-profile 路由)──
-# 名单内的 http leaf,手侧 URL 一律改写成 per-profile 网关路由(不再直连 upstream);
-# 消费者 = gen-profiles(Hermes 手 config.yaml)+ install-team 5d(CC 手 .claude.json)。
+# 名单内的 http leaf,手侧 URL 一律改写成网关路由(不再直连 upstream);
+# 消费者 = gen-profiles(Hermes 手 config.yaml)+ install-team 5d(CC 手 .claude.json)+ gen-gateway-config(路由面)。
 # 灰度纪律:加一个名字前必须 curl 基线比对(直连 vs 经网关 tools/list;有 allow-list 的按声明收窄)。
-# 已验:lark(24=24)· playwright(直连23/frontend经authz=12=声明收窄首次强制/qa=23)· dify-canary(1,活)。
+# 已验:lark(24=24)· playwright(直连23/frontend经authz=12=声明收窄首次强制/qa=23)· dify-canary(1,活)
+#      · context7(官方远程端点,容器内 HTTP 200)。
 # HOST/PORT 与 gen-gateway-config.build_config(port=3000)同源(gen-profiles --selftest 断言守着)。
-GATEWAY_ROUTED = {"lark", "playwright", "dify-canary"}
+GATEWAY_ROUTED = {"lark", "playwright", "dify-canary", "context7"}
 GATEWAY_HOST = "agentgateway"   # docker service 名(hermes-agent 容器内可解析;CC 手也在该网络跑)
 GATEWAY_PORT = 3000
 
 
-def gateway_url(role):
-    """ADR 0060:某 profile 的统一网关端点(其全部 bound http leaf 的收窄聚合视图)。"""
-    return f"http://{GATEWAY_HOST}:{GATEWAY_PORT}/{role}/mcp"
+def gateway_route_path(role, leaf=None, n_http=1):
+    """ADR 0060 命名纪律:网关路由**永远单 target**。多 target 一条路由 = agentgateway 强制给工具名加
+    `<target>_` 前缀(2026-07-03 throwaway 网关实证:playwright+lark 双 target → 47 工具全带前缀;
+    单 target 实证零前缀)= 工具键漂移,squad-gate/allow-list/遥测 key 全崩。
+    故:单 http leaf 的 profile → `/<profile>`(兼容既有 live 消费者,含外部 /cto);
+       ≥2 个 http leaf → `/<profile>/<leaf>` per-leaf 路由(每条仍单 target,零前缀零漂移)。
+    n_http = 该 profile bound 的 http leaf 总数(三个生成器各自从同一 resolve 计得,天然同源)。"""
+    return f"/{role}" if n_http <= 1 else f"/{role}/{leaf}"
+
+
+def gateway_url(role, leaf=None, n_http=1):
+    """ADR 0060:某 profile 消费某 http leaf 的网关端点(收窄视图)。"""
+    return f"http://{GATEWAY_HOST}:{GATEWAY_PORT}{gateway_route_path(role, leaf, n_http)}/mcp"
 
 
 def resolve_mcp_allow(role, roster):

@@ -1,0 +1,16 @@
+# static-routes.yaml — 非 profile 的网关静态路由(gen-gateway-config 合并进生成配置;ADR 0060)。
+# 放这里的判据:消费者不是某个 roster profile(tier:0 共享货架 / workflow tool 节点 / 外部客户端),
+# 路由 path 是消费者侧钉死的契约(如 OC_GW_URL 指 /cto),不能随 roster 重排。
+# ⚠️ 本文件是 as-code 真相源的一部分:改它 → 重跑 gen-gateway-config --out config.yaml → restart oc-agentgateway。
+routes:
+- matches:
+  - path:
+      pathPrefix: /cto
+  backends:
+  - mcp:
+      targets:
+      - name: idea-factory-top3
+        mcp:
+          # DMZ 消毒代理落 L3 独立盒(更严格隔离:L3→大脑 tailnet default-deny)。
+          # 经 l3-bridge-top3(172.18.0.1:8100 → L3:8100)到达。消费者=workflow idea-top3-to-cto(OC_GW_URL)。
+          host: http://172.18.0.1:8100/mcp
