@@ -210,6 +210,22 @@ oc chat profile list    # 任意 hermes 子命令:profile / kanban / cron / doct
 > 加新东西时只问一句:**「它是什么形态?」**(源码?预构建服务?大脑运行时?),不问「它是什么角色」。
 > 所以不会"来一个三方就建一个一级目录" —— 同形态进同一个桶。
 
+### 放置判据(决策树)
+
+```
+不是我们写的?
+├─ 是,源码要 build          → vendor/(全 gitignore,按上方钉子重 clone)
+├─ 是,预构建/只配置          → external/<功能区>/(功能区总览见 external/README.md)
+└─ 否(我们写的)
+   ├─ 给三方件打的补丁/overlay → infra/build/(patches/ 或 <svc>/ overlay)
+   ├─ 包裹某功能区的薄 glue     → 跟功能区住 external/<区>/(如 oauth-haiku-shim 住 router/)
+   └─ 其余(域代码)            → 对应域目录(team/ · workflows/ · docs/ …)
+```
+
+> `vendor/` 和 `external/` 同轴(**第三方所有权/生命周期**),`infra/` 是另一根轴上的普通域目录
+> (**我们写的、让系统跑起来的代码**)——两者并存不是"不正交",是两根独立的轴各管各的事;
+> 真正需要盯住不漂移的,是同一件东西只能落在其中一个,靠这棵决策树钉死。
+
 ```
 one-creator/
   CLAUDE.md                  # 工作原则(每次会话第一道门)
