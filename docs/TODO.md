@@ -103,5 +103,5 @@
 - **状态**:☐ 未做(环境残留,需 sudo;非代码问题)
 - **归属**:创始人(需 sudo)
 - **堵点/why**:某次 root 容器写过 `team/.gen/profiles/*/profile.yaml` → claude-user 跑 `checkup --no-run`(内部 render_profiles 重生成 .gen)rmtree 这些 root 文件即 `PermissionError`。e2e EQ18 因此红。与 ADR 0059 usage 改动无关(那些只在 --usage/--prune 分支跑)。
-- **下一步**:`sudo chown -R claude-user:claude-user team/.gen/profiles` 一次;或以正确用户重跑 install-team(自动以对的属主重生成 .gen)。
+- **下一步**:`sudo chown -R claude-user:claude-user /home/claude-user/workspace/one-creator/team/.gen/profiles`(★用**绝对路径**指主 checkout `one-creator`——2026-07-03 误在 worktree `one-creator-work` 跑过一次,e2e/checkup 实际跑主 checkout);或以正确用户重跑 install-team(自动以对的属主重生成 .gen)。已在 worktree 实证:属主修好后 checkup --no-run 零 PermissionError。
 - **引用**:`team/.gen/profiles/` · 记忆「root docker exec 造 root 属主文件」类坑
