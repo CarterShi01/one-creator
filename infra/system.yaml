@@ -51,6 +51,12 @@ components:
     critical: true
     doctor: { check: "host-cron:learning-heartbeat.sh" }
     recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
+  - name: host-bin-codebase-memory-mcp
+    layer: host
+    area: substrate
+    critical: false   # 缺=工程组 mcp:codebase-memory 起不来(读侧降级回 grep,不致命)
+    doctor: { check: "cmd:$HOME/.local/bin/codebase-memory-mcp --version" }
+    recovery: { how: "curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/main/install.sh | bash -s -- --skip-config(资源声明见 team/core/resources.yaml:codebase-memory)", data: "索引缓存 ~/.cache/codebase-memory-mcp/(可再生,索引即弃即建)" }
   - name: nginx
     layer: host
     area: deploy
