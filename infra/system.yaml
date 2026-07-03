@@ -116,6 +116,13 @@ components:
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
     recovery: { how: "infra/ops/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
+  - name: usage-sweep
+    layer: host
+    area: usage
+    declared_in: team/team-ops/usage/sweep.py
+    critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
+    doctor: { check: "host-cron:sweep.py" }
+    recovery: { how: "crontab 加行:45 9 * * * docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py", data: "无(探头有 side-state)" }
   - name: otel-ingest
     layer: compose
     area: usage

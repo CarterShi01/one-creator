@@ -13,6 +13,7 @@
 | `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
+| `usage-sweep` | usage |  | team/team-ops/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py |
 
 ### L1 常驻栈
 
