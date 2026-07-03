@@ -3,7 +3,7 @@ doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
 canon: resource-model
 status: current
-adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053"]
+adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060"]
 last_reconciled: "2026-06-30"
 ---
 
@@ -70,6 +70,8 @@ last_reconciled: "2026-06-30"
 **问题**:gateway 单端点 = 默认把背后所有 leaf 工具暴露给每个 client → 撞 l2-platforms 约束④「工具铺平即退化」。分离端点时代靠 `gen-profiles` 写 profile 的 `mcp_servers`(只它 bind 的)收窄;上 gateway 后这层收窄**若不补就丢**。
 
 **解(业界一致)**:gateway 按 **profile 的 bound leaf 子集** 给每个 profile/手一个**过滤视图**(virtual server / token scope / namespace)。聚合 + per-consumer 过滤,不是全暴露。= 把"靠 bind 收窄"从 client config 搬进 gateway policy。**gateway(底座)负责把 profile 持的 leaf 子集指针,兑现成一个收窄工具视图。**
+
+**落地(ADR 0060)**:此前只做到「设计闭合」——`gen-profiles` 把 http leaf 的**原始 upstream URL** 写进手 config,手绕过网关直连。ADR 0060 补上缺的物化步:`gen-profiles` 对 `GATEWAY_ROUTED` 名单内的 http leaf,把手侧 URL 改写成 per-profile 网关路由 `http://agentgateway:3000/<profile>/mcp`(N→1 聚合 + 收窄搬进 gateway policy + 凭证集中 + 进 ADR 0059 用量账本);stdio/底座 MCP 不受影响、仍直连。**灰度先行 = lark**(info-interaction-officer)已 live 端到端验证(直连/经网关 `tools/list` 均 24 条),其余 http leaf 逐个纳入名单。
 
 ## 5. 两使用模式:严格度随"谁来闭环"
 

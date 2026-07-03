@@ -1,7 +1,7 @@
 ---
 id: "0060"
 title: "agentgateway 接进手的数据路径:per-profile 路由物化(兑现 0047 收窄)"
-status: proposed
+status: accepted
 date: 2026-07-03
 decision: "让 gen-profiles 及各 adapter 对【gateway 可聚合的 http leaf MCP】不再把原始 upstream URL 写进手 config,改写成该 profile 的 per-profile 网关路由 `http://agentgateway:<port>/<profile>/mcp`(把该 profile 所有 http leaf 聚合成一个收窄端点);stdio MCP 与底座 MCP 不受影响、仍直连。以此把 ADR 0047 已决的『gateway per-profile 工具收窄』从『设计闭合未接线』落到运行期数据路径,顺带让脱耦型 http MCP 进 ADR 0059 用量账本、凭证集中在网关。"
 why: "0047 决策 + resource-model §4 早已要求 gateway 按 profile bound leaf 子集 per-consumer 收窄,但核代码(gen-profiles.py:56 `cfg={'url':ep}`)证实:手 config 写的是原始 upstream(live 实证 lark 手侧 `url: http://lark-mcp:3000/mcp`),手全程绕过 agentgateway 直连 upstream。capability-map.md:114 亦自标『未部署』。即『都经 agentgateway 统一服务』是意图非现状——缺的正是这层 URL 改写物化。"
@@ -54,9 +54,10 @@ project: one-creator
   - **新一致性不变式**:网关生成的 route 名 ↔ 手 config 写的网关 URL 必须同源,否则手指向不存在的 route。→ 加 CI validator(两生成器同源校验,照 [[consistency-invariants-as-ci-rules]] 的既有做法)。
   - Codex 侧须 Streamable HTTP(Codex 不支持 SSE)——网关 route 用 HTTP,满足。
 - **后续动作**:
-  1. 灰度 = **lark 先行**(它已有网关 target):只翻 lark 的手侧 URL 到 `/<profile>/mcp`,端到端验证(工具枚举收窄正确 + 凭证注入生效),再泛化。
-  2. 泛化到全部 http leaf + 加两生成器同源 CI 门。
+  1. ✅ **灰度 lark 先行已落地(2026-07-03)**:`gen-profiles._mcp_cfg` 对 `GATEWAY_ROUTED={"lark"}` 改写手侧 URL 到 `http://agentgateway:3000/info-interaction-officer/mcp`;live 端到端验证(直连/经网关 `tools/list` 均 24 条,serverInfo 同为 Feishu/Lark 0.5.1);两生成器端口同源断言进 `gen-profiles --selftest`(CI)。
+  2. 泛化到全部 http leaf(逐个加进 `GATEWAY_ROUTED`,每个 live 验证)+ 把「同源」从端口常量升级成完整 route-name↔hand-URL CI 校验器。
   3. lark 通了之后,#2 的 context7/notion/github 迁 http 才有干净的落点(凭证在网关一处配)。
+  4. 复核 agentgateway 的 `critical` 级别与「进热路径=共享单点」地位对齐(system.yaml)。
 - **改了哪些设计章节(design_refs)**:`resource-model.md §4`(收窄从「client config 搬 gateway policy」补上「手侧 URL 指向网关」这一物化步)· `capability-map.md:114`(网关状态从「未部署」推进)。accept 的同一 PR 要更新它们(CI 守)。
 
 > 注:这是**决策档案(proposed 草案)**,待创始人 accept。系统**现在**怎么样看 `docs/design/`;本文只记「决定往哪走」。
