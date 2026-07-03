@@ -15,8 +15,8 @@ defaults:
 # 组级绑定用子树 `division ~ engineering`(= engineering 节点及其所有子孙)——这样把
 # division 加深成 engineering/backend 等多层时,子部门仍自动继承组级资源,不掉链(零父指针,树活在 label 里)。
 bindings:
-- {give: {cc-plugin: anthropics-skills/document-skills}, select: "hand != hermes"}                                  # 原 defaults.plugins:全 CC/codex 手共享
-- {give: {cc-plugin: superpowers/superpowers}, select: "division ~ engineering and hand != hermes"}                 # 原 division_plugins.engineering(子树)
+- {give: {cc-plugin: anthropics-skills/document-skills}, select: "hand == claude-code"}                             # 全 CC 手共享(cc-plugin=CC 专属 kind,codex 有原生 $slides/$doc/$pdf 等价物,别脏摸 codex 席位)
+- {give: {cc-plugin: superpowers/superpowers}, select: "division ~ engineering and hand == claude-code"}            # 工程组 CC 手(同上收准)
 - {give: {skill: software-development}, select: "division ~ engineering and not name == devops"}                    # 工程组共享(devops 除外,它无此 skill)
 # ── 研发部门 Phase-1 组级增量(力量倍增/共享 surface,经组级 binding 去重,见 rnd-team-buildout-phase1.md)──
 - {give: {mcp: serena}, select: "division ~ engineering and hand == claude-code"}                                   # 语义代码 IDE:咬工作树(stdio),只绑「代码在其本机」的 CC 手;codex 等异构手不背(2026-07-03 收窄)
@@ -120,6 +120,9 @@ roles:
   description: "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge"
   bind:
   - {skill: github}
+- name: office-docs-codex
+  labels: {hand: codex, project: "*", division: ops-support}
+  description: "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送(硬门④)"
 - name: devops
   labels: {hand: claude-code, project: "*", division: engineering}
   description: "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现"

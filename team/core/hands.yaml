@@ -243,6 +243,7 @@ hands:
       excels_at:                         # ★本征强项:Codex 对 CC 的绝对优势
       - 模型多样性(OpenAI GPT/o 系,非 Anthropic)→ 第二意见评审 / 交叉验证抓单模型盲区 / 不单一供应商
       - targeted 小改 / 快速原型更快更省
+      - 原生 Office 文档 system skills($slides/$doc/$pdf/$spreadsheet 出厂自带零安装,带渲染自检;CC 侧等价物=document-skills cc-plugin 需装)→ 席位 office-docs-codex
       - macOS 本机环境(创始人 Mac:本地文件/应用;CC 在 Ubuntu 容器够不到)
       strengths:                         # OC 用法边界(我构建的)
       - 原生 streamable-HTTP MCP 直连 brain-mcp(无需 mcp-proxy;Mac 经 tailnet)
