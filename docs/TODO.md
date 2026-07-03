@@ -81,3 +81,13 @@
 - **下一步**:若将来决定迁移,按该评估档 §八 清单执行。
 
 > 注(P3.4 triage):`docs/research/super-team-blueprint.md` 里的 seat-validator/gen-profiles.py 待办**已过时**(seat-validator 方案已废弃,见记忆 `routing-surface-is-description-owns-retired`;gen-profiles.py 现存于 `team/materialize/compile/hermes/`),不收割。
+
+---
+
+## 基础设施(建议3 遗留)
+
+### kanban.db 无备份(看板/卡/事件唯一真相只活在本机盘)
+- **状态**:☐ 已知不做(创始人定夺 2026-07-03:忽略不计,留台账)
+- **堵点/why**:`hermes-home/.gitignore` default-deny 未白名单 kanban.db;盘坏=看板状态蒸发(记忆/skill 有 git 备份不受影响)。修 = 备份 cron 加一行 sqlite `.backup` 或白名单放行。
+- **下一步**:哪天在乎了再做;或随 infra doctor(system.yaml 清单)一并声明其"无备份"状态。
+- **引用**:`hermes-home/.gitignore` · `hermes-home/scripts/backup.sh`
