@@ -61,3 +61,4 @@
 | [0055](0055-install-plane-client-server-distribution-and-materialize-engine-api.md) | 安装/分发平面:脑=编译器+分发服务器(bundle over HTTP,git 退役运输队)+ materialize 引擎库化(api 唯一门)+ oc 客户端动词 | ✅ accepted | 2026-07-02 | founder, architect |  |
 | [0056](0056-learning-loop-observability-funnel-report-heartbeat.md) | 学习环可观测性:漏斗账本(经 api 门骑 oc_usage)+ 学习周报 + 宿主独立心跳 + 借原生 usage/curator | ✅ accepted | 2026-07-02 | founder, architect |  |
 | [0057](0057-doc-lifecycle-status-canon-generated-index-toplevel-docs.md) | 文档生命周期:status 受控字段 + canon 唯一仲裁 + 索引生成化 + 顶层 docs 纳管(runbook 升一等 kind;ADR 子系统零改动) | ✅ accepted | 2026-07-03 | founder, architect |  |
+| [0058](0058-system-topology-infra-bucket-doctor-scripts-dissolve.md) | 系统拓扑 as-code:infra/ 桶 + system.yaml 五层清单 + doctor 漂移体检 + 解散 scripts/ 抽屉 | ✅ accepted | 2026-07-03 | founder, architect |  |

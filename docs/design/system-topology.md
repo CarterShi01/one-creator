@@ -1,0 +1,89 @@
+---
+doc: design
+title: "系统拓扑 — 五层异构模型 + infra/ 桶 + system.yaml 清单 + doctor 体检 + 裸机恢复"
+status: current
+summary: "系统由什么组成怎么恢复:五层期望态 + infra 三件套(声明/生成/校验)"
+canon: system-topology
+adrs: ["0058", "0055", "0056", "0057"]
+last_reconciled: "2026-07-03"
+---
+
+# 系统拓扑(system-topology)
+
+> **本章 = "OC 这个脑由什么组成、怎么在一台新机器上重新长出来"的单一真相源。** 决策史 ADR 0058;
+> "实际怎么跑"以 `infra/system.yaml` + 代码为准。**本域 canonical**;无同域附属。
+
+## 0. 一句话
+
+OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,期望态本来散在五处。管理有效 = 把层次显式化
+(五层模型)+ 把已在 team/docs 赢过两次的 **声明(`system.yaml`)→ 生成(全景一页)→ 校验(`doctor` 漂移体检)**
+第三次用到 infra。各层保留原生管理机制,清单只存指针——**联邦引用,不吞并**。
+
+## 1. 五层异构模型(每层一个期望态权威)
+
+| 层 | 里面是什么 | 期望态权威 | 原生管理机制 |
+|---|---|---|---|
+| **L0 宿主** | docker daemon · tailscale · host crontab(心跳/notebook 备份/watchdog)· socat systemd · nginx | `infra/system.yaml`(声明)+ crontab | 宿主 systemd/cron |
+| **L1 常驻栈** | ~19 compose 服务(脑/看板/router/MCP/桥/otel) | `docker-compose.yml`(include 各功能区) | docker compose |
+| **L2 容器内动态** | hermes per-profile gateway(s6)· 原生 cron(`hermes-home/cron/jobs.json` 7 job)· kanban dispatcher | `gateway_state.json` + `jobs.json`(原生已有) | s6-overlay / hermes gateway |
+| **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows VPS(Codex/a-win/a-cu/a-browser)· Mac | 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
+| **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· router config(gitignored,4 worktree 手同步)· creds(刻意不备份=封号线) | git 备份白名单 + `system.yaml` 声明 | git / 各自 |
+
+> **关键洞察**:大部分层**已有原生期望态声明**(compose/jobs.json/gateway_state/ACL);缺的从来只是
+> ① 一份跨层总清单 ② 对照清单查现实的医生。2026-07-03 Phase 0(gateway-default 停 9 天无人知)=
+> 缺 L2 doctor 的直接代价。
+
+## 2. infra/ 桶(形态 = 让系统跑起来)
+
+按 OC 桶公理"形态进目录",infra = build + compose + deploy + operate 四个生命周期动词(桶内按动词,同 materialize 家法):
+
+```
+infra/
+  README.md                 桶说明 + 全景指针
+  system.yaml               ★declare:五层组件清单(唯一新声明源)
+  build/                    build:镜像 overlay(← 旧 docker/)+ patches/(← 旧 hermes-patches/,vendor 补丁同属 build 期)
+  compose/                  run(副栈):derper.yml · happy.yml(独立生命周期,不进主 compose)
+  deploy/                   run(公网面):nginx(← 旧 deploy/)
+  ops/                      operate:up.sh · doctor.sh · gen-system-view.py · ensure-api-server.sh · learning-heartbeat.sh
+```
+
+**根一级目录 11→9**:`scripts/`(杂物抽屉,解散)· `docker/` · `deploy/` · `hermes-patches/` · 副 compose · `.bak` 全消失。
+**根留 `docker-compose.yml`**:业界标准发现位(prefer-standard-names)——任何人/agent 在根 `docker compose config` 零知识可用。
+
+### 2.1 scripts/ 为什么解散(四种身份归位)
+
+`scripts/` 按"是脚本"这个**文件类型**攒 = 轴错(OC 桶轴是形态)。它是 team 早立的"永不再有 scripts 筐"公理在根上没治的另一处。拆开三/四种身份各归正主:
+
+| 旧 scripts/ 内容 | 真实身份 | 归位 |
+|---|---|---|
+| up.sh · ensure-api-server.sh · learning-heartbeat.sh | infra operate 动词 | `infra/ops/` |
+| notebook-{backup,fold-now,public-up}.sh · notion-import.py · mac/ | notebook 功能区宿主侧 glue | `external/notebook/` |
+| lark-refresh.sh | lark 功能区 glue | `external/mcp/lark/` |
+| oc | 产品前门(见 §4) | 并入 ADR 0055 `oc` 客户端 |
+
+## 3. infra 三件套(声明 → 生成 → 校验)
+
+与 team(roster→gen→validate_roster)、docs(frontmatter→gen 索引→validate-adr,ADR 0057)同一模式:
+
+- **① `infra/system.yaml`(声明)**:每组件一条,不论层。字段 = `name/layer/area/declared_in(指针)/critical/doctor(check)/recovery(how+data)`。入选判据:**换机必重建、或坏了会疼**;纯派生物(.gen/bundles)标 rebuildable。真 IP 符号占位,实值走 gitignored `.local`。连"kanban.db 无备份"这个事实本身也是一条声明。
+- **② `gen-system-view.py`(生成)**:system.yaml → 系统全景一页(按五层分组的表)= "看起来非常有效"的那个东西:任何时刻一页看全组成/在哪声明/怎么恢复。等价 TEAM.md 之于 team。
+- **③ `infra/ops/doctor.sh`(校验)**:逐条对照 check 查现实(`docker ps`/`crontab -l`/`hermes gateway list`/备份 commit 年龄/端口探活/env-map 对照),漂移即红 + lark 告警(复用心跳通道)。**Phase 0 的 9 天停摆,在此设计下 = doctor 首日一行红。**
+
+> 与学习环心跳(ADR 0056)的分工:心跳保持独立(看门狗不与被看者同调度器);doctor 是更宽的日常全层体检。
+
+## 4. 一个 oc 前门(消除同名冲突)
+
+系统曾有两个 `oc`:旧 `scripts/oc`(docker exec 透传 hermes CLI,宿主聊天)+ ADR 0055 `oc` 客户端(join/sync/doctor,partner 安装)。合一:0055 客户端加 **`chat` 动词**(仅脑宿主 fast-path:docker 可用 + hermes-agent 在跑时透传;远端无脑处不提供)。用户面从此只有一个 `oc`。
+
+## 5. 裸机恢复 = 清单投影
+
+恢复 runbook 不是独立长文,是 **`system.yaml` 的投影**:按 L0→L4 逐层恢复,每层验收 = doctor 对应段落转绿。
+**doctor 全绿 = 恢复完成**(可机检,不是"感觉装完了")。演练 = 一次性 VM 跑一遍、把缺步补回清单。
+
+## 关键不变量 / 边界
+
+- **联邦引用不吞并**:system.yaml 只存 `declared_in` 指针;各层原生机制(compose/s6/crontab/ACL)是权威,清单是索引。
+- **doctor 只读不改**:体检报告漂移,不自动修(修是人/runbook 的事;自动修 = 又一个可能坏的执行面)。
+- **根 compose 是标准发现位**:`docker-compose.yml` 永远在根,瘦成 include 入口,不搬。
+- **不留兼容 shim**:旧路径迁完即删,check_doc_drift deny 防复活(初级阶段拍板)。
+- **kanban.db 无备份是已声明的已知状态**(创始人定夺留 TODO),不是遗漏。
