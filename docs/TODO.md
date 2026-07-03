@@ -91,3 +91,10 @@
 - **堵点/why**:`hermes-home/.gitignore` default-deny 未白名单 kanban.db;盘坏=看板状态蒸发(记忆/skill 有 git 备份不受影响)。修 = 备份 cron 加一行 sqlite `.backup` 或白名单放行。
 - **下一步**:哪天在乎了再做;或随 infra doctor(system.yaml 清单)一并声明其"无备份"状态。
 - **引用**:`hermes-home/.gitignore` · `hermes-home/scripts/backup.sh`
+
+### 飞书 lark-refresh token 过期(refresh token expired)
+- **状态**:☐ 未做(2026-07-03 迁移实测时发现;非阻塞——未在 live crontab,不自动失败)
+- **归属**:创始人(需重新授权)
+- **堵点/why**:`external/mcp/lark/lark-refresh.sh` 跑出 `code=20037 The refresh token has expired`。飞书 refresh token 有有效期,过期后需重新走一次授权拿新 token。当前无自动刷新在跑(该脚本不在宿主 crontab),飞书通知/lark-mcp 若依赖此 token 的能力可能受影响。
+- **下一步**:重新授权飞书应用拿新 refresh token → 更新根 `.env` 的 LARK 凭证 → 手动跑一次 `bash external/mcp/lark/lark-refresh.sh` 确认 → (可选)挂宿主 crontab 定时刷新。
+- **引用**:`external/mcp/lark/lark-refresh.sh` · 根 `.env`(LARK_*)· docs/hand-lark.md
