@@ -1,0 +1,51 @@
+# infra/ — 系统拓扑(build · compose · deploy · operate)
+
+> ★全景自动生成★(`infra/ops/gen-system-view.py`,勿手编)= `system.yaml` 投影。
+> 模型见 [`../docs/design/system-topology.md`](../docs/design/system-topology.md);体检 `infra/ops/doctor.py`。
+
+<!-- SYSTEM-VIEW:START (auto, gen-system-view.py) -->
+### L0 宿主
+
+| 组件 | 域 | 关键 | 声明处 | 恢复 |
+|---|---|---|---|---|
+| `docker-daemon` | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
+| `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
+| `host-cron-notebook-backup` | notebook |  | infra/ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
+| `nginx` | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
+
+### L1 常驻栈
+
+| 组件 | 域 | 关键 | 声明处 | 恢复 |
+|---|---|---|---|---|
+| `agentgateway` | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | include 入主 compose + up.sh |
+| `brain-mcp` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
+| `cli-proxy-api` | router | ★ | docker-compose.yml | infra/ops/up.sh |
+| `derper` | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
+| `happy-relay` | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
+| `hermes-agent` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
+| `hermes-webui` | kanban | ★ | docker-compose.yml | infra/ops/up.sh |
+| `otel-ingest` | usage |  | docker-compose.yml | infra/ops/up.sh |
+
+### L2 容器内动态
+
+| 组件 | 域 | 关键 | 声明处 | 恢复 |
+|---|---|---|---|---|
+| `gateway-default` | brain | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
+| `hermes-native-cron` | brain | ★ | hermes-home/cron/jobs.json | jobs.json 随 hermes-home 恢复 + restart hermes-agent |
+
+### L3 跨机节点
+
+| 组件 | 域 | 关键 | 声明处 | 恢复 |
+|---|---|---|---|---|
+| `l3-host` | dmz |  | — | docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook |
+| `windows-vps` | hands |  | — | docs/windows-vps-build-runbook |
+
+### L4 数据/状态
+
+| 组件 | 域 | 关键 | 声明处 | 恢复 |
+|---|---|---|---|---|
+| `hermes-home` | brain-memory | ★ | hermes-home | git clone one-creator-notebook 恢复(记忆/skill/profile/cron) |
+| `kanban-db` | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
+| `notebook` | knowledge |  | notebook | notebook-manager repo 恢复 |
+| `router-config` | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
+<!-- SYSTEM-VIEW:END -->

@@ -1,0 +1,170 @@
+# infra/system.yaml — OC 系统组件清单(ADR 0058 · 五层期望态声明单一源)
+#
+# 每组件一条,不论层。这是"系统由什么组成 + 怎么恢复"的唯一声明源:
+#   · gen-system-view.py 读它 → 系统全景一页(infra/README.md 的 AUTO 区块)
+#   · doctor.py          读它 → 对照现实查漂移,红即 lark 告警
+#
+# 入选判据:换机必重建、或坏了会疼。纯派生物(.gen/bundles)不必列。
+# 联邦不吞并:declared_in 是指针,各层原生机制(compose/s6/crontab/ACL)才是权威。
+# ⚠️ 真 IP/端口用符号占位,实值走 gitignored .local(见 dont-commit-ips-acl-to-git)。
+#
+# doctor.check 语法(data-driven,doctor.py 分发):
+#   container:<name>          docker ps 有此容器
+#   host-cron:<grep 模式>     crontab -l 命中
+#   gateway:<profile>         hermes gateway list 显示该 profile running
+#   backup-age:<dir>:<小时>   dir 的 git 最近 commit 年龄 < 阈值
+#   port:<host>:<port>        端口可连
+#   path:<相对仓库根路径>     文件/目录存在
+#   declared                  只声明不检(如 kanban.db 无备份这一"已知状态")
+
+meta:
+  project: one-creator
+  note: "五层异构模型见 docs/design/system-topology.md §1"
+
+components:
+
+  # ── L0 宿主 ────────────────────────────────────────────────────────────────
+  - name: docker-daemon
+    layer: host
+    area: substrate
+    critical: true
+    doctor: { check: "cmd:docker info" }
+    recovery: { how: "宿主装 docker + 用户入 docker 组", data: none }
+  - name: host-cron-notebook-backup
+    layer: host
+    area: notebook
+    declared_in: infra/ops/notebook-backup.sh   # W3 迁后路径(迁前=scripts/)
+    critical: false
+    doctor: { check: "host-cron:notebook-backup.sh" }
+    recovery: { how: "crontab 加行(见 docs runbook)", data: "脚本随 repo" }
+  - name: host-cron-learning-heartbeat
+    layer: host
+    area: learning
+    declared_in: infra/ops/learning-heartbeat.sh
+    critical: true
+    doctor: { check: "host-cron:learning-heartbeat.sh" }
+    recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
+  - name: nginx
+    layer: host
+    area: deploy
+    declared_in: infra/deploy/nginx   # conf 模板位(宿主侧才是权威;confs 含域名不入 repo)
+    critical: false
+    doctor: { check: declared }   # host-only:nginx conf 在宿主 /etc/nginx,repo 内无从检
+    recovery: { how: "宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook)", data: "证书在宿主" }
+
+  # ── L1 常驻栈(compose)──────────────────────────────────────────────────────
+  - name: hermes-agent
+    layer: compose
+    area: brain
+    declared_in: docker-compose.yml
+    critical: true
+    doctor: { check: "container:oc-hermes-agent" }
+    recovery: { how: "infra/ops/up.sh", data: "hermes-home(git 备份)" }
+  - name: hermes-webui
+    layer: compose
+    area: kanban
+    declared_in: docker-compose.yml
+    critical: true
+    doctor: { check: "container:oc-hermes-webui" }
+    recovery: { how: "infra/ops/up.sh", data: "共享 hermes-home" }
+  - name: brain-mcp
+    layer: compose
+    area: brain
+    declared_in: docker-compose.yml
+    critical: true
+    doctor: { check: "container:oc-brain-mcp" }
+    recovery: { how: "infra/ops/up.sh", data: "无状态(facade over kanban.db)" }
+  - name: cli-proxy-api
+    layer: compose
+    area: router
+    declared_in: docker-compose.yml
+    critical: true
+    doctor: { check: "container:oc-cli-proxy-api" }
+    recovery: { how: "infra/ops/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
+  - name: otel-ingest
+    layer: compose
+    area: usage
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: "container:oc-otel-ingest" }
+    recovery: { how: "infra/ops/up.sh", data: none }
+  - name: agentgateway
+    layer: compose
+    area: info-gateway
+    declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
+    critical: false
+    doctor: { check: "container:oc-agentgateway" }
+    recovery: { how: "include 入主 compose + up.sh", data: "config 由 gen-gateway-config.py 生成" }
+  - name: derper
+    layer: compose
+    area: tailscale-relay
+    declared_in: infra/compose/docker-compose.derper.yml   # 副栈,独立生命周期
+    critical: false
+    doctor: { check: "container:oc-derper" }
+    recovery: { how: "docker compose -f infra/compose/docker-compose.derper.yml up -d", data: none }
+  - name: happy-relay
+    layer: compose
+    area: mobile-relay
+    declared_in: infra/compose/docker-compose.happy.yml
+    critical: false
+    doctor: { check: "container:oc-happy-server" }
+    recovery: { how: "docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans)", data: "内嵌 PGlite" }
+
+  # ── L2 容器内动态 ──────────────────────────────────────────────────────────
+  - name: gateway-default
+    layer: in-container
+    area: brain
+    critical: true
+    doctor: { check: "gateway:default" }   # ★Phase 0 停 9 天的那个;今后 doctor 天天看
+    recovery: { how: "hermes profile use default → s6 拉起(见 gateway 排障记忆)", data: none }
+  - name: hermes-native-cron
+    layer: in-container
+    area: brain
+    declared_in: hermes-home/cron/jobs.json
+    critical: true
+    doctor: { check: "backup-age:hermes-home:1" }   # 备份 cron 活 = 调度器活(每分钟 commit)
+    recovery: { how: "jobs.json 随 hermes-home 恢复 + restart hermes-agent", data: "jobs.json(git 备份)" }
+
+  # ── L3 跨机节点 ────────────────────────────────────────────────────────────
+  - name: l3-host
+    layer: remote-node
+    area: dmz
+    critical: false
+    doctor: { check: declared }   # 跨机,doctor 本机够不到;靠 runbook + ACL
+    recovery: { how: "docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook", data: "L3 上 Dify/proxy" }
+  - name: windows-vps
+    layer: remote-node
+    area: hands
+    critical: false
+    doctor: { check: declared }
+    recovery: { how: "docs/windows-vps-build-runbook", data: "Codex/a-win 登录态" }
+
+  # ── L4 数据 / 状态 ─────────────────────────────────────────────────────────
+  - name: hermes-home
+    layer: data-store
+    area: brain-memory
+    declared_in: hermes-home
+    critical: true
+    doctor: { check: "backup-age:hermes-home:1" }
+    recovery: { how: "git clone one-creator-notebook 恢复(记忆/skill/profile/cron)", data: "git 备份 ✓" }
+  - name: notebook
+    layer: data-store
+    area: knowledge
+    declared_in: notebook
+    critical: false
+    doctor: { check: "backup-age:notebook:24" }
+    recovery: { how: "notebook-manager repo 恢复", data: "git 备份 ✓" }
+  - name: kanban-db
+    layer: data-store
+    area: kanban
+    declared_in: hermes-home/kanban.db
+    critical: true
+    doctor: { check: declared }   # ★已知无备份(创始人定夺,TODO 在案)
+    recovery: { how: "❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施", data: "无(gitignored)" }
+  - name: router-config
+    layer: data-store
+    area: router
+    declared_in: external/router/cli-proxy-api/config.yaml
+    critical: true
+    doctor: { check: "path:external/router/cli-proxy-api/config.yaml" }
+    recovery: { how: "cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步)", data: "无(含密钥,刻意不备份)" }
