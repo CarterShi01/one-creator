@@ -52,6 +52,7 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`team-core-protocol.md`](team-core-protocol.md) | team/core — 标准声明协议与物化设计(资源协议 + label 体系〔重点 hand〕+ 物化两性质 + 管线) | 0034 · 0036 · 0045 · 0047 · 0048 · 0051 · 0007 |
 | &nbsp;&nbsp;↳ [`team-paradigm.md`](team-paradigm.md) | team 精简范式 — 正交轴 · 资源(标准件/个性化) · 物化↔反向投射 · labels/axes/kind 三轴系 | 0024 · 0034 · 0036 · 0038 · 0039 · 0044 · 0021 · 0009 · 0011 · 0045 · 0046 · 0052 |
 | &nbsp;&nbsp;↳ [`team-roster.md`](team-roster.md) | 团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路 | 0007 · 0024 · 0025 · 0034 · 0035 · 0037 |
+| [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 |
 | [`capability-materialization.md`](capability-materialization.md) | 能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (kind×hand) 物化器现状与缺口 | 0024 · 0036 · 0038 · 0039 · 0045 · 0046 |
 | [`card-sources.md`](card-sources.md) | 卡的源头 — 4 个发起面 + 源头② 借用 CC 的大脑拆卡 | 0020 · 0019 · 0004 |
