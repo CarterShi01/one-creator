@@ -580,10 +580,10 @@ resources:
 - name: codebase-memory
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: 仓库级结构索引/代码图谱(DeusData/codebase-memory-mcp):tree-sitter AST+调用/导入图+内置嵌入模型,index/search_graph/trace_path/get_architecture 等 14 工具,结构问答替代逐文件 grep(读侧 token −99%,arXiv 实测)。只读,与 serena(符号级写/改)互补。单 C 静态二进制,零依赖零 API 费。25.1k★ MIT。
-  mcp: {transport: stdio, endpoint: codebase-memory-mcp, identity: none}
+  mcp: {transport: stdio, endpoint: npx -y codebase-memory-mcp, identity: none}
   metadata:
     source: https://github.com/DeusData/codebase-memory-mcp
-    note: 装法=官方一行 `curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/main/install.sh | bash`(落 ~/.local/bin,须在 PATH);勿用其自带的 agent 自动注册,OC 侧经 roster 投影。索引数据集中 ~/.cache/codebase-memory-mcp/(SQLite,运行态不进 git)。
+    note: 自供给(同 context7 套路):npm 包 bin.js 首启现场拉平台二进制并缓存,零宿主预装、零新物化机制、跨 OS(win/mac/linux npm 自选)。勿用其自带 agent 自动注册,OC 经 roster 投影。索引集中 ~/.cache/codebase-memory-mcp/(SQLite,运行态不进 git)。
 - name: github-mcp
   labels: {kind: mcp, hand: '*', project: '*', division: engineering}
   description: GitHub 官方 MCP(github/github-mcp-server):Issues/PR/Actions-CI/code-scanning/release/projects 的实时 API。补 `skill:github`(gh CLI)够不到的活 CI 遥测、PR review 线程、issue 写回。30.9k★ MIT。
