@@ -64,7 +64,9 @@ last_reconciled: "2026-07-03"
 - **`checkup.prune_report`**:每角色一行 = `派卡数(of role)× 绑定资源数(roster)× 激活资源数(of skill/mcp)`,
   加**声明式休眠规则**(如 `90 天零派卡 → 建议 tier:optional`)。零数据时诚实输出"全员零活动,机制就绪"。
 - **建议不自动执行**:写进 `.oc-suggestions.json`(team-suggestions HITL 通道,webui 浮现);**合/降永远人裁,机器只举手**。
-- **管线自身进 doctor**(ADR 0058):账本新鲜度 + 采集活性(sweep 有没有在跑)各一条 check —— 防"gateway_scrape 式死件"复发(这正是 ADR 0058 review 的教训)。
+- **管线自身进 doctor**(ADR 0058):**采集活性** check(`host-cron:sweep.py` —— sweep cron 有没有被调度)防"gateway_scrape 式死件"复发(ADR 0058 review 的教训)。
+  ⚠️ **刻意不做"账本新鲜度"check**:打磨期 team 未真用、账本本就几乎不增长(正常非故障),做 mtime 阈值会持续假红;
+  "采集在跑"才是真信号,"账本在涨"是团队用起来后的自然结果。
 
 ## 3. 组织:分布的身体,集中的骨架
 

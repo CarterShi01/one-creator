@@ -102,28 +102,67 @@ def resource_health():
 
 
 def usage(days=None):
-    """★STEWARDSHIP 动态信号(ADR 0025 · ecosystem-glue-plan ⑨):per-role 真实派工用量。
-    零新依赖:复用 brain-mcp/kanban_tools 的安全读 API(known_boards/list_cards,内部走 kb.list_tasks)
-    聚合 board 上每 assignee 的派工数 × 状态 → 谁在被用、谁 0 派工(动态下线候选,补静态'孤儿'缺的运行维度)。
-    board 不可达(裸 host/无 vendor)→ 返回 (None, 原因),不影响 checkup 其余部分。
-    注:v1 用 task 级 status;task_runs.outcome 的成功率维度留 deploy 环境(有 live board)再加。"""
+    """★STEWARDSHIP 动态信号:per-role 真实派工用量 = `api.usage.of('role')`(ADR 0059 联邦读面)。
+    role 的使用 = 派卡 = 交易,看板权威(不进账本);of 内部 known_boards×list_cards.assignee。
+    board 不可达 → (None, 原因)。(此前本函数自己 import kanban_tools 且迭代 list_cards dict 键 =
+    静默 None,ADR 0059 实测修正并正名成 of('role')。)"""
+    board = api.usage.of("role")   # {role: 派卡数} 或 None
+    if board is None:
+        return None, "board 不可达(裸 host/无 vendor)—— 用量需在 deploy 环境(有 Hermes board)跑"
+    return {"total": board}, None
+
+
+def prune_report():
+    """休眠修剪信号(ADR 0059 §2):每角色 派卡数 × 绑定资源数 × 激活资源数 → 零活动 = 下线候选。
+    ★只举手不开火:候选写进 .oc-suggestions.json(HITL,webui 浮现),绝不自动合/降。
+    零数据诚实输出「机制就绪,全员零活动」。返回 (rows, dormant, note)。"""
+    rres = api.resolver
+    roster = rres.load_roster(os.path.join(TEAM, "core", "roster.yaml"))
+    roles = [rres.role_view(x, roster) for x in roster.get("roles", [])]
+    board = api.usage.of("role")                    # 派卡(看板);None=board 不可达
+    res_counts = api.usage.usage_counts()           # skill/mcp 激活(账本)
+    rows = []
+    for rv in roles:
+        name = rv["name"]
+        bound = set()
+        for _kind, names in rres.resolve_resources(
+                rres.role_by_name(roster, name), roster).items():
+            bound.update(names)
+        activated = sum(1 for b in bound if res_counts.get(b, 0) > 0)
+        rows.append({"role": name,
+                     "dispatched": (None if board is None else board.get(name, 0)),
+                     "bound": len(bound), "activated": activated})
+    # 休眠规则(声明式):board 可读且零派卡 → 下线候选(建议降 tier:optional,人裁)
+    dormant = ([r for r in rows if r["dispatched"] == 0] if board is not None else [])
+    if board is None:
+        note = "board 不可达 → 无派卡维度;机制就绪,待 deploy 环境有 board 再判休眠"
+    elif not any((r["dispatched"] or 0) for r in rows):
+        note = "全员零派卡(team 还没真用起来)—— 机制就绪,数据随团队跑起来自然来"
+    else:
+        note = f"{len(dormant)} 个零派卡角色 = 下线候选(下方,已写 .oc-suggestions 供 webui 裁决)"
+    return rows, dormant, note
+
+
+def write_prune_suggestions(dormant):
+    """把休眠候选写进 .oc-suggestions.json(HITL 通道,gen-portal _suggestions 浮现)。
+    ★合并不吞并:保留他源(team-builder LLM)建议,只替换本源 source=prune-report 的旧条目。
+    经 oc_paths.oc_ledger 解析路径(绝不自拼,防写错层的历史 bug)。"""
+    led = api.paths.oc_ledger(api.paths.resolve_hermes_home(TEAM), ".oc-suggestions.json", ensure_dir=True)
+    existing = []
+    if os.path.isfile(led):
+        try:
+            existing = [e for e in json.load(open(led, encoding="utf-8")) if isinstance(e, dict)]
+        except Exception:  # noqa: BLE001
+            existing = []
+    kept = [e for e in existing if e.get("source") != "prune-report"]   # 清本源旧条,留他源
+    fresh = [{"id": f"prune-{r['role']}", "source": "prune-report", "kind": "role-dormant",
+              "role": r["role"], "title": f"角色 {r['role']} 零派卡 —— 下线候选(降 tier:optional 或删)",
+              "signal": f"派卡 0 · 绑定资源 {r['bound']} · 激活 {r['activated']}"} for r in dormant]
     try:
-        sys.path.insert(0, os.path.join(os.path.dirname(TEAM), "brain-mcp"))
-        import kanban_tools as kt   # 注:kanban_tools 在 import 时 eager kb()=hermes_native.kb();裸 host 抛 ImportError
-    except Exception as e:
-        return None, f"board 不可达(裸 host/无 vendor:{type(e).__name__})—— 用量需在 deploy 环境(有 Hermes board)跑"
-    from collections import defaultdict
-    counts = defaultdict(lambda: defaultdict(int))   # assignee -> status -> n
-    total = defaultdict(int)
-    try:
-        for b in kt.known_boards():
-            for c in kt.list_cards(board=b, limit=1000):
-                a = (c.get("assignee") or "(未指派)")
-                counts[a][c.get("status") or "?"] += 1
-                total[a] += 1
-    except Exception as e:
-        return None, f"board 查询失败:{type(e).__name__}: {e}"
-    return {"counts": counts, "total": dict(total)}, None
+        json.dump(kept + fresh, open(led, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        return led, len(fresh)
+    except OSError:
+        return None, 0
 
 
 def measure(probe, repeat):
@@ -216,6 +255,20 @@ def main():
             for n, c in sorted(rc.items(), key=lambda kv: -kv[1]):
                 print(f"      {n:24} {c:5}  {'█' * min(c, 30)}")
             print("    → 低用量+高 tier(声明非基础)= 下线候选;高用量 = promote/加固优先(撮合在 resource_pk)")
+
+    # ── 1d. 休眠修剪(ADR 0059;--prune 才跑,零 LLM,只举手写 suggestions)──
+    if "--prune" in sys.argv:
+        rows, dormant, note = prune_report()
+        print("\n【休眠修剪】(ADR 0059,零 LLM · 只举手不开火)")
+        print(f"  {note}")
+        ranked = sorted(rows, key=lambda r: (r["dispatched"] is None, -(r["dispatched"] or 0)))
+        for r in ranked:
+            d = "—" if r["dispatched"] is None else r["dispatched"]
+            print(f"      {r['role']:20} 派卡 {str(d):>4} · 绑定 {r['bound']:2} · 激活 {r['activated']:2}")
+        if dormant:
+            led, n = write_prune_suggestions(dormant)
+            print(f"  ✍ 写 {n} 条下线候选 → {os.path.basename(led) if led else '(写失败)'}"
+                  f"(webui Health 浮现;合/降永远人裁)")
 
     # ── 2. 路由健康 + 稳定混淆 ──
     if not run:
