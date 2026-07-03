@@ -119,8 +119,9 @@ print('   ✓ skills 裁剪为:', ', '.join(want))
 PY
 
   # 5) CC 手(workmode 杠杆②):worker 角色挂 per-profile claude-code(creds 软链→共享 + .claude.json)
-  # CC 手只给 hand != none 的执行座(脑侧 hand:none 座 cto/team-consult/team-discuss 不配 CC 手)。
-  if [ "$hand" != "hermes" ] && [ -d "$HOME_DIR/claude-code" ]; then
+  # 只给 hand==claude-code 的执行座(hermes 座不配;codex 座在 codex 主机经 oc bundle 物化,
+  # 误配 claude-code 目录=错手供给,2026-07-03 加 codex 席位时收准)。
+  if [ "$hand" = "claude-code" ] && [ -d "$HOME_DIR/claude-code" ]; then
     cc="$pdir/claude-code"; mkdir -p "$cc"
     # [-e] 对【断链】返回 false → 旧逻辑会 ln 撞 "File exists" + set -e abort 整脚本。
     # 加 [-L]:已是软链(哪怕断的)就跳过,不重建、不删真凭证。断链=凭证缺失(移过 .hermes),另行补。

@@ -7,6 +7,8 @@ frontend|claude-code
 qa|claude-code
 security|claude-code
 code-reviewer|claude-code
+dev-codex|codex
+code-reviewer-codex|codex
 devops|claude-code
 pm|claude-code
 designer|claude-code

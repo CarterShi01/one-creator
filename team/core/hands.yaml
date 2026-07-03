@@ -200,11 +200,11 @@ hands:
         repo: product-on-purpose/pm-skills
         name: pm-skills-marketplace
   codex:
-    status: planned
+    status: planned   # 2026-07-03 落点改 Mac(创始人机,核心 tailnet 内);席位已建(dev-codex/code-reviewer-codex),Mac onboarding 跑通后翻 active
     binary: codex
     config_dir_env: CODEX_HOME
     profile_root: hermes-home/profiles/<role>/codex
-    creds: {mode: per-engine, note: "OpenAI 账号;中国/封号风险见 remote-hand-bridge §2"}
+    creds: {mode: per-engine, note: "OpenAI 账号,创始人 Mac 本机自登;oc 只检测绝不搬运凭证(封号线)"}
     config:
       kind: skills
       source: roster.yaml(roles.skills)   # 同 CC:skill 真相源是 roster;无单独 codex-skills.yaml
@@ -231,28 +231,28 @@ hands:
       adapter: codex                     # 派发器平台名 = bridge/codex/apply.sh
     invoke:
       local: "CODEX_HOME=${dir} codex exec ${brief}"
-      remote: "MCP-over-HTTP(brain-mcp :8930 worker 面;codex mcp add --url 原生直连,跨机经 tailnet)"
+      remote: "MCP-over-HTTP(brain-mcp :8930 worker 面;codex mcp add --url 原生直连,Mac 经核心 tailnet 直达)"
     permission_modes: [suggest, auto-edit, full-auto]   # 近似,以 Codex 版本为准
-    routing: "targeted / 1-2 文件 / 快速修复 / 原型 → Codex"
-    caveat: "跨机:codex 在 Windows VPS(CODEX_HOME=C:\\Users\\<u>\\.codex),OC 经 git 契约 + a-win 桥;物化在 Codex 主机本地跑(见 docs/codex-onboarding-runbook.md)"
+    routing: "targeted / 1-3 文件 / 快速修复 / 原型 / 第二意见评审 → Codex(席位 dev-codex / code-reviewer-codex)"
+    caveat: "跨机:codex 在创始人 Mac(核心 tailnet;CODEX_HOME=~/.codex),物化在 Mac 本地跑 oc 客户端拉 codex bundle(见 docs/codex-onboarding-runbook.md);2026-07-03 前的落点是 Windows VPS(已改,Windows 桥 a-* 仍可从 Mac 经 tailnet 驱)"
     # card — team_hands 能力卡(§8.1)
     card:
       display: "Codex CLI"
       role: executor
-      maturity: planned                  # status: planned → team_hands 标 planned(未真接)
+      maturity: planned                  # status: planned → team_hands 标 planned(Mac onboarding 跑通后翻)
       excels_at:                         # ★本征强项:Codex 对 CC 的绝对优势
-      - 原生 Windows / 桌面环境 —— CC 在 Linux 容器碰不到 Windows GUI;桌面/登录态/UIA 操作 Codex 独有
-      - o 系列推理,targeted 小改 / 快速原型更快更省
-      - 模型多样性(OpenAI,非 Anthropic)→ 第二意见 / 不单一供应商
+      - 模型多样性(OpenAI GPT/o 系,非 Anthropic)→ 第二意见评审 / 交叉验证抓单模型盲区 / 不单一供应商
+      - targeted 小改 / 快速原型更快更省
+      - macOS 本机环境(创始人 Mac:本地文件/应用;CC 在 Ubuntu 容器够不到)
       strengths:                         # OC 用法边界(我构建的)
-      - 经远程手桥(a-win/a-cu/a-browser)驱 Windows 桌面
-      - 原生 streamable-HTTP MCP 直连 brain-mcp(无需 mcp-proxy)
+      - 原生 streamable-HTTP MCP 直连 brain-mcp(无需 mcp-proxy;Mac 经 tailnet)
+      - 可跨机驱 Windows 手桥(a-win/a-cu/a-browser,http over tailnet)
       constraints:
       - 无 hook → 降级成 AGENTS.md standing 指令(装不了 PreToolUse 门)
-      - OpenAI 账号(中国/封号风险);跨机经 git 契约 + a-win 桥
+      - OpenAI 账号(封号风险,本机自登);工作树在 Mac 本地 clone,与核心机经 git 交接
       seat: {supports: [skill, mcp, rules]}
-      when_to_use: "targeted/1-2 文件/快速修复/原型;Windows 桌面操作"
-      probe: {kind: tcp, target: "${OC_WIN_TS_IP}:8930"}   # Codex 侧直连 brain-mcp worker 面;tailnet 可达=likely online
+      when_to_use: "targeted/1-3 文件/快速修复/原型(dev-codex);第二意见交叉评审(code-reviewer-codex);Mac 本机操作"
+      probe: {kind: tcp, target: "${OC_TS_IP}:8930"}   # Codex(Mac)直连 brain-mcp worker 面;tailnet 可达=likely online
 
   # 未来引擎模板:复制一条,填 config_dir_env / config.kind+source / invoke / routing 即接入。
   # <future-engine>:
