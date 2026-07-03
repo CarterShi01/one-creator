@@ -1,7 +1,25 @@
 # `idp-standards/records/reference/` —— 开源参考(借心智,不照搬)
 
-> 同 `team/reference/` 的角色:ADR-as-code 标准的上游参考。目前以**指针**形式收录(需要时再 vendored 进来);
-> 我们的 `schema/` + `scripts/` 已综合下列结论,守 glue-only 不引重型工具。
+> 同 `team/reference/` 的角色:records 标准的上游参考,**跟着消费者住**(不进 team/reference)。
+> 收录分两档:**镜像源**(下表①,submodule + 注册表 + miner,定期挖)与**指针参考**(下表②,只留链接与结论)。
+
+## ① 镜像源(miner 机制,ADR 0061 ⑥;形制照抄 team/reference)
+
+真相在 [`sources.yaml`](sources.yaml)(过 `sources.schema.json`):每源 = `id/repository/ref/license/mined_for/status/miner_skill`。
+两面分流(判据同 team 四面:产出是数据还是机器代码):**genre-template** = 文种模板/schema 蓝本 → `../templates/`(数据面·有门 promote)· **lifecycle-method** = 生命周期/治理机制想法 → 只提案出 ADR(机制面)。
+
+| id | 命中面 | status | 一句话 |
+|---|---|---|---|
+| `spec-kit` | genre-template(spec/plan/tasks/checklist) | adopted | GitHub 官方 SDD 三件套=工作面模板底(不挖 CLI/slash/constitution) |
+| `bmad` | genre-template(story/report)+ lifecycle-method | concepts-borrowed | story 上下文内嵌契约→tasks 模板;checklist→report;不挖 persona/编排(双面源,team 面另登记) |
+
+- 刷镜像:`./sync-source.sh <id>`(或 `--all`)→ 拉上游 + 回写 ref;**上游 diff 经 `learn-from-<id>` miner 有门 re-promote,不自动跟随**。
+- 加一源三步:① sources.yaml 注册 ② `git submodule add` 镜像 ③ 照 `team/reference/reference-miner-template.md` 写 miner skill。
+- vendored 产物(`../templates/work/*.md`)头部带 provenance 注释(`source: <id>@<sha>:<path>`)。
+
+## ② 指针参考(需要时再 vendored)
+
+我们的 `schema/` + `scripts/` 已综合下列结论,守 glue-only 不引重型工具。
 
 | 项目 | 借什么 | license |
 |---|---|---|
