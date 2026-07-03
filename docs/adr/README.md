@@ -63,3 +63,5 @@
 | [0057](0057-doc-lifecycle-status-canon-generated-index-toplevel-docs.md) | 文档生命周期:status 受控字段 + canon 唯一仲裁 + 索引生成化 + 顶层 docs 纳管(runbook 升一等 kind;ADR 子系统零改动) | ✅ accepted | 2026-07-03 | founder, architect |  |
 | [0058](0058-system-topology-infra-bucket-doctor-scripts-dissolve.md) | 系统拓扑 as-code:infra/ 桶 + system.yaml 五层清单 + doctor 漂移体检 + 解散 scripts/ 抽屉 | ✅ accepted | 2026-07-03 | founder, architect |  |
 | [0059](0059-usage-telemetry-federated-read-face-single-sweep-dormant-prune.md) | 用量遥测:一信封 + 合流点探头 + 联邦读面(role 自看板/资源自账本)+ 单采集入口 + 休眠修剪机制 | ✅ accepted | 2026-07-03 | founder, architect |  |
+| [0060](0060-agentgateway-in-hand-data-path-per-profile-route.md) | agentgateway 接进手的数据路径:per-profile 路由物化(兑现 0047 收窄) | ✅ accepted | 2026-07-03 | founder, architect |  |
+| [0061](0061-records-work-plane-two-planes-one-protocol.md) | records 第二平面:工作面(workdocs)—— 两面一协议 + 文种注册表 + per-division 文种包 + miner 机制推广到 records/reference | 🟡 proposed | 2026-07-04 | founder, architect |  |
