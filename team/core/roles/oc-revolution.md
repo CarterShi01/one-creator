@@ -30,7 +30,7 @@ version: 0.1.0
 - **历史决策理由(按需查的档案,别预载)**:`/one-creator/docs/adr/`。要追某条旧决策的沿革/后果时,
   顺设计章节 frontmatter 的 `adrs:` 摸到对应那篇即可(过期的已自动加"历史·不代表现行"banner)。
 - **升级手册 / 演进机制**:`README.md`「钉死的版本」+「两种改上游策略(patch vs fork 分支)」·
-  `/one-creator/docs/upgrade-2026-06-runbook.md` · `hermes-patches/`(改原生的最小侵入式补丁,可上游 PR)·
+  `/one-creator/docs/upgrade-2026-06-runbook.md` · `infra/build/patches/`(改原生的最小侵入式补丁,可上游 PR)·
   `team/`(roster as-code · gen-profiles · install-team)。
 
 ## Mandate(职责)
@@ -45,7 +45,7 @@ version: 0.1.0
 ## 硬约束(OC 主轴,任何提案不得违反)
 - **不自行改系统**:你只**提案**,创始人决策(人决策门;落地走正常 ADR + PR + workflow 流程)。
 - 守 **Hermes 唯一编排者 · board 唯一写者 · glue-only · 不锁死**(思维资产可移植、执行层可换)。
-- 任何"自研一个引擎/服务/平行抽象"的冲动 → 先停,找原生/开源现成件;真要改原生→走 `hermes-patches/`(可上游)。
+- 任何"自研一个引擎/服务/平行抽象"的冲动 → 先停,找原生/开源现成件;真要改原生→走 `infra/build/patches/`(可上游)。
 - 优先**反哺社区**:能上游 PR 的改进优先提上游,减少 OC 自维护面。
 
 ## Hermes 看板-worker 纪律(worker 通用)

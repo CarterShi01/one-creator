@@ -22,7 +22,7 @@
 
 **✅ 已切换 + 真往返 VERIFIED(2026-06-23)**:停 LangBot → 原生 adapter 接管同 app → 真飞书 @bot 消息 →
 原生收 → `default` profile 处理 → 回原群原线程。切换中发现镜像缺 `lark_oapi` 包(原生没启真因之一),
-已烤进 `docker/hermes-agent/Dockerfile`(扛 force-recreate)。
+已烤进 `infra/build/hermes-agent/Dockerfile`(扛 force-recreate)。
 
 **已验证的飞书激活配置(item 4:配置入 repo,密钥仍留 live .env):**
 
@@ -39,7 +39,7 @@ FEISHU_ALLOWED_USERS=<创始人 ou_id>            # 只放行创始人(本人/�
 FEISHU_HOME_CHANNEL=<MongoAI群 chat_id oc_...>  # 回复 fallback(脑默认回原群)
 ```
 
-`docker/hermes-agent/Dockerfile`(持久化 lark-oapi):
+`infra/build/hermes-agent/Dockerfile`(持久化 lark-oapi):
 ```dockerfile
 RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache lark-oapi
 ```

@@ -33,7 +33,7 @@ components:
   - name: host-cron-notebook-backup
     layer: host
     area: notebook
-    declared_in: infra/ops/notebook-backup.sh   # W3 迁后路径(迁前=scripts/)
+    declared_in: external/notebook/notebook-backup.sh   # W3 迁后路径(迁前=scripts/)
     critical: false
     doctor: { check: "host-cron:notebook-backup.sh" }
     recovery: { how: "crontab 加行(见 docs runbook)", data: "脚本随 repo" }
@@ -94,7 +94,7 @@ components:
     declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-agentgateway" }
-    recovery: { how: "include 入主 compose + up.sh", data: "config 由 gen-gateway-config.py 生成" }
+    recovery: { how: "docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排)", data: "config 由 gen-gateway-config.py 生成" }
   - name: derper
     layer: compose
     area: tailscale-relay

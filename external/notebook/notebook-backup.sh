@@ -6,11 +6,11 @@
 # GitHub(notebook-manager)当枢纽。commit 本地 → pull --rebase 拉远端/Obsidian → push;
 # 冲突干净 abort 报警,绝不静默覆盖(同 hermes-home/scripts/backup.sh 的纪律)。
 #
-# 在 host 跑(host 有 git@github SSH 认证)。手动:bash scripts/notebook-backup.sh
+# 在 host 跑(host 有 git@github SSH 认证)。手动:bash external/notebook/notebook-backup.sh
 # 自动:host crontab(如 */15 * * * *)或等学习回路上线时挂。stdout 约定:正常静默,出错才打印。
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 NB="$ROOT/notebook"
 cd "$NB" || { echo "[nb-backup] 无 $NB"; exit 1; }
 [ -d .git ] || { echo "[nb-backup] $NB 不是 git 仓"; exit 1; }

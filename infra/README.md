@@ -10,14 +10,14 @@
 |---|---|---|---|---|
 | `docker-daemon` | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
 | `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
-| `host-cron-notebook-backup` | notebook |  | infra/ops/notebook-backup.sh | crontab 加行(见 docs runbook) |
+| `host-cron-notebook-backup` | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
 
 ### L1 常驻栈
 
 | 组件 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|
-| `agentgateway` | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | include 入主 compose + up.sh |
+| `agentgateway` | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
 | `brain-mcp` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `cli-proxy-api` | router | ★ | docker-compose.yml | infra/ops/up.sh |
 | `derper` | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |

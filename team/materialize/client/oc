@@ -6,6 +6,7 @@
 #   oc join [slug]   接入本项目(建锚 + registry + board + 惰性确保机器前置)。= 旧 oc-init 语义。
 #   oc sync          声明变了刷新 env(对比脑端 manifest 版本,已最新则 no-op)。= 旧 oc-init --fresh。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
+#   oc chat [...]    跟大脑对话(= 旧 scripts/oc,仅脑宿主;透传 hermes CLI)。
 #
 # 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
 #   ① 有 repo(创始人本机 / 核心区手):直读 repo,委派 team/materialize/install/oc-init.sh(证过的语义)。
@@ -112,11 +113,24 @@ cmd_doctor() {
   echo "  brain-mcp 注册:$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || echo '未注册(oc join 会挂)')"
 }
 
+cmd_chat() {
+  # oc chat —— 跟大脑对话(= 旧 scripts/oc,ADR 0058 合并)。仅脑宿主可用:透传容器里的 hermes CLI。
+  # webui 看板和这个 CLI 跑同一个大脑、共享 hermes-home(记忆/profile/session)。换入口,不换脑。
+  # 裸跑 = 交互 chat;透传任意 hermes 子命令(profile/kanban/cron/…)。OC_SERVICE 覆盖(默认 hermes-agent)。
+  local svc="${OC_SERVICE:-hermes-agent}" repo
+  command -v docker >/dev/null 2>&1 || { echo "oc chat 仅在脑宿主可用(需 docker + $svc 容器);远端手用 join/sync/doctor" >&2; exit 2; }
+  repo="$(_find_repo)" || repo="$(pwd)"   # compose 文件在 repo 根
+  cd "$repo" || exit 1
+  local tty; if [ -t 0 ] && [ -t 1 ]; then tty=(-it); else tty=(-T); fi
+  exec docker compose exec "${tty[@]}" "$svc" hermes "$@"
+}
+
 case "${1:-}" in
   join)   shift; cmd_join "$@" ;;
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
+  chat)   shift; cmd_chat "$@" ;;
   ""|-h|--help)
     sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(用 join / sync / doctor)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(用 join / sync / doctor / chat)" >&2; exit 2 ;;
 esac

@@ -1,4 +1,4 @@
-# `docker/derper/` —— 自建 Tailscale DERP 中继
+# `infra/build/derper/` —— 自建 Tailscale DERP 中继
 
 让【中国手机/Mac】经 Tailscale 连本机(新加坡)时有一个**本机 DERP 兜底**:官方 DERP 墙内不稳,
 自建的就在新加坡机、公网可达 → 直连打不通时走它中继,私域(relay / notebook / webui 全留 tailnet)
@@ -37,8 +37,8 @@ sudo ufw allow 3478/udp      # STUN(NAT 打洞)
 ### 4) Build + 起(claude-user 在 docker 组,无需 sudo)
 ```bash
 cd ~/workspace/one-creator
-docker compose -f docker-compose.derper.yml up -d --build
-docker compose -f docker-compose.derper.yml logs -f oc-derper   # 期望:derper 起在 :8443,STUN :3478
+docker compose -f infra/compose/docker-compose.derper.yml up -d --build
+docker compose -f infra/compose/docker-compose.derper.yml logs -f oc-derper   # 期望:derper 起在 :8443,STUN :3478
 ```
 
 ### 5) 在 Tailscale ACL 注册这个自建 DERP(admin 控制台:https://login.tailscale.com/admin/acls)
@@ -76,7 +76,7 @@ tailscale debug derp 900        # 对自建 DERP 做连通/延迟探测
 
 ## 续期 / 维护
 - LE 证书续期后(`certbot renew`),**重启本容器**让 derper 重读新证书:
-  `docker compose -f docker-compose.derper.yml restart oc-derper`(可挂个 deploy-hook 自动 restart)。
+  `docker compose -f infra/compose/docker-compose.derper.yml restart oc-derper`(可挂个 deploy-hook 自动 restart)。
 - 升级 tailscale 时,把 Dockerfile 的 `@v1.98.4` 同步钉到新版,重新 `--build`。
 
 ## 上线前 TODO

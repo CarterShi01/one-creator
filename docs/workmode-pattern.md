@@ -87,7 +87,7 @@ Hermes 的 terminal 子进程**已经**把 `HOME` 设成 per-profile
 
 ## 5. 范例:Claude Code 的 WorkMode(已落地)
 
-**shim(就地替换,登录/非登录 shell 都命中)** —— `docker/hermes-agent/Dockerfile` & `docker/hermes-webui/Dockerfile`:
+**shim(就地替换,登录/非登录 shell 都命中)** —— `infra/build/hermes-agent/Dockerfile` & `infra/build/hermes-webui/Dockerfile`:
 ```dockerfile
 RUN set -eux; REAL="$(command -v claude)"; \
     mv "$REAL" "$REAL.real"; \

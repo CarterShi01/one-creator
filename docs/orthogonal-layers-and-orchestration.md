@@ -47,7 +47,7 @@ last_reconciled: "2026-07-03"
 | **Kanban**(协作轴) | 跨角色任务流转 | 每项目 1 块 board | 交接 = 一行 SQLite,人和任何 profile 都能读改 |
 | **CLAUDE.md / roadmap** | 项目上下文 | 每 repo 一份 | 上下文载体,**不是正交轴** |
 
-> 可视化入口:**hermes-webui 看板**(http://127.0.0.1:8787),和 CLI(`./scripts/oc`)**跑同一个脑**(`README.md:97`)。
+> 可视化入口:**hermes-webui 看板**(http://127.0.0.1:8787),和 CLI(`oc chat`)**跑同一个脑**(`README.md:97`)。
 > ⚠️ 这套里**没有 "hermes-studio"**;"看流程"看的就是这个看板。
 
 ---

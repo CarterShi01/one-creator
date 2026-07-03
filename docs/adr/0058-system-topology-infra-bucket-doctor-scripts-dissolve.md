@@ -72,7 +72,10 @@ external 各功能区 compose **原地不动、自持网络**;各层保留原生
 ## Verification
 
 - 机制:doctor 对每层至少一条 check,红绿例 selftest;gen-system-view 幂等;system.yaml 合 schema。
-- 迁移:全仓 `grep -rn 'scripts/|docker/|deploy/|hermes-patches/'`(排除 vendor/.gen)零残留旧路径;
-  `docker compose config` 迁前迁后服务集合一致;宿主 crontab 三行指向新路径;e2e 绿;check_doc_drift 加旧路径 deny 后绿。
+- 迁移:**活代码/文档**(README/CLAUDE/live docs/compose/scripts/team)零残留旧路径;
+  **冻结档案不动**——`docs/adr/`(决策记录,应引决策时路径)与 `docs/research/`(去锚定归档)保持历史原样,
+  不为"零残留"篡改历史(与 ADR 0057 生命周期一致)。`docker compose config` 迁前迁后服务集合一致;
+  宿主 crontab 两行(learning-heartbeat + notebook-backup;lark-refresh 未在 live crontab)指向新路径;
+  check_doc_drift 加旧路径 deny 后绿;各脚本换深度后 `$REPO/$ROOT` 解析正确(实测)。
 - 恢复:临时环境按清单 L0→L4 恢复,doctor 全绿 = 完成。
 - 状态:根一级目录 11→9;`scripts/` 不存在;`ls docs/` 无 .bak。

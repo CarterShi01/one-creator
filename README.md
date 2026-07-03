@@ -13,7 +13,7 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 
 | 组件 | 来源 | 钉法 | 值 |
 |---|---|---|---|
-| Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `3c231eb3979ab9c57d5cd6d02f1d577a3b718b43`（tag `v2026.6.5`；OC 改动只在 `hermes-patches/`，build 时打） |
+| Hermes Agent | fork `github.com/CarterShi01/hermes-agent`（上游 `NousResearch/hermes-agent`） | git commit | `3c231eb3979ab9c57d5cd6d02f1d577a3b718b43`（tag `v2026.6.5`；OC 改动只在 `infra/build/patches/`，build 时打） |
 | hermes-webui | fork `github.com/CarterShi01/hermes-webui`（上游 `nesquena/hermes-webui`） | git commit | `c5992af4fed23595b4c3e39896b5115a569b17e3`（`oc-deploy` 分支:upstream/master v0.51.372+ merge OC 改动;详见 `docs/upgrade-2026-06-runbook.md`） |
 | CLIProxyAPI | Docker Hub `eceasy/cli-proxy-api` | image digest | `sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3` |
 | SilverBullet(notebook 编辑器) | GHCR `ghcr.io/silverbulletmd/silverbullet` | image digest | `2.8.1` = `sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d` |
@@ -24,11 +24,11 @@ Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、Silve
 两个上游已 fork 到自己名下做 durability(上游消失也不影响构建):`origin`=自己的 fork、`upstream`=社区。
 **升级 = 改钉子(有意为之,不自动漂移),流程见 [docs/upgrading.md](docs/upgrading.md)。**
 
-> ⚠️ **镜像分两层:`:base`(从 `vendor/<svc>/` 烤,含 webui 的 `static/`、`index.html`)+ 薄 `:cc` overlay(`docker/<svc>/`)。**
-> **改了 `vendor/` 里的源码(例如给 webui 加面板:`vendor/hermes-webui/static/*.js`、`index.html`)必须用 `scripts/up.sh` 重建 base** ——
-> `scripts/up.sh` 第 1 步 `docker build … ./vendor/hermes-webui` 才会把 static 烤进 `:base`。
+> ⚠️ **镜像分两层:`:base`(从 `vendor/<svc>/` 烤,含 webui 的 `static/`、`index.html`)+ 薄 `:cc` overlay(`infra/build/<svc>/`)。**
+> **改了 `vendor/` 里的源码(例如给 webui 加面板:`vendor/hermes-webui/static/*.js`、`index.html`)必须用 `infra/ops/up.sh` 重建 base** ——
+> `infra/ops/up.sh` 第 1 步 `docker build … ./vendor/hermes-webui` 才会把 static 烤进 `:base`。
 > **光 `docker compose up -d --build` 只重建 `:cc` overlay,不会重烤 base → vendor 改动不进镜像、页面看不到变化**(典型症状:加了新 tab 但 UI 不出现)。
-> 改完别忘**浏览器硬刷新**(清 `index.html` 缓存)。只改 `docker/<svc>/` overlay 时,才可以只 `docker compose up -d --build <svc>`。
+> 改完别忘**浏览器硬刷新**(清 `index.html` 缓存)。只改 `infra/build/<svc>/` overlay 时,才可以只 `docker compose up -d --build <svc>`。
 
 ### 准备 vendor/(若是新检出本仓库)
 
@@ -54,7 +54,7 @@ git -C vendor/hermes-studio checkout c4382cfe7fa4eaf36a773f9c86fb6d269645316a
 | | hermes-agent | hermes-webui |
 |---|---|---|
 | OC 改动量 | **1 个补丁,~70 行,1 文件**(dispatcher handoff 钩子) | **21 commit,16 文件,~5400 行**(kanban-graph DAG、team 面板 P1-P4、pure-chat) |
-| 存哪 | `hermes-patches/*.patch`(**进本仓库**) | fork 的 `oc-deploy` 分支(进 `CarterShi01/hermes-webui`,**不进本仓库**) |
+| 存哪 | `infra/build/patches/*.patch`(**进本仓库**) | fork 的 `oc-deploy` 分支(进 `CarterShi01/hermes-webui`,**不进本仓库**) |
 | vendor checkout | 干净上游 tag(**无** OC commit) | `oc-deploy` 分支(**含** OC commit) |
 | up.sh 怎么做 | build 前 `git apply` 幂等打补丁 | 直接 build `oc-deploy` 工作树(无 patch 步) |
 | 升级形态 | patch-only(pin 是干净上游祖先,零冲突) | `git merge upstream/master` 解冲突 |
@@ -98,10 +98,10 @@ cp external/router/cli-proxy-api/config.example.yaml external/router/cli-proxy-a
 export UID=$(id -u) GID=$(id -g)
 
 # 4) build + 起全部服务(2 个 build:hermes-agent/webui;其余钉 digest 直拉:cli-proxy-api/oauth-haiku-shim/silverbullet/playwright-mcp)
-./scripts/up.sh        # 取代裸 `docker compose up -d --build`
+./infra/ops/up.sh        # 取代裸 `docker compose up -d --build`
 
 # 5) 接通 gateway 健康探针(消除 webui 假 "Gateway not running";幂等,缺 API_SERVER_KEY 会自动生成)
-./scripts/ensure-api-server.sh
+./infra/ops/ensure-api-server.sh
 ```
 
 看板:打开 http://127.0.0.1:8787 ·
@@ -135,20 +135,20 @@ cd <你的项目目录> && claude      # 进去 my_work 拉活 / plan_request �
 
 webui 和 CLI **跑的是同一个大脑** —— 都共享 `./hermes-home`(记忆 / profile / session)。
 CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** hermes CLI 住在 `hermes-agent`
-容器里;`scripts/oc` 只是免去手敲 `docker compose exec -it hermes-agent hermes …` 的长前缀,
+容器里;`oc chat` 只是免去手敲 `docker compose exec -it hermes-agent hermes …` 的长前缀,
 参数原样透传(裸跑 = 进交互对话,默认子命令就是 `chat`)。
 
 ```bash
-./scripts/oc                 # 跟大脑交互对话
-./scripts/oc -p devops       # 指定 profile(角色)
-./scripts/oc --tui           # 全屏 TUI
-./scripts/oc -c              # 续接上一次 session
-./scripts/oc chat "看下今天的待办"   # 一次性问一句(可被管道/脚本调用)
-./scripts/oc profile list    # 任意 hermes 子命令:profile / kanban / cron / doctor …
+oc chat                 # 跟大脑交互对话
+oc chat -p devops       # 指定 profile(角色)
+oc chat --tui           # 全屏 TUI
+oc chat -c              # 续接上一次 session
+oc chat chat "看下今天的待办"   # 一次性问一句(可被管道/脚本调用)
+oc chat profile list    # 任意 hermes 子命令:profile / kanban / cron / doctor …
 ```
 
 有 TTY(人在终端)自动走交互 `-it`,被管道/脚本调用自动走非交互 `-T`。
-想用 webui 容器里的 hermes:`OC_SERVICE=hermes-webui ./scripts/oc`。
+想用 webui 容器里的 hermes:`OC_SERVICE=hermes-webui oc chat`。
 
 ### 记忆备份:Hermes 原生 cron(无自写 daemon)
 
@@ -203,7 +203,8 @@ CLI 里聊的,看板里能看到,反之亦然。**换入口,不换脑。** herme
 | `vendor/` | 第三方 · **源码**(我们 build) | hermes-agent(脑)、hermes-webui(看板) |
 | `external/` | 第三方 · **预构建服务**(只配置,不 build),+ 包裹/补足它们的**薄 glue**;按**功能区**分目录 | router 功能区(`cli-proxy-api` + 自研 `oauth-haiku-shim`)、notebook/silverbullet(壳) |
 | `hermes-home/` | **大脑运行时**(Hermes 原生 home) | config / SOUL / memories / skills / plugins / cron |
-| repo 根:`docker/` `deploy/` `scripts/` `docs/` | **我们写的** 构建 / 部署 / 胶水 / 文档 | Dockerfile、nginx、up.sh、手册 |
+| `infra/` | **系统拓扑**(让系统跑起来:build/compose/deploy/operate)+ `system.yaml` 五层清单 + `ops/doctor.py` 体检 | Dockerfile · nginx · up.sh · 副栈 compose · 系统体检(ADR 0058) |
+| repo 根:`docs/` | **我们写的** 文档(记录四类 + runbook/reference) | 设计/ADR/手册 |
 | `oc-hands-workspace/` | **手的产物**(脑之外) | 各项目代码仓 |
 
 > 加新东西时只问一句:**「它是什么形态?」**(源码?预构建服务?大脑运行时?),不问「它是什么角色」。
@@ -236,10 +237,13 @@ one-creator/
     plugins/runlog-export/   # 对话 transcript → memories/runlogs
     scripts/backup.sh        # Hermes no_agent cron 调用:commit + push(版本控制)
     memories/  cron/         # 大脑记忆 + 定时任务(版本控制)
-  docker/                    # hermes-agent / hermes-webui 的 CC overlay Dockerfile
-  deploy/nginx/              # nginx 站点配置
-  docs/                      # 操作手册:upgrading / remote-access / claude-code / subscription / pitfalls
-  scripts/                   # up.sh(两层 build)· oc(命令行入口:透传到容器里的 hermes CLI)
+  infra/                     # ★系统拓扑(ADR 0058)★ 让系统跑起来
+    system.yaml              # 五层组件清单(单一声明源;gen-system-view/doctor 读它)
+    build/                   # 镜像 overlay(hermes-agent/webui/lark-mcp)+ patches/(vendor 补丁)
+    compose/                 # 副栈:derper · happy(独立生命周期,自持网络)
+    deploy/nginx/            # nginx 站点配置(模板;conf 宿主侧权威)
+    ops/                     # up.sh(两层 build)· doctor.py(体检)· gen-system-view.py · ensure-api-server.sh · learning-heartbeat.sh
+  docs/                      # 记录(design/adr/research/product)+ 顶层 runbook/reference
   vendor/                    # 上游 fork 源码(gitignore,按上面 commit 检出)
 ```
 

@@ -12,7 +12,7 @@
 | 子目录 | 作用 | 来源 | transport / 消费者 | 端点 / 拉起方式 | 配置在哪 |
 |---|---|---|---|---|---|
 | `playwright/` | **浏览器自动化**(开页、点选、填表、截图、读 DOM/可达性树) | 第三方 OSS 微软官方 `mcr.microsoft.com/playwright/mcp`(钉 digest) | **HTTP / 常驻服务** | 内网 `http://playwright-mcp:8931/mcp`(宿主调试 `127.0.0.1:8931`) | 根 `docker-compose.yml` 的 `playwright-mcp` |
-| `lark/` | **飞书**(收发 IM、日历、读文档/wiki/多维表格) | 第三方 OSS `@larksuiteoapi/lark-mcp`(从 `docker/lark-mcp/` build,vendor 官方含 gnome-keyring) | **HTTP 常驻服务**(用户身份) | 内网 `http://lark-mcp:3000/mcp`(无宿主端口) | `docker-compose.yml` 的 `lark-mcp` + 根 `.env` 凭证 + named volume `lark-data` |
+| `lark/` | **飞书**(收发 IM、日历、读文档/wiki/多维表格) | 第三方 OSS `@larksuiteoapi/lark-mcp`(从 `infra/build/lark-mcp/` build,vendor 官方含 gnome-keyring) | **HTTP 常驻服务**(用户身份) | 内网 `http://lark-mcp:3000/mcp`(无宿主端口) | `docker-compose.yml` 的 `lark-mcp` + 根 `.env` 凭证 + named volume `lark-data` |
 
 > 两台都是 **HTTP 常驻服务 → 注册给大脑(Hermes config.yaml 的 mcp_servers)**,但消费者口径上
 > playwright 也注册给「手」(下面那节讲)。lark 用**用户身份**(OAuth + 持久令牌),首次需一次登录,

@@ -22,7 +22,7 @@ export UID=$(id -u) GID=$(id -g)
 docker compose up -d        # 让密码生效(webui 重建)
 
 # 2) 切 nginx(会让 chat-graph 不再经该域名访问;chatgraph 站点文件保留可回滚)
-sudo cp deploy/nginx/enjoyapier.cloud.conf /etc/nginx/sites-available/one-creator
+sudo cp infra/deploy/nginx/enjoyapier.cloud.conf /etc/nginx/sites-available/one-creator
 sudo ln -sf /etc/nginx/sites-available/one-creator /etc/nginx/sites-enabled/one-creator
 sudo rm -f /etc/nginx/sites-enabled/chatgraph
 sudo nginx -t && sudo systemctl reload nginx
@@ -37,7 +37,7 @@ sudo ln -sf /etc/nginx/sites-available/chatgraph /etc/nginx/sites-enabled/chatgr
 sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemctl reload nginx
 ```
 
-可选加固:`deploy/nginx/enjoyapier.cloud.conf` 里有 `allow <你的IP>; deny all;` 段,取消注释做 IP 白名单。
+可选加固:`infra/deploy/nginx/enjoyapier.cloud.conf` 里有 `allow <你的IP>; deny all;` 段,取消注释做 IP 白名单。
 
 ---
 
@@ -45,7 +45,7 @@ sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemc
 
 **子域名,不是路径**。`enjoyapier.cloud/notebook` 走不通——SilverBullet 不支持子路径部署
 (静态资源不带前缀 → 404,已知限制)。所以单开子域名 `notebook.enjoyapier.cloud` 反代到 `127.0.0.1:3000`。
-站点文件:`deploy/nginx/notebook.enjoyapier.cloud.conf`。
+站点文件:`infra/deploy/nginx/notebook.enjoyapier.cloud.conf`。
 
 > ⚠️ 暴露的是**纯 md 知识库(大脑/手直接读的文件)+ 能跑 Space Lua 的应用**。篡改 notebook =
 > 给大脑/手喂指令(**prompt injection**);Lua = 代码执行。**必须**:① 应用密码 `SB_USER`
@@ -54,8 +54,8 @@ sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemc
 
 **一键(推荐)**:先备好 ①DNS A 记录 ②`.env` 的 `SB_USER`(强口令),然后在 VPS 上:
 ```bash
-sudo ./scripts/notebook-public-up.sh                 # 仅密码模式(最简,同 webui 的暴露姿势)
-sudo ./scripts/notebook-public-up.sh <IP> [更多...]  # 想再叠加 IP 白名单才传 IP
+sudo ./external/notebook/notebook-public-up.sh                 # 仅密码模式(最简,同 webui 的暴露姿势)
+sudo ./external/notebook/notebook-public-up.sh <IP> [更多...]  # 想再叠加 IP 白名单才传 IP
 # 封装:certbot 扩证书 + 生成网关 include + 装站点 + nginx reload + 自测。幂等可重跑。
 ```
 基线是 `SB_USER` 应用密码(+ TLS + 限速);IP 白名单是可选叠加。想要 **mTLS**(最强,换网不受影响)
@@ -73,7 +73,7 @@ export UID=$(id -u) GID=$(id -g)
 docker compose up -d silverbullet      # 让 SB_USER 生效
 
 # 4) 启用站点 —— ⚠️ 启用前先在 conf 里取消 A(IP 白名单)或 B(mTLS)之一并填好
-sudo cp deploy/nginx/notebook.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-notebook
+sudo cp infra/deploy/nginx/notebook.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-notebook
 sudo ln -sf /etc/nginx/sites-available/oc-notebook /etc/nginx/sites-enabled/oc-notebook
 sudo nginx -t && sudo systemctl reload nginx
 
@@ -127,7 +127,7 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 **默认 `docker compose up -d` 不起 Studio**,只有显式 `--profile studio` 才 build+起。
 前提:已按 README 钉子 `git clone` Studio 到 `vendor/hermes-studio`。
 
-### 暴露步骤(在 VPS 上,手动分解;站点文件:`deploy/nginx/studio.enjoyapier.cloud.conf`)
+### 暴露步骤(在 VPS 上,手动分解;站点文件:`infra/deploy/nginx/studio.enjoyapier.cloud.conf`)
 ```bash
 # 1) DNS:加 A 记录 studio.enjoyapier.cloud → 本机公网 IP(或 *.enjoyapier.cloud 泛解析)
 
@@ -139,7 +139,7 @@ sudo certbot --expand -d enjoyapier.cloud -d notebook.enjoyapier.cloud -d studio
 docker compose --profile studio up -d   # build+起 Studio;先确认 127.0.0.1:3001 本机能打开
 
 # 4) 启用站点 —— ⚠️ 启用前先在 conf 里启用 A(IP 白名单)或 B(mTLS,Studio 推荐)之一
-sudo cp deploy/nginx/studio.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-studio
+sudo cp infra/deploy/nginx/studio.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-studio
 sudo ln -sf /etc/nginx/sites-available/oc-studio /etc/nginx/sites-enabled/oc-studio
 sudo nginx -t && sudo systemctl reload nginx
 

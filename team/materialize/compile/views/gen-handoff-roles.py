@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """生成 kanban.handoff_roles —— roster 里"由外部人驱动手执行"的角色(labels.hand != none),供
 hermes-home/config.yaml 用。这些角色的卡由 dispatcher 分流到 bridge(ADR bridge /
-hermes-patches/0001),而不是 LLM worker。roster 的 hand 标签改了就重跑:
+infra/build/patches/0001),而不是 LLM worker。roster 的 hand 标签改了就重跑:
 
     python team/materialize/compile/views/gen-handoff-roles.py [<roster.yaml>]
 

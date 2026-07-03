@@ -19,6 +19,8 @@ ROOT = os.path.dirname(_TEAM)   # repo 根 = team/ 的上一级
 
 # 已删/改名的件(ADR 0036 三表合一 + projector 改名;ADR 0034 capability-scope 退役);出现在活跃文档=漂移。
 DENY = ["tools.yaml", "capability-descriptions.yaml", "bridge/plugins.yaml", "capability_projector",
+        "hermes-patches", "scripts/up.sh", "scripts/ensure-api-server", "scripts/notebook",
+        "scripts/lark-refresh", "scripts/notion-import", "docker/hermes-agent", "docker/hermes-webui",  # ADR 0058 迁 infra/
         "capability-scope.yaml", "capability_scope.py"]
 
 # 允许标记:带这些的行=历史/迁移语境,不算漂移。

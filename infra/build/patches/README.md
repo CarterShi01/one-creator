@@ -1,4 +1,4 @@
-# hermes-patches
+# infra/build/patches(原 hermes-patches)
 
 Local patches OC applies to the gitignored upstream checkout `vendor/hermes-agent`
 (`/vendor/` is re-cloned, not vendored — so these patches are the **durable, tracked,
@@ -7,7 +7,7 @@ upstream-PR-ready** source of truth; re-apply after re-cloning hermes).
 Apply / re-apply (from repo root):
 
 ```bash
-git apply hermes-patches/0001-kanban-handoff-worker.patch
+git apply infra/build/patches/0001-kanban-handoff-worker.patch
 ```
 
 ---

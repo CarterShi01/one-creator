@@ -5,12 +5,12 @@
 markdown(frontmatter + 正文 block 转换 + 内链转 [[wikilink]] + 图片下载),
 落进 notebook/imported-notion/ 暂存区。每库一个文件夹 + index.md + 顶层 README。
 
-用法: python3 scripts/notion-import.py [--dbs <substr,substr>] [--no-images]
+用法: python3 external/notebook/notion-import.py [--dbs <substr,substr>] [--no-images]
 默认导入标题含 "OurCause" 的数据库。可复用于以后增量(重跑覆盖同名文件)。
 """
 import sys, os, json, re, time, urllib.request, urllib.error, urllib.parse, pathlib
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 TOKEN = None
 for line in (ROOT / "hermes-home/.env").read_text().splitlines():
     if line.startswith("NOTION_TOKEN="):

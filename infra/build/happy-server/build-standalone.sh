@@ -45,4 +45,4 @@ PY
 echo "▶ docker build -t ${IMAGE}"
 docker build -t "$IMAGE" -f "$WORK/Dockerfile.ocfix" "$WORK"
 echo "✓ built ${IMAGE}"
-echo "  起停见 docker-compose.happy.yml / docker/happy-server/README.md"
+echo "  起停见 docker-compose.happy.yml / infra/build/happy-server/README.md"

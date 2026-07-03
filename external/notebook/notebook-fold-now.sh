@@ -10,7 +10,7 @@
 # 401 → 报错跳过)。在 host 上跑:claude CLI、profile 配置、vault 都在 hermes-home 里。
 
 set -uo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HH="$ROOT/hermes-home"
 CC="$HH/profiles/notebook-manager/claude-code"
 SRC="${HOME}/.claude/.credentials.json"

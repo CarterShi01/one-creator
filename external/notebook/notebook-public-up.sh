@@ -18,16 +18,16 @@
 #   ④ nginx -t && reload;curl 自测
 #
 # 用法(在 VPS、需 root):
-#   sudo ./scripts/notebook-public-up.sh                 # 仅密码模式(推荐起步)
-#   sudo ./scripts/notebook-public-up.sh 1.2.3.4 ...     # 额外加 IP 白名单
+#   sudo ./external/notebook/notebook-public-up.sh                 # 仅密码模式(推荐起步)
+#   sudo ./external/notebook/notebook-public-up.sh 1.2.3.4 ...     # 额外加 IP 白名单
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 ROOT="$(pwd)"
 
 DOMAIN=notebook.enjoyapier.cloud
 BASE=enjoyapier.cloud
 SITE=oc-notebook
-SRC="$ROOT/deploy/nginx/notebook.enjoyapier.cloud.conf"
+SRC="$ROOT/infra/deploy/nginx/notebook.enjoyapier.cloud.conf"
 ALLOW_INC=/etc/nginx/oc-notebook-allow.conf
 
 [ "$(id -u)" = 0 ] || { echo "✗ 需要 root:请用  sudo $0 [IP...]"; exit 2; }

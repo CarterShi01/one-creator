@@ -24,7 +24,7 @@ user_access_token**,而用户令牌要持久化就得让 lark-mcp 的 keytar 存
 
 ## 组成
 
-- **镜像**:`docker/lark-mcp/Dockerfile`(逐字 vendor 官方,钉 `@0.5.1`;含 libsecret+gnome-keyring+dbus
+- **镜像**:`infra/build/lark-mcp/Dockerfile`(逐字 vendor 官方,钉 `@0.5.1`;含 libsecret+gnome-keyring+dbus
   + 启动 entrypoint 拉起 keyring 并自动解锁 login collection)。
 - **服务**:`docker-compose.yml` 的 `lark-mcp`(`oc-lark-mcp`)。
   `mcp -m streamable --host 0.0.0.0 -p 3000 -a $ID -s $SECRET --oauth --token-mode auto -t preset.default,preset.calendar.default`。

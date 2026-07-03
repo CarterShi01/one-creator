@@ -7,9 +7,9 @@
 # 只要 7 天内刷过就一直续。本脚本由 cron 每小时跑一次(远小于 2h)。
 #
 # cron(root,因为要 docker;用户在宿主机加):
-#   0 * * * * /home/claude-user/workspace/one-creator/scripts/lark-refresh.sh >> /var/log/lark-refresh.log 2>&1
+#   0 * * * * /home/claude-user/workspace/one-creator/external/mcp/lark/lark-refresh.sh >> /var/log/lark-refresh.log 2>&1
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../.."
 ENV=.env
 
 ID=$(grep -E '^LARK_APP_ID='      "$ENV" | cut -d= -f2-)

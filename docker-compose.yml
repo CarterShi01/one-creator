@@ -26,7 +26,7 @@ services:
   # ── 大脑 ────────────────────────────────────────────────────────────────
   hermes-agent:
     build:
-      context: ./docker/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (scripts/up.sh builds base from vendor/)
+      context: ./infra/build/hermes-agent   # CC overlay; FROM one-creator/hermes-agent:base (infra/ops/up.sh builds base from vendor/)
     image: one-creator/hermes-agent:cc
     container_name: oc-hermes-agent
     command: gateway run
@@ -107,7 +107,7 @@ services:
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
       # 内容素材分支可调(ADR-0044)。★只挂 inbound,绝不挂 external/router(真实 key)。
       - ./external/mcp/inbound:/one-creator/external/mcp/inbound:ro
-      # bridge worker(ADR bridge / hermes-patches/0001):dispatcher 在本容器 spawn bridge.py 代持
+      # bridge worker(ADR bridge / infra/build/patches/0001):dispatcher 在本容器 spawn bridge.py 代持
       # 外包给远程交互手(Mac CC)的卡的 run。只读(bridge 只读自身代码,写库经上面 hermes-home RW)。
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./docs:/one-creator/docs
@@ -124,7 +124,7 @@ services:
   # ── 看板 ────────────────────────────────────────────────────────────────
   hermes-webui:
     build:
-      context: ./docker/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (scripts/up.sh builds base from vendor/)
+      context: ./infra/build/hermes-webui   # CC overlay; FROM one-creator/hermes-webui:base (infra/ops/up.sh builds base from vendor/)
     image: one-creator/hermes-webui:cc
     container_name: oc-hermes-webui
     depends_on:
@@ -289,14 +289,14 @@ services:
       - hermes-net
 
   # ── 飞书/Lark MCP(用户身份,持久化) ─────────────────────────────────────
-  # 第三方 OSS @larksuiteoapi/lark-mcp,从 docker/lark-mcp/ build(vendor 官方 Dockerfile,
+  # 第三方 OSS @larksuiteoapi/lark-mcp,从 infra/build/lark-mcp/ build(vendor 官方 Dockerfile,
   # 内含 gnome-keyring → keytar 可用 → 用户令牌加密落盘 + refresh_token 自动刷新)。
   # 大脑在内网连 http://lark-mcp:3000/mcp(streamable)。【不发布宿主端口】(3000 被
   # silverbullet 占;内网容器各自端口空间,互不冲突)。首次 OAuth 登录见 docs/hand-lark.md,
   # 之后令牌在 lark-data 卷里自动刷新,重启免登录。creds 从 compose 根 .env 注入(${LARK_APP_*})。
   lark-mcp:
     build:
-      context: ./docker/lark-mcp
+      context: ./infra/build/lark-mcp
     container_name: oc-lark-mcp
     command:
       - mcp
@@ -442,7 +442,7 @@ services:
   # 可选,与 webui/notebook 并存。profiles:[studio] → 默认 `up -d` 不起它;
   # 只有 `docker compose --profile studio up -d` 才 build+起。从 vendor/hermes-studio
   # build(先 git clone,见 README 钉子)。内网直连 hermes-agent:8642(零新增 agent 暴露)。
-  # 走自有子域名 studio.enjoyapier.cloud(nginx 见 deploy/nginx/ + docs/remote-access.md)。
+  # 走自有子域名 studio.enjoyapier.cloud(nginx 见 infra/deploy/nginx/ + docs/remote-access.md)。
   # ⚠️ Studio = 对大脑的完全控制台,公网暴露强制 mTLS/IP 白名单,不只密码;保持 approvals.mode: manual 兜底。
   hermes-studio:
     profiles: ["studio"]

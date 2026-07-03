@@ -1,4 +1,4 @@
-# `docker/happy-server/` —— Happy 自托管 relay(standalone 单容器)
+# `infra/build/happy-server/` —— Happy 自托管 relay(standalone 单容器)
 
 让【中国手机】经 Tailscale 私域操控【新加坡 Ubuntu 上的 Claude Code】。relay 是 E2E 加密的哑中继:
 所有消息在你设备上加密后才到 relay,relay(以及官方云)都解不开。落地 ADR
@@ -15,7 +15,7 @@
 ```
 
 **单容器、无外部依赖**——不再需要 postgres / redis / minio(旧多容器栈备份在仓库根
-`docker-compose.happy.yml.multistack-bak`,git 历史亦留旧版)。relay 自有 `happy-net`,不碰主栈。
+`infra/compose/docker-compose.happy.yml.multistack-bak`,git 历史亦留旧版)。relay 自有 `happy-net`,不碰主栈。
 
 ## 为什么换:旧版只有 /v1,手机 /v3 全 404
 
@@ -27,7 +27,7 @@
 ## 构建
 
 ```bash
-docker/happy-server/build-standalone.sh        # 钉死 monorepo commit,可复现
+infra/build/happy-server/build-standalone.sh        # 钉死 monorepo commit,可复现
 # 产出镜像:one-creator/happy-server:v3
 ```
 
@@ -39,9 +39,9 @@ build 步的 typecheck 会因 spec 引用未拷入的 happy-app 而挂);③ `doc
 
 ```bash
 ENV=/home/claude-user/workspace/one-creator-work2/.env.happy   # 内含 HANDY_MASTER_SECRET
-docker compose -f docker-compose.happy.yml --env-file "$ENV" up -d
-docker compose -f docker-compose.happy.yml --env-file "$ENV" logs -f oc-happy-server
-docker compose -f docker-compose.happy.yml --env-file "$ENV" down
+docker compose -f infra/compose/docker-compose.happy.yml --env-file "$ENV" up -d
+docker compose -f infra/compose/docker-compose.happy.yml --env-file "$ENV" logs -f oc-happy-server
+docker compose -f infra/compose/docker-compose.happy.yml --env-file "$ENV" down
 ```
 
 > ⚠️ 起停时会有 "orphan containers" 警告(主栈容器与本 compose 同 project 名),**无害**;
@@ -74,5 +74,5 @@ hcc                        # 在要干活的目录起会话 → 手机下拉刷�
 ## 维护
 
 - 升级:改 `build-standalone.sh` 的 `PIN` 重跑脚本 → `up -d`(compose 会用新 `:v3`)。
-- DERP 中继(墙内兜底)见 `docker/derper/`;tailscale serve 由宿主侧维护(claude-user 跑不了,需宿主 root)。
+- DERP 中继(墙内兜底)见 `infra/build/derper/`;tailscale serve 由宿主侧维护(claude-user 跑不了,需宿主 root)。
 - ⚠️ 计费护栏:起 `happy`/`hcc` 的 shell 不能有 `ANTHROPIC_API_KEY`(否则 claude 优先走 API 计费)。

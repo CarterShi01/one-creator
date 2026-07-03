@@ -46,7 +46,7 @@ CONTRACT_PARAMS = {
     "list_tasks": ["status", "assignee", "limit"],
     "get_task": ["task_id"],
 }
-PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:hermes-patches/0001
+PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:infra/build/patches/0001
 
 # ── 静态档:反腐层单一站点 + 去脆耦合不变量 ────────────────────────────────────────
 # production 模块(排除 selftest_* 与反腐层自身);+ 被 ADR 0033 降耦的 team 侧文件。

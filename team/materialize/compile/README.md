@@ -16,7 +16,7 @@ OC 的**唯一增量**:让"**人驱动的外部 CC**"也能插进这同一套 wo
 
 ## 实际文件(运行时不在本目录,在 brain-mcp,因 import 耦合,勿移)
 - `brain-mcp/bridge.py` — bridge worker:非 LLM 进程,替人驱动的 CC 撑住卡的原生 run,人 signal done→原生 complete。
-- `hermes-patches/0001-kanban-handoff-worker.patch` — 给原生 `_default_spawn` 加一支:assignee ∈ handoff_roles
+- `infra/build/patches/0001-kanban-handoff-worker.patch` — 给原生 `_default_spawn` 加一支:assignee ∈ handoff_roles
   或卡带 `external-bridge` skill → 起 bridge 而非 LLM worker;否则完全走原生。
 - `team/scripts/gen-handoff-roles.py` — 从 roster(`hand≠none`)派生 `handoff_roles`(哪些角色走人驱动 bridge)。
 - profile 标记:`gen-profiles.py` 给 `hand≠none` 的 profile 写 `external_bridge: true`(profile.yaml)。

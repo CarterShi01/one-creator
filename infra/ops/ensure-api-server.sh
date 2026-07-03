@@ -10,11 +10,11 @@
 # 背景见 docs/ 与 docker-compose.yml 注释。compose 里的 API_SERVER_*/HERMES_API_URL 三件套
 # 是前提(本脚本只补 .env 的 key + 应用 + 验证)。
 #
-# 用法(宿主,任意目录):  ./scripts/ensure-api-server.sh
+# 用法(宿主,任意目录):  ./infra/ops/ensure-api-server.sh
 # 不在 docker 组会自动对 docker 命令加 sudo(.env/openssl 仍以当前用户跑,避免 .env 被 root 占有)。
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 ENV_FILE="$ROOT/.env"
 

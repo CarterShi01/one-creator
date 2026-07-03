@@ -126,7 +126,7 @@ OC = Hermes 上一层薄 glue;它**深耦合自有 fork 脑的进程内 `kanban_
 - **去脆耦合(ADR 0033 步①–③)**:① 删了 routing/score_native 对 `kanban_decompose` 4 个**私有** prompt 符号的复刻(路由面 = roster 描述本身,ADR 0016);② reflux/议事从 `run_agent.AIAgent` 转**公开 CLI** `hermes chat -q -Q`(免 `_model_kwargs` hack);③ `config.load_config` → 直读 yaml。→ `run_agent`/私有 decompose/`load_config` import 全 = 0。
 - **契约门**:`brain-mcp/selftest_hermes_contract.py`(进 CI / bump pin 必跑):24 个 `kanban_db` 函数 + 2 patch 符号存在 + 关键参数名匹配 + claim→run-id 守卫→complete 事务冒烟 + `hermes chat` CLI flag。**升级 Hermes 漂移即 exit(1) 硬红**(不再静默到运行时)。
 - **不变量**:① 外部手(CC/Codex)永不直连 Hermes 内部,只经 brain-mcp;② 所有 `kanban_db` 进程内调用经 `hermes_native` 单门;③ profile 调用走公开 CLI 不走 `run_agent`;④ bump pin → 契约 selftest 必绿才提交。
-- 残留 1 个 vendor 补丁(`hermes-patches/0001`,handoff worker):**留作本地 tracked patch**(钉上游 + 重克隆 `git apply`),契约门覆盖其符号(没打即红);upstream PR **可选、不阻塞**(no-op-unless-configured,随时可提;merged 后才谈删 patch)。
+- 残留 1 个 vendor 补丁(`infra/build/patches/0001`,handoff worker):**留作本地 tracked patch**(钉上游 + 重克隆 `git apply`),契约门覆盖其符号(没打即红);upstream PR **可选、不阻塞**(no-op-unless-configured,随时可提;merged 后才谈删 patch)。
 
 ## 章节地图
 
