@@ -9,6 +9,7 @@
 | 组件 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|
 | `docker-daemon` | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
+| `host-cron-doctor` | substrate |  | infra/ops/doctor.py | crontab 加行:0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1 |
 | `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
@@ -19,12 +20,16 @@
 |---|---|---|---|---|
 | `agentgateway` | info-gateway |  | external/gateway/agentgateway/docker-compose.agentgateway.yml | docker compose -f external/gateway/agentgateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
 | `brain-mcp` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
+| `brain-mcp-orchestrator` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `cli-proxy-api` | router | ★ | docker-compose.yml | infra/ops/up.sh |
 | `derper` | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
 | `hermes-agent` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `hermes-webui` | kanban | ★ | docker-compose.yml | infra/ops/up.sh |
+| `lark-mcp` | info-gateway |  | docker-compose.yml | infra/ops/up.sh |
 | `otel-ingest` | usage |  | docker-compose.yml | infra/ops/up.sh |
+| `playwright-mcp` | hands |  | docker-compose.yml | infra/ops/up.sh |
+| `silverbullet` | notebook |  | docker-compose.yml | infra/ops/up.sh |
 
 ### L2 容器内动态
 

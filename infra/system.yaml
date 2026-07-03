@@ -37,6 +37,13 @@ components:
     critical: false
     doctor: { check: "host-cron:notebook-backup.sh" }
     recovery: { how: "crontab 加行(见 docs runbook)", data: "脚本随 repo" }
+  - name: host-cron-doctor
+    layer: host
+    area: substrate
+    declared_in: infra/ops/doctor.py
+    critical: false   # doctor 查别人;它自己断了由 heartbeat/人发现(不做双向依赖)
+    doctor: { check: "host-cron:doctor.py" }
+    recovery: { how: "crontab 加行:0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
   - name: host-cron-learning-heartbeat
     layer: host
     area: learning
@@ -74,6 +81,34 @@ components:
     critical: true
     doctor: { check: "container:oc-brain-mcp" }
     recovery: { how: "infra/ops/up.sh", data: "无状态(facade over kanban.db)" }
+  - name: brain-mcp-orchestrator
+    layer: compose
+    area: brain
+    declared_in: docker-compose.yml
+    critical: true   # :8932 座舱面(founder 的 CC 靠它连脑;review 补漏)
+    doctor: { check: "container:oc-brain-mcp-orchestrator" }
+    recovery: { how: "infra/ops/up.sh", data: "无状态" }
+  - name: silverbullet
+    layer: compose
+    area: notebook
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: "container:oc-silverbullet" }
+    recovery: { how: "infra/ops/up.sh", data: "notebook(独立 git repo)" }
+  - name: lark-mcp
+    layer: compose
+    area: info-gateway
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: "container:oc-lark-mcp" }
+    recovery: { how: "infra/ops/up.sh", data: "named volume lark-data + .env 凭证" }
+  - name: playwright-mcp
+    layer: compose
+    area: hands
+    declared_in: docker-compose.yml
+    critical: false
+    doctor: { check: "container:oc-playwright-mcp" }
+    recovery: { how: "infra/ops/up.sh", data: none }
   - name: cli-proxy-api
     layer: compose
     area: router

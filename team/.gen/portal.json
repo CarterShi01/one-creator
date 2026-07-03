@@ -3485,7 +3485,7 @@
       "note": "的 mcp server【代码】(如 team-ops/mcp/server.py)后,已打开的会话不会自动用上新代码:Hermes 的 mcp auto-reload 只在 config.yaml 的 mcp_servers 段【mtime/内容变化】时触发(vendor cli.py:10688),改脚本本身不算 ",
       "exists": true,
       "similar_declared": [],
-      "usage": 2,
+      "usage": null,
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role devops --skill hermes-cronjob"
     },
     {
@@ -3667,11 +3667,11 @@
       "role": "team-builder",
       "skill": "team-cc-plugin-add",
       "path": "profiles/team-builder/skills/devops/team-cc-plugin-add",
-      "desc": "向 team roster 加 cc-plugin 资源的完整流程与踩坑",
-      "content": "---\nname: team-cc-plugin-add\ndescription: 向 team roster 加 cc-plugin 资源的完整流程与踩坑\ntriggers:\n  - 加 cc-plugin 到 team\n  - cc-plugin 资源登记\n  - Claude Code plugin 进 roster\ntags: [team-ops, cc-plugin, roster, resources]\n---\n\n# 加 cc-plugin 资源到 team roster\n\n## 前置：三步核安装形态（必做，顺序不可跳）\n\n### 1. curl 仓库的 marketplace.json 确认插件类型\n\n```bash\ncurl -s https://raw.githubusercontent.com/<owner>/<repo>/main/.claude-plugin/marketplace.json\n```\n\n- 有返回 → 是真 CC plugin；记录 `name` 字段（这是 marketplace 别名，不等于 repo 名）\n- 404 → **不是 CC plugin**（可能是 VS Code 扩展、普通 npm 包等），停止，不要登记\n\n### 2. 区分 single-plugin vs marketplace（看 JSON 结构）\n\n- `plugins` 数组存在且有多条 → 是含多子插件的 **marketplace**，资源名格式：`<marketplace-name>/<子插件名>`\n- 单个 plugin → 直接用 `name` 字段值\n\n### 3. 在 hands.yaml 登记 marketplace 别名\n\n若是 marketplace，必须在 `team/bridge/hands.yaml` 的 `cc` 手的 `marketplace` 别名表里加一条：\n\n```yaml\nmarketplace:\n  <marketplace-name>: <owner>/<repo>\n```\n\n否则 `plugins.py` 解析时找不到别名，**静默 emit 空安装命令**（validate 不检查此项，会绿通过但实际装不上）。\n\n## 资源登记（resources.yaml）\n\n```yaml\n- id: <unique-id>\n  kind: cc-plugin\n  name: <marketplace-name>/<子插件名>   # 或单插件的 name 字段值\n  description: ...\n  source: https://github.com/<owner>/<repo>\n```\n\n## 绑定（roster.yaml）\n\n在对应 profile 的 `bind:` 列表里加 resource id（无飘铁律：必须绑 ≥1 profile）。\n\n## 部署后验证\n\n```\nteam_apply(\"<msg>\")\n```\n\n检查 install-team 输出里该 plugin 行：\n- `✓ plugin <name>` → 真装上\n- `⚠ plugin <name>` 或静默无输出 → 别名/marketplace 未登记，回头查 step 3\n\n**只信 install-team 的 ✓，不信 validate 绿。**\n\n## Pitfalls\n\n| 坑 | 现象 | 修复 |\n|---|---|---|\n| marketplace 别名没加 hands.yaml | validate 绿但 install-team 无 ✓ | 补 marketplace 表再 apply |\n| 资源名用了 repo 名而非 marketplace.json 的 name 字段 | 同上 | 改 resources.yaml 的 name |\n| repo 是 marketplace 但资源名写成顶层名（缺子插件路径） | 子插件全部漏装 | 改为 `<marketplace>/<子插件>` |\n| 目标根本不是 CC plugin（如 VS Code 扩展） | marketplace.json 404 | 不登记，换其他形态 |\n\n## 已知别名案例\n\n- `Owl-Listener/designer-skills` → marketplace name=`designer-skills`，子插件需单独列\n- `pm-skills` → marketplace.json 的 name=`pm-skills-marketplace`（≠ repo 名）\n- `superdesign` → VS Code 扩展，无 `.claude-plugin/`，**不能装进 CC**\n",
+      "desc": "",
+      "content": "",
       "learned_at": "2026-07-02",
       "note": "- (2026-06-27 06:55) [one-creator][team-builder] cc-plugin 加资源前先核安装形态+登记 marketplace 别名(validate 不查): 加 cc-plugin 资源到 team 前必须先核对它的真实安装形态(curl 仓库的 .claude-plugi",
-      "exists": true,
+      "exists": false,
       "similar_declared": [
         "team",
         "team-ops",

@@ -8,6 +8,8 @@ last_reconciled: "2026-07-03"
 
 # 远程访问:把 enjoyapier.cloud 切到 one-creator
 
+> ⚠️ **nginx conf 真身在宿主 `/etc/nginx/sites-available/`**(含真实域名,不入 repo);`infra/deploy/nginx/` 是模板位(现为空)。下文 `cp infra/deploy/nginx/*.conf` 的前提是你已把宿主 conf 拷回模板位或首次手写。
+
 这台 VPS 上已有 **host nginx + Certbot(Let's Encrypt)**,域名 `enjoyapier.cloud`。切到 one-creator =
 **改 nginx server block 指向 webui(127.0.0.1:8787)**,复用现有证书,DNS/80/443 已就绪。
 

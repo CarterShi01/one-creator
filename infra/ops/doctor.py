@@ -47,10 +47,11 @@ def check_host_cron(pat):
 def check_gateway(profile):
     rc, out = _sh("docker exec oc-hermes-agent hermes gateway list 2>/dev/null")
     # 行形如 "  ✓ default (current) — PID 399" 或 "  ✗ default — not running"
-    running = False
-    for line in out.splitlines():
-        if profile in line and ("✓" in line or "PID" in line):
-            running = True
+    # ★词边界匹配:profile 名后必须跟空白/(,否则查 dev 会误中 devops(review 修)
+    import re as _re
+    pat = _re.compile(r"[✓].*\b" + _re.escape(profile) + r"(\s|\(|$)")
+    running = any(pat.search(line) or (profile + " " in line and "PID" in line)
+                  for line in out.splitlines())
     return running, f"gateway {profile} {'running' if running else 'NOT running'}"
 
 
@@ -117,7 +118,10 @@ def doctor(system_yaml=None, alert=True):
     if crit_reds and alert:
         msg = "🩺 系统体检告警:\n" + "\n".join(f"✗ {c['name']}: {d}" for c, d in crit_reds)
         ln = os.path.join(REPO, "brain-mcp", "bridge", "housekeeping", "lark_notify.py")
-        _sh(f"python3 '{ln}' send {msg!r}", timeout=30)
+        try:  # list-args 免 shell 引号坑(msg 含单引号/换行时 f-string 拼 shell 会炸,review 修)
+            subprocess.run(["python3", ln, "send", msg], timeout=30, capture_output=True)
+        except Exception:
+            pass
     return 1 if crit_reds else 0
 
 
