@@ -4,9 +4,21 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-07-01
+最近更新:2026-07-04
 
 ---
+
+## records 工作面收尾(ADR 0061)
+
+- **CI 引用完整性检查常驻化**:G4 两次抓到"CI 引用了 install 没拷的文件"(0057 两件 + ops-doc.schema),
+  该把"workflow 引用的每个脚本/schema 必须存在"做成 selftest/CI 常驻检查而非一次性回归。
+  状态:待评估 · 归属:architect · 下一步:评估进 selftest_doc_lifecycle 还是 install 后自检 · 引用:狗粮 G4 完成记录(git 历史 docs/work/0061-records-work-plane/)。
+- **docs/product/ 根出生**:spec 的 prd_ref 现为 warn 引导;首条 PRD(write-prd)立起后 validator 转硬门。
+  状态:待做 · 归属:pm(创始人)· 引用:ADR 0061 后果/idp-standards-layer §3.1。
+- **真孤儿检测(卡已关 work 文档还活)**:需联看板状态,gen-work-index/sweep 均只做本地可判定部分。
+  状态:待设计 · 归属:architect · 引用:ADR 0061 ⑨/records_sweep.py docstring。
+- **存量项目补装 records**:本机 creator-mesh/oc-e2e-demo/agentic-infra 未接入;容器侧项目逐个 install-records(幂等)。
+  状态:待创始人拍板批量补装 · 引用:狗粮 G4 完成记录。
 
 ## workflow v2(ADR 0054)
 

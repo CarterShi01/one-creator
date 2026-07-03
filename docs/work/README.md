@@ -7,7 +7,5 @@
 > ★本表自动生成(`gen-work-index.py`,勿手编);改 frontmatter 后重跑,CI 守 diff。
 
 <!-- WORK-INDEX:START (auto, gen-work-index.py) -->
-| 单元 | 摘要 | 文档状态 | owner / 标记 |
-|---|---|---|---|
-| [`0061-records-work-plane/`](0061-records-work-plane/) | 把 ADR 0061 的八条决议按 G1-G5 五波落进 idp-standards/records + team/core + 分发/脑侧;本单元即工作面第一个住户(狗粮) | spec:🟣待积分 · tasks:🟣待积分 | architect pm  |
+*(暂无活跃工作单元)*
 <!-- WORK-INDEX:END -->
