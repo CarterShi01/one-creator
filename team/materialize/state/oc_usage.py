@@ -53,6 +53,21 @@ FAIL_OUTCOMES = {"error", "crashed", "timed_out", "gave_up", "fail", "failed", "
 # 资源 popularity(resource_pk/checkup)只该数 skill/mcp 激活,漏斗事件另有读方(learning-report/心跳)。
 FUNNEL_KINDS = {"learn_deposit", "reflect_run", "skill_candidate", "skill_promoted"}
 
+# ── 覆盖面声明(ADR 0059 定律4:"没探头" ≠ "声明不计")──────────────────────────
+# 每个 kind 明确判「计量吗、为什么」。消费者/审计据此区分"漏做探头"与"有判据地不计"。
+METERED = {
+    "role":  "联邦自看板(交易权威,永不进账本);修剪决策的主语",
+    "skill": "脑内 .usage.json + 手内 OTel 两探头;promote/退役决策靠它",
+    "mcp":   "leaf-mcp 经网关 prometheus scrape;下线决策",
+}
+NOT_METERED = {
+    "cc-plugin": "物化成 CC 内 skill/command,价值已透 skill 激活显形;单独计=重复",
+    "command":   "plumbing,全局少量;去留是设计判断非数据判断",
+    "hook":      "plumbing,全局少量;去留是设计判断非数据判断",
+    # 系统/直连 stdio mcp(serena/github/team-ops)= 底座非可修剪资源,不经网关故天然不计(与 tier:system 咬合)
+}
+ROLE_KIND = "role"   # 联邦读面里唯一走看板(非账本)的 kind
+
 
 def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None):
     """append 一条用量事件(metadata-only)。并发安全(O_APPEND 单行);失败静默(遥测 fail-safe,
@@ -123,6 +138,46 @@ def usage_counts(path=None, hermes_home=None, kinds=None):
     return counts
 
 
+# ── 联邦读面(ADR 0059 定律3:role 自看板 / 资源自账本,统一读面不统一存储)────────────
+def _role_counts_from_board():
+    """role 的使用 = 派卡 = 交易,看板(kanban.db)是权威,永不进账本。
+    读看板每 assignee 的派卡数(= checkup.usage() 的核心 6 行,正名成公共门)。
+    裸 host / 无 vendor / 无 board → None(优雅降级,与 checkup 一致,绝不写账本)。"""
+    try:
+        import os as _os, sys as _sys
+        bm = _os.path.abspath(_os.path.join(_TEAM, "..", "brain-mcp"))
+        if bm not in _sys.path:
+            _sys.path.insert(0, bm)
+        import _paths  # noqa: F401 — brain-mcp 扁平 sys.path 引导(kanban_tools 在 native/kanban/,必须先它)
+        import kanban_tools as kt   # eager kb();裸 host / 无 board 抛
+        counts = {}
+        for b in kt.known_boards():
+            # ★list_cards 返回 {"board","status","count","cards":[...]};卡在 "cards" 键下(不是顶层可迭代!
+            #   checkup.usage() 曾直接 for c in list_cards(...) 迭代 dict 键 → c.get 抛 → 静默 None,已实测修正)
+            for c in kt.list_cards(board=b, limit=1000).get("cards", []):
+                a = c.get("assignee")
+                if a:
+                    counts[a] = counts.get(a, 0) + 1
+        return counts
+    except Exception:
+        return None   # board 不可达 —— 联邦读面对 role 返回 None,消费者据此显示"需 board 环境"
+
+
+def of(kind, name=None, path=None, hermes_home=None):
+    """★统一读面(ADR 0059):按 kind 联邦到正确的源,消费者只认这一扇门、不知底下两个源。
+      · kind='role' → 看板(交易权威);name 给则返回该角色派卡数(board 不可达→None),不给则 {role:count}
+      · 其余 kind(skill/mcp/…)→ 账本;name 给则返回该资源激活数,不给则 {name:count}(只该源该 kind)
+    覆盖面:METERED/NOT_METERED 声明谁计谁不计(定律4)。"""
+    if kind == ROLE_KIND:
+        board = _role_counts_from_board()
+        if name is None:
+            return board          # None(board 不可达)或 {role: 派卡数}
+        return None if board is None else board.get(name, 0)
+    # 资源族:读账本,按该 kind 过滤(kinds={kind} 走白名单路径,不被 FUNNEL 默认排除逻辑干扰)
+    counts = usage_counts(path=path, hermes_home=hermes_home, kinds={kind})
+    return counts if name is None else counts.get(name, 0)
+
+
 def _selftest():
     import tempfile
     ok = True
@@ -162,6 +217,18 @@ def _selftest():
     chk("事件 metadata-only(无 args/内容字段)",
         all(set(json.loads(l)) <= {"ts", "name", "kind", "hand", "outcome", "count"} for l in open(p) if l.strip()))
     chk("写 fail-safe(坏路径不抛)", (record("x", path="/no/such/dir/x.jsonl") or True))
+    # ── 联邦读面 of()(ADR 0059 定律3)──
+    chk("of('skill','git-ops') 读账本 → 2", of("skill", "git-ops", path=p) == 2)
+    chk("of('mcp') 读账本 → {lark-mcp:1, bulk-mcp:5}", of("mcp", path=p) == {"lark-mcp": 1, "bulk-mcp": 5})
+    chk("of('skill','不存在') → 0", of("skill", "nope", path=p) == 0)
+    # role 走看板(离线 selftest 无 board → 优雅 None,绝不落账本)
+    chk("of('role') 无 board 环境 → None(联邦降级,不写账本)", of("role") is None)
+    chk("of('role','dev') 无 board → None", of("role", "dev") is None)
+    chk("role 事件从不落账本(账本里无 kind=role)",
+        all(json.loads(l).get("kind") != "role" for l in open(p) if l.strip()))
+    # 覆盖面声明(定律4)
+    chk("覆盖表:role/skill/mcp 计量,cc-plugin/command/hook 声明不计",
+        set(METERED) == {"role", "skill", "mcp"} and set(NOT_METERED) == {"cc-plugin", "command", "hook"})
     print("\n" + ("== oc_usage selftest PASS ==" if ok else "== oc_usage selftest FAIL =="))
     return 0 if ok else 1
 
