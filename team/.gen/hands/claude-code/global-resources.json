@@ -1,7 +1,9 @@
 {
   "hand": "claude-code",
   "scope": "hand-global",
-  "skills": [],
+  "skills": [
+    "records-protocol"
+  ],
   "mcp": [
     "a-browser",
     "a-cu",

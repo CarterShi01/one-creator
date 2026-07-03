@@ -56,6 +56,10 @@ roles:
   - {skill: diagramming}
   - {skill: write-adr-from-decision}
   - {skill: write-design-doc}
+  - {skill: write-plan}                   # ADR 0061 工作面:plan.md owner
+  - {skill: write-tasks}                  # ADR 0061 工作面:tasks.md owner(story 契约)
+  - {skill: learn-from-spec-kit}          # records 面 miner:文档标准上游挖矿(ADR 0061 ⑥,标准维护者持有)
+  - {skill: learn-from-bmad}              # records 面 miner:story 契约/阶段门想法(ADR 0061 ⑥)
   - {skill: mcp-builder}                  # P1:MCP 契约设计方法论(OC 护城河)
   - {skill: architecture-review-rubric}  # P1-T3:架构评审 rubric(设计↔评审分离)
   - {cc-plugin: wshobson/backend-development}
@@ -85,6 +89,7 @@ roles:
   - {mcp: playwright}
   - {mcp: mcp-k6}                          # P1:k6 负载/性能(load/perf 当前零覆盖)
   - {skill: dogfood}
+  - {skill: write-report}                 # ADR 0061 工作面:report-qa owner
   - {skill: build-smoke}                   # P1-T3:PR build-health 冒烟
   - {skill: api-contract-fuzz}             # P1-T3:OpenAPI/GraphQL 契约模糊(schemathesis)
   - {cc-plugin: wshobson/qa-orchestra}
@@ -104,6 +109,7 @@ roles:
   description: "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
   bind:
   - {skill: github}
+  - {skill: write-report}                 # ADR 0061 工作面:report-review owner
   - {mcp: github-mcp, allow: [get_pull_request, get_pull_request_diff, get_pull_request_files, list_pull_requests, create_pending_pull_request_review, submit_pending_pull_request_review, get_file_contents, search_code]}  # P1:读 diff + 贴结构化 review(serena 走组级)
   - {cc-plugin: official/code-review}
   - {cc-plugin: official/pr-review-toolkit}
@@ -144,6 +150,7 @@ roles:
   - {skill: productivity}
   - {skill: research}
   - {skill: write-prd}
+  - {skill: write-spec}                   # ADR 0061 工作面:spec.md owner(工作单元出生)
   - {mcp: github-mcp, allow: [create_issue, update_issue, get_issue, list_issues, add_issue_comment, list_pull_requests, search_issues]}  # P1:"写清票"落进真 tracker(OC git-native)
   - {cc-plugin: knowledge-work/product-management}
   - {cc-plugin: product-on-purpose/pm-skills}        # P1:优先级框架/发现/sprint(择取不重叠部分)

@@ -1,7 +1,9 @@
 {
   "hand": "codex",
   "scope": "hand-global",
-  "skills": [],
+  "skills": [
+    "records-protocol"
+  ],
   "mcp": [
     "a-browser",
     "a-cu",

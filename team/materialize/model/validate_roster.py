@@ -11,9 +11,11 @@
   4. card↔string 同源 —— 二者都从同一 role.description 派生(不可能两份真相)
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
-  4e. provenance FK —— 资源/角色的 metadata.provenance.derived_from ∈ team/reference/sources.yaml 的 id(ADR 0052)
+  4e. provenance FK —— 资源/角色的 metadata.provenance.derived_from ∈ 学习源注册表 id(ADR 0052;
+                  双靶:team/reference + idp-standards/records/reference 两个 sources.yaml,ADR 0061 ⑥)
   4f. 学习源面 —— sources.yaml mined_for = 四面(resource/team-ops-method/materialize-method/eval-method):
                   过 sources.schema.json + kinds 仅 resource 面(数据面·自助闭环 vs 机制面·只提案,派生不变式,ADR 0052)
+  4g. 文档 owner↔bind —— genres.yaml 文种默认 owner 角色必须绑对应 write-* skill(声明↔绑定漂移即红,ADR 0061 ⑤)
   5. selector↔profile —— resolve_resources(role) == .gen 的 resources.json(若已生成)
   6. handoff↔hand —— handoff 集 == {role | labels.hand != none}
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
@@ -226,18 +228,25 @@ def main():
             elif not os.path.isfile(os.path.join(_cc_hooks_dir, fil)):
                 errs.append(f"[flat-kind] hook {n}:CC impl render/cc/hooks/{fil} 不存在(声明↔impl 漂移)")
 
-    # 4e. provenance FK(ADR 0052):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ team/reference/sources.yaml 的 id。
+    # 4e. provenance FK(ADR 0052):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ 学习源注册表的 id。
+    #     靶 = 两个注册表(ADR 0061 ⑥:reference 跟着消费者住):team/reference/sources.yaml(team 面)
+    #     + idp-standards/records/reference/sources.yaml(records 标准面,文档模板源)。
     _src_path = os.path.join(TEAM, "reference", "sources.yaml")
     _src_ids = set()
     if os.path.isfile(_src_path):
         _src = yaml.safe_load(open(_src_path, encoding="utf-8")) or {}
         _src_ids = {s.get("id") for s in (_src.get("sources") or [])}
+    _src_path2 = os.path.join(os.path.dirname(TEAM), "idp-standards", "records", "reference", "sources.yaml")
+    if os.path.isfile(_src_path2):
+        _src2 = yaml.safe_load(open(_src_path2, encoding="utf-8")) or {}
+        _src_ids |= {s.get("id") for s in (_src2.get("sources") or [])}
 
     def _check_prov(meta, who):
         df = ((meta or {}).get("provenance") or {}).get("derived_from")
         if df and df not in _src_ids:
-            errs.append(f"[provenance] {who}:derived_from={df!r} 不在 team/reference/sources.yaml 注册表 —— "
-                        f"先注册学习源(ADR 0052,validator 规则 4e)")
+            errs.append(f"[provenance] {who}:derived_from={df!r} 不在任何学习源注册表 "
+                        f"(team/reference/sources.yaml · idp-standards/records/reference/sources.yaml)—— "
+                        f"先注册学习源(ADR 0052 规则 4e;records 面扩靶 ADR 0061)")
 
     for x in rres.load_resources().get("resources", []):
         _check_prov(x.get("metadata"), f"resource {x.get('name')}")
@@ -271,6 +280,29 @@ def main():
                 if "kinds" in mf and face != "resource":
                     errs.append(f"[学习源] {s.get('id')}:face={face!r} 不得带 kinds"
                                 f"(kinds 仅 resource 数据面有意义;*-method=代码面·提案,ADR 0052 4f)")
+
+    # 4g. 文档 owner↔bind 一致(ADR 0061 ⑤):genres.yaml 每个文种的默认 owner 角色,若存在对应
+    #     write-* skill(特例映射 product→write-prd / design→write-design-doc / adr→write-adr-from-decision,
+    #     其余 write-<genre>),则该角色必须真的绑到它(个体 bind 或组级 binding,经 resolve 判定)。
+    #     声明(genres 默认 owner)↔ 绑定(roster)漂移即红;无对应 skill 的文种(research/runbook/reference)不约束。
+    _genres_path = os.path.join(os.path.dirname(TEAM), "idp-standards", "records", "genres.yaml")
+    if os.path.isfile(_genres_path):
+        _gen = yaml.safe_load(open(_genres_path, encoding="utf-8")) or {}
+        _gskill = {"product": "write-prd", "design": "write-design-doc", "adr": "write-adr-from-decision"}
+        _known_sk = _known_skills()
+        _by_name = {r.get("name"): r for r in roles}
+        for g in (_gen.get("genres") or []):
+            genre, owner = g.get("genre"), g.get("owner")
+            sk = _gskill.get(genre, f"write-{genre}")
+            if sk not in _known_sk:
+                continue   # 该文种尚无写作 skill → 不约束(摩擦驱动,skill 出生后自动生效)
+            role = _by_name.get(owner)
+            if role is None:
+                errs.append(f"[doc-owner] genres.yaml 文种 {genre} 的默认 owner '{owner}' 不是 roster 角色(ADR 0061 4g)")
+                continue
+            if sk not in (rres.resolve_resources(role, roster).get("skill") or []):
+                errs.append(f"[doc-owner] 文种 {genre} 默认 owner={owner} 未绑 {sk} "
+                            f"(genres 声明↔roster 绑定漂移;个体 bind 或组级 binding 补上,ADR 0061 4g)")
 
     # (原「tier:0 不得双装」规则已删除 —— tier:0 语义 = 【允许不绑(豁免 must-bind)】,但**不禁止**绑;
     #  双装是允许的特性,非错。ADR 0051 更正:tier:0 是许可(relaxes E5),不加禁止。)
