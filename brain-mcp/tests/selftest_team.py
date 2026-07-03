@@ -105,8 +105,11 @@ def main():
     rfe = TEAM.roles_for_executor("claude-code")
     check("roles_for_executor(claude-code) 含 dev 不含 cto", "dev" in rfe and "cto" not in rfe,
           f"{len(rfe)} roles")
-    check("roles_for_executor(codex)=空(暂无 codex-hand 角色)",
-          TEAM.roles_for_executor("codex") == [])
+    # 2026-07-03 codex 席位(dev-codex/code-reviewer-codex)进 roster;旧断言"=空"随现实更新
+    # (陈旧根因:roster 变更不触发 brain-mcp CI path,静默腐化;G5 碰 brain-mcp 时发现修正)
+    rfx = TEAM.roles_for_executor("codex")
+    check("roles_for_executor(codex) 含 dev-codex 不含 cto", "dev-codex" in rfx and "cto" not in rfx,
+          f"{len(rfx)} roles")
 
     # consult(ADR 0020 决策信息只读面):推荐角色 + 缺口(2026-06-15:gate_risk 已移除)
     c = TEAM.consult("市场调研和竞品分析")

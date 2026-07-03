@@ -8,6 +8,7 @@
 """
 import kanban_tools as K
 import project as P
+import reachability as REACH
 from mcp.server.fastmcp import Context
 
 
@@ -22,6 +23,9 @@ def register(mcp, *, io, persona=None):
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
+        g = REACH.gate(sc["board"], ctx)   # 派发可达性硬门(ADR 0061 ⑨):远程手×非 t2 项目=拒派带原因
+        if g:
+            return g
         return {"project": sc["board"], "via": sc["via"], **(await io(K.awaiting_hand, board=sc["board"]))}
 
     @mcp.tool()

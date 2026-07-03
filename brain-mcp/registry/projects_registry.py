@@ -20,7 +20,38 @@
 import os
 
 # project.yaml 的字段(扁平 k:v,顺序即写出顺序)
-_FIELDS = ("slug", "board", "local_workdir", "remote", "git_remote", "remote_host", "note")
+_FIELDS = ("slug", "board", "local_workdir", "substrate", "remote", "git_remote", "remote_host", "note")
+
+
+def derive_substrate(workdir):
+    """从事实推导项目底座档位(ADR 0061 ⑨,声明=推导结果,漂移由 doctor 抓):
+      t0 = 裸目录(无 .git;文档退役/回滚无保障) · t1 = 本地 git · t2 = git + remote(跨机可达)。
+    workdir 缺/本机不可达 → None(未知;远程项目本机无句柄,按 remote/git_remote 字段另判)。
+    优先 git CLI(准确,含 worktree);无 git 二进制时 stdlib 回退。"""
+    import subprocess
+    wd = _norm(workdir)
+    if not wd or not os.path.isdir(wd):
+        return None
+    try:
+        r = subprocess.run(["git", "-C", wd, "rev-parse", "--git-dir"],
+                           capture_output=True, text=True, timeout=10)
+        if r.returncode != 0:
+            return "t0"
+        r2 = subprocess.run(["git", "-C", wd, "remote"],
+                            capture_output=True, text=True, timeout=10)
+        return "t2" if (r2.returncode == 0 and r2.stdout.strip()) else "t1"
+    except (OSError, subprocess.TimeoutExpired):
+        # stdlib 回退:.git 目录读 config 找 [remote;.git 文件(linked worktree)保守 t1
+        g = os.path.join(wd, ".git")
+        if not os.path.exists(g):
+            return "t0"
+        cfg = os.path.join(g, "config")
+        try:
+            if os.path.isfile(cfg) and "[remote " in open(cfg, encoding="utf-8", errors="ignore").read():
+                return "t2"
+        except OSError:
+            pass
+        return "t1"
 
 
 def root():
@@ -134,6 +165,12 @@ def ensure(slug, **fields):
     merged.setdefault("slug", slug)
     merged.setdefault("board", slug)
     merged.setdefault("remote", bool(cur.get("remote", fields.get("remote", False))))
+    # substrate = 派生缓存(从事实推导,ADR 0061 ⑨):可推导就刷新(不同于其他字段的"只补缺失")
+    sub = derive_substrate(merged.get("local_workdir"))
+    if sub:
+        merged["substrate"] = sub
+    elif merged.get("remote") and merged.get("git_remote"):
+        merged.setdefault("substrate", "t2")   # 远程项目:本机无句柄,有 git_remote 即跨机可达
     return write(slug, merged)
 
 
@@ -180,7 +217,8 @@ if __name__ == "__main__":
         _wd = _sys.argv[3] if len(_sys.argv) > 3 else None
         rec = ensure(_slug, local_workdir=_wd)
         print(f"✓ registry {yaml_path(_slug)} "
-              f"(slug={rec['slug']} board={rec['board']} local_workdir={rec.get('local_workdir', '')})")
+              f"(slug={rec['slug']} board={rec['board']} local_workdir={rec.get('local_workdir', '')} "
+              f"substrate={rec.get('substrate', '?')})")
     else:
         print("用法: projects_registry.py ensure <slug> [local_workdir]", file=_sys.stderr)
         _sys.exit(2)

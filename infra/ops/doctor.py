@@ -79,7 +79,7 @@ def check_path(rel):
 
 
 def check_cmd(shell):
-    rc, _ = _sh(shell)
+    rc, _ = _sh(f"cd '{REPO}' && " + shell)   # 钉 repo 根:cmd 检查可用 repo 相对路径(cron 从哪跑都一样)
     return (rc == 0), f"`{shell}` {'rc=0' if rc == 0 else 'rc≠0'}"
 
 

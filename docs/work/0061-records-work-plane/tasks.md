@@ -4,7 +4,7 @@ title: "ADR 0061 落地五波任务表(G1-G5)"
 status: in-progress
 owner: architect
 card: "0061"
-summary: "G1✅ G2✅ G3✅ G4✅;剩 G5 脑侧可达性;完成记录随波回填"
+summary: "五波全毕(G1-G5✅);待创始人部署(runbook 在 Phase5)+ 0061 flip accepted + 本单元退役收割"
 ---
 
 # Tasks:落地 ADR 0061
@@ -63,11 +63,25 @@ summary: "G1✅ G2✅ G3✅ G4✅;剩 G5 脑侧可达性;完成记录随波回�
 
 **内嵌上下文**:registry(hermes-home/projects/<slug>/project.yaml 加 substrate,projects_registry.py 推导)+ doctor 漂移检查 + dispatcher 派发硬门(先出挂点分析再动)+ sweep 兜底(借 0059 单采集)。红线=不自行部署/restart,部署 runbook 留人工 [Source: docs/adr/0061 ⑨ · spec.md 故事5]。
 
-- [ ] T040 registry substrate 字段 + doctor 漂移校验
-- [ ] T041 dispatcher 可达性硬门(挂点分析先行)
-- [ ] T042 sweep 兜底(扫 registry 本机项目跑各 repo validator)
-- [ ] T043 e2e 回归 + 部署 runbook 段
+- [x] T040 registry substrate 字段 + doctor 漂移校验
+- [x] T041 work_next 可达性硬门(挂点分析先行,见完成记录)
+- [x] T042 sweep 兜底(扫 registry 本机项目跑各 repo validator)
+- [x] T043 回归(brain-mcp selftest 12/12 + doctor selftest + sweep/gate 各自红绿例)+ 部署 runbook 段
+
+### 完成记录(G5)
+- **挂点分析结论**:①substrate 落 projects_registry(_FIELDS+derive_substrate,ensure 时"派生缓存可推导即刷新",区别于其他字段只补缺失);②派发门挂 **work_next**(领活的唯一入口,brain-mcp L2 意图层)而非 Hermes 原生 dispatcher——手拉卡的缝是 OC 自己的码,零 vendor 侵入;③手的 locality 三级判定:实例 env OC_HAND_LOCALITY > 客户端 IP 启发(loopback/docker 网段/OC_TS_IP/OC_LOCAL_IPS=local)> 未知 fail-open 当 local(OC_REACH_GATE=strict 收紧);④漂移检查与 sweep 不进 doctor 硬编码,走 system.yaml `cmd:` 数据驱动(0058 纪律),顺手把 check_cmd 钉到 repo 根。
+- **交付**:reachability.py(门,15 红绿例)+ records_sweep.py(--drift 漂移即红 / --sweep 恒 rc0 只报告,9 例)+ system.yaml 两组件 + selftest_reachability 进 vendor-free 子集;真跑演示=无 GitHub 的 T1 项目经临时 registry → substrate 推导 t1 → drift 绿 → sweep 在其 repo 内跑 validator 绿。
+- **顺修**:selftest_team 陈旧断言(codex 席位 7-3 进 roster 未触发 brain-mcp CI path → 静默腐化,"codex 角色=空"已不符现实)更新为 contains dev-codex。
+- **诚实边界**:①真孤儿检测(卡已关 work 文档还活)需联看板,未做;②本机无 vendor/hermes_cli,e2e/ 70 例需部署机,回归以 vendor-free 12 selftest + 各红绿例代替,部署机上按下方 runbook 补跑;③locality 的 IP 启发是近似(经代理/端口转发时失真),精确档位靠 OC_HAND_LOCALITY 实例声明。
+
+### 部署 runbook(G5,创始人手动;代码已在 master 前不生效)
+1. live 主 worktree `git pull`;
+2. **brain-mcp 重启**(server 代码变了):`docker compose … up -d --force-recreate <brain-mcp 服务>`(改 env 必须 --force-recreate,老坑);
+3. (可选,推荐)给**远程手专用**的 brain-mcp 实例 compose env 加 `OC_HAND_LOCALITY=remote`(IP 启发之上的确定性声明);本机混用实例不设,靠 IP 启发;
+4. doctor 无需重启(每轮重读 system.yaml),下轮 cron 自动带上 records 两检查;手动先验:`python3 infra/ops/doctor.py --no-alert`;
+5. 存量项目 registry 刷 substrate:逐个 `python3 brain-mcp/registry/projects_registry.py ensure <slug> <workdir>`(或等 drift 检查报红逐个修);
+6. 部署机上补跑 e2e:`bash brain-mcp/run-selftests.sh`(vendor 在 → 全量)+ e2e/ 既有用例。
 
 ## 收尾
 
-- [ ] T050 0061 flip accepted;本单元 done → harvest(决策已在 ADR/design;教训→/learn 候选)→ integrated → 退役(机制自证,SC-002)
+- [ ] T050 创始人:按 Phase5 runbook 部署 → 0061 flip accepted → 本单元 done(带 harvest)→ integrated → 退役(机制自证,SC-002)

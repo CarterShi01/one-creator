@@ -196,6 +196,20 @@ components:
     critical: false
     doctor: { check: "backup-age:notebook:24" }
     recovery: { how: "notebook-manager repo 恢复", data: "git 备份 ✓" }
+  - name: records-substrate-drift
+    layer: host
+    area: records
+    declared_in: brain-mcp/registry/records_sweep.py
+    critical: false
+    doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --drift" }   # ADR 0061 ⑨:substrate 声明↔事实漂移即红
+    recovery: { how: "对漂移项目重跑 projects_registry.py ensure <slug> <workdir>(声明=推导缓存)", data: none }
+  - name: records-sweep
+    layer: host
+    area: records
+    declared_in: brain-mcp/registry/records_sweep.py
+    critical: false
+    doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
+    recovery: { how: "fail 项目按 sweep 明细就地修记录;未装项目 install-records 补装", data: none }
   - name: kanban-db
     layer: data-store
     area: kanban
