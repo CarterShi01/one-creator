@@ -348,6 +348,7 @@ services:
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0          # 容器内绑 0.0.0.0;tailnet 限制靠下面 ports 只发布在 TS IP
       - OC_MCP_PORT=8930
+      - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):本机 tailnet IP=local 判据;值来自根 .env(gitignored,IP 不进 git)
       # think 工具引擎①(默认即内网 router 值,可经根 .env 覆盖换 provider)
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
@@ -412,7 +413,8 @@ services:
       - HERMES_KANBAN_HOME=/home/hermes/.hermes   # 同一块 board(与 thin 面/webui/dispatcher 共享)
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
-      - OC_MCP_PORT=8932                           # ★ 座舱面端口(thin=8930,playwright=8931)
+      - OC_MCP_PORT=8932
+      - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp                           # ★ 座舱面端口(thin=8930,playwright=8931)
       - OC_MCP_PERSONA=orchestrator                # ★ 解锁 plan_commit + 整板/cancel/roster/digest
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}

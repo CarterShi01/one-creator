@@ -10,7 +10,7 @@
   3. 取不到(stdio/内部调用/结构变化)→ 未知:默认 **fail-open 当 local**(不误伤既有本机手),
      `OC_REACH_GATE=strict` 时当 remote(收紧)。
 门总开关:`OC_REACH_GATE=off|0` 关(默认开);拒派返回可读原因,绝不静默。
-项目 substrate 读 registry 声明,缺失时就地从事实推导(projects_registry.derive_substrate)。
+项目 substrate 只读 registry 声明(推导归 host 侧 ensure/doctor;容器内文件系统不可信)。
 """
 import ipaddress
 import os
@@ -58,9 +58,11 @@ def locality(ctx):
 
 
 def substrate(slug):
-    """项目底座档位:registry 声明优先,缺失就地推导;远程项目有 git_remote 视为 t2。None=未知。"""
+    """项目底座档位:**只信 registry 声明**(+ git_remote 兜底)。None=未知。
+    刻意不在此就地推导:server 跑在容器里,容器文件系统 ≠ host 真相(live 实测:t2 项目被
+    容器视角误判 t0)。推导只归 host 侧(oc-init/ensure 写声明,doctor --drift 抓漂移)。"""
     rec = R.read(slug) or {}
-    sub = rec.get("substrate") or R.derive_substrate(rec.get("local_workdir"))
+    sub = rec.get("substrate")
     if not sub and rec.get("git_remote"):
         sub = "t2"
     return sub
