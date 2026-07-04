@@ -1,9 +1,10 @@
 ---
 doc: design
 title: "内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析"
+canon_ref: info-interaction
 status: current
 adrs: ["0044"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-04"
 ---
 
 # 内容情报流水线(oc-content-intel)
@@ -36,7 +37,7 @@ CLI:`extract.py --url <链接> | --image <截图> | --text "<文本>"` → JSON 
 
 ## 3. 分析流 `workflows/oc-content-intel.yaml`
 
-DAG:`read(researcher) → analyze(researcher) → evolve(oc-revolution)`。
+DAG:`read(researcher) → analyze(researcher) → evolve(researcher)`。
 - inputs:`source_url / source_text / source_kind / slug`。
 - 产出:「OC 可借鉴评估报告」→ notebook(`/notebook/knowledge/oc-content-intel/`,可搜索)→ `lark_notify` 推飞书。
 - 信息交互官落卡:`workflow.py instantiate oc-content-intel.yaml --board oc-content --set source_url=.. source_text=.. source_kind=.. slug=..`,然后回"已受理,报告稍后"(报告由工人异步出,不在本轮等)。
@@ -68,6 +69,6 @@ DAG:`read(researcher) → analyze(researcher) → evolve(oc-revolution)`。
 - 已装(卷):`lark-oapi`(原生飞书)· `trafilatura`(公众号正文)· `yt-dlp`(视频 stage①;ffmpeg base 已有)。
 - `external/mcp/inbound` 经 compose 挂进 `/one-creator/external/mcp/inbound`(只挂 inbound,**不挂 external/router** 真实 key)。
 
-## 7. 历史(自缝管线已退役)
+## 7. 历史(自缝管线退役中:意图已定、存量未清)
 
-ADR-0042/0043 的自缝入站(LangBot→inbox→watcher→consumer→router→落卡)是**不知道原生飞书 adapter 存在而重造**,已删(`oc_inbox_consume/router/policy/server/inbox_reader/feishu_push/selftest` + 容器 `oc-inbox-watcher`/`oc-inbound-mcp`)。保留 `extract.py`+`asr`+`skills`(内容抽取)。入站改走原生 `handle_message` → 信息交互官。
+ADR-0042/0043 的自缝入站(LangBot→inbox→watcher→consumer→router→落卡)是**不知道原生飞书 adapter 存在而重造**,退役意图已定(见 ADR-0044),但**存量未清**:`external/mcp/inbound/` 里 `router.py`/`selftest_router.py`/`policy.example.yaml` 及 README 中 `recall_inbound` 表述仍在,待出清。保留 `extract.py`+`asr`+`skills`(内容抽取)。入站改走原生 `handle_message` → 信息交互官。

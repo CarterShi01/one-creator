@@ -3,7 +3,7 @@ doc: design
 title: "OC 系统模型 — 总览(章节地图)"
 status: current
 adrs: ["0009", "0016", "0021", "0024", "0033", "0035"]
-last_reconciled: "2026-06-19"
+last_reconciled: "2026-07-04"
 ---
 
 # OC 系统模型 · 总览
@@ -93,7 +93,7 @@ last_reconciled: "2026-06-19"
 - **OC = 一个原生 Hermes 实例 + 一层薄 glue。** 选非派卡 profile = 日常自主 LLM loop;选派卡 profile(orchestrator)= 拆卡进 kanban。
 - **卡有 4 个源头**(OC chat / CC 意图通道 / workflow / 手动),**任一都喂同一个 source-agnostic 执行后端**。
 - **执行后端按 assignee 的 `hand` 分叉**:`hand=none` → 内部 LLM worker(原生,OC 几乎休眠);`hand≠none` → **bridge 占位进程 + 人在 CC 执行**(OC 自加,日常主路)。
-- **控制面落脑 / 交互面落手**:大脑是 board 控制结构唯一写者(`plan_commit`),CC 是主座舱。
+- **控制面落脑 / 交互面落手**:大脑是 board 控制结构唯一写者(`team_commit`),CC 是主座舱。
 - **源头②借用 CC 的大脑拆卡**:自造拆解器(think_tools/plan_request)已删,系统只剩原生一个拆解器;Hermes kanban 对②退化成"管道+状态机的壳"。
 - **全部 HITL 治理拦截已移除**(1.0 未跑通前过早):真闸 = 执行时人在 CC + CC permission。
 - **学习回流(reflux v2)**:记忆按项目共享、skill 按职责私有回流回脑;设计闭合、运行未证实。
@@ -122,11 +122,11 @@ last_reconciled: "2026-06-19"
 
 OC = Hermes 上一层薄 glue;它**深耦合自有 fork 脑的进程内 `kanban_db` 事务面**(claim→run-id→complete 的事务/run-id 语义 CLI/HTTP 给不了,必须进程内 import)。Hermes 无 semver/稳定性契约,所以这层耦合是**架构代价、非供应商锁定**(脑是 OC 自有 fork、完全掌控;使命的可换层是手 L2,不是脑 L1),用**反腐层 + 契约测试焊牢**,不消除:
 
-- **单门**:`brain-mcp/hermes_native.py` 是对 `hermes_cli.kanban_db` 的**唯一 import 站点**(惰性 `kb()`)。kanban_tools/bridge/housekeeping/plan_tools/workflow 全经它 —— 上游一改只修这一处(blast radius 而非符号数)。
+- **单门**:`brain-mcp/native/hermes_native.py` 是对 `hermes_cli.kanban_db` 的**唯一 import 站点**(惰性 `kb()`)。kanban_tools/bridge/housekeeping/plan_tools/workflow 全经它 —— 上游一改只修这一处(blast radius 而非符号数)。
 - **去脆耦合(ADR 0033 步①–③)**:① 删了 routing/score_native 对 `kanban_decompose` 4 个**私有** prompt 符号的复刻(路由面 = roster 描述本身,ADR 0016);② reflux/议事从 `run_agent.AIAgent` 转**公开 CLI** `hermes chat -q -Q`(免 `_model_kwargs` hack);③ `config.load_config` → 直读 yaml。→ `run_agent`/私有 decompose/`load_config` import 全 = 0。
-- **契约门**:`brain-mcp/selftest_hermes_contract.py`(进 CI / bump pin 必跑):24 个 `kanban_db` 函数 + 2 patch 符号存在 + 关键参数名匹配 + claim→run-id 守卫→complete 事务冒烟 + `hermes chat` CLI flag。**升级 Hermes 漂移即 exit(1) 硬红**(不再静默到运行时)。
+- **契约门**:`brain-mcp/tests/selftest_hermes_contract.py`(进 CI / bump pin 必跑):24 个 `kanban_db` 函数 + 2 patch 符号存在 + 关键参数名匹配 + claim→run-id 守卫→complete 事务冒烟 + `hermes chat` CLI flag。**升级 Hermes 漂移即 exit(1) 硬红**(不再静默到运行时)。
 - **不变量**:① 外部手(CC/Codex)永不直连 Hermes 内部,只经 brain-mcp;② 所有 `kanban_db` 进程内调用经 `hermes_native` 单门;③ profile 调用走公开 CLI 不走 `run_agent`;④ bump pin → 契约 selftest 必绿才提交。
-- 残留 1 个 vendor 补丁(`infra/build/patches/0001`,handoff worker):**留作本地 tracked patch**(钉上游 + 重克隆 `git apply`),契约门覆盖其符号(没打即红);upstream PR **可选、不阻塞**(no-op-unless-configured,随时可提;merged 后才谈删 patch)。
+- 残留 2 个 vendor 补丁(`infra/build/patches/` 下 `0001-kanban-handoff-worker.patch`、`0002-kanban-decompose-routing-scope.patch`):**留作本地 tracked patch**(钉上游 + 重克隆 `git apply`),契约门覆盖其符号(没打即红);upstream PR **可选、不阻塞**(no-op-unless-configured,随时可提;merged 后才谈删 patch)。
 
 ## 章节地图
 
@@ -134,7 +134,7 @@ OC = Hermes 上一层薄 glue;它**深耦合自有 fork 脑的进程内 `kanban_
 |---|---|---|
 | [`execution-model.md`](execution-model.md) | 两运行模式 · 2.a 内部 worker · 2.b bridge · source-agnostic 后端 · 取消 | 0009 · 0010 |
 | [`card-sources.md`](card-sources.md) | 卡 4 源头 · ②借 CC 大脑拆卡 · ①↔②等价性 · profile/project 两维对齐 | 0020(superseded) · 0019 · 0004 |
-| [`control-plane.md`](control-plane.md) | persona 两实例 · plan_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
+| [`control-plane.md`](control-plane.md) | persona 两实例 · team_commit 单写者 · 五条铁律 · 已移除的 HITL/think_tools | 0011 · 0008 · 0009 · 0020(superseded) |
 | [`learning-loop.md`](learning-loop.md) | reflux v2 · 记忆/skill 分层 · 诚实边界 | 0021 · 0005 |
 | [`team-roster.md`](team-roster.md) | team-as-code(roster→profile)· 概念对齐(L1/L2/L3)· 项目级 profile · team-builder 全生命链路 | 0007 · 0024 · 0025 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台特性/约束 · 独立 LLM loop · profile×project 两轴 · 跨平台可移植性矩阵 | 0024 · 0009 |
@@ -143,7 +143,7 @@ OC = Hermes 上一层薄 glue;它**深耦合自有 fork 脑的进程内 `kanban_
 multi-project(`project.py`/registry/sync,ADR 0004)· workflow 定义层(`workflows/`,ADR 0019)· deploy/触达(happy relay/derper/飞书,ADR 0018)。这些目前散在代码 + ADR + 记忆,尚未提炼成设计章节。
 
 ## 姊妹文档
-- `docs/oc-cc-bridge-mechanism-choice.md`:bridge 占位 vs 自拉选型 + 卡/profile/skill-mcp 三平面(深挖)。
+- 桥机制选型史(已退役归档,历史在 git/ADR):bridge 占位 vs 自拉选型 + 卡/profile/skill-mcp 三平面(深挖)。
 - `docs/research/oc-1n-modeling/reflux-v2-design.md`:reflux v2 设计。
 
 ---

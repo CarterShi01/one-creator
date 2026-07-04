@@ -4,7 +4,7 @@ title: "存量设计文档重构任务表(七域审计 → 拍板 → 逐域手�
 status: in-progress
 owner: architect
 card: "design-docs-restructure"
-summary: "Phase1 审计✅ + Phase2 拍板✅(8项落 plan.md);Phase3 五批逐域手术待命(等 goal 开工)"
+summary: "Phase3 手术:批1-4✅(试点/退役5篇/口径5处/team重灾区);批5 批量刷新进行中(4 agent 并行)+ 锚点CI已落"
 ---
 <!-- source: spec-kit@bba473c + bmad story 契约;本单元 /goal 直驱无看板卡 -->
 
@@ -41,10 +41,10 @@ summary: "Phase1 审计✅ + Phase2 拍板✅(8项落 plan.md);Phase3 五批逐�
 
 **内嵌上下文**:真相源 = plan.md(拍板+地图)+ report-audit.md(证据+§1 路径映射表,已逐条核实 2026-07-04)。纪律:一域一 commit + 每域跑 validate-adr strict 绿 + 三索引再生成无 diff + 刷 last_reconciled;审计已完成不重做。
 
-- [ ] 批1·试点 学习域 2 篇(learning-loop/lines):修锚点+canon 交叉指针+死链 learning-loop-execution-plan.md 删(不存在,正文已含代码落点)。做完停,交创始人校准手术质量。
-- [ ] 批2·僵尸退役 5 篇:core-field/rnd-buildout/team-builder/team-ops-glue 追认 workdoc→收割残余→删;capability-materialization 拆(现状留、僵尸提案段退)。
-- [ ] 批3·口径冲突 ~7 篇:K1 7硬门(capability-map 落点→CC hook,ADR 0050→0038)、K4 命令 4 条(改 command-surface§0)、K5 锚驱动(改 interaction§1)、K2 dify current(改文首)、K3 portal current(改 header)。
-- [ ] 批4·team 重灾区 6 篇:先修根 team-layout(前提全假,重写为现状 model/compile),再连锁 paradigm/core-protocol/roster 降指针(13 条重复矩阵,report-audit§3)。
+- [x] 批1·试点 学习域 2 篇(learning-loop/lines):修锚点+canon 交叉指针+死链 learning-loop-execution-plan.md 删(不存在,正文已含代码落点)。做完停,交创始人校准手术质量。
+- [x] 批2·僵尸退役 5 篇:core-field/rnd-buildout/team-builder/team-ops-glue 追认 workdoc→收割残余→删;capability-materialization 拆(现状留、僵尸提案段退)。
+- [x] 批3·口径冲突 ~7 篇:K1 7硬门(capability-map 落点→CC hook,ADR 0050→0038)、K4 命令 4 条(改 command-surface§0)、K5 锚驱动(改 interaction§1)、K2 dify current(改文首)、K3 portal current(改 header)。
+- [x] 批4·team 重灾区 6 篇:先修根 team-layout(前提全假,重写为现状 model/compile),再连锁 paradigm/core-protocol/roster 降指针(13 条重复矩阵,report-audit§3)。
 - [ ] 批5·批量刷新+机制:其余路径漂移 sed(report-audit§1 映射)+ workflow 行号;决策⑧扩 validator 抽 design 路径锚点校验存在→常驻 CI(治本)。
 - [ ] 收尾:本单元 done→harvest→integrated→退役;push master。
 

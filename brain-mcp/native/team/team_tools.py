@@ -155,7 +155,7 @@ def _bigrams(text):
 def consult(question, max_roles=6):
     """大脑提供决策信息(ADR 0020 咨询面,Zone 0 只读):给一句意图,返回
     ① 候选角色(roster 相关度排序)② 能力缺口提示(7 硬门已移除)。
-    **只读、不写、不落卡** —— 真要把活落成卡:你+Opus 在 CC 里拆好 → plan_commit。
+    **只读、不写、不落卡** —— 真要把活落成卡:你+Opus 在 CC 里拆好 → team_commit。
     纯文件/规则,不发 LLM(确定性、可离线自测);LLM 排序是上层 server 的可选增强。
     匹配:① 分词后逐词 substring 命中(英文/带空格友好)+ ② 字符 bigram 重叠(中文连写友好)。"""
     q = (question or "").strip()
@@ -191,7 +191,7 @@ def consult(question, max_roles=6):
         "recommended_roles": recommended,
         "gap": (None if recommended else
                 "roster 里没有明显匹配的角色 —— 可能是能力缺口(super-team 蓝图待补)或换个说法再问"),
-        "note": "只读决策信息(派给谁/有无缺口)。落卡=你+Opus 在 CC 拆好→plan_commit。",
+        "note": "只读决策信息(派给谁/有无缺口)。落卡=你+Opus 在 CC 拆好→team_commit。",
     }
 
 

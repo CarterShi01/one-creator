@@ -3,7 +3,7 @@ doc: design
 title: "workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI)"
 status: current
 adrs: ["0019", "0031"]
-last_reconciled: "2026-06-18"
+last_reconciled: "2026-07-04"
 ---
 
 # workflow(声明式编排层)
@@ -26,7 +26,7 @@ kanban 看板(单底座 / 单写者,ADR-0009/0010)
 profile 执行 → 完成回写 → parents 满足 → 下游卡 ready
 ```
 
-- **与 team 正交、单向 FK**:workflow task 的 `role` 字段是**指向 roster 的外键**(`workflow.py:165` 校验 `role ∈ roster`,SCHEMA `role==profile==路由键 必须∈roster`;`workflow.py:41` 把 `team/core/roster.yaml` 当"外键引用 team 域真相源")。**workflow 引用 team,team 不知 workflow**;漂移(role 不在 roster)→ validate 红。概念关系详见 [`team-roster.md`](team-roster.md)。
+- **与 team 正交、单向 FK**:workflow task 的 `role` 字段是**指向 roster 的外键**(`workflow.py:188` 校验 `role ∈ roster`,SCHEMA `role==profile==路由键 必须∈roster`;`workflow.py:41` 把 `team/core/roster.yaml` 当"外键引用 team 域真相源")。**workflow 引用 team,team 不知 workflow**;漂移(role 不在 roster)→ validate 红。概念关系详见 [`team-roster.md`](team-roster.md)。
 - **与 cto 动态编排是兄弟卡源**:workflow = **预声明的确定性** DAG;cto = **LLM 动态拆**的 DAG。两者都坐在 team 之上、都喂同一 kanban(卡的多源头见 [`card-sources.md`](card-sources.md))。team 是被编排对象,不是编排者。
 - **webui 即其 UI**:实例化出的卡 = webui 看板 DAG(`kanban-graph` 从 `board.edges` 渲染,节点外环叠实时 run/ready/blocked 态)——**workflow 的可视化零新增 UI**。
 
@@ -64,8 +64,8 @@ workflow 不是"全能编排器";它把四件事拆开,只**自有**其中两件
 
 ## 关键不变量 / 边界
 
-- **不自造调度器**:步骤顺序骑原生 `parents`(`workflow.py:214` instantiate → `create_task(..., assignee=role, parents=...)` :264/:292/:296);`create_task` 只发 `created` 事件不 sticky,故 instantiate 补 blocked→ready 放行(:313)。
-- **触发 ⊥ workflow**:`trigger:`(cron)是触发层(`workflow.py:423`),与 profile/卡正交;cron 实例化必须显式 `--board <slug>`(:344),否则污染当前看板。
+- **不自造调度器**:步骤顺序骑原生 `parents`(`workflow.py:236` instantiate → `kb.create_task(...)` :287/:315,`assignee=p["role"]` :319);`create_task` 只发 `created` 事件不 sticky,故 instantiate 补 blocked→ready 放行(:336)。
+- **触发 ⊥ workflow**:`trigger:`(cron)是触发层(`workflow.py:481`),与 profile/卡正交;cron 实例化必须显式 `--board <slug>`(:368),否则污染当前看板。
 - **role 必 ∈ roster**:FK 漂移即 validate 失败(CI 门);新角色先进 roster 再被 workflow 引用。
 - **glue-only 边界**:workflow 不持有执行引擎/状态库/UI(执行=kanban+dispatcher,状态=task_events,UI=webui;不集成外部 DAG 库/引擎,理由见上节「为什么不集成纯 DAG 插件」)。两个具体边界:**n8n** 仅可作 headless 边缘 SaaS 集成适配器(webhook→建卡,UI 不 surface);**Temporal** 类 durable 引擎留作"长跑/有状态/saga 需求"出现时的复查 tripwire(ADR-0031)。
 - **冻结即特性**:workflow 无自进化——节点(skill/agent)进化、结构(DAG)冻结可复现;详见上节四关注点。

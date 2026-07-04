@@ -1,16 +1,16 @@
 ---
 doc: design
-title: "控制面 — persona 两实例 + plan_commit 单写者(交互落手/控制落脑)"
+title: "控制面 — persona 两实例 + team_commit 单写者(交互落手/控制落脑)"
 status: current
 adrs: ["0011", "0008", "0009", "0020", "0034", "0041"]
-last_reconciled: "2026-06-20"
+last_reconciled: "2026-07-04"
 ---
 
 # 控制面
 
 > 当前状态。"控制面落脑 / 交互面落手":大脑是 board 控制结构的**唯一写者**,CC 是主座舱。
 >
-> **ADR 0034 演进中**:"部分可见"从按实例绑 `OC_MCP_PERSONA` env-var,改为按连接 `(principal, role)` 解析能力清单(`brain-mcp/surface.py`,fail-closed)——能力 scope=role / 强制=hand / 审计=principal 三分。失明不变式(ADR 0011)保留,**边界按 ADR 0041 收正**:失明只护**执行路径**(干卡的窄能力 / 一卡一作用域 / 不能写),worker manifest 缺 **team 写/编排(commit/discuss)+ 写原语**;**只读团队咨询(team_surface/roster/resources)在手面**(读团队真相不在执行路径,不违反失明 —— HAND_SURFACE = 9 执行 + 3 只读团队咨询 = 12)。server.py 接线 + role-in-URL 寻址属部署步骤;模型见 [`team-meta-model.md`](team-meta-model.md) §6。
+> **ADR 0034 演进中**:"部分可见"从按实例绑 `OC_MCP_PERSONA` env-var,改为按连接 `(principal, role)` 解析能力清单(`brain-mcp/gate/surface.py`,fail-closed)——能力 scope=role / 强制=hand / 审计=principal 三分。失明不变式(ADR 0011)保留,**边界按 ADR 0041 收正**:失明只护**执行路径**(干卡的窄能力 / 一卡一作用域 / 不能写),worker manifest 缺 **team 写/编排(commit/discuss)+ 写原语**;**只读团队咨询(team_surface/roster/resources)在手面**(读团队真相不在执行路径,不违反失明 —— HAND_SURFACE = 9 执行 + 3 只读团队咨询 = 12)。server.py 接线 + role-in-URL 寻址属部署步骤;模型见 [`team-meta-model.md`](team-meta-model.md) §6。
 > 历史上的自造推理层(think_tools)+ HITL 治理层**已整体移除**,本章只述现行形态。
 > 决策史:ADR 0011(手失明/persona)、0008(单写者 OUTBOX)、0009(控制结构单写者)、0020(交互/控制面拆,superseded)。
 
@@ -18,21 +18,21 @@ last_reconciled: "2026-06-20"
 
 | 件 | 干什么 |
 |---|---|
-| **`persona.py`** | MCP 工具面的闸:`HAND_SURFACE`(手能用)vs `ORCHESTRATOR_ONLY`(只座舱),靠 `OC_MCP_PERSONA` env 切。**手失明的执行机制**(ADR 0011)。`plan_commit` ∈ ORCHESTRATOR_ONLY |
-| **`plan_tools.py` · `stage_plan`** | **全系统唯一写 board 结构处**:把(你+Opus 拆好的)subtasks 经原生 `decompose_triage_task` 落成卡 graph;复用原生 valid-set 校验 assignee(见 [`card-sources.md`](card-sources.md))。留 engine-① 软警告(非阻断) |
-| **`server.py` · `plan_commit` / `consult`** | `plan_commit` = 单写者落卡工具(orchestrator-only);`consult` = 只读决策信息(roster 相关度 + 缺口,不落卡) |
+| **`brain-mcp/gate/persona.py`** | MCP 工具面的闸:`HAND_SURFACE`(手能用)vs `COCKPIT_ONLY`(只座舱),靠 `OC_MCP_PERSONA` env 切。**手失明的执行机制**(ADR 0011)。`team_commit` ∈ COCKPIT_ONLY |
+| **`brain-mcp/native/kanban/plan_tools.py` · `stage_plan`** | **全系统唯一写 board 结构处**:把(你+Opus 拆好的)subtasks 经原生 `decompose_triage_task` 落成卡 graph;复用原生 valid-set 校验 assignee(见 [`card-sources.md`](card-sources.md))。留 engine-① 软警告(非阻断) |
+| **`intent/control/dispatch.py` · `team_commit` / `consult`(`native/team/team_tools.py`)** | `team_commit` = 单写者落卡工具(cockpit-only,内部仍调 `stage_plan`);`consult` = 只读决策信息(roster 相关度 + 缺口,不落卡) |
 
 ## 两实例部署
 
 | 实例 | 端口 | 谁连 | 面 |
 |---|---|---|---|
-| `brain-mcp-orchestrator` | `:8932` | **founder 自己的 CC**(座舱) | 胖面:能 `plan_commit` / 整板视野 / cancel |
+| `brain-mcp-orchestrator` | `:8932` | **founder 自己的 CC**(座舱) | 胖面:能 `team_commit` / 整板视野 / cancel |
 | `brain-mcp` | `:8930` | 打工手 / 远程手 | 瘦面:`consult` + 接单干活,**不能 commit、看不到整板**(ADR 0011 失明) |
 
-`docker-compose.yml:314,353`;日常入口 `team/scripts/oc-cc.sh founder|worker`。
+`docker-compose.yml` 两个 brain-mcp 服务块(`:8930`/`:8932`);日常入口 `team/materialize/compile/cc/oc-cc.sh founder|worker`。
 
 ## 五条铁律(不变量)
-1. **board 控制结构唯一写者 = 大脑**(`plan_commit` 经脑进程内落;手永不直接写 board 结构)。
+1. **board 控制结构唯一写者 = 大脑**(`team_commit` 经脑进程内落;手永不直接写 board 结构)。
 2. **三层成本**:规划①(LKEAP 便宜)/ 执行②(交互式 CC flat)/ **永不 ③**(headless `claude -p`,封号红线,`cc.sh lock`)。
 3. **run-id / 在飞不可变 / board 真相源**(ADR 0009/0010)。
 4. **手失明**:打工手 :8930 不能编排、不能 commit(ADR 0011)。

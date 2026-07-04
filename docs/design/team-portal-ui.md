@@ -10,7 +10,7 @@ last_reconciled: "2026-07-04"
 
 > **取代** `docs/team-panel-design.md`(role-centric org-chart 旧设计,v2 元模型前);旧 4 视图(Graph/Roster/Reuse/Calibrate)作为镜头之一并入本设计。
 > 状态:**已实现并部署(创始人 2026-07-04 确认):数据层(`gen-portal-view.py`→`team/.gen/portal.json`)+ webui 前端 8 镜头均已就绪可看**;本章保留设计论证与信息架构作现状真相。 缘起:v2 元模型(ADR 0034/0036/0037)后 team 的中心从"角色"变成"资源",且 team = 我所有 agent 工具的**资源管理器**(治理资源 + 分发到下游手)。webui 的 Team tab 要重做成一个**独立的资源管理总门户**,从不同视角看同一真相源。
-> 调研:现有 UI(`docs/team-panel-design.md` + `gen-roster-view.py`)+ 业界资源门户范式(Backstage/Port/DataHub/AWS Resource Explorer/npm·crates + 矩阵/血缘可视化论文,2026-06 subagent 实证)。
+> 调研:现有 UI(原 team-panel-design,已退役删除 + `gen-roster-view.py`)+ 业界资源门户范式(Backstage/Port/DataHub/AWS Resource Explorer/npm·crates + 矩阵/血缘可视化论文,2026-06 subagent 实证)。
 
 ## 1. 心智转向:role-centric → resource-centric(为什么从 0)
 

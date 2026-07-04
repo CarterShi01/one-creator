@@ -4,7 +4,7 @@ title: "B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgatewa
 canon_ref: info-interaction
 status: current
 adrs: ["0044"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-04"
 ---
 
 # B 线工具枢纽(调用型 / 出站工具)

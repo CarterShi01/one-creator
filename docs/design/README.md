@@ -39,6 +39,7 @@ last_reconciled: "2026-06-18"
 |---|---|---|
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 |
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) | 0044 · 0042 · 0043 |
+| &nbsp;&nbsp;↳ [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-gateway.md`](info-interaction-gateway.md) | B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀 | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-inbound.md`](info-interaction-inbound.md) | A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub) | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-officer.md`](info-interaction-officer.md) | 信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定 | 0044 |
@@ -58,8 +59,7 @@ last_reconciled: "2026-06-18"
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | 卡的源头 — 4 个发起面 + 源头② 借用 CC 的大脑拆卡 | 0020 · 0019 · 0004 |
 | [`command-surface.md`](command-surface.md) | 手侧命令面 — /team(队伍)↔ /work(看板/卡) + 本地/看板两模式 | 0038 · 0037 · 0033 · 0013 · 0009 |
-| [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 | 0044 |
-| [`control-plane.md`](control-plane.md) | 控制面 — persona 两实例 + plan_commit 单写者(交互落手/控制落脑) | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 |
+| [`control-plane.md`](control-plane.md) | 控制面 — persona 两实例 + team_commit 单写者(交互落手/控制落脑) | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — 运行模式 + source-agnostic 执行后端 | 0009 · 0010 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |

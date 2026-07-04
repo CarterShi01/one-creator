@@ -162,7 +162,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 |---|---|---|---|
 | **ADR 写作 skill** | `team/core/skills/write-adr-from-decision.md`(v2.0.0,MIT) | 成熟:读卡+评论→蒸馏→MADR+Y-statement+AgDR provenance→design_refs 回流→kanban 回链→跑 validator+索引 | 无缺口;唯 CI 语义双向门过严 |
 | **ADR 标准件** | `adr/`(schema/validator/CI/install) | 落在 L3,业界超集 | 同上 |
-| **PRD 角色** | `team/roles/pm.md`(v0.2.0)| PM 已存在,产"需求票"模板(用户&场景/问题/价值/范围/验收 Given-When-Then/RICE)| ⚠️ 票是**看板临时卡内容**,非耐久记录 |
+| **PRD 角色** | `team/core/roles/pm.md`(v0.2.0)| PM 已存在,产"需求票"模板(用户&场景/问题/价值/范围/验收 Given-When-Then/RICE)| ⚠️ 票是**看板临时卡内容**,非耐久记录 |
 | **PRD 写作 skill** | —— | pm 有官方 `cc-plugin: knowledge-work/product-management`(广义 PM 工具箱:/write-spec、roadmap、stakeholder…),但**无产出"记录标准 PRD(docs/product/ + schema/CI)"的 skill** | ⚠️ 无 `write-prd` 落 `docs/product/` 记录、`prd_ref` 无处可指 |
 
 **结论**:ADR 侧老机制**强且完备**(别推翻,只松 CI);PRD 侧**有角色无记录、有方法无 skill**——这正是 §3.1 "产品根缺失"的实证。

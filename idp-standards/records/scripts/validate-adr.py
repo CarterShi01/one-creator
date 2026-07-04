@@ -264,6 +264,31 @@ def main():
             if c is None and re.search(r"(单一|唯一)真相源", dtext):
                 warnings.append(f"{p}: 正文含'单一/唯一真相源'字样但 frontmatter 无 canon 声明"
                                 f"——真相源应经 canon 注册机检,而非 prose 自称(ADR 0057;非阻塞)")
+            # ── 路径锚点存在性(2026-07-04 全量审计机制化;warn 起步)────────────
+            # 治的病:目录重构后 design 正文的 file 锚点成批失效但没人发现(check_doc_drift 只查
+            # "引用死人",不查"锚点搬家")。抽正文 repo 相对路径(带扩展名的文件),校验存在。
+            # 跳过:占位符(<>{}*)、删除线(~~)、明示已退役/已删/原名的行(历史叙述不是锚点)。
+            _repo = os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or "."
+            _ANCHOR_RE = re.compile(
+                r"(?:^|[\s(（`|,、:=])"
+                r"((?:team|brain-mcp|docs|infra|external|workflows|idp-standards|e2e|founder-ambient)"
+                r"/[A-Za-z0-9_./-]+\.[a-z]{2,5})")
+            _SKIP_LINE = re.compile(r"已退役|已删|曾名|不存在|原 `|原名|→|~~|取代|NNNN")
+            _dead = []
+            for ln in dtext.splitlines():
+                if _SKIP_LINE.search(ln):
+                    continue
+                for m in _ANCHOR_RE.finditer(ln):
+                    ap = m.group(1).rstrip(".")
+                    if any(ch in ap for ch in "<>{}*"):
+                        continue
+                    if not os.path.exists(os.path.join(_repo, ap)):
+                        _dead.append(ap)
+            if _dead:
+                uniq = sorted(set(_dead))[:6]
+                warnings.append(f"{p}: {len(set(_dead))} 个路径锚点指向不存在的文件(锚点搬家/失效?):"
+                                f"{' · '.join(uniq)}{' …' if len(set(_dead)) > 6 else ''}"
+                                f"(现场核对后刷新;非阻塞,warn 起步)")
     # canon 唯一性:每个域恰好一篇 status:current 持有者
     for domain, holders in canon_holders.items():
         current = [f for f, s in holders if s == "current"]

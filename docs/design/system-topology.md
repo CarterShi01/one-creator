@@ -5,7 +5,7 @@ status: current
 summary: "系统由什么组成怎么恢复:五层期望态 + infra 三件套(声明/生成/校验)"
 canon: system-topology
 adrs: ["0058", "0055", "0056", "0057"]
-last_reconciled: "2026-07-03"
+last_reconciled: "2026-07-04"
 ---
 
 # 系统拓扑(system-topology)
@@ -44,7 +44,7 @@ infra/
   build/                    build:镜像 overlay(← 旧 docker/)+ patches/(← 旧 hermes-patches/,vendor 补丁同属 build 期)
   compose/                  run(副栈):derper.yml · happy.yml(独立生命周期,不进主 compose)
   deploy/                   run(公网面):nginx(← 旧 deploy/)
-  ops/                      operate:up.sh · doctor.sh · gen-system-view.py · ensure-api-server.sh · learning-heartbeat.sh
+  ops/                      operate:up.sh · doctor.py · gen-system-view.py · ensure-api-server.sh · learning-heartbeat.sh
 ```
 
 **根一级目录 11→9**:`scripts/`(杂物抽屉,解散)· `docker/` · `deploy/` · `hermes-patches/` · 副 compose · `.bak` 全消失。
@@ -74,7 +74,7 @@ infra/
 
 - **① `infra/system.yaml`(声明)**:每组件一条,不论层。字段 = `name/layer/area/declared_in(指针)/critical/doctor(check)/recovery(how+data)`。入选判据:**换机必重建、或坏了会疼**;纯派生物(.gen/bundles)标 rebuildable。真 IP 符号占位,实值走 gitignored `.local`。连"kanban.db 无备份"这个事实本身也是一条声明。
 - **② `gen-system-view.py`(生成)**:system.yaml → 系统全景一页(按五层分组的表)= "看起来非常有效"的那个东西:任何时刻一页看全组成/在哪声明/怎么恢复。等价 TEAM.md 之于 team。
-- **③ `infra/ops/doctor.sh`(校验)**:逐条对照 check 查现实(`docker ps`/`crontab -l`/`hermes gateway list`/备份 commit 年龄/端口探活/env-map 对照),漂移即红 + lark 告警(复用心跳通道)。**Phase 0 的 9 天停摆,在此设计下 = doctor 首日一行红。**
+- **③ `infra/ops/doctor.py`(校验)**:逐条对照 check 查现实(`docker ps`/`crontab -l`/`hermes gateway list`/备份 commit 年龄/端口探活/env-map 对照),漂移即红 + lark 告警(复用心跳通道)。**Phase 0 的 9 天停摆,在此设计下 = doctor 首日一行红。**
 
 > 与学习环心跳(ADR 0056)的分工:心跳保持独立(看门狗不与被看者同调度器);doctor 是更宽的日常全层体检。
 

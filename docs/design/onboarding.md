@@ -25,7 +25,7 @@ last_reconciled: "2026-07-04"
 | 动词 | 在哪跑 | 干什么 | 频率 |
 |---|---|---|---|
 | **`oc-init`**(接入) | **项目目录内** | ① 惰性确保机器前置(缺了才铺:命令 / 全加载 agents / hooks / 注册脑,§5)② 做项目级接入(建锚 + registry 记录 + scaffold squad + 建 board + webui 同步,§4) | 每项目一次,永久生效 |
-| **`oc-init --refresh`**(刷新) | 任意(机器级) | 声明变了(roster 加角色 / 命令改 / hooks 改)→ 重 pull + 重投影全局面(命令 / agents / hooks) | 维护时 |
+| **`oc-init --fresh`(别名 `--refresh`)**(刷新) | 任意(机器级) | 声明变了(roster 加角色 / 命令改 / hooks 改)→ 重 pull + 重投影全局面(命令 / agents / hooks) | 维护时 |
 
 - **首次在一台机跑 `oc-init`**:顺手把共享前置(命令/agents/hooks/脑注册)铺了 —— 像 `git init` 首次帮你建全局配置、`npm` 首次建 cache,**没人单独跑"装工具的全局配置"那一步**。
 - **之后接别的项目**:前置已在 → 跳过(幂等),只加该项目的项目级东西。
@@ -60,10 +60,10 @@ last_reconciled: "2026-07-04"
 
 | 类 | 内容 | 性质 / 怎么确保 |
 |---|---|---|
-| **(a) 声明投影** | 5 命令 + 全加载 agents(`agents/`+`agents-library/`)+ hooks | 纯 repo 声明的幂等投影,与项目/机器身份无关 → 缺了就 `project.sh <平台> --apply`(`cc/apply.sh`);跑几次都一样。`--refresh` 显式重投影同一件事。 |
+| **(a) 声明投影** | 5 命令 + 全加载 agents(`agents/`+`agents-library/`)+ hooks | 纯 repo 声明的幂等投影,与项目/机器身份无关 → 缺了就 `team/materialize/compile/dispatch.sh <平台> --apply`(`cc/apply.sh`);跑几次都一样。`--fresh(别名 --refresh)` 显式重投影同一件事。 |
 | **(b) 机器身份** | 注册 brain-mcp(座舱 :8932 / 打工 :8930)、claude 登录 | 一次性:脑注册**按默认**(同机=座舱、远程=打工)+ `OC_BRAIN_PORT` 覆盖,注册过即 no-op;登录永远交互一次(脚本只提示,**绝不拷他人 creds = 封号线**,见 [[oauth-haiku-shim-caused-account-ban]])。 |
 
-→ (a) 不需要独立步骤(惰性投影 / `--refresh`);(b) 用默认+flag+幂等 no-op 消化。机器级就此不再是用户面的"接入步骤"。
+→ (a) 不需要独立步骤(惰性投影 / `--fresh(别名 --refresh)`);(b) 用默认+flag+幂等 no-op 消化。机器级就此不再是用户面的"接入步骤"。
 
 ## 6. 当前实现 vs 目标(诚实差距)
 
@@ -90,11 +90,11 @@ last_reconciled: "2026-07-04"
 
 ## 8. 代码锚点 + 待决 / 证据
 
-- 入口:`team/bridge/oc-init.sh`(✅ 两动词:`oc-init [slug]` 接入 / `oc-init --fresh` 刷 env)· `team/bridge/project.sh`(`--apply` 派发到 `bridge/<平台>/apply.sh`)。
-- 物化:`team/bridge/cc/apply.sh`(全加载 + 命令 + hooks + 注册脑)。
+- 入口:`team/materialize/install/oc-init.sh`(✅ 两动词:`oc-init [slug]` 接入 / `oc-init --fresh(别名 --refresh)` 刷 env)· `team/materialize/compile/dispatch.sh`(`--apply` 派发到 `materialize/compile/<平台>/apply.sh`)。
+- 物化:`team/materialize/compile/cc/apply.sh`(全加载 + 命令 + hooks + 注册脑)。
 - 门:`oc-gate.py`(hook 激活门)· `squad_gate.py`(路由门)· `squad-sync.py`(enable/disable 写路径)—— 全锚驱动,共用 `oc_project.py`。
-- 项目资产:`brain-mcp/{projects_registry,projects_sync,project,squad_api}.py`(per-project-home §维护)。
-- **已落(`work/oc-dogfood-polish`)**:`oc_project.py` 唯一判据;`squad_gate`/`oc-gate`/`squad-sync` 判据改锚;修 `.oc/project` 漂移 + 撞名漏;**全仓删旧 `.oc-project`**(脑侧 `project.py` + 手侧门/`squad-sync` 统一锚;`projects_registry.py` 加 `ensure` CLI);`oc-init.sh` 两动词重构(basename 默认 + 回显确认 + ensure registry/board + `--fresh` + `OC_INIT_NO_APPLY`);迁移补锚(one-creator/monge-ai/idea-factory)。测试:`selftest_oc_gate` 11/11 · `selftest_squad_sync` 11/11 · 脑侧 `selftest_project` 27/27 · `selftest_squad` 9/9。**部署需 `oc-init --fresh`(或 `project.sh cc --apply`)重物化到 `~/.claude`;本分支只改 repo 源。**
+- 项目资产:`brain-mcp/registry/{projects_registry,projects_sync,project}.py` + `brain-mcp/intent/cockpit/squad_api.py`(per-project-home §维护)。
+- **已落(`work/oc-dogfood-polish`)**:`oc_project.py` 唯一判据;`squad_gate`/`oc-gate`/`squad-sync` 判据改锚;修 `.oc/project` 漂移 + 撞名漏;**全仓删旧 `.oc-project`**(脑侧 `project.py` + 手侧门/`squad-sync` 统一锚;`projects_registry.py` 加 `ensure` CLI);`oc-init.sh` 两动词重构(basename 默认 + 回显确认 + ensure registry/board + `--fresh` + `OC_INIT_NO_APPLY`);迁移补锚(one-creator/monge-ai/idea-factory)。测试:`selftest_oc_gate` 11/11 · `selftest_squad_sync` 11/11 · 脑侧 `selftest_project` 27/27 · `selftest_squad` 9/9。**部署需 `oc-init --fresh`(或 `team/materialize/compile/dispatch.sh cc --apply`)重物化到 `~/.claude`;该分支当时只改 repo 源。**
 - **commands 不纳门(创始人定)**:CC 的 slash 命令全局可见但惰性,不主动敲无干扰 → 接受现状,不做 per-project 门。
 - **webui 项目下拉物化**(ADR 0040 续):`projects_sync.py:materialize_views()` = registry × squad → 全局 + per-profile scoped 视图(实文件,三触发含 squad_set 实时)。详见 [per-project-home §7](per-project-home.md)。
 - **ADR**:✅ [`ADR 0040`](../adr/0040-anchor-driven-onboarding-and-oc-init-two-verb.md)(accepted,`design_refs: [onboarding, per-project-home]`,双向 provenance 成立)。

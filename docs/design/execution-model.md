@@ -3,13 +3,13 @@ doc: design
 title: "执行模型 — 运行模式 + source-agnostic 执行后端"
 status: current
 adrs: ["0009", "0010"]
-last_reconciled: "2026-06-15"
+last_reconciled: "2026-07-04"
 ---
 
 # 执行模型
 
 > 当前状态。OC = 一个原生 Hermes 实例,按所选 profile 进入两种行为;卡一旦上板,执行后端与卡来源无关。
-> 决策史见 ADR 0009/0010;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`)。
+> 决策史见 ADR 0009/0010;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`;vendor 不入仓——gitignored,按 pinned commit 由 infra/build 重建)。
 
 ## 两种运行模式(取决于所选 profile)
 
@@ -28,7 +28,7 @@ last_reconciled: "2026-06-15"
 >   triage 门兜)。组织树语义不进 Hermes —— OC `gen-profiles` 把角色的 `routes: <selector>` 物化成名字数组写进
 >   该编排者 profile config,Hermes 只读名单。no-op unless `routing_scope` set = 老行为不变,且可上游 PR。
 > - **源头②(CC/Opus 读 `team_surface`)**:路由在 OC 侧,`team_surface(project, scope)` 支持**组织树子树收窄**
->   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/bridge/commands/team.md` 路由契约段。
+>   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/core/commands/team.md` 路由契约段。
 > - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
 
 ## 卡上板之后:通用执行后端(source-agnostic)
@@ -49,11 +49,11 @@ last_reconciled: "2026-06-15"
 **OC 当前几乎休眠**:roster 叶子角色全 `hand: claude-code`(只 cto/team-consult/team-discuss 是 `hand: none`),且 headless `claude -p` 被 `cc.sh lock`(封号红线)。在、是备用,非主路。
 
 ### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
-`hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge.py`**(非 LLM 占位进程):
-- **CLAIM** 卡、持住 `run_id`;每 120s 心跳撑开 run(`bridge.py:96-98`);7 天沉默兜底 auto-block 交回 review(`bridge.py:42-45`)。
-- spawn 时发**零 token 飞书**:"🔔 有卡,去 CC @\<role\> 处理"(`bridge.py:174-182` → `lark_notify.notify_card`)。
+`hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge/dispatch/bridge.py`**(非 LLM 占位进程):
+- **CLAIM** 卡、持住 `run_id`;每 120s 心跳撑开 run(`bridge.py:105`);7 天沉默兜底 auto-block 交回 review(`bridge.py:47-51`)。
+- spawn 时发**零 token 飞书**:"🔔 有卡,去 CC @\<role\> 处理"(`bridge.py:215-221` → `brain-mcp/bridge/housekeeping/lark_notify.py:96` `notify_card`)。
 - 人在 CC 里 `/work` 拉卡 → 起收窄 subagent 干 → 经 MCP `signal(done/blocked/failed)` 写 `task_events`(OUTBOX,ADR 0008)→ bridge 读到后**由 bridge 原生 complete/block**(run-id 守卫)。**手不直接改卡。**
-- bridge 选型深挖(为什么占位而非自拉):`docs/oc-cc-bridge-mechanism-choice.md`。
+- bridge 选型深挖(为什么占位而非自拉):机制选型史见 git/ADR。
 
 > "双层大脑":2.b 下,第一层=思维/调度(脑 + 控制面,见 [`control-plane.md`](control-plane.md)),第二层=执行(CC)。
 
@@ -64,4 +64,4 @@ last_reconciled: "2026-06-15"
 
 ## 关联
 - ADR 0009(Hermes 为中心 / 外部手 = 人触发异步 subagent)· ADR 0010(run-id 一致性 + cancel 通道)。
-- bridge / 占位 vs 自拉:`docs/oc-cc-bridge-mechanism-choice.md`。
+- bridge / 占位 vs 自拉:机制选型史见 git/ADR。

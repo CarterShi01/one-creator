@@ -45,7 +45,7 @@ last_reconciled: "2026-07-04"
 `oc chat` 头里写死:**Hermes chat(webui)和 Hermes CLI 跑同一个大脑、共享 `hermes-home`**(profile/skill/memory/session)——
 "换入口,不换脑"。→ **它俩一致是免费的**(定义一次都有)。真正要工程化的只有 **CC ↔ Hermes-agent**。
 
-- **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/bridge/commands/*.md`(平台中立,Phase 1 提层),按 frontmatter
+- **命令是【手侧】的(per-hand 物化,#6)**:command-spec 单一源 = `team/core/commands/*.md`(平台中立,Phase 1 提层),按 frontmatter
   `surfaces:` 物化进各只手 —— `cc`(现行 `~/.claude/commands/`)/ `codex`(将来同份 spec)。机制见 `commands/README.md`。
 - **绝不物化进 Hermes(§4 不对称)**:`/team`/`/work`/`/learn` 在 Hermes 都是**原生**(对话拆派 / dispatcher 自动跑 /
   原生学习),硬给它配 skill 是倒退。所以**不是** roster 那种"两处物化"——roster 物化角色,命令只物化进手。
@@ -117,15 +117,15 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 | # | 事项 | 落点 |
 |---|---|---|
 | **#1** | 门改 **gate-B(board 有活卡)** + 空队列闭嘴(修正 P1 钉错 marker) | `hooks/lib/oc-gate.py` + 4 hook + projector |
-| **#2** | **`/team` 统一命令**(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent)+ **对齐 Hermes `cto.md`**(非 trivial 计划先草案后确认才落) | `commands/team.md` · `team/roles/cto.md` |
-| **#3** | ~~consult 暴露原生 `_SYSTEM_PROMPT`+roster~~ → **ADR 0033 步① 改:`routing_surface` 只返 roster 描述,CC 读描述自路由(去私有 prompt 脆耦合;路由面=描述本身,ADR 0016)** | `brain-mcp/routing.py` |
+| **#2** | **`/team` 统一命令**(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent)+ **对齐 Hermes `cto.md`**(非 trivial 计划先草案后确认才落) | `commands/team.md` · `team/core/roles/cto.md` |
+| **#3** | ~~consult 暴露原生 `_SYSTEM_PROMPT`+roster~~ → **ADR 0033 步① 改:`routing_surface` 只返 roster 描述,CC 读描述自路由(去私有 prompt 脆耦合;路由面=描述本身,ADR 0016)** | `brain-mcp/native/team/routing.py` |
 | **#4** | **`/track` 退役**并入 `/team`(projector 删 stale,不碰用户命令) | `project.sh` |
 | **#5** | ~~routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`~~ → **ADR 0033 退役 `selftest_routing`(它在给一个已删的耦合兜底);改由 `selftest_hermes_contract` 守残留 kanban_db 面** | (retired) |
 | **#6** | **command projector** = per-hand 物化(`surfaces:` 声明 cc/codex);**绝不进 Hermes**(动词原生,不对称) | `commands/README.md` · `project.sh` |
 | **#7** | **reflux 自动触发 + 判断把关**:开场提醒 → UserPromptSubmit 周期 nudge(限流、判断只上浮高价值) | `hooks/reflux-deposit.sh` |
 | **#8** | **项目作用域 `/team` roster**:`project_roster` 按 `project:` 标签过滤(本项目+全局) | `team_tools.project_roster` |
 
-> 唯一上线动作:每用户 `project.sh cc --apply`(装命令/hook/gate helper/注册 brain-mcp);brain-mcp 改动需
+> 唯一上线动作:每用户 `team/materialize/compile/dispatch.sh cc --apply`(装命令/hook/gate helper/注册 brain-mcp);brain-mcp 改动需
 > 部署箱 pull+重启(routing.py/team_tools 已同步部署箱测过)。`cto.md` 需 `install-team` 重生成 SOUL 才上线。
 
 > 另:e2e 阶段(已入 master)还挂着两条 **brain-mcp 健壮性建议**(非本章主线):① `P.resolve` 对无 roots 客户端
@@ -193,10 +193,12 @@ L0  卡内 subagent（失明层，tool-policy 已强制）：只 Read/Edit/Bash�
    (work_*/learn_deposit/recall_*);创始人座舱 `:8932`(persona=orchestrator)再注册 team_*(规划)+ cockpit_api
    原语/家务。**手 persona 干脆不注册 team/cockpit** → thin `tools/list` 恰好 9,写原语连出现都不出现 =
    ADR 0011 失明在 wire 上成立,不是纪律。(12 意图中 team_* 3 个是 cockpit-only,故手面 = 9。)
-   > **ADR 0034 Phase 3**:注册真相源升级为 `surface.surface_for(principal, role)` 能力清单(`brain-mcp/surface.py`,
+   > **ADR 0034 Phase 3**:注册真相源升级为 `surface.surface_for(principal, role)` 能力清单(`brain-mcp/gate/surface.py:30`,
    > fail-closed),取代 `is_orchestrator()` env 二分。**向后兼容**:旧 `OC_MCP_PERSONA` 派生 role,两实例部署与
    > 9/12 意图分割不变;新增 principal 维度供审计/单独收权。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
-2. **brain-mcp 按纵切重组**:`work_api.py` / `team_api.py` / `learn_api.py` / `recall_api.py` / `cockpit_api.py`,
+2. **brain-mcp 按纵切重组**:意图层 = `intent/{control,serve,cockpit}/` 三目录 —— `intent/control/{dispatch,work_api,learn_api}.py`
+   (dispatch.py=team_commit/team_discuss,原 team_api.py 拆出的写半)/ `intent/serve/{team_read,recall_api}.py`
+   (team_read.py=team_surface/team_roster,原 team_api.py 的读半)/ `intent/cockpit/{cockpit_api,squad_api}.py`,
    各薄包装现有 L3 适配层(`kanban_tools`/`team_tools`/`routing`/`memory_tools`/`notebook_tools`/`reflux`/
    `housekeeping`),**绝不 import hermes_cli**;`server.py` 退成按 persona 条件注册的瘦装配器。
 3. **CI 不变量** `selftest_layering.py`(进 vendor-free 子集):*手面 ⊆ 12 意图、恰好 9 执行意图*、*写原语不在手面*、
@@ -235,7 +237,7 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 
 | 类 | 是什么 | 谁触发 | 物化位置 |
 |---|---|---|---|
-| **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`project.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
+| **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`team/materialize/compile/dispatch.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
 | **B 自动注入给模型** | 4 hook(`session-start`/`report-back`=SessionStart · `reflux-deposit`/`board-feedback`=UserPromptSubmit,全 gate 于 `oc-gate.py`:板有活卡才响)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin 9 / 座舱 20,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
 | **C 模型下放** | `@role` subagent(卡内收窄执行单元,tool-policy 最小授权,**不带 brain-mcp 工具**——board I/O 归 driver) | **模型**(/work spawn) | `~/.claude/agents/<role>.md` |
 | **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 审批 blocked/硬门,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/审批/移动) | 脑侧 webui / lark / happy |
@@ -247,7 +249,7 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 场景:**给 monge-ai 加"分享卡片导出"**(前端+后端+测试+部署,中途跨界发现 + 撞硬门 + 学到教训 + 新人上手)。
 
 ```
-0  装机(人,一次)         [A oc-init]     oc-init.sh→tailnet 自检→pull→project.sh cc --apply
+0  装机(人,一次)         [A oc-init]     oc-init.sh→tailnet 自检→pull→dispatch.sh cc --apply
                                            装 4 命令+4 hook+subagents+注册 brain-mcp:8932(座舱)
 1  规划(人敲 /team,座舱)  [A /team][B session-start gate:无活卡→静默]
                           team_surface 拆草案→founder 改→"落卡"→team_commit 落 5 卡+DAG(单写者)

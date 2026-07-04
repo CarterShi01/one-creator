@@ -120,7 +120,7 @@ squad 真相**脑侧按 slug 存**(`hermes-home/projects/<slug>/squad.yaml`,随 
 - **点头门**:`/work plan` 落卡、`/team enable` 装资源 —— 默认建议、等创始人确认才真动手。
 
 ## 6. 边界与不变式(防漂移)
-- 大脑 `team_api`/`work_api` 意图不随命令面改(命令是手侧消费层,glue-only)。
+- 大脑意图(读面 `brain-mcp/intent/serve/team_read.py` · 控制面 `brain-mcp/intent/control/{dispatch,work_api}.py`)不随命令面改(命令是手侧消费层,glue-only)。
 - 拆卡只活在 `/work`;`/team` 不再有编排入口。
 - 推荐只活在 `/team <问题>`;`/team enable` 只吃具名资源(读写分明)。
 - profile 文件保持纯 spec;card 收窄壳只在 `/work` spawn 注入。
@@ -128,4 +128,4 @@ squad 真相**脑侧按 slug 存**(`hermes-home/projects/<slug>/squad.yaml`,随 
 
 ## 待补 / 证据
 - 端到端:`/work plan` 单卡 + 完整各一、本地无卡委派 各跑通一次(ADR 0038 阶段 7)。
-- 现状代码:`team/bridge/commands/{team,work}.md`(命令 spec)· `team/bridge/cc/apply.sh`(物化)· `brain-mcp/{team,work}_api.py`(意图)· `team/scripts/{equip,roster_resolver}.py`。
+- 现状代码:`team/core/commands/{team,work}.md`(命令 spec)· `team/materialize/compile/cc/apply.sh`(物化)· `brain-mcp/intent/serve/team_read.py`(team_surface/roster 读面)+ `brain-mcp/intent/control/dispatch.py`(team_commit)+ `brain-mcp/intent/control/work_api.py`(work 意图)· `team/team-ops/recommend/equip.py` · `team/materialize/model/roster_resolver.py`。

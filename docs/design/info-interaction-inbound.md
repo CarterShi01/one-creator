@@ -4,7 +4,7 @@ title: "A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/Lan
 canon_ref: info-interaction
 status: current
 adrs: ["0044"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-04"
 ---
 
 # A 线入站(触发型事件)
@@ -37,8 +37,8 @@ last_reconciled: "2026-06-24"
 | 平台 | 走哪 | 为什么 |
 |---|---|---|
 | 飞书 / 企微 / QQ官方Bot / Slack / TG / Discord / LINE | **Hermes 原生 adapter**(配 env 启用) | 直连 `handle_message` 喂学习闭环 + 零新增进程 + 可移植 |
-| **微信个人 / 公众号 / 钉钉** | **LangBot**(哑管,`external/connectors/langbot/`) | 原生**没有**的中国平台,只有 LangBot 能接 |
-| RSS / 信息流 | **RSSHub**(`external/connectors/rsshub/`) | Feed 生成,只读入站 |
+| **微信个人 / 公众号 / 钉钉** | **LangBot**(哑管,`external/mcp/langbot/`) | 原生**没有**的中国平台,只有 LangBot 能接 |
+| RSS / 信息流 | **RSSHub**(`external/mcp/rsshub/`) | Feed 生成,只读入站 |
 
 **铁律:原生有就走原生;LangBot 只当"中国平台补丁"哑管。**
 - LangBot reply 语义虽对等(`reply()`+`quote_origin`),但默认 **2 容器** footprint + 把交互轮挡在脑外(断学习闭环),凡原生能干的就别让它插手。其中**钉钉**最干净(官方 adapter);**公众号**受微信 15s 被动回复硬超时,与异步脑天然不合;**个人微信**走灰色 iPad 协议(Gewechat 已死、WeChatPadPro 非官方)+ Redis/DB + 封号风险,**优先用企业微信原生替代**。
@@ -63,7 +63,7 @@ ADR-0043 的薄路由器(信任分级/Rule-of-Two)收编进信息交互官 chart
 | 手要干啥 | 走哪(共享) |
 |---|---|
 | **发**独立 IM 消息 / 读写文档 | `lark-mcp`(B 线工具,经枢纽) |
-| **读**入站历史("某群最近啥") | 原生 message store(旧 `recall_inbound` 已随自缝管线退役) |
+| **读**入站历史("某群最近啥") | 原生 message store(自缝入站的退役是**意图已定、存量未清**:`external/mcp/inbound/` 的 router.py/selftest/README 与 rsshub 侧对 `recall_inbound` 的引用仍在,待出清) |
 | **线程内回复**原消息 | **手不做** → 结果交回信息交互官,由总线主(脑)回原群 |
 
 > 手想绕过脑直接回原群——结构上做不到(adapter 不共享)。这是特性,不是缺陷 =「对外决策归脑」。

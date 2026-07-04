@@ -3,7 +3,7 @@ doc: design
 title: "卡的源头 — 4 个发起面 + 源头② 借用 CC 的大脑拆卡"
 status: current
 adrs: ["0020", "0019", "0004"]
-last_reconciled: "2026-06-16"
+last_reconciled: "2026-07-04"
 ---
 
 # 卡的源头
@@ -18,11 +18,11 @@ last_reconciled: "2026-06-16"
 | 活的性质 | 怎么干 |
 |---|---|
 | **单人 · 当场 · 一气呵成**(坐在 CC 里现在就做完) | **不上板**,plain CC 直接做(最丝滑)。重型协调路径别拿去干轻活 |
-| **跨时间**(留着改天 / 换会话再干) | 上板(`/team <一句话>` 确认落 或 `plan_commit`) |
+| **跨时间**(留着改天 / 换会话再干) | 上板(`/team <一句话>` 确认落 或 `team_commit`) |
 | **跨手 / 跨人**(派给别的手 / 远程 / partner) | 上板(带 assignee) |
 | **跨视野**(要别人也在看板上看见 / 协作) | 上板 |
 
-→ 轻量入口 = `/team <一句话>` 给个草案、确认即落一张卡(`/track` 已退役并入 `/team`);拆多张/带依赖 = 同 `/team` 对话里继续 / `plan_commit`。
+→ 轻量入口 = `/team <一句话>` 给个草案、确认即落一张卡(`/track` 已退役并入 `/team`);拆多张/带依赖 = 同 `/team` 对话里继续 / `team_commit`。
 对齐使命"只缝不造、glue-only":**拿看板去干同步活 = 付了协调税却没拿到异步红利**,是反模式。
 
 ## 4 个源头
@@ -30,7 +30,7 @@ last_reconciled: "2026-06-16"
 | 源头 | 谁拆(规划脑) | 落卡单写者 |
 |---|---|---|
 | ① **OC chat**(webui) | **Hermes** 自己(orchestrator profile 跑 LLM,或原生 aux `kanban_decompose`) | Hermes |
-| ② **CC 意图通道** | **你 + Opus**(在 CC 座舱里,就着 repo 上下文拆) | `plan_commit`→`stage_plan`(:8932 脑,单写者) |
+| ② **CC 意图通道** | **你 + Opus**(在 CC 座舱里,就着 repo 上下文拆) | `team_commit`→`stage_plan`(:8932 脑,单写者) |
 | ③ **workflow / cron**(ADR 0019) | 声明式 DAG 模板实例化 | dispatcher / 脚本 |
 | ④ **手动建卡** | 人 / 脚本直接 `kanban_create` | 调用方 |
 
@@ -38,20 +38,20 @@ last_reconciled: "2026-06-16"
 
 ## 源头② = 借用 CC 的大脑拆卡(Hermes kanban 只借壳)
 
-**②不调任何代码拆解器**——你坐在 CC 的 Opus 里,和它在对话里把活拆好,`plan_commit(subtasks)` 把定稿落卡。
+**②不调任何代码拆解器**——你坐在 CC 的 Opus 里,和它在对话里把活拆好,`team_commit(subtasks)` 把定稿落卡。
 (历史上曾有自造的便宜①拆解器 `think_tools.decompose_goal` + `plan_request` 预览工具,**已整删** —— 座舱里有最强脑,不需要更笨的预览器。)
 
 | | 谁拆 | 大脑(brain-mcp)的角色 |
 |---|---|---|
 | ① OC chat | Hermes(原生 LLM/aux) | 规划者 + 写者 |
-| ② CC | **Opus(你的 CC)** | **只是单写者** —— `plan_commit→stage_plan→decompose_triage_task`,照定稿往板上写,不动脑 |
+| ② CC | **Opus(你的 CC)** | **只是单写者** —— `team_commit→stage_plan→decompose_triage_task`,照定稿往板上写,不动脑 |
 
 → 对②,Hermes kanban 退化成**管道 + 状态机的壳**(claim/run-id/dispatch/bridge/取消),规划智能挪到 CC。
 
 ### 两条底层调用链
 ```
 ①  你→Hermes(LLM 拆)→ kanban_create / 原生 kanban_decompose ─┐
-②  你+Opus 在 CC 拆 → plan_commit → stage_plan(脑只单写) ────┴→ decompose_triage_task → 板 → 后端
+②  你+Opus 在 CC 拆 → team_commit → stage_plan(脑只单写) ────┴→ decompose_triage_task → 板 → 后端
 ```
 最后一段 `decompose_triage_task→板→dispatcher→bridge→执行` 完全相同;只差最上面"谁拆"。
 
@@ -65,7 +65,7 @@ last_reconciled: "2026-06-16"
 
 1. **profile(assignee)对齐**:`stage_plan` 复用①**完全相同**的 valid-set + 改写逻辑(`vendor .../kanban_decompose._build_roster` / `_normalize_assignee_choice` / `_resolve_default_assignee`)—— Opus 拼错或写"装没装"的角色 → 自动改写成 `default_assignee`,和①一模一样,**不会带无效 assignee 落板搁死**(否则 dispatcher 判 `nonspawnable` 永不 bridge)。
    - 真相源链:`team/core/roster.yaml` →(`gen-profiles`)→ 已装 profiles(`hermes-home/profiles/`)。**漂移防线**:改 roster 后必须重跑 `install-team`,否则两端 valid-set 脱节。
-2. **project(board)对齐**:`plan_commit` 走 `P.resolve(ctx, project, board)`(`brain-mcp/project.py`:CC roots/cwd→slug→board)。与①对齐靠两侧 resolver 对同目录算同 slug,杠杆 = 项目根 `.oc/project` marker = board slug(ADR 0004)。
+2. **project(board)对齐**:`team_commit` 走 `P.resolve(ctx, project, board)`(`brain-mcp/registry/project.py:188`:CC roots/cwd→slug→board)。与①对齐靠两侧 resolver 对同目录算同 slug,杠杆 = 项目根 `.oc/project` marker = board slug(ADR 0004)。
 
 ## 待补
 - 源头②完整 happy-path(commit→bridge→执行→完成)无贯通 e2e。

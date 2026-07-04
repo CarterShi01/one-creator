@@ -3,7 +3,7 @@ doc: design
 title: "L2 通用平台 — 特性与约束(可投影/可移植性模型)"
 status: current
 adrs: ["0024", "0009", "0016"]
-last_reconciled: "2026-06-19"
+last_reconciled: "2026-07-04"
 ---
 
 # L2 通用平台 · 特性与约束
@@ -42,7 +42,7 @@ last_reconciled: "2026-06-19"
 ## 3. 能力 = 填进网格的 1.5 公民(不是第三根轴)
 
 `skill / mcp / rules` 是**放进 `profile × project` 网格格子里的装备/内容**,不是组织轴(它被 profile 携带,不与之正交)。
-**证据**:`team/capability-scope.yaml` 里 skill/tool 的 scope 字段就两个键 `projects:` + `roles:` —— 即 1.5 公民的作用域,正是用 `(project × profile/role)` 两轴坐标表达的。详见 [`team-roster.md`](team-roster.md) 1.5 公民 + [`capability-projection-plan`](../capability-projection-plan.md)。
+**现状落点**:scope 由 `team/core/resources.yaml` 的 labels(`project` / `division`)+ `team/core/roster.yaml` 的 bind 承载 —— 即 1.5 公民的作用域,正是用 `(project × profile/role)` 两轴坐标表达的。详见 [`team-roster.md`](team-roster.md) 1.5 公民 + [`capability-projection-plan`](../research/capability-projection-plan.md)。
 
 ## 4. 五特征 / 五约束
 
@@ -107,11 +107,11 @@ last_reconciled: "2026-06-19"
 
 ## 7. 与 OC 的关系(投影怎么落)
 
-- **投影核心**:`ruler` 投 L2 编码手(profile/skill/mcp/rules → 各平台原生);`gen-profiles`/`install-team` 投 Hermes(它也是配置文件驱动的 agent 平台,但 ruler 名单里没有它 → OC 自投,= Hermes "被管理平台" 的那顶帽子)。详见 [`../capability-projection-plan.md`](../capability-projection-plan.md)。
+- **投影核心**:`ruler` 投 L2 编码手(profile/skill/mcp/rules → 各平台原生);`gen-profiles`/`install-team` 投 Hermes(它也是配置文件驱动的 agent 平台,但 ruler 名单里没有它 → OC 自投,= Hermes "被管理平台" 的那顶帽子)。详见 [`../research/capability-projection-plan.md`](../research/capability-projection-plan.md)。
 - **控制/学习面注入**:brain-mcp 12 意图经 MCP 轴注入任一支持 MCP 的平台(bridge);执行学到的经 **reflux 回 L1**(ADR 0021)——这是"借 L2 脑却不锁死"的命脉。
 - **框架不在 L2**:CrewAI/AutoGen/LangChain 等是**代码定义的 agent 框架**(无配置文件靶子),ruler/投影投不了它们;OC 的编排靠 Hermes,不靠这类框架,故非缺口。
 
 ## 关联
 - **姊妹章 [`platform-projection.md`](platform-projection.md)** —— 互补:**那章讲"投影机制"**(L2 引擎抽象 open-closed、加一只手的代价、命令/hook 物化 adapter、brain-mcp 零改动);**本章讲"平台本身"**(特性/约束/可移植性)。机制怎么落看那章,平台是什么/能不能平移看本章。
 - ★ [`resource-model.md`](resource-model.md)(ADR 0047/0048)—— 资源**底座/资源(内容件·服务件)/profile 三层** + profile 自包含分发 + 两使用模式;本章"L2 平台两轴/1.5 公民"在那里被分层精化(底座=普遍前提、不进 roster)。
-- [`system-model.md`](system-model.md)(三层能力栈 · profile 第一公民 · 两条投影路径)· [`team-roster.md`](team-roster.md)(1.5 公民)· [`../capability-projection-plan.md`](../capability-projection-plan.md)(投影层实施)· ADR 0024(能力联邦)· 0009(Hermes 中心 + 外部手)· 0029(L2 引擎抽象)· 0021(reflux)。
+- [`system-model.md`](system-model.md)(三层能力栈 · profile 第一公民 · 两条投影路径)· [`team-roster.md`](team-roster.md)(1.5 公民)· [`../research/capability-projection-plan.md`](../research/capability-projection-plan.md)(投影层实施)· ADR 0024(能力联邦)· 0009(Hermes 中心 + 外部手)· 0029(L2 引擎抽象)· 0021(reflux)。

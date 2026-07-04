@@ -58,6 +58,17 @@ def main():
     chk("绿:合法 current design + runbook 顶层 → rc=0", rc == 0)
     shutil.rmtree(d)
 
+    # warn:design 正文路径锚点指向不存在的文件(2026-07-04 审计机制化;非阻塞)
+    d = _scaffold()
+    _write(os.path.join(d, "design", "anchored.md"),
+           "---\ndoc: design\ntitle: anchored\nstatus: current\n---\n# a\n"
+           "看 `team/materialize/ghost/nowhere.py` 这个锚点。\n"
+           "历史行不查:原 `team/old/gone.py` 已退役 → 搬家了。\n")
+    rc, out = _run(d)
+    chk("warn:design 死路径锚点 → rc=0 但有锚点建议", rc == 0 and "路径锚点" in out and "nowhere.py" in out)
+    chk("绿:历史叙述行(已退役/→)不误报", "gone.py" not in out)
+    shutil.rmtree(d)
+
     # 红:design status=done 应退役
     d = _scaffold()
     _write(os.path.join(d, "design", "b.md"),

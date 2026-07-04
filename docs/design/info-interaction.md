@@ -4,7 +4,7 @@ title: "外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 ·
 canon: info-interaction
 status: current
 adrs: ["0044", "0042", "0043"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-04"
 ---
 
 # 外部信息交互 · 总览
@@ -59,7 +59,7 @@ last_reconciled: "2026-06-24"
 
 | 目录 | 角色 | 内容 |
 |---|---|---|
-| `external/connectors/` | **3a 感知连接器**(A线) | LangBot(微信)· RSSHub(Feed);原生 adapter 在 vendor 不在此 |
+| `external/mcp/langbot` · `external/mcp/rsshub` | **3a 感知连接器**(A线) | LangBot(微信)· RSSHub(Feed);原生 adapter 在 vendor 不在此(`external/connectors/` 已清空,只剩 README) |
 | `external/gateway/` | **3b 工具枢纽**(B线) | agentgateway(config/compose/冒烟) |
 | `external/mcp/` | **3c 工具叶子** | lark-mcp · 自写 MCP · 内容抽取(inbound/extract.py + asr + skills) |
 

@@ -4,19 +4,19 @@ title: "信息交互官 — charter · 四步职责 · 门 · 物化与 active p
 canon_ref: info-interaction
 status: current
 adrs: ["0044"]
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-04"
 ---
 
 # 信息交互官(info-interaction-officer)
 
 > 子章,母章见 [`info-interaction.md`](info-interaction.md)。
 > **大脑里专管"与外部世界信息交互"的 persona,A/B 两线交汇的决策者。** 对外的每一句话由它定;下级手只产内容,不直接对外发。
-> 源:roster 角色 `team/roles/info-interaction-officer.md`(= 物化后的 SOUL)。
+> 源:roster 角色 `team/core/roles/info-interaction-officer.md`(= 物化后的 SOUL)。
 
 ## 1. 定位
 
 - 一个 Hermes profile,**绑成网关 active profile**(平台消息路由到它,见 [`info-interaction-inbound.md`](info-interaction-inbound.md) §2)。
-- roster labels:`hand: none / division: meta / tier: core`(大脑独占,不投影 L2 手侧)。
+- roster labels:`hand: hermes / project: "*" / division: meta`(大脑独占,不投影 L2 手侧)。
 - **只管外部信息交互这一件事** —— 不是通用入口,不抢内部编排(那是 kanban/dispatcher)。
 
 ## 2. 四步职责
@@ -39,8 +39,8 @@ last_reconciled: "2026-06-24"
 ## 4. 物化(roster as-code → 运行 profile)
 
 源 = roster + 角色 md(SOUL)+ bind,经 `install-team.sh` 物化进 `hermes-home/profiles/<role>/`:
-1. `team/core/roster.yaml` 加条目(`name` + `labels` + `descriptor.summary` + `bind: [hermes-cli, web, file]`)。
-2. `team/roles/info-interaction-officer.md` = charter(物化成 `SOUL.md`)。
+1. `team/core/roster.yaml` 加条目(`name` + `labels` + `description` + `bind: [{mcp: oc-workflows}, {mcp: lark}, {mcp: notion}]`)。
+2. `team/core/roles/info-interaction-officer.md` = charter(物化成 `SOUL.md`)。
 3. `validate_roster.py` 校验(PASS)→ `gen-profiles.py` 生成分发样板 → `install-team.sh` 物化。
 
 ## 5. 上线 = 设为网关 active profile

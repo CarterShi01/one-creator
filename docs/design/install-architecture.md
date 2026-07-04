@@ -4,7 +4,7 @@ title: "安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端�
 status: current
 canon: install-distribution
 adrs: ["0055", "0040", "0013", "0007", "0034", "0036"]
-last_reconciled: "2026-07-02"
+last_reconciled: "2026-07-04"
 ---
 
 # 安装与分发平面(install plane)
@@ -101,13 +101,15 @@ hermes 不是特例:= `transport:none、apply:本机` 的退化实例(gen-profil
 
 ## 4. 引擎库化:api 唯一公共门
 
-### 4.1 依赖图证据(2026-07-02 全仓实测)
+### 4.1 依赖图证据(2026-07-02 全仓实测;病灶已修)
 
-| 消费者 | 引用的内部 | 病灶 |
+> 下表为重构前实测的病灶清单(**已修**,现状:`checkup.py:40` 现走 `api.render_profiles()` 经门;`e2e/cases/cc-collab.sh:53` 死路径已重写为查 `team/core/commands/work.md`)。证据保留作依赖图记录:
+
+| 消费者 | 引用的内部 | 病灶(当时) |
 |---|---|---|
-| **team-ops**(8 文件) | roster_resolver · oc_usage · oc_paths · projector · gen-profiles · install-team.sh · validate/drift · hands.yaml | `sys.path.insert` ×6;`checkup.py:40` **subprocess 调 gen-profiles**;裸读 yaml |
+| **team-ops**(8 文件) | roster_resolver · oc_usage · oc_paths · projector · gen-profiles · install-team.sh · hands.yaml | `sys.path.insert` ×6;`checkup.py:40` 曾 **subprocess 调 gen-profiles**(已修:现走 `api.render_profiles()`);裸读 yaml |
 | **brain-mcp**(6 处非测试) | hands.yaml(team_tools)· resolve(reflux)· install-team.sh(learn-skill/promote)· `_paths.py` 引导 | 路径拼接 + subprocess |
-| **e2e**(4 case) | resolve/assemble/render 内部路径 ×20+ · hooks · apply.sh | 硬编码路径;`cc-collab.sh:53` 已是**死路径**(commands 迁 core 后没人通知它) |
+| **e2e**(4 case) | resolve/assemble/render 内部路径 ×20+ · hooks · apply.sh | 硬编码路径;`cc-collab.sh:53` 曾是**死路径**(commands 迁 core 后没人通知它;已修:重写) |
 | **gateway / workflows**(各1) | resolve | sys.path |
 | ~~reference~~ | —(`materialize-method`/SQL "materialized" = 撞词) | 无代码依赖,不动 |
 
@@ -167,7 +169,7 @@ team/
 | `views/*` | `compile/renderers/views.py` |
 | `resolve/{oc_paths,oc_usage}.py` | `state/` |
 | `install/install-team.sh` | **溶解**(hermes renderer + 本机 applier + `api.deploy()`);过渡期留 shim |
-| `install/oc-init.sh` · `render/dispatch.sh` · `render/cc/{cc.sh,oc-cc.sh,oc-init.sh}` | `client/oc` 动词 CLI |
+| `install/oc-init.sh` · `compile/dispatch.sh` · `render/cc/{cc.sh,oc-cc.sh,oc-init.sh}` | `client/oc` 动词 CLI |
 | `render/{cc,codex}/apply.sh` | `client/appliers/{cc,codex}.sh`(抽成纯 apply,resolve 移回脑侧 render) |
 | `render/cc/hooks/` · `render/_shared/` | `runtime/`(**diff -r = 空** 为验收门) |
 | `render/cc/selftest_*` 等 | `tests/` |
@@ -200,7 +202,7 @@ team/
 
 ## 9. 代码锚点
 
-- 现状入口:`team/materialize/install/{install-team.sh,oc-init.sh}` · `render/dispatch.sh` · `render/{cc,codex}/apply.sh`
+- 现状入口:`team/materialize/install/{install-team.sh,oc-init.sh}` · `compile/dispatch.sh` · `render/{cc,codex}/apply.sh`
 - 病灶实证:`team/team-ops/checkup.py:40-45`(subprocess+sys.path)· `e2e/cases/cc-collab.sh:53`(死路径)· `brain-mcp/native/team/team_tools.py`(裸读 hands.yaml)
-- 版本戳先例:`render/cc/apply.sh:187-203`(git SHA 戳 → 改为 manifest 内容哈希)
+- 版本戳先例:`compile/cc/apply.sh:187-203`(git SHA 戳 → 改为 manifest 内容哈希)
 - 决策:ADR 0055(本章)· 0040(接入语义,继承)· 0013(跨机物化,升级)· 0007(adapter 范式,继承)

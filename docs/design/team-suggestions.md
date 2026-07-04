@@ -3,7 +3,7 @@ doc: design
 title: "团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现)"
 status: current
 adrs: ["0019", "0025"]
-last_reconciled: "2026-06-23"
+last_reconciled: "2026-07-04"
 ---
 
 # 团队定期治理体检环(team-suggestions)
@@ -97,10 +97,10 @@ prescribe 节点【综合】纪律:同一根因合一条(别把一个磁铁拆 5
 | 文件 | 改动 | 性质 |
 |---|---|---|
 | `workflows/team-builder-checkup-weekly.yaml` | 新:3 节点 workflow(survey→diagnose→prescribe),**治理系统 prompt 内嵌在 survey/diagnose/prescribe 三节点** | node pipeline + 系统 prompt(核心)|
-| `team/scripts/gen-portal-view.py` | +`_suggestions()`(读台账)+ portal `suggestions[]`;`_candidates`/`_suggestions` 改经 oc_paths(见 §8)| 前端数据(只读)|
+| `team/materialize/compile/views/gen-portal-view.py` | +`_suggestions()`(读台账)+ portal `suggestions[]`;`_candidates`/`_suggestions` 改经 oc_paths(见 §8)| 前端数据(只读)|
 | `vendor/hermes-webui/static/team.js` | Health 建议卡 + 红点 + `_teamSuggestCopy` | 前端浮现 |
-| `team/scripts/oc_paths.py` | 新:OC 母项目台账规范路径单一真相源(见 §8)| glue |
-| `team/learn/oc-reflux-reflect.py` · `promote-learned.py` · `e2e/cases/learn-lines.sh` | 候选台账一并经 oc_paths 收敛(见 §8)| glue |
+| `team/materialize/state/oc_paths.py` | 新:OC 母项目台账规范路径单一真相源(见 §8)| glue |
+| `brain-mcp/bridge/sourcing/oc-reflux-reflect.py` · `promote-learned.py` · `e2e/cases/learn-lines.sh` | 候选台账一并经 oc_paths 收敛(见 §8)| glue |
 | `docs/design/team-suggestions.md` | 本文 | — |
 
 **没碰**:brain-mcp(0)· 团队核心真相源 roster/resources/roles/bridge(0)· **通用 `team-ops-lifecycle.md` skill(0,治理 prompt 内嵌 workflow 节点,不污染通用 playbook)**· **没有 `recommend.py`**(机械生成器删,team-builder 的 LLM 替)。
@@ -111,7 +111,7 @@ prescribe 节点【综合】纪律:同一根因合一条(别把一个磁铁拆 5
 
 **收敛**:one-creator 是「母项目」,这些是**项目层**状态,落到 Hermes 原生的 per-project home **`$HERMES_HOME/projects/one-creator/`**(该目录已存在,含 project.yaml/squad.yaml/memory.md)。对齐 CLAUDE.md「全局层 vs 项目层,冲突项目层优先」。
 
-**单一真相源 `team/scripts/oc_paths.py`**:读写四方(reflux-reflect 写候选 · promote-learned 读删候选 · gen-portal 读两台账 · 整队形 workflow 写建议)都经它解析路径,**任何一方自拼路径 = 漂移**(= §3 那个写错层 bug 的根因)。顺手统一了 `_candidates`/`_suggestions` 此前不一致的 `HERMES_HOME` 解析。
+**单一真相源 `team/materialize/state/oc_paths.py`**:读写四方(reflux-reflect 写候选 · promote-learned 读删候选 · gen-portal 读两台账 · 整队形 workflow 写建议)都经它解析路径,**任何一方自拼路径 = 漂移**(= §3 那个写错层 bug 的根因)。顺手统一了 `_candidates`/`_suggestions` 此前不一致的 `HERMES_HOME` 解析。
 
 > **放对了、不在本次收敛范围**:`<repo>/.oc-project`、`<repo>/.oc-skills`(每项目标记,本就在各项目 repo)· `~/.claude/.oc-squad`、`~/.oc-gate-*` 等(手侧本地缓存,在手自己的 $HOME)。
 

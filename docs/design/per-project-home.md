@@ -3,7 +3,7 @@ doc: design
 title: "每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化"
 status: current
 adrs: ["0041", "0040", "0039", "0004", "0021", "0005", "0038"]
-last_reconciled: "2026-06-22"
+last_reconciled: "2026-07-04"
 ---
 
 # 每项目之家
@@ -86,7 +86,7 @@ webui chat 的「项目下拉」按 profile **项目粒度 scope**,不是全员�
   **它被 enable 进的项目 squad**(`{slug : P ∈ squad(slug).profiles}` + Home 兜底)。
   → ruthless-vc(只在 idea-factory squad)只见 idea-factory;空 squad 角色只见 Home;team-builder/oc-revolution seed 进 one-creator。
 
-**唯一物化器** `brain-mcp/projects_sync.py:materialize_views()`:从 `registry × squad` **重建**(不 merge)→ 写全局 + 每个 named profile 的 scoped 视图。要点:
+**唯一物化器** `brain-mcp/registry/projects_sync.py:materialize_views()`:从 `registry × squad` **重建**(不 merge)→ 写全局 + 每个 named profile 的 scoped 视图。要点:
 - **写实文件,不用软链**:旧绝对软链在多容器(webui=`/home/hermeswebui` · agent=`/home/hermes` · 宿主)间 dangling;实文件经 hermes-home host bind 共享,条目里的容器路径(`/workspace/*`)由 webui 容器解析,**运行位置无关**。
 - **从 registry 重建** → 自动清非注册表残留(测试污染、已删项目)。
 - **三触发**:① `oc-init` 接入项目 ② `install-team` ③ **`squad_set`(`/team enable·disable`)in-process 即时重物化**。
@@ -95,6 +95,6 @@ webui chat 的「项目下拉」按 profile **项目粒度 scope**,不是全员�
 
 ## 维护 / 证据
 - 加/改项目:编辑 `<slug>/project.yaml`(或经 brain-mcp)。
-- 同步 webui 项目视图(下拉):`python3 brain-mcp/projects_sync.py`(= `materialize_views`,§7);`/team enable·disable` 自动触发(brain-mcp restart 后 live)。旧 `project-workspace-shared.sh` 已退役。
+- 同步 webui 项目视图(下拉):`python3 brain-mcp/registry/projects_sync.py`(= `materialize_views`,§7);`/team enable·disable` 自动触发(brain-mcp restart 后 live)。旧 `project-workspace-shared.sh` 已退役。
 - 备份:整个 `projects/` 随 hermes-home → one-creator-notebook。
-- 代码:`hermes-home/projects/README.md`(操作 how-to)· `brain-mcp/project.py`(slug 解析)· `brain-mcp/projects_registry.py`(身份)· `brain-mcp/projects_sync.py`(远程壳 + `materialize_views` 视图物化,§7)· `brain-mcp/squad_api.py`(squad 读写 + 视图触发)· `brain-mcp/selftest_projects.py`(materialize scope 用例)。
+- 代码:`hermes-home/projects/README.md`(操作 how-to)· `brain-mcp/registry/project.py`(slug 解析)· `brain-mcp/registry/projects_registry.py`(身份)· `brain-mcp/registry/projects_sync.py`(远程壳 + `materialize_views` 视图物化,§7)· `brain-mcp/intent/cockpit/squad_api.py`(squad 读写 + 视图触发)· `brain-mcp/tests/selftest_projects.py`(materialize scope 用例)。
