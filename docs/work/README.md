@@ -9,5 +9,5 @@
 <!-- WORK-INDEX:START (auto, gen-work-index.py) -->
 | 单元 | 摘要 | 文档状态 | owner / 标记 |
 |---|---|---|---|
-| [`design-docs-restructure/`](design-docs-restructure/) | 治 0057 未覆盖的存量病:活文档之间内容重叠 + 与代码漂移;审计→拍板→逐域手术三步,一域一 PR | report-audit:🔵 · spec:🔵 · tasks:🔵 | architect  |
+| [`design-docs-restructure/`](design-docs-restructure/) | 治 0057 未覆盖的存量病:活文档之间内容重叠 + 与代码漂移;审计→拍板→逐域手术三步,一域一 PR | plan:🟢 · report-audit:🔵 · spec:🔵 · tasks:🔵 | architect  |
 <!-- WORK-INDEX:END -->

@@ -4,7 +4,7 @@ title: "存量设计文档重构任务表(七域审计 → 拍板 → 逐域手�
 status: in-progress
 owner: architect
 card: "design-docs-restructure"
-summary: "Phase1 七域漂移审计并行扇出(进行中)→ Phase2 创始人拍板合并地图 → Phase3 逐域手术"
+summary: "Phase1 审计✅ + Phase2 拍板✅(8项落 plan.md);Phase3 五批逐域手术待命(等 goal 开工)"
 ---
 <!-- source: spec-kit@bba473c + bmad story 契约;本单元 /goal 直驱无看板卡 -->
 
@@ -33,15 +33,20 @@ summary: "Phase1 七域漂移审计并行扇出(进行中)→ Phase2 创始人�
 - **完成说明**:七域 38 篇全审完,report-audit.md 台账成形。核心产出:①1 个系统性根因(两轮重构=路径失效符号存活,可批量 sed)②5 篇僵尸计划(2 退役 3 改现状)③重复矩阵(team 域 13 条 + 其他域若干,canon 分配已定,多数降指针)④5 处需拍板的口径冲突(7硬门落点/dify状态/portal状态/命令数2vs4/激活判据)。健康样板:usage-telemetry 零漂移、idp-standards-layer 17/18、workflow 纯行号。
 - **坑**:①architect profile 未在本项目 squad,被"用什么开什么"门拦 → 改用内置 Explore(物理只读)扇出;OC 门正常起作用的实证。②审计打脸:onboarding.md 我 G4 刚更新(07-04)却仍留 team/bridge 死路径——更新时只加新内容没查存量锚点。教训=改一篇文档要顺手验它的存量锚点。③check_doc_drift 有洞(不查跨目录路径搬家),已建议扩成常驻锚点 CI(台账 §6)。
 
-## Phase 2:拍板合并地图(P1,创始人)
+## Phase 2:拍板合并地图(P1,创始人)✅
 
-- [ ] T010 创始人逐 canon 域裁决(合并/降指针/退役)→ 落 report-audit.md 或新 plan.md
+- [x] T010 创始人 2026-07-04 逐点拍板(8 项)→ 固化进 plan.md §1;逐域手术地图 plan.md §2(五批)
 
-## Phase 3:逐域手术(P2)
+## Phase 3:逐域手术(P2,五批,等 goal 开工)
 
-- [ ] T020 试点小域(学习域 2 篇)走完整流程,校准手术质量
-- [ ] T021 逐域手术(域按拍板优先级),一域一 commit + validator 绿 + 索引再生成
-- [ ] T022 收尾:全量 last_reconciled 核对;本单元 done→harvest→退役
+**内嵌上下文**:真相源 = plan.md(拍板+地图)+ report-audit.md(证据+§1 路径映射表,已逐条核实 2026-07-04)。纪律:一域一 commit + 每域跑 validate-adr strict 绿 + 三索引再生成无 diff + 刷 last_reconciled;审计已完成不重做。
+
+- [ ] 批1·试点 学习域 2 篇(learning-loop/lines):修锚点+canon 交叉指针+死链 learning-loop-execution-plan.md 删(不存在,正文已含代码落点)。做完停,交创始人校准手术质量。
+- [ ] 批2·僵尸退役 5 篇:core-field/rnd-buildout/team-builder/team-ops-glue 追认 workdoc→收割残余→删;capability-materialization 拆(现状留、僵尸提案段退)。
+- [ ] 批3·口径冲突 ~7 篇:K1 7硬门(capability-map 落点→CC hook,ADR 0050→0038)、K4 命令 4 条(改 command-surface§0)、K5 锚驱动(改 interaction§1)、K2 dify current(改文首)、K3 portal current(改 header)。
+- [ ] 批4·team 重灾区 6 篇:先修根 team-layout(前提全假,重写为现状 model/compile),再连锁 paradigm/core-protocol/roster 降指针(13 条重复矩阵,report-audit§3)。
+- [ ] 批5·批量刷新+机制:其余路径漂移 sed(report-audit§1 映射)+ workflow 行号;决策⑧扩 validator 抽 design 路径锚点校验存在→常驻 CI(治本)。
+- [ ] 收尾:本单元 done→harvest→integrated→退役;push master。
 
 ## 依赖与并行
 
