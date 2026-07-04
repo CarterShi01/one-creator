@@ -3,7 +3,7 @@ doc: design
 title: "OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度"
 status: current
 adrs: ["0009", "0016", "0021", "0034", "0044", "0050", "0060"]
-last_reconciled: "2026-06-27"
+last_reconciled: "2026-07-04"
 ---
 
 # OC 能力地图(能力面 · 落点 · 成熟度)
@@ -47,7 +47,7 @@ last_reconciled: "2026-06-27"
    借用:别人的 MCP tool(lark/playwright/抖音…)  ∪  ★自封装:自己的流程/逻辑→MCP(Dify 引擎)
         └──────────────► 触达世界:代码仓·网页·桌面·IM·支付·内容平台·信息流 ◄──────┘
  ══ 治理 GOVERN(横切全程)═════════════════════════════════════════════════════
-   7 硬门 brain-mcp/gate(ADR 0050)· persona 闸 thin:8930/orchestrator:8932
+   7 硬门=CC session-hook(gate-discipline.sh,ADR 0038)· persona 闸 brain-mcp/gate thin:8930/orchestrator:8932
    安全分区 CORE(SG tailnet)⟂ EXPOSED(北京)只经 GitHub 单向 · CI as-code 一致性门
 ```
 
@@ -58,12 +58,12 @@ last_reconciled: "2026-06-27"
 | 能力 | 抽象 | 落点(目录/组件) | 关键机制 |
 |---|---|---|---|
 | **★感知** | 吸收创始人上下文 + 世界信号 | `founder-ambient/`(ambient.md + ambient-officer)· `external/mcp/{inbound,langbot,rsshub}` · `external/gateway/agentgateway` | 数字孪生**只记录不判断**;A 线入站(信息交互官独占)/ B 线出站枢纽(N×M→N+M);见 [`info-interaction.md`](info-interaction.md),ADR 0044 |
-| **编排** | 意图→拆解→派活→交付,一脑 N 项目 | Hermes **看板**(单一编排真相源)· `brain-mcp/intent`(`plan_request`→`plan_commit`)· dispatcher 扫板 | 卡 4 源头 → 同一 source-agnostic 后端;大脑是 board 唯一写者。见 [`execution-model.md`](execution-model.md)、[`card-sources.md`](card-sources.md) |
-| **★组队** | 立起并管全生命周期的专家兵团 | `team/core/roster.yaml`(33 角色)+ `resources.yaml` · `team/materialize`(resolve→check→assemble→render→install)· `team/team-ops` · `team/eval` | **profile = 拱心石**(description=路由面 / hand=引擎 / skills=装备);声明一处 → 物化成 Hermes profile + 项目感知投影。见 [`team-paradigm.md`](team-paradigm.md)、[`team-roster.md`](team-roster.md) |
+| **编排** | 意图→拆解→派活→交付,一脑 N 项目 | Hermes **看板**(单一编排真相源)· `brain-mcp/intent`(`plan_request`→`team_commit`)· dispatcher 扫板 | 卡 4 源头 → 同一 source-agnostic 后端;大脑是 board 唯一写者。见 [`execution-model.md`](execution-model.md)、[`card-sources.md`](card-sources.md) |
+| **★组队** | 立起并管全生命周期的专家兵团 | `team/core/roster.yaml`(36 角色)+ `resources.yaml` · `team/materialize`(model→compile→install)· `team/team-ops` · `team/eval` | **profile = 拱心石**(description=路由面 / hand=引擎 / skills=装备);声明一处 → 物化成 Hermes profile + 项目感知投影。见 [`team-paradigm.md`](team-paradigm.md)、[`team-roster.md`](team-roster.md) |
 | **执行** | 够到并改变世界,引擎可换、跨机 | `brain-mcp/bridge`(占位 worker + 人在 CC 执行 = 2.b)· `external/cli/{cc,codex}` · 四层手 `a-browser/a-win/a-cu` | `hand=none`→脑自跑;`hand≠none`→bridge;Ubuntu 设计 + Windows 执行,**git 当总线**。见 [`platform-projection.md`](platform-projection.md)、[`l2-platforms.md`](l2-platforms.md) |
 | **记忆** | 把学到的复利沉淀成可移植资产 | `hermes-home/memories`(MEMORY/USER 全局)· `hermes-home/projects/<slug>/memory.md`(项目隔离,reflux 落点)· `notebook/` | 两层记忆(全局跟人走 / 项目隔离);reflux 把手学到的回流进脑。见 [`learning-loop.md`](learning-loop.md),ADR 0021 |
 | **进化** | 改进技能/团队/自身架构 | `oc-revolution` profile · `workflows/oc-self-evolution-weekly.yaml`(cron)· `/learn` skill | **只提案不自改**;reflux promote 把候选搬进资源中心。见 [`learning-lines.md`](learning-lines.md) |
-| **治理** | 风险硬门 + 不锁死 + 分区 | `brain-mcp/gate`(7 硬门,SessionStart hook 物化)· CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 风险动作绝不自动执行,停手交回创始人;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050 |
+| **治理** | 风险硬门 + 不锁死 + 分区 | 7 硬门=CC session-hook(`team/materialize/compile/cc/hooks/gate-discipline.sh`,ADR 0038;`brain-mcp/gate` 只剩 persona/surface 闸,业务门已按 control-plane 移除)· CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 风险动作绝不自动执行,停手交回创始人;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050(分区)|
 
 ### 3.5 工具层(L3)的两族:借用 vs 自封装 —— 都经同一个 MCP 边界
 
@@ -114,7 +114,7 @@ last_reconciled: "2026-06-27"
 | | info B 线枢纽(agentgateway) | 🟡 灰度部署 | lark+playwright 经网关 live(ADR 0060);CC 手 MCP 供给层已建(install-team 5d);余量=stdio 供给决策 + 凭证类 http 迁移 |
 | | 信息交互官 profile | 🔵 设计闭合 | charter 定稿,未物化绑定 |
 | **编排** | 看板/plan_commit/dispatcher/卡4源头 | 🟢 LIVE | 全链路 e2e 验证,日常主路 |
-| **★组队** | roster 33 角色 + team-ops + eval | 🟢 LIVE | v2 meta-model(ADR 0034)已 deploy,组级继承验过 |
+| **★组队** | roster 36 角色 + team-ops + eval | 🟢 LIVE | v2 meta-model(ADR 0034)已 deploy,组级继承验过 |
 | | gen-profiles/install-team | 🟢 LIVE | 物化到 Hermes profile 跑通 |
 | | materialize 编译器(新重组) | 🟡 在建 | resource-model/kind 收敛重组执行中 |
 | | 项目感知投影(project cc --apply) | 🟡 在建 | 基础 live,首例 ruthless-vc(project:idea-factory) |
@@ -128,7 +128,7 @@ last_reconciled: "2026-06-27"
 | **进化** | oc-revolution + self-evolution-weekly | 🟢 LIVE | 端到端实测(扫板 + 路由 CC + 飞书通知) |
 | | /learn | 🟢 LIVE | Line A 零基建即用 |
 | | reflux promote(候选→正式) | 🔵 未验证 | 依赖 reflux 回流 |
-| **治理** | 7 硬门 + persona 闸 + CI 一致性 | 🟢 LIVE | TM16 真 claude -p PreToolUse 门已验(ADR 0050) |
+| **治理** | 7 硬门(CC hook)+ persona 闸 + CI 一致性 | 🟢 LIVE | 硬门=SessionStart 纪律注入(ADR 0038);persona/surface 闸在 brain-mcp/gate |
 | | 安全分区 CORE⟂EXPOSED | 🟡 在建 | CORE(SG)锁定 done;北京 EXPOSED 接入 pending |
 | **成本** | router / model 轴 / no_agent / 免费通道 | 🟢 LIVE | 全部旋钮可用 |
 | **工具层 L3** | 借用 L3(别人的 MCP tool) | 🟡 在建 | lark/playwright/inbound 等已接,蒙文/中国平台多为占位待接(见 §3.5) |

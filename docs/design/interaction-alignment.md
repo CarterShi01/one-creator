@@ -3,7 +3,7 @@ doc: design
 title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain"
 status: current
 adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0029"]
-last_reconciled: "2026-06-18"
+last_reconciled: "2026-07-04"
 ---
 
 # 交互对齐(手 ↔ Hermes)
@@ -17,13 +17,14 @@ last_reconciled: "2026-06-18"
 
 默认 plain CC;OC 能力**按上下文自动浮现**,不是你手动进入的模式。
 
-- **门(chrome 要不要冒头)= 这个项目的 board 有没有【活卡】**(todo/ready/running/blocked)。有 → 激活
-  (开场列队列、board-feedback、/team /work 有意义);全 done/archived(消费完)→ **自动回静默,体感=纯原生 CC**。
-- **没有"初始化 OC 仓"这一步**(`brain-mcp/project.py`:任何目录就是项目,basename/remote 解析,不需要 marker)。
-  **第一张活卡 = 开关打开;消费完 = 开关熄灭**(board/记忆永久留在 hub,只是提示层静默)。
-- **工具 ≠ 门**:brain-mcp 工具(consult/plan_commit/…)注册一次后**任何会话都在**;门只管被动提示,不管工具。
+- **门 = 两级(锚驱动,ADR 0040;创始人 2026-07-04 拍板统一口径)**:
+  ① **锚是硬前置**:`.oc/project` 锚(或 `OC_PROJECT` env)在 → 是 OC 项目;**没锚硬静默**(不查脑,
+  不回落 git-remote/basename,消除撞名误激活)——接入=显式 `oc-init` 建锚(见 [`onboarding.md`](onboarding.md) §3);
+  ② 有锚之上,**chrome 冒不冒头**默认再看 board 有没有【活卡】(todo/ready/running/blocked):有 → 开场列队列、
+  board-feedback;全 done/archived → 提示层自动回静默,体感=纯原生 CC(广播模式 OC_GATE_ANY_PROJECT 锚在即激活)。
+  代码:`team/materialize/compile/cc/hooks/lib/oc-gate.py` + `oc_project.py`(唯一锚判据,与 squad_gate 共用)。
+- **工具 ≠ 门**:brain-mcp 工具(consult/team_commit/…)注册一次后**任何会话都在**;门只管被动提示,不管工具。
   所以"看这活该给谁"这类能力**随时够得着**,不依赖 chrome 或 persona。
-- `.oc/project` marker 是 ADR 0004 的 legacy(身份已迁入 registry),**不再当激活信号**。
 
 ## 2. 共享底座 + brain-mcp = 薄复用门(一致性不变量)
 

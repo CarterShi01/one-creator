@@ -59,7 +59,7 @@ last_reconciled: "2026-06-18"
 | [`command-surface.md`](command-surface.md) | 手侧命令面 — /team(队伍)↔ /work(看板/卡) + 本地/看板两模式 | 0038 · 0037 · 0033 · 0013 · 0009 |
 | [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 | 0044 |
 | [`control-plane.md`](control-plane.md) | 控制面 — persona 两实例 + plan_commit 单写者(交互落手/控制落脑) | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 |
-| [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 — 🟡draft | 0031 · 0009 · 0042 |
+| [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — 运行模式 + source-agnostic 执行后端 | 0009 · 0010 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
@@ -68,7 +68,7 @@ last_reconciled: "2026-06-18"
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`system-model.md`](system-model.md) | OC 系统模型 — 总览(章节地图) | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 |
 | [`team-layout.md`](team-layout.md) | team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(目标态布局 + 落地波次) | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 |
-| [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) — 🟡draft | 0034 · 0036 · 0037 |
+| [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |
 | [`team-suggestions.md`](team-suggestions.md) | 团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现) | 0019 · 0025 |
 | [`workflow.md`](workflow.md) | workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI) | 0019 · 0031 |
 <!-- DOC-INDEX:END -->

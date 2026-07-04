@@ -3,7 +3,7 @@ doc: design
 title: "手侧命令面 — /team(队伍)↔ /work(看板/卡) + 本地/看板两模式"
 status: current
 adrs: ["0038", "0037", "0033", "0013", "0009"]
-last_reconciled: "2026-06-22"
+last_reconciled: "2026-07-04"
 ---
 
 # 手侧命令面
@@ -13,16 +13,20 @@ last_reconciled: "2026-06-22"
 > 与"卡怎么产生"([card-sources](card-sources.md))、"卡怎么执行"([execution-model](execution-model.md))、
 > "大脑侧意图纵切"([interaction-alignment](interaction-alignment.md))分层。决策史见 ADR 0038;行为以代码为准。
 
-## 0. 两条命令,按对象切
+## 0. 四条一等命令,按对象切
 
-手侧只有两条命令,**判据 = 操作的对象**:
+手侧四条一等命令(创始人 2026-07-04 拍板;本体 `team/core/commands/{work,team,learn,brain}.md`,已升 `kind:command`),**判据 = 操作的对象**:
 
 | 命令 | 对象 | 心智 |
 |---|---|---|
 | **`/team`** | 队伍(角色池 + 你这只手的本地队) | operate **ON** the team —— 看/问/议/配 |
 | **`/work`** | 看板上的卡 | operate **WITH** the team —— 拆/领/干 |
+| **`/learn`** | 学习回流(session→skill) | 蒸馏这次学到的,人工门进资源中心(详 [`learning-lines.md`](learning-lines.md)) |
+| **`/brain`** | 大脑速览(只读) | 这只手被 OC 加了什么、怎么用、去哪操作 |
 
-> **队伍的事 → /team;看板卡的事(含拆卡)→ /work。** 没有第三条命令;治理全局 roster 走"跟 team-builder 聊"(大脑侧)。
+> **队伍的事 → /team;看板卡的事(含拆卡)→ /work;学到的 → /learn;查大脑 → /brain。**
+> 本章聚焦干活面(/team /work)的机制;四轴正交基的完整论证见 [`interaction-alignment.md`](interaction-alignment.md) §4。
+> 治理全局 roster 走"跟 team-builder 聊"(大脑侧)。
 
 ## 1. 两种干活模式(正交于命令)
 

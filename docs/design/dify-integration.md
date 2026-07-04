@@ -1,15 +1,16 @@
 ---
 doc: design
 title: "Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动"
-status: draft
+status: current
 adrs: ["0031", "0009", "0042"]
-last_reconciled: "2026-07-01"
+last_reconciled: "2026-07-04"
 ---
 
 # Dify 集成(叶子引擎 · 信任区双实例 · idea-factory 联动)
 
-> **本章状态:架构决策已定,尚未实现。** 实现落点:`vendor/dify`(fork submodule)· 北京暴露机部署 ·
-> `idea-factory/dify/flows/*.yml` + `--gen-backend dify`。决策史建议补一条 ADR(supersede/扩 [ADR-0031]),本章先固化设计。
+> **本章状态:已部署运行(创始人 2026-07-04 确认)。** 私域实例已建(vm-4-13,Dify 1.15 live,经 agentgateway;
+> §5 拓扑已实测);仓侧落点(`vendor/dify` fork submodule、`idea-factory/dify/flows/*.yml`、`--gen-backend dify`)
+> 见 §7 待办推进。决策史建议补一条 ADR(supersede/扩 [ADR-0031])。
 > Dify = [langgenius/dify](https://github.com/langgenius/dify) 开源 LLM 应用/工作流平台;OC fork:`CarterShi01/dify`。
 
 ## 1. 立意与边界:Dify 是叶子,不是编排器
