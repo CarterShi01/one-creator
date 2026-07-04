@@ -53,6 +53,7 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`team-core-protocol.md`](team-core-protocol.md) | team/core — 标准声明协议与物化设计(资源协议 + label 体系〔重点 hand〕+ 物化两性质 + 管线) | 0034 · 0036 · 0045 · 0047 · 0048 · 0051 · 0007 |
 | &nbsp;&nbsp;↳ [`team-paradigm.md`](team-paradigm.md) | team 精简范式 — 正交轴 · 资源(标准件/个性化) · 物化↔反向投射 · labels/axes/kind 三轴系 | 0024 · 0034 · 0036 · 0038 · 0039 · 0044 · 0021 · 0009 · 0011 · 0045 · 0046 · 0052 |
 | &nbsp;&nbsp;↳ [`team-roster.md`](team-roster.md) | 团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路 | 0007 · 0024 · 0025 · 0034 · 0035 · 0037 |
+| [`team-layout.md`](team-layout.md) | team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状) | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 · 0055 |
 | [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | 卡的源头 — 4 个发起面 + 源头② 借用 CC 的大脑拆卡 | 0020 · 0019 · 0004 |
@@ -67,7 +68,6 @@ last_reconciled: "2026-06-18"
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`system-model.md`](system-model.md) | OC 系统模型 — 总览(章节地图) | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 |
-| [`team-layout.md`](team-layout.md) | team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(目标态布局 + 落地波次) | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |
 | [`team-suggestions.md`](team-suggestions.md) | 团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现) | 0019 · 0025 |
 | [`workflow.md`](workflow.md) | workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI) | 0019 · 0031 |

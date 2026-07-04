@@ -4,7 +4,7 @@ title: "team 精简范式 — 正交轴 · 资源(标准件/个性化) · 物化
 canon_ref: team-abstraction
 status: current
 adrs: ["0024", "0034", "0036", "0038", "0039", "0044", "0021", "0009", "0011", "0045", "0046", "0052"]
-last_reconciled: "2026-06-30"
+last_reconciled: "2026-07-04"
 ---
 
 # team 精简范式
@@ -28,7 +28,7 @@ last_reconciled: "2026-06-30"
 
 ## 1. 五正交轴(分清三个 strata)
 
-**【现状·已验真】** `team/core/roster.yaml` 顶层 `axes: [hand, project]`(+schema `tenant` 预留);`defaults.labels = {hand: claude-code, project: '*'}`。
+**【现状 2026-07-04 复核】** 硬轴 = `hand/project`,由 `validate_roster` 常量 `HARD_AXES` 强制(roster 顶层已**不再**用 `axes:` 字段声明;`defaults` 只剩 `model`,硬轴每 role 显式必填——§3 决议 3 已落地为规则 4b)。硬轴/标签/selector 的 canonical 见 [`team-meta-model.md`](team-meta-model.md) §2-3,本节只保留**独有增量**:哪些候选轴不配当硬轴。
 
 正交层里其实混了**三个不同层级**,别塞进同一个 `axes`:
 
@@ -46,20 +46,20 @@ last_reconciled: "2026-06-30"
 
 ## 2. 资源:标准件 vs 个性化(+ 引擎原生异类)
 
-**【现状·已验真】** `team/core/resources.yaml` 每条资源 = `{name, kind, labels, does, …}`;`kind ∈ {skill, mcp, plugin, toolset, cli}`(`RESOURCE_KINDS` 代码里是 `skill/mcp/plugin/toolset`,registry 另有 `cli`)。
+**【现状 2026-07-04 复核】** kind 收敛已落地(canonical = [`resource-model.md`](resource-model.md) §10):`RESOURCE_KINDS = skill/mcp/cc-plugin`,`labels.yaml` 闭集另含一等 `command/hook`([`flat-artifact-kinds.md`](flat-artifact-kinds.md));**`toolset`/`cli` 已移出注册表**(引擎原生/底座二进制,非可分发资源)。本节保留的独有增量 = "标准化程度"这把分族尺。
 
 **【决议】按"标准化程度"重组成两族 + 一异类:**
 
 | 族 | 成员 | 判据 | hand×kind |
 |---|---|---|---|
 | **标准件** | `skill`(SKILL.md)· `mcp`(MCP 协议)· `profile`(A2A AgentCard;=agent/role) | 有跨 L2 标准协议,各家基本都遵守 | **正交**(`hand:'*'` 合法) |
-| **个性化** | `cc-plugin · cc-command · cc-hook · cc-workflow · codex-agent` | 只活在某一 L2 的专有机制,无跨平台标准(hooks/slash = l2-platforms 的"平移悬崖") | **非正交**:hand 编进 kind 名,`hand:'*'` **结构非法** |
+| **个性化** | `cc-plugin`(落地);`cc-workflow · codex-plugin` 待真资源 | 只活在某一 L2 的专有机制,无跨平台标准 | **非正交**:hand 编进 kind 名(validate_roster 4c 机检);command/hook 落地为 hand-global 一等 kind(见 flat-artifact-kinds),不带 cc- 前缀 |
 | **引擎原生(异类)** | `toolset` | 引擎内置工具面(terminal/file/web/kanban…),非"获取来的资源" | — 引擎内置,enable/disable |
 
 **关键决议:**
-- **个性化族 hand 编进 kind 名 = 结构性不变式**(沿用 [`capability-materialization.md`](capability-materialization.md) §2):`cc-plugin` 这名字本身钉死 `hand==cc`,`hand:'*'` 不可能再填错(修 `team/core/resources.yaml` plugin 标 `hand:'*'` 的真 bug)。**正交与否按标准化程度逐 kind 自动判定,不是全局"彻底非正交"。**
-- **个性化族至少含 cc-plugin / cc-command / cc-hook / cc-workflow**(hooks/slash 均 CC 专有:`team/bridge/cc/hooks/` 存在,Codex `ambient:supported:false → 降级 AGENTS.md`)。**注意分两种**:OC 自带的假肢命令/hook(`/work`/reflux-deposit…)是**常驻桥基线**、对任何 OC 手默认全开,不必做成可 enable 的 kind;只有要**选择性启用第三方** command/hook 时才升成个性化 enable 资源。
-- **`toolset` 该移出资源 → 归 enforcement/引擎原生**【待办】:它和 `disabled_toolsets` 同类,塞进资源注册表是类别模糊。
+- **个性化族 hand 编进 kind 名 = 结构性不变式**(沿用 [`capability-materialization.md`](capability-materialization.md) §2):`cc-plugin` 这名字本身钉死 `hand==cc`,`hand:'*'` 不可能再填错(该 bug 已随改名修死,4c 机检)。**正交与否按标准化程度逐 kind 自动判定,不是全局"彻底非正交"。**
+- **个性化族至少含 cc-plugin / cc-command / cc-hook / cc-workflow**(hooks/slash 均 CC 专有:`team/materialize/compile/cc/hooks/` 存在,Codex `ambient:supported:false → 降级 AGENTS.md`)。**注意分两种**:OC 自带的假肢命令/hook(`/work`/reflux-deposit…)是**常驻桥基线**、对任何 OC 手默认全开,不必做成可 enable 的 kind;只有要**选择性启用第三方** command/hook 时才升成个性化 enable 资源。
+- **`toolset` 移出资源注册表【已落地】**:归引擎原生工具面(resource-model §10.2),`disabled_toolsets` 同类。
 
 ---
 
@@ -83,7 +83,7 @@ last_reconciled: "2026-06-30"
 **【决议】三条:**
 1. **kind 不当 label。** label 是坐标(role+resource 都有)、kind 是类型(resource 专有);合并会破坏 role/resource 的 label 对称、把"是什么"和"在哪"混成一类。kind 是承载"标准件/个性化 + 物化机制"声明的**唯一正确落点**。
 2. **hand/project 也不从 labels 真分出去。** 现设计 = 统一 labels 袋 + `axes` marker,让一个 selector 引擎对称扇 role/resource——别破坏这个对称。"怪感"是命名/文档欠清,不是结构错。
-3. **硬轴(hand/project)显式必填、绝不继承;软标签(division/tier/autonomy)可继承。**【决议·改现状】现状 role 的 hand/project 从 `defaults` **合成**(如 `architect` 无 hand→继承 claude-code)。**继承一个硬轴 = 漂移向量**(改 `defaults.hand` 全体静默换手,和 cc-plugin `hand:'*'` bug 同根)。且 resource 本就每条显式写 labels,role 该对称。→ **移除 defaults 对 hand/project 的填充 + validator 强制 role 自带硬轴**(待办);defaults 只留装饰性软标签或取消。
+3. **硬轴(hand/project)显式必填、绝不继承;软标签(division/tier/autonomy)可继承。**【决议·改现状】现状 role 的 hand/project 从 `defaults` **合成**(如 `architect` 无 hand→继承 claude-code)。**继承一个硬轴 = 漂移向量**(改 `defaults.hand` 全体静默换手,和 cc-plugin `hand:'*'` bug 同根)。且 resource 本就每条显式写 labels,role 该对称。→ **已落地**:defaults 不再填硬轴(只剩 `model`),`validate_roster` 规则 4b 强制每 role/resource 显式带 hand/project。
 
 ---
 
@@ -139,25 +139,20 @@ last_reconciled: "2026-06-30"
 
 **【现状·已验真】** `ROLE = labels + descriptor(summary + skills[]) + bind(资源)`。A2A AgentCard = `render_agent_card(descriptor)`(**从 descriptor 渲染,不取 bind**);bind → `resolve_resources` → `resources.json`(角色携带的装备,**不自动进 A2A 卡**)。
 
-`descriptor.skills[]` 现状**全 26 张卡为空**:schema 里它是**可选**(`required` 只 `summary`)、官方示例 `roster.example.yaml` **填了**、**无自动派生路径** → 结论=**team 构造未健全(未填),不是 bug**。
-
-**【待办·高杠杆】让 `descriptor.skills[]` 从 bind 派生。** 这一步同时闭合三件:
-1. A2A 卡的 `skills[]` 真实反映角色装备;
-2. "ROLE = bind 拼成 A2A 标准"才**真正成立**(现在只是 descriptor 渲染);
-3. 资源的 `description`(原 `does`)从"只显示"升级成 A2A `skill.description`(=变功能件,见 §8)。
+**【已落地】`descriptor.skills[]` 从 bind⋈resources 派生**(`materialize/model/manifest.py:_a2a_skills_from_resources`;roster 不存 `skills:`,schema 明注派生不存——canonical 见 [`team-meta-model.md`](team-meta-model.md) §5,含 2026-07-03 代码核验)。这闭合了三件:A2A 卡真实反映装备;"ROLE = bind 拼成 A2A 标准"真正成立;资源 `description` 升级为 A2A `skill.description`(功能件)。
 
 ---
 
 ## 7. 控制面可移植:slash 命令是糖,实质是 MCP + skill
 
-**【现状·已验真】** `team/bridge/commands/` 有 `brain/learn/team/work` 四个 **CC slash 命令定义**;`team/skills/` 里**没有**同名 skill —— 命令的"过程"现在**困在 CC-only 糖里,无可移植形态**。
+**【现状 2026-07-04 复核】** 四命令(`/work /team /learn /brain`)已升**一等 `kind:command`**:本体 `team/core/commands/<name>.md`、登记 `resources.yaml`、hand-global 解析、per-hand 投影由 `core/hands.yaml` capability-matrix 分流(CC=native slash / Codex=degrade 进 AGENTS.md)——canonical 见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md)。"困在 CC 糖"的旧现状已不存在。
 
 **【决议】分层:**
 - **slash 命令 = CC 糖**(个性化,无跨 L2 标准)。
 - **实质 = brain-mcp 工具(标准件,12 意图 work_*/team_*/learn_deposit/recall_*) + 一段 procedure**。
 - **Codex 无 slash 的等同路径**:① `codex mcp add --url <brain-mcp:8930>`(原生 streamable-http,`hands.yaml` 实测)→ 12 意图整套可调;② 把命令 procedure 落成 **SKILL.md**(Codex 支持)或 `AGENTS.md` standing 指令;③ 自然语言触发 → 等同 `/work plan` 语义。
 
-**【待办/提议】把 `/work //team //learn //brain` 从 `bridge/commands`(CC 糖)提升成 SKILL.md skills(标准件)** —— CC/Codex 共用,CC 的 slash 退化成"该 skill 的便捷入口"。控制面也按 个性化(糖)/标准件(skill+MCP) 分,一处声明两手共用。
+**【已被取代】**原提议"提升成 SKILL.md"被 flat-artifact-kinds 的 `kind:command` 方案取代(比 skill 更准:command 有 argument_hint/触发语义,skill 是知识);分层结论(糖 vs 实质=MCP+procedure)不变。
 
 ---
 

@@ -53,10 +53,10 @@ team/core/roster.yaml(角色 + 能力分配 + 边界=description 路由面)+ rol
    ▼ team/.gen/profiles/<role>/(SOUL+config+distribution+skills)
    │ install-team.sh         单向 git→机器
    ▼ hermes-home/profiles/<role>(运行实例;chat 可选)      ← L2 在大脑
-   │ project.sh cc --apply   项目感知投影
+   │ dispatch.sh cc --apply   项目感知投影(materialize/compile/)
    ▼ ~/.claude/agents/<role>.md(CC subagent;按活动项目 prune)  ← L2 在手
 ```
-skill/mcp/plugin/toolset 全在**统一资源注册表** `resources.yaml`(ADR 0036,带 labels;旧三表 tools.yaml/capability-descriptions.yaml/bridge/plugins.yaml 已合一),roster 按 slug 分配(零重复)。
+skill/mcp/cc-plugin(+一等 command/hook)全在**统一资源注册表** `resources.yaml`(ADR 0036,带 labels;旧三表 tools.yaml/capability-descriptions.yaml/bridge/plugins.yaml 已合一),roster 按 slug 分配(零重复)。
 
 ## 两个维度看 team
 
@@ -67,23 +67,25 @@ team 有两张正交的图,**别混**:**维度一 = 代码怎么组织**(`team/`
 
 ```
 team/
-├── roster.yaml ★              # 唯一真相源:角色 × 元数据 + 能力分配(skills/mcp/plugins/hand/tier/division/project)
-├── resources.yaml ★          # 〈ADR 0036〉统一资源注册表:skill/mcp/cli/plugin/toolset(带 labels)+ marketplaces + 描述
-│                             #   合并旧 capability-descriptions.yaml + tools.yaml + bridge/plugins.yaml;equip/manifest/projector 都读它
-├── roles/                     # ★每角色身份 = 一个扁平 .md = SOUL/人格(唯一不可派生物;+ _HUMAN.md)
-├── skills/                    # 〈原生〉自建 SKILL.md(writing-plans / write-adr / team-ops-lifecycle / notebook-*)
-├── bridge/                    # ★〈OC〉external_bridge + 外部执行层(原生没有)
-│   ├── hands.yaml           #   执行器(CC/Codex)注册表 · plugins.yaml(CC 插件来源)
-│   └── cc/                    #   CC「工作模式」投影:commands/(team·work·reflux) · hooks/ · tool-policy.yaml
-├── team-ops/                  # ★〈OC〉治理 team(operate ON):checkup.py · STEWARDSHIP · binding · routing/ · oc-discover/oss-health/vet(生命周期节点)
-├── discuss/                   # ★〈OC〉议事面(operate WITH,ADR 0032):oc-discuss.py council 驱动器 —— 独立线,非 team-ops
-├── scripts/                   # 物化(声明→运行态)的编译/校验机器:roster_resolver · manifest · projector · install-team · gen-* · validate_roster · check_doc_drift · equip · oc-cc …
-├── docs/                      # routing.md(任务→角色) · HANDS.md(加手标准)
+├── core/ ★                    # 唯一手写真相源(全在这,不再散顶层):
+│   ├── roster.yaml            #   角色 × 元数据 + 能力分配(bind;+roster.schema.json)
+│   ├── resources.yaml         #   〈ADR 0036〉统一资源注册表:skill/mcp/cc-plugin/command/hook(带 labels;+schema)
+│   ├── hands.yaml             #   执行器(hermes/CC/Codex)注册表 + capability-matrix(projection)
+│   ├── labels.yaml            #   label 闭集(kind/division/tier…)
+│   ├── roles/                 #   每角色 SOUL .md(唯一不可派生物;+ _HUMAN.md)
+│   ├── skills/ · commands/    #   自建 SKILL.md · 四条一等命令本体(/work /team /learn /brain)
+├── materialize/               # 物化编译器(core→手;api.py 唯一公共门,ADR 0055):
+│   │                          #   model/(resolver·manifest·validate_roster·check_doc_drift)
+│   │                          #   compile/(projector·emit·plugins·dispatch.sh·cc/·codex/·hermes/·views/)
+│   │                          #   install/ · serve/ · state/ · client/(详见 team-layout.md §3-4)
+├── team-ops/                  # ★〈OC〉治理 team(operate ON):pipeline/{discover,evaluate,vet,apply} · mcp/ · methodology/ · routing/ · recommend/
 ├── eval/                      # 测『已交付工作』(独立核验):validators/(dev·qa·security·mongolist)
-├── reference/                 # 外部 OSS 参考(git submodule,只挖不跑)
-└── .gen/                      # ★生成物(勿手编):TEAM.md(division 全景表,提交) · profiles/(gitignored 物化 staging)
+├── reference/                 # 外部 OSS 学习源(submodule 只挖不跑;sources.yaml + learn-from-<id> miner)
+├── docs/                      # 操作面文档
+└── .gen/                      # ★生成物(勿手编):TEAM.md · profiles/ · hands/(tier-0 货架)· agent-cards/ · portal.json
 ```
-> 改目录结构时,**同步更新本节 + `team/README.md` 目录节**(两处都是手维护的注释蓝图)。
+> 目录结构的 canonical = [`team-layout.md`](team-layout.md)(含落地差异说明);本节是速览,改结构先改那边。
+> 旧顶层 `scripts/ bridge/ discuss/ learn/ schema/` 已解散归位(2026-07 迁移,历史在 git)。
 
 ### 维度二:组织架构(profile 组织图)
 **概念层级**(像真实公司,给人看的分类):

@@ -4,7 +4,7 @@ title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发
 canon: resource-model
 status: current
 adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060"]
-last_reconciled: "2026-06-30"
+last_reconciled: "2026-07-04"
 ---
 
 # 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
@@ -36,6 +36,11 @@ last_reconciled: "2026-06-30"
 - **gateway 是底座,但它背后的 leaf MCP 是资源。** 聚合点(共享)归底座;被 profile 绑的 leaf 子集(可选)归资源(服务件)。
 
 ## 2. 资源两族:内容件 vs 服务件
+
+> ★**本节 = "物化两性质"的术语词库**(2026-07-04 重构定):同一区分在姊妹篇有别名——
+> [`team-paradigm.md`](team-paradigm.md) §2 的「标准件/个性化」按*标准化程度*切、
+> [`team-core-protocol.md`](team-core-protocol.md) §3.4.2 的「内容搬运/指针握手」按*物化机制*切;
+> 三者视角不同但指同一根区分,**命名以本节为准,姊妹篇留指针不另造词**。
 
 延续 [`team-paradigm.md`](team-paradigm.md) §2 的 `标准件物化 vs 声明式共享` 轴,从"包含关系"再投影一次:
 
@@ -140,13 +145,13 @@ Mode B 运行态 = squad / 本地(per-project · 人 toggle · 松):ad-hoc enabl
 |---|---|---|---|
 | **内核** | `team/core/resources.yaml`(+schema) | 元素:有哪些能力 | ✅ **core**(你手写)|
 | **内核** | `team/core/roster.yaml`(+schema) | 元素:有哪些角色 + 配装 | ✅ **core**(你手写)|
-| 编译态 | `team/schema/manifest.schema.json` | **派生**:roster→编译 IR(机器算)| ❌ 非 core(管线)|
-| 适配 | `team/bridge/hands.yaml`(原 engines)| **过程**:各手怎么落地 | ❌ 非 core |
-| 横切 | `team/bridge/hooks.yaml`(原 ambient)| **动作**:某时刻自动注入 | ❌ 非 core |
+| 编译态 | `team/materialize/model/manifest.schema.json` | **派生**:roster→编译 IR(机器算)| ❌ 非 core(管线)|
+| 适配 | `team/core/hands.yaml`(原 engines)| **元素+投影矩阵**:有哪些手 + capability-matrix | ✅ **core**(落地裁决:hands 键是 hand 硬轴的对齐真相源,归 core;原设计判非 core,2026-07 迁移时修正)|
+| 横切 | ~~hooks.yaml~~ **已退役**:hook 声明升 `kind:hook` 进 `resources.yaml`,impl 住 `materialize/compile/cc/hooks/` | **动作**:某时刻自动注入 | 声明 ✅ core(随 resources.yaml)/ impl ❌ |
 | 运行态 | `hermes-home/projects/<slug>/squad.yaml` | **状态**:项目现场启用子集 | ❌ 非 core(不在 repo)|
 
 - **第一性结论**:有 3 只手 + 多项目 + 横切纪律,上述 6 类概念一个都删不掉;能改进的是**命名 + "core 源码 vs 管线"的分层**,不是删结构。
-- **心智模型**:core = 源码;manifest = 编译器 IR;hands = 后端代码生成器;hooks = 全局 lint;squad = 运行期加载哪些模块。**创始人只需记"源码 = core 两个文件",其余是编译器。**
+- **心智模型**:core = 源码;manifest = 编译器 IR;hands = 后端代码生成器;hooks = 全局 lint;squad = 运行期加载哪些模块。**创始人只需记"源码 = `team/core/` 一个目录(roster/resources/hands/labels 四件+roles/skills/commands)",其余是编译器。**
 - 详见 [`team/core/README.md`](../../team/core/README.md)。
 
 ## 10. 资源 kind 收敛 + 拆卡是实例级能力(2026-06-25 定稿)

@@ -45,8 +45,8 @@ last_reconciled: 2026-07-03
 | `roster.example.yaml` | fixture | selftest 样例花名册 |
 
 **两处相对旧 README 的更新(本文为准)**:
-- **`commands/` 是新本体目录**(flat-artifact-kinds:command 从 `render/commands/` 升为 `core/commands/` 的一等 kind)。
-- **hook 声明进 `resources.yaml`(`kind:hook`)**,原 `render/hooks.yaml` **已退役**;hook 的 CC impl 脚本住 `render/cc/hooks/`(每手实现件,**非可移植本体,故不在 core**;见 §3.4.3)。
+- **`commands/` 是新本体目录**(flat-artifact-kinds:command 升为 `core/commands/` 的一等 kind)。
+- **hook 声明进 `resources.yaml`(`kind:hook`)**,原 hooks.yaml **已退役**;hook 的 CC impl 脚本住 `materialize/compile/cc/hooks/`(每手实现件,**非可移植本体,故不在 core**;见 §3.4.3)。
 
 > **注册表 + 本体都在 core = core 是唯一真相源。** 但**不是所有 kind 都有本体**:mcp/cc-plugin 只在 `resources.yaml` 留指针(endpoint / marketplace 引用),无本体目录——原因见 §3.4.2。
 
@@ -86,7 +86,7 @@ last_reconciled: 2026-07-03
 | command | `command:{argument-hint}` | — | ✅ prompt.md | `core/commands/` |
 | mcp | `mcp:{transport,endpoint,identity}` | — | ❌(endpoint) | 无 |
 | cc-plugin | `cc-plugin:{url}`(通常空) | license | ❌(marketplace 引用) | 无 |
-| hook | `hook:{intent,file,gate,matcher,scope,enabled}` | — | ❌(impl 每手) | 无(impl 住 `render/cc/hooks/`) |
+| hook | `hook:{intent,file,gate,matcher,scope,enabled}` | — | ❌(impl 每手) | 无(impl 住 `compile/cc/hooks/`) |
 
 ---
 
@@ -121,7 +121,7 @@ OC 不给资源/角色发明专用字段来表达"给谁/在哪用",**统一用 
 
 #### 3.4.1 hand 是什么
 
-- **hand = 执行器轴(硬轴)**:一个资源/角色归哪只手执行。值 `{*, hermes, claude-code, codex}`,**必须对齐 `render/hands.yaml` 的 `hands` 键**。
+- **hand = 执行器轴(硬轴)**:一个资源/角色归哪只手执行。值 `{*, hermes, claude-code, codex}`,**必须对齐 `core/hands.yaml` 的 `hands` 键**。
 - `hand: '*'` = 全手共享;具体值 = 限定某手。
 - **hand-fused kind(结构不变式,ADR 0045)**:kind 名带手前缀(`cc-*` / `codex-*`)⇒ 该资源 `labels.hand` **必须 == 前缀对应的手,不许 `'*'`**(把 hand 编进 kind 名 = 结构性杜绝 `hand:'*'` 漂移;`validate_roster` 4c)。
 
@@ -139,7 +139,7 @@ core 里的每条声明,最终要**渲染进某只手的原生位**。但**"物�
 >
 > **两性质的完整机制(cc-plugin 双形态 · mcp endpoint 握手 · hook 每手 impl · 代码落点)= [`flat-artifact-kinds.md` §3.1.1](flat-artifact-kinds.md) 的单一真相源**,本文不复述(去重,ADR 0057)。
 
-#### 3.4.3 hand 的能力矩阵(`render/hands.yaml` `projection`)
+#### 3.4.3 hand 的能力矩阵(`core/hands.yaml` `projection`)
 
 "某 kind 在某手怎么落 / 落不了怎么降级" = 每手声明的 **capability-matrix**(借 wshobson,落到 OC 既有 `projection` 描述符):
 
@@ -154,7 +154,7 @@ core 里的每条声明,最终要**渲染进某只手的原生位**。但**"物�
 #### 3.4.4 解析作用域随 kind 而异
 
 - **skill / mcp / cc-plugin** → **per-role**(每 subagent 能力,走 `roster_resolver.resolve_resources` / `RESOURCE_KINDS`)。
-- **command / hook** → **hand-global**(每手全局面/plumbing,走 `render/emit.py`,**不进 `RESOURCE_KINDS`**,避免泄进 subagent profile)。
+- **command / hook** → **hand-global**(每手全局面/plumbing,走 `materialize/compile/emit.py`,**不进 `RESOURCE_KINDS`**,避免泄进 subagent profile)。
 - 这正是"打平 = 同一注册表 + 同一 IR + 同一 matrix,**不等于**同一解析作用域"——每 kind 在它天然的作用域解析。
 
 ### 3.5 project / division / tier 速览
@@ -167,7 +167,7 @@ core 里的每条声明,最终要**渲染进某只手的原生位**。但**"物�
 
 ## 4. 物化管线(core → 手)
 
-core(声明)经**确定性编译器 `materialize/`** 落到手,五段动作动词流水线(详见 [`team-layout.md`](team-layout.md) §4):
+core(声明)经**确定性编译器 `materialize/`** 落到手(api 门 → model 解析+校验+IR → compile 渲染 → install;目录现状与差异说明详见 [`team-layout.md`](team-layout.md) §4):
 
 ```
 resolve(解析 roster/selector) → check(as-code 校验) → assemble(平台无关 Manifest IR)
@@ -176,15 +176,15 @@ resolve(解析 roster/selector) → check(as-code 校验) → assemble(平台无
 
 - **两条 IR 线 + 一条 hand 线**:`manifest_for_profile`(per-role,带 identity)· `manifest_for_scope`(equip/项目)· `manifest_for_hand`(hand-global,填 command/hook;flat-artifact-kinds)。
 - **两个投影后端**:`self`(Hermes=gen-profiles / CC 现行=cc-apply)· `ruler`(外部工具扇出 rules+skill+mcp,缺则 guard 降级)。
-- **加一只手 = 写一个 adapter**(`render/<hand>/apply.sh`)+ `hands.yaml` 填一条 `projection`;core/解析/IR/校验全 hand-agnostic,不动。
+- **加一只手 = 写一个 adapter**(`compile/<hand>/apply.sh`)+ `hands.yaml` 填一条 `projection`;core/解析/IR/校验全 hand-agnostic,不动。
 
 ---
 
 ## 5. as-code 一致性(声明↔现实漂移即编译失败)
 
-`materialize/check/validate_roster.py` 把创始人反复踩的漂移类 bug 写成可跑不变式(CI 拦死):
+`materialize/model/validate_roster.py` 把创始人反复踩的漂移类 bug 写成可跑不变式(CI 拦死):
 
-schema · selector 键合法 · 资源存在(no dangling)· card↔string 同源 · **硬轴显式(4b)** · **hand-fused kind↔hand(4c)** · 无 profile-less 孤儿(4d,tier:0 豁免)· provenance FK(4e)· 学习源面(4f)· **flat-kind 本体/impl 存在(4g:command 有 `core/commands/<n>.md`;hook intent 合法 + `render/cc/hooks/<file>` 在)** · selector↔profile · handoff↔hand · routes 无环。
+schema · selector 键合法 · 资源存在(no dangling)· card↔string 同源 · **硬轴显式(4b)** · **hand-fused kind↔hand(4c)** · 无 profile-less 孤儿(4d,tier:0 豁免)· provenance FK(4e)· 学习源面(4f)· **flat-kind 本体/impl 存在(4g:command 有 `core/commands/<n>.md`;hook intent 合法 + `compile/cc/hooks/<file>` 在)** · selector↔profile · handoff↔hand · routes 无环。
 
 > 原则(承 [[consistency-invariants-as-ci-rules]]):**「两者必须一致」写成 validator 规则,漂移即红 = OC 的 as-code 真义。**
 
@@ -193,4 +193,4 @@ schema · selector 键合法 · 资源存在(no dangling)· card↔string 同源
 ## 6. 关联 + 代码锚点
 
 - **文档**:[`team-layout.md`](team-layout.md)(目录/波次)· [`team-meta-model.md`](team-meta-model.md)(selector/A2A)· [`resource-model.md`](resource-model.md)(底座/profile)· [`flat-artifact-kinds.md`](flat-artifact-kinds.md)(command/hook 打平 + capability-matrix + 物化两性质 §3.1.1)· [`team-paradigm.md`](team-paradigm.md)(标准件/个性化)。
-- **代码锚点**:`team/core/README.md` · `team/core/labels.yaml` · `team/core/resources.yaml`(+`resources.schema.json`)· `team/core/roster.yaml`(+`roster.schema.json`)· `team/core/{skills,commands,roles}/` · `team/materialize/resolve/roster_resolver.py` · `team/materialize/assemble/manifest.py` · `team/materialize/render/{hands.yaml,emit.py,projector.py,cc/,codex/}` · `team/materialize/check/validate_roster.py`。
+- **代码锚点**:`team/core/README.md` · `team/core/labels.yaml` · `team/core/resources.yaml`(+`resources.schema.json`)· `team/core/roster.yaml`(+`roster.schema.json`)· `team/core/{skills,commands,roles}/` · `team/core/hands.yaml` · `team/materialize/model/{roster_resolver.py,manifest.py,validate_roster.py}` · `team/materialize/compile/{emit.py,projector.py,cc/,codex/}`。
