@@ -1,9 +1,14 @@
 ---
 doc: spec
 title: "存量设计文档全量重构(38 篇:漂移审计 → 逐域合并/退役/降指针)"
-status: in-progress
+status: done
 owner: architect
 card: "design-docs-restructure"
+harvest:
+  - "design: 34 篇现状文档即积分产物(38→34;路径锚点警告清零;5 口径冲突按拍板统一;5 僵尸退役/改现状)"
+  - "adr: 无新决策(沿 0057/0061 既有机制;创始人拍板 8 项固化于 plan.md,随单元退役历史在 git)"
+  - "learn: 锚点存在性检查已常驻 validator+selftest(机制自执行);教训『改文档顺手验存量锚点』见批5 commit"
+  - "todo: 无新增活项"
 prd_ref: []
 summary: "治 0057 未覆盖的存量病:活文档之间内容重叠 + 与代码漂移;审计→拍板→逐域手术三步,一域一 PR"
 ---

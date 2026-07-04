@@ -1,9 +1,14 @@
 ---
 doc: plan
 title: "存量文档重构合并地图(创始人拍板固化 + 逐域手术计划)"
-status: approved
+status: done
 owner: architect
 card: "design-docs-restructure"
+harvest:
+  - "design: 34 篇现状文档即积分产物(38→34;路径锚点警告清零;5 口径冲突按拍板统一;5 僵尸退役/改现状)"
+  - "adr: 无新决策(沿 0057/0061 既有机制;创始人拍板 8 项固化于 plan.md,随单元退役历史在 git)"
+  - "learn: 锚点存在性检查已常驻 validator+selftest(机制自执行);教训『改文档顺手验存量锚点』见批5 commit"
+  - "todo: 无新增活项"
 summary: "8 项拍板结果 + 5 批逐域手术顺序;分批试点,一域一 commit"
 ---
 <!-- source: 台账 report-audit.md + 创始人 2026-07-04 拍板;本 plan = 第二步(拍板)产物,喂第三步手术 -->

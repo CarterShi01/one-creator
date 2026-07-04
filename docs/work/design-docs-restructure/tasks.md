@@ -1,10 +1,15 @@
 ---
 doc: tasks
 title: "存量设计文档重构任务表(七域审计 → 拍板 → 逐域手术)"
-status: in-progress
+status: done
 owner: architect
 card: "design-docs-restructure"
-summary: "Phase3 手术:批1-4✅(试点/退役5篇/口径5处/team重灾区);批5 批量刷新进行中(4 agent 并行)+ 锚点CI已落"
+harvest:
+  - "design: 34 篇现状文档即积分产物(38→34;路径锚点警告清零;5 口径冲突按拍板统一;5 僵尸退役/改现状)"
+  - "adr: 无新决策(沿 0057/0061 既有机制;创始人拍板 8 项固化于 plan.md,随单元退役历史在 git)"
+  - "learn: 锚点存在性检查已常驻 validator+selftest(机制自执行);教训『改文档顺手验存量锚点』见批5 commit"
+  - "todo: 无新增活项"
+summary: "五批手术全毕:38→34 篇、路径锚点警告清零、僵尸退役、口径统一、锚点CI常驻;单元退役"
 ---
 <!-- source: spec-kit@bba473c + bmad story 契约;本单元 /goal 直驱无看板卡 -->
 
@@ -45,8 +50,8 @@ summary: "Phase3 手术:批1-4✅(试点/退役5篇/口径5处/team重灾区);�
 - [x] 批2·僵尸退役 5 篇:core-field/rnd-buildout/team-builder/team-ops-glue 追认 workdoc→收割残余→删;capability-materialization 拆(现状留、僵尸提案段退)。
 - [x] 批3·口径冲突 ~7 篇:K1 7硬门(capability-map 落点→CC hook,ADR 0050→0038)、K4 命令 4 条(改 command-surface§0)、K5 锚驱动(改 interaction§1)、K2 dify current(改文首)、K3 portal current(改 header)。
 - [x] 批4·team 重灾区 6 篇:先修根 team-layout(前提全假,重写为现状 model/compile),再连锁 paradigm/core-protocol/roster 降指针(13 条重复矩阵,report-audit§3)。
-- [ ] 批5·批量刷新+机制:其余路径漂移 sed(report-audit§1 映射)+ workflow 行号;决策⑧扩 validator 抽 design 路径锚点校验存在→常驻 CI(治本)。
-- [ ] 收尾:本单元 done→harvest→integrated→退役;push master。
+- [x] 批5·批量刷新+机制:其余路径漂移 sed(report-audit§1 映射)+ workflow 行号;决策⑧扩 validator 抽 design 路径锚点校验存在→常驻 CI(治本)。
+- [x] 收尾:本单元 done→harvest→integrated→退役;push master。
 
 ## 依赖与并行
 

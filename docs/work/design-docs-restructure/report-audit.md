@@ -1,9 +1,14 @@
 ---
 doc: report
 title: "存量设计文档漂移审计台账(38 篇 · 七域并行只读审计)"
-status: in-progress
+status: done
 owner: architect
 card: "design-docs-restructure"
+harvest:
+  - "design: 34 篇现状文档即积分产物(38→34;路径锚点警告清零;5 口径冲突按拍板统一;5 僵尸退役/改现状)"
+  - "adr: 无新决策(沿 0057/0061 既有机制;创始人拍板 8 项固化于 plan.md,随单元退役历史在 git)"
+  - "learn: 锚点存在性检查已常驻 validator+selftest(机制自执行);教训『改文档顺手验存量锚点』见批5 commit"
+  - "todo: 无新增活项"
 report_kind: audit
 summary: "七域漂移审计全汇总(38篇):1 系统性根因(两轮重构)+ 5 僵尸计划 + 重复矩阵 + 5 处口径冲突;供创始人拍板合并地图"
 ---
