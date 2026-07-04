@@ -159,6 +159,6 @@ golden set task→role → 混淆矩阵 + per-role precision/recall。off-diagon
 
 ## 8. 关联 / 取代
 - **取代** `docs/team-panel-design.md`(role-centric 旧设计;其 4 视图作镜头并入)。
-- 元模型 ADR 0034(资源/selector)· 0036(resources.yaml/manifest/projector)· 0037(面↔profile)· `team-meta-model.md` · `team-ops-ecosystem-glue-plan.md`(L5/L6/L7 的工具)。
+- 元模型 ADR 0034(资源/selector)· 0036(resources.yaml/manifest/projector)· 0037(面↔profile)· `team-meta-model.md` · 工具选型裁决见 [`team-roster.md`](team-roster.md) §team-ops 现状(原 glue-plan 已退役)。
 - 数据派生延续 `gen-roster-view.py` 原则(JS 不复刻绑定)。
 - 业界范式源:Backstage Catalog/CatalogGraph · Port/AWS Resource Explorer Views · DataHub/OpenMetadata lineage · npm/PyPI/crates 信任脊 · 矩阵(Ghoniem/Okoe/Abdelaal/Behrisch)· lineage(dbt/DataHub)· Terraform/Inframap/NodeTrix。

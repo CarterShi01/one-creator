@@ -4,7 +4,7 @@ title: "团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder �
 status: current
 canon_ref: team-abstraction
 adrs: ["0007", "0024", "0025", "0034", "0035", "0037"]
-last_reconciled: "2026-06-21"
+last_reconciled: "2026-07-04"
 ---
 
 # 团队(team-as-code)
@@ -181,6 +181,12 @@ cto(唯一 orchestrator,经看板)
 - **边界铁律**:`team-ops/` 只增**方法与工具**(glue 复用生态,不长"人格");`team-builder` **不重写工具**(只缝既有),缺工具就回 `team-ops/` 加件,再在 lifecycle 里调。
 - **不重叠证据**:`team-builder` 的 9 站(`team-ops-lifecycle` skill)每一站的"工具"列(见上表)全部指向 `team-ops/` 的件或 `team/` 脚本 —— team-builder 是这条链的**驱动者**,team-ops 是链上**被调的工具集**。
 
+### team-ops 现状(2026-07-04 收割;两篇施工计划已按 0057/0061 退役,历史在 git)
+
+- **目录已按 pipeline 节点重组**:`team/team-ops/{pipeline/{discover,evaluate,vet,apply}, mcp/server.py, methodology/, routing/, recommend/}`;typed 工具化 = `mcp/server.py` 8 工具(team_discover/evaluate/vet/checkup/roster_read/apply/hands/project_context),team-builder 经 roster bind `{mcp: team-ops}` 调用。`team_write` 未实现(candidate 入库仍人工门)。
+- **生态件选型(裁决固化)**:③搜外部=官方 MCP Registry API+OpenAgentSkill;④评估=deps.dev(OpenSSF Scorecard 兜底);⑤写/取=Anthropic skill-creator;⑥vet=Cisco skill/mcp-scanner+gitleaks;⑧验证=skill-creator eval+promptfoo(本地 cli-proxy:8317);⑨维护=`checkup.py --usage`(board SQL 零依赖);②搜内部=LLM 读全表(skip 向量库);⑦装=ruler 维持。
+- 情境感知(project+hand):`team_hands()`/`team_project_context(slug)` + `core/hands.yaml` 每手 `card:` 块,已落地。
+
 ## 触发 ⊥ profile(别把"何时跑"塞进 profile)
 **profile 只定义 who + what + where(`hand`),不定义 when / how-often。** 一个 profile 被谁/何时叫起来 —— 手动 chat、定时 **cron**、看板卡、workflow、按需 —— 是**正交的『触发层』**,住在调度器(`hermes-home/cron/jobs.json` 等),`cron --profile <name>` 指向 profile,profile 不知情。这和[`card-sources.md`](card-sources.md)的"卡 4 源头"同构:**cron 只是又一个触发源**,profile 永远在它下游。
 
@@ -198,6 +204,20 @@ cto(唯一 orchestrator,经看板)
 2. **不可逆 / 对外 / 合规(钱·法律·客户承诺)→ 必须真人担责 + 专业 SaaS**,绝不全自动(见 `_HUMAN.md`)。
 3. **角色越多 ≠ 越好**:瓶颈是**角色设计重叠**,不是描述措辞 —— 实测盲改 description 反而降分(80→75)。先合并混淆角色,别盲调措辞。
 > 深背景:[`../research/role-team.md`](../research/role-team.md)(四机制+三铁律调研)· [`../research/learning-routing-eval-evolution.md`](../research/learning-routing-eval-evolution.md)(描述不盲改的实测)。
+
+### 未来拆分触发表(收割自 rnd Phase1 报告,已退役)
+
+部门=label 投影(`labels.division` + `~` 子树),够用不拆;**专精活在 skill 层,不在 profile 层**。拆是"churn 到了"的棘轮,不是预先设计:
+
+| 角色 | 唯一可辩护拆分 | 触发条件(到了才拆) |
+|---|---|---|
+| architect | architect-reviewer(设计↔评审分离) | 设计与评审队列争用 |
+| dev | backend/api/data-layer 或按语言 | backend 卡经常并行且撞车 |
+| frontend | mobile | 真实 RN/Flutter app 出现 |
+| qa | qa-perf | load/chaos 成经常性+并发需求 |
+| security | appsec vs devsecops | 第二个安全工程师出现 |
+| devops | sre-observability vs delivery | on-call 与 release 分人独立负责 |
+| pm | technical-program-manager | 跨流协调成全职负载 |
 
 ## 关联
 - ADR 0007(统一能力模型 + OC connector)· 0024(profile 单轴 + 项目级)· 0025(team-builder 对话式管理)· 0013(subagent 收窄)· 0016(对齐原生)。

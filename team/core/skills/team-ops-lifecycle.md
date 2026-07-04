@@ -36,7 +36,7 @@ metadata:
 
 ## 1. 澄清需求 + 加载情境
 - 听清:是"做某类活缺人"(→ L2 角色)还是"某角色缺个本事"(→ L1 装备)?内部已有还是全新?哪个项目用(全局 / 某 `project:<slug>`)?
-- **聊具体项目就先 `team_roster_read("squad", slug)`** 拿该项目启用了哪些角色/装备 —— 据**该项目实况**判断,别泛泛而谈。(完整的 project/hand 情境感知见 `docs/design/team-builder-agent.md` §8.1,设计中。)
+- **聊具体项目就先 `team_roster_read("squad", slug)`** 拿该项目启用了哪些角色/装备 —— 据**该项目实况**判断,别泛泛而谈。(project/hand 情境感知已落地:`team_hands()`/`team_project_context()`,现状见 `docs/design/team-roster.md` §team-ops 现状。)
 
 ## 2. 搜内部(先看自己有没有)
 `team_roster_read("roster")` 读全表(~28 角色)+ `team_roster_read("resources")` 读装备 → 你(Opus)整表判断队里有没有合适的。

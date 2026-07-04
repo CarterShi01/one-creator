@@ -4,8 +4,8 @@
 > 9 站生命链路(发现→评估→vet→写→装/部署)的节点工具,经 `team-ops-mcp` 暴露成 typed 工具给 team-builder 调;
 > 外加一套"养对这支队"的治理闭环(借开源 `harness` 方法论)。
 >
-> 架构与重构计划见 [`docs/design/team-builder-agent.md`](../../docs/design/team-builder-agent.md);
-> 每节点的开源工具选型见 [`docs/design/team-ops-ecosystem-glue-plan.md`](../../docs/design/team-ops-ecosystem-glue-plan.md)。
+> 现状与工具选型裁决见 [`docs/design/team-roster.md`](../../docs/design/team-roster.md) §team-ops 现状
+> (原两篇施工计划已按 0057/0061 退役,历史在 git)。
 
 ## 目录(按 pipeline 节点组织)
 
