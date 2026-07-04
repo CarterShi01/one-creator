@@ -3,7 +3,7 @@ doc: design
 title: "学习这条线(大白话版):两条入口,一个资源中心"
 status: current
 canon_ref: learning-loop
-last_reconciled: "2026-07-02"
+last_reconciled: "2026-07-04"
 ---
 
 # 学习这条线 — 怎么用、学到哪、谁管
@@ -50,7 +50,7 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 ## 一张图
 
 ```
-   资源中心(team/core/resources.yaml + team/skills/)= 唯一真相源
+   资源中心(team/core/resources.yaml + team/core/skills/)= 唯一真相源
         ▲                          ▲
   Line A │ 你确认                    │ 搬运(promote,你点头)
   直接进 ─┘                          │
@@ -61,7 +61,7 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 
 **人定的直接进真相源;机器学的先蹲候选区,你点头才进。**
 
-## 记忆边界与档案纪律(2026-07-04 定)
+## 记忆边界与档案纪律(2026-07-04 定)★本段 canonical(loop §记忆分层反向指此)
 
 - **deposit 判据(手记忆 ↔ 脑项目记忆的边界,成文)**:凡是**换一只手 / 换一个会话也该知道**的结论
   → `learn_deposit` 上脑(`projects/<slug>/memory.md`);只关于"**这只手自己**怎么干活"的偏好/细节
@@ -75,7 +75,7 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 - **修剪(记而不动)**:`projects/<slug>/memory.md` append-only 无 curator;涨到影响 recall 信噪时
   挂进 checkup/prune 既有机制(ADR 0059 同款"只举手"通道),现在不建。
 
-## 代码在哪(功能净逻辑 ~200 行)
+## 代码在哪(功能净逻辑 ~200 行;机制 canonical = [`learning-loop.md`](learning-loop.md),本表只是速查)
 
 | 件 | 文件 |
 |---|---|

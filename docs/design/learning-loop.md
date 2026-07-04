@@ -4,7 +4,7 @@ title: "学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有
 canon: learning-loop
 status: current
 adrs: ["0021", "0005", "0024", "0056"]
-last_reconciled: "2026-07-02"
+last_reconciled: "2026-07-04"
 ---
 
 # 学习回流
@@ -32,8 +32,8 @@ last_reconciled: "2026-07-02"
 ## 观测与度量 — 学习漏斗(ADR 0056)
 
 > 北极星:**复利率 = promote 出去的 skill 在 30 天内被真实激活的比例。** 引擎(上两节)已建,本节给它装表:
-> 漏斗账本 + 学习周报 + 独立心跳。全部骑现有件,零新模块;代码落点与实施顺序见
-> [`learning-loop-execution-plan.md`](learning-loop-execution-plan.md)。
+> 漏斗账本 + 学习周报 + 独立心跳。全部骑现有件,零新模块;代码落点见下 ①-④
+> (原 execution-plan 已按 0057 纪律退役删除,历史在 git)。
 
 **① 漏斗账本(骑 ADR 0053 中性事件账本,经 `api.usage.record`,ADR 0055 唯一门)**:
 
@@ -46,7 +46,7 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 - 事件仍是 metadata-only(`{name, kind, hand, outcome, ts}`);读端 `usage_counts()` 补按 `kind` 过滤,防学习事件混进资源 popularity。
 - **脑侧激活 adapter** = 补齐 ADR 0053 层③ 的 Hermes 格子:扫各 `profiles/<role>/skills/.usage.json`(**原生**用量边车,`skill_view`/`skill_manage` 自动 bump),delta 镜像成 `kind=skill, hand=hermes` 事件(样式同 `gateway_scrape.py`)。
 
-**② 学习周报**(`team-ops/learning_report.py`,周 cron,零前端):本周漏斗数(deposit 按 role/project、reflect 成败、新候选、promote 数)+ **复利榜**(已 promote skill 的激活数;零激活点名;北极星=30 天激活率)+ **代谢**(原生 curator 的 state/pinned 计数)+ **健康**(上次 reflect 成功时间、pending 最老条目年龄、备份 commit 年龄)。投递 = notebook(`reports/`)+ `lark_notify`(零 token)。
+**② 学习周报**(`team/team-ops/learning_report.py`,周 cron,零前端):本周漏斗数(deposit 按 role/project、reflect 成败、新候选、promote 数)+ **复利榜**(已 promote skill 的激活数;零激活点名;北极星=30 天激活率)+ **代谢**(原生 curator 的 state/pinned 计数)+ **健康**(上次 reflect 成功时间、pending 最老条目年龄、备份 commit 年龄)。投递 = notebook(`reports/`)+ `lark_notify`(零 token)。
 
 **③ 独立心跳**(宿主 crontab,~30 行零 LLM,**刻意在 Hermes/OC 调度体系之外**——看门狗不与被看的狗共用调度器):每日查三个年龄(备份 commit >1h / pending 最老 >8d / 账本最新 `reflect_run` >8d),超限 `lark_notify` 告警。
 
@@ -58,17 +58,19 @@ learn_deposit → reflect_run → skill_candidate → skill_promoted → skill_a
 - **全局**(`hermes-home/memories` MEMORY.md/USER.md):跨项目高层事实 + 用户画像 + **指针**,有界精选。
 - **每项目**(`projects/<slug>/memory.md`):项目结论,reflux 落点。
 - 冲突时项目层优先;**引用而不吞并**(大脑记忆 POINT 到 repo 的 ADR/设计文档,不复制)。详见 `docs/design/README.md` 四工件定位。
+- **deposit 判据 / raw 不过界 / 注入频率⇄门槛**(手↔脑记忆边界的操作纪律,2026-07-04 定)——该段的
+  canonical 在 [`learning-lines.md`](learning-lines.md) §记忆边界与档案纪律,此处不复述。
 
 ## 能力分层 — 项目域落 profile 轴,skill/MCP 随 profile(精化 ADR 0024)
 
 > **演进说明**:ADR 0024 原把项目域设计成"skill/MCP/agents 三轴各自联邦";复盘后收敛为**单轴** —— **项目域只落 profile/角色,skill/MCP 是它的装备随它走**(skill/MCP 从不被独立派卡,只在 agent loop 内消费;派活/路由的颗粒是 profile)。脊柱框架见 [`system-model.md`](system-model.md)。ADR 0024 已补 2026-06-16 修订对齐。
 
-- **单位 = profile/角色**:项目专属能力 = **roster 里打 `project: <slug>` 标签的角色**(+ 共享的全局角色);skill/MCP 挂角色下、随它进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/skills/`),roster 按 slug **分配**给角色(零重复)。
+- **单位 = profile/角色**:项目专属能力 = **roster 里打 `project: <slug>` 标签的角色**(+ 共享的全局角色);skill/MCP 挂角色下、随它进项目。**联邦,非每项目克隆整队**;skill 内容住共享 registry(`team/core/skills/`),roster 按 slug **分配**给角色(零重复)。
 - **统一管理 + 部署(OC 全程不感知具体项目、不碰项目 repo)**:
-  - 定义:`team/core/roster.yaml`(角色 + `project:` 标签)+ `team/roles/<role>.md`(SOUL),单一真相源。
+  - 定义:`team/core/roster.yaml`(角色 + `project:` 标签)+ `team/core/roles/<role>.md`(SOUL),单一真相源。
   - `gen-profiles` → `install-team` → `hermes-home/profiles/<role>` = 真 Hermes profile(**chat 可选**)。
-  - `project.sh cc --apply` **项目感知**:按活动 slug(`OC_PROJECT` 或 cwd 经 brain-mcp `slug_from_path`)部署 `{全局角色 ∪ project==活动slug 的角色}` 到**执行器** `~/.claude/agents/<role>.md`,**prune 掉别项目的角色**。远程 Codex 同套(`OC_CC_HOME` + git 契约)。
-  - ✔ 首例:**ruthless-vc**(`project: idea-factory`,毒辣投资人)——进 idea-factory 才部署、别处自动 prune(`selftest_projector` 26/26 含此校验)。
+  - `team/materialize/compile/dispatch.sh cc --apply` **项目感知**:按活动 slug(`OC_PROJECT` 或 cwd 经 brain-mcp `slug_from_path`)部署 `{全局角色 ∪ project==活动slug 的角色}` 到**执行器** `~/.claude/agents/<role>.md`,**prune 掉别项目的角色**。远程 Codex 同套(`OC_CC_HOME` + git 契约)。
+  - ✔ 首例:**ruthless-vc**(`project: idea-factory`,毒辣投资人)——进 idea-factory 才部署、别处自动 prune(`brain-mcp/tests/selftest_projector.py` 含此校验)。
 - **区分两类(别再混)**:**OC 团队角色**(如 ruthless-vc:可复用、跨执行器)→ 归 OC 团队、投影到执行器;**随仓走、仓主自管的 skill**(如 idea-factory 的 `run-llm-batch` build 工具)→ 才住项目 repo 的 `.claude`。
 - **不再做**:独立的"项目 scope skill/mcp"机制(原型 `oc-workspace-skills.py`/external_dirs **已删**);给 CC 另造脱离原生的管理器(违 glue-only)。
 - **限爆炸**:角色只带被分配的 skill/MCP + projector 只部署该项目的角色 → 单个工作现场天然瘦;全局超集再大也不撑爆任何一次上下文。
