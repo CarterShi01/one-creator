@@ -56,12 +56,17 @@
       "skills": [
         "architecture-review-rubric",
         "diagramming",
+        "learn-from-bmad",
+        "learn-from-spec-kit",
         "mcp-builder",
         "software-development",
         "write-adr-from-decision",
-        "write-design-doc"
+        "write-design-doc",
+        "write-plan",
+        "write-tasks"
       ],
       "mcp": [
+        "codebase-memory",
         "context7",
         "serena"
       ],
@@ -89,6 +94,7 @@
         "writing-plans"
       ],
       "mcp": [
+        "codebase-memory",
         "context7",
         "github-mcp",
         "serena"
@@ -116,6 +122,7 @@
       "mcp": [
         "a11y-mcp",
         "chrome-devtools",
+        "codebase-memory",
         "context7",
         "figma-context",
         "playwright",
@@ -142,10 +149,12 @@
         "api-contract-fuzz",
         "build-smoke",
         "dogfood",
-        "software-development"
+        "software-development",
+        "write-report"
       ],
       "mcp": [
         "a11y-mcp",
+        "codebase-memory",
         "context7",
         "mcp-k6",
         "playwright",
@@ -174,6 +183,7 @@
         "software-development"
       ],
       "mcp": [
+        "codebase-memory",
         "context7",
         "mcp-scan",
         "serena",
@@ -198,9 +208,11 @@
       "description": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge",
       "skills": [
         "github",
-        "software-development"
+        "software-development",
+        "write-report"
       ],
       "mcp": [
+        "codebase-memory",
         "context7",
         "github-mcp",
         "serena"
@@ -216,6 +228,68 @@
       "does": "独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge"
     },
     {
+      "name": "dev-codex",
+      "hand": "codex",
+      "project": "*",
+      "division": "engineering",
+      "model": "tc-code",
+      "description": "targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev;【交付物】targeted 修复 / 原型 draft-PR;【不做】大改造(dev 的活)/ 写测试 / 改接口契约 / merge / 部署",
+      "skills": [
+        "software-development",
+        "writing-plans"
+      ],
+      "mcp": [
+        "a-browser",
+        "a-cu",
+        "a-win",
+        "context7"
+      ],
+      "plugins": [],
+      "toolsets": [],
+      "is_orchestrator": false,
+      "does": "targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev;【交付物】targeted 修复 / 原型 draft-PR;【不做】大改造(dev 的活)/ 写测试 / 改接口契约 / merge / 部署"
+    },
+    {
+      "name": "code-reviewer-codex",
+      "hand": "codex",
+      "project": "*",
+      "division": "engineering",
+      "model": "tc-code",
+      "description": "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge",
+      "skills": [
+        "github",
+        "software-development"
+      ],
+      "mcp": [
+        "a-browser",
+        "a-cu",
+        "a-win",
+        "context7"
+      ],
+      "plugins": [],
+      "toolsets": [],
+      "is_orchestrator": false,
+      "does": "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge"
+    },
+    {
+      "name": "office-docs-codex",
+      "hand": "codex",
+      "project": "*",
+      "division": "ops-support",
+      "model": "tc-code",
+      "description": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送(硬门④)",
+      "skills": [],
+      "mcp": [
+        "a-browser",
+        "a-cu",
+        "a-win"
+      ],
+      "plugins": [],
+      "toolsets": [],
+      "is_orchestrator": false,
+      "does": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送(硬门④)"
+    },
+    {
       "name": "devops",
       "hand": "claude-code",
       "project": "*",
@@ -227,6 +301,7 @@
         "github"
       ],
       "mcp": [
+        "codebase-memory",
         "context7",
         "github-mcp",
         "serena"
@@ -254,7 +329,8 @@
       "skills": [
         "productivity",
         "research",
-        "write-prd"
+        "write-prd",
+        "write-spec"
       ],
       "mcp": [
         "github-mcp"
@@ -565,6 +641,22 @@
       "toolsets": [],
       "is_orchestrator": false,
       "does": "态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。【交付物】结合 ambient 的规划应对提案报告。【不做】不改世界 / 不改声明文件 / 不绕门对外发,只读与提案、人决策门。"
+    },
+    {
+      "name": "personal-assistant",
+      "hand": "hermes",
+      "project": "*",
+      "division": "meta",
+      "model": "tc-code",
+      "description": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge",
+      "skills": [
+        "ticnote-api"
+      ],
+      "mcp": [],
+      "plugins": [],
+      "toolsets": [],
+      "is_orchestrator": false,
+      "does": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge"
     },
     {
       "name": "team-builder",

@@ -2,21 +2,21 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 101,
-    "roles": 33,
+    "resources": 110,
+    "roles": 37,
     "by_kind": {
-      "skill": 28,
-      "mcp": 21,
+      "skill": 36,
+      "mcp": 22,
       "cc-plugin": 38,
       "command": 4,
       "hook": 10
     },
     "marketplaces": 11,
-    "orphans": 0,
+    "orphans": 1,
     "no_desc": 0,
     "thin_roles": 6,
     "pending_promote": 16,
-    "pending_suggestions": 0
+    "pending_suggestions": 26
   },
   "resources": [
     {
@@ -190,14 +190,16 @@
       "endpoint": null,
       "consumers": [
         "code-reviewer",
+        "code-reviewer-codex",
         "devops",
         "security",
         "team-builder"
       ],
-      "consumer_count": 4,
+      "consumer_count": 5,
       "health": [],
       "consumers_direct": [
         "code-reviewer",
+        "code-reviewer-codex",
         "devops",
         "security",
         "team-builder"
@@ -426,13 +428,15 @@
       "consumers": [
         "architect",
         "code-reviewer",
+        "code-reviewer-codex",
         "dev",
+        "dev-codex",
         "frontend",
         "oc-revolution",
         "qa",
         "security"
       ],
-      "consumer_count": 7,
+      "consumer_count": 9,
       "health": [],
       "consumers_direct": [
         "oc-revolution"
@@ -440,7 +444,9 @@
       "consumers_inherited": [
         "architect",
         "code-reviewer",
+        "code-reviewer-codex",
         "dev",
+        "dev-codex",
         "frontend",
         "qa",
         "security"
@@ -583,6 +589,190 @@
       "consumers_inherited": []
     },
     {
+      "name": "write-spec",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "product"
+      },
+      "does": "开工作单元并写 spec(要做什么·验收判据):多 session/多角色接力的卡建 docs/work/<卡号>-<slug>/,用户故事独立可测 + FR/SC + prd_ref 产品锚。pm 拥有(ADR 0061 工作面)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "pm"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "pm"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "write-plan",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "给 approved 的 spec 写技术方案 plan.md:技术上下文、红线核对(CLAUDE.md/design canon/ADR)、结构决策真实路径、取舍与复杂度论证。architect 拥有(ADR 0061 工作面)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "write-tasks",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "把 spec+plan 拆成 tasks.md(按故事分组 + 每故事内嵌自足上下文切片,BMAD story 契约):执行手只读 tasks 就能干活;完成记录由执行手回填。architect 拥有(ADR 0061 工作面)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "write-report",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "给工作单元写 report-<kind>.md(qa/评审/交接):结论先行、诚实边界、严重度发现表带证据、移交段;对别人文档的意见走 report 不直改(单写者)。qa/code-reviewer 拥有(ADR 0061 工作面)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "code-reviewer",
+        "qa"
+      ],
+      "consumer_count": 2,
+      "health": [],
+      "consumers_direct": [
+        "code-reviewer",
+        "qa"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "records-protocol",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "tier": 0,
+        "tags": [
+          "system"
+        ]
+      },
+      "does": "文档协议读面纪律(tier:0 共享货架,所有手所有项目地板):两面一协议心智模型、领卡跟 artifact 指针读 tasks 内嵌上下文、frontmatter 速查、单写者、积分边、自检命令(ADR 0061)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [
+        "orphan"
+      ],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
+      "name": "learn-from-spec-kit",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta",
+        "tags": [
+          "system"
+        ]
+      },
+      "does": "spec-kit 学习源的 per-source miner(records 面):挖 spec/plan/tasks 模板结构、融合规则、上游 diff 有门 re-promote;沉淀日志在 skill 内(ADR 0061 ⑥)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "learn-from-bmad",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta",
+        "tags": [
+          "system"
+        ]
+      },
+      "does": "BMAD 学习源的 per-source miner(records 面):挖 story 上下文内嵌契约/checklist 骨架(genre-template)+ 阶段门流程想法(lifecycle-method 只提案);不挖 persona/编排(ADR 0061 ⑥)。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "architect"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "architect"
+      ],
+      "consumers_inherited": []
+    },
+    {
       "name": "writing-plans",
       "kind": "skill",
       "labels": {
@@ -598,12 +788,39 @@
       "category": null,
       "endpoint": null,
       "consumers": [
-        "dev"
+        "dev",
+        "dev-codex"
+      ],
+      "consumer_count": 2,
+      "health": [],
+      "consumers_direct": [
+        "dev",
+        "dev-codex"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "ticnote-api",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta"
+      },
+      "does": "TicNote(出门问问)AI 会议记录硬件配套知识库 API 集成:AppKey 认证、查项目/文件列表、读转写稿与 AI 总结、上传/翻译/分享/播客/Deep Research。本地自建 skill(改编自官方 skill 包)。",
+      "license": null,
+      "source": "https://ticnote.com/zh/skill",
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "personal-assistant"
       ],
       "consumer_count": 1,
       "health": [],
       "consumers_direct": [
-        "dev"
+        "personal-assistant"
       ],
       "consumers_inherited": []
     },
@@ -622,11 +839,19 @@
       "note": null,
       "category": null,
       "endpoint": "http://${OC_WIN_TS_IP}:8931/mcp",
-      "consumers": [],
-      "consumer_count": 0,
+      "consumers": [
+        "code-reviewer-codex",
+        "dev-codex",
+        "office-docs-codex"
+      ],
+      "consumer_count": 3,
       "health": [],
       "consumers_direct": [],
-      "consumers_inherited": []
+      "consumers_inherited": [
+        "code-reviewer-codex",
+        "dev-codex",
+        "office-docs-codex"
+      ]
     },
     {
       "name": "a-cu",
@@ -643,11 +868,19 @@
       "note": null,
       "category": null,
       "endpoint": "http://${OC_WIN_TS_IP}:8971/mcp",
-      "consumers": [],
-      "consumer_count": 0,
+      "consumers": [
+        "code-reviewer-codex",
+        "dev-codex",
+        "office-docs-codex"
+      ],
+      "consumer_count": 3,
       "health": [],
       "consumers_direct": [],
-      "consumers_inherited": []
+      "consumers_inherited": [
+        "code-reviewer-codex",
+        "dev-codex",
+        "office-docs-codex"
+      ]
     },
     {
       "name": "a-win",
@@ -664,11 +897,19 @@
       "note": null,
       "category": null,
       "endpoint": "http://${OC_WIN_TS_IP}:8951/mcp",
-      "consumers": [],
-      "consumer_count": 0,
+      "consumers": [
+        "code-reviewer-codex",
+        "dev-codex",
+        "office-docs-codex"
+      ],
+      "consumer_count": 3,
       "health": [],
       "consumers_direct": [],
-      "consumers_inherited": []
+      "consumers_inherited": [
+        "code-reviewer-codex",
+        "dev-codex",
+        "office-docs-codex"
+      ]
     },
     {
       "name": "oc-workflows",
@@ -1708,6 +1949,43 @@
       ]
     },
     {
+      "name": "codebase-memory",
+      "kind": "mcp",
+      "labels": {
+        "kind": "mcp",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "仓库级结构索引/代码图谱(DeusData/codebase-memory-mcp):tree-sitter AST+调用/导入图+内置嵌入模型,index/search_graph/trace_path/get_architecture 等 14 工具,结构问答替代逐文件 grep(读侧 token −99%,arXiv 实测)。只读,与 serena(符号级写/改)互补。单 C 静态二进制,零依赖零 API 费。25.1k★ MIT。",
+      "license": null,
+      "source": "https://github.com/DeusData/codebase-memory-mcp",
+      "note": "自供给(同 context7 套路):npm 包 bin.js 首启现场拉平台二进制并缓存,零宿主预装、零新物化机制、跨 OS(win/mac/linux npm 自选)。勿用其自带 agent 自动注册,OC 经 roster 投影。索引集中 ~/.cache/codebase-memory-mcp/(SQLite,运行态不进 git)。",
+      "category": null,
+      "endpoint": "npx -y codebase-memory-mcp",
+      "consumers": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ],
+      "consumer_count": 7,
+      "health": [],
+      "consumers_direct": [],
+      "consumers_inherited": [
+        "architect",
+        "code-reviewer",
+        "dev",
+        "devops",
+        "frontend",
+        "qa",
+        "security"
+      ]
+    },
+    {
       "name": "github-mcp",
       "kind": "mcp",
       "labels": {
@@ -1747,28 +2025,32 @@
         "project": "*",
         "division": "engineering"
       },
-      "does": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT,亦有远程端点 https://mcp.context7.com/mcp。",
+      "does": "版本精确的库/框架实时文档(upstash/context7):resolve-library-id + query-docs,杀掉过期 API 幻觉。58k★ MIT。",
       "license": null,
       "source": "https://github.com/upstash/context7",
-      "note": null,
+      "note": "2026-07-03 迁官方远程端点(免凭证;ADR 0060 脱耦型 stdio→http,经 agentgateway=零本机 node 进程+进用量账本)。免费档有限速,若触顶可加 API key(header)或回退 stdio `npx -y @upstash/context7-mcp`。",
       "category": null,
-      "endpoint": "npx -y @upstash/context7-mcp",
+      "endpoint": "https://mcp.context7.com/mcp",
       "consumers": [
         "architect",
         "code-reviewer",
+        "code-reviewer-codex",
         "dev",
+        "dev-codex",
         "devops",
         "frontend",
         "qa",
         "security"
       ],
-      "consumer_count": 7,
+      "consumer_count": 9,
       "health": [],
       "consumers_direct": [],
       "consumers_inherited": [
         "architect",
         "code-reviewer",
+        "code-reviewer-codex",
         "dev",
+        "dev-codex",
         "devops",
         "frontend",
         "qa",
@@ -2701,12 +2983,17 @@
         "skill": [
           "architecture-review-rubric",
           "diagramming",
+          "learn-from-bmad",
+          "learn-from-spec-kit",
           "mcp-builder",
           "software-development",
           "write-adr-from-decision",
-          "write-design-doc"
+          "write-design-doc",
+          "write-plan",
+          "write-tasks"
         ],
         "mcp": [
+          "codebase-memory",
           "context7",
           "serena"
         ],
@@ -2732,6 +3019,7 @@
           "writing-plans"
         ],
         "mcp": [
+          "codebase-memory",
           "context7",
           "github-mcp",
           "serena"
@@ -2757,6 +3045,7 @@
         "mcp": [
           "a11y-mcp",
           "chrome-devtools",
+          "codebase-memory",
           "context7",
           "figma-context",
           "playwright",
@@ -2781,10 +3070,12 @@
           "api-contract-fuzz",
           "build-smoke",
           "dogfood",
-          "software-development"
+          "software-development",
+          "write-report"
         ],
         "mcp": [
           "a11y-mcp",
+          "codebase-memory",
           "context7",
           "mcp-k6",
           "playwright",
@@ -2811,6 +3102,7 @@
           "software-development"
         ],
         "mcp": [
+          "codebase-memory",
           "context7",
           "mcp-scan",
           "serena",
@@ -2833,9 +3125,11 @@
       "resources": {
         "skill": [
           "github",
-          "software-development"
+          "software-development",
+          "write-report"
         ],
         "mcp": [
+          "codebase-memory",
           "context7",
           "github-mcp",
           "serena"
@@ -2846,6 +3140,62 @@
           "official/pr-review-toolkit",
           "superpowers/superpowers"
         ]
+      }
+    },
+    {
+      "name": "dev-codex",
+      "division": "engineering",
+      "hand": "codex",
+      "is_orchestrator": false,
+      "does": "targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev;【交付物】targeted 修复 / 原型 draft-PR;【不做】大改造(dev 的活)/ 写测试 / 改接口契约 / merge / 部署",
+      "resources": {
+        "skill": [
+          "software-development",
+          "writing-plans"
+        ],
+        "mcp": [
+          "a-browser",
+          "a-cu",
+          "a-win",
+          "context7"
+        ],
+        "cc-plugin": []
+      }
+    },
+    {
+      "name": "code-reviewer-codex",
+      "division": "engineering",
+      "hand": "codex",
+      "is_orchestrator": false,
+      "does": "第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge",
+      "resources": {
+        "skill": [
+          "github",
+          "software-development"
+        ],
+        "mcp": [
+          "a-browser",
+          "a-cu",
+          "a-win",
+          "context7"
+        ],
+        "cc-plugin": []
+      }
+    },
+    {
+      "name": "office-docs-codex",
+      "division": "ops-support",
+      "hand": "codex",
+      "is_orchestrator": false,
+      "does": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送(硬门④)",
+      "resources": {
+        "skill": [],
+        "mcp": [
+          "a-browser",
+          "a-cu",
+          "a-win"
+        ],
+        "cc-plugin": []
       }
     },
     {
@@ -2860,6 +3210,7 @@
           "github"
         ],
         "mcp": [
+          "codebase-memory",
           "context7",
           "github-mcp",
           "serena"
@@ -2885,7 +3236,8 @@
         "skill": [
           "productivity",
           "research",
-          "write-prd"
+          "write-prd",
+          "write-spec"
         ],
         "mcp": [
           "github-mcp"
@@ -3166,6 +3518,20 @@
       }
     },
     {
+      "name": "personal-assistant",
+      "division": "meta",
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "does": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge",
+      "resources": {
+        "skill": [
+          "ticnote-api"
+        ],
+        "mcp": [],
+        "cc-plugin": []
+      }
+    },
+    {
       "name": "team-builder",
       "division": "meta",
       "hand": "hermes",
@@ -3332,7 +3698,9 @@
     }
   },
   "health": {
-    "orphans": [],
+    "orphans": [
+      "records-protocol"
+    ],
     "no_desc": [],
     "dup_desc": [],
     "thin_roles": [
@@ -3541,7 +3909,7 @@
       "similar_declared": [
         "api-contract-fuzz",
         "dify-canary",
-        "workflow-ops"
+        "ticnote-api"
       ],
       "usage": null,
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill dify-console-api-workflow"
@@ -3681,5 +4049,214 @@
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role team-builder --skill team-cc-plugin-add"
     }
   ],
-  "suggestions": []
+  "suggestions": [
+    {
+      "id": "prune-team-consult",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "team-consult",
+      "title": "角色 team-consult 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 0 · 激活 0"
+    },
+    {
+      "id": "prune-team-discuss",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "team-discuss",
+      "title": "角色 team-discuss 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 0 · 激活 0"
+    },
+    {
+      "id": "prune-architect",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "architect",
+      "title": "角色 architect 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 13 · 激活 0"
+    },
+    {
+      "id": "prune-frontend",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "frontend",
+      "title": "角色 frontend 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 11 · 激活 0"
+    },
+    {
+      "id": "prune-security",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "security",
+      "title": "角色 security 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 12 · 激活 0"
+    },
+    {
+      "id": "prune-code-reviewer",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "code-reviewer",
+      "title": "角色 code-reviewer 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 9 · 激活 0"
+    },
+    {
+      "id": "prune-devops",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "devops",
+      "title": "角色 devops 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 12 · 激活 0"
+    },
+    {
+      "id": "prune-pm",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "pm",
+      "title": "角色 pm 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 7 · 激活 0"
+    },
+    {
+      "id": "prune-designer",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "designer",
+      "title": "角色 designer 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 13 · 激活 0"
+    },
+    {
+      "id": "prune-data",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "data",
+      "title": "角色 data 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
+    },
+    {
+      "id": "prune-growth",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "growth",
+      "title": "角色 growth 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 4 · 激活 0"
+    },
+    {
+      "id": "prune-marketing-lead",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "marketing-lead",
+      "title": "角色 marketing-lead 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
+    },
+    {
+      "id": "prune-seo",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "seo",
+      "title": "角色 seo 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
+    },
+    {
+      "id": "prune-social-media",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "social-media",
+      "title": "角色 social-media 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 3 · 激活 0"
+    },
+    {
+      "id": "prune-sales",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "sales",
+      "title": "角色 sales 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 4 · 激活 0"
+    },
+    {
+      "id": "prune-finance",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "finance",
+      "title": "角色 finance 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
+    },
+    {
+      "id": "prune-support",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "support",
+      "title": "角色 support 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 3 · 激活 0"
+    },
+    {
+      "id": "prune-info-interaction-officer",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "info-interaction-officer",
+      "title": "角色 info-interaction-officer 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 3 · 激活 0"
+    },
+    {
+      "id": "prune-ambient-officer",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "ambient-officer",
+      "title": "角色 ambient-officer 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
+    },
+    {
+      "id": "prune-team-builder",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "team-builder",
+      "title": "角色 team-builder 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 8 · 激活 1"
+    },
+    {
+      "id": "prune-workflow-builder",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "workflow-builder",
+      "title": "角色 workflow-builder 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
+    },
+    {
+      "id": "prune-ruthless-vc",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "ruthless-vc",
+      "title": "角色 ruthless-vc 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
+    },
+    {
+      "id": "prune-notebook-gardener",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "notebook-gardener",
+      "title": "角色 notebook-gardener 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
+    },
+    {
+      "id": "prune-notebook-synthesizer",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "notebook-synthesizer",
+      "title": "角色 notebook-synthesizer 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
+    },
+    {
+      "id": "prune-notebook-editor",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "notebook-editor",
+      "title": "角色 notebook-editor 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 2 · 激活 0"
+    },
+    {
+      "id": "prune-mcp-canary",
+      "source": "prune-report",
+      "kind": "role-dormant",
+      "role": "mcp-canary",
+      "title": "角色 mcp-canary 零派卡 —— 下线候选(降 tier:optional 或删)",
+      "signal": "派卡 0 · 绑定资源 2 · 激活 0"
+    }
+  ]
 }
