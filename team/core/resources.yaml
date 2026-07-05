@@ -224,6 +224,15 @@ resources:
     project: '*'
     division: engineering
   description: 把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。
+- name: ticnote-api
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: TicNote(出门问问)AI 会议记录硬件配套知识库 API 集成:AppKey 认证、查项目/文件列表、读转写稿与 AI 总结、上传/翻译/分享/播客/Deep Research。本地自建 skill(改编自官方 skill 包)。
+  metadata:
+    source: https://ticnote.com/zh/skill
 - name: a-browser
   labels:
     kind: mcp

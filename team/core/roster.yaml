@@ -267,6 +267,11 @@ roles:
   description: "态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。【交付物】结合 ambient 的规划应对提案报告。【不做】不改世界 / 不改声明文件 / 不绕门对外发,只读与提案、人决策门。"
   bind:
   - {skill: research}            # 出规划应对提案;读文件靠引擎默认 file 工具(kind 收敛后 toolset 不再绑)
+- name: personal-assistant
+  labels: {hand: hermes, project: "*", division: meta}                                             # 大脑日常聊天默认人格(不经看板 decompose),挂个人生产力类第三方工具集成
+  description: "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge"
+  bind:
+  - {skill: ticnote-api}
 - name: team-builder
   labels: {hand: hermes, project: "*", division: meta}
   model: brain-model                      # ★默认走 Anthropic(tool-calling 强);webui 下拉框选了别的则以下拉为准
