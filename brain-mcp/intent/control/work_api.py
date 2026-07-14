@@ -9,6 +9,7 @@
 import kanban_tools as K
 import project as P
 import reachability as REACH
+import work_lease as LEASE
 from mcp.server.fastmcp import Context
 
 
@@ -26,7 +27,17 @@ def register(mcp, *, io, persona=None):
         g = REACH.gate(sc["board"], ctx)   # 派发可达性硬门(ADR 0061 ⑨):远程手×非 t2 项目=拒派带原因
         if g:
             return g
-        return {"project": sc["board"], "via": sc["via"], **(await io(K.awaiting_hand, board=sc["board"]))}
+        raw = await io(K.awaiting_hand, board=sc["board"])
+        # F2 乐观租约(2026-07-14 实测:两手并发 work_next 曾各自重做同批卡):首个调用者领走,
+        # 后续调用在租约期内只见 leased——除非是你自己未完成的活,别动,避免重复劳动。
+        fresh, leased = LEASE.split_and_acquire(sc["board"], raw.get("awaiting") or [])
+        out = {"project": sc["board"], "via": sc["via"], "board": raw.get("board"),
+               "count": len(fresh), "awaiting": fresh}
+        if leased:
+            out["leased"] = leased
+            out["leased_note"] = (f"{len(leased)} 张卡已被其他 work_next 调用领取中(租约 {LEASE.TTL//60}min,"
+                                  "终态即释/超时自回)——除非确定是你自己未完成的活,否则别动。")
+        return out
 
     @mcp.tool()
     async def work_context(task_id: str, fetch: str | None = None, project: str | None = None,
@@ -53,7 +64,9 @@ def register(mcp, *, io, persona=None):
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
-        return await io(K.signal, task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
+        r = await io(K.signal, task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
+        LEASE.release(sc["board"], task_id)   # F2:终态即时释放租约(TTL 只是兜底)
+        return r
 
     @mcp.tool()
     async def work_alive(task_id: str, run_id: int, project: str | None = None,

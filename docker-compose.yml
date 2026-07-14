@@ -349,6 +349,11 @@ services:
       - OC_MCP_HOST=0.0.0.0          # 容器内绑 0.0.0.0;tailnet 限制靠下面 ports 只发布在 TS IP
       - OC_MCP_PORT=8930
       - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):本机 tailnet IP=local 判据;值来自根 .env(gitignored,IP 不进 git)
+      # 飞书通知链(F10 修复 2026-07-14):bridge/lark_notify 在本容器跑,LARK_* 必须注入
+      # (值来自根 .env,gitignored;曾漂移缺失 → 所有派卡提醒静默哑火,S8 实测抓获)
+      - LARK_APP_ID=${LARK_APP_ID:-}
+      - LARK_APP_SECRET=${LARK_APP_SECRET:-}
+      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}
       # think 工具引擎①(默认即内网 router 值,可经根 .env 覆盖换 provider)
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
@@ -416,6 +421,10 @@ services:
       - OC_MCP_PORT=8932
       - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp                           # ★ 座舱面端口(thin=8930,playwright=8931)
       - OC_MCP_PERSONA=orchestrator                # ★ 解锁 plan_commit + 整板/cancel/roster/digest
+      # 飞书通知链(F10 修复 2026-07-14):同 thin 面,LARK_* 注入(值在根 .env,gitignored)
+      - LARK_APP_ID=${LARK_APP_ID:-}
+      - LARK_APP_SECRET=${LARK_APP_SECRET:-}
+      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}
       - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
       - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
       - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
