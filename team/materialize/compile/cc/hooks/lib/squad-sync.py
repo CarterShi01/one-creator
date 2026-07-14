@@ -44,6 +44,16 @@ def _mcp_call(tool, args):
     return oc_mcp.call(oc_mcp.brain_url(), tool, args, timeout=TIMEOUT)
 
 
+def _mcp_call_ex(tool, args):
+    """(payload, kind);kind ∈ ok|transport|tool —— 别再把「工具不在本面」谎报成「脑不可达」。"""
+    return oc_mcp.call_ex(oc_mcp.brain_url(), tool, args, timeout=TIMEOUT)
+
+
+def _fail_reason(kind):
+    return ("脑不可达(传输失败)" if kind == "transport"
+            else "本面无此工具(thin 打工面无 squad 权威;座舱 :8932 才有 squad_get/set)")
+
+
 def _oc_dir(slug):
     """当前 cwd 的 `.oc/` 目录 —— **仅当其锚内容 == slug**(否则 OC_PROJECT env 覆盖时会写错别的项目 .oc/)。
     ADR 0041:per-project OC 缓存(squad/team)统一住 `.oc/`。"""
@@ -127,15 +137,15 @@ def cmd_sync(_roles):
         print("no project resolved (无 .oc/project / git / OC_PROJECT)", file=sys.stderr)
         return 0
     _team_cache_refresh(slug)   # ADR 0041:同时刷 .oc/team.json(roster + 资源候选,给 /team 咨询读)
-    got = _mcp_call("squad_get", {"project": slug})
+    got, fkind = _mcp_call_ex("squad_get", {"project": slug})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])
         return _report(slug, got["enabled"], "brain")
     cached = _cache_read(slug)
     if cached is not None:
-        print("⚠️ 脑不可达,保留旧缓存(门按旧 squad 判;可能未与脑对齐)", file=sys.stderr)
+        print(f"⚠️ {_fail_reason(fkind)},保留旧缓存(门按旧 squad 判;可能未与脑对齐)", file=sys.stderr)
         return _report(slug, cached, "cache(降级)")
-    print(f"squad[{slug}]: 脑不可达且无缓存 —— 选 B:门将全拦 OC 角色(就当没 team)", file=sys.stderr)
+    print(f"squad[{slug}]: {_fail_reason(fkind)}且无缓存 —— 选 B:门将全拦 OC 角色(就当没 team)", file=sys.stderr)
     return 0
 
 
@@ -149,19 +159,25 @@ def _cmd_set(names, key, kind="profile"):
     if not slug:
         print("no project resolved", file=sys.stderr)
         return 1
-    got = _mcp_call("squad_set", {"project": slug, "kind": kind, key: names})
+    got, fkind = _mcp_call_ex("squad_set", {"project": slug, "kind": kind, key: names})
     if got and "enabled" in got:
         _cache_write(slug, got["enabled"])
         print(f"✅ {kind} {key} {names} —— 即时生效(PreToolUse 门 live 读缓存,无需重启)")
         return _report(slug, got["enabled"], f"brain({kind}.{key})")
-    # 脑不可达:仅改本地缓存对应 kind 键(门照样 live 读;下次 sync 与脑对齐)
+    # 降级:仅改本地缓存对应 kind 键(门照样 live 读)。如实报因,别给假承诺:
+    #  transport → 脑不可达,下次 sync 对齐;tool → thin 面根本没有 squad 权威,
+    #  本地 enable 不会同步到脑 —— 要入脑得在座舱(:8932)侧 enable 或交 founder。
     cache_key = KIND_TO_KEY[kind]
     cached = _cache_read(slug) or {v: [] for v in KIND_TO_KEY.values()}
     cur = set(cached.get(cache_key, []))
     cur = (cur | set(names)) if key == "enable" else (cur - set(names))
     cached[cache_key] = sorted(cur)
     _cache_write(slug, cached)
-    print("⚠️ 脑不可达,仅改本地缓存(门即时生效;下次 sync 与脑对齐)", file=sys.stderr)
+    if fkind == "transport":
+        print("⚠️ 脑不可达,仅改本地缓存(门即时生效;下次 sync 与脑对齐)", file=sys.stderr)
+    else:
+        print("⚠️ 本面无 squad 权威(thin 打工面),仅改本地缓存 —— 不会自动同步到脑;"
+              "要入脑:座舱(:8932)侧 enable,或交 founder", file=sys.stderr)
     return _report(slug, cached, f"cache({kind}.{key},降级)")
 
 

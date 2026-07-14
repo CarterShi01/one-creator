@@ -34,8 +34,11 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
    - 跑:
      ```
      python3 brain-mcp/bridge/sourcing/learn-skill.py --name <name> --content-file /tmp/learn-<name>.md \
-        --desc "<一句话>" --division <division> [--project <slug 或省略=所有>] --from session
+        --desc "<一句话>" --division <division> [--project <slug 或省略=所有>] --from session --ack <name>
      ```
+   - **`--ack <name>` 是 P6 per-item 硬闸**(不传/传错脚本直接拒):它代表我【针对这一条】明确点了头。
+     ⚠️ 我对别的事说的"确认/可以/安排吧"**不算**本条的 YES——每条 skill 单独问、单独拿 ack,绝不合并搭车
+     (2026-07-08 实测教训:一句范围外的"确认"曾把搁置的 promote 连带执行)。
      它会写 `team/skills/<name>.md` + 在 `resources.yaml` 加一条绑定。
 5. 一句话回我:**写了哪条 skill、绑给谁**,并提醒我 **跑 `bash team/scripts/install-team.sh`** 让它发到相关角色。
 

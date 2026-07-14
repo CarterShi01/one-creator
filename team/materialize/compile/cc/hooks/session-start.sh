@@ -50,6 +50,25 @@ fi
 CTX="OC 项目:本会话开始先调 brain-mcp work_next 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『待我 YES 的硬门(blocked)』,一句话报给我;不要自动执行硬门卡。然后等我说 /work 或具体指示。"
 if [ -n "$DRIFT" ]; then CTX="$DRIFT $CTX"; fi
 
+# 面身份注入(修 2026-07-08 实测 bug:座舱会话自认打工手,team_commit 明明在 wire 上却不试)——
+# 从注册 URL 的端口推当前面,一行说清"你是谁、能干什么",别让模型猜。
+FACE="$(python3 - <<'PY' 2>/dev/null
+import json, os
+url = os.environ.get("OC_BRAIN_URL") or ""
+if not url:
+    try:
+        cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
+        url = (cfg.get("mcpServers", {}).get("brain-mcp", {}) or {}).get("url", "")
+    except Exception:
+        url = ""
+if ":8932" in url:
+    print("【面身份】本会话 brain-mcp = 座舱(:8932):team_commit/落卡、squad enable 入脑、整板视图都可直接用,不必转交『座舱』——你就在座舱。")
+elif ":8930" in url:
+    print("【面身份】本会话 brain-mcp = thin 打工面(:8930):无 team_commit/squad 权威;落卡/入脑类诉求如实告知用户去座舱或交 founder。")
+PY
+)"
+if [ -n "$FACE" ]; then CTX="$FACE $CTX"; fi
+
 # additionalContext 必须是合法 JSON → 用 python 安全序列化(避免引号/换行/中文炸 JSON);无 python 则回退静态。
 OUT="$(python3 - "$CTX" <<'PY' 2>/dev/null
 import json, sys

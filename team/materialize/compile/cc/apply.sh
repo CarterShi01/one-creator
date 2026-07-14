@@ -213,19 +213,31 @@ PY
 # P1:幂等注册 brain-mcp(用户级常驻)→ 之后 plain `claude` 也自带 OC 工具,不必先走 oc-cc.sh。
 # 端口默认 8932(founder 座舱);远程/打工手设 OC_BRAIN_PORT=8930(失明)。端点 IP 同 oc-cc.sh:
 # 本机 127.0.0.1;漫游设 OC_TS_IP。(claude mcp 写 ~/.claude.json,可用 CLAUDE_CONFIG_DIR 隔离。)
-_IP="${OC_TS_IP:-127.0.0.1}"; _PORT="${OC_BRAIN_PORT:-8932}"; _URL="http://${_IP}:${_PORT}/mcp"
 if command -v claude >/dev/null 2>&1; then
   _CUR="$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || true)"
+  # 修 clobber bug(2026-07-09 实测):不带 OC_TS_IP 跑 --apply 曾把已注册的 tailnet 端点
+  # 覆盖成 127.0.0.1 死端点还报 ✅。规则:显式 env 最高;否则【尊重既有注册】(只换端口时保 host);
+  # 全无才落 127.0.0.1 默认。
+  _IP="${OC_TS_IP:-}"
+  if [ -z "$_IP" ] && [ -n "$_CUR" ]; then
+    _IP="${_CUR#*://}"; _IP="${_IP%%/*}"; _IP="${_IP%%:*}"
+  fi
+  _IP="${_IP:-127.0.0.1}"; _PORT="${OC_BRAIN_PORT:-8932}"; _URL="http://${_IP}:${_PORT}/mcp"
   if [ "$_CUR" = "$_URL" ]; then
     echo "# ✓ brain-mcp 已注册 → ${_URL}(plain claude 即可用 OC)"
   else
     claude mcp remove brain-mcp >/dev/null 2>&1 || true
     if claude mcp add --scope user brain-mcp --transport http "${_URL}" >/dev/null 2>&1; then
       echo "# ✅ 已注册 brain-mcp(用户级)→ ${_URL}(plain claude 即可用 OC,无需 oc-cc.sh)"
+      # 探活,别假 ✅:注册了个连不上的端点必须当场喊出来
+      if command -v curl >/dev/null 2>&1 && ! curl -s -o /dev/null -m 4 -w '%{http_code}' "${_URL}" 2>/dev/null | grep -qE '^(2|3|4)'; then
+        echo "# ⚠️ 注册端点探活失败(${_URL})—— 远程机请带 OC_TS_IP=<脑IP> 重跑,或检查 ACL/端口"
+      fi
     else
       echo "# ⚠️ brain-mcp 自动注册失败,手动:claude mcp add --scope user brain-mcp --transport http ${_URL}"
     fi
   fi
 else
+  _URL="http://${OC_TS_IP:-127.0.0.1}:${OC_BRAIN_PORT:-8932}/mcp"
   echo "# ⚠️ 未找到 claude CLI,手动注册:claude mcp add --scope user brain-mcp --transport http ${_URL}"
 fi

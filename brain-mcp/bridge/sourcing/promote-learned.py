@@ -112,10 +112,11 @@ def main(argv):
 
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tf:
         tf.write(content); draft = tf.name
+    # 搬运 = 人在 webui/命令行逐条点的 promote,per-item 人审已在触发侧发生 → 代传 ack(P6 硬闸)。
     cmd = [sys.executable, os.path.join(HERE, "learn-skill.py"),
            "--name", a.skill, "--content-file", draft, "--desc", str(desc),
            "--hand", a.hand, "--project", a.project, "--division", div, "--from", "candidate",
-           "--team-dir", a.team_dir]
+           "--team-dir", a.team_dir, "--ack", a.skill]
     if a.force:
         cmd.append("--force")
     if a.dry_run:

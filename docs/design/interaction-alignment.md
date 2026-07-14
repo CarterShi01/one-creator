@@ -210,6 +210,11 @@ RECALL = L2 可直调、不做命令;recall_board persona-aware 守失明;条件
 Phase A–C + `/brain` + ADR 重编号已并入 master(a209859),vendor-free 自测 10/10、layering 19/19、
 线上 wire 实测 thin=9 / 座舱=20。**专属 ADR = [0029](../adr/0029-brain-mcp-three-layer-intent-api-vertical-slicing.md)**(已落)。
 
+> **wire 面演进注(2026-07-08 Mode B 实测校准)**:后续 ADR 0034/0036/0041/0050 增补后,现役 wire 实测
+> **thin=12 / 座舱=24** —— thin 加了 `team_surface/team_roster/team_resources`(只读咨询下放打工面,/team 咨询
+> 与 `.oc/team.json` 缓存刷新靠它);座舱另加 `squad_get/squad_set`(squad 权威,cockpit-only)、`team_discuss`、
+> `team_resources`。上段 9/20 是当时快照,别拿来对表;分层原则(写经 L1 门 / 只读可直调)不变。
+
 ### 9.1 recall 检索实现分级(2026-07-04 定;现在不动,只记触发条件)
 
 **现状**:`recall_memory` / `recall_notebook` 的实现是**精确子串 grep**(逐行 `q in line.lower()`,

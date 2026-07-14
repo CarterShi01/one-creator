@@ -14,6 +14,31 @@
 #
 # env:OC_REPO 显式指仓库根;OC_BRAIN 脑分发端点(无 repo 时必需);OC_TS_IP 脑 tailnet IP;
 #     OC_BRAIN_PORT(座舱 8932 / 打工 8930,默认按 §2 打工手);OC_HAND(cc|codex,默认自动检测)。
+
+# ── POSIX 前导(必须在任何 bashism 之前;修 i1/i2/i3:curl|sh 曾死于 dash 的 pipefail)──
+# 三种进入方式:① 正常执行已装文件(bash+文件)→ 跳过;② dash 执行文件 → 转 bash;
+# ③ 管道执行(curl|sh 或 curl|bash,$0 不是文件)→ 自装模式:装到 ~/.local/bin 后退出。
+# 占位 token __OC_SRC_URL__ 由脑侧 /oc 路由烙印成真实下载 URL(bundle_routes.py 全量替换;
+# 判"烙没烙"一律看是否 http 前缀,不做字面量比对 → token 可出现在多处)。未烙印时给两步装法。
+if [ -z "${BASH_VERSION:-}" ] && [ -f "$0" ]; then exec bash "$0" "$@"; fi
+if [ ! -f "$0" ]; then
+  _src="${OC_SRC_URL:-__OC_SRC_URL__}"
+  _dest="${OC_INSTALL_DIR:-$HOME/.local/bin}"
+  mkdir -p "$_dest" 2>/dev/null || { echo "✗ 建不了 $_dest"; exit 1; }
+  case "$_src" in
+    http://*|https://*)
+      curl -fsSL "$_src" -o "$_dest/oc" && chmod +x "$_dest/oc" \
+        || { echo "✗ 下载失败:$_src"; exit 1; }
+      echo "✅ 已装 oc → $_dest/oc(自带脑地址,项目目录里直接 oc join)"
+      case ":$PATH:" in *":$_dest:"*) : ;; *) echo "⚠ 记得把 $_dest 加进 PATH"; esac
+      exit 0 ;;
+    *)
+      echo "⚠ 管道执行拿不到自身来源(脑侧未烙印下载地址)。请两步装:"
+      echo "    curl -fsSL http://<脑IP>:8932/oc -o $_dest/oc && chmod +x $_dest/oc"
+      echo "  然后:oc join(项目目录内;远程机先 export OC_BRAIN=http://<脑IP>:8932)"
+      exit 2 ;;
+  esac
+fi
 set -euo pipefail
 
 # ── 定位 repo(fast-path 判据):OC_REPO > 从 cwd 上溯找 oc-init.sh > 无(远端 bundle 路)──
@@ -45,16 +70,27 @@ _detect_hand() {
   printf '\n'
 }
 
-_brain_base() {  # 端点基址(bundle 拉取用);OC_BRAIN 优先,否则由 IP+PORT 拼
+_brain_base() {  # 端点基址;优先级:OC_BRAIN > 烙印(装机时脑侧写入自身地址)> IP+PORT 拼
   if [ -n "${OC_BRAIN:-}" ]; then printf '%s\n' "${OC_BRAIN%/}"; return; fi
+  local stamped="__OC_SRC_URL__"   # 脑侧 /oc 路由烙印 → 装完零 env 即可 join/sync/doctor
+  case "$stamped" in http://*|https://*) printf '%s\n' "${stamped%/oc}"; return;; esac
   local ip="${OC_TS_IP:-127.0.0.1}" port="${OC_BRAIN_PORT:-8930}"
   printf 'http://%s:%s\n' "$ip" "$port"
 }
 
 # ── 远端路:拉 bundle → 解包 → applier(repo-less;§2 client-server)────────────────
 _remote_apply() {
-  local hand="$1" base bundle_url tmp
+  local hand="$1" base bundle_url tmp host port
   base="$(_brain_base)"
+  # 修 i4/i5:从 OC_BRAIN 反推 OC_TS_IP/OC_BRAIN_PORT(未显式设时)——
+  # apply.sh 注册 brain-mcp 用这俩,曾默认 127.0.0.1 → 远程机注册出死端点还报 ✅。
+  host="${base#*://}"; host="${host%%/*}"; port="${host##*:}"; host="${host%%:*}"
+  if [ -n "$host" ] && [ "$host" != "127.0.0.1" ]; then
+    export OC_TS_IP="${OC_TS_IP:-$host}"
+    case "$port" in ''|*[!0-9]*) : ;; *) export OC_BRAIN_PORT="${OC_BRAIN_PORT:-$port}";; esac
+  elif [ "$host" = "127.0.0.1" ] && [ -z "${OC_TS_IP:-}" ]; then
+    echo "⚠ 端点是 127.0.0.1 且未设 OC_TS_IP —— 远程机请先:export OC_BRAIN=http://<脑IP>:<端口>"
+  fi
   bundle_url="$base/bundle/$hand"
   command -v curl >/dev/null 2>&1 || { echo "✗ 需要 curl 拉 bundle(装 curl 或用有 repo 的机)"; return 1; }
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
@@ -80,8 +116,13 @@ cmd_join() {
     OC_INIT_YES="${OC_INIT_YES:-0}" bash "$repo/team/materialize/install/oc-init.sh" ${slug:+"$slug"}
   else
     echo "· 检测到 $hand(已登录)· 无 repo → 远端 bundle"
-    _remote_apply "$hand"
-    [ -n "$slug" ] && echo "· 项目接入(建锚 .oc/project=$slug)需脑侧 registry —— 远端接入见 onboarding §5"
+    _remote_apply "$hand" || return 1
+    # 修 i7(部分)/i8:远端也建锚(锚=手侧唯一 opt-in 真相,onboarding §7);
+    # 中央 registry/board 仍需 founder 在脑侧对同 slug 跑一次 oc join(onboarding §4)——如实说,不再指错章。
+    slug="${slug:-$(basename "$(pwd)")}"
+    mkdir -p .oc && printf '%s\n' "$slug" > .oc/project
+    echo "· 锚已建:.oc/project=$slug(hooks/门即认此目录为 OC 项目)"
+    echo "· ⚠ 中央 registry/board 需 founder 在脑侧对 $slug 跑一次 oc join(onboarding.md §4);之后 /work 拉卡才有的放矢"
   fi
 }
 
@@ -110,7 +151,17 @@ cmd_doctor() {
   # 版本戳漂移(cc/apply 写 ~/.claude/oc/harness-version;codex 写 CODEX_HOME/oc/…)
   local stamp="$HOME/.claude/oc/harness-version"
   [ -f "$stamp" ] && echo "  装备版本戳:$(python3 -c "import json;print(json.load(open('$stamp')).get('sha') or json.load(open('$stamp')).get('version','?'))" 2>/dev/null || echo '?')" || echo "  装备版本戳:无(还没 oc join?)"
-  echo "  brain-mcp 注册:$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || echo '未注册(oc join 会挂)')"
+  # 修 i6:不光打印注册端点,还要探活它(曾出现注册到 127.0.0.1 的死端点仍显示"已注册")
+  local reg
+  reg="$(claude mcp get brain-mcp 2>/dev/null | grep -oE 'https?://[^ ]+' | head -1 || true)"
+  if [ -z "$reg" ]; then
+    echo "  brain-mcp 注册:未注册(oc join 会补)"
+  elif command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null -m 4 "$reg" 2>/dev/null || \
+       curl -s -o /dev/null -m 4 -w '%{http_code}' "$reg" 2>/dev/null | grep -qE '^(2|3|4)'; then
+    echo "  brain-mcp 注册:$reg ✓ 探活可达"
+  else
+    echo "  brain-mcp 注册:$reg ✗ 探活不可达(死端点!重跑:OC_BRAIN=http://<脑IP>:<端口> oc join)"
+  fi
 }
 
 cmd_chat() {

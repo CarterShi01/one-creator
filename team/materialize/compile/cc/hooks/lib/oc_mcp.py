@@ -52,16 +52,18 @@ def _post(url, payload, timeout, sid=None):
         r.close()
 
 
-def call(url, tool, args, timeout=4.0):
-    """调 brain-mcp <tool>(args)。成功 → 解析后的 payload(dict);任何失败 → None(fail-safe)。"""
+def call_ex(url, tool, args, timeout=4.0):
+    """同 call(),但区分失败种类 → (payload|None, kind):
+    kind ∈ "ok" | "transport"(连不上/超时/握手败)| "tool"(连上了但工具级错:不在本面/参数错/denied)。
+    背景:曾把 thin 面「工具不存在」误报成「脑不可达」并静默分叉本地 squad(Mode B 实测 2026-07-08)。"""
     if not url:
-        return None
+        return None, "transport"
     try:
         sid, init = _post(url, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                 "params": {"protocolVersion": PROTO, "capabilities": {},
                                            "clientInfo": {"name": "oc-mcp", "version": "1"}}}, timeout)
         if not init or "result" not in init:
-            return None
+            return None, "transport"
         try:
             _post(url, {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}, timeout, sid)
         except Exception:
@@ -69,12 +71,20 @@ def call(url, tool, args, timeout=4.0):
         _, msg = _post(url, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                              "params": {"name": tool, "arguments": args}}, timeout, sid)
         if not msg or "error" in msg:
-            return None
+            return None, "tool"
+        if msg.get("result", {}).get("isError"):
+            return None, "tool"
         text = "".join(c.get("text", "") for c in msg.get("result", {}).get("content", [])
                        if c.get("type") == "text")
         try:
-            return json.loads(text)
+            return json.loads(text), "ok"
         except Exception:
-            return None
+            return None, "tool"
     except Exception:
-        return None
+        return None, "transport"
+
+
+def call(url, tool, args, timeout=4.0):
+    """调 brain-mcp <tool>(args)。成功 → payload(dict);任何失败 → None(fail-safe,不分种类)。"""
+    payload, _kind = call_ex(url, tool, args, timeout)
+    return payload

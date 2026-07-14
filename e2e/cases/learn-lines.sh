@@ -8,7 +8,7 @@ tc_LN01() {
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
   local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/bridge/sourcing/learn-skill.py" --name ln01-skill \
-      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" 2>&1)"
+      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" --ack ln01-skill 2>&1)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/core/skills/ln01-skill.md" ] \
      && grep -q "name: ln01-skill" "$T/core/skills/ln01-skill.md" \

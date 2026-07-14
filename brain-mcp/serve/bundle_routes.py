@@ -39,8 +39,17 @@ def register(mcp):
 
     @mcp.custom_route("/oc", methods=["GET"])
     async def _oc(request):  # noqa: ANN001
-        return _serve_file(os.path.join(_team_dir(), "materialize", "client", "oc"),
-                           "text/x-shellscript")
+        # 动态烙印自身来源(修 i1-i5 的根):客户端 POSIX 前导据 __OC_SRC_URL__ 自装到
+        # ~/.local/bin,并从该 URL 反推 OC_BRAIN/OC_TS_IP 默认值 → `curl <脑>/oc | sh` 一行即装。
+        path = os.path.join(_team_dir(), "materialize", "client", "oc")
+        if not os.path.isfile(path):
+            return PlainTextResponse("not found\n", status_code=404)
+        with open(path, "rb") as f:
+            body = f.read()
+        # 全量替换:客户端所有占位处(自装 _src、_brain_base 烙印回退)统一烙成本次请求 URL;
+        # 客户端判"烙没烙"看 http 前缀,不做字面量比对,故多处替换安全。
+        body = body.replace(b"__OC_SRC_URL__", str(request.url).encode())
+        return Response(body, media_type="text/x-shellscript")
 
     @mcp.custom_route("/bundle/{hand}", methods=["GET"])
     async def _bundle(request):  # noqa: ANN001

@@ -118,7 +118,15 @@ def main(argv):
     ap.add_argument("--team-dir", default=os.path.join(REPO, "team"))
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--ack", default=None,
+                    help="P6 per-item 人审凭据:必须逐字 == --name,代表创始人【针对这一条】点头(ADR 0046 一条一条人审)。"
+                         "宽泛的『确认/可以』不算;调用方(/learn 等)须先对本条提问、拿到明确 YES 再传。")
     a = ap.parse_args(argv)
+    # P6 硬闸(2026-07-08 实测:一句范围外的『确认』曾把搁置的 promote 连带执行 → 门必须落在写盘处,不能只靠话术)
+    if not a.dry_run and a.ack != a.name:
+        print(json.dumps({"error": "缺 per-item 确认:写资源中心必须 --ack <name>(逐字同 --name),"
+                                   "代表创始人针对这一条明确点头(ADR 0046)。先问,拿到 YES 再来。"},
+                         ensure_ascii=False)); sys.exit(3)
     if not os.path.isfile(a.content_file):
         print(json.dumps({"error": f"草稿文件不存在:{a.content_file}"}, ensure_ascii=False)); sys.exit(1)
     content = open(a.content_file, encoding="utf-8").read()
