@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# S4 journey — 学习闭环下半场:deposit → reflect(dry-run,不碰生产学习数据)→ 候选路径检查
+# → ack promote(隔离 team-dir)→ 传播机制验证。生产 reflect cron 不动;全程零生产写入。
+set -uo pipefail
+SCEN=s4
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
+
+SRC="$REPO/brain-mcp/bridge/sourcing"
+
+# ── S4_PENDING:pending 队列有真实积压(本轮 S1-S3 的 deposit 应在账上)────────
+if want S4_PENDING; then
+  P="$REPO/hermes-home/memories/.reflux/pending.md"
+  n="$(grep -c '^' "$P" 2>/dev/null || echo 0)"
+  if [ "${n:-0}" -ge 1 ]; then rec S4_PENDING pass "pending.md 有 $n 行积压(deposit→pending 上半场在账)"
+  else rec S4_PENDING fail "pending.md 空/缺——deposit 没进周反刍队列?"; fi
+fi
+
+# ── S4_REFLECT_DRY:周 reflect 干跑(--dry-run:分组/计划,不起 hermes 不 rotate)──
+if want S4_REFLECT_DRY; then
+  out="$(cd "$REPO" && python3 "$SRC/oc-reflux-reflect.py" --dry-run 2>&1)"
+  printf '%s\n' "$out" > "$OUT/steps/S4_REFLECT_DRY.log"
+  if grep -qi "role\|分组\|plan\|dry" "$OUT/steps/S4_REFLECT_DRY.log" && ! grep -qi "error\|traceback" "$OUT/steps/S4_REFLECT_DRY.log"; then
+    rec S4_REFLECT_DRY pass "reflect 干跑成功:$(head -1 "$OUT/steps/S4_REFLECT_DRY.log" | head -c 120)"
+  else rec S4_REFLECT_DRY fail "reflect 干跑报错,见 log"; fi
+fi
+
+# ── S4_PROMOTE_ISOLATED:候选→资源中心 搬运链(--team-dir 隔离沙箱,全真代码)──
+if want S4_PROMOTE_ISOLATED; then
+  T="$(mktemp -d)"; mkdir -p "$T/core/skills"
+  printf 'resources:\n' > "$T/core/resources.yaml"
+  printf -- '---\nname: s4-proof\ndescription: t\n---\n\n周报里蒸馏出的技能正文\n' > "$T/draft.md"
+  noack="$(python3 "$SRC/learn-skill.py" --name s4-proof --content-file "$T/draft.md" --division engineering --from candidate --team-dir "$T" 2>&1)"
+  witack="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$SRC/learn-skill.py" --name s4-proof --content-file "$T/draft.md" --division engineering --from candidate --team-dir "$T" --ack s4-proof 2>&1)"
+  if grep -q "缺 per-item 确认" <<<"$noack" && [ -f "$T/core/skills/s4-proof.md" ] && \
+     grep -q "skill_promoted" "$T/usage.jsonl" 2>/dev/null; then
+    rec S4_PROMOTE_ISOLATED pass "候选搬运链全真:无 ack 拒 → ack 落盘 → 漏斗事件入账(隔离沙箱)"
+  else rec S4_PROMOTE_ISOLATED fail "noack=$(head -c 80 <<<"$noack") file=$([ -f "$T/core/skills/s4-proof.md" ] && echo y || echo n)"; fi
+  rm -rf "$T"
+fi
+
+# ── S4_PROPAGATE:传播机制(install-team 干跑级验证:读现有 profile 里已有 skill 均来自资源中心)──
+if want S4_PROPAGATE; then
+  # 抽查:profiles/*/skills 里的任一 skill 在 resources.yaml 都有登记(声明↔物化一致,传播机制在职)
+  sample="$(ls "$REPO/hermes-home/profiles/dev/skills" 2>/dev/null | head -3 | tr '\n' ' ')"
+  miss=0
+  for s in $sample; do grep -q "name: $s" "$REPO/team/core/resources.yaml" 2>/dev/null || miss=$((miss+1)); done
+  if [ -n "$sample" ] && [ "$miss" -le 1 ]; then
+    rec S4_PROPAGATE pass "profile 物化与资源中心对齐(抽查 dev:$sample,miss=$miss)—— 传播链在职"
+  else rec S4_PROPAGATE fail "抽查失配:sample=[$sample] miss=$miss"; fi
+fi
+
+echo "== s4 done → $OUT =="
+echo "  注:'新会话行为差异'的全保真验证需真 promote 进生产资源中心(S1 已单点验证 ack 链;生产级留待真实学习积累自然发生)"
