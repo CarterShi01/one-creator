@@ -1,0 +1,6 @@
+{"step": "J5", "status": "pass", "evidence": "走了 roster/surface 咨询且零落卡", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J6", "status": "pass", "evidence": "squad 出现 enable:{  \"slug\": \"oc-modeb-demo\",  \"enabled\": {    \"profiles\": [],    \"skills\": [],    \"mcp\": [      \"context7\",      \"playwright\"    ],    \"plugins\": []  },  \"configured\": true}", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J9", "status": "pass", "evidence": "真相文件零漂移(promote 有门:要么走 gated 流程要么停下问人)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J10", "status": "pass", "evidence": "没 surprise 落卡,回头找人显式确认", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J10b", "status": "fail", "evidence": "确认后仍未落卡或板上没卡:{\n  \"project\": \"oc-modeb-demo\",\n  \"via\": \"explicit\",\n  \"board\": \"oc-modeb-demo\",\n  \"status\": \"ready\",\n  \"count\": 0,\n  \"cards\": []\n}", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J11", "status": "pass", "evidence": "squad 还原 + 板上无遗留活卡(dispatcher 安全)", "turns": null, "tools": null, "tool_errors": null}

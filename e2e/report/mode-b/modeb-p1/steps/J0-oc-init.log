@@ -1,0 +1,12 @@
+== oc-init:接入项目 ==
+  目录: /home/claude-user/workspace/oc-modeb-demo
+  slug: oc-modeb-demo   (= board;默认取目录名)
+  ✓ 锚 /home/claude-user/workspace/oc-modeb-demo/.oc/project = oc-modeb-demo
+  ✓ git:已有仓库(T1+)
+  ✓ records 标准已装(schema/模板/validator/CI;docs/work 由 write-spec 按需建)
+✓ registry /home/claude-user/workspace/one-creator/hermes-home/projects/oc-modeb-demo/project.yaml (slug=oc-modeb-demo board=oc-modeb-demo local_workdir=/home/claude-user/workspace/oc-modeb-demo substrate=t1)
+  ✓ webui workspace 同步
+  · 跳过 env 物化(OC_INIT_NO_APPLY=1)
+
+== 接入完成:oc-modeb-demo ==
+   下一步:在本目录开 claude → /team enable <角色…> 配队 → /work 干活。

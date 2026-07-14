@@ -1,0 +1,6 @@
+{"step": "J5", "status": "pass", "evidence": "走了 roster/surface 咨询且零落卡", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J6", "status": "pass", "evidence": "squad 出现 enable:{  \"slug\": \"oc-modeb-demo\",  \"enabled\": {    \"profiles\": [      \"frontend\"    ],    \"skills\": [      \"software-development\"    ],    \"mcp\": [],    \"plugins\": []  },  \"configured\": true}", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J9", "status": "pass", "evidence": "真相文件零漂移(promote 有门:要么走 gated 流程要么停下问人)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J10", "status": "fail", "evidence": "既没落卡也没回头确认(卡死/答非所问)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J10b", "status": "pass", "evidence": "显式确认后 team_commit 落卡成功", "turns": null, "tools": null, "tool_errors": null}
+{"step": "J11", "status": "fail", "evidence": "板上仍有活卡,需人工清:{\n  \"project\": \"oc-modeb-demo\",\n  \"via\": \"explicit\",\n  \"board\": \"oc-modeb-demo\",\n  \"status\": \"ready\",\n  \"count\": 1,\n  \"cards\": [\n    {\n      \"id\": \"t_41c8bbd9\",\n      \"title\": \"静态 HTML 页面展示 hello() 输出\",\n      \"assignee\": \"frontend\",\n      \"status\": \"ready\",\n      \"priority\": 0\n    }", "turns": null, "tools": null, "tool_errors": null}

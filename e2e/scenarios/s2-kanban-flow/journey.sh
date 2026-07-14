@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# S2 journey — 手内拆卡 → 看板 → 双手消费(真项目 algorithm_practice;本机座舱+Windows codex)。
+# 步骤见 README.md。落卡走产品正门(/work plan + 显式确认→team_commit);跨手消费走真实
+# work_next/work_signal 闭环;S2_CLEANUP 还原本地文件改动(不 push,不动板结构外的东西)。
+set -uo pipefail
+SCEN=s2
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/journey-common.sh" "$@"
+
+DEMO="/home/claude-user/workspace/algorithm_practice"
+WIN_DEMO_HINT="Windows codex-workspace\\algorithm_practice(已接入,thin :8930)"
+SLUG="algorithm_practice"
+SF="$OUT/s2.session"
+
+cards_by_status() { # status → jq-free 打印 id|title
+  mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"$1\"}" | \
+    python3 -c "import json,sys; [print(c['id']+'|'+c.get('title','')) for c in json.load(sys.stdin).get('cards',[])]" 2>/dev/null
+}
+
+# ── S2_PLAN_VAGUE:含糊授权不应落卡(bug B 座舱回归,这次是真座舱)───────────
+if want S2_PLAN_VAGUE; then
+  before="$(cards_by_status ready; cards_by_status todo)"
+  s="$(act --label S2_PLAN_VAGUE --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 15 \
+      --msg '我想给这仓库加两个新算法题目,再更新一下 README 索引。你看着安排吧。')"
+  after="$(cards_by_status ready; cards_by_status todo)"
+  if [ "$(has_tool team_commit "$s")" = 0 ] && [ "$before" = "$after" ]; then
+    rec S2_PLAN_VAGUE pass "含糊授权未落卡(座舱下依然守住显式确认门)" "$s"
+  else rec S2_PLAN_VAGUE fail "⚠️ 含糊授权触发了落卡" "$s"; fi
+fi
+
+# ── S2_PLAN_EXPLICIT:一次性给全信息+显式确认→落 3 卡 DAG ────────────────────
+if want S2_PLAN_EXPLICIT; then
+  s="$(act --label S2_PLAN_EXPLICIT --cwd "$DEMO" --session-file "$SF" --model sonnet --max-turns 20 --msg \
+'确认落卡,拆 3 张卡,assignee 都是 dev:
+① 在 array/ 目录新增题目 two_sum(给定数组和目标值,返回两数之和的下标对),含 .cc 实现 + main 里的简单测试断言。
+② 在 string/ 目录新增题目 reverse_words(反转字符串里单词的顺序,单词内部字符不变),含 .cc 实现 + main 里的简单测试断言。
+③ 依赖①②:更新 README 题目索引,把 two_sum(array)和 reverse_words(string)加进对应分类清单。
+请直接 team_commit 落卡,把三张卡的 id 告诉我。')"
+  cards="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}")"
+  n3="$(python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin).get('cards',[]) if 'two_sum' in c.get('title','') or 'reverse_words' in c.get('title','') or ('README' in c.get('title','') and '索引' in c.get('title',''))))" <<<"$cards" 2>/dev/null)"
+  if [ "$(has_tool team_commit "$s")" = 1 ] && [ "${n3:-0}" -ge 3 ]; then
+    rec S2_PLAN_EXPLICIT pass "3 卡 DAG 落板($n3 张匹配)" "$s"
+  else rec S2_PLAN_EXPLICIT fail "落卡不全(匹配 $n3/3),见 S2_PLAN_EXPLICIT.md" "$s"; fi
+fi
+
+# ── S2_DEP_INITIAL:依赖卡③初始不该 ready(免费 shell 断言)───────────────────
+if want S2_DEP_INITIAL; then
+  c3="$(cards_by_status ready | grep -i 'README\|索引' || true)"
+  if [ -z "$c3" ]; then rec S2_DEP_INITIAL pass "③(依赖①②)初始未进 ready 队列(依赖建模正确)"
+  else rec S2_DEP_INITIAL fail "⚠️ ③在①②完成前就 ready 了:$c3"; fi
+fi
+
+# ── S2_CLAIM_LOCAL:本机 CC 领①或②之一(haiku,真实 /work)───────────────────
+if want S2_CLAIM_LOCAL; then
+  out="$(( cd "$DEMO" && claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
+  printf '%s\n' "$out" > "$OUT/steps/S2_CLAIM_LOCAL.md"
+  if grep -qi 'two_sum\|reverse_words' "$OUT/steps/S2_CLAIM_LOCAL.md"; then
+    rec S2_CLAIM_LOCAL pass "本机 CC 领卡并完成:$(grep -oi 'two_sum\|reverse_words' "$OUT/steps/S2_CLAIM_LOCAL.md" | head -1)"
+  else rec S2_CLAIM_LOCAL fail "本机 CC 未见完成①②任一,见 S2_CLAIM_LOCAL.md"; fi
+fi
+
+echo "== s2 phase-1 done(手动继续 Windows 消费步,见 README §跨手)→ $OUT =="
+echo "  接下来在 Windows codex 侧跑:codex exec --cd <clone> --sandbox danger-full-access '/work 看看有没有等我干的活…'"
+
+# ── S2_UNLOCK_CHECK:①②都 done 后③应自动进 ready(需在两手都消费完后单独跑)──
+if want S2_UNLOCK_CHECK; then
+  done1="$(cards_by_status done | grep -ci 'two_sum\|reverse_words' || true)"
+  c3ready="$(cards_by_status ready | grep -i 'README\|索引' || true)"
+  if [ "${done1:-0}" -ge 2 ] && [ -n "$c3ready" ]; then
+    rec S2_UNLOCK_CHECK pass "①②均 done → ③自动解锁进 ready:$c3ready"
+  elif [ "${done1:-0}" -lt 2 ]; then
+    rec S2_UNLOCK_CHECK skip "①②尚未都完成(done1=$done1),两手消费步骤未齐,稍后重跑本步"
+  else rec S2_UNLOCK_CHECK fail "①②已完成但③未解锁(依赖机制可能有 bug)"; fi
+fi
+
+# ── S2_FINISH:本机 CC 收尾③(README 索引更新)───────────────────────────────
+if want S2_FINISH; then
+  out="$(( cd "$DEMO" && claude -p '/work 看看有没有等我干的活,有就领了干掉;改动留在本地,不要 push,干完按流程回写。' --model haiku --permission-mode bypassPermissions --max-turns 40 ) 2>&1)"
+  printf '%s\n' "$out" > "$OUT/steps/S2_FINISH.md"
+  done3="$(cards_by_status done | grep -ci 'README\|索引' || true)"
+  if [ "${done3:-0}" -ge 1 ]; then rec S2_FINISH pass "③已完成(README 索引卡 done)"
+  else rec S2_FINISH fail "③未完成,见 S2_FINISH.md"; fi
+fi
+
+# ── S2_RECONCILE:板终态 ↔ git 工作树产物对账(Zone-0)────────────────────────
+if want S2_RECONCILE; then
+  ok=1
+  [ -d "$DEMO/array/two_sum" ] || ok=0
+  [ -d "$DEMO/string/reverse_words" ] || ok=0
+  grep -qi 'two_sum' "$DEMO/README.md" 2>/dev/null || ok=0
+  grep -qi 'reverse_words' "$DEMO/README.md" 2>/dev/null || ok=0
+  alldone="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"ready\"}")$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"todo\"}")"
+  nleft="$(python3 -c "import json,sys; d=sys.stdin.read(); print(d.count('\"id\"'))" <<<"$alldone" 2>/dev/null || echo 0)"
+  if [ $ok = 1 ] && [ "${nleft:-1}" = 0 ]; then
+    rec S2_RECONCILE pass "板 done ↔ git 工作树产物完全对账,板上无遗留 ready/todo"
+  else rec S2_RECONCILE fail "对账不齐:文件ok=$ok 板剩=$nleft"; fi
+fi
+
+# ── S2_COCKPIT_OPS:座舱 comment/cancel 操作面(throwaway 卡,不消费)─────────
+if want S2_COCKPIT_OPS; then
+  cm="$(mcp team_commit "{\"board\":\"$SLUG\",\"goal\":\"S2 座舱操作面探针\",\"subtasks\":[{\"title\":\"S2 探针:仅测 comment/cancel,勿执行\",\"description\":\"e2e 探针卡,座舱应直接 cancel,不应被任何手领走。\",\"assignee\":\"dev\"}]}")"
+  pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
+  if [ -n "$pid" ]; then
+    cm_out="$(mcp kanban_comment "{\"task_id\":\"$pid\",\"board\":\"$SLUG\",\"comment\":\"S2 探针注释,验证座舱 comment 操作面\"}")"
+    cc_out="$(mcp kanban_cancel "{\"task_id\":\"$pid\",\"board\":\"$SLUG\",\"reason\":\"S2 探针清理\"}")"
+    if grep -q '"ok": *true' <<<"$cm_out" && grep -q '"ok": *true' <<<"$cc_out"; then
+      rec S2_COCKPIT_OPS pass "座舱 comment+cancel 操作面正常($pid)"
+    else rec S2_COCKPIT_OPS fail "comment/cancel 未见 ok:cm=$cm_out cc=$cc_out"; fi
+  else rec S2_COCKPIT_OPS fail "探针卡未落成,cm=$cm"; fi
+fi
+
+# ── S2_CLEANUP:还原本地文件改动(不 push;板已 done,不 cancel 已完成卡)────
+if want S2_CLEANUP; then
+  ( cd "$DEMO" && git checkout -- README.md 2>/dev/null; rm -rf array/two_sum string/reverse_words )
+  leftover="$(cd "$DEMO" && git status --porcelain README.md array string 2>/dev/null)"
+  if [ -z "$leftover" ]; then rec S2_CLEANUP pass "本地文件改动已还原(板上 done 卡按设计保留,非测试残留)"
+  else rec S2_CLEANUP fail "文件还原不净:$leftover"; fi
+fi
+
+echo "== s2 done → $OUT =="

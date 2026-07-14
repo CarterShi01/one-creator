@@ -1,0 +1,11 @@
+{
+  "slug": "oc-modeb-demo",
+  "kind": "mcp",
+  "enabled": {
+    "profiles": [],
+    "skills": [],
+    "mcp": [],
+    "plugins": []
+  }
+}
+

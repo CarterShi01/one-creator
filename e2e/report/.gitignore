@@ -4,3 +4,8 @@ report-*.md
 cc-*.jsonl
 cc-*.jsonl.err
 !REPORT.md
+# mode-b 场景 run 产物:原始 stream-json/会话指针是噪音,只留 results.jsonl + condensed md + 报告
+mode-b/*/steps/*.jsonl
+mode-b/*/steps/*.jsonl.err
+mode-b/*/*.session
+mode-b/*/*mcp.json
