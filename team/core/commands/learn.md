@@ -31,9 +31,15 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
    **没等到我明确回复之前,绝不写文件。**
 4. 我确认 + 给了范围后,你才落盘:
    - 把草稿写到一个临时文件,例如 `/tmp/learn-<name>.md`;
+   - **先定位 one-creator repo 根(F1 教训 2026-07-14:你多半在项目目录而非 repo 里;
+     绝不 `find /` 全盘搜——机器上可能有陈旧 worktree/旧分叉,搜到的旧脚本没有 ack 闸、写盘还会污染陌生工作树)**:
+     ```
+     OC_REPO=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.claude/oc/harness-version')))['repo'])")
+     ```
+     (没有戳文件才退回默认 `~/workspace/one-creator`;两者都无 = 停下问人,别搜。)
    - 跑:
      ```
-     python3 brain-mcp/bridge/sourcing/learn-skill.py --name <name> --content-file /tmp/learn-<name>.md \
+     python3 "$OC_REPO/brain-mcp/bridge/sourcing/learn-skill.py" --name <name> --content-file /tmp/learn-<name>.md \
         --desc "<一句话>" --division <division> [--project <slug 或省略=所有>] --from session --ack <name>
      ```
    - **`--ack <name>` 是 P6 per-item 硬闸**(不传/传错脚本直接拒):它代表我【针对这一条】明确点了头。

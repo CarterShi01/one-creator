@@ -72,7 +72,8 @@ fi
 
 # ── S1_INSTALL:产品正门物化(install-team.sh,非改代码)──────────────────────
 if want S1_INSTALL; then
-  ( cd "$REPO" && bash team/materialize/install/install-team.sh ) > "$OUT/steps/S1_INSTALL.log" 2>&1
+  # install-team 依赖 hermes CLI → 必须在 agent 容器内跑(与 workflow instantiate 同款姿势)
+  ( cd "$REPO" && docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh ) > "$OUT/steps/S1_INSTALL.log" 2>&1
   if grep -rl "$SKILL_NAME" "$REPO/hermes-home/profiles"/*/skills 2>/dev/null | head -1 | grep -q .; then
     rec S1_INSTALL pass "install-team 传播成功:profile 已带新 skill"
   else rec S1_INSTALL fail "install 后未见传播,见 S1_INSTALL.log"; fi
@@ -89,7 +90,7 @@ fi
 if want S1_CLEANUP; then
   ( cd "$REPO" && git checkout -- team/core/resources.yaml 2>/dev/null
     rm -f "team/core/skills/${SKILL_NAME}.md"
-    bash team/materialize/install/install-team.sh > "$OUT/steps/S1_CLEANUP-reinstall.log" 2>&1 )
+    docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh > "$OUT/steps/S1_CLEANUP-reinstall.log" 2>&1 )
   sq="$(mcp squad_get "{\"project\":\"$SLUG\"}")"
   python3 - "$E2E/lib/mcp_call.py" "$EP_COCKPIT" "$SLUG" <<PY >> "$OUT/steps/S1_CLEANUP-squad.log" 2>&1
 import json,subprocess,sys
