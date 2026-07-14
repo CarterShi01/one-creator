@@ -27,8 +27,14 @@ if want S3_SRC_CRON; then
   mkdir -p "$(dirname "$CRON_SCRIPT_PATH")"
   cat > "$CRON_SCRIPT_PATH" <<EOF
 #!/usr/bin/env bash
-# cron 在 agent 容器内执行 → 用容器路径(生产 workflow cron 同款姿势,Workdir=/one-creator)
-cd /one-creator/workflows && python3 scripts/workflow.py instantiate e2e-s3-probe.yaml --board $SLUG --set note=cron --run-id s3-cron-\$(date +%s) 2>&1
+# cron 在 agent 容器内执行 → 用容器路径(生产 workflow cron 同款姿势,Workdir=/one-creator)。
+# F7 对策:stdout/stderr 自落盘到 hermes-home(宿主可读),不再依赖 cron 的 local 交付去向。
+{
+  echo "== e2e-s3-cron run \$(date -Iseconds) =="
+  cd /one-creator/workflows && python3 scripts/workflow.py instantiate e2e-s3-probe.yaml --board $SLUG --set note=cron --run-id s3-cron-\$(date +%s)
+  echo "exit=\$?"
+} >> /home/hermes/.hermes/scripts/e2e-s3-cron.out 2>&1
+cat /home/hermes/.hermes/scripts/e2e-s3-cron.out | tail -5
 EOF
   chmod +x "$CRON_SCRIPT_PATH"
   create_out="$(docker compose exec -T hermes-agent hermes cron create "1m" --name "$CRON_JOB_NAME" --script "scripts/$CRON_SCRIPT_NAME" --no-agent --repeat 1 --deliver local 2>&1)"

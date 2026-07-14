@@ -196,6 +196,42 @@ def main():
     if not card or not run_id:
         sys.exit("bridge: missing HERMES_KANBAN_TASK / HERMES_KANBAN_RUN_ID")
 
+    # F11 修复(2026-07-14 实测:bridge 子进程 stdout 不进任何容器 docker logs,claim/通知全程无迹)——
+    # 自持日志:print 同时 tee 到 $HERMES_HOME/logs/bridge/<日>.log,不再依赖 spawn 方的 stdout 去向。
+    # best-effort:日志失败绝不影响代持主流程。
+    try:
+        import datetime
+        _logdir = os.path.join(os.environ.get("HERMES_HOME") or os.path.expanduser("~/.hermes"),
+                               "logs", "bridge")
+        os.makedirs(_logdir, exist_ok=True)
+        _logf = open(os.path.join(_logdir, datetime.date.today().isoformat() + ".log"),
+                     "a", encoding="utf-8", buffering=1)
+
+        class _Tee:
+            def __init__(self, *streams):
+                self._streams = streams
+
+            def write(self, s):
+                for st in self._streams:
+                    try:
+                        st.write(s)
+                    except Exception:
+                        pass
+
+            def flush(self):
+                for st in self._streams:
+                    try:
+                        st.flush()
+                    except Exception:
+                        pass
+
+        sys.stdout = _Tee(sys.stdout, _logf)
+        sys.stderr = _Tee(sys.stderr, _logf)
+        print(f"bridge {card} run {run_id} board={board} start "
+              f"({datetime.datetime.now().isoformat(timespec='seconds')})")
+    except Exception:
+        pass
+
     # 议事卡分流(v1, ADR 0032):带 discuss skill 的卡不是"占位等人驱动",而是跑议事 driver
     # (oc-discuss --card-worker)。本进程 = 配置的 handoff_worker_cmd(单一入口),按 skill 二次分发
     # → 零改补丁、零改部署配置。driver 完成卡后本进程随之干净退出(卡已 done,不触发 crash 断路器)。

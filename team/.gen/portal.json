@@ -3911,7 +3911,7 @@
         "dify-canary",
         "ticnote-api"
       ],
-      "usage": 2,
+      "usage": null,
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill dify-console-api-workflow"
     },
     {
@@ -3926,7 +3926,7 @@
       "similar_declared": [
         "dify-canary"
       ],
-      "usage": 2,
+      "usage": null,
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill dify-plugin-uv-deadlock-fix"
     },
     {
@@ -3997,7 +3997,7 @@
         "github-mcp",
         "mcp-builder"
       ],
-      "usage": 2,
+      "usage": null,
       "promote_cmd": "python3 brain-mcp/bridge/sourcing/promote-learned.py --role architect --skill hermes-profile-stdio-mcp-pattern"
     },
     {

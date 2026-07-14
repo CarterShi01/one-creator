@@ -46,7 +46,10 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
      ⚠️ 我对别的事说的"确认/可以/安排吧"**不算**本条的 YES——每条 skill 单独问、单独拿 ack,绝不合并搭车
      (2026-07-08 实测教训:一句范围外的"确认"曾把搁置的 promote 连带执行)。
      它会写 `team/skills/<name>.md` + 在 `resources.yaml` 加一条绑定。
-5. 一句话回我:**写了哪条 skill、绑给谁**,并提醒我 **跑 `bash team/scripts/install-team.sh`** 让它发到相关角色。
+5. 一句话回我:**写了哪条 skill、绑给谁**,并讲清两轨生效路径(F12 澄清 2026-07-14,别再误导):
+   - **CC/Codex 手(最常见)**:全加载+运行期门模型——`/team enable <skill>` 即用,**无需 install、无需等物化**;
+   - **脑侧 Hermes 角色**:非 tier:0 的 skill 要**bind 进 roster 该角色的 `skills:` 列表**再跑 install-team
+     才会物化成 profile 文件(单跑 install-team 不会自动发,这是设计不是漏)。
 
 ## 边界(别乱塞)
 
