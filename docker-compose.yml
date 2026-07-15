@@ -45,6 +45,11 @@ services:
       - LARK_APP_ID=${LARK_APP_ID}
       - LARK_APP_SECRET=${LARK_APP_SECRET}
       - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID}
+      # idea-top3-lark 日报 cron(2026-07-15):脚本直发飞书 top-3,数据源经公网 DMZ 消毒端点
+      # (idea.enjoyapier.cloud,Bearer key)。值在根 .env(gitignored);此前只在 dmz-proxy/.env,
+      # 容器缺 → cron 会静默失败,故按 LARK_* 同法注入 hermes-agent 容器 env。
+      - TOP3_URL=${TOP3_URL}
+      - TOP3_KEY=${TOP3_KEY}
       # ADR-0044 原生飞书 adapter(WS 长连接)激活:复用同 app(与 LangBot 互斥,切换式)
       - FEISHU_APP_ID=${LARK_APP_ID}
       - FEISHU_APP_SECRET=${LARK_APP_SECRET}
