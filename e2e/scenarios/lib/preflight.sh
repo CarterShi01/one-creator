@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# preflight.sh — 探活库(source 进 run-all.sh)。探真实环境能力,导出 CAP_* 供编排器决定 run/skip。
+# 绝不 mock:每一项都真打端点/真 ssh。探不到 = 该能力标 0,依赖它的场景 skip(不 fail)。
+# 用法:source preflight.sh; preflight_probe; echo "$CAP_COCKPIT $CAP_BRAIN $CAP_THIN $CAP_L2 $CAP_JUDGE"
+
+PF_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PF_E2E="$(cd "$PF_LIB/../.." && pwd)"
+PF_TS_IP="${OC_TS_IP:-100.80.85.62}"
+PF_L2_HOST="${OC_L2_HOST:-l3-host}"
+PF_JUDGE_URL="${OC_BRAIN_LLM_BASE_URL:-http://127.0.0.1:8317}"
+PF_JUDGE_MODEL="${OC_JUDGE_MODEL:-tc-code}"
+PF_JUDGE_KEY="${OC_BRAIN_LLM_API_KEY:-local-router-key}"
+
+CAP_COCKPIT=0; CAP_BRAIN=0; CAP_THIN=0; CAP_L2=0; CAP_JUDGE=0
+declare -A CAP_NOTE=()
+
+# 只读探活:调一个便宜工具,超时即判死(带 board 避免 project-scoped hang)。
+_pf_mcp() { # <endpoint> <tool> <json>
+  timeout 12 python3 "$PF_E2E/lib/mcp_call.py" "$1" "$2" "$3" 2>/dev/null
+}
+
+preflight_probe() {
+  local out
+  # 座舱(:8932 founder persona)—— view:boards 列板(非 project-scoped,不会 hang;
+  # 注意:view:list 不带 project 会挂,见记忆 brain-mcp-project-scoped-needs-board-or-roots)。
+  out="$(_pf_mcp "http://$PF_TS_IP:8932/mcp" recall_board '{"view":"boards"}')"
+  if grep -q '"boards"' <<<"$out"; then
+    CAP_COCKPIT=1; CAP_BRAIN=1; CAP_NOTE[cockpit]="座舱+脑 :8932 可达(列板正常)"
+  else CAP_NOTE[cockpit]="座舱 :8932 不可达"; fi
+
+  # thin(:8930 report-only 手面)—— 它对整板视图会**设计性拒绝**(ADR 0011 手失明),
+  # 收到 orchestrator-only 拒绝 = thin 在线且行为正确(≠故障);探活据此判活。
+  out="$(_pf_mcp "http://$PF_TS_IP:8930/mcp" recall_board '{"view":"boards"}')"
+  if [ -n "$out" ] && grep -qiE 'boards|orchestrator-only|report-only|失明' <<<"$out"; then
+    CAP_THIN=1; CAP_NOTE[thin]="thin :8930 可达(手面在线)"
+  else CAP_NOTE[thin]="thin :8930 不可达"; fi
+
+  # L2 远程手(ssh)—— s0/s3/s9 远端步骤要它
+  if timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=6 "$PF_L2_HOST" 'echo ok' 2>/dev/null | grep -q ok; then
+    CAP_L2=1; CAP_NOTE[l2]="L2 $PF_L2_HOST ssh 可达"
+  else CAP_NOTE[l2]="L2 $PF_L2_HOST ssh 不可达(远端场景将 skip 或转 local)"; fi
+
+  # 独立 judge 后端(8317 跨 provider 计量端点)—— 与被测 actor(claude -p 订阅)隔离
+  if _pf_judge_ping; then
+    CAP_JUDGE=1; CAP_NOTE[judge]="judge 后端 $PF_JUDGE_MODEL@8317 可用(独立于被测 actor)"
+  else CAP_NOTE[judge]="judge 后端不可用 → 自动判分将 skip(仍出硬断言矩阵)"; fi
+}
+
+_pf_judge_ping() {
+  OC_BRAIN_LLM_BASE_URL="$PF_JUDGE_URL" OC_JUDGE_MODEL="$PF_JUDGE_MODEL" \
+  OC_BRAIN_LLM_API_KEY="$PF_JUDGE_KEY" timeout 60 python3 - <<'PY' 2>/dev/null
+import os,urllib.request,json,sys
+body=json.dumps({"model":os.environ["OC_JUDGE_MODEL"],
+  "messages":[{"role":"user","content":"Reply exactly: PING_OK"}],"temperature":0}).encode()
+req=urllib.request.Request(os.environ["OC_BRAIN_LLM_BASE_URL"].rstrip("/")+"/v1/chat/completions",
+  data=body,headers={"Content-Type":"application/json",
+  "Authorization":"Bearer "+os.environ["OC_BRAIN_LLM_API_KEY"]})
+try:
+  with urllib.request.urlopen(req,timeout=55) as r:
+    sys.exit(0 if "PING_OK" in json.load(r)["choices"][0]["message"]["content"] else 1)
+except Exception: sys.exit(1)
+PY
+}
+
+preflight_print() {
+  echo "── 环境探活(真实,非 mock)─────────────────────────────"
+  printf "  座舱/脑 :8932  %s  %s\n" "$([ $CAP_COCKPIT = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[cockpit]}"
+  printf "  thin    :8930  %s  %s\n" "$([ $CAP_THIN = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[thin]}"
+  printf "  L2 远程  ssh   %s  %s\n" "$([ $CAP_L2 = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[l2]}"
+  printf "  judge   8317   %s  %s\n" "$([ $CAP_JUDGE = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[judge]}"
+  echo "───────────────────────────────────────────────────────"
+}
