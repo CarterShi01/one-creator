@@ -1,0 +1,4 @@
+{"step": "S8_ENV", "status": "fail", "evidence": "🔴 brain-mcp 两容器均无 LARK_APP_ID——飞书通知链断在 env 注入(memory 的『compose 须注入 LARK_*』没落实到位?)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S8_NOTIFY", "status": "fail", "evidence": "卡已代持(t_bcc789a3)但通知零日志——链路哑火或无日志埋点(创始人手机是唯一人证)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S8_HAPPY", "status": "skip", "evidence": "Happy 手机审批是物理动作,需创始人本人操作;本轮不可自动化(设计已述于 README)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S8_CLEANUP", "status": "pass", "evidence": "S8 探针卡清零", "turns": null, "tools": null, "tool_errors": null}
