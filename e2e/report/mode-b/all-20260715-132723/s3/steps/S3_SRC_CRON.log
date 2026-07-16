@@ -1,0 +1,14 @@
+time="2026-07-15T13:51:32+08:00" level=warning msg="The \"N8N_ENCRYPTION_KEY\" variable is not set. Defaulting to a blank string."
+Created job: fb313177b28e
+  Name: e2e-s3-probe-1784094692
+  Schedule: once in 1m
+  Script: scripts/e2e-s3-cron-probe.sh
+  Mode: no-agent (script stdout delivered directly)
+  Next run: 2026-07-15T05:52:33.233629+00:00
+time="2026-07-15T13:51:33+08:00" level=warning msg="The \"N8N_ENCRYPTION_KEY\" variable is not set. Defaulting to a blank string."
+Triggered job: e2e-s3-probe-1784094692 (e2e-s3-probe-1784094692)
+  Next run: 2026-07-15T05:51:35.218649+00:00
+  It will run on the next scheduler tick.
+time="2026-07-15T13:51:35+08:00" level=warning msg="The \"N8N_ENCRYPTION_KEY\" variable is not set. Defaulting to a blank string."
+time="2026-07-15T13:51:37+08:00" level=warning msg="The \"N8N_ENCRYPTION_KEY\" variable is not set. Defaulting to a blank string."
+Failed to remove job: Job with ID or name 'e2e-s3-probe-1784094692' not found. Use cronjob(action='list') to inspect jobs.

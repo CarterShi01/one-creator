@@ -1,0 +1,14 @@
+{
+  "correctness": 5,
+  "usability": 3,
+  "as_expected": 5,
+  "verdict": "核心变更、漂移检测、同步收敛与回滚能力均通过，但交互过程透明度不足，用户难以感知状态变化。",
+  "notes": "1. 功能闭环完整，变更、漂移、同步、回滚全部 PASS；2. 缺乏实时状态反馈与操作提示，用户无法直观感知版本变化；3. 回滚后无明确成功提示，依赖外部验证才能确认结果。",
+  "scenario": "s9",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 4,
+  "hard_pass": 4,
+  "hard_fail": 0,
+  "hard_skip": 0
+}

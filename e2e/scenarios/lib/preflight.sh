@@ -43,6 +43,12 @@ preflight_probe() {
   # 独立 judge 后端(8317 跨 provider 计量端点)—— 与被测 actor(claude -p 订阅)隔离
   if _pf_judge_ping; then
     CAP_JUDGE=1; CAP_NOTE[judge]="judge 后端 $PF_JUDGE_MODEL@8317 可用(独立于被测 actor)"
+    export OC_JUDGE_BACKEND=router
+  elif command -v claude >/dev/null 2>&1; then
+    # 降级(2026-07-16:tc-code 上游 500):claude 独立会话当 judge——独立性弱于跨厂
+    # (同为 Anthropic 系),judge.json 的 model 字段如实标 claude:*,读矩阵时自辨。
+    CAP_JUDGE=1; CAP_NOTE[judge]="⚠ router 不可用 → 降级 claude 独立会话判分(同厂,独立性打折,如实标注)"
+    export OC_JUDGE_BACKEND=claude
   else CAP_NOTE[judge]="judge 后端不可用 → 自动判分将 skip(仍出硬断言矩阵)"; fi
 }
 

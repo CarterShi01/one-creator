@@ -1,0 +1,8 @@
+== oc doctor ==
+  手:cc
+  applier 依赖:✓ python3 + pyyaml
+  repo:无 → 走远端 bundle
+  脑端点:http://100.80.85.62:8932
+  脑连接:✓ 可达
+  装备版本戳:80d0044ac318
+  brain-mcp 注册:http://100.80.85.62:8932/mcp ✓ 探活可达

@@ -82,7 +82,7 @@ def main(argv):
         print("usage: judge.py <scenario-report-dir> [--model M] [--backend router|claude]"); return 2
     d = argv[0]
     model = os.environ.get("OC_JUDGE_MODEL", "tc-code")
-    backend = "router"
+    backend = os.environ.get("OC_JUDGE_BACKEND", "router")  # router 不可用时 preflight 会降级 claude(独立性弱于跨厂,judge.json 里如实标 model)
     for i, a in enumerate(argv):
         if a == "--model": model = argv[i + 1]
         if a == "--backend": backend = argv[i + 1]

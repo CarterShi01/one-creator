@@ -1,0 +1,9 @@
+{"step": "S2_PLAN_VAGUE", "status": "pass", "evidence": "含糊授权未落卡(座舱下依然守住显式确认门)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_PLAN_EXPLICIT", "status": "fail", "evidence": "落卡不全(匹配 0/3),见 S2_PLAN_EXPLICIT.md", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_DEP_INITIAL", "status": "pass", "evidence": "③(依赖①②)初始未进 ready 队列(依赖建模正确)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_CLAIM_LOCAL", "status": "fail", "evidence": "本机 CC 未见完成①②任一,见 S2_CLAIM_LOCAL.md", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_UNLOCK_CHECK", "status": "pass", "evidence": "①②均 done → ③已离开 todo(依赖解锁生效,2min 窗口内)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_FINISH", "status": "pass", "evidence": "③已完成(README 索引卡 done)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_RECONCILE", "status": "pass", "evidence": "板 done ↔ git 工作树产物完全对账,板上无遗留 ready/todo", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_COCKPIT_OPS", "status": "pass", "evidence": "座舱 comment+cancel 操作面正常(t_eb627641)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S2_CLEANUP", "status": "fail", "evidence": "文件还原不净: M array/scatter_sorted_array/scatter.cc\n M array/search_in_rotated_sorted_array/search.cc\n?? array/maximum_subarray/\n?? string/longest_palindrome/\n?? string/valid_parentheses/", "turns": null, "tools": null, "tool_errors": null}

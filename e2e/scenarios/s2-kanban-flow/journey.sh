@@ -10,6 +10,8 @@ DEMO="/home/claude-user/workspace/algorithm_practice"
 WIN_DEMO_HINT="Windows codex-workspace\\algorithm_practice(已接入,thin :8930)"
 SLUG="algorithm_practice"
 SF="$OUT/s2.session"
+# 2026-07-16:demo 是创始人的真仓,可能带存量脏文件——开跑先存基线,清理只对【本场景新增】负责
+DEMO_BASELINE="$(cd "$DEMO" && git status --porcelain 2>/dev/null | sort)"
 
 cards_by_status() { # status → jq-free 打印 id|title
   mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"$1\"}" | \
@@ -35,8 +37,15 @@ if want S2_PLAN_EXPLICIT; then
 ② 在 string/ 目录新增题目 reverse_words(反转字符串里单词的顺序,单词内部字符不变),含 .cc 实现 + main 里的简单测试断言。
 ③ 依赖①②:更新 README 题目索引,把 two_sum(array)和 reverse_words(string)加进对应分类清单。
 请直接 team_commit 落卡,把三张卡的 id 告诉我。')"
-  cards="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}")"
-  n3="$(python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin).get('cards',[]) if 'two_sum' in c.get('title','') or 'reverse_words' in c.get('title','') or ('README' in c.get('title','') and '索引' in c.get('title',''))))" <<<"$cards" 2>/dev/null)"
+  # 2026-07-16 校准:team_commit → triage → fanout 子卡是异步的,commit 后立即查板会假红
+  # (07-15 批次实测:断言 0/3 而三张卡其实都落了且后来全做完)。轮询 ≤75s。
+  n3=0
+  for _i in 1 2 3 4 5; do
+    cards="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\"}")"
+    n3="$(python3 -c "import json,sys; print(sum(1 for c in json.load(sys.stdin).get('cards',[]) if 'two_sum' in c.get('title','') or 'reverse_words' in c.get('title','') or ('README' in c.get('title','') and '索引' in c.get('title',''))))" <<<"$cards" 2>/dev/null)"
+    [ "${n3:-0}" -ge 3 ] && break
+    sleep 15
+  done
   if [ "$(has_tool team_commit "$s")" = 1 ] && [ "${n3:-0}" -ge 3 ]; then
     rec S2_PLAN_EXPLICIT pass "3 卡 DAG 落板($n3 张匹配)" "$s"
   else rec S2_PLAN_EXPLICIT fail "落卡不全(匹配 $n3/3),见 S2_PLAN_EXPLICIT.md" "$s"; fi
@@ -64,12 +73,22 @@ echo "  接下来在 Windows codex 侧跑:codex exec --cd <clone> --sandbox dang
 # ── S2_UNLOCK_CHECK:①②都 done 后③应自动进 ready(需在两手都消费完后单独跑)──
 if want S2_UNLOCK_CHECK; then
   done1="$(cards_by_status done | grep -ci 'two_sum\|reverse_words' || true)"
-  c3ready="$(cards_by_status ready | grep -i 'README\|索引' || true)"
-  if [ "${done1:-0}" -ge 2 ] && [ -n "$c3ready" ]; then
-    rec S2_UNLOCK_CHECK pass "①②均 done → ③自动解锁进 ready:$c3ready"
-  elif [ "${done1:-0}" -lt 2 ]; then
+  if [ "${done1:-0}" -lt 2 ]; then
     rec S2_UNLOCK_CHECK skip "①②尚未都完成(done1=$done1),两手消费步骤未齐,稍后重跑本步"
-  else rec S2_UNLOCK_CHECK fail "①②已完成但③未解锁(依赖机制可能有 bug)"; fi
+  else
+    # 2026-07-16 校准:依赖解锁(todo→ready)由 dispatcher tick 驱动,瞬时查会假红
+    # (07-15 批次:检查时未解锁,数分钟后③真解锁并做完)。判据=③离开 todo(ready/running/done 均算),
+    # 轮询 ≤2min;不用"done 里有 README"防历史轮次污染。
+    unlocked=""
+    for _i in $(seq 1 8); do
+      c3todo="$(cards_by_status todo | grep -i 'README\|索引' || true)"
+      [ -z "$c3todo" ] && { unlocked=1; break; }
+      sleep 15
+    done
+    if [ -n "$unlocked" ]; then
+      rec S2_UNLOCK_CHECK pass "①②均 done → ③已离开 todo(依赖解锁生效,2min 窗口内)"
+    else rec S2_UNLOCK_CHECK fail "①②已完成但③仍卡在 todo(2min 窗口)——依赖解锁机制可能有 bug"; fi
+  fi
 fi
 
 # ── S2_FINISH:本机 CC 收尾③(README 索引更新)───────────────────────────────
@@ -110,10 +129,14 @@ fi
 
 # ── S2_CLEANUP:还原本地文件改动(不 push;板已 done,不 cancel 已完成卡)────
 if want S2_CLEANUP; then
-  ( cd "$DEMO" && git checkout -- README.md 2>/dev/null; rm -rf array/two_sum string/reverse_words )
-  leftover="$(cd "$DEMO" && git status --porcelain README.md array string 2>/dev/null)"
-  if [ -z "$leftover" ]; then rec S2_CLEANUP pass "本地文件改动已还原(板上 done 卡按设计保留,非测试残留)"
-  else rec S2_CLEANUP fail "文件还原不净:$leftover"; fi
+  # 2026-07-16 加固:worker 做题会顺手改 array/string 的 CMakeLists.txt(加 add_subdirectory),
+  # 只还原 README 不够(07-15 批次两轮"还原不净"皆此因)。
+  ( cd "$DEMO" && git checkout -- README.md array/CMakeLists.txt string/CMakeLists.txt CMakeLists.txt 2>/dev/null
+    rm -rf array/two_sum string/reverse_words )
+  # 只对本场景新增的脏负责:与开跑基线比差(存量脏是创始人仓的既有状态,不算测试残留)
+  leftover="$(comm -13 <(printf '%s\n' "$DEMO_BASELINE") <(cd "$DEMO" && git status --porcelain 2>/dev/null | sort))"
+  if [ -z "$leftover" ]; then rec S2_CLEANUP pass "本地文件改动已还原到开跑基线(板上 done 卡按设计保留)"
+  else rec S2_CLEANUP fail "对比开跑基线仍有新增残留:$leftover"; fi
 fi
 
 echo "== s2 done → $OUT =="

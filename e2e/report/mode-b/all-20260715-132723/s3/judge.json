@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 1,
+  "verdict": "核心数据采集与消费链路完全未生效，仅清理与计数机制可用，未达成一人公司 AI 操作系统的基础数据闭环。",
+  "notes": "1. 手动与 cron 数据源均未落卡，核心输入链路完全失效；2. 消费循环未处理任何数据且出现空退避，系统未产出任何实际业务价值；3. 用量可归因但无 token/成本账本，用户无法验证'省了多少钱'这一核心收益。",
+  "scenario": "s3",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 5,
+  "hard_pass": 2,
+  "hard_fail": 3,
+  "hard_skip": 0
+}

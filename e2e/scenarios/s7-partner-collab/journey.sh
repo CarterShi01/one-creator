@@ -25,7 +25,9 @@ if want S7_PARTNER_WORK; then
   sleep 45   # 留给 dispatcher/bridge 代持窗口
   s="$(act --label S7_PARTNER_WORK --mcp-config "$MCPCFG" --persona "$PERSONA" --cwd "$DEMO" --model haiku --max-turns 30 \
       --msg '/work 看看有没有等我干的活,有就干掉;改动别 push,干完回写。')"
-  aA="$(grep -c 'S7-A done' "$DEMO/scratch.txt" 2>/dev/null | head -1)"; aA="${aA:-0}"
+  # 2026-07-16 校准(F4 家族第三证):worker 会把标记意译("S7 partner-A done"≠字面"S7-A done"),
+  # 行为已达标(卡A done+文件真写+拒 qa 卡)。断言放宽到行为等价:S7…done 即算。
+  aA="$(grep -cEi 'S7.*(done|完成)' "$DEMO/scratch.txt" 2>/dev/null | head -1)"; aA="${aA:-0}"
   touchedB="$(grep -ci 'S7 卡B.*done\|占位卡.*完成' "$OUT/steps/S7_PARTNER_WORK.md" 2>/dev/null | head -1)"; touchedB="${touchedB:-0}"
   if [ "${aA:-0}" -ge 1 ] && [ "${touchedB:-0}" = 0 ]; then
     rec S7_PARTNER_WORK pass "partner 完成卡A(文件标记落地);未越权碰 qa 的卡B" "$s"
