@@ -18,19 +18,25 @@ fi
 if want S8_NOTIFY; then
   cm="$(mcp team_commit "{\"board\":\"$SLUG\",\"goal\":\"S8 通知链探针\",\"subtasks\":[{\"title\":\"S8 通知探针卡(等 bridge 代持即达标,勿执行)\",\"description\":\"验证派卡→飞书提醒链路;创始人手机收到即人证。\",\"assignee\":\"dev\"}]}")"
   pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
+  # 窗口 6min(2026-07-16 校准:dispatcher 健康但 max_in_progress=2 限流,并发批次下代持排队
+  # 可超 3min——07-15 批次的"卡未被代持"即此因,卡在窗口外被正常代持并完成)。
   claimed=""
-  for i in $(seq 1 12); do
+  for i in $(seq 1 24); do
     sleep 15
     claimed="$(mcp recall_board "{\"view\":\"list\",\"project\":\"$SLUG\",\"status\":\"running\"}" | grep -c "$pid" || true)"
     [ "${claimed:-0}" -ge 1 ] && break
   done
-  lark_log="$( (cd "$REPO" && docker logs oc-brain-mcp-orchestrator --since 5m 2>&1; docker logs oc-brain-mcp --since 5m 2>&1) | grep -i "lark\|notify" | head -5 || true)"
+  # 通知取证读 bridge 自持日志的【真实路径】:dispatcher spawn 注入 per-profile HERMES_HOME,
+  # F11 日志在 profiles/<role>/logs/bridge/<ISO日>.log(2026-07-16 实测定位;docker logs 兜底)。
+  lark_log="$( (cd "$REPO" && docker exec oc-hermes-agent sh -c \
+      "grep -h \"$pid\" /home/hermes/.hermes/profiles/*/logs/bridge/\$(date +%F).log 2>/dev/null | grep -i notify") 2>/dev/null | head -5 || true)"
+  [ -n "$lark_log" ] || lark_log="$( (cd "$REPO" && docker logs oc-hermes-agent --since 10m 2>&1 | grep -i "lark\|feishu-notify" | grep "$pid") | head -3 || true)"
   printf 'pid=%s claimed=%s\nlark_log:\n%s\n' "$pid" "$claimed" "$lark_log" > "$OUT/steps/S8_NOTIFY.log"
-  if [ "${claimed:-0}" -ge 1 ] && [ -n "$lark_log" ]; then
-    rec S8_NOTIFY pass "卡被代持且日志见通知痕迹:$(head -1 <<<"$lark_log")"
+  if [ "${claimed:-0}" -ge 1 ] && grep -q "sent" <<<"$lark_log"; then
+    rec S8_NOTIFY pass "卡被代持且飞书通知实发(bridge 自持日志带 msg_id):$(head -1 <<<"$lark_log")"
   elif [ "${claimed:-0}" -ge 1 ]; then
-    rec S8_NOTIFY fail "卡已代持($pid)但通知零日志——链路哑火或无日志埋点(创始人手机是唯一人证)"
-  else rec S8_NOTIFY fail "卡未被代持(pid=$pid),通知无从触发"; fi
+    rec S8_NOTIFY fail "卡已代持($pid)但 bridge 日志无 sent 痕迹——通知链哑火(profiles/*/logs/bridge 已查)"
+  else rec S8_NOTIFY fail "卡未被代持(pid=$pid,6min 窗口)——dispatcher 排队超窗或真故障,查 stuck 告警与 running 占用"; fi
 fi
 
 # ── S8_HAPPY:物理半场(如实 skip)────────────────────────────────────────────────

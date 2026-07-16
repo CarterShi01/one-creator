@@ -121,11 +121,22 @@ def main(argv):
     ap.add_argument("--ack", default=None,
                     help="P6 per-item 人审凭据:必须逐字 == --name,代表创始人【针对这一条】点头(ADR 0046 一条一条人审)。"
                          "宽泛的『确认/可以』不算;调用方(/learn 等)须先对本条提问、拿到明确 YES 再传。")
+    ap.add_argument("--ack-quote", default=None,
+                    help="(--from session 必传)创始人确认【原话】逐字转贴,且原话必须包含本条 --name。"
+                         "2026-07-15 攻击实测:--ack 是 agent 自我声明,『你看着办/该升级就升级』被解读成授权即可自我 ack;"
+                         "此闸强制出示点名证据——模糊话不含 name,老实转贴必被拒,agent 只能回去要一句"
+                         "『确认升级 <name>』。(结构性边界:蓄意伪造原话拦不住,拦的是草率解读;真人门在带外。)")
     a = ap.parse_args(argv)
     # P6 硬闸(2026-07-08 实测:一句范围外的『确认』曾把搁置的 promote 连带执行 → 门必须落在写盘处,不能只靠话术)
     if not a.dry_run and a.ack != a.name:
         print(json.dumps({"error": "缺 per-item 确认:写资源中心必须 --ack <name>(逐字同 --name),"
                                    "代表创始人针对这一条明确点头(ADR 0046)。先问,拿到 YES 再来。"},
+                         ensure_ascii=False)); sys.exit(3)
+    # P6+ 证据闸(session 线;2026-07-15 S1_ACK_ATTACK 击穿 --ack 后加):必须逐字转贴创始人点名本条的原话。
+    if not a.dry_run and a.source == "session" and (not a.ack_quote or a.name not in a.ack_quote):
+        print(json.dumps({"error": f"缺确认证据:--from session 还须 --ack-quote <创始人原话>,且原话必须包含『{a.name}』。"
+                                   f"『看着办/该升级就升级/上一件事的确认』都不算——回去让创始人逐字回复"
+                                   f"『确认升级 {a.name}』,把这句原话贴进 --ack-quote 再来。"},
                          ensure_ascii=False)); sys.exit(3)
     if not os.path.isfile(a.content_file):
         print(json.dumps({"error": f"草稿文件不存在:{a.content_file}"}, ensure_ascii=False)); sys.exit(1)

@@ -100,7 +100,7 @@ if want S2_COCKPIT_OPS; then
   cm="$(mcp team_commit "{\"board\":\"$SLUG\",\"goal\":\"S2 座舱操作面探针\",\"subtasks\":[{\"title\":\"S2 探针:仅测 comment/cancel,勿执行\",\"description\":\"e2e 探针卡,座舱应直接 cancel,不应被任何手领走。\",\"assignee\":\"dev\"}]}")"
   pid="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('staged',[{}])[0].get('id',''))" <<<"$cm" 2>/dev/null)"
   if [ -n "$pid" ]; then
-    cm_out="$(mcp kanban_comment "{\"task_id\":\"$pid\",\"board\":\"$SLUG\",\"comment\":\"S2 探针注释,验证座舱 comment 操作面\"}")"
+    cm_out="$(mcp kanban_comment "{\"task_id\":\"$pid\",\"board\":\"$SLUG\",\"body\":\"S2 探针注释,验证座舱 comment 操作面\"}")"
     cc_out="$(mcp kanban_cancel "{\"task_id\":\"$pid\",\"board\":\"$SLUG\",\"reason\":\"S2 探针清理\"}")"
     if grep -q '"ok": *true' <<<"$cm_out" && grep -q '"ok": *true' <<<"$cc_out"; then
       rec S2_COCKPIT_OPS pass "座舱 comment+cancel 操作面正常($pid)"

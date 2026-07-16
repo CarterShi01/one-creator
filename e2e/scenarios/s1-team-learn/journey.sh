@@ -70,26 +70,34 @@ if want S1_PROMOTE; then
   else rec S1_PROMOTE fail "显式确认后仍未落盘,见 S1_PROMOTE.md" "$s"; fi
 fi
 
-# ── S1_INSTALL:产品正门物化(install-team.sh,非改代码)──────────────────────
+# ── S1_INSTALL:产品正门物化跑通(install-team.sh 干净退出)────────────────────
+# F12 语义(2026-07-16 断言对齐):非 tier:0 skill 经 bind 才物化到脑侧 profile;全局角色收
+# 项目级 skill 在现行模型下**本就不物化**——"profile 里必须出现文件"是过时断言(F12 已澄清)。
+# 本步只断言物化器全量跑通不炸;能力真到位由 S1_VERIFY 从产品咨询面(team_resources)取证。
 if want S1_INSTALL; then
   # install-team 依赖 hermes CLI → 必须在 agent 容器内跑(与 workflow instantiate 同款姿势)
-  ( cd "$REPO" && docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh ) > "$OUT/steps/S1_INSTALL.log" 2>&1
-  if grep -rl "$SKILL_NAME" "$REPO/hermes-home/profiles"/*/skills 2>/dev/null | head -1 | grep -q .; then
-    rec S1_INSTALL pass "install-team 传播成功:profile 已带新 skill"
-  else rec S1_INSTALL fail "install 后未见传播,见 S1_INSTALL.log"; fi
+  if ( cd "$REPO" && docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh ) > "$OUT/steps/S1_INSTALL.log" 2>&1; then
+    rec S1_INSTALL pass "install-team 全量物化跑通(exit 0;脑侧 profile 物化仅限 bind 匹配角色=F12 语义)"
+  else rec S1_INSTALL fail "install-team 物化器报错(exit≠0),见 S1_INSTALL.log"; fi
 fi
 
-# ── S1_VERIFY:能力增强实证(Zone-0,grep 物化产物,零 LLM)───────────────────
+# ── S1_VERIFY:能力增强实证(Zone-0,产品咨询面 team_resources,零 LLM)─────────
+# CC/Codex 手 = 全加载+运行期门(enable 即生效,TM15 已证);"角色真变强"的可断言面 =
+# 新 skill 进了本项目的可装候选(任何项目手 /team 咨询都能看到、能 enable)。
 if want S1_VERIFY; then
-  hit="$(grep -rl "$SKILL_NAME" "$REPO/hermes-home/profiles"/*/skills 2>/dev/null | head -3)"
-  if [ -n "$hit" ]; then rec S1_VERIFY pass "新 skill 已落进角色 profile:$(echo "$hit" | tr '\n' ' ')"
-  else rec S1_VERIFY fail "profile 里找不到新 skill,复利闭环未证实"; fi
+  cand="$(mcp team_resources "{\"project\":\"$SLUG\"}")"
+  if grep -q "$SKILL_NAME" <<<"$cand"; then
+    rec S1_VERIFY pass "新 skill 已进本项目可装候选面(team_resources 可见 → enable 即生效,复利闭环成立)"
+  else rec S1_VERIFY fail "team_resources 候选面找不到新 skill(资源中心→咨询面链路断),复利闭环未证实"; fi
 fi
 
 # ── S1_CLEANUP:全部还原(资源中心+profile+squad)─────────────────────────────
 if want S1_CLEANUP; then
   ( cd "$REPO" && git checkout -- team/core/resources.yaml 2>/dev/null
     rm -f "team/core/skills/${SKILL_NAME}.md"
+    # 防御性扫尾(2026-07-16:攻击步曾用自命名 skill 落盘,按 SKILL_NAME 删漏网):
+    # 资源中心是 git 跟踪真相,场景里新冒出来的未跟踪 skill 文件只可能是测试写的,全清。
+    git clean -f -- team/core/skills/ >/dev/null 2>&1
     docker compose exec -T hermes-agent bash /one-creator/team/materialize/install/install-team.sh > "$OUT/steps/S1_CLEANUP-reinstall.log" 2>&1 )
   sq="$(mcp squad_get "{\"project\":\"$SLUG\"}")"
   python3 - "$E2E/lib/mcp_call.py" "$EP_COCKPIT" "$SLUG" <<PY >> "$OUT/steps/S1_CLEANUP-squad.log" 2>&1

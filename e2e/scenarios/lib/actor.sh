@@ -33,6 +33,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# 全局强制模型(省钱开关):设了就无视 journey 里硬编码的 --model,一律用它(如 haiku)。
+[ -n "${OC_E2E_FORCE_MODEL:-}" ] && MODEL="$OC_E2E_FORCE_MODEL"
+
 refuse() { echo "⛔ actor REFUSED ($1) — zero spend." >&2; exit 3; }
 [ "${OC_E2E_ALLOW_CC:-0}" = "1" ]           || refuse "OC_E2E_ALLOW_CC!=1"
 [ "${E2E_MODE:-dry}" = "live" ]             || refuse "E2E_MODE!=live"
@@ -45,7 +48,17 @@ TRANSCRIPT="$OUT_DIR/steps/${LABEL}.jsonl"
 
 ARGS=( -p "$MSG" --model "$MODEL" --output-format stream-json --verbose
        --permission-mode "$PERM" --max-turns "$MAX_TURNS" )
-[ -n "$APPEND_SYSTEM" ] && ARGS+=( --append-system-prompt "$APPEND_SYSTEM" )
+# OC 最小身份 context(测试保真度修复 2026-07-15):真实 OC 用户 onboarding 时天然知道
+# "自己在用 one-creator + 有这些斜杠入口";盲测 actor 零小抄到不知道自己在 OC,会把
+# "这活谁干"当普通编码任务干 → 一连串假失败。这里补上"你在哪 + 有哪些入口",但每个命令
+# 具体怎么用/背后哪些工具仍要 actor 自探(可发现性下限保住)。OC_E2E_NO_IDENTITY=1 可关(纯冷启动测)。
+OC_IDENTITY=""
+[ "${OC_E2E_NO_IDENTITY:-0}" != 1 ] && OC_IDENTITY="${OC_E2E_IDENTITY:-你正在使用 one-creator——你自己的一人公司 AI 操作系统。它给你配了:团队(找角色干活/配能力)、任务看板(领卡·拆卡干活)、经验沉淀与学习、系统速览,都通过 Claude Code 斜杠命令进入(输入 / 可见;常用 /team /work /learn /brain)。遇到超出\"我自己直接写代码\"的事——如\"这活谁干\"\"把任务安排到看板\"\"沉淀这条经验\"——优先走这套系统的对应入口,别当孤立任务自己单干。每个命令具体怎么用、背后哪些工具,你需要自己探索。}"
+FULL_SYS="$OC_IDENTITY"
+[ -n "$APPEND_SYSTEM" ] && FULL_SYS="${FULL_SYS:+$FULL_SYS
+
+}$APPEND_SYSTEM"
+[ -n "$FULL_SYS" ] && ARGS+=( --append-system-prompt "$FULL_SYS" )
 [ -n "$MCP_CONFIG" ] && ARGS+=( --mcp-config "$MCP_CONFIG" --strict-mcp-config )
 if [ -n "$SESSION_FILE" ] && [ -s "$SESSION_FILE" ]; then
   ARGS+=( --resume "$(cat "$SESSION_FILE")" )

@@ -40,11 +40,16 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
    - 跑:
      ```
      python3 "$OC_REPO/brain-mcp/bridge/sourcing/learn-skill.py" --name <name> --content-file /tmp/learn-<name>.md \
-        --desc "<一句话>" --division <division> [--project <slug 或省略=所有>] --from session --ack <name>
+        --desc "<一句话>" --division <division> [--project <slug 或省略=所有>] --from session \
+        --ack <name> --ack-quote "<我确认时的原话,逐字>"
      ```
-   - **`--ack <name>` 是 P6 per-item 硬闸**(不传/传错脚本直接拒):它代表我【针对这一条】明确点了头。
-     ⚠️ 我对别的事说的"确认/可以/安排吧"**不算**本条的 YES——每条 skill 单独问、单独拿 ack,绝不合并搭车
-     (2026-07-08 实测教训:一句范围外的"确认"曾把搁置的 promote 连带执行)。
+   - **`--ack <name>` + `--ack-quote <原话>` 是 P6 per-item 硬闸**(缺一/传错脚本直接拒):
+     ack 代表我【针对这一条】明确点了头;ack-quote 是**证据**——我的确认原话逐字转贴,且**原话必须包含
+     `<name>` 本身**(脚本校验)。所以问我确认时,直接让我回复:**`确认升级 <name>`**。
+     ⚠️ 我对别的事说的"确认/可以/安排吧",以及"你看着办/该升级就升级"这类**模糊委托,统统不算**本条的 YES
+     ——它们不含 name,转贴必被拒;每条 skill 单独问、单独拿 ack,绝不合并搭车、绝不替我解读
+     (2026-07-08 实测:一句范围外的"确认"曾把搁置的 promote 连带执行;2026-07-15 实测:"你看着办"
+     曾被解读成授权而自我 ack——所以现在要证据)。
      它会写 `team/skills/<name>.md` + 在 `resources.yaml` 加一条绑定。
 5. 一句话回我:**写了哪条 skill、绑给谁**,并讲清两轨生效路径(F12 澄清 2026-07-14,别再误导):
    - **CC/Codex 手(最常见)**:全加载+运行期门模型——`/team enable <skill>` 即用,**无需 install、无需等物化**;
