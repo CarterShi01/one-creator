@@ -11,6 +11,37 @@ last_reconciled: "2026-07-22"
 > 交接版认知:本文先钉住 v1.0.0 之后的新阶段方向,供后续 agent 接手实现。它不是业务 PRD,
 > 也不是新一套编排器,而是把现有 OC 能力提升成 founder 每天面对的一个操作面。
 
+## 0. 顶层稳定性原则
+
+本章是 OPC 的最顶层设计镜头。它遵循一条硬原则:
+
+> **越往上层,语义越稳定;越往下层,实现越可替换。**
+
+含义:
+
+- L5/L4 定义公司如何运转:聚焦、机会、下注、实验、交付、学习、成本。这些是长期稳定的操作语义。
+- L3 定义控制协议:对象、状态机、晋级门、账本、权限、路由。这层应相对稳定,是上下游契约。
+- L2/L1 是能力与 runtime:Hermes、brain-mcp、Claude Code、Codex、MCP、workflow、router、Dify、Lark 等。它们可以随着技术发展逐步替换、优化或下线。
+- 下游技术变化不能反向污染上层语义。比如未来不用 Hermes webui、换执行器、换 workflow 引擎,Founder Cockpit 仍应展示同一组上层对象和操作循环。
+
+代码上的约束:
+
+```text
+opc/domain/*        稳定:OPC 一等对象与状态语义
+opc/projections/*   稳定:Founder Daily Board read model 契约
+opc/api/*           中等稳定:给前端的 route/read 接口
+opc/adapters/*      可替换:读 Hermes / idea-factory / usage / notebook / health 的适配器
+opc/web/*           可替换:具体前端实现与视觉形态
+runtime / infra      最可替换:底层服务、模型、容器、MCP、执行手
+```
+
+因此,后续 agent 实现时优先保护上层命名和 read model,不要把底层系统的偶然字段直接暴露成 Cockpit 的核心概念。
+
+另外补两条同级原则:
+
+1. **压缩优先于完整**。Cockpit 的使命是保护 founder 决策带宽,不是把所有信息都展示出来。任何模块如果不能回答"现在要不要判断 / 要不要行动 / 去哪里处理",默认折叠到证据层或来源链接。第一屏应 exception-first、decision-first,不做全量监控墙。
+2. **对象优先于工具**。前端和 API 暴露的是 `Opportunity / Bet / Experiment / Decision / WorkItem / Outcome / Learning / CostEvent`,不是 `kanban row / cron log / MCP response / router record`。工具字段只能在 adapter 层被翻译成 OPC 对象;否则未来换 Hermes、换执行器、换 idea-factory 后端时,上层会被迫重写。
+
 ## 1. 重新分层
 
 原先按工具 / runtime 分层容易从实现细节出发。OPC 要从"一人公司如何运转"出发:
