@@ -37,10 +37,11 @@ runtime / infra      最可替换:底层服务、模型、容器、MCP、执行�
 
 因此,后续 agent 实现时优先保护上层命名和 read model,不要把底层系统的偶然字段直接暴露成 Cockpit 的核心概念。
 
-另外补两条同级原则:
+另外补三条同级原则:
 
 1. **压缩优先于完整**。Cockpit 的使命是保护 founder 决策带宽,不是把所有信息都展示出来。任何模块如果不能回答"现在要不要判断 / 要不要行动 / 去哪里处理",默认折叠到证据层或来源链接。第一屏应 exception-first、decision-first,不做全量监控墙。
 2. **对象优先于工具**。前端和 API 暴露的是 `Opportunity / Bet / Experiment / Decision / WorkItem / Outcome / Learning / CostEvent`,不是 `kanban row / cron log / MCP response / router record`。工具字段只能在 adapter 层被翻译成 OPC 对象;否则未来换 Hermes、换执行器、换 idea-factory 后端时,上层会被迫重写。
+3. **引用优先于聚合**。底层工具和流程会继续膨胀,Cockpit 不应把它们的功能都搬进同一个面板。它应该提供稳定引用、状态摘要和操作指引:去哪看证据、去哪做判断、去哪执行动作、动作前要注意什么。底层系统保留自己的专业交互面,Cockpit 只负责把 founder 路由到正确位置。
 
 ## 1. 重新分层
 
@@ -81,7 +82,16 @@ OPC Cockpit = **总控仪表盘 + 路由入口 + 状态压缩器**。
 - founder-facing operating surface。
 - 只读聚合为主,少量动作按钮调用既有控制面。
 - 把底层"卡、工具、日志、cron、成本、机会"压缩成"今天该看什么 / 该决策什么 / 该去哪交互"。
-- 每个模块提供 `inspect` 与 `route`:查看证据,或跳转到真正交互面。
+- 每个模块提供 `inspect`、`route` 与 `guide`:查看证据,跳转到真正交互面,并告诉 founder 到达后如何处理。
+
+每个模块的最小路由契约:
+
+```text
+summary       这件事为什么现在需要 founder 注意
+evidence_ref  证据在哪里,例如 Hermes 卡、idea-factory 报告、notebook、日志、repo 文件
+action_ref    真正操作在哪里,例如 /work、Hermes webui、SilverBullet、Lark、repo、部署面板
+guide         到达 action_ref 后做什么,以及完成后应回写什么
+```
 
 ## 3. 真相源边界
 
