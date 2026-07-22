@@ -224,6 +224,14 @@ resources:
     project: '*'
     division: engineering
   description: 把目标拆成有序、可执行的实施计划(步骤/依赖/验收)。本地自建 skill。
+- name: finding-unknowns
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    tier: 0
+    division: meta
+  description: 抽未知速查卡(参照型,非流程):按情境查该用哪句 prompt——blind spot pass(盲区)/多方向原型(说不出的偏好)/参照物/决策前置的 plan/一页说明。开工前、进不熟领域时临场取用,零等待点。源自 Anthropic Fable field guide,按 OC 双门结构裁剪。本地自建 skill。
 - name: ticnote-api
   labels:
     kind: skill
