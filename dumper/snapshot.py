@@ -1,0 +1,126 @@
+"""dumper · snapshot — 组装 `brain/latest.json`,逐源容错。
+
+契约见 `oc-cockpit/PLAN.md` §4.1。两条不变式在这里落地:
+
+1. **可用性不做乘法**:每个源单独跑、单独标 `ok`;任一源挂掉只影响它自己那一块,
+   其余字段照常产出。裸 host 上"全挂"依然产出结构完整的快照。
+2. **只能由白名单构造**:本模块不直接把任何底层对象放进快照,一律经 `whitelist`。
+"""
+import datetime
+
+import whitelist as W
+from adapters import focus as A_focus
+from adapters import health as A_health
+from adapters import kanban as A_kanban
+from adapters import memory as A_memory
+from adapters import notebook as A_notebook
+from adapters import team as A_team
+from adapters import usage as A_usage
+
+SCHEMA_VERSION = 1
+
+
+def _now():
+    return datetime.datetime.now().astimezone().replace(microsecond=0).isoformat()
+
+
+def probe(fn, *a, **kw):
+    """跑一个只读探头,**永不抛**。返回 `(payload_or_None, meta)`。
+
+    形状刻意与底层 `sweep()` 的逐探头容错一致——那边失败填 `__error__` 而不让整体抛,
+    这边失败填 `ok:false`。同一个哲学。
+    """
+    t = _now()
+    try:
+        return fn(*a, **kw), {"ok": True, "fetched_at": t, "error": None}
+    except Exception as e:
+        return None, {"ok": False, "fetched_at": t, "error": f"{type(e).__name__}: {e}"[:300]}
+
+
+EMPTY_PIPELINE = {"board": None, "cursor": 0, "ready": [], "running": [],
+                  "blocked": [], "recent_events": []}
+EMPTY_FOCUS = {"main_thread": "", "week_top": [], "not_doing": []}
+
+
+def build(board=None, since_event_id=0, generator="brain-dumper", applied_intents=None):
+    """产出一份完整快照。**任何单源失败都不会让本函数抛。**"""
+    sources = {}
+
+    digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
+    sweep_out, sources["usage"] = probe(A_usage.sweep)
+    comps, sources["health"] = probe(A_health.components)
+    roster, sources["team"] = probe(A_team.roster)
+    mem, sources["memory"] = probe(A_memory.index)
+    nb, sources["notebook"] = probe(A_notebook.index)
+    foc, sources["focus"] = probe(A_focus.read)
+
+    snap = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at": _now(),
+        "generator": generator,
+        "applied_intents": list(applied_intents or []),
+        "sources": sources,
+
+        # 顶条:唯一无系统源的一块;读不到就是空态,前端不许拿假数据占位
+        "focus": foc or EMPTY_FOCUS,
+
+        # 最高价值块:blocked 卡 + gate 事件确定性派生
+        "decision_queue": W.decision_queue(digest) if digest else [],
+
+        "work_pipeline": W.pipeline(digest) if digest else dict(EMPTY_PIPELINE),
+        "cost": W.cost(sweep_out) if sweep_out else {},
+        "health": {"components": comps or [], "summary": A_health.summary(comps or [])},
+        "learning": {"memory": mem or [], "notebook": nb or []},
+        "team": {"roster": roster or []},
+
+        # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
+        "opportunity": [],
+    }
+    if sweep_out:
+        snap["cost"]["_probes"] = A_usage.probe_status(sweep_out)
+    return snap
+
+
+def selftest():
+    """裸 host 上也必须全绿——这正是"可用性不做乘法"的验收。"""
+    ok, fail = 0, []
+
+    def chk(name, cond):
+        nonlocal ok
+        if cond:
+            ok += 1
+        else:
+            fail.append(name)
+
+    snap = build()
+    chk("build 不抛", isinstance(snap, dict))
+    chk("schema_version", snap["schema_version"] == SCHEMA_VERSION)
+    chk("七个源都有 ok 标记", len(snap["sources"]) == 7
+        and all("ok" in v for v in snap["sources"].values()))
+    chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
+    chk("单源失败不影响结构", all(k in snap for k in
+        ("focus", "decision_queue", "work_pipeline", "cost", "health", "learning", "team")))
+
+    # 白名单:构造性保证——喂脏数据进去,多余字段出不来
+    dirty = {"board": "b", "cursor": 1, "ready": [], "running": [], "blocked": [
+        {"id": 1, "title": "t", "assignee": "a", "status": "blocked", "priority": 3,
+         "secret": "SHOULD-NOT-LEAK", "body": "正文不许出"}],
+        "recent_events": [], "text": "预渲染大段中文不许出"}
+    pipe = W.pipeline(dirty)
+    chk("卡只出五字段", set(pipe["blocked"][0]) == set(W.CARD_KEYS))
+    chk("digest 的 text 不出", "text" not in pipe)
+
+    chk("成本只留数值", W.numbers_only({"a": 1, "b": "字符串不许出", "c": {"d": 2.5}})
+        == {"a": 1, "c": {"d": 2.5}})
+    chk("探头失败只留布尔", W.numbers_only({"p": {"__error__": "boom"}})
+        == {"p": {"__failed__": True}})
+
+    dq = W.decision_queue(dirty)
+    chk("blocked 卡进待裁决队列", len(dq) == 1 and dq[0]["kind"] == "blocked")
+    chk("队列条目守四字段契约",
+        all(k in dq[0] for k in ("summary", "evidence_ref", "action_ref", "guide")))
+
+    print(f"snapshot selftest: {ok} 过 · {len(fail)} 败")
+    for f in fail:
+        print(f"  ✗ {f}")
+    return not fail

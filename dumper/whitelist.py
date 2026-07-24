@@ -1,0 +1,153 @@
+"""dumper · whitelist — 显式字段白名单。**快照只能由本模块构造。**
+
+不变式(PLAN §4.3):不允许"把对象序列化出去再删几个字段"——本模块 pick 什么,快照里就只有什么。
+多出来的字段进不去,是**构造**上的保证,不是过滤上的保证。
+
+两条内容红线:
+  · **只记计数,不记内容** —— 成本类一律只留数值叶子,字符串全丢(`numbers_only`)。
+  · **只带索引,不带正文** —— memory / notebook / team 只出名字与时间,**绝不出正文**。
+    (面板要改 memory 是靠【写意图】,不是靠先把正文displayed 出来;见 ADR 0063 意图流。)
+"""
+
+# ── 看板 ────────────────────────────────────────────────────────────────────
+CARD_KEYS = ("id", "title", "assignee", "status", "priority")
+EVENT_KEYS = ("id", "card", "kind", "created_at")
+
+_SEV = {1: "high", 2: "high", 3: "medium", 4: "low", 5: "low"}
+
+
+def card(c):
+    return {k: c.get(k) for k in CARD_KEYS}
+
+
+def event(e):
+    out = {k: e.get(k) for k in EVENT_KEYS}
+    # payload 整体不出;只放行 discovery/gate 的 need 一个键(digest 自己也只用它)
+    need = (e.get("payload") or {}).get("need") if isinstance(e.get("payload"), dict) else None
+    if need:
+        out["need"] = str(need)[:200]
+    return out
+
+
+def pipeline(digest):
+    """`board_digest()` → work_pipeline。注意:digest 的 `text` 字段是预渲染中文大段,**不出**。"""
+    d = digest or {}
+    return {
+        "board": d.get("board"),
+        "cursor": d.get("cursor"),
+        "ready": [card(c) for c in (d.get("ready") or [])],
+        "running": [card(c) for c in (d.get("running") or [])],
+        "blocked": [card(c) for c in (d.get("blocked") or [])],
+        "recent_events": [event(e) for e in (d.get("recent_events") or [])],
+    }
+
+
+def _sev(priority):
+    try:
+        return _SEV.get(int(priority), "medium")
+    except (TypeError, ValueError):
+        return "medium"
+
+
+def decision_queue(digest):
+    """派生「等你 YES」(FIELD-MAP §1.2)。
+
+    底层没有专门的 status,但语义是现成的:`kanban_block()` 的定义就是
+    "Block on the HITL gate / uncertainty. CC stops, **founder decides**",
+    `board_digest` 里 blocked 那栏的标签直接是"⚠ 等审批"。故 blocked 卡 + gate 事件
+    **就是**待裁决队列,派生是确定性的。
+
+    成本异常暂不进队列——阈值未定,拍脑袋的阈值会天天误报,反噬带宽第一(ADR 0062 裁决 B)。
+    """
+    d = digest or {}
+    board = d.get("board")
+    out = []
+    for c in d.get("blocked") or []:
+        out.append({
+            "id": f"card-{c.get('id')}",
+            "kind": "blocked",
+            "severity": _sev(c.get("priority")),
+            "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",
+            "evidence_ref": f"kanban://{board}/{c.get('id')}",
+            "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+            "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进",
+        })
+    for e in d.get("recent_events") or []:
+        if e.get("kind") != "gate":
+            continue
+        out.append({
+            "id": f"gate-{e.get('id')}",
+            "kind": "hard_gate",
+            "severity": "high",
+            "summary": f"卡 {e.get('card')} 触发硬门(HITL gate),等你放行",
+            "evidence_ref": f"kanban://{board}/{e.get('card')}",
+            "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block",
+            "guide": "确认门条件后放行或驳回;不放行则该卡停在原地",
+        })
+    return out
+
+
+# ── 成本:只留数值,丢弃一切字符串 ────────────────────────────────────────────
+def numbers_only(obj, _depth=0):
+    """递归只保留数值叶子(int/float/bool),字符串与其他类型一律丢弃。
+
+    这条规则让「只记计数,不记内容」成为**构造性**保证:无论底层 usage 探头的形状怎么变、
+    将来多出什么字段,字符串都出不去。深度上限防病态结构。
+    """
+    if _depth > 6:
+        return None
+    if isinstance(obj, bool) or isinstance(obj, (int, float)):
+        return obj
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k == "__error__":          # 探头失败标记:保留布尔化的事实,不带原文
+                out["__failed__"] = True
+                continue
+            got = numbers_only(v, _depth + 1)
+            if got is not None and got != {}:
+                out[str(k)[:64]] = got
+        return out
+    if isinstance(obj, (list, tuple)):
+        # 列表只保留"有多少个",不保留内容
+        return {"count": len(obj)}
+    return None
+
+
+def cost(sweep_out):
+    return numbers_only(sweep_out or {})
+
+
+# ── 健康 ────────────────────────────────────────────────────────────────────
+def health_component(name, comp, state, detail):
+    return {
+        "name": name,
+        "layer": (comp or {}).get("layer"),
+        "area": (comp or {}).get("area"),
+        "critical": bool((comp or {}).get("critical")),
+        "state": state,                      # ok | red | skip
+        "detail": (detail or "")[:200],
+    }
+
+
+# ── 索引类:只出名字与时间,绝不出正文 ────────────────────────────────────────
+def index_entry(e):
+    """memory / notebook / team 的条目——**只带索引**。
+
+    正文永不进快照(ADR 0062 metadata-only)。面板要改 memory 是靠写【意图】,
+    不是靠先把正文显示出来。
+    """
+    if isinstance(e, str):
+        return {"name": e[:200]}
+    e = e or {}
+    out = {}
+    for k in ("name", "title", "slug", "path", "scope", "role",
+              "updated_at", "mtime", "size", "bytes", "remote"):
+        v = e.get(k)
+        if v is not None:
+            out[k] = v if isinstance(v, (int, float)) else str(v)[:200]
+    return out or {"name": str(e)[:200]}
+
+
+def index(items, limit=200):
+    return [index_entry(e) for e in (items or [])[:limit]]
