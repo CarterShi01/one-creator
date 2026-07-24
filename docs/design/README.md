@@ -65,7 +65,7 @@ last_reconciled: "2026-06-18"
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
 | [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 |
-| [`opc-cockpit.md`](opc-cockpit.md) | OPC Cockpit — 带宽有界的感知+动作 tip · 一脊两面(PC/手机)· 域可插拔 · 系统导航 bot — 🟡draft | 0062 |
+| [`opc-cockpit.md`](opc-cockpit.md) | OPC Cockpit — 带宽有界的感知+动作 tip · 一脊两面(PC/手机)· 域可插拔 · 系统导航 bot — 🟡draft | 0062, 0063 |
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`system-model.md`](system-model.md) | OC 系统模型 — 总览(章节地图) | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 |
