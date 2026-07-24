@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-07-25T02:22:39+08:00",
+  "generator": "fixture(满数据样本,非真实快照)",
+  "is_fixture": true,
+  "applied_intents": [
+    "it-20260725-0001"
+  ],
+  "sources": {
+    "kanban": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    },
+    "usage": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    },
+    "health": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    },
+    "team": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    },
+    "memory": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    },
+    "notebook": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    },
+    "focus": {
+      "ok": true,
+      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "error": null
+    }
+  },
+  "focus": {
+    "main_thread": "OPC Cockpit Phase 1 落地",
+    "week_top": [
+      "M1 dumper 上脑宿主",
+      "M3 第一屏定稿",
+      "bus 保留策略实测"
+    ],
+    "not_doing": [
+      "飞书推送",
+      "秒级实时",
+      "team/memory 之外的双向写"
+    ]
+  },
+  "decision_queue": [
+    {
+      "id": "card-305",
+      "kind": "blocked",
+      "severity": "high",
+      "summary": "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
+      "evidence_ref": "kanban://one-creator/305",
+      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+      "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
+    },
+    {
+      "id": "card-309",
+      "kind": "blocked",
+      "severity": "high",
+      "summary": "卡 309「team 写入接 materialize api」被阻塞,等你裁决",
+      "evidence_ref": "kanban://one-creator/309",
+      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+      "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
+    },
+    {
+      "id": "gate-4818",
+      "kind": "hard_gate",
+      "severity": "high",
+      "summary": "卡 305 触发硬门(HITL gate),等你放行",
+      "evidence_ref": "kanban://one-creator/305",
+      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block",
+      "guide": "确认门条件后放行或驳回;不放行则该卡停在原地"
+    }
+  ],
+  "work_pipeline": {
+    "board": "one-creator",
+    "cursor": 4821,
+    "ready": [
+      {
+        "id": 318,
+        "title": "意图白名单补 team 分支",
+        "assignee": "dev",
+        "status": "ready",
+        "priority": 3
+      },
+      {
+        "id": 319,
+        "title": "bus 保留策略实测",
+        "assignee": "devops",
+        "status": "ready",
+        "priority": 4
+      },
+      {
+        "id": 320,
+        "title": "doctor 探头活性接入",
+        "assignee": "devops",
+        "status": "ready",
+        "priority": 3
+      }
+    ],
+    "running": [
+      {
+        "id": 312,
+        "title": "dumper 接 usage 探头",
+        "assignee": "dev",
+        "status": "running",
+        "priority": 2
+      },
+      {
+        "id": 315,
+        "title": "PC 工作台第一屏",
+        "assignee": "frontend",
+        "status": "running",
+        "priority": 2
+      }
+    ],
+    "blocked": [
+      {
+        "id": 305,
+        "title": "公网端点准入机制选型",
+        "assignee": "architect",
+        "status": "blocked",
+        "priority": 1
+      },
+      {
+        "id": 309,
+        "title": "team 写入接 materialize api",
+        "assignee": "dev",
+        "status": "blocked",
+        "priority": 2
+      }
+    ],
+    "recent_events": [
+      {
+        "id": 4818,
+        "card": 305,
+        "kind": "gate",
+        "created_at": "2026-07-25T01:40:00+08:00"
+      },
+      {
+        "id": 4819,
+        "card": 312,
+        "kind": "discovery",
+        "created_at": "2026-07-25T01:52:00+08:00",
+        "need": "gateway 探头是死件,成本只能靠 hermes 那路"
+      },
+      {
+        "id": 4820,
+        "card": 300,
+        "kind": "completed",
+        "created_at": "2026-07-25T02:01:00+08:00"
+      }
+    ]
+  },
+  "cost": {
+    "hermes": {
+      "input_tokens": 184320,
+      "output_tokens": 41207,
+      "requests": 96
+    },
+    "gateway": {
+      "__failed__": true
+    },
+    "_probes": {
+      "hermes": true,
+      "gateway": false
+    }
+  },
+  "health": {
+    "components": [
+      {
+        "name": "docker-daemon",
+        "layer": "host",
+        "area": "substrate",
+        "critical": true,
+        "state": "ok",
+        "detail": "`docker info` rc=0"
+      },
+      {
+        "name": "hermes-agent",
+        "layer": "runtime",
+        "area": "brain",
+        "critical": true,
+        "state": "ok",
+        "detail": "container 在跑"
+      },
+      {
+        "name": "brain-mcp",
+        "layer": "runtime",
+        "area": "brain",
+        "critical": true,
+        "state": "ok",
+        "detail": "container 在跑"
+      },
+      {
+        "name": "host-cron-doctor",
+        "layer": "host",
+        "area": "substrate",
+        "critical": false,
+        "state": "red",
+        "detail": "crontab 缺 'doctor.py'"
+      },
+      {
+        "name": "gateway_scrape",
+        "layer": "probe",
+        "area": "usage",
+        "critical": false,
+        "state": "red",
+        "detail": "探头无产出(ADR 0059 死件)"
+      },
+      {
+        "name": "notebook",
+        "layer": "runtime",
+        "area": "knowledge",
+        "critical": false,
+        "state": "ok",
+        "detail": ""
+      }
+    ],
+    "summary": {
+      "total": 6,
+      "red": 2,
+      "critical_red": 0
+    }
+  },
+  "learning": {
+    "memory": [
+      {
+        "name": "USER.md",
+        "bytes": 4821
+      },
+      {
+        "name": "MEMORY.md",
+        "bytes": 9134
+      },
+      {
+        "slug": "one-creator",
+        "bytes": 20481,
+        "remote": false
+      }
+    ],
+    "notebook": [
+      {
+        "name": "leverage-loop.md"
+      },
+      {
+        "name": "hermes-team-research.md"
+      },
+      {
+        "name": "cross-domain-bus.md"
+      }
+    ]
+  },
+  "team": {
+    "roster": [
+      {
+        "name": "cto"
+      },
+      {
+        "name": "architect"
+      },
+      {
+        "name": "dev"
+      },
+      {
+        "name": "frontend"
+      },
+      {
+        "name": "qa"
+      },
+      {
+        "name": "security"
+      },
+      {
+        "name": "devops"
+      },
+      {
+        "name": "pm"
+      },
+      {
+        "name": "researcher"
+      },
+      {
+        "name": "ruthless-vc"
+      },
+      {
+        "name": "team-consult"
+      },
+      {
+        "name": "team-discuss"
+      }
+    ]
+  },
+  "opportunity": []
+}

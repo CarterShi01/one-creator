@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""dumper · fixtures/make_fixture — 生成"满数据"样本快照,供前端离线开发与设计评估。
+
+**关键:它不是手写的 JSON。** 合成数据喂进**真实的** `whitelist` / `snapshot` 构造路径,
+所以样本永远不会和契约漂移——契约改了,重跑一次样本就跟着改;
+手写 JSON 则会悄悄过期,变成"照着假契约做出来的前端"。
+
+用法:
+    python3 dumper/fixtures/make_fixture.py > dumper/fixtures/populated.json
+"""
+import datetime
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import snapshot  # noqa: E402
+import whitelist as W  # noqa: E402
+
+
+def _now():
+    return datetime.datetime.now().astimezone().replace(microsecond=0).isoformat()
+
+
+# ── 合成的 board_digest 产出(形状照 kanban_tools.board_digest 的真实返回)──────
+DIGEST = {
+    "board": "one-creator",
+    "cursor": 4821,
+    "running": [
+        {"id": 312, "title": "dumper 接 usage 探头", "assignee": "dev", "status": "running", "priority": 2},
+        {"id": 315, "title": "PC 工作台第一屏", "assignee": "frontend", "status": "running", "priority": 2},
+    ],
+    "ready": [
+        {"id": 318, "title": "意图白名单补 team 分支", "assignee": "dev", "status": "ready", "priority": 3},
+        {"id": 319, "title": "bus 保留策略实测", "assignee": "devops", "status": "ready", "priority": 4},
+        {"id": 320, "title": "doctor 探头活性接入", "assignee": "devops", "status": "ready", "priority": 3},
+    ],
+    "blocked": [
+        {"id": 305, "title": "公网端点准入机制选型", "assignee": "architect", "status": "blocked", "priority": 1},
+        {"id": 309, "title": "team 写入接 materialize api", "assignee": "dev", "status": "blocked", "priority": 2},
+    ],
+    "recent_events": [
+        {"id": 4818, "card": 305, "kind": "gate", "created_at": "2026-07-25T01:40:00+08:00", "payload": None},
+        {"id": 4819, "card": 312, "kind": "discovery", "created_at": "2026-07-25T01:52:00+08:00",
+         "payload": {"need": "gateway 探头是死件,成本只能靠 hermes 那路"}},
+        {"id": 4820, "card": 300, "kind": "completed", "created_at": "2026-07-25T02:01:00+08:00", "payload": None},
+    ],
+    # 故意塞脏字段,验证白名单是【构造】而非过滤 —— 这些都不该出现在样本里
+    "text": "预渲染的中文大段,不该进快照",
+}
+
+SWEEP = {
+    "hermes": {"input_tokens": 184320, "output_tokens": 41207, "requests": 96,
+               "note": "字符串不该出现在成本里"},
+    "gateway": {"__error__": "connection refused"},
+}
+
+HEALTH = [
+    ("docker-daemon", "host", "substrate", True, "ok", "`docker info` rc=0"),
+    ("hermes-agent", "runtime", "brain", True, "ok", "container 在跑"),
+    ("brain-mcp", "runtime", "brain", True, "ok", "container 在跑"),
+    ("host-cron-doctor", "host", "substrate", False, "red", "crontab 缺 'doctor.py'"),
+    ("gateway_scrape", "probe", "usage", False, "red", "探头无产出(ADR 0059 死件)"),
+    ("notebook", "runtime", "knowledge", False, "ok", ""),
+]
+
+MEMORY = [{"name": "USER.md", "bytes": 4821}, {"name": "MEMORY.md", "bytes": 9134},
+          {"slug": "one-creator", "bytes": 20481, "remote": False}]
+NOTEBOOK = [{"name": "leverage-loop.md"}, {"name": "hermes-team-research.md"},
+            {"name": "cross-domain-bus.md"}]
+ROSTER = [{"name": n} for n in
+          ("cto", "architect", "dev", "frontend", "qa", "security", "devops",
+           "pm", "researcher", "ruthless-vc", "team-consult", "team-discuss")]
+
+
+def build():
+    now = _now()
+    okmeta = {"ok": True, "fetched_at": now, "error": None}
+    comps = [W.health_component(n, {"layer": l, "area": a, "critical": c}, s, d)
+             for n, l, a, c, s, d in HEALTH]
+
+    return {
+        "schema_version": snapshot.SCHEMA_VERSION,
+        "generated_at": now,
+        "generator": "fixture(满数据样本,非真实快照)",
+        "is_fixture": True,
+        "applied_intents": ["it-20260725-0001"],
+        "sources": {k: dict(okmeta) for k in
+                    ("kanban", "usage", "health", "team", "memory", "notebook", "focus")},
+        "focus": {
+            "main_thread": "OPC Cockpit Phase 1 落地",
+            "week_top": ["M1 dumper 上脑宿主", "M3 第一屏定稿", "bus 保留策略实测"],
+            "not_doing": ["飞书推送", "秒级实时", "team/memory 之外的双向写"],
+        },
+        "decision_queue": W.decision_queue(DIGEST),
+        "work_pipeline": W.pipeline(DIGEST),
+        "cost": dict(W.cost(SWEEP), _probes={"hermes": True, "gateway": False}),
+        "health": {"components": comps,
+                   "summary": {"total": len(comps),
+                               "red": len([c for c in comps if c["state"] == "red"]),
+                               "critical_red": len([c for c in comps
+                                                    if c["state"] == "red" and c["critical"]])}},
+        "learning": {"memory": W.index(MEMORY), "notebook": W.index(NOTEBOOK)},
+        "team": {"roster": W.index(ROSTER)},
+        "opportunity": [],          # 裁决 A:样本里也必须是空的
+    }
+
+
+if __name__ == "__main__":
+    print(json.dumps(build(), ensure_ascii=False, indent=2))
