@@ -131,11 +131,11 @@ guide         到达后做什么、完成后回写什么
 1. **Phase 2 双向 bus 的 ADR 还没写**。必须在 one-creator 侧落一篇(append-only,
    `related_to: ["0062"]`,不 supersede),把"双向发生在中立 bus、大脑始终只出站"写进档案,
    顺带处理 §5 里 bot 与 Hermes persona 的张力。**Phase 2 代码不得先于这篇 ADR。**
-2. **bus repo 的形态未定**:是否私有、防历史膨胀用覆盖式还是定期 squash、放哪个账号下。M2 时定。
+2. **bus 的保留策略未定**:仓库已建好(`CarterShi01/oc-cockpit-bus`,`brain/` 契约与 mock 已落),
+   但 `latest.json` 每 10 分钟覆盖一次、历史会持续增长——**squash / 保留策略必须在 M1 上线前定下来**,
+   否则仓库会无声膨胀。是否设为私有也一并定。
 3. **探头活性接入 doctor**:ADR-0062 要求 dumper 自身的存活要能被 doctor 看见,
    否则重蹈 `gateway_scrape` 死件覆辙。M1 时一并做。
-4. **本 repo 尚无 GitHub remote**,还是纯本地仓库;默认分支当前是 `main`
-   (one-creator 用的是 `master`,是否统一待定)。
 
 ## 8. 下一步
 
