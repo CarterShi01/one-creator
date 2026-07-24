@@ -7,15 +7,22 @@ authority:
   - "one-creator: docs/design/opc-cockpit.md"
   - "one-creator: docs/adr/0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md"
   - "one-creator: docs/adr/0063-opc-cockpit-bidirectional-bus-public-llm-bot-bounded-bus-history.md"
+  - "one-creator: docs/adr/0064-public-team-resource-service-materialization-out-governance-in-brain.md"
+  - "one-creator: docs/design/install-architecture.md §2.1"
 ---
 
 # OPC Cockpit 执行计划
 
 ## 0. 这份文档是什么
 
-设计权威在 one-creator repo:方向由 `docs/design/opc-cockpit.md` 定,边界由 **ADR-0062 + ADR-0063** 定。
-本文只回答**怎么落地**——两条数据流、里程碑、接口契约、哪台机器干哪段。**它不新增任何设计决策**;
-凡与上述文档冲突处,以那些为准。
+设计权威在 one-creator repo:方向由 `docs/design/opc-cockpit.md` 与 `install-architecture.md` 定,
+边界由 **ADR-0062 + 0063 + 0064** 定。本文只回答**怎么落地**——两条数据流、里程碑、接口契约、
+哪台机器干哪段。**它不新增任何设计决策**;凡与上述文档冲突处,以那些为准。
+
+**本仓库装两个服务**(ADR-0064):**Cockpit 面板**(§1–§7)与 **team 资源服务**(§8)。
+它们**同仓但独立**——不共享进程、不互相 import,只共用极少量准入/配置代码。
+这不是洁癖:两者的载体、受众、内容量级都不同,一旦互相依赖,消毒边界就会糊掉,
+而"分开"正是 0064 选一机两服务而非合并的理由。
 
 ## 1. 不可越的边界(实现期反复对照)
 
@@ -164,7 +171,62 @@ bus 是**私有**仓库,故两台机都必须持有访问凭据。**怎么发这
 - 两把 key 都**只对 bus**;**任何一台机都不得持有能访问 one-creator 的 key**
   (北京机尤其——公网机碰不到私域脑的代码与全部 ADR)。
 
-## 8. 下一步
+## 8. 第二条线:team 资源服务(ADR-0064)
+
+让任意机器上的手(CC/Codex 等)**不必进 tailnet** 就能 `oc join/sync` 消费 team 资源。
+
+### 8.1 切法(一份资源两个地方)
+
+```text
+私域(大脑)                                   公网(北京机)
+  team/core/*.yaml  声明 = 真相源
+  四类资源治理 / meta profile(hand:none)
+  一切【裁决】                   ──compile──▶  内容哈希 per-hand bundle ──▶ 只读端点 ──▶ 任意机器的手
+                                 (物化产物)                                 ▲ 应用层准入
+  ◀── 推荐(.oc-suggestions.json 台账)───────────────────────────────────────┘
+```
+
+**公网那份是派生物,不是声明源**——所以"一份资源两个地方"不破"不做第三真相源"。
+
+### 8.2 仓内布局(两服务不互相 import)
+
+```text
+opc/         服务一:Cockpit(面板 + bot)—— §1–§8
+teamsvc/     服务二:team 资源服务(bundle 只读端点 + 准入 + 推荐回流)
+shared/      仅准入/配置等极少量共用代码,保持极薄;禁止业务逻辑下沉
+deploy/      两个独立单元(systemd/compose 各一),不合进一个进程
+```
+
+**CI 应守一条**:`opc/` 与 `teamsvc/` 之间**零互相 import**。
+
+### 8.3 里程碑(T 线,与 M 线并行)
+
+| | 里程碑 | 产出 | 落在哪个 repo |
+|---|---|---|---|
+| **T0** | 契约 spike | 端点 API 面(`GET /bundle/<hand>` + manifest,照搬私域那条只读路由)· 准入机制选型(token / mTLS / 客户端 key)· bundle 送达通道选型 | `oc-cockpit` |
+| **T1** | **secret-free CI 守** | 编译产物扫描,发现疑似凭据即红 | **`one-creator`**(编译管线在那) |
+| **T2** | 公网端点 | 只读 GET + 准入 + key 发放/吊销 | `oc-cockpit/teamsvc` |
+| **T3** | 推荐回流 | 收建议 → 写 `.oc-suggestions.json` 台账 → 私域 pull 后由大脑/创始人裁决 | `oc-cockpit/teamsvc` |
+| **T4** | 上线 | 北京机第二个服务单元 + 一台外部手全流程 `oc join` 走通 | 部署 |
+
+**T1 优先级高于 T2**,理由见 §8.4——端点一开,`secret-free` 就成了唯一防线,而守它的东西现在不存在。
+
+### 8.4 这条线新长出来的风险
+
+`secret-free` 这条不变式**地位变了**。过去它有 tailnet 兜底、是双保险之一;
+端点上公网后它成了**唯一的内容侧防线**——某次编译若不慎把 key 渲染进 bundle,
+过去只泄漏给私域内的手,现在直接泄漏到公网。
+
+**而守它的 CI 检查目前并不存在。** 这是 0064 带出来的**必做项,不是可选项**(= T1)。
+
+### 8.5 机器边界
+
+| | 开发 | 运行 |
+|---|---|---|
+| T0 / T2 / T3 | 任意开发机(含本机) | 仅北京公网机 |
+| **T1** | 任意开发机 | **随 one-creator 的编译管线**(脑宿主 / CI) |
+
+## 9. 下一步
 
 按 `opc-cockpit.md` §11:**先做 M0 的 discovery spike,不要直接写前端**。
 优先级:状态压缩和路由 > PC 信息密度 > 手机面 > bot 导航 > 视觉完整度 > 复杂写操作。
