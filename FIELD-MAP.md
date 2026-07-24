@@ -120,20 +120,23 @@ ADR-0062 裁决 A 已明确:`Opportunity/Bet/Experiment/Outcome` 的 system-of-r
 
 ## 2. M0 挖出的缺口(必须先补,否则前端做空中楼阁)
 
-### 2.1 `focus` 无处安放 —— 需要定一个落点
+### 2.1 `focus` 无处安放 —— 落点已定:`dumper/focus.yaml`
 
-设计承认它是手动数据,但没定文件位置。**建议**:one-creator 里一个 `focus.yaml`(人工编辑、随 repo 走),
-dumper 读它填进快照。理由:它是创始人自己维护的状态,天然属于私域声明层,和 `team/core/*.yaml` 同类。
+设计承认它是手动数据,但没定文件位置。**已定(2026-07-25)**:one-creator 的 `dumper/focus.yaml`,
+人工编辑、随 repo 走,dumper 读它填进快照。它是本目录唯一的手写数据。
 
-**在它落地前,前端的 Focus 顶条必须做空态**,不能用假数据占位。
+**在它建立前,前端的 Focus 顶条必须做空态**,不能用假数据占位。
 
-### 2.2 `doctor.py` 缺机器可读输出 —— 需要加 `--json`
+### 2.2 `doctor.py` 无机器可读输出 —— 不改它,import 当库用
 
-内部已有 `(state, detail)` 结构,只是没导出。加一个 `--json` 输出
-`[{name, layer, critical, state, detail}]` 即可,**改动很小且不影响现有人类输出**。
+原方案是给它加 `--json`。**已放弃**:创始人定下"不改 one-creator 其他目录的代码"。
 
-⚠ 但 `doctor.py` 属于 one-creator 的只读运维脚本,**改它要走 one-creator 侧的正常评审**,
-不在 `oc-cockpit` 这边动。
+**改用**:`dumper/` 直接 `import doctor`,自己读 `infra/system.yaml` 后逐组件调
+**`doctor.run_check(check) → (state, detail)`**(`state ∈ ok|red|skip`),拿到完全结构化的结果。
+`doctor.py` 有 `if __name__ == "__main__"` 守卫,可安全 import,**一个字都不用改**。
+
+⚠ **代价**:这依赖 `run_check` 这个**未声明为公开 API** 的函数,它变了 dumper 会坏。
+但属只读耦合,优于改文件或解析 stdout。dumper 侧应对它加一个契约测试,变了能第一时间发现。
 
 ### 2.3 成本异常的阈值未定
 
@@ -158,15 +161,18 @@ Decision Queue 想收"成本异常",但没有阈值定义。**建议第一版不
 | Cost | **有源** | `sweep()` 已吐 JSON,且天然带 per-probe 存活 |
 | Learning / team / memory | **有源** | recall_* 系列 |
 | Decision Queue | **派生** | blocked 卡 + gate 事件(确定性);成本异常暂不做 |
-| System Health | **有源但读不了** | 需给 `doctor.py` 加 `--json`(§2.2) |
-| Focus | **无源** | 需定落点(§2.1);在此之前前端做空态 |
+| System Health | **有源** | `import doctor; doctor.run_check()`,不改它(§2.2) |
+| Focus | **无源** | 落点已定 `dumper/focus.yaml`;建立前前端做空态(§2.1) |
 | Opportunity | **无源** | 裁决 A,恒空占位 |
 
-**结论:七块里五块可以立刻开工,一块(Health)等一个小改动,两块(Focus/Opportunity)前端先做空态。**
+**结论:七块里六块可以立刻开工**,只有 Focus 需要先建一个手写文件,Opportunity 恒空。
 没有任何一个字段的真相源落在 Cockpit 自己身上——**M0 完成判据达成**。
 
 ## 4. 下一步
 
 1. 按本表修正 bus 上 mock 快照的结构(让它反映真实可得性,而不是我最初的猜测)。
-2. §2.1 / §2.2 两个缺口需要在 one-creator 侧动,提给创始人定。
+2. 建 `dumper/focus.yaml`(§2.1);Health 已不需要改 one-creator(§2.2)。
 3. 之后 M1a 可以照本表直接写 dumper——白名单已经在这里。
+
+> **本表受一条硬约束**(创始人定,2026-07-25):one-creator 侧只在一级目录 `dumper/` 里加代码,
+> **只读其他目录、不改其他目录**。若某字段只有"改底层"一条路可走,**先不做**,报给创始人定。

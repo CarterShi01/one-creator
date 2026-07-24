@@ -125,6 +125,24 @@ authority:
   (ADR-0063;`opc-cockpit.md` §3.4 原"复用 Hermes 创始人 persona(:8932)"已作废)。bot 因此没有人格皮。
 - **包分层**:照 `opc-cockpit.md` §9 的 `opc/` 树(`domain / adapters / projections / api / web`),
   `opc/` 是本 repo 的包根。
+- **one-creator 侧的落点:全部收拢在一级目录 `dumper/`**(创始人定,2026-07-25)。
+  它是**脑 ↔ 面板经 bus 交互的唯一集合地**;M1a/M1b 的代码、白名单、fixture 都只住这里。
+
+```text
+one-creator/dumper/
+  README.md        这个目录是什么 + 只读纪律
+  dump.py          M1a:读真相源 → brain/latest.json → 覆盖式推 bus 的 brain 分支
+  apply.py         M1b:pull bus 的 cockpit 分支 → 白名单校验 → 经既有控制面应用 → 回写 ack
+  whitelist.py     字段白名单(= FIELD-MAP.md)+ 意图白名单
+  adapters/        各真相源的【只读】适配器(kanban / usage / health / team / memory / notebook)
+  focus.yaml       手动维护的焦点 / 不做清单(本目录唯一的手写数据,见 FIELD-MAP §2.1)
+  fixtures/        离线测试样本(本机即可跑,不需脑宿主)
+```
+
+> **`dumper/` 的只读纪律(硬约束)**:**只读其他目录,不改其他目录。**
+> 所有对底层的访问一律经**既有公开读面**——`board_digest()` / `sweep()` / `recall_*` /
+> `import doctor; doctor.run_check()`——**不 patch、不改签名、不新增侵入式钩子**。
+> 任何"需要改 one-creator 其他目录才能做"的事,一律先停下来报给创始人,不擅自动。
 
 ## 6. 机器边界
 
@@ -204,12 +222,17 @@ deploy/      两个独立单元(systemd/compose 各一),不合进一个进程
 | | 里程碑 | 产出 | 落在哪个 repo |
 |---|---|---|---|
 | **T0** | 契约 spike | 端点 API 面(`GET /bundle/<hand>` + manifest,照搬私域那条只读路由)· 准入机制选型(token / mTLS / 客户端 key)· bundle 送达通道选型 | `oc-cockpit` |
-| **T1** | **secret-free CI 守** | 编译产物扫描,发现疑似凭据即红 | **`one-creator`**(编译管线在那) |
+| **T1** | **secret-free CI 守** | 编译产物扫描,发现疑似凭据即红 | **`one-creator`** —— ⚠ **暂缓**,见下 |
 | **T2** | 公网端点 | 只读 GET + 准入 + key 发放/吊销 | `oc-cockpit/teamsvc` |
 | **T3** | 推荐回流 | 收建议 → 写 `.oc-suggestions.json` 台账 → 私域 pull 后由大脑/创始人裁决 | `oc-cockpit/teamsvc` |
 | **T4** | 上线 | 北京机第二个服务单元 + 一台外部手全流程 `oc join` 走通 | 部署 |
 
 **T1 优先级高于 T2**,理由见 §8.4——端点一开,`secret-free` 就成了唯一防线,而守它的东西现在不存在。
+
+> ⚠ **T1 当前被"不改 one-creator 其他目录"这条约束挡住**:它要挂进**编译管线/CI**,
+> 而那不在 `dumper/` 里。按创始人的"做不到的就先不做",**T1 暂缓**。
+> **后果必须记清楚:T1 不做 → T2 就不能开**,否则公网端点在没有任何内容侧防线的情况下裸奔。
+> 这不是可以绕过去的排序问题,是硬依赖。要推进 T 线,得先由创始人放行"动编译管线/CI"这一次。
 
 ### 8.4 这条线新长出来的风险
 
