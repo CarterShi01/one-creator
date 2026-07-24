@@ -67,8 +67,13 @@ export function Sev({ level }: { level: string }) {
 }
 
 /**
- * 引用/路由行 —— 守设计 §4.1 的四字段契约。
- * 面板只给"去哪",不代执行(tip 是遥控器,不是数据库)。
+ * 引用/路由 —— 守设计 §4.1 的四字段契约,但**默认折叠**。
+ *
+ * 契约要求这三个引用**存在**,不等于要在第一屏**全部铺开**:
+ * 「压缩优先于完整」+ 带宽第一意味着第一眼只该看到"这是什么、要不要紧",
+ * "去哪、到了做什么"是决定要处理之后才需要的。三条全展开会让 3 个条目吃掉整屏。
+ *
+ * 面板只给"去哪",从不代执行(tip 是遥控器,不是数据库)。
  */
 export function Refs({
   evidence,
@@ -80,19 +85,25 @@ export function Refs({
   guide: string;
 }) {
   return (
-    <dl className="mt-2 space-y-0.5 text-[11px] text-calm">
-      <div>
-        <dt className="inline font-medium">证据 </dt>
-        <dd className="inline break-all">{evidence}</dd>
-      </div>
-      <div>
-        <dt className="inline font-medium">去哪做 </dt>
-        <dd className="inline break-all">{action}</dd>
-      </div>
-      <div>
-        <dt className="inline font-medium">到了做什么 </dt>
-        <dd className="inline">{guide}</dd>
-      </div>
-    </dl>
+    <details className="group mt-1.5">
+      <summary className="cursor-pointer list-none text-[11px] text-calm hover:text-neutral-700 dark:hover:text-neutral-300">
+        <span className="group-open:hidden">去哪处理 ▸</span>
+        <span className="hidden group-open:inline">收起 ▾</span>
+      </summary>
+      <dl className="mt-1 space-y-0.5 text-[11px] text-calm">
+        <div>
+          <dt className="inline font-medium">证据 </dt>
+          <dd className="inline break-all">{evidence}</dd>
+        </div>
+        <div>
+          <dt className="inline font-medium">去哪做 </dt>
+          <dd className="inline break-all">{action}</dd>
+        </div>
+        <div>
+          <dt className="inline font-medium">到了做什么 </dt>
+          <dd className="inline">{guide}</dd>
+        </div>
+      </dl>
+    </details>
   );
 }

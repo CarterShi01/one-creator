@@ -37,6 +37,8 @@ export type Snapshot = {
   schema_version: number;
   generated_at: string;
   generator: string;
+  /** 样本数据标记 —— 有它就必须在界面上显著提示,绝不能让假数据看起来像真的 */
+  is_fixture?: boolean;
   applied_intents: string[];
   sources: Record<string, SourceMeta>;
   focus: { main_thread: string; week_top: string[]; not_doing: string[] };
@@ -64,6 +66,18 @@ function snapshotPath(): string {
   );
 }
 
+/**
+ * 开发期的满数据样本 —— 让第一屏的设计**可评估**(真实快照里多数源常常是空的)。
+ *
+ * 只在非 production 下回落,且样本自带 `is_fixture`,界面必须显著标注。
+ * 生产环境绝不回落:读不到就是读不到,宁可报错也不能拿样本冒充真相。
+ */
+function fixturePath(): string {
+  return path.join(
+    process.cwd(), "..", "..", "..", "one-creator", "dumper", "fixtures", "populated.json"
+  );
+}
+
 export type LoadResult =
   | { ok: true; snap: Snapshot; ageMinutes: number; stale: boolean }
   | { ok: false; error: string };
@@ -71,14 +85,25 @@ export type LoadResult =
 /** 超过这个分钟数就认为 dumper 可能死了(cron 是 10 分钟一轮)。 */
 export const STALE_AFTER_MIN = 30;
 
+async function readAt(p: string): Promise<LoadResult> {
+  const raw = await fs.readFile(p, "utf-8");
+  const snap = JSON.parse(raw) as Snapshot;
+  const age = (Date.now() - new Date(snap.generated_at).getTime()) / 60000;
+  return { ok: true, snap, ageMinutes: age, stale: age > STALE_AFTER_MIN };
+}
+
 export async function loadSnapshot(): Promise<LoadResult> {
   const p = snapshotPath();
   try {
-    const raw = await fs.readFile(p, "utf-8");
-    const snap = JSON.parse(raw) as Snapshot;
-    const age = (Date.now() - new Date(snap.generated_at).getTime()) / 60000;
-    return { ok: true, snap, ageMinutes: age, stale: age > STALE_AFTER_MIN };
+    return await readAt(p);
   } catch (e) {
+    if (process.env.NODE_ENV !== "production" && !process.env.OC_BUS_SNAPSHOT) {
+      try {
+        return await readAt(fixturePath()); // 开发期回落到样本(自带 is_fixture 标记)
+      } catch {
+        /* 样本也没有就落到下面报错 */
+      }
+    }
     return { ok: false, error: `${(e as Error).message}(路径:${p})` };
   }
 }
