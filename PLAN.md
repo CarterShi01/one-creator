@@ -121,13 +121,25 @@ authority:
 
 ## 6. 机器边界
 
-| 里程碑 | 在哪台机 | 原因 |
-|---|---|---|
-| M0 / M2 / M3 / M4 | **本机(Windows + WSL)** | 纯前端与契约,靠 mock `latest.json` 即可 |
-| **M1a / M1b** | **私域大脑机(Ubuntu 主控)** | dumper 要读 brain-mcp / kanban / usage;applier 要写 team / memory,只有私域够得着 |
-| **M5** | **北京公网机** | 部署落点 |
+**先分清"开发"和"运行"——两者的机器约束完全不同。** 把里程碑整个钉在某台机上是错的:
+代码写在哪台机没有约束(one-creator 仓库可在任意开发机 clone),受约束的只有**运行**。
 
-**单靠本机无法端到端上线**——这是信任域切开的必然,不是缺陷。本机能做完 M0/M2/M3/M4。
+| 里程碑 | 开发(写代码 + fixture 测试) | 运行(对真实数据/上线) |
+|---|---|---|
+| M0 / M2 / M3 / M4 | **任意开发机**(含本机) | 同左——靠 mock `latest.json`,无外部依赖 |
+| **M1a / M1b** | **任意开发机**(含本机) | **仅脑宿主** |
+| **M5** | **任意开发机**(含本机) | **仅北京公网机** |
+
+**为什么 M1a/M1b 只能在脑宿主"运行"**:大脑是一组容器(`oc-hermes-agent` / `oc-brain-mcp` /
+`oc-hermes-webui` / `oc-brain-mcp-orchestrator`)加状态(`hermes-home` / `kanban.db`),
+只在那台机上跑(见 one-creator `infra/system.yaml`)。dumper 要读它们、applier 要写 team/memory,
+都得在那台机上才够得着。
+
+**但 M1a/M1b 的代码完全可以在本机写**:`brain-mcp/` 的源码就在 one-creator 仓库里,
+可以照真实 schema 写 adapter,并用 **fixture 测试**(与 M3/M4 用 mock 快照同一个手法)。
+真正必须在脑宿主发生的只有:装 cron、跑第一次真实 dump、验证白名单对真实 team/memory 生效。
+
+**单靠本机无法端到端上线**(信任域切开的必然),但**本机能把全部五个里程碑的代码都写完**。
 
 ## 7. 未决事项
 
