@@ -43,7 +43,7 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`info-interaction-gateway.md`](info-interaction-gateway.md) | B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀 | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-inbound.md`](info-interaction-inbound.md) | A线入站 — 原生 adapter · 单写者总线 · 连接器(原生/LangBot/RSSHub) | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-officer.md`](info-interaction-officer.md) | 信息交互官 — charter · 四步职责 · 门 · 物化与 active profile 绑定 | 0044 |
-| [`install-architecture.md`](install-architecture.md) | 安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门) | 0055 · 0040 · 0013 · 0007 · 0034 · 0036 |
+| [`install-architecture.md`](install-architecture.md) | 安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门) | 0055 · 0040 · 0013 · 0007 · 0034 · 0036 · 0064 |
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):两条入口,一个资源中心 |  |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 |

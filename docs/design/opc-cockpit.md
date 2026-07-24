@@ -2,7 +2,7 @@
 doc: design
 title: "OPC Cockpit — 带宽有界的感知+动作 tip · 一脊两面(PC/手机)· 域可插拔 · 系统导航 bot"
 status: draft
-adrs: ["0062", "0063"]
+adrs: ["0062", "0063", "0064"]
 last_reconciled: "2026-07-25"
 ---
 
@@ -320,6 +320,12 @@ CTO 处理已通过机会门的执行拆解。
 全部 ADR)拖上公网。下面的 `opc/` 树是 **`oc-cockpit` repo 内部**的包分层(`opc/` = 包根),不是 one-creator
 的子目录;系统接入(`oc.enjoyapier.cloud` nginx 站点 / 部署 compose / §6.2 快照总线 glue)按 `notebook` /
 `studio.*` 先例归 one-creator `infra/`。
+
+**北京机上不止一个服务(ADR-0064)**:同一台公网机还跑一个 **team 资源服务**(把 ADR-0055 的
+per-hand bundle 分发端点送到公网,让任意机器的手不必进 tailnet 也能 `oc join/sync`)。
+**两个独立服务、代码同仓 `oc-cockpit`**——不合并成一个服务,因为载体(git 快照 vs HTTP bundle)、
+受众(创始人一人 vs 其他的手)、内容量级(metadata-only vs bundle 全文)全不同,合并会让消毒边界糊掉;
+同仓则是为了不让仓库数量膨胀。详见 `install-architecture.md` §2.1。
 
 先做薄 read model,再做对象状态机;bot 与两个前端面共用同一 api。
 

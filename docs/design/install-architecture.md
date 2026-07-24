@@ -3,8 +3,8 @@ doc: design
 title: "安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门)"
 status: current
 canon: install-distribution
-adrs: ["0055", "0040", "0013", "0007", "0034", "0036"]
-last_reconciled: "2026-07-04"
+adrs: ["0055", "0040", "0013", "0007", "0034", "0036", "0064"]
+last_reconciled: "2026-07-25"
 ---
 
 # 安装与分发平面(install plane)
@@ -74,15 +74,45 @@ git-as-transport 的不优雅,和 HTTP-from-brain 为什么对:
 
 | 维度 | git 运输(现状) | 从脑拉 bundle(目标) |
 |---|---|---|
-| partner 机器需要 | repo + git + GitHub 凭证 + 知道路径 | **只需能连脑(tailnet,本来就要)** |
+| partner 机器需要 | repo + git + GitHub 凭证 + 知道路径 | **只需能连一个端点**(私域手走 tailnet;公网手走公网端点 + 应用层准入,见 §2.1) |
 | 权威一致性 | 分发绕经"第三方介质" | **分发跟随权威**(脑=单一真相源/单写者) |
 | 版本 | repo SHA(源码≠制品) | **制品内容哈希**(`oc sync` 天然"已最新 no-op") |
 | repo-less 机(Windows Codex 盒) | a-win 临时 ship(拓扑外) | 同一条正路(`oc join`) |
-| 信任分区 | 需另行约束 | 端点只在 tailnet 私域;bundle **secret-free**(不变式) |
+| 信任分区 | 需另行约束 | 私域端点在 tailnet;**公网端点靠应用层准入**;bundle **secret-free**(不变式,两端都守) |
 
 **已决(2026-07-02 创始人拍)**:分发端点 = **brain-mcp 加一条只读 GET 路由**(手↔脑既有信任线、零新组件);agentgateway 备选弃(多一跳,bundle 请求本质是手↔脑契约的一部分)。
 
 **同机 fast-path**:founder 本机(=脑机)上,`oc` 直读 `team/.gen/bundles/`(免 HTTP)——同一 bundle 契约,零网络依赖。**本地与远程是同一管线的近/远两端,不是两条管线**;远程 = 同一 bundle 送得更远。
+
+### 2.1 公网端点(ADR-0064):同一条管线更远的一端
+
+team 资源今天困在私域,**不是因为它本该私密,而是因为它与 Hermes 绑定**——上面那句"只需能连脑
+(tailnet,本来就要)"对**公网上的手**不成立。故在私域端点之外**新增一个公网只读端点**,让任意机器
+的手(CC/Codex 等)不必进 tailnet 也能 `oc join/sync`。
+
+**切法:物化出去,治理留下。**
+
+```text
+私域(大脑)                                    公网(北京机)
+  team/core/*.yaml   声明 = 真相源
+  四类资源的治理 / meta profile(hand:none)
+  一切【裁决】                    ──compile──▶  内容哈希 per-hand bundle ──▶ 只读端点 ──▶ 任意机器的手
+                                  (物化产物)                                  ▲ 应用层准入
+  ◀── 推荐(.oc-suggestions.json 台账)────────────────────────────────────────┘
+```
+
+- **不破"不做第三真相源"**:公网那份是**确定性编译的派生物**、内容寻址,不是声明源。
+  真相与治理一寸未让(同 ADR-0062"投影不持真相"一条线)。**一份资源两个地方:真相在私域、产物在公网。**
+- **准入换层**:tailnet 提供的是**网络层**准入;公网端点必须换上等价的**应用层准入**
+  (客户端 key/token)。**`secret-free` 与准入两条不变式并存,缺一不可**——
+  `secret-free ≠ 可公开`:bundle 含 skill/prompt/profile 正文,即思维资产本身。
+- **范围**:bundle **全量可读**,不切"可公开子集"——子集边界算不准、随 team 演进不断返工,
+  **漏切一次就是泄漏**;准入则是边界清晰、可测试、可吊销的一道机制。
+- **写侧只收推荐**:公网不做裁决,建议经 team-suggestions 已有的 `.oc-suggestions.json` 台账回流,
+  由大脑/创始人裁决(同 ADR-0063"公网写意图不写真相")。
+- **部署**:北京机**一台机、两个独立服务**(Cockpit 面板 / team 资源服务),**代码同仓** `oc-cockpit`。
+  不合并成一个服务:载体(git 快照 vs HTTP bundle)、受众(创始人一人 vs 其他的手)、
+  内容量级(metadata-only vs bundle 全文)全不同,合并会让消毒边界糊掉。
 
 ## 3. 管线五段 + 三契约
 
@@ -181,7 +211,8 @@ team/
 - **安装终态逐字节不变**:任意机器 apply 后的手侧终态 == 今天本地 CC 装完的终态。内部使用逻辑(squad 门/oc-gate/全加载+运行期收窄/enable-disable 即时生效)**零改动**——ADR 0038/0039/0040 语义原样继承,本章只管"怎么送达"。
 - **接入语义继承**:锚 `.oc/project` 仍是唯一 opt-in 真相;`oc join/sync` = ADR 0040 两动词换壳。
 - **api 是唯一门**:engine 内部路径不再出现在任何消费者代码里(CI 可 grep 守:materialize 内部路径的仓外引用 = 红)。
-- **bundle secret-free**;分发端点只在 tailnet 私域;worker 默认连 :8930 失明面。
+- **bundle secret-free**(不变式,两端都守;公网端点处它是**唯一的内容侧防线**,须有 CI 守);
+  分发端点:**私域在 tailnet,公网端点靠应用层准入**(ADR-0064,见 §2.1);worker 默认连 :8930 失明面。
 - **登录 = 各机自己账号**,工具只检测、绝不搬运凭证。
 - **compile 纯函数**:引擎不碰网络/运行态;deploy 才有副作用。
 - **绝不为远程改本地**:同机 `oc join` 终态 == 今日 `oc-init` 终态;`api.deploy(hermes)` 产物 == `install-team.sh` 产物(逐字节);plain `claude` 本地用法零变化。迁移四步中**第 1–2 步只在本地全绿后,第 3 步才上远程分发**——本地(同机 CC)与 hermes(transport:none 退化实例)是管线默认路径,先于远程被验证。
