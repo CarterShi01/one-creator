@@ -64,8 +64,10 @@ HEALTH = [
     ("notebook", "runtime", "knowledge", False, "ok", ""),
 ]
 
-MEMORY = [{"name": "USER.md", "bytes": 4821}, {"name": "MEMORY.md", "bytes": 9134},
-          {"slug": "one-creator", "bytes": 20481, "remote": False}]
+# 只出项目维度(线 B 简报 §2 更正):profile 级策展快照 MEMORY.md/USER.md 不在本线范围,
+# 样本也不该带它们——否则样本和真实构造路径(adapters/memory.py)就漂移了。
+MEMORY = [{"slug": "one-creator", "bytes": 20481, "remote": False},
+          {"slug": "monge-ai", "bytes": 3092, "remote": True}]
 NOTEBOOK = [{"name": "leverage-loop.md"}, {"name": "hermes-team-research.md"},
             {"name": "cross-domain-bus.md"}]
 ROSTER = [{"name": n} for n in

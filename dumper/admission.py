@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""dumper · admission — 公网 bundle 端点的准入 key 管理(ADR 0064:应用层准入)。
+
+tailnet 原本提供的是**网络层**准入;bundle 端点搬上公网后,`secret-free` 撑不住独木桥,
+必须换一个应用层等价物——这里就是那把钥匙的私域侧管理。
+
+私域侧只维护一份**准入清单,只存 key 的 sha256,不存明文**——泄漏这份台账也换不回可用 key。
+明文只在 `generate()` 的返回值里出现这一次,之后不可复现;交给要用它的人走 bus 之外的渠道
+(不进版本库、不进 bus——见 `docs/design/team-memory-bus-sync.md` §4)。
+
+清单默认落 `dumper/.state/admission_keys.json`(与 `apply.py` 的 `.state/applied.json` 同一个
+纪律:机器本地状态,不进版本库,见 `dumper/.gitignore` 的 `.state/` 规则)。
+
+用法:
+    python3 dumper/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
+    python3 dumper/admission.py revoke <label>
+    python3 dumper/admission.py list
+    python3 dumper/admission.py export             # 未撤销 key 的 hash 清单(供 dump_bundle.py 推上 bus)
+    python3 dumper/admission.py --selftest
+"""
+import argparse
+import hashlib
+import json
+import os
+import secrets
+import sys
+import time
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_PATH = os.path.join(_HERE, ".state", "admission_keys.json")
+
+
+def _hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _load(path):
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return json.load(f) or []
+
+
+def _save(path, entries):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def generate(label, path=DEFAULT_PATH):
+    """生成一把新 key,返回**明文**(仅此一次可见)。清单里只落它的 hash。"""
+    token = secrets.token_urlsafe(32)
+    entries = _load(path)
+    entries.append({"label": label, "hash": _hash(token),
+                     "issued_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "revoked": False})
+    _save(path, entries)
+    return token
+
+
+def revoke(label, path=DEFAULT_PATH):
+    """按 label 撤销(标 `revoked`,不物理删除,留痕)。返回是否命中未撤销的记录。"""
+    entries = _load(path)
+    hit = False
+    for e in entries:
+        if e.get("label") == label and not e.get("revoked"):
+            e["revoked"] = True
+            hit = True
+    if hit:
+        _save(path, entries)
+    return hit
+
+
+def list_entries(path=DEFAULT_PATH):
+    """清单(不含明文,只有 label/hash/issued_at/revoked)。"""
+    return _load(path)
+
+
+def export_public(path=DEFAULT_PATH):
+    """未撤销 key 的 hash 清单——这是要经 `dump_bundle.py` 推上 bus `bundles/admission.json` 的那份。"""
+    return {"keys": [e["hash"] for e in _load(path) if not e.get("revoked")]}
+
+
+def verify(token, path=DEFAULT_PATH):
+    """校验一个明文 token 是否有效(未撤销)。公网端点服务(`oc-cockpit`)应实现同构逻辑
+    ——它拿到的是 §4 里 `export_public()` 产的 hash 清单,校验时对请求带来的 token 现算 hash 再比对,
+    不需要、也不应该拿到明文。"""
+    h = _hash(token)
+    return any(e["hash"] == h and not e.get("revoked") for e in _load(path))
+
+
+def selftest():
+    ok, fail = 0, []
+
+    def chk(name, cond):
+        nonlocal ok
+        if cond:
+            ok += 1
+        else:
+            fail.append(name)
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "keys.json")
+
+        t1 = generate("hand-a", path=path)
+        t2 = generate("hand-b", path=path)
+        chk("两次生成的 token 不同", t1 != t2)
+
+        entries = list_entries(path=path)
+        blob = json.dumps(entries)
+        chk("清单不含任何明文", t1 not in blob and t2 not in blob)
+        chk("hash 不等于明文", entries[0]["hash"] not in (t1, t2))
+
+        chk("生成后可校验通过", verify(t1, path=path) and verify(t2, path=path))
+
+        pub_before = export_public(path=path)
+        chk("导出清单含两把 key 的 hash", sorted(pub_before["keys"]) == sorted([_hash(t1), _hash(t2)]))
+
+        chk("撤销命中已存在 label", revoke("hand-a", path=path))
+        chk("撤销不存在 label 返回 False", not revoke("no-such-label", path=path))
+
+        chk("撤销后校验失败", not verify(t1, path=path))
+        chk("撤销不影响另一把", verify(t2, path=path))
+
+        pub_after = export_public(path=path)
+        chk("撤销后导出清单只剩未撤销的那把", pub_after["keys"] == [_hash(t2)])
+
+    print(f"admission selftest: {ok} 过 · {len(fail)} 败")
+    for f in fail:
+        print(f"  ✗ {f}")
+    return not fail
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="公网 bundle 端点准入 key 管理")
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--path", default=DEFAULT_PATH)
+    sub = ap.add_subparsers(dest="cmd")
+    g = sub.add_parser("generate")
+    g.add_argument("label")
+    r = sub.add_parser("revoke")
+    r.add_argument("label")
+    sub.add_parser("list")
+    sub.add_parser("export")
+    a = ap.parse_args(argv)
+
+    if a.selftest:
+        return 0 if selftest() else 1
+
+    if a.cmd == "generate":
+        token = generate(a.label, path=a.path)
+        print(token)
+    elif a.cmd == "revoke":
+        print("撤销成功" if revoke(a.label, path=a.path) else "未找到未撤销的该 label")
+    elif a.cmd == "list":
+        print(json.dumps(list_entries(path=a.path), ensure_ascii=False, indent=2))
+    elif a.cmd == "export":
+        print(json.dumps(export_public(path=a.path), ensure_ascii=False, indent=2))
+    else:
+        ap.print_help()
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

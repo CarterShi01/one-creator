@@ -90,13 +90,38 @@ def _apply_memory(it):
 
 
 def _apply_team(it):
-    """team 的写入必须经 materialize 的 `api` 门(ADR 0055:api 是唯一门)。
+    """team 写入落 `.oc-suggestions.json` 推荐台账(ADR 0064:公网只收推荐,不做裁决)。
 
-    ⚠ **暂不实现**:那条路径在 `team/` 与 materialize 引擎里,而 dumper 目前受
-    "只读其他目录、不改其他目录"约束。宁可**明确拒绝**,也不自建第二条写通道——
-    自建等于把 `api` 唯一门这条不变式破掉,比不做危险得多。
+    `team_tools.py` / `materialize/api.py` 没有任何程序化写 `team/core/*.yaml` 的入口——
+    现有的团队编辑方式是 team-builder 在 chat 里直接改 yaml,不是可调用函数。ADR 0064 已明确
+    团队这条线的写侧原则(只收推荐、由大脑/创始人裁决),并指定复用 `team-suggestions.md`
+    现成的台账格式(team-builder 产、`gen-portal-view` 读、创始人在 webui Team 面板 review)。
+    公网提案因此落这里,而不是假装存在一条并不存在的"team yaml 既有写入路径"。
     """
-    raise intents.Rejected("team 写入未接通:需经 materialize api 门,待创始人放行")
+    _bootstrap.ensure_materialize_state()
+    import oc_paths
+    hh = oc_paths.resolve_hermes_home()
+    path = oc_paths.oc_ledger(hh, ".oc-suggestions.json", ensure_dir=True)
+    entries = []
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            entries = json.load(f) or []
+    sug_id = f"cockpit-{it['id']}"
+    if not any(e.get("id") == sug_id for e in entries):
+        entries.append({
+            "id": sug_id,
+            "type": "cockpit-intent",
+            "priority": "medium",
+            "title": it.get("title") or "来自 Cockpit 的团队提案",
+            "targets": [],
+            "reason": it["content"],
+            "handoff": it["content"],
+            "source": "cockpit",
+            "submitted_at": it.get("submitted_at"),
+        })
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(entries, f, ensure_ascii=False, indent=2)
+    return {"ok": True, "file": path, "id": sug_id}
 
 
 APPLIERS = {"memory": _apply_memory, "team": _apply_team}
@@ -130,6 +155,70 @@ def run(bus, dry_run=False):
             "applied": applied, "rejected": failed}
 
 
+def selftest_appliers():
+    """离线验证 APPLIERS **实际落地行为**(`intents.selftest()` 只测校验,不测执行)。
+    用临时 HERMES_HOME(仅设 `HERMES_HOME`——`projects_registry`/`memory_tools`/`oc_paths`
+    都以它为准),不碰真实机器状态,测完还原环境变量。"""
+    import tempfile
+    ok, fail = 0, []
+
+    def chk(name, cond):
+        nonlocal ok
+        if cond:
+            ok += 1
+        else:
+            fail.append(name)
+
+    keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT")
+    saved = {k: os.environ.get(k) for k in keys}
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in keys:
+            os.environ.pop(k, None)
+        os.environ["HERMES_HOME"] = tmp
+        try:
+            _bootstrap.ensure_brain_mcp()
+            import projects_registry as reg
+            reg.write("selftest-proj", {})
+
+            it_mem = {"id": "m-1", "target": "memory", "op": "upsert", "content": "selftest 内容",
+                      "scope": "project", "slug": "selftest-proj", "title": None, "submitted_at": None}
+            _apply_memory(it_mem)
+            mem_path = reg.memory_path("selftest-proj")
+            chk("memory 落地写入", os.path.isfile(mem_path)
+                and "selftest 内容" in open(mem_path, encoding="utf-8").read())
+
+            _bootstrap.ensure_materialize_state()
+            import oc_paths
+            hh = oc_paths.resolve_hermes_home()
+            sug_path = oc_paths.oc_ledger(hh, ".oc-suggestions.json", ensure_dir=True)
+            with open(sug_path, "w", encoding="utf-8") as f:
+                json.dump([{"id": "sug-01", "type": "merge", "reason": "team-builder 已有建议"}], f)
+
+            it_team = {"id": "t-1", "target": "team", "op": "upsert", "content": "建议合并 xxx/yyy",
+                       "scope": "project", "slug": None, "title": "合并建议",
+                       "submitted_at": "2026-07-26T00:00:00"}
+            _apply_team(it_team)
+            _apply_team(it_team)  # 重复调用应去重,不该出现两条
+
+            with open(sug_path, encoding="utf-8") as f:
+                entries = json.load(f)
+            chk("既有建议保留(不覆盖 team-builder 写的条目)",
+                any(e.get("id") == "sug-01" for e in entries))
+            chk("cockpit 提案写入", any(e.get("id") == "cockpit-t-1" for e in entries))
+            chk("重复调用去重", sum(1 for e in entries if e.get("id") == "cockpit-t-1") == 1)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    print(f"apply appliers selftest: {ok} 过 · {len(fail)} 败")
+    for f in fail:
+        print(f"  ✗ {f}")
+    return not fail
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="OPC Cockpit 意图流 applier(M1b)")
     ap.add_argument("--bus", default=DEFAULT_BUS)
@@ -138,7 +227,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.selftest:
-        return 0 if intents.selftest() else 1
+        return 0 if (intents.selftest() and selftest_appliers()) else 1
 
     res = run(a.bus, dry_run=a.dry_run)
     print(json.dumps(res, ensure_ascii=False, indent=2))

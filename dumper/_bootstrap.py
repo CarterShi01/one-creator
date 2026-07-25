@@ -43,6 +43,13 @@ def ensure_usage():
         raise RuntimeError("team/team-ops/usage 不存在")
 
 
+def ensure_materialize_state():
+    """挂 team/materialize/state 到 sys.path,供 apply.py 读 `oc_paths`(纯函数,只读路径解析,
+    不碰 materialize 引擎的 model/compile 内部)。"""
+    if not _add(REPO, "team", "materialize", "state"):
+        raise RuntimeError("team/materialize/state 不存在")
+
+
 def ensure_infra_ops():
     if not _add(REPO, "infra", "ops"):
         raise RuntimeError("infra/ops 不存在")

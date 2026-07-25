@@ -139,6 +139,10 @@ def selftest():
     chk("正常 slug 放行", validate({"id": "a", "target": "memory", "op": "upsert",
                                     "content": "x", "slug": "one-creator"})["slug"] == "one-creator")
 
+    v2 = validate({"id": "t-1", "target": "team", "op": "upsert",
+                   "content": "建议合并 xxx/yyy 两个角色"})
+    chk("team 目标可通过校验", v2["target"] == "team")
+
     passed, rej = partition([good, {"junk": 1}])
     chk("脏数据不带停整批", len(passed) == 1 and len(rej) == 1)
 

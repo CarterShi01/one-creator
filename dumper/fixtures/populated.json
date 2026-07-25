@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-25T02:22:39+08:00",
+  "generated_at": "2026-07-26T00:50:21+08:00",
   "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,37 +9,37 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-25T02:22:39+08:00",
+      "fetched_at": "2026-07-26T00:50:21+08:00",
       "error": null
     }
   },
@@ -239,17 +239,14 @@
   "learning": {
     "memory": [
       {
-        "name": "USER.md",
-        "bytes": 4821
-      },
-      {
-        "name": "MEMORY.md",
-        "bytes": 9134
-      },
-      {
         "slug": "one-creator",
         "bytes": 20481,
         "remote": false
+      },
+      {
+        "slug": "monge-ai",
+        "bytes": 3092,
+        "remote": true
       }
     ],
     "notebook": [
