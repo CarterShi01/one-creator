@@ -13,24 +13,28 @@ last_reconciled: "2026-07-26"
 
 ---
 
-## 0. 两台机、两个 agent、一条总线
+## 0. 三台机、一条总线(2026-07-26 起区分开)
 
-| | Ubuntu VPS | Windows Server VPS |
-|---|---|---|
-| 是什么 | **主控机 / 开发机**:Hermes(大脑)+ CC + one-creator 开发 | **日常工作机 / 执行机**:Codex 辅助,装各 app + 登录态 + 四层 MCP |
-| 角色 | **设计权威** —— 出 spec、写文档、`commit`、`push` | **Windows 侧执行者** —— `pull` 最新文档、干 Windows 的活、**可 `commit`/`push`** |
-| 谁 | CC(one-creator 侧) | Codex |
+| | Ubuntu VPS | Windows Server VPS | Windows 开发机(本机) |
+|---|---|---|---|
+| 是什么 | **主控机 / 开发机**:Hermes(大脑)+ CC + one-creator 开发 | **皇冠明珠 / 暴露执行机**:装各 app + 登录态 + 四层 MCP | **本地开发机(非暴露)**:日常开发、跑实现 |
+| 角色 | **设计权威** —— 出 spec、写文档、`commit`、`push` | **Windows 侧执行者** —— `pull` 最新文档照做 | **实现执行者** —— 读 brief、写代码、`commit`/`push` |
+| repo 写权 | ✅ push | ❌ **只读、不给 push**(暴露机被攻陷也炸不了 repo) | ✅ push(走 WSL 的 SSH 钥匙) |
+| 谁 | CC(one-creator 侧) | Codex | Claude Code / Codex |
 
-**总线 = `one-creator` repo(GitHub)。** 两台机不互相 SSH、不共享盘,**只通过 git 交接**。
+> ⚠️ **别把后两台混为一台**:Windows Server **VPS** 是暴露的皇冠明珠,只读约束**保留**;
+> **Windows 开发机(本机)** 是另一台本地非暴露机,有 push 权。两台是两台。
+
+**总线 = `one-creator` repo(GitHub)。** 各机不互相 SSH、不共享盘,**只通过 git 交接**。
 
 ## 1. 方向与信任(谁能 push)
 
-> ⚠️ **变更(2026-07-26):原"Windows 只读、不给 push 权"约束已废弃,两机均可 push。**
-> 代价:失去"工作机被攻陷也炸不了 repo"这层保护。push 走 WSL 的 SSH 钥匙 →
-> **钥匙安全成为新的信任边界**,注意别让工作机的 SSH 私钥外泄。
+> ⚠️ **变更(2026-07-26):区分三台机,写权按"是否暴露"分级。**
+> 只读约束是给**暴露的 Windows Server VPS**的,**保留**;本地**Windows 开发机**非暴露,给 push。
 
-- **CC → Codex(主流向仍在)**:CC 在 Ubuntu 写 spec/runbook → `push master`。Windows 侧 `pull` 最新文档 → 照做。
-- **Windows 也可 push**:Windows 侧实现产物(代码/文档)可直接 `commit`/`push`(走 WSL 的 SSH 钥匙)。设计权威仍在 Ubuntu(有分歧回私域对齐)。
+- **CC → Codex(主流向仍在)**:CC 在 Ubuntu 写 spec/runbook → `push master`。各 Windows 侧 `pull` 最新文档 → 照做。
+- **Windows Server VPS(暴露)= 只读**:对 repo **不给 push master 权**。被攻陷时攻击者只读不到写,炸不了核心 repo。回报走"产物留本机 + 里程碑转述给 CC"或独立低信任 handoff repo。
+- **Windows 开发机(本机,非暴露)= 可 push**:实现产物(代码/文档)可直接 `commit`/`push`(走 WSL 的 SSH 钥匙)。设计权威仍在 Ubuntu(有分歧回私域对齐)。**钥匙安全成为新信任边界**,别让私钥外泄。
 - **不可逆/对外/花钱/改凭证** → 仍走 L6 七类硬门([`hitl-governance.md`]),不因放开 push 而放松。
 
 > 不可逆/对外/花钱/改凭证 → 仍走 L6 七类硬门([`hitl-governance.md`])。
@@ -38,16 +42,19 @@ last_reconciled: "2026-07-26"
 ## 2. Windows 侧 git 接入(一次性)
 
 1. 装 git(`winget install --id Git.Git -e`)。
-2. **可写钥匙(2026-07-26 起)** → 生成一把 SSH key,把 `.pub` 加到 GitHub repo → Settings → Deploy keys 时**勾上 Allow write access**(或直接用账号级 SSH key)。本机钥匙在 **WSL** 侧,不在 Windows 原生:
-   ```bash
-   ssh-keygen -t ed25519 -f ~/.ssh/id_oc -C "windows-oc"
+2. **钥匙按机分级**:
+   - **Windows Server VPS(暴露)= 只读 deploy key**,`.pub` 加到 GitHub → Settings → Deploy keys **不勾 Allow write access**:
+     ```powershell
+     ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\id_oc_ro -C "windows-vps-readonly"
+     ```
+   - **Windows 开发机(本机)= 可写 key**(账号级 SSH key,或 deploy key **勾 Allow write access**)。本机钥匙在 **WSL** 侧,不在 Windows 原生:
+     ```bash
+     ssh-keygen -t ed25519 -f ~/.ssh/id_oc -C "windows-dev"
+     ```
+   ⚠️ 用非默认名时,`~/.ssh/config` 加 `Host github.com` / `IdentityFile <路径>` / `IdentitiesOnly yes`,否则 git 不认 key。**repo 公有** → 直接 https clone,免 key。
+3. **checkout 粒度按机分**:暴露 VPS 只需文档 → `sparse-checkout` 只拉 `docs/`;本地开发机跑实现 → 全量 clone。
    ```
-   ⚠️ 用非默认名时,`~/.ssh/config` 加 `Host github.com` / `  IdentityFile ~/.ssh/id_oc` / `  IdentitiesOnly yes`,否则 git 不认 key。
-   > 权衡:开写权 = 失去"只读钥匙外泄也炸不了 repo"这层护栏。钥匙安全成为新信任边界。
-
-   **repo 公有** → 直接 https clone,免 key。
-3. **sparse-checkout 只拉 `docs/`**(工作机不需要整个 glue repo):
-   ```
+   # 暴露 VPS(只读、只要 docs):
    git clone --filter=blob:none --sparse <repo-url> one-creator
    cd one-creator; git sparse-checkout set docs
    ```
@@ -71,10 +78,12 @@ last_reconciled: "2026-07-26"
 - 跨机任务文档放 `docs/`,文件名 `*-runbook.md`。
 - 一个任务一份 runbook;跨任务复用的抽象(如四层手、WorkMode)留在各自 pattern/blueprint 文档,runbook 用链接引用、不复制。
 
-## 5. 权限畅通(Windows 工作机)
+## 5. 权限畅通(Windows Server VPS · 暴露工作机)
+
+> 本节针对**暴露的 Windows Server VPS**(皇冠明珠);本地 Windows 开发机不受此节只读约束(见 §0/§1)。
 
 - **Codex 装机用 Administrator**(装机器级软件 + cloudflared 服务);**persona runtime 用标准用户**(§见各 runbook 的多-persona 节)。
-- **git 可写 key**(§2,2026-07-26 起);钥匙在 WSL 侧,注意私钥安全。
+- **git 只读 deploy key**(§2),不给写权。
 - **审批 `manual`**:皇冠明珠机,敏感动作逐个确认。
 - 你日常在这台机工作 = 正常人用;**自动化/无人值守仍受 L6 硬门约束**,不因"是我的工作机"放开。
 

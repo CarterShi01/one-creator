@@ -69,8 +69,9 @@ cockpit / bus / dumper / 记忆分层都是它的部件。
 ## 跨机协作:CC(Ubuntu)设计 ↔ Codex(Windows)执行(git 当总线)
 
 凡"一台机设计、另一台机执行"的跨机任务,按 [`docs/cc-codex-collab-standard.md`](docs/cc-codex-collab-standard.md):
-- **Ubuntu = 主控/开发机**:CC + Hermes + one-creator 开发,**设计权威**(出 spec、写文档、commit、push)。
-- **Windows = 工作/执行机**:Codex/Claude Code 辅助,装 app/登录态/四层 MCP,`pull` 最新文档;**对 repo 可读可写(可 `commit`/`push`)**。
-  > ⚠️ 变更(2026-07-25):原"皇冠明珠机只读、不给 push 权"约束**已废弃**,两机均可 push。代价:失去"工作机被攻陷也炸不了 repo"这层保护——push 走 WSL 的 SSH 钥匙,注意钥匙安全。
+- **Ubuntu VPS = 主控/开发机**:CC + Hermes + one-creator 开发,**设计权威**(出 spec、写文档、commit、push)。
+- **Windows Server VPS = 皇冠明珠/暴露执行机**:Codex 辅助,装 app/登录态/四层 MCP,**只 `pull` 照做、对 repo 只读不给 push 权**(暴露机被攻陷也炸不了 repo)。
+- **Windows 开发机(本机,非 VPS)= 本地非暴露开发机**:读 brief、跑实现,**可 `commit`/`push`**(走 WSL 的 SSH 钥匙)。
+  > ⚠️ 三台机别混(2026-07-26):只读约束是给**暴露的 Windows Server VPS**的、**保留**;本地 **Windows 开发机**另一台、有 push 权。钥匙安全 = 本机的新信任边界。
 - **介质 = git(one-creator repo)**:两机不互 SSH、不共享盘,只经 git 交接;文档是唯一契约。
 - **文档铁律**:跨机 runbook 里 **CC 侧 prompt 与 Codex 侧 prompt 物理分开、各自整段贴给对应 agent**,不混写。
