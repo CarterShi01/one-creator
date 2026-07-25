@@ -1,9 +1,13 @@
 """dumper · adapters/memory — 记忆只读适配器(FIELD-MAP §1.8)。
 
-真相源:项目记忆 + 全局记忆,经 `brain-mcp/native/memory/memory_tools.py` 读。
+真相源:**项目**记忆,经 `brain-mcp/native/memory/memory_tools.py` 读。
 
 ⚠ **只调 `list_()`,绝不调 `read()`/`search()`。** 快照是 metadata-only(ADR 0062):
 **记忆正文永不进快照**。这里只出索引(名字/路径/时间)。
+
+⚠ **只出项目维度,不出 profile 维度**(线 B 简报 §2 更正):`memory_tools.list_()` 还会返回
+`global`(`MEMORY.md`/`USER.md`/`global-notes.md` 的文件名+字节数)——那是策展快照,不在本线范围,
+本模块**不取用它**,只投影 `projects`。
 
 这解掉一个表面上的矛盾:ADR 0063 说面板可以改 memory,而 0062 说快照不许带记忆正文——
 两者并存的方式是「**快照给索引,编辑走意图**」:你在面板上提交的是一条写意图(含新内容),
@@ -33,5 +37,5 @@ def index(slug=None):
     root = res.get("root")
     if root and not os.path.isdir(root):
         raise FileNotFoundError(f"记忆根不存在:{root}")
-    items = list(res.get("global") or []) + list(res.get("projects") or [])
+    items = list(res.get("projects") or [])
     return W.index(items)
