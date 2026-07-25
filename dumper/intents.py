@@ -6,6 +6,7 @@
 
 **白名单是允许集,不是拒绝集**:没被显式列出的 target/op 一律拒绝。
 """
+import re
 
 # 裁决 E:双向范围只限这两样
 TARGETS = ("memory", "team")
@@ -13,6 +14,20 @@ OPS = ("upsert",)
 
 MAX_CONTENT = 20000
 REQUIRED = ("id", "target", "op")
+
+# slug 必须落在 `brain-mcp/registry/project.py::normalize()` 的**值域**里:
+# 首尾字母数字,中间只许 [a-z0-9._-],长度 ≤64。
+#
+# ⚠ 这不是洁癖,是拦一条**私域任意路径写**:slug 一路流到
+# `memory_tools.write(scope="project", slug=…)` → `projects_registry.memory_path(slug)`
+# = `os.path.join(root(), slug) + "/memory.md"`,那里**不做任何 sanitize**,且
+# `_project_file(create=True)` 会 `os.makedirs`。slug 传 `../../../…` 就能在私域任意
+# 可写目录建 `memory.md` 并追加至多 MAX_CONTENT 的攻击者可控内容——而那类文件正是
+# 要被注入进大脑提示词的东西(越界写 + 跨域提示词注入)。
+#
+# 触发面 = bus 的 cockpit 分支被污染(公网机被攻陷即够),**正是 ADR 0062/0063 让本模块
+# 去挡的那个威胁模型**。故这里是第一道;`apply.py` 落地前还要查 slug ∈ 注册表(第二道)。
+SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 
 
 class Rejected(Exception):
@@ -47,12 +62,20 @@ def validate(it):
     if content and len(str(content)) > MAX_CONTENT:
         raise Rejected(f"content 超长(>{MAX_CONTENT})")
 
+    slug = it.get("slug")
+    if slug is not None and not SLUG_RE.match(str(slug)):
+        raise Rejected(f"slug 非法:{str(slug)[:80]!r}(须匹配 {SLUG_RE.pattern})")
+
+    scope = _s(it.get("scope"), 40) or "project"
+    if target == "memory" and scope != "project":
+        raise Rejected(f"memory scope 越界:{scope}(公网回流只允许 project)")
+
     return {
         "id": _s(it["id"], 120),
         "target": target,
         "op": op,
         "title": _s(it.get("title"), 200),
-        "scope": _s(it.get("scope"), 40) or "project",
+        "scope": scope,
         "slug": _s(it.get("slug"), 120),
         "content": _s(content, MAX_CONTENT),
         "submitted_at": _s(it.get("submitted_at"), 40),
@@ -93,12 +116,28 @@ def selftest():
         ({"id": "a", "target": "memory", "op": "delete", "content": "x"}, "op 越界应拒"),
         ({"id": "a", "target": "memory", "op": "upsert"}, "缺 content 应拒"),
         ({"target": "memory", "op": "upsert", "content": "x"}, "缺 id 应拒"),
+        # 越界写:slug 是流到 os.path.join + makedirs 的那个值
+        ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
+          "slug": "../../../../home/claude-user/.claude"}, "slug 路径穿越应拒"),
+        ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
+          "slug": "a/b"}, "slug 带分隔符应拒"),
+        ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
+          "slug": ".."}, "slug 为 .. 应拒"),
+        ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
+          "slug": "~root"}, "slug 带 ~ 应拒"),
+        ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
+          "slug": "a" * 65}, "slug 超长应拒"),
+        ({"id": "a", "target": "memory", "op": "upsert", "content": "x",
+          "slug": "one-creator", "scope": "global"}, "memory scope 非 project 应拒"),
     ]:
         try:
             validate(bad)
             fail.append(why)
         except Rejected:
             ok += 1
+
+    chk("正常 slug 放行", validate({"id": "a", "target": "memory", "op": "upsert",
+                                    "content": "x", "slug": "one-creator"})["slug"] == "one-creator")
 
     passed, rej = partition([good, {"junk": 1}])
     chk("脏数据不带停整批", len(passed) == 1 and len(rej) == 1)
