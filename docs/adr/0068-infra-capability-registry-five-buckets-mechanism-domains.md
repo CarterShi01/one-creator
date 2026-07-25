@@ -1,5 +1,5 @@
 ---
-id: "0067"
+id: "0068"
 title: "Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml,双读面永不合并"
 status: accepted
 date: "2026-07-26"
@@ -34,7 +34,7 @@ superseded_by: null
 kanban: ""
 ---
 
-# 0067. Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml
+# 0068. Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml
 
 > **一句话(Y-statement)**:在"ADR 0065 给 cockpit 基础设施频道定了五桶(机器/硬件/手/脑的机制/账号)+
 > 机制内四功能域的产能视角,但 `infra/system.yaml`(ADR 0058)现有字段全是给 doctor/恢复用的**拓扑视角**

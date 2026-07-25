@@ -70,4 +70,4 @@
 | [0064](0064-public-team-resource-service-materialization-out-governance-in-brain.md) | 公网 team 资源服务:物化产物出私域、治理留大脑 · 一机两独立服务同仓 · 全量 bundle + 应用层准入 | ✅ accepted | 2026-07-25 | founder, architect |  |
 | [0065](0065-cockpit-four-channel-ia-messages-projects-team-infra.md) | Cockpit 四频道信息架构:消息(注意力投影)· 项目(一切皆 code 的归属)· 团队(经验能力)· 基础设施(资源能力) | ✅ accepted | 2026-07-25 | founder, architect |  |
 | [0066](0066-public-work-plane-exposure-tiering-append-only-reflow-dual-stack.md) | 公网工作面:逐项目 exposure 分级 · 正文出私域但快照仍 metadata-only · append-only 回流做成构造保证 · 只出物化产物 · 手双栈接入 | 🟡 proposed | 2026-07-25 | founder, architect |  |
-| [0067](0067-infra-capability-registry-five-buckets-mechanism-domains.md) | Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml,双读面永不合并 | ✅ accepted | 2026-07-26 | founder, architect |  |
+| [0068](0068-infra-capability-registry-five-buckets-mechanism-domains.md) | Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml,双读面永不合并 | ✅ accepted | 2026-07-26 | founder, architect |  |

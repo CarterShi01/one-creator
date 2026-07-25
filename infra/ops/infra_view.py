@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""infra_view.py — infra/system.yaml → 能力注册表的声明读面(ADR 0067)。
+"""infra_view.py — infra/system.yaml → 能力注册表的声明读面(ADR 0068)。
 
 产能视角(cockpit 基础设施 tab 的 read-model):按 category(+ mechanism 的 domain)分组,
 每个能力原子给两组同构字段(契约见 docs/briefs/infra-abstraction-registry-and-recon.md §9):

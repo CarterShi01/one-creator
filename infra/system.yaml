@@ -17,7 +17,7 @@
 #   path:<相对仓库根路径>     文件/目录存在
 #   declared                  只声明不检(如 kanban.db 无备份这一"已知状态")
 #
-# category(ADR 0067 · 产能视角,与 layer/area 正交,additive,readers 忽略未知键):
+# category(ADR 0068 · 产能视角,与 layer/area 正交,additive,readers 忽略未知键):
 #   machine     能调动的机器/计算节点(l3-host / windows-vps / 北京公网机 ...)
 #   hardware    物理设备(录音笔等)
 #   agent       执行 engine("手";角色/经验管理在 team/core/hands.yaml,这里只登记产能存在)
@@ -292,7 +292,7 @@ components:
     doctor: { check: "path:external/router/cli-proxy-api/config.yaml" }
     recovery: { how: "cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步)", data: "无(含密钥,刻意不备份)" }
 
-  # ── 五桶新增(ADR 0067 · 产能视角补录,recon §10 待补项)────────────────────────
+  # ── 五桶新增(ADR 0068 · 产能视角补录,recon §10 待补项)────────────────────────
   - name: cc-hand
     layer: remote-node
     area: hands
