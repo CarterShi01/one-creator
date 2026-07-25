@@ -48,7 +48,7 @@ last_reconciled: "2026-06-18"
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):两条入口,一个资源中心 |  |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 |
-| [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + infra 三件套(声明/生成/校验) | 0058 · 0055 · 0056 · 0057 |
+| [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + infra 三件套(声明/生成/校验) | 0058 · 0055 · 0056 · 0057 · 0067 |
 | [`team-meta-model.md`](team-meta-model.md) | team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter) | 0034 · 0036 |
 | &nbsp;&nbsp;↳ [`capability-materialization.md`](capability-materialization.md) | 能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (kind×hand) 物化器(已落地) | 0024 · 0036 · 0038 · 0039 · 0045 · 0046 |
 | &nbsp;&nbsp;↳ [`flat-artifact-kinds.md`](flat-artifact-kinds.md) | flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 驱动的统一投影 | 0045 · 0036 · 0007 · 0047 · 0051 · 0052 · 0034 |

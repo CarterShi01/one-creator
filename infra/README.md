@@ -15,6 +15,7 @@
 | `nginx` | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
 | `records-substrate-drift` | records |  | brain-mcp/registry/records_sweep.py | 对漂移项目重跑 projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
 | `records-sweep` | records |  | brain-mcp/registry/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-records 补装 |
+| `ticnote-recorder` | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |
 | `usage-sweep` | usage |  | team/team-ops/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py |
 
 ### L1 常驻栈
@@ -45,6 +46,9 @@
 
 | 组件 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|
+| `beijing-public-host` | dmz |  | — | TODO(创始人补充 runbook) |
+| `cc-hand` | hands | ★ | team/core/hands.yaml | 见 team/core/hands.yaml claude-code 段 onboarding |
+| `codex-hand` | hands |  | team/core/hands.yaml | 见 team/core/hands.yaml codex 段 onboarding |
 | `l3-host` | dmz |  | — | docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook |
 | `windows-vps` | hands |  | — | docs/windows-vps-build-runbook |
 
@@ -54,6 +58,8 @@
 |---|---|---|---|---|
 | `hermes-home` | brain-memory | ★ | hermes-home | git clone one-creator-notebook 恢复(记忆/skill/profile/cron) |
 | `kanban-db` | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
+| `lark-credentials` | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 hermes-home/.env |
+| `model-provider-quota` | router |  | — | TODO(创始人补充) |
 | `notebook` | knowledge |  | notebook | notebook-manager repo 恢复 |
 | `router-config` | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 <!-- SYSTEM-VIEW:END -->
