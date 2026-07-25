@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>oc-cockpit 前端 v2 · 桌面座舱 mockup</title>
+  <style>
+    :root {
+      --bg:#0b0f14; --panel:#111823; --panel2:#151d29; --line:#222d3b; --line2:#2c3a4b;
+      --ink:#e7eef6; --ink-dim:#a3b4c6; --muted:#67788b;
+      --accent:#56cbe8; --accent-dim:#2b7f97; --accent-ghost:#12303a;
+      --ok:#47b98a; --warn:#d69b3f; --crit:#e5646c;
+      --ok-ghost:#10241d; --warn-ghost:#2a2114; --crit-ghost:#2c1518;
+    }
+
+    :root[data-theme="light"] {
+      --bg:#eaeff4; --panel:#fff; --panel2:#f4f7fa; --line:#d9e1ea; --line2:#c6d2de;
+      --ink:#15212e; --ink-dim:#43566a; --muted:#6a7b8d;
+      --accent:#0e87ab; --accent-dim:#7cc4d6; --accent-ghost:#dcf0f5;
+      --ok:#1f9d6b; --warn:#b57a1f; --crit:#cf3f48;
+      --ok-ghost:#dff2ea; --warn-ghost:#f6ecd6; --crit-ghost:#f8e0e1;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        --bg:#eaeff4; --panel:#fff; --panel2:#f4f7fa; --line:#d9e1ea; --line2:#c6d2de;
+        --ink:#15212e; --ink-dim:#43566a; --muted:#6a7b8d;
+        --accent:#0e87ab; --accent-dim:#7cc4d6; --accent-ghost:#dcf0f5;
+        --ok:#1f9d6b; --warn:#b57a1f; --crit:#cf3f48;
+        --ok-ghost:#dff2ea; --warn-ghost:#f6ecd6; --crit-ghost:#f8e0e1;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); overflow-x: hidden; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .label { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: 0; text-transform: uppercase; }
+
+    .screen { min-height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+
+    .topbar {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 380px) auto;
+      gap: 16px; align-items: center;
+      min-height: 64px; padding: 10px 16px;
+      border-bottom: 1px solid var(--line); background: var(--panel2);
+    }
+    .focus { display: flex; align-items: center; gap: 16px; min-width: 0; }
+    .mainline { min-width: 0; }
+    .mainline strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 720; }
+    .week { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      max-width: 180px; padding: 3px 8px; border: 1px solid var(--line2); border-radius: 999px;
+      color: var(--ink-dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .chip b { color: var(--accent); }
+    .notdoing { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+    .omnibox {
+      min-width: 0; display: flex; align-items: center; gap: 9px;
+      padding: 8px 10px; border: 1px solid var(--line2); border-radius: 8px;
+      background: var(--bg); color: var(--muted);
+    }
+    .omnibox:focus-visible, .nav-btn:focus-visible, .pill:focus-visible, .action:focus-visible, .theme:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .signal { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-ghost); }
+    .omnibox span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kbd { padding: 2px 6px; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel); color: var(--ink-dim); font-size: 11px; }
+
+    .status { display: flex; align-items: center; gap: 12px; justify-content: flex-end; color: var(--muted); font-size: 12px; }
+    .fresh { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); }
+    .fresh.warn .dot { background: var(--warn); }
+    .fresh .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+    .intent b { color: var(--ink-dim); }
+    .theme {
+      width: 30px; height: 30px; display: grid; place-items: center;
+      border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); color: var(--ink-dim);
+    }
+
+    .layout { display: grid; grid-template-columns: 214px minmax(0, 1fr); min-height: 0; }
+    .rail { border-right: 1px solid var(--line); padding: 14px 10px; background: var(--panel); }
+    .home-zone { margin-bottom: 14px; }
+    .divider { display: flex; align-items: center; gap: 8px; margin: 12px 8px 8px; }
+    .divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+    .nav-stack { display: grid; gap: 3px; }
+    .nav-btn {
+      width: 100%; min-height: 38px; display: flex; align-items: center; gap: 9px;
+      padding: 8px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-dim); text-align: left;
+    }
+    .nav-btn:hover { background: var(--panel2); color: var(--ink); }
+    .nav-btn.active { background: var(--accent-ghost); color: var(--ink); }
+    .marker { width: 7px; height: 7px; flex: none; border-radius: 2px; background: var(--line2); }
+    .active .marker { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-ghost); }
+    .nav-name { flex: 1; min-width: 0; font-weight: 680; }
+    .nav-hint { color: var(--muted); font-size: 11px; }
+    .badge {
+      min-width: 22px; height: 20px; display: inline-grid; place-items: center;
+      border-radius: 999px; color: #fff; font-size: 11px; font-weight: 750;
+    }
+    .badge.high { background: var(--warn); color: #170f04; }
+    .badge.critical { background: var(--crit); }
+
+    .main { min-width: 0; overflow: auto; padding: 16px 18px 30px; }
+    .panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .panel-title h1 { margin: 0; font-size: 18px; line-height: 1.25; letter-spacing: 0; }
+    .panel-title small { color: var(--muted); }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .pill {
+      height: 30px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 999px;
+      background: var(--panel); color: var(--ink-dim); font-size: 12px;
+    }
+    .pill.active { border-color: var(--accent-dim); background: var(--accent-ghost); color: var(--ink); }
+
+    .stream { display: grid; gap: 8px; max-width: 980px; }
+    .card {
+      display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 0 12px; align-items: center;
+      min-height: 86px; padding: 11px 13px 11px 0;
+      border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);
+    }
+    .stripe { align-self: stretch; border-radius: 4px 0 0 4px; margin: -11px 0; }
+    .stripe.critical { background: var(--crit); }
+    .stripe.high { background: var(--warn); }
+    .stripe.info { background: var(--accent); }
+    .stripe.ok { background: var(--ok); }
+    .severity {
+      display: inline-flex; width: fit-content; padding: 2px 6px; border-radius: 5px;
+      font-size: 10px; font-weight: 800; letter-spacing: 0; text-transform: uppercase;
+    }
+    .severity.critical { color: var(--crit); background: var(--crit-ghost); }
+    .severity.high { color: var(--warn); background: var(--warn-ghost); }
+    .severity.info { color: var(--accent); background: var(--accent-ghost); }
+    .severity.ok { color: var(--ok); background: var(--ok-ghost); }
+    .summary { margin: 5px 0 3px; font-weight: 640; }
+    .refs { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
+    .refs a { color: var(--ink-dim); }
+    .actions { display: flex; gap: 7px; justify-content: flex-end; }
+    .action {
+      min-height: 31px; padding: 0 11px; border: 1px solid var(--line2); border-radius: 8px;
+      background: var(--panel); color: var(--ink-dim); white-space: nowrap; font-size: 12px;
+    }
+    .action:hover { border-color: var(--accent-dim); color: var(--ink); }
+    .action.primary { border-color: var(--accent); background: var(--accent); color: #06222b; font-weight: 760; }
+    :root[data-theme="light"] .action.primary { color: #fff; }
+    @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .action.primary { color: #fff; } }
+
+    .more {
+      min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 12px; border: 1px dashed var(--line2); border-radius: 10px;
+      color: var(--muted); background: transparent;
+    }
+
+    .domain-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 980px; }
+    .domain-card {
+      min-height: 132px; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);
+    }
+    .domain-card h2 { margin: 6px 0 5px; font-size: 15px; letter-spacing: 0; }
+    .domain-card p { margin: 0; color: var(--ink-dim); }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+    .meta span { padding: 3px 7px; border: 1px solid var(--line2); border-radius: 999px; }
+    .notice {
+      margin-bottom: 12px; max-width: 980px; padding: 10px 12px; border: 1px solid var(--line);
+      border-radius: 10px; color: var(--muted); background: var(--panel2);
+    }
+    .hidden { display: none; }
+
+    .palette {
+      position: fixed; inset: 0; display: none; place-items: start center; padding-top: 78px;
+      background: rgba(0,0,0,.42);
+    }
+    .palette.open { display: grid; }
+    .palette-box {
+      width: min(640px, calc(100vw - 28px)); border: 1px solid var(--line2); border-radius: 12px;
+      background: var(--panel); box-shadow: 0 30px 80px -40px rgba(0,0,0,.8); overflow: hidden;
+    }
+    .palette-input { display: flex; align-items: center; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
+    .palette-input input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); }
+    .answer { padding: 14px 15px 16px; color: var(--ink-dim); }
+    .jumps { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .jumps a { padding: 6px 10px; border: 1px solid var(--line2); border-radius: 8px; color: var(--accent); font-size: 12px; }
+    .footnote { margin: 0; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 11px; }
+
+    @media (max-width: 980px) {
+      .topbar { grid-template-columns: minmax(0, 1fr); }
+      .status { justify-content: flex-start; flex-wrap: wrap; }
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .rail { border-right: 0; border-bottom: 1px solid var(--line); }
+      .domain-grid { grid-template-columns: minmax(0, 1fr); }
+      .week, .notdoing, .nav-hint { display: none; }
+      .card { grid-template-columns: 4px minmax(0, 1fr); }
+      .actions { grid-column: 2; justify-content: flex-start; margin-top: 10px; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .nav-btn, .pill, .action, .theme, .omnibox { transition: border-color .14s ease, background .14s ease, color .14s ease; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <header class="topbar">
+      <div class="focus">
+        <div class="mainline">
+          <span class="label">焦点 · 主线</span>
+          <strong>OPC Cockpit Phase 1 落地</strong>
+        </div>
+        <div class="week" aria-label="本周重点">
+          <span class="chip"><b>1</b>M1a dumper</span>
+          <span class="chip"><b>2</b>M1b applier</span>
+          <span class="chip"><b>3</b>M3 PC 工作台</span>
+        </div>
+        <div class="notdoing">不做 · 飞书推送 · 秒级实时 · 全对象写回</div>
+      </div>
+
+      <button class="omnibox" id="open-palette" aria-label="打开命令面板">
+        <span class="signal"></span>
+        <span>问系统 · 导航到哪里...</span>
+        <span class="kbd mono">⌘K</span>
+      </button>
+
+      <div class="status">
+        <span class="fresh warn"><span class="dot"></span><span class="mono">42 分钟前 · dumper</span></span>
+        <span>1 源失联</span>
+        <span class="intent">意图 <b>2 已提交</b> · <b>1 已应用</b></span>
+        <button class="theme" id="theme-toggle" aria-label="切换主题">◐</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="rail" aria-label="主导航">
+        <div class="home-zone">
+          <button class="nav-btn active" data-target="home">
+            <span class="marker"></span>
+            <span class="nav-name">首页·消息</span>
+            <span class="nav-hint">现在看什么</span>
+          </button>
+        </div>
+        <div class="divider"><span class="label">真相域</span></div>
+        <div class="nav-stack">
+          <button class="nav-btn" data-target="projects">
+            <span class="marker"></span>
+            <span class="nav-name">项目</span>
+            <span class="badge high" aria-label="2 条项目关注项">2</span>
+          </button>
+          <button class="nav-btn" data-target="team">
+            <span class="marker"></span>
+            <span class="nav-name">团队</span>
+          </button>
+          <button class="nav-btn" data-target="infra">
+            <span class="marker"></span>
+            <span class="nav-name">基础设施</span>
+            <span class="badge critical" aria-label="1 条基建关注项">1</span>
+          </button>
+        </div>
+      </nav>
+
+      <main class="main">
+        <section id="home" class="view">
+          <div class="panel-title">
+            <h1>消息 · 现在需要你</h1>
+            <small>严重度排序 · 每条指回老家</small>
+          </div>
+          <div class="filters" aria-label="消息筛选">
+            <button class="pill active">全部</button>
+            <button class="pill">决策</button>
+            <button class="pill">早报</button>
+            <button class="pill">工作流</button>
+            <button class="pill">基建</button>
+            <button class="pill">成本</button>
+          </div>
+          <div class="stream">
+            <article class="card">
+              <span class="stripe critical"></span>
+              <div>
+                <span class="severity critical">critical</span>
+                <div class="summary">idea-factory top-3 链路产出为陈数据，今天的机会流可能仍在复用旧榜</div>
+                <div class="refs"><a class="mono" href="#">docs/TODO.md#idea-factory</a><span>老家 · 项目 / idea-factory</span></div>
+              </div>
+              <div class="actions"><button class="action primary">打开证据</button><button class="action">去项目</button></div>
+            </article>
+            <article class="card">
+              <span class="stripe high"></span>
+              <div>
+                <span class="severity high">high</span>
+                <div class="summary">kanban-db 已知无备份；盘损会丢看板、卡与事件，需要人工接受或补方案</div>
+                <div class="refs"><a class="mono" href="#">infra/system.yaml · kanban-db</a><span>老家 · 基础设施</span></div>
+              </div>
+              <div class="actions"><button class="action primary">看 TODO</button><button class="action">打开系统全景</button></div>
+            </article>
+            <article class="card">
+              <span class="stripe high"></span>
+              <div>
+                <span class="severity high">high</span>
+                <div class="summary">thread-b team/memory 公网同步分支落后 origin/master，继续前需先对齐</div>
+                <div class="refs"><a class="mono" href="#">work/team-memory-public-sync</a><span>老家 · 项目</span></div>
+              </div>
+              <div class="actions"><button class="action">打开 worktree</button></div>
+            </article>
+            <article class="card">
+              <span class="stripe info"></span>
+              <div>
+                <span class="severity info">info</span>
+                <div class="summary">M3 PC 工作台第一屏进入本周重点；前端实现需先创建独立 oc-cockpit repo</div>
+                <div class="refs"><a class="mono" href="#">docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md</a><span>老家 · 项目 / one-creator</span></div>
+              </div>
+              <div class="actions"><button class="action">打开 brief</button></div>
+            </article>
+            <button class="more">
+              <span>还有 9 条较低优先级</span>
+              <span>展开</span>
+            </button>
+          </div>
+        </section>
+
+        <section id="projects" class="view hidden">
+          <div class="panel-title">
+            <h1>项目 · 需要关注的事</h1>
+            <small>默认只显示 attention 项</small>
+          </div>
+          <div class="domain-grid">
+            <article class="domain-card">
+              <span class="severity critical">critical</span>
+              <h2>idea-factory</h2>
+              <p>top-3 cron / 下游 triage 链路有陈数据风险。</p>
+              <div class="meta"><span>创业实验</span><span>substrate t0</span><span>memory ref</span></div>
+            </article>
+            <article class="domain-card">
+              <span class="severity high">high</span>
+              <h2>one-creator-work</h2>
+              <p>team/memory public sync 分支落后远端，继续实现前要先做同步判断。</p>
+              <div class="meta"><span>基建</span><span>substrate t0</span><span>blocked signal</span></div>
+            </article>
+          </div>
+          <button class="more" style="margin-top:10px;"><span>全部项目收起在搜索里</span><span>查看全部</span></button>
+        </section>
+
+        <section id="team" class="view hidden">
+          <div class="panel-title">
+            <h1>团队 · 能调用的本事</h1>
+            <small>无异常不挂导航徽标</small>
+          </div>
+          <div class="domain-grid">
+            <article class="domain-card">
+              <span class="severity ok">ok</span>
+              <h2>engineering</h2>
+              <p>architect / dev / frontend / qa / security / code-reviewer / dev-codex 可路由。</p>
+              <div class="meta"><span>division</span><span>claude-code</span><span>codex</span></div>
+            </article>
+            <article class="domain-card">
+              <span class="severity ok">ok</span>
+              <h2>domain</h2>
+              <p>monge-ai 专项 mongolist 角色仍保留为项目级经验能力。</p>
+              <div class="meta"><span>monge-ai</span><span>project role</span></div>
+            </article>
+          </div>
+        </section>
+
+        <section id="infra" class="view hidden">
+          <div class="panel-title">
+            <h1>基础设施 · 需要关注的能力</h1>
+            <small>默认 red 或 critical</small>
+          </div>
+          <div class="notice">notebook 源失联时只提示该域，不扩大成整屏失败。</div>
+          <div class="domain-grid">
+            <article class="domain-card">
+              <span class="severity critical">critical</span>
+              <h2>kanban-db</h2>
+              <p>presence true，health skip，critical true；恢复说明明确为无备份状态。</p>
+              <div class="meta"><span>数据</span><span>declared</span><span>hermes-home/kanban.db</span></div>
+            </article>
+            <article class="domain-card">
+              <span class="severity high">high</span>
+              <h2>cli-proxy-api</h2>
+              <p>模型路由调用能力，critical true；失败会影响 LLM 调用面。</p>
+              <div class="meta"><span>机制</span><span>路由调用</span><span>docker-compose.yml</span></div>
+            </article>
+          </div>
+          <button class="more" style="margin-top:10px;"><span>各类存量默认收起</span><span>查看存量</span></button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="命令面板">
+    <div class="palette-box">
+      <div class="palette-input">
+        <span class="signal"></span>
+        <input value="idea-factory 现在卡在哪里?" aria-label="问系统" />
+        <span class="kbd mono">Esc</span>
+      </div>
+      <div class="answer">
+        idea-factory 当前最该看的不是库存项目数，而是 top-3 链路的陈数据风险与机会 triage 路由。快照指向 `docs/TODO.md` 和项目板。
+        <div class="jumps">
+          <a href="#">项目 / idea-factory</a>
+          <a href="#">docs/TODO.md#idea-factory</a>
+          <a href="#">看板 / idea-factory</a>
+        </div>
+        <p class="footnote">答案只来自快照，不回连私域；公网 bot 不复用 Hermes persona。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var theme = document.getElementById("theme-toggle");
+      var navButtons = Array.prototype.slice.call(document.querySelectorAll(".nav-btn"));
+      var views = Array.prototype.slice.call(document.querySelectorAll(".view"));
+      var palette = document.getElementById("palette");
+      var openPalette = document.getElementById("open-palette");
+
+      function setView(id) {
+        navButtons.forEach(function (button) {
+          button.classList.toggle("active", button.getAttribute("data-target") === id);
+        });
+        views.forEach(function (view) {
+          view.classList.toggle("hidden", view.id !== id);
+        });
+      }
+
+      navButtons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          setView(button.getAttribute("data-target"));
+        });
+      });
+
+      theme.addEventListener("click", function () {
+        var current = root.getAttribute("data-theme");
+        if (!current) current = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        root.setAttribute("data-theme", current === "dark" ? "light" : "dark");
+      });
+
+      function showPalette() {
+        palette.classList.add("open");
+        var input = palette.querySelector("input");
+        if (input) input.focus();
+      }
+
+      function closePalette() {
+        palette.classList.remove("open");
+        openPalette.focus();
+      }
+
+      openPalette.addEventListener("click", showPalette);
+      palette.addEventListener("click", function (event) {
+        if (event.target === palette) closePalette();
+      });
+      window.addEventListener("keydown", function (event) {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          showPalette();
+        }
+        if (event.key === "Escape" && palette.classList.contains("open")) {
+          closePalette();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
