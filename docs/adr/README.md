@@ -65,3 +65,9 @@
 | [0059](0059-usage-telemetry-federated-read-face-single-sweep-dormant-prune.md) | 用量遥测:一信封 + 合流点探头 + 联邦读面(role 自看板/资源自账本)+ 单采集入口 + 休眠修剪机制 | ✅ accepted | 2026-07-03 | founder, architect |  |
 | [0060](0060-agentgateway-in-hand-data-path-per-profile-route.md) | agentgateway 接进手的数据路径:per-profile 路由物化(兑现 0047 收窄) | ✅ accepted | 2026-07-03 | founder, architect |  |
 | [0061](0061-records-work-plane-two-planes-one-protocol.md) | records 第二平面:工作面(workdocs)—— 两面一协议 + 文种注册表 + per-division 文种包 + miner 机制推广到 records/reference | ✅ accepted | 2026-07-04 | founder, architect |  |
+| [0062](0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md) | OPC Cockpit 定稿边界:无源真相源归底层 · 带宽第一为纯设计原则 · 跨信任域单向 push 感知 | ✅ accepted | 2026-07-24 | founder, architect |  |
+| [0063](0063-opc-cockpit-bidirectional-bus-public-llm-bot-bounded-bus-history.md) | OPC Cockpit 升级为双向操作面:team/memory 经中立 bus 双向 · bot 只用数据+公网 LLM · bus 历史恒有界 | ✅ accepted | 2026-07-25 | founder, architect |  |
+| [0064](0064-public-team-resource-service-materialization-out-governance-in-brain.md) | 公网 team 资源服务:物化产物出私域、治理留大脑 · 一机两独立服务同仓 · 全量 bundle + 应用层准入 | ✅ accepted | 2026-07-25 | founder, architect |  |
+| [0065](0065-cockpit-four-channel-ia-messages-projects-team-infra.md) | Cockpit 四频道信息架构:消息(注意力投影)· 项目(一切皆 code 的归属)· 团队(经验能力)· 基础设施(资源能力) | ✅ accepted | 2026-07-25 | founder, architect |  |
+| [0066](0066-public-work-plane-exposure-tiering-append-only-reflow-dual-stack.md) | 公网工作面:逐项目 exposure 分级 · 正文出私域但快照仍 metadata-only · append-only 回流做成构造保证 · 只出物化产物 · 手双栈接入 | 🟡 proposed | 2026-07-25 | founder, architect |  |
+| [0068](0068-infra-capability-registry-five-buckets-mechanism-domains.md) | Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml,双读面永不合并 | ✅ accepted | 2026-07-26 | founder, architect |  |

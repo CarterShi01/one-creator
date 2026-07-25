@@ -16,6 +16,21 @@
 #   port:<host>:<port>        端口可连
 #   path:<相对仓库根路径>     文件/目录存在
 #   declared                  只声明不检(如 kanban.db 无备份这一"已知状态")
+#
+# category(ADR 0068 · 产能视角,与 layer/area 正交,additive,readers 忽略未知键):
+#   machine     能调动的机器/计算节点(l3-host / windows-vps / 北京公网机 ...)
+#   hardware    物理设备(录音笔等)
+#   agent       执行 engine("手";角色/经验管理在 team/core/hands.yaml,这里只登记产能存在)
+#   mechanism   脑的机制(次层功能域见 domain)
+#   account     账号/凭证/额度
+# domain(仅 category: mechanism 填,前期写死封闭集,不做可配置):
+#   scheduling         调度·编排(cron 引擎/workflow/housekeeping)
+#   knowledge-storage  知识·存储(notebook/kanban/memory/records)
+#   io-access          接入·IO(社交类/信息类/relay)
+#   routing            路由·调用(模型路由)
+#   runtime-substrate  运行时基底(brain 核心运行时/宿主容器引擎——其余机制隐式坐落其上)
+# presence(仅 doctor.check: declared 且无自动化手段核验的条目,自由文本人读,doctor 不解析):
+#   表达"在不在手上 / 还有没有额度"这类存量状态。
 
 meta:
   project: one-creator
@@ -27,12 +42,16 @@ components:
   - name: docker-daemon
     layer: host
     area: substrate
+    category: mechanism
+    domain: runtime-substrate
     critical: true
     doctor: { check: "cmd:docker info" }
     recovery: { how: "宿主装 docker + 用户入 docker 组", data: none }
   - name: host-cron-notebook-backup
     layer: host
     area: notebook
+    category: mechanism
+    domain: scheduling
     declared_in: external/notebook/notebook-backup.sh   # W3 迁后路径(迁前=scripts/)
     critical: false
     doctor: { check: "host-cron:notebook-backup.sh" }
@@ -40,6 +59,8 @@ components:
   - name: host-cron-doctor
     layer: host
     area: substrate
+    category: mechanism
+    domain: scheduling
     declared_in: infra/ops/doctor.py
     critical: false   # doctor 查别人;它自己断了由 heartbeat/人发现(不做双向依赖)
     doctor: { check: "host-cron:doctor.py" }
@@ -47,6 +68,8 @@ components:
   - name: host-cron-learning-heartbeat
     layer: host
     area: learning
+    category: mechanism
+    domain: scheduling
     declared_in: infra/ops/learning-heartbeat.sh
     critical: true
     doctor: { check: "host-cron:learning-heartbeat.sh" }
@@ -54,6 +77,8 @@ components:
   - name: nginx
     layer: host
     area: deploy
+    category: mechanism
+    domain: io-access
     declared_in: infra/deploy/nginx   # conf 模板位(宿主侧才是权威;confs 含域名不入 repo)
     critical: false
     doctor: { check: declared }   # host-only:nginx conf 在宿主 /etc/nginx,repo 内无从检
@@ -63,6 +88,8 @@ components:
   - name: hermes-agent
     layer: compose
     area: brain
+    category: mechanism
+    domain: runtime-substrate
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
@@ -70,6 +97,8 @@ components:
   - name: hermes-webui
     layer: compose
     area: kanban
+    category: mechanism
+    domain: knowledge-storage
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
@@ -77,6 +106,8 @@ components:
   - name: brain-mcp
     layer: compose
     area: brain
+    category: mechanism
+    domain: runtime-substrate
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-brain-mcp" }
@@ -84,6 +115,8 @@ components:
   - name: brain-mcp-orchestrator
     layer: compose
     area: brain
+    category: mechanism
+    domain: runtime-substrate
     declared_in: docker-compose.yml
     critical: true   # :8932 座舱面(founder 的 CC 靠它连脑;review 补漏)
     doctor: { check: "container:oc-brain-mcp-orchestrator" }
@@ -91,6 +124,8 @@ components:
   - name: silverbullet
     layer: compose
     area: notebook
+    category: mechanism
+    domain: knowledge-storage
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-silverbullet" }
@@ -98,6 +133,8 @@ components:
   - name: lark-mcp
     layer: compose
     area: info-gateway
+    category: mechanism
+    domain: io-access
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-lark-mcp" }
@@ -105,6 +142,7 @@ components:
   - name: playwright-mcp
     layer: compose
     area: hands
+    category: agent
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-playwright-mcp" }
@@ -112,6 +150,8 @@ components:
   - name: cli-proxy-api
     layer: compose
     area: router
+    category: mechanism
+    domain: routing
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
@@ -119,6 +159,8 @@ components:
   - name: usage-sweep
     layer: host
     area: usage
+    category: mechanism
+    domain: scheduling
     declared_in: team/team-ops/usage/sweep.py
     critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
     doctor: { check: "host-cron:sweep.py" }
@@ -126,6 +168,8 @@ components:
   - name: otel-ingest
     layer: compose
     area: usage
+    category: mechanism
+    domain: io-access
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-otel-ingest" }
@@ -133,6 +177,8 @@ components:
   - name: agentgateway
     layer: compose
     area: info-gateway
+    category: mechanism
+    domain: io-access
     declared_in: external/gateway/agentgateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-agentgateway" }
@@ -140,6 +186,8 @@ components:
   - name: derper
     layer: compose
     area: tailscale-relay
+    category: mechanism
+    domain: io-access
     declared_in: infra/compose/docker-compose.derper.yml   # 副栈,独立生命周期
     critical: false
     doctor: { check: "container:oc-derper" }
@@ -147,6 +195,8 @@ components:
   - name: happy-relay
     layer: compose
     area: mobile-relay
+    category: mechanism
+    domain: io-access
     declared_in: infra/compose/docker-compose.happy.yml
     critical: false
     doctor: { check: "container:oc-happy-server" }
@@ -156,12 +206,16 @@ components:
   - name: gateway-default
     layer: in-container
     area: brain
+    category: mechanism
+    domain: runtime-substrate
     critical: true
     doctor: { check: "gateway:default" }   # ★Phase 0 停 9 天的那个;今后 doctor 天天看
     recovery: { how: "hermes profile use default → s6 拉起(见 gateway 排障记忆)", data: none }
   - name: hermes-native-cron
     layer: in-container
     area: brain
+    category: mechanism
+    domain: scheduling
     declared_in: hermes-home/cron/jobs.json
     critical: true
     doctor: { check: "backup-age:hermes-home:1" }   # 备份 cron 活 = 调度器活(每分钟 commit)
@@ -171,12 +225,14 @@ components:
   - name: l3-host
     layer: remote-node
     area: dmz
+    category: machine
     critical: false
     doctor: { check: declared }   # 跨机,doctor 本机够不到;靠 runbook + ACL
     recovery: { how: "docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook", data: "L3 上 Dify/proxy" }
   - name: windows-vps
     layer: remote-node
     area: hands
+    category: machine
     critical: false
     doctor: { check: declared }
     recovery: { how: "docs/windows-vps-build-runbook", data: "Codex/a-win 登录态" }
@@ -185,6 +241,8 @@ components:
   - name: hermes-home
     layer: data-store
     area: brain-memory
+    category: mechanism
+    domain: knowledge-storage
     declared_in: hermes-home
     critical: true
     doctor: { check: "backup-age:hermes-home:1" }
@@ -192,6 +250,8 @@ components:
   - name: notebook
     layer: data-store
     area: knowledge
+    category: mechanism
+    domain: knowledge-storage
     declared_in: notebook
     critical: false
     doctor: { check: "backup-age:notebook:24" }
@@ -199,6 +259,8 @@ components:
   - name: records-substrate-drift
     layer: host
     area: records
+    category: mechanism
+    domain: knowledge-storage
     declared_in: brain-mcp/registry/records_sweep.py
     critical: false
     doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --drift" }   # ADR 0061 ⑨:substrate 声明↔事实漂移即红
@@ -206,6 +268,8 @@ components:
   - name: records-sweep
     layer: host
     area: records
+    category: mechanism
+    domain: knowledge-storage
     declared_in: brain-mcp/registry/records_sweep.py
     critical: false
     doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
@@ -213,6 +277,8 @@ components:
   - name: kanban-db
     layer: data-store
     area: kanban
+    category: mechanism
+    domain: knowledge-storage
     declared_in: hermes-home/kanban.db
     critical: true
     doctor: { check: declared }   # ★已知无备份(创始人定夺,TODO 在案)
@@ -220,7 +286,62 @@ components:
   - name: router-config
     layer: data-store
     area: router
+    category: account
     declared_in: external/router/cli-proxy-api/config.yaml
     critical: true
     doctor: { check: "path:external/router/cli-proxy-api/config.yaml" }
     recovery: { how: "cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步)", data: "无(含密钥,刻意不备份)" }
+
+  # ── 五桶新增(ADR 0068 · 产能视角补录,recon §10 待补项)────────────────────────
+  - name: cc-hand
+    layer: remote-node
+    area: hands
+    category: agent
+    declared_in: team/core/hands.yaml   # 联邦指针:角色/经验管理在 team,这里只登记产能存在
+    critical: true
+    doctor: { check: declared }
+    presence: "active(见 team/core/hands.yaml claude-code.status)"
+    recovery: { how: "见 team/core/hands.yaml claude-code 段 onboarding", data: none }
+  - name: codex-hand
+    layer: remote-node
+    area: hands
+    category: agent
+    declared_in: team/core/hands.yaml   # 联邦指针,同 cc-hand
+    critical: false
+    doctor: { check: declared }
+    presence: "planned(见 team/core/hands.yaml codex.status;Mac onboarding 跑通后翻 active)"
+    recovery: { how: "见 team/core/hands.yaml codex 段 onboarding", data: none }
+  - name: beijing-public-host
+    layer: remote-node
+    area: dmz
+    category: machine
+    critical: false
+    doctor: { check: declared }   # 跨机,doctor 本机够不到
+    presence: "TODO(创始人确认):现状接入方式 / runbook 位置未录,先占位登记"
+    recovery: { how: "TODO(创始人补充 runbook)", data: "未知" }
+  - name: ticnote-recorder
+    layer: host
+    area: recording
+    category: hardware
+    declared_in: team/core/skills/ticnote-api.md   # 联邦指针:硬件配套 API 知识在 team skill,这里只登记硬件存量
+    critical: false
+    doctor: { check: declared }
+    presence: "TODO(创始人确认):这支笔当前是否在手上"
+    recovery: { how: "购置/找回硬件;云端账号见 ticnote-api skill", data: "云端知识库(非本地数据)" }
+  - name: lark-credentials
+    layer: data-store
+    area: info-gateway
+    category: account
+    declared_in: docker-compose.yml   # LARK_APP_ID/LARK_APP_SECRET env,实值 gitignored .env
+    critical: false
+    doctor: { check: declared }
+    presence: "TODO(创始人确认):凭证有效期/是否临近过期"
+    recovery: { how: "飞书开放平台重新申请 app 凭证,填入 hermes-home/.env", data: "无(密钥,刻意不备份)" }
+  - name: model-provider-quota
+    layer: data-store
+    area: router
+    category: account
+    critical: false
+    doctor: { check: declared }
+    presence: "TODO(创始人补充实际账号/额度清单——本轮 recon 只知道 router-config 存 provider key,具体几个 provider、各自额度未点名,不编造)"
+    recovery: { how: "TODO(创始人补充)", data: "未知" }
