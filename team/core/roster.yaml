@@ -99,6 +99,7 @@ roles:
   bind:
   - {skill: github}
   - {skill: secret-scan}                   # P1-T3:gitleaks+trufflehog 确定性 secret 扫(补 charter 硬缺口)
+  - {skill: claude-code-sanitize}         # 本机/工作区 Claude Code 旧账号与凭证卫生消毒
   - {skill: owasp-asvs-review}             # P1-T3:OWASP/ASVS 逻辑级漏洞 rubric
   - {mcp: trivy}                           # P1:SCA CVE + 容器 + IaC + secret + SBOM(角色 charter 写了却没绑)
   - {mcp: mcp-scan}                        # P1:扫 MCP/skill 的 tool-poisoning(OC 自有攻击面,零覆盖)

@@ -737,6 +737,10 @@ resources:
   labels: {kind: skill, hand: '*', project: '*', division: engineering}
   description: security 角色 OWASP Top-10 + ASVS 结构化评审 rubric:逐条过访问控制/注入/认证/SSRF/反序列化等,补 SAST 抓不到的逻辑级漏洞(越权/IDOR),Critical block merge。本地自建 skill。
   license: MIT
+- name: claude-code-sanitize
+  labels: {kind: skill, hand: '*', project: '*', division: engineering}
+  description: security 角色 Claude Code 旧账号/凭证/浏览器状态消毒与验证流程:隔离 ~/.claude、.claude.json、root/browser 缓存和 workspace 内 claude-code 状态目录,区分 API key 配置与 OAuth 登录态,为新的官方登录准备干净环境。本地自建 skill。
+  license: MIT
 - name: build-smoke
   labels: {kind: skill, hand: '*', project: '*', division: engineering}
   description: qa 角色 PR build-health 冒烟:取分支→装→build→起服务→健康探针→基本流,如实报失败(测运行不评质量)。重 E2E 之前的最便宜确定性证据。本地自建 skill。
