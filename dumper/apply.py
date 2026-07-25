@@ -64,10 +64,28 @@ def save_state(st):
 
 
 # ── 应用:只走【既有】写入路径 ────────────────────────────────────────────────
+def _require_known_slug(it):
+    """第二道:slug 必须是注册表里**已存在**的项目。
+
+    第一道在 `intents.SLUG_RE`(挡路径穿越)。这一道挡的是另一件事:公网**不许凭空建项目**——
+    `memory_tools._project_file(create=True)` 会 `os.makedirs`,没这道校验的话一条意图就能在
+    私域 `hermes-home/projects/` 下种出任意名字的新项目目录。
+    """
+    slug = it.get("slug")
+    if not slug:
+        raise intents.Rejected("memory 写入需要 slug(项目维度记忆,scope=project)")
+    _bootstrap.ensure_brain_mcp()          # 自足:不依赖调用方先引导过
+    import projects_registry as reg
+    known = {r.get("slug") for r in reg.list_all()}
+    if slug not in known:
+        raise intents.Rejected(f"slug 不在项目注册表:{slug}(公网不许凭空建项目)")
+
+
 def _apply_memory(it):
     """经 `memory_tools.write()` —— 手回流学习用的同一条既有路径(ADR 0021 / learn_deposit 底层)。"""
     _bootstrap.ensure_brain_mcp()
     import memory_tools as M
+    _require_known_slug(it)
     return M.write(it["content"], scope=it["scope"], slug=it.get("slug"), title=it.get("title"))
 
 
