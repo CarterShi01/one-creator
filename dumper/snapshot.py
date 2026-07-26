@@ -55,6 +55,8 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
     projects, sources["projects"] = probe(A_projects.index)
+    goals, sources["goals"] = probe(A_projects.goals)
+    proj_goals, _ = probe(A_projects.project_goals)
     roster, sources["team"] = probe(A_team.roster)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
@@ -90,14 +92,21 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
         "infra": {"buckets": infra_buckets or {}},
 
         # per-project 维度(PLAN §7 未决 5):只出身份索引,不出正文/私域路径
-        "projects": projects or [],
-
+        # goals 引用(多对多,ADR 0073)从声明层的派生视图合进来 —— registry 是物化层,
+        # 不该也不会知道"这个项目服务哪些目标"(那是声明,ADR 0069 三层分离)。
+        "projects": [{**p, **({"goals": (proj_goals or {}).get(p.get("slug"), [])}
+                              if proj_goals else {})}
+                     for p in (projects or [])],
         "learning": {"memory": mem or [], "notebook": nb or []},
         "team": {"roster": roster or []},
 
         # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
     }
+    # 目标层(ADR 0073)。★ 拿不到就**不出这个键**(不是 [])——
+    # 缺席 = 该层尚未落地(座舱降级);空数组 = 你一个目标都没设(那是要报的)。
+    if goals is not None:
+        snap["goals"] = goals
     if sweep_out:
         snap["cost"]["_probes"] = A_usage.probe_status(sweep_out)
     return snap

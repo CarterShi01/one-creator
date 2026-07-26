@@ -232,6 +232,36 @@ def project_record(rec):
     return out
 
 
+# ── 目标声明(ADR 0073)───────────────────────────────────────
+# 刻意**不含** why / success。它们是创始人手写的动机与成功判据,常含战略判断与
+# 具体数字目标 —— 与 `project.description` 仅 public 出境同一条纪律的**更严版**
+# (ADR 0066「默认不出去,出去要显式」+ 放宽容易收回不能)。
+#
+# 后果:面板上看不到“为什么”。不影响核心用途(看配额与错配),而 project-learner
+# 在**私域**跑、读的是原文件,不受影响。创始人若要在面板上看到,改这里一行 ——
+# **那是他的风险取舍**,不是实现细节。
+GOAL_KEYS = ("slug", "title", "budget", "horizon", "status")
+
+_GOAL_STATUS = ("active", "paused", "archived")
+
+
+def goal_record(rec):
+    """一条目标声明 → 快照条目。**构造式**:pick 什么才有什么。"""
+    r = rec or {}
+    out = {"slug": str(r.get("slug") or "")[:64],
+           "title": str(r.get("title") or "")[:60]}
+    try:
+        out["budget"] = max(0, min(100, int(r.get("budget") or 0)))
+    except (TypeError, ValueError):
+        out["budget"] = 0
+    h = str(r.get("horizon") or "").strip()
+    if h:
+        out["horizon"] = h[:12]
+    st = str(r.get("status") or "").strip()
+    out["status"] = st if st in _GOAL_STATUS else "paused"   # 认不出就取最保守的
+    return out
+
+
 # ── 错误串:出境前抹掉宿主绝对路径 ──────────────────────────────────────────
 _ABS_PATH = re.compile(r"(?:[A-Za-z]:\\|/)(?:[\w .~@+-]+[\\/]){1,}[\w .~@+-]*")
 

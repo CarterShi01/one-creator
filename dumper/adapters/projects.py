@@ -8,6 +8,9 @@
 
 补的是 `oc-cockpit/PLAN.md` §7 未决 5「快照缺 per-project 维度」——四频道的项目频道原本无数据源。
 """
+import json
+import os
+
 import _bootstrap
 import whitelist as W
 
@@ -24,6 +27,45 @@ def index():
     """所有项目的身份索引。裸机(无 hermes-home)返回空表,不是错误。"""
     P = _registry()
     return [W.project_record(r) for r in P.list_all()]
+
+
+# 声明层的派生视图(B1 产出)—— goals 与项目的 goals 引用都在这一份里。
+# 只读 `.gen` 不读 `core/`:归一逻辑(默认值补全、排序、strip)只写一次。
+_GEN = os.path.join(_bootstrap.REPO, "project", ".gen", "projects.v1.json")
+
+
+def _gen():
+    if not os.path.isfile(_GEN):
+        return None
+    with open(_GEN, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def goals():
+    """注意力配额的声明(ADR 0073)。
+
+    **派生视图里没有 goals 键 → 抛** —— 由 `probe()` 兜成 `sources.goals.ok=false`,
+    且顶层 `goals` 键**不出现**(不是 `[]`)。
+    缺席 = 该层尚未落地；空数组 = 声明了零个目标。两者语义不同,座舱靠它们决定
+    是“目标频道降级”还是“你一个目标都没设”。
+    """
+    d = _gen()
+    if d is None:
+        raise RuntimeError(f"{_GEN} 不存在 —— 先跑 gen-projects-view.py")
+    if "goals" not in d:
+        raise RuntimeError("派生视图里无 goals 键 —— goal 层(ADR 0073)尚未落地")
+    return [W.goal_record(g) for g in (d.get("goals") or [])]
+
+
+def project_goals():
+    """`{slug: [goal_slug]}` —— 项目服务哪些目标(多对多)。拿不到就空字典。
+
+    不并进 `index()`:那边读的是物化层的 registry(“本手物化了哪些项目”),
+    这边读的是声明层(“声明了什么”)—— ADR 0069 的三层分离,不在适配器里掺在一起。
+    """
+    d = _gen() or {}
+    return {p["slug"]: list(p.get("goals") or [])
+            for p in (d.get("projects") or []) if p.get("slug")}
 
 
 def selftest():
