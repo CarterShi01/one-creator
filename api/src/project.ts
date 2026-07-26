@@ -49,10 +49,43 @@ const DOMAIN_LABEL: Record<string, string> = {
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
 
+// ── 私域路径兜底消毒 ─────────────────────────────────────────────────────────
+//
+// **主修在私域**(`dumper/whitelist.py:error_text()`),这里是**最后一道兜底**。
+//
+// 为什么值得多这一道:同型泄漏已经复发过一次。第一次是 `sources[].error` 把宿主绝对路径
+// 带出私域、当场从源头修掉;2026-07-26 冒烟又抓到同一处再次泄漏
+// (`FileNotFoundError: 记忆根不存在:/home/<user>/workspace/…/hermes-home/memories`)。
+// 一次是疏忽,两次就说明「靠上游每个新字段都记得消毒」这个假设不成立 ——
+// 而这一层是内容离开本机、进入浏览器**和 LLM 请求体**之前的最后一个可控点。
+//
+// 兜底不替代主修:上游仍要修,否则脏数据照样躺在公网 bus 上(bus 本身就在公网)。
+// 这里只保证「即便躺着,也不会被这台机再转发一次」。
+//
+// 保留末两段而不是整段抹掉:创始人还得看懂是哪个目录出的事(带宽第一,别把信号也消毒掉)。
+const PRIVATE_PATH = /(?:\/home\/[^\s"'，。;:]+|\/root\/[^\s"'，。;:]+|[A-Za-z]:\\Users\\[^\s"'，。;:]+)/g;
+
+function redactPaths(s: string): string {
+  return s.replace(PRIVATE_PATH, (m) => {
+    const parts = m.split(/[/\\]/).filter(Boolean);
+    return `…/${parts.slice(-2).join("/")}`;
+  });
+}
+
+/** 对 read-model 做一次递归兜底消毒。快照只有 10KB 量级,整棵走一遍的代价可以忽略。 */
+function redact<T>(value: T): T {
+  if (typeof value === "string") return redactPaths(value) as T;
+  if (Array.isArray(value)) return value.map(redact) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redact(v)])) as T;
+  }
+  return value;
+}
+
 export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSnapshot {
   const messages = buildMessages(snap);
 
-  return {
+  return redact({
     generated_at: snap.generated_at,
     refreshed_by: snap.generator?.includes("dumper") ? "dumper" : "manual",
     sources: Object.fromEntries(
@@ -71,7 +104,7 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     team: buildTeam(snap),
     infra: buildInfra(snap),
     intents: buildIntents(snap, pending),
-  };
+  });
 }
 
 // ── 消息甲板 ────────────────────────────────────────────────────────────────

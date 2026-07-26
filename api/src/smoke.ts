@@ -1,10 +1,16 @@
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { project } from "./project.js";
+import { ask, contextFor, jumpsFor } from "./ask.js";
+import { createAskQuota } from "./quota.js";
+import { config } from "./config.js";
 import type { BrainSnapshot } from "../../contract/snapshot.js";
 import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
 
 /**
- * 投影层冒烟测试 —— 不需要 bus、不需要私域,喂一份真实快照 JSON 即可跑。
+ * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
+ * 喂一份真实快照 JSON 即可跑。
  *
  * 用法:node --experimental-strip-types src/smoke.ts <snapshot.json>
  *
@@ -12,6 +18,12 @@ import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
  * · read-model 必填字段齐全(前端 tsc 才不会在 M6 接上后炸)
  * · messages 按 severity desc 预排(§3 说后端预排)
  * · 投影不放大权限:快照里没有的正文,投影后也不能有
+ * · bot 送给 LLM 的上下文同样不放大权限,且不让模型发明 URL
+ * · ask 的配额闸真的挡得住(**用假时钟测,不靠等**)
+ *
+ * bot 那段用**本地 stub LLM**跑通全链路。这比拿真 key 跑一次更可靠:
+ * key 会过期、会被吊销、会让 CI 依赖外部服务,而契约不会 —— 要验的是我们的请求形状与
+ * 错误分支,不是供应商今天在不在线。
  */
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
@@ -89,6 +101,112 @@ const serialized = JSON.stringify(snap);
 check("不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(serialized));
 check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.test(serialized));
 
+// 兜底消毒本身要被测:上一条现在靠它才绿,那它就必须有自己的回归测试,
+// 否则哪天有人"顺手简化"掉 redact(),上一条会静默地重新依赖上游干净 —— 而上游已经脏过两次。
+{
+  const dirty = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
+  dirty.sources = {
+    ...dirty.sources,
+    memory: { ok: false, error: "FileNotFoundError: 记忆根不存在:/home/kexingshi/workspace/one-creator/hermes-home/memories" },
+  } as BrainSnapshot["sources"];
+  const cleaned = JSON.stringify(project(dirty, []));
+  check("兜底消毒:抹掉宿主用户名与路径前缀", !cleaned.includes("/home/kexingshi"));
+  check("兜底消毒:保留末两段(别把信号也消毒掉)", cleaned.includes("hermes-home/memories"));
+}
+
+// ───────────────────────── bot 层 ─────────────────────────
+// 上下文编译:送进 LLM 的那段文本是**这台公网机唯一主动外发的内容**,
+// 它的安全边界必须自己被测,不能只靠"快照本来就干净"这个上游假设。
+const ctx = contextFor(snap);
+check("bot 上下文不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(ctx));
+check("bot 上下文不含疑似凭据", !/(api[_-]?key|bearer\s+\S{8,}|sk-[a-z0-9-]{16,})/i.test(ctx));
+check("bot 上下文覆盖四频道", ["# 焦点", "# 现在需要你", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
+
+// 跳转不许凭空发明:模型说了个快照里没有的 URL,就不能变成可点的按钮。
+check("跳转不采纳发明的 URL", jumpsFor(snap, "详见 https://evil.example.com/pwn 与 /bogus-path").length === 0);
+const realRef = snap.messages[0]?.evidence_ref;
+if (realRef) {
+  check("跳转能认出快照里真实存在的引用", jumpsFor(snap, `请看 ${realRef.href}`).some((r) => r.href === realRef.href));
+}
+check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m) => m.evidence_ref.href).join(" ")).length <= 6);
+
+// 配额闸:用假时钟测,不靠 sleep —— 靠等的测试最后都会被人删掉。
+{
+  const q = createAskQuota({ perIdentityPerMinute: 2, globalPerDay: 3 });
+  const t0 = 1_000_000;
+  check("配额:额度内放行", q.take("a", t0).ok && q.take("a", t0 + 1).ok);
+
+  const third = q.take("a", t0 + 2);
+  check("配额:超每分钟即拒", !third.ok && third.ok === false && third.scope === "identity");
+  check("配额:拒时给出 retry_after", third.ok === false && third.retryAfterSec > 0 && third.retryAfterSec <= 60);
+
+  // 关键:被拒的请求**不许**消耗全局日额度,否则限流器自己成了额度放大器。
+  check("配额:被拒不吃全局额度", q.take("b", t0 + 3).ok);
+
+  const exhausted = q.take("c", t0 + 4);
+  check("配额:全局日闸兜底", !exhausted.ok && exhausted.ok === false && exhausted.scope === "global");
+  check("配额:换身份也绕不过全局闸", q.take("d", t0 + 5).ok === false);
+  check("配额:跨分钟窗口恢复", q.take("a", t0 + 61_000).ok === false); // 全局仍满 → 仍拒,证明两道闸独立
+  check("配额:跨日窗口恢复", q.take("a", t0 + 86_400_001).ok === true);
+}
+
+// ask 全链路:本地 stub 顶替 LLM,验请求形状 + 空答案分支,不需要任何真实凭据。
+{
+  const seen: { auth?: string; body?: Record<string, unknown> } = {};
+  let reply = "先看 critical 那条,证据在快照里。";
+
+  const stub = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      seen.auth = req.headers.authorization;
+      seen.body = JSON.parse(raw) as Record<string, unknown>;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
+    });
+  });
+
+  await new Promise<void>((r) => stub.listen(0, "127.0.0.1", r));
+  const port = (stub.address() as AddressInfo).port;
+
+  const saved = { baseUrl: config.llm.baseUrl, apiKey: config.llm.apiKey };
+  config.llm.baseUrl = `http://127.0.0.1:${port}/v1`;
+  config.llm.apiKey = "stub-key-not-a-real-credential";
+
+  try {
+    const out = await ask(snap, "现在最该处理什么?");
+    check("ask:返回非空答案", out.answer === reply);
+    check("ask:带上 Bearer 凭据", seen.auth === "Bearer stub-key-not-a-real-credential");
+    check("ask:设了 max_tokens(成本闸)", seen.body?.max_tokens === config.llm.maxAnswerTokens);
+    check("ask:不开流式(契约是一次性 JSON)", seen.body?.stream === false);
+    check("ask:sources_used 只列活着的源", out.sources_used.every((k) => snap.sources[k]?.ok));
+
+    reply = "   ";
+    let threw = false;
+    try {
+      await ask(snap, "再问一次");
+    } catch {
+      threw = true;
+    }
+    check("ask:空答案要报错而非静默返回空", threw);
+
+    config.llm.apiKey = "";
+    let noKeyThrew = false;
+    try {
+      await ask(snap, "没配 key 呢");
+    } catch {
+      noKeyThrew = true;
+    }
+    check("ask:未配 key 时明确失败(前端才好走兜底)", noKeyThrew);
+  } finally {
+    config.llm.baseUrl = saved.baseUrl;
+    config.llm.apiKey = saved.apiKey;
+    // 必须等它真的关掉再往下走:句柄还在关闭中就 process.exit,libuv 会直接断言崩溃
+    // (实测 Windows 上 `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`)。
+    await new Promise<void>((r) => stub.close(() => r()));
+  }
+}
+
 console.log(
   `projection smoke: ${passed} 过 · ${failures.length} 败` + (failures.length ? `\n  败:${failures.join("\n  败:")}` : ""),
 );
@@ -97,4 +215,8 @@ console.log(
     `角色 ${snap.team.roles} · 基建 ${snap.infra.reduce((n, g) => n + g.items.length, 0)} 项 · 意图 ${snap.intents.length}`,
 );
 
-process.exit(failures.length ? 1 : 0);
+// 用 exitCode 而不是 process.exit():上面 `fetch` 打过 stub,undici 的 keep-alive 连接
+// 此刻还没散场,硬 exit 会和正在关闭的句柄撞上 —— Windows 上直接 libuv 断言崩溃
+// (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`),退出码变成崩溃码,
+// 结果就是**测试全绿却报失败**,比测试红了更坏。设 exitCode 让事件循环自己排空。
+process.exitCode = failures.length ? 1 : 0;

@@ -10,6 +10,23 @@ import { DOMAINS, type NavKey } from "../nav";
  *
  * a11y:Esc 关 · 焦点陷阱 · 全程键盘可达(M7 再统一过一遍对比度与 reduced-motion)。
  */
+/**
+ * 服务端已用 `error` 码把"为什么没答上来"分好类,这里只翻成人话。
+ * `ApiError.detail` 就是服务端写好的那句人话(见 api.ts 的 `call`),优先用它。
+ */
+function messageFor(err: unknown): string {
+  if (!(err instanceof ApiError)) return err instanceof Error ? err.message : String(err);
+
+  const said = typeof err.detail === "string" ? err.detail : null;
+  if (err.status === 429) return `${said ?? "问得太频繁"} —— 面板只读部分不受影响`;
+  if (err.status === 400) return said ?? "这个问题服务端没收下";
+  if (err.status === 502) return "bot 暂时没答上来(未配 LLM 或后端不可用)";
+  return said ?? err.message;
+}
+
+/** 客户端长度上限只是 UX 兜底,**权威在服务端** `config.llm.maxQuestionChars`。 */
+const MAX_QUESTION_CHARS = 500;
+
 export function CommandPalette({
   open,
   onClose,
@@ -81,15 +98,7 @@ export function CommandPalette({
     try {
       setState({ kind: "answer", result: await ask(question) });
     } catch (err) {
-      setState({
-        kind: "error",
-        message:
-          err instanceof ApiError && err.status === 502
-            ? "bot 暂时没答上来(未配 LLM 或后端不可用)"
-            : err instanceof Error
-              ? err.message
-              : String(err),
-      });
+      setState({ kind: "error", message: messageFor(err) });
     }
   }
 
@@ -116,6 +125,7 @@ export function CommandPalette({
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            maxLength={MAX_QUESTION_CHARS}
             placeholder="问系统 · 导航到哪里..."
             aria-label="问系统或导航"
             className="w-full border-0 bg-transparent outline-none"

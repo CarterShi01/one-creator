@@ -32,8 +32,11 @@ export interface AskResult {
 /**
  * 把快照压成给 LLM 的上下文 —— 这是另一种分辨率的上下文编译:
  * 给 agent 的目标是**意图保真**(核心意图最显著、恰好不失真),不是给人看的极简。
+ *
+ * 导出仅为让冒烟测试直接盯住它的安全不变式(不含正文 / 不含凭据 / 不含私域路径)。
+ * 这条边界值得有测试兜着,不能只靠「快照本来就是干净的」这个上游假设。
  */
-function contextFor(snap: CockpitSnapshot): string {
+export function contextFor(snap: CockpitSnapshot): string {
   const lines: string[] = [];
 
   lines.push(`# 快照 ${snap.generated_at}(${snap.refreshed_by} 刷新)`);
@@ -81,7 +84,7 @@ function contextFor(snap: CockpitSnapshot): string {
 }
 
 /** 从答案里挑出快照中真实存在的引用当跳转 —— 不让模型自由发明 URL。 */
-function jumpsFor(snap: CockpitSnapshot, answer: string): Ref[] {
+export function jumpsFor(snap: CockpitSnapshot, answer: string): Ref[] {
   const candidates: Ref[] = [
     ...snap.messages.map((m) => m.evidence_ref),
     ...snap.messages.flatMap((m) => (m.action_ref ? [m.action_ref] : [])),
@@ -117,6 +120,8 @@ export async function ask(snap: CockpitSnapshot, question: string): Promise<AskR
           { role: "user", content: `${contextFor(snap)}\n\n---\n问题:${question}` },
         ],
         temperature: 0.2,
+        // 答案上限既是成本闸也是设计约束:§3.4 要「压到能决策为止」,长答案反过来淹带宽。
+        max_tokens: config.llm.maxAnswerTokens,
         stream: false,
       }),
       signal: controller.signal,

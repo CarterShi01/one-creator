@@ -38,10 +38,37 @@ export const config = {
    * `external/router/cli-proxy-api/config.example.yaml` 里 `tencent-lkeap` 同一个后端。
    */
   llm: {
+    /**
+     * ⚠️ 默认值以私域**真实** `external/router/cli-proxy-api/config.yaml` 为准,
+     * 不以同目录的 `config.example.yaml` 为准 —— 模板已经漂移(2026-07-26 实测:
+     * 模板写 `tc-code-latest`,真实配置是 `hy3-preview`,`tc-code` 只是它的 alias)。
+     * 直连 provider 要用**上游模型名**,别名只在 router 内部有效。
+     */
     baseUrl: process.env.OC_LLM_BASE_URL ?? "https://api.lkeap.cloud.tencent.com/plan/v3",
     apiKey: process.env.OC_LLM_API_KEY ?? "",
     model: process.env.OC_LLM_MODEL ?? "hy3-preview",
     timeoutMs: Number(process.env.OC_LLM_TIMEOUT_MS ?? 30000),
+
+    /**
+     * 问题长度上限:问题**原样拼进 prompt**,不设上限就等于让请求体大小直接变成账单。
+     * 500 字够问任何一句"某某现在什么状态 / 去哪处理"(§3.4 bot 是导航,不是长文输入框)。
+     */
+    maxQuestionChars: Number(process.env.OC_LLM_MAX_QUESTION_CHARS ?? 500),
+
+    /**
+     * 答案长度上限:§3.4 的 bot 要"压到能决策为止"。长答案既费钱又反过来淹创始人的带宽,
+     * 所以这个上限同时是**成本闸**和**设计约束**,不是两件事。
+     */
+    maxAnswerTokens: Number(process.env.OC_LLM_MAX_ANSWER_TOKENS ?? 700),
+
+    /**
+     * `/api/ask` 的配额(见 `quota.ts`)。这是这台公网机上**唯一会变成账单**的端点 ——
+     * 只读端点被刷最多是流量,ask 被刷是钱。默认值按"一个创始人用"定,不是按多租户定。
+     */
+    quota: {
+      perIdentityPerMinute: Number(process.env.OC_ASK_PER_MINUTE ?? 6),
+      globalPerDay: Number(process.env.OC_ASK_PER_DAY ?? 300),
+    },
   },
 };
 

@@ -1,10 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
 import { config, isDev } from "./config.js";
 import { tokenFrom, verify } from "../../shared/admission.js";
 import { pullBrain, readPending, readSnapshot, submitIntent } from "./bus.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
 import { ask } from "./ask.js";
+import { createAskQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 
 /**
@@ -22,6 +24,24 @@ import type { CockpitSnapshot } from "../../contract/cockpit.js";
 let cached: { snap: CockpitSnapshot; at: number } | null = null;
 const SNAPSHOT_TTL_MS = 60_000;
 
+/**
+ * `/api/ask` 的配额闸(`quota.ts`)。只有 ask 有配额,因为只有它花钱。
+ * 限额由配置注入,闸本身不读配置 —— 这样它能被冒烟测试直接喂假时钟。
+ */
+const askQuota = createAskQuota(config.llm.quota);
+
+/**
+ * 配额的分桶身份。**只用 token 的 hash,不留明文** —— 与 `shared/admission.ts` 同一条纪律:
+ * 这台机上任何地方都不该出现可用的明文凭据。
+ *
+ * 无 token 时(= 开发模式)退回连接地址。生产上必配准入,所以走的一定是 token 分支;
+ * 这点很重要:公网部署在 nginx 后面,`remoteAddress` 恒为 127.0.0.1,拿它分桶等于不分桶。
+ */
+function identityOf(req: IncomingMessage, token: string | null): string {
+  if (token) return `k:${createHash("sha256").update(token, "utf8").digest("hex").slice(0, 16)}`;
+  return `a:${req.socket.remoteAddress ?? "unknown"}`;
+}
+
 async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   if (!force && cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.snap;
 
@@ -32,13 +52,14 @@ async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   return snap;
 }
 
-function send(res: ServerResponse, status: number, body: unknown): void {
+function send(res: ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     // 面板与本服务同源部署(同机 nginx),不开放跨源
     "x-content-type-options": "nosniff",
+    ...extraHeaders,
   });
   res.end(payload);
 }
@@ -62,7 +83,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev() });
 
   // 应用层准入(ADR 0064/0066):替代 tailnet 的网络层准入
-  if (!(await verify(tokenFrom(req.headers), config))) {
+  const token = tokenFrom(req.headers);
+  if (!(await verify(token, config))) {
     return send(res, 401, { error: "unauthorized", detail: "缺少或无效的准入 token" });
   }
 
@@ -75,6 +97,33 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const body = (await readBody(req)) as { q?: unknown };
     const q = String(body.q ?? "").trim();
     if (!q) return send(res, 400, { error: "bad_request", detail: "缺少 q" });
+
+    // 问题原样进 prompt,所以长度必须在**打模型之前**卡住,不能靠 body 大小上限兜。
+    if (q.length > config.llm.maxQuestionChars) {
+      return send(res, 400, {
+        error: "question_too_long",
+        detail: `问题最多 ${config.llm.maxQuestionChars} 字(收到 ${q.length});bot 是导航,不是长文输入框`,
+      });
+    }
+
+    // 配额在打模型之前判 —— 闸开在花钱之前才叫闸。
+    const verdict = askQuota.take(identityOf(req, token));
+    if (!verdict.ok) {
+      return send(
+        res,
+        429,
+        {
+          error: "rate_limited",
+          detail:
+            verdict.scope === "global"
+              ? "本机今日问答额度已用尽(账单闸);面板只读部分不受影响"
+              : "问得太快了,稍等一下",
+          retry_after_sec: verdict.retryAfterSec,
+          fallback: { label: "直接去消息甲板", href: "/" },
+        },
+        { "retry-after": String(verdict.retryAfterSec) },
+      );
+    }
 
     const snap = await loadCockpit();
     try {

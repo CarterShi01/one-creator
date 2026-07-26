@@ -29,7 +29,23 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 | `OC_ACCESS_TOKENS` | 空 | 逗号分隔。**空 = 开发模式不设防,公网部署必须设** |
 | `OC_LLM_BASE_URL` | 腾讯 LKEAP | OpenAI 兼容端点;换后端只改这里(不锁死) |
 | `OC_LLM_API_KEY` | 空 | 空则 `/api/ask` 返回 502 + 兜底跳转 |
-| `OC_LLM_MODEL` | `hy3-preview` | |
+| `OC_LLM_MODEL` | `tc-code-latest` | 与 one-creator `external/router/cli-proxy-api` 的 `tencent-lkeap` 同一个上游模型名 |
+| `OC_LLM_MAX_QUESTION_CHARS` | `500` | 问题原样进 prompt,长度即成本 |
+| `OC_LLM_MAX_ANSWER_TOKENS` | `700` | 答案上限;同时是成本闸与"压到能决策为止"的设计约束 |
+| `OC_ASK_PER_MINUTE` | `6` | 每身份每分钟问答上限 |
+| `OC_ASK_PER_DAY` | `300` | **全机**每 24 小时问答总上限(账单闸) |
+
+### `/api/ask` 为什么单独有配额
+
+只读端点被刷,代价是流量;**ask 被刷,代价是钱**。ADR-0063 让 bot"只吃快照 + 公网就近 LLM",
+好处是不回连私域,代价是这台机上第一次出现了一把**可计费凭据**。准入 key 是发出去的、会泄漏的,
+所以必须有一道**不依赖"key 没泄漏"**的防线 —— 那就是全局日闸。
+
+两道闸(`quota.ts`)分工明确:每身份每分钟把爆炸半径锁在泄漏的那把 key 上;全局每日什么都不假设,
+直接封顶账单。被限流的请求**不消耗**全局额度,否则限流器自己就成了额度放大器。
+
+窗口是"首次请求锚定的 24 小时",不是自然日 —— 账单关心的是"任意 24 小时内不超过 N",与时区无关。
+纯内存、进程重启清零:重启不是攻击者能触发的动作,而日闸防的是**持续**消耗。
 
 准入的**权威清单在私域**:`dumper/admission.py` 生成 key(明文只出现一次)、只存 sha256,
 经 `dump_bundle.py` 推到 bus 的 `bundles/admission.json`。本服务只拿 hash 比对——
@@ -45,7 +61,7 @@ OC_BUS_DIR=/srv/oc-cockpit-bus OC_ACCESS_TOKENS=... node dist/api/src/server.js
 ## 验证
 
 ```bash
-# 投影层冒烟(不需要 bus、不需要私域,喂一份快照 JSON 即可)
+# 投影层 + bot 层冒烟(不需要 bus、不需要私域、**不需要真 LLM key**)
 python3 ../../../one-creator/dumper/dump.py --stdout > /tmp/snap.json   # 私域机上
 node dist/api/src/smoke.js /tmp/snap.json
 ```
@@ -53,6 +69,11 @@ node dist/api/src/smoke.js /tmp/snap.json
 冒烟盯的是契约不变式(字段齐全 · severity 预排 · category 已归一 · **投影不放大权限**),
 不是像素。最后一条尤其重要:它实测抓出过 `sources[].error` 把宿主绝对路径带出私域,
 已在 `dumper/whitelist.py:error_text()` 从源头修掉。
+
+bot 那几条同源:送进 LLM 的上下文是**这台公网机唯一主动外发的内容**,所以它自己要被测,
+不能只靠"快照本来就干净"。`ask` 全链路用**本地 stub LLM** 跑通 —— 比拿真 key 跑一次更可靠:
+key 会过期、会被吊销、会让验证依赖外部服务,而契约不会。要验的是我们的请求形状与错误分支,
+不是供应商今天在不在线。
 
 ## 两条别忘的边界
 
