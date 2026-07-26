@@ -28,7 +28,9 @@ export interface DomainAttention {
  *
  * · 项目:`attention != null` 的卡(running/blocked/ready 是库存,绝不进这里)
  * · 基建:`health === "red"` 的能力原子;critical 的红算 critical,否则 high
- * · 团队:TeamSummary 无 attention 字段 —— 契约里团队没有异常概念,故恒无徽标
+ * · 团队:资源门户的体检项(孤儿资源 / 描述过薄的角色)。全是 info ——
+ *   它们是该收拾的存量,不是现在拦着你的事;标高了会长年亮着,把真 critical 稀释掉。
+ *   门户未接(无 portal)时团队恒无徽标,与旧行为一致。
  */
 export function deriveDomainAttention(
   snapshot: CockpitSnapshot,
@@ -43,11 +45,15 @@ export function deriveDomainAttention(
     .filter((i) => i.health === "red")
     .map((i): Severity => (i.critical ? "critical" : "high"));
 
+  const teamHealth = snapshot.team.portal?.health ?? [];
+
   return {
     projects: projectAttentions.length
       ? { count: projectAttentions.length, severity: maxSeverity(projectAttentions.map((a) => a.severity)) }
       : null,
-    team: null,
+    team: teamHealth.length
+      ? { count: teamHealth.length, severity: maxSeverity(teamHealth.map((h) => h.severity)) }
+      : null,
     infra: infraReds.length ? { count: infraReds.length, severity: maxSeverity(infraReds) } : null,
   };
 }

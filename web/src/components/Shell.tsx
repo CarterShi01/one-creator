@@ -90,7 +90,7 @@ export function Shell({
       />
       <div className="oc-layout">
         <LeftRail active={active} onSelect={setActive} attention={attention} />
-        <main className="min-w-0 overflow-auto px-[18px] pt-4 pb-[30px]">
+        <main className="oc-main min-w-0 overflow-auto">
           {active === "home" && (
             <MessageDeck
               messages={snapshot.messages}
@@ -105,7 +105,12 @@ export function Shell({
             />
           )}
           {active === "projects" && <ProjectDomain groups={snapshot.projects} />}
-          {active === "team" && <TeamDomain team={snapshot.team} />}
+          {active === "team" && (
+            <TeamDomain
+              team={snapshot.team}
+              onNote={(title) => setComposer({ target: "team", title })}
+            />
+          )}
           {active === "infra" && <InfraDomain groups={snapshot.infra} />}
         </main>
       </div>

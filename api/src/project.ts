@@ -8,6 +8,10 @@ import type {
   ProjectGroup,
   Ref,
   Severity,
+  TeamHealthItem,
+  TeamPortal,
+  TeamRole,
+  TeamResource,
   TeamSummary,
 } from "../../contract/cockpit.js";
 import type {
@@ -223,12 +227,115 @@ function buildTeam(snap: BrainSnapshot): TeamSummary {
     if (division) counts.set(division, (counts.get(division) ?? 0) + 1);
   }
 
+  const portal = buildTeamPortal(snap);
+
   return {
-    roles: roster.length,
-    divisions: [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([key, count]) => ({ key, label: key, count })),
+    // portal 在时以它为准(它带 division;roster 索引不一定带)
+    roles: portal ? portal.stats.roles : roster.length,
+    divisions: portal
+      ? divisionCounts(portal.roster)
+      : [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key, count })),
+    portal,
   };
+}
+
+function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
+  const counts = new Map<string, number>();
+  for (const r of roles) counts.set(r.division, (counts.get(r.division) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key, count }));
+}
+
+/**
+ * 资源门户投影 —— 私域 `portal.json` 的裁剪版(`docs/design/team-portal-ui.md` §2)。
+ *
+ * **前端零绑定逻辑**是那份设计的铁律:selector/继承在私域 gen 期就 resolve 完了,
+ * 这里只做口径归一(kind 分组、孤儿判定、治理项归一成 severity),不重算任何绑定。
+ */
+function buildTeamPortal(snap: BrainSnapshot): TeamPortal | undefined {
+  const raw = snap.team?.portal;
+  if (!raw) return undefined; // dumper 未接 → 团队频道降级回存量视图,不造数据
+
+  const roster: TeamRole[] = (raw.roles ?? []).map((r) => {
+    const groups = Object.entries(r.resources ?? {})
+      .map(([kind, names]) => ({ kind, names: names ?? [] }))
+      .filter((g) => g.names.length > 0)
+      .sort((a, b) => b.names.length - a.names.length);
+
+    return {
+      name: r.name,
+      division: r.division || "未分组",
+      hand: r.hand || "未指定",
+      project: r.project && r.project !== "*" ? r.project : undefined,
+      is_orchestrator: r.is_orchestrator === true,
+      does: r.does ?? "",
+      resources: groups,
+      resource_count: groups.reduce((n, g) => n + g.names.length, 0),
+    };
+  });
+
+  const resources: TeamResource[] = (raw.resources ?? []).map((x) => {
+    const consumers = x.consumers ?? x.consumers_direct ?? [];
+    return {
+      name: x.name,
+      kind: x.kind || "未分类",
+      does: x.does ?? undefined,
+      source: x.source ?? undefined,
+      division: typeof x.labels?.division === "string" ? x.labels.division : undefined,
+      consumers,
+      inherited: x.consumers_inherited ?? [],
+      orphan: consumers.length === 0,
+    };
+  });
+
+  return {
+    stats: {
+      roles: raw.stats?.roles ?? roster.length,
+      resources: raw.stats?.resources ?? resources.length,
+      by_kind: Object.entries(raw.stats?.by_kind ?? kindTally(resources))
+        .map(([kind, count]) => ({ kind, count }))
+        .sort((a, b) => b.count - a.count),
+      marketplaces: raw.stats?.marketplaces ?? 0,
+    },
+    roster,
+    resources,
+    health: buildTeamHealth(raw),
+  };
+}
+
+function kindTally(resources: TeamResource[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of resources) out[r.kind] = (out[r.kind] ?? 0) + 1;
+  return out;
+}
+
+/**
+ * 治理信号归一 —— 全部落在 `info`。
+ *
+ * 刻意不给更高的档:孤儿资源和薄描述是**该收拾的存量**,不是"现在拦着你的事"。
+ * 把它们标成 high 会让团队徽标常年亮着,而带宽第一的代价是真 critical 被稀释。
+ */
+function buildTeamHealth(raw: NonNullable<BrainSnapshot["team"]["portal"]>): TeamHealthItem[] {
+  const h = raw.health ?? {};
+  return [
+    ...(h.orphans ?? []).map((name) => ({
+      kind: "orphan" as const,
+      name,
+      detail: "0 个角色用它 —— 合并、下线,或给它找个消费者",
+      severity: "info" as Severity,
+    })),
+    ...(h.thin_roles ?? []).map((r) => ({
+      kind: "thin_role" as const,
+      name: r.name,
+      detail: `职责描述只有 ${r.len} 字 —— 路由靠它,太薄会被派错活`,
+      severity: "info" as Severity,
+    })),
+    ...(h.no_desc ?? []).map((name) => ({
+      kind: "no_desc" as const,
+      name,
+      detail: "没有描述 —— 大脑无从判断该不该用它",
+      severity: "info" as Severity,
+    })),
+  ];
 }
 
 // ── 基建域 ──────────────────────────────────────────────────────────────────

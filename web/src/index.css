@@ -211,3 +211,454 @@ body {
     margin-top: 10px;
   }
 }
+
+/* ══ 二层设计 tokens(**新增,不改 §5 既有色值**)═══════════════════════════════
+   §5 定的是色板;色板不等于设计系统。缺的是**层次**——同一块 --panel2 既当卡片又当
+   表格行又当抽屉底,人就分不清哪块是主、哪块是背景。这里只补三件正交的东西:
+   elevation(谁在上面)· radius(同一族的圆角)· 排版刻度(谁重要)。
+   全部由既有 token 派生,换主题自动跟着走,不引入第二套色板。 */
+:root {
+  --e1: 0 1px 2px rgb(0 0 0 / 0.28);
+  --e2: 0 10px 30px -18px rgb(0 0 0 / 0.75);
+  --e3: 0 30px 80px -40px rgb(0 0 0 / 0.8);
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --gut: 22px;
+  --measure: 1180px;
+  /* 复用矩阵的格子尺寸:37 列 × 15px ≈ 555px,连同 200px 行头刚好落在单栏宽度内 */
+  --oc-matrix-cell: 15px;
+  --oc-matrix-label: 200px;
+}
+
+:root[data-theme="light"] {
+  --e1: 0 1px 2px rgb(21 33 46 / 0.06);
+  --e2: 0 10px 26px -18px rgb(21 33 46 / 0.35);
+  --e3: 0 30px 70px -40px rgb(21 33 46 / 0.45);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --e1: 0 1px 2px rgb(21 33 46 / 0.06);
+    --e2: 0 10px 26px -18px rgb(21 33 46 / 0.35);
+    --e3: 0 30px 70px -40px rgb(21 33 46 / 0.45);
+  }
+}
+
+/* 顶栏常驻:焦点是整个座舱的取景框,滚动时消失就不叫取景框了 */
+.oc-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  box-shadow: var(--e1);
+}
+
+.oc-rail {
+  position: sticky;
+  top: 64px;
+  align-self: start;
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+}
+
+/* 主区节奏:固定行宽 + 统一水槽。行宽不设上限的界面看着就不专业(长行难扫), 
+   980px 又太窄——表格与矩阵放不下,于是被迫横向滚。1180 是两者的交点。 */
+.oc-main {
+  padding: 18px var(--gut) 40px;
+}
+
+.oc-measure {
+  max-width: var(--measure);
+}
+
+/* 小标题:字重 + 字距承担层次,不靠字号堆大 —— 座舱是密集界面,字号是稀缺资源 */
+.oc-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.oc-surface {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.oc-surface,
+  .oc-card {
+    transition:
+      border-color 0.14s ease,
+      box-shadow 0.14s ease;
+  }
+}
+
+button.oc-surface:hover,
+.oc-card:hover {
+  border-color: var(--line2);
+  box-shadow: var(--e1);
+}
+
+/* 左栏选中态:加一条 accent 竖条。只靠底色区分在暗色下太弱, 
+   而"我现在在哪个频道"是导航必须一眼可答的问题 */
+.oc-rail [aria-current="page"] {
+  position: relative;
+}
+
+.oc-rail [aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+/* ── 通用控件 ─────────────────────────────────────────────────────────────── */
+
+.oc-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.oc-chip[aria-pressed="true"] {
+  border-color: var(--accent-dim);
+  background: var(--accent-ghost);
+  color: var(--ink);
+}
+
+.oc-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid;
+  border-radius: var(--r-sm);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.oc-btn {
+  min-height: 31px;
+  padding: 0 11px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.oc-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+}
+
+.oc-icon-btn:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+.oc-more {
+  display: flex;
+  min-height: 42px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px dashed var(--line2);
+  border-radius: var(--r);
+  color: var(--muted);
+}
+
+.oc-search {
+  height: 30px;
+  min-width: 200px;
+  flex: 0 1 260px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
+.oc-bar {
+  display: inline-block;
+  width: 54px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.oc-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.oc-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ── 团队资源门户 ─────────────────────────────────────────────────────────── */
+
+.oc-statstrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  max-width: var(--measure);
+}
+
+.oc-stat {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel2);
+  min-width: 0;
+}
+
+.oc-portal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: var(--measure);
+}
+
+@media (min-width: 1200px) {
+  .oc-portal.has-drawer {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+.oc-lensbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-lens {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.oc-lens[aria-selected="true"] {
+  background: var(--accent-ghost);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.oc-lens-badge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* 表格:横线分隔 + 表头常驻。不给斑马纹 —— 斑马纹在暗色密集表里制造噪声, 
+   而这些表要被扫的是某一列的分布(复用数/装备数),行区分靠 hover 就够 */
+.oc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.oc-table th {
+  position: sticky;
+  /* 主区是自己的滚动容器(Shell 的 main overflow-auto),所以吸顶点是 0 而不是顶栏高度 */
+  top: 0;
+  z-index: 1;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.oc-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.oc-table tbody tr {
+  cursor: pointer;
+}
+
+.oc-table tbody tr:hover td {
+  background: var(--panel2);
+}
+
+.oc-table tbody tr[aria-selected="true"] td {
+  background: var(--accent-ghost);
+}
+
+/* 复用矩阵 */
+.oc-matrix-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel2);
+  padding: 8px;
+}
+
+.oc-matrix {
+  display: grid;
+  gap: 1px;
+  width: max-content;
+}
+
+.oc-matrix-corner {
+  height: 112px;
+}
+
+.oc-matrix-colhead {
+  height: 112px;
+  padding-bottom: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.oc-matrix-colhead.is-hot,
+.oc-matrix-rowhead.is-hot {
+  color: var(--accent);
+}
+
+.oc-matrix-rowhead {
+  display: flex;
+  align-items: center;
+  height: var(--oc-matrix-cell);
+  padding-right: 8px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  text-align: left;
+  min-width: 0;
+}
+
+.oc-cell {
+  height: var(--oc-matrix-cell);
+  width: var(--oc-matrix-cell);
+  border-radius: 2px;
+}
+
+.oc-cell-direct {
+  background: var(--accent);
+}
+
+.oc-cell-inherited {
+  background: var(--accent-dim);
+  opacity: 0.55;
+}
+
+.oc-cell-none {
+  background: var(--line);
+}
+
+.oc-cell.is-hot {
+  outline: 1px solid var(--accent-dim);
+}
+
+.oc-legend {
+  display: inline-block;
+}
+
+/* 部门换档处的竖分隔:让"资源簇 ↔ 部门簇"的对角块能被看见 */
+.oc-matrix-edge {
+  box-shadow: inset 2px 0 0 var(--bg);
+}
+
+/* 详情抽屉:宽屏并栏、窄屏浮层。并栏比浮层好 —— 门户的常见动作是
+   "点一个看一眼再点下一个",浮层每次都要关一次 */
+.oc-drawer {
+  align-self: start;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--e2);
+  overflow: hidden;
+}
+
+@media (min-width: 1200px) {
+  .oc-drawer {
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - 120px);
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 1199px) {
+  .oc-drawer {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    z-index: 40;
+    max-height: 62vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--e3);
+  }
+}
+
+.oc-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-drawer-body {
+  display: grid;
+  gap: 14px;
+  padding: 13px;
+  overflow: auto;
+  font-size: 13px;
+}

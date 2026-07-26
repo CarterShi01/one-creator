@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { CatalogLens, HealthLens, RosterLens } from "./lenses";
+import { MatrixLens } from "./MatrixLens";
+import { DetailDrawer } from "./DetailDrawer";
+import type { TeamPortal } from "../../types";
+
+/**
+ * team 资源门户 —— one-creator `docs/design/team-portal-ui.md` 在座舱里的落地面。
+ *
+ * 那份设计原本挂在 hermes-webui 的 Team tab 上(8 镜头);座舱按 ADR-0065 接管团队频道后,
+ * 它跟着搬过来,但**只搬能在带宽有界的一块屏上成立的四个镜头**:
+ *
+ *   L4 花名册(我有谁)· L1 目录(我有什么本事)· L2 复用矩阵(谁在用什么)· L6 体检(该收拾什么)
+ *
+ * 没搬的三个及原因(不是遗漏,是取舍):
+ *   L3 血缘 DAG / L7 供应链 —— 要图库(cytoscape+dagre),而本仓库刻意零依赖;
+ *   L8 校准 —— 依赖 `/api/team/eval`,那是私域端点,公网面不回连私域(ADR-0062)。
+ *
+ * 心智不变:**team = 资源管理器**。资源是一等公民,角色是消费者。
+ * 门户只读;真相仍在 `team/core/roster.yaml` + `resources.yaml`,前端零绑定逻辑。
+ */
+
+export type Selection = { kind: "role" | "resource"; name: string } | null;
+
+type LensKey = "roster" | "catalog" | "matrix" | "health";
+
+export function TeamPortalView({ portal, onNote }: { portal: TeamPortal; onNote?: (title: string) => void }) {
+  const [lens, setLens] = useState<LensKey>("roster");
+  const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState<Selection>(null);
+
+  const LENSES: { key: LensKey; label: string; hint: string; badge?: number }[] = [
+    { key: "roster", label: "花名册", hint: "我有谁" },
+    { key: "catalog", label: "资源目录", hint: "我有什么本事" },
+    { key: "matrix", label: "复用矩阵", hint: "谁在用什么" },
+    { key: "health", label: "体检", hint: "该收拾什么", badge: portal.health.length },
+  ];
+
+  return (
+    <div className={selection ? "oc-portal has-drawer" : "oc-portal"}>
+      <div className="min-w-0">
+        <div className="oc-lensbar">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="团队镜头">
+            {LENSES.map((l) => (
+              <button
+                key={l.key}
+                type="button"
+                role="tab"
+                aria-selected={lens === l.key}
+                onClick={() => setLens(l.key)}
+                className="oc-lens"
+                title={l.hint}
+              >
+                {l.label}
+                {l.badge ? <span className="oc-lens-badge mono">{l.badge}</span> : null}
+              </button>
+            ))}
+          </div>
+
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜角色 / 资源 / 职责…"
+            aria-label="搜索团队"
+            className="oc-search"
+          />
+        </div>
+
+        <div className="mt-3.5">
+          {lens === "roster" && (
+            <RosterLens roster={portal.roster} query={query} selected={selection} onSelect={setSelection} />
+          )}
+          {lens === "catalog" && (
+            <CatalogLens resources={portal.resources} query={query} selected={selection} onSelect={setSelection} />
+          )}
+          {lens === "matrix" && <MatrixLens portal={portal} query={query} onSelect={setSelection} />}
+          {lens === "health" && <HealthLens health={portal.health} onSelect={setSelection} />}
+        </div>
+      </div>
+
+      <DetailDrawer
+        portal={portal}
+        selection={selection}
+        onSelect={setSelection}
+        onClose={() => setSelection(null)}
+        onNote={onNote}
+      />
+    </div>
+  );
+}

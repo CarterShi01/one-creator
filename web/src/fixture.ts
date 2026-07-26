@@ -1,4 +1,5 @@
 import type { CockpitSnapshot } from "./types";
+import { teamPortalFixture } from "./fixture.team";
 
 /**
  * M1 fixture —— 真数据样本(非 lorem)。
@@ -181,6 +182,8 @@ export const fixture = {
       { key: "product", label: "产品", count: 1 },
       { key: "strategy", label: "战略", count: 1 },
     ],
+    // 资源门户(team-portal-ui.md)——真数据,见 fixture.team.ts
+    portal: teamPortalFixture,
   },
 
   infra: [

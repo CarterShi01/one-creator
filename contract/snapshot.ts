@@ -31,8 +31,62 @@ export interface BrainSnapshot {
   infra: { buckets: Record<string, InfraAtom[]> };
   projects: ProjectRecord[];
   learning: { memory: IndexEntry[]; notebook: IndexEntry[] };
-  team: { roster: IndexEntry[] };
+  team: {
+    roster: IndexEntry[];
+    /**
+     * team 资源门户视图 = 私域 `team/.gen/portal.json` 的**裁剪投影**。
+     *
+     * 为什么可以出私域:它全是 team 的**声明**(角色职责 / 资源清单 / 绑定关系),
+     * 与 ADR-0064 已放行外发的 team bundle 同类——不含记忆正文、不含对话、不含凭据。
+     * dumper 未接时缺省,团队频道自动降级回存量视图(不造数据、不猫对空白)。
+     */
+    portal?: TeamPortalRaw;
+  };
   opportunity: unknown[];
+}
+
+/** `portal.json` 的子集 —— 只取八镜头里能在公网面板上落地的那四个(目录/矩阵/花名册/体检)。 */
+export interface TeamPortalRaw {
+  stats?: {
+    resources?: number;
+    roles?: number;
+    by_kind?: Record<string, number>;
+    marketplaces?: number;
+    orphans?: number;
+    thin_roles?: number;
+  };
+  roles?: TeamRoleRaw[];
+  resources?: TeamResourceRaw[];
+  health?: {
+    orphans?: string[];
+    thin_roles?: { name: string; len: number }[];
+    no_desc?: string[];
+    dup_desc?: unknown[];
+  };
+}
+
+export interface TeamRoleRaw {
+  name: string;
+  division?: string;
+  hand?: string;
+  project?: string;
+  is_orchestrator?: boolean;
+  does?: string;
+  /** kind → 资源名(已经私域 selector 引擎 resolve 过 —— 前端永不复刻绑定逻辑)。 */
+  resources?: Record<string, string[]>;
+}
+
+export interface TeamResourceRaw {
+  name: string;
+  kind?: string;
+  does?: string | null;
+  source?: string | null;
+  labels?: Record<string, unknown>;
+  consumers?: string[];
+  consumers_direct?: string[];
+  consumers_inherited?: string[];
+  consumer_count?: number;
+  health?: string[];
 }
 
 export interface DecisionItem {

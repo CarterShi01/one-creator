@@ -74,6 +74,59 @@ export interface ProjectCard {
 export interface TeamSummary {
   roles: number;
   divisions: { key: string; label: string; count: number }[];
+  /**
+   * 资源门户(one-creator `docs/design/team-portal-ui.md`)在座舱里的落地面。
+   *
+   * 心智铉死在那份设计里:**team = 资源管理器**——资源是一等公民,角色是消费者。
+   * 故这里既给 roster(我有谁)也给 resources(我有什么本事)+ 两者的复用关系。
+   * dumper 未接时为 `undefined`,团队频道降级回 `roles`/`divisions` 存量视图。
+   */
+  portal?: TeamPortal;
+}
+
+export interface TeamPortal {
+  stats: {
+    roles: number;
+    resources: number;
+    by_kind: { kind: string; count: number }[];
+    marketplaces: number;
+  };
+  roster: TeamRole[];
+  resources: TeamResource[];
+  /** 已归一成"需要你处理"的治理项(L6 体检)——团队频道唯一的异常来源。 */
+  health: TeamHealthItem[];
+}
+
+export interface TeamRole {
+  name: string;
+  division: string;
+  hand: string;
+  project?: string;
+  is_orchestrator: boolean;
+  does: string;
+  /** 已 resolve 的资源,按 kind 分组;前端只渲染。 */
+  resources: { kind: string; names: string[] }[];
+  resource_count: number;
+}
+
+export interface TeamResource {
+  name: string;
+  kind: string; // skill | mcp | cc-plugin | command | hook
+  does?: string;
+  source?: string; // marketplace / 来源声明
+  division?: string;
+  /** 反向依赖 = 哪些角色 resolve 到它(复用计数)。 */
+  consumers: string[];
+  /** 组级 binding 就近继承得到的那一部分(v2 selector 独有信号)。 */
+  inherited: string[];
+  orphan: boolean; // 0 消费者
+}
+
+export interface TeamHealthItem {
+  kind: "orphan" | "thin_role" | "no_desc" | "dup_desc";
+  name: string;
+  detail: string;
+  severity: Severity;
 }
 
 export type InfraCategory = "机器" | "硬件" | "手" | "机制" | "账号";
