@@ -372,6 +372,9 @@ services:
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./dumper:/one-creator/dumper:ro           # admission_routes reuses dumper/admission.py for public admission hashes
+      - ./infra:/one-creator/infra:ro             # snapshot 的 health/infra adapter 读 infra/system.yaml + infra/ops(缺了不报错,只静默空掉)
+      - ./project:/one-creator/project:ro         # 快照读声明层;打工面无 DECLARE → 只读(ADR 0009 单写者)
+      - ./goal:/one-creator/goal:ro               # 同上
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
       - ./team:/one-creator/team:ro               # slice 4:roster/治理(只读)
       - ./notebook:/notebook:ro                   # notebook 知识库召回(只读)
@@ -443,6 +446,9 @@ services:
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
       - ./dumper:/one-creator/dumper:ro           # admission_routes reuses dumper/admission.py for public admission hashes
+      - ./infra:/one-creator/infra:ro             # snapshot 的 health/infra adapter 读 infra/system.yaml + infra/ops
+      - ./project:/one-creator/project             # ★RW:project_upsert 写 project/core/<slug>.yaml(座舱面独有 DECLARE)
+      - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml
       - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
       - ./team:/one-creator/team:ro
       - ./notebook:/notebook:ro
