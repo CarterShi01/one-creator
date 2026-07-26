@@ -1,10 +1,14 @@
 /**
- * 私域 dumper 产出的 `brain/latest.json` 的形状 —— 面板服务的**输入**契约。
+ * 私域 `GET /cockpit/snapshot` 的响应形状 —— 面板服务的**输入**契约。
  *
- * 权威源:one-creator `dumper/snapshot.py` + `dumper/whitelist.py`,
- * 文字契约见 `oc-cockpit/PLAN.md` §4.1。
+ * 权威源:one-creator `brain-mcp/serve/cockpit_routes.py`,它就地调
+ * `dumper/snapshot.py::build()` + `dumper/whitelist.py` 现取现返。
  *
- * 注意这**不是** read-model(§3 的 CockpitSnapshot)。两者刻意不同构:
+ * ADR-0072 之后**没有 `brain/latest.json` 这份文件了**:跨域主路从 bus 邮筒换成
+ * tailnet 隧道,公网不再持有任何私域数据副本。dumper 不是被废弃,是换了入口——
+ * 退役的只有 `dump.py` / `apply.py` 那层传输,构造器与白名单照旧工作。
+ *
+ * 注意这**不是** read-model(CockpitSnapshot)。两者刻意不同构:
  * 快照是私域按真相源组织的、metadata-only 的投影;read-model 是按创始人注意力组织的。
  * 中间那一步转换在 `project.ts`,那里正是"上下文编译"发生的地方。
  */
@@ -38,7 +42,7 @@ export interface BrainSnapshot {
      *
      * 为什么可以出私域:它全是 team 的**声明**(角色职责 / 资源清单 / 绑定关系),
      * 与 ADR-0064 已放行外发的 team bundle 同类——不含记忆正文、不含对话、不含凭据。
-     * dumper 未接时缺省,团队频道自动降级回存量视图(不造数据、不猫对空白)。
+     * 快照未产出时缺省,团队频道自动降级回存量视图(不造数据、不猫对空白)。
      */
     portal?: TeamPortalRaw;
   };
@@ -155,7 +159,7 @@ export interface ProjectRecord {
   division?: string;
   /**
    * ADR-0065 裁决 A 的落点:该项目**正在动用**的实例(cron / workflow / 手)。
-   * dumper 未接时缺省 —— 项目卡就只显示看板计数,不造数据。
+   * 快照未产出时缺省 —— 项目卡就只显示看板计数,不造数据。
    */
   instances?: { kind: string; name: string; state: string; detail?: string }[];
 }

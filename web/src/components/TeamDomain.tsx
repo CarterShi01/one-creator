@@ -16,7 +16,7 @@ export function TeamDomain({ team, onNote }: { team: TeamSummary; onNote?: (titl
     return (
       <section className="grid gap-3">
         <DomainHeading title="团队" />
-        <EmptyNotice text="资源门户数据未接(dumper 未产出 team.portal)—— 先看存量" />
+        <EmptyNotice text="资源门户数据未接(快照里没有 team.portal)—— 先看存量" />
 
         <StockExpander label="查看团队存量 · 角色" count={team.roles}>
           <div className="grid max-w-[980px] gap-2 sm:grid-cols-2 lg:grid-cols-3">
