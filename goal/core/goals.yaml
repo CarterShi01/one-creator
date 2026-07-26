@@ -12,7 +12,7 @@
 # 按 `- slug: <x>` 在行首匹配,缩进了就 upsert 不到。
 #
 # 改完跑:
-#   python3 goal/materialize/validate_goals.py
+#   python3 goal/goal-ops/validate_goals.py
 #   python3 project/materialize/model/validate_projects.py
 #   python3 project/materialize/compile/views/gen-projects-view.py
 version: 1

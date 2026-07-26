@@ -219,7 +219,12 @@ ADR-0065 定"焦点(主线/本周重点/不做清单)不是 tab,是常驻顶条"
 | 4 | `archived` 目标下不许有 running 项目 | **硬** | 归档了还在跑 = 声明与现实脱节 |
 
 goals.yaml 本身的形校验走新增的 `goal/core/goals.schema.json` +
-`goal/materialize/validate_goals.py`(极薄,只做 schema + slug 唯一 + 枚举)。
+`goal/goal-ops/validate_goals.py`(极薄,只做 schema + slug 唯一 + 枚举)。
+
+> **为什么是 `goal-ops/` 而不是 `materialize/model/`**(team/project 的 validator 都住后者):
+> `materialize` 承诺的是「编译声明、投影到各手」。**goal 什么都不物化**——
+> 建一个永远不会装编译器的 `materialize/` 是让目录名承诺一个不存在的东西。
+> goal 只有两层:`core/`(声明)+ `goal-ops/`(治理工具),同构于 `team/team-ops/`。
 
 ## 9. 快照投影
 

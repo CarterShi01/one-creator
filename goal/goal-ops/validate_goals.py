@@ -14,10 +14,15 @@
 理由:那些要同时拿到 project 声明与 goal 声明,归"两份名册对账"那道既有的闸,
 不在这里复制一份(声明↔现实一致的判断只能有一个地方,否则两处各说各话)。
 
-goal 不建三层 materialize 架构(design/project-declaration-layer §8.4):
-它不投影到任何手,只被读 —— 3-5 条声明不需要编译器。
+**为什么住 `goal-ops/` 而不是 `materialize/model/`**(对比 team/project 的 validator 位置):
+`materialize` 这个名字承诺的是「把声明编译、投影到各手」—— team 把 roster 物化成 profiles,
+project 物化到 `.oc/` 与规则文件。**goal 什么都不物化**:它不投影到任何手,只被读
+(被 validate_projects 读来校验引用、被 gen-projects-view 读来并进派生视图、
+被 checkup 读来算错配度)。建一个永远不会装编译器的 `materialize/`,
+是让目录名承诺一个不存在的东西 —— 声明↔现实漂移的一种。
+故 goal 只有两层:`core/`(声明)+ `goal-ops/`(治理工具),同构于 `team/team-ops/`。
 
-用法:python3 goal/materialize/validate_goals.py [goals.yaml]
+用法:python3 goal/goal-ops/validate_goals.py [goals.yaml]
 退出码:0 = 全绿;1 = 有错。
 """
 import json

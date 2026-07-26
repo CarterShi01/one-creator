@@ -414,7 +414,7 @@ def _apply_goal(it):
         f.write(new_text)
 
     # 两道闸都要过:goal 自身形校验 + project 侧的 9-12 条跨表对账(引用/配平/归档)。
-    for rel in (os.path.join("goal", "materialize", "validate_goals.py"),
+    for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
                 os.path.join("project", "materialize", "model", "validate_projects.py")):
         v = os.path.join(_bootstrap.REPO, *rel.split(os.sep))
         if not os.path.isfile(v):

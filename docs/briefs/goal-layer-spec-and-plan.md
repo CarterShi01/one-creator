@@ -33,12 +33,19 @@ goal/
 ├── core/
 │   ├── goals.yaml                  ← 声明源(单文件)
 │   └── goals.schema.json           ← 形校验
-└── materialize/
+└── goal-ops/
     └── validate_goals.py           ← 薄校验(schema + slug 唯一 + 枚举)
 ```
 
-**不建** `goal/.gen/` —— 派生视图并进 `project/.gen/projects.v1.json` 的 `goals` 键(§4)。
-**不建** `goal/materialize/{model,compile}/` —— goal 不物化到任何手(design §8.4)。
+**全部就这两层。** 不建 `goal/.gen/`(派生视图并进
+`project/.gen/projects.v1.json` 的 `goals` 键,见 §4),
+也 **不建 `goal/materialize/`** —— 那个名字承诺的是「编译声明、投影到各手」,
+而 **goal 什么都不物化**。建一个永远不会装编译器的 `materialize/`
+= 让目录名承诺一个不存在的东西(声明↔现实漂移,而且它不报错、只长期误导读代码的人)。
+
+> **对称是结果,不是目标。** 三表共用同一条纪律,不等于三表必须有同样多的目录。
+> `materialize/` 按「有东西要编译」而有;`<x>-ops/` 按「有治理工具」而有。
+> 详见 [`design/project-declaration-layer.md` §8.4](../design/project-declaration-layer.md)。
 
 ---
 
@@ -224,7 +231,7 @@ def _load_goals():
 > "项目声明存在且未被标记归档" —— 即只要项目还在 `project/core/` 里,就算 running。
 > 项目本身的归档语义(project 侧没有 `status` 字段)留待 B2 的 D1 处理,**本 brief 不引入**。
 
-### 3.2 `goal/materialize/validate_goals.py`(薄)
+### 3.2 `goal/goal-ops/validate_goals.py`(薄)
 
 只做三件事,**不做跨文件校验**(那归 validate_projects):
 
@@ -235,7 +242,7 @@ def _load_goals():
 退出码:0 = 全绿;1 = 有 ❌
 ```
 
-CLI:`python3 goal/materialize/validate_goals.py [goals.yaml]`
+CLI:`python3 goal/goal-ops/validate_goals.py [goals.yaml]`
 
 ---
 
@@ -355,7 +362,7 @@ DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert"})   # ← �
 | 步 | 做什么 | 验收 |
 |---|---|---|
 | 1 | `goal/core/goals.yaml` + `goals.schema.json` | §8 A 组 |
-| 2 | `goal/materialize/validate_goals.py` | §8 A 组 |
+| 2 | `goal/goal-ops/validate_goals.py` | §8 A 组 |
 | 3 | `project.schema.json` 加 `goals` + 4 条种子项目填值 | §8 B 组 |
 | 4 | `validate_projects.py` 加 9-12 条 | §8 B 组(**反例必须全被拦**) |
 | 5 | `gen-projects-view.py` 输出 goals | §8 C 组 |
@@ -382,7 +389,7 @@ DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert"})   # ← �
 ### A 组 · goal 声明层自身
 
 ```bash
-python3 goal/materialize/validate_goals.py
+python3 goal/goal-ops/validate_goals.py
 # 期望:退出码 0,输出 "✅ goals: 3 条(active 3),budget 合计 100"
 ```
 
@@ -493,7 +500,7 @@ python3 brain-mcp/tests/selftest_layering.py
 
 ## 9. 明确不做
 
-- ❌ 不建 `goal/.gen/` 与 `goal/materialize/{model,compile}/`
+- ❌ 不建 `goal/.gen/` 与 `goal/materialize/`(goal 什么都不物化 —— 只有 `core/` + `goal-ops/`)
 - ❌ 不给 goal 加 `exposure` —— 出境只看 project
 - ❌ 不实现"加权归属 share" —— 多对多按均分,除非拿到失真证据
 - ❌ 不改 `project/core/labels.yaml` 的 `category` 闭集

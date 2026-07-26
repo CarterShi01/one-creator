@@ -249,7 +249,9 @@ CC 开会话
 |---|---|---|---|
 | 声明源 | `team/core/roster.yaml` + `resources.yaml` | `project/core/<slug>.yaml` | `goal/core/goals.yaml`(**单文件**) |
 | 形校验 | `core/roster.schema.json` | `core/project.schema.json` | `core/goals.schema.json` |
-| 一致性闸 | `materialize/model/validate_roster.py` | `materialize/model/validate_projects.py` | `materialize/validate_goals.py`(薄)+ **4 条不变式接进 `validate_projects.py`** |
+| 一致性闸 | `materialize/model/validate_roster.py` | `materialize/model/validate_projects.py` | `goal-ops/validate_goals.py`(薄)+ **4 条不变式接进 `validate_projects.py`** |
+| 治理工具 | `team-ops/`(checkup / routing / usage) | `project-ops/`(checkup,ADR 0074) | `goal-ops/`(只有 validator) |
+| **有无 materialize 层** | ✅ roster → profiles | ✅ 声明 → 各手 `.oc/` 与规则文件 | ❌ **什么都不物化**(见 §8.4) |
 | 派生视图 | `.gen/roster.v1.json` | `.gen/projects.v1.json` | 并入 `.gen/projects.v1.json` 的 `goals` 键 |
 | applier(私域落盘) | `dumper/apply.py::_apply_team` | `_apply_project` | `_apply_goal` |
 | MCP 写工具 | `team_upsert` | `project_upsert` | `goal_upsert` |
@@ -286,15 +288,37 @@ CC 开会话
 
 同类的"两处闭集"还有 `op`(`{upsert}`)与 `scope` 的 target 映射 —— 加任何新 target 时一并核对。
 
-### 8.4 为什么 goal 不建三层 materialize 架构
+### 8.4 `materialize/` 与 `<x>-ops/` 的分野(为什么 goal 只有后者)
 
-`team/` 有 resolve / check / assemble / compile 四段管线,因为它要把 23+ 角色 × N 种资源
-× M 只手做笛卡尔物化。`project/` 有 resolver + projector,因为它要落到各手的 `.oc/` 与规则文件。
+三张表都有 `core/`(声明),但另外两层**按需要而有,不按对称而有**:
 
-**goal 什么都不用物化** —— 它不投影到任何手,只被读:被 `validate_projects` 读来校验引用,
+| 层 | 什么时候该有 | team | project | goal |
+|---|---|---|---|---|
+| `materialize/` | **有东西要编译、要投影到手** | ✅ roster × 资源 × 手 的笛卡尔物化 → profiles | ✅ 投影到各手 `.oc/` 与规则文件 | ❌ **没有** |
+| `<x>-ops/` | 有治理/体检工具 | ✅ checkup · routing · usage | ✅ checkup(ADR 0074) | ✅ 只有一个 validator |
+
+**goal 什么都不物化** —— 它不投影到任何手,只被读:被 `validate_projects` 读来校验引用,
 被 `gen-projects-view` 读来并进派生视图,被 `checkup.py` 读来算错配度。
 
-所以 goal 只需要:一个 yaml + 一个 schema + 一段薄校验 + 派生视图里多一个键。
+所以 goal 的形校验住 [`goal/goal-ops/validate_goals.py`](../../goal/goal-ops/validate_goals.py),
+**不是** `goal/materialize/model/`(那才是 team/project 的 validator 位置)。
+
+> **这条是实施 B1 时创始人当场纠正的:**
+> 建一个永远不会装编译器的 `materialize/`,是让**目录名承诺一个不存在的东西** ——
+> 声明↔现实漂移的一种,而且是最阴的一种(它不报错,只是长期误导每个来读代码的人)。
+> **对称是结果,不是目标。** 三表共用同一条纪律,不等于三表必须有同样多的目录。
+
+于是 goal 的全部结构就两层:
+
+```
+goal/
+├── core/                    声明
+│   ├── goals.yaml
+│   └── goals.schema.json
+└── goal-ops/                治理工具
+    └── validate_goals.py
+```
+
 **3-5 条声明不需要编译器。**
 
 ### 8.5 applier 复用纪律(不重写实现)
