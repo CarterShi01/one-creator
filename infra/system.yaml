@@ -74,6 +74,19 @@ components:
     critical: true
     doctor: { check: "host-cron:learning-heartbeat.sh" }
     recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
+  # bus 双向同步(ADR 0062/0063)。**探针盯的是产出,不是 crontab 有没有那一行** ——
+  # `host-cron:` 只能证明行还在,证明不了它真的在推;那正是 ADR-0059 gateway_scrape
+  # 死件的形态(探头看着在、其实早没产出)。故这里用 backup-age 直接量 bus 仓库
+  # 最后一次提交的年龄:超过 0.5h 就说明同步实际已停,不管 crontab 写得多漂亮。
+  - name: host-cron-bus-sync
+    layer: host
+    area: cockpit
+    category: mechanism
+    domain: scheduling
+    declared_in: dumper/cron.sh
+    critical: false
+    doctor: { check: "backup-age:../oc-cockpit-bus:0.5" }
+    recovery: { how: "crontab 加行:*/10 * * * * <repo>/dumper/cron.sh >> /tmp/oc-bus-sync.log 2>&1", data: "脚本随 repo;bus 是独立仓库" }
   - name: nginx
     layer: host
     area: deploy
