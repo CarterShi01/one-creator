@@ -67,11 +67,15 @@ def save_state(st):
 
 # ── 应用:只走【既有】写入路径 ────────────────────────────────────────────────
 def _require_known_slug(it):
-    """第二道:slug 必须是注册表里**已存在**的项目。
+    """第二道:memory 写入时 slug 必须是**已存在**的项目。
 
-    第一道在 `intents.SLUG_RE`(挡路径穿越)。这一道挡的是另一件事:公网**不许凭空建项目**——
-    `memory_tools._project_file(create=True)` 会 `os.makedirs`,没这道校验的话一条意图就能在
-    私域 `hermes-home/projects/` 下种出任意名字的新项目目录。
+    第一道在 `intents.SLUG_RE`(挡路径穿越)—— 那是**安全边界**,永不放。
+
+    ★ ADR 0071 重定义本道门的性质:它曾被写作「公网不许凭空建项目」—— 那是**功能限制**,
+    已被推翻(公网现在能经 `target=project` 意图建项目)。保留它的真正理由变成**顺序要求**:
+    先有项目再写记忆 —— 与私域完全一致(私域也是先 oc-init 再写 memory)。
+    不拿掉它是因为:memory 意图带一个不存在的 slug,绝大多数是**笔误**;默许它自动建项目
+    会种出一堆名字相近的垃圾项目(而建项目本身已经有显式意图了)。
     """
     slug = it.get("slug")
     if not slug:
@@ -80,7 +84,93 @@ def _require_known_slug(it):
     import projects_registry as reg
     known = {r.get("slug") for r in reg.list_all()}
     if slug not in known:
-        raise intents.Rejected(f"slug 不在项目注册表:{slug}(公网不许凭空建项目)")
+        raise intents.Rejected(
+            f"slug 不在项目名册:{slug} —— 先提一条 target=project 的意图建项目再写记忆"
+            f"(同私域:先 oc-init 再写 memory)")
+
+
+# ── project:公网建/改项目声明(ADR 0071)────────────────────────────
+def _project_core_dir():
+    return os.path.join(_bootstrap.REPO, "project", "core")
+
+
+def _valid_categories():
+    import yaml
+    p = os.path.join(_project_core_dir(), "labels.yaml")
+    dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
+    return set((dims.get("category", {}) or {}).get("values", []) or [])
+
+
+def _valid_divisions():
+    import yaml
+    p = os.path.join(_bootstrap.REPO, "team", "core", "labels.yaml")
+    if not os.path.isfile(p):
+        return None
+    dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
+    return set((dims.get("division", {}) or {}).get("values", []) or [])
+
+
+def _apply_project(it):
+    """公网建/改项目 → 写**声明层** `project/core/<slug>.yaml`(ADR 0069 的真相层)。
+
+    为什么落声明层而不是直接写 hermes-home:声明层在 git 里 —— **有 diff、有 CI、可 revert**。
+    公网提交的项目因此仍在审查路径上,只是从「事前人手写」变成「事后 review + 可回滚」。
+    这比旧路径(直写 hermes-home,无 diff 无 CI)**更**可审查。
+
+    幂等 upsert:已存在则只更新 title/category/division/description,
+    **保留既有 `exposure`**(单向门不能被公网意图覆写);新建一律 private。
+    """
+    import yaml
+    slug = it["slug"]
+    core = _project_core_dir()
+    if not os.path.isdir(core):
+        raise intents.Rejected(f"声明层目录不存在:{core}(本仓未装 ADR 0069 声明层?)")
+
+    cats = _valid_categories()
+    category = it.get("category") or "lab"
+    if category not in cats:
+        raise intents.Rejected(f"category 不在值域:{category}(允许 {sorted(cats)})")
+    division = it.get("division") or None
+    divs = _valid_divisions()
+    if division and divs is not None and division not in divs:
+        raise intents.Rejected(f"division 不在组织树:{division}(允许 {sorted(divs)})")
+
+    path = os.path.join(core, f"{slug}.yaml")
+    exposure, created = "private", not os.path.isfile(path)
+    if not created:
+        old = yaml.safe_load(open(path, encoding="utf-8")) or {}
+        exposure = old.get("exposure") or "private"     # 单向门:不被公网意图动
+
+    data = {"slug": slug,
+            "title": (it.get("title") or slug)[:80],
+            "category": category}
+    if division:
+        data["division"] = division
+    data["exposure"] = exposure
+    data["description"] = it["content"]
+
+    header = (
+        f"# project/core/{slug}.yaml — 声明层。本条由**公网意图**落地\n"
+        f"# (ADR 0071 功能面对等;意图 id={it.get('id')} 提交于 {it.get('submitted_at') or '?'})。\n"
+        f"# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
+    )
+    body = yaml.safe_dump(data, allow_unicode=True, default_flow_style=False, sort_keys=False)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(header + body)
+
+    # 派生视图重生(下游唯一读点;CI 有 in-sync 门,不刷会红)。
+    # 直接跑脚本而非 import:模块名 `gen-projects-view` 带连字符,不是合法标识符。
+    subprocess.run([sys.executable,
+                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                                 "compile", "views", "gen-projects-view.py")],
+                   capture_output=True, text=True, timeout=60)
+
+    # 物化层身份(无 local_workdir —— 公网不知道也不该知道私域路径)
+    _bootstrap.ensure_brain_mcp()
+    import projects_registry as reg
+    reg.ensure(slug)
+    return {"ok": True, "file": path, "slug": slug,
+            "created": created, "exposure": exposure}
 
 
 def _apply_memory(it):
@@ -126,7 +216,7 @@ def _apply_team(it):
     return {"ok": True, "file": path, "id": sug_id}
 
 
-APPLIERS = {"memory": _apply_memory, "team": _apply_team}
+APPLIERS = {"memory": _apply_memory, "team": _apply_team, "project": _apply_project}
 
 
 def run(bus, dry_run=False):
@@ -208,6 +298,57 @@ def selftest_appliers():
                 any(e.get("id") == "sug-01" for e in entries))
             chk("cockpit 提案写入", any(e.get("id") == "cockpit-t-1" for e in entries))
             chk("重复调用去重", sum(1 for e in entries if e.get("id") == "cockpit-t-1") == 1)
+
+            # ── ADR 0071:公网建项目(功能面对等)───────────────────────
+            core = _project_core_dir()
+            new_slug = "selftest-new-proj"
+            new_path = os.path.join(core, f"{new_slug}.yaml")
+            if os.path.isfile(new_path):
+                os.remove(new_path)
+            it_proj = {"id": "p-1", "target": "project", "op": "upsert", "slug": new_slug,
+                       "title": "Selftest New", "category": "lab", "division": "engineering",
+                       "scope": "project", "content": "公网提交的路由面",
+                       "submitted_at": "2026-07-26T00:00:00"}
+            try:
+                res = _apply_project(it_proj)
+                chk("project 意图落到声明层(而非直写 hermes-home)",
+                    res["created"] and os.path.isfile(new_path))
+                import yaml as _y
+                doc = _y.safe_load(open(new_path, encoding="utf-8"))
+                chk("声明字段完整", doc["slug"] == new_slug and doc["category"] == "lab"
+                    and doc["description"] == "公网提交的路由面")
+                chk("新建一律 private(公网不得自己出境)", doc["exposure"] == "private")
+
+                # ★ 单向门:私域翻 public 后,公网再改不得把它打回 private
+                doc["exposure"] = "public"
+                with open(new_path, "w", encoding="utf-8") as f:
+                    _y.safe_dump(doc, f, allow_unicode=True, sort_keys=False)
+                _apply_project({**it_proj, "id": "p-2", "content": "改了描述"})
+                doc2 = _y.safe_load(open(new_path, encoding="utf-8"))
+                chk("幂等 upsert:描述更新", doc2["description"] == "改了描述")
+                chk("exposure 不被公网意图覆写(单向门)", doc2["exposure"] == "public")
+
+                chk("建完项目后 memory 能写(顺序要求而非功能限制)",
+                    _apply_memory({"id": "m-2", "target": "memory", "op": "upsert",
+                                   "content": "新项目的记忆", "scope": "project",
+                                   "slug": new_slug, "title": None,
+                                   "submitted_at": None}) is not None)
+
+                bad_cat = {**it_proj, "id": "p-3", "slug": "selftest-badcat",
+                           "category": "nonexistent"}
+                try:
+                    _apply_project(bad_cat)
+                    chk("非法 category 应拒", False)
+                except intents.Rejected:
+                    chk("非法 category 应拒", True)
+            finally:
+                for p in (new_path, os.path.join(core, "selftest-badcat.yaml")):
+                    if os.path.isfile(p):
+                        os.remove(p)
+                subprocess.run([sys.executable,
+                                os.path.join(_bootstrap.REPO, "project", "materialize",
+                                             "compile", "views", "gen-projects-view.py")],
+                               capture_output=True, text=True, timeout=60)
         finally:
             for k, v in saved.items():
                 if v is None:

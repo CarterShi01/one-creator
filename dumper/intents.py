@@ -1,15 +1,20 @@
-"""dumper · intents — 意图白名单与校验(ADR 0063 裁决 D/E)。
+"""dumper · intents — 意图白名单与校验(ADR 0063 裁决 D/E,经 ADR 0071 扩面)。
 
 公网写进 bus `cockpit` 分支的是**提案**,不是真相。私域这一侧必须先过白名单再应用。
 跨信任域的入站数据天然不可信——这是 OC 已验证的 DMZ 消毒肌肉(idea-factory → DMZ → workflow)
 在新边界上的同一条线。
 
 **白名单是允许集,不是拒绝集**:没被显式列出的 target/op 一律拒绝。
+
+★ ADR 0071【功能面对等】:公网的**功能 scope 与私域对齐**,只有**数据 scope**由
+`exposure` 分级。故 TARGETS 不再是 0063 裁决 E 的「只限 memory/team 两样」—— 那条是
+**功能限制**而非安全边界,已被 0071 推翻。安全边界(SLUG_RE 防路径穿越、构造式白名单、
+私域零入站、只走既有写入路径)**一条不放**。
 """
 import re
 
-# 裁决 E:双向范围只限这两样
-TARGETS = ("memory", "team")
+# ADR 0071:功能面对等 —— 私域能建项目,公网就能建项目。
+TARGETS = ("memory", "team", "project")
 OPS = ("upsert",)
 
 MAX_CONTENT = 20000
@@ -70,6 +75,17 @@ def validate(it):
     if target == "memory" and scope != "project":
         raise Rejected(f"memory scope 越界:{scope}(公网回流只允许 project)")
 
+    # project(ADR 0071):公网建/改项目声明。slug 必填,content = description(唯一路由面,必填)。
+    # ★ `exposure` 刻意**不接受** —— 构造式白名单天然挡住(不 pick 就不存在)。
+    #   理由:exposure 是**数据 scope 的控制器**且是单向门(已出境收不回),
+    #   ADR 0071 对齐的是**功能 scope**,数据 scope 仍由私域独占。公网建的项目一律
+    #   落 private,要翻 public 得创始人在私域改 —— 漏配的后果保守而非泄漏。
+    if target == "project":
+        if not slug:
+            raise Rejected("project 意图缺 slug(项目标识 = 看板名 = 记忆 namespace)")
+        if not content:
+            raise Rejected("project 意图缺 content(= description,唯一路由面,不允许空)")
+
     return {
         "id": _s(it["id"], 120),
         "target": target,
@@ -77,6 +93,8 @@ def validate(it):
         "title": _s(it.get("title"), 200),
         "scope": scope,
         "slug": _s(it.get("slug"), 120),
+        "category": _s(it.get("category"), 40),      # project 用;值域在 apply 側对账 labels.yaml
+        "division": _s(it.get("division"), 40),      # project 用;值域 = team/core/labels.yaml
         "content": _s(content, MAX_CONTENT),
         "submitted_at": _s(it.get("submitted_at"), 40),
     }
@@ -110,6 +128,15 @@ def selftest():
     v = validate(good)
     chk("多余字段构造不出来", "evil" not in v)
     chk("必要字段在", v["id"] == "it-1" and v["target"] == "memory")
+
+    # ADR 0071:project 进白名单(功能面对等)
+    p = validate({"id": "p-1", "target": "project", "op": "upsert", "slug": "new-proj",
+                  "title": "New", "category": "lab", "division": "engineering",
+                  "content": "路由面描述", "exposure": "public"})
+    chk("project target 获准", p["target"] == "project" and p["slug"] == "new-proj")
+    chk("project 带 category/division", p["category"] == "lab" and p["division"] == "engineering")
+    # ★ exposure 是单向门 = 数据 scope,公网永远设不了 —— 构造式白名单天然挡住
+    chk("exposure 构造不出来(公网不得自己翻 public)", "exposure" not in p)
 
     for bad, why in [
         ({"id": "a", "target": "kanban", "op": "upsert", "content": "x"}, "target 越界应拒"),

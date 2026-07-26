@@ -73,3 +73,4 @@
 | [0068](0068-infra-capability-registry-five-buckets-mechanism-domains.md) | Infra 能力注册表:五桶产能视角(category/domain)extends system.yaml,双读面永不合并 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0069](0069-project-declaration-layer-three-tier-separation.md) | 项目声明层:project/core/ as-code + 三层分离(声明 / 运行态 / 物化)—— hermes-home/projects 降级为 Hermes 这只手的物化落点 | 🟡 proposed | 2026-07-26 | founder, architect |  |
 | [0070](0070-kanban-control-state-bidirectional-git-bus-optimistic-concurrency.md) | 看板控制态纳入公网双向范围:机制仍用 git bus,以乐观并发换低延迟,拒绝出站长连接 | 🟡 proposed | 2026-07-26 | founder, architect |  |
+| [0071](0071-capability-parity-public-equals-private-function-scope.md) | 功能面对等:公网与私域功能 scope 完全一致,只有数据 scope 由 exposure 分级 —— 推翻 0063 裁决 E 的『双向范围只限 memory/team』与『公网不许凭空建项目』 | ✅ accepted | 2026-07-26 | founder, architect |  |
