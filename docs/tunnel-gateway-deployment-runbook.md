@@ -111,22 +111,22 @@ sudo tailscale set --shields-up
 
 ```bash
 cd ~/oc-cockpit && git pull
-(cd gw  && npm ci && npm run build)
-(cd api && npm ci && npm run build)
+(cd gateway  && npm ci && npm run build)
+(cd panel && npm ci && npm run build)
 (cd web && npm ci && npm run build)
 ```
 
 ## B2. 加入 tailnet —— **以容器内 userspace 模式跑**
 
 这是把"机器级"压到"进程级"的关键(ADR 0072 §三 2):
-`tailscaled` 只在 `gw` 容器的网络命名空间里,**宿主被入侵 ≠ 拿到 tailnet 访问**。
+`tailscaled` 只在 `gateway` 容器的网络命名空间里,**宿主被入侵 ≠ 拿到 tailnet 访问**。
 
 ```bash
 # 在核心机的 Tailscale 后台生成一个带 tag 的 auth key(可复用/一次性都行)
 #   Tags: tag:public-gw     Ephemeral: 建议开
 export TS_AUTHKEY='<粘贴 auth key>'
 
-# gw 容器内(docker-compose 片段见 B5)
+# gateway 容器内(docker-compose 片段见 B5)
 tailscaled --tun=userspace-networking --socks5-server=localhost:1055 &
 tailscale up --authkey="$TS_AUTHKEY" --hostname=oc-public-gw
 tailscale status | head -3
@@ -137,10 +137,10 @@ tailscale status | head -3
 ```bash
 # .env(北京机)
 OC_BRAIN_URL=http://100.x.x.x:8932        # ← 核心机 A3 记下的 tailnet IP
-OC_GW_PORT=8790
+OC_GATEWAY_PORT=8790
 OC_ACCESS_TOKENS=<私域 admission.py generate 产出的明文,逗号分隔>
 OC_HAND_MAP=<tok1>:cc-mac,<tok2>:codex-win
-OC_API_PORT=8787
+OC_PANEL_PORT=8787
 OC_FALLBACK_BUS=1                          # 隧道断时落回 bus 兜底(建议开)
 OC_BUS_DIR=/srv/oc-cockpit-bus
 ```
@@ -151,7 +151,7 @@ OC_BUS_DIR=/srv/oc-cockpit-bus
 ## B4. 起服务 + 验通
 
 ```bash
-docker compose up -d          # gw + api + web
+docker compose up -d          # gateway + panel + web
 
 curl -s http://127.0.0.1:8790/health                       # → ok(免准入)
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8790/mcp -X POST   # → 401(无 token)
@@ -161,16 +161,16 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取
 
 **验成功的标志**:核心机 A5 的审计里出现 `face:"public"` + 对应 `hand` 的记录。
 
-## B5. compose 片段(gw 容器内跑 tailscaled)
+## B5. compose 片段(gateway 容器内跑 tailscaled)
 
 ```yaml
-  gw:
-    build: ./gw
+  gateway:
+    build: ./gateway
     env_file: .env
     ports: ["8790:8790"]
     cap_add: [NET_ADMIN]          # userspace 模式其实不需要 TUN,保留以便切模式
     volumes:
-      - ./gw-state:/var/lib/tailscale
+      - ./gateway-state:/var/lib/tailscale
     # 入口脚本:先起 tailscaled(userspace)+ tailscale up,再起 node server
 ```
 
@@ -190,9 +190,18 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取
 
 ```bash
 # 1. 删 ACL 里那条 accept(或 shields-up)—— 隧道立即断
-# 2. 北京机 .env 去掉 OC_BRAIN_URL → api 自动落回 bus 兜底
+# 2. 北京机 .env 去掉 OC_BRAIN_URL → panel 自动落回 bus 兜底
 # 3. 核心机恢复 dumper 的 cron(dumper/cron.sh),回到 ADR 0063 的异步邮筒
 ```
 
-`dumper` 的 `dump.py` / `apply.py` / `dump_bundle.py` 与 `team-service` **代码都还在**,
-从未删除 —— 这就是 ADR-0072 说的「可逆性:高」。
+`dumper` 的 `dump.py` / `apply.py` / `dump_bundle.py` **代码都还在**、从未删除 ——
+这就是 ADR-0072 说的「可逆性:高」:回滚只改配置,不改代码。
+
+> ⚠️ **`dump_bundle.py` 无论如何别停。** 它推的 `bundles/admission.json` 是
+> **网关现在正在读的准入清单** —— 停了它,撤销的 token 不会失效、新发的 token 也进不来。
+> 它不是邮筒时代的遗留,是当前链路的一环。
+
+> **team-service 已于 2026-07-26 删除**。它曾被当作回滚退路写进本文,那是写错了:
+> 它从未被任何部署配置引用过,bus `bundles` 分支上也始终只有 `admission.json`、
+> 没有过 bundle 本体 —— 它保住的不是退路,是一条从未通过的路。
+> 真回滚时 bundle 分发照样走大脑自己的 `/bundle/*`、`/oc` 三条路由。
