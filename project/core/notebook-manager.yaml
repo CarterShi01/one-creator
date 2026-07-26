@@ -3,7 +3,7 @@ slug: notebook-manager
 title: Notebook Manager
 category: knowledge
 division: knowledge
-exposure: private
+exposure: public
 description: >
   个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/notebook-manager),物理住
   one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron

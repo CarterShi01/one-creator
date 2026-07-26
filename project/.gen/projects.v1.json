@@ -8,7 +8,7 @@
       "title": "Idea Factory",
       "category": "lab",
       "description": "机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理 (oc-idea-factory-top3)进大脑,再由 workflow `idea-top3-to-cto` 落成 cto 卡。 跨信任域入站,**公网绝不直投真相源**,消毒链路是它的固有形状。创始人人设/人际的 源数据(config/founder.json)也在这里。机会发现、线索评估、战略取舍的活派到这里。 ⚠️ 现状:北京侧生成 cron 已停,top-3 停在 2026-06-15 的陈数据(见 docs/TODO.md)。",
-      "exposure": "private",
+      "exposure": "public",
       "division": "strategy"
     },
     {
@@ -17,7 +17,7 @@
       "title": "Monge AI",
       "category": "venture",
       "description": "传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染; 多供应商调用、**不自训模型**;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景 (1 orchestrator + N worker via 看板的原型),team 里 mongolist 是它的专属域角色。 合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 —— 这类一律 HITL + 专业 SaaS,不做 agent。产品/工程/蒙文域知识的活派到这里。",
-      "exposure": "private",
+      "exposure": "public",
       "division": "product"
     },
     {
@@ -26,7 +26,7 @@
       "title": "Notebook Manager",
       "category": "knowledge",
       "description": "个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/notebook-manager),物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。**与大脑记忆的分工**:hermes-home/memories 是有界精选的 索引(每轮注入系统提示、有字数上限),这里是**无界的知识正文**——大脑只放指针,详情在这。 没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。 知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。",
-      "exposure": "private",
+      "exposure": "public",
       "division": "knowledge"
     },
     {
@@ -35,7 +35,7 @@
       "title": "One-Creator",
       "category": "os",
       "description": "超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、 hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源 就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(team/ · project/ · infra/ · dumper/ · brain-mcp/),涉及\"OS 本身怎么运转\"的活派到这里。",
-      "exposure": "private",
+      "exposure": "public",
       "division": "engineering"
     }
   ]

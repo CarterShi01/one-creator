@@ -3,7 +3,7 @@ slug: monge-ai
 title: Monge AI
 category: venture
 division: product
-exposure: private
+exposure: public
 description: >
   传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染;
   多供应商调用、**不自训模型**;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景
