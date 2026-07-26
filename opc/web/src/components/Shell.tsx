@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
+import { MessageDeck } from "./MessageDeck";
 import { deriveDomainAttention } from "../attention";
 import { fixture } from "../fixture";
 import { type NavKey } from "../nav";
@@ -43,9 +44,13 @@ export function Shell() {
       <div className="grid min-h-0 grid-cols-[214px_minmax(0,1fr)]">
         <LeftRail active={active} onSelect={setActive} attention={attention} />
         <main className="min-w-0 overflow-auto px-[18px] pt-4 pb-[30px]">
-          <p className="mono text-sm" style={{ color: "var(--muted)" }}>
-            {active} · 主区待落(M3 消息甲板 / M4 三真相域)
-          </p>
+          {active === "home" ? (
+            <MessageDeck messages={snapshot.messages} />
+          ) : (
+            <p className="mono text-sm" style={{ color: "var(--muted)" }}>
+              {active} · 真相域待落(M4)
+            </p>
+          )}
         </main>
       </div>
     </div>
