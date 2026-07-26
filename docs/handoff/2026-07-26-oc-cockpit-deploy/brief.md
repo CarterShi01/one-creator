@@ -1,12 +1,15 @@
 ---
 ticket: 2026-07-26-oc-cockpit-deploy
-side: dev            # 本文件只有 Windows 开发机能写
+side: dev
 round: 4
+status: superseded-by-005
 ---
 
 # oc-cockpit tunnel gateway deploy — brief(dev → core)
 
-> ⚠️ **core 只读本文件。** 有意见写进 `report.md`,不要改这里。
+> 🗄️ **已冻结(2026-07-27)。** 本文件是旧方案下 R1–R4 的历史记录,**不再追加**。
+> 技术内容仍然有效(R4 就是当前要部署的那版),只是往后的对话换到编号文件:
+> 见 [`005-dev-brief.md`](005-dev-brief.md)。
 
 ## 目标
 

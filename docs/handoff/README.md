@@ -14,7 +14,7 @@
 |---|---|---|
 | 干什么 | 写代码、改设计、跑本地验证、**push** | `pull` → 部署 → 看日志 → **push 回报** |
 | 在这个协议里叫 | **dev** | **core** |
-| 写哪个文件 | 只写 `brief.md` | 只写 `report.md` |
+| 写哪类消息 | 只写 `NNN-dev-brief.md` | 只写 `NNN-core-report.md` |
 
 > **与 [`../cc-codex-collab-standard.md`](../cc-codex-collab-standard.md) 的关系**:
 > 那份标准描述的是**另一条流向**(Ubuntu 设计 → Windows 执行),用于跨机装机类任务。
@@ -28,68 +28,86 @@
 ```
 docs/handoff/
   README.md                          ← 本文件(协议本身)
-  _template/                         ← 起新单子时 cp -r 一份
-    brief.md
-    report.md
+  _template/                         ← 起新单子时照抄
+    NNN-dev-brief.md
+    NNN-core-report.md
   2026-07-26-tunnel-gateway-deploy/  ← 一个"单子",YYYY-MM-DD-<slug>
-    brief.md                         ← 只有 dev 写,core 只读
-    report.md                        ← 只有 core 写,dev 只读
+    001-core-report.md               ← 每条消息一个文件,写完即不再改
+    002-dev-brief.md
+    003-core-report.md
+    004-dev-brief.md
 ```
 
-## 2. 铁律:一个方向一个文件
+**文件名 = `<三位序号>-<side>-<kind>.md`**,序号**全局递增、两端共用一条序列**。
 
-| 文件 | 只有谁能写 | 另一端 |
-|---|---|---|
-| `brief.md` | **dev** | core **只读**,一个字都不改 |
-| `report.md` | **core** | dev **只读**,一个字都不改 |
+## 2. 两条铁律
 
-**为什么定得这么死**:两端都往 `master` 推。如果双方改同一个文件,冲突必然发生在
-**核心机正在部署、并且已经出问题**的时刻 —— 那是最不适合解 git 冲突的时候。
-一个方向一个文件,git 天然无冲突,**这是机制保证,不是纪律要求**。
+### ① 一条消息一个文件,**写完推上去就不再改**
 
-> 想对对方的文件说话?**在你自己的文件里说。**
-> 例:core 觉得 brief 的第 3 步写错了 → 写进 `report.md` 的"阻塞/疑问",不要去改 brief。
+要补充、要更正、要改主意 —— **都写下一条消息**,不要回头编辑已推的那条。
 
-## 3. 轮次:靠数数,不靠约定
+**为什么**(三条都是 2026-07-26 首个单子真实踩到的):
 
-两个文件各自维护自己的 `round`(自己写自己的,不存在跨机漂移):
+1. **改已推的文件 = 对方会漏读。** core 曾用两次提交往同一个 `report.md` 追加
+   「ACL 最小权限清单」与「创始人裁决」,dev 看到的只是"某个已读文件又变了",
+   于是只扫了提交标题就跳过 —— 整整一轮没回应。
+   **新消息是一个新文件**,在 `git status` / `ls` 里藏不住。
+2. **不可变 = 真正零冲突。** 一个方向一个文件已经很安全,但"双方各自反复改自己的长文件"
+   仍会在 rebase 时制造无谓摩擦;写完不改则连这点摩擦也没有。
+3. **防误操作。** dev 曾因终端故障把同一段 R3 追加了两次,只能事后手工截断。
+   不可变文件从机制上排除这类事故。
 
-```
-brief.round > report.round   → 球在 core(dev 提了新一轮,core 还没回)
-brief.round == report.round  → 看 report 的 status:
-                                 needs-dev   → 球在 dev
-                                 in-progress → 球在 core(还在做)
-                                 done        → 单子关闭
-```
+### ② 序号全局共用,不是各记各的
 
-**没有共享的状态文件**,因此没有"谁来更新索引"的问题,也就没有那个冲突点。
+旧方案让两边各自维护 `round`,结果**同一次交换,dev 记成 R2、core 记成 R1** ——
+判据当场失真。序号写在**文件名**里、两端共用一条序列,就不存在漂移:
+**文件名即事实,不需要谁去同步一个字段。**
 
-> ⚠️ **加一节 `## R<n>` 时,记得同步改 frontmatter 的 `round`。**
-> 首轮实跑就漏了:正文写到 R2、frontmatter 还停在 `round: 1`,
-> 于是判据显示"球在 dev",而 dev 其实已经回应完了 —— 对方会干等。
-> **frontmatter 是判据,正文是内容**;两者不同步,判据就在说谎。
+> 想对对方那条消息说话?**在你自己的下一条里说。**
+> 例:core 觉得 002 的第 3 步写错了 → 写进 `003-core-report.md`,不要去改 002。
 
-查现在有哪些球在自己手上:
+## 3. 轮到谁:看最后一条
 
 ```bash
-grep -l 'status: needs-dev' docs/handoff/*/report.md      # dev 该处理的
-grep -L 'status: done'      docs/handoff/*/report.md      # 所有未关闭的
-ls -d docs/handoff/*/ | while read d; do                  # 有 brief 无 report = core 还没接
-  [ -f "$d/report.md" ] || echo "$d 等 core 首次回报"; done
+ls docs/handoff/<ticket>/ | sort | tail -1
 ```
 
-## 4. 每一轮的固定动作
+| 最后一条是 | 球在 |
+|---|---|
+| `*-dev-brief.md` | **core** |
+| `*-core-report.md` 且 `status: needs-dev` | **dev** |
+| `*-core-report.md` 且 `status: in-progress` | **core**(还在做) |
+| `*-core-report.md` 且 `status: done` | 单子关闭 |
 
-> ⚠️ **读对方的更新时,读 diff,不要只读提交标题。**
-> 2026-07-26 首轮实跑就踩了:core 用两次提交往 `report.md` 追加了
-> 「ACL 最小权限否定清单」和「创始人裁决」,dev 只看了标题(`tighten acl note` /
-> `choose tailscale sidecar`)就以为知道内容,结果整整一轮没回应。
+**没有共享的状态文件**,也不需要同步任何计数器 —— 判据完全来自文件名与最后一条的 frontmatter。
+
+查所有未关闭的单子:
+
+```bash
+for d in docs/handoff/*/; do
+  last=$(ls "$d" | grep -E '^[0-9]{3}-' | sort | tail -1)
+  [ -z "$last" ] && continue
+  grep -q 'status: done' "$d$last" || echo "$d  ← 最后一条:$last"
+done
+```
+
+查我上次读到 003 之后有什么新的:
+
+```bash
+ls docs/handoff/<ticket>/ | grep -E '^[0-9]{3}-' | sort | awk -F- '$1>003'
+```
+
+## 4. 每一条消息的固定动作
+
+> ⚠️ **先看有没有新文件,再动手。** 新消息一定是新文件,不会是"某个旧文件变了":
 >
 > ```bash
-> git log --oneline <上次读到的 sha>..origin/master -- docs/handoff/<ticket>/
-> git diff <上次读到的 sha>..origin/master -- docs/handoff/<ticket>/
+> git pull --ff-only
+> ls docs/handoff/<ticket>/ | grep -E '^[0-9]{3}-' | sort   # 有没有比我上次读的序号大的
 > ```
-> 标题是索引,不是内容 —— 尤其对方会**在同一个 round 里多次追加**。
+>
+> 这条规则本身来自一次真实事故:旧方案下 core 往已推的 `report.md` 追加了两次实质内容,
+> dev 只扫了提交标题就跳过,整轮没回应。**新文件藏不住,追加会。**
 
 > ⚠️ **推之前先 `git fetch` 再 rebase。** 对方推进可能很快,直接 push 会被拒。
 > 工作树里若有别人的在途改动挡着,用 `git rebase --autostash origin/master` ——
@@ -98,14 +116,15 @@ ls -d docs/handoff/*/ | while read d; do                  # 有 brief 无 report
 ### dev 侧(Windows)
 
 ```bash
-git pull --ff-only                       # ① 先拉,别在陈状态上写
-# ② 写/追加 brief.md 的 ## R<n>
-git add docs/handoff/<ticket>/brief.md
-git commit -m "handoff(<ticket>): R<n> <一句话>"
+git pull --ff-only                                  # ① 先拉,别在陈状态上写
+ls docs/handoff/<ticket>/ | sort | tail -3          # ② 看最后几条,取下一个序号
+# ③ 新建 docs/handoff/<ticket>/00N-dev-brief.md
+git add docs/handoff/<ticket>/00N-dev-brief.md
+git commit -m "handoff(<ticket>): 00N dev <一句话>"
 git push origin master
 ```
 
-**brief 每轮必须写清三件事**,少一件 core 就得回来问:
+**每条 brief 必须写清三件事**,少一件 core 就得回来问:
 
 1. **基于哪个 commit** —— 两个仓各自的 sha(`one-creator@abc1234`、`oc-cockpit@def5678`)。
    没有它,core 不知道该拉到哪个版本,"我这儿是好的"就变成扯皮。
@@ -115,15 +134,15 @@ git push origin master
 ### core 侧(核心机)
 
 ```bash
-git pull --ff-only                       # ① 先拉
-# ② 照 brief 的 R<n> 做
-# ③ 写/追加 report.md 的 ## R<n>
-git add docs/handoff/<ticket>/report.md
-git commit -m "handoff(<ticket>): R<n> <结果一句话>"
+git pull --ff-only                                  # ① 先拉
+ls docs/handoff/<ticket>/ | sort | tail -3          # ② 取下一个序号
+# ③ 照最后那条 brief 做,然后新建 00N-core-report.md
+git add docs/handoff/<ticket>/00N-core-report.md
+git commit -m "handoff(<ticket>): 00N core <结果一句话>"
 git push origin master
 ```
 
-**report 每轮必须写清四件事**:
+**每条 report 必须写清四件事**:
 
 1. **实际部署的 commit sha** —— 不是 brief 里说的那个,是你 `git rev-parse HEAD` 出来的。
    两者不一致是最常见的"幽灵故障"来源。
@@ -169,8 +188,9 @@ git push origin master
    # OC_LOGIN_PASSWORD → 改 .env 并重启(会话密钥由密码派生,改了即全部作废)
    ```
 2. 轮换完成后,再决定要不要清理历史(通常不值得,轮换已经使它失效)。
-3. 在 `report.md` 当轮如实记一句"已泄漏并已轮换" —— **不要隐瞒**,
+3. 在**下一条消息**里如实记一句"已泄漏并已轮换" —— **不要隐矞**,
    下一个人需要知道那个凭据不能再信。
+   (已推的消息不可改 —— 但那只是“别改文件”,**不是“不用轮换”**;密钥一旦推上去就必须当作已泄漏。)
 
 ## 6. 什么该走 handoff,什么不该
 
@@ -191,13 +211,22 @@ git push origin master
 ## 7. 命名与关闭
 
 - 单子目录:`YYYY-MM-DD-<slug>/`,slug 用短横线,见名知意(`tunnel-gateway-deploy`)。
+- 消息文件:`<三位序号>-<side>-<kind>.md`,例 `003-core-report.md`。
+  三位是为了 `sort` 能正确排序(否则 `10` 会排在 `2` 前面)。
 - 一个**目标**一张单子。不要把"部署网关"和"修前端样式"塞进同一张。
-- 关闭 = `report.md` 的 frontmatter 写 `status: done` 并在正文写一句结论。
+- 关闭 = **最后一条 report** 的 frontmatter 写 `status: done`,并在正文写一句结论。
 - **关闭后目录就地保留**,不搬不删 —— git 历史本身就是归档,再造一层归档机制是多余的。
+
+> 历史单子里可能还有 `brief.md` / `report.md` 这种旧形式(2026-07-27 之前的方案:
+> 一个方向一个长文件、内部分 `## R<n>`)。**不要回头改写它们** ——
+> 它们是当时的事实记录;新消息一律用编号文件。
 
 ## 8. 提交纪律
 
-- **一轮一提交**,别把多轮攒着一次推 —— 对方看不到中间状态就无法及时介入。
-- commit message 前缀固定:`handoff(<ticket>): R<n> <一句话>`,便于 `git log --grep`。
+- **一条消息一提交**,别把多条攒着一次推 —— 对方看不到中间状态就无法及时介入。
+- commit message 前缀固定:`handoff(<ticket>): <序号> <side> <一句话>`,
+  例 `handoff(2026-07-26-oc-cockpit-deploy): 005 dev 密钥分流已修`。便于 `git log --grep`。
 - **只提交 handoff 文件**。代码改动走正常提交,在 brief 里引用它的 sha。
   一个提交里既有协议消息又有代码,回滚时会很难受。
+- **推完就不要再改那个文件**(§2 ①)。发现写错了 → 写下一条更正,
+  并在新消息开头点明"更正 00N 的哪一点" —— 这样对方读到的是完整因果,不是一个被悄悄改过的历史。

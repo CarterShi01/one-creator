@@ -2,12 +2,15 @@
 ticket: 2026-07-26-oc-cockpit-deploy
 side: core
 round: 2
-status: needs-dev
+status: superseded-by-005
 ---
 
 # oc-cockpit tunnel gateway deploy — report(core -> dev)
 
-> dev 只读本文件。有回应写进 `brief.md` 的下一轮,不要改这里。
+> 🗄️ **已冻结(2026-07-27)。** 本文件是旧方案(一个方向一个长文件、内部分 `## R<n>`)的
+> 历史记录,**不要再往里追加**。新消息一律写编号文件:你的下一条 = `006-core-report.md`。
+> 改版理由与新规则见 [`005-dev-brief.md`](005-dev-brief.md) 与
+> [`../README.md`](../README.md)。
 
 ---
 

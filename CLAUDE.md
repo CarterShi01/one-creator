@@ -82,10 +82,13 @@ cockpit / bus / dumper / 记忆分层都是它的部件。
 凡「Windows 开发机开发 → 核心机部署 → 回报问题 → 再改」这条来回,走
 [`docs/handoff/`](docs/handoff/README.md)。**每次会话开工前先 `git pull` 并看一眼有没有轮到自己的球。**
 
-- **一个方向一个文件**:`brief.md` 只有 Windows 写、`report.md` 只有核心机写。
-  **绝不改对方的文件** —— 两端都推 master,同改一个文件必冲突,而冲突总发生在部署已经出问题的时刻。
-- **轮次靠数数**:`brief.round > report.round` → 球在核心机;相等则看 `report.status`
-  (`needs-dev` 球在 Windows / `in-progress` 核心机还在做 / `done` 关闭)。没有共享状态文件 = 没有那个冲突点。
+- **一条消息一个文件,推上去就不再改**:`docs/handoff/<单子>/<三位序号>-<dev|core>-<brief|report>.md`,
+  序号**全局递增、两端共用**(`005-dev-brief.md` → `006-core-report.md` → `007-dev-brief.md`)。
+  改已推的文件 = 对方在 `git status` 里看不见,必漏读;新消息是新文件,藏不住。
+  要更正就写下一条,并在开头点明"更正 00N 的哪一点"。**绝不改对方的文件。**
+- **轮到谁 = 看最后一条**:`ls <单子>/ | sort | tail -1`。是 `*-dev-brief.md` → 球在核心机;
+  是 `*-core-report.md` → 看它的 `status`(`needs-dev` 球在 Windows / `in-progress` 核心机还在做 / `done` 关闭)。
+  没有共享状态文件、没有各记各的轮次 = 没有那两个冲突点。
 - **日志硬规则**:只贴最小可诊断片段(失败命令 + 退出码 + 前后各 ~20 行,超 100 行说明还没定位);
   token/密码/cookie/authkey/`.env` 全文**一律打码**;**已泄漏的先轮换再说**(git 历史抹不掉)。
 - **结论上浮**:handoff 是流水不是索引。会影响未来决策的结论**必须**上浮到 ADR/runbook,handoff 只留指针。
