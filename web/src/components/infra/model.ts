@@ -73,6 +73,49 @@ export function exceptions(rows: InfraRow[]): { row: InfraRow; severity: Severit
     .sort((a, b) => RANK[b.severity] - RANK[a.severity]);
 }
 
+/**
+ * 第三镜头「哪张牌不在手」的分档(ADR 0076 的 gap 卡形态落到基建频道)。
+ *
+ * 前两个镜头(按桶 / 按层)回答的都是"**我有什么**";这个镜头回答"**我缺什么**"。
+ * 两者不是同一个问题的两种排法 —— 缺口那一面在前两个镜头里只能靠人自己在
+ * 34 行里找,而"没人在找的东西 = 不存在"。
+ *
+ * 四档的判据全部取自原子自己的字段,不推测:
+ * · `absent`      声明了要有,实际不在手上(`presence: false`)
+ * · `broken`      在手但体检为红(`health: "red"`)
+ * · `unverified`  承重却探不到(`critical` 且 `health: "skip"`)—— 它不是坏,
+ *                 是**你不知道它坏没坏**,而它坏了会疼。这一档最容易被当成 ok 混过去。
+ * · `unrecoverable` 承重却没声明恢复路径 —— 平时完全看不见,出事那天才发现没人知道怎么修。
+ *
+ * 一条原子可能同时命中多档(比如既不在手、又没恢复路径),**允许重复出现** ——
+ * 每一档是一个待办,不是一次分类;去重会让第二个待办消失。
+ */
+export const GAP_ORDER = ["absent", "broken", "unverified", "unrecoverable"] as const;
+export type GapKind = (typeof GAP_ORDER)[number];
+
+export const GAP_LABEL: Record<GapKind, string> = {
+  absent: "声明了但不在手上",
+  broken: "在手但坏了",
+  unverified: "承重却探不到 —— 不知道它坏没坏",
+  unrecoverable: "承重却没声明恢复路径",
+};
+
+export const GAP_HINT: Record<GapKind, string> = {
+  absent: "presence=false —— 系统以为你有这张牌,实际没有。慢性缺口,不会自己报警",
+  broken: "health=red —— doctor 探到了故障",
+  unverified: "critical 且 health=skip —— skip 不是坏,是 doctor 够不着(跨机/外部手)。承重的东西不该长期处于这一档",
+  unrecoverable: "critical 且无 recover_how —— 平时零成本,出事那天是最贵的一格",
+};
+
+export function gapsOf(row: InfraRow): GapKind[] {
+  const out: GapKind[] = [];
+  if (!row.presence) out.push("absent");
+  if (row.health === "red") out.push("broken");
+  if (row.critical && row.health === "skip") out.push("unverified");
+  if (row.critical && !row.recover_how) out.push("unrecoverable");
+  return out;
+}
+
 export const HEALTH_TONE: Record<InfraCapability["health"], { label: string; color: string }> = {
   ok: { label: "正常", color: "var(--ok)" },
   red: { label: "故障", color: "var(--crit)" },

@@ -95,6 +95,43 @@ test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) =
   await expect(tile.getByRole("button", { expanded: false })).toBeVisible();
 });
 
+/**
+ * 甲板主切分 = 可行动性。这条盯的不是"有个筛选器",是**两道镜头串联后计数不能擒谎**
+ * —— 选了"等我拍板"后来源 chip 若仍显全量数,点下去却是空的;徽标一旦对不上,人就不再信它。
+ */
+test("甲板按可行动性切分,且次级筛选的计数跟随主镜头", async ({ page }) => {
+  await page.goto("/?mode=list");
+  const decide = page.getByRole("button", { name: /等我拍板/ });
+  await expect(decide).toBeVisible();
+
+  const before = await page.locator("article.oc-card").count();
+  await decide.click();
+  expect(page.url()).toContain("act=decide");
+  const after = await page.locator("article.oc-card").count();
+  expect(after, "筛完应该变少(fixture 里有无按钮的知情类消息)").toBeLessThan(before);
+
+  // 来源 chip 的计数必须是"主镜头之内"的数
+  const digest = page.getByRole("button", { name: /^早报/ });
+  const n = Number((await digest.innerText()).replace(/\D+/g, "") || "0");
+  expect(n, "主镜头选了拍板后,早报(纯知情)应当一条不剩").toBe(0);
+});
+
+/**
+ * 基建第三镜头「哪张牌不在手」—— 前两个镜头回答"我有什么",它回答"我缺什么"。
+ * 缺口那一面在存量视图里只能靠人自己在几十行里找 —— 没人在找的东西等于不存在。
+ */
+test("基建有缺口镜头,且分段按缺口种类而不是按桶", async ({ page }) => {
+  await page.goto("/?v=infra&axis=gap");
+  await expect(page.getByRole("tab", { name: /哪张牌不在手/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByRole("heading", { name: /不在手上|坏了|探不到|恢复路径/ }).first(),
+    "分段标题必须是缺口种类,不是桶名",
+  ).toBeVisible();
+});
+
 test("主题持久化:切换后刷新仍是那个主题", async ({ page }) => {
   await page.goto("/");
   const before = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));

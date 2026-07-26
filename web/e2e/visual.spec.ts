@@ -30,12 +30,14 @@ async function settle(page: Page) {
 const VIEWS = [
   { name: "deck-queue", url: "/", label: "消息甲板(队列)" },
   { name: "deck-list", url: "/?mode=list", label: "消息甲板(列表)" },
+  { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
   { name: "goals", url: "/?v=goals", label: "目标域(领域折叠)" },
   { name: "goals-open", url: "/?v=goals&area=venture", label: "目标域(领域展开)" },
   { name: "projects", url: "/?v=projects", label: "项目域" },
   { name: "team-roster", url: "/?v=team", label: "团队花名册" },
   { name: "team-catalog", url: "/?v=team&lens=catalog", label: "资源目录" },
   { name: "infra", url: "/?v=infra", label: "基建域" },
+  { name: "infra-gap", url: "/?v=infra&axis=gap", label: "基建域(哪张牌不在手)" },
 ] as const;
 
 for (const view of VIEWS) {

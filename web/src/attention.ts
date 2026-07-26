@@ -18,6 +18,41 @@ export function bySeverityDesc<T extends { severity: Severity }>(items: T[]): T[
   return [...items].sort((a, b) => RANK[b.severity] - RANK[a.severity]);
 }
 
+/**
+ * 可行动性(actionability)—— 消息甲板的**主切分**。
+ *
+ * ## 为什么换掉 group 当主切分
+ * `group`(决策/早报/工作流/基建/成本)回答的是"这条**来自哪**",
+ * 而创始人打开甲板时问的第一句永远是"**这条要不要我动**"。
+ * 按来源切,五个 chip 每个都得点进去看一眼才知道里面有没有卡住我的事 ——
+ * 那就是五次盲点。PARA 的核心原则也正是这一刀:**actionable vs not**。
+ *
+ * group 不删,降为**次级镜**(还想只看基建时它仍在)。
+ *
+ * ## 三档的判据都取自消息自己的字段,不猜
+ * · `decide` 等我拍板 —— 面板上就有能按的按钮(`actions` 含 approve/reject/unblock),
+ *   或 severity=critical(定义上就是"现在拦着你"),或 decision 组的 high。
+ *   **这一格是阻塞在我身上的。**
+ * · `know` 该我知道 —— 系统在告诉我状态,现在不需要我动(其余 high / info)。
+ * · `noise` 可忽略 —— severity=ok。
+ *
+ * ⚠️ 只有三档是刻意的(ADR 0062 恒定尺寸):四档起就需要人先学一遍分类法才会用。
+ */
+export type Actionability = "decide" | "know" | "noise";
+
+export function actionabilityOf(m: {
+  severity: Severity;
+  group: string;
+  actions?: { kind: string }[];
+}): Actionability {
+  if (m.severity === "ok") return "noise";
+  const pressable = (m.actions ?? []).some((a) => a.kind !== "open");
+  if (pressable) return "decide";
+  if (m.severity === "critical") return "decide";
+  if (m.severity === "high" && m.group === "decision") return "decide";
+  return "know";
+}
+
 export interface DomainAttention {
   count: number;
   severity: Severity;

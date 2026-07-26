@@ -3,15 +3,26 @@ import { LayoutList, Rows3 } from "lucide-react";
 import { MessageCard } from "./MessageCard";
 import { DecisionQueue } from "./DecisionQueue";
 import { EmptyState } from "./States";
-import { bySeverityDesc } from "../attention";
+import { bySeverityDesc, actionabilityOf, type Actionability } from "../attention";
 import { useToast } from "../toast";
 import { useTriage, type TriageState } from "../triage";
 import { useParam } from "../url";
 import type { MessageGroup, MessageItem } from "../types";
 
-/** 筛选镜(§2)——次级筛选,不是主切分;只过滤,不改排序法则(§7)。 */
+/**
+ * **主切分 = 可行动性**(PARA 核心原则)。开甲板的第一句问的不是"这条从哪来",
+ * 是"**这条要不要我动**"。判据在 `attention.ts::actionabilityOf`。
+ */
+const LENSES: { key: Actionability | "all"; label: string; hint: string }[] = [
+  { key: "all", label: "全部", hint: "不分档" },
+  { key: "decide", label: "等我拍板", hint: "阻塞在你身上 —— 有就地可按的动作,或它定义上就拦着你" },
+  { key: "know", label: "该我知道", hint: "系统在告诉你状态,现在不需要你动" },
+  { key: "noise", label: "可忽略", hint: "severity=ok —— 存着,但不占你的带宽" },
+];
+
+/** 筛选镜(§2)—— **次级**筛选,不是主切分;只过滤,不改排序法则(§7)。 */
 const FILTERS: { key: MessageGroup | "all"; label: string }[] = [
-  { key: "all", label: "全部" },
+  { key: "all", label: "全部来源" },
   { key: "decision", label: "决策" },
   { key: "digest", label: "早报" },
   { key: "workflow", label: "工作流" },
@@ -40,7 +51,13 @@ export function MessageDeck({
   keyboard?: boolean;
   onNote?: (item: MessageItem) => void;
 }) {
-  // 筛选镀在地址栏(?f=infra):"只看基建"这种习惯才能被收藏下来
+  // 主切分(可行动性)与次级筛选(来源)都镀在地址栏:
+  // "只看卡在我这里的" / "只看基建" 这两种习惯才能被收藏下来。
+  // 参数名用 `act` 而不是 `lens`:团队频道已占了 `lens`。
+  // 两个频道虽不同屏,但共用一个 query 键意味着切频道时会带着对方的值跑 ——
+  // 现在靠“认不出就回退 all”掩着,哪天两边碰巧有同名镜头就是静默串镜。
+  const [lensRaw, setLensRaw] = useParam("act", { defaultValue: "all" });
+  const lens = (LENSES.some((l) => l.key === lensRaw) ? lensRaw : "all") as Actionability | "all";
   const [filterRaw, setFilterRaw] = useParam("f", { defaultValue: "all" });
   const filter = (FILTERS.some((f) => f.key === filterRaw) ? filterRaw : "all") as
     | MessageGroup
@@ -86,9 +103,14 @@ export function MessageDeck({
     [triage, toast],
   );
 
+  // 两道镜头串联:先按可行动性(主),再按来源(次)。两者都只过滤,不改排序口径。
+  const byLens = useMemo(
+    () => (lens === "all" ? triage.visible : triage.visible.filter((m) => actionabilityOf(m) === lens)),
+    [triage.visible, lens],
+  );
   const filtered = useMemo(
-    () => (filter === "all" ? triage.visible : triage.visible.filter((m) => m.group === filter)),
-    [triage.visible, filter],
+    () => (filter === "all" ? byLens : byLens.filter((m) => m.group === filter)),
+    [byLens, filter],
   );
   // 后端已按 severity desc 预排;这里再排一次是防御 —— critical 必须永远置顶。
   const sorted = useMemo(() => bySeverityDesc(filtered), [filtered]);
@@ -215,14 +237,42 @@ export function MessageDeck({
           : ""}
       </p>
 
+      <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="可行动性">
+        {LENSES.map((l) => {
+          const n =
+            l.key === "all"
+              ? triage.visible.length
+              : triage.visible.filter((m) => actionabilityOf(m) === l.key).length;
+          return (
+            <button
+              key={l.key}
+              type="button"
+              aria-pressed={lens === l.key}
+              disabled={n === 0 && l.key !== "all"}
+              onClick={() => {
+                setLensRaw(l.key);
+                setExpanded(false);
+              }}
+              title={l.hint}
+              className="oc-lens"
+            >
+              {l.label}
+              <span className="mono" style={{ color: "var(--muted)" }}>
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="mb-3.5 flex flex-wrap items-center gap-1.5" aria-label="消息筛选">
         {FILTERS.map((f) => {
           // 计数直接印在筛选器上。没有计数的筛选器等于让人**点进去才知道是不是空的**
           // —— 六个 chip 就是六次盲点。数字还顺便回答了"今天哪一类在闹"。
+          // ★ 计数跟随主镜头 —— 否则选了"等我拍板"后来源 chip 仍显全量数,
+          //   点下去却是空的；徽标一旦对不上,人就不再信它。
           const n =
-            f.key === "all"
-              ? triage.visible.length
-              : triage.visible.filter((m) => m.group === f.key).length;
+            f.key === "all" ? byLens.length : byLens.filter((m) => m.group === f.key).length;
           return (
             <button
               key={f.key}
@@ -275,7 +325,11 @@ export function MessageDeck({
         <EmptyState
           tone="good"
           title={handledCount > 0 ? "甲板已清空，本轮看完了" : "此刻无需你处理"}
-          hint={filter !== "all" ? "当前只看一类 —— 切回“全部”看看其他类里有没有" : undefined}
+          hint={
+            lens !== "all" || filter !== "all"
+              ? "当前带着镜头看 —— 切回「全部」看看其他档里有没有"
+              : undefined
+          }
         />
       ) : (
         <div className="grid max-w-[980px] gap-2">

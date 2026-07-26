@@ -8,14 +8,19 @@ import { useParam } from "../../url";
 import {
   BUCKET_HINT,
   BUCKET_ORDER,
+  GAP_HINT,
+  GAP_LABEL,
+  GAP_ORDER,
   HEALTH_TONE,
   LAYER_HINT,
   LAYER_LABEL,
   LAYER_ORDER,
   exceptions,
   flatten,
+  gapsOf,
   matchRow,
   rowSeverity,
+  type GapKind,
   type InfraRow,
 } from "./model";
 import type { InfraGroup } from "../../types";
@@ -47,13 +52,18 @@ const INFRA_SORT: SortAccessors<InfraRow> = {
  *    于是它们**永远落在折叠里** —— 页面上等于没有 agent 和 machine 这两个桶。
  * 3. 每条原子渲染成一张八行的卡。34 条原子铺开是一堵墙,而墙的唯一作用是让人不看它。
  *
- * **这一版**:一张表,两种分组(按桶 / 按层)+ 顶部异常带 + 详情抽屉。
+ * **这一版**:一张表,三个镜头(按桶 / 按层 / **哪张牌不在手**)+ 顶部异常带 + 详情抽屉。
  * 表能扫、抽屉能查、异常永远在最上面,三件事各归其位。
+ *
+ * ★ 第三个镜头与前两个**不是同一个问题的两种排法**:按桶/按层回答"我有什么",
+ *   它回答"**我缺什么**"。缺口那一面在前两个镜头里只能靠人自己在几十行里找,
+ *   而"没人在找的东西 = 不存在"。
  */
 export function InfraView({ groups }: { groups: InfraGroup[] }) {
   // 分组维度与搜索词都进 URL:"按层看、只看 doctor 相关"这种排查现场才能发给另一台机
   const [axis, setAxis] = useParam("axis", { defaultValue: "bucket" });
-  const group: "bucket" | "layer" = axis === "layer" ? "layer" : "bucket";
+  const group: "bucket" | "layer" | "gap" =
+    axis === "layer" ? "layer" : axis === "gap" ? "gap" : "bucket";
   const [query, setQuery] = useParam("q");
   const [selectedName, setSelectedName] = useParam("sel", { replace: false });
   const [bucket, setBucket] = useState<string | null>(null);
@@ -77,8 +87,18 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
     [all, query, bucket, onlyCritical],
   );
 
-  // 分组键与顺序随维度切换;两边都用"固定顺序,不随数据变" —— 顺序本身是信息
+  // 分组键与顺序随维度切换;三边都用"固定顺序,不随数据变" —— 顺序本身是信息
   const sections = useMemo(() => {
+    if (group === "gap") {
+      // ★ 这里一条原子可能出现在多段里 —— 每一档是一个待办不是一次分类。
+      //   去重会让第二个待办静默消失(既不在手、又没恢复路径 —— 那是两件事)。
+      return GAP_ORDER.map((key: GapKind) => ({
+        key,
+        label: GAP_LABEL[key],
+        hint: GAP_HINT[key],
+        items: rows.filter((r) => gapsOf(r).includes(key)),
+      })).filter((s) => s.items.length > 0);
+    }
     const keys = group === "bucket" ? BUCKET_ORDER : LAYER_ORDER;
     return keys
       .map((key) => ({
@@ -99,6 +119,10 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
     }),
     [all],
   );
+
+  // 镜头徽标上的数 = **有缺口的原子条数**(不是缺口条数)——
+  // 徽标回答"有几张牌要处理",不回答"一共有多少个待办格子"。
+  const gapCount = useMemo(() => all.filter((r) => gapsOf(r).length > 0).length, [all]);
 
   return (
     <div className={selected ? "oc-portal has-drawer" : "oc-portal"}>
@@ -159,6 +183,22 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
             >
               按层
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={group === "gap"}
+              onClick={() => setAxis("gap")}
+              className="oc-lens"
+              title="缺口视角:不在手 / 坏了 / 探不到 / 没恢复路径 —— 前两个镜头回答我有什么,这个回答我缺什么"
+            >
+              哪张牌不在手
+              {gapCount > 0 && (
+                <span className="mono" style={{ color: "var(--warn)" }}>
+                  {" "}
+                  {gapCount}
+                </span>
+              )}
+            </button>
 
             <span className="mx-1 h-4 w-px" style={{ background: "var(--line2)" }} />
 
@@ -188,10 +228,19 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
         </div>
 
         {sections.length === 0 ? (
-          <EmptyState
-            title="没有匹配的能力原子"
-            hint={query ? `没有名称 / 域 / 声明位置包含“${query}”的条目` : "当前筛选条件下一条都没剩"}
-          />
+          // 缺口镜头下的"空"是**好消息**,不是"没搜到" —— 两者用同一句话会把喜讯读成故障
+          group === "gap" && !query ? (
+            <EmptyState
+              tone="good"
+              title="没有缺口:牌都在手上、都能探到、都有恢复路径"
+              hint="换「按桶 / 按层」看存量"
+            />
+          ) : (
+            <EmptyState
+              title="没有匹配的能力原子"
+              hint={query ? `没有名称 / 域 / 声明位置包含“${query}”的条目` : "当前筛选条件下一条都没剩"}
+            />
+          )
         ) : (
           sections.map((s) => (
             <section key={s.key} className="grid gap-1.5">
