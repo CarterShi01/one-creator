@@ -3,7 +3,7 @@ doc: design
 title: "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入"
 status: draft
 canon: cross-domain-data-plane
-adrs: ["0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039"]
+adrs: ["0075", "0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039"]
 last_reconciled: "2026-07-26"
 ---
 

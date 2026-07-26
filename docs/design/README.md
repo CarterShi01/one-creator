@@ -37,7 +37,7 @@ last_reconciled: "2026-06-18"
 <!-- DOC-INDEX:START (auto, gen-design-index.py) -->
 | 文件 | 摘要 | ADR |
 |---|---|---|
-| [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
+| [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 |
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) | 0044 · 0042 · 0043 |
 | &nbsp;&nbsp;↳ [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 | 0044 |
@@ -59,17 +59,20 @@ last_reconciled: "2026-06-18"
 | [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | 卡的源头 — 4 个发起面 + 源头② 借用 CC 的大脑拆卡 | 0020 · 0019 · 0004 |
+| [`cockpit-consult-plane.md`](cockpit-consult-plane.md) | 公网 bot 同步直调具名 profile 的通道:profile_ask 契约与错误码 · 白名单入选条件 · VERBATIM 定界协议 · 单飞/超时/配额 · 记忆污染威胁模型 · 分诊规则与收敛性质 — 🟡draft | 0075 · 0072 · 0063 · 0033 · 0032 · 0074 |
 | [`command-surface.md`](command-surface.md) | 手侧命令面 — /team(队伍)↔ /work(看板/卡) + 本地/看板两模式 | 0038 · 0037 · 0033 · 0013 · 0009 |
 | [`control-plane.md`](control-plane.md) | 控制面 — persona 两实例 + team_commit 单写者(交互落手/控制落脑) | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — 运行模式 + source-agnostic 执行后端 | 0009 · 0010 |
+| [`goal-attention-layer.md`](goal-attention-layer.md) | 第五频道「目标」:goals.yaml 声明 · 目标↔项目多对多 · 错配度公式与阈值 · FocusFrame 降为派生 · 与 category/division/substrate 的正交性 — 🟡draft | 0073 · 0074 · 0065 · 0069 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
 | [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 |
 | [`opc-cockpit.md`](opc-cockpit.md) | OPC Cockpit — 带宽有界的感知+动作 tip · 四频道 IA(消息/项目/团队/基础设施)· 一切皆项目 · 系统导航 bot — 🟡draft | 0062 · 0063 · 0064 · 0065 |
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
-| [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 与 team 同构 | 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 |
+| [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层与三表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/goal 三张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单 | 0075 · 0074 · 0073 · 0072 · 0071 · 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 |
+| [`project-governance-loop.md`](project-governance-loop.md) | project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则 — 🟡draft | 0074 · 0073 · 0075 · 0069 · 0065 |
 | [`system-model.md`](system-model.md) | OC 系统模型 — 总览(章节地图) | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 |
 | [`team-memory-bus-sync.md`](team-memory-bus-sync.md) | bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单 — 🟡draft | 0055 · 0062 · 0063 · 0064 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |

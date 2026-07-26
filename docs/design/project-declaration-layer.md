@@ -1,17 +1,20 @@
 ---
 doc: design
-title: "项目声明层 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 与 team 同构"
+title: "声明平面 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 三表对称(team / project / goal)"
 status: current
-adrs: ["0069", "0066", "0065", "0041", "0040", "0039", "0004"]
+summary: "项目声明层与三表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/goal 三张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单"
+adrs: ["0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004"]
 last_reconciled: "2026-07-26"
 ---
 
-# 项目声明层
+# 项目声明层(与三表对称)
 
 > 当前状态:**声明层已落地**(core/ + schema + validate + .gen);运行态与物化层的合并读、
-> 各手物化器为目标态(ADR 0069 落地阶段 2–5)。行为以代码为准。
+> 各手物化器为目标态(ADR 0069 落地阶段 2–5)。**goal 表为设计态**(ADR 0073,见 §8)。
+> 行为以代码为准。
 >
 > 一句话:**声明在 repo(单向下行)· 运行态在 server(横向同步)· 物化在每只手(可弃)。**
+> 而这套三层结构现在有**三个实例**:team / project / goal —— 见 §8。
 
 ## 1. 为什么要有这一层
 
@@ -235,10 +238,85 @@ CC 开会话
 2026-06-15(见 [docs/TODO.md](../TODO.md#idea-factory-数据通路)),这是**声明层如实反映现状**
 而非占位。描述由创始人后续校正,validate 不为此报警。
 
-## 8. 相关
+## 8. 三表对称(team / project / goal)
+
+> ADR 0073 新增 `goal` 声明表之后,同一条编译器管线有了**第三个实例**。
+> 本节是三表的全矩阵 —— **改任何一张表之前先看这里**,漏一格就是静默失败。
+
+### 8.1 全矩阵
+
+| | **team** | **project** | **goal**(ADR 0073,设计态) |
+|---|---|---|---|
+| 声明源 | `team/core/roster.yaml` + `resources.yaml` | `project/core/<slug>.yaml` | `goal/core/goals.yaml`(**单文件**) |
+| 形校验 | `core/roster.schema.json` | `core/project.schema.json` | `core/goals.schema.json` |
+| 一致性闸 | `materialize/model/validate_roster.py` | `materialize/model/validate_projects.py` | `materialize/validate_goals.py`(薄)+ **4 条不变式接进 `validate_projects.py`** |
+| 派生视图 | `.gen/roster.v1.json` | `.gen/projects.v1.json` | 并入 `.gen/projects.v1.json` 的 `goals` 键 |
+| applier(私域落盘) | `dumper/apply.py::_apply_team` | `_apply_project` | `_apply_goal` |
+| MCP 写工具 | `team_upsert` | `project_upsert` | `goal_upsert` |
+| 意图 `target` | `team` | `project` | `goal` |
+| 快照投影 | `snap.team` | `snap.projects` | `snap.goals` |
+| 座舱频道 | 团队 | 项目 | 目标(第五频道) |
+| 治理 profile | `team-builder` | `project-learner` | `project-learner` 兼任 |
+| **不可写字段** | 无(改动过 `validate_roster` 否则整文件回滚) | **`exposure`**(单向门,ADR 0071 §4) | **`budget` · `status`**(Goodhart,ADR 0073 裁决 D) |
+
+### 8.2 不可写字段:两条不同理由的同一条纪律
+
+| 字段 | 为什么不给工具 |
+|---|---|
+| `project.exposure` | **单向门** —— 已出境的内容收不回来。`git revert` ≠ 内容收回(§6 不变式 3) |
+| `goal.budget` / `goal.status` | **Goodhart** —— `project-learner` 的核心产出是「错配度 = 实际份额 − budget 的绝对值」。**指标不能被被测者修改**,否则 agent 可以调配额让错配自动消失 |
+
+两者共同点:**它们都是控制器,不是数据**。控制器只有创始人在私域能动。
+
+### 8.3 ⚠️ 两份闭集必须同步(漏一处 = 静默失败)
+
+意图的 `target` 闭集在**两个仓、两份代码**里各写了一遍:
+
+| 位置 | 角色 | 现有值 |
+|---|---|---|
+| `oc-cockpit/panel/src/intents.ts` 的 `accept()` | 公网**早失败**第一道 | `{memory, team, project}` |
+| `one-creator/dumper/intents.py` 的 `TARGETS` | 私域**构造式白名单**第二道 | `{memory, team, project}` |
+
+`dumper/intents.py` 的注释已明写「与公网 contract 同步」。
+
+> **加 `goal` 时两处必须一起改。**
+> 只改公网 → 面板收下意图、私域静默拒掉,用户看到的是「提交成功但什么都没发生」;
+> 只改私域 → 面板早失败先拦,用户看到的是 400。
+> 前者是**静默失败**,比报错危险得多。
+
+同类的"两处闭集"还有 `op`(`{upsert}`)与 `scope` 的 target 映射 —— 加任何新 target 时一并核对。
+
+### 8.4 为什么 goal 不建三层 materialize 架构
+
+`team/` 有 resolve / check / assemble / compile 四段管线,因为它要把 23+ 角色 × N 种资源
+× M 只手做笛卡尔物化。`project/` 有 resolver + projector,因为它要落到各手的 `.oc/` 与规则文件。
+
+**goal 什么都不用物化** —— 它不投影到任何手,只被读:被 `validate_projects` 读来校验引用,
+被 `gen-projects-view` 读来并进派生视图,被 `checkup.py` 读来算错配度。
+
+所以 goal 只需要:一个 yaml + 一个 schema + 一段薄校验 + 派生视图里多一个键。
+**3-5 条声明不需要编译器。**
+
+### 8.5 applier 复用纪律(不重写实现)
+
+[`brain-mcp/intent/control/declare_api.py`](../../brain-mcp/intent/control/declare_api.py)
+的模块注释把这条讲透了:
+
+> **不重写实现**:两个工具直接调 `dumper/apply.py` 的 `_apply_project` / `_apply_team` ——
+> 那里已经有全部该有的东西(声明层落盘 · 值域对账 · 单向门保护 · 校验红则整文件回滚 ·
+> 保留注释的文本手术 · 派生视图重生)。bus 路径与隧道路径**共用同一份 applier**,
+> 两条路不可能漂移。
+
+`goal_upsert` **照抄这个形状**:薄 wrapper → `I.validate(...)` → `A._apply_goal(it)`。
+不要在 MCP 层再写一份落盘逻辑。
+
+## 9. 相关
 
 - 决策史:[ADR 0069](../adr/0069-project-declaration-layer-three-tier-separation.md)
 - 物化落点的既有定义:[per-project-home.md](per-project-home.md)(ADR 0039/0041,本文把它的
   "脑侧权威"重述为"Hermes 这只手的物化落点")
 - 出境分级:[cross-domain-data-plane.md](cross-domain-data-plane.md)(ADR 0066,🟡 draft)
 - team 侧的同构范式:[team-layout.md](team-layout.md) · [team-meta-model.md](team-meta-model.md)
+- 第三张表:[goal-attention-layer.md](goal-attention-layer.md)(ADR 0073,🟡 draft)
+- 谁来治理这三张表:[project-governance-loop.md](project-governance-loop.md)(ADR 0074,🟡 draft)
+- 谁能远程唤醒治理者:[cockpit-consult-plane.md](cockpit-consult-plane.md)(ADR 0075,🟡 draft)
