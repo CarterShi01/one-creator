@@ -36,6 +36,7 @@ import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
+import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 dumper applier)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
@@ -102,6 +103,10 @@ cockpit_routes.register(mcp)
 if PERSONA.TEAM_INTENTS <= _surface:
     dispatch.register(mcp, io=_io, persona=_per)
     squad_api.register(mcp, io=_io, persona=_per)
+# 声明层写(ADR 0072):project_upsert / team_upsert —— 补 0071 在隧道路径上的缺口。
+# 实现复用 dumper/apply.py 的 applier,bus 路径与隧道路径共用一份。
+if PERSONA.DECLARE <= _surface:
+    declare_api.register(mcp, io=_io, persona=_per)
 if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)
 
