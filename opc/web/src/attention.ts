@@ -1,0 +1,72 @@
+import type { CockpitSnapshot, Severity } from "./types";
+import type { DomainKey } from "./nav";
+
+/**
+ * §7 恒定尺寸法则的推导层 —— 把"只给异常、永不给库存"这条法则落成唯一一处代码。
+ *
+ * 域徽标只回答"有几条需要你",不回答"我有多少"。任何组件想显示库存计数,都不该从这里拿。
+ */
+
+const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
+
+export function maxSeverity(list: Severity[]): Severity {
+  return list.reduce<Severity>((acc, s) => (RANK[s] > RANK[acc] ? s : acc), "ok");
+}
+
+/** 按 severity desc 排序(同级保持后端给的原序 —— 后端已预排,前端不重排口径)。 */
+export function bySeverityDesc<T extends { severity: Severity }>(items: T[]): T[] {
+  return [...items].sort((a, b) => RANK[b.severity] - RANK[a.severity]);
+}
+
+export interface DomainAttention {
+  count: number;
+  severity: Severity;
+}
+
+/**
+ * 每个域"需要你处理"的条数与最高严重度;无异常返回 null(= 不挂徽标)。
+ *
+ * · 项目:`attention != null` 的卡(running/blocked/ready 是库存,绝不进这里)
+ * · 基建:`health === "red"` 的能力原子;critical 的红算 critical,否则 high
+ * · 团队:TeamSummary 无 attention 字段 —— 契约里团队没有异常概念,故恒无徽标
+ */
+export function deriveDomainAttention(
+  snapshot: CockpitSnapshot,
+): Record<DomainKey, DomainAttention | null> {
+  const projectAttentions = snapshot.projects
+    .flatMap((g) => g.projects)
+    .map((p) => p.attention)
+    .filter((a): a is NonNullable<typeof a> => a != null);
+
+  const infraReds = snapshot.infra
+    .flatMap((g) => g.items)
+    .filter((i) => i.health === "red")
+    .map((i): Severity => (i.critical ? "critical" : "high"));
+
+  return {
+    projects: projectAttentions.length
+      ? { count: projectAttentions.length, severity: maxSeverity(projectAttentions.map((a) => a.severity)) }
+      : null,
+    team: null,
+    infra: infraReds.length ? { count: infraReds.length, severity: maxSeverity(infraReds) } : null,
+  };
+}
+
+/** 快照新鲜度:> 30 分钟视为可能过期(§6 FreshnessBadge)。 */
+export const STALE_AFTER_MS = 30 * 60 * 1000;
+
+export function freshness(generatedAt: string, now: number = Date.now()) {
+  const ts = Date.parse(generatedAt);
+  if (Number.isNaN(ts)) return { stale: true, label: "时间未知" };
+  const minutes = Math.max(0, Math.round((now - ts) / 60000));
+  const label =
+    minutes < 1 ? "刚刚" : minutes < 60 ? `${minutes} 分钟前` : `${Math.floor(minutes / 60)} 小时前`;
+  return { stale: now - ts > STALE_AFTER_MS, label };
+}
+
+/** 失联源(sources 里 ok:false 的)—— 只报数,不铺清单。 */
+export function deadSources(snapshot: CockpitSnapshot): string[] {
+  return Object.entries(snapshot.sources)
+    .filter(([, s]) => !s.ok)
+    .map(([name]) => name);
+}

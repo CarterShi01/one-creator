@@ -1,0 +1,57 @@
+import { deadSources, freshness } from "../attention";
+import type { CockpitSnapshot } from "../types";
+
+/**
+ * 运营快变量(§2)——muted、更小字号,视觉上明显弱于焦点。
+ * 新鲜度(§6:>30min 转 warn)+ 失联源角标 + 意图两态 + 主题切换。
+ */
+export function SystemStatus({
+  snapshot,
+  theme,
+  onToggleTheme,
+}: {
+  snapshot: CockpitSnapshot;
+  theme: "dark" | "light" | null;
+  onToggleTheme: () => void;
+}) {
+  const { stale, label } = freshness(snapshot.generated_at);
+  const dead = deadSources(snapshot);
+  const submitted = snapshot.intents.filter((i) => i.state === "submitted").length;
+  const applied = snapshot.intents.filter((i) => i.state === "applied").length;
+
+  return (
+    <div className="flex items-center justify-end gap-3 text-xs" style={{ color: "var(--muted)" }}>
+      <span
+        className="inline-flex items-center gap-1.5"
+        style={{ color: stale ? "var(--warn)" : "var(--ink-dim)" }}
+        title={stale ? "快照可能已过期" : undefined}
+      >
+        <span
+          className="h-[7px] w-[7px] rounded-full"
+          style={{ background: stale ? "var(--warn)" : "var(--ok)" }}
+        />
+        <span className="mono">
+          {label} · {snapshot.refreshed_by}
+          {stale ? " · 可能已过期" : ""}
+        </span>
+      </span>
+
+      {dead.length > 0 && <span title={dead.join(" · ")}>{dead.length} 源失联</span>}
+
+      <span className="hidden md:inline">
+        意图 <b style={{ color: "var(--ink-dim)" }}>{submitted} 已提交</b> ·{" "}
+        <b style={{ color: "var(--ink-dim)" }}>{applied} 已应用</b>
+      </span>
+
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        aria-label="切换明暗主题"
+        className="grid h-[30px] w-[30px] flex-none place-items-center rounded-lg border"
+        style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+      >
+        {theme === "light" ? "☀" : theme === "dark" ? "☾" : "◐"}
+      </button>
+    </div>
+  );
+}

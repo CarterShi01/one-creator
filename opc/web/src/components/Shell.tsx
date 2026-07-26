@@ -1,15 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TopBar } from "./TopBar";
-import { LeftRail, type NavKey } from "./LeftRail";
+import { LeftRail } from "./LeftRail";
+import { deriveDomainAttention } from "../attention";
+import { fixture } from "../fixture";
+import { type NavKey } from "../nav";
 
 /**
- * CockpitShell(M0):CSS grid 外壳,顶栏 + 左栏(214px)+ 主区。
- * 契约:docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §4/§9(M0)。
- * 真实数据/组件在 M1(fixture)、M2(外壳静态)之后接入,这里只是空壳。
+ * CockpitShell:CSS grid 外壳,顶栏 + 左栏(214px)+ 主区。
+ * 契约:one-creator docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §4。
+ *
+ * M2 消费 fixture(M6 换成 `GET /api/cockpit`);主区各域在 M3/M4 落。
  */
 export function Shell() {
   const [theme, setTheme] = useState<"dark" | "light" | null>(null);
   const [active, setActive] = useState<NavKey>("home");
+
+  const snapshot = fixture;
+  const attention = useMemo(() => deriveDomainAttention(snapshot), [snapshot]);
 
   useEffect(() => {
     if (theme) document.documentElement.setAttribute("data-theme", theme);
@@ -18,12 +25,26 @@ export function Shell() {
 
   return (
     <div className="grid min-h-screen grid-rows-[auto_minmax(0,1fr)]">
-      <TopBar theme={theme} onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))} />
+      <TopBar
+        snapshot={snapshot}
+        theme={theme}
+        onToggleTheme={() =>
+          setTheme((t) => {
+            // t 为 null = 跟随系统;首次点击要翻到系统的**反面**,否则看起来像没反应
+            const effective =
+              t ?? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+            return effective === "light" ? "dark" : "light";
+          })
+        }
+        onOpenPalette={() => {
+          /* M5:CommandPalette */
+        }}
+      />
       <div className="grid min-h-0 grid-cols-[214px_minmax(0,1fr)]">
-        <LeftRail active={active} onSelect={setActive} />
-        <main className="min-w-0 overflow-auto p-4">
+        <LeftRail active={active} onSelect={setActive} attention={attention} />
+        <main className="min-w-0 overflow-auto px-[18px] pt-4 pb-[30px]">
           <p className="mono text-sm" style={{ color: "var(--muted)" }}>
-            {active} · 空壳(M0)—— 契约见 docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md
+            {active} · 主区待落(M3 消息甲板 / M4 三真相域)
           </p>
         </main>
       </div>

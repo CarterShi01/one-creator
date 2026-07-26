@@ -95,6 +95,21 @@ body {
   min-height: 100vh;
 }
 
+/* 焦点可见(mockup 一致):所有交互元素统一 accent 描边 */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition:
+      border-color 0.14s ease,
+      background 0.14s ease,
+      color 0.14s ease;
+  }
+}
+
 .mono {
   font-family:
     ui-monospace,
