@@ -86,6 +86,15 @@ def validate(it):
         if not content:
             raise Rejected("project 意图缺 content(= description,唯一路由面,不允许空)")
 
+    # team(ADR 0071):公网**直接改**团队声明(推翻 0064「只收推荐」)。
+    # scope 区分两个声明源:resource → team/core/resources.yaml · role → roster.yaml。
+    # content = 该条目的 YAML 映射体(不含 name;name 从 slug 来)。
+    if target == "team":
+        if scope not in ("resource", "role"):
+            raise Rejected(f"team 意图的 scope 须是 ['resource','role'],得到:{scope!r}")
+        if not slug:
+            raise Rejected("team 意图缺 slug(= 条目 name)")
+
     return {
         "id": _s(it["id"], 120),
         "target": target,
@@ -138,6 +147,22 @@ def selftest():
     # ★ exposure 是单向门 = 数据 scope,公网永远设不了 —— 构造式白名单天然挡住
     chk("exposure 构造不出来(公网不得自己翻 public)", "exposure" not in p)
 
+    # ADR 0071:team 直改 —— scope 区分两个声明源
+    t = validate({"id": "t-1", "target": "team", "op": "upsert", "scope": "resource",
+                  "slug": "some-skill", "content": "description: x"})
+    chk("team scope=resource 获准", t["scope"] == "resource" and t["slug"] == "some-skill")
+    for bad_t, why_t in [
+        ({"id": "t", "target": "team", "op": "upsert", "scope": "project",
+          "content": "x", "slug": "y"}, "team 旧 scope=project 应拒"),
+        ({"id": "t", "target": "team", "op": "upsert", "scope": "role",
+          "content": "x"}, "team 缺 slug 应拒"),
+    ]:
+        try:
+            validate(bad_t)
+            chk(why_t, False)
+        except Rejected:
+            chk(why_t, True)
+
     for bad, why in [
         ({"id": "a", "target": "kanban", "op": "upsert", "content": "x"}, "target 越界应拒"),
         ({"id": "a", "target": "memory", "op": "delete", "content": "x"}, "op 越界应拒"),
@@ -166,9 +191,9 @@ def selftest():
     chk("正常 slug 放行", validate({"id": "a", "target": "memory", "op": "upsert",
                                     "content": "x", "slug": "one-creator"})["slug"] == "one-creator")
 
-    v2 = validate({"id": "t-1", "target": "team", "op": "upsert",
-                   "content": "建议合并 xxx/yyy 两个角色"})
-    chk("team 目标可通过校验", v2["target"] == "team")
+    v2 = validate({"id": "t-1", "target": "team", "op": "upsert", "scope": "role",
+                   "slug": "some-role", "content": "description: 建议新增的角色"})
+    chk("team 目标可通过校验", v2["target"] == "team" and v2["scope"] == "role")
 
     passed, rej = partition([good, {"junk": 1}])
     chk("脏数据不带停整批", len(passed) == 1 and len(rej) == 1)

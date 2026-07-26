@@ -181,39 +181,130 @@ def _apply_memory(it):
     return M.write(it["content"], scope=it["scope"], slug=it.get("slug"), title=it.get("title"))
 
 
-def _apply_team(it):
-    """team 写入落 `.oc-suggestions.json` 推荐台账(ADR 0064:公网只收推荐,不做裁决)。
+# ── team:公网直接改团队声明(ADR 0071 §二,推翻 0064「只收推荐」)──────────────
+# 落点 = team/core/ 的两个声明源。与 project 同型:写 git 内的声明层,过既有 CI 闸,可 revert。
+_TEAM_FILES = {
+    "resource": (os.path.join("team", "core", "resources.yaml"), "resources"),
+    "role":     (os.path.join("team", "core", "roster.yaml"), "roles"),
+}
 
-    `team_tools.py` / `materialize/api.py` 没有任何程序化写 `team/core/*.yaml` 的入口——
-    现有的团队编辑方式是 team-builder 在 chat 里直接改 yaml,不是可调用函数。ADR 0064 已明确
-    团队这条线的写侧原则(只收推荐、由大脑/创始人裁决),并指定复用 `team-suggestions.md`
-    现成的台账格式(team-builder 产、`gen-portal-view` 读、创始人在 webui Team 面板 review)。
-    公网提案因此落这里,而不是假装存在一条并不存在的"team yaml 既有写入路径"。
+
+def _render_team_entry(name, entry):
+    """条目 dict → YAML 列表项文本(`- name: X` 打头,其余缩进 2)。"""
+    import yaml
+    d = {"name": name}
+    d.update({k: v for k, v in entry.items() if k != "name"})
+    body = yaml.safe_dump(d, allow_unicode=True, default_flow_style=False,
+                          sort_keys=False).rstrip("\n")
+    return "".join(("- " if i == 0 else "  ") + ln + "\n"
+                   for i, ln in enumerate(body.split("\n")))
+
+
+def _upsert_yaml_entry(text, list_key, name, entry):
+    """在 `<list_key>:` 列表里按 `- name: <name>` upsert 一条,**保留文件其余部分的注释**。
+
+    为什么是纯文本手术而不是 yaml round-trip:`safe_load` + `safe_dump` 会把
+    resources.yaml / roster.yaml 里**上百行承载设计理由的注释全部吃掉**(labels 值域说明、
+    tags 的 boundary_only 规则、各资源的取舍记录…)。那是不可接受的破坏。
+    代价:被更新的**那一条**自身的行内注释会丢 —— diff 里看得见,由 review 兜。
     """
-    _bootstrap.ensure_materialize_state()
-    import oc_paths
-    hh = oc_paths.resolve_hermes_home()
-    path = oc_paths.oc_ledger(hh, ".oc-suggestions.json", ensure_dir=True)
-    entries = []
-    if os.path.isfile(path):
-        with open(path, encoding="utf-8") as f:
-            entries = json.load(f) or []
-    sug_id = f"cockpit-{it['id']}"
-    if not any(e.get("id") == sug_id for e in entries):
-        entries.append({
-            "id": sug_id,
-            "type": "cockpit-intent",
-            "priority": "medium",
-            "title": it.get("title") or "来自 Cockpit 的团队提案",
-            "targets": [],
-            "reason": it["content"],
-            "handoff": it["content"],
-            "source": "cockpit",
-            "submitted_at": it.get("submitted_at"),
-        })
+    lines = text.splitlines(keepends=True)
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.rstrip("\n") == f"{list_key}:":
+            start = i + 1
+            break
+    if start is None:
+        raise intents.Rejected(f"声明文件里找不到 `{list_key}:` 段")
+
+    def _is_top_key(ln):
+        return bool(ln.strip()) and ln[0] not in (" ", "-", "#")
+
+    block = _render_team_entry(name, entry)
+    hit, end_of_list = None, len(lines)
+    for i in range(start, len(lines)):
+        if _is_top_key(lines[i]):
+            end_of_list = i
+            break
+        if lines[i].rstrip("\n") == f"- name: {name}":
+            hit = i
+    if hit is None:                                   # 新增:插在该列表末尾
+        return "".join(lines[:end_of_list]) + block + "".join(lines[end_of_list:]), True
+
+    stop = end_of_list                                # 既有:替换整块
+    for j in range(hit + 1, end_of_list):
+        if lines[j].startswith("- ") or _is_top_key(lines[j]):
+            stop = j
+            break
+    return "".join(lines[:hit]) + block + "".join(lines[stop:]), False
+
+
+def _apply_team(it):
+    """公网建/改 team 声明 —— **直接写 `team/core/{resources,roster}.yaml`**(ADR 0071)。
+
+    此前这里落 `.oc-suggestions.json` 推荐台账(ADR 0064「公网只收推荐,不做裁决」)。
+    创始人裁定功能面对等后,那条被归为**功能限制**并推翻:私域怎么改 team(编辑 yaml),
+    公网就怎么改。
+
+    安全不靠"不让写",靠**既有的 as-code 闸**:
+      写入 → 跑 `team/materialize/model/validate_roster.py` → **红则整文件回滚 + 拒绝意图**。
+    validate_roster 查 schema / selector 键 / 资源存在 / 硬轴显式 / card↔string 同源 /
+    路由无环等 8 类不变式 —— 比任何手写字段白名单都严,且它本就是 CI 用的那一把。
+    """
+    import yaml
+    scope = it.get("scope")
+    if scope not in _TEAM_FILES:
+        raise intents.Rejected(f"team 意图的 scope 须是 {sorted(_TEAM_FILES)},得到:{scope!r}")
+    name = it.get("slug")
+    if not name:
+        raise intents.Rejected("team 意图缺 slug(= 条目 name;与私域一样,名字即身份)")
+
+    try:
+        entry = yaml.safe_load(it["content"])
+    except yaml.YAMLError as e:
+        raise intents.Rejected(f"team content 不是合法 YAML:{str(e).splitlines()[0][:120]}")
+    if not isinstance(entry, dict):
+        raise intents.Rejected("team content 必须是 YAML 映射(条目体,不含 name)")
+    if "name" in entry:
+        raise intents.Rejected("content 里不许带 name —— 身份只从 slug 来(单一来源,防两处漂移)")
+    if not entry.get("description"):
+        raise intents.Rejected("team 条目缺 description(唯一路由面,派发靠它,不允许空)")
+
+    rel, list_key = _TEAM_FILES[scope]
+    path = os.path.join(_bootstrap.REPO, rel)
+    if not os.path.isfile(path):
+        raise intents.Rejected(f"团队声明源不存在:{path}")
+
+    original = open(path, encoding="utf-8").read()
+    new_text, created = _upsert_yaml_entry(original, list_key, name, entry)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new_text)
+
+    validator = os.path.join(_bootstrap.REPO, "team", "materialize", "model", "validate_roster.py")
+    try:
+        r = subprocess.run([sys.executable, validator], capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(entries, f, ensure_ascii=False, indent=2)
-    return {"ok": True, "file": path, "id": sug_id}
+            f.write(original)
+        raise intents.Rejected(f"validate_roster 没跑起来,已回滚:{type(e).__name__}")
+    if r.returncode != 0:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(original)                          # ★ 红则整文件回滚,不留半成品
+        tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
+        raise intents.Rejected(f"改动过不了 validate_roster,已回滚 —— {tail}")
+
+    # 派生视图重生 —— **只刷 roster.v1.json**。
+    # 刻意不刷 portal.json:它除声明外还聚合**运行态**(hermes-home 各 profile 的
+    # 待晋升 skill、.oc-suggestions.json 建议台账)—— 在拿不到那些数据的机器上重生
+    # 会把 candidates / pending_* **清零**(实测:18 条 candidates 直接消失)。
+    # portal.json 由 install-team.sh 在宿主上刷,不归本路径管。
+    g = os.path.join(_bootstrap.REPO, "team", "materialize", "compile", "views",
+                     "gen-roster-view.py")
+    if os.path.isfile(g):
+        subprocess.run([sys.executable, g], capture_output=True, text=True, timeout=120)
+
+    return {"ok": True, "file": path, "name": name, "scope": scope, "created": created}
+
 
 
 APPLIERS = {"memory": _apply_memory, "team": _apply_team, "project": _apply_project}
@@ -279,25 +370,66 @@ def selftest_appliers():
             chk("memory 落地写入", os.path.isfile(mem_path)
                 and "selftest 内容" in open(mem_path, encoding="utf-8").read())
 
-            _bootstrap.ensure_materialize_state()
-            import oc_paths
-            hh = oc_paths.resolve_hermes_home()
-            sug_path = oc_paths.oc_ledger(hh, ".oc-suggestions.json", ensure_dir=True)
-            with open(sug_path, "w", encoding="utf-8") as f:
-                json.dump([{"id": "sug-01", "type": "merge", "reason": "team-builder 已有建议"}], f)
-
-            it_team = {"id": "t-1", "target": "team", "op": "upsert", "content": "建议合并 xxx/yyy",
-                       "scope": "project", "slug": None, "title": "合并建议",
+            # ── ADR 0071:team 直接改声明源(替代旧的推荐台账)────────────────────
+            res_path = os.path.join(_bootstrap.REPO, *_TEAM_FILES["resource"][0].split(os.sep))
+            res_before = open(res_path, encoding="utf-8").read()
+            new_name = "selftest-pub-skill"
+            it_team = {"id": "t-1", "target": "team", "op": "upsert", "scope": "resource",
+                       "slug": new_name, "title": None,
+                       # tier:0 = 基础共享货架,validate_roster 的 E5 孤儿检查豁免它
+                       # (否则“无任何 binding give 它”即红 —— 那正是本闸要拦的一类)
+                       "content": ("labels: {kind: skill, hand: '*', project: '*', "
+                                   "division: engineering, tier: 0}\n"
+                                   "description: 自检用技能条目(公网提交)\n"),
                        "submitted_at": "2026-07-26T00:00:00"}
-            _apply_team(it_team)
-            _apply_team(it_team)  # 重复调用应去重,不该出现两条
+            try:
+                r1 = _apply_team(it_team)
+                after = open(res_path, encoding="utf-8").read()
+                chk("team 条目直接写进 resources.yaml", r1["created"]
+                    and f"- name: {new_name}\n" in after)
+                chk("文件其余注释未被吃掉(yaml round-trip 会吃)",
+                    "# team/resources.yaml" in after
+                    and after.count("#") >= res_before.count("#"))
 
-            with open(sug_path, encoding="utf-8") as f:
-                entries = json.load(f)
-            chk("既有建议保留(不覆盖 team-builder 写的条目)",
-                any(e.get("id") == "sug-01" for e in entries))
-            chk("cockpit 提案写入", any(e.get("id") == "cockpit-t-1" for e in entries))
-            chk("重复调用去重", sum(1 for e in entries if e.get("id") == "cockpit-t-1") == 1)
+                _apply_team({**it_team, "id": "t-2",
+                             "content": "labels: {kind: skill, hand: '*', project: '*', "
+                                        "division: engineering, tier: 0}\n"
+                                        "description: 改过的描述\n"})
+                chk("幂等 upsert:同名不重复追加",
+                    open(res_path, encoding="utf-8").read().count(f"- name: {new_name}\n") == 1)
+                chk("描述被更新", "改过的描述" in open(res_path, encoding="utf-8").read())
+
+                # ★ 最要紧的一条:过不了 validate_roster 就整文件回滚,不留半成品
+                snapshot_txt = open(res_path, encoding="utf-8").read()
+                try:
+                    _apply_team({**it_team, "id": "t-3", "slug": "selftest-bad-kind",
+                                 "content": "labels: {kind: NOT-A-KIND, hand: '*', "
+                                            "project: '*'}\ndescription: 非法 kind\n"})
+                    chk("非法条目应被 validate_roster 拒", False)
+                except intents.Rejected:
+                    chk("非法条目应被 validate_roster 拒", True)
+                chk("拒绝后文件完整回滚(无半成品)",
+                    open(res_path, encoding="utf-8").read() == snapshot_txt)
+
+                for bad, why in [
+                    ({**it_team, "id": "t-4", "content": "name: x\ndescription: y"},
+                     "content 带 name 应拒"),
+                    ({**it_team, "id": "t-5", "content": "labels: {kind: skill}"},
+                     "缺 description 应拒"),
+                ]:
+                    try:
+                        _apply_team(bad)
+                        chk(why, False)
+                    except intents.Rejected:
+                        chk(why, True)
+            finally:
+                with open(res_path, "w", encoding="utf-8") as f:
+                    f.write(res_before)              # 自检绝不留痕
+                g = os.path.join(_bootstrap.REPO, "team", "materialize",
+                                 "compile", "views", "gen-roster-view.py")
+                if os.path.isfile(g):
+                    subprocess.run([sys.executable, g], capture_output=True,
+                                   text=True, timeout=120)
 
             # ── ADR 0071:公网建项目(功能面对等)───────────────────────
             core = _project_core_dir()

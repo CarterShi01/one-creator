@@ -43,6 +43,7 @@ related_to: ["0064", "0066", "0070", "0004", "0005"]
 |---|---|---|---|
 | 双向范围只限 `memory` / `team` | 0063 裁决 E | 功能限制 | **推翻** → `TARGETS` 加 `project` |
 | 「公网不许凭空建项目」 | `apply.py::_require_known_slug` 注释 | 功能限制(混在安全门里) | **重新定性**:门保留,但它是**顺序要求**不是功能限制 |
+| 「公网只收推荐,不做裁决」(team) | 0064 | 功能限制 | **推翻** → 公网**直接改** `team/core/{resources,roster}.yaml` |
 
 `_require_known_slug` 这条最值得说清楚:它自陈的理由是"`os.makedirs` 能种出任意名字的
 新项目目录"。但**路径穿越那一半早已由第一道 `SLUG_RE` 挡死**;剩下的"不许建项目"是纯功能
@@ -91,6 +92,37 @@ related_to: ["0064", "0066", "0070", "0004", "0005"]
 `category` / `division` 在落地前对账值域(`project/core/labels.yaml` 与
 `team/core/labels.yaml`),不合法即拒 —— 免得公网塞进一个值让 CI 事后变红。
 
+## 五二、team:公网直接改声明源(推翻 0064「只收推荐」)
+
+创始人裁定「team 可以直接改,和私域直接对齐」。私域怎么改 team(team-builder 编辑 yaml),
+公网就怎么改 —— 不再落 `.oc-suggestions.json` 推荐台账。
+
+```
+target=team · scope=resource → team/core/resources.yaml
+target=team · scope=role     → team/core/roster.yaml
+content = 该条目的 YAML 映射体(不含 name;name 从 slug 来,单一身份源)
+```
+
+**安全不靠「不让写」,靠既有的 as-code 闸**:
+
+```
+写入 → 跑 team/materialize/model/validate_roster.py → 红则**整文件回滚 + 拒绝意图**
+```
+
+`validate_roster` 查 schema / selector 键 / 资源存在 / 硬轴显式 / card↔string 同源 /
+路由无环 等 8 类不变式 —— **比任何手写字段白名单都严**,且它本就是 CI 用的那一把。
+实测已证:一条无人 binding 的孤儿 skill 直接被 E5 拦下并回滚。
+
+### 两个实现约束(都是踩出来的)
+
+1. **必须做保留注释的文本手术,不能 yaml round-trip**。`safe_load` + `safe_dump` 会把
+   `resources.yaml` / `roster.yaml` 里**上百行承载设计理由的注释全部吃掉**。
+   代价:被更新的**那一条**自身的行内注释会丢 —— diff 里看得见,由 review 兜。
+2. **只刷 `roster.v1.json`,不刷 `portal.json`**。portal 除声明外还聚合**运行态**
+   (各 profile 待晋升 skill、建议台账)—— 在拿不到那些数据的机器上重生会把
+   `candidates` / `pending_*` **清零**(实测:18 条 candidates 直接消失)。它归
+   `install-team.sh` 在宿主上刷。
+
 ## 六、后果
 
 - **收益**:公网工作面可真正干活(建项目 + 写记忆);名册审查路径不降反升;
@@ -98,9 +130,8 @@ related_to: ["0064", "0066", "0070", "0004", "0005"]
 - **代价 / 边界**:名册审查从"事前"变"事后 review + revert";公网机被攻陷时攻击者可提交
   项目提案(受 SLUG_RE + 值域校验 + 私域 apply 把关,且全部留 diff);**私域 `apply` 仍需
   触发** —— 未自动化前,公网提交到落地之间有人工延迟。
-- **未做**:`squad` 与看板控制态的对等(前者 0066 ④、后者 0070 草案);公网**改 team 声明**
-  仍走 0064 的"只收推荐"(那条属团队治理,是否也算功能限制留待单独裁定);
-  私域 `apply` 的自动化(cron)。
+- **未做**:`squad` 与看板控制态的对等(前者 0066 ④、后者 0070 草案);
+  私域 `apply` 的自动化已由 `dumper/cron.sh` 补上(另一条线)。
 
 ## 七、契约交接
 
@@ -110,5 +141,9 @@ related_to: ["0064", "0066", "0070", "0004", "0005"]
 ```ts
 export const INTENT_TARGETS = ["memory", "team", "project"] as const;
 // project: slug 必填 · content(=description)必填 · 可选 title/category/division
+// team   : scope ∈ {resource, role} 必填 · slug(=条目 name)必填 · content = 条目 YAML 体
 // exposure 不在契约里 —— 公网设不了(ADR 0071 §4)
 ```
+
+⚠️ **不兼容变更**:`target=team` 现在要求 `scope ∈ {resource, role}`。旧的
+`scope=project` 的 team 意图会被拒(带清楚理由)。bus 是覆盖式写,陈意图不积压。
