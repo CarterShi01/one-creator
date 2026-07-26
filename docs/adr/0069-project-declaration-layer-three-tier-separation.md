@@ -146,4 +146,11 @@ project/
    ✅ **已接线**:`oc-init` 2b 步自动物化(未声明的项目只提示、不阻断接入);
    CC 的 `session-start.sh` 读 `.oc/project.json` 注入项目身份(复用 `oc_project.oc_dir`
    同一判据 —— 锁锚不符就不读,防 `OC_PROJECT` env 覆盖时读到别的项目缓存)。
-5. doctor 校验方向反转;`oc-init` 语义正名为"把项目物化到当前这只手"。
+5. ✅ 物化↔声明漂移体检(`apply.py --drift`,已接进 doctor:infra/system.yaml 的
+   `project-declaration-drift`)。**方向要看清**:原先写的"doctor 校验方向反转"不准
+   —— `records_sweep --drift` 查的是 substrate 推导缓存 vs 就地事实,那条在三层模型下
+   **仍然成立**(substrate 本就是物化层的推导缓存),不该反转。真正缺的是**另一条**:
+   改了 `project/core/<slug>.yaml` 后,各手已物化的 `.oc/project.json` 会静默变陈 ——
+   没人会发现。两条互补而非替代。
+   判读:未物化→跳过(按需物化不是错)· 已接入但缺缓存→红 · 缓存≠声明→红并点名字段。
+   遗留:`oc-init` 语义正名为"把项目物化到当前这只手"(命名层面,行为已到位)。

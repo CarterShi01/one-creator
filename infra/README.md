@@ -13,6 +13,7 @@
 | `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
 | `nginx` | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
+| `project-declaration-drift` | records |  | project/materialize/compile/apply.py | 对漂移项目重跑 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir> |
 | `records-substrate-drift` | records |  | brain-mcp/registry/records_sweep.py | 对漂移项目重跑 projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
 | `records-sweep` | records |  | brain-mcp/registry/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-records 补装 |
 | `ticnote-recorder` | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |

@@ -10,6 +10,7 @@
                     **会随 git travel**,故 opt-in;无 hook 的手(codex)不加这个等于白物化,
                     会给出警告。
       [--dry-run]   只打印计划,不落盘
+  python3 project/materialize/compile/apply.py --drift      物化↔声明漂移体检(doctor 用,漂移即 rc=1)
   python3 project/materialize/compile/apply.py --selftest
 """
 import json
@@ -73,6 +74,60 @@ def apply(slug, hand, workdir, write_rules=False, dry=False, decl=None):
     return pl, acts
 
 
+def drift():
+    """物化↔声明漂移体检(ADR 0069 落地阶段 ⑤)。改了 project/core/<slug>.yaml 之后,
+    各手已物化的 `.oc/project.json` 会**静默变陈**——没人会发现,除非有这道检查。
+
+    注意方向:三层分离之前只有「声明↔现实」(substrate vs 就地推导,records_sweep --drift,
+    那条**仍然正确**,不需反转——substrate 本就是物化层的推导缓存)。缺的是这一条:
+    **物化产物 vs 声明源**。
+
+    判读:
+      · 声明了但本手未物化      → 跳过(按需物化 = 这只手不参与该项目,不是错)
+      · 物化了但缓存 ≠ 声明     → **漂移,rc=1**(该重跑 apply.py)
+      · 有 local_workdir 但缺缓存 → 漂移(接入过却没物化,SessionStart 注入不到项目身份)
+    """
+    sys.path.insert(0, os.path.join(pres.REPO, "brain-mcp", "registry"))
+    try:
+        import projects_registry as REG
+    except ImportError:
+        print("· projects_registry 不可达,跳过物化漂移体检")
+        return 0
+    bad, skipped = [], 0
+    for d in pres.load_projects():
+        slug = d.get("slug")
+        rec = REG.read(slug)
+        if rec is None:
+            skipped += 1
+            continue                      # 未物化到本手 —— 按需物化,不是错
+        wd = rec.get("local_workdir")
+        wd = os.path.abspath(os.path.expanduser(wd)) if wd else None
+        if not wd or not os.path.isdir(wd):
+            skipped += 1
+            continue                      # 本机无句柄(远程项目)
+        cache = os.path.join(wd, ".oc", "project.json")
+        want = PJ.render_json(d)
+        if not os.path.isfile(cache):
+            bad.append(f"  ✗ {slug}: 已接入但未物化 —— {cache} 不存在"
+                       f"(开会话注入不到项目身份)")
+            continue
+        try:
+            got = json.load(open(cache, encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            bad.append(f"  ✗ {slug}: 缓存读不了({e.__class__.__name__})")
+            continue
+        diff = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
+        if diff:
+            bad.append(f"  ✗ {slug}: 缓存陈旧,字段 {diff} 与声明不符")
+    if bad:
+        print(f"✗ 物化↔声明漂移 {len(bad)} 处(ADR 0069:声明是真相,物化是可弃副本):")
+        print("\n".join(bad))
+        print("  修:python3 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>")
+        return 1
+    print(f"✓ 物化↔声明一致(跳过 {skipped} 个未物化/本机无句柄的项目)")
+    return 0
+
+
 def selftest():
     """离线自检:临时目录里物化,盯住幂等 · 单向下行 · degrade 兜底 · 未知手报错。"""
     import tempfile
@@ -125,6 +180,17 @@ def selftest():
     pl_h = PJ.plan(d, "hermes", wd)
     chk("hermes 无 repo 落点(交给 projects_registry.ensure)", pl_h["targets"] == [], pl_h)
 
+    # 漂移体检:隔离的空 registry 下应全跳过且 rc=0(未物化 ≠ 错)
+    old_root = os.environ.get("OC_PROJECTS_ROOT")
+    os.environ["OC_PROJECTS_ROOT"] = os.path.join(wd, "_empty_registry")
+    try:
+        chk("漂移体检:未物化的项目跳过、不当红", drift() == 0)
+    finally:
+        if old_root is None:
+            os.environ.pop("OC_PROJECTS_ROOT", None)
+        else:
+            os.environ["OC_PROJECTS_ROOT"] = old_root
+
     print(f"\nprojector selftest: {sum(ok)} 过 · {len(ok) - sum(ok)} 败")
     return all(ok)
 
@@ -133,6 +199,8 @@ def main():
     argv = sys.argv[1:]
     if "--selftest" in argv:
         return 0 if selftest() else 1
+    if "--drift" in argv:
+        return drift()
     if not argv or argv[0].startswith("-"):
         print(__doc__, file=sys.stderr)
         return 2

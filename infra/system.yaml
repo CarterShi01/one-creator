@@ -274,6 +274,18 @@ components:
     critical: false
     doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
     recovery: { how: "fail 项目按 sweep 明细就地修记录;未装项目 install-records 补装", data: none }
+  - name: project-declaration-drift
+    layer: host
+    area: records
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: project/materialize/compile/apply.py
+    critical: false
+    # ADR 0069:声明是真相、物化是可弃副本。改了 project/core/<slug>.yaml 后各手已物化的
+    # .oc/project.json 会**静默变陈** —— 没这道检查没人会发现。方向是【物化 ↔ 声明】,
+    # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
+    doctor: { check: "cmd:python3 project/materialize/compile/apply.py --drift" }
+    recovery: { how: "对漂移项目重跑 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>", data: none }
   - name: kanban-db
     layer: data-store
     area: kanban

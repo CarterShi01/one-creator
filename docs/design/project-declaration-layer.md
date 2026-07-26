@@ -200,14 +200,35 @@ CC 开会话
 且它只在「cwd 的锚 == slug」时才给目录:防 `OC_PROJECT` env 覆盖时读到**别的项目的缓存**。
 三条降级路径均静默不阻断:无锚(非 OC 目录)· 锚与 env 不符 · 有锚但未物化(无 project.json)。
 
-**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边 + 5):
+### 阶段 5 · 物化↔声明漂移体检
+
+改了 `project/core/<slug>.yaml` 之后,各手已物化的 `.oc/project.json` 会**静默变陈** ——
+除非有人查。`apply.py --drift` 就是那个人,已接进 doctor
+([`infra/system.yaml`](../../infra/system.yaml) 的 `project-declaration-drift`)。
+
+**两条漂移检查方向不同,互补而非替代**:
+
+| 检查 | 方向 | 查什么 |
+|---|---|---|
+| `records_sweep --drift` | 声明 ↔ 现实 | registry 的 `substrate` vs 就地推导 —— 三层模型下**仍然成立**(substrate 本就是物化层的推导缓存) |
+| `apply.py --drift` | **物化 ↔ 声明** | 各手 `.oc/project.json` vs `project/core/<slug>.yaml` |
+
+> 设计时我把阶段 5 写成了「doctor 校验方向反转」—— **不准**。旧那条不该反转,
+> 缺的是另一条。ADR 落地阶段 ⑤ 已按实现修正。
+
+判读规则(三条都有意义):
+- **未物化 → 跳过**。按需物化 = 这只手不参与该项目,不是错。
+- **已接入但缺缓存 → 红**。有 `local_workdir` 却没 `.oc/project.json` = 开会话注入不到项目身份。
+- **缓存 ≠ 声明 → 红并点名具体字段**。
+
+**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边):
 
 | 缺口 | 影响 |
 |---|---|
 | `contract/snapshot.ts` 的 `ProjectRecord` 补 `description?: string` | 面板拿到了字段但契约不认(多余 JSON 字段向后兼容,不会抬);oc-cockpit 重构中,本轮避开 |
 | Codex 侧未接线 | `oc-init` 只物化给 claude-code;codex 需手跑 `apply.py --hand codex --rules` |
 | GitHub Copilot 未入 `hands.yaml` | 物化不到它(CLI 报错);前置是 team 侧加 descriptor |
-| doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |
+| `--drift` 只看得到本机句柄的项目 | 跨机物化(Windows VPS 上的 codex)的陈缓存查不到 |
 
 **种子 4 条现状**:全部 `exposure: private`,`description` 均已写实(无 `TODO(...)` 占位)。
 其中 `idea-factory` 的描述里记了一条现状风险 —— 北京侧 top-3 生成 cron 已停、数据停在
