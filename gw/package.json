@@ -1,0 +1,15 @@
+{
+  "name": "@oc/gw",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/gw/src/server.js",
+    "smoke": "node dist/gw/src/smoke.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

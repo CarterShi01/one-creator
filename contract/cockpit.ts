@@ -152,7 +152,8 @@ export interface InfraCapability {
 
 export interface IntentStatus {
   id: string;
-  target: "team" | "memory";
+  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project)。 */
+  target: "team" | "memory" | "project";
   label: string;
   state: "submitted" | "applied";
 }

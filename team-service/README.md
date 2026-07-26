@@ -1,5 +1,20 @@
 # team-service — team 资源服务
 
+> ## 🅿️ 已退役(ADR-0072,2026-07-26)—— 保留代码,不再部署
+>
+> 跨域主路从「bus 异步邮筒」换成「tailnet 隧道直连」之后,本服务**存在的理由消失了**:
+> 私域 `brain-mcp` 自带 [`serve/bundle_routes.py`](../../one-creator/brain-mcp/serve/bundle_routes.py)
+> 的 `/bundle/<hand>` 分发(ADR-0055),隧道通了它就是白送的。
+> 公网侧由 [`gw/`](../gw/README.md) 转发 `GET /bundle/*` 与 `/oc` 即可。
+>
+> **不是改名,是消失** —— 它此前的全部存在理由是"公网够不到私域",那个前提已被推翻
+> (零入站约束的是 `listen`,不是连接方向)。
+>
+> 代码保留不删,与 `dumper` 的 `dump.py`/`apply.py` 同处置:随时可退回异步邮筒
+> (ADR-0072 §四"可逆性:高")。下面是它退役前的说明,仅供考古。
+
+---
+
 ADR-0064 定的**一机两服务**里的第二个。与面板服务(`api/`)**同仓平级、两个进程、互不 import**,
 只共用 `shared/admission.ts` 一把锁。
 

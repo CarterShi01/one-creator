@@ -19,12 +19,14 @@ import {
  * 因此本文件**不许有私域没有的允许集**:允许集全部来自 `contract/intent.ts`(私域的 TS 镜像)。
  * 两侧规则一旦分叉,就会出现"公网自测全通、私域一条也应用不了"的假象 —— 已实测踩过。
  *
- * 两个 target 的语义(见 `dumper/apply.py`):
- * · memory → 经 `memory_tools.write()`,即手回流学习的同一条既有路径(ADR 0021 / learn_deposit)。
- *   **必须带 slug**,且 slug 还要是注册表里已存在的项目(私域第二道:公网不许凭空建项目)。
- * · team  → 落 `.oc-suggestions.json` **推荐台账**,不是改 yaml。
- *   `team_tools` / `materialize/api` 根本没有程序化写 `team/core/*.yaml` 的入口;
- *   ADR-0064 定的就是"公网只收推荐,由大脑/创始人裁决"。**别假装存在一条不存在的写入路径。**
+ * 三个 target 的语义(见 `dumper/apply.py`,经 ADR 0071 扩面):
+ * · memory  → 经 `memory_tools.write()`,即手回流学习的同一条既有路径(ADR 0021 / learn_deposit)。
+ *   **必须带 slug**,且 slug 要是已存在的项目 —— 那是**顺序要求**(先有项目再写记忆,
+ *   同私域先 oc-init 再写 memory),不再是"公网不许建项目"的功能限制(ADR 0071)。
+ * · project → 写声明层 `project/core/<slug>.yaml`(ADR 0069),content = description。
+ *   exposure **写不了**:它是数据 scope 的单向门,只能创始人在私域改。
+ * · team    → **直接改** `team/core/{resources,roster}.yaml`(ADR 0071 推翻了 0064 的"只收推荐")。
+ *   scope 区分两个声明源;安全靠私域的 validate_roster —— 红则整文件回滚。
  */
 
 export interface IntentRequest {
@@ -34,6 +36,8 @@ export interface IntentRequest {
   title?: unknown;
   content?: unknown;
   scope?: unknown;
+  category?: unknown;
+  division?: unknown;
 }
 
 export type IntentCheck = { ok: true; intent: Intent } | { ok: false; reason: string };
@@ -57,19 +61,29 @@ export function accept(req: IntentRequest): IntentCheck {
   if (!content.trim()) return { ok: false, reason: "upsert 缺 content" };
   if (content.length > MAX_CONTENT) return { ok: false, reason: `content 超长(>${MAX_CONTENT})` };
 
-  // scope:私域对 memory 只允许 project,越界直接拒。这里同口径。
+  // scope 语义随 target 变(与私域 intents.py 逐字对齐):
+  //   memory → 只允许 project · team → 必须 resource|role · project → 不看 scope
   const scope = String(req.scope ?? "project");
-  if (scope !== "project") {
+  if (target === "memory" && scope !== "project") {
     return { ok: false, reason: `scope 越界:${scope}(公网回流只允许 project)` };
+  }
+  if (target === "team" && scope !== "resource" && scope !== "role") {
+    return { ok: false, reason: `team 意图的 scope 须是 resource | role,收到:${scope}` };
   }
 
   const slug = req.slug == null ? null : String(req.slug);
   if (slug !== null && !SLUG_RE.test(slug)) {
     return { ok: false, reason: `slug 非法:${slug.slice(0, 80)}(须匹配 ${SLUG_RE.source})` };
   }
-  // memory 是逐项目记忆,没有 slug 私域一定拒 —— 早失败,别浪费一次跨域往返
+  // 早失败,别浪费一次跨域往返 —— 三者缺 slug 私域一定拒
   if (target === "memory" && !slug) {
     return { ok: false, reason: "memory 写入需要 slug(项目维度记忆,scope=project)" };
+  }
+  if (target === "project" && !slug) {
+    return { ok: false, reason: "project 意图缺 slug(项目标识 = 看板名 = 记忆 namespace)" };
+  }
+  if (target === "team" && !slug) {
+    return { ok: false, reason: "team 意图缺 slug(= 条目 name)" };
   }
 
   return {
@@ -79,8 +93,10 @@ export function accept(req: IntentRequest): IntentCheck {
       target: target as IntentTarget,
       op: op as IntentOp,
       title: req.title == null ? null : String(req.title).slice(0, 200),
-      scope: "project",
+      scope: scope as Intent["scope"],
       slug,
+      category: req.category == null ? null : String(req.category).slice(0, 40),
+      division: req.division == null ? null : String(req.division).slice(0, 40),
       content,
       submitted_at: new Date().toISOString(),
     },

@@ -14,6 +14,7 @@ import {
   sessionUser,
 } from "./session.js";
 import { pullBrain, readPending, readSnapshot, submitIntent } from "./bus.js";
+import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
 import { ask } from "./ask.js";
@@ -60,8 +61,25 @@ function identityOf(req: IncomingMessage, token: string | null, user: string | n
   return `a:${req.socket.remoteAddress ?? "unknown"}`;
 }
 
+const TUNNEL = tunnelOptions();
+/** bus 兜底:隧道断时仍能显示上一次快照 —— 那恰恰是最需要看的时候(ADR 0072 §四代价 1)。 */
+const FALLBACK_BUS = process.env.OC_FALLBACK_BUS !== "0";
+
 async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   if (!force && cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.snap;
+
+  // ADR 0072 主路:穿隧道现取,公网不持私域数据副本。
+  if (tunnelEnabled(TUNNEL)) {
+    try {
+      const raw = await fetchSnapshot(TUNNEL);
+      const snap = project(raw, []);   // 隧道路径下没有"待回放意图队列"这回事
+      cached = { snap, at: Date.now() };
+      return snap;
+    } catch (e) {
+      if (!(e instanceof TunnelUnreachable) || !FALLBACK_BUS) throw e;
+      // 落 bus 兜底 —— 下面那段就是旧主路,原样保留
+    }
+  }
 
   await pullBrain();
   const [raw, queue] = await Promise.all([readSnapshot(), readPending()]);
@@ -216,6 +234,31 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "POST" && path === "/api/intent") {
     const checked = accept((await readBody(req)) as Record<string, unknown>);
     if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
+
+    // ADR 0072 主路:**写不该异步**。真相只有一份、在私域,穿隧道直接调工具即时生效。
+    // 私域侧的闸(值域校验 / validate_roster 回滚 / exposure 单向门)拒绝时如实回给面板。
+    if (tunnelEnabled(TUNNEL)) {
+      const it = checked.intent as unknown as Record<string, string | undefined>;
+      const map: Record<string, { tool: string; args: Record<string, unknown> }> = {
+        memory: { tool: "memory_write", args: { content: it.content, slug: it.slug, scope: "project", title: it.title } },
+        project: { tool: "project_upsert", args: { slug: it.slug, description: it.content, title: it.title, category: it.category, division: it.division } },
+        team: { tool: "team_upsert", args: { scope: it.scope, name: it.slug, body: it.content } },
+      };
+      const call = map[String(it.target)];
+      if (!call) return send(res, 400, { error: "rejected", detail: `未知 target: ${it.target}` });
+      try {
+        const out = await callTool(call.tool, call.args, TUNNEL);
+        cached = null;
+        return send(res, 200, { id: checked.intent.id, state: "applied", result: out });
+      } catch (e) {
+        if (e instanceof TunnelUnreachable) {
+          if (!FALLBACK_BUS) return send(res, 503, { error: "brain_unreachable", detail: e.detail });
+          // 隧道断 → 落回意图队列,私域恢复后 apply.py 回放(ADR 0072 §三 优雅降级)
+        } else {
+          return send(res, 422, { error: "rejected_by_brain", detail: (e as Error).message });
+        }
+      }
+    }
 
     await submitIntent(checked.intent);
     cached = null; // 让下一次 GET 带上新意图
