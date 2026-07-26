@@ -22,12 +22,14 @@ import { createAskQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 
 /**
- * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 team 资源服务,**独立进程、不互相 import**)。
+ * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
+ * 分法是受众:本服务服务创始人的浏览器,`gateway` 服务任意机器上的手。
  *
  * API 契约见 brief §8:
  *   GET  /api/cockpit  → CockpitSnapshot(前端只读)
  *   POST /api/ask      → { answer, jumps, sources_used }
- *   POST /api/intent   → { id, state:"submitted" }(team/memory 写意图,非直写真相)
+ *   POST /api/intent   → { id, state:"applied", result }(memory/team/project 写意图)
+ *                        走隧道时即时生效;隧道断且开了 bus 兜底才退回 state:"submitted"(ADR-0072)
  * 准入面(`session.ts`):
  *   GET  /api/me · POST /api/login · POST /api/logout
  *
@@ -287,7 +289,7 @@ server.listen(config.port, () => {
   const guard = isDev()
     ? " · 开发模式(未设准入)"
     : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
-  console.log(`oc-cockpit api :${config.port} · bus=${config.busDir}${guard}`);
+  console.log(`oc-cockpit panel :${config.port} · bus=${config.busDir}${guard}`);
 
   // 绕过开关开着时嗊得足够难看 —— 这不是嘴上安全。这类开关真正的死法从来不是"有人滥用",
   // 而是"测完忘了关",过一周没人记得它开过。日志里不刺眼,就没人会想起来。

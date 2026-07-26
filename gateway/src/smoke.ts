@@ -2,9 +2,9 @@ import { loadConfig } from "./config.js";
 import { handIdentity } from "./proxy.js";
 
 /**
- * gw 冒烟 —— 纯函数部分,不起服务、不连网络。
+ * gateway 冒烟 —— 纯函数部分,不起服务、不连网络。
  * 盯的是"转发前的判断"这一层:上游路径白名单、身份映射。
- * 真链路(gw ↔ mock brain ↔ api)由 one-creator 的 e2e/cases/tunnel-gateway 覆盖。
+ * 真链路(gateway ↔ mock brain ↔ panel)由 one-creator 的 e2e/cases/tunnel-gateway 覆盖。
  */
 
 let pass = 0;
@@ -46,6 +46,6 @@ chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(h
 chk("身份里绝不含明文 token", !handIdentity("tok-zzz", cfg).includes("tok-zzz"));
 chk("无 token → anonymous", handIdentity(null, cfg) === "anonymous");
 
-console.log(`gw smoke: ${pass} 过 · ${fails.length} 败`);
+  console.log(`gateway smoke: ${pass} 过 · ${fails.length} 败`);
 for (const f of fails) console.log(`  ✗ ${f}`);
 process.exit(fails.length === 0 ? 0 : 1);

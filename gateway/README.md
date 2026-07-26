@@ -39,11 +39,11 @@ X-OC-Hand: <name>     透传【手的身份】,而非以网关身份调用
 | 变量 | 说明 |
 |---|---|
 | `OC_BRAIN_URL` | 私域 brain-mcp 根。**本地 `http://127.0.0.1:8932`,生产 `http://<tailnet-ip>:8932`** |
-| `OC_GW_PORT` / `OC_GW_HOST` | 默认 8790 / 0.0.0.0 |
+| `OC_GATEWAY_PORT` / `OC_GATEWAY_HOST` | 默认 8790 / 0.0.0.0 |
 | `OC_ACCESS_TOKENS` | 明文 token,逗号分隔。**留空 = 开发模式不设防,公网必须设** |
 | `OC_HAND_MAP` | `tok:hand-name` 映射,逗号分隔。未映射的 token → `hand-<hash8>`(不回明文) |
 | `OC_BUS_DIR` | 仅为准入清单(`bundles/admission.json`)而存在 |
-| `OC_GW_TIMEOUT_MS` | 上游超时,默认 120s |
+| `OC_GATEWAY_TIMEOUT_MS` | 上游超时,默认 120s |
 
 > ★ **隧道对代码是透明的** —— 本地与生产的唯一差别就是 `OC_BRAIN_URL` 指向哪。
 > 所以本地跑通 = 业务逻辑跑通,部署时剩下的只有网络可达性。
@@ -56,7 +56,7 @@ python3 e2e/mock/mock_brain.py --port 8932
 
 # 2. 起网关
 cd gateway && npm run build
-OC_GW_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
+OC_GATEWAY_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
 OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac \
 node dist/gateway/src/server.js
 

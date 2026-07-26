@@ -32,7 +32,7 @@ const login: LoginConfig = {
 };
 
 export const config = {
-  port: Number(process.env.OC_API_PORT ?? 8787),
+  port: Number(process.env.OC_PANEL_PORT ?? 8787),
 
   /** bus 仓库的本地 checkout 目录(oc-cockpit-bus)。状态流读 brain 分支,意图流写 cockpit 分支。 */
   busDir: env("OC_BUS_DIR", "../oc-cockpit-bus"),

@@ -4,7 +4,7 @@ import { handIdentity, proxy } from "./proxy.js";
 import { isDev, tokenFrom, verify } from "../../shared/admission.js";
 
 /**
- * gw — 公网手面网关(ADR 0072)。
+ * gateway — 公网手面网关(ADR 0072)。
  *
  * 它是**唯一**一个被允许经隧道触碰私域核心机的进程。整台网关机进 tailnet 的粒度太粗,
  * 故部署上 `tailscaled` 以 userspace-networking 跑在本进程的容器内 —— 宿主被入侵
@@ -67,5 +67,5 @@ const server = createServer((req, res) => {
 
 server.listen(config.port, config.host, () => {
   const mode = isDev(ADMISSION) ? "DEV(未设准入,勿用于公网)" : "准入已启用";
-  console.log(`gw on http://${config.host}:${config.port} → ${config.brainUrl}  [${mode}]`);
+  console.log(`oc-cockpit gateway on http://${config.host}:${config.port} → ${config.brainUrl}  [${mode}]`);
 });

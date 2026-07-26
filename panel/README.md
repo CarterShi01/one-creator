@@ -18,9 +18,9 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 
 | | | |
 |---|---|---|
-| `GET /api/cockpit` | → `CockpitSnapshot` | `?refresh=1` 跳过 60s 缓存 |
-| `POST /api/ask` | `{q}` → `{answer, jumps, sources_used}` | 只吃快照 + 公网 LLM,不回连私域 |
-| `POST /api/intent` | `{target, op, path, payload}` → `{id, state:"submitted"}` | 只收 team/memory(裁决 E) |
+| `GET /api/cockpit` | → `CockpitSnapshot` | 经隧道向私域要;`?refresh=1` 跳过 60s 缓存 |
+| `POST /api/ask` | `{q}` → `{answer, jumps, sources_used}` | 只吃已取到的快照 + 公网 LLM,**ask 本身不发起对私域的调用** |
+| `POST /api/intent` | `{target, op, slug, content, …}` → `{id, state:"applied", result}` | 收 memory/team/project;经隧道即时生效,私域拒绝则 422 透传理由 |
 | `GET /api/health` | 探活,免准入 | 供 doctor / nginx 用 |
 | `GET /api/me` | → `{login_required, authed, user}` | 免准入(否则引不出登录页);不吐任何凭据 |
 | `POST /api/login` | `{user, password}` → `Set-Cookie: oc_session` | 失败节流:同一来源 5 分钟 8 次 |
@@ -48,7 +48,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `OC_API_PORT` | `8787` | |
+| `OC_PANEL_PORT` | `8787` | |
 | `OC_BUS_DIR` | `../oc-cockpit-bus` | bus 本地 checkout。用 **repo 级 deploy key**(PLAN §7.5),严禁账号级 key |
 | `OC_ACCESS_TOKENS` | 空 | 逗号分隔。机器面的锁。**与登录双双留空 = 开发模式不设防** |
 | `OC_LOGIN_USER` | 空 | 面板用户名。**与密码同时非空才启用登录**(只配一半 = 没配) |

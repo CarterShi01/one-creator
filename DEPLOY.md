@@ -76,8 +76,8 @@ tail -f ~/one-creator/hermes-home/audit/cross-domain.jsonl
 
 ```bash
 OC_BRAIN_URL=http://100.x.x.x:8932        # ★ 核心机 tailnet IP,唯一必改项
-OC_GW_PORT=8790
-OC_API_PORT=8787
+OC_GATEWAY_PORT=8790
+OC_PANEL_PORT=8787
 OC_ACCESS_TOKENS=<私域 admission.py generate 的明文,逗号分隔>
 OC_HAND_MAP=<tok1>:cc-mac,<tok2>:codex-win   # 不配也能跑,只是审计里看不到人话名字
 OC_FALLBACK_BUS=1                          # 隧道断时落回 bus 兜底,建议开
@@ -130,10 +130,10 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 python3 e2e/mock/mock_brain.py --port 8932
 
 # 2. 网关
-cd gateway && OC_GW_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
+cd gateway && OC_GATEWAY_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
   OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac node dist/gateway/src/server.js
 
 # 3. 面板服务
-cd panel && OC_API_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8932 \
+cd panel && OC_PANEL_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8932 \
   OC_LOGIN_BYPASS=1 node dist/panel/src/server.js
 ```

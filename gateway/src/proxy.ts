@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { GwConfig } from "./config.js";
+import type { GatewayConfig } from "./config.js";
 
 /**
  * 反向代理核心 —— 把请求原样转给隧道另一端的私域 brain-mcp。
@@ -24,7 +24,7 @@ const HOP_BY_HOP = new Set([
 /** 客户端凭据绝不转给上游:私域不认它,带过去只是徒增泄漏面。 */
 const STRIP = new Set(["authorization", "cookie", "x-oc-face", "x-oc-hand"]);
 
-export function handIdentity(token: string | null, cfg: GwConfig): string {
+export function handIdentity(token: string | null, cfg: GatewayConfig): string {
   if (!token) return "anonymous";
   const mapped = cfg.handMap.get(token);
   if (mapped) return mapped;
@@ -62,7 +62,7 @@ export async function proxy(
   res: ServerResponse,
   upstreamPath: string,
   hand: string,
-  cfg: GwConfig,
+  cfg: GatewayConfig,
 ): Promise<void> {
   const url = cfg.brainUrl + upstreamPath;
   const ac = new AbortController();
