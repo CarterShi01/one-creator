@@ -40,7 +40,15 @@ cd ~/one-creator && git pull && docker compose up -d brain-mcp && \
 
 ```bash
 OC_BRAIN_URL=http://100.x.x.x:8932
+OC_GATEWAY_PUBLIC_URL=https://mcp.enjoyapier.cloud
 ```
+
+> `OC_GATEWAY_PUBLIC_URL` 不是装饰:大脑的 `GET /oc` 会把"自身地址"烙进装机脚本,
+> 而网关转发时按 HTTP 规范剥掉 Host —— 不告诉它对外叫什么,烙出来的就是 tailnet 地址,
+> **公网的手装完拿到一个自己连不上的地址**,而报错会指向网络层,让人查错方向。
+>
+> 为什么不直接转发客户端的 Host:那等于让请求方决定烙什么。一个 `Host: evil.example`
+> 就能让大脑产出指向别处的安装脚本。**配置驱动 = 不可伪造。**
 
 然后:
 
@@ -94,9 +102,119 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 
 ---
 
+## 🌐 两个域名 = 两类受众(都落在北京机)
+
+**精髓:人和手连的永远是北京公网机,核心机藏在后面。** 核心机的 `:8932` 只对
+tailnet 里带 `tag:public-gw` 的那一台开,公网**没有任何一条路直达大脑**。
+
+```
+浏览器 ──► oc.enjoyapier.cloud  ─► nginx ─► panel   :8787 ─┐
+                                                            ├─ tailnet 隧道 ─► 核心机 brain-mcp :8932
+手     ──► mcp.enjoyapier.cloud ─► nginx ─► gateway :8790 ─┘
+                                    ▲
+                              TLS 终止在这里(你自己的机器、你自己的证书)
+```
+
+| 域名 | 后面是 | 受众 | 认证 |
+|---|---|---|---|
+| `oc.enjoyapier.cloud` | `panel :8787` + web 静态 | 创始人的浏览器 | 用户名+密码 → HttpOnly 会话 |
+| `mcp.enjoyapier.cloud` | `gateway :8790` | 任意机器上的手 | `Authorization: Bearer <准入 token>` |
+
+**为什么必须拆两个而不是一个域名分路径**:两类受众的凭据形态不同(cookie vs Bearer),
+拆成两个 host 后 **cookie 天然不会跨过去** —— `session.ts` 没设 `Domain`,cookie 是 host-only,
+`oc.` 的会话到不了 `mcp.`。同域分路径就得靠 nginx 规则去保证同一件事,规则会写错,host 边界不会。
+
+### nginx(北京机)
+
+```nginx
+# ── 给人:面板 ────────────────────────────────────────────────
+server {
+  server_name oc.enjoyapier.cloud;
+  listen 443 ssl http2;
+  # certbot 会填 ssl_certificate / ssl_certificate_key
+
+  location / {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+  }
+}
+
+# ── 给手:网关 ────────────────────────────────────────────────
+server {
+  server_name mcp.enjoyapier.cloud;
+  listen 443 ssl http2;
+
+  location / {
+    proxy_pass http://127.0.0.1:8790;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+
+    # MCP streamable-HTTP 会以 SSE 长连推流 —— 这四行不加,长任务会被缓冲住或超时断
+    proxy_http_version 1.1;
+    proxy_buffering    off;
+    proxy_read_timeout 600s;
+    proxy_set_header   Connection "";
+  }
+}
+```
+
+```bash
+sudo certbot --nginx -d oc.enjoyapier.cloud -d mcp.enjoyapier.cloud
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+> ⚠️ **8787 / 8790 不要在防火墙上对公网开**。它们只该被本机 nginx 访问(`127.0.0.1`)。
+> 直接暴露 = 绕过 TLS,密码与 token 明文过网。
+
+> ⚠️ **DNS 两条 A 记录都指北京机**。`mcp.` **不要**指核心机 —— 那会绕过网关的
+> token 校验与路径白名单,`/admission`(准入清单)会变成公网可达,等于把大脑裸奔出去。
+
+---
+
+## 🧑‍💻 验收 onboarding(部署完必跑一遍)
+
+面板「接入」页写的每一条都必须真能跑通。**在一台干净机器上**(不在 tailnet 里)按顺序:
+
+```bash
+# 0. 创始人在核心机签一个 token(明文只出现这一次)
+python3 dumper/admission.py generate <协作者名>
+
+# 1. 协作者机器上
+export OC_BRAIN=https://mcp.enjoyapier.cloud
+export OC_TOKEN=<上一步的明文>
+
+curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_BRAIN/oc | sh
+
+# 2. 验烙印:必须是公网域名,不能是 tailnet 地址
+grep -o 'https\?://[^"]*' ~/.local/bin/oc | sort -u | head -3
+#    期望看到 https://mcp.enjoyapier.cloud/oc
+#    ❌ 看到 100.x.x.x 或 127.0.0.1 → OC_GATEWAY_PUBLIC_URL 没配
+
+# 3. 接入一个项目
+cd <任意项目目录> && oc join && oc doctor
+```
+
+**必须全绿的四条**:
+
+| 检查 | 期望 | 不对说明 |
+|---|---|---|
+| `curl $OC_BRAIN/oc`(不带头) | **401** | 网关在尽职 |
+| 带头 | **200** | token 有效且清单已同步 |
+| `~/.local/bin/oc` 里的地址 | 公网域名 | 烙印正确 |
+| `oc doctor` 的 brain-mcp 探活 | 通 | 注册的端点带准入头且可达 |
+
+> **`oc doctor` 探活失败是硬信号,不要跳过。** 它专门为了防"注册了个连不上的端点还报 ✅"
+> 而存在 —— 这个 bug 在历史上出现过两次(127.0.0.1 死端点、IP:PORT 拼错)。
+
+---
+
 ## 🔒 部署前必读:这台机上到底有什么防护
 
-北京机是**公网机**,两个端口默认都绑 `0.0.0.0`。防护分两道,**受众不同、锁也不同**:
+北京机是**公网机**,两个端口默认都绑 `0.0.0.0`(生产时用 nginx 挡在前面,见上一节)。
+防护分两道,**受众不同、锁也不同**:
 
 | | 网关 `:8790` | 面板 `:8787` |
 |---|---|---|

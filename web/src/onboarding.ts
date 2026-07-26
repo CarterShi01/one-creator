@@ -47,9 +47,18 @@ export const GUIDE: GuideSection[] = [
       {
         kind: "list",
         items: [
-          "**脑端点**(下文 `$OC_BRAIN`)—— 一个地址,装机和干活都从这进",
-          "**准入 token** —— 私域 `dumper/admission.py generate` 产出,明文只出现一次",
+          "**脑端点**(下文 `$OC_BRAIN`)—— 就是公网网关地址,装机和干活都从这进",
+          "**准入 token**(下文 `$OC_TOKEN`)—— 私域 `dumper/admission.py generate` 产出,明文只出现一次",
         ],
+      },
+      {
+        kind: "code",
+        code: `export OC_BRAIN=https://mcp.enjoyapier.cloud
+export OC_TOKEN=<创始人给你的准入 token>`,
+      },
+      {
+        kind: "text",
+        text: "你连的**始终是公网网关**,不是大脑。网关先校 token、再按路径白名单放行,才经隧道转给藏在后面的私域大脑。大脑自己**从不直接暴露在公网**。",
       },
       {
         kind: "text",
@@ -57,7 +66,7 @@ export const GUIDE: GuideSection[] = [
       },
       {
         kind: "text",
-        text: "token 明文**只在生成那一刻存在**,私域只留 sha256。丢了找不回,只能请创始人吊销重发。",
+        text: "token 明文**只在生成那一刻存在**,私域只留 sha256。丢了找不回,只能请创始人吊销重发;吊销后最坏 60 秒即失效。",
       },
     ],
   },
@@ -71,11 +80,15 @@ export const GUIDE: GuideSection[] = [
       { kind: "text", text: "前提:你自己的 Claude Code 或 Codex 已装好并登录。" },
       {
         kind: "code",
-        code: `curl -fsSL $OC_BRAIN/oc | sh`,
+        code: `curl -fsSL -H "Authorization: Bearer $OC_TOKEN" $OC_BRAIN/oc | sh`,
       },
       {
         kind: "text",
-        text: "一行落到 `~/.local/bin/oc`,**脑地址烙在脚本里**,后面零 env。烙的若是内网地址,用 `OC_BRAIN` 覆盖。",
+        text: "一行落到 `~/.local/bin/oc`。**网关会把自己的公网地址烙进脚本** —— 装完不用再设 `OC_BRAIN`。但 `OC_TOKEN` 要留在 shell profile 里:`join` / `sync` / `doctor` 每一次都要带它过网关。",
+      },
+      {
+        kind: "warn",
+        text: "没带 `Authorization` 会直接 **401** —— 那是网关在尽职,不是地址错。报 401 先查 `OC_TOKEN` 是否已 export、是否已被吊销。",
       },
     ],
   },
@@ -101,8 +114,8 @@ oc doctor      # 全绿再往下`,
         text: "装下来的东西**不要手改**,`sync` 会覆盖 —— 它们是从 repo 声明编译出来的投影。",
       },
       {
-        kind: "warn",
-        text: "**当前缺口**:`oc` 还不会带 `Authorization` 头,经公网网关会 401。补上之前:在 tailnet 内用 `OC_BRAIN=http://<脑 IP>:8930`,或请创始人在脑侧代跑一次。",
+        kind: "text",
+        text: "`join` 会顺手把 brain-mcp 注册到你的手上,端点写的就是公网网关、并带上你的准入头。`oc doctor` 会当场探活 —— **注册了个连不上的端点会当场喊出来,不会假 ✅**。",
       },
     ],
   },
@@ -147,15 +160,15 @@ oc doctor      # 全绿再往下`,
     blocks: [
       {
         kind: "text",
-        text: "**打工手**(接 `:8930`)只有执行 + 只读:领卡干卡、查记忆 / 笔记 / **自己的**卡、只读团队咨询。整板视野、team 写、看板原语都不在这一面(ADR-0011/0041)。",
+        text: "大脑有两个面:**打工面**(只有执行 + 只读:领卡干卡、查记忆 / 笔记 / **自己的**卡、只读团队咨询)与**座舱面**(多出整板视野、team 写、看板原语)。ADR-0011/0041 把它们分开,是为了“少一份全局视野就少一次自作主张的越权”。",
       },
       {
         kind: "text",
-        text: "所以打工手上跑 `/work plan`、`/team discuss` 会如实回你「不在本面」—— 那是设计,不是配漏了。少一份全局视野,就少一次自作主张的越权。",
+        text: "在打工面上跑 `/work plan`、`/team discuss` 会如实回你「不在本面」—— 那是设计,不是配漏了。",
       },
       {
         kind: "warn",
-        text: "公网网关目前直连**座舱面**且未收窄工具集(ADR-0072 ③,创始人裁定先全开)。你从公网可能看到全部工具 —— **能看见不等于该调用**,越权调用在私域留审计。",
+        text: "公网网关目前转的是**座舱面**且未收窄工具集(ADR-0072 ③,创始人裁定先全开)。你从公网可能看到全部工具 —— **能看见不等于该调用**。每一次调用都带着你的手名在私域留审计。",
       },
     ],
   },

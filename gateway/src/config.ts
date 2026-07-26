@@ -16,6 +16,17 @@ export interface GatewayConfig {
   /** token → 手身份 的映射,形如 `tok1:cc-mac,tok2:codex-win`。缺省用 token hash 前 8 位。 */
   handMap: Map<string, string>;
   /**
+   * 本网关对外的**公网基址**,如 `https://mcp.enjoyapier.cloud`。留空则不声明。
+   *
+   * 用途只有一个:大脑的 `GET /oc` 会把“自身地址”烙进装机脚本,手据此得到 `OC_BRAIN` 默认值。
+   * 网关转发时会剔掉 Host(逐跳头),大脑看到的是 tailnet 地址 —— 烙出来的脚本对
+   * 公网的手**根本连不上**。所以必须由网关告诉大脑“对外应该写谁”。
+   *
+   * 为什么不直接转发客户端的 Host:那等于**让请求方决定烙什么地址**。
+   * 一个 `Host: evil.example` 就能让大脑产出指向别处的安装脚本。配置驱动 = 不可伪造。
+   */
+  publicBase: string;
+  /**
    * 本机调试用:**显式**关掉准入。只认恰好等于 `"1"`。
    *
    * 为什么需要一个显式开关,而不是"没配 token 就算开发模式":
@@ -43,6 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     brainUrl: (env.OC_BRAIN_URL ?? "http://127.0.0.1:8932").replace(/\/+$/, ""),
     accessTokens: list(env.OC_ACCESS_TOKENS),
     handMap,
+    publicBase: (env.OC_GATEWAY_PUBLIC_URL ?? "").replace(/\/+$/, ""),
     devOpen: env.OC_GATEWAY_DEV_OPEN === "1",
     timeoutMs: Number(env.OC_GATEWAY_TIMEOUT_MS ?? 120_000),
   };

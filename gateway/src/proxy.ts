@@ -21,8 +21,9 @@ const HOP_BY_HOP = new Set([
   "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
 ]);
 
-/** 客户端凭据绝不转给上游:私域不认它,带过去只是徒增泄漏面。 */
-const STRIP = new Set(["authorization", "cookie", "x-oc-face", "x-oc-hand"]);
+/** 客户端凭据绝不转给上游:私域不认它,带过去只是徒增泄漏面。
+ *  `x-oc-*` 一律剔掉后重新注入 —— 这三个头是**网关的断言**,不允许请求方伪造。 */
+const STRIP = new Set(["authorization", "cookie", "x-oc-face", "x-oc-hand", "x-oc-public-base"]);
 
 export function handIdentity(token: string | null, cfg: GatewayConfig): string {
   if (!token) return "anonymous";
@@ -31,7 +32,7 @@ export function handIdentity(token: string | null, cfg: GatewayConfig): string {
   return "hand-" + createHash("sha256").update(token, "utf8").digest("hex").slice(0, 8);
 }
 
-function outboundHeaders(req: IncomingMessage, hand: string): Headers {
+function outboundHeaders(req: IncomingMessage, hand: string, publicBase: string): Headers {
   const h = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
     const key = k.toLowerCase();
@@ -40,6 +41,9 @@ function outboundHeaders(req: IncomingMessage, hand: string): Headers {
   }
   h.set("x-oc-face", "public");
   h.set("x-oc-hand", hand);
+  // 告诉大脑“对外你叫什么”—— `/oc` 据此烙出公网可达的安装脚本。
+  // 值来自网关自己的配置,不来自请求 —— 不可伪造。
+  if (publicBase) h.set("x-oc-public-base", publicBase);
   return h;
 }
 
@@ -75,7 +79,7 @@ export async function proxy(
     const body = await readBody(req);
     upstream = await fetch(url, {
       method: req.method ?? "GET",
-      headers: outboundHeaders(req, hand),
+      headers: outboundHeaders(req, hand, cfg.publicBase),
       body,
       signal: ac.signal,
     });
