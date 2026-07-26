@@ -3,11 +3,25 @@ doc: design
 title: "跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入"
 status: draft
 canon: cross-domain-data-plane
-adrs: ["0066", "0064", "0063", "0062", "0055", "0050", "0039"]
-last_reconciled: "2026-07-25"
+adrs: ["0072", "0071", "0066", "0064", "0063", "0062", "0055", "0050", "0039"]
+last_reconciled: "2026-07-26"
 ---
 
 # 跨域数据面(公网工作面)
+
+> ⚠️ **主路已被 [ADR-0072](../adr/0072-cross-domain-tunnel-replaces-bus-as-primary-path.md) 取代**(2026-07-26)。
+> 跨域主路从「bus 异步邮筒」换成「tailnet 隧道直连 brain-mcp」—— **读写都走隧道**,
+> 公网不再持有任何私域数据副本。本文下列内容的当前效力:
+>
+> | 节 | 状态 |
+> |---|---|
+> | §2 `exposure` 分级 | ✅ **仍有效** —— 它是数据 scope 的锚点(ADR 0071 §4) |
+> | §1 拓扑 · §3 两条管道 · §4 bus 载荷契约 · §8 双栈接入 | 🅿 **退出主路**,保留为离线兜底 |
+> | §7 「公网不能改 team/core」 | ❌ **已被 ADR-0071 推翻** —— 公网可直接改 |
+> | §9.1 「无任何连回私域的连接」 | ❌ **已被 ADR-0072 破** —— 那是本次唯一的让步 |
+> | §9.2 memory 写入门 | ⚠️ `_require_known_slug` 已重新定性为**顺序要求**(0071),非功能限制 |
+>
+> 修订本文待 0072 落地后统一做;在此之前读本文请先读 0071/0072。
 
 > 本文是 **ADR-0066 的 canonical 落地**:公网与私域**同时**持有 team 产物与项目 memory/squad,
 > 而私域始终是唯一收敛点。交接契约见 [`docs/briefs/thread-b-team-memory-public-sync.md`](../briefs/thread-b-team-memory-public-sync.md);

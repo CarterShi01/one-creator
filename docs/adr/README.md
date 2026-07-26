@@ -74,3 +74,4 @@
 | [0069](0069-project-declaration-layer-three-tier-separation.md) | 项目声明层:project/core/ as-code + 三层分离(声明 / 运行态 / 物化)—— hermes-home/projects 降级为 Hermes 这只手的物化落点 | 🟡 proposed | 2026-07-26 | founder, architect |  |
 | [0070](0070-kanban-control-state-bidirectional-git-bus-optimistic-concurrency.md) | 看板控制态纳入公网双向范围:机制仍用 git bus,以乐观并发换低延迟,拒绝出站长连接 | 🟡 proposed | 2026-07-26 | founder, architect |  |
 | [0071](0071-capability-parity-public-equals-private-function-scope.md) | 功能面对等:公网与私域功能 scope 完全一致,只有数据 scope 由 exposure 分级 —— 推翻 0063 裁决 E 的『双向范围只限 memory/team』与『公网不许凭空建项目』 | ✅ accepted | 2026-07-26 | founder, architect |  |
+| [0072](0072-cross-domain-tunnel-replaces-bus-as-primary-path.md) | 跨域主路换成 tailnet 隧道:读写都直连私域 brain-mcp · bus 退出主路 · team-service 退役 · dumper 换入口续用 | ✅ accepted | 2026-07-26 | founder, architect |  |
