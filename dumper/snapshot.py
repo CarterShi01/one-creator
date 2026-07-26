@@ -126,7 +126,12 @@ def selftest():
     snap = build()
     chk("build 不抛", isinstance(snap, dict))
     chk("schema_version", snap["schema_version"] == SCHEMA_VERSION)
-    chk("九个源都有 ok 标记", len(snap["sources"]) == 9
+    # 源清单写死在断言里,是为了让"加了一个源却忘了想清楚它的降级语义"这件事变红。
+    # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
+    # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;goals: 缺席=该层未落地 / []=零个目标)
+    expected = {"kanban", "boards", "usage", "health", "infra",
+                "projects", "goals", "team", "memory", "notebook", "focus"}
+    chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
     chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
     chk("单源失败不影响结构", all(k in snap for k in
