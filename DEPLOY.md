@@ -106,10 +106,18 @@ cd ~/oc-cockpit && git pull
 
 cp .env.example .env && ${EDITOR:-vi} .env    # 首次:填 OC_BRAIN_URL / TS_AUTHKEY / 登录口令
 
-docker compose run --rm web                   # ① 构建前端 → ./web-dist(oneshot,给 nginx 发)
+bash deploy-web.sh                            # ① 构建前端 + 发布到 nginx 静态根 + reload
 docker compose up -d --build                  # ② 起 tailscale + gateway + panel
 docker compose ps                             # ③ 三个都该是 running
 ```
+
+> **① 为什么不是直接 `docker compose run --rm web`。**
+> 那一步只把产物落到 `./web-dist`,而 **nginx 读不到它** —— `/home/deploy` 是 750,
+> www-data 穿不过去(2026-07-27 首次上线就是 403)。不放宽 home 权限,改成发到 `/var/www/oc-cockpit`。
+>
+> 复制这件事**必须是脚本而不是手工**:重新构建后忘了复制,nginx 会继续发旧文件、
+> 不报任何错 —— 页面看着正常,只是不是新版。`deploy-web.sh` 末尾会比对 index.html 的哈希自证发布生效。
+> 它需要 sudo(写 `/var/www` + reload nginx)。
 
 > **一切构建都在容器里** —— 北京机**不需要装宿主 `node`/`npm`**。
 > 少一层宿主依赖,也不用管宿主 Node 版本对不对(实测过:Node 20 跑不了
@@ -148,8 +156,11 @@ B=https://mcp.enjoyapier.cloud
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/oc          # → 200
 
 # ② 烙印必须是公网域名(这条最容易悄悄错)
-curl -s -H "Authorization: Bearer $TOK" $B/oc | grep -c 'mcp.enjoyapier.cloud'          # → ≥1
-curl -s -H "Authorization: Bearer $TOK" $B/oc | grep -cE '100\.[0-9]+\.|127\.0\.0\.1'   # → 0
+curl -s -H "Authorization: Bearer $TOK" $B/oc | grep -c '__OC_SRC_URL__'                # → 0
+curl -s -H "Authorization: Bearer $TOK" $B/oc |
+  grep -E '_src=|local stamped=' | grep -cE '100\.[0-9]+\.|127\.0\.0\.1'                # → 0
+curl -s -H "Authorization: Bearer $TOK" $B/oc |
+  grep -cE '(_src=|local stamped=).*mcp\.enjoyapier\.cloud'                             # → 2
 
 # ③ 装备可拉(404 = build_bundle 没跑,不是鉴权问题!)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/bundle/cc   # → 200
@@ -159,9 +170,19 @@ curl -s -o /dev/null -w '%{http_code}\n' $B/bundle/cc                           
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/admission   # → 404
 ```
 
-> ②的第二条(grep 内网地址应为 0)专门防一个静默故障:
-> `OC_GATEWAY_PUBLIC_URL` 没配时,脚本能下载、`sh` 也能跑完、看起来全对,
-> 但烙进去的是 tailnet 地址,**手装完才发现连不上**,而那时报错指向网络层。
+> ②防的是一个静默故障:`OC_GATEWAY_PUBLIC_URL` 没配时,脚本能下载、`sh` 也能跑完、
+> 看起来全对,但烙进去的是 tailnet 地址,**手装完才发现连不上**,而那时报错指向网络层。
+>
+> ⚠️ **只 grep 那两行烙印字段,不要 grep 整个脚本。**
+> 脚本正文里本来就有 `${OC_TS_IP:-127.0.0.1}` 兜底、`[ "$host" != "127.0.0.1" ]` 判断
+> 和几处注释 —— 拿全文 grep 内网地址,**永远数不到 0**。
+> 2026-07-27 首次上线验收就被这条假判据绊了一下:实际烙印完全正确,判据却在喊失败。
+> 判据说谎比没有判据更糟:它要么让人白查,要么被当成"已知误报"忽略,
+> 于是真出问题时也一起被忽略了。
+>
+> 真正的烙印点只有两处(`team/materialize/client/oc` 的 `_src=` 与 `local stamped=`),
+> 脑侧 `bundle_routes.py` 把 `__OC_SRC_URL__` 全量替换成公网基址。所以判据是:
+> 占位符已消失(=0)、那两行不含内网地址(=0)、且那两行都带公网域名(=2)。
 
 ---
 
@@ -220,8 +241,9 @@ server {
   listen 443 ssl http2;
   # certbot 会填 ssl_certificate / ssl_certificate_key
 
-  # 前端静态资源:`docker compose run --rm web` 产出到宿主的 ./web-dist
-  root /home/deploy/oc-cockpit/web-dist;
+  # 前端静态资源 —— **不能指 /home/deploy/...**:nginx worker 穿不过 /home/deploy(750)。
+  # 用 `bash deploy-web.sh` 把产物发到这里,别手工 cp(见"第二句"那节的说明)。
+  root /var/www/oc-cockpit;
   index index.html;
 
   # SPA:任何未命中的路径都回 index.html,交给前端路由
@@ -420,6 +442,10 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 | 手能连但工具一个都没有 | MCP 端点注册成了 401 的地址:`claude mcp get brain-mcp` 看它带没带 `Authorization` 头 |
 | 面板直接报 503 而不是显旧数据 | **这是故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
 | 手能连但工具只有 12 个 | 连到 `:8930` 打工面了,ACL 与 `OC_BRAIN_URL` 都要指 `:8932` |
+| `oc.` 返回 **403**,`mcp.` 却正常 | nginx 静态根指到了 `/home/deploy/...`,而 www-data 穿不过 `/home/deploy`(750)。根应指 `/var/www/oc-cockpit`,用 `bash deploy-web.sh` 发布 |
+| 发了新版但页面还是旧的、**且没有任何报错** | 只跑了 `docker compose run --rm web`,没把产物发到 nginx 静态根。跑 `bash deploy-web.sh`(它末尾会比对 index.html 哈希自证) |
+| tailscale 刚起来报 `NoState` / `context canceled` / `no current Tailscale IPs` | **启动竞态,不是失败**。`docker compose up` 后立刻探活就会看到。等几秒看后续日志出现 `Switching ipn state Starting -> Running`。判据以 `tailscale status` / `tailscale ip -4` / gateway `fetch /cockpit/health` 为准,别拿启动瞬间的日志下结论 |
+| 验收②说烙印含内网地址,但实际访问正常 | 判据用错了:别 grep 整个脚本(正文本就有 `127.0.0.1` 兜底与注释)。只看 `_src=` 与 `local stamped=` 两行 |
 
 ## 回滚(隧道方案可逆性设计成高)
 
