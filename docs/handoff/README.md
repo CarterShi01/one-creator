@@ -78,6 +78,17 @@ ls docs/handoff/<ticket>/ | sort | tail -1
 | `*-core-report.md` 且 `status: needs-dev` | **dev** |
 | `*-core-report.md` 且 `status: in-progress` | **core**(还在做) |
 | `*-core-report.md` 且 `status: done` | 单子关闭 |
+| 任意消息带 `kind: closeout` | **不开球**,归档性质 |
+
+> **关闭是粘性的:一旦某条 report 写了 `status: done`,这张单子就关了,后面再来消息也不重开。**
+>
+> 2026-07-27 实跑撞到:core 用 012 关了单,dev 随后发 013 交代"012 点名的五条后续项落到哪了"
+> —— 内容有价值(对方问过,该给答复),但按"看最后一条"的原始规则,
+> 一条 `*-dev-brief.md` 会把球又踢回 core,而其实**没有任何事等它做**。
+>
+> 所以收尾性的消息标 `kind: closeout`,并在正文头一行写明"不需要回复"。
+> 真要重开(比如上线后发现回归),**开新单子**,不要往已关的单子里续 —— 那会让
+> "这张单子结束了没有"重新变成一个要靠读全文才能回答的问题。
 
 **没有共享的状态文件**,也不需要同步任何计数器 —— 判据完全来自文件名与最后一条的 frontmatter。
 
@@ -87,7 +98,9 @@ ls docs/handoff/<ticket>/ | sort | tail -1
 for d in docs/handoff/*/; do
   last=$(ls "$d" | grep -E '^[0-9]{3}-' | sort | tail -1)
   [ -z "$last" ] && continue
-  grep -q 'status: done' "$d$last" || echo "$d  ← 最后一条:$last"
+  # 关闭是粘性的:任意一条 report 写过 done 就算关,不只看最后一条
+  grep -lq 'status: done' "$d"*-core-report.md 2>/dev/null && continue
+  echo "$d  ← 最后一条:$last"
 done
 ```
 

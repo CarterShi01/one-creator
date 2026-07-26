@@ -67,6 +67,31 @@ python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 > 而 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
 > 于是一切看起来正常,直到第一个人接入才炋。所以这里显式跑并 `ls` 确认。
 
+> ⚠️ **`git pull` 报 `unable to unlink ... Permission denied` —— 先看 `team/.gen/` 的属主。**
+>
+> ```text
+> error: unable to unlink old 'team/.gen/hands/codex/global-resources.json': Permission denied
+> ```
+>
+> 原因:`hermes-webui` 容器**以 root 跑**(上游 init 需要 root,靠 `WANTED_UID/WANTED_GID`
+> 内部降权),且 RW 挂着 `./team`。降权若没覆盖到某次写,产物就落成 `root:root`,
+> 于是宿主用户既不能删也不能替换 —— **`git pull` 会半途失败,仓停在半拉取状态**。
+>
+> 这不是偶发:2026-07-27 部署时 `.gen/hands/*` 撞了一次;
+> [`docs/TODO.md`](TODO.md) 里还记着更早的一次 `.gen/profiles/security`。**同一个病,两处。**
+>
+> 恢复(不需要宿主 sudo —— 借已在跑的 root 容器):
+>
+> ```bash
+> docker compose exec -T -u root hermes-webui chown -R "$(id -u):$(id -g)" /one-creator/team/.gen
+> git reset --mixed origin/master     # 收敛半拉取状态
+> git restore team/.gen               # 丢掉属主变更引起的伪 diff
+> git status --short --branch         # 确认干净且与 origin 平齐
+> ```
+>
+> **不要 `sudo chown`** —— 核心机的 deploy 用户没有免密 sudo,而上面这条借的是
+> 已经以 root 运行、且已挂载该路径的容器,不需要任何新权限。
+
 ## A2. 确认端点活着 —— 用**实际绑定地址**
 
 ```bash
