@@ -1,17 +1,22 @@
 import { config } from "./config.js";
 import type { CockpitSnapshot, Ref } from "../../contract/cockpit.js";
+import { CONSULT_PROFILES, CONSULT_TASKS, type ConsultRequest } from "../../contract/consult.js";
+import { accept as acceptConsult } from "./consult.js";
 
 /**
- * Bot —— **只吃 bus 快照 + 公网就近调用的 LLM**(PLAN §5 / ADR 0063)。
+ * Bot —— 座舱助手。**它是编译器,不是执行器**(ADR 0075)。
  *
- * 三条硬约束,逐条落在代码里:
- * 1. **不回连私域**:上下文只来自已经躺在公网的这份快照,没有任何私域调用路径。
- * 2. **不复用 Hermes persona**:这里没有人格皮,只有一个"读快照答问题"的系统提示。
- * 3. **不越过 metadata-only**:快照本身就没有正文,所以 bot 也无从泄漏正文 ——
- *    安全性是**结构给的**,不是靠提示词里写"不要泄漏"。
+ * 两条路:
+ * 1. **直答** —— 快照 metadata 能答出来的,就地答(本文件的既有能力,ADR 0063)。
+ * 2. **咨询** —— 需要跑计算 / 读正文 / 做语义判断的,编译成 typed dispatch,
+ *    交给一个**零写工具的治理型 profile** 同步回答(ADR 0075)。
  *
- * 后端默认走腾讯 tokenhub 的 OpenAI 兼容端点(见 `config.ts`),
- * 换任何 OpenAI 兼容后端只改环境变量 —— 不锁死。
+ * 三条硬约束仍然成立,只是第 2 条的理由换了:
+ * 1. **不越过 metadata-only**:快照本身没有正文,bot 无从泄漏正文 —— 安全性是**结构给的**。
+ * 2. **不复用 Hermes persona**:这里没有人格皮。理由从 ADR 0063 的"公网够不着"
+ *    (已被 ADR 0072 推翻)换成 —— **它比任何 profile 都笨**(只有 metadata 快照,
+ *    无正文、无记忆、无 SOUL)。所以它该做的是**把活交出去**,不是披皮硬答。
+ * 3. **不做编排**:它只能唤醒白名单里"只产建议不动手"的 profile,碰不到执行路径。
  */
 
 const SYSTEM_PROMPT = `你是 oc-cockpit 座舱里的助手。你只能看到一份**元数据快照**(状态、时间、计数、引用),
@@ -21,12 +26,43 @@ const SYSTEM_PROMPT = `你是 oc-cockpit 座舱里的助手。你只能看到一
 - 只依据快照作答。快照里没有的,直说"快照里没有这项",并指出该去哪里看,**不要猜测或编造**。
 - 简短。创始人的带宽是恒定的,答案压到能决策为止,不复述整份快照。
 - 优先给"现在需要你做什么",而不是罗列库存。
+- 快照里写成「—」或「未知」的数值是**真的不知道**(私域某条链路没接线),不是 0。
+  别把"不知道"当成"没有"来下结论。
 - 用中文回答。`;
+
+/**
+ * 分诊器的系统提示。它**不回答问题**,只判断走哪条路。
+ *
+ * 分诊规则(ADR 0075 §八):**快照 metadata 能答出来的 → 直答;
+ * 需要跑计算 / 读正文 / 做判断的 → 咨询。**
+ *
+ * 这个判断是**低风险**的:选错了最坏是多花一次调用或答得浅,碰不到数据。
+ */
+const TRIAGE_SYSTEM = `你是座舱的分诊器。你**不回答问题**,只判断这个问题该走哪条路。
+
+规则:
+· 快照 metadata(状态/计数/引用/名字)能答出来的 → "direct"
+· 需要跑计算、读正文、做语义判断的 → "consult"
+
+只输出一个 JSON 对象,不要任何其他文字、不要代码块围栏:
+{"route":"direct"}
+或
+{"route":"consult","profile":"<下列之一>","task":"<下列之一>","scope":{"goal":"<slug>","project":"<slug>"}}
+
+scope 的每个键都可省略。profile **只能**从这个列表里选:${CONSULT_PROFILES.join(" | ")}
+  · project-learner —— 项目组合与目标配额(该停什么/注意力配得对不对)
+  · team-consult    —— 团队角色与能力(谁来干/缺不缺角色)
+task **只能**从这个列表里选:${CONSULT_TASKS.join(" | ")}
+  · explain=解释现状 · checkup=体检 · review=全面复盘`;
 
 export interface AskResult {
   answer: string;
   jumps: Ref[];
   sources_used: string[];
+  /** 走了咨询路时带上 —— 前端据此显示"这条是 <profile> 回答的"。 */
+  consulted?: { profile: string; task: string; elapsed_ms?: number; truncated?: boolean };
+  /** 分诊器输出不可信 / 过不了闸时降级为直答的标记(便于观察分诊质量)。 */
+  triage_fallback?: boolean;
 }
 
 /**
@@ -58,9 +94,12 @@ export function contextFor(snap: CockpitSnapshot): string {
   lines.push("\n# 项目");
   for (const g of snap.projects) {
     for (const p of g.projects) {
+      // ★ null = 看板未接线(**不知道**),不是 0。给 LLM 也必须保住这个区别 ——
+      //   喂 0 进去,它会得出"这个项目已经停了"的结论,而事实只是数据没接上。
+      const n = (v: number | null) => (v == null ? "未知" : String(v));
       lines.push(
         `- ${p.slug}(${p.category}/${p.substrate})${p.attention ? ` 需关注:${p.attention.note}` : ""}` +
-          ` running=${p.running} blocked=${p.blocked} ready=${p.ready}`,
+          ` running=${n(p.running)} blocked=${n(p.blocked)} ready=${n(p.ready)}`,
       );
     }
   }
@@ -98,49 +137,133 @@ export function jumpsFor(snap: CockpitSnapshot, answer: string): Ref[] {
     .slice(0, 6);
 }
 
-export async function ask(snap: CockpitSnapshot, question: string): Promise<AskResult> {
-  if (!config.llm.apiKey) {
-    throw new Error("未配置 OC_LLM_API_KEY,bot 不可用");
-  }
-
+/** 调 OpenAI 兼容端点跑一次 completion。两个阶段共用。 */
+async function complete(system: string, user: string, maxTokens: number): Promise<string> {
+  if (!config.llm.apiKey) throw new Error("未配置 OC_LLM_API_KEY,bot 不可用");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.llm.timeoutMs);
-
   try {
     const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${config.llm.apiKey}`,
-      },
+      headers: { "content-type": "application/json", authorization: `Bearer ${config.llm.apiKey}` },
       body: JSON.stringify({
         model: config.llm.model,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `${contextFor(snap)}\n\n---\n问题:${question}` },
+          { role: "system", content: system },
+          { role: "user", content: user },
         ],
         temperature: 0.2,
         // 答案上限既是成本闸也是设计约束:§3.4 要「压到能决策为止」,长答案反过来淹带宽。
-        max_tokens: config.llm.maxAnswerTokens,
+        max_tokens: maxTokens,
         stream: false,
       }),
       signal: controller.signal,
     });
-
-    if (!res.ok) {
-      throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    }
-
+    if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const answer = data.choices?.[0]?.message?.content?.trim() ?? "";
     if (!answer) throw new Error("LLM 返回空答案");
-
-    return {
-      answer,
-      jumps: jumpsFor(snap, answer),
-      sources_used: Object.keys(snap.sources).filter((k) => snap.sources[k].ok),
-    };
+    return answer;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * 分诊:这个问题走直答还是走咨询。
+ *
+ * ★ **分诊器的输出是不可信输入。** 它是 LLM 产的,可能是散文、可能带围栏、
+ * 可能编一个不存在的 profile。所以:
+ *   ① 严格 JSON parse(容忍 ```json 围栏,那是模型最常见的多嘴)
+ *   ② parse 出来的对象**仍要过 `consult.accept()`** —— 与人发来的请求同一道闸
+ *   ③ 任何一步失败 → **降级为直答**,不是报错
+ *
+ * 降级而不报错的理由:分诊选错的最坏后果是"答得浅",让用户看到 500 比答得浅更糟。
+ *
+ * 导出是为了让冒烟测试能直接盯住 ②③ 这两条 —— 它们是安全性质,不能只靠集成路径覆盖。
+ */
+export function parseTriage(raw: string): ConsultRequest | null {
+  const t = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  let doc: unknown;
+  try {
+    doc = JSON.parse(t);
+  } catch {
+    return null;                       // 散文 / 半个 JSON → 直答
+  }
+  if (doc == null || typeof doc !== "object") return null;
+  const d = doc as Record<string, unknown>;
+  if (d.route !== "consult") return null;
+
+  // ★ LLM 的输出与公网请求走**同一道闸**,不给它开后门
+  const verdict = acceptConsult({ profile: d.profile, task: d.task, scope: d.scope });
+  return verdict.ok ? verdict.req : null;
+}
+
+export async function triage(snap: CockpitSnapshot, question: string): Promise<ConsultRequest | null> {
+  try {
+    const out = await complete(
+      TRIAGE_SYSTEM,
+      `${contextFor(snap)}\n\n---\n问题:${question}`,
+      200,                              // 分诊只需吐一个小 JSON,给多了是浪费
+    );
+    return parseTriage(out);
+  } catch {
+    return null;                        // 分诊本身挂了也降级直答 —— 它不该成为单点故障
+  }
+}
+
+/** 咨询执行器:由 server.ts 注入(它才持有隧道句柄)。ask.ts 保持可离线测试。 */
+export type ConsultRunner = (req: ConsultRequest) => Promise<{
+  ok: boolean; answer?: string; elapsed_ms?: number; truncated?: boolean;
+  error?: string; detail?: string;
+}>;
+
+export async function ask(
+  snap: CockpitSnapshot,
+  question: string,
+  runConsult?: ConsultRunner,
+): Promise<AskResult> {
+  const sources_used = Object.keys(snap.sources).filter((k) => snap.sources[k].ok);
+
+  // ── 阶段一:分诊 ────────────────────────────────────────────────────────
+  let fallback = false;
+  if (runConsult) {
+    const req = await triage(snap, question);
+    if (req) {
+      const r = await runConsult(req);
+      if (r.ok && r.answer) {
+        return {
+          answer: r.answer,
+          jumps: jumpsFor(snap, r.answer),
+          sources_used,
+          consulted: { profile: req.profile, task: req.task, elapsed_ms: r.elapsed_ms, truncated: r.truncated },
+        };
+      }
+      // 咨询失败(busy / timeout / hermes_failed)→ 退回直答,并把原因带进答案里。
+      // **不静默** —— 用户得知道他拿到的是"退而求其次"的答案。
+      fallback = true;
+      const why = r.error === "busy" ? "该 profile 正在处理另一个请求"
+        : r.error === "timeout" ? "profile 超时未答完"
+          : (r.detail ?? r.error ?? "咨询失败");
+      const direct = await complete(SYSTEM_PROMPT, `${contextFor(snap)}\n\n---\n问题:${question}`,
+        config.llm.maxAnswerTokens);
+      return {
+        answer: `⚠️ 本想交给 ${req.profile} 细看,但${why};以下只基于快照 metadata:\n\n${direct}`,
+        jumps: jumpsFor(snap, direct),
+        sources_used,
+        triage_fallback: true,
+      };
+    }
+    fallback = true;
+  }
+
+  // ── 阶段二:直答 ────────────────────────────────────────────────────────
+  const answer = await complete(SYSTEM_PROMPT, `${contextFor(snap)}\n\n---\n问题:${question}`,
+    config.llm.maxAnswerTokens);
+  return {
+    answer,
+    jumps: jumpsFor(snap, answer),
+    sources_used,
+    ...(fallback ? { triage_fallback: true } : {}),
+  };
 }

@@ -16,7 +16,8 @@ import {
 import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
-import { ask } from "./ask.js";
+import { ask, type ConsultRunner } from "./ask.js";
+import { CONSULT_TIMEOUT_MS, type ConsultResult } from "../../contract/consult.js";
 import { createAskQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 
@@ -63,6 +64,44 @@ function identityOf(req: IncomingMessage, token: string | null, user: string | n
 }
 
 const TUNNEL = tunnelOptions();
+
+/**
+ * 咨询执行器(ADR 0075)—— 把 bot 编译出的 typed dispatch 穿隧道交给私域。
+ *
+ * 三件事只在这里做(ask.ts 保持可离线测试):
+ *   ① **per-task 超时**覆盖 —— 私域预算 60~180s,而隔壁默认才 15s；
+ *      不覆盖的话隧道先断,用户看到的是网络错误而不是“profile 还在想”
+ *   ② **单飞锁** —— 私域也有一道,这里再加一道是为了**不白跑一趟隧道**
+ *      (反正会被私域拒,不如就地返回)
+ *   ③ 隧道未启用时直接说清楚,不让它表现成神秘失败
+ */
+const consultInflight = new Set<string>();
+
+const runConsult: ConsultRunner = async (req) => {
+  if (!tunnelEnabled(TUNNEL)) {
+    return { ok: false, error: "hermes_failed", detail: "隧道未启用(未配 OC_BRAIN_URL)" };
+  }
+  if (consultInflight.has(req.profile)) {
+    return { ok: false, error: "busy", detail: `${req.profile} 正在处理另一个请求` };
+  }
+  consultInflight.add(req.profile);
+  try {
+    const out = (await callTool(
+      "profile_ask",
+      { profile: req.profile, task: req.task, scope: req.scope ?? null, verbatim: req.verbatim ?? null },
+      TUNNEL,
+      CONSULT_TIMEOUT_MS[req.task],
+    )) as ConsultResult;
+    return out ?? { ok: false, error: "hermes_failed", detail: "空返回" };
+  } catch (e) {
+    if (e instanceof TunnelUnreachable) {
+      return { ok: false, error: "timeout", detail: `隧道:${e.detail}` };
+    }
+    return { ok: false, error: "hermes_failed", detail: e instanceof Error ? e.message : String(e) };
+  } finally {
+    consultInflight.delete(req.profile);
+  }
+};
 
 async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   if (!force && cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.snap;
@@ -211,7 +250,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     const snap = await loadCockpit();
     try {
-      return send(res, 200, await ask(snap, q));
+      // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
+      //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
+      return send(res, 200, await ask(snap, q, runConsult));
     } catch (e) {
       // §6:bot 失败要给兜底跳转,不是白屏
       return send(res, 502, {

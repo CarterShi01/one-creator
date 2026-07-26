@@ -1,0 +1,160 @@
+import {
+  CONSULT_PROFILES,
+  CONSULT_TASKS,
+  VERBATIM_MAX_BYTES,
+  type ConsultRequest,
+  type ConsultScope,
+} from "../../contract/consult.js";
+import { SLUG_RE } from "../../contract/intent.js";
+
+/**
+ * 咨询请求的**早失败**闸(ADR 0075)—— 照 `intents.ts::accept()` 的风格。
+ *
+ * ⚠️ **这一层不是安全边界。** 安全边界在私域(`profile_ask.py` 会把同样的校验
+ * 原样再跑一遍)。这里存在的理由只有一个:**省一次隧道往返**,顺带给出人读得懂的理由。
+ * 两侧都做的原因是 —— **不信任公网**:面板自己就可能被攻陷。
+ *
+ * 校验顺序即优先级:profile → task → scope → verbatim。
+ * 先判 profile 是因为它是**权限**维度,其余是参数维度;权限错要第一时间说清。
+ */
+
+export type ConsultCheck =
+  | { ok: true; req: ConsultRequest }
+  | { ok: false; code: string; reason: string };
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 与私域 `_validate_scope` 同构:**构造式**白名单,只 pick 三个键。 */
+function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: false; reason: string } {
+  if (raw == null) return { ok: true, scope: {} };
+  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "scope 必须是对象" };
+  const src = raw as Record<string, unknown>;
+
+  // 多余键**显式报错**而不是静默丢弃 —— 与私域的"不 pick 就不存在"不同,是刻意的:
+  // 公网这一层要给人看得见的反馈,否则调用方会以为自己传的参数生效了。
+  const extra = Object.keys(src).filter((k) => !["goal", "project", "since"].includes(k));
+  if (extra.length) return { ok: false, reason: `scope 只允许 goal|project|since,多了:${extra.join(",")}` };
+
+  const scope: ConsultScope = {};
+  for (const k of ["goal", "project"] as const) {
+    const v = src[k];
+    if (v == null) continue;
+    if (typeof v !== "string" || !SLUG_RE.test(v)) {
+      return { ok: false, reason: `scope.${k} 非法 slug:${String(v).slice(0, 60)}` };
+    }
+    scope[k] = v;
+  }
+  const since = src.since;
+  if (since != null) {
+    if (typeof since !== "string" || !DATE_RE.test(since)) {
+      return { ok: false, reason: "scope.since 应为 YYYY-MM-DD" };
+    }
+    if (since > new Date().toISOString().slice(0, 10)) {
+      return { ok: false, reason: "scope.since 不得晚于今天" };
+    }
+    scope.since = since;
+  }
+  return { ok: true, scope };
+}
+
+export function accept(raw: unknown): ConsultCheck {
+  if (raw == null || typeof raw !== "object") {
+    return { ok: false, code: "bad_request", reason: "请求体必须是对象" };
+  }
+  const req = raw as Record<string, unknown>;
+
+  const profile = String(req.profile ?? "");
+  if (!(CONSULT_PROFILES as readonly string[]).includes(profile)) {
+    return {
+      ok: false,
+      code: "profile_not_allowed",
+      // 把闭集列出来 —— 它是常量,泄漏它没有风险,而不列出来会让人反复试
+      reason: `profile 只允许 ${CONSULT_PROFILES.join(" | ")}(咨询型 = 零写工具),收到:${profile || "空"}`,
+    };
+  }
+
+  const task = String(req.task ?? "");
+  if (!(CONSULT_TASKS as readonly string[]).includes(task)) {
+    return {
+      ok: false,
+      code: "task_not_allowed",
+      reason: `task 只允许 ${CONSULT_TASKS.join(" | ")},收到:${task || "空"}`,
+    };
+  }
+
+  const sc = acceptScope(req.scope);
+  if (!sc.ok) return { ok: false, code: "bad_scope", reason: sc.reason };
+
+  let verbatim: string | undefined;
+  if (req.verbatim != null) {
+    if (typeof req.verbatim !== "string") {
+      return { ok: false, code: "bad_request", reason: "verbatim 必须是字符串" };
+    }
+    // ★ 按**字节**量,不是 .length —— 中文一个字 3 字节,按字符量会让 2000 字中文过闸,
+    //   到私域再被截断,用户只看到答案莫名其妙短了一截。
+    const bytes = Buffer.byteLength(req.verbatim, "utf8");
+    if (bytes > VERBATIM_MAX_BYTES) {
+      return {
+        ok: false,
+        code: "verbatim_too_long",
+        reason: `verbatim ${bytes} 字节,上限 ${VERBATIM_MAX_BYTES}(按字节;中文一字 3 字节)`,
+      };
+    }
+    verbatim = req.verbatim;
+  }
+
+  return {
+    ok: true,
+    req: {
+      profile: profile as ConsultRequest["profile"],
+      task: task as ConsultRequest["task"],
+      ...(Object.keys(sc.scope).length ? { scope: sc.scope } : {}),
+      ...(verbatim ? { verbatim } : {}),
+    },
+  };
+}
+
+/** 冒烟:闭集 / 构造式 scope / 路径穿越 / 字节长度。 */
+export function selftest(): boolean {
+  const out: boolean[] = [];
+  const chk = (d: string, c: boolean, got?: unknown) => {
+    console.log((c ? "  ✓ " : "  ✗ ") + d + (c ? "" : `  | got: ${JSON.stringify(got)}`));
+    out.push(c);
+  };
+
+  const good = accept({ profile: "project-learner", task: "review", scope: { goal: "venture" } });
+  chk("合法请求通过", good.ok && good.req.scope?.goal === "venture", good);
+
+  const badP = accept({ profile: "cto", task: "review" });
+  chk("非白名单 profile 被拒", !badP.ok && badP.code === "profile_not_allowed", badP);
+
+  const oldWhitelist = accept({ profile: "team-builder", task: "review" });
+  chk("team-builder 不在白名单(它有写工具,ADR 0075 §3.1 点名有误)",
+    !oldWhitelist.ok && oldWhitelist.code === "profile_not_allowed", oldWhitelist);
+
+  const badT = accept({ profile: "team-consult", task: "apply" });
+  chk("非法 task 被拒", !badT.ok && badT.code === "task_not_allowed", badT);
+
+  const trav = accept({ profile: "project-learner", task: "review", scope: { project: "../../etc/passwd" } });
+  chk("scope slug 路径穿越被拒", !trav.ok && trav.code === "bad_scope", trav);
+
+  const inj = accept({ profile: "project-learner", task: "review", scope: { goal: "a;rm -rf /" } });
+  chk("scope slug 注入形状被拒", !inj.ok && inj.code === "bad_scope", inj);
+
+  const extra = accept({ profile: "project-learner", task: "review", scope: { evil: "x" } });
+  chk("scope 多余键**显式报错**(不静默丢弃)", !extra.ok && extra.code === "bad_scope", extra);
+
+  const future = accept({ profile: "project-learner", task: "review", scope: { since: "2099-01-01" } });
+  chk("scope.since 晚于今天被拒", !future.ok && future.code === "bad_scope", future);
+
+  const longCn = accept({ profile: "project-learner", task: "review", verbatim: "中".repeat(700) });
+  chk("verbatim 按**字节**量(700 中文 = 2100 字节 > 2000)",
+    !longCn.ok && longCn.code === "verbatim_too_long", longCn);
+
+  const okCn = accept({ profile: "project-learner", task: "review", verbatim: "中".repeat(600) });
+  chk("600 中文(1800 字节)放行", okCn.ok, okCn);
+
+  const pass = out.every(Boolean);
+  console.log(`\nconsult selftest: ${out.filter(Boolean).length} 过 · ${out.filter((x) => !x).length} 败`);
+  return pass;
+}

@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { project } from "./project.js";
-import { ask, contextFor, jumpsFor } from "./ask.js";
+import { ask, contextFor, jumpsFor, parseTriage } from "./ask.js";
+import { selftest as consultSelftest } from "./consult.js";
 import { createAskQuota } from "./quota.js";
 import {
   SESSION_COOKIE,
@@ -279,6 +280,35 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
     await new Promise<void>((r) => stub.close(() => r()));
   }
 }
+
+// ── 分诊(ADR 0075)—— ★ 这里每一条都是**安全性质**,不是功能。
+//    分诊器的输出是 LLM 产的 = **不可信输入**。它可能是散文、可能带围栏、
+//    可能编一个不存在的 profile。任何一步失败都必须**降级为直答**而不是报错 ——
+//    分诊选错的最坏后果是“答得浅”,让用户看到 500 比答得浅更糟。
+check("分诊:direct 路线返回 null", parseTriage('{"route":"direct"}') === null);
+check("分诊:散文降级为直答", parseTriage("我觉得应该问问 project-learner") === null);
+check("分诊:半个 JSON 降级为直答", parseTriage('{"route":"consult"') === null);
+check("分诊:空串降级为直答", parseTriage("") === null);
+check(
+  "分诊:容忍 ```json 围栏(模型最常见的多嘴)",
+  parseTriage('```json\n{"route":"consult","profile":"project-learner","task":"review"}\n```')
+    ?.profile === "project-learner",
+);
+check(
+  "★ 分诊:LLM 编的 profile 过不了闸 → 降级为直答(不给它开后门)",
+  parseTriage('{"route":"consult","profile":"cto","task":"review"}') === null,
+);
+check(
+  "★ 分诊:LLM 编的 scope 路径穿越 → 降级为直答",
+  parseTriage('{"route":"consult","profile":"project-learner","task":"review","scope":{"project":"../../etc/passwd"}}') === null,
+);
+check(
+  "分诊:合法 consult 真的通过",
+  parseTriage('{"route":"consult","profile":"team-consult","task":"explain","scope":{"goal":"venture"}}')
+    ?.task === "explain",
+);
+
+check("consult 早失败闸自检", consultSelftest());
 
 console.log(
   `projection smoke: ${passed} 过 · ${failures.length} 败` + (failures.length ? `\n  败:${failures.join("\n  败:")}` : ""),

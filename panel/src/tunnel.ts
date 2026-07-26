@@ -60,14 +60,20 @@ export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot>
  *
  * 这是 ADR 0072 §一说的那件事:**写不该异步**。真相只有一份、在私域,
  * 用邮筒模拟双向只是凭空造了一个同步问题。
+ *
+ * `timeoutMs` 可按调用覆盖(ADR 0075):`profile_ask` 是**同步等一个 profile 想完**,
+ * 私域预算 60~180s,而 `opts.timeoutMs` 默认才 15s —— 不覆盖的话隧道先断,
+ * 用户看到的是网络错误而不是"profile 还在想",排查方向会完全跑偏。
+ * ★ 刻意做成**按调用传**而不是改默认值:改默认会让所有只读调用也变成"卡很久才失败"。
  */
 export async function callTool(
   name: string,
   args: Record<string, unknown>,
   opts: TunnelOptions,
+  timeoutMs?: number,
 ): Promise<unknown> {
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
+  const timer = setTimeout(() => ac.abort(), timeoutMs ?? opts.timeoutMs);
   try {
     const r = await fetch(`${opts.brainUrl}/mcp`, {
       method: "POST",
