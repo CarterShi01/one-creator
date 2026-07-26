@@ -78,20 +78,66 @@ tail -f ~/one-creator/hermes-home/audit/cross-domain.jsonl
 OC_BRAIN_URL=http://100.x.x.x:8932        # ★ 核心机 tailnet IP,唯一必改项
 OC_GATEWAY_PORT=8790
 OC_PANEL_PORT=8787
-OC_ACCESS_TOKENS=<私域 admission.py generate 的明文,逗号分隔>
+OC_ACCESS_TOKENS=<可留空。只是"本机额外允许"的明文 token,应急用;日常 token 走大脑清单>
 OC_HAND_MAP=<tok1>:cc-mac,<tok2>:codex-win   # 不配也能跑,只是审计里看不到人话名字
 OC_LOGIN_USER=<面板登录名>
 OC_LOGIN_PASSWORD=<面板登录密码>
-# ⚠️ 公网部署**不要**设 OC_LOGIN_BYPASS
+# ⚠️ 公网部署**不要**设 OC_LOGIN_BYPASS,也**不要**设 OC_GATEWAY_DEV_OPEN
 ```
 
 > ★ `OC_BRAIN_URL` 是本地与生产的**唯一**差别。本地开发时它指
 > `http://127.0.0.1:8932`(mock brain),生产指 tailnet IP —— 隧道对代码完全透明。
 
 > **没有 `OC_BUS_DIR`,也没有 `OC_FALLBACK_BUS`** —— bus 已完全退出公网侧。
-> `OC_ACCESS_TOKENS` 只是**本地额外**允许的明文 token(应急用);日常发给手的 token
-> 不必写进 .env —— 网关会穿隧道向大脑要 `GET /admission` 拿 hash 清单现算比对。
-> 好处:`admission.py revoke` 之后最坏 60 秒即失效(旧链路要等 10 分钟 cron)。
+> 日常发给手的 token 不必写进 .env —— 网关会穿隧道向大脑要 `GET /admission`
+> 拿 hash 清单现算比对。好处:`admission.py revoke` 之后最坏 60 秒即失效(旧链路要等 10 分钟 cron)。
+
+---
+
+## 🔒 部署前必读:这台机上到底有什么防护
+
+北京机是**公网机**,两个端口默认都绑 `0.0.0.0`。防护分两道,**受众不同、锁也不同**:
+
+| | 网关 `:8790` | 面板 `:8787` |
+|---|---|---|
+| 给谁用 | 任意机器上的手(CC / Codex …) | 创始人的浏览器 |
+| 认证方式 | `Authorization: Bearer <token>`,对 sha256 比对 | 用户名+密码 → HttpOnly 会话 cookie |
+| token/密码从哪来 | 私域 `admission.py generate`(明文只出现一次) | `.env` 的 `OC_LOGIN_USER/PASSWORD` |
+| 清单在哪 | 大脑 `GET /admission`,只有 hash | 无清单,密码派生会话密钥 |
+| 撤销 | `admission.py revoke` → 最坏 60 秒失效 | 改密码 = 全部会话作废 |
+| 防爆破 | 定长比较,不回"为什么不过"(不做探测 oracle) | 同一来源 5 分钟 8 次失败节流 |
+| 免认证的口子 | 只有 `GET /health`(不碰数据源) | 只有 `/api/me`(否则引不出登录页,不吐凭据) |
+
+**网关还额外挡两层**(即便 token 有效):
+
+- **路径白名单** `["/mcp", "/cockpit/", "/bundle/", "/oc"]` —— 其余一律 404,
+  防止网关变成任意 SSRF 跳板。`/admission` 故意不在里面:手拿不到准入清单。
+- **拒 `..` 与绝对 URL** —— 目录穿越与 `http://evil` 这类输入直接 404。
+
+**再往上还有 tailnet ACL**:大脑只对 `tag:public-gw` 开 `:8932` 一个端口。
+网关被攻陷也只能碰到大脑那一个端口,碰不到 webui / silverbullet / 别的机器。
+
+### ⚠️ 唯一会让防护整个失效的配置
+
+```bash
+OC_GATEWAY_DEV_OPEN=1     # 网关:准入全关
+OC_LOGIN_BYPASS=1         # 面板:登录全关
+```
+
+两个都**只认恰好等于 `1`**,且开启时启动日志会打醒目横幅。**公网部署一个都不要设。**
+
+> **2026-07-26 修复的一个真实漏洞**:此前网关没有显式开关,判据是"没配 `OC_ACCESS_TOKENS`
+> 就算开发模式",于是**少配一个环境变量 = 公网匿名可读写私域大脑**。
+> 实测过后果:无 token 读到全量快照、列出 26 个工具、并成功写入真相源。
+> 而本文档当时恰好在建议"token 不必写进 .env" —— 两者一撞就是洞。
+> 现在网关默认 fail-closed,全开必须显式声明。回归断言钉在 `gateway/src/smoke.ts` 末尾。
+
+### 还没有的防护(部署前请知情)
+
+- **没有 TLS**。两个端口都是明文 HTTP。密码与 token 会明文过网 ——
+  **必须在前面放 nginx + 证书**,或只经 tailnet 访问,别把 8787/8790 直接暴露到公网。
+- **没有速率限制**(除了面板登录节流与 `/api/ask` 的配额)。
+- **没有 IP 白名单**。谁能连到端口谁就能试 token。
 
 ---
 
@@ -100,7 +146,7 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 | 症状 | 多半是 |
 |---|---|
 | `/health` 200 但 `/cockpit/*` 全 503 | ACL 没放行,或 `OC_BRAIN_URL` 的 IP 不对 |
-| 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke` |
+| 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke`。这是正确的 fail-closed,不要用 DEV_OPEN "绕过去" |
 | 面板直接报 503 而不是显旧数据 | **这是故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
 | 手能连但工具只有 12 个 | 连到 `:8930` 打工面了,ACL 与 `OC_BRAIN_URL` 都要指 `:8932` |
 

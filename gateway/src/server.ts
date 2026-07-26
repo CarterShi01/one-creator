@@ -19,7 +19,19 @@ import { isDev, tokenFrom, verify } from "../../shared/admission.js";
  * 准入复用 `shared/admission.ts` —— 与面板服务同一把锁(ADR 0064:锁分叉,消毒边界就糊了)。
  */
 
-const ADMISSION = { brainUrl: config.brainUrl, accessTokens: config.accessTokens };
+/**
+ * ★ `guardedElsewhere` 恒为 true(除非显式 DEV_OPEN)—— 因为**大脑的 `/admission` 清单本身就是一把锁**。
+ *
+ * 不这么写的话,`isDev()` 会因为"本地没配明文 token"而退回全放行。而本服务默认绑 0.0.0.0、
+ * 背后是私域大脑的全量读写 —— 2026-07-26 实测过后果:匿名无 token 即可读全量快照、
+ * 列 26 个工具、并成功写入真相源。**少配一个环境变量 = 公网匿名可写真相源**,这种默认不能存在。
+ * 回归断言见 `smoke.ts` 末尾四条。
+ */
+const ADMISSION = {
+  brainUrl: config.brainUrl,
+  accessTokens: config.accessTokens,
+  guardedElsewhere: !config.devOpen,
+};
 
 /** 上游白名单:只有这些前缀能被转发,杜绝把网关变成任意 SSRF 跳板。 */
 const ALLOW = ["/mcp", "/cockpit/", "/bundle/", "/oc"];
@@ -66,6 +78,12 @@ const server = createServer((req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
-  const mode = isDev(ADMISSION) ? "DEV(未设准入,勿用于公网)" : "准入已启用";
+  const mode = isDev(ADMISSION) ? "⚠ 全开" : "准入已启用";
   console.log(`oc-cockpit gateway on http://${config.host}:${config.port} → ${config.brainUrl}  [${mode}]`);
+  if (isDev(ADMISSION)) {
+    console.log("");
+    console.log("!!! OC_GATEWAY_DEV_OPEN=1 —— 准入已关闭(本机调试专用)");
+    console.log("!!! 任何能访问到这个端口的人都能**读写你的私域大脑**。公网部署必须拿掉。");
+    console.log("");
+  }
 });

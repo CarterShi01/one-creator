@@ -51,7 +51,7 @@ chk("无 token → anonymous", handIdentity(null, cfg) === "anonymous");
 // 这段起一个本地 stub server:准入是这次改动的核心,不能只靠"编译过了"。
 {
   const { createServer } = await import("node:http");
-  const { verify, _resetCache } = await import("../../shared/admission.js");
+  const { isDev, verify, _resetCache } = await import("../../shared/admission.js");
 
   let hits = 0;
   let mode: "ok" | "500" = "ok";
@@ -95,6 +95,25 @@ chk("无 token → anonymous", handIdentity(null, cfg) === "anonymous");
 
   chk("未配 brainUrl 时不放行(也不崩)",
     !(await verify(KEY, { brainUrl: "", accessTokens: ["x"] })));
+
+  // —— 回归锁:2026-07-26 实测过的一个真实漏洞 ——
+  // 曾经 gateway 把 ADMISSION 写成 { brainUrl, accessTokens },没有 guardedElsewhere。
+  // 于是「没配 OC_ACCESS_TOKENS」被 isDev() 判成开发模式 → verify() 无条件返回 true。
+  // 而本服务默认绑 0.0.0.0、背后是私域大脑的全量读写:实测匿名无 token 即可
+  // 读全量快照、列 26 个工具、并成功写入真相源。DEPLOY.md 当时还恰好建议"token 不必写进 .env"。
+  // 下面三条把修复钉死,别再有人为了本地方便把 guardedElsewhere 拿掉。
+  const gwLike = (env: NodeJS.ProcessEnv) => {
+    const c = loadConfig(env);
+    return { brainUrl: c.brainUrl, accessTokens: c.accessTokens, guardedElsewhere: !c.devOpen };
+  };
+  chk("① 什么都不配 → 不是开发模式(默认 fail-closed)",
+    !isDev(gwLike({} as NodeJS.ProcessEnv)));
+  chk("② 什么都不配 → 匿名请求被拒(这是那个漏洞的直接断言)",
+    !(await verify(null, gwLike({} as NodeJS.ProcessEnv))));
+  chk("③ 只有显式 OC_GATEWAY_DEV_OPEN=1 才全开",
+    isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "1" } as NodeJS.ProcessEnv)));
+  chk("④ DEV_OPEN 只认 \"1\",不认 true/yes",
+    !isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "true" } as NodeJS.ProcessEnv)));
 
   // 等它真的关完再往下走:直接 close() 接 process.exit() 会跟 libuv 抢跑,
   // 在 Windows 上报 UV_HANDLE_CLOSING 断言并给出一个非零退出码 —— 测试全过却报失败。
