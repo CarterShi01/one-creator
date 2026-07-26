@@ -35,13 +35,31 @@ cd ~/one-creator && git pull && docker compose up -d brain-mcp && \
 > 于是"看起来一切正常",直到第一个人 `oc join` 才炸。所以这里显式跑一次并 `ls` 确认。
 > 应该看到 `cc.tar.gz` / `codex.tar.gz` 以及各自的 `.manifest.json`。
 
-然后去 Tailscale 后台 Access Controls,在 `tagOwners` 登记两个 tag,并加**这一条**:
+### Tailscale ACL —— 公网到私域的**唯一**通道,按最小权限写死
+
+去 Tailscale 后台 Access Controls,`tagOwners` 登记两个 tag,ACL 里**只加这一条**:
 
 ```jsonc
 { "action": "accept", "src": ["tag:public-gw"], "dst": ["tag:brain:8932"] }
 ```
 
-> 只开 `:8932` 一个端口。网关进了 tailnet 也看不到 webui / silverbullet / 别的机器。
+**同样重要的是"不要开什么"** —— 出事从来不是因为少开,是因为顺手多开一点:
+
+| ❌ 不要 | 为什么 |
+|---|---|
+| `dst: ["tag:brain:*"]` | 一个 `*` 就把 webui / silverbullet / kanban 全带出去了 |
+| `dst: [..., "tag:brain:8930"]` | `:8930` 是打工面。网关只需要座舱面 `:8932`,多开一个口就多一片面 |
+| `src: ["autogroup:member"]` 或 `["*"]` | 那等于 tailnet 里**任何**设备都能打大脑,`tag:public-gw` 的收窄失效 |
+| 给网关 `subnet router` 能力 | 它会把整个内网段暴露给 tailnet |
+| 给网关 `exit node` 能力 | 别人的流量会从你的公网机出去,责任与审计全糊 |
+| 在 `tagOwners` 里让 `tag:public-gw` 能 own `tag:brain` | 网关就能给自己贴大脑的 tag,ACL 形同虚设 |
+
+> **authkey 也要限死。** `TS_AUTHKEY` 生成时**只勾 `tag:public-gw`**、建议开 Ephemeral。
+> 如果 authkey 本身能 advertise 任意 tag,容器里改一行 `TS_EXTRA_ARGS` 就能换个身份 ——
+> compose 里那句 `--advertise-tags=tag:public-gw` 是**声明**,不是**约束**,真正的约束在 authkey 的权限范围。
+
+> 这条边界的定位:**公网到私域只有这一扇门**,默认按高危对待。
+> 网关被攻陷时,攻击者能碰到的上限就是这条 ACL 允许的范围 —— 它写多宽,爆炸半径就多大。
 
 ---
 
@@ -335,6 +353,15 @@ kernel 模式下容器里就是一张带 tailnet 路由的网卡,`fetch` 直接�
 
 **再往上还有 tailnet ACL**:大脑只对 `tag:public-gw` 开 `:8932` 一个端口。
 网关被攻陷也只能碰到大脑那一个端口,碰不到 webui / silverbullet / 别的机器。
+**这是最后一道、也是最硬的一道** —— 前面几层都在应用里,它在网络层;
+应用有 bug 时它还在,所以它的宽窄直接等于爆炸半径。否定清单见上面「Tailscale ACL」一节。
+
+> **2026-07-27 创始人裁决**:tailscale 走 Docker sidecar,**不装宿主版**。
+> 理由是爆炸半径:公网机即使被打穿,tailnet 能力也应被压在 gateway 的运行边界内 ——
+> 装在宿主意味着**宿主上任何进程**都能用这条隧道,装在 sidecar 则只有共享它网络命名空间的那两个容器能用。
+>
+> ⚠️ 但要分清:**部署形态是形态,权限是权限。** 换成宿主安装也不构成放宽 ACL 的理由,
+> 那条 `tag:public-gw → tag:brain:8932` 在任何形态下都一样窄。
 
 ### ⚠️ 唯一会让防护整个失效的配置
 
