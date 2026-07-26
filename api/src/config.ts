@@ -39,14 +39,22 @@ export const config = {
    */
   llm: {
     /**
-     * ⚠️ 默认值以私域**真实** `external/router/cli-proxy-api/config.yaml` 为准,
-     * 不以同目录的 `config.example.yaml` 为准 —— 模板已经漂移(2026-07-26 实测:
-     * 模板写 `tc-code-latest`,真实配置是 `hy3-preview`,`tc-code` 只是它的 alias)。
-     * 直连 provider 要用**上游模型名**,别名只在 router 内部有效。
+     * 默认后端 = 腾讯 tokenhub 的 OpenAI 兼容层(2026-07-26 实测端到端跑通)。
+     *
+     * 为什么不跟私域 router 的那条:私域 `external/router/cli-proxy-api` 走
+     * `api.lkeap.cloud.tencent.com/plan/v3` + `hy3-preview`,但那把 key 的 token plan
+     * 已耗尽;而这台是**公网机、持自己的 key**(ADR 0063:bot 不回连私域,自然也不共用私域凭据),
+     * 本就没有必须跟私域同源的理由 —— 谁通用谁。
+     *
+     * 换后端只改环境变量:兼容层返回标准 `choices[0].message.content`,`ask.ts` 零改动。
+     * 已实测同样零改动可切:Anthropic(`https://api.anthropic.com/v1`)。
+     *
+     * ⚠️ 模型名要用**上游真名**,别用 router 里的 alias(`tc-code` 之类只在 router 内部有效)。
+     * 该端点 `/models` 可查:`hy3` / `hy3-preview` / `kimi-k3` / `glm-5.2` / `kimi-k2.7-code` …
      */
-    baseUrl: process.env.OC_LLM_BASE_URL ?? "https://api.lkeap.cloud.tencent.com/plan/v3",
+    baseUrl: process.env.OC_LLM_BASE_URL ?? "https://tokenhub.tencentmaas.com/v1",
     apiKey: process.env.OC_LLM_API_KEY ?? "",
-    model: process.env.OC_LLM_MODEL ?? "hy3-preview",
+    model: process.env.OC_LLM_MODEL ?? "hy3",
     timeoutMs: Number(process.env.OC_LLM_TIMEOUT_MS ?? 30000),
 
     /**
