@@ -24,6 +24,14 @@
   所以不会误导 learner;但在 B5 落地前,D1 停滞与 D2 失焦两个维度实质是瞎的。
   状态:待做 · 归属:architect · 堵点:oc-cockpit `PLAN.md` §7 未决 5 ·
   下一步:B5 · 引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md`](briefs/project-instance-attribution-spec-and-plan.md)。
+- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`usage/sweep.py` 的两个探头
+  (`hermes_usage_scrape` = skill 激活计数 · `gateway_scrape` = 网关 prometheus)与 `otel_ingest`
+  (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
+  所以 S4 的注意力份额现在只能跑 `cards-only` 基准(按卡动估算,已在输出里显式标明精度低),
+  而不是设计的 `cost+cards`。
+  状态:待设计 · 归属:architect · 堵点:需要一个**带 project 属性的用量探头**(新工作,不在 B5 范围)·
+  下一步:先想清楚 token 在哪一层能被归到项目(手侧 OTLP? 网关？卡侧？)·
+  引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
 - **阈值未经真实数据校准**:`project/project-ops/thresholds.yaml` 的 7 个阈值是**拍的**
   (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
   状态:待观察 · 归属:创始人 · 堵点:等 B5 出真数字 · 下一步:跑 4-6 周后按实际噪声率调一次

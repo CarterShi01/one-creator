@@ -233,8 +233,22 @@ def _horizon_expired(h, today=None):
 def s4_portfolio(snap, projects, goals, per_project, th):
     """注意力份额与错配度。
 
-    份额 = Σ(α·归一化成本 + β·归一化卡动),多对多**均分**到该项目挂的 active 目标。
-    错配度 = |实际份额 − budget|。
+    份额 = Σ(权重),多对多**均分**到该项目挂的 active 目标;错配度 = |实际份额 − budget|。
+
+    ★ **权重的基准(basis)有两档,必须标出来。**
+    实施 B5 时核实:**全仓没有 per-project token 成本源** ——
+    `team/team-ops/usage/sweep.py` 采的是 skill 激活计数(`hermes_usage_scrape`)与
+    网关 prometheus 指标(`gateway_scrape`),`otel_ingest` 只折叠 skill 事件。
+    三者都不是 token、也都没有 project 维度。于是:
+
+    | basis | 何时 | 含义 |
+    |---|---|---|
+    | `cost+cards` | 有 `cost.by_project` | α·成本 + β·卡动(设计的完全体) |
+    | `cards-only` | 没有,但看板可用 | **只按卡动**估算 —— 更粗,但它是真信号 |
+
+    `cards-only` 不降级成 unavailable,是因为"卡动"确实反映注意力,比整层黑掉有用;
+    但 `basis` 与 `reason` **必须**带出去 —— 否则读的人会把它当成 token 份额,
+    那就成了"把估算当测量",比没有更危险。
 
     ⚠️ `horizon_expired` **不依赖快照** —— 只看 goals.yaml 与今天。
     所以即使本传感器整体降级,到期检查也照常输出(它挂在返回的 goal_rows 上)。
@@ -244,6 +258,7 @@ def s4_portfolio(snap, projects, goals, per_project, th):
     for g in active:
         rows.append({"slug": g["slug"], "budget": g.get("budget"),
                      "actual_share": None, "mismatch": None, "level": None,
+                     "basis": None,
                      "horizon": g.get("horizon"),
                      "horizon_expired": _horizon_expired(g.get("horizon"))})
     by_slug = {r["slug"]: r for r in rows}
@@ -256,15 +271,32 @@ def s4_portfolio(snap, projects, goals, per_project, th):
 
     cost = (snap or {}).get("cost") or {}
     by_project = cost.get("by_project")
-    if not by_project:
-        return degraded("cost 未按项目聚合(B5 未落地),份额与错配度算不出来"), rows, expired
 
-    tokens = {p["slug"]: float((by_project.get(p["slug"]) or {}).get("tokens") or 0)
-              for p in projects}
-    cards = {s: float((per_project.get(s) or {}).get("running") or 0)
-             + float((per_project.get(s) or {}).get("blocked") or 0) for s in tokens}
-    nt, nc = _norm(tokens), _norm(cards)
-    w = {s: th["weight_cost"] * nt.get(s, 0) + th["weight_cards"] * nc.get(s, 0) for s in tokens}
+    cards = {p["slug"]: float((per_project.get(p["slug"]) or {}).get("running") or 0)
+             + float((per_project.get(p["slug"]) or {}).get("blocked") or 0)
+             for p in projects}
+    have_cards = any((per_project.get(p["slug"]) or {}).get("running") is not None
+                     for p in projects)
+
+    if by_project:
+        basis = "cost+cards"
+        tokens = {p["slug"]: float((by_project.get(p["slug"]) or {}).get("tokens") or 0)
+                  for p in projects}
+        nt, nc = _norm(tokens), _norm(cards)
+        w = {s: th["weight_cost"] * nt.get(s, 0) + th["weight_cards"] * nc.get(s, 0)
+             for s in tokens}
+        basis_note = None
+    elif have_cards:
+        basis = "cards-only"
+        tokens = {}
+        w = _norm(cards)
+        basis_note = ("无 per-project 成本源(usage/sweep 采的是 skill 激活计数与网关指标,"
+                      "不是 token)—— 份额仅按**卡动**估算,精度低于设计值,别当 token 份额读")
+    else:
+        return degraded("既无 per-project 成本源、看板也不可用 —— 份额无从计算"), rows, expired
+
+    for r in rows:
+        r["basis"] = basis
 
     goals_of = {p["slug"]: [g for g in (p.get("goals") or []) if g in by_slug] for p in projects}
     raw = {r["slug"]: 0.0 for r in rows}
@@ -278,7 +310,7 @@ def s4_portfolio(snap, projects, goals, per_project, th):
     total = sum(raw.values())
     out = list(expired)
     if total <= 0:
-        return degraded("全部项目权重为 0(无成本、无卡动)—— 份额无从计算"), rows, expired
+        return degraded(f"全部项目权重为 0(基准 {basis})—— 份额无从计算"), rows, expired
 
     for r in rows:
         r["actual_share"] = round(raw[r["slug"]] / total * 100, 1)
@@ -292,18 +324,20 @@ def s4_portfolio(snap, projects, goals, per_project, th):
                 out.append(finding(
                     f"S4-mismatch-{r['level']}", r["level"],
                     f"{verb}:budget {r['budget']} vs 实际 {r['actual_share']}"
-                    f"(错配 {r['mismatch']}pt)",
+                    f"(错配 {r['mismatch']}pt,基准 {basis})",
                     target_kind="goal", slug=r["slug"],
                     evidence={"direction": direction, "budget": r["budget"],
-                              "actual_share": r["actual_share"], "mismatch": r["mismatch"]}))
+                              "actual_share": r["actual_share"], "mismatch": r["mismatch"],
+                              "basis": basis}))
 
     # 归属质量:未归属占比过高时,上面的份额本身就不可信 —— 先修归属,别拿脏数据开方
     un = (cost.get("unattributed") or {}).get("tokens")
-    if un:
+    if un and tokens:
         ratio = float(un) / max(1.0, float(un) + sum(tokens.values()))
         if ratio > th["attribution_warn_ratio"]:
             out.append(finding("S3-attribution-poor", "warn",
                                f"{ratio:.0%} 的成本归不到任何项目 —— 份额计算不可信,"
-                               f"先修归属规则(B5)",
+                               f"先修归属规则",
                                evidence={"unattributed_ratio": round(ratio, 3)}))
-    return ok(out), rows, expired
+    # ★ basis_note 必须带出去 —— cards-only 时它是唯一告诉读者"这是估算不是测量"的东西。
+    return ok(out, basis_note), rows, expired

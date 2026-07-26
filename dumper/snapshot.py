@@ -50,6 +50,7 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
     sources = {}
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
+    all_boards, sources["boards"] = probe(A_kanban.boards)
     sweep_out, sources["usage"] = probe(A_usage.sweep)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
@@ -73,6 +74,14 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
         "decision_queue": W.decision_queue(digest) if digest else [],
 
         "work_pipeline": W.pipeline(digest) if digest else dict(EMPTY_PIPELINE),
+
+        # 每板状态(ADR 0065 裁决 A · brief B5):work_pipeline 是**单块板**的快照,
+        # 于是只有恰好等于 pipeline.board 的那个项目拿得到真数,其余全是 0 ——
+        # 而 0 与"不知道"在类型上分不开。boards 给出全部板,投影侧按项目自己的 board 取。
+        # ★ 不可达时是 **None 不是 {}**:空字典 = "查过了一块板都没有",与"查不了"是两回事;
+        #   下游(checkup 的 S3 / 面板的 toProjectCard)靠这个区别决定是给 0 还是给 null。
+        "boards": W.boards(all_boards),
+
         "cost": W.cost(sweep_out) if sweep_out else {},
         "health": {"components": comps or [], "summary": A_health.summary(comps or [])},
 

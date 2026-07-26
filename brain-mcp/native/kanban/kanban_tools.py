@@ -400,3 +400,35 @@ def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):
         out.append({"id": r["id"], "card": r["task_id"], "kind": r["kind"],
                     "payload": pl, "created_at": r["created_at"]})
     return out
+
+
+def board_activity(board=None, db_path=None):
+    """一块板的**时间维度**摘要:最后一次动静 + 最老的未解 blocked。
+
+    为什么需要它(ADR 0074 / brief B5 实施期发现):卡结构里**没有时间戳** ——
+    `_brief()` 与 `get()` 都只给 id/title/assignee/status/priority。时间只存在于
+    `task_events` 表。而 `events_since()` 是 oldest-first + LIMIT,**拿不到"最近一次"**
+    (小 limit 只会给你最老的那几条)。
+
+    project-ops 的 checkup 要算 `idle_days`(项目停滞多久)与 blocked 淤积天数,
+    两者都只能从这里来。用聚合查询而不是把全表拉出来在 Python 里 max ——
+    看板事件是只增的,拉全表会随时间线性变慢。
+
+    返回 `{"board", "last_move_at", "oldest_blocked_at", "event_count"}`;
+    空板 → 时间字段为 None(**不是 0、不是今天**:没有事件 ≠ 刚刚动过)。
+    """
+    with _open(board, db_path) as conn:
+        row = conn.execute(
+            "SELECT MAX(created_at) AS last_move, COUNT(*) AS n FROM task_events"
+        ).fetchone()
+        # 最老的"仍处于 blocked 状态"的卡的 blocked 事件时间。
+        # 关联当前状态是必须的:历史上被 block 过、后来放行了的卡不该算淤积。
+        oldest = conn.execute(
+            "SELECT MIN(e.created_at) AS oldest FROM task_events e "
+            "JOIN tasks t ON t.id = e.task_id "
+            "WHERE e.kind = 'blocked' AND t.status = 'blocked'"
+        ).fetchone()
+    return {"board": _label(board, db_path),
+            "last_move_at": (row["last_move"] if row else None),
+            "oldest_blocked_at": (oldest["oldest"] if oldest else None),
+            "event_count": int(row["n"]) if row and row["n"] is not None else 0}

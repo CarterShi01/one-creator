@@ -201,7 +201,14 @@ def render(out):
                 lines.append(f"  {_ICON[f['level']]}  {t:<18} {f['detail']}")
         lines.append("")
     if out["goals"]:
-        lines.append("【目标配额】")
+        basis = next((g.get("basis") for g in out["goals"] if g.get("basis")), None)
+        head = "【目标配额】"
+        if basis == "cards-only":
+            # ★ 基准必须显式打出来 —— 不标的话读的人会把卡动估算当成 token 份额读。
+            head += "  ⚠ 基准 cards-only(无 per-project 成本源,仅按卡动估算,精度低)"
+        elif basis:
+            head += f"  基准 {basis}"
+        lines.append(head)
         for g in out["goals"]:
             a = "—" if g["actual_share"] is None else f"{g['actual_share']}"
             m = "—" if g["mismatch"] is None else f"{g['mismatch']}pt"
@@ -285,6 +292,17 @@ def selftest():
         [(r["slug"], r["mismatch"]) for r in rows])
     chk("零快照与正常快照给出不同结论(降级不是静默全绿)",
         [r["actual_share"] for r in rows] != [r["actual_share"] for r in rowsd])
+
+    # ★ basis 必须被标出来 —— 否则卡动估算会被当成 token 份额读(把估算当测量)
+    chk("有成本源时 basis == cost+cards",
+        all(r["basis"] == "cost+cards" for r in rows), [r["basis"] for r in rows])
+    snap_nocost = {k: v for k, v in snap.items() if k != "cost"}
+    s4c, rowsc, _ = S.s4_portfolio(snap_nocost, ps, gs, per, th)
+    chk("无成本源时不降级、而是退到 cards-only",
+        s4c["available"] and all(r["basis"] == "cards-only" for r in rowsc),
+        (s4c.get("reason"), [r["basis"] for r in rowsc]))
+    chk("cards-only 必须带 reason 说明精度低",
+        s4c.get("reason") and "卡动" in s4c["reason"], s4c.get("reason"))
 
     print(f"✅ selftest: {ok}/{ok + len(fail)} 过" if not fail
           else f"❌ selftest: {ok}/{ok + len(fail)} 过,{len(fail)} 条失败")

@@ -119,6 +119,36 @@ def cost(sweep_out):
     return numbers_only(sweep_out or {})
 
 
+# ── 每板状态(ADR 0065 裁决 A · brief B5)────────────────────────────────────
+# 只出**卡 id 与时间戳**,不出标题/正文/assignee —— 项目频道要的是"有几张、多久没动",
+# 不是"谁在干什么"(那是看板自己的面)。构造式:pick 什么才有什么。
+_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]?[\d:.+-]*Z?$")
+
+
+def _ts(v):
+    """时间戳只放行 ISO 形状的串;认不出就是 None(**不猜、不填今天**)。"""
+    s = str(v or "").strip()
+    return s[:40] if s and _ISO.match(s) else None
+
+
+def board_state(bs):
+    """一块板 → 快照条目。计数用 id 列表(下游只 len(),但保留 id 便于回链)。"""
+    b = bs or {}
+    out = {}
+    for k in ("running", "blocked", "ready"):
+        out[k] = [str(x)[:64] for x in (b.get(k) or [])][:500]
+    out["oldest_blocked_at"] = _ts(b.get("oldest_blocked_at"))
+    out["last_move_at"] = _ts(b.get("last_move_at"))
+    return out
+
+
+def boards(raw):
+    """`{board: state}` 整体过白名单。`None`(看板不可达)原样传 —— 它与 `{}` 语义不同。"""
+    if raw is None:
+        return None
+    return {str(k)[:64]: board_state(v) for k, v in (raw or {}).items()}
+
+
 # ── 健康 ────────────────────────────────────────────────────────────────────
 def health_component(name, comp, state, detail):
     return {

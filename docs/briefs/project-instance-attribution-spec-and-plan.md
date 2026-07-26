@@ -70,6 +70,42 @@ S4 的错配度公式要 `token_cost(p)`,**现在拿不到**。
 
 ---
 
+### 1.3 ⚠️ 实施期发现:病根比原规格写的更深
+
+> 2026-07-27 实施时核实。这两条改变了 B5 能交什么。
+
+**① 卡上没有时间戳。**
+`kanban_tools._brief()` 与 `get()` 都只给 `id/title/assignee/status/priority`。
+时间只存在于 `task_events` 表。而 `events_since()` 是 **oldest-first + LIMIT** ——
+拿不到“最近一次”(小 limit 只会给你最老的那几条)。
+→ 故新增 `kanban_tools.board_activity()`(聚合查询,不拉全表——事件只增,拉全表会随时间线性变慢)。
+它住 `brain-mcp/native/kanban/`(OC 自己的 native 适配层,里面本就有裸 SQL 的先例),
+**不是**绕过 `hermes_native` 反腐层。
+
+**② 全仓没有 per-project token 成本源 —— 不是“有数据没按项目切”,是根本没有成本数据。**
+
+| 探头 | 实际采的 | 有 project 维度吗 |
+|---|---|---|
+| `hermes_usage_scrape` | 各 profile 的 **skill 激活计数**(`.usage.json` 的 use/view) | ❌ |
+| `gateway_scrape` | 网关 leaf-mcp 的 prometheus 指标 | ❌ |
+| `otel_ingest` | 只折叠 **skill 事件**(claude_code.skill_activated) | ❌ |
+
+三者都不是 token。`snapshot.cost` 现在实质上就是探头状态 + skill 计数。
+
+→ **不能造一个 `cost.by_project` 出来充数。** 改成给 S4 两档基准(`basis`):
+
+| basis | 何时 | 含义 |
+|---|---|---|
+| `cost+cards` | 有 `cost.by_project` 时 | α·成本 + β·卡动(设计的完全体) |
+| `cards-only` | 没有但看板可用 | **只按卡动**估算 —— 更粗,但它是真信号 |
+
+`cards-only` 不降级成 unavailable,因为卡动确实反映注意力,比整层黑掉有用;
+**但 `basis` 必须带出去并在人读输出里显式标明** —— 否则读的人会把它当成 token 份额,
+那就成了**把估算当测量**,比没有更危险。
+
+真正的 token 成本源是一项**独立的新工作**(要一个带 project 属性的用量探头),
+不在 B5 范围内 —— 已记进 `docs/TODO.md`。
+
 ## 2. 目标形态
 
 ```

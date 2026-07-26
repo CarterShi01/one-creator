@@ -23,3 +23,30 @@ def digest(board=None, since_event_id=0, limit=20):
     """整板快照 + 事件。返回 `board_digest()` 原样,由 whitelist 负责裁剪。"""
     K = _tools()
     return K.board_digest(board=board, since_event_id=since_event_id, limit=limit)
+
+
+def boards(limit=200):
+    """**每块板**的卡状态 + 时间维度(ADR 0065 裁决 A · brief B5)。
+
+    补的是 `oc-cockpit/PLAN.md` §7 未决 5 的另一半:`work_pipeline` 是**单块板**的快照,
+    于是只有恰好等于 `pipeline.board` 的那一个项目拿得到真数,其余 N−1 个全是 0 ——
+    而 0 与"不知道"在类型上无法区分。这个函数给出全部板,让投影侧能按项目自己的 board 取。
+
+    返回 `{board_slug: {running, blocked, ready, oldest_blocked_at, last_move_at}}`。
+    **看板不可达 → 抛**(由 `probe()` 兜成 `sources.kanban.ok=false`)——
+    刻意不返回 `{}`:空字典的意思是"查过了,一块板都没有",与"查不了"是两回事。
+    """
+    K = _tools()
+    out = {}
+    for slug in (K.known_boards() or []):
+        cards = {st: K.list_cards(status=st, board=slug, limit=limit)["cards"]
+                 for st in ("running", "blocked", "ready")}
+        act = K.board_activity(board=slug)
+        out[slug] = {
+            "running": [c["id"] for c in cards["running"]],
+            "blocked": [c["id"] for c in cards["blocked"]],
+            "ready": [c["id"] for c in cards["ready"]],
+            "oldest_blocked_at": act.get("oldest_blocked_at"),
+            "last_move_at": act.get("last_move_at"),
+        }
+    return out
