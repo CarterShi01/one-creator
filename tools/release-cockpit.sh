@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# release-cockpit.sh — one-command daily release for the public cockpit.
+#
+# Runs on the core machine. It updates one-creator, refreshes the brain cockpit
+# services, then asks the Beijing gateway machine to run its fixed root-owned
+# release wrapper.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BEIJING_HOST="${OC_COCKPIT_SSH_HOST:-beijing-idea-factory}"
+REMOTE_RELEASE="${OC_COCKPIT_REMOTE_RELEASE:-sudo -n /usr/local/sbin/oc-cockpit-release}"
+
+log() {
+  printf '\n== %s ==\n' "$*"
+}
+
+die() {
+  printf 'ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
+}
+
+expect_code() {
+  local want="$1" url="$2" method="${3:-GET}" got
+  got="$(curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url")"
+  [ "$got" = "$want" ] || die "$url returned $got, expected $want"
+  printf '✓ %s %s -> %s\n' "$method" "$url" "$got"
+}
+
+need git
+need docker
+need curl
+need ssh
+need tailscale
+need python3
+
+cd "$ROOT"
+
+log "preflight"
+[ -z "$(git status --porcelain)" ] || {
+  git status --short
+  die "working tree is dirty; commit/stash before release"
+}
+git fetch origin
+git pull --ff-only
+printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
+
+log "core static gates"
+python3 brain-mcp/tests/selftest_mounts.py
+
+log "refresh brain cockpit services"
+docker compose up -d brain-mcp brain-mcp-orchestrator
+docker compose restart brain-mcp-orchestrator
+
+log "refresh hand bundles"
+python3 team/materialize/serve/build_bundle.py
+test -f team/.gen/bundles/cc.tar.gz || die "missing team/.gen/bundles/cc.tar.gz"
+test -f team/.gen/bundles/codex.tar.gz || die "missing team/.gen/bundles/codex.tar.gz"
+ls -la team/.gen/bundles/
+
+log "core health"
+TS_IP="$(tailscale ip -4 | head -n 1)"
+[ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
+curl -fsS "http://$TS_IP:8932/cockpit/health"
+printf '\n'
+curl -fsS "http://$TS_IP:8932/admission" | grep -q '"keys"' || die "admission endpoint did not return keys"
+expect_code 200 "http://$TS_IP:8932/bundle/cc"
+snapshot="$(curl -fsS "http://$TS_IP:8932/cockpit/snapshot")"
+printf '%s' "${snapshot:0:200}"
+printf '\n'
+
+log "release Beijing gateway"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "$REMOTE_RELEASE"
+
+log "public smoke"
+expect_code 200 "https://oc.enjoyapier.cloud"
+panel="$(curl -fsS https://oc.enjoyapier.cloud/api/health)"
+printf '%s\n' "$panel"
+printf '%s\n' "$panel" | grep -q '"dev":false' || die "panel health is not dev:false"
+printf '%s\n' "$panel" | grep -q '"login_bypass":false' || die "panel login_bypass is not false"
+gateway="$(curl -fsS https://mcp.enjoyapier.cloud/health)"
+[ "$gateway" = "ok" ] || die "gateway health returned: $gateway"
+printf '✓ gateway health -> ok\n'
+expect_code 401 "https://mcp.enjoyapier.cloud/mcp" POST
+curl -fsS https://oc.enjoyapier.cloud/ | grep -o 'assets/[^"]*\.js' | sed -n '1,3p'
+
+log "done"
+printf 'released cockpit with one-creator=%s\n' "$(git rev-parse --short HEAD)"
