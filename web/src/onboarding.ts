@@ -6,10 +6,13 @@
  * 它不随快照变、也没有"需要你处理 N 条"。混进去会污染域徽标的语义
  * (`attention.ts` 说得很死:徽标只回答"有几条需要你")。
  *
- * ⚠️ **初版是静态的,不是投影**。它违反了"只投影不持真相"——这是自觉的临时妥协:
- * 上手路径的真相源是 one-creator 的 `docs/`,而 bus 的快照里目前没有这条流。
+ * ⚠️ **静态,不是投影**。它违反了"只投影不持真相"——自觉的临时妥协:上手路径的真相源是
+ * one-creator 的 `docs/` 与 `team/materialize/`,`/cockpit/*` 目前不出这条流。
  * 所以每一段都尽量写**为什么**而不只是**怎么做** —— 命令会过期,理由不会。
- * 后续该由 dumper 把它作为一条投影推上来,那时删掉本文件即可。
+ * 等大脑把它作为一条只读路由吐出来,删掉本文件即可。
+ *
+ * 现状基线:ADR-0072(跨域主路 = tailnet 隧道,手不进 tailnet)· ADR-0041(手面 12 工具)
+ * · ADR-0069(project 声明层)· ADR-0055(`oc` 客户端 + `/bundle` 分发)。
  *
  * 写作纪律(与面板同一条):**不做假按钮**。做不了的事、还没做好的事,
  * 明写在"边界"里,不假装它可用 —— 让人照着一条走不通的路试半天,比直说更贵。
@@ -32,175 +35,148 @@ export interface GuideSection {
 }
 
 export const GUIDE_INTRO =
-  "你能看到这块面板,说明第一道门已经过了。下面这条路负责第二件事:让**你自己电脑上的 Codex / Claude Code** 接进这套体系,能领卡、能查记忆、能建项目。";
+  "把**你自己机器上的 Claude Code / Codex** 接上这个脑:两条命令,**不 clone 任何仓库、不进 tailnet**。接完你就有卡可领、有记忆可查、学到的能沉淀回来。";
 
 export const GUIDE: GuideSection[] = [
   {
     id: "prereq",
     step: "0",
-    title: "先找创始人要这四样",
-    why: "这四样都卡在信任边界上,不是流程繁琐 —— 它们**自助不了**,先要到手再往下走,否则第 1 步就会卡住。",
+    title: "先要到这两样",
+    why: "它们卡在信任边界上,自助不了;其余一切都能从脑自动拉下来。",
     blocks: [
       {
         kind: "list",
         items: [
-          "**tailnet 邀请**(Tailscale)+ 大脑机的 tailnet IP(下文的 `OC_TS_IP`)",
-          "**准入 token** —— 私域 `dumper/admission.py generate` 生成,明文只出现一次,拿到就存好",
-          "**你的 role 名**(例:`dev-codex`)与要接的**看板 slug**",
-          "`one-creator` repo 的读权限",
+          "**脑端点**(下文 `$OC_BRAIN`)—— 一个地址,装机和干活都从这进",
+          "**准入 token** —— 私域 `dumper/admission.py generate` 产出,明文只出现一次",
         ],
       },
       {
         kind: "text",
-        text: "token 的明文**只在生成那一刻存在**:私域只留 sha256,公网侧拿到的也只是一堆 hash。所以它丢了不能找回,只能请创始人吊销重发。",
+        text: "**不用 tailnet 邀请,也不用 repo 权限**:自 ADR-0072 起跨域主路是隧道,tailnet 只存在于「网关 ↔ 大脑」那一段;装备是从脑拉的,不是 clone 来的。",
+      },
+      {
+        kind: "text",
+        text: "token 明文**只在生成那一刻存在**,私域只留 sha256。丢了找不回,只能请创始人吊销重发。",
       },
     ],
   },
 
   {
-    id: "hand",
+    id: "install",
     step: "1",
-    title: "把手装上",
-    why: "手是执行层,随时可换。所以这一步只做**物化**,不让你手写任何规则文件 —— 手写的东西一定会和 repo 漂移。",
+    title: "装",
+    why: "`oc` 是你唯一要碰的命令。它只**检测**你的手、绝不搬运凭证 —— 搬凭证是封号线。",
     blocks: [
-      { kind: "text", text: "**Codex(可自助)**" },
+      { kind: "text", text: "前提:你自己的 Claude Code 或 Codex 已装好并登录。" },
       {
         kind: "code",
-        code: `mkdir -p ~/oc && cd ~/oc
-git clone git@github.com:CarterShi01/one-creator.git && cd one-creator
-
-# 物化工作模式:AGENTS.md + skills + MCP 注册,一次搞定
-OC_TS_IP=<大脑机 tailnet IP> OC_BRAIN_PORT=8930 \\
-  bash team/materialize/compile/codex/apply.sh`,
+        code: `curl -fsSL $OC_BRAIN/oc | sh`,
       },
       {
         kind: "text",
-        text: "`apply.sh` 生成的东西**不要手改**:下次物化会覆盖。要改就回 `team/core/` 改声明,让它重新编译下来。",
-      },
-      { kind: "text", text: "**Claude Code(找创始人开)**" },
-      {
-        kind: "text",
-        text: "它跑在中心 Hermes 容器里,不是你本机装的一份;凭据也在容器里(`hermes-home/claude-code/`)。你要做的只是确认自己有没有被开通。",
-      },
-      {
-        kind: "warn",
-        text: "别用 `--dangerously-skip-permissions` —— Hermes 会直接杀掉进程。要放权就显式列:`--allowedTools \"Read,Edit,Bash\"`。",
+        text: "一行落到 `~/.local/bin/oc`,**脑地址烙在脚本里**,后面零 env。烙的若是内网地址,用 `OC_BRAIN` 覆盖。",
       },
     ],
   },
 
   {
-    id: "mcp",
+    id: "join",
     step: "2",
-    title: "接上 brain-mcp",
-    why: "这是手和大脑之间**唯一**的线。接上之后你才有卡可领、有记忆可查;接不上就只能靠人转述,那等于没接入。",
+    title: "接",
+    why: "接入的判据是项目目录里的**锚**,不是目录名。没锚的目录 OC 完全静默 —— 和原生 Claude Code 一模一样,不会污染你别的项目。",
     blocks: [
       {
         kind: "code",
-        code: `codex mcp add brain-mcp --url http://$OC_TS_IP:8930/mcp
-
-# 验:应当列出 9 个意图工具
-codex mcp list && codex mcp get brain-mcp`,
+        code: `cd <你的项目目录>
+oc join        # slug 默认取目录名
+oc doctor      # 全绿再往下`,
       },
       {
         kind: "text",
-        text: "**瘦手的 9 个工具**:`work_next` · `work_context` · `work_signal` · `work_alive` · `work_report` · `learn_deposit` · `recall_memory` · `recall_notebook` · `recall_board`",
+        text: "`join` 会:拉装备(四条命令 / 角色 / hooks / MCP 注册)→ 建 `.oc/project` 锚 → 在脑侧登记项目与看板。声明变了跑 `oc sync`,想看哪儿不对跑 `oc doctor`。",
       },
       {
         kind: "text",
-        text: "看不到 `team_surface` / `team_commit` / `team_roster` 是**正常的**:那三个只在 cockpit 面(`:8932`)。瘦手对团队盘子失明是设计,不是你配漏了 —— 少一份全局视野,就少一次自作主张的越权。",
+        text: "装下来的东西**不要手改**,`sync` 会覆盖 —— 它们是从 repo 声明编译出来的投影。",
       },
       {
         kind: "warn",
-        text: "认证目前**只有 tailnet 这层网络准入**,没有应用层 token。所以进不了 tailnet = 接不上 brain-mcp,没有绕路。",
+        text: "**当前缺口**:`oc` 还不会带 `Authorization` 头,经公网网关会 401。补上之前:在 tailnet 内用 `OC_BRAIN=http://<脑 IP>:8930`,或请创始人在脑侧代跑一次。",
       },
     ],
   },
 
   {
-    id: "bundle",
+    id: "surface",
     step: "3",
-    title: "拉你自己的 team bundle",
-    why: "bundle 里是 skills / profile / MCP 注册表 —— 思维资产本身。它不含密钥,但**不含密钥不等于可公开**,所以这条路必须带 token。",
+    title: "用:四条斜杠命令",
+    why: "这四条就是你跟脑打交道的**全部入口**。`work_next` / `run_id` / squad 那些是手内部的机制,不用你记、也不该出现在你面前。",
     blocks: [
-      { kind: "text", text: "这条走公网,**不需要进 tailnet**:" },
       {
-        kind: "code",
-        code: `export OC_ACCESS_TOKEN='<创始人给你的 token>'
-export OC_COCKPIT='https://<面板域名>'
-
-# 看有哪些手的 bundle
-curl -H "Authorization: Bearer $OC_ACCESS_TOKEN" $OC_COCKPIT/bundles
-
-# 看清单(version 是内容哈希,也是缓存失效键)
-curl -H "Authorization: Bearer $OC_ACCESS_TOKEN" $OC_COCKPIT/bundles/dev-codex/manifest
-
-# 拉全量并解到手的配置目录
-curl -H "Authorization: Bearer $OC_ACCESS_TOKEN" \\
-  $OC_COCKPIT/bundles/dev-codex.tar.gz | tar -xzf - -C ~/.codex/`,
+        kind: "list",
+        items: [
+          "`/work` —— 领脑派给你的卡 → 干 → 交回进度(`/work plan <目标>` 把目标拆成卡落到看板)",
+          "`/team` —— 看 / 问「这活该谁干」;`/team enable <资源>` 给这只手配能力,**同会话即时生效**",
+          "`/learn` —— 把这次学到的沉淀回脑;换机、换会话、换一只手都还在",
+          "`/brain` —— 只读手册:这只手被加了什么、怎么用、去哪操作",
+        ],
       },
       {
         kind: "text",
-        text: "下发是**全量**的,不切子集:本地的运行期开关要有米可炊,先给全再在运行期收。",
+        text: "**第一次就敲** `/brain` —— 它是自助上手入口,会照着你当前真实加载的工具面讲,不背旧值。",
+      },
+      {
+        kind: "text",
+        text: "两条底线心里有数就行:① **看板只有脑能改**,你这只手只报「干完了 / 卡住了」,所以多手并行也乱不了;② 会改东西、对外、花钱的动作走安全门,**撞门会停下来等你点头**。",
+      },
+      {
+        kind: "text",
+        text: "干活默认**不上板**:单人、当场、一气呵成的活直接聊就行。只有跨边界(跨时间 / 跨手 / 要人看见)才值得付上板的协调成本。",
+      },      {
+        kind: "warn",
+        text: "Claude Code 别用 `--dangerously-skip-permissions` —— Hermes 会直接杀进程。要放权就显式列:`--allowedTools \"Read,Edit,Bash\"`。",
+      },    ],
+  },
+
+  {
+    id: "scope",
+    step: "4",
+    title: "你这只手看得见什么",
+    why: "先知道边界,才不会把「调不到」当成「配错了」。",
+    blocks: [
+      {
+        kind: "text",
+        text: "**打工手**(接 `:8930`)只有执行 + 只读:领卡干卡、查记忆 / 笔记 / **自己的**卡、只读团队咨询。整板视野、team 写、看板原语都不在这一面(ADR-0011/0041)。",
+      },
+      {
+        kind: "text",
+        text: "所以打工手上跑 `/work plan`、`/team discuss` 会如实回你「不在本面」—— 那是设计,不是配漏了。少一份全局视野,就少一次自作主张的越权。",
       },
       {
         kind: "warn",
-        text: "**还没做好**:公网侧没有 squad 端点,所以运行期的资源门目前**只在私域生效**。你在公网拿到的就是全量,别以为它已经被收窄过。",
+        text: "公网网关目前直连**座舱面**且未收窄工具集(ADR-0072 ③,创始人裁定先全开)。你从公网可能看到全部工具 —— **能看见不等于该调用**,越权调用在私域留审计。",
       },
     ],
   },
 
   {
     id: "project",
-    step: "4",
-    title: "建一个项目",
-    why: "一切皆项目:个人成长、笔记、日常和创业在这里是**平级**的。项目是这套体系的基本单位 —— 记忆按它分区,卡按它归属,派活按它路由。",
+    step: "5",
+    title: "开一条新线",
+    why: "一切皆项目 —— 记忆按它分区、卡按它归属、派活按它路由。个人成长、笔记、创业在这里是平级的。",
     blocks: [
-      { kind: "text", text: "声明层是一个文件、一次 PR:" },
       {
-        kind: "code",
-        code: `# project/core/<slug>.yaml
-slug: my-project
-title: My Project
-category: lab              # 取值见 project/core/labels.yaml
-division: engineering      # 必须在 team/core/labels.yaml 里存在
-exposure: private          # private | public
-description: >
-  这一段是**路由面** —— 派活的大脑读它来决定找谁。
-  写清楚:做什么、关键决策、当前风险。写虚了就会被派错人。`,
+        kind: "text",
+        text: "**新项目 = 在新目录里再跑一次** `oc join <slug>`。锚、脑侧登记、看板都会一并建好,不用申请、不用等人。",
       },
       {
         kind: "text",
-        text: "**三层别混**:① 声明层 `project/core/<slug>.yaml`(人写、慢变、进 git)② 运行态在 brain-mcp(机器写、快变:记忆、卡、squad)③ 每只手的物化落点(本地、随时可丢)。往 ① 里塞运行态,是这套体系最常见的走形。",
+        text: "要让它进**派活路由**(大脑读描述决定找谁),还需要创始人在 `project/core/<slug>.yaml` 里补一条声明 —— 那是治理层,走 PR + CI。",
       },
       {
         kind: "warn",
-        text: "`exposure: public` 是**单向门**:内容一旦上了公网,在 git 里改回 private 也召不回来。这一栏想清楚再填。",
-      },
-      { kind: "text", text: "提 PR 后 CI 会校验 schema 与一致性(比如 `division` 必须真实存在)。" },
-    ],
-  },
-
-  {
-    id: "first-card",
-    step: "5",
-    title: "领第一张卡",
-    why: "这套体系的协作单位是卡,不是聊天记录。走完这一圈,你就算真的接进来了。",
-    blocks: [
-      {
-        kind: "code",
-        code: `work_next(role='dev-codex', board='<看板 slug>')
-work_context(run_id)          # 卡的全文 + 附件
-# ……干活……
-work_signal(run_id, sig='done', result=...)`,
-      },
-      {
-        kind: "list",
-        items: [
-          "干不动就 `sig='blocked'`,**别憋着** —— 卡卡在你手里不动,看板上看不出来,那是最贵的一种失败",
-          "怀疑卡已被取消:`work_alive(run_id)`,别把功夫花在一张废卡上",
-          "学到了**跨任务仍成立**的结论:`learn_deposit` 回流;只对这一张卡成立的,留在卡里就行",
-        ],
+        text: "声明里的 `exposure: public` 是**单向门**:内容一旦上了公网,在 git 里改回 private 也召不回来。",
       },
     ],
   },
@@ -211,22 +187,24 @@ work_signal(run_id, sig='done', result=...)`,
     title: "边界:这些你现在做不了",
     why: "写出来是为了让你**不用去试**。做不到的事被含糊掉,试半天才发现,比直说贵得多。",
     blocks: [
+      { kind: "text", text: "**权限外**(找创始人):" },
       {
         kind: "list",
         items: [
-          "改 `team/core/`(团队治理在创始人手里,走 roster + CI)",
-          "生成或吊销准入 token(私域 `dumper/admission.py`)",
-          "tailnet 成员管理",
-          "在这块公网面板上执行看板动作(放行/解阻)—— 面板只给你 `action_ref` 指路,动作要去私域控制面做",
+          "改 `team/core/` —— 团队治理走 roster + CI",
+          "生成 / 吊销准入 token(私域 `dumper/admission.py`)",
+          "在这块面板上执行看板动作 —— 面板只给 `action_ref` 指路,动作在私域控制面做",
         ],
       },
-      { kind: "text", text: "**还没做好的**(别照着规划文档配):" },
+      { kind: "text", text: "**还没做好**(别照着规划文档配):" },
       {
         kind: "list",
         items: [
-          "公网侧的 squad 资源门",
-          "每只手的 project 物化适配器(声明层已就绪,适配器还没写全)",
-          "doctor 的漂移检测",
+          "`oc` 不带准入头 → 经公网网关的 bundle 拉取会 401(见第 2 步)",
+          "公网侧没有 squad 资源门:bundle 是全量下发,运行期收窄**只在私域生效**",
+          "`/bundle/` 白名单目前只有 `cc` 与 `codex`;别的手还没有物化适配器",
+          "没有退出动词(`oc leave` 尚未实现)—— 要抹掉本机的 OC 痕迹得跑 `e2e/scenarios/lib/wipe.sh`",
+          "私域不可达 = 公网面板与手面**完全不可用**,没有降级缓存(ADR-0072 自觉接受的代价)",
         ],
       },
     ],
