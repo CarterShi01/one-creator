@@ -3,8 +3,14 @@ import { StockExpander } from "./StockExpander";
 import type { InfraCapability, InfraGroup } from "../types";
 
 /**
- * 基建域(§7):每个 InfraGroup 默认只渲染 `health==="red" || critical` 的 items(异常优先),
+ * 基建域(§7):每个 InfraGroup 默认只渲染 `health==="red"` 的 items(异常优先),
  * 其余存量进该类"查看存量(N)→"。
+ *
+ * **偏离 brief §7 字面一处(创始人 2026-07-26 裁决)**:原文写"默认只渲染
+ * `health==="red" || critical`",但 system.yaml 里承重(critical)机制有 13 条,照字面会在
+ * 基建域首屏铺 13 张**健康的**承重卡 —— 这与同一节的"第一屏主条目 ≤ ~7±2"和法则
+ * "绝不铺库存"直接打架。取"异常优先"的本意:**只有红的才是需要你的**;承重但健康的
+ * 属存量,进折叠(承重身份仍以「承重」chip 呈现,红时按 critical severity 驱动域徽标)。
  *
  * 每个能力原子渲染 §3 的两组同构字段:
  *   说明书(静态)   layer · domain · declared_in · recover_how
@@ -17,8 +23,8 @@ export function InfraDomain({ groups }: { groups: InfraGroup[] }) {
       <DomainHeading title="基础设施" hint="能力注册表 · 异常优先,存量进展开" />
 
       {groups.map((g) => {
-        const priority = g.items.filter((i) => i.health === "red" || i.critical);
-        const rest = g.items.filter((i) => !(i.health === "red" || i.critical));
+        const priority = g.items.filter((i) => i.health === "red");
+        const rest = g.items.filter((i) => i.health !== "red");
 
         return (
           <div key={g.category} className="grid gap-2">
