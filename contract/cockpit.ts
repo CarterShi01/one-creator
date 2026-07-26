@@ -74,9 +74,19 @@ export interface ProjectCard {
   exposure?: "private" | "public"; // ADR-0066 单向门
   board?: string;
   attention?: { severity: Severity; note: string }; // 有才需你 → 驱动域徽标;无则默认不显示
-  running: number;
-  blocked: number;
-  ready: number; // 实例数;仅在项目下钻里显示,绝不进导航
+  /**
+   * 实例数(库存,**只在项目下钻里显示,绝不进导航徽标** —— 徽标只回答"有几条需要你")。
+   *
+   * ★ **`null` = 不知道,`0` = 确实没有。二者语义不同,前端必须区分:null 显示 "—"。**
+   *
+   * 为什么值得为此改契约(brief B5):看板此前是**整板快照**,只有恰好等于
+   * `pipeline.board` 的那个项目拿得到真数,其余全被写成 0。把"不知道"编码成 0,
+   * 会让下游(project-learner)看到"这个目标份额 0%"就建议你砍掉它 ——
+   * 而事实只是看板没接线。**这不是洁癖,是它会开出错误的方子。**
+   */
+  running: number | null;
+  blocked: number | null;
+  ready: number | null;
   /**
    * ADR-0065 裁决 A:**实例归项目**。正在跑的 cron、正在干活的手、某条 workflow,
    * 都是"某个项目在动用某项能力",所以它们的落点在这里,不在基础设施

@@ -177,9 +177,12 @@ export const fixture = {
           substrate: "t2",
           description:
             "传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染;多供应商调用、不自训模型;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景(1 orchestrator + N worker via 看板的原型)。合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 —— 一律 HITL + 专业 SaaS,不做 agent。",
-          running: 0,
-          blocked: 0,
-          ready: 0,
+          // ★ null = 该项目的看板不在快照里(**不知道**),与上面 one-creator 的真数字、
+          //   以及下面 idea-factory 的真 0 三者并存 —— 前端必须把它们渲染成三种不同的东西。
+          //   没有这条样例,"卡 —" 那条分支就永远没人走过(brief B5 §8 F)。
+          running: null,
+          blocked: null,
+          ready: null,
           memory_ref: { label: "projects/monge-ai/memory.md", href: "memory://monge-ai" },
         },
       ],

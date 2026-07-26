@@ -107,11 +107,17 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
 
   const stats = useMemo(() => {
     const instances = all.flatMap((p) => p.instances ?? []);
+    // ★ null = 不知道,不是 0。聚合只能加**已知**的,并把“有几个项目不知道”说出来 ——
+    // 把 null 当 0 加进去,就把“看板没接线”渲染成了“一切都很安静”。
+    const unknown = all.filter((p) => p.running == null).length;
+    const sum = (pick: (p: ProjectCardData) => number | null) =>
+      all.reduce((n, p) => n + (pick(p) ?? 0), 0);
     return {
       total: all.length,
-      running: instances.filter((i) => i.state === "running").length + all.reduce((n, p) => n + p.running, 0),
+      unknown,
+      running: instances.filter((i) => i.state === "running").length + sum((p) => p.running),
       blocked: instances.filter((i) => i.state === "blocked" || i.state === "dead").length +
-        all.reduce((n, p) => n + p.blocked, 0),
+        sum((p) => p.blocked),
       attention: all.filter((p) => p.attention).length,
     };
   }, [all]);
@@ -124,7 +130,13 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
 
       <div className="oc-statstrip">
         <Stat label="项目" value={stats.total} />
-        <Stat label="在跑实例" value={stats.running} note="cron / workflow / 手 / 卡" />
+        <Stat
+          label="在跑实例"
+          value={stats.running}
+          note={stats.unknown > 0
+            ? `cron / workflow / 手 / 卡；${stats.unknown} 个项目看板未接线,未计入`
+            : "cron / workflow / 手 / 卡"}
+        />
         <Stat label="卡住" value={stats.blocked} tone={stats.blocked > 0} />
         <Stat label="需要你" value={stats.attention} tone={stats.attention > 0} />
       </div>
@@ -209,7 +221,11 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
 function ProjectTile({ project, query }: { project: ProjectCardData; query: string }) {
   const tone = project.attention ? SEVERITY_COLOR[project.attention.severity] : null;
   const instances = project.instances ?? [];
-  const cards = project.running + project.blocked + project.ready;
+  // ★ null = 看板未接线(不知道)；0 = 确实没卡。两者必须分开渲染。
+  const cardsKnown = project.running != null;
+  const cards = cardsKnown
+    ? (project.running ?? 0) + (project.blocked ?? 0) + (project.ready ?? 0)
+    : null;
 
   return (
     <article
@@ -254,9 +270,14 @@ function ProjectTile({ project, query }: { project: ProjectCardData; query: stri
       </div>
 
       {/* 裁决 A:实例归项目 */}
-      {(instances.length > 0 || cards > 0) && (
+      {(instances.length > 0 || !cardsKnown || (cards ?? 0) > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2 text-[11px]" style={{ borderColor: "var(--line)" }}>
-          {cards > 0 && (
+          {!cardsKnown && (
+            <span className="mono" style={{ color: "var(--muted)" }} title="该项目的看板不在快照里 —— 不知道,不是没有">
+              卡 —
+            </span>
+          )}
+          {cardsKnown && (cards ?? 0) > 0 && (
             <span className="mono" style={{ color: "var(--muted)" }} title="看板卡:在跑 / 阻塞 / 待办">
               卡 {project.running} 跑 · {project.blocked} 阻 · {project.ready} 待
             </span>

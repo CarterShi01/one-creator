@@ -190,11 +190,29 @@ function toProjectCard(
   pipeline: BrainSnapshot["work_pipeline"],
   messages: MessageItem[],
 ): ProjectCard {
-  // 看板目前是整板快照、未按项目切(PLAN §7 未决 5):只有 board 对得上才认这份计数,
-  // 对不上就是 0 —— 不把别的项目的实例算到这个项目头上。
-  const mine = pipeline?.board && rec.board === pipeline.board;
+  // 看板按项目切(brief B5):优先用 `snap.boards` 按项目自己的 board 取。
+  //
+  // 三种"拿不到"必须与"确实是 0"区分开 —— 全部给 null:
+  //   · snap.boards === null      看板不可达(私域查不了)
+  //   · snap.boards[board] 缺席   该板不在快照里
+  //   · snap.boards === undefined 私域还没升级 → 回落旧的 mine 逻辑,但"对不上"那支
+  //                               从 0 改成 null(这一改本身就修掉了旧逻辑的一半病)
+  const board = rec.board ?? rec.slug;
+  const bs = snap.boards === undefined ? undefined : (snap.boards?.[board] ?? null);
+  const legacyMine = pipeline?.board && rec.board === pipeline.board;
 
-  const related = messages.filter((m) => m.evidence_ref.href.includes(`/${rec.board ?? rec.slug}/`));
+  const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> =
+    bs != null
+      ? { running: bs.running.length, blocked: bs.blocked.length, ready: bs.ready.length }
+      : snap.boards === undefined && legacyMine
+        ? {
+            running: pipeline.running?.length ?? 0,
+            blocked: pipeline.blocked?.length ?? 0,
+            ready: pipeline.ready?.length ?? 0,
+          }
+        : { running: null, blocked: null, ready: null };
+
+  const related = messages.filter((m) => m.evidence_ref.href.includes(`/${board}/`));
   const worst = related.reduce<MessageItem | null>(
     (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
     null,
@@ -213,9 +231,7 @@ function toProjectCard(
     exposure: rec.exposure,
     board: rec.board,
     attention: worst ? { severity: worst.severity, note: worst.summary } : undefined,
-    running: mine ? (pipeline.running?.length ?? 0) : 0,
-    blocked: mine ? (pipeline.blocked?.length ?? 0) : 0,
-    ready: mine ? (pipeline.ready?.length ?? 0) : 0,
+    ...counts,
     // 裁决 A:实例归项目。dumper 未接就是 undefined —— 空着,不猜、不填假值
     instances: rec.instances?.map((i) => ({
       kind: (["cron", "workflow", "hand", "card"].includes(i.kind) ? i.kind : "card") as ProjectInstance["kind"],

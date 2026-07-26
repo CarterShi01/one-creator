@@ -30,6 +30,17 @@ export interface BrainSnapshot {
 
   decision_queue: DecisionItem[];
   work_pipeline: WorkPipeline;
+  /**
+   * 每块板的卡状态 + 时间维度(ADR-0065 裁决 A · brief B5)。
+   *
+   * `work_pipeline` 是**单块板**的快照 —— 于是只有恰好等于 `pipeline.board`
+   * 那个项目拿得到真数,其余全是 0,而 0 与“不知道”在类型上分不开。
+   * 有了这一项,投影侧能按项目自己的 board 取。
+   *
+   * ★ `null` = 看板不可达(查不了)；`{}` = 查过了、一块板都没有；
+   * 缺省 = 私域还没升级。**三者语义不同,投影层靠它们决定给 0 还是给 null。**
+   */
+  boards?: Record<string, BoardState> | null;
   cost: Record<string, unknown>;
   health: { components: HealthComponent[]; summary?: { total: number; red: number; critical_red: number } };
   infra: { buckets: Record<string, InfraAtom[]> };
@@ -120,6 +131,20 @@ export interface WorkPipeline {
   recent_events: { id: number; card: number; kind: string; created_at: string; need?: string }[];
 }
 
+/**
+ * 一块看板的状态(brief B5)。只出**卡 id 与时间戳** ——
+ * 项目频道要的是“有几张、多久没动”,不是“谁在干什么”(那是看板自己的面)。
+ */
+export interface BoardState {
+  running: string[];
+  blocked: string[];
+  ready: string[];
+  /** 最老一张**仍处于 blocked** 的卡被 block 的时间。无则 null。 */
+  oldest_blocked_at?: string | null;
+  /** 该板最后一次事件时间 = “多久没动”的唯一信号(卡上没有时间戳)。无则 null。 */
+  last_move_at?: string | null;
+}
+
 export interface HealthComponent {
   name: string;
   layer?: string;
@@ -161,7 +186,11 @@ export interface ProjectRecord {
    * ADR-0065 裁决 A 的落点:该项目**正在动用**的实例(cron / workflow / 手)。
    * 快照未产出时缺省 —— 项目卡就只显示看板计数,不造数据。
    */
-  instances?: { kind: string; name: string; state: string; detail?: string }[];
+  instances?: {
+    kind: string; name: string; state: string; detail?: string;
+    /** 最后一次活动时间 —— checkup 算 idle_days 的输入之一。拿不到就 null。 */
+    last_active_at?: string | null;
+  }[];
 }
 
 export interface IndexEntry {
