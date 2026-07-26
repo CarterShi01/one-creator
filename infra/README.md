@@ -9,6 +9,7 @@
 | 组件 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|
 | `docker-daemon` | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
+| `host-cron-bus-sync` | cockpit |  | dumper/cron.sh | crontab 加行:*/10 * * * * <repo>/dumper/cron.sh >> /tmp/oc-bus-sync.log 2>&1 |
 | `host-cron-doctor` | substrate |  | infra/ops/doctor.py | crontab 加行:0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1 |
 | `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
@@ -27,6 +28,7 @@
 | `brain-mcp` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `brain-mcp-orchestrator` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `cli-proxy-api` | router | ★ | docker-compose.yml | infra/ops/up.sh |
+| `cockpit-data-endpoint` | brain |  | brain-mcp/serve/cockpit_routes.py | 看 dumper 各 adapter 是否可用(python3 dumper/dump.py --selftest);brain-mcp 重启 |
 | `derper` | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
 | `hermes-agent` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
@@ -57,6 +59,7 @@
 
 | 组件 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|
+| `cross-domain-audit` | brain |  | brain-mcp/gate/audit.py | 确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点 |
 | `hermes-home` | brain-memory | ★ | hermes-home | git clone one-creator-notebook 恢复(记忆/skill/profile/cron) |
 | `kanban-db` | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
 | `lark-credentials` | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 hermes-home/.env |

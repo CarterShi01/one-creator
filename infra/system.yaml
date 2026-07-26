@@ -299,6 +299,28 @@ components:
     # 与 records-substrate-drift 的【声明 ↔ 现实】互补(后者查 substrate 推导缓存,仍成立)。
     doctor: { check: "cmd:python3 project/materialize/compile/apply.py --drift" }
     recovery: { how: "对漂移项目重跑 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>", data: none }
+  - name: cockpit-data-endpoint
+    layer: compose
+    area: brain
+    category: mechanism
+    domain: io-access
+    declared_in: brain-mcp/serve/cockpit_routes.py
+    critical: false   # 面板数据面;挂了创始人看不到公网面板,但手/私域不受影响
+    # ADR 0072:跨域主路换隧道后,公网 api/ 穿隧道向这条路由要快照(不再读 bus)。
+    # 探针只碰 /cockpit/health(恒定极轻、不触数据源),不测 snapshot 构建本身 —— 那由 dumper 自检守。
+    doctor: { check: "cmd:python3 brain-mcp/serve/cockpit_routes.py" }
+    recovery: { how: "看 dumper 各 adapter 是否可用(python3 dumper/dump.py --selftest);brain-mcp 重启", data: none }
+  - name: cross-domain-audit
+    layer: data-store
+    area: brain
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: brain-mcp/gate/audit.py
+    critical: false
+    # ADR 0072 §五缓解 4:来自公网网关的每次调用都要留痕(工具/路径 + 透传身份 + 来源 IP)。
+    # 落 hermes-home/audit/cross-domain.jsonl,随 hermes-home 的 git 备份。
+    doctor: { check: "cmd:python3 brain-mcp/gate/audit.py" }
+    recovery: { how: "确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点", data: "git 备份 ✓(随 hermes-home)" }
   - name: kanban-db
     layer: data-store
     area: kanban

@@ -39,6 +39,8 @@ import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/di
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
+import cockpit_routes  # noqa: E402  (ADR 0072: 人面数据端点 —— 只读 GET /cockpit/snapshot,公网面板穿隧道取)
+import audit as AUDIT  # noqa: E402  (ADR 0072: 跨域调用审计 —— ASGI 中间件,不碰任何工具实现)
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -92,6 +94,9 @@ team_read.register(mcp, io=_io, persona=_per)
 # 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)
+# 人面数据端点(ADR 0072):只读 GET /cockpit/snapshot·/cockpit/health —— 公网 api/ 穿隧道拿快照。
+# 同样不占 MCP 工具面、不破失明;内部复用 dumper/snapshot.py(换入口续用,非废弃)。
+cockpit_routes.register(mcp)
 # team 写/编排(commit/discuss)+ squad 管理 = cockpit-only(单写者 ADR 0009;worker 失明:wire 上连出现都不出现)。
 # 控制中心(模式 B):落卡/议事 → intent/control/dispatch。
 if PERSONA.TEAM_INTENTS <= _surface:
@@ -103,6 +108,11 @@ if PERSONA.DEMOTED <= _surface:
 
 if __name__ == "__main__":
     if _TRANSPORT == "http":
-        mcp.run(transport="streamable-http")   # 服务:漫游 CC 经 tailnet 连
+        # ADR 0072:隧道打通后会收到来自公网网关的调用 —— 审计中间件包在最外层,
+        # 一处看全部请求(/mcp 与 /cockpit/* 全覆盖),**不必碰任何一个工具实现**。
+        # 只记录不拒绝:能力边界仍归 gate/persona.py 的 surface 门。
+        import uvicorn
+        _app = AUDIT.middleware(mcp.streamable_http_app())
+        uvicorn.run(_app, host=_HOST, port=_PORT)
     else:
         mcp.run()                              # stdio:同机 / selftest
