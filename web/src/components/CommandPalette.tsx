@@ -5,7 +5,10 @@ import { DOMAINS, GUIDES, type NavKey } from "../nav";
 /**
  * Bot = ⌘K 召唤式 command palette(§2)——**不常驻**。它是问系统 + 导航,不是聊天窗。
  *
- * 安全语义要摆在人眼前(§9 M5 验收):答案区脚注写死"来自快照,不回连私域"。
+ * 安全语义要摆在人眼前(§9 M5 验收):答案区脚注写死"只来自快照、不含记忆正文与凭据"。
+ *   → 原文写的是"不回连私域"。ADR 0072 后面板本身就是穿隧道取数的,那句话作为整体描述已不成立;
+ *     但“看不到记忆正文”仍属实(实测:快照全文无 content/excerpt/body 任一字段)。
+ *     摆在人眼前的安全声明宁可说得窄,不能说错。
  * 这不是免责声明,是**在告诉创始人这份答案的证据边界在哪** —— 它看不到正文,所以别拿它当记忆检索。
  *
  * a11y:Esc 关 · 焦点陷阱 · 全程键盘可达(M7 再统一过一遍对比度与 reduced-motion)。
@@ -234,7 +237,7 @@ export function CommandPalette({
                 className="m-0 border-t border-dashed pt-2.5 text-[11px]"
                 style={{ borderColor: "var(--line)", color: "var(--muted)" }}
               >
-                答案来自快照,不回连私域 —— 它看不到记忆正文与凭据
+                答案只来自快照 —— 快照是 metadata,不含记忆正文与凭据
                 {state.result.sources_used.length > 0 && ` · 用到的源:${state.result.sources_used.join(" · ")}`}
               </p>
             </div>

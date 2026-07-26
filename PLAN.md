@@ -125,8 +125,12 @@ authority:
   (`infra/` / `hermes-home` 引用 / 全部 ADR)拖上公网。系统接入(nginx 站点 / 部署 compose / bus glue)
   按 `notebook` 先例归 one-creator 的 `infra/`。
 - **前端**:Next.js 14 App Router + TypeScript + Tailwind + shadcn/ui。
-- **同步节奏**:bus **10 分钟**一次。飞书推送是以后的事,现在不绑。
-- **bot 底座**:**只吃 bus 快照 + 公网就近调用的 LLM**。**不复用 Hermes persona、不回连私域**
+- **同步节奏**:~~bus **10 分钟**一次~~ → **无同步节奏**:隧道现取,面板要什么当场向私域要
+  (ADR 0072 终态;bus 已完全退出)。飞书推送是以后的事,现在不绑。
+- **bot 底座**:**只吃已取到的快照 + 公网就近调用的 LLM**。**不复用 Hermes persona**
+  (ADR 0063;`opc-cockpit.md` §3.4 原"复用 Hermes 创始人 persona(:8932)"已作废)。bot 因此没有人格皮。
+  > 注(ADR 0072):原文写"只吃 **bus** 快照、不回连私域"。隧道方案下快照本身就是穿隧道现取的,
+  > "不回连私域"作为面板整体的描述已不成立;仍成立的是更窄的一句:**ask 本身不发起对私域的调用**。
   (ADR-0063;`opc-cockpit.md` §3.4 原"复用 Hermes 创始人 persona(:8932)"已作废)。bot 因此没有人格皮。
 - **包分层**:**五个包平级在仓库根**(`panel / web / gateway / contract / shared`),
   **不再套 `opc/` 一层**(创始人定,2026-07-26)。两个理由:仓库名已是 `oc-cockpit`,

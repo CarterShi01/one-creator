@@ -8,7 +8,8 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 
 ## 它是什么 / 不是什么
 
-- **是**:面板的取数与意图受理。经隧道向私域大脑要 `CockpitSnapshot`(§3),隧道断了才落回 bus 快照。
+- **是**:面板的取数与意图受理。经隧道向私域大脑要 `CockpitSnapshot`(§3)。
+  隧道断了就 **503**—— 不再有 bus 兜底(ADR 0072 终态):陈数据对一台做决策的面板比报错危险。
 - **不是**:真相源,也不是**第二道闸**。它不持有数据、不做裁决;
   意图一律转成私域工具调用,准入与校验都由私域说了算,拒绝理由原样透传(ADR-0072)。
 
@@ -49,7 +50,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `OC_PANEL_PORT` | `8787` | |
-| `OC_BUS_DIR` | `../oc-cockpit-bus` | bus 本地 checkout。用 **repo 级 deploy key**(PLAN §7.5),严禁账号级 key |
+| `OC_BRAIN_URL` | 空 | ★ 私域 brain-mcp 根(隧道另一端)。**不配 = 面板取不到任何数据**(503),因为已无 bus 兜底 |
 | `OC_ACCESS_TOKENS` | 空 | 逗号分隔。机器面的锁。**与登录双双留空 = 开发模式不设防** |
 | `OC_LOGIN_USER` | 空 | 面板用户名。**与密码同时非空才启用登录**(只配一半 = 没配) |
 | `OC_LOGIN_PASSWORD` | 空 | 面板密码。明文只存在这台机的环境变量里,不进仓库/快照/私域 |
@@ -115,7 +116,7 @@ OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/panel/sr
 
 ```bash
 npm install && npm run build
-OC_BUS_DIR=/srv/oc-cockpit-bus OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强密码>' node dist/panel/src/server.js
+OC_BRAIN_URL=http://100.x.x.x:8932 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强密码>' node dist/panel/src/server.js
 ```
 
 启动日志会直接报出守的是哪几把锁(`准入=登录+token` / `开发模式(未设准入)`)——

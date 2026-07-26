@@ -103,14 +103,30 @@ export function ask(q: string): Promise<AskResult> {
  * 契约镜像见 `contract/intent.ts`;改字段先回私域对齐。
  */
 export interface IntentDraft {
-  target: "team" | "memory";
-  /** 提案正文(≤20000)。memory 会经 memory_tools.write 落盘;team 落推荐台账。 */
+  target: "team" | "memory" | "project";
+  /** 提案正文(≤20000)。memory 经 memory_write 落盘;project 落 description;team 改声明。 */
   content: string;
-  /** memory 必填:逐项目记忆的项目 slug。team 可省。 */
+  /** memory/project 必填的项目 slug;team 填资源名或角色名。 */
   slug?: string;
   title?: string;
+  /** project 专用:类目(os|venture|knowledge|growth|ops|lab)。 */
+  category?: string;
+  /** project/team 可选:分工维度,值域由 team/core/labels.yaml 定。 */
+  division?: string;
+  /** team 必填:resource | role —— 决定改哪份声明。 */
+  scope?: "resource" | "role";
 }
 
-export function submitIntent(draft: IntentDraft): Promise<{ id: string; state: "submitted" }> {
+/**
+ * ★ ADR 0072 终态:**写是同步的**。穿隧道直接调私域工具,返回时已经落盘。
+ * - 成功 → `state: "applied"`,`result` 是私域工具的原样返回(含写到哪个文件)
+ * - 私域闸拒绝 → HTTP 422,`detail` 是**私域给出的真实理由**(如 category 不在值域)
+ * - 私域不可达 → HTTP 503,不再假装"已受理"落进一个没人回放的队列
+ *
+ * `"submitted"` 保留在类型里只为兼容历史快照里的旧意图记录,新链路不会产生它。
+ */
+export function submitIntent(
+  draft: IntentDraft,
+): Promise<{ id: string; state: "applied" | "submitted"; result?: unknown }> {
   return call("/api/intent", { method: "POST", body: JSON.stringify(draft) });
 }

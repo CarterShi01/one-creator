@@ -42,7 +42,7 @@ X-OC-Hand: <name>     透传【手的身份】,而非以网关身份调用
 | `OC_GATEWAY_PORT` / `OC_GATEWAY_HOST` | 默认 8790 / 0.0.0.0 |
 | `OC_ACCESS_TOKENS` | 明文 token,逗号分隔。**留空 = 开发模式不设防,公网必须设** |
 | `OC_HAND_MAP` | `tok:hand-name` 映射,逗号分隔。未映射的 token → `hand-<hash8>`(不回明文) |
-| `OC_BUS_DIR` | 仅为准入清单(`bundles/admission.json`)而存在 |
+| `OC_BRAIN_URL` | 私域 brain-mcp 根。既是转发目标,也是准入清单的来源(`GET /admission`) |
 | `OC_GATEWAY_TIMEOUT_MS` | 上游超时,默认 120s |
 
 > ★ **隧道对代码是透明的** —— 本地与生产的唯一差别就是 `OC_BRAIN_URL` 指向哪。
