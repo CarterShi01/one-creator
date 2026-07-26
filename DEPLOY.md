@@ -80,8 +80,6 @@ OC_GATEWAY_PORT=8790
 OC_PANEL_PORT=8787
 OC_ACCESS_TOKENS=<私域 admission.py generate 的明文,逗号分隔>
 OC_HAND_MAP=<tok1>:cc-mac,<tok2>:codex-win   # 不配也能跑,只是审计里看不到人话名字
-OC_FALLBACK_BUS=1                          # 隧道断时落回 bus 兜底,建议开
-OC_BUS_DIR=/srv/oc-cockpit-bus
 OC_LOGIN_USER=<面板登录名>
 OC_LOGIN_PASSWORD=<面板登录密码>
 # ⚠️ 公网部署**不要**设 OC_LOGIN_BYPASS
@@ -90,6 +88,11 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 > ★ `OC_BRAIN_URL` 是本地与生产的**唯一**差别。本地开发时它指
 > `http://127.0.0.1:8932`(mock brain),生产指 tailnet IP —— 隧道对代码完全透明。
 
+> **没有 `OC_BUS_DIR`,也没有 `OC_FALLBACK_BUS`** —— bus 已完全退出公网侧。
+> `OC_ACCESS_TOKENS` 只是**本地额外**允许的明文 token(应急用);日常发给手的 token
+> 不必写进 .env —— 网关会穿隧道向大脑要 `GET /admission` 拿 hash 清单现算比对。
+> 好处:`admission.py revoke` 之后最坏 60 秒即失效(旧链路要等 10 分钟 cron)。
+
 ---
 
 ## 出问题看这里
@@ -97,27 +100,31 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 | 症状 | 多半是 |
 |---|---|
 | `/health` 200 但 `/cockpit/*` 全 503 | ACL 没放行,或 `OC_BRAIN_URL` 的 IP 不对 |
-| 全部 401 | `OC_ACCESS_TOKENS` 没配,或与私域 `admission.py` 清单对不上 |
-| 面板有数据但很旧 | 隧道断了在吃 bus 兜底,查网关日志的 `brain unreachable` |
+| 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke` |
+| 面板直接报 503 而不是显旧数据 | **这是故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
 | 手能连但工具只有 12 个 | 连到 `:8930` 打工面了,ACL 与 `OC_BRAIN_URL` 都要指 `:8932` |
 
 ## 回滚(隧道方案可逆性设计成高)
 
 ```bash
 # 1. 删 ACL 里那条 accept(或 sudo tailscale set --shields-up)—— 隧道立即断
-# 2. 北京机 .env 去掉 OC_BRAIN_URL → panel 自动落回 bus 兜底
-# 3. 核心机恢复 dumper 的 cron → 回到 ADR 0063 的异步邮筒
+# 2. 北京机停服务 —— 面板没了隧道就没数据,这是设计而非故障
+# 3. 若真要回到邮筒模式:恢复 dumper 的 cron,并 revert oc-cockpit 侧的 bus 摘除提交
 ```
 
-`dumper` 的 `dump.py`/`apply.py`/`dump_bundle.py` **代码都还在、从未删除**,回滚只改配置不改代码。
-
-> ⚠️ **`dumper/cron.sh` 里的 `dump_bundle.py` 无论如何都别停。**
-> 它推的 `bundles/admission.json` 是**网关现在正在读的准入清单** —— 停了它,
-> 撤销的 token 不会失效、新发的 token 也进不来。它不是"邮筒时代的遗留",是当前链路的一环。
+> **2026-07-26 终态:bus 已完全退出 oc-cockpit。**
+> `panel/src/bus.ts` 已删,`OC_BUS_DIR` / `OC_FALLBACK_BUS` 已移除,
+> 准入清单改走 `GET <brain>/admission`。公网侧**不再持有任何私域数据副本**,
+> 连一份陈快照都不留。
+>
+> 私域侧 `dumper/` 的 `dump.py`/`apply.py`/`dump_bundle.py` **代码保留、从未删除**,
+> 但 **cron 已退役** —— 它们不再有任何消费方。真要回滚是一次 revert,不是改一个开关。
+>
+> 为什么摆脱 bus:隧道打通后,为了传一个 sha256 列表而挂着一个独立仓库 + 一把 deploy key
+> + 一个 10 分钟 cron,是隧道之前那个设计的纯残留。而且它让**撤销一个 token 最坏要等 10 分钟**。
 
 > **team-service 已于 2026-07-26 删除**(ADR-0072)。它曾被写成"服务二"负责 bundle 分发,
-> 但大脑自己的 `/bundle/*`、`/oc` 路由经网关直接可达,它从未被任何部署配置引用过,
-> 且 bus `bundles` 分支上从来只有 `admission.json`、没有过 bundle 本体 —— 删它不影响回滚。
+> 但大脑自己的 `/bundle/*`、`/oc` 路由经网关直接可达,它从未被任何部署配置引用过。
 
 ---
 
@@ -126,14 +133,19 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 开发机 Python 3.8 装不了 mcp SDK,故用**只 mock 传输层、业务逻辑全真**的替身:
 
 ```bash
-# 1. 私域替身(one-creator 仓)
+# 1. 私域替身(one-creator 仓) —— 它同时提供 /cockpit/snapshot、/mcp、/admission
 python3 e2e/mock/mock_brain.py --port 8932
 
-# 2. 网关
+# 2. 网关(不需要 bus 目录 —— 准入清单穿隧道取)
 cd gateway && OC_GATEWAY_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
   OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac node dist/gateway/src/server.js
 
 # 3. 面板服务
 cd panel && OC_PANEL_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8932 \
   OC_LOGIN_BYPASS=1 node dist/panel/src/server.js
+
+# 4. 想验真的准入链路(而不是 OC_ACCESS_TOKENS 那条旁路):
+#    在 one-creator 签一个临时 token,用它请求网关,用完撤销
+python3 -c "import sys;sys.path.insert(0,'dumper');import admission;print(admission.generate('tmp'))"
+python3 -c "import sys;sys.path.insert(0,'dumper');import admission;admission.revoke('tmp')"
 ```

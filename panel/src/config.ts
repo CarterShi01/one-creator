@@ -1,17 +1,12 @@
 /**
  * 面板服务配置 —— 全部经环境变量,**任何密钥都不进仓库**。
  *
- * 这台机是公网机(ADR 0062/0063):它不持任何私域凭据、不连私域。
- * 它只碰两样东西:bus 的本地 checkout(经 repo 级 deploy key,PLAN §7.5)、公网 LLM。
+ * 这台机是公网机:它不持任何私域凭据。
+ * ADR 0072 终态后它只碰两样东西:**经隧道向私域现取数据**(`OC_BRAIN_URL`,见 `tunnel.ts`)、公网 LLM。
+ * bus 那条已完全移除 —— 公网不再持有任何私域数据副本,连一份陈快照都不留。
  */
 
 import { loginEnabled, type LoginConfig } from "./session.js";
-
-function env(name: string, fallback?: string): string {
-  const v = process.env[name] ?? fallback;
-  if (v === undefined) throw new Error(`缺少必需的环境变量 ${name}`);
-  return v;
-}
 
 /**
  * 面板登录(浏览器面的锁;机器面的锁是下面的 `accessTokens`)。
@@ -33,15 +28,6 @@ const login: LoginConfig = {
 
 export const config = {
   port: Number(process.env.OC_PANEL_PORT ?? 8787),
-
-  /** bus 仓库的本地 checkout 目录(oc-cockpit-bus)。状态流读 brain 分支,意图流写 cockpit 分支。 */
-  busDir: env("OC_BUS_DIR", "../oc-cockpit-bus"),
-
-  /** 状态流快照相对 busDir 的路径(PLAN §4.1)。 */
-  snapshotPath: process.env.OC_SNAPSHOT_PATH ?? "brain/latest.json",
-
-  /** 意图队列相对 busDir 的路径(PLAN §4.2)。 */
-  pendingPath: process.env.OC_PENDING_PATH ?? "cockpit/pending.json",
 
   /**
    * 应用层准入(ADR 0066):替代 tailnet 原本提供的网络层准入。

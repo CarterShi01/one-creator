@@ -13,7 +13,6 @@ import {
   sessionCookie,
   sessionUser,
 } from "./session.js";
-import { pullBrain, readPending, readSnapshot, submitIntent } from "./bus.js";
 import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
@@ -64,28 +63,18 @@ function identityOf(req: IncomingMessage, token: string | null, user: string | n
 }
 
 const TUNNEL = tunnelOptions();
-/** bus 兜底:隧道断时仍能显示上一次快照 —— 那恰恰是最需要看的时候(ADR 0072 §四代价 1)。 */
-const FALLBACK_BUS = process.env.OC_FALLBACK_BUS !== "0";
 
 async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   if (!force && cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.snap;
 
-  // ADR 0072 主路:穿隧道现取,公网不持私域数据副本。
-  if (tunnelEnabled(TUNNEL)) {
-    try {
-      const raw = await fetchSnapshot(TUNNEL);
-      const snap = project(raw, []);   // 隧道路径下没有"待回放意图队列"这回事
-      cached = { snap, at: Date.now() };
-      return snap;
-    } catch (e) {
-      if (!(e instanceof TunnelUnreachable) || !FALLBACK_BUS) throw e;
-      // 落 bus 兜底 —— 下面那段就是旧主路,原样保留
-    }
+  // ADR 0072 终态:隧道是**唯一**路径,公网不持私域数据副本。
+  // 不再有 bus 兜底 —— 兜底看上去是善意,实际上会让面板在隐蔽故障下默默展示陈数据:
+  // 你看到一个看上去正常的面板,却不知道它已经不是现实。宁可报错。
+  if (!tunnelEnabled(TUNNEL)) {
+    throw new TunnelUnreachable("OC_BRAIN_URL 未配置");
   }
-
-  await pullBrain();
-  const [raw, queue] = await Promise.all([readSnapshot(), readPending()]);
-  const snap = project(raw, queue.pending);
+  const raw = await fetchSnapshot(TUNNEL);
+  const snap = project(raw, []);   // 隧道路径下没有"待回放意图队列"这回事
   cached = { snap, at: Date.now() };
   return snap;
 }
@@ -173,7 +162,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // 两条腿并列 —— **人走登录会话,机器走准入 token**,谁通过都放行。
   // 两把锁都没配才是开发模式,那一档由 `verify` 内部的 `isDev` 处理(见 config.guardedElsewhere)。
   const token = tokenFrom(req.headers);
-  if (user === null && !(await verify(token, config))) {
+  if (user === null && !(await verify(token, { ...config, brainUrl: TUNNEL.brainUrl }))) {
     // 因由要按**来者是谁**说:机器带了 token 却被拒,告诉它"token 无效"才有用;
     // 回一句"请登录"会让运维顺着完全错误的方向排查。
     return send(res, 401, {
@@ -237,34 +226,30 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const checked = accept((await readBody(req)) as Record<string, unknown>);
     if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
 
-    // ADR 0072 主路:**写不该异步**。真相只有一份、在私域,穿隧道直接调工具即时生效。
+    // ADR 0072 终态:**写不该异步**。真相只有一份、在私域,穿隧道直接调工具即时生效。
     // 私域侧的闸(值域校验 / validate_roster 回滚 / exposure 单向门)拒绝时如实回给面板。
-    if (tunnelEnabled(TUNNEL)) {
-      const it = checked.intent as unknown as Record<string, string | undefined>;
-      const map: Record<string, { tool: string; args: Record<string, unknown> }> = {
-        memory: { tool: "memory_write", args: { content: it.content, slug: it.slug, scope: "project", title: it.title } },
-        project: { tool: "project_upsert", args: { slug: it.slug, description: it.content, title: it.title, category: it.category, division: it.division } },
-        team: { tool: "team_upsert", args: { scope: it.scope, name: it.slug, body: it.content } },
-      };
-      const call = map[String(it.target)];
-      if (!call) return send(res, 400, { error: "rejected", detail: `未知 target: ${it.target}` });
-      try {
-        const out = await callTool(call.tool, call.args, TUNNEL);
-        cached = null;
-        return send(res, 200, { id: checked.intent.id, state: "applied", result: out });
-      } catch (e) {
-        if (e instanceof TunnelUnreachable) {
-          if (!FALLBACK_BUS) return send(res, 503, { error: "brain_unreachable", detail: e.detail });
-          // 隧道断 → 落回意图队列,私域恢复后 apply.py 回放(ADR 0072 §三 优雅降级)
-        } else {
-          return send(res, 422, { error: "rejected_by_brain", detail: (e as Error).message });
-        }
-      }
+    if (!tunnelEnabled(TUNNEL)) {
+      return send(res, 503, { error: "brain_unreachable", detail: "OC_BRAIN_URL 未配置" });
     }
-
-    await submitIntent(checked.intent);
-    cached = null; // 让下一次 GET 带上新意图
-    return send(res, 202, { id: checked.intent.id, state: "submitted" });
+    const it = checked.intent as unknown as Record<string, string | undefined>;
+    const map: Record<string, { tool: string; args: Record<string, unknown> }> = {
+      memory: { tool: "memory_write", args: { content: it.content, slug: it.slug, scope: "project", title: it.title } },
+      project: { tool: "project_upsert", args: { slug: it.slug, description: it.content, title: it.title, category: it.category, division: it.division } },
+      team: { tool: "team_upsert", args: { scope: it.scope, name: it.slug, body: it.content } },
+    };
+    const call = map[String(it.target)];
+    if (!call) return send(res, 400, { error: "rejected", detail: `未知 target: ${it.target}` });
+    try {
+      const out = await callTool(call.tool, call.args, TUNNEL);
+      cached = null;
+      return send(res, 200, { id: checked.intent.id, state: "applied", result: out });
+    } catch (e) {
+      // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。
+      if (e instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: e.detail });
+      }
+      return send(res, 422, { error: "rejected_by_brain", detail: (e as Error).message });
+    }
   }
 
   // MessageAction.endpoint(放行/解阻等)—— 裁决 E:双向只给 team/memory,
@@ -289,7 +274,7 @@ server.listen(config.port, () => {
   const guard = isDev()
     ? " · 开发模式(未设准入)"
     : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
-  console.log(`oc-cockpit panel :${config.port} · bus=${config.busDir}${guard}`);
+  console.log(`oc-cockpit panel :${config.port} · brain=${TUNNEL.brainUrl || "(未配,面板取不到数据)"}${guard}`);
 
   // 绕过开关开着时嗊得足够难看 —— 这不是嘴上安全。这类开关真正的死法从来不是"有人滥用",
   // 而是"测完忘了关",过一周没人记得它开过。日志里不刺眼,就没人会想起来。

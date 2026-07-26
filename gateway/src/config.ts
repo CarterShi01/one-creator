@@ -9,10 +9,8 @@
 export interface GatewayConfig {
   port: number;
   host: string;
-  /** 私域 brain-mcp 的根(隧道另一端)。 */
+  /** 私域 brain-mcp 的根(隧道另一端)。既是转发目标,也是准入清单的来源(`GET /admission`)。 */
   brainUrl: string;
-  /** bus 本地 checkout —— 只为准入清单(`bundles/admission.json`)而存在。 */
-  busDir: string;
   /** 本地明文 token(留空 = 开发模式不设防;公网部署必须设)。 */
   accessTokens: string[];
   /** token → 手身份 的映射,形如 `tok1:cc-mac,tok2:codex-win`。缺省用 token hash 前 8 位。 */
@@ -35,7 +33,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     port: Number(env.OC_GATEWAY_PORT ?? 8790),
     host: env.OC_GATEWAY_HOST ?? "0.0.0.0",
     brainUrl: (env.OC_BRAIN_URL ?? "http://127.0.0.1:8932").replace(/\/+$/, ""),
-    busDir: env.OC_BUS_DIR ?? "",
     accessTokens: list(env.OC_ACCESS_TOKENS),
     handMap,
     timeoutMs: Number(env.OC_GATEWAY_TIMEOUT_MS ?? 120_000),

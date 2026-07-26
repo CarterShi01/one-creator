@@ -19,7 +19,7 @@ import { isDev, tokenFrom, verify } from "../../shared/admission.js";
  * 准入复用 `shared/admission.ts` —— 与面板服务同一把锁(ADR 0064:锁分叉,消毒边界就糊了)。
  */
 
-const ADMISSION = { busDir: config.busDir, accessTokens: config.accessTokens };
+const ADMISSION = { brainUrl: config.brainUrl, accessTokens: config.accessTokens };
 
 /** 上游白名单:只有这些前缀能被转发,杜绝把网关变成任意 SSRF 跳板。 */
 const ALLOW = ["/mcp", "/cockpit/", "/bundle/", "/oc"];
