@@ -19,7 +19,7 @@ last_reconciled: "2026-07-26"
 ## 0. 部署前必读:先存一份现状,能回滚
 
 隧道方案唯一破的是 ADR-0062 内核第四条(「无任何连进私域的连接」)。
-**可逆性设计成高**:ACL 一行可掐断,`dumper`/bus 全套保留,随时退回异步邮筒。
+**可逆性**:ACL 一行可掉断。但注意 2026-07-26 终态后回滚到邮筒模式需要 revert 代码(见末尾「回滚」)。
 
 ⚠️ **打 tag 前先存 ACL 快照** —— 你现在 tailnet 里 brain-mcp 是靠 IP 直连的
 (`OC_TS_IP:8930`)。若 ACL 从默认全通改成显式白名单,**可能切断现有的手**。
@@ -138,11 +138,10 @@ tailscale status | head -3
 # .env(北京机)
 OC_BRAIN_URL=http://100.x.x.x:8932        # ← 核心机 A3 记下的 tailnet IP
 OC_GATEWAY_PORT=8790
-OC_ACCESS_TOKENS=<私域 admission.py generate 产出的明文,逗号分隔>
+OC_ACCESS_TOKENS=<私域 admission.py generate 产出的明文,逗号分隔;应急用,日常可留一个占位>
 OC_HAND_MAP=<tok1>:cc-mac,<tok2>:codex-win
 OC_PANEL_PORT=8787
-OC_FALLBACK_BUS=1                          # 隧道断时落回 bus 兜底(建议开)
-OC_BUS_DIR=/srv/oc-cockpit-bus
+# 没有 OC_BUS_DIR / OC_FALLBACK_BUS —— bus 已完全退出公网侧(2026-07-26 终态)
 ```
 
 > ★ **`OC_BRAIN_URL` 是本地与生产的唯一差别** —— 本地 mock 时它是
@@ -181,8 +180,8 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取
 | 症状 | 多半是 |
 |---|---|
 | 网关 `/health` 200,但 `/cockpit/*` 全 503 | ACL 没放行,或 `OC_BRAIN_URL` 的 IP 不对。核心机 `tailscale status` 看网关在不在线 |
-| 全部 401 | `OC_ACCESS_TOKENS` 没配,或 token 与私域 `admission.py` 清单对不上 |
-| 面板有数据但很旧 | 隧道断了、正在吃 bus 兜底。查网关日志的 `brain unreachable` |
+| 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke` |
+| 面板直接 503 而不是显旧数据 | **故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
 | 审计里 `hand` 全是 `hand-<hash8>` | `OC_HAND_MAP` 没配。不影响功能,只是审计里看不到人话名字 |
 | 手能连但工具只有 12 个 | 连到了 `:8930` 打工面。ACL 与 `OC_BRAIN_URL` 都要指 `:8932` |
 
@@ -190,16 +189,23 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取
 
 ```bash
 # 1. 删 ACL 里那条 accept(或 shields-up)—— 隧道立即断
-# 2. 北京机 .env 去掉 OC_BRAIN_URL → panel 自动落回 bus 兜底
-# 3. 核心机恢复 dumper 的 cron(dumper/cron.sh),回到 ADR 0063 的异步邮筒
+# 2. 北京机停服务 —— 面板没了隧道就没数据,这是设计而非故障
+# 3. 若真要回到邮筒模式:revert oc-cockpit 侧的 bus 摘除提交,
+#    再以 OC_BUS_CRON_ACK_RETIRED=1 挂回 dumper/cron.sh
 ```
 
-`dumper` 的 `dump.py` / `apply.py` / `dump_bundle.py` **代码都还在**、从未删除 ——
-这就是 ADR-0072 说的「可逆性:高」:回滚只改配置,不改代码。
-
-> ⚠️ **`dump_bundle.py` 无论如何别停。** 它推的 `bundles/admission.json` 是
-> **网关现在正在读的准入清单** —— 停了它,撤销的 token 不会失效、新发的 token 也进不来。
-> 它不是邮筒时代的遗留,是当前链路的一环。
+> **2026-07-26 终态:bus 已完全退出主路与兜底。**
+>
+> 本文原先写的「可逆性:高 = 回滚只改配置不改代码」已不再成立,改正如上。
+> 变化的原因:留着 bus 兜底意味着面板会在隐蔽故障下默默展示陈数据 ——
+> 对一台用来做决策的面板而言,那比报错危险。
+>
+> `dumper/` 的 `dump.py` / `apply.py` / `dump_bundle.py` **代码仍一行未删**,
+> 但 `cron.sh` 已退役并会拒绝执行(需显式 `OC_BUS_CRON_ACK_RETIRED=1` 才肯跑)。
+>
+> 准入清单现在走 `GET <brain>/admission`(`brain-mcp/serve/admission_routes.py`)。
+> → 它**不在网关 ALLOW 白名单里**:是网关自用,手拿不到清单。
+> → `admission.py revoke` 后最坏 60 秒即失效(旧 cron 链路要 10 分钟)。
 
 > **team-service 已于 2026-07-26 删除**。它曾被当作回滚退路写进本文,那是写错了:
 > 它从未被任何部署配置引用过,bus `bundles` 分支上也始终只有 `admission.json`、

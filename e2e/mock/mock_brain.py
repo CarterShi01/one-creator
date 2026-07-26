@@ -9,6 +9,7 @@
 **只 mock 传输,不 mock 业务**:
   GET  /cockpit/snapshot  → 调**真的** dumper/snapshot.py::build()
   GET  /cockpit/health    → ok
+  GET  /admission         → 调**真的** brain-mcp/serve/admission_routes.py::public_keys()
   POST /mcp               → JSON-RPC 子集
       tools/list  → 工具名取自**真的** brain-mcp/gate/persona.py 的 COCKPIT_SURFACE
       tools/call  → 声明层写工具走**真的** dumper/apply.py 的 applier;
@@ -34,11 +35,13 @@ REPO = os.path.dirname(os.path.dirname(HERE))          # e2e/mock → e2e → re
 
 for _p in (os.path.join(REPO, "dumper"),
            os.path.join(REPO, "brain-mcp", "gate"),
+           os.path.join(REPO, "brain-mcp", "serve"),
            os.path.join(REPO, "brain-mcp", "intent", "control")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 import _bootstrap  # noqa: E402,F401   dumper 自带引导
+import admission_routes  # noqa: E402  真准入清单(ADR 0072 终态)
 import audit as AUDIT  # noqa: E402    真审计
 import declare_api  # noqa: E402       真声明层写工具
 import persona as PERSONA  # noqa: E402  真工具面常量
@@ -125,6 +128,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self._send(503, {"error": f"snapshot build failed: {type(e).__name__}"})
             return self._send(200, doc)
+        if path == "/admission":
+            # 调**真的** admission_routes.public_keys() —— 替身只替传输层,不替业务。
+            try:
+                return self._send(200, admission_routes.public_keys())
+            except Exception as e:  # noqa: BLE001
+                return self._send(503, {"error": f"admission unavailable: {type(e).__name__}"})
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):  # noqa: N802

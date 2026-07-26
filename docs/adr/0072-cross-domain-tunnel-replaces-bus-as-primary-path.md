@@ -110,9 +110,38 @@ brain-mcp 自带 [`serve/bundle_routes.py`](../../brain-mcp/serve/bundle_routes.
 | dumper 模块 | 归宿 |
 |---|---|
 | `snapshot.py` · `adapters/*` · `whitelist.py` | ✅ **继续被用**,只是入口从"cron 推 bus"换成"按请求返回" |
-| `dump.py`(推 bus)· `apply.py`(回放意图)· `dump_bundle.py` | 🅿️ 退出主路,**保留为离线兜底**,不删 |
+| `dump.py`(推 bus)· `apply.py`(回放意图)· `dump_bundle.py` | ⛔ 退出主路与兜底(见 §7),代码保留 |
 
 好处:面板数据源一个不少 · 投影逻辑零重写 · **白名单消毒零成本保留**(多一层纵深防御)。
+
+### 7. 终态(2026-07-26 补决):bus 完全退出,准入清单也走隧道
+
+本 ADR 初版把 bus 降为"离线兜底",并把准入清单(`bundles/admission.json`)留在 bus 上。
+创始人在部署前追问"必须一个独立仓库干这事么",结论是**不必**,遗留两处都改掉:
+
+**一、准入清单改走 `GET <brain>/admission`**([`admission_routes.py`](../../brain-mcp/serve/admission_routes.py))。
+
+旧链路是隧道之前那个设计的残留:为了传一个 **sha256 列表**,挂着一个独立 GitHub 仓
++ 一把 deploy key + 一个 10 分钟 cron。而网关的身份**在网络层已经被 ACL 认证过了**,
+再叠一层 git 凭证是重复的信任机制。
+
+顺带修掉一个真实缺陷:原链路下 `admission.py revoke` 撤销一个 token,
+**最坏要等 10 分钟 cron + 60 秒缓存**才真正失效。撤销令牌等 10 分钟是不合理的。
+现在最坏 60 秒,源头一改即生效。
+
+> `/admission` **不在网关 ALLOW 白名单里** —— 它是网关自己要的东西,不是给手的。
+> 清单里只有 hash、没有明文,即使泄漏也不能直接用;但没有理由让它可达。
+
+**二、面板的 bus 兜底也删了**(`panel/src/bus.ts` 删除,`OC_FALLBACK_BUS` / `OC_BUS_DIR` 移除)。
+
+兜底看上去是善意 —— "隧道断时仍能看到上一次快照,那恰恰是最需要看的时候"(初版 §四代价 1)。
+但它让面板在**隐蔽故障下默默展示陈数据**:你看到一个看上去正常的面板,却不知道它已经不是现实。
+对一台**用来做决策**的面板而言,陈数据比报错危险。宁可 503。
+
+也因此，与初版 §4 “公网不持任何私域数据副本”现在才是**字面属实**的 —— 初版留的兜底快照本身就是一份副本。
+
+**代价**:可逆性从"改一个开关"降为"revert 一个提交"。接受 —— 那条邮筒路径**从未在生产上跑过**,
+为一条未经验证的退路典当常驻复杂度,不划算。`dumper/` 代码一行未删,`cron.sh` 挂退役横幅并拒绝执行。
 
 ## 四、后果
 
@@ -125,8 +154,8 @@ brain-mcp 自带 [`serve/bundle_routes.py`](../../brain-mcp/serve/bundle_routes.
   3. **暴露机进核心区** —— 与 `core-exposed-security-zoning` 分区原则有实质张力,
      靠 ACL + 容器化 tailscaled 缓解,但爆炸半径确实大于纯 bus 方案。
   4. `kanban.db` 无备份的既有风险不变(仍是一份;但也**没被放大**成两份)。
-- **可逆性**:高。ACL 一行可掐断(`tailscale set --shields-up` 或改 ACL),
-  dumper/bus 全套保留 → 随时能退回异步邮筒。
+- **可逆性**:中。ACL 一行可掉断(`tailscale set --shields-up` 或改 ACL),损失立即封顶;
+  但退回异步邮筒需要 revert 代码(见 §三.7),不再是"改一个开关"。dumper 代码仍全保留。
 
 ## 五、缓解清单
 
