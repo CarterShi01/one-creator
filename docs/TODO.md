@@ -4,7 +4,30 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-07-25
+最近更新:2026-07-27
+
+---
+
+## 目标层 / 组合层治理(ADR 0073-0075)
+
+- **project-learner 的"判断质量"验收待补跑**:B1(goal 声明层)· B2(project-ops 机械脊柱)·
+  B3(角色 + SOUL + cron 哨兵)已落地,但**本机没有 `hermes` 二进制**,
+  凡要真跑 profile 的验收都没做 —— 现在只证明了它**不会乱来**(能力闸:`resolve_resources()=={}`),
+  **没证明它说得对**(该合并的合了没、该闭嘴的闭了没、注入挡不挡得住)。
+  状态:挂起 · 归属:创始人(核心机)· 堵点:核心机仍在调 oc-cockpit 部署链路,
+  此时开 handoff 轮次会干扰那条正在跑的线 ·
+  下一步:链路调通后按 brief §9.9 逐条补跑(A 物化 / B 六条特征 / C 台账 / D 注入 / E 静默路径)·
+  引用:[`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)。
+- **S3/S4 拿不到真数字**:checkup 的运行态与组合层两层现在**永远降级**
+  (看板是整板快照未按项目切、cost 无 per-project 维度)。
+  当前行为是**诚实降级**(`available:false` + 精确指向 B5 的 reason,数值一律 null 而非 0),
+  所以不会误导 learner;但在 B5 落地前,D1 停滞与 D2 失焦两个维度实质是瞎的。
+  状态:待做 · 归属:architect · 堵点:oc-cockpit `PLAN.md` §7 未决 5 ·
+  下一步:B5 · 引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md`](briefs/project-instance-attribution-spec-and-plan.md)。
+- **阈值未经真实数据校准**:`project/project-ops/thresholds.yaml` 的 7 个阈值是**拍的**
+  (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
+  状态:待观察 · 归属:创始人 · 堵点:等 B5 出真数字 · 下一步:跑 4-6 周后按实际噪声率调一次
+  (**改 yaml 不改代码**)· 引用:ADR 0074 §五代价 3。
 
 ---
 

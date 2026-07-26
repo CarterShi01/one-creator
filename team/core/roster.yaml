@@ -295,6 +295,16 @@ roles:
   description: "workflow 管理者(workflow 全生命链路对话入口,对称 team-builder):盘点现有流 → 看结构 → 改/写 workflows/*.yaml → 对 roster 校验 → dry 试跑;【交付物】workflow 变更(增改流)+ 校验通过 + 流盘点;【不做】干业务活(交对应角色)/ 绕过 HITL 真跑对外流 / 改 team roster"
   bind:
   - {mcp: workflow-ops}           # 对称 team-ops:workflow-ops 工具层(typed:wf_list/wf_show/wf_validate/wf_run/wf_catalog_json,stdio),取代经 terminal 重构 workflow.py shell
+- name: project-learner
+  labels: {hand: hermes, project: "*", division: meta}                                             # 治理"项目组合"本身,与 team-builder(治理团队)/ workflow-builder(治理流)同类 → meta
+  model: brain-model                      # ★默认走 Anthropic(判断题,不是检索题);webui 下拉框选了别的则以下拉为准
+  description: "组合层主理(项目频道的治理者,对称 team-builder):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤积 / 配额冲突,判停哪个·补哪个·改哪个;【交付物】错配诊断 / 优化建议台账(.oc-suggestions.json)/ 组合层结论上浮;【不做】执行 / 建卡 / 派活 / 改任何声明 / 项目内部技术债与代码质量 / merge"
+  # ★★ 刻意无 bind —— **零写工具是能力闸**(ADR 0074 裁决 E · ADR 0075 铁律①)。
+  #    它会被公网座舱经 profile_ask 同步调用,输入不再全可信;prompt 纪律挡不住提示注入,能力闸能。
+  #    最坏后果被结构性钉死在"输出一段错的建议文本"。
+  #    ⚠️ 要给它绑任何东西之前,先回看 ADR 0075 §3.1 的白名单入选条件(hand:hermes + 零写工具),
+  #       并同步改 brain-mcp 的 profile_ask 白名单断言 —— 那里有启动期检查,绑了写工具服务会起不来。
+  #    它取数只用 terminal 跑 project/project-ops/checkup.py(只读脚本),不需要资源绑定。
 
   # ── 项目级 profile(project ≠ '*' → 只对该项目部署/可见)──
 - name: ruthless-vc

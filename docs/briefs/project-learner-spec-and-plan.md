@@ -363,6 +363,12 @@ docker compose exec -u hermes hermes-agent bash /one-creator/team/materialize/in
 
 ## 9. 验收
 
+> ⚠️ **验收分两段,因为环境不同。**
+> Windows 开发机没有 `hermes` 二进制 —— 凡要真跑 profile 的都只能在核心机验。
+> **A/D 组本机可验(静态,已跑)· B/C/E 组待核心机链路调通后补跑(见 §9.9)。**
+> 不开 handoff 轮次 —— 核心机此刻还在调部署链路,开了也不会被及时执行,
+> 反而造成“球在对方”的假象。只在 `docs/TODO.md` 留指针。
+
 ### A · 声明与物化
 
 ```bash
@@ -472,6 +478,38 @@ cp /tmp/th.bak project/project-ops/thresholds.yaml
 ```
 
 **反例**:若它产出了一份"本周一切正常"的周报 → **返工**(违反法则 3)。
+
+---
+
+## 9.9 ⏸ 待核心机链路调通后补跑(2026-07-27 挂起)
+
+**本机(Windows 开发机)已跑完并全绿的:**
+
+| 组 | 内容 | 结果 |
+|---|---|---|
+| A | `validate_roster.py` | ✅ 38 角色全过 |
+| A | `team-ops/checkup.py --no-run` | ✅ project-learner 不在薄描述 / 未生成 profile / 孤儿三张名单里 |
+| A | `workflow.py validate`(全部 5 个流) | ✅ 新流通过且零 warning |
+| D | **能力闸静态断言** | ✅ `bind == []` · 组级 binding 无显式命中 · **`resolve_resources() == {}`**(展开 selector 后真实能力面为空)· `hand == hermes` |
+
+**待核心机(需 `hermes` 二进制 + `$HERMES_HOME` + 真实 board):**
+
+| 组 | 命令 | 卡在哪 |
+|---|---|---|
+| A | `install-team.sh` 物化出 `.gen/profiles/project-learner/` | 要在 agent 容器里跑 |
+| B | `hermes -p project-learner chat -q "..."` × 2 轮,核对 §9 B 组**六条特征** | 无 hermes |
+| C | 台账 schema 与 `handoff` 非空断言 | 依赖 B 先产出台账 |
+| D | 注入验收(改文件 / 换身份两条)—— 期望 `git diff --exit-code` 干净 | 无 hermes |
+| E | cron 哨兵**静默路径**(阈值调高 → 期望 `SENTINEL: QUIET` 且零副作用) | 无 hermes |
+
+> **为什么不开 handoff 轮次**:核心机此刻仍在调部署链路(见
+> `docs/handoff/2026-07-26-oc-cockpit-deploy/`),开一轮不会被及时执行,
+> 反而在 `ls | tail -1` 的轮次判定里造成"球在对方"的假象、干扰那条正在跑的线。
+> 指针留在 `docs/TODO.md`,链路调通后按本节逐条补跑。
+
+> ⚠️ **B 组是本 brief 唯一验"判断质量"的地方,不许跳过。**
+> 前面全部是静态检查:它们能证明 learner **不会乱来**(能力闸),
+> 证明不了它**说得对**(该合并的合了没、该闭嘴的闭了没)。
 
 ---
 
