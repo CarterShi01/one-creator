@@ -98,3 +98,64 @@ test("状态芯片报了异常就要给得出路径(逐源健康 + 立即重取)
   await expect(pop.getByText("数据源")).toBeVisible();
   await expect(pop.getByRole("button", { name: "立即重取" })).toBeVisible();
 });
+
+/**
+ * 可点性 —— Tailwind v4 的 Preflight 把 `button` 的 cursor 重置成了 `default`。
+ * 这条断言存在的理由:升级 Tailwind 时这类 Preflight 变更**不会有任何编译错误**,
+ * 它只是让整屏的东西悄悄变得"摸上去没反应",而没人会为此提 bug —— 只会觉得"这前端有点low"。
+ */
+test("能点的东西必须是手型光标", async ({ page }) => {
+  // 分段控件只在甲板上,面筛选与透镜只在团队门户 —— 两页各查各的,别用一页去找另一页的件
+  await page.goto("/?mode=list");
+  for (const sel of [".oc-chip", ".oc-segment > button", ".oc-rail-item"]) {
+    const el = page.locator(sel).first();
+    await expect(el).toBeVisible();
+    expect(await el.evaluate((e) => getComputedStyle(e).cursor), `${sel} 应当是 pointer`).toBe("pointer");
+  }
+
+  await page.goto("/?v=team");
+  for (const sel of [".oc-lens", ".oc-table tbody tr"]) {
+    const el = page.locator(sel).first();
+    await expect(el).toBeVisible();
+    expect(await el.evaluate((e) => getComputedStyle(e).cursor), `${sel} 应当是 pointer`).toBe("pointer");
+  }
+});
+
+test("枚举型标签(筛选 chip / 透镜)悬停要抬起并变色", async ({ page }) => {
+  await page.goto("/?v=team");
+
+  // 取一个**没被选中且没禁用**的:选中态与禁用态的悬停规则是另一套
+  const chip = page.locator('.oc-chip[aria-pressed="false"]:not(:disabled)').first();
+  await expect(chip).toBeVisible();
+  const before = await chip.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { t: cs.transform, bg: cs.backgroundColor };
+  });
+
+  await chip.hover();
+  /*
+   * 用轮询而不是 hover 完立刻读 —— 悬停样式带 120ms 过渡,机器一忙(8 个 worker 并行)
+   * 这一帧还没跑,读到的就还是初始值。实测:单 worker 稳过、并发时随机红。
+   * 这类"只在 CI 上偶尔红"的用例最消耗信任,宁可写长一点。
+   */
+  await expect
+    .poll(async () => chip.evaluate((el) => getComputedStyle(el).transform), {
+      message: "chip 悬停应当抬起 1px",
+    })
+    .not.toBe(before.t);
+  await expect
+    .poll(async () => chip.evaluate((el) => getComputedStyle(el).backgroundColor), {
+      message: "chip 悬停应当变底色",
+    })
+    .not.toBe(before.bg);
+
+  const lens = page.locator('.oc-lens[aria-selected="false"]').first();
+  await expect(lens).toBeVisible();
+  const lensBefore = await lens.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await lens.hover();
+  await expect
+    .poll(async () => lens.evaluate((el) => getComputedStyle(el).backgroundColor), {
+      message: "透镜悬停应当变底色",
+    })
+    .not.toBe(lensBefore);
+});

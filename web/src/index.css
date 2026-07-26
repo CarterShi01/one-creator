@@ -679,6 +679,143 @@ button.oc-surface:hover,
   color: var(--muted);
 }
 
+/* ══ 交互反馈:能点的东西必须摸上去有反应 ═══════════════════════════════════════
+ *
+ * ## 第一件事:把手型光标要回来
+ * Tailwind v4 的 Preflight **把 `button` 的 `cursor` 重置成了 `default`**(v4 的破坏性
+ * 变更之一)。于是全屏的 chip / 透镜 / 导航项 / 分段控件摸上去都是箭头 ——
+ * 手型不是装饰,它是人判断"这能不能点"的**第一信号**,而且早于任何视觉样式抵达。
+ * 拿掉它,再好的 hover 也慢半拍。实测:`.oc-chip` / `.oc-lens` / `.oc-rail-item`
+ * 的 computed cursor 全是 `default`。
+ *
+ * ## 第二件事:两级反馈
+ *   hover  = 抬 1px + 一层浅影 + 边框提亮  → 回答"这能点"
+ *   active = 压回 0 + 去影                → 回答"点到了"
+ * 原来只有 .oc-btn / .oc-icon-btn / .oc-rail-item 有 hover,而**枚举型标签**
+ * (筛选 chip、facet、透镜、分段控件)一个都没有 —— 偏偏它们是全屏被点得最多的东西。
+ *
+ * 位移只给 1px:控制台是密集界面,2px 以上的抬升会让一排 chip 在鼠标划过时像在抖。
+ * 主按钮不抬位移只提亮度 —— accent 实心块抬起来会显得廉价。
+ */
+.oc-chip,
+.oc-lens,
+.oc-btn,
+.oc-icon-btn,
+.oc-more,
+.oc-status-chip,
+.oc-toast-action,
+.oc-toast-close,
+.oc-action-primary-btn,
+.oc-queue-primary,
+.oc-th-sort,
+.oc-rail-item,
+.oc-segment > button,
+button.oc-surface,
+.oc-ref {
+  cursor: pointer;
+}
+
+button:disabled,
+.oc-chip:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-chip,
+  .oc-lens,
+  .oc-btn,
+  .oc-icon-btn,
+  .oc-more,
+  .oc-toast-action,
+  .oc-action-primary-btn,
+  .oc-queue-primary,
+  .oc-segment > button,
+  button.oc-surface {
+    transition:
+      transform 0.12s cubic-bezier(0.2, 0.8, 0.3, 1),
+      box-shadow 0.12s cubic-bezier(0.2, 0.8, 0.3, 1),
+      background 0.12s cubic-bezier(0.2, 0.8, 0.3, 1),
+      border-color 0.12s cubic-bezier(0.2, 0.8, 0.3, 1),
+      color 0.12s cubic-bezier(0.2, 0.8, 0.3, 1),
+      filter 0.12s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+/* ── hover:抬起 ── */
+.oc-chip:hover:not(:disabled),
+.oc-lens:hover,
+.oc-btn:hover:not(:disabled),
+.oc-icon-btn:hover:not(:disabled),
+.oc-more:hover,
+.oc-segment > button:hover,
+button.oc-surface:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--e1);
+}
+
+.oc-chip:hover:not(:disabled) {
+  border-color: var(--accent-dim);
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+/* 已选中的 chip 悬停时不能褪成未选中的样子 —— 那会让人以为自己把它关掉了 */
+.oc-chip[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-ghost);
+}
+
+.oc-lens:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+.oc-lens[aria-selected="true"]:hover {
+  background: var(--accent-ghost);
+}
+
+.oc-segment > button:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.oc-more:hover {
+  border-color: var(--accent-dim);
+  color: var(--ink-dim);
+}
+
+/* 主按钮:提亮不抬位移。accent 实心块抬起来会显得廉价 */
+.oc-action-primary-btn:hover,
+.oc-queue-primary:hover,
+.oc-toast-action:hover {
+  filter: brightness(1.08);
+  box-shadow: var(--e1);
+}
+
+.oc-th-sort:hover,
+.oc-rail-item:hover {
+  /* 表头与导航项不抬:它们成排出现,一抬就是一整列在跳 */
+  box-shadow: none;
+}
+
+/* ── active:压下 ──
+   没有按下反馈时,慢网络下人会疑心"到底点没点上"而连点两次 —— 
+   在会写真相的按钮上,连点是要出事的。 */
+.oc-chip:active:not(:disabled),
+.oc-lens:active,
+.oc-btn:active:not(:disabled),
+.oc-icon-btn:active:not(:disabled),
+.oc-more:active,
+.oc-segment > button:active,
+button.oc-surface:active,
+.oc-action-primary-btn:active,
+.oc-queue-primary:active,
+.oc-toast-action:active {
+  transform: translateY(0);
+  box-shadow: none;
+  filter: brightness(0.96);
+}
+
 .oc-search {
   height: var(--h-2);
   min-width: 200px;
