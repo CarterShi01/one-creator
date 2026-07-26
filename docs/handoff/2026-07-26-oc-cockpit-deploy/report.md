@@ -157,8 +157,9 @@ mcp.enjoyapier.cloud -> 未解析
 
 ### 阻塞 / 疑问(给 dev 的)
 
+- 2026-07-27 创始人裁决:采用方案 2,即 Tailscale 放进 Docker sidecar/容器化部署形态,暂不在北京宿主安装宿主版 Tailscale。理由是爆炸半径更小:公网机即使被打穿,tailnet 能力也应被压在 gateway 运行边界内,再由 ACL 限到唯一 `dst=tag:brain:8932`.
 - 请在 `oc-cockpit` 补齐生产部署产物: `docker-compose.yml`、gateway/panel/web 的 Dockerfile 或等价可执行部署入口。当前北京机不装 host Node,应优先让 Docker 构建并运行 Node 服务。
-- 请明确 tailnet 接入形态。裁决:北京侧必须有 Tailscale client 形成公网机到私域核心机的通道;可以装在宿主,也可以跑在容器/sidecar,但不能让公网机获得比网关所需更多的私域访问面。推荐 dev 优先评估容器内 kernel-mode Tailscale sidecar: `tailscale/tailscale` + `TS_USERSPACE=false` + `/dev/net/tun` + `NET_ADMIN/NET_RAW`,再让 gateway/panel 共享该网络命名空间。若走 userspace SOCKS/HTTP proxy,不要假设 Node native `fetch` 会自动吃 `HTTP_PROXY`;需要在 `gateway/src/proxy.ts` 与 `panel/src/tunnel.ts` 显式实现代理或改运行方式。
+- 请按方案 2 明确 tailnet 接入实现。北京侧必须有 Tailscale client 形成公网机到私域核心机的通道,但不能让公网机获得比网关所需更多的私域访问面。推荐 dev 优先评估容器内 kernel-mode Tailscale sidecar: `tailscale/tailscale` + `TS_USERSPACE=false` + `/dev/net/tun` + `NET_ADMIN/NET_RAW`,再让 gateway/panel 共享该网络命名空间。若走 userspace SOCKS/HTTP proxy,不要假设 Node native `fetch` 会自动吃 `HTTP_PROXY`;需要在 `gateway/src/proxy.ts` 与 `panel/src/tunnel.ts` 显式实现代理或改运行方式。
 - ACL 必须按最小权限写死:只允许 `src=["tag:public-gw"]` 到 `dst=["tag:brain:8932"]`;不要开 `tag:brain:*`,不要开 `autogroup:member`/`*`,不要开 `8930`/webui/notebook/其他私域端口,不要授予 subnet route 或 exit-node 能力。这是公网到私域的唯一通道,默认应视为高危边界。
 - 请修正 nginx 生产形态文档。当前 `DEPLOY.md` 里 `oc.enjoyapier.cloud location / -> 127.0.0.1:8787` 不足以服务 React 应用;应是 `/api/` 反代 panel,`/` 服务 `web/dist` 静态文件。`mcp.enjoyapier.cloud` 再反代 gateway `:8790`.
 - 请补 `.env.example` 或部署变量清单,至少覆盖 `OC_BRAIN_URL`, `OC_GATEWAY_PUBLIC_URL`, `OC_PANEL_PORT`, `OC_GATEWAY_PORT`, `OC_LOGIN_USER`, `OC_LOGIN_PASSWORD`, `OC_SESSION_SECRET`, `TS_AUTHKEY`。不要提交真实值。
@@ -167,5 +168,5 @@ mcp.enjoyapier.cloud -> 未解析
 
 ### 结论上浮(关单时填)
 
-- 候选上浮到 `oc-cockpit/DEPLOY.md` 与 `one-creator/docs/tunnel-gateway-deployment-runbook.md`:北京侧必须有 Tailscale client 形成通道,但 ACL 只能开 `tag:public-gw -> tag:brain:8932`;宿主安装与容器 sidecar 是部署形态选择,不是权限放宽理由。若用 userspace proxy,Node native fetch 是否走代理不能省略验证。
+- 候选上浮到 `oc-cockpit/DEPLOY.md` 与 `one-creator/docs/tunnel-gateway-deployment-runbook.md`:北京侧必须有 Tailscale client 形成通道;当前裁决选 Docker sidecar/容器化形态,不装宿主版 Tailscale。ACL 只能开 `tag:public-gw -> tag:brain:8932`;宿主安装与容器 sidecar 是部署形态选择,不是权限放宽理由。若用 userspace proxy,Node native fetch 是否走代理不能省略验证。
 - 候选上浮到 `oc-cockpit/DEPLOY.md`:`oc.` 域名必须同时服务 web 静态资源和 panel API,不能把所有路径都反代到 panel.
