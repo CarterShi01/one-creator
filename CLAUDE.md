@@ -75,3 +75,17 @@ cockpit / bus / dumper / 记忆分层都是它的部件。
   > ⚠️ 三台机别混(2026-07-26):只读约束是给**暴露的 Windows Server VPS**的、**保留**;本地 **Windows 开发机**另一台、有 push 权。钥匙安全 = 本机的新信任边界。
 - **介质 = git(one-creator repo)**:两机不互 SSH、不共享盘,只经 git 交接;文档是唯一契约。
 - **文档铁律**:跨机 runbook 里 **CC 侧 prompt 与 Codex 侧 prompt 物理分开、各自整段贴给对应 agent**,不混写。
+
+## 交接槽:开工前先看 `docs/handoff/`(两端唯一的消息通道)
+
+**本文件是常驻原则,不是消息通道** —— 它没有"这次部署炸在哪"的位置。
+凡「Windows 开发机开发 → 核心机部署 → 回报问题 → 再改」这条来回,走
+[`docs/handoff/`](docs/handoff/README.md)。**每次会话开工前先 `git pull` 并看一眼有没有轮到自己的球。**
+
+- **一个方向一个文件**:`brief.md` 只有 Windows 写、`report.md` 只有核心机写。
+  **绝不改对方的文件** —— 两端都推 master,同改一个文件必冲突,而冲突总发生在部署已经出问题的时刻。
+- **轮次靠数数**:`brief.round > report.round` → 球在核心机;相等则看 `report.status`
+  (`needs-dev` 球在 Windows / `in-progress` 核心机还在做 / `done` 关闭)。没有共享状态文件 = 没有那个冲突点。
+- **日志硬规则**:只贴最小可诊断片段(失败命令 + 退出码 + 前后各 ~20 行,超 100 行说明还没定位);
+  token/密码/cookie/authkey/`.env` 全文**一律打码**;**已泄漏的先轮换再说**(git 历史抹不掉)。
+- **结论上浮**:handoff 是流水不是索引。会影响未来决策的结论**必须**上浮到 ADR/runbook,handoff 只留指针。
