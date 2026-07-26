@@ -9,23 +9,24 @@
  * 而私域只认 `op: upsert` + `slug`/`scope` + `content`。结果是公网自测"全通"、
  * 私域一条也应用不了 —— **两侧各测各的,等于没测**。故本文件末尾附跨语言契约测试。
  *
- * 对应关系(intents.py,经 ADR 0071 扩面 · ADR 0073 加 goal):
- *   TARGETS = ("memory", "team", "project", "goal")   OPS = ("upsert",)   MAX_CONTENT = 20000
+ * 对应关系(intents.py,经 ADR 0071 扩面 · 0073 加 goal · 0076 加 area):
+ *   TARGETS = ("memory", "team", "project", "goal", "area")   OPS = ("upsert",)   MAX_CONTENT = 20000
  *   REQUIRED = ("id", "target", "op")
- *   返回字段 = id · target · op · title · scope · slug · category · division · content · submitted_at
- *              (target=goal 时额外 horizon · success；target=project 时额外 goals)
+ *   返回字段 = id · target · op · title · scope · slug · category · division · area · content · submitted_at
+ *              (target=goal 时额外 horizon · success；target=area 时额外 standard · objects；
+ *               target=project 时额外 goals)
  *
  * ★ `exposure` **刻意不在契约里**(ADR 0071 §4):它是数据 scope 的控制器且是单向门
  *   (已出境收不回),只能创始人在私域改。公网建的项目一律落 private。
  *   私域侧的构造式白名单天然挡住它 —— 这里不写只是不给错觉。
  *
- * ★ `budget` / `status` 同理且**更硬**(ADR 0073 裁决 D):它们是 project-learner
- *   被考核的分母 —— 指标不能被被测者修改(Goodhart)。
+ * ★ `budget` / `status` 同理且**更硬**(ADR 0073 裁决 D → 0076 搬到 area 身上):
+ *   它们是 project-learner 被考核的分母 —— 指标不能被被测者修改(Goodhart)。
  *   不同的是:这两个字段在公网侧要**显式拒绝**而不是静默忽略 ——
  *   静默忽略会让用户以为改成功了。
  */
 
-export const INTENT_TARGETS = ["memory", "team", "project", "goal"] as const;
+export const INTENT_TARGETS = ["memory", "team", "project", "goal", "area"] as const;
 export const INTENT_OPS = ["upsert"] as const;
 
 export type IntentTarget = (typeof INTENT_TARGETS)[number];
@@ -63,18 +64,31 @@ export interface Intent {
   /** project 专用:值域对账 team/core/labels.yaml(组织树只有一棵)。 */
   division?: string | null;
   /**
+   * project / goal 共用(ADR 0076):归属领域。**单值**,值域在 apply 侧对账
+   * `goal/core/areas.yaml` 的 active 闭集。新建项目/目标必填 —— 无主 = 注意力黑洞。
+   */
+  area?: string | null;
+  /**
    * 语义随 target 变:
    * · memory  → 记忆正文
    * · project → description(唯一路由面,必填)
    * · team    → 该条目的 YAML 映射体(不含 name;name 从 slug 来)
    * · goal    → why(为什么值得占注意力,必填)
+   * · area    → why(这个域为什么值得占注意力 —— **永久理由**,不是这一季的)
    */
   content: string;
   /** goal 专用:YYYY-Qn 或 YYYY-MM-DD。 */
   horizon?: string | null;
   /** goal 专用:成功判据。 */
   success?: string[] | null;
-  /** project 专用:服务哪些目标(多对多)。**新建项目必填** —— 无主项目 = 注意力黑洞。 */
+  /**
+   * area 专用:**什么算健康**。领域永不结束,所以它没有 success,只有维护标准
+   * (GTD/PARA 的 maintenance standard)。
+   */
+  standard?: string | null;
+  /** area 专用:该域的一等对象名词。须大写开头的英文名词(`^[A-Z][A-Za-z]{1,30}$`)。 */
+  objects?: string[] | null;
+  /** project 专用:服务哪些目标(多对多、**可选**)。空 = 维护型项目,只挂领域。 */
   goals?: string[] | null;
   submitted_at?: string | null;
 }

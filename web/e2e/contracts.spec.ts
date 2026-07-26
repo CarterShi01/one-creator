@@ -69,6 +69,32 @@ test("表头可排序且写进 URL", async ({ page }) => {
   await expect(page.locator('th[aria-sort="ascending"]').first()).toBeVisible();
 });
 
+/**
+ * ★ 配额只读 —— 这条是**治理性质**的断言,不是 UI 偏好。
+ *
+ * 错配度 = |实际份额 − budget| 是 project-learner 被考核的产出;如果面板上能改 budget,
+ * 就能通过调配额让错配自动消失(Goodhart)。ADR 0073 裁决 D → 0076 搬到领域。
+ * 这类约束只能靠断言守 —— "顺手加个输入框"不会有任何编译错误。
+ */
+test("目标频道无任何编辑控件(配额不得被被测者修改)", async ({ page }) => {
+  await page.goto("/?v=goals");
+  const section = page.locator("section").first();
+  await expect(section.locator("input, textarea, select"), "配额是控制器,不是数据").toHaveCount(0);
+});
+
+test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) => {
+  await page.goto("/?v=goals");
+  // 折叠态只回答"这块健不健康",目标是展开才看得到的下一层
+  const tile = page.locator("article").filter({ hasText: "创业变现" }).first();
+  await expect(tile).toBeVisible();
+  await tile.getByRole("button", { expanded: false }).click();
+  expect(page.url()).toContain("area=venture");
+  await expect(tile.getByText("一等对象"), "展开后该域的名词必须出现").toBeVisible();
+
+  await page.goBack();
+  await expect(tile.getByRole("button", { expanded: false })).toBeVisible();
+});
+
 test("主题持久化:切换后刷新仍是那个主题", async ({ page }) => {
   await page.goto("/");
   const before = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));

@@ -46,7 +46,14 @@ export interface BrainSnapshot {
   infra: { buckets: Record<string, InfraAtom[]> };
   projects: ProjectRecord[];
   /**
-   * 目标声明(ADR 0073)—— 注意力配额的真相源。
+   * 领域声明(ADR 0076)—— 注意力配额的真相源。**分母住这里,不在 goals 上。**
+   *
+   * ★ **缺省 = 该层尚未落地**(座舱目标频道降级回单层 goal 视图)；`[]` = 你一个领域都没设。
+   * 两者语义不同 —— 跟 `boards` / `goals` 同一条纪律。
+   */
+  areas?: AreaRecord[];
+  /**
+   * 目标声明(ADR 0073 建,ADR 0076 改)。
    *
    * ★ **缺省 = 该层尚未落地**(座舱目标频道降级)；`[]` = 你一个目标都没设(那是要报的)。
    * 两者语义不同 —— 跟 `boards` 同一条纪律。
@@ -190,6 +197,11 @@ export interface ProjectRecord {
   /** 归属职能;值域复用 team/core/labels.yaml。 */
   division?: string;
   /**
+   * 该项目归哪个领域(**单值**,ADR 0076)。归属唯一 —— 所以实际份额能精确算,
+   * 不再需要 0073 §5.2 那个"挂 N 个目标就把权重均分"的近似。
+   */
+  area?: string;
+  /**
    * ADR-0065 裁决 A 的落点:该项目**正在动用**的实例(cron / workflow / 手)。
    * 快照未产出时缺省 —— 项目卡就只显示看板计数,不造数据。
    */
@@ -203,20 +215,44 @@ export interface ProjectRecord {
 }
 
 /**
- * 一条目标声明(ADR 0073)。
+ * 一条领域声明(ADR 0076)。领域 = **永不结束的负责面**(PARA 的 Area of Responsibility),
+ * 有配额、有健康标准,**没有 `done`**。与目标(有期限有验收、可完成)是两个海拔。
+ *
+ * ★ **刻意没有 `why` 与 `standard`** —— 同 GoalRecord 不带 why/success 的理由
+ * (`dumper/whitelist.py` 的 `AREA_KEYS` 不放行)。契约里也不写 —— **写了就是给错觉**。
+ */
+export interface AreaRecord {
+  slug: string;
+  title: string;
+  /** 注意力配额 %。active 求和 ≈100。**只读展示** —— 任何工具不可写(Goodhart)。 */
+  budget: number;
+  status: "active" | "paused" | "archived";
+  /**
+   * 该域的**一等对象**名词(ADR 0076 裁决 C),例:`Signal` `Idea` `Opportunity`。
+   * 它们是词汇不是判断,所以出境 —— 且必须出境:名字不先在 UI 里,
+   * 前端就会退化成系统监控面板(`docs/design/opc-cockpit.md` §7 的教训)。
+   */
+  objects?: string[];
+}
+
+/**
+ * 一条目标声明(ADR 0073 建,ADR 0076 改)。
  *
  * ★ **刻意没有 `why` 与 `success`** —— 它们是创始人手写的动机与成功判据,
  * 常含战略判断与具体数字目标,`dumper/whitelist.py` 的 `GOAL_KEYS` 不放行。
  * 契约里也不写 —— **写了就是给错觉**。
+ *
+ * ★ **也没有 `budget`** —— ADR 0076 把配额搬到了 `AreaRecord`。
  */
 export interface GoalRecord {
   slug: string;
   title: string;
-  /** 注意力配额 %。**只读展示** —— 任何工具不可写(Goodhart,ADR 0073 裁决 D)。 */
-  budget: number;
+  /** 属于哪个领域(**单值必填**,闭集 = `areas[].slug`)。 */
+  area?: string;
   /** YYYY-Qn 或 YYYY-MM-DD。到期 = 强制复盘点。 */
   horizon?: string;
-  status: "active" | "paused" | "archived";
+  /** 领域有 `paused`,目标没有 —— 目标只会在跑 / 完成 / 放弃。 */
+  status: "active" | "done" | "dropped";
 }
 
 export interface IndexEntry {

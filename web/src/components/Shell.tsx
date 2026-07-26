@@ -114,7 +114,9 @@ export function Shell({
               }
             />
           )}
-          {active === "goals" && <GoalDomain goals={snapshot.goals ?? []} />}
+          {active === "goals" && (
+            <GoalDomain areas={snapshot.areas ?? []} goals={snapshot.goals ?? []} />
+          )}
           {active === "projects" && <ProjectDomain groups={snapshot.projects} />}
           {active === "team" && (
             <TeamDomain

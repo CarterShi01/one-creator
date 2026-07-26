@@ -37,31 +37,74 @@ export const fixture = {
     notdoing: ["飞书推送", "秒级实时", "work 看板实时同步"],
   },
 
-  // 目标层(ADR 0073 第五频道)。三条刻意各走一条分支:
+  // 领域层(ADR 0076)—— 注意力的**分母**。四条刻意各走一条分支:
   //   venture  —— 有实际份额 + 高错配(渲染带色的错配)
-  //   growth   —— **actual_share: null**(私域算不出来)→ 必须显示「—」而不是 0;
+  //   amplifier—— **actual_share: null**(私域算不出来)→ 必须显示「—」而不是 0;
   //                没有这条,「—」那条分支永远没人走过
-  //   learning —— horizon 已过期 + status: paused(归档折叠与到期措辞两条分支)
+  //   health   —— 声明了一等对象但**没有项目在做**(objects_backed: false)→ gap 卡那条分支
+  //   learning —— status: paused(折叠区那条分支)
+  areas: [
+    {
+      slug: "venture", title: "创业变现", budget: 50,
+      actual_share: 18.2, mismatch: 31.8, level: "high", basis: "cards-only",
+      status: "active",
+      objects: ["Signal", "Idea", "Opportunity", "Bet", "Experiment", "Outcome"],
+      objects_backed: true,
+      goals: ["first-3-users"],
+      projects: ["monge-ai", "idea-factory"],
+      attention: { severity: "high", note: "欠投:配额 50 vs 实际 18.2(错配 31.8pt,基准 cards-only)" },
+    },
+    {
+      slug: "amplifier", title: "放大器(OC)", budget: 0,
+      actual_share: null, mismatch: null, level: null, basis: "cards-only",
+      status: "active",
+      objects: ["Project", "WorkItem", "Decision", "Outcome"],
+      objects_backed: true,
+      goals: ["explain-every-layer"],
+      projects: ["one-creator"],
+    },
+    {
+      slug: "health", title: "健康精力", budget: 10,
+      actual_share: 0, mismatch: 10, level: "ok", basis: "cards-only",
+      status: "active",
+      objects: ["Metric", "Habit", "Checkup"],
+      objects_backed: false,
+      goals: [],
+      projects: [],
+      attention: { severity: "high", note: "占着 10% 配额却没有活目标 —— 要么给它一个目标,要么把配额让出来" },
+    },
+    {
+      slug: "learning", title: "信息摄入", budget: 20,
+      actual_share: 12.0, mismatch: 8.0, level: "ok", basis: "cards-only",
+      status: "paused",
+      objects: ["Source", "Note", "Digest"],
+      objects_backed: true,
+      goals: ["weekly-intake"],
+      projects: ["notebook-manager"],
+    },
+  ],
+
+  // 目标层(ADR 0073 建,0076 瘦身:**不再持有 budget/份额**)。三条各走一条分支:
+  //   first-3-users     —— 正常在跑,有项目挂着
+  //   explain-every-layer—— **没有项目在做** → "只在嘴上的目标"那条分支
+  //   weekly-intake     —— horizon 已过期(到期措辞那条分支)
   goals: [
     {
-      slug: "venture", title: "创业", budget: 50,
-      actual_share: 18.2, mismatch: 31.8, level: "high", basis: "cards-only",
+      slug: "first-3-users", title: "拿到 3 个外部真实用户", area: "venture",
       horizon: "2026-Q4", horizon_expired: false, status: "active",
-      projects: ["one-creator", "monge-ai", "idea-factory"],
-      attention: { severity: "high", note: "欠投:budget 50 vs 实际 18.2(错配 31.8pt,基准 cards-only)" },
+      projects: ["monge-ai", "idea-factory"],
     },
     {
-      slug: "growth", title: "成长", budget: 30,
-      actual_share: null, mismatch: null, level: null, basis: "cards-only",
+      slug: "explain-every-layer", title: "能不看文档解释每一层", area: "amplifier",
       horizon: "2026-Q4", horizon_expired: false, status: "active",
       projects: [],
+      attention: { severity: "info", note: "没有任何项目在做它 —— 只在嘴上的目标" },
     },
     {
-      slug: "learning", title: "新信息学习", budget: 20,
-      actual_share: 12.0, mismatch: 8.0, level: "ok", basis: "cards-only",
-      horizon: "2025-Q1", horizon_expired: true, status: "paused",
+      slug: "weekly-intake", title: "每周至少一条新信息被真正用上", area: "learning",
+      horizon: "2025-Q1", horizon_expired: true, status: "active",
       projects: ["notebook-manager"],
-      attention: { severity: "high", note: "horizon 2025-Q1 已过 —— 续期 / 改配额 / 归档,三选一" },
+      attention: { severity: "high", note: "horizon 2025-Q1 已过 —— 续期 / 改判据 / 归档,三选一" },
     },
   ],
 
@@ -139,15 +182,19 @@ export const fixture = {
     },
   ],
 
+  // ★ 分组键 = **领域**(ADR 0076),与后端 `buildProjects` 一致。
+  //   以前是 `category` —— 那是属性不是归属。前端仍可切回按性质看(镜头)。
   projects: [
     {
-      key: "os",
-      label: "OS 本体",
+      key: "amplifier",
+      label: "放大器(OC)",
       projects: [
         {
           slug: "one-creator",
           title: "One-Creator",
           category: "os",
+          area: "amplifier",
+          goals: ["explain-every-layer"],
           division: "engineering",
           exposure: "public",
           board: "one-creator",
@@ -169,13 +216,15 @@ export const fixture = {
       ],
     },
     {
-      key: "knowledge",
-      label: "知识",
+      key: "learning",
+      label: "信息摄入",
       projects: [
         {
           slug: "notebook-manager",
           title: "Notebook Manager",
           category: "knowledge",
+          area: "learning",
+          goals: ["weekly-intake"],
           division: "knowledge",
           exposure: "public",
           board: "notebook-manager",
@@ -193,12 +242,14 @@ export const fixture = {
     },
     {
       key: "venture",
-      label: "创业线",
+      label: "创业变现",
       projects: [
         {
           slug: "monge-ai",
           title: "Monge AI",
           category: "venture",
+          area: "venture",
+          goals: ["first-3-users"],
           division: "product",
           exposure: "public",
           board: "monge-ai",
@@ -213,16 +264,12 @@ export const fixture = {
           ready: null,
           memory_ref: { label: "projects/monge-ai/memory.md", href: "memory://monge-ai" },
         },
-      ],
-    },
-    {
-      key: "lab",
-      label: "实验",
-      projects: [
         {
           slug: "idea-factory",
           title: "Idea Factory",
           category: "lab",
+          area: "venture",
+          goals: ["first-3-users"],
           division: "strategy",
           exposure: "public",
           board: "idea-factory",

@@ -53,16 +53,27 @@ const INSTANCE_TONE: Record<ProjectInstance["state"], string> = {
   dead: "var(--crit)",
 };
 
-type Dimension = "category" | "division" | "substrate" | "exposure";
+type Dimension = "area" | "category" | "division" | "substrate" | "exposure";
 
 const DIMENSIONS: { key: Dimension; label: string; hint: string }[] = [
-  { key: "category", label: "按性质", hint: "项目是什么:OS 本体 / 创业线 / 知识 / 实验…" },
+  { key: "area", label: "按领域", hint: "它吃的是哪个域的注意力配额 —— **归属**,单值唯一(ADR 0076)" },
+  { key: "category", label: "按性质", hint: "项目是什么:OS 本体 / 创业线 / 知识 / 实验…(属性,不是归属)" },
   { key: "division", label: "按职能", hint: "归哪个职能管(值域与 team 同一棵组织树)" },
   { key: "substrate", label: "按可达性", hint: "t0 裸目录 / t1 本地 git / t2 远端可达" },
   { key: "exposure", label: "按暴露面", hint: "声明出不出私域;public 是单向门" },
 ];
 
-function label(project: ProjectCardData, dim: Dimension): string {
+function label(
+  project: ProjectCardData,
+  dim: Dimension,
+  areaLabel: Record<string, string>,
+): string {
+  // 领域是**归属** —— 没声明就是没声明,不猜、不拿 category 充数。
+  // "未归属"自成一组本身就是一张 gap 卡:这些项目吃的是谁的配额?
+  if (dim === "area") {
+    if (!project.area) return "⚠ 未归属领域";
+    return areaLabel[project.area] ?? project.area;
+  }
   if (dim === "category") return CATEGORY_LABEL[project.category] ?? project.category;
   if (dim === "division") return project.division ?? "未归属";
   if (dim === "substrate") return SUBSTRATE_LABEL[project.substrate] ?? project.substrate;
@@ -71,11 +82,19 @@ function label(project: ProjectCardData, dim: Dimension): string {
 
 export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
   // 维度与搜索词进 URL:"按部门看项目"这种视图才能被收藏、被发出去
-  const [dimRaw, setDimRaw] = useParam("dim", { defaultValue: "category" });
-  const dim = (DIMENSIONS.some((d) => d.key === dimRaw) ? dimRaw : "category") as Dimension;
+  // 默认 area:它是注意力链上的真实归属,其余四个是镜头
+  const [dimRaw, setDimRaw] = useParam("dim", { defaultValue: "area" });
+  const dim = (DIMENSIONS.some((d) => d.key === dimRaw) ? dimRaw : "area") as Dimension;
   const [query, setQuery] = useParam("q");
 
   const all = useMemo(() => groups.flatMap((g) => g.projects), [groups]);
+
+  // 分组键 → 领域标题(后端已按领域分组,label 就是领域名)。
+  // 前端不再写一份领域中文名 —— 那就是第二份真相,改 areas.yaml 时必漂。
+  const areaLabel = useMemo(
+    () => Object.fromEntries(groups.map((g) => [g.key, g.label])) as Record<string, string>,
+    [groups],
+  );
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -92,7 +111,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
   const sections = useMemo(() => {
     const m = new Map<string, ProjectCardData[]>();
     for (const p of rows) {
-      const key = label(p, dim);
+      const key = label(p, dim, areaLabel);
       if (!m.has(key)) m.set(key, []);
       m.get(key)!.push(p);
     }
@@ -103,7 +122,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
         projects: [...projects].sort((a, b) => Number(!!b.attention) - Number(!!a.attention)),
       }))
       .sort((a, b) => b.projects.length - a.projects.length);
-  }, [rows, dim]);
+  }, [rows, dim, areaLabel]);
 
   const stats = useMemo(() => {
     const instances = all.flatMap((p) => p.instances ?? []);

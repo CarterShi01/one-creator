@@ -15,7 +15,14 @@ export interface CockpitSnapshot {
   focus: FocusFrame;
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
   /**
-   * 目标频道(ADR 0073 第五频道)—— 注意力的**分母**。
+   * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
+   * 领域永不结束、有配额;错配度算在它身上。
+   * 私域未升级(快照无 areas 键)时为 `[]`,频道自动降级回单层 goal 视图。
+   */
+  areas: AreaCard[];
+  /**
+   * 目标频道的**下层**(ADR 0073 建,0076 改)—— 领域在这一季的落点。
+   * 目标有 horizon 有验收、可完成;**它身上没有配额**。
    * 私域未升级(快照无 goals 键)时为 `[]`,频道自动降级。
    */
   goals: GoalCard[];
@@ -32,22 +39,27 @@ export interface FocusFrame {
 }
 
 /**
- * 一个目标(ADR 0073)。频道位置:消息 → **目标** → 项目 → 团队 → 基础设施。
+ * 一个**领域**(ADR 0076)。频道位置:消息 → **目标(领域→目标两层)** → 项目 → 团队 → 基础设施。
  *
- * 三层注意力模型:目标(季度·有配额)→ 项目(周·有成本产出)→ 消息(实时·有 severity)。
+ * 四层注意力模型:领域(永续·有配额)→ 目标(季·有期限)→ 项目(周·有成本产出)→ 消息(实时·有 severity)。
+ *
+ * **领域永远不会 `done`** —— 健康或不健康,不会“完成”。这是它与 GoalCard 的分界线。
  */
-export interface GoalCard {
+export interface AreaCard {
   slug: string;
   title: string;
   /**
    * 注意力配额 %。**只读展示** —— 前端不得有任何编辑控件。
-   * 理由(Goodhart,ADR 0073 裁决 D):错配度 = |实际份额 − budget| 是 project-learner
-   * 被考核的产出；如果它能改 budget,就能通过调配额让错配自动消失。
+   * 理由(Goodhart,ADR 0073 裁决 D → 0076 搬到领域):错配度 = |实际份额 − budget|
+   * 是 project-learner 被考核的产出;如果它能改 budget,就能通过调配额让错配自动消失。
    * **指标不能被被测者修改。**
    */
   budget: number;
   /**
    * 实际份额 %。**null = 算不出来**,不是 0。与 ProjectCard 的计数同一条纪律。
+   *
+   * ★ 0076 后它是**精确值不是近似** —— 项目 `area` 单值归属唯一,
+   * 不再需要 0073 §5.2 那个“挂 N 个目标就把权重均分”的认输式近似。
    */
   actual_share: number | null;
   /** |actual_share − budget|。actual_share 为 null 时同为 null。 */
@@ -60,11 +72,43 @@ export interface GoalCard {
    * 那就是**把估算当测量**。全仓目前没有 per-project token 源(见 B5 §1.3)。
    */
   basis?: "cost+cards" | "cards-only" | null;
+  status: "active" | "paused" | "archived";
+  /**
+   * 该域的**一等对象**名词(ADR 0076 裁决 C),例:`Signal` `Idea` `Opportunity`。
+   * 它们回答的是“这个域里的东西叫什么”—— UI 里必须能看到,否则座舱会退化成监控面板。
+   * ★ 列出来≠已实现 —— `objects_backed` 才回答“它在代码里有没有底座”。
+   */
+  objects: string[];
+  /**
+   * 这些一等对象里有多少已经有底座(该域下至少一个活项目)。
+   * `false` = 只在声明里有名字,没有任何东西在实现它 —— **这就是一张 gap 卡。**
+   */
+  objects_backed: boolean;
+  /** 挂在该领域下的目标 slug。空 = 这个域这一季没有落点(也是一种 gap)。 */
+  goals: string[];
+  /** 归属该领域的项目 slug。 */
+  projects: string[];
+  /** 有才需你 → 驱动频道徽标;无则不显示。同 ProjectCard.attention。 */
+  attention?: { severity: Severity; note: string };
+}
+
+/**
+ * 一个**目标**(ADR 0073 建,0076 改)—— 某领域在这一季的落点。
+ *
+ * 与 AreaCard 的分界线:**目标有终点**(horizon + 验收),领域没有。
+ * ★ **它身上没有 budget** —— 配额住领域。想看分母去 AreaCard。
+ */
+export interface GoalCard {
+  slug: string;
+  title: string;
+  /** 属于哪个领域(单值)。快照未升级时可能缺失 → UI 归到“未归属”。 */
+  area?: string;
   horizon?: string;
   /** horizon 已过 —— **不依赖快照**,只看声明与今天。 */
   horizon_expired: boolean;
-  status: "active" | "paused" | "archived";
-  /** 挂在该目标下的项目 slug。 */
+  /** 领域有 `paused`,目标没有 —— 目标只会在跑 / 完成 / 放弃。 */
+  status: "active" | "done" | "dropped";
+  /** 挂在该目标下的项目 slug。空 = **只在嘴上的目标**(一张 gap 卡)。 */
   projects: string[];
   /** 有才需你 → 驱动频道徽标;无则不显示。同 ProjectCard.attention。 */
   attention?: { severity: Severity; note: string };
@@ -107,6 +151,12 @@ export interface ProjectCard {
   slug: string;
   title: string;
   category: string; // project/core/labels.yaml 的闭集:os / venture / knowledge / growth / ops / lab
+  /**
+   * 该项目归哪个领域(**单值**,ADR 0076)。与 `category` 不同:
+   * category 是"这是什么类型的项目",area 是"它吃的是哪个域的注意力配额"。
+   * 两者高度重叠(ADR 0076 明确延后了废 `category` 的裁决)—— UI 上以 area 归组为主。
+   */
+  area?: string;
   substrate: "t0" | "t1" | "t2";
   /**
    * 项目声明里的**唯一路由面**(`project/core/<slug>.yaml` 的 description)——
@@ -137,7 +187,7 @@ export interface ProjectCard {
    * (基础设施只回答"我有没有 cron 这项能力")。
    */
   instances?: ProjectInstance[];
-  /** 该项目服务哪些目标(多对多,ADR 0073)。 */
+  /** 该项目服务哪些目标(多对多、**可空**,ADR 0073)。空 = 维护型项目,只挂领域。 */
   goals?: string[];
   memory_ref?: Ref; // 项目 memory(team/memory 线)
 }
@@ -230,8 +280,8 @@ export interface InfraCapability {
 
 export interface IntentStatus {
   id: string;
-  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project · ADR 0073 加了 goal)。 */
-  target: "team" | "memory" | "project" | "goal";
+  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project · 0073 加 goal · 0076 加 area)。 */
+  target: "team" | "memory" | "project" | "goal" | "area";
   label: string;
   state: "submitted" | "applied";
 }

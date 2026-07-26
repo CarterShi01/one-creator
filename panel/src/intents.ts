@@ -20,7 +20,7 @@ import {
  * 因此本文件**不许有私域没有的允许集**:允许集全部来自 `contract/intent.ts`(私域的 TS 镜像)。
  * 两侧规则一旦分叉,就会出现"公网自测全通、私域一条也应用不了"的假象 —— 已实测踩过。
  *
- * 三个 target 的语义(见 `dumper/apply.py`,经 ADR 0071 扩面):
+ * 五个 target 的语义(见 `dumper/apply.py`,经 ADR 0071 扩面 · 0073 加 goal · 0076 加 area):
  * · memory  → 经 `memory_tools.write()`,即手回流学习的同一条既有路径(ADR 0021 / learn_deposit)。
  *   **必须带 slug**,且 slug 要是已存在的项目 —— 那是**顺序要求**(先有项目再写记忆,
  *   同私域先 oc-init 再写 memory),不再是"公网不许建项目"的功能限制(ADR 0071)。
@@ -29,8 +29,10 @@ import {
  * · team    → **直接改** `team/core/{resources,roster}.yaml`(ADR 0071 推翻了 0064 的"只收推荐")。
  *   scope 区分两个声明源;安全靠私域的 validate_roster —— 红则整文件回滚。
  * · goal    → 写 `goal/core/goals.yaml`(ADR 0073),content = why。
+ *   **status 写不了**;`budget` 已不再是 goal 的字段(0076 搬到 area)。
+ * · area    → 写 `goal/core/areas.yaml`(ADR 0076),content = why(**永久理由**)。
  *   **budget / status 写不了**:它们是 project-learner 被考核的分母,
- *   指标不能被被测者修改(Goodhart)。新建目标一律落 budget=0 / status=paused 的空壳。
+ *   指标不能被被测者修改(Goodhart)。新建领域一律落 budget=0 / status=paused 的空壳。
  */
 
 export interface IntentRequest {
@@ -42,10 +44,16 @@ export interface IntentRequest {
   scope?: unknown;
   category?: unknown;
   division?: unknown;
+  /** project / goal 共用:归属领域(单值,ADR 0076) */
+  area?: unknown;
   /** goal 专用 */
   horizon?: unknown;
   /** goal 专用 */
   success?: unknown;
+  /** area 专用:什么算健康(领域无 success,只有维护标准) */
+  standard?: unknown;
+  /** area 专用:该域的一等对象名词 */
+  objects?: unknown;
   /** project 专用:服务哪些目标(多对多) */
   goals?: unknown;
   /** ★ 下面三个是**控制器**,收到即 400(见 INTENT_READONLY_FIELDS)—— 声明它们只是为了能检测到。 */
@@ -102,17 +110,42 @@ export function accept(req: IntentRequest): IntentCheck {
   if (target === "goal" && !slug) {
     return { ok: false, reason: "goal 意图缺 slug(目标标识 = project 侧 goals[] 的引用值)" };
   }
+  if (target === "area" && !slug) {
+    return { ok: false, reason: "area 意图缺 slug(领域标识 = goals/projects 侧 area 的引用值)" };
+  }
 
   // ★ 控制器字段**显式拒绝**,不静默丢弃 —— 静默会让用户以为改成功了。
   //   与私域"不 pick 就不存在"的构造式白名单不同,是刻意的:公网这层要给人看得见的反馈。
   //     exposure        —— 单向门,已出境收不回(ADR 0071 §4)
-  //     budget / status —— project-learner 被考核的分母,指标不能被被测者修改(ADR 0073 裁决 D)
+  //     budget / status —— project-learner 被考核的分母,指标不能被被测者修改
+  //                        (ADR 0073 裁决 D → 0076 搬到 area 身上,禁制不变)
   const forbidden = INTENT_READONLY_FIELDS.filter((f) => req[f as keyof IntentRequest] != null);
   if (forbidden.length) {
     return {
       ok: false,
       reason: `字段不可写:${forbidden.join(" / ")} —— 它们是控制器不是数据,只能创始人在私域改`,
     };
+  }
+
+  // 归属领域(ADR 0076)。新建必填由**私域**判(闭集在 areas.yaml),这里只做形校验。
+  const area = req.area == null ? null : String(req.area);
+  if (area !== null && !SLUG_RE.test(area)) {
+    return { ok: false, reason: `area 非法:${area.slice(0, 40)}(须匹配 ${SLUG_RE.source})` };
+  }
+
+  // area 的一等对象(ADR 0076 裁决 C):大写开头的英文名词,与私域同一条正则。
+  let objects: string[] | null = null;
+  if (req.objects != null) {
+    if (!Array.isArray(req.objects)) return { ok: false, reason: "objects 必须是数组" };
+    for (const o of req.objects) {
+      if (typeof o !== "string" || !/^[A-Z][A-Za-z]{1,30}$/.test(o)) {
+        return {
+          ok: false,
+          reason: `objects 含非法名:${String(o).slice(0, 40)}(须大写开头的英文名词,如 Opportunity)`,
+        };
+      }
+    }
+    objects = req.objects as string[];
   }
 
   // project 的 goals(多对多,ADR 0073)。新建项目必填由**私域**判(闭集在那边),
@@ -138,6 +171,7 @@ export function accept(req: IntentRequest): IntentCheck {
       slug,
       category: req.category == null ? null : String(req.category).slice(0, 40),
       division: req.division == null ? null : String(req.division).slice(0, 40),
+      area,
       content,
       ...(target === "goal" && req.horizon != null
         ? { horizon: String(req.horizon).slice(0, 12) }
@@ -145,6 +179,10 @@ export function accept(req: IntentRequest): IntentCheck {
       ...(target === "goal" && Array.isArray(req.success)
         ? { success: (req.success as unknown[]).map((s) => String(s).slice(0, 200)).slice(0, 10) }
         : {}),
+      ...(target === "area" && req.standard != null
+        ? { standard: String(req.standard).slice(0, 300) }
+        : {}),
+      ...(target === "area" && objects ? { objects: objects.slice(0, 12) } : {}),
       ...(goals ? { goals } : {}),
       submitted_at: new Date().toISOString(),
     },

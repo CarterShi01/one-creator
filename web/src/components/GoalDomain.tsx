@@ -1,18 +1,30 @@
 import { useMemo } from "react";
-import type { GoalCard, Severity } from "../../../contract/cockpit";
+import type { AreaCard, GoalCard, Severity } from "../../../contract/cockpit";
 import { DomainHeading, Stat } from "./DomainBits";
+import { useParam } from "../url";
 
 /**
- * 目标频道(ADR 0073 第五频道)—— **注意力的分母**。
+ * 目标频道(ADR 0073 第五频道 · ADR 0076 拆成两个海拔)—— **注意力的分母**。
  *
- * 三条纪律,逐条落在代码里:
- * 1. **只投影,不持真相。** `budget` / `status` 在这里是**只读展示**,
- *    连编辑控件都不许有(Goodhart:指标不能被被测者修改,ADR 0073 裁决 D)。
- *    要改配额 → 创始人在私域改 `goal/core/goals.yaml`。
+ * ## 为什么是两层而不是一层
+ *
+ * 0073 那版把「创业」和「2026-Q4 拿到 3 个用户」压在同一张表里,于是 `venture`
+ * 背着 `horizon: 2026-Q4` —— 字面意思是"创业 2026-Q4 到期"。**到期的是那个目标,
+ * 不是创业。** PARA 说得更直白:
+ *
+ * > as long as you view your work through the lens of areas, you'll never quite know
+ * > just how much is on your plate
+ *
+ * 所以这里是 **领域(永不结束 · 有配额 · 有健康标准)→ 目标(有期限 · 有验收 · 可完成)**。
+ *
+ * ## 四条纪律,逐条落在代码里
+ * 1. **只投影,不持真相。** `budget` / `status` 是**只读展示**,连编辑控件都不许有
+ *    (Goodhart:指标不能被被测者修改)。要改配额 → 创始人改 `goal/core/areas.yaml`。
  * 2. **注意力压缩不破。** budget / actual_share 是**库存**,绝不进导航徽标;
  *    只有 `attention` 进(见 `attention.ts`)。
- * 3. **拿不到就是 `—`,不是 0。** `actual_share: null` 表示算不出来
- *    (私域无 per-project 成本源、或看板未按项目切),`0` 表示确实一点没花。
+ * 3. **拿不到就是 `—`,不是 0。** `actual_share: null` = 算不出来,`0` = 确实一点没花。
+ * 4. **卡片形态是 gap,不是分类。** 每张领域卡回答的是「说好的 vs 实际的差在哪」,
+ *    不是「这里有几个东西」。分类再准也只是摆整齐。
  */
 
 const SEVERITY_TONE: Record<Severity, string> = {
@@ -28,32 +40,65 @@ const LEVEL_TONE: Record<string, string> = {
   ok: "var(--ok)",
 };
 
-const STATUS_LABEL: Record<GoalCard["status"], string> = {
-  active: "进行中",
+const AREA_STATUS_LABEL: Record<AreaCard["status"], string> = {
+  active: "在维护",
   paused: "暂停",
   archived: "已归档",
 };
 
-export function GoalDomain({ goals }: { goals: GoalCard[] }) {
-  const active = useMemo(() => goals.filter((g) => g.status === "active"), [goals]);
-  const paused = useMemo(() => goals.filter((g) => g.status === "paused"), [goals]);
-  const archived = useMemo(() => goals.filter((g) => g.status === "archived"), [goals]);
+const GOAL_STATUS_LABEL: Record<GoalCard["status"], string> = {
+  active: "进行中",
+  done: "已达成",
+  dropped: "已放弃",
+};
 
-  // 基准:私域算出来的。cards-only 必须显式标出来 —— 不标的话读的人会把
-  // 卡动估算当成 token 份额读,那就是把估算当测量(B5 §1.3)。
-  const basis = goals.find((g) => g.basis)?.basis ?? null;
-  const shareKnown = goals.some((g) => g.actual_share != null);
-  const budgetSum = active.reduce((n, g) => n + g.budget, 0);
-  const needsYou = goals.filter((g) => g.attention).length;
+export function GoalDomain({ areas, goals }: { areas: AreaCard[]; goals: GoalCard[] }) {
+  // 展开哪个领域进 URL —— "我在看创业这块"这种视图才能被收藏、被发出去。
+  // `replace: false`:展开领域 = 开抽屉那一档(后退应该收回去),不是改筛选词
+  // (`url.ts` 的判据:这一步值不值得占一格后退历史)。
+  const [open, setOpen] = useParam("area", { replace: false });
 
-  if (goals.length === 0) {
+  const live = useMemo(() => areas.filter((a) => a.status === "active"), [areas]);
+  const parked = useMemo(() => areas.filter((a) => a.status !== "active"), [areas]);
+  const known = useMemo(() => new Set(areas.map((a) => a.slug)), [areas]);
+  // 领域闭集之外的目标 —— 不硬塞进某个域,单独列出来(它本身就是一处缺口)
+  const orphans = useMemo(
+    () => goals.filter((g) => !g.area || !known.has(g.area)),
+    [goals, known],
+  );
+
+  const basis = areas.find((a) => a.basis)?.basis ?? null;
+  const shareKnown = areas.some((a) => a.actual_share != null);
+  const budgetSum = live.reduce((n, a) => n + a.budget, 0);
+  const needsYou = areas.filter((a) => a.attention).length + goals.filter((g) => g.attention).length;
+
+  if (areas.length === 0 && goals.length === 0) {
     return (
       <section className="grid gap-3.5">
         <DomainHeading title="目标" />
         <p className="text-[13px]" style={{ color: "var(--muted)" }}>
-          快照里没有目标层 —— 私域尚未落地 <code className="mono">goal/core/goals.yaml</code>(ADR 0073),
-          或本次快照该源失败。这不是"你一个目标都没设"。
+          快照里没有领域/目标层 —— 私域尚未落地{" "}
+          <code className="mono">goal/core/areas.yaml</code>(ADR 0076),或本次快照该源失败。
+          这不是"你一个目标都没设"。
         </p>
+      </section>
+    );
+  }
+
+  // 私域只升到了 0073(有 goals 无 areas)→ 降级成单层,不造一个假的领域出来
+  if (areas.length === 0) {
+    return (
+      <section className="grid gap-3.5">
+        <DomainHeading title="目标" />
+        <p className="text-[12px]" style={{ color: "var(--warn)" }}>
+          ⚠ 快照只有目标层没有领域层(私域尚未升到 ADR 0076)—— 下面是单层降级视图,
+          配额与错配都看不到,因为那两样住在领域上。
+        </p>
+        <div className="grid gap-2">
+          {goals.map((g) => (
+            <GoalRow key={g.slug} goal={g} />
+          ))}
+        </div>
       </section>
     );
   }
@@ -63,20 +108,27 @@ export function GoalDomain({ goals }: { goals: GoalCard[] }) {
       <DomainHeading title="目标" />
 
       <div className="oc-statstrip">
-        <Stat label="进行中" value={active.length} />
+        <Stat label="在维护的领域" value={live.length} />
         <Stat
           label="配额合计"
           value={budgetSum}
           note={budgetSum < 95 || budgetSum > 105 ? "应 ≈100 —— 注意力配额没配平" : "≈100 ✓"}
           tone={budgetSum < 95 || budgetSum > 105}
         />
+        <Stat label="活目标" value={goals.filter((g) => g.status === "active").length} />
         <Stat label="需要你" value={needsYou} tone={needsYou > 0} />
       </div>
 
       {/* 配额分布:一条横向堆叠条。看"我说要怎么分" vs "实际怎么分了" */}
-      <div className="grid gap-1.5 rounded-[10px] border p-3" style={{ borderColor: "var(--line)", background: "var(--panel2)" }}>
-        <div className="flex items-baseline justify-between text-[11px]" style={{ color: "var(--muted)" }}>
-          <span>配额分布</span>
+      <div
+        className="grid gap-1.5 rounded-[10px] border p-3"
+        style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
+      >
+        <div
+          className="flex items-baseline justify-between text-[11px]"
+          style={{ color: "var(--muted)" }}
+        >
+          <span>配额分布(按领域)</span>
           {basis === "cards-only" ? (
             <span style={{ color: "var(--warn)" }}>
               ⚠ 基准 cards-only(无 per-project 成本源,仅按卡动估算,精度低)
@@ -87,24 +139,50 @@ export function GoalDomain({ goals }: { goals: GoalCard[] }) {
             <span>实际份额未知 —— 私域未产出</span>
           )}
         </div>
-        <Bar goals={active} pick={(g) => g.budget} label="声明" />
-        {shareKnown && <Bar goals={active} pick={(g) => g.actual_share ?? 0} label="实际" dim />}
+        <Bar areas={live} pick={(a) => a.budget} label="声明" />
+        {shareKnown && <Bar areas={live} pick={(a) => a.actual_share ?? 0} label="实际" dim />}
       </div>
 
       <div className="grid gap-2">
-        {[...active, ...paused].map((g) => (
-          <GoalTile key={g.slug} goal={g} />
+        {live.map((a) => (
+          <AreaTile
+            key={a.slug}
+            area={a}
+            goals={goals.filter((g) => g.area === a.slug)}
+            open={open === a.slug}
+            onToggle={() => setOpen(open === a.slug ? "" : a.slug)}
+          />
         ))}
       </div>
 
-      {archived.length > 0 && (
+      {orphans.length > 0 && (
+        <div
+          className="grid gap-2 rounded-[10px] border p-3"
+          style={{ borderColor: "var(--warn)", background: "var(--panel2)" }}
+        >
+          <p className="m-0 text-[12px]" style={{ color: "var(--warn)" }}>
+            ⚠ {orphans.length} 个目标不属于任何已知领域 —— 它们吃的是谁的配额?
+          </p>
+          {orphans.map((g) => (
+            <GoalRow key={g.slug} goal={g} />
+          ))}
+        </div>
+      )}
+
+      {parked.length > 0 && (
         <details>
           <summary className="cursor-pointer text-[12px]" style={{ color: "var(--muted)" }}>
-            还有 {archived.length} 个已归档 →
+            还有 {parked.length} 个暂停/已归档的领域 →
           </summary>
           <div className="mt-2 grid gap-2">
-            {archived.map((g) => (
-              <GoalTile key={g.slug} goal={g} />
+            {parked.map((a) => (
+              <AreaTile
+                key={a.slug}
+                area={a}
+                goals={goals.filter((g) => g.area === a.slug)}
+                open={open === a.slug}
+                onToggle={() => setOpen(open === a.slug ? "" : a.slug)}
+              />
             ))}
           </div>
         </details>
@@ -114,21 +192,34 @@ export function GoalDomain({ goals }: { goals: GoalCard[] }) {
 }
 
 function Bar({
-  goals, pick, label, dim,
-}: { goals: GoalCard[]; pick: (g: GoalCard) => number; label: string; dim?: boolean }) {
-  const total = goals.reduce((n, g) => n + pick(g), 0) || 1;
+  areas,
+  pick,
+  label,
+  dim,
+}: {
+  areas: AreaCard[];
+  pick: (a: AreaCard) => number;
+  label: string;
+  dim?: boolean;
+}) {
+  const total = areas.reduce((n, a) => n + pick(a), 0) || 1;
   return (
     <div className="flex items-center gap-2">
-      <span className="mono w-[28px] flex-none text-[10px]" style={{ color: "var(--muted)" }}>{label}</span>
-      <div className="flex h-[10px] flex-1 overflow-hidden rounded-[3px]" style={{ background: "var(--line)" }}>
-        {goals.map((g, i) => (
+      <span className="mono w-[28px] flex-none text-[10px]" style={{ color: "var(--muted)" }}>
+        {label}
+      </span>
+      <div
+        className="flex h-[10px] flex-1 overflow-hidden rounded-[3px]"
+        style={{ background: "var(--line)" }}
+      >
+        {areas.map((a, i) => (
           <div
-            key={g.slug}
-            title={`${g.title} ${Math.round(pick(g))}`}
+            key={a.slug}
+            title={`${a.title} ${Math.round(pick(a))}`}
             style={{
-              width: `${(pick(g) / total) * 100}%`,
+              width: `${(pick(a) / total) * 100}%`,
               background: `var(--accent)`,
-              opacity: dim ? 0.45 : 1 - i * 0.18,
+              opacity: dim ? 0.45 : 1 - i * 0.12,
             }}
           />
         ))}
@@ -137,11 +228,28 @@ function Bar({
   );
 }
 
-function GoalTile({ goal }: { goal: GoalCard }) {
-  const tone = goal.attention ? SEVERITY_TONE[goal.attention.severity] : null;
+/**
+ * 一张**领域卡** = 一张 gap 卡。
+ *
+ * 恒定尺寸(ADR 0062 第一约束):7 个域就是 7 张卡,底下的目标再长也不改变这个数。
+ * 展开才看得到目标与一等对象 —— 折叠态只回答"这块健不健康"。
+ */
+function AreaTile({
+  area,
+  goals,
+  open,
+  onToggle,
+}: {
+  area: AreaCard;
+  goals: GoalCard[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const tone = area.attention ? SEVERITY_TONE[area.attention.severity] : null;
   // ★ null = 算不出来(显示 —),0 = 确实没花。两者必须分开渲染。
-  const share = goal.actual_share == null ? "—" : String(goal.actual_share);
-  const mismatch = goal.mismatch == null ? "—" : `${goal.mismatch}pt`;
+  const share = area.actual_share == null ? "—" : String(area.actual_share);
+  const mismatch = area.mismatch == null ? "—" : `${area.mismatch}pt`;
+  const liveGoals = goals.filter((g) => g.status === "active");
 
   return (
     <article
@@ -149,53 +257,155 @@ function GoalTile({ goal }: { goal: GoalCard }) {
       style={{
         borderColor: tone ?? "var(--line)",
         background: "var(--panel2)",
-        opacity: goal.status === "active" ? 1 : 0.6,
+        opacity: area.status === "active" ? 1 : 0.6,
       }}
     >
       <header className="flex flex-wrap items-baseline gap-2">
-        <h3 className="m-0 text-[14px] font-semibold" style={{ color: "var(--ink)" }}>{goal.title}</h3>
-        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>{goal.slug}</span>
+        <button
+          type="button"
+          onClick={onToggle}
+          className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[14px] font-semibold"
+          style={{ color: "var(--ink)" }}
+          aria-expanded={open}
+        >
+          {open ? "▾" : "▸"} {area.title}
+        </button>
+        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+          {area.slug}
+        </span>
+        {area.status !== "active" && (
+          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+            {AREA_STATUS_LABEL[area.status]}
+          </span>
+        )}
+      </header>
+
+      <div
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]"
+        style={{ color: "var(--ink-dim)" }}
+      >
+        {/* budget 是**只读展示** —— 这里不许出现任何输入框 / 滑块 / +- 按钮 */}
+        <span className="mono">配额 {area.budget}</span>
+        <span className="mono">实际 {share}</span>
+        <span
+          className="mono"
+          style={{ color: area.level ? LEVEL_TONE[area.level] : "var(--muted)" }}
+        >
+          错配 {mismatch}
+        </span>
+        <span style={{ color: "var(--muted)" }}>
+          {liveGoals.length ? `${liveGoals.length} 个活目标` : "没有活目标"}
+          {" · "}
+          {area.projects.length ? `${area.projects.length} 个项目` : "没有项目"}
+        </span>
+      </div>
+
+      {/* gap 一句话 —— 卡片的主语。没有缺口就不占这行 */}
+      {area.attention && (
+        <p className="m-0 text-[12px]" style={{ color: SEVERITY_TONE[area.attention.severity] }}>
+          {area.attention.note}
+        </p>
+      )}
+
+      {open && (
+        <div className="grid gap-2 border-t pt-2" style={{ borderColor: "var(--line)" }}>
+          {/* 一等对象(ADR 0076 裁决 C)—— 这个域里的东西叫什么。
+              名字不先在,前端就会退化成系统监控面板(opc-cockpit §7 的教训)。 */}
+          {area.objects.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+                一等对象
+              </span>
+              {area.objects.map((o) => (
+                <span
+                  key={o}
+                  className="mono rounded-[3px] px-1.5 py-0.5 text-[11px]"
+                  style={{
+                    border: `1px solid ${area.objects_backed ? "var(--line)" : "var(--warn)"}`,
+                    color: area.objects_backed ? "var(--ink-dim)" : "var(--warn)",
+                  }}
+                  title={area.objects_backed ? undefined : "只有名字,没有项目在实现它"}
+                >
+                  {o}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {goals.length > 0 ? (
+            <div className="grid gap-1.5">
+              {goals.map((g) => (
+                <GoalRow key={g.slug} goal={g} />
+              ))}
+            </div>
+          ) : (
+            <p className="m-0 text-[12px]" style={{ color: "var(--muted)" }}>
+              这个域这一季没有落点 —— 领域回答"我长期负责什么",目标回答"那这一季具体拿下什么"。
+            </p>
+          )}
+
+          {area.projects.length > 0 && (
+            <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px]">
+              {area.projects.map((slug) => (
+                <a
+                  key={slug}
+                  className="mono"
+                  href={`?v=projects&q=${encodeURIComponent(slug)}`}
+                  style={{ color: "var(--ink-dim)" }}
+                >
+                  {slug}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** 一个**目标** —— 领域下的一行。比领域卡轻:它没有配额,只有期限与落点。 */
+function GoalRow({ goal }: { goal: GoalCard }) {
+  const tone = goal.attention ? SEVERITY_TONE[goal.attention.severity] : null;
+  return (
+    <div
+      className="grid gap-1 rounded-[8px] border px-2.5 py-2"
+      style={{
+        borderColor: tone ?? "var(--line)",
+        opacity: goal.status === "active" ? 1 : 0.6,
+      }}
+    >
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="text-[13px]" style={{ color: "var(--ink)" }}>
+          {goal.title}
+        </span>
+        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+          {goal.slug}
+        </span>
         {goal.status !== "active" && (
-          <span className="text-[11px]" style={{ color: "var(--muted)" }}>{STATUS_LABEL[goal.status]}</span>
+          <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+            {GOAL_STATUS_LABEL[goal.status]}
+          </span>
         )}
         {goal.horizon && (
           <span
             className="mono text-[11px]"
             style={{ color: goal.horizon_expired ? "var(--crit)" : "var(--muted)" }}
-            title={goal.horizon_expired ? "已过期 —— 续期 / 改配额 / 归档,三选一" : undefined}
+            title={goal.horizon_expired ? "已过期 —— 续期 / 改判据 / 归档,三选一" : undefined}
           >
-            {goal.horizon}{goal.horizon_expired ? " ⚠" : ""}
+            {goal.horizon}
+            {goal.horizon_expired ? " ⚠" : ""}
           </span>
         )}
-      </header>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]" style={{ color: "var(--ink-dim)" }}>
-        {/* budget 是**只读展示** —— 这里不许出现任何输入框 / 滑块 / +- 按钮 */}
-        <span className="mono">budget {goal.budget}</span>
-        <span className="mono">实际 {share}</span>
-        <span className="mono" style={{ color: goal.level ? LEVEL_TONE[goal.level] : "var(--muted)" }}>
-          错配 {mismatch}
-        </span>
-        <span style={{ color: "var(--muted)" }}>
-          {goal.projects.length ? `${goal.projects.length} 个项目` : "⚠ 没有项目挂在这个目标下"}
+        <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+          {goal.projects.length ? `${goal.projects.length} 个项目` : "⚠ 没有项目在做"}
         </span>
       </div>
-
-      {goal.horizon_expired && (
-        <p className="m-0 text-[12px]" style={{ color: "var(--crit)" }}>
-          horizon 已过 —— <strong>续期 / 改配额 / 归档,三选一</strong>。到期不代表做得不好,只代表该重新决定了。
+      {goal.attention && (
+        <p className="m-0 text-[11px]" style={{ color: SEVERITY_TONE[goal.attention.severity] }}>
+          {goal.attention.note}
         </p>
       )}
-
-      {goal.projects.length > 0 && (
-        <div className="flex flex-wrap gap-x-2 gap-y-1 border-t pt-2 text-[11px]" style={{ borderColor: "var(--line)" }}>
-          {goal.projects.map((slug) => (
-            <a key={slug} className="mono" href={`?v=projects&q=${encodeURIComponent(slug)}`} style={{ color: "var(--ink-dim)" }}>
-              {slug}
-            </a>
-          ))}
-        </div>
-      )}
-    </article>
+    </div>
   );
 }

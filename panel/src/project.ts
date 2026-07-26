@@ -1,4 +1,5 @@
 import type {
+  AreaCard,
   CockpitSnapshot,
   GoalCard,
   InfraCapability,
@@ -17,6 +18,7 @@ import type {
   TeamSummary,
 } from "../../contract/cockpit.js";
 import type {
+  AreaRecord,
   BrainSnapshot,
   DecisionItem,
   HealthComponent,
@@ -91,6 +93,7 @@ function redact<T>(value: T): T {
 export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSnapshot {
   const messages = buildMessages(snap);
   const goals = buildGoals(snap, messages);
+  const areas = buildAreas(snap, messages, goals);
 
   return redact({
     generated_at: snap.generated_at,
@@ -101,8 +104,9 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
         v.error ? { ok: v.ok, detail: v.error } : { ok: v.ok },
       ]),
     ),
-    focus: buildFocus(snap, goals),
+    focus: buildFocus(snap, areas, goals),
     messages,
+    areas,
     goals,
     projects: buildProjects(snap, messages),
     team: buildTeam(snap),
@@ -111,7 +115,7 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
   });
 }
 
-// ── 目标频道(ADR 0073 第五频道)────────────────────────────────────────────
+// ── 目标频道(ADR 0073 第五频道 · ADR 0076 拆成两个海拔)────────────────────────────────
 
 /** horizon 是否已过。YYYY-Qn 或 YYYY-MM-DD;解析不了 → false(**不误报**)。 */
 export function horizonExpired(h: string | undefined, today = new Date()): boolean {
@@ -126,12 +130,111 @@ export function horizonExpired(h: string | undefined, today = new Date()): boole
 }
 
 /**
- * 目标卡投影。
+ * 领域卡投影(ADR 0076 —— 注意力的**分母**)。
  *
  * ★ `actual_share` / `mismatch` / `level` / `basis` **一律由私域算好放进快照**,
  * 这里不重算。理由:阈值(15/30)与权重(α/β)住在私域 `thresholds.yaml`,
  * 在前端复制一份就是第二处真相,调阈值时必然漂。
  * 私域没给 → 全 `null`,前端显示「—」——**这是正确显示,不是缺陷**。
+ *
+ * ★ `objects_backed` 是**这层唯一自己算的东西**,而且刻意如此:它不是指标,
+ * 是一个**结构事实**(这个域声明了一等对象,但一个活项目都没有)。算它只需要
+ * 快照里已有的两个键,不需要任何私域阈值 —— 没有第二真相源的风险。
+ */
+export function buildAreas(
+  snap: BrainSnapshot,
+  messages: MessageItem[],
+  goals: GoalCard[],
+): AreaCard[] {
+  const recs = snap.areas;
+  if (!recs) return [];                       // 缺席 = 私域尚未升级 → 频道降级回单层
+
+  const projects = snap.projects ?? [];
+
+  return recs.map((a) => {
+    const mine = projects.filter((p) => p.area === a.slug).map((p) => p.slug);
+    const myGoals = goals.filter((g) => g.area === a.slug);
+    const objects = a.objects ?? [];
+
+    // 一等对象"有没有底座" = 该域下有没有项目在实现它。
+    // 没声明对象的域不算 gap(它还没到那一步),所以默认 true。
+    const objectsBacked = objects.length === 0 || mine.length > 0;
+
+    // attention 三个来源取最高:① messages 反推 ② 该域下有过期目标 ③ 名字空转
+    const related = messages.filter((m) => m.evidence_ref.href.includes(`/area/${a.slug}/`));
+    const worst = related.reduce<MessageItem | null>(
+      (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
+      null,
+    );
+    const local = localAreaGap(a, myGoals, mine, objectsBacked);
+    const attention =
+      worst && (!local || RANK[worst.severity] >= RANK[local.severity])
+        ? { severity: worst.severity, note: worst.summary }
+        : local;
+
+    return {
+      slug: a.slug,
+      title: a.title,
+      budget: a.budget,
+      actual_share: null,
+      mismatch: null,
+      level: null,
+      basis: null,
+      status: a.status,
+      objects,
+      objects_backed: objectsBacked,
+      goals: myGoals.map((g) => g.slug),
+      projects: mine,
+      ...(attention ? { attention } : {}),
+    };
+  });
+}
+
+/**
+ * 领域层**本地可判的 gap** —— 不依赖快照的任何计算字段,只看声明与今天。
+ *
+ * 为什么要有它:即使 messages 通路与私域份额计算都没接上,这几种缺口也必须能浮出来。
+ * 它们全是**结构性缺口**(声明了但没落点),不是指标 —— 所以在这层算不违反
+ * "份额一律私域算"那条纪律。
+ */
+function localAreaGap(
+  a: AreaRecord,
+  myGoals: GoalCard[],
+  projects: string[],
+  objectsBacked: boolean,
+): { severity: Severity; note: string } | undefined {
+  if (a.status !== "active") return undefined;
+  const expired = myGoals.filter((g) => g.status === "active" && g.horizon_expired);
+  if (expired.length) {
+    return {
+      severity: "high",
+      note: `${expired.length} 个目标已过期 —— 续期 / 换目标 / 归档,三选一`,
+    };
+  }
+  const live = myGoals.filter((g) => g.status === "active");
+  if (a.budget > 0 && live.length === 0) {
+    return {
+      severity: "high",
+      note: `占着 ${a.budget}% 配额却没有活目标 —— 要么给它一个目标,要么把配额让出来`,
+    };
+  }
+  if (!objectsBacked) {
+    return {
+      severity: "info",
+      note: `声明了 ${(a.objects ?? []).join(" / ")} 但没有项目在做 —— 只有名字,没有底座`,
+    };
+  }
+  if (a.budget > 0 && projects.length === 0) {
+    return { severity: "info", note: "有配额但一个项目都没挂 —— 这个域现在是空转的" };
+  }
+  return undefined;
+}
+
+/**
+ * 目标卡投影(ADR 0073 建,0076 瘦身)。
+ *
+ * ★ 0076 之后它**不再持有 budget/份额/错配** —— 那些是领域层的事。
+ * 目标只回答"这一季要拿下什么、到期没有、有没有项目在做"。
  */
 export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCard[] {
   const recs = snap.goals;
@@ -142,8 +245,9 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
 
   return recs.map((g) => {
     const expired = horizonExpired(g.horizon);
+    const mine = projectsOf(g.slug);
 
-    // attention 两个来源取最高:① messages 反推(同 ProjectCard)② 本地推导的到期。
+    // attention 两个来源取最高:① messages 反推(同 ProjectCard)② 本地推导的缺口。
     // ②是刻意加的 —— 即使 messages 通路还没接上,过期目标也必须能浮出来
     // (它是目标层唯一会**主动来找创始人**的字段,ADR 0073 §7 的落地风险对策)。
     const related = messages.filter((m) => m.evidence_ref.href.includes(`/goal/${g.slug}/`));
@@ -151,9 +255,12 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
       (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
       null,
     );
-    const local = expired
-      ? { severity: "high" as Severity, note: `horizon ${g.horizon} 已过 —— 续期 / 改配额 / 归档,三选一` }
-      : undefined;
+    let local: { severity: Severity; note: string } | undefined;
+    if (g.status === "active" && expired) {
+      local = { severity: "high", note: `horizon ${g.horizon} 已过 —— 续期 / 改判据 / 归档,三选一` };
+    } else if (g.status === "active" && mine.length === 0) {
+      local = { severity: "info", note: "没有任何项目在做它 —— 只在嘴上的目标" };
+    }
     const attention =
       worst && (!local || RANK[worst.severity] >= RANK[local.severity])
         ? { severity: worst.severity, note: worst.summary }
@@ -162,45 +269,60 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
     return {
       slug: g.slug,
       title: g.title,
-      budget: g.budget,
-      actual_share: null,
-      mismatch: null,
-      level: null,
-      basis: null,
+      area: g.area,
       horizon: g.horizon,
       horizon_expired: expired,
       status: g.status,
-      projects: projectsOf(g.slug),
+      projects: mine,
       ...(attention ? { attention } : {}),
     };
   });
 }
 
 /**
- * 焦点顶条(ADR 0073 裁决 C):从**独立真相**降为**目标层的派生投影**。
+ * 焦点顶条(ADR 0073 裁决 C):从**独立真相**降为**注意力链的派生投影**。
  *
- * 净收益:消掉一个第二真相源 —— 顶条与目标层不可能不一致,因为它就是目标层的一个视图。
+ * 净收益:消掉一个第二真相源 —— 顶条与领域/目标层不可能不一致,因为它就是它们的一个视图。
+ *
+ * ★ 0076 后主线取**配额最高的活领域下、horizon 最近的活目标** ——
+ * 两个海拔各出一半:领域回答"你说你最在乎哪个",目标回答"那这一季具体是什么"。
  *
  * ⚠️ **默认关**(`OC_FOCUS_DERIVED=1` 才开)。迁移纪律:先并排显示一周,
  * 确认派生结果可读之后再翻默认值 —— 现有 focus 是人工填的,直接切会让顶条突然变样。
  */
-export function buildFocus(snap: BrainSnapshot, goals: GoalCard[]): CockpitSnapshot["focus"] {
+export function buildFocus(
+  snap: BrainSnapshot,
+  areas: AreaCard[],
+  goals: GoalCard[],
+): CockpitSnapshot["focus"] {
   const manual = {
     mainline: snap.focus?.main_thread ?? "",
     weekly: snap.focus?.week_top ?? [],
     notdoing: snap.focus?.not_doing ?? [],
   };
-  if (process.env.OC_FOCUS_DERIVED !== "1" || goals.length === 0) return manual;
+  if (process.env.OC_FOCUS_DERIVED !== "1") return manual;
+  if (areas.length === 0 && goals.length === 0) return manual;
 
-  const active = goals.filter((g) => g.status === "active");
-  // budget 最高;并列取 horizon 最近的(更紧迫的那个才是主线)
-  const main = [...active].sort(
-    (a, b) => b.budget - a.budget || String(a.horizon ?? "9999").localeCompare(String(b.horizon ?? "9999")),
-  )[0];
+  const liveGoals = goals.filter((g) => g.status === "active");
+  const byHorizon = (a: GoalCard, b: GoalCard) =>
+    String(a.horizon ?? "9999").localeCompare(String(b.horizon ?? "9999"));
+
+  // 配额最高的活领域(并列取 slug 稳定序,避免顶条每次刷新跳来跳去)
+  const topArea = [...areas]
+    .filter((a) => a.status === "active")
+    .sort((a, b) => b.budget - a.budget || a.slug.localeCompare(b.slug))[0];
+
+  const inTop = topArea ? liveGoals.filter((g) => g.area === topArea.slug) : [];
+  const main = [...(inTop.length ? inTop : liveGoals)].sort(byHorizon)[0];
+
   return {
-    mainline: main?.title ?? "",
-    weekly: (main?.projects ?? []).slice(0, 3),
-    notdoing: goals.filter((g) => g.status === "paused").map((g) => g.title),
+    mainline: main?.title ?? topArea?.title ?? "",
+    weekly: (main?.projects ?? topArea?.projects ?? []).slice(0, 3),
+    // 不做 = 被暂停/归档的**领域**(那才是"这段时间我不碰这块")+ 被放弃的目标
+    notdoing: [
+      ...areas.filter((a) => a.status !== "active").map((a) => a.title),
+      ...goals.filter((g) => g.status === "dropped").map((g) => g.title),
+    ],
   };
 }
 
@@ -262,18 +384,32 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
 
 // ── 项目域 ──────────────────────────────────────────────────────────────────
 
+/**
+ * 项目域。分组键 = **领域**(ADR 0076),不再是 `category`。
+ *
+ * 理由:分组键应该是**注意力链上的归属**(这个项目吃的是哪个域的配额),
+ * 而 `category` 回答的是"这是什么类型的项目" —— 后者是属性,不是归属。
+ * 前端仍可按 category/division/substrate/exposure 切组(那是镜头,不是真相)。
+ */
 function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGroup[] {
   const pipeline = snap.work_pipeline;
   const groups = new Map<string, ProjectCard[]>();
+  const areaTitle = new Map((snap.areas ?? []).map((a) => [a.slug, a.title]));
 
   for (const rec of snap.projects ?? []) {
     const card = toProjectCard(rec, snap, pipeline, messages);
-    const key = card.category;
+    // 无 area = 声明层没归属它(或私域未升级)。**不猜、不归进某个域** ——
+    // 它自成一组叫"未归属",那本身就是一张 gap 卡。
+    const key = card.area ?? "未归属";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(card);
   }
 
-  return [...groups.entries()].map(([key, projects]) => ({ key, label: key, projects }));
+  return [...groups.entries()].map(([key, projects]) => ({
+    key,
+    label: areaTitle.get(key) ?? key,
+    projects,
+  }));
 }
 
 function toProjectCard(
@@ -316,6 +452,7 @@ function toProjectCard(
     slug: rec.slug,
     title: rec.title || rec.slug,
     category: rec.category || "未分类",
+    area: rec.area,
     substrate: rec.substrate ?? "t0",
     // 声明层的路由面 —— 项目卡上最该出现的一段字,原来整条丢在投影里没往下传
     description: rec.description,
@@ -334,6 +471,7 @@ function toProjectCard(
     memory_ref: hasMemory
       ? { label: `projects/${rec.slug}/memory.md`, href: `memory://${rec.slug}` }
       : undefined,
+    goals: rec.goals,
   };
 }
 

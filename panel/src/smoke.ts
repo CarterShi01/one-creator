@@ -100,6 +100,70 @@ check(
 
 check("团队 roles 是整数", Number.isInteger(snap.team.roles));
 
+// ── 两个海拔(ADR 0076)—— 用**合成快照**测,因为 fixture 未必带这两层 ──────────
+// 这一组盯的是"配额住领域、目标不再持有它"这条裁决:一旦有人把 budget 挪回 goal,
+// 或者把领域的 why/standard 放行出境,下面几条会当场红。
+{
+  const twoTier = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
+  twoTier.areas = [
+    { slug: "venture", title: "创业变现", budget: 50, status: "active", objects: ["Signal", "Idea"] },
+    { slug: "health", title: "健康精力", budget: 0, status: "active", objects: ["Metric"] },
+    { slug: "old", title: "已归档域", budget: 0, status: "archived" },
+  ];
+  twoTier.goals = [
+    { slug: "first-3-users", title: "拿到 3 个外部真实用户", area: "venture", horizon: "2026-Q4", status: "active" },
+    { slug: "stale", title: "早该复盘的目标", area: "venture", horizon: "2000-Q1", status: "active" },
+    { slug: "won", title: "已达成", area: "venture", horizon: "2026-Q1", status: "done" },
+  ];
+  twoTier.projects = [
+    { slug: "monge-ai", remote: true, exposure: "private", area: "venture", goals: ["first-3-users"] },
+    { slug: "loose", remote: false, exposure: "private" },
+  ];
+  const t = project(twoTier, []);
+
+  check("领域卡投影出来了", t.areas.length === 3);
+  check("目标卡投影出来了", t.goals.length === 3);
+  check(
+    "★ 配额只在领域上 —— 目标卡不得再出现 budget/份额字段",
+    t.goals.every((g) => !("budget" in g) && !("actual_share" in g) && !("mismatch" in g)),
+  );
+  check("领域卡持有配额", t.areas.every((a) => Number.isInteger(a.budget)));
+  check(
+    "★ 份额/错配一律私域算 —— 公网这层只许给 null,绝不自己算",
+    t.areas.every((a) => a.actual_share === null && a.mismatch === null && a.level === null),
+  );
+  check("目标归到领域下", t.areas.find((a) => a.slug === "venture")?.goals.length === 3);
+  check("项目归到领域下", t.areas.find((a) => a.slug === "venture")?.projects.length === 1);
+  check("过期目标本地就能判出来(不依赖快照计算)", t.goals.find((g) => g.slug === "stale")?.horizon_expired === true);
+  check("未过期的不误报", t.goals.find((g) => g.slug === "first-3-users")?.horizon_expired === false);
+  check(
+    "领域把下辖的过期目标顶成 high",
+    t.areas.find((a) => a.slug === "venture")?.attention?.severity === "high",
+  );
+  check(
+    "声明了一等对象却没项目 = 一张 gap 卡",
+    t.areas.find((a) => a.slug === "health")?.objects_backed === false,
+  );
+  check(
+    "有项目的域不算空转",
+    t.areas.find((a) => a.slug === "venture")?.objects_backed === true,
+  );
+  check("归档域不产生 attention", t.areas.find((a) => a.slug === "old")?.attention === undefined);
+  check(
+    "无 area 的项目自成一组「未归属」,不硬塞进某个域",
+    t.projects.some((g) => g.key === "未归属" && g.projects.some((p) => p.slug === "loose")),
+  );
+  check(
+    "项目分组键 = 领域 slug,label = 领域标题",
+    t.projects.find((g) => g.key === "venture")?.label === "创业变现",
+  );
+
+  // 私域未升级(无 areas 键)→ 领域层降级为空,而不是造假数据
+  const noArea = JSON.parse(JSON.stringify(twoTier)) as BrainSnapshot;
+  delete noArea.areas;
+  check("快照无 areas 键 → 频道降级为 [],不造数据", project(noArea, []).areas.length === 0);
+}
+
 check(
   "基建 category 已归一为中文枚举",
   snap.infra.every((g) => ["机器", "硬件", "手", "机制", "账号"].includes(g.category)),
