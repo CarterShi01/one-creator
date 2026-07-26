@@ -6,6 +6,7 @@ import { ProjectDomain } from "./ProjectDomain";
 import { TeamDomain } from "./TeamDomain";
 import { InfraDomain } from "./InfraDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
+import { CommandPalette } from "./CommandPalette";
 import { deriveDomainAttention } from "../attention";
 import { useSnapshot } from "../useSnapshot";
 import { type NavKey } from "../nav";
@@ -19,6 +20,7 @@ import { type NavKey } from "../nav";
 export function Shell() {
   const [theme, setTheme] = useState<"dark" | "light" | null>(null);
   const [active, setActive] = useState<NavKey>("home");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
   const attention = useMemo(
@@ -30,6 +32,18 @@ export function Shell() {
     if (theme) document.documentElement.setAttribute("data-theme", theme);
     else document.documentElement.removeAttribute("data-theme");
   }, [theme]);
+
+  // ⌘K / Ctrl+K 召唤 palette(它不常驻 —— bot 不占带宽,只在被叫时出现)
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   if (status === "loading") return <ShellSkeleton />;
   // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
@@ -50,9 +64,7 @@ export function Shell() {
             return effective === "light" ? "dark" : "light";
           })
         }
-        onOpenPalette={() => {
-          /* M5:CommandPalette */
-        }}
+        onOpenPalette={() => setPaletteOpen(true)}
       />
       <div className="grid min-h-0 grid-cols-[214px_minmax(0,1fr)]">
         <LeftRail active={active} onSelect={setActive} attention={attention} />
@@ -63,6 +75,12 @@ export function Shell() {
           {active === "infra" && <InfraDomain groups={snapshot.infra} />}
         </main>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={setActive}
+      />
     </div>
   );
 }
