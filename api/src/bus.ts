@@ -74,7 +74,10 @@ export async function readPending(): Promise<PendingQueue> {
  */
 export async function submitIntent(intent: Intent): Promise<void> {
   await git(["fetch", "origin", "cockpit"]);
-  await git(["checkout", "cockpit"]);
+  // `-f`:本服务在生产上**独占自己那份 clone**(公网机与私域机是两台机器,各自 clone),
+  // 故丢弃本地残留是自愈而非破坏。不加 -f 的话,任何一次残留的脏文件都会让写意图永久失败
+  // —— 实测踩过:另一条流刚写完文件,checkout 直接 "would be overwritten by checkout" 报死。
+  await git(["checkout", "-f", "cockpit"]);
   await git(["reset", "--hard", "origin/cockpit"]);
 
   // 私域已 ack 的从队列里剔除,其余全量保留
