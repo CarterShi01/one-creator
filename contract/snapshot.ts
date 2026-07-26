@@ -45,6 +45,13 @@ export interface BrainSnapshot {
   health: { components: HealthComponent[]; summary?: { total: number; red: number; critical_red: number } };
   infra: { buckets: Record<string, InfraAtom[]> };
   projects: ProjectRecord[];
+  /**
+   * 目标声明(ADR 0073)—— 注意力配额的真相源。
+   *
+   * ★ **缺省 = 该层尚未落地**(座舱目标频道降级)；`[]` = 你一个目标都没设(那是要报的)。
+   * 两者语义不同 —— 跟 `boards` 同一条纪律。
+   */
+  goals?: GoalRecord[];
   learning: { memory: IndexEntry[]; notebook: IndexEntry[] };
   team: {
     roster: IndexEntry[];
@@ -191,6 +198,25 @@ export interface ProjectRecord {
     /** 最后一次活动时间 —— checkup 算 idle_days 的输入之一。拿不到就 null。 */
     last_active_at?: string | null;
   }[];
+  /** 该项目服务哪些目标(**多对多**,ADR 0073)。声明层派生视图合进来的。 */
+  goals?: string[];
+}
+
+/**
+ * 一条目标声明(ADR 0073)。
+ *
+ * ★ **刻意没有 `why` 与 `success`** —— 它们是创始人手写的动机与成功判据,
+ * 常含战略判断与具体数字目标,`dumper/whitelist.py` 的 `GOAL_KEYS` 不放行。
+ * 契约里也不写 —— **写了就是给错觉**。
+ */
+export interface GoalRecord {
+  slug: string;
+  title: string;
+  /** 注意力配额 %。**只读展示** —— 任何工具不可写(Goodhart,ADR 0073 裁决 D)。 */
+  budget: number;
+  /** YYYY-Qn 或 YYYY-MM-DD。到期 = 强制复盘点。 */
+  horizon?: string;
+  status: "active" | "paused" | "archived";
 }
 
 export interface IndexEntry {

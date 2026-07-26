@@ -26,6 +26,9 @@ export interface DomainAttention {
 /**
  * 每个域"需要你处理"的条数与最高严重度;无异常返回 null(= 不挂徽标)。
  *
+ * · 目标:`attention != null` 的卡(**budget / actual_share 是库存,绝不进这里**)。
+ *   来源两处:消息反推 + horizon 到期的本地推导——后者是刻意的,
+ *   即使 messages 通路还没接上,过期目标也必须能浮出来。
  * · 项目:`attention != null` 的卡(running/blocked/ready 是库存,绝不进这里)
  * · 基建:`health === "red"` 的能力原子;critical 的红算 critical,否则 high
  * · 团队:资源门户的体检项(孤儿资源 / 描述过薄的角色)。全是 info ——
@@ -35,6 +38,10 @@ export interface DomainAttention {
 export function deriveDomainAttention(
   snapshot: CockpitSnapshot,
 ): Record<DomainKey, DomainAttention | null> {
+  const goalAttentions = (snapshot.goals ?? [])
+    .map((g) => g.attention)
+    .filter((a): a is NonNullable<typeof a> => a != null);
+
   const projectAttentions = snapshot.projects
     .flatMap((g) => g.projects)
     .map((p) => p.attention)
@@ -54,6 +61,9 @@ export function deriveDomainAttention(
   const teamHealth = snapshot.team.portal?.health ?? [];
 
   return {
+    goals: goalAttentions.length
+      ? { count: goalAttentions.length, severity: maxSeverity(goalAttentions.map((a) => a.severity)) }
+      : null,
     projects: projectAttentions.length
       ? { count: projectAttentions.length, severity: maxSeverity(projectAttentions.map((a) => a.severity)) }
       : null,

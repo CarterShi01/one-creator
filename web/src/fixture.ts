@@ -37,6 +37,34 @@ export const fixture = {
     notdoing: ["飞书推送", "秒级实时", "work 看板实时同步"],
   },
 
+  // 目标层(ADR 0073 第五频道)。三条刻意各走一条分支:
+  //   venture  —— 有实际份额 + 高错配(渲染带色的错配)
+  //   growth   —— **actual_share: null**(私域算不出来)→ 必须显示「—」而不是 0;
+  //                没有这条,「—」那条分支永远没人走过
+  //   learning —— horizon 已过期 + status: paused(归档折叠与到期措辞两条分支)
+  goals: [
+    {
+      slug: "venture", title: "创业", budget: 50,
+      actual_share: 18.2, mismatch: 31.8, level: "high", basis: "cards-only",
+      horizon: "2026-Q4", horizon_expired: false, status: "active",
+      projects: ["one-creator", "monge-ai", "idea-factory"],
+      attention: { severity: "high", note: "欠投:budget 50 vs 实际 18.2(错配 31.8pt,基准 cards-only)" },
+    },
+    {
+      slug: "growth", title: "成长", budget: 30,
+      actual_share: null, mismatch: null, level: null, basis: "cards-only",
+      horizon: "2026-Q4", horizon_expired: false, status: "active",
+      projects: [],
+    },
+    {
+      slug: "learning", title: "新信息学习", budget: 20,
+      actual_share: 12.0, mismatch: 8.0, level: "ok", basis: "cards-only",
+      horizon: "2025-Q1", horizon_expired: true, status: "paused",
+      projects: ["notebook-manager"],
+      attention: { severity: "high", note: "horizon 2025-Q1 已过 —— 续期 / 改配额 / 归档,三选一" },
+    },
+  ],
+
   // 后端已按 severity desc 预排;前端不重排(§7)
   messages: [
     {

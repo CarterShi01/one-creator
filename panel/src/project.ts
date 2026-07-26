@@ -1,5 +1,6 @@
 import type {
   CockpitSnapshot,
+  GoalCard,
   InfraCapability,
   InfraCategory,
   InfraGroup,
@@ -89,6 +90,7 @@ function redact<T>(value: T): T {
 
 export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSnapshot {
   const messages = buildMessages(snap);
+  const goals = buildGoals(snap, messages);
 
   return redact({
     generated_at: snap.generated_at,
@@ -99,17 +101,107 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
         v.error ? { ok: v.ok, detail: v.error } : { ok: v.ok },
       ]),
     ),
-    focus: {
-      mainline: snap.focus?.main_thread ?? "",
-      weekly: snap.focus?.week_top ?? [],
-      notdoing: snap.focus?.not_doing ?? [],
-    },
+    focus: buildFocus(snap, goals),
     messages,
+    goals,
     projects: buildProjects(snap, messages),
     team: buildTeam(snap),
     infra: buildInfra(snap),
     intents: buildIntents(snap, pending),
   });
+}
+
+// ── 目标频道(ADR 0073 第五频道)────────────────────────────────────────────
+
+/** horizon 是否已过。YYYY-Qn 或 YYYY-MM-DD;解析不了 → false(**不误报**)。 */
+export function horizonExpired(h: string | undefined, today = new Date()): boolean {
+  if (!h) return false;
+  const d = today.toISOString().slice(0, 10);
+  const q = /^(\d{4})-Q([1-4])$/.exec(h);
+  if (q) {
+    const end = { "1": "-03-31", "2": "-06-30", "3": "-09-30", "4": "-12-31" }[q[2]]!;
+    return d > q[1] + end;
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(h) ? d > h : false;
+}
+
+/**
+ * 目标卡投影。
+ *
+ * ★ `actual_share` / `mismatch` / `level` / `basis` **一律由私域算好放进快照**,
+ * 这里不重算。理由:阈值(15/30)与权重(α/β)住在私域 `thresholds.yaml`,
+ * 在前端复制一份就是第二处真相,调阈值时必然漂。
+ * 私域没给 → 全 `null`,前端显示「—」——**这是正确显示,不是缺陷**。
+ */
+export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCard[] {
+  const recs = snap.goals;
+  if (!recs) return [];                       // 缺席 = 私域尚未升级 → 频道降级
+
+  const projectsOf = (g: string) =>
+    (snap.projects ?? []).filter((p) => (p.goals ?? []).includes(g)).map((p) => p.slug);
+
+  return recs.map((g) => {
+    const expired = horizonExpired(g.horizon);
+
+    // attention 两个来源取最高:① messages 反推(同 ProjectCard)② 本地推导的到期。
+    // ②是刻意加的 —— 即使 messages 通路还没接上,过期目标也必须能浮出来
+    // (它是目标层唯一会**主动来找创始人**的字段,ADR 0073 §7 的落地风险对策)。
+    const related = messages.filter((m) => m.evidence_ref.href.includes(`/goal/${g.slug}/`));
+    const worst = related.reduce<MessageItem | null>(
+      (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
+      null,
+    );
+    const local = expired
+      ? { severity: "high" as Severity, note: `horizon ${g.horizon} 已过 —— 续期 / 改配额 / 归档,三选一` }
+      : undefined;
+    const attention =
+      worst && (!local || RANK[worst.severity] >= RANK[local.severity])
+        ? { severity: worst.severity, note: worst.summary }
+        : local;
+
+    return {
+      slug: g.slug,
+      title: g.title,
+      budget: g.budget,
+      actual_share: null,
+      mismatch: null,
+      level: null,
+      basis: null,
+      horizon: g.horizon,
+      horizon_expired: expired,
+      status: g.status,
+      projects: projectsOf(g.slug),
+      ...(attention ? { attention } : {}),
+    };
+  });
+}
+
+/**
+ * 焦点顶条(ADR 0073 裁决 C):从**独立真相**降为**目标层的派生投影**。
+ *
+ * 净收益:消掉一个第二真相源 —— 顶条与目标层不可能不一致,因为它就是目标层的一个视图。
+ *
+ * ⚠️ **默认关**(`OC_FOCUS_DERIVED=1` 才开)。迁移纪律:先并排显示一周,
+ * 确认派生结果可读之后再翻默认值 —— 现有 focus 是人工填的,直接切会让顶条突然变样。
+ */
+export function buildFocus(snap: BrainSnapshot, goals: GoalCard[]): CockpitSnapshot["focus"] {
+  const manual = {
+    mainline: snap.focus?.main_thread ?? "",
+    weekly: snap.focus?.week_top ?? [],
+    notdoing: snap.focus?.not_doing ?? [],
+  };
+  if (process.env.OC_FOCUS_DERIVED !== "1" || goals.length === 0) return manual;
+
+  const active = goals.filter((g) => g.status === "active");
+  // budget 最高;并列取 horizon 最近的(更紧迫的那个才是主线)
+  const main = [...active].sort(
+    (a, b) => b.budget - a.budget || String(a.horizon ?? "9999").localeCompare(String(b.horizon ?? "9999")),
+  )[0];
+  return {
+    mainline: main?.title ?? "",
+    weekly: (main?.projects ?? []).slice(0, 3),
+    notdoing: goals.filter((g) => g.status === "paused").map((g) => g.title),
+  };
 }
 
 // ── 消息甲板 ────────────────────────────────────────────────────────────────

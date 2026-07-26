@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   INTENT_OPS,
+  INTENT_READONLY_FIELDS,
   INTENT_TARGETS,
   MAX_CONTENT,
   SLUG_RE,
@@ -27,6 +28,9 @@ import {
  *   exposure **写不了**:它是数据 scope 的单向门,只能创始人在私域改。
  * · team    → **直接改** `team/core/{resources,roster}.yaml`(ADR 0071 推翻了 0064 的"只收推荐")。
  *   scope 区分两个声明源;安全靠私域的 validate_roster —— 红则整文件回滚。
+ * · goal    → 写 `goal/core/goals.yaml`(ADR 0073),content = why。
+ *   **budget / status 写不了**:它们是 project-learner 被考核的分母,
+ *   指标不能被被测者修改(Goodhart)。新建目标一律落 budget=0 / status=paused 的空壳。
  */
 
 export interface IntentRequest {
@@ -38,6 +42,16 @@ export interface IntentRequest {
   scope?: unknown;
   category?: unknown;
   division?: unknown;
+  /** goal 专用 */
+  horizon?: unknown;
+  /** goal 专用 */
+  success?: unknown;
+  /** project 专用:服务哪些目标(多对多) */
+  goals?: unknown;
+  /** ★ 下面三个是**控制器**,收到即 400(见 INTENT_READONLY_FIELDS)—— 声明它们只是为了能检测到。 */
+  exposure?: unknown;
+  budget?: unknown;
+  status?: unknown;
 }
 
 export type IntentCheck = { ok: true; intent: Intent } | { ok: false; reason: string };
@@ -85,7 +99,34 @@ export function accept(req: IntentRequest): IntentCheck {
   if (target === "team" && !slug) {
     return { ok: false, reason: "team 意图缺 slug(= 条目 name)" };
   }
+  if (target === "goal" && !slug) {
+    return { ok: false, reason: "goal 意图缺 slug(目标标识 = project 侧 goals[] 的引用值)" };
+  }
 
+  // ★ 控制器字段**显式拒绝**,不静默丢弃 —— 静默会让用户以为改成功了。
+  //   与私域"不 pick 就不存在"的构造式白名单不同,是刻意的:公网这层要给人看得见的反馈。
+  //     exposure        —— 单向门,已出境收不回(ADR 0071 §4)
+  //     budget / status —— project-learner 被考核的分母,指标不能被被测者修改(ADR 0073 裁决 D)
+  const forbidden = INTENT_READONLY_FIELDS.filter((f) => req[f as keyof IntentRequest] != null);
+  if (forbidden.length) {
+    return {
+      ok: false,
+      reason: `字段不可写:${forbidden.join(" / ")} —— 它们是控制器不是数据,只能创始人在私域改`,
+    };
+  }
+
+  // project 的 goals(多对多,ADR 0073)。新建项目必填由**私域**判(闭集在那边),
+  // 这里只做形校验 —— 公网拿不到 active 目标闭集,硬判会误伤。
+  let goals: string[] | null = null;
+  if (req.goals != null) {
+    if (!Array.isArray(req.goals)) return { ok: false, reason: "goals 必须是数组" };
+    for (const g of req.goals) {
+      if (typeof g !== "string" || !SLUG_RE.test(g)) {
+        return { ok: false, reason: `goals 含非法 slug:${String(g).slice(0, 40)}` };
+      }
+    }
+    goals = req.goals as string[];
+  }
   return {
     ok: true,
     intent: {
@@ -98,6 +139,13 @@ export function accept(req: IntentRequest): IntentCheck {
       category: req.category == null ? null : String(req.category).slice(0, 40),
       division: req.division == null ? null : String(req.division).slice(0, 40),
       content,
+      ...(target === "goal" && req.horizon != null
+        ? { horizon: String(req.horizon).slice(0, 12) }
+        : {}),
+      ...(target === "goal" && Array.isArray(req.success)
+        ? { success: (req.success as unknown[]).map((s) => String(s).slice(0, 200)).slice(0, 10) }
+        : {}),
+      ...(goals ? { goals } : {}),
       submitted_at: new Date().toISOString(),
     },
   };

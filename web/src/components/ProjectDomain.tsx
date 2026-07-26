@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DomainHeading } from "./DomainBits";
+import { DomainHeading, Stat } from "./DomainBits";
 import { Highlight } from "./Highlight";
 import { RefLink } from "./RefLink";
 import { EmptyState } from "./States";
@@ -315,18 +315,3 @@ function Tag({ children, mono }: { children: React.ReactNode; mono?: boolean }) 
   );
 }
 
-function Stat({ label, value, note, tone }: { label: string; value: number; note?: string; tone?: boolean }) {
-  return (
-    <div className="oc-stat">
-      <span className="oc-eyebrow">{label}</span>
-      <strong className="mono text-[22px] leading-none" style={{ color: tone ? "var(--warn)" : "var(--ink)" }}>
-        {value}
-      </strong>
-      {note && (
-        <span className="truncate text-[11px]" style={{ color: "var(--muted)" }} title={note}>
-          {note}
-        </span>
-      )}
-    </div>
-  );
-}

@@ -14,6 +14,11 @@ export interface CockpitSnapshot {
   sources: Record<string, { ok: boolean; detail?: string }>; // 逐源存活;任一挂只标它 ok:false
   focus: FocusFrame;
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
+  /**
+   * 目标频道(ADR 0073 第五频道)—— 注意力的**分母**。
+   * 私域未升级(快照无 goals 键)时为 `[]`,频道自动降级。
+   */
+  goals: GoalCard[];
   projects: ProjectGroup[];
   team: TeamSummary;
   infra: InfraGroup[];
@@ -24,6 +29,45 @@ export interface FocusFrame {
   mainline: string;
   weekly: string[];
   notdoing: string[];
+}
+
+/**
+ * 一个目标(ADR 0073)。频道位置:消息 → **目标** → 项目 → 团队 → 基础设施。
+ *
+ * 三层注意力模型:目标(季度·有配额)→ 项目(周·有成本产出)→ 消息(实时·有 severity)。
+ */
+export interface GoalCard {
+  slug: string;
+  title: string;
+  /**
+   * 注意力配额 %。**只读展示** —— 前端不得有任何编辑控件。
+   * 理由(Goodhart,ADR 0073 裁决 D):错配度 = |实际份额 − budget| 是 project-learner
+   * 被考核的产出；如果它能改 budget,就能通过调配额让错配自动消失。
+   * **指标不能被被测者修改。**
+   */
+  budget: number;
+  /**
+   * 实际份额 %。**null = 算不出来**,不是 0。与 ProjectCard 的计数同一条纪律。
+   */
+  actual_share: number | null;
+  /** |actual_share − budget|。actual_share 为 null 时同为 null。 */
+  mismatch: number | null;
+  /** mismatch 分档。null = 不可知。阈值来自私域 thresholds.yaml。 */
+  level: null | "ok" | "warn" | "high";
+  /**
+   * 份额的**基准** —— `cost+cards`(设计完全体)或 `cards-only`(仅按卡动估算)。
+   * ★ 前端**必须把 cards-only 显式标出来** —— 否则读的人会把估算当成 token 份额读,
+   * 那就是**把估算当测量**。全仓目前没有 per-project token 源(见 B5 §1.3)。
+   */
+  basis?: "cost+cards" | "cards-only" | null;
+  horizon?: string;
+  /** horizon 已过 —— **不依赖快照**,只看声明与今天。 */
+  horizon_expired: boolean;
+  status: "active" | "paused" | "archived";
+  /** 挂在该目标下的项目 slug。 */
+  projects: string[];
+  /** 有才需你 → 驱动频道徽标;无则不显示。同 ProjectCard.attention。 */
+  attention?: { severity: Severity; note: string };
 }
 
 export type Severity = "critical" | "high" | "info" | "ok";
@@ -93,6 +137,8 @@ export interface ProjectCard {
    * (基础设施只回答"我有没有 cron 这项能力")。
    */
   instances?: ProjectInstance[];
+  /** 该项目服务哪些目标(多对多,ADR 0073)。 */
+  goals?: string[];
   memory_ref?: Ref; // 项目 memory(team/memory 线)
 }
 
@@ -184,8 +230,8 @@ export interface InfraCapability {
 
 export interface IntentStatus {
   id: string;
-  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project)。 */
-  target: "team" | "memory" | "project";
+  /** 与 `intent.ts` 的 INTENT_TARGETS 同步(ADR 0071 加了 project · ADR 0073 加了 goal)。 */
+  target: "team" | "memory" | "project" | "goal";
   label: string;
   state: "submitted" | "applied";
 }

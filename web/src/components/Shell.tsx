@@ -3,6 +3,7 @@ import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
 import { ProjectDomain } from "./ProjectDomain";
+import { GoalDomain } from "./GoalDomain";
 import { TeamDomain } from "./TeamDomain";
 import { InfraDomain } from "./InfraDomain";
 import { OnboardingDomain } from "./OnboardingDomain";
@@ -113,6 +114,7 @@ export function Shell({
               }
             />
           )}
+          {active === "goals" && <GoalDomain goals={snapshot.goals ?? []} />}
           {active === "projects" && <ProjectDomain groups={snapshot.projects} />}
           {active === "team" && (
             <TeamDomain
