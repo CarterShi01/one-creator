@@ -1,0 +1,63 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * 视觉/布局回归门禁(P3)。
+ *
+ * ## 为什么这件事排在最后但优先级不低
+ * P0 那个"左栏盖住整个甲板"的 bug,不是写错了 CSS,是**没人在 979px 打开过页面**。
+ * index.css 里每个数值都配了三行注释解释为什么是这个值 —— 论证很足,验证是零。
+ * 断点降级这种东西恰恰是"平时看不见、一看见就是全坏"的:
+ * 谁都不会每天故意把窗口拖窄,所以它必须由机器每次替你拖一遍。
+ *
+ * ## 为什么用系统 Edge 而不是 `playwright install`
+ * `channel: "msedge"` 直接用机器上已有的 Edge,省掉 ~150MB 的浏览器下载。
+ * 这台是本地 Windows 开发机,Edge 一定在。CI 上如果没有,再换回 chromium 并加下载步骤
+ * —— 但别为了 CI 的假设先在本地付一次下载。
+ *
+ * ## 确定性
+ * · `VITE_OC_OFFLINE=1`:走 fixture,不依赖 bus / 私域是否活着;
+ * · 截图时 mask 掉状态芯片与趋势线 —— 它们含"19 小时前"这种随时间漂的文本,
+ *   不 mask 的话每天都会红,而每天都红的门禁等于没有门禁。
+ */
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? "github" : "list",
+
+  use: {
+    baseURL: "http://127.0.0.1:5199",
+    // 失败才留痕:平时留 trace 会让本地跑一次就攒出几百 MB
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+
+  projects: [
+    {
+      name: "edge",
+      use: { ...devices["Desktop Edge"], channel: "msedge" },
+    },
+  ],
+
+  webServer: {
+    // ① 单独的端口,免得跟开发者手里正开着的 5201 撞车;
+    // ② `--host 127.0.0.1` 是必需的:Vite 默认绑 `localhost`,而 Windows 上
+    //    localhost 常先解成 ::1 —— Playwright 去探 127.0.0.1 就一直探不活,超时 60s 后才报错,
+    //    而报的是"webServer 启动超时",完全看不出是双栈问题。
+    command: "npm run dev -- --port 5199 --strictPort --host 127.0.0.1",
+    url: "http://127.0.0.1:5199",
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+    env: { VITE_OC_OFFLINE: "1" },
+  },
+
+  expect: {
+    toHaveScreenshot: {
+      // 抗锯齿与字体微差在不同机器上必然有几十个像素的出入;
+      // 阈值太严会让门禁变成噪声源,太松则漏掉真实回归。0.2% 是能抓住"一块面板错位"、
+      // 又容得下"一个字的抗锯齿不同"的位置。
+      maxDiffPixelRatio: 0.002,
+    },
+  },
+});

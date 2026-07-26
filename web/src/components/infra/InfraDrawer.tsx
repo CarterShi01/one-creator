@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { X } from "lucide-react";
 import { BUCKET_HINT, HEALTH_TONE, LAYER_LABEL, LAYER_HINT, rowSeverity, type InfraRow } from "./model";
+import { useFocusTrap } from "../../useFocusTrap";
 
 /**
  * 能力原子详情 —— 与团队门户同构的抽屉。
@@ -9,14 +10,7 @@ import { BUCKET_HINT, HEALTH_TONE, LAYER_LABEL, LAYER_HINT, rowSeverity, type In
  * 34 条原子铺开就是一堵墙 —— 而墙的作用只有一个:让人不看它。
  */
 export function InfraDrawer({ row, onClose }: { row: InfraRow | null; onClose: () => void }) {
-  useEffect(() => {
-    if (!row) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [row, onClose]);
+  const trapRef = useFocusTrap<HTMLElement>(row != null, onClose);
 
   if (!row) return null;
 
@@ -24,7 +18,7 @@ export function InfraDrawer({ row, onClose }: { row: InfraRow | null; onClose: (
   const severity = rowSeverity(row);
 
   return (
-    <aside className="oc-drawer" aria-label="能力原子详情">
+    <aside className="oc-drawer" aria-label="能力原子详情" ref={trapRef} tabIndex={-1}>
       <header className="oc-drawer-head">
         <div className="min-w-0">
           <span className="oc-eyebrow">{row.bucket}</span>
@@ -32,8 +26,14 @@ export function InfraDrawer({ row, onClose }: { row: InfraRow | null; onClose: (
             {row.name}
           </strong>
         </div>
-        <button type="button" onClick={onClose} className="oc-icon-btn" aria-label="关闭详情">
-          ✕
+        <button
+          type="button"
+          onClick={onClose}
+          className="oc-icon-btn grid flex-none place-items-center"
+          aria-label="关闭详情"
+          title="关闭 · Esc"
+        >
+          <X size={13} aria-hidden />
         </button>
       </header>
 

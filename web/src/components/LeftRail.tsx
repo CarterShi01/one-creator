@@ -1,14 +1,20 @@
+import { LogOut, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, GUIDES, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, GUIDES, HOME_ICON, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 
 /**
- * 左栏 —— 品牌位 + 一列导航项,分组之间只用一条发丝线,**不写分组标题**。
+ * 左栏 —— 品牌位 + 一列导航项 + 底部账户区,分组之间只用一条发丝线,**不写分组标题**。
  *
  * 原来每项右边挂一句解说("现在看什么"/"怎么上手")、分组上方还压一个"真相域"标题。
  * 那是**把设计文档的措辞直接搬进产品**:文档要解释为什么这么分,产品不需要——
  * 导航项是名词,点一下就知道里面是什么;每天看八遍的东西不该每天解释八遍。
- * 专业控制台(Linear / Vercel / Grafana)的侧栏一律只有名词与图标,没有一句副文案。
+ *
+ * P1-7 补两件专业控制台一定有、这里原本没有的东西:
+ *   · **图标**。原注释引 Linear / Vercel / Grafana 说"侧栏只有名词与图标",
+ *     但这里只有名词、没有图标 —— 220px 宽的栏九成是空白,扫视没有任何锚点。
+ *   · **底部账户区**。"我是谁登录的、这台开没开免登录、怎么退出"原本挤在顶栏右上角,
+ *     跟新鲜度、失联源混成一排。身份是常驻慢变量,该有自己的固定位置。
  *
  * 徽标语义不变:只在有异常时挂,接入页永不挂。
  */
@@ -16,10 +22,16 @@ export function LeftRail({
   active,
   onSelect,
   attention,
+  user,
+  loginBypass,
+  onLogout,
 }: {
   active: NavKey;
   onSelect: (key: NavKey) => void;
   attention: Record<DomainKey, DomainAttention | null>;
+  user: string | null;
+  loginBypass: boolean;
+  onLogout: () => void;
 }) {
   return (
     <nav className="oc-rail" aria-label="主导航">
@@ -29,7 +41,12 @@ export function LeftRail({
       </div>
 
       <div className="oc-rail-stack">
-        <RailItem label="消息" active={active === "home"} onSelect={() => onSelect("home")} />
+        <RailItem
+          label="消息"
+          Icon={HOME_ICON}
+          active={active === "home"}
+          onSelect={() => onSelect("home")}
+        />
       </div>
 
       <hr className="oc-rail-sep" />
@@ -39,6 +56,7 @@ export function LeftRail({
           <RailItem
             key={d.key}
             label={d.label}
+            Icon={d.Icon}
             active={active === d.key}
             onSelect={() => onSelect(d.key)}
             attention={attention[d.key]}
@@ -50,8 +68,48 @@ export function LeftRail({
 
       <div className="oc-rail-stack">
         {GUIDES.map((g) => (
-          <RailItem key={g.key} label={g.label} active={active === g.key} onSelect={() => onSelect(g.key)} />
+          <RailItem
+            key={g.key}
+            label={g.label}
+            Icon={g.Icon}
+            active={active === g.key}
+            onSelect={() => onSelect(g.key)}
+          />
         ))}
+      </div>
+
+      {/* 账户区:推到栏底(窄屏时 .oc-rail 变横条,这块会跟着排到最右) */}
+      <div className="oc-rail-foot">
+        {loginBypass && (
+          <span
+            className="oc-rail-warn"
+            title="OC_LOGIN_BYPASS=1:登录鉴权已关闭(测试环境专用)。公网部署必须拿掉。"
+          >
+            <ShieldAlert size={13} aria-hidden className="flex-none" />
+            <span className="truncate">免登录</span>
+          </span>
+        )}
+
+        {/* user 为 null = 这台没开登录(本机开发 / 只 token 守门),那就不该摆一个退不了的退出按钮 */}
+        {user && (
+          <div className="oc-rail-user">
+            <span className="oc-rail-avatar" aria-hidden>
+              {user.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 truncate" title={`已登录:${user}`}>
+              {user}
+            </span>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="oc-icon-btn grid flex-none place-items-center"
+              title="退出登录"
+              aria-label="退出登录"
+            >
+              <LogOut size={13} aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
     </nav>
   );
@@ -59,17 +117,21 @@ export function LeftRail({
 
 function RailItem({
   label,
+  Icon,
   active,
   onSelect,
   attention,
 }: {
   label: string;
+  Icon: LucideIcon;
   active: boolean;
   onSelect: () => void;
   attention?: DomainAttention | null;
 }) {
   return (
     <button type="button" onClick={onSelect} aria-current={active ? "page" : undefined} className="oc-rail-item">
+      {/* strokeWidth 1.75 而非默认 2:13px 字号旁边,2px 描边的图标比字还重,层次会反 */}
+      <Icon size={15} strokeWidth={1.75} aria-hidden className="flex-none" />
       <span className="flex-1 truncate">{label}</span>
       {attention && (
         <ExceptionBadge

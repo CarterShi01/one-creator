@@ -1,8 +1,26 @@
 import { useMemo, useState } from "react";
 import { Facets, HandTag, KindTag, ReuseBar, SeverityDot } from "./bits";
 import { matchResource, matchRole, tally } from "./util";
+import { Highlight } from "../Highlight";
+import { SortableTh } from "../SortableTh";
+import { EmptyState } from "../States";
+import { useSort, type SortAccessors } from "../../table";
 import type { TeamHealthItem, TeamResource, TeamRole } from "../../types";
 import type { Selection } from "./TeamPortalView";
+
+/** 列取值器提到模块顶层:它们是常量,放在组件里每次 render 都是新对象,会把 useMemo 拖坠。 */
+const ROLE_SORT: SortAccessors<TeamRole> = {
+  name: (r) => r.name,
+  division: (r) => r.division,
+  hand: (r) => r.hand,
+  resources: (r) => r.resource_count,
+};
+
+const RESOURCE_SORT: SortAccessors<TeamResource> = {
+  name: (r) => r.name,
+  kind: (r) => r.kind,
+  consumers: (r) => r.consumers.length,
+};
 
 /**
  * L4 花名册 —— "我有谁"。按 division 分组的表,不是组织树:
@@ -32,6 +50,9 @@ export function RosterLens({
     [roster, query, division, hand],
   );
 
+  // 未点表头时 sorted === rows(保持上面那个有信息量的默认序)
+  const { sorted, state, toggle } = useSort(rows, ROLE_SORT, "sortRoster");
+
   const maxRes = Math.max(1, ...roster.map((r) => r.resource_count));
 
   return (
@@ -46,15 +67,15 @@ export function RosterLens({
       <table className="oc-table">
         <thead>
           <tr>
-            <th>角色</th>
-            <th>部门</th>
-            <th>手</th>
-            <th className="w-[120px]">装备</th>
-            <th>职责</th>
+            <SortableTh label="角色" sortKey="name" state={state} onToggle={toggle} />
+            <SortableTh label="部门" sortKey="division" state={state} onToggle={toggle} />
+            <SortableTh label="手" sortKey="hand" state={state} onToggle={toggle} />
+            <SortableTh label="装备" sortKey="resources" state={state} onToggle={toggle} className="w-[120px]" />
+            <th scope="col">职责</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {sorted.map((r) => (
             <tr
               key={r.name}
               tabIndex={0}
@@ -68,9 +89,11 @@ export function RosterLens({
                     ◆{" "}
                   </span>
                 )}
-                {r.name}
+                <Highlight text={r.name} query={query} />
               </td>
-              <td style={{ color: "var(--muted)" }}>{r.division}</td>
+              <td style={{ color: "var(--muted)" }}>
+                <Highlight text={r.division} query={query} />
+              </td>
               <td>
                 <HandTag hand={r.hand} />
               </td>
@@ -78,7 +101,10 @@ export function RosterLens({
                 <ReuseBar n={r.resource_count} max={maxRes} />
               </td>
               <td style={{ color: "var(--ink-dim)" }}>
-                <span className="oc-clamp">{r.does}</span>
+                {/* 截断必须配 tooltip:看不到全文又没地方看全文,等于这一列不存在 */}
+                <span className="oc-clamp" title={r.does}>
+                  <Highlight text={r.does} query={query} />
+                </span>
               </td>
             </tr>
           ))}
@@ -117,6 +143,8 @@ export function CatalogLens({
     [resources, query, kind, onlyOrphan],
   );
 
+  const { sorted, state, toggle } = useSort(rows, RESOURCE_SORT, "sortCatalog");
+
   const maxUse = Math.max(1, ...resources.map((r) => r.consumers.length));
   const orphans = resources.filter((r) => r.orphan).length;
 
@@ -136,14 +164,21 @@ export function CatalogLens({
       <table className="oc-table">
         <thead>
           <tr>
-            <th>资源</th>
-            <th className="w-[86px]">类别</th>
-            <th className="w-[120px]">被谁在用</th>
-            <th>做什么</th>
+            <SortableTh label="资源" sortKey="name" state={state} onToggle={toggle} />
+            <SortableTh label="类别" sortKey="kind" state={state} onToggle={toggle} className="w-[86px]" />
+            <SortableTh
+              label="被谁在用"
+              sortKey="consumers"
+              state={state}
+              onToggle={toggle}
+              className="w-[120px]"
+              title="按复用数排序 —— 升序就是把孤儿顶上来"
+            />
+            <th scope="col">做什么</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {sorted.map((r) => (
             <tr
               key={`${r.kind}:${r.name}`}
               tabIndex={0}
@@ -152,7 +187,7 @@ export function CatalogLens({
               onKeyDown={(e) => e.key === "Enter" && onSelect({ kind: "resource", name: r.name })}
             >
               <td className="mono" style={{ color: r.orphan ? "var(--warn)" : "var(--ink)" }}>
-                {r.name}
+                <Highlight text={r.name} query={query} />
               </td>
               <td>
                 <KindTag kind={r.kind} />
@@ -161,8 +196,12 @@ export function CatalogLens({
                 <ReuseBar n={r.consumers.length} max={maxUse} />
               </td>
               <td style={{ color: "var(--ink-dim)" }}>
-                <span className="oc-clamp">
-                  {r.does || <span style={{ color: "var(--warn)" }}>无描述</span>}
+                <span className="oc-clamp" title={r.does || "未写描述"}>
+                  {r.does ? (
+                    <Highlight text={r.does} query={query} />
+                  ) : (
+                    <span style={{ color: "var(--warn)" }}>无描述</span>
+                  )}
                 </span>
               </td>
             </tr>
@@ -181,9 +220,11 @@ export function CatalogLens({
 export function HealthLens({ health, onSelect }: { health: TeamHealthItem[]; onSelect: (s: Selection) => void }) {
   if (health.length === 0) {
     return (
-      <p className="oc-surface m-0 px-3 py-2.5" style={{ color: "var(--muted)" }}>
-        体检无异常 ✓ 没有孤儿资源,也没有描述太薄的角色
-      </p>
+      <EmptyState
+        tone="good"
+        title="体检无异常"
+        hint="没有孤儿资源,也没有描述太薄的角色"
+      />
     );
   }
 
@@ -222,9 +263,5 @@ function Counted({ n, total, unit }: { n: number; total: number; unit: string })
 }
 
 function Empty() {
-  return (
-    <p className="oc-surface m-0 px-3 py-2.5" style={{ color: "var(--muted)" }}>
-      没有匹配的条目
-    </p>
-  );
+  return <EmptyState title="没有匹配的条目" hint="试试清掉上方的面筛选,或把搜索词改短一点" />;
 }

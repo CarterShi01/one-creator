@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { X } from "lucide-react";
 import { HandTag, KindTag } from "./bits";
+import { useFocusTrap } from "../../useFocusTrap";
 import type { TeamPortal } from "../../types";
 import type { Selection } from "./TeamPortalView";
 
@@ -22,14 +23,8 @@ export function DetailDrawer({
   onClose: () => void;
   onNote?: (title: string) => void;
 }) {
-  useEffect(() => {
-    if (!selection) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [selection, onClose]);
+  // Esc 关闭 + 焦点搬进来 + Tab 不外逃 + 关闭后搬回刚才那一行(见 useFocusTrap)
+  const trapRef = useFocusTrap<HTMLElement>(selection != null, onClose);
 
   if (!selection) return null;
 
@@ -42,7 +37,7 @@ export function DetailDrawer({
   const title = role?.name ?? resource!.name;
 
   return (
-    <aside className="oc-drawer" aria-label="详情">
+    <aside className="oc-drawer" aria-label="详情" ref={trapRef} tabIndex={-1}>
       <header className="oc-drawer-head">
         <div className="min-w-0">
           <span className="oc-eyebrow">{role ? "角色" : "资源"}</span>
@@ -50,8 +45,14 @@ export function DetailDrawer({
             {title}
           </strong>
         </div>
-        <button type="button" onClick={onClose} className="oc-icon-btn" aria-label="关闭详情">
-          ✕
+        <button
+          type="button"
+          onClick={onClose}
+          className="oc-icon-btn grid flex-none place-items-center"
+          aria-label="关闭详情"
+          title="关闭 · Esc"
+        >
+          <X size={13} aria-hidden />
         </button>
       </header>
 

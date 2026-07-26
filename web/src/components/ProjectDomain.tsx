@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { DomainHeading } from "./DomainBits";
+import { Highlight } from "./Highlight";
 import { RefLink } from "./RefLink";
+import { EmptyState } from "./States";
 import { SEVERITY_COLOR } from "../severity";
+import { useParam } from "../url";
 import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } from "../types";
 
 /**
@@ -67,8 +70,10 @@ function label(project: ProjectCardData, dim: Dimension): string {
 }
 
 export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
-  const [dim, setDim] = useState<Dimension>("category");
-  const [query, setQuery] = useState("");
+  // 维度与搜索词进 URL:"按部门看项目"这种视图才能被收藏、被发出去
+  const [dimRaw, setDimRaw] = useParam("dim", { defaultValue: "category" });
+  const dim = (DIMENSIONS.some((d) => d.key === dimRaw) ? dimRaw : "category") as Dimension;
+  const [query, setQuery] = useParam("q");
 
   const all = useMemo(() => groups.flatMap((g) => g.projects), [groups]);
 
@@ -156,7 +161,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
               type="button"
               role="tab"
               aria-selected={dim === d.key}
-              onClick={() => setDim(d.key)}
+              onClick={() => setDimRaw(d.key)}
               className="oc-lens"
               title={d.hint}
             >
@@ -174,9 +179,10 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
       </div>
 
       {sections.length === 0 ? (
-        <p className="oc-surface m-0 px-3 py-2.5" style={{ color: "var(--muted)" }}>
-          没有匹配的项目
-        </p>
+        <EmptyState
+          title="没有匹配的项目"
+          hint={query ? `没有 slug / 标题 / 路由面包含“${query}”的项目` : undefined}
+        />
       ) : (
         sections.map((s) => (
           <div key={s.key} className="grid gap-2">
@@ -190,7 +196,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
             </div>
             <div className="grid gap-2.5 xl:grid-cols-2" style={{ maxWidth: "var(--measure)" }}>
               {s.projects.map((p) => (
-                <ProjectTile key={p.slug} project={p} />
+                <ProjectTile key={p.slug} project={p} query={query} />
               ))}
             </div>
           </div>
@@ -200,7 +206,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
   );
 }
 
-function ProjectTile({ project }: { project: ProjectCardData }) {
+function ProjectTile({ project, query }: { project: ProjectCardData; query: string }) {
   const tone = project.attention ? SEVERITY_COLOR[project.attention.severity] : null;
   const instances = project.instances ?? [];
   const cards = project.running + project.blocked + project.ready;
@@ -212,17 +218,17 @@ function ProjectTile({ project }: { project: ProjectCardData }) {
     >
       <header className="flex items-baseline gap-2">
         <h3 className="m-0 text-[14px] font-semibold" style={{ color: "var(--ink)" }}>
-          {project.title}
+          <Highlight text={project.title} query={query} />
         </h3>
         <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
-          {project.slug}
+          <Highlight text={project.slug} query={query} />
         </span>
       </header>
 
       {/* 路由面:项目卡的正文。没有它,这张卡就只是一个标题 */}
       {project.description ? (
         <p className="oc-clamp-4 m-0 text-xs" style={{ color: "var(--ink-dim)" }} title={project.description}>
-          {project.description}
+          <Highlight text={project.description} query={query} />
         </p>
       ) : (
         <p className="m-0 text-xs" style={{ color: "var(--warn)" }}>

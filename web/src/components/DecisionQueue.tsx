@@ -1,0 +1,220 @@
+import { useEffect } from "react";
+import { ArrowRight, Check, Clock, PenLine, Terminal } from "lucide-react";
+import { RefLink } from "./RefLink";
+import { SeverityTag } from "./SeverityStripe";
+import { toHandBrief } from "../command";
+import { copyText } from "../refs";
+import { SEVERITY_COLOR } from "../severity";
+import { useToast } from "../toast";
+import { useRefAction } from "../useRefAction";
+import type { MessageItem } from "../types";
+
+/**
+ * 决策队列 —— 甲板的第二形态,也是**更贴使命的那一个**。
+ *
+ * ## 为什么要有它
+ * "消息甲板"是 inbox 模型,而 inbox 的宿命是清空焦虑:七张等权卡片摊开,
+ * 人要先扫一遍、比一遍、排个序,才知道先动哪个 —— 那正是**把分诊工作又推回给人**。
+ * 而 CLAUDE.md 写的是"压到 exception-first、一眼可决"。编译器不该把中间表示打印出来,
+ * 它该编译完再交付。
+ *
+ * 队列模式一次只交付一条:一条 + 它的全部上下文 + 两三个动作。做完自动推下一条。
+ * 决定的成本从"在七个里挑一个"降到"对这一个说是或否"。
+ *
+ * ## 为什么不直接取代列表
+ * 列表回答"今天整体如何"(扫一眼就知道有几条硬门),队列回答"现在做哪个"。
+ * 两个都是真需求,但**默认应该是队列** —— 默认值决定九成人的行为,
+ * 而九成时候创始人要的是后者。列表退为一次点击之外的总览。
+ */
+export function DecisionQueue({
+  items,
+  index,
+  onIndexChange,
+  onDone,
+  onSnooze,
+  onNote,
+  enterEnabled,
+  generatedAt,
+  clearedHint,
+}: {
+  items: MessageItem[];
+  index: number;
+  onIndexChange: (next: number) => void;
+  onDone: (item: MessageItem) => void;
+  onSnooze: (item: MessageItem) => void;
+  onNote?: (item: MessageItem) => void;
+  /** 有弹层打开时由 Shell 关掉,避免和输入框抢键。 */
+  enterEnabled: boolean;
+  /** 写进给手的简报抬头,让对面知道这份上下文有多新。 */
+  generatedAt: string;
+  /** 队列空掉时说的那句话 —— 空态是好消息,不是错误(§6)。 */
+  clearedHint: string;
+}) {
+  const current = items[index];
+
+  if (!current) {
+    return (
+      <div className="oc-queue-empty">
+        <Check size={22} aria-hidden style={{ color: "var(--ok)" }} />
+        <p className="m-0 font-medium" style={{ color: "var(--ink)" }}>
+          {clearedHint}
+        </p>
+        <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
+          下一次快照会在 10 分钟内推来;有新的硬门时这里会自己亮起来
+        </p>
+      </div>
+    );
+  }
+
+  const total = items.length;
+  const tone = SEVERITY_COLOR[current.severity];
+
+  return (
+    <div className="oc-queue">
+      {/* 进度条不是装饰:队列模式看不见"还剩几条",人就不知道自己在长跑还是短跑 */}
+      <div className="oc-queue-progress" aria-hidden>
+        <span style={{ width: `${(index / total) * 100}%`, background: tone.fg }} />
+      </div>
+
+      <div className="oc-queue-meta">
+        <SeverityTag severity={current.severity} />
+        <span className="mono" style={{ color: "var(--muted)" }}>
+          第 {index + 1} / {total} 条
+        </span>
+        {current.origin && (
+          <span className="oc-tag" style={{ borderColor: "var(--line2)" }}>
+            {current.origin.label}
+          </span>
+        )}
+      </div>
+
+      <h2 className="oc-queue-title">{current.summary}</h2>
+
+      {current.guide && (
+        <p className="oc-queue-guide">{current.guide}</p>
+      )}
+
+      <div className="oc-queue-refs">
+        <RefLink refItem={current.evidence_ref} />
+        {current.action_ref && <RefLink refItem={current.action_ref} />}
+      </div>
+
+      {current.actions && current.actions.length > 0 && (
+        <p className="oc-controlplane" title="这些动作在私域控制面执行,公网面只指路">
+          <span className="oc-eyebrow flex-none">控制面</span>
+          <span className="min-w-0">{current.actions.map((a) => a.label).join(" / ")}</span>
+        </p>
+      )}
+
+      <QueueActions
+        item={current}
+        enterEnabled={enterEnabled}
+        generatedAt={generatedAt}
+        onDone={() => onDone(current)}
+        onSnooze={() => onSnooze(current)}
+        onNote={onNote && current.origin?.kind === "project" ? () => onNote(current) : undefined}
+        onSkip={index + 1 < total ? () => onIndexChange(index + 1) : undefined}
+      />
+    </div>
+  );
+}
+
+function QueueActions({
+  item,
+  enterEnabled,
+  generatedAt,
+  onDone,
+  onSnooze,
+  onNote,
+  onSkip,
+}: {
+  item: MessageItem;
+  enterEnabled: boolean;
+  generatedAt: string;
+  onDone: () => void;
+  onSnooze: () => void;
+  onNote?: () => void;
+  onSkip?: () => void;
+}) {
+  const target = item.action_ref ?? item.evidence_ref;
+  const { navigable, go } = useRefAction(target);
+  const toast = useToast();
+
+  /**
+   * Enter = 一等动作。它必须与那个按钮走**同一个 `go`** ——
+   * 键盘与鼠标给出不同结果是控制台里最难查的一类不信任感。
+   * 写在这里而不是父层:`go` 是局部的,提到父层就得再造一份。
+   */
+  useEffect(() => {
+    if (!enterEnabled) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      // 焦点在输入框或任何按钮上时不抢 —— 那时 Enter 已经有主人
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "BUTTON" || el.tagName === "A" || el.isContentEditable)) return;
+      e.preventDefault();
+      go();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enterEnabled, go]);
+
+  return (
+    <div className="oc-queue-actions">
+      <button type="button" onClick={go} className="oc-queue-primary action-primary">
+        {navigable ? "去处理" : "取引用"}
+        <kbd className="oc-kbd">↵</kbd>
+      </button>
+
+      <button type="button" onClick={onDone} className="oc-btn gap-1.5">
+        <Check size={13} aria-hidden />
+        收起
+        <kbd className="oc-kbd">E</kbd>
+      </button>
+
+      <button type="button" onClick={onSnooze} className="oc-btn gap-1.5">
+        <Clock size={13} aria-hidden />
+        稍后
+        <kbd className="oc-kbd">S</kbd>
+      </button>
+
+      {/*
+        命令化指路:把这条压成一段能直接粘给手的简报。
+        座舱在公网只读,能做的最大贡献就是把"你接下来要说的话"预先编译好。
+      */}
+      <button
+        type="button"
+        className="oc-btn gap-1.5"
+        title="复制一段含证据与要求的简报,粘给 Claude Code / 另一台机就能开工"
+        onClick={() => {
+          void copyText(toHandBrief(item, generatedAt)).then((ok) =>
+            toast(
+              ok
+                ? { message: "已备好指令 —— 粘给手即可开工", tone: "ok", key: "brief" }
+                : { message: "复制失败 —— 浏览器拒绝了剪贴板", tone: "warn", key: "brief" },
+            ),
+          );
+        }}
+      >
+        <Terminal size={13} aria-hidden />
+        备好指令
+      </button>
+
+      {onNote && (
+        <button type="button" onClick={onNote} className="oc-btn gap-1.5" title="把结论写进这个项目的记忆">
+          <PenLine size={13} aria-hidden />
+          记一条
+        </button>
+      )}
+
+      {/* 跳过 ≠ 收起:跳过只是"这条先不决定",不写任何分诊状态 */}
+      {onSkip && (
+        <button type="button" onClick={onSkip} className="oc-btn ml-auto gap-1.5" title="先看下一条,不改这条的状态">
+          下一条
+          <ArrowRight size={13} aria-hidden />
+          <kbd className="oc-kbd">J</kbd>
+        </button>
+      )}
+    </div>
+  );
+}

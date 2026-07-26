@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { LayoutList, Rows3 } from "lucide-react";
 import { MessageCard } from "./MessageCard";
+import { DecisionQueue } from "./DecisionQueue";
+import { EmptyState } from "./States";
 import { bySeverityDesc } from "../attention";
-import { useTriage } from "../triage";
+import { useToast } from "../toast";
+import { useTriage, type TriageState } from "../triage";
+import { useParam } from "../url";
 import type { MessageGroup, MessageItem } from "../types";
 
 /** 筛选镜(§2)——次级筛选,不是主切分;只过滤,不改排序法则(§7)。 */
@@ -24,17 +29,31 @@ const VISIBLE_THRESHOLD = 12;
  */
 export function MessageDeck({
   messages,
+  generatedAt,
   keyboard = true,
   onNote,
 }: {
   messages: MessageItem[];
+  /** 写进给手的简报抬头。 */
+  generatedAt: string;
   /** 有弹层打开时由 Shell 关掉,避免和输入框抢键。 */
   keyboard?: boolean;
   onNote?: (item: MessageItem) => void;
 }) {
-  const [filter, setFilter] = useState<MessageGroup | "all">("all");
+  // 筛选镀在地址栏(?f=infra):"只看基建"这种习惯才能被收藏下来
+  const [filterRaw, setFilterRaw] = useParam("f", { defaultValue: "all" });
+  const filter = (FILTERS.some((f) => f.key === filterRaw) ? filterRaw : "all") as
+    | MessageGroup
+    | "all";
   const [expanded, setExpanded] = useState(false);
   const [cursor, setCursor] = useState(0);
+  /**
+   * 队列 / 列表双模式(P2-11)。**默认队列** —— 默认值决定九成人的行为,
+   * 而九成时候创始人要的是"现在做哪个",不是"今天整体如何"。
+   * 镀在 URL 里,所以"我习惯看列表"这件事可以被收藏下来。
+   */
+  const [mode, setMode] = useParam("mode", { defaultValue: "queue" });
+  const queueMode = mode !== "list";
   /**
    * 选中高亮**只在用过键盘之后**才出现。
    * 否则每次打开面板第一张卡都自带一块高亮底色 —— 那是在告诉人"这条被选中了",
@@ -43,6 +62,29 @@ export function MessageDeck({
   const [keyboardActive, setKeyboardActive] = useState(false);
 
   const triage = useTriage(messages);
+  const toast = useToast();
+
+  /**
+   * 所有分诊动作都走这里 —— **动作与撤销必须同处发生**。
+   *
+   * 原来按 `e` 之后卡片瞬间消失,唯一提示是筛选栏末尾一行小字从"已消掉 1"变成"已消掉 2",
+   * 撤销则藏在一个没人知道的 `u`。破坏性操作 + 零反馈 + 撤销在别处 = 每次误消都是一次恐慌。
+   *
+   * 措辞也一并改诚实:这里做的是"我不看了",不是"我处理完了"。分诊只写本机 localStorage、
+   * 不改真相(triage.ts 的自限三条),那 UI 上就不能用"已处理"去冒充一个它没做的动作。
+   */
+  const markWithUndo = useCallback(
+    (item: MessageItem, state: TriageState) => {
+      triage.mark(item.id, state);
+      toast({
+        message: state === "done" ? `已收起:${item.summary}` : `稍后再看(2 小时):${item.summary}`,
+        tone: "info",
+        key: "triage",
+        action: { label: "撤销", onAct: () => triage.restore(item.id) },
+      });
+    },
+    [triage, toast],
+  );
 
   const filtered = useMemo(
     () => (filter === "all" ? triage.visible : triage.visible.filter((m) => m.group === filter)),
@@ -52,7 +94,11 @@ export function MessageDeck({
   const sorted = useMemo(() => bySeverityDesc(filtered), [filtered]);
 
   const overflowing = sorted.length > VISIBLE_THRESHOLD;
-  const shown = overflowing && !expanded ? sorted.filter((m) => m.severity === "critical" || m.severity === "high") : sorted;
+  // 队列模式不折叠:它本来就一次只给一条,再藏一半就成了“你看不到的那些也不存在”
+  const shown =
+    !queueMode && overflowing && !expanded
+      ? sorted.filter((m) => m.severity === "critical" || m.severity === "high")
+      : sorted;
   const collapsedCount = sorted.length - shown.length;
   const handledCount = triage.doneCount + triage.snoozedCount;
 
@@ -87,20 +133,21 @@ export function MessageDeck({
           if (current) {
             e.preventDefault();
             setKeyboardActive(true);
-            triage.mark(current.id, "done");
+            markWithUndo(current, "done");
           }
           return;
         case "s":
           if (current) {
             e.preventDefault();
             setKeyboardActive(true);
-            triage.mark(current.id, "snoozed");
+            markWithUndo(current, "snoozed");
           }
           return;
         case "u":
           if (triage.lastId) {
             e.preventDefault();
             triage.restore(triage.lastId);
+            toast({ message: "已撤销，那条又回到甲板上了", tone: "ok", key: "triage" });
           }
           return;
         default:
@@ -109,7 +156,7 @@ export function MessageDeck({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [keyboard, shown, cursor, triage]);
+  }, [keyboard, shown, cursor, triage, markWithUndo, toast]);
 
   return (
     <section>
@@ -120,57 +167,116 @@ export function MessageDeck({
       */}
       <div className="oc-page-head mb-3">
         <h1 className="oc-page-title">消息</h1>
-        {keyboard && (
-          <div className="oc-keyhint" aria-hidden>
-            <kbd>J</kbd>
-            <kbd>K</kbd>
-            <span>移动</span>
-            <kbd>E</kbd>
-            <span>已处理</span>
-            <kbd>S</kbd>
-            <span>稍后</span>
-            <kbd>U</kbd>
-            <span>撤销</span>
+        <div className="flex items-center gap-2">
+          {keyboard && (
+            <div className="oc-keyhint" aria-hidden>
+              <kbd>J</kbd>
+              <kbd>K</kbd>
+              <span>移动</span>
+              <kbd>E</kbd>
+              <span>收起</span>
+              <kbd>S</kbd>
+              <span>稍后</span>
+              <kbd>U</kbd>
+              <span>撤销</span>
+            </div>
+          )}
+          <div className="oc-segment" role="group" aria-label="阅读模式">
+            <button
+              type="button"
+              aria-pressed={queueMode}
+              onClick={() => setMode("queue")}
+              title="队列:一次只给一条,做完自动推下一条"
+            >
+              <Rows3 size={13} aria-hidden />
+              队列
+            </button>
+            <button
+              type="button"
+              aria-pressed={!queueMode}
+              onClick={() => setMode("list")}
+              title="列表:一屏看完今天整体如何"
+            >
+              <LayoutList size={13} aria-hidden />
+              列表
+            </button>
           </div>
-        )}
+        </div>
       </div>
 
+      {/*
+        键盘流的光标移动对读屏原本是**完全无声**的 —— 选中态只靠一圈边框颜色。
+        这里把"现在停在哪一条"播出去;toast 那个 live region 负责"刚才发生了什么"。
+        两个分开,因为一个是位置、一个是事件,合在一起会互相打断。
+      */}
+      <p className="sr-only" aria-live="polite">
+        {keyboardActive && shown[cursor]
+          ? `第 ${cursor + 1} 条,共 ${shown.length} 条:${shown[cursor].summary}`
+          : ""}
+      </p>
+
       <div className="mb-3.5 flex flex-wrap items-center gap-1.5" aria-label="消息筛选">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            aria-pressed={filter === f.key}
-            onClick={() => {
-              setFilter(f.key);
-              setExpanded(false);
-            }}
-            className="oc-chip"
-          >
-            {f.label}
-          </button>
-        ))}
+        {FILTERS.map((f) => {
+          // 计数直接印在筛选器上。没有计数的筛选器等于让人**点进去才知道是不是空的**
+          // —— 六个 chip 就是六次盲点。数字还顺便回答了"今天哪一类在闹"。
+          const n =
+            f.key === "all"
+              ? triage.visible.length
+              : triage.visible.filter((m) => m.group === f.key).length;
+          return (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={filter === f.key}
+              disabled={n === 0 && f.key !== "all"}
+              onClick={() => {
+                setFilterRaw(f.key);
+                setExpanded(false);
+              }}
+              className="oc-chip"
+            >
+              {f.label}
+              <span className="mono" style={{ color: "var(--muted)" }}>
+                {n}
+              </span>
+            </button>
+          );
+        })}
 
         {handledCount > 0 && (
           <button
             type="button"
-            onClick={triage.restoreAll}
+            onClick={() => {
+              triage.restoreAll();
+              toast({ message: `已把 ${handledCount} 条放回甲板`, tone: "ok", key: "triage" });
+            }}
             title="分诊只是本机阅读状态,恢复不影响真相"
             className="oc-chip ml-auto"
           >
-            已消掉 {triage.doneCount} · 稍后 {triage.snoozedCount} · 恢复
+            已收起 {triage.doneCount} · 稍后 {triage.snoozedCount} · 全部放回
           </button>
         )}
       </div>
 
-      {shown.length === 0 && collapsedCount === 0 ? (
+      {queueMode ? (
+        <DecisionQueue
+          items={shown}
+          index={Math.min(cursor, Math.max(0, shown.length - 1))}
+          onIndexChange={setCursor}
+          onDone={(m) => markWithUndo(m, "done")}
+          onSnooze={(m) => markWithUndo(m, "snoozed")}
+          onNote={onNote}
+          enterEnabled={keyboard}
+          generatedAt={generatedAt}
+          clearedHint={handledCount > 0 ? "本轮清空了 ✓" : "此刻无需你处理 ✓"}
+        />
+      ) : shown.length === 0 && collapsedCount === 0 ? (
         // 空态是好消息,不是错误(§6)
-        <p
-          className="max-w-[980px] rounded-[10px] border px-3 py-2.5"
-          style={{ borderColor: "var(--line)", background: "var(--panel2)", color: "var(--muted)" }}
-        >
-          {handledCount > 0 ? "甲板已清空 ✓ 本轮处理完了" : "此刻无需你处理 ✓"}
-        </p>
+        <EmptyState
+          tone="good"
+          title={handledCount > 0 ? "甲板已清空，本轮看完了" : "此刻无需你处理"}
+          hint={filter !== "all" ? "当前只看一类 —— 切回“全部”看看其他类里有没有" : undefined}
+        />
       ) : (
         <div className="grid max-w-[980px] gap-2">
           {shown.map((m, i) => (
@@ -178,8 +284,8 @@ export function MessageDeck({
               key={m.id}
               item={m}
               selected={keyboard && keyboardActive && i === cursor}
-              onDone={() => triage.mark(m.id, "done")}
-              onSnooze={() => triage.mark(m.id, "snoozed")}
+              onDone={() => markWithUndo(m, "done")}
+              onSnooze={() => markWithUndo(m, "snoozed")}
               onNote={onNote && m.origin?.kind === "project" ? () => onNote(m) : undefined}
             />
           ))}

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { Check, Clock, Copy, ExternalLink, PenLine } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityStripe, SeverityTag } from "./SeverityStripe";
+import { useRefAction } from "../useRefAction";
 import type { MessageItem } from "../types";
 
 const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设施" } as const;
@@ -28,31 +29,14 @@ export function MessageCard({
   onSnooze: () => void;
   onNote?: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-
   // action_ref 优先;没有操作面就退回证据面(至少能到达现场)
   const target = item.action_ref ?? item.evidence_ref;
-  // kanban:// repo:// memory:// brain-mcp:// 是**语义引用**,浏览器打不开 —— 只有 http(s) 能真跳
-  const navigable = /^https?:\/\//i.test(target.href);
-
-  async function handleGo() {
-    if (navigable) {
-      window.open(target.href, "_blank", "noopener,noreferrer");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(target.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // 剪贴板被拒(非安全上下文等):href 本来就在卡面上摆着,人工选中即可
-      setCopied(false);
-    }
-  }
+  const { navigable, hint, go } = useRefAction(target);
 
   return (
     <article
       className="oc-card gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
+      data-selected={selected ? "true" : undefined}
       style={{
         borderColor: selected ? "var(--accent-dim)" : "var(--line)",
         background: "var(--panel2)",
@@ -83,50 +67,65 @@ export function MessageCard({
           </div>
         )}
         {item.actions && item.actions.length > 0 && (
-          // 不是按钮:这是"到了控制面能做什么"的说明。执行在私域,公网只指路。
-          <div className="mt-1 text-xs" style={{ color: "var(--muted)" }} title="这些动作在私域控制面执行,公网面只指路">
-            控制面 · {item.actions.map((a) => a.label).join(" / ")}
-          </div>
+          /*
+           * 不是按钮:这是"到了控制面能做什么"的说明。执行在私域,公网只指路。
+           * 原来用的是全卡最弱的灰小字 —— 而它是整张卡里**产品价值最高的一句**
+           * (告诉人下一步去哪里)。现在给它一个有边框的提示位,重量介于正文与脚注之间。
+           */
+          <p className="oc-controlplane" title="这些动作在私域控制面执行,公网面只指路">
+            <span className="oc-eyebrow flex-none">控制面</span>
+            <span className="min-w-0">{item.actions.map((a) => a.label).join(" / ")}</span>
+          </p>
         )}
       </div>
 
-      <div className="oc-card-actions flex justify-end gap-[7px]">
+      <div className="oc-card-actions">
+        {/*
+          一等动作只有一个。原来四个按钮一字排开,七张卡 = **28 个按钮同屏** ——
+          动作密度一高,人反而不知道该按哪个,于是一个也不按。
+          其余三个降为次级:静默时不占视觉,hover / 键盘选中 / 聚焦时才现身
+          (Linear、Gmail 的行内动作都是这个规矩)。触屏无 hover,CSS 里恒显。
+        */}
         <button
           type="button"
-          onClick={() => void handleGo()}
-          className="action-primary min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
+          onClick={go}
+          title={
+            navigable
+              ? `打开 ${target.href}`
+              : `复制 ${target.href}${hint ? ` —— ${hint}` : ""}`
+          }
+          className="oc-action-primary-btn action-primary"
         >
-          {navigable ? "去处理" : copied ? "已复制引用" : "复制引用"}
+          {navigable ? <ExternalLink size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+          {navigable ? "去处理" : "取引用"}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          title="从甲板消掉(仅本机阅读状态,不改真相)"
-          className="min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
-          style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
-        >
-          已处理
-        </button>
-        <button
-          type="button"
-          onClick={onSnooze}
-          title="压后 2 小时"
-          className="min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
-          style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
-        >
-          稍后
-        </button>
-        {onNote && (
+
+        <div className="oc-card-secondary">
+          <button type="button" onClick={onDone} className="oc-btn gap-1.5" title="从甲板收起(仅本机阅读状态,不改真相)· 快捷键 E">
+            <Check size={13} aria-hidden />
+            收起
+          </button>
           <button
             type="button"
-            onClick={onNote}
-            title="把结论写进这个项目的记忆(意图流)"
-            className="min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
-            style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+            onClick={onSnooze}
+            className="oc-icon-btn grid place-items-center"
+            title="压后 2 小时 · 快捷键 S"
+            aria-label="稍后再看"
           >
-            记一条
+            <Clock size={13} aria-hidden />
           </button>
-        )}
+          {onNote && (
+            <button
+              type="button"
+              onClick={onNote}
+              className="oc-icon-btn grid place-items-center"
+              title="把结论写进这个项目的记忆(意图流)"
+              aria-label="记一条到项目记忆"
+            >
+              <PenLine size={13} aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

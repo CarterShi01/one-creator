@@ -87,6 +87,8 @@ body {
 }
 
 body {
+  /* CJK 字体必须显式列出。只写 system-ui 时,Windows 上中英文会落到两套不同度量
+     的字体里,混排时基线与字重对不上 —— 那种"说不出哪里怪"正是业余感的来源。 */
   font-family:
     system-ui,
     -apple-system,
@@ -94,6 +96,10 @@ body {
     Roboto,
     "Helvetica Neue",
     Arial,
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
     sans-serif;
   /* 13px 是控制台的行行尺寸(Linear / Vercel / Grafana / Datadog 都在 13–14):
      密集界面里字号是稀缺资源,14px 会把表格与列表撞得松散。 */
@@ -137,7 +143,7 @@ body {
   border-color: var(--accent);
   background: var(--accent);
   color: #06222b;
-  font-weight: 760;
+  font-weight: 600;
 }
 
 :root[data-theme="light"] .action-primary {
@@ -181,9 +187,12 @@ body {
 }
 
 .oc-rail {
+  /* 纵向 flex:底部账户区靠 margin-top:auto 推到栏底 */
+  display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--line);
   background: var(--panel);
-  padding: 10px 10px 18px;
+  padding: 10px 10px 12px;
 }
 
 .oc-card {
@@ -194,6 +203,70 @@ body {
   align-items: start;
 }
 
+/* ── 卡片动作密度(P1-9)───────────────────────────────────────────────────
+   一等动作恒显,其余三个 hover / 聚焦 / 键盘选中才现身。
+   原来四个按钮恒显,七张卡就是 28 个按钮同屏 —— 密度一高,人反而一个都不按。 */
+.oc-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.oc-action-primary-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--h-2);
+  padding: 0 11px;
+  border: 1px solid;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.oc-card-secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 只有支持 hover 的设备才藏 —— 触屏没有 hover,藏了就等于删了 */
+@media (hover: hover) {
+  .oc-card-secondary {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .oc-card-secondary {
+      transition: opacity 0.14s ease;
+    }
+  }
+
+  .oc-card:hover .oc-card-secondary,
+  .oc-card:focus-within .oc-card-secondary,
+  .oc-card[data-selected="true"] .oc-card-secondary {
+    opacity: 1;
+  }
+}
+
+/* 控制面提示位:比正文轻、比脚注重。它是"下一步去哪"的唯一出口,不能长成灰色小字 */
+.oc-controlplane {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: baseline;
+  gap: 7px;
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
 @media (max-width: 980px) {
   .oc-topbar {
     grid-template-columns: minmax(0, 1fr);
@@ -201,23 +274,6 @@ body {
 
   .oc-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .oc-rail {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  /* 左栏在窄屏改横向排布,不占一整屏高度 */
-  .oc-rail-stack {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .oc-rail-stack > button {
-    width: auto;
-    flex: 1 1 auto;
   }
 
   .oc-card {
@@ -241,9 +297,21 @@ body {
   --e1: 0 1px 2px rgb(0 0 0 / 0.28);
   --e2: 0 10px 30px -18px rgb(0 0 0 / 0.75);
   --e3: 0 30px 80px -40px rgb(0 0 0 / 0.8);
+
+  /* 圆角只留三档(P1-8)。原来实际在用 4 / 5 / 6 / 8(tailwind rounded-lg)/ 10 / 14 六种,
+     密集界面里这种半像素级的不齐人说不出哪里怪,但一眼就觉得"不专业"。
+       微件(kbd / 徒标 / 格子)→ --r-xs · 控件 → --r-sm · 卡片与面 → --r · 浮层 → --r-lg */
+  --r-xs: 4px;
   --r-sm: 6px;
   --r: 10px;
   --r-lg: 14px;
+
+  /* 控件高度 4px 网格(P1-8)。原来散落在 26 / 30 / 31 / 32 四个值上 ——
+     同一排里的 chip 和按钮差 5px,眼睛会把这当成"排版歪了"。 */
+  --h-1: 24px; /* 微控件:kbd、toast 动作、小图标按钮 */
+  --h-2: 28px; /* 默认控件:chip / btn / icon-btn / 搜索 / 透镜 / 导航项 */
+  --h-3: 32px; /* 突出控件:omnibox、主动作 */
+
   --gut: 22px;
   --measure: 1180px;
   /* 复用矩阵的格子尺寸:37 列 × 15px ≈ 555px,连同 200px 行头刚好落在单栏宽度内 */
@@ -283,6 +351,7 @@ body {
   overflow: auto;
 }
 
+
 /* ── 品牌位 ───────────────────────────────────────────────────────────────
    一个控制台没有品牌位就总像"半成品内部工具"。它同时是左栏的视觉锚点:
    眼睛先落在这里,再往下扫导航。 */
@@ -305,7 +374,7 @@ body {
 
 .oc-brand-name {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--ink);
 }
@@ -323,7 +392,7 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 30px;
+  min-height: var(--h-2);
   padding: 0 8px;
   border-radius: var(--r-sm);
   color: var(--ink-dim);
@@ -342,6 +411,52 @@ body {
   margin: 10px 8px;
   border: 0;
   background: var(--line);
+}
+
+/* ── 左栏底部账户区(P1-7)───────────────────────────────────────────────────
+   "我是谁登录的 / 这台开没开免登录 / 怎么退出"是**常驻慢变量**,
+   原来挤在顶栏右上角跟新鲜度、失联源排成一行 —— 两种完全不同的变量混在一处,
+   于是两边都读不快。身份该有自己的固定位置,而控制台的惯例位置就是侧栏底部。 */
+.oc-rail-foot {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.oc-rail-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--h-1);
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: var(--warn-ghost);
+  color: var(--warn);
+  font-size: 11px;
+}
+
+.oc-rail-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h-2);
+  padding: 0 4px 0 0;
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.oc-rail-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-xs);
+  background: var(--accent-ghost);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 /* 主区节奏:固定行宽 + 统一水槽。行宽不设上限的界面看着就不专业(长行难扫), 
@@ -398,7 +513,7 @@ body {
   height: 17px;
   padding: 0 4px;
   border: 1px solid var(--line2);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--panel2);
   color: var(--ink-dim);
   font-family: inherit;
@@ -431,7 +546,7 @@ body {
 /* 小标题:字重 + 字距承担层次,不靠字号堆大 —— 座舱是密集界面,字号是稀缺资源 */
 .oc-eyebrow {
   font-size: 10px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--muted);
@@ -483,7 +598,8 @@ button.oc-surface:hover,
 .oc-chip {
   display: inline-flex;
   align-items: center;
-  height: 26px;
+  gap: 5px;
+  height: var(--h-2);
   padding: 0 9px;
   border: 1px solid var(--line2);
   /* 圆角矩形而非胶囊形:全局只留一种圆角语言。
@@ -501,18 +617,28 @@ button.oc-surface:hover,
   color: var(--ink);
 }
 
+/* 空的筛选器直接禁用而不是藏起来:藏起来会让排列每次刷新都跳,
+   而"这一类今天是空的"本身就是信息。 */
+.oc-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .oc-tag {
   display: inline-flex;
   align-items: center;
   padding: 1px 7px;
   border: 1px solid;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-xs);
   font-size: 11px;
   white-space: nowrap;
 }
 
 .oc-btn {
-  min-height: 31px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--h-2);
   padding: 0 11px;
   border: 1px solid var(--line2);
   border-radius: var(--r-sm);
@@ -521,9 +647,14 @@ button.oc-surface:hover,
   font-size: 12px;
 }
 
+.oc-btn:hover {
+  border-color: var(--accent-dim);
+  color: var(--ink);
+}
+
 .oc-icon-btn {
-  width: 26px;
-  height: 26px;
+  width: var(--h-2);
+  height: var(--h-2);
   border: 1px solid var(--line2);
   border-radius: var(--r-sm);
   background: var(--panel);
@@ -537,7 +668,7 @@ button.oc-surface:hover,
 
 .oc-more {
   display: flex;
-  min-height: 42px;
+  min-height: var(--h-3);
   width: 100%;
   align-items: center;
   justify-content: space-between;
@@ -549,7 +680,7 @@ button.oc-surface:hover,
 }
 
 .oc-search {
-  height: 30px;
+  height: var(--h-2);
   min-width: 200px;
   flex: 0 1 260px;
   padding: 0 10px;
@@ -567,7 +698,7 @@ button.oc-surface:hover,
   gap: 8px;
   width: 100%;
   min-width: 0;
-  height: 32px;
+  height: var(--h-3);
   padding: 0 8px 0 10px;
   border: 1px solid var(--line2);
   border-radius: var(--r-sm);
@@ -587,7 +718,7 @@ button.oc-surface:hover,
   height: 18px;
   padding: 0 5px;
   border: 1px solid var(--line2);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: var(--panel);
   color: var(--ink-dim);
   font-family: inherit;
@@ -616,6 +747,16 @@ button.oc-surface:hover,
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+}
+
+/* 搜索命中高亮。过滤回答"哪些行",高亮回答"为什么是这行" —— 只做前者等于做了一半。
+   用 accent-ghost 底而不是经典的黄色:黄色在这套暗色板里是 warn 的语义色,会被读成"出问题了"。 */
+.oc-mark {
+  border-radius: 2px;
+  padding: 0 1px;
+  background: var(--accent-ghost);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* 项目卡的路由面要给到 4 行:那段字是"什么样的活派到这里",
@@ -674,7 +815,7 @@ button.oc-surface:hover,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: var(--h-2);
   padding: 0 11px;
   border-radius: var(--r-sm);
   color: var(--muted);
@@ -700,7 +841,10 @@ button.oc-surface:hover,
    而这些表要被扫的是某一列的分布(复用数/装备数),行区分靠 hover 就够 */
 .oc-table {
   width: 100%;
-  border-collapse: collapse;
+  /* separate 而非 collapse:collapse 下 sticky 表头的下边框会在滚动时**消失**
+     (边框归属于被折叠掉的单元格,不跟着吸顶的那一层走)。改用 box-shadow 画那条线。 */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 
@@ -709,21 +853,77 @@ button.oc-surface:hover,
   /* 主区是自己的滚动容器(Shell 的 main overflow-auto),所以吸顶点是 0 而不是顶栏高度 */
   top: 0;
   z-index: 1;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--line2);
+  padding: 0;
+  box-shadow: inset 0 -1px 0 var(--line2);
   background: var(--bg);
   color: var(--muted);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.05em;
   text-align: left;
   text-transform: uppercase;
+}
+
+/* 排序按钮撑满整格:12px 的图标不是可点区域,整个表头才是 */
+.oc-th-sort,
+.oc-table th > .oc-th-plain {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+.oc-th-sort:hover {
+  color: var(--ink);
+}
+
+/* 未排序时也露一个淡箭头 —— 否则人根本不知道这一列能点(可供性,不是美观) */
+.oc-th-hint {
+  opacity: 0.35;
+}
+
+.oc-th-sort:hover .oc-th-hint {
+  opacity: 0.8;
+}
+
+/* 没有排序的表头也要有同样的内边距,否则同一行的格子高度对不齐 */
+.oc-table th:not(:has(.oc-th-sort)) {
+  padding: 7px 10px;
 }
 
 .oc-table td {
   padding: 8px 10px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+}
+
+/* ── 长列表虚拟化(P2-14)───────────────────────────────────────────────────
+ *
+ * 用 `content-visibility: auto` 而不是再装一个 windowing 库。理由:
+ *
+ * 1. **它就是虚拟化**,只是由浏览器做:屏外的行跳过布局/绘制/命中测试,
+ *    上屏时才渲染。110 行 × 5 列、或矩阵 110 × 37 = 4070 个格子,代价直接降到"可见的那些"。
+ * 2. **JS windowing 会弄坏三件这里必须保住的东西**:浏览器内查找(Ctrl+F 找不到未渲染的行)、
+ *    读屏的行数播报、以及吸顶表头(虚拟容器要自己重做一遍 sticky)。
+ *    对一个"扫、找、跳"为主的控制台,这三件比多挤出几帧重要。
+ * 3. 刚卸掉 react-router 就为几百行再装一个渲染库,不合这仓库的取舍。
+ *
+ * `contain-intrinsic-size` 必须给:没有它,屏外行高度按 0 算,滚动条长度会一路乱跳
+ * ——"虚拟化做了但滚动条在抽搐"是这个方案最常见的翻车点。`auto` 前缀让浏览器
+ * 记住上次量到的真实高度,越滚越准。
+ *
+ * ⚠️ 升级阈值:行数上万、或单行内有重组件(图表/编辑器)时,再上 JS windowing。
+ * 到那时先改这里的注释,别让两套方案同时存在。
+ */
+.oc-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 33px;
 }
 
 .oc-table tbody tr {
@@ -881,4 +1081,583 @@ button.oc-surface:hover,
   padding: 13px;
   overflow: auto;
   font-size: 13px;
+}
+
+/* ── 状态芯片 + 展开层(P1-10)────────────────────────────────
+   芯片上只留一句最坏消息;逐源健康、绝对时间、重取按钮全在展开层里。
+   关键不在"能展开",在"报了异常就必须给路" —— 只报不给路的指示器,人第二次就不看了。 */
+.oc-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: var(--h-2);
+  padding: 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  font-size: 11px;
+}
+
+.oc-status-chip:hover {
+  border-color: var(--accent-dim);
+}
+
+.oc-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--e2);
+  font-size: 12px;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-popover {
+    animation: oc-pop-in 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+@keyframes oc-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.oc-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.oc-popover-sep {
+  height: 1px;
+  background: var(--line);
+}
+
+/* 键值对:键列定宽,值列可缩 —— 值里有长错误信息,不能把面板撞宽 */
+.oc-kv {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.oc-kv dt {
+  color: var(--muted);
+}
+
+.oc-kv dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-dim);
+  overflow-wrap: anywhere;
+}
+
+.oc-srclist {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oc-srclist li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* ── 分段控件(队列 / 列表)────────────────────────────────────────────────── */
+.oc-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+}
+
+.oc-segment > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--h-1);
+  padding: 0 9px;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.oc-segment > button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: var(--e1);
+}
+
+/* ── 决策队列(P2-11)──────────────────────────────────────────────────────
+   一次只交付一条。视觉上它必须比列表卡**明显更重**:这是当下唯一要做的决定,
+   周围没有别的东西跟它抢。 */
+.oc-queue {
+  max-width: 760px;
+  padding: 0 0 16px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-lg);
+  background: var(--panel2);
+  box-shadow: var(--e2);
+  overflow: hidden;
+}
+
+.oc-queue-progress {
+  display: block;
+  height: 3px;
+  background: var(--line);
+}
+
+.oc-queue-progress > span {
+  display: block;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-queue-progress > span {
+    transition: width 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+.oc-queue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px 0;
+  font-size: 11px;
+}
+
+.oc-queue-title {
+  margin: 10px 0 0;
+  padding: 0 20px;
+  /* 队列里的标题可以大一档:整屏只有它一个主角,不存在"字号来凑"的问题 */
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.oc-queue-guide {
+  margin: 8px 0 0;
+  padding: 0 20px;
+  color: var(--ink-dim);
+  font-size: 13px;
+}
+
+.oc-queue-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  padding: 0 20px;
+}
+
+.oc-queue .oc-controlplane {
+  margin: 12px 20px 0;
+}
+
+.oc-queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 14px 20px 0;
+  border-top: 1px solid var(--line);
+}
+
+.oc-queue-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--h-3);
+  padding: 0 14px;
+  border: 1px solid;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+}
+
+.oc-queue-primary .oc-kbd {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.oc-queue-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 760px;
+  padding: 28px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--panel2);
+}
+
+/* ── 引用件 ───────────────────────────────────────────────────────────────
+   两种引用必须**长得不一样**,否则人无法预期点下去会发生什么:
+     · 可导航(https)= 实线下划线 + ↗,点了会跳走;
+     · 语义引用(kanban:// 等)= 虚线下划线 + ⧉,点了是复制。
+   虚线是这条语言里唯一的"我不是跳转"信号,别改成实线。 */
+.oc-ref {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--r-xs);
+  color: var(--ink-dim);
+  font-size: 12px;
+  text-align: left;
+}
+
+.oc-ref:hover {
+  color: var(--ink);
+}
+
+.oc-ref-affordance {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.oc-ref-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.oc-ref-copy {
+  border-bottom: 1px dashed var(--line2);
+}
+
+.oc-ref-copy:hover {
+  border-bottom-color: var(--accent-dim);
+}
+
+/* ── Toast ────────────────────────────────────────────────────────────────
+   右下角、最多三条。放右下而不是顶部居中:顶部是取景框(焦点/状态)的地盘,
+   一条飘过的反馈不该盖住常驻信息;而右下正好在"刚才那只手做完事"的余光里。 */
+.oc-toast-host {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  /* 容器不吃鼠标事件,只有 toast 本体吃 —— 否则右下角一整块区域点不到底下的东西 */
+  pointer-events: none;
+}
+
+.oc-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 9px 10px 9px 13px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--e2);
+  color: var(--ink);
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-toast {
+    animation: oc-toast-in 160ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+@keyframes oc-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.oc-toast-action {
+  flex: none;
+  height: var(--h-1);
+  padding: 0 9px;
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--r-sm);
+  background: var(--accent-ghost);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.oc-toast-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--h-1);
+  height: var(--h-1);
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-toast-close:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+/* ── 三态(空 / 错 / 加载)──────────────────────────────────────────────────
+   统一形状:图标 + 一句结论 + 一句出路。原来六七处各写各的,人建立不起条件反射。 */
+.oc-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: var(--measure);
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel2);
+}
+
+.oc-skeleton {
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--panel2) 25%, var(--panel) 37%, var(--panel2) 63%);
+  background-size: 400% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oc-skeleton {
+    animation: oc-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes oc-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* ── 动效基线(P2-13)───────────────────────────────────────────────────────
+   120–180ms + 一条统一的缓动。慢于 200ms 会让密集操作(连按 e)感觉黏,
+   快于 100ms 则等于没有 —— 眼睛来不及建立"这块东西从哪来的"的因果。
+   全部裹在 reduced-motion 里:前庭功能敏感的人关掉动画后界面必须照常可用。 */
+@media (prefers-reduced-motion: no-preference) {
+  .oc-lens,
+  .oc-chip,
+  .oc-rail-item,
+  .oc-th-sort,
+  .oc-ref,
+  .oc-table tbody tr,
+  .oc-status-chip,
+  .oc-segment > button {
+    transition:
+      background 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
+      border-color 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
+      color 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
+      box-shadow 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
+      opacity 0.14s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .oc-drawer {
+    animation: oc-drawer-in 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .oc-queue {
+    animation: oc-queue-in 0.16s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+@keyframes oc-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes oc-queue-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── 密度切换(P3)────────────────────────────────────────────────────────
+   只动 4px 网格与水槽,**不动字号** —— 字号是可读性的地板,
+   密度不该从可读性里借空间(那是"塞得更多"而不是"看得更快")。 */
+:root[data-density="compact"] {
+  --h-1: 20px;
+  --h-2: 24px;
+  --h-3: 28px;
+  --gut: 14px;
+}
+
+:root[data-density="compact"] .oc-table td {
+  padding: 4px 8px;
+}
+
+:root[data-density="compact"] .oc-th-sort {
+  padding: 5px 8px;
+}
+
+:root[data-density="compact"] .oc-table tbody tr {
+  contain-intrinsic-size: auto 26px;
+}
+
+:root[data-density="compact"] .oc-card {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+:root[data-density="compact"] .oc-stat {
+  padding: 6px 9px;
+}
+
+/* ── 迷你趋势 ─────────────────────────────────────────────────────────────
+   56×16 的一条线,只回答"在涨还是在落"。做大就会有人盯着读细节,
+   而这些数除了方向没有别的决策价值。 */
+.oc-spark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.oc-spark-empty {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ══ 窄屏降级(≤980px)—— 唯一权威的一处 ═══════════════════════════════════════
+ *
+ * 历史(P0-1,2026-07-26 实测):这块原本散在文件上半部的 `@media (max-width:980px)` 里,
+ * 而 `.oc-rail { position:sticky; min-height:calc(100vh - 52px) }` 写在它**后面**。
+ * 同优先级下后写的赢 —— 于是窄屏时左栏仍是 sticky、仍被钉成满屏高;
+ * 而 `.oc-layout` 只声明了一行显式行,主区掉进隐式第二行、第一行被压成 0px。
+ * 左栏脱出那个 0px 行浮起来,变成 100vw × (100vh-52px) 的**不透明面板,把整个甲板盖住**。
+ * 实测 916px 视口:`.oc-rail` 与 `.oc-main` 的 rect 完全重合,rows 计算值 "0px 768px"
+ * —— 人看到的是一整屏空白,以为"这页是空的"。
+ *
+ * 所以这里刻意用**双类名提高优先级**(`.oc-rail.oc-rail`),让它不依赖源码顺序:
+ * 以后不管谁在文件末尾又追加了什么 `.oc-rail {}`,窄屏降级都不会再被悄悄盖掉。
+ * 断点行为由 e2e/breakpoints.spec.ts 钉死(每个断点断言"左栏与主区不重叠")。
+ */
+@media (max-width: 980px) {
+  /* 顶栏三段竖排,高度必须放开 —— 否则三行内容溢出 52px 的固定高 */
+  .oc-topbar.oc-topbar {
+    height: auto;
+    min-height: 52px;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .oc-layout.oc-layout {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  /* 左栏降级为一条横向导航条:窄屏上"收起"而不是"占掉一屏" */
+  .oc-rail.oc-rail {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    display: flex;
+    /* 基类现在是 column(为了把账户区推到栏底),窄屏必须显式掉回 row */
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .oc-rail.oc-rail .oc-rail-foot {
+    /* 横向时"推到底"变成"推到右" */
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 0;
+    margin-left: auto;
+    padding-top: 0;
+  }
+
+  .oc-rail.oc-rail .oc-brand {
+    flex: none;
+    margin-bottom: 0;
+  }
+
+  .oc-rail.oc-rail .oc-rail-stack {
+    display: flex;
+    flex: none;
+    gap: 4px;
+  }
+
+  .oc-rail.oc-rail .oc-rail-item {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .oc-rail.oc-rail .oc-rail-sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    flex: none;
+  }
+
+  /* 选中态的竖条改成横条压在底边 —— 横向导航里竖条没有意义 */
+  .oc-rail.oc-rail [aria-current="page"]::before {
+    top: auto;
+    right: 0;
+    bottom: -9px;
+    left: 0;
+    width: auto;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+  }
+
+  .oc-main.oc-main {
+    padding: 16px 14px 32px;
+  }
 }

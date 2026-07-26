@@ -1,0 +1,77 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * 视觉回归 —— 管"观感",结构由 breakpoints.spec.ts 管。
+ *
+ * ## 为什么必须 mask
+ * 页面上有一批**随时间漂**的东西:状态芯片里的"19 小时前"、趋势线(依赖本机观测历史)。
+ * 不 mask 就会每天红一次,而**每天都红的门禁等于没有门禁** —— 人会开始习惯性忽略它,
+ * 于是真正的回归也一起被忽略掉。这是回归测试最常见的死法。
+ *
+ * ## 首次运行
+ * `npx playwright test --update-snapshots` 生成基线,基线要进 git。
+ * 换机器/换 Edge 大版本后基线会漂,那时**先人眼看一遍 diff 再更新**,别无脑 -u。
+ */
+
+/** 随时间漂的区域,截图时盖掉。 */
+function volatile(page: Page) {
+  return [page.locator(".oc-status-chip"), page.locator(".oc-spark")];
+}
+
+async function settle(page: Page) {
+  // 等字体上屏,否则第一帧是回退字体,截出来的宽度全不对
+  await page.evaluate(() => document.fonts.ready);
+  // 关掉动画,免得截到过渡中间态
+  await page.addStyleTag({
+    content: `*, *::before, *::after { animation: none !important; transition: none !important; }`,
+  });
+}
+
+const VIEWS = [
+  { name: "deck-queue", url: "/", label: "消息甲板(队列)" },
+  { name: "deck-list", url: "/?mode=list", label: "消息甲板(列表)" },
+  { name: "projects", url: "/?v=projects", label: "项目域" },
+  { name: "team-roster", url: "/?v=team", label: "团队花名册" },
+  { name: "team-catalog", url: "/?v=team&lens=catalog", label: "资源目录" },
+  { name: "infra", url: "/?v=infra", label: "基建域" },
+] as const;
+
+for (const view of VIEWS) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`${view.label} · ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // 主题从 localStorage 读(见 theme.ts / index.html 的防闪脚本)
+      await page.addInitScript((t) => {
+        localStorage.setItem("oc-cockpit:theme:v1", t as string);
+      }, theme);
+      await page.goto(view.url);
+      await settle(page);
+      await expect(page).toHaveScreenshot(`${view.name}-${theme}.png`, {
+        fullPage: false,
+        mask: volatile(page),
+        maskColor: "#808080",
+      });
+    });
+  }
+}
+
+test("窄屏首屏(916px)—— P0-1 那个宽度的观感基线", async ({ page }) => {
+  await page.setViewportSize({ width: 916, height: 820 });
+  await page.goto("/");
+  await settle(page);
+  await expect(page).toHaveScreenshot("narrow-916.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("紧凑密度下的表格", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("oc-cockpit:density:v1", "compact"));
+  await page.goto("/?v=infra");
+  await settle(page);
+  await expect(page).toHaveScreenshot("infra-compact.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});

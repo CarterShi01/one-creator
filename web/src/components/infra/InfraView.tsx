@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
 import { InfraDrawer } from "./InfraDrawer";
+import { Highlight } from "../Highlight";
+import { SortableTh } from "../SortableTh";
+import { EmptyState } from "../States";
+import { useSort, type SortAccessors } from "../../table";
+import { useParam } from "../../url";
 import {
   BUCKET_HINT,
   BUCKET_ORDER,
@@ -14,6 +19,21 @@ import {
   type InfraRow,
 } from "./model";
 import type { InfraGroup } from "../../types";
+
+/** 健康排序用“多坏”而不是字母序 —— 按健康排时人要的是“把红的顶上来”。 */
+const HEALTH_RANK: Record<string, number> = { red: 3, amber: 2, skip: 1, green: 0 };
+
+const INFRA_SORT: SortAccessors<InfraRow> = {
+  name: (r) => r.name,
+  health: (r) => HEALTH_RANK[r.health] ?? 0,
+  bucket: (r) => r.bucket,
+  layer: (r) => {
+    const i = (LAYER_ORDER as readonly string[]).indexOf(r.layer);
+    // 未知层排到最后而不是最前(-1):新出现的层不该顶掉 host 那条依赖链的头
+    return i < 0 ? LAYER_ORDER.length : i;
+  },
+  declared: (r) => r.declared_in ?? "",
+};
 
 /**
  * 基建域 —— "我能调动什么"(ADR-0065 的问句)。
@@ -31,14 +51,22 @@ import type { InfraGroup } from "../../types";
  * 表能扫、抽屉能查、异常永远在最上面,三件事各归其位。
  */
 export function InfraView({ groups }: { groups: InfraGroup[] }) {
-  const [group, setGroup] = useState<"bucket" | "layer">("bucket");
-  const [query, setQuery] = useState("");
+  // 分组维度与搜索词都进 URL:"按层看、只看 doctor 相关"这种排查现场才能发给另一台机
+  const [axis, setAxis] = useParam("axis", { defaultValue: "bucket" });
+  const group: "bucket" | "layer" = axis === "layer" ? "layer" : "bucket";
+  const [query, setQuery] = useParam("q");
+  const [selectedName, setSelectedName] = useParam("sel", { replace: false });
   const [bucket, setBucket] = useState<string | null>(null);
   const [onlyCritical, setOnlyCritical] = useState(false);
-  const [selected, setSelected] = useState<InfraRow | null>(null);
 
   const all = useMemo(() => flatten(groups), [groups]);
   const alerts = useMemo(() => exceptions(all), [all]);
+
+  // 选中项从 URL 反解:刷新与分享时抽屉还在,后退键则是"关掉抽屉"
+  const selected = useMemo(
+    () => (selectedName ? (all.find((r) => r.name === selectedName) ?? null) : null),
+    [all, selectedName],
+  );
 
   const rows = useMemo(
     () =>
@@ -89,7 +117,7 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
               <button
                 key={`${row.bucket}:${row.name}`}
                 type="button"
-                onClick={() => setSelected(row)}
+                onClick={() => setSelectedName(row.name)}
                 className="oc-surface flex items-center gap-2.5 px-3 py-2.5 text-left"
               >
                 <span
@@ -115,7 +143,7 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
               type="button"
               role="tab"
               aria-selected={group === "bucket"}
-              onClick={() => setGroup("bucket")}
+              onClick={() => setAxis("bucket")}
               className="oc-lens"
               title="产能视角:我能调动什么牌"
             >
@@ -125,7 +153,7 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
               type="button"
               role="tab"
               aria-selected={group === "layer"}
-              onClick={() => setGroup("layer")}
+              onClick={() => setAxis("layer")}
               className="oc-lens"
               title="拓扑视角:它长在系统的哪一层(自下而上)"
             >
@@ -160,9 +188,10 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
         </div>
 
         {sections.length === 0 ? (
-          <p className="oc-surface m-0 px-3 py-2.5" style={{ color: "var(--muted)" }}>
-            没有匹配的能力原子
-          </p>
+          <EmptyState
+            title="没有匹配的能力原子"
+            hint={query ? `没有名称 / 域 / 声明位置包含“${query}”的条目` : "当前筛选条件下一条都没剩"}
+          />
         ) : (
           sections.map((s) => (
             <section key={s.key} className="grid gap-1.5">
@@ -174,41 +203,49 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
                   {s.items.length}
                 </span>
               </div>
-              <InfraTable rows={s.items} showDomain={group === "bucket"} selected={selected} onSelect={setSelected} />
+              <InfraTable rows={s.items} query={query} selected={selected} onSelect={(r) => setSelectedName(r.name)} />
             </section>
           ))
         )}
       </div>
 
-      <InfraDrawer row={selected} onClose={() => setSelected(null)} />
+      <InfraDrawer row={selected} onClose={() => setSelectedName("")} />
     </div>
   );
 }
 
 function InfraTable({
   rows,
-  showDomain,
+  query,
   selected,
   onSelect,
 }: {
   rows: InfraRow[];
-  showDomain: boolean;
+  query: string;
   selected: InfraRow | null;
   onSelect: (r: InfraRow) => void;
 }) {
+  // 排序状态共用一个 URL 参数 —— 五个分段各自一套排序是在制造困惑
+  const { sorted, state, toggle } = useSort(rows, INFRA_SORT, "sortInfra");
+
   return (
     <table className="oc-table oc-table-fixed">
       <thead>
         <tr>
-          <th className="w-[210px]">名称</th>
-          <th className="w-[68px]">状态</th>
-          <th className="w-[100px]">{showDomain ? "域" : "桶"}</th>
-          <th className="w-[110px]">{showDomain ? "层" : "域"}</th>
-          <th>声明于</th>
+          {/*
+            列语义**固定**。原来第 3/4 列会随"按桶/按层"互换含义(域 ↔ 桶),
+            切一下视角就得重读一遍表头 —— 认知成本直接翻倍,而省下的只是一列宽度。
+            "域"移入抽屉:它不是扫视时要比的东西。
+          */}
+          <SortableTh label="名称" sortKey="name" state={state} onToggle={toggle} className="w-[230px]" />
+          <SortableTh label="状态" sortKey="health" state={state} onToggle={toggle} className="w-[76px]" title="按健康排序 —— 降序把红的顶上来" />
+          <SortableTh label="桶" sortKey="bucket" state={state} onToggle={toggle} className="w-[92px]" />
+          <SortableTh label="层" sortKey="layer" state={state} onToggle={toggle} className="w-[110px]" />
+          <SortableTh label="声明于" sortKey="declared" state={state} onToggle={toggle} />
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => {
+        {sorted.map((row) => {
           const tone = HEALTH_TONE[row.health];
           const severity = rowSeverity(row);
           return (
@@ -226,7 +263,9 @@ function InfraTable({
                     style={{ background: severity ? (severity === "critical" ? "var(--crit)" : "var(--warn)") : tone.color }}
                     aria-hidden
                   />
-                  <span className="truncate">{row.name}</span>
+                  <span className="truncate" title={row.name}>
+                    <Highlight text={row.name} query={query} />
+                  </span>
                   {row.critical && (
                     <span className="flex-none text-[10px]" style={{ color: "var(--accent)" }} title="承重:坏了会疼">
                       ●
@@ -235,12 +274,10 @@ function InfraTable({
                 </span>
               </td>
               <td style={{ color: tone.color }}>{tone.label}</td>
-              <td style={{ color: "var(--muted)" }}>{showDomain ? (row.domain ?? "—") : row.bucket}</td>
-              <td style={{ color: "var(--muted)" }}>
-                {showDomain ? (LAYER_LABEL[row.layer] ?? row.layer) : (row.domain ?? "—")}
-              </td>
-              <td className="mono" style={{ color: "var(--muted)" }} title={row.declared_in}>
-                {row.declared_in ?? "infra/system.yaml"}
+              <td style={{ color: "var(--muted)" }}>{row.bucket}</td>
+              <td style={{ color: "var(--muted)" }}>{LAYER_LABEL[row.layer] ?? row.layer}</td>
+              <td className="mono" style={{ color: "var(--muted)" }} title={row.declared_in ?? "infra/system.yaml"}>
+                <Highlight text={row.declared_in ?? "infra/system.yaml"} query={query} />
               </td>
             </tr>
           );

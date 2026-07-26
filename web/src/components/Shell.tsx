@@ -11,7 +11,10 @@ import { CommandPalette } from "./CommandPalette";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
 import { deriveDomainAttention } from "../attention";
 import { useSnapshot } from "../useSnapshot";
-import { type NavKey } from "../nav";
+import { useTheme } from "../theme";
+import { useDensity } from "../density";
+import { useTrend } from "../trend";
+import { useView } from "../url";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(214px)+ 主区。
@@ -28,11 +31,16 @@ export function Shell({
   loginBypass: boolean;
   onLogout: () => void;
 }) {
-  const [theme, setTheme] = useState<"dark" | "light" | null>(null);
-  const [active, setActive] = useState<NavKey>("home");
+  const { theme, toggle: toggleTheme } = useTheme();
+  const { density, toggle: toggleDensity } = useDensity();
+  // 视图存在地址栏里(?v=team),不在组件内存里 —— 可收藏、可分享、后退键不再退出应用
+  const [active, setActive] = useView();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
+
+  // 时间维度:把每份快照的几个标量记在本机,让"在变好还是变坏"有处可答(见 trend.ts 的自限)
+  const trend = useTrend(snapshot);
 
   const attention = useMemo(
     () => (snapshot ? deriveDomainAttention(snapshot) : null),
@@ -47,11 +55,6 @@ export function Shell({
         .map((p) => ({ slug: p.slug, title: p.title })),
     [snapshot],
   );
-
-  useEffect(() => {
-    if (theme) document.documentElement.setAttribute("data-theme", theme);
-    else document.documentElement.removeAttribute("data-theme");
-  }, [theme]);
 
   // ⌘K / Ctrl+K 召唤 palette(它不常驻 —— bot 不占带宽,只在被叫时出现)
   useEffect(() => {
@@ -79,25 +82,27 @@ export function Shell({
         theme={theme}
         offline={offline}
         staleError={status === "error" ? error : null}
-        user={user}
-        loginBypass={loginBypass}
-        onLogout={onLogout}
-        onToggleTheme={() =>
-          setTheme((t) => {
-            // t 为 null = 跟随系统;首次点击要翻到系统的**反面**,否则看起来像没反应
-            const effective =
-              t ?? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-            return effective === "light" ? "dark" : "light";
-          })
-        }
+        onToggleTheme={toggleTheme}
+        density={density}
+        onToggleDensity={toggleDensity}
+        trend={trend}
         onOpenPalette={() => setPaletteOpen(true)}
+        onReload={reload}
       />
       <div className="oc-layout">
-        <LeftRail active={active} onSelect={setActive} attention={attention} />
+        <LeftRail
+          active={active}
+          onSelect={setActive}
+          attention={attention}
+          user={user}
+          loginBypass={loginBypass}
+          onLogout={onLogout}
+        />
         <main className="oc-main min-w-0 overflow-auto">
           {active === "home" && (
             <MessageDeck
               messages={snapshot.messages}
+              generatedAt={snapshot.generated_at}
               keyboard={!paletteOpen && composer === null}
               onNote={(m) =>
                 setComposer({

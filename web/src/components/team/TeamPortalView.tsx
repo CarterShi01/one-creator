@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { CatalogLens, HealthLens, RosterLens } from "./lenses";
 import { MatrixLens } from "./MatrixLens";
 import { DetailDrawer } from "./DetailDrawer";
+import { useParam, useParamBatch } from "../../url";
 import type { TeamPortal } from "../../types";
 
 /**
@@ -28,9 +29,28 @@ export type Selection = { kind: "role" | "resource"; name: string } | null;
 type LensKey = "roster" | "catalog" | "matrix" | "health";
 
 export function TeamPortalView({ portal, onNote }: { portal: TeamPortal; onNote?: (title: string) => void }) {
-  const [lens, setLens] = useState<LensKey>("roster");
-  const [query, setQuery] = useState("");
-  const [selection, setSelection] = useState<Selection>(null);
+  /**
+   * 透镜 / 搜索词 / 选中项全在 URL 里(P1-6)。
+   * 选中项用 push 而不是 replace:**后退键应该关掉抽屉** —— 这是人在任何网页上
+   * 对后退键的默认期待;而改搜索词用 replace,否则打八个字要按八次后退才退得出去。
+   */
+  const [lensRaw] = useParam("lens", { defaultValue: "roster" });
+  const [query, setQuery] = useParam("q");
+  const [selRaw, setSelRaw] = useParam("sel", { replace: false });
+  const patch = useParamBatch();
+
+  const lens = ((): LensKey =>
+    lensRaw === "catalog" || lensRaw === "matrix" || lensRaw === "health" ? lensRaw : "roster")();
+
+  // sel 形如 `role:codex` / `resource:kanban_mcp`
+  const selection: Selection = useMemo(() => {
+    const [kind, ...rest] = selRaw.split(":");
+    const name = rest.join(":");
+    if ((kind !== "role" && kind !== "resource") || !name) return null;
+    return { kind, name };
+  }, [selRaw]);
+
+  const setSelection = (s: Selection) => setSelRaw(s ? `${s.kind}:${s.name}` : "");
 
   const LENSES: { key: LensKey; label: string; hint: string; badge?: number }[] = [
     { key: "roster", label: "花名册", hint: "我有谁" },
@@ -50,7 +70,8 @@ export function TeamPortalView({ portal, onNote }: { portal: TeamPortal; onNote?
                 type="button"
                 role="tab"
                 aria-selected={lens === l.key}
-                onClick={() => setLens(l.key)}
+                // 换透镜时一并清掉选中项与排序:它们属于上一个透镜,带过去只会让人看到一屏怪状态
+                onClick={() => patch({ lens: l.key === "roster" ? null : l.key, sel: null, sortRoster: null, sortCatalog: null })}
                 className="oc-lens"
                 title={l.hint}
               >
@@ -87,7 +108,6 @@ export function TeamPortalView({ portal, onNote }: { portal: TeamPortal; onNote?
         onSelect={setSelection}
         onClose={() => setSelection(null)}
         onNote={onNote}
-      />
-    </div>
+      />    </div>
   );
 }

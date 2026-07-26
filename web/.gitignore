@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright:产物忽略,**基线不忽略**。
+# e2e/*-snapshots/ 是回归门禁的比对基准,必须进 git ——
+# 不进的话每台机第一次跑都会自己生成一份"当前即正确"的基线,门禁就永远不会红。
+test-results/
+playwright-report/
+blob-report/
+.playwright/
