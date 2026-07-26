@@ -40,7 +40,10 @@ cockpit / bus / dumper / 记忆分层都是它的部件。
 用户画像、全局约定,以及**指针**——指向详情在哪。详情各归其位:
 - project 级关键决策 → 该项目**自己的 repo**(随代码走,不进大脑)
 - 每只手的原生记忆   → 各自项目内的位置;大脑不强行合并
-- 对话/运行细节       → `hermes-home/memories/runlogs/`(runlog-export 自动抽取 + 自动 git)
+- 对话/运行细节       → 🚧 **待建**(拟落 `hermes-home/memories/runlogs/`,runlog-export 尚未实现)。
+  意图与目标见 [`docs/briefs/memory-plane-intent-and-goals.md`](docs/briefs/memory-plane-intent-and-goals.md),
+  当前卡在哪见 [`docs/TODO.md`](docs/TODO.md)。**在它建起来之前,这一档没有落点** ——
+  别按"已经在自动归档"来推理。
 
 只有"会改变未来跨任务决策"的高价值结论才**上浮**进大脑(例:某只手在某条件下不可靠、
 某约定全局适用、用户的硬偏好);其余留在原文件,大脑用指针引用。**联邦记忆,引用而不吞并。**

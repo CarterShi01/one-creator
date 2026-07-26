@@ -1,13 +1,20 @@
 ---
 doc: reference
-title: "one-creator 的抽象层级(总览入口)"
+title: "运行时抽象轴(agent 分辨率的编译产物结构)"
 status: current
-summary: "one-creator 的抽象层级(总览入口)"
-last_reconciled: "2026-07-03"
+summary: "一次执行怎么被组合出来:一个常驻实例 + 五条正交轴(接入模式/profile/workspace/手/router)+ WorkMode 交点 + 记忆两层横切"
+last_reconciled: "2026-07-27"
 ---
 
-# one-creator 的抽象层级(总览入口)
+# 运行时抽象轴(agent 分辨率的编译产物结构)
 
+> ⚠️ **本章不是全局分层总览。**(2026-07-27 归位,ADR 0076)
+> OC 的顶层概念层级见 [`docs/design/concept-hierarchy.md`](design/concept-hierarchy.md)(canon)。
+>
+> **本章是那一层的对偶**:同一批声明(领域/目标/项目/能力)编译出两路输出 ——
+> 编译给**人**的那一路是座舱五频道([`design/opc-cockpit.md`](design/opc-cockpit.md)),
+> 编译给 **agent** 的那一路就是本章描述的结构。两路共享同一批声明形参。
+>
 > 一句话:**一个常驻实例,上面挂若干条能独立拨的正交轴;profile 和"手"相交处用 WorkMode
 > 物化成各自配置;记忆横切成"跟你走 / 跟项目走"两层。**
 > 整套是"一个脑、按维度组合出无数工作态",而不是"为每种活起一套系统"。

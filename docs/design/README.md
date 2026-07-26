@@ -37,6 +37,8 @@ last_reconciled: "2026-06-18"
 <!-- DOC-INDEX:START (auto, gen-design-index.py) -->
 | 文件 | 摘要 | ADR |
 |---|---|---|
+| [`concept-hierarchy.md`](concept-hierarchy.md) | OC 顶层概念的单一真相源:使命/领域/目标/项目/行动五海拔 + 消息(向上)与记忆(向下)两横切;七个内容域只贯穿注意力链不强推能力层;每个频道的内部结构是 gap 卡片不是分类;五频道是导航语言而非概念层级 | 0062 · 0065 · 0069 · 0073 · 0074 · 0075 · 0076 |
+| &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:冰山与带宽 · 三官能 + bot · 五频道导航 · 边界宪法(真相源/带宽第一/跨域单向) — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 |
 | [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 |
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) | 0044 · 0042 · 0043 |
@@ -68,7 +70,6 @@ last_reconciled: "2026-06-18"
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
 | [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 |
-| [`opc-cockpit.md`](opc-cockpit.md) | OPC Cockpit — 带宽有界的感知+动作 tip · 四频道 IA(消息/项目/团队/基础设施)· 一切皆项目 · 系统导航 bot — 🟡draft | 0062 · 0063 · 0064 · 0065 |
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层与三表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/goal 三张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单 | 0075 · 0074 · 0073 · 0072 · 0071 · 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 |

@@ -39,6 +39,30 @@
 
 ---
 
+## 记忆横切面(未建 · ADR 0076 概念层已命名)
+
+- **记忆这一层整体未建**。概念层已给它命名并标"待建"
+  ([`docs/design/concept-hierarchy.md`](design/concept-hierarchy.md) §2:三域向上溢出成消息、
+  向下沉淀成记忆,一出一进两个横切面),但**实现整体延后**(创始人 2026-07-27 定:先写清意图与目标,
+  后面再讨论形态)。缺口有三条硬证据:① `BrainSnapshot.learning` 编译到 `CockpitSnapshot` 时被整个丢掉;
+  ② `memory` 是意图 target 却不是频道(**能写不能看**,唯一的写读不对称);
+  ③ 双向 bus 的 scope 就是 `team + memory`,两者平级但只有 team 有频道。
+  状态:待讨论 · 归属:创始人 + architect · 堵点:形态未定(独立 tab vs 横切)+ §3.1 的 cron 可观测前置未做 ·
+  下一步:按 brief 讨论定形态 → 先补 cron 进 doctor → 再落 runlog ·
+  引用:[`docs/briefs/memory-plane-intent-and-goals.md`](briefs/memory-plane-intent-and-goals.md)。
+- **`runlog-export` 未实现,而 CLAUDE.md 曾声称它存在**(`runlogs/` 自动抽取 + 自动 git)。
+  2026-07-27 已把纲领改标"待建"并指向 brief —— **纲领里的错误信息比缺失更危险**,
+  它会让读的人(和 agent)按"已经在自动归档"来推理。
+  状态:已止血(文档已更正),实现待做 · 归属:architect · 引用:同上 brief §4.2。
+- **记忆污染少一层缓解**。ADR 0075 §6.2 的三层是 ① 能力闸 ② SOUL 写死 ③ 定期清理;
+  原计划的第四层"公网来源天然隔在 runlog 侧"随记忆层一起延后了。
+  故在分级建起来之前,`profile_ask` 产生的 profile 记忆**必须**纳入 `records_sweep` 的定期清理,
+  且要能按来源(座舱 vs 本地)区分 —— 这条是 ③ 从"锦上添花"升级成必做项。
+  状态:待做 · 归属:architect · 堵点:无 · 下一步:`records_sweep` 加座舱来源识别 ·
+  引用:[`docs/design/cockpit-consult-plane.md`](design/cockpit-consult-plane.md) §6.2。
+
+---
+
 ## records 工作面收尾(ADR 0061)
 
 - **CI 引用完整性检查常驻化**:G4 两次抓到"CI 引用了 install 没拷的文件"(0057 两件 + ops-doc.schema),

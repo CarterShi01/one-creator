@@ -75,3 +75,7 @@
 | [0070](0070-kanban-control-state-bidirectional-git-bus-optimistic-concurrency.md) | 看板控制态纳入公网双向范围:机制仍用 git bus,以乐观并发换低延迟,拒绝出站长连接 | 🟡 proposed | 2026-07-26 | founder, architect |  |
 | [0071](0071-capability-parity-public-equals-private-function-scope.md) | 功能面对等:公网与私域功能 scope 完全一致,只有数据 scope 由 exposure 分级 —— 推翻 0063 裁决 E 的『双向范围只限 memory/team』与『公网不许凭空建项目』 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0072](0072-cross-domain-tunnel-replaces-bus-as-primary-path.md) | 跨域主路换成 tailnet 隧道:读写都直连私域 brain-mcp · bus 退出主路 · team-service 退役 · dumper 换入口续用 | ✅ accepted | 2026-07-26 | founder, architect |  |
+| [0073](0073-goal-layer-fifth-channel-attention-budget-truth-source.md) | 目标层:第五频道 · 注意力配额的真相源 · 焦点顶条降为派生投影 · budget 任何工具不可写 | ✅ accepted | 2026-07-26 | founder, architect |  |
+| [0074](0074-project-governance-loop-project-learner-three-layer-mismatch.md) | project 治理闭环:project-learner 与三层失配诊断 · 机械发现+LLM解释 · cron 降级为哨兵 · 只产建议是能力闸 | ✅ accepted | 2026-07-26 | founder, architect |  |
+| [0075](0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) | 座舱 bot 同步直调 hermes profile(profile_ask):能力闸取代 prompt 纪律 · bot 是编译器不是执行器 · 修订 0063 的理由 | ✅ accepted | 2026-07-26 | founder, architect |  |
+| [0076](0076-area-goal-two-horizons-content-domains-gap-cards.md) | 领域层:Area 与 Goal 拆成两个海拔 · 七内容域各带一等对象 · 频道内部是 gap 卡片 · 概念层收口成 canon | ✅ accepted | 2026-07-27 | founder, architect |  |
