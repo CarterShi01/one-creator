@@ -64,12 +64,21 @@ OC_GATEWAY_PUBLIC_URL=https://mcp.enjoyapier.cloud
 然后:
 
 ```bash
-cd ~/oc-cockpit && git pull && \
-  (cd gateway && npm ci && npm run build) && \
-  (cd panel && npm ci && npm run build) && \
-  (cd web && npm ci && npm run build) && \
-  docker compose up -d
+cd ~/oc-cockpit && git pull
+
+cp .env.example .env && ${EDITOR:-vi} .env    # 首次:填 OC_BRAIN_URL / TS_AUTHKEY / 登录口令
+
+docker compose run --rm web                   # ① 构建前端 → ./web-dist(oneshot,给 nginx 发)
+docker compose up -d --build                  # ② 起 tailscale + gateway + panel
+docker compose ps                             # ③ 三个都该是 running
 ```
+
+> **一切构建都在容器里** —— 北京机**不需要装宿主 `node`/`npm`**。
+> 少一层宿主依赖,也不用管宿主 Node 版本对不对(实测过:Node 20 跑不了
+> `--experimental-strip-types`,而镜像钉死 Node 24,这类问题在容器里根本不会发生)。
+
+> **`deploy` 用户没有免密 sudo 也没关系**:上面三条都不需要 root。
+> 需要 root 的只有 nginx 与证书那一步(见下节),那是一次性的。
 
 ---
 
@@ -118,25 +127,23 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/admi
 
 ---
 
-## `.env` 全清单(北京机)
+## `.env`(北京机)
 
-```bash
-OC_BRAIN_URL=http://100.x.x.x:8932        # ★ 核心机 tailnet IP,唯一必改项
-OC_GATEWAY_PORT=8790
-OC_PANEL_PORT=8787
-OC_ACCESS_TOKENS=<可留空。只是"本机额外允许"的明文 token,应急用;日常 token 走大脑清单>
-OC_HAND_MAP=<tok1>:cc-mac,<tok2>:codex-win   # 不配也能跑,只是审计里看不到人话名字
-OC_LOGIN_USER=<面板登录名>
-OC_LOGIN_PASSWORD=<面板登录密码>
-# ⚠️ 公网部署**不要**设 OC_LOGIN_BYPASS,也**不要**设 OC_GATEWAY_DEV_OPEN
-```
+**权威清单在仓库根的 [`.env.example`](.env.example)** —— `cp .env.example .env` 后照注释填。
+这里只强调三个最容易出事的:
 
-> ★ `OC_BRAIN_URL` 是本地与生产的**唯一**差别。本地开发时它指
-> `http://127.0.0.1:8932`(mock brain),生产指 tailnet IP —— 隧道对代码完全透明。
+| 变量 | 不配 / 配错的后果 |
+|---|---|
+| `OC_BRAIN_URL` | 面板与网关全 503。这是本地与生产的**唯一**差别(本地指 mock brain,生产指 tailnet IP) |
+| `OC_GATEWAY_PUBLIC_URL` | **onboarding 断**:装机脚本烙成 tailnet 地址,手装完连不上,报错还指向网络层 |
+| `TS_AUTHKEY` | tailscale 容器起不来,连带 gateway/panel 都起不来(它们共享它的网络栈) |
 
 > **没有 `OC_BUS_DIR`,也没有 `OC_FALLBACK_BUS`** —— bus 已完全退出公网侧。
-> 日常发给手的 token 不必写进 .env —— 网关会穿隧道向大脑要 `GET /admission`
-> 拿 hash 清单现算比对。好处:`admission.py revoke` 之后最坏 60 秒即失效(旧链路要等 10 分钟 cron)。
+> 日常发给手的 token 也不必写进 `.env` —— 网关会穿隧道向大脑要 `GET /admission`
+> 拿 hash 清单现算比对,`admission.py revoke` 之后最坏 60 秒即失效。
+
+> ⚠️ 公网部署**不要**设 `OC_LOGIN_BYPASS`,也**不要**设 `OC_GATEWAY_DEV_OPEN`。
+> 后者会让任何人都能读写你的私域大脑 —— 见下面的防护一节。
 
 ---
 
@@ -162,16 +169,40 @@ tailnet 里带 `tag:public-gw` 的那一台开,公网**没有任何一条路直�
 拆成两个 host 后 **cookie 天然不会跨过去** —— `session.ts` 没设 `Domain`,cookie 是 host-only,
 `oc.` 的会话到不了 `mcp.`。同域分路径就得靠 nginx 规则去保证同一件事,规则会写错,host 边界不会。
 
-### nginx(北京机)
+### nginx(北京机宿主)
+
+> ⚠️ **`oc.` 不能把所有路径都反代给 panel。** `panel/src/server.ts` **只处理 `/api/*`**,
+> 它不服务 `web/dist` 里的静态文件 —— 全反代过去的话浏览器打开是白屏。
+> 正确形态:`/api/` → panel,`/` → 静态文件(nginx 直接发,别让 Node 做这件事)。
 
 ```nginx
-# ── 给人:面板 ────────────────────────────────────────────────
+# ── 给人:面板(静态 + API 两段)────────────────────────────────
 server {
   server_name oc.enjoyapier.cloud;
   listen 443 ssl http2;
   # certbot 会填 ssl_certificate / ssl_certificate_key
 
+  # 前端静态资源:`docker compose run --rm web` 产出到宿主的 ./web-dist
+  root /home/deploy/oc-cockpit/web-dist;
+  index index.html;
+
+  # SPA:任何未命中的路径都回 index.html,交给前端路由
   location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  # 带 hash 的产物可以长缓存;index.html 绝不能缓存(否则发版后拿到旧壳子)
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+  }
+
+  location = /index.html {
+    add_header Cache-Control "no-store";
+  }
+
+  # 只有 /api/ 才走 panel
+  location /api/ {
     proxy_pass http://127.0.0.1:8787;
     proxy_set_header Host              $host;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -179,7 +210,7 @@ server {
   }
 }
 
-# ── 给手:网关 ────────────────────────────────────────────────
+# ── 给手:网关(整站反代)────────────────────────────────────────
 server {
   server_name mcp.enjoyapier.cloud;
   listen 443 ssl http2;
@@ -249,7 +280,39 @@ cd <任意项目目录> && oc join && oc doctor
 
 ---
 
-## 🔒 部署前必读:这台机上到底有什么防护
+## � tailnet 怎么接进来(别改成 userspace)
+
+北京机**宿主不装 tailscale 二进制**。tailnet 只存在于一个 sidecar 容器里,
+`gateway` / `panel` 用 `network_mode: service:tailscale` 共享它的网络命名空间。
+
+**宿主被入侵 ≠ 拿到 tailnet 访问** —— 这本身就是一层收窄。
+
+### ⚠️ 为什么必须是 kernel 模式,不能用 userspace SOCKS
+
+```
+TS_USERSPACE: "false"   ← compose 里这一行不要改
+devices: /dev/net/tun
+cap_add: [NET_ADMIN, NET_RAW]
+```
+
+userspace 模式给的是一个 SOCKS5/HTTP 代理,要求应用**主动走代理**。
+而 **Node 原生 `fetch`(undici)不读 `HTTP_PROXY` / `ALL_PROXY` 环境变量** ——
+必须在代码里显式 `setGlobalDispatcher(new ProxyAgent(...))`。
+
+`gateway/src/proxy.ts` 与 `panel/src/tunnel.ts` 用的都是裸 `fetch`,**一行代理代码都没有**。
+所以走 userspace 的后果是**静默连不上**:
+
+> 网关 `/health` 返回 200(它不碰上游),但 `/cockpit/*` 全 503。
+> 看起来像"核心机挂了"或"ACL 没放行",实际是代理没生效 —— 这种故障最难查。
+
+kernel 模式下容器里就是一张带 tailnet 路由的网卡,`fetch` 直接可达,**代码零改动**。
+北京机 `/dev/net/tun` 存在、Docker 可用,条件是满足的。
+
+> 真要改 userspace,得先在两处 fetch 上加 `ProxyAgent`,并在这里删掉这段警告 ——
+> 别只改 compose。
+
+---
+
 
 北京机是**公网机**,两个端口默认都绑 `0.0.0.0`(生产时用 nginx 挡在前面,见上一节)。
 防护分两道,**受众不同、锁也不同**:

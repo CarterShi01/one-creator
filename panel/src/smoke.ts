@@ -24,7 +24,13 @@ import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
  * 喂一份真实快照 JSON 即可跑。
  *
- * 用法:node --experimental-strip-types src/smoke.ts <snapshot.json>
+ * 用法:npm run smoke -- <snapshot.json>
+ *   快照样本在私域侧:one-creator 的 `dumper/fixtures/populated.json`。
+ *   本仓不存它 —— 快照是私域产物,拷一份进公网仓就多一份会漂移的副本。
+ *
+ * ⚠ 不要改回 `node --experimental-strip-types src/smoke.ts`:那个标志要 Node 22+,
+ *   而部署机可能是 Node 20 —— 实测过会直接 `node: bad option`(2026-07-26 核心机回报)。
+ *   跑编译产物就没这个耦合。
  *
  * 盯住的是**契约不变式**,不是像素:
  * · read-model 必填字段齐全(前端 tsc 才不会在 M6 接上后炸)
@@ -51,7 +57,8 @@ function check(name: string, cond: boolean): void {
 
 const file = process.argv[2];
 if (!file) {
-  console.error("用法:node --experimental-strip-types src/smoke.ts <snapshot.json>");
+  console.error("用法:npm run smoke -- <snapshot.json>");
+  console.error("  快照样本:one-creator 的 dumper/fixtures/populated.json");
   process.exit(2);
 }
 

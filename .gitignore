@@ -5,3 +5,17 @@ next-env.d.ts
 .playwright-mcp/
 *.log
 .DS_Store
+
+# ── 构建产物 ────────────────────────────────────────────────
+dist/
+web-dist/
+
+# ── 部署时才产生、且带凭据的东西(绝不入库)──────────────────
+# .env 里有 TS_AUTHKEY / 面板口令 / 可能的 LLM key。
+# git 历史抹不掉 —— 一旦提交只能轮换,所以在这里拦住。
+.env
+.env.*
+!.env.example
+
+# tailscale sidecar 的状态目录,含节点私钥
+tailscale-state/

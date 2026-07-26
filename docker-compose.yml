@@ -1,0 +1,83 @@
+# oc-cockpit 北京机(公网)部署 —— ADR 0072 隧道形态
+#
+# 拓扑:
+#   浏览器 → nginx(宿主,80/443)→ oc.enjoyapier.cloud  → / 静态(web-dist) + /api/ → panel:8787
+#   手     → nginx(宿主,80/443)→ mcp.enjoyapier.cloud → gateway:8790
+#                                                          │
+#                                            tailscale sidecar(kernel 模式)
+#                                                          │
+#                                              核心机 brain-mcp :8932
+#
+# ★ 为什么 gateway/panel 用 `network_mode: service:tailscale`
+#
+#   它们要访问核心机的 tailnet 地址。两种做法:
+#     ① userspace SOCKS/HTTP proxy  —— **不行**。Node 原生 fetch(undici)**不读**
+#        HTTP_PROXY/ALL_PROXY 环境变量;要走代理必须在代码里显式 setGlobalDispatcher(ProxyAgent)。
+#        我们的 gateway/panel 都是裸 fetch,一行代理代码都没有 —— 走 userspace 会**静默连不上**,
+#        表现为"网关 /health 正常但 /cockpit/* 全 503",极难查。
+#     ② kernel 模式 + 共享网络命名空间 —— 容器里的 fetch 看到的就是一张有 tailnet 路由的网卡,
+#        **代码零改动**。北京机 /dev/net/tun 存在、Docker 可用,条件满足。
+#   选 ②。代价:多 NET_ADMIN/NET_RAW 两个 cap,只给 tailscale 这一个容器。
+#
+# ★ 宿主机**不需要**装 tailscale 二进制 —— tailnet 只存在于这个 sidecar 里。
+#   宿主被入侵 ≠ 拿到 tailnet 访问,这本身就是收窄。
+
+name: oc-cockpit
+
+services:
+  # ── tailnet 接入点:只有它进 tailnet,别人共享它的网络栈 ──────────────
+  tailscale:
+    image: tailscale/tailscale:v1.78.1
+    container_name: oc-tailscale
+    hostname: oc-public-gw            # ← tailnet 里显示的名字
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?需要 Tailscale auth key(后台生成,勾 tag:public-gw)}
+      TS_EXTRA_ARGS: --advertise-tags=tag:public-gw
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"           # kernel 模式 —— 见文件头 ★
+    volumes:
+      - ./tailscale-state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add: [NET_ADMIN, NET_RAW]
+    # gateway/panel 的端口在这里暴露 —— 因为它们共享本容器的网络命名空间。
+    # 只绑 127.0.0.1:宿主 nginx 反代它们,**不对公网直接开**(否则绕过 TLS)。
+    ports:
+      - "127.0.0.1:8790:8790"
+      - "127.0.0.1:8787:8787"
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: oc-gateway
+    restart: unless-stopped
+    depends_on: [tailscale]
+    network_mode: service:tailscale   # ← 共享 tailnet 网络栈,fetch 直接可达核心机
+    env_file: .env
+    environment:
+      OC_GATEWAY_PORT: ${OC_GATEWAY_PORT:-8790}
+
+  panel:
+    build:
+      context: .
+      dockerfile: panel/Dockerfile
+    container_name: oc-panel
+    restart: unless-stopped
+    depends_on: [tailscale]
+    network_mode: service:tailscale
+    env_file: .env
+    environment:
+      OC_PANEL_PORT: ${OC_PANEL_PORT:-8787}
+
+  # ── oneshot:构建前端并把 dist 吐到宿主目录,交给 nginx 发 ──────────────
+  #    `docker compose run --rm web` 跑它;不常驻,所以用 profiles 排除在 up 之外。
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    container_name: oc-web-build
+    profiles: ["build"]
+    volumes:
+      - ./web-dist:/out

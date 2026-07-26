@@ -7,7 +7,10 @@
     "build": "tsc -b",
     "dev": "node --experimental-strip-types --watch src/server.ts",
     "start": "node dist/panel/src/server.js",
-    "smoke": "node --experimental-strip-types src/smoke.ts"
+    "smoke": "npm run build && node dist/panel/src/smoke.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",
