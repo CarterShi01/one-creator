@@ -728,6 +728,18 @@ button.oc-surface:hover,
   background: var(--accent-ghost);
 }
 
+/* 列宽固定的变体。默认的 auto 布局下,一条很长的 declared_in 路径会把整张表擑宽,
+   页面于是多出一条横向滚动条 —— 而横向滚动在控制台里几乎总是 bug。 */
+.oc-table-fixed {
+  table-layout: fixed;
+}
+
+.oc-table-fixed td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 复用矩阵 */
 .oc-matrix-wrap {
   overflow: auto;

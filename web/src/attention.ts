@@ -40,10 +40,16 @@ export function deriveDomainAttention(
     .map((p) => p.attention)
     .filter((a): a is NonNullable<typeof a> => a != null);
 
-  const infraReds = snapshot.infra
+  const infraAlerts = snapshot.infra
     .flatMap((g) => g.items)
-    .filter((i) => i.health === "red")
-    .map((i): Severity => (i.critical ? "critical" : "high"));
+    .map((i): Severity | null => {
+      // 与基建域顶部"需要你处理"带同一条口径(components/infra/model.ts::rowSeverity),
+      // 否则徽标说 1 条、点进去看见 3 条 —— 徽标一旦对不上,人就不再信它。
+      if (i.health === "red") return i.critical ? "critical" : "high";
+      if (i.critical && !i.presence) return "high";
+      return null;
+    })
+    .filter((s): s is Severity => s != null);
 
   const teamHealth = snapshot.team.portal?.health ?? [];
 
@@ -54,7 +60,7 @@ export function deriveDomainAttention(
     team: teamHealth.length
       ? { count: teamHealth.length, severity: maxSeverity(teamHealth.map((h) => h.severity)) }
       : null,
-    infra: infraReds.length ? { count: infraReds.length, severity: maxSeverity(infraReds) } : null,
+    infra: infraAlerts.length ? { count: infraAlerts.length, severity: maxSeverity(infraAlerts) } : null,
   };
 }
 
