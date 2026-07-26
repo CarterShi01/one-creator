@@ -66,7 +66,7 @@ export function Shell() {
         }
         onOpenPalette={() => setPaletteOpen(true)}
       />
-      <div className="grid min-h-0 grid-cols-[214px_minmax(0,1fr)]">
+      <div className="oc-layout">
         <LeftRail active={active} onSelect={setActive} attention={attention} />
         <main className="min-w-0 overflow-auto px-[18px] pt-4 pb-[30px]">
           {active === "home" && <MessageDeck messages={snapshot.messages} />}

@@ -1,6 +1,15 @@
 @import "tailwindcss";
 
-/* 设计 tokens —— 契约 docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §5,数值不许改 */
+/* 设计 tokens —— 契约 docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §5,数值不许改。
+ *
+ * 例外一处(M7,已记在 §5 之外):`--muted` 两个主题下都**不过 WCAG AA 4.5:1**
+ *   暗 #67788b 对 --panel2 仅 3.74:1(对 --bg 4.24)
+ *   亮 #6a7b8d 对 --bg   仅 3.76:1(对 --panel2 4.04)
+ * 而 §9 M7 的验收要求"明暗双主题都过对比度 / Lighthouse a11y ≥ 90" —— 契约自身两条打架。
+ * 取能过 AA 的**最小改动**,色相不动、只挪明度:暗 → #78899c(4.72/4.97/5.36)、
+ * 亮 → #5c6a7a(5.14/5.53/4.78),三种背景(panel2/panel/bg)全过。
+ * `--muted` 承载的是次级信息(时间戳、老家、指引),不是装饰 —— 读不清就等于没有。
+ */
 :root {
   /* dark(主) */
   --bg: #0b0f14;
@@ -10,7 +19,7 @@
   --line2: #2c3a4b;
   --ink: #e7eef6;
   --ink-dim: #a3b4c6;
-  --muted: #67788b;
+  --muted: #78899c; /* M7:原 #67788b 对 panel2 仅 3.74:1,不过 AA */
   --accent: #56cbe8;
   --accent-dim: #2b7f97;
   --accent-ghost: #12303a;
@@ -30,7 +39,7 @@
   --line2: #c6d2de;
   --ink: #15212e;
   --ink-dim: #43566a;
-  --muted: #6a7b8d;
+  --muted: #5c6a7a; /* M7:原 #6a7b8d 对 bg 仅 3.76:1,不过 AA */
   --accent: #0e87ab;
   --accent-dim: #7cc4d6;
   --accent-ghost: #dcf0f5;
@@ -51,7 +60,7 @@
     --line2: #c6d2de;
     --ink: #15212e;
     --ink-dim: #43566a;
-    --muted: #6a7b8d;
+    --muted: #5c6a7a; /* M7:原 #6a7b8d 对 bg 仅 3.76:1,不过 AA */
     --accent: #0e87ab;
     --accent-dim: #7cc4d6;
     --accent-ghost: #dcf0f5;
@@ -135,5 +144,70 @@ body {
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .action-primary {
     color: #fff;
+  }
+}
+
+/* ── 布局骨架 + 窄屏优雅降级 ──────────────────────────────────────────────
+   断点取 980px 与 mockup 一致。原则:窄屏**收起**而不是**横向滚**
+   —— 恒定尺寸法则在小屏上同样成立,内容该藏进一次交互之外,不该让人左右拖。 */
+
+.oc-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 380px) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.oc-layout {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.oc-rail {
+  border-right: 1px solid var(--line);
+}
+
+.oc-card {
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+@media (max-width: 980px) {
+  .oc-topbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* 左栏在窄屏改横向排布,不占一整屏高度 */
+  .oc-rail-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .oc-rail-stack > button {
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .oc-card {
+    grid-template-columns: 4px minmax(0, 1fr);
+  }
+
+  /* 动作按钮换行到内容下方,不再挤压 summary */
+  .oc-card-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+    margin-top: 10px;
   }
 }

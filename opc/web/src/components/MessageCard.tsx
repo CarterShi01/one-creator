@@ -13,12 +13,8 @@ const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设
 export function MessageCard({ item }: { item: MessageItem }) {
   return (
     <article
-      className="grid min-h-[86px] items-center gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
-      style={{
-        gridTemplateColumns: "4px minmax(0,1fr) auto",
-        borderColor: "var(--line)",
-        background: "var(--panel2)",
-      }}
+      className="oc-card min-h-[86px] gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
+      style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
     >
       <SeverityStripe severity={item.severity} />
 
@@ -44,7 +40,7 @@ export function MessageCard({ item }: { item: MessageItem }) {
       </div>
 
       {item.actions && item.actions.length > 0 && (
-        <div className="flex justify-end gap-[7px]">
+        <div className="oc-card-actions flex justify-end gap-[7px]">
           {item.actions.map((a) => (
             <button
               key={a.label}

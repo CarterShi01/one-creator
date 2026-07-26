@@ -23,12 +23,8 @@ export function TopBar({
 }) {
   return (
     <header
-      className="grid min-h-[64px] items-center gap-4 border-b px-4 py-2.5"
-      style={{
-        gridTemplateColumns: "minmax(0,1fr) minmax(220px,380px) auto",
-        borderColor: "var(--line)",
-        background: "var(--panel2)",
-      }}
+      className="oc-topbar min-h-[64px] border-b px-4 py-2.5"
+      style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
     >
       <FocusFrame focus={snapshot.focus} />
       <Omnibox onOpen={onOpenPalette} />

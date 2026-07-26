@@ -18,7 +18,7 @@ export function LeftRail({
 }) {
   return (
     <nav
-      className="border-r px-2.5 py-3.5"
+      className="oc-rail px-2.5 py-3.5"
       style={{ borderColor: "var(--line)", background: "var(--panel)" }}
       aria-label="主导航"
     >
@@ -46,7 +46,7 @@ export function LeftRail({
         <span className="h-px flex-1" style={{ background: "var(--line)" }} />
       </div>
 
-      <div className="grid gap-[3px]">
+      <div className="oc-rail-stack grid gap-[3px]">
         {DOMAINS.map((d) => {
           const att = attention[d.key];
           return (
