@@ -1,0 +1,27 @@
+{
+  "_comment": "checkup --selftest 的声明层 fixture。6 个项目 × 3 个目标,刻意埋下每种 finding 各一条。改这里必须同步改 expected.json(selftest 是**全等**断言,漏报误报都抓)。",
+  "schema_version": 1,
+  "source": "fixture",
+  "projects": [
+    { "slug": "alpha",   "board": "alpha",   "title": "Alpha",   "category": "lab",
+      "description": "埋 S3-idle:45 天没动",           "exposure": "private", "goals": ["venture"] },
+    { "slug": "beta",    "board": "beta",    "title": "Beta",    "category": "lab",
+      "description": "埋 S3-idle-long:120 天没动",     "exposure": "private", "goals": ["venture"] },
+    { "slug": "gamma",   "board": "gamma",   "title": "Gamma",   "category": "lab",
+      "description": "埋 S3-instance-dead",             "exposure": "private", "goals": ["growth"] },
+    { "slug": "delta",   "board": "delta",   "title": "Delta",   "category": "lab",
+      "description": "埋 S3-blocked-stale:30 天的 blocked 卡", "exposure": "private", "goals": ["growth"] },
+    { "slug": "epsilon", "board": "epsilon", "title": "Epsilon", "category": "lab",
+      "description": "健康对照组",                       "exposure": "private", "goals": ["learning"] },
+    { "slug": "zeta",    "board": "zeta",    "title": "Zeta",    "category": "lab",
+      "description": "多对多的活例:同时服务两个目标",     "exposure": "private", "goals": ["venture", "learning"] }
+  ],
+  "goals": [
+    { "slug": "venture",  "title": "创业",   "budget": 50, "horizon": "2099-Q4",
+      "status": "active", "why": "fixture", "success": ["fixture"] },
+    { "slug": "growth",   "title": "成长",   "budget": 30, "horizon": "2099-Q4",
+      "status": "active", "why": "fixture", "success": ["fixture"] },
+    { "slug": "learning", "title": "学习",   "budget": 20, "horizon": "2020-Q1",
+      "status": "active", "why": "埋 S4-horizon-expired", "success": ["fixture"] }
+  ]
+}

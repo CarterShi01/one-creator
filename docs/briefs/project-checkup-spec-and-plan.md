@@ -152,15 +152,25 @@ OPTIONS:
 > ⚠️ `S1-undeclared-project` 在 CI 环境因无 `hermes-home` 而跳过 —— 此时
 > `s1_declaration.findings` 里**不出现**它,但要在 `reason` 里记 `"部分子检查跳过: hermes-home 不可达"`。
 
-### S2 · 三层漂移(实现 `apply.py --drift`)
+### S2 · 三层漂移(⚠️ 实施期更正:`--drift` **已经实现了**)
 
-ADR 0069 提了没实现。**本 brief 负责实现它**,checkup 只是调用方。
+> **原规格说"ADR 0069 提了没实现" —— 那是错的。** 2026-07-27 实施时核实:
+> `project/materialize/compile/apply.py` 已有 `drift()`(含判读规则与 selftest),
+> 且已接进 doctor(`infra/system.yaml` 的 `project-declaration-drift`)。
+> 设计文档 `project-declaration-layer.md` §阶段 5 写对了,是本 brief 写错了。
 
-`project/materialize/compile/apply.py` 新增:
+所以 S2 **不需要实现 `--drift`**,只需要给它加一个**结构化出口**:
 
-```
-apply.py --drift [--hand <name>] [--json]
-```
+| 改动 | 理由 |
+|---|---|
+| 抽出 `drift_findings()` 返回 `(findings, skipped, available, reason)` | S2 按 code 消费,**不解析文案**(文案会改,code 不会) |
+| `drift(as_json=False)` 拿它渲染 CLI | doctor 按 rc 用,**行为一字不改** |
+| 新增 `--drift --json` | 给 checkup 与未来的 bot 用 |
+| `available` 单独一个字段 | **"查不了"与"查了没问题"必须能区分** —— 否则 checkup 会把"不知道"当成"全绿"报上去 |
+
+同理,S1 也**不拷贝** `validate_projects` 的检查逻辑,而是把它的 `main()` 抽成
+**带稳定 code 的 `check()`** —— 一份逻辑两个消费方(CI 渲染 + S1 传感器)。
+验收时用 `grep` 证明没有复制(§9 B 组)。
 
 比对方向:`project/core/<slug>.yaml`(声明)↔ 各手物化落点。
 
@@ -171,17 +181,25 @@ apply.py --drift [--hand <name>] [--json]
 | 未物化 | **跳过** —— 按需物化 = 这只手不参与该项目,不是错 | — |
 | 已接入但缺缓存(有 `local_workdir` 却无 `.oc/project.json`) | ❌ 红 | `S2-missing-cache` |
 | 缓存 ≠ 声明 | ❌ 红,**点名具体字段** | `S2-field-drift` |
+| 缓存读不了(损坏 / 权限) | ❌ 红 | `S2-cache-unreadable` |
 
-`S2-field-drift` 的 `evidence` 必须给出 `{field, declared, materialized}` 三元组。
+`S2-field-drift` 的 `evidence` 必须给出 `{fields, declared, materialized}` 三元组。
 
 | code | level |
 |---|---|
 | `S2-missing-cache` | high |
 | `S2-field-drift` | high |
+| `S2-cache-unreadable` | high |
 
 ### S3 · 运行态(⚠️ 被 B5 阻塞,代码照写)
 
-数据源:`snapshot.work_pipeline` · `snapshot.projects[].instances`。
+数据源:`snapshot.boards`(B5 新增)· `snapshot.projects[].instances`。
+
+> ⚠️ **实施期踩到的坑**:`instances` 住在**快照**的 `projects[]` 里,
+> **不在声明层**。而 checkup 传给传感器的 `projects` 是从 `.gen` 读的**声明视图** ——
+> 直接 `p.get("instances")` 永远是 `None`,而且**不报错**,只是静默地永远测不到死实例。
+> 正确做法:按 slug 从 `snap["projects"]` 建索引再查。
+> 这是 ADR-0069 三层分离在代码里的一次具体体现:**声明是慢变的身份,实例是运行态**。
 
 | code | level | 判据 |
 |---|---|---|

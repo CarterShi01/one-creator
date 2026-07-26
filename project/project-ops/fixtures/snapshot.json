@@ -1,0 +1,48 @@
+{
+  "_comment": "checkup --selftest 的快照 fixture。这是 B5 落地**之后**的目标形态(有 boards 与 cost.by_project)—— 用它验 S3/S4 的正常路径;降级路径由 selftest 另外传空快照来验。",
+  "_dates": "{{DAYS_AGO:n}} 由 selftest 注水成 n 天前的 ISO 时间戳。写死日期会让 fixture 随时间腐烂:45 天的 idle 过两个月自己就变成 idle-long,测试会无故变红 —— 会腐烂的测试比没有测试更糟,它训练人忽略红灯。",
+  "_design": "成本分布刻意做成极端倾斜:gamma+delta(growth)吃掉几乎全部预算而 budget 只给了 30 → 逼出 S4-mismatch-high;learning 份额归零而 budget 20 → 逼出 S4-mismatch-warn;unattributed 占 22% → 逼出 S3-attribution-poor。不这样埋,S4 的三个分支一条都跑不到。",
+  "schema_version": 1,
+  "generated_at": "{{DAYS_AGO:0}}",
+
+  "boards": {
+    "alpha":   { "running": [], "blocked": [], "ready": [],
+                 "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:45}}" },
+    "beta":    { "running": [], "blocked": [], "ready": [],
+                 "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:120}}" },
+    "gamma":   { "running": ["c1"], "blocked": [], "ready": [],
+                 "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:2}}" },
+    "delta":   { "running": [], "blocked": ["c2", "c3"], "ready": [],
+                 "oldest_blocked_at": "{{DAYS_AGO:30}}", "last_move_at": "{{DAYS_AGO:1}}" },
+    "epsilon": { "running": [], "blocked": [], "ready": ["c4"],
+                 "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:1}}" },
+    "zeta":    { "running": [], "blocked": [], "ready": ["c5"],
+                 "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:3}}" }
+  },
+
+  "work_pipeline": { "board": "alpha", "cursor": 0,
+                     "ready": [], "running": [], "blocked": [], "recent_events": [] },
+
+  "cost": {
+    "by_project": {
+      "alpha":   { "tokens": 10000,   "calls": 5,   "window_days": 28 },
+      "beta":    { "tokens": 0,       "calls": 0,   "window_days": 28 },
+      "gamma":   { "tokens": 1200000, "calls": 400, "window_days": 28 },
+      "delta":   { "tokens": 900000,  "calls": 300, "window_days": 28 },
+      "epsilon": { "tokens": 0,       "calls": 0,   "window_days": 28 },
+      "zeta":    { "tokens": 0,       "calls": 0,   "window_days": 28 }
+    },
+    "unattributed": { "tokens": 600000, "calls": 200 }
+  },
+
+  "projects": [
+    { "slug": "alpha",   "instances": [] },
+    { "slug": "beta",    "instances": [] },
+    { "slug": "gamma",   "instances": [
+      { "kind": "cron", "name": "gamma-nightly", "state": "dead",
+        "detail": "埋 S3-instance-dead", "last_active_at": "{{DAYS_AGO:2}}" } ] },
+    { "slug": "delta",   "instances": [] },
+    { "slug": "epsilon", "instances": [] },
+    { "slug": "zeta",    "instances": [] }
+  ]
+}

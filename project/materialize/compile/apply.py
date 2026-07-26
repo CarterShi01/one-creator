@@ -74,25 +74,26 @@ def apply(slug, hand, workdir, write_rules=False, dry=False, decl=None):
     return pl, acts
 
 
-def drift():
-    """物化↔声明漂移体检(ADR 0069 落地阶段 ⑤)。改了 project/core/<slug>.yaml 之后,
-    各手已物化的 `.oc/project.json` 会**静默变陈**——没人会发现,除非有这道检查。
+def drift_findings():
+    """物化↔声明漂移体检的**结构化结果**(不打印、不退出)。
 
-    注意方向:三层分离之前只有「声明↔现实」(substrate vs 就地推导,records_sweep --drift,
-    那条**仍然正确**,不需反转——substrate 本就是物化层的推导缓存)。缺的是这一条:
-    **物化产物 vs 声明源**。
+    `drift()` 拿它渲染 CLI(doctor 按 rc 用);`project/project-ops/checkup.py` 的 S2
+    拿它当传感器 —— 一份逻辑两个消费方,比让 checkup 解析文案少一处漂移。
 
-    判读:
+    返回 `(findings, skipped, available, reason)`:
+      · `available=False` 表示**查不了**(projects_registry 不可达)—— 与"查了没问题"
+        必须能区分开,否则 checkup 会把"不知道"当成"全绿"报上去。
+
+    判读(三条,各有意义):
       · 声明了但本手未物化      → 跳过(按需物化 = 这只手不参与该项目,不是错)
-      · 物化了但缓存 ≠ 声明     → **漂移,rc=1**(该重跑 apply.py)
       · 有 local_workdir 但缺缓存 → 漂移(接入过却没物化,SessionStart 注入不到项目身份)
+      · 物化了但缓存 ≠ 声明     → 漂移,**点名具体字段**(该重跑 apply.py)
     """
     sys.path.insert(0, os.path.join(pres.REPO, "brain-mcp", "registry"))
     try:
         import projects_registry as REG
     except ImportError:
-        print("· projects_registry 不可达,跳过物化漂移体检")
-        return 0
+        return [], 0, False, "projects_registry 不可达(裸 host 无 brain-mcp)"
     bad, skipped = [], 0
     for d in pres.load_projects():
         slug = d.get("slug")
@@ -108,20 +109,48 @@ def drift():
         cache = os.path.join(wd, ".oc", "project.json")
         want = PJ.render_json(d)
         if not os.path.isfile(cache):
-            bad.append(f"  ✗ {slug}: 已接入但未物化 —— {cache} 不存在"
-                       f"(开会话注入不到项目身份)")
+            bad.append({"code": "S2-missing-cache", "level": "high", "slug": slug,
+                        "detail": f"已接入但未物化 —— {cache} 不存在(开会话注入不到项目身份)",
+                        "evidence": {"cache": cache}})
             continue
         try:
             got = json.load(open(cache, encoding="utf-8"))
         except (OSError, ValueError) as e:
-            bad.append(f"  ✗ {slug}: 缓存读不了({e.__class__.__name__})")
+            bad.append({"code": "S2-cache-unreadable", "level": "high", "slug": slug,
+                        "detail": f"缓存读不了({e.__class__.__name__})",
+                        "evidence": {"cache": cache}})
             continue
         diff = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
         if diff:
-            bad.append(f"  ✗ {slug}: 缓存陈旧,字段 {diff} 与声明不符")
+            bad.append({"code": "S2-field-drift", "level": "high", "slug": slug,
+                        "detail": f"缓存陈旧,字段 {diff} 与声明不符",
+                        "evidence": {"fields": diff,
+                                     "declared": {k: want.get(k) for k in diff},
+                                     "materialized": {k: got.get(k) for k in diff}}})
+    return bad, skipped, True, None
+
+
+def drift(as_json=False):
+    """物化↔声明漂移体检(ADR 0069 落地阶段 ⑤)。改了 project/core/<slug>.yaml 之后,
+    各手已物化的 `.oc/project.json` 会**静默变陈**——没人会发现,除非有这道检查。
+
+    注意方向:三层分离之前只有「声明↔现实」(substrate vs 就地推导,records_sweep --drift,
+    那条**仍然正确**,不需反转——substrate 本就是物化层的推导缓存)。缺的是这一条:
+    **物化产物 vs 声明源**。
+    """
+    bad, skipped, available, reason = drift_findings()
+    if as_json:
+        print(json.dumps({"available": available, "reason": reason,
+                          "skipped": skipped, "findings": bad},
+                         ensure_ascii=False, indent=2))
+        return 1 if bad else 0
+    if not available:
+        print(f"· {reason},跳过物化漂移体检")
+        return 0
     if bad:
         print(f"✗ 物化↔声明漂移 {len(bad)} 处(ADR 0069:声明是真相,物化是可弃副本):")
-        print("\n".join(bad))
+        for b in bad:
+            print(f"  ✗ {b['slug']}: {b['detail']}")
         print("  修:python3 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir>")
         return 1
     print(f"✓ 物化↔声明一致(跳过 {skipped} 个未物化/本机无句柄的项目)")
@@ -200,7 +229,7 @@ def main():
     if "--selftest" in argv:
         return 0 if selftest() else 1
     if "--drift" in argv:
-        return drift()
+        return drift(as_json="--json" in argv)
     if not argv or argv[0].startswith("-"):
         print(__doc__, file=sys.stderr)
         return 2

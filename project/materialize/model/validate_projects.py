@@ -51,12 +51,25 @@ def _hermes_projects():
     return set(n for n in os.listdir(d) if os.path.isdir(os.path.join(d, n)))
 
 
-def main():
-    errs, warns = [], []
+def _f(code, level, detail, slug=None):
+    """一条发现。`code` 是**稳定标识符** —— 下游(project-ops/checkup.py 的 S1)按它引用,
+    不解析文案。加新检查时给新 code,不要复用旧的。"""
+    return {"code": code, "level": level, "slug": slug, "detail": detail}
+
+
+def check():
+    """跑全部不变式,返回 findings 列表(**不打印、不退出**)。
+
+    这是本模块的**可复用入口**:`main()` 拿它渲染 CLI,
+    `project/project-ops/checkup.py` 的 S1 拿它当传感器 —— 一份逻辑两个消费方,
+    比让 checkup 复制一遍检查逻辑少一处漂移(ADR 0074:project 侧的机械层是纯派生器)。
+
+    level: `error`(阻断,rc=1)/ `warn`(不阻断)/ `info`。
+    """
+    out = []
     raw = pres.load_raw()
     if not raw:
-        print("✗ project/core/ 下没有任何项目声明", file=sys.stderr)
-        return 1
+        return [_f("S1-no-declarations", "error", "project/core/ 下没有任何项目声明")]
 
     # 1. schema
     schema = None
@@ -64,9 +77,9 @@ def main():
         import jsonschema
         schema = json.load(open(os.path.join(CORE, "project.schema.json"), encoding="utf-8"))
     except ImportError:
-        warns.append("jsonschema 未装,跳过 schema 校验")
+        out.append(_f("S1-schema-skipped", "warn", "jsonschema 未装,跳过 schema 校验"))
     except Exception as e:
-        errs.append(f"[schema] project.schema.json 读不了:{e}")
+        out.append(_f("S1-schema", "error", f"project.schema.json 读不了:{e}"))
 
     if schema is not None:
         import jsonschema
@@ -74,15 +87,18 @@ def main():
             try:
                 jsonschema.validate(rec, schema)
             except Exception as e:
-                errs.append(f"[schema] {stem}.yaml 不过 schema:{str(e).splitlines()[0]}")
+                out.append(_f("S1-schema", "error",
+                              f"{stem}.yaml 不过 schema:{str(e).splitlines()[0]}", stem))
 
     # 2. 文件名 == slug + slug 形状
     for stem, rec in raw:
         slug = rec.get("slug")
         if slug != stem:
-            errs.append(f"[naming] {stem}.yaml 的 slug='{slug}' 与文件名不一致(两处真相会漂移)")
+            out.append(_f("S1-naming", "error",
+                          f"{stem}.yaml 的 slug='{slug}' 与文件名不一致(两处真相会漂移)", stem))
         if slug and not re.match(pres.SLUG_RE, str(slug)):
-            errs.append(f"[naming] slug '{slug}' 不合 SLUG_RE(与公网 apply.py 同一条正则)")
+            out.append(_f("S1-naming", "error",
+                          f"slug '{slug}' 不合 SLUG_RE(与公网 apply.py 同一条正则)", stem))
 
     views = pres.load_projects()
 
@@ -92,97 +108,141 @@ def main():
     for v in views:
         c = v.get("category")
         if c and c not in cats:
-            errs.append(f"[label] {v['slug']}:category='{c}' 不在 project/core/labels.yaml 值域 {sorted(cats)}")
+            out.append(_f("S1-label", "error",
+                          f"category='{c}' 不在 project/core/labels.yaml 值域 {sorted(cats)}",
+                          v["slug"]))
 
     divs = pres.team_divisions()
     if divs is None:
-        warns.append("team/core/labels.yaml 不可达,跳过 division 值域校验")
+        out.append(_f("S1-label-skipped", "warn", "team/core/labels.yaml 不可达,跳过 division 值域校验"))
     else:
         for v in views:
             d = v.get("division")
             if d and d not in divs:
-                errs.append(f"[label] {v['slug']}:division='{d}' 不在 team/core/labels.yaml 的组织树里")
+                out.append(_f("S1-label", "error",
+                              f"division='{d}' 不在 team/core/labels.yaml 的组织树里", v["slug"]))
 
     # 4. board 唯一
     seen = {}
     for v in views:
         b = v.get("board")
         if b in seen:
-            errs.append(f"[board] '{b}' 被 {seen[b]} 与 {v['slug']} 共用 —— 两个项目会串看板")
+            out.append(_f("S1-board-conflict", "error",
+                          f"board '{b}' 被 {seen[b]} 与 {v['slug']} 共用 —— 两个项目会串看板",
+                          v["slug"]))
         seen[b] = v["slug"]
 
     # 5. 交叉一致性:team 的 project 轴 ⊆ 本层声明
     axis = pres.team_project_axis()
     declared = pres.slugs()
     if axis is None:
-        warns.append("team/core/labels.yaml 不可达,跳过 project 轴对账")
+        out.append(_f("S1-cross-skipped", "warn", "team/core/labels.yaml 不可达,跳过 project 轴对账"))
     else:
         missing = axis - declared
         if missing:
-            errs.append(f"[cross] team/core/labels.yaml 的 project 轴有 {sorted(missing)},"
-                        f"但 project/core/ 无对应声明 —— 补 project/core/<slug>.yaml 或从 team 轴删掉")
+            out.append(_f("S1-cross-axis", "error",
+                          f"team/core/labels.yaml 的 project 轴有 {sorted(missing)},"
+                          f"但 project/core/ 无对应声明 —— 补 project/core/<slug>.yaml 或从 team 轴删掉"))
         extra = declared - axis
         if extra:
-            warns.append(f"已声明但 team/core/labels.yaml 的 project 轴没登记:{sorted(extra)}"
-                         f" —— team 侧资源无法按 project 轴选中它们")
+            out.append(_f("S1-cross-axis-extra", "warn",
+                          f"已声明但 team/core/labels.yaml 的 project 轴没登记:{sorted(extra)}"
+                          f" —— team 侧资源无法按 project 轴选中它们"))
 
     # 6. 描述非占位
     for v in views:
         # 认仓库既有的占位约定 `TODO(<谁>)`(同 infra/system.yaml 的 presence 字段),
         # 而非裸 TODO —— 否则正文里引一句 docs/TODO.md 就被误伤。
         if "TODO(" in (v.get("description") or ""):
-            warns.append(f"{v['slug']}:description 仍是占位(含 TODO(...))—— 路由面空着,派发器实质看不见这个项目")
+            out.append(_f("S1-desc-placeholder", "warn",
+                          "description 仍是占位(含 TODO(...))—— 路由面空着,派发器实质看不见这个项目",
+                          v["slug"]))
 
     # 7. 出境提示(每次 CI 都打出来,单向门必须常在视野里)
     pub = sorted(v["slug"] for v in views if v.get("exposure") == "public")
     if pub:
-        warns.append(f"exposure=public(单向门,已出境内容收不回):{pub}")
+        out.append(_f("S1-public-exposure", "warn",
+                      f"exposure=public(单向门,已出境内容收不回):{pub}"))
 
     # 8. 未声明项目(软门)
     hp = _hermes_projects()
     if hp is not None:
         undeclared = hp - declared
         if undeclared:
-            warns.append(f"hermes-home/projects/ 里有 {sorted(undeclared)} 但本层无声明"
-                         f" —— 补一条 project/core/<slug>.yaml(软门,不阻断干活)")
+            out.append(_f("S1-undeclared-project", "warn",
+                          f"hermes-home/projects/ 里有 {sorted(undeclared)} 但本层无声明"
+                          f" —— 补一条 project/core/<slug>.yaml(软门,不阻断干活)"))
+    else:
+        out.append(_f("S1-undeclared-skipped", "info",
+                      "hermes-home/projects/ 不可达,跳过第 8 条(CI 环境常态)"))
 
     # 9-12. 目标层对账(ADR 0073)。goal/ 不在 → 四条整体跳过(允许 goal 层尚未落地时 CI 仍绿)。
     g_all, g_active, g_archived, g_budget = pres.goal_sets()
     if g_all is None:
-        warns.append("goal/core/goals.yaml 不可达,跳过第 9-12 条(目标层对账)")
+        out.append(_f("S1-goal-skipped", "warn",
+                      "goal/core/goals.yaml 不可达,跳过第 9-12 条(目标层对账)"))
     else:
         for v in views:
             mine = set(v.get("goals") or [])
 
             # 9. 每个项目至少挂 1 个 active 目标 —— 无主项目 = 注意力黑洞。**这条最值钱**。
             if not (mine & g_active):
-                errs.append(f"E9 {v['slug']}: 未挂任何 active 目标 —— 无主项目 = 注意力黑洞。"
-                            f"在 project/core/{v['slug']}.yaml 加 goals: [<active-slug>]"
-                            f"(active 目标:{sorted(g_active)})")
+                out.append(_f("S1-goal-orphan", "error",
+                              f"未挂任何 active 目标 —— 无主项目 = 注意力黑洞。"
+                              f"在 project/core/{v['slug']}.yaml 加 goals: [<active-slug>]"
+                              f"(active 目标:{sorted(g_active)})", v["slug"]))
 
             # 10. 引用必须在闭集内(同 category/division 的闭集纪律)
             for g in sorted(mine - g_all):
-                errs.append(f"E10 {v['slug']}: goals 引用了不存在的目标 '{g}' —— "
-                            f"闭集见 goal/core/goals.yaml {sorted(g_all)}")
+                out.append(_f("S1-goal-unknown", "error",
+                              f"goals 引用了不存在的目标 '{g}' —— "
+                              f"闭集见 goal/core/goals.yaml {sorted(g_all)}", v["slug"]))
 
             # 12. archived 目标下不许有 running 项目 —— 归档了还在跑 = 声明与现实脱节。
             #     v1 简化:项目声明还在 project/core/ 里就算 running(project 侧无 status 字段)。
             for g in sorted(mine & g_archived):
-                errs.append(f"E12 {v['slug']}: 挂在已归档目标 '{g}' 上 —— "
-                            f"归档了还在跑 = 声明与现实脱节(改挂别的目标,或把该目标改回 active)")
+                out.append(_f("S1-archived-running", "error",
+                              f"挂在已归档目标 '{g}' 上 —— 归档了还在跑 = 声明与现实脱节"
+                              f"(改挂别的目标,或把该目标改回 active)", v["slug"]))
 
         # 11. 配额配平(软门:允许短期不平,但每次 CI 都提醒)
         if not (95 <= g_budget <= 105):
-            warns.append(f"W11: active 目标的 budget 之和 = {g_budget}(应 ≈100)—— 注意力配额没配平")
+            out.append(_f("S1-budget-unbalanced", "warn",
+                          f"active 目标的 budget 之和 = {g_budget}(应 ≈100)—— 注意力配额没配平"))
 
-    for w in warns:
-        print(f"⚠ {w}")
-    for e in errs:
-        print(f"✗ {e}", file=sys.stderr)
+    return out
+
+
+# 旧 CLI 文案里的编号前缀(E9/E10/W11/E12)保留 —— 已有验收脚本与文档按它 grep。
+_LEGACY_TAG = {
+    "S1-goal-orphan": "E9", "S1-goal-unknown": "E10",
+    "S1-budget-unbalanced": "W11", "S1-archived-running": "E12",
+}
+
+
+def main():
+    findings = check()
+    errs = [f for f in findings if f["level"] == "error"]
+    warns = [f for f in findings if f["level"] == "warn"]
+
+    def _line(f):
+        tag = _LEGACY_TAG.get(f["code"])
+        head = f"{tag} {f['slug']}: " if (tag and f["slug"]) else (f"{f['slug']}:" if f["slug"] else "")
+        if not tag and f["slug"]:
+            head = f"[{f['code'].replace('S1-', '')}] {f['slug']}: "
+        elif not tag:
+            head = f"[{f['code'].replace('S1-', '')}] "
+        return head + f["detail"]
+
+    for f in warns:
+        print(f"⚠ {_line(f)}")
+    for f in errs:
+        print(f"✗ {_line(f)}", file=sys.stderr)
     if errs:
         print(f"\n{len(errs)} 个错误,{len(warns)} 个警告", file=sys.stderr)
         return 1
-    print(f"\n✓ {len(views)} 个项目声明全过({len(warns)} 个警告)")
+    n = len(pres.load_projects())
+    print(f"\n✓ {n} 个项目声明全过({len(warns)} 个警告)")
     return 0
 
 

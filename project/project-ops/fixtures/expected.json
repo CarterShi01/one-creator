@@ -1,0 +1,23 @@
+{
+  "_comment": "checkup --selftest 的期望 code 全集。断言是**全等**不是包含 —— 漏报(少一条)和误报(多一条)都要被抓到。改 fixture 必须同步改这里,否则 selftest 会红;这是有意的:fixture 与期望不许各改各的。",
+  "_why_each": {
+    "S3-idle": "alpha:45 天零动静(阈值 30)",
+    "S3-idle-long": "beta:120 天零动静(阈值 90)",
+    "S3-instance-dead": "gamma:cron gamma-nightly 状态 dead",
+    "S3-blocked-stale": "delta:最老一张 blocked 卡 30 天(阈值 14)",
+    "S3-attribution-poor": "unattributed 占 22%(阈值 20%)—— 份额本身不可信,先修归属",
+    "S4-horizon-expired": "learning:horizon 2020-Q1 已过。★ 这条不依赖快照,S4 降级时也必须照常输出",
+    "S4-mismatch-high": "venture 欠投 49.7pt + growth 过投 69.7pt(阈值 30)",
+    "S4-mismatch-warn": "learning 欠投 20.0pt(阈值 15)"
+  },
+  "codes": [
+    "S3-attribution-poor",
+    "S3-blocked-stale",
+    "S3-idle",
+    "S3-idle-long",
+    "S3-instance-dead",
+    "S4-horizon-expired",
+    "S4-mismatch-high",
+    "S4-mismatch-warn"
+  ]
+}
