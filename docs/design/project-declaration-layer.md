@@ -65,7 +65,7 @@ last_reconciled: "2026-07-26"
 | `materialize/model/project_resolver.py` | `materialize/model/roster_resolver.py` | 读取 + 归一 |
 | `materialize/model/validate_projects.py` | `materialize/model/validate_roster.py` | 一致性闸 |
 | `materialize/compile/views/gen-projects-view.py` | `materialize/compile/views/gen-roster-view.py` | 视图生成 |
-| `materialize/compile/<hand>/`(**待建**) | `materialize/compile/{cc,codex,hermes}/` | 各手物化器 |
+| `materialize/compile/{projector,apply}.py` | `materialize/compile/{cc,codex,hermes}/apply.sh` | 各手物化 |
 
 ## 4. 字段契约
 
@@ -157,12 +157,42 @@ last_reconciled: "2026-07-26"
 > 要么把某个项目翻 `public`(单向门,想清楚),要么改成不分级—— **这是创始人的风险取舍**,
 > 不是实现细节。改成不分级只需删 `project_record` 里的 `if out["exposure"] == "public"`。
 
-**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边 + 4–5):
+### 阶段 4 · 物化器:策略不另立,从 hands.yaml 推导
+
+物化 = 把项目纳入某只手的管辖范围。关键在于**没有发明新矩阵** ——
+[`team/core/hands.yaml`](../../team/core/hands.yaml) 的 `projection` 早就声明了每只手的能力与落点:
+
+| hands.yaml 字段 | 物化器拿它干什么 |
+|---|---|
+| `projection.ambient.supported` | 推导策略:`true`→native · `false`→degrade |
+| `projection.content.rules_file` | degrade 时往哪个文件落托管块(CLAUDE.md / AGENTS.md) |
+
+两个落点,**风险不同所以待遇不同**:
+
+| 落点 | 随 git travel? | 何时写 |
+|---|---|---|
+| `<workdir>/.oc/project.json` | ❌ gitignored 可弃缓存(ADR 0041 已定此用途) | 默认总写 |
+| `<workdir>/<rules_file>` 托管块 | ✅ 会进项目 repo | 仅 `--rules` opt-in |
+
+默认不碰 repo 内规则文件,是因为 ADR 0039 的纪律是「不把需 travel 的东西压在项目目录」。
+但无 hook 的手(codex)没别的通道 —— 所以给 opt-in,并在 CLI 里警告"不加 `--rules` 等于白物化"。
+托管块带 `BEGIN/END` 标记、幂等重写、**不吃块外人手内容**(自检盯死了这一条)。
+
+hermes 是特例:它的项目落点不在 repo,而是 `hermes-home/projects/<slug>/`,已由
+`projects_registry.ensure()` 负责 —— 物化器只报告、不重复造轮子。
+
+> **想物化到 GitHub Copilot?** 先在 `hands.yaml` 里给它写 descriptor,而不是先写投影器。
+> 本轮没加 —— 加一只手要同步动 `team/core/labels.yaml` 的 hand 轴与 `validate_roster`,
+> 属于 team 侧变更。未登记的手 CLI 直接报错(自检盯住了)。
+
+**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边 + 4 的接线 + 5):
 
 | 缺口 | 影响 |
 |---|---|
 | `contract/snapshot.ts` 的 `ProjectRecord` 补 `description?: string` | 面板拿到了字段但契约不认(多余 JSON 字段向后兼容,不会抬);oc-cockpit 重构中,本轮避开 |
-| `materialize/compile/<hand>/` 各手物化器 | 物化仍是隐式的(靠 oc-init / SessionStart 钩子零散完成) |
+| **`.oc/project.json` 写出了但没人读** | CC 的 SessionStart hook 需改成读它,否则 native 策略名存实亡 |
+| `oc-init` 未调物化器 | 接入项目后仍需手跑 `apply.py` |
+| GitHub Copilot 未入 `hands.yaml` | 物化不到它(CLI 报错);前置是 team 侧加 descriptor |
 | doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |
 
 **种子 4 条现状**:全部 `exposure: private`,`description` 均已写实(无 `TODO(...)` 占位)。

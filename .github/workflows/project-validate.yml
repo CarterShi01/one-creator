@@ -5,9 +5,9 @@
 name: project-validate
 on:
   pull_request:
-    paths: ["project/**", "team/core/labels.yaml"]
+    paths: ["project/**", "team/core/labels.yaml", "team/core/hands.yaml"]
   push:
-    paths: ["project/**", "team/core/labels.yaml"]
+    paths: ["project/**", "team/core/labels.yaml", "team/core/hands.yaml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -18,6 +18,8 @@ jobs:
       - run: pip install pyyaml jsonschema
       - name: 声明层一致性闸(schema · 文件名=slug · 闭集 label · board 唯一 · team project 轴对账)
         run: python3 project/materialize/model/validate_projects.py
+      - name: 物化器自检(策略取自 hands.yaml · 幂等 · 单向下行 · 托管块不吃人手内容)
+        run: python3 project/materialize/compile/apply.py --selftest
       - name: 派生视图 in-sync(生成物应已提交)
         run: |
           python3 project/materialize/compile/views/gen-projects-view.py

@@ -38,3 +38,30 @@ python3 project/materialize/model/validate_projects.py
 `oc-init` **不写这一层** —— 它只写物化落点(`hermes-home/projects/<slug>/` + `<workdir>/.oc/`)。
 所以接入项目零摩擦,暴露的 Windows Server VPS(对 repo 只读)也能接入。新项目会先出现在
 物化层,`validate_projects` 报 ⚠「未声明项目」(软门,不阻断干活),补一条 yaml 即可。
+
+## 把项目物化到一只手
+
+**物化 = 把项目纳入这只手的管辖范围**。策略不是另立矩阵,而是从
+[`team/core/hands.yaml`](../team/core/hands.yaml) 的 `projection` 推导。
+
+```bash
+python3 project/materialize/compile/apply.py <slug> --hand claude-code --workdir <项目目录>
+python3 project/materialize/compile/apply.py <slug> --hand codex --workdir <项目目录> --rules
+```
+
+| 落点 | 会随 git travel? | 何时写 |
+|---|---|---|
+| `<workdir>/.oc/project.json` | ❌(`.oc/` gitignored,可弃缓存) | 默认总写 |
+| `<workdir>/<rules_file>` 托管块 | ✅ | 仅 `--rules`(opt-in) |
+
+- **有 hook 的手**(cc,`ambient.supported: true`)→ `native`:hook 能读 `.oc/project.json`,
+  不必污染 repo 内规则文件。
+- **无 hook 的手**(codex)→ `degrade`:项目身份只能落进 `rules_file` 才被看见,
+  不加 `--rules` 等于白物化(CLI 会警告)。
+- **hermes** 的项目落点在 `hermes-home/projects/<slug>/`,由 `projects_registry.ensure()`
+  负责,本投影器不重复造。
+
+托管块带 `BEGIN/END` 标记,幂等重写,**不吃块外的人手内容**。
+
+> 想物化到一只新手(如 GitHub Copilot)?先在 `team/core/hands.yaml` 里给它写 descriptor
+> —— 而不是先写投影器。未登记的手 CLI 会直接报错。

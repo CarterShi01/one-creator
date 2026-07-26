@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""apply.py — 把一个项目物化到某只手的落点(ADR 0069 落地阶段 ④)。
+
+**物化 = 把项目纳入这只手的管辖范围**。声明是真相、单向下行;这里写出的都是可弃副本,
+丢了重跑即可,**任何落点都不得回写声明**。
+
+用法:
+  python3 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <项目目录>
+      [--rules]     额外把托管块写进项目内规则文件(CLAUDE.md/AGENTS.md)。
+                    **会随 git travel**,故 opt-in;无 hook 的手(codex)不加这个等于白物化,
+                    会给出警告。
+      [--dry-run]   只打印计划,不落盘
+  python3 project/materialize/compile/apply.py --selftest
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "model"))
+import project_resolver as pres  # noqa: E402
+import projector as PJ  # noqa: E402
+
+
+def _decl(slug):
+    for p in pres.load_projects():
+        if p.get("slug") == slug:
+            return p
+    return None
+
+
+def apply(slug, hand, workdir, write_rules=False, dry=False, decl=None):
+    """返回 [(动作, 路径)]。幂等:重跑不变即 unchanged。"""
+    d = decl or _decl(slug)
+    if d is None:
+        raise SystemExit(f"✗ 未声明的项目 '{slug}' —— 先写 project/core/{slug}.yaml")
+    pl = PJ.plan(d, hand, workdir)
+    if pl.get("error"):
+        raise SystemExit("✗ " + pl["error"])
+    acts = []
+    for t in pl["targets"]:
+        if t["kind"] == "cache":
+            body = json.dumps(PJ.render_json(d), ensure_ascii=False, indent=2) + "\n"
+            old = None
+            if os.path.isfile(t["path"]):
+                try:
+                    old = open(t["path"], encoding="utf-8").read()
+                except OSError:
+                    old = None
+            act = "unchanged" if old == body else ("write" if old is None else "update")
+            if not dry and act != "unchanged":
+                os.makedirs(os.path.dirname(t["path"]), exist_ok=True)
+                with open(t["path"], "w", encoding="utf-8") as f:
+                    f.write(body)
+            acts.append((act, t["path"]))
+        elif t["kind"] == "rules":
+            if not write_rules:
+                acts.append(("skipped(需 --rules)", t["path"]))
+                continue
+            old = ""
+            if os.path.isfile(t["path"]):
+                try:
+                    old = open(t["path"], encoding="utf-8").read()
+                except OSError:
+                    old = ""
+            new, act = PJ.upsert_block(old, PJ.render_block(d))
+            if not dry and new != old:
+                os.makedirs(os.path.dirname(t["path"]) or ".", exist_ok=True)
+                with open(t["path"], "w", encoding="utf-8") as f:
+                    f.write(new)
+            acts.append((act, t["path"]))
+    return pl, acts
+
+
+def selftest():
+    """离线自检:临时目录里物化,盯住幂等 · 单向下行 · degrade 兜底 · 未知手报错。"""
+    import tempfile
+    ok = []
+
+    def chk(desc, cond, got=None):
+        print(("  ✓ " if cond else "  ✗ ") + desc + ("" if cond else f"  | got: {got!r}"))
+        ok.append(bool(cond))
+
+    d = {"slug": "t-proj", "board": "t-proj", "title": "T Proj", "category": "lab",
+         "division": "engineering", "exposure": "private",
+         "description": "一句话\n  路由面"}
+
+    # 策略从 hands.yaml 的 ambient.supported 推导,不是硬编码
+    chk("cc 有 hook → native", PJ.strategy("claude-code") == "native", PJ.strategy("claude-code"))
+    chk("codex 无 hook → degrade", PJ.strategy("codex") == "degrade", PJ.strategy("codex"))
+    chk("未在 hands.yaml 登记的手 → 无策略", PJ.strategy("github-copilot") is None,
+        PJ.strategy("github-copilot"))
+
+    wd = tempfile.mkdtemp(prefix="oc-mat-")
+    pl, a1 = apply("t-proj", "claude-code", wd, decl=d)
+    cache = os.path.join(wd, ".oc", "project.json")
+    chk("默认只写 .oc/project.json(不碰 repo 内规则文件)",
+        [x[0] for x in a1] == ["write", "skipped(需 --rules)"], a1)
+    chk("缓存落盘且含声明字段", json.load(open(cache, encoding="utf-8"))["title"] == "T Proj")
+    chk("缓存不含物化层/运行态字段",
+        all(k not in json.load(open(cache, encoding="utf-8"))
+            for k in ("local_workdir", "note", "memory", "squad")))
+
+    _, a2 = apply("t-proj", "claude-code", wd, decl=d)
+    chk("重跑幂等(unchanged)", a2[0][0] == "unchanged", a2)
+
+    # degrade 的手:必须落 rules_file 才看得见
+    _, a3 = apply("t-proj", "codex", wd, write_rules=True, decl=d)
+    agents = os.path.join(wd, "AGENTS.md")
+    chk("codex 走 AGENTS.md(rules_file 由 hands.yaml 声明)",
+        os.path.isfile(agents), [x[1] for x in a3])
+    body = open(agents, encoding="utf-8").read()
+    chk("托管块含标记与描述(块标量归一为单行)",
+        PJ.MARK_BEGIN in body and "一句话 路由面" in body, body[:120])
+
+    # 幂等:块被替换而非重复追加
+    open(agents, "a", encoding="utf-8").write("\n人手写的内容不该被吃掉\n")
+    apply("t-proj", "codex", wd, write_rules=True, decl=d)
+    body2 = open(agents, encoding="utf-8").read()
+    chk("重跑只替换托管块,不重复追加", body2.count(PJ.MARK_BEGIN) == 1, body2.count(PJ.MARK_BEGIN))
+    chk("块外的人手内容保留", "人手写的内容不该被吃掉" in body2, body2[-80:])
+
+    # hermes:落点在 projects_registry,本投影器不重复造
+    pl_h = PJ.plan(d, "hermes", wd)
+    chk("hermes 无 repo 落点(交给 projects_registry.ensure)", pl_h["targets"] == [], pl_h)
+
+    print(f"\nprojector selftest: {sum(ok)} 过 · {len(ok) - sum(ok)} 败")
+    return all(ok)
+
+
+def main():
+    argv = sys.argv[1:]
+    if "--selftest" in argv:
+        return 0 if selftest() else 1
+    if not argv or argv[0].startswith("-"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    slug = argv[0]
+    hand = argv[argv.index("--hand") + 1] if "--hand" in argv else None
+    workdir = argv[argv.index("--workdir") + 1] if "--workdir" in argv else None
+    if not hand or not workdir:
+        print("✗ 需要 --hand <hand> 与 --workdir <项目目录>", file=sys.stderr)
+        return 2
+    pl, acts = apply(slug, hand, workdir,
+                     write_rules="--rules" in argv, dry="--dry-run" in argv)
+    print(f"{slug} → {hand}(策略 {pl['strategy']}){'  [dry-run]' if '--dry-run' in argv else ''}")
+    for act, path in acts:
+        print(f"  {act:<22} {path}")
+    if pl.get("note"):
+        print(f"  · {pl['note']}")
+    if pl["strategy"] == "degrade" and "--rules" not in argv:
+        print("⚠ 这只手没有 hook(hands.yaml ambient.supported=false)——不加 --rules 的话它读不到"
+              "项目身份,等于白物化。", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

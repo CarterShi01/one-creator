@@ -137,5 +137,12 @@ project/
    `description?: string`。本轮未动 —— oc-cockpit 正在大重构(`opc/` → 根目录),
    避开并行 session。多一个 JSON 字段对 TS 消费方向后兼容,不会抬。
    注:`title`/`category`/`exposure` 已随阶段 2 自动有源 —— 那一步 dumper 零改动。
-4. `project/materialize/compile/<hand>/` 物化器 + capability-matrix(copilot 走 degrade)。
+4. ✅ `project/materialize/compile/{projector,apply}.py` 物化器。**不另立 capability-matrix**
+   —— 策略从 `team/core/hands.yaml` 的 `projection.ambient.supported` 推导(有 hook=native:
+   hook 读 `.oc/project.json`;无 hook=degrade:必须落 `projection.content.rules_file`),
+   落点从 `projection.content.rules_file` 读。两个落点风险不同:`.oc/project.json` 是
+   gitignored 可弃缓存(默认写)、rules_file 托管块**会随 git travel**(opt-in `--rules`)。
+   hermes 特例:落点在 `hermes-home/projects/<slug>/`,归 `projects_registry.ensure()`。
+   ⚠️ **尚未接线**:`.oc/project.json` 写出了但**还没人读** —— CC 的 SessionStart hook
+   需要改成读它才算闭环;且 `oc-init` 未调本物化器(仍需手跑)。
 5. doctor 校验方向反转;`oc-init` 语义正名为"把项目物化到当前这只手"。
