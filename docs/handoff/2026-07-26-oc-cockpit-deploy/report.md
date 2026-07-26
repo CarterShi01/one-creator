@@ -148,6 +148,7 @@ mcp.enjoyapier.cloud -> 未解析
 - 北京机 `deploy` 用户无免密 sudo: `sudo -n true` -> `sudo: a password is required`.
 - 北京机 Docker 可用: Docker 29.6.0, Compose v5.1.4.
 - 北京机没有宿主 `node`/`npm`.
+- 北京机当前没有宿主 `tailscale` 命令;若选择宿主安装路线,需要 root/ubuntu 权限执行安装与登录.
 - 北京机 `/dev/net/tun` 存在: `crw-rw-rw- 1 root root 10, 200 /dev/net/tun`.
 - 北京机 8787 / 8790 当前未监听;80/443 已由宿主 nginx 占用.
 - 北京机 `~/oc-cockpit` remote 已是 `git@github.com:CarterShi01/oc-cockpit.git`.
@@ -157,13 +158,14 @@ mcp.enjoyapier.cloud -> 未解析
 ### 阻塞 / 疑问(给 dev 的)
 
 - 请在 `oc-cockpit` 补齐生产部署产物: `docker-compose.yml`、gateway/panel/web 的 Dockerfile 或等价可执行部署入口。当前北京机不装 host Node,应优先让 Docker 构建并运行 Node 服务。
-- 请明确 tailnet 接入形态。北京宿主机不需要安装 `tailscale` 二进制;真正需要的是 gateway/panel 运行环境能访问核心机 `http://100.80.85.62:8932`。推荐 dev 优先评估容器内 kernel-mode Tailscale sidecar: `tailscale/tailscale` + `TS_USERSPACE=false` + `/dev/net/tun` + `NET_ADMIN/NET_RAW`,再让 gateway/panel 共享该网络命名空间。若走 userspace SOCKS/HTTP proxy,不要假设 Node native `fetch` 会自动吃 `HTTP_PROXY`;需要在 `gateway/src/proxy.ts` 与 `panel/src/tunnel.ts` 显式实现代理或改运行方式。
+- 请明确 tailnet 接入形态。裁决:北京侧必须有 Tailscale client 形成公网机到私域核心机的通道;可以装在宿主,也可以跑在容器/sidecar,但不能让公网机获得比网关所需更多的私域访问面。推荐 dev 优先评估容器内 kernel-mode Tailscale sidecar: `tailscale/tailscale` + `TS_USERSPACE=false` + `/dev/net/tun` + `NET_ADMIN/NET_RAW`,再让 gateway/panel 共享该网络命名空间。若走 userspace SOCKS/HTTP proxy,不要假设 Node native `fetch` 会自动吃 `HTTP_PROXY`;需要在 `gateway/src/proxy.ts` 与 `panel/src/tunnel.ts` 显式实现代理或改运行方式。
+- ACL 必须按最小权限写死:只允许 `src=["tag:public-gw"]` 到 `dst=["tag:brain:8932"]`;不要开 `tag:brain:*`,不要开 `autogroup:member`/`*`,不要开 `8930`/webui/notebook/其他私域端口,不要授予 subnet route 或 exit-node 能力。这是公网到私域的唯一通道,默认应视为高危边界。
 - 请修正 nginx 生产形态文档。当前 `DEPLOY.md` 里 `oc.enjoyapier.cloud location / -> 127.0.0.1:8787` 不足以服务 React 应用;应是 `/api/` 反代 panel,`/` 服务 `web/dist` 静态文件。`mcp.enjoyapier.cloud` 再反代 gateway `:8790`.
 - 请补 `.env.example` 或部署变量清单,至少覆盖 `OC_BRAIN_URL`, `OC_GATEWAY_PUBLIC_URL`, `OC_PANEL_PORT`, `OC_GATEWAY_PORT`, `OC_LOGIN_USER`, `OC_LOGIN_PASSWORD`, `OC_SESSION_SECRET`, `TS_AUTHKEY`。不要提交真实值。
 - 请处理 `panel` smoke 的 Node 版本约束:当前脚本依赖 `node --experimental-strip-types`,本机 Node 20.20.2 不支持。若生产镜像使用 Node 24,请在 Dockerfile/文档中钉住;否则 smoke 应改为跑已编译的 `dist` 或兼容 Node 20。
-- 需要 ops/创始人另做的非 dev 事项:DNS 增加 `mcp.enjoyapier.cloud -> 211.159.154.240`;北京机 root 权限新增 nginx site 并跑 certbot;核心机重启 `brain-mcp-orchestrator`;Tailscale ACL 增加 `tag:public-gw -> tag:brain:8932`。
+- 需要 ops/创始人另做的非 dev 事项:DNS 增加 `mcp.enjoyapier.cloud -> 211.159.154.240`;北京机 root 权限新增 nginx site 并跑 certbot;核心机重启 `brain-mcp-orchestrator`;Tailscale ACL 只增加 `tag:public-gw -> tag:brain:8932` 这一条最小通道。
 
 ### 结论上浮(关单时填)
 
-- 候选上浮到 `oc-cockpit/DEPLOY.md` 与 `one-creator/docs/tunnel-gateway-deployment-runbook.md`:北京宿主机不必有 `tailscale` 命令,但 gateway/panel 的运行网络必须有 tailnet 路由;userspace proxy 与 Node native fetch 的关系不能省略。
+- 候选上浮到 `oc-cockpit/DEPLOY.md` 与 `one-creator/docs/tunnel-gateway-deployment-runbook.md`:北京侧必须有 Tailscale client 形成通道,但 ACL 只能开 `tag:public-gw -> tag:brain:8932`;宿主安装与容器 sidecar 是部署形态选择,不是权限放宽理由。若用 userspace proxy,Node native fetch 是否走代理不能省略验证。
 - 候选上浮到 `oc-cockpit/DEPLOY.md`:`oc.` 域名必须同时服务 web 静态资源和 panel API,不能把所有路径都反代到 panel.
