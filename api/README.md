@@ -35,7 +35,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 | `OC_ASK_PER_MINUTE` | `6` | 每身份每分钟问答上限 |
 | `OC_ASK_PER_DAY` | `300` | **全机**每 24 小时问答总上限(账单闸) |
 
-### LLM 后端怎么选(2026-07-26 实测)
+### LLM 后端(2026-07-26 实测)
 
 这台是**公网机、持自己的 key**(ADR-0063:bot 不回连私域,自然也不共用私域凭据),
 所以**没有必须跟私域 router 同源的理由 —— 谁通用谁**。
@@ -43,11 +43,12 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 | 后端 | `OC_LLM_BASE_URL` | `OC_LLM_MODEL` | 实测 |
 |---|---|---|---|
 | 腾讯 tokenhub | `https://tokenhub.tencentmaas.com/v1` | `hy3` | ✅ 端到端跑通(当前默认) |
-| Anthropic | `https://api.anthropic.com/v1` | `claude-sonnet-4-6` | ✅ 形状兼容,零改动;当时余额不足 |
-| 腾讯 LKEAP(私域 router 同源) | `https://api.lkeap.cloud.tencent.com/plan/v3` | `hy3-preview` | ⚠️ 通,但 token plan 额度耗尽 |
 
-三者都吃 `/chat/completions` 并返回标准 `choices[0].message.content`,**`ask.ts` 一行不用改**。
-可用模型列表查 `GET {BASE_URL}/models`。
+**只列跑通的一条**,不列试过但没通的 —— 没通的后端写在文档里,下一个人会照着配、照着踩,
+文档就成了陷阱。要换后端就现测现加。
+
+换后端**只改环境变量**:只要对方的 `/chat/completions` 返回标准 `choices[0].message.content`,
+`ask.ts` 一行不用改(这条已在换 provider 时实测过)。可用模型列表查 `GET {BASE_URL}/models`。
 
 ### `/api/ask` 为什么单独有配额
 

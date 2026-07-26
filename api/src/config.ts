@@ -34,20 +34,17 @@ export const config = {
 
   /**
    * bot 底座(PLAN §5):**只吃 bus 快照 + 公网就近调用的 LLM**,不复用 Hermes persona、
-   * 不回连私域(ADR 0063)。默认走腾讯 LKEAP 的 OpenAI 兼容端点 —— 与 one-creator
-   * `external/router/cli-proxy-api/config.example.yaml` 里 `tencent-lkeap` 同一个后端。
+   * 不回连私域(ADR 0063)。
    */
   llm: {
     /**
      * 默认后端 = 腾讯 tokenhub 的 OpenAI 兼容层(2026-07-26 实测端到端跑通)。
      *
-     * 为什么不跟私域 router 的那条:私域 `external/router/cli-proxy-api` 走
-     * `api.lkeap.cloud.tencent.com/plan/v3` + `hy3-preview`,但那把 key 的 token plan
-     * 已耗尽;而这台是**公网机、持自己的 key**(ADR 0063:bot 不回连私域,自然也不共用私域凭据),
-     * 本就没有必须跟私域同源的理由 —— 谁通用谁。
+     * 这台是**公网机、持自己的 key**(ADR 0063:bot 不回连私域,自然也不共用私域凭据),
+     * 所以没有必须跟私域 router 同源的理由 —— **谁通用谁**。
      *
-     * 换后端只改环境变量:兼容层返回标准 `choices[0].message.content`,`ask.ts` 零改动。
-     * 已实测同样零改动可切:Anthropic(`https://api.anthropic.com/v1`)。
+     * 换后端只改环境变量:只要对方的 `/chat/completions` 返回标准
+     * `choices[0].message.content`,`ask.ts` 零改动(已在换 provider 时实测)。
      *
      * ⚠️ 模型名要用**上游真名**,别用 router 里的 alias(`tc-code` 之类只在 router 内部有效)。
      * 该端点 `/models` 可查:`hy3` / `hy3-preview` / `kimi-k3` / `glm-5.2` / `kimi-k2.7-code` …

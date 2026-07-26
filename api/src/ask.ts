@@ -10,8 +10,8 @@ import type { CockpitSnapshot, Ref } from "../../contract/cockpit.js";
  * 3. **不越过 metadata-only**:快照本身就没有正文,所以 bot 也无从泄漏正文 ——
  *    安全性是**结构给的**,不是靠提示词里写"不要泄漏"。
  *
- * 后端默认走腾讯 LKEAP 的 OpenAI 兼容端点(与 one-creator `external/router/cli-proxy-api`
- * 的 `tencent-lkeap` 同一个 provider),换任何 OpenAI 兼容后端只改环境变量 —— 不锁死。
+ * 后端默认走腾讯 tokenhub 的 OpenAI 兼容端点(见 `config.ts`),
+ * 换任何 OpenAI 兼容后端只改环境变量 —— 不锁死。
  */
 
 const SYSTEM_PROMPT = `你是 oc-cockpit 座舱里的助手。你只能看到一份**元数据快照**(状态、时间、计数、引用),
