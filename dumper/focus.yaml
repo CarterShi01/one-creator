@@ -5,7 +5,7 @@
 #
 # 改完直接 commit 即可,下一轮 dump 会把它带上快照顶条。
 
-main_thread: "OPC Cockpit Phase 1 落地"
+main_thread: "OC Cockpit Phase 1 落地"
 
 week_top:
   - "M1a dumper:读真相源 → 快照 → 推 bus"
