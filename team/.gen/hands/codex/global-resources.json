@@ -2,6 +2,7 @@
   "hand": "codex",
   "scope": "hand-global",
   "skills": [
+    "finding-unknowns",
     "records-protocol"
   ],
   "mcp": [
