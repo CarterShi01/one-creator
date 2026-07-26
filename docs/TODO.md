@@ -14,10 +14,13 @@
   B3(角色 + SOUL + cron 哨兵)已落地,但**本机没有 `hermes` 二进制**,
   凡要真跑 profile 的验收都没做 —— 现在只证明了它**不会乱来**(能力闸:`resolve_resources()=={}`),
   **没证明它说得对**(该合并的合了没、该闭嘴的闭了没、注入挡不挡得住)。
-  状态:挂起 · 归属:创始人(核心机)· 堵点:核心机仍在调 oc-cockpit 部署链路,
-  此时开 handoff 轮次会干扰那条正在跑的线 ·
-  下一步:链路调通后按 brief §9.9 逐条补跑(A 物化 / B 六条特征 / C 台账 / D 注入 / E 静默路径)·
-  引用:[`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)。
+  状态:**已开单，球在核心机** · 归属:创始人（核心机）·
+  堵点已消失（部署线 `2026-07-26-oc-cockpit-deploy/013` 已关单）·
+  下一步:跑 `python3 tools/verify_goal_layer.py --json out.json` ——
+  它把 brief §9.9 里**能被机器判的全部自动化了**（安全矩阵 / 能力闸负例 / 注入 / 静默路径），
+  只剩判断质量六条特征与浏览器需人判 ·
+  引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md`](handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md)、
+  [`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)。
 - **S3/S4 拿不到真数字**:checkup 的运行态与组合层两层现在**永远降级**
   (看板是整板快照未按项目切、cost 无 per-project 维度)。
   当前行为是**诚实降级**(`available:false` + 精确指向 B5 的 reason,数值一律 null 而非 0),
