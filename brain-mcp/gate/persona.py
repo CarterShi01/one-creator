@@ -56,9 +56,13 @@ DEMOTED = frozenset({
 # 「orchestrator 注册集 == COCKPIT_SURFACE」相等断言对不上。在此补齐(ADR 0072 顺修)。
 SQUAD = frozenset({"squad_get", "squad_set"})
 
-# 声明层写(ADR 0072 补 0071 在隧道路径上的缺口):建/改 project 声明、改 team 声明。
+# 声明层写(ADR 0072 补 0071 在隧道路径上的缺口;ADR 0073 补第三张表 goal)。
+# 建/改 project 声明、改 team 声明、建/改 goal 声明。
 # 实现复用 dumper/apply.py 的 applier —— bus 路径与隧道路径共用一份,不可能漂移。
-DECLARE = frozenset({"project_upsert", "team_upsert"})
+# ★ 三个工具各有一个**不可写字段**(它们是控制器不是数据,只能创始人在私域手改):
+#     project_upsert → exposure(单向门,已出境收不回)
+#     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
+DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert"})
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写。
 COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE

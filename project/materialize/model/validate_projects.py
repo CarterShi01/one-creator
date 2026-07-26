@@ -19,6 +19,12 @@ PROJECT_KEYS 和 oc-cockpit 的 ProjectRecord 契约,而脑侧 projects_registry
   6. 描述非占位  —— warning:description 含 `TODO(...)` 占位标记 = 该项目对派发器实质不可见
   7. 出境提示    —— warning:exposure=public 是单向门,列出来让人每次 CI 都看见
   8. 未声明项目  —— warning:hermes-home/projects/<slug>/ 存在但本层无声明(软门,不阻断干活)
+  9. 目标有主    —— 每个项目至少挂 1 个 active goal(无主项目 = 注意力黑洞;ADR 0073)
+ 10. 目标闭集    —— goals[] 引用 ⊆ goal/core/goals.yaml 的 slug 闭集
+ 11. 配额配平    —— warning:active 目标的 budget 之和 ∈ [95,105]
+ 12. 归档不跑    —— archived 目标下不许挂着还在跑的项目
+
+第 9-12 条在 goal/core/goals.yaml 不可达时**整体跳过**(允许 goal 层尚未落地时 CI 仍绿)。
 
 用法:python3 project/materialize/model/validate_projects.py
 """
@@ -139,6 +145,35 @@ def main():
         if undeclared:
             warns.append(f"hermes-home/projects/ 里有 {sorted(undeclared)} 但本层无声明"
                          f" —— 补一条 project/core/<slug>.yaml(软门,不阻断干活)")
+
+    # 9-12. 目标层对账(ADR 0073)。goal/ 不在 → 四条整体跳过(允许 goal 层尚未落地时 CI 仍绿)。
+    g_all, g_active, g_archived, g_budget = pres.goal_sets()
+    if g_all is None:
+        warns.append("goal/core/goals.yaml 不可达,跳过第 9-12 条(目标层对账)")
+    else:
+        for v in views:
+            mine = set(v.get("goals") or [])
+
+            # 9. 每个项目至少挂 1 个 active 目标 —— 无主项目 = 注意力黑洞。**这条最值钱**。
+            if not (mine & g_active):
+                errs.append(f"E9 {v['slug']}: 未挂任何 active 目标 —— 无主项目 = 注意力黑洞。"
+                            f"在 project/core/{v['slug']}.yaml 加 goals: [<active-slug>]"
+                            f"(active 目标:{sorted(g_active)})")
+
+            # 10. 引用必须在闭集内(同 category/division 的闭集纪律)
+            for g in sorted(mine - g_all):
+                errs.append(f"E10 {v['slug']}: goals 引用了不存在的目标 '{g}' —— "
+                            f"闭集见 goal/core/goals.yaml {sorted(g_all)}")
+
+            # 12. archived 目标下不许有 running 项目 —— 归档了还在跑 = 声明与现实脱节。
+            #     v1 简化:项目声明还在 project/core/ 里就算 running(project 侧无 status 字段)。
+            for g in sorted(mine & g_archived):
+                errs.append(f"E12 {v['slug']}: 挂在已归档目标 '{g}' 上 —— "
+                            f"归档了还在跑 = 声明与现实脱节(改挂别的目标,或把该目标改回 active)")
+
+        # 11. 配额配平(软门:允许短期不平,但每次 CI 都提醒)
+        if not (95 <= g_budget <= 105):
+            warns.append(f"W11: active 目标的 budget 之和 = {g_budget}(应 ≈100)—— 注意力配额没配平")
 
     for w in warns:
         print(f"⚠ {w}")

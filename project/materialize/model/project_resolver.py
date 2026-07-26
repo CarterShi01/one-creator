@@ -69,6 +69,7 @@ def project_view(rec):
         "category": r.get("category"),
         "description": (r.get("description") or "").strip(),
         "exposure": r.get("exposure") or "private",   # 缺省 private(ADR 0066:漏配保守不泄漏)
+        "goals": list(r.get("goals") or []),          # 服务哪些目标(多对多,ADR 0073;缺省 [])
     }
     if r.get("division"):
         out["division"] = r["division"]
@@ -101,3 +102,52 @@ def slugs(core=None):
 def public_slugs(core=None):
     """exposure=public 的项目 —— 公网那份上"有哪些项目"就是这个集合的导出,不是独立声明。"""
     return set(p["slug"] for p in load_projects(core) if p.get("exposure") == "public")
+
+
+# ── goal 声明层(ADR 0073)——本模块是它在 project 侧的唯一读点 ────────────────────
+# 为什么 goal 的 loader 住在 project_resolver 里而不是自己一套:
+#   两个下游(validate_projects 第 9-12 条 · gen-projects-view 的 goals 键)都要读它,
+#   而 goal 自己不建三层 materialize 架构(它不物化到任何手,design §8.4)。
+#   放一个共用读点,比让两处各解析一遍 yaml 少一处漂移。
+
+GOAL_CORE = os.path.join(REPO, "goal", "core")
+
+
+def load_goals():
+    """全部目标声明(list,按文件里的原序)。
+
+    **goal/ 不存在 → 返回 None**(不是 [])——调用方据此**跳过**第 9-12 条,
+    而不是判定"一个目标都没有"。两者语义不同:前者是 goal 层尚未落地(允许 CI 仍绿),
+    后者是声明了零个目标(那是错误)。
+
+    归一:`why` 与 `success` 各项做 strip —— 与 project_view 对 description 的处理同规矩
+    (yaml 的 `>` 折叠标量会留尾换行,不 strip 会把它带进派生视图与快照)。
+    """
+    p = os.path.join(GOAL_CORE, "goals.yaml")
+    if not os.path.isfile(p):
+        return None
+    doc = yaml.safe_load(open(p, encoding="utf-8")) or {}
+    out = []
+    for g in doc.get("goals", []) or []:
+        g = dict(g or {})
+        if "why" in g:
+            g["why"] = (g.get("why") or "").strip()
+        if "success" in g:
+            g["success"] = [str(s).strip() for s in (g.get("success") or [])]
+        out.append(g)
+    return out
+
+
+def goal_sets():
+    """(全部 slug, active slug, archived slug, active budget 之和)。
+
+    goal 层不可达 → (None, None, None, None) —— 调用方一律跳过。
+    """
+    gs = load_goals()
+    if gs is None:
+        return None, None, None, None
+    alls = set(g.get("slug") for g in gs if g.get("slug"))
+    act = set(g["slug"] for g in gs if g.get("slug") and g.get("status") == "active")
+    arch = set(g["slug"] for g in gs if g.get("slug") and g.get("status") == "archived")
+    bsum = sum(int(g.get("budget") or 0) for g in gs if g.get("status") == "active")
+    return alls, act, arch, bsum

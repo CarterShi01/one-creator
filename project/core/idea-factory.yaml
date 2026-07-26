@@ -4,6 +4,8 @@ title: Idea Factory
 category: lab
 division: strategy
 exposure: public
+# 服务哪些目标(多对多,闭集 = goal/core/goals.yaml)。ADR 0073。
+goals: [venture]
 description: >
   机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理
   (oc-idea-factory-top3)进大脑,再由 workflow `idea-top3-to-cto` 落成 cto 卡。

@@ -46,6 +46,15 @@
       "description": "看板名。缺省 = slug;只在历史原因导致看板名与 slug 不同时才显式写。",
       "type": "string",
       "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "goals": {
+      "description": "该项目服务哪些目标(**多对多**,ADR 0073)。闭集来自 goal/core/goals.yaml。刻意不放进 required —— schema 只做形校验,『至少挂 1 个 active goal』是跨文件不变式,归 validate_projects 第 9 条(否则 schema 校验时拿不到 goal 闭集会误报)。",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
+      }
     }
   }
 }

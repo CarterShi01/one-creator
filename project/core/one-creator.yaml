@@ -4,6 +4,9 @@ title: One-Creator
 category: os
 division: engineering
 exposure: public
+# 服务哪些目标(多对多,闭集 = goal/core/goals.yaml)。ADR 0073。
+# OS 本体既是创业的基础设施,又是学习场 —— 多对多的活例。
+goals: [venture, learning]
 description: >
   超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、
   hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源

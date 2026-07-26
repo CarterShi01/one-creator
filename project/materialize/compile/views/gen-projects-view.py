@@ -24,11 +24,19 @@ import project_resolver as pres  # noqa: E402
 
 def build():
     views = pres.load_projects()
-    return {
+    out = {
         "schema_version": 1,
         "source": "project/core/<slug>.yaml",
         "projects": views,
     }
+    # 目标层(ADR 0073)并进本视图,**不另建 goal/.gen/** —— goal 不物化到任何手,
+    # 只被读;下游(dumper / checkup / 座舱)已经在读这一份,多开一个派生文件是多一处漂移。
+    # goal/ 不在 → **不出 goals 键**(不是 []):缺席 = 该层尚未落地,空数组 = 声明了零个目标。
+    goals = pres.load_goals()
+    if goals is not None:
+        # 按 budget 降序、同 budget 按 slug 升序 —— 稳定排序,防 diff 抖动。
+        out["goals"] = sorted(goals, key=lambda g: (-int(g.get("budget") or 0), g.get("slug") or ""))
+    return out
 
 
 def main():
@@ -40,7 +48,9 @@ def main():
         json.dump(out, f, ensure_ascii=False, indent=2)
         f.write("\n")
     pub = sum(1 for p in out["projects"] if p.get("exposure") == "public")
-    print(f"✓ wrote {os.path.relpath(path, PROJECT)} — {len(out['projects'])} projects ({pub} public)")
+    ng = len(out.get("goals") or []) if "goals" in out else None
+    tail = f", {ng} goals" if ng is not None else ", goals 层未落地"
+    print(f"✓ wrote {os.path.relpath(path, PROJECT)} — {len(out['projects'])} projects ({pub} public){tail}")
 
 
 if __name__ == "__main__":

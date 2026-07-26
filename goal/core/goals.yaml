@@ -1,0 +1,50 @@
+# goal/core/goals.yaml — 注意力配额的真相源(慢变、人写)。ADR 0073。
+#
+# ★ budget 与 status 任何工具不可写 —— 只有创始人手改这个文件。
+#   理由(Goodhart):project-learner 被考核的核心产出是「错配度 = |实际份额 − budget|」。
+#   如果它(或任何 agent)能改 budget,就能通过调配额让错配自动消失,整个诊断退化成噪声。
+#   **指标不能被被测者修改。** 对照:project_upsert 同样不许设 exposure(单向门)。
+#
+# 目标 ≠ category:两者作者不同(category 是项目自己知道的类型分类、单值;
+#   goal 是只有创始人知道的注意力轴、多对多),故不合并。见 ADR 0073 裁决 A。
+#
+# 列表项零缩进(与 team/core/roster.yaml 同格式)—— dumper/apply.py 的文本手术
+# 按 `- slug: <x>` 在行首匹配,缩进了就 upsert 不到。
+#
+# 改完跑:
+#   python3 goal/materialize/validate_goals.py
+#   python3 project/materialize/model/validate_projects.py
+#   python3 project/materialize/compile/views/gen-projects-view.py
+version: 1
+goals:
+- slug: venture
+  title: 创业
+  why: >
+    OC 要活下去必须有真实外部用户;这是唯一能验证"超级个体的上下文操作系统"这个命题的轴。
+    没有外部用户,所有架构判断都只是自洽,不是正确。
+  budget: 50
+  horizon: 2026-Q4
+  success:
+  - OC 有 3 个外部真实用户
+  status: active
+
+- slug: growth
+  title: 成长
+  why: >
+    AI 会把单点问题与专精人才完全稀释,唯一没被稀释的轴是"在人与 agent 协作的每一道边界上
+    管理上下文"的能力。这条轴上的复利,是长期唯一值得投的东西。
+  budget: 30
+  horizon: 2026-Q4
+  success:
+  - 能在不看文档的情况下解释 OC 的每一层为什么这么设计
+  status: active
+
+- slug: learning
+  title: 新信息学习
+  why: >
+    输入决定判断质量。停止摄入新信息 = 用去年的地图走今年的路,而这个领域半年就换一次地图。
+  budget: 20
+  horizon: 2026-Q4
+  success:
+  - 每周至少 1 条新信息进 notebook,且在后续决策中被真正引用
+  status: active
