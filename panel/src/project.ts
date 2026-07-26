@@ -6,6 +6,7 @@ import type {
   MessageItem,
   ProjectCard,
   ProjectGroup,
+  ProjectInstance,
   Ref,
   Severity,
   TeamHealthItem,
@@ -206,10 +207,22 @@ function toProjectCard(
     title: rec.title || rec.slug,
     category: rec.category || "未分类",
     substrate: rec.substrate ?? "t0",
+    // 声明层的路由面 —— 项目卡上最该出现的一段字,原来整条丢在投影里没往下传
+    description: rec.description,
+    division: rec.division,
+    exposure: rec.exposure,
+    board: rec.board,
     attention: worst ? { severity: worst.severity, note: worst.summary } : undefined,
     running: mine ? (pipeline.running?.length ?? 0) : 0,
     blocked: mine ? (pipeline.blocked?.length ?? 0) : 0,
     ready: mine ? (pipeline.ready?.length ?? 0) : 0,
+    // 裁决 A:实例归项目。dumper 未接就是 undefined —— 空着,不猜、不填假值
+    instances: rec.instances?.map((i) => ({
+      kind: (["cron", "workflow", "hand", "card"].includes(i.kind) ? i.kind : "card") as ProjectInstance["kind"],
+      name: i.name,
+      state: (["running", "blocked", "ready", "dead"].includes(i.state) ? i.state : "ready") as ProjectInstance["state"],
+      detail: i.detail,
+    })),
     memory_ref: hasMemory
       ? { label: `projects/${rec.slug}/memory.md`, href: `memory://${rec.slug}` }
       : undefined,

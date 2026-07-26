@@ -113,53 +113,99 @@ export const fixture = {
 
   projects: [
     {
-      key: "platform",
-      label: "基建",
+      key: "os",
+      label: "OS 本体",
       projects: [
         {
           slug: "one-creator",
-          title: "One-Creator(上下文操作系统本体)",
-          category: "基建",
+          title: "One-Creator",
+          category: "os",
+          division: "engineering",
+          exposure: "public",
+          board: "one-creator",
           substrate: "t2",
+          description:
+            "超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(team/ · project/ · infra/ · dumper/ · brain-mcp/),涉及\"OS 本身怎么运转\"的活派到这里。",
           attention: { severity: "critical", note: "卡 305 硬门待放行" },
           running: 2,
           blocked: 2,
           ready: 3,
+          instances: [
+            { kind: "cron", name: "host-cron-doctor", state: "dead", detail: "crontab 缺 doctor.py,巡检没在跑" },
+            { kind: "cron", name: "host-cron-bus-sync", state: "running", detail: "sweep.py,10 分钟一轮" },
+            { kind: "workflow", name: "oc-self-evolution-weekly", state: "ready" },
+            { kind: "hand", name: "cc-hand", state: "running", detail: "Claude Code 在 worktree 上干活" },
+          ],
           memory_ref: { label: "projects/one-creator/memory.md", href: "memory://one-creator" },
         },
+      ],
+    },
+    {
+      key: "knowledge",
+      label: "知识",
+      projects: [
         {
           slug: "notebook-manager",
           title: "Notebook Manager",
-          category: "基建",
-          substrate: "t1",
+          category: "knowledge",
+          division: "knowledge",
+          exposure: "public",
+          board: "notebook-manager",
+          substrate: "t2",
+          description:
+            "个人知识库本体及其管理机制 —— 独立 repo,物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。与大脑记忆的分工:hermes-home/memories 是有界精选的索引,这里是无界的知识正文 —— 大脑只放指针,详情在这。知识沉淀、笔记结构、导入、备份恢复的活派到这里。",
           running: 0,
           blocked: 0,
           ready: 0,
+          instances: [
+            { kind: "cron", name: "host-cron-notebook-backup", state: "running", detail: "notebook-backup.sh 双向同步" },
+          ],
         },
       ],
     },
     {
       key: "venture",
-      label: "创业实验",
+      label: "创业线",
       projects: [
         {
           slug: "monge-ai",
           title: "Monge AI",
-          category: "创业实验",
+          category: "venture",
+          division: "product",
+          exposure: "public",
+          board: "monge-ai",
           substrate: "t2",
+          description:
+            "传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染;多供应商调用、不自训模型;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景(1 orchestrator + N worker via 看板的原型)。合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 —— 一律 HITL + 专业 SaaS,不做 agent。",
           running: 0,
           blocked: 0,
           ready: 0,
           memory_ref: { label: "projects/monge-ai/memory.md", href: "memory://monge-ai" },
         },
+      ],
+    },
+    {
+      key: "lab",
+      label: "实验",
+      projects: [
         {
           slug: "idea-factory",
-          title: "Idea Factory(机会链源头)",
-          category: "创业实验",
+          title: "Idea Factory",
+          category: "lab",
+          division: "strategy",
+          exposure: "public",
+          board: "idea-factory",
           substrate: "t1",
+          description:
+            "机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理进大脑,再由 workflow idea-top3-to-cto 落成 cto 卡。跨信任域入站,公网绝不直投真相源,消毒链路是它的固有形状。创始人人设/人际的源数据也在这里。机会发现、线索评估、战略取舍的活派到这里。",
+          attention: { severity: "high", note: "北京侧生成 cron 已停,top-3 停在 2026-06-15 的陈数据" },
           running: 0,
           blocked: 0,
           ready: 0,
+          instances: [
+            { kind: "cron", name: "beijing-top3-gen", state: "dead", detail: "北京侧生成 cron 已停,产出是陈数据" },
+            { kind: "workflow", name: "idea-top3-to-cto", state: "blocked", detail: "上游是陈数据,跑了只会反复建噪音卡" },
+          ],
         },
       ],
     },

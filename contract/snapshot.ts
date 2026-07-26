@@ -149,6 +149,15 @@ export interface ProjectRecord {
   substrate?: "t0" | "t1" | "t2";
   remote: boolean;
   exposure: "private" | "public";
+  /** `project/core/<slug>.yaml` 的 description —— 声明层的唯一路由面(已在 dumper 白名单里)。 */
+  description?: string;
+  /** 归属职能;值域复用 team/core/labels.yaml。 */
+  division?: string;
+  /**
+   * ADR-0065 裁决 A 的落点:该项目**正在动用**的实例(cron / workflow / 手)。
+   * dumper 未接时缺省 —— 项目卡就只显示看板计数,不造数据。
+   */
+  instances?: { kind: string; name: string; state: string; detail?: string }[];
 }
 
 export interface IndexEntry {

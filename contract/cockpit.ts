@@ -62,13 +62,35 @@ export interface ProjectGroup {
 export interface ProjectCard {
   slug: string;
   title: string;
-  category: string; // 创业实验/个人成长/知识/内容/基建
+  category: string; // project/core/labels.yaml 的闭集:os / venture / knowledge / growth / ops / lab
   substrate: "t0" | "t1" | "t2";
+  /**
+   * 项目声明里的**唯一路由面**(`project/core/<slug>.yaml` 的 description)——
+   * "什么样的活派到这里"。它是项目卡上最该出现的一段字:没有它,一屏项目卡就只剩标题,
+   * 既回答不了"我正在用能力干什么",也回答不了"这件事该派给谁"。
+   */
+  description?: string;
+  division?: string; // 归属职能(值域复用 team/core/labels.yaml)
+  exposure?: "private" | "public"; // ADR-0066 单向门
+  board?: string;
   attention?: { severity: Severity; note: string }; // 有才需你 → 驱动域徽标;无则默认不显示
   running: number;
   blocked: number;
   ready: number; // 实例数;仅在项目下钻里显示,绝不进导航
+  /**
+   * ADR-0065 裁决 A:**实例归项目**。正在跑的 cron、正在干活的手、某条 workflow,
+   * 都是"某个项目在动用某项能力",所以它们的落点在这里,不在基础设施
+   * (基础设施只回答"我有没有 cron 这项能力")。
+   */
+  instances?: ProjectInstance[];
   memory_ref?: Ref; // 项目 memory(team/memory 线)
+}
+
+export interface ProjectInstance {
+  kind: "cron" | "workflow" | "hand" | "card";
+  name: string;
+  state: "running" | "blocked" | "ready" | "dead";
+  detail?: string;
 }
 
 export interface TeamSummary {

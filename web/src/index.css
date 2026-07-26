@@ -618,6 +618,16 @@ button.oc-surface:hover,
   overflow: hidden;
 }
 
+/* 项目卡的路由面要给到 4 行:那段字是"什么样的活派到这里",
+   截到 2 行就只剩半句定语,等于没写。 */
+.oc-clamp-4 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+
 /* ── 团队资源门户 ─────────────────────────────────────────────────────────── */
 
 .oc-statstrip {

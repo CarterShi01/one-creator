@@ -1,94 +1,305 @@
-import { useState } from "react";
-import { Chip, DomainHeading, EmptyNotice } from "./DomainBits";
+import { useMemo, useState } from "react";
+import { DomainHeading } from "./DomainBits";
 import { RefLink } from "./RefLink";
-import { StockExpander } from "./StockExpander";
 import { SEVERITY_COLOR } from "../severity";
-import type { ProjectCard as ProjectCardData, ProjectGroup } from "../types";
+import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } from "../types";
 
 /**
- * 项目域(§7):默认只渲染 `attention != null` 的卡;其余进"全部项目(N)→"。
- * `running/blocked/ready` 是库存,**只在单卡下钻里出现**,不进导航、不进默认列表。
+ * 项目域 —— ADR-0065 的问句:**我正在用能力干什么?**
+ *
+ * **原来那版丢了什么**:
+ *
+ * 1. **维度一个都没露面。** 声明层(`project/core/<slug>.yaml`)给了四个维度 ——
+ *    category(os/venture/knowledge/growth/ops/lab)· division(职能)· exposure(私/公,单向门)
+ *    · substrate(t0/t1/t2 可达性)。旧实现把 `groups` 直接 flatMap 打平,
+ *    连后端已经分好的 category 分组都渲染没了,页面上只剩一堆等价的卡。
+ * 2. **description 整条没显示。** 它是声明层里**唯一的路由面**——"什么样的活派到这里"。
+ *    没有它,项目卡就只剩标题,既回答不了频道的问句,也回答不了"这件事该派给谁"。
+ * 3. **裁决 A 没落地。** "正在跑的 cron / 正在干活的手 / 某条 workflow"属于**项目**
+ *    (基础设施只回答"我有没有 cron 这项能力")。旧卡片里只有看板三个计数,
+ *    于是 cron、workflow 这些带功能倾向的东西在座舱里无处可归。
  */
+
+/** 闭集 category 的人读名。传英文 key 就翻,传中文就原样 —— 两种快照都吃得下。 */
+const CATEGORY_LABEL: Record<string, string> = {
+  os: "OS 本体",
+  venture: "创业线",
+  knowledge: "知识",
+  growth: "个人成长",
+  ops: "运营",
+  lab: "实验",
+};
+
+const SUBSTRATE_LABEL: Record<string, string> = {
+  t0: "t0 裸目录",
+  t1: "t1 本地 git",
+  t2: "t2 远端可达",
+};
+
+const INSTANCE_LABEL: Record<ProjectInstance["kind"], string> = {
+  cron: "cron",
+  workflow: "workflow",
+  hand: "手",
+  card: "卡",
+};
+
+const INSTANCE_TONE: Record<ProjectInstance["state"], string> = {
+  running: "var(--ok)",
+  ready: "var(--accent)",
+  blocked: "var(--warn)",
+  dead: "var(--crit)",
+};
+
+type Dimension = "category" | "division" | "substrate" | "exposure";
+
+const DIMENSIONS: { key: Dimension; label: string; hint: string }[] = [
+  { key: "category", label: "按性质", hint: "项目是什么:OS 本体 / 创业线 / 知识 / 实验…" },
+  { key: "division", label: "按职能", hint: "归哪个职能管(值域与 team 同一棵组织树)" },
+  { key: "substrate", label: "按可达性", hint: "t0 裸目录 / t1 本地 git / t2 远端可达" },
+  { key: "exposure", label: "按暴露面", hint: "声明出不出私域;public 是单向门" },
+];
+
+function label(project: ProjectCardData, dim: Dimension): string {
+  if (dim === "category") return CATEGORY_LABEL[project.category] ?? project.category;
+  if (dim === "division") return project.division ?? "未归属";
+  if (dim === "substrate") return SUBSTRATE_LABEL[project.substrate] ?? project.substrate;
+  return project.exposure === "public" ? "公开" : "私域";
+}
+
 export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
-  const all = groups.flatMap((g) => g.projects);
-  const needAttention = all.filter((p) => p.attention);
-  const rest = all.filter((p) => !p.attention);
+  const [dim, setDim] = useState<Dimension>("category");
+  const [query, setQuery] = useState("");
+
+  const all = useMemo(() => groups.flatMap((g) => g.projects), [groups]);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter(
+      (p) =>
+        p.slug.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q) ||
+        (p.description ?? "").toLowerCase().includes(q) ||
+        (p.division ?? "").toLowerCase().includes(q),
+    );
+  }, [all, query]);
+
+  const sections = useMemo(() => {
+    const m = new Map<string, ProjectCardData[]>();
+    for (const p of rows) {
+      const key = label(p, dim);
+      if (!m.has(key)) m.set(key, []);
+      m.get(key)!.push(p);
+    }
+    // 组内把"需要你"的排前面;组间按项目数降序 —— 大头先看见
+    return [...m.entries()]
+      .map(([key, projects]) => ({
+        key,
+        projects: [...projects].sort((a, b) => Number(!!b.attention) - Number(!!a.attention)),
+      }))
+      .sort((a, b) => b.projects.length - a.projects.length);
+  }, [rows, dim]);
+
+  const stats = useMemo(() => {
+    const instances = all.flatMap((p) => p.instances ?? []);
+    return {
+      total: all.length,
+      running: instances.filter((i) => i.state === "running").length + all.reduce((n, p) => n + p.running, 0),
+      blocked: instances.filter((i) => i.state === "blocked" || i.state === "dead").length +
+        all.reduce((n, p) => n + p.blocked, 0),
+      attention: all.filter((p) => p.attention).length,
+    };
+  }, [all]);
+
+  const alerts = all.filter((p) => p.attention);
 
   return (
-    <section className="grid gap-3">
+    <section className="grid gap-3.5">
       <DomainHeading title="项目" />
 
-      {needAttention.length === 0 ? (
-        <EmptyNotice text="无需关注项" />
-      ) : (
-        <div className="grid max-w-[980px] gap-2.5 md:grid-cols-2">
-          {needAttention.map((p) => (
-            <ProjectTile key={p.slug} project={p} />
-          ))}
+      <div className="oc-statstrip">
+        <Stat label="项目" value={stats.total} />
+        <Stat label="在跑实例" value={stats.running} note="cron / workflow / 手 / 卡" />
+        <Stat label="卡住" value={stats.blocked} tone={stats.blocked > 0} />
+        <Stat label="需要你" value={stats.attention} tone={stats.attention > 0} />
+      </div>
+
+      {alerts.length > 0 && (
+        <div className="grid gap-2" style={{ maxWidth: "var(--measure)" }}>
+          <span className="oc-eyebrow">需要你处理</span>
+          {alerts.map((p) => {
+            const tone = SEVERITY_COLOR[p.attention!.severity];
+            return (
+              <div key={p.slug} className="oc-surface flex items-center gap-2.5 px-3 py-2.5">
+                <span
+                  className="block h-[7px] w-[7px] flex-none rounded-full"
+                  style={{ background: tone.fg }}
+                  aria-hidden
+                />
+                <span className="mono flex-none" style={{ color: "var(--ink)" }}>
+                  {p.slug}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
+                  {p.attention!.note}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <StockExpander label="全部项目" count={rest.length}>
-        <div className="grid gap-2.5 md:grid-cols-2">
-          {rest.map((p) => (
-            <ProjectTile key={p.slug} project={p} />
+      <div className="oc-lensbar">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="分组维度">
+          {DIMENSIONS.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              role="tab"
+              aria-selected={dim === d.key}
+              onClick={() => setDim(d.key)}
+              className="oc-lens"
+              title={d.hint}
+            >
+              {d.label}
+            </button>
           ))}
         </div>
-      </StockExpander>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜项目 / 路由面…"
+          aria-label="搜索项目"
+          className="oc-search"
+        />
+      </div>
+
+      {sections.length === 0 ? (
+        <p className="oc-surface m-0 px-3 py-2.5" style={{ color: "var(--muted)" }}>
+          没有匹配的项目
+        </p>
+      ) : (
+        sections.map((s) => (
+          <div key={s.key} className="grid gap-2">
+            <div className="flex items-baseline gap-2">
+              <h2 className="m-0 text-[13px] font-semibold" style={{ color: "var(--ink)" }}>
+                {s.key}
+              </h2>
+              <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+                {s.projects.length}
+              </span>
+            </div>
+            <div className="grid gap-2.5 xl:grid-cols-2" style={{ maxWidth: "var(--measure)" }}>
+              {s.projects.map((p) => (
+                <ProjectTile key={p.slug} project={p} />
+              ))}
+            </div>
+          </div>
+        ))
+      )}
     </section>
   );
 }
 
 function ProjectTile({ project }: { project: ProjectCardData }) {
-  const [drilled, setDrilled] = useState(false);
   const tone = project.attention ? SEVERITY_COLOR[project.attention.severity] : null;
+  const instances = project.instances ?? [];
+  const cards = project.running + project.blocked + project.ready;
 
   return (
     <article
-      className="min-h-[132px] rounded-[10px] border p-[13px]"
-      style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
+      className="grid gap-2 rounded-[10px] border p-3"
+      style={{ borderColor: tone ? tone.fg : "var(--line)", background: "var(--panel2)" }}
     >
-      <h2 className="mt-1.5 mb-1 text-[15px]" style={{ color: "var(--ink)" }}>
-        {project.title}
-      </h2>
+      <header className="flex items-baseline gap-2">
+        <h3 className="m-0 text-[14px] font-semibold" style={{ color: "var(--ink)" }}>
+          {project.title}
+        </h3>
+        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+          {project.slug}
+        </span>
+      </header>
 
-      {project.attention && tone ? (
-        <p className="m-0" style={{ color: tone.fg }}>
-          {project.attention.note}
+      {/* 路由面:项目卡的正文。没有它,这张卡就只是一个标题 */}
+      {project.description ? (
+        <p className="oc-clamp-4 m-0 text-xs" style={{ color: "var(--ink-dim)" }} title={project.description}>
+          {project.description}
         </p>
       ) : (
-        <p className="m-0" style={{ color: "var(--muted)" }}>
-          无需你处理
+        <p className="m-0 text-xs" style={{ color: "var(--warn)" }}>
+          声明里没有 description —— 派活时没有路由面可依据
         </p>
       )}
 
-      <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs" style={{ color: "var(--muted)" }}>
-        <Chip>{project.category}</Chip>
-        <Chip>{project.substrate}</Chip>
-        <Chip>
-          <span className="mono">{project.slug}</span>
-        </Chip>
+      {project.attention && tone && (
+        <p className="m-0 text-xs" style={{ color: tone.fg }}>
+          {project.attention.note}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Tag>{CATEGORY_LABEL[project.category] ?? project.category}</Tag>
+        {project.division && <Tag>{project.division}</Tag>}
+        <Tag mono>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
+        {project.exposure === "public" && (
+          <span className="oc-tag" style={{ borderColor: "var(--warn)", color: "var(--warn)" }} title="ADR-0066 单向门:已出境的内容收不回来">
+            公开
+          </span>
+        )}
       </div>
 
-      <button
-        type="button"
-        aria-expanded={drilled}
-        onClick={() => setDrilled((v) => !v)}
-        className="mt-2.5 text-xs underline-offset-2 hover:underline"
-        style={{ color: "var(--ink-dim)" }}
-      >
-        {drilled ? "收起下钻" : "下钻"}
-      </button>
+      {/* 裁决 A:实例归项目 */}
+      {(instances.length > 0 || cards > 0) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t pt-2 text-[11px]" style={{ borderColor: "var(--line)" }}>
+          {cards > 0 && (
+            <span className="mono" style={{ color: "var(--muted)" }} title="看板卡:在跑 / 阻塞 / 待办">
+              卡 {project.running} 跑 · {project.blocked} 阻 · {project.ready} 待
+            </span>
+          )}
+          {instances.map((i) => (
+            <span key={`${i.kind}:${i.name}`} className="inline-flex items-center gap-1.5" title={i.detail}>
+              <span
+                className="block h-[6px] w-[6px] flex-none rounded-full"
+                style={{ background: INSTANCE_TONE[i.state] }}
+                aria-hidden
+              />
+              <span className="mono" style={{ color: i.state === "dead" ? "var(--crit)" : "var(--ink-dim)" }}>
+                {i.name}
+              </span>
+              <span style={{ color: "var(--muted)" }}>{INSTANCE_LABEL[i.kind]}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
-      {drilled && (
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs" style={{ color: "var(--muted)" }}>
-          <span className="mono">
-            running {project.running} · blocked {project.blocked} · ready {project.ready}
-          </span>
-          {project.memory_ref && <RefLink refItem={project.memory_ref} />}
+      {project.memory_ref && (
+        <div className="text-[11px]">
+          <RefLink refItem={project.memory_ref} />
         </div>
       )}
     </article>
   );
 }
 
+function Tag({ children, mono }: { children: React.ReactNode; mono?: boolean }) {
+  return (
+    <span className={`oc-tag${mono ? " mono" : ""}`} style={{ borderColor: "var(--line2)", color: "var(--muted)" }}>
+      {children}
+    </span>
+  );
+}
+
+function Stat({ label, value, note, tone }: { label: string; value: number; note?: string; tone?: boolean }) {
+  return (
+    <div className="oc-stat">
+      <span className="oc-eyebrow">{label}</span>
+      <strong className="mono text-[22px] leading-none" style={{ color: tone ? "var(--warn)" : "var(--ink)" }}>
+        {value}
+      </strong>
+      {note && (
+        <span className="truncate text-[11px]" style={{ color: "var(--muted)" }} title={note}>
+          {note}
+        </span>
+      )}
+    </div>
+  );
+}
