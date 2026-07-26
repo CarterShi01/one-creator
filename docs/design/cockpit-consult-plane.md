@@ -84,13 +84,36 @@ profile_ask(profile: str, task: str, scope: dict|None, verbatim: str|None) -> di
 
 ## 3. 白名单:咨询型 profile 闭集
 
-初期两个:`project-learner`(管 project + goal)· `team-builder`(管 team)。
+**`{project-learner, team-consult}`**。
+
+> ⚠️ **ADR 0075 §3.1 点名的是 `team-builder`,那是选错了角色。**
+> 2026-07-27 实施时,`profile_ask` 的**导入期能力闸当场抓到**:
+> `team-builder` 绑着 `team-ops` MCP(含 `team_apply` 写工具)+ 7 个 skill,
+> 展开 selector 后资源非空 —— **不满足入选条件②**。
+>
+> roster 里本来就有对的那个:**`team-consult`** —— 它的 description 写得很死
+> 「团队咨询顾问…**只读不执行**(真装能力走 /team equip);【不做】执行 / 建卡 / 派活 / merge」,
+> 展开后零资源。
+>
+> **能力闸不是拦住了一个 bug,是拦住了一条写在 ADR 里的错误裁决。**
+> ADR 是 append-only(定稿不改,只 supersede),故更正记在这里 —— 设计文档才是现状真相。
 
 ### 3.1 入选条件(硬的,不是随便加)
 
 1. **`hand: hermes`** —— 大脑自己跑,不需要人在 CC(否则同步调用必然超时)
-2. **roster `bind` 里零写工具** —— 不绑 `project_upsert` / `goal_upsert` / `team_upsert` /
-   `team_commit` / 任何 `kanban_*` 写原语
+2. **展开 selector 之后零资源** —— 不绑任何写工具
+
+⚠️ **只看 roster 条目的 `bind: []` 是不够的** —— 组级 `bindings:` 走 selector,
+可能按标签命中。断言必须做在 `roster_resolver.resolve_resources()` 的结果上。
+
+实测四个候选:
+
+| 角色 | hand | 展开后资源 | 入选 |
+|---|---|---|---|
+| `project-learner` | hermes | `{}` | ✅ |
+| `team-consult` | hermes | `{}` | ✅ |
+| `team-discuss` | hermes | `{}` | ⚪ 可入,但它是**议事主持**(要 panel、要多轮),不适合单次问答 |
+| `team-builder` | hermes | 7 skill + `team-ops` MCP | ❌ |
 
 **绝不让 LLM 自由指定 profile** —— 否则提示注入可以让它派给 `cto`
 (能拆卡派活 = 权限放大)。白名单是常量,不是参数。
@@ -103,6 +126,9 @@ profile_ask(profile: str, task: str, scope: dict|None, verbatim: str|None) -> di
 > 同一个机制,不同的信任边界,不同的答案。
 
 同步调用**没有卡那道 HITL 缓冲**,唯一能兜住注入的是"被调的 profile 根本没有写工具"这个结构事实。
+
+**断言必须在导入期跑**(`register()` 里调 `_assert_capability_gate(strict=True)`)——
+白名单里的 profile 一旦被绑了写工具,**服务直接起不来**。安全条件不能靠人记得。
 
 ## 4. VERBATIM 定界协议
 

@@ -64,8 +64,13 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
 DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert"})
 
-# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写。
-COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE
+# 咨询面(ADR 0075):**同步**借一个具名 profile 的身份问一次,直接回答案。座舱专属。
+# 它只能唤醒**零写工具的治理型 profile**(profile_ask.ALLOWED_PROFILES,导入期断言守)——
+# 同步调用没有“建卡”那道 HITL 缓冲,唯一能兜住提示注入的是能力闸。
+CONSULT = frozenset({"profile_ask"})
+
+# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面。
+COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

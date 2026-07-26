@@ -37,6 +37,7 @@ import recall_api  # noqa: E402 (RECALL 横切只读)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
 import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 dumper applier)
+import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
@@ -112,6 +113,11 @@ if PERSONA.TEAM_INTENTS <= _surface:
 # 实现复用 dumper/apply.py 的 applier,bus 路径与隧道路径共用一份。
 if PERSONA.DECLARE <= _surface:
     declare_api.register(mcp, io=_io, persona=_per)
+# 咨询面(ADR 0075):profile_ask —— 同步借一个**零写工具的治理型 profile** 问一次。
+# ★ register() 里有**导入期能力闸断言**:白名单里的 profile 一旦被绑了写工具,
+#    服务直接起不来 —— 安全条件不能靠人记得。
+if PERSONA.CONSULT <= _surface:
+    profile_ask.register(mcp, io=_io, persona=_per)
 if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)
 
