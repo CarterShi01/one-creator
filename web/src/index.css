@@ -95,9 +95,12 @@ body {
     "Helvetica Neue",
     Arial,
     sans-serif;
-  font-size: 14px;
+  /* 13px 是控制台的行行尺寸(Linear / Vercel / Grafana / Datadog 都在 13–14):
+     密集界面里字号是稀缺资源,14px 会把表格与列表撞得松散。 */
+  font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 #root {
@@ -153,25 +156,42 @@ body {
 
 .oc-topbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 380px) auto;
+  /* 第一列给硬下限:若写 minmax(0,1fr),右侧状态区一长就会把焦点主线压成"O.."
+     —— 取景框被压没了,顶栏就只剩一排杂项。 */
+  grid-template-columns: minmax(220px, 1fr) minmax(260px, 460px) auto;
   gap: 16px;
   align-items: center;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.oc-topbar > * {
+  min-width: 0;
 }
 
 .oc-layout {
   display: grid;
-  grid-template-columns: 214px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
+  /* 主区必须能缩到内容以下(min-height:0),否则它会被内容擑高、整页跟着滚,
+     于是 sticky 的左栏只占一屏、下半截露出页面底色 —— 看起来就像排版碎了。 */
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 
 .oc-rail {
   border-right: 1px solid var(--line);
+  background: var(--panel);
+  padding: 10px 10px 18px;
 }
 
 .oc-card {
   display: grid;
-  grid-template-columns: 4px minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 3px minmax(0, 1fr) auto;
+  /* 动作区跟标题对齐,不居中:卡片高度随正文行数变,居中会让按钮每张卡都停在不同高度,
+     眼睛扫一列按钮时就没有基准线了。 */
+  align-items: start;
 }
 
 @media (max-width: 980px) {
@@ -255,27 +275,164 @@ body {
 
 .oc-rail {
   position: sticky;
-  top: 64px;
+  top: 52px;
   align-self: start;
-  max-height: calc(100vh - 64px);
+  /* 左栏必须顶到底:它矮一截、下半截露出页面底色,看起来就像排版碎了 */
+  min-height: calc(100vh - 52px);
+  max-height: calc(100vh - 52px);
   overflow: auto;
+}
+
+/* ── 品牌位 ───────────────────────────────────────────────────────────────
+   一个控制台没有品牌位就总像"半成品内部工具"。它同时是左栏的视觉锚点:
+   眼睛先落在这里,再往下扫导航。 */
+.oc-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  margin-bottom: 12px;
+}
+
+.oc-brand-mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ghost);
+}
+
+.oc-brand-name {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+/* ── 导航项 ───────────────────────────────────────────────────────────────
+   名词一个词、30px 行高、字重 500。不用小方块标记、不挂副文案:
+   侧栏每天被扫几十遍,任何多余像素都会被放大成疲劳。 */
+.oc-rail-stack {
+  display: grid;
+  gap: 1px;
+}
+
+.oc-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--ink-dim);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.oc-rail-item:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+.oc-rail-sep {
+  height: 1px;
+  margin: 10px 8px;
+  border: 0;
+  background: var(--line);
 }
 
 /* 主区节奏:固定行宽 + 统一水槽。行宽不设上限的界面看着就不专业(长行难扫), 
    980px 又太窄——表格与矩阵放不下,于是被迫横向滚。1180 是两者的交点。 */
 .oc-main {
-  padding: 18px var(--gut) 40px;
+  min-height: 0;
+  padding: 20px var(--gut) 44px;
 }
 
 .oc-measure {
   max-width: var(--measure);
 }
 
+/* ── 页面标题 ─────────────────────────────────────────────────────────────
+   15px / 600,不是 18px。控制台的主角是数据,标题只负责定位;
+   把标题做大是"内容不够、字号来凑"的典型症状。 */
+.oc-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.oc-page-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* 快捷键提示:用 kbd 而不是一句中文说明。看得懂的人不用读字,看不懂的人读了也记不住 */
+.oc-keyhint {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (min-width: 1100px) {
+  .oc-keyhint {
+    display: flex;
+  }
+}
+
+.oc-keyhint kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--panel2);
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.oc-keyhint kbd + span {
+  margin-right: 6px;
+}
+
+/* 顶栏的焦点:主线正常字重,本周重点降为无边框的 muted 文本片段。
+   原来每片都套一个圆角边框 + 序号,三个 pill 一字排开比主线还抢眼 —— 层次反了。 */
+.oc-focus-main {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 320px;
+  min-width: 0;
+}
+
+.oc-focus-chip {
+  max-width: 170px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line2);
+  font-size: 12px;
+  color: var(--muted);
+}
+
 /* 小标题:字重 + 字距承担层次,不靠字号堆大 —— 座舱是密集界面,字号是稀缺资源 */
 .oc-eyebrow {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -301,20 +458,23 @@ button.oc-surface:hover,
   box-shadow: var(--e1);
 }
 
-/* 左栏选中态:加一条 accent 竖条。只靠底色区分在暗色下太弱, 
+/* 左栏选中态:底色 + 一条 accent 竖条。只靠底色在暗色下太弱,
    而"我现在在哪个频道"是导航必须一眼可答的问题 */
 .oc-rail [aria-current="page"] {
   position: relative;
+  background: var(--panel2);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .oc-rail [aria-current="page"]::before {
   content: "";
   position: absolute;
   left: -10px;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
   background: var(--accent);
 }
 
@@ -326,7 +486,9 @@ button.oc-surface:hover,
   height: 26px;
   padding: 0 9px;
   border: 1px solid var(--line2);
-  border-radius: 999px;
+  /* 圆角矩形而非胶囊形:全局只留一种圆角语言。
+     胶囊 + 10px 卡片 + 4px 小件三种圆角混在一屏里,是最容易被看出"业余"的一点。 */
+  border-radius: var(--r-sm);
   background: var(--panel);
   color: var(--ink-dim);
   font-size: 12px;
@@ -360,10 +522,12 @@ button.oc-surface:hover,
 }
 
 .oc-icon-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line2);
   border-radius: var(--r-sm);
-  color: var(--muted);
+  background: var(--panel);
+  color: var(--ink-dim);
 }
 
 .oc-icon-btn:hover {
@@ -395,6 +559,40 @@ button.oc-surface:hover,
   color: var(--ink);
   font-size: 12px;
   outline: none;
+}
+
+.oc-omnibox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.oc-omnibox:hover {
+  border-color: var(--accent-dim);
+  color: var(--ink-dim);
+}
+
+.oc-kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .oc-bar {

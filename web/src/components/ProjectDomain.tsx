@@ -16,7 +16,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
 
   return (
     <section className="grid gap-3">
-      <DomainHeading title="项目" hint="默认只显示需要你的;其余进展开" />
+      <DomainHeading title="项目" />
 
       {needAttention.length === 0 ? (
         <EmptyNotice text="无需关注项" />

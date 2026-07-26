@@ -3,11 +3,14 @@ import { DOMAINS, GUIDES, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 
 /**
- * 左栏三区(spec §2 + 接入页):第一区只有首页·消息(强调、默认选中);分隔"真相域";
- * 第二区项目/团队/基建;分隔"上手";第三区接入。
+ * 左栏 —— 品牌位 + 一列导航项,分组之间只用一条发丝线,**不写分组标题**。
  *
- * 域导航项徽标**只在有异常时**挂(§7)—— 无异常不挂任何数,更不显示"我有 N 个"这类库存计数。
- * 接入页**永远不挂徂标**:它不是真相域,没有"需要你处理"这件事。
+ * 原来每项右边挂一句解说("现在看什么"/"怎么上手")、分组上方还压一个"真相域"标题。
+ * 那是**把设计文档的措辞直接搬进产品**:文档要解释为什么这么分,产品不需要——
+ * 导航项是名词,点一下就知道里面是什么;每天看八遍的东西不该每天解释八遍。
+ * 专业控制台(Linear / Vercel / Grafana)的侧栏一律只有名词与图标,没有一句副文案。
+ *
+ * 徽标语义不变:只在有异常时挂,接入页永不挂。
  */
 export function LeftRail({
   active,
@@ -19,104 +22,62 @@ export function LeftRail({
   attention: Record<DomainKey, DomainAttention | null>;
 }) {
   return (
-    <nav
-      className="oc-rail px-2.5 py-3.5"
-      style={{ borderColor: "var(--line)", background: "var(--panel)" }}
-      aria-label="主导航"
-    >
-      <button
-        type="button"
-        onClick={() => onSelect("home")}
-        aria-current={active === "home" ? "page" : undefined}
-        className="mb-3.5 flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left"
-        style={{
-          background: active === "home" ? "var(--accent-ghost)" : "transparent",
-          color: active === "home" ? "var(--ink)" : "var(--ink-dim)",
-        }}
-      >
-        <Marker active={active === "home"} />
-        <span className="flex-1 truncate font-bold">首页 · 消息</span>
-        <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-          现在看什么
-        </span>
-      </button>
-
-      <div className="mx-2 mt-3 mb-2 flex items-center gap-2">
-        <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
-          真相域
-        </span>
-        <span className="h-px flex-1" style={{ background: "var(--line)" }} />
-      </div>
-      <div className="oc-rail-stack grid gap-[3px]">
-        {DOMAINS.map((d) => {
-          const att = attention[d.key];
-          return (
-            <button
-              key={d.key}
-              type="button"
-              onClick={() => onSelect(d.key)}
-              aria-current={active === d.key ? "page" : undefined}
-              className="flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left"
-              style={{
-                background: active === d.key ? "var(--accent-ghost)" : "transparent",
-                color: active === d.key ? "var(--ink)" : "var(--ink-dim)",
-              }}
-            >
-              <Marker active={active === d.key} />
-              <span className="flex-1 truncate font-bold">{d.label}</span>
-              {att && (
-                <ExceptionBadge
-                  severity={att.severity}
-                  count={att.count}
-                  label={`${att.count} 条${d.label}关注项`}
-                />
-              )}
-            </button>
-          );
-        })}
+    <nav className="oc-rail" aria-label="主导航">
+      <div className="oc-brand">
+        <span className="oc-brand-mark" aria-hidden />
+        <span className="oc-brand-name">Cockpit</span>
       </div>
 
-      <div className="mx-2 mt-3 mb-2 flex items-center gap-2">
-        <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
-          上手
-        </span>
-        <span className="h-px flex-1" style={{ background: "var(--line)" }} />
+      <div className="oc-rail-stack">
+        <RailItem label="消息" active={active === "home"} onSelect={() => onSelect("home")} />
       </div>
 
-      <div className="oc-rail-stack grid gap-[3px]">
+      <hr className="oc-rail-sep" />
+
+      <div className="oc-rail-stack">
+        {DOMAINS.map((d) => (
+          <RailItem
+            key={d.key}
+            label={d.label}
+            active={active === d.key}
+            onSelect={() => onSelect(d.key)}
+            attention={attention[d.key]}
+          />
+        ))}
+      </div>
+
+      <hr className="oc-rail-sep" />
+
+      <div className="oc-rail-stack">
         {GUIDES.map((g) => (
-          <button
-            key={g.key}
-            type="button"
-            onClick={() => onSelect(g.key)}
-            aria-current={active === g.key ? "page" : undefined}
-            className="flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left"
-            style={{
-              background: active === g.key ? "var(--accent-ghost)" : "transparent",
-              color: active === g.key ? "var(--ink)" : "var(--ink-dim)",
-            }}
-          >
-            <Marker active={active === g.key} />
-            <span className="flex-1 truncate font-bold">{g.label}</span>
-            <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-              {g.hint}
-            </span>
-          </button>
+          <RailItem key={g.key} label={g.label} active={active === g.key} onSelect={() => onSelect(g.key)} />
         ))}
       </div>
     </nav>
   );
 }
 
-function Marker({ active }: { active: boolean }) {
+function RailItem({
+  label,
+  active,
+  onSelect,
+  attention,
+}: {
+  label: string;
+  active: boolean;
+  onSelect: () => void;
+  attention?: DomainAttention | null;
+}) {
   return (
-    <span
-      className="h-[7px] w-[7px] flex-none rounded-[2px]"
-      style={
-        active
-          ? { background: "var(--accent)", boxShadow: "0 0 0 4px var(--accent-ghost)" }
-          : { background: "var(--line2)" }
-      }
-    />
+    <button type="button" onClick={onSelect} aria-current={active ? "page" : undefined} className="oc-rail-item">
+      <span className="flex-1 truncate">{label}</span>
+      {attention && (
+        <ExceptionBadge
+          severity={attention.severity}
+          count={attention.count}
+          label={`${attention.count} 条${label}关注项`}
+        />
+      )}
+    </button>
   );
 }

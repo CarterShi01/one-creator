@@ -14,7 +14,7 @@ import { GUIDE, GUIDE_INTRO, type GuideBlock } from "../onboarding";
 export function OnboardingDomain() {
   return (
     <section className="grid max-w-[860px] gap-5">
-      <DomainHeading title="接入" hint="让你自己电脑上的手接进这套体系" />
+      <DomainHeading title="接入" />
 
       <p className="m-0 text-[13px] leading-relaxed" style={{ color: "var(--ink-dim)" }}>
         <Rich text={GUIDE_INTRO} />

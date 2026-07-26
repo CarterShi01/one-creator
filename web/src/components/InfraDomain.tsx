@@ -20,7 +20,7 @@ import type { InfraCapability, InfraGroup } from "../types";
 export function InfraDomain({ groups }: { groups: InfraGroup[] }) {
   return (
     <section className="grid gap-5">
-      <DomainHeading title="基础设施" hint="能力注册表 · 异常优先,存量进展开" />
+      <DomainHeading title="基础设施" />
 
       {groups.map((g) => {
         const priority = g.items.filter((i) => i.health === "red");

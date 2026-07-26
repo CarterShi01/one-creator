@@ -1,6 +1,6 @@
 /**
- * Omnibox(§4)——只是 ⌘K palette 的触发器,bot 不常驻。
- * palette 本体在 M5;M2 只保证触发键与视觉到位。
+ * Omnibox —— 只是 ⌘K palette 的触发器,bot 不常驻。
+ * 高度收在 `.oc-omnibox`(32px):顶栏只有 52px,一个 40px 的输入框会把整条栏撑成搜索页。
  */
 export function Omnibox({ onOpen }: { onOpen: () => void }) {
   return (
@@ -9,20 +9,14 @@ export function Omnibox({ onOpen }: { onOpen: () => void }) {
       onClick={onOpen}
       aria-label="打开命令面板"
       aria-keyshortcuts="Meta+K Control+K"
-      className="flex min-w-0 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left"
-      style={{ borderColor: "var(--line2)", background: "var(--bg)", color: "var(--muted)" }}
+      className="oc-omnibox"
     >
-      <span
-        className="h-[7px] w-[7px] flex-none rounded-full"
-        style={{ background: "var(--accent)", boxShadow: "0 0 0 4px var(--accent-ghost)" }}
-      />
-      <span className="flex-1 truncate">问系统 · 导航到哪里...</span>
-      <kbd
-        className="mono flex-none rounded-[5px] border px-1.5 py-0.5 text-[11px]"
-        style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
-      >
-        ⌘K
-      </kbd>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden className="flex-none">
+        <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+      <span className="flex-1 truncate text-left">搜索或提问</span>
+      <kbd className="oc-kbd flex-none">⌘K</kbd>
     </button>
   );
 }

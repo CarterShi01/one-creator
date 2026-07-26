@@ -32,61 +32,64 @@ export function SystemStatus({
   const degraded = stale || staleError != null;
 
   return (
-    <div className="flex items-center justify-end gap-3 text-xs" style={{ color: "var(--muted)" }}>
+    <div className="flex items-center justify-end gap-2.5 text-[11px]" style={{ color: "var(--muted)" }}>
+      {/*
+        状态区一律压成**短标签 + tooltip**。原来每项都把话说全("17 小时前 · dumper · 可能已过期"、
+        "1 已提交 · 1 已应用"),四五项排开就有六百多像素宽,把左边的焦点主线挤成了"O.."。
+        顶栏是常驻区,常驻区里的每个字都在跟主内容抢带宽 —— 细节该躺在 title 里,不该铺在栏上。
+      */}
       <span
         className="inline-flex items-center gap-1.5"
         style={{ color: degraded ? "var(--warn)" : "var(--ink-dim)" }}
-        title={staleError ?? (stale ? "快照可能已过期" : undefined)}
+        title={
+          staleError ??
+          `${label} · 由 ${snapshot.refreshed_by} 刷新${stale ? " · 可能已过期" : ""}`
+        }
       >
         <span
-          className="h-[7px] w-[7px] rounded-full"
+          className="h-[6px] w-[6px] rounded-full"
           style={{ background: degraded ? "var(--warn)" : "var(--ok)" }}
         />
-        <span className="mono">
-          {label} · {snapshot.refreshed_by}
-          {staleError ? " · 刷新失败" : stale ? " · 可能已过期" : ""}
-        </span>
+        <span className="mono">{label}</span>
       </span>
 
-      {offline && <span title="VITE_OC_OFFLINE=1:用的是本地 fixture,不是真快照">离线样本</span>}
+      {offline && <span title="VITE_OC_OFFLINE=1:用的是本地 fixture,不是真快照">离线</span>}
 
       {/* 免登录是个会被忘掉的状态,所以它必须一直在屏幕上。用 warn 色,不混在 muted 里 */}
       {loginBypass && (
         <span
-          className="rounded border px-1.5"
-          style={{ color: "var(--warn)", borderColor: "var(--warn)", background: "var(--warn-ghost)" }}
+          className="rounded px-1.5"
+          style={{ color: "var(--warn)", background: "var(--warn-ghost)" }}
           title="OC_LOGIN_BYPASS=1:登录鉴权已关闭(测试环境专用)。公网部署必须拿掉。"
         >
           免登录
         </span>
       )}
 
-      {dead.length > 0 && <span title={dead.join(" · ")}>{dead.length} 源失联</span>}
+      {dead.length > 0 && (
+        <span style={{ color: "var(--warn)" }} title={`失联源:${dead.join(" · ")}`}>
+          {dead.length} 源失联
+        </span>
+      )}
 
-      <span className="hidden md:inline">
-        意图 <b style={{ color: "var(--ink-dim)" }}>{submitted} 已提交</b> ·{" "}
-        <b style={{ color: "var(--ink-dim)" }}>{applied} 已应用</b>
-      </span>
+      {submitted + applied > 0 && (
+        <span className="mono hidden lg:inline" title={`意图:${submitted} 已提交 · ${applied} 已应用`}>
+          意图 {applied}/{submitted + applied}
+        </span>
+      )}
 
       <button
         type="button"
         onClick={onToggleTheme}
         aria-label="切换明暗主题"
-        className="grid h-[30px] w-[30px] flex-none place-items-center rounded-lg border"
-        style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+        className="oc-icon-btn grid flex-none place-items-center"
       >
         {theme === "light" ? "☀" : theme === "dark" ? "☾" : "◐"}
       </button>
 
       {/* user 为 null = 这台没开登录(本机开发/只 token 守门),那就不该摆一个退不了的退出按钮 */}
       {user && (
-        <button
-          type="button"
-          onClick={onLogout}
-          title={`已登录:${user} · 点击退出`}
-          className="min-h-[30px] flex-none rounded-lg border px-2"
-          style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
-        >
+        <button type="button" onClick={onLogout} title={`已登录:${user} · 点击退出`} className="oc-btn flex-none">
           退出
         </button>
       )}

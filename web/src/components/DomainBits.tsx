@@ -2,13 +2,18 @@ import type { ReactNode } from "react";
 
 /** 三真相域共用的小件:域标题 / 无关注项提示 / 元信息 chip。 */
 
-export function DomainHeading({ title, hint }: { title: string; hint: string }) {
+/**
+ * 页面标题。**只有名词,不带副标题** —— 副标题那一句往往是设计文档里的措辞
+ * ("默认只显示需要你的;其余进展开"),对第一天的人有用,对天天用的人是噪声。
+ * 行为该由界面本身说清楚,不靠旁白。
+ *
+ * `actions` 给右侧操作区(平台控制台的标准版式:左标题、右动作)。
+ */
+export function DomainHeading({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h1 className="m-0 text-[18px] leading-tight" style={{ color: "var(--ink)" }}>
-        {title}
-      </h1>
-      <small style={{ color: "var(--muted)" }}>{hint}</small>
+    <div className="oc-page-head">
+      <h1 className="oc-page-title">{title}</h1>
+      {actions}
     </div>
   );
 }
@@ -26,7 +31,7 @@ export function EmptyNotice({ text }: { text: string }) {
 
 export function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded-full border px-[7px] py-[3px]" style={{ borderColor: "var(--line2)" }}>
+    <span className="oc-tag" style={{ borderColor: "var(--line2)", color: "var(--muted)" }}>
       {children}
     </span>
   );

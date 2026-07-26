@@ -140,12 +140,7 @@ export function IntentComposer({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setTarget(t.key)}
-                      className="h-[30px] rounded-full border px-2.5 text-xs"
-                      style={{
-                        borderColor: active ? "var(--accent-dim)" : "var(--line2)",
-                        background: active ? "var(--accent-ghost)" : "var(--panel2)",
-                        color: active ? "var(--ink)" : "var(--ink-dim)",
-                      }}
+                      className="oc-chip"
                     >
                       {t.label}
                     </button>

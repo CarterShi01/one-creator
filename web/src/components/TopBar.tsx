@@ -4,7 +4,8 @@ import { SystemStatus } from "./SystemStatus";
 import type { CockpitSnapshot } from "../types";
 
 /**
- * 顶栏两节奏(spec §2):左侧焦点=战略慢变量,稳定不闪;右侧新鲜度/意图/主题=运营快变量,muted、更小。
+ * 顶栏两节奏:左侧焦点=战略慢变量,稳定不闪;右侧新鲜度/意图/主题=运营快变量,muted、更小。
+ * 高度与内边距收在 CSS 的 `.oc-topbar` 里,不在这散落 utility class。
  */
 export function TopBar({
   snapshot,
@@ -28,10 +29,7 @@ export function TopBar({
   onOpenPalette: () => void;
 }) {
   return (
-    <header
-      className="oc-topbar min-h-[64px] border-b px-4 py-2.5"
-      style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
-    >
+    <header className="oc-topbar">
       <FocusFrame focus={snapshot.focus} />
       <Omnibox onOpen={onOpenPalette} />
       <SystemStatus

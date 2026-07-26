@@ -52,10 +52,11 @@ export function MessageCard({
 
   return (
     <article
-      className="oc-card min-h-[86px] gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
+      className="oc-card gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
       style={{
         borderColor: selected ? "var(--accent-dim)" : "var(--line)",
-        background: selected ? "var(--accent-ghost)" : "var(--panel2)",
+        background: "var(--panel2)",
+        boxShadow: selected ? "0 0 0 1px var(--accent-dim)" : undefined,
       }}
     >
       <SeverityStripe severity={item.severity} />
@@ -68,9 +69,11 @@ export function MessageCard({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: "var(--muted)" }}>
           <RefLink refItem={item.evidence_ref} />
           {item.action_ref && <RefLink refItem={item.action_ref} />}
+          {/* 原来写"老家 · 项目 / one-creator"。「老家」是设计文档里的内部黑话,
+              产品面上它就是一个归属标签,写成标签本身即可。 */}
           {item.origin && (
-            <span>
-              老家 · {ORIGIN_KIND_LABEL[item.origin.kind]} / {item.origin.label}
+            <span className="oc-tag" style={{ borderColor: "var(--line2)" }} title={`归属${ORIGIN_KIND_LABEL[item.origin.kind]}`}>
+              {item.origin.label}
             </span>
           )}
         </div>
@@ -81,8 +84,8 @@ export function MessageCard({
         )}
         {item.actions && item.actions.length > 0 && (
           // 不是按钮:这是"到了控制面能做什么"的说明。执行在私域,公网只指路。
-          <div className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            可做 · {item.actions.map((a) => a.label).join(" / ")}(在私域控制面执行)
+          <div className="mt-1 text-xs" style={{ color: "var(--muted)" }} title="这些动作在私域控制面执行,公网面只指路">
+            控制面 · {item.actions.map((a) => a.label).join(" / ")}
           </div>
         )}
       </div>

@@ -70,7 +70,10 @@ export function Shell({
   if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
 
   return (
-    <div className="grid min-h-screen grid-rows-[auto_minmax(0,1fr)]">
+    // h-screen 而非 min-h-screen:外壳必须**被视口钉死**,主区才会内部滚动。
+    // 用 min-h 的话外壳会被内容撑高、整页跟着滚,于是 sticky 的左栏只覆盖第一屏,
+    // 往下一滚就露出页面底色 —— 那道白到灰的断口正是"排版碎了"的观感来源。
+    <div className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
       <TopBar
         snapshot={snapshot}
         theme={theme}

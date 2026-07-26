@@ -35,6 +35,12 @@ export function MessageDeck({
   const [filter, setFilter] = useState<MessageGroup | "all">("all");
   const [expanded, setExpanded] = useState(false);
   const [cursor, setCursor] = useState(0);
+  /**
+   * 选中高亮**只在用过键盘之后**才出现。
+   * 否则每次打开面板第一张卡都自带一块高亮底色 —— 那是在告诉人"这条被选中了",
+   * 可他并没有选过任何东西,颜色就成了纯噪声。
+   */
+  const [keyboardActive, setKeyboardActive] = useState(false);
 
   const triage = useTriage(messages);
 
@@ -68,22 +74,26 @@ export function MessageDeck({
         case "j":
         case "ArrowDown":
           e.preventDefault();
+          setKeyboardActive(true);
           setCursor((c) => Math.min(c + 1, shown.length - 1));
           return;
         case "k":
         case "ArrowUp":
           e.preventDefault();
+          setKeyboardActive(true);
           setCursor((c) => Math.max(c - 1, 0));
           return;
         case "e":
           if (current) {
             e.preventDefault();
+            setKeyboardActive(true);
             triage.mark(current.id, "done");
           }
           return;
         case "s":
           if (current) {
             e.preventDefault();
+            setKeyboardActive(true);
             triage.mark(current.id, "snoozed");
           }
           return;
@@ -103,48 +113,52 @@ export function MessageDeck({
 
   return (
     <section>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h1 className="m-0 text-[18px] leading-tight" style={{ color: "var(--ink)" }}>
-          消息 · 现在需要你
-        </h1>
-        <small style={{ color: "var(--muted)" }}>
-          {keyboard ? "j/k 选 · e 已处理 · s 稍后 · u 撤销" : "严重度排序 · 每条指回老家"}
-        </small>
+      {/*
+        标题只留名词。原来是"消息 · 现在需要你"+ 一句快捷键说明 —— 前半句在解释这个页面
+        存在的理由(左栏点进来的人已经知道了),后半句把快捷键当公告栏挂着。
+        快捷键收进 kbd 小件:认得的人一眼认得,不认得的人也不会被一句中文说明教会。
+      */}
+      <div className="oc-page-head mb-3">
+        <h1 className="oc-page-title">消息</h1>
+        {keyboard && (
+          <div className="oc-keyhint" aria-hidden>
+            <kbd>J</kbd>
+            <kbd>K</kbd>
+            <span>移动</span>
+            <kbd>E</kbd>
+            <span>已处理</span>
+            <kbd>S</kbd>
+            <span>稍后</span>
+            <kbd>U</kbd>
+            <span>撤销</span>
+          </div>
+        )}
       </div>
 
       <div className="mb-3.5 flex flex-wrap items-center gap-1.5" aria-label="消息筛选">
-        {FILTERS.map((f) => {
-          const active = filter === f.key;
-          return (
-            <button
-              key={f.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setFilter(f.key);
-                setExpanded(false);
-              }}
-              className="h-[30px] rounded-full border px-2.5 text-xs"
-              style={{
-                borderColor: active ? "var(--accent-dim)" : "var(--line2)",
-                background: active ? "var(--accent-ghost)" : "var(--panel)",
-                color: active ? "var(--ink)" : "var(--ink-dim)",
-              }}
-            >
-              {f.label}
-            </button>
-          );
-        })}
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            aria-pressed={filter === f.key}
+            onClick={() => {
+              setFilter(f.key);
+              setExpanded(false);
+            }}
+            className="oc-chip"
+          >
+            {f.label}
+          </button>
+        ))}
 
         {handledCount > 0 && (
           <button
             type="button"
             onClick={triage.restoreAll}
             title="分诊只是本机阅读状态,恢复不影响真相"
-            className="ml-auto h-[30px] rounded-full border border-dashed px-2.5 text-xs"
-            style={{ borderColor: "var(--line2)", color: "var(--muted)" }}
+            className="oc-chip ml-auto"
           >
-            本轮已消掉 {triage.doneCount} · 稍后 {triage.snoozedCount} · 全部恢复
+            已消掉 {triage.doneCount} · 稍后 {triage.snoozedCount} · 恢复
           </button>
         )}
       </div>
@@ -163,7 +177,7 @@ export function MessageDeck({
             <MessageCard
               key={m.id}
               item={m}
-              selected={keyboard && i === cursor}
+              selected={keyboard && keyboardActive && i === cursor}
               onDone={() => triage.mark(m.id, "done")}
               onSnooze={() => triage.mark(m.id, "snoozed")}
               onNote={onNote && m.origin?.kind === "project" ? () => onNote(m) : undefined}

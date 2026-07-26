@@ -15,7 +15,7 @@ export function TeamDomain({ team, onNote }: { team: TeamSummary; onNote?: (titl
   if (!portal) {
     return (
       <section className="grid gap-3">
-        <DomainHeading title="团队" hint="默认只显示需要你的;存量进展开" />
+        <DomainHeading title="团队" />
         <EmptyNotice text="资源门户数据未接(dumper 未产出 team.portal)—— 先看存量" />
 
         <StockExpander label="查看团队存量 · 角色" count={team.roles}>
@@ -38,7 +38,7 @@ export function TeamDomain({ team, onNote }: { team: TeamSummary; onNote?: (titl
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="团队 · 资源管理器" hint="资源是一等公民,角色是消费者" />
+      <DomainHeading title="团队" />
 
       <div className="oc-statstrip">
         <Stat label="角色" value={portal.stats.roles} />

@@ -14,6 +14,4 @@ export const DOMAINS: { key: DomainKey; label: string }[] = [
  * 第三区。**它不能归到真相域里** —— 域徂标只回答"有几条需要你"
  * (见 `attention.ts`),而这一区是路径、永远无异常。混进去会把徂标的语义弄脏。
  */
-export const GUIDES: { key: GuideKey; label: string; hint: string }[] = [
-  { key: "onboarding", label: "接入", hint: "怎么上手" },
-];
+export const GUIDES: { key: GuideKey; label: string }[] = [{ key: "onboarding", label: "接入" }];
