@@ -111,17 +111,24 @@ project/
 - **收益**:名册进 diff/review/CI;exposure 单向门进审查路径;`title`/`category`/`exposure` 三层
   漂移有了唯一的收敛点;裸机(无 hermes-home)也能拿到项目名册;新增纯声明型项目(个人成长/笔记/
   日常)不再需要在脑侧凭空造运行态目录。
-- **代价 / 边界**:声明层与物化层**暂时并存**,合并读(`projects_registry` 读时叠加声明层、
-  声明层优先)未做 → 本轮下游仍读旧路径,快照仍拿不到 `description`;`git revert` **不等于**
-  内容收回,exposure 的单向性必须在面板上明说,不得因为声明在 git 里就产生"revert 即撤销"的错觉;
-  `division` 值域跨仓引用 team,team/ 不可达时该校验降级为跳过。
-- **未做(留后续,刻意不在本轮碰以避开并行 session)**:合并读、`_FIELDS` 扩字段、
+- **代价 / 边界**:`git revert` **不等于**内容收回,exposure 的单向性必须在面板上明说,
+  不得因为声明在 git 里就产生"revert 即撤销"的错觉;`division` 值域跨仓引用 team,
+  team/ 不可达时该校验降级为跳过;声明层读的是 `.gen` 派生物 —— 忘跑
+  `gen-projects-view.py` 就会读到陈声明(故 CI 设了 in-sync 门)。
+- **未做(留后续,刻意不在本轮碰以避开并行 session)**:
   dumper 放行 `description`、各手物化器(`project/materialize/compile/<hand>/`)、
   doctor 校验方向反转(现为"声明↔现实",应为"物化↔声明")。
 
 ## 落地阶段
-1. ✅ 声明层 + schema + validate + 派生视图 + 4 条种子声明(本轮)。
-2. `projects_registry.read/list_all` 合并读声明层(声明优先),`_FIELDS` 扩 title/category/exposure。
+1. ✅ 声明层 + schema + validate + 派生视图 + 4 条种子声明。
+2. ✅ `projects_registry` 合并读声明层。**实现推翻了本条原先的写法**(原作
+   「`_FIELDS` 扩 title/category/exposure」):那会把声明复制进物化层 = 两层各採一份,
+   漂移复发。正确做法是 `_FIELDS` **不动**(它只管物化层落盘字段),声明字段读时叠加、
+   写时由 `_DECL_ONLY` 剥离。另:读的是 `project/.gen/projects.v1.json`(纯 JSON,stdlib)
+   而非 `core/<slug>.yaml` —— 后者带块标量,解它要引 pyyaml,会破掉本模块零依赖纪律
+   (`project.py` 靠它做目录→slug 反查)。语义:`read()` 仍 = 本手物化了没有(projects_sync
+   靠它判 seed,不能变);`list_all()` 升为名册全集 = 物化 ∪ 声明。
 3. dumper `PROJECT_KEYS` 放行 `description`(受 exposure 门控),cockpit 项目频道消费。
+   注:`title`/`category`/`exposure` 已随阶段 2 自动有源 —— dumper 零改动。
 4. `project/materialize/compile/<hand>/` 物化器 + capability-matrix(copilot 走 degrade)。
 5. doctor 校验方向反转;`oc-init` 语义正名为"把项目物化到当前这只手"。

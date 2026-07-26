@@ -1,9 +1,28 @@
-"""brain-mcp · projects registry — hub 侧每项目之家(身份 + 项目维度记忆的归属)。
+"""brain-mcp · projects registry — 项目名册的读点(声明层 ⊕ Hermes 这只手的物化落点)。
 
-方案 A / ADR 0004+0005 的落地。每个项目 = `hermes-home/projects/<slug>/`:
-  · project.yaml  — 身份记录(slug=board、local_workdir 本地句柄、remote 标志、git_remote)
-                    项目侧只留 .oc/project 一行 slug 锚;身份中心化在此。
-  · memory.md     — 项目维度记忆(由 memory_tools 读写)。
+方案 A / ADR 0004+0005 的落地,经 ADR 0069 分层后语义摆正为**两层合并读**:
+
+  ① 声明层(权威,慢变,人写,单向下行)— one-creator repo 的 `project/core/<slug>.yaml`,
+     经 `gen-projects-view.py` 编成 `project/.gen/projects.v1.json`。
+     字段:title · category · description(路由面)· division · exposure · board。
+     本模块**只读那份 JSON**(纯 stdlib)—— 不引 pyyaml 的纪律不破。
+
+  ② 物化落点(可弃,每手一份)— `hermes-home/projects/<slug>/`:
+     · project.yaml  — **这只手对该项目的本地绑定**:local_workdir · substrate ·
+                       remote · git_remote · remote_host · note(私域备注,永不出境)。
+                       同一项目在 Hermes 容器里是 /workspace/x、在 Windows 上是 D 盘某目录
+                       —— 故它们是物化产物,不是项目属性。
+     · memory.md     — 项目维度记忆(由 memory_tools 读写)。
+     · squad.yaml    — 本项目开了哪些角色/能力(ADR 0039)。
+
+**方向单向**:声明 → 这里。声明字段永不写回 project.yaml(见 `write()` 的 `_DECL_ONLY` 剥离)
+—— 否则两层各採一份,又回到漂移。
+
+语义差别(别混):
+  · `read(slug)`   = 该项目**在这只手上物化了没有**(没物化 → None)。projects_sync 靠它
+                     判"要不要 seed",语义不能变;物化了则叠上声明(声明优先)。
+  · `list_all()`   = **名册全集** = 物化 ∪ 声明。声明了但本手未物化的项目仍算数
+                     (ADR 0069 按需物化:哪些手物化了 = 该项目的参与面)。
 
 它是【全集】注册表:本地 + 远程项目都在。webui workspace 列表是【本地子集】
 (有 local_workdir 句柄、本机能 cd 进去的那些)。整个 projects/ 随 hermes-home
@@ -19,8 +38,14 @@
 """
 import os
 
-# project.yaml 的字段(扁平 k:v,顺序即写出顺序)
+# project.yaml 的字段(扁平 k:v,顺序即写出顺序)—— 物化层字段,只有这些落盘。
 _FIELDS = ("slug", "board", "local_workdir", "substrate", "remote", "git_remote", "remote_host", "note")
+
+# 声明层提供的字段(ADR 0069)。board 两层都有 —— 读时声明胜,但它仍得落盘(在 _FIELDS 里)。
+_DECL_FIELDS = ("title", "category", "description", "division", "exposure", "board")
+# 只属声明层的字段:**绝不写进** project.yaml(否则 _dump_yaml 的"保留自定义键"会把
+# 合并进来的声明回灌物化层,两层各採一份 = 漂移又回来了)。
+_DECL_ONLY = tuple(k for k in _DECL_FIELDS if k not in _FIELDS)
 
 
 def derive_substrate(workdir):
@@ -134,18 +159,66 @@ def _dump_yaml(data):
     return "\n".join(lines) + "\n"
 
 
+# ── 声明层读入(ADR 0069)──────────────────────────────────────────────────────
+
+def decl_path():
+    """声明层派生视图 = one-creator repo 的 project/.gen/projects.v1.json。
+
+    读 `.gen` 而非 `core/<slug>.yaml`:那是 JSON、stdlib 可读(core 里有 `description: >`
+    块标量,本模块的扁平 yaml 解析器读不了,而引 pyyaml 会破掉本模块的零依赖纪律)。
+    这也与 team 侧同构 —— webui 读 `team/.gen/roster.v1.json`,不各自解析 core。
+    OC_PROJECT_DECL 可覆盖(测试隔离 / 容器内挂载点不同)。
+    """
+    p = os.environ.get("OC_PROJECT_DECL")
+    if p:
+        return os.path.abspath(os.path.expanduser(p))
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return os.path.join(repo, "project", ".gen", "projects.v1.json")
+
+
+def declarations():
+    """slug → 声明字段 dict。读不到(裸 checkout / 未生成 / 坏 JSON)→ {}。
+
+    **静默降级**是刻意的:声明层是增量,缺了只是拿不到 title/description,
+    不该让"目录→slug 反查"这条核心路径挂掉。
+    """
+    import json
+    try:
+        with open(decl_path(), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for d in (data.get("projects") or []):
+        s = d.get("slug")
+        if s:
+            out[s] = {k: v for k, v in d.items() if k in _DECL_FIELDS and v is not None}
+    return out
+
+
 # ── 注册表 API ───────────────────────────────────────────────────────────────
 
-def read(slug):
-    """读 <slug>/project.yaml → dict,不存在返回 None。"""
+def read(slug, _decls=None):
+    """读 <slug>/project.yaml → dict,**未物化到本手则返回 None**(语义不变:
+    projects_sync 靠它判"要不要 seed")。物化了则叠加声明层,声明优先。"""
     if not slug:
         return None
-    return _load_yaml(yaml_path(slug))
+    rec = _load_yaml(yaml_path(slug))
+    if rec is None:
+        return None
+    decl = (declarations() if _decls is None else _decls).get(slug)
+    if decl:
+        rec = dict(rec)
+        rec.update(decl)          # 声明层优先(ADR 0069:声明是权威,物化是缓存)
+    return rec
 
 
 def write(slug, data):
-    """写 <slug>/project.yaml(创建目录)。data 至少含 slug;board 默认=slug。"""
-    d = dict(data)
+    """写 <slug>/project.yaml(创建目录)。data 至少含 slug;board 默认=slug。
+
+    写前剥掉只属声明层的字段(ADR 0069 单向下行):read() 会把它们合并进来,
+    若原样写回就等于把声明复制进物化层,两层各揣一份 = 漂移复发。"""
+    d = {k: v for k, v in data.items() if k not in _DECL_ONLY}
     d.setdefault("slug", slug)
     d.setdefault("board", d["slug"])
     d.setdefault("remote", False)
@@ -175,19 +248,30 @@ def ensure(slug, **fields):
 
 
 def list_all():
-    """所有项目 record(读每个 <slug>/project.yaml)。projects/ 不存在 → []。"""
+    """**名册全集** = 本手物化的 ∪ 声明层声明的(ADR 0069 按需物化)。
+
+    声明了但本手没物化的项目照样在册,只是没有 local_workdir/substrate —— 下游
+    (records_sweep 的 drift/sweep 等)本就按"无本地句柄即跳过"处理,不受影响。
+    """
+    decls = declarations()
+    out, seen = [], set()
     r = root()
-    if not os.path.isdir(r):
-        return []
-    out = []
-    for slug in sorted(os.listdir(r)):
-        d = os.path.join(r, slug)
-        if not os.path.isdir(d):
-            continue
-        rec = read(slug) or {"slug": slug, "board": slug, "remote": False}
-        rec.setdefault("slug", slug)
+    if os.path.isdir(r):
+        for slug in sorted(os.listdir(r)):
+            if not os.path.isdir(os.path.join(r, slug)):
+                continue
+            rec = read(slug, _decls=decls)
+            if rec is None:                       # 目录在但没 project.yaml
+                rec = {"slug": slug, "board": slug, "remote": False}
+                rec.update(decls.get(slug) or {})
+            rec.setdefault("slug", slug)
+            seen.add(slug)
+            out.append(rec)
+    for slug in sorted(set(decls) - seen):        # 声明了、本手未物化
+        rec = {"slug": slug, "board": slug, "remote": False}
+        rec.update(decls[slug])
         out.append(rec)
-    return out
+    return sorted(out, key=lambda x: x.get("slug") or "")
 
 
 def _norm(p):

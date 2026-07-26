@@ -116,14 +116,34 @@ last_reconciled: "2026-07-26"
 
 ## 7. 现状与缺口
 
-**已落地**:`project/core/`(4 条种子声明)· schema · validate(8 条)· `.gen/projects.v1.json`。
+**已落地**:`project/core/`(4 条种子声明)· schema · validate(8 条)· `.gen/projects.v1.json`
+· **`projects_registry` 合并读**(阶段 2)。
 
-**未落地**(ADR 0069 落地阶段 2–5):
+合并读的实现要点(三条都是实现时才看清的):
+
+1. **读 `.gen` 不读 `core/`** —— `.gen/projects.v1.json` 是纯 JSON,stdlib 可读;
+   `core/<slug>.yaml` 带 `description: >` 块标量,解它要引 pyyaml,而
+   `projects_registry` 有**零依赖纪律**(`project.py` 靠它做目录→slug 反查)。
+   这也与 team 同构:webui 读 `team/.gen/roster.v1.json`,不各自解析 core。
+2. **`read()` 语义不变** —— 仍 = "该项目在这只手上物化了没有"(未物化 → None)。
+   `projects_sync` 靠它判"要不要 seed",改了就不再 seed。物化了才叠声明(声明优先)。
+   `list_all()` 则升为**名册全集 = 物化 ∪ 声明**—— 声明了但本手未物化的项目照样在册。
+3. **写时剥离声明字段**(`_DECL_ONLY`)—— `ensure()` 先 `read()` 再 `write()`,而 `_dump_yaml`
+   有一条"保留 `_FIELDS` 之外的自定义键"的向前兼容逻辑 —— 不剥就会把 title/category/
+   description 写回 project.yaml,**两层各採一份 = 漂移复发**。自检盯死了这一条。
+
+> 阶段 2 推翻了 ADR 原先写的「`_FIELDS` 扩 title/category/exposure」—— 那正是第 3 条要防的事。
+> ADR 落地阶段 ② 已按实现修正。
+
+**副作用(零改动得来)**:`title` / `category` / `exposure` 三字段至此**真的有源了** ——
+它们经 `list_all()` 流进 `dumper/adapters/projects.py`,再经 `whitelist.project_record`
+的构造式白名单进快照。**dumper 一行未改**。`description` 仍被白名单挡在外(不在
+`PROJECT_KEYS` 里),符合当前契约。
+
+**未落地**(ADR 0069 落地阶段 3–5):
 
 | 缺口 | 影响 |
 |---|---|
-| `projects_registry` 合并读声明层 | 下游仍读旧路径,声明层暂时"只可 review、未被消费" |
-| `_FIELDS` 扩 `title`/`category`/`exposure` | 三层漂移的收敛点尚未闭合 |
 | dumper 放行 `description`(受 exposure 门控) | 公网快照仍无路由面 |
 | `materialize/compile/<hand>/` 各手物化器 | 物化仍是隐式的(靠 oc-init / SessionStart 钩子零散完成) |
 | doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |

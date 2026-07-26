@@ -28,6 +28,8 @@ def main():
     os.environ["HERMES_WEBUI_STATE_DIR"] = os.path.join(tmp, "webui")
     os.environ["OC_WORKSPACE_ROOT"] = os.path.join(tmp, "workspace")
     os.environ["HERMES_HOME"] = tmp   # 隔离 _hermes_home()(materialize 写 profiles 目录),不碰真 hermes-home
+    # ADR 0069:声明层也得隔离 —— 否则 list_all() 会把真 repo 的 project/.gen 并进来。
+    os.environ["OC_PROJECT_DECL"] = os.path.join(tmp, "projects.v1.json")
     os.makedirs(os.environ["OC_WORKSPACE_ROOT"], exist_ok=True)
 
     import projects_registry as reg
@@ -62,6 +64,40 @@ def main():
           reg.slug_for_workdir("/workspace/monge-ai"))
     check("slug_for_workdir 未注册 → None", reg.slug_for_workdir("/nope/x") is None,
           reg.slug_for_workdir("/nope/x"))
+
+    # ── 1b. 声明层合并读(ADR 0069)───────────────────────────────
+    check("无声明文件 → declarations() 静默降级为 {}", reg.declarations() == {}, reg.declarations())
+
+    json.dump({"schema_version": 1, "projects": [
+        {"slug": "monge-ai", "board": "monge-ai", "title": "Monge AI",
+         "category": "venture", "division": "product", "exposure": "private",
+         "description": "传统蒙古文方向的 AI 产品"},
+        {"slug": "declared-only", "board": "declared-only", "title": "Declared Only",
+         "category": "lab", "exposure": "public", "description": "声明了但本手未物化"},
+    ]}, open(os.environ["OC_PROJECT_DECL"], "w", encoding="utf-8"), ensure_ascii=False)
+
+    rm = reg.read("monge-ai")
+    check("read 叠上声明字段(title/category/description)",
+          rm.get("title") == "Monge AI" and rm.get("category") == "venture"
+          and "蒙古文" in (rm.get("description") or ""), rm)
+    check("read 仍保留物化层字段(local_workdir)",
+          rm.get("local_workdir") == "/workspace/monge-ai", rm.get("local_workdir"))
+    check("read 对未物化项目仍返回 None(projects_sync 靠它判 seed)",
+          reg.read("declared-only") is None, reg.read("declared-only"))
+
+    slugs2 = sorted(x["slug"] for x in reg.list_all())
+    check("list_all = 物化 ∪ 声明(按需物化)",
+          slugs2 == ["declared-only", "mogo-remote", "monge-ai"], slugs2)
+    donly = [x for x in reg.list_all() if x["slug"] == "declared-only"][0]
+    check("声明-only 条目带声明字段、无本地句柄",
+          donly.get("exposure") == "public" and not donly.get("local_workdir"), donly)
+
+    # ★ 单向下行:声明字段绝不回灌 project.yaml(否则两层各採一份 = 漂移复发)
+    reg.ensure("monge-ai", note="roundtrip")
+    raw = open(reg.yaml_path("monge-ai"), encoding="utf-8").read()
+    check("ensure 后 project.yaml 不含声明字段(title/category/description/exposure)",
+          all(k not in raw for k in ("title:", "category:", "description:", "exposure:")), raw)
+    check("剥离后物化字段完好", "local_workdir: /workspace/monge-ai" in raw, raw)
 
     # ── 2. 项目记忆落到 projects/<slug>/memory.md(不在 memories/)──────────
     mp = mem._project_file("monge-ai")
