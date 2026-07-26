@@ -35,26 +35,38 @@ last_reconciled: "2026-07-26"
 
 > 只在核心机执行。这台是**唯一真相源**。
 
-## A1. 拉取代码 + 起 brain-mcp
+## A1. 拉取代码 + 起 brain-mcp + 生成装备
 
 ```bash
 cd ~/one-creator && git pull
 
-# brain-mcp 已在 compose 里;ADR 0072 新增两条只读路由(/cockpit/snapshot·/cockpit/health)
-# 与审计中间件,随代码生效,无需改 compose
+# brain-mcp 已在 compose 里;ADR 0072 新增只读路由(/cockpit/* · /admission)与审计中间件,
+# 随代码生效,无需改 compose
 docker compose up -d brain-mcp
 
+# ★ 生成手的装备(oc join 拉的就是它)—— 不能省
+python3 team/materialize/serve/build_bundle.py
+ls -la team/.gen/bundles/     # 必须看到 cc.tar.gz / codex.tar.gz + 各自的 .manifest.json
+
 # 自检(离线,不需要网络)
-python3 brain-mcp/serve/cockpit_routes.py     # 快照构建器 + 9 个源
+python3 brain-mcp/serve/cockpit_routes.py      # 快照构建器 + 9 个源
+python3 brain-mcp/serve/admission_routes.py   # 准入清单端点
 python3 brain-mcp/gate/audit.py               # 审计旁路
 python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 ```
+
+> ⚠️ **`team/.gen/bundles/` 在 `.gitignore` 里 —— 产物不入库,`git pull` 拉不来。**
+> 不生成的话 `/bundle/<hand>` 永远 404,接入页第 2 步 `oc join` 直接死在拉装备。
+> 而 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
+> 于是一切看起来正常,直到第一个人接入才炋。所以这里显式跑并 `ls` 确认。
 
 ## A2. 确认端点活着
 
 ```bash
 curl -s http://127.0.0.1:8932/cockpit/health          # → ok
 curl -s http://127.0.0.1:8932/cockpit/snapshot | head -c 200
+curl -s http://127.0.0.1:8932/admission              # → {"keys":[...]}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8932/bundle/cc   # → 200(404 = A1 的 build_bundle 没跑)
 ```
 
 ## A3. 打 tailnet tag
