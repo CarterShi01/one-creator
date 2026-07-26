@@ -1,0 +1,141 @@
+---
+doc: design
+title: "项目声明层 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 与 team 同构"
+status: current
+adrs: ["0069", "0066", "0065", "0041", "0040", "0039", "0004"]
+last_reconciled: "2026-07-26"
+---
+
+# 项目声明层
+
+> 当前状态:**声明层已落地**(core/ + schema + validate + .gen);运行态与物化层的合并读、
+> 各手物化器为目标态(ADR 0069 落地阶段 2–5)。行为以代码为准。
+>
+> 一句话:**声明在 repo(单向下行)· 运行态在 server(横向同步)· 物化在每只手(可弃)。**
+
+## 1. 为什么要有这一层
+
+`team/` 早就是两层的 —— [`team/core/roster.yaml`](../../team/core/roster.yaml) 是声明,
+`hermes-home/profiles/<role>/` 是运行态。project 却把两半都塞进了 `hermes-home/projects/`,
+这是不对称的根源。
+
+代价是实打实的:`title` / `category` / `exposure` 三个字段已经写进
+[`dumper/whitelist.py`](../../dumper/whitelist.py) 的 `PROJECT_KEYS` 和 oc-cockpit 的
+`ProjectRecord` 契约,而 [`brain-mcp/registry/projects_registry.py`](../../brain-mcp/registry/projects_registry.py)
+的 `_FIELDS` 至今不认这三个键。这个漂移能悄悄存在数日没人发现,正因为项目名册**没有 schema、
+没有 CI、没有 diff 可 review** —— team 侧同类漂移由 `validate_roster.py` 编译期拦死。
+
+更硬的一条:把项目翻成 `exposure: public` 是**单向门**(已出境的内容收不回来),这种动作
+此前走的是一次无审查的 `ensure()` 调用。
+
+## 2. 三层职责
+
+```
+① 声明   project/core/<slug>.yaml          慢变 · 人写 · 可 review · CI 拦漂移 · 单向下行
+     slug · title · category · description(★路由面)· division · exposure · board
+
+② 运行态  brain-mcp(私域 / 公网同一套 server)  快变 · 机器写 · 横向同步
+     memory · squad · 卡 / 实例 / 消耗         exposure 决定该项目出不出私域
+
+③ 物化   每手一份 · 可弃 · 随时重建
+     hermes:      hermes-home/projects/<slug>/    local_workdir · substrate · git_remote · note
+     claude-code: <workdir>/.oc/ + ~/.claude/
+     codex:       <workdir>/.oc/ + AGENTS.md 段
+     copilot:     AGENTS.md / .github/copilot-instructions.md
+```
+
+**为什么 `hermes-home/projects/` 是物化落点而不是真相源**:Hermes 在
+[`team/core/hands.yaml`](../../team/core/hands.yaml) 里与 `claude-code`/`codex` 平级,
+`gen-profiles.py` 把 team 物化到 `hermes-home/profiles/<role>/`,与 `cc/apply.sh` 物化到
+`~/.claude/` 是同一件事的三个投影。Hermes 没有特权 —— 那么按同构,项目物化到 Hermes 上的
+落点也就只是"其中一手的落点"。
+
+**为什么 `local_workdir` / `substrate` 属于第 ③ 层**:同一个项目在 Hermes 容器里是
+`/workspace/monge-ai`,在 Windows 上是 `C:\...\monge-ai`;`substrate` 是从**某台机上的**
+`.git` 状态推导的观测。它们是"这只手对这个项目的本地绑定",不是项目的全局属性。
+
+## 3. 目录布局(与 team 严格对称)
+
+| project/ | 对应 team/ | 职责 |
+|---|---|---|
+| `core/<slug>.yaml` | `core/roster.yaml` | 声明源 |
+| `core/project.schema.json` | `core/resources.schema.json` | 形校验 |
+| `core/labels.yaml` | `core/labels.yaml` | 闭集值域 |
+| `.gen/projects.v1.json` | `.gen/roster.v1.json` | 派生扁平视图,下游唯一读点 |
+| `materialize/model/project_resolver.py` | `materialize/model/roster_resolver.py` | 读取 + 归一 |
+| `materialize/model/validate_projects.py` | `materialize/model/validate_roster.py` | 一致性闸 |
+| `materialize/compile/views/gen-projects-view.py` | `materialize/compile/views/gen-roster-view.py` | 视图生成 |
+| `materialize/compile/<hand>/`(**待建**) | `materialize/compile/{cc,codex,hermes}/` | 各手物化器 |
+
+## 4. 字段契约
+
+| 字段 | 必填 | 语义 |
+|---|---|---|
+| `slug` | ✓ | 规范化标识 = 看板名 = 记忆 namespace = team labels 的 `project` 轴取值。**必须 == 文件名** |
+| `title` | ✓ | 短标题(人读,面板列表) |
+| `category` | ✓ | `os`/`venture`/`knowledge`/`growth`/`ops`/`lab`,值域见 `core/labels.yaml` |
+| `description` | ✓ | ★**唯一路由面** —— 被读来做派发决策的那句话。与 team roster 的 description 同职 |
+| `division` | | 归属职能,值域**转指** `team/core/labels.yaml`(组织树只有一棵) |
+| `exposure` | | `private`(缺省)/ `public`。**单向门** |
+| `board` | | 看板名,缺省 = slug |
+
+`description` vs `note`:`description` 是路由面,慢变、需 review、随 exposure 出境;
+`note` 是私域自由备注(可能含敏感信息),留在物化层,**永不出境**。
+
+### 为什么没有 `plane`
+运行态住哪是**手的属性**(手在私域连私域 brain-mcp,手在公网连公网 server —— 同一套 server
+的两个部署),不是项目的属性。公网那份上有哪些项目 = `exposure: public` 的项目,是 exposure
+的**导出**,不是独立声明。加 `plane` 会造出 `exposure: private + plane: public` 这种非法组合。
+
+## 5. 校验闸(`validate_projects.py`)
+
+| # | 不变式 | 级别 |
+|---|---|---|
+| 1 | 每个 `<slug>.yaml` 过 `project.schema.json` | ✗ |
+| 2 | 文件名 stem == `slug`,且 slug 合 `SLUG_RE` | ✗ |
+| 3 | `category` ∈ project labels;`division` ∈ team labels | ✗ |
+| 4 | `board` 唯一(两个项目共用 board 会串看板) | ✗ |
+| 5 | **交叉一致性**:`team/core/labels.yaml` 的 `project` 轴取值(去 `*`)⊆ 已声明 slugs | ✗ |
+| 6 | `description` 含 `TODO` = 路由面空着,派发器实质看不见该项目 | ⚠ |
+| 7 | 列出所有 `exposure: public`(单向门必须常在视野里) | ⚠ |
+| 8 | `hermes-home/projects/<slug>/` 存在但无声明 → 未声明项目(**软门,不阻断**) | ⚠ |
+
+第 5 条是本层最有价值的门:`team/core/labels.yaml` 的 `project` 轴此前是一份**手抄的项目
+名册**,现在被钉死在声明层上,两份真相不再各行其是。
+
+## 6. 不变式
+
+1. **声明单向下行**:`project/core/` → 各手。任何物化落点(`hermes-home/projects/`、`.oc/`、
+   `~/.claude/`)都是可弃副本,**不得回写声明**。
+2. **运行态横向同步,不经声明层**:memory/squad 走 bus / MCP;要上浮成声明需显式 ack
+   (同 team 的 `/learn` 回流纪律)。
+3. **`exposure` 是单向门**:改回 `private` 只停止后续同步,已出境内容收不回来。
+   **`git revert` 不等于内容收回** —— 声明在 git 里容易让人误以为可撤销,面板必须明说。
+4. **`oc-init` 不写声明层**:它只写物化落点。这样暴露的 Windows Server VPS(对 repo 只读)
+   仍能接入项目。
+
+## 7. 现状与缺口
+
+**已落地**:`project/core/`(4 条种子声明)· schema · validate(8 条)· `.gen/projects.v1.json`。
+
+**未落地**(ADR 0069 落地阶段 2–5):
+
+| 缺口 | 影响 |
+|---|---|
+| `projects_registry` 合并读声明层 | 下游仍读旧路径,声明层暂时"只可 review、未被消费" |
+| `_FIELDS` 扩 `title`/`category`/`exposure` | 三层漂移的收敛点尚未闭合 |
+| dumper 放行 `description`(受 exposure 门控) | 公网快照仍无路由面 |
+| `materialize/compile/<hand>/` 各手物化器 | 物化仍是隐式的(靠 oc-init / SessionStart 钩子零散完成) |
+| doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |
+
+**待创始人补**:`monge-ai` / `idea-factory` 的 `description` 与 `division`;
+`notebook-manager` 与 `hermes-home/memories` 的分工边界。这三条现在是 `TODO` 占位,
+validate 每次都会 ⚠ 提醒。
+
+## 8. 相关
+
+- 决策史:[ADR 0069](../adr/0069-project-declaration-layer-three-tier-separation.md)
+- 物化落点的既有定义:[per-project-home.md](per-project-home.md)(ADR 0039/0041,本文把它的
+  "脑侧权威"重述为"Hermes 这只手的物化落点")
+- 出境分级:[cross-domain-data-plane.md](cross-domain-data-plane.md)(ADR 0066,🟡 draft)
+- team 侧的同构范式:[team-layout.md](team-layout.md) · [team-meta-model.md](team-meta-model.md)

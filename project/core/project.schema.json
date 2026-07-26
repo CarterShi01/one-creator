@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://one-creator/project/schema/project.schema.json",
+  "title": "project declaration (项目声明层)",
+  "description": "一个项目的**慢变声明**:身份 + 路由面 + 出境分级。人写、可 review、单向下行到各手。**运行态不在这里** —— local_workdir/substrate/git_remote 是每手的物化产物(hermes-home/projects/<slug>/、<workdir>/.oc/),memory/squad 是横向同步的运行态。见 ADR 0069。",
+  "type": "object",
+  "required": [
+    "slug",
+    "title",
+    "category",
+    "description"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "description": "项目规范化标识,= 看板名 = 记忆 namespace = team labels 的 project 轴取值。必须与文件名一致(validate_projects 校验)。",
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "title": {
+      "description": "短标题(人读,面板列表用)。一行,不换行。",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "category": {
+      "description": "项目性质(值域 = project/core/labels.yaml.dimensions.category)。",
+      "type": "string"
+    },
+    "description": {
+      "description": "★唯一路由面 —— 给人和 agent 判断『这活该不该派到这个项目』。与 team roster 的 description 同职:它是被读来做决策的那句话,不是装饰。必填。",
+      "type": "string",
+      "minLength": 1
+    },
+    "division": {
+      "description": "归属职能(值域 = team/core/labels.yaml.dimensions.division,组织树只有一棵)。可缺省 = 未归属。",
+      "type": "string"
+    },
+    "exposure": {
+      "description": "声明出不出私域(ADR 0066)。缺省 private。**单向门**:改回 private 只停止后续同步,已出境内容收不回来。",
+      "type": "string",
+      "enum": ["private", "public"],
+      "default": "private"
+    },
+    "board": {
+      "description": "看板名。缺省 = slug;只在历史原因导致看板名与 slug 不同时才显式写。",
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    }
+  }
+}

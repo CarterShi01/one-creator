@@ -1,0 +1,9 @@
+# project/core/idea-factory.yaml — 声明层(慢变、人写)。运行态见各手物化落点,ADR 0069。
+slug: idea-factory
+title: Idea Factory
+category: lab
+exposure: private
+description: >
+  TODO(创始人补):点子工厂 —— ADR 0065 把它举为"会跑的东西"的例子之一。本条目由
+  team/core/labels.yaml 的 project 轴既有取值补录成声明,**描述与 division 尚未填**。
+  description 是唯一路由面,空着等于这个项目对派发器不可见。

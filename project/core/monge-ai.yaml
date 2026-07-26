@@ -1,0 +1,9 @@
+# project/core/monge-ai.yaml — 声明层(慢变、人写)。运行态见各手物化落点,ADR 0069。
+slug: monge-ai
+title: Monge AI
+category: venture
+exposure: private
+description: >
+  TODO(创始人补):对外产品 / 创业线。本条目由 team/core/labels.yaml 的 project 轴既有取值
+  补录成声明,**描述与 division 尚未填**。description 是唯一路由面 —— 空着等于这个项目对
+  派发器不可见,请补一句"它是什么、当前阶段在做什么、什么活该派到这"。

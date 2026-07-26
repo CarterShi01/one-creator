@@ -69,6 +69,7 @@ last_reconciled: "2026-06-18"
 | [`opc-cockpit.md`](opc-cockpit.md) | OPC Cockpit — 带宽有界的感知+动作 tip · 四频道 IA(消息/项目/团队/基础设施)· 一切皆项目 · 系统导航 bot — 🟡draft | 0062 · 0063 · 0064 · 0065 |
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
+| [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 与 team 同构 | 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 |
 | [`system-model.md`](system-model.md) | OC 系统模型 — 总览(章节地图) | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 |
 | [`team-memory-bus-sync.md`](team-memory-bus-sync.md) | bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单 — 🟡draft | 0055 · 0062 · 0063 · 0064 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |

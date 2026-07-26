@@ -1,0 +1,12 @@
+# project/core/notebook-manager.yaml — 声明层(慢变、人写)。运行态见各手物化落点,ADR 0069。
+slug: notebook-manager
+title: Notebook Manager
+category: knowledge
+division: knowledge
+exposure: private
+description: >
+  笔记 / 知识库仓库及其管理机制 —— SilverBullet 承载的 notebook 内容与其备份链
+  (host-cron-notebook-backup → notebook-manager repo)。涉及知识沉淀、笔记结构、
+  备份恢复的活派到这里。
+  TODO(创始人确认):本描述由 infra/system.yaml 的 notebook 条目反推,请校正职责边界
+  —— 它与 hermes-home/memories(大脑记忆)的分工需要一句话写死。

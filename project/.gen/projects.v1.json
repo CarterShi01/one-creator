@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "source": "project/core/<slug>.yaml",
+  "projects": [
+    {
+      "slug": "idea-factory",
+      "board": "idea-factory",
+      "title": "Idea Factory",
+      "category": "lab",
+      "description": "TODO(创始人补):点子工厂 —— ADR 0065 把它举为\"会跑的东西\"的例子之一。本条目由 team/core/labels.yaml 的 project 轴既有取值补录成声明,**描述与 division 尚未填**。 description 是唯一路由面,空着等于这个项目对派发器不可见。",
+      "exposure": "private"
+    },
+    {
+      "slug": "monge-ai",
+      "board": "monge-ai",
+      "title": "Monge AI",
+      "category": "venture",
+      "description": "TODO(创始人补):对外产品 / 创业线。本条目由 team/core/labels.yaml 的 project 轴既有取值 补录成声明,**描述与 division 尚未填**。description 是唯一路由面 —— 空着等于这个项目对 派发器不可见,请补一句\"它是什么、当前阶段在做什么、什么活该派到这\"。",
+      "exposure": "private"
+    },
+    {
+      "slug": "notebook-manager",
+      "board": "notebook-manager",
+      "title": "Notebook Manager",
+      "category": "knowledge",
+      "description": "笔记 / 知识库仓库及其管理机制 —— SilverBullet 承载的 notebook 内容与其备份链 (host-cron-notebook-backup → notebook-manager repo)。涉及知识沉淀、笔记结构、 备份恢复的活派到这里。 TODO(创始人确认):本描述由 infra/system.yaml 的 notebook 条目反推,请校正职责边界 —— 它与 hermes-home/memories(大脑记忆)的分工需要一句话写死。",
+      "exposure": "private",
+      "division": "knowledge"
+    },
+    {
+      "slug": "one-creator",
+      "board": "one-creator",
+      "title": "One-Creator",
+      "category": "os",
+      "description": "超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、 hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源 就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(team/ · project/ · infra/ · dumper/ · brain-mcp/),涉及\"OS 本身怎么运转\"的活派到这里。",
+      "exposure": "private",
+      "division": "engineering"
+    }
+  ]
+}
