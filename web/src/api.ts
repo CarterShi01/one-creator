@@ -57,7 +57,7 @@ export function ask(q: string): Promise<AskResult> {
 
 /**
  * 意图草案 —— 形状**由私域 `dumper/intents.py` 决定**,不是前端说了算。
- * 契约镜像见 `opc/contract/intent.ts`;改字段先回私域对齐。
+ * 契约镜像见 `contract/intent.ts`;改字段先回私域对齐。
  */
 export interface IntentDraft {
   target: "team" | "memory";

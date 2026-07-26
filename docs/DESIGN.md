@@ -1,11 +1,11 @@
 ---
 doc: design-overview
-title: "OPC Cockpit 设计总览 — 四正交频道 · 两条数据流 · bus 定义 · 构建路径"
+title: "OC Cockpit 设计总览 — 四正交频道 · 两条数据流 · bus 定义 · 构建路径"
 status: living
 date: 2026-07-25
 ---
 
-# OPC Cockpit 设计总览
+# OC Cockpit 设计总览
 
 > **这份文档是什么**:`oc-cockpit` 是**实现仓库**(装两个服务)。设计**权威在 one-creator**——
 > 本文不重述 ADR 的推理,而是把散落在权威里的结论收成一个**完整故事**,让打开本仓库的人一眼看懂
@@ -102,13 +102,14 @@ date: 2026-07-25
 ## 5. 仓库结构:一机两独立服务(ADR-0064)
 
 ```text
-oc-cockpit/                本实现仓库
-  opc/                     服务一:Cockpit 面板 + bot
-    web/                   Next.js 14 App Router · 四频道前端
-      app/(messages|projects|team|infra)/   四频道页 + 常驻焦点顶条
-      lib/channels.ts      四频道投影层(读同一份 latest.json,不新增数据源)
-      lib/snapshot.ts      读 bus brain 分支的 latest.json
-  teamsvc/                 服务二:team 资源服务(ADR-0064,未建)
+oc-cockpit/                本实现仓库(五个包平级在根,不再套 opc/ 一层 ——
+                           仓库名已是 oc-cockpit,再套一层是重复;且 ADR-0064 的
+                           两个服务本就平级,套进同一层会把那个平级关系做没)
+  api/                     服务一:Cockpit 面板 + bot(REST,给浏览器)
+  web/                     面板前端 · Vite + React · 四频道
+  team-service/            服务二:team 资源服务(bundle 带准入分发)
+  contract/                两侧共用的契约:cockpit(read-model)· snapshot · intent
+  shared/                  两服务共用的那一点点代码:admission(准入)
   docs/ · PLAN.md · FIELD-MAP.md
 
 one-creator/dumper/        私域侧(在 one-creator 仓库,受"只读其他目录"约束)
@@ -116,7 +117,7 @@ one-creator/dumper/        私域侧(在 one-creator 仓库,受"只读其他目�
   adapters/ · whitelist.py · intents.py · fixtures/
 ```
 
-**两个服务同仓但独立**:不共享进程、不互相 import(CI 应守 `opc/`↔`teamsvc/` 零互相 import)。
+**两个服务同仓但独立**:不共享进程、不互相 import(CI 应守 `api/`↔`team-service/` 零互相 import)。
 分开的理由:载体(git 快照 vs HTTP bundle)、受众(创始人一人 vs 其他的手)、内容量级都不同,
 合并会让消毒边界糊掉。
 

@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   server: {
-    // 开发期把 /api 转给本机面板服务(opc/api)。生产是同机 nginx 同源,不走这里。
+    // 开发期把 /api 转给本机面板服务(api/)。生产是同机 nginx 同源,不走这里。
     proxy: {
       '/api': {
         target: process.env.OC_API_ORIGIN ?? 'http://localhost:8787',

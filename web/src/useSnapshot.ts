@@ -52,7 +52,7 @@ function describe(e: unknown): string {
   if (e.status === 401) return "准入被拒:缺少或无效的 token";
   // 0 = fetch 都没成功;502/503/504 = 反代活着但后面的面板服务没起来
   if (e.status === 0 || (e.status >= 502 && e.status <= 504)) {
-    return `面板服务不可达(${e.status || "网络中断"})—— 确认 opc/api 是否在跑`;
+    return `面板服务不可达(${e.status || "网络中断"})—— 确认 api 服务是否在跑`;
   }
 
   const detail =

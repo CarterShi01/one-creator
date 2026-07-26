@@ -1,7 +1,7 @@
-# opc/api — Cockpit 面板服务
+# api — Cockpit 面板服务
 
-ADR-0064 定的**一机两服务**里的第一个(另一个是 team 资源服务)。两者同仓但**独立进程、不互相 import**,
-只共用 `opc/contract/`(read-model 契约)与准入逻辑。合并会糊掉消毒边界——载体、受众、内容量级都不同。
+ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)。两者**同仓平级、互不 import**,
+只共用 `contract/`(read-model 与意图契约)与 `shared/`(准入)。合并会糊掉消毒边界——载体、受众、内容量级都不同。
 
 ## 它是什么 / 不是什么
 

@@ -1,6 +1,6 @@
 ---
 doc: plan
-title: "OPC Cockpit 执行计划 — 两条流、里程碑、契约、机器边界"
+title: "OC Cockpit 执行计划 — 两条流、里程碑、契约、机器边界"
 status: draft
 date: 2026-07-25
 authority:
@@ -11,7 +11,7 @@ authority:
   - "one-creator: docs/design/install-architecture.md §2.1"
 ---
 
-# OPC Cockpit 执行计划
+# OC Cockpit 执行计划
 
 ## 0. 这份文档是什么
 
@@ -128,8 +128,10 @@ authority:
 - **同步节奏**:bus **10 分钟**一次。飞书推送是以后的事,现在不绑。
 - **bot 底座**:**只吃 bus 快照 + 公网就近调用的 LLM**。**不复用 Hermes persona、不回连私域**
   (ADR-0063;`opc-cockpit.md` §3.4 原"复用 Hermes 创始人 persona(:8932)"已作废)。bot 因此没有人格皮。
-- **包分层**:照 `opc-cockpit.md` §9 的 `opc/` 树(`domain / adapters / projections / api / web`),
-  `opc/` 是本 repo 的包根。
+- **包分层**:**五个包平级在仓库根**(`api / web / team-service / contract / shared`),
+  **不再套 `opc/` 一层**(创始人定,2026-07-26)。两个理由:仓库名已是 `oc-cockpit`,
+  再套一层同名目录是重复;且 ADR-0064 的两个服务本就平级,套进同一层会把那个平级关系做没。
+  (OPC = 创业场景,按使命段已降为**子项**;顶层是 OC = 超级个体本身。)
 - **one-creator 侧的落点:全部收拢在一级目录 `dumper/`**(创始人定,2026-07-25)。
   它是**脑 ↔ 面板经 bus 交互的唯一集合地**;M1a/M1b 的代码、白名单、fixture 都只住这里。
 
@@ -217,7 +219,7 @@ bus 是**私有**仓库,故两台机都必须持有访问凭据。**怎么发这
 **前端结构**:
 
 ```text
-opc/web/
+web/
   app/
     layout.tsx          常驻焦点顶条 + 四频道 tab 导航(已有 layout 扩展)
     (channels)/
@@ -266,13 +268,15 @@ opc/web/
 ### 8.2 仓内布局(两服务不互相 import)
 
 ```text
-opc/         服务一:Cockpit(面板 + bot)—— §1–§8
-teamsvc/     服务二:team 资源服务(bundle 只读端点 + 准入 + 推荐回流)
-shared/      仅准入/配置等极少量共用代码,保持极薄;禁止业务逻辑下沉
+api/          服务一:Cockpit(面板 + bot)—— §1–§8
+web/          面板前端(Vite + React)
+team-service/ 服务二:team 资源服务(bundle 只读端点 + 准入 + 推荐回流)
+contract/     两侧共用契约:cockpit(read-model)· snapshot · intent
+shared/       仅准入/配置等极少量共用代码,保持极薄;禁止业务逻辑下沉
 deploy/      两个独立单元(systemd/compose 各一),不合进一个进程
 ```
 
-**CI 应守一条**:`opc/` 与 `teamsvc/` 之间**零互相 import**。
+**CI 应守一条**:`api/` 与 `team-service/` 之间**零互相 import**。
 
 ### 8.3 里程碑(T 线,与 M 线并行)
 

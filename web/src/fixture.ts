@@ -31,7 +31,7 @@ export const fixture = {
   },
 
   focus: {
-    mainline: "OPC Cockpit Phase 1 落地",
+    mainline: "OC Cockpit Phase 1 落地",
     weekly: ["oc-cockpit 前端 v2 M1–M4", "线 B 公网端点落 oc-cockpit", "infra recon 补齐硬件/账号"],
     notdoing: ["飞书推送", "秒级实时", "work 看板实时同步"],
   },
