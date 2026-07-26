@@ -55,11 +55,17 @@ export function ask(q: string): Promise<AskResult> {
   return call<AskResult>("/api/ask", { method: "POST", body: JSON.stringify({ q }) });
 }
 
+/**
+ * 意图草案 —— 形状**由私域 `dumper/intents.py` 决定**,不是前端说了算。
+ * 契约镜像见 `opc/contract/intent.ts`;改字段先回私域对齐。
+ */
 export interface IntentDraft {
   target: "team" | "memory";
-  op: "append" | "upsert";
-  path: string;
-  payload: Record<string, unknown>;
+  /** 提案正文(≤20000)。memory 会经 memory_tools.write 落盘;team 落推荐台账。 */
+  content: string;
+  /** memory 必填:逐项目记忆的项目 slug。team 可省。 */
+  slug?: string;
+  title?: string;
 }
 
 export function submitIntent(draft: IntentDraft): Promise<{ id: string; state: "submitted" }> {

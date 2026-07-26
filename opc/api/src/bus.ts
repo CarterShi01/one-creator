@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { config } from "./config.js";
 import type { BrainSnapshot } from "../../contract/snapshot.js";
-import type { PendingIntent } from "./project.js";
+import type { Intent } from "../../contract/intent.js";
 
 const run = promisify(execFile);
 
@@ -51,7 +51,7 @@ export async function readSnapshot(): Promise<BrainSnapshot> {
 export interface PendingQueue {
   schema_version: number;
   scope: string[];
-  pending: PendingIntent[];
+  pending: Intent[];
 }
 
 const EMPTY_QUEUE: PendingQueue = { schema_version: 1, scope: ["team", "memory"], pending: [] };
@@ -72,7 +72,7 @@ export async function readPending(): Promise<PendingQueue> {
  * `pending` **始终是全量未确认项**——覆盖推送因此不丢意图:私域应用后回写 `applied_intents`,
  * 公网下次写时才把已确认项剔除(PLAN §4.2)。
  */
-export async function submitIntent(intent: PendingIntent): Promise<void> {
+export async function submitIntent(intent: Intent): Promise<void> {
   await git(["fetch", "origin", "cockpit"]);
   await git(["checkout", "cockpit"]);
   await git(["reset", "--hard", "origin/cockpit"]);

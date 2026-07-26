@@ -17,6 +17,7 @@ import type {
   InfraAtom,
   ProjectRecord,
 } from "../../contract/snapshot.js";
+import type { Intent } from "../../contract/intent.js";
 
 /**
  * 投影层 —— 私域快照(按真相源组织)→ read-model(按创始人注意力组织)。
@@ -48,16 +49,7 @@ const DOMAIN_LABEL: Record<string, string> = {
 
 const RANK: Record<Severity, number> = { critical: 3, high: 2, info: 1, ok: 0 };
 
-export interface PendingIntent {
-  id: string;
-  target: "team" | "memory";
-  op?: string;
-  path?: string;
-  payload?: Record<string, unknown>;
-  submitted_at?: string;
-}
-
-export function project(snap: BrainSnapshot, pending: PendingIntent[] = []): CockpitSnapshot {
+export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSnapshot {
   const messages = buildMessages(snap);
 
   return {
@@ -241,7 +233,7 @@ function toCapability(a: InfraAtom): InfraCapability {
 
 // ── 意图两态 ────────────────────────────────────────────────────────────────
 
-function buildIntents(snap: BrainSnapshot, pending: PendingIntent[]): CockpitSnapshot["intents"] {
+function buildIntents(snap: BrainSnapshot, pending: Intent[]): CockpitSnapshot["intents"] {
   const applied = new Set(snap.applied_intents ?? []);
 
   // 只投影 pending 队列里的意图。ack 的显示窗口正是"私域已应用、公网还没剔除"这一段
@@ -255,8 +247,10 @@ function buildIntents(snap: BrainSnapshot, pending: PendingIntent[]): CockpitSna
   }));
 }
 
-function intentLabel(p: PendingIntent): string {
-  return [p.op, p.path].filter(Boolean).join(" ") || p.id;
+function intentLabel(p: Intent): string {
+  // 标签给人看:优先用提案标题,其次「target/slug」,最后退回 id
+  if (p.title) return p.title;
+  return p.slug ? `${p.target} · ${p.slug}` : p.target;
 }
 
 function asRef(raw?: string): Ref {
