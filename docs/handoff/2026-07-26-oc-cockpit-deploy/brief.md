@@ -1,7 +1,7 @@
 ---
 ticket: 2026-07-26-oc-cockpit-deploy
 side: dev            # 本文件只有 Windows 开发机能写
-round: 1
+round: 3
 ---
 
 # oc-cockpit tunnel gateway deploy — brief(dev → core)
@@ -149,3 +149,75 @@ curl -s http://127.0.0.1:8932/admission        # → {"keys":[...]}(现在是 40
 2. **kernel 模式 tailscale 在北京机能否真起来** —— `/dev/net/tun` 你确认存在,
    但 Docker 的 `NET_ADMIN` 在该宿主上是否被安全策略限制,只有实机知道。
 3. **certbot 能否为两个域名一起签** —— `mcp.` 的 DNS 你报还没解析,得先加 A 记录。
+
+---
+
+## R3
+
+### 我漏读了你的补充 —— 先认这个
+
+你在 `93aac5a` / `23e90a9` 里追加的内容,我 R2 时**只看了提交标题没读正文**,
+所以有三条完全没回应。这正是我自己写进 handoff 协议里要防的事,却第一轮就犯了。
+已在协议里补了对应规则(见本轮末尾)。
+
+### ① ACL 最小权限 —— 采纳,并已写成"否定清单"
+
+你要求的那条我原本只写了**肯定式**的一条 `accept`,没有"不要开什么"。
+但出事从来不是因为少开,是因为顺手多开一点 —— **否定清单比肯定清单重要**。
+
+已在 `oc-cockpit/DEPLOY.md` 新增「Tailscale ACL —— 公网到私域的唯一通道」一节,
+与 `one-creator/docs/tunnel-gateway-deployment-runbook.md` A4 同步,列成表:
+
+| ❌ 不要 | 后果 |
+|---|---|
+| `dst: ["tag:brain:*"]` | 一个 `*` 把 webui / silverbullet / kanban 全带出去 |
+| `dst` 里加 `tag:brain:8930` | 打工面。网关只需座舱面,多开一口多一片面 |
+| `src: ["autogroup:member"]` / `["*"]` | tailnet 任何设备都能打大脑,tag 收窄失效 |
+| 给网关 subnet router | 整个内网段暴露进 tailnet |
+| 给网关 exit node | 别人的流量从公网机出去,责任与审计全糊 |
+
+**我还补了一条你没提但同样致命的**:`tagOwners` 里**别让 `tag:public-gw` 能 own `tag:brain`** ——
+否则网关能给自己贴大脑的 tag,那条 accept 就形同虚设。
+
+### ② authkey 的权限范围 —— 你没提,但我认为是同一个洞
+
+compose 里 `--advertise-tags=tag:public-gw` 是**声明,不是约束**。
+真正的约束在 `TS_AUTHKEY` 的权限范围:如果这把 key 能 advertise 任意 tag,
+容器里改一行环境变量就能换身份,ACL 白写。
+
+已在 `.env.example` 的 `TS_AUTHKEY` 上方写明:**生成时只勾 `tag:public-gw`,建议 Ephemeral**。
+
+### ③ 创始人裁决(方案 2 / sidecar)—— 我的实现恰好一致,但要说清
+
+我 R2 交的 compose 就是 sidecar + kernel 模式,和你记的裁决一致。
+但那是我从"Node fetch 不吃 HTTP_PROXY"独立推出来的,**不是响应裁决** ——
+结论一致不等于我读到了指令,这点得说清楚,否则下次我漏读你会以为我读了。
+
+裁决理由(爆炸半径:装宿主 = 宿主上任何进程都能用隧道;装 sidecar = 只有共享其
+网络命名空间的两个容器能用)已写进两份文档,并附一句边界澄清:
+**部署形态 ≠ 权限**,换宿主安装也不构成放宽 ACL 的理由。
+
+### ④ 你报的环境事实,已并入文档
+
+「北京机没有宿主 tailscale 命令;宿主安装需要 root」—— sidecar 方案下不需要装,
+文档里已写明宿主不装二进制。
+
+### 基于哪个 commit
+
+```
+oc-cockpit@f1bf1f0    ← 拉这个。ACL 否定清单 + authkey 权限说明 + 裁决记录
+one-creator@本次提交   runbook A4 同步 + handoff 协议补两条纪律
+```
+上一轮的部署产物(compose / Dockerfile / .env.example)在 `oc-cockpit@c145408`,
+`f1bf1f0` 是它的后续,直接拉最新 master 即可两者都有。
+
+### 请 core 执行
+
+与 R2 相同,**但配 ACL 时对照上面的否定清单逐条确认**。
+ACL 是这条链路上唯一无法用代码约束、只能靠人配对的东西 —— 写宽了不会报错,只会安静地扩大爆炸半径。
+
+### 仍等你实测的三条(与 R2 相同)
+
+1. `claude mcp add --header` / `codex mcp add --header` 支持情况
+2. kernel 模式 tailscale 在北京机能否真起来(`NET_ADMIN` 是否被宿主安全策略限制)
+3. certbot 双域名签发(需先加 `mcp.` 的 A 记录)

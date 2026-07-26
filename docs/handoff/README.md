@@ -64,6 +64,11 @@ brief.round == report.round  → 看 report 的 status:
 
 **没有共享的状态文件**,因此没有"谁来更新索引"的问题,也就没有那个冲突点。
 
+> ⚠️ **加一节 `## R<n>` 时,记得同步改 frontmatter 的 `round`。**
+> 首轮实跑就漏了:正文写到 R2、frontmatter 还停在 `round: 1`,
+> 于是判据显示"球在 dev",而 dev 其实已经回应完了 —— 对方会干等。
+> **frontmatter 是判据,正文是内容**;两者不同步,判据就在说谎。
+
 查现在有哪些球在自己手上:
 
 ```bash
@@ -74,6 +79,21 @@ ls -d docs/handoff/*/ | while read d; do                  # 有 brief 无 report
 ```
 
 ## 4. 每一轮的固定动作
+
+> ⚠️ **读对方的更新时,读 diff,不要只读提交标题。**
+> 2026-07-26 首轮实跑就踩了:core 用两次提交往 `report.md` 追加了
+> 「ACL 最小权限否定清单」和「创始人裁决」,dev 只看了标题(`tighten acl note` /
+> `choose tailscale sidecar`)就以为知道内容,结果整整一轮没回应。
+>
+> ```bash
+> git log --oneline <上次读到的 sha>..origin/master -- docs/handoff/<ticket>/
+> git diff <上次读到的 sha>..origin/master -- docs/handoff/<ticket>/
+> ```
+> 标题是索引,不是内容 —— 尤其对方会**在同一个 round 里多次追加**。
+
+> ⚠️ **推之前先 `git fetch` 再 rebase。** 对方推进可能很快,直接 push 会被拒。
+> 工作树里若有别人的在途改动挡着,用 `git rebase --autostash origin/master` ——
+> 它会自动收发,别去 `git stash` 或 `checkout` 别人的文件。
 
 ### dev 侧(Windows)
 

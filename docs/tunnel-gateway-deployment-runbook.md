@@ -85,6 +85,8 @@ tailscale status | head -3        # 确认在线,记下 100.x 地址
   "tagOwners": {
     "tag:brain":      ["autogroup:admin"],
     "tag:public-gw":  ["autogroup:admin"]
+    // ⚠️ 别让 tag:public-gw 出现在 tag:brain 的 owner 列表里 ——
+    //    那样网关就能给自己贴大脑的 tag,下面这条 ACL 形同虚设
   },
   "acls": [
     // ...你原有的规则原样保留...
@@ -94,6 +96,28 @@ tailscale status | head -3        # 确认在线,记下 100.x 地址
   ]
 }
 ```
+
+### 同样重要的是"不要开什么"
+
+这是**公网到私域的唯一通道**,按高危边界对待。出事从来不是因为少开,是因为顺手多开一点:
+
+| ❌ 不要 | 后果 |
+|---|---|
+| `dst: ["tag:brain:*"]` | 一个 `*` 把 webui / silverbullet / kanban 全带出去 |
+| `dst` 里加 `tag:brain:8930` | `:8930` 是打工面。网关只需要座舱面,多开一个口就多一片攻击面 |
+| `src: ["autogroup:member"]` 或 `["*"]` | tailnet 里**任何**设备都能打大脑,`tag:public-gw` 的收窄失效 |
+| 给网关 subnet router | 整个内网段暴露进 tailnet |
+| 给网关 exit node | 别人的流量从你的公网机出去,责任与审计全糊 |
+
+**authkey 的权限范围同样要限死**:生成时只勾 `tag:public-gw`、建议 Ephemeral。
+容器里 `--advertise-tags` 只是**声明**,不是约束 —— key 能 advertise 任意 tag 的话,
+改一行环境变量就能换身份。
+
+> **2026-07-27 创始人裁决**:北京侧 tailscale 走 **Docker sidecar**,不装宿主版。
+> 爆炸半径更小:装宿主意味着宿主上任何进程都能用这条隧道;
+> 装 sidecar 则只有共享其网络命名空间的 gateway/panel 能用。
+>
+> ⚠️ **部署形态 ≠ 权限**:换成宿主安装也不构成放宽 ACL 的理由,上面那条在任何形态下都一样窄。
 
 > **只开 `:8932` 一个端口**。网关进了 tailnet 也看不到 webui / silverbullet / 别的机器。
 
