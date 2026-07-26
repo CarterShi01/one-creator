@@ -29,7 +29,12 @@ DEFAULT_BUS = os.path.join(os.path.dirname(_bootstrap.REPO), "oc-cockpit-bus")
 
 
 def _git(bus, *args, check=True):
-    r = subprocess.run(["git", "-C", bus, *args], capture_output=True, text=True)
+    # `-c core.autocrlf=false`:bus 上的文件必须**字节稳定** —— 覆盖式推送 + force-with-lease
+    # 的前提就是同内容产生同字节。行尾转换由宿主 git 配置决定,会让行为随机器漂移:
+    # 实测过 autocrlf=true 的开发机上,刚写完的文件立刻被 git 视为“已修改”,
+    # 连带另一条流的 `git checkout` 直接报错。
+    r = subprocess.run(["git", "-C", bus, "-c", "core.autocrlf=false", *args],
+                       capture_output=True, text=True)
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} 失败:{(r.stderr or r.stdout).strip()[:300]}")
     return (r.stdout or "").strip()
@@ -57,11 +62,16 @@ def push(bus):
     ADR 0062 用 **commit 时间当数据新鲜度/liveness**,不推就等于探头看起来死了。
     下面的 no-change 短路只在极端情况(时间戳都没动)兜底。
     仓库不因此膨胀:历史恒为 1 个 commit,旧对象悬挂后由 GitHub gc 回收。
+
+    ⚠ `--date=now` 不能省:`--amend` 默认**保留原 author date**,而 `git log` 默认
+    显示的恰恰是 author date。不加它的话,bus 上看到的永远是**第一次**推送的时间
+    —— 实测过:推了新快照后 `git log` 仍显示一天前。那恰好是本仓最忌讳的
+    “以为在感知、其实探头死了”(ADR 0059 `gateway_scrape` 同型)。
     """
     _git(bus, "add", RELPATH)
     if not _git(bus, "status", "--porcelain", check=False):
         return "no-change"
-    _git(bus, "commit", "--amend", "-q", "-m",
+    _git(bus, "commit", "--amend", "-q", "--date=now", "-m",
          "chore(brain): 状态快照(私域 dumper,覆盖式单提交)")
     _git(bus, "push", "--force-with-lease", "-q", "origin", BRANCH)
     n = _git(bus, "rev-list", "--count", f"refs/heads/{BRANCH}")

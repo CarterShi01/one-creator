@@ -39,7 +39,9 @@ DEFAULT_BUS = os.path.join(os.path.dirname(_bootstrap.REPO), "oc-cockpit-bus")
 
 
 def _git(bus, *args, check=True):
-    r = subprocess.run(["git", "-C", bus, *args], capture_output=True, text=True)
+    # 同 dump.py:bus 上的文件必须字节稳定,行尾转换不能随宿主 git 配置漂移。
+    r = subprocess.run(["git", "-C", bus, "-c", "core.autocrlf=false", *args],
+                       capture_output=True, text=True)
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} 失败:{(r.stderr or r.stdout).strip()[:300]}")
     return (r.stdout or "").strip()
@@ -80,13 +82,23 @@ def _remote_manifest(bus, hand):
         return None
 
 
-def write(bus, hand, bundles_dir):
-    """把 `<hand>.tar.gz` + `<hand>.manifest.json` 写进 bus 工作副本的 `bundles` 分支。"""
+def ensure_branch(bus):
+    """把 bus 工作副本切到 `bundles` 分支。
+
+    单拿出来是因为它**不能只在写 bundle 时才做**:`write_admission` 也往
+    `bundles/` 写,若当时工作副本停在 `brain` 分支,那个文件就会被写进 brain 的工作区,
+    而 `push()` 的 `git add bundles` + `--amend` 会直接**改掉 brain 分支的提交**。
+    两条流共用同一个 checkout,分支状态就是共享可变状态 —— 必须每次显式坐回去。
+    """
     if not os.path.isdir(os.path.join(bus, ".git")):
         raise RuntimeError(f"不是 git 工作副本:{bus}")
-    cur = _git(bus, "rev-parse", "--abbrev-ref", "HEAD")
-    if cur != BRANCH:
+    if _git(bus, "rev-parse", "--abbrev-ref", "HEAD") != BRANCH:
         _git(bus, "checkout", "-f", BRANCH)
+
+
+def write(bus, hand, bundles_dir):
+    """把 `<hand>.tar.gz` + `<hand>.manifest.json` 写进 bus 工作副本的 `bundles` 分支。"""
+    ensure_branch(bus)
     dest = os.path.join(bus, "bundles")
     os.makedirs(dest, exist_ok=True)
     for ext in ("tar.gz", "manifest.json"):
@@ -95,7 +107,14 @@ def write(bus, hand, bundles_dir):
 
 
 def write_admission(bus, admission_path):
-    """把未撤销 key 的 hash 清单写进 `bundles/admission.json`(公网端点服务据此校验请求)。"""
+    """把未撤销 key 的 hash 清单写进 `bundles/admission.json`(公网端点服务据此校验请求)。
+
+    ⚠ **它必须与 bundle 是否变化无关地推**。曾经它被 `main()` 里的 `wrote_any` 守着,
+    后果是:`admission.py revoke` 撤销一把 key 后,若恰好没有任何 bundle 变化,
+    新清单**永远推不上去** —— 被撤销的 key 在公网依然有效。撤销失效是安全事故,
+    而不是同步延迟。清单本身只有几百字节,每轮无条件写一次的代价可忽略。
+    """
+    ensure_branch(bus)
     dest_dir = os.path.join(bus, "bundles")
     os.makedirs(dest_dir, exist_ok=True)
     dest = os.path.join(dest_dir, "admission.json")
@@ -110,7 +129,7 @@ def push(bus):
     _git(bus, "add", "bundles")
     if not _git(bus, "status", "--porcelain", check=False):
         return "no-change"
-    _git(bus, "commit", "--amend", "-q", "-m",
+    _git(bus, "commit", "--amend", "-q", "--date=now", "-m",
          "chore(bundles): team 资源 bundle 快照(私域 dump_bundle,覆盖式单提交)")
     _git(bus, "push", "--force-with-lease", "-q", "origin", BRANCH)
     return _git(bus, "rev-parse", "--short", BRANCH)
@@ -174,8 +193,9 @@ def main(argv=None):
     hands = [a.hand] if a.hand else list(HANDS)
     results = [sync_hand(a.bus, h, bundles_dir=a.bundles_dir, dry_run=a.dry_run) for h in hands]
 
-    wrote_any = any(r["action"] == "written" for r in results)
-    if wrote_any and not a.dry_run:
+    if not a.dry_run:
+        # 无条件写准入清单:它与 bundle 是否变化无关(撤销不能被 bundle 判变绑架)。
+        # push() 内部有 no-change 短路,没变化就不会白推。
         write_admission(a.bus, a.admission_path)
         if not a.no_push:
             pushed = push(a.bus)

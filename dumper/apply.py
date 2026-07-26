@@ -35,7 +35,9 @@ DEFAULT_BUS = os.path.join(os.path.dirname(_bootstrap.REPO), "oc-cockpit-bus")
 
 
 def _git(bus, *args, check=True):
-    r = subprocess.run(["git", "-C", bus, *args], capture_output=True, text=True)
+    # 同 dump.py:bus 上的文件必须字节稳定,行尾转换不能随宿主 git 配置漂移。
+    r = subprocess.run(["git", "-C", bus, "-c", "core.autocrlf=false", *args],
+                       capture_output=True, text=True)
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} 失败:{(r.stderr or r.stdout).strip()[:300]}")
     return (r.stdout or "").strip()
