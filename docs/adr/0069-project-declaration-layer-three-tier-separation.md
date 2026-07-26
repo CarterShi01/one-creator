@@ -128,7 +128,14 @@ project/
    而非 `core/<slug>.yaml` —— 后者带块标量,解它要引 pyyaml,会破掉本模块零依赖纪律
    (`project.py` 靠它做目录→slug 反查)。语义:`read()` 仍 = 本手物化了没有(projects_sync
    靠它判 seed,不能变);`list_all()` 升为名册全集 = 物化 ∪ 声明。
-3. dumper `PROJECT_KEYS` 放行 `description`(受 exposure 门控),cockpit 项目频道消费。
-   注:`title`/`category`/`exposure` 已随阶段 2 自动有源 —— dumper 零改动。
+3. ✅(私域半边)dumper `PROJECT_KEYS` 放行 `description`,**按 exposure 分级**:
+   只有 `exposure: public` 的项目带它出境。与 `title` 不同待遇是刻意的 —— title 是识别用
+   短标签,description 是创始人手写的一段话,常含阶段/风险/合规等判断。据
+   ADR 0066「默认不出去,出去要显式」+ **放宽容易、收回不能**(单向门),默认取保守一边。
+   顺带把 `note` 写进白名单注释与自检(物化层私域备注,永不出境)。
+   ⚠️ **cockpit 消费那半未做**:`contract/snapshot.ts` 的 `ProjectRecord` 需补
+   `description?: string`。本轮未动 —— oc-cockpit 正在大重构(`opc/` → 根目录),
+   避开并行 session。多一个 JSON 字段对 TS 消费方向后兼容,不会抬。
+   注:`title`/`category`/`exposure` 已随阶段 2 自动有源 —— 那一步 dumper 零改动。
 4. `project/materialize/compile/<hand>/` 物化器 + capability-matrix(copilot 走 degrade)。
 5. doctor 校验方向反转;`oc-init` 语义正名为"把项目物化到当前这只手"。

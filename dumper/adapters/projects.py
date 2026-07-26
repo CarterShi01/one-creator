@@ -38,8 +38,19 @@ def selftest():
 
     # 构造式白名单:正文/路径类字段进不来
     dirty = {"slug": "x", "board": "x", "substrate": "t2", "memory": "正文不许出",
-             "local_workdir": "/home/私域路径不许出", "git_remote": "git@凭据不许出"}
+             "local_workdir": "/home/私域路径不许出", "git_remote": "git@凭据不许出",
+             "note": "私域备注不许出"}
     picked = W.project_record(dirty)
     assert "memory" not in picked and "local_workdir" not in picked and "git_remote" not in picked, \
         "私域路径/正文漏出来了"
+    assert "note" not in picked, "物化层的私域备注漏出来了(ADR 0069:note 永不出境)"
+
+    # description 按 exposure 分级(ADR 0069 ③):private 不带、public 才带
+    priv = W.project_record({"slug": "p", "description": "私有项目的路由面"})
+    assert priv["exposure"] == "private" and "description" not in priv, \
+        "private 项目的 description 不该出境"
+    pub = W.project_record({"slug": "p", "exposure": "public",
+                            "description": "公开项目\n  的描述"})
+    assert pub.get("description") == "公开项目 的描述", \
+        f"public 项目应带归一为单行的 description,得到 {pub.get('description')!r}"
     return True

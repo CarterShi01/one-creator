@@ -169,13 +169,20 @@ def _presence(v):
 
 # ── 项目身份索引(ADR 0004/0005 + 0066 exposure)──────────────────────────────
 # 刻意**不含** local_workdir / git_remote / remote_host —— 私域路径与仓库地址不出境。
-PROJECT_KEYS = ("slug", "board", "title", "category", "substrate", "remote", "exposure")
+# 也不含 note —— 那是物化层的私域自由备注(ADR 0069),永不出境。
+PROJECT_KEYS = ("slug", "board", "title", "category", "description", "substrate", "remote", "exposure")
 
 
 def project_record(rec):
     """一条项目记录 → 快照条目。**构造式**:pick 什么才有什么。
 
     `exposure` 缺省 private(ADR 0066:默认不出去,出去要显式)——漏配的后果是保守而非泄漏。
+
+    `description`(ADR 0069 的唯一路由面)**按 exposure 分级出**:只有 exposure=public
+    的项目才带它出境。与 title 不同待遇是刻意的 —— title 是识别用的短标签,description
+    是创始人手写的一段话,常含阶段/风险/合规等判断(公网机被攻陷 = 现成侦察材料)。
+    这是 ADR 0066「默认不出去,出去要显式」的直接应用:**放宽容易、收回不能**
+    (exposure 是单向门),故默认取保守那一边。
     """
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:200]}
@@ -188,6 +195,10 @@ def project_record(rec):
         out["substrate"] = sub
     out["remote"] = bool(r.get("remote"))
     out["exposure"] = "public" if str(r.get("exposure") or "").strip() == "public" else "private"
+    if out["exposure"] == "public":
+        d = r.get("description")
+        if d:
+            out["description"] = " ".join(str(d).split())[:400]   # 块标量折行 → 单行
     return out
 
 

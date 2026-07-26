@@ -137,14 +137,31 @@ last_reconciled: "2026-07-26"
 
 **副作用(零改动得来)**:`title` / `category` / `exposure` 三字段至此**真的有源了** ——
 它们经 `list_all()` 流进 `dumper/adapters/projects.py`,再经 `whitelist.project_record`
-的构造式白名单进快照。**dumper 一行未改**。`description` 仍被白名单挡在外(不在
-`PROJECT_KEYS` 里),符合当前契约。
+的构造式白名单进快照。那一步 **dumper 一行未改**。
 
-**未落地**(ADR 0069 落地阶段 3–5):
+### 阶段 3 · `description` 按 exposure 分级出境
+
+`PROJECT_KEYS` 已放行 `description`,但**只有 `exposure: public` 的项目带它出境**。
+
+| | 出境条件 | 理由 |
+|---|---|---|
+| `title` | 无条件 | 识别用短标签,面板没它就是一堆 slug |
+| `description` | **仅 public** | 创始人手写的一段话,常含阶段/风险/合规判断;公网机被攻陷 = 现成侦察材料 |
+| `note` | **永不** | 物化层私域自由备注 |
+| `local_workdir` / `git_remote` / `remote_host` | **永不** | 私域路径与仓库地址是拓扑,不是状态 |
+
+与 title 不同待遇是刻意的:据 ADR 0066「默认不出去,出去要显式」且 **放宽容易、
+收回不能**(exposure 是单向门),默认取保守那一边。
+
+> 当下的实际后果:四条项目全是 `private`,所以**面板上一条描述也看不到**。想看到,
+> 要么把某个项目翻 `public`(单向门,想清楚),要么改成不分级—— **这是创始人的风险取舍**,
+> 不是实现细节。改成不分级只需删 `project_record` 里的 `if out["exposure"] == "public"`。
+
+**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边 + 4–5):
 
 | 缺口 | 影响 |
 |---|---|
-| dumper 放行 `description`(受 exposure 门控) | 公网快照仍无路由面 |
+| `contract/snapshot.ts` 的 `ProjectRecord` 补 `description?: string` | 面板拿到了字段但契约不认(多余 JSON 字段向后兼容,不会抬);oc-cockpit 重构中,本轮避开 |
 | `materialize/compile/<hand>/` 各手物化器 | 物化仍是隐式的(靠 oc-init / SessionStart 钩子零散完成) |
 | doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |
 
