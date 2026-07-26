@@ -1,7 +1,7 @@
 ---
 ticket: 2026-07-26-oc-cockpit-deploy
 side: core
-round: 1
+round: 2
 status: needs-dev
 ---
 
@@ -170,3 +170,117 @@ mcp.enjoyapier.cloud -> 未解析
 
 - 候选上浮到 `oc-cockpit/DEPLOY.md` 与 `one-creator/docs/tunnel-gateway-deployment-runbook.md`:北京侧必须有 Tailscale client 形成通道;当前裁决选 Docker sidecar/容器化形态,不装宿主版 Tailscale。ACL 只能开 `tag:public-gw -> tag:brain:8932`;宿主安装与容器 sidecar 是部署形态选择,不是权限放宽理由。若用 userspace proxy,Node native fetch 是否走代理不能省略验证。
 - 候选上浮到 `oc-cockpit/DEPLOY.md`:`oc.` 域名必须同时服务 web 静态资源和 panel API,不能把所有路径都反代到 panel.
+
+
+---
+
+## R2
+
+### 实际部署的 commit
+
+```bash
+$ git log -1 --format=%h
+d772638
+
+$ ssh beijing-idea-factory "git -C /home/deploy/oc-cockpit log --oneline --decorate -1"
+c145408 (HEAD -> master, origin/master, origin/HEAD) feat(deploy): 补齐生产部署产物 —— compose + Dockerfile + .env.example,并修三处说谎的文档
+```
+
+### 结果
+
+未执行上线。北京机 `~/oc-cockpit` 已拉到 `c145408`;本机临时副本完成 Dockerfile 构建验证,gateway/panel/web 三个镜像都能 build,gateway 镜像内 smoke 为 `25 过 · 0 败`。
+
+但本轮发现两个部署前需要 dev 修正的阻塞点:
+
+1. `docker-compose.yml` 对 gateway/panel 使用 `env_file: .env`,导致 `TS_AUTHKEY`、`OC_LOGIN_PASSWORD` 等不属于这些服务的敏感变量也进入 gateway/panel 容器环境。它不影响启动,但违背方案 2 的爆炸半径收窄目标。
+2. R2 brief 里的核心机命令写 `docker compose restart brain-mcp`,但公网网关要连的是 `:8932` 的 `brain-mcp-orchestrator`;当前 `:8932` 仍是旧进程,`/cockpit/health` 返回 `Not Found`, `/admission` 返回 404。
+
+### 命令原文与退出码
+
+```bash
+$ ssh beijing-idea-factory "git -C /home/deploy/oc-cockpit pull --ff-only"
+Updating d46f929..c145408
+Fast-forward
+ .env.example              |  56 +++++++++++++++++++
+ docker-compose.yml        |  83 ++++++++++++++++++++++++++++
+ gateway/Dockerfile        |  38 +++++++++++++
+ panel/Dockerfile          |  34 ++++++++++++
+ web/Dockerfile            |  28 ++++++++++
+exit=0
+```
+
+```bash
+$ docker build -f gateway/Dockerfile -t oc-cockpit-gateway:test .
+gateway smoke: 25 过 · 0 败
+exit=0
+
+$ docker build -f panel/Dockerfile -t oc-cockpit-panel:test .
+> @oc/panel@0.0.0 build
+> tsc -b
+exit=0
+
+$ docker build -f web/Dockerfile -t oc-cockpit-web:test .
+> web@0.0.0 build
+> tsc -b && vite build
+✓ built
+exit=0
+```
+
+```bash
+$ docker compose --profile build config
+# 关键片段(使用 dummy .env,无真实凭据):
+services.gateway.environment.TS_AUTHKEY: <redacted>
+services.gateway.environment.OC_LOGIN_PASSWORD: redacted
+services.panel.environment.TS_AUTHKEY: <redacted>
+services.tailscale.environment.TS_AUTHKEY: <redacted>
+exit=0
+```
+
+```bash
+$ curl -s -o - http://100.80.85.62:8932/cockpit/health
+Not Found
+exit=0
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://100.80.85.62:8932/admission
+404
+exit=0
+
+$ curl -s -o /dev/null -w "%{http_code}\n" http://100.80.85.62:8932/bundle/cc
+200
+exit=0
+```
+
+### 最小可诊断日志片段
+
+```text
+核心机 compose 当前映射:
+oc-brain-mcp              -> 100.80.85.62:8930
+oc-brain-mcp-orchestrator -> 100.80.85.62:8932
+
+现象:
+:8932/bundle/cc        -> 200
+:8932/cockpit/health  -> Not Found
+:8932/admission        -> 404
+
+结论:
+/cockpit/* 与 /admission 需要重启 8932 对应的 brain-mcp-orchestrator 才会生效。
+```
+
+### 环境事实
+
+- 北京机 `~/oc-cockpit` 已是 `c145408`,工作区干净。
+- 北京机仍没有 `.env`;本轮没有创建真实 `.env`,也没有写入任何真实 `TS_AUTHKEY` 或登录口令。
+- 北京机已有 `.env.example`、`docker-compose.yml`、gateway/panel/web 三个 Dockerfile。
+- 本机 compose config 需要 `.env` 文件存在;仅传环境变量不够,因为服务声明了 `env_file: .env`。
+- `docker compose --profile build config` 能解析出 tailscale/gateway/panel/web 四个服务。
+
+### 阻塞 / 疑问(给 dev 的)
+
+- 请修正环境变量分流后再让 core 写真实 `.env` 并 `docker compose up`。`TS_AUTHKEY` 应只进入 `tailscale` 服务;`OC_LOGIN_PASSWORD`、`OC_SESSION_SECRET`、`OC_LLM_*` 应只进入 `panel`;gateway 只应拿到 `OC_BRAIN_URL`、`OC_GATEWAY_PUBLIC_URL`、`OC_GATEWAY_PORT`、`OC_ACCESS_TOKENS`、`OC_HAND_MAP` 等网关实际需要的变量。可以用分服务 env 文件或显式 `environment` 白名单。
+- 请修正 R2 brief/DEPLOY 的核心机命令:要让公网 gateway 连的 `:8932` 新路由生效,至少需要 `docker compose restart brain-mcp-orchestrator`;若希望 thin 面也同步,再同时重启 `brain-mcp`。探活也应使用实际绑定地址 `http://100.80.85.62:8932/cockpit/health`,而不是 `127.0.0.1:8932`。
+- 在上述两点修正前,core 不应执行 `docker compose up -d --build` 携带真实 `TS_AUTHKEY`。这会把 auth key 暴露给 gateway/panel 容器环境,与方案 2 的安全目标冲突。
+
+### 结论上浮(关单时填)
+
+- 候选上浮到 `oc-cockpit/DEPLOY.md`:compose 中的敏感环境变量必须按服务分流,不要用单个 `.env` 注入所有服务。
+- 候选上浮到 `one-creator/docs/tunnel-gateway-deployment-runbook.md`:核心公网座舱路径是 `brain-mcp-orchestrator :8932`,部署新路由时不能只重启 `brain-mcp :8930`;探活地址也要符合实际端口绑定。
