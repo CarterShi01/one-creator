@@ -15,7 +15,9 @@ ACL 从默认全通改成显式白名单**可能切断现有的手**。存下来
 ## 第一句 · 核心机(私域大脑机)
 
 ```bash
-cd ~/one-creator && git pull && docker compose up -d brain-mcp && \
+cd ~/one-creator && git pull && \
+  docker compose up -d brain-mcp brain-mcp-orchestrator && \
+  docker compose restart brain-mcp-orchestrator && \
   python3 team/materialize/serve/build_bundle.py && \
   ls -la team/.gen/bundles/ && \
   python3 brain-mcp/serve/cockpit_routes.py && \
@@ -27,13 +29,31 @@ cd ~/one-creator && git pull && docker compose up -d brain-mcp && \
 
 跑完你会拿到一个 `100.x.x.x` —— **记下它**,第二句要用。
 
+> ⚠️ **公网网关连的是 `:8932`,而那是 `brain-mcp-orchestrator`,不是 `brain-mcp`。**
+> 两个服务同代码同镜像、只换 persona 与端口:`brain-mcp` = `:8930` 打工面,
+> `brain-mcp-orchestrator` = `:8932` 座舱面。只重启前者 —— 新路由不会生效。
+> 实测过的现象(2026-07-27 核心机 R2):代码已拉到最新,但 `:8932/cockpit/health`
+> 还是 `Not Found`、`/admission` 还是 404,因为跑的是旧进程。
+
 > ⚠️ **`build_bundle.py` 这一步不能省,而且要亲眼看 `ls` 的输出。**
 > `team/.gen/bundles/` 在 `.gitignore` 里(第 50 行)—— **产物不入库,`git pull` 拉不来**。
 > 不生成的话 `/bundle/<hand>` 一直是 404,接入页第 2 步的 `oc join` 直接死在拉装备。
 >
 > 更坑的是 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
-> 于是"看起来一切正常",直到第一个人 `oc join` 才炸。所以这里显式跑一次并 `ls` 确认。
+> 于是"看起来一切正常",直到第一个人 `oc join` 才炋。所以这里显式跑一次并 `ls` 确认。
 > 应该看到 `cc.tar.gz` / `codex.tar.gz` 以及各自的 `.manifest.json`。
+
+### 核心机探活—— 用**实际绑定地址**,不是 127.0.0.1
+
+```bash
+TS=$(tailscale ip -4)
+curl -s http://$TS:8932/cockpit/health          # → ok
+curl -s http://$TS:8932/admission               # → {"keys":[...]}
+curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200
+```
+
+> compose 里绑的是 `"${OC_TS_IP}:8932:8932"` —— **只监听 tailnet 地址,不监听 127.0.0.1**。
+> 用 `127.0.0.1:8932` 探活会连不上,而那看起来像"服务没起" —— 实际上它好好的。
 
 ### Tailscale ACL —— 公网到私域的**唯一**通道,按最小权限写死
 
@@ -394,6 +414,8 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 | `/health` 200 但 `/cockpit/*` 全 503 | ACL 没放行,或 `OC_BRAIN_URL` 的 IP 不对 |
 | 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke`。这是正确的 fail-closed,不要用 DEV_OPEN "绕过去" |
 | `/bundle/<hand>` 返回 **404** | **不是鉴权问题**。核心机没跑 `build_bundle.py` —— `team/.gen/bundles/` 不入库,`git pull` 拉不来。回核心机跑一次并 `ls` 确认 |
+| `/cockpit/*` 与 `/admission` 404,但 `/bundle/*` 却 200 | **跑的是旧进程**。`:8932` 是 `brain-mcp-orchestrator`,只 `restart brain-mcp`(那是 `:8930`)没用。这种"一半好一半坏"最容易误判成路由配错 |
+| 核心机本机 `curl 127.0.0.1:8932` 连不上 | compose 绑的是 `${OC_TS_IP}:8932`,**不监听 127.0.0.1**。用 `tailscale ip -4` 拿到的地址探活 |
 | `oc` 装上了但连不到脑 | 烙印错了。核心机没配 `OC_GATEWAY_PUBLIC_URL` → 烙的是 tailnet 地址。改完**要重新 `curl .../oc | sh` 装一次**,旧脚本里的地址不会自己更新 |
 | 手能连但工具一个都没有 | MCP 端点注册成了 401 的地址:`claude mcp get brain-mcp` 看它带没带 `Authorization` 头 |
 | 面板直接报 503 而不是显旧数据 | **这是故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
