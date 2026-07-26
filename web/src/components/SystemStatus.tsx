@@ -11,6 +11,7 @@ export function SystemStatus({
   offline,
   staleError,
   user,
+  loginBypass,
   onLogout,
   onToggleTheme,
 }: {
@@ -19,6 +20,7 @@ export function SystemStatus({
   offline: boolean;
   staleError: string | null;
   user: string | null;
+  loginBypass: boolean;
   onLogout: () => void;
   onToggleTheme: () => void;
 }) {
@@ -47,6 +49,17 @@ export function SystemStatus({
       </span>
 
       {offline && <span title="VITE_OC_OFFLINE=1:用的是本地 fixture,不是真快照">离线样本</span>}
+
+      {/* 免登录是个会被忘掉的状态,所以它必须一直在屏幕上。用 warn 色,不混在 muted 里 */}
+      {loginBypass && (
+        <span
+          className="rounded border px-1.5"
+          style={{ color: "var(--warn)", borderColor: "var(--warn)", background: "var(--warn-ghost)" }}
+          title="OC_LOGIN_BYPASS=1:登录鉴权已关闭(测试环境专用)。公网部署必须拿掉。"
+        >
+          免登录
+        </span>
+      )}
 
       {dead.length > 0 && <span title={dead.join(" · ")}>{dead.length} 源失联</span>}
 

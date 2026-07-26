@@ -54,11 +54,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-/** 准入现状。`login_required=false` = 这台根本没开登录(本机开发或只用 token 守门)。 */
+/** 准入现状。`login_required=false` = 这台根本没开登录(本机开发、只用 token 守门、或 bypass 开着)。 */
 export interface Me {
   login_required: boolean;
   authed: boolean;
   user: string | null;
+  /** `OC_LOGIN_BYPASS=1`。真则顶栏挂角标 —— 免登录必须在屏幕上看得见。 */
+  bypass?: boolean;
 }
 
 export function fetchMe(): Promise<Me> {

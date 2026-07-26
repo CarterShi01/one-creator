@@ -17,7 +17,15 @@ import { type NavKey } from "../nav";
  *
  * M6 起数据来自 `GET /api/cockpit`(离线开发走 fixture,见 useSnapshot)。
  */
-export function Shell({ user, onLogout }: { user: string | null; onLogout: () => void }) {
+export function Shell({
+  user,
+  loginBypass,
+  onLogout,
+}: {
+  user: string | null;
+  loginBypass: boolean;
+  onLogout: () => void;
+}) {
   const [theme, setTheme] = useState<"dark" | "light" | null>(null);
   const [active, setActive] = useState<NavKey>("home");
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -57,6 +65,7 @@ export function Shell({ user, onLogout }: { user: string | null; onLogout: () =>
         offline={offline}
         staleError={status === "error" ? error : null}
         user={user}
+        loginBypass={loginBypass}
         onLogout={onLogout}
         onToggleTheme={() =>
           setTheme((t) => {

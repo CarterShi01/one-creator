@@ -32,13 +32,26 @@ export interface LoginConfig {
   ttlSec: number;
   /** cookie 是否带 `Secure`。公网必须开,否则密码/会话是明文过网;只有本机 http 调试才该关。 */
   cookieSecure: boolean;
+  /**
+   * **测试环境绕过开关**(`OC_LOGIN_BYPASS=1`)。开着时登录整个不存在 ——
+   * 不是"登录了但不校验",而是当成根本没配登录。
+   *
+   * 为什么设成"一个开关关掉整条腿",而不是在准入闸里多一个 `if`:
+   * 后者会造出一个**矛盾态** —— `/api/me` 说要登录、闸却放行,前端会弹出一个登不登都一样的登录页。
+   * 测试环境里最害人的不是"不设防",是"说法和行为不一致"。
+   *
+   * ⚠️ 它会跟着连带关掉 `guardedElsewhere`(见 config.ts)—— 没配 token 时就真的全放行。
+   * 这正是测试想要的,也正是它**绝不能出现在公网部署里**的理由:启动日志会大声喊,
+   * `/api/me` 会告诉前端,顶栏会挂一个抹不掉的"免登录"角标 —— 三处都在防同一件事:忘了关。
+   */
+  bypass: boolean;
 }
 
 export const SESSION_COOKIE = "oc_session";
 
-/** 用户名与密码都配了才算开着登录。只配一半 = 没配(不许半开着门)。 */
+/** 用户名与密码都配了才算开着登录。只配一半 = 没配(不许半开着门);bypass 一开则一律当没配。 */
 export function loginEnabled(cfg: LoginConfig): boolean {
-  return Boolean(cfg.user && cfg.password);
+  return !cfg.bypass && Boolean(cfg.user && cfg.password);
 }
 
 function keyOf(cfg: LoginConfig): Buffer {

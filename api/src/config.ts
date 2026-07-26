@@ -24,6 +24,11 @@ const login: LoginConfig = {
   ttlSec: Number(process.env.OC_SESSION_TTL_SEC ?? 7 * 24 * 3600),
   /** 公网必须 HTTPS,否则密码是明文过网;置 0 只该发生在本机 http 调试。 */
   cookieSecure: process.env.OC_COOKIE_SECURE !== "0",
+  /**
+   * 测试环境绕过闸。只认**恰好等于 `"1"`** —— 不接受 `true`/`yes`/`on` 这类宽容写法:
+   * 一个能关掉鉴权的开关,宁可让人多敲一次,也不能让它被一个残留的 `OC_LOGIN_BYPASS=false` 误触。
+   */
+  bypass: process.env.OC_LOGIN_BYPASS === "1",
 };
 
 export const config = {

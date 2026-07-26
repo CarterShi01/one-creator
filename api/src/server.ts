@@ -98,15 +98,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const path = url.pathname;
 
-  if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev() });
+  if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev(), login_bypass: config.login.bypass });
 
   const wantsLogin = loginEnabled(config.login);
   const user = wantsLogin ? sessionUser(cookieFrom(req.headers.cookie, SESSION_COOKIE), config.login) : null;
 
   // 前端启动时问一句"要不要登录、我登了没"。本身不设防(否则无法引出登录页),
-  // 也不泄露任何凭据 —— 只回两个布尔和已登录者自己的名字。
+  // 也不泄露任何凭据 —— 只回几个布尔和已登录者自己的名字。
+  // `bypass` 也在这里告诉前端:免登录这件事必须在屏幕上看得见,否则它会被忘掉。
   if (req.method === "GET" && path === "/api/me") {
-    return send(res, 200, { login_required: wantsLogin, authed: !wantsLogin || user !== null, user });
+    return send(res, 200, {
+      login_required: wantsLogin,
+      authed: !wantsLogin || user !== null,
+      user,
+      bypass: config.login.bypass,
+    });
   }
 
   if (req.method === "POST" && path === "/api/login") {
@@ -239,4 +245,13 @@ server.listen(config.port, () => {
     ? " · 开发模式(未设准入)"
     : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
   console.log(`oc-cockpit api :${config.port} · bus=${config.busDir}${guard}`);
+
+  // 绕过开关开着时嗊得足够难看 —— 这不是嘴上安全。这类开关真正的死法从来不是"有人滥用",
+  // 而是"测完忘了关",过一周没人记得它开过。日志里不刺眼,就没人会想起来。
+  if (config.login.bypass) {
+    console.warn(
+      "\n!!! OC_LOGIN_BYPASS=1 —— 登录鉴权已关闭(测试环境专用)\n" +
+        "!!! 任何能访问到这个端口的人都能看到全部面板内容。公网部署必须把它拿掉。\n",
+    );
+  }
 });

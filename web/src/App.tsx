@@ -12,7 +12,10 @@ import { UNAUTHORIZED_EVENT, fetchMe, logout } from "./api";
  * 判据来自服务端的 `/api/me`,不是本地存的任何东西:会话是 HttpOnly cookie、前端**看不见**它,
  * 所以"我登没登录"这件事只有服务端有资格回答。
  */
-type Auth = { state: "checking" } | { state: "out" } | { state: "in"; user: string | null };
+type Auth =
+  | { state: "checking" }
+  | { state: "out" }
+  | { state: "in"; user: string | null; bypass: boolean };
 
 function App() {
   const [auth, setAuth] = useState<Auth>({ state: "checking" });
@@ -20,11 +23,11 @@ function App() {
   const check = useCallback(async () => {
     try {
       const me = await fetchMe();
-      setAuth(me.authed ? { state: "in", user: me.user } : { state: "out" });
+      setAuth(me.authed ? { state: "in", user: me.user, bypass: me.bypass === true } : { state: "out" });
     } catch {
       // 连 /api/me 都问不到 = 服务不可达。这不是"没登录",别用登录页盖掉一个网络故障 ——
       // 放行让 Shell 自己去报"面板服务不可达",那才是真因由。
-      setAuth({ state: "in", user: null });
+      setAuth({ state: "in", user: null, bypass: false });
     }
   }, []);
 
@@ -40,11 +43,13 @@ function App() {
   }, []);
 
   if (auth.state === "checking") return null;
-  if (auth.state === "out") return <Login onDone={(user) => setAuth({ state: "in", user })} />;
+  if (auth.state === "out")
+    return <Login onDone={(user) => setAuth({ state: "in", user, bypass: false })} />;
 
   return (
     <Shell
       user={auth.user}
+      loginBypass={auth.bypass}
       onLogout={async () => {
         await logout().catch(() => undefined); // cookie 清不掉也照样退出界面,别把人卡在里面
         setAuth({ state: "out" });

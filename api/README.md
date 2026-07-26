@@ -52,6 +52,22 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 | `OC_SESSION_SECRET` | 空 | cookie 签名密钥;留空则由 用户名+密码 派生 —— 改密码 = 全部会话作废 |
 | `OC_SESSION_TTL_SEC` | `604800` | 会话有效期(7 天) |
 | `OC_COOKIE_SECURE` | 开 | 置 `0` 才去掉 `Secure`。**只该发生在本机 http 调试**;公网去掉 = 密码明文过网 |
+| `OC_LOGIN_BYPASS` | 关 | 置 `1` 关掉登录鉴权(**测试环境专用**)。只认恰好等于 `1` |
+
+### `OC_LOGIN_BYPASS` —— 测试阶段的绕过开关
+
+大量联调时每次都登一次是纯消耗,所以留一个显式开关:
+
+```bash
+OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/api/src/server.js
+```
+
+它把**登录整条腿关掉**,而不是"要登录但不校验" —— 后者会造出矛盾态:`/api/me` 说要登录、
+闸却放行,前端弹出一个登不登都一样的登录页。测试环境里最害人的不是"不设防",是"说法和行为不一致"。
+
+⚠️ 它会连带关掉 `guardedElsewhere`:没配 token 时就真的全放行。这类开关的死法从来不是"有人滥用",
+而是"**测完忘了关**",所以它在三处都喊:启动日志的警告横幅、`/api/me` 的 `bypass` 字段、
+顶栏一个抹不掉的 warn 色"免登录"角标。公网部署必须拿掉。
 | `OC_LLM_BASE_URL` | 腾讯 tokenhub 兼容层 | OpenAI 兼容端点;换后端只改这里(不锁死) |
 | `OC_LLM_API_KEY` | 空 | 空则 `/api/ask` 返回 502 + 兜底跳转 |
 | `OC_LLM_MODEL` | `hy3` | 必须用**上游真名**,不能用 router 里的 alias(`tc-code` 之类只在 router 内部有效) |

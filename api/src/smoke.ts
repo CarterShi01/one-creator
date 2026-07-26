@@ -172,12 +172,17 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
     secret: "",
     ttlSec: 3600,
     cookieSecure: true,
+    bypass: false,
   };
 
   check("登录:用户名+密码都对才过", credentialsOk("founder", cfg.password, cfg));
   check("登录:密码错不过", !credentialsOk("founder", "wrong", cfg));
   check("登录:用户名错不过(密码对也不行)", !credentialsOk("someone", cfg.password, cfg));
   check("登录:只配一半 = 没启用", !loginEnabled({ ...cfg, password: "" }) && !loginEnabled({ ...cfg, user: "" }));
+  check("登录:配齐了就启用", loginEnabled(cfg));
+
+  // 测试绕过开关:它必须把登录整条腿关掉,而不是造出"说要登录但不校验"的矛盾态。
+  check("绕过:开着时登录整个不存在", !loginEnabled({ ...cfg, bypass: true }));
 
   const token = issueSession(cfg);
   check("会话:自签自验通过", sessionUser(token, cfg) === "founder");
