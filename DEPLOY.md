@@ -5,7 +5,47 @@
 > `docs/tunnel-gateway-deployment-runbook.md`(Part A 核心机 · Part B 北京机)。
 > **本文是那份 runbook 的"贴了就能跑"版**。
 
-## ⚠️ 动手前先做一件事
+> **本文档从"## 第一句"往下讲的是首次部署(一次性:ACL / authkey / `.env` / certbot / nginx)。**
+> 已经上线之后的每次发版走下面这一节,不要重走首次部署。
+
+## 🔁 日常发版(上线后每次都走这个)
+
+先问一句:**这次改了什么?** 改哪层就跑哪层,不用全跑。
+
+| 改了什么 | 在哪台机 | 跑什么 |
+|---|---|---|
+| `web/`(前端) | 北京机 | `git pull && bash deploy-web.sh` |
+| `panel/` `gateway/` `shared/` `contract/`(后端) | 北京机 | `git pull && docker compose up -d --build` |
+| 前后端都改了 | 北京机 | `git pull && bash deploy-web.sh && docker compose up -d --build` |
+| `docker-compose.yml` / `.env.example` | 北京机 | 同上,**并对照新 `.env.example` 补 `.env`** |
+| one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator && docker compose restart brain-mcp-orchestrator` |
+| one-creator 的 `team/`(手的装备) | 核心机 | 上面那条 + `python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/` |
+| one-creator 的 compose 挂载 | 核心机 | `python3 brain-mcp/tests/selftest_mounts.py` 必须 `0 败`,再 `docker compose up -d ...` |
+
+> ⚠️ **两台机都要动时,先核心机、后北京机。** 网关每次请求都向大脑要 `GET /admission` 拿准入清单;
+> 大脑那边没起来,网关首次拉不到清单又无缓存 → fail-closed → **拿着正确 token 也一律 401**。
+> 401 字面意思是"你 token 不对",排查会走向重发 token —— 方向全错。顺序是硬的。
+
+**发完必验**(30 秒,别省):
+
+```bash
+# 北京机本地
+curl -s http://127.0.0.1:8790/health                                      # → ok
+curl -s http://127.0.0.1:8787/api/health                                  # → {"ok":true,"dev":false,...}
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8790/mcp  # → 401
+
+# 公网(前端真的换新了吗)
+curl -s https://oc.enjoyapier.cloud/ | grep -o 'assets/[^"]*\.js' | head -3
+```
+
+> **`dev:false` 每次都要看。** 它若变成 `true`,表示准入退回了开发模式 = 任何人都能读写你的大脑。
+> `deploy-web.sh` 末尾会比对 `index.html` 的 sha 自证发布生效 —— 那行没打出 `✓ 已发布` 就是没发出去。
+
+**只改文档 / handoff / ADR → 什么都不用跑。**
+
+---
+
+## ⚠️ 首次部署 · 动手前先做一件事
 
 **存一份当前 Tailscale ACL 快照。** 现在 brain-mcp 是靠 tailnet IP 直连的,
 ACL 从默认全通改成显式白名单**可能切断现有的手**。存下来 = 出问题能一键贴回去。
@@ -340,7 +380,7 @@ cd <任意项目目录> && oc join && oc doctor
 
 ---
 
-## � tailnet 怎么接进来(别改成 userspace)
+## 🔌 tailnet 怎么接进来(别改成 userspace)
 
 北京机**宿主不装 tailscale 二进制**。tailnet 只存在于一个 sidecar 容器里,
 `gateway` / `panel` 用 `network_mode: service:tailscale` 共享它的网络命名空间。
