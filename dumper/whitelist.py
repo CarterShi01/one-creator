@@ -200,7 +200,8 @@ def _presence(v):
 # ── 项目身份索引(ADR 0004/0005 + 0066 exposure)──────────────────────────────
 # 刻意**不含** local_workdir / git_remote / remote_host —— 私域路径与仓库地址不出境。
 # 也不含 note —— 那是物化层的私域自由备注(ADR 0069),永不出境。
-PROJECT_KEYS = ("slug", "board", "title", "category", "description", "substrate", "remote", "exposure")
+PROJECT_KEYS = ("slug", "board", "title", "category", "area", "description",
+                "substrate", "remote", "exposure")
 
 
 def project_record(rec):
@@ -216,7 +217,7 @@ def project_record(rec):
     """
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:200]}
-    for k in ("board", "title", "category"):
+    for k in ("board", "title", "category", "area"):
         v = r.get(k)
         if v is not None:
             out[k] = str(v)[:200]
@@ -232,21 +233,20 @@ def project_record(rec):
     return out
 
 
-# ── 目标声明(ADR 0073)───────────────────────────────────────
-# 刻意**不含** why / success。它们是创始人手写的动机与成功判据,常含战略判断与
-# 具体数字目标 —— 与 `project.description` 仅 public 出境同一条纪律的**更严版**
-# (ADR 0066「默认不出去,出去要显式」+ 放宽容易收回不能)。
+# ── 领域声明(ADR 0076 —— 注意力配额的分母)───────────────────
+# 刻意**不含** why / standard。它们是创始人手写的永久理由与"什么算健康"的判据,
+# 与 GOAL_KEYS 不带 why/success 同一条纪律(ADR 0066「默认不出去,出去要显式」)。
 #
-# 后果:面板上看不到“为什么”。不影响核心用途(看配额与错配),而 project-learner
-# 在**私域**跑、读的是原文件,不受影响。创始人若要在面板上看到,改这里一行 ——
-# **那是他的风险取舍**,不是实现细节。
-GOAL_KEYS = ("slug", "title", "budget", "horizon", "status")
+# `objects`(该域一等对象名词)**放行** —— 它是词汇不是判断。ADR 0076 裁决 C 的
+# 全部意义就是让这些名字在 UI 里出现;不放行等于裁决 C 没落地
+# (docs/design/opc-cockpit.md §7 的教训:名字不先在,前端就退化成系统监控面板)。
+AREA_KEYS = ("slug", "title", "budget", "status", "objects")
 
-_GOAL_STATUS = ("active", "paused", "archived")
+_AREA_STATUS = ("active", "paused", "archived")
 
 
-def goal_record(rec):
-    """一条目标声明 → 快照条目。**构造式**:pick 什么才有什么。"""
+def area_record(rec):
+    """一条领域声明 → 快照条目。**构造式**:pick 什么才有什么。"""
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:64],
            "title": str(r.get("title") or "")[:60]}
@@ -254,11 +254,45 @@ def goal_record(rec):
         out["budget"] = max(0, min(100, int(r.get("budget") or 0)))
     except (TypeError, ValueError):
         out["budget"] = 0
+    st = str(r.get("status") or "").strip()
+    out["status"] = st if st in _AREA_STATUS else "paused"   # 认不出就取最保守的
+    objs = r.get("objects")
+    if isinstance(objs, (list, tuple)):
+        out["objects"] = [str(o)[:32] for o in objs][:12]
+    return out
+
+
+# ── 目标声明(ADR 0073 建,ADR 0076 改)───────────────────────────────────────
+# 刻意**不含** why / success。它们是创始人手写的动机与成功判据,常含战略判断与
+# 具体数字目标 —— 与 `project.description` 仅 public 出境同一条纪律的**更严版**
+# (ADR 0066「默认不出去,出去要显式」+ 放宽容易收回不能)。
+#
+# 后果:面板上看不到“为什么”。不影响核心用途(看配额与错配),而 project-learner
+# 在**私域**跑、读的是原文件,不受影响。创始人若要在面板上看到,改这里一行 ——
+# **那是他的风险取舍**,不是实现细节。
+#
+# ★ ADR 0076:`budget` **从这里搬走了**(配额住领域)。目标只回答"这一季要拿下什么",
+#   分母不在它身上。多出 `area` —— 目标必属一个领域(单值)。
+GOAL_KEYS = ("slug", "title", "area", "horizon", "status")
+
+_GOAL_STATUS = ("active", "done", "dropped")
+
+
+def goal_record(rec):
+    """一条目标声明 → 快照条目。**构造式**:pick 什么才有什么。"""
+    r = rec or {}
+    out = {"slug": str(r.get("slug") or "")[:64],
+           "title": str(r.get("title") or "")[:60]}
+    a = str(r.get("area") or "").strip()
+    if a:
+        out["area"] = a[:64]
     h = str(r.get("horizon") or "").strip()
     if h:
         out["horizon"] = h[:12]
     st = str(r.get("status") or "").strip()
-    out["status"] = st if st in _GOAL_STATUS else "paused"   # 认不出就取最保守的
+    # 认不出 → `dropped`:既不冒充在跑(会污染份额与派生顶条),也不冒充达成。
+    # 旧值取 `paused`,但 0076 之后 goal 没有 paused 这一档了(那是领域才有的档)。
+    out["status"] = st if st in _GOAL_STATUS else "dropped"
     return out
 
 

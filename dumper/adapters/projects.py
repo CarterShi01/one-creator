@@ -41,8 +41,22 @@ def _gen():
         return json.load(f)
 
 
+def areas():
+    """注意力配额的声明(ADR 0076 —— 分母住这里)。
+
+    **派生视图里没有 areas 键 → 抛** —— 由 `probe()` 兜成 `sources.areas.ok=false`,
+    且顶层 `areas` 键**不出现**(不是 `[]`)。同 `goals()` 一条纪律。
+    """
+    d = _gen()
+    if d is None:
+        raise RuntimeError(f"{_GEN} 不存在 —— 先跑 gen-projects-view.py")
+    if "areas" not in d:
+        raise RuntimeError("派生视图里无 areas 键 —— 领域层(ADR 0076)尚未落地")
+    return [W.area_record(a) for a in (d.get("areas") or [])]
+
+
 def goals():
-    """注意力配额的声明(ADR 0073)。
+    """目标的声明(ADR 0073 建,ADR 0076 改 —— 已不册带 budget)。
 
     **派生视图里没有 goals 键 → 抛** —— 由 `probe()` 兜成 `sources.goals.ok=false`,
     且顶层 `goals` 键**不出现**(不是 `[]`)。
@@ -57,14 +71,18 @@ def goals():
     return [W.goal_record(g) for g in (d.get("goals") or [])]
 
 
-def project_goals():
-    """`{slug: [goal_slug]}` —— 项目服务哪些目标(多对多)。拿不到就空字典。
+def project_attention():
+    """`{slug: {"area": str|None, "goals": [goal_slug]}}` —— 项目在注意力链上的归属。
+
+    `area` **单值**(归属唯一,ADR 0076)、`goals` **多值可空**(服务于哪些目标)。
+    拿不到就空字典。
 
     不并进 `index()`:那边读的是物化层的 registry(“本手物化了哪些项目”),
     这边读的是声明层(“声明了什么”)—— ADR 0069 的三层分离,不在适配器里掺在一起。
     """
     d = _gen() or {}
-    return {p["slug"]: list(p.get("goals") or [])
+    return {p["slug"]: {"area": p.get("area") or None,
+                        "goals": list(p.get("goals") or [])}
             for p in (d.get("projects") or []) if p.get("slug")}
 
 
@@ -95,4 +113,16 @@ def selftest():
                             "description": "公开项目\n  的描述"})
     assert pub.get("description") == "公开项目 的描述", \
         f"public 项目应带归一为单行的 description,得到 {pub.get('description')!r}"
+
+    # 领域/目标(ADR 0076):why / standard / success 一律不出境;budget 只在领域上
+    a = W.area_record({"slug": "venture", "title": "创业变现", "budget": 50,
+                       "status": "active", "objects": ["Signal"],
+                       "why": "不许出", "standard": "不许出"})
+    assert set(a) <= set(W.AREA_KEYS), f"AREA_KEYS 外的字段漏出来了:{set(a) - set(W.AREA_KEYS)}"
+    assert "why" not in a and "standard" not in a, "领域的 why/standard 不该出境"
+    g = W.goal_record({"slug": "g", "title": "t", "area": "venture", "budget": 99,
+                       "why": "不许出", "success": "不许出"})
+    assert set(g) <= set(W.GOAL_KEYS), f"GOAL_KEYS 外的字段漏出来了:{set(g) - set(W.GOAL_KEYS)}"
+    assert "budget" not in g, "ADR 0076:配额住领域,目标身上不该再有 budget"
+    assert g.get("area") == "venture", "目标必须带 area(单值归属)"
     return True

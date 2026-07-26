@@ -45,6 +45,20 @@ EMPTY_PIPELINE = {"board": None, "cursor": 0, "ready": [], "running": [],
 EMPTY_FOCUS = {"main_thread": "", "week_top": [], "not_doing": []}
 
 
+def _attn_of(table, slug):
+    """项目的归属键(area 单值 + goals 多值)。声明层拿不到就一个键都不加。
+
+    **不补空值**:`area: null` 与"这个源没接上"在前端是两件事,别混。
+    """
+    row = (table or {}).get(slug)
+    if not row:
+        return {}
+    out = {"goals": list(row.get("goals") or [])}
+    if row.get("area"):
+        out["area"] = row["area"]
+    return out
+
+
 def build(board=None, since_event_id=0, generator="brain-dumper", applied_intents=None):
     """产出一份完整快照。**任何单源失败都不会让本函数抛。**"""
     sources = {}
@@ -55,8 +69,9 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
     projects, sources["projects"] = probe(A_projects.index)
+    areas, sources["areas"] = probe(A_projects.areas)
     goals, sources["goals"] = probe(A_projects.goals)
-    proj_goals, _ = probe(A_projects.project_goals)
+    proj_attn, _ = probe(A_projects.project_attention)
     roster, sources["team"] = probe(A_team.roster)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
@@ -92,10 +107,10 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
         "infra": {"buckets": infra_buckets or {}},
 
         # per-project 维度(PLAN §7 未决 5):只出身份索引,不出正文/私域路径
-        # goals 引用(多对多,ADR 0073)从声明层的派生视图合进来 —— registry 是物化层,
-        # 不该也不会知道"这个项目服务哪些目标"(那是声明,ADR 0069 三层分离)。
-        "projects": [{**p, **({"goals": (proj_goals or {}).get(p.get("slug"), [])}
-                              if proj_goals else {})}
+        # area(单值归属,ADR 0076)与 goals 引用(多对多,ADR 0073)从声明层的派生视图
+        # 合进来 —— registry 是物化层,不该也不会知道"这个项目归哪个领域/服务哪些目标"
+        # (那是声明,ADR 0069 三层分离)。
+        "projects": [{**p, **_attn_of(proj_attn, p.get("slug"))}
                      for p in (projects or [])],
         "learning": {"memory": mem or [], "notebook": nb or []},
         "team": {"roster": roster or []},
@@ -103,8 +118,10 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
         # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
     }
-    # 目标层(ADR 0073)。★ 拿不到就**不出这个键**(不是 [])——
-    # 缺席 = 该层尚未落地(座舱降级);空数组 = 你一个目标都没设(那是要报的)。
+    # 领域层(ADR 0076)与目标层(ADR 0073)。★ 拿不到就**不出这个键**(不是 [])——
+    # 缺席 = 该层尚未落地(座舱降级);空数组 = 你一个都没设(那是要报的)。
+    if areas is not None:
+        snap["areas"] = areas
     if goals is not None:
         snap["goals"] = goals
     if sweep_out:
@@ -128,9 +145,10 @@ def selftest():
     chk("schema_version", snap["schema_version"] == SCHEMA_VERSION)
     # 源清单写死在断言里,是为了让"加了一个源却忘了想清楚它的降级语义"这件事变红。
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
-    # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;goals: 缺席=该层未落地 / []=零个目标)
+    # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
+    #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
     expected = {"kanban", "boards", "usage", "health", "infra",
-                "projects", "goals", "team", "memory", "notebook", "focus"}
+                "projects", "areas", "goals", "team", "memory", "notebook", "focus"}
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
     chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
