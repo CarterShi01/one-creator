@@ -5,8 +5,9 @@ category: knowledge
 division: knowledge
 exposure: private
 description: >
-  笔记 / 知识库仓库及其管理机制 —— SilverBullet 承载的 notebook 内容与其备份链
-  (host-cron-notebook-backup → notebook-manager repo)。涉及知识沉淀、笔记结构、
-  备份恢复的活派到这里。
-  TODO(创始人确认):本描述由 infra/system.yaml 的 notebook 条目反推,请校正职责边界
-  —— 它与 hermes-home/memories(大脑记忆)的分工需要一句话写死。
+  个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/notebook-manager),物理住
+  one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron
+  notebook-backup.sh 双向同步。**与大脑记忆的分工**:hermes-home/memories 是有界精选的
+  索引(每轮注入系统提示、有字数上限),这里是**无界的知识正文**——大脑只放指针,详情在这。
+  没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。
+  知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。

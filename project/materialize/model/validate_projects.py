@@ -16,7 +16,7 @@ PROJECT_KEYS 和 oc-cockpit 的 ProjectRecord 契约,而脑侧 projects_registry
   4. board 唯一  —— 不同项目不得共用同一 board(看板会串)
   5. 交叉一致性  —— team/core/labels.yaml 的 project 轴取值(去 '*')⊆ 本层声明的 slugs
                    (team 里那份手抄的项目名册被钉死在声明层上,不许各行其是)
-  6. 描述非占位  —— warning:description 含 TODO 标记 = 该项目对派发器实质不可见
+  6. 描述非占位  —— warning:description 含 `TODO(...)` 占位标记 = 该项目对派发器实质不可见
   7. 出境提示    —— warning:exposure=public 是单向门,列出来让人每次 CI 都看见
   8. 未声明项目  —— warning:hermes-home/projects/<slug>/ 存在但本层无声明(软门,不阻断干活)
 
@@ -122,8 +122,10 @@ def main():
 
     # 6. 描述非占位
     for v in views:
-        if "TODO" in (v.get("description") or ""):
-            warns.append(f"{v['slug']}:description 仍是占位(含 TODO)—— 路由面空着,派发器实质看不见这个项目")
+        # 认仓库既有的占位约定 `TODO(<谁>)`(同 infra/system.yaml 的 presence 字段),
+        # 而非裸 TODO —— 否则正文里引一句 docs/TODO.md 就被误伤。
+        if "TODO(" in (v.get("description") or ""):
+            warns.append(f"{v['slug']}:description 仍是占位(含 TODO(...))—— 路由面空着,派发器实质看不见这个项目")
 
     # 7. 出境提示(每次 CI 都打出来,单向门必须常在视野里)
     pub = sorted(v["slug"] for v in views if v.get("exposure") == "public")

@@ -2,8 +2,11 @@
 slug: idea-factory
 title: Idea Factory
 category: lab
+division: strategy
 exposure: private
 description: >
-  TODO(创始人补):点子工厂 —— ADR 0065 把它举为"会跑的东西"的例子之一。本条目由
-  team/core/labels.yaml 的 project 轴既有取值补录成声明,**描述与 division 尚未填**。
-  description 是唯一路由面,空着等于这个项目对派发器不可见。
+  机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理
+  (oc-idea-factory-top3)进大脑,再由 workflow `idea-top3-to-cto` 落成 cto 卡。
+  跨信任域入站,**公网绝不直投真相源**,消毒链路是它的固有形状。创始人人设/人际的
+  源数据(config/founder.json)也在这里。机会发现、线索评估、战略取舍的活派到这里。
+  ⚠️ 现状:北京侧生成 cron 已停,top-3 停在 2026-06-15 的陈数据(见 docs/TODO.md)。

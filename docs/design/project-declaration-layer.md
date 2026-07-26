@@ -96,7 +96,7 @@ last_reconciled: "2026-07-26"
 | 3 | `category` ∈ project labels;`division` ∈ team labels | ✗ |
 | 4 | `board` 唯一(两个项目共用 board 会串看板) | ✗ |
 | 5 | **交叉一致性**:`team/core/labels.yaml` 的 `project` 轴取值(去 `*`)⊆ 已声明 slugs | ✗ |
-| 6 | `description` 含 `TODO` = 路由面空着,派发器实质看不见该项目 | ⚠ |
+| 6 | `description` 含 `TODO(...)` 占位 = 路由面空着,派发器实质看不见该项目 | ⚠ |
 | 7 | 列出所有 `exposure: public`(单向门必须常在视野里) | ⚠ |
 | 8 | `hermes-home/projects/<slug>/` 存在但无声明 → 未声明项目(**软门,不阻断**) | ⚠ |
 
@@ -128,9 +128,10 @@ last_reconciled: "2026-07-26"
 | `materialize/compile/<hand>/` 各手物化器 | 物化仍是隐式的(靠 oc-init / SessionStart 钩子零散完成) |
 | doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |
 
-**待创始人补**:`monge-ai` / `idea-factory` 的 `description` 与 `division`;
-`notebook-manager` 与 `hermes-home/memories` 的分工边界。这三条现在是 `TODO` 占位,
-validate 每次都会 ⚠ 提醒。
+**种子 4 条现状**:全部 `exposure: private`,`description` 均已写实(无 `TODO(...)` 占位)。
+其中 `idea-factory` 的描述里记了一条现状风险 —— 北京侧 top-3 生成 cron 已停、数据停在
+2026-06-15(见 [docs/TODO.md](../TODO.md#idea-factory-数据通路)),这是**声明层如实反映现状**
+而非占位。描述由创始人后续校正,validate 不为此报警。
 
 ## 8. 相关
 
