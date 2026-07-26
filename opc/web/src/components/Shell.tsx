@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
+import { ProjectDomain } from "./ProjectDomain";
+import { TeamDomain } from "./TeamDomain";
+import { InfraDomain } from "./InfraDomain";
 import { deriveDomainAttention } from "../attention";
 import { fixture } from "../fixture";
 import { type NavKey } from "../nav";
@@ -44,13 +47,10 @@ export function Shell() {
       <div className="grid min-h-0 grid-cols-[214px_minmax(0,1fr)]">
         <LeftRail active={active} onSelect={setActive} attention={attention} />
         <main className="min-w-0 overflow-auto px-[18px] pt-4 pb-[30px]">
-          {active === "home" ? (
-            <MessageDeck messages={snapshot.messages} />
-          ) : (
-            <p className="mono text-sm" style={{ color: "var(--muted)" }}>
-              {active} · 真相域待落(M4)
-            </p>
-          )}
+          {active === "home" && <MessageDeck messages={snapshot.messages} />}
+          {active === "projects" && <ProjectDomain groups={snapshot.projects} />}
+          {active === "team" && <TeamDomain team={snapshot.team} />}
+          {active === "infra" && <InfraDomain groups={snapshot.infra} />}
         </main>
       </div>
     </div>
