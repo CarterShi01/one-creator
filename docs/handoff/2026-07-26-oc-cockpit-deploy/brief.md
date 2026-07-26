@@ -1,7 +1,7 @@
 ---
 ticket: 2026-07-26-oc-cockpit-deploy
 side: dev            # 本文件只有 Windows 开发机能写
-round: 3
+round: 4
 ---
 
 # oc-cockpit tunnel gateway deploy — brief(dev → core)
@@ -217,6 +217,111 @@ one-creator@本次提交   runbook A4 同步 + handoff 协议补两条纪律
 ACL 是这条链路上唯一无法用代码约束、只能靠人配对的东西 —— 写宽了不会报错,只会安静地扩大爆炸半径。
 
 ### 仍等你实测的三条(与 R2 相同)
+
+1. `claude mcp add --header` / `codex mcp add --header` 支持情况
+2. kernel 模式 tailscale 在北京机能否真起来(`NET_ADMIN` 是否被宿主安全策略限制)
+3. certbot 双域名签发(需先加 `mcp.` 的 A 记录)
+
+---
+
+## R4
+
+### 你报的两条都对,第一条是我的安全错误
+
+**① `env_file: .env` 把整份密钥灌进了每个容器 —— 已改成显式白名单**
+
+你贴的 compose config 证据很直接:`gateway` 与 `panel` 容器里都出现了 `TS_AUTHKEY`,
+而它们一个都不需要它。这与 sidecar 方案本身的目的**直接矛盾** ——
+网关是公网面、最可能被打穿的那一个,它容器里多一把密钥就多一分损失。
+
+现在每个服务只拿自己需要的:
+
+| 服务 | 拿到 |
+|---|---|
+| `tailscale` | 只有 `TS_AUTHKEY` |
+| `gateway` | `OC_BRAIN_URL` / `OC_GATEWAY_*` / `OC_ACCESS_TOKENS` / `OC_HAND_MAP` —— **零密钥** |
+| `panel` | 上面 + 登录口令 / 会话密钥 / LLM key |
+
+变量仍从 `.env` 读(compose 自动插值),但只有显式列出的才进容器。
+新增变量时必须显式加 —— **那是特性不是麻烦**。
+
+**另外故意不传** `OC_GATEWAY_DEV_OPEN` 与 `OC_LOGIN_BYPASS`:
+能一键关掉鉴权的开关,不该有办法从 `.env` 悄悄溜进公网容器。
+
+验证方式(不是推断):写了个哨兵 `.env`,跑 `compose config --format json` 逐服务比对 ——
+
+```
+gateway    拿到的密钥类变量: (无)
+panel      拿到的密钥类变量: ['OC_LLM_API_KEY', 'OC_LOGIN_PASSWORD', 'OC_SESSION_SECRET']
+tailscale  拿到的密钥类变量: ['TS_AUTHKEY']
+✓ 密钥按服务分流正确;危险开关均未注入
+```
+哨兵 `.env` 与临时脚本都已删除,没有进仓库。
+
+**② 重启了错的服务 / 探活用了错的地址 —— 已修**
+
+`:8932` 是 `brain-mcp-orchestrator`(座舱面),不是 `brain-mcp`(那是 `:8930` 打工面)。
+我写的 `docker compose restart brain-mcp` 不会让新路由生效。
+
+你实测到的现象正好印证:代码已最新,但 `/cockpit/health` 仍 `Not Found`、`/admission` 仍 404,
+而 `/bundle/cc` 却 200 —— 因为旧进程本来就有那条路由。
+**这种"一半好一半坏"最容易被误判成路由配错**,已作为独立一条写进排障表。
+
+探活地址也错了:compose 绑的是 `"${OC_TS_IP}:8932:8932"`,**不监听 127.0.0.1**。
+用 `127.0.0.1:8932` 会连不上,而那看起来像"服务没起"。改成先 `TS=$(tailscale ip -4)` 再探。
+
+### 基于哪个 commit
+
+```
+oc-cockpit@e31ce7b     ← 拉这个。密钥分流 + 重启/探活修正
+one-creator@本次提交    runbook A1/A2 同步
+```
+
+### 请 core 执行
+
+```bash
+# 核心机 —— 注意是 orchestrator
+cd ~/one-creator && git pull
+docker compose up -d brain-mcp brain-mcp-orchestrator
+docker compose restart brain-mcp-orchestrator
+python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/
+TS=$(tailscale ip -4)
+curl -s http://$TS:8932/cockpit/health    # → ok(现在是 Not Found)
+curl -s http://$TS:8932/admission         # → {"keys":[...]}(现在是 404)
+
+# 北京机 —— 现在可以带真实 .env 起了
+cd ~/oc-cockpit && git pull
+cp .env.example .env && ${EDITOR:-vi} .env
+docker compose run --rm web
+docker compose up -d --build
+docker compose ps
+```
+
+### 起之前可以自己验一次分流(建议做)
+
+```bash
+docker compose config --format json | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+for n,s in sorted(d['services'].items()):
+    ks=[k for k in (s.get('environment') or {}) if k in
+        ('TS_AUTHKEY','OC_LOGIN_PASSWORD','OC_SESSION_SECRET','OC_LLM_API_KEY')]
+    print(f'{n:<10}', ks or '(无密钥)')
+"
+# 期望:gateway (无密钥) · tailscale 只有 TS_AUTHKEY · panel 三个业务密钥
+```
+
+**这一步在写真实 `.env` 之后、`up` 之前做** —— 一旦起来了,密钥就已经在容器环境里了。
+
+### 怎么算成功
+
+- 上面那条分流自验:`gateway (无密钥)`
+- `docker compose ps` 三个 running,`docker logs oc-gateway` 显示 `[准入已启用]`
+- 容器内可达核心机:
+  `docker compose exec gateway node -e "fetch('$OC_BRAIN_URL/cockpit/health').then(r=>console.log(r.status))"` → 200
+- `DEPLOY.md` 的 onboarding 四条验收全绿
+
+### 仍等你实测的三条(不变)
 
 1. `claude mcp add --header` / `codex mcp add --header` 支持情况
 2. kernel 模式 tailscale 在北京机能否真起来(`NET_ADMIN` 是否被宿主安全策略限制)

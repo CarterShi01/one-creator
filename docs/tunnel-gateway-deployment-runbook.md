@@ -40,9 +40,12 @@ last_reconciled: "2026-07-26"
 ```bash
 cd ~/one-creator && git pull
 
-# brain-mcp 已在 compose 里;ADR 0072 新增只读路由(/cockpit/* · /admission)与审计中间件,
-# 随代码生效,无需改 compose
-docker compose up -d brain-mcp
+# ★ 公网网关连的是 `:8932` —— 那是 **brain-mcp-orchestrator**,不是 brain-mcp。
+#   两者同代码同镜像、只换 persona 与端口:brain-mcp = :8930 打工面
+#                                     brain-mcp-orchestrator = :8932 座舱面
+#   只重启前者,新路由不会生效。
+docker compose up -d brain-mcp brain-mcp-orchestrator
+docker compose restart brain-mcp-orchestrator
 
 # ★ 生成手的装备(oc join 拉的就是它)—— 不能省
 python3 team/materialize/serve/build_bundle.py
@@ -55,19 +58,27 @@ python3 brain-mcp/gate/audit.py               # 审计旁路
 python3 brain-mcp/intent/control/declare_api.py   # 声明层写工具
 ```
 
+> ⚠️ **代码拉了不等于路由生效。** 2026-07-27 实测:仓已到最新,但 `:8932/cockpit/health`
+> 仍返回 `Not Found`、`/admission` 仍 404 —— 因为跑的是旧进程(已 Up 12 天)。
+> 而 `:8932/bundle/cc` 却是 200(旧进程就有那条路由),**这种"一半好一半坏"最容易误判**。
+
 > ⚠️ **`team/.gen/bundles/` 在 `.gitignore` 里 —— 产物不入库,`git pull` 拉不来。**
 > 不生成的话 `/bundle/<hand>` 永远 404,接入页第 2 步 `oc join` 直接死在拉装备。
 > 而 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
 > 于是一切看起来正常,直到第一个人接入才炋。所以这里显式跑并 `ls` 确认。
 
-## A2. 确认端点活着
+## A2. 确认端点活着 —— 用**实际绑定地址**
 
 ```bash
-curl -s http://127.0.0.1:8932/cockpit/health          # → ok
-curl -s http://127.0.0.1:8932/cockpit/snapshot | head -c 200
-curl -s http://127.0.0.1:8932/admission              # → {"keys":[...]}
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8932/bundle/cc   # → 200(404 = A1 的 build_bundle 没跑)
+TS=$(tailscale ip -4)
+curl -s http://$TS:8932/cockpit/health          # → ok
+curl -s http://$TS:8932/cockpit/snapshot | head -c 200
+curl -s http://$TS:8932/admission              # → {"keys":[...]}
+curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200(404 = build_bundle 没跑)
 ```
+
+> compose 里绑的是 `"${OC_TS_IP}:8932:8932"` —— **只监听 tailnet 地址,不监听 127.0.0.1**。
+> 用 `127.0.0.1:8932` 探活会连不上,而那看起来像"服务没起"。
 
 ## A3. 打 tailnet tag
 
