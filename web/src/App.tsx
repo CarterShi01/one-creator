@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { Login } from "@/components/Login";
-import { UNAUTHORIZED_EVENT, fetchMe, logout } from "./api";
+import { OFFLINE, UNAUTHORIZED_EVENT, fetchMe, logout } from "./api";
 
 /**
  * 准入闸的前端一侧。
@@ -21,6 +21,9 @@ function App() {
   const [auth, setAuth] = useState<Auth>({ state: "checking" });
 
   const check = useCallback(async () => {
+    // 离线开发不碰后端,准入闸自然也不问 —— 否则"完全离线"就成了半句话
+    if (OFFLINE) return setAuth({ state: "in", user: null, bypass: false });
+
     try {
       const me = await fetchMe();
       setAuth(me.authed ? { state: "in", user: me.user, bypass: me.bypass === true } : { state: "out" });

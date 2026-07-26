@@ -10,6 +10,12 @@ import type { CockpitSnapshot } from "./types";
 const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
 
 /**
+ * 离线开发(PLAN M2:"前端可完全离线开发")。它归在这里而不是某个组件里:
+ * "要不要碰后端"是本模块的职责,散在多处就会出现"离线了但还在请求"这种半离线态。
+ */
+export const OFFLINE = import.meta.env.VITE_OC_OFFLINE === "1";
+
+/**
  * 会话掉了的广播。会话是服务端发的 HttpOnly cookie,前端**看不到它何时过期** ——
  * 只能等一个 401 回来才知道。所以不推"剩余时长"这类会跟真相漂移的推断,
  * 就拿 401 当事实,撑起登录页。
@@ -44,8 +50,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    // 登录接口自己的 401 = "密码不对",不是"会话掉了";广播它只会让登录页自己把自己重置掉
-    if (res.status === 401 && path !== "/api/login") {
+    // 只有"受保护的调用被拒"才算会话掉了。
+    // · `/api/login` 的 401 = 密码不对,广播它只会让登录页把自己重置掉;
+    // · `/api/me` 是探针(免准入),它回 401 只能是这个端口后面压根不是面板服务 ——
+    //   拿它当"会话过期"会把人扔回一个登了也没用的登录页。
+    if (res.status === 401 && path !== "/api/login" && path !== "/api/me") {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     const b = body as { error?: string; detail?: string };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, fetchCockpit } from "./api";
+import { ApiError, OFFLINE, fetchCockpit } from "./api";
 import { fixture } from "./fixture";
 import type { CockpitSnapshot } from "./types";
 
@@ -9,8 +9,6 @@ import type { CockpitSnapshot } from "./types";
  * **离线模式**:`VITE_OC_OFFLINE=1` 时用 fixture。这不是懒,是 PLAN M2 明确要的能力
  * ——"前端可完全离线开发",不被 bus 或私域的可用性绑架。
  */
-
-const OFFLINE = import.meta.env.VITE_OC_OFFLINE === "1";
 
 /** bus 是 10 分钟一推,面板每 2 分钟轮一次足够,且不给公网服务添无谓负载。 */
 const POLL_MS = 120_000;

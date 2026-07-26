@@ -5,6 +5,7 @@ import { MessageDeck } from "./MessageDeck";
 import { ProjectDomain } from "./ProjectDomain";
 import { TeamDomain } from "./TeamDomain";
 import { InfraDomain } from "./InfraDomain";
+import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
@@ -112,6 +113,7 @@ export function Shell({
             />
           )}
           {active === "infra" && <InfraDomain groups={snapshot.infra} />}
+          {active === "onboarding" && <OnboardingDomain />}
         </main>
       </div>
 
