@@ -21,12 +21,15 @@
   只剩判断质量六条特征与浏览器需人判 ·
   引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md`](handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md)、
   [`docs/briefs/project-learner-spec-and-plan.md` §9.9](briefs/project-learner-spec-and-plan.md)。
-- **S3/S4 拿不到真数字**:checkup 的运行态与组合层两层现在**永远降级**
-  (看板是整板快照未按项目切、cost 无 per-project 维度)。
-  当前行为是**诚实降级**(`available:false` + 精确指向 B5 的 reason,数值一律 null 而非 0),
-  所以不会误导 learner;但在 B5 落地前,D1 停滞与 D2 失焦两个维度实质是瞎的。
-  状态:待做 · 归属:architect · 堵点:oc-cockpit `PLAN.md` §7 未决 5 ·
-  下一步:B5 · 引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md`](briefs/project-instance-attribution-spec-and-plan.md)。
+- **S3/S4 拿不到真数字**（B5 已落地，**但真数据未验**）:看板已能按项目切
+  （`kanban_tools.board_activity()` 聚合查询 + 快照 `boards` 顶层键），S3 不再永久降级。
+  ★ 卡上没有时间戳（只在 `task_events`，且 `events_since` 是 oldest-first+LIMIT 拿不到"最近一次"）
+  是当时才发现的，因此新增了聚合查询。
+  开发机没有 `kanban.db`，**所以真数据下的读数一次都没看过**。
+  状态:已实现·待验收 · 归属:创始人（核心机）·
+  下一步:`verify_goal_layer.py` 的 **T1-C**（S3 不再降级 / boards 有 `last_move_at`）·
+  引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md`](handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md)、
+  [`docs/briefs/project-instance-attribution-spec-and-plan.md`](briefs/project-instance-attribution-spec-and-plan.md)。
 - **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`usage/sweep.py` 的两个探头
   (`hermes_usage_scrape` = skill 激活计数 · `gateway_scrape` = 网关 prometheus)与 `otel_ingest`
   (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
@@ -37,8 +40,11 @@
   引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
 - **阈值未经真实数据校准**:`project/project-ops/thresholds.yaml` 的 7 个阈值是**拍的**
   (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
-  状态:待观察 · 归属:创始人 · 堵点:等 B5 出真数字 · 下一步:跑 4-6 周后按实际噪声率调一次
-  (**改 yaml 不改代码**)· 引用:ADR 0074 §五代价 3。
+  状态:待观察 · 归属:创始人 · 堵点:B5 已落地,现在缺的是**时间** —— 核心机连续跑 4-6 周 ·
+  下一步:按实际噪声率调一次(**改 yaml 不改代码**)。
+  ⚠️ 判据要先定,否则"感觉太吵"会变成随手改阈值:
+  **高频误报**(标了 high 但你看完什么都不做)→ 调松;**漏报**(你自己发现的问题它没标)→ 调紧 ·
+  引用:ADR 0074 §五代价 3。
 
 ---
 
