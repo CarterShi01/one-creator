@@ -1,4 +1,4 @@
-# gw — 公网手面网关(隧道另一端)
+# gateway — 公网手面网关(隧道另一端)
 
 ADR-0072 的落地件。它是**唯一**一个被允许经隧道触碰私域核心机的进程。
 
@@ -9,15 +9,15 @@ ADR-0072 的落地件。它是**唯一**一个被允许经隧道触碰私域核�
   公网机上不该出现私域数据的持久副本。这正是隧道方案比 bus 方案更安全的地方:
   攻陷只能拿到当时穿过去的那些,且每一次都在私域留审计。
 
-零运行时依赖(只用 `node:` 内置),同 `api/` 的纪律:公网机少一个包就少一片供应链攻击面。
+零运行时依赖(只用 `node:` 内置),同 `panel/` 的纪律:公网机少一个包就少一片供应链攻击面。
 
 ## 路由
 
 | | | |
 |---|---|---|
 | `POST /mcp` | → `<brain>/mcp` | 手面 MCP,**含 SSE 流式转发** |
-| `GET /cockpit/*` | → `<brain>/cockpit/*` | 人面数据(`api/` 用) |
-| `GET /bundle/*` · `/oc` | → `<brain>/bundle/*` · `/oc` | 装备分发(ADR 0055);**`team-service` 由此退役** |
+| `GET /cockpit/*` | → `<brain>/cockpit/*` | 人面数据(`panel/` 用) |
+| `GET /bundle/*` · `/oc` | → `<brain>/bundle/*` · `/oc` | 装备分发(ADR 0055);**`team-service` 由此退役并已删除** |
 | `GET /health` | 本机探活 | 免准入,供 doctor / nginx |
 
 上游路径走**白名单**(`/mcp`·`/cockpit/`·`/bundle/`·`/oc`),拒路径穿越与绝对 URL ——
@@ -55,10 +55,10 @@ X-OC-Hand: <name>     透传【手的身份】,而非以网关身份调用
 python3 e2e/mock/mock_brain.py --port 8932
 
 # 2. 起网关
-cd gw && npm run build
+cd gateway && npm run build
 OC_GW_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
 OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac \
-node dist/gw/src/server.js
+node dist/gateway/src/server.js
 
 # 3. 冒烟(纯函数层)
 npm run smoke

@@ -29,7 +29,7 @@ export interface AdmissionOptions {
   /** 本地额外允许的明文 token(留空 = 开发模式不设防,公网部署必须设)。 */
   accessTokens: string[];
   /**
-   * 本服务另有守门人时置 true(面板服务的登录会话,`api/src/session.ts`)。
+   * 本服务另有守门人时置 true(面板服务的登录会话,`panel/src/session.ts`)。
    *
    * 少了这一条,"只开登录、不发 token" 的部署会因为 token 清单为空而退回开发模式、整个放行 ——
    * 锁装了等于没装。开发模式的判据必须是**一把锁都没配**,而不是"这把锁没配"。

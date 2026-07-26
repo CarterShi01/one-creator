@@ -105,21 +105,27 @@ date: 2026-07-25
 oc-cockpit/                本实现仓库(五个包平级在根,不再套 opc/ 一层 ——
                            仓库名已是 oc-cockpit,再套一层是重复;且 ADR-0064 的
                            两个服务本就平级,套进同一层会把那个平级关系做没)
-  api/                     服务一:Cockpit 面板 + bot(REST,给浏览器)
+  panel/                   服务一:Cockpit 面板 + bot(REST,给创始人的浏览器)
   web/                     面板前端 · Vite + React · 四频道
-  team-service/            服务二:team 资源服务(bundle 带准入分发)
+  gateway/                 服务二:公网手面网关(纯转发到私域大脑,ADR-0072)
   contract/                两侧共用的契约:cockpit(read-model)· snapshot · intent
   shared/                  两服务共用的那一点点代码:admission(准入)
-  docs/ · PLAN.md · FIELD-MAP.md
+  docs/ · PLAN.md · FIELD-MAP.md · DEPLOY.md
 
 one-creator/dumper/        私域侧(在 one-creator 仓库,受"只读其他目录"约束)
   dump.py / apply.py       状态流 / 意图流
   adapters/ · whitelist.py · intents.py · fixtures/
 ```
 
-**两个服务同仓但独立**:不共享进程、不互相 import(CI 应守 `api/`↔`team-service/` 零互相 import)。
-分开的理由:载体(git 快照 vs HTTP bundle)、受众(创始人一人 vs 其他的手)、内容量级都不同,
+**两个服务同仓但独立**:不共享进程、不互相 import(CI 应守 `panel/`↔`gateway/` 零互相 import)。
+分开的理由:**受众不同** —— `panel` 服务创始人一个人的浏览器,`gateway` 服务任意机器上的手。
 合并会让消毒边界糊掉。
+
+> **2026-07-26 变更**:原「服务二」是 `team-service`(从 bus `bundles` 分支带准入分发 bundle)。
+> ADR-0072 把跨域主路改成 tailnet 隧道后,大脑自己的 `/bundle/*`、`/oc` 路由直接经网关暴露给手 ——
+> 派生副本与第二套准入实现同时失去意义,`team-service` 已删除(它从未被任何部署配置引用过,
+> 且 bus `bundles` 分支上始终只有 `admission.json`、没有过 bundle 本体)。
+> **`bundles/admission.json` 仍然在用** —— 现在由 `gateway` 读它做准入,私域 cron 必须继续推。
 
 ## 6. 构建路径(现状 + 下一步)
 

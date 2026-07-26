@@ -1,12 +1,12 @@
 {
-  "name": "@oc/gw",
+  "name": "@oc/gateway",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "build": "tsc -b",
-    "start": "node dist/gw/src/server.js",
-    "smoke": "node dist/gw/src/smoke.js"
+    "start": "node dist/gateway/src/server.js",
+    "smoke": "node dist/gateway/src/smoke.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

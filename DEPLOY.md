@@ -46,8 +46,8 @@ OC_BRAIN_URL=http://100.x.x.x:8932
 
 ```bash
 cd ~/oc-cockpit && git pull && \
-  (cd gw && npm ci && npm run build) && \
-  (cd api && npm ci && npm run build) && \
+  (cd gateway && npm ci && npm run build) && \
+  (cd panel && npm ci && npm run build) && \
   (cd web && npm ci && npm run build) && \
   docker compose up -d
 ```
@@ -105,11 +105,19 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 
 ```bash
 # 1. 删 ACL 里那条 accept(或 sudo tailscale set --shields-up)—— 隧道立即断
-# 2. 北京机 .env 去掉 OC_BRAIN_URL → api 自动落回 bus 兜底
+# 2. 北京机 .env 去掉 OC_BRAIN_URL → panel 自动落回 bus 兜底
 # 3. 核心机恢复 dumper 的 cron → 回到 ADR 0063 的异步邮筒
 ```
 
-`dumper` 的 `dump.py`/`apply.py`/`dump_bundle.py` 与 `team-service` **代码都还在、从未删除**。
+`dumper` 的 `dump.py`/`apply.py`/`dump_bundle.py` **代码都还在、从未删除**,回滚只改配置不改代码。
+
+> ⚠️ **`dumper/cron.sh` 里的 `dump_bundle.py` 无论如何都别停。**
+> 它推的 `bundles/admission.json` 是**网关现在正在读的准入清单** —— 停了它,
+> 撤销的 token 不会失效、新发的 token 也进不来。它不是"邮筒时代的遗留",是当前链路的一环。
+
+> **team-service 已于 2026-07-26 删除**(ADR-0072)。它曾被写成"服务二"负责 bundle 分发,
+> 但大脑自己的 `/bundle/*`、`/oc` 路由经网关直接可达,它从未被任何部署配置引用过,
+> 且 bus `bundles` 分支上从来只有 `admission.json`、没有过 bundle 本体 —— 删它不影响回滚。
 
 ---
 
@@ -122,10 +130,10 @@ OC_LOGIN_PASSWORD=<面板登录密码>
 python3 e2e/mock/mock_brain.py --port 8932
 
 # 2. 网关
-cd gw && OC_GW_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
-  OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac node dist/gw/src/server.js
+cd gateway && OC_GW_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
+  OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac node dist/gateway/src/server.js
 
 # 3. 面板服务
-cd api && OC_API_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8932 \
-  OC_LOGIN_BYPASS=1 node dist/api/src/server.js
+cd panel && OC_API_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8932 \
+  OC_LOGIN_BYPASS=1 node dist/panel/src/server.js
 ```

@@ -1,12 +1,16 @@
-# api — Cockpit 面板服务
+# panel — Cockpit 面板服务
 
-ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)。两者**同仓平级、互不 import**,
-只共用 `contract/`(read-model 与意图契约)与 `shared/`(准入)。合并会糊掉消毒边界——载体、受众、内容量级都不同。
+ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两者**同仓平级、互不 import**,
+只共用 `contract/`(read-model 与意图契约)与 `shared/`(准入)。
+
+分法是**按受众**:`panel` 服务创始人一个人的浏览器,`gateway` 服务任意机器上的手。
+名字就是这条轴——**旧名 `api` 只说了自己是什么、没说服务谁**,2026-07-26 改正。
 
 ## 它是什么 / 不是什么
 
-- **是**:公网侧的只读投影 + 意图受理。吃 bus 的 `brain` 分支,吐 §3 的 `CockpitSnapshot`。
-- **不是**:真相源。它不持有任何数据,不连私域,不持私域凭据(ADR 0062/0063)。
+- **是**:面板的取数与意图受理。经隧道向私域大脑要 `CockpitSnapshot`(§3),隧道断了才落回 bus 快照。
+- **不是**:真相源,也不是**第二道闸**。它不持有数据、不做裁决;
+  意图一律转成私域工具调用,准入与校验都由私域说了算,拒绝理由原样透传(ADR-0072)。
 
 零运行时依赖(只用 `node:` 内置)。这台是公网机,少一个包就少一片供应链攻击面。
 
@@ -59,7 +63,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 大量联调时每次都登一次是纯消耗,所以留一个显式开关:
 
 ```bash
-OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/api/src/server.js
+OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/panel/src/server.js
 ```
 
 它把**登录整条腿关掉**,而不是"要登录但不校验" —— 后者会造出矛盾态:`/api/me` 说要登录、
@@ -111,7 +115,7 @@ OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/api/src/
 
 ```bash
 npm install && npm run build
-OC_BUS_DIR=/srv/oc-cockpit-bus OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强密码>' node dist/api/src/server.js
+OC_BUS_DIR=/srv/oc-cockpit-bus OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强密码>' node dist/panel/src/server.js
 ```
 
 启动日志会直接报出守的是哪几把锁(`准入=登录+token` / `开发模式(未设准入)`)——
@@ -122,7 +126,7 @@ OC_BUS_DIR=/srv/oc-cockpit-bus OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强密�
 ```bash
 # 投影层 + bot 层冒烟(不需要 bus、不需要私域、**不需要真 LLM key**)
 python3 ../../../one-creator/dumper/dump.py --stdout > /tmp/snap.json   # 私域机上
-node dist/api/src/smoke.js /tmp/snap.json
+node dist/panel/src/smoke.js /tmp/snap.json
 ```
 
 冒烟盯的是契约不变式(字段齐全 · severity 预排 · category 已归一 · **投影不放大权限**),

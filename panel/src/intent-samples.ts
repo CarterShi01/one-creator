@@ -12,7 +12,7 @@ import { accept, type IntentRequest } from "./intents.js";
  * 就是契约漂移,当场暴露。
  *
  * 用法:
- *   node dist/api/src/intent-samples.js > samples.json
+ *   node dist/panel/src/intent-samples.js > samples.json
  *   python3 - <<'PY'   # 在 one-creator 里
  *   import json,sys; sys.path.insert(0,'dumper'); import intents
  *   ok, bad = intents.partition(json.load(open('samples.json')))

@@ -128,9 +128,11 @@ authority:
 - **同步节奏**:bus **10 分钟**一次。飞书推送是以后的事,现在不绑。
 - **bot 底座**:**只吃 bus 快照 + 公网就近调用的 LLM**。**不复用 Hermes persona、不回连私域**
   (ADR-0063;`opc-cockpit.md` §3.4 原"复用 Hermes 创始人 persona(:8932)"已作废)。bot 因此没有人格皮。
-- **包分层**:**五个包平级在仓库根**(`api / web / team-service / contract / shared`),
+- **包分层**:**五个包平级在仓库根**(`panel / web / gateway / contract / shared`),
   **不再套 `opc/` 一层**(创始人定,2026-07-26)。两个理由:仓库名已是 `oc-cockpit`,
   再套一层同名目录是重复;且 ADR-0064 的两个服务本就平级,套进同一层会把那个平级关系做没。
+  **命名按受众**(2026-07-26):`panel` = 创始人的浏览器,`gateway` = 任意机器上的手 ——
+  受众是这个仓库唯一的切分依据,名字就该说清服务谁,而不是说自己是什么(旧名 `api`/`gw` 都没做到)。
   (OPC = 创业场景,按使命段已降为**子项**;顶层是 OC = 超级个体本身。)
 - **one-creator 侧的落点:全部收拢在一级目录 `dumper/`**(创始人定,2026-07-25)。
   它是**脑 ↔ 面板经 bus 交互的唯一集合地**;M1a/M1b 的代码、白名单、fixture 都只住这里。
@@ -268,15 +270,15 @@ web/
 ### 8.2 仓内布局(两服务不互相 import)
 
 ```text
-api/          服务一:Cockpit(面板 + bot)—— §1–§8
+panel/        服务一:Cockpit(面板 + bot)—— §1–§8
 web/          面板前端(Vite + React)
-team-service/ 服务二:team 资源服务(bundle 只读端点 + 准入 + 推荐回流)
+gateway/      服务二:公网手面网关(纯转发到私域大脑,ADR-0072)
 contract/     两侧共用契约:cockpit(read-model)· snapshot · intent
 shared/       仅准入/配置等极少量共用代码,保持极薄;禁止业务逻辑下沉
 deploy/      两个独立单元(systemd/compose 各一),不合进一个进程
 ```
 
-**CI 应守一条**:`api/` 与 `team-service/` 之间**零互相 import**。
+**CI 应守一条**:`panel/` 与 `gateway/` 之间**零互相 import**。
 
 ### 8.3 里程碑(T 线,与 M 线并行)
 
