@@ -2,6 +2,17 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createHash } from "node:crypto";
 import { config, isDev } from "./config.js";
 import { tokenFrom, verify } from "../../shared/admission.js";
+import {
+  SESSION_COOKIE,
+  clearedCookie,
+  cookieFrom,
+  createLoginThrottle,
+  credentialsOk,
+  issueSession,
+  loginEnabled,
+  sessionCookie,
+  sessionUser,
+} from "./session.js";
 import { pullBrain, readPending, readSnapshot, submitIntent } from "./bus.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
@@ -16,6 +27,8 @@ import type { CockpitSnapshot } from "../../contract/cockpit.js";
  *   GET  /api/cockpit  → CockpitSnapshot(前端只读)
  *   POST /api/ask      → { answer, jumps, sources_used }
  *   POST /api/intent   → { id, state:"submitted" }(team/memory 写意图,非直写真相)
+ * 准入面(`session.ts`):
+ *   GET  /api/me · POST /api/login · POST /api/logout
  *
  * 零依赖(只用 node: 内置):这台是公网机,少一个包就少一片供应链攻击面。
  */
@@ -30,15 +43,20 @@ const SNAPSHOT_TTL_MS = 60_000;
  */
 const askQuota = createAskQuota(config.llm.quota);
 
+/** 登录失败节流(`session.ts`)。密码可爆破,这是 token 没有的弱点,所以它必须自带一把闸。 */
+const loginThrottle = createLoginThrottle();
+
 /**
  * 配额的分桶身份。**只用 token 的 hash,不留明文** —— 与 `shared/admission.ts` 同一条纪律:
  * 这台机上任何地方都不该出现可用的明文凭据。
  *
- * 无 token 时(= 开发模式)退回连接地址。生产上必配准入,所以走的一定是 token 分支;
- * 这点很重要:公网部署在 nginx 后面,`remoteAddress` 恒为 127.0.0.1,拿它分桶等于不分桶。
+ * 优先级:token(机器面,一把 key 一个桶)> 登录用户(浏览器面)> 连接地址。
+ * 最后那一档只在开发模式成立:公网部署在 nginx 后面,`remoteAddress` 恒为 127.0.0.1,
+ * 拿它分桶等于不分桶。
  */
-function identityOf(req: IncomingMessage, token: string | null): string {
+function identityOf(req: IncomingMessage, token: string | null, user: string | null): string {
   if (token) return `k:${createHash("sha256").update(token, "utf8").digest("hex").slice(0, 16)}`;
+  if (user) return `u:${user}`;
   return `a:${req.socket.remoteAddress ?? "unknown"}`;
 }
 
@@ -82,10 +100,61 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev() });
 
-  // 应用层准入(ADR 0064/0066):替代 tailnet 的网络层准入
+  const wantsLogin = loginEnabled(config.login);
+  const user = wantsLogin ? sessionUser(cookieFrom(req.headers.cookie, SESSION_COOKIE), config.login) : null;
+
+  // 前端启动时问一句"要不要登录、我登了没"。本身不设防(否则无法引出登录页),
+  // 也不泄露任何凭据 —— 只回两个布尔和已登录者自己的名字。
+  if (req.method === "GET" && path === "/api/me") {
+    return send(res, 200, { login_required: wantsLogin, authed: !wantsLogin || user !== null, user });
+  }
+
+  if (req.method === "POST" && path === "/api/login") {
+    if (!wantsLogin) return send(res, 200, { ok: true, user: null, login_required: false });
+
+    const who = req.socket.remoteAddress ?? "unknown";
+    const wait = loginThrottle.blockedFor(who);
+    if (wait > 0) {
+      return send(
+        res,
+        429,
+        { error: "too_many_attempts", detail: `尝试过于频繁,请 ${wait} 秒后再试`, retry_after_sec: wait },
+        { "retry-after": String(wait) },
+      );
+    }
+
+    const body = (await readBody(req)) as { user?: unknown; password?: unknown };
+    if (!credentialsOk(String(body.user ?? ""), String(body.password ?? ""), config.login)) {
+      loginThrottle.fail(who);
+      // 不区分"用户名不对"和"密码不对":区分了等于白送一个可枚举用户名的 oracle
+      return send(res, 401, { error: "bad_credentials", detail: "用户名或密码不对" });
+    }
+
+    loginThrottle.reset(who);
+    return send(
+      res,
+      200,
+      { ok: true, user: config.login.user, login_required: true },
+      { "set-cookie": sessionCookie(issueSession(config.login), config.login) },
+    );
+  }
+
+  if (req.method === "POST" && path === "/api/logout") {
+    return send(res, 200, { ok: true }, { "set-cookie": clearedCookie(config.login) });
+  }
+
+  // 应用层准入(ADR 0064/0066):替代 tailnet 的网络层准入。
+  // 两条腿并列 —— **人走登录会话,机器走准入 token**,谁通过都放行。
+  // 两把锁都没配才是开发模式,那一档由 `verify` 内部的 `isDev` 处理(见 config.guardedElsewhere)。
   const token = tokenFrom(req.headers);
-  if (!(await verify(token, config))) {
-    return send(res, 401, { error: "unauthorized", detail: "缺少或无效的准入 token" });
+  if (user === null && !(await verify(token, config))) {
+    // 因由要按**来者是谁**说:机器带了 token 却被拒,告诉它"token 无效"才有用;
+    // 回一句"请登录"会让运维顺着完全错误的方向排查。
+    return send(res, 401, {
+      error: "unauthorized",
+      detail: token ? "无效的准入 token" : wantsLogin ? "未登录或会话已过期" : "缺少准入 token",
+      login_required: wantsLogin,
+    });
   }
 
   if (req.method === "GET" && path === "/api/cockpit") {
@@ -107,7 +176,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
 
     // 配额在打模型之前判 —— 闸开在花钱之前才叫闸。
-    const verdict = askQuota.take(identityOf(req, token));
+    const verdict = askQuota.take(identityOf(req, token, user));
     if (!verdict.ok) {
       return send(
         res,
@@ -166,5 +235,8 @@ const server = createServer((req, res) => {
 });
 
 server.listen(config.port, () => {
-  console.log(`oc-cockpit api :${config.port} · bus=${config.busDir}${isDev() ? " · 开发模式(未设准入)" : ""}`);
+  const guard = isDev()
+    ? " · 开发模式(未设准入)"
+    : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
+  console.log(`oc-cockpit api :${config.port} · bus=${config.busDir}${guard}`);
 });

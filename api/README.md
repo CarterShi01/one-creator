@@ -18,7 +18,27 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 | `POST /api/ask` | `{q}` → `{answer, jumps, sources_used}` | 只吃快照 + 公网 LLM,不回连私域 |
 | `POST /api/intent` | `{target, op, path, payload}` → `{id, state:"submitted"}` | 只收 team/memory(裁决 E) |
 | `GET /api/health` | 探活,免准入 | 供 doctor / nginx 用 |
+| `GET /api/me` | → `{login_required, authed, user}` | 免准入(否则引不出登录页);不吐任何凭据 |
+| `POST /api/login` | `{user, password}` → `Set-Cookie: oc_session` | 失败节流:同一来源 5 分钟 8 次 |
+| `POST /api/logout` | → 清 cookie | |
 | 其余 `POST /api/*` | → 501 | 看板动作只在私域控制面执行,给 `action_ref` 指路 |
+
+## 准入:两条腿
+
+**人走登录会话(cookie),机器走准入 token(Bearer)** —— 并列,谁通过都放行。
+
+分开不是洁癖:token 注定要被写进配置文件、被 curl 带在命令行里;而面板的受众是一个人和一个浏览器。
+硬把人塞进机器的锁里,结果一定是那串 token 被存进 localStorage —— 那时它两头不靠。
+
+会话是 **HMAC 签名的 HttpOnly cookie**,服务端**不存会话表**(`session.ts`):不存就没有表可被读走,
+重启也不用考虑持久化。代价是单个会话无法定点吊销;**全部吊销 = 改密码**(默认签名密钥由密码派生)
+或改 `OC_SESSION_SECRET`,即时生效。
+
+⚠️ **"一把锁都没配"才是开发模式**。只开登录、不发 token 是合法部署(`config.guardedElsewhere`
+会阻止 `shared/admission.ts` 因为 token 清单为空而退回不设防)。
+
+密码是**可爆破**的凭据,这是 token 没有的弱点,所以 `/api/login` 自带失败节流。它只数**失败**、成功即清零,
+且**不设全局上限** —— 全局闸会让攻击者拿注定失败的请求把创始人锁在门外(限流器反过来成了 DoS 面)。
 
 ## 配置(全部经环境变量,密钥不进仓库)
 
@@ -26,7 +46,12 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 |---|---|---|
 | `OC_API_PORT` | `8787` | |
 | `OC_BUS_DIR` | `../oc-cockpit-bus` | bus 本地 checkout。用 **repo 级 deploy key**(PLAN §7.5),严禁账号级 key |
-| `OC_ACCESS_TOKENS` | 空 | 逗号分隔。**空 = 开发模式不设防,公网部署必须设** |
+| `OC_ACCESS_TOKENS` | 空 | 逗号分隔。机器面的锁。**与登录双双留空 = 开发模式不设防** |
+| `OC_LOGIN_USER` | 空 | 面板用户名。**与密码同时非空才启用登录**(只配一半 = 没配) |
+| `OC_LOGIN_PASSWORD` | 空 | 面板密码。明文只存在这台机的环境变量里,不进仓库/快照/私域 |
+| `OC_SESSION_SECRET` | 空 | cookie 签名密钥;留空则由 用户名+密码 派生 —— 改密码 = 全部会话作废 |
+| `OC_SESSION_TTL_SEC` | `604800` | 会话有效期(7 天) |
+| `OC_COOKIE_SECURE` | 开 | 置 `0` 才去掉 `Secure`。**只该发生在本机 http 调试**;公网去掉 = 密码明文过网 |
 | `OC_LLM_BASE_URL` | 腾讯 tokenhub 兼容层 | OpenAI 兼容端点;换后端只改这里(不锁死) |
 | `OC_LLM_API_KEY` | 空 | 空则 `/api/ask` 返回 502 + 兜底跳转 |
 | `OC_LLM_MODEL` | `hy3` | 必须用**上游真名**,不能用 router 里的 alias(`tc-code` 之类只在 router 内部有效) |
@@ -70,8 +95,11 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `team-service`)�
 
 ```bash
 npm install && npm run build
-OC_BUS_DIR=/srv/oc-cockpit-bus OC_ACCESS_TOKENS=... node dist/api/src/server.js
+OC_BUS_DIR=/srv/oc-cockpit-bus OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强密码>' node dist/api/src/server.js
 ```
+
+启动日志会直接报出守的是哪几把锁(`准入=登录+token` / `开发模式(未设准入)`)——
+“以为配了其实没配” 是这类闸最常见的死法,所以它必须在第一行日志里就能看到。
 
 ## 验证
 

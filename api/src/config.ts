@@ -5,11 +5,26 @@
  * 它只碰两样东西:bus 的本地 checkout(经 repo 级 deploy key,PLAN §7.5)、公网 LLM。
  */
 
+import { loginEnabled, type LoginConfig } from "./session.js";
+
 function env(name: string, fallback?: string): string {
   const v = process.env[name] ?? fallback;
   if (v === undefined) throw new Error(`缺少必需的环境变量 ${name}`);
   return v;
 }
+
+/**
+ * 面板登录(浏览器面的锁;机器面的锁是下面的 `accessTokens`)。
+ * 用户名与密码**同时非空**才启用 —— 只配一半 = 没配,不许半开着门。
+ */
+const login: LoginConfig = {
+  user: process.env.OC_LOGIN_USER ?? "",
+  password: process.env.OC_LOGIN_PASSWORD ?? "",
+  secret: process.env.OC_SESSION_SECRET ?? "",
+  ttlSec: Number(process.env.OC_SESSION_TTL_SEC ?? 7 * 24 * 3600),
+  /** 公网必须 HTTPS,否则密码是明文过网;置 0 只该发生在本机 http 调试。 */
+  cookieSecure: process.env.OC_COOKIE_SECURE !== "0",
+};
 
 export const config = {
   port: Number(process.env.OC_API_PORT ?? 8787),
@@ -31,6 +46,14 @@ export const config = {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
+
+  login,
+
+  /**
+   * 给 `shared/admission.ts` 的信号:配了登录就别再因"没配 token"退回开发模式。
+   * 这台机允许"只开登录、不发 token"(面板给人用,token 给手用,不是每个部署都需要后者)。
+   */
+  guardedElsewhere: loginEnabled(login),
 
   /**
    * bot 底座(PLAN §5):**只吃 bus 快照 + 公网就近调用的 LLM**,不复用 Hermes persona、
@@ -77,6 +100,7 @@ export const config = {
   },
 };
 
+/** 开发模式 = **一把锁都没配**(既没登录也没准入 token)。 */
 export function isDev(): boolean {
-  return config.accessTokens.length === 0;
+  return config.accessTokens.length === 0 && !config.guardedElsewhere;
 }

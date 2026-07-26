@@ -17,7 +17,7 @@ import { type NavKey } from "../nav";
  *
  * M6 起数据来自 `GET /api/cockpit`(离线开发走 fixture,见 useSnapshot)。
  */
-export function Shell() {
+export function Shell({ user, onLogout }: { user: string | null; onLogout: () => void }) {
   const [theme, setTheme] = useState<"dark" | "light" | null>(null);
   const [active, setActive] = useState<NavKey>("home");
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -56,6 +56,8 @@ export function Shell() {
         theme={theme}
         offline={offline}
         staleError={status === "error" ? error : null}
+        user={user}
+        onLogout={onLogout}
         onToggleTheme={() =>
           setTheme((t) => {
             // t 为 null = 跟随系统;首次点击要翻到系统的**反面**,否则看起来像没反应

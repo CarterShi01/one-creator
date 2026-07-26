@@ -4,6 +4,18 @@ import type { AddressInfo } from "node:net";
 import { project } from "./project.js";
 import { ask, contextFor, jumpsFor } from "./ask.js";
 import { createAskQuota } from "./quota.js";
+import {
+  SESSION_COOKIE,
+  clearedCookie,
+  cookieFrom,
+  createLoginThrottle,
+  credentialsOk,
+  issueSession,
+  loginEnabled,
+  sessionCookie,
+  sessionUser,
+  type LoginConfig,
+} from "./session.js";
 import { config } from "./config.js";
 import type { BrainSnapshot } from "../../contract/snapshot.js";
 import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
@@ -20,6 +32,7 @@ import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
  * · 投影不放大权限:快照里没有的正文,投影后也不能有
  * · bot 送给 LLM 的上下文同样不放大权限,且不让模型发明 URL
  * · ask 的配额闸真的挡得住(**用假时钟测,不靠等**)
+ * · 登录会话的签名/过期/篡改/节流 —— "锁装了等于没装"最容易发生在这几个分支上
  *
  * bot 那段用**本地 stub LLM**跑通全链路。这比拿真 key 跑一次更可靠:
  * key 会过期、会被吊销、会让 CI 依赖外部服务,而契约不会 —— 要验的是我们的请求形状与
@@ -148,6 +161,54 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   check("配额:换身份也绕不过全局闸", q.take("d", t0 + 5).ok === false);
   check("配额:跨分钟窗口恢复", q.take("a", t0 + 61_000).ok === false); // 全局仍满 → 仍拒,证明两道闸独立
   check("配额:跨日窗口恢复", q.take("a", t0 + 86_400_001).ok === true);
+}
+
+// 登录会话:签名/过期/篡改/节流。这些分支在浏览器里手点是测不出来的 ——
+// 而它们恰恰是"锁装了等于没装"最容易发生的地方。
+{
+  const cfg: LoginConfig = {
+    user: "founder",
+    password: "smoke-only-not-a-real-password",
+    secret: "",
+    ttlSec: 3600,
+    cookieSecure: true,
+  };
+
+  check("登录:用户名+密码都对才过", credentialsOk("founder", cfg.password, cfg));
+  check("登录:密码错不过", !credentialsOk("founder", "wrong", cfg));
+  check("登录:用户名错不过(密码对也不行)", !credentialsOk("someone", cfg.password, cfg));
+  check("登录:只配一半 = 没启用", !loginEnabled({ ...cfg, password: "" }) && !loginEnabled({ ...cfg, user: "" }));
+
+  const token = issueSession(cfg);
+  check("会话:自签自验通过", sessionUser(token, cfg) === "founder");
+  check("会话:改一个字符即失效", sessionUser(token.slice(0, -1) + (token.endsWith("A") ? "B" : "A"), cfg) === null);
+  check("会话:去掉签名段即失效", sessionUser(token.split(".")[0], cfg) === null);
+  check("会话:空 token 即失效", sessionUser(null, cfg) === null && sessionUser("", cfg) === null);
+
+  // 密钥派生自密码 → 改密码/改用户名 = 存量会话全部作废,不需要任何会话表
+  check("会话:改密码即吊销存量会话", sessionUser(token, { ...cfg, password: "rotated" }) === null);
+  check("会话:改用户名即吊销存量会话", sessionUser(token, { ...cfg, user: "someone-else" }) === null);
+  check("会话:过期即失效", sessionUser(token, { ...cfg, ttlSec: 0 }) === null);
+
+  check("cookie:能从多值头里挑出会话", cookieFrom(`theme=dark; ${SESSION_COOKIE}=${token}; x=1`, SESSION_COOKIE) === token);
+  check("cookie:同前缀的别名不许误命中", cookieFrom(`${SESSION_COOKIE}_other=nope`, SESSION_COOKIE) === null);
+  check("cookie:HttpOnly+SameSite+Secure 一个都不少", ["HttpOnly", "SameSite=Strict", "Secure"].every((a) => sessionCookie(token, cfg).includes(a)));
+  check("cookie:本机 http 调试才去掉 Secure", !sessionCookie(token, { ...cfg, cookieSecure: false }).includes("Secure"));
+  check("cookie:登出把 cookie 立即作废", clearedCookie(cfg).includes("Max-Age=0"));
+
+  // 节流只数失败、成功清零,且**不设全局闸** —— 全局闸会让攻击者拿注定失败的请求把人锁在门外。
+  const th = createLoginThrottle(3, 60_000);
+  const t1 = 2_000_000;
+  th.fail("ip-a", t1);
+  th.fail("ip-a", t1 + 1);
+  check("节流:未到上限仍放行", th.blockedFor("ip-a", t1 + 2) === 0);
+  th.fail("ip-a", t1 + 2);
+  check("节流:到上限即挡住并给出等待秒数", th.blockedFor("ip-a", t1 + 3) > 0);
+  check("节流:别的来源不受牵连", th.blockedFor("ip-b", t1 + 3) === 0);
+  check("节流:窗口过后自动放行", th.blockedFor("ip-a", t1 + 60_001) === 0);
+  th.fail("ip-c", t1);
+  th.reset("ip-c");
+  check("节流:登录成功即清零", th.blockedFor("ip-c", t1 + 1) === 0);
 }
 
 // ask 全链路:本地 stub 顶替 LLM,验请求形状 + 空答案分支,不需要任何真实凭据。

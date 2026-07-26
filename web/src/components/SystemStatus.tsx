@@ -10,12 +10,16 @@ export function SystemStatus({
   theme,
   offline,
   staleError,
+  user,
+  onLogout,
   onToggleTheme,
 }: {
   snapshot: CockpitSnapshot;
   theme: "dark" | "light" | null;
   offline: boolean;
   staleError: string | null;
+  user: string | null;
+  onLogout: () => void;
   onToggleTheme: () => void;
 }) {
   const { stale, label } = freshness(snapshot.generated_at);
@@ -60,6 +64,19 @@ export function SystemStatus({
       >
         {theme === "light" ? "☀" : theme === "dark" ? "☾" : "◐"}
       </button>
+
+      {/* user 为 null = 这台没开登录(本机开发/只 token 守门),那就不该摆一个退不了的退出按钮 */}
+      {user && (
+        <button
+          type="button"
+          onClick={onLogout}
+          title={`已登录:${user} · 点击退出`}
+          className="min-h-[30px] flex-none rounded-lg border px-2"
+          style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+        >
+          退出
+        </button>
+      )}
     </div>
   );
 }

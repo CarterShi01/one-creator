@@ -28,6 +28,13 @@ export interface AdmissionOptions {
   busDir: string;
   /** 本地额外允许的明文 token(留空 = 开发模式不设防,公网部署必须设)。 */
   accessTokens: string[];
+  /**
+   * 本服务另有守门人时置 true(面板服务的登录会话,`api/src/session.ts`)。
+   *
+   * 少了这一条,"只开登录、不发 token" 的部署会因为 token 清单为空而退回开发模式、整个放行 ——
+   * 锁装了等于没装。开发模式的判据必须是**一把锁都没配**,而不是"这把锁没配"。
+   */
+  guardedElsewhere?: boolean;
 }
 
 const CACHE_MS = 60_000;
@@ -64,7 +71,7 @@ function sameHash(a: string, b: string): boolean {
 
 /** 未配置任何准入 = 本机开发模式。公网部署必须配,否则等于不设防。 */
 export function isDev(opts: AdmissionOptions): boolean {
-  return opts.accessTokens.length === 0;
+  return !opts.guardedElsewhere && opts.accessTokens.length === 0;
 }
 
 export async function verify(token: string | null, opts: AdmissionOptions): Promise<boolean> {

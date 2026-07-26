@@ -9,6 +9,13 @@ import type { CockpitSnapshot } from "./types";
 
 const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
 
+/**
+ * 会话掉了的广播。会话是服务端发的 HttpOnly cookie,前端**看不到它何时过期** ——
+ * 只能等一个 401 回来才知道。所以不推"剩余时长"这类会跟真相漂移的推断,
+ * 就拿 401 当事实,撑起登录页。
+ */
+export const UNAUTHORIZED_EVENT = "oc:unauthorized";
+
 export class ApiError extends Error {
   // 显式字段而非构造器参数属性:tsconfig 开了 erasableSyntaxOnly(类型必须可纯擦除)
   status: number;
@@ -26,6 +33,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${BASE}${path}`, {
       ...init,
+      // 会话是 HttpOnly cookie:不带凭据等于没登录。显式写出来,别靠默认值吃饭。
+      credentials: "same-origin",
       headers: { "content-type": "application/json", ...init?.headers },
     });
   } catch (e) {
@@ -35,10 +44,33 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // 登录接口自己的 401 = "密码不对",不是"会话掉了";广播它只会让登录页自己把自己重置掉
+    if (res.status === 401 && path !== "/api/login") {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
     const b = body as { error?: string; detail?: string };
     throw new ApiError(res.status, b.error ?? `HTTP ${res.status}`, b.detail ?? body);
   }
   return body as T;
+}
+
+/** 准入现状。`login_required=false` = 这台根本没开登录(本机开发或只用 token 守门)。 */
+export interface Me {
+  login_required: boolean;
+  authed: boolean;
+  user: string | null;
+}
+
+export function fetchMe(): Promise<Me> {
+  return call<Me>("/api/me");
+}
+
+export function login(user: string, password: string): Promise<{ ok: true; user: string | null }> {
+  return call("/api/login", { method: "POST", body: JSON.stringify({ user, password }) });
+}
+
+export function logout(): Promise<{ ok: true }> {
+  return call("/api/logout", { method: "POST" });
 }
 
 export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {

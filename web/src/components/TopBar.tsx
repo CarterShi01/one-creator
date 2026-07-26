@@ -11,6 +11,8 @@ export function TopBar({
   theme,
   offline,
   staleError,
+  user,
+  onLogout,
   onToggleTheme,
   onOpenPalette,
 }: {
@@ -18,6 +20,8 @@ export function TopBar({
   theme: "dark" | "light" | null;
   offline: boolean;
   staleError: string | null;
+  user: string | null;
+  onLogout: () => void;
   onToggleTheme: () => void;
   onOpenPalette: () => void;
 }) {
@@ -33,6 +37,8 @@ export function TopBar({
         theme={theme}
         offline={offline}
         staleError={staleError}
+        user={user}
+        onLogout={onLogout}
         onToggleTheme={onToggleTheme}
       />
     </header>
