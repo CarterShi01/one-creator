@@ -11,6 +11,7 @@ import datetime
 import whitelist as W
 from adapters import focus as A_focus
 from adapters import health as A_health
+from adapters import infra as A_infra
 from adapters import kanban as A_kanban
 from adapters import memory as A_memory
 from adapters import notebook as A_notebook
@@ -49,6 +50,7 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
     sweep_out, sources["usage"] = probe(A_usage.sweep)
     comps, sources["health"] = probe(A_health.components)
+    infra_buckets, sources["infra"] = probe(A_infra.buckets)
     roster, sources["team"] = probe(A_team.roster)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
@@ -70,6 +72,11 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
         "work_pipeline": W.pipeline(digest) if digest else dict(EMPTY_PIPELINE),
         "cost": W.cost(sweep_out) if sweep_out else {},
         "health": {"components": comps or [], "summary": A_health.summary(comps or [])},
+
+        # 产能视角(ADR 0068):与 health 同源不同投影 —— 那边按 layer 给 doctor,这边按
+        # category×domain 给 cockpit 基建频道。双组织,永不合并。
+        "infra": {"buckets": infra_buckets or {}},
+
         "learning": {"memory": mem or [], "notebook": nb or []},
         "team": {"roster": roster or []},
 
@@ -95,11 +102,11 @@ def selftest():
     snap = build()
     chk("build 不抛", isinstance(snap, dict))
     chk("schema_version", snap["schema_version"] == SCHEMA_VERSION)
-    chk("七个源都有 ok 标记", len(snap["sources"]) == 7
+    chk("八个源都有 ok 标记", len(snap["sources"]) == 8
         and all("ok" in v for v in snap["sources"].values()))
     chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
     chk("单源失败不影响结构", all(k in snap for k in
-        ("focus", "decision_queue", "work_pipeline", "cost", "health", "learning", "team")))
+        ("focus", "decision_queue", "work_pipeline", "cost", "health", "infra", "learning", "team")))
 
     # 白名单:构造性保证——喂脏数据进去,多余字段出不来
     dirty = {"board": "b", "cursor": 1, "ready": [], "running": [], "blocked": [

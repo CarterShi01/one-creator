@@ -130,6 +130,42 @@ def health_component(name, comp, state, detail):
     }
 
 
+# ── 能力注册表(ADR 0068 产能视角)────────────────────────────────────────────
+# 两组同构字段(brief §9):说明书(静态)+ 管理指标(存量)。
+INFRA_KEYS = ("name", "category", "domain", "layer", "declared_in", "recover_how",
+              "presence", "health", "health_detail", "critical", "freshness_hours")
+
+
+def infra_capability(atom):
+    """一个能力原子 → 快照条目。**构造式**:pick 什么才有什么。
+
+    `presence` 在 system.yaml 里是人写的备注串(如 "TODO(创始人确认):…"),这里**只出布尔**
+    ——备注可能含未定信息,且面板只需要"在不在手上"。原串不出私域。
+    """
+    a = atom or {}
+    out = {}
+    for k in ("name", "category", "domain", "layer", "declared_in", "recover_how"):
+        v = a.get(k)
+        if v is not None:
+            out[k] = str(v)[:200]
+    out["presence"] = _presence(a.get("presence"))
+    out["health"] = a.get("health") if a.get("health") in ("ok", "red", "skip") else "skip"
+    out["health_detail"] = str(a.get("health_detail") or "")[:200]
+    out["critical"] = bool(a.get("critical"))
+    fh = a.get("freshness_hours")
+    if isinstance(fh, (int, float)):
+        out["freshness_hours"] = round(float(fh), 2)
+    return out
+
+
+def _presence(v):
+    """缺省视为在手上(既有条目未写 presence = 已在跑);写了 TODO/planned 视为未落实。"""
+    if v is None:
+        return True
+    s = str(v).strip().lower()
+    return not (s.startswith("todo") or s.startswith("planned") or s in ("", "no", "false"))
+
+
 # ── 索引类:只出名字与时间,绝不出正文 ────────────────────────────────────────
 def index_entry(e):
     """memory / notebook / team 的条目——**只带索引**。
