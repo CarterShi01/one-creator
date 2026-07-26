@@ -195,23 +195,45 @@ _squad_note = ("脑不可达/未判定→保守空" if squad_roles is None else
 print(f"# agents/*.toml(subagents,只写本项目 squad,选 B):{len(_written)} 个 — {_squad_note}")
 print("# skills 投影(roster.skills → CODEX_HOME/skills/<name>/SKILL.md)走 projector(ruler 后端);本器只落 AGENTS.md + MCP。")
 print("#")
-# brain-mcp 注册:同机有 codex CLI + 有真 OC_TS_IP → **自动注册**(像 CC apply 那样,无需人再敲);
-# 否则(跨机 / 没 codex / 没 IP)→ 打印命令供复制到 codex 主机跑。
+# brain-mcp 注册:同机有 codex CLI + 有真端点 → **自动注册**(像 CC apply 那样,无需人再敲);
+# 否则(跨机 / 没 codex / 没端点)→ 打印命令供复制到 codex 主机跑。
+#
+# ★ 2026-07-26(ADR 0072 公网路径):OC_BRAIN 是**完整基址**,优先级最高、直接用不拼装。
+#   公网网关是 `https://mcp.<域名>`(TLS 终止在 nginx、无独立端口)——
+#   按 IP:PORT 拼会得到 `http://mcp.<域名>:8930/mcp`:协议错、端口错,又一个死端点。
 import shutil, subprocess
+_brain = (os.environ.get("OC_BRAIN", "") or "").rstrip("/")
 _ip = os.environ.get("OC_TS_IP", "")
 _port = os.environ.get("OC_BRAIN_PORT", "8930")
-_url = f"http://{_ip or '<OC_TS_IP>'}:{_port}/mcp"
-if _ip and shutil.which("codex"):
-    subprocess.run(["codex", "mcp", "remove", "brain-mcp"], capture_output=True)
-    _r = subprocess.run(["codex", "mcp", "add", "brain-mcp", "--url", _url], capture_output=True, text=True)
-    if _r.returncode == 0:
-        print(f"# ✅ 自动注册 brain-mcp → {_url}(本机 codex)")
-    else:
-        print(f"# ⚠ 自动注册失败(rc={_r.returncode}):{(_r.stderr or '').strip()[:140]}")
-        print(f"#   手动:codex mcp add brain-mcp --url {_url}")
+_tok = os.environ.get("OC_TOKEN", "")
+if _brain:
+    _url = f"{_brain}/mcp"
+    _have_ep = True
 else:
-    print("# ⬇ 注册脑(本机无 codex CLI 或未设 OC_TS_IP → 复制到 codex 主机跑;worker 面 :8930):")
-    print(f"codex mcp add brain-mcp --url {_url}")
+    _url = f"http://{_ip or '<OC_TS_IP>'}:{_port}/mcp"
+    _have_ep = bool(_ip)
+# 经公网网关时必须带准入头,否则注册了个必然 401 的端点(手侧表现为"工具一个都没有")。
+_hdr = ["--header", f"Authorization: Bearer {_tok}"] if _tok else []
+_hdr_hint = f' --header "Authorization: Bearer $OC_TOKEN"' if _tok else ""
+if _have_ep and shutil.which("codex"):
+    subprocess.run(["codex", "mcp", "remove", "brain-mcp"], capture_output=True)
+    _r = subprocess.run(["codex", "mcp", "add", "brain-mcp", "--url", _url] + _hdr,
+                        capture_output=True, text=True)
+    if _r.returncode == 0:
+        print(f"# ✅ 自动注册 brain-mcp → {_url}{'(带准入头)' if _tok else ''}(本机 codex)")
+    else:
+        # 老版 codex 可能不认 --header:退一步不带头重试,并如实说清后果
+        _r2 = subprocess.run(["codex", "mcp", "add", "brain-mcp", "--url", _url],
+                             capture_output=True, text=True) if _hdr else _r
+        if _hdr and _r2.returncode == 0:
+            print(f"# ⚠ 本机 codex 不支持 --header,已注册无头端点 → {_url}")
+            print("#   经公网网关会 401。升级 codex,或改用 tailnet 直连端点。")
+        else:
+            print(f"# ⚠ 自动注册失败(rc={_r.returncode}):{(_r.stderr or '').strip()[:140]}")
+            print(f"#   手动:codex mcp add brain-mcp --url {_url}{_hdr_hint}")
+else:
+    print("# ⬇ 注册脑(本机无 codex CLI 或未设端点 → 复制到 codex 主机跑):")
+    print(f"codex mcp add brain-mcp --url {_url}{_hdr_hint}")
 PY
 
 # resources.yaml 里 mcp targets 命中 codex 的外部 MCP → 复用派发器 generate 段(已输出真 `codex mcp add` 命令)。

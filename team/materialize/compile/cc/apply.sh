@@ -218,26 +218,39 @@ if command -v claude >/dev/null 2>&1; then
   # 修 clobber bug(2026-07-09 实测):不带 OC_TS_IP 跑 --apply 曾把已注册的 tailnet 端点
   # 覆盖成 127.0.0.1 死端点还报 ✅。规则:显式 env 最高;否则【尊重既有注册】(只换端口时保 host);
   # 全无才落 127.0.0.1 默认。
-  _IP="${OC_TS_IP:-}"
-  if [ -z "$_IP" ] && [ -n "$_CUR" ]; then
-    _IP="${_CUR#*://}"; _IP="${_IP%%/*}"; _IP="${_IP%%:*}"
+  #
+  # ★ 2026-07-26(ADR 0072 公网路径):**OC_BRAIN 是完整基址,优先级最高,直接用不拼装**。
+  #   公网网关是 `https://mcp.<域名>`(TLS 终止在 nginx、无独立端口)——
+  #   按 IP:PORT 拼会得到 `http://mcp.<域名>:8932/mcp`:协议错、端口错,又一个死端点。
+  if [ -n "${OC_BRAIN:-}" ]; then
+    _URL="${OC_BRAIN%/}/mcp"
+  else
+    _IP="${OC_TS_IP:-}"
+    if [ -z "$_IP" ] && [ -n "$_CUR" ]; then
+      _IP="${_CUR#*://}"; _IP="${_IP%%/*}"; _IP="${_IP%%:*}"
+    fi
+    _IP="${_IP:-127.0.0.1}"; _PORT="${OC_BRAIN_PORT:-8932}"; _URL="http://${_IP}:${_PORT}/mcp"
   fi
-  _IP="${_IP:-127.0.0.1}"; _PORT="${OC_BRAIN_PORT:-8932}"; _URL="http://${_IP}:${_PORT}/mcp"
+  # 经公网网关时必须带准入头,否则注册了个必然 401 的端点(手侧表现为"工具一个都没有")。
+  _HDR=""
+  [ -n "${OC_TOKEN:-}" ] && _HDR="Authorization: Bearer ${OC_TOKEN}"
   if [ "$_CUR" = "$_URL" ]; then
     echo "# ✓ brain-mcp 已注册 → ${_URL}(plain claude 即可用 OC)"
   else
     claude mcp remove brain-mcp >/dev/null 2>&1 || true
-    if claude mcp add --scope user brain-mcp --transport http "${_URL}" >/dev/null 2>&1; then
-      echo "# ✅ 已注册 brain-mcp(用户级)→ ${_URL}(plain claude 即可用 OC,无需 oc-cc.sh)"
+    if claude mcp add --scope user brain-mcp --transport http "${_URL}" ${_HDR:+--header "$_HDR"} >/dev/null 2>&1; then
+      echo "# ✅ 已注册 brain-mcp(用户级)→ ${_URL}${_HDR:+(带准入头)}"
       # 探活,别假 ✅:注册了个连不上的端点必须当场喊出来
-      if command -v curl >/dev/null 2>&1 && ! curl -s -o /dev/null -m 4 -w '%{http_code}' "${_URL}" 2>/dev/null | grep -qE '^(2|3|4)'; then
-        echo "# ⚠️ 注册端点探活失败(${_URL})—— 远程机请带 OC_TS_IP=<脑IP> 重跑,或检查 ACL/端口"
+      if command -v curl >/dev/null 2>&1 && ! curl -s -o /dev/null -m 4 -w '%{http_code}' \
+           ${OC_TOKEN:+-H "Authorization: Bearer ${OC_TOKEN}"} "${_URL}" 2>/dev/null | grep -qE '^(2|3|4)'; then
+        echo "# ⚠️ 注册端点探活失败(${_URL})—— 经公网网关请确认 OC_BRAIN/OC_TOKEN;tailnet 请查 OC_TS_IP 与 ACL"
       fi
     else
-      echo "# ⚠️ brain-mcp 自动注册失败,手动:claude mcp add --scope user brain-mcp --transport http ${_URL}"
+      echo "# ⚠️ brain-mcp 自动注册失败,手动:claude mcp add --scope user brain-mcp --transport http ${_URL}${_HDR:+ --header \"$_HDR\"}"
     fi
   fi
 else
-  _URL="http://${OC_TS_IP:-127.0.0.1}:${OC_BRAIN_PORT:-8932}/mcp"
+  _URL="${OC_BRAIN:+${OC_BRAIN%/}/mcp}"
+  _URL="${_URL:-http://${OC_TS_IP:-127.0.0.1}:${OC_BRAIN_PORT:-8932}/mcp}"
   echo "# ⚠️ 未找到 claude CLI,手动注册:claude mcp add --scope user brain-mcp --transport http ${_URL}"
 fi

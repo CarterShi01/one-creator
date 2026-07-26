@@ -104,8 +104,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, code, payload, ctype="application/json"):
-        raw = (json.dumps(payload, ensure_ascii=False).encode("utf-8")
-               if ctype == "application/json" else payload.encode("utf-8"))
+        if ctype == "application/json":
+            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        elif isinstance(payload, bytes):
+            raw = payload                      # 已是字节(如 /oc 的脚本正文),别再 encode
+        else:
+            raw = payload.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(raw)))
@@ -134,6 +138,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, admission_routes.public_keys())
             except Exception as e:  # noqa: BLE001
                 return self._send(503, {"error": f"admission unavailable: {type(e).__name__}"})
+        if path == "/oc":
+            # 复刻 bundle_routes._oc 的**烙印语义**(ADR 0072 公网路径的关键):
+            # 经网关来的请求带 X-OC-Public-Base → 烙公网地址;直连则烙本次请求 URL。
+            # 烙错了,手装完拿到的是自己连不上的地址 —— 这条必须能在本地验。
+            src = os.path.join(REPO, "team", "materialize", "client", "oc")
+            if not os.path.isfile(src):
+                return self._send(404, {"error": "oc client not found"})
+            with open(src, "rb") as f:
+                body = f.read()
+            pub = (self.headers.get("X-OC-Public-Base") or "").strip().rstrip("/")
+            url = (pub + "/oc") if pub.startswith(("http://", "https://")) \
+                else f"http://{self.headers.get('Host', '127.0.0.1')}/oc"
+            body = body.replace(b"__OC_SRC_URL__", url.encode())
+            return self._send(200, body, ctype="text/x-shellscript")
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):  # noqa: N802

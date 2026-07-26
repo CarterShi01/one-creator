@@ -13,7 +13,11 @@
 #   ② 无 repo(暴露/外部 partner):从脑拉 bundle(HTTP,tailnet 私域)→ 解包 → 本地 applier。
 #
 # env:OC_REPO 显式指仓库根;OC_BRAIN 脑分发端点(无 repo 时必需);OC_TS_IP 脑 tailnet IP;
-#     OC_BRAIN_PORT(座舱 8932 / 打工 8930,默认按 §2 打工手);OC_HAND(cc|codex,默认自动检测)。
+#     OC_BRAIN_PORT(座舱 8932 / 打工 8930,默认按 §2 打工手);OC_HAND(cc|codex,默认自动检测);
+#     OC_TOKEN 准入 token(经**公网网关**进时必需;tailnet 直连可省)。
+#
+# ★ 公网路径(ADR 0072):手不进 tailnet,统一连北京公网网关。网关认 `Authorization: Bearer $OC_TOKEN`,
+#   校完才转给私域大脑。所以本脚本对脑的**每一次** curl 都带这个头(空则不带,不影响 tailnet 直连)。
 
 # ── POSIX 前导(必须在任何 bashism 之前;修 i1/i2/i3:curl|sh 曾死于 dash 的 pipefail)──
 # 三种进入方式:① 正常执行已装文件(bash+文件)→ 跳过;② dash 执行文件 → 转 bash;
@@ -27,9 +31,10 @@ if [ ! -f "$0" ]; then
   mkdir -p "$_dest" 2>/dev/null || { echo "✗ 建不了 $_dest"; exit 1; }
   case "$_src" in
     http://*|https://*)
-      curl -fsSL "$_src" -o "$_dest/oc" && chmod +x "$_dest/oc" \
-        || { echo "✗ 下载失败:$_src"; exit 1; }
+      curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$_src" -o "$_dest/oc" && chmod +x "$_dest/oc" \
+        || { echo "✗ 下载失败:$_src"; echo "  经公网网关需先 export OC_TOKEN=<准入 token>"; exit 1; }
       echo "✅ 已装 oc → $_dest/oc(自带脑地址,项目目录里直接 oc join)"
+      [ -n "${OC_TOKEN:-}" ] && echo "⚠ 记得把 OC_TOKEN 写进 shell profile —— join/sync/doctor 都要它"
       case ":$PATH:" in *":$_dest:"*) : ;; *) echo "⚠ 记得把 $_dest 加进 PATH"; esac
       exit 0 ;;
     *)
@@ -84,19 +89,35 @@ _remote_apply() {
   base="$(_brain_base)"
   # 修 i4/i5:从 OC_BRAIN 反推 OC_TS_IP/OC_BRAIN_PORT(未显式设时)——
   # apply.sh 注册 brain-mcp 用这俩,曾默认 127.0.0.1 → 远程机注册出死端点还报 ✅。
+  #
+  # ★ 2026-07-26:公网路径下**不要再拼装端点**。`https://mcp.example.cloud` 没有端口,
+  #   拼出来会是 `http://mcp.example.cloud:8930` —— 协议错、端口错,又是一个死端点。
+  #   所以把**完整基址**经 OC_BRAIN 传给 applier,由它优先直接用(见 compile/*/apply.sh)。
+  export OC_BRAIN="$base"
   host="${base#*://}"; host="${host%%/*}"; port="${host##*:}"; host="${host%%:*}"
-  if [ -n "$host" ] && [ "$host" != "127.0.0.1" ]; then
-    export OC_TS_IP="${OC_TS_IP:-$host}"
-    case "$port" in ''|*[!0-9]*) : ;; *) export OC_BRAIN_PORT="${OC_BRAIN_PORT:-$port}";; esac
-  elif [ "$host" = "127.0.0.1" ] && [ -z "${OC_TS_IP:-}" ]; then
-    echo "⚠ 端点是 127.0.0.1 且未设 OC_TS_IP —— 远程机请先:export OC_BRAIN=http://<脑IP>:<端口>"
-  fi
+  case "$base" in
+    https://*)
+      # 公网网关(TLS 终止在 nginx),没有独立端口概念 —— 不设 OC_TS_IP/OC_BRAIN_PORT,
+      # 让 applier 走 OC_BRAIN 整串,避免它按 IP:PORT 拼出错的东西。
+      : ;;
+    *)
+      if [ -n "$host" ] && [ "$host" != "127.0.0.1" ]; then
+        export OC_TS_IP="${OC_TS_IP:-$host}"
+        case "$port" in ''|*[!0-9]*) : ;; *) export OC_BRAIN_PORT="${OC_BRAIN_PORT:-$port}";; esac
+      elif [ "$host" = "127.0.0.1" ] && [ -z "${OC_TS_IP:-}" ]; then
+        echo "⚠ 端点是 127.0.0.1 且未设 OC_TS_IP —— 远程机请先:export OC_BRAIN=http://<脑IP>:<端口>"
+      fi ;;
+  esac
   bundle_url="$base/bundle/$hand"
   command -v curl >/dev/null 2>&1 || { echo "✗ 需要 curl 拉 bundle(装 curl 或用有 repo 的机)"; return 1; }
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   echo "· 连大脑 · 拉装备:$bundle_url"
-  if ! curl -fsSL "$bundle_url" -o "$tmp/bundle.tar.gz"; then
-    echo "✗ 拉 bundle 失败(脑分发端点未起 / tailnet 未连 / OC_BRAIN 未设)"; return 1
+  if ! curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$bundle_url" -o "$tmp/bundle.tar.gz"; then
+    echo "✗ 拉 bundle 失败。按可能性排:"
+    echo "    · 经公网网关但没设 OC_TOKEN(网关会 401)→ export OC_TOKEN=<准入 token>"
+    echo "    · token 已被吊销(私域 admission.py revoke)→ 找创始人重发"
+    echo "    · OC_BRAIN 不对 / 脑端点没起 / tailnet 未连"
+    return 1
   fi
   tar -xzf "$tmp/bundle.tar.gz" -C "$tmp"
   [ -f "$tmp/apply.sh" ] || { echo "✗ bundle 缺 apply.sh(脑侧 serve/build-bundle 未产出?)"; return 1; }

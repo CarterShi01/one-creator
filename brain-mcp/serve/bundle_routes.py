@@ -46,9 +46,14 @@ def register(mcp):
             return PlainTextResponse("not found\n", status_code=404)
         with open(path, "rb") as f:
             body = f.read()
-        # 全量替换:客户端所有占位处(自装 _src、_brain_base 烙印回退)统一烙成本次请求 URL;
-        # 客户端判"烙没烙"看 http 前缀,不做字面量比对,故多处替换安全。
-        body = body.replace(b"__OC_SRC_URL__", str(request.url).encode())
+        # ★ 经公网网关来的请求,烙的必须是**网关的公网地址**,不是本机 tailnet 地址。
+        #   网关转发时剥掉 Host(逐跳头),这里看到的会是 tailnet 端点 —— 直接烙进去,
+        #   公网的手拿到一个自己根本连不上的地址,而报错会指向网络层,查错方向。
+        #   `X-OC-Public-Base` 由网关按**自己的配置**注入(不是转发客户端 Host,故不可伪造),
+        #   并在网关侧从客户端请求中剥除。没有这个头 = 直连(tailnet 内),照旧用 request.url。
+        pub = request.headers.get("x-oc-public-base", "").strip().rstrip("/")
+        src = (pub + "/oc") if pub.startswith(("http://", "https://")) else str(request.url)
+        body = body.replace(b"__OC_SRC_URL__", src.encode())
         return Response(body, media_type="text/x-shellscript")
 
     @mcp.custom_route("/bundle/{hand}", methods=["GET"])
