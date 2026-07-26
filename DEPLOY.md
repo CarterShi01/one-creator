@@ -16,13 +16,24 @@ ACL 从默认全通改成显式白名单**可能切断现有的手**。存下来
 
 ```bash
 cd ~/one-creator && git pull && docker compose up -d brain-mcp && \
+  python3 team/materialize/serve/build_bundle.py && \
+  ls -la team/.gen/bundles/ && \
   python3 brain-mcp/serve/cockpit_routes.py && \
+  python3 brain-mcp/serve/admission_routes.py && \
   python3 brain-mcp/gate/audit.py && \
   python3 brain-mcp/intent/control/declare_api.py && \
   sudo tailscale up --advertise-tags=tag:brain && tailscale ip -4
 ```
 
 跑完你会拿到一个 `100.x.x.x` —— **记下它**,第二句要用。
+
+> ⚠️ **`build_bundle.py` 这一步不能省,而且要亲眼看 `ls` 的输出。**
+> `team/.gen/bundles/` 在 `.gitignore` 里(第 50 行)—— **产物不入库,`git pull` 拉不来**。
+> 不生成的话 `/bundle/<hand>` 一直是 404,接入页第 2 步的 `oc join` 直接死在拉装备。
+>
+> 更坑的是 `install-team.sh` 里这一步是 `|| echo "⚠️ …(非致命)"` —— **失败只打一行警告**,
+> 于是"看起来一切正常",直到第一个人 `oc join` 才炸。所以这里显式跑一次并 `ls` 确认。
+> 应该看到 `cc.tar.gz` / `codex.tar.gz` 以及各自的 `.manifest.json`。
 
 然后去 Tailscale 后台 Access Controls,在 `tagOwners` 登记两个 tag,并加**这一条**:
 
@@ -77,6 +88,33 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 120
 tail -f ~/one-creator/hermes-home/audit/cross-domain.jsonl
 # 出现 {"face":"public","hand":"<手名>","client":"<网关IP>",...} 就是通了
 ```
+
+### onboarding 四条验收(接入页照着走能不能跑通)
+
+这四条**必须全绿**,否则接入页上的步骤会在别人手里失败。用真域名验,不要用 127.0.0.1:
+
+```bash
+TOK=<私域 admission.py generate 出来的明文>
+B=https://mcp.enjoyapier.cloud
+
+# ① 装机脚本可取
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/oc          # → 200
+
+# ② 烙印必须是公网域名(这条最容易悄悄错)
+curl -s -H "Authorization: Bearer $TOK" $B/oc | grep -c 'mcp.enjoyapier.cloud'          # → ≥1
+curl -s -H "Authorization: Bearer $TOK" $B/oc | grep -cE '100\.[0-9]+\.|127\.0\.0\.1'   # → 0
+
+# ③ 装备可拉(404 = build_bundle 没跑,不是鉴权问题!)
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/bundle/cc   # → 200
+
+# ④ 无凭据一律挡住,且准入清单不外泄
+curl -s -o /dev/null -w '%{http_code}\n' $B/bundle/cc                                   # → 401
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/admission   # → 404
+```
+
+> ②的第二条(grep 内网地址应为 0)专门防一个静默故障:
+> `OC_GATEWAY_PUBLIC_URL` 没配时,脚本能下载、`sh` 也能跑完、看起来全对,
+> 但烙进去的是 tailnet 地址,**手装完才发现连不上**,而那时报错指向网络层。
 
 ---
 
@@ -265,6 +303,9 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 |---|---|
 | `/health` 200 但 `/cockpit/*` 全 503 | ACL 没放行,或 `OC_BRAIN_URL` 的 IP 不对 |
 | 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke`。这是正确的 fail-closed,不要用 DEV_OPEN "绕过去" |
+| `/bundle/<hand>` 返回 **404** | **不是鉴权问题**。核心机没跑 `build_bundle.py` —— `team/.gen/bundles/` 不入库,`git pull` 拉不来。回核心机跑一次并 `ls` 确认 |
+| `oc` 装上了但连不到脑 | 烙印错了。核心机没配 `OC_GATEWAY_PUBLIC_URL` → 烙的是 tailnet 地址。改完**要重新 `curl .../oc | sh` 装一次**,旧脚本里的地址不会自己更新 |
+| 手能连但工具一个都没有 | MCP 端点注册成了 401 的地址:`claude mcp get brain-mcp` 看它带没带 `Authorization` 头 |
 | 面板直接报 503 而不是显旧数据 | **这是故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
 | 手能连但工具只有 12 个 | 连到 `:8930` 打工面了,ACL 与 `OC_BRAIN_URL` 都要指 `:8932` |
 
