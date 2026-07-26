@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { RefLink } from "./RefLink";
 import { SeverityStripe, SeverityTag } from "./SeverityStripe";
 import type { MessageItem } from "../types";
@@ -8,13 +9,54 @@ const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设
  * 消息卡(§3 四字段):summary(为什么现在看)· evidence_ref(证据在哪)·
  * action_ref(操作在哪)· guide(到了做什么、完成回写什么)+ origin(老家,指回)。
  *
- * actions 是**路由到既有控制面**的按钮(§8),不是前端直写真相 —— 接线在 M6。
+ * **动作面为什么长这样**:裁决 E 明说看板/网关动作不在公网可写范围,服务端对
+ * `MessageAction.endpoint` 一律回 501 并指路 action_ref。所以把 `actions` 渲染成会 POST
+ * 的按钮是假按钮 —— 点了什么也不会发生,而这是最伤信任的一种坏。这里改成如实呈现:
+ * `actions` 降为**能做什么**的说明,一等按钮是「去处理」(带你到控制面 / 把引用复制走)
+ * 与「已处理」「稍后」(把这条从甲板上消掉)。
  */
-export function MessageCard({ item }: { item: MessageItem }) {
+export function MessageCard({
+  item,
+  selected,
+  onDone,
+  onSnooze,
+  onNote,
+}: {
+  item: MessageItem;
+  selected?: boolean;
+  onDone: () => void;
+  onSnooze: () => void;
+  onNote?: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  // action_ref 优先;没有操作面就退回证据面(至少能到达现场)
+  const target = item.action_ref ?? item.evidence_ref;
+  // kanban:// repo:// memory:// brain-mcp:// 是**语义引用**,浏览器打不开 —— 只有 http(s) 能真跳
+  const navigable = /^https?:\/\//i.test(target.href);
+
+  async function handleGo() {
+    if (navigable) {
+      window.open(target.href, "_blank", "noopener,noreferrer");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(target.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // 剪贴板被拒(非安全上下文等):href 本来就在卡面上摆着,人工选中即可
+      setCopied(false);
+    }
+  }
+
   return (
     <article
       className="oc-card min-h-[86px] gap-x-3 rounded-[10px] border py-[11px] pr-[13px]"
-      style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
+      style={{
+        borderColor: selected ? "var(--accent-dim)" : "var(--line)",
+        background: selected ? "var(--accent-ghost)" : "var(--panel2)",
+      }}
     >
       <SeverityStripe severity={item.severity} />
 
@@ -37,26 +79,52 @@ export function MessageCard({ item }: { item: MessageItem }) {
             {item.guide}
           </div>
         )}
+        {item.actions && item.actions.length > 0 && (
+          // 不是按钮:这是"到了控制面能做什么"的说明。执行在私域,公网只指路。
+          <div className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+            可做 · {item.actions.map((a) => a.label).join(" / ")}(在私域控制面执行)
+          </div>
+        )}
       </div>
 
-      {item.actions && item.actions.length > 0 && (
-        <div className="oc-card-actions flex justify-end gap-[7px]">
-          {item.actions.map((a) => (
-            <button
-              key={a.label}
-              type="button"
-              className={`min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap${a.primary ? " action-primary" : ""}`}
-              style={
-                a.primary
-                  ? undefined
-                  : { borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }
-              }
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="oc-card-actions flex justify-end gap-[7px]">
+        <button
+          type="button"
+          onClick={() => void handleGo()}
+          className="action-primary min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
+        >
+          {navigable ? "去处理" : copied ? "已复制引用" : "复制引用"}
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          title="从甲板消掉(仅本机阅读状态,不改真相)"
+          className="min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
+          style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+        >
+          已处理
+        </button>
+        <button
+          type="button"
+          onClick={onSnooze}
+          title="压后 2 小时"
+          className="min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
+          style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+        >
+          稍后
+        </button>
+        {onNote && (
+          <button
+            type="button"
+            onClick={onNote}
+            title="把结论写进这个项目的记忆(意图流)"
+            className="min-h-[31px] rounded-lg border px-[11px] text-xs whitespace-nowrap"
+            style={{ borderColor: "var(--line2)", background: "var(--panel)", color: "var(--ink-dim)" }}
+          >
+            记一条
+          </button>
+        )}
+      </div>
     </article>
   );
 }

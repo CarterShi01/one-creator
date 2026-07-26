@@ -7,6 +7,7 @@ import { TeamDomain } from "./TeamDomain";
 import { InfraDomain } from "./InfraDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
+import { IntentComposer, type ComposerDraft } from "./IntentComposer";
 import { deriveDomainAttention } from "../attention";
 import { useSnapshot } from "../useSnapshot";
 import { type NavKey } from "../nav";
@@ -29,10 +30,20 @@ export function Shell({
   const [theme, setTheme] = useState<"dark" | "light" | null>(null);
   const [active, setActive] = useState<NavKey>("home");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [composer, setComposer] = useState<ComposerDraft | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
   const attention = useMemo(
     () => (snapshot ? deriveDomainAttention(snapshot) : null),
+    [snapshot],
+  );
+
+  // 意图撰写器要选"写到哪个项目的记忆",项目清单只有快照里有
+  const projectOptions = useMemo(
+    () =>
+      (snapshot?.projects ?? [])
+        .flatMap((g) => g.projects)
+        .map((p) => ({ slug: p.slug, title: p.title })),
     [snapshot],
   );
 
@@ -80,7 +91,19 @@ export function Shell({
       <div className="oc-layout">
         <LeftRail active={active} onSelect={setActive} attention={attention} />
         <main className="min-w-0 overflow-auto px-[18px] pt-4 pb-[30px]">
-          {active === "home" && <MessageDeck messages={snapshot.messages} />}
+          {active === "home" && (
+            <MessageDeck
+              messages={snapshot.messages}
+              keyboard={!paletteOpen && composer === null}
+              onNote={(m) =>
+                setComposer({
+                  target: "memory",
+                  slug: m.origin?.slug,
+                  title: m.summary.slice(0, 80),
+                })
+              }
+            />
+          )}
           {active === "projects" && <ProjectDomain groups={snapshot.projects} />}
           {active === "team" && <TeamDomain team={snapshot.team} />}
           {active === "infra" && <InfraDomain groups={snapshot.infra} />}
@@ -91,6 +114,17 @@ export function Shell({
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         onNavigate={setActive}
+        onCompose={() => {
+          setPaletteOpen(false);
+          setComposer({ target: "memory" });
+        }}
+      />
+
+      <IntentComposer
+        open={composer !== null}
+        draft={composer}
+        projects={projectOptions}
+        onClose={() => setComposer(null)}
       />
     </div>
   );

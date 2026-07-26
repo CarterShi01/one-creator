@@ -31,10 +31,13 @@ export function CommandPalette({
   open,
   onClose,
   onNavigate,
+  onCompose,
 }: {
   open: boolean;
   onClose: () => void;
   onNavigate: (key: NavKey) => void;
+  /** 唤起意图撰写器 —— 公网面板唯一被允许的"写"(team/memory 提案)。 */
+  onCompose: () => void;
 }) {
   const [q, setQ] = useState("");
   const [state, setState] = useState<
@@ -150,6 +153,20 @@ export function CommandPalette({
         </form>
 
         <div className="px-4 pt-3 pb-4">
+          <div className="mb-3 grid gap-1">
+            <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
+              动作
+            </span>
+            <button
+              type="button"
+              onClick={onCompose}
+              className="rounded-lg px-2 py-1.5 text-left"
+              style={{ color: "var(--ink-dim)" }}
+            >
+              记一条到大脑(项目记忆 / 团队)
+            </button>
+          </div>
+
           {navMatches.length > 0 && (
             <div className="mb-3 grid gap-1">
               <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
