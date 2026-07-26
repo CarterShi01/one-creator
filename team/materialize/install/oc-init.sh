@@ -138,6 +138,19 @@ if python3 "$REPO/brain-mcp/registry/projects_registry.py" ensure "$SLUG" "$PROJ
   echo "  ⚠ registry 写失败 —— 跨机/远程手需经 brain-mcp(见 docs/design/onboarding.md §5)" >&2
 fi
 
+# 2b) 项目声明物化到本手(ADR 0069 落地阶段 ④)——「把项目纳入这只手的管辖范围」。
+#     写 <PROJ_DIR>/.oc/project.json(可弃缓存,gitignored,不 travel),SessionStart hook 读它
+#     注入项目身份。**只写缓存、不碰 repo 内 CLAUDE.md**(那要 --rules,会随 git travel)。
+#     未声明的项目(project/core/<slug>.yaml 不存在)→ 提示补声明,**不阻断接入**:
+#     物化是按需的,声明也允许后补(validate_projects 的第 8 条正是这条软门)。
+if python3 "$REPO/project/materialize/compile/apply.py" "$SLUG" \
+     --hand claude-code --workdir "$PROJ_DIR" >/dev/null 2>&1; then
+  echo "  ✓ 项目声明已物化到本手(.oc/project.json;开会话即注入项目身份)"
+else
+  echo "  · 项目声明未物化 —— project/core/$SLUG.yaml 还没写(接入不受影响;补声明后重跑:" \
+       "python3 project/materialize/compile/apply.py $SLUG --hand claude-code --workdir $PROJ_DIR)"
+fi
+
 # 3) webui workspace(壳 + workspaces.json 软链;非阻断,容器内 projects_sync 才完整)
 if python3 "$REPO/brain-mcp/registry/projects_sync.py" >/dev/null 2>&1; then
   echo "  ✓ webui workspace 同步"

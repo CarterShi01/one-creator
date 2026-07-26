@@ -143,6 +143,7 @@ project/
    落点从 `projection.content.rules_file` 读。两个落点风险不同:`.oc/project.json` 是
    gitignored 可弃缓存(默认写)、rules_file 托管块**会随 git travel**(opt-in `--rules`)。
    hermes 特例:落点在 `hermes-home/projects/<slug>/`,归 `projects_registry.ensure()`。
-   ⚠️ **尚未接线**:`.oc/project.json` 写出了但**还没人读** —— CC 的 SessionStart hook
-   需要改成读它才算闭环;且 `oc-init` 未调本物化器(仍需手跑)。
+   ✅ **已接线**:`oc-init` 2b 步自动物化(未声明的项目只提示、不阻断接入);
+   CC 的 `session-start.sh` 读 `.oc/project.json` 注入项目身份(复用 `oc_project.oc_dir`
+   同一判据 —— 锁锚不符就不读,防 `OC_PROJECT` env 覆盖时读到别的项目缓存)。
 5. doctor 校验方向反转;`oc-init` 语义正名为"把项目物化到当前这只手"。

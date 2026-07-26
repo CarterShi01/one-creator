@@ -185,13 +185,27 @@ hermes 是特例:它的项目落点不在 repo,而是 `hermes-home/projects/<slu
 > 本轮没加 —— 加一只手要同步动 `team/core/labels.yaml` 的 hand 轴与 `validate_roster`,
 > 属于 team 侧变更。未登记的手 CLI 直接报错(自检盯住了)。
 
-**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边 + 4 的接线 + 5):
+### 接线:谁写、谁读
+
+```
+oc-init <slug>                     接入项目时自动跑(步骤 2b)
+  └→ apply.py --hand claude-code   写 <workdir>/.oc/project.json
+                                    未声明的项目只提示、**不阻断接入**(声明允许后补)
+
+CC 开会话
+  └→ session-start.sh              读 .oc/project.json → additionalContext 注入项目身份
+```
+
+读的一侧复用 `oc_project.oc_dir(slug)` —— 与 `oc-gate` / `squad_gate` **同一判据**(DRY),
+且它只在「cwd 的锚 == slug」时才给目录:防 `OC_PROJECT` env 覆盖时读到**别的项目的缓存**。
+三条降级路径均静默不阻断:无锚(非 OC 目录)· 锚与 env 不符 · 有锚但未物化(无 project.json)。
+
+**未落地**(ADR 0069 落地阶段 3 的 cockpit 半边 + 5):
 
 | 缺口 | 影响 |
 |---|---|
 | `contract/snapshot.ts` 的 `ProjectRecord` 补 `description?: string` | 面板拿到了字段但契约不认(多余 JSON 字段向后兼容,不会抬);oc-cockpit 重构中,本轮避开 |
-| **`.oc/project.json` 写出了但没人读** | CC 的 SessionStart hook 需改成读它,否则 native 策略名存实亡 |
-| `oc-init` 未调物化器 | 接入项目后仍需手跑 `apply.py` |
+| Codex 侧未接线 | `oc-init` 只物化给 claude-code;codex 需手跑 `apply.py --hand codex --rules` |
 | GitHub Copilot 未入 `hands.yaml` | 物化不到它(CLI 报错);前置是 team 侧加 descriptor |
 | doctor 校验方向反转 | 现为"声明↔现实",三层分离后应为"物化↔声明" |
 
