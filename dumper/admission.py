@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""dumper · admission — 公网 bundle 端点的准入 key 管理(ADR 0064:应用层准入)。
+"""dumper · admission — 公网网关的准入 key 管理(ADR 0064:应用层准入)。
 
-tailnet 原本提供的是**网络层**准入;bundle 端点搬上公网后,`secret-free` 撑不住独木桥,
+tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free` 撑不住独木桥,
 必须换一个应用层等价物——这里就是那把钥匙的私域侧管理。
 
 私域侧只维护一份**准入清单,只存 key 的 sha256,不存明文**——泄漏这份台账也换不回可用 key。
-明文只在 `generate()` 的返回值里出现这一次,之后不可复现;交给要用它的人走 bus 之外的渠道
-(不进版本库、不进 bus——见 `docs/design/team-memory-bus-sync.md` §4)。
+明文只在 `generate()` 的返回值里出现这一次,之后不可复现;交给要用它的人走带外渠道(不进版本库)。
 
 清单默认落 `dumper/.state/admission_keys.json`(与 `apply.py` 的 `.state/applied.json` 同一个
 纪律:机器本地状态,不进版本库,见 `dumper/.gitignore` 的 `.state/` 规则)。
+
+★ 下发链路(2026-07-26,ADR 0072 终态):公网网关穿隧道直接来要 ——
+    `GET <brain>/admission` → brain-mcp/serve/admission_routes.py → 本模块 export_public()
+旧链路是 `dump_bundle.py` 推上 bus 的 `bundles/admission.json`,网关再 git fetch 读——
+那是隧道之前“公网够不到私域”时的办法,已退役。
+**影响到你的只有一点:`revoke` 现在最坏 60 秒生效(网关侧缓存),旧链路要等 10 分钟 cron。**
 
 用法:
     python3 dumper/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
     python3 dumper/admission.py revoke <label>
     python3 dumper/admission.py list
-    python3 dumper/admission.py export             # 未撤销 key 的 hash 清单(供 dump_bundle.py 推上 bus)
+    python3 dumper/admission.py export             # 未撤销 key 的 hash 清单(= /admission 返回的那份)
     python3 dumper/admission.py --selftest
 """
 import argparse

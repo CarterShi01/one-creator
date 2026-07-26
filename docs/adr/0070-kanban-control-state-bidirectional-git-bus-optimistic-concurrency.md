@@ -106,7 +106,9 @@ target: "work" 时必须带
 ## 已知未决 / 待办
 
 - 上表 §2 的 op 子集需创始人拍板。
-- **真 bus 上 `bundles` 分支不存在**,而 `team-service` 依赖它 —— 部署前必须先建,否则直接 404。
+- ~~**真 bus 上 `bundles` 分支不存在**,而 `team-service` 依赖它 —— 部署前必须先建,否则直接 404。~~
+  (2026-07-26 作废:ADR 0072 终态下 `team-service` 已删除、bus 已完全退出。
+  bundle 分发走大脑自己的 `/bundle/*`,准入清单走 `/admission`,两者都不经 bus。)
 - bus 的 `README.md` 分支表尚未记录 `bundles`(ADR-0066 ⑥ 引入的第三类载荷)。
 - bus 目前**建成但从未运转**:`brain`/`cockpit` 各只有一次种子提交(2026-07-25 01:13),
   cron 没跑起来。本 ADR 的一切延迟讨论,在 cron 真跑起来之前都是纸上的。
