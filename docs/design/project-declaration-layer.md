@@ -1,10 +1,11 @@
 ---
 doc: design
-title: "声明平面 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 三表对称(team / project / goal)"
+title: "声明平面 — project/core/ as-code · 三层分离(声明 / 运行态 / 物化)· 四表对称(team / project / area / goal)"
 status: current
-summary: "项目声明层与三表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/goal 三张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单"
-adrs: ["0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004"]
-last_reconciled: "2026-07-26"
+summary: "项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单"
+canon_ref: concept-hierarchy
+adrs: ["0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004"]
+last_reconciled: "2026-07-27"
 ---
 
 # 项目声明层(与三表对称)
@@ -238,37 +239,47 @@ CC 开会话
 2026-06-15(见 [docs/TODO.md](../TODO.md#idea-factory-数据通路)),这是**声明层如实反映现状**
 而非占位。描述由创始人后续校正,validate 不为此报警。
 
-## 8. 三表对称(team / project / goal)
+## 8. 四表对称(team / project / area / goal)
 
-> ADR 0073 新增 `goal` 声明表之后,同一条编译器管线有了**第三个实例**。
-> 本节是三表的全矩阵 —— **改任何一张表之前先看这里**,漏一格就是静默失败。
+> ADR 0073 新增 `goal` 声明表、ADR 0076 又把它拆成 `area` + `goal` 两个海拔之后,
+> 同一条编译器管线有了**四个实例**。
+> 本节是四表的全矩阵 —— **改任何一张表之前先看这里**,漏一格就是静默失败。
+>
+> ⚠️ `area` 与 `goal` **共用一个目录与一个校验器**(它们是同一问句的父子两层,
+> 不是两个正交问句)—— 见 ADR 0076 裁决 A。列为四列是因为它们各自有独立的
+> schema / applier / MCP 工具 / 意图 target。
 
 ### 8.1 全矩阵
 
-| | **team** | **project** | **goal**(ADR 0073,设计态) |
-|---|---|---|---|
-| 声明源 | `team/core/roster.yaml` + `resources.yaml` | `project/core/<slug>.yaml` | `goal/core/goals.yaml`(**单文件**) |
-| 形校验 | `core/roster.schema.json` | `core/project.schema.json` | `core/goals.schema.json` |
-| 一致性闸 | `materialize/model/validate_roster.py` | `materialize/model/validate_projects.py` | `goal-ops/validate_goals.py`(薄)+ **4 条不变式接进 `validate_projects.py`** |
-| 治理工具 | `team-ops/`(checkup / routing / usage) | `project-ops/`(checkup,ADR 0074) | `goal-ops/`(只有 validator) |
-| **有无 materialize 层** | ✅ roster → profiles | ✅ 声明 → 各手 `.oc/` 与规则文件 | ❌ **什么都不物化**(见 §8.4) |
-| 派生视图 | `.gen/roster.v1.json` | `.gen/projects.v1.json` | 并入 `.gen/projects.v1.json` 的 `goals` 键 |
-| applier(私域落盘) | `dumper/apply.py::_apply_team` | `_apply_project` | `_apply_goal` |
-| MCP 写工具 | `team_upsert` | `project_upsert` | `goal_upsert` |
-| 意图 `target` | `team` | `project` | `goal` |
-| 快照投影 | `snap.team` | `snap.projects` | `snap.goals` |
-| 座舱频道 | 团队 | 项目 | 目标(第五频道) |
-| 治理 profile | `team-builder` | `project-learner` | `project-learner` 兼任 |
-| **不可写字段** | 无(改动过 `validate_roster` 否则整文件回滚) | **`exposure`**(单向门,ADR 0071 §4) | **`budget` · `status`**(Goodhart,ADR 0073 裁决 D) |
+| | **team** | **project** | **area**(ADR 0076) | **goal**(0073 建,0076 改) |
+|---|---|---|---|---|
+| 声明源 | `team/core/roster.yaml` + `resources.yaml` | `project/core/<slug>.yaml` | `goal/core/areas.yaml`(**单文件**) | `goal/core/goals.yaml`(**单文件**) |
+| 形校验 | `core/roster.schema.json` | `core/project.schema.json` | `core/areas.schema.json` | `core/goals.schema.json` |
+| 一致性闸 | `materialize/model/validate_roster.py` | `materialize/model/validate_projects.py` | ← **两表共用** `goal-ops/validate_goals.py` + 跨名册对账接进 `validate_projects.py` 第 9-12 条 → | 同左 |
+| 治理工具 | `team-ops/`(checkup / routing / usage) | `project-ops/`(checkup,ADR 0074) | ← **两表共用** `goal-ops/`(只有 validator) → | 同左 |
+| **有无 materialize 层** | ✅ roster → profiles | ✅ 声明 → 各手 `.oc/` 与规则文件 | ❌ **什么都不物化**(见 §8.4) | ❌ 同左 |
+| 派生视图 | `.gen/roster.v1.json` | `.gen/projects.v1.json` | 并入 `.gen/projects.v1.json` 的 `areas` 键 | 并入同一文件的 `goals` 键 |
+| applier(私域落盘) | `dumper/apply.py::_apply_team` | `_apply_project` | `_apply_area` | `_apply_goal` |
+| MCP 写工具 | `team_upsert` | `project_upsert` | `area_upsert` | `goal_upsert` |
+| 意图 `target` | `team` | `project` | `area` | `goal` |
+| 座舱频道 | 团队 | 项目 | ← **共用**目标频道(两层展示)→ | 同左 |
+| 治理 profile | `team-builder` | `project-learner` | `project-learner` 兼任 | 同左 |
+| **不可写字段** | 无(改动过 `validate_roster` 否则整文件回滚) | **`exposure`**(单向门,ADR 0071 §4) | **`budget` · `status`**(Goodhart,0073 裁决 D → 0076 搬到这里) | **`status`**(完成/放弃是人的判断) |
+| 归属字段 | — | `area` **单值必填** + `goals[]` 多值可选 | — | `area` **单值必填** |
 
 ### 8.2 不可写字段:两条不同理由的同一条纪律
 
 | 字段 | 为什么不给工具 |
 |---|---|
 | `project.exposure` | **单向门** —— 已出境的内容收不回来。`git revert` ≠ 内容收回(§6 不变式 3) |
-| `goal.budget` / `goal.status` | **Goodhart** —— `project-learner` 的核心产出是「错配度 = 实际份额 − budget 的绝对值」。**指标不能被被测者修改**,否则 agent 可以调配额让错配自动消失 |
+| `area.budget` / `area.status` | **Goodhart** —— `project-learner` 的核心产出是「错配度 = 实际份额 − budget 的绝对值」。**指标不能被被测者修改**,否则 agent 可以调配额让错配自动消失。**ADR 0076 把这条防线从 goal 搬到 area** —— 配额既然住领域,分母也该在领域上封死 |
+| `goal.status` | 目标的**完成/放弃是人的判断**,不该由公网意图翻。(0076 后 goal 已不持 budget) |
 
-两者共同点:**它们都是控制器,不是数据**。控制器只有创始人在私域能动。
+三者共同点:**它们都是控制器,不是数据**。控制器只有创始人在私域能动。
+
+**防线不只在运行时**:`declare_api.selftest` 有一条**签名形状断言** ——
+`area_upsert` 的参数里一旦出现 `budget`/`status`,自检当场红。
+形状检查比行为检查便宜,也硬得多。
 
 ### 8.3 ⚠️ 两份闭集必须同步(漏一处 = 静默失败)
 
@@ -276,15 +287,15 @@ CC 开会话
 
 | 位置 | 角色 | 现有值 |
 |---|---|---|
-| `oc-cockpit/panel/src/intents.ts` 的 `accept()` | 公网**早失败**第一道 | `{memory, team, project}` |
-| `one-creator/dumper/intents.py` 的 `TARGETS` | 私域**构造式白名单**第二道 | `{memory, team, project}` |
+| `oc-cockpit/panel/src/intents.ts` 的 `accept()` | 公网**早失败**第一道 | `{memory, team, project, goal}` |
+| `one-creator/dumper/intents.py` 的 `TARGETS` | 私域**构造式白名单**第二道 | `{memory, team, project, goal, area}` |
 
 `dumper/intents.py` 的注释已明写「与公网 contract 同步」。
 
-> **加 `goal` 时两处必须一起改。**
-> 只改公网 → 面板收下意图、私域静默拒掉,用户看到的是「提交成功但什么都没发生」;
-> 只改私域 → 面板早失败先拦,用户看到的是 400。
-> 前者是**静默失败**,比报错危险得多。
+> ⚠️ **当前私域领先公网一格(`area`)** —— 这是“只改私域”那一侧,
+> 后果是公网早失败先拦(用户看到 400,**吵但安全**)。公网侧接上前坐这一格是预期内的。
+> 反过来才致命:只改公网 → 面板收下意图、私域静默拒掉,用户看到的是
+> 「提交成功但什么都没发生」—— **静默失败比报错危险得多**。
 
 同类的"两处闭集"还有 `op`(`{upsert}`)与 `scope` 的 target 映射 —— 加任何新 target 时一并核对。
 
