@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { config, isDev } from "./config.js";
-import { tokenFrom, verify } from "./admission.js";
+import { tokenFrom, verify } from "../../shared/admission.js";
 import { pullBrain, readPending, readSnapshot, submitIntent } from "./bus.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
@@ -62,7 +62,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev() });
 
   // 应用层准入(ADR 0064/0066):替代 tailnet 的网络层准入
-  if (!(await verify(tokenFrom(req.headers)))) {
+  if (!(await verify(tokenFrom(req.headers), config))) {
     return send(res, 401, { error: "unauthorized", detail: "缺少或无效的准入 token" });
   }
 
