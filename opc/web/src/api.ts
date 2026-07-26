@@ -1,0 +1,67 @@
+import type { CockpitSnapshot } from "./types";
+
+/**
+ * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
+ *
+ * 法则 2(只投影不持真相):这里**只有**契约 §8 允许的四个调用。
+ * 前端不写任何真相源;唯一的"写"是 team/memory 的意图提交,那也是提案不是真相。
+ */
+
+const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
+
+export class ApiError extends Error {
+  // 显式字段而非构造器参数属性:tsconfig 开了 erasableSyntaxOnly(类型必须可纯擦除)
+  status: number;
+  detail?: unknown;
+
+  constructor(status: number, message: string, detail?: unknown) {
+    super(message);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", ...init?.headers },
+    });
+  } catch (e) {
+    // 断网/服务没起来:给一个能读懂的因由,别让上层只看到 "Failed to fetch"
+    throw new ApiError(0, "连不上面板服务", e instanceof Error ? e.message : String(e));
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const b = body as { error?: string; detail?: string };
+    throw new ApiError(res.status, b.error ?? `HTTP ${res.status}`, b.detail ?? body);
+  }
+  return body as T;
+}
+
+export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
+  return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
+}
+
+export interface AskResult {
+  answer: string;
+  jumps: { label: string; href: string }[];
+  sources_used: string[];
+}
+
+export function ask(q: string): Promise<AskResult> {
+  return call<AskResult>("/api/ask", { method: "POST", body: JSON.stringify({ q }) });
+}
+
+export interface IntentDraft {
+  target: "team" | "memory";
+  op: "append" | "upsert";
+  path: string;
+  payload: Record<string, unknown>;
+}
+
+export function submitIntent(draft: IntentDraft): Promise<{ id: string; state: "submitted" }> {
+  return call("/api/intent", { method: "POST", body: JSON.stringify(draft) });
+}

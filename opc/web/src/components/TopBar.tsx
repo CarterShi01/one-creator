@@ -9,11 +9,15 @@ import type { CockpitSnapshot } from "../types";
 export function TopBar({
   snapshot,
   theme,
+  offline,
+  staleError,
   onToggleTheme,
   onOpenPalette,
 }: {
   snapshot: CockpitSnapshot;
   theme: "dark" | "light" | null;
+  offline: boolean;
+  staleError: string | null;
   onToggleTheme: () => void;
   onOpenPalette: () => void;
 }) {
@@ -28,7 +32,13 @@ export function TopBar({
     >
       <FocusFrame focus={snapshot.focus} />
       <Omnibox onOpen={onOpenPalette} />
-      <SystemStatus snapshot={snapshot} theme={theme} onToggleTheme={onToggleTheme} />
+      <SystemStatus
+        snapshot={snapshot}
+        theme={theme}
+        offline={offline}
+        staleError={staleError}
+        onToggleTheme={onToggleTheme}
+      />
     </header>
   );
 }

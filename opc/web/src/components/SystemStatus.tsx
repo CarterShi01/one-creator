@@ -8,33 +8,41 @@ import type { CockpitSnapshot } from "../types";
 export function SystemStatus({
   snapshot,
   theme,
+  offline,
+  staleError,
   onToggleTheme,
 }: {
   snapshot: CockpitSnapshot;
   theme: "dark" | "light" | null;
+  offline: boolean;
+  staleError: string | null;
   onToggleTheme: () => void;
 }) {
   const { stale, label } = freshness(snapshot.generated_at);
   const dead = deadSources(snapshot);
   const submitted = snapshot.intents.filter((i) => i.state === "submitted").length;
   const applied = snapshot.intents.filter((i) => i.state === "applied").length;
+  // 拉取失败但手里还有旧快照:显示的是陈数据,必须说清楚,不能让它冒充现状
+  const degraded = stale || staleError != null;
 
   return (
     <div className="flex items-center justify-end gap-3 text-xs" style={{ color: "var(--muted)" }}>
       <span
         className="inline-flex items-center gap-1.5"
-        style={{ color: stale ? "var(--warn)" : "var(--ink-dim)" }}
-        title={stale ? "快照可能已过期" : undefined}
+        style={{ color: degraded ? "var(--warn)" : "var(--ink-dim)" }}
+        title={staleError ?? (stale ? "快照可能已过期" : undefined)}
       >
         <span
           className="h-[7px] w-[7px] rounded-full"
-          style={{ background: stale ? "var(--warn)" : "var(--ok)" }}
+          style={{ background: degraded ? "var(--warn)" : "var(--ok)" }}
         />
         <span className="mono">
           {label} · {snapshot.refreshed_by}
-          {stale ? " · 可能已过期" : ""}
+          {staleError ? " · 刷新失败" : stale ? " · 可能已过期" : ""}
         </span>
       </span>
+
+      {offline && <span title="VITE_OC_OFFLINE=1:用的是本地 fixture,不是真快照">离线样本</span>}
 
       {dead.length > 0 && <span title={dead.join(" · ")}>{dead.length} 源失联</span>}
 

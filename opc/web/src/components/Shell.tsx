@@ -5,33 +5,43 @@ import { MessageDeck } from "./MessageDeck";
 import { ProjectDomain } from "./ProjectDomain";
 import { TeamDomain } from "./TeamDomain";
 import { InfraDomain } from "./InfraDomain";
+import { ShellError, ShellSkeleton } from "./ShellStates";
 import { deriveDomainAttention } from "../attention";
-import { fixture } from "../fixture";
+import { useSnapshot } from "../useSnapshot";
 import { type NavKey } from "../nav";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(214px)+ 主区。
  * 契约:one-creator docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §4。
  *
- * M2 消费 fixture(M6 换成 `GET /api/cockpit`);主区各域在 M3/M4 落。
+ * M6 起数据来自 `GET /api/cockpit`(离线开发走 fixture,见 useSnapshot)。
  */
 export function Shell() {
   const [theme, setTheme] = useState<"dark" | "light" | null>(null);
   const [active, setActive] = useState<NavKey>("home");
+  const { status, snapshot, error, reload, offline } = useSnapshot();
 
-  const snapshot = fixture;
-  const attention = useMemo(() => deriveDomainAttention(snapshot), [snapshot]);
+  const attention = useMemo(
+    () => (snapshot ? deriveDomainAttention(snapshot) : null),
+    [snapshot],
+  );
 
   useEffect(() => {
     if (theme) document.documentElement.setAttribute("data-theme", theme);
     else document.documentElement.removeAttribute("data-theme");
   }, [theme]);
 
+  if (status === "loading") return <ShellSkeleton />;
+  // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
+  if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
+
   return (
     <div className="grid min-h-screen grid-rows-[auto_minmax(0,1fr)]">
       <TopBar
         snapshot={snapshot}
         theme={theme}
+        offline={offline}
+        staleError={status === "error" ? error : null}
         onToggleTheme={() =>
           setTheme((t) => {
             // t 为 null = 跟随系统;首次点击要翻到系统的**反面**,否则看起来像没反应
