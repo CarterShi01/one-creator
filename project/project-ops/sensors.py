@@ -230,10 +230,15 @@ def _horizon_expired(h, today=None):
         return False
 
 
-def s4_portfolio(snap, projects, goals, per_project, th):
-    """注意力份额与错配度。
+def s4_portfolio(snap, projects, areas, goals, per_project, th):
+    """注意力份额与错配度。**错配度算在领域上**(ADR 0076:配额住领域)。
 
-    份额 = Σ(权重),多对多**均分**到该项目挂的 active 目标;错配度 = |实际份额 − budget|。
+    份额 = Σ(权重),按项目的 `area` **单值归属**聚合;错配度 = |实际份额 − budget|。
+
+    ★ **0076 前这里是多对多均分** —— 一个项目挂 N 个目标时权重均分给它们,
+      而 ADR 0073 §5.2 自认那组数「没有可验证的真相……均分至少是诚实的近似」。
+      归属改成单值后这个近似**整个消失** —— 份额可精确计算。
+      ⚠️ 但这只解决**归属精度**;数据源精度仍看下面的 basis。
 
     ★ **权重的基准(basis)有两档,必须标出来。**
     实施 B5 时核实:**全仓没有 per-project token 成本源** ——
@@ -250,24 +255,24 @@ def s4_portfolio(snap, projects, goals, per_project, th):
     但 `basis` 与 `reason` **必须**带出去 —— 否则读的人会把它当成 token 份额,
     那就成了"把估算当测量",比没有更危险。
 
-    ⚠️ `horizon_expired` **不依赖快照** —— 只看 goals.yaml 与今天。
-    所以即使本传感器整体降级,到期检查也照常输出(它挂在返回的 goal_rows 上)。
+    ⚠️ `horizon_expired` **挂在目标上不是领域上**(领域永不结束,没有 horizon),
+    且**不依赖快照** —— 只看 goals.yaml 与今天。即使本传感器整体降级,到期检查也照常输出。
     """
-    active = [g for g in goals if g.get("status") == "active"]
+    active = [a for a in areas if a.get("status") == "active"]
     rows = []
-    for g in active:
-        rows.append({"slug": g["slug"], "budget": g.get("budget"),
+    for a in active:
+        rows.append({"slug": a["slug"], "budget": a.get("budget"),
                      "actual_share": None, "mismatch": None, "level": None,
                      "basis": None,
-                     "horizon": g.get("horizon"),
-                     "horizon_expired": _horizon_expired(g.get("horizon"))})
+                     "horizon": None, "horizon_expired": False})
     by_slug = {r["slug"]: r for r in rows}
 
-    # 到期检查:与份额无关,永远可算
+    # 到期检查:挂在**目标**上(领域无 horizon),与份额无关,永远可算
     expired = [finding("S4-horizon-expired", "high",
-                       f"horizon {r['horizon']} 已过 —— 续期 / 改配额 / 归档,三选一",
-                       target_kind="goal", slug=r["slug"])
-               for r in rows if r["horizon_expired"]]
+                       f"horizon {g.get('horizon')} 已过 —— 续期 / 改目标 / 标 done,三选一",
+                       target_kind="goal", slug=g["slug"])
+               for g in goals
+               if g.get("status") == "active" and _horizon_expired(g.get("horizon"))]
 
     cost = (snap or {}).get("cost") or {}
     by_project = cost.get("by_project")
@@ -298,14 +303,12 @@ def s4_portfolio(snap, projects, goals, per_project, th):
     for r in rows:
         r["basis"] = basis
 
-    goals_of = {p["slug"]: [g for g in (p.get("goals") or []) if g in by_slug] for p in projects}
+    # 归属唯一(ADR 0076):每个项目的权重整个计入它的 area —— **不再均分**。
     raw = {r["slug"]: 0.0 for r in rows}
-    for s, gs in goals_of.items():
-        if not gs:
-            continue
-        share = w.get(s, 0.0) / len(gs)          # 多对多均分(v1 取最简,见 design §5.2)
-        for g in gs:
-            raw[g] += share
+    for p in projects:
+        a = p.get("area")
+        if a in by_slug:
+            raw[a] += w.get(p["slug"], 0.0)
 
     total = sum(raw.values())
     out = list(expired)
@@ -325,7 +328,7 @@ def s4_portfolio(snap, projects, goals, per_project, th):
                     f"S4-mismatch-{r['level']}", r["level"],
                     f"{verb}:budget {r['budget']} vs 实际 {r['actual_share']}"
                     f"(错配 {r['mismatch']}pt,基准 {basis})",
-                    target_kind="goal", slug=r["slug"],
+                    target_kind="area", slug=r["slug"],
                     evidence={"direction": direction, "budget": r["budget"],
                               "actual_share": r["actual_share"], "mismatch": r["mismatch"],
                               "basis": basis}))

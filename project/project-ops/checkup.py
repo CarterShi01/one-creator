@@ -51,16 +51,21 @@ def load_thresholds():
 
 
 def load_declarations():
-    """只读 `.gen`,不读 `core/` —— 与 projects_registry 同一条纪律(归一逻辑只写一次)。"""
+    """只读 `.gen`,不读 `core/` —— 与 projects_registry 同一条纪律(归一逻辑只写一次)。
+
+    返回 (projects, areas, goals, err)。ADR 0076 后是**两张声明表**:
+    领域(持配额,错配度算在它上)与目标(持 horizon,到期检查算在它上)。
+    """
     if not os.path.isfile(GEN):
-        return None, None, f"{os.path.relpath(GEN, REPO)} 不存在 —— 请先跑 gen-projects-view.py(B1)"
+        return None, None, None, f"{os.path.relpath(GEN, REPO)} 不存在 —— 请先跑 gen-projects-view.py(B1)"
     d = json.load(open(GEN, encoding="utf-8"))
-    return d.get("projects") or [], d.get("goals"), None
+    return d.get("projects") or [], d.get("areas"), d.get("goals"), None
 
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(add_help=True, description="project 组合层体检(零 LLM)")
-    ap.add_argument("--goal", help="只看挂在该目标下的项目")
+    ap.add_argument("--area", help="只看归属该领域的项目")
+    ap.add_argument("--goal", help="只看服务该目标的项目")
     ap.add_argument("--project", help="只看该项目")
     ap.add_argument("--since", help="观察窗起点 YYYY-MM-DD(默认:今天往前 window_days)")
     ap.add_argument("--no-snapshot", action="store_true", help="跳过 S3/S4")
@@ -69,9 +74,13 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
-def validate_scope(args, projects, goals):
+def validate_scope(args, projects, areas, goals):
     """早失败。**slug 只用于过滤内存里的列表,不参与任何文件路径构造** ——
     这条是给 ADR 0075 打的地基:那条路上 slug 来自公网。"""
+    if getattr(args, "area", None) is not None:
+        closed = sorted(a["slug"] for a in (areas or []))
+        if args.area not in closed:
+            return f"未知领域 '{args.area}',闭集: {closed}"
     if args.goal is not None:
         closed = sorted(g["slug"] for g in (goals or []))
         if args.goal not in closed:
@@ -94,6 +103,8 @@ def slice_projects(projects, args):
     out = projects
     if args.project:
         out = [p for p in out if p["slug"] == args.project]
+    if getattr(args, "area", None):
+        out = [p for p in out if p.get("area") == args.area]
     if args.goal:
         out = [p for p in out if args.goal in (p.get("goals") or [])]
     return out
@@ -101,13 +112,15 @@ def slice_projects(projects, args):
 
 def run(args):
     th = load_thresholds()
-    projects, goals, err = load_declarations()
+    projects, areas, goals, err = load_declarations()
     if err:
         return None, 1, err
+    if areas is None:
+        areas = []
     if goals is None:
         goals = []
 
-    bad = validate_scope(args, projects, goals)
+    bad = validate_scope(args, projects, areas, goals)
     if bad:
         return None, 1, bad
 
@@ -126,13 +139,13 @@ def run(args):
         s4 = S.degraded("--no-snapshot")
         per, rows, expired = {}, [], []
         # 到期检查不依赖快照 —— 即使 --no-snapshot 也照常算
-        _, rows, expired = S.s4_portfolio(None, mine, goals, {}, th)
+        _, rows, expired = S.s4_portfolio(None, mine, areas, goals, {}, th)
     else:
         snap, why = S.load_snapshot()
         if snap is None:
             return None, 2, why
         s3, per = S.s3_runtime(snap, mine, th)
-        s4, rows, expired = S.s4_portfolio(snap, mine, goals, per, th)
+        s4, rows, expired = S.s4_portfolio(snap, mine, areas, goals, per, th)
 
     # 作用域过滤:只留下落在切片内的发现(无 target 的全局发现一律保留)
     def in_scope(f):
@@ -264,10 +277,10 @@ def selftest():
         else:
             fail.append(f"{name}" + (f" | got: {got!r}" if got is not None else ""))
 
-    ps, gs = projects["projects"], projects["goals"]
+    ps, ars, gs = projects["projects"], projects["areas"], projects["goals"]
 
     s3, per = S.s3_runtime(snap, ps, th)
-    s4, rows, expired = S.s4_portfolio(snap, ps, gs, per, th)
+    s4, rows, expired = S.s4_portfolio(snap, ps, ars, gs, per, th)
     chk("S3 可用", s3["available"], s3.get("reason"))
     chk("S4 可用", s4["available"], s4.get("reason"))
     codes = sorted({f["code"] for f in (s3["findings"] + s4["findings"])})
@@ -275,7 +288,7 @@ def selftest():
 
     # ★ 最重要的一组:降级路径必须给 null,不是 0
     s3d, _perd = S.s3_runtime({"work_pipeline": {"board": None}}, ps, th)
-    s4d, rowsd, expd = S.s4_portfolio({}, ps, gs, {}, th)
+    s4d, rowsd, expd = S.s4_portfolio({}, ps, ars, gs, {}, th)
     chk("看板未切时 S3 降级", s3d["available"] is False and bool(s3d["reason"]), s3d)
     chk("cost 未聚合时 S4 降级", s4d["available"] is False and bool(s4d["reason"]), s4d)
     chk("S4 降级时 actual_share 是 null 不是 0",
@@ -297,7 +310,7 @@ def selftest():
     chk("有成本源时 basis == cost+cards",
         all(r["basis"] == "cost+cards" for r in rows), [r["basis"] for r in rows])
     snap_nocost = {k: v for k, v in snap.items() if k != "cost"}
-    s4c, rowsc, _ = S.s4_portfolio(snap_nocost, ps, gs, per, th)
+    s4c, rowsc, _ = S.s4_portfolio(snap_nocost, ps, ars, gs, per, th)
     chk("无成本源时不降级、而是退到 cards-only",
         s4c["available"] and all(r["basis"] == "cards-only" for r in rowsc),
         (s4c.get("reason"), [r["basis"] for r in rowsc]))

@@ -67,9 +67,10 @@ def project_view(rec):
         "board": r.get("board") or slug,              # 缺省 = slug
         "title": r.get("title"),
         "category": r.get("category"),
+        "area": r.get("area"),                        # 归属领域(单值必填,ADR 0076;缺省 None 由 validate 第 9 条报)
         "description": (r.get("description") or "").strip(),
         "exposure": r.get("exposure") or "private",   # 缺省 private(ADR 0066:漏配保守不泄漏)
-        "goals": list(r.get("goals") or []),          # 服务哪些目标(多对多,ADR 0073;缺省 [])
+        "goals": list(r.get("goals") or []),          # 服务哪些目标(多对多可选,ADR 0073/0076;缺省 [])
     }
     if r.get("division"):
         out["division"] = r["division"]
@@ -139,15 +140,62 @@ def load_goals():
 
 
 def goal_sets():
-    """(全部 slug, active slug, archived slug, active budget 之和)。
+    """(全部 slug, active slug, 已停 slug, 0)。
 
     goal 层不可达 → (None, None, None, None) —— 调用方一律跳过。
+
+    ⚠️ ADR 0076 之后**第四位恒为 0**:budget 已从 goals.yaml 移到 areas.yaml
+    (领域持配额,目标不持)。签名保留四元组是为了不动既有调用点的解包形状;
+    要配额请用 `area_sets()`。
+
+    「已停」= `status ∈ {done, dropped}`(0076 之前是 archived)。
+    语义相同:挂在它下面的 running 项目 = 声明与现实脱节。
     """
     gs = load_goals()
     if gs is None:
         return None, None, None, None
     alls = set(g.get("slug") for g in gs if g.get("slug"))
     act = set(g["slug"] for g in gs if g.get("slug") and g.get("status") == "active")
-    arch = set(g["slug"] for g in gs if g.get("slug") and g.get("status") == "archived")
-    bsum = sum(int(g.get("budget") or 0) for g in gs if g.get("status") == "active")
+    stopped = set(g["slug"] for g in gs
+                  if g.get("slug") and g.get("status") in ("done", "dropped"))
+    return alls, act, stopped, 0
+
+
+def load_areas():
+    """全部领域声明(list,按文件里的原序)。ADR 0076。
+
+    **areas.yaml 不存在 → 返回 None**(不是 [])—— 同 load_goals 的语义分野:
+    前者是领域层尚未落地(允许 CI 仍绿),后者是声明了零个领域(那是错误)。
+
+    归一:`why` 与 `standard` 做 strip(同 load_goals 对 why/success 的规矩)。
+    """
+    p = os.path.join(GOAL_CORE, "areas.yaml")
+    if not os.path.isfile(p):
+        return None
+    doc = yaml.safe_load(open(p, encoding="utf-8")) or {}
+    out = []
+    for a in doc.get("areas", []) or []:
+        a = dict(a or {})
+        for k in ("why", "standard"):
+            if k in a:
+                a[k] = (a.get(k) or "").strip()
+        if "objects" in a:
+            a["objects"] = [str(o).strip() for o in (a.get("objects") or [])]
+        out.append(a)
+    return out
+
+
+def area_sets():
+    """(全部 slug, active slug, archived slug, active budget 之和)。ADR 0076。
+
+    领域层不可达 → (None, None, None, None) —— 调用方一律跳过。
+    **配额住这里**:0076 把 budget 从目标移到了领域(目标有终点,给有终点的东西配额没意义)。
+    """
+    ars = load_areas()
+    if ars is None:
+        return None, None, None, None
+    alls = set(a.get("slug") for a in ars if a.get("slug"))
+    act = set(a["slug"] for a in ars if a.get("slug") and a.get("status") == "active")
+    arch = set(a["slug"] for a in ars if a.get("slug") and a.get("status") == "archived")
+    bsum = sum(int(a.get("budget") or 0) for a in ars if a.get("status") == "active")
     return alls, act, arch, bsum

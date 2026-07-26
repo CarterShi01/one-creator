@@ -1,15 +1,24 @@
-# goal/core/goals.yaml — 注意力配额的真相源(慢变、人写)。ADR 0073。
+# goal/core/goals.yaml — 目标层:有终点、可完成的那一层(ADR 0073 建,ADR 0076 拆两层)。
 #
-# ★ budget 与 status 任何工具不可写 —— 只有创始人手改这个文件。
-#   理由(Goodhart):project-learner 被考核的核心产出是「错配度 = |实际份额 − budget|」。
-#   如果它(或任何 agent)能改 budget,就能通过调配额让错配自动消失,整个诊断退化成噪声。
-#   **指标不能被被测者修改。** 对照:project_upsert 同样不许设 exposure(单向门)。
+# 领域 ≠ 目标(ADR 0076 §一):
+#   领域(goal/core/areas.yaml)永不结束,持 budget(配额)与 standard(什么算健康);
+#   目标(本文件)有终点,持 horizon(到期强制复盘)与 success(成果判据),
+#   每条**必填单值 `area`** 指回它服务的那个领域。
 #
-# 目标 ≠ category:两者作者不同(category 是项目自己知道的类型分类、单值;
-#   goal 是只有创始人知道的注意力轴、多对多),故不合并。见 ADR 0073 裁决 A。
+# 拆分前 `venture` 一条同时背着 budget 与 horizon —— 字面意思是"创业 2026-Q4 到期"。
+# 到期的是那个目标(拿到 3 个用户),不是创业本身。那是数据模型失真,展示层修不了。
 #
-# 列表项零缩进(与 team/core/roster.yaml 同格式)—— dumper/apply.py 的文本手术
+# ★ budget 已移到 areas.yaml —— 目标不持配额,它的分量由其下项目的实际消耗体现。
+# ★ status 增加 `done` —— 目标会完成。PARA 指出:只看永不结束的领域会杀死动力,
+#   目标提供可完成、可庆祝的节奏(turnover)。
+# ★ 仍然不可写的是领域侧的 budget/status(Goodhart);本表的字段 goal_upsert 可改。
+#
+# 目标 ≠ category:两者作者不同(category 是项目自己知道的类型分类、单值)。见 ADR 0073 裁决 A。
+#
+# 列表项零缩进(与 team/core/roster.yaml、areas.yaml 同格式)—— dumper/apply.py 的文本手术
 # 按 `- slug: <x>` 在行首匹配,缩进了就 upsert 不到。
+# ⚠️ 这也是 areas 与 goals **必须分两个文件**的硬理由(ADR 0076 裁决 B):
+#   两个列表放同一文件,两边的项都是 `- slug:` 顶格,upsert 必然串。
 #
 # 改完跑:
 #   python3 goal/goal-ops/validate_goals.py
@@ -17,33 +26,33 @@
 #   python3 project/materialize/compile/views/gen-projects-view.py
 version: 1
 goals:
-- slug: venture
-  title: 创业
+- slug: first-3-users
+  area: venture
+  title: 拿到 3 个外部真实用户
   why: >
-    OC 要活下去必须有真实外部用户;这是唯一能验证"超级个体的上下文操作系统"这个命题的轴。
-    没有外部用户,所有架构判断都只是自洽,不是正确。
-  budget: 50
+    外部用户是唯一能证伪"超级个体的上下文操作系统"这个命题的东西。
+    在此之前所有架构判断都只是自洽,不是正确。
   horizon: 2026-Q4
   success:
   - OC 有 3 个外部真实用户
   status: active
 
-- slug: growth
-  title: 成长
+- slug: explain-every-layer
+  area: growth
+  title: 能不看文档解释每一层
   why: >
-    AI 会把单点问题与专精人才完全稀释,唯一没被稀释的轴是"在人与 agent 协作的每一道边界上
-    管理上下文"的能力。这条轴上的复利,是长期唯一值得投的东西。
-  budget: 30
+    能不看文档把每一层为什么这么设计讲清楚,是"这套东西真的长在我脑子里"的判据;
+    做不到就说明它只是被写下来了,没有被内化成判断力。
   horizon: 2026-Q4
   success:
   - 能在不看文档的情况下解释 OC 的每一层为什么这么设计
   status: active
 
-- slug: learning
-  title: 新信息学习
+- slug: weekly-intake
+  area: learning
+  title: 每周至少一条新信息被真正用上
   why: >
-    输入决定判断质量。停止摄入新信息 = 用去年的地图走今年的路,而这个领域半年就换一次地图。
-  budget: 20
+    摄入的判据不是"读了多少",是"有没有改变过一次决策"。只进不出的摄入是消费,不是学习。
   horizon: 2026-Q4
   success:
   - 每周至少 1 条新信息进 notebook,且在后续决策中被真正引用

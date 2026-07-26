@@ -4,8 +4,10 @@ title: Notebook Manager
 category: knowledge
 division: knowledge
 exposure: public
-# 服务哪些目标(多对多,闭集 = goal/core/goals.yaml)。ADR 0073。
-goals: [learning]
+# ★ 归属领域(**必填单值**,闭集 = goal/core/areas.yaml)。ADR 0076。
+area: learning
+# 服务哪些目标(多对多可选,可跨领域;闭集 = goal/core/goals.yaml)。ADR 0073/0076。
+goals: [weekly-intake]
 description: >
   个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/notebook-manager),物理住
   one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron

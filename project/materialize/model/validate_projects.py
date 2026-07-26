@@ -19,12 +19,15 @@ PROJECT_KEYS 和 oc-cockpit 的 ProjectRecord 契约,而脑侧 projects_registry
   6. 描述非占位  —— warning:description 含 `TODO(...)` 占位标记 = 该项目对派发器实质不可见
   7. 出境提示    —— warning:exposure=public 是单向门,列出来让人每次 CI 都看见
   8. 未声明项目  —— warning:hermes-home/projects/<slug>/ 存在但本层无声明(软门,不阻断干活)
-  9. 目标有主    —— 每个项目至少挂 1 个 active goal(无主项目 = 注意力黑洞;ADR 0073)
- 10. 目标闭集    —— goals[] 引用 ⊆ goal/core/goals.yaml 的 slug 闭集
- 11. 配额配平    —— warning:active 目标的 budget 之和 ∈ [95,105]
- 12. 归档不跑    —— archived 目标下不许挂着还在跑的项目
+  9. 领域有主    —— 每个项目必须挂在一个 **active 领域**下(无主项目 = 注意力黑洞;ADR 0076)
+ 10. 两个闭集  —— `area` ∈ goal/core/areas.yaml 且 `goals[]` ⊆ goal/core/goals.yaml
+ 11. 配额配平    —— warning:active **领域**的 budget 之和 ∈ [95,105](0076 后配额住领域)
+ 12. 停用不跑    —— archived 领域 / done、dropped 目标下不许挂着还在跑的项目
 
-第 9-12 条在 goal/core/goals.yaml 不可达时**整体跳过**(允许 goal 层尚未落地时 CI 仍绿)。
+第 9-12 条在 goal/core/ 不可达时**整体跳过**(允许领域/目标层尚未落地时 CI 仍绿)。
+⚠️ ADR 0076 把归属从 `goals[]`(多对多)改成 `area`(单值必填):
+   归属唯一 → 份额可精确算,消掉了 0073 §5.2 那个『均分权重』的近似。
+   `goals[]` 降为**可选**:维护型项目只挂 area 不挂 goals。
 
 用法:python3 project/materialize/model/validate_projects.py
 """
@@ -176,39 +179,58 @@ def check():
         out.append(_f("S1-undeclared-skipped", "info",
                       "hermes-home/projects/ 不可达,跳过第 8 条(CI 环境常态)"))
 
-    # 9-12. 目标层对账(ADR 0073)。goal/ 不在 → 四条整体跳过(允许 goal 层尚未落地时 CI 仍绿)。
-    g_all, g_active, g_archived, g_budget = pres.goal_sets()
-    if g_all is None:
+    # 9-12. 领域/目标层对账(ADR 0073 建,ADR 0076 改为以领域为归属)。
+    #       goal/ 不在 → 四条整体跳过(允许层尚未落地时 CI 仍绿)。
+    a_all, a_active, a_archived, a_budget = pres.area_sets()
+    g_all, g_active, g_stopped, _ = pres.goal_sets()
+    if a_all is None:
         out.append(_f("S1-goal-skipped", "warn",
-                      "goal/core/goals.yaml 不可达,跳过第 9-12 条(目标层对账)"))
+                      "goal/core/areas.yaml 不可达,跳过第 9-12 条(领域/目标层对账)"))
     else:
+        g_all = g_all or set()
+        g_stopped = g_stopped or set()
         for v in views:
+            area = v.get("area")
             mine = set(v.get("goals") or [])
 
-            # 9. 每个项目至少挂 1 个 active 目标 —— 无主项目 = 注意力黑洞。**这条最值钱**。
-            if not (mine & g_active):
+            # 9. 必须挂在一个 active 领域下 —— 无主项目 = 注意力黑洞。**这条最值钱**。
+            #    归属是单值的(0076),所以这里不再是集合交 —— 要么有要么没。
+            if not area:
                 out.append(_f("S1-goal-orphan", "error",
-                              f"未挂任何 active 目标 —— 无主项目 = 注意力黑洞。"
-                              f"在 project/core/{v['slug']}.yaml 加 goals: [<active-slug>]"
-                              f"(active 目标:{sorted(g_active)})", v["slug"]))
+                              f"未声明归属领域 —— 无主项目 = 注意力黑洞。"
+                              f"在 project/core/{v['slug']}.yaml 加 area: <active-slug>"
+                              f"(active 领域:{sorted(a_active)})", v["slug"]))
+            elif area not in a_all:
+                # 10a. area 闭集
+                out.append(_f("S1-goal-unknown", "error",
+                              f"area 引用了不存在的领域 '{area}' —— "
+                              f"闭集见 goal/core/areas.yaml {sorted(a_all)}", v["slug"]))
+            elif area in a_archived:
+                # 12a. archived 领域下不许有 running 项目
+                out.append(_f("S1-archived-running", "error",
+                              f"挂在已归档领域 '{area}' 上 —— 归档了还在跑 = 声明与现实脱节"
+                              f"(改挂别的领域,或把该领域改回 active)", v["slug"]))
+            elif area not in a_active:
+                out.append(_f("S1-goal-orphan", "error",
+                              f"归属领域 '{area}' 不是 active —— 项目在跑而它的领域已暂停"
+                              f"(active 领域:{sorted(a_active)})", v["slug"]))
 
-            # 10. 引用必须在闭集内(同 category/division 的闭集纪律)
+            # 10b. goals[] 闭集(可选字段:维护型项目可以一个目标都不挂)
             for g in sorted(mine - g_all):
                 out.append(_f("S1-goal-unknown", "error",
                               f"goals 引用了不存在的目标 '{g}' —— "
                               f"闭集见 goal/core/goals.yaml {sorted(g_all)}", v["slug"]))
 
-            # 12. archived 目标下不许有 running 项目 —— 归档了还在跑 = 声明与现实脱节。
-            #     v1 简化:项目声明还在 project/core/ 里就算 running(project 侧无 status 字段)。
-            for g in sorted(mine & g_archived):
+            # 12b. 已停(done/dropped)目标下不许挂着还在跑的项目
+            for g in sorted(mine & g_stopped):
                 out.append(_f("S1-archived-running", "error",
-                              f"挂在已归档目标 '{g}' 上 —— 归档了还在跑 = 声明与现实脱节"
-                              f"(改挂别的目标,或把该目标改回 active)", v["slug"]))
+                              f"服务于已结束的目标 '{g}' —— 目标都 done/dropped 了项目还在跑"
+                              f"(改挂别的目标,或从 goals 里拿掉 —— 只挂 area 是合法的)", v["slug"]))
 
-        # 11. 配额配平(软门:允许短期不平,但每次 CI 都提醒)
-        if not (95 <= g_budget <= 105):
+        # 11. 配额配平(软门:允许短期不平,但每次 CI 都提醒)。**0076 后配额住领域**。
+        if not (95 <= a_budget <= 105):
             out.append(_f("S1-budget-unbalanced", "warn",
-                          f"active 目标的 budget 之和 = {g_budget}(应 ≈100)—— 注意力配额没配平"))
+                          f"active 领域的 budget 之和 = {a_budget}(应 ≈100)—— 注意力配额没配平"))
 
     return out
 

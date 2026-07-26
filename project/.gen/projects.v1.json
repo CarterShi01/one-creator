@@ -7,10 +7,11 @@
       "board": "idea-factory",
       "title": "Idea Factory",
       "category": "lab",
+      "area": "venture",
       "description": "机会雷达 —— 跑在北京暴露机上,每天产出 top-3 机会线索,经 DMZ 消毒代理 (oc-idea-factory-top3)进大脑,再由 workflow `idea-top3-to-cto` 落成 cto 卡。 跨信任域入站,**公网绝不直投真相源**,消毒链路是它的固有形状。创始人人设/人际的 源数据(config/founder.json)也在这里。机会发现、线索评估、战略取舍的活派到这里。 ⚠️ 现状:北京侧生成 cron 已停,top-3 停在 2026-06-15 的陈数据(见 docs/TODO.md)。",
       "exposure": "public",
       "goals": [
-        "venture"
+        "first-3-users"
       ],
       "division": "strategy"
     },
@@ -19,10 +20,11 @@
       "board": "monge-ai",
       "title": "Monge AI",
       "category": "venture",
+      "area": "venture",
       "description": "传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染; 多供应商调用、**不自训模型**;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景 (1 orchestrator + N worker via 看板的原型),team 里 mongolist 是它的专属域角色。 合规是高压区:民族语言内容监管 · 微信内容安全 · 个人语音数据 · ICP/小程序备案 —— 这类一律 HITL + 专业 SaaS,不做 agent。产品/工程/蒙文域知识的活派到这里。",
       "exposure": "public",
       "goals": [
-        "venture"
+        "first-3-users"
       ],
       "division": "product"
     },
@@ -31,10 +33,11 @@
       "board": "notebook-manager",
       "title": "Notebook Manager",
       "category": "knowledge",
+      "area": "learning",
       "description": "个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/notebook-manager),物理住 one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron notebook-backup.sh 双向同步。**与大脑记忆的分工**:hermes-home/memories 是有界精选的 索引(每轮注入系统提示、有字数上限),这里是**无界的知识正文**——大脑只放指针,详情在这。 没有 PR/CI/协作,故不用 gh;版本控制由 auto-backup 在手之下自动完成。 知识沉淀、笔记结构、导入(Notion 等)、备份恢复的活派到这里。",
       "exposure": "public",
       "goals": [
-        "learning"
+        "weekly-intake"
       ],
       "division": "knowledge"
     },
@@ -43,32 +46,120 @@
       "board": "one-creator",
       "title": "One-Creator",
       "category": "os",
+      "area": "amplifier",
       "description": "超级个体的上下文操作系统本体 —— 协议三角(AG-UI/MCP/A2A)上的一层薄 glue,把 Hermes(脑)、 hermes-webui(看板)、开源的手(Claude Code/Codex 等)与大脑记忆缝起来。glue-only:能用开源 就复用,只写让流程跑通的胶水。本项目自身是 OC 的声明源与编译器所在地(team/ · project/ · infra/ · dumper/ · brain-mcp/),涉及\"OS 本身怎么运转\"的活派到这里。",
       "exposure": "public",
       "goals": [
-        "venture",
-        "learning"
+        "first-3-users",
+        "explain-every-layer"
       ],
       "division": "engineering"
     }
   ],
-  "goals": [
+  "areas": [
     {
       "slug": "venture",
-      "title": "创业",
+      "title": "创业变现",
       "why": "OC 要活下去必须有真实外部用户;这是唯一能验证\"超级个体的上下文操作系统\"这个命题的轴。 没有外部用户,所有架构判断都只是自洽,不是正确。",
       "budget": 50,
-      "horizon": "2026-Q4",
-      "success": [
-        "OC 有 3 个外部真实用户"
-      ],
-      "status": "active"
+      "standard": "每个季度至少有一条能收钱的线在往前走,且它不依赖烧钱买量。",
+      "status": "active",
+      "objects": [
+        "Signal",
+        "Idea",
+        "Opportunity",
+        "Bet",
+        "Experiment",
+        "Outcome"
+      ]
     },
     {
       "slug": "growth",
-      "title": "成长",
+      "title": "认知成长",
       "why": "AI 会把单点问题与专精人才完全稀释,唯一没被稀释的轴是\"在人与 agent 协作的每一道边界上 管理上下文\"的能力。这条轴上的复利,是长期唯一值得投的东西。",
       "budget": 30,
+      "standard": "每月至少有一次\"以前想不明白、现在想明白了\"的结构性认知变化。",
+      "status": "active",
+      "objects": [
+        "Goal",
+        "Habit",
+        "Reflection",
+        "Skill"
+      ]
+    },
+    {
+      "slug": "learning",
+      "title": "信息摄入",
+      "why": "输入决定判断质量。停止摄入新信息 = 用去年的地图走今年的路,而这个领域半年就换一次地图。",
+      "budget": 20,
+      "standard": "每周至少 1 条新信息进 notebook,且在后续决策中被真正引用过。",
+      "status": "active",
+      "objects": [
+        "Source",
+        "Note",
+        "Digest"
+      ]
+    },
+    {
+      "slug": "amplifier",
+      "title": "放大器(OC)",
+      "why": "OC 本身是那台放大器 —— 它决定其余六个域的每一次操作能被放大多少倍。 但它是手段不是目的:放大器吃掉的注意力越多,被放大的东西就越少。",
+      "budget": 0,
+      "standard": "TODO(创始人确认) —— 建议形态:\"OC 每周至少省下比它消耗更多的时间\"。",
+      "status": "active",
+      "objects": [
+        "Project",
+        "WorkItem",
+        "Decision",
+        "Outcome"
+      ]
+    },
+    {
+      "slug": "health",
+      "title": "健康精力",
+      "why": "一人公司里,唯一不可替换的生产资料是这具身体和它每天的精力总量。 它是其余六个域共同的分母 —— 分母塌了,分子再大也没用。",
+      "budget": 0,
+      "standard": "TODO(创始人确认) —— 建议形态:\"每周 N 次运动;睡眠不低于 N 小时\"。",
+      "status": "active",
+      "objects": [
+        "Metric",
+        "Habit",
+        "Checkup"
+      ]
+    },
+    {
+      "slug": "network",
+      "title": "人脉渠道",
+      "why": "ambient 的硬约束第一条是\"有渠道的方向 ≫ 无渠道冷启动\"。渠道是这台放大器唯一 借不来也造不出的输入 —— 它只能被经营,而经营需要被持续分配注意力。",
+      "budget": 0,
+      "standard": "TODO(创始人确认) —— 建议形态:\"每月至少与 N 个渠道人脉有一次实质接触\"。",
+      "status": "active",
+      "objects": [
+        "Contact",
+        "Touchpoint",
+        "Ask"
+      ]
+    },
+    {
+      "slug": "runway",
+      "title": "财务跑道",
+      "why": "启动资金是自有的、有限的。跑道长度决定了能做多少次实验;它不该只在快烧完时才被看见。",
+      "budget": 0,
+      "standard": "TODO(创始人确认) —— 建议形态:\"runway 不低于 N 个月;各类敞口不越自定阈值\"。",
+      "status": "active",
+      "objects": [
+        "Runway",
+        "Position",
+        "Threshold"
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "slug": "explain-every-layer",
+      "area": "growth",
+      "title": "能不看文档解释每一层",
+      "why": "能不看文档把每一层为什么这么设计讲清楚,是\"这套东西真的长在我脑子里\"的判据; 做不到就说明它只是被写下来了,没有被内化成判断力。",
       "horizon": "2026-Q4",
       "success": [
         "能在不看文档的情况下解释 OC 的每一层为什么这么设计"
@@ -76,13 +167,24 @@
       "status": "active"
     },
     {
-      "slug": "learning",
-      "title": "新信息学习",
-      "why": "输入决定判断质量。停止摄入新信息 = 用去年的地图走今年的路,而这个领域半年就换一次地图。",
-      "budget": 20,
+      "slug": "weekly-intake",
+      "area": "learning",
+      "title": "每周至少一条新信息被真正用上",
+      "why": "摄入的判据不是\"读了多少\",是\"有没有改变过一次决策\"。只进不出的摄入是消费,不是学习。",
       "horizon": "2026-Q4",
       "success": [
         "每周至少 1 条新信息进 notebook,且在后续决策中被真正引用"
+      ],
+      "status": "active"
+    },
+    {
+      "slug": "first-3-users",
+      "area": "venture",
+      "title": "拿到 3 个外部真实用户",
+      "why": "外部用户是唯一能证伪\"超级个体的上下文操作系统\"这个命题的东西。 在此之前所有架构判断都只是自洽,不是正确。",
+      "horizon": "2026-Q4",
+      "success": [
+        "OC 有 3 个外部真实用户"
       ],
       "status": "active"
     }

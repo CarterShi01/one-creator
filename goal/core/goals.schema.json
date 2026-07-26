@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://one-creator/goal/schema/goals.schema.json",
-  "title": "goal declarations (注意力配额的真相源)",
-  "description": "创始人的核心目标与注意力配额(ADR 0073)。第五频道「目标」的声明源。单文件装全部 —— 基数极小(3-5 条)且需互相对照(budget 求和是全局不变式),故照 team/core/roster.yaml 的形态,不照 project/core/<slug>.yaml。**budget 与 status 任何工具不可写**,只有创始人手改(Goodhart:指标不能被被测者修改)。",
+  "title": "goal declarations (有终点、可完成的那一层)",
+  "description": "创始人的目标(ADR 0073 建,ADR 0076 拆两海拔)。**领域 ≠ 目标**:领域(areas.yaml)永不结束、持 budget 与 standard;目标(本文件)有终点、持 horizon 与 success,每条必填单值 `area` 指回它服务的领域。拆分前一条记录同时背 budget 与 horizon,字面意思是『创业 2026-Q4 到期』—— 那是失真。budget 已移至 areas.yaml(目标不持配额,分量由其下项目的实际消耗体现)。单文件装全部 —— 基数小且需互相对照;**必须与 areas.yaml 分两个文件**(dumper/apply.py 的文本手术按行首 `- slug:` 匹配,两个列表同文件会串)。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,9 +23,9 @@
         "additionalProperties": false,
         "required": [
           "slug",
+          "area",
           "title",
           "why",
-          "budget",
           "horizon",
           "success",
           "status"
@@ -36,6 +36,11 @@
             "type": "string",
             "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
           },
+          "area": {
+            "description": "★本目标服务的领域。**必填单值**,闭集 = areas.yaml 的 slug。单值而非多值是刻意的:目标归属唯一,份额才能精确算(ADR 0076 消掉了 0073 §5.2 那个『均分』近似)。",
+            "type": "string",
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
+          },
           "title": {
             "description": "短标题(人读:频道列表 / 焦点顶条)。一行,不换行。",
             "type": "string",
@@ -43,16 +48,10 @@
             "maxLength": 30
           },
           "why": {
-            "description": "★为什么值得占我的注意力 —— 给未来的自己与 project-learner 的判据背景。不出境(dumper/whitelist.py 的 GOAL_KEYS 不放行)。",
+            "description": "★为什么这个目标值得追 —— 给未来的自己与 project-learner 的判据背景。注意与 area.why 分工:area.why 是**永久理由**,这里是**这一阶段的理由**。不出境(dumper/whitelist.py 的 GOAL_KEYS 不放行)。",
             "type": "string",
             "minLength": 10,
             "maxLength": 500
-          },
-          "budget": {
-            "description": "★注意力配额 %。全体 active 求和 ≈ 100(validate_projects 第 11 条软门)。**任何工具不可写** —— Goodhart 防御,只有创始人手改。",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100
           },
           "horizon": {
             "description": "到期点 = 强制复盘点。过期时 project-learner 必报一条『续期 / 改配额 / 归档,三选一』。",
@@ -70,12 +69,12 @@
             }
           },
           "status": {
-            "description": "生命周期。paused 进 FocusFrame.notdoing;archived 下不许有 running 项目(validate_projects 第 12 条)。**任何工具不可写**。",
+            "description": "生命周期。**`done` 是 ADR 0076 新增的** —— 目标会完成;PARA 指出只看永不结束的领域会杀死动力,目标提供可完成可庆祝的节奏(turnover)。领域没有 done —— 永不结束正是它的定义。",
             "type": "string",
             "enum": [
               "active",
-              "paused",
-              "archived"
+              "done",
+              "dropped"
             ]
           }
         }

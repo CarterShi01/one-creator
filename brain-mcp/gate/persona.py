@@ -62,7 +62,7 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 # ★ 三个工具各有一个**不可写字段**(它们是控制器不是数据,只能创始人在私域手改):
 #     project_upsert → exposure(单向门,已出境收不回)
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
-DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert"})
+DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert", "area_upsert"})
 
 # 咨询面(ADR 0075):**同步**借一个具名 profile 的身份问一次,直接回答案。座舱专属。
 # 它只能唤醒**零写工具的治理型 profile**(profile_ask.ALLOWED_PROFILES,导入期断言守)——

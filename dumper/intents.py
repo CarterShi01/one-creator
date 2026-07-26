@@ -15,10 +15,11 @@ import re
 
 # ADR 0071:功能面对等 —— 私域能建项目,公网就能建项目。
 # ADR 0073:goal 是第三张声明表(team / project / goal),同一条纪律。
+# ADR 0076:goal 拆成两个海拔 —— 领域(area,永不结束)与目标(goal,有终点),故多一个 target。
 # ⚠️ **本闭集与公网 `oc-cockpit/panel/src/intents.ts` 的 TARGETS 必须同步。**
 #   只改这边 → 公网早失败先拦(用户看到 400,吵但安全);
 #   只改公网 → 面板收下、私域静默拒掉(用户看到"提交成功但什么都没发生")—— **静默失败,更危险**。
-TARGETS = ("memory", "team", "project", "goal")
+TARGETS = ("memory", "team", "project", "goal", "area")
 OPS = ("upsert",)
 
 MAX_CONTENT = 20000
@@ -89,6 +90,9 @@ def validate(it):
             raise Rejected("project 意图缺 slug(项目标识 = 看板名 = 记忆 namespace)")
         if not content:
             raise Rejected("project 意图缺 content(= description,唯一路由面,不允许空)")
+        a = it.get("area")
+        if a is not None and not SLUG_RE.match(str(a)):
+            raise Rejected(f"project 的 area 非法:{str(a)[:40]!r}")
         g = it.get("goals")
         if g is not None:
             if not isinstance(g, (list, tuple)):
@@ -106,17 +110,37 @@ def validate(it):
         if not slug:
             raise Rejected("team 意图缺 slug(= 条目 name)")
 
-    # goal(ADR 0073):公网建/改目标声明。slug 必填,content = why(为什么值得占注意力,必填)。
-    # ★ `budget` 与 `status` 刻意**不接受** —— 构造式白名单天然挡住(不 pick 就不存在)。
-    #   理由与 project 的 exposure 同型但更硬:budget 是 **project-learner 被考核的那个分母**。
-    #   「错配度 = |实际份额 − budget|」——如果 agent 能改 budget,它就能通过调配额让错配
-    #   自动消失(Goodhart)。**指标不能被被测者修改。** status 同理:把高错配目标改成
-    #   archived 也能让告警消失。两者只能创始人在私域手改 goal/core/goals.yaml。
+    # goal(ADR 0073 建,0076 改):公网建/改**目标**声明。slug 必填,content = why。
+    # ★ 0076 后 `budget` 已**不再是 goal 的字段**(它搬到了 area);`status` 仍不接受。
+    #   目标的 area 归属可传(新建必须有,由 applier 判);值域在 applier 侧对账 areas.yaml。
     if target == "goal":
         if not slug:
             raise Rejected("goal 意图缺 slug(目标标识 = project 侧 goals[] 的引用值)")
         if not content:
-            raise Rejected("goal 意图缺 content(= why,为什么值得占注意力,不允许空)")
+            raise Rejected("goal 意图缺 content(= why,为什么这个目标值得追,不允许空)")
+        a = it.get("area")
+        if a is not None and not SLUG_RE.match(str(a)):
+            raise Rejected(f"goal 的 area 非法:{str(a)[:40]!r}")
+
+    # area(ADR 0076):公网建/改**领域**声明。slug 必填,content = why(永久理由)。
+    # ★ `budget` 与 `status` 刻意**不接受** —— 构造式白名单天然挡住(不 pick 就不存在)。
+    #   理由与 0073 同型,只是对象从 goal 换成了 area:budget 是 **project-learner 被考核的那个分母**。
+    #   「错配度 = |实际份额 − budget|」——如果 agent 能改 budget,它就能通过调配额让错配
+    #   自动消失(Goodhart)。**指标不能被被测者修改。** status 同理:把高错配领域改成
+    #   archived 也能让告警消失。两者只能创始人在私域手改 goal/core/areas.yaml。
+    if target == "area":
+        if not slug:
+            raise Rejected("area 意图缺 slug(领域标识 = goals/projects 侧 area 的引用值)")
+        if not content:
+            raise Rejected("area 意图缺 content(= why,这个域为什么值得占注意力,不允许空)")
+        objs = it.get("objects")
+        if objs is not None:
+            if not isinstance(objs, (list, tuple)):
+                raise Rejected("area 的 objects 必须是数组(该域的一等对象)")
+            for o in objs:
+                if not re.match(r"^[A-Z][A-Za-z]{1,30}$", str(o)):
+                    raise Rejected(f"area 的 objects 含非法名:{str(o)[:40]!r}"
+                                   f"(须大写开头的英文名词,如 Opportunity)")
 
     out = {
         "id": _s(it["id"], 120),
@@ -127,6 +151,7 @@ def validate(it):
         "slug": _s(it.get("slug"), 120),
         "category": _s(it.get("category"), 40),      # project 用;值域在 apply 側对账 labels.yaml
         "division": _s(it.get("division"), 40),      # project 用;值域 = team/core/labels.yaml
+        "area": _s(it.get("area"), 40),              # project/goal 共用:归属领域(ADR 0076,单值)
         "content": _s(content, MAX_CONTENT),
         "submitted_at": _s(it.get("submitted_at"), 40),
     }
@@ -137,6 +162,11 @@ def validate(it):
             if not isinstance(succ, (list, tuple)):
                 raise Rejected("goal 的 success 必须是数组(人写的成功判据)")
             out["success"] = [_s(s, 200) for s in succ][:10]
+    if target == "area":
+        out["standard"] = _s(it.get("standard"), 300)
+        objs = it.get("objects")
+        if objs is not None:
+            out["objects"] = [_s(o, 32) for o in objs][:12]
     if target == "project" and it.get("goals") is not None:
         # 服务哪些目标(多对多,ADR 0073)。**新建项目必填** —— 由 apply 侧对账 active 闭集,
         # 因为闭集在 goal/core/goals.yaml 里,本模块刻意不读别的声明源(职责是形校验)。

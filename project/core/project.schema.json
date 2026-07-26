@@ -8,6 +8,7 @@
     "slug",
     "title",
     "category",
+    "area",
     "description"
   ],
   "additionalProperties": false,
@@ -26,6 +27,11 @@
     "category": {
       "description": "项目性质(值域 = project/core/labels.yaml.dimensions.category)。",
       "type": "string"
+    },
+    "area": {
+      "description": "★归属领域(**必填单值**,闭集 = goal/core/areas.yaml)。ADR 0076。单值而非多值是刻意的:归属唯一(同 ADR 0065 归属公理、同 PARA/GTD 的 project 属于一个 area),份额才能精确算 —— 消掉了 ADR 0073 §5.2 那个『多对多就均分权重』的近似。放进 required 是安全的(不需要跨文件就能判定字段在不在);值在不在闭集内归 validate_projects。",
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$"
     },
     "description": {
       "description": "★唯一路由面 —— 给人和 agent 判断『这活该不该派到这个项目』。与 team roster 的 description 同职:它是被读来做决策的那句话,不是装饰。必填。",
@@ -48,7 +54,7 @@
       "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
     },
     "goals": {
-      "description": "该项目服务哪些目标(**多对多**,ADR 0073)。闭集来自 goal/core/goals.yaml。刻意不放进 required —— schema 只做形校验,『至少挂 1 个 active goal』是跨文件不变式,归 validate_projects 第 9 条(否则 schema 校验时拿不到 goal 闭集会误报)。",
+      "description": "该项目服务哪些目标(**多对多、可选、可跨领域**,ADR 0073/0076)。闭集来自 goal/core/goals.yaml。与 `area` 的分工:`area` 是**归属**(必填单值),`goals` 是**服务于**(可空可多)。维护型项目(如『备份 kanban.db』)只挂 area 不挂 goals —— 它属于某个领域,但不服务任何有终点的目标;拆分前的模型无法表达这类。刻意不放进 required —— schema 只做形校验,跨文件不变式归 validate_projects。",
       "type": "array",
       "minItems": 1,
       "items": {

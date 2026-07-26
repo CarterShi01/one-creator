@@ -29,13 +29,19 @@ def build():
         "source": "project/core/<slug>.yaml",
         "projects": views,
     }
-    # 目标层(ADR 0073)并进本视图,**不另建 goal/.gen/** —— goal 不物化到任何手,
-    # 只被读;下游(dumper / checkup / 座舱)已经在读这一份,多开一个派生文件是多一处漂移。
-    # goal/ 不在 → **不出 goals 键**(不是 []):缺席 = 该层尚未落地,空数组 = 声明了零个目标。
+    # 领域/目标层(ADR 0073 建、0076 拆两海拔)并进本视图,**不另建 goal/.gen/** ——
+    # goal 不物化到任何手,只被读;下游(dumper / checkup / 座舱)已经在读这一份,
+    # 多开一个派生文件是多一处漂移。
+    # 不在 → **不出该键**(不是 []):缺席 = 该层尚未落地,空数组 = 声明了零条。
+    #
+    # ⚠️ 0076 后**配额住领域**:areas 按 budget 降序(重要的在前);
+    #    goals 没有 budget 了,改按 (area, slug) 排 —— 同样稳定,且同一领域的目标聚在一起。
+    areas = pres.load_areas()
+    if areas is not None:
+        out["areas"] = sorted(areas, key=lambda a: (-int(a.get("budget") or 0), a.get("slug") or ""))
     goals = pres.load_goals()
     if goals is not None:
-        # 按 budget 降序、同 budget 按 slug 升序 —— 稳定排序,防 diff 抖动。
-        out["goals"] = sorted(goals, key=lambda g: (-int(g.get("budget") or 0), g.get("slug") or ""))
+        out["goals"] = sorted(goals, key=lambda g: (g.get("area") or "", g.get("slug") or ""))
     return out
 
 
@@ -48,8 +54,10 @@ def main():
         json.dump(out, f, ensure_ascii=False, indent=2)
         f.write("\n")
     pub = sum(1 for p in out["projects"] if p.get("exposure") == "public")
+    na = len(out.get("areas") or []) if "areas" in out else None
     ng = len(out.get("goals") or []) if "goals" in out else None
-    tail = f", {ng} goals" if ng is not None else ", goals 层未落地"
+    tail = f", {na} areas" if na is not None else ", areas 层未落地"
+    tail += f", {ng} goals" if ng is not None else ", goals 层未落地"
     print(f"✓ wrote {os.path.relpath(path, PROJECT)} — {len(out['projects'])} projects ({pub} public){tail}")
 
 

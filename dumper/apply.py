@@ -128,14 +128,15 @@ def _apply_project(it):
     公网提交的项目因此仍在审查路径上,只是从「事前人手写」变成「事后 review + 可回滚」。
     这比旧路径(直写 hermes-home,无 diff 无 CI)**更**可审查。
 
-    幂等 upsert:已存在则只更新 title/category/division/description/goals,
+    幂等 upsert:已存在则只更新 title/category/area/division/description/goals,
     **保留既有 `exposure`**(单向门不能被公网意图覆写);新建一律 private。
 
-    ★ ADR 0073:**新建项目必须挂至少一个 active 目标。**
+    ★ ADR 0073/0076:**新建项目必须归属一个 active 领域**(`area`,单值)。
       这不是额外的繁文缛节,是不变式 9(无主项目 = 注意力黑洞)的直接推论 ——
       如果这里放行无主项目,下一次 `validate_projects.py` 就会红,而红的时候
       人已经不知道那个项目是谁建的、该挂哪。**在入口挡,比在 CI 里挡便宜。**
-      既有项目不给 goals 时保留原值(与 exposure 同待遇:不主动清空)。
+      既有项目不给 area 时保留原值(与 exposure 同待遇:不主动清空)。
+      `goals`(服务于哪些目标)**是可选的** —— 维护型项目只挂 area 不挂 goals。
     """
     import yaml
     slug = it["slug"]
@@ -159,22 +160,32 @@ def _apply_project(it):
         old = yaml.safe_load(open(path, encoding="utf-8")) or {}
         exposure = old.get("exposure") or "private"     # 单向门:不被公网意图动
 
-    # 目标归属(ADR 0073 不变式 9)。goal 层不在(裸 checkout)→ 整段跳过,不阻断。
+    # 归属领域(ADR 0076 不变式 9)。领域层不在(裸 checkout)→ 整段跳过,不阻断。
+    areas = _valid_areas()
+    area = it.get("area") or old.get("area")
+    if areas is not None:
+        if not area:
+            raise intents.Rejected(
+                f"project 意图缺 area —— 每个项目必须归属一个 active 领域"
+                f"(无主项目 = 注意力黑洞,ADR 0076 不变式 9)。可选:{sorted(areas)}")
+        if area not in areas:
+            raise intents.Rejected(
+                f"area 不在 active 领域闭集:{area}(允许 {sorted(areas)})")
+
+    # 服务于哪些目标(可选,可跨领域)。给了就必须在 active 目标闭集内。
     active = _valid_goals()
     goals = list(it.get("goals") or old.get("goals") or [])
-    if active is not None:
+    if active is not None and goals:
         bad = [g for g in goals if g not in active]
         if bad:
             raise intents.Rejected(
                 f"goals 不在 active 目标闭集:{bad}(允许 {sorted(active)})")
-        if not goals:
-            raise intents.Rejected(
-                f"project 意图缺 goals —— 每个项目至少挂 1 个 active 目标"
-                f"(无主项目 = 注意力黑洞,ADR 0073 不变式 9)。可选:{sorted(active)}")
 
     data = {"slug": slug,
             "title": (it.get("title") or slug)[:80],
             "category": category}
+    if area:
+        data["area"] = area
     if division:
         data["division"] = division
     data["exposure"] = exposure
@@ -346,27 +357,37 @@ def _apply_team(it):
     return {"ok": True, "file": path, "name": name, "scope": scope, "created": created}
 
 
-# ── goal:第三张声明表(ADR 0073)────────────────────────────────────────────────
+# ── goal:目标表(ADR 0073 建,0076 拆两海拔后只管「有终点」那一层)──────────────────
 _GOAL_REL = os.path.join("goal", "core", "goals.yaml")
+_AREA_REL = os.path.join("goal", "core", "areas.yaml")   # 领域表(0076;两表并排住同一目录)
 
-# 本 applier **只许**动这四个字段。budget / status 不在其中 —— 见 _apply_goal 的 docstring。
-_GOAL_WRITABLE = ("title", "why", "horizon", "success")
+# 本 applier **只许**动这五个字段。status 不在其中;budget 已不再是 goal 的字段(搬去了 area)。
+_GOAL_WRITABLE = ("title", "why", "area", "horizon", "success")
+
+
+def _valid_areas():
+    """active 领域的 slug 闭集(ADR 0076)。领域层不在 → None,调用方降级为跳过。"""
+    import yaml
+    p = os.path.join(_bootstrap.REPO, _AREA_REL)
+    if not os.path.isfile(p):
+        return None
+    doc = yaml.safe_load(open(p, encoding="utf-8")) or {}
+    return set(a["slug"] for a in (doc.get("areas") or [])
+               if (a or {}).get("slug") and (a or {}).get("status") == "active")
 
 
 def _apply_goal(it):
-    """公网建/改目标声明 → 写 `goal/core/goals.yaml`(ADR 0073 注意力配额的真相源)。
+    """公网建/改**目标**声明 → 写 `goal/core/goals.yaml`(有终点的那一层)。
 
     与 `_apply_team` 同型:文本手术(保注释)→ 跑校验 → **红则整文件回滚** → 刷派生视图。
 
-    ★ **budget 与 status 任何工具不可写。**
-      理由(Goodhart):`project-learner` 被考核的核心产出是「错配度 = |实际份额 − budget|」。
-      如果 agent 能改 budget,它就能通过调配额让错配自动消失,整个诊断退化成噪声 ——
-      **指标不能被被测者修改**。status 同理:把高错配目标改成 archived 也能让告警消失。
-      这与 `_apply_project` 不许设 `exposure`(单向门)是同一条纪律的第二个实例:
-      **它们都是控制器,不是数据**。
+    ★ **ADR 0076 后目标不再持 budget** —— 配额搬到了领域(给有终点的东西配额没意义)。
+      Goodhart 防御随之搬到 `_apply_area`。本函数仍拒 `budget`/`status`:
+      前者因为它已不是本表的字段(写进去会被 schema 拦,但要早失败),
+      后者因为目标的完成/放弃是创始人的判断,不该由公网意图翻。
 
-    新建条目一律 `budget: 0` / `status: paused` —— 公网建的目标是个**空壳**,
-    影响不了任何配额计算,创始人不点头它就不参与错配度。
+    新建条目必须带 `area` 且 ∈ active 领域闭集 —— 归属唯一是 0076 的根:
+    没有归属的目标算不进任何领域的份额,等于隐形。
     """
     import yaml
     slug = it["slug"]
@@ -377,8 +398,8 @@ def _apply_goal(it):
     for k in ("budget", "status"):
         if k in it:
             raise intents.Rejected(
-                f"goal 的 `{k}` 任何工具不可写(Goodhart:指标不能被被测者修改)——"
-                f" 只能创始人手改 {_GOAL_REL}")
+                f"goal 的 `{k}` 任何工具不可写"
+                f"(budget 已搬至 {_AREA_REL};status 是创始人的完成判断)")
 
     path = os.path.join(_bootstrap.REPO, _GOAL_REL)
     if not os.path.isfile(path):
@@ -393,19 +414,33 @@ def _apply_goal(it):
     entry.pop("slug", None)
     entry["title"] = (it.get("title") or (old or {}).get("title") or slug)[:30]
     entry["why"] = it["content"]
+
+    # 归属领域:新建必填且必须在 active 闭集内;改旧条目不给则保留原值。
+    area = it.get("area") or (old or {}).get("area")
+    valid = _valid_areas()
+    if valid is not None:
+        if not area:
+            raise intents.Rejected(
+                f"goal 意图缺 area —— 目标必须归属一个领域(active:{sorted(valid)})")
+        if area not in valid:
+            raise intents.Rejected(
+                f"goal 的 area '{area}' 不在 active 领域闭集(允许 {sorted(valid)})")
+    if area:
+        entry["area"] = area
+
     if it.get("horizon"):
         entry["horizon"] = it["horizon"]
     if it.get("success"):
         entry["success"] = list(it["success"])
 
-    # 新建:补齐 schema 必填,且 budget/status 取最保守值(空壳,不参与配额计算)。
+    # 新建:补齐 schema 必填。status 新建为 active —— 0076 后目标不持配额,
+    # 新建一条 active 目标扰动不了任何配额计算(那是领域的事),故无需再留"空壳"后门。
     entry.setdefault("horizon", "2099-Q4")
     entry.setdefault("success", ["TODO(创始人):这个目标怎样算成功"])
-    entry["budget"] = (old or {}).get("budget", 0)      # ★ 既有值原样保留,新建为 0
-    entry["status"] = (old or {}).get("status", "paused")  # ★ 既有值原样保留,新建为 paused
+    entry["status"] = (old or {}).get("status", "active")   # ★ 既有值原样保留
 
-    # 字段顺序对齐 schema 的可读顺序(title/why/budget/horizon/success/status)
-    ordered = {k: entry[k] for k in ("title", "why", "budget", "horizon", "success", "status")
+    # 字段顺序对齐 schema 的可读顺序(area/title/why/horizon/success/status)
+    ordered = {k: entry[k] for k in ("area", "title", "why", "horizon", "success", "status")
                if k in entry}
     ordered.update({k: v for k, v in entry.items() if k not in ordered})
 
@@ -438,11 +473,101 @@ def _apply_goal(it):
                    capture_output=True, text=True, timeout=60)
 
     return {"ok": True, "file": path, "slug": slug, "created": created,
+            "area": ordered.get("area"), "status": ordered["status"]}
+
+
+# ── area:领域表(ADR 0076 —— 永不结束、持配额的那一层)─────────────────────
+# 本 applier **只许**动这四个字段。budget / status 不在其中 —— 见 _apply_area 的 docstring。
+_AREA_WRITABLE = ("title", "why", "standard", "objects")
+
+
+def _apply_area(it):
+    """公网建/改**领域**声明 → 写 `goal/core/areas.yaml`(注意力配额的真相源)。
+
+    形状照抄 `_apply_goal`(**不重写实现**):文本手术(保注释)→ 跑两道闸
+    → **红则整文件回滚** → 刷派生视图。
+
+    ★ **budget 与 status 任何工具不可写。**(ADR 0073 裁决 D,0076 把它的作用对象从 goal 换到 area)
+      理由(Goodhart):`project-learner` 被考核的核心产出是「错配度 = |实际份额 − budget|」。
+      如果 agent 能改 budget,它就能通过调配额让错配自动消失 ——
+      **指标不能被被测者修改**。status 同理:把高错配领域改成 archived 也能让告警消失。
+      这与 `_apply_project` 不许设 `exposure`(单向门)是同一条纪律:
+      **它们都是控制器,不是数据**。
+
+    新建条目一律 `budget: 0` / `status: paused` —— 公网建的领域是个**空壳**:
+    不占任何配额、不参与错配度、也接不了项目(validate 第 9 条要求归属领域是 active)。
+    创始人不点头它就只是一条声明。
+    """
+    import yaml
+    slug = it["slug"]
+
+    # 纵深防御:同 `_apply_goal` —— 构造式白名单本就不 pick,这里拦的是绕过 validate 的直调。
+    for k in ("budget", "status"):
+        if k in it:
+            raise intents.Rejected(
+                f"area 的 `{k}` 任何工具不可写(Goodhart:指标不能被被测者修改)——"
+                f" 只能创始人手改 {_AREA_REL}")
+
+    path = os.path.join(_bootstrap.REPO, _AREA_REL)
+    if not os.path.isfile(path):
+        raise intents.Rejected(f"领域声明源不存在:{path}(本仓未装 ADR 0076 领域层?)")
+
+    original = open(path, encoding="utf-8").read()
+    doc = yaml.safe_load(original) or {}
+    old = next((a for a in (doc.get("areas") or []) if (a or {}).get("slug") == slug), None)
+    created = old is None
+
+    entry = dict(old or {})
+    entry.pop("slug", None)
+    entry["title"] = (it.get("title") or (old or {}).get("title") or slug)[:30]
+    entry["why"] = it["content"]
+    if it.get("standard"):
+        entry["standard"] = it["standard"]
+    if it.get("objects"):
+        entry["objects"] = list(it["objects"])
+
+    entry.setdefault("standard", "TODO(创始人):这个域什么算健康")
+    entry.setdefault("objects", ["Note"])              # schema 要求 ≥1 项;中性占位
+    entry["budget"] = (old or {}).get("budget", 0)         # ★ 既有值原样保留,新建为 0
+    entry["status"] = (old or {}).get("status", "paused")  # ★ 既有值原样保留,新建为 paused
+
+    ordered = {k: entry[k] for k in
+               ("title", "why", "budget", "standard", "status", "objects") if k in entry}
+    ordered.update({k: v for k, v in entry.items() if k not in ordered})
+
+    new_text, _ = _upsert_yaml_entry(original, "areas", slug, ordered, id_key="slug")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new_text)
+
+    # 两道闸都要过:领域/目标自身形校验 + project 侧的 9-12 条跨表对账。
+    for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
+                os.path.join("project", "materialize", "model", "validate_projects.py")):
+        v = os.path.join(_bootstrap.REPO, *rel.split(os.sep))
+        if not os.path.isfile(v):
+            continue
+        try:
+            r = subprocess.run([sys.executable, v], capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(original)
+            raise intents.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
+        if r.returncode != 0:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(original)                      # ★ 红则整文件回滚,不留半成品
+            tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
+            raise intents.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
+
+    subprocess.run([sys.executable,
+                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                                 "compile", "views", "gen-projects-view.py")],
+                   capture_output=True, text=True, timeout=60)
+
+    return {"ok": True, "file": path, "slug": slug, "created": created,
             "budget": ordered["budget"], "status": ordered["status"]}
 
 
 APPLIERS = {"memory": _apply_memory, "team": _apply_team,
-            "project": _apply_project, "goal": _apply_goal}
+            "project": _apply_project, "goal": _apply_goal, "area": _apply_area}
 
 
 def run(bus, dry_run=False):
@@ -575,8 +700,8 @@ def selftest_appliers():
             it_proj = {"id": "p-1", "target": "project", "op": "upsert", "slug": new_slug,
                        "title": "Selftest New", "category": "lab", "division": "engineering",
                        "scope": "project", "content": "公网提交的路由面",
-                       # ADR 0073 不变式 9:新建项目必须挂 active 目标(无主项目 = 注意力黑洞)
-                       "goals": ["venture"],
+                       # ADR 0076 不变式 9:新建项目必须归属一个 active 领域(无主项目 = 注意力黑洞)
+                       "area": "amplifier",
                        "submitted_at": "2026-07-26T00:00:00"}
             try:
                 res = _apply_project(it_proj)
@@ -611,15 +736,21 @@ def selftest_appliers():
                 except intents.Rejected:
                     chk("非法 category 应拒", True)
 
-                # ADR 0073 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
+                # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
                 try:
                     _apply_project({**it_proj, "id": "p-4", "slug": "selftest-orphan",
-                                    "goals": None})
-                    chk("新建项目缺 goals 应拒(无主项目 = 注意力黑洞)", False)
+                                    "area": None})
+                    chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", False)
                 except intents.Rejected:
-                    chk("新建项目缺 goals 应拒(无主项目 = 注意力黑洞)", True)
+                    chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", True)
                 try:
-                    _apply_project({**it_proj, "id": "p-5", "slug": "selftest-badgoal",
+                    _apply_project({**it_proj, "id": "p-5", "slug": "selftest-badarea",
+                                    "area": "no-such-area"})
+                    chk("area 不在 active 闭集应拒", False)
+                except intents.Rejected:
+                    chk("area 不在 active 闭集应拒", True)
+                try:
+                    _apply_project({**it_proj, "id": "p-6", "slug": "selftest-badgoal",
                                     "goals": ["no-such-goal"]})
                     chk("goals 不在 active 闭集应拒", False)
                 except intents.Rejected:
@@ -628,6 +759,7 @@ def selftest_appliers():
                 for p in (new_path,
                           os.path.join(core, "selftest-badcat.yaml"),
                           os.path.join(core, "selftest-orphan.yaml"),
+                          os.path.join(core, "selftest-badarea.yaml"),
                           os.path.join(core, "selftest-badgoal.yaml")):
                     if os.path.isfile(p):
                         os.remove(p)
@@ -645,16 +777,22 @@ def selftest_appliers():
                 goals_before = open(goals_path, encoding="utf-8").read()
                 try:
                     g_ok = _apply_goal({"id": "g-1", "target": "goal", "op": "upsert",
-                                        "slug": "selftest-goal",
+                                        "slug": "selftest-goal", "area": "amplifier",
                                         "content": "自检建的目标,理由至少十个字用于过 minLength。",
                                         "title": "自检目标", "horizon": None, "success": None,
                                         "submitted_at": None})
                     chk("goal 新建落地", g_ok.get("ok") and g_ok.get("created"))
-                    # 新建一律空壳:不参与配额计算,创始人不点头它就没有分母
-                    chk("goal 新建 budget=0(空壳,不参与配额)", g_ok.get("budget") == 0)
-                    chk("goal 新建 status=paused", g_ok.get("status") == "paused")
+                    # 0076:归属唯一 —— 没归属的目标算不进任何领域的份额,等于隐形
+                    chk("goal 归属领域落地(0076)", g_ok.get("area") == "amplifier")
+                    try:
+                        _apply_goal({"id": "g-1b", "target": "goal", "op": "upsert",
+                                     "slug": "selftest-goal-2", "content": "十个字以上的理由。",
+                                     "area": "no-such-area"})
+                        chk("goal 的 area 不在闭集应拒", False)
+                    except intents.Rejected:
+                        chk("goal 的 area 不在闭集应拒", True)
 
-                    for k, bad in (("budget", 99), ("status", "active")):
+                    for k, bad in (("budget", 99), ("status", "done")):
                         try:
                             _apply_goal({"id": "g-2", "target": "goal", "op": "upsert",
                                          "slug": "selftest-goal", "content": "十个字以上的理由。",
@@ -682,6 +820,50 @@ def selftest_appliers():
                                    capture_output=True, text=True, timeout=60)
                 chk("goal 自检后 goals.yaml 字节级还原",
                     open(goals_path, encoding="utf-8").read() == goals_before)
+
+            # ── ADR 0076:area 是配额的真相源 —— Goodhart 防御从 goal 搬到这里 ──────
+            areas_path = os.path.join(_bootstrap.REPO, _AREA_REL)
+            if os.path.isfile(areas_path):
+                areas_before = open(areas_path, encoding="utf-8").read()
+                try:
+                    a_ok = _apply_area({"id": "a-1", "target": "area", "op": "upsert",
+                                        "slug": "selftest-area",
+                                        "content": "自检建的领域,理由至少十个字用于过 minLength。",
+                                        "title": "自检领域", "standard": None, "objects": None,
+                                        "submitted_at": None})
+                    chk("area 新建落地", a_ok.get("ok") and a_ok.get("created"))
+                    # 新建一律空壳:不占配额、不参与错配度、也接不了项目
+                    chk("area 新建 budget=0(空壳,不占配额)", a_ok.get("budget") == 0)
+                    chk("area 新建 status=paused(接不了项目)", a_ok.get("status") == "paused")
+
+                    for k, bad in (("budget", 99), ("status", "active")):
+                        try:
+                            _apply_area({"id": "a-2", "target": "area", "op": "upsert",
+                                         "slug": "selftest-area", "content": "十个字以上的理由。",
+                                         k: bad})
+                            chk(f"area 的 {k} 任何工具不可写(Goodhart)", False)
+                        except intents.Rejected:
+                            chk(f"area 的 {k} 任何工具不可写(Goodhart)", True)
+
+                    # 校验红 → 字节级回滚(objects 名非法,由 areas.schema.json 拦下)
+                    pre_a = open(areas_path, encoding="utf-8").read()
+                    try:
+                        _apply_area({"id": "a-3", "target": "area", "op": "upsert",
+                                     "slug": "selftest-area", "content": "十个字以上的理由。",
+                                     "objects": ["bad name"]})
+                        chk("area 校验红则整文件回滚", False)
+                    except intents.Rejected:
+                        chk("area 校验红则整文件回滚",
+                            open(areas_path, encoding="utf-8").read() == pre_a)
+                finally:
+                    with open(areas_path, "w", encoding="utf-8") as f:
+                        f.write(areas_before)          # 自检不留痕
+                    subprocess.run([sys.executable,
+                                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                                                 "compile", "views", "gen-projects-view.py")],
+                                   capture_output=True, text=True, timeout=60)
+                chk("area 自检后 areas.yaml 字节级还原",
+                    open(areas_path, encoding="utf-8").read() == areas_before)
         finally:
             for k, v in saved.items():
                 if v is None:
