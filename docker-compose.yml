@@ -371,6 +371,7 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
+      - ./dumper:/one-creator/dumper:ro           # admission_routes reuses dumper/admission.py for public admission hashes
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
       - ./team:/one-creator/team:ro               # slice 4:roster/治理(只读)
       - ./notebook:/notebook:ro                   # notebook 知识库召回(只读)
@@ -441,6 +442,7 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
+      - ./dumper:/one-creator/dumper:ro           # admission_routes reuses dumper/admission.py for public admission hashes
       - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
       - ./team:/one-creator/team:ro
       - ./notebook:/notebook:ro
