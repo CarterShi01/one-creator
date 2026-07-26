@@ -8,6 +8,7 @@
   · **只带索引,不带正文** —— memory / notebook / team 只出名字与时间,**绝不出正文**。
     (面板要改 memory 是靠【写意图】,不是靠先把正文显示出来;见 ADR 0063 意图流。)
 """
+import re
 
 # ── 看板 ────────────────────────────────────────────────────────────────────
 CARD_KEYS = ("id", "title", "assignee", "status", "priority")
@@ -166,6 +167,50 @@ def _presence(v):
     return not (s.startswith("todo") or s.startswith("planned") or s in ("", "no", "false"))
 
 
+# ── 项目身份索引(ADR 0004/0005 + 0066 exposure)──────────────────────────────
+# 刻意**不含** local_workdir / git_remote / remote_host —— 私域路径与仓库地址不出境。
+PROJECT_KEYS = ("slug", "board", "title", "category", "substrate", "remote", "exposure")
+
+
+def project_record(rec):
+    """一条项目记录 → 快照条目。**构造式**:pick 什么才有什么。
+
+    `exposure` 缺省 private(ADR 0066:默认不出去,出去要显式)——漏配的后果是保守而非泄漏。
+    """
+    r = rec or {}
+    out = {"slug": str(r.get("slug") or "")[:200]}
+    for k in ("board", "title", "category"):
+        v = r.get(k)
+        if v is not None:
+            out[k] = str(v)[:200]
+    sub = r.get("substrate")
+    if sub in ("t0", "t1", "t2"):
+        out["substrate"] = sub
+    out["remote"] = bool(r.get("remote"))
+    out["exposure"] = "public" if str(r.get("exposure") or "").strip() == "public" else "private"
+    return out
+
+
+# ── 错误串:出境前抹掉宿主绝对路径 ──────────────────────────────────────────
+_ABS_PATH = re.compile(r"(?:[A-Za-z]:\\|/)(?:[\w .~@+-]+[\\/]){1,}[\w .~@+-]*")
+
+
+def error_text(msg, limit=300):
+    """探头失败的错误串 → 可出境的版本。
+
+    快照是 metadata-only:状态、时间、计数、引用。**宿主的绝对路径不是状态,是拓扑**——
+    它泄漏私域机器的目录布局、用户名、部署结构,对攻击者是现成的侦察材料,对面板则毫无用处
+    (创始人要的是"哪个源挂了",不是"挂在哪个绝对路径")。
+
+    只保留末两段做诊断:`/home/alice/oc/hermes-home/memories` → `…/hermes-home/memories`。
+    """
+    def _shorten(m):
+        parts = [p for p in re.split(r"[\\/]", m.group(0)) if p]
+        return "…/" + "/".join(parts[-2:]) if len(parts) > 2 else m.group(0)
+
+    return _ABS_PATH.sub(_shorten, str(msg or ""))[:limit]
+
+
 # ── 索引类:只出名字与时间,绝不出正文 ────────────────────────────────────────
 def index_entry(e):
     """memory / notebook / team 的条目——**只带索引**。
@@ -177,7 +222,7 @@ def index_entry(e):
         return {"name": e[:200]}
     e = e or {}
     out = {}
-    for k in ("name", "title", "slug", "path", "scope", "role",
+    for k in ("name", "title", "slug", "path", "scope", "role", "division",
               "updated_at", "mtime", "size", "bytes", "remote"):
         v = e.get(k)
         if v is not None:

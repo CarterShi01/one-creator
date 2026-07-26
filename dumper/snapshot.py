@@ -15,6 +15,7 @@ from adapters import infra as A_infra
 from adapters import kanban as A_kanban
 from adapters import memory as A_memory
 from adapters import notebook as A_notebook
+from adapters import projects as A_projects
 from adapters import team as A_team
 from adapters import usage as A_usage
 
@@ -35,7 +36,8 @@ def probe(fn, *a, **kw):
     try:
         return fn(*a, **kw), {"ok": True, "fetched_at": t, "error": None}
     except Exception as e:
-        return None, {"ok": False, "fetched_at": t, "error": f"{type(e).__name__}: {e}"[:300]}
+        return None, {"ok": False, "fetched_at": t,
+                      "error": W.error_text(f"{type(e).__name__}: {e}")}
 
 
 EMPTY_PIPELINE = {"board": None, "cursor": 0, "ready": [], "running": [],
@@ -51,6 +53,7 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
     sweep_out, sources["usage"] = probe(A_usage.sweep)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
+    projects, sources["projects"] = probe(A_projects.index)
     roster, sources["team"] = probe(A_team.roster)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
@@ -77,6 +80,9 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
         # category×domain 给 cockpit 基建频道。双组织,永不合并。
         "infra": {"buckets": infra_buckets or {}},
 
+        # per-project 维度(PLAN §7 未决 5):只出身份索引,不出正文/私域路径
+        "projects": projects or [],
+
         "learning": {"memory": mem or [], "notebook": nb or []},
         "team": {"roster": roster or []},
 
@@ -102,11 +108,12 @@ def selftest():
     snap = build()
     chk("build 不抛", isinstance(snap, dict))
     chk("schema_version", snap["schema_version"] == SCHEMA_VERSION)
-    chk("八个源都有 ok 标记", len(snap["sources"]) == 8
+    chk("九个源都有 ok 标记", len(snap["sources"]) == 9
         and all("ok" in v for v in snap["sources"].values()))
     chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
     chk("单源失败不影响结构", all(k in snap for k in
-        ("focus", "decision_queue", "work_pipeline", "cost", "health", "infra", "learning", "team")))
+        ("focus", "decision_queue", "work_pipeline", "cost", "health", "infra", "projects",
+         "learning", "team")))
 
     # 白名单:构造性保证——喂脏数据进去,多余字段出不来
     dirty = {"board": "b", "cursor": 1, "ready": [], "running": [], "blocked": [
@@ -126,6 +133,13 @@ def selftest():
     chk("blocked 卡进待裁决队列", len(dq) == 1 and dq[0]["kind"] == "blocked")
     chk("队列条目守四字段契约",
         all(k in dq[0] for k in ("summary", "evidence_ref", "action_ref", "guide")))
+
+    # 错误串也要出境:宿主绝对路径是拓扑不是状态,不能随 sources[].error 泄漏
+    posix = W.error_text("FileNotFoundError: 记忆根不存在:/home/alice/oc/hermes-home/memories")
+    win = W.error_text("FileNotFoundError: notebook 不存在:C:\\Users\\bob\\kexing_work\\one-creator\\notebook")
+    chk("错误串抹掉 posix 绝对路径", "/home/alice" not in posix and "hermes-home/memories" in posix)
+    chk("错误串抹掉 windows 绝对路径", "bob" not in win and "notebook" in win)
+    chk("错误串保留诊断信息", "FileNotFoundError" in posix)
 
     print(f"snapshot selftest: {ok} 过 · {len(fail)} 败")
     for f in fail:
