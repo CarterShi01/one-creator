@@ -307,8 +307,8 @@ components:
     declared_in: brain-mcp/serve/cockpit_routes.py
     critical: false   # 面板数据面;挂了创始人看不到公网面板,但手/私域不受影响
     # ADR 0072:跨域主路换隧道后,公网 api/ 穿隧道向这条路由要快照(不再读 bus)。
-    # 探针只碰 /cockpit/health(恒定极轻、不触数据源),不测 snapshot 构建本身 —— 那由 dumper 自检守。
-    doctor: { check: "cmd:python3 brain-mcp/serve/cockpit_routes.py" }
+    # doctor 只跑 cockpit_routes.py --health-selftest(恒定极轻、不触数据源);HTTP /cockpit/health 由 release/隧道验收探。
+    doctor: { check: "cmd:python3 brain-mcp/serve/cockpit_routes.py --health-selftest" }
     recovery: { how: "看 dumper 各 adapter 是否可用(python3 dumper/dump.py --selftest);brain-mcp 重启", data: none }
   - name: cross-domain-audit
     layer: data-store

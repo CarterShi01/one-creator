@@ -17,6 +17,7 @@
 白名单(`whitelist.py`)照旧生效 —— 隧道内本可不消毒,但保留它成本为零,
 是一层纵深防御(ADR 0072 §四代价 2)。
 """
+import asyncio
 import json
 import os
 import sys
@@ -29,7 +30,29 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mcp → repo
 
 _CACHE = {"at": 0.0, "key": None, "doc": None}
+_BUILD_LOCK = asyncio.Lock()
 _TTL = float(os.environ.get("OC_COCKPIT_SNAPSHOT_TTL", "20"))   # 秒;0=不缓存
+
+
+def health_selftest():
+    """给 infra doctor 用的轻量探针。绝不构建 snapshot,避免 health 源自递归。"""
+    print("ok")
+    return True
+
+
+def _assert_doctor_not_recursive():
+    """防止 infra/system.yaml 把本脚本的完整 selftest 再挂回 snapshot health 链路。"""
+    import yaml
+
+    system_yaml = os.path.join(_REPO, "infra", "system.yaml")
+    comps = (yaml.safe_load(open(system_yaml, encoding="utf-8")) or {}).get("components", []) or []
+    offenders = []
+    for c in comps:
+        check = str((c.get("doctor") or {}).get("check") or "")
+        if "brain-mcp/serve/cockpit_routes.py" in check and "--health-selftest" not in check:
+            offenders.append(str(c.get("name")) + ": " + check)
+    if offenders:
+        raise RuntimeError("递归 doctor 检查会触发 snapshot 自调用: " + "; ".join(offenders))
 
 
 def _build(board=None):
@@ -54,14 +77,19 @@ def register(mcp):
         if (not fresh and _TTL > 0 and _CACHE["doc"] is not None
                 and _CACHE["key"] == board and now - _CACHE["at"] < _TTL):
             return JSONResponse(_CACHE["doc"], headers={"X-OC-Cache": "hit"})
-        try:
-            doc = _build(board)
-        except Exception as e:                      # 单点失败不该把面板打成 500 白屏
-            # 不回栈、不回路径:错误串出境前的抹路径规则同 whitelist.error_text 的立场。
-            return JSONResponse({"error": f"snapshot build failed: {type(e).__name__}"},
-                                status_code=503)
-        _CACHE.update(at=now, key=board, doc=doc)
-        return JSONResponse(doc, headers={"X-OC-Cache": "miss"})
+        async with _BUILD_LOCK:
+            now = time.time()
+            if (not fresh and _TTL > 0 and _CACHE["doc"] is not None
+                    and _CACHE["key"] == board and now - _CACHE["at"] < _TTL):
+                return JSONResponse(_CACHE["doc"], headers={"X-OC-Cache": "hit"})
+            try:
+                doc = await asyncio.to_thread(_build, board)
+            except Exception as e:                      # 单点失败不该把面板打成 500 白屏
+                # 不回栈、不回路径:错误串出境前的抹路径规则同 whitelist.error_text 的立场。
+                return JSONResponse({"error": f"snapshot build failed: {type(e).__name__}"},
+                                    status_code=503)
+            _CACHE.update(at=now, key=board, doc=doc)
+            return JSONResponse(doc, headers={"X-OC-Cache": "miss"})
 
     @mcp.custom_route("/cockpit/health", methods=["GET"])
     async def _health(request):  # noqa: ANN001
@@ -76,6 +104,13 @@ def selftest():
     def chk(desc, cond, got=None):
         print(("  ✓ " if cond else "  ✗ ") + desc + ("" if cond else f"  | got: {got!r}"))
         ok.append(bool(cond))
+
+    try:
+        _assert_doctor_not_recursive()
+        chk("infra doctor 不递归调用 cockpit snapshot 自检", True)
+    except Exception as e:
+        chk("infra doctor 不递归调用 cockpit snapshot 自检", False, e)
+        return False
 
     doc = _build(None)
     chk("snapshot 可构建", isinstance(doc, dict), type(doc).__name__)
@@ -92,4 +127,6 @@ def selftest():
 
 
 if __name__ == "__main__":
+    if "--health-selftest" in sys.argv:
+        sys.exit(0 if health_selftest() else 1)
     sys.exit(0 if selftest() else 1)
