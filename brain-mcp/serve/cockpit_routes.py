@@ -31,7 +31,21 @@ _REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mc
 
 _CACHE = {"at": 0.0, "key": None, "doc": None}
 _BUILD_LOCK = asyncio.Lock()
-_TTL = float(os.environ.get("OC_COCKPIT_SNAPSHOT_TTL", "20"))   # 秒;0=不缓存
+
+# ★ 2026-07-27:默认**不缓存**(原为 20 秒)。
+#
+# 为什么去掉:快照的 A 类源(看板/声明层/记忆/焦点)都是**原地更新**的 ——
+# 真相就存在文件或 sqlite 里,读它是毫秒级。给它加缓存**换不来任何性能**,
+# 只换来一个一致性窗口:"你刚 block 了一张卡,面板 20 秒内还显示 ready"。
+# 而且面板轮询间隔是 120s > TTL 20s → 这个缓存实际上**一次都命中不了**。
+# 零收益,纯风险。
+#
+# 真正该缓存的判据从来不是"变得慢",而是"**读得贵**" —— 而读得贵的根因只有一个:
+# 要探测。那一类(health / infra / usage)已经各自落盘由 cron 刷,不在本层解决。
+#
+# 保留这个环变量作为**逃生阀**:万一日后出现读放大,运维可以不改代码临时开缓存。
+# `_BUILD_LOCK` **不能跟着删** —— 它防的是并发重建打爆,与 TTL 是两回事。
+_TTL = float(os.environ.get("OC_COCKPIT_SNAPSHOT_TTL", "0"))   # 秒;0=不缓存(默认)
 
 
 def health_selftest():

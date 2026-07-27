@@ -6,13 +6,18 @@
   说明书(静态)   what · category · domain · layer · declared_in · recover_how
   管理指标(存量)  presence · health(ok/red/skip)· critical · freshness_hours
 
-不重复造轮子:health 直接复用 doctor.py 的 run_check(同一份 check 分发,零逻辑分叉)。
-只读声明,不碰 doctor.py / gen-system-view.py(拓扑读面照旧,互不影响 —— 双组织,同一份
-system.yaml 各投各的)。
+不重复造轮子:health 直接复用 doctor.py。但分两种模式(2026-07-27):
+  `build(live=True)`  — 实时跑 `doctor.run_check`。CLI 默认,人在终端看就该实时。
+  `build(live=False)` — 只读 `doctor` 落的 `infra/.state/health.json`。座舱快照用
+                        (那是 HTTP 请求路径,不能背全量探测的成本)。
+两种模式下**声明字段都是实时读 yaml** —— 只有健康/新鲜度这两个指标分开。
+只读声明,不碰 doctor.py / gen-system-view.py(拓扑读面照旧 —— 双组织,同一份
+ system.yaml 各投各的)。
 
 用法:
-  python3 infra/ops/infra_view.py         # 打印按 category 分组的人读视图
-  python3 infra/ops/infra_view.py --json  # 打印 build() 的 JSON(cockpit 消费用)
+  python3 infra/ops/infra_view.py           # 打印按 category 分组的人读视图(实时探测)
+  python3 infra/ops/infra_view.py --json    # 打印 build() 的 JSON
+  python3 infra/ops/infra_view.py --landed  # 不探测,只读落盘(= 座舱看到的那份)
 """
 import json
 import os
@@ -38,41 +43,72 @@ DOMAIN_LABEL = {"scheduling": "调度·编排", "knowledge-storage": "知识·�
                 "runtime-substrate": "运行时基底"}
 
 
-def _freshness_hours(check):
-    """backup-age:<dir>:<小时> → 实际新鲜度(小时);其余 check 类型无此度量 → None。"""
-    if not check or not check.startswith("backup-age:"):
-        return None
-    _, _, spec = check.partition(":")
-    ok, detail = doctor.check_backup_age(spec)
-    import re
-    m = re.search(r"([\d.]+)h 前", detail)
-    return float(m.group(1)) if m else None
+def _landed_results():
+    """读 doctor 落的盘。**文件不存在就抛**。
+
+    为什么不宽容成"空结果":那会让每个组件都退回 `skip`。而 `skip` 在本系统里有
+    确切含义 —— "只声明、有意不检"。于是"体检压根没跑过"会被显示成
+    "全部组件都不需要检" —— 一块看上去风平浪静的面板,而真相是你对系统健康
+    一无所知。**会撒谎的判据比没有判据更危险。**
+
+    为什么不新增一个 `unknown` 值:快照契约已经把这个字段钉死在 `ok|red|skip`
+    (`dumper/whitelist.py` 与公网侧 `contract/snapshot.ts` 两处),凭空多一个值
+    会当场打破契约。抛一下反而是现成且诚实的通道:调用方(dumper)的 `probe()`
+    会把它变成 `sources.infra.ok=false`,面板据此说"拿不到",与 `health` 源同一个口径。
+    """
+    if not os.path.isfile(doctor.STATE_PATH):
+        raise FileNotFoundError(
+            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/ops/doctor.py`"
+            "(它会写 infra/.state/health.json)")
+    with open(doctor.STATE_PATH, encoding="utf-8") as f:
+        return (json.load(f) or {}).get("results") or {}
 
 
-def _atom(c):
-    check = (c.get("doctor") or {}).get("check")
-    health, detail = doctor.run_check(check)
+def _atom(c, live=True, landed=None):
+    spec = c.get("doctor") or {}
+    check = spec.get("check")
+    if live:
+        health, detail = doctor.run_check(check, timeout_s=spec.get("timeout_s"))
+        fresh = doctor.freshness_hours(check, detail)
+    else:
+        # 读盘。这里的 `skip` 是真的"本次体检没覆盖到它" —— 因为能走到这一步,
+        # 就意味着体检**确实跑过**(没跑过的情况已经在 `_landed_results()` 抛掉了)。
+        r = (landed or {}).get(str(c.get("name"))) or {}
+        health = r.get("state") or "skip"
+        detail = r.get("detail") or "本次体检未覆盖该组件"
+        fresh = r.get("freshness_hours")      # 老版 state 文件没这个键 → None
     return {
-        # 说明书(静态)
+        # 说明书(静态)—— 纯声明层,无论哪种模式都是**实时读 yaml**
         "name": c.get("name"),
         "category": c.get("category", "mechanism"),   # 缺省视同既有条目未升级前的隐式态
         "domain": c.get("domain"),
         "layer": c.get("layer"),
         "declared_in": c.get("declared_in"),
         "recover_how": (c.get("recovery") or {}).get("how"),
-        # 管理指标(存量)
+        # 管理指标(存量)—— live 时现探,否则读 doctor 落的盘
         "presence": c.get("presence"),
         "health": health,
         "health_detail": detail,
         "critical": bool(c.get("critical")),
-        "freshness_hours": _freshness_hours(check),
+        "freshness_hours": fresh,
     }
 
 
-def build(system_yaml=None):
+def build(system_yaml=None, live=True):
+    """产能视角 read-model。
+
+    `live=True`(CLI 默认):实时跑 `doctor.run_check` —— 人在终端手动看时就该是实时的。
+    `live=False`(座舱快照):只读 `doctor` 落的盘。
+
+    ★ 为什么要这个开关(2026-07-27):本函数被 `dumper/adapters/infra` 当库用,
+      而那是 **HTTP 请求路径**。原来每个快照请求都会把 system.yaml 声明的全部组件
+      现跑一遍 check(含多次 `docker ps` 与一次 `docker exec` 钻进别的容器)。
+      那是运维探针的成本,不该压在页面请求上 —— 与 `adapters/health` 同一条纪律。
+    """
     sy = system_yaml or os.path.join(REPO, "infra", "system.yaml")
     comps = (yaml.safe_load(open(sy, encoding="utf-8")) or {}).get("components", []) or []
-    atoms = [_atom(c) for c in comps]
+    landed = None if live else _landed_results()
+    atoms = [_atom(c, live, landed) for c in comps]
     buckets = {}
     for a in atoms:
         buckets.setdefault(a["category"], []).append(a)
@@ -97,7 +133,11 @@ def _print_human(view):
 
 
 def main():
-    view = build()
+    try:
+        view = build(live="--landed" not in sys.argv)
+    except FileNotFoundError as e:
+        # --landed 且还没落过盘。给一句人话,不甩栈。
+        sys.exit(f"ERROR: {e}")
     if "--json" in sys.argv:
         print(json.dumps(view, ensure_ascii=False, indent=2))
     else:

@@ -14,7 +14,7 @@ check 类型(见 system.yaml 头注释):
   python3 infra/ops/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
-import json, os, sys, subprocess, time
+import json, os, re, sys, subprocess, time
 
 try:
     import yaml
@@ -87,6 +87,23 @@ def check_path(rel):
 # 这同时把 2026-07-27 那个递归**从结构上**消灭掉:快照不再调用 doctor,
 # 那条 snapshot → doctor → snapshot 的环就不存在了,而不是靠一条字符串断言拦着。
 STATE_PATH = os.path.join(REPO, "infra", ".state", "health.json")
+
+# `backup-age:` 类 check 的 detail 里已经带着算好的小时数(形如 "12.3h 前")。
+# 直接从那里取,**不为了这个数再跑一次 git log** —— `infra_view` 原本就是那么干的
+# (每个 backup-age 组件白多一次 subprocess),现在那条路改成读本文件落的盘。
+_BACKUP_AGE_RE = re.compile(r"([\d.]+)h 前")
+
+
+def freshness_hours(check, detail):
+    """该组件的新鲜度(小时)。非 backup-age 类无此度量 → None。
+
+    公开给 `infra_view` 复用:它原本自己又跑一次 `check_backup_age` 只为拿这个数,
+    等于每个 backup-age 组件白多一次 subprocess。
+    """
+    if not str(check or "").startswith("backup-age:"):
+        return None
+    m = _BACKUP_AGE_RE.search(str(detail or ""))
+    return float(m.group(1)) if m else None
 
 
 def _write_state(results):
@@ -169,7 +186,11 @@ def doctor(system_yaml=None, alert=True):
     for c in comps:
         spec = c.get("doctor") or {}
         state, detail = run_check(spec.get("check"), timeout_s=spec.get("timeout_s"))
-        results[str(c.get("name"))] = {"state": state, "detail": detail}
+        results[str(c.get("name"))] = {
+            "state": state, "detail": detail,
+            # 座舱的 infra 产能视角要这个度量。写在这 = 它不用再自己跑一遍 check。
+            "freshness_hours": freshness_hours(spec.get("check"), detail),
+        }
         icon = {"ok": "✓", "red": "✗", "skip": "·"}[state]
         crit = "★" if c.get("critical") else " "
         lines.append(f"{icon}{crit} {c.get('name'):<28} {detail}")

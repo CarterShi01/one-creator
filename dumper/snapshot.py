@@ -9,6 +9,7 @@
 import datetime
 import os
 
+import _bootstrap
 import whitelist as W
 from adapters import focus as A_focus
 from adapters import health as A_health
@@ -98,7 +99,7 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
     all_boards, sources["boards"] = probe(A_kanban.boards)
-    sweep_out, sources["usage"] = probe(A_usage.sweep)
+    usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
     projects, sources["projects"] = probe(A_projects.index)
@@ -132,7 +133,7 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
         #   下游(checkup 的 S3 / 面板的 toProjectCard)靠这个区别决定是给 0 还是给 null。
         "boards": W.boards(all_boards),
 
-        "cost": W.cost(sweep_out) if sweep_out else {},
+        "cost": W.cost(usage_doc["results"]) if usage_doc else {},
         "health": {"components": comps or [], "summary": A_health.summary(comps or [])},
 
         # 产能视角(ADR 0068):与 health 同源不同投影 —— 那边按 layer 给 doctor,这边按
@@ -157,8 +158,13 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
         snap["areas"] = areas
     if goals is not None:
         snap["goals"] = goals
-    if sweep_out:
-        snap["cost"]["_probes"] = A_usage.probe_status(sweep_out)
+    if usage_doc:
+        # 这三个键在白名单**之后**加,与 `_probes` 同法。都是数值/布尔,不带任何字符串出境。
+        # `_collected_at`/`_stale`:用量是 cron 采的,不是实时的 —— 新鲜度必须随数据一起走,
+        # 否则面板会把"上次采集周期的花费"当成"现在的花费"(见 adapters/usage 的立场)。
+        snap["cost"]["_probes"] = A_usage.probe_status(usage_doc["results"])
+        snap["cost"]["_collected_at"] = usage_doc["at"]
+        snap["cost"]["_stale"] = usage_doc["stale"]
     return snap
 
 
@@ -214,6 +220,41 @@ def selftest():
     chk("错误串抹掉 posix 绝对路径", "/home/alice" not in posix and "hermes-home/memories" in posix)
     chk("错误串抹掉 windows 绝对路径", "bob" not in win and "notebook" in win)
     chk("错误串保留诊断信息", "FileNotFoundError" in posix)
+
+    # ── 请求路径纪律(2026-07-27)——**行为断言,不是读代码** ────────────────────────
+    #
+    # 两条不变式,都用打桩验:
+    #   1. 构建快照**不许探测**(doctor.run_check = docker ps / docker exec / git log)。
+    #      那是运维探针的成本,压在页面请求上就是 2026-07-27 fork bomb 的同一片土壤。
+    #   2. 构建快照**不许有副作用**(usage 的 sweep 会推进 last-seen 游标 →
+    #      面板一开就跟记账 cron 抢增量,账本少记)。
+    #
+    # 为什么打桩而不是扫代码里有没有那几个字符串:间接调用绕得过文本扫描,绕不过打桩。
+    # 而这两条恰恰都是**经好几层间接**才踩到的(snapshot → infra → infra_view → doctor)。
+    probed, swept = [], []
+    _bootstrap.ensure_infra_ops()
+    _bootstrap.ensure_usage()
+    import doctor as _D
+    import sweep as _S
+    _o_check, _o_sweep = _D.run_check, _S.sweep
+    _D.run_check = lambda *a, **kw: (probed.append(a), ("ok", "stub"))[1]
+    _S.sweep = lambda *a, **kw: (swept.append(a), {})[1]
+    try:
+        build()
+    finally:
+        _D.run_check, _S.sweep = _o_check, _o_sweep
+    chk(f"构建快照不跑 doctor 探测(实际 {len(probed)} 次)", not probed)
+    chk(f"构建快照不推进 usage 游标(实际 {len(swept)} 次)", not swept)
+
+    # 各适配器的契约测试 —— 接进来才会跑。
+    # ★ 2026-07-27:此前 `adapters/health.selftest` 调的是一个**已经被删掉的函数**,
+    #   因为它从来没有被任何入口调用过,所以坏了也没人知道。
+    #   **不会跑的契约测试比没有更差:它给的是假信心。**
+    for name, mod in (("health", A_health), ("infra", A_infra), ("usage", A_usage)):
+        try:
+            chk(f"adapters/{name} 契约测试", mod.selftest() is True)
+        except Exception as e:                       # noqa: BLE001
+            chk(f"adapters/{name} 契约测试({type(e).__name__}: {e})", False)
 
     print(f"snapshot selftest: {ok} 过 · {len(fail)} 败")
     for f in fail:
