@@ -9,16 +9,18 @@ import { InfraDomain } from "./InfraDomain";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
+import { ChatRail } from "./ChatRail";
+import { useChatOpen } from "../chat";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
 import { deriveDomainAttention } from "../attention";
 import { useSnapshot } from "../useSnapshot";
 import { useTheme } from "../theme";
 import { useDensity } from "../density";
 import { useTrend } from "../trend";
-import { useView } from "../url";
+import { useParam, useView } from "../url";
 
 /**
- * CockpitShell:CSS grid 外壳,顶栏 + 左栏(214px)+ 主区。
+ * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
  * 契约:one-creator docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §4。
  *
  * M6 起数据来自 `GET /api/cockpit`(离线开发走 fixture,见 useSnapshot)。
@@ -37,6 +39,10 @@ export function Shell({
   // 视图存在地址栏里(?v=team),不在组件内存里 —— 可收藏、可分享、后退键不再退出应用
   const [active, setActive] = useView();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useChatOpen();
+  // ⌘K 每按一次 +1 —— 用计数器而不是布尔“请聚焦”标志:布尔要配一个“用完清零”
+  // 的回调,而单调递增的数字天然幂等 —— 连按两次就是两次聚焦,不会漏。
+  const [focusToken, setFocusToken] = useState(0);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
@@ -57,17 +63,42 @@ export function Shell({
     [snapshot],
   );
 
-  // ⌘K / Ctrl+K 召唤 palette(它不常驻 —— bot 不占带宽,只在被叫时出现)
+  // 当前选中项 —— 对话栏的上下文之一。两个参数各管一半:
+  //   `sel`  团队/基建频道的详情抽屉 · `area` 目标频道展开的那个领域
+  // 从 URL 读而不是从组件内存提上来:选中态本来就住在地址栏(可深链可后退),
+  // 再建一份就是第二处真相。
+  const [selected] = useParam("sel");
+  const [areaParam] = useParam("area");
+
+  /*
+   * ⌘K / Ctrl+K → **聚焦对话栏**(收起则先展开)。
+   *
+   * ★ 这里原本写的是"它不常驻 —— bot 不占带宽,只在被叫时出现"。
+   *   2026-07-27 创始人裁定对话栏常驻于右侧。但那句话背后的约束
+   *   (opc-cockpit §2 原则四「目的性优先于陪伴」)**没被推翻** ——
+   *   只是实现从"完全不在"变成"默认收起"。注释必须跟着改,否则下一个
+   *   读代码的人会以为有人违规了。红线全文在 `ChatRail.tsx` 头部。
+   *
+   * ⌘P → 导航 palette。拆开的理由:palette 原先**兼两职**(问答 + 导航搜索),
+   *   而"跳到某个频道"与"问系统"是两回事:前者确定性、即时、不花钱;
+   *   后者要等模型、要计配额。合在一个入口里,人每次都得先判断自己要哪个。
+   */
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "k") {
+        e.preventDefault();
+        setChatOpen(true);
+        setFocusToken((n) => n + 1);
+      } else if (k === "p") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [setChatOpen]);
 
   if (status === "loading") return <ShellSkeleton />;
   // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
@@ -77,7 +108,13 @@ export function Shell({
     // h-screen 而非 min-h-screen:外壳必须**被视口钉死**,主区才会内部滚动。
     // 用 min-h 的话外壳会被内容撑高、整页跟着滚,于是 sticky 的左栏只覆盖第一屏,
     // 往下一滚就露出页面底色 —— 那道白到灰的断口正是"排版碎了"的观感来源。
-    <div className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+    //
+    // data-chat 提到最外层:频道内的详情抽屉要根据它降级成覆盖式(见 index.css),
+    // 而那些抽屉渲染在主区里 —— 标记必须在它们的祖先上。
+    <div
+      className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
+      data-chat={chatOpen ? "expanded" : "collapsed"}
+    >
       <TopBar
         snapshot={snapshot}
         theme={theme}
@@ -127,6 +164,20 @@ export function Shell({
           {active === "infra" && <InfraDomain groups={snapshot.infra} />}
           {active === "onboarding" && <OnboardingDomain />}
         </main>
+
+        {/*
+          常驻对话栏 —— 跨全部频道。它知道当前频道与选中项,
+          每次提问自动带上"我在看什么" —— 两阶段分诊器因此不用从自然语言里猜 scope。
+          选中项从 URL 取(`sel` 是团队/基建抽屉、`area` 是目标频道展开的那个领域),
+          不另建一份组件内存 —— 否则就有两处"创始人选中了什么"的真相。
+        */}
+        <ChatRail
+          open={chatOpen}
+          onOpenChange={setChatOpen}
+          view={active}
+          selection={selected || areaParam || undefined}
+          focusToken={focusToken}
+        />
       </div>
 
       <CommandPalette

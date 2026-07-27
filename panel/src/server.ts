@@ -16,6 +16,7 @@ import {
 import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
+import { acceptAskContext } from "./consult.js";
 import { ask, type ConsultRunner } from "./ask.js";
 import { CONSULT_TIMEOUT_MS, type ConsultResult } from "../../contract/consult.js";
 import { createAskQuota } from "./quota.js";
@@ -217,7 +218,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/ask") {
-    const body = (await readBody(req)) as { q?: unknown };
+    const body = (await readBody(req)) as { q?: unknown; context?: unknown };
     const q = String(body.q ?? "").trim();
     if (!q) return send(res, 400, { error: "bad_request", detail: "缺少 q" });
 
@@ -228,6 +229,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         detail: `问题最多 ${config.llm.maxQuestionChars} 字(收到 ${q.length});bot 是导航,不是长文输入框`,
       });
     }
+
+    // 当前视野(常驻对话栏)。**不合法就整个丢掉,不报错** ——
+    // 少一点上下文只是答得糙,而收下一个不受控的字符串是让攻击面多一条边:
+    // 它会参与分诊(= 参与控制),与 verbatim「永不参与控制但可任意文本」正好相反。
+    const ctx = acceptAskContext(body.context);
 
     // 配额在打模型之前判 —— 闸开在花钱之前才叫闸。
     const verdict = askQuota.take(identityOf(req, token, user));
@@ -252,7 +258,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
       //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
-      return send(res, 200, await ask(snap, q, runConsult));
+      return send(res, 200, await ask(snap, q, runConsult, ctx));
     } catch (e) {
       // §6:bot 失败要给兜底跳转,不是白屏
       return send(res, 502, {

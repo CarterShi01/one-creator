@@ -2,6 +2,7 @@ import {
   CONSULT_PROFILES,
   CONSULT_TASKS,
   VERBATIM_MAX_BYTES,
+  type AskContext,
   type ConsultRequest,
   type ConsultScope,
 } from "../../contract/consult.js";
@@ -55,6 +56,37 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
     scope.since = since;
   }
   return { ok: true, scope };
+}
+
+/**
+ * 面板视图键闭集 —— 与 `web/src/nav.ts::NAV_KEYS` 同一套值域。
+ * 那边是权威(它决定左栏渲染什么),这里是**受理侧的镜像**;两处同时改。
+ */
+const ASK_VIEWS = ["home", "goals", "projects", "team", "infra", "onboarding"] as const;
+
+/**
+ * 「我现在在看什么」的受理 —— **不合法就整个丢掉,不报错**。
+ *
+ * 与 `accept()` 的多余键显式报错是**相反**的待遇,理由是两者性质不同:
+ * · consult 请求是调用方**主动指定的参数**,判错了要告诉他,否则他以为生效了;
+ * · ask context 是 UI **自动附带的线索**,人根本没打这几个字。
+ *   为它回一个 400 会让"我就想问句话"变成"面板报错了" —— 那是把便利做成了障碍。
+ *
+ * 但它**参与控制**(会影响分诊出的 scope),所以必须是闭集 + SLUG_RE,
+ * 不能像 `verbatim` 那样放任意文本。这条对偶是刻意的。
+ */
+export function acceptAskContext(raw: unknown): AskContext | undefined {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const src = raw as Record<string, unknown>;
+
+  const view = String(src.view ?? "");
+  if (!(ASK_VIEWS as readonly string[]).includes(view)) return undefined;
+
+  const sel = src.selection;
+  // 选中项非法 → 只丢选中项,保留频道。降级要**逐级降**,不该因为一个坏字段丢掉整条线索。
+  const selection = typeof sel === "string" && SLUG_RE.test(sel) ? sel : undefined;
+
+  return selection ? { view, selection } : { view };
 }
 
 export function accept(raw: unknown): ConsultCheck {
@@ -153,6 +185,24 @@ export function selftest(): boolean {
 
   const okCn = accept({ profile: "project-learner", task: "review", verbatim: "中".repeat(600) });
   chk("600 中文(1800 字节)放行", okCn.ok, okCn);
+
+  // ── acceptAskContext:当前视野的受理(常驻对话栏)────────────────────────────
+  // 它**参与控制**(影响分诊 scope),所以必须闭集 + SLUG_RE —— 与 verbatim 相反待遇。
+  const ctxGood = acceptAskContext({ view: "goals", selection: "venture" });
+  chk("合法视野带选中项被收下", ctxGood?.view === "goals" && ctxGood?.selection === "venture", ctxGood);
+
+  const ctxBadView = acceptAskContext({ view: "settings" });
+  chk("闭集外的 view **整个丢掉**(返 undefined,不报错)", ctxBadView === undefined, ctxBadView);
+
+  const ctxInjSel = acceptAskContext({ view: "team", selection: "a;rm -rf /" });
+  chk("选中项注入形状被剥掉、但保留频道(逐级降级)",
+    ctxInjSel?.view === "team" && ctxInjSel?.selection === undefined, ctxInjSel);
+
+  const ctxTrav = acceptAskContext({ view: "infra", selection: "../../etc/passwd" });
+  chk("选中项路径穿越被剥掉、保留频道", ctxTrav?.view === "infra" && ctxTrav?.selection === undefined, ctxTrav);
+
+  const ctxNull = acceptAskContext(undefined);
+  chk("无上下文 → undefined(不是空对象)", ctxNull === undefined, ctxNull);
 
   const pass = out.every(Boolean);
   console.log(`\nconsult selftest: ${out.filter(Boolean).length} 过 · ${out.filter((x) => !x).length} 败`);

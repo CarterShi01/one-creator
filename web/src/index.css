@@ -179,11 +179,20 @@ body {
 
 .oc-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  /* 三栏:导航 · 主区 · **常驻对话栏**(ADR 0075 / 2026-07-27 裁决)。
+     对话栏宽度由 --oc-chat-w 驱动,在 [data-chat] 上切 —— 用变量而不是两套 grid 模板,
+     因为收起/展开只该改一个数,改模板会让另外两栏的 minmax 有两处真相。 */
+  grid-template-columns: 220px minmax(0, 1fr) var(--oc-chat-w, 44px);
   /* 主区必须能缩到内容以下(min-height:0),否则它会被内容擑高、整页跟着滚,
      于是 sticky 的左栏只占一屏、下半截露出页面底色 —— 看起来就像排版碎了。 */
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+}
+
+/* 展开态。360px 是"能读一段答案、又不夺走主区"的下限:
+   1440 宽下主区仍有 ~860,团队/基建的三栏门户还站得住(见 .oc-portal 的降级)。 */
+[data-chat="expanded"] .oc-layout {
+  --oc-chat-w: 360px;
 }
 
 .oc-rail {
@@ -273,6 +282,11 @@ body {
   }
 
   .oc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 窄屏下对话栏不并列 —— 并列会把主区压到不可用。展开时改全屏覆盖(见 .oc-chat)。 */
+  [data-chat="expanded"] .oc-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -936,6 +950,90 @@ button.oc-surface:active,
   .oc-portal.has-drawer {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
+}
+
+/* ⚠️ 对话栏展开 + 频道内详情抽屉 = 四个纵向分区(左栏220 | 列表 | 抽屉320 | 对话栏360)。
+   1440 宽下列表只剩 ~300px,不可用。
+   **裁决:对话栏展开时,详情抽屉降级为覆盖式,不再并列。**
+   理由:对话栏是创始人主动选择的常驻伙伴,详情抽屉是临时查看 —— 让临时的那个变覆盖。
+   1600 以上两者可以共存,那时不降级(列表仍有 ~460)。 */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  [data-chat="expanded"] .oc-portal.has-drawer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-chat="expanded"] .oc-portal.has-drawer > .oc-drawer {
+    position: fixed;
+    top: 52px;
+    right: var(--oc-chat-w, 360px);
+    bottom: 0;
+    z-index: 40;
+    width: min(420px, 40vw);
+    box-shadow: var(--e3);
+  }
+}
+
+/* ══ 常驻对话栏(右侧)══════════════════════════════════════════════════════
+   §2 原则四「目的性优先于陪伴」没有被推翻,只是实现从"完全不在"变成"默认收起":
+   常驻的是**入口**,不是信息流。收起态只有一个图标,不挂任何计数徽标 ——
+   徽标语义属于真相域(见 nav.ts 对 GUIDES 那条纪律),对话栏不持真相。 */
+.oc-chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.oc-chat[data-state="collapsed"] {
+  align-items: center;
+  padding-top: 10px;
+}
+
+@media (max-width: 980px) {
+  /* 窄屏:展开 = 全屏覆盖,不跟主区抢宽度 */
+  .oc-chat[data-state="expanded"] {
+    position: fixed;
+    inset: 52px 0 0;
+    z-index: 60;
+  }
+
+  .oc-chat[data-state="collapsed"] {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 50;
+    padding: 0;
+    border: 1px solid var(--line2);
+    border-radius: 999px;
+    box-shadow: var(--e2);
+  }
+}
+
+.oc-chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.oc-chat-turn {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.oc-chat-q {
+  padding: 6px 9px;
+  border-radius: var(--r-sm);
+  background: var(--accent-ghost);
+  color: var(--ink);
+}
+
+.oc-chat-a {
+  white-space: pre-wrap;
+  color: var(--ink-dim);
 }
 
 .oc-lensbar {

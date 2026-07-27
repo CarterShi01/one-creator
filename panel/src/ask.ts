@@ -1,6 +1,11 @@
 import { config } from "./config.js";
 import type { CockpitSnapshot, Ref } from "../../contract/cockpit.js";
-import { CONSULT_PROFILES, CONSULT_TASKS, type ConsultRequest } from "../../contract/consult.js";
+import {
+  CONSULT_PROFILES,
+  CONSULT_TASKS,
+  type AskContext,
+  type ConsultRequest,
+} from "../../contract/consult.js";
 import { accept as acceptConsult } from "./consult.js";
 
 /**
@@ -122,6 +127,32 @@ export function contextFor(snap: CockpitSnapshot): string {
   return lines.join("\n");
 }
 
+/**
+ * 「我现在在看什么」编译成一行提示。**常驻对话栏才有这个东西** ——
+ * 召唤式 palette 里创始人必须把上下文重打一遍,而人不会打,于是分诊只能猜。
+ *
+ * ★ 措辞是刻意的:说"正在看",不说"要处理"。
+ *   它是**线索**不是**指令** —— 问题里若明说了别的域,以问题为准。
+ *   把视野写成指令会让"我在项目页问团队的事"答错,那比没有上下文更糟。
+ */
+function viewHint(ctx?: AskContext): string {
+  if (!ctx) return "";
+  const where = VIEW_LABEL[ctx.view] ?? ctx.view;
+  const sel = ctx.selection ? `,并选中了 ${ctx.selection}` : "";
+  return `\n\n# 创始人此刻正在看\n${where} 频道${sel}。\n`
+    + `这是**线索不是指令**:问题里若明确指向别的东西,以问题为准。`;
+}
+
+/** 频道键 → 人读名。与 `web/src/nav.ts` 同一套值域(那边是权威,这里只翻译)。 */
+const VIEW_LABEL: Record<string, string> = {
+  home: "消息甲板",
+  goals: "目标(领域/目标两个海拔)",
+  projects: "项目",
+  team: "团队",
+  infra: "基础设施",
+  onboarding: "接入指引",
+};
+
 /** 从答案里挑出快照中真实存在的引用当跳转 —— 不让模型自由发明 URL。 */
 export function jumpsFor(snap: CockpitSnapshot, answer: string): Ref[] {
   const candidates: Ref[] = [
@@ -199,11 +230,15 @@ export function parseTriage(raw: string): ConsultRequest | null {
   return verdict.ok ? verdict.req : null;
 }
 
-export async function triage(snap: CockpitSnapshot, question: string): Promise<ConsultRequest | null> {
+export async function triage(
+  snap: CockpitSnapshot,
+  question: string,
+  ctx?: AskContext,
+): Promise<ConsultRequest | null> {
   try {
     const out = await complete(
       TRIAGE_SYSTEM,
-      `${contextFor(snap)}\n\n---\n问题:${question}`,
+      `${contextFor(snap)}${viewHint(ctx)}\n\n---\n问题:${question}`,
       200,                              // 分诊只需吐一个小 JSON,给多了是浪费
     );
     return parseTriage(out);
@@ -222,13 +257,15 @@ export async function ask(
   snap: CockpitSnapshot,
   question: string,
   runConsult?: ConsultRunner,
+  ctx?: AskContext,
 ): Promise<AskResult> {
   const sources_used = Object.keys(snap.sources).filter((k) => snap.sources[k].ok);
+  const prompt = `${contextFor(snap)}${viewHint(ctx)}\n\n---\n问题:${question}`;
 
   // ── 阶段一:分诊 ────────────────────────────────────────────────────────
   let fallback = false;
   if (runConsult) {
-    const req = await triage(snap, question);
+    const req = await triage(snap, question, ctx);
     if (req) {
       const r = await runConsult(req);
       if (r.ok && r.answer) {
@@ -245,8 +282,7 @@ export async function ask(
       const why = r.error === "busy" ? "该 profile 正在处理另一个请求"
         : r.error === "timeout" ? "profile 超时未答完"
           : (r.detail ?? r.error ?? "咨询失败");
-      const direct = await complete(SYSTEM_PROMPT, `${contextFor(snap)}\n\n---\n问题:${question}`,
-        config.llm.maxAnswerTokens);
+      const direct = await complete(SYSTEM_PROMPT, prompt, config.llm.maxAnswerTokens);
       return {
         answer: `⚠️ 本想交给 ${req.profile} 细看,但${why};以下只基于快照 metadata:\n\n${direct}`,
         jumps: jumpsFor(snap, direct),
@@ -258,8 +294,7 @@ export async function ask(
   }
 
   // ── 阶段二:直答 ────────────────────────────────────────────────────────
-  const answer = await complete(SYSTEM_PROMPT, `${contextFor(snap)}\n\n---\n问题:${question}`,
-    config.llm.maxAnswerTokens);
+  const answer = await complete(SYSTEM_PROMPT, prompt, config.llm.maxAnswerTokens);
   return {
     answer,
     jumps: jumpsFor(snap, answer),

@@ -92,10 +92,26 @@ export interface AskResult {
   answer: string;
   jumps: { label: string; href: string }[];
   sources_used: string[];
+  /** 走了咨询路时带上 —— 前端据此显示"这条是 <profile> 回答的"。 */
+  consulted?: { profile: string; task: string; elapsed_ms?: number; truncated?: boolean };
+  /** 分诊器输出不可信 / 过不了闸时降级为直答的标记。 */
+  triage_fallback?: boolean;
 }
 
-export function ask(q: string): Promise<AskResult> {
-  return call<AskResult>("/api/ask", { method: "POST", body: JSON.stringify({ q }) });
+/**
+ * 问系统。`context` = **我此刻在看什么**(常驻对话栏),服务端按闭集校验、不合法就整个丢掉。
+ *
+ * 它不只是省打字:两阶段分诊器本来要从自然语言猜 scope,有了当前频道它不用猜 ——
+ * 分诊准确率直接提升,且少一次"编一个不存在的 slug"的机会。
+ */
+export function ask(
+  q: string,
+  context?: { view: string; selection?: string },
+): Promise<AskResult> {
+  return call<AskResult>("/api/ask", {
+    method: "POST",
+    body: JSON.stringify(context ? { q, context } : { q }),
+  });
 }
 
 /**

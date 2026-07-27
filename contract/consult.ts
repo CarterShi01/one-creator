@@ -58,6 +58,28 @@ export interface ConsultRequest {
   verbatim?: string;
 }
 
+/**
+ * 提问时的**当前视野**(常驻对话栏,2026-07-27)。
+ *
+ * ## 这不只是 UI 便利
+ * 两阶段分诊器现在要**从自然语言猜 scope**("看看创业那块" → `scope.goal`?`scope.project`?)。
+ * 有了当前频道与选中项,它**不用猜** —— 分诊准确率直接提升,且少一次"编一个不存在的 slug"的机会。
+ * 这是「上下文编译器」的字面实现,也正是召唤式 palette 做不到的:切过去当前上下文就没了。
+ *
+ * ## 边界
+ * · 两个字段都是**闭集内的短标识**,不是自由文本 —— 服务端按闭集校验,不合法就整个丢掉
+ *   (**丢上下文,不丢问题**:少一点上下文只是答得糙,收下一个可控字符串是让攻击面多一条边)。
+ * · 它**参与控制**(会影响分诊出的 scope),所以与 `verbatim` 是相反待遇:
+ *   verbatim 永不参与控制、但可以是任意文本;context 参与控制、故必须是闭集。
+ *   **这条对偶是刻意的,别把它们放宽成同一档。**
+ */
+export interface AskContext {
+  /** 当前频道。值域 = `web/src/nav.ts` 的 NAV_KEYS。 */
+  view: string;
+  /** 当前选中项的 slug(项目 / 领域 / 资源 / 能力原子)。须匹配 `SLUG_RE`。 */
+  selection?: string;
+}
+
 /** profile_ask 的返回。 */
 export interface ConsultResult {
   ok: boolean;

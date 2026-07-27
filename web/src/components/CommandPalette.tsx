@@ -3,15 +3,24 @@ import { ApiError, ask, type AskResult } from "../api";
 import { DOMAINS, GUIDES, type NavKey } from "../nav";
 
 /**
- * Bot = ⌘K 召唤式 command palette(§2)——**不常驻**。它是问系统 + 导航,不是聊天窗。
+ * 导航 palette(⌘P)—— **召唤式**。
+ *
+ * ★ 2026-07-27 拆职:问答搬去了**常驻对话栏**(`ChatRail.tsx`,⌘K)。
+ *   拆的理由不是审美:这两件事的**代价结构完全不同** ——
+ *   导航是确定性的、即时的、不花钱;问答要等模型、要计配额、可能 429。
+ *   合在一个入口里,人每次按下去前都得先在心里分一次类。
+ *   而且旧实现每次打开都 `setQ("")` 清空 —— 对导航是对的(残留查询会把列表过滤空),
+ *   对问答是灾难(上一句答案当场消失)。一个组件满足不了两种寿命。
+ *
+ * 它仍保留一个问答入口作为**降级路径**(窄屏 / 习惯性先敲 ⌘P 再发现想问东西),
+ * 但它没有上下文感知也没有会话 —— 那两样只在对话栏里。
  *
  * 安全语义要摆在人眼前(§9 M5 验收):答案区脚注写死"只来自快照、不含记忆正文与凭据"。
  *   → 原文写的是"不回连私域"。ADR 0072 后面板本身就是穿隧道取数的,那句话作为整体描述已不成立;
  *     但“看不到记忆正文”仍属实(实测:快照全文无 content/excerpt/body 任一字段)。
  *     摆在人眼前的安全声明宁可说得窄,不能说错。
- * 这不是免责声明,是**在告诉创始人这份答案的证据边界在哪** —— 它看不到正文,所以别拿它当记忆检索。
  *
- * a11y:Esc 关 · 焦点陷阱 · 全程键盘可达(M7 再统一过一遍对比度与 reduced-motion)。
+ * a11y:Esc 关 · 焦点陷阱 · 全程键盘可达。
  */
 /**
  * 服务端已用 `error` 码把"为什么没答上来"分好类,这里只翻成人话。
@@ -133,8 +142,8 @@ export function CommandPalette({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={MAX_QUESTION_CHARS}
-            placeholder="问系统 · 导航到哪里..."
-            aria-label="问系统或导航"
+            placeholder="跳到哪里…(问系统请用右侧对话栏 ⌘K)"
+            aria-label="导航或问系统"
             className="w-full border-0 bg-transparent outline-none"
             style={{ color: "var(--ink)" }}
           />
