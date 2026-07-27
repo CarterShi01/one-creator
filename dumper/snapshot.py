@@ -7,6 +7,7 @@
 2. **只能由白名单构造**:本模块不直接把任何底层对象放进快照,一律经 `whitelist`。
 """
 import datetime
+import os
 
 import whitelist as W
 from adapters import focus as A_focus
@@ -20,6 +21,20 @@ from adapters import team as A_team
 from adapters import usage as A_usage
 
 SCHEMA_VERSION = 1
+
+# ★ 跨进程再入保险(2026-07-27 fork bomb 之后加)
+#
+# 那次的环是:snapshot → health → doctor → `python3 cockpit_routes.py` → selftest → snapshot。
+# 已经从两处断开(health 不再调 doctor、doctor 禁止自指 cmd),但那两道都是
+# **对已知路径**的。这一道不看路径:只要你是某次 build 派生出的子进程,就不让你再 build。
+#
+# 用 PID 而不是布尔值:子进程会继承环境变量,比对 PID 才能分清
+# "我继承自祖先的 build"(→ 拒)和"这是我自己设的"(→ 放行,同进程多线程不误伤)。
+_REENTRY_ENV = "OC_SNAPSHOT_BUILD_PID"
+
+
+class SnapshotReentry(RuntimeError):
+    """在一次 snapshot 构建的子进程里又去构建 snapshot。"""
 
 
 def _now():
@@ -60,7 +75,25 @@ def _attn_of(table, slug):
 
 
 def build(board=None, since_event_id=0, generator="brain-dumper", applied_intents=None):
-    """产出一份完整快照。**任何单源失败都不会让本函数抛。**"""
+    """产出一份完整快照。**任何单源失败都不会让本函数抛。**
+
+    例外:检测到跨进程再入时立即抛 `SnapshotReentry` —— 那不是"某个源挂了",
+    是调用拓扑错了,必须大声报而不是静默降级。
+    """
+    owner, mine = os.environ.get(_REENTRY_ENV), str(os.getpid())
+    if owner and owner != mine:
+        raise SnapshotReentry(
+            f"本进程(pid={mine})是 snapshot 构建(pid={owner})派生的子进程,拒绝再次构建。"
+            " 检查是谁在 build 期间拉起了会建 snapshot 的子进程。")
+    os.environ[_REENTRY_ENV] = mine
+    try:
+        return _build(board, since_event_id, generator, applied_intents)
+    finally:
+        if os.environ.get(_REENTRY_ENV) == mine:
+            os.environ.pop(_REENTRY_ENV, None)
+
+
+def _build(board=None, since_event_id=0, generator="brain-dumper", applied_intents=None):
     sources = {}
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)

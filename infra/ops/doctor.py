@@ -14,7 +14,7 @@ check 类型(见 system.yaml 头注释):
   python3 infra/ops/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
-import os, sys, subprocess, time
+import json, os, sys, subprocess, time
 
 try:
     import yaml
@@ -78,20 +78,82 @@ def check_path(rel):
     return ok, f"{rel} {'存在' if ok else '缺失'}"
 
 
-def check_cmd(shell):
-    rc, _ = _sh(f"cd '{REPO}' && " + shell)   # 钉 repo 根:cmd 检查可用 repo 相对路径(cron 从哪跑都一样)
-    return (rc == 0), f"`{shell}` {'rc=0' if rc == 0 else 'rc≠0'}"
+# ── 体检结果落盘 ────────────────────────────────────────────────────────────────
+#
+# 为什么要落盘:座舱快照的 health 源**不该在 HTTP 请求路径上跑这 38 个 check**
+# (12 次 `docker ps` + 一次 `docker exec` 钻进别的容器,最坏 38×timeout)。
+# doctor 本来就要跑(cron),让它顺手把结果写下来,快照改成**读**这份结果 = 一次跑、两处用。
+#
+# 这同时把 2026-07-27 那个递归**从结构上**消灭掉:快照不再调用 doctor,
+# 那条 snapshot → doctor → snapshot 的环就不存在了,而不是靠一条字符串断言拦着。
+STATE_PATH = os.path.join(REPO, "infra", ".state", "health.json")
 
 
-def run_check(check):
-    """→ (state, detail):state ∈ ok|red|skip。"""
+def _write_state(results):
+    try:
+        os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
+        tmp = STATE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"at": time.time(), "results": results}, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, STATE_PATH)      # 原子替换:读侧永远看到完整 JSON,不会读到写一半的
+    except Exception as e:
+        print(f"(体检结果落盘失败,不影响本次输出:{type(e).__name__}: {e})")
+
+
+def check_cmd(shell, timeout=10):
+    rc, _ = _sh(f"cd '{REPO}' && " + shell, timeout=timeout)   # 钉 repo 根:cmd 检查可用 repo 相对路径(cron 从哪跑都一样)
+    return (rc == 0), f"`{shell}` {'rc=0' if rc == 0 else 'rc≠ 0'}"
+
+
+# ★ 自指禁令 —— doctor **不允许**跑任何会构建 snapshot 的东西。
+#
+# 2026-07-27 真实事故:`cockpit-data-endpoint` 的 check 写成了裸跑
+# `python3 brain-mcp/serve/cockpit_routes.py`,而那个模块的 `__main__` 是完整 selftest →
+# `snapshot.build()` → `health.components()` → `doctor.run_check()` → 再跑一遍它。
+# 回到起点 = fork bomb。现场打到 **1763 PIDs / 5.44GiB / 159% CPU**。
+#
+# 为什么是黑名单而不是"修那一条":当时 system.yaml 里的**注释已经写对了**
+# ("探针只碰 /cockpit/health、不测 snapshot 构建本身"),错的是底下那行命令 ——
+# 意图对、实现偏了。靠人读注释拦不住这类错,得让它跑不起来。
+SNAPSHOT_ENTRYPOINTS = (
+    "dumper/dump.py",
+    "dumper/snapshot.py",
+    "/cockpit/snapshot",
+)
+
+
+def _self_referential(shell):
+    """这条 cmd 会不会又跑回 snapshot。命中则拒绝执行。"""
+    s = str(shell)
+    if "cockpit_routes.py" in s and "--health-selftest" not in s:
+        return "cockpit_routes.py 裸跑 = 完整 selftest = 建 snapshot;该用 --health-selftest"
+    for ep in SNAPSHOT_ENTRYPOINTS:
+        if ep in s:
+            return f"命中 snapshot 入口 {ep}"
+    return None
+
+
+def run_check(check, timeout_s=None):
+    """→ (state, detail):state ∈ ok|red|skip。
+
+    `timeout_s`:来自 system.yaml 的**声明级**超时。不写则用 `_sh` 的 10s 默认。
+    为什么要可声明:38 个组件里有快有慢(`docker exec` 进另一个容器跑命令就不快),
+    一刷子 10s 要么把慢的误判成红、要么为了迁就慢的把所有人都拖长。
+    """
     if not check or check == "declared":
         return "skip", "只声明(不检)"
     kind, _, arg = check.partition(":")
+    if kind == "cmd":
+        why = _self_referential(arg)
+        if why:
+            # 标红而不是抛:一条写错的 check 不该带倒整份体检,但必须刺眼到没人能忽略它。
+            return "red", f"☠ 拒绝执行(自指,会递归建 snapshot):{why}"
+        ok, detail = check_cmd(arg, timeout=int(timeout_s or 10))
+        return ("ok" if ok else "red"), detail
     dispatch = {
         "container": check_container, "host-cron": check_host_cron,
         "gateway": check_gateway, "backup-age": check_backup_age,
-        "port": check_port, "path": check_path, "cmd": check_cmd,
+        "port": check_port, "path": check_path,
     }
     fn = dispatch.get(kind)
     if not fn:
@@ -103,15 +165,19 @@ def run_check(check):
 def doctor(system_yaml=None, alert=True):
     sy = system_yaml or os.path.join(REPO, "infra", "system.yaml")
     comps = (yaml.safe_load(open(sy, encoding="utf-8")) or {}).get("components", []) or []
-    reds, lines = [], []
+    reds, lines, results = [], [], {}
     for c in comps:
-        state, detail = run_check((c.get("doctor") or {}).get("check"))
+        spec = c.get("doctor") or {}
+        state, detail = run_check(spec.get("check"), timeout_s=spec.get("timeout_s"))
+        results[str(c.get("name"))] = {"state": state, "detail": detail}
         icon = {"ok": "✓", "red": "✗", "skip": "·"}[state]
         crit = "★" if c.get("critical") else " "
         lines.append(f"{icon}{crit} {c.get('name'):<28} {detail}")
         if state == "red":
             reds.append((c, detail))
     print("\n".join(lines))
+    if system_yaml is None:          # 只有跑真 system.yaml 才落盘(selftest 用临时文件,不该污染)
+        _write_state(results)
     crit_reds = [(c, d) for c, d in reds if c.get("critical")]
     print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(comps)} 组件 · "
           f"{len(reds)} 红(其中 {len(crit_reds)} 关键)")
@@ -129,9 +195,9 @@ def _selftest():
     import tempfile, json
     ok = True
 
-    def chk(n, c):
+    def chk(n, c, got=None):
         nonlocal ok
-        print(("✓" if c else "✗"), n)
+        print(("✓" if c else "✗"), n, "" if c or got is None else f" | got: {got!r}")
         ok = ok and c
 
     # check 分发:path 检真实存在的仓库文件 = ok;不存在 = red;declared = skip
@@ -140,6 +206,32 @@ def _selftest():
     chk("declared → skip", run_check("declared")[0] == "skip")
     chk("空 check → skip", run_check(None)[0] == "skip")
     chk("未知类型 → skip", run_check("bogus:x")[0] == "skip")
+
+    # ── 自指禁令(2026-07-27 fork bomb 的防线)────────────────────────────────
+    # 判据要**证明它真的没执行**,而不只是返回 red:所以挑一条"若执行必 rc=0"的命令,
+    # 断言它照样是 red —— red 只可能来自拒绝,不可能来自执行结果。
+    st, det = run_check("cmd:python3 dumper/dump.py --selftest")
+    chk("cmd 命中 snapshot 入口 → 拒绝执行(标红)", st == "red" and "拒绝执行" in det, (st, det))
+    st, det = run_check("cmd:python3 brain-mcp/serve/cockpit_routes.py")
+    chk("cmd 裸跑 cockpit_routes.py → 拒绝执行", st == "red" and "拒绝执行" in det, (st, det))
+    chk("带 --health-selftest 的不被误伤",
+        _self_referential("python3 brain-mcp/serve/cockpit_routes.py --health-selftest") is None)
+    chk("普通 cmd 不被误伤", _self_referential("test -f README.md") is None)
+
+    # ── 声明级 timeout ────────────────────────────────────────────────────────
+    t0 = time.time()
+    st, _ = run_check("cmd:sleep 5", timeout_s=1)
+    chk("timeout_s=1 能掐断 sleep 5(标红且 <3s 返回)",
+        st == "red" and time.time() - t0 < 3, f"{time.time() - t0:.1f}s")
+
+    # ── 真 system.yaml 里不许再出现自指 check ────────────────────────────────
+    real = (yaml.safe_load(open(os.path.join(REPO, "infra", "system.yaml"), encoding="utf-8"))
+            or {}).get("components", []) or []
+    bad = [c.get("name") for c in real
+           if str((c.get("doctor") or {}).get("check") or "").startswith("cmd:")
+           and _self_referential(str((c.get("doctor") or {}).get("check"))[4:])]
+    chk("真 system.yaml 无自指 check", not bad, bad)
+
     # 假 system.yaml:一个 critical path-red → doctor 返回 1;--no-alert 不发
     d = tempfile.mkdtemp()
     sy = os.path.join(d, "system.yaml")

@@ -64,7 +64,13 @@ components:
     declared_in: infra/ops/doctor.py
     critical: false   # doctor 查别人;它自己断了由 heartbeat/人发现(不做双向依赖)
     doctor: { check: "host-cron:doctor.py" }
-    recovery: { how: "crontab 加行:0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
+    # 两个节奏,别合并(2026-07-27):
+    #   高频只**刷新** infra/.state/health.json 供座舱快照读 → 必须 --no-alert,
+    #                否则一条红会每 15 分钟刷一次 lark。
+    #   每日一次才**告警** → 保留原有行为。
+    # 为什么需要高频那条:座舱的 health 已改成**读**这份结果(不再每个请求现跑 38 个 check),
+    # 没人刷新它就永远是陈的。
+    recovery: { how: "crontab 加两行:*/15 * * * * python3 <repo>/infra/ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
   - name: host-cron-learning-heartbeat
     layer: host
     area: learning
