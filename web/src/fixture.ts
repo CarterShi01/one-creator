@@ -37,12 +37,18 @@ export const fixture = {
     notdoing: ["飞书推送", "秒级实时", "work 看板实时同步"],
   },
 
-  // 领域层(ADR 0076)—— 注意力的**分母**。四条刻意各走一条分支:
-  //   venture  —— 有实际份额 + 高错配(渲染带色的错配)
-  //   amplifier—— **actual_share: null**(私域算不出来)→ 必须显示「—」而不是 0;
-  //                没有这条,「—」那条分支永远没人走过
-  //   health   —— 声明了一等对象但**没有项目在做**(objects_backed: false)→ gap 卡那条分支
-  //   learning —— status: paused(折叠区那条分支)
+  // 领域层(ADR 0076)—— 注意力的**分母**。**七条,与私域 `goal/core/areas.yaml` 一一对应**。
+  //
+  // ★ 不裁成"够跑分支就行"的四条:领域数是**恒定尺寸**本身(ADR 0062 第一约束),
+  //   七个域就是七张卡。fixture 只放四条会让离线态看起来像"这一层还没建完",
+  //   而它恰恰是这一层最该被一眼看见的性质。
+  //
+  // 各自仍分担一条渲染分支:
+  //   venture   —— 有实际份额 + 高错配(带色的错配)
+  //   amplifier —— **actual_share: null**(私域算不出来)→ 显示「—」而不是 0
+  //   network / runway / health —— **配额 0 + 有一等对象但零项目**(objects_backed: false)
+  //                声明先落地、底座还没有 —— 这正是 areas.yaml 迁移纪律要看见的那个洞
+  //   learning  —— status: paused(折叠区那条分支)
   areas: [
     {
       slug: "venture", title: "创业变现", budget: 50,
@@ -64,14 +70,44 @@ export const fixture = {
       projects: ["one-creator"],
     },
     {
-      slug: "health", title: "健康精力", budget: 10,
-      actual_share: 0, mismatch: 10, level: "ok", basis: "cards-only",
+      slug: "growth", title: "认知成长", budget: 30,
+      actual_share: 4.1, mismatch: 25.9, level: "warn", basis: "cards-only",
+      status: "active",
+      objects: ["Goal", "Habit", "Reflection", "Skill"],
+      objects_backed: false,
+      goals: [],
+      projects: [],
+      attention: { severity: "high", note: "占着 30% 配额却没有活目标 —— 要么给它一个目标,要么把配额让出来" },
+    },
+    {
+      slug: "network", title: "人脉渠道", budget: 0,
+      actual_share: 0, mismatch: 0, level: "ok", basis: "cards-only",
+      status: "active",
+      objects: ["Contact", "Touchpoint", "Ask"],
+      objects_backed: false,
+      goals: [],
+      projects: [],
+      attention: { severity: "info", note: "声明了 Contact / Touchpoint / Ask 但没有项目在做 —— 只有名字,没有底座" },
+    },
+    {
+      slug: "runway", title: "财务跑道", budget: 0,
+      actual_share: 0, mismatch: 0, level: "ok", basis: "cards-only",
+      status: "active",
+      objects: ["Runway", "Position", "Threshold"],
+      objects_backed: false,
+      goals: [],
+      projects: [],
+      attention: { severity: "info", note: "声明了 Runway / Position / Threshold 但没有项目在做 —— 只有名字,没有底座" },
+    },
+    {
+      slug: "health", title: "健康精力", budget: 0,
+      actual_share: 0, mismatch: 0, level: "ok", basis: "cards-only",
       status: "active",
       objects: ["Metric", "Habit", "Checkup"],
       objects_backed: false,
       goals: [],
       projects: [],
-      attention: { severity: "high", note: "占着 10% 配额却没有活目标 —— 要么给它一个目标,要么把配额让出来" },
+      attention: { severity: "info", note: "声明了 Metric / Habit / Checkup 但没有项目在做 —— 只有名字,没有底座" },
     },
     {
       slug: "learning", title: "信息摄入", budget: 20,

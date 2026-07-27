@@ -82,6 +82,25 @@ test("目标频道无任何编辑控件(配额不得被被测者修改)", async 
   await expect(section.locator("input, textarea, select"), "配额是控制器,不是数据").toHaveCount(0);
 });
 
+/**
+ * 一等对象必须在**折叠态**就看得见(ADR 0076 裁决 C)。
+ *
+ * `docs/design/opc-cockpit.md` §7 在 2026-06 写下"代码里要先有这些名字,否则前端会退化成
+ * 系统监控面板",而这句预言在 2026-07 的四频道重构里真的应验过一次。
+ * 要点开才看得见的名字等于没有名字 —— 所以这条断言盯的是**默认可见**,不是"存在于 DOM"。
+ */
+test("一等对象在折叠态就可见,且无底座的域标黄", async ({ page }) => {
+  await page.goto("/?v=goals");
+  const venture = page.locator("article").filter({ hasText: "创业变现" }).first();
+  await expect(venture.getByText("Opportunity", { exact: true })).toBeVisible();
+  await expect(venture.getByRole("button", { expanded: false }), "而且它还是折叠着的").toBeVisible();
+
+  // 声明了名字却没有项目在做 —— 这本身是一张 gap 卡,不能静悄悄
+  const network = page.locator("article").filter({ hasText: "人脉渠道" }).first();
+  await expect(network.getByText("Touchpoint", { exact: true })).toBeVisible();
+  await expect(network.getByText("⚠ 只有名字,没有底座")).toBeVisible();
+});
+
 test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) => {
   await page.goto("/?v=goals");
   // 折叠态只回答"这块健不健康",目标是展开才看得到的下一层
@@ -89,7 +108,7 @@ test("领域展开进 URL:两个海拔可深链、可后退", async ({ page }) =
   await expect(tile).toBeVisible();
   await tile.getByRole("button", { expanded: false }).click();
   expect(page.url()).toContain("area=venture");
-  await expect(tile.getByText("一等对象"), "展开后该域的名词必须出现").toBeVisible();
+  await expect(tile.getByText("拿到 3 个外部真实用户"), "展开后该域的目标必须出现").toBeVisible();
 
   await page.goBack();
   await expect(tile.getByRole("button", { expanded: false })).toBeVisible();

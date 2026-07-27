@@ -300,6 +300,44 @@ function AreaTile({
         </span>
       </div>
 
+      {/*
+        一等对象(ADR 0076 裁决 C)—— **折叠态就要看得见**。
+
+        opc-cockpit §7 在 2026-06 写下过一句预言:"代码里要先有这些名字,
+        否则前端会退化成系统监控面板" —— 它在 2026-07 的四频道重构里应验过一次
+        (机会/学习两块消失、一等对象降级成项目内部语汇、从此没在任何 UI 出现)。
+        所以它们**不能藏在展开态里**:要点开才看得见的名字,等于没有名字。
+
+        折叠态放得下是因为它们本来就短(3-6 个大写英文名词),而且恒定尺寸不破 ——
+        一张卡就是一行 chip,不随底下的目标/项目数量变。
+      */}
+      {area.objects.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {area.objects.map((o) => (
+            <span
+              key={o}
+              className="mono rounded-[3px] px-1.5 py-0.5 text-[11px]"
+              style={{
+                border: `1px solid ${area.objects_backed ? "var(--line)" : "var(--warn)"}`,
+                color: area.objects_backed ? "var(--ink-dim)" : "var(--warn)",
+              }}
+              title={
+                area.objects_backed
+                  ? `${o} —— 这个域的一等对象`
+                  : `${o} —— 只有名字,没有项目在实现它`
+              }
+            >
+              {o}
+            </span>
+          ))}
+          {!area.objects_backed && (
+            <span className="text-[11px]" style={{ color: "var(--warn)" }}>
+              ⚠ 只有名字,没有底座
+            </span>
+          )}
+        </div>
+      )}
+
       {/* gap 一句话 —— 卡片的主语。没有缺口就不占这行 */}
       {area.attention && (
         <p className="m-0 text-[12px]" style={{ color: SEVERITY_TONE[area.attention.severity] }}>
@@ -309,29 +347,6 @@ function AreaTile({
 
       {open && (
         <div className="grid gap-2 border-t pt-2" style={{ borderColor: "var(--line)" }}>
-          {/* 一等对象(ADR 0076 裁决 C)—— 这个域里的东西叫什么。
-              名字不先在,前端就会退化成系统监控面板(opc-cockpit §7 的教训)。 */}
-          {area.objects.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                一等对象
-              </span>
-              {area.objects.map((o) => (
-                <span
-                  key={o}
-                  className="mono rounded-[3px] px-1.5 py-0.5 text-[11px]"
-                  style={{
-                    border: `1px solid ${area.objects_backed ? "var(--line)" : "var(--warn)"}`,
-                    color: area.objects_backed ? "var(--ink-dim)" : "var(--warn)",
-                  }}
-                  title={area.objects_backed ? undefined : "只有名字,没有项目在实现它"}
-                >
-                  {o}
-                </span>
-              ))}
-            </div>
-          )}
-
           {goals.length > 0 ? (
             <div className="grid gap-1.5">
               {goals.map((g) => (
