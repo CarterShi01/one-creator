@@ -155,12 +155,77 @@ check(
         p.slug &&
         typeof p.category === "string" &&
         ["t0", "t1", "t2"].includes(p.substrate) &&
-        [p.running, p.blocked, p.ready].every((n) => Number.isInteger(n)),
+        // ★ B5 之后计数是 `number | null` —— null 是**合法且必要**的取值(拿不到)。
+        //   这里只要求"要么三个都是整数,要么三个都是 null":
+        //   你不可能"知道 running 却不知道 blocked",混着出现说明投影逻辑漏了一支。
+        ([p.running, p.blocked, p.ready].every((n) => Number.isInteger(n)) ||
+          [p.running, p.blocked, p.ready].every((n) => n === null)),
     ),
   ),
 );
 
 check("团队 roles 是整数", Number.isInteger(snap.team.roles));
+
+// ── 看板按项目切(brief B5)—— 「拿不到」必须是 null,不是 0 ────────────────────
+// 这是全套里最容易被悄悄改坏的一段:把 null 写成 0,类型不会报错、页面不会崩,
+// 只有 project-learner 会照着一个不存在的 0 开方,而它开的方创始人会真的照做。
+// 五条分支各测一次 —— 尤其最后一条(私域未升级 + 板对不上),它是当初从 0 改成 null 的那一支。
+{
+  const withBoards = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
+  const pipeBoard = withBoards.work_pipeline?.board ?? undefined;
+  withBoards.projects = [
+    { slug: "has-board", board: "b1", remote: false, exposure: "private" },
+    { slug: "absent-board", board: "b-missing", remote: false, exposure: "private" },
+  ];
+  withBoards.boards = {
+    b1: { running: ["1", "2"], blocked: ["3"], ready: [], oldest_blocked_at: null, last_move_at: null },
+  };
+  const cards = (s: BrainSnapshot) =>
+    Object.fromEntries(project(s, []).projects.flatMap((g) => g.projects).map((p) => [p.slug, p]));
+
+  const c1 = cards(withBoards);
+  check(
+    "① 板在快照里 → 计数取该板自己的(不是整仓的)",
+    c1["has-board"]?.running === 2 && c1["has-board"]?.blocked === 1 && c1["has-board"]?.ready === 0,
+  );
+  check(
+    "★ ready 真的是 0 时就该是 0 —— null 不许滥用到\"确实为空\"上",
+    c1["has-board"]?.ready === 0,
+  );
+  check(
+    "② 板不在快照里 → 三个计数全 null(不是 0)",
+    c1["absent-board"]?.running === null &&
+      c1["absent-board"]?.blocked === null &&
+      c1["absent-board"]?.ready === null,
+  );
+
+  const unreachable = JSON.parse(JSON.stringify(withBoards)) as BrainSnapshot;
+  unreachable.boards = null;
+  const c2 = cards(unreachable);
+  check(
+    "③ 看板整体不可达(boards=null)→ 全 null",
+    Object.values(c2).every((p) => p.running === null && p.blocked === null && p.ready === null),
+  );
+
+  // `boards` 这个键**缺席**(私域还没升级)才回落旧逻辑 —— 与 null 语义不同,别混。
+  const legacy = JSON.parse(JSON.stringify(withBoards)) as BrainSnapshot;
+  delete (legacy as { boards?: unknown }).boards;
+  legacy.projects = [
+    { slug: "mine", board: pipeBoard, remote: false, exposure: "private" },
+    { slug: "not-mine", board: "somewhere-else", remote: false, exposure: "private" },
+  ];
+  const c3 = cards(legacy);
+  check(
+    "④ 私域未升级 + 板对得上 → 回落到整仓 pipeline 计数",
+    Number.isInteger(c3["mine"]?.running) && Number.isInteger(c3["mine"]?.blocked),
+  );
+  check(
+    "⑤ 私域未升级 + 板对不上 → null(★ 旧逻辑这里给 0,那是错的)",
+    c3["not-mine"]?.running === null &&
+      c3["not-mine"]?.blocked === null &&
+      c3["not-mine"]?.ready === null,
+  );
+}
 
 // ── 两个海拔(ADR 0076)—— 用**合成快照**测,因为 fixture 未必带这两层 ──────────
 // 这一组盯的是"配额住领域、目标不再持有它"这条裁决:一旦有人把 budget 挪回 goal,
