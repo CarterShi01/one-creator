@@ -43,6 +43,24 @@
 
 ---
 
+## 基础数据存储与灾备（未来）
+
+- **基础业务数据从 Git 文件迁到数据库 authority，并定时备份到 `oc-cockpit-bus`**:当前 Goal/Project/
+  WorkItem/Team/Infra 等基础业务数据仍有相当部分以 YAML/JSON/Git 文件充当运行真相；未来应先盘点边界，
+  再迁为数据库唯一 authority（SQLite/Postgres 按并发、部署与恢复实测选型），不长期双写。代码、协议、
+  migration 与设计文档仍留主仓 Git；人读文件至多是数据库生成的 export/seed，不再被运行时反向当真相。
+  定时灾备使用数据库原生的一致性 snapshot/logical dump（不得直接复制 live SQLite/WAL），附 schema version、
+  manifest、checksum，压缩并在本地加密后推到私有 `oc-cockpit-bus` 的专用 backup 分支/路径；加密密钥留在
+  Git 外，访问继续使用 repo-scoped deploy key。bus 在这里**只是一份离线备份介质**，不得恢复为 Cockpit
+  在线读写主路、陈数据 fallback 或第二 authority。必须同时定义有界保留策略（日/周/月轮转与体积上限）、
+  备份失败告警、定期 restore drill，以及恢复后 schema/行数/checksum/关键查询验收；Git 对大二进制与高频
+  备份不合适，设计阶段需用真实数据量验证，超阈值时由对象存储承载 payload、bus 只存加密 manifest/ref。
+  状态:📌 已记·待设计 · 归属:architect/infra-manager/dev · 堵点:数据域盘点、DB 选型、敏感度分级、
+  RPO/RTO、保留周期与真实体积均未冻结 · 下一步:写 ADR/brief → 列出现有文件 authority 与迁移顺序 →
+  做“一域数据库化 + backup → 空库 restore”狗粮试点，再决定是否吸收现有 `kanban.db` 无备份项。
+
+---
+
 ## 目标层 / 组合层治理(ADR 0073-0075)
 
 - **project-learner 的"判断质量"验收待补跑**:B1(goal 声明层)· B2(project-ops 机械脊柱)·
