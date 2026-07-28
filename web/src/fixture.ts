@@ -272,13 +272,13 @@ export const fixture = {
 
   records: [
     {
-      receipt_id: "cmd-20260728-003",
+      receipt_id: "run:one-creator:9010",
       type: "run",
       at: "2026-07-28T09:50:00+08:00",
-      actor: "cockpit",
-      outcome: "staged",
+      actor: "dev",
+      outcome: "completed",
       targets: [{ label: "project://one-creator", href: "project://one-creator" }],
-      evidence: [{ label: "kanban://one-creator/321", href: "kanban://one-creator/321" }],
+      evidence: [{ label: "kanban://one-creator/322#run-9010", href: "kanban://one-creator/322#run-9010" }],
     },
     {
       receipt_id: "cmd-20260728-002",

@@ -23,6 +23,7 @@ import { intentToolCall } from "./intent-tool.js";
 import { runReceiptFromResult, runToolCall } from "./run-tool.js";
 import {
   answerRecord,
+  acceptRecordSource,
   changeRecord,
   intentRecord,
   persistRecord,
@@ -503,12 +504,22 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/intent") {
-    const checked = accept((await readBody(req)) as Record<string, unknown>);
+    const body = (await readBody(req)) as Record<string, unknown>;
+    const checked = accept(body);
     if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
+    const source = acceptRecordSource(body.source_ref);
+    if (!source.ok) return send(res, 400, { error: "bad_source_ref", detail: source.reason });
+    if (source.ref && checked.intent.target !== "memory") {
+      return send(res, 400, { error: "bad_source_ref", detail: "source_ref 只用于 project memory 候选" });
+    }
 
     try {
       const out = await applyCheckedIntent(checked.intent);
-      const audit = await appendAudit(intentRecord(checked.intent, evidenceFor(checked.intent)));
+      const evidence = [
+        ...evidenceFor(checked.intent),
+        ...(source.ref ? [{ label: source.ref, href: source.ref }] : []),
+      ];
+      const audit = await appendAudit(intentRecord(checked.intent, evidence));
       return send(res, 200, { id: checked.intent.id, state: "applied", result: out, audit });
     } catch (e) {
       // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。

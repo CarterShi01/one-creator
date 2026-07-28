@@ -85,6 +85,45 @@ test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page 
   await expect(page.getByText(/不会用旧会话补出状态/)).toBeVisible();
 });
 
+test("完成 Run 只生成记忆候选:人写结论后才落 project memory,并回链原回执", async ({ page }) => {
+  let submitted: Record<string, unknown> | null = null;
+  await page.route("**/api/intent", async (route) => {
+    submitted = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: "it-memory-from-run",
+        state: "applied",
+        audit: {
+          state: "recorded",
+          receipt_id: "it-memory-from-run",
+          ref: { label: "records://it-memory-from-run", href: "records://it-memory-from-run" },
+        },
+      }),
+    });
+  });
+
+  await page.goto("/?v=records");
+  await page.getByRole("button", { name: "沉淀为项目记忆" }).click();
+  await expect(page.getByRole("dialog", { name: "记一条到大脑" })).toBeVisible();
+  await expect(page.getByLabel("写到哪个项目的记忆")).toHaveValue("one-creator");
+  await expect(page.getByLabel("标题")).toHaveValue("Run run:one-creator:9010 复盘");
+  await expect(page.getByRole("button", { name: /records:\/\/run:one-creator:9010/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "确认应用" })).toBeDisabled();
+
+  const conclusion = "部署类 Run 必须把恢复命令与可执行验收写进同一份交接。";
+  await page.getByLabel("正文").fill(conclusion);
+  await page.getByRole("button", { name: "确认应用" }).click();
+  await expect(page.getByText("已应用 · it-memory-from-run")).toBeVisible();
+  expect(submitted).toMatchObject({
+    target: "memory",
+    slug: "one-creator",
+    content: conclusion,
+    source_ref: "records://run:one-creator:9010",
+  });
+});
+
 test("显式项目复盘不会让 LLM 自由选择 profile,回答标明私域来源", async ({ page }) => {
   await page.route("**/api/ask", async (route) => {
     await route.fulfill({

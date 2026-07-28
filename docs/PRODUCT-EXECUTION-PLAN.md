@@ -52,15 +52,15 @@ one-creator/
 | P2 | 双层咨询 Intent Rail | 是 | 快速回答/私域咨询可显式选择且来源可见 |
 | P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
 | P4 | Runs read-model 与派/控 | **P4A–P4D 已实现** | 只读投影 Hermes;单卡可确认落板;依赖邻域可深链 |
-| P5 | Records 与记忆接缝 | **P5A/P5B + P5C 终态回执已实现;记忆候选待做** | 回执可审计,记忆不吞 runlog |
+| P5 | Records 与记忆接缝 | **P5A–P5C 已实现;全局上浮门延期** | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
 分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
 P5A 权威 Records 索引与 P5C 终态 Run 回执已在 one-creator 分支重放到最新 master
-(`0fef03d`);P5B 读面与回答/变更/落卡审计已实现。P4D Run 详情已实现真实
-前驱/当前/后继邻域与深链。剩余 P5 工作是“完成回执 → project memory 候选 → 人确认写入”;
-没有建立本地数据库、第二套看板或 runlog 正文仓。
+(`acdd8b6`);P5B 读面与回答/变更/落卡审计已实现。P4D Run 详情已实现真实
+前驱/当前/后继邻域与深链。P5C 已闭合“完成回执 → project memory 候选 → 人写结论并确认 →
+memory 回执反链原 Run”。没有建立本地数据库、第二套看板或 runlog 正文仓。
 
 ## 3. P0 — 契约先行
 
@@ -421,7 +421,8 @@ web/src/components/RunTimeline.tsx
 
 ### 8.2 one-creator 前置
 
-长期 Records 需要 `runlog` 或等价的权威索引。当前 one-creator 已明确 runlog 尚未实现,所以 P5 可能被它阻塞。
+长期 Records 需要 `runlog` 或等价的权威索引。P5A 已落 metadata-only 权威索引,
+因此审计面不再被 runlog 阻塞;完整对话/运行正文归档仍等待 one-creator 的 runlog-export。
 
 要求的最小接口是**索引**,不是正文出境:
 
@@ -449,10 +450,11 @@ receipt id / type / timestamp / actor / target refs / outcome / evidence refs / 
 - Records 页面 newest-first 展示类型/时间/actor/outcome 与语义引用,不消费 sessionStorage 历史。
 - Hermes 原生 `task_runs` 是终态权威:`completed→completed`,`reclaimed→canceled`,
   执行故障→`failed`;`blocked` 不伪装终态。同步由 no-agent housekeeping cron 幂等完成。
+- completed Run 才出现 project memory 候选;项目与 `records://` 来源自动钉住,正文保持空。
+  用户写结论并确认后复用 `memory_write`;memory 变更回执反链原 Run receipt,不复制 result/summary。
 
-剩余记忆接缝:
+刻意延期到 one-creator 记忆层:
 
-- 完成回执提出“记住什么”候选,用户确认后走现有 project memory 写路径。
 - runlog-export 与 global selected memory 上浮门仍按 one-creator memory brief 待建;Records 不替代它们。
 
 ## 9. P6 — 合作伙伴与手机

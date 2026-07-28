@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { submitIntent, type IntentDraft } from "../api";
 import type { AuditStatus } from "../../../contract/receipt";
 import { AuditStatusView } from "./AuditStatus";
+import { RefLink } from "./RefLink";
 
 /**
  * team / memory 的结构化快捷撰写器。ADR-0072 后写入走隧道同步应用;
@@ -16,6 +17,7 @@ export interface ComposerDraft {
   slug?: string;
   title?: string;
   content?: string;
+  sourceRef?: string;
 }
 
 export function IntentComposer({
@@ -78,6 +80,7 @@ export function IntentComposer({
         content: content.trim(),
         slug: needsSlug ? slug : undefined,
         title: title.trim() || undefined,
+        source_ref: needsSlug ? draft?.sourceRef : undefined,
       });
       setState({ kind: "sent", id: res.id, audit: res.audit });
       if (res.audit?.state === "recorded") onRecordWritten?.();
@@ -170,6 +173,13 @@ export function IntentComposer({
                   </select>
                 )}
               </div>
+
+              {needsSlug && draft?.sourceRef && (
+                <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--muted)" }}>
+                  <span>来源</span>
+                  <RefLink refItem={{ label: draft.sourceRef, href: draft.sourceRef }} />
+                </div>
+              )}
 
               <input
                 value={title}

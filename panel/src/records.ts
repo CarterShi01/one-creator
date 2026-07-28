@@ -11,8 +11,21 @@ import { signInteraction, verifyInteractionSignature } from "./interaction-signa
 
 const RETRY_DOMAIN = { kind: "record-retry", version: 1 };
 const RECORD_SCHEMES = new Set([
-  "snapshot", "profile", "intent", "kanban", "repo", "brain-mcp", "memory",
+  "snapshot", "profile", "intent", "kanban", "repo", "brain-mcp", "memory", "records",
 ]);
+const RECORD_SOURCE = /^records:\/\/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+export type RecordSourceCheck =
+  | { ok: true; ref?: string }
+  | { ok: false; reason: string };
+
+export function acceptRecordSource(raw: unknown): RecordSourceCheck {
+  if (raw == null) return { ok: true };
+  if (typeof raw !== "string" || !RECORD_SOURCE.test(raw)) {
+    return { ok: false, reason: "source_ref 只允许 records://<receipt-id>,且不能带查询参数" };
+  }
+  return { ok: true, ref: raw };
+}
 
 function unique(values: string[]): string[] {
   return [...new Set(values)];

@@ -232,8 +232,9 @@ Graph Engineering 在这里的落点是**当前节点附近的关键路径**,不
 
 **可用性边界:**P5A/P5B 已落 metadata-only 权威索引:one-creator 保存 receipt id/type/time/actor/outcome
 与语义引用,Cockpit 跨刷新只读投影;浏览器 sessionStorage 仍不是历史真相。它不等于 runlog:
-回答、卡片、result 与记忆正文继续留在原系统。当前已覆盖回答、声明应用与 Run 落卡;
-Run 完成/失败回执及“沉淀为记忆”候选仍属 P5C,没有源头证据前不由 panel 推断。
+回答、卡片、result 与记忆正文继续留在原系统。当前已覆盖回答、声明应用、Run 落卡与
+Hermes `task_runs` 终态回执。completed Run 可生成 project memory 候选,但正文必须由人填写并确认;
+memory 回执只用 `records://` 反链来源,不把 Run 正文复制进记忆或 Records。
 
 ### 4.4 地图
 

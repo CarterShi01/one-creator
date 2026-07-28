@@ -1,4 +1,4 @@
-import { CircleAlert, FilePenLine, History, MessageSquareText, Play } from "lucide-react";
+import { BookMarked, CircleAlert, FilePenLine, History, MessageSquareText, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { RecordProjection } from "../../../contract/receipt";
 import { DomainHeading } from "./DomainBits";
@@ -28,7 +28,31 @@ function localTime(value: string): string {
     : date.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-export function RecordsDomain({ records }: { records: RecordProjection[] | null }) {
+export interface MemoryCandidate {
+  project: string;
+  sourceRef: string;
+  title: string;
+}
+
+function memoryCandidate(record: RecordProjection): MemoryCandidate | null {
+  if (record.type !== "run" || record.outcome !== "completed") return null;
+  const target = record.targets.find((ref) => ref.href.startsWith("project://"));
+  const project = target?.href.slice("project://".length) ?? "";
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) return null;
+  return {
+    project,
+    sourceRef: `records://${record.receipt_id}`,
+    title: `Run ${record.receipt_id} 复盘`,
+  };
+}
+
+export function RecordsDomain({
+  records,
+  onRemember,
+}: {
+  records: RecordProjection[] | null;
+  onRemember?: (candidate: MemoryCandidate) => void;
+}) {
   if (records == null) {
     return (
       <section className="grid gap-3.5">
@@ -66,6 +90,7 @@ export function RecordsDomain({ records }: { records: RecordProjection[] | null 
       <section className="grid gap-2" aria-label="回执历史">
         {records.map((record) => {
           const { Icon, label } = TYPE[record.type];
+          const candidate = memoryCandidate(record);
           return (
             <article key={record.receipt_id} className="oc-run-row" data-record-type={record.type}>
               <div className="min-w-0">
@@ -86,6 +111,12 @@ export function RecordsDomain({ records }: { records: RecordProjection[] | null 
                 {record.targets.map((ref) => <RefLink key={`target:${ref.href}`} refItem={ref} />)}
                 {record.evidence.map((ref) => <RefLink key={`evidence:${ref.href}`} refItem={ref} />)}
                 {record.memory && <RefLink refItem={record.memory} />}
+                {candidate && onRemember && (
+                  <button type="button" className="oc-btn" onClick={() => onRemember(candidate)}>
+                    <BookMarked size={13} aria-hidden />
+                    沉淀为项目记忆
+                  </button>
+                )}
               </div>
             </article>
           );

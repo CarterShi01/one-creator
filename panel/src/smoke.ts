@@ -9,8 +9,10 @@ import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { runReceiptFromResult, runToolCall } from "./run-tool.js";
 import {
+  acceptRecordSource,
   answerRecord,
   changeRecord,
+  intentRecord,
   persistRecord,
   runRecord,
   signRecordRetry,
@@ -391,6 +393,19 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
       && !verifyRecordRetry(secret, pending.retry_token, { ...pending.record, outcome: "failed" }));
     check("Records:重签结果稳定", signRecordRetry(secret, pending.record) === pending.retry_token);
   }
+
+  check("Records:memory 来源只接受稳定 records ref",
+    acceptRecordSource("records://run:one-creator:17").ok
+    && !acceptRecordSource("https://evil.test/?token=secret").ok
+    && !acceptRecordSource("records://run:one-creator:17?secret=x").ok);
+  const linkedMemory = intentRecord(
+    { id: "it-memory", target: "memory", op: "upsert", slug: "one-creator", scope: "project",
+      content: "结论", title: null, category: null, division: null, area: null,
+      submitted_at: "2026-07-28T10:03:00+08:00" },
+    [{ href: "brain-mcp://memory/one-creator" }, { href: "records://run:one-creator:17" }],
+  );
+  check("Records:memory 回执保留原 Run receipt 证据",
+    linkedMemory.evidence_refs.includes("records://run:one-creator:17"));
 }
 
 // 配额闸:用假时钟测,不靠 sleep —— 靠等的测试最后都会被人删掉。

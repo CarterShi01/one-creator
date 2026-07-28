@@ -191,6 +191,8 @@ export interface IntentDraft {
   division?: string;
   /** team 必填:resource | role —— 决定改哪份声明。 */
   scope?: "resource" | "role";
+  /** memory candidate provenance; panel only accepts a stable records:// receipt ref. */
+  source_ref?: string;
 }
 
 /**

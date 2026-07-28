@@ -172,7 +172,17 @@ export function Shell({
               onOpenRun={openRun}
             />
           )}
-          {active === "records" && <RecordsDomain records={snapshot.records} />}
+          {active === "records" && (
+            <RecordsDomain
+              records={snapshot.records}
+              onRemember={(candidate) => setComposer({
+                target: "memory",
+                slug: candidate.project,
+                title: candidate.title,
+                sourceRef: candidate.sourceRef,
+              })}
+            />
+          )}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <MapDomain
               kind={active === "map" ? mapKind : active as DomainKey}
