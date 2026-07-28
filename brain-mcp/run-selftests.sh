@@ -42,6 +42,7 @@ else
   VENDOR_FREE+=(selftest_task_policy selftest_task_store)
   VENDOR_FREE+=(selftest_task_authorities selftest_task_runtime selftest_task_api)
   VENDOR_FREE+=(selftest_task_direct_e2e)
+  VENDOR_FREE+=(selftest_task_hermes_adapter)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

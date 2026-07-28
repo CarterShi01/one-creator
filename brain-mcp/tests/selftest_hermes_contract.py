@@ -14,6 +14,7 @@ Run:  python3 brain-mcp/selftest_hermes_contract.py
 import inspect
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -39,7 +40,8 @@ CONTRACT_SYMBOLS = [
 ]
 # 关键参数名(OC 按名传;rename 即破契约 → 红)
 CONTRACT_PARAMS = {
-    "create_task": ["title", "body", "assignee", "parents", "board", "initial_status"],
+    "create_task": ["title", "body", "assignee", "created_by", "idempotency_key",
+                    "parents", "board", "initial_status"],
     "claim_task": ["claimer"],
     "complete_task": ["result", "expected_run_id"],
     "block_task": ["reason", "expected_run_id"],
@@ -90,6 +92,16 @@ _hn_imports = sum(1 for ln in _hn.splitlines() if ln.strip().startswith("from he
 check("hermes_native.py 持有唯一的 from hermes_cli import kanban_db(其余全经它)",
       _hn_imports == 1, f"实际 import 行数={_hn_imports}")
 
+# P6 binding saga: OC adapter may only reach Hermes through kanban_tools, whose
+# marker create/lookup surface is statically present even on vendor-free CI.
+_kt_path = next((os.path.join(r, "kanban_tools.py") for r, _d, fs in os.walk(BRAIN)
+             if "kanban_tools.py" in fs and "native" in r), "")
+_kt = _src(_kt_path)
+check("P6 marker create 经原生 created_by+idempotency_key",
+    "created_by=created_by" in _kt and "idempotency_key=idempotency_key" in _kt)
+check("P6 recovery lookup find_by_created_by 在唯一 Kanban 反腐面",
+    re.search(r"^def\s+find_by_created_by\b", _kt, re.M) is not None)
+
 # ── 运行档:vendor 在场才跑(签名契约 + 事务冒烟 + CLI 契约)──────────────────────
 try:
     sys.path.insert(0, HERE)
@@ -136,7 +148,7 @@ if kb is not None:
         check("事务冒烟:claim→run-id 守卫→complete 全对", False, f"异常:{e}")
 
 # ── CLI 契约(hermes chat 在 PATH 才跑):给 ADR 0033 步② 新公开依赖兜底 ─────────────
-_hermes = subprocess.run(["sh", "-c", "command -v hermes"], capture_output=True, text=True).returncode == 0
+_hermes = shutil.which("hermes") is not None
 if _hermes:
     h = subprocess.run(["hermes", "chat", "--help"], capture_output=True, text=True)
     flags_ok = h.returncode == 0 and "-q" in h.stdout and ("-Q" in h.stdout or "--quiet" in h.stdout)

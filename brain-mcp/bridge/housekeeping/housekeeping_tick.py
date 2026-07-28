@@ -26,7 +26,15 @@ import housekeeping as HK  # noqa: E402
 import kanban_tools as K  # noqa: E402
 
 
-def run_all(board=None, known_boards=None, sweep=None):
+def _reconcile_tasks():
+    try:
+        import task_reconcile
+        return task_reconcile.reconcile()
+    except Exception as error:  # noqa: BLE001 -- legacy board maintenance remains available
+        return {"ok": False, "error": "%s: %s" % (type(error).__name__, str(error)[:180])}
+
+
+def run_all(board=None, known_boards=None, sweep=None, task_reconcile=None):
     """Sweep one explicit board, or every known board when omitted."""
     sweeper = sweep or HK.sweep
     if board:
@@ -36,9 +44,11 @@ def run_all(board=None, known_boards=None, sweep=None):
         if not targets:
             targets = [None]  # legacy/default board fallback
     results = [sweeper(board=target) for target in targets]
+    tasks = (task_reconcile or _reconcile_tasks)()
     return {"count": len(results), "ok": all(
-        (item.get("records") or {}).get("ok") is not False for item in results),
-        "boards": results}
+        (item.get("records") or {}).get("ok") is not False for item in results)
+        and tasks.get("ok") is not False,
+        "boards": results, "tasks": tasks}
 
 
 def main():

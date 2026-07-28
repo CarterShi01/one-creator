@@ -4,11 +4,15 @@ from dataclasses import dataclass
 import copy
 import os
 
+import _repo
 import surface as surface_gate
 import task_policy as policy
 from task_authorities import AuthoritySnapshot
-from task_errors import NotAllowed, TaskNotCancelable, TaskNotFound, ValidationError
+from task_errors import Conflict, NotAllowed, TaskNotCancelable, TaskNotFound, ValidationError
 from task_store import EXTENSION_URI, TERMINAL_STATES, TaskStore
+
+
+task_api = _repo.task_api()
 
 
 def _refs(value):
@@ -106,12 +110,29 @@ class TaskScope:
 
 
 class TaskRuntime:
-    def __init__(self, scope, store=None, authority=None):
+    def __init__(self, scope, store=None, authority=None, backend_adapters=None):
         self.scope = scope
         self._store = store
         self.authority = authority or AuthoritySnapshot(
             scope.allowed_surface_refs,
         )
+        self.backend_adapters = (self._default_backend_adapters()
+                     if backend_adapters is None else backend_adapters)
+
+    def _default_backend_adapters(self):
+        adapters = {}
+        if ("infra://hermes-kanban" in self.authority.backends
+            and "infra://hermes-kanban" in self.scope.allowed_backend_refs):
+            from hermes_backend import HermesTaskBackend
+
+            def board_resolver(project_ref):
+                project = self.authority.projects[project_ref]
+                return project.get("board") or project_ref[len("project://"):]
+
+            adapters["infra://hermes-kanban"] = HermesTaskBackend(
+                board_resolver=board_resolver,
+                assignee=os.environ.get("OC_HERMES_TASK_ASSIGNEE", "cto"))
+        return adapters
 
     @property
     def store(self):
@@ -148,8 +169,6 @@ class TaskRuntime:
              reference_task_ids=None):
         request_extension = copy.deepcopy(request_extension or {"tracking": "auto"})
         try:
-            from task.materialize import api as task_api
-
             task_api.validate_extension("sendMessageRequestMetadata", request_extension)
         except Exception as error:
             if isinstance(error, ValidationError):
@@ -166,8 +185,6 @@ class TaskRuntime:
             if candidate_message.get("referenceTaskIds") not in (None, refs):
                 raise ValidationError("Message referenceTaskIds do not match request")
             candidate_message["referenceTaskIds"] = refs
-        from task.materialize import api as task_api
-
         message_errors = task_api.validate_core_document("Message", candidate_message)
         if message_errors:
             raise ValidationError("invalid A2A Message: %s" % "; ".join(message_errors))
@@ -206,13 +223,31 @@ class TaskRuntime:
             self.scope.allowed_backend_refs,
             self.scope.allowed_surface_refs,
         )
+        backend_ref = (extension.get("execution") or {}).get("backendRef")
+        if backend_ref is not None and backend_ref not in self.backend_adapters:
+            raise NotAllowed("Task backend adapter is not available")
         for dependency_ref in extension.get("dependencyTaskRefs") or []:
             self._visible(self.store.get(dependency_ref[len("task://"):]))
         task = self.store.create(self.scope.principal, candidate_message, metadata, context_id)
+        if backend_ref is not None:
+            task = self.backend_adapters[backend_ref].bind(self.store, task["id"])["task"]
         return {"kind": "task", "tracked": True, "task": task}
 
     def get(self, task_id, history_length=0, include_artifacts=False):
-        return self._visible(self.store.get(task_id, history_length, include_artifacts))
+        task = self._visible(self.store.get(task_id, history_length, include_artifacts))
+        backend_ref = ((task.get("metadata") or {}).get(EXTENSION_URI) or {}).get("execution", {}).get(
+            "backendRef")
+        adapter = self.backend_adapters.get(backend_ref)
+        if adapter is not None:
+            try:
+                if backend_ref in self.scope.allowed_backend_refs:
+                    adapter.bind(self.store, task_id)
+                else:
+                    adapter.sync(self.store, task_id)
+                task = self.store.get(task_id, history_length, include_artifacts)
+            except Conflict:  # another sync won the CAS; local Task truth remains readable
+                pass
+        return self._visible(task)
 
     def list(self, context_id=None, state=None, page_size=50, page_token=None, updated_after=None):
         if self.scope.cockpit:
@@ -227,13 +262,21 @@ class TaskRuntime:
             page_size=page_size, page_token=page_token, updated_after=updated_after)
 
     def cancel(self, task_id, reason=None, expected_revision=None):
-        task = self.get(task_id)
+        task = self._visible(self.store.get(task_id))
         if task["status"]["state"] in TERMINAL_STATES:
             raise TaskNotCancelable("terminal Task cannot be canceled")
         extension = task["metadata"][EXTENSION_URI]
         allowed = self.scope.cockpit or extension.get("assignedAgentRef") == self.scope.effective_agent_ref
         if not allowed:
             raise TaskNotFound("Task not found")
+        backend_ref = extension.get("execution", {}).get("backendRef")
+        adapter = self.backend_adapters.get(backend_ref)
+        if backend_ref is not None:
+            if adapter is None or backend_ref not in self.scope.allowed_backend_refs:
+                raise NotAllowed("Task backend adapter is not available")
+            result = adapter.cancel(self.store, task_id, reason, expected_revision)
+            updated_task = result["task"] if "task" in result else result
+            return {"task": updated_task, "revision": updated_task["revision"]}
         return self.store.cancel(task_id, self.scope.effective_agent_ref or self.scope.principal,
                                  reason, expected_revision)
 
@@ -242,7 +285,32 @@ class TaskRuntime:
             raise TaskNotFound("Task not found")
         task = self.store.get(task_id)
         policy.authorize_executor(task["metadata"], EXTENSION_URI, self.scope.effective_agent_ref)
+        if (task["metadata"][EXTENSION_URI].get("execution") or {}).get("backendRef") is not None:
+            raise NotAllowed("backend Tasks are executed through their native adapter")
         return task
+
+    def sync_backend(self, task_id):
+        task = self.get(task_id)
+        backend_ref = (task["metadata"][EXTENSION_URI].get("execution") or {}).get("backendRef")
+        adapter = self.backend_adapters.get(backend_ref)
+        if adapter is None or backend_ref not in self.scope.allowed_backend_refs:
+            raise NotAllowed("Task backend adapter is not available")
+        return adapter.sync(self.store, task_id)
+
+    def legacy_tasks(self):
+        if not self.scope.cockpit:
+            raise NotAllowed("legacy Task projection is cockpit-only")
+        adapter = self.backend_adapters.get("infra://hermes-kanban")
+        if adapter is None:
+            return []
+        tasks = []
+        for project_ref in sorted(self.scope.visible_project_refs):
+            project = self.authority.projects.get(project_ref)
+            if not project:
+                continue
+            board = project.get("board") or project_ref[len("project://"):]
+            tasks.extend(adapter.legacy_tasks(board, project_ref))
+        return tasks
 
     def claim(self, task_id, expected_revision):
         self._executor_task(task_id)

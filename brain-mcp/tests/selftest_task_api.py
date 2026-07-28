@@ -13,12 +13,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
 sys.path.insert(0, BRAIN)
 import _paths  # noqa: F401,E402
+import _repo  # noqa: E402
 import task_api  # noqa: E402
 import task_policy as policy  # noqa: E402
 from task_authorities import AuthoritySnapshot  # noqa: E402
 from task_runtime import TaskRuntime, TaskScope  # noqa: E402
 from task_store import TaskStore  # noqa: E402
-from task.materialize import api as contract_api  # noqa: E402
+contract_api = _repo.task_api()
 
 
 class FakeMCP:

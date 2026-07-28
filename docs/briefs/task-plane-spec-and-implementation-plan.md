@@ -1,6 +1,6 @@
 # Task Plane —— A2A-native Task 协议与跨仓迁移实施计划
 
-> **状态:P0-P5 已完成;P6 Hermes adapter 起尚未实施,生产运行路径未变。**
+> **状态:P0-P6 已完成;Hermes adapter/legacy projection 已实现并由 compose 显式开关,尚未部署,生产运行路径未变。**
 >
 > **给谁**:后续逐阶段实施的 architect/dev。本文负责“怎么落”;架构与不变量的权威是
 > [`docs/design/task-plane.md`](../design/task-plane.md),决策增量是
@@ -340,6 +340,13 @@ Agent A → task_send(target B) → B task_list/claim → report/artifact/comple
 
 ## 9. P6 —— Hermes adapter 与 legacy 迁移
 
+> **实施结果:**Brain-owned Task 以 `created_by=oc-task:<task-id>` 可恢复绑定 Card;并发 submit
+> 由 Task Store 单写事务串行化;Card/Run/Event 投影回 Task/TaskAttempt。adapter 写路径仅在
+> `OC_TASK_ENABLED_BACKEND_REFS` 显式允许时开放;orchestrator 与 no-agent housekeeping 分别显式
+> opt-in,thin 面保持关闭。housekeeping 负责 deterministic reconcile。
+> active 非 OC Card 只生成虚拟 legacy Task,不批量写入 Task Store。`team_commit` 保持兼容,
+> 等 P7 消费观测后再迁移。
+
 ### 9.1 新 Task 绑定 Hermes
 
 - orchestrate Task 可选择 `infra://hermes-kanban`;
@@ -349,7 +356,7 @@ Agent A → task_send(target B) → B task_list/claim → report/artifact/comple
 - Hermes Card/Run/Event 映射到 Task status/OC substate/evidence;
 - run-id 晚到完成仍由原子守卫拒绝,再转成 Task conflict event。
 
-adapter import 铁律:`brain-mcp/native/task/backends/hermes.py` 只能经既有
+adapter import 铁律:`brain-mcp/native/task/backends/hermes_backend.py` 只能经既有
 `native/hermes_native.py`/`native/kanban/kanban_tools.py` 调 Hermes,不得新增任何
 `from hermes_cli import kanban_db` 站点。`selftest_hermes_contract.py` 继续守唯一反腐门。
 

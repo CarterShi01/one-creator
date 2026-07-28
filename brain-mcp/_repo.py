@@ -18,6 +18,7 @@ diff 变成不可读的一大坨。本模块目前只服务从 dumper 迁入的�
 """
 import os
 import sys
+import importlib
 import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,14 +60,40 @@ def ensure_infra_ops():
         raise RuntimeError("infra/ops 不存在")
 
 
-def ensure_task_protocol():
-    """Expose only the public ``task.materialize.api`` package boundary."""
-    if REPO not in sys.path:
-        sys.path.insert(0, REPO)
+def task_api():
+    """Load the Task protocol package without claiming Brain's ``task`` name."""
+    cache_key = "oc_task_protocol_api"
+    if cache_key in _PUBLIC_APIS:
+        return _PUBLIC_APIS[cache_key]
+    package_name = "oc_task_protocol"
+    package_dir = os.path.join(REPO, "task")
+    package_path = os.path.join(package_dir, "__init__.py")
+    if not os.path.isfile(package_path):
+        raise RuntimeError("Task protocol package is missing: %s" % package_path)
+    package = sys.modules.get(package_name)
+    if package is None:
+        spec = importlib.util.spec_from_file_location(
+            package_name, package_path, submodule_search_locations=[package_dir])
+        if spec is None or spec.loader is None:
+            raise RuntimeError("Task protocol package cannot be loaded: %s" % package_path)
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[package_name] = package
+        try:
+            spec.loader.exec_module(package)
+        except Exception:
+            sys.modules.pop(package_name, None)
+            raise
     try:
-        from task.materialize import api  # noqa: F401
+        api = importlib.import_module(package_name + ".materialize.api")
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(f"task.materialize.api 不可达:{type(e).__name__}: {e}")
+    _PUBLIC_APIS[cache_key] = api
+    return api
+
+
+def ensure_task_protocol():
+    """Compatibility name for callers that only need the public Task API."""
+    return task_api()
 
 
 def _public_api(alias, *parts):

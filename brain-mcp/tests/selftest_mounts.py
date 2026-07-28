@@ -66,6 +66,7 @@ DECLARATION_DIRS = {
     "goal": "intent/control/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator",)
+TASK_BACKEND_REF = "infra://hermes-kanban"
 
 # os.path.join(_REPO / REPO / _repo / _repo_root(), "X" ...) → 抓第一段 X
 _REF = re.compile(
@@ -123,6 +124,18 @@ def service_mounts(svc, doc):
     return out
 
 
+def service_environment(svc, doc):
+    values = ((doc.get("services") or {}).get(svc) or {}).get("environment") or []
+    if isinstance(values, dict):
+        return {str(key): str(value) for key, value in values.items()}
+    result = {}
+    for value in values:
+        key, separator, item = str(value).partition("=")
+        if separator:
+            result[key] = item
+    return result
+
+
 def main():
     with open(COMPOSE, encoding="utf-8") as f:
         doc = yaml.safe_load(f)
@@ -150,6 +163,17 @@ def main():
                 check(f"[{svc}] {d}/ 只读(打工面不持 DECLARE,ADR 0009 单写者)",
                       bool(m) and m["ro"],
                       (f"{m['raw']} —— 打工面不该能写声明层" if m else "未挂载(快照要读它)"))
+
+    for svc in ("brain-mcp", "brain-mcp-orchestrator", "hermes-agent"):
+        mounts = service_mounts(svc, doc)
+        check(f"[{svc}] Task protocol 只读挂载", "task" in mounts and mounts["task"]["ro"],
+              (mounts.get("task") or {}).get("raw", "未挂载"))
+
+    thin_backends = service_environment("brain-mcp", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
+    check("[brain-mcp] thin 面未启 backend 写路径", TASK_BACKEND_REF not in thin_backends)
+    for svc in ("brain-mcp-orchestrator", "hermes-agent"):
+        enabled = service_environment(svc, doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
+        check(f"[{svc}] 显式启用 Hermes Task adapter", TASK_BACKEND_REF in enabled, enabled)
 
     stale = sorted(d for d in EXEMPT if d not in refs)
     check("EXEMPT 里没有失效条目(豁免清单保持诚实)", not stale, f"已无人引用,该删:{stale}")

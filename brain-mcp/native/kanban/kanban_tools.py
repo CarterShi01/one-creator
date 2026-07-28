@@ -231,7 +231,8 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
         return {"ok": bool(ok)}
 
 
-def create(title, assignee=None, body=None, board=None, db_path=None, skills=None):
+def create(title, assignee=None, body=None, board=None, db_path=None, skills=None,
+           created_by=None, idempotency_key=None):
     """Create (stage) a card — low-level primitive (Hermes orchestrates via its own native
     kanban; this is used internally / by selftests). Hands don't create cards (ADR 0009).
 
@@ -240,9 +241,89 @@ def create(title, assignee=None, body=None, board=None, db_path=None, skills=Non
     if not (title or "").strip():
         return {"error": "empty title"}
     with _open(board, db_path) as conn:
-        tid = kb.create_task(conn, title=title.strip(), body=body, assignee=assignee, skills=skills)
+        tid = kb.create_task(
+            conn, title=title.strip(), body=body, assignee=assignee, skills=skills,
+            created_by=created_by, idempotency_key=idempotency_key)
         return {"ok": True, "id": tid, "assignee": assignee, "skills": list(skills or []),
-                "board": _label(board, db_path)}
+                "created_by": created_by, "board": _label(board, db_path)}
+
+
+def find_by_created_by(created_by, board=None, db_path=None, include_archived=True):
+    """Recover Card identity for a Task binding saga marker.
+
+    ``created_by`` is written by Hermes ``create_task`` in the same native
+    transaction as the Card row and its ``created`` event. The exact marker is
+    therefore recoverable after a crash between native create and local binding
+    commit without adding a second Hermes table or editing vendor schema.
+    """
+    marker = str(created_by or "").strip()
+    if not marker:
+        return {"error": "created_by is required"}
+    with _open(board, db_path) as conn:
+        query = (
+            "SELECT id,title,assignee,status,priority,created_by,current_run_id "
+            "FROM tasks WHERE created_by=?"
+        )
+        params = [marker]
+        if not include_archived:
+            query += " AND status != 'archived'"
+        query += " ORDER BY created_at,id"
+        rows = conn.execute(query, params).fetchall()
+    cards = [{
+        "id": row["id"], "title": row["title"], "assignee": row["assignee"],
+        "status": row["status"], "priority": row["priority"],
+        "created_by": row["created_by"], "run_id": row["current_run_id"],
+    } for row in rows]
+    return {"board": _label(board, db_path), "created_by": marker,
+            "count": len(cards), "cards": cards}
+
+
+def card_observation(task_id, board=None, db_path=None):
+    """Read one HermesCard plus its latest native event cursor."""
+    with _open(board, db_path) as conn:
+        row = conn.execute(
+            "SELECT id,title,body,assignee,status,priority,created_by,current_run_id,result "
+            "FROM tasks WHERE id=?", (task_id,)
+        ).fetchone()
+        if row is None:
+            return {"error": f"unknown task {task_id}"}
+        event = conn.execute(
+            "SELECT id,kind,created_at,run_id FROM task_events "
+            "WHERE task_id=? ORDER BY id DESC LIMIT 1", (task_id,)
+        ).fetchone()
+    return {
+        "board": _label(board, db_path),
+        "card": {
+            "id": row["id"], "title": row["title"], "body": row["body"],
+            "assignee": row["assignee"], "status": row["status"],
+            "priority": row["priority"], "created_by": row["created_by"],
+            "run_id": row["current_run_id"], "result": row["result"],
+        },
+        "cursor": str(event["id"]) if event else None,
+        "last_event": ({"id": event["id"], "kind": event["kind"],
+                        "created_at": event["created_at"], "run_id": event["run_id"]}
+                       if event else None),
+    }
+
+
+def legacy_cards(board=None, db_path=None, limit=1000):
+    """Read active non-OC Hermes Cards for legacy virtual Task projection."""
+    maximum = max(1, min(int(limit), 5000))
+    statuses = ("triage", "todo", "scheduled", "ready", "running", "blocked", "review")
+    marks = ",".join("?" for _ in statuses)
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT id,title,assignee,status,priority,created_by,current_run_id "
+            f"FROM tasks WHERE status IN ({marks}) "
+            "AND (created_by IS NULL OR created_by NOT LIKE 'oc-task:%') "
+            "ORDER BY priority DESC,created_at,id LIMIT ?",
+            (*statuses, maximum),
+        ).fetchall()
+    return {"board": _label(board, db_path), "cards": [{
+        "id": row["id"], "title": row["title"], "assignee": row["assignee"],
+        "status": row["status"], "priority": row["priority"],
+        "created_by": row["created_by"], "run_id": row["current_run_id"],
+    } for row in rows]}
 
 
 def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):

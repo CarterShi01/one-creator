@@ -32,6 +32,7 @@ services:
     command: gateway run
     environment:
       - HERMES_HOME=/home/hermes/.hermes
+      - OC_TASK_ENABLED_BACKEND_REFS=infra://hermes-kanban  # P6 housekeeping reconcile;显式 opt-in
       # BUG-6/signal-deadlock 修:gateway(dispatcher+bridge)是最重的看板写者,之前漏配
       # busy_timeout → 跑 120s DEFAULT,持写锁时把 brain-mcp 的 signal 挂满 120s。补齐到 20s(对齐
       # brain-mcp 两实例),写争用最坏挂 ~20s 而非 2min。(e2e CC18 signal 死锁的根因,2026-06-15)
@@ -108,6 +109,7 @@ services:
       - ./.oc:/one-creator/.oc:ro
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
+      - ./task:/one-creator/task:ro              # Task protocol contract;runtime/store code仍在 brain-mcp
       # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
       - ./workflows:/one-creator/workflows:ro
       # external/mcp/inbound:内容抽取(extract.py VLM/文章/抖音文案/转写 + asr + skills)→ 信息交互官
@@ -382,6 +384,7 @@ services:
       - ./goal:/one-creator/goal:ro               # 同上
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
       - ./team:/one-creator/team:ro               # slice 4:roster/治理(只读)
+      - ./task:/one-creator/task:ro               # P1 Task protocol public API
       - ./notebook:/notebook:ro                   # notebook 知识库召回(只读)
       - hermes-agent-src:/opt/hermes
     ports:
@@ -435,6 +438,7 @@ services:
       - OC_MCP_PORT=8932
       - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp                           # ★ 座舱面端口(thin=8930,playwright=8931)
       - OC_MCP_PERSONA=orchestrator                # ★ 解锁 plan_commit + 整板/cancel/roster/digest
+      - OC_TASK_ENABLED_BACKEND_REFS=infra://hermes-kanban  # P6:仅座舱可新建 backend Task
       # 飞书通知链(F10 修复 2026-07-14):同 thin 面,LARK_* 注入(值在根 .env,gitignored)
       - LARK_APP_ID=${LARK_APP_ID:-}
       - LARK_APP_SECRET=${LARK_APP_SECRET:-}
@@ -455,6 +459,7 @@ services:
       - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml
       - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
       - ./team:/one-creator/team:ro
+      - ./task:/one-creator/task:ro               # P1 Task protocol public API
       - ./notebook:/notebook:ro
       - hermes-agent-src:/opt/hermes
     ports:

@@ -21,8 +21,7 @@ import _repo
 from task_errors import Conflict, NotAllowed, StoreCorrupt, TaskNotFound, ValidationError
 
 
-_repo.ensure_task_protocol()
-from task.materialize import api as task_api  # noqa: E402
+task_api = _repo.task_api()
 
 
 SCHEMA_VERSION = 2
@@ -545,6 +544,12 @@ class TaskStore:
                 task_id, context_id, "Waiting for dependencies.", "none", None,
                 "waiting-dependency", None)
         assigned = extension["assignedAgentRef"]
+        if (extension.get("execution") or {}).get("backendRef"):
+            return "TASK_STATE_SUBMITTED", self._status_message(
+                task_id, context_id, "Waiting for execution backend binding.",
+                "agent", assigned, "waiting-backend",
+                {"actor": "agent", "label": "Bind execution backend",
+                 "guide": "The Task runtime will recover or create the native execution binding."})
         return "TASK_STATE_SUBMITTED", self._status_message(
             task_id, context_id, "Task submitted.", "agent", assigned, "queued",
             {"actor": "agent", "label": "Claim task",
@@ -651,11 +656,19 @@ class TaskStore:
             elif states and all(state == "TASK_STATE_COMPLETED" for state in states):
                 state = "TASK_STATE_SUBMITTED"
                 assigned = metadata["assignedAgentRef"]
-                message = self._status_message(
-                    dependent["id"], dependent["context_id"], "Dependencies completed.",
-                    "agent", assigned, "queued",
-                    {"actor": "agent", "label": "Claim task",
-                     "guide": "All dependencies completed; claim the Task."})
+                if (metadata.get("execution") or {}).get("backendRef"):
+                    message = self._status_message(
+                        dependent["id"], dependent["context_id"],
+                        "Dependencies completed; waiting for execution backend binding.",
+                        "agent", assigned, "waiting-backend",
+                        {"actor": "agent", "label": "Bind execution backend",
+                         "guide": "The Task runtime will recover or create the native binding."})
+                else:
+                    message = self._status_message(
+                        dependent["id"], dependent["context_id"], "Dependencies completed.",
+                        "agent", assigned, "queued",
+                        {"actor": "agent", "label": "Claim task",
+                         "guide": "All dependencies completed; claim the Task."})
             else:
                 continue
             if state == dependent["state"] and _decode(dependent["status_message"], {}) == message:
@@ -1016,6 +1029,95 @@ class TaskStore:
         finally:
             connection.close()
 
+    def submit_binding(self, task_id, backend_ref, submitter):
+        """Serialize one recoverable native submission across Brain processes.
+
+        The callback runs while this Store holds ``BEGIN IMMEDIATE``. If the
+        process dies after the native commit, SQLite rolls this transaction
+        back and the next caller recovers by the backend's durable marker.
+        """
+        now = self._clock()
+        with self._transaction() as connection:
+            task_row = self._task_row(connection, task_id)
+            binding = connection.execute(
+                "SELECT * FROM task_bindings WHERE task_id=? AND backend_ref=?",
+                (task_id, backend_ref),
+            ).fetchone()
+            if binding is None:
+                raise TaskNotFound("Task binding not found")
+            if binding["state"] in ("bound", "detached"):
+                return {"task": self._row_task(connection, task_id),
+                        "binding": dict(binding)}
+            if task_row["state"] in TERMINAL_STATES:
+                connection.execute(
+                    "UPDATE task_bindings SET state='detached',revision=revision+1,updated_at=? "
+                    "WHERE task_id=? AND backend_ref=? AND revision=?",
+                    (now, task_id, backend_ref, binding["revision"]),
+                )
+                self._event(connection, task_id, "binding-updated", {
+                    "backendRef": backend_ref, "state": "detached",
+                    "revision": binding["revision"] + 1}, now)
+                return {"task": self._row_task(connection, task_id),
+                        "binding": self.get_binding_in_transaction(
+                            connection, task_id, backend_ref)}
+
+            if binding["state"] == "failed":
+                if binding["native_ref"] is not None:
+                    return {"task": self._row_task(connection, task_id),
+                            "binding": dict(binding)}
+                connection.execute(
+                    "UPDATE task_bindings SET state='pending',revision=revision+1,updated_at=? "
+                    "WHERE task_id=? AND backend_ref=? AND revision=?",
+                    (now, task_id, backend_ref, binding["revision"]),
+                )
+                self._event(connection, task_id, "binding-updated", {
+                    "backendRef": backend_ref, "state": "pending",
+                    "revision": binding["revision"] + 1}, now)
+                binding = connection.execute(
+                    "SELECT * FROM task_bindings WHERE task_id=? AND backend_ref=?",
+                    (task_id, backend_ref),
+                ).fetchone()
+
+            submission = submitter(self._row_task(connection, task_id), dict(binding)) or {}
+            state = submission.get("state")
+            native_ref = submission.get("nativeRef")
+            cursor = submission.get("cursor")
+            if state not in ("bound", "unknown", "failed"):
+                raise ValidationError("binding submitter must return bound, unknown, or failed")
+            if state == "bound" and not native_ref:
+                raise ValidationError("bound Task binding requires nativeRef")
+            if state == binding["state"]:
+                result = {"task": self._row_task(connection, task_id),
+                          "binding": dict(binding)}
+                if submission.get("error"):
+                    result["error"] = str(submission["error"])[:200]
+                return result
+            if state not in _BINDING_TRANSITIONS[binding["state"]]:
+                raise Conflict("Task binding transition %s -> %s is not allowed" % (
+                    binding["state"], state))
+            if native_ref is not None and binding["native_ref"] not in (None, native_ref):
+                raise Conflict("Task binding native identity is immutable")
+            try:
+                updated = connection.execute(
+                    "UPDATE task_bindings SET state=?,native_ref=?,cursor=?,revision=revision+1,"
+                    "updated_at=? WHERE task_id=? AND backend_ref=? AND revision=?",
+                    (state, native_ref or binding["native_ref"], cursor or binding["cursor"], now,
+                     task_id, backend_ref, binding["revision"]),
+                )
+            except sqlite3.IntegrityError as error:
+                raise Conflict("backend native identity is already bound") from error
+            if updated.rowcount != 1:
+                raise Conflict("Task binding revision changed")
+            self._event(connection, task_id, "binding-updated", {
+                "backendRef": backend_ref, "state": state,
+                "revision": binding["revision"] + 1}, now)
+            result = {"task": self._row_task(connection, task_id),
+                      "binding": self.get_binding_in_transaction(
+                          connection, task_id, backend_ref)}
+            if submission.get("error"):
+                result["error"] = str(submission["error"])[:200]
+            return result
+
     def update_binding(self, task_id, backend_ref, state, expected_revision, native_ref=None, cursor=None):
         if state not in BINDING_STATES:
             raise ValidationError("unknown Task binding state")
@@ -1052,6 +1154,142 @@ class TaskStore:
             self._event(connection, task_id, "binding-updated", {
                 "backendRef": backend_ref, "state": state, "revision": expected_revision + 1}, now)
             return self.get_binding_in_transaction(connection, task_id, backend_ref)
+
+    def apply_backend_observation(self, task_id, backend_ref, expected_revision,
+                                  expected_binding_revision, state, message,
+                                  cursor=None, evidence_refs=(), attempt=None):
+        """Atomically advance Task status and backend sync cursor.
+
+        Native Card/Run state remains backend authority. This method only writes
+        the Brain-owned Task projection and binding cursor under independent CAS
+        guards; it never writes native backend state.
+        """
+        refs = []
+        for value in evidence_refs or ():
+            ref = str(value or "").strip()
+            if not ref or "://" not in ref or len(ref) > 2048 or any(ch.isspace() for ch in ref):
+                raise ValidationError("backend evidence_refs must be bounded semantic refs")
+            if ref not in refs:
+                refs.append(ref)
+        now = self._clock()
+        with self._transaction() as connection:
+            task_row = self._task_row(connection, task_id)
+            binding = connection.execute(
+                "SELECT * FROM task_bindings WHERE task_id=? AND backend_ref=?",
+                (task_id, backend_ref),
+            ).fetchone()
+            if binding is None:
+                raise TaskNotFound("Task binding not found")
+            if binding["state"] != "bound" or not binding["native_ref"]:
+                raise Conflict("Task binding is not bound")
+            if binding["revision"] != expected_binding_revision:
+                raise Conflict("Task binding revision changed")
+            self._validate_status_message(task_row, message)
+
+            if task_row["state"] in TERMINAL_STATES:
+                if state != task_row["state"]:
+                    raise Conflict("terminal Task is immutable")
+                revision = task_row["revision"]
+            else:
+                revision = self._apply_status(
+                    connection, task_row, state, message, expected_revision,
+                    backend_ref, "backend-status-synced", now)
+
+            updated = connection.execute(
+                "UPDATE task_bindings SET cursor=?,revision=revision+1,updated_at=? "
+                "WHERE task_id=? AND backend_ref=? AND revision=? AND state='bound'",
+                (cursor, now, task_id, backend_ref, expected_binding_revision),
+            )
+            if updated.rowcount != 1:
+                raise Conflict("Task binding revision changed")
+            if attempt is not None:
+                self._sync_backend_attempt(connection, task_id, attempt, now)
+            self._event(connection, task_id, "backend-observed", {
+                "backendRef": backend_ref,
+                "nativeRef": binding["native_ref"],
+                "cursor": cursor,
+                "evidenceRefs": refs,
+                "revision": revision,
+                "bindingRevision": expected_binding_revision + 1,
+                "attemptId": (attempt or {}).get("id"),
+            }, now)
+            return {
+                "task": self._row_task(connection, task_id, include_artifacts=True),
+                "binding": self.get_binding_in_transaction(connection, task_id, backend_ref),
+            }
+
+    @staticmethod
+    def _sync_backend_attempt(connection, task_id, attempt, now):
+        if (attempt or {}).get("closeActive") is True:
+            connection.execute(
+                "UPDATE task_attempts SET state='closed',heartbeat_at=?,ended_at=?,outcome=?,"
+                "revision=revision+1 WHERE task_id=? AND state='active'",
+                (now, now, (attempt or {}).get("outcome"), task_id),
+            )
+            return
+        attempt_id = str((attempt or {}).get("id") or "").strip()
+        executor_ref = str((attempt or {}).get("executorRef") or "").strip()
+        state = (attempt or {}).get("state")
+        outcome = (attempt or {}).get("outcome")
+        if not attempt_id or not executor_ref or state not in ("active", "closed"):
+            raise ValidationError("backend attempt requires id/executorRef/active|closed")
+        lease_hash = hashlib.sha256(("backend\0" + attempt_id).encode("utf-8")).hexdigest()
+        existing = connection.execute(
+            "SELECT * FROM task_attempts WHERE id=? AND task_id=?", (attempt_id, task_id)
+        ).fetchone()
+        if state == "active":
+            connection.execute(
+                "UPDATE task_attempts SET state='closed',ended_at=?,outcome='superseded',"
+                "revision=revision+1 WHERE task_id=? AND state='active' AND id!=?",
+                (now, task_id, attempt_id),
+            )
+            if existing is None:
+                connection.execute(
+                    "INSERT INTO task_attempts(id,task_id,executor_ref,state,lease_hash,revision,"
+                    "started_at,heartbeat_at,ended_at,outcome) "
+                    "VALUES(?,?,?,'active',?,1,?,?,NULL,NULL)",
+                    (attempt_id, task_id, executor_ref, lease_hash, now, now),
+                )
+            elif existing["state"] == "active":
+                connection.execute(
+                    "UPDATE task_attempts SET heartbeat_at=?,revision=revision+1 WHERE id=?",
+                    (now, attempt_id),
+                )
+            else:
+                raise Conflict("closed backend attempt cannot become active")
+            return
+        if existing is None:
+            connection.execute(
+                "INSERT INTO task_attempts(id,task_id,executor_ref,state,lease_hash,revision,"
+                "started_at,heartbeat_at,ended_at,outcome) "
+                "VALUES(?,?,?,'closed',?,1,?,?,?,?)",
+                (attempt_id, task_id, executor_ref, lease_hash, now, now, now, outcome),
+            )
+        elif existing["state"] == "active":
+            connection.execute(
+                "UPDATE task_attempts SET state='closed',heartbeat_at=?,ended_at=?,outcome=?,"
+                "revision=revision+1 WHERE id=? AND state='active'",
+                (now, now, outcome, attempt_id),
+            )
+
+    def attempts(self, task_id):
+        connection = self._connect()
+        try:
+            self._task_row(connection, task_id)
+            rows = connection.execute(
+                "SELECT id,task_id,executor_ref,state,revision,started_at,heartbeat_at,ended_at,outcome "
+                "FROM task_attempts WHERE task_id=? ORDER BY started_at,id", (task_id,)
+            ).fetchall()
+            return [dict(row) for row in rows]
+        finally:
+            connection.close()
+
+    def make_status_message(self, task_id, text, holder_kind, holder_ref,
+                            substate, next_action):
+        task = self.get(task_id)
+        return self._status_message(
+            task_id, task["contextId"], text, holder_kind, holder_ref,
+            substate, next_action)
 
     @staticmethod
     def get_binding_in_transaction(connection, task_id, backend_ref):

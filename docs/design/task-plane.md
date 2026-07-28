@@ -10,8 +10,8 @@ last_reconciled: "2026-07-28"
 
 # Task Plane
 
-> **状态:P0-P5 已实施到 scoped Brain MCP binding + 无 Hermes self/peer E2E,尚未部署到生产实例。**
-> backend 写路径等 P6 adapter;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
+> **状态:P0-P6 已实施到 scoped Brain MCP binding + direct self/peer + opt-in Hermes adapter,尚未部署到生产实例。**
+> backend 写路径仅由显式 opt-in 的 orchestrator/housekeeping 持有;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
 > Cockpit `RunProjection` 运行。
 
 ## 0. 一页结论

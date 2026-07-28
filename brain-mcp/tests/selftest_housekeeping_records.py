@@ -65,15 +65,23 @@ def main():
     swept = []
     all_boards = T.run_all(
         known_boards=lambda: ["alpha", "beta", "alpha"],
-        sweep=lambda board=None: (swept.append(board), {"board": board, "records": {"ok": True}})[1])
+        sweep=lambda board=None: (swept.append(board), {"board": board, "records": {"ok": True}})[1],
+        task_reconcile=lambda: {"ok": True, "synced": 2})
     check("无参数 tick 遍历全部已知 board 且去重",
           swept == ["alpha", "beta"] and all_boards["count"] == 2 and all_boards["ok"] is True)
     explicit = T.run_all(board="beta", known_boards=lambda: ["alpha"],
-                         sweep=lambda board=None: {"board": board, "records": {"ok": True}})
+                         sweep=lambda board=None: {"board": board, "records": {"ok": True}},
+                         task_reconcile=lambda: {"ok": True})
     check("显式 board 不扩成全板", explicit["count"] == 1 and explicit["boards"][0]["board"] == "beta")
     fallback = T.run_all(known_boards=lambda: [],
-                         sweep=lambda board=None: {"board": board or "default", "records": {"ok": True}})
+                         sweep=lambda board=None: {"board": board or "default", "records": {"ok": True}},
+                         task_reconcile=lambda: {"ok": True})
     check("无 board 注册时回落 legacy default", fallback["boards"][0]["board"] == "default")
+    degraded_tasks = T.run_all(
+        known_boards=lambda: ["alpha"],
+        sweep=lambda board=None: {"board": board, "records": {"ok": True}},
+        task_reconcile=lambda: {"ok": False, "degraded": 1})
+    check("Task reconcile 故障显式拉低 tick.ok", degraded_tasks["ok"] is False)
 
     passed = sum(checks)
     print(f"housekeeping records selftest: {passed} 过 · {len(checks) - passed} 败")

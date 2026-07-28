@@ -76,6 +76,7 @@ def main():
     assert explicit.scope.effective_agent_ref == "agent://dev"
     assert explicit.scope.capabilities == frozenset({policy.CREATE_SELF})
     assert explicit.scope.allowed_backend_refs == frozenset()
+    assert explicit.backend_adapters == {}
     try:
         TaskRuntime.from_identity(
             "external-worker", "worker", store=store,

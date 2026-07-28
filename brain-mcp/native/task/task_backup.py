@@ -118,8 +118,36 @@ def doctor(path=None):
         result = validate_database(target)
     except (StoreCorrupt, OSError, sqlite3.Error) as error:
         return {"ok": False, "path": target, "detail": str(error)}
-    return {"ok": True, "path": target, "detail": "quick_check=ok",
-            "schemaVersion": result["schemaVersion"]}
+    stale_after = int(os.environ.get("OC_TASK_BINDING_STALE_SEC", "300"))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    connection = sqlite3.connect(target, timeout=30)
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            "SELECT state,updated_at FROM task_bindings "
+            "WHERE state IN ('pending','unknown','failed')"
+        ).fetchall()
+    finally:
+        connection.close()
+    stale = 0
+    failed = 0
+    for row in rows:
+        if row["state"] == "failed":
+            failed += 1
+            continue
+        try:
+            updated = datetime.datetime.fromisoformat(
+                row["updated_at"][:-1] + "+00:00" if row["updated_at"].endswith("Z")
+                else row["updated_at"])
+            if (now - updated).total_seconds() > stale_after:
+                stale += 1
+        except (TypeError, ValueError):
+            stale += 1
+    ok = stale == 0 and failed == 0
+    detail = "quick_check=ok; binding stale=%d failed=%d" % (stale, failed)
+    return {"ok": ok, "path": target, "detail": detail,
+            "schemaVersion": result["schemaVersion"],
+            "staleBindings": stale, "failedBindings": failed}
 
 
 def main():
