@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """生成 project/.gen/projects.v1.json —— 声明层的扁平派生视图(对标 team 的 gen-roster-view.py)。
 
-下游(dumper 的 projects 适配器 / cockpit 项目频道 / 各手物化器)读这一份,**不各自解析
+下游(projection 的 projects 适配器 / cockpit 项目频道 / 各手物化器)读这一份,**不各自解析
 project/core/**,避免在多处复刻归一逻辑(默认值 board=slug、exposure=private 只写一次)。
 
 字段与 oc-cockpit/opc/contract/snapshot.ts 的 ProjectRecord 对齐 —— 但多带一个
-`description`(路由面)。快照要不要放行 description 由 dumper/whitelist.py 决定,
+`description`(路由面)。快照要不要放行 description 由 brain-mcp/gate/egress.py 决定,
 不是本视图的事(本视图落在私域 repo 里,不出境)。
 
 用法:python3 project/materialize/compile/views/gen-projects-view.py
@@ -30,7 +30,7 @@ def build():
         "projects": views,
     }
     # 领域/目标层(ADR 0073 建、0076 拆两海拔)并进本视图,**不另建 goal/.gen/** ——
-    # goal 不物化到任何手,只被读;下游(dumper / checkup / 座舱)已经在读这一份,
+    # goal 不物化到任何手,只被读;下游(projection / checkup / 座舱)已经在读这一份,
     # 多开一个派生文件是多一处漂移。
     # 不在 → **不出该键**(不是 []):缺席 = 该层尚未落地,空数组 = 声明了零条。
     #

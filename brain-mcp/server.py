@@ -36,7 +36,7 @@ import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
-import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 dumper applier)
+import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 intent/control/appliers)
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
@@ -99,7 +99,7 @@ team_read.register(mcp, io=_io, persona=_per)
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)
 # 人面数据端点(ADR 0072):只读 GET /cockpit/snapshot·/cockpit/health —— 公网 api/ 穿隧道拿快照。
-# 同样不占 MCP 工具面、不破失明;内部复用 dumper/snapshot.py(换入口续用,非废弃)。
+# 同样不占 MCP 工具面、不破失明;内部复用 projection/snapshot.py(2026-07-28 从 dumper/ 并入)。
 cockpit_routes.register(mcp)
 # 准入清单(ADR 0072 终态):只读 GET /admission —— 公网网关用它校验手的 token。
 # 替掉了「dump_bundle 推 bus → 网关 git fetch」那条邮筒(为一个 sha256 列表挂一个仓库,纯残留复杂度)。
@@ -111,7 +111,7 @@ if PERSONA.TEAM_INTENTS <= _surface:
     dispatch.register(mcp, io=_io, persona=_per)
     squad_api.register(mcp, io=_io, persona=_per)
 # 声明层写(ADR 0072):project_upsert / team_upsert —— 补 0071 在隧道路径上的缺口。
-# 实现复用 dumper/apply.py 的 applier,bus 路径与隧道路径共用一份。
+# 实现复用 intent/control/appliers.py 的 applier,bus 路径与隧道路径共用一份。
 if PERSONA.DECLARE <= _surface:
     declare_api.register(mcp, io=_io, persona=_per)
 # 咨询面(ADR 0075):profile_ask —— 同步借一个**零写工具的治理型 profile** 问一次。

@@ -1,4 +1,4 @@
-"""dumper · adapters/projects — 项目注册表的只读适配器(ADR 0004/0005 + 0066)。
+"""brain-mcp · projection/adapters/projects — 项目注册表的只读适配器(ADR 0004/0005 + 0066)。
 
 真相源:`brain-mcp/registry/projects_registry.py`(每个 `hermes-home/projects/<slug>/project.yaml`
 是项目身份的中心化记录)。
@@ -11,12 +11,12 @@
 import json
 import os
 
-import _bootstrap
-import whitelist as W
+import _repo
+import egress as W
 
 
 def _registry():
-    _bootstrap.ensure_brain_mcp()
+    _repo.ensure_brain_mcp()
     import projects_registry as P
     if not hasattr(P, "list_all"):
         raise RuntimeError("projects_registry.list_all 不存在:上游 API 变了,projects 适配器需跟进")
@@ -31,7 +31,7 @@ def index():
 
 # 声明层的派生视图(B1 产出)—— goals 与项目的 goals 引用都在这一份里。
 # 只读 `.gen` 不读 `core/`:归一逻辑(默认值补全、排序、strip)只写一次。
-_GEN = os.path.join(_bootstrap.REPO, "project", ".gen", "projects.v1.json")
+_GEN = os.path.join(_repo.REPO, "project", ".gen", "projects.v1.json")
 
 
 def _gen():

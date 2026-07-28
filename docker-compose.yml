@@ -370,8 +370,7 @@ services:
       # 配合 server.py 的 _io(线程下放 + database-is-locked 重试)。120s 见 kanban_db DEFAULT。
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
-      - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ./dumper:/one-creator/dumper:ro           # admission_routes reuses dumper/admission.py for public admission hashes
+      - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入,准入清单/快照/applier 都在这里面了
       - ./infra:/one-creator/infra:ro             # snapshot 的 health/infra adapter 读 infra/system.yaml + infra/ops(缺了不报错,只静默空掉)
       - ./project:/one-creator/project:ro         # 快照读声明层;打工面无 DECLARE → 只读(ADR 0009 单写者)
       - ./goal:/one-creator/goal:ro               # 同上
@@ -444,8 +443,7 @@ services:
       # 配合 server.py 的 _io(线程下放 + database-is-locked 重试)。120s 见 kanban_db DEFAULT。
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
-      - ./brain-mcp:/one-creator/brain-mcp:ro
-      - ./dumper:/one-creator/dumper:ro           # admission_routes reuses dumper/admission.py for public admission hashes
+      - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(gate/ · projection/ · intent/control/appliers.py)
       - ./infra:/one-creator/infra:ro             # snapshot 的 health/infra adapter 读 infra/system.yaml + infra/ops
       - ./project:/one-creator/project             # ★RW:project_upsert 写 project/core/<slug>.yaml(座舱面独有 DECLARE)
       - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml

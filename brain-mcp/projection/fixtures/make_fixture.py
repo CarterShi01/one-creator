@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""dumper · fixtures/make_fixture — 生成"满数据"样本快照,供前端离线开发与设计评估。
+"""brain-mcp · projection/fixtures/make_fixture — 生成"满数据"样本快照,供前端离线开发与设计评估。
 
-**关键:它不是手写的 JSON。** 合成数据喂进**真实的** `whitelist` / `snapshot` 构造路径,
+**关键:它不是手写的 JSON。** 合成数据喂进**真实的** `egress` / `snapshot` 构造路径,
 所以样本永远不会和契约漂移——契约改了,重跑一次样本就跟着改;
 手写 JSON 则会悄悄过期,变成"照着假契约做出来的前端"。
 
 用法:
-    python3 dumper/fixtures/make_fixture.py > dumper/fixtures/populated.json
+    python3 brain-mcp/projection/fixtures/make_fixture.py > brain-mcp/projection/fixtures/populated.json
 """
 import datetime
 import json
@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import snapshot  # noqa: E402
-import whitelist as W  # noqa: E402
+import egress as W  # noqa: E402
 
 
 def _now():

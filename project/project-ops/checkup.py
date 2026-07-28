@@ -7,7 +7,7 @@
 哪些同根因该合成一条 —— 那是 profile 的活,机械脚本抓不到。
 
 对照 team:`team/team-ops/checkup.py` 必须自建采集器(路由混淆矩阵没有现成数据源);
-project 的信号已在 `dumper/snapshot.py` 的九源里,所以本文件是**纯派生器**,零新采集。
+project 的信号已在 `brain-mcp/projection/snapshot.py` 的各源里,所以本文件是**纯派生器**,零新采集。
 
 用法:
   checkup.py                                  # 全组合(cron 哨兵用)

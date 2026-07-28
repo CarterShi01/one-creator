@@ -7,12 +7,12 @@
 就能在一台机上验完。
 
 **只 mock 传输,不 mock 业务**:
-  GET  /cockpit/snapshot  → 调**真的** dumper/snapshot.py::build()
+  GET  /cockpit/snapshot  → 调**真的** brain-mcp/projection/snapshot.py::build()
   GET  /cockpit/health    → ok
   GET  /admission         → 调**真的** brain-mcp/serve/admission_routes.py::public_keys()
   POST /mcp               → JSON-RPC 子集
       tools/list  → 工具名取自**真的** brain-mcp/gate/persona.py 的 COCKPIT_SURFACE
-      tools/call  → 声明层写工具走**真的** dumper/apply.py 的 applier;
+      tools/call  → 声明层写工具走**真的** brain-mcp/intent/control/appliers.py 的 applier;
                     其余工具返回带 `"mock": true` 的占位(它们要 kanban.db/hermes 运行态)
   每个请求都调**真的** brain-mcp/gate/audit.py 记审计(验证 gw 的身份透传)
 
@@ -33,14 +33,16 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))          # e2e/mock → e2e → repo
 
-for _p in (os.path.join(REPO, "dumper"),
+for _p in (os.path.join(REPO, "brain-mcp"),
            os.path.join(REPO, "brain-mcp", "gate"),
            os.path.join(REPO, "brain-mcp", "serve"),
+           os.path.join(REPO, "brain-mcp", "projection"),
+           os.path.join(REPO, "brain-mcp", "projection", "adapters"),
            os.path.join(REPO, "brain-mcp", "intent", "control")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import _bootstrap  # noqa: E402,F401   dumper 自带引导
+import _repo  # noqa: E402,F401   brain-mcp 的仓外引导(2026-07-28 前叫 dumper/_bootstrap)
 import admission_routes  # noqa: E402  真准入清单(ADR 0072 终态)
 import audit as AUDIT  # noqa: E402    真审计
 import declare_api  # noqa: E402       真声明层写工具

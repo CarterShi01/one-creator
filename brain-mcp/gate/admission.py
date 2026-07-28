@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dumper · admission — 公网网关的准入 key 管理(ADR 0064:应用层准入)。
+"""brain-mcp · gate/admission — 公网网关的准入 key 管理(ADR 0064:应用层准入)。
 
 tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free` 撑不住独木桥,
 必须换一个应用层等价物——这里就是那把钥匙的私域侧管理。
@@ -7,8 +7,13 @@ tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free
 私域侧只维护一份**准入清单,只存 key 的 sha256,不存明文**——泄漏这份台账也换不回可用 key。
 明文只在 `generate()` 的返回值里出现这一次,之后不可复现;交给要用它的人走带外渠道(不进版本库)。
 
-清单默认落 `dumper/.state/admission_keys.json`(与 `apply.py` 的 `.state/applied.json` 同一个
-纪律:机器本地状态,不进版本库,见 `dumper/.gitignore` 的 `.state/` 规则)。
+清单默认落 `brain-mcp/gate/.state/admission_keys.json`(机器本地状态,不进版本库 ——
+见 `brain-mcp/.gitignore` 的 `.state/` 规则)。
+
+⚠ 路径由 `DEFAULT_PATH = os.path.join(_HERE, ".state", ...)` 给出,**跟着本模块走**。
+  2026-07-28 从 `dumper/` 搬到这里时,那份清单文件必须一并搬 —— 否则读不到
+  会让 `export_public()` 返回空列表,`GET /admission` 依然 **200**,而每只手都拿 401。
+  (最坏的一种失败:不报错,只是谁都进不来;而 401 会让人去查自己的 token、查错方向。)
 
 ★ 下发链路(2026-07-26,ADR 0072 终态):公网网关穿隧道直接来要 ——
     `GET <brain>/admission` → brain-mcp/serve/admission_routes.py → 本模块 export_public()
@@ -17,11 +22,11 @@ tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free
 **影响到你的只有一点:`revoke` 现在最坏 60 秒生效(网关侧缓存),旧链路要等 10 分钟 cron。**
 
 用法:
-    python3 dumper/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
-    python3 dumper/admission.py revoke <label>
-    python3 dumper/admission.py list
-    python3 dumper/admission.py export             # 未撤销 key 的 hash 清单(= /admission 返回的那份)
-    python3 dumper/admission.py --selftest
+    python3 brain-mcp/gate/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
+    python3 brain-mcp/gate/admission.py revoke <label>
+    python3 brain-mcp/gate/admission.py list
+    python3 brain-mcp/gate/admission.py export             # 未撤销 key 的 hash 清单(= /admission 返回的那份)
+    python3 brain-mcp/gate/admission.py --selftest
 """
 import argparse
 import hashlib

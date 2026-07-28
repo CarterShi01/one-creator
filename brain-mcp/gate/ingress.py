@@ -1,4 +1,4 @@
-"""dumper · intents — 意图白名单与校验(ADR 0063 裁决 D/E,经 ADR 0071 扩面)。
+"""brain-mcp · gate/ingress — 意图白名单与校验(ADR 0063 裁决 D/E,经 ADR 0071 扩面)。
 
 公网写进 bus `cockpit` 分支的是**提案**,不是真相。私域这一侧必须先过白名单再应用。
 跨信任域的入站数据天然不可信——这是 OC 已验证的 DMZ 消毒肌肉(idea-factory → DMZ → workflow)
@@ -16,7 +16,7 @@ import re
 # ADR 0071:功能面对等 —— 私域能建项目,公网就能建项目。
 # ADR 0073:goal 是第三张声明表(team / project / goal),同一条纪律。
 # ADR 0076:goal 拆成两个海拔 —— 领域(area,永不结束)与目标(goal,有终点),故多一个 target。
-# ⚠️ **本闭集与公网 `oc-cockpit/panel/src/intents.ts` 的 TARGETS 必须同步。**
+# ⚠️ **本闭集与公网 `oc-cockpit/panel/src/ingress.ts` 的 TARGETS 必须同步。**
 #   只改这边 → 公网早失败先拦(用户看到 400,吵但安全);
 #   只改公网 → 面板收下、私域静默拒掉(用户看到"提交成功但什么都没发生")—— **静默失败,更危险**。
 TARGETS = ("memory", "team", "project", "goal", "area")
@@ -288,7 +288,7 @@ def selftest():
     passed, rej = partition([good, {"junk": 1}])
     chk("脏数据不带停整批", len(passed) == 1 and len(rej) == 1)
 
-    print(f"intents selftest: {ok} 过 · {len(fail)} 败")
+    print(f"ingress selftest: {ok} 过 · {len(fail)} 败")
     for f in fail:
         print(f"  ✗ {f}")
     return not fail

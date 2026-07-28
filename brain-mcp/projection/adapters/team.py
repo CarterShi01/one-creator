@@ -1,4 +1,4 @@
-"""dumper · adapters/team — team 只读适配器(FIELD-MAP §1.8)。
+"""brain-mcp · projection/adapters/team — team 只读适配器(FIELD-MAP §1.8)。
 
 真相源:`team/core/*.yaml`,经 `brain-mcp/native/team/team_tools.py` 读。
 
@@ -6,12 +6,12 @@
 面板要改 team 是靠写【意图】到 bus 的 cockpit 分支,由私域校验后经 team yaml 既有写入路径应用
 (ADR 0063 裁决 D),不是靠先把正文显示出来。
 """
-import _bootstrap
-import whitelist as W
+import _repo
+import egress as W
 
 
 def _tools():
-    _bootstrap.ensure_brain_mcp()
+    _repo.ensure_brain_mcp()
     import team_tools as T
     return T
 

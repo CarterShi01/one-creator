@@ -1,7 +1,7 @@
 """跨语言契约测试(私域侧一半)。
 
 喂给它的是**公网受理器真实产出**的意图(`opc/api/src/intent-samples.ts` 打出来的),
-在这里跑私域权威校验器 `dumper/intents.py::partition()`。
+在这里跑私域权威校验器 `brain-mcp/gate/ingress.py::partition()`。
 
 全过 = 两侧对齐;任何一条被拒 = 契约漂移,当场暴露。
 
@@ -11,8 +11,9 @@ import json
 import sys
 import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dumper"))
-import intents  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brain-mcp"))
+import _paths  # noqa: E402,F401  brain-mcp 全子目录入 path
+import ingress as intents  # noqa: E402  (gate/ingress:2026-07-28 前叫 dumper/intents)
 
 
 def main():

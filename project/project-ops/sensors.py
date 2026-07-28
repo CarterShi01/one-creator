@@ -7,7 +7,7 @@
    出现在本文件里就是错的 —— 那是 project-learner 的活(brief B3)。
 
 ② **纯派生器,不新建采集器。** 信号只能来自三处:
-     · 快照(`dumper/snapshot.py::build()`)
+     · 快照(`brain-mcp/projection/snapshot.py::build()`)
      · 声明层(`project/.gen/projects.v1.json` + `goal/core/goals.yaml`)
      · 物化落点(经 `apply.py::drift_findings()`)
    **不许**自己查 git、ping 服务、直读 kanban.db。
@@ -107,20 +107,21 @@ def s2_drift():
 # ── 快照(S3/S4 的共同数据源)──────────────────────────────────────────────────
 
 def load_snapshot():
-    """经 `dumper/snapshot.py::build()` 现取。**不走 HTTP、不读 bus 文件** ——
+    """经 `brain-mcp/projection/snapshot.py::build()` 现取。**不走 HTTP、不读 bus 文件** ——
     checkup 跑在私域(cron 或被 learner 调用),build() 直接可用。
 
     返回 `(snap, None)` 或 `(None, reason)`。`build()` 自身永不抛(逐源 probe 容错),
     但 import 它可能失败(裸 host 无 hermes vendor)。
     """
-    d = os.path.join(REPO, "dumper")
-    if d not in sys.path:
-        sys.path.insert(0, d)
+    for d in (os.path.join(REPO, "brain-mcp"),
+              os.path.join(REPO, "brain-mcp", "projection")):
+        if d not in sys.path:
+            sys.path.insert(0, d)
     try:
-        import _bootstrap  # noqa: F401
+        import _repo  # noqa: F401
         from snapshot import build
     except Exception as e:
-        return None, f"dumper/snapshot 不可导入:{type(e).__name__}: {e}"
+        return None, f"projection/snapshot 不可导入:{type(e).__name__}: {e}"
     try:
         return build(), None
     except Exception as e:                       # build 号称不抛,但不赌
@@ -145,7 +146,7 @@ def s3_runtime(snap, projects, th):
     """实例死活 · 看板停滞 · 最后活动时间。
 
     ⚠️ **当前必然降级**:看板是整板快照、未按项目切(oc-cockpit PLAN §7 未决 5),
-    `projects[].instances` 在 dumper 未接线时也是 undefined。
+    `projects[].instances` 在投影层未接线时也是 undefined。
     B5(project-instance-attribution)落地前,这里给不出可信数字 —— 那就**明说不可信**,
     而不是把每个项目都填成 0(那会让 learner 以为全员停滞)。
     """

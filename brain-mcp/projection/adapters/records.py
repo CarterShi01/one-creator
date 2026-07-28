@@ -1,9 +1,9 @@
-"""dumper · adapters/records — metadata-only Cockpit receipt index."""
-import _bootstrap
+"""brain-mcp · projection/adapters/records — metadata-only Cockpit receipt index."""
+import _repo
 
 
 def _tools():
-    _bootstrap.ensure_brain_mcp()
+    _repo.ensure_brain_mcp()
     import records_tools as R
     return R
 

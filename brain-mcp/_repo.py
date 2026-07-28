@@ -1,0 +1,51 @@
+"""brain-mcp · _repo — 伸到 **brain-mcp 之外**的仓库目录取东西。
+
+与 `_paths.py` 的分工(别混):
+  `_paths.py`  管**包内**扁平导入(gate / intent/* / native/* / projection / …)——无条件、启动即挂。
+  `_repo.py`   管**包外**依赖(infra/ · team/ · project/ · goal/)——**惰性、允许失败**。
+
+为什么必须惰性且允许失败:裸 host(无 hermes / docker / infra)上这些目录可能压根不在,
+而 `projection` 的设计不变式是「可用性不做乘法」——某个源接不上只该把它自己标 `ok:false`,
+不能在 import 期就把整个进程炸掉。故 `ensure_*()` 抛 RuntimeError,由 `snapshot.probe()` 兜住。
+
+来历:2026-07-28 由 `dumper/_bootstrap.py` 迁入(ADR 0072 收尾:dumper 并入 brain-mcp)。
+原文件同时干两件事——①挂 dumper 自己的扁平路径、②伸到包外——搬进来后①由 `_paths.py` 接管,
+只剩②。
+
+⚠️ 已知的重复:brain-mcp 里另有约 8 个文件各自算各自的 `_REPO`/`REPO`/`_repo_root()`。
+把它们统一到本模块是**另一个 ticket**——搬家不夹带重构,否则 rename detection 失效、
+diff 变成不可读的一大坨。本模块目前只服务从 dumper 迁入的那批代码。
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)          # brain-mcp/ → 仓库根
+
+
+def _add(*parts):
+    p = os.path.join(*parts)
+    if os.path.isdir(p) and p not in sys.path:
+        sys.path.insert(0, p)
+    return os.path.isdir(p)
+
+
+def ensure_usage():
+    if not _add(REPO, "team", "team-ops", "usage"):
+        raise RuntimeError("team/team-ops/usage 不存在")
+
+
+def ensure_materialize_state():
+    """挂 team/materialize/state 到 sys.path,供 appliers 读 `oc_paths`(纯函数,只读路径解析,
+    不碰 materialize 引擎的 model/compile 内部)。"""
+    if not _add(REPO, "team", "materialize", "state"):
+        raise RuntimeError("team/materialize/state 不存在")
+
+
+def ensure_infra_ops():
+    if not _add(REPO, "infra", "ops"):
+        raise RuntimeError("infra/ops 不存在")
+
+
+def system_yaml():
+    return os.path.join(REPO, "infra", "system.yaml")

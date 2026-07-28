@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://one-creator/goal/schema/goals.schema.json",
   "title": "goal declarations (有终点、可完成的那一层)",
-  "description": "创始人的目标(ADR 0073 建,ADR 0076 拆两海拔)。**领域 ≠ 目标**:领域(areas.yaml)永不结束、持 budget 与 standard;目标(本文件)有终点、持 horizon 与 success,每条必填单值 `area` 指回它服务的领域。拆分前一条记录同时背 budget 与 horizon,字面意思是『创业 2026-Q4 到期』—— 那是失真。budget 已移至 areas.yaml(目标不持配额,分量由其下项目的实际消耗体现)。单文件装全部 —— 基数小且需互相对照;**必须与 areas.yaml 分两个文件**(dumper/apply.py 的文本手术按行首 `- slug:` 匹配,两个列表同文件会串)。",
+  "description": "创始人的目标(ADR 0073 建,ADR 0076 拆两海拔)。**领域 ≠ 目标**:领域(areas.yaml)永不结束、持 budget 与 standard;目标(本文件)有终点、持 horizon 与 success,每条必填单值 `area` 指回它服务的领域。拆分前一条记录同时背 budget 与 horizon,字面意思是『创业 2026-Q4 到期』—— 那是失真。budget 已移至 areas.yaml(目标不持配额,分量由其下项目的实际消耗体现)。单文件装全部 —— 基数小且需互相对照;**必须与 areas.yaml 分两个文件**(brain-mcp/intent/control/appliers.py 的文本手术按行首 `- slug:` 匹配,两个列表同文件会串)。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -48,7 +48,7 @@
             "maxLength": 30
           },
           "why": {
-            "description": "★为什么这个目标值得追 —— 给未来的自己与 project-learner 的判据背景。注意与 area.why 分工:area.why 是**永久理由**,这里是**这一阶段的理由**。不出境(dumper/whitelist.py 的 GOAL_KEYS 不放行)。",
+            "description": "★为什么这个目标值得追 —— 给未来的自己与 project-learner 的判据背景。注意与 area.why 分工:area.why 是**永久理由**,这里是**这一阶段的理由**。不出境(brain-mcp/gate/egress.py 的 GOAL_KEYS 不放行)。",
             "type": "string",
             "minLength": 10,
             "maxLength": 500

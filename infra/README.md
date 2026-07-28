@@ -27,7 +27,7 @@
 | `brain-mcp` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `brain-mcp-orchestrator` | brain | ★ | docker-compose.yml | infra/ops/up.sh |
 | `cli-proxy-api` | router | ★ | docker-compose.yml | infra/ops/up.sh |
-| `cockpit-data-endpoint` | brain |  | brain-mcp/serve/cockpit_routes.py | 看 dumper 各 adapter 是否可用(python3 dumper/dump.py --selftest);brain-mcp 重启 |
+| `cockpit-data-endpoint` | brain |  | brain-mcp/serve/cockpit_routes.py | 看各 adapter 是否可用(python3 brain-mcp/projection/snapshot.py --selftest);brain-mcp 重启 |
 | `derper` | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
 | `hermes-agent` | brain | ★ | docker-compose.yml | infra/ops/up.sh |

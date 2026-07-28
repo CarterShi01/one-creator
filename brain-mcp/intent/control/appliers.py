@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""dumper · apply — M1b:pull bus 的 `cockpit` 分支 → 白名单校验 → 经既有写入路径应用 → 记 ack。
+"""brain-mcp · intent/control/appliers — M1b:pull bus 的 `cockpit` 分支 → 白名单校验 → 经既有写入路径应用 → 记 ack。
 
 用法:
-    python3 dumper/apply.py --dry-run          # 只看会应用什么,不写
-    python3 dumper/apply.py --selftest
-    python3 dumper/apply.py --bus <path>       # 真应用
+    python3 brain-mcp/intent/control/appliers.py --dry-run          # 只看会应用什么,不写
+    python3 brain-mcp/intent/control/appliers.py --selftest
+    python3 brain-mcp/intent/control/appliers.py --bus <path>       # 真应用
 
 流向(ADR 0063):
 
     公网面板 ──写意图──▶ bus:cockpit/pending.json
                             │ 本脚本 pull
                             ▼
-                  白名单校验(intents.py)──▶ 经【既有】写入路径应用
+                  白名单校验(ingress.py)──▶ 经【既有】写入路径应用
                             │
                             ▼
                   记进 .state/applied.json ──▶ 下一轮 dump 填 applied_intents ──▶ 面板翻"已应用"
@@ -24,14 +24,22 @@ import os
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _bootstrap  # noqa: E402
-import intents  # noqa: E402
+# 本文件可被**直接执行**(`--selftest`),那时只有自己所在目录在 sys.path
+# → 上溯找 brain-mcp 根 + import _paths。写法照抄 `bridge/dispatch/bridge.py`(与目录深度无关)。
+_R = os.path.dirname(os.path.abspath(__file__))
+while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
+    _R = os.path.dirname(_R)
+if _R not in sys.path:
+    sys.path.insert(0, _R)
+import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
+
+import _repo  # noqa: E402
+import ingress  # noqa: E402
 
 BRANCH = "cockpit"
 RELPATH = os.path.join("cockpit", "pending.json")
-STATE = os.path.join(_bootstrap.HERE, ".state", "applied.json")
-DEFAULT_BUS = os.path.join(os.path.dirname(_bootstrap.REPO), "oc-cockpit-bus")
+STATE = os.path.join(_repo.HERE, ".state", "applied.json")
+DEFAULT_BUS = os.path.join(os.path.dirname(_repo.REPO), "oc-cockpit-bus")
 
 
 def _git(bus, *args, check=True):
@@ -69,7 +77,7 @@ def save_state(st):
 def _require_known_slug(it):
     """第二道:memory 写入时 slug 必须是**已存在**的项目。
 
-    第一道在 `intents.SLUG_RE`(挡路径穿越)—— 那是**安全边界**,永不放。
+    第一道在 `ingress.SLUG_RE`(挡路径穿越)—— 那是**安全边界**,永不放。
 
     ★ ADR 0071 重定义本道门的性质:它曾被写作「公网不许凭空建项目」—— 那是**功能限制**,
     已被推翻(公网现在能经 `target=project` 意图建项目)。保留它的真正理由变成**顺序要求**:
@@ -79,19 +87,18 @@ def _require_known_slug(it):
     """
     slug = it.get("slug")
     if not slug:
-        raise intents.Rejected("memory 写入需要 slug(项目维度记忆,scope=project)")
-    _bootstrap.ensure_brain_mcp()          # 自足:不依赖调用方先引导过
+        raise ingress.Rejected("memory 写入需要 slug(项目维度记忆,scope=project)")
     import projects_registry as reg
     known = {r.get("slug") for r in reg.list_all()}
     if slug not in known:
-        raise intents.Rejected(
+        raise ingress.Rejected(
             f"slug 不在项目名册:{slug} —— 先提一条 target=project 的意图建项目再写记忆"
             f"(同私域:先 oc-init 再写 memory)")
 
 
 # ── project:公网建/改项目声明(ADR 0071)────────────────────────────
 def _project_core_dir():
-    return os.path.join(_bootstrap.REPO, "project", "core")
+    return os.path.join(_repo.REPO, "project", "core")
 
 
 def _valid_categories():
@@ -103,7 +110,7 @@ def _valid_categories():
 
 def _valid_divisions():
     import yaml
-    p = os.path.join(_bootstrap.REPO, "team", "core", "labels.yaml")
+    p = os.path.join(_repo.REPO, "team", "core", "labels.yaml")
     if not os.path.isfile(p):
         return None
     dims = (yaml.safe_load(open(p, encoding="utf-8")) or {}).get("dimensions", {}) or {}
@@ -113,7 +120,7 @@ def _valid_divisions():
 def _valid_goals():
     """active 目标的 slug 闭集(ADR 0073)。goal 层不在 → None,调用方降级为跳过。"""
     import yaml
-    p = os.path.join(_bootstrap.REPO, "goal", "core", "goals.yaml")
+    p = os.path.join(_repo.REPO, "goal", "core", "goals.yaml")
     if not os.path.isfile(p):
         return None
     doc = yaml.safe_load(open(p, encoding="utf-8")) or {}
@@ -142,16 +149,16 @@ def _apply_project(it):
     slug = it["slug"]
     core = _project_core_dir()
     if not os.path.isdir(core):
-        raise intents.Rejected(f"声明层目录不存在:{core}(本仓未装 ADR 0069 声明层?)")
+        raise ingress.Rejected(f"声明层目录不存在:{core}(本仓未装 ADR 0069 声明层?)")
 
     cats = _valid_categories()
     category = it.get("category") or "lab"
     if category not in cats:
-        raise intents.Rejected(f"category 不在值域:{category}(允许 {sorted(cats)})")
+        raise ingress.Rejected(f"category 不在值域:{category}(允许 {sorted(cats)})")
     division = it.get("division") or None
     divs = _valid_divisions()
     if division and divs is not None and division not in divs:
-        raise intents.Rejected(f"division 不在组织树:{division}(允许 {sorted(divs)})")
+        raise ingress.Rejected(f"division 不在组织树:{division}(允许 {sorted(divs)})")
 
     path = os.path.join(core, f"{slug}.yaml")
     exposure, created = "private", not os.path.isfile(path)
@@ -165,11 +172,11 @@ def _apply_project(it):
     area = it.get("area") or old.get("area")
     if areas is not None:
         if not area:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"project 意图缺 area —— 每个项目必须归属一个 active 领域"
                 f"(无主项目 = 注意力黑洞,ADR 0076 不变式 9)。可选:{sorted(areas)}")
         if area not in areas:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"area 不在 active 领域闭集:{area}(允许 {sorted(areas)})")
 
     # 服务于哪些目标(可选,可跨领域)。给了就必须在 active 目标闭集内。
@@ -178,7 +185,7 @@ def _apply_project(it):
     if active is not None and goals:
         bad = [g for g in goals if g not in active]
         if bad:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"goals 不在 active 目标闭集:{bad}(允许 {sorted(active)})")
 
     data = {"slug": slug,
@@ -205,12 +212,11 @@ def _apply_project(it):
     # 派生视图重生(下游唯一读点;CI 有 in-sync 门,不刷会红)。
     # 直接跑脚本而非 import:模块名 `gen-projects-view` 带连字符,不是合法标识符。
     subprocess.run([sys.executable,
-                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                    os.path.join(_repo.REPO, "project", "materialize",
                                  "compile", "views", "gen-projects-view.py")],
                    capture_output=True, text=True, timeout=60)
 
     # 物化层身份(无 local_workdir —— 公网不知道也不该知道私域路径)
-    _bootstrap.ensure_brain_mcp()
     import projects_registry as reg
     reg.ensure(slug)
     return {"ok": True, "file": path, "slug": slug,
@@ -219,7 +225,6 @@ def _apply_project(it):
 
 def _apply_memory(it):
     """经 `memory_tools.write()` —— 手回流学习用的同一条既有路径(ADR 0021 / learn_deposit 底层)。"""
-    _bootstrap.ensure_brain_mcp()
     import memory_tools as M
     _require_known_slug(it)
     return M.write(it["content"], scope=it["scope"], slug=it.get("slug"), title=it.get("title"))
@@ -266,7 +271,7 @@ def _upsert_yaml_entry(text, list_key, name, entry, id_key="name"):
             start = i + 1
             break
     if start is None:
-        raise intents.Rejected(f"声明文件里找不到 `{list_key}:` 段")
+        raise ingress.Rejected(f"声明文件里找不到 `{list_key}:` 段")
 
     def _is_top_key(ln):
         return bool(ln.strip()) and ln[0] not in (" ", "-", "#")
@@ -305,51 +310,51 @@ def _apply_team(it):
     import yaml
     scope = it.get("scope")
     if scope not in _TEAM_FILES:
-        raise intents.Rejected(f"team 意图的 scope 须是 {sorted(_TEAM_FILES)},得到:{scope!r}")
+        raise ingress.Rejected(f"team 意图的 scope 须是 {sorted(_TEAM_FILES)},得到:{scope!r}")
     name = it.get("slug")
     if not name:
-        raise intents.Rejected("team 意图缺 slug(= 条目 name;与私域一样,名字即身份)")
+        raise ingress.Rejected("team 意图缺 slug(= 条目 name;与私域一样,名字即身份)")
 
     try:
         entry = yaml.safe_load(it["content"])
     except yaml.YAMLError as e:
-        raise intents.Rejected(f"team content 不是合法 YAML:{str(e).splitlines()[0][:120]}")
+        raise ingress.Rejected(f"team content 不是合法 YAML:{str(e).splitlines()[0][:120]}")
     if not isinstance(entry, dict):
-        raise intents.Rejected("team content 必须是 YAML 映射(条目体,不含 name)")
+        raise ingress.Rejected("team content 必须是 YAML 映射(条目体,不含 name)")
     if "name" in entry:
-        raise intents.Rejected("content 里不许带 name —— 身份只从 slug 来(单一来源,防两处漂移)")
+        raise ingress.Rejected("content 里不许带 name —— 身份只从 slug 来(单一来源,防两处漂移)")
     if not entry.get("description"):
-        raise intents.Rejected("team 条目缺 description(唯一路由面,派发靠它,不允许空)")
+        raise ingress.Rejected("team 条目缺 description(唯一路由面,派发靠它,不允许空)")
 
     rel, list_key = _TEAM_FILES[scope]
-    path = os.path.join(_bootstrap.REPO, rel)
+    path = os.path.join(_repo.REPO, rel)
     if not os.path.isfile(path):
-        raise intents.Rejected(f"团队声明源不存在:{path}")
+        raise ingress.Rejected(f"团队声明源不存在:{path}")
 
     original = open(path, encoding="utf-8").read()
     new_text, created = _upsert_yaml_entry(original, list_key, name, entry)
     with open(path, "w", encoding="utf-8") as f:
         f.write(new_text)
 
-    validator = os.path.join(_bootstrap.REPO, "team", "materialize", "model", "validate_roster.py")
+    validator = os.path.join(_repo.REPO, "team", "materialize", "model", "validate_roster.py")
     try:
         r = subprocess.run([sys.executable, validator], capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.TimeoutExpired) as e:
         with open(path, "w", encoding="utf-8") as f:
             f.write(original)
-        raise intents.Rejected(f"validate_roster 没跑起来,已回滚:{type(e).__name__}")
+        raise ingress.Rejected(f"validate_roster 没跑起来,已回滚:{type(e).__name__}")
     if r.returncode != 0:
         with open(path, "w", encoding="utf-8") as f:
             f.write(original)                          # ★ 红则整文件回滚,不留半成品
         tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-        raise intents.Rejected(f"改动过不了 validate_roster,已回滚 —— {tail}")
+        raise ingress.Rejected(f"改动过不了 validate_roster,已回滚 —— {tail}")
 
     # 派生视图重生 —— **只刷 roster.v1.json**。
     # 刻意不刷 portal.json:它除声明外还聚合**运行态**(hermes-home 各 profile 的
     # 待晋升 skill、.oc-suggestions.json 建议台账)—— 在拿不到那些数据的机器上重生
     # 会把 candidates / pending_* **清零**(实测:18 条 candidates 直接消失)。
     # portal.json 由 install-team.sh 在宿主上刷,不归本路径管。
-    g = os.path.join(_bootstrap.REPO, "team", "materialize", "compile", "views",
+    g = os.path.join(_repo.REPO, "team", "materialize", "compile", "views",
                      "gen-roster-view.py")
     if os.path.isfile(g):
         subprocess.run([sys.executable, g], capture_output=True, text=True, timeout=120)
@@ -368,7 +373,7 @@ _GOAL_WRITABLE = ("title", "why", "area", "horizon", "success")
 def _valid_areas():
     """active 领域的 slug 闭集(ADR 0076)。领域层不在 → None,调用方降级为跳过。"""
     import yaml
-    p = os.path.join(_bootstrap.REPO, _AREA_REL)
+    p = os.path.join(_repo.REPO, _AREA_REL)
     if not os.path.isfile(p):
         return None
     doc = yaml.safe_load(open(p, encoding="utf-8")) or {}
@@ -392,18 +397,18 @@ def _apply_goal(it):
     import yaml
     slug = it["slug"]
 
-    # 纵深防御:构造式白名单(intents.validate)本就不 pick 这两个键,走到这里必然没有。
+    # 纵深防御:构造式白名单(ingress.validate)本就不 pick 这两个键,走到这里必然没有。
     # 但直调 `_apply_goal` 的未来调用方可能绕过 validate —— 这两行让那种绕过当场失败,
     # 而不是悄悄写进去。
     for k in ("budget", "status"):
         if k in it:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"goal 的 `{k}` 任何工具不可写"
                 f"(budget 已搬至 {_AREA_REL};status 是创始人的完成判断)")
 
-    path = os.path.join(_bootstrap.REPO, _GOAL_REL)
+    path = os.path.join(_repo.REPO, _GOAL_REL)
     if not os.path.isfile(path):
-        raise intents.Rejected(f"目标声明源不存在:{path}(本仓未装 ADR 0073 目标层?)")
+        raise ingress.Rejected(f"目标声明源不存在:{path}(本仓未装 ADR 0073 目标层?)")
 
     original = open(path, encoding="utf-8").read()
     doc = yaml.safe_load(original) or {}
@@ -420,10 +425,10 @@ def _apply_goal(it):
     valid = _valid_areas()
     if valid is not None:
         if not area:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"goal 意图缺 area —— 目标必须归属一个领域(active:{sorted(valid)})")
         if area not in valid:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"goal 的 area '{area}' 不在 active 领域闭集(允许 {sorted(valid)})")
     if area:
         entry["area"] = area
@@ -451,7 +456,7 @@ def _apply_goal(it):
     # 两道闸都要过:goal 自身形校验 + project 侧的 9-12 条跨表对账(引用/配平/归档)。
     for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
                 os.path.join("project", "materialize", "model", "validate_projects.py")):
-        v = os.path.join(_bootstrap.REPO, *rel.split(os.sep))
+        v = os.path.join(_repo.REPO, *rel.split(os.sep))
         if not os.path.isfile(v):
             continue
         try:
@@ -459,16 +464,16 @@ def _apply_goal(it):
         except (OSError, subprocess.TimeoutExpired) as e:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(original)
-            raise intents.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
+            raise ingress.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
         if r.returncode != 0:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(original)                      # ★ 红则整文件回滚,不留半成品
             tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-            raise intents.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
+            raise ingress.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
 
     # 派生视图重生(goals 并进 projects.v1.json,下游唯一读点)
     subprocess.run([sys.executable,
-                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                    os.path.join(_repo.REPO, "project", "materialize",
                                  "compile", "views", "gen-projects-view.py")],
                    capture_output=True, text=True, timeout=60)
 
@@ -504,13 +509,13 @@ def _apply_area(it):
     # 纵深防御:同 `_apply_goal` —— 构造式白名单本就不 pick,这里拦的是绕过 validate 的直调。
     for k in ("budget", "status"):
         if k in it:
-            raise intents.Rejected(
+            raise ingress.Rejected(
                 f"area 的 `{k}` 任何工具不可写(Goodhart:指标不能被被测者修改)——"
                 f" 只能创始人手改 {_AREA_REL}")
 
-    path = os.path.join(_bootstrap.REPO, _AREA_REL)
+    path = os.path.join(_repo.REPO, _AREA_REL)
     if not os.path.isfile(path):
-        raise intents.Rejected(f"领域声明源不存在:{path}(本仓未装 ADR 0076 领域层?)")
+        raise ingress.Rejected(f"领域声明源不存在:{path}(本仓未装 ADR 0076 领域层?)")
 
     original = open(path, encoding="utf-8").read()
     doc = yaml.safe_load(original) or {}
@@ -542,7 +547,7 @@ def _apply_area(it):
     # 两道闸都要过:领域/目标自身形校验 + project 侧的 9-12 条跨表对账。
     for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
                 os.path.join("project", "materialize", "model", "validate_projects.py")):
-        v = os.path.join(_bootstrap.REPO, *rel.split(os.sep))
+        v = os.path.join(_repo.REPO, *rel.split(os.sep))
         if not os.path.isfile(v):
             continue
         try:
@@ -550,15 +555,15 @@ def _apply_area(it):
         except (OSError, subprocess.TimeoutExpired) as e:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(original)
-            raise intents.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
+            raise ingress.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
         if r.returncode != 0:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(original)                      # ★ 红则整文件回滚,不留半成品
             tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-            raise intents.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
+            raise ingress.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
 
     subprocess.run([sys.executable,
-                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                    os.path.join(_repo.REPO, "project", "materialize",
                                  "compile", "views", "gen-projects-view.py")],
                    capture_output=True, text=True, timeout=60)
 
@@ -572,7 +577,7 @@ APPLIERS = {"memory": _apply_memory, "team": _apply_team,
 
 def run(bus, dry_run=False):
     pending = fetch_pending(bus)
-    passed, rejected = intents.partition(pending)
+    passed, rejected = ingress.partition(pending)
     st = load_state()
     already = set(st.get("applied") or [])
 
@@ -599,7 +604,7 @@ def run(bus, dry_run=False):
 
 
 def selftest_appliers():
-    """离线验证 APPLIERS **实际落地行为**(`intents.selftest()` 只测校验,不测执行)。
+    """离线验证 APPLIERS **实际落地行为**(`ingress.selftest()` 只测校验,不测执行)。
     用临时 HERMES_HOME(仅设 `HERMES_HOME`——`projects_registry`/`memory_tools`/`oc_paths`
     都以它为准),不碰真实机器状态,测完还原环境变量。"""
     import tempfile
@@ -619,7 +624,6 @@ def selftest_appliers():
             os.environ.pop(k, None)
         os.environ["HERMES_HOME"] = tmp
         try:
-            _bootstrap.ensure_brain_mcp()
             import projects_registry as reg
             reg.write("selftest-proj", {})
 
@@ -631,7 +635,7 @@ def selftest_appliers():
                 and "selftest 内容" in open(mem_path, encoding="utf-8").read())
 
             # ── ADR 0071:team 直接改声明源(替代旧的推荐台账)────────────────────
-            res_path = os.path.join(_bootstrap.REPO, *_TEAM_FILES["resource"][0].split(os.sep))
+            res_path = os.path.join(_repo.REPO, *_TEAM_FILES["resource"][0].split(os.sep))
             res_before = open(res_path, encoding="utf-8").read()
             new_name = "selftest-pub-skill"
             it_team = {"id": "t-1", "target": "team", "op": "upsert", "scope": "resource",
@@ -666,7 +670,7 @@ def selftest_appliers():
                                  "content": "labels: {kind: NOT-A-KIND, hand: '*', "
                                             "project: '*'}\ndescription: 非法 kind\n"})
                     chk("非法条目应被 validate_roster 拒", False)
-                except intents.Rejected:
+                except ingress.Rejected:
                     chk("非法条目应被 validate_roster 拒", True)
                 chk("拒绝后文件完整回滚(无半成品)",
                     open(res_path, encoding="utf-8").read() == snapshot_txt)
@@ -680,12 +684,12 @@ def selftest_appliers():
                     try:
                         _apply_team(bad)
                         chk(why, False)
-                    except intents.Rejected:
+                    except ingress.Rejected:
                         chk(why, True)
             finally:
                 with open(res_path, "w", encoding="utf-8") as f:
                     f.write(res_before)              # 自检绝不留痕
-                g = os.path.join(_bootstrap.REPO, "team", "materialize",
+                g = os.path.join(_repo.REPO, "team", "materialize",
                                  "compile", "views", "gen-roster-view.py")
                 if os.path.isfile(g):
                     subprocess.run([sys.executable, g], capture_output=True,
@@ -733,7 +737,7 @@ def selftest_appliers():
                 try:
                     _apply_project(bad_cat)
                     chk("非法 category 应拒", False)
-                except intents.Rejected:
+                except ingress.Rejected:
                     chk("非法 category 应拒", True)
 
                 # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
@@ -741,19 +745,19 @@ def selftest_appliers():
                     _apply_project({**it_proj, "id": "p-4", "slug": "selftest-orphan",
                                     "area": None})
                     chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", False)
-                except intents.Rejected:
+                except ingress.Rejected:
                     chk("新建项目缺 area 应拒(无主项目 = 注意力黑洞)", True)
                 try:
                     _apply_project({**it_proj, "id": "p-5", "slug": "selftest-badarea",
                                     "area": "no-such-area"})
                     chk("area 不在 active 闭集应拒", False)
-                except intents.Rejected:
+                except ingress.Rejected:
                     chk("area 不在 active 闭集应拒", True)
                 try:
                     _apply_project({**it_proj, "id": "p-6", "slug": "selftest-badgoal",
                                     "goals": ["no-such-goal"]})
                     chk("goals 不在 active 闭集应拒", False)
-                except intents.Rejected:
+                except ingress.Rejected:
                     chk("goals 不在 active 闭集应拒", True)
             finally:
                 for p in (new_path,
@@ -764,7 +768,7 @@ def selftest_appliers():
                     if os.path.isfile(p):
                         os.remove(p)
                 subprocess.run([sys.executable,
-                                os.path.join(_bootstrap.REPO, "project", "materialize",
+                                os.path.join(_repo.REPO, "project", "materialize",
                                              "compile", "views", "gen-projects-view.py")],
                                capture_output=True, text=True, timeout=60)
 
@@ -772,7 +776,7 @@ def selftest_appliers():
             # 本组用例守两件**安全性质**,不是功能:
             #   ① budget/status 任何工具不可写(Goodhart:指标不能被被测者修改)
             #   ② 校验红 → 整文件**字节级**回滚,不留半成品
-            goals_path = os.path.join(_bootstrap.REPO, _GOAL_REL)
+            goals_path = os.path.join(_repo.REPO, _GOAL_REL)
             if os.path.isfile(goals_path):
                 goals_before = open(goals_path, encoding="utf-8").read()
                 try:
@@ -789,7 +793,7 @@ def selftest_appliers():
                                      "slug": "selftest-goal-2", "content": "十个字以上的理由。",
                                      "area": "no-such-area"})
                         chk("goal 的 area 不在闭集应拒", False)
-                    except intents.Rejected:
+                    except ingress.Rejected:
                         chk("goal 的 area 不在闭集应拒", True)
 
                     for k, bad in (("budget", 99), ("status", "done")):
@@ -798,7 +802,7 @@ def selftest_appliers():
                                          "slug": "selftest-goal", "content": "十个字以上的理由。",
                                          k: bad})
                             chk(f"goal 的 {k} 任何工具不可写", False)
-                        except intents.Rejected:
+                        except ingress.Rejected:
                             chk(f"goal 的 {k} 任何工具不可写", True)
 
                     # 校验红 → 字节级回滚(horizon 格式非法,由 goals.schema.json 拦下)
@@ -808,21 +812,21 @@ def selftest_appliers():
                                      "slug": "selftest-goal", "content": "十个字以上的理由。",
                                      "horizon": "not-a-date"})
                         chk("goal 校验红则整文件回滚", False)
-                    except intents.Rejected:
+                    except ingress.Rejected:
                         chk("goal 校验红则整文件回滚",
                             open(goals_path, encoding="utf-8").read() == pre)
                 finally:
                     with open(goals_path, "w", encoding="utf-8") as f:
                         f.write(goals_before)          # 自检不留痕
                     subprocess.run([sys.executable,
-                                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                                    os.path.join(_repo.REPO, "project", "materialize",
                                                  "compile", "views", "gen-projects-view.py")],
                                    capture_output=True, text=True, timeout=60)
                 chk("goal 自检后 goals.yaml 字节级还原",
                     open(goals_path, encoding="utf-8").read() == goals_before)
 
             # ── ADR 0076:area 是配额的真相源 —— Goodhart 防御从 goal 搬到这里 ──────
-            areas_path = os.path.join(_bootstrap.REPO, _AREA_REL)
+            areas_path = os.path.join(_repo.REPO, _AREA_REL)
             if os.path.isfile(areas_path):
                 areas_before = open(areas_path, encoding="utf-8").read()
                 try:
@@ -842,7 +846,7 @@ def selftest_appliers():
                                          "slug": "selftest-area", "content": "十个字以上的理由。",
                                          k: bad})
                             chk(f"area 的 {k} 任何工具不可写(Goodhart)", False)
-                        except intents.Rejected:
+                        except ingress.Rejected:
                             chk(f"area 的 {k} 任何工具不可写(Goodhart)", True)
 
                     # 校验红 → 字节级回滚(objects 名非法,由 areas.schema.json 拦下)
@@ -852,14 +856,14 @@ def selftest_appliers():
                                      "slug": "selftest-area", "content": "十个字以上的理由。",
                                      "objects": ["bad name"]})
                         chk("area 校验红则整文件回滚", False)
-                    except intents.Rejected:
+                    except ingress.Rejected:
                         chk("area 校验红则整文件回滚",
                             open(areas_path, encoding="utf-8").read() == pre_a)
                 finally:
                     with open(areas_path, "w", encoding="utf-8") as f:
                         f.write(areas_before)          # 自检不留痕
                     subprocess.run([sys.executable,
-                                    os.path.join(_bootstrap.REPO, "project", "materialize",
+                                    os.path.join(_repo.REPO, "project", "materialize",
                                                  "compile", "views", "gen-projects-view.py")],
                                    capture_output=True, text=True, timeout=60)
                 chk("area 自检后 areas.yaml 字节级还原",
@@ -885,7 +889,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.selftest:
-        return 0 if (intents.selftest() and selftest_appliers()) else 1
+        return 0 if (ingress.selftest() and selftest_appliers()) else 1
 
     res = run(a.bus, dry_run=a.dry_run)
     print(json.dumps(res, ensure_ascii=False, indent=2))

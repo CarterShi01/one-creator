@@ -12,6 +12,7 @@
 那时私域与公网**之间没有连接**,拿一个中立 git 仓当邮筒是唯一能穿透的办法。
 ADR 0072 打通 tailnet 隧道后这个前提没了 —— 为了传一个 sha256 列表,
 挂着一个独立仓库 + 一把 deploy key + 一个 10 分钟 cron,是纯粹的残留复杂度。
+(那两个脚本已于 2026-07-28 删除。)
 
 现在网关直接问大脑要:
 
@@ -36,23 +37,23 @@ ADR 0072 打通 tailnet 隧道后这个前提没了 —— 为了传一个 sha25
 """
 import json
 import os
-import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mcp → repo
 
 
 def _admission():
-    """私域的准入模块 —— 唯一真相源,本模块只做搬运,不做第二套实现。"""
-    d = os.path.join(_REPO, "dumper")
-    if d not in sys.path:
-        sys.path.insert(0, d)
-    import admission  # noqa: E402
+    """准入模块 —— 唯一真相源,本模块只做搬运,不做第二套实现。
+
+    2026-07-28 前它住 `dumper/`,这里要手动 `sys.path.insert` 才够得着;
+    现已迁入 `gate/`(它本来就是一道边界),由 `_paths.py` 挂载 → 扁平 import。
+    """
+    import admission  # noqa: E402  gate/admission.py
     return admission
 
 
 def public_keys():
-    """未撤销 key 的 hash 清单。形状与 `dumper/admission.py::export_public()` 完全一致 ——
+    """未撤销 key 的 hash 清单。形状与 `gate/admission.py::export_public()` 完全一致 ——
     公网侧 `shared/admission.ts` 按这个形状解析,换源不换契约。"""
     return _admission().export_public()
 

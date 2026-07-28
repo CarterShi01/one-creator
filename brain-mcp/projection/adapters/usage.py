@@ -1,4 +1,4 @@
-"""dumper · adapters/usage — 成本/用量只读适配器(FIELD-MAP §1.4)。
+"""brain-mcp · projection/adapters/usage — 成本/用量只读适配器(FIELD-MAP §1.4)。
 
 真相源:usage 探头合流(`team/team-ops/usage/sweep.py`)**落的盘**,不是探头本身。
 
@@ -26,7 +26,7 @@ OC 台账目录;本模块只**读**。游标只被推进一次,面板显示的�
 import os
 import time
 
-import _bootstrap
+import _repo
 
 # 多久算陈。默认 2 天 = usage-sweep cron(每日 09:45)的两倍 —— 允许漏一拍不报陈。
 # 调这个值前先确认 cron 频率(`infra/system.yaml` 的 usage-sweep 组件):
@@ -36,7 +36,7 @@ STALE_S = float(os.environ.get("OC_USAGE_STALE_S", "172800"))
 
 def _sweep_mod():
     """只为拿它的 `read_state`。**永不调用它的 `sweep()`** —— 那会推进游标(见模块 docstring)。"""
-    _bootstrap.ensure_usage()
+    _repo.ensure_usage()
     import sweep as S
     return S
 

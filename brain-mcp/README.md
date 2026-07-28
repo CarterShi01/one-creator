@@ -22,18 +22,32 @@
 ```
 brain-mcp/
 ├── server.py            装配器(按 persona 条件注册各意图模块)
-├── _paths.py            导入引导:把所有子目录加进 sys.path
-├── gate/                前门:persona · surface(谁看到什么 = 失明门 ADR 0011)
-├── intent/              手面意图(L2)— 按模式
+├── _paths.py            导入引导:把所有子目录加进 sys.path(**包内**扁平导入)
+├── _repo.py             伸到 brain-mcp **之外**取东西(infra/ · team/ · project/ · goal/),惰性且允许失败
+├── gate/                前门 + **边界** —— 「本系统有哪些边界」看这一个目录
+│   ├── persona.py       面边界:谁看到什么工具(失明门 ADR 0011)· surface.py 能力清单 · audit.py 留痕
+│   ├── admission.py     准入边界:谁能进门(token → sha256 清单;`.state/` 机器本地不进库)
+│   ├── ingress.py       入境边界:外部提案的白名单校验(公网写的是**提案**,不是真相)
+│   └── egress.py        出境边界:构造式减法 —— **快照只能由它构造**
+├── intent/              **手面**意图(L2)— 按模式
 │   ├── serve/           模式 A 资源中心(脑→手读):recall_api · team_read(team 本身即资源:roster/consult)
-│   ├── control/         模式 B 控制中心(脑统筹+采集):work_api · dispatch(team_commit/discuss) · learn_api
+│   ├── control/         模式 B 控制中心(脑统筹+采集):work_api(+work_lease)· dispatch(team_commit/discuss)
+│   │                    · learn_api · declare_api(+appliers 声明层落盘实现)
 │   └── cockpit/         座舱专属:cockpit_api(降级原语/家务) · records_api · squad_api
+├── projection/          **人面** —— `intent/` 的对偶,给人看的全景读模型
+│   ├── snapshot.py      多源聚合 + 逐源容错 + CLI(--selftest / --dry-run)
+│   ├── adapters/        各真相源的只读适配器
+│   └── fixtures/        契约样本(前端离线开发用)
 ├── native/              Hermes 原生适配(手不直碰)— 按资源域;hermes_native.py = 反腐层(kanban_db 唯一 import 站点)
 │   ├── kanban/          kanban_tools · plan_tools
 │   ├── team/            team_tools · routing
 │   ├── memory/          memory_tools
 │   ├── notebook/        notebook_tools
 │   └── records/         records_tools(metadata-only 回执索引)
+├── serve/               **HTTP 面**(不占 MCP 工具面、不破失明)
+│   ├── cockpit_routes.py   GET /cockpit/snapshot · /cockpit/health → projection/
+│   ├── admission_routes.py GET /admission                          → gate/admission
+│   └── bundle_routes.py    GET /oc · /bundle/<hand> · /manifest(ADR 0055)
 ├── bridge/              脑侧异步桥(手↔脑)— 按方向
 │   ├── dispatch/        出向(脑→手派卡):bridge(代持 run)· oc-discuss(议事 driver)
 │   ├── sourcing/        入向(手→脑采集):reflux · oc-reflux-reflect · reverse-import · promote-learned · learn-skill
@@ -41,6 +55,18 @@ brain-mcp/
 ├── registry/            项目身份:project(roots→slug)· projects_registry · projects_sync(webui 视图)
 └── tests/               全部 selftest_*(跨层 layering/contract 在此根;run-selftests.sh 经 PYTHONPATH 引导)
 ```
+
+> **两个面,两种分辨率**(CLAUDE.md 的核心命题落在目录上):
+> `intent/` 给 **agent** —— persona-aware、失明、一次一类、私域全量字段;
+> `projection/` 给 **人** —— 多源聚合、经 `gate/egress` 裁剪、一屏可决。
+> `serve/` 只是它们的 HTTP 传输,零业务逻辑。
+>
+> **2026-07-28**:原仓库根的 `dumper/` 已整体并入本目录 ——
+> `whitelist→gate/egress` · `intents→gate/ingress` · `admission→gate/` ·
+> `apply→intent/control/appliers` · `snapshot+adapters→projection/` · `focus.yaml→goal/core/`。
+> 那个名字得名于"把快照 **dump** 到 bus",而 bus 已于 2026-07-26 退出(ADR 0072 §7)——
+> **名字绑在传输方式上,传输一换就成化石**;新名字一律绑在「它做什么」上。
+> 规格见 [`docs/briefs/dumper-into-brain-mcp-migration-spec-and-plan.md`](../docs/briefs/dumper-into-brain-mcp-migration-spec-and-plan.md)。
 
 > **入向桥 = sourcing**(ADR 0021):`reflux` 把手上学习回流进可移植项目记忆;`oc-reflux-reflect` 每周经
 > `hermes chat` 把队列炼成 per-role skill;`reverse-import/promote-learned/learn-skill` 把成型 skill 搬进

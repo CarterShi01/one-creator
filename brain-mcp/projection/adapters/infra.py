@@ -1,4 +1,4 @@
-"""dumper · adapters/infra — 能力注册表(ADR 0068)的只读适配器。
+"""brain-mcp · projection/adapters/infra — 能力注册表(ADR 0068)的只读适配器。
 
 真相源:`infra/system.yaml`(声明)+ `infra/ops/doctor.py` 落的 `.state/health.json`(指标)。
 
@@ -14,7 +14,7 @@
 
 **没落盘时怎么办—— 与 `adapters/health` 完全一致:抛。**
 曾经想过"清单照常出、健康列标 unknown",但那要么得给快照契约新增一个值
-(`whitelist.py` 与公网侧 `contract/snapshot.ts` 都把它钉在 `ok|red|skip`),
+(`egress.py` 与公网侧 `contract/snapshot.ts` 都把它钉在 `ok|red|skip`),
 要么得把它压成 `skip` —— 而 `skip` 的含义是"**有意**不检"。
 那就变成:体检压根没跑过 → 面板显示"38 个组件全部无需检查",一片风平浪静。
 **会撒谎的判据比没有判据更危险。** 抛一下,`sources.infra.ok=false`,面板如实说拿不到。
@@ -26,12 +26,12 @@ health 投拓扑视角(layer,给 doctor/恢复),infra 投产能视角(category×
 ⚠ **已知的只读耦合**:`infra_view.build()` 并非声明的公开 API 之外的东西——它就是 infra 线
 为 cockpit 声明的入口(brief §7)。`selftest()` 里有契约测试盯着它的返回形状。
 """
-import _bootstrap
-import whitelist as W
+import _repo
+import egress as W
 
 
 def _view():
-    _bootstrap.ensure_infra_ops()
+    _repo.ensure_infra_ops()
     import infra_view as V
     if not hasattr(V, "build"):
         raise RuntimeError("infra_view.build 不存在:上游读面变了,infra 适配器需跟进")
@@ -100,6 +100,6 @@ def selftest():
     assert all(set(a) <= set(W.INFRA_KEYS) for a in flat), "白名单外的字段漏出来了"
     # 说明书 + 管理指标两组字段必须同构地存在(brief §9)
     assert all("category" in a and "health" in a for a in flat), "两组字段不同构"
-    # 值域必须落在快照契约内(whitelist / contract/snapshot.ts 两处都钉了这三个)
+    # 值域必须落在快照契约内(egress / contract/snapshot.ts 两处都钉了这三个)
     assert all(a["health"] in ("ok", "red", "skip") for a in flat), "health 出现契约外的值"
     return True

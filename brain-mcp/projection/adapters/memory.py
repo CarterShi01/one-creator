@@ -1,4 +1,4 @@
-"""dumper · adapters/memory — 记忆只读适配器(FIELD-MAP §1.8)。
+"""brain-mcp · projection/adapters/memory — 记忆只读适配器(FIELD-MAP §1.8)。
 
 真相源:**项目**记忆,经 `brain-mcp/native/memory/memory_tools.py` 读。
 
@@ -15,12 +15,12 @@
 """
 import os
 
-import _bootstrap
-import whitelist as W
+import _repo
+import egress as W
 
 
 def _tools():
-    _bootstrap.ensure_brain_mcp()
+    _repo.ensure_brain_mcp()
     import memory_tools as M
     return M
 

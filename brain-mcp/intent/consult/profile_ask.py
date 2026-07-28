@@ -62,7 +62,7 @@ TASK_BUDGET = {"explain": 60, "checkup": 120, "review": 180}
 TASK_MAX_TURNS = {"explain": 3, "checkup": 8, "review": 12}
 
 VERBATIM_MAX = 2000                                   # 字节
-# 与 dumper/intents.py、panel/src/intents.ts 同一条 —— slug 的形状全系统只有一个定义。
+# 与 gate/ingress.py、panel/src/intents.ts 同一条 —— slug 的形状全系统只有一个定义。
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -120,7 +120,7 @@ def _render_scope(sc):
 
 
 def _validate_scope(sc):
-    """**构造式白名单**:只 pick 显式三个键 —— 与 dumper/intents.py::validate 同一条纪律。"""
+    """**构造式白名单**:只 pick 显式三个键 —— 与 gate/ingress.py::validate 同一条纪律。"""
     if sc is None:
         return {}, None
     if not isinstance(sc, dict):

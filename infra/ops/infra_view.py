@@ -52,8 +52,8 @@ def _landed_results():
     一无所知。**会撒谎的判据比没有判据更危险。**
 
     为什么不新增一个 `unknown` 值:快照契约已经把这个字段钉死在 `ok|red|skip`
-    (`dumper/whitelist.py` 与公网侧 `contract/snapshot.ts` 两处),凭空多一个值
-    会当场打破契约。抛一下反而是现成且诚实的通道:调用方(dumper)的 `probe()`
+    (`brain-mcp/gate/egress.py` 与公网侧 `contract/snapshot.ts` 两处),凭空多一个值
+    会当场打破契约。抛一下反而是现成且诚实的通道:调用方(projection)的 `probe()`
     会把它变成 `sources.infra.ok=false`,面板据此说"拿不到",与 `health` 源同一个口径。
     """
     if not os.path.isfile(doctor.STATE_PATH):
@@ -100,7 +100,7 @@ def build(system_yaml=None, live=True):
     `live=True`(CLI 默认):实时跑 `doctor.run_check` —— 人在终端手动看时就该是实时的。
     `live=False`(座舱快照):只读 `doctor` 落的盘。
 
-    ★ 为什么要这个开关(2026-07-27):本函数被 `dumper/adapters/infra` 当库用,
+    ★ 为什么要这个开关(2026-07-27):本函数被 `brain-mcp/projection/adapters/infra` 当库用,
       而那是 **HTTP 请求路径**。原来每个快照请求都会把 system.yaml 声明的全部组件
       现跑一遍 check(含多次 `docker ps` 与一次 `docker exec` 钻进别的容器)。
       那是运维探针的成本,不该压在页面请求上 —— 与 `adapters/health` 同一条纪律。

@@ -1,6 +1,6 @@
-# dumper/focus.yaml — 焦点 / 不做清单(手动维护)
+# goal/core/focus.yaml — 焦点 / 不做清单(手动维护)
 #
-# 这是 dumper 目录里【唯一】的手写数据:整个 Cockpit 里只有这一块没有系统真相源
+# 2026-07-28 从 dumper/ 搬来:它是创始人手写的**声明**,与 goals.yaml / areas.yaml 同族,
 # (设计 opc-cockpit.md §6.2 明说"手动数据 = 人工 commit";落点见 FIELD-MAP §2.1)。
 #
 # 改完直接 commit 即可,下一轮 dump 会把它带上快照顶条。

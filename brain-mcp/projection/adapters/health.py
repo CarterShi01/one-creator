@@ -1,4 +1,4 @@
-"""dumper · adapters/health — 系统体检只读适配器(FIELD-MAP §1.5 / §2.2)。
+"""brain-mcp · projection/adapters/health — 系统体检只读适配器(FIELD-MAP §1.5 / §2.2)。
 
 真相源:`infra/system.yaml`(组件声明)+ `infra/ops/doctor.py`(检查逻辑)。
 
@@ -26,8 +26,8 @@ import json
 import os
 import time
 
-import _bootstrap
-import whitelist as W
+import _repo
+import egress as W
 
 # 多久算陈。不是"到点就不给",而是"到点了要在快照里说清楚这是旧的"。
 # 默认 2 小时 = 声明的刷新 cron(每小时)的两倍 —— 允许漏一拍不报陈。
@@ -37,12 +37,12 @@ STALE_S = float(os.environ.get("OC_HEALTH_STALE_S", "7200"))
 
 
 def _state_path():
-    return os.path.join(_bootstrap.REPO, "infra", ".state", "health.json")
+    return os.path.join(_repo.REPO, "infra", ".state", "health.json")
 
 
 def _components():
     import yaml
-    with open(_bootstrap.system_yaml(), encoding="utf-8") as f:
+    with open(_repo.system_yaml(), encoding="utf-8") as f:
         return (yaml.safe_load(f) or {}).get("components", []) or []
 
 
@@ -135,7 +135,7 @@ def selftest():
     assert all("分钟前" in g["detail"] for g in components(old)), "过期结果必须带时间标注"
 
     # ④ doctor 落盘的新键(座舱 infra 产能视角靠它)—— 上游拿掉了这里先红
-    _bootstrap.ensure_infra_ops()
+    _repo.ensure_infra_ops()
     import doctor as D
     assert hasattr(D, "freshness_hours"), "doctor 不再产出 freshness_hours,infra 产能视角会空"
     # ⑤ 两处对同一个落盘文件的路径定义必须一致。

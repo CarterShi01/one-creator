@@ -133,8 +133,9 @@ def check_cmd(shell, timeout=10):
 # ("探针只碰 /cockpit/health、不测 snapshot 构建本身"),错的是底下那行命令 ——
 # 意图对、实现偏了。靠人读注释拦不住这类错,得让它跑不起来。
 SNAPSHOT_ENTRYPOINTS = (
-    "dumper/dump.py",
-    "dumper/snapshot.py",
+    # 2026-07-28:dumper/ 并入 brain-mcp 后的新落点。**这条清单按路径字符串匹配** ——
+    # 搬家忘了改 = 防线对新路径失效。`_selftest()` 里那条断言会大声报红。
+    "brain-mcp/projection/snapshot.py",
     "/cockpit/snapshot",
 )
 
@@ -231,7 +232,7 @@ def _selftest():
     # ── 自指禁令(2026-07-27 fork bomb 的防线)────────────────────────────────
     # 判据要**证明它真的没执行**,而不只是返回 red:所以挑一条"若执行必 rc=0"的命令,
     # 断言它照样是 red —— red 只可能来自拒绝,不可能来自执行结果。
-    st, det = run_check("cmd:python3 dumper/dump.py --selftest")
+    st, det = run_check("cmd:python3 brain-mcp/projection/snapshot.py --selftest")
     chk("cmd 命中 snapshot 入口 → 拒绝执行(标红)", st == "red" and "拒绝执行" in det, (st, det))
     st, det = run_check("cmd:python3 brain-mcp/serve/cockpit_routes.py")
     chk("cmd 裸跑 cockpit_routes.py → 拒绝执行", st == "red" and "拒绝执行" in det, (st, det))

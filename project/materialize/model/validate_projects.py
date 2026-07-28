@@ -4,7 +4,7 @@
 对标 team/materialize/model/validate_roster.py:把"声明↔现实一致即编译失败"写成可跑的
 不变式。漂移即非零退出。
 
-这道闸存在的直接理由:`title`/`category`/`exposure` 已经写进 dumper/whitelist.py 的
+这道闸存在的直接理由:`title`/`category`/`exposure` 已经写进 brain-mcp/gate/egress.py 的
 PROJECT_KEYS 和 oc-cockpit 的 ProjectRecord 契约,而脑侧 projects_registry._FIELDS 不认
 这三个键 —— 这个漂移能悄悄存在数日没人发现,正因为项目名册当时**没有 schema、没有 CI、
 没有 diff 可 review**。

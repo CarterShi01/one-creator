@@ -5,11 +5,11 @@
 
 2026-07-27 核心机部署实跑:`GET /admission` 返 503 `ModuleNotFoundError`。
 宿主上 `python3 brain-mcp/serve/admission_routes.py` 自检 6 过 0 败 —— 因为宿主是**完整 checkout**;
-容器里只挂了 `./brain-mcp`,`/one-creator/dumper` 根本不存在。
+容器里只挂了部分目录,被引用的那个根本不存在。
 
 根因不是那一行 import,是:**容器的挂载清单是代码跨目录 import 图的一份隐式镜像,
 而没有任何东西保证两者一致。** 于是漂移只能等运行时 HTTP 才暴露,而且暴露得很晚 ——
-`/cockpit/health` 照样 200(它不碰 dumper),`/cockpit/snapshot` 才炸。
+`/cockpit/health` 照样 200(它不碰数据源),`/cockpit/snapshot` 才炸。
 "半绿"比全红更费诊断:验收挑了那条绿的,就会误判成部署成功。
 
 本门把这条一致性变成静态可判。跨目录引用是**刻意的设计**(复用唯一真相源、不做第二套实现),
@@ -24,7 +24,7 @@
 
 ## 范围
 
-只扫**跑在这两个容器里**的代码(`brain-mcp/` + `dumper/`)。
+只扫**跑在这两个容器里**的代码(`brain-mcp/`;2026-07-28 起 dumper/ 已并入其中)。
 其余容器(otel-ingest 等)有各自的挂载,不在本门内。
 
 纯静态:不 import 任何 brain-mcp 模块、不起服务、不碰 hermes-home。
@@ -45,7 +45,8 @@ PREFIX = "/one-creator/"
 SERVICES = ("brain-mcp", "brain-mcp-orchestrator")
 
 # 扫这些顶层目录下的 .py —— 即"会跑在那两个容器里的代码"。
-SCAN = ("brain-mcp", "dumper")
+# 2026-07-28:`dumper/` 已并入 `brain-mcp/`(gate/ · projection/ · intent/control/),故只剩一个。
+SCAN = ("brain-mcp",)
 
 # 引用了 <repo根>/X 但**故意不挂 X** 的,连同理由。
 # ⚠️ 加条目前先问:是真不用挂,还是漏挂了?这张表是给"设计上就不该在容器文件系统里"的东西用的。
@@ -61,8 +62,8 @@ EXEMPT = {
 # 把单写者(ADR 0009)从 persona 门**再往下钉一层到容器拓扑**:
 # persona 判定万一被绕过,内核也不让它写。两面都要能**读**(两面都发 /cockpit/snapshot)。
 DECLARATION_DIRS = {
-    "project": "dumper/apply.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
-    "goal": "dumper/apply.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
+    "project": "intent/control/appliers.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
+    "goal": "intent/control/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator",)
 

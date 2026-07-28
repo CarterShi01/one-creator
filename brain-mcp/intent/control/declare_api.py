@@ -1,11 +1,11 @@
 """brain-mcp · declare_api — 声明层写工具(ADR 0072 补 0071 在隧道路径上的缺口)。
 
 **为什么需要它**:ADR 0071 裁定功能对等、让公网能建 project / 改 team 声明,但那条链路是
-「公网 → bus 意图 → dumper/apply.py」。ADR 0072 把主路换成隧道直调 brain-mcp 之后,
+「公网 → bus 意图 → intent/control/appliers.py」。ADR 0072 把主路换成隧道直调 brain-mcp 之后,
 这两个能力**在 MCP 工具面上并不存在** —— brain-mcp 有 memory_write / squad_set / team_commit,
 唯独没有"建项目"和"改 team 声明"。不补,0071 的对等在新主路上就落空了。
 
-**不重写实现**:两个工具直接调 `dumper/apply.py` 的 `_apply_project` / `_apply_team` ——
+**不重写实现**:两个工具直接调 `intent/control/appliers.py` 的 `_apply_project` / `_apply_team` ——
 那里已经有全部该有的东西(声明层落盘 · category/division 值域对账 · exposure 单向门保护 ·
 team 改动过 validate_roster 否则整文件回滚 · 保留注释的文本手术 · 派生视图重生)。
 bus 路径与隧道路径**共用同一份 applier**,两条路不可能漂移。
@@ -27,13 +27,15 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # intent/cont
 
 
 def _appliers():
-    """惰性接 dumper(它自带 _bootstrap)。返回 (apply 模块, intents 模块)。"""
-    d = os.path.join(_REPO, "dumper")
-    if d not in sys.path:
-        sys.path.insert(0, d)
-    import _bootstrap  # noqa: F401
-    import apply as A
-    import intents as I
+    """惰性接 applier 与入境校验。返回 (appliers 模块, ingress 模块)。
+
+    ★ 2026-07-28:两者已从 `dumper/` 搬进 brain-mcp
+    (`apply.py` → `intent/control/appliers.py`、`intents.py` → `gate/ingress.py`),
+    原先那段 `sys.path.insert(_REPO/"dumper")` 的手工 hack 随之消失 ——
+    `_paths.py` 的扁平导入直接解析得到。惰性导入保留:selftest 环境可能没装齐依赖。
+    """
+    import appliers as A
+    import ingress as I
     return A, I
 
 
@@ -161,7 +163,7 @@ def register(mcp, *, io, persona=None):
 
 
 def selftest():
-    """离线自检:三个纯函数可调、走的是 dumper 的同一份 applier、非法输入被既有闸挡。"""
+    """离线自检:三个纯函数可调、走的是同一份 applier、非法输入被既有闸挡。"""
     import tempfile
     ok = []
 
@@ -170,9 +172,11 @@ def selftest():
         ok.append(bool(c))
 
     A, I = _appliers()
-    chk("复用 dumper 的 applier(不是第二份实现)",
-        A._apply_project.__module__ == "apply" and A._apply_team.__module__ == "apply"
-        and A._apply_goal.__module__ == "apply")
+    # 盯住"不是第二份实现":三个 applier 必须都来自同一个 appliers 模块。
+    # 2026-07-28:模块名从 `apply` 改为 `appliers`(dumper/ 并入 brain-mcp)——
+    # 这条断言写死了模块名,搬迁时它**如实报红**了,是好事。
+    _mods = {A._apply_project.__module__, A._apply_team.__module__, A._apply_goal.__module__}
+    chk("复用同一份 applier(不是第二份实现)", _mods == {"appliers"}, _mods)
 
     core = os.path.join(_REPO, "project", "core")
     slug = "selftest-declare-api"

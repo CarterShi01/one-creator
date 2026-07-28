@@ -84,7 +84,7 @@ def probe_env():
         "git_clean": None,
     }
     try:
-        sys.path.insert(0, os.path.join(REPO, "dumper"))
+        sys.path.insert(0, os.path.join(REPO, "brain-mcp", "projection"))
         import adapters.kanban as AK                        # noqa: E402
         AK.boards(limit=1)
         env["kanban"] = "ok"
@@ -149,7 +149,7 @@ def _consult_paths():
     return [os.path.join(REPO, "brain-mcp", "intent", "consult"),
             os.path.join(REPO, "brain-mcp", "gate"),
             os.path.join(REPO, "brain-mcp"),
-            os.path.join(REPO, "dumper")]
+            os.path.join(REPO, "brain-mcp", "projection")]
 
 
 def import_profile_ask():
@@ -190,12 +190,12 @@ T0_CHECKS = [
      [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp/intent/consult');"
                 "sys.path.insert(0,'brain-mcp/gate');import profile_ask;"
                 "sys.exit(0 if profile_ask.selftest() else 1)"]),
-    ("T0-08", "dumper/intents 自检",
-     [PY, "-c", "import sys;sys.path.insert(0,'dumper');import _bootstrap,intents;"
+    ("T0-08", "gate/ingress 自检",
+     [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths,ingress;"
                 "sys.exit(0 if intents.selftest() else 1)"]),
-    ("T0-09", "dumper/apply 自检", [PY, "dumper/apply.py", "--selftest"]),
-    ("T0-10", "dumper/snapshot 自检(源集合未漂移)",
-     [PY, "-c", "import sys;sys.path.insert(0,'dumper');import _bootstrap,snapshot;"
+    ("T0-09", "appliers 自检", [PY, "brain-mcp/intent/control/appliers.py", "--selftest"]),
+    ("T0-10", "projection/snapshot 自检(源集合未漂移)",
+     [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths,snapshot;"
                 "sys.exit(0 if snapshot.selftest() else 1)"]),
 ]
 
@@ -438,8 +438,8 @@ def tier1_realdata(env):
         rec(1, "T1-C5", "份额基于真实成本", PASS)
 
     # 「不知道」必须是 null,不能是 0 —— 这条错了,learner 会照着空气开方
-    snap_r = _run([PY, "-c", "import sys,json;sys.path.insert(0,'dumper');"
-                             "import _bootstrap,snapshot;"
+    snap_r = _run([PY, "-c", "import sys,json;sys.path.insert(0,'brain-mcp');"
+                             "import _paths,snapshot;"
                              "print(json.dumps(snapshot.build().get('boards')))"], timeout=180)
     try:
         boards = json.loads(snap_r.stdout)

@@ -3,14 +3,14 @@
 跨域主路从 bus 邮筒换成 tailnet 隧道之后,公网面板不再读 bus 快照文件,而是**穿隧道
 直接向私域要**。本模块把那份数据挂成一条只读 HTTP 路由:
 
-  GET /cockpit/snapshot        → dumper/snapshot.py::build() 的 JSON
+  GET /cockpit/snapshot        → projection/snapshot.py::build() 的 JSON
   GET /cockpit/snapshot?board= → 指定看板
 
 为什么是 HTTP 路由而不是 MCP 工具:受众是**人面(api/ → web)**,它要的是一份 JSON,
 套 MCP 协议纯属绕路。手面走 `/mcp`,人面走这里 —— 两个受众、两种最自然的协议,
 同一条隧道。形制照抄同目录的 `bundle_routes.py`(ADR 0055 已开的先例)。
 
-★ dumper 在 ADR 0072 里**不是被废弃,是换了入口**:
+★ 投影层在 ADR 0072 里**不是被废弃,是换了入口**(2026-07-28 从 dumper/ 并入 brain-mcp):
   `snapshot.py` + 9 个 adapter + `whitelist.py` 继续工作,只是从"cron 推 bus"
   变成"按请求返回"。退役的只有 `dump.py` / `apply.py` / `dump_bundle.py` 那层传输。
 
@@ -28,6 +28,16 @@ import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mcp → repo
+
+# 本文件可被**直接执行**(自检),那时只有 serve/ 在 sys.path,`import snapshot` 会失败
+# → 上溯找 brain-mcp 根 + import _paths。写法照抄 `bridge/dispatch/bridge.py`。
+# 由 server.py 正常导入时,_paths 早已被引导过,这里是幂等的。
+_R = os.path.dirname(_HERE)
+while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
+    _R = os.path.dirname(_R)
+if _R not in sys.path:
+    sys.path.insert(0, _R)
+import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path(projection/ 在其中)
 
 _CACHE = {"at": 0.0, "key": None, "doc": None}
 _BUILD_LOCK = asyncio.Lock()
@@ -70,11 +80,11 @@ def _assert_doctor_not_recursive():
 
 
 def _build(board=None):
-    """调 dumper 的快照构建器。dumper 自带 `_bootstrap`,这里只负责把它放进 sys.path。"""
-    d = os.path.join(_REPO, "dumper")
-    if d not in sys.path:
-        sys.path.insert(0, d)
-    import _bootstrap  # noqa: F401  dumper 自己的引导(接 brain-mcp / materialize)
+    """调快照构建器。
+
+    ★ 2026-07-28:构建器已从 `dumper/snapshot.py` 搬到 `brain-mcp/projection/snapshot.py`,
+    原先那段把 dumper 手工塞进 sys.path 的 hack 随之消失。
+    """
     import snapshot
     return snapshot.build(board=board, generator="brain-mcp/cockpit_routes")
 

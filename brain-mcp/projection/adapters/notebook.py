@@ -1,4 +1,4 @@
-"""dumper · adapters/notebook — 知识库只读适配器(FIELD-MAP §1.6)。
+"""brain-mcp · projection/adapters/notebook — 知识库只读适配器(FIELD-MAP §1.6)。
 
 真相源:notebook(plain-md 知识库),经 `brain-mcp/native/notebook/` 读。
 
@@ -6,12 +6,12 @@
 """
 import os
 
-import _bootstrap
-import whitelist as W
+import _repo
+import egress as W
 
 
 def _tools():
-    _bootstrap.ensure_brain_mcp()
+    _repo.ensure_brain_mcp()
     import notebook_tools as N
     return N
 

@@ -1,16 +1,26 @@
-"""dumper · snapshot — 组装 `brain/latest.json`,逐源容错。
+"""brain-mcp · projection/snapshot — 座舱人面投影:读 12 个源 → 聚合 → 逐源容错。
 
 契约见 `oc-cockpit/PLAN.md` §4.1。两条不变式在这里落地:
 
 1. **可用性不做乘法**:每个源单独跑、单独标 `ok`;任一源挂掉只影响它自己那一块,
    其余字段照常产出。裸 host 上"全挂"依然产出结构完整的快照。
-2. **只能由白名单构造**:本模块不直接把任何底层对象放进快照,一律经 `whitelist`。
+2. **只能由白名单构造**:本模块不直接把任何底层对象放进快照,一律经 `egress`。
 """
 import datetime
 import os
+import sys
 
-import _bootstrap
-import whitelist as W
+# 本文件可被**直接执行**(`--selftest` / `--dry-run`),那时只有自己所在目录在 sys.path
+# → 上溯找 brain-mcp 根 + import _paths。写法照抄 `bridge/dispatch/bridge.py`(与目录深度无关)。
+_R = os.path.dirname(os.path.abspath(__file__))
+while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
+    _R = os.path.dirname(_R)
+if _R not in sys.path:
+    sys.path.insert(0, _R)
+import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
+
+import _repo  # noqa: E402
+import egress as W  # noqa: E402
 from adapters import focus as A_focus
 from adapters import health as A_health
 from adapters import infra as A_infra
@@ -76,7 +86,7 @@ def _attn_of(table, slug):
     return out
 
 
-def build(board=None, since_event_id=0, generator="brain-dumper", applied_intents=None):
+def build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None):
     """产出一份完整快照。**任何单源失败都不会让本函数抛。**
 
     例外:检测到跨进程再入时立即抛 `SnapshotReentry` —— 那不是"某个源挂了",
@@ -95,7 +105,7 @@ def build(board=None, since_event_id=0, generator="brain-dumper", applied_intent
             os.environ.pop(_REENTRY_ENV, None)
 
 
-def _build(board=None, since_event_id=0, generator="brain-dumper", applied_intents=None):
+def _build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None):
     sources = {}
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
@@ -268,8 +278,8 @@ def selftest():
     # 为什么打桩而不是扫代码里有没有那几个字符串:间接调用绕得过文本扫描,绕不过打桩。
     # 而这两条恰恰都是**经好几层间接**才踩到的(snapshot → infra → infra_view → doctor)。
     probed, swept = [], []
-    _bootstrap.ensure_infra_ops()
-    _bootstrap.ensure_usage()
+    _repo.ensure_infra_ops()
+    _repo.ensure_usage()
     import doctor as _D
     import sweep as _S
     _o_check, _o_sweep = _D.run_check, _S.sweep
@@ -296,3 +306,47 @@ def selftest():
     for f in fail:
         print(f"  ✗ {f}")
     return not fail
+
+
+# ── CLI(2026-07-28:从已删的 `dumper/dump.py` 并进来)──────────────────────────
+#
+# `dump.py` 原本是「读真相源 → 写 brain/latest.json → 覆盖式推 bus」的 M1a 入口。
+# bus 已于 2026-07-26 完全退出(ADR 0072 §7),推送那半边成了死码;
+# 活着的只有 `--selftest` 与 `--dry-run` 两个本机诊断入口,故并进构建器自身。
+# 名字也一起纠正:它从来不是 "dump",是**投影**。
+#
+#   python3 brain-mcp/projection/snapshot.py --selftest    # 自检
+#   python3 brain-mcp/projection/snapshot.py --dry-run     # 打印快照(裸 host 也能跑)
+#
+# ⚠️ 本模块有了 `__main__` = 「裸跑会建 snapshot」的入口。
+#    `infra/ops/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
+#    否则 2026-07-27 那条 fork bomb 的防线对新路径失效。
+def main(argv=None):
+    import argparse
+    import json
+
+    ap = argparse.ArgumentParser(description="座舱人面投影(snapshot)—— 本机诊断入口")
+    ap.add_argument("--board", default=None)
+    ap.add_argument("--since", type=int, default=0, help="事件游标")
+    ap.add_argument("--dry-run", action="store_true", help="打印快照 JSON")
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args(argv)
+
+    if a.selftest:
+        return 0 if selftest() else 1
+
+    snap = build(board=a.board, since_event_id=a.since)
+    if a.dry_run:
+        print(json.dumps(snap, ensure_ascii=False, indent=2))
+        dead = [k for k, v in snap["sources"].items() if not v["ok"]]
+        if dead:
+            print(f"\n· 失联的源({len(dead)}/{len(snap['sources'])}):{', '.join(dead)}",
+                  file=sys.stderr)
+        return 0
+
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
