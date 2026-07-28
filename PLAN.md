@@ -175,7 +175,7 @@ one-creator/dumper/
 
 **为什么 M1a/M1b 只能在脑宿主"运行"**:大脑是一组容器(`oc-hermes-agent` / `oc-brain-mcp` /
 `oc-hermes-webui` / `oc-brain-mcp-orchestrator`)加状态(`hermes-home` / `kanban.db`),
-只在那台机上跑(见 one-creator `infra/system.yaml`)。dumper 要读它们、applier 要写 team/memory,
+只在那台机上跑(见 one-creator `infra/core/machines.yaml`)。dumper 要读它们、applier 要写 team/memory,
 都得在那台机上才够得着。
 
 **但 M1a/M1b 的代码完全可以在本机写**:`brain-mcp/` 的源码就在 one-creator 仓库里,

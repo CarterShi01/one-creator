@@ -94,7 +94,7 @@ test("资源树默认深度为 Goal 1 / Project 2 / Team 2 / Infra 1,箭头可�
   await expect(nav.getByRole("button", { name: "One-Creator", exact: true })).toBeVisible();
 
   await nav.getByRole("button", { name: "基础设施", exact: true }).click();
-  await expect(nav.getByRole("button", { name: "Agent", exact: true })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Hand", exact: true })).toBeVisible();
   const infraTree = nav.locator('.oc-resource-domain-block:has(button[aria-label="基础设施"])');
   await expect(infraTree.locator(".oc-resource-leaf"), "Infra 默认只露能力桶,不铺 34 个原子").toHaveCount(0);
 });
@@ -131,6 +131,16 @@ test("Area/Goal 可披露定义进入对象页", async ({ page }) => {
   await expect(page.getByText("OC 有 3 个外部真实用户")).toBeVisible();
 });
 
+test("Hand 对象页区分 Engine 与 Machine 实例", async ({ page }) => {
+  await page.goto("/?v=map&kind=infra&obj=infra%3Acodex-windows-dev");
+  await expect(page.getByRole("heading", { name: "Codex on Local Windows Development Machine" })).toBeVisible();
+  const properties = page.locator(".oc-object-properties");
+  await expect(properties).toContainText("hand://codex-windows-dev");
+  await expect(properties).toContainText("codex");
+  await expect(properties).toContainText("machine://windows-dev");
+  await expect(page.getByText("Hand", { exact: true }).first()).toBeVisible();
+});
+
 test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {
   await page.goto("/?v=runs");
   await page.getByRole("button", { name: "查看 Task 详情:Task Plane consumer migration" }).click();
@@ -143,6 +153,8 @@ test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", a
   await expect(page.getByRole("region", { name: "Task 目标" })).toContainText("系统级 Task");
   await expect(page.getByRole("region", { name: "成功判据" })).toContainText("Task 列表优先");
   await expect(page.getByRole("region", { name: "约束" })).toContainText("opaque Task ID");
+  await expect(page.getByRole("region", { name: "执行尝试" })).toContainText("codex-windows-dev");
+  await expect(page.getByRole("region", { name: "执行尝试" })).toContainText("attempt_fixture_01");
   await expect(page.getByRole("region", { name: "执行方式" })).toContainText("直接执行");
 
   await page.getByRole("button", { name: "运行列表" }).first().click();
@@ -448,7 +460,7 @@ test("基础设施原子进入对象页,后退恢复库存表", async ({ page })
   await firstRow.click();
 
   await expect(page.locator(".oc-object-page")).toBeVisible();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.locator(".oc-object-head")).toContainText(name.split(/\s/)[0]);
   expect(page.url()).toContain("obj=infra%3A");
   await expect(page.getByRole("heading", { name: "恢复方式" })).toBeVisible();
   await page.goBack();

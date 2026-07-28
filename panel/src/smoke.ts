@@ -131,6 +131,9 @@ const snap: CockpitSnapshot = project(raw, []);
         next_action: { actor: "agent", label: "internal next", guide: "founder-secret-guide",
           surface: { label: "webui", href: "hermes-webui://kanban" } },
         artifacts: [{ label: "private repo", href: "repo://secret/artifact" }],
+        attempt: { id: "attempt-founder-secret", executor: { label: "dev", href: "agent://dev" },
+          hand: { label: "cc-core", href: "hand://cc-core" }, state: "active",
+          started_at: "2026-07-28T00:00:00Z", heartbeat_at: "2026-07-28T00:01:00Z", ended_at: null },
         evidence: [{ label: "shared card", href: "kanban://shared-board/1" }, { label: "private", href: "repo://secret" }],
         updated_at: "2026-07-28T00:00:00Z",
         execution: { kind: "backend", backend: { label: "Hermes", href: "infra://hermes-kanban" },
@@ -167,6 +170,7 @@ const snap: CockpitSnapshot = project(raw, []);
     && !serializedPartner.includes("ctx-founder-secret")
     && !serializedPartner.includes("founder-secret-constraint")
     && !serializedPartner.includes("founder-secret-guide")
+    && !serializedPartner.includes("attempt-founder-secret") && !serializedPartner.includes("hand://")
     && !serializedPartner.includes("agent://") && !serializedPartner.includes("infra://")
     && !serializedPartner.includes("memory://") && !serializedPartner.includes("repo://"));
   check("P6:founder 投影保持同一对象", scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);

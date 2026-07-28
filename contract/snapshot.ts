@@ -221,6 +221,16 @@ export interface BrainTaskRecord {
     };
   }>;
   artifacts?: { artifactId: string; name?: string | null; refs: string[] }[];
+  attempt?: {
+    id: string;
+    executorRef: string;
+    handRef?: string | null;
+    state: "active" | "closed";
+    startedAt?: string | null;
+    heartbeatAt?: string | null;
+    endedAt?: string | null;
+    outcome?: string | null;
+  };
   evidenceRefs: string[];
   legacy: boolean;
   updatedAt?: string;
@@ -261,12 +271,20 @@ export interface HealthComponent {
   detail?: string;
 }
 
-/** ADR 0068 能力原子(`infra/ops/infra_view.py` 的读面,经 dumper 白名单裁剪)。 */
+/** ADR 0068 能力原子(`infra/infra-ops/infra_view.py` 的读面,经 Brain egress 白名单裁剪)。 */
 export interface InfraAtom {
   name: string;
-  category?: string; // machine | hardware | agent | mechanism | account
+  ref: string;
+  title?: string;
+  description?: string;
+  category: "machine" | "hand" | "mechanism" | "hardware" | "account";
   domain?: string; // scheduling | knowledge-storage | io-access | routing | runtime-substrate
   layer?: string;
+  platform?: string;
+  engine?: string;
+  machine_ref?: string;
+  status?: "active" | "planned" | "offline" | "retired";
+  modes?: ("interactive" | "headless" | "service")[];
   declared_in?: string;
   recover_how?: string;
   presence: boolean;

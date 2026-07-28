@@ -60,6 +60,7 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
           <span className="mono break-all">{task.id}</span>
           <span>{task.project.label}</span>
           <span>执行:{assigned}</span>
+          {task.attempt?.hand && <span>Hand:{task.attempt.hand.label}</span>}
           <span>协调:{coordinator}</span>
           {task.updated_at && <time dateTime={task.updated_at}>{task.updated_at}</time>}
         </div>
@@ -93,7 +94,31 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
           {task.artifacts?.length === 0 && task.evidence.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>暂无</span>}
         </div>
       </section>
+      {task.attempt && <AttemptDetail task={task} />}
       <ExecutionDetail task={task} />
+    </section>
+  );
+}
+
+function AttemptDetail({ task }: { task: TaskProjection }) {
+  const attempt = task.attempt!;
+  return (
+    <section className="grid gap-2 border-t pt-3" aria-label="执行尝试" style={{ borderColor: "var(--line)" }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Clock3 size={14} aria-hidden />
+        <span className="oc-eyebrow">Attempt · {attempt.state === "active" ? "执行中" : "已结束"}</span>
+        <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>{attempt.id}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <RefLink refItem={attempt.executor} />
+        {attempt.hand && <RefLink refItem={attempt.hand} />}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={{ color: "var(--muted)" }}>
+        {attempt.started_at && <span>开始:{attempt.started_at}</span>}
+        {attempt.heartbeat_at && <span>心跳:{attempt.heartbeat_at}</span>}
+        {attempt.ended_at && <span>结束:{attempt.ended_at}</span>}
+        {attempt.outcome && <span>结果:{attempt.outcome}</span>}
+      </div>
     </section>
   );
 }

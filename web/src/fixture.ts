@@ -1,5 +1,20 @@
-import type { CockpitSnapshot } from "./types";
+import type { CockpitSnapshot, InfraCapability, InfraGroup } from "./types";
 import { teamPortalFixture } from "./fixture.team";
+
+type InfraFixtureGroup = {
+  category: InfraGroup["category"];
+  items: Omit<InfraCapability, "ref">[];
+};
+
+function fixtureInfra(groups: InfraFixtureGroup[]): InfraGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      ref: `${group.category === "机器" ? "machine" : group.category === "手" ? "hand" : "infra"}://${item.name}`,
+    })),
+  }));
+}
 
 /**
  * M1 fixture —— 真数据样本(非 lorem)。
@@ -8,10 +23,10 @@ import { teamPortalFixture } from "./fixture.team";
  *   focus / messages / intents  ← dumper/fixtures/populated.json(decision_queue · work_pipeline · cost)
  *   projects                    ← team/core/labels.yaml `project` 闭集 + hermes-home/projects/<slug>
  *   team                        ← team/core/roster.yaml(37 角色,division 实际分布)
- *   infra                       ← infra/system.yaml(ADR 0068 五桶 category/domain)+ infra/ops/infra_view.py
+ *   infra                       ← infra/core/(Machine/Hand/Component)+ infra/infra-ops/infra_view.py
  *
  * 口径注记(留给后端 adapter,不是前端的活):
- *   · infra_view.py 出的是英文 key(machine/hardware/agent/mechanism/account 与 scheduling/…),
+ *   · infra_view.py 出的是英文 key(machine/hand/mechanism/hardware/account 与 scheduling/…),
  *     契约 §3 的 InfraCategory 是中文枚举 —— **映射在 /api/cockpit 侧做**,前端按契约消费。
  *   · system.yaml 的 presence 是字符串备注,契约是 boolean —— 同样由 adapter 归一。
  *
@@ -210,9 +225,9 @@ export const fixture = {
       severity: "high",
       group: "infra",
       summary: "host-cron-doctor 漂移:crontab 缺 'doctor.py',巡检没在跑",
-      evidence_ref: { label: "infra/ops/doctor.py", href: "repo://one-creator/infra/ops/doctor.py" },
-      action_ref: { label: "宿主 crontab 重装", href: "repo://one-creator/infra/system.yaml" },
-      guide: "按 system.yaml 里该条目的 recovery.how 重装 cron;doctor 恢复后本条自动消失",
+      evidence_ref: { label: "infra/infra-ops/doctor.py", href: "repo://one-creator/infra/infra-ops/doctor.py" },
+      action_ref: { label: "宿主 crontab 重装", href: "repo://one-creator/infra/core/components.yaml" },
+      guide: "按 Infra core 该对象的 recovery.how 重装 cron;doctor 恢复后本条自动消失",
       origin: { kind: "infra", slug: "host-cron-doctor", label: "调度·编排" },
     },
     {
@@ -256,8 +271,22 @@ export const fixture = {
       coordinator: { state: "none" },
       success: ["Task 列表优先", "Runs 仅在 Task 源缺席时 fallback"],
       constraints: ["不在 Web 解析 opaque Task ID", "Partner 不接收 backend native refs"],
-      next_action: { actor: "agent", label: "完成 Web 迁移", guide: "跑通 TypeScript、E2E 与桌面/手机视觉门。" },
+      next_action: {
+        actor: "agent",
+        label: "完成 Web 迁移",
+        guide: "跑通 TypeScript、E2E 与桌面/手机视觉门。",
+        surface: { label: "codex-windows-dev/one-creator", href: "hand://codex-windows-dev/one-creator" },
+      },
       artifacts: [{ label: "Task contract", href: "repo://oc-cockpit/contract/task.ts" }],
+      attempt: {
+        id: "attempt_fixture_01",
+        executor: { label: "dev-codex", href: "agent://dev-codex" },
+        hand: { label: "codex-windows-dev", href: "hand://codex-windows-dev" },
+        state: "active",
+        started_at: "2026-07-28T13:40:00+08:00",
+        heartbeat_at: "2026-07-28T13:42:00+08:00",
+        ended_at: null,
+      },
       evidence: [{ label: "Task Plane design", href: "repo://one-creator/docs/design/task-plane.md" }],
       updated_at: "2026-07-28T13:42:00+08:00",
       execution: { kind: "direct" },
@@ -458,7 +487,7 @@ export const fixture = {
             { kind: "cron", name: "host-cron-doctor", state: "dead", detail: "crontab 缺 doctor.py,巡检没在跑" },
             { kind: "cron", name: "host-cron-bus-sync", state: "running", detail: "sweep.py,10 分钟一轮" },
             { kind: "workflow", name: "oc-self-evolution-weekly", state: "ready" },
-            { kind: "hand", name: "cc-hand", state: "running", detail: "Claude Code 在 worktree 上干活" },
+            { kind: "hand", name: "cc-core", state: "running", detail: "Claude Code 在 worktree 上干活" },
           ],
           memory_ref: { label: "projects/one-creator/memory.md", href: "memory://one-creator" },
         },
@@ -559,13 +588,40 @@ export const fixture = {
     portal: teamPortalFixture,
   },
 
-  infra: [
+  infra: fixtureInfra([
     {
       category: "机器",
       items: [
-        { name: "l3-host", layer: "remote-node", presence: true, health: "skip", critical: false },
-        { name: "windows-vps", layer: "remote-node", presence: true, health: "skip", critical: false },
-        { name: "beijing-public-host", layer: "remote-node", presence: false, health: "skip", critical: false },
+        {
+          name: "core-host", title: "Core Ubuntu Host",
+          description: "OC 私域大脑与主容器栈所在的核心 Ubuntu 节点。",
+          platform: "linux", layer: "host", declared_in: "docker-compose.yml",
+          presence: true, health: "ok", critical: true,
+        },
+        {
+          name: "windows-dev", title: "Local Windows Development Machine",
+          description: "本地非暴露 Windows 开发机，承载 VS Code 与可写 git 开发工作流。",
+          platform: "windows", layer: "remote-node", declared_in: "CLAUDE.md",
+          presence: true, health: "skip", critical: false,
+        },
+        {
+          name: "windows-vps", title: "Windows Server VPS",
+          description: "暴露执行机；只读拉取仓库并承载 Windows 专属执行与登录态。",
+          platform: "windows", layer: "remote-node", declared_in: "docs/windows-vps-build-runbook.md",
+          presence: true, health: "skip", critical: false,
+        },
+        {
+          name: "l3-host", title: "L3 DMZ Host",
+          description: "承载 Dify 与代理等隔离服务的 L3 跨机节点。",
+          platform: "linux", layer: "remote-node", declared_in: "docs/l3-host-tailnet-onboarding-runbook.md",
+          presence: true, health: "skip", critical: false,
+        },
+        {
+          name: "beijing-public-host", title: "Beijing Public Gateway Host",
+          description: "OC Cockpit 与公网 Gateway 所在的北京公网节点。",
+          platform: "linux", layer: "remote-node", declared_in: "docs/tunnel-gateway-deployment-runbook.md",
+          presence: true, health: "skip", critical: false,
+        },
       ],
     },
     {
@@ -585,27 +641,39 @@ export const fixture = {
       category: "手",
       items: [
         {
-          name: "cc-hand",
-          layer: "remote-node",
-          declared_in: "team/core/hands.yaml",
+          name: "hermes-core", title: "Hermes Core Hand",
+          description: "核心机 hermes-agent 内的常驻脑侧执行席位。",
+          engine: "hermes", machine_ref: "machine://core-host", status: "active", modes: ["service", "headless"],
+          layer: "host", declared_in: "docker-compose.yml",
           presence: true,
-          health: "skip",
+          health: "ok",
           critical: true,
         },
         {
-          name: "codex-hand",
-          layer: "remote-node",
-          declared_in: "team/core/hands.yaml",
-          presence: false,
+          name: "cc-core", title: "Claude Code on Core Host",
+          description: "核心 Ubuntu 节点 hermes-agent 容器中的 Claude Code 执行席位。",
+          engine: "claude-code", machine_ref: "machine://core-host", status: "active", modes: ["interactive", "headless"],
+          layer: "host", declared_in: "infra/build/hermes-agent/Dockerfile",
+          presence: true,
+          health: "ok",
+          critical: true,
+        },
+        {
+          name: "codex-windows-dev", title: "Codex on Local Windows Development Machine",
+          description: "本地非暴露 Windows 开发机上的 Codex 执行席位，拥有开发仓库写权限。",
+          engine: "codex", machine_ref: "machine://windows-dev", status: "active", modes: ["interactive"],
+          layer: "remote-node", declared_in: "CLAUDE.md",
+          presence: true,
           health: "skip",
           critical: false,
         },
         {
-          name: "playwright-mcp",
-          layer: "compose",
-          declared_in: "docker-compose.yml",
+          name: "codex-windows-vps", title: "Codex on Windows Server VPS",
+          description: "暴露 Windows Server VPS 上的只读执行席位，不持有仓库 push 权限。",
+          engine: "codex", machine_ref: "machine://windows-vps", status: "active", modes: ["interactive"],
+          layer: "remote-node", declared_in: "docs/windows-vps-build-runbook.md",
           presence: true,
-          health: "ok",
+          health: "skip",
           critical: false,
         },
       ],
@@ -613,6 +681,15 @@ export const fixture = {
     {
       category: "机制",
       items: [
+        {
+          name: "playwright-mcp",
+          domain: "接入·IO",
+          layer: "compose",
+          declared_in: "docker-compose.yml",
+          presence: true,
+          health: "ok",
+          critical: false,
+        },
         {
           name: "hermes-native-cron",
           domain: "调度·编排",
@@ -623,10 +700,19 @@ export const fixture = {
           critical: true,
         },
         {
+          name: "hermes-cron-run-records",
+          domain: "调度·编排",
+          layer: "in-container",
+          declared_in: "brain-mcp/bridge/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json",
+          presence: true,
+          health: "ok",
+          critical: false,
+        },
+        {
           name: "host-cron-learning-heartbeat",
           domain: "调度·编排",
           layer: "host",
-          declared_in: "infra/ops/learning-heartbeat.sh",
+          declared_in: "infra/infra-ops/learning-heartbeat.sh",
           presence: true,
           health: "ok",
           critical: true,
@@ -635,7 +721,7 @@ export const fixture = {
           name: "host-cron-doctor",
           domain: "调度·编排",
           layer: "host",
-          declared_in: "infra/ops/doctor.py",
+          declared_in: "infra/infra-ops/doctor.py",
           presence: true,
           health: "red",
           critical: false,
@@ -723,6 +809,24 @@ export const fixture = {
           critical: false,
         },
         {
+          name: "project-declaration-drift",
+          domain: "知识·存储",
+          layer: "host",
+          declared_in: "project/materialize/compile/apply.py",
+          presence: true,
+          health: "ok",
+          critical: false,
+        },
+        {
+          name: "cross-domain-audit",
+          domain: "知识·存储",
+          layer: "data-store",
+          declared_in: "brain-mcp/gate/audit.py",
+          presence: true,
+          health: "ok",
+          critical: false,
+        },
+        {
           name: "lark-mcp",
           domain: "接入·IO",
           layer: "compose",
@@ -745,6 +849,15 @@ export const fixture = {
           domain: "接入·IO",
           layer: "compose",
           declared_in: "docker-compose.yml",
+          presence: true,
+          health: "ok",
+          critical: false,
+        },
+        {
+          name: "cockpit-data-endpoint",
+          domain: "接入·IO",
+          layer: "compose",
+          declared_in: "brain-mcp/serve/cockpit_routes.py",
           presence: true,
           health: "ok",
           critical: false,
@@ -803,6 +916,15 @@ export const fixture = {
           critical: true,
         },
         {
+          name: "hermes-kanban",
+          domain: "运行时基底",
+          layer: "compose",
+          declared_in: "infra/core/components.yaml",
+          presence: true,
+          health: "skip",
+          critical: false,
+        },
+        {
           name: "brain-mcp",
           domain: "运行时基底",
           layer: "compose",
@@ -827,6 +949,15 @@ export const fixture = {
           presence: true,
           health: "ok",
           critical: true,
+        },
+        {
+          name: "brain-task-store",
+          domain: "运行时基底",
+          layer: "data-store",
+          declared_in: "brain-mcp/native/task/task_store.py",
+          presence: true,
+          health: "ok",
+          critical: false,
         },
       ],
     },
@@ -858,7 +989,7 @@ export const fixture = {
         },
       ],
     },
-  ],
+  ]),
 
   intents: [
     { id: "it-20260725-0001", target: "team", label: "给 frontend 角色加 skill: software-development", state: "applied" },

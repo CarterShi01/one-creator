@@ -52,7 +52,7 @@ export const INFRA_NAV_ORDER: InfraCategory[] = ["机器", "手", "机制", "硬
 
 export const INFRA_NAV_LABEL: Record<InfraCategory, string> = {
   机器: "机器",
-  手: "Agent",
+  手: "Hand",
   机制: "机制",
   硬件: "硬件",
   账号: "账号",

@@ -42,13 +42,13 @@ import { buildTasks } from "./tasks.js";
 // ── 口径映射:infra_view 出英文 key,契约 §3 是中文枚举 ──────────────────────
 const CATEGORY_LABEL: Record<string, InfraCategory> = {
   machine: "机器",
+  hand: "手",
   hardware: "硬件",
-  agent: "手",
   mechanism: "机制",
   account: "账号",
 };
 
-const CATEGORY_ORDER: InfraCategory[] = ["机器", "硬件", "手", "机制", "账号"];
+const CATEGORY_ORDER: InfraCategory[] = ["机器", "手", "机制", "硬件", "账号"];
 
 const DOMAIN_LABEL: Record<string, string> = {
   scheduling: "调度·编排",
@@ -441,8 +441,8 @@ function fromHealthRed(c: HealthComponent): MessageItem {
     severity: c.critical ? "critical" : "high",
     group: "infra",
     summary: `${c.name} 体检为红:${c.detail || "无详情"}`,
-    evidence_ref: { label: "infra/system.yaml", href: `repo://one-creator/infra/system.yaml#${c.name}` },
-    guide: "按 system.yaml 该条目的 recovery.how 恢复;恢复后本条自动消失",
+    evidence_ref: { label: "infra/core", href: "repo://one-creator/infra/core" },
+    guide: "按 Infra core 对象的 recovery.how 恢复;恢复后本条自动消失",
     origin: { kind: "infra", slug: c.name, label: c.area || c.layer || "基础设施" },
   };
 }
@@ -710,8 +710,16 @@ function buildInfra(snap: BrainSnapshot): InfraGroup[] {
 function toCapability(a: InfraAtom): InfraCapability {
   return {
     name: a.name,
+    ref: a.ref,
+    title: a.title,
+    description: a.description,
     domain: a.domain ? (DOMAIN_LABEL[a.domain] ?? a.domain) : undefined,
     layer: a.layer ?? "",
+    platform: a.platform,
+    engine: a.engine,
+    machine_ref: a.machine_ref,
+    status: a.status,
+    modes: a.modes,
     declared_in: a.declared_in,
     recover_how: a.recover_how,
     presence: a.presence,

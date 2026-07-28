@@ -21,7 +21,7 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   for (const marker of ["listed-private", "other-public", "other-secret", "private-secret", "secret-cron",
     "internal-secret-role", "founder-secret-area", "founder-secret-goal", "internal-secret-division",
     "founder-secret-constraint", "founder-secret-guide", "ctx-founder-secret", "agent://", "infra://",
-    "hermes-webui://", "repo://secret"])
+    "hand://", "attempt-founder-secret", "hermes-webui://", "repo://secret"])
     expect(serialized).not.toContain(marker);
 
   const nav = page.getByRole("navigation", { name: "主导航" });

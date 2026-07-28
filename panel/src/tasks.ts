@@ -105,6 +105,18 @@ export function buildTask(raw: BrainTaskRecord): TaskProjection {
     constraints: metadata.constraints ?? null,
     ...(nextAction ? { next_action: nextAction } : {}),
     artifacts: artifactRefs(raw),
+    ...(raw.attempt ? {
+      attempt: {
+        id: raw.attempt.id,
+        executor: ref(raw.attempt.executorRef),
+        ...(raw.attempt.handRef ? { hand: ref(raw.attempt.handRef) } : {}),
+        state: raw.attempt.state,
+        started_at: raw.attempt.startedAt ?? null,
+        heartbeat_at: raw.attempt.heartbeatAt ?? null,
+        ended_at: raw.attempt.endedAt ?? null,
+        ...(raw.attempt.outcome ? { outcome: raw.attempt.outcome } : {}),
+      },
+    } : {}),
     evidence: raw.evidenceRefs.map((value) => ref(value)),
     updated_at: raw.updatedAt ?? raw.status.timestamp ?? null,
     execution: executionOf(raw),

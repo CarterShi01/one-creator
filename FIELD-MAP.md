@@ -79,11 +79,10 @@ authority:
 
 | 字段 | 真相源 | 读取方式 | 分类 |
 |---|---|---|---|
-| 各组件 ok/red | `infra/system.yaml` + `infra/ops/doctor.py` | **⚠ 只有人类可读的 stdout** | **有源但读不了** |
+| 各对象 ok/red | `infra/core/` + `infra/infra-ops/doctor.py` | Brain health projection 读取 doctor 落盘结果 | **有源** |
 
-`doctor.py` 的 `_check()` 内部已经是结构化的 `(state, detail)`,`state ∈ ok|red|skip`,
-但 `main()` 只 `print()` 文本、靠 exit code 表达红否,**没有机器可读输出**。
-**这是 M0 挖出的第二个缺口**,见 §2.2。
+`infra.api.resources()` 提供 Machine/Hand/Component 的统一声明读面;doctor 把结构化结果落到
+`infra/.state/health.json`,Brain projection 只读该结果,不在页面请求路径实时探测。
 
 ### 1.6 Learning Feed(右栏)
 
@@ -127,16 +126,11 @@ ADR-0062 裁决 A 已明确:`Opportunity/Bet/Experiment/Outcome` 的 system-of-r
 
 **在它建立前,前端的 Focus 顶条必须做空态**,不能用假数据占位。
 
-### 2.2 `doctor.py` 无机器可读输出 —— 不改它,import 当库用
+### 2.2 Infra 健康读面 —— 已由 Brain projection 接管
 
-原方案是给它加 `--json`。**已放弃**:创始人定下"不改 one-creator 其他目录的代码"。
-
-**改用**:`dumper/` 直接 `import doctor`,自己读 `infra/system.yaml` 后逐组件调
-**`doctor.run_check(check) → (state, detail)`**(`state ∈ ok|red|skip`),拿到完全结构化的结果。
-`doctor.py` 有 `if __name__ == "__main__"` 守卫,可安全 import,**一个字都不用改**。
-
-⚠ **代价**:这依赖 `run_check` 这个**未声明为公开 API** 的函数,它变了 dumper 会坏。
-但属只读耦合,优于改文件或解析 stdout。dumper 侧应对它加一个契约测试,变了能第一时间发现。
+声明消费者只经 `infra/api.py`;运维探测由 `infra/infra-ops/doctor.py` 定时落盘。Brain 的
+health/infra adapters 读取同一份落盘状态并分别投拓扑与产能视角。Panel 不解析 YAML、stdout
+或 doctor 私有函数。
 
 ### 2.3 成本异常的阈值未定
 

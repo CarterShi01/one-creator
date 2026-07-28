@@ -5,6 +5,7 @@ import type {
   CockpitSnapshot,
   GoalCard,
   InfraCapability,
+  InfraCategory,
   MessageItem,
   ProjectCard,
   Ref,
@@ -344,7 +345,7 @@ function InfraObject({
   onBack,
 }: {
   item: InfraCapability;
-  category: string;
+  category: InfraCategory;
   onBack: () => void;
 }) {
   const gap = item.health === "red"
@@ -352,25 +353,36 @@ function InfraObject({
     : item.critical && !item.presence
       ? "承重能力当前不在手上"
       : undefined;
-  const declared = item.declared_in ?? "infra/system.yaml";
+  const objectType = category === "手" ? "Hand" : category;
+  const protocolPath = category === "机器"
+    ? "infra/core/machines.yaml"
+    : category === "手"
+      ? "infra/core/hands.yaml"
+      : "infra/core/components.yaml";
   return (
     <ObjectShell
       type="基础设施能力"
-      title={item.name}
-      id={item.name}
-      summary={item.recover_how}
-      summaryFallback="尚未声明恢复路径"
-      tags={[category === "手" ? "Agent" : category, item.layer, item.critical ? "承重" : "非承重"]}
+      title={item.title ?? item.name}
+      id={item.ref}
+      summary={item.description}
+      summaryFallback="源未提供对象说明"
+      tags={[objectType, item.engine ?? item.platform ?? item.layer, item.critical ? "承重" : "非承重"]}
       gap={gap}
-      evidence={{ label: "基础设施声明", href: `repo://one-creator/${declared}` }}
+      evidence={{ label: protocolPath, href: `repo://one-creator/${protocolPath}` }}
       onBack={onBack}
     >
       <ObjectSection title="基本信息">
         <PropertyGrid>
+          <Property label="对象引用" value={item.ref} />
           <Property label="在手状态" value={item.presence ? "在手" : "未落实"} tone={!item.presence} />
           <Property label="健康" value={INFRA_HEALTH[item.health]} tone={item.health === "red"} />
-          <Property label="能力桶" value={category === "手" ? "Agent" : category} />
+          <Property label="能力桶" value={objectType} />
           <Property label="拓扑层" value={item.layer} />
+          {item.platform && <Property label="平台" value={item.platform} />}
+          {item.engine && <Property label="Engine" value={item.engine} />}
+          {item.machine_ref && <Property label="Machine" value={item.machine_ref} />}
+          {item.status && <Property label="状态" value={INFRA_STATUS[item.status]} tone={item.status !== "active"} />}
+          {item.modes && <Property label="模式" value={item.modes.join(" · ")} />}
           <Property label="功能域" value={item.domain ?? "未声明"} />
           <Property label="承重" value={item.critical ? "是" : "否"} />
           <Property label="新鲜度" value={item.freshness ?? "未知"} />
@@ -380,7 +392,9 @@ function InfraObject({
         <TextOrUnknown value={item.recover_how} fallback="未声明恢复路径" />
       </ObjectSection>
       <ObjectSection title="声明位置">
-        <p className="mono m-0 break-all text-xs" style={{ color: "var(--ink-dim)" }}>{declared}</p>
+        <p className="mono m-0 break-all text-xs" style={{ color: item.declared_in ? "var(--ink-dim)" : "var(--muted)" }}>
+          {item.declared_in ?? "源未提供"}
+        </p>
       </ObjectSection>
     </ObjectShell>
   );
@@ -602,6 +616,12 @@ function runKey(run: RunProjection): string {
 const AREA_STATUS: Record<AreaCard["status"], string> = { active: "维护中", paused: "暂停", archived: "已归档" };
 const GOAL_STATUS: Record<GoalCard["status"], string> = { active: "进行中", done: "已达成", dropped: "已放弃" };
 const INFRA_HEALTH: Record<InfraCapability["health"], string> = { ok: "正常", red: "故障", skip: "未检" };
+const INFRA_STATUS: Record<NonNullable<InfraCapability["status"]>, string> = {
+  active: "可用",
+  planned: "计划中",
+  offline: "离线",
+  retired: "已退役",
+};
 const RUN_STATE: Record<RunProjection["state"], string> = {
   needs_human: "等我",
   running: "运行中",

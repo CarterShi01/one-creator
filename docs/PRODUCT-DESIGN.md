@@ -130,7 +130,7 @@ OC Cockpit
 | 目标体系 | Area → Goal | 1 | Area / Goal |
 | 项目 | Category → Project | 2 | Project |
 | 团队 | Division → Role | 2 | Role |
-| 基础设施 | 机器 → Agent → 机制 → 硬件 → 账号 | 1 | Infra capability |
+| 基础设施 | Machine → Hand → 机制 → 硬件 → 账号 | 1 | Infra capability |
 
 - 箭头只展开/收起;文字只导航。手动展开状态留在本机,深链会强制露出对象祖先路径。
 - Project 的 Area 是战略归属,不在左栏重复成第二棵 Area 树;Category 回答“这是什么项目”。

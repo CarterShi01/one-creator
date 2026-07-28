@@ -49,8 +49,8 @@ const INFRA_SORT: SortAccessors<InfraRow> = {
  *    可"底层塌了上面全塌"这件事只有按层排才看得见。
  * 2. 每个桶都长成「标题 + 无需关注项 + 查看存量(N)→」。五个桶就是五遍同样的空话,
  *    而机器 / 硬件 / 手 三个桶的原子全是 `health:"skip"`(doctor 探不到跨机的东西),
- *    于是它们**永远落在折叠里** —— 页面上等于没有 agent 和 machine 这两个桶。
- * 3. 每条原子渲染成一张八行的卡。34 条原子铺开是一堵墙,而墙的唯一作用是让人不看它。
+ *    于是它们**永远落在折叠里** —— 页面上等于没有 Hand 和 Machine 这两个桶。
+ * 3. 每条原子渲染成一张八行的卡。几十条原子铺开是一堵墙,而墙的唯一作用是让人不看它。
  *
  * **这一版**:一张表,三个镜头(按桶 / 按层 / **哪张牌不在手**)+ 顶部异常带 + 详情抽屉。
  * 表能扫、抽屉能查、异常永远在最上面,三件事各归其位。
@@ -325,8 +325,8 @@ function InfraTable({
               <td style={{ color: tone.color }}>{tone.label}</td>
               <td style={{ color: "var(--muted)" }}>{row.bucket}</td>
               <td style={{ color: "var(--muted)" }}>{LAYER_LABEL[row.layer] ?? row.layer}</td>
-              <td className="mono" style={{ color: "var(--muted)" }} title={row.declared_in ?? "infra/system.yaml"}>
-                <Highlight text={row.declared_in ?? "infra/system.yaml"} query={query} />
+              <td className="mono" style={{ color: "var(--muted)" }} title={row.declared_in ?? "未声明"}>
+                <Highlight text={row.declared_in ?? "未声明"} query={query} />
               </td>
             </tr>
           );

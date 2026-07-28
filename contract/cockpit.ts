@@ -284,9 +284,17 @@ export interface InfraGroup {
 
 export interface InfraCapability {
   name: string;
+  ref: string;
+  title?: string;
+  description?: string;
   domain?: string; // 仅"机制":调度编排/知识存储/接入IO/路由调用
   // 说明书(静态)
   layer: string;
+  platform?: string;
+  engine?: string;
+  machine_ref?: string;
+  status?: "active" | "planned" | "offline" | "retired";
+  modes?: ("interactive" | "headless" | "service")[];
   declared_in?: string;
   recover_how?: string;
   // 管理指标(存量)

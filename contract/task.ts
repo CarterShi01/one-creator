@@ -47,6 +47,17 @@ export interface TaskNextAction {
   surface?: Ref;
 }
 
+export interface TaskAttemptProjection {
+  id: string;
+  executor: Ref;
+  hand?: Ref;
+  state: "active" | "closed";
+  started_at: string | null;
+  heartbeat_at: string | null;
+  ended_at: string | null;
+  outcome?: string;
+}
+
 /** Human-resolution projection of one system-level A2A Task. */
 export interface TaskProjection {
   id: string;
@@ -64,6 +75,7 @@ export interface TaskProjection {
   constraints: string[] | null;
   next_action?: TaskNextAction;
   artifacts: Ref[] | null;
+  attempt?: TaskAttemptProjection;
   evidence: Ref[];
   updated_at: string | null;
   execution: TaskExecutionProjection;

@@ -16,7 +16,7 @@ export const BUCKET_ORDER = ["机器", "手", "机制", "硬件", "账号"] as c
 export const BUCKET_HINT: Record<string, string> = {
   机器: "能调动的计算节点(machine)",
   硬件: "物理设备,坏了要动手(hardware)",
-  手: "执行引擎 —— CC / Codex 这类(agent);角色与经验在 team/core/hands.yaml",
+  手: "具体执行席位(hand):某个 Engine 在某台 Machine 上的实例",
   机制: "脑自己的机制(mechanism),按功能域再分",
   账号: "凭证 / 额度 / 配额(account)",
 };
@@ -57,7 +57,7 @@ export function flatten(groups: InfraGroup[]): InfraRow[] {
  * · red                    → 坏了。承重的算 critical,否则 high
  * · 承重但不在手上          → 声明了要有、实际没有。这同样是异常,只是慢性的
  * · 其余(含 skip)         → 不占带宽。**skip 不是坏**,是 doctor 够不着(跨机/外部手),
- *                            以前把它和 ok 一起塞进折叠,结果整个机器/手两个桶从页面上消失了
+ *                            以前把它和 ok 一起塞进折叠,结果整个机器/Hand 两个桶从页面上消失了
  */
 export function rowSeverity(row: InfraRow): Severity | null {
   if (row.health === "red") return row.critical ? "critical" : "high";
@@ -78,7 +78,7 @@ export function exceptions(rows: InfraRow[]): { row: InfraRow; severity: Severit
  *
  * 前两个镜头(按桶 / 按层)回答的都是"**我有什么**";这个镜头回答"**我缺什么**"。
  * 两者不是同一个问题的两种排法 —— 缺口那一面在前两个镜头里只能靠人自己在
- * 34 行里找,而"没人在找的东西 = 不存在"。
+ * 几十行里找,而"没人在找的东西 = 不存在"。
  *
  * 四档的判据全部取自原子自己的字段,不推测:
  * · `absent`      声明了要有,实际不在手上(`presence: false`)

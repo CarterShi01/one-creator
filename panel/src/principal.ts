@@ -189,6 +189,7 @@ function sanitizeTask(task: TaskProjection, projects: Set<string>, boards: Set<s
     coordinator: task.coordinator.state === "none" ? { state: "none" } : { state: "unknown" },
     next_action: undefined,
     artifacts: null,
+    attempt: undefined,
     evidence: task.evidence.filter((item) => refAllowed(item, projects, boards)),
     execution: task.execution.kind === "direct" ? { kind: "direct" } : { kind: "unknown" },
   };
