@@ -72,6 +72,10 @@ if [ -n "$changed_env" ]; then
   printf 'WARNING: deployment/config template changed; verify /home/deploy/oc-cockpit/.env after this release:\n%s\n' "$changed_env"
 fi
 
+log "build web image as deploy"
+# docker compose run does not rebuild an existing oneshot image; rebuild after pull.
+as_deploy "docker compose build web"
+
 log "build web as deploy"
 as_deploy "docker compose run --rm web"
 [ -f "$WEB_SRC/index.html" ] || die "$WEB_SRC/index.html was not produced"

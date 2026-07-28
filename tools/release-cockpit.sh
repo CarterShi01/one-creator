@@ -8,6 +8,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BEIJING_HOST="${OC_COCKPIT_SSH_HOST:-beijing-idea-factory}"
+REMOTE_APP_DIR="${OC_COCKPIT_REMOTE_APP_DIR:-/home/deploy/oc-cockpit}"
 REMOTE_RELEASE="${OC_COCKPIT_REMOTE_RELEASE:-sudo -n /usr/local/sbin/oc-cockpit-release}"
 
 log() {
@@ -83,6 +84,9 @@ expect_code 200 "http://$TS_IP:8932/bundle/cc"
 snapshot="$(wait_get "http://$TS_IP:8932/cockpit/snapshot" "cockpit snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
+
+log "prepare Beijing web image"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "cd '$REMOTE_APP_DIR' && git fetch origin && git pull --ff-only && docker compose build web"
 
 log "release Beijing gateway"
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "$REMOTE_RELEASE"
