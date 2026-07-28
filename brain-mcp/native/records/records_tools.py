@@ -24,7 +24,7 @@ _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
 _TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                              "infra", "message", "kanban"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo",
-                               "brain-mcp", "memory"))
+                               "brain-mcp", "memory", "records"))
 _OUTCOMES = {
     "answer": frozenset(("answered", "degraded", "failed")),
     "change": frozenset(("applied", "failed")),

@@ -98,7 +98,8 @@ records_tools.list_()
 - global selected memory:未来的上浮门,本阶段不写。
 
 P5B 可以从完成回执提出“记住什么”的**候选**,确认后仍走现有 `memory_write(scope=project)`;
-Records 只增加可选 `memory_ref`,绝不吞入记忆正文。
+新 memory 变更回执以 `records://<run-receipt-id>` 作为 evidence 回链来源,并增加可选
+`memory_ref`;绝不把 Run summary/result 或记忆正文吞进 Records。
 
 ## 七、验收
 

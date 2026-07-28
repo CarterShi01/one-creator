@@ -180,7 +180,7 @@ RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "comple
                             "failed", "canceled"))
 RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                                 "infra", "message", "snapshot", "profile", "intent", "kanban",
-                                "repo", "brain-mcp"))
+                                "repo", "brain-mcp", "records"))
 
 
 def _record_ref(value):

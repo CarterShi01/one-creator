@@ -30,15 +30,21 @@ def main():
     R.append(
         "cmd-002", "run", "2026-07-28T10:01:00+08:00", "cockpit",
         ["project://one-creator"], "staged", ["kanban://one-creator/42"])
+    linked = R.append(
+        "cmd-003", "change", "2026-07-28T10:02:00+08:00", "cockpit",
+        ["memory://one-creator"], "applied", ["records://run:one-creator:17"],
+        memory_ref="memory://one-creator")
     listed = R.list_()
 
     check("首次追加返回 records ref", first["ref"] == "records://cmd-001")
-    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 2)
+    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 3)
     check("列表按最新优先", [item["receipt_id"] for item in listed["records"]]
-          == ["cmd-002", "cmd-001"])
+          == ["cmd-003", "cmd-002", "cmd-001"])
+    check("memory 回执可回链原 Run receipt",
+          linked["record"]["evidence_refs"] == ["records://run:one-creator:17"])
     check("磁盘只含索引字段", set(listed["records"][0]) == {
         "schema_version", "receipt_id", "type", "timestamp", "actor",
-        "target_refs", "outcome", "evidence_refs"})
+        "target_refs", "outcome", "evidence_refs", "memory_ref"})
 
     try:
         R.append("cmd-001", "change", "2026-07-28T10:00:00+08:00", "cockpit",
