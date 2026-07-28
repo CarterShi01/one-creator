@@ -9,7 +9,11 @@ import os
 
 import _repo
 
-PATH = os.path.join(_repo.HERE, "focus.yaml")
+# ★ 2026-07-28:焦点声明从 `dumper/focus.yaml` 搬到 `goal/core/focus.yaml` ——
+#   它是创始人手写的**声明**,与 goals.yaml / areas.yaml 同族,不该住投影层。
+#   注意用 `_repo.REPO`(仓库根)而不是 `_repo.HERE`(= brain-mcp/):
+#   搬迁时若只改 docstring 不改这行,本源会永久 FileNotFoundError。
+PATH = os.path.join(_repo.REPO, "goal", "core", "focus.yaml")
 
 _KEYS = ("main_thread", "week_top", "not_doing")
 
