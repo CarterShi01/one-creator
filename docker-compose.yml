@@ -33,6 +33,7 @@ services:
     environment:
       - HERMES_HOME=/home/hermes/.hermes
       - OC_TASK_ENABLED_BACKEND_REFS=infra://hermes-kanban  # P6 housekeeping reconcile;显式 opt-in
+      - OC_TASK_RECEIPTS_ENABLED=${OC_TASK_RECEIPTS_ENABLED:-0}  # P8 分阶段发布:consumer 就绪后才切 1
       # BUG-6/signal-deadlock 修:gateway(dispatcher+bridge)是最重的看板写者,之前漏配
       # busy_timeout → 跑 120s DEFAULT,持写锁时把 brain-mcp 的 signal 挂满 120s。补齐到 20s(对齐
       # brain-mcp 两实例),写争用最坏挂 ~20s 而非 2min。(e2e CC18 signal 死锁的根因,2026-06-15)

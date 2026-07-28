@@ -174,6 +174,9 @@ def main():
     for svc in ("brain-mcp-orchestrator", "hermes-agent"):
         enabled = service_environment(svc, doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
         check(f"[{svc}] 显式启用 Hermes Task adapter", TASK_BACKEND_REF in enabled, enabled)
+    receipts = service_environment("hermes-agent", doc).get("OC_TASK_RECEIPTS_ENABLED", "")
+    check("[hermes-agent] Task receipt 写路径默认关闭且可显式发布",
+          receipts == "${OC_TASK_RECEIPTS_ENABLED:-0}", receipts)
 
     stale = sorted(d for d in EXEMPT if d not in refs)
     check("EXEMPT 里没有失效条目(豁免清单保持诚实)", not stale, f"已无人引用,该删:{stale}")

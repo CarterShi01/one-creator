@@ -5,6 +5,7 @@ import os
 from task_authorities import AuthoritySnapshot
 from task_store import EXTENSION_URI, TaskStore
 from hermes_backend import BACKEND_REF, HermesTaskBackend
+import task_outcomes
 
 
 def _enabled_refs(value=None):
@@ -14,15 +15,44 @@ def _enabled_refs(value=None):
     return frozenset(str(item).strip() for item in raw if str(item).strip())
 
 
-def reconcile(store=None, authority=None, adapter=None, enabled_backend_refs=None):
+def _receipts_enabled(value=None):
+    raw = os.environ.get("OC_TASK_RECEIPTS_ENABLED", "0") if value is None else value
+    return str(raw).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _sync_receipts(store, receipt_sync=None, enabled=None):
+    if not _receipts_enabled(enabled):
+        return {"ok": True, "enabled": False, "scanned": 0,
+                "eligible": 0, "appended": 0, "deduped": 0, "skipped": 0}
+    try:
+        result = (receipt_sync or task_outcomes.sync)(store=store)
+        return {"ok": True, "enabled": True, **result}
+    except Exception as error:  # noqa: BLE001 -- Task maintenance remains independent
+        return {"ok": False, "error": "%s: %s" % (type(error).__name__, str(error)[:180])}
+
+
+def reconcile(store=None, authority=None, adapter=None, enabled_backend_refs=None,
+              receipt_sync=None, receipts_enabled=None):
     store = store or TaskStore()
-    authority = authority or AuthoritySnapshot()
     enabled = _enabled_refs(enabled_backend_refs)
     if BACKEND_REF not in enabled:
         reclaimed = store.reclaim_expired()
-        return {"ok": True, "enabled": False, "scanned": 0, "synced": 0,
+        receipts = _sync_receipts(store, receipt_sync, receipts_enabled)
+        return {"ok": receipts["ok"], "enabled": False, "scanned": 0, "synced": 0,
                 "waiting": 0, "skipped": 0, "degraded": 0, "errors": [],
-                "directAttemptsReclaimed": reclaimed["count"]}
+            "directAttemptsReclaimed": reclaimed["count"], "receipts": receipts}
+
+    try:
+        authority = authority or AuthoritySnapshot()
+    except Exception as error:  # noqa: BLE001 -- receipts do not depend on backend authority
+        reclaimed = store.reclaim_expired()
+        receipts = _sync_receipts(store, receipt_sync, receipts_enabled)
+        return {
+            "ok": False, "enabled": True, "scanned": 0, "synced": 0,
+            "waiting": 0, "skipped": 0, "degraded": 1,
+            "errors": [{"error": "backend authority unavailable: %s" % type(error).__name__}],
+            "directAttemptsReclaimed": reclaimed["count"], "receipts": receipts,
+        }
 
     def board_resolver(project_ref):
         project = authority.projects[project_ref]
@@ -70,7 +100,9 @@ def reconcile(store=None, authority=None, adapter=None, enabled_backend_refs=Non
         if not cursor:
             break
     reclaimed = store.reclaim_expired()
-    return {"ok": degraded == 0, "enabled": True, "scanned": scanned, "synced": synced,
+    receipts = _sync_receipts(store, receipt_sync, receipts_enabled)
+    return {"ok": degraded == 0 and receipts["ok"], "enabled": True,
+            "scanned": scanned, "synced": synced,
             "waiting": waiting, "skipped": skipped, "degraded": degraded,
             "errors": errors[:20],
-            "directAttemptsReclaimed": reclaimed["count"]}
+            "directAttemptsReclaimed": reclaimed["count"], "receipts": receipts}

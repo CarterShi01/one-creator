@@ -53,6 +53,9 @@ def main():
     conn.execute("CREATE TABLE task_runs("
                  "id INTEGER PRIMARY KEY, task_id INTEGER, profile TEXT, outcome TEXT, ended_at INTEGER, "
                  "summary TEXT, error TEXT)")
+    conn.execute("CREATE TABLE tasks(id INTEGER PRIMARY KEY, created_by TEXT)")
+    conn.executemany("INSERT INTO tasks(id,created_by) VALUES(?,?)", [
+        (10, "oc-task:task_10"), (11, None), (12, None), (13, None)])
     conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (7, 10))
     conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (10, 11))
     conn.execute("INSERT INTO task_events(id,task_id,kind,payload,created_at) VALUES(?,?,?,?,?)",
@@ -91,7 +94,7 @@ def main():
          == ["external", "system", "human"]),
         ("closed_runs 取最新窗口并按旧到新返回", [item["run_id"] for item in closed] == [2, 3]),
         ("closed_runs 只出 metadata", set(closed[0]) == {
-            "board", "run_id", "card_id", "profile", "outcome", "ended_at"}),
+            "board", "run_id", "card_id", "profile", "outcome", "ended_at", "created_by"}),
     ]
     failed = [name for name, passed in checks if not passed]
     for name, passed in checks:

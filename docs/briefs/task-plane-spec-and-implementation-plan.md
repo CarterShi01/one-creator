@@ -1,6 +1,6 @@
 # Task Plane —— A2A-native Task 协议与跨仓迁移实施计划
 
-> **状态:P0-P6 已完成;Hermes adapter/legacy projection 已实现并由 compose 显式开关,尚未部署,生产运行路径未变。**
+> **状态:P0-P8 已完成;Task source/Cockpit/Records closure 已实现,尚未部署,生产运行路径未变。**
 >
 > **给谁**:后续逐阶段实施的 architect/dev。本文负责“怎么落”;架构与不变量的权威是
 > [`docs/design/task-plane.md`](../design/task-plane.md),决策增量是
@@ -440,6 +440,12 @@ RunProjection 不成为 Task 的子真相;它只是 Hermes native attempt/detail
 - 旧视觉基线只更新确实改变的 Runs 页面。
 
 ## 11. P8 —— Records / Artifact / Memory
+
+> **实施结果:**housekeeping 从 Brain Task Store 只读 terminal facts,幂等写
+> `records://task:<task-id>`;Record 只含 actor/outcome/project/task/Artifact refs,不读 history
+> Parts 或完成正文。OC-managed Hermes Run receipt 以 `task://` 回链所属 Task,Task receipt 再把
+> run receipt 当 backend evidence。completed Task 在 Cockpit 生成 project memory 候选,正文仍由人写,
+> source 反链 Task receipt。runlog 仍未建,未把 Task history 冒充归档。
 
 - Record type 增 `task`,target `task://<id>`;
 - Task terminal receipt 记录 actor/outcome/project/artifact refs,不存正文;

@@ -41,6 +41,10 @@ def main():
     check("非法 ref 形状整条跳过", O.compile_run({**base, "board": "bad/board", "outcome": "completed"}) is None)
     fallback = O.compile_run({**base, "profile": "bad actor with spaces", "outcome": "completed"})
     check("非法 actor 降为 hermes", fallback["actor"] == "hermes")
+    linked_task = O.compile_run({
+        **base, "outcome": "completed", "created_by": "oc-task:task_opaque"})
+    check("OC-managed Run 回链所属 Task",
+          linked_task["target_refs"] == ["task://task_opaque", "project://one-creator"])
 
     source = [{**base, "outcome": "completed"}, {**base, "run_id": 18, "outcome": "blocked"}]
     stored = {}

@@ -34,7 +34,7 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 能用开源就极大限度复用,自己只写让流程跑通的 glue;任何"自研一个模块"的冲动,
 先停下来找开源件,万不得已才造轮子。
 
-## Task Plane(P1-P6 协议/Infra/Store/Binding/Direct E2E/Hermes adapter 已落,尚未部署)
+## Task Plane(P1-P8 协议/Store/Binding/Direct/Hermes/Cockpit/Records 已落,尚未部署)
 
 Task 是 Goal/Project 与 Team/Infra 的运行时接合点,规范核心直接采用 A2A 1.0。默认拓扑是经
 Brain MCP 共享协议与状态的**平级 Agent**:自建自做、平级委派、按需协调同为一等模式。
@@ -47,11 +47,13 @@ Brain MCP 共享协议与状态的**平级 Agent**:自建自做、平级委派�
   其它域不回写 `tasks[]`。
 
 当前生产仍走 Hermes Card + `work_*` + Cockpit RunProjection;不得按“Task Plane 已上线”推理。
-已落的 `task/` contract、Infra provider、Brain Task Store/Policy、scoped `task_*` MCP binding 与
-P6 Hermes adapter 尚未部署到生产实例;P5 已证明 Hermes 不可用时 self/peer/follow-up/restart 主路。
+已落的 `task/` contract、Infra provider、Brain Task Store/Policy、scoped `task_*` MCP binding、
+P6 Hermes adapter、P7 Cockpit TaskProjection 与 P8 Task receipts 尚未部署到生产实例;
+P5 已证明 Hermes 不可用时 self/peer/follow-up/restart 主路。
 P6 写路径仅在 orchestrator 与 no-agent housekeeping 以 `OC_TASK_ENABLED_BACKEND_REFS` 显式开放,
 thin 面保持关闭;
-Cockpit TaskProjection 尚未上线,legacy Card 只做虚拟投影、不批量复制。
+Cockpit 生产仍未切到 TaskProjection;legacy Card 只做虚拟投影、不批量复制。P8 只把 terminal Task
+编成 metadata-only Record/记忆候选,不复制 history/Artifact 正文;runlog 仍未建。P9 A2A HTTP 未触发。
 权威设计见 [`docs/design/task-plane.md`](docs/design/task-plane.md),实施阶段见
 [`docs/briefs/task-plane-spec-and-implementation-plan.md`](docs/briefs/task-plane-spec-and-implementation-plan.md)。
 

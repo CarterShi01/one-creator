@@ -54,12 +54,18 @@ def compile_run(raw):
     actor = str(item.get("profile") or "hermes")
     if not _SAFE_REF_PART.fullmatch(actor):
         actor = "hermes"
+    targets = [f"project://{board}"]
+    created_by = str(item.get("created_by") or "")
+    if created_by.startswith("oc-task:"):
+        task_id = created_by[len("oc-task:"):]
+        if _SAFE_REF_PART.fullmatch(task_id):
+            targets.insert(0, f"task://{task_id}")
     return {
         "receipt_id": receipt_id,
         "type": "run",
         "timestamp": timestamp,
         "actor": actor,
-        "target_refs": [f"project://{board}"],
+        "target_refs": targets,
         "outcome": outcome,
         "evidence_refs": [f"kanban://{board}/{card_id}#run-{run_id}"],
     }

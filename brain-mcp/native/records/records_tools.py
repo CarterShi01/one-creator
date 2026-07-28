@@ -22,13 +22,14 @@ _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$")
 _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
 _TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
-                             "infra", "message", "kanban"))
+                                                         "infra", "message", "kanban", "task"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo",
-                               "brain-mcp", "memory", "records"))
+                                                             "brain-mcp", "memory", "records", "task", "artifact", "https"))
 _OUTCOMES = {
     "answer": frozenset(("answered", "degraded", "failed")),
     "change": frozenset(("applied", "failed")),
     "run": frozenset(("staged", "completed", "failed", "canceled")),
+    "task": frozenset(("completed", "failed", "canceled", "rejected")),
 }
 
 

@@ -351,11 +351,13 @@ def main():
     reconcile_adapter = HermesTaskBackend(
         reconcile_fake, board_resolver=lambda _ref: "one-creator")
     disabled = reconcile(
-        reconcile_store, AuthoritySnapshot(), reconcile_adapter, enabled_backend_refs=[])
+        reconcile_store, AuthoritySnapshot(), reconcile_adapter, enabled_backend_refs=[],
+        receipt_sync=lambda **_kwargs: {"scanned": 0, "appended": 0, "deduped": 0})
     assert disabled["enabled"] is False and reconcile_fake.create_calls == 0
     enabled = reconcile(
         reconcile_store, AuthoritySnapshot(), reconcile_adapter,
-        enabled_backend_refs=[BACKEND_REF])
+        enabled_backend_refs=[BACKEND_REF],
+        receipt_sync=lambda **_kwargs: {"scanned": 0, "appended": 0, "deduped": 0})
     assert enabled["ok"] and enabled["synced"] == 1 and reconcile_fake.create_calls == 1
     detached_task = reconcile_store.create(
         "founder", _message("p6-reconcile-detached"), _metadata("Detached skip"))
@@ -365,7 +367,8 @@ def main():
         detached_task["id"], BACKEND_REF, "detached", detached_binding["revision"])
     classified = reconcile(
         reconcile_store, AuthoritySnapshot(), reconcile_adapter,
-        enabled_backend_refs=[BACKEND_REF])
+        enabled_backend_refs=[BACKEND_REF],
+        receipt_sync=lambda **_kwargs: {"scanned": 0, "appended": 0, "deduped": 0})
     assert classified["ok"] and classified["skipped"] == 1
     assert reconcile_store.get(reconcile_task["id"])["id"] == reconcile_task["id"]
 

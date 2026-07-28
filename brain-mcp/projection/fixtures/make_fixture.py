@@ -121,6 +121,33 @@ TASKS = [
         }},
         "_snapshot": {"evidenceRefs": [], "binding": None, "legacy": True},
     },
+    {
+        "id": "task_fixture_completed_01",
+        "contextId": "ctx_fixture_completed",
+        "status": {
+            "state": "TASK_STATE_COMPLETED",
+            "timestamp": "2026-07-28T10:06:00+08:00",
+            "message": {"metadata": {TASK_URI: {
+                "holder": {"kind": "none"}, "substate": "unknown",
+            }}},
+        },
+        "metadata": {TASK_URI: {
+            "schemaVersion": 1, "title": "Publish Task receipt",
+            "objective": "Close the metadata-only Task receipt and Memory loop.",
+            "projectRef": "project://one-creator", "goalRefs": ["goal://task-plane"],
+            "successCriteria": ["Task receipt indexes Artifact refs"],
+            "constraints": ["Do not copy Task history or Artifact bodies"],
+            "createdByRef": "principal://founder", "assignedAgentRef": "agent://dev-codex",
+            "coordinatorRef": None, "dependencyTaskRefs": [],
+            "execution": {"mode": "delegated", "backendRef": None, "nativeRefs": [],
+                          "surfaceRef": "hand://codex/one-creator"},
+        }},
+        "artifacts": [{"artifactId": "receipt-contract", "name": "Receipt contract",
+                       "parts": [{"url": "repo://one-creator/brain-mcp/native/records/task_outcomes.py"}]}],
+        "updatedAt": "2026-07-28T10:06:00+08:00",
+        "_snapshot": {"evidenceRefs": ["records://task:task_fixture_completed_01"],
+                      "binding": None, "legacy": False},
+    },
 ]
 
 SWEEP = {
@@ -174,6 +201,13 @@ TEAM_PORTAL = {
     "health": {"orphans": [], "thin_roles": [], "no_desc": [], "dup_desc": []},
 }
 RECORDS = [
+    {"schema_version": 1, "receipt_id": "task:task_fixture_completed_01", "type": "task",
+     "timestamp": "2026-07-28T10:06:00+08:00", "actor": "agent://dev-codex",
+     "target_refs": ["task://task_fixture_completed_01", "project://one-creator"],
+     "outcome": "completed",
+     "evidence_refs": ["task://task_fixture_completed_01",
+                       "artifact://task_fixture_completed_01/receipt-contract",
+                       "repo://one-creator/brain-mcp/native/records/task_outcomes.py"]},
     {"schema_version": 1, "receipt_id": "run:one-creator:9012", "type": "run",
      "timestamp": "2026-07-28T10:05:00+08:00", "actor": "dev",
      "target_refs": ["project://one-creator"], "outcome": "canceled",

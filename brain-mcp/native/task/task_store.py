@@ -490,6 +490,46 @@ class TaskStore:
         finally:
             connection.close()
 
+    def terminal_receipt_tasks(self, limit=5000):
+        """Read terminal Task receipt facts with one connection and no history Parts."""
+        try:
+            maximum = int(limit)
+        except (TypeError, ValueError) as error:
+            raise ValidationError("terminal Task limit must be an integer") from error
+        if maximum < 1 or maximum > 5000:
+            raise ValidationError("terminal Task limit must be between 1 and 5000")
+        connection = self._connect()
+        try:
+            ids = [row["id"] for row in reversed(connection.execute(
+                "SELECT id FROM tasks WHERE terminal_at IS NOT NULL "
+                "ORDER BY terminal_at DESC,id DESC LIMIT ?", (maximum,)
+            ).fetchall())]
+            tasks = [self._row_task(connection, task_id, include_artifacts=True) for task_id in ids]
+            actors = {}
+            evidence = {task_id: [] for task_id in ids}
+            for offset in range(0, len(ids), 400):
+                chunk = ids[offset:offset + 400]
+                marks = ",".join("?" for _ in chunk)
+                rows = connection.execute(
+                    "SELECT task_id,payload FROM task_events WHERE task_id IN (%s) ORDER BY seq" % marks,
+                    chunk,
+                ).fetchall()
+                for row in rows:
+                    payload = _decode(row["payload"], {}) or {}
+                    if payload.get("to") in TERMINAL_STATES and payload.get("actor"):
+                        actors[row["task_id"]] = str(payload["actor"])
+                    for ref in payload.get("evidenceRefs") or []:
+                        if ref not in evidence[row["task_id"]] and len(evidence[row["task_id"]]) < 100:
+                            evidence[row["task_id"]].append(ref)
+            for task in tasks:
+                task["_receipt"] = {
+                    "actor": actors.get(task["id"]),
+                    "evidenceRefs": evidence[task["id"]],
+                }
+            return tasks
+        finally:
+            connection.close()
+
     def create(self, principal, message, metadata, context_id=None):
         principal = str(principal or "").strip()
         if not principal:

@@ -285,6 +285,19 @@ def selftest():
         set(rec) == {"schema_version", "receipt_id", "type", "timestamp", "actor",
                      "target_refs", "outcome", "evidence_refs", "memory_ref"}
         and rec["evidence_refs"] == ["intent://intent-1"])
+    task_rec = W.records([{
+        "schema_version": 1, "receipt_id": "task:task_opaque", "type": "task",
+        "timestamp": "2026-07-28T10:01:00+08:00", "actor": "agent://dev-codex",
+        "target_refs": ["task://task_opaque", "project://one-creator"],
+        "outcome": "completed",
+        "evidence_refs": ["task://task_opaque", "records://run:one-creator:7"],
+        "body": "正文不许出",
+    }])[0]
+    chk("Task Record 保留 task/run 引用且不出正文",
+        task_rec["type"] == "task"
+        and task_rec["target_refs"][0] == "task://task_opaque"
+        and task_rec["evidence_refs"][-1] == "records://run:one-creator:7"
+        and "body" not in task_rec)
 
     chk("成本只留数值", W.numbers_only({"a": 1, "b": "字符串不许出", "c": {"d": 2.5}})
         == {"a": 1, "c": {"d": 2.5}})
