@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ApiError, login } from "../api";
+import { ApiError, login, type PrincipalInfo } from "../api";
 
 /**
  * 登录页 —— 面板的第一道门(早期防护)。
@@ -8,7 +8,7 @@ import { ApiError, login } from "../api";
  * 面板的规矩是"一眼可决",而没登录时屏幕上一条可决的内容都没有;
  * 这时候摆骨架屏或半个甲板,只会让人误以为数据在加载。门就该看起来是门。
  */
-export function Login({ onDone }: { onDone: (user: string | null) => void }) {
+export function Login({ onDone }: { onDone: (result: { user: string | null; principal: PrincipalInfo }) => void }) {
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,7 +19,8 @@ export function Login({ onDone }: { onDone: (user: string | null) => void }) {
     setBusy(true);
     setError(null);
     try {
-      onDone((await login(user, password)).user);
+      const result = await login(user, password);
+      onDone({ user: result.user, principal: result.principal });
     } catch (err) {
       setError(describe(err));
       setPassword(""); // 失败就清密码框:下一次是重新输,不是在错的东西上改一个字符

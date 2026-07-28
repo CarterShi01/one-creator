@@ -1,0 +1,216 @@
+import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../contract/cockpit.js";
+import type { RecordProjection } from "../../contract/receipt.js";
+import { SLUG_RE } from "../../contract/intent.js";
+import {
+  credentialsOk,
+  issueSession,
+  loginEnabled,
+  sessionUser,
+  type LoginConfig,
+} from "./session.js";
+
+export type Principal =
+  | { kind: "founder"; id: string }
+  | { kind: "partner"; id: string; projects: string[] };
+
+export interface PartnerLogin {
+  id: string;
+  password: string;
+  projects: string[];
+}
+
+export interface PrincipalLogin {
+  principal: Principal;
+  session: LoginConfig;
+}
+
+const PRINCIPAL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+export function parsePartnerLogins(raw: string, founderId = ""): PartnerLogin[] {
+  if (!raw.trim()) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error("OC_PARTNER_USERS 必须是 JSON 数组");
+  }
+  if (!Array.isArray(value) || value.length > 20) throw new Error("OC_PARTNER_USERS 须是最多 20 个账号的数组");
+  const seen = new Set<string>();
+  return value.map((item, index) => {
+    if (item == null || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error(`OC_PARTNER_USERS[${index}] 必须是对象`);
+    }
+    const source = item as Record<string, unknown>;
+    const extra = Object.keys(source).filter((key) => !["id", "password", "projects"].includes(key));
+    const id = String(source.id ?? "");
+    const password = String(source.password ?? "");
+    if (extra.length) throw new Error(`partner ${id || index} 多余字段:${extra.join(",")}`);
+    if (!PRINCIPAL_ID.test(id) || id === founderId || seen.has(id)) throw new Error(`partner id 非法或重复:${id}`);
+    if (!password) throw new Error(`partner ${id} 缺 password`);
+    if (!Array.isArray(source.projects) || source.projects.length === 0 || source.projects.length > 50) {
+      throw new Error(`partner ${id} projects 须为 1–50 个 slug`);
+    }
+    const projects = [...new Set(source.projects.map(String))];
+    if (projects.some((project) => !SLUG_RE.test(project))) throw new Error(`partner ${id} 含非法 project slug`);
+    seen.add(id);
+    return { id, password, projects };
+  });
+}
+
+function partnerSession(base: LoginConfig, partner: PartnerLogin): LoginConfig {
+  return {
+    ...base,
+    user: partner.id,
+    password: partner.password,
+    secret: `${base.secret || `${base.user}\n${base.password}`}\n${partner.id}\n${partner.password}`,
+    bypass: false,
+  };
+}
+
+export function principalLoginEnabled(base: LoginConfig, partners: PartnerLogin[]): boolean {
+  return !base.bypass && (loginEnabled(base) || partners.length > 0);
+}
+
+export function authenticatePrincipal(
+  user: string,
+  password: string,
+  base: LoginConfig,
+  partners: PartnerLogin[],
+): PrincipalLogin | null {
+  if (!principalLoginEnabled(base, partners)) return null;
+  const candidates: PrincipalLogin[] = [
+    ...(loginEnabled(base) ? [{ principal: { kind: "founder" as const, id: base.user }, session: base }] : []),
+    ...partners.map((partner) => ({
+      principal: { kind: "partner" as const, id: partner.id, projects: partner.projects },
+      session: partnerSession(base, partner),
+    })),
+  ];
+  let match: PrincipalLogin | null = null;
+  for (const candidate of candidates) {
+    if (credentialsOk(user, password, candidate.session)) match = candidate;
+  }
+  return match;
+}
+
+export function principalFromSession(
+  token: string | null,
+  base: LoginConfig,
+  partners: PartnerLogin[],
+): Principal | null {
+  if (!principalLoginEnabled(base, partners)) return null;
+  if (loginEnabled(base) && sessionUser(token, base) === base.user) return { kind: "founder", id: base.user };
+  for (const partner of partners) {
+    if (sessionUser(token, partnerSession(base, partner)) === partner.id) {
+      return { kind: "partner", id: partner.id, projects: partner.projects };
+    }
+  }
+  return null;
+}
+
+export function issuePrincipalSession(login: PrincipalLogin): string {
+  return issueSession(login.session);
+}
+
+const PARTNER_REF_SCHEMES = new Set(["project", "kanban", "records"]);
+
+function refProject(ref: Ref): { project?: string; board?: string } {
+  const project = /^project:\/\/([a-z0-9][a-z0-9-]{0,63})$/.exec(ref.href)?.[1];
+  const board = /^kanban:\/\/([a-z0-9][a-z0-9-]{0,63})\//.exec(ref.href)?.[1];
+  return { project, board };
+}
+
+function refAllowed(ref: Ref, projects: Set<string>, boards: Set<string>): boolean {
+  const { project, board } = refProject(ref);
+  if (project) return projects.has(project);
+  if (board) return boards.has(board);
+  return ref.href.startsWith("records://") && PARTNER_REF_SCHEMES.has("records");
+}
+
+function sanitizeProject(project: ProjectCard): ProjectCard {
+  const {
+    attention: _attention,
+    instances: _instances,
+    memory_ref: _memory,
+    area: _area,
+    goals: _goals,
+    division: _division,
+    ...safe
+  } = project;
+  return safe;
+}
+
+function sanitizeMessage(
+  message: MessageItem,
+  projects: Set<string>,
+  boards: Set<string>,
+): MessageItem | null {
+  const originAllowed = message.origin == null
+    || (message.origin.kind === "project" && projects.has(message.origin.slug));
+  const evidenceAllowed = refAllowed(message.evidence_ref, projects, boards);
+  if (!originAllowed || !evidenceAllowed) return null;
+  return {
+    ...message,
+    action_ref: message.action_ref && refAllowed(message.action_ref, projects, boards)
+      ? message.action_ref
+      : undefined,
+    guide: undefined,
+    actions: undefined,
+  };
+}
+
+function sanitizeRecord(
+  record: RecordProjection,
+  projects: Set<string>,
+  boards: Set<string>,
+): RecordProjection | null {
+  const refs = [...record.targets, ...record.evidence];
+  if (!refs.some((ref) => {
+    const { project, board } = refProject(ref);
+    return (project != null && projects.has(project)) || (board != null && boards.has(board));
+  })) return null;
+  return {
+    ...record,
+    targets: record.targets.filter((ref) => refAllowed(ref, projects, boards)),
+    evidence: record.evidence.filter((ref) => refAllowed(ref, projects, boards)),
+    memory: undefined,
+  };
+}
+
+/** Compile one founder read-model down to the absorption and authorization of a partner. */
+export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): CockpitSnapshot {
+  if (principal.kind === "founder") return snapshot;
+
+  const configured = new Set(principal.projects);
+  const sharedProjects = snapshot.projects.flatMap((group) => group.projects)
+    .filter((project) => configured.has(project.slug) && project.exposure === "public")
+    .map(sanitizeProject);
+  const groups = sharedProjects.length > 0
+    ? [{ key: "shared", label: "共享项目", projects: sharedProjects }]
+    : [];
+  const projects = new Set(groups.flatMap((group) => group.projects.map((project) => project.slug)));
+  const boards = new Set(groups.flatMap((group) => group.projects.map((project) => project.board ?? project.slug)));
+  const labels = groups.flatMap((group) => group.projects.map((project) => project.title));
+
+  return {
+    ...snapshot,
+    sources: Object.fromEntries(Object.entries(snapshot.sources)
+      .filter(([name]) => ["kanban", "boards", "runs", "records", "projects"].includes(name))),
+    focus: {
+      mainline: labels.length === 1 ? labels[0] : labels.length > 1 ? `共享项目 ${labels.length} 个` : "没有已授权项目",
+      weekly: [],
+      notdoing: [],
+    },
+    messages: snapshot.messages
+      .map((message) => sanitizeMessage(message, projects, boards))
+      .filter((message): message is MessageItem => message !== null),
+    runs: snapshot.runs?.filter((run) => run.source.board != null && boards.has(run.source.board)) ?? snapshot.runs,
+    records: snapshot.records?.map((record) => sanitizeRecord(record, projects, boards))
+      .filter((record): record is RecordProjection => record !== null) ?? snapshot.records,
+    areas: [],
+    goals: [],
+    projects: groups,
+    team: { roles: 0, divisions: [] },
+    infra: [],
+    intents: [],
+  };
+}

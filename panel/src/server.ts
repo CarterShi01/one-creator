@@ -7,12 +7,17 @@ import {
   clearedCookie,
   cookieFrom,
   createLoginThrottle,
-  credentialsOk,
-  issueSession,
   loginEnabled,
   sessionCookie,
-  sessionUser,
 } from "./session.js";
+import {
+  authenticatePrincipal,
+  issuePrincipalSession,
+  principalFromSession,
+  principalLoginEnabled,
+  scopeCockpit,
+  type Principal,
+} from "./principal.js";
 import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
@@ -84,14 +89,18 @@ const loginThrottle = createLoginThrottle();
  * 最后那一档只在开发模式成立:公网部署在 nginx 后面,`remoteAddress` 恒为 127.0.0.1,
  * 拿它分桶等于不分桶。
  */
-function identityOf(req: IncomingMessage, token: string | null, user: string | null): string {
+function identityOf(req: IncomingMessage, token: string | null, principal: Principal | null): string {
   if (token) return `k:${createHash("sha256").update(token, "utf8").digest("hex").slice(0, 16)}`;
-  if (user) return `u:${user}`;
+  if (principal) return `u:${principal.id}`;
   return `a:${req.socket.remoteAddress ?? "unknown"}`;
 }
 
 const TUNNEL = tunnelOptions();
 const RECORD_TIMEOUT_MS = 3_000;
+
+function publicPrincipal(principal: Principal): { kind: Principal["kind"]; id: string } {
+  return { kind: principal.kind, id: principal.id };
+}
 
 async function appendAudit(record: RecordAppendRequest): Promise<AuditStatus> {
   const audit = await persistRecord(
@@ -245,8 +254,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev(), login_bypass: config.login.bypass });
 
-  const wantsLogin = loginEnabled(config.login);
-  const user = wantsLogin ? sessionUser(cookieFrom(req.headers.cookie, SESSION_COOKIE), config.login) : null;
+  const wantsLogin = principalLoginEnabled(config.login, config.partners);
+  let principal = wantsLogin
+    ? principalFromSession(cookieFrom(req.headers.cookie, SESSION_COOKIE), config.login, config.partners)
+    : null;
 
   // 前端启动时问一句"要不要登录、我登了没"。本身不设防(否则无法引出登录页),
   // 也不泄露任何凭据 —— 只回几个布尔和已登录者自己的名字。
@@ -254,8 +265,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "GET" && path === "/api/me") {
     return send(res, 200, {
       login_required: wantsLogin,
-      authed: !wantsLogin || user !== null,
-      user,
+      authed: !wantsLogin || principal !== null,
+      user: principal?.id ?? null,
+      principal: principal
+        ? publicPrincipal(principal)
+        : (!wantsLogin ? { kind: "founder", id: config.login.user || "founder" } : null),
       bypass: config.login.bypass,
     });
   }
@@ -275,7 +289,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
 
     const body = (await readBody(req)) as { user?: unknown; password?: unknown };
-    if (!credentialsOk(String(body.user ?? ""), String(body.password ?? ""), config.login)) {
+    const matched = authenticatePrincipal(String(body.user ?? ""), String(body.password ?? ""), config.login, config.partners);
+    if (!matched) {
       loginThrottle.fail(who);
       // 不区分"用户名不对"和"密码不对":区分了等于白送一个可枚举用户名的 oracle
       return send(res, 401, { error: "bad_credentials", detail: "用户名或密码不对" });
@@ -285,8 +300,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(
       res,
       200,
-      { ok: true, user: config.login.user, login_required: true },
-      { "set-cookie": sessionCookie(issueSession(config.login), config.login) },
+      { ok: true, user: matched.principal.id, principal: publicPrincipal(matched.principal), login_required: true },
+      { "set-cookie": sessionCookie(issuePrincipalSession(matched), matched.session) },
     );
   }
 
@@ -298,7 +313,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // 两条腿并列 —— **人走登录会话,机器走准入 token**,谁通过都放行。
   // 两把锁都没配才是开发模式,那一档由 `verify` 内部的 `isDev` 处理(见 config.guardedElsewhere)。
   const token = tokenFrom(req.headers);
-  if (user === null && !(await verify(token, { ...config, brainUrl: TUNNEL.brainUrl }))) {
+  if (principal === null && !(await verify(token, { ...config, brainUrl: TUNNEL.brainUrl }))) {
     // 因由要按**来者是谁**说:机器带了 token 却被拒,告诉它"token 无效"才有用;
     // 回一句"请登录"会让运维顺着完全错误的方向排查。
     return send(res, 401, {
@@ -307,10 +322,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       login_required: wantsLogin,
     });
   }
+  if (principal === null) principal = { kind: "founder", id: config.login.user || "founder" };
 
   if (req.method === "GET" && path === "/api/cockpit") {
     const snap = await loadCockpit(url.searchParams.get("refresh") === "1");
-    return send(res, 200, snap);
+    return send(res, 200, scopeCockpit(snap, principal));
   }
 
   if (req.method === "POST" && path === "/api/ask") {
@@ -339,7 +355,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
 
     // 配额在打模型之前判 —— 闸开在花钱之前才叫闸。
-    const verdict = askQuota.take(identityOf(req, token, user));
+    const verdict = askQuota.take(identityOf(req, token, principal));
     if (!verdict.ok) {
       return send(
         res,
@@ -357,11 +373,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       );
     }
 
-    const snap = await loadCockpit();
+    const snap = scopeCockpit(await loadCockpit(), principal);
     try {
       // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
       //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
-      const result = await ask(snap, q, runConsult, ctx, mode);
+      if (principal.kind === "partner" && !["auto", "snapshot"].includes(mode)) {
+        return send(res, 403, { error: "partner_scope", detail: "合作伙伴只可使用共享快照快答" });
+      }
+      const result = principal.kind === "partner"
+        ? await ask(snap, q, undefined, ctx, "snapshot")
+        : await ask(snap, q, runConsult, ctx, mode);
+      if (principal.kind === "partner") return send(res, 200, result);
       const audit = await appendAudit(answerRecord(`ask-${randomUUID()}`, result, snap.generated_at, ctx));
       return send(res, 200, { ...result, audit });
     } catch (e) {
@@ -372,6 +394,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         fallback: { label: "直接去消息甲板", href: "/" },
       });
     }
+  }
+
+  if (principal.kind === "partner" && req.method === "POST") {
+    return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
   }
 
   if (req.method === "POST" && path === "/api/interaction/compile") {
@@ -385,7 +411,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     }
 
-    const verdict = askQuota.take(identityOf(req, token, user));
+    const verdict = askQuota.take(identityOf(req, token, principal));
     if (!verdict.ok) {
       return send(
         res,
@@ -458,7 +484,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (utterance.length > config.llm.maxQuestionChars) {
       return send(res, 400, { error: "utterance_too_long", detail: `任务原话最多 ${config.llm.maxQuestionChars} 字` });
     }
-    const verdict = askQuota.take(identityOf(req, token, user));
+    const verdict = askQuota.take(identityOf(req, token, principal));
     if (!verdict.ok) {
       return send(res, 429, { error: "rate_limited", detail: "任务编译额度已用尽;没有创建任何卡" },
         { "retry-after": String(verdict.retryAfterSec) });

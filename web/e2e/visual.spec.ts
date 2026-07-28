@@ -72,6 +72,26 @@ test("窄屏首屏(916px)—— P0-1 那个宽度的观感基线", async ({ page
   });
 });
 
+test("手机收件箱底栏", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto("/");
+  await settle(page);
+  await expect(page).toHaveScreenshot("mobile-inbox-390.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("手机运行与记录入口", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto("/?v=runs");
+  await settle(page);
+  await expect(page).toHaveScreenshot("mobile-runs-390.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
 test("紧凑密度下的表格", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:density:v1", "compact"));

@@ -80,7 +80,7 @@ function label(
   return project.exposure === "public" ? "公开" : "私域";
 }
 
-export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
+export function ProjectDomain({ groups, shared = false }: { groups: ProjectGroup[]; shared?: boolean }) {
   // 维度与搜索词进 URL:"按部门看项目"这种视图才能被收藏、被发出去
   // 默认 area:它是注意力链上的真实归属,其余四个是镜头
   const [dimRaw, setDimRaw] = useParam("dim", { defaultValue: "area" });
@@ -109,6 +109,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
   }, [all, query]);
 
   const sections = useMemo(() => {
+    if (shared) return [{ key: groups[0]?.label ?? "共享项目", projects: rows }];
     const m = new Map<string, ProjectCardData[]>();
     for (const p of rows) {
       const key = label(p, dim, areaLabel);
@@ -122,7 +123,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
         projects: [...projects].sort((a, b) => Number(!!b.attention) - Number(!!a.attention)),
       }))
       .sort((a, b) => b.projects.length - a.projects.length);
-  }, [rows, dim, areaLabel]);
+  }, [rows, dim, areaLabel, groups, shared]);
 
   const stats = useMemo(() => {
     const instances = all.flatMap((p) => p.instances ?? []);
@@ -185,7 +186,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
       )}
 
       <div className="oc-lensbar">
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="分组维度">
+        {!shared && <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="分组维度">
           {DIMENSIONS.map((d) => (
             <button
               key={d.key}
@@ -199,7 +200,7 @@ export function ProjectDomain({ groups }: { groups: ProjectGroup[] }) {
               {d.label}
             </button>
           ))}
-        </div>
+        </div>}
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}

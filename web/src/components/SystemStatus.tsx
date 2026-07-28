@@ -72,7 +72,7 @@ export function SystemStatus({
   const summary = dead.length > 0 ? `${dead.length} 源失联` : staleError ? "拉取失败" : label;
 
   return (
-    <div className="flex items-center justify-end gap-2" ref={wrapRef}>
+    <div className="oc-system-status flex items-center justify-end gap-2" ref={wrapRef}>
       <div className="relative">
         <button
           type="button"

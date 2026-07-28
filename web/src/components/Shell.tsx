@@ -20,6 +20,7 @@ import { useDensity } from "../density";
 import { useTrend } from "../trend";
 import { useMapView, useParam, useParamBatch, useView } from "../url";
 import { DOMAINS, type DomainKey } from "../nav";
+import type { PrincipalInfo } from "../api";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
@@ -29,13 +30,16 @@ import { DOMAINS, type DomainKey } from "../nav";
  */
 export function Shell({
   user,
+  principal,
   loginBypass,
   onLogout,
 }: {
   user: string | null;
+  principal: PrincipalInfo;
   loginBypass: boolean;
   onLogout: () => void;
 }) {
+  const partner = principal.kind === "partner";
   const { theme, toggle: toggleTheme } = useTheme();
   const { density, toggle: toggleDensity } = useDensity();
   // 视图存在地址栏里(?v=team),不在组件内存里 —— 可收藏、可分享、后退键不再退出应用
@@ -105,6 +109,12 @@ export function Shell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [setChatOpen]);
 
+  useEffect(() => {
+    if (!partner) return;
+    if (["goals", "team", "infra", "onboarding"].includes(active)
+      || (active === "map" && mapKind !== "projects")) setMapKind("projects");
+  }, [active, mapKind, partner, setMapKind]);
+
   if (status === "loading") return <ShellSkeleton />;
   // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
   if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
@@ -146,6 +156,7 @@ export function Shell({
           attention={attention}
           user={user}
           loginBypass={loginBypass}
+          partner={partner}
           onLogout={onLogout}
         />
         <main className="oc-main min-w-0 overflow-auto">
@@ -154,7 +165,7 @@ export function Shell({
               messages={snapshot.messages}
               generatedAt={snapshot.generated_at}
               keyboard={!paletteOpen && composer === null}
-              onNote={(m) =>
+              onNote={partner ? undefined : (m) =>
                 setComposer({
                   target: "memory",
                   slug: m.origin?.slug,
@@ -163,7 +174,9 @@ export function Shell({
               }
             />
           )}
-          {active === "runs" && <RunsDomain runs={snapshot.runs} onOpenRun={openRun} />}
+          {active === "runs" && (
+            <RunsDomain runs={snapshot.runs} onOpenRun={openRun} onOpenRecords={() => setActive("records")} />
+          )}
           {active === "run" && (
             <RunDetail
               run={selectedRun}
@@ -175,7 +188,7 @@ export function Shell({
           {active === "records" && (
             <RecordsDomain
               records={snapshot.records}
-              onRemember={(candidate) => setComposer({
+              onRemember={partner ? undefined : (candidate) => setComposer({
                 target: "memory",
                 slug: candidate.project,
                 title: candidate.title,
@@ -187,7 +200,8 @@ export function Shell({
             <MapDomain
               kind={active === "map" ? mapKind : active as DomainKey}
               snapshot={snapshot}
-              onTeamNote={(title) => setComposer({ target: "team", title })}
+              sharedProjects={partner}
+              onTeamNote={partner ? undefined : (title) => setComposer({ target: "team", title })}
             />
           )}
           {active === "onboarding" && <OnboardingDomain />}
@@ -206,6 +220,7 @@ export function Shell({
           selection={selected || areaParam || (active === "run" ? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
+          readOnly={partner}
         />
       </div>
 
@@ -216,19 +231,20 @@ export function Shell({
           if (DOMAINS.some((domain) => domain.key === key)) setMapKind(key as DomainKey);
           else setActive(key);
         }}
-        onCompose={() => {
+        partner={partner}
+        onCompose={partner ? undefined : () => {
           setPaletteOpen(false);
           setComposer({ target: "memory" });
         }}
       />
 
-      <IntentComposer
+      {!partner && <IntentComposer
         open={composer !== null}
         draft={composer}
         projects={projectOptions}
         onClose={() => setComposer(null)}
         onRecordWritten={reload}
-      />
+      />}
     </div>
   );
 }

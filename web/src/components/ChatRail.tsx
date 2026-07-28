@@ -105,6 +105,7 @@ export function ChatRail({
   selection,
   focusToken,
   onRecordWritten,
+  readOnly = false,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -115,6 +116,7 @@ export function ChatRail({
   /** 变一次就把焦点搬进输入框(⌘K 用)。 */
   focusToken: number;
   onRecordWritten?: () => void;
+  readOnly?: boolean;
 }) {
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
   const [q, setQ] = useState("");
@@ -137,6 +139,12 @@ export function ChatRail({
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [turns.length]);
+
+  useEffect(() => {
+    if (!readOnly) return;
+    setIntent("ask");
+    setMode("snapshot");
+  }, [readOnly]);
 
   if (!open) {
     return (
@@ -165,10 +173,11 @@ export function ChatRail({
     if (!question || busy) return;
 
     const at = selection ? { view, selection } : { view };
-    const turnIntent = intent;
+    const turnIntent = readOnly ? "ask" : intent;
+    const turnMode = readOnly ? "snapshot" : mode;
     setQ("");
     setBusy(true);
-    setTurns((prev) => saveTurns([...prev, { q: question, a: null, at, mode, intent: turnIntent }]));
+    setTurns((prev) => saveTurns([...prev, { q: question, a: null, at, mode: turnMode, intent: turnIntent }]));
 
     try {
       if (turnIntent === "change") {
@@ -182,7 +191,7 @@ export function ChatRail({
           saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, interaction } : turn))),
         );
       } else {
-        const result = await ask(question, at, mode);
+        const result = await ask(question, at, turnMode);
         if (result.audit?.state === "recorded") onRecordWritten?.();
         setTurns((prev) =>
           saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, a: result } : turn))),
@@ -273,8 +282,9 @@ export function ChatRail({
         </button>
       </header>
 
-      <InteractionModeSwitch value={intent} onChange={setIntent} disabled={busy} />
-      {intent === "ask" && <ConsultMode value={mode} onChange={setMode} disabled={busy} />}
+      {!readOnly && <InteractionModeSwitch value={intent} onChange={setIntent} disabled={busy} />}
+      {!readOnly && intent === "ask" && <ConsultMode value={mode} onChange={setMode} disabled={busy} />}
+      {readOnly && <div className="px-3 py-2 text-[11px]" style={{ color: "var(--muted)" }}>共享快照 · 只读快答</div>}
 
       <div className="oc-chat-log" ref={logRef}>
         {turns.length === 0 && (
@@ -283,7 +293,9 @@ export function ChatRail({
               它知道你现在在看哪个频道、选中了什么 —— 直接问「这块现在怎么样」就行,不用重复说。
             </p>
             <p className="m-0">
-              快答只读 metadata 快照;深入咨询会明确标出私域 profile;修改只生成草案,确认后才写。
+              {readOnly
+                ? "回答只来自你获准看到的共享项目 metadata。"
+                : "快答只读 metadata 快照;深入咨询会明确标出私域 profile;修改只生成草案,确认后才写。"}
             </p>
           </div>
         )}
@@ -340,7 +352,7 @@ export function ChatRail({
                 */}
                 <AnswerProvenance result={turn.a} />
                 <AuditStatusView audit={turn.a.audit} onChange={(audit) => updateAudit(index, "answer", audit)} />
-                <div className="mt-1 flex flex-wrap gap-1.5">
+                {!readOnly && <div className="mt-1 flex flex-wrap gap-1.5">
                   {!turn.a.consulted && (
                     <button
                       type="button"
@@ -366,7 +378,7 @@ export function ChatRail({
                       按这个做
                     </button>
                   )}
-                </div>
+                </div>}
               </>
             )}
 

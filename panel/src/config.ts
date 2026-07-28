@@ -6,7 +6,8 @@
  * bus 那条已完全移除 —— 公网不再持有任何私域数据副本,连一份陈快照都不留。
  */
 
-import { loginEnabled, type LoginConfig } from "./session.js";
+import type { LoginConfig } from "./session.js";
+import { parsePartnerLogins, principalLoginEnabled } from "./principal.js";
 
 /**
  * 面板登录(浏览器面的锁;机器面的锁是下面的 `accessTokens`)。
@@ -26,6 +27,8 @@ const login: LoginConfig = {
   bypass: process.env.OC_LOGIN_BYPASS === "1",
 };
 
+const partners = parsePartnerLogins(process.env.OC_PARTNER_USERS ?? "", login.user);
+
 export const config = {
   port: Number(process.env.OC_PANEL_PORT ?? 8787),
 
@@ -39,12 +42,13 @@ export const config = {
     .filter(Boolean),
 
   login,
+  partners,
 
   /**
    * 给 `shared/admission.ts` 的信号:配了登录就别再因"没配 token"退回开发模式。
    * 这台机允许"只开登录、不发 token"(面板给人用,token 给手用,不是每个部署都需要后者)。
    */
-  guardedElsewhere: loginEnabled(login),
+  guardedElsewhere: principalLoginEnabled(login, partners),
 
   /**
    * bot 底座(PLAN §5):**只吃 bus 快照 + 公网就近调用的 LLM**,不复用 Hermes persona、

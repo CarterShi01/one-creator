@@ -53,7 +53,7 @@ one-creator/
 | P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
 | P4 | Runs read-model 与派/控 | **P4A–P4D 已实现** | 只读投影 Hermes;单卡可确认落板;依赖邻域可深链 |
 | P5 | Records 与记忆接缝 | **P5A–P5C 已实现;全局上浮门延期** | 回执可审计,记忆不吞 runlog |
-| P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
+| P6 | 合作伙伴分辨率 + 手机 | **只读 baseline 已实现** | 服务端按 scope 编译,手机三项底栏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
 分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
@@ -61,6 +61,8 @@ P5A 权威 Records 索引与 P5C 终态 Run 回执已在 one-creator 分支重�
 (`acdd8b6`);P5B 读面与回答/变更/落卡审计已实现。P4D Run 详情已实现真实
 前驱/当前/后继邻域与深链。P5C 已闭合“完成回执 → project memory 候选 → 人写结论并确认 →
 memory 回执反链原 Run”。没有建立本地数据库、第二套看板或 runlog 正文仓。
+P6 已实现 partner 独立账号、服务端 project scope、snapshot 快答与手机三项底栏;partner mutation/
+私域 profile 咨询保持 fail-closed,等待未来显式审批/授权契约,不借 founder 工具面直接应用。
 
 ## 3. P0 — 契约先行
 
@@ -468,6 +470,20 @@ receipt id / type / timestamp / actor / target refs / outcome / evidence refs / 
 - 团队/基建全局地图默认不出境,除非显式授权投影。
 - 收件箱按“需要这个接收者介入”重新编译,不把创始人消息原样转发。
 
+已实现 baseline:
+
+- `OC_PARTNER_USERS` 声明 partner 账号与 project slug 闭集;session 只携带签名身份,
+  每请求从当前服务端配置重算 scope,改密码会吊销该 partner 旧 session。
+- 实际可见项目 = 账号项目闭集 ∩ `exposure=public`;配置误列 private 项目仍不出境。
+- Runs 按 project board、消息按授权 kanban evidence、Records 按 project/board 确定性裁剪。
+- partner 投影不含全局 focus、area/goal、team、infra、内部 attention/instances/memory 指针或 repo ref。
+- `/api/me` 只返回 principal kind/id,project scope 不回浏览器。
+- partner 只可读授权 read-model + snapshot 快答。写端点与 project/team profile 咨询统一 403;
+  前端隐藏只是 UX,安全边界在 panel。
+
+刻意未开放:partner 直接修改/派卡。当前确认端点语义是“即时应用”,没有 partner 提交→founder 审批
+的权威状态机;在那层存在前,借 founder cockpit 工具代写属于权限放大。
+
 ### 9.2 手机
 
 在桌面生命周期 IA 验证后再做:
@@ -478,6 +494,13 @@ receipt id / type / timestamp / actor / target refs / outcome / evidence refs / 
 Run 默认只显示当前节点 + 一个主动作
 记录作为运行二级页
 ```
+
+已实现:
+
+- ≤640px 固定三项底栏:收件箱 / 运行 / 地图;桌面全导航不横向硬塞进手机。
+- Records 由运行页“历史记录”进入,底栏保持“运行”选中。
+- Intent Rail 展开覆盖完整视口;收起按钮抬到底栏上方。
+- TopBar 收成焦点 + 状态,omnibox 退出手机常驻位;390/480px 有布局与视觉门。
 
 ## 10. 测试矩阵
 

@@ -21,6 +21,13 @@ import {
 import { accept as acceptIntent } from "./intents.js";
 import { createAskQuota } from "./quota.js";
 import {
+  authenticatePrincipal,
+  issuePrincipalSession,
+  parsePartnerLogins,
+  principalFromSession,
+  scopeCockpit,
+} from "./principal.js";
+import {
   SESSION_COOKIE,
   clearedCookie,
   cookieFrom,
@@ -81,9 +88,90 @@ if (!file) {
 const raw = JSON.parse(readFileSync(file, "utf8")) as BrainSnapshot;
 const snap: CockpitSnapshot = project(raw, []);
 
+// P6 partner projection: authorization is server-side construction, never frontend hiding.
+{
+  const scopedSource: CockpitSnapshot = {
+    ...snap,
+    sources: { projects: { ok: true }, runs: { ok: true }, records: { ok: true }, team: { ok: true } },
+    focus: { mainline: "founder secret focus", weekly: ["secret"], notdoing: ["secret"] },
+    projects: [{ key: "shared", label: "shared", projects: [
+      { slug: "shared-public", title: "Shared", category: "venture", substrate: "t0",
+        exposure: "public", board: "shared-board", running: 1, blocked: 0, ready: 0,
+        area: "founder-secret-area", goals: ["founder-secret-goal"], division: "internal-secret-division",
+        attention: { severity: "high", note: "internal" }, instances: [{ kind: "cron", name: "secret-cron", state: "running" }],
+        memory_ref: { label: "memory", href: "memory://shared-public" } },
+      { slug: "listed-private", title: "Private", category: "venture", substrate: "t0",
+        exposure: "private", board: "private-board", running: 1, blocked: 0, ready: 0 },
+      { slug: "other-public", title: "Other", category: "venture", substrate: "t0",
+        exposure: "public", board: "other-board", running: 1, blocked: 0, ready: 0 },
+    ] }],
+    messages: [
+      { id: "shared", severity: "high", group: "workflow", summary: "shared message",
+        evidence_ref: { label: "card", href: "kanban://shared-board/1" },
+        action_ref: { label: "internal", href: "repo://one-creator/private" }, guide: "internal guide",
+        origin: { kind: "project", slug: "shared-public", label: "Shared" } },
+      { id: "other", severity: "high", group: "workflow", summary: "other secret",
+        evidence_ref: { label: "card", href: "kanban://other-board/2" },
+        origin: { kind: "project", slug: "other-public", label: "Other" } },
+    ],
+    runs: [
+      { source: { authority: "hermes-kanban", board: "shared-board", card_id: 1, run_id: 11 }, title: "shared run",
+        state: "running", holder: "system", native_status: "running", depends_on: [], unlocks: [], last_event: null, evidence: [] },
+      { source: { authority: "hermes-kanban", board: "other-board", card_id: 2, run_id: 22 }, title: "other secret",
+        state: "running", holder: "system", native_status: "running", depends_on: [], unlocks: [], last_event: null, evidence: [] },
+    ],
+    records: [
+      { receipt_id: "shared-record", type: "run", at: "2026-07-28T00:00:00Z", actor: "dev", outcome: "completed",
+        targets: [{ label: "shared", href: "project://shared-public" }],
+        evidence: [{ label: "card", href: "kanban://shared-board/1" }, { label: "repo", href: "repo://secret" }],
+        memory: { label: "memory", href: "memory://shared-public" } },
+      { receipt_id: "other-record", type: "run", at: "2026-07-28T00:00:00Z", actor: "dev", outcome: "completed",
+        targets: [{ label: "other", href: "project://other-public" }], evidence: [] },
+    ],
+  };
+  const partner = scopeCockpit(scopedSource, { kind: "partner", id: "alice", projects: ["shared-public", "listed-private"] });
+  const serializedPartner = JSON.stringify(partner);
+  check("P6:partner 只得到显式授权且 exposure=public 的项目",
+    partner.projects.flatMap((group) => group.projects.map((item) => item.slug)).join() === "shared-public");
+  check("P6:partner Runs/消息/Records 同 project board 裁剪",
+    partner.runs?.map((run) => run.title).join() === "shared run"
+    && partner.messages.map((message) => message.id).join() === "shared"
+    && partner.records?.map((record) => record.receipt_id).join() === "shared-record");
+  check("P6:partner 不出团队/基建/全局目标/内部慢变量",
+    partner.team.roles === 0 && partner.infra.length === 0 && partner.goals.length === 0 && partner.areas.length === 0
+    && !serializedPartner.includes("secret-cron") && !serializedPartner.includes("internal guide")
+    && !serializedPartner.includes("founder-secret-goal") && !serializedPartner.includes("founder-secret-area")
+    && !serializedPartner.includes("internal-secret-division")
+    && !serializedPartner.includes("memory://") && !serializedPartner.includes("repo://"));
+  check("P6:founder 投影保持同一对象", scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);
+}
+
 check("generated_at 透传", snap.generated_at === raw.generated_at);
 check("refreshed_by 是枚举值", ["dumper", "manual"].includes(snap.refreshed_by));
 check("每个源都带 ok", Object.values(snap.sources).every((s) => typeof s.ok === "boolean"));
+
+{
+  const loginCfg: LoginConfig = {
+    user: "founder", password: "founder-password", secret: "test-secret", ttlSec: 3600,
+    cookieSecure: false, bypass: false,
+  };
+  const partners = parsePartnerLogins(
+    JSON.stringify([{ id: "alice", password: "alice-password", projects: ["shared-public"] }]),
+    loginCfg.user,
+  );
+  const matched = authenticatePrincipal("alice", "alice-password", loginCfg, partners);
+  const token = matched ? issuePrincipalSession(matched) : "";
+  check("P6:partner 账号登录并从当前服务端配置恢复 scope",
+    matched?.principal.kind === "partner"
+    && principalFromSession(token, loginCfg, partners)?.kind === "partner"
+    && (principalFromSession(token, loginCfg, partners) as { projects?: string[] })?.projects?.[0] === "shared-public");
+  check("P6:partner 密码轮换立即吊销旧 session",
+    principalFromSession(token, loginCfg, [{ ...partners[0], password: "rotated" }]) === null);
+  let badConfig = false;
+  try { parsePartnerLogins('[{"id":"alice","password":"x","projects":["../secret"]}]', loginCfg.user); }
+  catch { badConfig = true; }
+  check("P6:非法 partner scope 启动即 fail-closed", badConfig);
+}
 check("focus 三段齐全", typeof snap.focus.mainline === "string" && Array.isArray(snap.focus.weekly) && Array.isArray(snap.focus.notdoing));
 const withoutRuns = { ...raw };
 delete withoutRuns.runs;

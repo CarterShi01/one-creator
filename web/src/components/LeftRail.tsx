@@ -1,4 +1,4 @@
-import { LogOut, ShieldAlert, type LucideIcon } from "lucide-react";
+import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
 import { DOMAINS, GUIDES, LIFECYCLE, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
@@ -27,6 +27,7 @@ export function LeftRail({
   user,
   loginBypass,
   onLogout,
+  partner = false,
 }: {
   active: NavKey;
   mapKind: DomainKey;
@@ -36,7 +37,9 @@ export function LeftRail({
   user: string | null;
   loginBypass: boolean;
   onLogout: () => void;
+  partner?: boolean;
 }) {
+  const domains = partner ? DOMAINS.filter((domain) => domain.key === "projects") : DOMAINS;
   return (
     <nav className="oc-rail" aria-label="主导航">
       <div className="oc-brand">
@@ -60,7 +63,7 @@ export function LeftRail({
 
       <span className="oc-rail-section">地图</span>
       <div className="oc-rail-stack">
-        {DOMAINS.map((d) => (
+        {domains.map((d) => (
           <RailItem
             key={d.key}
             label={d.label}
@@ -72,9 +75,9 @@ export function LeftRail({
         ))}
       </div>
 
-      <hr className="oc-rail-sep" />
+      {!partner && <hr className="oc-rail-sep" />}
 
-      <div className="oc-rail-stack">
+      {!partner && <div className="oc-rail-stack">
         {GUIDES.map((g) => (
           <RailItem
             key={g.key}
@@ -84,7 +87,7 @@ export function LeftRail({
             onSelect={() => onSelect(g.key)}
           />
         ))}
-      </div>
+      </div>}
 
       {/* 账户区:推到栏底(窄屏时 .oc-rail 变横条,这块会跟着排到最右) */}
       <div className="oc-rail-foot">
@@ -118,6 +121,22 @@ export function LeftRail({
             </button>
           </div>
         )}
+      </div>
+
+      <div className="oc-mobile-nav" role="navigation" aria-label="手机导航">
+        <RailItem label="收件箱" Icon={Inbox} active={active === "home"} onSelect={() => onSelect("home")} />
+        <RailItem
+          label="运行"
+          Icon={Activity}
+          active={["runs", "run", "records"].includes(active)}
+          onSelect={() => onSelect("runs")}
+        />
+        <RailItem
+          label="地图"
+          Icon={Map}
+          active={active === "map" || DOMAINS.some((domain) => domain.key === active)}
+          onSelect={() => onSelectDomain(partner ? "projects" : mapKind)}
+        />
       </div>
     </nav>
   );

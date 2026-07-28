@@ -83,3 +83,37 @@ test("宽屏左栏是竖栏并顶到底", async ({ page }) => {
   expect(box!.width, "宽屏左栏应当是 220px 的竖栏").toBeLessThan(280);
   expect(box!.height, "宽屏左栏应当顶到底").toBeGreaterThan(600);
 });
+
+test("手机使用三项底栏,Records 从运行页二级进入", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto("/");
+  const mobile = page.getByRole("navigation", { name: "手机导航" });
+  await expect(mobile).toBeVisible();
+  await expect(mobile.getByRole("button")).toHaveCount(3);
+  await expect(mobile.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
+  const box = await page.locator(".oc-rail").boundingBox();
+  expect(box!.y + box!.height).toBeGreaterThanOrEqual(818);
+
+  await mobile.getByRole("button", { name: "运行" }).click();
+  await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+  await page.getByRole("button", { name: "历史记录" }).click();
+  await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
+  await expect(mobile.getByRole("button", { name: "运行" })).toHaveAttribute("aria-current", "page");
+
+  await mobile.getByRole("button", { name: "地图" }).click();
+  await expect(page).toHaveURL(/v=map/);
+  await expect(mobile.getByRole("button", { name: "地图" })).toHaveAttribute("aria-current", "page");
+});
+
+test("手机 Intent Rail 展开后覆盖完整视口", async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 820 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  const rail = page.locator('.oc-chat[data-state="expanded"]');
+  await expect(rail).toBeVisible();
+  const box = await rail.boundingBox();
+  expect(box!.x).toBe(0);
+  expect(box!.y).toBe(0);
+  expect(box!.width).toBe(480);
+  expect(box!.height).toBe(820);
+});

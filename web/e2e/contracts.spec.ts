@@ -21,7 +21,7 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
 test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威索引,四索引归地图", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByText("地图", { exact: true })).toBeVisible();
+  await expect(page.locator(".oc-rail-section").getByText("地图", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "目标" })).toBeVisible();
 
   await page.getByRole("button", { name: "运行" }).click();
@@ -35,7 +35,7 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威�
   await expect(page.getByRole("button", { name: /MCP 控制面/ }).first()).toBeVisible();
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
 
-  await page.getByRole("button", { name: "记录" }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "记录", exact: true }).click();
   expect(page.url()).toContain("v=records");
   await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
   await expect(page.getByRole("region", { name: "回执历史" })).toBeVisible();

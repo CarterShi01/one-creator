@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, CircleDot, Clock3, UserRound } from "lucide-react";
+import { Activity, ChevronRight, CircleDot, Clock3, History, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { RunProjection } from "../../../contract/run";
 import { DomainHeading } from "./DomainBits";
@@ -25,11 +25,25 @@ const STATUS_LABEL: Record<RunProjection["native_status"], string> = {
   unknown: "未知",
 };
 
-export function RunsDomain({ runs, onOpenRun }: { runs: RunProjection[] | null; onOpenRun: (run: RunProjection) => void }) {
+export function RunsDomain({
+  runs,
+  onOpenRun,
+  onOpenRecords,
+}: {
+  runs: RunProjection[] | null;
+  onOpenRun: (run: RunProjection) => void;
+  onOpenRecords?: () => void;
+}) {
+  const recordsAction = onOpenRecords ? (
+    <button type="button" className="oc-btn oc-mobile-only" onClick={onOpenRecords}>
+      <History size={13} aria-hidden />
+      历史记录
+    </button>
+  ) : undefined;
   if (runs == null) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" />
+        <DomainHeading title="运行" actions={recordsAction} />
         <EmptyState
           icon={Activity}
           tone="bad"
@@ -43,7 +57,7 @@ export function RunsDomain({ runs, onOpenRun }: { runs: RunProjection[] | null; 
   if (runs.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" />
+        <DomainHeading title="运行" actions={recordsAction} />
         <EmptyState icon={Activity} tone="good" title="当前没有活跃运行" hint="Hermes 已查询完成,ready / running / blocked 均为空。" />
       </section>
     );
@@ -51,7 +65,7 @@ export function RunsDomain({ runs, onOpenRun }: { runs: RunProjection[] | null; 
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="运行" />
+      <DomainHeading title="运行" actions={recordsAction} />
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
         只读 Hermes card / run / event。操作仍回原看板或经 MCP 遥控原控制面。
       </p>

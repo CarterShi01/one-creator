@@ -10,15 +10,17 @@ export function MapDomain({
   kind,
   snapshot,
   onTeamNote,
+  sharedProjects = false,
 }: {
   kind: DomainKey;
   snapshot: CockpitSnapshot;
-  onTeamNote: (title: string) => void;
+  onTeamNote?: (title: string) => void;
+  sharedProjects?: boolean;
 }) {
   if (kind === "goals") {
     return <GoalDomain areas={snapshot.areas ?? []} goals={snapshot.goals ?? []} />;
   }
-  if (kind === "projects") return <ProjectDomain groups={snapshot.projects} />;
+  if (kind === "projects") return <ProjectDomain groups={snapshot.projects} shared={sharedProjects} />;
   if (kind === "team") return <TeamDomain team={snapshot.team} onNote={onTeamNote} />;
   return <InfraDomain groups={snapshot.infra} />;
 }

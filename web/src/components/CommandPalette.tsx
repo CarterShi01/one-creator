@@ -44,12 +44,14 @@ export function CommandPalette({
   onClose,
   onNavigate,
   onCompose,
+  partner = false,
 }: {
   open: boolean;
   onClose: () => void;
   onNavigate: (key: NavKey) => void;
   /** 唤起意图撰写器 —— 公网面板唯一被允许的"写"(team/memory 提案)。 */
-  onCompose: () => void;
+  onCompose?: () => void;
+  partner?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [state, setState] = useState<
@@ -103,7 +105,10 @@ export function CommandPalette({
 
   // 导航项:输入即过滤,不必等 LLM —— 导航是确定性的,不该为它付一次模型往返
   // 接入页也进来:新人最可能的第一个动作就是 ⌘K 搜"接入",搜不到就得去扫左栏。
-  const navMatches = [...LIFECYCLE, ...DOMAINS, ...GUIDES].filter((d) => !q.trim() || d.label.includes(q.trim()));
+  const available = partner
+    ? [...LIFECYCLE, ...DOMAINS.filter((domain) => domain.key === "projects")]
+    : [...LIFECYCLE, ...DOMAINS, ...GUIDES];
+  const navMatches = available.filter((d) => !q.trim() || d.label.includes(q.trim()));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -166,7 +171,7 @@ export function CommandPalette({
         </form>
 
         <div className="px-4 pt-3 pb-4">
-          <div className="mb-3 grid gap-1">
+          {onCompose && <div className="mb-3 grid gap-1">
             <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
               动作
             </span>
@@ -178,7 +183,7 @@ export function CommandPalette({
             >
               记一条到大脑(项目记忆 / 团队)
             </button>
-          </div>
+          </div>}
 
           {navMatches.length > 0 && (
             <div className="mb-3 grid gap-1">

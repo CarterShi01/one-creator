@@ -3,7 +3,7 @@
 ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两者**同仓平级、互不 import**,
 只共用 `contract/`(read-model 与意图契约)与 `shared/`(准入)。
 
-分法是**按受众**:`panel` 服务创始人一个人的浏览器,`gateway` 服务任意机器上的手。
+分法是**按受众**:`panel` 服务创始人及显式授权合作伙伴的浏览器,`gateway` 服务任意机器上的手。
 名字就是这条轴——**旧名 `api` 只说了自己是什么、没说服务谁**,2026-07-26 改正。
 
 ## 它是什么 / 不是什么
@@ -23,7 +23,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 | `POST /api/ask` | `{q}` → `{answer, jumps, sources_used}` | 只吃已取到的快照 + 公网 LLM,**ask 本身不发起对私域的调用** |
 | `POST /api/intent` | `{target, op, slug, content, …}` → `{id, state:"applied", result}` | 收 memory/team/project;经隧道即时生效,私域拒绝则 422 透传理由 |
 | `GET /api/health` | 探活,免准入 | 供 doctor / nginx 用 |
-| `GET /api/me` | → `{login_required, authed, user}` | 免准入(否则引不出登录页);不吐任何凭据 |
+| `GET /api/me` | → `{login_required, authed, user, principal}` | 免准入;partner scope 不回浏览器 |
 | `POST /api/login` | `{user, password}` → `Set-Cookie: oc_session` | 失败节流:同一来源 5 分钟 8 次 |
 | `POST /api/logout` | → 清 cookie | |
 | 其余 `POST /api/*` | → 501 | 看板动作只在私域控制面执行,给 `action_ref` 指路 |
@@ -58,6 +58,19 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 | `OC_SESSION_TTL_SEC` | `604800` | 会话有效期(7 天) |
 | `OC_COOKIE_SECURE` | 开 | 置 `0` 才去掉 `Secure`。**只该发生在本机 http 调试**;公网去掉 = 密码明文过网 |
 | `OC_LOGIN_BYPASS` | 关 | 置 `1` 关掉登录鉴权(**测试环境专用**)。只认恰好等于 `1` |
+| `OC_PARTNER_USERS` | 空 | JSON 数组:`[{"id":"alice","password":"...","projects":["shared-project"]}]`;最多 20 账号,启动时严格校验 |
+
+### Partner scope(P6)
+
+Partner 账号不是 founder 的 UI 别名。Panel 在返回 JSON **之前**重新构造 read-model:
+
+- 可见项目 = `OC_PARTNER_USERS[].projects` 与私域声明 `exposure=public` 的交集。
+- 只投同 board 的 Runs/消息/Records;全局目标、团队、基建、内部实例与 memory 指针不出境。
+- 会话 cookie 只签名账号 id;project scope 每请求从当前环境配置重算,不信 cookie 里的权限。
+- 当前 baseline 只允许 scoped GET 与 snapshot 快答。其他 POST、私域 profile 咨询都 403。
+
+写权限没有用前端隐藏冒充。未来若开放 partner 提交,必须先有独立的“partner 提交 → founder 审批”
+权威状态机;当前 `/api/intent` 是即时应用,不能直接借给 partner。
 
 ### `OC_LOGIN_BYPASS` —— 测试阶段的绕过开关
 
@@ -108,9 +121,8 @@ OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/panel/sr
 窗口是"首次请求锚定的 24 小时",不是自然日 —— 账单关心的是"任意 24 小时内不超过 N",与时区无关。
 纯内存、进程重启清零:重启不是攻击者能触发的动作,而日闸防的是**持续**消耗。
 
-准入的**权威清单在私域**:`dumper/admission.py` 生成 key(明文只出现一次)、只存 sha256,
-经 `dump_bundle.py` 推到 bus 的 `bundles/admission.json`。本服务只拿 hash 比对——
-**公网机被攻陷也拿不到可用 key**。撤销走私域 `admission.py revoke`,下次推清单即生效。
+准入的**权威清单在私域**:`brain-mcp/gate/admission.py` 生成/保存 hash,
+panel 经隧道 `GET /admission` 读取。本服务只拿 hash 比对—— **公网机被攻陷也拿不到可用 key**。
 
 ## 跑起来
 
@@ -126,13 +138,13 @@ OC_BRAIN_URL=http://100.x.x.x:8932 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强
 
 ```bash
 # 投影层 + bot 层冒烟(不需要 bus、不需要私域、**不需要真 LLM key**)
-python3 ../../../one-creator/dumper/dump.py --stdout > /tmp/snap.json   # 私域机上
+python3 ../../../one-creator/brain-mcp/projection/snapshot.py --dry-run > /tmp/snap.json
 node dist/panel/src/smoke.js /tmp/snap.json
 ```
 
 冒烟盯的是契约不变式(字段齐全 · severity 预排 · category 已归一 · **投影不放大权限**),
 不是像素。最后一条尤其重要:它实测抓出过 `sources[].error` 把宿主绝对路径带出私域,
-已在 `dumper/whitelist.py:error_text()` 从源头修掉。
+已在 `brain-mcp/gate/egress.py:error_text()` 从源头修掉。
 
 bot 那几条同源:送进 LLM 的上下文是**这台公网机唯一主动外发的内容**,所以它自己要被测,
 不能只靠"快照本来就干净"。`ask` 全链路用**本地 stub LLM** 跑通 —— 比拿真 key 跑一次更可靠:
@@ -142,6 +154,6 @@ key 会过期、会被吊销、会让验证依赖外部服务,而契约不会。
 ## 两条别忘的边界
 
 1. **公网写的是意图,不是真相**。本服务的 `intents.ts` 那道白名单是**早失败**用的,
-   **私域 `apply.py` 那道才是权威**。任何"公网校过了就该放行"的想法都是错的。
+  **私域 `brain-mcp/intent/control/appliers.py` 那道才是权威**。任何"公网校过了就该放行"的想法都是错的。
 2. **读一律 `git show <ref>:<path>`,不 checkout**。两条流在同一个 checkout 里走两个分支;
    若读依赖工作树在哪个分支,写意图就会把读快照搞坏(已实测踩过)。

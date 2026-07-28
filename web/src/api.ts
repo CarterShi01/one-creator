@@ -73,13 +73,18 @@ export interface Me {
   user: string | null;
   /** `OC_LOGIN_BYPASS=1`。真则顶栏挂角标 —— 免登录必须在屏幕上看得见。 */
   bypass?: boolean;
+  principal: PrincipalInfo | null;
 }
+
+export type PrincipalInfo =
+  | { kind: "founder"; id: string }
+  | { kind: "partner"; id: string };
 
 export function fetchMe(): Promise<Me> {
   return call<Me>("/api/me");
 }
 
-export function login(user: string, password: string): Promise<{ ok: true; user: string | null }> {
+export function login(user: string, password: string): Promise<{ ok: true; user: string | null; principal: PrincipalInfo }> {
   return call("/api/login", { method: "POST", body: JSON.stringify({ user, password }) });
 }
 
