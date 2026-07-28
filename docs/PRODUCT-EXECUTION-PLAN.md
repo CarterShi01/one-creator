@@ -227,9 +227,9 @@ InfraDomain.tsx   ┘
 预计文件:
 
 ```text
-panel/src/ask.ts       接受 mode:auto|snapshot|project-review|team-consult
+panel/src/ask.ts       接受 mode:auto|snapshot|project-review|team-consult|infra-manage
 panel/src/server.ts    请求 schema 与错误映射
-contract/consult.ts    mode 的 TS 契约(不扩大 profile/task 闭集)
+contract/consult.ts    mode/profile/task 的 TS 闭集镜像
 ```
 
 路由语义:
@@ -239,6 +239,7 @@ contract/consult.ts    mode 的 TS 契约(不扩大 profile/task 闭集)
 | auto | 现有 LLM triage:metadata 可答则直答,否则 profile_ask |
 | snapshot | 跳过 triage,强制本地 LLM 只读快照 |
 | project-review | 固定映射到 project-learner,task 由闭集选 |
+| infra-manage | founder 显式固定映射到 infra-manager/manage;成功后失效快照缓存 |
 | team-consult | 固定映射到 team-consult,task 由闭集选 |
 
 用户不能提交任意 profile 字符串。人读 mode 在服务端映射到现有常量闭集。

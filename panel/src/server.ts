@@ -113,10 +113,11 @@ async function appendAudit(record: RecordAppendRequest): Promise<AuditStatus> {
 }
 
 /**
- * 咨询执行器(ADR 0075)—— 把 bot 编译出的 typed dispatch 穿隧道交给私域。
+ * profile 执行器(ADR 0075)—— 把 typed dispatch 穿隧道交给私域。
+ * 自动分诊只能产生只读咨询;infra-manager 只来自 founder 显式模式。
  *
  * 三件事只在这里做(ask.ts 保持可离线测试):
- *   ① **per-task 超时**覆盖 —— 私域预算 60~180s,而隔壁默认才 15s；
+ *   ① **per-task 超时**覆盖 —— 私域预算 60~300s,而隔壁默认才 15s；
  *      不覆盖的话隧道先断,用户看到的是网络错误而不是“profile 还在想”
  *   ② **单飞锁** —— 私域也有一道,这里再加一道是为了**不白跑一趟隧道**
  *      (反正会被私域拒,不如就地返回)
@@ -350,7 +351,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!mode) {
       return send(res, 400, {
         error: "bad_request",
-        detail: "mode 只允许 auto | snapshot | project-review | team-consult",
+        detail: "mode 只允许 auto | snapshot | project-review | team-consult | infra-manage",
       });
     }
 
@@ -384,6 +385,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         ? await ask(snap, q, undefined, ctx, "snapshot")
         : await ask(snap, q, runConsult, ctx, mode);
       if (principal.kind === "partner") return send(res, 200, result);
+      if (mode === "infra-manage" && result.consulted?.profile === "infra-manager") cached = null;
       const audit = await appendAudit(answerRecord(`ask-${randomUUID()}`, result, snap.generated_at, ctx));
       return send(res, 200, { ...result, audit });
     } catch (e) {

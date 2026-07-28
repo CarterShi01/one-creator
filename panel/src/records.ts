@@ -45,17 +45,18 @@ export function answerRecord(
   context?: AskContext,
   timestamp = new Date().toISOString(),
 ): RecordAppendRequest {
+  const managed = result.consulted?.task === "manage";
   const target = `cockpit://${context?.view ?? "inbox"}${context?.selection ? `/${context.selection}` : ""}`;
   const authority = result.consulted
     ? `profile://${result.consulted.profile}/${result.consulted.task}`
     : `snapshot://${generatedAt}`;
   return {
     receipt_id: receiptId,
-    type: "answer",
+    type: managed ? "change" : "answer",
     timestamp,
-    actor: "cockpit",
+    actor: managed ? result.consulted?.profile ?? "cockpit" : "cockpit",
     target_refs: [target],
-    outcome: result.triage_fallback ? "degraded" : "answered",
+    outcome: managed ? "applied" : result.triage_fallback ? "degraded" : "answered",
     evidence_refs: recordRefs([authority, ...result.jumps.map((ref) => ref.href)]),
   };
 }

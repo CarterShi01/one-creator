@@ -248,6 +248,10 @@ export function parseTriage(raw: string): ConsultRequest | null {
   const d = doc as Record<string, unknown>;
   if (d.route !== "consult") return null;
 
+  // 自动分诊永远不能把普通问答升级成写 profile。管理只接受 founder 显式 mode。
+  if (!(CONSULT_PROFILES as readonly string[]).includes(String(d.profile ?? ""))
+      || !(CONSULT_TASKS as readonly string[]).includes(String(d.task ?? ""))) return null;
+
   // ★ LLM 的输出与公网请求走**同一道闸**,不给它开后门
   const verdict = acceptConsult({ profile: d.profile, task: d.task, scope: d.scope });
   return verdict.ok ? verdict.req : null;
@@ -277,17 +281,19 @@ export type ConsultRunner = (req: ConsultRequest) => Promise<{
 }>;
 
 export function consultForMode(mode: AskMode, question: string, ctx?: AskContext): ConsultRequest | null {
-  if (mode !== "project-review" && mode !== "team-consult") return null;
+  if (mode !== "project-review" && mode !== "team-consult" && mode !== "infra-manage") return null;
 
   const selected = ctx?.selection ? parseAskSelection(ctx.selection) : null;
   const scope =
     mode === "project-review" && ctx?.view === "projects" && selected && (!selected.kind || selected.kind === "project")
       ? { project: selected.id }
+      : mode === "infra-manage" && ctx?.view === "infra" && selected && (!selected.kind || selected.kind === "infra")
+        ? { infra: selected.id }
       : undefined;
 
   return {
-    profile: mode === "project-review" ? "project-learner" : "team-consult",
-    task: mode === "project-review" ? "review" : "explain",
+    profile: mode === "project-review" ? "project-learner" : mode === "infra-manage" ? "infra-manager" : "team-consult",
+    task: mode === "project-review" ? "review" : mode === "infra-manage" ? "manage" : "explain",
     ...(scope ? { scope } : {}),
     verbatim: question,
   };

@@ -1,4 +1,4 @@
-export type InteractionMode = "ask" | "change" | "delegate";
+export type InteractionMode = "ask" | "change" | "delegate" | "manage-infra";
 
 export function InteractionModeSwitch({
   value,
@@ -19,6 +19,9 @@ export function InteractionModeSwitch({
       </button>
       <button type="button" role="radio" aria-checked={value === "delegate"} disabled={disabled} onClick={() => onChange("delegate")}>
         派任务
+      </button>
+      <button type="button" role="radio" aria-checked={value === "manage-infra"} disabled={disabled} onClick={() => onChange("manage-infra")}>
+        管理基建
       </button>
     </div>
   );

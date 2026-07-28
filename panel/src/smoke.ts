@@ -512,6 +512,19 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
     && answer.evidence_refs.length === 1
     && !("body" in answer));
 
+  const managed = answerRecord(
+    "manage-001",
+    { answer: "已修改", jumps: [], sources_used: ["infra"], consulted: { profile: "infra-manager", task: "manage" } },
+    snap.generated_at,
+    { view: "infra", selection: "infra:core-host" },
+    "2026-07-29T00:00:00Z",
+  );
+  check("Records:直接管理记为 change/applied 而非只读 answer",
+    managed.type === "change"
+    && managed.outcome === "applied"
+    && managed.actor === "infra-manager"
+    && managed.evidence_refs[0] === "profile://infra-manager/manage");
+
   const command = {
     id: "cmd-20260728-abcdefgh", utterance: "更新目标", kind: "declare" as const,
     context: [], route: "intent" as const, requires_confirmation: true,
@@ -707,6 +720,10 @@ check(
   parseTriage('{"route":"consult","profile":"cto","task":"review"}') === null,
 );
 check(
+  "★ 分诊:LLM 不能把普通问答升级成 infra-manager 写操作",
+  parseTriage('{"route":"consult","profile":"infra-manager","task":"manage"}') === null,
+);
+check(
   "★ 分诊:LLM 编的 scope 路径穿越 → 降级为直答",
   parseTriage('{"route":"consult","profile":"project-learner","task":"review","scope":{"project":"../../etc/passwd"}}') === null,
 );
@@ -730,6 +747,15 @@ check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") ===
   );
   const team = consultForMode("team-consult", "谁适合做", { view: "team" });
   check("显式团队咨询:固定零写 profile", team?.profile === "team-consult" && team.task === "explain");
+  const infra = consultForMode(
+    "infra-manage", "把这台机器标为离线", { view: "infra", selection: "infra:core-host" });
+  check(
+    "显式基建管理:固定写 profile + typed Infra scope",
+    infra?.profile === "infra-manager"
+      && infra.task === "manage"
+      && infra.scope?.infra === "core-host"
+      && infra.verbatim === "把这台机器标为离线",
+  );
 }
 
 // ── P3 交互编译:LLM JSON 是不可信输入,必须重新走 intent 白名单。──────────────

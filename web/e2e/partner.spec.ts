@@ -60,6 +60,16 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   });
   expect(deepConsult.status).toBe(403);
   expect(deepConsult.body.error).toBe("partner_scope");
+
+  const infraManage = await page.evaluate(async () => {
+    const response = await fetch("/api/ask", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ q: "修改机器", mode: "infra-manage" }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(infraManage.status).toBe(403);
+  expect(infraManage.body.error).toBe("partner_scope");
 });
 
 test("partner 手输内部深链会被重定向到共享项目", async ({ page }) => {

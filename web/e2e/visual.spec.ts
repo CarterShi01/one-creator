@@ -149,6 +149,21 @@ test("意图栏派任务模式", async ({ page }) => {
   });
 });
 
+test("意图栏直接管理基建模式", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("oc-cockpit:theme:v1", "light");
+    localStorage.setItem("oc-cockpit:chat-open:v1", "1");
+  });
+  await page.goto("/?v=map&kind=infra&obj=infra%3Acore-host");
+  await page.getByRole("radio", { name: "管理基建" }).click();
+  await settle(page);
+  await expect(page).toHaveScreenshot("intent-rail-infra-manage-light.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
 test("完成 Task 的项目记忆候选", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));

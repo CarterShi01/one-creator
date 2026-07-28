@@ -1,7 +1,7 @@
 import { SLUG_RE } from "./intent.js";
 
 /**
- * 咨询面契约(ADR 0075)—— **权威在私域** `one-creator/brain-mcp/intent/consult/profile_ask.py`,
+ * 具名 profile 分发契约(ADR 0075)—— **权威在私域** `one-creator/brain-mcp/intent/consult/profile_ask.py`,
  * 本文件是它的 TS 镜像。
  *
  * ⚠️ 与 `intent.ts` 同一条纪律:**每一条允许集都必须与私域逐字对齐,不许在公网侧发明**。
@@ -14,7 +14,7 @@ import { SLUG_RE } from "./intent.js";
  */
 
 /**
- * 咨询型 profile 闭集。入选条件(私域 `_assert_capability_gate` 在导入期强制):
+ * 自动咨询 profile 闭集。它们展开后零资源;自动分诊只能从这里选择。
  *   ① `hand: hermes` —— 大脑自己跑,不需要人在 CC(否则同步调用必然超时)
  *   ② **展开 selector 之后零资源** —— 不绑任何写工具
  *
@@ -24,22 +24,27 @@ import { SLUG_RE } from "./intent.js";
  * 详见 `docs/design/cockpit-consult-plane.md` §3。
  */
 export const CONSULT_PROFILES = ["project-learner", "team-consult"] as const;
+/** founder 显式管理闭集。不能由自动分诊选择。 */
+export const MANAGEMENT_PROFILES = ["infra-manager"] as const;
+export const PROFILE_PROFILES = [...CONSULT_PROFILES, ...MANAGEMENT_PROFILES] as const;
 
 /** profile_ask.py:ALLOWED_TASKS */
 export const CONSULT_TASKS = ["review", "checkup", "explain"] as const;
+export const MANAGEMENT_TASKS = ["manage"] as const;
+export const PROFILE_TASKS = [...CONSULT_TASKS, ...MANAGEMENT_TASKS] as const;
 
-/** 人读模式。显式模式在 panel 映射到固定 profile,调用方不能传任意 profile 名。 */
-export const ASK_MODES = ["auto", "snapshot", "project-review", "team-consult"] as const;
+/** 人读模式。显式模式在 Panel 映射到固定 profile,调用方不能传任意 profile 名。 */
+export const ASK_MODES = ["auto", "snapshot", "project-review", "team-consult", "infra-manage"] as const;
 export type AskMode = (typeof ASK_MODES)[number];
 
 /** profile_ask.py:VERBATIM_MAX —— **按字节**,不是字符(中文一个字 3 字节)。 */
 export const VERBATIM_MAX_BYTES = 2000;
 
-export type ConsultProfile = (typeof CONSULT_PROFILES)[number];
-export type ConsultTask = (typeof CONSULT_TASKS)[number];
+export type ConsultProfile = (typeof PROFILE_PROFILES)[number];
+export type ConsultTask = (typeof PROFILE_TASKS)[number];
 
 /**
- * 作用域。**只有这三个键** —— 私域 `_validate_scope` 是构造式白名单,多余键进不去。
+ * 作用域。**只有这四个键** —— 私域 `_validate_scope` 是构造式白名单,多余键进不去。
  *
  * 这三个参数就是 `project/project-ops/checkup.py` 的切片参数 ——
  * bot 把自然语言编译成的**就是它们**(ADR 0075 铁律③ · ADR 0074 §4.1)。
@@ -47,6 +52,7 @@ export type ConsultTask = (typeof CONSULT_TASKS)[number];
 export interface ConsultScope {
   goal?: string;
   project?: string;
+  infra?: string;
   /** YYYY-MM-DD */
   since?: string;
 }
@@ -134,10 +140,11 @@ export const CONSULT_ERRORS = [
 /**
  * 每 task 的超时预算(毫秒)—— 必须 ≥ 私域 `TASK_BUDGET`,否则隧道先断,
  * 用户看到的是网络错误而不是"profile 还在想"。
- * 私域:explain 60s / checkup 120s / review 180s。这里各加 20s 余量。
+ * 私域:explain 60s / checkup 120s / review 180s / manage 300s。这里各加 20s 余量。
  */
 export const CONSULT_TIMEOUT_MS: Record<ConsultTask, number> = {
   explain: 80_000,
   checkup: 140_000,
   review: 200_000,
+  manage: 320_000,
 };

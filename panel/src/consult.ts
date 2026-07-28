@@ -2,6 +2,10 @@ import {
   ASK_MODES,
   CONSULT_PROFILES,
   CONSULT_TASKS,
+  MANAGEMENT_PROFILES,
+  MANAGEMENT_TASKS,
+  PROFILE_PROFILES,
+  PROFILE_TASKS,
   VERBATIM_MAX_BYTES,
   parseAskSelection,
   type AskContext,
@@ -12,7 +16,7 @@ import {
 import { SLUG_RE } from "../../contract/intent.js";
 
 /**
- * 咨询请求的**早失败**闸(ADR 0075)—— 照 `intents.ts::accept()` 的风格。
+ * profile 分发请求的**早失败**闸(ADR 0075)—— 照 `intents.ts::accept()` 的风格。
  *
  * ⚠️ **这一层不是安全边界。** 安全边界在私域(`profile_ask.py` 会把同样的校验
  * 原样再跑一遍)。这里存在的理由只有一个:**省一次隧道往返**,顺带给出人读得懂的理由。
@@ -28,7 +32,7 @@ export type ConsultCheck =
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 与私域 `_validate_scope` 同构:**构造式**白名单,只 pick 三个键。 */
+/** 与私域 `_validate_scope` 同构:**构造式**白名单,只 pick 四个键。 */
 function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: false; reason: string } {
   if (raw == null) return { ok: true, scope: {} };
   if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "scope 必须是对象" };
@@ -36,11 +40,11 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
 
   // 多余键**显式报错**而不是静默丢弃 —— 与私域的"不 pick 就不存在"不同,是刻意的:
   // 公网这一层要给人看得见的反馈,否则调用方会以为自己传的参数生效了。
-  const extra = Object.keys(src).filter((k) => !["goal", "project", "since"].includes(k));
-  if (extra.length) return { ok: false, reason: `scope 只允许 goal|project|since,多了:${extra.join(",")}` };
+  const extra = Object.keys(src).filter((k) => !["goal", "project", "infra", "since"].includes(k));
+  if (extra.length) return { ok: false, reason: `scope 只允许 goal|project|infra|since,多了:${extra.join(",")}` };
 
   const scope: ConsultScope = {};
-  for (const k of ["goal", "project"] as const) {
+  for (const k of ["goal", "project", "infra"] as const) {
     const v = src[k];
     if (v == null) continue;
     if (typeof v !== "string" || !SLUG_RE.test(v)) {
@@ -111,22 +115,29 @@ export function accept(raw: unknown): ConsultCheck {
   const req = raw as Record<string, unknown>;
 
   const profile = String(req.profile ?? "");
-  if (!(CONSULT_PROFILES as readonly string[]).includes(profile)) {
+  if (!(PROFILE_PROFILES as readonly string[]).includes(profile)) {
     return {
       ok: false,
       code: "profile_not_allowed",
       // 把闭集列出来 —— 它是常量,泄漏它没有风险,而不列出来会让人反复试
-      reason: `profile 只允许 ${CONSULT_PROFILES.join(" | ")}(咨询型 = 零写工具),收到:${profile || "空"}`,
+      reason: `profile 只允许 ${PROFILE_PROFILES.join(" | ")},收到:${profile || "空"}`,
     };
   }
 
   const task = String(req.task ?? "");
-  if (!(CONSULT_TASKS as readonly string[]).includes(task)) {
+  if (!(PROFILE_TASKS as readonly string[]).includes(task)) {
     return {
       ok: false,
       code: "task_not_allowed",
-      reason: `task 只允许 ${CONSULT_TASKS.join(" | ")},收到:${task || "空"}`,
+      reason: `task 只允许 ${PROFILE_TASKS.join(" | ")},收到:${task || "空"}`,
     };
+  }
+  const readOnlyPair = (CONSULT_PROFILES as readonly string[]).includes(profile)
+    && (CONSULT_TASKS as readonly string[]).includes(task);
+  const managementPair = (MANAGEMENT_PROFILES as readonly string[]).includes(profile)
+    && (MANAGEMENT_TASKS as readonly string[]).includes(task);
+  if (!readOnlyPair && !managementPair) {
+    return { ok: false, code: "task_not_allowed", reason: `${profile} 不允许 task=${task}` };
   }
 
   const sc = acceptScope(req.scope);
@@ -171,6 +182,12 @@ export function selftest(): boolean {
 
   const good = accept({ profile: "project-learner", task: "review", scope: { goal: "venture" } });
   chk("合法请求通过", good.ok && good.req.scope?.goal === "venture", good);
+
+  const manage = accept({ profile: "infra-manager", task: "manage", scope: { infra: "core-host" } });
+  chk("显式基建管理组合通过", manage.ok && manage.req.scope?.infra === "core-host", manage);
+
+  const crossed = accept({ profile: "infra-manager", task: "review" });
+  chk("管理 profile 不能伪装咨询", !crossed.ok && crossed.code === "task_not_allowed", crossed);
 
   const badP = accept({ profile: "cto", task: "review" });
   chk("非白名单 profile 被拒", !badP.ok && badP.code === "profile_not_allowed", badP);

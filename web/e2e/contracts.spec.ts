@@ -141,6 +141,35 @@ test("Hand 对象页区分 Engine 与 Machine 实例", async ({ page }) => {
   await expect(page.getByText("Hand", { exact: true }).first()).toBeVisible();
 });
 
+test("founder 显式管理基建固定穿透 infra-manager,并携带对象作用域", async ({ page }) => {
+  let askBody: Record<string, unknown> | null = null;
+  await page.route("**/api/ask", async (route) => {
+    askBody = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: "已更新 Machine 声明并通过校验。",
+        jumps: [],
+        sources_used: ["infra"],
+        consulted: { profile: "infra-manager", task: "manage", elapsed_ms: 2100 },
+      }),
+    });
+  });
+
+  await page.goto("/?v=map&kind=infra&obj=infra%3Acore-host");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByRole("radio", { name: "管理基建" }).click();
+    await page.getByLabel("管理基建").fill("把这台机器的恢复指引补完整");
+  await page.getByRole("button", { name: "直接执行", exact: true }).click();
+
+  await expect(page.getByText("infra-manager · manage · 2.1s")).toBeVisible();
+  expect(askBody).toMatchObject({
+    mode: "infra-manage",
+    context: { view: "infra", selection: "infra:core-host" },
+  });
+});
+
 test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {
   await page.goto("/?v=runs");
   await page.getByRole("button", { name: "查看 Task 详情:Task Plane consumer migration" }).click();

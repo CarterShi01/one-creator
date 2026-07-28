@@ -174,7 +174,7 @@ export function ChatRail({
 
     const at = selection ? { view, selection } : { view };
     const turnIntent = readOnly ? "ask" : intent;
-    const turnMode = readOnly ? "snapshot" : mode;
+    const turnMode = readOnly ? "snapshot" : turnIntent === "manage-infra" ? "infra-manage" : mode;
     setQ("");
     setBusy(true);
     setTurns((prev) => saveTurns([...prev, { q: question, a: null, at, mode: turnMode, intent: turnIntent }]));
@@ -295,7 +295,7 @@ export function ChatRail({
             <p className="m-0">
               {readOnly
                 ? "回答只来自你获准看到的共享项目 metadata。"
-                : "快答只读 metadata 快照;深入咨询会明确标出私域 profile;修改只生成草案,确认后才写。"}
+                : "快答只读 metadata;修改先生成草案;管理基建会由 infra-manager 直接写 Infra as-code。"}
             </p>
           </div>
         )}
@@ -308,6 +308,8 @@ export function ChatRail({
               <p className="m-0" style={{ color: "var(--muted)" }}>
                 {turn.intent === "change"
                   ? "正在把原话编译成可审草案…"
+                  : turn.intent === "manage-infra"
+                    ? "正在交给 infra-manager 直接管理…"
                   : turn.intent === "delegate"
                     ? "正在判断能否安全落成单卡…"
                   : turn.mode === "project-review"
@@ -366,7 +368,7 @@ export function ChatRail({
                       深入复盘
                     </button>
                   )}
-                  {turn.a.consulted && (
+                  {turn.a.consulted && turn.mode !== "infra-manage" && (
                     <button
                       type="button"
                       className="oc-btn"
@@ -415,8 +417,20 @@ export function ChatRail({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={MAX_QUESTION_CHARS}
-          placeholder={intent === "ask" ? "问这个频道的事…" : intent === "change" ? "描述你要修改什么…" : "描述一个可独立验收的任务…"}
-          aria-label={intent === "ask" ? "问系统" : intent === "change" ? "修改系统" : "派任务"}
+          placeholder={intent === "ask"
+            ? "问这个频道的事…"
+            : intent === "change"
+              ? "描述你要修改什么…"
+              : intent === "manage-infra"
+                ? "描述要直接管理的基础设施…"
+                : "描述一个可独立验收的任务…"}
+          aria-label={intent === "ask"
+            ? "问系统"
+            : intent === "change"
+              ? "修改系统"
+              : intent === "manage-infra"
+                ? "管理基建"
+                : "派任务"}
           className="w-full border-0 bg-transparent outline-none text-[13px]"
           style={{ color: "var(--ink)" }}
         />
@@ -430,7 +444,15 @@ export function ChatRail({
           className="flex-none rounded-lg border px-2.5 py-1 text-xs disabled:opacity-40"
           style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
         >
-          {busy ? "处理中…" : intent === "ask" ? "问" : intent === "change" ? "生成草案" : "生成任务草案"}
+          {busy
+            ? "处理中…"
+            : intent === "ask"
+              ? "问"
+              : intent === "change"
+                ? "生成草案"
+                : intent === "manage-infra"
+                  ? "直接执行"
+                  : "生成任务草案"}
         </button>
       </form>
     </aside>
