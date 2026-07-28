@@ -1,13 +1,21 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { buildRuns, project } from "./project.js";
+import { buildRecords, buildRuns, project } from "./project.js";
 import { ask, consultForMode, contextFor, jumpsFor, parseTriage } from "./ask.js";
 import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
 import { parseInteractionCandidate, parseRunCandidate } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { runReceiptFromResult, runToolCall } from "./run-tool.js";
+import {
+  answerRecord,
+  changeRecord,
+  persistRecord,
+  runRecord,
+  signRecordRetry,
+  verifyRecordRetry,
+} from "./records.js";
 import { accept as acceptIntent } from "./intents.js";
 import { createAskQuota } from "./quota.js";
 import {
@@ -98,6 +106,31 @@ check("Runs 已知空 = []", buildRuns({ ...raw, runs: [] })?.length === 0);
     runs?.[0].source.run_id === 101
     && runs[0].depends_on[0] === 7
     && runs[0].evidence[0].href === "kanban://one-creator/10");
+}
+const withoutRecords = { ...raw };
+delete withoutRecords.records;
+check("Records 缺席 = 未知(null),不是确认空", buildRecords(withoutRecords) === null);
+check("Records 已知空 = []", buildRecords({ ...raw, records: [] })?.length === 0);
+{
+  const records = buildRecords({
+    ...raw,
+    records: [{
+      schema_version: 1,
+      receipt_id: "cmd-001",
+      type: "change",
+      timestamp: "2026-07-28T10:00:00+08:00",
+      actor: "cockpit",
+      target_refs: ["goal://north-star"],
+      outcome: "applied",
+      evidence_refs: ["intent://it-001"],
+      memory_ref: "memory://one-creator",
+    }],
+  });
+  check("Records 只投影索引与语义引用",
+    records?.[0].receipt_id === "cmd-001"
+    && records[0].targets[0].href === "goal://north-star"
+    && records[0].evidence[0].href === "intent://it-001"
+    && records[0].memory?.href === "memory://one-creator");
 }
 
 check(
@@ -243,6 +276,56 @@ if (realRef) {
   check("跳转能认出快照里真实存在的引用", jumpsFor(snap, `请看 ${realRef.href}`).some((r) => r.href === realRef.href));
 }
 check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m) => m.evidence_ref.href).join(" ")).length <= 6);
+
+// Records 写链:业务回执只编成 metadata,索引失败不能反写业务成功,只能给可验证的重试凭证。
+{
+  const secret = Buffer.alloc(32, 7);
+  const answer = answerRecord(
+    "ask-001",
+    { answer: "结论", jumps: [{ label: "旧 action", href: "不是语义引用" }], sources_used: ["projects"], consulted: { profile: "project-learner", task: "review" } },
+    snap.generated_at,
+    { view: "projects", selection: "one-creator" },
+    "2026-07-28T10:00:00+08:00",
+  );
+  check("Records:咨询回答只存 profile 证据与上下文引用",
+    answer.target_refs[0] === "cockpit://projects/one-creator"
+    && answer.evidence_refs[0] === "profile://project-learner/review"
+    && answer.evidence_refs.length === 1
+    && !("body" in answer));
+
+  const command = {
+    id: "cmd-20260728-abcdefgh", utterance: "更新目标", kind: "declare" as const,
+    context: [], route: "intent" as const, requires_confirmation: true,
+  };
+  const change = changeRecord({
+    type: "change_receipt", command, intent_id: "it-1", target: "goal", slug: "north-star",
+    state: "applied", applied_at: "2026-07-28T10:01:00+08:00",
+    proposal: { target: "goal", content: "why" }, result: { private: "must-not-copy" },
+    evidence: [{ label: "goal", href: "repo://one-creator/goal/core/goals.yaml" }],
+  });
+  check("Records:变更回执不复制 result", change.target_refs[0] === "goal://north-star" && !("result" in change));
+
+  const runCommand = { ...command, kind: "delegate" as const, route: "run" as const };
+  const run = runRecord({
+    type: "run_receipt", command: runCommand, state: "staged", project: "one-creator", card_ids: [7],
+    plan: { mode: "single-card", project: "one-creator", title: "t", assignee: "dev", body: "b", success: ["s"], constraints: [] },
+    staged_at: "2026-07-28T10:02:00+08:00", result: { private: "must-not-copy" },
+    evidence: [{ label: "card", href: "kanban://one-creator/7" }],
+  });
+  check("Records:Run 回执只指向 project/card", run.target_refs[0] === "project://one-creator" && run.evidence_refs[0] === "kanban://one-creator/7");
+
+  const recorded = await persistRecord(change, secret, async () => ({ ok: true, ref: "records://cmd-20260728-abcdefgh" }));
+  check("Records:私域确认稳定 ref 才算 recorded", recorded.state === "recorded");
+  const pending = await persistRecord(change, secret, async () => { throw new Error("brain unavailable"); });
+  check("Records:索引失败返回同 ID 可重试,不改业务结果",
+    pending.state === "pending" && pending.receipt_id === change.receipt_id && pending.detail === "brain unavailable");
+  if (pending.state === "pending") {
+    check("Records:重试 token 绑定精确 record",
+      verifyRecordRetry(secret, pending.retry_token, pending.record)
+      && !verifyRecordRetry(secret, pending.retry_token, { ...pending.record, outcome: "failed" }));
+    check("Records:重签结果稳定", signRecordRetry(secret, pending.record) === pending.retry_token);
+  }
+}
 
 // 配额闸:用假时钟测,不靠 sleep —— 靠等的测试最后都会被人删掉。
 {

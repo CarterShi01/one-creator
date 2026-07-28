@@ -35,6 +35,8 @@ export interface BrainSnapshot {
    * `[]` = 已查询且确认没有活跃运行。正文、result、event payload 均不在契约中。
    */
   runs?: BrainRunRecord[];
+  /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
+  records?: BrainRecord[];
   /**
    * 每块板的卡状态 + 时间维度(ADR-0065 裁决 A · brief B5)。
    *
@@ -160,6 +162,18 @@ export interface BrainRunRecord {
   holder: "human" | "system" | "external" | "unknown";
   depends_on: number[];
   last_event: { id: number; kind: string; created_at: string | null } | null;
+}
+
+export interface BrainRecord {
+  schema_version: 1;
+  receipt_id: string;
+  type: "answer" | "change" | "run";
+  timestamp: string;
+  actor: string;
+  target_refs: string[];
+  outcome: "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled";
+  evidence_refs: string[];
+  memory_ref?: string;
 }
 
 /**

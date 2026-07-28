@@ -155,7 +155,7 @@ export function Shell({
             />
           )}
           {active === "runs" && <RunsDomain runs={snapshot.runs} />}
-          {active === "records" && <RecordsDomain />}
+          {active === "records" && <RecordsDomain records={snapshot.records} />}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <MapDomain
               kind={active === "map" ? mapKind : active as DomainKey}
@@ -178,6 +178,7 @@ export function Shell({
           view={active === "map" ? mapKind : active}
           selection={selected || areaParam || undefined}
           focusToken={focusToken}
+          onRecordWritten={reload}
         />
       </div>
 
@@ -199,6 +200,7 @@ export function Shell({
         draft={composer}
         projects={projectOptions}
         onClose={() => setComposer(null)}
+        onRecordWritten={reload}
       />
     </div>
   );

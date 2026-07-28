@@ -8,6 +8,7 @@ import {
   type ConsultRequest,
 } from "../../contract/consult.js";
 import { accept as acceptConsult } from "./consult.js";
+import type { AuditStatus } from "../../contract/receipt.js";
 
 /**
  * Bot —— 座舱助手。**它是编译器,不是执行器**(ADR 0075)。
@@ -69,6 +70,7 @@ export interface AskResult {
   consulted?: { profile: string; task: string; elapsed_ms?: number; truncated?: boolean };
   /** 分诊器输出不可信 / 过不了闸时降级为直答的标记(便于观察分诊质量)。 */
   triage_fallback?: boolean;
+  audit?: AuditStatus;
 }
 
 /**

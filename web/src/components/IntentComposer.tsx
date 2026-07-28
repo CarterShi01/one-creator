@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { submitIntent, type IntentDraft } from "../api";
+import type { AuditStatus } from "../../../contract/receipt";
+import { AuditStatusView } from "./AuditStatus";
 
 /**
  * team / memory 的结构化快捷撰写器。ADR-0072 后写入走隧道同步应用;
@@ -21,18 +23,20 @@ export function IntentComposer({
   draft,
   projects,
   onClose,
+  onRecordWritten,
 }: {
   open: boolean;
   draft: ComposerDraft | null;
   projects: { slug: string; title: string }[];
   onClose: () => void;
+  onRecordWritten?: () => void;
 }) {
   const [target, setTarget] = useState<IntentDraft["target"]>("memory");
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [state, setState] = useState<
-    { kind: "idle" } | { kind: "sending" } | { kind: "sent"; id: string } | { kind: "error"; message: string }
+    { kind: "idle" } | { kind: "sending" } | { kind: "sent"; id: string; audit?: AuditStatus } | { kind: "error"; message: string }
   >({ kind: "idle" });
 
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -75,7 +79,8 @@ export function IntentComposer({
         slug: needsSlug ? slug : undefined,
         title: title.trim() || undefined,
       });
-      setState({ kind: "sent", id: res.id });
+      setState({ kind: "sent", id: res.id, audit: res.audit });
+      if (res.audit?.state === "recorded") onRecordWritten?.();
     } catch (e) {
       setState({ kind: "error", message: e instanceof Error ? e.message : String(e) });
     }
@@ -110,6 +115,13 @@ export function IntentComposer({
               <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
                 私域已经重新校验并经既有写入路径落盘;失败会直接报错,不会进入无人回放的等待队列。
               </p>
+              <AuditStatusView
+                audit={state.audit}
+                onChange={(audit) => {
+                  setState((current) => current.kind === "sent" ? { ...current, audit } : current);
+                  if (audit.state === "recorded") onRecordWritten?.();
+                }}
+              />
               <button
                 type="button"
                 onClick={onClose}

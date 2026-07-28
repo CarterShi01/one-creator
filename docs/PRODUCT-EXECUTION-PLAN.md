@@ -52,12 +52,13 @@ one-creator/
 | P2 | 双层咨询 Intent Rail | 是 | 快速回答/私域咨询可显式选择且来源可见 |
 | P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
 | P4 | Runs read-model 与派/控 | **P4A/P4B/P4C 已实现** | 只读投影 Hermes;单卡可确认落板;复杂活路由 `/work plan` |
-| P5 | Records 与记忆接缝 | 大概率需 one-creator 前置 | 回执可审计,记忆不吞 runlog |
+| P5 | Records 与记忆接缝 | **P5A/P5B 已实现,P5C 待做** | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
-分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已实现。P5 未实现;
-没有建立本地数据库或第二套看板。
+分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
+P5A 权威 Records 索引已在 one-creator 分支提交(`2c64fe9`);P5B 读面与回答/变更/落卡审计已实现。
+P5C 的 Run 完成/失败回执与记忆候选仍待实现;没有建立本地数据库、第二套看板或 runlog 正文仓。
 
 ## 3. P0 — 契约先行
 
@@ -426,6 +427,22 @@ receipt id / type / timestamp / actor / target refs / outcome / evidence refs / 
 - 用户确认后走现有 project memory 写路径。
 - “上浮全局记忆”不在本仓实现,等待 one-creator 记忆分级门。
 - UI 必须区分 runlog / project memory / global selected memory。
+
+### 8.4 P5A/P5B 已实现边界
+
+- one-creator 权威落点:`hermes-home/memories/records/index.jsonl`,append-only、metadata-only。
+- 私域工具:`record_append / record_list`,只在 founder cockpit surface,worker wire 上不可见。
+- `receipt_id` 同内容重试幂等;同 ID 异内容拒绝改写历史。
+- dumper 源失败时省略顶层 `records`;已知为空才输出 `[]`,正文/result/外部 URL 不过白名单。
+- panel 在回答、声明应用、Run 落卡成功后补写索引。业务成功但索引失败时返回 `pending`,
+  HMAC 绑定精确 record 后才允许 `/api/records/retry`;不伪装回滚业务动作。
+- Records 页面 newest-first 展示类型/时间/actor/outcome 与语义引用,不消费 sessionStorage 历史。
+
+P5C 仍需解决:
+
+- Hermes Run 的 `completed / failed / canceled` 结果回执从权威 event/result 源进入 Records。
+- 完成回执提出“记住什么”候选,用户确认后走现有 project memory 写路径。
+- runlog-export 与 global selected memory 上浮门仍按 one-creator memory brief 待建;Records 不替代它们。
 
 ## 9. P6 — 合作伙伴与手机
 

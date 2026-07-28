@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { config, isDev } from "./config.js";
 import { tokenFrom, verify } from "../../shared/admission.js";
 import {
@@ -21,6 +21,14 @@ import { ask, type ConsultRunner } from "./ask.js";
 import { compileInteraction, compileRun, toProposal, validateRunPlan } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
 import { runReceiptFromResult, runToolCall } from "./run-tool.js";
+import {
+  answerRecord,
+  changeRecord,
+  intentRecord,
+  persistRecord,
+  runRecord,
+  verifyRecordRetry,
+} from "./records.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { CONSULT_TIMEOUT_MS, type ConsultResult } from "../../contract/consult.js";
 import {
@@ -29,6 +37,7 @@ import {
   type RunPlanProposal,
 } from "../../contract/interaction.js";
 import type { ChangeReceipt } from "../../contract/receipt.js";
+import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
 import { createAskQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
@@ -42,6 +51,8 @@ import type { CockpitSnapshot } from "../../contract/cockpit.js";
  *   POST /api/ask      → { answer, jumps, sources_used }
  *   POST /api/intent   → { id, state:"applied", result }(area/goal/project/team/memory)
  *                        经隧道即时生效;失败就如实失败,没有 bus 等待队列(ADR-0072)
+ *   POST /api/records/retry → 只重试本进程 HMAC 绑定的 metadata-only 回执
+ * 成功回答/变更/落卡均附 audit:recorded|pending;审计失败不改写已发生的业务结果。
  * 准入面(`session.ts`):
  *   GET  /api/me · POST /api/login · POST /api/logout
  *
@@ -79,6 +90,17 @@ function identityOf(req: IncomingMessage, token: string | null, user: string | n
 }
 
 const TUNNEL = tunnelOptions();
+const RECORD_TIMEOUT_MS = 3_000;
+
+async function appendAudit(record: RecordAppendRequest): Promise<AuditStatus> {
+  const audit = await persistRecord(
+    record,
+    interactionSecret,
+    (payload) => callTool("record_append", payload as unknown as Record<string, unknown>, TUNNEL, RECORD_TIMEOUT_MS),
+  );
+  if (audit.state === "recorded") cached = null;
+  return audit;
+}
 
 /**
  * 咨询执行器(ADR 0075)—— 把 bot 编译出的 typed dispatch 穿隧道交给私域。
@@ -338,7 +360,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
       //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
-      return send(res, 200, await ask(snap, q, runConsult, ctx, mode));
+      const result = await ask(snap, q, runConsult, ctx, mode);
+      const audit = await appendAudit(answerRecord(`ask-${randomUUID()}`, result, snap.generated_at, ctx));
+      return send(res, 200, { ...result, audit });
     } catch (e) {
       // §6:bot 失败要给兜底跳转,不是白屏
       return send(res, 502, {
@@ -416,6 +440,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         result,
         evidence: evidenceFor(checked.intent),
       };
+      receipt.audit = await appendAudit(changeRecord(receipt));
       return send(res, 200, receipt);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
@@ -468,6 +493,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const out = await callTool(call.tool, call.args, TUNNEL);
       const parsed = runReceiptFromResult(command, plan, out);
       if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
+      parsed.receipt.audit = await appendAudit(runRecord(parsed.receipt));
       cached = null;
       return send(res, 200, parsed.receipt);
     } catch (error) {
@@ -482,7 +508,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
     try {
       const out = await applyCheckedIntent(checked.intent);
-      return send(res, 200, { id: checked.intent.id, state: "applied", result: out });
+      const audit = await appendAudit(intentRecord(checked.intent, evidenceFor(checked.intent)));
+      return send(res, 200, { id: checked.intent.id, state: "applied", result: out, audit });
     } catch (e) {
       // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。
       if (e instanceof TunnelUnreachable) {
@@ -490,6 +517,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       return send(res, 422, { error: "rejected_by_brain", detail: (e as Error).message });
     }
+  }
+
+  if (req.method === "POST" && path === "/api/records/retry") {
+    const body = (await readBody(req)) as { record?: unknown; retry_token?: unknown };
+    if (!verifyRecordRetry(interactionSecret, body.retry_token, body.record)) {
+      return send(res, 409, {
+        error: "record_retry_mismatch",
+        detail: "审计重试内容已改变或服务已重启;不能代写任意记录",
+      });
+    }
+    return send(res, 200, await appendAudit(body.record));
   }
 
   // MessageAction.endpoint(放行/解阻等)—— 裁决 E:双向只给 team/memory,

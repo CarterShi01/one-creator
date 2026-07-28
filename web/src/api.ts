@@ -1,13 +1,13 @@
 import type { CockpitSnapshot } from "./types";
 import type { AskMode } from "../../contract/consult";
 import type { ChangeDraftResult, InteractionResult, RunDraftResult } from "../../contract/interaction";
-import type { ChangeReceipt, RunReceipt } from "../../contract/receipt";
+import type { AuditStatus, ChangeReceipt, RunReceipt } from "../../contract/receipt";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
  *
- * 法则 2(只投影不持真相):这里**只有**契约 §8 允许的四个调用。
- * 前端不写任何真相源;唯一的"写"是 team/memory 的意图提交,那也是提案不是真相。
+ * 法则 2(只投影不持真相):这里仅暴露显式契约端点。
+ * 前端不持真相;写动作走私域权威工具,Records 重试还必须带 panel 签过的精确 metadata。
  */
 
 const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
@@ -99,6 +99,7 @@ export interface AskResult {
   consulted?: { profile: string; task: string; elapsed_ms?: number; truncated?: boolean };
   /** 分诊器输出不可信 / 过不了闸时降级为直答的标记。 */
   triage_fallback?: boolean;
+  audit?: AuditStatus;
 }
 
 /**
@@ -166,6 +167,13 @@ export function confirmRun(draft: RunDraftResult): Promise<RunReceipt> {
   });
 }
 
+export function retryRecord(audit: Extract<AuditStatus, { state: "pending" }>): Promise<AuditStatus> {
+  return call<AuditStatus>("/api/records/retry", {
+    method: "POST",
+    body: JSON.stringify({ record: audit.record, retry_token: audit.retry_token }),
+  });
+}
+
 /**
  * 意图草案 —— 形状**由私域 `dumper/intents.py` 决定**,不是前端说了算。
  * 契约镜像见 `contract/intent.ts`;改字段先回私域对齐。
@@ -195,6 +203,6 @@ export interface IntentDraft {
  */
 export function submitIntent(
   draft: IntentDraft,
-): Promise<{ id: string; state: "applied" | "submitted"; result?: unknown }> {
+): Promise<{ id: string; state: "applied" | "submitted"; result?: unknown; audit?: AuditStatus }> {
   return call("/api/intent", { method: "POST", body: JSON.stringify(draft) });
 }

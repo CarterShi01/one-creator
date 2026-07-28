@@ -4,7 +4,7 @@ import { ApiError, ask, compileChange, compileRun, confirmChange, confirmRun, ty
 import type { NavKey } from "../nav";
 import type { AskMode } from "../../../contract/consult";
 import type { ChangeDraftResult, InteractionResult, RunDraftResult } from "../../../contract/interaction";
-import type { ChangeReceipt as ChangeReceiptData, RunReceipt as RunReceiptData } from "../../../contract/receipt";
+import type { AuditStatus, ChangeReceipt as ChangeReceiptData, RunReceipt as RunReceiptData } from "../../../contract/receipt";
 import { AnswerProvenance } from "./AnswerProvenance";
 import { ChangeDraft } from "./ChangeDraft";
 import { ChangeReceipt } from "./ChangeReceipt";
@@ -13,6 +13,7 @@ import { InteractionModeSwitch, type InteractionMode } from "./InteractionMode";
 import { RouteCard } from "./RouteCard";
 import { RunDraft } from "./RunDraft";
 import { RunReceipt } from "./RunReceipt";
+import { AuditStatusView } from "./AuditStatus";
 
 /**
  * 常驻对话栏 —— shell 级右侧栏,跨全部频道常驻(2026-07-27 裁决)。
@@ -103,6 +104,7 @@ export function ChatRail({
   view,
   selection,
   focusToken,
+  onRecordWritten,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -112,6 +114,7 @@ export function ChatRail({
   selection?: string;
   /** 变一次就把焦点搬进输入框(⌘K 用)。 */
   focusToken: number;
+  onRecordWritten?: () => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
   const [q, setQ] = useState("");
@@ -180,6 +183,7 @@ export function ChatRail({
         );
       } else {
         const result = await ask(question, at, mode);
+        if (result.audit?.state === "recorded") onRecordWritten?.();
         setTurns((prev) =>
           saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, a: result } : turn))),
         );
@@ -196,6 +200,7 @@ export function ChatRail({
 
   async function applyDraft(index: number, draft: ChangeDraftResult): Promise<ChangeReceiptData> {
     const receipt = await confirmChange(draft);
+    if (receipt.audit?.state === "recorded") onRecordWritten?.();
     setTurns((prev) =>
       saveTurns(prev.map((turn, turnIndex) => (turnIndex === index ? { ...turn, receipt } : turn))),
     );
@@ -204,10 +209,22 @@ export function ChatRail({
 
   async function applyRunDraft(index: number, draft: RunDraftResult): Promise<RunReceiptData> {
     const receipt = await confirmRun(draft);
+    if (receipt.audit?.state === "recorded") onRecordWritten?.();
     setTurns((prev) =>
       saveTurns(prev.map((turn, turnIndex) => (turnIndex === index ? { ...turn, runReceipt: receipt } : turn))),
     );
     return receipt;
+  }
+
+  function updateAudit(index: number, field: "answer" | "change" | "run", audit: AuditStatus) {
+    setTurns((prev) => saveTurns(prev.map((turn, turnIndex) => {
+      if (turnIndex !== index) return turn;
+      if (field === "answer" && turn.a) return { ...turn, a: { ...turn.a, audit } };
+      if (field === "change" && turn.receipt) return { ...turn, receipt: { ...turn.receipt, audit } };
+      if (field === "run" && turn.runReceipt) return { ...turn, runReceipt: { ...turn.runReceipt, audit } };
+      return turn;
+    })));
+    if (audit.state === "recorded") onRecordWritten?.();
   }
 
   return (
@@ -322,6 +339,7 @@ export function ChatRail({
                   与"只读快照"的证据边界完全不同,混在一起读会高估或低估它。
                 */}
                 <AnswerProvenance result={turn.a} />
+                <AuditStatusView audit={turn.a.audit} onChange={(audit) => updateAudit(index, "answer", audit)} />
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {!turn.a.consulted && (
                     <button
@@ -361,12 +379,16 @@ export function ChatRail({
             {turn.interaction?.type === "change_draft" && !turn.receipt && (
               <ChangeDraft draft={turn.interaction} onConfirm={(draft) => applyDraft(index, draft)} />
             )}
-            {turn.receipt && <ChangeReceipt receipt={turn.receipt} />}
+            {turn.receipt && (
+              <ChangeReceipt receipt={turn.receipt} onAuditChange={(audit) => updateAudit(index, "change", audit)} />
+            )}
             {turn.interaction?.type === "run_draft" && !turn.runReceipt && (
               <RunDraft draft={turn.interaction} onConfirm={(draft) => applyRunDraft(index, draft)} />
             )}
             {turn.interaction?.type === "route" && <RouteCard route={turn.interaction} />}
-            {turn.runReceipt && <RunReceipt receipt={turn.runReceipt} />}
+            {turn.runReceipt && (
+              <RunReceipt receipt={turn.runReceipt} onAuditChange={(audit) => updateAudit(index, "run", audit)} />
+            )}
           </article>
         ))}
       </div>

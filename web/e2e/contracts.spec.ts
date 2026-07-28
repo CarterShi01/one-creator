@@ -18,7 +18,7 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
-test("生命周期导航不复制真相:运行只投 Hermes,记录保持诚实空态,四索引归地图", async ({ page }) => {
+test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威索引,四索引归地图", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("地图", { exact: true })).toBeVisible();
@@ -38,9 +38,16 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录保持诚实�
   await page.getByRole("button", { name: "记录" }).click();
   expect(page.url()).toContain("v=records");
   await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
-  await expect(page.getByText(/不使用浏览器历史冒充事实/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "回执历史" })).toBeVisible();
+  await expect(page.locator('[data-record-type="answer"]')).toHaveCount(1);
+  await expect(page.locator('[data-record-type="change"]')).toHaveCount(1);
+  await expect(page.locator('[data-record-type="run"]')).toHaveCount(1);
+  await expect(page.getByText("ask-20260728-001")).toBeVisible();
+  await expect(page.locator('[aria-label="回执历史"] > article').first()).toHaveAttribute("data-record-type", "run");
+  await expect(page.getByText(/回答、卡片、result 与记忆正文仍留在原真相源/)).toBeVisible();
+  await expect(page.locator('a[href^="records:"], a[href^="goal:"], a[href^="snapshot:"]')).toHaveCount(0);
 
-  await page.getByRole("button", { name: "目标" }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^目标/ }).click();
   expect(page.url()).toContain("v=map");
   expect(page.url()).toContain("kind=goals");
   await expect(page.getByRole("heading", { name: "目标" })).toBeVisible();
@@ -130,6 +137,11 @@ test("修改系统先预览、未确认零写;确认后才调用私域并显示�
         applied_at: "2026-07-27T12:00:00Z",
         proposal,
         evidence: [{ label: "目标声明", href: "repo://one-creator/goal/core/goals.yaml" }],
+        audit: {
+          state: "recorded",
+          receipt_id: command.id,
+          ref: { label: `records://${command.id}`, href: `records://${command.id}` },
+        },
       }),
     });
   });
@@ -148,11 +160,13 @@ test("修改系统先预览、未确认零写;确认后才调用私域并显示�
 
   await page.getByRole("button", { name: "确认应用" }).click();
   await expect(page.getByText("已由私域应用")).toBeVisible();
+  await expect(page.getByText("已入权威记录")).toBeVisible();
   expect(confirmCalls).toBe(1);
 });
 
 test("派任务只落一张 Hermes 卡:未确认零写,确认后显示真实 card id", async ({ page }) => {
   let confirmCalls = 0;
+  let retryCalls = 0;
   const command = {
     id: "cmd-20260728-12345678", utterance: "让 dev 补测试", kind: "delegate",
     context: [{ kind: "view", id: "projects" }], route: "run", requires_confirmation: true,
@@ -172,6 +186,23 @@ test("派任务只落一张 Hermes 卡:未确认零写,确认后显示真实 car
       type: "run_receipt", command, state: "staged", project: "one-creator", card_ids: [733], plan,
       staged_at: "2026-07-28T02:00:00Z",
       evidence: [{ label: "kanban://one-creator/733", href: "kanban://one-creator/733" }],
+      audit: {
+        state: "pending", receipt_id: command.id, detail: "brain unavailable",
+        record: {
+          receipt_id: command.id, type: "run", timestamp: "2026-07-28T02:00:00Z", actor: "cockpit",
+          target_refs: ["project://one-creator"], outcome: "staged", evidence_refs: ["kanban://one-creator/733"],
+        },
+        retry_token: "c".repeat(64),
+      },
+    }) });
+  });
+  await page.route("**/api/records/retry", async (route) => {
+    retryCalls += 1;
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    expect(body.retry_token).toBe("c".repeat(64));
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      state: "recorded", receipt_id: command.id,
+      ref: { label: `records://${command.id}`, href: `records://${command.id}` },
     }) });
   });
 
@@ -186,8 +217,15 @@ test("派任务只落一张 Hermes 卡:未确认零写,确认后显示真实 car
 
   await page.getByRole("button", { name: "确认落卡" }).click();
   await expect(page.getByText(/卡 733/)).toBeVisible();
+  await expect(page.getByText("动作已成功，审计待重试")).toBeVisible();
   expect(confirmCalls).toBe(1);
   await expect(page.locator('a[href^="kanban:"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "重试审计" }).click();
+  await expect(page.getByText("已入权威记录")).toBeVisible();
+  expect(retryCalls).toBe(1);
+  await page.reload();
+  await expect(page.getByText("已入权威记录")).toBeVisible();
+  await expect(page.getByText("动作已成功，审计待重试")).toHaveCount(0);
 });
 
 test("复杂任务只路由 /work plan,不调用落卡确认", async ({ page }) => {

@@ -1,8 +1,16 @@
 import { Check } from "lucide-react";
 import type { ChangeReceipt as ChangeReceiptData } from "../../../contract/receipt";
 import { RefLink } from "./RefLink";
+import { AuditStatusView } from "./AuditStatus";
+import type { AuditStatus } from "../../../contract/receipt";
 
-export function ChangeReceipt({ receipt }: { receipt: ChangeReceiptData }) {
+export function ChangeReceipt({
+  receipt,
+  onAuditChange,
+}: {
+  receipt: ChangeReceiptData;
+  onAuditChange?: (audit: AuditStatus) => void;
+}) {
   return (
     <section className="oc-change-receipt" aria-label="变更回执">
       <div className="flex items-center gap-2" style={{ color: "var(--ok)" }}>
@@ -15,6 +23,7 @@ export function ChangeReceipt({ receipt }: { receipt: ChangeReceiptData }) {
       {receipt.evidence.map((evidence) => (
         <RefLink key={evidence.href} refItem={evidence} />
       ))}
+      <AuditStatusView audit={receipt.audit} onChange={onAuditChange} />
     </section>
   );
 }

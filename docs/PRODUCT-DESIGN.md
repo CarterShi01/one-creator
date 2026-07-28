@@ -230,9 +230,10 @@ Graph Engineering 在这里的落点是**当前节点附近的关键路径**,不
 - **记忆** = 哪些结论应影响未来跨任务决策,有界精选。
 - 记录可建议“沉淀为记忆”,但不能自动把所有过程灌进注入层。
 
-**可用性边界:**这是终态页面定义,不是现状承诺。P1–P4 的记录页只显示已经有真实回执来源的内容;
-没有持久 runlog / receipt 索引时保持诚实空态,不拼 localStorage 假历史。完整跨刷新记录依赖 P5 与
-one-creator 尚未实现的 runlog/索引面。
+**可用性边界:**P5A/P5B 已落 metadata-only 权威索引:one-creator 保存 receipt id/type/time/actor/outcome
+与语义引用,Cockpit 跨刷新只读投影;浏览器 sessionStorage 仍不是历史真相。它不等于 runlog:
+回答、卡片、result 与记忆正文继续留在原系统。当前已覆盖回答、声明应用与 Run 落卡;
+Run 完成/失败回执及“沉淀为记忆”候选仍属 P5C,没有源头证据前不由 panel 推断。
 
 ### 4.4 地图
 

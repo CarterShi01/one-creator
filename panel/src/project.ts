@@ -18,6 +18,7 @@ import type {
   TeamSummary,
 } from "../../contract/cockpit.js";
 import type { RunProjection, RunState } from "../../contract/run.js";
+import type { RecordProjection } from "../../contract/receipt.js";
 import type {
   AreaRecord,
   BrainSnapshot,
@@ -108,6 +109,7 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     focus: buildFocus(snap, areas, goals),
     messages,
     runs: buildRuns(snap),
+    records: buildRecords(snap),
     areas,
     goals,
     projects: buildProjects(snap, messages),
@@ -115,6 +117,20 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     infra: buildInfra(snap),
     intents: buildIntents(snap, pending),
   });
+}
+
+export function buildRecords(snap: BrainSnapshot): RecordProjection[] | null {
+  if (snap.records == null) return null;
+  return snap.records.map((raw) => ({
+    receipt_id: raw.receipt_id,
+    type: raw.type,
+    at: raw.timestamp,
+    actor: raw.actor,
+    outcome: raw.outcome,
+    targets: raw.target_refs.map(asRef),
+    evidence: raw.evidence_refs.map(asRef),
+    ...(raw.memory_ref ? { memory: asRef(raw.memory_ref) } : {}),
+  }));
 }
 
 const RUN_EVENT_LABEL: Record<string, string> = {

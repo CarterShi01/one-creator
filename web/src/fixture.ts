@@ -29,6 +29,7 @@ export const fixture = {
     notebook: { ok: true },
     focus: { ok: true },
     usage: { ok: false, detail: "gateway_scrape 探头无产出(ADR 0059 死件);成本只剩 hermes 那一路" },
+    records: { ok: true },
   },
 
   focus: {
@@ -263,6 +264,36 @@ export const fixture = {
         evidence: { label: "卡 305 事件 4817", href: "kanban://one-creator/305" },
       },
       evidence: [{ label: "kanban://one-creator/305", href: "kanban://one-creator/305" }],
+    },
+  ],
+
+  records: [
+    {
+      receipt_id: "cmd-20260728-003",
+      type: "run",
+      at: "2026-07-28T09:50:00+08:00",
+      actor: "cockpit",
+      outcome: "staged",
+      targets: [{ label: "project://one-creator", href: "project://one-creator" }],
+      evidence: [{ label: "kanban://one-creator/321", href: "kanban://one-creator/321" }],
+    },
+    {
+      receipt_id: "cmd-20260728-002",
+      type: "change",
+      at: "2026-07-28T09:45:00+08:00",
+      actor: "cockpit",
+      outcome: "applied",
+      targets: [{ label: "goal://first-3-users", href: "goal://first-3-users" }],
+      evidence: [{ label: "目标声明", href: "repo://one-creator/goal/core/goals.yaml" }],
+    },
+    {
+      receipt_id: "ask-20260728-001",
+      type: "answer",
+      at: "2026-07-28T09:40:00+08:00",
+      actor: "cockpit",
+      outcome: "answered",
+      targets: [{ label: "cockpit://inbox", href: "cockpit://inbox" }],
+      evidence: [{ label: "snapshot://2026-07-28T09:39:58+08:00", href: "snapshot://2026-07-28T09:39:58+08:00" }],
     },
   ],
 

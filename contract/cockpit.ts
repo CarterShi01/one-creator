@@ -1,4 +1,5 @@
 import type { RunProjection } from "./run.js";
+import type { RecordProjection } from "./receipt.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -18,6 +19,8 @@ export interface CockpitSnapshot {
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
   /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
   runs: RunProjection[] | null;
+  /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
+  records: RecordProjection[] | null;
   /**
    * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
    * 领域永不结束、有配额;错配度算在它身上。
