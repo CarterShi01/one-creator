@@ -1,4 +1,4 @@
-import { BookMarked, CircleAlert, FilePenLine, History, MessageSquareText, Play } from "lucide-react";
+import { BookMarked, CircleAlert, FilePenLine, History, ListChecks, MessageSquareText, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { RecordProjection } from "../../../contract/receipt";
 import { DomainHeading } from "./DomainBits";
@@ -9,6 +9,7 @@ const TYPE: Record<RecordProjection["type"], { label: string; Icon: LucideIcon }
   answer: { label: "回答", Icon: MessageSquareText },
   change: { label: "变更", Icon: FilePenLine },
   run: { label: "运行", Icon: Play },
+  task: { label: "任务", Icon: ListChecks },
 };
 
 const OUTCOME: Record<RecordProjection["outcome"], string> = {
@@ -19,6 +20,7 @@ const OUTCOME: Record<RecordProjection["outcome"], string> = {
   completed: "已完成",
   failed: "失败",
   canceled: "已取消",
+  rejected: "已拒绝",
 };
 
 function localTime(value: string): string {
@@ -35,14 +37,17 @@ export interface MemoryCandidate {
 }
 
 function memoryCandidate(record: RecordProjection): MemoryCandidate | null {
-  if (record.type !== "run" || record.outcome !== "completed") return null;
+  if (record.outcome !== "completed" || !["task", "run"].includes(record.type)) return null;
+  const task = record.targets.find((ref) => ref.href.startsWith("task://"));
+  if (record.type === "run" && task) return null;
   const target = record.targets.find((ref) => ref.href.startsWith("project://"));
   const project = target?.href.slice("project://".length) ?? "";
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) return null;
+  const subject = task?.href.slice("task://".length) || record.receipt_id;
   return {
     project,
     sourceRef: `records://${record.receipt_id}`,
-    title: `Run ${record.receipt_id} 复盘`,
+    title: `${record.type === "task" ? "Task" : "Run"} ${subject} 复盘`,
   };
 }
 
@@ -85,14 +90,14 @@ export function RecordsDomain({
     <section className="grid gap-3.5">
       <DomainHeading title="记录" />
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        这里只存发生了什么与证据在哪。回答、卡片、result 与记忆正文仍留在原真相源。
+        这里只存发生了什么与证据在哪。Task Artifact、回答、卡片、result 与记忆正文仍留在原真相源。
       </p>
       <section className="grid gap-2" aria-label="回执历史">
         {records.map((record) => {
           const { Icon, label } = TYPE[record.type];
           const candidate = memoryCandidate(record);
           return (
-            <article key={record.receipt_id} className="oc-run-row" data-record-type={record.type}>
+            <article key={record.receipt_id} className="oc-run-row oc-record-row" data-record-type={record.type}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Icon size={14} aria-hidden style={{ color: "var(--muted)" }} />

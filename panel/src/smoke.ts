@@ -263,6 +263,11 @@ check("Records 已知空 = []", buildRecords({ ...raw, records: [] })?.length ==
     && records[0].targets[0].href === "goal://north-star"
     && records[0].evidence[0].href === "intent://it-001"
     && records[0].memory?.href === "memory://one-creator");
+  const taskRecords = buildRecords(raw)?.filter((record) => record.type === "task") ?? [];
+  check("P8:Task receipt 透传 task/project target 与 Artifact ref",
+    taskRecords.length === 1
+    && taskRecords[0].targets.some((ref) => ref.href.startsWith("task://"))
+    && taskRecords[0].evidence.some((ref) => ref.href.startsWith("repo://")));
 }
 
 check(

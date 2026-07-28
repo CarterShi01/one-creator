@@ -2,8 +2,8 @@ import type { Ref } from "./cockpit.js";
 import type { CommandEnvelope, IntentProposal, RunPlanProposal } from "./interaction.js";
 import type { IntentTarget } from "./intent.js";
 
-export type RecordType = "answer" | "change" | "run";
-export type RecordOutcome = "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled";
+export type RecordType = "answer" | "change" | "run" | "task";
+export type RecordOutcome = "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled" | "rejected";
 
 /** metadata-only durable receipt. Body text remains in the referenced authority. */
 export interface RecordProjection {

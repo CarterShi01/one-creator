@@ -29,7 +29,8 @@ execution: "PRODUCT-EXECUTION-PLAN.md"
 5. 哪些实现属于 `oc-cockpit`,哪些必须留在 `one-creator` 的私域真相层。
 
 本文**不新增业务真相源**,不修改 one-creator 的概念层级,也不把 Cockpit 变成新的编排器。
-P0–P7 已实施;Task Plane consumer 已 tasks-first、runs fallback,尚未部署且未触发 runs 退役门。系统权威仍是上方
+P0–P8 已实施;Task Plane consumer 已 tasks-first、terminal Task receipt 可生成人写 Memory 候选,
+尚未部署且未触发 runs 退役门。系统权威仍是上方
 `authority` 所列 one-creator 文档,本仓只定义人分辨率产品与消费契约。
 
 ## 1. 问题不是样式,而是产品结构

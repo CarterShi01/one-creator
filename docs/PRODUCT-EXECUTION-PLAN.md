@@ -1,6 +1,6 @@
 ---
 doc: product-execution-plan
-title: "OC Cockpit 产品执行计划 — 生命周期界面 + Task Plane(P0–P7 已实现)"
+title: "OC Cockpit 产品执行计划 — 生命周期界面 + Task Plane(P0–P8 已实现)"
 status: current
 date: 2026-07-28
 design: "PRODUCT-DESIGN.md"
@@ -60,6 +60,7 @@ one-creator/
 | P5 | Records 与记忆接缝 | **P5A–P5C 已实现;全局上浮门延期** | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | **只读 baseline 已实现** | 服务端按 scope 编译,手机三项底栏 |
 | P7 | Task Plane consumer migration | **跨仓实现完成,尚未部署** | tasks-first、runs fallback、旧深链兼容、partner 无泄漏 |
+| P8 | Task receipt / Artifact / Memory closure | **跨仓实现完成,写闸默认关闭** | metadata-only、Task 结果优先、人写结论反链 receipt |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
 分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
@@ -72,6 +73,9 @@ P6 已实现 partner 独立账号、服务端 project scope、snapshot 快答与
 P7 已完成 one-creator `BrainSnapshot.tasks`、dual contract、Panel TaskProjection/partner scope、
 Web tasks-first/opaque Task 深链与旧 Run 深链 resolver;`runs` 继续双出作为 fallback。尚未部署,
 P7.5 连续观察与退役门未触发。
+P8 已完成 `type=task` Record 消费、Task/Artifact refs 展示与 completed Task → project memory 候选;
+正文仍由人填写,source 反链 `records://task:<id>`。私域写闸 `OC_TASK_RECEIPTS_ENABLED` 默认 0,
+必须先部署 reader/Panel/Web 再开启。
 
 ## 3. P0 — 契约先行
 

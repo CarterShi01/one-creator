@@ -229,11 +229,11 @@ export interface BrainTaskRecord {
 export interface BrainRecord {
   schema_version: 1;
   receipt_id: string;
-  type: "answer" | "change" | "run";
+  type: "answer" | "change" | "run" | "task";
   timestamp: string;
   actor: string;
   target_refs: string[];
-  outcome: "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled";
+  outcome: "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled" | "rejected";
   evidence_refs: string[];
   memory_ref?: string;
 }

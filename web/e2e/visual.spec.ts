@@ -149,13 +149,13 @@ test("意图栏派任务模式", async ({ page }) => {
   });
 });
 
-test("完成 Run 的项目记忆候选", async ({ page }) => {
+test("完成 Task 的项目记忆候选", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
   await page.goto("/?v=records");
-  await page.getByRole("button", { name: "沉淀为项目记忆" }).click();
+  await page.getByRole("button", { name: "沉淀为项目记忆" }).first().click();
   await settle(page);
-  await expect(page).toHaveScreenshot("run-memory-candidate-light.png", {
+  await expect(page).toHaveScreenshot("task-memory-candidate-light.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

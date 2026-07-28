@@ -68,9 +68,10 @@ test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威
   await expect(page.locator('[data-record-type="answer"]')).toHaveCount(1);
   await expect(page.locator('[data-record-type="change"]')).toHaveCount(1);
   await expect(page.locator('[data-record-type="run"]')).toHaveCount(1);
+  await expect(page.locator('[data-record-type="task"]')).toHaveCount(1);
   await expect(page.getByText("ask-20260728-001")).toBeVisible();
-  await expect(page.locator('[aria-label="回执历史"] > article').first()).toHaveAttribute("data-record-type", "run");
-  await expect(page.getByText(/回答、卡片、result 与记忆正文仍留在原真相源/)).toBeVisible();
+  await expect(page.locator('[aria-label="回执历史"] > article').first()).toHaveAttribute("data-record-type", "task");
+  await expect(page.getByText(/Task Artifact、回答、卡片、result 与记忆正文仍留在原真相源/)).toBeVisible();
   await expect(page.locator('a[href^="records:"], a[href^="goal:"], a[href^="snapshot:"]')).toHaveCount(0);
 
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^目标/ }).click();
@@ -164,7 +165,7 @@ test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page 
   await expect(page.getByText(/不会用旧会话补出状态/)).toBeVisible();
 });
 
-test("完成 Run 只生成记忆候选:人写结论后才落 project memory,并回链原回执", async ({ page }) => {
+test("完成 Task 只生成记忆候选:人写结论后才落 project memory,并回链 Task receipt", async ({ page }) => {
   let submitted: Record<string, unknown> | null = null;
   await page.route("**/api/intent", async (route) => {
     submitted = route.request().postDataJSON() as Record<string, unknown>;
@@ -184,11 +185,13 @@ test("完成 Run 只生成记忆候选:人写结论后才落 project memory,并�
   });
 
   await page.goto("/?v=records");
-  await page.getByRole("button", { name: "沉淀为项目记忆" }).click();
+  const remember = page.getByRole("button", { name: "沉淀为项目记忆" });
+  await expect(remember).toHaveCount(2);
+  await remember.first().click();
   await expect(page.getByRole("dialog", { name: "记一条到大脑" })).toBeVisible();
   await expect(page.getByLabel("写到哪个项目的记忆")).toHaveValue("one-creator");
-  await expect(page.getByLabel("标题")).toHaveValue("Run run:one-creator:9010 复盘");
-  await expect(page.getByRole("button", { name: /records:\/\/run:one-creator:9010/ })).toBeVisible();
+  await expect(page.getByLabel("标题")).toHaveValue("Task task_fixture_completed_01 复盘");
+  await expect(page.getByRole("button", { name: /records:\/\/task:task_fixture_completed_01/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "确认应用" })).toBeDisabled();
 
   const conclusion = "部署类 Run 必须把恢复命令与可执行验收写进同一份交接。";
@@ -199,7 +202,7 @@ test("完成 Run 只生成记忆候选:人写结论后才落 project memory,并�
     target: "memory",
     slug: "one-creator",
     content: conclusion,
-    source_ref: "records://run:one-creator:9010",
+    source_ref: "records://task:task_fixture_completed_01",
   });
 });
 

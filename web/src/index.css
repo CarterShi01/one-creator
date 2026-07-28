@@ -533,8 +533,17 @@ body {
   background: var(--panel2);
 }
 
+.oc-record-row {
+  grid-template-columns: minmax(190px, 0.4fr) minmax(0, 1fr);
+}
+
+.oc-record-row > :last-child {
+  min-width: 0;
+}
+
 @media (max-width: 640px) {
-  .oc-run-row {
+  .oc-run-row,
+  .oc-record-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }

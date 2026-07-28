@@ -313,6 +313,26 @@ export const fixture = {
       },
       legacy: true,
     },
+    {
+      id: "task_fixture_completed_01",
+      context_id: "ctx_fixture_completed",
+      title: "Publish Task receipt",
+      objective: "Close the metadata-only Task receipt and Memory loop.",
+      project: { label: "one-creator", href: "project://one-creator" },
+      goals: [{ label: "task-plane", href: "goal://task-plane" }],
+      state: "TASK_STATE_COMPLETED",
+      substate: "unknown",
+      holder: "none",
+      assigned_agent: { state: "known", ref: { label: "dev-codex", href: "agent://dev-codex" } },
+      coordinator: { state: "none" },
+      success: ["Task receipt indexes Artifact refs"],
+      constraints: ["Do not copy Task history or Artifact bodies"],
+      artifacts: [{ label: "Receipt contract", href: "repo://one-creator/brain-mcp/native/records/task_outcomes.py" }],
+      evidence: [{ label: "Task receipt", href: "records://task:task_fixture_completed_01" }],
+      updated_at: "2026-07-28T10:06:00+08:00",
+      execution: { kind: "direct" },
+      legacy: false,
+    },
   ],
 
   runs: [
@@ -367,6 +387,21 @@ export const fixture = {
   ],
 
   records: [
+    {
+      receipt_id: "task:task_fixture_completed_01",
+      type: "task",
+      at: "2026-07-28T10:06:00+08:00",
+      actor: "agent://dev-codex",
+      outcome: "completed",
+      targets: [
+        { label: "task://task_fixture_completed_01", href: "task://task_fixture_completed_01" },
+        { label: "project://one-creator", href: "project://one-creator" },
+      ],
+      evidence: [
+        { label: "task://task_fixture_completed_01", href: "task://task_fixture_completed_01" },
+        { label: "artifact://task_fixture_completed_01/receipt-contract", href: "artifact://task_fixture_completed_01/receipt-contract" },
+      ],
+    },
     {
       receipt_id: "run:one-creator:9010",
       type: "run",
