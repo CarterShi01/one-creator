@@ -33,6 +33,16 @@
       "schemaVersion": 1,
       "title": "Implement Task contract",
       "objective": "Ship a conformant Task protocol boundary.",
+      "labels": {
+        "kind": "feature",
+        "intent": "build",
+        "source": "founder",
+        "impact": "high",
+        "urgency": "soon",
+        "risk": "medium",
+        "horizon": "this-cycle",
+        "tags": ["task-plane", "protocol"]
+      },
       "projectRef": "project://one-creator",
       "goalRefs": ["goal://task-plane"],
       "successCriteria": ["Contract selftests pass"],

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-29T01:14:16+08:00",
-  "generator": "fixture(µ╗íµò░µì«µá╖µ£¼,Θ¥₧τ£ƒσ«₧σ┐½τàº)",
+  "generated_at": "2026-07-29T02:35:34+08:00",
+  "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
     "it-20260725-0001"
@@ -9,71 +9,71 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "tasks": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "task_legacy": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-29T01:14:16+08:00",
+      "fetched_at": "2026-07-29T02:35:34+08:00",
       "error": null
     }
   },
   "focus": {
-    "main_thread": "OPC Cockpit Phase 1 ΦÉ╜σ£░",
+    "main_thread": "OPC Cockpit Phase 1 落地",
     "week_top": [
-      "M1 dumper Σ╕èΦäæσ«┐Σ╕╗",
-      "M3 τ¼¼Σ╕Çσ▒Åσ«Üτ¿┐",
-      "bus Σ┐¥τòÖτ¡ûτòÑσ«₧µ╡ï"
+      "M1 dumper 上脑宿主",
+      "M3 第一屏定稿",
+      "bus 保留策略实测"
     ],
     "not_doing": [
-      "Θú₧Σ╣ªµÄ¿ΘÇü",
-      "τºÆτ║ºσ«₧µù╢",
-      "team/memory Σ╣ïσñûτÜäσÅîσÉæσåÖ"
+      "飞书推送",
+      "秒级实时",
+      "team/memory 之外的双向写"
     ]
   },
   "decision_queue": [
@@ -81,19 +81,19 @@
       "id": "card-305",
       "kind": "blocked",
       "severity": "high",
-      "summary": "σìí 305πÇîσà¼τ╜æτ½»τé╣σçåσàÑµ£║σê╢ΘÇëσ₧ïπÇìΦó½Θÿ╗σí₧,τ¡ëΣ╜áΦúüσå│",
+      "summary": "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/305",
-      "action_ref": "brain-mcp σ║ºΦê▒σ╖Ñσà╖:kanban_complete / kanban_block / kanban_claim",
-      "guide": "σ£¿τ£ïµ¥┐Σ╕èσñäτÉåΦ»Ñσìí;ΦºúΘÿ╗σÉÄτö▒ bridge µêûσ║ºΦê▒τ╗ºτ╗¡µÄ¿Φ┐¢"
+      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+      "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
     },
     {
       "id": "card-309",
       "kind": "blocked",
       "severity": "high",
-      "summary": "σìí 309πÇîteam σåÖσàÑµÄÑ materialize apiπÇìΦó½Θÿ╗σí₧,τ¡ëΣ╜áΦúüσå│",
+      "summary": "卡 309「team 写入接 materialize api」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/309",
-      "action_ref": "brain-mcp σ║ºΦê▒σ╖Ñσà╖:kanban_complete / kanban_block / kanban_claim",
-      "guide": "σ£¿τ£ïµ¥┐Σ╕èσñäτÉåΦ»Ñσìí;ΦºúΘÿ╗σÉÄτö▒ bridge µêûσ║ºΦê▒τ╗ºτ╗¡µÄ¿Φ┐¢"
+      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+      "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
     }
   ],
   "work_pipeline": {
@@ -102,21 +102,21 @@
     "ready": [
       {
         "id": 318,
-        "title": "µäÅσ¢╛τÖ╜σÉìσìòΦíÑ team σêåµö»",
+        "title": "意图白名单补 team 分支",
         "assignee": "dev",
         "status": "ready",
         "priority": 3
       },
       {
         "id": 319,
-        "title": "bus Σ┐¥τòÖτ¡ûτòÑσ«₧µ╡ï",
+        "title": "bus 保留策略实测",
         "assignee": "devops",
         "status": "ready",
         "priority": 4
       },
       {
         "id": 320,
-        "title": "doctor µÄóσñ┤µ┤╗µÇºµÄÑσàÑ",
+        "title": "doctor 探头活性接入",
         "assignee": "devops",
         "status": "ready",
         "priority": 3
@@ -125,14 +125,14 @@
     "running": [
       {
         "id": 312,
-        "title": "dumper µÄÑ usage µÄóσñ┤",
+        "title": "dumper 接 usage 探头",
         "assignee": "dev",
         "status": "running",
         "priority": 2
       },
       {
         "id": 315,
-        "title": "PC σ╖ÑΣ╜£σÅ░τ¼¼Σ╕Çσ▒Å",
+        "title": "PC 工作台第一屏",
         "assignee": "frontend",
         "status": "running",
         "priority": 2
@@ -141,14 +141,14 @@
     "blocked": [
       {
         "id": 305,
-        "title": "σà¼τ╜æτ½»τé╣σçåσàÑµ£║σê╢ΘÇëσ₧ï",
+        "title": "公网端点准入机制选型",
         "assignee": "architect",
         "status": "blocked",
         "priority": 1
       },
       {
         "id": 309,
-        "title": "team σåÖσàÑµÄÑ materialize api",
+        "title": "team 写入接 materialize api",
         "assignee": "dev",
         "status": "blocked",
         "priority": 2
@@ -160,7 +160,7 @@
         "card": 312,
         "kind": "discovery",
         "created_at": "2026-07-25T01:52:00+08:00",
-        "need": "gateway µÄóσñ┤µÿ»µ¡╗Σ╗╢,µêÉµ£¼σÅ¬Φâ╜Θ¥á hermes ΘéúΦ╖»"
+        "need": "gateway 探头是死件,成本只能靠 hermes 那路"
       },
       {
         "id": 4820,
@@ -175,7 +175,7 @@
       "board": "one-creator",
       "card_id": 312,
       "run_id": 9012,
-      "title": "dumper µÄÑ usage µÄóσñ┤",
+      "title": "dumper 接 usage 探头",
       "assignee": "dev",
       "status": "running",
       "holder": "external",
@@ -195,7 +195,7 @@
       "board": "one-creator",
       "card_id": 318,
       "run_id": null,
-      "title": "µäÅσ¢╛τÖ╜σÉìσìòΦíÑ team σêåµö»",
+      "title": "意图白名单补 team 分支",
       "assignee": "dev",
       "status": "ready",
       "holder": "system",
@@ -209,7 +209,7 @@
       "board": "one-creator",
       "card_id": 305,
       "run_id": null,
-      "title": "σà¼τ╜æτ½»τé╣σçåσàÑµ£║σê╢ΘÇëσ₧ï",
+      "title": "公网端点准入机制选型",
       "assignee": "architect",
       "status": "blocked",
       "holder": "human",
@@ -318,7 +318,7 @@
       "metadata": {
         "https://oc.enjoyapier.cloud/extensions/task/v1": {
           "schemaVersion": 1,
-          "title": "dumper µÄÑ usage µÄóσñ┤",
+          "title": "dumper 接 usage 探头",
           "objective": "Unknown: this legacy Hermes Card did not declare a system-level objective.",
           "projectRef": "project://one-creator",
           "dependencyTaskRefs": [],
@@ -426,7 +426,7 @@
         "area": "brain",
         "critical": true,
         "state": "ok",
-        "detail": "container σ£¿Φ╖æ"
+        "detail": "container 在跑"
       },
       {
         "name": "brain-mcp",
@@ -434,7 +434,7 @@
         "area": "brain",
         "critical": true,
         "state": "ok",
-        "detail": "container σ£¿Φ╖æ"
+        "detail": "container 在跑"
       },
       {
         "name": "host-cron-doctor",
@@ -442,7 +442,7 @@
         "area": "substrate",
         "critical": false,
         "state": "red",
-        "detail": "crontab τ╝║ 'doctor.py'"
+        "detail": "crontab 缺 'doctor.py'"
       },
       {
         "name": "gateway_scrape",
@@ -450,7 +450,7 @@
         "area": "usage",
         "critical": false,
         "state": "red",
-        "detail": "µÄóσñ┤µùáΣ║ºσç║(ADR 0059 µ¡╗Σ╗╢)"
+        "detail": "探头无产出(ADR 0059 死件)"
       },
       {
         "name": "notebook",
@@ -550,7 +550,7 @@
           "division": "leadership",
           "hand": "hermes",
           "is_orchestrator": true,
-          "does": "Φ╡äµ║Éτ«íτÉåΣ╕ÄµîëΘ£ÇσìÅΦ░â",
+          "does": "资源管理与按需协调",
           "resources": {
             "tool": [
               "oc-workflows"
@@ -562,7 +562,7 @@
           "division": "engineering",
           "hand": "claude-code",
           "is_orchestrator": false,
-          "does": "σ«₧τÄ░Σ╕ÄΘ¬îΦ»ü",
+          "does": "实现与验证",
           "resources": {
             "skill": [
               "software-development"
@@ -577,7 +577,7 @@
         {
           "name": "software-development",
           "kind": "skill",
-          "does": "Φ╜»Σ╗╢σ╖Ñτ¿ï",
+          "does": "软件工程",
           "source": "team/core/resources.yaml",
           "labels": {},
           "consumers": [
@@ -593,7 +593,7 @@
         {
           "name": "oc-workflows",
           "kind": "tool",
-          "does": "τí«σ«ÜµÇºσ╖ÑΣ╜£µ╡ü",
+          "does": "确定性工作流",
           "source": "team/core/resources.yaml",
           "labels": {},
           "consumers": [
@@ -609,7 +609,7 @@
         {
           "name": "claude-code",
           "kind": "executor",
-          "does": "Σ╗úτáüµëºΦíîσÖ¿",
+          "does": "代码执行器",
           "source": "team/core/resources.yaml",
           "labels": {},
           "consumers": [

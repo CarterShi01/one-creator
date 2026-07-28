@@ -66,7 +66,8 @@ def register(mcp, *, io, principal, role, runtime=None):
                         task_extension: Optional[Dict[str, Any]] = None,
                         context_id: Optional[str] = None,
                         reference_task_ids: Optional[List[str]] = None) -> Dict[str, Any]:
-        """Send an A2A Message. tracking=required creates one Brain-owned Task;
+        """Send an A2A Message. Product-facing WorkItem creation uses tracking=required
+        and one strictly validated task_extension; this creates one Brain-owned A2A Task.
         tracking=auto may return an untracked Message. Task IDs are server-generated."""
         result = await invoke(
             "send", message, request_extension, task_extension,

@@ -393,6 +393,9 @@
           "type": "array",
           "uniqueItems": true
         },
+        "labels": {
+          "$ref": "#/$defs/workItemLabels"
+        },
         "objective": {
           "maxLength": 8000,
           "minLength": 1,
@@ -433,6 +436,120 @@
     "taskRef": {
       "pattern": "^task://[A-Za-z0-9][A-Za-z0-9._~-]{0,254}$",
       "type": "string"
+    },
+    "workItemLabels": {
+      "additionalProperties": false,
+      "properties": {
+        "horizon": {
+          "enum": [
+            "today",
+            "this-week",
+            "this-cycle",
+            "this-quarter",
+            "later"
+          ],
+          "type": "string"
+        },
+        "impact": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "negligible"
+          ],
+          "type": "string"
+        },
+        "intent": {
+          "enum": [
+            "build",
+            "repair",
+            "validate",
+            "learn",
+            "decide",
+            "operate",
+            "protect",
+            "simplify",
+            "communicate",
+            "grow"
+          ],
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "requirement",
+            "feature",
+            "bugfix",
+            "research",
+            "experiment",
+            "decision",
+            "operation",
+            "maintenance",
+            "migration",
+            "incident",
+            "security",
+            "compliance",
+            "documentation",
+            "refactor",
+            "performance",
+            "quality",
+            "support",
+            "content",
+            "growth",
+            "integration",
+            "automation",
+            "deprecation",
+            "procurement",
+            "governance"
+          ],
+          "type": "string"
+        },
+        "risk": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "none"
+          ],
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "founder",
+            "customer",
+            "partner",
+            "agent",
+            "monitor",
+            "schedule",
+            "workflow",
+            "incident",
+            "external"
+          ],
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "urgency": {
+          "enum": [
+            "immediate",
+            "soon",
+            "normal",
+            "whenever"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
     }
   },
   "$id": "https://oc.enjoyapier.cloud/schemas/task/oc-task-extension.v1.json",

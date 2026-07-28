@@ -43,6 +43,11 @@ def _extension():
         "schemaVersion": 1,
         "title": "P4 MCP binding",
         "objective": "Prove stable tool shapes.",
+        "labels": {
+            "kind": "quality", "intent": "validate", "source": "agent",
+            "impact": "high", "urgency": "soon", "risk": "low",
+            "horizon": "this-cycle", "tags": ["task-api"],
+        },
         "projectRef": "project://one-creator",
         "goalRefs": [],
         "successCriteria": ["binding selftest passes"],
@@ -113,6 +118,7 @@ def main():
         task = created["task"]
         assert set(task) <= {"id", "contextId", "status", "artifacts", "history", "metadata"}
         assert contract_api.validate_core_document("Task", task) == []
+        assert task["metadata"][contract_api.EXTENSION_URI]["labels"]["kind"] == "quality"
         assert created["revision"] == 1
         missing = await mcp.tools["task_get"]("missing")
         assert missing == {"ok": False, "error": {"code": "task-not-found", "message": "Task not found"}}

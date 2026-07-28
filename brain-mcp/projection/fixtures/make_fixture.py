@@ -83,6 +83,11 @@ TASKS = [
             "schemaVersion": 1,
             "title": "Task Plane consumer migration",
             "objective": "Make Cockpit runs view Task-first without losing legacy recovery.",
+            "labels": {
+                "kind": "migration", "intent": "build", "source": "founder",
+                "impact": "high", "urgency": "soon", "risk": "medium",
+                "horizon": "this-cycle", "tags": ["task-plane", "cockpit"],
+            },
             "projectRef": "project://one-creator",
             "goalRefs": ["goal://task-plane"],
             "successCriteria": ["Task detail is primary", "Runs remain a fallback"],
@@ -147,6 +152,11 @@ TASKS = [
         "metadata": {TASK_URI: {
             "schemaVersion": 1, "title": "Publish Task receipt",
             "objective": "Close the metadata-only Task receipt and Memory loop.",
+            "labels": {
+                "kind": "feature", "intent": "build", "source": "workflow",
+                "impact": "medium", "urgency": "normal", "risk": "low",
+                "horizon": "this-cycle", "tags": ["task-receipt"],
+            },
             "projectRef": "project://one-creator", "goalRefs": ["goal://task-plane"],
             "successCriteria": ["Task receipt indexes Artifact refs"],
             "constraints": ["Do not copy Task history or Artifact bodies"],

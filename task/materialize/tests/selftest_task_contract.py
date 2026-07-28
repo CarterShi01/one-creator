@@ -7,6 +7,8 @@ import os
 import sys
 import unittest
 
+import yaml
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MATERIALIZE_DIR = os.path.dirname(HERE)
@@ -88,8 +90,28 @@ class TaskContractTest(unittest.TestCase):
         bad["coordinatorRef"] = 7
         with self.assertRaises(api.ExtensionValidationError):
             api.validate_extension("taskMetadata", bad)
+        bad = copy.deepcopy(metadata)
+        bad["labels"]["kind"] = "epic"
+        with self.assertRaises(api.ExtensionValidationError):
+            api.validate_extension("taskMetadata", bad)
+        bad = copy.deepcopy(metadata)
+        bad["labels"]["cron"] = "daily"
+        with self.assertRaises(api.ExtensionValidationError):
+            api.validate_extension("taskMetadata", bad)
         with self.assertRaises(api.ExtensionValidationError):
             api.validate_extension("sendMessageRequestMetadata", {"tracking": "always"})
+
+    def test_work_item_label_registry_matches_extension_schema(self):
+        registry_path = os.path.join(TASK_DIR, "core", "work-item-labels.yaml")
+        with open(registry_path, encoding="utf-8") as stream:
+            dimensions = (yaml.safe_load(stream) or {}).get("dimensions") or {}
+        properties = api.load_extension_schema()["$defs"]["workItemLabels"]["properties"]
+        self.assertEqual(set(dimensions), set(properties))
+        for name, dimension in dimensions.items():
+            if dimension.get("closed"):
+                self.assertEqual(dimension["values"], properties[name]["enum"], name)
+            else:
+                self.assertEqual(dimension["max_items"], properties[name]["maxItems"], name)
 
     def test_extension_wrong_layer_is_rejected(self):
         request = _fixture("send-message-request.v1.json")

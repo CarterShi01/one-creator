@@ -2,10 +2,10 @@
 doc: design
 title: "Task Plane — A2A-native 工作资源 · Brain MCP 运行入口 · 平级 Agent + 可选协调 · 多 backend"
 status: current
-summary: "Task 是 Goal/Project 与 Team/Infra 的运行时接合点:A2A 1.0 核心不改、OC extension 只放引用与管理语义;Brain MCP 承载统一 Task API 与 Store,无主自做/平级委派/Hermes 编排三模式并存;backend port/Infra provider/Brain adapter 三分归属;Cockpit『运行』迁到 TaskProjection"
+summary: "WorkItem 是人分辨率的粗粒度工作对象,A2A Task 是其 wire/storage 表示;它接合 Goal/Project 与 Team/Infra:A2A 1.0 核心不改、OC extension 只放引用与管理语义;Brain MCP 承载统一 Task API 与 Store,无主自做/平级委派/Hermes 编排三模式并存"
 canon: task-plane
 adrs: ["0077", "0072", "0068", "0034", "0010"]
-last_reconciled: "2026-07-28"
+last_reconciled: "2026-07-29"
 ---
 
 # Task Plane
@@ -16,13 +16,13 @@ last_reconciled: "2026-07-28"
 
 ## 0. 一页结论
 
-- **Task 是第五个管理域**,回答“现在具体要完成什么”。
+- **WorkItem(工作项)是第五个管理域的人读名**,回答“现在具体要完成什么”;A2A Task 是它的协议表示。
 - **A2A 1.0 是规范核心**;OC 不复制或改写 Task schema/state enum。
 - **Brain MCP 是唯一运行入口**;Task Plane 不是新服务。
 - **系统默认平级、协调按需**;Hermes Agent/Coordinator/Kanban 是三个身份。
 - **Task 单向引用 Goal/Project/Team/Infra**,其它域不保存反向 Task 列表。
 - **backend port 归 Task、provider 归 Infra、adapter 归 Brain MCP**。
-- **Cockpit“运行”展示 Task**,Run 与 Hermes Card 退为执行细节。
+- **Cockpit“运行”展示 WorkItem**,Run 与 HermesCard 退为执行细节。
 
 ## 1. 五个管理域
 
@@ -160,6 +160,16 @@ Task 上的准确位置是 `Task.metadata[URI]`;payload 形状:
   "schemaVersion": 1,
   "title": "短标题",
   "objective": "期望结果",
+  "labels": {
+    "kind": "feature",
+    "intent": "build",
+    "source": "founder",
+    "impact": "high",
+    "urgency": "soon",
+    "risk": "medium",
+    "horizon": "this-cycle",
+    "tags": ["task-plane"]
+  },
   "projectRef": "project://one-creator",
   "goalRefs": ["goal://task-plane"],
   "successCriteria": ["可验证判据"],
@@ -179,6 +189,8 @@ Task 上的准确位置是 `Task.metadata[URI]`;payload 形状:
 约束:
 
 - `projectRef` 对进入 OC 管理面的 Task 必填且单值;
+- `labels` 是 WorkItem 产品分类,闭集维度与开放 `tags` 的唯一真相在
+  `task/core/work-item-labels.yaml`;state/层级/cron/Workflow/HermesCard 拆解不进入 labels;
 - `goalRefs` 可空可多,但每个必须存在且 caller 可见;
 - `assignedAgentRef` 必填;它引用 Team 派生 AgentCard 身份;
 - `coordinatorRef` 可空。空就是无主/平级模式,不是 unknown;
@@ -484,10 +496,10 @@ Brain MCP 只经 `from task.materialize import api` 消费协议声明。
 
 ### 8.1 页面
 
-“运行”仍回答“系统正在替我做什么、球在谁手里”,但对象变为 Task:
+“运行”仍回答“系统正在替我做什么、球在谁手里”,产品对象叫 WorkItem;底层仍是 A2A Task:
 
 ```text
-Task title · A2A state/substate · holder · assigned agent · next action · artifact/evidence
+WorkItem title/labels · A2A state/substate · holder · assigned agent · next action · artifact/evidence
 ```
 
 活动/最近 Attempt 可披露 `executorRef + handRef + state/timestamps/outcome`;lease token/hash 永不进 snapshot。
@@ -513,6 +525,26 @@ TaskProjection / TaskDetail / TaskReceipt
 
 Task 在查询/store 层先按 projectRef 与 principal scope 裁剪;未知与无权访问统一 not-found。
 Partner 默认只读,且不得看到 backend internal refs、Team/Infra 私域细节或 Artifact 正文。
+
+### 8.4 创建入口与唯一提交路径
+
+Cockpit 右上角 founder-only“新建”提供两个对象、两种交互方式:
+
+| 对象 | 直接表单 | AI 引导 | 最终 authority |
+|---|---|---|---|
+| WorkItem | typed form | `WORK_ITEM_CREATION_PROMPT` 逐轮补 typed draft | `task_send` |
+| Project | typed form | `PROJECT_CREATION_PROMPT` 逐轮补 typed draft | `project_upsert` |
+
+AI 只返回白名单 `patch`;Panel 每轮按当前 snapshot 的 Project/Goal/Agent/label 闭集重验并决定下一问。
+模型不能自称“完成”绕过 validator。ready 后仍展示结构化草案,由人确认才写。选择题直接由确定性代码
+合并,不浪费 LLM 调用;自由文本才进 prompt。
+
+WorkItem 创建固定为 `execution.mode=delegated`、`backendRef=null`、无 dependencies/coordinator/native refs;
+创建它不等于创建 HermesCard 或 Workflow DAG。现有“派执行卡”仍是显式 Hermes `team_commit` 兼容入口。
+
+Agent 侧不增加同义别名工具:创建 WorkItem 直接调用 `task_send(tracking=required)`,创建项目声明直接调用
+`project_upsert`。`oc join <slug>` 是后续在具体 Hand/cwd 上建立 `.oc/project`、registry、board 与装备的
+**物化接入**,不是项目声明创建;Cockpit 没有 cwd,不得假装替用户执行 `oc join`。
 
 ## 9. Records 与 Memory
 
