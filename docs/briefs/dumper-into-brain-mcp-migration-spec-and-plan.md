@@ -115,10 +115,10 @@ ADR 0069 的"派生视图"。**用团队已有的词汇,不引进新黑话。**
 | `dumper/snapshot.py` | `brain-mcp/projection/snapshot.py` | 并入 `dump.py` 的 CLI |
 | `dumper/adapters/*` | `brain-mcp/projection/adapters/*` | 整目录 |
 | `dumper/fixtures/*` | `brain-mcp/projection/fixtures/*` | 整目录 |
-| `dumper/apply.py` | `brain-mcp/declare/appliers.py` | 声明层写入 |
+| `dumper/apply.py` | `brain-mcp/intent/control/appliers.py` | 与 `declare_api.py` 并排(同 `work_api`+`work_lease` 先例) |
 | `dumper/_bootstrap.py` | `brain-mcp/_repo.py` | 见 §4.4 |
 | `dumper/.state/admission_keys.json` | `brain-mcp/gate/.state/` | 🔴 **不在 git 里**,核心机需手动搬(§6.0) |
-| `dumper/.state/applied.json` | `brain-mcp/declare/.state/` | 同上 |
+| `dumper/.state/applied.json` | **不迁移** | 死数据:`load_state()` 只在 `run(bus,…)` 里用,而 bus 已退役 |
 | `dumper/.gitignore` | `brain-mcp/.gitignore` 需含 `.state/` | 否则 token hash 可能误提交 |
 | `dumper/focus.yaml` | `goal/core/focus.yaml` | 见 §5.3(可分离) |
 | `dumper/dump.py` | **删**(CLI 并进 `projection/snapshot.py`) | bus 推送部分是死件 |
@@ -130,29 +130,47 @@ ADR 0069 的"派生视图"。**用团队已有的词汇,不引进新黑话。**
 
 ## 4. 目标结构
 
+> **本节 2026-07-28 修订过一次。** 初稿新建了 `projection/` 与 `declare/` **两个**顶层目录;
+> 创始人质疑"两个都是必须的吗、有通用性吗"。深入调研 brain-mcp 现有设计后确认:
+> **`declare/` 不必要**(有现成先例),`projection/` 必要但**理由要换**。见 §4.2 / §4.3。
+
 ```
 brain-mcp/
-├── _paths.py          ← 改:加 projection · projection/adapters · declare
-├── _repo.py           ← 新:统一"伸到 brain-mcp 之外"的惰性挂载(§4.4)
+├── README.md          重写:补上漏记的 serve/ + 新的 projection/
+├── run-selftests.sh
+├── .gitignore          ★新  .state/(防 token hash 误入版本库)
+├── _paths.py           包内扁平导入(加 projection · projection/adapters)
+├── _repo.py            ★新  伸到 brain-mcp 之外的惰性挂载
+├── server.py           装配器
 │
-├── gate/              ★ 边界执行 ——「本系统有哪些边界」看这一个目录就够
-│   ├── persona.py       面边界:谁能看到哪些工具        (既有)
-│   ├── surface.py       能力清单                        (既有)
-│   ├── audit.py         留痕                            (既有)
-│   ├── admission.py     准入边界:谁能进门              ← dumper
-│   ├── egress.py        出境边界:什么能出去(减法)    ← dumper/whitelist.py
-│   └── ingress.py       入境边界:什么能进来(校验)    ← dumper/intents.py
+├── gate/               前门 + 边界 ——「系统有哪些边界」看这一个目录
+│   ├── persona.py · surface.py · audit.py          (既有)
+│   ├── admission.py    ← 迁入  准入边界
+│   ├── ingress.py      ← intents.py    入境边界
+│   ├── egress.py       ← whitelist.py  出境边界
+│   └── .state/         ← 迁入  admission_keys.json(gitignored)
 │
-├── projection/        ★ 私域真相 → 给人看的全景读模型
-│   ├── snapshot.py      聚合 + 逐源容错 + CLI
-│   ├── adapters/        9 个只读适配器
-│   └── fixtures/        契约样本(前端开发用)
+├── intent/             手面(L2 意图工具)
+│   ├── serve/          模式 A 资源中心
+│   ├── control/        模式 B 控制中心
+│   │   ├── work_api.py + work_lease.py       (既有:工具 + 它的实现助手)
+│   │   └── declare_api.py + appliers.py      ★ appliers ← apply.py(同一个形式)
+│   ├── cockpit/        座舱专属
+│   └── consult/        咨询
 │
-├── declare/           ★ 声明层写入执行
-│   └── appliers.py      ← dumper/apply.py
+├── projection/         ★新  **人面** —— `intent/`(手面)的对偶
+│   ├── snapshot.py     ← 迁入  12 源聚合 + 逐源容错 + CLI
+│   ├── adapters/       ← 迁入  9 个只读适配器
+│   └── fixtures/       ← 迁入  契约样本
 │
-├── native/ intent/ registry/ serve/ bridge/ tests/     不变
+├── native/             Hermes 原生适配(L3,不变)
+├── registry/           项目身份(不变)
+├── serve/              HTTP 面(不变;三处 sys.path hack 消失)
+├── bridge/             脑侧异步桥(不变)
+└── tests/              全部 selftest(不变)
 ```
+
+**顶层目录净变化 = +1**(只有 `projection/`)。`declare/` 已取消。
 
 ### 4.1 为什么三道边界收进 `gate/`,而不是各自跟着用它的人
 
@@ -167,7 +185,7 @@ brain-mcp/
 如果它变成 `projection/` 内部的一个模块,那么**下一个人加第二条投影路径时,
 没有任何结构提醒他"你得过白名单"**。边界不显眼 = 迟早被绕过。
 
-收进 `gate/` 之后,系统的三道边界并排站着,而且方向对称:
+收进 `gate/` 之后,系统的四道边界并排站着,方向对称:
 
 ```
 gate/persona.py    ── 谁能看到哪些工具   (面边界)
@@ -179,28 +197,57 @@ gate/egress.py     ── 什么能出去         (出境:构造式减法)
 **代价**:`projection/snapshot.py` 要跨目录 import `egress` —— 在 flat sys.path 下
 这是一行 `import egress as W`,零成本。**用一行 import 换"边界看得见",划算。**
 
-### 4.2 为什么 `declare/` 独立,而不是塞进 `registry/`
+### 4.2 为什么**不**建 `declare/` —— 初稿错了,有现成先例
 
-`registry/` 装的是**物化层**(`projects_registry` · `projects_sync` · `records_sweep`)。
-而 `apply.py` 写的是**声明层**。ADR 0069 的三层分离(声明层 / 物化层 / 派生视图)
-是这个系统的骨架 —— **把声明层写入塞进物化层目录,正是那条 ADR 要避免的混淆**。
-
-对称性也支持独立:
+初稿为 `apply.py` 新建了顶层 `declare/`。调研后发现 **brain-mcp 里已经有这个形式**:
 
 ```
-declare/     入境提案 → 声明层        (写)
-projection/  真相源   → 出境读模型    (读)
+intent/control/work_api.py       工具定义(@mcp.tool,注册进 server.py)
+intent/control/work_lease.py     它的**实现助手** —— 不注册、不是工具、就住旁边
 ```
 
-> **被否决的省事方案**:`registry/declare_apply.py`(不新增目录)。
-> 省一个目录,换来概念混淆,不值。若实施者觉得成本敏感,**停下来问**,不要自行改。
+`work_lease.py` 是 `work_next` 的乐观租约实现,3.5KB,**没有出现在 `server.py` 的注册列表里**。
+这与 `declare_api.py`(工具定义)+ `apply.py`(applier 实现)**是一模一样的关系**。
 
-### 4.3 `intent/control/declare_api.py` 留在原地
+故:`apply.py` → `intent/control/appliers.py`。**零新目录,而且跟着现有惯例走。**
 
-它是**工具面**(`@mcp.tool` 定义 + 参数签名 + 那些"为什么 budget/exposure 不给参数"的
-Goodhart 论证),属于 L2;`declare/appliers.py` 是**实现**。两者分层不同,不合并。
-搬完之后 `declare_api.py` 里那段 `sys.path.insert(_REPO/"dumper")` 变成
-一行 `import appliers as A`。
+> 初稿的理由是"声明层写入与物化层 registry 不同类" —— 那个判断本身没错
+> (所以不放 `registry/`),但结论跳到"那就新建一个顶层"是多余的 ——
+> 它本来就该跟在它唯一的调用方 `declare_api.py` 旁边。
+
+### 4.3 为什么 `projection/` **确实**需要一个顶层位置
+
+初稿的理由("它不属于任何现有分类")太弱。真正的理由是:
+
+> **`intent/` 是手面,`projection/` 是人面 —— 它们是对偶。**
+
+CLAUDE.md 的核心命题就是【两种分辨率】:同一堆上下文要嗂给两个吸收力不同的接收者
+(人要"少"、agent 要"意图保真")。而 brain-mcp 恰好同时服务这两个接收者:
+
+| | 给谁 | 分辨率 | 目录 |
+|---|---|---|---|
+| 意图工具 `recall_*` / `work_*` | **agent** | persona-aware、失明、一次一类、私域全量字段 | `intent/` |
+| 全景快照 | **人** | 12 源聚合、白名单裁剪、一屏可决 | `projection/` |
+
+把这对偶写进目录结构,**系统的核心哲学就在目录树上可见** ——
+而不是只写在 CLAUDE.md 里靠人记得。
+
+**两条辅助证据**:
+1. 它有**非 HTTP 消费方**:`project/project-ops/sensors.py` 与 ADR 0074 的 checkup
+   直接当库调 `build()`。埋到 `serve/` 下面会把它误表达成"HTTP 实现细节"。
+2. 它会长:源从 9 长到 12,消费方从 1 长到 3。
+
+**被否决的替代:`serve/projection/`**(零新顶层)。
+代价是把一个 11 文件的子系统埋到二级目录、并暗示它只服务 HTTP(不属实)。
+若创始人坚持零新顶层,这是可接受的降级方案 —— **但要明确选,不要实施者自己改。**
+
+### 4.4 顺手补两处既有漂移(调研中发现)
+
+1. **`README.md` 的目录树里根本没有 `serve/`** —— 而它已经住着三个路由模块
+   (`cockpit_routes` / `admission_routes` / `bundle_routes`)。本次重写 README 时补上。
+2. **`intent/serve/` 与顶层 `serve/` 同名异义**:前者是"模式 A 资源中心(脑→手读)",
+   后者是"HTTP 面"。同一个词两个意思。**本次不改**(会扩大改动面),
+   但记进待办 —— 将来重命名候选:顶层 `serve/` → `http/` 或 `routes/`。
 
 ### 4.4 `_repo.py`:把"伸到仓库别处"这件事收编
 
@@ -281,10 +328,10 @@ DEFAULT_PATH = os.path.join(_HERE, ".state", "admission_keys.json")
 
 1. **迁移步骤里显式移动文件**(而且是**在重启之前**):
    ```bash
-   mkdir -p brain-mcp/gate/.state brain-mcp/declare/.state
+   mkdir -p brain-mcp/gate/.state
    git mv dumper/.gitignore brain-mcp/gate/.gitignore      # 保住 .state/ 忽略规则
    mv dumper/.state/admission_keys.json brain-mcp/gate/.state/
-   mv dumper/.state/applied.json        brain-mcp/declare/.state/
+   # applied.json 不搬 —— 死数据(只服务已退役的 bus 流程)
    ```
    ⚠️ 这两个文件**不在 git 里**,所以**核心机上必须手动做同样的移动** ——
    `git pull` 不会帮你搬。写进 handoff 的第一步。
@@ -400,12 +447,13 @@ flowchart TB
 
 > 全程遵守法则 1:**这几步里一行实现代码都不改**,只有 `git mv` + 路径引用。
 
-1. **建骨架**:`brain-mcp/projection/`、`brain-mcp/declare/`;`_paths.py` 加三个子目录;
+1. **建骨架**:`brain-mcp/projection/`;`_paths.py` 加 `projection` 与 `projection/adapters`;
    新建 `_repo.py`(把 `dumper/_bootstrap.py` 的 `ensure_*` 与 `REPO` 原样搬进来);
    **建 `brain-mcp/.gitignore` 含 `.state/`**(§6.0 第 2 条,先做,免得后面误提交)。
+   > `declare/` 不建 —— 见 §4.2。
 2. **`git mv` C 类(零依赖,先搬最安全的)**:`admission.py` → `gate/`。
    改 `admission_routes.py`,删 hack。跑 `selftest.py` + 手测 `GET /admission`。
-3. **`git mv` B 类**:`intents.py` → `gate/ingress.py`;`apply.py` → `declare/appliers.py`。
+3. **`git mv` B 类**:`intents.py` → `gate/ingress.py`;`apply.py` → `intent/control/appliers.py`。
    改 `declare_api.py`(`import ingress as I` / `import appliers as A`),删 hack。
 4. **`git mv` A 类**:`whitelist.py` → `gate/egress.py`;`snapshot.py` + `adapters/` +
    `fixtures/` → `projection/`。`snapshot.py` 里 `import whitelist as W` → `import egress as W`。
@@ -429,7 +477,7 @@ flowchart TB
 - [ ] `python3 brain-mcp/tests/selftest_layering.py` rc=0(分层断言没被搬坏)
 - [ ] `python3 brain-mcp/tests/selftest_mounts.py` rc=0 ← **本次最关键**
 - [ ] `python3 brain-mcp/projection/snapshot.py --selftest` rc=0(原 `dump.py --selftest`)
-- [ ] `python3 brain-mcp/declare/appliers.py --selftest` rc=0(原 `apply.py --selftest`)
+- [ ] `python3 brain-mcp/intent/control/appliers.py --selftest` rc=0(原 `apply.py --selftest`)
 - [ ] `python3 infra/ops/doctor.py --selftest` rc=0 ← **§6.1 忘改的话这里会红**
 - [ ] `python3 brain-mcp/serve/cockpit_routes.py` rc=0
 - [ ] `python3 docs/adr/scripts/validate-adr.py docs/adr` rc=0
