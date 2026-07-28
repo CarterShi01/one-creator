@@ -10,8 +10,9 @@ last_reconciled: "2026-07-28"
 
 # Task Plane
 
-> **状态:P0 架构已冻结,运行代码尚未实施。** 本章描述批准后的目标模型与迁移不变量;
-> 当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` + Cockpit `RunProjection` 运行。
+> **状态:P0 架构已冻结;P1 协议 pin/schema/materializer 已实施,运行代码尚未实施。** 本章描述
+> 批准后的目标模型与迁移不变量;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
+> Cockpit `RunProjection` 运行。
 
 ## 0. 一页结论
 
@@ -75,12 +76,15 @@ Artifact   artifactId · name? · description? · parts · metadata?
 Part       text | raw | url | data (+ filename/mediaType/metadata)
 ```
 
-Task state 原样使用:
+TaskState 原样使用。ProtoJSON wire 值是官方 proto 定义的完整符号:
 
 ```text
-UNSPECIFIED · SUBMITTED · WORKING · INPUT_REQUIRED · AUTH_REQUIRED
-COMPLETED · FAILED · CANCELED · REJECTED
+TASK_STATE_UNSPECIFIED · TASK_STATE_SUBMITTED · TASK_STATE_WORKING
+TASK_STATE_INPUT_REQUIRED · TASK_STATE_AUTH_REQUIRED · TASK_STATE_COMPLETED
+TASK_STATE_FAILED · TASK_STATE_CANCELED · TASK_STATE_REJECTED
 ```
+
+本文后续状态机为可读性省略 `TASK_STATE_` 前缀;这是语义简称,wire/fixture 仍必须用完整符号。
 
 ### 2.3 三条 A2A 生命周期铁律
 

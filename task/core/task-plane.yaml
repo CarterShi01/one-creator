@@ -1,0 +1,20 @@
+a2a:
+  protocol_version: "1.0"
+  release: "v1.0.1"
+  release_commit: "3303592588e388e62e0f69f701af531d2f4e3991"
+  normative_proto: "https://raw.githubusercontent.com/a2aproject/A2A/v1.0.1/specification/a2a.proto"
+  sha256: "e195bf96ab630c69797851970203e1b2b6b19528f2e9803b7d904b91a5104016"
+  sdk:
+    package: "a2a-sdk"
+    version: "1.1.2"
+    requires_python: ">=3.10"
+    runtime_adopted: false
+    reason: "Brain MCP keeps Python 3.8 compatibility; the official SDK is a build-time conformance oracle only."
+
+extension:
+  uri: "https://oc.enjoyapier.cloud/extensions/task/v1"
+  schema_version: 1
+
+runtime_defaults:
+  attempt_heartbeat_sec: 120
+  attempt_lease_ttl_sec: 2700
