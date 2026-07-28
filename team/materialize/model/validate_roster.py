@@ -21,6 +21,7 @@
   7. Agent Card  —— 每张 card 具 A2A 必填(name/description/skills:list)
   8. routes 路由 scope —— 声明 routes=<selector> 的角色:selector 合法 + 去自己后非空 + 路由图无环
                           (喂 hermes-patch 0002:native decompose 只在该子树里路由)
+    9. Task Agent —— hands.yaml 的 task capability/delegate allow-list 经公共 Agent directory 闭集校验
 
 用法:python3 team/materialize/model/validate_roster.py [--regen]   # --regen 先跑 gen-profiles 再比 .gen
 """
@@ -124,6 +125,23 @@ def main():
             errs.append(f"[同源] {n}:Agent Card.description != role.description")
         if not (card.get("name") and isinstance(card.get("skills"), list)):
             errs.append(f"[A2A] {n}:Agent Card 缺 name/skills(A2A 必填)")
+
+    # 3b. Task Plane Agent identity/capability 同源:运行时只消费 materialize.api.agents(),
+    #     validator 直接调用同一公共门,不复制 capability/delegate 闭集逻辑。
+    try:
+        if TEAM not in sys.path:
+            sys.path.insert(0, TEAM)
+        from materialize import api as team_api
+        agent_directory = team_api.agents()
+        for required in ("agent://hermes", "agent://claude-code", "agent://codex"):
+            if required not in agent_directory:
+                errs.append(f"[Task Agent] 公共 Agent directory 缺 {required}")
+        for ref, descriptor in agent_directory.items():
+            capabilities = set(descriptor.get("task_capabilities") or [])
+            if "task:delegate" in capabilities and not descriptor.get("delegate_agent_refs"):
+                errs.append(f"[Task Agent] {ref} 有 task:delegate 但 allow-list 为空")
+    except Exception as e:
+        errs.append(f"[Task Agent] hands.yaml Task capability 声明无效:{e}")
 
     # 4b. 硬轴显式必填(ADR 0045 防漂移):axes 声明的每个硬轴必须在每个 role/resource 的 labels 里
     #     显式出现,不许靠 defaults 继承 —— 继承硬轴=漂移向量(同 cc-plugin hand:'*' bug 根)。

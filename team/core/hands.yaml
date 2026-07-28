@@ -25,6 +25,9 @@
 #   invoke.local     本地 exec 模板(${dir}=config-dir,${brief}=任务简报,${mode}=权限档)
 #   invoke.remote    跨机调用(远程手桥;见 docs/remote-hand-bridge.md)
 #   permission_modes 引擎自身权限档(映射 L6 裁决)
+#   task             Task Plane 权力声明:
+#                      capabilities ∈ task:create-self|task:delegate|task:orchestrate
+#                      delegate_to = AgentRef allow-list;["*"] 由 Team public API 展开为其它已声明 Agent
 #   routing          choose-engine 何时选它
 #   caveat           坑
 #
@@ -50,6 +53,9 @@ hands:
   # hermes-adapter 的投影器 = gen-profiles.py(把 A2A descriptor 渲染成 profile.yaml.description + config.overrides)。
   hermes:
     status: active
+    task:
+      capabilities: [task:create-self, task:delegate, task:orchestrate]
+      delegate_to: ["*"]
     binary: hermes
     config_dir_env: HERMES_HOME
     profile_root: hermes-home/profiles/<role>
@@ -99,6 +105,9 @@ hands:
 
   claude-code:
     status: active
+    task:
+      capabilities: [task:create-self, task:delegate]
+      delegate_to: [agent://codex]
     binary: claude
     config_dir_env: CLAUDE_CONFIG_DIR
     profile_root: hermes-home/profiles/<role>/claude-code
@@ -201,6 +210,9 @@ hands:
         name: pm-skills-marketplace
   codex:
     status: planned   # 2026-07-03 落点改 Mac(创始人机,核心 tailnet 内);席位已建(dev-codex/code-reviewer-codex),Mac onboarding 跑通后翻 active
+    task:
+      capabilities: [task:create-self]
+      delegate_to: []
     binary: codex
     config_dir_env: CODEX_HOME
     profile_root: hermes-home/profiles/<role>/codex

@@ -10,8 +10,8 @@ last_reconciled: "2026-07-28"
 
 # Task Plane
 
-> **状态:P0-P4 已实施到 scoped Brain MCP binding,尚未部署到生产实例。** P4 默认只启 direct
-> Task,backend 写路径等 P6 adapter;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
+> **状态:P0-P5 已实施到 scoped Brain MCP binding + 无 Hermes self/peer E2E,尚未部署到生产实例。**
+> backend 写路径等 P6 adapter;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
 > Cockpit `RunProjection` 运行。
 
 ## 0. 一页结论

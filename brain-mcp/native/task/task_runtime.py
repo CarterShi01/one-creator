@@ -66,18 +66,24 @@ class TaskScope:
 
         capabilities = set()
         if effective_agent:
-            capabilities.add(policy.CREATE_SELF)
-            if (authority.agents.get(effective_agent) or {}).get("is_orchestrator"):
-                capabilities.update({policy.DELEGATE, policy.ORCHESTRATE})
+            capabilities.update((authority.agents.get(effective_agent) or {}).get("task_capabilities") or [])
         if cockpit:
             capabilities.update({policy.DELEGATE, policy.ORCHESTRATE})
 
-        delegate_agents = _refs(environment.get("OC_TASK_DELEGATE_AGENT_REFS"))
-        if not delegate_agents and (cockpit or policy.ORCHESTRATE in capabilities):
-            delegate_agents = frozenset(authority.agents)
-        coordinators = _refs(environment.get("OC_TASK_COORDINATOR_AGENT_REFS"))
-        if not coordinators and (cockpit or policy.ORCHESTRATE in capabilities):
-            coordinators = frozenset(authority.coordinators)
+        declared_delegates = frozenset(
+            (authority.agents.get(effective_agent) or {}).get("delegate_agent_refs") or [])
+        if cockpit:
+            declared_delegates = frozenset(authority.agents)
+        configured_delegates = _refs(environment.get("OC_TASK_DELEGATE_AGENT_REFS"))
+        if configured_delegates - declared_delegates:
+            raise ValidationError("OC_TASK_DELEGATE_AGENT_REFS exceeds Team authority")
+        delegate_agents = configured_delegates or declared_delegates
+        declared_coordinators = frozenset(authority.coordinators) \
+            if (cockpit or policy.ORCHESTRATE in capabilities) else frozenset()
+        configured_coordinators = _refs(environment.get("OC_TASK_COORDINATOR_AGENT_REFS"))
+        if configured_coordinators - declared_coordinators:
+            raise ValidationError("OC_TASK_COORDINATOR_AGENT_REFS exceeds Team authority")
+        coordinators = configured_coordinators or declared_coordinators
         # P4 ships direct Tasks only. An Infra declaration does not make an adapter executable.
         # P6 must explicitly enable each implemented backend ref.
         backends = _refs(environment.get("OC_TASK_ENABLED_BACKEND_REFS"))

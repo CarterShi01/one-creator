@@ -8,7 +8,7 @@
 
 ---
 
-## Task Plane(ADR 0077 · P1-P4 已落,尚未部署)
+## Task Plane(ADR 0077 · P1-P5 已落,尚未部署)
 
 - **A2A-native Task Plane 运行层待实施**:P0 已完成架构冻结——Task 升一级协议域,A2A 1.0 core
   原样采用,Brain MCP 承载 runtime(不新建服务),平级 Agent 的 self/peer 路径与 Hermes 可选协调并存,
@@ -21,8 +21,10 @@
   Artifact ref 门与 backup/restore/doctor。P4 已注册 scoped
   `task_send/get/list/cancel + claim/report/complete/artifact`,Team Agent authority、worker 失明、
   v1→v2 Store migration 与 A2A wire 门均有自测;backend 默认关闭。代码尚未部署到 Brain 实例。
-  状态:P0-P4 完成·P5 待开工 · 归属:architect/dev · 堵点:先证明无 Hermes 的 self/peer 主路 ·
-  下一步:P5 做 direct self + peer delegation E2E、follow-up/retry 新 Task 与 Brain restart 恢复 ·
+  P5 以 Team 声明的 Agent capability 跑通 Claude Code self、Claude Code→Codex peer delegation、
+  follow-up 新 Task/同 context 并行、旧终态不可回生、Brain restart 幂等恢复;测试硬阻断 hermes_cli。
+  状态:P0-P5 完成·P6 待开工 · 归属:architect/dev · 堵点:Hermes binding saga/legacy coexistence ·
+  下一步:P6 经唯一 Hermes 反腐层实现 find_by_created_by + Task↔Card 可恢复 binding,再开 backend 写路径 ·
   引用:[`docs/design/task-plane.md`](design/task-plane.md)、
   [ADR 0077](adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md)、
   [`docs/briefs/task-plane-spec-and-implementation-plan.md`](briefs/task-plane-spec-and-implementation-plan.md)。
