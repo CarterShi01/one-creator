@@ -380,7 +380,7 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入,准入清单/快照/applier 都在这里面了
-      - ./infra:/one-creator/infra:ro             # snapshot 的 health/infra adapter 经 infra/api.py 读 core + infra-ops 状态
+      - ./infra:/one-creator/infra                # ★RW:founder 显式 infra-manager 模式写 Infra as-code;thin 面仍 ro
       - ./project:/one-creator/project:ro         # 快照读声明层;打工面无 DECLARE → 只读(ADR 0009 单写者)
       - ./goal:/one-creator/goal:ro               # 同上
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)

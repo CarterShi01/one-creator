@@ -2,10 +2,10 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 111,
-    "roles": 38,
+    "resources": 112,
+    "roles": 39,
     "by_kind": {
-      "skill": 38,
+      "skill": 39,
       "mcp": 22,
       "cc-plugin": 38,
       "command": 4,
@@ -474,6 +474,31 @@
       "health": [],
       "consumers_direct": [
         "team-builder"
+      ],
+      "consumers_inherited": []
+    },
+    {
+      "name": "infra-ops-lifecycle",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "meta"
+      },
+      "does": "Infra 管理全生命链路:识别 Machine/Hand/Component → 经 infra.api 读现状 → 改 core 声明 → validate/gen-system-view → doctor/恢复建议。infra-manager 角色用,复用既有 infra-ops,不新造控制面。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "infra-manager"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "infra-manager"
       ],
       "consumers_inherited": []
     },
@@ -3593,6 +3618,20 @@
         "mcp": [
           "workflow-ops"
         ],
+        "cc-plugin": []
+      }
+    },
+    {
+      "name": "infra-manager",
+      "division": "meta",
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "does": "基础设施管理者(Infra 全生命链路唯一对话入口):盘点 Machine/Hand/Component → 改 infra/core 声明 → 校验 schema/跨引用 → 更新全景 → doctor/恢复建议;【交付物】Infra as-code 变更 + 校验/体检报告 + 恢复路径;【不做】管理 Team Agent/Engine(team-builder 的活)/ 干业务任务 / 未经明确要求执行 up·deploy·恢复·push / 写入凭证与私有地址",
+      "resources": {
+        "skill": [
+          "infra-ops-lifecycle"
+        ],
+        "mcp": [],
         "cc-plugin": []
       }
     },

@@ -118,6 +118,13 @@ resources:
     project: '*'
     division: meta
   description: 团队能力全生命链路:搜内部(读实时 roster/咨询)→搜外部→评估复用业界vs自写→写/取→安装→部署(install-team/project.sh)→体检(checkup)→维护/合并/下线。串既有工具,不重写。team-builder 角色用。本地自建 skill。
+- name: infra-ops-lifecycle
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: Infra 管理全生命链路:识别 Machine/Hand/Component → 经 infra.api 读现状 → 改 core 声明 → validate/gen-system-view → doctor/恢复建议。infra-manager 角色用,复用既有 infra-ops,不新造控制面。
 - name: learn-from-agency-agents
   labels:
     kind: skill

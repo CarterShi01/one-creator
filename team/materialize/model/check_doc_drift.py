@@ -39,6 +39,8 @@ ACTIVE_DOCS = [
     "team/team-ops/methodology/STEWARDSHIP.md",
     "team/core/skills/team-ops-lifecycle.md",
     "team/core/roles/team-builder.md",
+    "team/core/skills/infra-ops-lifecycle.md",
+    "team/core/roles/infra-manager.md",
     "team/materialize/compile/cc/README.md",
 ]
 

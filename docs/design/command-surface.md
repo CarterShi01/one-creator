@@ -30,6 +30,20 @@ last_reconciled: "2026-07-28"
 > 本章聚焦干活面(/team /work)的机制;四轴正交基的完整论证见 [`interaction-alignment.md`](interaction-alignment.md) §4。
 > 治理全局 roster 走"跟 team-builder 聊"(大脑侧)。
 
+### 0.1 大脑侧管理入口统一为 profile
+
+管理系统本身不继续增加 slash 命令;按被管理对象进入具名 profile:
+
+| Profile | 管理对象 | 能力边界 |
+|---|---|---|
+| `team-builder` | Team 角色/Agent/Engine/资源 | 可写 Team as-code,调用 team-ops |
+| `workflow-builder` | 声明式 workflows | 可写 workflow as-code,调用 workflow-ops |
+| `infra-manager` | Machine/Hand/Component 与恢复声明 | founder 在 Cockpit 显式选择后可直接写 Infra as-code;也可在 Hermes WebUI 使用 |
+| `project-learner` | 项目组合与注意力错配 | 只诊断/建议,零写能力 |
+
+入口统一为 profile:Cockpit 固定模式或 `hermes -p <profile> chat`。自动分诊只会走零绑定咨询 profile;
+`infra-manager` 必须由 founder 显式选择“管理基建”,不会从普通问答自动升级成写操作。
+
 ## 1. Task Plane 目标命令(P0,未实施)
 
 | 用法 | 语义 | 能力 |

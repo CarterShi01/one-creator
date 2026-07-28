@@ -93,6 +93,10 @@ infra/
 - **④ `infra/infra-ops/doctor.py`(校验)**:对统一资源逐条查现实(`docker ps`/`crontab -l`/
   `hermes gateway list`/备份 commit 年龄/端口探活/env-map 对照),漂移即红 + lark 告警。
   **Phase 0 的 9 天停摆,在此设计下 = doctor 首日一行红。**
+- **⑤ `infra-manager`(人机管理入口)**:创始人通过 profile 管理 Machine/Hand/Component;
+  profile 编辑 core 声明并调用上述确定性工具。`infra-ops` 是工具层与 break-glass,不是另一套管理入口。
+  founder 可在 Cockpit 显式管理模式直接调用,也可在 Hermes WebUI 使用;普通问答不会自动路由到它。
+  它不取代 devops 的生产部署/事故执行。
 
 > 与学习环心跳(ADR 0056)的分工:心跳保持独立(看门狗不与被看者同调度器);doctor 是更宽的日常全层体检。
 

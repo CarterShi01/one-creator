@@ -114,6 +114,11 @@ profile_ask(profile: str, task: str, scope: dict|None, verbatim: str|None) -> di
 | `team-consult` | hermes | `{}` | ✅ |
 | `team-discuss` | hermes | `{}` | ⚪ 可入,但它是**议事主持**(要 panel、要多轮),不适合单次问答 |
 | `team-builder` | hermes | 7 skill + `team-ops` MCP | ❌ |
+| `infra-manager` | hermes | `infra-ops-lifecycle` skill | 管理模式专用;仅显式 `manage`,可写 Infra as-code |
+
+> **权限口径修正(2026-07-29):**“展开后零资源”只表示没有 roster 绑定,不等于 Hermes 原生
+> terminal/file toolset 被物理禁用。founder-only Cockpit 接受这条信任边界:自动分诊只能选咨询集合;
+> `infra-manager/manage` 必须由 founder 显式选择。Partner 不能进入任何 profile 模式。
 
 **绝不让 LLM 自由指定 profile** —— 否则提示注入可以让它派给 `cto`
 (能拆卡派活 = 权限放大)。白名单是常量,不是参数。

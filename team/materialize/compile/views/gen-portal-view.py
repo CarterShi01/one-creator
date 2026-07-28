@@ -27,6 +27,17 @@ import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源;AD
 import roster_resolver as rres  # noqa: E402
 
 
+def _existing_runtime_field(name):
+    """运行态源不可达时保留上次投影。不可达不是已知为空。"""
+    path = os.path.join(TEAM, ".gen", "portal.json")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+        value = data.get(name)
+        return value if isinstance(value, list) else []
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _toks(s):
     return {t for t in re.split(r"[-_]", (s or "").lower()) if len(t) > 2}
 
@@ -53,11 +64,11 @@ def _candidates(res_names):
     home = oc_paths.resolve_hermes_home(TEAM)
     led = oc_paths.oc_ledger(home, ".oc-candidates.json")
     if not os.path.isfile(led):
-        return []
+        return _existing_runtime_field("candidates")
     try:
         data = json.load(open(led, encoding="utf-8"))
     except Exception:  # noqa: BLE001
-        return []
+        return _existing_runtime_field("candidates")
     out = []
     for e in data if isinstance(data, list) else []:
         if not isinstance(e, dict) or not e.get("skill"):
@@ -92,11 +103,11 @@ def _suggestions():
     台账 = projects/one-creator/.oc-suggestions.json(见 oc_paths,与 _candidates 同源解析)。门户只读。"""
     led = oc_paths.oc_ledger(oc_paths.resolve_hermes_home(TEAM), ".oc-suggestions.json")
     if not os.path.isfile(led):
-        return []
+        return _existing_runtime_field("suggestions")
     try:
         data = json.load(open(led, encoding="utf-8"))
     except Exception:  # noqa: BLE001
-        return []
+        return _existing_runtime_field("suggestions")
     return [e for e in (data if isinstance(data, list) else []) if isinstance(e, dict) and e.get("id")]
 
 

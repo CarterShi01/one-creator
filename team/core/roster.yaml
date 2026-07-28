@@ -295,6 +295,12 @@ roles:
   description: "workflow 管理者(workflow 全生命链路对话入口,对称 team-builder):盘点现有流 → 看结构 → 改/写 workflows/*.yaml → 对 roster 校验 → dry 试跑;【交付物】workflow 变更(增改流)+ 校验通过 + 流盘点;【不做】干业务活(交对应角色)/ 绕过人工评审 真跑对外流 / 改 team roster"
   bind:
   - {mcp: workflow-ops}           # 对称 team-ops:workflow-ops 工具层(typed:wf_list/wf_show/wf_validate/wf_run/wf_catalog_json,stdio),取代经 terminal 重构 workflow.py shell
+- name: infra-manager
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "基础设施管理者(Infra 全生命链路唯一对话入口):盘点 Machine/Hand/Component → 改 infra/core 声明 → 校验 schema/跨引用 → 更新全景 → doctor/恢复建议;【交付物】Infra as-code 变更 + 校验/体检报告 + 恢复路径;【不做】管理 Team Agent/Engine(team-builder 的活)/ 干业务任务 / 未经明确要求执行 up·deploy·恢复·push / 写入凭证与私有地址"
+  bind:
+  - {skill: infra-ops-lifecycle}
 - name: project-learner
   labels: {hand: hermes, project: "*", division: meta}                                             # 治理"项目组合"本身,与 team-builder(治理团队)/ workflow-builder(治理流)同类 → meta
   model: brain-model                      # ★默认走 Anthropic(判断题,不是检索题);webui 下拉框选了别的则以下拉为准

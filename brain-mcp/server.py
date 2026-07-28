@@ -118,9 +118,7 @@ if PERSONA.TEAM_INTENTS <= _surface:
 # 实现复用 intent/control/appliers.py 的 applier,bus 路径与隧道路径共用一份。
 if PERSONA.DECLARE <= _surface:
     declare_api.register(mcp, io=_io, persona=_per)
-# 咨询面(ADR 0075):profile_ask —— 同步借一个**零写工具的治理型 profile** 问一次。
-# ★ register() 里有**导入期能力闸断言**:白名单里的 profile 一旦被绑了写工具,
-#    服务直接起不来 —— 安全条件不能靠人记得。
+# 具名 profile 面(ADR 0075):只读咨询 + 显式管理;profile/task/resource 闭集在 register() 校验。
 if PERSONA.CONSULT <= _surface:
     profile_ask.register(mcp, io=_io, persona=_per)
 if PERSONA.DEMOTED <= _surface:

@@ -5,6 +5,9 @@
 
 所有代码只经 [`api.py`](api.py) 读取声明;运维命令集中在 `infra-ops/`,不存在 `materialize/`。
 
+日常管理入口是 `infra-manager`:founder 可从 Cockpit 显式“管理基建”直接调用,或用
+`hermes -p infra-manager chat`。profile 读取/修改声明并调用确定性工具;`infra-ops/` 只作工具层与 break-glass。
+
 > ★下方全景自动生成★(`infra/infra-ops/gen-system-view.py`,勿手编)= `infra/api.py` 统一资源投影。
 > 模型见 [`../docs/design/system-topology.md`](../docs/design/system-topology.md);体检 `infra/infra-ops/doctor.py`。
 

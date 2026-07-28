@@ -72,9 +72,8 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
 DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert", "area_upsert"})
 
-# 咨询面(ADR 0075):**同步**借一个具名 profile 的身份问一次,直接回答案。座舱专属。
-# 它只能唤醒**零写工具的治理型 profile**(profile_ask.ALLOWED_PROFILES,导入期断言守)——
-# 同步调用没有“建卡”那道异步建卡缓冲,唯一能兜住提示注入的是能力闸。
+# 具名 profile 分发面(ADR 0075):咨询 profile 只读;管理 profile 仅显式模式可写。座舱专属。
+# profile/task/resource 三个闭集由 profile_ask 导入期断言守。
 CONSULT = frozenset({"profile_ask"})
 
 # Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。读写都只给 founder 座舱。
