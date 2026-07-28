@@ -136,6 +136,43 @@ def boards(raw):
     return {str(k)[:64]: board_state(v) for k, v in (raw or {}).items()}
 
 
+# ── 活跃 Runs(Hermes kanban 只读投影)────────────────────────────────────────
+RUN_STATUS = frozenset(("running", "ready", "blocked"))
+RUN_HOLDER = frozenset(("human", "system", "external", "unknown"))
+
+
+def run_item(raw):
+    """一条 native run → metadata-only 快照。正文/result/event payload 一律不出。"""
+    r = raw or {}
+    status = str(r.get("status") or "")
+    holder = str(r.get("holder") or "unknown")
+    event_raw = r.get("last_event") if isinstance(r.get("last_event"), dict) else None
+    event_out = None
+    if event_raw:
+        event_out = {
+            "id": int(event_raw.get("id")),
+            "kind": str(event_raw.get("kind") or "")[:40],
+            "created_at": _ts(event_raw.get("created_at")),
+        }
+    run_id = r.get("run_id")
+    return {
+        "board": str(r.get("board") or "")[:64],
+        "card_id": int(r.get("card_id")),
+        "run_id": int(run_id) if run_id is not None else None,
+        "title": str(r.get("title") or "")[:160],
+        "assignee": str(r.get("assignee") or "")[:80] or None,
+        "status": status if status in RUN_STATUS else "unknown",
+        "holder": holder if holder in RUN_HOLDER else "unknown",
+        "depends_on": [int(x) for x in (r.get("depends_on") or [])][:100],
+        "last_event": event_out,
+    }
+
+
+def runs(raw):
+    """Runs 源不可达由 snapshot 省略该键;已知为空才输出 `[]`。"""
+    return [run_item(item) for item in (raw or [])][:500]
+
+
 # ── 健康 ────────────────────────────────────────────────────────────────────
 def health_component(name, comp, state, detail):
     return {

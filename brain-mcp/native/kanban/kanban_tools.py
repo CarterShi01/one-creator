@@ -339,6 +339,70 @@ def awaiting_hand(board=None, db_path=None, limit=50):
                             "run_id": getattr(t, "current_run_id", None)})
     return {"board": _label(board, db_path), "count": len(out), "awaiting": out[:limit]}
 
+
+def active_runs(board=None, db_path=None, limit=500):
+    """Cockpit 的**只读运行投影源**:活跃卡 + run 租约 + 依赖 + 最近真实事件。
+
+    这不是第二套 Run 状态机。每一项都直接来自 Hermes 的 `tasks` / `task_links` /
+    `task_events`;本函数不建表、不写状态、不解释正文。`holder` 只按结构事实判:
+
+    - blocked → human(确实需要人给信息/方向)
+    - running 且外部手/bridge → external
+    - running 或 ready 的其余项 → system
+
+    拿不到就由上层 probe 标源失败,不把未知编码成空列表。
+    """
+    import team_tools as TEAM
+
+    statuses = ("running", "ready", "blocked")
+    out = []
+    with _open(board, db_path) as conn:
+        tasks = []
+        for status in statuses:
+            tasks.extend(kb.list_tasks(conn, status=status, limit=limit))
+
+        task_ids = [int(task.id) for task in tasks[:limit]]
+        parents_by_child = {task_id: [] for task_id in task_ids}
+        event_by_task = {}
+        if task_ids:
+            marks = ",".join("?" for _ in task_ids)
+            for row in conn.execute(
+                    f"SELECT parent_id, child_id FROM task_links "
+                    f"WHERE child_id IN ({marks}) ORDER BY child_id, parent_id",
+                    task_ids).fetchall():
+                parents_by_child[int(row["child_id"])].append(int(row["parent_id"]))
+            for row in conn.execute(
+                    "SELECT e.id, e.task_id, e.kind, e.created_at FROM task_events e "
+                    "JOIN (SELECT task_id, MAX(id) AS id FROM task_events "
+                    f"WHERE task_id IN ({marks}) GROUP BY task_id) latest "
+                    "ON latest.id=e.id ORDER BY e.task_id",
+                    task_ids).fetchall():
+                event_by_task[int(row["task_id"])] = row
+
+        for task in tasks[:limit]:
+            parents = parents_by_child[int(task.id)]
+            event = event_by_task.get(int(task.id))
+            skills = list(getattr(task, "skills", None) or [])
+            external = (BRIDGE_SKILL in skills
+                        or (task.assignee and TEAM.role_executor(task.assignee) is not None))
+            holder = ("human" if task.status == "blocked" else
+                      "external" if task.status == "running" and external else
+                      "system")
+            out.append({
+                "board": _label(board, db_path),
+                "card_id": int(task.id),
+                "run_id": getattr(task, "current_run_id", None),
+                "title": task.title,
+                "assignee": task.assignee,
+                "status": task.status,
+                "holder": holder,
+                "depends_on": parents,
+                "last_event": ({"id": int(event["id"]), "kind": event["kind"],
+                                "created_at": event["created_at"]}
+                               if event else None),
+            })
+    return {"board": _label(board, db_path), "runs": out}
+
 # 注:不在此自建订阅。原生 Hermes 在"从某 chat 创建任务"时自动订该 chat(gateway auto-subscribe
 # on create);agent 建的卡若要订,应在建卡时用当前对话的 chat 订(编排层的事),不是这里。
 

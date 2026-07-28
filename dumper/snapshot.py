@@ -99,6 +99,7 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
     all_boards, sources["boards"] = probe(A_kanban.boards)
+    active_runs, sources["runs"] = probe(A_kanban.runs)
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
@@ -152,6 +153,9 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
         # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
     }
+    # 活跃 Run 是 Hermes card/run/event 的只读投影。源失败时省略键,不拿 [] 冒充“没有运行”。
+    if active_runs is not None:
+        snap["runs"] = W.runs(active_runs)
     # 领域层(ADR 0076)与目标层(ADR 0073)。★ 拿不到就**不出这个键**(不是 [])——
     # 缺席 = 该层尚未落地(座舱降级);空数组 = 你一个都没设(那是要报的)。
     if areas is not None:
@@ -186,7 +190,7 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "usage", "health", "infra",
+    expected = {"kanban", "boards", "runs", "usage", "health", "infra",
                 "projects", "areas", "goals", "team", "memory", "notebook", "focus"}
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
@@ -203,6 +207,20 @@ def selftest():
     pipe = W.pipeline(dirty)
     chk("卡只出五字段", set(pipe["blocked"][0]) == set(W.CARD_KEYS))
     chk("digest 的 text 不出", "text" not in pipe)
+
+    run = W.runs([{
+        "board": "b", "card_id": 7, "run_id": 11, "title": "t", "assignee": "dev",
+        "status": "running", "holder": "INVALID", "depends_on": [3],
+        "last_event": {"id": 9, "kind": "status", "created_at": "2026-07-28T01:00:00+08:00",
+                       "payload": {"secret": "SHOULD-NOT-LEAK"}},
+        "body": "正文不许出", "result": "结果正文不许出",
+    }])[0]
+    chk("run_id 保持整数且 holder 非闭集降 unknown",
+        run["run_id"] == 11 and run["holder"] == "unknown")
+    chk("Run 只出白名单字段,event payload/正文/result 不出",
+        set(run) == {"board", "card_id", "run_id", "title", "assignee", "status",
+                     "holder", "depends_on", "last_event"}
+        and set(run["last_event"]) == {"id", "kind", "created_at"})
 
     chk("成本只留数值", W.numbers_only({"a": 1, "b": "字符串不许出", "c": {"d": 2.5}})
         == {"a": 1, "c": {"d": 2.5}})

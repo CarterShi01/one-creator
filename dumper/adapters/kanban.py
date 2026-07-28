@@ -50,3 +50,14 @@ def boards(limit=200):
             "last_move_at": act.get("last_move_at"),
         }
     return out
+
+
+def runs(limit=500):
+    """全部板的活跃 Run 元数据。真相仍在 Hermes kanban,这里只读并展平。"""
+    K = _tools()
+    out = []
+    for slug in (K.known_boards() or []):
+        out.extend(K.active_runs(board=slug, limit=limit).get("runs") or [])
+        if len(out) >= limit:
+            break
+    return out[:limit]

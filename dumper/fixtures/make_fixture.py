@@ -48,6 +48,21 @@ DIGEST = {
     "text": "预渲染的中文大段,不该进快照",
 }
 
+RUNS = [
+    {"board": "one-creator", "card_id": 312, "run_id": 9012,
+     "title": "dumper 接 usage 探头", "assignee": "dev", "status": "running",
+     "holder": "external", "depends_on": [300],
+     "last_event": {"id": 4819, "kind": "discovery", "created_at": "2026-07-25T01:52:00+08:00",
+                    "payload": {"private": "不许出境"}}},
+    {"board": "one-creator", "card_id": 318, "run_id": None,
+     "title": "意图白名单补 team 分支", "assignee": "dev", "status": "ready",
+     "holder": "system", "depends_on": [], "last_event": None},
+    {"board": "one-creator", "card_id": 305, "run_id": None,
+     "title": "公网端点准入机制选型", "assignee": "architect", "status": "blocked",
+     "holder": "human", "depends_on": [299],
+     "last_event": {"id": 4817, "kind": "blocked", "created_at": "2026-07-25T01:30:00+08:00"}},
+]
+
 SWEEP = {
     "hermes": {"input_tokens": 184320, "output_tokens": 41207, "requests": 96,
                "note": "字符串不该出现在成本里"},
@@ -87,7 +102,7 @@ def build():
         "is_fixture": True,
         "applied_intents": ["it-20260725-0001"],
         "sources": {k: dict(okmeta) for k in
-                    ("kanban", "usage", "health", "team", "memory", "notebook", "focus")},
+                    ("kanban", "runs", "usage", "health", "team", "memory", "notebook", "focus")},
         "focus": {
             "main_thread": "OPC Cockpit Phase 1 落地",
             "week_top": ["M1 dumper 上脑宿主", "M3 第一屏定稿", "bus 保留策略实测"],
@@ -95,6 +110,7 @@ def build():
         },
         "decision_queue": W.decision_queue(DIGEST),
         "work_pipeline": W.pipeline(DIGEST),
+        "runs": W.runs(RUNS),
         "cost": dict(W.cost(SWEEP), _probes={"hermes": True, "gateway": False}),
         "health": {"components": comps,
                    "summary": {"total": len(comps),

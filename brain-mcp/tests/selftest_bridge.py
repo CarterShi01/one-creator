@@ -143,6 +143,33 @@ def main():
     check("hand=none(cto)的 running 卡不在 awaiting_hand",
           cp not in [x["id"] for x in K.awaiting_hand(db_path=db)["awaiting"]])
 
+        # ---- 11) Cockpit Runs 读面:仍读原生 card/run/event/task_links,不建第二套状态 ----
+        with K._open(None, db) as conn:
+          parent = kb.create_task(conn, title="Runs 父卡", assignee="dev")
+        parent_run = K.claim(parent, db_path=db)["run_id"]
+        K.complete(parent, "父卡完成", expected_run_id=parent_run, db_path=db)
+        with K._open(None, db) as conn:
+          child = kb.create_task(conn, title="Runs 外部子卡", assignee="dev",
+                         parents=[parent], skills=[bridge.BRIDGE_SKILL])
+          ready = kb.create_task(conn, title="Runs 待调度", assignee="cto")
+        child_run = K.claim(child, db_path=db)["run_id"]
+        K.emit_event(child, "status", payload={"secret": "private"}, run_id=child_run, db_path=db)
+        blocked, blocked_run = _running_card(db, title="Runs 等人")
+        K.block(blocked, "缺输入", expected_run_id=blocked_run, db_path=db)
+
+        projected = {x["card_id"]: x for x in K.active_runs(db_path=db)["runs"]}
+        check("active_runs 直接投原生整数 run_id + task_links 依赖",
+            projected[child]["run_id"] == child_run
+            and isinstance(child_run, int)
+            and projected[child]["depends_on"] == [parent], str(projected.get(child)))
+        check("active_runs 最近事件只带 id/kind/time 元数据",
+            projected[child]["last_event"]["kind"] == "status"
+            and set(projected[child]["last_event"]) == {"id", "kind", "created_at"})
+        check("active_runs holder 由结构事实确定(external/system/human)",
+            projected[child]["holder"] == "external"
+            and projected[ready]["holder"] == "system"
+            and projected[blocked]["holder"] == "human")
+
     # ---- 12) max-wait 兜底:等超 N 天无信号 → 自动 block 交回 review(假时钟,不真睡)----
     c9, r9 = _running_card(db, title="被遗忘的外包")
     clk = iter([1000.0, 1000.0 + 10 ** 9])   # start,然后一跳远超 max_wait
