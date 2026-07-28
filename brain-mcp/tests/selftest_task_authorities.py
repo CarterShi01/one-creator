@@ -33,10 +33,20 @@ def main():
     assert "agent://dev" in authority.agents
     assert "agent://hermes" in authority.agents
     assert "agent://hermes" in authority.coordinators
+    assert "hand://cc-core" in authority.hands
+    assert "hand://codex-windows-dev" in authority.hands
     assert "infra://hermes-kanban" in authority.backends
 
     metadata = authority.validate_task_metadata(_metadata(), URI)
-    assert metadata[URI]["execution"]["surfaceRef"] == "hand://claude-code/one-creator"
+    assert "surfaceRef" not in metadata[URI]["execution"]
+    authority.validate_hand_for_agent("hand://cc-core", "agent://dev")
+    assert authority.hand_surface("hand://cc-core", "project://one-creator") \
+        == "hand://cc-core/one-creator"
+    try:
+        authority.validate_hand_for_agent("hand://codex-windows-dev", "agent://dev")
+        raise AssertionError("Codex Hand must not execute a Claude Code Agent")
+    except ValidationError:
+        pass
 
     backend = _metadata()
     backend[URI]["assignedAgentRef"] = "agent://cto"

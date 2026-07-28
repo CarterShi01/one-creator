@@ -13,16 +13,16 @@ class AuthoritySnapshot:
         self.projects = {"project://%s" % item["slug"]: item for item in project_api.projects()}
         self.goals = {"goal://%s" % item["slug"]: item for item in goal_api.goals()}
         self.agents = dict(team_api.agents())
+        self.hands = {"hand://%s" % item["name"]: item for item in infra_api.hands()}
         self.coordinators = set()
         self.surfaces = set(extra_surface_refs or ())
         for ref, view in self.agents.items():
             if view.get("is_orchestrator"):
                 self.coordinators.add(ref)
-            hand = view.get("hand")
-            if hand:
-                for project_ref in self.projects:
-                    slug = project_ref[len("project://"):]
-                    self.surfaces.add("hand://%s/%s" % (hand, slug))
+        for hand_ref in self.hands:
+            for project_ref in self.projects:
+                slug = project_ref[len("project://"):]
+                self.surfaces.add("%s/%s" % (hand_ref, slug))
         self.backends = {}
         for provider in infra_api.task_backend_specs():
             self.backends[provider["ref"]] = provider
@@ -49,11 +49,9 @@ class AuthoritySnapshot:
         expected_surface = None
         if backend_ref is not None:
             expected_surface = self.backends[backend_ref]["surface_ref"]
-        else:
-            hand = (self.agents.get(assigned_ref) or {}).get("hand")
-            if hand:
-                expected_surface = "hand://%s/%s" % (hand, project_ref[len("project://"):])
         supplied_surface = execution.get("surfaceRef")
+        if backend_ref is None and supplied_surface is not None:
+            raise ValidationError("direct Task surfaceRef belongs to TaskAttempt handRef")
         if supplied_surface is not None and supplied_surface not in self.surfaces:
             raise ValidationError("surfaceRef does not resolve")
         if expected_surface is not None and supplied_surface not in (None, expected_surface):
@@ -61,3 +59,20 @@ class AuthoritySnapshot:
         if expected_surface is not None:
             execution["surfaceRef"] = expected_surface
         return metadata
+
+    def validate_hand_for_agent(self, hand_ref, agent_ref):
+        hand = self.hands.get(hand_ref)
+        if hand is None:
+            raise ValidationError("handRef does not resolve")
+        if hand.get("status") != "active":
+            raise ValidationError("handRef is not active")
+        agent = self.agents.get(agent_ref) or {}
+        if agent.get("hand") != hand.get("engine"):
+            raise ValidationError("handRef engine does not match assigned Agent")
+        return hand
+
+    def hand_surface(self, hand_ref, project_ref):
+        surface_ref = "%s/%s" % (hand_ref, project_ref[len("project://"):])
+        if surface_ref not in self.surfaces:
+            raise ValidationError("Hand surface does not resolve")
+        return surface_ref

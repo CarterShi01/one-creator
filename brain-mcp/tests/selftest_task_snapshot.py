@@ -30,8 +30,7 @@ def _metadata():
         "assignedAgentRef": "agent://dev-codex",
         "coordinatorRef": None,
         "dependencyTaskRefs": [],
-        "execution": {"mode": "self", "backendRef": None, "nativeRefs": [],
-                      "surfaceRef": "hand://codex/one-creator"},
+        "execution": {"mode": "self", "backendRef": None, "nativeRefs": []},
     }}
 
 
@@ -51,6 +50,9 @@ def main():
         {"messageId": "snapshot-task", "role": "ROLE_USER",
          "parts": [{"text": "private request body"}]},
         _metadata())
+    store.claim(
+        task["id"], "agent://dev-codex", "hand://codex-windows-dev",
+        "hand://codex-windows-dev/one-creator", task["revision"])
     read_store = TaskStore.open_existing(store.path)
     assert read_store._read_only is True
     raw = task_source.brain(store=read_store)
@@ -58,6 +60,10 @@ def main():
     assert len(projected) == 1 and projected[0]["id"] == task["id"]
     assert projected[0]["contextId"] == task["contextId"]
     assert projected[0]["artifacts"] == []
+    assert projected[0]["attempt"]["executorRef"] == "agent://dev-codex"
+    assert projected[0]["attempt"]["handRef"] == "hand://codex-windows-dev"
+    assert "surfaceRef" not in projected[0]["metadata"][EXTENSION_URI]["execution"]
+    assert "lease" not in str(projected[0]["attempt"]).lower()
     assert "history" not in projected[0] and "revision" not in projected[0]
     assert "private request body" not in str(projected)
 
@@ -66,7 +72,7 @@ def main():
     dirty["metadata"] = dict(dirty["metadata"], secret="SHOULD-NOT-LEAK")
     clean = egress.task_item(dirty)
     assert "SHOULD-NOT-LEAK" not in str(clean)
-    assert set(clean) == {"id", "contextId", "status", "metadata", "artifacts",
+    assert set(clean) == {"id", "contextId", "status", "metadata", "artifacts", "attempt",
                           "evidenceRefs", "legacy", "updatedAt"}
 
     legacy_task = {
@@ -103,9 +109,11 @@ def main():
     duplicate_brain["_snapshot"] = {
         "legacy": False, "evidenceRefs": [],
         "binding": {"native_ref": "kanban://one-creator/7"},
+        "attempt": None,
     }
     duplicate_legacy = dict(legacy_task)
-    duplicate_legacy["_snapshot"] = {"legacy": True, "evidenceRefs": [], "binding": None}
+    duplicate_legacy["_snapshot"] = {
+        "legacy": True, "evidenceRefs": [], "binding": None, "attempt": None}
     deduped = egress.tasks([duplicate_brain, duplicate_legacy])
     assert [item["id"] for item in deduped] == ["task_authoritative"]
 

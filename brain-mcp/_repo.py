@@ -56,8 +56,8 @@ def ensure_materialize_state():
 
 
 def ensure_infra_ops():
-    if not _add(REPO, "infra", "ops"):
-        raise RuntimeError("infra/ops 不存在")
+    if not _add(REPO, "infra", "infra-ops"):
+        raise RuntimeError("infra/infra-ops 不存在")
 
 
 def task_api():
@@ -130,8 +130,4 @@ def team_api():
 
 
 def infra_api():
-    return _public_api("oc_infra_api", "infra", "ops", "api.py")
-
-
-def system_yaml():
-    return os.path.join(REPO, "infra", "system.yaml")
+    return _public_api("oc_infra_api", "infra", "api.py")

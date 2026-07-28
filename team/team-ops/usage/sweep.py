@@ -11,7 +11,7 @@
 用法:
   python3 team/team-ops/usage/sweep.py            # 扫一轮所有 pull 探头(并落盘供座舱读)
   python3 team/team-ops/usage/sweep.py --selftest
-cron(agent 容器,或宿主):见 infra/system.yaml 的 usage-sweep 组件。
+cron(agent 容器,或宿主):见 infra/core/components.yaml 的 usage-sweep 组件。
 """
 import json
 import os

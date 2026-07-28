@@ -3,6 +3,7 @@
 
 import copy
 import os
+import shutil
 import sys
 import tempfile
 
@@ -11,12 +12,15 @@ import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+from infra import api as infra_api  # noqa: E402
 import infra_view  # noqa: E402
 import task_backend_resolver as resolver  # noqa: E402
-import validate_system  # noqa: E402
+import validate  # noqa: E402
 
 BRAIN_GATE = os.path.join(REPO, "brain-mcp", "gate")
 if BRAIN_GATE not in sys.path:
@@ -24,16 +28,17 @@ if BRAIN_GATE not in sys.path:
 import egress  # noqa: E402
 
 
-def _write(document):
+def _write(model):
     directory = tempfile.mkdtemp()
-    path = os.path.join(directory, "system.yaml")
-    with open(path, "w", encoding="utf-8") as stream:
-        yaml.safe_dump(document, stream, sort_keys=False)
-    return path
+    for stem in ("machines", "hands", "components"):
+        shutil.copy(os.path.join(REPO, "infra", "core", "%s.schema.json" % stem), directory)
+        with open(os.path.join(directory, "%s.yaml" % stem), "w", encoding="utf-8") as stream:
+            yaml.safe_dump({"schema_version": 1, stem: model.get(stem) or []}, stream, sort_keys=False)
+    return directory
 
 
 def main():
-    errors = validate_system.check()
+    errors = validate.check()
     assert not errors, errors
     provider = resolver.resolve_task_backend(
         "infra://hermes-kanban", required_capabilities=("submit", "events"))
@@ -58,7 +63,7 @@ def main():
     )
     assert provider["health"] == "red"
 
-    document = validate_system.load_system()
+    document = infra_api.model()
     backend_component = next(c for c in document["components"] if c["name"] == "hermes-kanban")
     for field, value in (
         ("driver", "not-registered"),
@@ -68,20 +73,26 @@ def main():
         bad = copy.deepcopy(document)
         target = next(c for c in bad["components"] if c["name"] == backend_component["name"])
         target["task_backend"][field] = value
-        assert validate_system.check(_write(bad)), field
+        assert validate.check(_write(bad)), field
 
     unknown_surface = copy.deepcopy(document)
     target = next(c for c in unknown_surface["components"] if c["name"] == "hermes-kanban")
     target["task_backend"]["surface_ref"] = "hermes-webui://unknown"
-    assert any("undeclared" in error for error in validate_system.check(_write(unknown_surface)))
+    assert any("undeclared" in error for error in validate.check(_write(unknown_surface)))
 
     missing_dependency = copy.deepcopy(document)
     target = next(c for c in missing_dependency["components"] if c["name"] == "hermes-kanban")
     target["depends_on_refs"].append("infra://missing")
-    assert any("unknown component" in error for error in validate_system.check(_write(missing_dependency)))
+    assert any("unknown Component" in error for error in validate.check(_write(missing_dependency)))
 
     fixture = {
-        "meta": {"project": "fixture", "note": "provider health"},
+        "machines": [{
+            "name": "fixture-host", "title": "Fixture Host", "description": "test",
+            "platform": "linux", "machine_type": "virtual", "layer": "host", "area": "x",
+            "trust_zone": "test", "declared_in": "fixture", "critical": False,
+            "doctor": {"check": "declared"}, "recovery": {"how": "restore", "data": "none"},
+        }],
+        "hands": [],
         "components": [
             {"name": "dep", "layer": "host", "area": "x", "category": "mechanism",
              "domain": "runtime-substrate", "critical": False, "doctor": {"check": "path:nope"},

@@ -26,7 +26,8 @@ def legacy(limit=500, adapter=None, authority=None):
             continue
         seen_boards.add(board)
         for task in backend.legacy_tasks(board, project_ref):
-            task["_snapshot"] = {"evidenceRefs": [], "binding": None, "legacy": True}
+            task["_snapshot"] = {
+                "evidenceRefs": [], "binding": None, "attempt": None, "legacy": True}
             tasks.append(task)
             if len(tasks) >= maximum:
                 return tasks

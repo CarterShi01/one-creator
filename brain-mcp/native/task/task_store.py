@@ -24,7 +24,7 @@ from task_errors import Conflict, NotAllowed, StoreCorrupt, TaskNotFound, Valida
 task_api = _repo.task_api()
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 EXTENSION_URI = task_api.EXTENSION_URI
 TERMINAL_STATES = frozenset({
     "TASK_STATE_COMPLETED",
@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS task_attempts (
     id TEXT PRIMARY KEY,
     task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     executor_ref TEXT NOT NULL,
+    hand_ref TEXT,
     state TEXT NOT NULL,
     lease_hash TEXT NOT NULL,
     revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
@@ -291,12 +292,17 @@ class TaskStore:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA synchronous=FULL")
             current = connection.execute("PRAGMA user_version").fetchone()[0]
-            if current not in (0, 1, SCHEMA_VERSION):
+            if current not in (0, 1, 2, SCHEMA_VERSION):
                 raise StoreCorrupt("unsupported Task Store schema version %s" % current)
             if current == 1:
                 connection.execute("ALTER TABLE task_messages ADD COLUMN extensions TEXT")
                 connection.execute("ALTER TABLE task_messages ADD COLUMN reference_task_ids TEXT")
             connection.executescript(_SCHEMA)
+            if current in (1, 2):
+                attempt_columns = {
+                    row[1] for row in connection.execute("PRAGMA table_info(task_attempts)")}
+                if "hand_ref" not in attempt_columns:
+                    connection.execute("ALTER TABLE task_attempts ADD COLUMN hand_ref TEXT")
             connection.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
         finally:
             connection.close()
@@ -470,6 +476,21 @@ class TaskStore:
                     "SELECT * FROM task_bindings WHERE task_id IN (%s)" % marks, ids
                 ).fetchall()
             }
+            attempts = {}
+            for row in connection.execute(
+                    "SELECT id,task_id,executor_ref,hand_ref,state,started_at,heartbeat_at,ended_at,outcome "
+                    "FROM task_attempts WHERE task_id IN (%s) ORDER BY started_at,id" % marks,
+                    ids).fetchall():
+                attempts[row["task_id"]] = {
+                    "id": row["id"],
+                    "executorRef": row["executor_ref"],
+                    "handRef": row["hand_ref"],
+                    "state": row["state"],
+                    "startedAt": row["started_at"],
+                    "heartbeatAt": row["heartbeat_at"],
+                    "endedAt": row["ended_at"],
+                    "outcome": row["outcome"],
+                }
             evidence = {task_id: [] for task_id in ids}
             for row in connection.execute(
                     "SELECT task_id,payload FROM task_events WHERE kind='backend-observed' "
@@ -484,6 +505,7 @@ class TaskStore:
                 task["_snapshot"] = {
                     "evidenceRefs": evidence[task["id"]],
                     "binding": bindings.get((task["id"], backend_ref)),
+                    "attempt": attempts.get(task["id"]),
                     "legacy": False,
                 }
             return tasks
@@ -812,8 +834,12 @@ class TaskStore:
                 raise Conflict("Task attempt lease expired")
         return attempt
 
-    def claim(self, task_id, executor_ref, expected_revision):
+    def claim(self, task_id, executor_ref, hand_ref, surface_ref, expected_revision):
         executor_ref = str(executor_ref or "").strip()
+        hand_ref = str(hand_ref or "").strip()
+        surface_ref = str(surface_ref or "").strip()
+        if not hand_ref.startswith("hand://") or not surface_ref.startswith(hand_ref + "/"):
+            raise ValidationError("direct Task claim requires a matching handRef/surfaceRef")
         now = self._clock()
         with self._transaction() as connection:
             row = self._task_row(connection, task_id)
@@ -843,20 +869,23 @@ class TaskStore:
             attempt_id = _opaque_id("attempt")
             lease_token = secrets.token_urlsafe(32)
             connection.execute(
-                "INSERT INTO task_attempts(id,task_id,executor_ref,state,lease_hash,revision,started_at,"
-                "heartbeat_at,ended_at,outcome) VALUES(?,?,?,'active',?,1,?,?,NULL,NULL)",
-                (attempt_id, task_id, executor_ref, self._lease_digest(attempt_id, lease_token), now, now),
+                "INSERT INTO task_attempts(id,task_id,executor_ref,hand_ref,state,lease_hash,revision,started_at,"
+                "heartbeat_at,ended_at,outcome) VALUES(?,?,?,?,'active',?,1,?,?,NULL,NULL)",
+                (attempt_id, task_id, executor_ref, hand_ref,
+                 self._lease_digest(attempt_id, lease_token), now, now),
             )
             message = self._status_message(
                 task_id, row["context_id"], "Task claimed.", "agent", executor_ref, "unknown",
                 {"actor": "agent", "label": "Report progress",
-                 "guide": "Heartbeat the attempt and report evidence before completing."})
+                 "guide": "Heartbeat the attempt and report evidence before completing.",
+                 "surfaceRef": surface_ref})
             revision = self._apply_status(
                 connection, row, "TASK_STATE_WORKING", message, expected_revision,
                 executor_ref, "attempt-claimed", now)
             return {
                 "task": self._row_task(connection, task_id),
                 "attemptId": attempt_id,
+                "handRef": hand_ref,
                 "leaseToken": lease_token,
                 "attemptRevision": 1,
                 "revision": revision,
@@ -1338,6 +1367,7 @@ class TaskStore:
             return
         attempt_id = str((attempt or {}).get("id") or "").strip()
         executor_ref = str((attempt or {}).get("executorRef") or "").strip()
+        hand_ref = str((attempt or {}).get("handRef") or "").strip() or None
         state = (attempt or {}).get("state")
         outcome = (attempt or {}).get("outcome")
         if not attempt_id or not executor_ref or state not in ("active", "closed"):
@@ -1354,10 +1384,10 @@ class TaskStore:
             )
             if existing is None:
                 connection.execute(
-                    "INSERT INTO task_attempts(id,task_id,executor_ref,state,lease_hash,revision,"
+                    "INSERT INTO task_attempts(id,task_id,executor_ref,hand_ref,state,lease_hash,revision,"
                     "started_at,heartbeat_at,ended_at,outcome) "
-                    "VALUES(?,?,?,'active',?,1,?,?,NULL,NULL)",
-                    (attempt_id, task_id, executor_ref, lease_hash, now, now),
+                    "VALUES(?,?,?,?,'active',?,1,?,?,NULL,NULL)",
+                    (attempt_id, task_id, executor_ref, hand_ref, lease_hash, now, now),
                 )
             elif existing["state"] == "active":
                 connection.execute(
@@ -1369,10 +1399,10 @@ class TaskStore:
             return
         if existing is None:
             connection.execute(
-                "INSERT INTO task_attempts(id,task_id,executor_ref,state,lease_hash,revision,"
+                "INSERT INTO task_attempts(id,task_id,executor_ref,hand_ref,state,lease_hash,revision,"
                 "started_at,heartbeat_at,ended_at,outcome) "
-                "VALUES(?,?,?,'closed',?,1,?,?,?,?)",
-                (attempt_id, task_id, executor_ref, lease_hash, now, now, now, outcome),
+                "VALUES(?,?,?,?,'closed',?,1,?,?,?,?)",
+                (attempt_id, task_id, executor_ref, hand_ref, lease_hash, now, now, now, outcome),
             )
         elif existing["state"] == "active":
             connection.execute(
@@ -1386,7 +1416,7 @@ class TaskStore:
         try:
             self._task_row(connection, task_id)
             rows = connection.execute(
-                "SELECT id,task_id,executor_ref,state,revision,started_at,heartbeat_at,ended_at,outcome "
+                "SELECT id,task_id,executor_ref,hand_ref,state,revision,started_at,heartbeat_at,ended_at,outcome "
                 "FROM task_attempts WHERE task_id=? ORDER BY started_at,id", (task_id,)
             ).fetchall()
             return [dict(row) for row in rows]

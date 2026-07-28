@@ -1,20 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://oc.enjoyapier.cloud/schemas/infra/system.v1.json",
-  "title": "OC Infra system declaration",
+  "$id": "https://oc.enjoyapier.cloud/schemas/infra/components.v1.json",
+  "title": "OC Infra Component declarations",
   "type": "object",
   "additionalProperties": false,
-  "required": ["meta", "components"],
+  "required": ["schema_version", "components"],
   "properties": {
-    "meta": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["project", "note"],
-      "properties": {
-        "project": {"type": "string", "minLength": 1},
-        "note": {"type": "string", "minLength": 1}
-      }
-    },
+    "schema_version": {"const": 1},
     "components": {
       "type": "array",
       "items": {"$ref": "#/$defs/component"}
@@ -41,7 +33,7 @@
         "area": {"type": "string", "minLength": 1},
         "category": {
           "type": "string",
-          "enum": ["machine", "hardware", "agent", "mechanism", "account"]
+          "enum": ["hardware", "mechanism", "account"]
         },
         "domain": {
           "type": "string",

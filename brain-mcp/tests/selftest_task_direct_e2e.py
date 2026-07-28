@@ -51,7 +51,7 @@ def _message(message_id, text):
 
 
 def _finish(runtime, task, artifact_id):
-    claim = runtime.claim(task["id"], task["revision"])
+    claim = runtime.claim(task["id"], runtime.scope.effective_hand_ref, task["revision"])
     heartbeat = runtime.report(
         task["id"], claim["attemptId"], claim["leaseToken"],
         claim["revision"], claim["attemptRevision"])
@@ -78,17 +78,21 @@ def main():
     claude = TaskRuntime.from_identity(
         "claude-principal", "worker", store=store, authority=authority,
         environ={"OC_TASK_AGENT_REF": "agent://claude-code",
+                 "OC_TASK_HAND_REF": "hand://cc-core",
                  "OC_TASK_PROJECT_REFS": PROJECT})
     codex = TaskRuntime.from_identity(
         "codex-principal", "worker", store=store, authority=authority,
         environ={"OC_TASK_AGENT_REF": "agent://codex",
+                 "OC_TASK_HAND_REF": "hand://codex-windows-dev",
                  "OC_TASK_PROJECT_REFS": PROJECT})
     founder = TaskRuntime.from_identity(
         "founder", "cockpit", store=store, authority=authority, environ={})
     assert claude.scope.effective_agent_ref == "agent://claude-code"
+    assert claude.scope.effective_hand_ref == "hand://cc-core"
     assert "task:delegate" in claude.scope.capabilities
     assert claude.scope.delegate_agent_refs == frozenset({"agent://codex"})
     assert codex.scope.effective_agent_ref == "agent://codex"
+    assert codex.scope.effective_hand_ref == "hand://codex-windows-dev"
     assert founder.scope.cockpit is True and founder.scope.allowed_backend_refs == frozenset()
 
     self_request = _message("p5-self", "Implement one direct Task without Hermes.")

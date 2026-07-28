@@ -136,7 +136,6 @@ def _direct_metadata(title="Direct dependency"):
     extension["coordinatorRef"] = None
     extension["execution"] = {
         "mode": "self", "backendRef": None, "nativeRefs": [],
-        "surfaceRef": "hand://codex/one-creator",
     }
     return metadata
 
@@ -450,12 +449,14 @@ def main():
         delegate_agent_refs=frozenset(authority.agents),
         coordinator_agent_refs=frozenset({"agent://hermes"}),
         allowed_backend_refs=frozenset({BACKEND_REF}),
-        allowed_surface_refs=frozenset(authority.surfaces), cockpit=False)
+        allowed_surface_refs=frozenset(authority.surfaces), cockpit=False,
+        effective_hand_ref="hand://hermes-core")
     hermes_runtime = TaskRuntime(
         hermes_scope, runtime_store, authority,
         backend_adapters={BACKEND_REF: runtime_adapter})
     try:
-        hermes_runtime.claim(runtime_task["id"], runtime_task["revision"])
+        hermes_runtime.claim(
+            runtime_task["id"], "hand://hermes-core", runtime_task["revision"])
         raise AssertionError("backend Task must not create a direct TaskAttempt")
     except NotAllowed:
         pass

@@ -252,6 +252,7 @@ class HermesTaskBackend:
                         urllib.parse.quote(str(board), safe="-_.~"),
                         urllib.parse.quote(str(run_id), safe="-_.~")),
                     "executorRef": "agent://hermes",
+                    "handRef": "hand://hermes-core",
                     "state": "active" if native_status in ("running", "review") else "closed",
                     "outcome": native_status if native_status not in ("running", "review") else None,
                 }

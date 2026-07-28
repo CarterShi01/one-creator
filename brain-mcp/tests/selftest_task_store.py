@@ -41,7 +41,6 @@ def _metadata(project_ref="project://one-creator", assigned="agent://dev-codex")
                 "mode": "self",
                 "backendRef": None,
                 "nativeRefs": [],
-                "surfaceRef": "hand://codex/one-creator",
             },
         }
     }
@@ -61,6 +60,16 @@ def _status(store, task, text="Still working"):
     return store._status_message(
         task["id"], task["contextId"], text, "agent", "agent://dev-codex", "unknown",
         {"actor": "agent", "label": "Continue", "guide": "Keep reporting evidence."})
+
+
+def _claim(store, task, agent_ref=None, revision=None):
+    extension = task["metadata"][URI]
+    agent_ref = agent_ref or extension["assignedAgentRef"]
+    hand_ref = "hand://hermes-core" if agent_ref == "agent://hermes" else "hand://codex-windows-dev"
+    project_slug = extension["projectRef"][len("project://"):]
+    return store.claim(
+        task["id"], agent_ref, hand_ref, "%s/%s" % (hand_ref, project_slug),
+        task["revision"] if revision is None else revision)
 
 
 class Clock:
@@ -143,9 +152,31 @@ def main():
     try:
         columns = {row[1] for row in migrated_connection.execute("PRAGMA table_info(task_messages)")}
         assert {"extensions", "reference_task_ids"} <= columns
-        assert migrated_connection.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert migrated_connection.execute("PRAGMA user_version").fetchone()[0] == 3
     finally:
         migrated_connection.close()
+
+    migration_v2_path = os.path.join(root, "migration-v2.db")
+    migration_v2 = sqlite3.connect(migration_v2_path)
+    try:
+        migration_v2.execute(
+            "CREATE TABLE task_attempts(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,"
+            "executor_ref TEXT NOT NULL,state TEXT NOT NULL,lease_hash TEXT NOT NULL,"
+            "revision INTEGER NOT NULL,started_at TEXT NOT NULL,heartbeat_at TEXT NOT NULL,"
+            "ended_at TEXT,outcome TEXT)")
+        migration_v2.execute("PRAGMA user_version=2")
+        migration_v2.commit()
+    finally:
+        migration_v2.close()
+    migrated_v2 = store_module.TaskStore(migration_v2_path)
+    migrated_v2_connection = migrated_v2._connect()
+    try:
+        attempt_columns = {
+            row[1] for row in migrated_v2_connection.execute("PRAGMA table_info(task_attempts)")}
+        assert "hand_ref" in attempt_columns
+        assert migrated_v2_connection.execute("PRAGMA user_version").fetchone()[0] == 3
+    finally:
+        migrated_v2_connection.close()
 
     lifecycle = store.create("founder", _message("msg-lifecycle"), _metadata())
     competing_messages = [
@@ -171,7 +202,7 @@ def main():
     store.cancel(lifecycle["id"], "cas-probe", expected_revision=2)
 
     lifecycle = store.create("founder", _message("msg-lifecycle-execute"), _metadata())
-    claimed = store.claim(lifecycle["id"], "agent://dev-codex", lifecycle["revision"])
+    claimed = _claim(store, lifecycle)
     assert claimed["task"]["status"]["state"] == "TASK_STATE_WORKING"
     assert claimed["revision"] == 2 and claimed["attemptRevision"] == 1
     assert "leaseToken" in claimed
@@ -241,25 +272,24 @@ def main():
     child_status = child["status"]["message"]["metadata"][URI]
     assert child_status["substate"] == "waiting-dependency"
     try:
-        store.claim(child["id"], "agent://dev-codex", child["revision"])
+        _claim(store, child)
         raise AssertionError("waiting dependency must block claim")
     except Conflict:
         pass
-    dependency_claim = store.claim(dependency["id"], "agent://dev-codex", dependency["revision"])
+    dependency_claim = _claim(store, dependency)
     store.complete(
         dependency["id"], dependency_claim["attemptId"], dependency_claim["leaseToken"], 2, 1)
     child = store.get(child["id"])
     assert child["status"]["state"] == "TASK_STATE_SUBMITTED"
     assert child["status"]["message"]["metadata"][URI]["substate"] == "queued"
-    store.claim(child["id"], "agent://dev-codex", child["revision"])
+    _claim(store, child)
 
     failed_dependency = store.create("founder", _message("msg-failed-dep"), _metadata())
     failed_child_metadata = _metadata()
     failed_child_metadata[URI]["dependencyTaskRefs"] = ["task://" + failed_dependency["id"]]
     failed_child_metadata[URI]["execution"]["mode"] = "orchestrated"
     failed_child = store.create("founder", _message("msg-failed-child"), failed_child_metadata)
-    failed_claim = store.claim(
-        failed_dependency["id"], "agent://dev-codex", failed_dependency["revision"])
+    failed_claim = _claim(store, failed_dependency)
     store.complete(
         failed_dependency["id"], failed_claim["attemptId"], failed_claim["leaseToken"], 2, 1,
         state="TASK_STATE_FAILED")
@@ -286,7 +316,7 @@ def main():
     binding = store.get_binding(backend_task["id"], "infra://hermes-kanban")
     assert binding["state"] == "pending" and binding["revision"] == 1
     try:
-        store.claim(backend_task["id"], "agent://hermes", backend_task["revision"])
+        _claim(store, backend_task, "agent://hermes")
         raise AssertionError("backend Task cannot work before binding is bound")
     except Conflict:
         pass
@@ -294,8 +324,7 @@ def main():
         backend_task["id"], "infra://hermes-kanban", "bound", 1,
         native_ref="kanban://one-creator/42", cursor="1")
     assert bound["state"] == "bound" and bound["revision"] == 2
-    backend_claim = store.claim(
-        backend_task["id"], "agent://hermes", backend_task["revision"])
+    backend_claim = _claim(store, backend_task, "agent://hermes")
     assert backend_claim["task"]["status"]["state"] == "TASK_STATE_WORKING"
     try:
         store.update_binding(backend_task["id"], "infra://hermes-kanban", "bound", 1,
@@ -347,8 +376,7 @@ def main():
     clock = Clock()
     expiring = store_module.TaskStore(os.path.join(root, "expiry.db"), clock=clock)
     expiring_task = expiring.create("founder", _message("msg-expiry"), _metadata())
-    expiring_claim = expiring.claim(
-        expiring_task["id"], "agent://dev-codex", expiring_task["revision"])
+    expiring_claim = _claim(expiring, expiring_task)
     clock.advance(store_module.ATTEMPT_LEASE_TTL_SEC + 1)
     try:
         expiring.heartbeat(
@@ -361,7 +389,7 @@ def main():
     stalled = expiring.get(expiring_task["id"])
     assert stalled["status"]["state"] == "TASK_STATE_WORKING"
     assert stalled["status"]["message"]["metadata"][URI]["substate"] == "stalled"
-    replacement = expiring.claim(stalled["id"], "agent://dev-codex", stalled["revision"])
+    replacement = _claim(expiring, stalled)
     assert replacement["attemptId"] != expiring_claim["attemptId"]
     try:
         expiring.complete(

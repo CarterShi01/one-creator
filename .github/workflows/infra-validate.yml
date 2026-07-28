@@ -1,6 +1,6 @@
 # 系统拓扑校验(ADR 0058)—— infra 三件套的 CI 半边。
 # 注:doctor 的【真体检】(docker/crontab/gateway)只能在宿主跑(host cron 每日 10:00);
-# CI 只守可离线的部分:selftest 红绿例 + system.yaml 可解析 + 全景视图 in-sync。
+# CI 只守可离线的部分:selftest 红绿例 + Infra core/API 可解析 + 全景视图 in-sync。
 name: infra-validate
 on:
   pull_request:
@@ -15,14 +15,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
       - run: pip install pyyaml jsonschema
-      - name: system schema + Task backend provider contracts
+      - name: Machine/Hand/Component schemas + cross-reference contracts
         run: |
-          python3 infra/ops/validate_system.py
-          python3 infra/ops/selftest_task_backends.py
+          python3 infra/infra-ops/validate.py
+          python3 infra/infra-ops/selftest_task_backends.py
       - name: doctor selftest(check 分发红绿例,离线)
-        run: python3 infra/ops/doctor.py --selftest
-      - name: system.yaml 可解析 + 全景视图 in-sync(生成物应已提交)
+        run: python3 infra/infra-ops/doctor.py --selftest
+      - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
         run: |
-          python3 infra/ops/gen-system-view.py
+          python3 infra/infra-ops/gen-system-view.py
           git diff --exit-code infra/README.md \
             || (echo "::error::infra/README.md 全景过期,跑 gen-system-view.py 并提交"; exit 1)

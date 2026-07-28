@@ -302,7 +302,7 @@ Truth sources:
   知识真相   = notebook(SilverBullet)/ hermes-home memory
   机会源     = idea-factory top-3 / 后续 opportunity feed
   成本源     = usage telemetry / router / logs
-  系统源     = infra/system.yaml / doctor / worker logs
+  系统源     = infra/core/ → infra/api.py / doctor / worker logs
 
 Cockpit:
   只读聚合 → 生成 read model → 动作按钮调既有入口(不直写 DB)

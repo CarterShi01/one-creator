@@ -373,7 +373,7 @@ def selftest():
 #   python3 brain-mcp/projection/snapshot.py --dry-run     # 打印快照(裸 host 也能跑)
 #
 # ⚠️ 本模块有了 `__main__` = 「裸跑会建 snapshot」的入口。
-#    `infra/ops/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
+#    `infra/infra-ops/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
 #    否则 2026-07-27 那条 fork bomb 的防线对新路径失效。
 def main(argv=None):
     import argparse

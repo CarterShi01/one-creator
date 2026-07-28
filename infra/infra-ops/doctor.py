@@ -1,28 +1,27 @@
 #!/usr/bin/env python3
-"""doctor.py — 系统漂移体检(ADR 0058)。对照 infra/system.yaml 查现实,红即 lark 告警。
+"""doctor.py — 系统漂移体检。对照 Infra core 声明查现实,红即 lark 告警。
 
-data-driven:检查逻辑全由 system.yaml 每组件的 `doctor.check` 驱动(改清单即改体检,不硬编码路径)。
+data-driven:检查逻辑全由 Machine/Hand/Component 的 `doctor.check` 驱动。
 Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
 
-check 类型(见 system.yaml 头注释):
+check 类型:
   container:<name>  host-cron:<pat>  gateway:<profile>  backup-age:<dir>:<小时>
   port:<host>:<port>  path:<相对路径>  declared(只声明不检)
 
 用法:
-  python3 infra/ops/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
-  python3 infra/ops/doctor.py --no-alert # 只打印不告警
-  python3 infra/ops/doctor.py --selftest # 离线红绿例(不碰真环境)
+    python3 infra/infra-ops/doctor.py            # 体检,红则退出 1 + lark 告警(除非 --no-alert)
+    python3 infra/infra-ops/doctor.py --no-alert # 只打印不告警
+    python3 infra/infra-ops/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
 """
 import json, os, re, sys, subprocess, time
 
-try:
-    import yaml
-except ImportError:
-    sys.exit("ERROR: 需要 PyYAML")
-
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/ops/ → 仓库根
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → 仓库根
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+
+from infra import api as infra_api  # noqa: E402
 
 
 def _sh(cmd, timeout=10):
@@ -154,7 +153,7 @@ def _self_referential(shell):
 def run_check(check, timeout_s=None):
     """→ (state, detail):state ∈ ok|red|skip。
 
-    `timeout_s`:来自 system.yaml 的**声明级**超时。不写则用 `_sh` 的 10s 默认。
+    `timeout_s`:来自 Infra core 的**声明级**超时。不写则用 `_sh` 的 10s 默认。
     为什么要可声明:38 个组件里有快有慢(`docker exec` 进另一个容器跑命令就不快),
     一刷子 10s 要么把慢的误判成红、要么为了迁就慢的把所有人都拖长。
     """
@@ -180,11 +179,10 @@ def run_check(check, timeout_s=None):
     return ("ok" if ok else "red"), detail
 
 
-def doctor(system_yaml=None, alert=True):
-    sy = system_yaml or os.path.join(REPO, "infra", "system.yaml")
-    comps = (yaml.safe_load(open(sy, encoding="utf-8")) or {}).get("components", []) or []
+def doctor(resources=None, alert=True):
+    objects = resources if resources is not None else infra_api.resources()
     reds, lines, results = [], [], {}
-    for c in comps:
+    for c in objects:
         spec = c.get("doctor") or {}
         state, detail = run_check(spec.get("check"), timeout_s=spec.get("timeout_s"))
         results[str(c.get("name"))] = {
@@ -198,10 +196,10 @@ def doctor(system_yaml=None, alert=True):
         if state == "red":
             reds.append((c, detail))
     print("\n".join(lines))
-    if system_yaml is None:          # 只有跑真 system.yaml 才落盘(selftest 用临时文件,不该污染)
+    if resources is None:          # 只有跑真 core 声明才落盘(selftest 内存对象不该污染)
         _write_state(results)
     crit_reds = [(c, d) for c, d in reds if c.get("critical")]
-    print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(comps)} 组件 · "
+    print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(objects)} 对象 · "
           f"{len(reds)} 红(其中 {len(crit_reds)} 关键)")
     if crit_reds and alert:
         msg = "🩺 系统体检告警:\n" + "\n".join(f"✗ {c['name']}: {d}" for c, d in crit_reds)
@@ -214,7 +212,6 @@ def doctor(system_yaml=None, alert=True):
 
 
 def _selftest():
-    import tempfile, json
     ok = True
 
     def chk(n, c, got=None):
@@ -223,7 +220,7 @@ def _selftest():
         ok = ok and c
 
     # check 分发:path 检真实存在的仓库文件 = ok;不存在 = red;declared = skip
-    chk("path 命中存在文件 → ok", run_check("path:infra/system.yaml")[0] == "ok")
+    chk("path 命中存在文件 → ok", run_check("path:infra/core/components.yaml")[0] == "ok")
     chk("path 缺失 → red", run_check("path:no/such/file")[0] == "red")
     chk("declared → skip", run_check("declared")[0] == "skip")
     chk("空 check → skip", run_check(None)[0] == "skip")
@@ -246,31 +243,28 @@ def _selftest():
     chk("timeout_s=1 能掐断 sleep 5(标红且 <3s 返回)",
         st == "red" and time.time() - t0 < 3, f"{time.time() - t0:.1f}s")
 
-    # ── 真 system.yaml 里不许再出现自指 check ────────────────────────────────
-    real = (yaml.safe_load(open(os.path.join(REPO, "infra", "system.yaml"), encoding="utf-8"))
-            or {}).get("components", []) or []
+    # ── 真 core 声明里不许出现自指 check ────────────────────────────────────
+    real = infra_api.resources()
     bad = [c.get("name") for c in real
            if str((c.get("doctor") or {}).get("check") or "").startswith("cmd:")
            and _self_referential(str((c.get("doctor") or {}).get("check"))[4:])]
-    chk("真 system.yaml 无自指 check", not bad, bad)
+    chk("真 Infra core 无自指 check", not bad, bad)
 
-    # 假 system.yaml:一个 critical path-red → doctor 返回 1;--no-alert 不发
-    d = tempfile.mkdtemp()
-    sy = os.path.join(d, "system.yaml")
-    yaml.safe_dump({"components": [
-        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/system.yaml"}},
+    # 内存对象:一个 critical path-red → doctor 返回 1;--no-alert 不发
+    fixture = [
+        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/core/components.yaml"}},
         {"name": "bad", "layer": "data-store", "critical": True, "doctor": {"check": "path:no/such"}},
         {"name": "noncrit", "layer": "host", "critical": False, "doctor": {"check": "path:no/such"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},
-    ]}, open(sy, "w"))
-    rc = doctor(system_yaml=sy, alert=False)
+    ]
+    rc = doctor(resources=fixture, alert=False)
     chk("critical red → doctor rc=1", rc == 1)
     # 全绿(把 bad 去掉)→ rc=0
-    yaml.safe_dump({"components": [
-        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/system.yaml"}},
+    fixture = [
+        {"name": "good", "layer": "data-store", "critical": True, "doctor": {"check": "path:infra/core/components.yaml"}},
         {"name": "declared-only", "layer": "data-store", "doctor": {"check": "declared"}},
-    ]}, open(sy, "w"))
-    chk("无 critical red → doctor rc=0", doctor(system_yaml=sy, alert=False) == 0)
+    ]
+    chk("无 critical red → doctor rc=0", doctor(resources=fixture, alert=False) == 0)
     print("\n" + ("== doctor selftest PASS ==" if ok else "== doctor selftest FAIL =="))
     return 0 if ok else 1
 

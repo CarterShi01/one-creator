@@ -34,14 +34,14 @@ last_reconciled: "2026-07-28"
 | Project | 工作归属哪里、上下文边界在哪 | 慢变声明 + 项目运行态 | `projectRef` |
 | Task | 当前具体要完成什么 | 快变有状态资源 | A2A Task authority |
 | Team | 谁能做、具有什么能力 | AgentCard/资源声明 | `assignedAgentRef/coordinatorRef` |
-| Infra | 靠什么运行、从哪里操作 | provider/健康/容量 | `backendRef/surfaceRef` |
+| Infra | 靠什么运行、从哪里操作 | Machine/Hand/provider/健康/容量 | `backendRef`;Attempt `handRef` |
 
 关系只有一个方向:
 
 ```text
 Goal → Project → Task → Artifact / Record / Memory candidate
                     ├─ Team:assigned/coordinated by Agent
-                    └─ Infra:optional backend/native surface
+                    └─ Infra:Attempt runs on Hand;optional backend/native surface
 ```
 
 ### 1.1 为什么没有反向 `tasks[]`
@@ -171,8 +171,7 @@ Task 上的准确位置是 `Task.metadata[URI]`;payload 形状:
   "execution": {
     "mode": "self|delegated|orchestrated",
     "backendRef": null,
-    "nativeRefs": [],
-    "surfaceRef": "hand://codex/one-creator"
+    "nativeRefs": []
   }
 }
 ```
@@ -183,7 +182,8 @@ Task 上的准确位置是 `Task.metadata[URI]`;payload 形状:
 - `goalRefs` 可空可多,但每个必须存在且 caller 可见;
 - `assignedAgentRef` 必填;它引用 Team 派生 AgentCard 身份;
 - `coordinatorRef` 可空。空就是无主/平级模式,不是 unknown;
-- backend 可空。直接手执行只需 central Task Store + assigned Agent;
+- backend 可空。direct Task 只存 central Task Store + assigned Agent,**不得**把具体 Hand surface 写进 Task metadata;
+- backend Task 的 `surfaceRef` 由 Infra provider 决定;direct 执行位置由每次 `TaskAttempt.handRef` 决定;
 - `nativeRefs` 只保存指针,不复制 backend 对象。
 
 ### 3.3 TaskStatus Message metadata:动态人机语义
@@ -203,7 +203,7 @@ Task 上的准确位置是 `Task.metadata[URI]`;payload 形状:
     "label": "继续实现",
     "guide": "完成后回写测试证据",
     "command": null,
-    "surfaceRef": "hand://claude-code/one-creator"
+    "surfaceRef": "hand://cc-core/one-creator"
   }
 }
 ```
@@ -236,7 +236,7 @@ Task 上的准确位置是 `Task.metadata[URI]`;payload 形状:
 | Context | 一组相关 Task/Message 的连续上下文 | A2A `contextId` |
 | Task | 跨会话可跟踪、由一个 Agent 负责的工作单元 | Brain MCP Task Store |
 | HermesCard | Hermes Kanban 内部执行节点 | Hermes Kanban |
-| TaskAttempt | Brain-owned Task 的一次执行尝试/租约(OC executor extension,非 A2A core) | Brain MCP Task Store |
+| TaskAttempt | Brain-owned Task 的一次执行尝试/租约;记录逻辑 `executorRef` + 具体 `handRef`(OC executor extension,非 A2A core) | Brain MCP Task Store |
 | HermesRun | HermesCard 的一次原生执行尝试 | Hermes Kanban |
 | Artifact | Task 正式产物 | A2A Task,正文优先外部引用 |
 | Record | 已发生结果的 metadata-only 审计索引 | Records authority |
@@ -321,10 +321,16 @@ task_claim · task_report · task_complete · task_artifact
 
 这些不是 A2A core operation,必须标 OC executor extension,且服从同一鉴权。
 
-`task_claim` 原子创建 `TaskAttempt`,返回 `attemptId + leaseToken/revision`;之后的 report/complete/
+`task_claim(taskId, handRef, expectedRevision)` 原子创建 `TaskAttempt`,返回
+`attemptId + handRef + leaseToken/revision`;之后的 report/complete/
 artifact 必须带 expected attempt。cancel、reassign 或 lease reclaim 会关闭 attempt,迟到完成原子拒绝。
 一个 Task 可以有多次 attempt,但只有 Task 的 A2A terminal state 不可回生。attempt 失败若仍可重试,
 Task 可保持 WORKING/INPUT_REQUIRED;重试耗尽后才 FAILED。
+
+`executorRef` 来自已鉴权的有效 Agent,`handRef` 必须引用 `infra/core/hands.yaml` 的具体 Hand,且 Hand 的
+Engine 必须匹配该 Agent 可用的执行 engine。Attempt 不存 `machineRef`;Machine 永远经 Hand 解析。
+direct surface 由 runtime 计算为 `hand://<hand-instance>/<project-slug>`,不能使用
+`hand://<engine-type>/<project-slug>` 这类只有 Engine、没有实例身份的 URI。
 
 ### 5.4 权限能力
 
@@ -424,10 +430,12 @@ task_backend:
 adapter 运行码留在 `brain-mcp/native/task/backends/<driver>.py`。Task core 不认识容器名、端口或
 Hermes SQLite schema。
 
-### 6.2 Agent A2A endpoint 不重复进 Infra
+### 6.2 Agent、Engine、Hand 不混
 
-Team 派生 AgentCard 已拥有 supportedInterfaces。Infra 只通过联邦指针登记该手/端点当前是否存在、
-健康、容量如何;不复制整张 AgentCard。
+Team 派生 AgentCard 已拥有 supportedInterfaces 和逻辑 `agent://` 身份;Engine 是
+`claude-code/codex/hermes` 这类执行平台类型。Infra 的 `hand://` 是某 Engine 在某 Machine 上的
+具体执行席位,只登记存在性、健康、容量与机器引用,不复制整张 AgentCard。Task 分派给 Agent,
+Attempt 选择 Hand;二者的 engine 兼容性由 Brain authority 校验。
 
 ## 7. 目录与所有权
 
@@ -482,7 +490,8 @@ Brain MCP 只经 `from task.materialize import api` 消费协议声明。
 Task title · A2A state/substate · holder · assigned agent · next action · artifact/evidence
 ```
 
-Hermes card/run/dependency 只在 backend detail 下展示。
+活动/最近 Attempt 可披露 `executorRef + handRef + state/timestamps/outcome`;lease token/hash 永不进 snapshot。
+Machine 详情由 Cockpit 按 `handRef → machineRef` 解析。Hermes card/run/dependency 只在 backend detail 下展示。
 
 ### 8.2 契约迁移
 

@@ -11,7 +11,7 @@
 #   ③ 账本最新 reflect_run 事件 > 8d      → 同上双保险(含"从未跑过")
 #
 # 宿主 crontab 注册(创始人已 opt-in,2026-07-02):
-#   30 9 * * * /home/claude-user/workspace/one-creator/infra/ops/learning-heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1
+#   30 9 * * * /home/claude-user/workspace/one-creator/infra/infra-ops/learning-heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1
 #
 # env 可覆盖:OC_HERMES_HOME · OC_HB_BACKUP_MAX_S(默认 3600)· OC_HB_PENDING_MAX_S / OC_HB_REFLECT_MAX_S(默认 8 天)
 set -u

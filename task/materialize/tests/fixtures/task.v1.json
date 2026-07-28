@@ -20,7 +20,7 @@
             "label": "Start implementation",
             "guide": "Claim the task and report evidence.",
             "command": null,
-            "surfaceRef": "hand://codex/one-creator"
+            "surfaceRef": "hand://codex-windows-dev/one-creator"
           }
         }
       }
@@ -44,8 +44,7 @@
       "execution": {
         "mode": "self",
         "backendRef": null,
-        "nativeRefs": [],
-        "surfaceRef": "hand://codex/one-creator"
+        "nativeRefs": []
       }
     }
   }

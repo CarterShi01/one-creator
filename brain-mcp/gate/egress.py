@@ -297,7 +297,8 @@ def _task_metadata(raw, snapshot):
             native_refs.append(binding["native_ref"])
         safe_execution["nativeRefs"] = _task_refs(native_refs)
         surface_ref = _task_ref(execution.get("surfaceRef"))
-        safe_execution["surfaceRef"] = surface_ref
+        if surface_ref:
+            safe_execution["surfaceRef"] = surface_ref
         out["execution"] = safe_execution
     return {TASK_EXTENSION_URI: out}
 
@@ -320,6 +321,28 @@ def _task_artifacts(raw):
     return artifacts[:100]
 
 
+def _task_attempt(raw):
+    attempt = raw if isinstance(raw, dict) else None
+    if not attempt:
+        return None
+    state = str(attempt.get("state") or "")
+    executor_ref = _task_ref(attempt.get("executorRef"))
+    hand_ref = _task_ref(attempt.get("handRef"))
+    if state not in ("active", "closed") or not executor_ref:
+        return None
+    out = {
+        "id": str(attempt.get("id") or "")[:256],
+        "executorRef": executor_ref,
+        "handRef": hand_ref,
+        "state": state,
+        "startedAt": _ts(attempt.get("startedAt")),
+        "heartbeatAt": _ts(attempt.get("heartbeatAt")),
+        "endedAt": _ts(attempt.get("endedAt")),
+        "outcome": str(attempt.get("outcome") or "")[:160] or None,
+    }
+    return out
+
+
 def task_item(raw):
     """One Task -> bounded A2A/OC metadata. History, Parts text, and backend payload never leave."""
     item = raw or {}
@@ -335,6 +358,9 @@ def task_item(raw):
         out["contextId"] = str(item.get("contextId") or "")[:256] or None
     if "artifacts" in item:
         out["artifacts"] = _task_artifacts(item.get("artifacts"))
+    attempt = _task_attempt(snapshot.get("attempt"))
+    if attempt:
+        out["attempt"] = attempt
     updated = _ts(item.get("updatedAt"))
     if updated:
         out["updatedAt"] = updated
@@ -420,23 +446,30 @@ def health_component(name, comp, state, detail):
 
 # ── 能力注册表(ADR 0068 产能视角)────────────────────────────────────────────
 # 两组同构字段(brief §9):说明书(静态)+ 管理指标(存量)。
-INFRA_KEYS = ("name", "category", "domain", "layer", "declared_in", "recover_how",
-              "presence", "health", "health_detail", "critical", "freshness_hours",
-              "provides", "task_backend")
+INFRA_KEYS = ("name", "ref", "title", "description", "category", "domain", "layer",
+              "platform", "engine", "machine_ref", "status", "modes", "declared_in",
+              "recover_how", "presence", "health", "health_detail", "critical",
+              "freshness_hours", "provides", "task_backend")
 
 
 def infra_capability(atom):
     """一个能力原子 → 快照条目。**构造式**:pick 什么才有什么。
 
-    `presence` 在 system.yaml 里是人写的备注串(如 "TODO(创始人确认):…"),这里**只出布尔**
+    `presence` 在 core 声明里是人写的备注串,这里**只出布尔**
     ——备注可能含未定信息,且面板只需要"在不在手上"。原串不出私域。
     """
     a = atom or {}
     out = {}
-    for k in ("name", "category", "domain", "layer", "declared_in", "recover_how"):
+    for k in ("name", "ref", "title", "category", "domain", "layer", "platform", "engine",
+              "machine_ref", "status", "declared_in", "recover_how"):
         v = a.get(k)
         if v is not None:
             out[k] = str(v)[:200]
+    if a.get("description") is not None:
+        out["description"] = " ".join(str(a["description"]).split())[:1200]
+    if isinstance(a.get("modes"), list):
+        out["modes"] = [value for value in a["modes"]
+                        if value in ("interactive", "headless", "service")]
     out["presence"] = _presence(a.get("presence"))
     out["health"] = a.get("health") if a.get("health") in ("ok", "red", "skip") else "skip"
     out["health_detail"] = str(a.get("health_detail") or "")[:200]
@@ -471,7 +504,8 @@ def _presence(v):
     if v is None:
         return True
     s = str(v).strip().lower()
-    return not (s.startswith("todo") or s.startswith("planned") or s in ("", "no", "false"))
+    return not (s.startswith("todo") or s.startswith("planned")
+                or s in ("", "no", "false", "offline", "retired"))
 
 
 # ── 项目身份索引(ADR 0004/0005 + 0066 exposure)──────────────────────────────

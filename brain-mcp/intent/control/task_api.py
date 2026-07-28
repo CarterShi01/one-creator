@@ -109,9 +109,9 @@ def register(mcp, *, io, principal, role, runtime=None):
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
     @mcp.tool()
-    async def task_claim(task_id: str, expected_revision: int) -> Dict[str, Any]:
-        """Atomically claim the assigned Task and receive an attempt lease token."""
-        result = await invoke("claim", task_id, expected_revision)
+    async def task_claim(task_id: str, hand_ref: str, expected_revision: int) -> Dict[str, Any]:
+        """Claim the assigned Task on a concrete Hand instance and receive an attempt lease."""
+        result = await invoke("claim", task_id, hand_ref, expected_revision)
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
     @mcp.tool()

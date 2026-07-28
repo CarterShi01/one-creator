@@ -38,7 +38,7 @@ def _message(message_id):
     return {"messageId": message_id, "role": "ROLE_USER", "parts": [{"text": "Do it."}]}
 
 
-def _scope(principal, agent_ref=None, cockpit=False, capabilities=()):
+def _scope(principal, agent_ref=None, hand_ref=None, cockpit=False, capabilities=()):
     return TaskScope(
         principal=principal,
         role="cockpit" if cockpit else "dev",
@@ -50,8 +50,9 @@ def _scope(principal, agent_ref=None, cockpit=False, capabilities=()):
         coordinator_agent_refs=frozenset({"agent://cto"}),
         allowed_backend_refs=frozenset({"infra://hermes-kanban"}),
         allowed_surface_refs=frozenset({
-            "hand://claude-code/one-creator", "hermes-webui://kanban"}),
+            "hand://cc-core/one-creator", "hermes-webui://kanban"}),
         cockpit=cockpit,
+        effective_hand_ref=hand_ref,
     )
 
 
@@ -60,20 +61,22 @@ def main():
     store = TaskStore(os.path.join(root, "tasks.db"))
     authority = AuthoritySnapshot()
     worker = TaskRuntime(
-        _scope("dev-worker", "agent://dev", capabilities={policy.CREATE_SELF}), store, authority)
+        _scope("dev-worker", "agent://dev", "hand://cc-core", capabilities={policy.CREATE_SELF}), store, authority)
     founder = TaskRuntime(
         _scope("founder", cockpit=True, capabilities={policy.DELEGATE, policy.ORCHESTRATE}),
         store, authority)
     outsider = TaskRuntime(
-        _scope("qa-worker", "agent://qa", capabilities={policy.CREATE_SELF}), store, authority)
+        _scope("qa-worker", "agent://qa", "hand://cc-core", capabilities={policy.CREATE_SELF}), store, authority)
 
     explicit = TaskRuntime.from_identity(
         "dev-worker", "worker", store=store,
         environ={
             "OC_TASK_AGENT_REF": "agent://dev",
+            "OC_TASK_HAND_REF": "hand://cc-core",
             "OC_TASK_PROJECT_REFS": "project://one-creator",
         })
     assert explicit.scope.effective_agent_ref == "agent://dev"
+    assert explicit.scope.effective_hand_ref == "hand://cc-core"
     assert explicit.scope.capabilities == frozenset({policy.CREATE_SELF})
     assert explicit.scope.allowed_backend_refs == frozenset()
     assert explicit.backend_adapters == {}
@@ -97,8 +100,7 @@ def main():
         _extension())
     task = created["task"]
     assert created["kind"] == "task"
-    assert task["metadata"][EXTENSION_URI]["execution"]["surfaceRef"] \
-        == "hand://claude-code/one-creator"
+    assert "surfaceRef" not in task["metadata"][EXTENSION_URI]["execution"]
     assert worker.get(task["id"])["id"] == task["id"]
     assert [item["id"] for item in worker.list()["tasks"]] == [task["id"]]
 
@@ -124,7 +126,10 @@ def main():
     except NotAllowed:
         pass
 
-    claim = worker.claim(task["id"], task["revision"])
+    claim = worker.claim(task["id"], "hand://cc-core", task["revision"])
+    assert claim["handRef"] == "hand://cc-core"
+    assert claim["task"]["status"]["message"]["metadata"][EXTENSION_URI]["nextAction"]["surfaceRef"] \
+        == "hand://cc-core/one-creator"
     heartbeat = worker.report(
         task["id"], claim["attemptId"], claim["leaseToken"], claim["revision"],
         claim["attemptRevision"])

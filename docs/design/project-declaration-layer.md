@@ -213,7 +213,7 @@ CC 开会话
 
 改了 `project/core/<slug>.yaml` 之后,各手已物化的 `.oc/project.json` 会**静默变陈** ——
 除非有人查。`apply.py --drift` 就是那个人,已接进 doctor
-([`infra/system.yaml`](../../infra/system.yaml) 的 `project-declaration-drift`)。
+([`infra/core/components.yaml`](../../infra/core/components.yaml) 的 `project-declaration-drift`)。
 
 **两条漂移检查方向不同,互补而非替代**:
 

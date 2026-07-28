@@ -92,7 +92,8 @@ def main():
         writable_project_refs=frozenset({"project://one-creator"}),
         delegate_agent_refs=frozenset(), coordinator_agent_refs=frozenset(),
         allowed_backend_refs=frozenset(),
-        allowed_surface_refs=frozenset({"hand://claude-code/one-creator"}), cockpit=False)
+        allowed_surface_refs=frozenset({"hand://cc-core/one-creator"}), cockpit=False,
+        effective_hand_ref="hand://cc-core")
     store = TaskStore(os.path.join(tempfile.mkdtemp(prefix="oc-task-api-"), "tasks.db"))
     runtime = TaskRuntime(scope, store, authority)
     mcp = FakeMCP()
@@ -115,8 +116,10 @@ def main():
         assert created["revision"] == 1
         missing = await mcp.tools["task_get"]("missing")
         assert missing == {"ok": False, "error": {"code": "task-not-found", "message": "Task not found"}}
-        claimed = await mcp.tools["task_claim"](task["id"], created["revision"])
+        claimed = await mcp.tools["task_claim"](
+            task["id"], "hand://cc-core", created["revision"])
         assert claimed["ok"] is True and claimed["leaseToken"]
+        assert claimed["handRef"] == "hand://cc-core"
         heartbeat = await mcp.tools["task_report"](
             task["id"], claimed["attemptId"], claimed["leaseToken"],
             claimed["revision"], claimed["attemptRevision"])

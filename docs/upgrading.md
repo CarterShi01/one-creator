@@ -18,7 +18,7 @@ git push origin upstream/main:main       # 把 fork 同步到最新(或用 GitHu
 git checkout <新-commit-sha>             # vendor 切到新版本(构建用的就是它)
 cd ../..
 # 改 README 表格里的 commit 钉子为 <新-commit-sha>
-docker compose down && docker volume rm one-creator_hermes-agent-src && ./infra/ops/up.sh   # ★ 刷新 agent 源码卷,否则 webui 仍用旧源码
+docker compose down && docker volume rm one-creator_hermes-agent-src && ./infra/infra-ops/up.sh   # ★ 刷新 agent 源码卷,否则 webui 仍用旧源码
 # 验证一切正常后,提交 "bump hermes-agent pin -> <sha>"
 ```
 

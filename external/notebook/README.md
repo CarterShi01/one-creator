@@ -40,7 +40,7 @@ notebook 知识中枢的**人用壳(编辑器/服务端)**的接入槽。属 `ex
 当你需要改 SB 源码(改默认、内置插件、打补丁),就从 `external/` 桶迁到 **`vendor/` 桶**,和 webui/agent 同路:
 1. `git clone` SB 源码到 `vendor/silverbullet`,钉 commit。
 2. 在 `docker/silverbullet/Dockerfile` 写 CC overlay(`FROM` 上游 base + 你的改动)。
-3. `infra/ops/up.sh` 里加一行 build;compose 把 `image: …@sha256` 换成 `build:` + `image: one-creator/silverbullet:cc`。
+3. `infra/infra-ops/up.sh` 里加一行 build;compose 把 `image: …@sha256` 换成 `build:` + `image: one-creator/silverbullet:cc`。
 
 → 即「钉 digest 直拉」➜「vendor 源码 build」。**地基(notebook 纯 md)一字不变**,只换壳的构建方式。
 

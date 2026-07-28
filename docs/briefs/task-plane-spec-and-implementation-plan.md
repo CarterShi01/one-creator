@@ -211,10 +211,11 @@ holder · substate · nextAction{actor,label,guide,command?,surfaceRef?}
 
 ### 5.1 文件
 
-- 扩 `infra/system.yaml` 组件信封:`provides[]` 与 `task_backend{driver,protocol,capabilities,surface_ref}`。
-- 增/扩 Infra schema 与 validator;若当前无统一 schema,先补最小 `infra/system.schema.json`,不把
-  Task-specific 校验塞 `doctor.py`。
-- `infra/ops/infra_view.py` 投 provider capability/health,不投凭据/内网 endpoint。
+- 扩 `infra/core/components.yaml` 组件信封:`provides[]` 与
+  `task_backend{driver,protocol,capabilities,surface_ref}`。
+- `infra/core/components.schema.json` 管结构,`infra/api.py` 管 provider 跨引用与 driver/capability 闭集;
+  不把 Task-specific 校验塞 `doctor.py`。
+- `infra/infra-ops/infra_view.py` 经 `infra.api` 投 provider capability/health,不投凭据/内网 endpoint。
 - 首批 provider 新增一个**逻辑能力原子** `hermes-kanban`,但不新增服务;它以
   `depends_on_refs` 联邦引用现有 `hermes-agent + kanban-db + hermes-webui`。Task Store 另作为
   `runtime-substrate`/`provides:[task-store]` 登记,不冒充 execution backend。
@@ -223,7 +224,7 @@ holder · substate · nextAction{actor,label,guide,command?,surfaceRef?}
 
 - driver 未登记、capability 非闭集、surfaceRef 非法均失败。
 - Doctor 继续只读;provider down 显示 red/unknown,不返回空列表。
-- Task backend resolver 只经 Infra public API/compiled view,不解析 `system.yaml` 私有布局。
+- Task backend resolver 只经 `infra.api.task_backend_specs()`,不解析 `infra/core/` 私有布局。
 
 ## 6. P3 —— Neutral Task Store + policy
 

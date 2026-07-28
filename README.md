@@ -30,8 +30,8 @@ Hermes 与 hermes-webui 从 `vendor/` 下的源码 **build**;CLIProxyAPI、Silve
 **升级 = 改钉子(有意为之,不自动漂移),流程见 [docs/upgrading.md](docs/upgrading.md)。**
 
 > ⚠️ **镜像分两层:`:base`(从 `vendor/<svc>/` 烤,含 webui 的 `static/`、`index.html`)+ 薄 `:cc` overlay(`infra/build/<svc>/`)。**
-> **改了 `vendor/` 里的源码(例如给 webui 加面板:`vendor/hermes-webui/static/*.js`、`index.html`)必须用 `infra/ops/up.sh` 重建 base** ——
-> `infra/ops/up.sh` 第 1 步 `docker build … ./vendor/hermes-webui` 才会把 static 烤进 `:base`。
+> **改了 `vendor/` 里的源码(例如给 webui 加面板:`vendor/hermes-webui/static/*.js`、`index.html`)必须用 `infra/infra-ops/up.sh` 重建 base** ——
+> `infra/infra-ops/up.sh` 第 1 步 `docker build … ./vendor/hermes-webui` 才会把 static 烤进 `:base`。
 > **光 `docker compose up -d --build` 只重建 `:cc` overlay,不会重烤 base → vendor 改动不进镜像、页面看不到变化**(典型症状:加了新 tab 但 UI 不出现)。
 > 改完别忘**浏览器硬刷新**(清 `index.html` 缓存)。只改 `infra/build/<svc>/` overlay 时,才可以只 `docker compose up -d --build <svc>`。
 
@@ -80,6 +80,8 @@ git -C vendor/hermes-studio checkout c4382cfe7fa4eaf36a773f9c86fb6d269645316a
    所有 provider 凭证只在 router 功能区(`external/router/cli-proxy-api/config.yaml` 等,gitignore)。
 5. **大脑记忆 = `hermes-home/memories/{MEMORY.md,USER.md}`**;`hermes-home` 是 Hermes 的原生 home,
    直接挂宿主目录并就地 git 备份。
+6. **Infra 协议 = `infra/core/` 声明 + `infra/api.py` 唯一读门**:Machine 是节点,Hand 是具体执行席位,
+   Agent 是 Team/A2A 逻辑身份;目录和操作入口见 [infra/README.md](infra/README.md)。
 
 ---
 
@@ -103,10 +105,10 @@ cp external/router/cli-proxy-api/config.example.yaml external/router/cli-proxy-a
 export UID=$(id -u) GID=$(id -g)
 
 # 4) build + 起全部服务(2 个 build:hermes-agent/webui;其余钉 digest 直拉:cli-proxy-api/oauth-haiku-shim/silverbullet/playwright-mcp)
-./infra/ops/up.sh        # 取代裸 `docker compose up -d --build`
+./infra/infra-ops/up.sh        # 取代裸 `docker compose up -d --build`
 
 # 5) 接通 gateway 健康探针(消除 webui 假 "Gateway not running";幂等,缺 API_SERVER_KEY 会自动生成)
-./infra/ops/ensure-api-server.sh
+./infra/infra-ops/ensure-api-server.sh
 ```
 
 看板:打开 http://127.0.0.1:8787 ·

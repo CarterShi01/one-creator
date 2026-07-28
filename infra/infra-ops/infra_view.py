@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""infra_view.py — infra/system.yaml → 能力注册表的声明读面(ADR 0068)。
+"""infra_view.py — infra.api → 能力注册表的声明读面(ADR 0068)。
 
 产能视角(cockpit 基础设施 tab 的 read-model):按 category(+ mechanism 的 domain)分组,
 每个能力原子给两组同构字段(契约见 docs/briefs/infra-abstraction-registry-and-recon.md §9):
@@ -11,13 +11,13 @@
   `build(live=False)` — 只读 `doctor` 落的 `infra/.state/health.json`。座舱快照用
                         (那是 HTTP 请求路径,不能背全量探测的成本)。
 两种模式下**声明字段都是实时读 yaml** —— 只有健康/新鲜度这两个指标分开。
-只读声明,不碰 doctor.py / gen-system-view.py(拓扑读面照旧 —— 双组织,同一份
- system.yaml 各投各的)。
+只读声明,不碰 doctor.py / gen-system-view.py。Machine/Hand/Component 三份 core 声明经
+infra.api 合成一次,本文件不感知 YAML 布局。
 
 用法:
-  python3 infra/ops/infra_view.py           # 打印按 category 分组的人读视图(实时探测)
-  python3 infra/ops/infra_view.py --json    # 打印 build() 的 JSON
-  python3 infra/ops/infra_view.py --landed  # 不探测,只读落盘(= 座舱看到的那份)
+    python3 infra/infra-ops/infra_view.py           # 打印按 category 分组的人读视图(实时探测)
+    python3 infra/infra-ops/infra_view.py --json    # 打印 build() 的 JSON
+    python3 infra/infra-ops/infra_view.py --landed  # 不探测,只读落盘(= 座舱看到的那份)
 """
 import json
 import os
@@ -29,14 +29,16 @@ except ImportError:
     sys.exit("ERROR: 需要 PyYAML")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))   # infra/ops/ → 仓库根
+REPO = os.path.dirname(os.path.dirname(HERE))   # infra/infra-ops/ → 仓库根
 
 sys.path.insert(0, HERE)
+sys.path.insert(0, REPO)
 import doctor  # noqa: E402  同目录的 doctor.py,复用 run_check(零逻辑分叉)
 import task_backend_resolver as backend_resolver  # noqa: E402
+from infra import api as infra_api  # noqa: E402
 
-CATEGORY_ORDER = ["machine", "hardware", "agent", "mechanism", "account"]
-CATEGORY_LABEL = {"machine": "机器", "hardware": "硬件", "agent": "手",
+CATEGORY_ORDER = ["machine", "hand", "mechanism", "hardware", "account"]
+CATEGORY_LABEL = {"machine": "机器", "hand": "手", "hardware": "硬件",
                    "mechanism": "脑的机制", "account": "账号"}
 DOMAIN_ORDER = ["scheduling", "knowledge-storage", "io-access", "routing", "runtime-substrate"]
 DOMAIN_LABEL = {"scheduling": "调度·编排", "knowledge-storage": "知识·存储",
@@ -59,7 +61,7 @@ def _landed_results():
     """
     if not os.path.isfile(doctor.STATE_PATH):
         raise FileNotFoundError(
-            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/ops/doctor.py`"
+            "体检结果不存在 —— 先在宿主跑一次 `python3 infra/infra-ops/doctor.py`"
             "(它会写 infra/.state/health.json)")
     with open(doctor.STATE_PATH, encoding="utf-8") as f:
         return (json.load(f) or {}).get("results") or {}
@@ -81,9 +83,17 @@ def _atom(c, live=True, landed=None):
     return {
         # 说明书(静态)—— 纯声明层,无论哪种模式都是**实时读 yaml**
         "name": c.get("name"),
+        "ref": c.get("ref"),
+        "title": c.get("title"),
+        "description": c.get("description"),
         "category": c.get("category", "mechanism"),   # 缺省视同既有条目未升级前的隐式态
         "domain": c.get("domain"),
         "layer": c.get("layer"),
+        "platform": c.get("platform"),
+        "engine": c.get("engine"),
+        "machine_ref": c.get("machine_ref"),
+        "status": c.get("status"),
+        "modes": list(c.get("modes") or []),
         "declared_in": c.get("declared_in"),
         "recover_how": (c.get("recovery") or {}).get("how"),
         # 管理指标(存量)—— live 时现探,否则读 doctor 落的盘
@@ -97,7 +107,7 @@ def _atom(c, live=True, landed=None):
     }
 
 
-def build(system_yaml=None, live=True):
+def build(core_dir=None, live=True):
     """产能视角 read-model。
 
     `live=True`(CLI 默认):实时跑 `doctor.run_check` —— 人在终端手动看时就该是实时的。
@@ -108,13 +118,12 @@ def build(system_yaml=None, live=True):
       现跑一遍 check(含多次 `docker ps` 与一次 `docker exec` 钻进别的容器)。
       那是运维探针的成本,不该压在页面请求上 —— 与 `adapters/health` 同一条纪律。
     """
-    sy = system_yaml or os.path.join(REPO, "infra", "system.yaml")
-    comps = (yaml.safe_load(open(sy, encoding="utf-8")) or {}).get("components", []) or []
+    resources = infra_api.resources(core_dir)
     landed = None if live else _landed_results()
-    atoms = [_atom(c, live, landed) for c in comps]
+    atoms = [_atom(resource, live, landed) for resource in resources]
     health_by_name = {atom["name"]: atom["health"] for atom in atoms}
     backend_specs = {spec["ref"][len("infra://"):]: spec
-                     for spec in backend_resolver.infra_api.task_backend_specs(sy)}
+                     for spec in infra_api.task_backend_specs(core_dir)}
     for atom in atoms:
         if atom.get("task_backend"):
             spec = backend_specs[atom["name"]]

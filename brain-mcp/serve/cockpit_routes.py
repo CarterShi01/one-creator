@@ -65,13 +65,13 @@ def health_selftest():
 
 
 def _assert_doctor_not_recursive():
-    """防止 infra/system.yaml 把本脚本的完整 selftest 再挂回 snapshot health 链路。"""
-    import yaml
+    """防止 Infra core 把本脚本的完整 selftest 再挂回 snapshot health 链路。"""
+    if _REPO not in sys.path:
+        sys.path.insert(0, _REPO)
+    from infra import api as infra_api
 
-    system_yaml = os.path.join(_REPO, "infra", "system.yaml")
-    comps = (yaml.safe_load(open(system_yaml, encoding="utf-8")) or {}).get("components", []) or []
     offenders = []
-    for c in comps:
+    for c in infra_api.resources():
         check = str((c.get("doctor") or {}).get("check") or "")
         if "brain-mcp/serve/cockpit_routes.py" in check and "--health-selftest" not in check:
             offenders.append(str(c.get("name")) + ": " + check)

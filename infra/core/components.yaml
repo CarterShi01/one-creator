@@ -1,8 +1,7 @@
-# infra/system.yaml — OC 系统组件清单(ADR 0058 · 五层期望态声明单一源)
+# infra/core/components.yaml — OC 机制/硬件/账号组件声明
 #
-# 每组件一条,不论层。这是"系统由什么组成 + 怎么恢复"的唯一声明源:
-#   · gen-system-view.py 读它 → 系统全景一页(infra/README.md 的 AUTO 区块)
-#   · doctor.py          读它 → 对照现实查漂移,红即 lark 告警
+# Machine 与 Hand 是独立协议对象,分别住 machines.yaml / hands.yaml。本文件只保留
+# mechanism / hardware / account;三个源经 infra/api.py 合成统一资源读面。
 #
 # 入选判据:换机必重建、或坏了会疼。纯派生物(.gen/bundles)不必列。
 # 联邦不吞并:declared_in 是指针,各层原生机制(compose/s6/crontab/ACL)才是权威。
@@ -17,10 +16,8 @@
 #   path:<相对仓库根路径>     文件/目录存在
 #   declared                  只声明不检(如 kanban.db 无备份这一"已知状态")
 #
-# category(ADR 0068 · 产能视角,与 layer/area 正交,additive,readers 忽略未知键):
-#   machine     能调动的机器/计算节点(l3-host / windows-vps / 北京公网机 ...)
+# category(ADR 0068 · 产能视角,与 layer/area 正交):
 #   hardware    物理设备(录音笔等)
-#   agent       执行 engine("手";角色/经验管理在 team/core/hands.yaml,这里只登记产能存在)
 #   mechanism   脑的机制(次层功能域见 domain)
 #   account     账号/凭证/额度
 # domain(仅 category: mechanism 填,前期写死封闭集,不做可配置):
@@ -32,10 +29,7 @@
 # presence(仅 doctor.check: declared 且无自动化手段核验的条目,自由文本人读,doctor 不解析):
 #   表达"在不在手上 / 还有没有额度"这类存量状态。
 
-meta:
-  project: one-creator
-  note: "五层异构模型见 docs/design/system-topology.md §1"
-
+schema_version: 1
 components:
 
   # ── L0 宿主 ────────────────────────────────────────────────────────────────
@@ -61,7 +55,7 @@ components:
     area: substrate
     category: mechanism
     domain: scheduling
-    declared_in: infra/ops/doctor.py
+    declared_in: infra/infra-ops/doctor.py
     critical: false   # doctor 查别人;它自己断了由 heartbeat/人发现(不做双向依赖)
     doctor: { check: "host-cron:doctor.py" }
     # 两个节奏,别合并(2026-07-27):
@@ -73,13 +67,13 @@ components:
     # 为什么是每小时而不是更密(2026-07-27 创始人定):doctor 查的全是**慢变量**
     # (容器在不在、cron 在不在、备份多久前),秒级实时零意义;容器级故障本应由
     # restart policy 兜底。doctor 是**低频体检**,不是监控。
-    recovery: { how: "crontab 加两行:0 * * * * python3 <repo>/infra/ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
+    recovery: { how: "crontab 加两行:0 * * * * python3 <repo>/infra/infra-ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/infra-ops/doctor.py >> /tmp/oc-doctor.log 2>&1", data: "脚本随 repo" }
   - name: host-cron-learning-heartbeat
     layer: host
     area: learning
     category: mechanism
     domain: scheduling
-    declared_in: infra/ops/learning-heartbeat.sh
+    declared_in: infra/infra-ops/learning-heartbeat.sh
     critical: true
     doctor: { check: "host-cron:learning-heartbeat.sh" }
     recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
@@ -107,7 +101,7 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
-    recovery: { how: "infra/ops/up.sh", data: "hermes-home(git 备份)" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "hermes-home(git 备份)" }
   - name: hermes-webui
     layer: compose
     area: kanban
@@ -116,14 +110,14 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
-    recovery: { how: "infra/ops/up.sh", data: "共享 hermes-home" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "共享 hermes-home" }
     surfaces: [hermes-webui://kanban]
   - name: hermes-kanban
     layer: compose
     area: kanban
     category: mechanism
     domain: runtime-substrate
-    declared_in: infra/system.yaml
+    declared_in: infra/core/components.yaml
     critical: false
     doctor: { check: declared }
     recovery: { how: "恢复 hermes-agent + kanban-db + hermes-webui;本项无独立服务", data: "联邦引用下游组件" }
@@ -143,7 +137,7 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-brain-mcp" }
-    recovery: { how: "infra/ops/up.sh", data: "无状态(facade over kanban.db)" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "无状态(facade over kanban.db)" }
   - name: brain-mcp-orchestrator
     layer: compose
     area: brain
@@ -152,7 +146,7 @@ components:
     declared_in: docker-compose.yml
     critical: true   # :8932 座舱面(founder 的 CC 靠它连脑;review 补漏)
     doctor: { check: "container:oc-brain-mcp-orchestrator" }
-    recovery: { how: "infra/ops/up.sh", data: "无状态" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "无状态" }
   - name: silverbullet
     layer: compose
     area: notebook
@@ -161,7 +155,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-silverbullet" }
-    recovery: { how: "infra/ops/up.sh", data: "notebook(独立 git repo)" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "notebook(独立 git repo)" }
   - name: lark-mcp
     layer: compose
     area: info-gateway
@@ -170,15 +164,16 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-lark-mcp" }
-    recovery: { how: "infra/ops/up.sh", data: "named volume lark-data + .env 凭证" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "named volume lark-data + .env 凭证" }
   - name: playwright-mcp
     layer: compose
     area: hands
-    category: agent
+    category: mechanism
+    domain: io-access
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-playwright-mcp" }
-    recovery: { how: "infra/ops/up.sh", data: none }
+    recovery: { how: "infra/infra-ops/up.sh", data: none }
   - name: cli-proxy-api
     layer: compose
     area: router
@@ -187,7 +182,7 @@ components:
     declared_in: docker-compose.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
-    recovery: { how: "infra/ops/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
+    recovery: { how: "infra/infra-ops/up.sh", data: "external/router/cli-proxy-api/config.yaml(gitignored,含 key)" }
   - name: usage-sweep
     layer: host
     area: usage
@@ -209,7 +204,7 @@ components:
     declared_in: docker-compose.yml
     critical: false
     doctor: { check: "container:oc-otel-ingest" }
-    recovery: { how: "infra/ops/up.sh", data: none }
+    recovery: { how: "infra/infra-ops/up.sh", data: none }
   - name: agentgateway
     layer: compose
     area: info-gateway
@@ -270,22 +265,6 @@ components:
         docker exec oc-hermes-agent hermes cron create --schedule "*/5 * * * *" --no-agent
         --script "python3 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py"
       data: "task_runs metadata → memories/records/index.jsonl;零 LLM"
-
-  # ── L3 跨机节点 ────────────────────────────────────────────────────────────
-  - name: l3-host
-    layer: remote-node
-    area: dmz
-    category: machine
-    critical: false
-    doctor: { check: declared }   # 跨机,doctor 本机够不到;靠 runbook + ACL
-    recovery: { how: "docs/l3-host-tailnet-onboarding-runbook + l3-dmz-proxy-deployment-runbook", data: "L3 上 Dify/proxy" }
-  - name: windows-vps
-    layer: remote-node
-    area: hands
-    category: machine
-    critical: false
-    doctor: { check: declared }
-    recovery: { how: "docs/windows-vps-build-runbook", data: "Codex/a-win 登录态" }
 
   # ── L4 数据 / 状态 ─────────────────────────────────────────────────────────
   - name: hermes-home
@@ -387,33 +366,7 @@ components:
     doctor: { check: "path:external/router/cli-proxy-api/config.yaml" }
     recovery: { how: "cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步)", data: "无(含密钥,刻意不备份)" }
 
-  # ── 五桶新增(ADR 0068 · 产能视角补录,recon §10 待补项)────────────────────────
-  - name: cc-hand
-    layer: remote-node
-    area: hands
-    category: agent
-    declared_in: team/core/hands.yaml   # 联邦指针:角色/经验管理在 team,这里只登记产能存在
-    critical: true
-    doctor: { check: declared }
-    presence: "active(见 team/core/hands.yaml claude-code.status)"
-    recovery: { how: "见 team/core/hands.yaml claude-code 段 onboarding", data: none }
-  - name: codex-hand
-    layer: remote-node
-    area: hands
-    category: agent
-    declared_in: team/core/hands.yaml   # 联邦指针,同 cc-hand
-    critical: false
-    doctor: { check: declared }
-    presence: "planned(见 team/core/hands.yaml codex.status;Mac onboarding 跑通后翻 active)"
-    recovery: { how: "见 team/core/hands.yaml codex 段 onboarding", data: none }
-  - name: beijing-public-host
-    layer: remote-node
-    area: dmz
-    category: machine
-    critical: false
-    doctor: { check: declared }   # 跨机,doctor 本机够不到
-    presence: "TODO(创始人确认):现状接入方式 / runbook 位置未录,先占位登记"
-    recovery: { how: "TODO(创始人补充 runbook)", data: "未知" }
+  # ── 五桶补录(ADR 0068)──────────────────────────────────────────────────────
   - name: ticnote-recorder
     layer: host
     area: recording

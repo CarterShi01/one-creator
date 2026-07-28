@@ -154,7 +154,7 @@ def check():
 
     # 6. 描述非占位
     for v in views:
-        # 认仓库既有的占位约定 `TODO(<谁>)`(同 infra/system.yaml 的 presence 字段),
+        # 认仓库既有的占位约定 `TODO(<谁>)`(同 Infra core 的 presence 字段),
         # 而非裸 TODO —— 否则正文里引一句 docs/TODO.md 就被误伤。
         if "TODO(" in (v.get("description") or ""):
             out.append(_f("S1-desc-placeholder", "warn",

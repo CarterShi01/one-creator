@@ -29,7 +29,6 @@ def _metadata(mode="self", assigned="agent://dev-codex"):
                 "mode": mode,
                 "backendRef": None,
                 "nativeRefs": [],
-                "surfaceRef": "hand://codex/one-creator",
             },
         }
     }
@@ -46,7 +45,7 @@ def _authorize(metadata, capabilities):
         delegate_agent_refs={"agent://peer", "agent://hermes"},
         coordinator_agent_refs={"agent://hermes"},
         allowed_backend_refs={"infra://hermes-kanban"},
-        allowed_surface_refs={"hand://codex/one-creator", "hermes-webui://kanban"},
+        allowed_surface_refs={"hand://codex-windows-dev/one-creator", "hermes-webui://kanban"},
     )
 
 

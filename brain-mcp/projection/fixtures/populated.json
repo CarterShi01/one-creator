@@ -242,7 +242,8 @@
             "nextAction": {
               "actor": "agent",
               "label": "Continue implementation",
-              "guide": "Report evidence before completing."
+              "guide": "Report evidence before completing.",
+              "surfaceRef": "hand://codex-windows-dev/one-creator"
             }
           }
         }
@@ -270,8 +271,7 @@
           "execution": {
             "mode": "delegated",
             "backendRef": null,
-            "nativeRefs": [],
-            "surfaceRef": "hand://codex/one-creator"
+            "nativeRefs": []
           }
         }
       },
@@ -289,6 +289,16 @@
           ]
         }
       ],
+      "attempt": {
+        "id": "attempt_fixture_01",
+        "executorRef": "agent://dev-codex",
+        "handRef": "hand://codex-windows-dev",
+        "state": "active",
+        "startedAt": "2026-07-28T13:40:00+08:00",
+        "heartbeatAt": "2026-07-28T13:42:00+08:00",
+        "endedAt": null,
+        "outcome": null
+      },
       "updatedAt": "2026-07-28T13:42:00+08:00"
     },
     {

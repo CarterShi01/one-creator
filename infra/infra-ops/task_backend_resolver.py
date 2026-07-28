@@ -5,10 +5,11 @@ import sys
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+REPO = os.path.dirname(os.path.dirname(HERE))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
 
-import api as infra_api  # noqa: E402
+from infra import api as infra_api  # noqa: E402
 
 
 class TaskBackendResolutionError(LookupError):
@@ -43,17 +44,17 @@ def provider_health(spec, component_health):
     return "unknown"
 
 
-def task_backends(system_yaml=None, component_health=None):
+def task_backends(core_dir=None, component_health=None):
     health = component_health or {}
     try:
-        specs = infra_api.task_backend_specs(system_yaml)
+        specs = infra_api.task_backend_specs(core_dir)
     except infra_api.InfraDeclarationError as error:
         raise TaskBackendResolutionError(str(error)) from error
     return [provider_descriptor(spec, provider_health(spec, health)) for spec in specs]
 
 
-def resolve_task_backend(backend_ref, required_capabilities=(), system_yaml=None, component_health=None):
-    matches = [provider for provider in task_backends(system_yaml, component_health)
+def resolve_task_backend(backend_ref, required_capabilities=(), core_dir=None, component_health=None):
+    matches = [provider for provider in task_backends(core_dir, component_health)
                if provider["ref"] == backend_ref]
     if not matches:
         raise TaskBackendResolutionError("Task backend not found: %s" % backend_ref)

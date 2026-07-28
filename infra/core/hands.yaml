@@ -1,0 +1,61 @@
+schema_version: 1
+hands:
+  - name: hermes-core
+    title: Hermes Core Hand
+    description: 核心机 hermes-agent 内的常驻脑侧执行席位。
+    engine: hermes
+    machine_ref: machine://core-host
+    status: active
+    modes: [service, headless]
+    area: hands
+    declared_in: docker-compose.yml
+    critical: true
+    doctor: {check: "container:oc-hermes-agent"}
+    recovery: {how: "infra/infra-ops/up.sh 重建 hermes-agent", data: "hermes-home"}
+    presence: active
+    capacity: {max_active: 1}
+
+  - name: cc-core
+    title: Claude Code on Core Host
+    description: 核心 Ubuntu 节点 hermes-agent 容器中的 Claude Code 执行席位。
+    engine: claude-code
+    machine_ref: machine://core-host
+    status: active
+    modes: [interactive, headless]
+    area: hands
+    declared_in: infra/build/hermes-agent/Dockerfile
+    critical: true
+    doctor: {check: "cmd:docker exec oc-hermes-agent sh -lc 'command -v claude'"}
+    recovery: {how: "infra/infra-ops/up.sh 重建带 Claude Code overlay 的 hermes-agent", data: "Claude 登录态与配置"}
+    presence: active
+    capacity: {max_active: 1}
+
+  - name: codex-windows-dev
+    title: Codex on Local Windows Development Machine
+    description: 本地非暴露 Windows 开发机上的 Codex 执行席位，拥有开发仓库写权限。
+    engine: codex
+    machine_ref: machine://windows-dev
+    status: active
+    modes: [interactive]
+    area: hands
+    declared_in: CLAUDE.md
+    critical: false
+    doctor: {check: declared}
+    recovery: {how: "按 docs/codex-onboarding-runbook.md 安装并在本机重新登录", data: "本机 CODEX_HOME 与登录态"}
+    presence: active
+    capacity: {max_active: 1}
+
+  - name: codex-windows-vps
+    title: Codex on Windows Server VPS
+    description: 暴露 Windows Server VPS 上的只读执行席位，不持有仓库 push 权限。
+    engine: codex
+    machine_ref: machine://windows-vps
+    status: active
+    modes: [interactive]
+    area: hands
+    declared_in: docs/windows-vps-build-runbook.md
+    critical: false
+    doctor: {check: declared}
+    recovery: {how: "按 docs/windows-vps-build-runbook.md 重建 Codex 与 Windows 工具登录态", data: "VPS 登录态"}
+    presence: active
+    capacity: {max_active: 1}

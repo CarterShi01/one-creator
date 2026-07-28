@@ -38,6 +38,7 @@ class TaskScope:
     allowed_backend_refs: frozenset
     allowed_surface_refs: frozenset
     cockpit: bool = False
+    effective_hand_ref: object = None
 
     @classmethod
     def from_identity(cls, principal, role, authority=None, environ=None):
@@ -51,6 +52,11 @@ class TaskScope:
         if configured_agent and configured_agent not in authority.agents:
             raise ValidationError("OC_TASK_AGENT_REF does not resolve in Team authority")
         effective_agent = candidate_agent if candidate_agent in authority.agents else None
+        configured_hand = str(environment.get("OC_TASK_HAND_REF") or "").strip() or None
+        if configured_hand:
+            if effective_agent is None:
+                raise ValidationError("OC_TASK_HAND_REF requires an effective Agent")
+            authority.validate_hand_for_agent(configured_hand, effective_agent)
         cockpit = surface_gate.is_cockpit(principal, role)
 
         all_projects = frozenset(authority.projects)
@@ -106,6 +112,7 @@ class TaskScope:
             allowed_backend_refs=backends,
             allowed_surface_refs=frozenset(authority.surfaces) | extra_surfaces,
             cockpit=cockpit,
+            effective_hand_ref=configured_hand,
         )
 
 
@@ -312,9 +319,18 @@ class TaskRuntime:
             tasks.extend(adapter.legacy_tasks(board, project_ref))
         return tasks
 
-    def claim(self, task_id, expected_revision):
-        self._executor_task(task_id)
-        return self.store.claim(task_id, self.scope.effective_agent_ref, expected_revision)
+    def claim(self, task_id, hand_ref, expected_revision):
+        task = self._executor_task(task_id)
+        hand_ref = str(hand_ref or "").strip()
+        if not self.scope.effective_hand_ref:
+            raise NotAllowed("Task executor has no configured Hand instance")
+        if hand_ref != self.scope.effective_hand_ref:
+            raise NotAllowed("handRef does not match the executor process")
+        self.authority.validate_hand_for_agent(hand_ref, self.scope.effective_agent_ref)
+        extension = task["metadata"][EXTENSION_URI]
+        surface_ref = self.authority.hand_surface(hand_ref, extension["projectRef"])
+        return self.store.claim(
+            task_id, self.scope.effective_agent_ref, hand_ref, surface_ref, expected_revision)
 
     def report(self, task_id, attempt_id, lease_token, expected_revision,
                expected_attempt_revision, state=None, message=None):

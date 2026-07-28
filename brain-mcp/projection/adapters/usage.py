@@ -14,7 +14,7 @@
 3. **和记账 cron 抢增量**:谁先跑谁消费掉,另一方看到空。
    **用量账本可能因为有人打开了面板而少记。** 这是数据正确性问题,不是性能问题。
 
-现在:采集只由 cron 跑(`infra/system.yaml` 的 `usage-sweep`),结果落在 hermes-home 的
+现在:采集只由 cron 跑(`infra/core/components.yaml` 的 `usage-sweep`),结果落在 hermes-home 的
 OC 台账目录;本模块只**读**。游标只被推进一次,面板显示的是"上一次采集周期"的口径。
 
 ⚠ **代价要说清**:数字的新鲜度 = 上次采集时间,故一并输出 `at`/`stale`,
@@ -29,7 +29,7 @@ import time
 import _repo
 
 # 多久算陈。默认 2 天 = usage-sweep cron(每日 09:45)的两倍 —— 允许漏一拍不报陈。
-# 调这个值前先确认 cron 频率(`infra/system.yaml` 的 usage-sweep 组件):
+# 调这个值前先确认 cron 频率(`infra/core/components.yaml` 的 usage-sweep 组件):
 # 阈值比 cron 间隔短 = 永远显示过期,跟没有一样没用。
 STALE_S = float(os.environ.get("OC_USAGE_STALE_S", "172800"))
 

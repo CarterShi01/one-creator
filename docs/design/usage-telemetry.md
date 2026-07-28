@@ -78,7 +78,7 @@ last_reconciled: "2026-07-03"
    门 = api.usage(ADR 0055,谁都不深捅)
 ② 采集(探头)= 1 目录 1 入口,身体贴合流点
    team/team-ops/usage/ — ★sweep.py(单入口,幂等,一条 cron)· hermes_usage_scrape · gateway_scrape · otel_ingest(服务)
-   部署面归 infra:otel-ingest 服务 + sweep cron 声明进 infra/system.yaml,doctor 看活性
+   部署面归 infra:otel-ingest 服务 + sweep cron 声明进 infra/core/components.yaml,doctor 看活性
 ③ 埋点(漏斗)= 长在事件发生处,每处 1-3 行,纪律=必经 api.usage.record
    brain-mcp/bridge/sourcing/{reflux,oc-reflux-reflect,learn-skill}.py
 ④ 读端(消费)= 各归业务,全走 ① 的门
