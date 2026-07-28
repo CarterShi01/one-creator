@@ -63,6 +63,66 @@ RUNS = [
      "last_event": {"id": 4817, "kind": "blocked", "created_at": "2026-07-25T01:30:00+08:00"}},
 ]
 
+TASK_URI = "https://oc.enjoyapier.cloud/extensions/task/v1"
+TASKS = [
+    {
+        "id": "task_fixture_direct_01",
+        "contextId": "ctx_fixture_01",
+        "status": {
+            "state": "TASK_STATE_WORKING",
+            "timestamp": "2026-07-28T13:42:00+08:00",
+            "message": {"metadata": {TASK_URI: {
+                "holder": {"kind": "agent", "ref": "agent://dev-codex"},
+                "substate": "waiting-agent",
+                "nextAction": {"actor": "agent", "label": "Continue implementation",
+                               "guide": "Report evidence before completing."},
+            }}},
+        },
+        "metadata": {TASK_URI: {
+            "schemaVersion": 1,
+            "title": "Task Plane consumer migration",
+            "objective": "Make Cockpit runs view Task-first without losing legacy recovery.",
+            "projectRef": "project://one-creator",
+            "goalRefs": ["goal://task-plane"],
+            "successCriteria": ["Task detail is primary", "Runs remain a fallback"],
+            "constraints": ["Do not expose backend internals by default"],
+            "createdByRef": "principal://founder",
+            "assignedAgentRef": "agent://dev-codex",
+            "coordinatorRef": None,
+            "dependencyTaskRefs": [],
+            "execution": {"mode": "delegated", "backendRef": None, "nativeRefs": [],
+                          "surfaceRef": "hand://codex/one-creator"},
+        }},
+        "artifacts": [{"artifactId": "contract", "name": "Consumer contract",
+                       "parts": [{"url": "repo://oc-cockpit/contract/task.ts"}]}],
+        "updatedAt": "2026-07-28T13:42:00+08:00",
+        "_snapshot": {"evidenceRefs": ["repo://one-creator/docs/design/task-plane.md"],
+                      "binding": None, "legacy": False},
+        "history": [{"parts": [{"text": "private history must not leave egress"}]}],
+    },
+    {
+        "id": "legacy:hermes:one-creator:312",
+        "status": {"state": "TASK_STATE_WORKING", "message": {"metadata": {TASK_URI: {
+            "holder": {"kind": "external", "ref": "external://hermes-worker"},
+            "substate": "waiting-external",
+        }}}},
+        "metadata": {TASK_URI: {
+            "schemaVersion": 1,
+            "title": "dumper 接 usage 探头",
+            "objective": "Unknown: this legacy Hermes Card did not declare a system-level objective.",
+            "projectRef": "project://one-creator",
+            "createdByRef": "principal://legacy-hermes",
+            "assignedAgentRef": "agent://hermes",
+            "coordinatorRef": None,
+            "dependencyTaskRefs": [],
+            "execution": {"mode": "orchestrated", "backendRef": "infra://hermes-kanban",
+                          "nativeRefs": ["kanban://one-creator/312"],
+                          "surfaceRef": "hermes-webui://kanban"},
+        }},
+        "_snapshot": {"evidenceRefs": [], "binding": None, "legacy": True},
+    },
+]
+
 SWEEP = {
     "hermes": {"input_tokens": 184320, "output_tokens": 41207, "requests": 96,
                "note": "字符串不该出现在成本里"},
@@ -128,7 +188,7 @@ def build():
         "is_fixture": True,
         "applied_intents": ["it-20260725-0001"],
         "sources": {k: dict(okmeta) for k in
-                ("kanban", "runs", "records", "usage", "health", "team", "memory",
+            ("kanban", "runs", "tasks", "task_legacy", "records", "usage", "health", "team", "memory",
                  "notebook", "focus")},
         "focus": {
             "main_thread": "OPC Cockpit Phase 1 落地",
@@ -138,6 +198,7 @@ def build():
         "decision_queue": W.decision_queue(DIGEST),
         "work_pipeline": W.pipeline(DIGEST),
         "runs": W.runs(RUNS),
+        "tasks": W.tasks(TASKS),
         "cost": dict(W.cost(SWEEP), _probes={"hermes": True, "gateway": False}),
         "health": {"components": comps,
                    "summary": {"total": len(comps),

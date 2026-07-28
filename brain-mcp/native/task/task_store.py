@@ -236,10 +236,36 @@ class TaskStore:
     def __init__(self, path=None, clock=None):
         self.path = os.path.abspath(path or default_db_path())
         self._clock = clock or _utc_now
+        self._read_only = False
         self.initialize()
 
+    @classmethod
+    def open_existing(cls, path=None, clock=None):
+        """Open an existing Store without creating or migrating it."""
+        target = os.path.abspath(path or default_db_path())
+        if not os.path.isfile(target):
+            raise FileNotFoundError("Task Store database does not exist")
+        store = cls.__new__(cls)
+        store.path = target
+        store._clock = clock or _utc_now
+        store._read_only = True
+        connection = store._connect()
+        try:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version != SCHEMA_VERSION:
+                raise StoreCorrupt(
+                    "Task Store schema version is %s, expected %s" % (version, SCHEMA_VERSION))
+        finally:
+            connection.close()
+        return store
+
     def _connect(self):
-        connection = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        if getattr(self, "_read_only", False):
+            path = urllib.parse.quote(self.path.replace("\\", "/"), safe="/:")
+            connection = sqlite3.connect(
+                "file:%s?mode=ro" % path, timeout=30, isolation_level=None, uri=True)
+        else:
+            connection = sqlite3.connect(self.path, timeout=30, isolation_level=None)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA busy_timeout=30000")
@@ -418,6 +444,49 @@ class TaskStore:
                 next_token = _cursor(visible[-1]["updated_at"], visible[-1]["id"])
             return {"tasks": tasks, "nextPageToken": next_token,
                     "pageSize": limit, "totalSize": total_size}
+        finally:
+            connection.close()
+
+    def snapshot_tasks(self, limit=500):
+        """Read bounded Cockpit metadata with one SQLite connection."""
+        try:
+            maximum = int(limit)
+        except (TypeError, ValueError) as error:
+            raise ValidationError("snapshot Task limit must be an integer") from error
+        if maximum < 1 or maximum > 500:
+            raise ValidationError("snapshot Task limit must be between 1 and 500")
+        connection = self._connect()
+        try:
+            ids = [row["id"] for row in connection.execute(
+                "SELECT id FROM tasks ORDER BY updated_at DESC,id DESC LIMIT ?", (maximum,)
+            ).fetchall()]
+            if not ids:
+                return []
+            tasks = [self._row_task(connection, task_id, include_artifacts=True) for task_id in ids]
+            marks = ",".join("?" for _ in ids)
+            bindings = {
+                (row["task_id"], row["backend_ref"]): dict(row)
+                for row in connection.execute(
+                    "SELECT * FROM task_bindings WHERE task_id IN (%s)" % marks, ids
+                ).fetchall()
+            }
+            evidence = {task_id: [] for task_id in ids}
+            for row in connection.execute(
+                    "SELECT task_id,payload FROM task_events WHERE kind='backend-observed' "
+                    "AND task_id IN (%s) ORDER BY seq" % marks, ids).fetchall():
+                refs = (_decode(row["payload"], {}) or {}).get("evidenceRefs") or []
+                for ref in refs:
+                    if ref not in evidence[row["task_id"]] and len(evidence[row["task_id"]]) < 100:
+                        evidence[row["task_id"]].append(ref)
+            for task in tasks:
+                backend_ref = ((task.get("metadata") or {}).get(EXTENSION_URI) or {}).get(
+                    "execution", {}).get("backendRef")
+                task["_snapshot"] = {
+                    "evidenceRefs": evidence[task["id"]],
+                    "binding": bindings.get((task["id"], backend_ref)),
+                    "legacy": False,
+                }
+            return tasks
         finally:
             connection.close()
 

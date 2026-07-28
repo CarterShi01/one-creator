@@ -30,6 +30,7 @@ from adapters import notebook as A_notebook
 from adapters import projects as A_projects
 from adapters import records as A_records
 from adapters import team as A_team
+from adapters import tasks as A_tasks
 from adapters import usage as A_usage
 
 SCHEMA_VERSION = 1
@@ -86,6 +87,13 @@ def _attn_of(table, slug):
     return out
 
 
+def merge_task_sources(brain_tasks, legacy_tasks):
+    """Preserve unavailable vs known-empty while keeping source availability independent."""
+    if brain_tasks is None and legacy_tasks is None:
+        return None
+    return W.tasks((brain_tasks or []) + (legacy_tasks or []))
+
+
 def build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None):
     """产出一份完整快照。**任何单源失败都不会让本函数抛。**
 
@@ -111,6 +119,8 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
     all_boards, sources["boards"] = probe(A_kanban.boards)
     active_runs, sources["runs"] = probe(A_kanban.runs)
+    brain_tasks, sources["tasks"] = probe(A_tasks.brain)
+    legacy_tasks, sources["task_legacy"] = probe(A_tasks.legacy)
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
@@ -170,6 +180,11 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     # 活跃 Run 是 Hermes card/run/event 的只读投影。源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
         snap["runs"] = W.runs(active_runs)
+    # Brain Store 与 legacy Card 是两路独立可用性。任一路可读就输出 tasks;
+    # 两路都失联才省略键,让 Cockpit 明确 fallback 到 runs。
+    task_payload = merge_task_sources(brain_tasks, legacy_tasks)
+    if task_payload is not None:
+        snap["tasks"] = task_payload
     # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。
     if records is not None:
         snap["records"] = W.records(records)
@@ -207,7 +222,7 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "runs", "records", "usage", "health", "infra",
+    expected = {"kanban", "boards", "runs", "tasks", "task_legacy", "records", "usage", "health", "infra",
                 "projects", "areas", "goals", "team", "memory", "notebook", "focus"}
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))

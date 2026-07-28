@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-28T13:45:56+08:00",
+  "generated_at": "2026-07-28T23:39:23+08:00",
   "generator": "fixture(µ╗íµò░µì«µá╖µ£¼,Θ¥₧τ£ƒσ«₧σ┐½τàº)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,47 +9,57 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "error": null
+    },
+    "tasks": {
+      "ok": true,
+      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "error": null
+    },
+    "task_legacy": {
+      "ok": true,
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:45:56+08:00",
+      "fetched_at": "2026-07-28T23:39:23+08:00",
       "error": null
     }
   },
@@ -214,6 +224,109 @@
         "kind": "blocked",
         "created_at": "2026-07-25T01:30:00+08:00"
       }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task_fixture_direct_01",
+      "status": {
+        "state": "TASK_STATE_WORKING",
+        "timestamp": "2026-07-28T13:42:00+08:00",
+        "metadata": {
+          "https://oc.enjoyapier.cloud/extensions/task/v1": {
+            "holder": {
+              "kind": "agent",
+              "ref": "agent://dev-codex"
+            },
+            "substate": "waiting-agent",
+            "nextAction": {
+              "actor": "agent",
+              "label": "Continue implementation",
+              "guide": "Report evidence before completing."
+            }
+          }
+        }
+      },
+      "metadata": {
+        "https://oc.enjoyapier.cloud/extensions/task/v1": {
+          "schemaVersion": 1,
+          "title": "Task Plane consumer migration",
+          "objective": "Make Cockpit runs view Task-first without losing legacy recovery.",
+          "projectRef": "project://one-creator",
+          "goalRefs": [
+            "goal://task-plane"
+          ],
+          "dependencyTaskRefs": [],
+          "successCriteria": [
+            "Task detail is primary",
+            "Runs remain a fallback"
+          ],
+          "constraints": [
+            "Do not expose backend internals by default"
+          ],
+          "createdByRef": "principal://founder",
+          "assignedAgentRef": "agent://dev-codex",
+          "coordinatorRef": null,
+          "execution": {
+            "mode": "delegated",
+            "backendRef": null,
+            "nativeRefs": [],
+            "surfaceRef": "hand://codex/one-creator"
+          }
+        }
+      },
+      "evidenceRefs": [
+        "repo://one-creator/docs/design/task-plane.md"
+      ],
+      "legacy": false,
+      "contextId": "ctx_fixture_01",
+      "artifacts": [
+        {
+          "artifactId": "contract",
+          "name": "Consumer contract",
+          "refs": [
+            "repo://oc-cockpit/contract/task.ts"
+          ]
+        }
+      ],
+      "updatedAt": "2026-07-28T13:42:00+08:00"
+    },
+    {
+      "id": "legacy:hermes:one-creator:312",
+      "status": {
+        "state": "TASK_STATE_WORKING",
+        "metadata": {
+          "https://oc.enjoyapier.cloud/extensions/task/v1": {
+            "holder": {
+              "kind": "external",
+              "ref": "external://hermes-worker"
+            },
+            "substate": "waiting-external"
+          }
+        }
+      },
+      "metadata": {
+        "https://oc.enjoyapier.cloud/extensions/task/v1": {
+          "schemaVersion": 1,
+          "title": "dumper µÄÑ usage µÄóσñ┤",
+          "objective": "Unknown: this legacy Hermes Card did not declare a system-level objective.",
+          "projectRef": "project://one-creator",
+          "dependencyTaskRefs": [],
+          "createdByRef": "principal://legacy-hermes",
+          "assignedAgentRef": "agent://hermes",
+          "coordinatorRef": null,
+          "execution": {
+            "mode": "orchestrated",
+            "backendRef": "infra://hermes-kanban",
+            "nativeRefs": [
+              "kanban://one-creator/312"
+            ],
+            "surfaceRef": "hermes-webui://kanban"
+          }
+        }
+      },
+      "evidenceRefs": [],
+      "legacy": true
     }
   ],
   "cost": {
