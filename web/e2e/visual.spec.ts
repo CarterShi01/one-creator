@@ -31,13 +31,15 @@ const VIEWS = [
   { name: "deck-queue", url: "/", label: "消息甲板(队列)" },
   { name: "deck-list", url: "/?mode=list", label: "消息甲板(列表)" },
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
-  { name: "goals", url: "/?v=goals", label: "目标域(领域折叠)" },
-  { name: "goals-open", url: "/?v=goals&area=venture", label: "目标域(领域展开)" },
-  { name: "projects", url: "/?v=projects", label: "项目域" },
-  { name: "team-roster", url: "/?v=team", label: "团队花名册" },
-  { name: "team-catalog", url: "/?v=team&lens=catalog", label: "资源目录" },
-  { name: "infra", url: "/?v=infra", label: "基建域" },
-  { name: "infra-gap", url: "/?v=infra&axis=gap", label: "基建域(哪张牌不在手)" },
+  { name: "runs", url: "/?v=runs", label: "运行(诚实空态)" },
+  { name: "records", url: "/?v=records", label: "记录(诚实空态)" },
+  { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
+  { name: "goals-open", url: "/?v=map&kind=goals&area=venture", label: "目标域(领域展开)" },
+  { name: "projects", url: "/?v=map&kind=projects", label: "项目域" },
+  { name: "team-roster", url: "/?v=map&kind=team", label: "团队花名册" },
+  { name: "team-catalog", url: "/?v=map&kind=team&lens=catalog", label: "资源目录" },
+  { name: "infra", url: "/?v=map&kind=infra", label: "基建域" },
+  { name: "infra-gap", url: "/?v=map&kind=infra&axis=gap", label: "基建域(哪张牌不在手)" },
 ] as const;
 
 for (const view of VIEWS) {
@@ -75,6 +77,32 @@ test("紧凑密度下的表格", async ({ page }) => {
   await page.goto("/?v=infra");
   await settle(page);
   await expect(page).toHaveScreenshot("infra-compact.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("意图栏展开与修改模式", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("oc-cockpit:theme:v1", "light");
+    localStorage.setItem("oc-cockpit:chat-open:v1", "1");
+  });
+  await page.goto("/?v=goals");
+  await page.getByRole("radio", { name: "修改系统" }).click();
+  await settle(page);
+  await expect(page).toHaveScreenshot("intent-rail-change-light.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("窄屏意图栏是覆盖层,不把主区压成窄条", async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 820 });
+  await page.addInitScript(() => localStorage.setItem("oc-cockpit:chat-open:v1", "1"));
+  await page.goto("/");
+  await settle(page);
+  await expect(page).toHaveScreenshot("intent-rail-narrow.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

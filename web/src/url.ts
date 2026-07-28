@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { NAV_KEYS, type NavKey } from "./nav";
+import { DOMAINS, NAV_KEYS, type DomainKey, type NavKey } from "./nav";
 
 /**
  * URL 状态层 —— 把"我在看什么"从组件内存搬到地址栏。
@@ -139,4 +139,20 @@ export function useView(): [NavKey, (key: NavKey) => void] {
   }, []);
 
   return [view, setView];
+}
+
+/** 地图的四个上下文索引。写入时一次性换掉旧视图参数,不把旧筛选带进新索引。 */
+export function useMapView(): [DomainKey, (key: DomainKey) => void] {
+  const params = useSearchParams();
+  const raw = params.get("kind") ?? "goals";
+  const kind = DOMAINS.some((domain) => domain.key === raw) ? (raw as DomainKey) : "goals";
+
+  const setMapView = useCallback((next: DomainKey) => {
+    const p = new URLSearchParams();
+    p.set(VIEW_PARAM, "map");
+    p.set("kind", next);
+    write(p, false);
+  }, []);
+
+  return [kind, setMapView];
 }

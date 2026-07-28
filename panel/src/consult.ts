@@ -1,8 +1,10 @@
 import {
+  ASK_MODES,
   CONSULT_PROFILES,
   CONSULT_TASKS,
   VERBATIM_MAX_BYTES,
   type AskContext,
+  type AskMode,
   type ConsultRequest,
   type ConsultScope,
 } from "../../contract/consult.js";
@@ -62,7 +64,12 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
  * 面板视图键闭集 —— 与 `web/src/nav.ts::NAV_KEYS` 同一套值域。
  * 那边是权威(它决定左栏渲染什么),这里是**受理侧的镜像**;两处同时改。
  */
-const ASK_VIEWS = ["home", "goals", "projects", "team", "infra", "onboarding"] as const;
+const ASK_VIEWS = ["home", "runs", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
+
+export function acceptAskMode(raw: unknown): AskMode | null {
+  const mode = String(raw ?? "auto");
+  return (ASK_MODES as readonly string[]).includes(mode) ? (mode as AskMode) : null;
+}
 
 /**
  * 「我现在在看什么」的受理 —— **不合法就整个丢掉,不报错**。

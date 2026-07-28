@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, ask, type AskResult } from "../api";
-import { DOMAINS, GUIDES, type NavKey } from "../nav";
+import { DOMAINS, GUIDES, LIFECYCLE, type NavKey } from "../nav";
 
 /**
  * 导航 palette(⌘P)—— **召唤式**。
@@ -103,7 +103,7 @@ export function CommandPalette({
 
   // 导航项:输入即过滤,不必等 LLM —— 导航是确定性的,不该为它付一次模型往返
   // 接入页也进来:新人最可能的第一个动作就是 ⌘K 搜"接入",搜不到就得去扫左栏。
-  const navMatches = [...DOMAINS, ...GUIDES].filter((d) => !q.trim() || d.label.includes(q.trim()));
+  const navMatches = [...LIFECYCLE, ...DOMAINS, ...GUIDES].filter((d) => !q.trim() || d.label.includes(q.trim()));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

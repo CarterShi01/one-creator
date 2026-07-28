@@ -2,12 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { submitIntent, type IntentDraft } from "../api";
 
 /**
- * 意图撰写器 —— 公网面板**唯一被允许的"写"**(ADR-0063 裁决 D/E:只 team + memory,
- * 且写的是**提案**不是真相)。在此之前 `submitIntent()` 在 api.ts 里躺着没有任何入口,
- * 于是双向 bus 这条一等需求在产品面上等于不存在,面板退化成只读监控墙。
- *
- * 产品语义必须写在人眼前:提交 ≠ 生效。私域 applier pull 下去、过白名单、经既有写入路径
- * 应用之后,顶栏的"意图 N 已提交 · M 已应用"才会翻。这条延迟不藏,藏了创始人会以为写丢了。
+ * team / memory 的结构化快捷撰写器。ADR-0072 后写入走隧道同步应用;
+ * 更广的 area / goal / project 自然语言草案由右侧 Intent Rail 承担。
  */
 
 /** 与 `contract/intent.ts` 的 MAX_CONTENT 对齐(权威在私域 dumper/intents.py)。 */
@@ -109,11 +105,10 @@ export function IntentComposer({
           {state.kind === "sent" ? (
             <div className="grid gap-2">
               <p className="m-0" style={{ color: "var(--ok)" }}>
-                已提交 · <span className="mono text-xs">{state.id}</span>
+                已应用 · <span className="mono text-xs">{state.id}</span>
               </p>
               <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-                这是<b>提案</b>,不是真相:私域拉下去、过白名单、经既有写入路径应用之后,
-                顶栏的"意图 · 已应用"才会 +1。通常在下一轮同步(10 分钟)之内。
+                私域已经重新校验并经既有写入路径落盘;失败会直接报错,不会进入无人回放的等待队列。
               </p>
               <button
                 type="button"
@@ -191,14 +186,14 @@ export function IntentComposer({
               )}
 
               <div className="flex items-center justify-between gap-3">
-                <small style={{ color: "var(--muted)" }}>公网写提案,私域校验后才生效</small>
+                <small style={{ color: "var(--muted)" }}>确认后穿隧道写入,私域仍是最后一道闸</small>
                 <button
                   type="button"
                   disabled={!ready}
                   onClick={() => void send()}
                   className="action-primary min-h-[31px] rounded-lg border px-[11px] text-xs disabled:opacity-40"
                 >
-                  {state.kind === "sending" ? "提交中…" : "提交意图"}
+                  {state.kind === "sending" ? "应用中…" : "确认应用"}
                 </button>
               </div>
             </>

@@ -1,12 +1,20 @@
-import { BookOpen, FolderKanban, Inbox, Server, Target, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, FolderKanban, History, Inbox, Server, Target, Users, type LucideIcon } from "lucide-react";
 
 export type DomainKey = "goals" | "projects" | "team" | "infra";
+export type LifecycleKey = "home" | "runs" | "records";
 /** 真相域之外的页(不投影快照、永不挂徂标)。 */
 export type GuideKey = "onboarding";
-export type NavKey = "home" | DomainKey | GuideKey;
+export type NavKey = LifecycleKey | "map" | DomainKey | GuideKey;
 
 /** URL 里 `?v=` 的合法取值。运行时校验用 —— 地址栏是外部输入,不能信。 */
-export const NAV_KEYS = ["home", "goals", "projects", "team", "infra", "onboarding"] as const;
+export const NAV_KEYS = ["home", "runs", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
+
+/** 人的工作生命周期。动作从右侧意图栏发起,所以这里没有“命令”页。 */
+export const LIFECYCLE: { key: LifecycleKey; label: string; Icon: LucideIcon }[] = [
+  { key: "home", label: "收件箱", Icon: Inbox },
+  { key: "runs", label: "运行", Icon: Activity },
+  { key: "records", label: "记录", Icon: History },
+];
 
 /**
  * 左栏第二区的**四个**真相域(ADR-0065 四频道 + ADR-0073 第五频道)。顺序固定,不随数据变。
@@ -25,9 +33,6 @@ export const DOMAINS: { key: DomainKey; label: string; Icon: LucideIcon }[] = [
   { key: "team", label: "团队", Icon: Users },
   { key: "infra", label: "基础设施", Icon: Server },
 ];
-
-/** 消息甲板(第一区)。它不属于 DOMAINS,但同样要图标。 */
-export const HOME_ICON: LucideIcon = Inbox;
 
 /**
  * 第三区。**它不能归到真相域里** —— 域徂标只回答"有几条需要你"

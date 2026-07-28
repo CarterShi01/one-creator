@@ -1,4 +1,7 @@
 import type { CockpitSnapshot } from "./types";
+import type { AskMode } from "../../contract/consult";
+import type { ChangeDraftResult, InteractionResult } from "../../contract/interaction";
+import type { ChangeReceipt } from "../../contract/receipt";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -107,10 +110,35 @@ export interface AskResult {
 export function ask(
   q: string,
   context?: { view: string; selection?: string },
+  mode: AskMode = "auto",
 ): Promise<AskResult> {
   return call<AskResult>("/api/ask", {
     method: "POST",
-    body: JSON.stringify(context ? { q, context } : { q }),
+    body: JSON.stringify(context ? { q, context, mode } : { q, mode }),
+  });
+}
+
+export function compileChange(
+  utterance: string,
+  context?: { view: string; selection?: string },
+): Promise<InteractionResult> {
+  return call<InteractionResult>("/api/interaction/compile", {
+    method: "POST",
+    body: JSON.stringify(context ? { utterance, context } : { utterance }),
+  });
+}
+
+export function confirmChange(draft: ChangeDraftResult): Promise<ChangeReceipt> {
+  if (!draft.confirmation_token) {
+    return Promise.reject(new ApiError(409, "draft_unsigned", "草案没有确认签名,请重新生成"));
+  }
+  return call<ChangeReceipt>("/api/interaction/confirm", {
+    method: "POST",
+    body: JSON.stringify({
+      command: draft.command,
+      proposal: draft.proposal,
+      confirmation_token: draft.confirmation_token,
+    }),
   });
 }
 

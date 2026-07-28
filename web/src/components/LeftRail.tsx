@@ -1,6 +1,6 @@
 import { LogOut, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, GUIDES, HOME_ICON, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, GUIDES, LIFECYCLE, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 
 /**
@@ -20,14 +20,18 @@ import type { DomainAttention } from "../attention";
  */
 export function LeftRail({
   active,
+  mapKind,
   onSelect,
+  onSelectDomain,
   attention,
   user,
   loginBypass,
   onLogout,
 }: {
   active: NavKey;
+  mapKind: DomainKey;
   onSelect: (key: NavKey) => void;
+  onSelectDomain: (key: DomainKey) => void;
   attention: Record<DomainKey, DomainAttention | null>;
   user: string | null;
   loginBypass: boolean;
@@ -41,24 +45,28 @@ export function LeftRail({
       </div>
 
       <div className="oc-rail-stack">
-        <RailItem
-          label="消息"
-          Icon={HOME_ICON}
-          active={active === "home"}
-          onSelect={() => onSelect("home")}
-        />
+        {LIFECYCLE.map((item) => (
+          <RailItem
+            key={item.key}
+            label={item.label}
+            Icon={item.Icon}
+            active={active === item.key}
+            onSelect={() => onSelect(item.key)}
+          />
+        ))}
       </div>
 
       <hr className="oc-rail-sep" />
 
+      <span className="oc-rail-section">地图</span>
       <div className="oc-rail-stack">
         {DOMAINS.map((d) => (
           <RailItem
             key={d.key}
             label={d.label}
             Icon={d.Icon}
-            active={active === d.key}
-            onSelect={() => onSelect(d.key)}
+            active={active === d.key || (active === "map" && mapKind === d.key)}
+            onSelect={() => onSelectDomain(d.key)}
             attention={attention[d.key]}
           />
         ))}

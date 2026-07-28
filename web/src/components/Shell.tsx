@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
-import { ProjectDomain } from "./ProjectDomain";
-import { GoalDomain } from "./GoalDomain";
-import { TeamDomain } from "./TeamDomain";
-import { InfraDomain } from "./InfraDomain";
+import { MapDomain } from "./MapDomain";
+import { RecordsDomain } from "./RecordsDomain";
+import { RunsDomain } from "./RunsDomain";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
@@ -17,7 +16,8 @@ import { useSnapshot } from "../useSnapshot";
 import { useTheme } from "../theme";
 import { useDensity } from "../density";
 import { useTrend } from "../trend";
-import { useParam, useView } from "../url";
+import { useMapView, useParam, useView } from "../url";
+import { DOMAINS, type DomainKey } from "../nav";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
@@ -38,6 +38,7 @@ export function Shell({
   const { density, toggle: toggleDensity } = useDensity();
   // 视图存在地址栏里(?v=team),不在组件内存里 —— 可收藏、可分享、后退键不再退出应用
   const [active, setActive] = useView();
+  const [mapKind, setMapKind] = useMapView();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [chatOpen, setChatOpen] = useChatOpen();
   // ⌘K 每按一次 +1 —— 用计数器而不是布尔“请聚焦”标志:布尔要配一个“用完清零”
@@ -130,7 +131,9 @@ export function Shell({
       <div className="oc-layout">
         <LeftRail
           active={active}
+          mapKind={mapKind}
           onSelect={setActive}
+          onSelectDomain={setMapKind}
           attention={attention}
           user={user}
           loginBypass={loginBypass}
@@ -151,17 +154,15 @@ export function Shell({
               }
             />
           )}
-          {active === "goals" && (
-            <GoalDomain areas={snapshot.areas ?? []} goals={snapshot.goals ?? []} />
-          )}
-          {active === "projects" && <ProjectDomain groups={snapshot.projects} />}
-          {active === "team" && (
-            <TeamDomain
-              team={snapshot.team}
-              onNote={(title) => setComposer({ target: "team", title })}
+          {active === "runs" && <RunsDomain />}
+          {active === "records" && <RecordsDomain />}
+          {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
+            <MapDomain
+              kind={active === "map" ? mapKind : active as DomainKey}
+              snapshot={snapshot}
+              onTeamNote={(title) => setComposer({ target: "team", title })}
             />
           )}
-          {active === "infra" && <InfraDomain groups={snapshot.infra} />}
           {active === "onboarding" && <OnboardingDomain />}
         </main>
 
@@ -174,7 +175,7 @@ export function Shell({
         <ChatRail
           open={chatOpen}
           onOpenChange={setChatOpen}
-          view={active}
+          view={active === "map" ? mapKind : active}
           selection={selected || areaParam || undefined}
           focusToken={focusToken}
         />
@@ -183,7 +184,10 @@ export function Shell({
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onNavigate={setActive}
+        onNavigate={(key) => {
+          if (DOMAINS.some((domain) => domain.key === key)) setMapKind(key as DomainKey);
+          else setActive(key);
+        }}
         onCompose={() => {
           setPaletteOpen(false);
           setComposer({ target: "memory" });

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { config, isDev } from "./config.js";
 import { tokenFrom, verify } from "../../shared/admission.js";
 import {
@@ -16,9 +16,18 @@ import {
 import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
-import { acceptAskContext } from "./consult.js";
+import { acceptAskContext, acceptAskMode } from "./consult.js";
 import { ask, type ConsultRunner } from "./ask.js";
+import { compileInteraction, toProposal } from "./interaction.js";
+import { intentToolCall } from "./intent-tool.js";
+import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { CONSULT_TIMEOUT_MS, type ConsultResult } from "../../contract/consult.js";
+import {
+  COMMAND_KINDS,
+  type CommandEnvelope,
+} from "../../contract/interaction.js";
+import type { ChangeReceipt } from "../../contract/receipt.js";
+import type { Intent } from "../../contract/intent.js";
 import { createAskQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 
@@ -29,8 +38,8 @@ import type { CockpitSnapshot } from "../../contract/cockpit.js";
  * API 契约见 brief §8:
  *   GET  /api/cockpit  → CockpitSnapshot(前端只读)
  *   POST /api/ask      → { answer, jumps, sources_used }
- *   POST /api/intent   → { id, state:"applied", result }(memory/team/project 写意图)
- *                        走隧道时即时生效;隧道断且开了 bus 兜底才退回 state:"submitted"(ADR-0072)
+ *   POST /api/intent   → { id, state:"applied", result }(area/goal/project/team/memory)
+ *                        经隧道即时生效;失败就如实失败,没有 bus 等待队列(ADR-0072)
  * 准入面(`session.ts`):
  *   GET  /api/me · POST /api/login · POST /api/logout
  *
@@ -46,6 +55,9 @@ const SNAPSHOT_TTL_MS = 60_000;
  * 限额由配置注入,闸本身不读配置 —— 这样它能被冒烟测试直接喂假时钟。
  */
 const askQuota = createAskQuota(config.llm.quota);
+
+/** 草案确认的进程级签名。重启后旧草案失效,但不引入数据库或第二真相源。 */
+const interactionSecret = randomBytes(32);
 
 /** 登录失败节流(`session.ts`)。密码可爆破,这是 token 没有的弱点,所以它必须自带一把闸。 */
 const loginThrottle = createLoginThrottle();
@@ -143,6 +155,48 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
+function cleanCommand(raw: unknown): CommandEnvelope | null {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+  const kind = String(source.kind ?? "");
+  if (!(COMMAND_KINDS as readonly string[]).includes(kind)) return null;
+  if (source.route !== "intent" || source.requires_confirmation !== true) return null;
+  const id = String(source.id ?? "");
+  const utterance = String(source.utterance ?? "");
+  if (!/^cmd-[a-zA-Z0-9-]{8,80}$/.test(id) || !utterance.trim()) return null;
+
+  return {
+    id,
+    utterance: utterance.slice(0, config.llm.maxQuestionChars),
+    kind: kind as CommandEnvelope["kind"],
+    context: [],
+    route: "intent",
+    requires_confirmation: true,
+  };
+}
+
+async function applyIntent(intent: Intent): Promise<unknown> {
+  const call = intentToolCall(intent);
+  return callTool(call.tool, call.args, TUNNEL);
+}
+
+function evidenceFor(intent: Intent): { label: string; href: string }[] {
+  const slug = intent.slug ?? "unknown";
+  if (intent.target === "memory") return [{ label: `${slug} 项目记忆`, href: `brain-mcp://memory/${slug}` }];
+  if (intent.target === "project") return [{ label: `${slug} 项目声明`, href: `repo://one-creator/project/core/${slug}.yaml` }];
+  if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/goal/core/goals.yaml" }];
+  if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/goal/core/areas.yaml" }];
+  const file = intent.scope === "role" ? "roster.yaml" : "resources.yaml";
+  return [{ label: `${slug} 团队声明`, href: `repo://one-creator/team/core/${file}` }];
+}
+
+async function applyCheckedIntent(intent: Intent): Promise<unknown> {
+  if (!tunnelEnabled(TUNNEL)) throw new TunnelUnreachable("OC_BRAIN_URL 未配置");
+  const result = await applyIntent(intent);
+  cached = null;
+  return result;
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const path = url.pathname;
@@ -218,7 +272,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/ask") {
-    const body = (await readBody(req)) as { q?: unknown; context?: unknown };
+    const body = (await readBody(req)) as { q?: unknown; context?: unknown; mode?: unknown };
     const q = String(body.q ?? "").trim();
     if (!q) return send(res, 400, { error: "bad_request", detail: "缺少 q" });
 
@@ -234,6 +288,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     // 少一点上下文只是答得糙,而收下一个不受控的字符串是让攻击面多一条边:
     // 它会参与分诊(= 参与控制),与 verbatim「永不参与控制但可任意文本」正好相反。
     const ctx = acceptAskContext(body.context);
+    const mode = acceptAskMode(body.mode);
+    if (!mode) {
+      return send(res, 400, {
+        error: "bad_request",
+        detail: "mode 只允许 auto | snapshot | project-review | team-consult",
+      });
+    }
 
     // 配额在打模型之前判 —— 闸开在花钱之前才叫闸。
     const verdict = askQuota.take(identityOf(req, token, user));
@@ -258,7 +319,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
       //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
-      return send(res, 200, await ask(snap, q, runConsult, ctx));
+      return send(res, 200, await ask(snap, q, runConsult, ctx, mode));
     } catch (e) {
       // §6:bot 失败要给兜底跳转,不是白屏
       return send(res, 502, {
@@ -269,26 +330,88 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "POST" && path === "/api/interaction/compile") {
+    const body = (await readBody(req)) as { utterance?: unknown; context?: unknown };
+    const utterance = String(body.utterance ?? "").trim();
+    if (!utterance) return send(res, 400, { error: "bad_request", detail: "缺少 utterance" });
+    if (utterance.length > config.llm.maxQuestionChars) {
+      return send(res, 400, {
+        error: "utterance_too_long",
+        detail: `动作原话最多 ${config.llm.maxQuestionChars} 字(收到 ${utterance.length})`,
+      });
+    }
+
+    const verdict = askQuota.take(identityOf(req, token, user));
+    if (!verdict.ok) {
+      return send(
+        res,
+        429,
+        { error: "rate_limited", detail: "动作编译额度已用尽;没有执行任何写入", retry_after_sec: verdict.retryAfterSec },
+        { "retry-after": String(verdict.retryAfterSec) },
+      );
+    }
+
+    try {
+      const snapshot = await loadCockpit();
+      const result = await compileInteraction(snapshot, utterance, acceptAskContext(body.context));
+      if (result.type === "change_draft") {
+        return send(res, 200, {
+          ...result,
+          confirmation_token: signInteraction(interactionSecret, result.command, result.proposal),
+        });
+      }
+      return send(res, 200, result);
+    } catch (error) {
+      return send(res, 502, {
+        error: "compiler_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/interaction/confirm") {
+    const body = (await readBody(req)) as { command?: unknown; proposal?: unknown; confirmation_token?: unknown };
+    if (!verifyInteractionSignature(interactionSecret, body.confirmation_token, body.command, body.proposal)) {
+      return send(res, 409, {
+        error: "draft_mismatch",
+        detail: "草案已改变或服务已重启;请重新生成预览后再确认",
+      });
+    }
+    const command = cleanCommand(body.command);
+    if (!command) return send(res, 400, { error: "bad_command", detail: "命令草案无效或已失去确认语义" });
+
+    const checked = accept((body.proposal ?? {}) as Record<string, unknown>);
+    if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
+
+    try {
+      const result = await applyCheckedIntent(checked.intent);
+      const receipt: ChangeReceipt = {
+        type: "change_receipt",
+        command,
+        intent_id: checked.intent.id,
+        target: checked.intent.target,
+        slug: checked.intent.slug ?? "",
+        state: "applied",
+        applied_at: new Date().toISOString(),
+        proposal: toProposal(checked.intent),
+        result,
+        evidence: evidenceFor(checked.intent),
+      };
+      return send(res, 200, receipt);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
+    }
+  }
+
   if (req.method === "POST" && path === "/api/intent") {
     const checked = accept((await readBody(req)) as Record<string, unknown>);
     if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
 
-    // ADR 0072 终态:**写不该异步**。真相只有一份、在私域,穿隧道直接调工具即时生效。
-    // 私域侧的闸(值域校验 / validate_roster 回滚 / exposure 单向门)拒绝时如实回给面板。
-    if (!tunnelEnabled(TUNNEL)) {
-      return send(res, 503, { error: "brain_unreachable", detail: "OC_BRAIN_URL 未配置" });
-    }
-    const it = checked.intent as unknown as Record<string, string | undefined>;
-    const map: Record<string, { tool: string; args: Record<string, unknown> }> = {
-      memory: { tool: "memory_write", args: { content: it.content, slug: it.slug, scope: "project", title: it.title } },
-      project: { tool: "project_upsert", args: { slug: it.slug, description: it.content, title: it.title, category: it.category, division: it.division } },
-      team: { tool: "team_upsert", args: { scope: it.scope, name: it.slug, body: it.content } },
-    };
-    const call = map[String(it.target)];
-    if (!call) return send(res, 400, { error: "rejected", detail: `未知 target: ${it.target}` });
     try {
-      const out = await callTool(call.tool, call.args, TUNNEL);
-      cached = null;
+      const out = await applyCheckedIntent(checked.intent);
       return send(res, 200, { id: checked.intent.id, state: "applied", result: out });
     } catch (e) {
       // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。

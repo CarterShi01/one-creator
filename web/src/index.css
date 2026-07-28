@@ -427,6 +427,96 @@ body {
   background: var(--line);
 }
 
+.oc-rail-section {
+  display: block;
+  padding: 0 8px 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.oc-consult-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-consult-mode button {
+  min-height: 26px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-consult-mode button[aria-checked="true"] {
+  border-color: var(--accent-dim);
+  background: var(--accent-ghost);
+  color: var(--accent);
+}
+
+.oc-interaction-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 10px 0;
+}
+
+.oc-interaction-mode button {
+  min-height: 28px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-interaction-mode button[aria-checked="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+.oc-change-draft,
+.oc-change-receipt {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+}
+
+.oc-change-fields {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.oc-change-fields > div {
+  display: grid;
+  grid-template-columns: minmax(72px, 0.35fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.oc-change-fields dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-change-fields dd {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-dim);
+  font-size: 11px;
+}
+
 /* ── 左栏底部账户区(P1-7)───────────────────────────────────────────────────
    "我是谁登录的 / 这台开没开免登录 / 怎么退出"是**常驻慢变量**,
    原来挤在顶栏右上角跟新鲜度、失联源排成一行 —— 两种完全不同的变量混在一处,

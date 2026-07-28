@@ -18,6 +18,134 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
+test("生命周期导航不复制真相:收件箱复用甲板,运行/记录只有诚实空态,四索引归地图", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("地图", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "目标" })).toBeVisible();
+
+  await page.getByRole("button", { name: "运行" }).click();
+  expect(page.url()).toContain("v=runs");
+  await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+  await expect(page.getByText("这里不会另建看板。后续只读取 Hermes card / run / event,回答当前节点、持球者与真实依赖。"))
+    .toBeVisible();
+
+  await page.getByRole("button", { name: "记录" }).click();
+  expect(page.url()).toContain("v=records");
+  await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
+  await expect(page.getByText(/不使用浏览器历史冒充事实/)).toBeVisible();
+
+  await page.getByRole("button", { name: "目标" }).click();
+  expect(page.url()).toContain("v=map");
+  expect(page.url()).toContain("kind=goals");
+  await expect(page.getByRole("heading", { name: "目标" })).toBeVisible();
+});
+
+test("显式项目复盘不会让 LLM 自由选择 profile,回答标明私域来源", async ({ page }) => {
+  await page.route("**/api/ask", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: "先处理目标与项目的断裂。",
+        jumps: [],
+        sources_used: ["projects"],
+        consulted: { profile: "project-learner", task: "review", elapsed_ms: 1200 },
+      }),
+    });
+  });
+
+  await page.goto("/?v=projects");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByRole("radio", { name: "项目复盘" }).click();
+  await page.getByLabel("问系统").fill("这块为什么没进展?");
+  const requestPromise = page.waitForRequest("**/api/ask");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  const request = await requestPromise;
+  const askBody = request.postDataJSON() as Record<string, unknown>;
+
+  await expect(page.getByText("project-learner · review · 1.2s")).toBeVisible();
+  expect(askBody.mode).toBe("project-review");
+});
+
+test("修改系统先预览、未确认零写;确认后才调用私域并显示回执", async ({ page }) => {
+  let compileCalls = 0;
+  let confirmCalls = 0;
+  const command = {
+    id: "cmd-20260727-12345678",
+    utterance: "更新目标期限",
+    kind: "declare",
+    context: [{ kind: "view", id: "goals" }],
+    route: "intent",
+    requires_confirmation: true,
+  };
+  const proposal = {
+    target: "goal",
+    op: "upsert",
+    slug: "first-3-users",
+    content: "本季继续验证真实用户",
+    area: "venture",
+    horizon: "2026-Q4",
+    success: ["3 个外部真实用户"],
+  };
+
+  await page.route("**/api/interaction/compile", async (route) => {
+    compileCalls += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        type: "change_draft",
+        command,
+        proposal,
+        confirmation_token: "a".repeat(64),
+        preview: {
+          target: "goal",
+          slug: "first-3-users",
+          mode: "update",
+          fields: [
+            { field: "horizon", before: { state: "known", value: "2026-Q3" }, after: "2026-Q4" },
+          ],
+        },
+      }),
+    });
+  });
+  await page.route("**/api/interaction/confirm", async (route) => {
+    confirmCalls += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        type: "change_receipt",
+        command,
+        intent_id: "it-20260727-87654321",
+        target: "goal",
+        slug: "first-3-users",
+        state: "applied",
+        applied_at: "2026-07-27T12:00:00Z",
+        proposal,
+        evidence: [{ label: "目标声明", href: "repo://one-creator/goal/core/goals.yaml" }],
+      }),
+    });
+  });
+
+  await page.goto("/?v=goals");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByRole("radio", { name: "修改系统" }).click();
+  await page.getByLabel("修改系统").fill("更新目标期限");
+  await page.getByRole("button", { name: "生成草案" }).click();
+
+  await expect(page.getByLabel("变更草案")).toBeVisible();
+  await expect(page.getByText("2026-Q3")).toBeVisible();
+  await expect(page.getByText("2026-Q4")).toBeVisible();
+  expect(compileCalls).toBe(1);
+  expect(confirmCalls, "草案出现不等于获准写入").toBe(0);
+
+  await page.getByRole("button", { name: "确认应用" }).click();
+  await expect(page.getByText("已由私域应用")).toBeVisible();
+  expect(confirmCalls).toBe(1);
+});
+
 test("分诊有就地撤销:按 E 收起后弹出可撤销的 toast,并能撤回来", async ({ page }) => {
   await page.goto("/?mode=list");
   const cards = page.locator("article.oc-card");

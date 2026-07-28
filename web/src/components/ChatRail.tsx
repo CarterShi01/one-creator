@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare, PanelRightClose, X } from "lucide-react";
-import { ApiError, ask, type AskResult } from "../api";
+import { ApiError, ask, compileChange, confirmChange, type AskResult } from "../api";
 import type { NavKey } from "../nav";
+import type { AskMode } from "../../../contract/consult";
+import type { ChangeDraftResult, InteractionResult } from "../../../contract/interaction";
+import type { ChangeReceipt as ChangeReceiptData } from "../../../contract/receipt";
+import { AnswerProvenance } from "./AnswerProvenance";
+import { ChangeDraft } from "./ChangeDraft";
+import { ChangeReceipt } from "./ChangeReceipt";
+import { ConsultMode } from "./ConsultMode";
+import { InteractionModeSwitch, type InteractionMode } from "./InteractionMode";
 
 /**
  * 常驻对话栏 —— shell 级右侧栏,跨全部频道常驻(2026-07-27 裁决)。
@@ -32,7 +40,7 @@ import type { NavKey } from "../nav";
  * 所以历史只在**这一侧**用来给人看,不回灌给模型。
  */
 
-const STORE_KEY = "oc-cockpit:chat:v1";
+const STORE_KEY = "oc-cockpit:intent-rail:v2";
 
 /** 会话双上限。条数管"翻起来还找得到",字节管"别把 sessionStorage 撑爆"。 */
 const MAX_TURNS = 20;
@@ -48,6 +56,10 @@ interface Turn {
   error?: string;
   /** 提问时创始人在看什么。留档是为了让翻历史的人知道那句答案的前提。 */
   at: { view: NavKey; selection?: string };
+  mode: AskMode;
+  intent: InteractionMode;
+  interaction?: InteractionResult;
+  receipt?: ChangeReceiptData;
 }
 
 function messageFor(err: unknown): string {
@@ -99,6 +111,8 @@ export function ChatRail({
 }) {
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
   const [q, setQ] = useState("");
+  const [mode, setMode] = useState<AskMode>("auto");
+  const [intent, setIntent] = useState<InteractionMode>("ask");
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -124,8 +138,8 @@ export function ChatRail({
           type="button"
           onClick={() => onOpenChange(true)}
           className="oc-icon-btn"
-          aria-label="展开对话栏(⌘K)"
-          title="问系统 —— ⌘K / Ctrl+K"
+          aria-label="展开 OC 助手(⌘K)"
+          title="问系统或生成变更草案 —— ⌘K / Ctrl+K"
         >
           <MessageSquare size={16} aria-hidden />
         </button>
@@ -144,19 +158,39 @@ export function ChatRail({
     if (!question || busy) return;
 
     const at = selection ? { view, selection } : { view };
+    const turnIntent = intent;
     setQ("");
     setBusy(true);
-    setTurns((prev) => saveTurns([...prev, { q: question, a: null, at }]));
+    setTurns((prev) => saveTurns([...prev, { q: question, a: null, at, mode, intent: turnIntent }]));
 
     try {
-      const result = await ask(question, at);
-      setTurns((prev) => saveTurns(prev.map((t, i) => (i === prev.length - 1 ? { ...t, a: result } : t))));
+      if (turnIntent === "change") {
+        const interaction = await compileChange(question, at);
+        setTurns((prev) =>
+          saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, interaction } : turn))),
+        );
+      } else {
+        const result = await ask(question, at, mode);
+        setTurns((prev) =>
+          saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, a: result } : turn))),
+        );
+      }
     } catch (err) {
       const message = messageFor(err);
-      setTurns((prev) => saveTurns(prev.map((t, i) => (i === prev.length - 1 ? { ...t, error: message } : t))));
+      setTurns((prev) =>
+        saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, error: message } : turn))),
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  async function applyDraft(index: number, draft: ChangeDraftResult): Promise<ChangeReceiptData> {
+    const receipt = await confirmChange(draft);
+    setTurns((prev) =>
+      saveTurns(prev.map((turn, turnIndex) => (turnIndex === index ? { ...turn, receipt } : turn))),
+    );
+    return receipt;
   }
 
   return (
@@ -171,7 +205,7 @@ export function ChatRail({
           aria-hidden
         />
         <span className="min-w-0 flex-1 truncate text-[12px]" style={{ color: "var(--ink-dim)" }}>
-          问系统
+          OC 助手
           <span className="mono ml-1.5 text-[11px]" style={{ color: "var(--muted)" }}>
             {selection ? `${view}/${selection}` : view}
           </span>
@@ -205,6 +239,9 @@ export function ChatRail({
         </button>
       </header>
 
+      <InteractionModeSwitch value={intent} onChange={setIntent} disabled={busy} />
+      {intent === "ask" && <ConsultMode value={mode} onChange={setMode} disabled={busy} />}
+
       <div className="oc-chat-log" ref={logRef}>
         {turns.length === 0 && (
           <div className="grid gap-2 text-[12px]" style={{ color: "var(--muted)" }}>
@@ -212,41 +249,49 @@ export function ChatRail({
               它知道你现在在看哪个频道、选中了什么 —— 直接问「这块现在怎么样」就行,不用重复说。
             </p>
             <p className="m-0">
-              答案只来自**元数据快照**:有状态、计数与引用,没有记忆正文与凭据。
+              快答只读 metadata 快照;深入咨询会明确标出私域 profile;修改只生成草案,确认后才写。
             </p>
           </div>
         )}
 
-        {turns.map((t, i) => (
-          <article key={i} className="oc-chat-turn">
-            <div className="oc-chat-q">{t.q}</div>
+        {turns.map((turn, index) => (
+          <article key={index} className="oc-chat-turn">
+            <div className="oc-chat-q">{turn.q}</div>
 
-            {t.a == null && !t.error && (
+            {turn.a == null && !turn.interaction && !turn.error && (
               <p className="m-0" style={{ color: "var(--muted)" }}>
-                思考中…
+                {turn.intent === "change"
+                  ? "正在把原话编译成可审草案…"
+                  : turn.mode === "project-review"
+                    ? "正在请 project-learner 复盘…"
+                    : turn.mode === "team-consult"
+                      ? "正在请 team-consult 分析…"
+                      : turn.mode === "snapshot"
+                        ? "正在读取快照…"
+                        : "正在分诊…"}
               </p>
             )}
 
-            {t.error && (
+            {turn.error && (
               <p className="m-0" style={{ color: "var(--warn)" }}>
-                {t.error}
+                {turn.error}
               </p>
             )}
 
-            {t.a && (
+            {turn.a && (
               <>
-                <div className="oc-chat-a">{t.a.answer}</div>
+                <div className="oc-chat-a">{turn.a.answer}</div>
 
-                {t.a.jumps.length > 0 && (
+                {turn.a.jumps.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-1.5">
-                    {t.a.jumps.map((j) => (
+                    {turn.a.jumps.map((jump) => (
                       <a
-                        key={j.href}
-                        href={j.href}
+                        key={jump.href}
+                        href={jump.href}
                         className="rounded-[5px] border px-2 py-1 text-[11px]"
                         style={{ borderColor: "var(--line2)", color: "var(--accent)" }}
                       >
-                        {j.label}
+                        {jump.label}
                       </a>
                     ))}
                   </div>
@@ -257,14 +302,47 @@ export function ChatRail({
                   走了咨询路的要显式标出来:那条路上的答案来自私域一个具名 profile,
                   与"只读快照"的证据边界完全不同,混在一起读会高估或低估它。
                 */}
-                <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
-                  {t.a.consulted
-                    ? `由私域 ${t.a.consulted.profile} 回答(${t.a.consulted.task})`
-                    : "只来自快照 —— 快照是 metadata,不含记忆正文与凭据"}
-                  {t.a.triage_fallback && " · 已降级为直答"}
-                </p>
+                <AnswerProvenance result={turn.a} />
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {!turn.a.consulted && (
+                    <button
+                      type="button"
+                      className="oc-btn"
+                      onClick={() => {
+                        setQ(turn.q);
+                        setMode("project-review");
+                        setIntent("ask");
+                      }}
+                    >
+                      深入复盘
+                    </button>
+                  )}
+                  {turn.a.consulted && (
+                    <button
+                      type="button"
+                      className="oc-btn"
+                      onClick={() => {
+                        setQ(`根据这条建议提出具体变更:${turn.a?.answer ?? ""}`.slice(0, MAX_QUESTION_CHARS));
+                        setIntent("change");
+                      }}
+                    >
+                      按这个做
+                    </button>
+                  )}
+                </div>
               </>
             )}
+
+            {turn.interaction?.type === "clarify" && (
+              <p className="m-0" style={{ color: "var(--ink-dim)" }}>{turn.interaction.question}</p>
+            )}
+            {turn.interaction?.type === "rejected" && (
+              <p className="m-0" style={{ color: "var(--warn)" }}>{turn.interaction.reason}</p>
+            )}
+            {turn.interaction?.type === "change_draft" && !turn.receipt && (
+              <ChangeDraft draft={turn.interaction} onConfirm={(draft) => applyDraft(index, draft)} />
+            )}
+            {turn.receipt && <ChangeReceipt receipt={turn.receipt} />}
           </article>
         ))}
       </div>
@@ -279,8 +357,8 @@ export function ChatRail({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={MAX_QUESTION_CHARS}
-          placeholder="问这个频道的事…"
-          aria-label="问系统"
+          placeholder={intent === "ask" ? "问这个频道的事…" : "描述你要修改什么…"}
+          aria-label={intent === "ask" ? "问系统" : "修改系统"}
           className="w-full border-0 bg-transparent outline-none text-[13px]"
           style={{ color: "var(--ink)" }}
         />
@@ -294,7 +372,7 @@ export function ChatRail({
           className="flex-none rounded-lg border px-2.5 py-1 text-xs disabled:opacity-40"
           style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
         >
-          问
+          {busy ? "处理中…" : intent === "ask" ? "问" : "生成草案"}
         </button>
       </form>
     </aside>

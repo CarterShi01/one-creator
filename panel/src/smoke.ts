@@ -2,8 +2,12 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { project } from "./project.js";
-import { ask, contextFor, jumpsFor, parseTriage } from "./ask.js";
-import { selftest as consultSelftest } from "./consult.js";
+import { ask, consultForMode, contextFor, jumpsFor, parseTriage } from "./ask.js";
+import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
+import { parseInteractionCandidate } from "./interaction.js";
+import { intentToolCall } from "./intent-tool.js";
+import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
+import { accept as acceptIntent } from "./intents.js";
 import { createAskQuota } from "./quota.js";
 import {
   SESSION_COOKIE,
@@ -373,6 +377,171 @@ check(
 );
 
 check("consult 早失败闸自检", consultSelftest());
+check("咨询模式:缺省为 auto", acceptAskMode(undefined) === "auto");
+check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") === null);
+{
+  const explicit = consultForMode("project-review", "检查这个项目", { view: "projects", selection: "one-creator" });
+  check(
+    "显式项目复盘:固定 profile + scope + 原话",
+    explicit?.profile === "project-learner"
+      && explicit.task === "review"
+      && explicit.scope?.project === "one-creator"
+      && explicit.verbatim === "检查这个项目",
+  );
+  const team = consultForMode("team-consult", "谁适合做", { view: "team" });
+  check("显式团队咨询:固定零写 profile", team?.profile === "team-consult" && team.task === "explain");
+}
+
+// ── P3 交互编译:LLM JSON 是不可信输入,必须重新走 intent 白名单。──────────────
+{
+  const goal = snap.goals[0];
+  const good = parseInteractionCandidate(
+    JSON.stringify({
+      type: "change",
+      target: "goal",
+      slug: goal?.slug ?? "first-3-users",
+      content: "验证本季目标",
+      area: goal?.area ?? "venture",
+      horizon: "2026-Q4",
+      success: ["拿到真实证据"],
+    }),
+    snap,
+    "更新这个目标",
+    { view: "goals", selection: goal?.slug ?? "first-3-users" },
+  );
+  check("交互编译:合法 goal 生成待确认草案", good.type === "change_draft" && good.command.requires_confirmation);
+  check(
+    "交互编译:既有目标只做 read-model 可知的 diff",
+    good.type === "change_draft" && ["update", "create"].includes(good.preview.mode),
+  );
+
+  const readonly = parseInteractionCandidate(
+    JSON.stringify({ type: "change", target: "area", slug: "venture", content: "不该执行", budget: 99 }),
+    snap,
+    "把创业配额改成 99",
+  );
+  check(
+    "★ 交互编译:budget 明确拒绝,不静默忽略",
+    readonly.type === "rejected" && readonly.fields?.includes("budget") === true,
+  );
+
+  const missing = parseInteractionCandidate(
+    JSON.stringify({ type: "change", target: "memory", content: "记住这条" }),
+    snap,
+    "记住这条",
+  );
+  check("交互编译:缺 slug 只追问,不猜项目", missing.type === "clarify" && missing.missing.includes("slug"));
+
+  const extra = parseInteractionCandidate(
+    JSON.stringify({ type: "change", target: "memory", slug: "one-creator", content: "x", execute: true }),
+    snap,
+    "记住并执行",
+  );
+  check("★ 交互编译:未知字段拒绝,不给 LLM 扩协议", extra.type === "rejected");
+
+  const wrongType = parseInteractionCandidate(
+    JSON.stringify({ type: "answer", target: "memory", slug: "one-creator", content: "x" }),
+    snap,
+    "记住",
+  );
+  check("★ 交互编译:只有 change/clarify 能进声明路径", wrongType.type === "rejected");
+
+  const badSuccess = parseInteractionCandidate(
+    JSON.stringify({ type: "change", target: "goal", slug: "new-goal", content: "why", area: "venture", horizon: "2026-Q4", success: "完成" }),
+    snap,
+    "建目标",
+  );
+  check("★ 交互编译:success 非数组明确拒绝,不静默丢字段", badSuccess.type === "rejected");
+
+  const thinGoal = parseInteractionCandidate(
+    JSON.stringify({ type: "change", target: "goal", slug: "new-goal", content: "why", area: "venture" }),
+    snap,
+    "建目标",
+  );
+  check(
+    "新目标缺 horizon/success 必须追问,不借私域 TODO 占位",
+    thinGoal.type === "clarify" && thinGoal.missing.includes("horizon") && thinGoal.missing.includes("success"),
+  );
+
+  const thinArea = parseInteractionCandidate(
+    JSON.stringify({ type: "change", target: "area", slug: "new-area", content: "why" }),
+    snap,
+    "建领域",
+  );
+  check(
+    "新领域缺 standard/objects 必须追问,不借私域占位",
+    thinArea.type === "clarify" && thinArea.missing.includes("standard") && thinArea.missing.includes("objects"),
+  );
+
+  const badAreaRef = parseInteractionCandidate(
+    JSON.stringify({
+      type: "change",
+      target: "goal",
+      slug: "new-goal",
+      content: "why",
+      area: "not-an-active-area",
+      horizon: "2026-Q4",
+      success: ["done"],
+    }),
+    {
+      ...snap,
+      areas: [{
+        slug: "venture",
+        title: "创业变现",
+        budget: 50,
+        actual_share: null,
+        mismatch: null,
+        level: null,
+        status: "active",
+        objects: ["Opportunity"],
+        objects_backed: true,
+        goals: [],
+        projects: [],
+      }],
+    },
+    "建目标",
+  );
+  check("交互编译:无效 area 在公网早失败,私域仍保留二次校验", badAreaRef.type === "rejected");
+}
+
+{
+  const secret = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
+  const command = { id: "cmd-1", kind: "declare", route: "intent" };
+  const proposal = { target: "goal", slug: "g", content: "why" };
+  const token = signInteraction(secret, command, proposal);
+  check("草案签名:原 command+proposal 可确认", verifyInteractionSignature(secret, token, command, proposal));
+  check(
+    "★ 草案签名:浏览器改 proposal 后确认失败",
+    !verifyInteractionSignature(secret, token, command, { ...proposal, slug: "other" }),
+  );
+}
+
+// 五类 intent 必须翻译成**现有** brain-mcp 工具签名,不能在 panel 发明参数。
+{
+  const raws = [
+    { target: "memory", slug: "one-creator", scope: "project", content: "memo" },
+    { target: "project", slug: "new-project", content: "route", area: "venture", goals: ["first-3-users"] },
+    { target: "team", slug: "reviewer", scope: "role", content: "does: review" },
+    { target: "goal", slug: "new-goal", content: "why", area: "venture", horizon: "2026-Q4", success: ["done"] },
+    { target: "area", slug: "new-area", content: "why", standard: "healthy", objects: ["Note"] },
+  ];
+  const calls = raws.map((raw) => {
+    const checked = acceptIntent(raw);
+    return checked.ok ? intentToolCall(checked.intent) : null;
+  });
+  check(
+    "五类声明映射到既有 MCP 工具",
+    calls.map((call) => call?.tool).join("|") === "memory_write|project_upsert|team_upsert|goal_upsert|area_upsert",
+  );
+  check(
+    "memory_write 用真实参数 project,不再传不存在的 slug",
+    calls[0]?.args.project === "one-creator" && !Object.hasOwn(calls[0]?.args ?? {}, "slug"),
+  );
+  check(
+    "公开 MCP wrapper 不接 intent_id,panel 不多传",
+    calls.every((call) => call != null && !Object.hasOwn(call.args, "intent_id")),
+  );
+}
 
 console.log(
   `projection smoke: ${passed} 过 · ${failures.length} 败` + (failures.length ? `\n  败:${failures.join("\n  败:")}` : ""),

@@ -1,0 +1,514 @@
+---
+doc: product-execution-plan
+title: "OC Cockpit 产品重构执行计划 — 从五频道看板到意图生命周期界面"
+status: proposed
+date: 2026-07-27
+design: "PRODUCT-DESIGN.md"
+branch: "work/intent-lifecycle-redesign"
+worktree: "../oc-wt-intent-lifecycle"
+---
+
+# OC Cockpit 产品重构执行计划
+
+## 0. 实施原则
+
+1. **先重组产品,再补能力。** 第一阶段只重排现有页面与入口,用真实现有数据验证 IA,不先造 Run 系统。
+2. **先契约,后组件。** LLM 输出、命令草案、Run 与回执都先有 discriminated union,前端不解析散文猜状态。
+3. **先投影,不持真相。** 能由既有 snapshot/card/event 确定性派生的就在 panel 投影;不能派生就停下回源头补。
+4. **每阶段可独立验收。** 不等待 Runs/Records 全部建成才验证新 Shell 与双层咨询。
+5. **写动作必须显式确认。** LLM 只编译草案,确定性 validator 与私域工具才执行。
+6. **不在本分支修改 `one-creator`。** 发现跨仓缺口先记录接口需求,另开 one-creator brief/分支。
+
+## 1. 仓库责任
+
+### 本分支直接实现
+
+```text
+oc-cockpit/
+  contract/   人分辨率交互 / Run / Receipt 投影契约
+  panel/      本地 LLM · 分诊 · 草案编译 · 隧道调用 · read-model
+  web/        Shell · 页面 · Intent Rail · 交互状态
+  gateway/    原则上不动;仅在明确需要开放既有私域路由时改 allowlist
+```
+
+### 只记录依赖、不在本分支实现
+
+```text
+one-creator/
+  brain-mcp/  新控制工具 / card-run-event 字段 / correlation 持久化
+  dumper/     新源字段与白名单
+  goal/       area / goal 权威声明
+  project/    project 权威声明
+  team/       team 权威声明
+  memories/   runlog / memory 正文与上浮门
+```
+
+## 2. 里程碑总览
+
+| 阶段 | 目标 | 是否只改 oc-cockpit | 完成判据 |
+|---|---|---|---|
+| P0 | 钉契约与 fixture | 是 | 类型、状态机、负例先成立 |
+| P1 | 新 Shell + 四页面骨架 | 是 | 收件箱可用,四域进入地图,旧能力零丢失 |
+| P2 | 双层咨询 Intent Rail | 是 | 快速回答/私域咨询可显式选择且来源可见 |
+| P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
+| P4 | Runs read-model 与详情 | 待 discovery | 能从真实 card/run/event 回答“球在谁手里” |
+| P5 | Records 与记忆接缝 | 大概率需 one-creator 前置 | 回执可审计,记忆不吞 runlog |
+| P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
+
+当前分支状态(2026-07-27):**P0–P3 已实现并通过类型 / lint / build / panel smoke / focused E2E**。
+P4/P5 未实现,页面保持诚实空态;没有为它们建立本地数据库或第二套看板。
+
+## 3. P0 — 契约先行
+
+### 3.1 新增契约
+
+建议新增:
+
+```text
+contract/interaction.ts   InteractionResult / CommandEnvelope / ContextRef
+contract/run.ts           RunProjection / RunNode / RunEvent / BallHolder
+contract/receipt.ts       ReceiptProjection / ChangePreview / EvidenceRef
+```
+
+核心闭集:
+
+```ts
+type InteractionResult =
+  | AnswerResult
+  | ChangeDraftResult
+  | RunDraftResult
+  | RouteResult
+  | ClarifyResult;
+
+type BallHolder = "human" | "system" | "external" | "none";
+
+type RunState =
+  | "needs_human"
+  | "running"
+  | "waiting_external"
+  | "stalled"
+  | "completed"
+  | "failed"
+  | "canceled";
+```
+
+### 3.2 与现有契约的关系
+
+- `contract/cockpit.ts` 继续拥有主 read-model;P1 不强行把 Runs/Records 塞入现有快照。
+- `contract/consult.ts` 保留 profile/task/scope 安全闭集,只新增人读模式字段时也不得扩大私域白名单。
+- `contract/intent.ts` 继续镜像私域 intent 权威;`CommandEnvelope` 不替代它。
+- `InteractionResult.change_draft` 最终必须编译成现有 `IntentRequest`,并过 `panel/src/intents.ts::accept()`。
+
+数据流钉死为:
+
+```text
+LLM candidate(untrusted)
+  → panel schema parse
+  → CommandEnvelope(UI 语义,不落盘)
+  → panel 确定性编译 IntentRequest(wire 语义)
+  → accept() 早失败
+  → web 只拿 sanitized preview
+  → 人确认
+  → panel 对同一 IntentRequest 重新 accept()
+  → 私域权威 validator + apply
+```
+
+转换逻辑只住 `panel/`,不住 `web/`;Web 不得从自然语言自行拼 `IntentRequest`。
+
+### 3.3 Fixture
+
+给每种结果至少一正一负:
+
+| 类型 | 正例 | 必备负例 |
+|---|---|---|
+| answer | snapshot / profile 各一 | 来源缺失拒绝 |
+| change_draft | goal upsert | 带 budget/status 显式拒绝 |
+| run_draft | 有 success + constraints | 缺归属或完成判据 → clarify |
+| route | 有 destination + guide | 无目的地拒绝 |
+| run | human/system/external 各一 | null 不能变 0、无事件不能伪造进度 |
+
+### 3.4 验收
+
+```powershell
+cd contract
+npx tsc --noEmit
+```
+
+若 `contract/package.json` 没有独立 typecheck 脚本,用现有 panel/web 构建作为消费方契约检查,不临时造第二套工具链。
+
+## 4. P1 — Shell 与页面重组
+
+### 4.1 路由模型
+
+新顶层路由:
+
+```text
+?v=inbox                 收件箱(兼容旧 home)
+?v=runs                  运行列表
+?v=run&run=<id>          Run 详情
+?v=records               记录
+?v=map&kind=goals        地图 / 目标
+?v=map&kind=projects     地图 / 项目
+?v=map&kind=team         地图 / 团队
+?v=map&kind=infra        地图 / 基础设施
+?v=onboarding            接入
+```
+
+兼容纪律:
+
+- 旧 `?v=home` 解析为 `inbox`。
+- 旧 `?v=goals|projects|team|infra` 解析为对应 `map&kind=`。
+- 第一版只做解析兼容,不要求立刻为旧 URL 做重定向;后退/前进必须保持可用。
+
+### 4.2 预计文件
+
+```text
+web/src/nav.ts                         新 lifecycle nav + map kind
+web/src/url.ts                         旧 URL 兼容
+web/src/components/Shell.tsx           页面编排
+web/src/components/LeftRail.tsx        三组导航
+web/src/components/MapDomain.tsx       包装四个现有域
+web/src/components/RunsDomain.tsx      P1 空壳/fixture
+web/src/components/RecordsDomain.tsx   P1 空壳/fixture
+```
+
+现有组件不重写:
+
+```text
+MessageDeck.tsx   → Inbox 内容
+GoalDomain.tsx    ┐
+ProjectDomain.tsx ├→ Map 四个 kind
+TeamDomain.tsx    │
+InfraDomain.tsx   ┘
+```
+
+### 4.3 P1 不做
+
+- 不假造真实 Run。
+- 不把消息复制成 Run。
+- 不给 Records 塞浏览器 localStorage 假历史。
+- 不重写四域内部视觉;先验证新的顶层结构。
+
+### 4.4 P1 验收
+
+1. 默认仍落收件箱,现有队列/列表/分诊全部可用。
+2. 目标/项目/团队/基建从“地图”进入,URL 可收藏、后退可还原。
+3. 旧深链仍能打开等价页面。
+4. 窄屏导航不溢出;Intent Rail 收起时主区不留大空洞。
+5. 现有 e2e 行为断言继续通过;视觉基线只更新因 Shell 重组必然变化的页面。
+
+## 5. P2 — Intent Rail 与双层咨询
+
+### 5.1 目标
+
+把现有 `ChatRail` 从“统一聊天外观”升级为“来源可见的意图入口”,但不改变已验证的两阶段 bot 内核。
+
+### 5.2 Panel 侧
+
+预计文件:
+
+```text
+panel/src/ask.ts       接受 mode:auto|snapshot|project-review|team-consult
+panel/src/server.ts    请求 schema 与错误映射
+contract/consult.ts    mode 的 TS 契约(不扩大 profile/task 闭集)
+```
+
+路由语义:
+
+| mode | 行为 |
+|---|---|
+| auto | 现有 LLM triage:metadata 可答则直答,否则 profile_ask |
+| snapshot | 跳过 triage,强制本地 LLM 只读快照 |
+| project-review | 固定映射到 project-learner,task 由闭集选 |
+| team-consult | 固定映射到 team-consult,task 由闭集选 |
+
+用户不能提交任意 profile 字符串。人读 mode 在服务端映射到现有常量闭集。
+
+### 5.3 Web 侧
+
+预计文件:
+
+```text
+web/src/components/ChatRail.tsx        先内部重命名语义,避免大规模机械改名
+web/src/components/ConsultMode.tsx     模式 segmented control/menu
+web/src/components/AnswerProvenance.tsx
+web/src/api.ts                          mode + InteractionResult
+```
+
+UI 要求:
+
+- 每条回答显示 `仅快照` 或 `profile/task`。
+- `auto` 正在穿透 profile 时先显示“正在请项目复盘”,不能 180 秒只写“思考中”。
+- profile 失败降级必须在答案正文之前明确提示。
+- 快速答案提供“深入看”;profile 答案提供“按这个做”,后者只生成草案。
+- 历史仍只存 sessionStorage,不回灌给 profile。
+- P2 的上下文 chips 只显示既有 `view + selection`:页面 chip + 至多一个选中对象 chip。
+  多对象手工添加延期,避免在没有 `ContextRef[]` 权限契约前造一套隐形上下文篮子。
+
+### 5.4 P2 验收
+
+- `snapshot` 模式在 profile 故障时仍可答。
+- 显式项目复盘不能被 LLM 改派给 team-consult。
+- 非法 mode / profile / scope 在 panel 早失败,私域仍二次拒绝。
+- UI 能区分快照回答、profile 回答、降级回答三种证据边界。
+
+## 6. P3 — 声明动作草案与变更回执
+
+### 6.1 范围
+
+第一批只覆盖已有、权威路径明确的五类 intent:
+
+```text
+area / goal / project / team / memory
+```
+
+不在 P3 做 board 控制与复杂 `/work plan`;那属于 Run。
+
+### 6.2 编译链
+
+```text
+自然语言
+  → 本地 LLM 输出 CommandCandidate(JSON)
+  → contract schema parse
+  → 缺字段则 ClarifyResult
+  → 编译成 IntentRequest
+  → panel/src/intents.ts::accept() 早失败
+  → 前端显示字段级预览/diff
+  → 人确认
+  → 现有 /api/intent / 隧道权威工具
+  → 返回 ChangeReceipt
+```
+
+### 6.3 安全
+
+- LLM 不得构造 `budget / status / exposure` 成功路径;出现即显式红色拒绝。
+- 新建对象缺 area/slug/content 等权威必填项时问人,不猜。
+- `before` 拿不到时显示“将写入以下字段”,不能伪装成完整 diff。
+- 提交按钮旁标明结果是“即时应用 / 待权威确认 / 路由”,以真实工具语义为准。
+
+`before` 的四种情况必须区分:
+
+| 情况 | 预览措辞 |
+|---|---|
+| 对象确定不存在 | “将新建”,不存在不是空对象 |
+| 对象存在且字段可读 | 完整字段 diff |
+| 对象存在但该字段从未声明 | `未声明 → 新值`,不是 `null → 新值` |
+| 读取失败/无权限/源失联 | “旧值未知,将写入以下字段”;默认禁止高风险覆盖,要求重试或显式二次确认 |
+
+### 6.4 预计文件
+
+```text
+contract/interaction.ts
+contract/receipt.ts
+panel/src/interaction.ts          LLM candidate → typed result
+panel/src/server.ts               /api/interaction/compile + confirm 路径
+web/src/components/ChangeDraft.tsx
+web/src/components/ChangeReceipt.tsx
+web/src/components/IntentComposer.tsx  复用字段控件,不平行再造一套
+```
+
+### 6.5 P3 验收故事
+
+1. 改 goal 的 horizon/success → 预览 → 确认 → 页面刷新后读到新值。
+2. 尝试改 area budget → 编译后明确拒绝,没有任何隧道写调用。
+3. 写项目记忆 → 必须选已知 project slug → 回执带 memory ref。
+4. 新建 team role 的非法 YAML → panel 早失败或私域回滚,前端不得显示成功。
+
+## 7. P4 — Runs discovery 与实现
+
+> **边界先于 discovery**:`card_id` / `run_id` / `task_events` 均指 Hermes kanban 既有真相。
+> P4 只建 `RunProjection`,不创建 Cockpit-owned card/run 状态机。若未来需要跨系统持久 Operation,
+> 源头契约必须进 one-creator;本仓只持人分辨率交互类型。
+
+### 7.1 先回答四个事实问题
+
+在写 Run UI 前,对真实 `cockpit_snapshot` / kanban 读面做 discovery:
+
+1. 能否稳定拿到 `card_id / current_run_id / assignee / status / parent dependencies`?
+2. 能否拿到最后真实事件时间,而不是卡更新时间猜测?
+3. `blocked` 原因能否区分“等人 / 等系统 / 等外部”?
+4. 一次从 Cockpit 发起的命令能否持久关联到 card/run?
+
+结果直接回填下表,不另建散落文档。若结论要求改 one-creator,再由那边的独立 brief 承接。
+**四问未答清前不写百分比进度。**
+
+| 问题 | 结论 | 证据路径/命令 | 是否阻塞 |
+|---|---|---|---|
+| card/run/dependency 字段是否齐 | 待查 | — | 待定 |
+| last event 是否可信可取 | 待查 | — | 待定 |
+| blocked holder 是否结构化 | 待查 | — | 待定 |
+| command→card/run 能否持久关联 | 待查 | — | 待定 |
+
+### 7.2 可在 oc-cockpit 派生的部分
+
+若快照已有足够字段,在 `panel/src/project.ts` 或独立 `panel/src/runs.ts` 确定性投影:
+
+```text
+status + assignee + last_event + dependency
+  → ball_holder
+  → run_state
+  → current_node / next_node
+```
+
+所有派生口径必须是纯函数 + fixture,不能调用 LLM 判断状态。
+
+### 7.3 跨仓停线条件
+
+出现任一情况,立即停止在 `oc-cockpit` 继续补丁:
+
+- 没有 command→card/run 的持久关联位置。
+- 没有可信 last event / dependency / result evidence。
+- 需要 panel 自建数据库才能跨刷新保存 Run。
+- 需要把 blocked 自由文本靠 LLM 猜成 holder 才能分组。
+
+处理方式:
+
+1. 在 one-creator 新建 brief,定义最小源头字段或读工具。
+2. 由 one-creator 分支实现并验收。
+3. 本分支只更新 `contract/run.ts` 镜像和消费代码。
+
+### 7.4 Run UI 预计文件
+
+```text
+panel/src/runs.ts
+contract/run.ts
+web/src/components/RunsDomain.tsx
+web/src/components/RunRow.tsx
+web/src/components/RunDetail.tsx
+web/src/components/RunPath.tsx
+web/src/components/RunTimeline.tsx
+```
+
+### 7.5 P4 验收
+
+- 每个 Run 的状态都能点回至少一个客观证据。
+- “等我”项必然进入收件箱或已有对应消息;两处引用同一来源,不复制状态。
+- 某节点无输出时显示 unknown/failed,不把缺失当完成。
+- 完整 DAG 仅二级展开;默认关键路径不超过前/中/后三层。
+
+## 8. P5 — Records 与记忆接缝
+
+### 8.1 第一版 Records
+
+只消费真实可得回执:
+
+- P2 的回答来源回执。
+- P3 的声明变更回执。
+- P4 的 Run 完成/失败结果。
+
+若这些回执刷新后没有权威可读位置,不得用 localStorage 冒充历史。
+
+### 8.2 one-creator 前置
+
+长期 Records 需要 `runlog` 或等价的权威索引。当前 one-creator 已明确 runlog 尚未实现,所以 P5 可能被它阻塞。
+
+要求的最小接口是**索引**,不是正文出境:
+
+```text
+receipt id / type / timestamp / actor / target refs / outcome / evidence refs / memory ref
+```
+
+正文继续留在项目、看板、report 与 memory 真相源。
+
+### 8.3 记忆门
+
+- Run 完成后可建议“记住什么”,默认只产生候选。
+- 用户确认后走现有 project memory 写路径。
+- “上浮全局记忆”不在本仓实现,等待 one-creator 记忆分级门。
+- UI 必须区分 runlog / project memory / global selected memory。
+
+## 9. P6 — 合作伙伴与手机
+
+### 9.1 合作伙伴
+
+前置是服务端 principal/scope 契约,不是 CSS 隐藏:
+
+- read-model 只包含共享项目、Run、消息与回执。
+- 命令草案只能引用授权 scope 内对象。
+- 团队/基建全局地图默认不出境,除非显式授权投影。
+- 收件箱按“需要这个接收者介入”重新编译,不把创始人消息原样转发。
+
+### 9.2 手机
+
+在桌面生命周期 IA 验证后再做:
+
+```text
+底栏:收件箱 / 运行 / 地图
+全屏 Intent Rail
+Run 默认只显示当前节点 + 一个主动作
+记录作为运行二级页
+```
+
+## 10. 测试矩阵
+
+### Type / lint / build
+
+```powershell
+cd web
+npx tsc -b --force
+npx oxlint src
+npm run build
+```
+
+Panel 与 gateway 按各自 package 的现有 `tsc`/smoke 命令执行;不要从仓库根 `npx` 临时下载错误版本。
+
+### E2E
+
+至少覆盖:
+
+1. 旧 URL → 新等价视图。
+2. 收件箱队列动作不回归。
+3. 地图四 kind 可深链、可后退。
+4. Intent Rail 自动/快照/两类咨询模式。
+5. change draft 未确认不发请求。
+6. readonly 字段负例真的 400。
+7. Run holder 四态 + unknown 负例。
+8. 窄屏 drawer/bottom sheet 不遮主动作。
+
+### 视觉基线
+
+保留最少一张:
+
+```text
+inbox queue / runs list / run detail / map object / intent rail expanded / narrow
+```
+
+只在结构稳定后更新基线;探索期不要用大量截图锁死尚未定稿的排版。
+
+## 11. 发布与回滚
+
+### 分支期
+
+- 新 IA 只在本 worktree/分支开发,不加长期 feature flag。
+- 每个阶段独立 commit,方便只 cherry-pick P1/P2 或整体 revert。
+- 不在主 worktree 清理用户的未跟踪文件。
+
+### 合并前
+
+1. P1/P2 先用 fixture 跑完整 e2e 与桌面/窄屏截图。
+2. 用真实隧道验证快照直答与两个 profile 咨询。
+3. P3 至少跑一个真实 goal 变更和一个 readonly 拒绝。
+4. P4/P5 若跨仓依赖未落地,保持明确空态,不得 fixture 冒充生产能力。
+
+### 回滚
+
+- 页面 IA 与 Intent Rail 可通过 revert 对应阶段提交回滚。
+- 契约新增保持向后兼容直到旧消费者下线。
+- 不做双写迁移,因为 Cockpit 不持业务真相。
+
+## 12. 首个实施切片
+
+批准设计后,第一刀只做 **P0 + P1 + P2 的薄切片**:
+
+1. 新导航与 Map 包装,保留全部现有域组件。
+2. Runs/Records 用诚实空态,不造数据。
+3. Intent Rail 增加 mode 与回答 provenance。
+4. 不做自然语言写入、不做 Run 编排、不改 gateway。
+
+它能最便宜地验证三个核心假设:
+
+- 生命周期导航是否比五频道平铺更自然。
+- 本地快答与私域咨询显式分层是否降低误解。
+- 四域退入地图后,用户是否仍能快速找到原始上下文。
+
+三个假设未被真实使用验证前,不进入 P3/P4。

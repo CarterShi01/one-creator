@@ -4,6 +4,7 @@ import {
   CONSULT_PROFILES,
   CONSULT_TASKS,
   type AskContext,
+  type AskMode,
   type ConsultRequest,
 } from "../../contract/consult.js";
 import { accept as acceptConsult } from "./consult.js";
@@ -146,6 +147,8 @@ function viewHint(ctx?: AskContext): string {
 /** 频道键 → 人读名。与 `web/src/nav.ts` 同一套值域(那边是权威,这里只翻译)。 */
 const VIEW_LABEL: Record<string, string> = {
   home: "消息甲板",
+  runs: "运行",
+  records: "记录",
   goals: "目标(领域/目标两个海拔)",
   projects: "项目",
   team: "团队",
@@ -169,7 +172,7 @@ export function jumpsFor(snap: CockpitSnapshot, answer: string): Ref[] {
 }
 
 /** 调 OpenAI 兼容端点跑一次 completion。两个阶段共用。 */
-async function complete(system: string, user: string, maxTokens: number): Promise<string> {
+export async function complete(system: string, user: string, maxTokens: number): Promise<string> {
   if (!config.llm.apiKey) throw new Error("未配置 OC_LLM_API_KEY,bot 不可用");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.llm.timeoutMs);
@@ -253,19 +256,38 @@ export type ConsultRunner = (req: ConsultRequest) => Promise<{
   error?: string; detail?: string;
 }>;
 
+export function consultForMode(mode: AskMode, question: string, ctx?: AskContext): ConsultRequest | null {
+  if (mode !== "project-review" && mode !== "team-consult") return null;
+
+  const scope =
+    mode === "project-review" && ctx?.view === "projects" && ctx.selection
+      ? { project: ctx.selection }
+      : undefined;
+
+  return {
+    profile: mode === "project-review" ? "project-learner" : "team-consult",
+    task: mode === "project-review" ? "review" : "explain",
+    ...(scope ? { scope } : {}),
+    verbatim: question,
+  };
+}
+
 export async function ask(
   snap: CockpitSnapshot,
   question: string,
   runConsult?: ConsultRunner,
   ctx?: AskContext,
+  mode: AskMode = "auto",
 ): Promise<AskResult> {
   const sources_used = Object.keys(snap.sources).filter((k) => snap.sources[k].ok);
   const prompt = `${contextFor(snap)}${viewHint(ctx)}\n\n---\n问题:${question}`;
 
   // ── 阶段一:分诊 ────────────────────────────────────────────────────────
   let fallback = false;
-  if (runConsult) {
-    const req = await triage(snap, question, ctx);
+  if (runConsult && mode !== "snapshot") {
+    const explicit = consultForMode(mode, question, ctx);
+    const triaged = mode === "auto" ? await triage(snap, question, ctx) : null;
+    const req = explicit ?? (triaged ? { ...triaged, verbatim: question } : null);
     if (req) {
       const r = await runConsult(req);
       if (r.ok && r.answer) {
@@ -290,7 +312,7 @@ export async function ask(
         triage_fallback: true,
       };
     }
-    fallback = true;
+    fallback = mode === "auto";
   }
 
   // ── 阶段二:直答 ────────────────────────────────────────────────────────

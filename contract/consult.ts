@@ -26,6 +26,10 @@ export const CONSULT_PROFILES = ["project-learner", "team-consult"] as const;
 /** profile_ask.py:ALLOWED_TASKS */
 export const CONSULT_TASKS = ["review", "checkup", "explain"] as const;
 
+/** 人读模式。显式模式在 panel 映射到固定 profile,调用方不能传任意 profile 名。 */
+export const ASK_MODES = ["auto", "snapshot", "project-review", "team-consult"] as const;
+export type AskMode = (typeof ASK_MODES)[number];
+
 /** profile_ask.py:VERBATIM_MAX —— **按字节**,不是字符(中文一个字 3 字节)。 */
 export const VERBATIM_MAX_BYTES = 2000;
 
