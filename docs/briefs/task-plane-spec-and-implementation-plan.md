@@ -1,6 +1,6 @@
 # Task Plane —— A2A-native Task 协议与跨仓迁移实施计划
 
-> **状态:P0-P3 已完成;P4 Brain binding 起尚未实施,生产运行路径未变。**
+> **状态:P0-P4 已完成;P5 self/peer 起尚未实施,生产运行路径未变。**
 >
 > **给谁**:后续逐阶段实施的 architect/dev。本文负责“怎么落”;架构与不变量的权威是
 > [`docs/design/task-plane.md`](../design/task-plane.md),决策增量是

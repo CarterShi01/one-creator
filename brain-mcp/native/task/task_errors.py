@@ -17,6 +17,10 @@ class TaskNotFound(TaskError):
     code = "task-not-found"
 
 
+class TaskNotCancelable(TaskError):
+    code = "task-not-cancelable"
+
+
 class NotAllowed(TaskError):
     code = "not-allowed"
 

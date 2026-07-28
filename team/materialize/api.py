@@ -91,6 +91,29 @@ def hands():
     raise FileNotFoundError("hands.yaml 未找到(core/ 或 render/)")
 
 
+def agents():
+    """Stable AgentRef directory derived from Team roles and peer hand engines."""
+    roster_data = roster()
+    out = {}
+    for role in roster_data.get("roles", []) or []:
+        name = role.get("name")
+        if not name:
+            continue
+        view = role_view(role, roster_data)
+        out["agent://%s" % name] = view
+    for name, descriptor in (hands().get("hands") or {}).items():
+        ref = "agent://%s" % name
+        out.setdefault(ref, {
+            "name": name,
+            "hand": name,
+            "project": "*",
+            "description": ((descriptor.get("card") or {}).get("display")
+                            or descriptor.get("routing") or name),
+            "is_orchestrator": name == "hermes",
+        })
+    return out
+
+
 # ── 写侧:校验 / 编译(有副作用,子进程隔离,返回结果供消费者判断)──────────────────
 def validate(regen=False):
     """一致性闸(validate_roster)。返回 (rc, combined_output)。regen=True 顺带重生成 .gen。"""

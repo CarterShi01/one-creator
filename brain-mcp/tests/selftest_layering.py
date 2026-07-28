@@ -45,13 +45,14 @@ import persona as P  # noqa: E402
 
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
+TASK = set(P.TASK_INTENTS)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-check("len(INTENTS)==14 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 14 and HAND <= INT)
-check("HAND_SURFACE 恰好 12(9 执行 + 3 只读团队咨询,ADR 0041)",
+check("len(INTENTS)==22 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 22 and HAND <= INT)
+check("HAND_SURFACE 恰好 20(既有 12 + scoped Task 8)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
-               "team_surface", "team_roster", "team_resources"})
+           "team_surface", "team_roster", "team_resources"} | TASK)
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
@@ -83,6 +84,7 @@ ADAPTERS = {
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
     "records_api.py": ["records_tools"],
+    "task_api.py": ["task_runtime"],
 }
 for mod, adapters in ADAPTERS.items():
     src = _read(mod)
@@ -94,8 +96,8 @@ for mod, adapters in ADAPTERS.items():
 server_src = _read("server.py")
 check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
       re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
-check("server.py 无条件注册 work/learn/recall",
-      all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api")))
+check("server.py 无条件注册 work/learn/recall/task",
+    all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api", "task_api")))
 # ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
 m_team_gate = server_src.find("PERSONA.TEAM_INTENTS <= _surface")
 m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
@@ -145,7 +147,7 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
-    import declare_api, profile_ask, cockpit_api, records_api  # noqa: E402
+    import declare_api, profile_ask, cockpit_api, records_api, task_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -161,6 +163,7 @@ try:
         learn_api.register(m, io=_io, persona=persona_val)
         recall_api.register(m, io=_io, persona=persona_val)
         team_read.register(m, io=_io, persona=persona_val)
+        task_api.register(m, io=_io, principal="founder", role=role)
         if P.TEAM_INTENTS <= surf:
             dispatch.register(m, io=_io, persona=persona_val)
             squad_api.register(m, io=_io, persona=persona_val)
@@ -194,4 +197,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:手面=12 意图子集、写原语下沉 cockpit、薄复用原生、server 瘦装配 —— sound。")
+print("✅ 三层纵切不变量:手面=既有 12 + scoped Task 8、控制原语下沉、server 瘦装配 —— sound。")

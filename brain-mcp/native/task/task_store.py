@@ -25,7 +25,7 @@ _repo.ensure_task_protocol()
 from task.materialize import api as task_api  # noqa: E402
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 EXTENSION_URI = task_api.EXTENSION_URI
 TERMINAL_STATES = frozenset({
     "TASK_STATE_COMPLETED",
@@ -104,6 +104,8 @@ CREATE TABLE IF NOT EXISTS task_messages (
     role TEXT NOT NULL,
     parts TEXT NOT NULL,
     metadata TEXT,
+    extensions TEXT,
+    reference_task_ids TEXT,
     request_hash TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (principal, message_id)
@@ -264,8 +266,11 @@ class TaskStore:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA synchronous=FULL")
             current = connection.execute("PRAGMA user_version").fetchone()[0]
-            if current not in (0, SCHEMA_VERSION):
+            if current not in (0, 1, SCHEMA_VERSION):
                 raise StoreCorrupt("unsupported Task Store schema version %s" % current)
+            if current == 1:
+                connection.execute("ALTER TABLE task_messages ADD COLUMN extensions TEXT")
+                connection.execute("ALTER TABLE task_messages ADD COLUMN reference_task_ids TEXT")
             connection.executescript(_SCHEMA)
             connection.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
         finally:
@@ -322,6 +327,12 @@ class TaskStore:
         metadata = _decode(row["metadata"])
         if metadata is not None:
             message["metadata"] = metadata
+        extensions = _decode(row["extensions"], [])
+        if extensions:
+            message["extensions"] = extensions
+        references = _decode(row["reference_task_ids"], [])
+        if references:
+            message["referenceTaskIds"] = references
         return message
 
     @staticmethod
@@ -339,9 +350,17 @@ class TaskStore:
         return artifact
 
     def get(self, task_id, history_length=0, include_artifacts=False):
+        try:
+            history = int(history_length)
+        except (TypeError, ValueError) as error:
+            raise ValidationError("history_length must be an integer") from error
+        if history < 0 or history > 1000:
+            raise ValidationError("history_length must be between 0 and 1000")
+        if type(include_artifacts) is not bool:
+            raise ValidationError("include_artifacts must be a boolean")
         connection = self._connect()
         try:
-            return self._row_task(connection, task_id, history_length, include_artifacts)
+            return self._row_task(connection, task_id, history, include_artifacts)
         finally:
             connection.close()
 
@@ -370,13 +389,15 @@ class TaskStore:
         if project_refs is not None:
             projects = sorted(frozenset(project_refs))
             if not projects:
-                return {"tasks": [], "nextPageToken": None}
+                return {"tasks": [], "nextPageToken": "", "pageSize": limit, "totalSize": 0}
             clauses.append("project_ref IN (%s)" % ",".join("?" for _ in projects))
             values.extend(projects)
         if updated_after is not None:
             _parse_time(updated_after)
             clauses.append("updated_at>=?")
             values.append(updated_after)
+        count_where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        count_values = list(values)
         if page_token:
             cursor_time, cursor_id = _parse_cursor(page_token)
             clauses.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
@@ -384,16 +405,20 @@ class TaskStore:
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         connection = self._connect()
         try:
+            total_size = connection.execute(
+                "SELECT COUNT(*) FROM tasks%s" % count_where, tuple(count_values)
+            ).fetchone()[0]
             rows = connection.execute(
                 "SELECT id,updated_at FROM tasks%s ORDER BY updated_at DESC,id DESC LIMIT ?" % where,
                 tuple(values + [limit + 1]),
             ).fetchall()
             visible = rows[:limit]
             tasks = [self._row_task(connection, row["id"]) for row in visible]
-            next_token = None
+            next_token = ""
             if len(rows) > limit and visible:
                 next_token = _cursor(visible[-1]["updated_at"], visible[-1]["id"])
-            return {"tasks": tasks, "nextPageToken": next_token}
+            return {"tasks": tasks, "nextPageToken": next_token,
+                    "pageSize": limit, "totalSize": total_size}
         finally:
             connection.close()
 
@@ -473,10 +498,12 @@ class TaskStore:
             )
             connection.execute(
                 "INSERT INTO task_messages(message_id,principal,task_id,context_id,role,parts,metadata,"
-                "request_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                "extensions,reference_task_ids,request_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     message_id, principal, task_id, context, message["role"], _json(message["parts"]),
-                    _json(message.get("metadata")) if "metadata" in message else None, fingerprint, now,
+                    _json(message.get("metadata")) if "metadata" in message else None,
+                    _json(message.get("extensions") or []),
+                    _json(message.get("referenceTaskIds") or []), fingerprint, now,
                 ),
             )
             for dependency_id in dependency_ids:
@@ -737,19 +764,30 @@ class TaskStore:
                 "heartbeatAt": now,
             }
 
-    def report(self, task_id, attempt_id, lease_token, expected_revision, state, message):
+    def report(self, task_id, attempt_id, lease_token, expected_revision,
+               expected_attempt_revision, state, message):
         if state not in {"TASK_STATE_WORKING", "TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED"}:
             raise ValidationError("report state must be WORKING, INPUT_REQUIRED, or AUTH_REQUIRED")
         now = self._clock()
         with self._transaction() as connection:
             row = self._task_row(connection, task_id)
             attempt = self._verify_attempt(connection, row, attempt_id, lease_token, expected_revision)
+            if attempt["revision"] != expected_attempt_revision:
+                raise Conflict("Task attempt revision changed")
             self._validate_status_message(row, message)
+            updated_attempt = connection.execute(
+                "UPDATE task_attempts SET heartbeat_at=?,revision=revision+1 "
+                "WHERE id=? AND state='active' AND revision=?",
+                (now, attempt_id, expected_attempt_revision),
+            )
+            if updated_attempt.rowcount != 1:
+                raise Conflict("Task attempt revision changed")
             revision = self._apply_status(
                 connection, row, state, message, expected_revision, attempt["executor_ref"],
                 "attempt-reported", now)
             self._append_message(connection, attempt["executor_ref"], row, message, now)
-            return {"task": self._row_task(connection, task_id), "revision": revision}
+            return {"task": self._row_task(connection, task_id), "revision": revision,
+                    "attemptRevision": expected_attempt_revision + 1}
 
     @staticmethod
     def _append_message(connection, principal, task_row, message, now):
@@ -764,15 +802,16 @@ class TaskStore:
             return False
         connection.execute(
             "INSERT INTO task_messages(message_id,principal,task_id,context_id,role,parts,metadata,"
-            "request_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            "extensions,reference_task_ids,request_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (message["messageId"], principal, task_row["id"], task_row["context_id"], message["role"],
              _json(message["parts"]), _json(message.get("metadata")) if "metadata" in message else None,
+             _json(message.get("extensions") or []), _json(message.get("referenceTaskIds") or []),
              fingerprint, now),
         )
         return True
 
-    def add_artifact(self, task_id, attempt_id, lease_token, expected_revision, artifact,
-                     allow_inline=False):
+    def add_artifact(self, task_id, attempt_id, lease_token, expected_revision,
+                     expected_attempt_revision, artifact, allow_inline=False):
         errors = task_api.validate_core_document("Artifact", artifact)
         if errors:
             raise ValidationError("invalid Artifact: %s" % "; ".join(errors))
@@ -790,6 +829,15 @@ class TaskStore:
         with self._transaction() as connection:
             row = self._task_row(connection, task_id)
             attempt = self._verify_attempt(connection, row, attempt_id, lease_token, expected_revision)
+            if attempt["revision"] != expected_attempt_revision:
+                raise Conflict("Task attempt revision changed")
+            updated_attempt = connection.execute(
+                "UPDATE task_attempts SET heartbeat_at=?,revision=revision+1 "
+                "WHERE id=? AND state='active' AND revision=?",
+                (now, attempt_id, expected_attempt_revision),
+            )
+            if updated_attempt.rowcount != 1:
+                raise Conflict("Task attempt revision changed")
             existing = connection.execute(
                 "SELECT * FROM task_artifacts WHERE task_id=? AND artifact_id=?",
                 (task_id, artifact["artifactId"]),
@@ -798,7 +846,8 @@ class TaskStore:
                 if self._artifact_from_row(existing) != artifact:
                     raise Conflict("artifactId was already used with different content")
                 return {"task": self._row_task(connection, task_id, include_artifacts=True),
-                        "revision": row["revision"], "deduped": True}
+                    "revision": row["revision"],
+                    "attemptRevision": expected_attempt_revision + 1, "deduped": True}
             rows = connection.execute(
                 "SELECT parts_or_refs,metadata,name,description FROM task_artifacts WHERE task_id=?",
                 (task_id,),
@@ -830,30 +879,35 @@ class TaskStore:
                 "actor": attempt["executor_ref"], "artifactId": artifact["artifactId"],
                 "revision": expected_revision + 1}, now)
             return {"task": self._row_task(connection, task_id, include_artifacts=True),
-                    "revision": expected_revision + 1, "deduped": False}
+                    "revision": expected_revision + 1,
+                    "attemptRevision": expected_attempt_revision + 1, "deduped": False}
 
     def complete(self, task_id, attempt_id, lease_token, expected_revision,
-                 state="TASK_STATE_COMPLETED", text=None):
+                 expected_attempt_revision, state="TASK_STATE_COMPLETED", text=None):
         if state not in {"TASK_STATE_COMPLETED", "TASK_STATE_FAILED"}:
             raise ValidationError("attempt completion must be COMPLETED or FAILED")
         now = self._clock()
         with self._transaction() as connection:
             row = self._task_row(connection, task_id)
             attempt = self._verify_attempt(connection, row, attempt_id, lease_token, expected_revision)
+            if attempt["revision"] != expected_attempt_revision:
+                raise Conflict("Task attempt revision changed")
             message = self._status_message(
                 task_id, row["context_id"], text or ("Task completed." if state == "TASK_STATE_COMPLETED"
                                                        else "Task failed."),
                 "none", None, "unknown", None)
-            connection.execute(
+            updated_attempt = connection.execute(
                 "UPDATE task_attempts SET state='closed',ended_at=?,outcome=?,revision=revision+1 "
-                "WHERE id=? AND state='active'",
-                (now, state, attempt_id),
+                "WHERE id=? AND state='active' AND revision=?",
+                (now, state, attempt_id, expected_attempt_revision),
             )
+            if updated_attempt.rowcount != 1:
+                raise Conflict("Task attempt revision changed")
             revision = self._apply_status(
                 connection, row, state, message, expected_revision, attempt["executor_ref"],
                 "attempt-completed", now)
             return {"task": self._row_task(connection, task_id, include_artifacts=True),
-                    "revision": revision}
+                    "revision": revision, "attemptRevision": expected_attempt_revision + 1}
 
     def cancel(self, task_id, actor, reason=None, expected_revision=None):
         now = self._clock()

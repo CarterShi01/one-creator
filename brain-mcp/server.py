@@ -40,6 +40,7 @@ import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_ups
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
+import task_api  # noqa: E402 (Task Plane:P4 A2A core + OC executor binding,policy scoped)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
 import cockpit_routes  # noqa: E402  (ADR 0072: 人面数据端点 —— 只读 GET /cockpit/snapshot,公网面板穿隧道取)
@@ -95,6 +96,9 @@ recall_api.register(mcp, io=_io, persona=_per)
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 team_read.register(mcp, io=_io, persona=_per)
+# Task Plane core/executor tools are visible on both surfaces. Runtime identity/scope policy is the
+# authority:generic worker without OC_TASK_AGENT_REF is read-empty/write-denied,never guessed.
+task_api.register(mcp, io=_io, principal=_principal, role=_role)
 # 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)

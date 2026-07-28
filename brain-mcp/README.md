@@ -112,6 +112,8 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `team_surface` | 路由契约只读面 = 原生 `kanban_decompose` system_prompt + 项目 roster(`/team` 用 Opus 套它 dry-run,同源)(= routing_surface) |
 | `team_commit` | 把拆好定稿的计划落成卡(大脑单写者,ADR 0009)(= plan_commit) |
 | `team_roster` | 查团队三合一:默认/role/capability/division/tier 查 roster · `manifest=true` 整 team 投影 · `question=` 离线兜底候选角色(= roster_query + team_manifest + consult) |
+| `task_send/get/list/cancel` | A2A 1.0 core Task binding;按 principal/Agent/project scope 裁剪 |
+| `task_claim/report/artifact/complete` | OC executor extension;Task revision + attempt revision + lease 三重守卫 |
 
 ### cockpit_api 原语 / 家务(**cockpit-only :8932**,保留旧名 = founder 控制台手动兜底)
 `kanban_complete` · `kanban_block` · `kanban_claim` · `kanban_comment` · `kanban_cancel` · `kanban_sweep` ·

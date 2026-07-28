@@ -18,9 +18,11 @@ diff 变成不可读的一大坨。本模块目前只服务从 dumper 迁入的�
 """
 import os
 import sys
+import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)          # brain-mcp/ → 仓库根
+_PUBLIC_APIS = {}
 
 
 def _add(*parts):
@@ -65,6 +67,43 @@ def ensure_task_protocol():
         from task.materialize import api  # noqa: F401
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(f"task.materialize.api 不可达:{type(e).__name__}: {e}")
+
+
+def _public_api(alias, *parts):
+    """Load a domain public API under a collision-free module name.
+
+    Brain intentionally uses flat imports and already has modules named
+    ``project`` and ``team``. Loading by unique aliases keeps those legacy
+    modules and domain APIs in the same process without package-name races.
+    """
+    if alias in _PUBLIC_APIS:
+        return _PUBLIC_APIS[alias]
+    path = os.path.join(REPO, *parts)
+    if not os.path.isfile(path):
+        raise RuntimeError("public domain API is missing: %s" % path)
+    spec = importlib.util.spec_from_file_location(alias, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("public domain API cannot be loaded: %s" % path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _PUBLIC_APIS[alias] = module
+    return module
+
+
+def project_api():
+    return _public_api("oc_project_materialize_api", "project", "materialize", "api.py")
+
+
+def goal_api():
+    return _public_api("oc_goal_api", "goal", "api.py")
+
+
+def team_api():
+    return _public_api("oc_team_materialize_api", "team", "materialize", "api.py")
+
+
+def infra_api():
+    return _public_api("oc_infra_api", "infra", "ops", "api.py")
 
 
 def system_yaml():

@@ -27,6 +27,14 @@ INTENTS = frozenset({
     "learn_deposit",
     # RECALL(横切只读):记忆 / 笔记本 / 看板
     "recall_memory", "recall_notebook", "recall_board",
+    # TASK(A2A core + OC executor extension):面上共用,权限由 Task runtime 按身份/scope 二次强制
+    "task_send", "task_get", "task_list", "task_cancel",
+    "task_claim", "task_report", "task_artifact", "task_complete",
+})
+
+TASK_INTENTS = frozenset({
+    "task_send", "task_get", "task_list", "task_cancel",
+    "task_claim", "task_report", "task_artifact", "task_complete",
 })
 
 # 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
@@ -39,7 +47,7 @@ HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM
+}) | READ_TEAM | TASK_INTENTS
 
 # team 写/编排意图 = 控制面,只 founder 座舱(单写者,ADR 0009)。只读咨询见 READ_TEAM(手面)。
 TEAM_INTENTS = frozenset({"team_commit", "team_discuss"})

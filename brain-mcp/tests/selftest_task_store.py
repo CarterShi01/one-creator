@@ -5,6 +5,7 @@ import copy
 import concurrent.futures
 import datetime
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -47,7 +48,13 @@ def _metadata(project_ref="project://one-creator", assigned="agent://dev-codex")
 
 
 def _message(message_id="msg-create-1"):
-    return {"messageId": message_id, "role": "ROLE_USER", "parts": [{"text": "Build P3."}]}
+    return {
+        "messageId": message_id,
+        "role": "ROLE_USER",
+        "parts": [{"text": "Build P3."}],
+        "extensions": [URI],
+        "referenceTaskIds": [],
+    }
 
 
 def _status(store, task, text="Still working"):
@@ -78,6 +85,7 @@ def main():
     assert created["status"]["state"] == "TASK_STATE_SUBMITTED"
     assert created["revision"] == 1
     assert created["history"][0]["messageId"] == "msg-create-1"
+    assert created["history"][0]["extensions"] == [URI]
 
     replay = store.create("founder", _message(), _metadata())
     assert replay["id"] == created["id"]
@@ -118,6 +126,27 @@ def main():
     finally:
         connection.close()
 
+    migration_path = os.path.join(root, "migration-v1.db")
+    migration = sqlite3.connect(migration_path)
+    try:
+        migration.execute(
+            "CREATE TABLE task_messages(message_id TEXT NOT NULL,principal TEXT NOT NULL,"
+            "task_id TEXT NOT NULL,context_id TEXT NOT NULL,role TEXT NOT NULL,parts TEXT NOT NULL,"
+            "metadata TEXT,request_hash TEXT NOT NULL,created_at TEXT NOT NULL,"
+            "PRIMARY KEY(principal,message_id))")
+        migration.execute("PRAGMA user_version=1")
+        migration.commit()
+    finally:
+        migration.close()
+    migrated = store_module.TaskStore(migration_path)
+    migrated_connection = migrated._connect()
+    try:
+        columns = {row[1] for row in migrated_connection.execute("PRAGMA table_info(task_messages)")}
+        assert {"extensions", "reference_task_ids"} <= columns
+        assert migrated_connection.execute("PRAGMA user_version").fetchone()[0] == 2
+    finally:
+        migrated_connection.close()
+
     lifecycle = store.create("founder", _message("msg-lifecycle"), _metadata())
     competing_messages = [
         store._status_message(
@@ -153,9 +182,9 @@ def main():
     assert heartbeat["attemptRevision"] == 2 and heartbeat["revision"] == 2
 
     reported = store.report(
-        lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 2,
+        lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 2, 2,
         "TASK_STATE_WORKING", _status(store, lifecycle))
-    assert reported["revision"] == 3
+    assert reported["revision"] == 3 and reported["attemptRevision"] == 3
 
     artifact = {
         "artifactId": "artifact-1",
@@ -163,20 +192,22 @@ def main():
         "parts": [{"url": "repo://one-creator/brain-mcp/native/task/task_store.py"}],
     }
     added = store.add_artifact(
-        lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 3, artifact)
-    assert added["revision"] == 4 and added["task"]["artifacts"] == [artifact]
+        lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 3, 3, artifact)
+    assert added["revision"] == 4 and added["attemptRevision"] == 4
+    assert added["task"]["artifacts"] == [artifact]
     try:
-        store.add_artifact(lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 3, artifact)
+        store.add_artifact(
+            lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 3, 3, artifact)
         raise AssertionError("stale Task revision must conflict")
     except Conflict:
         pass
 
     completed = store.complete(
-        lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 4)
+        lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 4, 4)
     assert completed["task"]["status"]["state"] == "TASK_STATE_COMPLETED"
     assert completed["task"]["revision"] == 5
     try:
-        store.complete(lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 5)
+        store.complete(lifecycle["id"], claimed["attemptId"], claimed["leaseToken"], 5, 5)
         raise AssertionError("late completion must conflict")
     except Conflict:
         pass
@@ -215,7 +246,8 @@ def main():
     except Conflict:
         pass
     dependency_claim = store.claim(dependency["id"], "agent://dev-codex", dependency["revision"])
-    store.complete(dependency["id"], dependency_claim["attemptId"], dependency_claim["leaseToken"], 2)
+    store.complete(
+        dependency["id"], dependency_claim["attemptId"], dependency_claim["leaseToken"], 2, 1)
     child = store.get(child["id"])
     assert child["status"]["state"] == "TASK_STATE_SUBMITTED"
     assert child["status"]["message"]["metadata"][URI]["substate"] == "queued"
@@ -229,7 +261,7 @@ def main():
     failed_claim = store.claim(
         failed_dependency["id"], "agent://dev-codex", failed_dependency["revision"])
     store.complete(
-        failed_dependency["id"], failed_claim["attemptId"], failed_claim["leaseToken"], 2,
+        failed_dependency["id"], failed_claim["attemptId"], failed_claim["leaseToken"], 2, 1,
         state="TASK_STATE_FAILED")
     failed_child = store.get(failed_child["id"])
     assert failed_child["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"
@@ -334,7 +366,7 @@ def main():
     try:
         expiring.complete(
             stalled["id"], expiring_claim["attemptId"], expiring_claim["leaseToken"],
-            replacement["revision"])
+            replacement["revision"], 2)
         raise AssertionError("closed expired attempt must conflict")
     except Conflict:
         pass

@@ -10,9 +10,9 @@ last_reconciled: "2026-07-28"
 
 # Task Plane
 
-> **状态:P0 架构已冻结;P1 协议层、P2 Infra provider、P3 neutral Store/Policy/TaskAttempt 已
-> 实施,但 P4 运行入口尚未注册。** 本章描述批准后的目标模型与迁移不变量;当前生产仍以 Hermes
-> Kanban Task/Card + Brain MCP `work_*` + Cockpit `RunProjection` 运行。
+> **状态:P0-P4 已实施到 scoped Brain MCP binding,尚未部署到生产实例。** P4 默认只启 direct
+> Task,backend 写路径等 P6 adapter;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
+> Cockpit `RunProjection` 运行。
 
 ## 0. 一页结论
 

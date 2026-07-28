@@ -45,12 +45,13 @@ def main():
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
     CONSULT, RECORDS = set(P.CONSULT), set(P.RECORDS)
 
-    check("INTENTS = 14 个意图(+team_resources 资源候选)", len(INT) == 14, str(sorted(INT)))
-    check("HAND_SURFACE = 12(9 执行 + 3 只读团队咨询)⊆ INTENTS", len(HAND) == 12 and HAND <= INT)
-    check("HAND_SURFACE 恰好 = work_*/learn/recall + 只读团队咨询(ADR 0041)",
+    TASK = set(P.TASK_INTENTS)
+    check("INTENTS = 22(既有 14 + Task Plane 8)", len(INT) == 22, str(sorted(INT)))
+    check("HAND_SURFACE = 20(既有 12 + scoped Task 8)⊆ INTENTS", len(HAND) == 20 and HAND <= INT)
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read + scoped Task tools",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
-                   "team_surface", "team_roster", "team_resources"})
+                   "team_surface", "team_roster", "team_resources"} | TASK)
     check("team 写/编排(commit/discuss)cockpit-only;只读咨询(surface/roster/resources)在手面(ADR 0041)",
           TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
           and {"team_surface", "team_roster", "team_resources"} <= HAND)
