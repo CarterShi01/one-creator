@@ -39,7 +39,7 @@ import {
   sessionUser,
   type LoginConfig,
 } from "./session.js";
-import { config } from "./config.js";
+import { config, envNum, envStr } from "./config.js";
 import type { BrainSnapshot } from "../../contract/snapshot.js";
 import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
 
@@ -890,6 +890,45 @@ check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") ===
     calls.every((call) => call != null && !Object.hasOwn(call.args, "intent_id")),
   );
 }
+
+// ── 配置读取:空串必须视同未设(2026-07-28 线上事故回归)───────────────────────
+// `docker-compose.yml` 用 `${VAR:-}` 传参,变量没配时注入的是**空串不是 undefined**;
+// 而 `??` 只挡 null/undefined,`Number("")` 是 **0**。线上表现:bot 一开口就回
+// 「问题最多 0 字(收到 2)」。同一个根因还会让超时变 0ms、ask 配额变 0、baseUrl/model 变空串。
+{
+  const K = "OC_SMOKE_ENV_PROBE";
+  const saved = process.env[K];
+
+  // ★真负例:这几条在修复前会**实际失败**(envNum 返回 0 / envStr 返回空串)
+  for (const blank of ["", "   "]) {
+    process.env[K] = blank;
+    check(`envNum:空串 ${JSON.stringify(blank)} 回落默认而不是 0`, envNum(K, 500) === 500);
+    check(`envStr:空串 ${JSON.stringify(blank)} 回落默认而不是空`, envStr(K, "hy3") === "hy3");
+  }
+
+  delete process.env[K];
+  check("envNum:未设时回落默认", envNum(K, 500) === 500);
+  check("envStr:未设时回落默认", envStr(K, "hy3") === "hy3");
+
+  // 正路不能被默认吞掉 —— 否则"永远用默认"也能让上面几条全绿,等于没测
+  process.env[K] = "120";
+  check("envNum:真值照常生效", envNum(K, 500) === 120);
+  process.env[K] = "glm-5.2";
+  check("envStr:真值照常生效", envStr(K, "hy3") === "glm-5.2");
+
+  process.env[K] = "abc";
+  check("envNum:非数字回落默认,不放 NaN 出去", envNum(K, 500) === 500);
+
+  if (saved === undefined) delete process.env[K];
+  else process.env[K] = saved;
+}
+
+// 不变量:这几个值一旦为 0 / 空,bot 就是个只会拒绝的壳子
+check("config:问题上限 > 0", config.llm.maxQuestionChars > 0);
+check("config:答案上限 > 0", config.llm.maxAnswerTokens > 0);
+check("config:ask 配额 > 0",
+  config.llm.quota.perIdentityPerMinute > 0 && config.llm.quota.globalPerDay > 0);
+check("config:LLM baseUrl/model 非空", config.llm.baseUrl !== "" && config.llm.model !== "");
 
 console.log(
   `projection smoke: ${passed} 过 · ${failures.length} 败` + (failures.length ? `\n  败:${failures.join("\n  败:")}` : ""),
