@@ -24,7 +24,7 @@ metadata:
 
 ## 🔗 融合方法(怎么映进 OC team 协议)
 ### 面 resource(skill) → core/skills   [**self-serve**,窄取]
-- 高价值直接 copy/改成 OC skill(许可非门),走 0046 promote 管道(HITL),带 `provenance.derived_from=product-manager-skills`,过 team-ops eval + validate_roster。
+- 高价值直接 copy/改成 OC skill(许可非门),走 0046 promote 管道(人工评审),带 `provenance.derived_from=product-manager-skills`,过 team-ops eval + validate_roster。
 - **⚠️与 OC pm 角色和谐**:user-story/PRD/prioritization 与 OC pm 现有(问题陈述 who×pain×value / RICE/MoSCoW / Given-When-Then / scope 守护)重叠 → **作 elaboration 融入 pm 现有方法,别起两套冲突的 PMO**。
 - **⚠️保留教学型**:其 `CLAUDE.md` 明确警告别为省 token 剥掉 explanation(explanation 是 load-bearing 非装饰)。摄取时保住「教 why/how」的双使命。
 - **⚠️解耦 Copilot-Chat**:facilitation skill 假设 Claude Desktop + 交互 chat + ZIP 上传,移植前解耦到 OC 的 skill 交付。
@@ -35,5 +35,5 @@ metadata:
 ## 流程
 1. `team/reference/sync-source.sh product-manager-skills` 刷镜像。
 2. 按【搜索方法】开真 skill 文件判深浅,挑填空白的 ~10-15 个。
-3. 按【融合方法】→ copy/改成 OC skill,走 0046 promote(HITL),和谐 pm 角色、保教学型,带 provenance。
+3. 按【融合方法】→ copy/改成 OC skill,走 0046 promote(人工评审),和谐 pm 角色、保教学型,带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

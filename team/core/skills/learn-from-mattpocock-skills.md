@@ -27,7 +27,7 @@ metadata:
 ### 面① resource(skill) → core/skills(**self-serve**;按角色相关性分层)
 - **tier:0(角色无关货架,ADR 0051)**:`grilling`/`grill-me`(对齐任何计划)· `handoff`(会话交接)· (`teach`?)。装手全局、不逐角色 bind。
 - **profile 绑定(领域/角色专属,非 tier:0)**:engineering→`tdd`/`diagnosing-bugs`/`domain-modeling`/`codebase-design`/`improve-codebase-architecture`/`prototype`/`implement`;pm/product→`to-prd`/`to-issues`/`triage`。
-- 直接 copy 内容(MIT),走 0046 promote(HITL)+ provenance。**⚠️先审与 oh-my-hermes 现装 skill 重叠**(别撞)。CC 味包装(slash 名/CLAUDE.md)是源格式,projector 剥。
+- 直接 copy 内容(MIT),走 0046 promote(人工评审)+ provenance。**⚠️先审与 oh-my-hermes 现装 skill 重叠**(别撞)。CC 味包装(slash 名/CLAUDE.md)是源格式,projector 剥。
 - **SKIP**:`personal/`·`in-progress/`·`deprecated/`·Matt TS 课专属(`migrate-to-shoehorn`/`scaffold-exercises`)·`setup-matt-pocock-skills`·`ask-matt`(OC 有自己路由);`git-guardrails-claude-code`/`setup-pre-commit` 概念可移植到 OC 门、不直接装。
 ### 面② team-ops-method → 治理/规范(**proposal-only**)
 - **A. invocation 分类学 → skill 加 `invocation: user|model` facet**(★非新 kind):
@@ -41,5 +41,5 @@ metadata:
 ## 流程
 1. `team/reference/sync-source.sh mattpocock-skills` 刷镜像。
 2. 按【搜索方法】:resource 面按「角色无关?」分 tier:0/profile;team-ops 面读 README Reference + writing-great-skills。
-3. 按【融合方法】:tier:0/profile skill 走 0046 promote(HITL,先审 oh-my-hermes 重叠);invocation facet + rubric 走提案。
+3. 按【融合方法】:tier:0/profile skill 走 0046 promote(人工评审,先审 oh-my-hermes 重叠);invocation facet + rubric 走提案。
 4. 追加【沉淀日志】。

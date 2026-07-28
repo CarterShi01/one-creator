@@ -36,7 +36,7 @@ metadata:
 ### 面 team-ops-method → roster model-tier ADR   [**proposal-only**]
 - 4 档 model-tier(Opus=架构/安全 · inherit=复杂 · Sonnet=文档/测试 · Haiku=快操作)+ progressive disclosure(metadata→prompt→skill on-demand)记进 roster-config ADR(轻量,非全治理系统)。
 ### 面 resource(role,skill) → core   [**self-serve**]
-- 深工程角色:`description` 重写成 OC 路由串(带【交付物】/【不做】),提 roster 建议(HITL)→ team-builder,带 provenance。过 `validate_roster` + 混淆矩阵查重。
+- 深工程角色:`description` 重写成 OC 路由串(带【交付物】/【不做】),提 roster 建议(人工评审)→ team-builder,带 provenance。过 `validate_roster` + 混淆矩阵查重。
 - **SKIP**:所有业务/PM 角色(与 `agency-agents` 冗余)+ Copilot 产物 + 外部集成(Pensyve/qa-orchestra)。摄取前必审与 agency 重叠。
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)
@@ -46,5 +46,5 @@ metadata:
 ## 流程
 1. `team/reference/sync-source.sh wshobson-agents` 刷镜像(或确认已最新)。
 2. 按【搜索方法】逐命中面定位(materialize 先看 tools/adapters + ARCHITECTURE)。
-3. 按【融合方法】:materialize/eval/team-ops 三面→提 ADR(不自改 pipeline);resource 面→提 roster 建议(HITL,窄取深工程角色)。均带 provenance。
+3. 按【融合方法】:materialize/eval/team-ops 三面→提 ADR(不自改 pipeline);resource 面→提 roster 建议(人工评审,窄取深工程角色)。均带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

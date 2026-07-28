@@ -2,17 +2,17 @@
   "schema": "portal/v1",
   "team": "oc",
   "stats": {
-    "resources": 110,
-    "roles": 37,
+    "resources": 111,
+    "roles": 38,
     "by_kind": {
-      "skill": 36,
+      "skill": 38,
       "mcp": 22,
       "cc-plugin": 38,
       "command": 4,
-      "hook": 10
+      "hook": 9
     },
     "marketplaces": 11,
-    "orphans": 1,
+    "orphans": 2,
     "no_desc": 0,
     "thin_roles": 6,
     "pending_promote": 18,
@@ -545,7 +545,7 @@
           "system"
         ]
       },
-      "does": "入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 HITL 门、不自动 promote。ADR 0052/E10;team-builder 用。",
+      "does": "入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 人工评审、不自动 promote。ADR 0052/E10;team-builder 用。",
       "license": null,
       "source": null,
       "note": null,
@@ -800,6 +800,30 @@
       "consumers_inherited": []
     },
     {
+      "name": "finding-unknowns",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "tier": 0,
+        "division": "meta"
+      },
+      "does": "抽未知速查卡(参照型,非流程):按情境查该用哪句 prompt——blind spot pass(盲区)/多方向原型(说不出的偏好)/参照物/决策前置的 plan/一页说明。开工前、进不熟领域时临场取用,零等待点。源自 Anthropic Fable field guide,按 OC 双门结构裁剪。本地自建 skill。",
+      "license": null,
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [],
+      "consumer_count": 0,
+      "health": [
+        "orphan"
+      ],
+      "consumers_direct": [],
+      "consumers_inherited": []
+    },
+    {
       "name": "ticnote-api",
       "kind": "skill",
       "labels": {
@@ -1004,7 +1028,7 @@
       "does": "idea-factory 当天 top-3 精选创业 idea（DMZ 消毒代理：L3 核心区拉北京暴露区 /api/top3、结构化消毒后暴露）",
       "license": null,
       "source": "docs/design/dify-integration.md",
-      "note": "由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 HITL 主力,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md",
+      "note": "由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 结构化提案与验证兜底,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md",
       "category": null,
       "endpoint": "http://172.18.0.1:8100/mcp",
       "consumers": [],
@@ -2290,6 +2314,31 @@
       "consumers_inherited": []
     },
     {
+      "name": "claude-code-sanitize",
+      "kind": "skill",
+      "labels": {
+        "kind": "skill",
+        "hand": "*",
+        "project": "*",
+        "division": "engineering"
+      },
+      "does": "security 角色 Claude Code 旧账号/凭证/浏览器状态消毒与验证流程:隔离 ~/.claude、.claude.json、root/browser 缓存和 workspace 内 claude-code 状态目录,区分 API key 配置与 OAuth 登录态,为新的官方登录准备干净环境。本地自建 skill。",
+      "license": "MIT",
+      "source": null,
+      "note": null,
+      "category": null,
+      "endpoint": null,
+      "consumers": [
+        "security"
+      ],
+      "consumer_count": 1,
+      "health": [],
+      "consumers_direct": [
+        "security"
+      ],
+      "consumers_inherited": []
+    },
+    {
       "name": "build-smoke",
       "kind": "skill",
       "labels": {
@@ -2732,7 +2781,7 @@
         "project": "*",
         "tier": 0
       },
-      "does": "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)",
+      "does": "开场 surface 我的队列 + 跨机声明漂移自检(ADR 0013)",
       "license": null,
       "source": null,
       "note": null,
@@ -2796,27 +2845,6 @@
         "tier": 0
       },
       "does": "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)",
-      "license": null,
-      "source": null,
-      "note": null,
-      "category": null,
-      "endpoint": null,
-      "consumers": [],
-      "consumer_count": 0,
-      "health": [],
-      "consumers_direct": [],
-      "consumers_inherited": []
-    },
-    {
-      "name": "gate-discipline",
-      "kind": "hook",
-      "labels": {
-        "kind": "hook",
-        "hand": "*",
-        "project": "*",
-        "tier": 0
-      },
-      "does": "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用",
       "license": null,
       "source": null,
       "note": null,
@@ -3096,6 +3124,7 @@
       "does": "安全:PR secret/OWASP/依赖 CVE 审,Critical block merge;【交付物】安全审结论;【不做】改实现 / merge",
       "resources": {
         "skill": [
+          "claude-code-sanitize",
           "github",
           "owasp-asvs-review",
           "secret-scan",
@@ -3187,7 +3216,7 @@
       "division": "ops-support",
       "hand": "codex",
       "is_orchestrator": false,
-      "does": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送(硬门④)",
+      "does": "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送",
       "resources": {
         "skill": [],
         "mcp": [
@@ -3492,7 +3521,7 @@
       "division": "meta",
       "hand": "hermes",
       "is_orchestrator": false,
-      "does": "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。",
+      "does": "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。",
       "resources": {
         "skill": [],
         "mcp": [
@@ -3536,7 +3565,7 @@
       "division": "meta",
       "hand": "hermes",
       "is_orchestrator": false,
-      "does": "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过 HITL 自行 install·push·装第三方 / 手塞项目 repo",
+      "does": "团队管理者(team-ops 全生命链路唯一对话入口):搜能力(内/外)→ 评估复用业界vs自写 → 写/装/部署 角色与skill → 体检 → 合并下线,全落 team-as-code;【交付物】团队变更(角色/skill 增改合下线)+ 部署 + 团队体检报告 + 能力推荐;【不做】干业务活(交给对应角色)/ 绕过人工评审 自行 install·push·装第三方 / 手塞项目 repo",
       "resources": {
         "skill": [
           "github",
@@ -3558,12 +3587,24 @@
       "division": "meta",
       "hand": "hermes",
       "is_orchestrator": false,
-      "does": "workflow 管理者(workflow 全生命链路对话入口,对称 team-builder):盘点现有流 → 看结构 → 改/写 workflows/*.yaml → 对 roster 校验 → dry 试跑;【交付物】workflow 变更(增改流)+ 校验通过 + 流盘点;【不做】干业务活(交对应角色)/ 绕过 HITL 真跑对外流 / 改 team roster",
+      "does": "workflow 管理者(workflow 全生命链路对话入口,对称 team-builder):盘点现有流 → 看结构 → 改/写 workflows/*.yaml → 对 roster 校验 → dry 试跑;【交付物】workflow 变更(增改流)+ 校验通过 + 流盘点;【不做】干业务活(交对应角色)/ 绕过人工评审 真跑对外流 / 改 team roster",
       "resources": {
         "skill": [],
         "mcp": [
           "workflow-ops"
         ],
+        "cc-plugin": []
+      }
+    },
+    {
+      "name": "project-learner",
+      "division": "meta",
+      "hand": "hermes",
+      "is_orchestrator": false,
+      "does": "组合层主理(项目频道的治理者,对称 team-builder):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤积 / 配额冲突,判停哪个·补哪个·改哪个;【交付物】错配诊断 / 优化建议台账(.oc-suggestions.json)/ 组合层结论上浮;【不做】执行 / 建卡 / 派活 / 改任何声明 / 项目内部技术债与代码质量 / merge",
+      "resources": {
+        "skill": [],
+        "mcp": [],
         "cc-plugin": []
       }
     },
@@ -3699,7 +3740,8 @@
   },
   "health": {
     "orphans": [
-      "records-protocol"
+      "records-protocol",
+      "finding-unknowns"
     ],
     "no_desc": [],
     "dup_desc": [],
@@ -3861,7 +3903,7 @@
       "skill": "dmz-proxy-security",
       "path": "profiles/devops/skills/devops/dmz-proxy-security",
       "desc": "DMZ 消毒 proxy 安全边界设计 + L3/服务节点 tailnet ACL 设计原则（纵深防御，非单点）",
-      "content": "---\nname: dmz-proxy-security\ndescription: \"DMZ 消毒 proxy 安全边界设计 + L3/服务节点 tailnet ACL 设计原则（纵深防御，非单点）\"\ntags: [security, dmz, proxy, tailnet, acl, firewall, devops]\ntriggers:\n  - user asks about DMZ security, proxy safety, \"消毒 proxy 够不够安全\"\n  - user needs tailnet ACL design for service nodes\n  - user mentions \"纵深防御\", \"pivot 防护\", \"SSRF\"\n---\n\n# DMZ Proxy Security & Tailnet ACL Design\n\n## Core Principle: 纵深栈，非单点\n\n**DMZ 消毒 proxy 不是安全主力**。\"proxy 够不够安全\" 是错问题。\n\n真正扛住 \"暴露区（北京）被攻陷\" 的是**纵深栈**：\n\n| Layer | 机制 | 负责什么 |\n|-------|------|---------|\n| Layer 1 | 网络单向隔离（firewall / tailnet 基线） | 北京绝不能回连核心，核心只 outbound 拉 |\n| Layer 2 | 下游 HITL + 硬门 | top-3 只能提案不能自执行 |\n\n消毒 proxy（白名单 + 剥控制字符 + 截断）只**减面**，挡不住语义注入（恶意指令可藏进合法 title 字段过白名单）。\n\n## 消毒 Proxy 的两个真硬伤\n\n若 proxy 在 hermes-net 且北京公网可敌：\n\n1. **urllib 默认跟随重定向 → SSRF pivot**\n   - proxy 能访问核心内部服务 / 云 metadata\n   - **修法**: 关重定向 + pin host\n\n2. **`r.read()` 无响应大小上限 → 超大响应 OOM/DoS**\n   - **修法**: 加 cap（如 max 1MB）\n\n## \"多一层中转\" 的安全价值\n\n在于**网络隔离**（egress-only 到北京、deny 核心内部），不在于把中介做厚。\n\n> Dify 更厚 = 更大攻击面，不加分。\n\n## Tailnet ACL 设计原则\n\n### 判据：谁是 consumer + deployer？\n\n| 节点类型 | consumer | deployer | ACL 方向 |\n|---------|-----------|----------|---------|\n| 服务宿主（L3 / 北京）| 大脑机 | 大脑机 | 大脑 → 节点（出向 grant）|\n| 管理面（Mac / iPhone）| 人 | 人 | 个人设备 → 节点（入向 grant）|\n\n**防 pivot**: 节点 → 大脑 deny（与大脑 → 节点出向 grant 方向相反，不冲突，可并存）。\n\niPhone 等纯交互设备通常**不需要** grant 到服务宿主。\n\n### 示例：L3 机 ACL\n```\n# 大脑 → L3（出向，大脑驱动部署 + 消费工具端口）\nL3 节点: 允许 from <大脑 tailnet IP> to <L3 IP> port 22, <tool-port>\n\n# 防 pivot\nL3 节点: deny from <L3 IP> to <大脑 tailnet IP>\n```\n\n## CC Agent SSH 到 Tailnet 节点（容器内沙箱够不到 tailnet）\n\n标准做法：**宿主 socat 中继** + agent `~/.ssh/config` 别名\n\n```bash\n# host 上起 socat（172.17.0.1 需 docker0 起来）\nsocat TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\n```\n\nagent `~/.ssh/config`:\n```\nHost l3\n    HostName 172.17.0.1\n    Port 2223\n    User root\n```\n\n**持久化**（别用 `&` 临时进程，host 重启即断）:\n```ini\n# systemd unit\n[Unit]\nAfter=docker.service tailscaled.service\n# docker0 需 docker 起来才能 bind 172.17.0.1\n\n[Service]\nExecStart=/usr/bin/socat TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\nRestart=always\n\n[Install]\nWantedBy=multi-user.target\n```\n\n端口区分：L3 机走 2223，北京走 2222。\n\n## 公网暴露 + IP 白名单（sslh 占 443 时）\n\nsslh 在中间转发 → nginx 只看到 127.0.0.1 → geo 白名单失效。sslh-fork 1.22c 不支持 proxyprotocol。\n\n**最简解**（确认不需要 SSH-over-443 时）:\n1. 先改全部 vhost + `nginx -t`（sslh 还在，旧站不受影响）\n2. `systemctl stop sslh && systemctl disable sslh`\n3. nginx 直听 `0.0.0.0:443` 按 SNI 分流（各 vhost `listen 443 ssl`）\n4. 配 `deny-default`（`listen 443 ssl default_server → return 444`）堵 raw IP/未知 SNI\n\n## Pitfalls\n\n- **消毒 proxy 硬伤** — urllib 重定向 + 无响应大小 cap，两个都要修\n- **proxy 安全误判** — 别把 proxy 当安全主力，纵深栈才是\n- **ACL 方向搞反** — 服务宿主 = 大脑驱动，不是个人设备管理\n- **socat 用 & 临时进程** — host 重启即断，必须用 systemd unit\n- **sslh 藏真实 IP** — 停用 sslh 让 nginx 直听 443，真实 IP 原生可见\n- **tailnet ACL /32 规则\"显示对但不生效\"** — 必须删掉重建一条全新 /32 才下发；实在不行用 /30\n",
+      "content": "---\nname: dmz-proxy-security\ndescription: \"DMZ 消毒 proxy 安全边界设计 + L3/服务节点 tailnet ACL 设计原则（纵深防御，非单点）\"\ntags: [security, dmz, proxy, tailnet, acl, firewall, devops]\ntriggers:\n  - user asks about DMZ security, proxy safety, \"消毒 proxy 够不够安全\"\n  - user needs tailnet ACL design for service nodes\n  - user mentions \"纵深防御\", \"pivot 防护\", \"SSRF\"\n---\n\n# DMZ Proxy Security & Tailnet ACL Design\n\n## Core Principle: 纵深栈，非单点\n\n**DMZ 消毒 proxy 不是安全主力**。\"proxy 够不够安全\" 是错问题。\n\n真正扛住 \"暴露区（北京）被攻陷\" 的是**纵深栈**：\n\n| Layer | 机制 | 负责什么 |\n|-------|------|---------|\n| Layer 1 | 网络单向隔离（firewall / tailnet 基线） | 北京绝不能回连核心，核心只 outbound 拉 |\n| Layer 2 | 下游结构化提案 + 验证 | top-3 只进入候选/看板流程，执行依赖明确任务和验证 |\n\n消毒 proxy（白名单 + 剥控制字符 + 截断）只**减面**，挡不住语义注入（恶意指令可藏进合法 title 字段过白名单）。\n\n## 消毒 Proxy 的两个真硬伤\n\n若 proxy 在 hermes-net 且北京公网可敌：\n\n1. **urllib 默认跟随重定向 → SSRF pivot**\n   - proxy 能访问核心内部服务 / 云 metadata\n   - **修法**: 关重定向 + pin host\n\n2. **`r.read()` 无响应大小上限 → 超大响应 OOM/DoS**\n   - **修法**: 加 cap（如 max 1MB）\n\n## \"多一层中转\" 的安全价值\n\n在于**网络隔离**（egress-only 到北京、deny 核心内部），不在于把中介做厚。\n\n> Dify 更厚 = 更大攻击面，不加分。\n\n## Tailnet ACL 设计原则\n\n### 判据：谁是 consumer + deployer？\n\n| 节点类型 | consumer | deployer | ACL 方向 |\n|---------|-----------|----------|---------|\n| 服务宿主（L3 / 北京）| 大脑机 | 大脑机 | 大脑 → 节点（出向 grant）|\n| 管理面（Mac / iPhone）| 人 | 人 | 个人设备 → 节点（入向 grant）|\n\n**防 pivot**: 节点 → 大脑 deny（与大脑 → 节点出向 grant 方向相反，不冲突，可并存）。\n\niPhone 等纯交互设备通常**不需要** grant 到服务宿主。\n\n### 示例：L3 机 ACL\n```\n# 大脑 → L3（出向，大脑驱动部署 + 消费工具端口）\nL3 节点: 允许 from <大脑 tailnet IP> to <L3 IP> port 22, <tool-port>\n\n# 防 pivot\nL3 节点: deny from <L3 IP> to <大脑 tailnet IP>\n```\n\n## CC Agent SSH 到 Tailnet 节点（容器内沙箱够不到 tailnet）\n\n标准做法：**宿主 socat 中继** + agent `~/.ssh/config` 别名\n\n```bash\n# host 上起 socat（172.17.0.1 需 docker0 起来）\nsocat TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\n```\n\nagent `~/.ssh/config`:\n```\nHost l3\n    HostName 172.17.0.1\n    Port 2223\n    User root\n```\n\n**持久化**（别用 `&` 临时进程，host 重启即断）:\n```ini\n# systemd unit\n[Unit]\nAfter=docker.service tailscaled.service\n# docker0 需 docker 起来才能 bind 172.17.0.1\n\n[Service]\nExecStart=/usr/bin/socat TCP-LISTEN:2223,bind=172.17.0.1,fork,reuseaddr TCP:<L3-IP>:22\nRestart=always\n\n[Install]\nWantedBy=multi-user.target\n```\n\n端口区分：L3 机走 2223，北京走 2222。\n\n## 公网暴露 + IP 白名单（sslh 占 443 时）\n\nsslh 在中间转发 → nginx 只看到 127.0.0.1 → geo 白名单失效。sslh-fork 1.22c 不支持 proxyprotocol。\n\n**最简解**（确认不需要 SSH-over-443 时）:\n1. 先改全部 vhost + `nginx -t`（sslh 还在，旧站不受影响）\n2. `systemctl stop sslh && systemctl disable sslh`\n3. nginx 直听 `0.0.0.0:443` 按 SNI 分流（各 vhost `listen 443 ssl`）\n4. 配 `deny-default`（`listen 443 ssl default_server → return 444`）堵 raw IP/未知 SNI\n\n## Pitfalls\n\n- **消毒 proxy 硬伤** — urllib 重定向 + 无响应大小 cap，两个都要修\n- **proxy 安全误判** — 别把 proxy 当安全主力，纵深栈才是\n- **ACL 方向搞反** — 服务宿主 = 大脑驱动，不是个人设备管理\n- **socat 用 & 临时进程** — host 重启即断，必须用 systemd unit\n- **sslh 藏真实 IP** — 停用 sslh 让 nginx 直听 443，真实 IP 原生可见\n- **tailnet ACL /32 规则\"显示对但不生效\"** — 必须删掉重建一条全新 /32 才下发；实在不行用 /30\n",
       "learned_at": "2026-07-02",
       "note": "的 mcp server【代码】(如 team-ops/mcp/server.py)后,已打开的会话不会自动用上新代码:Hermes 的 mcp auto-reload 只在 config.yaml 的 mcp_servers 段【mtime/内容变化】时触发(vendor cli.py:10688),改脚本本身不算 ",
       "exists": true,
@@ -3947,7 +3989,7 @@
       "skill": "cross-trust-zone-data-path",
       "path": "profiles/architect/skills/software-development/cross-trust-zone-data-path",
       "desc": "跨信任区取运行期数据的安全通路设计模式。适用于 architect 设计\"暴露区 → 核心区\"的数据流。",
-      "content": "---\nname: cross-trust-zone-data-path\ndescription: 跨信任区取运行期数据的安全通路设计模式。适用于 architect 设计\"暴露区 → 核心区\"的数据流。\n---\n\n# 跨信任区运行期数据通路设计\n\n## DMZ 消毒代理模式\n\n### 场景\n核心区（可信）需要从暴露区（不可信，如公网北京 idea-factory）取运行期数据。\n\n### 错误方案：反转 git 流\n让暴露机 `push` 到核心区 = **更危险**（暴露机被攻陷可写核心）\n\n### 正确方案：DMZ 消毒代理\n\n```\n核心区 → [消毒代理] → 暴露区\n       (outbound)    (不可信)\n```\n\n**方向是关键**：核心区代理去拉（outbound），暴露区**绝不能** initiate 进核心。\n\n## 三条件\n\n### ① 代理必须提取消毒不透传\n- 否则注入面等同直连\n- 这是代理的**核心价值**\n- 提取结构化数据，不原样转发\n\n### ② 跨区链路严格单向 outbound\n- 硬门：**绝不开回连口**\n- 暴露区被攻陷也无法网络横移\n\n### ③ 下游靠既有 HITL 兜内容注入\n- OC 的建卡人审机制\n- 即使消毒漏了，人工审核兜底\n\n## 与 no-straddle 原则的关系\n\n- 代理**只服务核心**、无公网面 = 消费者不是共享跨区组件\n- **不违反** no-straddle 原则\n\n## 两种通路分工\n\n| 通路 | 用途 | 流向 |\n|------|------|------|\n| git 单向流 | 代码通路 | 暴露 → 核心（push） |\n| DMZ 消毒代理 | 运行期数据通路 | 核心 → 暴露（pull） |\n\n## 实例\n\n**dify-integration 场景**：\n- 可信区：L3 私域 Dify（消毒代理）\n- 不可信区：北京公网 idea-factory\n- 通路：Dify outbound 拉取 → 结构化消毒 → MCP 喂核心脑\n- 真相源：`docs/design/dify-integration.md §4a`\n\n## Pitfalls\n\n- ❌ 让暴露区主动连接核心（攻陷即横移）\n- ❌ 代理透传原始数据（消毒失败 = 直连）\n- ❌ 把 git 流当运行期数据通路（git = 代码，不是运行期数据）\n- ✅ 方向是 outbound pull，不是 inbound push\n",
+      "content": "---\nname: cross-trust-zone-data-path\ndescription: 跨信任区取运行期数据的安全通路设计模式。适用于 architect 设计\"暴露区 → 核心区\"的数据流。\n---\n\n# 跨信任区运行期数据通路设计\n\n## DMZ 消毒代理模式\n\n### 场景\n核心区（可信）需要从暴露区（不可信，如公网北京 idea-factory）取运行期数据。\n\n### 错误方案：反转 git 流\n让暴露机 `push` 到核心区 = **更危险**（暴露机被攻陷可写核心）\n\n### 正确方案：DMZ 消毒代理\n\n```\n核心区 → [消毒代理] → 暴露区\n       (outbound)    (不可信)\n```\n\n**方向是关键**：核心区代理去拉（outbound），暴露区**绝不能** initiate 进核心。\n\n## 三条件\n\n### ① 代理必须提取消毒不透传\n- 否则注入面等同直连\n- 这是代理的**核心价值**\n- 提取结构化数据，不原样转发\n\n### ② 跨区链路严格单向 outbound\n- 结构性规则：**绝不开回连口**\n- 暴露区被攻陷也无法网络横移\n\n### ③ 下游靠结构化提案 + 验证兜内容注入\n- 只把消毒后的结构化提案落入候选/看板，不让外部输入直接执行\n- 即使消毒漏了，后续执行仍依赖明确任务、测试/健康检查与最小权限环境\n\n## 与 no-straddle 原则的关系\n\n- 代理**只服务核心**、无公网面 = 消费者不是共享跨区组件\n- **不违反** no-straddle 原则\n\n## 两种通路分工\n\n| 通路 | 用途 | 流向 |\n|------|------|------|\n| git 单向流 | 代码通路 | 暴露 → 核心（push） |\n| DMZ 消毒代理 | 运行期数据通路 | 核心 → 暴露（pull） |\n\n## 实例\n\n**dify-integration 场景**：\n- 可信区：L3 私域 Dify（消毒代理）\n- 不可信区：北京公网 idea-factory\n- 通路：Dify outbound 拉取 → 结构化消毒 → MCP 喂核心脑\n- 真相源：`docs/design/dify-integration.md §4a`\n\n## Pitfalls\n\n- ❌ 让暴露区主动连接核心（攻陷即横移）\n- ❌ 代理透传原始数据（消毒失败 = 直连）\n- ❌ 把 git 流当运行期数据通路（git = 代码，不是运行期数据）\n- ✅ 方向是 outbound pull，不是 inbound push\n",
       "learned_at": "2026-07-02",
       "note": "- (2026-06-22 16:55) [one-creator][architect] OC能力层+bridge对开源registry=底座非替换关系:bridge(run-id+失明)/scope(labels双轴+squad+per-hand投影)换不了;agentregistry/ToolHive只是可选底座",
       "exists": true,

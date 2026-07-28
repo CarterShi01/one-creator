@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline selftest for brain-mcp team tools (slice 4) — reads the REAL team/roster.yaml
-(default OC_TEAM_DIR = ../team). Governance(7 硬门)已退役为 SOUL+CC-permission(ADR 0016),不在此测。"""
+(default OC_TEAM_DIR = ../team). Governance 旧清单已退役;本测试只覆盖 roster/manifest 行为。"""
 import os
 import sys
 

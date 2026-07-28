@@ -57,7 +57,7 @@ metadata:
 - **边界写进 `description`**(【交付物】/【不做】)——那是唯一路由面(ADR 0033)。
 
 ## 6. vet(第三方才需要)
-`team_vet(target, kind)` —— 链式扫注入/凭证外发/secret(扫描器未装→返回人工 checklist,非死路)。有 findings = HITL 门。**无 findings ≠ 绝对安全**,自己也读一眼源/权限。
+`team_vet(target, kind)` —— 链式扫注入/凭证外发/secret(扫描器未装→返回人工 checklist,非死路)。有 findings = 人工评审。**无 findings ≠ 绝对安全**,自己也读一眼源/权限。
 
 ## 7. 落地(提交 + 部署)
 `team_apply("<commit message>")` = ① path-scoped 提交 `team/`(本地)② 脑侧 `install-team`(Hermes profile 立即生效)。
@@ -68,7 +68,7 @@ metadata:
 - `team_checkup("roster")` —— 审计 + 路由混淆矩阵(角色是否重叠、设计对不对)。
 - `team_checkup("resource")` —— 资源治理(孤儿/缺描述/重复/scope 膨胀)。
 - 混淆/重叠高 → 回第 5 站收紧 description 或合并角色(**靠边界区分度,别靠措辞**)。
-- **skill 质量**是独立一条线(不进 checkup):装上某 skill 是否真提升任务表现 → skill-creator eval / promptfoo(`ecosystem-glue-plan` ⑧;装时 HITL)。
+- **skill 质量**是独立一条线(不进 checkup):装上某 skill 是否真提升任务表现 → skill-creator eval / promptfoo(`ecosystem-glue-plan` ⑧;装时 人工评审)。
 
 ## 9. 维护 / 合并 / 下线
 照 `team/team-ops/methodology/STEWARDSHIP.md`:用量低/重叠/过时 → 合并或退役。

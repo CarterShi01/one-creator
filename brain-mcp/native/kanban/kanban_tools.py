@@ -220,7 +220,7 @@ def check_run(task_id, run_id, board=None, db_path=None):
 
 
 def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
-    """Block on the HITL gate / uncertainty (->blocked). CC stops, founder decides. Pass
+    """Block for uncertainty (->blocked). CC stops, founder decides. Pass
     expected_run_id (like complete) so a superseded run's block is atomically REJECTED by the
     run-id guard — never block a run you no longer own (bridge: don't sever a reclaimed run)."""
     with _open(board, db_path) as conn:

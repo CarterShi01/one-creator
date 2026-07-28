@@ -11,7 +11,7 @@ What this adds:
     router config is gitignored, so we can't hard-prove it from here). Non-blocking.
   - Scopes the produced cards to THIS goal only (by child id), never the whole board.
 
-NOTE (2026-06-15): the HITL governance overlay (7-hard-gate sticky-block) and the
+NOTE (2026-06-15): the retired governance overlay and the
 dispatcher "prepare-only" guard were REMOVED as premature for a 1.0 not yet run through
 (see docs/design/system-model.md). The real gate is the human in
 interactive CC + CC's native permission at execution time — uniform across all card

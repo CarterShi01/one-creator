@@ -64,7 +64,7 @@ def main():
           g2.get("status"))
     check("comment 可读回", any("骨架" in cmt["body"] for cmt in g2.get("comments", [])))
 
-    # --- HITL block path ---
+    # --- blocked path ---
     K.claim(t2, db_path=db)
     bk = K.block(t2, reason="等创始人确认部署窗口", db_path=db)
     check("block: running->blocked", bk.get("ok"))

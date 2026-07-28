@@ -25,7 +25,7 @@ metadata:
 - **division → OC `labels.yaml` 的 division 维度**:它的 division 是参考,不是照抄。OC 现有 division(leadership/engineering/product/design/data/domain/gtm/gtm-marketing/gtm-sales/ops-finance/ops-support/strategy/meta/knowledge)。它的 `paid-media`/`sales`/`marketing` → OC 的 `gtm-marketing`/`gtm-sales`;`finance`/`support` → `ops-finance`/`ops-support`。**新增 division 前先问:OC 真有这条业务线吗?** 没有就不加(防 division 爆炸)。
 - **agent → OC role**:取它的 `description` 当种子,**重写**成 OC 路由串格式(含【交付物】/【不做】边界,见现有 roster);**不直接拷它的 SOUL**(它的人格/vibe 是它的风格,OC 角色 SOUL 另策展)。
 - **命名/去重对齐**:落进 roster 前过 `validate_roster`(card↔string 同源)+ 跟现有角色查混淆(team-ops checkup 混淆矩阵)。它的角色名带 division 前缀(`engineering-sre`),OC 角色名是裸 slug(`sre`)——转换时去前缀、查重名。
-- **落点**:role/division 是 roster 变更 → **提 roster 建议(HITL),team-builder 落 as-code**;不走 skill promote 管道(那是 skill 的路)。带 `metadata.provenance.derived_from: agency-agents`。
+- **落点**:role/division 是 roster 变更 → **提 roster 建议(人工评审),team-builder 落 as-code**;不走 skill promote 管道(那是 skill 的路)。带 `metadata.provenance.derived_from: agency-agents`。
 - **OC 最对口的部分**:**中国市场营销角色**(小红书/微信公众号/知乎/抖音/B站/快手/视频号/微博/小程序/私域…一大批)——直接喂 OC 的蒙文/中国 GTM division;它还有 `WeChat Mini Program Developer`、`Feishu Integration Developer` 等工程角色,对 OC 飞书链路也对口。
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)
@@ -36,5 +36,5 @@ metadata:
 1. `team/reference/sync-source.sh agency-agents` 刷镜像(或确认已最新)。
 2. 按【搜索方法】:先扫 README 总表 → grep `description:` 定位候选 division/角色。
 3. 按【融合方法】:division 对齐 OC 维度、agent `description` 重写成 OC 路由串。
-4. 落点:提 roster 建议(HITL)→ team-builder as-code;带 provenance。
+4. 落点:提 roster 建议(人工评审)→ team-builder as-code;带 provenance。
 5. 把新映射/坑追加进【沉淀日志】。

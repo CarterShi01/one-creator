@@ -31,7 +31,7 @@ metadata:
 ### 面① resource(skill) → 升级 `learn` skill   [**self-serve**;定位已拍定 2026-07-01=选1]
 - **✅ 定位拍定(创始人 2026-07-01)= 选 1 具身方法论,不装独立 skill。** yao 面①的价值**折进现有 `/learn` / Line B 蒸馏**:把它"怎么把一次 session 蒸馏成合格 skill"的过程作为**方法**、`templates/*.j2` 作为**脚手架**,去**升级 `learn` skill(markdown/prompt)**;**不**把 yao-meta-skill 当一个独立可运行 skill 装进 roster。
 - **谁造 skill 不变**:Hermes 原生 `background_review`(每~10 轮造 skill)+ `curator`(每7天整理)+ 你 `/learn` 策展照旧,yao 只让"造得更规范"。→ 互补,不撞护城河(避开 SkillClaw 同一道墙:装成平行 skill 工厂 = 抢 curator 目录 + 违 glue-only)。
-- **映射/落点**:面①产出 = ① 升级 `learn` skill 的蒸馏 prompt + ② 引入 j2 模板脚手架。走 0046 promote(HITL),带 `provenance.derived_from=yao-meta-skill`。**目标公民 = 现有 `learn` skill**(非新增 verbatim 公民)→ 仍属 `resource(skill)` 面,无需第 5 面(learn-method)。
+- **映射/落点**:面①产出 = ① 升级 `learn` skill 的蒸馏 prompt + ② 引入 j2 模板脚手架。走 0046 promote(人工评审),带 `provenance.derived_from=yao-meta-skill`。**目标公民 = 现有 `learn` skill**(非新增 verbatim 公民)→ 仍属 `resource(skill)` 面,无需第 5 面(learn-method)。
 
 ### 面② team-ops-method → E10 评估门 / 治理   [**proposal-only**]
 - **8 维 rubric → OC 的 E10 入册前评估门**:裁剪 yao 的加权评分(eval/测试 20% · 方法论 15% · 工具链 15% · 治理 15% · 可移植 10% · 上下文 10% · 可靠性 10% · 上手 5%)成 OC 评估门的打分维度。OC 量小、消费侧,**砍掉出版相关维度**,保留与"能不能装到我手上"相关的。落进 `team/core/skills/skill-eval-gate.md`。

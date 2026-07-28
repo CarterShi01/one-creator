@@ -31,7 +31,7 @@ metadata:
 ### 面 genre-template → templates/work/   [**有门 promote**]
 - 映射规则(2026-07-04 首挖定):story **不单立文种**——OC 的工作单元键是卡,story 契约**融进 tasks.md**:每个故事小节带「内嵌上下文」(要动的文件/架构约束/`[Source: path#section]` 引用/AC 映射)+「完成记录」(执行手回填);`[Source:]` 引用规范原样保留(它逼着写 tasks 的人给出可追溯锚点,与 OC design 文档的 file:line 纪律同构)。
 - checklist 骨架 → report 模板的"按维度逐条勾 + 每条给证据"结构。
-- 落点:`idp-standards/records/templates/work/tasks.md`(story 契约段)与 `report.md`;头部 provenance 注释;**promote 永远 HITL**。
+- 落点:`idp-standards/records/templates/work/tasks.md`(story 契约段)与 `report.md`;头部 provenance 注释;**promote 永远 人工评审**。
 ### 面 lifecycle-method → ADR/design   [**proposal-only**]
 - 它的阶段门(create-story → validate-story → dev-story)、story 状态机、correct-course 纠偏流程 = 工作面生命周期的可借想法;裁剪成 OC 工件**建议**(对照 0061 的 draft→approved→in-progress→done→integrated)→ 出 ADR 草案 → 创始人审。**miner 不改 validator/生命周期机器。**
 

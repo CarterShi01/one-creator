@@ -3,7 +3,8 @@
   "scope": "hand-global",
   "skills": [
     "finding-unknowns",
-    "records-protocol"
+    "records-protocol",
+    "selftest-pub-skill"
   ],
   "mcp": [
     "a-browser",

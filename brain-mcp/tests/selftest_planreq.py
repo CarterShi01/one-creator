@@ -7,7 +7,7 @@ consult(只读决策信息)+ plan_commit(你+Opus 拆好定稿→原生结构落
   B. 落卡(需 hermes_cli=容器内或 vendor 已 checkout):plan_commit=stage_plan 真落卡
      + assignee 校验对齐①(非法→default)。无 hermes_cli 时 SKIP(不判失败)。
 
-NOTE(2026-06-15):① HITL 治理门已整体移除;② plan_request/think_tools(便宜①草拆预览)
+NOTE(2026-06-15):① 旧治理层已整体移除;② plan_request/think_tools(便宜①草拆预览)
 已删——②的拆解直接交给 CC 的 Opus,见 docs/oc-system-model §2.6。本测试只验 consult + 落卡。
 Run:  python3 brain-mcp/selftest_planreq.py
 """
@@ -70,9 +70,9 @@ def section_b_staging():
         {"title": "部署上线落地页", "assignee": "devops", "depends_on": [0]},
     ]
 
-    # 落卡:无 dispatcher 硬门、无 HITL 门(均已移除)→ 直接结构化落卡
+    # 落卡:无 dispatcher 拒绝层、无旧治理层(均已移除)→ 直接结构化落卡
     res = PLAN.stage_plan(subtasks, goal="上线落地页", db_path=db, cfg=cfg)
-    check("plan_commit:不再有 refused 拒绝(dispatcher 硬门已移除)", not res.get("refused"),
+    check("plan_commit:不再有 refused 拒绝(dispatcher 拒绝层已移除)", not res.get("refused"),
           str(res.get("reason", ""))[:40])
     staged = res.get("staged", [])
     check("plan_commit:审过的计划真落成卡(≥2)", len(staged) >= 2, str(res.get("counts", {})))
@@ -97,7 +97,7 @@ def main():
     if ok != n:
         sys.exit(1)
     print("✅ brain-mcp 意图通道(ADR 0020,借 CC 大脑版):consult 只读 + plan_commit 落卡"
-          "(assignee 校验对齐①)功能正确(HITL 门 + plan_request/think_tools 已删)。")
+          "(assignee 校验对齐①)功能正确(旧治理层 + plan_request/think_tools 已删)。")
 
 
 if __name__ == "__main__":

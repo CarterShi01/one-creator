@@ -1,6 +1,6 @@
 ---
 name: skill-eval-gate
-description: 入册前给 skill candidate 当场打分的评估门(E10/ADR 0052)。candidate(来自 learn-from-* miner / Line A·B)在 promote 进资源中心前,subagent 按 rubric 打分 → keep/block/promotable + 分,喂创始人 HITL 门。当要 promote 一个 candidate skill、或评估外部 skill 能否入册时用。
+description: 入册前给 skill candidate 当场打分的评估门(E10/ADR 0052)。candidate(来自 learn-from-* miner / Line A·B)在 promote 进资源中心前,subagent 按 rubric 打分 → keep/block/promotable + 分,喂创始人 人工评审。当要 promote 一个 candidate skill、或评估外部 skill 能否入册时用。
 license: MIT
 metadata:
   provenance: {derived_from: yao-meta-skill, via: repo-learn}   # rubric 裁自 yao 8 维加权评分
@@ -8,9 +8,9 @@ metadata:
     tags: [system, team-ops, reference-miner, eval-gate]
 ---
 
-# skill-eval-gate — 入册前 subagent 评估门(喂 0046 HITL,不自动 promote)
+# skill-eval-gate — 入册前 subagent 评估门(喂 0046 人工评审,不自动 promote)
 
-> **位置(ADR 0052)**:插在 0046 的『① 运行态私有 skill → ② 资源中心/descriptor.skills』**HITL promote 之前**。
+> **位置(ADR 0052)**:插在 0046 的『① 运行态私有 skill → ② 资源中心/descriptor.skills』**人工评审 promote 之前**。
 > 评估**只出分 + 建议**,放行仍是创始人一次一条点头(0046 红线:**绝不自动 promote**——盲自动灌路由面降准 80→75)。
 > rubric 裁自 `team/reference/yao-meta-skill` 的 8 维加权评分,**砍掉出版侧维度**(OC 是消费者不是出版者),保留"能不能装到我手上 + 安不安全 + 契不契合"。
 
@@ -34,21 +34,21 @@ metadata:
 - **promotable**:总分 ≥ 70 **且** 每维 ≥ 4。→ 推荐 promote,**仍需创始人 YES**。
 - **keep(返修)**:其余。→ 列具体短板 + 改法,回 miner/作者修后重评。
 
-## 输出(喂 0046 HITL 门)
+## 输出(喂 0046 人工评审)
 ```yaml
 verdict: promotable | keep | block
 score: <0-100>
 dims: {功能正确: n, 安全: n, 契合: n, 触发质量: n, 可靠性: n}
 reasons: [<每个低分维的具体证据/短板>]
 recommendation: <一句:promote / 返修(改 X)/ 拒(因 Y)>
-# ★ 永不在此自动 promote;verdict 仅供创始人 HITL 门参考(0046 write_approval)
+# ★ 永不在此自动 promote;verdict 仅供创始人 人工评审参考(0046 write_approval)
 ```
 
 ## 流程
 1. 读 candidate SKILL.md + 其 provenance。
 2. 逐维打分(safety 维要实际扫 secret/破坏性命令/allow-list);契合维要 grep 现有 `team/core/skills/` 查重。
 3. 算加权总分 → 按阈值判 verdict。
-4. 出上面的 YAML → 交 0046 HITL 门;**停在这里等创始人**。
+4. 出上面的 YAML → 交 0046 人工评审;**停在这里等创始人**。
 
 ## 不变式
 - **不自动 promote**(0046)· **安全一票否决** · **rubric 借 yao 概念,不依赖 yao 运行时** · 评估**不取代**人工门、只喂它。

@@ -145,7 +145,7 @@ resources:
     project: '*'
     division: meta
     tags: [system]
-  description: 入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 HITL 门、不自动 promote。ADR 0052/E10;team-builder 用。
+  description: 入册前给 skill candidate 当场打分(OC 消费侧 5 维 rubric,裁自 yao)→ keep/block/promotable,喂 0046 人工评审、不自动 promote。ADR 0052/E10;team-builder 用。
   metadata:
     provenance: {derived_from: yao-meta-skill, via: repo-learn}
 - name: write-adr-from-decision
@@ -313,7 +313,7 @@ resources:
   mcp: {transport: http, endpoint: http://172.18.0.1:8100/mcp}
   metadata:
     source: docs/design/dify-integration.md
-    note: 由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 HITL 主力,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md
+    note: 由统一 DMZ 消毒代理 external/mcp/dmz-proxy 提供的工具之一(容器 oc-dmz-proxy);outbound 拉北京+消毒,加工具=加函数不加容器。✅ 已落 L3 承载机独立盒(L3→大脑 tailnet default-deny=更严格隔离),经 l3-bridge-top3(172.18.0.1:8100→L3:8100)+ agentgateway /cto 消费。安全=纵深栈(L1 网络单向隔离+L5 结构化提案与验证兜底,proxy 减面),见 dify-integration §4a + docs/l3-dmz-proxy-deployment-runbook.md
 - name: notion
   labels:
     kind: mcp

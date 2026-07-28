@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 从 roster.yaml(角色元数据单一真相源)生成 TEAM.md(按 division 分组的全景;勿手编)。无副作用。
-set -euo pipefail; cd "$(dirname "${BASH_SOURCE[0]}")/../.."   # materialize/compile/views/ → team/
+set -euo pipefail; cd "$(dirname "${BASH_SOURCE[0]}")/../../.."   # materialize/compile/views/ → team/
 python3 - <<'PY'
 import os, sys
 from collections import defaultdict

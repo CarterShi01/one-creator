@@ -35,7 +35,7 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def kanban_block(task_id: str, reason: str, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """(座舱手动)Block a card (->blocked) at a HITL gate / 不可逆动作 / 不确定。Happy-path 手用
+        """(座舱手动)Block a card (->blocked) at a 人工评审 / 不可逆动作 / 不确定。Happy-path 手用
         work_signal(sig='blocked');此为创始人兜底。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_block")

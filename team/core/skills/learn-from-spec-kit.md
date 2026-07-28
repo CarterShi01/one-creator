@@ -34,7 +34,7 @@ metadata:
   - 结构保留:用户故事分优先级 + 每故事**独立可测** + Given/When/Then 验收;`FR-NNN` 功能需求;`SC-NNN` 可度量成功判据;plan 的技术上下文清单 + 复杂度追踪表(违背才填);tasks 的 `[ID][P?][US?]` 格式 + phase 分组 + checkpoint。
   - 强制替换:英文说明→中文;`Status: Draft` 行→OC frontmatter(`doc/title/status/owner/card/summary`,status 枚举 draft|approved|in-progress|done|integrated);`specs/[###-feature]/` 路径→`docs/work/<卡号>-<slug>/`;Constitution Check→红线核对(CLAUDE.md 总纲 + 相关 design canon + ADR 红线);spec 增设 §0 产品锚(`prd_ref` 强制,0061)。
   - `[NEEDS CLARIFICATION: …]` 惯例保留(译作`[待澄清: …]`)——它是防"agent 编造需求"的关键机制。
-- 落点:`idp-standards/records/templates/work/*.md`,每份头部带 provenance 注释(`source: spec-kit@<sha>:<path>`);过 validate-adr + selftest;**promote 永远 HITL**。
+- 落点:`idp-standards/records/templates/work/*.md`,每份头部带 provenance 注释(`source: spec-kit@<sha>:<path>`);过 validate-adr + selftest;**promote 永远 人工评审**。
 
 ## 📓 沉淀日志(历次学习的决策/坑/映射规则)
 - 2026-07-04(G1 首挖,ADR 0061):vendor spec/plan/tasks 三件套 @ bba473c → templates/work/{spec,plan,tasks}.md;tasks 融 BMAD story 契约(见 learn-from-bmad);checklist-template 未单独 vendor,其"按维度逐条勾"骨架并进 report 模板。坑:tasks-template 里大段 SAMPLE TASKS 注释块是给它 CLI 的生成指令,adapt 时改写成给手的填写说明,不能原样留(手会照抄样例任务)。

@@ -6,7 +6,7 @@ who can do what (roster). CC is a hand that CONSUMES this — before acting it a
 
 Zone 0: reads team/roster.yaml. NO model call.
 
-治理(7 永久硬门)已**整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/design/system-model.md):
+治理旧清单已**整体移除**(2026-06-15,1.0 未跑通前过早,见 docs/design/system-model.md):
 不再有 governance_check / HARD_GATES / plan_tools 的 sticky-block overlay。真闸=执行时人在 CC + CC 原生
 permission(uniform 覆盖所有卡源头);引入自治①执行器时再加确定性闸。安全现状靠结构性(手无 push/钱/prod 凭证)。
 本模块只剩 roster 发现面 + ADR 0020 的 consult(只读:派给谁 / 有无缺口)。
@@ -154,7 +154,7 @@ def _bigrams(text):
 
 def consult(question, max_roles=6):
     """大脑提供决策信息(ADR 0020 咨询面,Zone 0 只读):给一句意图,返回
-    ① 候选角色(roster 相关度排序)② 能力缺口提示(7 硬门已移除)。
+    ① 候选角色(roster 相关度排序)② 能力缺口提示(旧治理清单已移除)。
     **只读、不写、不落卡** —— 真要把活落成卡:你+Opus 在 CC 里拆好 → team_commit。
     纯文件/规则,不发 LLM(确定性、可离线自测);LLM 排序是上层 server 的可选增强。
     匹配:① 分词后逐词 substring 命中(英文/带空格友好)+ ② 字符 bigram 重叠(中文连写友好)。"""
@@ -314,7 +314,7 @@ def team_manifest():
                    "description": r.get("description")} for r in roles],
         "executors": executors,                              # 座位:角色 hand 落于此,人驱动经 bridge
         "tools": tools,                              # invoke:tool · MCP/CLI
-        # 治理:7 硬门已降为 SOUL 指令 + 原生 CC permission / approvals.mode(ADR 0016),不再是 manifest 字段
+        # 治理旧清单已退役,不再是 manifest 字段
         "acquire_via": "MCP:roster_query / team_manifest / memory_* / "
                        "kanban_* / my_work / report",
         "note": "派生投影(ADR 0007 ②);真相源 = team/{roster,tools,bridge/engines}.yaml",
