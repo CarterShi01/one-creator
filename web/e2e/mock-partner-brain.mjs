@@ -9,7 +9,7 @@ const snapshot = {
   generator: "partner-e2e",
   applied_intents: [],
   sources: Object.fromEntries(
-    ["kanban", "boards", "runs", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
+    ["kanban", "boards", "runs", "tasks", "task_legacy", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
       .map((name) => [name, status()]),
   ),
   focus: { main_thread: "founder-secret-focus", week_top: ["other-secret"], not_doing: ["private-secret"] },
@@ -26,6 +26,39 @@ const snapshot = {
       status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
     { board: "other-board", card_id: 2, run_id: 22, title: "other-secret run", assignee: "internal-role",
       status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
+  ],
+  tasks: [
+    {
+      id: "task_shared",
+      contextId: "ctx-founder-secret",
+      status: { state: "TASK_STATE_WORKING", timestamp: "2026-07-28T11:30:00Z",
+        metadata: { "https://oc.enjoyapier.cloud/extensions/task/v1": {
+          holder: { kind: "agent", ref: "agent://internal-role" }, substate: "waiting-agent",
+          nextAction: { actor: "agent", label: "internal next", guide: "founder-secret-guide",
+            surfaceRef: "hermes-webui://kanban" },
+        } } },
+      metadata: { "https://oc.enjoyapier.cloud/extensions/task/v1": {
+        schemaVersion: 1, title: "shared task", objective: "shared objective",
+        projectRef: "project://shared-public", goalRefs: ["goal://founder-secret-goal"],
+        successCriteria: ["shared outcome"], constraints: ["founder-secret-constraint"],
+        assignedAgentRef: "agent://internal-role", coordinatorRef: "agent://hermes",
+        execution: { mode: "orchestrated", backendRef: "infra://hermes-kanban",
+          nativeRefs: ["kanban://shared-board/1"], surfaceRef: "hermes-webui://kanban" },
+      } },
+      artifacts: [{ artifactId: "private", name: "private artifact", refs: ["repo://secret/artifact"] }],
+      evidenceRefs: ["kanban://shared-board/1", "repo://secret"], legacy: false,
+      updatedAt: "2026-07-28T11:30:00Z",
+    },
+    {
+      id: "task_other",
+      status: { state: "TASK_STATE_SUBMITTED" },
+      metadata: { "https://oc.enjoyapier.cloud/extensions/task/v1": {
+        schemaVersion: 1, title: "other-secret task", objective: "other-secret objective",
+        projectRef: "project://other-public", assignedAgentRef: "agent://internal-role",
+        execution: { mode: "self", backendRef: null, nativeRefs: [] },
+      } },
+      evidenceRefs: [], legacy: false,
+    },
   ],
   records: [
     { schema_version: 1, receipt_id: "shared-record", type: "run", timestamp: "2026-07-28T11:00:00Z",
@@ -88,7 +121,8 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/v1/chat/completions" && request.method === "POST") {
     let raw = "";
     for await (const chunk of request) raw += chunk;
-    const leaked = ["other-secret", "private-secret", "secret-cron", "internal-secret-role"]
+    const leaked = ["other-secret", "private-secret", "secret-cron", "internal-secret-role",
+      "founder-secret-constraint", "founder-secret-guide", "ctx-founder-secret"]
       .some((marker) => raw.includes(marker));
     response.writeHead(200, { "content-type": "application/json" });
     return response.end(JSON.stringify({ choices: [{ message: { content: leaked ? "LEAK" : "SCOPED" } }] }));

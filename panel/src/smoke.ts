@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
+import { buildTasks } from "./tasks.js";
 import { ask, consultForMode, contextFor, jumpsFor, parseTriage } from "./ask.js";
 import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
 import { parseInteractionCandidate, parseRunCandidate } from "./interaction.js";
@@ -120,6 +121,26 @@ const snap: CockpitSnapshot = project(raw, []);
       { source: { authority: "hermes-kanban", board: "other-board", card_id: 2, run_id: 22 }, title: "other secret",
         state: "running", holder: "system", native_status: "running", depends_on: [], unlocks: [], last_event: null, evidence: [] },
     ],
+    tasks: [
+      { id: "task_shared", context_id: "ctx-founder-secret", title: "shared task", objective: "shared objective",
+        project: { label: "shared-public", href: "project://shared-public" }, goals: [{ label: "secret", href: "goal://secret" }],
+        state: "TASK_STATE_WORKING", substate: "waiting-agent", holder: "agent",
+        assigned_agent: { state: "known", ref: { label: "dev", href: "agent://dev" } },
+        coordinator: { state: "known", ref: { label: "hermes", href: "agent://hermes" } },
+        success: ["shared success"], constraints: ["founder-secret-constraint"],
+        next_action: { actor: "agent", label: "internal next", guide: "founder-secret-guide",
+          surface: { label: "webui", href: "hermes-webui://kanban" } },
+        artifacts: [{ label: "private repo", href: "repo://secret/artifact" }],
+        evidence: [{ label: "shared card", href: "kanban://shared-board/1" }, { label: "private", href: "repo://secret" }],
+        updated_at: "2026-07-28T00:00:00Z",
+        execution: { kind: "backend", backend: { label: "Hermes", href: "infra://hermes-kanban" },
+          nativeEvidence: [{ label: "card", href: "kanban://shared-board/1" }] }, legacy: false },
+      { id: "task_other", context_id: null, title: "other secret task",
+        project: { label: "other-public", href: "project://other-public" }, goals: null,
+        state: "TASK_STATE_SUBMITTED", holder: "agent", assigned_agent: { state: "unknown" },
+        coordinator: { state: "unknown" }, success: null, constraints: null, artifacts: null,
+        evidence: [], updated_at: null, execution: { kind: "direct" }, legacy: false },
+    ],
     records: [
       { receipt_id: "shared-record", type: "run", at: "2026-07-28T00:00:00Z", actor: "dev", outcome: "completed",
         targets: [{ label: "shared", href: "project://shared-public" }],
@@ -135,6 +156,7 @@ const snap: CockpitSnapshot = project(raw, []);
     partner.projects.flatMap((group) => group.projects.map((item) => item.slug)).join() === "shared-public");
   check("P6:partner Runs/消息/Records 同 project board 裁剪",
     partner.runs?.map((run) => run.title).join() === "shared run"
+    && partner.tasks?.map((task) => task.title).join() === "shared task"
     && partner.messages.map((message) => message.id).join() === "shared"
     && partner.records?.map((record) => record.receipt_id).join() === "shared-record");
   check("P6:partner 不出团队/基建/全局目标/内部慢变量",
@@ -142,6 +164,10 @@ const snap: CockpitSnapshot = project(raw, []);
     && !serializedPartner.includes("secret-cron") && !serializedPartner.includes("internal guide")
     && !serializedPartner.includes("founder-secret-goal") && !serializedPartner.includes("founder-secret-area")
     && !serializedPartner.includes("internal-secret-division")
+    && !serializedPartner.includes("ctx-founder-secret")
+    && !serializedPartner.includes("founder-secret-constraint")
+    && !serializedPartner.includes("founder-secret-guide")
+    && !serializedPartner.includes("agent://") && !serializedPartner.includes("infra://")
     && !serializedPartner.includes("memory://") && !serializedPartner.includes("repo://"));
   check("P6:founder 投影保持同一对象", scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);
 }
@@ -177,6 +203,21 @@ const withoutRuns = { ...raw };
 delete withoutRuns.runs;
 check("Runs 缺席 = 未知(null),不是确认空", buildRuns(withoutRuns) === null);
 check("Runs 已知空 = []", buildRuns({ ...raw, runs: [] })?.length === 0);
+const withoutTasks = { ...raw };
+delete withoutTasks.tasks;
+check("Tasks 缺席 = 未知(null),不是确认空", buildTasks(withoutTasks) === null);
+check("Tasks 已知空 = []", buildTasks({ ...raw, tasks: [] })?.length === 0);
+if (raw.tasks?.length) {
+  const tasks = buildTasks(raw);
+  check("Task ID opaque 透传且 A2A state/substate 分离",
+    tasks?.[0].id === raw.tasks[0].id
+    && tasks[0].state === raw.tasks[0].status.state
+    && tasks[0].substate === raw.tasks[0].status.metadata?.["https://oc.enjoyapier.cloud/extensions/task/v1"]?.substate);
+  check("Brain Task 与 legacy Task 同时可投影且不解析 ID",
+    tasks != null
+    && tasks.some((task) => task.legacy === false)
+    && tasks.some((task) => task.legacy === true));
+}
 {
   const runs = buildRuns({
     ...raw,
@@ -436,7 +477,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 const ctx = contextFor(snap);
 check("bot 上下文不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(ctx));
 check("bot 上下文不含疑似凭据", !/(api[_-]?key|bearer\s+\S{8,}|sk-[a-z0-9-]{16,})/i.test(ctx));
-check("bot 上下文覆盖四频道", ["# 焦点", "# 现在需要你", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
+check("bot 上下文覆盖 Task 与四频道", ["# 焦点", "# 现在需要你", "# Task", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
 
 // 跳转不许凭空发明:模型说了个快照里没有的 URL,就不能变成可点的按钮。
 check("跳转不采纳发明的 URL", jumpsFor(snap, "详见 https://evil.example.com/pwn 与 /bogus-path").length === 0);

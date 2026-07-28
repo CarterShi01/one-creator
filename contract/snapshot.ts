@@ -35,6 +35,11 @@ export interface BrainSnapshot {
    * `[]` = 已查询且确认没有活跃运行。正文、result、event payload 均不在契约中。
    */
   runs?: BrainRunRecord[];
+  /**
+   * Brain-owned A2A Tasks plus virtual active legacy Cards. Missing = both Task sources unavailable;
+   * `[]` = at least one source was queried and no Task is present.
+   */
+  tasks?: BrainTaskRecord[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
   /**
@@ -164,6 +169,61 @@ export interface BrainRunRecord {
   /** Optional until the private P4D source is deployed; projector normalizes missing to []. */
   unlocks?: number[];
   last_event: { id: number; kind: string; created_at: string | null } | null;
+}
+
+export const OC_TASK_EXTENSION_URI = "https://oc.enjoyapier.cloud/extensions/task/v1" as const;
+
+export type BrainTaskState =
+  | "TASK_STATE_UNSPECIFIED"
+  | "TASK_STATE_SUBMITTED"
+  | "TASK_STATE_WORKING"
+  | "TASK_STATE_INPUT_REQUIRED"
+  | "TASK_STATE_AUTH_REQUIRED"
+  | "TASK_STATE_COMPLETED"
+  | "TASK_STATE_FAILED"
+  | "TASK_STATE_CANCELED"
+  | "TASK_STATE_REJECTED";
+
+export interface BrainTaskRecord {
+  id: string;
+  contextId?: string | null;
+  status: {
+    state: BrainTaskState;
+    timestamp?: string;
+    metadata?: Record<string, {
+      holder?: { kind?: string; ref?: string };
+      substate?: string;
+      nextAction?: {
+        actor?: string;
+        label?: string;
+        guide?: string;
+        surfaceRef?: string;
+      };
+    }>;
+  };
+  metadata: Record<string, {
+    schemaVersion?: number;
+    title?: string;
+    objective?: string;
+    projectRef?: string;
+    goalRefs?: string[];
+    successCriteria?: string[];
+    constraints?: string[];
+    createdByRef?: string;
+    assignedAgentRef?: string;
+    coordinatorRef?: string | null;
+    dependencyTaskRefs?: string[];
+    execution?: {
+      mode?: string;
+      backendRef?: string | null;
+      nativeRefs?: string[];
+      surfaceRef?: string | null;
+    };
+  }>;
+  artifacts?: { artifactId: string; name?: string | null; refs: string[] }[];
+  evidenceRefs: string[];
+  legacy: boolean;
+  updatedAt?: string;
 }
 
 export interface BrainRecord {

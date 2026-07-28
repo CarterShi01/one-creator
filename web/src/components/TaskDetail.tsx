@@ -1,0 +1,132 @@
+import { ArrowLeft, Bot, Boxes, CheckCircle2, CircleHelp, Clock3, ListChecks, UserRound } from "lucide-react";
+import type { TaskProjection } from "../../../contract/task";
+import { DomainHeading } from "./DomainBits";
+import { EmptyState } from "./States";
+import { RefLink } from "./RefLink";
+
+const STATE_LABEL: Record<TaskProjection["state"], string> = {
+  TASK_STATE_UNSPECIFIED: "未知",
+  TASK_STATE_SUBMITTED: "已提交",
+  TASK_STATE_WORKING: "进行中",
+  TASK_STATE_INPUT_REQUIRED: "等待输入",
+  TASK_STATE_AUTH_REQUIRED: "等待授权",
+  TASK_STATE_COMPLETED: "已完成",
+  TASK_STATE_FAILED: "失败",
+  TASK_STATE_CANCELED: "已取消",
+  TASK_STATE_REJECTED: "已拒绝",
+};
+
+const HOLDER_ICON = {
+  human: UserRound,
+  agent: Bot,
+  external: Clock3,
+  none: CheckCircle2,
+  unknown: CircleHelp,
+};
+
+export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBack: () => void }) {
+  const back = (
+    <button type="button" className="oc-btn" onClick={onBack}>
+      <ArrowLeft size={14} aria-hidden />
+      运行列表
+    </button>
+  );
+  if (!task) {
+    return (
+      <section className="grid gap-3.5">
+        <DomainHeading title="Task 详情" actions={back} />
+        <EmptyState icon={ListChecks} tone="bad" title="这条 Task 不在当前投影中" hint="它可能不可见，或 Task 源暂不可达。" action={back} />
+      </section>
+    );
+  }
+
+  const HolderIcon = HOLDER_ICON[task.holder];
+  const assigned = task.assigned_agent.state === "known" ? task.assigned_agent.ref.label : "未知";
+  const coordinator = task.coordinator.state === "known"
+    ? task.coordinator.ref.label
+    : task.coordinator.state === "none" ? "无（平级）" : "未知";
+
+  return (
+    <section className="grid gap-5">
+      <DomainHeading title="Task 详情" actions={back} />
+      <header className="grid gap-2 border-b pb-4" style={{ borderColor: "var(--line)" }}>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="m-0 text-[18px] font-semibold" style={{ color: "var(--ink)" }}>{task.title}</h2>
+          <span className="oc-tag"><HolderIcon size={12} aria-hidden />{STATE_LABEL[task.state]}</span>
+          {task.substate && <span className="oc-tag mono">{task.substate}</span>}
+          {task.legacy && <span className="oc-tag">Legacy</span>}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]" style={{ color: "var(--muted)" }}>
+          <span className="mono break-all">{task.id}</span>
+          <span>{task.project.label}</span>
+          <span>执行:{assigned}</span>
+          <span>协调:{coordinator}</span>
+          {task.updated_at && <time dateTime={task.updated_at}>{task.updated_at}</time>}
+        </div>
+      </header>
+
+      <section className="grid gap-2" aria-label="Task 目标">
+        <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>目标</h3>
+        <p className="m-0 text-sm leading-6" style={{ color: "var(--ink)" }}>{task.objective || "源未提供 objective"}</p>
+      </section>
+
+      {task.next_action && (
+        <section className="grid gap-2 border-y py-3" aria-label="Task 下一步" style={{ borderColor: "var(--line)" }}>
+          <span className="oc-eyebrow">下一步 · {task.next_action.actor}</span>
+          <strong style={{ color: "var(--ink)" }}>{task.next_action.label}</strong>
+          <p className="m-0 text-xs leading-5" style={{ color: "var(--muted)" }}>{task.next_action.guide}</p>
+          {task.next_action.surface && <RefLink refItem={task.next_action.surface} />}
+        </section>
+      )}
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <StringList title="成功判据" values={task.success} />
+        <StringList title="约束" values={task.constraints} />
+      </div>
+
+      <section className="grid gap-2" aria-label="Task 产物与证据">
+        <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>产物与证据</h3>
+        <div className="flex flex-wrap gap-2">
+          {(task.artifacts ?? []).map((item) => <RefLink key={`artifact:${item.href}`} refItem={item} />)}
+          {task.evidence.map((item) => <RefLink key={`evidence:${item.href}`} refItem={item} />)}
+          {task.artifacts == null && task.evidence.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>源未提供</span>}
+          {task.artifacts?.length === 0 && task.evidence.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>暂无</span>}
+        </div>
+      </section>
+      <ExecutionDetail task={task} />
+    </section>
+  );
+}
+
+function StringList({ title, values }: { title: string; values: string[] | null }) {
+  return (
+    <section className="grid gap-2" aria-label={title}>
+      <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>{title}</h3>
+      {values == null && <span className="text-xs" style={{ color: "var(--muted)" }}>源未提供</span>}
+      {values?.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>无</span>}
+      {values && values.length > 0 && <ul className="m-0 grid gap-1.5 pl-5 text-sm" style={{ color: "var(--ink)" }}>{values.map((value) => <li key={value}>{value}</li>)}</ul>}
+    </section>
+  );
+}
+
+function ExecutionDetail({ task }: { task: TaskProjection }) {
+  if (task.execution.kind === "direct") {
+    return <section className="flex items-center gap-2 border-t pt-3" aria-label="执行方式" style={{ borderColor: "var(--line)" }}><Bot size={14} aria-hidden /><span className="text-xs" style={{ color: "var(--muted)" }}>直接执行 · 无 backend</span></section>;
+  }
+  if (task.execution.kind === "unknown") {
+    return <section className="flex items-center gap-2 border-t pt-3" aria-label="执行方式" style={{ borderColor: "var(--line)" }}><CircleHelp size={14} aria-hidden /><span className="text-xs" style={{ color: "var(--muted)" }}>执行方式未知</span></section>;
+  }
+  return (
+    <details className="border-t pt-3" style={{ borderColor: "var(--line)" }}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-xs" style={{ color: "var(--muted)" }}>
+        <Boxes size={14} aria-hidden />
+        {task.execution.backend.href === "infra://hermes-kanban" ? "Hermes 执行细节" : "Backend 执行细节"}
+      </summary>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <RefLink refItem={task.execution.backend} />
+        {task.execution.surface && <RefLink refItem={task.execution.surface} />}
+        {task.execution.nativeEvidence.map((item) => <RefLink key={item.href} refItem={item} />)}
+      </div>
+    </details>
+  );
+}

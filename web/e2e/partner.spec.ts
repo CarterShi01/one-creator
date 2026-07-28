@@ -17,8 +17,11 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   const cockpit = await page.evaluate(async () => (await fetch("/api/cockpit")).json());
   const serialized = JSON.stringify(cockpit);
   expect(serialized).toContain("shared-public");
+  expect(serialized).toContain("shared task");
   for (const marker of ["listed-private", "other-public", "other-secret", "private-secret", "secret-cron",
-    "internal-secret-role", "founder-secret-area", "founder-secret-goal", "internal-secret-division"])
+    "internal-secret-role", "founder-secret-area", "founder-secret-goal", "internal-secret-division",
+    "founder-secret-constraint", "founder-secret-guide", "ctx-founder-secret", "agent://", "infra://",
+    "hermes-webui://", "repo://secret"])
     expect(serialized).not.toContain(marker);
 
   const nav = page.getByRole("navigation", { name: "主导航" });
@@ -84,7 +87,8 @@ test("partner 桌面与手机分辨率", async ({ page }) => {
 
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/?v=runs");
-  await expect(page.getByText("shared run")).toBeVisible();
+  await expect(page.getByText("shared task")).toBeVisible();
+  await expect(page.getByText("shared run")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "手机导航" })).toBeVisible();
   await expect(page).toHaveScreenshot("partner-runs-mobile.png", {
     mask: [page.locator(".oc-status-chip")], maskColor: "#808080",

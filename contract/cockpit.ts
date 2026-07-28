@@ -1,5 +1,6 @@
 import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
+import type { TaskProjection } from "./task.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -19,6 +20,8 @@ export interface CockpitSnapshot {
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
   /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
   runs: RunProjection[] | null;
+  /** null = Task 双源均未知/不可达;[] = 至少一路权威确认无 Task。 */
+  tasks: TaskProjection[] | null;
   /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
   records: RecordProjection[] | null;
   /**

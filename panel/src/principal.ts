@@ -1,5 +1,6 @@
 import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../contract/cockpit.js";
 import type { RecordProjection } from "../../contract/receipt.js";
+import type { TaskProjection } from "../../contract/task.js";
 import { SLUG_RE } from "../../contract/intent.js";
 import {
   credentialsOk,
@@ -176,6 +177,23 @@ function sanitizeRecord(
   };
 }
 
+function sanitizeTask(task: TaskProjection, projects: Set<string>, boards: Set<string>): TaskProjection | null {
+  const project = /^project:\/\/([a-z0-9][a-z0-9-]{0,63})$/.exec(task.project.href)?.[1];
+  if (project == null || !projects.has(project)) return null;
+  return {
+    ...task,
+    context_id: null,
+    goals: null,
+    constraints: null,
+    assigned_agent: { state: "unknown" },
+    coordinator: task.coordinator.state === "none" ? { state: "none" } : { state: "unknown" },
+    next_action: undefined,
+    artifacts: null,
+    evidence: task.evidence.filter((item) => refAllowed(item, projects, boards)),
+    execution: task.execution.kind === "direct" ? { kind: "direct" } : { kind: "unknown" },
+  };
+}
+
 /** Compile one founder read-model down to the absorption and authorization of a partner. */
 export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): CockpitSnapshot {
   if (principal.kind === "founder") return snapshot;
@@ -194,7 +212,7 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
   return {
     ...snapshot,
     sources: Object.fromEntries(Object.entries(snapshot.sources)
-      .filter(([name]) => ["kanban", "boards", "runs", "records", "projects"].includes(name))),
+      .filter(([name]) => ["kanban", "boards", "runs", "tasks", "task_legacy", "records", "projects"].includes(name))),
     focus: {
       mainline: labels.length === 1 ? labels[0] : labels.length > 1 ? `共享项目 ${labels.length} 个` : "没有已授权项目",
       weekly: [],
@@ -204,6 +222,8 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
       .map((message) => sanitizeMessage(message, projects, boards))
       .filter((message): message is MessageItem => message !== null),
     runs: snapshot.runs?.filter((run) => run.source.board != null && boards.has(run.source.board)) ?? snapshot.runs,
+    tasks: snapshot.tasks?.map((task) => sanitizeTask(task, projects, boards))
+      .filter((task): task is TaskProjection => task !== null) ?? snapshot.tasks,
     records: snapshot.records?.map((record) => sanitizeRecord(record, projects, boards))
       .filter((record): record is RecordProjection => record !== null) ?? snapshot.records,
     areas: [],

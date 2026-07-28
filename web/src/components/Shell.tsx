@@ -5,8 +5,11 @@ import { MessageDeck } from "./MessageDeck";
 import { MapDomain } from "./MapDomain";
 import { RecordsDomain } from "./RecordsDomain";
 import { RunsDomain } from "./RunsDomain";
+import { TasksDomain } from "./TasksDomain";
 import { runKey } from "../run-key";
 import { RunDetail } from "./RunDetail";
+import { TaskDetail } from "./TaskDetail";
+import { taskKey } from "../task-key";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
@@ -27,6 +30,7 @@ import {
   type ResourceObjectRef,
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
+import { selectWorkSource } from "../work-source";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
@@ -85,6 +89,7 @@ export function Shell({
   const [objectParam] = useParam("obj");
   const objectRef = parseResourceObjectRef(objectParam);
   const [runParam] = useParam("run");
+  const [taskParam] = useParam("task");
   const setParams = useParamBatch();
 
   const openResourceObject = (ref: ResourceObjectRef) => {
@@ -167,8 +172,13 @@ export function Shell({
   if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
 
   const selectedRun = snapshot.runs?.find((run) => runKey(run) === runParam) ?? null;
+  const selectedTask = snapshot.tasks?.find((task) => taskKey(task) === taskParam) ?? null;
+  const workSource = selectWorkSource(snapshot.tasks, snapshot.runs);
+  const openTask = (task: NonNullable<typeof snapshot.tasks>[number]) => {
+    setParams({ v: "task", task: taskKey(task), run: null }, { replace: false });
+  };
   const openRun = (run: NonNullable<typeof snapshot.runs>[number]) => {
-    setParams({ v: "run", run: runKey(run) }, { replace: false });
+    setParams({ v: "run", run: runKey(run), task: null }, { replace: false });
   };
 
   return (
@@ -227,7 +237,12 @@ export function Shell({
             />
           )}
           {active === "runs" && (
-            <RunsDomain runs={snapshot.runs} onOpenRun={openRun} onOpenRecords={() => setActive("records")} />
+            workSource.kind === "tasks"
+              ? <TasksDomain tasks={workSource.tasks} onOpenTask={openTask} onOpenRecords={() => setActive("records")} />
+              : <RunsDomain runs={workSource.runs} onOpenRun={openRun} onOpenRecords={() => setActive("records")} legacyFallback />
+          )}
+          {active === "task" && (
+            <TaskDetail task={selectedTask} onBack={() => setParams({ v: "runs", task: null }, { replace: true })} />
           )}
           {active === "run" && (
             <RunDetail
@@ -272,7 +287,9 @@ export function Shell({
           open={chatOpen}
           onOpenChange={setChatOpen}
           view={active === "map" ? mapKind : active}
-          selection={objectParam || selected || areaParam || (active === "run" ? selectedRun?.source.board : undefined)}
+          selection={objectParam || selected || areaParam
+            || (active === "task" ? selectedTask?.id : undefined)
+            || (active === "run" ? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
           readOnly={partner}

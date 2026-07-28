@@ -100,6 +100,21 @@ export function contextFor(snap: CockpitSnapshot): string {
     lines.push(`- [${m.severity}/${m.group}] ${m.summary} | 证据:${m.evidence_ref.href}${m.guide ? ` | 指引:${m.guide}` : ""}`);
   }
 
+  lines.push("\n# Task");
+  if (snap.tasks == null) {
+    lines.push("Task 源未知");
+  } else if (snap.tasks.length === 0) {
+    lines.push("当前无 Task");
+  } else {
+    for (const task of snap.tasks.slice(0, 100)) {
+      lines.push(
+        `- ${task.title} [${task.state}${task.substate ? `/${task.substate}` : ""}]` +
+          ` holder=${task.holder} project=${task.project.href}` +
+          (task.next_action ? ` next=${task.next_action.label}` : ""),
+      );
+    }
+  }
+
   lines.push("\n# 项目");
   for (const g of snap.projects) {
     for (const p of g.projects) {
@@ -151,6 +166,7 @@ function viewHint(ctx?: AskContext): string {
 const VIEW_LABEL: Record<string, string> = {
   home: "消息甲板",
   runs: "运行",
+  task: "Task 详情",
   run: "运行详情",
   records: "记录",
   goals: "目标(领域/目标两个海拔)",

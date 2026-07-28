@@ -1,4 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { selectWorkSource } from "../src/work-source.js";
+
+test("tasks 键在场时永不混排 Runs,仅 null 才 fallback", () => {
+  const runs = [{ title: "legacy run" }] as never;
+  expect(selectWorkSource([], runs)).toEqual({ kind: "tasks", tasks: [] });
+  expect(selectWorkSource(null, runs)).toEqual({ kind: "runs", runs });
+});
 
 /**
  * 交互契约冒烟 —— 钉住 P0/P1/P2 里那些"看不见但一坏就很伤"的行为。
@@ -28,7 +35,7 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
-test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威索引,四索引归地图", async ({ page }) => {
+test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威索引,四索引归地图", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-rail-section").getByText("地图", { exact: true })).toBeVisible();
@@ -38,11 +45,12 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威�
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
   await expect(page.getByRole("region", { name: "等我" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "系统推进" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "等待外部手" })).toBeVisible();
-  await expect(page.getByText("run 9012")).toBeVisible();
-  await expect(page.getByText("依赖 #300")).toBeVisible();
-  await expect(page.getByRole("button", { name: /MCP 控制面/ }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Agent 推进" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "等待外部" })).toBeVisible();
+  await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
+  await expect(page.getByText("waiting-agent")).toBeVisible();
+  await expect(page.getByText("run 9012")).toHaveCount(0);
+  await expect(page.getByText("dumper 接 usage 探头")).toHaveCount(1);
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
 
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "记录", exact: true }).click();
@@ -113,29 +121,31 @@ test("Area/Goal 可披露定义进入对象页", async ({ page }) => {
   await expect(page.getByText("OC 有 3 个外部真实用户")).toBeVisible();
 });
 
-test("运行详情只显示真实依赖邻域,可深链、下钻与后退", async ({ page }) => {
+test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {
   await page.goto("/?v=runs");
-  await page.getByRole("button", { name: "查看运行详情:dumper 接 usage 探头" }).click();
+  await page.getByRole("button", { name: "查看 Task 详情:Task Plane consumer migration" }).click();
 
-  expect(page.url()).toContain("v=run");
-  expect(page.url()).toContain("run=one-creator%3A312");
-  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  expect(page.url()).toContain("v=task");
+  expect(page.url()).toContain("task=task_fixture_direct_01");
+  await expect(page.getByRole("heading", { name: "Task 详情" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^运行/ }))
     .toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("region", { name: "运行路径" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /kanban:\/\/one-creator\/300/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /#318 意图白名单补 team 分支/ })).toBeVisible();
-  await expect(page.getByText("完成判据:源未提供")).toBeVisible();
-
-  await page.getByRole("button", { name: /#318 意图白名单补 team 分支/ }).click();
-  expect(page.url()).toContain("run=one-creator%3A318");
-  await expect(page.getByRole("heading", { name: "意图白名单补 team 分支" })).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Task 目标" })).toContainText("系统级 Task");
+  await expect(page.getByRole("region", { name: "成功判据" })).toContainText("Task 列表优先");
+  await expect(page.getByRole("region", { name: "约束" })).toContainText("opaque Task ID");
+  await expect(page.getByRole("region", { name: "执行方式" })).toContainText("直接执行");
 
   await page.getByRole("button", { name: "运行列表" }).first().click();
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+});
+
+test("旧 Run 深链继续解析 legacy 运行详情", async ({ page }) => {
+  await page.goto("/?v=run&run=one-creator%3A312");
+  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "运行路径" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /kanban:\/\/one-creator\/300/ })).toBeVisible();
 });
 
 test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page }) => {

@@ -29,10 +29,12 @@ export function RunsDomain({
   runs,
   onOpenRun,
   onOpenRecords,
+  legacyFallback = false,
 }: {
   runs: RunProjection[] | null;
   onOpenRun: (run: RunProjection) => void;
   onOpenRecords?: () => void;
+  legacyFallback?: boolean;
 }) {
   const recordsAction = onOpenRecords ? (
     <button type="button" className="oc-btn oc-mobile-only" onClick={onOpenRecords}>
@@ -40,10 +42,11 @@ export function RunsDomain({
       历史记录
     </button>
   ) : undefined;
+  const headingActions = <>{legacyFallback && <span className="oc-tag">兼容视图</span>}{recordsAction}</>;
   if (runs == null) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={recordsAction} />
+        <DomainHeading title="运行" actions={headingActions} />
         <EmptyState
           icon={Activity}
           tone="bad"
@@ -57,7 +60,7 @@ export function RunsDomain({
   if (runs.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={recordsAction} />
+        <DomainHeading title="运行" actions={headingActions} />
         <EmptyState icon={Activity} tone="good" title="当前没有活跃运行" hint="Hermes 已查询完成,ready / running / blocked 均为空。" />
       </section>
     );
@@ -65,9 +68,9 @@ export function RunsDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="运行" actions={recordsAction} />
+      <DomainHeading title="运行" actions={headingActions} />
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        只读 Hermes card / run / event。操作仍回原看板或经 MCP 遥控原控制面。
+        {legacyFallback ? "Task 源暂不可用，当前显示 Hermes 运行投影。" : "只读 Hermes card / run / event。"}
       </p>
       <div className="grid gap-5">
         {GROUPS.map((group) => {
