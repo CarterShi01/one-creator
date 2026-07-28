@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oc.enjoyapier.cloud/schemas/infra/system.v1.json",
+  "title": "OC Infra system declaration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meta", "components"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "note"],
+      "properties": {
+        "project": {"type": "string", "minLength": 1},
+        "note": {"type": "string", "minLength": 1}
+      }
+    },
+    "components": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/component"}
+    }
+  },
+  "$defs": {
+    "infraRef": {
+      "type": "string",
+      "pattern": "^infra://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "layer", "area", "category", "critical", "doctor", "recovery"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["host", "compose", "in-container", "remote-node", "data-store"]
+        },
+        "area": {"type": "string", "minLength": 1},
+        "category": {
+          "type": "string",
+          "enum": ["machine", "hardware", "agent", "mechanism", "account"]
+        },
+        "domain": {
+          "type": "string",
+          "enum": ["scheduling", "knowledge-storage", "io-access", "routing", "runtime-substrate"]
+        },
+        "declared_in": {"type": "string", "minLength": 1},
+        "critical": {"type": "boolean"},
+        "doctor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check"],
+          "properties": {
+            "check": {"type": "string", "minLength": 1},
+            "timeout_s": {"type": "integer", "minimum": 1, "maximum": 300}
+          }
+        },
+        "recovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["how", "data"],
+          "properties": {
+            "how": {"type": "string", "minLength": 1},
+            "data": {"type": "string"}
+          }
+        },
+        "presence": {"type": "string", "minLength": 1},
+        "provides": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["task-backend", "task-store"]}
+        },
+        "depends_on_refs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/infraRef"}
+        },
+        "surfaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:hermes-webui|brain-mcp|hand)://[A-Za-z0-9][A-Za-z0-9._~/?#=&%+-]{0,2047}$"
+          }
+        },
+        "task_backend": {"$ref": "#/$defs/taskBackend"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"category": {"const": "mechanism"}}, "required": ["category"]},
+          "then": {"required": ["domain"]}
+        }
+      ]
+    },
+    "taskBackend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["driver", "protocol", "capabilities", "surface_ref", "capacity"],
+      "properties": {
+        "driver": {"type": "string", "enum": ["hermes-kanban"]},
+        "protocol": {"const": "oc-task-backend/v1"},
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["submit", "cancel", "dependencies", "attempts", "events"]
+          }
+        },
+        "surface_ref": {
+          "type": "string",
+          "pattern": "^(?:hermes-webui|brain-mcp|hand)://[A-Za-z0-9][A-Za-z0-9._~/?#=&%+-]{0,2047}$"
+        },
+        "stalled_after_sec": {"type": "integer", "minimum": 60, "maximum": 604800},
+        "capacity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state"],
+          "properties": {
+            "state": {"type": "string", "enum": ["unknown", "available", "saturated"]},
+            "max_active": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))   # infra/ops/ → 仓库根
 
 sys.path.insert(0, HERE)
 import doctor  # noqa: E402  同目录的 doctor.py,复用 run_check(零逻辑分叉)
+import task_backend_resolver as backend_resolver  # noqa: E402
 
 CATEGORY_ORDER = ["machine", "hardware", "agent", "mechanism", "account"]
 CATEGORY_LABEL = {"machine": "机器", "hardware": "硬件", "agent": "手",
@@ -91,6 +92,8 @@ def _atom(c, live=True, landed=None):
         "health_detail": detail,
         "critical": bool(c.get("critical")),
         "freshness_hours": fresh,
+        "provides": list(c.get("provides") or []),
+        "task_backend": c.get("task_backend"),
     }
 
 
@@ -109,6 +112,14 @@ def build(system_yaml=None, live=True):
     comps = (yaml.safe_load(open(sy, encoding="utf-8")) or {}).get("components", []) or []
     landed = None if live else _landed_results()
     atoms = [_atom(c, live, landed) for c in comps]
+    health_by_name = {atom["name"]: atom["health"] for atom in atoms}
+    backend_specs = {spec["ref"][len("infra://"):]: spec
+                     for spec in backend_resolver.infra_api.task_backend_specs(sy)}
+    for atom in atoms:
+        if atom.get("task_backend"):
+            spec = backend_specs[atom["name"]]
+            atom["task_backend"] = backend_resolver.provider_descriptor(
+                spec, backend_resolver.provider_health(spec, health_by_name))
     buckets = {}
     for a in atoms:
         buckets.setdefault(a["category"], []).append(a)

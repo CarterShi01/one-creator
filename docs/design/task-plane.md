@@ -10,9 +10,9 @@ last_reconciled: "2026-07-28"
 
 # Task Plane
 
-> **状态:P0 架构已冻结;P1 协议 pin/schema/materializer 已实施,运行代码尚未实施。** 本章描述
-> 批准后的目标模型与迁移不变量;当前生产仍以 Hermes Kanban Task/Card + Brain MCP `work_*` +
-> Cockpit `RunProjection` 运行。
+> **状态:P0 架构已冻结;P1 协议层与 P2 Infra provider 声明/只读 resolver 已实施,运行代码尚未
+> 实施。** 本章描述批准后的目标模型与迁移不变量;当前生产仍以 Hermes Kanban Task/Card +
+> Brain MCP `work_*` + Cockpit `RunProjection` 运行。
 
 ## 0. 一页结论
 

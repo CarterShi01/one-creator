@@ -4,9 +4,9 @@
 name: infra-validate
 on:
   pull_request:
-    paths: ["infra/**"]
+    paths: ["infra/**", "brain-mcp/gate/egress.py", ".github/workflows/infra-validate.yml"]
   push:
-    paths: ["infra/**"]
+    paths: ["infra/**", "brain-mcp/gate/egress.py", ".github/workflows/infra-validate.yml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -14,7 +14,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
-      - run: pip install pyyaml
+      - run: pip install pyyaml jsonschema
+      - name: system schema + Task backend provider contracts
+        run: |
+          python3 infra/ops/validate_system.py
+          python3 infra/ops/selftest_task_backends.py
       - name: doctor selftest(check 分发红绿例,离线)
         run: python3 infra/ops/doctor.py --selftest
       - name: system.yaml 可解析 + 全景视图 in-sync(生成物应已提交)

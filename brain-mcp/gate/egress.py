@@ -242,7 +242,8 @@ def health_component(name, comp, state, detail):
 # ── 能力注册表(ADR 0068 产能视角)────────────────────────────────────────────
 # 两组同构字段(brief §9):说明书(静态)+ 管理指标(存量)。
 INFRA_KEYS = ("name", "category", "domain", "layer", "declared_in", "recover_how",
-              "presence", "health", "health_detail", "critical", "freshness_hours")
+              "presence", "health", "health_detail", "critical", "freshness_hours",
+              "provides", "task_backend")
 
 
 def infra_capability(atom):
@@ -264,6 +265,25 @@ def infra_capability(atom):
     fh = a.get("freshness_hours")
     if isinstance(fh, (int, float)):
         out["freshness_hours"] = round(float(fh), 2)
+    provides = a.get("provides")
+    if isinstance(provides, list):
+        out["provides"] = [value for value in provides if value in ("task-backend", "task-store")]
+    backend = a.get("task_backend")
+    if isinstance(backend, dict):
+        safe = {}
+        for key in ("ref", "driver", "protocol", "surface_ref"):
+            if backend.get(key) is not None:
+                safe[key] = str(backend[key])[:2048]
+        safe["capabilities"] = [str(value)[:80] for value in backend.get("capabilities") or []]
+        safe["health"] = backend.get("health") if backend.get("health") in ("ok", "red", "unknown") else "unknown"
+        capacity = backend.get("capacity") or {}
+        safe["capacity"] = {"state": capacity.get("state")
+                            if capacity.get("state") in ("unknown", "available", "saturated") else "unknown"}
+        if isinstance(capacity.get("max_active"), int):
+            safe["capacity"]["max_active"] = capacity["max_active"]
+        if isinstance(backend.get("stalled_after_sec"), int):
+            safe["stalled_after_sec"] = backend["stalled_after_sec"]
+        out["task_backend"] = safe
     return out
 
 

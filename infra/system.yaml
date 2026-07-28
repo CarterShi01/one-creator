@@ -117,6 +117,24 @@ components:
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
     recovery: { how: "infra/ops/up.sh", data: "共享 hermes-home" }
+    surfaces: [hermes-webui://kanban]
+  - name: hermes-kanban
+    layer: compose
+    area: kanban
+    category: mechanism
+    domain: runtime-substrate
+    declared_in: infra/system.yaml
+    critical: false
+    doctor: { check: declared }
+    recovery: { how: "恢复 hermes-agent + kanban-db + hermes-webui;本项无独立服务", data: "联邦引用下游组件" }
+    provides: [task-backend]
+    depends_on_refs: [infra://hermes-agent, infra://kanban-db, infra://hermes-webui]
+    task_backend:
+      driver: hermes-kanban
+      protocol: oc-task-backend/v1
+      capabilities: [submit, cancel, dependencies, attempts, events]
+      surface_ref: hermes-webui://kanban
+      capacity: { state: unknown }
   - name: brain-mcp
     layer: compose
     area: brain
@@ -349,6 +367,17 @@ components:
     critical: true
     doctor: { check: declared }   # ★已知无备份(创始人定夺,TODO 在案)
     recovery: { how: "❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施", data: "无(gitignored)" }
+  - name: brain-task-store
+    layer: data-store
+    area: brain
+    category: mechanism
+    domain: runtime-substrate
+    declared_in: brain-mcp/native/task
+    critical: false
+    doctor: { check: declared }
+    presence: "planned(P3 将在 HERMES_HOME/tasks/tasks.db 建立并补 backup/restore 门)"
+    recovery: { how: "P3 实施 SQLite WAL、backup、restore 后升级本声明", data: "尚未创建" }
+    provides: [task-store]
   - name: router-config
     layer: data-store
     area: router
