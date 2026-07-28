@@ -36,7 +36,7 @@ oc-cockpit/
 ```text
 one-creator/
   brain-mcp/  新控制工具 / card-run-event 字段 / correlation 持久化
-  dumper/     新源字段与白名单
+  projection/ 新源字段与出境白名单(`brain-mcp/projection`)
   goal/       area / goal 权威声明
   project/    project 权威声明
   team/       team 权威声明
@@ -51,14 +51,16 @@ one-creator/
 | P1 | 新 Shell + 四页面骨架 | 是 | 收件箱可用,四域进入地图,旧能力零丢失 |
 | P2 | 双层咨询 Intent Rail | 是 | 快速回答/私域咨询可显式选择且来源可见 |
 | P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
-| P4 | Runs read-model 与派/控 | **P4A/P4B/P4C 已实现** | 只读投影 Hermes;单卡可确认落板;复杂活路由 `/work plan` |
-| P5 | Records 与记忆接缝 | **P5A/P5B 已实现,P5C 待做** | 回执可审计,记忆不吞 runlog |
+| P4 | Runs read-model 与派/控 | **P4A–P4D 已实现** | 只读投影 Hermes;单卡可确认落板;依赖邻域可深链 |
+| P5 | Records 与记忆接缝 | **P5A/P5B + P5C 终态回执已实现;记忆候选待做** | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
 分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
-P5A 权威 Records 索引已在 one-creator 分支提交(`2c64fe9`);P5B 读面与回答/变更/落卡审计已实现。
-P5C 的 Run 完成/失败回执与记忆候选仍待实现;没有建立本地数据库、第二套看板或 runlog 正文仓。
+P5A 权威 Records 索引与 P5C 终态 Run 回执已在 one-creator 分支重放到最新 master
+(`0fef03d`);P5B 读面与回答/变更/落卡审计已实现。P4D Run 详情已实现真实
+前驱/当前/后继邻域与深链。剩余 P5 工作是“完成回执 → project memory 候选 → 人确认写入”;
+没有建立本地数据库、第二套看板或 runlog 正文仓。
 
 ## 3. P0 — 契约先行
 
@@ -397,6 +399,14 @@ web/src/components/RunTimeline.tsx
   用户去原系统操作或交给手经 MCP 遥控。
 - Command 仍不持久化;跨刷新 correlation 留给 one-creator 源头契约,不由 panel 私建表。
 
+### 7.7 P4D Run 详情(已实现)
+
+- 深链:`?v=run&run=<board>:<card_id>`;标识只来自 Hermes authority,URL 不持状态。
+- 默认只展示 `depends_on → current → unlocks`,两侧均直接来自 `task_links`。
+- 邻居仍在活跃投影时可继续下钻;不在时只给 `kanban://` 语义引用,不编标题/状态。
+- 最近事件只显示 Hermes event metadata;完成判据等未出境字段明确显示“源未提供”。
+- Run 已结束或深链失效时显示诚实空态,不从 sessionStorage/旧会话补状态。
+
 ## 8. P5 — Records 与记忆接缝
 
 ### 8.1 第一版 Records
@@ -428,19 +438,20 @@ receipt id / type / timestamp / actor / target refs / outcome / evidence refs / 
 - “上浮全局记忆”不在本仓实现,等待 one-creator 记忆分级门。
 - UI 必须区分 runlog / project memory / global selected memory。
 
-### 8.4 P5A/P5B 已实现边界
+### 8.4 P5A/P5B/P5C 终态回执已实现边界
 
 - one-creator 权威落点:`hermes-home/memories/records/index.jsonl`,append-only、metadata-only。
 - 私域工具:`record_append / record_list`,只在 founder cockpit surface,worker wire 上不可见。
 - `receipt_id` 同内容重试幂等;同 ID 异内容拒绝改写历史。
-- dumper 源失败时省略顶层 `records`;已知为空才输出 `[]`,正文/result/外部 URL 不过白名单。
+- projection 源失败时省略顶层 `records`;已知为空才输出 `[]`,正文/result/外部 URL 不过白名单。
 - panel 在回答、声明应用、Run 落卡成功后补写索引。业务成功但索引失败时返回 `pending`,
   HMAC 绑定精确 record 后才允许 `/api/records/retry`;不伪装回滚业务动作。
 - Records 页面 newest-first 展示类型/时间/actor/outcome 与语义引用,不消费 sessionStorage 历史。
+- Hermes 原生 `task_runs` 是终态权威:`completed→completed`,`reclaimed→canceled`,
+  执行故障→`failed`;`blocked` 不伪装终态。同步由 no-agent housekeeping cron 幂等完成。
 
-P5C 仍需解决:
+剩余记忆接缝:
 
-- Hermes Run 的 `completed / failed / canceled` 结果回执从权威 event/result 源进入 Records。
 - 完成回执提出“记住什么”候选,用户确认后走现有 project memory 写路径。
 - runlog-export 与 global selected memory 上浮门仍按 one-creator memory brief 待建;Records 不替代它们。
 

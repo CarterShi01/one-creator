@@ -150,6 +150,7 @@ function viewHint(ctx?: AskContext): string {
 const VIEW_LABEL: Record<string, string> = {
   home: "消息甲板",
   runs: "运行",
+  run: "运行详情",
   records: "记录",
   goals: "目标(领域/目标两个海拔)",
   projects: "项目",

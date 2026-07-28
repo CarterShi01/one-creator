@@ -228,6 +228,7 @@ export const fixture = {
       native_status: "running",
       assignee: "dev",
       depends_on: [300],
+      unlocks: [318],
       last_event: {
         id: "4819",
         kind: "discovery",
@@ -244,7 +245,8 @@ export const fixture = {
       holder: "system",
       native_status: "ready",
       assignee: "dev",
-      depends_on: [],
+      depends_on: [312],
+      unlocks: [],
       last_event: null,
       evidence: [{ label: "kanban://one-creator/318", href: "kanban://one-creator/318" }],
     },
@@ -256,6 +258,7 @@ export const fixture = {
       native_status: "blocked",
       assignee: "architect",
       depends_on: [299],
+      unlocks: [309],
       last_event: {
         id: "4817",
         kind: "blocked",

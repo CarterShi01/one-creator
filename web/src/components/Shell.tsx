@@ -5,6 +5,8 @@ import { MessageDeck } from "./MessageDeck";
 import { MapDomain } from "./MapDomain";
 import { RecordsDomain } from "./RecordsDomain";
 import { RunsDomain } from "./RunsDomain";
+import { runKey } from "../run-key";
+import { RunDetail } from "./RunDetail";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
@@ -16,7 +18,7 @@ import { useSnapshot } from "../useSnapshot";
 import { useTheme } from "../theme";
 import { useDensity } from "../density";
 import { useTrend } from "../trend";
-import { useMapView, useParam, useView } from "../url";
+import { useMapView, useParam, useParamBatch, useView } from "../url";
 import { DOMAINS, type DomainKey } from "../nav";
 
 /**
@@ -70,6 +72,8 @@ export function Shell({
   // 再建一份就是第二处真相。
   const [selected] = useParam("sel");
   const [areaParam] = useParam("area");
+  const [runParam] = useParam("run");
+  const setParams = useParamBatch();
 
   /*
    * ⌘K / Ctrl+K → **聚焦对话栏**(收起则先展开)。
@@ -104,6 +108,11 @@ export function Shell({
   if (status === "loading") return <ShellSkeleton />;
   // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
   if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
+
+  const selectedRun = snapshot.runs?.find((run) => runKey(run) === runParam) ?? null;
+  const openRun = (run: NonNullable<typeof snapshot.runs>[number]) => {
+    setParams({ v: "run", run: runKey(run) }, { replace: false });
+  };
 
   return (
     // h-screen 而非 min-h-screen:外壳必须**被视口钉死**,主区才会内部滚动。
@@ -154,7 +163,15 @@ export function Shell({
               }
             />
           )}
-          {active === "runs" && <RunsDomain runs={snapshot.runs} />}
+          {active === "runs" && <RunsDomain runs={snapshot.runs} onOpenRun={openRun} />}
+          {active === "run" && (
+            <RunDetail
+              run={selectedRun}
+              runs={snapshot.runs}
+              onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
+              onOpenRun={openRun}
+            />
+          )}
           {active === "records" && <RecordsDomain records={snapshot.records} />}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <MapDomain
@@ -176,7 +193,7 @@ export function Shell({
           open={chatOpen}
           onOpenChange={setChatOpen}
           view={active === "map" ? mapKind : active}
-          selection={selected || areaParam || undefined}
+          selection={selected || areaParam || (active === "run" ? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
         />

@@ -92,7 +92,7 @@ check("Runs 已知空 = []", buildRuns({ ...raw, runs: [] })?.length === 0);
     ...raw,
     runs: [
       { board: "one-creator", card_id: 10, run_id: 101, title: "外部运行", assignee: "dev",
-        status: "running", holder: "external", depends_on: [7],
+        status: "running", holder: "external", depends_on: [7], unlocks: [11],
         last_event: { id: 41, kind: "status", created_at: "2026-07-28T01:00:00+08:00" } },
       { board: "one-creator", card_id: 11, run_id: null, title: "系统待调度", assignee: "cto",
         status: "ready", holder: "system", depends_on: [], last_event: null },
@@ -105,6 +105,7 @@ check("Runs 已知空 = []", buildRuns({ ...raw, runs: [] })?.length === 0);
   check("Runs 保留 Hermes 整数 id / 依赖 / 证据回链",
     runs?.[0].source.run_id === 101
     && runs[0].depends_on[0] === 7
+    && runs[0].unlocks[0] === 11
     && runs[0].evidence[0].href === "kanban://one-creator/10");
 }
 const withoutRecords = { ...raw };

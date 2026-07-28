@@ -1,9 +1,10 @@
-import { Activity, CircleDot, Clock3, UserRound } from "lucide-react";
+import { Activity, ChevronRight, CircleDot, Clock3, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { RunProjection } from "../../../contract/run";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
+import { runKey } from "../run-key";
 
 const GROUPS: {
   key: "human" | "system" | "external" | "unknown";
@@ -24,7 +25,7 @@ const STATUS_LABEL: Record<RunProjection["native_status"], string> = {
   unknown: "未知",
 };
 
-export function RunsDomain({ runs }: { runs: RunProjection[] | null }) {
+export function RunsDomain({ runs, onOpenRun }: { runs: RunProjection[] | null; onOpenRun: (run: RunProjection) => void }) {
   if (runs == null) {
     return (
       <section className="grid gap-3.5">
@@ -67,7 +68,7 @@ export function RunsDomain({ runs }: { runs: RunProjection[] | null }) {
                 <span className="text-[11px]" style={{ color: "var(--muted)" }}>{group.hint}</span>
               </div>
               <div className="grid gap-2">
-                {items.map((run) => <RunRow key={`${run.source.board}:${run.source.card_id}`} run={run} />)}
+                {items.map((run) => <RunRow key={runKey(run)} run={run} onOpen={() => onOpenRun(run)} />)}
               </div>
             </section>
           );
@@ -77,7 +78,7 @@ export function RunsDomain({ runs }: { runs: RunProjection[] | null }) {
   );
 }
 
-function RunRow({ run }: { run: RunProjection }) {
+function RunRow({ run, onOpen }: { run: RunProjection; onOpen: () => void }) {
   const primary = run.evidence[0];
   const control = {
     label: "MCP 控制面",
@@ -103,6 +104,9 @@ function RunRow({ run }: { run: RunProjection }) {
       <div className="flex flex-wrap justify-end gap-2">
         {primary && <RefLink refItem={primary} />}
         <RefLink refItem={control} />
+        <button type="button" className="oc-icon-btn" onClick={onOpen} aria-label={`查看运行详情:${run.title}`} title="查看运行详情">
+          <ChevronRight size={15} aria-hidden />
+        </button>
       </div>
     </article>
   );

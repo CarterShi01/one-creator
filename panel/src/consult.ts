@@ -64,7 +64,7 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
  * 面板视图键闭集 —— 与 `web/src/nav.ts::NAV_KEYS` 同一套值域。
  * 那边是权威(它决定左栏渲染什么),这里是**受理侧的镜像**;两处同时改。
  */
-const ASK_VIEWS = ["home", "runs", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
+const ASK_VIEWS = ["home", "runs", "run", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
 
 export function acceptAskMode(raw: unknown): AskMode | null {
   const mode = String(raw ?? "auto");

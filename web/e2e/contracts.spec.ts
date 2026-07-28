@@ -53,6 +53,38 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威�
   await expect(page.getByRole("heading", { name: "目标" })).toBeVisible();
 });
 
+test("运行详情只显示真实依赖邻域,可深链、下钻与后退", async ({ page }) => {
+  await page.goto("/?v=runs");
+  await page.getByRole("button", { name: "查看运行详情:dumper 接 usage 探头" }).click();
+
+  expect(page.url()).toContain("v=run");
+  expect(page.url()).toContain("run=one-creator%3A312");
+  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^运行/ }))
+    .toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "运行路径" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /kanban:\/\/one-creator\/300/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /#318 意图白名单补 team 分支/ })).toBeVisible();
+  await expect(page.getByText("完成判据:源未提供")).toBeVisible();
+
+  await page.getByRole("button", { name: /#318 意图白名单补 team 分支/ }).click();
+  expect(page.url()).toContain("run=one-creator%3A318");
+  await expect(page.getByRole("heading", { name: "意图白名单补 team 分支" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
+
+  await page.getByRole("button", { name: "运行列表" }).first().click();
+  expect(page.url()).toContain("v=runs");
+  await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+});
+
+test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page }) => {
+  await page.goto("/?v=run&run=one-creator%3A999999");
+  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  await expect(page.getByText("这条运行不在当前活跃投影中")).toBeVisible();
+  await expect(page.getByText(/不会用旧会话补出状态/)).toBeVisible();
+});
+
 test("显式项目复盘不会让 LLM 自由选择 profile,回答标明私域来源", async ({ page }) => {
   await page.route("**/api/ask", async (route) => {
     await route.fulfill({

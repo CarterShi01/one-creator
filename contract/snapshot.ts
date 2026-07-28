@@ -161,6 +161,8 @@ export interface BrainRunRecord {
   status: "running" | "ready" | "blocked" | "unknown";
   holder: "human" | "system" | "external" | "unknown";
   depends_on: number[];
+  /** Optional until the private P4D source is deployed; projector normalizes missing to []. */
+  unlocks?: number[];
   last_event: { id: number; kind: string; created_at: string | null } | null;
 }
 

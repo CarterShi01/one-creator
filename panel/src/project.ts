@@ -168,6 +168,7 @@ export function buildRuns(snap: BrainSnapshot): RunProjection[] | null {
       native_status: raw.status,
       ...(raw.assignee ? { assignee: raw.assignee } : {}),
       depends_on: raw.depends_on,
+      unlocks: raw.unlocks ?? [],
       last_event: raw.last_event
         ? {
             id: String(raw.last_event.id),

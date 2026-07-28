@@ -50,7 +50,7 @@ export function LeftRail({
             key={item.key}
             label={item.label}
             Icon={item.Icon}
-            active={active === item.key}
+            active={active === item.key || (item.key === "runs" && active === "run")}
             onSelect={() => onSelect(item.key)}
           />
         ))}

@@ -41,6 +41,8 @@ export interface RunProjection {
   native_status: "running" | "ready" | "blocked" | "unknown";
   assignee?: string;
   depends_on: number[];
+  /** Direct task_link children unlocked by this card; metadata-only, source remains Hermes. */
+  unlocks: number[];
   last_event: RunEventProjection | null;
   evidence: Ref[];
 }

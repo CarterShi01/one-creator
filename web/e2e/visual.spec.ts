@@ -32,6 +32,7 @@ const VIEWS = [
   { name: "deck-list", url: "/?mode=list", label: "消息甲板(列表)" },
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
   { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
+  { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "运行详情(依赖邻域)" },
   { name: "records", url: "/?v=records", label: "记录(权威索引)" },
   { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
   { name: "goals-open", url: "/?v=map&kind=goals&area=venture", label: "目标域(领域展开)" },

@@ -4,10 +4,10 @@ export type DomainKey = "goals" | "projects" | "team" | "infra";
 export type LifecycleKey = "home" | "runs" | "records";
 /** 真相域之外的页(不投影快照、永不挂徂标)。 */
 export type GuideKey = "onboarding";
-export type NavKey = LifecycleKey | "map" | DomainKey | GuideKey;
+export type NavKey = LifecycleKey | "run" | "map" | DomainKey | GuideKey;
 
 /** URL 里 `?v=` 的合法取值。运行时校验用 —— 地址栏是外部输入,不能信。 */
-export const NAV_KEYS = ["home", "runs", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
+export const NAV_KEYS = ["home", "runs", "run", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
 
 /** 人的工作生命周期。动作从右侧意图栏发起,所以这里没有“命令”页。 */
 export const LIFECYCLE: { key: LifecycleKey; label: string; Icon: LucideIcon }[] = [
