@@ -79,6 +79,10 @@ export function RunsDomain({ runs }: { runs: RunProjection[] | null }) {
 
 function RunRow({ run }: { run: RunProjection }) {
   const primary = run.evidence[0];
+  const control = {
+    label: "MCP 控制面",
+    href: `brain-mcp://kanban?board=${encodeURIComponent(run.source.board ?? "")}&card=${run.source.card_id}`,
+  };
   return (
     <article className="oc-run-row">
       <div className="min-w-0">
@@ -96,7 +100,10 @@ function RunRow({ run }: { run: RunProjection }) {
           )}
         </div>
       </div>
-      {primary && <RefLink refItem={primary} />}
+      <div className="flex flex-wrap justify-end gap-2">
+        {primary && <RefLink refItem={primary} />}
+        <RefLink refItem={control} />
+      </div>
     </article>
   );
 }

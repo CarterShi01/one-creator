@@ -51,12 +51,13 @@ one-creator/
 | P1 | 新 Shell + 四页面骨架 | 是 | 收件箱可用,四域进入地图,旧能力零丢失 |
 | P2 | 双层咨询 Intent Rail | 是 | 快速回答/私域咨询可显式选择且来源可见 |
 | P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
-| P4 | Runs read-model 与详情 | P4A/P4B 已实现,P4C 待做 | 能从真实 card/run/event 回答“球在谁手里” |
+| P4 | Runs read-model 与派/控 | **P4A/P4B/P4C 已实现** | 只读投影 Hermes;单卡可确认落板;复杂活路由 `/work plan` |
 | P5 | Records 与记忆接缝 | 大概率需 one-creator 前置 | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
-分支提交(`9f0d24e`);P4B 运行页已实现。P4C/P5 未实现;没有建立本地数据库或第二套看板。
+分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已实现。P5 未实现;
+没有建立本地数据库或第二套看板。
 
 ## 3. P0 — 契约先行
 
@@ -385,6 +386,15 @@ web/src/components/RunTimeline.tsx
 - “等我”项必然进入收件箱或已有对应消息;两处引用同一来源,不复制状态。
 - 某节点无输出时显示 unknown/failed,不把缺失当完成。
 - 完整 DAG 仅二级展开;默认关键路径不超过前/中/后三层。
+
+### 7.6 P4C 派 / 控(已实现)
+
+- Intent Rail 增加“派任务”。只有**单项目 + 单角色 + 单交付物 + 明确 success**能生成单卡草案。
+- 草案经进程 HMAC 绑定,确认后调用既有 `team_commit`;回执只认私域 `staged[].id`。
+- 出现 `steps / depends_on / subtasks` 一律拒绝轻量直派;复杂任务返回 `/work plan` 语义引用。
+- 控制不做本地卡片编辑器。每条 Run 给 Hermes card 证据引用 + `brain-mcp://kanban` 控制面引用,
+  用户去原系统操作或交给手经 MCP 遥控。
+- Command 仍不持久化;跨刷新 correlation 留给 one-creator 源头契约,不由 panel 私建表。
 
 ## 8. P5 — Records 与记忆接缝
 

@@ -4,9 +4,10 @@ import type { AddressInfo } from "node:net";
 import { buildRuns, project } from "./project.js";
 import { ask, consultForMode, contextFor, jumpsFor, parseTriage } from "./ask.js";
 import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
-import { parseInteractionCandidate } from "./interaction.js";
+import { parseInteractionCandidate, parseRunCandidate } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
+import { runReceiptFromResult, runToolCall } from "./run-tool.js";
 import { accept as acceptIntent } from "./intents.js";
 import { createAskQuota } from "./quota.js";
 import {
@@ -538,6 +539,77 @@ check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") ===
     "★ 草案签名:浏览器改 proposal 后确认失败",
     !verifyInteractionSignature(secret, token, command, { ...proposal, slug: "other" }),
   );
+}
+
+// ── P4C 单卡派发:本地 LLM 只编译一个可独立验收交付物,复杂活路由 /work plan。────
+{
+  const runSnap: CockpitSnapshot = {
+    ...snap,
+    projects: [{ key: "amplifier", label: "放大器", projects: [{
+      slug: "one-creator", title: "One-Creator", category: "os", substrate: "t2",
+      running: 0, blocked: 0, ready: 0,
+    }] }],
+    team: {
+      ...snap.team,
+      portal: {
+        stats: { roles: 2, resources: 0, by_kind: [], marketplaces: 0 },
+        roster: [
+          { name: "dev", division: "engineering", hand: "claude-code", is_orchestrator: false,
+            does: "实现", resources: [], resource_count: 0 },
+          { name: "cto", division: "leadership", hand: "hermes", is_orchestrator: true,
+            does: "编排", resources: [], resource_count: 0 },
+        ],
+        resources: [], health: [],
+      },
+    },
+  };
+  const good = parseRunCandidate(JSON.stringify({
+    type: "run", mode: "single-card", project: "one-creator", title: "补 Runs 测试",
+    assignee: "dev", body: "实现并验证", success: ["测试通过"], constraints: ["不改状态机"],
+  }), runSnap, "让 dev 补 Runs 测试", { view: "projects", selection: "one-creator" });
+  check("单卡派发:已知项目/角色/验收 → 待确认 run_draft",
+    good.type === "run_draft" && good.command.route === "run" && good.command.requires_confirmation);
+
+  const missing = parseRunCandidate(JSON.stringify({
+    type: "run", mode: "single-card", project: "one-creator", title: "补测试",
+    assignee: "dev", body: "实现", constraints: [],
+  }), runSnap, "补测试");
+  check("单卡派发:缺 success 只追问,不造空验收", missing.type === "clarify" && missing.missing.includes("success"));
+
+  const multi = parseRunCandidate(JSON.stringify({
+    type: "run", mode: "single-card", project: "one-creator", title: "多步活", assignee: "dev",
+    body: "做完", success: ["完成"], constraints: [], steps: ["a", "b"],
+  }), runSnap, "做多步活");
+  check("★ 单卡派发:steps/depends_on 不能绕过成轻量编排", multi.type === "rejected");
+
+  const unknownRole = parseRunCandidate(JSON.stringify({
+    type: "run", mode: "single-card", project: "one-creator", title: "活", assignee: "invented-role",
+    body: "做", success: ["完成"], constraints: [],
+  }), runSnap, "派给不存在角色");
+  check("单卡派发:未知角色早失败", unknownRole.type === "rejected");
+
+  const routed = parseRunCandidate(JSON.stringify({
+    type: "route", destination: "work-plan", guide: "需要多个角色与依赖边",
+  }), runSnap, "完成跨前后端重构");
+  check("复杂任务只路由 /work plan,不直接落卡",
+    routed.type === "route" && routed.destination.href.startsWith("brain-mcp://work-plan"));
+
+  if (good.type === "run_draft") {
+    const call = runToolCall(good.plan);
+    const subtask = (call.args.subtasks as Record<string, unknown>[])[0];
+    check("单卡草案精确映射 team_commit(只有一张卡)",
+      call.tool === "team_commit"
+      && call.args.project === "one-creator"
+      && (call.args.subtasks as unknown[]).length === 1
+      && subtask.assignee === "dev");
+    const receipt = runReceiptFromResult(good.command, good.plan,
+      { staged: [{ id: 733, title: "补 Runs 测试" }] }, "2026-07-28T02:00:00Z");
+    check("team_commit 真实 staged id → RunReceipt + kanban 引用",
+      receipt.ok && receipt.receipt.card_ids[0] === 733
+      && receipt.receipt.evidence[0].href === "kanban://one-creator/733");
+    check("★ team_commit 没 staged card 不得显示成功",
+      !runReceiptFromResult(good.command, good.plan, { staged: [] }).ok);
+  }
 }
 
 // 五类 intent 必须翻译成**现有** brain-mcp 工具签名,不能在 panel 发明参数。

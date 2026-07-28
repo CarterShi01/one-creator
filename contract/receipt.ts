@@ -1,5 +1,5 @@
 import type { Ref } from "./cockpit.js";
-import type { CommandEnvelope, IntentProposal } from "./interaction.js";
+import type { CommandEnvelope, IntentProposal, RunPlanProposal } from "./interaction.js";
 import type { IntentTarget } from "./intent.js";
 
 export interface ChangeReceipt {
@@ -22,4 +22,16 @@ export interface RouteReceipt {
   guide: string;
 }
 
-export type ReceiptProjection = ChangeReceipt | RouteReceipt;
+export interface RunReceipt {
+  type: "run_receipt";
+  command: CommandEnvelope;
+  state: "staged";
+  project: string;
+  card_ids: number[];
+  plan: RunPlanProposal;
+  staged_at: string;
+  result?: unknown;
+  evidence: Ref[];
+}
+
+export type ReceiptProjection = ChangeReceipt | RouteReceipt | RunReceipt;

@@ -32,6 +32,7 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录保持诚实�
   await expect(page.getByRole("region", { name: "等待外部手" })).toBeVisible();
   await expect(page.getByText("run 9012")).toBeVisible();
   await expect(page.getByText("依赖 #300")).toBeVisible();
+  await expect(page.getByRole("button", { name: /MCP 控制面/ }).first()).toBeVisible();
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
 
   await page.getByRole("button", { name: "记录" }).click();
@@ -148,6 +149,71 @@ test("修改系统先预览、未确认零写;确认后才调用私域并显示�
   await page.getByRole("button", { name: "确认应用" }).click();
   await expect(page.getByText("已由私域应用")).toBeVisible();
   expect(confirmCalls).toBe(1);
+});
+
+test("派任务只落一张 Hermes 卡:未确认零写,确认后显示真实 card id", async ({ page }) => {
+  let confirmCalls = 0;
+  const command = {
+    id: "cmd-20260728-12345678", utterance: "让 dev 补测试", kind: "delegate",
+    context: [{ kind: "view", id: "projects" }], route: "run", requires_confirmation: true,
+  };
+  const plan = {
+    mode: "single-card", project: "one-creator", title: "补 Runs 测试", assignee: "dev",
+    body: "实现并验证", success: ["测试通过"], constraints: ["不改状态机"],
+  };
+  await page.route("**/api/run/compile", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      type: "run_draft", command, plan, confirmation_token: "b".repeat(64),
+    }) });
+  });
+  await page.route("**/api/run/confirm", async (route) => {
+    confirmCalls += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      type: "run_receipt", command, state: "staged", project: "one-creator", card_ids: [733], plan,
+      staged_at: "2026-07-28T02:00:00Z",
+      evidence: [{ label: "kanban://one-creator/733", href: "kanban://one-creator/733" }],
+    }) });
+  });
+
+  await page.goto("/?v=map&kind=projects");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByRole("radio", { name: "派任务" }).click();
+  await page.getByLabel("派任务").fill("让 dev 补测试");
+  await page.getByRole("button", { name: "生成任务草案" }).click();
+  await expect(page.getByLabel("任务草案")).toBeVisible();
+  await expect(page.getByText("@dev")).toBeVisible();
+  expect(confirmCalls).toBe(0);
+
+  await page.getByRole("button", { name: "确认落卡" }).click();
+  await expect(page.getByText(/卡 733/)).toBeVisible();
+  expect(confirmCalls).toBe(1);
+  await expect(page.locator('a[href^="kanban:"]')).toHaveCount(0);
+});
+
+test("复杂任务只路由 /work plan,不调用落卡确认", async ({ page }) => {
+  let confirmCalls = 0;
+  await page.route("**/api/run/compile", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      type: "route",
+      command: { id: "cmd-20260728-route000", utterance: "完成跨前后端重构", kind: "delegate", context: [], route: "external", requires_confirmation: false },
+      destination: { label: "/work plan", href: "brain-mcp://work-plan?brief=test" },
+      guide: "需要多个角色与依赖边",
+    }) });
+  });
+  await page.route("**/api/run/confirm", async (route) => {
+    confirmCalls += 1;
+    await route.abort();
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByRole("radio", { name: "派任务" }).click();
+  await page.getByLabel("派任务").fill("完成跨前后端重构");
+  await page.getByRole("button", { name: "生成任务草案" }).click();
+  await expect(page.getByLabel("任务路由")).toBeVisible();
+  await expect(page.getByText("需要多个角色与依赖边")).toBeVisible();
+  await expect(page.getByRole("button", { name: /work plan/ })).toBeVisible();
+  expect(confirmCalls).toBe(0);
 });
 
 test("分诊有就地撤销:按 E 收起后弹出可撤销的 toast,并能撤回来", async ({ page }) => {

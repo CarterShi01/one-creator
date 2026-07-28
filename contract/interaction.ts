@@ -86,7 +86,20 @@ export interface ChangeDraftResult {
 export interface RunDraftResult {
   type: "run_draft";
   command: CommandEnvelope;
-  plan: { title: string; success: string[]; constraints: string[] };
+  plan: RunPlanProposal;
+  /** Panel 在 HTTP 边界补的进程级 HMAC;纯编译器测试中可缺。 */
+  confirmation_token?: string;
+}
+
+/** 直接派发只接受一个可独立验收的 Hermes 卡。复杂 DAG 一律路由 `/work plan`。 */
+export interface RunPlanProposal {
+  mode: "single-card";
+  project: string;
+  title: string;
+  assignee: string;
+  body: string;
+  success: string[];
+  constraints: string[];
 }
 
 export interface RouteResult {

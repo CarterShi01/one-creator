@@ -8,6 +8,8 @@ import type {
   ContextRef,
   InteractionResult,
   IntentProposal,
+  RunDraftResult,
+  RunPlanProposal,
 } from "../../contract/interaction.js";
 import { INTENT_READONLY_FIELDS, type Intent } from "../../contract/intent.js";
 import { complete, contextFor } from "./ask.js";
@@ -32,6 +34,19 @@ const COMPILER_PROMPT = `你是 OC Cockpit 的声明变更编译器,不是执行
 {"type":"change","target":"goal","slug":"...","title":"...","content":"为什么","area":"...","horizon":"YYYY-Qn","success":["..."]}
 
 content 的语义:area=永久理由,goal=本季 why,project=description,team=不含 name 的 YAML 映射正文,memory=要沉淀的正文。`;
+
+const RUN_COMPILER_PROMPT = `你是 OC Cockpit 的任务派发编译器,不是规划器、不是执行器。
+
+只允许两种结果:
+1. 一个项目、一个 assignee、一个可独立验收交付物 → 单卡草案:
+{"type":"run","mode":"single-card","project":"slug","title":"短标题","assignee":"role","body":"完整任务上下文","success":["可验证判据"],"constraints":["明确边界"]}
+2. 明显需要多步骤、多个角色、依赖边、方案设计或拆解 → 路由:
+{"type":"route","destination":"work-plan","guide":"为什么需要 /work plan"}
+
+缺 project / assignee / success 时不猜,输出:
+{"type":"clarify","question":"只问一个最小问题","missing":["字段"]}
+
+严禁输出 subtasks / steps / depends_on。只输出 JSON,不要代码块和解释。`;
 
 const CANDIDATE_KEYS = new Set([
   "type",
@@ -314,4 +329,136 @@ export async function compileInteraction(
     900,
   );
   return parseInteractionCandidate(raw, snapshot, utterance, context);
+}
+
+const RUN_KEYS = new Set(["type", "mode", "project", "title", "assignee", "body", "success", "constraints"]);
+
+function runCommand(utterance: string, context: AskContext | undefined, plan: RunPlanProposal): CommandEnvelope {
+  return {
+    id: `cmd-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomUUID().slice(0, 8)}`,
+    utterance,
+    kind: "delegate",
+    context: contextRefs(context),
+    desired_outcome: plan.title,
+    success: plan.success,
+    constraints: plan.constraints,
+    route: "run",
+    requires_confirmation: true,
+  };
+}
+
+export function validateRunPlan(snapshot: CockpitSnapshot, raw: unknown): string | null {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return "单卡草案必须是对象";
+  const plan = raw as Record<string, unknown>;
+  const extras = Object.keys(plan).filter((key) => !RUN_KEYS.has(key));
+  if (extras.length) return `单卡草案含未知字段:${extras.join(" / ")}`;
+  if (plan.type !== "run" || plan.mode !== "single-card") return "单卡草案 type/mode 非法";
+  for (const key of ["project", "title", "assignee", "body"] as const) {
+    if (typeof plan[key] !== "string" || !plan[key].trim()) return `单卡草案缺 ${key}`;
+  }
+  for (const key of ["success", "constraints"] as const) {
+    if (!Array.isArray(plan[key]) || plan[key].some((item) => typeof item !== "string")) {
+      return `${key} 必须是字符串数组`;
+    }
+  }
+  if ((plan.success as string[]).length === 0) return "单卡草案至少需要一条 success";
+
+  const projectKnown = snapshot.projects.some((group) =>
+    group.projects.some((project) => project.slug === plan.project));
+  if (!projectKnown) return `project '${String(plan.project)}' 不在当前项目闭集`;
+
+  const roster = snapshot.team.portal?.roster;
+  if (!roster) return "团队角色闭集未知,不能安全直派;请走 /work plan";
+  if (!roster.some((role) => role.name === plan.assignee)) {
+    return `assignee '${String(plan.assignee)}' 不在当前角色闭集`;
+  }
+  return null;
+}
+
+export function parseRunCandidate(
+  raw: string,
+  snapshot: CockpitSnapshot,
+  utterance: string,
+  context?: AskContext,
+): InteractionResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripFence(raw));
+  } catch {
+    return { type: "rejected", reason: "本地 LLM 没有返回合法任务 JSON;没有创建任何卡。" };
+  }
+  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { type: "rejected", reason: "任务草案必须是 JSON 对象;没有创建任何卡。" };
+  }
+  const candidate = parsed as Record<string, unknown>;
+  if (candidate.type === "clarify") {
+    return {
+      type: "clarify",
+      question: String(candidate.question ?? "请补齐任务的关键字段").slice(0, 300),
+      missing: Array.isArray(candidate.missing)
+        ? candidate.missing.map((item) => String(item).slice(0, 40)).slice(0, 10)
+        : [],
+    };
+  }
+  if (candidate.type === "route") {
+    if (candidate.destination !== "work-plan") {
+      return { type: "rejected", reason: "复杂任务只允许路由到 /work plan" };
+    }
+    const command: CommandEnvelope = {
+      id: `cmd-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomUUID().slice(0, 8)}`,
+      utterance,
+      kind: "delegate",
+      context: contextRefs(context),
+      route: "external",
+      requires_confirmation: false,
+    };
+    return {
+      type: "route",
+      command,
+      destination: { label: "/work plan", href: `brain-mcp://work-plan?brief=${encodeURIComponent(utterance)}` },
+      guide: String(candidate.guide ?? "复杂任务需由 CC /work plan 拆解并确认后落卡").slice(0, 300),
+    };
+  }
+
+  if (candidate.type === "run") {
+    const extras = Object.keys(candidate).filter((key) => !RUN_KEYS.has(key));
+    if (extras.length) {
+      return { type: "rejected", reason: `单卡草案含未知字段:${extras.join(" / ")}`, fields: extras };
+    }
+    const missing: string[] = [];
+    for (const key of ["project", "title", "assignee", "body"] as const) {
+      if (typeof candidate[key] !== "string" || !candidate[key].trim()) missing.push(key);
+    }
+    if (!Array.isArray(candidate.success) || candidate.success.length === 0) missing.push("success");
+    if (missing.length) {
+      return { type: "clarify", question: `还缺 ${missing.join("、")},请补充后再生成单卡草案。`, missing };
+    }
+  }
+
+  const error = validateRunPlan(snapshot, candidate);
+  if (error) return { type: "rejected", reason: error };
+  const plan = {
+    mode: "single-card",
+    project: String(candidate.project).trim(),
+    title: String(candidate.title).trim().slice(0, 200),
+    assignee: String(candidate.assignee).trim(),
+    body: String(candidate.body).trim(),
+    success: (candidate.success as string[]).map((item) => item.trim()).filter(Boolean).slice(0, 10),
+    constraints: (candidate.constraints as string[]).map((item) => item.trim()).filter(Boolean).slice(0, 10),
+  } satisfies RunPlanProposal;
+  const result: RunDraftResult = { type: "run_draft", command: runCommand(utterance, context, plan), plan };
+  return result;
+}
+
+export async function compileRun(
+  snapshot: CockpitSnapshot,
+  utterance: string,
+  context?: AskContext,
+): Promise<InteractionResult> {
+  const raw = await complete(
+    RUN_COMPILER_PROMPT,
+    `${contextFor(snapshot)}\n\n# 当前视野\n${JSON.stringify(context ?? {})}\n\n---\n用户原话:${utterance}`,
+    900,
+  );
+  return parseRunCandidate(raw, snapshot, utterance, context);
 }

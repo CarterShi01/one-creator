@@ -18,13 +18,15 @@ import { project } from "./project.js";
 import { accept } from "./intents.js";
 import { acceptAskContext, acceptAskMode } from "./consult.js";
 import { ask, type ConsultRunner } from "./ask.js";
-import { compileInteraction, toProposal } from "./interaction.js";
+import { compileInteraction, compileRun, toProposal, validateRunPlan } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
+import { runReceiptFromResult, runToolCall } from "./run-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { CONSULT_TIMEOUT_MS, type ConsultResult } from "../../contract/consult.js";
 import {
   COMMAND_KINDS,
   type CommandEnvelope,
+  type RunPlanProposal,
 } from "../../contract/interaction.js";
 import type { ChangeReceipt } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
@@ -171,6 +173,23 @@ function cleanCommand(raw: unknown): CommandEnvelope | null {
     kind: kind as CommandEnvelope["kind"],
     context: [],
     route: "intent",
+    requires_confirmation: true,
+  };
+}
+
+function cleanRunCommand(raw: unknown): CommandEnvelope | null {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+  if (source.kind !== "delegate" || source.route !== "run" || source.requires_confirmation !== true) return null;
+  const id = String(source.id ?? "");
+  const utterance = String(source.utterance ?? "");
+  if (!/^cmd-[a-zA-Z0-9-]{8,80}$/.test(id) || !utterance.trim()) return null;
+  return {
+    id,
+    utterance: utterance.slice(0, config.llm.maxQuestionChars),
+    kind: "delegate",
+    context: [],
+    route: "run",
     requires_confirmation: true,
   };
 }
@@ -402,6 +421,57 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (error instanceof TunnelUnreachable) {
         return send(res, 503, { error: "brain_unreachable", detail: error.detail });
       }
+      return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/run/compile") {
+    const body = (await readBody(req)) as { utterance?: unknown; context?: unknown };
+    const utterance = String(body.utterance ?? "").trim();
+    if (!utterance) return send(res, 400, { error: "bad_request", detail: "缺少 utterance" });
+    if (utterance.length > config.llm.maxQuestionChars) {
+      return send(res, 400, { error: "utterance_too_long", detail: `任务原话最多 ${config.llm.maxQuestionChars} 字` });
+    }
+    const verdict = askQuota.take(identityOf(req, token, user));
+    if (!verdict.ok) {
+      return send(res, 429, { error: "rate_limited", detail: "任务编译额度已用尽;没有创建任何卡" },
+        { "retry-after": String(verdict.retryAfterSec) });
+    }
+    try {
+      const snapshot = await loadCockpit();
+      const result = await compileRun(snapshot, utterance, acceptAskContext(body.context));
+      if (result.type === "run_draft") {
+        return send(res, 200, {
+          ...result,
+          confirmation_token: signInteraction(interactionSecret, result.command, result.plan),
+        });
+      }
+      return send(res, 200, result);
+    } catch (error) {
+      return send(res, 502, { error: "compiler_unavailable", detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/run/confirm") {
+    const body = (await readBody(req)) as { command?: unknown; plan?: unknown; confirmation_token?: unknown };
+    if (!verifyInteractionSignature(interactionSecret, body.confirmation_token, body.command, body.plan)) {
+      return send(res, 409, { error: "draft_mismatch", detail: "任务草案已改变或服务已重启;请重新生成" });
+    }
+    const command = cleanRunCommand(body.command);
+    if (!command) return send(res, 400, { error: "bad_command", detail: "任务草案无效或已失去确认语义" });
+    const snapshot = await loadCockpit();
+    const planError = validateRunPlan(snapshot, { type: "run", ...(body.plan as Record<string, unknown>) });
+    if (planError) return send(res, 400, { error: "rejected", detail: planError });
+    const plan = body.plan as RunPlanProposal;
+    try {
+      const call = runToolCall(plan);
+      const out = await callTool(call.tool, call.args, TUNNEL);
+      const parsed = runReceiptFromResult(command, plan, out);
+      if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
+      cached = null;
+      return send(res, 200, parsed.receipt);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "brain_unreachable", detail: error.detail });
       return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
     }
   }

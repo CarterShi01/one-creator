@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare, PanelRightClose, X } from "lucide-react";
-import { ApiError, ask, compileChange, confirmChange, type AskResult } from "../api";
+import { ApiError, ask, compileChange, compileRun, confirmChange, confirmRun, type AskResult } from "../api";
 import type { NavKey } from "../nav";
 import type { AskMode } from "../../../contract/consult";
-import type { ChangeDraftResult, InteractionResult } from "../../../contract/interaction";
-import type { ChangeReceipt as ChangeReceiptData } from "../../../contract/receipt";
+import type { ChangeDraftResult, InteractionResult, RunDraftResult } from "../../../contract/interaction";
+import type { ChangeReceipt as ChangeReceiptData, RunReceipt as RunReceiptData } from "../../../contract/receipt";
 import { AnswerProvenance } from "./AnswerProvenance";
 import { ChangeDraft } from "./ChangeDraft";
 import { ChangeReceipt } from "./ChangeReceipt";
 import { ConsultMode } from "./ConsultMode";
 import { InteractionModeSwitch, type InteractionMode } from "./InteractionMode";
+import { RouteCard } from "./RouteCard";
+import { RunDraft } from "./RunDraft";
+import { RunReceipt } from "./RunReceipt";
 
 /**
  * 常驻对话栏 —— shell 级右侧栏,跨全部频道常驻(2026-07-27 裁决)。
@@ -60,6 +63,7 @@ interface Turn {
   intent: InteractionMode;
   interaction?: InteractionResult;
   receipt?: ChangeReceiptData;
+  runReceipt?: RunReceiptData;
 }
 
 function messageFor(err: unknown): string {
@@ -169,6 +173,11 @@ export function ChatRail({
         setTurns((prev) =>
           saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, interaction } : turn))),
         );
+      } else if (turnIntent === "delegate") {
+        const interaction = await compileRun(question, at);
+        setTurns((prev) =>
+          saveTurns(prev.map((turn, index) => (index === prev.length - 1 ? { ...turn, interaction } : turn))),
+        );
       } else {
         const result = await ask(question, at, mode);
         setTurns((prev) =>
@@ -189,6 +198,14 @@ export function ChatRail({
     const receipt = await confirmChange(draft);
     setTurns((prev) =>
       saveTurns(prev.map((turn, turnIndex) => (turnIndex === index ? { ...turn, receipt } : turn))),
+    );
+    return receipt;
+  }
+
+  async function applyRunDraft(index: number, draft: RunDraftResult): Promise<RunReceiptData> {
+    const receipt = await confirmRun(draft);
+    setTurns((prev) =>
+      saveTurns(prev.map((turn, turnIndex) => (turnIndex === index ? { ...turn, runReceipt: receipt } : turn))),
     );
     return receipt;
   }
@@ -262,6 +279,8 @@ export function ChatRail({
               <p className="m-0" style={{ color: "var(--muted)" }}>
                 {turn.intent === "change"
                   ? "正在把原话编译成可审草案…"
+                  : turn.intent === "delegate"
+                    ? "正在判断能否安全落成单卡…"
                   : turn.mode === "project-review"
                     ? "正在请 project-learner 复盘…"
                     : turn.mode === "team-consult"
@@ -343,6 +362,11 @@ export function ChatRail({
               <ChangeDraft draft={turn.interaction} onConfirm={(draft) => applyDraft(index, draft)} />
             )}
             {turn.receipt && <ChangeReceipt receipt={turn.receipt} />}
+            {turn.interaction?.type === "run_draft" && !turn.runReceipt && (
+              <RunDraft draft={turn.interaction} onConfirm={(draft) => applyRunDraft(index, draft)} />
+            )}
+            {turn.interaction?.type === "route" && <RouteCard route={turn.interaction} />}
+            {turn.runReceipt && <RunReceipt receipt={turn.runReceipt} />}
           </article>
         ))}
       </div>
@@ -357,8 +381,8 @@ export function ChatRail({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={MAX_QUESTION_CHARS}
-          placeholder={intent === "ask" ? "问这个频道的事…" : "描述你要修改什么…"}
-          aria-label={intent === "ask" ? "问系统" : "修改系统"}
+          placeholder={intent === "ask" ? "问这个频道的事…" : intent === "change" ? "描述你要修改什么…" : "描述一个可独立验收的任务…"}
+          aria-label={intent === "ask" ? "问系统" : intent === "change" ? "修改系统" : "派任务"}
           className="w-full border-0 bg-transparent outline-none text-[13px]"
           style={{ color: "var(--ink)" }}
         />
@@ -372,7 +396,7 @@ export function ChatRail({
           className="flex-none rounded-lg border px-2.5 py-1 text-xs disabled:opacity-40"
           style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
         >
-          {busy ? "处理中…" : intent === "ask" ? "问" : "生成草案"}
+          {busy ? "处理中…" : intent === "ask" ? "问" : intent === "change" ? "生成草案" : "生成任务草案"}
         </button>
       </form>
     </aside>
