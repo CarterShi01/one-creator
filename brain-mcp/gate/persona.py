@@ -69,8 +69,11 @@ DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert", "area_upser
 # 同步调用没有“建卡”那道异步建卡缓冲,唯一能兜住提示注入的是能力闸。
 CONSULT = frozenset({"profile_ask"})
 
-# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面。
-COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT
+# Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。读写都只给 founder 座舱。
+RECORDS = frozenset({"record_append", "record_list"})
+
+# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
+COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

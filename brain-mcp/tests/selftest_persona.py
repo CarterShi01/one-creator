@@ -42,6 +42,8 @@ def main():
     # ── 面集合(三层纵切的真相源)──────────────────────────────────────────
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
+    SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
+    CONSULT, RECORDS = set(P.CONSULT), set(P.RECORDS)
 
     check("INTENTS = 14 个意图(+team_resources 资源候选)", len(INT) == 14, str(sorted(INT)))
     check("HAND_SURFACE = 12(9 执行 + 3 只读团队咨询)⊆ INTENTS", len(HAND) == 12 and HAND <= INT)
@@ -53,13 +55,13 @@ def main():
           TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
           and {"team_surface", "team_roster", "team_resources"} <= HAND)
     check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))
-    check("COCKPIT_SURFACE = HAND | team_* | DEMOTED",
-          COCK == HAND | TEAM | DEM)
+    check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
+          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS)
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041)
-    leaks = HAND & ({"team_commit", "team_discuss"} | DEM)
-    check("手面零泄漏(无 team 写/编排、无写原语)", not leaks, str(leaks))
+    leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS)
+    check("手面零泄漏(无 team 写/编排、写原语、声明、咨询或 Records)", not leaks, str(leaks))
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

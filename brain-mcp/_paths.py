@@ -6,6 +6,7 @@ import sys
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 for _sub in ("", "gate", "intent/serve", "intent/control", "intent/cockpit", "intent/consult",
              "native", "native/kanban", "native/team", "native/memory", "native/notebook",
+             "native/records",
              "bridge/dispatch", "bridge/sourcing", "bridge/housekeeping", "registry", "serve"):
     _p = os.path.join(_ROOT, _sub)
     if os.path.isdir(_p) and _p not in sys.path:

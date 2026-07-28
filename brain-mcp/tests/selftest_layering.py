@@ -44,7 +44,7 @@ def _read(p):
 import persona as P  # noqa: E402
 
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
-DEM, TEAM = set(P.DEMOTED), set(P.TEAM_INTENTS)
+DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==14 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 14 and HAND <= INT)
@@ -55,8 +55,9 @@ check("HAND_SURFACE 恰好 12(9 执行 + 3 只读团队咨询,ADR 0041)",
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
+check("RECORDS ∩ HAND_SURFACE == ∅(回执索引不进手面)", RECORDS.isdisjoint(HAND))
 hand_srcs = {f: _read(f) for f in ("work_api.py", "recall_api.py", "learn_api.py")}
-leaked = {f: [d for d in (DEM | TEAM) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(async\s+)?def\s+{d}\b", src)]
+leaked = {f: [d for d in (DEM | TEAM | RECORDS) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(async\s+)?def\s+{d}\b", src)]
           for f, src in hand_srcs.items()}
 leaked = {f: ds for f, ds in leaked.items() if ds}
 check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/降级原语", not leaked, str(leaked))
@@ -69,6 +70,9 @@ check("team_* 的 @mcp.tool def 在 team_read.py/dispatch.py",
       all(re.search(rf"def\s+{t}\b", team_api_src) for t in TEAM))
 check("降级原语的 @mcp.tool def 在 cockpit_api.py",
       all(re.search(rf"def\s+{d}\b", cockpit_src) for d in DEM))
+records_src = _read("records_api.py")
+check("Records 工具的 @mcp.tool def 只在 records_api.py",
+    all(re.search(rf"def\s+{name}\b", records_src) for name in RECORDS))
 
 # ── 4. 薄复用:每个 *_api import L3 适配层、不直接 import hermes_cli ──────────────
 ADAPTERS = {
@@ -78,6 +82,7 @@ ADAPTERS = {
     "learn_api.py": ["reflux"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
+    "records_api.py": ["records_tools"],
 }
 for mod, adapters in ADAPTERS.items():
     src = _read(mod)
@@ -97,8 +102,12 @@ m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
 m_team_read = server_src.find("team_read.register(")
 m_team_write = server_src.find("dispatch.register(")
 m_cock = server_src.find("cockpit_api.register(")
+m_records_gate = server_src.find("PERSONA.RECORDS <= _surface")
+m_records = server_src.find("records_api.register(")
 check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch 在 TEAM_INTENTS 门后;cockpit 同)",
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
+check("Records 只在 RECORDS capability 门后注册",
+    0 <= m_records_gate < m_records)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
 CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "compile", "commands"))
@@ -135,7 +144,8 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
-    import work_api, learn_api, recall_api, team_read, dispatch, cockpit_api  # noqa: E402
+    import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
+    import declare_api, profile_ask, cockpit_api, records_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -150,11 +160,18 @@ try:
         work_api.register(m, io=_io, persona=persona_val)
         learn_api.register(m, io=_io, persona=persona_val)
         recall_api.register(m, io=_io, persona=persona_val)
+        team_read.register(m, io=_io, persona=persona_val)
         if P.TEAM_INTENTS <= surf:
-            team_read.register(m, io=_io, persona=persona_val)
             dispatch.register(m, io=_io, persona=persona_val)
+            squad_api.register(m, io=_io, persona=persona_val)
+        if P.DECLARE <= surf:
+            declare_api.register(m, io=_io, persona=persona_val)
+        if P.CONSULT <= surf:
+            profile_ask.register(m, io=_io, persona=persona_val)
         if P.DEMOTED <= surf:
             cockpit_api.register(m, io=_io, persona=persona_val)
+        if P.RECORDS <= surf:
+            records_api.register(m, io=_io, persona=persona_val)
         tm = getattr(m, "_tool_manager", None)
         names = None
         if tm is not None:
@@ -177,4 +194,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:手面=13 意图子集、写原语下沉 cockpit、薄复用原生、server 瘦装配 —— sound。")
+print("✅ 三层纵切不变量:手面=12 意图子集、写原语下沉 cockpit、薄复用原生、server 瘦装配 —— sound。")

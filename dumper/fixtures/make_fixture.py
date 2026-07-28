@@ -87,6 +87,20 @@ NOTEBOOK = [{"name": "leverage-loop.md"}, {"name": "hermes-team-research.md"},
 ROSTER = [{"name": n} for n in
           ("cto", "architect", "dev", "frontend", "qa", "security", "devops",
            "pm", "researcher", "ruthless-vc", "team-consult", "team-discuss")]
+RECORDS = [
+    {"schema_version": 1, "receipt_id": "cmd-20260728-003", "type": "run",
+     "timestamp": "2026-07-28T09:50:00+08:00", "actor": "cockpit",
+     "target_refs": ["project://one-creator"], "outcome": "staged",
+     "evidence_refs": ["kanban://one-creator/321"]},
+    {"schema_version": 1, "receipt_id": "cmd-20260728-002", "type": "change",
+     "timestamp": "2026-07-28T09:45:00+08:00", "actor": "cockpit",
+     "target_refs": ["goal://north-star"], "outcome": "applied",
+     "evidence_refs": ["intent://it-20260728-0001"]},
+    {"schema_version": 1, "receipt_id": "ask-20260728-001", "type": "answer",
+     "timestamp": "2026-07-28T09:40:00+08:00", "actor": "cockpit",
+     "target_refs": ["cockpit://inbox"], "outcome": "answered",
+     "evidence_refs": ["snapshot://2026-07-28T09:39:58+08:00"]},
+]
 
 
 def build():
@@ -102,7 +116,8 @@ def build():
         "is_fixture": True,
         "applied_intents": ["it-20260725-0001"],
         "sources": {k: dict(okmeta) for k in
-                    ("kanban", "runs", "usage", "health", "team", "memory", "notebook", "focus")},
+                ("kanban", "runs", "records", "usage", "health", "team", "memory",
+                 "notebook", "focus")},
         "focus": {
             "main_thread": "OPC Cockpit Phase 1 落地",
             "week_top": ["M1 dumper 上脑宿主", "M3 第一屏定稿", "bus 保留策略实测"],
@@ -119,6 +134,7 @@ def build():
                                                     if c["state"] == "red" and c["critical"]])}},
         "learning": {"memory": W.index(MEMORY), "notebook": W.index(NOTEBOOK)},
         "team": {"roster": W.index(ROSTER)},
+        "records": W.records(RECORDS),
         "opportunity": [],          # 裁决 A:样本里也必须是空的
     }
 

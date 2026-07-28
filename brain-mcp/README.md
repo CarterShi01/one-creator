@@ -27,12 +27,13 @@ brain-mcp/
 ├── intent/              手面意图(L2)— 按模式
 │   ├── serve/           模式 A 资源中心(脑→手读):recall_api · team_read(team 本身即资源:roster/consult)
 │   ├── control/         模式 B 控制中心(脑统筹+采集):work_api · dispatch(team_commit/discuss) · learn_api
-│   └── cockpit/         座舱专属:cockpit_api(降级原语/家务) · squad_api
+│   └── cockpit/         座舱专属:cockpit_api(降级原语/家务) · records_api · squad_api
 ├── native/              Hermes 原生适配(手不直碰)— 按资源域;hermes_native.py = 反腐层(kanban_db 唯一 import 站点)
 │   ├── kanban/          kanban_tools · plan_tools
 │   ├── team/            team_tools · routing
 │   ├── memory/          memory_tools
-│   └── notebook/        notebook_tools
+│   ├── notebook/        notebook_tools
+│   └── records/         records_tools(metadata-only 回执索引)
 ├── bridge/              脑侧异步桥(手↔脑)— 按方向
 │   ├── dispatch/        出向(脑→手派卡):bridge(代持 run)· oc-discuss(议事 driver)
 │   ├── sourcing/        入向(手→脑采集):reflux · oc-reflux-reflect · reverse-import · promote-learned · learn-skill
@@ -50,7 +51,8 @@ brain-mcp/
 L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
 **条件注册**(`server.py` 按能力清单):
 - **thin 手 `:8930`(persona=hand)** = 只注册 **9 个执行意图**(work_* / learn_deposit / recall_*)。写原语/team_* 连出现都不出现 → ADR 0011 失明在 wire 上成立。
-- **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务。
+- **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务 +
+  **records_api** 回执索引。
 
 > **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),上述两实例 :8930/:8932 部署与 9/12 意图分割**一行不用改**。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 
@@ -95,6 +97,11 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 > 晚到的过期完成被原子拒绝 → board 永远一致。守卫**逻辑在原生 `kanban_db`**,brain-mcp 只透传。
 > **治理旧清单已整体移除**(2026-06-15):真闸 = 执行时人在 CC + CC 原生 permission;手无 push/钱/prod 凭证(结构性)。
 > **记忆**:绝不自动改 curated `MEMORY.md`/`USER.md`;写入落 `global-notes.md`/项目文件(联邦记忆,引用不吞并)。
+
+### Records 回执索引(**cockpit-only :8932**)
+`record_append` · `record_list`。只保存 receipt id/type/time/actor/outcome 与语义引用,不保存回答、
+卡片、result 或 memory 正文。权威落点与失败语义见
+[`docs/briefs/cockpit-records-authority.md`](../docs/briefs/cockpit-records-authority.md)。
 
 ## 项目自动 scope(ADR 0004)
 

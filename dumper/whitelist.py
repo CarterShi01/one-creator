@@ -173,6 +173,49 @@ def runs(raw):
     return [run_item(item) for item in (raw or [])][:500]
 
 
+# ── Records(metadata-only 权威回执索引)──────────────────────────────────────
+RECORD_TYPE = frozenset(("answer", "change", "run"))
+RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "completed",
+                            "failed", "canceled"))
+RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
+                                "infra", "message", "snapshot", "profile", "intent", "kanban",
+                                "repo", "brain-mcp"))
+
+
+def _record_ref(value):
+    text = str(value or "").strip()
+    match = re.match(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$", text)
+    return text if match and match.group(1) in RECORD_REF_SCHEMES else None
+
+
+def record_item(raw):
+    """One durable receipt -> outbound metadata. Body/result fields cannot cross."""
+    item = raw or {}
+    kind = str(item.get("type") or "")
+    outcome = str(item.get("outcome") or "")
+    out = {
+        "schema_version": 1,
+        "receipt_id": str(item.get("receipt_id") or "")[:128],
+        "type": kind if kind in RECORD_TYPE else "unknown",
+        "timestamp": _ts(item.get("timestamp")),
+        "actor": str(item.get("actor") or "")[:128],
+        "target_refs": [ref for ref in (_record_ref(v) for v in item.get("target_refs") or [])
+                        if ref][:20],
+        "outcome": outcome if outcome in RECORD_OUTCOME else "unknown",
+        "evidence_refs": [ref for ref in
+                          (_record_ref(v) for v in item.get("evidence_refs") or []) if ref][:20],
+    }
+    memory = _record_ref(item.get("memory_ref"))
+    if memory and memory.startswith("memory://"):
+        out["memory_ref"] = memory
+    return out
+
+
+def records(raw):
+    """Records 源不可达由 snapshot 省略该键;已知为空才输出 `[]`."""
+    return [record_item(item) for item in (raw or [])][:500]
+
+
 # ── 健康 ────────────────────────────────────────────────────────────────────
 def health_component(name, comp, state, detail):
     return {

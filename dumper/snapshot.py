@@ -18,6 +18,7 @@ from adapters import kanban as A_kanban
 from adapters import memory as A_memory
 from adapters import notebook as A_notebook
 from adapters import projects as A_projects
+from adapters import records as A_records
 from adapters import team as A_team
 from adapters import usage as A_usage
 
@@ -107,6 +108,7 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
     areas, sources["areas"] = probe(A_projects.areas)
     goals, sources["goals"] = probe(A_projects.goals)
     proj_attn, _ = probe(A_projects.project_attention)
+    records, sources["records"] = probe(A_records.index)
     roster, sources["team"] = probe(A_team.roster)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
@@ -156,6 +158,9 @@ def _build(board=None, since_event_id=0, generator="brain-dumper", applied_inten
     # 活跃 Run 是 Hermes card/run/event 的只读投影。源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
         snap["runs"] = W.runs(active_runs)
+    # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。
+    if records is not None:
+        snap["records"] = W.records(records)
     # 领域层(ADR 0076)与目标层(ADR 0073)。★ 拿不到就**不出这个键**(不是 [])——
     # 缺席 = 该层尚未落地(座舱降级);空数组 = 你一个都没设(那是要报的)。
     if areas is not None:
@@ -190,7 +195,7 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "runs", "usage", "health", "infra",
+    expected = {"kanban", "boards", "runs", "records", "usage", "health", "infra",
                 "projects", "areas", "goals", "team", "memory", "notebook", "focus"}
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
@@ -221,6 +226,19 @@ def selftest():
         set(run) == {"board", "card_id", "run_id", "title", "assignee", "status",
                      "holder", "depends_on", "last_event"}
         and set(run["last_event"]) == {"id", "kind", "created_at"})
+
+    rec = W.records([{
+        "schema_version": 1, "receipt_id": "cmd-1", "type": "change",
+        "timestamp": "2026-07-28T10:00:00+08:00", "actor": "cockpit",
+        "target_refs": ["goal://north-star"], "outcome": "applied",
+        "evidence_refs": ["intent://intent-1", "https://evil.test/?token=SHOULD-NOT-LEAK"],
+        "memory_ref": "memory://project/one-creator",
+        "body": "正文不许出", "result": {"secret": "SHOULD-NOT-LEAK"},
+    }])[0]
+    chk("Record 只出索引字段,正文/result 不出",
+        set(rec) == {"schema_version", "receipt_id", "type", "timestamp", "actor",
+                     "target_refs", "outcome", "evidence_refs", "memory_ref"}
+        and rec["evidence_refs"] == ["intent://intent-1"])
 
     chk("成本只留数值", W.numbers_only({"a": 1, "b": "字符串不许出", "c": {"d": 2.5}})
         == {"a": 1, "c": {"d": 2.5}})

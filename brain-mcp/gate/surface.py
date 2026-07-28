@@ -68,7 +68,8 @@ def selftest():
         for must in ("learn_deposit", "recall_memory", "recall_board"):
             if must not in s:
                 errs.append(f"契约 #1:{role} 手面缺 {must}")
-        for forbidden in ("team_commit", "team_surface", "kanban_complete", "memory_write"):
+        for forbidden in ("team_commit", "kanban_complete", "memory_write",
+                  "record_append", "record_list"):
             if forbidden in s:
                 errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
     # 2) cockpit + 授权 principal = COCKPIT_SURFACE
@@ -76,6 +77,8 @@ def selftest():
         errs.append("founder+cockpit != COCKPIT_SURFACE")
     if "team_commit" not in surface_for("founder", "cockpit"):
         errs.append("座舱缺 team_commit")
+    if not {"record_append", "record_list"} <= surface_for("founder", "cockpit"):
+        errs.append("座舱缺 Records 能力")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)
     if surface_for("tseme", "cockpit") != HAND_SURFACE:
         errs.append("安全:未授权 principal 请求 cockpit 未 fail-closed 降级")
