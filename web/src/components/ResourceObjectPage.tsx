@@ -12,6 +12,7 @@ import type {
   TeamRole,
 } from "../types";
 import type { RunProjection } from "../../../contract/run";
+import type { TaskProjection } from "../../../contract/task";
 import {
   PROJECT_CATEGORY_LABEL,
   type ResourceObjectRef,
@@ -500,11 +501,21 @@ function RelatedActivity({
 }) {
   const projects = projectsBySlug(snapshot, projectSlugs);
   const boards = new Set(projects.flatMap((project) => [project.slug, project.board].filter((item): item is string => Boolean(item))));
-  const runs = (snapshot.runs ?? []).filter((run) => boards.has(run.source.board ?? "") || (role && run.assignee === role));
-  if (runs.length === 0 && messages.length === 0) return null;
+  const projectRefs = new Set(projectSlugs.map((slug) => `project://${slug}`));
+  const tasks = snapshot.tasks?.filter((task) =>
+    projectRefs.has(task.project.href)
+    || (role != null && task.assigned_agent.state === "known"
+      && (task.assigned_agent.ref.href === `agent://${role}` || task.assigned_agent.ref.label === role))) ?? null;
+  const runs = tasks === null
+    ? (snapshot.runs ?? []).filter((run) => boards.has(run.source.board ?? "") || (role && run.assignee === role))
+    : [];
+  if ((tasks?.length ?? 0) === 0 && runs.length === 0 && messages.length === 0) return null;
   return (
     <ObjectSection title="当前活动">
       <div className="grid gap-2">
+        {tasks?.map((task) => (
+          <ActivityRow key={task.id} title={task.title} meta={`${TASK_STATE[task.state]} · ${task.assigned_agent.state === "known" ? task.assigned_agent.ref.label : "未指派"}`} />
+        ))}
         {runs.map((run) => <ActivityRow key={runKey(run)} title={run.title} meta={`${RUN_STATE[run.state]} · ${run.assignee ?? "未指派"}`} />)}
         {messages.map((message) => <ActivityRow key={message.id} title={message.summary} meta="消息" tone />)}
       </div>
@@ -600,4 +611,15 @@ const RUN_STATE: Record<RunProjection["state"], string> = {
   failed: "失败",
   canceled: "已取消",
   unknown: "未知",
+};
+const TASK_STATE: Record<TaskProjection["state"], string> = {
+  TASK_STATE_UNSPECIFIED: "未知",
+  TASK_STATE_SUBMITTED: "已提交",
+  TASK_STATE_WORKING: "进行中",
+  TASK_STATE_INPUT_REQUIRED: "等输入",
+  TASK_STATE_AUTH_REQUIRED: "等授权",
+  TASK_STATE_COMPLETED: "已完成",
+  TASK_STATE_FAILED: "失败",
+  TASK_STATE_CANCELED: "已取消",
+  TASK_STATE_REJECTED: "已拒绝",
 };

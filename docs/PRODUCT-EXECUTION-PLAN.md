@@ -1,6 +1,6 @@
 ---
 doc: product-execution-plan
-title: "OC Cockpit 产品执行计划 — 生命周期界面(P0–P6 已落地)+ Task Plane(P7 待实施)"
+title: "OC Cockpit 产品执行计划 — 生命周期界面 + Task Plane(P0–P7 已实现)"
 status: current
 date: 2026-07-28
 design: "PRODUCT-DESIGN.md"
@@ -59,7 +59,7 @@ one-creator/
 | P4 | Runs read-model 与派/控 | **P4A–P4D 已实现** | 只读投影 Hermes;单卡可确认落板;依赖邻域可深链 |
 | P5 | Records 与记忆接缝 | **P5A–P5C 已实现;全局上浮门延期** | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | **只读 baseline 已实现** | 服务端按 scope 编译,手机三项底栏 |
-| P7 | Task Plane consumer migration | **跨仓;P0 架构已冻结** | tasks-first、runs fallback、旧深链兼容、partner 无泄漏 |
+| P7 | Task Plane consumer migration | **跨仓实现完成,尚未部署** | tasks-first、runs fallback、旧深链兼容、partner 无泄漏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
 分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
@@ -69,7 +69,9 @@ P5A 权威 Records 索引与 P5C 终态 Run 回执已在 one-creator 分支重�
 memory 回执反链原 Run”。没有建立本地数据库、第二套看板或 runlog 正文仓。
 P6 已实现 partner 独立账号、服务端 project scope、snapshot 快答与手机三项底栏;partner mutation/
 私域 profile 咨询保持 fail-closed,等待未来显式审批/授权契约,不借 founder 工具面直接应用。
-P7 当前只完成架构冻结文档;`contract/run.ts`、Runs UI 与生产快照仍是现行兼容实现,尚未改代码。
+P7 已完成 one-creator `BrainSnapshot.tasks`、dual contract、Panel TaskProjection/partner scope、
+Web tasks-first/opaque Task 深链与旧 Run 深链 resolver;`runs` 继续双出作为 fallback。尚未部署,
+P7.5 连续观察与退役门未触发。
 
 ## 3. P0 — 契约先行
 
@@ -514,6 +516,11 @@ Run 默认只显示当前节点 + 一个主动作
 > 私域实施权威与完整 Phase 见 one-creator
 > `docs/briefs/task-plane-spec-and-implementation-plan.md`。本节只管 Cockpit 消费侧。
 
+> **实施结果:**one-creator 已发布 Brain-owned + legacy virtual Task snapshot;Panel 严格投影
+> Task state/substate/holder/nextAction 并在服务端裁 partner scope;Web 页面名仍为“运行”,
+> `tasks` 在场即完全不混排 `runs`,`tasks=null` 才显示明确标记的兼容视图。新深链使用 opaque
+> Task ID,旧 `board:card` 不依赖 Runs 数组即可解析到 backend Task。生产部署与观察窗口待执行。
+
 ### P7.0 前置(阻塞)
 
 - one-creator `BrainSnapshot.tasks` 契约与 fixture 已发布;
@@ -664,14 +671,9 @@ inbox list / task list / task detail / Hermes backend detail / map object / inte
 
 三个假设未被真实使用验证前,不进入 P3/P4。
 
-## 14. 下一实施切片(P7.1)
+## 14. 下一落地门(P7.5)
 
-只做 dual contract + fixture + Panel `buildTasks()` + smoke,**不改页面**:
-
-1. 镜像 one-creator 已发布的 BrainTaskRecord;
-2. 钉 TaskProjection/null-empty/state/substate/ref 负例;
-3. partner scope 在 JSON 边界证明不泄漏;
-4. 保持现有 Runs UI 全绿。
-
-这一步能在零用户界面风险下证明协议是否足够;若必须靠 Panel 猜 Task 状态或私建字段,立即停回
-one-creator 修源头契约。
+1. 核心机先部署 one-creator Task snapshot,确认 `sources.tasks/task_legacy` 与 null/empty 语义;
+2. 再部署 Panel,最后 Web,保持一键回到 runs fallback;
+3. 连续观察窗口内检查 Task 源、partner scope、旧深链与回执关联;
+4. P8 Task receipts/Memory 完成前不停止 `runs` 双出、不删除 RunReceipt 兼容字段。

@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { selectWorkSource } from "../src/work-source.js";
+import { selectWorkSource, taskForLegacyRun } from "../src/work-source.js";
 
 test("tasks 键在场时永不混排 Runs,仅 null 才 fallback", () => {
   const runs = [{ title: "legacy run" }] as never;
   expect(selectWorkSource([], runs)).toEqual({ kind: "tasks", tasks: [] });
   expect(selectWorkSource(null, runs)).toEqual({ kind: "runs", runs });
+});
+
+test("旧 Run key 不依赖 Runs 数组也能解析到 backend Task", () => {
+  const task = { id: "opaque", execution: { kind: "backend", nativeEvidence: [
+    { href: "kanban://one-creator/312" },
+  ] } } as never;
+  expect(taskForLegacyRun([task], "one-creator:312")).toBe(task);
+  expect(taskForLegacyRun([task], "../secret:312")).toBeNull();
 });
 
 /**
@@ -102,6 +110,7 @@ test("资源叶子进入唯一对象页,显示定义、Gap、关系和真相源"
   await expect(page.getByRole("heading", { name: "基本信息" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "关系" })).toBeVisible();
   await expect(page.getByText("真相源")).toBeVisible();
+  await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
 
   await page.getByRole("button", { name: "返回域总览" }).click();
   await expect(page.getByRole("heading", { name: "项目" })).toBeVisible();
@@ -142,10 +151,10 @@ test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", a
 
 test("旧 Run 深链继续解析 legacy 运行详情", async ({ page }) => {
   await page.goto("/?v=run&run=one-creator%3A312");
-  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Task 详情" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "运行路径" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /kanban:\/\/one-creator\/300/ })).toBeVisible();
+  await expect(page.getByText(/legacy Hermes Card did not declare/)).toBeVisible();
+  await expect(page.getByText("Hermes 执行细节")).toBeVisible();
 });
 
 test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page }) => {

@@ -30,7 +30,7 @@ import {
   type ResourceObjectRef,
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
-import { selectWorkSource } from "../work-source";
+import { selectWorkSource, taskForLegacyRun } from "../work-source";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
@@ -173,6 +173,7 @@ export function Shell({
 
   const selectedRun = snapshot.runs?.find((run) => runKey(run) === runParam) ?? null;
   const selectedTask = snapshot.tasks?.find((task) => taskKey(task) === taskParam) ?? null;
+  const taskFromLegacyRun = taskForLegacyRun(snapshot.tasks, runParam);
   const workSource = selectWorkSource(snapshot.tasks, snapshot.runs);
   const openTask = (task: NonNullable<typeof snapshot.tasks>[number]) => {
     setParams({ v: "task", task: taskKey(task), run: null }, { replace: false });
@@ -245,12 +246,14 @@ export function Shell({
             <TaskDetail task={selectedTask} onBack={() => setParams({ v: "runs", task: null }, { replace: true })} />
           )}
           {active === "run" && (
-            <RunDetail
-              run={selectedRun}
-              runs={snapshot.runs}
-              onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
-              onOpenRun={openRun}
-            />
+            taskFromLegacyRun
+              ? <TaskDetail task={taskFromLegacyRun} onBack={() => setParams({ v: "runs", run: null }, { replace: true })} />
+              : <RunDetail
+                  run={selectedRun}
+                  runs={snapshot.runs}
+                  onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
+                  onOpenRun={openRun}
+                />
           )}
           {active === "records" && (
             <RecordsDomain
@@ -289,7 +292,7 @@ export function Shell({
           view={active === "map" ? mapKind : active}
           selection={objectParam || selected || areaParam
             || (active === "task" ? selectedTask?.id : undefined)
-            || (active === "run" ? selectedRun?.source.board : undefined)}
+            || (active === "run" ? taskFromLegacyRun?.id ?? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
           readOnly={partner}
