@@ -11,14 +11,14 @@
   3. 出一份"该治理什么"的报告,每条带 STEWARDSHIP.md 的动作指针。
 
 用法:
-  python3 team/team-ops/checkup.py                 # 默认 probe-200 × 3 轮
-  python3 team/team-ops/checkup.py --repeat 5
-  python3 team/team-ops/checkup.py --probe routing/probe-20.csv --repeat 3
-  python3 team/team-ops/checkup.py --no-run        # 只审计(不打 LLM,proxy 不可达也能跑)
-  python3 team/team-ops/checkup.py --no-run --usage # 审计 + 资源治理 + 运行用量(读 board,零 LLM)
+    python3 team/team-ops/checkup.py                 # 默认只审计,零 LLM
+    python3 team/team-ops/checkup.py --routing       # 快测:probe-team × 1 = 26 次 LLM
+    python3 team/team-ops/checkup.py --full-routing  # 全测:probe-200(实为 208)×3 = 624 次 LLM
+    python3 team/team-ops/checkup.py --repeat 5      # 兼容旧显式用法:probe-200 × 5
+    python3 team/team-ops/checkup.py --usage         # 审计 + 资源治理 + 运行用量(零 LLM)
 退出码:0 = 体检完成(有发现也算完成);1 = 跑不通(regen 失败 / proxy 不可达且要测)。
 """
-import json, os, subprocess, sys
+import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = os.path.dirname(HERE)
@@ -32,9 +32,37 @@ THIN = 28  # 执行型 leaf 角色 description 短于此 = 薄(启发式,Phase-0
 import yaml
 
 
-def _arg(name, default=None):
-    a = sys.argv
-    return a[a.index(name) + 1] if name in a else default
+def parse_cli(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Team 静态体检;路由 LLM 评测必须显式开启。",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("成本:--routing=26×1=26 次 completion;"
+                "--full-routing=208×3=624 次 completion。"),
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--routing", action="store_true", help="26 题×1 轮路由快测(与全测同角色覆盖)")
+    group.add_argument("--full-routing", action="store_true", help="208 题×3 轮完整稳定混淆评测")
+    parser.add_argument("--repeat", type=int, help="显式路由轮数;单独使用时沿用 probe-200")
+    parser.add_argument("--probe", help="自定义 probe CSV;提供即显式开启路由评测")
+    parser.add_argument("--no-run", action="store_true", help="兼容旧命令:强制只审计")
+    parser.add_argument("--usage", action="store_true", help="读取 board/资源用量,零 LLM")
+    parser.add_argument("--prune", action="store_true", help="生成休眠候选,零 LLM")
+    args = parser.parse_args(argv)
+    if args.repeat is not None and args.repeat < 1:
+        parser.error("--repeat 必须 >= 1")
+    explicit = args.routing or args.full_routing or args.repeat is not None or args.probe is not None
+    if args.no_run and explicit:
+        parser.error("--no-run 不能与路由评测参数同时使用")
+    run = explicit and not args.no_run
+    if args.full_routing:
+        probe, repeat = args.probe or "routing/probe-200.csv", args.repeat or 3
+    elif args.routing:
+        probe, repeat = args.probe or "routing/probe-team.csv", args.repeat or 1
+    elif run:
+        probe, repeat = args.probe or "routing/probe-200.csv", args.repeat or 1
+    else:
+        probe, repeat = "routing/probe-team.csv", 1
+    return args, run, probe, repeat
 
 
 def audit():
@@ -181,9 +209,7 @@ def measure(probe, repeat):
 
 
 def main():
-    repeat = int(_arg("--repeat", "3"))
-    probe = _arg("--probe", "routing/probe-200.csv")
-    run = "--no-run" not in sys.argv
+    args, run, probe, repeat = parse_cli()
 
     print("=" * 66)
     print("  team-ops 体检(checkup) —— Phase-0 审计 + 路由传感器")
@@ -221,7 +247,7 @@ def main():
         print("  ✓ 资源注册表健康(无孤儿/缺描述/重复/膨胀)")
 
     # ── 1c. 运行用量(STEWARDSHIP 动态信号;--usage 才跑,零 LLM)──
-    if "--usage" in sys.argv:
+    if args.usage:
         u, err = usage()
         print("\n【运行用量】(零 LLM,读 board)")
         if err:
@@ -257,7 +283,7 @@ def main():
             print("    → 低用量+高 tier(声明非基础)= 下线候选;高用量 = promote/加固优先(撮合在 resource_pk)")
 
     # ── 1d. 休眠修剪(ADR 0059;--prune 才跑,零 LLM,只举手写 suggestions)──
-    if "--prune" in sys.argv:
+    if args.prune:
         rows, dormant, note = prune_report()
         print("\n【休眠修剪】(ADR 0059,零 LLM · 只举手不开火)")
         print(f"  {note}")
@@ -272,9 +298,19 @@ def main():
 
     # ── 2. 路由健康 + 稳定混淆 ──
     if not run:
-        print("\n【路由健康】跳过(--no-run);只做了审计。")
+        print("\n【路由健康】未请求(默认零 LLM;快测用 --routing,全测用 --full-routing)。")
         print("\n体检完成(仅审计)。"); return 0
     print(f"\n【路由健康】跑 {os.path.basename(probe)} × {repeat} 轮(经 cli-proxy-api,过噪声)…")
+    try:
+        import csv
+        labeled = {row["expected_role"] for row in csv.DictReader(open(
+            probe if os.path.isabs(probe) else os.path.join(HERE, probe), encoding="utf-8"))}
+        roster = api.roster()
+        all_roles = {row.get("name") for row in roster.get("roles", []) if row.get("name")}
+        uncovered = sorted(all_roles - labeled)
+        print(f"  probe 覆盖 {len(labeled)}/{len(all_roles)} 个 roster 角色;未覆盖:{uncovered}")
+    except Exception:  # noqa: BLE001
+        print("  ⚠ probe 覆盖率不可判")
     res = measure(probe, repeat)
     mean, std = res["acc_mean"], res["acc_std"]
     print(f"  准确率 {mean:.1%} ± {std:.1%}(N={res['n']}, repeat={repeat}) · 噪声带 ±{std:.1%}")

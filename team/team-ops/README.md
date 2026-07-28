@@ -45,8 +45,9 @@ team/team-ops/
 ```bash
 # team-builder 经 team-ops-mcp 调工具(目标态):team_discover / team_evaluate / team_vet / team_apply / team_checkup
 # 体检(横切,直接能跑):
-python3 team/team-ops/checkup.py --repeat 5      # 审计 + 路由混淆(过噪声)
-python3 team/team-ops/checkup.py --no-run        # 只审计,不打 LLM(proxy 不可达也行)
+python3 team/team-ops/checkup.py                 # 默认只审计,零 LLM
+python3 team/team-ops/checkup.py --routing       # 26 次 completion 快测(与全测同角色覆盖)
+python3 team/team-ops/checkup.py --full-routing  # 624 次 completion 全测(显式、昂贵)
 ```
 → 出"该治理什么"报告(空/薄描述、稳定混淆、磁铁角色)→ 据报告走 [`methodology/STEWARDSHIP.md`](methodology/STEWARDSHIP.md)。
 
@@ -60,6 +61,6 @@ python3 team/team-ops/checkup.py --no-run        # 只审计,不打 LLM(proxy �
 ## 核心原则
 
 1. **owns 已退役,全原生**:边界 = `description` 文本,不加结构字段(见 [[routing-surface-is-description-owns-retired]] / `methodology/binding.md`)。
-2. **措辞是噪声,合并是杠杆**:`checkup.py --repeat` 过噪声;稳定混淆 → 先想合并,sharpen 次选。
+2. **措辞是噪声,合并是杠杆**:`checkup.py --full-routing` 才测稳定混淆;日常不默认烧 624 次。
 3. **工具是工具,不是文档里的 bash**:节点动作经 `team-ops-mcp` 暴露成 typed 工具(R1),agent 不再从 prose 重构命令。
 4. **复用而非吞并**:harness 知识引用不抄;开源节点工具只 wrap 不重造。

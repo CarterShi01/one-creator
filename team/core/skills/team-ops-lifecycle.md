@@ -65,7 +65,9 @@ metadata:
 - **`git push` 主干留宿主**(容器拿不到 push 凭证);CC 手 subagent 由各手 pull 后自刷新,不归你。
 
 ## 8. 验证 / 体检
-- `team_checkup("roster")` —— 审计 + 路由混淆矩阵(角色是否重叠、设计对不对)。
+- `team_checkup("roster")` —— 26 次 LLM 快测;与全测覆盖同一批角色,先看明显路由回归。
+- `team_checkup("roster-full")` —— 208 题×3 轮=624 次 LLM;仅在合并/重切角色前后确认稳定混淆时显式跑。
+- 两套 probe 当前都只覆盖 26 个有标注角色;新 profile 未加标注题前,不能把全测通过当作它已被验证。
 - `team_checkup("resource")` —— 资源治理(孤儿/缺描述/重复/scope 膨胀)。
 - 混淆/重叠高 → 回第 5 站收紧 description 或合并角色(**靠边界区分度,别靠措辞**)。
 - **skill 质量**是独立一条线(不进 checkup):装上某 skill 是否真提升任务表现 → skill-creator eval / promptfoo(`ecosystem-glue-plan` ⑧;装时 人工评审)。

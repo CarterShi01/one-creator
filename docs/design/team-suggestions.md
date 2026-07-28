@@ -41,7 +41,7 @@ team-builder(LLM 判断,产)  →  写台账 .oc-suggestions.json  →  gen-port
 | 维度 | 创始人问的话 | 用什么查 |
 |---|---|---|
 | **D1 完整性** | 缺人吗?有冗余/空转吗?| 缺口(`team_project_context` 看项目要干的活有没有人)+ 冗余(checkup usage 0派工 / resource 孤儿)|
-| **D2 边界** | 谁和谁分不清?谁吸走别人的活?描述清楚吗?| `team_checkup("roster")`(稳定混淆/磁铁/空薄描述)|
+| **D2 边界** | 谁和谁分不清?谁吸走别人的活?描述清楚吗?| `team_checkup("roster")` 快测;`roster-full` 才判稳定混淆/磁铁 |
 | **D3 装备** | 该装的装了?重复 skill 该合?配得对?| `team_checkup("resource")`(重复/缺描述)+ 座位匹配判断 |
 | **D4 编制/scope** | division 平衡吗?某项目 scope 膨胀吗?| division 分布 + checkup resource(scope 膨胀)|
 | **D5 执行** | 手够吗?活派给对的手了?项目 squad 够用?| `team_hands()` + `team_project_context()` |

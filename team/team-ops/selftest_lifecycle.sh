@@ -51,12 +51,14 @@ sec "站7 装/部署 — install-team prune 机制存在(下线=删→自动移�
 grep -qE "rmtree|os.remove" team/materialize/install/install-team.sh && ok "install-team 有 prune(声明里没有→删运行时)" || no "install-team 无 prune"
 
 sec "站8 验证/体检 — checkup 各模式 + promptfoo 登记"
+python3 team/team-ops/checkup.py --help 2>&1 | grep -q -- "--full-routing" && ok "checkup --help 只显示成本分档" || no "checkup --help 异常"
+python3 team/team-ops/checkup.py 2>&1 | grep -q "默认零 LLM" && ok "checkup 裸跑默认零 LLM" || no "checkup 裸跑不应触发路由评测"
 python3 team/team-ops/checkup.py --no-run >/dev/null 2>&1 && ok "checkup --no-run(审计+资源治理)PASS" || no "checkup --no-run 失败"
-python3 team/team-ops/checkup.py --no-run --usage 2>&1 | grep -q "运行用量" && ok "checkup --usage 跑到用量段(真值或降级)" || no "checkup --usage 未跑用量段"
+python3 team/team-ops/checkup.py --usage 2>&1 | grep -q "运行用量" && ok "checkup --usage 跑到用量段(真值或降级)" || no "checkup --usage 未跑用量段"
 grep -q "name: promptfoo" team/core/resources.yaml && ok "promptfoo(skill 质量 eval)已登记真相源" || no "promptfoo 未登记"
 
 sec "站9 维护/下线 — 用量信号 + 下线语义(disable/删)"
-python3 team/team-ops/checkup.py --no-run --usage 2>&1 | grep -qE "0 派工|board 不可达" && ok "用量段产出 0派工候选 或 优雅降级" || no "用量段异常"
+python3 team/team-ops/checkup.py --usage 2>&1 | grep -qE "0 派工|board 不可达" && ok "用量段产出 0派工候选 或 优雅降级" || no "用量段异常"
 grep -q "下线 = disable 或 删" team/team-ops/methodology/STEWARDSHIP.md && ok "STEWARDSHIP 写清下线=disable或删" || no "STEWARDSHIP 缺下线语义"
 
 sec "team-ops-mcp — 工具集 == 节点 == 注册(R1 一致性不变式)"

@@ -42,7 +42,7 @@
 5. **写/取 → as-code**:用 file 工具改 `roster.yaml` + `roles/<role>.md` + `resources.yaml`(边界写进 description)。
 6. **vet**(第三方):`team_vet(target, kind)`(未装扫描器→人工 checklist)。
 7. **落地**:`team_apply("<msg>")`(= 提交 team/ + 脑侧部署,立即生效)。push 主干留创始人。
-8. **验证/体检**:`team_checkup("roster")`(路由混淆)/ `team_checkup("resource")`(资源治理)。
+8. **验证/体检**:`team_checkup("resource")`(零 LLM)→ `team_checkup("roster")`(26 次快测);只有要确认稳定混淆时才显式 `team_checkup("roster-full")`(624 次)。报告必须看 probe 覆盖率,未覆盖角色不能宣称已验证。
 9. **维护/合并/下线**:`team_checkup("usage")` + 照 `team-ops/methodology/STEWARDSHIP.md`。
 > 每站怎么调、判据、验证点 → 见 `team-ops-lifecycle` 决策剧本。**优先调 team_* 工具,别手敲 bash。**
 

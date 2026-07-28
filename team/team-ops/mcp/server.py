@@ -90,18 +90,21 @@ def team_vet(target: str, kind: str = "skill") -> dict:
 def team_checkup(mode: str = "resource") -> dict:
     """团队体检(横切治理):查结构债,出"该治理什么"报告。
 
-    mode: "resource"(孤儿/缺描述/重复描述/scope 膨胀,静态、零 LLM、最快)
-          / "roster"(角色描述质量 + 路由混淆矩阵,需 cli-proxy)
+        mode: "resource"(孤儿/缺描述/重复描述/scope 膨胀,静态、零 LLM、最快)
+              / "roster"(26 次 LLM 路由快测,需 cli-proxy)
+            / "roster-full"(624 次 LLM 完整稳定混淆评测,昂贵、显式使用)
           / "usage"(对 kanban board 聚合派工量/0 派工角色,需 board)。
     据报告走 methodology/STEWARDSHIP.md 的加/改/合/下线纪律。
     """
     if mode == "resource":
-        return _run(["python3", CHECKUP, "--no-run"], timeout=120)
+        return _run(["python3", CHECKUP], timeout=120)
     if mode == "roster":
-        return _run(["python3", CHECKUP, "--repeat", "3"], timeout=300)
+        return _run(["python3", CHECKUP, "--routing"], timeout=180)
+    if mode == "roster-full":
+        return _run(["python3", CHECKUP, "--full-routing"], timeout=900)
     if mode == "usage":
-        return _run(["python3", CHECKUP, "--no-run", "--usage"], timeout=120)
-    return {"ok": False, "error": f"mode 必须是 resource/roster/usage,收到 {mode!r}"}
+        return _run(["python3", CHECKUP, "--usage"], timeout=120)
+    return {"ok": False, "error": f"mode 必须是 resource/roster/roster-full/usage,收到 {mode!r}"}
 
 
 @mcp.tool()

@@ -12,12 +12,12 @@
 
 | # | 步骤 | 来源层 |
 |---|---|---|
-| 1 | **查重叠**:跑 `python3 team/team-ops/checkup.py` 看现稳定混淆;读相近角色 description | 【原生 checkup】+【复用 harness Phase 3-0 去重逻辑】 |
+| 1 | **查重叠**:先跑 `checkup.py --routing` 快测;确需稳定混淆证据再跑 `--full-routing`;读相近角色 description | 【原生 checkup】+【复用 harness Phase 3-0 去重逻辑】 |
 | 2 | **过 4 轴**:专业性/并行性/上下文/复用性——真该独立,还是并进现有角色? | 【复用】`reference/harness/.../agent-design-patterns.md` 4 轴表(原样) |
 | 3 | **写区分度够的 description**:一句话谁做什么 + 边界(`【交付物】/【不做】`),别和邻居含糊 | 【复用】`skill-writing-guide.md`(pushy/具体)·【绑定】对象=roster.description |
 | 4 | **选协作模式**:它进哪个拓扑(Pipeline/Producer-Reviewer/…)?定 `spawn` + 在描述里写交接 | 【绑定】[`patterns.md`](patterns.md) |
 | 5 | **落 roster + regen**:roster.yaml 加一行 → `python3 team/scripts/gen-profiles.py` | 【原生】 |
-| 6 | **验证无新重叠**:`checkup.py --repeat 3`,确认没引入新的稳定混淆 | 【原生 checkup】 |
+| 6 | **验证无新重叠**:`checkup.py --full-routing`,确认没引入新的稳定混淆 | 【原生 checkup】 |
 | 7 | **记一句为什么**:append 到本文件末「变更记录」 | 【复用 harness Phase 7 change-log】 |
 
 ## 纪律 2 · 改角色(含 sharpen 描述)
@@ -26,7 +26,7 @@
 |---|---|---|
 | 1 | 改 roster.yaml 的 `description`(或 spawn/skills) | 【原生】 |
 | 2 | `gen-profiles.py` regen | 【原生】 |
-| 3 | **改完必测**:`checkup.py --repeat 3` 比对改前 acc 均值——**别靠感觉**(措辞效应常在噪声内) | 【原生 checkup】·【绑定】with/without 对照 |
+| 3 | **改完必测**:`checkup.py --full-routing` 比对改前 acc 均值——**别靠感觉**(措辞效应常在噪声内) | 【原生 checkup】·【绑定】with/without 对照 |
 | 4 | 若没过噪声(改前改后均值在 ±std 内)→ **这条措辞改无效,回退或转纪律 3 合并** | 【改造:本会话教训】 |
 | 5 | 记一句为什么 | 【复用 Phase 7】 |
 
@@ -36,17 +36,18 @@
 
 | # | 步骤 | 来源层 |
 |---|---|---|
-| 1 | `checkup.py --repeat 5` 锁定稳定混淆对 / 磁铁(过噪声的真信号) | 【原生 checkup】 |
+| 1 | `checkup.py --full-routing --repeat 5` 锁定稳定混淆对 / 磁铁(过噪声的真信号) | 【原生 checkup】 |
 | 2 | 对每个稳定对,过 **4 轴**重判:它俩**本就该是一个角色**吗?(差别只剩一个域 = 倾向合并) | 【复用 harness 4 轴】 |
 | 3 | 合并:删一个角色、把交付物并进保留者的 description;或重切:把边界在描述里写死 | 【原生 roster】·【复用 harness 去重表的"完全包含→复用/部分→一般化"】 |
-| 4 | regen + `checkup.py --repeat 5`:确认该稳定混淆**消失**(降的是结构混淆,非噪声) | 【原生】 |
+| 4 | regen + `checkup.py --full-routing --repeat 5`:确认该稳定混淆**消失**(降的是结构混淆,非噪声) | 【原生】 |
 | 5 | 大改(删/并角色)→ 记进项目 ADR(`docs/adr`)不只本文件,因为它改团队编制 | 【复用 Phase 7】 |
 
 ## 纪律 4 · 定期体检(Phase 0,建议每次大改后 / 月度)
 
 ```
-python3 team/team-ops/checkup.py --repeat 5
-python3 team/team-ops/checkup.py --no-run --usage   # 加读 board:真实派工量 + 0 派工角色(动态下线候选)
+python3 team/team-ops/checkup.py                     # 静态审计,零 LLM
+python3 team/team-ops/checkup.py --full-routing      # 624 次完整路由评测,按需显式跑
+python3 team/team-ops/checkup.py --usage             # 加读 board:真实派工量 + 0 派工角色(零 LLM)
 ```
 读报告:① 审计(空/薄描述)② 资源治理(孤儿/重复)③ **运行用量(per-role 派工量 + 0 派工候选)** ④ 路由健康(acc±std)⑤ **稳定混淆 + 磁铁**。
 > 用量(`--usage`)= STEWARDSHIP 的**动态**信号(读 kanban board,零依赖,ecosystem-glue-plan ⑨),补静态"孤儿"缺的运行维度;判退役/合并先看它。
