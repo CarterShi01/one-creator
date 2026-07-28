@@ -1,17 +1,24 @@
 ---
 doc: design-overview
-title: "OC Cockpit 设计总览 — 四正交频道 · 两条数据流 · bus 定义 · 构建路径"
-status: living
-date: 2026-07-25
+title: "历史设计总览 — 四频道与 bus 时代(已由隧道/生命周期/Task Plane 取代)"
+status: superseded
+date: 2026-07-28
+superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/task-plane.md"
 ---
 
 # OC Cockpit 设计总览
 
-> **产品重构提案(2026-07-27)**:当前五频道实现正在评估从“数据频道平铺”演进为
-> “收件箱 / 运行 / 记录 / 地图 + 全局意图栏”。设计见
+> ⚠️ **历史设计档,不得当现行架构。** bus 已由 ADR 0072 的 tailnet 隧道取代;四/五频道顶层
+> 已由“收件箱 / 运行 / 记录 / 地图”取代;运行对象再由 ADR 0077 冻结为 A2A Task。
+> 当前产品面见 [`PRODUCT-DESIGN.md`](PRODUCT-DESIGN.md),实施见
+> [`PRODUCT-EXECUTION-PLAN.md`](PRODUCT-EXECUTION-PLAN.md),系统权威见 one-creator
+> `docs/design/task-plane.md`。下文仅保留历史背景。
+
+> **当前产品设计**已从“数据频道平铺”演进为
+> “收件箱 / 运行 / 记录 / 地图 + Task Plane + 全局意图栏”。设计见
 > [`PRODUCT-DESIGN.md`](PRODUCT-DESIGN.md),分阶段执行与跨仓边界见
-> [`PRODUCT-EXECUTION-PLAN.md`](PRODUCT-EXECUTION-PLAN.md)。两篇目前均为 `proposed`,
-> 在接受前不覆盖 one-creator 的概念 canon 与本文记载的现行实现。
+> [`PRODUCT-EXECUTION-PLAN.md`](PRODUCT-EXECUTION-PLAN.md)。两篇均为 current;one-creator
+> Task Plane 仍是系统级权威。
 
 > **这份文档是什么**:`oc-cockpit` 是**实现仓库**(装两个服务)。设计**权威在 one-creator**——
 > 本文不重述 ADR 的推理,而是把散落在权威里的结论收成一个**完整故事**,让打开本仓库的人一眼看懂

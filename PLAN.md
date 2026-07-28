@@ -1,8 +1,9 @@
 ---
 doc: plan
-title: "OC Cockpit 执行计划 — 两条流、里程碑、契约、机器边界"
-status: draft
-date: 2026-07-25
+title: "历史执行计划 — bus/M0-M6(已由生命周期 P0-P7 计划取代)"
+status: superseded
+date: 2026-07-28
+superseded_by: "docs/PRODUCT-EXECUTION-PLAN.md"
 authority:
   - "one-creator: docs/design/opc-cockpit.md"
   - "one-creator: docs/adr/0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md"
@@ -12,6 +13,10 @@ authority:
 ---
 
 # OC Cockpit 执行计划
+
+> ⚠️ **历史计划,不要继续按本文施工。** bus 已退役、五频道已重组、P0-P6 已落地,
+> Task Plane 迁移作为 P7 进入 [`docs/PRODUCT-EXECUTION-PLAN.md`](docs/PRODUCT-EXECUTION-PLAN.md)。
+> 本文只用于理解 M0–M6 的来路。
 
 ## 0. 这份文档是什么
 

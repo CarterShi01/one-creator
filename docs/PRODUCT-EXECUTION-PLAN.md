@@ -1,11 +1,12 @@
 ---
 doc: product-execution-plan
-title: "OC Cockpit 产品重构执行计划 — 从五频道看板到意图生命周期界面"
-status: proposed
-date: 2026-07-27
+title: "OC Cockpit 产品执行计划 — 生命周期界面(P0–P6 已落地)+ Task Plane(P7 待实施)"
+status: current
+date: 2026-07-28
 design: "PRODUCT-DESIGN.md"
-branch: "work/intent-lifecycle-redesign"
-worktree: "../oc-wt-intent-lifecycle"
+task_authority: "one-creator: docs/design/task-plane.md + ADR 0077"
+branch: "per-phase worktree"
+worktree: "do not reuse the completed intent-lifecycle worktree"
 ---
 
 # OC Cockpit 产品重构执行计划
@@ -13,11 +14,13 @@ worktree: "../oc-wt-intent-lifecycle"
 ## 0. 实施原则
 
 1. **先重组产品,再补能力。** 第一阶段只重排现有页面与入口,用真实现有数据验证 IA,不先造 Run 系统。
-2. **先契约,后组件。** LLM 输出、命令草案、Run 与回执都先有 discriminated union,前端不解析散文猜状态。
+2. **先契约,后组件。** LLM 输出、命令草案、Task 与回执都先有 discriminated union,前端不解析散文猜状态。
 3. **先投影,不持真相。** 能由既有 snapshot/card/event 确定性派生的就在 panel 投影;不能派生就停下回源头补。
 4. **每阶段可独立验收。** 不等待 Runs/Records 全部建成才验证新 Shell 与双层咨询。
 5. **写动作必须显式确认。** LLM 只编译草案,确定性 validator 与私域工具才执行。
 6. **不在本分支修改 `one-creator`。** 发现跨仓缺口先记录接口需求,另开 one-creator brief/分支。
+7. **A2A core 不在本仓镜像发明。** Cockpit 只定义人分辨率 TaskProjection;私域输入契约镜像
+  one-creator 生成物,OC extension 字段/状态映射不得在 Panel 自创。
 
 ## 1. 仓库责任
 
@@ -25,7 +28,7 @@ worktree: "../oc-wt-intent-lifecycle"
 
 ```text
 oc-cockpit/
-  contract/   人分辨率交互 / Run / Receipt 投影契约
+  contract/   人分辨率交互 / Task / Receipt 投影契约
   panel/      本地 LLM · 分诊 · 草案编译 · 隧道调用 · read-model
   web/        Shell · 页面 · Intent Rail · 交互状态
   gateway/    原则上不动;仅在明确需要开放既有私域路由时改 allowlist
@@ -41,6 +44,8 @@ one-creator/
   project/    project 权威声明
   team/       team 权威声明
   memories/   runlog / memory 正文与上浮门
+  task/       A2A Task 协议/extension/materialize
+  infra/      task-backend provider 与健康
 ```
 
 ## 2. 里程碑总览
@@ -54,6 +59,7 @@ one-creator/
 | P4 | Runs read-model 与派/控 | **P4A–P4D 已实现** | 只读投影 Hermes;单卡可确认落板;依赖邻域可深链 |
 | P5 | Records 与记忆接缝 | **P5A–P5C 已实现;全局上浮门延期** | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | **只读 baseline 已实现** | 服务端按 scope 编译,手机三项底栏 |
+| P7 | Task Plane consumer migration | **跨仓;P0 架构已冻结** | tasks-first、runs fallback、旧深链兼容、partner 无泄漏 |
 
 当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
 分支提交(`9f0d24e`);P4B 运行页已提交(`66df345`);P4C 已提交(`270cef0`)。
@@ -63,6 +69,7 @@ P5A 权威 Records 索引与 P5C 终态 Run 回执已在 one-creator 分支重�
 memory 回执反链原 Run”。没有建立本地数据库、第二套看板或 runlog 正文仓。
 P6 已实现 partner 独立账号、服务端 project scope、snapshot 快答与手机三项底栏;partner mutation/
 私域 profile 咨询保持 fail-closed,等待未来显式审批/授权契约,不借 founder 工具面直接应用。
+P7 当前只完成架构冻结文档;`contract/run.ts`、Runs UI 与生产快照仍是现行兼容实现,尚未改代码。
 
 ## 3. P0 — 契约先行
 
@@ -320,11 +327,11 @@ web/src/components/IntentComposer.tsx  复用字段控件,不平行再造一套
 3. 写项目记忆 → 必须选已知 project slug → 回执带 memory ref。
 4. 新建 team role 的非法 YAML → panel 早失败或私域回滚,前端不得显示成功。
 
-## 7. P4 — Runs discovery 与实现
+## 7. P4 — Hermes Runs discovery 与实现(已上线兼容基线)
 
-> **边界先于 discovery**:`card_id` / `run_id` / `task_events` 均指 Hermes kanban 既有真相。
+> **ADR 0077 后的定位:**`card_id` / `run_id` / `task_events` 均是 Hermes backend 既有真相。
 > P4 只建 `RunProjection`,不创建 Cockpit-owned card/run 状态机。若未来需要跨系统持久 Operation,
-> 源头契约必须进 one-creator;本仓只持人分辨率交互类型。
+> 该对象现已由 one-creator Task Plane 承接;P4 保留为 P7 的 legacy/fallback 基线。
 
 ### 7.1 先回答四个事实问题
 
@@ -502,7 +509,84 @@ Run 默认只显示当前节点 + 一个主动作
 - Intent Rail 展开覆盖完整视口;收起按钮抬到底栏上方。
 - TopBar 收成焦点 + 状态,omnibox 退出手机常驻位;390/480px 有布局与视觉门。
 
-## 10. 测试矩阵
+## 10. P7 — Task Plane consumer migration
+
+> 私域实施权威与完整 Phase 见 one-creator
+> `docs/briefs/task-plane-spec-and-implementation-plan.md`。本节只管 Cockpit 消费侧。
+
+### P7.0 前置(阻塞)
+
+- one-creator `BrainSnapshot.tasks` 契约与 fixture 已发布;
+- Task Store/policy 已有 self/peer happy path;
+- partner scope 能在私域/Panel 入口用 `projectRef` 判定;
+- tasks 源的 null/empty 语义已冻结。
+
+前置未齐时只保留现有 Runs,不得用前端 fixture 冒充 Task Plane 上线。
+
+### P7.1 Dual contract
+
+目标文件:
+
+```text
+contract/task.ts                 TaskProjection / TaskSource / TaskStatus / NextAction
+contract/snapshot.ts             BrainTaskRecord + tasks?
+contract/cockpit.ts              tasks:null|[]|items,保留 runs
+panel/src/tasks.ts               私域 A2A Task → 人分辨率纯投影
+panel/src/project.ts             仅装配,不再塞 Task 状态逻辑
+panel/src/smoke.ts               正负例
+```
+
+纪律:
+
+- A2A state 与 OC substate 分字段,不扩 enum;
+- `TaskProjection.id` 是 opaque string,Web 不解析;
+- backend refs 是 discriminated union;默认不要求 Hermes;
+- tasks 与 runs 同时存在时不合并,避免同一 Hermes 工作双份;
+- tasks 缺席才 fallback runs;`null` 仍是未知,不是空。
+
+### P7.2 Task-first Panel + partner scope
+
+- founder 获取全部获准 Task metadata;
+- partner Task = `projectRef ∈ account.projects ∩ exposure=public`;
+- partner 删除 constraints 私域细节、backend native refs、内部 Agent/Infra refs与 Artifact 正文;
+- 无权 Task 与不存在统一 not-found;
+- `/api/ask` 的 snapshot context 只吃已 scope 的 TaskProjection。
+
+### P7.3 Web migration
+
+```text
+RunsDomain.tsx  → 页面名仍“运行”,props 改 TaskProjection
+RunDetail.tsx   → 新 TaskDetail;旧组件暂留 legacy fallback
+run-key.ts      → taskKey(opaque id);旧 board:card parser 保留
+Shell.tsx       → tasks-first 路由
+RunDraft/Receipt → TaskDraft/Receipt;兼容旧 wire 至私域切换
+```
+
+列表默认显示 title/state/substate/holder/assigned Agent/nextAction。详情显示 objective/success/
+constraints/Artifact/Record。只有 Hermes backend 才显示 Card/DAG/Run 二级区。
+
+### P7.4 URL 与回执兼容
+
+```text
+新:?v=task&task=<opaque-id>
+旧:?v=run&run=<board>:<card_id>
+```
+
+- 旧 URL 经 legacy adapter 打开等价 Task detail;
+- 新 Records target 用 `task://`;Hermes 证据保留 `kanban://...#run-*`;
+- `RunReceipt.card_ids` 在私域新接口稳定前不得先删。
+
+### P7.5 退役门
+
+只有同时满足才停出 `runs`:
+
+1. 核心机连续观察窗口内 tasks 源无降级;
+2. Web/Panel/partner E2E 不再请求 runs-only 路径;
+3. 旧深链仍由独立 legacy resolver 支持;
+4. Records/Memory 已以 task receipt 为系统级结果;
+5. 有一键恢复 runs projection 的发布回滚点。
+
+## 11. 测试矩阵
 
 ### Type / lint / build
 
@@ -525,20 +609,22 @@ Panel 与 gateway 按各自 package 的现有 `tsc`/smoke 命令执行;不要从
 4. Intent Rail 自动/快照/两类咨询模式。
 5. change draft 未确认不发请求。
 6. readonly 字段负例真的 400。
-7. Run holder 四态 + unknown 负例。
+7. Task A2A state + OC substate + holder + unknown 负例。
 8. 窄屏 drawer/bottom sheet 不遮主动作。
+9. tasks missing→runs fallback,tasks present→不重复。
+10. partner secret marker 不出 Task JSON/LLM prompt/Artifact refs。
 
 ### 视觉基线
 
 保留最少一张:
 
 ```text
-inbox queue / runs list / run detail / map object / intent rail expanded / narrow
+inbox list / task list / task detail / Hermes backend detail / map object / intent rail expanded / narrow
 ```
 
 只在结构稳定后更新基线;探索期不要用大量截图锁死尚未定稿的排版。
 
-## 11. 发布与回滚
+## 12. 发布与回滚
 
 ### 分支期
 
@@ -552,14 +638,16 @@ inbox queue / runs list / run detail / map object / intent rail expanded / narro
 2. 用真实隧道验证快照直答与两个 profile 咨询。
 3. P3 至少跑一个真实 goal 变更和一个 readonly 拒绝。
 4. P4/P5 若跨仓依赖未落地,保持明确空态,不得 fixture 冒充生产能力。
+5. P7 必须先核心机 Task Plane/Brain MCP,后 Panel,最后 Web;逆序会让前端读到不存在的契约。
 
 ### 回滚
 
 - 页面 IA 与 Intent Rail 可通过 revert 对应阶段提交回滚。
 - 契约新增保持向后兼容直到旧消费者下线。
 - 不做双写迁移,因为 Cockpit 不持业务真相。
+- P7 可独立关闭 tasks-first 回到 runs fallback;不得回滚/删除已产生的 Task authority 数据。
 
-## 12. 首个实施切片
+## 13. 历史首个实施切片(P0–P2,已完成)
 
 批准设计后,第一刀只做 **P0 + P1 + P2 的薄切片**:
 
@@ -575,3 +663,15 @@ inbox queue / runs list / run detail / map object / intent rail expanded / narro
 - 四域退入地图后,用户是否仍能快速找到原始上下文。
 
 三个假设未被真实使用验证前,不进入 P3/P4。
+
+## 14. 下一实施切片(P7.1)
+
+只做 dual contract + fixture + Panel `buildTasks()` + smoke,**不改页面**:
+
+1. 镜像 one-creator 已发布的 BrainTaskRecord;
+2. 钉 TaskProjection/null-empty/state/substate/ref 负例;
+3. partner scope 在 JSON 边界证明不泄漏;
+4. 保持现有 Runs UI 全绿。
+
+这一步能在零用户界面风险下证明协议是否足够;若必须靠 Panel 猜 Task 状态或私建字段,立即停回
+one-creator 修源头契约。

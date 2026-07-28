@@ -1,16 +1,18 @@
 ---
 doc: product-design
-title: "OC Cockpit 产品重构提案 — 收件箱 / 运行 / 记录 / 地图 + 全局意图栏"
-status: proposed
-date: 2026-07-27
+title: "OC Cockpit 产品设计 — 收件箱 / 运行 / 记录 / 地图 + Task Plane + 全局意图栏"
+status: current
+date: 2026-07-28
 authority:
   - "one-creator: CLAUDE.md"
   - "one-creator: docs/design/concept-hierarchy.md"
   - "one-creator: docs/design/opc-cockpit.md"
   - "one-creator: docs/design/cockpit-consult-plane.md"
   - "one-creator: docs/design/command-surface.md"
+  - "one-creator: docs/design/task-plane.md"
   - "one-creator: docs/adr/0072-cross-domain-tunnel-replaces-bus-as-primary-path.md"
   - "one-creator: docs/adr/0076-area-goal-two-horizons-content-domains-gap-cards.md"
+  - "one-creator: docs/adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md"
 execution: "PRODUCT-EXECUTION-PLAN.md"
 ---
 
@@ -27,7 +29,8 @@ execution: "PRODUCT-EXECUTION-PLAN.md"
 5. 哪些实现属于 `oc-cockpit`,哪些必须留在 `one-creator` 的私域真相层。
 
 本文**不新增业务真相源**,不修改 one-creator 的概念层级,也不把 Cockpit 变成新的编排器。
-在本提案被接受前,现行权威仍是上方 `authority` 所列文档。
+P0–P6 已实施;Task Plane(P7)架构已冻结、运行代码尚未实施。系统权威仍是上方
+`authority` 所列 one-creator 文档,本仓只定义人分辨率产品与消费契约。
 
 ## 1. 问题不是样式,而是产品结构
 
@@ -73,7 +76,7 @@ execution: "PRODUCT-EXECUTION-PLAN.md"
 
 ```text
 收件箱 Inbox   系统 → 人:现在为什么找我
-运行 Runs      人 → 系统之后:正在做什么、球在谁手里
+运行 Tasks     人 → 系统之后:哪些有状态工作在推进、球在谁手里
 记录 Records   已发生:做成、改变、决定了什么
 地图 Map       上下文:目标 / 项目 / 团队 / 基础设施
 ```
@@ -154,14 +157,14 @@ P2 的 chips **只是在显示现有 `view + selection`**,不是新上下文系�
 
 需要补的不是第二套首页,而是两种关联:
 
-1. **来源关联**:这条消息属于哪个 Run;没有 Run 时属于哪个地图对象。
-2. **处理关联**:用户采取动作后,跳到对应 Run 或生成一张变更回执,而不是只把消息从本机收起。
+1. **来源关联**:这条消息属于哪个 Task;没有 Task 时属于哪个地图对象。
+2. **处理关联**:用户采取动作后,跳到对应 Task 或生成一张变更回执,而不是只把消息从本机收起。
 
 收件箱条目的主动作必须属于以下闭集:
 
 ```text
 execute   本座舱能真实执行,点击后进入预览/确认
-continue  回到产生它的 Run 继续处理
+continue  回到产生它的 Task 继续处理
 route     座舱不能执行,打开或复制专业控制面引用
 inspect   只看证据
 triage    仅本机收起/稍后,不改变事实
@@ -171,44 +174,113 @@ triage    仅本机收起/稍后,不改变事实
 
 **用户问题:**“系统正在替我做什么,下一步为什么还没发生?”
 
-运行页不做传统 Kanban。一级分组按**球在谁手里**:
+运行页的产品对象是 **A2A Task**,不做传统 Kanban。Task 可以是 Agent 自建自做、平级委派,
+也可以由 Hermes 协调;一级分组按**球在谁手里**:
 
 | 分组 | 语义 | 人是否需要介入 |
 |---|---|---|
 | 等我 | 缺决定、授权或输入 | 是 |
-| 系统执行中 | agent / workflow 正在推进 | 否 |
+| Agent 执行中 | Hermes / CC / Codex / workflow 等正在推进 | 否 |
 | 等待外部 | 合作伙伴、第三方或另一台机器持球 | 通常否 |
 | 失速 | 超过预期时间没有真实事件 | 可能 |
 
 列表项只展示:
 
 ```text
-一句目标 · 当前节点 · 持球者 · 最后真实事件 · 下一预期 · 是否缺人
+一句目标 · A2A 状态/substate · 持球者 · assigned Agent · 下一动作 · 结果/证据
 ```
 
-#### Run 详情
+#### Task 详情
 
 ```text
-标题 / 状态 / 发起者 / 发起时间
+标题 / A2A 状态 / 发起者 / assigned Agent / context
 
 为什么做       关联目标与成功判据
-当前在哪       当前节点 + 持球者 + 已等待多久
-下一步         下一节点及其真实依赖
-边界           明确禁止做什么 / 预算 / 审批要求
+当前在哪       持球者 + substate + 已等待多久
+下一步         NextAction + 原生工作面
+边界           constraints / 授权要求
 
-✓ 前一节点     ● 当前节点     ○ 下一节点
-
-事件时间线     只列有证据的状态变化
-证据           card / run / commit / report / external ref
+Artifact       Task 正式产物或外部引用
+事件时间线     只列 Task authority 的有序真实事件
+证据           task / artifact / record / backend evidence
 动作           继续 / 补信息 / 取消 / 改向 / 路由
 ```
 
-Graph Engineering 在这里的落点是**当前节点附近的关键路径**,不是把整张 DAG 画满屏:
+#### Backend detail
+
+Task 默认不暴露 Card/Run/DAG。仅当 `backendRef=infra://hermes-kanban` 时提供“查看 Hermes
+执行图”,进入 Hermes WebUI;代码/终端、知识和领域细节分别去 CC/Codex、Notebook/Obsidian、
+Idea Factory 等原生工作面。
+
+Graph Engineering 只在 backend detail 落**当前节点附近的关键路径**,不把整张 DAG 画满屏:
 
 - 节点必须有输入、输出、状态和证据。
 - 边必须代表真实数据依赖;不传数据就不画边。
 - verifier 与客观锚点作为节点证据展示,不靠 agent 自报“已完成”。
 - 默认只画前一节点 / 当前节点 / 下一节点;完整图放到二级视图。
+
+#### TaskProjection 目标契约(P7)
+
+```ts
+type A2ATaskState =
+  | "TASK_STATE_UNSPECIFIED"
+  | "TASK_STATE_SUBMITTED"
+  | "TASK_STATE_WORKING"
+  | "TASK_STATE_INPUT_REQUIRED"
+  | "TASK_STATE_AUTH_REQUIRED"
+  | "TASK_STATE_COMPLETED"
+  | "TASK_STATE_FAILED"
+  | "TASK_STATE_CANCELED"
+  | "TASK_STATE_REJECTED";
+
+type TaskExecutionProjection =
+  | { kind: "direct" }
+  | { kind: "backend"; backend: Ref; surface?: Ref; nativeEvidence: Ref[] }
+  | { kind: "unknown" };
+
+type AssignedAgentProjection =
+  | { state: "known"; ref: Ref }
+  | { state: "unknown" };
+
+type CoordinatorProjection =
+  | { state: "known"; ref: Ref }
+  | { state: "none" }
+  | { state: "unknown" };
+
+interface TaskProjection {
+  id: string;                    // opaque;Web 不解析
+  context_id: string | null;
+  title: string;
+  objective?: string;
+  project: Ref;
+  goals: Ref[] | null;
+  state: A2ATaskState;
+  substate?: "queued" | "waiting-dependency" | "dependency-failed" | "stalled" | "waiting-agent" | "waiting-backend" | "waiting-external" | "unknown";
+  holder: "human" | "agent" | "external" | "none" | "unknown";
+  assigned_agent: AssignedAgentProjection;
+  coordinator: CoordinatorProjection;
+  success: string[] | null;
+  constraints: string[] | null;
+  next_action?: {
+    actor: "human" | "agent" | "external";
+    label: string;
+    guide: string;
+    command?: { name: string; args: Record<string, unknown> };
+    surface?: Ref;
+  };
+  artifacts: Ref[] | null;
+  evidence: Ref[];
+  updated_at: string | null;
+  execution: TaskExecutionProjection;
+}
+```
+
+- `CockpitSnapshot.tasks:null` = Task 源未知/不可达;`[]` = 已查询且确认没有 Task。
+- `success/artifacts/goals:null` = 源未知;`[]` = 权威确认没有。字段不以缺席偷渡未知。
+- `coordinator.state=none` = 明确无主/平级;`unknown` = 拿不到,二者不可合并。
+- `execution.kind=direct` = 合法无 backend;`unknown` = 拿不到,两者不可合并。
+- `stalled` 只能由 Brain Task runtime/backend adapter 按权威阈值发出,Panel 不按时间自行猜。
+- Partner projection 可删除 context/constraints/agent/backend native detail;Web 不承担权限裁剪。
 
 ### 4.3 记录
 
@@ -230,11 +302,11 @@ Graph Engineering 在这里的落点是**当前节点附近的关键路径**,不
 - **记忆** = 哪些结论应影响未来跨任务决策,有界精选。
 - 记录可建议“沉淀为记忆”,但不能自动把所有过程灌进注入层。
 
-**可用性边界:**P5A/P5B 已落 metadata-only 权威索引:one-creator 保存 receipt id/type/time/actor/outcome
+**现行可用性边界:**P5A/P5B 已落 metadata-only 权威索引:one-creator 保存 receipt id/type/time/actor/outcome
 与语义引用,Cockpit 跨刷新只读投影;浏览器 sessionStorage 仍不是历史真相。它不等于 runlog:
 回答、卡片、result 与记忆正文继续留在原系统。当前已覆盖回答、声明应用、Run 落卡与
-Hermes `task_runs` 终态回执。completed Run 可生成 project memory 候选,但正文必须由人填写并确认;
-memory 回执只用 `records://` 反链来源,不把 Run 正文复制进记忆或 Records。
+Hermes `task_runs` 终态回执。Task Plane 迁移后,Task terminal receipt 才是系统级结果;Run receipt
+保留为 backend evidence。completed Task 可生成 project memory 候选,但正文必须由人填写并确认。
 
 ### 4.4 地图
 
@@ -252,7 +324,7 @@ memory 回执只用 `records://` 反链来源,不把 Run 正文复制进记忆�
 对象一句话
 当前 gap
 与其他索引的关系
-相关 Runs
+相关 Tasks
 相关消息
 最近回执
 相关记忆指针
@@ -323,8 +395,8 @@ profile 仍然只产建议。点击“按这个做”只是进入动作草案,�
 |---|---|---|
 | 问 | 解释、诊断、比较 | 快速回答 / profile 咨询 |
 | 定 | 声明目标、项目、取舍与成功标准 | area / goal / project intent |
-| 派 | 找谁、拆活、跨时间或跨手执行 | team / work / board |
-| 控 | 继续、补信息、取消、改向、路由 | run / control plane |
+| 派 | 找谁、跨时间或跨 Agent 执行 | A2A Task / `/work` |
+| 控 | 继续、补信息、取消、改向、路由 | Task / control plane |
 | 记 | 记录决定、沉淀经验 | memory / learn / runlog |
 
 自然语言不是执行协议。任何写或运行在执行前都必须渲染结构化预览:
@@ -338,7 +410,7 @@ profile 仍然只产建议。点击“按这个做”只是进入动作草案,�
 执行方     核心机
 完成判据   Tier 0/1/2 返回可信结果
 约束       不修改运行栈
-结果类型   创建 Run
+结果类型   创建 Task
 
 [确认运行] [修改]
 ```
@@ -351,7 +423,7 @@ profile 仍然只产建议。点击“按这个做”只是进入动作草案,�
 type InteractionResult =
   | { type: "answer"; source: "snapshot" | "profile"; answer: string; refs: Ref[] }
   | { type: "change_draft"; command: CommandEnvelope; patch: ChangePreview }
-  | { type: "run_draft"; command: CommandEnvelope; plan: RunPreview }
+  | { type: "task_draft"; command: CommandEnvelope; task: TaskPreview }
   | { type: "route"; command: CommandEnvelope; destination: Ref; guide: string }
   | { type: "clarify"; question: string; missing: string[] };
 ```
@@ -367,7 +439,7 @@ interface CommandEnvelope {
   desired_outcome?: string;
   success?: string[];
   constraints?: string[];
-  route: "direct" | "intent" | "consult" | "run" | "external";
+  route: "direct" | "intent" | "consult" | "task" | "external";
   requires_confirmation: boolean;
 }
 ```
@@ -388,60 +460,46 @@ private     继续按 one-creator 权威 validator 二次校验并真正写入
 硬规则:
 
 1. LLM 输出是不可信输入,必须过 discriminated union schema 与目标路径自己的权威 validator。
-2. `answer` 可直接返回;`change_draft` / `run_draft` 必须等人确认。
+2. `answer` 可直接返回;`change_draft` / `task_draft` 必须等人确认。
 3. `route` 必须解释“为什么不能在这里做”,不能伪装成执行成功。
 4. 不知道关键字段时返回 `clarify`,不得猜 slug、目标、执行方或成功判据。
 
 ## 7. 生命周期与关联
 
-### 7.1 Command 与 Hermes card/run 的边界
-
-P4/P5 所说的 `card_id` / `run_id` 是 **Hermes kanban 的既有概念**,不是 Cockpit 新建的卡与运行:
+### 7.1 Command / Task / Card / Run 的边界
 
 | 标识 | 权威 | Cockpit 的权力 |
 |---|---|---|
-| `card_id` | Hermes `kanban.db` 的 task/card | 只引用、投影、路由 |
-| `run_id` | 某张卡一次 claim 的执行租约与一致性守卫 | 只引用、投影、路由 |
-| `task_events` | Hermes append-only 执行事件 | 只读取并编译成人分辨率 |
-| `command_id` | P0–P3 仅为一次浏览器交互的临时关联 | 可生成但不持久化、不驱动执行状态 |
+| `command_id` | 浏览器一次临时交互 | 预览/确认;不驱动持久状态 |
+| `task_id/contextId` | one-creator Brain MCP Task Store(A2A) | 只引用、投影、发受控命令 |
+| `artifact_id` | A2A Task 或外部内容源 | 只展示 metadata/ref |
+| `card_id` | Hermes Kanban backend 内部 Card | 仅 backend detail/evidence |
+| `run_id` | backend 一次执行尝试 | 仅诊断/evidence |
 
-因此“运行”页不是第二块看板。它只是把 Hermes 的 card/run/event 与其他专业系统的引用编译成
-“当前节点 / 球在谁手里 / 真实依赖 / 去哪里操作”。所有状态迁移仍发生在原控制面或经 MCP 遥控原控制面。
+Cockpit 不拥有 Task Store。持久 Task 事实、终态不变、Artifact 与 backend binding 均归
+one-creator;Web/Panel 只拥有人读协议和投影。
 
-如果未来确实需要一个高于 Hermes、能跨看板 / workflow / 外部合作系统的持久 `Operation`,要拆成两层所有权:
-
-- **交互语义定义归 `oc-cockpit/contract`**:`CommandEnvelope` 如何给人预览、确认、渲染。
-- **持久事实归 one-creator**:谁在何时发起、路由到哪些源对象、结果与证据在哪。它应落 runlog/声明层或
-  源对象 correlation 字段,让 CLI、IM、手机与未来其他前端共用,而不是锁在某一个 UI 仓。
-
-把持久 Operation 放 `one-creator` 的收益是单一真相、跨入口复用、可与 kanban 事务一起审计;
-代价是核心契约演进更慢、需要私域迁移。把它放 `oc-cockpit` 的收益是产品迭代快、查询方便;
-代价是立即产生第二真相源、同步与恢复问题、并把执行事实放大到公网攻击面。故本方案选择:
-**Cockpit 定义临时交互协议,One-Creator 拥有任何持久执行事实。**
+Task 采用 A2A 生命周期:
 
 ```text
-draft
-  → validating
-  → awaiting_confirmation
-  → submitted
-      ├─ applied       即时声明变更
-      ├─ running       异步执行
-      ├─ routed        外部控制面
-      └─ failed
-  → needs_human        运行中产生中断 → 收件箱
-  → completed / canceled / failed
-  → receipt
-  → optional memory promotion
+SUBMITTED → WORKING ↔ INPUT_REQUIRED/AUTH_REQUIRED
+          → COMPLETED | FAILED | CANCELED | REJECTED
 ```
 
-一次动作需要关联以下既有标识:
+终态不可重启;重试/细化创建同 context 的新 Task。`stalled/waiting-external` 只是 OC extension
+substate,不扩 A2A enum。
+
+现行 `RunProjection` 是兼容实现:它把 Hermes ready/blocked/running Card 投成人读运行。
+Task migration 完成前继续可用;迁移后改为 `TaskProjection + backend detail`,不得双份展示同一工作。
+
+一次动作的关联目标为:
 
 ```text
-command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory_ref
+command_id → task_id → artifact/record/memory refs
+                    └→ optional backend refs(card/run/event)
 ```
 
-关联层只能保存**指针与投影**,不能复制业务正文或另建状态真相。若现有真相源没有可持久关联的位置,
-必须回 `one-creator` 补源头契约;禁止在 panel 私建数据库伪造一个“Run 真相”。
+关联层只存指针与投影,禁止 Panel 私建 Task/Run DB。
 
 ## 8. 创始人与合作伙伴
 
@@ -449,8 +507,8 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 
 | | 创始人 | 合作伙伴 |
 |---|---|---|
-| 收件箱 | 全局需要介入项 | 只显示与共享项目/Run 有关的项 |
-| 运行 | 全部运行与内部约束 | 双方承诺、当前持球者、下一步 |
+| 收件箱 | 全局需要介入项 | 只显示与授权 Task/项目有关的项 |
+| 运行 | 全部 Task 与内部约束 | 双方承诺、当前持球者、下一步 |
 | 记录 | 全部回执 | 共享决定、交付结果、证据 |
 | 地图 | 全部四索引 | 只显示授权上下文;通常隐藏全局团队/基建存量 |
 | 意图栏 | 可用全部获准动作 | 只能在授权 scope 内咨询、提交或回复 |
@@ -469,7 +527,7 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 ### 宽屏(≥1280)
 
 - 左栏 + 主区 + 可固定右侧意图栏。
-- Run 详情可同时展示关键路径与事件时间线。
+- Task 详情可同时展示 Artifact/事件;Hermes backend 可展开关键路径。
 
 ### 中屏(900–1279)
 
@@ -481,7 +539,7 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 - 底部导航只保留:收件箱 / 运行 / 地图。
 - 记录收进运行页二级入口。
 - 意图栏为全屏 bottom sheet;当前上下文 chips 固定在输入框上方。
-- 收件箱仍一次一条;Run 只显示当前节点与一个主动作。
+- 收件箱仍一次一条;Task 只显示当前状态与一个主动作。
 
 ## 10. 仓库边界
 
@@ -491,7 +549,7 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 |---|---|
 | `web/` | Shell、四页面、Intent Rail、结果渲染、响应式与可访问性 |
 | `panel/` | 本地 LLM 直答/分诊、命令草案编译、调用隧道、按接收者投影、HTTP API |
-| `contract/` | 人分辨率 read-model、InteractionResult、CommandEnvelope、Run/Receipt 投影契约 |
+| `contract/` | 人分辨率 read-model、InteractionResult、CommandEnvelope、Task/Receipt 投影契约 |
 | `gateway/` | 仍只做准入与纯转发;除非新增获准路由,不承载产品逻辑 |
 | `shared/` | 仅真正跨 panel/gateway 的准入/身份公共逻辑,不放业务编排 |
 
@@ -500,7 +558,8 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 | 所有权 | 原因 |
 |---|---|
 | area / goal / project / team 声明与校验 | 私域业务真相 |
-| kanban card / run / event 状态机 | 执行真相与单写者 |
+| A2A Task Store / policy / backend binding | 系统级工作真相与权限 |
+| kanban card / run / event 状态机 | Hermes backend 内部执行真相 |
 | brain-mcp 工具、persona/surface 闸 | 私域控制面 |
 | dumper snapshot/adapters/whitelist | 真相源读取与出境白名单 |
 | runlog / memory 正文与上浮门 | 联邦记忆真相与注入边界 |
@@ -511,7 +570,7 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 **本次产品重构的前端与公网后端都应在 `oc-cockpit`。但不能承诺所有代码永远只改这个仓。**
 
 - 页面重组、双层咨询、动作草案、现有五类 intent 的预览与提交:可全部在 `oc-cockpit` 完成。
-- 真实 Runs/Records 若现有 card/run/event 已提供足够字段,同样只做投影即可。
+- Task/Records 只消费 one-creator Task read-model;Hermes card/run/event 仅作兼容与 backend detail。
 - 若缺持久关联、运行回执或 runlog,源头增量必须进 `one-creator`;`oc-cockpit` 只消费。
 
 判断法只有一句:
@@ -525,7 +584,7 @@ command_id → intent_id / card_id / run_id / message_id / evidence_ref / memory
 - 不自研新的 agent runtime、工作流引擎、图数据库或记忆库。
 - 不把完整 DAG 变成首页视觉中心。
 - 不让本地 LLM 或咨询 profile 直接执行写操作。
-- 不为 Runs/Records 在 panel 新建业务数据库。
+- 不为 Tasks/Records 在 panel 新建业务数据库。
 - 不复制 one-creator 的 validator、权限规则与状态机;公网只做早失败和人读预览。
 - 不把合作伙伴权限实现成纯前端隐藏。
 
