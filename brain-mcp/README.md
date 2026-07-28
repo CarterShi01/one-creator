@@ -51,7 +51,7 @@ brain-mcp/
 ├── bridge/              脑侧异步桥(手↔脑)— 按方向
 │   ├── dispatch/        出向(脑→手派卡):bridge(代持 run)· oc-discuss(议事 driver)
 │   ├── sourcing/        入向(手→脑采集):reflux · oc-reflux-reflect · reverse-import · promote-learned · learn-skill
-│   └── housekeeping/    家务:housekeeping(reclaim/promote)· housekeeping_tick · lark_notify(零 token 飞书通知)
+│   └── housekeeping/    家务:housekeeping(reclaim/promote + Run 回执)· housekeeping_tick · lark_notify(零 token 飞书通知)
 ├── registry/            项目身份:project(roots→slug)· projects_registry · projects_sync(webui 视图)
 └── tests/               全部 selftest_*(跨层 layering/contract 在此根;run-selftests.sh 经 PYTHONPATH 引导)
 ```

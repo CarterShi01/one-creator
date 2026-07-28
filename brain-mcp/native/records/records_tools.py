@@ -11,6 +11,7 @@ import json
 import os
 import re
 import threading
+from contextlib import contextmanager
 
 
 SCHEMA_VERSION = 1
@@ -113,30 +114,47 @@ def _record(receipt_id, type, timestamp, actor, target_refs, outcome,
     return record
 
 
-def _read_all(path=None):
-    source = path or _path()
-    if not os.path.isfile(source):
-        return []
+def _read_handle(handle):
+    handle.seek(0)
     records = []
     try:
-        with open(source, encoding="utf-8") as handle:
-            for number, line in enumerate(handle, 1):
-                if not line.strip():
-                    continue
-                try:
-                    raw = json.loads(line)
-                    record = _record(
-                        raw.get("receipt_id"), raw.get("type"), raw.get("timestamp"),
-                        raw.get("actor"), raw.get("target_refs"), raw.get("outcome"),
-                        raw.get("evidence_refs"), raw.get("memory_ref"))
-                except (AttributeError, json.JSONDecodeError, Rejected) as exc:
-                    raise Corrupt(f"records index is corrupt at line {number}") from exc
-                if raw != record:
-                    raise Corrupt(f"records index has unknown fields at line {number}")
-                records.append(record)
+        for number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                raw = json.loads(line)
+                record = _record(
+                    raw.get("receipt_id"), raw.get("type"), raw.get("timestamp"),
+                    raw.get("actor"), raw.get("target_refs"), raw.get("outcome"),
+                    raw.get("evidence_refs"), raw.get("memory_ref"))
+            except (AttributeError, json.JSONDecodeError, Rejected) as exc:
+                raise Corrupt(f"records index is corrupt at line {number}") from exc
+            if raw != record:
+                raise Corrupt(f"records index has unknown fields at line {number}")
+            records.append(record)
     except OSError as exc:
         raise Corrupt("records index cannot be read") from exc
     return records
+
+
+@contextmanager
+def _locked_index(path):
+    """Lock the shared index inode across Cockpit and Hermes containers."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        handle = open(path, "a+", encoding="utf-8", newline="\n")
+    except OSError as exc:
+        raise Corrupt("records index cannot be opened") from exc
+    try:
+        if os.name == "posix":
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        yield handle
+    finally:
+        if os.name == "posix":
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        handle.close()
 
 
 def append(receipt_id, type, timestamp, actor, target_refs, outcome,
@@ -151,21 +169,21 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
     path = _path()
     encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     with _LOCK:
-        for existing in _read_all(path):
-            if existing["receipt_id"] != record["receipt_id"]:
-                continue
-            if existing != record:
-                raise Rejected("receipt_id already exists with different data")
-            return {"ok": True, "deduped": True, "record": existing,
-                    "ref": f"records://{record['receipt_id']}"}
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        try:
-            with open(path, "a", encoding="utf-8", newline="\n") as handle:
+        with _locked_index(path) as handle:
+            for existing in _read_handle(handle):
+                if existing["receipt_id"] != record["receipt_id"]:
+                    continue
+                if existing != record:
+                    raise Rejected("receipt_id already exists with different data")
+                return {"ok": True, "deduped": True, "record": existing,
+                        "ref": f"records://{record['receipt_id']}"}
+            try:
+                handle.seek(0, os.SEEK_END)
                 handle.write(encoded + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-        except OSError as exc:
-            raise Corrupt("records index cannot be written") from exc
+            except OSError as exc:
+                raise Corrupt("records index cannot be written") from exc
     return {"ok": True, "deduped": False, "record": record,
             "ref": f"records://{record['receipt_id']}"}
 
@@ -178,5 +196,7 @@ def list_(limit=200):
         raise Rejected("limit must be an integer") from exc
     if maximum < 1 or maximum > 500:
         raise Rejected("limit must be between 1 and 500")
-    records = _read_all()
+    with _LOCK:
+        with _locked_index(_path()) as handle:
+            records = _read_handle(handle)
     return {"records": list(reversed(records[-maximum:])), "count": len(records)}

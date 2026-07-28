@@ -6,7 +6,9 @@ todos. **Zero spawn, zero orchestration** (discovery routing / re-plan belongs t
 Only needed for the IDLE case (no Hermes/CC activity): normal completion already promotes via
 complete_task; this catches crashed-worker reclaim + non-completion-path promotes.
 
-Usage (crontab / systemd timer,例:每 5 分钟):
+No argument sweeps every known board; an explicit board limits the pass to one.
+
+Usage (Hermes no-agent cron,例:每 5 分钟):
     */5 * * * *  OC_HERMES_SRC=/opt/hermes /opt/hermes/.venv/bin/python \\
                  /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py [board]
 """
@@ -21,11 +23,27 @@ while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.
 sys.path.insert(0, _R)
 import _paths  # noqa: F401,E402
 import housekeeping as HK  # noqa: E402
+import kanban_tools as K  # noqa: E402
+
+
+def run_all(board=None, known_boards=None, sweep=None):
+    """Sweep one explicit board, or every known board when omitted."""
+    sweeper = sweep or HK.sweep
+    if board:
+        targets = [board]
+    else:
+        targets = list(dict.fromkeys((known_boards or K.known_boards)() or []))
+        if not targets:
+            targets = [None]  # legacy/default board fallback
+    results = [sweeper(board=target) for target in targets]
+    return {"count": len(results), "ok": all(
+        (item.get("records") or {}).get("ok") is not False for item in results),
+        "boards": results}
 
 
 def main():
     board = sys.argv[1] if len(sys.argv) > 1 else None
-    print(json.dumps(HK.sweep(board=board), ensure_ascii=False))
+    print(json.dumps(run_all(board=board), ensure_ascii=False))
 
 
 if __name__ == "__main__":

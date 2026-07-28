@@ -88,6 +88,18 @@ ROSTER = [{"name": n} for n in
           ("cto", "architect", "dev", "frontend", "qa", "security", "devops",
            "pm", "researcher", "ruthless-vc", "team-consult", "team-discuss")]
 RECORDS = [
+    {"schema_version": 1, "receipt_id": "run:one-creator:9012", "type": "run",
+     "timestamp": "2026-07-28T10:05:00+08:00", "actor": "dev",
+     "target_refs": ["project://one-creator"], "outcome": "canceled",
+     "evidence_refs": ["kanban://one-creator/324#run-9012"]},
+    {"schema_version": 1, "receipt_id": "run:one-creator:9011", "type": "run",
+     "timestamp": "2026-07-28T10:04:00+08:00", "actor": "qa",
+     "target_refs": ["project://one-creator"], "outcome": "failed",
+     "evidence_refs": ["kanban://one-creator/323#run-9011"]},
+    {"schema_version": 1, "receipt_id": "run:one-creator:9010", "type": "run",
+     "timestamp": "2026-07-28T10:03:00+08:00", "actor": "dev",
+     "target_refs": ["project://one-creator"], "outcome": "completed",
+     "evidence_refs": ["kanban://one-creator/322#run-9010"]},
     {"schema_version": 1, "receipt_id": "cmd-20260728-003", "type": "run",
      "timestamp": "2026-07-28T09:50:00+08:00", "actor": "cockpit",
      "target_refs": ["project://one-creator"], "outcome": "staged",

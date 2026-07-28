@@ -50,9 +50,18 @@ def main():
     conn.execute("CREATE TABLE task_links(parent_id INTEGER, child_id INTEGER)")
     conn.execute("CREATE TABLE task_events("
                  "id INTEGER PRIMARY KEY, task_id INTEGER, kind TEXT, payload TEXT, created_at TEXT)")
+    conn.execute("CREATE TABLE task_runs("
+                 "id INTEGER PRIMARY KEY, task_id INTEGER, profile TEXT, outcome TEXT, ended_at INTEGER, "
+                 "summary TEXT, error TEXT)")
     conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (7, 10))
     conn.execute("INSERT INTO task_events(id,task_id,kind,payload,created_at) VALUES(?,?,?,?,?)",
                  (41, 10, "status", '{"secret":"private"}', "2026-07-28T01:00:00+08:00"))
+    conn.executemany(
+        "INSERT INTO task_runs(id,task_id,profile,outcome,ended_at,summary,error) VALUES(?,?,?,?,?,?,?)",
+        [(1, 10, "dev", "completed", 100, "PRIVATE", None),
+         (2, 11, "qa", "blocked", 200, "PRIVATE", "PRIVATE"),
+         (3, 12, "dev", "crashed", 300, None, "PRIVATE"),
+         (4, 12, "dev", None, None, None, None)])
     conn.commit()
     conn.close()
 
@@ -68,6 +77,7 @@ def main():
     K._open = open_db
     out = K.active_runs(db_path=db)["runs"]
     indexed = {item["card_id"]: item for item in out}
+    closed = K.closed_runs(db_path=db, limit=2)["runs"]
 
     checks = [
         ("只投活跃三态", set(indexed) == {10, 11, 12}),
@@ -77,6 +87,9 @@ def main():
             "id": 41, "kind": "status", "created_at": "2026-07-28T01:00:00+08:00"}),
         ("holder 结构判定", [indexed[i]["holder"] for i in (10, 11, 12)]
          == ["external", "system", "human"]),
+        ("closed_runs 取最新窗口并按旧到新返回", [item["run_id"] for item in closed] == [2, 3]),
+        ("closed_runs 只出 metadata", set(closed[0]) == {
+            "board", "run_id", "card_id", "profile", "outcome", "ended_at"}),
     ]
     failed = [name for name, passed in checks if not passed]
     for name, passed in checks:

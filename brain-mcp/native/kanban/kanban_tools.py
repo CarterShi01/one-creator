@@ -403,6 +403,32 @@ def active_runs(board=None, db_path=None, limit=500):
             })
     return {"board": _label(board, db_path), "runs": out}
 
+
+def closed_runs(board=None, db_path=None, limit=2000):
+    """Closed Hermes attempt history for deterministic Records projection.
+
+    ``task_runs`` is the native authority for one execution attempt. Only the
+    identifiers, actor, outcome and end time leave this adapter; summary,
+    metadata and error text remain in Hermes.
+    """
+    maximum = max(1, min(int(limit), 5000))
+    label = _label(board, db_path)
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, task_id, profile, outcome, ended_at FROM ("
+            "SELECT id, task_id, profile, outcome, ended_at FROM task_runs "
+            "WHERE ended_at IS NOT NULL AND outcome IS NOT NULL "
+            "ORDER BY id DESC LIMIT ?) ORDER BY id ASC", (maximum,)
+        ).fetchall()
+    return {"board": label, "runs": [{
+        "board": label,
+        "run_id": row["id"],
+        "card_id": row["task_id"],
+        "profile": row["profile"],
+        "outcome": row["outcome"],
+        "ended_at": row["ended_at"],
+    } for row in rows]}
+
 # 注:不在此自建订阅。原生 Hermes 在"从某 chat 创建任务"时自动订该 chat(gateway auto-subscribe
 # on create);agent 建的卡若要订,应在建卡时用当前对话的 chat 订(编排层的事),不是这里。
 

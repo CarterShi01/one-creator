@@ -21,8 +21,10 @@ hermes-home/memories/records/index.jsonl
 ```
 
 - append-only JSONL,随 `hermes-home` 自己的 git 备份走,不进入 one-creator repo。
-- 写者只有 `brain-mcp-orchestrator` 的 `record_append`;worker surface 看不到该工具。
-- 单个 orchestrator 进程内串行去重,每次 append 后 `flush + fsync`。
+- 写者是 `brain-mcp-orchestrator` 的 `record_append` 与 Hermes housekeeping cron;
+  worker MCP surface 仍看不到任何 Records 写工具。
+- 两个容器共享同一个 hermes-home bind mount;写前对 `index.jsonl` inode 取 POSIX advisory lock,
+  锁内重读、按稳定 ID 去重,每次 append 后 `flush + fsync`。进程内另有线程锁。
 - 量级是单人每天个位数/几十条回执;当前不引入 SQLite、Langfuse 或常驻观测服务。
 
 ## 三、记录契约
@@ -104,3 +106,35 @@ Records 只增加可选 `memory_ref`,绝不吞入记忆正文。
 - `brain-mcp/tests/selftest_layering.py`:Records 不进 worker surface,只在 capability 门后注册。
 - `snapshot.selftest()`:源健康语义 + 二次白名单 + 正文/result 不出境。
 - `dumper/fixtures/make_fixture.py`:answer/change/run 三类 metadata-only 样本。
+
+## 八、P5C:Hermes 终态 Run 回执
+
+终态不从 worker 的 `signal` 猜。权威源是 Hermes 原生 `task_runs`:每次 attempt 一行,
+结束时由内核原子写入 `ended_at + outcome`,且 `task_events.run_id` 可回链同一次尝试。
+
+确定性映射:
+
+| Hermes outcome | Records outcome | 说明 |
+|---|---|---|
+| `completed` | `completed` | 原生 complete 已提交 |
+| `reclaimed` | `canceled` | 本次 attempt 被撤回/归档/改向;任务可另起新 run |
+| `crashed / timed_out / spawn_failed / gave_up / protocol_violation` | `failed` | 原生执行故障 |
+| `blocked` | 不写终态回执 | 等人输入、可恢复,不伪装失败 |
+| 未知新 outcome / open run | 不写 | 闭集外不猜 |
+
+每条回执 ID 固定为 `run:<board>:<run_id>`,证据固定回链
+`kanban://<board>/<card>#run-<run_id>`。`summary / metadata / error / result` 不进入 Records。
+
+同步由既有 `housekeeping_tick.py` 承载,零新服务、零 LLM。无 board 参数时遍历全部已知 board;
+每次只读最近 2000 条 closed runs,按旧到新幂等追加。Records 故障返回 `records.ok=false`,
+但不阻断原有 reclaim/promote。
+
+运行态 job 住 `hermes-home/cron/jobs.json`(独立 git 真相源),核心机恢复命令:
+
+```bash
+docker exec oc-hermes-agent hermes cron create \
+  --schedule "*/5 * * * *" --no-agent \
+  --script "python3 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py"
+```
+
+`infra/system.yaml` 的 `hermes-cron-run-records` 用 doctor 检查这条 job 是否真实存在。

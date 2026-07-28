@@ -238,6 +238,20 @@ components:
     critical: true
     doctor: { check: "backup-age:hermes-home:1" }   # 备份 cron 活 = 调度器活(每分钟 commit)
     recovery: { how: "jobs.json 随 hermes-home 恢复 + restart hermes-agent", data: "jobs.json(git 备份)" }
+  - name: hermes-cron-run-records
+    layer: in-container
+    area: records
+    category: mechanism
+    domain: scheduling
+    declared_in: brain-mcp/bridge/housekeeping/housekeeping_tick.py + hermes-home/cron/jobs.json
+    critical: false
+    doctor:
+      check: "cmd:docker exec oc-hermes-agent sh -lc 'grep -q housekeeping_tick.py /home/hermes/.hermes/cron/jobs.json'"
+    recovery:
+      how: >-
+        docker exec oc-hermes-agent hermes cron create --schedule "*/5 * * * *" --no-agent
+        --script "python3 /one-creator/brain-mcp/bridge/housekeeping/housekeeping_tick.py"
+      data: "task_runs metadata → memories/records/index.jsonl;零 LLM"
 
   # ── L3 跨机节点 ────────────────────────────────────────────────────────────
   - name: l3-host
