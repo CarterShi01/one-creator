@@ -105,6 +105,7 @@ services:
       # vendor、.env、docker-compose.yml(防 agent 改自己正在跑的栈)。
       - ./docker:/one-creator/docker
       - ./scripts:/one-creator/scripts
+      - ./.oc:/one-creator/.oc:ro
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
       # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
@@ -115,6 +116,11 @@ services:
       # bridge worker(ADR bridge / infra/build/patches/0001):dispatcher 在本容器 spawn bridge.py 代持
       # 外包给远程交互手(Mac CC)的卡的 run。只读(bridge 只读自身代码,写库经上面 hermes-home RW)。
       - ./brain-mcp:/one-creator/brain-mcp:ro
+      # project-learner 的机械脊柱 project/project-ops/checkup.py 要读项目/目标声明与 infra 快照输入。
+      # 大脑执行面只读这些声明层,写声明仍只给 brain-mcp-orchestrator。
+      - ./infra:/one-creator/infra:ro
+      - ./project:/one-creator/project:ro
+      - ./goal:/one-creator/goal:ro
       - ./docs:/one-creator/docs
       - ./founder-ambient:/one-creator/founder-ambient:ro   # ambient(数字孪生,已 track 进 repo);ambient-officer 读 ambient.local.md
       # 顶层文档:单文件挂载(只读为主;容器内 atomic-replace 编辑可能与宿主不同步 → 重编辑在宿主做)

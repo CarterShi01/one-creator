@@ -255,6 +255,11 @@ def selftest():
         == {"a": 1, "c": {"d": 2.5}})
     chk("探头失败只留布尔", W.numbers_only({"p": {"__error__": "boom"}})
         == {"p": {"__failed__": True}})
+    bs = W.board_state({"running": [], "blocked": [], "ready": [],
+                        "last_move_at": 1785224414, "oldest_blocked_at": "bad"})
+    chk("board 时间戳兼容 kanban Unix 秒并出境为 ISO",
+        bs["last_move_at"] == "2026-07-28T07:40:14Z"
+        and bs["oldest_blocked_at"] is None)
 
     dq = W.decision_queue(dirty)
     chk("blocked 卡进待裁决队列", len(dq) == 1 and dq[0]["kind"] == "blocked")

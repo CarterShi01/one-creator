@@ -293,7 +293,7 @@ tasks:
       跑 `python3 /one-creator/project/project-ops/checkup.py --json`。
       读它的 summary。
 
-      **如果 summary.high == 0 且 summary.warn == 0:**
+      **如果 summary.high == 0:**
       → 输出恰好一行 `SENTINEL: QUIET`,然后**立即停止,什么都不做、不写文件、不推消息**。
       这是本工作流的正常出口,大多数周都应该走这里。
 

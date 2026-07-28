@@ -8,6 +8,7 @@
   · **只带索引,不带正文** —— memory / notebook / team 只出名字与时间,**绝不出正文**。
     (面板要改 memory 是靠【写意图】,不是靠先把正文显示出来;见 ADR 0063 意图流。)
 """
+import datetime
 import re
 
 # ── 看板 ────────────────────────────────────────────────────────────────────
@@ -113,7 +114,16 @@ _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]?[\d:.+-]*Z?$")
 
 
 def _ts(v):
-    """时间戳只放行 ISO 形状的串;认不出就是 None(**不猜、不填今天**)。"""
+    """时间戳出境统一成 ISO 字符串;认不出就是 None(**不猜、不填今天**)。"""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        # Hermes kanban 的 task_events.created_at 在当前库里是 Unix 秒;兼容毫秒。
+        ts = float(v)/1000 if float(v) > 100000000000 else float(v)
+        try:
+            return datetime.datetime.fromtimestamp(
+                ts, datetime.timezone.utc
+            ).isoformat().replace("+00:00", "Z")
+        except (OSError, OverflowError, ValueError):
+            return None
     s = str(v or "").strip()
     return s[:40] if s and _ISO.match(s) else None
 

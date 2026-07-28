@@ -30,6 +30,16 @@ def _add(*parts):
     return os.path.isdir(p)
 
 
+def ensure_brain_mcp():
+    """挂 brain-mcp 包内扁平路径,供 projection adapters 惰性 import native/gate/registry。"""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    try:
+        import _paths  # noqa: F401
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"brain-mcp 导入引导不可达:{type(e).__name__}: {e}")
+
+
 def ensure_usage():
     if not _add(REPO, "team", "team-ops", "usage"):
         raise RuntimeError("team/team-ops/usage 不存在")

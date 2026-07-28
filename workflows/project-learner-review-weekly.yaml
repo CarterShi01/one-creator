@@ -40,7 +40,7 @@ tasks:
       跑 `{{checkup}} --json`(快照不可达就退回 `{{checkup}} --json --no-snapshot`)。
       读它的 `summary`。
 
-      **如果 summary.high == 0 且 summary.warn == 0:**
+      **如果 summary.high == 0:**
       → 输出恰好一行 `SENTINEL: QUIET`,然后**立即停止**:不写任何文件、不推任何消息、
         不做任何解释。这是本工作流的**正常出口**,大多数周都应该走这里。
 

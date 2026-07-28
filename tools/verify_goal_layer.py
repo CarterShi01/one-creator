@@ -84,12 +84,26 @@ def probe_env():
         "git_clean": None,
     }
     try:
-        sys.path.insert(0, os.path.join(REPO, "brain-mcp", "projection"))
+        for p in (os.path.join(REPO, "brain-mcp"),
+                  os.path.join(REPO, "brain-mcp", "projection")):
+            if p not in sys.path:
+                sys.path.insert(0, p)
+        import _paths  # noqa: F401,E402
         import adapters.kanban as AK                        # noqa: E402
         AK.boards(limit=1)
         env["kanban"] = "ok"
     except Exception as e:                                  # noqa: BLE001
-        env["kanban"] = f"unreachable: {type(e).__name__}"
+        direct = f"host {type(e).__name__}: {e}"
+        code = ("import sys,json;"
+                "sys.path[:0]=['/one-creator/brain-mcp','/one-creator/brain-mcp/projection'];"
+                "import _paths;import adapters.kanban as AK;"
+                "print(len(AK.boards(limit=1)))")
+        r = subprocess.run(["docker", "compose", "exec", "-T", "-u", "hermes",
+                            "hermes-agent", "python3", "-c", code],
+                           capture_output=True, text=True, timeout=60, cwd=REPO)
+        env["kanban"] = "ok(container)" if r.returncode == 0 else (
+            f"unreachable: {direct}; container rc={r.returncode} "
+            f"{((r.stderr or r.stdout)[:200])}")
     env["git_clean"] = _git_clean(["team/core/roster.yaml",
                                    "project/project-ops/thresholds.yaml",
                                    "goal/", "project/core/"])
@@ -402,12 +416,18 @@ def tier1_gate(env):
 def tier1_realdata(env):
     print("\n【T1-C】真数据 —— 看板与组合(brief project-checkup / B5)")
 
-    if env["kanban"] != "ok":
-        rec(1, "T1-C1", "看板适配器可达", SKIP, f"kanban {env['kanban']}")
+    kanban = env.get("kanban")
+    if kanban not in ("ok", "ok(container)"):
+        rec(1, "T1-C1", "看板适配器可达", SKIP, f"kanban {kanban}")
         return
-    rec(1, "T1-C1", "看板适配器可达", PASS)
+    rec(1, "T1-C1", "看板适配器可达", PASS, kanban)
 
-    r = _run([PY, "project/project-ops/checkup.py", "--json"], timeout=300)
+    use_container = kanban == "ok(container)"
+    if use_container:
+        r = _run(["docker", "compose", "exec", "-T", "-u", "hermes", "hermes-agent",
+                  "python3", "/one-creator/project/project-ops/checkup.py", "--json"], timeout=300)
+    else:
+        r = _run([PY, "project/project-ops/checkup.py", "--json"], timeout=300)
     if r.returncode == 2:
         rec(1, "T1-C2", "checkup 拿到快照", SKIP, "快照不可达(rc=2)")
         return
@@ -415,19 +435,20 @@ def tier1_realdata(env):
         out = json.loads(r.stdout)
     except Exception as e:                                  # noqa: BLE001
         rec(1, "T1-C2", "checkup --json 输出可解析", FAIL,
-            f"{e} / {(r.stdout or '')[:200]}")
+            f"{e} / {(r.stdout or '')[:200]} / {(r.stderr or '')[:200]}")
         return
     rec(1, "T1-C2", "checkup --json 输出可解析", PASS)
 
     sensors = out.get("sensors") or out
-    s3 = sensors.get("S3") or {}
-    s4 = sensors.get("S4") or {}
+    s3 = sensors.get("s3_runtime") or sensors.get("S3") or {}
+    s4 = sensors.get("s4_portfolio") or sensors.get("S4") or {}
 
     rec(1, "T1-C3", "S3 运行态**不再**降级(B5 的目的)",
         PASS if s3.get("available") else FAIL,
         f"available={s3.get('available')} reason={s3.get('reason')!r}")
 
-    basis = (s4.get("basis") or "")
+    basis = s4.get("basis") or next((g.get("basis") for g in (out.get("goals") or [])
+                                     if g.get("basis")), "")
     rec(1, "T1-C4", "S4 标明了份额基准(cost+cards 或 cards-only)",
         PASS if basis in ("cost+cards", "cards-only") else FAIL, f"basis={basis!r}")
     if basis == "cards-only":
@@ -438,9 +459,16 @@ def tier1_realdata(env):
         rec(1, "T1-C5", "份额基于真实成本", PASS)
 
     # 「不知道」必须是 null,不能是 0 —— 这条错了,learner 会照着空气开方
-    snap_r = _run([PY, "-c", "import sys,json;sys.path.insert(0,'brain-mcp');"
-                             "import _paths,snapshot;"
-                             "print(json.dumps(snapshot.build().get('boards')))"], timeout=180)
+    snap_code = ("import sys,json;sys.path[:0]=['/one-creator/brain-mcp',"
+                 "'/one-creator/brain-mcp/projection'];import _paths,snapshot;"
+                 "print(json.dumps(snapshot.build().get('boards')))" )
+    if use_container:
+        snap_r = _run(["docker", "compose", "exec", "-T", "-u", "hermes", "hermes-agent",
+                       "python3", "-c", snap_code], timeout=180)
+    else:
+        snap_r = _run([PY, "-c", "import sys,json;sys.path.insert(0,'brain-mcp');"
+                                 "import _paths,snapshot;"
+                                 "print(json.dumps(snapshot.build().get('boards')))"] , timeout=180)
     try:
         boards = json.loads(snap_r.stdout)
     except Exception:                                       # noqa: BLE001
