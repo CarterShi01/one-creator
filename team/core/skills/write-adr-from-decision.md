@@ -41,5 +41,5 @@ metadata:
 - **轻量优先**(ADR-0023):必填只有 `id/title/status/date` + 一句话 decision/why;选项表/provenance 字段**需要才填**。
 - **accept 一篇带 `design_refs` 的 ADR = 同 PR 更新它指向的设计章节**(步骤 5);CI 守这条双向不变量,漏接即红。
 - 项目若用既有目录(如 `docs/decisions/`),沿用该目录;不另起 `docs/adr/`(避免分裂)。
-- ADR 是看板卡的交付物;**merge 人工门会检查 ADR 在不在**(见 one-creator `docs/hitl-governance.md`)。CI `adr-validate` 校验 frontmatter,是事前自动门。
+- ADR 是看板卡的交付物;**架构类卡的 DoD = 附一份 ADR**。CI `adr-validate` 校验 frontmatter,是事前自动门。
 - 三层别混:**为什么**(审慎决策)→ ADR;**现状**(系统现在如何)→ `docs/design/`;**现场过程** → 看板;跨任务结论才上 profile 记忆。

@@ -23,10 +23,10 @@ argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
    - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
      squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 ~/.claude/hooks/lib/squad-sync.py enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
    - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
-     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡**;只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人(撞 7 硬门除外)」。
+     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡**;只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
      (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)
 
-3. **撞 7 硬门 → 停**:7 硬门是手的全局规则(你的 SOUL / CLAUDE.md)。permission 全放宽=全靠自觉:push/merge 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 民族语言法务 · 上线部署 → **绝不执行**,改 `work_signal(task_id=id, run_id=…, sig="blocked", reason=…)`,chat 告诉我等 YES。
+3. **真干不下去 → `blocked`**:缺信息 / 环境不对 / 依赖拿不到 / 要我选方向 → `work_signal(task_id=id, run_id=…, sig="blocked", reason=…)`,chat 告诉我卡在哪。这是“**我需要你给个东西才能继续**”的信号,**不是风险审批** —— 能自己判断的一律自己干。
 
 4. **回写(经 bridge)**:每卡完成 → `work_signal(task_id=id, run_id=<work_next 给的>, sig="done", result="<一句话>")`(失败 `sig="failed"`)。bridge 下一拍原生 complete/block(run-id 守卫)。run_id 必须用本卡的;带 project 调过就同带。**手不直接 complete / 不写 board**。
 
@@ -54,5 +54,5 @@ argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
 2. **选编排器(多编排器,非 cto 专属)**:能拆卡 = 持 `kanban-orchestrator` 能力的角色(cto 是默认/通用那个,领域编排器可在各自域拆)。`[<orchestrator>]` 显式点名则用它,否则按目标域路由到合适的编排器。
    - **大团队两阶段路由(奔 100+)**:先按 division 判归哪个部门 → `team_surface(project=…, scope="division ~ <部门>")` 在部门子树(~7 角色)里拆,把 1-of-100 降成 1-of-12 + 1-of-7。
 3. **拆解草案 → 讲给我 → 改**:**草拟前先抽未知(最多 2-4 问)**——只问"答案会改变拆法"的问题(架构走向 / 边界取舍 / assignee 选择 / 验收标准),一次一问;答案显而易见的、目标里已说死的**别问**,没有就直接草拟(0 问是常态)。关键问答结论**摘进对应卡的 body**(手执行时看得到,不靠会话记忆)。然后进 `@<orchestrator>` 视角,把目标拆成 subtasks(每个 title/body/assignee/depends_on),**摊给我看**;我给意见(换角色/合并/拆分/删某块),同一段对话里改(我的意见全在)。
-4. **我显式点头才落卡(硬门)**:`mcp__brain-mcp__team_commit(subtasks=[…], goal=…)`(大脑单写者,ADR 0009;assignee 自动校验/改写到真 profile)。**绝不因为带了参数就自动落**——软分派只决定草案,真写等我 YES。落完报我:哪几张卡(id)+ 哪个板。
+4. **我显式点头才落卡**:`mcp__brain-mcp__team_commit(subtasks=[…], goal=…)`(大脑单写者,ADR 0009;assignee 自动校验/改写到真 profile)。**绝不因为带了参数就自动落**——软分派只决定草案,真写等我看过草案。落完报我:哪几张卡(id)+ 哪个板。
 5. 之后走 dispatcher → bridge → `/work` 执行。可再 `/work plan <子orchestrator> <子目标>` 递归往下,子树落同板(深度无限 = 看板 orchestrator 链)。

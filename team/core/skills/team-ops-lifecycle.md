@@ -27,12 +27,11 @@ metadata:
 
 > 写 as-code(改 `roster.yaml`/`roles/<role>.md`/`resources.yaml`/`skills/`)= 你**直接用 file 工具编辑文件**(第 5 站),改完用 `team_apply` 落地。
 
-## 0. 铁律(门)
+## 0. 铁律
 - **一切落 as-code**(`team/` 下),`git diff` 即变更记录;**绝不手塞项目 repo 的 `.claude`**(那是仓主自管的;OC 角色走 roster→投影)。
 - **能力分三层**(`docs/design/team-roster.md`):**L2 profile=Agent 角色** / **L1 skill·mcp·plugin·cli=装备** / **L3 team=编排**。"加能力"先判是哪一层。
-- **你能直接做(本地、可逆、日常)**:改 `team/` 真相源 + `team_apply`(提交+部署)。做完报告即可,不必每次等 YES。
-- **硬门(留创始人 YES)**:`git push` 主干 · 装第三方依赖 · 改凭证 · 改运行栈上线 · 其余 7 类硬门 —— 先给方案 + diff + 影响。
-- **第三方 = 不可信代码**:入库前过第 6 站 vet;装本身 = HITL。
+- **你能直接做**:改 `team/` 真相源 + `team_apply`(提交+部署)。做完报告即可。
+- **第三方 = 不可信代码**:入库前过第 6 站 vet。
 
 ## 1. 澄清需求 + 加载情境
 - 听清:是"做某类活缺人"(→ L2 角色)还是"某角色缺个本事"(→ L1 装备)?内部已有还是全新?哪个项目用(全局 / 某 `project:<slug>`)?
@@ -63,7 +62,7 @@ metadata:
 ## 7. 落地(提交 + 部署)
 `team_apply("<commit message>")` = ① path-scoped 提交 `team/`(本地)② 脑侧 `install-team`(Hermes profile 立即生效)。
 - 只重新部署不提交:`team_apply` 传 `deploy_only=true`。
-- **`git push` 主干留创始人**(硬门);CC 手 subagent 由各手 pull 后自刷新,不归你。
+- **`git push` 主干留宿主**(容器拿不到 push 凭证);CC 手 subagent 由各手 pull 后自刷新,不归你。
 
 ## 8. 验证 / 体检
 - `team_checkup("roster")` —— 审计 + 路由混淆矩阵(角色是否重叠、设计对不对)。

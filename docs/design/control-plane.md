@@ -41,6 +41,8 @@ last_reconciled: "2026-07-04"
 ## 已移除(历史,别当现行)
 - **`think_tools`(整模块)+ `plan_request`**:②的拆解改借 CC 的 Opus(见 [`card-sources.md`](card-sources.md))。系统只剩原生一个拆解器。
 - **全部 HITL 治理拦截**:`governance_check` / `HARD_GATES` / `hitl_gate` / `plan_tools` 的 sticky-block overlay / dispatcher "prepare-only" 硬门 / SOUL 7 门注入。
+  - **2026-07-28 收尾:注入文本层也一并删完**(CC `gate-discipline` hook、Codex AGENTS 铁律②、各角色 SOUL 条款、`gate` 事件通道)。
+    至此**系统里不再有任何风险审批门**;历史设计归档在 [`../research/hitl-governance.md`](../research/hitl-governance.md)。
   - **现状无落卡/dispatch 级业务门**。真闸 = **执行时人在 CC + CC 原生 permission**(对所有卡源头天然统一,因为 4 源头的卡最后都走人驱动 bridge)。
   - **触发再加**:引入自治①执行器(不走 bridge)那天,才把确定性闸前移到 dispatcher/板级。在那之前不加(1.0 未跑通前过早)。
 

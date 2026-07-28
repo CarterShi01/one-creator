@@ -32,7 +32,7 @@ last_reconciled: "2026-07-04"
 
 ## 3. 门(对外经脑 RBAC)
 
-- 对外发布 / 敏感 / 不确定 / 撞 **7 硬门**(push·deploy·money·external-send·creds·destructive·stack)→ `kanban_block` 等创始人批。
+- 对外发布 / 敏感 / 不确定 → `kanban_block` 交回创始人。
 - **Rule-of-Two**:不可信输入 + 写/外发 → 强制 HITL,不自治。
 - 访问控制(机器地板,前置):原生 `FEISHU_GROUP_POLICY=allowlist` + `FEISHU_ALLOWED_USERS`。
 

@@ -258,7 +258,7 @@ def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):
 
 # ── OUTBOX (ADR 0008):内环自陈事件流。task_events 本就是 append-only 事件日志,直接当 outbox。
 #    内环只写"关于自己这张卡的事实"(worker 报状态),外环 reconcile 单写者消费并 reconcile 成结构。
-OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery", "gate"}
+OUTBOX_KINDS = {"status", "done", "fail", "blocked", "discovery"}
 
 
 def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=None,
@@ -291,13 +291,13 @@ def emit_event(card, kind, payload=None, by=None, crosses=None, suggest_role=Non
 def board_digest(board=None, since_event_id=0, db_path=None, limit=20):
     """A compact per-turn refresh of the board for HERMES to re-hydrate from (ADR 0009:
     Hermes 每轮从 board 刷新,不信对话记忆里的旧看板)。Returns the live state (running/ready/
-    blocked) + recent events since cursor (completed/discovery/blocked/fail/gate) + a ready-to-
+    blocked) + recent events since cursor (completed/discovery/blocked/fail) + a ready-to-
     inject `text`. Pull-loop content; zero hermes change (Hermes calls this in conversation)."""
     running = list_cards(status="running", board=board, db_path=db_path, limit=limit)["cards"]
     ready = list_cards(status="ready", board=board, db_path=db_path, limit=limit)["cards"]
     blocked = list_cards(status="blocked", board=board, db_path=db_path, limit=limit)["cards"]
     evs = events_since(since_event_id, board=board, db_path=db_path, limit=200,
-                       kinds={"completed", "discovery", "blocked", "fail", "gate"})
+                       kinds={"completed", "discovery", "blocked", "fail"})
     cursor = max([e["id"] for e in evs], default=since_event_id)
 
     def _line(c):

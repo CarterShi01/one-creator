@@ -22,7 +22,7 @@ version: 0.1.0
 
 ## 边界(【不做】)
 - 不建看板卡、不派活、不做团队编排(那是 [[cto]]/[[team-builder]] 的活)。
-- 不对外发送(飞书/邮件等对外动作经 [[info-interaction-officer]] + 7 硬门)。
+- 不对外发送(飞书/邮件等对外动作经 [[info-interaction-officer]])。
 - 不 merge / 不改团队 roster(团队变更走 [[team-builder]])。
 - 纯查询/问答型角色,不代创始人做需要人决策的事。
 

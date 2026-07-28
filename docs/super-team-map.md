@@ -15,7 +15,7 @@ last_reconciled: "2026-07-03"
 
 > 一张图看清从创始人到执行的整支团队:**4 轴正交骨架 + L0–L6 顶到底视图 + 角色/技能/手/治理各层落地**。
 > 本文是**顶层全景 + 各层落地**的整合;真相源在别处,本文引用不重复:
-> 角色全景 `team/TEAM.md`(生成)· 角色定义 `team/profiles/<role>/` · 治理细节 [`hitl-governance.md`](hitl-governance.md) · 手的隔离机制 [`workmode-pattern.md`](workmode-pattern.md) · 正交轴 [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) · 调研出处 [`team-references.md`](team-references.md)。
+> 角色全景 `team/TEAM.md`(生成)· 角色定义 `team/profiles/<role>/` · 手的隔离机制 [`workmode-pattern.md`](workmode-pattern.md) · 正交轴 [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) · 调研出处 [`team-references.md`](team-references.md)。
 
 ---
 
@@ -34,7 +34,7 @@ Hermes 实例(永远 1 个,常驻 OS)
 
 ## 1. L0–L6 顶到底全景图
 ```
-L0  创始人(人/CEO)        方向 · 拍板 · 验收 · 7 类硬门最终 YES
+L0  创始人(人/CEO)        方向 · 拍板 · 验收 · 掌握凭证与钥匙
         │ goal ↓                                              ▲ 高危/待信任动作上交
 L1  Hermes 实例(1,常驻 OS)  托管所有 profile/看板/手;一个脑,不为项目重启
         │
@@ -62,7 +62,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 | L4a Agent hand | 自带脑的手 = Engine × Role-profile(每 profile 一个 CC,Model B) | 执行轴 | 每角色 1 个 agent hand;引擎注册表 hands.yaml |
 | L4b Tool hand | 无脑 MCP/CLI 端点,跨角色共享 | 执行轴 | 按需(playwright/lark/gh/n8n…) |
 | L5 workspace | repo/worktree/notebook | 项目轴 | 每项目 1 |
-| L6 治理控制面 | 角色×风险 裁决矩阵 + 棘轮 + 7 硬门 | 横切(自动化) | — |
+| L6 治理控制面 | 已退役(见 §6):现存保护 = 结构性隔离 + 验证门 | 横切(自动化) | — |
 
 ---
 
@@ -97,7 +97,7 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 |---|---|---|---|
 | **A 造物/著述** | 写代码、文档、spec、计划、分析、基础 PPT、github | ✅ **CC 主场,全委托** | — |
 | **B 生成非文本媒介** | 图像、视频、配音/音乐、设计稿 | ❌ 不同模态/GPU runtime | image-gen(FLUX/ComfyUI)· 视频(Manim/Remotion/剪辑)· 配音(ElevenLabs/TTS)· 设计(Figma/Canva) |
-| **C 对外发生副作用** | 发邮件/IM/短信、发社媒、收款、签约、改 CRM | ❌ 触达不了外部系统(要 API),且多是 HITL 硬门 | 邮件(Gmail/Resend)· IM(Slack/**Lark✅**)· 短信电话(Twilio)· 收款(**Stripe**)· 签约(DocuSign)· 社媒发布(Buffer/小红书) |
+| **C 对外发生副作用** | 发邮件/IM/短信、发社媒、收款、签约、改 CRM | ❌ 触达不了外部系统(要 API/凭证) | 邮件(Gmail/Resend)· IM(Slack/**Lark✅**)· 短信电话(Twilio)· 收款(**Stripe**)· 签约(DocuSign)· 社媒发布(Buffer/小红书) |
 | **D 常驻/事件驱动** | webhook、定时、监控告警、把 A 系统事件接到 B 系统 | ❌ CC 请求驱动+短命,不常驻 | **n8n/Zapier/Make(集成总线)**· Hermes cron · 监控(Sentry/uptime/Grafana) |
 | **E 操作业务系统(SoR)** | CRM、会计、分析、项目管理、在线文档/表格、DB 运维 | ❌ 状态活在 SaaS 里,文件系统够不着 | Notion/Sheets/Airtable · 分析(GA/**PostHog**)· 会计(Xero/QuickBooks)· DB-MCP(Postgres/Supabase)· CRM(HubSpot/Attio) |
 | **F 领域核心 runtime** | 传统蒙文整形/竖排 · ASR/TTS/MT(泛化=任何 ML/视觉/音频/硬件核心) | ❌ | **Mongolian-MCP · ASR/TTS · 汉蒙 MT** |
@@ -111,9 +111,9 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 | **已有** | Playwright(浏览器)· Lark(IM/文档/日历) | C/D | 已接 |
 | **现在(产品命脉)** | **ASR/TTS · Mongolian-MCP · 汉蒙 MT** | F+B | Phase-1 闭环"语音→传统蒙文→竖排图"里 CC 碰不了的部分;既是产品 provider(dev 集成),也挂 MCP 让 qa/mongolist 直接测"是不是传统蒙文" |
 | **紧接着(杠杆最高通用手)** | **n8n/Zapier(事件集成总线)** · 一有用户加 **PostHog** | D/E | 创业大量"胶水执行"是事件驱动的(Stripe 来单→建 CRM→通知群),CC 结构上做不了常驻事件;**除蒙语外最该现在上的非 CC 手** |
-| **有营收/用户再接** | Stripe(收款=花钱硬门)· 邮件营销(Resend)· CRM(有线索)· Sentry(进生产)· 社媒调度/广告(投放期)· 会计(有流水)· 视频/图像(内容期) | C/D/E/B | 没数据/客户/营收去喂之前,接了是负债 |
+| **有营收/用户再接** | Stripe(收款)· 邮件营销(Resend)· CRM(有线索)· Sentry(进生产)· 社媒调度/广告(投放期)· 会计(有流水)· 视频/图像(内容期) | C/D/E/B | 没数据/客户/营收去喂之前,接了是负债 |
 
-> 命中 C/D/E 里的对外发送/花钱/删数据,一律走 L6 七类硬门(见 §6.2)。
+> 命中 C/D/E 里的对外发送/花钱/删数据:不再有审批门,靠**凭证不下发给手**来控(手拿不到就做不了)。
 
 ### 4.4 · L4a 隔离机制(per-role config 定位 = hands.yaml 的 `config_dir_env`)
 | 模式 | 何时 | 例 |
@@ -134,40 +134,30 @@ L5  工作介质               monge-ai repo + worktrees(/workspace)+ notebook
 
 ---
 
-## 6. L6 治理控制面(细化 · 详见 hitl-governance.md)
-**自治不是开关,是「角色自治类 × 动作风险档」矩阵的交点裁决,且是棘轮(从全手动起、按证据单调放宽)。**
+## 6. L6 治理控制面 —— 已整体退役(2026-07-28)
 
-### 6.1 裁决矩阵
-| | 低危/可逆(读/查/起草/跑测试) | 中危(改文件/装依赖/draft PR) | 高危/不可逆(7 硬门) |
-|---|---|---|---|
-| **autonomous 角色**(产出可自动验证) | ✅ 自动放 | **验证门**(tests/CI/critic 绿→自动放,否则 block) | 🔴 永久人工 |
-| **hitl-assistant 角色**(主观/对外) | ✅ 起草自动 | 草稿 + 人工 | 🔴 永久人工 |
-- 维度 A 角色自治类 = `team/core/roster.yaml` 的 `autonomy`(真相源)。维度 B 动作风险档 = 策略判定。
+**这层不存在了。** 原来的「角色自治类 × 动作风险档」裁决矩阵、**7 类永久硬门**、棘轮,
+已连同注入文本/hook/角色 SOUL 条款/`gate` 事件通道一并删除。
 
-### 6.2 7 类永久硬门(任何角色任何阶段都不自动)
-merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 法务/民族语言内容 · 改正在跑的栈。
-落地 = 每 profile `approvals.greenlightRequiredFor: [merge,push,destructive,spend,external-send,credential-change,stack-change]` → 命中进 greenlight Inbox 等创始人 YES。
+拆除理由:执行层早在 2026-06-15 就被删空(见 [`design/control-plane.md`](design/control-plane.md)「已移除」节),
+只剩注入文本靠自觉 —— **摩擦全留、保护为零**;而设计中的“棘轮”(按证据单调放宽)从未建成。
 
-### 6.3 棘轮(start conservative → widen on evidence)
-全员从 L0(`approvals.mode: manual`)起;autonomous 角色的"中危自动放行包络"随**验证轨迹**(连续 N 卡 tests/CI/critic 绿、零回归、零越界)逐张放宽。hitl-assistant 不随时间扩到对外/不可逆(身份决定)。**7 硬门永不并入棘轮**(不可逆动作验证门实测 17% 漏报)。
+**现在还在的保护(都不是 HITL 门)**:
+- **结构性隔离** —— 容器里的手没有 push 主干 / 花钱 / prod 凭证;暴露 VPS 只给只读 deploy key。
+- **验证门** — tests/CI/健康检查不绿 = 不放行(机器判定,不等人)。
+- **成本/封号红线** — `cc.sh lock` / `cc-headless-guard`。
+- **squad 可见性门 / 派发可达性** — 管“谁能被委派”,不管“该不该审批”。
 
-### 6.4 怎么落地 + 和各层关系
-- **真相源**:`roster.yaml` autonomy(L3)。**PDP**:每 profile `config.yaml approvals`(`mode: manual→smart` + `greenlightRequiredFor`)。**验证门**:qa/security/mongolist/code-reviewer 角色(L3)+ tests/CI/critic(自动)。**监控+介入**:Kanban(L2)浮 blocked/greenlight 给创始人。
-- **关系**:L6 用 **L3 角色的 autonomy 类 × L4 动作的风险档** → 裁决该动作能否进 **L5**,高危/待信任上交 **L0**。验证门本身一部分就是 L3 的 qa/security/mongolist 角色。
-- **爬棘轮 L0→L4**:L0 全手动 → L1 测试绿自动进 review → L2 `approvals.mode: smart` → L3 加 critic worker → L4 cron 夜间派低危卡。
-> Hermes 无原生 trust-ratchet;棘轮 = 本矩阵 + `approvals.mode: smart` + 人工周期复盘(看板看每角色成功率/回归/越界)拼出来。
-
-> **⚙️ 终态实现(ADR 0016,2026-06):不建自研治理引擎,机制融合进原生 CC permission(`install-team.sh` projector 生成)。**
-> 自研 `governance_check` 已退役;大脑侧 = 原生 `approvals.mode`(执行已外包,基本 moot)。
-> **⚠️ 当前策略 = 全放宽 `bypassPermissions`(创始人决定,零摩擦):7 门 CC 硬强制 OFF,安全靠 ① 结构性(手无 push/钱/prod 凭证)② SOUL 7 门软指令 ③ 撞门 `kanban_block`。** 收紧 = 改 projector PERM 为 `acceptEdits`+deny 重跑。详见 `hitl-governance.md` 顶部状态条。
+历史设计(含 0.8% 不可逆 / 17% FNR 两条硬数据与 L0–L4 阶梯)归档在
+[`research/hitl-governance.md`](research/hitl-governance.md);未来若重建从那里出发。
 
 ---
 
 ## 7. 落地优先级(roadmap)
-- **现在**:核心套件 superpowers 装上各 CC;给 core profile 配 7 硬门 `greenlightRequiredFor`;**接 3 个产品手:ASR/TTS · Mongolian MCP · 汉蒙 MT**(§4.3);开建 mongolist `encoding-review`。
-- **紧接着**:接 **n8n/Zapier 事件集成总线**(除蒙语外杠杆最高的非 CC 通用手);一有用户加 PostHog。business plugins 按角色装;autonomous core 切 `approvals.mode: smart`(L2);建周期复盘棘轮。
-- **扩规模(营收/用户拉动)**:Stripe(花钱硬门)/邮件/CRM/Sentry/image-gen/视频/CN 社媒(HITL)、critic worker(L3)、cron(L4)——见 §4.3 阶段表。
-- **始终**:方法论上 profile、执行上 workspace、编排走 Kanban、经营留人;7 硬门永久人工。
+- **现在**:核心套件 superpowers 装上各 CC;**接 3 个产品手:ASR/TTS · Mongolian MCP · 汉蒙 MT**(§4.3);开建 mongolist `encoding-review`。
+- **紧接着**:接 **n8n/Zapier 事件集成总线**(除蒙语外杠杆最高的非 CC 通用手);一有用户加 PostHog。business plugins 按角色装。
+- **扩规模(营收/用户拉动)**:Stripe / 邮件 / CRM / Sentry / image-gen / 视频 / CN 社媒、critic worker、cron——见 §4.3 阶段表。
+- **始终**:方法论上 profile、执行上 workspace、编排走 Kanban、经营留人。
 
 ## 附:源
-正交轴 `orthogonal-layers-and-orchestration.md` · 治理 `hitl-governance.md` · 手隔离 `workmode-pattern.md` · 角色 `team/`(roster.yaml/TEAM.md/profiles) · 调研出处与 stars/license `team-references.md`(superpowers/anthropics-skills/knowledge-work/coreyhaines31/seo-geo · playwright-mcp/lark/codex/mongol_code/HarfBuzz/manim-mcp/xiaohongshu-mcp 等)。CC 的 6 permission modes 与 CLAUDE_CONFIG_DIR 多配置:Claude Code 官方文档。
+正交轴 `orthogonal-layers-and-orchestration.md` · 手隔离 `workmode-pattern.md` · 角色 `team/`(roster.yaml/TEAM.md/profiles) · 调研出处与 stars/license `team-references.md`(superpowers/anthropics-skills/knowledge-work/coreyhaines31/seo-geo · playwright-mcp/lark/codex/mongol_code/HarfBuzz/manim-mcp/xiaohongshu-mcp 等)。CC 的 6 permission modes 与 CLAUDE_CONFIG_DIR 多配置:Claude Code 官方文档。

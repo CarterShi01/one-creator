@@ -129,7 +129,7 @@ roles:
   - {skill: github}
 - name: office-docs-codex
   labels: {hand: codex, project: "*", division: ops-support}
-  description: "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送(硬门④)"
+  description: "Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pptx/docx/pdf/xlsx 交付件(汇报 deck/报告/表格),带渲染自检;【交付物】排版好的 Office 文档文件;【不做】长文案创意(content-writer)/ 数据分析结论(data)/ 保真改存量复杂文档(Mac 真应用路,待建)/ 对外发送"
 - name: devops
   labels: {hand: claude-code, project: "*", division: engineering}
   description: "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现"
@@ -258,7 +258,7 @@ roles:
   - {skill: write-adr-from-decision}
 - name: info-interaction-officer
   labels: {hand: hermes, project: "*", division: meta}                                             # 大脑独占·外部信息交互总线单写者(ADR-0044),不投影 L2 手侧
-  description: "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门+7 硬门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。"
+  description: "信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。"
   bind:
   - {mcp: oc-workflows}           # workflow as tool:run_workflow → 把内容素材路由到 oc-content-intel(替代 SOUL 硬编码 shell)
   - {mcp: lark}                  # 对外飞书 leaf(B 线出站)

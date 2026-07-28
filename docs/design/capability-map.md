@@ -47,7 +47,7 @@ last_reconciled: "2026-07-04"
    借用:别人的 MCP tool(lark/playwright/抖音…)  ∪  ★自封装:自己的流程/逻辑→MCP(Dify 引擎)
         └──────────────► 触达世界:代码仓·网页·桌面·IM·支付·内容平台·信息流 ◄──────┘
  ══ 治理 GOVERN(横切全程)═════════════════════════════════════════════════════
-   7 硬门=CC session-hook(gate-discipline.sh,ADR 0038)· persona 闸 brain-mcp/gate thin:8930/orchestrator:8932
+   结构性隔离(手无 push/钱/prod 凭证)· 验证门(tests/CI)· persona 闸 brain-mcp/gate thin:8930/orchestrator:8932
    安全分区 CORE(SG tailnet)⟂ EXPOSED(北京)只经 GitHub 单向 · CI as-code 一致性门
 ```
 
@@ -63,7 +63,7 @@ last_reconciled: "2026-07-04"
 | **执行** | 够到并改变世界,引擎可换、跨机 | `brain-mcp/bridge`(占位 worker + 人在 CC 执行 = 2.b)· `external/cli/{cc,codex}` · 四层手 `a-browser/a-win/a-cu` | `hand=none`→脑自跑;`hand≠none`→bridge;Ubuntu 设计 + Windows 执行,**git 当总线**。见 [`platform-projection.md`](platform-projection.md)、[`l2-platforms.md`](l2-platforms.md) |
 | **记忆** | 把学到的复利沉淀成可移植资产 | `hermes-home/memories`(MEMORY/USER 全局)· `hermes-home/projects/<slug>/memory.md`(项目隔离,reflux 落点)· `notebook/` | 两层记忆(全局跟人走 / 项目隔离);reflux 把手学到的回流进脑。见 [`learning-loop.md`](learning-loop.md),ADR 0021 |
 | **进化** | 改进技能/团队/自身架构 | `oc-revolution` profile · `workflows/oc-self-evolution-weekly.yaml`(cron)· `/learn` skill | **只提案不自改**;reflux promote 把候选搬进资源中心。见 [`learning-lines.md`](learning-lines.md) |
-| **治理** | 风险硬门 + 不锁死 + 分区 | 7 硬门=CC session-hook(`team/materialize/compile/cc/hooks/gate-discipline.sh`,ADR 0038;`brain-mcp/gate` 只剩 persona/surface 闸,业务门已按 control-plane 移除)· CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 风险动作绝不自动执行,停手交回创始人;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050(分区)|
+| **治理** | 不锁死 + 分区 + 验证当门 | **无风险审批门**(7 硬门已于 2026-07-28 整体拆除)· 结构性隔离(手无 push/钱/prod 凭证)· 验证门(tests/CI/健康检查)· `brain-mcp/gate` 只剩 persona/surface 闸 · CORE⟂EXPOSED 安全分区 · CI `validate-*.py` | 保护靠机制不靠自觉;**一个组件只准活一个信任区**(no-straddle,北京 Dify 即此例,见 [`dify-integration.md`](dify-integration.md)),ADR 0050(分区)|
 
 ### 3.5 工具层(L3)的两族:借用 vs 自封装 —— 都经同一个 MCP 边界
 
@@ -128,7 +128,7 @@ last_reconciled: "2026-07-04"
 | **进化** | oc-revolution + self-evolution-weekly | 🟢 LIVE | 端到端实测(扫板 + 路由 CC + 飞书通知) |
 | | /learn | 🟢 LIVE | Line A 零基建即用 |
 | | reflux promote(候选→正式) | 🔵 未验证 | 依赖 reflux 回流 |
-| **治理** | 7 硬门(CC hook)+ persona 闸 + CI 一致性 | 🟢 LIVE | 硬门=SessionStart 纪律注入(ADR 0038);persona/surface 闸在 brain-mcp/gate |
+| **治理** | 结构性隔离 + 验证门 + persona 闸 + CI 一致性 | 🟢 LIVE | 7 硬门已拆(2026-07-28);现存保护均为机制性,不靠手自觉 |
 | | 安全分区 CORE⟂EXPOSED | 🟡 在建 | CORE(SG)锁定 done;北京 EXPOSED 接入 pending |
 | **成本** | router / model 轴 / no_agent / 免费通道 | 🟢 LIVE | 全部旋钮可用 |
 | **工具层 L3** | 借用 L3(别人的 MCP tool) | 🟡 在建 | lark/playwright/inbound 等已接,蒙文/中国平台多为占位待接(见 §3.5) |
@@ -141,7 +141,7 @@ last_reconciled: "2026-07-04"
 成本   ████████████████████ ~100%  🟢 旋钮全 live
 ★组队  ███████████████░░░░░  ~75%  🟢核心强 / 🟡重组+投影在建   ← 命门之一,基本盘扎实
 执行   ████████████████░░░░  ~80%  🟢CC手 / 🟡Codex+多手补全
-治理   ████████████████░░░░  ~80%  🟢硬门 / 🟡北京分区
+治理   ████████████████░░░░  ~80%  🟢结构性隔离+验证门 / 🟡北京分区
 进化   ██████████████░░░░░░  ~70%  🟢自进化跑通 / 🔵promote 卡在 reflux
 记忆   ████████████░░░░░░░░  ~60%  🟢存储 / 🔵reflux 回流未证实   ← 承重墙
 工具层 ███████████░░░░░░░░░  ~55%  🟡借用L3部分接 / 🔵自封装L3(Dify)纯设计
@@ -152,7 +152,7 @@ last_reconciled: "2026-07-04"
 
 1. **两个命门成熟度恰好相反**:**组队★** 是全系统最扎实的独特能力(基本盘 live);**感知★** 最空 —— 创始人侧(数字孪生)live,世界信息流侧(IM 入站/信息枢纽/信息交互官)全是设计闭合未跑。感知是当前回报最高的下钻方向。
 2. **唯一"承重墙级"风险 = reflux 回流(🔵 未验证)**:它同时卡住**记忆复利**和**进化 promote**。设计反复称它是"2.b 价值路线的配套承重墙",但运行从未证实 —— 把"用了手 + 又不丢学习"闭合的单点缺口。
-3. **绿的部分有共性**:凡**骑原生 Hermes**(编排/dispatcher/看板)或**确定性无 LLM**(成本旋钮/硬门/CI)的全 🟢;凡 **OC 自加的高阶闭环**(reflux/信息交互/Codex 多手)越往"自进化稳态"走越偏 🔵。印证 glue-only 的代价分布:**借来的成熟、缝出来的还在证。**
+3. **绿的部分有共性**:凡**骑原生 Hermes**(编排/dispatcher/看板)或**确定性无 LLM**(成本旋钮/结构性隔离/CI)的全 🟢;凡 **OC 自加的高阶闭环**(reflux/信息交互/Codex 多手)越往"自进化稳态"走越偏 🔵。印证 glue-only 的代价分布:**借来的成熟、缝出来的还在证。**
 
 ## 关联
 - [`system-model.md`](system-model.md):结构镜头(脑/手/缝 + L1/L2/L3 + profile 拱心石)——本章的姊妹镜头。

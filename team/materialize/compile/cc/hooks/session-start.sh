@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# SessionStart hook — 开 CC 自动 surface 我的队列 + 待审硬门(OC work-mode, ADR 0013 pull 模型),
+# SessionStart hook — 开 CC 自动 surface 我的队列(OC work-mode, ADR 0013 pull 模型),
 # 并做跨机声明漂移自检(本机物化的声明 SHA vs 仓库当前 HEAD)。
 #
 # 注:board 经 brain-mcp(MCP,模型侧)读,shell hook 不直接拿数据;故本 hook 用 additionalContext
-# 注入一条指令,让 CC 一开场就自己去 work_next + 列待审硬门。这是"零命令看全局"的实现。
+# 注入一条指令,让 CC 一开场就自己去 work_next。这是"零命令看全局"的实现。
 #
 # projector(team/materialize/compile/dispatch.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
 set -euo pipefail
@@ -47,7 +47,7 @@ PY
 )"
 fi
 
-CTX="OC 项目:本会话开始先调 brain-mcp work_next 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『待我 YES 的硬门(blocked)』,一句话报给我;不要自动执行硬门卡。然后等我说 /work 或具体指示。"
+CTX="OC 项目:本会话开始先调 brain-mcp work_next 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『卡住等我裁决的(blocked)』,一句话报给我。然后等我说 /work 或具体指示。"
 if [ -n "$DRIFT" ]; then CTX="$DRIFT $CTX"; fi
 
 # 面身份注入(修 2026-07-08 实测 bug:座舱会话自认打工手,team_commit 明明在 wire 上却不试)——
@@ -112,6 +112,6 @@ print(json.dumps({"hookSpecificOutput": {
 PY
 )"
 if [ -z "$OUT" ]; then
-  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC 项目:开场先 work_next 列等我处理的卡 + 待审硬门,报我;不自动执行硬门卡;等我 /work。" } }'
+  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC 项目:开场先 work_next 列等我处理的卡 + 卡住等裁决的(blocked),报我;等我 /work。" } }'
 fi
 printf '%s\n' "$OUT"

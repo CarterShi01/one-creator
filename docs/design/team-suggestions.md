@@ -131,7 +131,7 @@ H="$HERMES_HOME"; [ -f "$H/.oc-candidates.json" ] && mkdir -p "$H/projects/one-c
 hermes cron create --schedule "0 9 * * 1" --no-agent \
   --script "python3 /one-creator/workflows/scripts/workflow.py instantiate /one-creator/workflows/team-builder-checkup-weekly.yaml"
 ```
-处理:创始人读飞书报告 / 看 webui Team「Health」红点 → 点某条「复制给 team-builder」→ 去 team-builder chat 粘贴 → team-builder 走 §5→§7(`team_apply`,push 仍硬门)。
+处理:创始人读飞书报告 / 看 webui Team「Health」红点 → 点某条「复制给 team-builder」→ 去 team-builder chat 粘贴 → team-builder 走 §5→§7(`team_apply`;push 由创始人在宿主做 —— 容器无 push 凭证)。
 
 ## 7. 与 Line-B 学习的关系(同款配套,不同产法)
 

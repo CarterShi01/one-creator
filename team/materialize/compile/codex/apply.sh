@@ -136,10 +136,7 @@ lines = [
     "## 你是 OC 的一只手(Codex)",
     "领脑(Hermes)派的活、干、回写;**不编排、不抢写 board 结构**(那是脑的事)。",
     "铁律:① 经 MCP 的 brain-mcp 工具领卡/回写(work_next→work_context→干→work_signal);",
-    "② 命中 7 类硬门(merge/push 主干·删数据·花钱·对外发送·改凭证·民族语言法务·改运行栈上线)→ 不做,",
-    "返回 `BLOCKED: <门>` 交回创始人;③ 发现别的角色/跨项目的活只 suggest,不自建卡;④ 只在本卡 scope 内动。",
-    "例外:当创始人明确说发布 oc-cockpit/执行 cockpit release 时,可在核心机执行固定入口 `bash tools/release-cockpit.sh`;",
-    "此例外不放开 push master、改凭证、改 Tailscale ACL、改 sudoers/root wrapper,也不允许换成其他部署命令;脚本失败即停。",
+    "② 发现别的角色/跨项目的活只 suggest,不自建卡;③ 只在本卡 scope 内动。",
     "",
     "## standing ambient 指令(Codex 无 hook → 由你自觉遵守;= CC 的 ambient hook 降级)",
 ]

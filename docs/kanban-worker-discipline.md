@@ -22,9 +22,8 @@ ADR 0006 定了:看板是单一共享真相源,CC 执行时回写状态 → 创�
 
 1. **认领再做**:动手前先 `kanban_claim`(`ready→running`)——看板立刻显示"在做",且拿到所有权(防并发)。
 2. **过程留痕**:关键进展/决策 `kanban_comment`——审计 + 让你/①事后能看懂为什么这么做。
-3. **撞门即停**:命中 **7 类硬门**(merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 民族语言/法务 · 改运行栈/上线)或**不可逆/拿不准** → **`kanban_block`(带原因)交回创始人,绝不自动执行**。可先 `governance_check` 自检。
+3. **真干不下去才停**:缺信息 / 环境不对 / 依赖拿不到 / 要创始人选方向 → `kanban_block`(带原因)。能自己判断的一律自己干。
 4. **完成回写**:做完 `kanban_complete`(`→done` + 记 result,如 `PR #123`)。**这一步会自动 `recompute_ready` 放行下游卡**(ADR 0006 Q2,已在 `selftest_integration.py` 实证)——所以你只管完成,队列自己往前走。
-5. **promote-time 复检门**(补 pending_gated 缺口):当一张卡**由依赖完成而新变 ready**时,先 `governance_check` 它的标题/动作;撞门 → 先 `kanban_block` 再说。因为 prepare 阶段对 todo 卡只能评论留痕、不能 sticky-block(见下"已知缺口")。
 
 ## 已知缺口(诚实记)
 

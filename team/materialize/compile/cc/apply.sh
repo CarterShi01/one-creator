@@ -52,7 +52,7 @@ LIBDIR = os.path.join(HOME, "agents-library")
 ACTIVEDIR = os.path.join(HOME, "agents")
 
 # 纯 spec preamble(ADR 0038):profile 文件 = 干净角色 spec,**无"卡"字样**。card 收窄壳
-# (本卡 scope / 不碰 board / suggest-not-create)由 /work 在 spawn 时临场注入;7 硬门是手的全局规则
+# (本卡 scope / 不碰 board / suggest-not-create)由 /work 在 spawn 时临场注入;风险审批门已于 2026-07-28 整体拆除
 # (driver SOUL / CLAUDE.md),不在每个 profile 里兜。这样同一 spec 服务【本地委派】与【/work 跑卡】两途。
 PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,用你被授予的工具完成,"
             "返回简明结果(做了什么 + 是否满足验收)。职责与边界见下。")

@@ -98,8 +98,8 @@ OC 对 idea-factory 的关系 = **代码(git→GitHub→北京,单向)+ 编排(k
 
 **三条件(缺一则退化成只剩网络隔离)**:
 1. **代理【提取消毒】不【透传】**:私域 Dify 把 idea-factory 原始输出**结构化抽取**成 `{title, one_liner, score}` 的干净 top-3、丢自由文本——否则注入面等同直连。**这是代理的核心价值,非可选。**
-2. **`L3→北京` 严格单向 outbound**:只开 L3 出向 + 北京 API 入;**绝不给北京任何回连核心的口**(防火墙 + 私域 Dify 不开 inbound webhook)。开这条链路碰**硬门⑦**,按 [`core-zone-firewall-baseline.local.md`](../core-zone-firewall-baseline.local.md) 走。
-3. **下游 HITL 兜底**:脑据 top-3 拆卡 = **人门**(脑是 board 单写者、建卡人审);消毒漏了也自动执行不了,爆炸半径被既有硬门框死。
+2. **`L3→北京` 严格单向 outbound**:只开 L3 出向 + 北京 API 入;**绝不给北京任何回连核心的口**(防火墙 + 私域 Dify 不开 inbound webhook)。开这条链路需 root/网络权限 → 创始人执行,按 [`core-zone-firewall-baseline.local.md`](../core-zone-firewall-baseline.local.md) 走。
+3. **下游 HITL 兜底**:脑据 top-3 拆卡 = **人门**(脑是 board 单写者、建卡人审);消毒漏了也自动执行不了,爆炸半径被“只能提案”框死。
 
 **架构定性** = 成熟的 **DMZ 出口/消毒代理**模式(可信区代理去够不可信区、消毒后再服务内部)。
 

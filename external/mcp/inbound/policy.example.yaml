@@ -48,7 +48,6 @@ gate:
   trusted:   { low: auto, medium: hitl, high: hitl }
   semi:      { low: hitl, medium: hitl, high: hitl }
   untrusted: { low: hitl, medium: hitl, high: hitl }       # 不可信来源永不自治(满足 Rule-of-Two 保守式)
-  hard_gates_always_hitl: true   # 7 硬门(push/deploy/money/external-send/creds/destructive/stack)永久 HITL
 
 # ── ⑥ Rule-of-Two 安全不变式(Meta;= Lethal Trifecta 去一条腿)──
 #    三腿 = [不可信输入] + [敏感/写] + [改状态/外发];三全中 → 禁自治强制 hitl。

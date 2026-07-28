@@ -44,7 +44,7 @@ brief(入) ──▶ 选引擎 ──▶ dispatch ──▶ result(出) ──(�
   - 跨机:走远程手桥 MCP-over-HTTP(`docs/remote-hand-bridge.md`)。
   - 每引擎的适配细节由 `implement-with-<engine>` skill 承载(= 引擎适配器)。
 - **result(出)** = 结构化 checkpoint `{status, result, created[], summary, issues[]}`(= kanban-worker 回执契约)。
-- **L6 全程**:`approval_mode` + 七类硬门对**每个被委派动作**生效,**与引擎无关**(见 `../docs/hitl-governance.md`)。
+- **L6 全程**:风险审批门已于 2026-07-28 整体拆除;现存约束 = 引擎自带 `approval_mode` + 结构性凭证隔离,**与引擎无关的业务门不再存在**(历史见 `../docs/research/hitl-governance.md`)。
 
 ## 5. 加一个新 agentic 工具(checklist)
 1. `bridge/hands.yaml` 加一条 descriptor(binary/config_dir_env/config/invoke/permission/routing/caveat)。

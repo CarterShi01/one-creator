@@ -60,7 +60,7 @@ def register(mcp, *, io, persona=None):
         """作为外部手,SIGNAL bridge worker 你做完了**这个 run**(ADR bridge):
         sig='done'(+result) / 'blocked'(+reason) / 'failed'(+reason)。bridge(持有该卡原生 run)随后做
         原生 completion —— **你不自己写卡状态**。run_id 用 work_next 给的;期间 work_alive(run_id)
-        轮询知道是否被取消。撞 7 硬门 → work_signal(sig='blocked', reason=…)交回创始人,绝不自动执行。"""
+        轮询知道是否被取消。blocked = “我真干不下去了”(缺信息/环境不对/要创始人选方向),**不是风险审批**。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
@@ -85,10 +85,10 @@ def register(mcp, *, io, persona=None):
                           project: str | None = None, board: str | None = None,
                           ctx: Context | None = None) -> dict:
         """内环 OUTBOX 上报(ADR 0008 表 A)。你在做一张卡(内环),只写"关于这张卡自己的事实";Hermes 读
-        board/events 后决定怎么编排。规则:撞 7 硬门→永远 HITL(work_signal sig='blocked');crosses=none
-        (本卡 scope 内)→留内环、别上报、直接做;crosses≥role/project→work_report kind='discovery' 带
-        suggest_role/target_project(供 Hermes 路由);done/fail/blocked=自陈事件。run_id 传 work_next 拿到的值
-        (run-scoped, ADR 0010)。**内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery,gate}。"""
+        board/events 后决定怎么编排。规则:crosses=none(本卡 scope 内)→留内环、别上报、直接做;
+        crosses≥role/project→work_report kind='discovery' 带 suggest_role/target_project(供 Hermes 路由);
+        done/fail/blocked=自陈事件。run_id 传 work_next 拿到的值(run-scoped, ADR 0010)。
+        **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery}。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc

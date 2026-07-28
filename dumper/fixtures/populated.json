@@ -74,15 +74,6 @@
       "evidence_ref": "kanban://one-creator/309",
       "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
       "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
-    },
-    {
-      "id": "gate-4818",
-      "kind": "hard_gate",
-      "severity": "high",
-      "summary": "卡 305 触发硬门(HITL gate),等你放行",
-      "evidence_ref": "kanban://one-creator/305",
-      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block",
-      "guide": "确认门条件后放行或驳回;不放行则该卡停在原地"
     }
   ],
   "work_pipeline": {
@@ -144,12 +135,6 @@
       }
     ],
     "recent_events": [
-      {
-        "id": 4818,
-        "card": 305,
-        "kind": "gate",
-        "created_at": "2026-07-25T01:40:00+08:00"
-      },
       {
         "id": 4819,
         "card": 312,

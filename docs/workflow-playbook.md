@@ -35,11 +35,17 @@ last_reconciled: "2026-07-03"
 2. **critic-agent = 跑在便宜模型档上的自动审查**(✅ Claude Code「auto mode」):用一个 **transcript classifier(Sonnet 档)替代人工 approver**,分级 = 先单 token 快筛、命中才上 CoT。**这就是"critic + 模型分层"的可抄范式。**
 3. **CI 当门**:CI 绿 → 放行下一步。
 
-**但有两道闸**必须留人(✅,别撤):
-- **merge 永远是人的硬门**:coding agent **不能批准/合并自己的 PR**;靠 GitHub branch protection 强制(Copilot + Devin 都如此)。"最后该撤的门,恰恰是该留的门。"
-- **不可逆/高风险动作留人**:auto-mode 的验证门实测 **17% 漏报率(FNR)、0.4% 误报(n=10000)**——**约 6 个危险动作漏 1 个**。所以对外/花钱/删数据/法律,**保持严格人工门**。
+**两道业界普遍会留的闸**(调研结论,**OC 自己已不采用**,见下方状态条):
+- **merge 留人**:coding agent 不批准/合并自己的 PR;靠 GitHub branch protection 强制(Copilot + Devin 都如此)。
+- **不可逆/高风险动作留人**:auto-mode 的验证门实测 **17% 漏报率(FNR)、0.4% 误报(n=10000)**——**约 6 个危险动作漏 1 个**。
 
-### monge-ai 的 HITL 撤除阶梯(从现在往后,逐级放)
+> **⚠️ OC 现状(2026-07-28)**:上面两道闸以及下表 L0–L4 阶梯,**OC 已整体不采用**。
+> 理由:它们在 OC 里从未有机器强制(只是注入文本),且“按证据放宽”的棘轮从未建成 ——
+> 结果是摩擦全留、保护为零。OC 现在只靠**结构性隔离**(手拿不到 push 主干/钱/prod 凭证)
+> 与**验证门**(tests/CI/健康检查)。下表保留作**业界参考**,不是 OC 的现行机制。
+> 历史设计与拆除理由见 [`research/hitl-governance.md`](research/hitl-governance.md)。
+
+### 业界的 HITL 撤除阶梯(参考口径,非 OC 现行)
 | 阶段 | 自动放行 | 仍要人 |
 |---|---|---|
 | **现在** | (无) | 每张卡 pre-flight-block 等你 unblock(`approvals.mode: manual`) |

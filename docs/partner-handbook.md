@@ -161,7 +161,7 @@ OC = **一人公司的 AI 操作系统**。骨架:**一个脑 —— N 只可换
 
 **两条铁律**:
 1. **看板的控制结构只有脑能写。** 你**不直接改卡**;只发**信号**,由桥(bridge)替你做原生 complete/block。
-2. **写/动作类经命令(带策展 + 硬门);只读类(`recall_*`)可以直接调。**
+2. **写/动作类经命令(带策展);只读类(`recall_*`)可以直接调。**
 
 > 随时复习这套:敲 **`/brain`**(只读手册,见 C.3.5)。
 
@@ -230,16 +230,16 @@ OC = **一人公司的 AI 操作系统**。骨架:**一个脑 —— N 只可换
 ```
 **只解释,永不做事。**
 
-## C.3 7 道永久硬门(必背 —— 你的 permission 放宽,全靠自觉)
+## C.3 什么时候停下来问人
 
-⚠️ **OC 工作模式下 CC permission 是放宽(bypass)的——没有自动拦截兜底。** 碰到这 7 类动作**自觉停手**,
-改 `work_signal(blocked)`(或对话里告诉创始人),等创始人 **YES**:
+**没有风险审批门**(旧的「7 道永久硬门」已于 2026-07-28 整体拆除)。能自己判断的就自己干,
+撞到边界情况选保守方案、在结果里列一条 `Deviations:`,**继续干,不停下等人**。
 
-1. **merge / push 主干** · 2. **删数据** · 3. **花钱** · 4. **对外发送/发布** ·
-5. **改凭证** · 6. **民族语言法务** · 7. **改运行栈/上线部署**
+只有一种情况停:**你真干不下去了** —— 缺信息 / 环境不对 / 依赖拿不到 / 要创始人选方向。
+此时 `work_signal(blocked, reason=…)`(或对话里说清卡在哪),这是“我需要你给个东西”,不是“请批准我”。
 
-**门的两分**:**就地门**(改文件/跑命令/小额可逆、本卡 scope 内)→ CC 原生 permission 当场点,不上 board;
-**升级门**(跨角色/跨项目/落卡/撞硬门)→ `work_signal(blocked)`,交创始人在 webui 仪表盘审。
+**门的两分**:**就地门**(改文件/跑命令、本卡 scope 内)→ CC 原生 permission 当场点,不上 board;
+**升级门**(跨角色/跨项目/落卡)→ `work_signal(blocked)`,交创始人在 webui 仪表盘看。
 
 ## C.4 一张卡怎么走(机制速览)
 ```
@@ -247,7 +247,7 @@ OC = **一人公司的 AI 操作系统**。骨架:**一个脑 —— N 只可换
         ↓  dispatcher 自动 promote + 桥代持
 你 /work → work_next 领卡(拿 run_id)→ work_context 读上下文
         ↓  起 @<角色> subagent 干(checkpoint:work_alive 查存活 / work_report 报跨界发现)
-        ↓  撞硬门? → work_signal(blocked) 交创始人 YES
+        ↓  干不下去? → work_signal(blocked) 说清卡在哪
 完成 → work_signal(done, run_id) → 桥替你做原生 complete
 ```
 三个"它在保护你"的不变量:① 脑是看板控制结构唯一写者,你只投自陈信号;② **run-id 守卫**:卡被 cancel/改计划,你的晚到完成被原子弹回,`work_alive` 返回 `alive=False` = 停手;③ 跨界发现 `work_report('discovery')` 交脑路由,**你不建卡**。
@@ -286,8 +286,8 @@ webui、CLI、你的 CC **跑的是同一个脑**(共享 `./hermes-home`)。换�
 接入      一条命令:OC_TS_IP=… bash team/bridge/cc/oc-init.sh → claude 登录 → 重启
 五命令    /work 领卡执行 · /team 拆卡落卡 · /learn 回流学习 · /equip 配能力 · /brain 看手册
 铁律一    看板只有脑能写——你只发信号,桥替你 complete,绝不直接改卡
-铁律二    写/动作经命令(带硬门);只读 recall_* 可直调
-7 硬门    push主干·删数据·花钱·对外发送·改凭证·民族语言法务·上线 → 停,交创始人 YES
+铁律二    写/动作经命令(带策展);只读 recall_* 可直调
+停手      只有一种:真干不下去(缺东西/要人选方向)→ work_signal(blocked) 说清卡在哪
 协作      共享看板/记忆;改 OC 自己 clone 走 git;不动对方工作树;落卡=真写,慎重
 排障      mcp list 不是✓ → 查 IP/端口/重启 CC；命令没了 → 重跑 project.sh cc --apply
 ```

@@ -2,7 +2,7 @@
 doc: runbook
 title: "oc-dmz-proxy 部署 + 网络隔离 runbook(L3 承载机)"
 status: current
-summary: "L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(硬门⑦,待创始人执行)"
+summary: "L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(创始人执行:需 root/网络权限)"
 design_ref: dify-integration
 last_reconciled: "2026-07-03"
 ---
@@ -11,7 +11,7 @@ last_reconciled: "2026-07-03"
 
 > **目的**:把核心区 DMZ 消毒代理(`external/mcp/dmz-proxy`)从"过渡态(大脑机 hermes-net)"
 > 迁到"目标态(L3 承载机独立盒,网络隔离)",兑现最初买 L3 机器的安全目标。
-> **本文含硬门⑦动作(动网络/防火墙/运行栈)—— 由创始人执行,CC 只出 spec。**
+> **本文含动网络/防火墙/运行栈的动作 —— 需 root 与网络权限,由创始人在机上执行,CC 只出 spec。**
 
 ## 0. 为什么要搬(威胁模型一句话)
 
@@ -22,7 +22,7 @@ last_reconciled: "2026-07-03"
 安全 = 纵深栈,三层缺一不可:
 - **L1 网络单向隔离**(本文重点):北京绝不能回连核心;核心/ L3 只 outbound 拉。
 - **L3 proxy 硬化**(已在代码实装):禁重定向 + pin host + 限 https + 响应大小上限 + timeout。
-- **L5 下游 HITL**(已在):脑据 top-3 拆卡 = 人审,7 硬门框死爆炸半径。
+- **L5 下游 HITL**(已在):脑据 top-3 拆卡 = 人审,爆炸半径被“只能提案不能自执行”框死。
 
 ## 1. 代码侧(CC 已完成,无需你做)
 

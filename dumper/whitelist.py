@@ -53,10 +53,9 @@ def _sev(priority):
 def decision_queue(digest):
     """派生「等你 YES」(FIELD-MAP §1.2)。
 
-    底层没有专门的 status,但语义是现成的:`kanban_block()` 的定义就是
-    "Block on the HITL gate / uncertainty. CC stops, **founder decides**",
-    `board_digest` 里 blocked 那栏的标签直接是"⚠ 等审批"。故 blocked 卡 + gate 事件
-    **就是**待裁决队列,派生是确定性的。
+    底层没有专门的 status,但语义是现成的:`board_digest` 里 blocked 那栏的标签
+    直接就是"⚠ 等审批"。故 blocked 卡 **就是** 待裁决队列,派生是确定性的。
+    blocked 的含义 = “手干不下去了,需要你给个东西/定个方向”,**不是风险审批**。
 
     成本异常暂不进队列——阈值未定,拍脑袋的阈值会天天误报,反噬带宽第一(ADR 0062 裁决 B)。
     """
@@ -72,18 +71,6 @@ def decision_queue(digest):
             "evidence_ref": f"kanban://{board}/{c.get('id')}",
             "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
             "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进",
-        })
-    for e in d.get("recent_events") or []:
-        if e.get("kind") != "gate":
-            continue
-        out.append({
-            "id": f"gate-{e.get('id')}",
-            "kind": "hard_gate",
-            "severity": "high",
-            "summary": f"卡 {e.get('card')} 触发硬门(HITL gate),等你放行",
-            "evidence_ref": f"kanban://{board}/{e.get('card')}",
-            "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block",
-            "guide": "确认门条件后放行或驳回;不放行则该卡停在原地",
         })
     return out
 

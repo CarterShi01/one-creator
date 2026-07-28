@@ -47,7 +47,7 @@ last_reconciled: "2026-07-04"
 
 一个 Hermes profile(`info-interaction-officer`),**网关 active profile**。所有触发型事件汇到它:
 **甄别 → 路由(闲聊直答 / 内容素材走 oc-content-intel / 开放任务 decompose)→ 经原生 adapter 回原群 → 归档。**
-对外发布经脑(RBAC + 7 硬门)。详见 [`info-interaction-officer.md`](info-interaction-officer.md)。
+对外发布经脑(RBAC)。详见 [`info-interaction-officer.md`](info-interaction-officer.md)。
 
 ## 3. L1/L2/L3 分层 + N×M→N+M
 

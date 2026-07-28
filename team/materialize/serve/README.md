@@ -16,7 +16,7 @@
 
 手↔脑既有信任线、零新组件;不走 agentgateway(多一跳,bundle 请求本质是手↔脑契约的一部分)。
 
-**接线(🔴 硬门⑦ 上线部署 —— 由创始人在部署机加,非自动执行):**
+**接线(由创始人在部署机加 —— 需部署机 root/服务权限):**
 把 `bundle_server.py` 的三条只读路由挂到 brain-mcp 的 HTTP app(FastMCP `@app.custom_route` /
 Starlette route)。handler 逻辑照 `bundle_server.py`(读 `team/.gen/bundles/`)。要点:
 - **只读 GET**、tailnet 私域(与 :8930 worker 面同信任域);不暴露公网。

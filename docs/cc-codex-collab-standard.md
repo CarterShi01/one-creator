@@ -35,9 +35,9 @@ last_reconciled: "2026-07-26"
 - **CC → Codex(主流向仍在)**:CC 在 Ubuntu 写 spec/runbook → `push master`。各 Windows 侧 `pull` 最新文档 → 照做。
 - **Windows Server VPS(暴露)= 只读**:对 repo **不给 push master 权**。被攻陷时攻击者只读不到写,炸不了核心 repo。回报走"产物留本机 + 里程碑转述给 CC"或独立低信任 handoff repo。
 - **Windows 开发机(本机,非暴露)= 可 push**:实现产物(代码/文档)可直接 `commit`/`push`(走 WSL 的 SSH 钥匙)。设计权威仍在 Ubuntu(有分歧回私域对齐)。**钥匙安全成为新信任边界**,别让私钥外泄。
-- **不可逆/对外/花钱/改凭证** → 仍走 L6 七类硬门([`hitl-governance.md`]),不因放开 push 而放松。
+- **不可逆/对外/花钱/改凭证** → 靠**结构性隔离**兑现(暴露机只给只读 key、容器手拿不到凭证),不靠审批门。
 
-> 不可逆/对外/花钱/改凭证 → 仍走 L6 七类硬门([`hitl-governance.md`])。
+> 写权分级靠钥匙,不靠纪律文本 —— 钥匙给不给就是边界本身。
 
 ## 2. Windows 侧 git 接入(一次性)
 
@@ -85,7 +85,7 @@ last_reconciled: "2026-07-26"
 - **Codex 装机用 Administrator**(装机器级软件 + cloudflared 服务);**persona runtime 用标准用户**(§见各 runbook 的多-persona 节)。
 - **git 只读 deploy key**(§2),不给写权。
 - **审批 `manual`**:皇冠明珠机,敏感动作逐个确认。
-- 你日常在这台机工作 = 正常人用;**自动化/无人值守仍受 L6 硬门约束**,不因"是我的工作机"放开。
+- 你日常在这台机工作 = 正常人用;这台机的约束来自**只读 deploy key + 审批 manual**这两道机制,不靠纪律文本。
 
 ---
 

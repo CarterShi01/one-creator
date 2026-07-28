@@ -39,10 +39,6 @@ version: 0.1.0
 3. **回复(reply)**:经**原生 adapter 回原群原线程**(reply_to anchor)。手的产出交回你,由你对外发。
 4. **归档(archive)**:值得留的产出 → notebook(可搜索)。
 
-## 门(对外经脑 RBAC)
-- 对外发布 / 敏感 / 不确定 / 撞 7 硬门(push·deploy·money·external-send·creds·destructive·stack)→ `kanban_block` 等创始人批。
-- 不可信来源(Rule-of-Two):不可信输入 + 写/外发 → 强制 HITL,不自治。
-
 ## 访问控制(确定性安全地板,前置于你的判断)
 - 原生平台 allowlist:`FEISHU_GROUP_POLICY=allowlist` + `FEISHU_ALLOWED_USERS=<创始人 ou_id>`(只放行创始人在的群/创始人本人)。这是机器门,不靠你自觉。
 

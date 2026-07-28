@@ -14,7 +14,7 @@
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
 | [`hand-github-cli.md`](hand-github-cli.md) | GitHub CLI(`gh`)—— 共享态 repo-ops |
 | [`hand-lark.md`](hand-lark.md) | Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化) |
-| [`l3-dmz-proxy-deployment-runbook.md`](l3-dmz-proxy-deployment-runbook.md) | L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(硬门⑦,待创始人执行) |
+| [`l3-dmz-proxy-deployment-runbook.md`](l3-dmz-proxy-deployment-runbook.md) | L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(创始人执行:需 root/网络权限) |
 | [`l3-host-tailnet-onboarding-runbook.md`](l3-host-tailnet-onboarding-runbook.md) | 接入 tailnet runbook(核心私域 · tailnet-only) |
 | [`notion-import.md`](notion-import.md) | 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿) |
 | [`partner-handbook.md`](partner-handbook.md) | Partner 手册 —— 合伙人上机 + 日常操作(OC × CC) |
@@ -33,7 +33,6 @@
 | [`env-map.md`](env-map.md) | .env 地图 —— 哪个 .env、谁读、装什么 |
 | [`hermes-claude-code-pitfalls.md`](hermes-claude-code-pitfalls.md) | Hermes 环境特殊坑点 |
 | [`hermes-orchestration-mechanics.md`](hermes-orchestration-mechanics.md) | Hermes 原生编排机制 —— profile 派卡 / subagent 委派 / 卡间信息流(学习文档) |
-| [`hitl-governance.md`](hitl-governance.md) | 分级 HITL 治理 —— 一人公司全角色的自治涌现蓝图 |
 | [`inner-outer-loop-contract.md`](inner-outer-loop-contract.md) | 内外环 + run-id 一致性 |
 | [`kanban-worker-discipline.md`](kanban-worker-discipline.md) | Kanban-worker 执行纪律(#2 草案)— 让'主厨边做边写'自动发生 |
 | [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) | subagent vs profile / delegate vs Kanban |

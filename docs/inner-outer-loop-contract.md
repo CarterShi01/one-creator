@@ -55,20 +55,20 @@ work_signal(card, result, expected_run_id=run_id)   # 3. 带 run_id;过期则被
 
 ## 表 A — 你每个状态变化 → 去哪(内环侧契约)
 
-| 你遇到 | crosses | 撞 7 硬门? | 怎么做 | 调什么 |
-|---|---|---|---|---|
-| 卡内推进(第 k 步) | none | 否 | 内环私有,别写 | —(过程,可丢) |
-| 卡级 checkpoint | none | 否 | 留痕 + 查存活 | `work_report` / `work_alive` |
-| 新需求·**本卡 scope 内** | none | 否 | **直接做** | —(别上报) |
-| 新需求·**需别的角色/手** | role | 否 | 报给 Hermes 编排 | `work_report 'discovery' suggest_role=… run_id=…` |
-| 新需求·**跨项目/repo** | project | 否 | 报给 Hermes 编排 | `work_report 'discovery' target_project=… run_id=…` |
-| 撞 blocker(缺凭证/等他卡) | * | 否 | 上报 | `work_report 'blocked' run_id=…` |
-| 任意动作**撞 7 硬门** | * | **是** | **停,问创始人** | `work_signal 'block'`(桥做原生 block,永远 HITL) |
-| `work_alive` 返回 alive=False | — | — | **立即停手**(被撤销/改计划) | —(你的完成反正会被弹) |
-| 完成 | — | — | 收尾 | `work_signal(expected_run_id=run_id)`(桥做原生 complete) |
-| 失败 | — | — | 上报 | `work_report 'fail' run_id=…` |
+| 你遇到 | crosses | 怎么做 | 调什么 |
+|---|---|---|---|
+| 卡内推进(第 k 步) | none | 内环私有,别写 | —(过程,可丢) |
+| 卡级 checkpoint | none | 留痕 + 查存活 | `work_report` / `work_alive` |
+| 新需求·**本卡 scope 内** | none | **直接做** | —(别上报) |
+| 新需求·**需别的角色/手** | role | 报给 Hermes 编排 | `work_report 'discovery' suggest_role=… run_id=…` |
+| 新需求·**跨项目/repo** | project | 报给 Hermes 编排 | `work_report 'discovery' target_project=… run_id=…` |
+| 撞 blocker(缺凭证/等他卡) | * | 上报 | `work_report 'blocked' run_id=…` |
+| 真干不下去(缺东西/要人选方向) | * | **停,问创始人** | `work_signal 'block'`(桥做原生 block) |
+| `work_alive` 返回 alive=False | — | **立即停手**(被撤销/改计划) | —(你的完成反正会被弹) |
+| 完成 | — | 收尾 | `work_signal(expected_run_id=run_id)`(桥做原生 complete) |
+| 失败 | — | 上报 | `work_report 'fail' run_id=…` |
 
-**一句话规则:** 撞硬门→永远 `work_signal 'block'`(桥做原生 block);`crosses==none` 留内环;`crosses≥role` 才 `work_report 'discovery'`(交 Hermes 路由,**不是你建卡**);全程带 `run_id`;checkpoint 查 `work_alive`。
+**一句话规则:** `crosses==none` 留内环;`crosses≥role` 才 `work_report 'discovery'`(交 Hermes 路由,**不是你建卡**);真干不下去才 `work_signal 'block'`;全程带 `run_id`;checkpoint 查 `work_alive`。
 
 `crosses` 阶梯:`none`(本卡内)< `scope` < `role`(需别角色)< `project`(跨项目)。
 
@@ -78,12 +78,15 @@ work_signal(card, result, expected_run_id=run_id)   # 3. 带 run_id;过期则被
 
 | 门类 | 是什么 | 在哪审 | 怎么做 |
 |---|---|---|---|
-| **就地门** | 改文件 / 跑命令 / 小额、可逆、**本卡 scope 内**的动作 | **CC 原生 permission 提示**(你正坐在手里) | 当场点,不上 board、不 `work_signal 'block'` |
-| **升级门** | 跨角色 / 跨项目 / **计划提交**(`team_commit`) / 需大脑或他人裁决 | board 的 block/审批队列(webui 仪表盘) | `work_signal 'block'` 或 `work_report 'gate'`,交创始人在仪表盘审 |
-| **7 道永久硬门** | 外发·发布 / 花钱 / 删数据 / 改凭证 / 改运行栈·上线 / 不可逆 / 越权 | **恒升级**,永久人工 | 永远 `work_signal 'block'` 问创始人(ADR 0002,不因"在手里"降级) |
+| **就地门** | 改文件 / 跑命令 / 本卡 scope 内的动作 | **CC 原生 permission 提示**(你正坐在手里) | 当场点,不上 board、不 `work_signal 'block'` |
+| **升级门** | 跨角色 / 跨项目 / **计划提交**(`team_commit`)/ 需大脑或他人裁决 | board 的 block/审批队列(webui 仪表盘) | `work_signal 'block'`,交创始人在仪表盘看 |
 
-**一句话:** 能在本卡内、用 CC 自己的权限闭合的 → 就地;跨出本卡/撞硬门/要落卡的 → 升级到 board。
-真正的硬门 = 人在 CC 里 + CC permission(旧 `governance_check` 工具与治理 7 硬门已于 2026-06-15 退役;兜底改为人工审批,不是某个工具)。
+**一句话:** 能在本卡内、用 CC 自己的权限闭合的 → 就地;跨出本卡/要落卡的 → 升级到 board。
+
+> **无风险审批门(2026-07-28)**:旧的「7 道永久硬门」已整体拆除。
+> 执行层早在 2026-06-15 就删完(`governance_check`/`HARD_GATES`),剩下的注入文本也已删。
+> 现在的保护只有结构性隔离(手拿不到 push 主干/钱/prod 凭证)+ 验证门(tests/CI 不绿不放行)。
+> 历史设计见 [`research/hitl-governance.md`](research/hitl-governance.md)。
 
 ## 编排归 Hermes(不是某个 headless 环)
 

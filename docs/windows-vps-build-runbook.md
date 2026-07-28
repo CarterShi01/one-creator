@@ -10,7 +10,7 @@ last_reconciled: "2026-07-03"
 
 > **状态:🎉 单 persona 桥端到端打通(2026-06-10)。P1–P6 连通性全过:`claude mcp list` 中 `a-browser`/`a-win`/`a-cu` 全 ✓ Connected,收紧态(ACL 锁死 + 防火墙限源 + socat 绑私网)。剩:功能验证(截 GitHub 图)+ 常驻化(✅ 宿主 socat 已转 compose sidecar;待 Windows MCP→登录启动项)+ 克隆 persona-b。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
 > **传输已定 = B · Tailscale**(命脉机选最高安全:**零公网面 + 端到端 WireGuard 加密 + 第三方看不到流量**;详见决策 §5)。⚠️ 原 Cloudflare A 方案因 `enjoyapier.cloud` 的 DNS 在 **DNSPod(腾讯云)非 Cloudflare** 走不通,且公网面/第三方终止 TLS 对命脉机不利,故弃用。
-> 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`remote-hand-bridge.md`](remote-hand-bridge.md)(蓝图/四层/坑)· [`hitl-governance.md`](hitl-governance.md)(L6 七类硬门)。
+> 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`research/remote-hand-bridge.md`](research/remote-hand-bridge.md)(蓝图/四层/坑)。
 
 ---
 
@@ -23,7 +23,6 @@ last_reconciled: "2026-07-03"
   - 任何 app 的**扫码/登录**(登录态 = 皇冠明珠)
   - **`tailscale up` 授权**(两端:Windows + Ubuntu 宿主,弹浏览器登你的 tailnet)、配 **ACL**(只放行大脑节点)
   - **Ubuntu 宿主装/起 socat 中转 + 改 compose**(需 sudo)
-  - 命中 L6 七类硬门的**逐动作审批**
 
 ---
 
@@ -42,7 +41,7 @@ last_reconciled: "2026-07-03"
 3. Codex/你把 Windows 侧产物(SETUP.md/状态)回报上来后,把里程碑记进本文档。
 4. 待 Codex 建好 + 你两端 `tailscale up` + 起 socat:在 hermes-home/claude-code/.claude.json
    注册 a-* 端点(§6,url=http://host.docker.internal:<port>/mcp,Tailscale 私网=鉴权,无 token)。
-5. 全程 approvals.mode=manual;对外/花钱/改凭证走 L6 硬门。
+5. 全程 approvals.mode=manual(皇冠明珠机的引擎级审批,与已拆除的业务硬门无关)。
 ```
 
 ---

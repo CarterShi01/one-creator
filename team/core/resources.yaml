@@ -850,7 +850,7 @@ resources:
 # ── hook(harness 事件自动化;plumbing;impl 相对 render/cc/hooks/;全 tier:0 global)──
 - name: session-start
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
+  description: "开场 surface 我的队列 + 跨机声明漂移自检(ADR 0013)"
   hook: {intent: session-start, file: session-start.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: report-back
@@ -867,11 +867,6 @@ resources:
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "P4:把看板增量(刚完成/待你YES)顺手注入当前 CC 会话(只读查 brain-mcp,默认 60s 限流)"
   hook: {intent: periodic-nudge, file: board-feedback.sh, gate: oc-board-live}
-  metadata: {nature: plumbing}
-- name: gate-discipline
-  labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "7 硬门 standing 纪律(ADR 0038 P4):card 收窄壳从 profile 剥离后,硬门改全局声明,本地委派+/work 跑卡都适用"
-  hook: {intent: session-start, file: gate-discipline.sh, gate: oc-project}
   metadata: {nature: plumbing}
 - name: squad-gate
   labels: {kind: hook, hand: '*', project: '*', tier: 0}

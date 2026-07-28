@@ -20,7 +20,7 @@ last_reconciled: "2026-07-03"
 - skills:`$CODEX_HOME/skills/<name>/SKILL.md`(= Anthropic SKILL.md 同款格式)。
 - rules:`AGENTS.md`(全局 + 项目根,分层合并);无 hook → ambient 降级成 AGENTS.md standing 指令。
 - brain-mcp 手面:worker/thin = `:8930`(失明 9 意图);座舱 `:8932` 不给手。
-- 与 Windows 执行机的区别:**Mac = 创始人自己的核心机**——可 clone repo、可 push 分支/draft PR(master 仍是硬门①);Windows 那套「pull-only 只读」纪律不适用于 Mac。
+- 与 Windows 执行机的区别:**Mac = 创始人自己的核心机**——可 clone repo、可 push 分支/draft PR;Windows 那套「pull-only 只读」纪律不适用于 Mac。
 
 ---
 

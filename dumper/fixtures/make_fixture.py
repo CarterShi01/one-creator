@@ -40,7 +40,6 @@ DIGEST = {
         {"id": 309, "title": "team 写入接 materialize api", "assignee": "dev", "status": "blocked", "priority": 2},
     ],
     "recent_events": [
-        {"id": 4818, "card": 305, "kind": "gate", "created_at": "2026-07-25T01:40:00+08:00", "payload": None},
         {"id": 4819, "card": 312, "kind": "discovery", "created_at": "2026-07-25T01:52:00+08:00",
          "payload": {"need": "gateway 探头是死件,成本只能靠 hermes 那路"}},
         {"id": 4820, "card": 300, "kind": "completed", "created_at": "2026-07-25T02:01:00+08:00", "payload": None},

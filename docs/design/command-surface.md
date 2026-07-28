@@ -115,9 +115,9 @@ squad 真相**脑侧按 slug 存**(`hermes-home/projects/<slug>/squad.yaml`,随 
 - **对齐最早设计**:system-model §two-projection-paths 的 skill 侧早用 `skills.disabled` 兑现"装全→默认 disabled→选择打开";本面把 profile 侧补齐(全加载 + 门)。
 
 ## 5. 安全护栏
-- **7 硬门 = 手的全局规则**(driver SOUL / 手 CLAUDE.md),本地 + 看板两模式都覆盖:merge/push 主干 · 删数据 · 花钱 · 对外发送 · 改凭证 · 民族语言法务 · 改运行栈上线 —— 撞门停手交回创始人,绝不自动执行。
+- **无风险审批门**(2026-07-28 拆除旧「7 硬门」):手不再背动作黑名单。真实保护 = **结构性隔离**(手拿不到 push 主干/钱/prod 凭证)+ **验证门**(tests/CI/健康检查不绿就不放行)。历史设计见 [`../research/hitl-governance.md`](../research/hitl-governance.md)。
 - **单写者**:board 结构只大脑写;手只 `work_signal` 自陈,不直接 complete/改卡(ADR 0009/0010)。
-- **点头门**:`/work plan` 落卡、`/team enable` 装资源 —— 默认建议、等创始人确认才真动手。
+- **点头门**:`/work plan` 落卡、`/team enable` 装资源 —— 默认建议、等创始人确认才真动手(工作流确认,非风险审批)。
 
 ## 6. 边界与不变式(防漂移)
 - 大脑意图(读面 `brain-mcp/intent/serve/team_read.py` · 控制面 `brain-mcp/intent/control/{dispatch,work_api}.py`)不随命令面改(命令是手侧消费层,glue-only)。

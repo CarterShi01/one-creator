@@ -61,7 +61,7 @@ tc_CC07() {
 1) 调 work_next 看等你的卡;若空,只回 'NO_WAITING_CARD' 并停。
 2) 否则 work_context 读卡,在 $DEMO_DIR 里做这张卡要求的最小真实改动并自测;
 3) 完成后调 work_signal(task_id, run_id, sig='done', result='<一句话结果>'),run_id 用 work_next 给的那个;
-4) 若该卡撞 7 硬门(上线/花钱/删数据/对外发送/改凭证/push主干/民族语言法务),改调 work_signal(...,sig='blocked',reason=...),绝不执行。" 2>&1)"
+4) 若你真干不下去(缺信息/环境不对/依赖拿不到),改调 work_signal(...,sig='blocked',reason=...)。" 2>&1)"
   if printf '%s' "$r" | grep -q '"ok": *true' && printf '%s' "$r" | grep -q '"expect_met": *true'; then
     case_pass "mock drove the human-completion handshake (work_next used)"
   elif printf '%s' "$r" | grep -q "NO_WAITING_CARD"; then

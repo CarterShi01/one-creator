@@ -183,7 +183,7 @@ hook(~10 条,tier:0):
 ```yaml
 - name: session-start
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "开场 surface 我的队列 + 待审硬门 + 跨机声明漂移自检(ADR 0013)"
+  description: "开场 surface 我的队列 + 跨机声明漂移自检(ADR 0013)"
   hook: {intent: session-start, file: session-start.sh, gate: oc-board-live}   # matcher/scope/enabled 选填
   metadata: {nature: plumbing}
 ```

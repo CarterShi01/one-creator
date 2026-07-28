@@ -187,7 +187,7 @@ services:
       - ./scripts:/one-creator/scripts
       # team-as-code 真相源:team-builder(进程内 agent)在 chat 里直接写 + 部署(team-ops 控制面)。
       # 故 RW(不再 :ro);配合下面挂 .git 让它能 path-scoped 提交(oc-team-apply.sh)。
-      # 仍不挂 external/router / .env / vendor → team-builder 拿不到密钥(管团队用不到)。push 留宿主(硬门)。
+      # 仍不挂 external/router / .env / vendor → team-builder 拿不到密钥(管团队用不到)。容器无 push 凭证，push 天然只能在宿主做。
       - ./team:/one-creator/team
       # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
       - ./.git:/one-creator/.git

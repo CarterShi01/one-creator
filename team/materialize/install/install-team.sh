@@ -149,7 +149,7 @@ PY
 
     # 5c) ★权限策略 = 全放宽(创始人决定,2026-06):defaultMode=bypassPermissions(= --dangerously-skip-
     #     permissions),手对自己 workspace 零摩擦全自治。机制仍是 CC 原生 permission(projector 按策略生成);
-    #     此策略下 7 硬门的【CC 硬强制 OFF】—— 安全改靠:① 结构性(手的容器无 push主干/花钱/prod 凭证,
+    #     此策略下无任何权限拦截 —— 安全靠:① 结构性(手的容器无 push主干/花钱/prod 凭证,
     #     不可逆操作够不到)② SOUL 7 门软指令(gen-profiles)③ 撞门 kanban_block + report kind='gate'。
     #     ⚠️ 收紧回去:把下面 PERM 改成 {"defaultMode":"acceptEdits","deny":[...7门...]} 重跑即可。
     #     受控写:覆盖 permissions 键(显式清掉旧 deny/ask),不碰 enabledPlugins(避 merge bug #27247/#17832)。

@@ -121,7 +121,7 @@
 
 ### L3 proxy 主机防火墙 egress-only(可选加固)
 - **状态**:☐ 未做(非阻塞,纵深加固)
-- **归属**:创始人(碰硬门⑦:动网络栈)
+- **归属**:创始人(需 root/网络权限:动网络栈)
 - **堵点/why**:主隔离已由 tailnet ACL 提供(`L3→大脑` default-deny);L3 ufw 当前 inactive。加主机层 egress-only(只准出向北京、deny 核心内部)是纵深加固,但错规则会锁死 SSH,需谨慎。真 IP/端口走 gitignored baseline.local。
 - **下一步**:按 runbook §3c 在 L3 配 ufw egress 白名单 + 负向验证。
 - **引用**:`docs/l3-dmz-proxy-deployment-runbook.md` §3c · `docs/core-zone-firewall-baseline.local.md`(gitignored)

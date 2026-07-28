@@ -121,7 +121,7 @@ brief 里把"人的意图"写死,bridge holder 早就在心跳等它的 `signal`
 | 完成/阻塞 `signal done`/`kanban_complete`/`kanban_block` | ✅ 完全 | run-id 守卫照常 |
 | 跨界上报 `report kind=discovery` | ✅ 完全 | 内外环契约手侧动作 |
 | 按角色起 @role subagent | ✅ 可covered | brief 指定即可 |
-| 7 硬门自我克制 | 🟡 部分 | 测的是"模型按 SOUL 自觉拦门",**不是人点 deny** |
+| 风险审批门自我克制 | — 不适用 | 7 硬门已于 2026-07-28 整体拆除,无此行为可测 |
 | 逐条 permission 人工审批 | ❌ 不覆盖 | 现用 `bypassPermissions`=全自动放行 |
 | 多轮人机对话/中途纠偏 | ❌ 基本不覆盖 | `claude -p` 单发,人的临场判断只能预写进 brief |
 | 人的品味/上下文/战略改向 | ❌ 不覆盖 | 真人独有,只能近似 |

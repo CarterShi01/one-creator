@@ -139,7 +139,7 @@ def team_apply(message: str, deploy_only: bool = False, install_args: str = "") 
     message: commit message(deploy_only=True 时忽略)。
     deploy_only: 不提交,只重新部署(gen-profiles → install-team)。
     install_args: install-team 额外参数(如 "--all")。
-    返回:commit short-sha + 部署结果。⚠️ git push 主干不在此(创始人硬门);
+    返回:commit short-sha + 部署结果。⚠️ git push 主干不在此(容器无 push 凭证,只能在宿主做);
     调本工具前若涉及不可逆/对外动作,先给创始人方案 + diff,YES 才调。
     """
     cmd = ["bash", os.path.join(PIPE, "apply", "apply.sh")]

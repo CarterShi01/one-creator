@@ -33,7 +33,6 @@ POLICY = {
         "founder": {"low": "auto", "medium": "auto", "high": "hitl"},
         "trusted": {"low": "auto", "medium": "hitl", "high": "hitl"},
         "untrusted": {"low": "hitl", "medium": "hitl", "high": "hitl"},
-        "hard_gates_always_hitl": True,
     },
     "rule_of_two": {"enforce": True, "untrusted_tiers": ["untrusted", "semi"]},
 }
