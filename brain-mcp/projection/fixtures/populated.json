@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-28T23:39:23+08:00",
+  "generated_at": "2026-07-29T00:26:33+08:00",
   "generator": "fixture(µ╗íµò░µì«µá╖µ£¼,Θ¥₧τ£ƒσ«₧σ┐½τàº)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,57 +9,57 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "tasks": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "task_legacy": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-28T23:39:23+08:00",
+      "fetched_at": "2026-07-29T00:26:33+08:00",
       "error": null
     }
   },
@@ -463,7 +463,106 @@
       {
         "name": "team-discuss"
       }
-    ]
+    ],
+    "portal": {
+      "stats": {
+        "resources": 3,
+        "roles": 12,
+        "marketplaces": 1,
+        "orphans": 0,
+        "thin_roles": 0,
+        "by_kind": {
+          "skill": 1,
+          "tool": 1,
+          "executor": 1
+        }
+      },
+      "roles": [
+        {
+          "name": "cto",
+          "division": "leadership",
+          "hand": "hermes",
+          "is_orchestrator": true,
+          "does": "Φ╡äµ║Éτ«íτÉåΣ╕ÄµîëΘ£ÇσìÅΦ░â",
+          "resources": {
+            "tool": [
+              "oc-workflows"
+            ]
+          }
+        },
+        {
+          "name": "dev",
+          "division": "engineering",
+          "hand": "claude-code",
+          "is_orchestrator": false,
+          "does": "σ«₧τÄ░Σ╕ÄΘ¬îΦ»ü",
+          "resources": {
+            "skill": [
+              "software-development"
+            ],
+            "executor": [
+              "claude-code"
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "name": "software-development",
+          "kind": "skill",
+          "does": "Φ╜»Σ╗╢σ╖Ñτ¿ï",
+          "source": "team/core/resources.yaml",
+          "labels": {},
+          "consumers": [
+            "dev"
+          ],
+          "consumers_direct": [
+            "dev"
+          ],
+          "consumers_inherited": [],
+          "consumer_count": 1,
+          "health": []
+        },
+        {
+          "name": "oc-workflows",
+          "kind": "tool",
+          "does": "τí«σ«ÜµÇºσ╖ÑΣ╜£µ╡ü",
+          "source": "team/core/resources.yaml",
+          "labels": {},
+          "consumers": [
+            "cto"
+          ],
+          "consumers_direct": [
+            "cto"
+          ],
+          "consumers_inherited": [],
+          "consumer_count": 1,
+          "health": []
+        },
+        {
+          "name": "claude-code",
+          "kind": "executor",
+          "does": "Σ╗úτáüµëºΦíîσÖ¿",
+          "source": "team/core/resources.yaml",
+          "labels": {},
+          "consumers": [
+            "dev"
+          ],
+          "consumers_direct": [
+            "dev"
+          ],
+          "consumers_inherited": [],
+          "consumer_count": 1,
+          "health": []
+        }
+      ],
+      "health": {
+        "orphans": [],
+        "thin_roles": [],
+        "no_desc": [],
+        "dup_desc": []
+      }
+    }
   },
   "records": [
     {

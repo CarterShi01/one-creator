@@ -147,6 +147,32 @@ NOTEBOOK = [{"name": "leverage-loop.md"}, {"name": "hermes-team-research.md"},
 ROSTER = [{"name": n} for n in
           ("cto", "architect", "dev", "frontend", "qa", "security", "devops",
            "pm", "researcher", "ruthless-vc", "team-consult", "team-discuss")]
+TEAM_PORTAL = {
+    "stats": {"roles": len(ROSTER), "resources": 3,
+              "by_kind": {"skill": 1, "tool": 1, "executor": 1},
+              "marketplaces": 1, "orphans": 0, "thin_roles": 0},
+    "roles": [
+        {"name": "cto", "division": "leadership", "hand": "hermes",
+         "is_orchestrator": True, "does": "资源管理与按需协调",
+         "resources": {"tool": ["oc-workflows"]}},
+        {"name": "dev", "division": "engineering", "hand": "claude-code",
+         "is_orchestrator": False, "does": "实现与验证",
+         "resources": {"skill": ["software-development"],
+                       "executor": ["claude-code"]}},
+    ],
+    "resources": [
+        {"name": "software-development", "kind": "skill", "does": "软件工程",
+         "source": "team/core/resources.yaml", "consumers": ["dev"],
+         "consumers_direct": ["dev"], "consumers_inherited": [], "consumer_count": 1},
+        {"name": "oc-workflows", "kind": "tool", "does": "确定性工作流",
+         "source": "team/core/resources.yaml", "consumers": ["cto"],
+         "consumers_direct": ["cto"], "consumers_inherited": [], "consumer_count": 1},
+        {"name": "claude-code", "kind": "executor", "does": "代码执行器",
+         "source": "team/core/resources.yaml", "consumers": ["dev"],
+         "consumers_direct": ["dev"], "consumers_inherited": [], "consumer_count": 1},
+    ],
+    "health": {"orphans": [], "thin_roles": [], "no_desc": [], "dup_desc": []},
+}
 RECORDS = [
     {"schema_version": 1, "receipt_id": "run:one-creator:9012", "type": "run",
      "timestamp": "2026-07-28T10:05:00+08:00", "actor": "dev",
@@ -206,7 +232,7 @@ def build():
                                "critical_red": len([c for c in comps
                                                     if c["state"] == "red" and c["critical"]])}},
         "learning": {"memory": W.index(MEMORY), "notebook": W.index(NOTEBOOK)},
-        "team": {"roster": W.index(ROSTER)},
+        "team": {"roster": W.index(ROSTER), "portal": W.team_portal(TEAM_PORTAL)},
         "records": W.records(RECORDS),
         "opportunity": [],          # 裁决 A:样本里也必须是空的
     }
