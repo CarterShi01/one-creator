@@ -3,8 +3,8 @@ doc: design
 title: "资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松)"
 canon: resource-model
 status: current
-adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060"]
-last_reconciled: "2026-07-04"
+adrs: ["0047", "0048", "0034", "0036", "0044", "0024", "0051", "0052", "0053", "0060", "0077"]
+last_reconciled: "2026-07-28"
 ---
 
 # 资源模型(底座 / 资源 / profile · 自包含分发 · 两模式)
@@ -15,6 +15,12 @@ last_reconciled: "2026-07-04"
 > 决策档:ADR 0047(三层 + 自包含分发)· 0048(两模式 + 严格度随自治)。
 
 ## 0. 一页结论
+
+> **术语边界(ADR 0077):**本文的“资源”专指 **Team 能力域内部**可 bind/分发的
+> skill/mcp/plugin 等 capability citizen,不是 Goal/Project/Task/Team/Infra 五个管理域的总称。
+> Task 不是 `resources.yaml` 的新 kind;Task 通过 `assignedAgentRef` 消费 Team 能力,通过
+> `backendRef` 消费 Infra provider。Brain MCP 在本文镜头中是共享 substrate,在全系统结构镜头中
+> 同时是 Central Control Kernel——两个判断分属不同维度,不冲突。
 
 - **三层**:`底座(substrate)` ▷ `资源(citizens)` ▷ `profile`。底座是普遍前提(不被管理),资源 per-profile 可变(被 bind/squad),profile 是携带资源的 agent。
 - **资源两族**:`内容件`(skill/plugin/workflow/rules,**拷进 profile**)+ `服务件`(leaf mcp 等,**profile 持指针**)。

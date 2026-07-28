@@ -4,8 +4,8 @@ title: "系统拓扑 — 五层异构模型 + infra/ 桶 + system.yaml 清单 + 
 status: current
 summary: "系统由什么组成怎么恢复:五层期望态 + infra 三件套(声明/生成/校验)"
 canon: system-topology
-adrs: ["0058", "0055", "0056", "0057", "0068"]
-last_reconciled: "2026-07-26"
+adrs: ["0058", "0055", "0056", "0057", "0068", "0077"]
+last_reconciled: "2026-07-28"
 ---
 
 # 系统拓扑(system-topology)
@@ -24,10 +24,10 @@ OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,�
 | 层 | 里面是什么 | 期望态权威 | 原生管理机制 |
 |---|---|---|---|
 | **L0 宿主** | docker daemon · tailscale · host crontab(心跳/notebook 备份/watchdog)· socat systemd · nginx | `infra/system.yaml`(声明)+ crontab | 宿主 systemd/cron |
-| **L1 常驻栈** | ~19 compose 服务(脑/看板/router/MCP/桥/otel) | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
+| **L1 常驻栈** | ~19 compose 服务(Brain MCP/看板/router/MCP/桥/otel);Task runtime 复用 Brain MCP,不新增服务 | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
 | **L2 容器内动态** | hermes per-profile gateway(s6)· 原生 cron(`hermes-home/cron/jobs.json` 7 job)· kanban dispatcher | `gateway_state.json` + `jobs.json`(原生已有) | s6-overlay / hermes gateway |
 | **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows VPS(Codex/a-win/a-cu/a-browser)· Mac | 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
-| **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· router config(gitignored,4 worktree 手同步)· creds(刻意不备份=封号线) | git 备份白名单 + `system.yaml` 声明 | git / 各自 |
+| **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· P1+ Task Store(计划,须先定备份)· router config · creds | git 备份白名单 + `system.yaml` 声明 | git / SQLite / 各自 |
 
 > **关键洞察**:大部分层**已有原生期望态声明**(compose/jobs.json/gateway_state/ACL);缺的从来只是
 > ① 一份跨层总清单 ② 对照清单查现实的医生。2026-07-03 Phase 0(gateway-default 停 9 天无人知)=
@@ -112,6 +112,29 @@ tab 的 read-model,两组同构字段——说明书(`what/category/domain/layer
 零逻辑分叉;不改 `doctor.py` 的漂移检测与 `gen-system-view.py` 的拓扑全景(新条目自然出现)。
 这是 cockpit 侧读取产能存量的**唯一入口**;dumper 侧接线不在本设计范围。
 
+### 6.1 Task backend provider(ADR 0077,P2 才落代码)
+
+Task 只定义 `TaskBackendPort`;具体 provider 的存在、健康与容量属于本域。`system.yaml` 将以
+共享组件信封 + `task_backend` 专属块声明 provider:
+
+```yaml
+- name: hermes-kanban
+  provides: [task-backend]
+  task_backend:
+    driver: hermes-kanban
+    protocol: oc-task-backend/v1
+    capabilities: [submit, cancel, dependencies, attempts, events]
+    surface_ref: hermes-webui://kanban
+    depends_on_refs: [infra://hermes-agent, infra://kanban-db, infra://hermes-webui]
+```
+
+- `driver` 选择 Brain MCP adapter,不把 adapter 代码放 infra;
+- Task 实例只存 `infra://hermes-kanban`,不复制本段配置;
+- `hermes-kanban` 是逻辑能力 provider,不是新服务;它联邦引用现有 `hermes-agent`、`kanban-db`
+  与 `hermes-webui`,不把三者配置再抄一份;
+- AgentCard endpoint 仍由 Team 声明,Infra 只登记健康/容量联邦指针;
+- P0 不提前改 `system.yaml`;P2 同时加 schema/validator/doctor 负例后才登记真实 provider。
+
 ## 关键不变量 / 边界
 
 - **联邦引用不吞并**:system.yaml 只存 `declared_in` 指针;各层原生机制(compose/s6/crontab/ACL)是权威,清单是索引。
@@ -119,3 +142,4 @@ tab 的 read-model,两组同构字段——说明书(`what/category/domain/layer
 - **根 compose 是标准发现位**:`docker-compose.yml` 永远在根,瘦成 include 入口,不搬。
 - **不留兼容 shim**:旧路径迁完即删,check_doc_drift deny 防复活(初级阶段拍板)。
 - **kanban.db 无备份是已声明的已知状态**(创始人定夺留 TODO),不是遗漏。
+- **Task backend provider 归 Infra,backend port 不归 Infra**:需求接口由 Task 域定义,实例由本域声明,运行 adapter 由 Brain MCP 承载。

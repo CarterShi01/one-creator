@@ -1,14 +1,16 @@
 ---
 doc: design
-title: "手侧命令面 — /team(队伍)↔ /work(看板/卡) + 本地/看板两模式"
+title: "手侧命令面 — /team 管能力 · /work 管 A2A Task(兼容 Hermes 卡)"
 status: current
-adrs: ["0038", "0037", "0033", "0013", "0009"]
-last_reconciled: "2026-07-04"
+adrs: ["0038", "0037", "0033", "0013", "0009", "0077"]
+last_reconciled: "2026-07-28"
 ---
 
 # 手侧命令面
 
-> 当前状态(已实现+部署,ADR 0038/0039)。CC = 全加载 + PreToolUse 门按 squad 放行(默认 **B**:未配置 squad = 全拦 OC 角色 = 就当没 team);Codex = 只装 squad 的 `.toml`。
+> **当前状态:**已部署命令仍按 Hermes 看板/卡工作。**目标(P0 已冻结):**`/work` 的对象升为
+> A2A Task,Hermes 卡仅是一个 backend 的 native detail;以下明确分“目标语义”和“现行实现”,
+> 避免把尚未上线的工具写成可用。
 > 手(CC/Codex/… L2 通用手)消费 OC 的入口 = **两条 slash 命令**。本文讲"手怎么用 OC",
 > 与"卡怎么产生"([card-sources](card-sources.md))、"卡怎么执行"([execution-model](execution-model.md))、
 > "大脑侧意图纵切"([interaction-alignment](interaction-alignment.md))分层。决策史见 ADR 0038;行为以代码为准。
@@ -20,15 +22,35 @@ last_reconciled: "2026-07-04"
 | 命令 | 对象 | 心智 |
 |---|---|---|
 | **`/team`** | 队伍(角色池 + 你这只手的本地队) | operate **ON** the team —— 看/问/议/配 |
-| **`/work`** | 看板上的卡 | operate **WITH** the team —— 拆/领/干 |
+| **`/work`** | Task(现行兼容:Hermes 看板卡) | operate **ON WORK** —— 建/派/领/干 |
 | **`/learn`** | 学习回流(session→skill) | 蒸馏这次学到的,人工门进资源中心(详 [`learning-lines.md`](learning-lines.md)) |
 | **`/brain`** | 大脑速览(只读) | 这只手被 OC 加了什么、怎么用、去哪操作 |
 
-> **队伍的事 → /team;看板卡的事(含拆卡)→ /work;学到的 → /learn;查大脑 → /brain。**
+> **队伍/能力的事 → /team;有状态工作的事 → /work;学到的 → /learn;查控制内核 → /brain。**
 > 本章聚焦干活面(/team /work)的机制;四轴正交基的完整论证见 [`interaction-alignment.md`](interaction-alignment.md) §4。
 > 治理全局 roster 走"跟 team-builder 聊"(大脑侧)。
 
-## 1. 两种干活模式(正交于命令)
+## 1. Task Plane 目标命令(P0,未实施)
+
+| 用法 | 语义 | 能力 |
+|---|---|---|
+| `/work new <任务>` | SendMessage + `tracking=required`;必建 assigned=self 的 Task | create-self |
+| `/work delegate <agent> <任务>` | 向平级 Agent 发单 Task | delegate |
+| `/work plan [<coordinator>] <目标>` | 草拟并确认同 context 的 Task 图;coordinator 可空/可非 Hermes | orchestrate |
+| `/work` | 列/领当前 Agent 可执行 Task | execute |
+| `/work <task-id>` | 继续指定 Task | execute |
+| `/work retry <task-id> [补充要求]` | 新建同 context Task并直接引用旧 Task;不复活终态 | create-self/delegate |
+
+简单即时对话允许只返回 Message;显式 `/work new` 是用户要求持久跟踪,必须创建 Task。
+
+### 1.1 与现行命令的兼容
+
+- 现行 `/work plan` 继续通过 `team_commit` 落 Hermes 卡,以后变 Hermes orchestrate adapter;
+- 现行 `/work <卡号>` 在兼容层解析为 legacy Hermes Task;
+- `run_id/work_signal` 继续是 Hermes adapter 内部机制,不升级为 A2A core 字段;
+- 退役旧语义前必须有真实消费者观测,不一次性改名切断手。
+
+## 2. 现行两种干活模式(代码已部署)
 
 | | 本地(默认) | 看板(显式) |
 |---|---|---|
@@ -40,7 +62,7 @@ last_reconciled: "2026-07-04"
 **"看板只在跨边界时出现"**(card-sources §0)在此被**结构性变成默认**:本地干活无命令、上板要显式 `/work plan`。
 跨边界(① 跨时间留着改天 ② 跨手派别人 ③ 跨视野要人看见)才值得付协调成本;单人·当场·一气呵成 → 别上板。
 
-## 2. `/team` —— 队伍
+## 3. `/team` —— 队伍
 
 | 用法 | 干什么 | 底层 |
 |---|---|---|
@@ -58,7 +80,7 @@ last_reconciled: "2026-07-04"
 2. **enable = 暴露 spec,执行交给手**:OC 只保证"手能看见这个资源",**怎么用(subagent 自动委派 / 读作上下文 / 手动调)由手与平台决定**——不锁死 CC subagent(守"执行层可换"使命)。"subagent" 只是 CC 的兑现方式;Codex 上"看见 profile"可能是 AGENTS.md 一条目,由各平台 adapter 决定。
 3. **本地开关 = 零后台往返**:见 §4 物化。
 
-## 3. `/work` —— 看板 / 卡
+## 4. `/work` —— Hermes 看板 / 卡(现行兼容实现)
 
 | 用法 | 干什么 | 底层 | 面 |
 |---|---|---|---|
@@ -79,7 +101,7 @@ last_reconciled: "2026-07-04"
 `/work` 干卡:assignee 须在本项目 squad(全加载 + PreToolUse 门按 squad 放行,见 §4)。门挡了就 `/team enable <assignee>`(即时生效,无需重启)再 spawn;spawn 时**临场注入**:本卡 scope + "不碰 board(I/O 归 driver)" + suggest-not-create。
 → profile 文件本身 = **干净 spec**(无"卡"字样);card 收窄只在执行卡这条路径出现。
 
-## 4. 物化:全加载 + 运行期硬门(选 B)
+## 5. 物化:全加载 + 运行期硬门(选 B)
 
 CC **不热重载** agent(会话启动定死注册表;实测 mid-session 物化的角色 `Agent type not found`)。故弃"文件增删"模型,改**全加载 + 运行期门**:
 
@@ -114,18 +136,21 @@ squad 真相**脑侧按 slug 存**(`hermes-home/projects/<slug>/squad.yaml`,随 
 - **项目侧只留 `.oc/` slug 锚**(免 git);其余每项目资产(身份/记忆/squad)全在脑侧按 slug。
 - **对齐最早设计**:system-model §two-projection-paths 的 skill 侧早用 `skills.disabled` 兑现"装全→默认 disabled→选择打开";本面把 profile 侧补齐(全加载 + 门)。
 
-## 5. 安全护栏
+## 6. 安全护栏
 - **无风险审批门**(2026-07-28 拆除旧「7 硬门」):手不再背动作黑名单。真实保护 = **结构性隔离**(手拿不到 push 主干/钱/prod 凭证)+ **验证门**(tests/CI/健康检查不绿就不放行)。历史设计见 [`../research/hitl-governance.md`](../research/hitl-governance.md)。
 - **单写者**:board 结构只大脑写;手只 `work_signal` 自陈,不直接 complete/改卡(ADR 0009/0010)。
 - **点头门**:`/work plan` 落卡、`/team enable` 装资源 —— 默认建议、等创始人确认才真动手(工作流确认,非风险审批)。
 
-## 6. 边界与不变式(防漂移)
+## 7. 边界与不变式(防漂移)
 - 大脑意图(读面 `brain-mcp/intent/serve/team_read.py` · 控制面 `brain-mcp/intent/control/{dispatch,work_api}.py`)不随命令面改(命令是手侧消费层,glue-only)。
 - 拆卡只活在 `/work`;`/team` 不再有编排入口。
 - 推荐只活在 `/team <问题>`;`/team enable` 只吃具名资源(读写分明)。
 - profile 文件保持纯 spec;card 收窄壳只在 `/work` spawn 注入。
 - enabled 集(squad)真相在脑侧 `projects/<slug>/squad.yaml`(ADR 0039,brain-mcp 按 slug),不回写 as-code `roster.yaml`;手侧物化可弃;JIT 借的不写盘。
+- create-self 不得隐式升级为 delegate/orchestrate;命令层不决定权限,Brain surface 决定。
+- `/work plan` 的 coordinator 是 Task/Context 属性,不是永久 Hermes 主脑开关。
 
 ## 待补 / 证据
 - 端到端:`/work plan` 单卡 + 完整各一、本地无卡委派 各跑通一次(ADR 0038 阶段 7)。
 - 现状代码:`team/core/commands/{team,work}.md`(命令 spec)· `team/materialize/compile/cc/apply.sh`(物化)· `brain-mcp/intent/serve/team_read.py`(team_surface/roster 读面)+ `brain-mcp/intent/control/dispatch.py`(team_commit)+ `brain-mcp/intent/control/work_api.py`(work 意图)· `team/team-ops/recommend/equip.py` · `team/materialize/model/roster_resolver.py`。
+- Task Plane 实施时再改命令本体;P0 不让现行 `/work` 宣称不存在的 `task_send` 已可用。

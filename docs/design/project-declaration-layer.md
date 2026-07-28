@@ -4,8 +4,8 @@ title: "声明平面 — project/core/ as-code · 三层分离(声明 / 运行�
 status: current
 summary: "项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单"
 canon_ref: concept-hierarchy
-adrs: ["0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004"]
-last_reconciled: "2026-07-27"
+adrs: ["0076", "0075", "0074", "0073", "0072", "0071", "0069", "0066", "0065", "0041", "0040", "0039", "0004", "0077"]
+last_reconciled: "2026-07-28"
 ---
 
 # 项目声明层(与三表对称)
@@ -33,6 +33,11 @@ last_reconciled: "2026-07-27"
 此前走的是一次无审查的 `ensure()` 调用。
 
 ## 2. 三层职责
+
+> **Task 不是第五张慢变声明表。** `task/core/` 声明 A2A 版本与 OC extension 协议,
+> 不保存 Task 实例;快变 Task 状态住 Brain MCP Task Store。故本章 team/project/area/goal
+> 四张声明表的对称性不因新增 `task/` 而改。Project 不加 `tasks[]`;反向关系由 Task 的
+> `projectRef` 派生。
 
 ```
 ① 声明   project/core/<slug>.yaml          慢变 · 人写 · 可 review · CI 拦漂移 · 单向下行

@@ -1,24 +1,27 @@
 ---
 doc: design
-title: "OPC Cockpit — 带宽有界的感知+动作 tip · 五频道 IA(消息/目标/项目/团队/基础设施)· 一切皆项目 · 系统导航 bot"
+title: "OC Cockpit — 收件箱/运行/记录/地图 · Task 级导航 · 原生工作面路由"
 status: draft
-summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:冰山与带宽 · 三官能 + bot · 五频道导航 · 边界宪法(真相源/带宽第一/跨域单向)"
+summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行只看 A2A Task,细粒度工作回 Hermes WebUI/CC/Codex/Notebook/Idea Factory;Brain MCP 是统一控制入口,Cockpit 不持真相"
 canon_ref: concept-hierarchy
-adrs: ["0062", "0063", "0064", "0065", "0073", "0076"]
-last_reconciled: "2026-07-27"
+adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077"]
+last_reconciled: "2026-07-28"
 ---
 
 # OPC Cockpit
 
 > ⚠️ **本章已降为 [`concept-hierarchy.md`](concept-hierarchy.md) 的附属(2026-07-27,ADR 0076)。**
 > 概念层级(分几层、每层装什么、按什么划分)以那一篇为准;**本章只管座舱这个 UI 面怎么渲染它**。
-> 两处随之过期,读下文时请带上:
-> 1. **四频道 → 五频道**:ADR 0073 在消息与项目之间加了「目标」。§4 通篇的"四频道"读作五频道。
-> 2. **「目标」频道现在是两个海拔**:领域(永不结束,持 `budget`/`standard`)+ 目标(有终点,持
+> 本章经历过多轮产品重组,以下以 **§4 当前结构**为准;旧段落保留的历史理由不可反推当前 IA:
+> 1. 顶层已从五频道改为**收件箱 / 运行 / 记录 / 地图**;目标/项目/团队/基建退入地图索引。
+> 2. **「目标」内部是两个海拔**:领域(永不结束,持 `budget`/`standard`)+ 目标(有终点,持
 >    `horizon`/`success`)。ADR 0076。
-> 3. §7 的**一等对象仍然有效,且已升为一等公民** —— 声明位置从项目上提到
+> 3. **运行页对象是 A2A Task**,不是 Hermes Card/Run;后两者仅为 backend 细节(ADR 0077)。
+> 4. §7 的**一等对象仍然有效,且已升为一等公民** —— 声明位置从项目上提到
 >    `goal/core/areas.yaml` 的 `objects`(ADR 0076 裁决 C)。§7 那句"代码里要先有这些名字,
 >    否则前端会退化成系统监控面板"**被验证是对的**,详见 concept-hierarchy §1.2。
+> 5. §6.2/§6.3 的 git bus 拓扑已被 ADR 0072 的 tailnet 隧道取代;当前数据面见
+>    [`cross-domain-data-plane.md`](cross-domain-data-plane.md)。
 
 > 交接版认知:本文钉住 v1.0.0 之后的新阶段方向,供后续 agent 接手实现。它不是业务 PRD,
 > 也不是新一套编排器,而是把现有 OC 能力提升成 **founder 在有限带宽下感知底层、并对底层做事** 的一个操作面。
@@ -122,7 +125,46 @@ runtime / infra     最可替换:底层服务、模型、容器、MCP、执行�
 > **飞书是以后的选项,专为手机 push**:手机版可能没有主动推送提醒,届时借飞书通道把"待你 YES"推到手机。
 > 现在不绑飞书,不新造通知栈。
 
-## 4. 四频道信息架构(消息 · 项目 · 团队 · 基础设施)
+## 4. 当前信息架构:人的生命周期 + 地图索引
+
+```text
+收件箱 Inbox   系统 → 人:现在为什么找我
+运行 Runs      Task:正在做什么、球在谁手里、下一步去哪
+记录 Records   已发生:做成、改变、决定了什么
+地图 Map       上下文索引:目标 / 项目 / 团队 / 基础设施
+```
+
+“问 / 定 / 派 / 控 / 记”是跨页面 Intent Rail 的动作,不是 tab。`⌘P` 只做确定性导航,
+`⌘K` 聚焦 Intent Rail。
+
+### 4.1 运行 = Task 人分辨率,不是第二块看板
+
+每行只回答:
+
+```text
+Task 目标 · A2A 状态/substate · 持球者 · assigned Agent · 下一动作 · 结果/证据
+```
+
+- 默认不显示 card_id/run_id/完整 DAG;
+- backend=Hermes 时提供“查看执行图”跳 Hermes WebUI;
+- 代码/终端工作跳 CC/Codex,知识编辑跳 Notebook/Obsidian,领域对象跳 Idea Factory/专业系统;
+- Panel 用 `surfaceRef + guide` 指路,不复制专业工作面的编辑能力;
+- 无 Hermes 的 self/peer Task 与 Hermes orchestrated Task 在同一页平级展示。
+
+### 4.2 四个页面与五个管理域
+
+| 人面 | 管理域投影 |
+|---|---|
+| 收件箱 | Task/Project/Team/Infra 向上溢出的 exception |
+| 运行 | Task |
+| 记录 | Task/声明动作的 Artifact/Receipt/Record |
+| 地图 | Goal / Project / Team / Infra |
+
+Cockpit 只消费 Brain MCP 已按 principal 编译的 read-model,不自行 join 权限或保存 Task 状态。
+
+## 4A. 历史四频道模型(仅保留设计推导,不代表当前导航)
+
+> 本节解释“消息是投影、项目/团队/基建各答什么”的来源;顶层 tab 与路由已经由上方 §4 取代。
 
 左栏四个**正交频道 tab**,各回答**一个不同的问句**——这是 tip 的顶层组织(定稿见 ADR-0065)。
 它们互不为子集,故正交;四个频道**全是投影**,真相只在项目的 git 里。
@@ -138,7 +180,7 @@ runtime / infra     最可替换:底层服务、模型、容器、MCP、执行�
 
 问句轴 = **注意力 · 运用 · 本事 · 产能**,互不重叠。tab 顺序按注意力频率:消息 → 项目 → 团队 → 基础设施。
 
-### 4.1 消息 = 注意力投影层(不是第四个数据域)
+### 4A.1 消息 = 注意力投影层(不是第四个数据域)
 
 消息是**浮在项目/团队/基础设施之上**的那一层——每条消息都是**关于**某个项目/团队成员/基础设施的,
 携一个 `evidence_ref` 指回它的老家。它**纯投影 + 路由,绝不持真相**(否则立刻变第三真相源,撞 §6):
@@ -156,7 +198,7 @@ action_ref    真正操作在哪(route):/work / Hermes webui / SilverBullet / La
 guide         到达后做什么、完成后应回写什么
 ```
 
-### 4.2 项目 = 一切皆 code、一切皆项目
+### 4A.2 项目 = 一切皆 code、一切皆项目
 
 **归属公理**:每样会跑的东西(配飞书、一个 cron、idea-factory、个人成长、笔记……)其**源码与定义**
 都住在某个**私有 git 项目**里。项目既是**真相/归属层**,也是**运用发生的地方**——
@@ -167,12 +209,12 @@ guide         到达后做什么、完成后应回写什么
 - **归属公理只管真相,不管交互**:源码住哪是归属,从哪个视角看、在哪动手是交互。一条飞书告警
   老家在"飞书接入"项目,但你处理它是在**消息**里一键 approve,不必先钻进那个项目。
 
-### 4.3 团队 = 经验/语义能力
+### 4A.3 团队 = 经验/语义能力
 
 即现有 team(`team/core/*.yaml`):有哪些角色、各自的领域经验与技能。回答"我用什么本事去调动"。
 双向编辑(团队/记忆)见 §6.3。
 
-### 4.4 基础设施 = 资源/产能能力的存量清单
+### 4A.4 基础设施 = 资源/产能能力的存量清单
 
 回答"我**能**调动什么":有哪些机器(Windows / 北京部署机 / 大脑主机)、买了哪些账号、
 脑具备哪些能力(配 cron 的能力、管理团队的能力……)。它是一张**"我有什么牌"的存量清单**。
@@ -185,7 +227,7 @@ guide         到达后做什么、完成后应回写什么
 > **一实体三切面**(接缝用 ADR-0055 声明/物化弥合,不算重复):
 > 能力(基础设施:脑能配 cron)→ 归属(项目:那段 cron 脚本的 git)→ 运用实例(项目:此刻在跑/死了)。
 
-### 4.5 频道内的灵活分组(两级结构:固定轴 + 可组合分组)
+### 4A.5 频道内的灵活分组(两级结构:固定轴 + 可组合分组)
 
 四频道是**顶层正交固定轴**;但每个频道**内部**再按业务**灵活分组/分域**——这一层是可组合的、
 不预先钉死(把旧"域可插拔"的灵活性从顶层挪进了频道内部)。
@@ -223,7 +265,7 @@ guide         到达后做什么、完成后应回写什么
 - **次级分组不改顶层**:加一个项目类别、加一种消息分组,都不动频道骨架(open-closed 下沉一层)。
 - **前期不做成可配置**:分组结构先在代码里写死一套合理的,等真需要再抽成配置(同 §5 的克制)。
 
-### 4.6 一脊·两密度·一 bot
+### 4A.6 一脊·两密度·一 bot
 
 四频道读**同一份** read-model,PC 与手机只是**密度预算**不同(= 当下可用带宽),不是两条管线:
 
@@ -254,6 +296,7 @@ Cockpit 必须是 projection,不能成为第三个真相源。
 
 ```text
 Truth sources:
+  Task 真相   = Brain MCP Task Store(A2A core + OC extension;P1+)
   看板真相   = Hermes / kanban.db
   团队真相   = team/core/*.yaml
   知识真相   = notebook(SilverBullet)/ hermes-home memory
@@ -270,6 +313,7 @@ Cockpit:
 - `approve / unblock` → 调 brain-mcp / kanban 既有控制面,不直写 DB。
 - `deposit learning`  → 调 `learn_deposit`。
 - `start work`        → 路由到 `/work` / 对应执行器。
+- `create/delegate task` → 调 Brain MCP `task_*`;是否选 Hermes coordinator/backend 由 Task binding 决定。
 - `open source`       → 跳 Hermes webui / SilverBullet / idea-factory / Lark / repo。
 
 ### 6.1 无源对象裁决(A):真相源只在底层基建,Cockpit 先留空
@@ -280,7 +324,10 @@ system-of-record **只能长在底层基建流程上**(idea-factory 侧机会域
 数据后接;底层流程建全,再逐步把源接上来。于是"Cockpit 不做第三真相源"对**全部**对象无一例外成立:
 有源的投影现状,无源的空占位等底层,两条路都不让 tip 自己持真相(定稿裁决 A,见 ADR-0062)。
 
-### 6.2 跨信任域感知拓扑(C):门永远从私域往外开
+### 6.2 历史 bus 拓扑(已由 ADR 0072 取代)
+
+> 以下只保留决策史语境,**不是当前部署说明**。当前主路是公网 Panel 经 tailnet 隧道向
+> Brain MCP 现取白名单投影,不再用 git bus 快照。
 
 Cockpit 未来部署在**北京机器·公网**,而大脑 Hermes 在**私域**(不公开)。跨这条信任域边界同步感知,
 遵循一条安全铁律:
@@ -318,7 +365,7 @@ Cockpit 未来部署在**北京机器·公网**,而大脑 Hermes 在**私域**(�
   另一问题、初期不做。git 只是"复用现成"的推荐,要定稿的是**原则**(私域发起 / metadata-only /
   一份快照),**落点可换**(DMZ 只读存储亦可)。定稿裁决 C,见 ADR-0062。
 
-### 6.3 bus 协议:双向范围 · 意图流 · 历史有界(ADR-0063)
+### 6.3 历史 bus 协议(已退役)
 
 **双向写的范围只限两样**:**team**(`team/core/*.yaml`)与 **memory**(`hermes-home/memories`)。
 这两样是创始人最常需要就地修改的,只读会让 tip 退化成监控墙(违背 §2 原则"动作是主轴")。
@@ -365,7 +412,8 @@ Opportunity   结构化机会
 Bet           决定下注的方向
 Experiment    最低成本验证动作
 Initiative    已进入正式推进的主线
-WorkItem      看板卡 / 执行任务
+Task          A2A 有状态工作单元(系统层,跨项目/Agent/后台统一)
+WorkItem      领域内容对象;可关联一个或多个 Task,不等于 Hermes Card
 Decision      决策记录
 Outcome       结果和证据
 Learning      沉淀结论 / skill / memory

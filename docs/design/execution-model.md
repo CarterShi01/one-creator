@@ -1,17 +1,30 @@
 ---
 doc: design
-title: "执行模型 — 运行模式 + source-agnostic 执行后端"
+title: "执行模型 — Task 三模式 + Hermes Kanban backend 现行机械"
 status: current
-adrs: ["0009", "0010"]
-last_reconciled: "2026-07-04"
+adrs: ["0009", "0010", "0077"]
+last_reconciled: "2026-07-28"
 ---
 
 # 执行模型
 
-> 当前状态。OC = 一个原生 Hermes 实例,按所选 profile 进入两种行为;卡一旦上板,执行后端与卡来源无关。
+> **边界更正(ADR 0077):**系统级执行对象是 A2A Task,默认不要求 Hermes。本文原有的
+> profile/dispatcher/bridge/run-id 机械全部保留,但作用域收窄为 **Hermes Kanban backend**。
+> Task Plane 当前只有 P0 架构,生产仍按本文的 Hermes 路径运行。
 > 决策史见 ADR 0009/0010;实际行为以代码为准(本文引 file:line,vendor = `one-creator/vendor/hermes-agent`;vendor 不入仓——gitignored,按 pinned commit 由 infra/build 重建)。
 
-## 两种运行模式(取决于所选 profile)
+## 系统级三种执行模式(P0 目标)
+
+| 模式 | 关系 | Hermes 是否参与 |
+|---|---|---|
+| self | Agent 创建 assigned=self 的单 Task并执行 | 否 |
+| peer-delegated | 一个 Agent 向另一个 Agent 发 Task,coordinator 为空 | 否 |
+| orchestrated | Task/Context 显式选择 coordinator,可拆内部图或子 Task | 可选;Hermes 只是候选之一 |
+
+三种模式共享 Brain MCP Task Store 与 A2A 生命周期。只有 execution binding 选
+`infra://hermes-kanban` 时,才进入下文两种 Hermes profile 行为。
+
+## Hermes backend 的两种运行模式(取决于所选 profile)
 
 不是全局开关,而是 **profile 的角色 + prompt** 决定行为(orchestrator prompt:`vendor .../agent/prompt_builder.py:238` "your job is routing")。
 
@@ -31,9 +44,10 @@ last_reconciled: "2026-07-04"
 >   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/core/commands/team.md` 路由契约段。
 > - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
 
-## 卡上板之后:通用执行后端(source-agnostic)
+## Card 上 Hermes 板之后:backend 内部执行机械
 
-卡一旦在板上,**与它从哪个源头来无关**,走同一条后端:
+Card 一旦在 Hermes 板上,**与它从哪个源头来无关**,走同一条后端。这里的
+`source-agnostic` 只指 Card source,不再声称 Hermes 是所有 OC Task 的唯一 backend:
 
 ```
 卡(assignee=role,在板上)
@@ -65,3 +79,4 @@ last_reconciled: "2026-07-04"
 ## 关联
 - ADR 0009(Hermes 为中心 / 外部手 = 人触发异步 subagent)· ADR 0010(run-id 一致性 + cancel 通道)。
 - bridge / 占位 vs 自拉:机制选型史见 git/ADR。
+- 系统级 Task/Agent/backend 边界:[`task-plane.md`](task-plane.md)(ADR 0077)。

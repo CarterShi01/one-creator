@@ -1,7 +1,7 @@
 ---
 id: "0009"
 title: "回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切)"
-status: accepted
+status: superseded
 date: 2026-06-11
 design_refs: ["execution-model"]
 deciders: [founder, architect]
@@ -14,13 +14,22 @@ model: claude-opus-4-8
 session: "2026-06-11 动态系统深挖(内外环→Hermes 原生机制→定位转向)"
 trigger: "把 CC 当中心后出现'执行态 vs chat 两处写看板'的一致性焦虑;追问 Hermes 原生 chat↔kanban↔执行机制后,发现逃离 Hermes 的真因只是 ③ 自动 spawn,而非其推理/编排"
 supersedes: "0006"
-superseded_by: null
+superseded_by: "0077"
+superseded_note: "被 ADR 0077 收窄:Hermes-centric 只在显式选择 Hermes 协调/Kanban backend 时成立;全系统默认改为 Brain MCP 中央协议 + 平级 Agent。"
 depends_on: ["0002", "0005", "0008"]
 related_to: ["0006", "0007", "0010"]
 kanban: ""
 ---
 
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0077](0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
+
 # 0009. 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层
+
+> ⚠️ **历史决策,已被 ADR 0077 取代。** 本文的 run-id、Hermes Kanban 单写者与 bridge
+> 契约继续适用于 **Hermes backend 内部**;“全系统永久以 Hermes 为中心”不再成立。
+> 当前模型见 [`../design/task-plane.md`](../design/task-plane.md)。
 
 > **Y-statement**:在"把中心移到 CC(ADR 0002)后,出现'执行态流程 vs chat 编排两处写看板'的一致性
 > 焦虑,且深挖 Hermes 原生机制后发现——当初逃离 Hermes 的真因只是 **③ 自动 spawn 封号**,不是它的

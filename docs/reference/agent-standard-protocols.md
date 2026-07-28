@@ -5,7 +5,7 @@ sources:
   - https://agentskills.io/specification
   - https://modelcontextprotocol.io/docs/learn/architecture
   - https://a2a-protocol.org/latest/specification/
-last_reconciled: "2026-06-24"
+last_reconciled: "2026-07-28"
 ---
 
 # 三大 agent 标准协议:Agent Skills · MCP · A2A
@@ -109,55 +109,119 @@ skill-name/
 
 ## 3. A2A 协议(Agent2Agent)
 
-**scope**:不透明 agent 之间的互操作(发现 + 任务协作)。开放协议(a2aproject/A2A),核心 nouns 用 Protobuf 定义、也发布为 JSON Schema 2020-12。规范:[a2a-protocol.org](https://a2a-protocol.org/latest/specification/)。
+**scope**:不透明 Agent 之间的互操作(发现 + 有状态任务协作)。开放协议(a2aproject/A2A),
+本文对齐 **A2A 1.0**;规范真相是官方 `a2a.proto`,文档/schema/SDK 均为派生物。
+规范:[a2a-protocol.org](https://a2a-protocol.org/latest/specification/)。
 
 ### 架构
 - **发现**:每个 agent 发布一张 **AgentCard**(JSON 文档:身份 + 能力 + 端点 + 鉴权),client 据此发现并配置交互。
 - **协作 nouns**:`AgentCard`、`AgentSkill`、`Task`、`Message`、`Part`、`Artifact`、`Extension`。
-- **任务生命周期**:Message(请求)→ Task(有状态)→ Artifact(产物);支持 streaming / pushNotifications。
+- **任务生命周期**:Message(请求)→ **Task 或直接 Message**;Task 有状态并产 Artifact,支持 polling/
+   streaming/push notification。
+- **三层规范**:canonical data model → abstract operations → JSON-RPC/gRPC/HTTP+JSON bindings。
 
-### AgentCard 字段(完整 —— 描述"一个 agent 对外长什么样")
+### AgentCard 1.0 字段(描述“一个 Agent 对外长什么样”)
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
-| `protocolVersion` | string | ✅ | 兼容的 A2A 协议版本 |
 | `name` | string | ✅ | agent 标识/显示名 |
-| `description` | string | — | 人类可读描述 |
-| `url` | string | ✅ | A2A 端点 URL |
-| `preferredTransport` | string | — | 首选协议绑定(http/grpc)|
-| `additionalInterfaces` | AgentInterface[] | — | 备用端点 |
+| `description` | string | ✅ | 人类可读描述 |
+| `supportedInterfaces` | AgentInterface[] | ✅ | 按偏好排序的 URL + binding + protocolVersion + tenant? |
 | `provider` | AgentProvider | — | 运营方信息 |
-| `version` | string | — | agent 实现版本 |
+| `version` | string | ✅ | agent 实现版本 |
 | `documentationUrl` | string | — | 文档链接 |
 | `capabilities` | AgentCapabilities | ✅ | 支持的可选特性 |
 | `securitySchemes` | map | — | 支持的鉴权方案 |
-| `security` | object[] | — | 默认鉴权要求 |
-| `defaultInputModes` | string[] | — | 可接收的内容类型 |
-| `defaultOutputModes` | string[] | — | 产出的内容类型 |
-| `skills` | AgentSkill[] | — | agent 的可调用能力 |
-| `supportsAuthenticatedExtendedCard` | boolean | — | 鉴权后是否有扩展 card |
-| `signatures` | AgentCardSignature | — | card 完整性签名 |
+| `securityRequirements` | object[] | — | 默认鉴权要求 |
+| `defaultInputModes` | string[] | ✅ | 可接收 MIME types |
+| `defaultOutputModes` | string[] | ✅ | 可产出 MIME types |
+| `skills` | AgentSkill[] | ✅ | agent 的能力发现面 |
+| `signatures` | AgentCardSignature[] | — | JWS 签名 |
+| `iconUrl` | string | — | 显示图标 |
 
 ### AgentSkill 字段(AgentCard 里的能力项)
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
 | `id` | string | ✅ | 唯一 skill 标识 |
 | `name` | string | ✅ | 人类可读名 |
-| `description` | string | — | 完成什么 |
-| `tags` | string[] | — | 发现用分类标签 |
+| `description` | string | ✅ | 完成什么 |
+| `tags` | string[] | ✅ | 发现用分类标签 |
 | `examples` | string[] | — | 用法示例 |
 | `inputModes` | string[] | — | 接收内容类型(覆盖默认)|
 | `outputModes` | string[] | — | 产出内容类型 |
-| `security` | object[] | — | skill 级鉴权 |
+| `securityRequirements` | object[] | — | skill 级鉴权 |
 
 ### AgentCapabilities 字段
-`streaming`(bool)· `pushNotifications`(bool)· `stateTransitionHistory`(bool)· `extensions`(AgentExtension[])。
+`streaming`(bool)· `pushNotifications`(bool)· `extendedAgentCard`(bool)·
+`extensions`(AgentExtension[])。
 
 ### 辅助对象
-- **AgentProvider**:`name`(✅)· `url` · `email`。
-- **AgentInterface**:`url`(✅)· `transport` · `version` · `tenant`(不透明路由标识)。
+- **AgentProvider**:`organization`(✅)· `url`(✅)。
+- **AgentInterface**:`url`(✅)· `protocolBinding`(✅)· `protocolVersion`(✅)·
+   `tenant`(可选不透明路由标识)。
 - **securitySchemes**(继承体系):`APIKey`(in/name)· `HTTP`(scheme: basic/bearer)· `OAuth2`(flows/scopes)· `OpenIdConnect`(openIdConnectUrl)· `MutualTLS`。
 
-> 对 OC 的直接映射:**A2A AgentCard 描述的不是"一个资源",是"一个角色(roster 里的 agent)"**。所以 A2A 对应的是 **roster 的角色描述面**(`descriptor` → AgentCard),不是 `resources.yaml`。OC roster 的 `descriptor.{summary,skills,capabilities,securitySchemes}` 正是照 AgentCard 设计的。
+### Task(有状态工作对象)
+
+| 字段 | 必需 | 语义 |
+|---|---|---|
+| `id` | ✅ | 服务端生成的唯一 Task ID;client 不得拿自造 ID 创建 Task |
+| `contextId` | — | 关联多个 Task/Message 的上下文 |
+| `status` | ✅ | `TaskStatus{state,message?,timestamp?}` |
+| `artifacts` | — | 正式输出;结果不应塞普通 Message |
+| `history` | — | 可裁剪 Message 历史,不能当可靠事件总线 |
+| `metadata` | — | 扩展槽 |
+
+TaskState 1.0:
+
+```text
+UNSPECIFIED · SUBMITTED · WORKING · INPUT_REQUIRED · AUTH_REQUIRED
+COMPLETED · FAILED · CANCELED · REJECTED
+```
+
+**终态不可重启。** 修订、重试、follow-up 新建同 `contextId` 的 Task,并通过
+`referenceTaskIds` 引用旧 Task。并行 Task 可共享 context。
+
+### Message / Part / Artifact
+
+- `Message`:messageId(创建方生成)+contextId?/taskId?/role+parts+metadata?+referenceTaskIds?。
+- `Part`:恰好一种 `text|raw|url|data`,可附 filename/mediaType/metadata。
+- `Artifact`:artifactId+parts,可带 name/description/metadata/extensions;是 Task 输出而非聊天状态。
+
+### Core operations
+
+| 抽象操作 | HTTP+JSON 绑定 |
+|---|---|
+| Send Message | `POST /message:send` |
+| Send Streaming Message | `POST /message:stream` |
+| Get Task | `GET /tasks/{id}` |
+| List Tasks | `GET /tasks`(cursor pagination) |
+| Cancel Task | `POST /tasks/{id}:cancel` |
+| Subscribe to Task | `POST /tasks/{id}:subscribe`(SSE) |
+
+Task 更新可以 polling/streaming/push;事件顺序不得重排。所有 Get/List/Cancel/Subscribe 都必须
+先按认证 caller scope 裁剪,无权访问与不存在不得泄漏差异。
+
+### Message 还是 Task
+
+- 简单、当场、无状态交互 → 直接 Message;
+- 长时、可中断、需输入/授权、需跟踪产物 → Task;
+- Hybrid Agent 可先用 Message 协商 scope,接受后再生成 Task。
+
+这与 OC “单人当场不付协调税,跨时间/跨 Agent 才建 Task”完全同构。
+
+### Extension(OC 定制只能走这里)
+
+A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求通过 `A2A-Extensions`
+协商。硬约束:
+
+1. 不修改 core data structure;
+2. 不给 enum 增值;
+3. 自定义属性放 core object 的 `metadata[extension-uri]`;
+4. 新 substate 应用 core state + metadata 表达;
+5. breaking change 必须换 URI 版本。
+
+> 对 OC 的直接映射有**两半**:Team roster → AgentCard(谁能做);Task Plane →
+> Task/Message/Artifact(工作如何协作)。MCP 仍负责 Agent 调 Brain/工具,不是 A2A 的替代 binding。
 
 ---
 
@@ -166,10 +230,10 @@ skill-name/
 | 维度 | Agent Skills | MCP | A2A |
 |---|---|---|---|
 | 层 | agent **内**(注入专长)| agent **往外连工具** | agent **对外身份/互操作** |
-| 单元 | SKILL.md 文件包 | MCP server | AgentCard |
-| 本质 | 内容(prompt-ware)| 连接(client-server)| 描述 + 协作 |
-| OC 对应 | `resources.yaml kind:skill` | `resources.yaml kind:mcp` | **`roster` 的 `descriptor`(角色面)** |
-| 共同字段 | name, description | name, description, inputSchema | name, description, skills |
+| 单元 | SKILL.md 文件包 | MCP server | AgentCard + Message/Task/Artifact |
+| 本质 | 内容(prompt-ware)| Agent 使用工具/资源 | Agent 对等发现与有状态协作 |
+| OC 对应 | `resources.yaml kind:skill` | `resources.yaml kind:mcp` / Brain MCP | Team AgentCard + Task Plane |
+| 共同字段 | name, description | name, description, inputSchema | Agent/Skill 描述 + Task 协议 |
 
 **三协议的共性**:都有 `name` + `description`(自然语言触发/发现面)。差异在**单元和方向**:skill=内容包、mcp=连接端点、a2a=agent 名片。
 
@@ -182,13 +246,15 @@ skill-name/
    - `kind:skill` 条目 ↔ **Agent Skills**(SKILL.md);OC `description` ↔ skill `description` ✅
    - `kind:mcp` 条目 ↔ **MCP server**;OC `transport`/`endpoint` ↔ MCP transport/URL ✅
    - roster `descriptor` ↔ **A2A AgentCard**(角色面)✅
+   - `task/` ↔ **A2A Task/Message/Artifact + OC Task Extension**(工作面,ADR 0077)✅
 3. **不对齐 / 自造的部分**:
    - `cli` / `toolset`:**不在任何协议里**——是 OC/Hermes 本地概念(命令行二进制 / Hermes toolset)。它们是"执行底座提供的本地能力",不是 skill/mcp/a2a。
    - `cc-plugin`:Claude Code 的 plugin bundle(CC 专属打包),也不是这三协议——是**一只手(CC)的分发格式**。
    - 把这五个并列成 `kind` 枚举 = 混了"标准协议资源(skill/mcp)" + "本地底座能力(cli/toolset)" + "单手分发格式(cc-plugin)"三类不同东西。
-4. **对齐方向(待决,供后续设计)**:
+4. **仍待实施的对齐**:
    - 是否把 `kind` 拆成"它属于哪个标准协议"(skill→Agent Skills / mcp→MCP)+ 单独标"本地底座(cli/toolset)"和"手分发格式(cc-plugin)"?
-   - A2A 面(roster descriptor)是否补齐 AgentCard 必填(protocolVersion/url/capabilities)以真能当 A2A card 发布?
+   - roster 生成器升级到 A2A 1.0 `supportedInterfaces/default*Modes/capabilities`,并过官方 conformance;
+   - Task Plane pin 官方 proto/SDK release,生成类型,不手抄标准 core schema;
    - 工具级收窄(MCP)已按 `tools/list` 过滤对齐(gateway mcpAuthorization)。
 
 ## 关联

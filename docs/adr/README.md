@@ -12,7 +12,7 @@
 | [0006](0006-leverage-loop-planning-entries-and-execution-feedback.md) | 杠杆环:plan 双入口(在场=CC/Max,离场=可插拔①/Opus-API)+ 主厨边做边写的看板回流 | ↩️ superseded | 2026-06-10 | founder, architect | → 0009 |
 | [0007](0007-team-redesign-unified-capability-model-and-oc-connector.md) | team 从 0 重设计:统一 capability 模型(声明/发现/物化三层)+ OC 双身份(积攒者+链接者) | ↩️ superseded | 2026-06-10 | founder, architect | → 0016 |
 | [0008](0008-nested-react-loops-inner-outer-boundary-and-control-plane-single-writer.md) | 动态系统的内外双环:内/外环边界契约 + 控制平面单写者(OC 独占外环)+ dispatcher 劈半 | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ✅ accepted | 2026-06-11 | founder, architect | 取代 0006 |
+| [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ↩️ superseded | 2026-06-11 | founder, architect | → 0077 |
 | [0010](0010-run-id-scoped-consistency-and-cancel-channel-for-external-hands.md) | 外部手的 run-id 作用域一致性 + cooperative cancel 通道(嫁接 Hermes 已解的 run-id 守卫) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0011](0011-hand-surface-narrowing-enforcement-and-semantic-overlap-boundary.md) | 在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界 | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0012](0012-team-boundary-by-deliverable-ownership-not-capability.md) | team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡 | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
@@ -79,3 +79,4 @@
 | [0074](0074-project-governance-loop-project-learner-three-layer-mismatch.md) | project 治理闭环:project-learner 与三层失配诊断 · 机械发现+LLM解释 · cron 降级为哨兵 · 只产建议是能力闸 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0075](0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) | 座舱 bot 同步直调 hermes profile(profile_ask):能力闸取代 prompt 纪律 · bot 是编译器不是执行器 · 修订 0063 的理由 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0076](0076-area-goal-two-horizons-content-domains-gap-cards.md) | 领域层:Area 与 Goal 拆成两个海拔 · 七内容域各带一等对象 · 频道内部是 gap 卡片 · 概念层收口成 canon | ✅ accepted | 2026-07-27 | founder, architect |  |
+| [0077](0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md) | Task Plane:A2A Task 为标准工作对象 · Brain MCP 承载控制入口 · Hermes 从永久主脑拆成平级 Agent/可选协调者/Kanban backend | ✅ accepted | 2026-07-28 | founder, architect | 取代 0009 |

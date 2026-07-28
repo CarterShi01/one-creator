@@ -1,8 +1,9 @@
 # One-Creator — 工作原则(每次会话第一道门)
 
 One-creator 是**超级个体的上下文操作系统**(一人公司只是它的一个场景):自己不造轮子、不具体执行,
-只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 Hermes(大脑)+ hermes-webui(看板)+
-开源的手(Claude Code 等)+ 大脑记忆(`hermes-home`,git 备份到 one-creator-notebook)缝起来。
+只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 Brain MCP(中央控制内核)+
+Hermes(资源管理脑/平级 Agent/可选协调者)+ hermes-webui(Kanban 原生工作面)+
+开源的手(Claude Code 等)+ 联邦记忆(`hermes-home`,git 备份到 one-creator-notebook)缝起来。
 
 ## 使命
 One-Creator 是**超级个体的上下文操作系统**。
@@ -33,6 +34,22 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 能用开源就极大限度复用,自己只写让流程跑通的 glue;任何"自研一个模块"的冲动,
 先停下来找开源件,万不得已才造轮子。
 
+## Task Plane(P0 架构已冻结,运行态尚未实施)
+
+Task 是 Goal/Project 与 Team/Infra 的运行时接合点,规范核心直接采用 A2A 1.0。默认拓扑是经
+Brain MCP 共享协议与状态的**平级 Agent**:自建自做、平级委派、按需协调同为一等模式。
+
+- **Brain MCP** = 中央协议/身份/权限/Task/Context/Event 控制内核,**不是中央规划智能**。
+- **Hermes Agent** = 与 CC/Codex 平级的 Agent;只有某个 Task/Context 显式选择时才当 coordinator。
+- **Hermes Kanban** = 可选 execution backend;内部 Card/Run/DAG 不等于系统级 Task。
+- **Task authority** = Brain-owned 本地 Task 住 Brain MCP Task Store;远端 A2A Task 仍归远端 server。
+- **五域** = Goal(为什么)→Project(归属)→Task(做什么),Task 引用 Team(谁做)×Infra(靠什么跑);
+  其它域不回写 `tasks[]`。
+
+当前生产仍走 Hermes Card + `work_*` + Cockpit RunProjection;不得按“Task Plane 已上线”推理。
+权威设计见 [`docs/design/task-plane.md`](docs/design/task-plane.md),实施阶段见
+[`docs/briefs/task-plane-spec-and-implementation-plan.md`](docs/briefs/task-plane-spec-and-implementation-plan.md)。
+
 ## 记忆分层(大脑当索引,不是仓库)
 
 不是所有手的决策/记忆都塞进大脑。大脑记忆(`hermes-home/memories` 的 MEMORY.md / USER.md)是
@@ -48,10 +65,11 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 只有"会改变未来跨任务决策"的高价值结论才**上浮**进大脑(例:某只手在某条件下不可靠、
 某约定全局适用、用户的硬偏好);其余留在原文件,大脑用指针引用。**联邦记忆,引用而不吞并。**
 
-## 多项目组织:一个脑、N 个 workspace + 两层记忆
+## 多项目组织:一个 Hermes 资源脑、N 个 workspace + 两层记忆
 
 **三层别混(成本/数量天差地别):**
-- **Hermes 实例** = 整套常驻服务 → **永远只有 1 个**,不为任何项目重启。
+- **Hermes 实例** = 资源管理/记忆/可选协调的常驻服务 → **永远只有 1 个**,不为任何项目重启。
+  这不表示每个 Task 都以 Hermes 为主;Task 的 coordinator 可空或是别的 Agent。
 - **profile** = 大脑的身份/记忆包(SOUL+MEMORY+skills+sessions+凭证)→ **默认 1 个**,只有"换一顶帽子"(不同身份/模型/凭证)才加。⚠️ profile 是**状态隔离,不是文件系统沙箱**(它不阻止 agent 访问目录外;MCP 还可能跨界泄漏),真隔离靠 sandbox / terminal.cwd 纪律或独立实例。
 - **workspace** = 当前工作目录(= 某个项目 repo,`terminal.cwd`)→ **每项目 1 个**,webui 里随手切。**切 workspace = 同一个脑换个目录干活,不是开第二个脑。**
 

@@ -3,8 +3,8 @@ doc: design
 title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter)"
 status: current
 canon: team-abstraction
-adrs: ["0034", "0036"]
-last_reconciled: 2026-07-03
+adrs: ["0034", "0036", "0077"]
+last_reconciled: 2026-07-28
 ---
 
 # team 元模型(坐标系)
@@ -114,6 +114,16 @@ role 的能力面 gen 期渲染两份(Hermes 路由 string + A2A Agent Card),二
 
 - **导出=恒等**:Agent Card 不是"转换",是绑定资源的直接投影 → 接任何未来 A2A 框架零摩擦。
 - **防误读④**:string 与 Card 都从同一 `bind ⋈ resources` 派生,本质不可漂移;CI 加"同源派生"不变式兜底。
+
+### 5.1 AgentCard 与 Task Plane 的接口(ADR 0077)
+
+- `agent://<role>` 的稳定身份与能力描述归 Team;Task 只保存 AgentRef,不复制 description/skills。
+- create-self/delegate/orchestrate 能力从 Team 声明编译进 OC Task Extension 的 AgentCard params,
+  Brain surface 再按 principal 强制;Task 域不维护第二份 per-agent 权限表。
+- Team 不保存 `assigned_tasks[]`;反向工作列表由 Brain MCP 按 Task `assignedAgentRef/coordinatorRef` 投影。
+- 现有生成器只覆盖 AgentCard 子集。Task P1 必须对拍 A2A 1.0
+  `supportedInterfaces/defaultInputModes/defaultOutputModes/capabilities`,但 P0 不提前改 roster schema。
+- 独立外部 A2A Agent 的 Task 仍由其 server 持有;Team 只拥有它的 AgentCard 与访问指针。
 
 ## 6. 部分可见:能力 scope / 强制 / 审计(三正交关注点)
 

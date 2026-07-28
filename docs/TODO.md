@@ -4,7 +4,20 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-07-27
+最近更新:2026-07-28
+
+---
+
+## Task Plane(ADR 0077 · P0 架构已冻结)
+
+- **A2A-native Task Plane 待实施**:P0 已完成架构冻结——Task 升一级协议域,A2A 1.0 core
+  原样采用,Brain MCP 承载 runtime(不新建服务),平级 Agent 的 self/peer 路径与 Hermes 可选协调并存,
+  backend port/Infra provider/Brain adapter 三分归属,Cockpit“运行”迁 TaskProjection。
+  状态:P0 完成·P1 待开工 · 归属:architect/dev · 堵点:无,但必须逐 Phase 过门,禁止大爆炸改造 ·
+  下一步:P1 建 `task/core + materialize`,pin 官方 A2A 1.0 proto/SDK release,先过 schema/conformance,
+  不碰运行态 · 引用:[`docs/design/task-plane.md`](design/task-plane.md)、
+  [ADR 0077](adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md)、
+  [`docs/briefs/task-plane-spec-and-implementation-plan.md`](briefs/task-plane-spec-and-implementation-plan.md)。
 
 ---
 
