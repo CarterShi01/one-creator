@@ -65,12 +65,11 @@ export function MessageDeck({
   const [expanded, setExpanded] = useState(false);
   const [cursor, setCursor] = useState(0);
   /**
-   * 队列 / 列表双模式(P2-11)。**默认队列** —— 默认值决定九成人的行为,
-   * 而九成时候创始人要的是"现在做哪个",不是"今天整体如何"。
-   * 镀在 URL 里,所以"我习惯看列表"这件事可以被收藏下来。
+   * 队列 / 列表双模式(P2-11)。默认列表用于快速总览,
+   * 需要一次只处理一条时可显式切到队列,选择仍镀在 URL 里。
    */
-  const [mode, setMode] = useParam("mode", { defaultValue: "queue" });
-  const queueMode = mode !== "list";
+  const [mode, setMode] = useParam("mode", { defaultValue: "list" });
+  const queueMode = mode === "queue";
   /**
    * 选中高亮**只在用过键盘之后**才出现。
    * 否则每次打开面板第一张卡都自带一块高亮底色 —— 那是在告诉人"这条被选中了",

@@ -28,8 +28,8 @@ async function settle(page: Page) {
 }
 
 const VIEWS = [
-  { name: "deck-queue", url: "/", label: "消息甲板(队列)" },
-  { name: "deck-list", url: "/?mode=list", label: "消息甲板(列表)" },
+  { name: "deck-queue", url: "/?mode=queue", label: "消息甲板(队列)" },
+  { name: "deck-list", url: "/", label: "消息甲板(列表)" },
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
   { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
   { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "运行详情(依赖邻域)" },

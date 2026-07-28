@@ -8,6 +8,16 @@ import { expect, test } from "@playwright/test";
  * 深链坏掉要等到有人分享 URL 才暴露。这类问题只能靠断言守。
  */
 
+test("收件箱默认使用列表,队列仍可显式选择", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "列表", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".oc-queue")).toHaveCount(0);
+
+  await page.goto("/?mode=queue");
+  await expect(page.getByRole("button", { name: "队列", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".oc-queue")).toBeVisible();
+});
+
 test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", async ({ page }) => {
   await page.goto("/?mode=list");
   const semantic = page.locator('a[href^="kanban:"], a[href^="repo:"], a[href^="brain-mcp:"], a[href^="memory:"]');
