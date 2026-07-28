@@ -9,7 +9,6 @@
 | 组件 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|
 | `docker-daemon` | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
-| `host-cron-bus-sync` | cockpit |  | dumper/cron.sh | crontab 加行:*/10 * * * * <repo>/dumper/cron.sh >> /tmp/oc-bus-sync.log 2>&1 |
 | `host-cron-doctor` | substrate |  | infra/ops/doctor.py | crontab 加**两行**:`0 * * * * python3 <repo>/infra/ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1`(每小时刷新 `.state/health.json` 供座舱读)与 `0 10 * * * python3 <repo>/infra/ops/doctor.py >> /tmp/oc-doctor.log 2>&1`(每日告警) |
 | `host-cron-learning-heartbeat` | learning | ★ | infra/ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |

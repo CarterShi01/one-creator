@@ -9,6 +9,21 @@ last_reconciled: "2026-07-26"
 
 # team + 项目 memory 的公网化与双向同步(线 B 实现设计)
 
+> ## ⚠️ 部分去锚定(2026-07-28)
+>
+> 本文写于 bus 时代,其**传输层部分已作废** —— ADR 0072(2026-07-26)把跨域主路
+> 从 bus 邮筒换成 tailnet 隧道,bus 已完全退出;`dumper/dump_bundle.py` 与 `dumper/cron.sh`
+> 已于 2026-07-28 **删除**(本文 §7 仍写着它们"新增",那是历史语境,别照做)。
+>
+> | 本文内容 | 现状 |
+> |---|---|
+> | bus 分支契约 / `dump_bundle.py` 推送 / 10 分钟 cron | ⛔ **作废**,改走隧道直调 |
+> | 公网 bundle 只读端点 | ⛔ 改由大脑 `GET /bundle/*` 直发(ADR 0055) |
+> | **意图流字段白名单**(§4) | ✅ **仍然有效** —— 落在 `dumper/intents.py` |
+> | **SLUG_RE 规则**(§4) | ✅ **仍然有效** —— `project/materialize/model/project_resolver.py` 引它 |
+>
+> 权威现状见 [ADR 0072](../adr/0072-cross-domain-tunnel-replaces-bus-as-primary-path.md)。
+
 > **交接契约**:[`docs/briefs/thread-b-team-memory-public-sync.md`](../briefs/thread-b-team-memory-public-sync.md)。
 > **权威边界**:ADR-0055(client-server 分发)/ 0062(跨域感知宪法)/ 0063(bus 双向)/ 0064(team 公网服务)。
 > **落点纪律**:私域 glue 全部落 `dumper/`;公网端点服务代码属于 `oc-cockpit` repo,本文只钉契约,不落那边的实现。

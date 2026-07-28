@@ -262,8 +262,7 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取
 ```bash
 # 1. 删 ACL 里那条 accept(或 shields-up)—— 隧道立即断
 # 2. 北京机停服务 —— 面板没了隧道就没数据,这是设计而非故障
-# 3. 若真要回到邮筒模式:revert oc-cockpit 侧的 bus 摘除提交,
-#    再以 OC_BUS_CRON_ACK_RETIRED=1 挂回 dumper/cron.sh
+# 3. 回邮筒模式已**不再是一个可执行的回滚路径**(见下方说明)
 ```
 
 > **2026-07-26 终态:bus 已完全退出主路与兜底。**
@@ -272,8 +271,11 @@ curl -s http://127.0.0.1:8787/api/cockpit | head -c 200     # 面板穿隧道取
 > 变化的原因:留着 bus 兜底意味着面板会在隐蔽故障下默默展示陈数据 ——
 > 对一台用来做决策的面板而言,那比报错危险。
 >
-> `dumper/` 的 `dump.py` / `apply.py` / `dump_bundle.py` **代码仍一行未删**,
-> 但 `cron.sh` 已退役并会拒绝执行(需显式 `OC_BUS_CRON_ACK_RETIRED=1` 才肯跑)。
+> **2026-07-28 补充**:`dumper/cron.sh` 与 `dump_bundle.py` 已**删除**。
+> 原先保留它们是为了"回滚",但同一段已经写明回滚需要 revert 代码、
+> **不再是改一个开关** —— 既然如此,留着源文件就不构成回滚能力,
+> 只会让人误以为 bus 还活着。git 历史里有,够了。
+> (`dump.py` / `apply.py` 仍在 —— 前者的 CLI 自检、后者的 applier 都还有活消费方。)
 >
 > 准入清单现在走 `GET <brain>/admission`(`brain-mcp/serve/admission_routes.py`)。
 > → 它**不在网关 ALLOW 白名单里**:是网关自用,手拿不到清单。

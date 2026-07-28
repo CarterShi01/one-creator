@@ -82,7 +82,11 @@ def list_entries(path=DEFAULT_PATH):
 
 
 def export_public(path=DEFAULT_PATH):
-    """未撤销 key 的 hash 清单——这是要经 `dump_bundle.py` 推上 bus `bundles/admission.json` 的那份。"""
+    """未撤销 key 的 hash 清单 —— `brain-mcp/serve/admission_routes.py` 的 `GET /admission` 发的就是它。
+
+    (史:旧链路是 `dump_bundle.py` 推上 bus 的 `bundles/admission.json`。
+     ADR 0072 终态改走隧道后那条链路退役,脚本已于 2026-07-28 删除。)
+    """
     return {"keys": [e["hash"] for e in _load(path) if not e.get("revoked")]}
 
 
