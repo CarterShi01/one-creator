@@ -136,12 +136,15 @@ def main(roster_path=None):
         _disabled = toolset_policy.get(role) or []
         # ADR 0060:该 profile bound 的 http leaf 总数(决定网关路径形状:1→/<role>,≥2→/<role>/<leaf>)
         _nhttp = sum(1 for _m in res["mcp"] if _m in tools and tools[_m].get("transport") == "http")
-        cfg = {
-            "model": {"default": ident["model"]},
-            "mcp_servers": {
-                name: _mcp_cfg(tools[name], name, role, _nhttp) for name in res["mcp"] if name in tools
-            },
-        }
+        _mcp = {name: _mcp_cfg(tools[name], name, role, _nhttp) for name in res["mcp"] if name in tools}
+        cfg = {"model": {"default": ident["model"]}}
+        # ★mcp_servers 非空才写(同下面 toolsets 的「零工具陷阱」)。install-team 合并这个键用的是
+        #   **整体替换**(`cfg['mcp_servers'] = ov['mcp_servers']`),不是 merge —— 写出空映射会把
+        #   profile 原生 config.yaml 里的 mcp_servers **整个抹掉**。未绑 mcp 的角色(project-learner /
+        #   cto / 各 notebook-* 等)要的就是一个**普通 hermes profile**,外部经 `hermes -p <role> chat`
+        #   命令行驱动,不需要也不该由本器去动它的 mcp 面。
+        if _mcp:
+            cfg["mcp_servers"] = _mcp
         if _disabled:                       # 非空才写(未列角色省略 agent.disabled_toolsets)
             cfg["agent"] = {"disabled_toolsets": _disabled}
         # ★toolsets 非空才写(规则#3 全开)；空列表 = 规则#1「只给列的」= 零工具陷阱 → 省略 key。
