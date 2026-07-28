@@ -5,8 +5,8 @@
 
 两条内容红线:
   · **只记计数,不记内容** —— 成本类一律只留数值叶子,字符串全丢(`numbers_only`)。
-  · **只带索引,不带正文** —— memory / notebook / team 只出名字与时间,**绝不出正文**。
-    (面板要改 memory 是靠【写意图】,不是靠先把正文显示出来;见 ADR 0063 意图流。)
+    · **声明可出,运行正文不出** —— memory / notebook 只出索引;Team 可出职责、资源声明与
+        resolve 后的绑定关系,但 prompt / note / candidate / suggestion / 对话 / 凭据绝不出境。
 """
 import datetime
 import re
@@ -332,13 +332,9 @@ def project_record(rec):
 
 
 # ── 领域声明(ADR 0076 —— 注意力配额的分母)───────────────────
-# 刻意**不含** why / standard。它们是创始人手写的永久理由与"什么算健康"的判据,
-# 与 GOAL_KEYS 不带 why/success 同一条纪律(ADR 0066「默认不出去,出去要显式」)。
-#
-# `objects`(该域一等对象名词)**放行** —— 它是词汇不是判断。ADR 0076 裁决 C 的
-# 全部意义就是让这些名字在 UI 里出现;不放行等于裁决 C 没落地
-# (docs/design/opc-cockpit.md §7 的教训:名字不先在,前端就退化成系统监控面板)。
-AREA_KEYS = ("slug", "title", "budget", "status", "objects")
+# `why` / `standard` / `objects` 都是领域对象的定义信息,由创始人明确裁决可披露
+# (2026-07-28)。仍走构造式白名单并限长:放行这三项不等于序列化整条私域声明。
+AREA_KEYS = ("slug", "title", "why", "standard", "budget", "status", "objects")
 
 _AREA_STATUS = ("active", "paused", "archived")
 
@@ -348,6 +344,12 @@ def area_record(rec):
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:64],
            "title": str(r.get("title") or "")[:60]}
+    for k, limit in (("why", 1200), ("standard", 400)):
+        v = r.get(k)
+        normalized = " ".join(str(v or "").split())[:limit]
+        if not normalized:
+            raise ValueError(f"area.{k} 是对象定义必填字段")
+        out[k] = normalized
     try:
         out["budget"] = max(0, min(100, int(r.get("budget") or 0)))
     except (TypeError, ValueError):
@@ -361,17 +363,12 @@ def area_record(rec):
 
 
 # ── 目标声明(ADR 0073 建,ADR 0076 改)───────────────────────────────────────
-# 刻意**不含** why / success。它们是创始人手写的动机与成功判据,常含战略判断与
-# 具体数字目标 —— 与 `project.description` 仅 public 出境同一条纪律的**更严版**
-# (ADR 0066「默认不出去,出去要显式」+ 放宽容易收回不能)。
-#
-# 后果:面板上看不到“为什么”。不影响核心用途(看配额与错配),而 project-learner
-# 在**私域**跑、读的是原文件,不受影响。创始人若要在面板上看到,改这里一行 ——
-# **那是他的风险取舍**,不是实现细节。
+# `why` / `success` 是目标对象不可缺的定义信息,由创始人明确裁决可披露(2026-07-28)。
+# 构造式白名单只放行这两个已知字段,并按 intent 边界限制 success 的条数与长度。
 #
 # ★ ADR 0076:`budget` **从这里搬走了**(配额住领域)。目标只回答"这一季要拿下什么",
 #   分母不在它身上。多出 `area` —— 目标必属一个领域(单值)。
-GOAL_KEYS = ("slug", "title", "area", "horizon", "status")
+GOAL_KEYS = ("slug", "title", "why", "area", "horizon", "success", "status")
 
 _GOAL_STATUS = ("active", "done", "dropped")
 
@@ -381,6 +378,10 @@ def goal_record(rec):
     r = rec or {}
     out = {"slug": str(r.get("slug") or "")[:64],
            "title": str(r.get("title") or "")[:60]}
+    why = " ".join(str(r.get("why") or "").split())[:1200]
+    if not why:
+        raise ValueError("goal.why 是对象定义必填字段")
+    out["why"] = why
     a = str(r.get("area") or "").strip()
     if a:
         out["area"] = a[:64]
@@ -391,6 +392,13 @@ def goal_record(rec):
     # 认不出 → `dropped`:既不冒充在跑(会污染份额与派生顶条),也不冒充达成。
     # 旧值取 `paused`,但 0076 之后 goal 没有 paused 这一档了(那是领域才有的档)。
     out["status"] = st if st in _GOAL_STATUS else "dropped"
+    success = r.get("success")
+    if not isinstance(success, (list, tuple)):
+        raise ValueError("goal.success 是对象定义必填数组")
+    out["success"] = [" ".join(str(item).split())[:200] for item in success
+                      if " ".join(str(item).split())][:10]
+    if not out["success"]:
+        raise ValueError("goal.success 至少需要一条成功判据")
     return out
 
 
@@ -412,6 +420,115 @@ def error_text(msg, limit=300):
         return "…/" + "/".join(parts[-2:]) if len(parts) > 2 else m.group(0)
 
     return _ABS_PATH.sub(_shorten, str(msg or ""))[:limit]
+
+
+# ── Team 资源门户:只出四个已声明镜头 ───────────────────────────────────────
+TEAM_PORTAL_KEYS = ("stats", "roles", "resources", "health")
+
+
+def _portal_text(value, limit):
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _portal_names(values, limit=200):
+    return [_portal_text(value, 200) for value in (values or [])[:limit]
+            if _portal_text(value, 200)]
+
+
+def team_portal(doc):
+    """`team/.gen/portal.json` → Cockpit 四镜头的构造式白名单。
+
+    只放行 stats / roles / resources / health。原文件里的 marketplaces 明细、planes、
+    lifecycle、candidates、suggestions 均不 pick,因此不可能随快照出境。
+    """
+    raw = doc or {}
+    raw_stats = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
+    by_kind = raw_stats.get("by_kind") if isinstance(raw_stats.get("by_kind"), dict) else {}
+    stats = {}
+    for key in ("resources", "roles", "marketplaces", "orphans", "thin_roles"):
+        try:
+            stats[key] = max(0, int(raw_stats.get(key) or 0))
+        except (TypeError, ValueError):
+            stats[key] = 0
+    stats["by_kind"] = {}
+    for key, value in list(by_kind.items())[:32]:
+        try:
+            stats["by_kind"][_portal_text(key, 64)] = max(0, int(value or 0))
+        except (TypeError, ValueError):
+            continue
+
+    roles = []
+    for item in (raw.get("roles") or [])[:200]:
+        if not isinstance(item, dict):
+            continue
+        name = _portal_text(item.get("name"), 200)
+        if not name:
+            continue
+        role = {"name": name}
+        for key in ("division", "hand", "project"):
+            value = _portal_text(item.get(key), 200)
+            if value:
+                role[key] = value
+        role["is_orchestrator"] = item.get("is_orchestrator") is True
+        role["does"] = _portal_text(item.get("does"), 1200)
+        raw_resources = item.get("resources") if isinstance(item.get("resources"), dict) else {}
+        role["resources"] = {
+            _portal_text(kind, 64): _portal_names(names)
+            for kind, names in list(raw_resources.items())[:32]
+            if isinstance(names, (list, tuple)) and _portal_text(kind, 64)
+        }
+        roles.append(role)
+
+    resources = []
+    for item in (raw.get("resources") or [])[:500]:
+        if not isinstance(item, dict):
+            continue
+        name = _portal_text(item.get("name"), 200)
+        if not name:
+            continue
+        resource = {"name": name, "kind": _portal_text(item.get("kind"), 64)}
+        does = _portal_text(item.get("does"), 1200)
+        source = _portal_text(item.get("source"), 200)
+        if does:
+            resource["does"] = does
+        if source:
+            resource["source"] = source
+        labels = item.get("labels") if isinstance(item.get("labels"), dict) else {}
+        resource["labels"] = {
+            key: _portal_text(labels.get(key), 200)
+            for key in ("kind", "hand", "project", "division")
+            if _portal_text(labels.get(key), 200)
+        }
+        resource["consumers"] = _portal_names(item.get("consumers"))
+        resource["consumers_direct"] = _portal_names(item.get("consumers_direct"))
+        resource["consumers_inherited"] = _portal_names(item.get("consumers_inherited"))
+        try:
+            resource["consumer_count"] = max(0, int(item.get("consumer_count") or 0))
+        except (TypeError, ValueError):
+            resource["consumer_count"] = len(resource["consumers"])
+        resource["health"] = _portal_names(item.get("health"), limit=20)
+        resources.append(resource)
+
+    raw_health = raw.get("health") if isinstance(raw.get("health"), dict) else {}
+    thin_roles = []
+    for item in (raw_health.get("thin_roles") or [])[:200]:
+        if not isinstance(item, dict):
+            continue
+        name = _portal_text(item.get("name"), 200)
+        if not name:
+            continue
+        try:
+            length = max(0, int(item.get("len") or 0))
+        except (TypeError, ValueError):
+            length = 0
+        thin_roles.append({"name": name, "len": length})
+    health = {
+        "orphans": _portal_names(raw_health.get("orphans")),
+        "thin_roles": thin_roles,
+        "no_desc": _portal_names(raw_health.get("no_desc")),
+        "dup_desc": _portal_names(raw_health.get("dup_desc")),
+    }
+    return {"stats": stats, "roles": roles, "resources": resources, "health": health}
 
 
 # ── 索引类:只出名字与时间,绝不出正文 ────────────────────────────────────────

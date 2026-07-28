@@ -114,15 +114,29 @@ def selftest():
     assert pub.get("description") == "公开项目 的描述", \
         f"public 项目应带归一为单行的 description,得到 {pub.get('description')!r}"
 
-    # 领域/目标(ADR 0076):why / standard / success 一律不出境;budget 只在领域上
+    # 领域/目标(ADR 0076):定义信息显式出境;budget 仍只在领域上
     a = W.area_record({"slug": "venture", "title": "创业变现", "budget": 50,
                        "status": "active", "objects": ["Signal"],
-                       "why": "不许出", "standard": "不许出"})
+                       "why": "为什么做\n  允许披露", "standard": "什么算健康"})
     assert set(a) <= set(W.AREA_KEYS), f"AREA_KEYS 外的字段漏出来了:{set(a) - set(W.AREA_KEYS)}"
-    assert "why" not in a and "standard" not in a, "领域的 why/standard 不该出境"
+    assert a.get("why") == "为什么做 允许披露" and a.get("standard") == "什么算健康", \
+        "领域的 why/standard 应作为对象定义显式出境"
     g = W.goal_record({"slug": "g", "title": "t", "area": "venture", "budget": 99,
-                       "why": "不许出", "success": "不许出"})
+                       "why": "本季为什么做", "success": ["拿到\n 真实结果"]})
     assert set(g) <= set(W.GOAL_KEYS), f"GOAL_KEYS 外的字段漏出来了:{set(g) - set(W.GOAL_KEYS)}"
+    assert g.get("why") == "本季为什么做" and g.get("success") == ["拿到 真实结果"], \
+        "目标的 why/success 应作为对象定义显式出境"
     assert "budget" not in g, "ADR 0076:配额住领域,目标身上不该再有 budget"
     assert g.get("area") == "venture", "目标必须带 area(单值归属)"
+
+    for bad, label in (
+        ({"slug": "a", "title": "a", "budget": 1, "status": "active"}, "Area 定义"),
+        ({"slug": "g", "title": "g", "area": "venture", "status": "active"}, "Goal 定义"),
+    ):
+        try:
+            W.area_record(bad) if label.startswith("Area") else W.goal_record(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"{label}缺失必须失败,不许构造降级对象")
     return True

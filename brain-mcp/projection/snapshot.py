@@ -119,7 +119,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     goals, sources["goals"] = probe(A_projects.goals)
     proj_attn, _ = probe(A_projects.project_attention)
     records, sources["records"] = probe(A_records.index)
-    roster, sources["team"] = probe(A_team.roster)
+    team_view, sources["team"] = probe(A_team.view)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
     foc, sources["focus"] = probe(A_focus.read)
@@ -160,7 +160,9 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         "projects": [{**p, **_attn_of(proj_attn, p.get("slug"))}
                      for p in (projects or [])],
         "learning": {"memory": mem or [], "notebook": nb or []},
-        "team": {"roster": roster or []},
+        # Team 是对象域:完整源必须同时有浅层 roster 与资源门户。portal 缺失时源标红,
+        # 不再用角色计数冒充一个可用的对象视图。
+        "team": team_view or {"roster": []},
 
         # 裁决 A:底层无真相源 → 恒为空占位,等底层长出来。这不是 bug,是宪法。
         "opportunity": [],
@@ -222,6 +224,24 @@ def selftest():
     pipe = W.pipeline(dirty)
     chk("卡只出五字段", set(pipe["blocked"][0]) == set(W.CARD_KEYS))
     chk("digest 的 text 不出", "text" not in pipe)
+
+    dirty_portal = {
+        "stats": {"roles": 1, "resources": 1, "by_kind": {"skill": 1}},
+        "roles": [{"name": "dev", "division": "engineering", "hand": "claude-code",
+                   "does": "实现", "resources": {"skill": ["coding"]}, "prompt": "不许出"}],
+        "resources": [{"name": "coding", "kind": "skill", "does": "编码",
+                       "labels": {"division": "engineering", "secret": "不许出"},
+                       "consumers": ["dev"], "note": "不许出"}],
+        "health": {"orphans": [], "thin_roles": [], "no_desc": [], "dup_desc": []},
+        "planes": [{"does": "不许出"}], "candidates": [{"note": "不许出"}],
+        "suggestions": [{"body": "不许出"}],
+    }
+    picked_portal = W.team_portal(dirty_portal)
+    chk("Team portal 只出四镜头", set(picked_portal) == set(W.TEAM_PORTAL_KEYS))
+    chk("Team role/resource 内层同为构造式白名单",
+        "prompt" not in picked_portal["roles"][0]
+        and "note" not in picked_portal["resources"][0]
+        and "secret" not in picked_portal["resources"][0]["labels"])
 
     run = W.runs([{
         "board": "b", "card_id": 7, "run_id": 11, "title": "t", "assignee": "dev",
@@ -302,7 +322,7 @@ def selftest():
     # ★ 2026-07-27:此前 `adapters/health.selftest` 调的是一个**已经被删掉的函数**,
     #   因为它从来没有被任何入口调用过,所以坏了也没人知道。
     #   **不会跑的契约测试比没有更差:它给的是假信心。**
-    for name, mod in (("health", A_health), ("infra", A_infra), ("usage", A_usage)):
+    for name, mod in (("health", A_health), ("infra", A_infra), ("usage", A_usage), ("team", A_team)):
         try:
             chk(f"adapters/{name} 契约测试", mod.selftest() is True)
         except Exception as e:                       # noqa: BLE001
