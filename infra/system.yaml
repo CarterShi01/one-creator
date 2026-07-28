@@ -372,11 +372,11 @@ components:
     area: brain
     category: mechanism
     domain: runtime-substrate
-    declared_in: brain-mcp/native/task
+    declared_in: brain-mcp/native/task/task_store.py
     critical: false
-    doctor: { check: declared }
-    presence: "planned(P3 将在 HERMES_HOME/tasks/tasks.db 建立并补 backup/restore 门)"
-    recovery: { how: "P3 实施 SQLite WAL、backup、restore 后升级本声明", data: "尚未创建" }
+    doctor: { check: "cmd:python3 brain-mcp/native/task/task_backup.py --doctor" }
+    presence: "implemented(P3;数据库在首次 Task runtime 初始化时创建)"
+    recovery: { how: "python3 brain-mcp/native/task/task_backup.py --restore <backup> --overwrite", data: "${HERMES_HOME}/tasks/backups/tasks-*.db" }
     provides: [task-store]
   - name: router-config
     layer: data-store

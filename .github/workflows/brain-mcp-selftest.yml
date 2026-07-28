@@ -6,9 +6,9 @@
 name: brain-mcp-selftest
 on:
   pull_request:
-    paths: ["brain-mcp/**"]
+    paths: ["brain-mcp/**", "task/**", ".github/workflows/brain-mcp-selftest.yml"]
   push:
-    paths: ["brain-mcp/**"]
+    paths: ["brain-mcp/**", "task/**", ".github/workflows/brain-mcp-selftest.yml"]
 jobs:
   selftest:
     runs-on: ubuntu-latest
@@ -16,6 +16,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
-      - run: pip install pyyaml
+      - run: pip install pyyaml jsonschema
       - name: Run brain-mcp selftests (vendor-free subset on CI)
         run: bash brain-mcp/run-selftests.sh

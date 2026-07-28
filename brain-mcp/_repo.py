@@ -57,5 +57,15 @@ def ensure_infra_ops():
         raise RuntimeError("infra/ops 不存在")
 
 
+def ensure_task_protocol():
+    """Expose only the public ``task.materialize.api`` package boundary."""
+    if REPO not in sys.path:
+        sys.path.insert(0, REPO)
+    try:
+        from task.materialize import api  # noqa: F401
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"task.materialize.api 不可达:{type(e).__name__}: {e}")
+
+
 def system_yaml():
     return os.path.join(REPO, "infra", "system.yaml")

@@ -8,7 +8,7 @@
 
 ---
 
-## Task Plane(ADR 0077 · P1/P2 协议与 Infra provider 已落)
+## Task Plane(ADR 0077 · P1-P3 协议/Infra/Store 已落)
 
 - **A2A-native Task Plane 运行层待实施**:P0 已完成架构冻结——Task 升一级协议域,A2A 1.0 core
   原样采用,Brain MCP 承载 runtime(不新建服务),平级 Agent 的 self/peer 路径与 Hermes 可选协调并存,
@@ -16,9 +16,11 @@
   P1 已建 `task/core + materialize`,pin A2A `v1.0.1` proto/hash 与 SDK oracle,并通过 schema、
   负例、生成漂移和官方 ProtoJSON fixture 门;它不改变生产运行路径。
   P2 已补 Infra schema/validator 与只读 resolver,声明 `infra://hermes-kanban` logical backend 和
-  planned `brain-task-store` substrate;provider 健康由依赖确定性归并,容量无权威数字时为 unknown。
-  状态:P0/P1/P2 完成·P3 待开工 · 归属:architect/dev · 堵点:无,但必须逐 Phase 过门,禁止大爆炸改造 ·
-  下一步:P3 建 neutral SQLite Task Store + policy/TaskAttempt/CAS/backup-restore 门,仍不接 Hermes 写路径 ·
+  `brain-task-store` substrate;provider 健康由依赖确定性归并,容量无权威数字时为 unknown。
+  P3 已建 neutral SQLite Store、policy、TaskAttempt lease/CAS、依赖传播、binding saga state、
+  Artifact ref 门与 backup/restore/doctor;未注册 MCP 工具,故生产仍不会创建系统级 Task。
+  状态:P0-P3 完成·P4 待开工 · 归属:architect/dev · 堵点:无,但必须逐 Phase 过门,禁止大爆炸改造 ·
+  下一步:P4 注册 `task_send/get/list/cancel + claim/report/complete/artifact`,按 principal/surface 裁剪 ·
   引用:[`docs/design/task-plane.md`](design/task-plane.md)、
   [ADR 0077](adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md)、
   [`docs/briefs/task-plane-spec-and-implementation-plan.md`](briefs/task-plane-spec-and-implementation-plan.md)。

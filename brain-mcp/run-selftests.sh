@@ -39,6 +39,7 @@ else
                selftest_projector selftest_projects selftest_records selftest_run_outcomes selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_hermes_contract
                selftest_reachability selftest_mounts)
+  VENDOR_FREE+=(selftest_task_policy selftest_task_store)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

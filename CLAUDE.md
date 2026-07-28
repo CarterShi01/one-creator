@@ -34,7 +34,7 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 能用开源就极大限度复用,自己只写让流程跑通的 glue;任何"自研一个模块"的冲动,
 先停下来找开源件,万不得已才造轮子。
 
-## Task Plane(P1/P2 协议与 Infra 声明已落,运行态尚未实施)
+## Task Plane(P1-P3 协议/Infra/Store 已落,运行入口尚未实施)
 
 Task 是 Goal/Project 与 Team/Infra 的运行时接合点,规范核心直接采用 A2A 1.0。默认拓扑是经
 Brain MCP 共享协议与状态的**平级 Agent**:自建自做、平级委派、按需协调同为一等模式。
@@ -47,8 +47,8 @@ Brain MCP 共享协议与状态的**平级 Agent**:自建自做、平级委派�
   其它域不回写 `tasks[]`。
 
 当前生产仍走 Hermes Card + `work_*` + Cockpit RunProjection;不得按“Task Plane 已上线”推理。
-已落的 `task/` contract 与 `infra://hermes-kanban` provider 只提供协议/声明/只读 resolver;
-Brain Task Store、`task_*` 工具和 Cockpit TaskProjection 尚未上线。
+已落的 `task/` contract、`infra://hermes-kanban` provider 与 Brain Task Store/Policy 尚未注册成
+生产入口;`task_*` 工具、Hermes adapter 和 Cockpit TaskProjection 尚未上线。
 权威设计见 [`docs/design/task-plane.md`](docs/design/task-plane.md),实施阶段见
 [`docs/briefs/task-plane-spec-and-implementation-plan.md`](docs/briefs/task-plane-spec-and-implementation-plan.md)。
 
