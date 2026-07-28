@@ -192,7 +192,7 @@ T0_CHECKS = [
                 "sys.exit(0 if profile_ask.selftest() else 1)"]),
     ("T0-08", "gate/ingress 自检",
      [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths,ingress;"
-                "sys.exit(0 if intents.selftest() else 1)"]),
+                "sys.exit(0 if ingress.selftest() else 1)"]),
     ("T0-09", "appliers 自检", [PY, "brain-mcp/intent/control/appliers.py", "--selftest"]),
     ("T0-10", "projection/snapshot 自检(源集合未漂移)",
      [PY, "-c", "import sys;sys.path.insert(0,'brain-mcp');import _paths,snapshot;"
