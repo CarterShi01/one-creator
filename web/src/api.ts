@@ -2,6 +2,13 @@ import type { CockpitSnapshot } from "./types";
 import type { AskMode } from "../../contract/consult";
 import type { ChangeDraftResult, InteractionResult, RunDraftResult } from "../../contract/interaction";
 import type { AuditStatus, ChangeReceipt, RunReceipt } from "../../contract/receipt";
+import type {
+  CreationStepRequest,
+  CreationStepResult,
+  ProjectCreateRequest,
+  ProjectCreateResponse,
+} from "../../contract/creation";
+import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contract/work-item";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -174,6 +181,27 @@ export function confirmRun(draft: RunDraftResult): Promise<RunReceipt> {
   });
 }
 
+export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCreateResponse> {
+  return call<WorkItemCreateResponse>("/api/work-items", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  });
+}
+
+export function stepCreation(request: CreationStepRequest): Promise<CreationStepResult> {
+  return call<CreationStepResult>("/api/creation/step", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+export function createProject(draft: ProjectCreateRequest): Promise<ProjectCreateResponse> {
+  return call<ProjectCreateResponse>("/api/projects", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  });
+}
+
 export function retryRecord(audit: Extract<AuditStatus, { state: "pending" }>): Promise<AuditStatus> {
   return call<AuditStatus>("/api/records/retry", {
     method: "POST",
@@ -196,6 +224,10 @@ export interface IntentDraft {
   category?: string;
   /** project/team 可选:分工维度,值域由 team/core/labels.yaml 定。 */
   division?: string;
+  /** project 专用:唯一归属领域。 */
+  area?: string;
+  /** project 专用:服务的 active Goal;空数组表示维护型项目。 */
+  goals?: string[];
   /** team 必填:resource | role —— 决定改哪份声明。 */
   scope?: "resource" | "role";
   /** memory candidate provenance; panel only accepts a stable records:// receipt ref. */

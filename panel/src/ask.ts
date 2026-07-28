@@ -100,11 +100,11 @@ export function contextFor(snap: CockpitSnapshot): string {
     lines.push(`- [${m.severity}/${m.group}] ${m.summary} | 证据:${m.evidence_ref.href}${m.guide ? ` | 指引:${m.guide}` : ""}`);
   }
 
-  lines.push("\n# Task");
+  lines.push("\n# 工作项(A2A Task)");
   if (snap.tasks == null) {
-    lines.push("Task 源未知");
+    lines.push("工作项源未知");
   } else if (snap.tasks.length === 0) {
-    lines.push("当前无 Task");
+    lines.push("当前无工作项");
   } else {
     for (const task of snap.tasks.slice(0, 100)) {
       lines.push(
@@ -166,7 +166,7 @@ function viewHint(ctx?: AskContext): string {
 const VIEW_LABEL: Record<string, string> = {
   home: "消息甲板",
   runs: "运行",
-  task: "Task 详情",
+  task: "工作项详情",
   run: "运行详情",
   records: "记录",
   goals: "目标(领域/目标两个海拔)",

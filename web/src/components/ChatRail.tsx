@@ -311,7 +311,7 @@ export function ChatRail({
                   : turn.intent === "manage-infra"
                     ? "正在交给 infra-manager 直接管理…"
                   : turn.intent === "delegate"
-                    ? "正在判断能否安全落成单卡…"
+                    ? "正在判断能否安全落成 Hermes 执行卡…"
                   : turn.mode === "project-review"
                     ? "正在请 project-learner 复盘…"
                     : turn.mode === "team-consult"
@@ -423,14 +423,14 @@ export function ChatRail({
               ? "描述你要修改什么…"
               : intent === "manage-infra"
                 ? "描述要直接管理的基础设施…"
-                : "描述一个可独立验收的任务…"}
+                : "描述一张可独立验收的 Hermes 执行卡…"}
           aria-label={intent === "ask"
             ? "问系统"
             : intent === "change"
               ? "修改系统"
               : intent === "manage-infra"
                 ? "管理基建"
-                : "派任务"}
+                : "派 Hermes 执行卡"}
           className="w-full border-0 bg-transparent outline-none text-[13px]"
           style={{ color: "var(--ink)" }}
         />
@@ -452,7 +452,7 @@ export function ChatRail({
                 ? "生成草案"
                 : intent === "manage-infra"
                   ? "直接执行"
-                  : "生成任务草案"}
+                  : "生成执行卡草案"}
         </button>
       </form>
     </aside>

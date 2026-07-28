@@ -32,8 +32,8 @@ const VIEWS = [
   { name: "deck-list", url: "/", label: "消息甲板(列表)" },
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
   { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
-  { name: "task-detail", url: "/?v=task&task=task_fixture_direct_01", label: "Task 详情(opaque 深链)" },
-  { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "旧 Run 深链→Task 详情" },
+  { name: "task-detail", url: "/?v=task&task=task_fixture_direct_01", label: "工作项详情(opaque 深链)" },
+  { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "旧 Run 深链→工作项详情" },
   { name: "records", url: "/?v=records", label: "记录(权威索引)" },
   { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
   { name: "goals-open", url: "/?v=map&kind=goals&area=venture", label: "目标域(领域展开)" },
@@ -141,7 +141,7 @@ test("意图栏派任务模式", async ({ page }) => {
     localStorage.setItem("oc-cockpit:chat-open:v1", "1");
   });
   await page.goto("/?v=map&kind=projects");
-  await page.getByRole("radio", { name: "派任务" }).click();
+  await page.getByRole("radio", { name: "派执行卡" }).click();
   await settle(page);
   await expect(page).toHaveScreenshot("intent-rail-delegate-light.png", {
     mask: volatile(page),
@@ -159,6 +159,30 @@ test("意图栏直接管理基建模式", async ({ page }) => {
   await page.getByRole("radio", { name: "管理基建" }).click();
   await settle(page);
   await expect(page).toHaveScreenshot("intent-rail-infra-manage-light.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("桌面新建工作项表单", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
+  await page.goto("/?v=runs");
+  await page.getByRole("button", { name: "新建工作项或项目" }).click();
+  await settle(page);
+  await expect(page).toHaveScreenshot("create-work-item-desktop-light.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("手机 AI 引导创建", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "新建工作项或项目" }).click();
+  await page.getByRole("radio", { name: "AI 引导" }).click();
+  await settle(page);
+  await expect(page).toHaveScreenshot("create-guided-mobile.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

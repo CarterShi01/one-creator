@@ -262,6 +262,10 @@ export const fixture = {
       context_id: "ctx_fixture_01",
       title: "Task Plane consumer migration",
       objective: "让 Cockpit 的运行页以系统级 Task 为主，同时保留旧 Run 深链。",
+      labels: {
+        kind: "migration", intent: "build", source: "founder", impact: "high",
+        urgency: "soon", risk: "medium", horizon: "this-cycle", tags: ["task-plane", "cockpit"],
+      },
       project: { label: "one-creator", href: "project://one-creator" },
       goals: [{ label: "task-plane", href: "goal://task-plane" }],
       state: "TASK_STATE_WORKING",
@@ -347,6 +351,10 @@ export const fixture = {
       context_id: "ctx_fixture_completed",
       title: "Publish Task receipt",
       objective: "Close the metadata-only Task receipt and Memory loop.",
+      labels: {
+        kind: "feature", intent: "build", source: "workflow", impact: "medium",
+        urgency: "normal", risk: "low", horizon: "this-cycle", tags: ["task-receipt"],
+      },
       project: { label: "one-creator", href: "project://one-creator" },
       goals: [{ label: "task-plane", href: "goal://task-plane" }],
       state: "TASK_STATE_COMPLETED",

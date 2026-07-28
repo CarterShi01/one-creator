@@ -1,3 +1,5 @@
+import type { WorkItemLabels } from "./work-item.js";
+
 /**
  * 私域 `GET /cockpit/snapshot` 的响应形状 —— 面板服务的**输入**契约。
  *
@@ -205,6 +207,7 @@ export interface BrainTaskRecord {
     schemaVersion?: number;
     title?: string;
     objective?: string;
+    labels?: WorkItemLabels;
     projectRef?: string;
     goalRefs?: string[];
     successCriteria?: string[];

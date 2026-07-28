@@ -177,6 +177,28 @@ body {
   min-width: 0;
 }
 
+.oc-top-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.oc-create-trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: var(--h-3, 32px);
+  padding: 0 11px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm, 6px);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .oc-layout {
   display: grid;
   /* 三栏:导航 · 主区 · **常驻对话栏**(ADR 0075 / 2026-07-27 裁决)。
@@ -279,6 +301,247 @@ body {
   background: var(--panel);
   color: var(--ink-dim);
   font-size: 12px;
+}
+
+/* ── Founder create surface ─────────────────────────────────────────────── */
+.oc-create-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: start center;
+  padding: 64px 16px 20px;
+  background: rgb(0 0 0 / 0.52);
+}
+
+.oc-create-dialog {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  width: min(780px, calc(100vw - 32px));
+  max-height: calc(100dvh - 84px);
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--e3);
+}
+
+.oc-create-head,
+.oc-create-switches,
+.oc-create-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.oc-create-head {
+  padding: 13px 16px 11px;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-create-switches {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-segments {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+}
+
+.oc-segments button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--h-2);
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.oc-segments button[aria-checked="true"] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--e1);
+}
+
+.oc-create-boundary {
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-ghost);
+  color: var(--ink-dim);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.oc-create-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 15px 16px 17px;
+}
+
+.oc-create-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.oc-create-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.oc-create-field input,
+.oc-create-field select,
+.oc-create-field textarea,
+.oc-create-body form > input,
+.oc-create-body form > select,
+.oc-create-body form > textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--h-3);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+  outline: none;
+}
+
+.oc-create-field input,
+.oc-create-field select,
+.oc-create-body form > input,
+.oc-create-body form > select {
+  padding: 0 9px;
+}
+
+.oc-create-field textarea,
+.oc-create-body form > textarea {
+  padding: 8px 9px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.oc-create-field input:focus,
+.oc-create-field select:focus,
+.oc-create-field textarea:focus,
+.oc-create-body form > input:focus,
+.oc-create-body form > select:focus,
+.oc-create-body form > textarea:focus {
+  border-color: var(--accent);
+}
+
+.oc-create-wide {
+  grid-column: 1 / -1;
+}
+
+.oc-create-goals {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.oc-create-goals > div,
+.oc-create-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  max-height: 150px;
+  margin-top: 5px;
+  overflow: auto;
+}
+
+.oc-create-goals label,
+.oc-create-choice-list label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.oc-create-goals label span,
+.oc-create-choice-list label span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.oc-create-submit {
+  position: sticky;
+  bottom: -17px;
+  z-index: 2;
+  margin: 0 -16px -17px;
+  padding: 12px 16px 17px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 -10px 18px -18px rgb(0 0 0 / 0.8);
+}
+
+.oc-create-submit > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-create-summary {
+  display: grid;
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.oc-create-summary > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-create-summary dt {
+  color: var(--muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.oc-create-summary dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.oc-create-success {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--ok);
+  border-radius: 50%;
+  background: var(--ok-ghost);
+  color: var(--ok);
 }
 
 @media (max-width: 980px) {
@@ -782,9 +1045,39 @@ button.oc-surface:hover,
   font-size: 12px;
 }
 
+/* `action-primary` and `.oc-btn` are intentionally composable. Keep this after
+   `.oc-btn`: otherwise the generic panel background wins while light mode keeps
+   the primary text white, producing a blank white-on-white submit button. */
+.oc-btn.action-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #06222b;
+  font-weight: 600;
+}
+
+:root[data-theme="light"] .oc-btn.action-primary {
+  color: #fff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .oc-btn.action-primary {
+    color: #fff;
+  }
+}
+
 .oc-btn:hover {
   border-color: var(--accent-dim);
   color: var(--ink);
+}
+
+.oc-btn.action-primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: #06222b;
+  filter: brightness(1.08);
+}
+
+:root[data-theme="light"] .oc-btn.action-primary:hover:not(:disabled) {
+  color: #fff;
 }
 
 .oc-icon-btn {
@@ -1947,6 +2240,10 @@ button.oc-surface:active,
     padding: 8px 12px;
   }
 
+  .oc-top-actions {
+    justify-self: end;
+  }
+
   .oc-layout.oc-layout {
     grid-template-rows: auto minmax(0, 1fr);
   }
@@ -2030,6 +2327,77 @@ button.oc-surface:active,
 
   .oc-topbar .oc-omnibox {
     display: none;
+  }
+
+  .oc-create-trigger {
+    width: var(--h-3);
+    padding: 0;
+  }
+
+  .oc-create-trigger span {
+    display: none;
+  }
+
+  .oc-create-overlay {
+    place-items: end center;
+    padding: 12px 8px 0;
+  }
+
+  .oc-create-dialog {
+    width: 100%;
+    max-height: calc(100dvh - 12px);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+
+  .oc-create-switches {
+    align-items: stretch;
+    padding: 8px 10px;
+  }
+
+  .oc-segments {
+    flex: 1;
+  }
+
+  .oc-segments button {
+    flex: 1;
+    padding: 0 6px;
+  }
+
+  .oc-create-head,
+  .oc-create-body {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .oc-create-submit {
+    margin-right: -12px;
+    margin-left: -12px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .oc-create-boundary {
+    padding-right: 12px;
+    padding-left: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .oc-create-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-create-wide {
+    grid-column: 1;
+  }
+
+  .oc-create-goals > div,
+  .oc-create-choice-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-create-summary > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 
   .oc-layout.oc-layout {

@@ -184,6 +184,7 @@ function sanitizeTask(task: TaskProjection, projects: Set<string>, boards: Set<s
     ...task,
     context_id: null,
     goals: null,
+    labels: undefined,
     constraints: null,
     assigned_agent: { state: "unknown" },
     coordinator: task.coordinator.state === "none" ? { state: "none" } : { state: "unknown" },

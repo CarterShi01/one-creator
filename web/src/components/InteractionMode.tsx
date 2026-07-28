@@ -18,7 +18,7 @@ export function InteractionModeSwitch({
         修改系统
       </button>
       <button type="button" role="radio" aria-checked={value === "delegate"} disabled={disabled} onClick={() => onChange("delegate")}>
-        派任务
+        派执行卡
       </button>
       <button type="button" role="radio" aria-checked={value === "manage-infra"} disabled={disabled} onClick={() => onChange("manage-infra")}>
         管理基建

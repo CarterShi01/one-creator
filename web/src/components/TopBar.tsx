@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { FocusFrame } from "./FocusFrame";
 import { Omnibox } from "./Omnibox";
 import { SystemStatus } from "./SystemStatus";
@@ -24,6 +25,7 @@ export function TopBar({
   onToggleTheme,
   onToggleDensity,
   onOpenPalette,
+  onCreate,
   onReload,
 }: {
   snapshot: CockpitSnapshot;
@@ -36,24 +38,33 @@ export function TopBar({
   onToggleTheme: () => void;
   onToggleDensity: () => void;
   onOpenPalette: () => void;
+  onCreate?: () => void;
   onReload: () => void;
 }) {
   return (
     <header className="oc-topbar">
       <FocusFrame focus={snapshot.focus} />
       <Omnibox onOpen={onOpenPalette} />
-      <SystemStatus
-        snapshot={snapshot}
-        theme={theme}
-        offline={offline}
-        liveDebug={liveDebug}
-        staleError={staleError}
-        density={density}
-        trend={trend}
-        onToggleTheme={onToggleTheme}
-        onToggleDensity={onToggleDensity}
-        onReload={onReload}
-      />
+      <div className="oc-top-actions">
+        {onCreate && (
+          <button type="button" className="action-primary oc-create-trigger" onClick={onCreate} aria-label="新建工作项或项目">
+            <Plus size={15} aria-hidden />
+            <span>新建</span>
+          </button>
+        )}
+        <SystemStatus
+          snapshot={snapshot}
+          theme={theme}
+          offline={offline}
+          liveDebug={liveDebug}
+          staleError={staleError}
+          density={density}
+          trend={trend}
+          onToggleTheme={onToggleTheme}
+          onToggleDensity={onToggleDensity}
+          onReload={onReload}
+        />
+      </div>
     </header>
   );
 }

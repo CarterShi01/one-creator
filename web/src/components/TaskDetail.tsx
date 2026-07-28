@@ -3,6 +3,7 @@ import type { TaskProjection } from "../../../contract/task";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
+import { WorkItemLabels } from "./WorkItemLabels";
 
 const STATE_LABEL: Record<TaskProjection["state"], string> = {
   TASK_STATE_UNSPECIFIED: "未知",
@@ -34,8 +35,8 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
   if (!task) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="Task 详情" actions={back} />
-        <EmptyState icon={ListChecks} tone="bad" title="这条 Task 不在当前投影中" hint="它可能不可见，或 Task 源暂不可达。" action={back} />
+        <DomainHeading title="工作项详情" actions={back} />
+        <EmptyState icon={ListChecks} tone="bad" title="这条工作项不在当前投影中" hint="它可能不可见，或工作项源暂不可达。" action={back} />
       </section>
     );
   }
@@ -48,7 +49,7 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
 
   return (
     <section className="grid gap-5">
-      <DomainHeading title="Task 详情" actions={back} />
+      <DomainHeading title="工作项详情" actions={back} />
       <header className="grid gap-2 border-b pb-4" style={{ borderColor: "var(--line)" }}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="m-0 text-[18px] font-semibold" style={{ color: "var(--ink)" }}>{task.title}</h2>
@@ -57,22 +58,23 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
           {task.legacy && <span className="oc-tag">Legacy</span>}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]" style={{ color: "var(--muted)" }}>
-          <span className="mono break-all">{task.id}</span>
+          <span className="mono break-all">A2A Task:{task.id}</span>
           <span>{task.project.label}</span>
           <span>执行:{assigned}</span>
           {task.attempt?.hand && <span>Hand:{task.attempt.hand.label}</span>}
           <span>协调:{coordinator}</span>
           {task.updated_at && <time dateTime={task.updated_at}>{task.updated_at}</time>}
         </div>
+        <WorkItemLabels labels={task.labels} />
       </header>
 
-      <section className="grid gap-2" aria-label="Task 目标">
+      <section className="grid gap-2" aria-label="工作项目标">
         <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>目标</h3>
         <p className="m-0 text-sm leading-6" style={{ color: "var(--ink)" }}>{task.objective || "源未提供 objective"}</p>
       </section>
 
       {task.next_action && (
-        <section className="grid gap-2 border-y py-3" aria-label="Task 下一步" style={{ borderColor: "var(--line)" }}>
+        <section className="grid gap-2 border-y py-3" aria-label="工作项下一步" style={{ borderColor: "var(--line)" }}>
           <span className="oc-eyebrow">下一步 · {task.next_action.actor}</span>
           <strong style={{ color: "var(--ink)" }}>{task.next_action.label}</strong>
           <p className="m-0 text-xs leading-5" style={{ color: "var(--muted)" }}>{task.next_action.guide}</p>
@@ -85,7 +87,7 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
         <StringList title="约束" values={task.constraints} />
       </div>
 
-      <section className="grid gap-2" aria-label="Task 产物与证据">
+      <section className="grid gap-2" aria-label="工作项产物与证据">
         <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>产物与证据</h3>
         <div className="flex flex-wrap gap-2">
           {(task.artifacts ?? []).map((item) => <RefLink key={`artifact:${item.href}`} refItem={item} />)}

@@ -5,6 +5,7 @@ import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { taskKey } from "../task-key";
+import { WorkItemLabels } from "./WorkItemLabels";
 
 const GROUPS: { key: TaskProjection["holder"]; label: string; Icon: LucideIcon }[] = [
   { key: "human", label: "等我", Icon: UserRound },
@@ -46,7 +47,7 @@ export function TasksDomain({
     return (
       <section className="grid gap-3.5">
         <DomainHeading title="运行" actions={recordsAction} />
-        <EmptyState icon={Activity} tone="bad" title="Task 源不可用" hint="系统没有把未知伪装成空列表。" />
+        <EmptyState icon={Activity} tone="bad" title="工作项源不可用" hint="系统没有把未知伪装成空列表。" />
       </section>
     );
   }
@@ -55,7 +56,7 @@ export function TasksDomain({
     return (
       <section className="grid gap-3.5">
         <DomainHeading title="运行" actions={recordsAction} />
-        <EmptyState icon={Activity} tone="good" title="当前没有 Task" hint="Task 权威已查询完成。" />
+        <EmptyState icon={Activity} tone="good" title="当前没有工作项" hint="Brain 工作项 authority 已查询完成。" />
       </section>
     );
   }
@@ -97,6 +98,7 @@ function TaskRow({ task, onOpen }: { task: TaskProjection; onOpen: () => void })
           <span className="oc-tag">{STATE_LABEL[task.state]}</span>
           {task.substate && <span className="oc-tag mono">{task.substate}</span>}
           {task.legacy && <span className="oc-tag">Legacy</span>}
+          <WorkItemLabels labels={task.labels} compact limit={3} />
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px]" style={{ color: "var(--muted)" }}>
           <span>{task.project.label}</span>
@@ -107,7 +109,7 @@ function TaskRow({ task, onOpen }: { task: TaskProjection; onOpen: () => void })
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         {task.evidence[0] && <RefLink refItem={task.evidence[0]} />}
-        <button type="button" className="oc-icon-btn" onClick={onOpen} aria-label={`查看 Task 详情:${task.title}`} title="查看 Task 详情">
+        <button type="button" className="oc-icon-btn" onClick={onOpen} aria-label={`查看工作项详情:${task.title}`} title="查看工作项详情">
           <ChevronRight size={15} aria-hidden />
         </button>
       </div>

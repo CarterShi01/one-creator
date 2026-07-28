@@ -86,8 +86,9 @@ export function buildTask(raw: BrainTaskRecord): TaskProjection {
   return {
     id: raw.id,
     context_id: raw.contextId ?? null,
-    title: metadata.title || "未命名 Task",
+    title: metadata.title || "未命名工作项",
     ...(metadata.objective ? { objective: metadata.objective } : {}),
+    ...(metadata.labels ? { labels: metadata.labels } : {}),
     project: ref(metadata.projectRef ?? "project://unknown"),
     goals: refs(metadata.goalRefs),
     state,

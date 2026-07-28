@@ -70,7 +70,7 @@ export function RunsDomain({
     <section className="grid gap-3.5">
       <DomainHeading title="运行" actions={headingActions} />
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        {legacyFallback ? "Task 源暂不可用，当前显示 Hermes 运行投影。" : "只读 Hermes card / run / event。"}
+        {legacyFallback ? "工作项源暂不可用，当前显示 Hermes 运行投影。" : "只读 Hermes card / run / event。"}
       </p>
       <div className="grid gap-5">
         {GROUPS.map((group) => {

@@ -9,6 +9,18 @@ import { parseInteractionCandidate, parseRunCandidate } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 import { runReceiptFromResult, runToolCall } from "./run-tool.js";
+import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
+import {
+  PROJECT_CREATION_PROMPT,
+  WORK_ITEM_CREATION_PROMPT,
+  acceptCreationStepRequest,
+  acceptProjectCreate,
+  compileCreationStep,
+  creationStepNeedsModel,
+  nextCreationStep,
+  parseCreationPatch,
+  sanitizeCreationDraft,
+} from "./creation.js";
 import {
   acceptRecordSource,
   answerRecord,
@@ -123,6 +135,7 @@ const snap: CockpitSnapshot = project(raw, []);
     ],
     tasks: [
       { id: "task_shared", context_id: "ctx-founder-secret", title: "shared task", objective: "shared objective",
+        labels: { kind: "security", source: "founder", risk: "high", tags: ["founder-sensitive"] },
         project: { label: "shared-public", href: "project://shared-public" }, goals: [{ label: "secret", href: "goal://secret" }],
         state: "TASK_STATE_WORKING", substate: "waiting-agent", holder: "agent",
         assigned_agent: { state: "known", ref: { label: "dev", href: "agent://dev" } },
@@ -170,6 +183,7 @@ const snap: CockpitSnapshot = project(raw, []);
     && !serializedPartner.includes("ctx-founder-secret")
     && !serializedPartner.includes("founder-secret-constraint")
     && !serializedPartner.includes("founder-secret-guide")
+    && !serializedPartner.includes("founder-sensitive")
     && !serializedPartner.includes("attempt-founder-secret") && !serializedPartner.includes("hand://")
     && !serializedPartner.includes("agent://") && !serializedPartner.includes("infra://")
     && !serializedPartner.includes("memory://") && !serializedPartner.includes("repo://"));
@@ -217,10 +231,111 @@ if (raw.tasks?.length) {
     tasks?.[0].id === raw.tasks[0].id
     && tasks[0].state === raw.tasks[0].status.state
     && tasks[0].substate === raw.tasks[0].status.metadata?.["https://oc.enjoyapier.cloud/extensions/task/v1"]?.substate);
+  check("WorkItem labels 从 A2A Task metadata 原样投影",
+    tasks?.[0].labels?.kind === raw.tasks[0].metadata["https://oc.enjoyapier.cloud/extensions/task/v1"]?.labels?.kind);
   check("Brain Task 与 legacy Task 同时可投影且不解析 ID",
     tasks != null
     && tasks.some((task) => task.legacy === false)
     && tasks.some((task) => task.legacy === true));
+}
+
+// Founder WorkItem creation is a typed Brain Task write, never a hidden Hermes Card write.
+{
+  const creationSnapshot: CockpitSnapshot = {
+    ...snap,
+    areas: [{
+      slug: "amplifier", title: "放大", why: "持续放大个体产出。", standard: "有效带宽持续提高。",
+      budget: 100, actual_share: null, mismatch: null, level: null, status: "active",
+      objects: ["WorkItem"], objects_backed: true, goals: [], projects: ["one-creator"],
+    }],
+    projects: [{ key: "os", label: "OS", projects: [{
+      slug: "one-creator", title: "One-Creator", category: "os", substrate: "t0",
+      running: 0, blocked: 0, ready: 0,
+    }] }],
+  };
+  const draft = {
+    request_id: "wi-12345678-1234-4234-9234-123456789abc",
+    title: "Create WorkItem entry",
+    objective: "Prove Cockpit creates one coarse Brain-owned WorkItem.",
+    project_ref: "project://one-creator",
+    goal_refs: [],
+    assigned_agent_ref: "agent://dev",
+    success_criteria: ["Task appears in the authoritative projection"],
+    constraints: ["Do not create a Hermes Card"],
+    labels: {
+      kind: "feature", intent: "build", source: "founder", impact: "high",
+      urgency: "soon", risk: "low", horizon: "this-cycle", tags: ["cockpit"],
+    },
+  };
+  const accepted = acceptWorkItemCreate(creationSnapshot, draft);
+  check("WorkItem:受控 founder 草案通过", accepted.ok);
+  if (accepted.ok) {
+    const call = workItemToolCall(accepted.value);
+    const args = call.args as { request_extension: Record<string, unknown>; task_extension: Record<string, unknown> };
+    const execution = args.task_extension.execution as Record<string, unknown>;
+    check("WorkItem:唯一写路径是 direct delegated task_send",
+      call.tool === "task_send"
+      && args.request_extension.executionMode === "delegated"
+      && execution.mode === "delegated"
+      && execution.backendRef === null
+      && Array.isArray(execution.nativeRefs) && execution.nativeRefs.length === 0);
+  }
+  check("WorkItem:epic 不会混入 kind",
+    !acceptWorkItemCreate(creationSnapshot, { ...draft, labels: { ...draft.labels, kind: "epic" } }).ok);
+  check("WorkItem:未知项目 fail-closed",
+    !acceptWorkItemCreate(creationSnapshot, { ...draft, project_ref: "project://unknown" }).ok);
+  check("WorkItem:未知 Agent fail-closed",
+    !acceptWorkItemCreate(creationSnapshot, { ...draft, assigned_agent_ref: "agent://unknown" }).ok);
+  const result = workItemResult({ ok: true, task: { id: "opaque-task-id", status: { state: "TASK_STATE_SUBMITTED" } } });
+  check("WorkItem:只向 Web 返回 opaque id 与状态", result.ok && result.value.id === "opaque-task-id");
+
+  const initial = nextCreationStep(creationSnapshot, "work-item", {});
+  check("创建助手:WorkItem 从最小标题问题开始",
+    initial.ok && initial.value.type === "creation_question" && initial.value.question.field === "title");
+  check("创建助手:WorkItem 专用 prompt 明示不是 HermesCard",
+    WORK_ITEM_CREATION_PROMPT.includes("不是 HermesCard") && WORK_ITEM_CREATION_PROMPT.includes("backendRef"));
+  check("创建助手:模型不能注入执行字段",
+    !parseCreationPatch('{"patch":{"backendRef":"infra://hermes-kanban"}}', "work-item").ok);
+  check("创建助手:公网请求多余字段显式拒绝",
+    !acceptCreationStepRequest({ kind: "work-item", message: "create", backendRef: "infra://hermes-kanban" }).ok);
+  check("创建助手:未知项目不会进入结构化状态",
+    !sanitizeCreationDraft(creationSnapshot, "work-item", { project_ref: "project://unknown" }).ok);
+
+  const selectedProject = await compileCreationStep(creationSnapshot, {
+    kind: "work-item",
+    draft: { title: draft.title, objective: draft.objective },
+    field: "project_ref",
+    answer: "project://one-creator",
+  });
+  check("创建助手:受控选项轮不调用 LLM 也能推进",
+    selectedProject.ok
+    && selectedProject.value.type === "creation_question"
+    && "project_ref" in selectedProject.value.draft
+    && selectedProject.value.draft.project_ref === "project://one-creator");
+  check("创建助手:只有自由文本轮消耗 LLM",
+    !creationStepNeedsModel({ kind: "work-item", field: "project_ref", answer: "project://one-creator" })
+    && creationStepNeedsModel({ kind: "work-item", field: "title", answer: "A title" }));
+
+  const projectDraft = {
+    slug: "new-project",
+    title: "New Project",
+    content: "Own one bounded outcome and route matching work here.",
+    area: "amplifier",
+    category: "lab",
+    goals: [],
+  };
+  const projectStep = nextCreationStep(creationSnapshot, "project", projectDraft);
+  check("创建助手:Project 完整草案可到确认态",
+    projectStep.ok && projectStep.value.type === "creation_ready");
+  const acceptedProject = acceptProjectCreate(creationSnapshot, projectDraft);
+  check("创建助手:Project create wrapper 产出既有 project intent",
+    acceptedProject.ok && acceptedProject.value.target === "project" && acceptedProject.value.slug === "new-project");
+  check("创建助手:Project 新建入口拒绝覆盖已有 slug",
+    !acceptProjectCreate(creationSnapshot, { ...projectDraft, slug: "one-creator" }).ok);
+  check("创建助手:Project prompt 复用 project_upsert 且禁 exposure",
+    PROJECT_CREATION_PROMPT.includes("project_upsert") && PROJECT_CREATION_PROMPT.includes("exposure"));
+  check("创建助手:模型不能注入 Project 控制器",
+    !parseCreationPatch('{"patch":{"exposure":"public"}}', "project").ok);
 }
 {
   const runs = buildRuns({
@@ -486,7 +601,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 const ctx = contextFor(snap);
 check("bot 上下文不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(ctx));
 check("bot 上下文不含疑似凭据", !/(api[_-]?key|bearer\s+\S{8,}|sk-[a-z0-9-]{16,})/i.test(ctx));
-check("bot 上下文覆盖 Task 与四频道", ["# 焦点", "# 现在需要你", "# Task", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
+check("bot 上下文覆盖工作项与四频道", ["# 焦点", "# 现在需要你", "# 工作项(A2A Task)", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
 
 // 跳转不许凭空发明:模型说了个快照里没有的 URL,就不能变成可点的按钮。
 check("跳转不采纳发明的 URL", jumpsFor(snap, "详见 https://evil.example.com/pwn 与 /bogus-path").length === 0);

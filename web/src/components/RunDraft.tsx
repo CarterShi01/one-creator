@@ -16,9 +16,9 @@ export function RunDraft({ draft, onConfirm }: {
     }
   }
   return (
-    <section className="oc-change-draft" aria-label="任务草案">
+    <section className="oc-change-draft" aria-label="Hermes 执行卡草案">
       <div className="flex items-center justify-between gap-2">
-        <strong>单卡草案</strong>
+        <strong>执行卡草案</strong>
         <span className="oc-tag">Hermes</span>
       </div>
       <dl className="oc-change-fields">

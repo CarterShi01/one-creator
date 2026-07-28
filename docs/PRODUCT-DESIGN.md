@@ -190,7 +190,8 @@ triage    仅本机收起/稍后,不改变事实
 
 **用户问题:**“系统正在替我做什么,下一步为什么还没发生?”
 
-运行页的产品对象是 **A2A Task**,不做传统 Kanban。Task 可以是 Agent 自建自做、平级委派,
+运行页的产品对象是 **WorkItem(工作项)**,不做传统 Kanban;A2A Task 是其 wire/storage 表示。
+WorkItem 可以是 Agent 自建自做、平级委派,
 也可以由 Hermes 协调;一级分组按**球在谁手里**:
 
 | 分组 | 语义 | 人是否需要介入 |
@@ -206,7 +207,7 @@ triage    仅本机收起/稍后,不改变事实
 一句目标 · A2A 状态/substate · 持球者 · assigned Agent · 下一动作 · 结果/证据
 ```
 
-#### Task 详情
+#### 工作项详情
 
 ```text
 标题 / A2A 状态 / 发起者 / assigned Agent / context
@@ -434,7 +435,23 @@ project-learner · 私域复盘 · review · 48s
 
 profile 仍然只产建议。点击“按这个做”只是进入动作草案,不会把建议直接执行。
 
-### 5.3 路线 C:动作编译
+### 5.3 创建助手
+
+右上角“新建”是 founder-only 写入口,对象与交互方式正交:
+
+```text
+对象   [工作项] [项目]
+方式   [表单] [AI 引导]
+```
+
+- 表单与 AI 引导只是在**如何补 draft**上不同,最终提交路径相同。
+- WorkItem 最终调用 `task_send`;默认无 backend,不创建 HermesCard/DAG。
+- Project 最终调用既有 `project_upsert`;新声明默认 private。
+- AI 每轮只返回 typed patch;服务端按 snapshot authority 决定下一问与受控选项,ready 后仍须人确认。
+- Agent 命令面直接复用 `task_send` / `project_upsert`,不另造 UI 专用 authority。
+- `oc join <slug>` 是在实际项目目录完成本机物化接入,不是声明创建;项目创建成功后把它作为明确后续步骤。
+
+### 5.4 路线 C:动作编译
 
 当输入表达“改变系统”时,本地 LLM 只负责编译**候选草案**,确定性代码负责校验与执行。
 

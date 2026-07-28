@@ -26,6 +26,8 @@ import { ask, type ConsultRunner } from "./ask.js";
 import { compileInteraction, compileRun, toProposal, validateRunPlan } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
 import { runReceiptFromResult, runToolCall } from "./run-tool.js";
+import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
+import { acceptCreationStepRequest, acceptProjectCreate, compileCreationStep, creationStepNeedsModel } from "./creation.js";
 import {
   answerRecord,
   acceptRecordSource,
@@ -400,6 +402,85 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (principal.kind === "partner" && req.method === "POST") {
     return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
+  }
+
+  if (req.method === "POST" && path === "/api/work-items") {
+    const body = await readBody(req);
+    try {
+      const snapshot = await loadCockpit();
+      const checked = acceptWorkItemCreate(snapshot, body);
+      if (!checked.ok) return send(res, 400, { error: "invalid_work_item", detail: checked.reason });
+      const call = workItemToolCall(checked.value);
+      const out = await callTool(call.tool, call.args, TUNNEL);
+      const parsed = workItemResult(out);
+      if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
+      cached = null;
+      return send(res, 201, parsed.value);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, {
+        error: "rejected_by_brain",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/projects") {
+    const checked = acceptProjectCreate(await loadCockpit(), await readBody(req));
+    if (!checked.ok) return send(res, 400, { error: "invalid_project", detail: checked.reason });
+    try {
+      const result = await applyCheckedIntent(checked.value);
+      const audit = await appendAudit(intentRecord(checked.value, evidenceFor(checked.value)));
+      return send(res, 201, {
+        id: checked.value.id,
+        slug: checked.value.slug,
+        state: "applied",
+        result,
+        audit,
+      });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, {
+        error: "rejected_by_brain",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/creation/step") {
+    const checked = acceptCreationStepRequest(await readBody(req));
+    if (!checked.ok) return send(res, 400, { error: "invalid_creation_request", detail: checked.reason });
+    const request = checked.value;
+    const message = typeof request.message === "string"
+      ? request.message
+      : typeof request.answer === "string" ? request.answer : "";
+    if (message.length > config.llm.maxQuestionChars) {
+      return send(res, 400, {
+        error: "answer_too_long",
+        detail: `创建回答最多 ${config.llm.maxQuestionChars} 字`,
+      });
+    }
+    if (creationStepNeedsModel(request)) {
+      const verdict = askQuota.take(identityOf(req, token, principal));
+      if (!verdict.ok) {
+        return send(res, 429, { error: "rate_limited", detail: "创建助手额度已用尽;没有写入任何对象" },
+          { "retry-after": String(verdict.retryAfterSec) });
+      }
+    }
+    try {
+      const result = await compileCreationStep(await loadCockpit(), request);
+      if (!result.ok) return send(res, 400, { error: "invalid_creation_draft", detail: result.reason });
+      return send(res, 200, result.value);
+    } catch (error) {
+      return send(res, 502, {
+        error: "creation_compiler_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   if (req.method === "POST" && path === "/api/interaction/compile") {

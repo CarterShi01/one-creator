@@ -1,4 +1,5 @@
 import type { Ref } from "./cockpit.js";
+import type { WorkItemLabels } from "./work-item.js";
 
 export const A2A_TASK_STATES = [
   "TASK_STATE_UNSPECIFIED",
@@ -58,12 +59,13 @@ export interface TaskAttemptProjection {
   outcome?: string;
 }
 
-/** Human-resolution projection of one system-level A2A Task. */
-export interface TaskProjection {
+/** Human-resolution WorkItem represented on the wire by one system-level A2A Task. */
+export interface WorkItemProjection {
   id: string;
   context_id: string | null;
   title: string;
   objective?: string;
+  labels?: WorkItemLabels;
   project: Ref;
   goals: Ref[] | null;
   state: A2ATaskState;
@@ -81,3 +83,6 @@ export interface TaskProjection {
   execution: TaskExecutionProjection;
   legacy: boolean;
 }
+
+/** Compatibility name for A2A-facing code; product UI should say WorkItem / 工作项. */
+export type TaskProjection = WorkItemProjection;

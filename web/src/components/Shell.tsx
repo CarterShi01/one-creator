@@ -16,6 +16,7 @@ import { CommandPalette } from "./CommandPalette";
 import { ChatRail } from "./ChatRail";
 import { useChatOpen } from "../chat";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
+import { CreateComposer } from "./CreateComposer";
 import { deriveDomainAttention } from "../attention";
 import { useSnapshot } from "../useSnapshot";
 import { useTheme } from "../theme";
@@ -61,6 +62,7 @@ export function Shell({
   // 的回调,而单调递增的数字天然幂等 —— 连按两次就是两次聚焦,不会漏。
   const [focusToken, setFocusToken] = useState(0);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
   // 时间维度:把每份快照的几个标量记在本机,让"在变好还是变坏"有处可答(见 trend.ts 的自限)
@@ -204,6 +206,7 @@ export function Shell({
         onToggleDensity={toggleDensity}
         trend={trend}
         onOpenPalette={() => setPaletteOpen(true)}
+        onCreate={partner ? undefined : () => setCreateOpen(true)}
         onReload={reload}
       />
       <div className="oc-layout">
@@ -319,6 +322,25 @@ export function Shell({
         projects={projectOptions}
         onClose={() => setComposer(null)}
         onRecordWritten={reload}
+      />}
+      {!partner && <CreateComposer
+        open={createOpen}
+        snapshot={snapshot}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(kind, id) => {
+          reload();
+          if (kind === "work-item") {
+            setParams({ v: "task", task: id, run: null, obj: null }, { replace: false });
+          } else {
+            setParams({
+              v: "map",
+              kind: "projects",
+              obj: formatResourceObjectRef({ kind: "project", id }),
+              task: null,
+              run: null,
+            }, { replace: false });
+          }
+        }}
       />}
     </div>
   );

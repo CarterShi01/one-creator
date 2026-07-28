@@ -170,16 +170,16 @@ test("founder 显式管理基建固定穿透 infra-manager,并携带对象作用
   });
 });
 
-test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {
+test("工作项详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {
   await page.goto("/?v=runs");
-  await page.getByRole("button", { name: "查看 Task 详情:Task Plane consumer migration" }).click();
+  await page.getByRole("button", { name: "查看工作项详情:Task Plane consumer migration" }).click();
 
   expect(page.url()).toContain("v=task");
   expect(page.url()).toContain("task=task_fixture_direct_01");
-  await expect(page.getByRole("heading", { name: "Task 详情" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^运行/ }))
     .toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("region", { name: "Task 目标" })).toContainText("系统级 Task");
+  await expect(page.getByRole("region", { name: "工作项目标" })).toContainText("系统级 Task");
   await expect(page.getByRole("region", { name: "成功判据" })).toContainText("Task 列表优先");
   await expect(page.getByRole("region", { name: "约束" })).toContainText("opaque Task ID");
   await expect(page.getByRole("region", { name: "执行尝试" })).toContainText("codex-windows-dev");
@@ -193,7 +193,7 @@ test("Task 详情使用 opaque 深链并展示目标、判据与执行方式", a
 
 test("旧 Run 深链继续解析 legacy 运行详情", async ({ page }) => {
   await page.goto("/?v=run&run=one-creator%3A312");
-  await expect(page.getByRole("heading", { name: "Task 详情" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
   await expect(page.getByText(/legacy Hermes Card did not declare/)).toBeVisible();
   await expect(page.getByText("Hermes 执行细节")).toBeVisible();
@@ -403,10 +403,10 @@ test("派任务只落一张 Hermes 卡:未确认零写,确认后显示真实 car
 
   await page.goto("/?v=map&kind=projects");
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
-  await page.getByRole("radio", { name: "派任务" }).click();
-  await page.getByLabel("派任务").fill("让 dev 补测试");
-  await page.getByRole("button", { name: "生成任务草案" }).click();
-  await expect(page.getByLabel("任务草案")).toBeVisible();
+  await page.getByRole("radio", { name: "派执行卡" }).click();
+  await page.getByLabel("派 Hermes 执行卡").fill("让 dev 补测试");
+  await page.getByRole("button", { name: "生成执行卡草案" }).click();
+  await expect(page.getByLabel("Hermes 执行卡草案")).toBeVisible();
   await expect(page.getByText("@dev")).toBeVisible();
   expect(confirmCalls).toBe(0);
 
@@ -440,9 +440,9 @@ test("复杂任务只路由 /work plan,不调用落卡确认", async ({ page }) 
 
   await page.goto("/");
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
-  await page.getByRole("radio", { name: "派任务" }).click();
-  await page.getByLabel("派任务").fill("完成跨前后端重构");
-  await page.getByRole("button", { name: "生成任务草案" }).click();
+  await page.getByRole("radio", { name: "派执行卡" }).click();
+  await page.getByLabel("派 Hermes 执行卡").fill("完成跨前后端重构");
+  await page.getByRole("button", { name: "生成执行卡草案" }).click();
   await expect(page.getByLabel("任务路由")).toBeVisible();
   await expect(page.getByText("需要多个角色与依赖边")).toBeVisible();
   await expect(page.getByRole("button", { name: /work plan/ })).toBeVisible();
