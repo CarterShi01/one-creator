@@ -1,3 +1,5 @@
+import type { RunProjection } from "./run.js";
+
 /**
  * Read-model 契约(脊柱)—— 逐字落自
  * one-creator: docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §3。
@@ -14,6 +16,8 @@ export interface CockpitSnapshot {
   sources: Record<string, { ok: boolean; detail?: string }>; // 逐源存活;任一挂只标它 ok:false
   focus: FocusFrame;
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
+  /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
+  runs: RunProjection[] | null;
   /**
    * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
    * 领域永不结束、有配额;错配度算在它身上。

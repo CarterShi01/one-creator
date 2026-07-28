@@ -18,7 +18,7 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
-test("生命周期导航不复制真相:收件箱复用甲板,运行/记录只有诚实空态,四索引归地图", async ({ page }) => {
+test("生命周期导航不复制真相:运行只投 Hermes,记录保持诚实空态,四索引归地图", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("地图", { exact: true })).toBeVisible();
@@ -27,8 +27,12 @@ test("生命周期导航不复制真相:收件箱复用甲板,运行/记录只�
   await page.getByRole("button", { name: "运行" }).click();
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
-  await expect(page.getByText("这里不会另建看板。后续只读取 Hermes card / run / event,回答当前节点、持球者与真实依赖。"))
-    .toBeVisible();
+  await expect(page.getByRole("region", { name: "等我" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "系统推进" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "等待外部手" })).toBeVisible();
+  await expect(page.getByText("run 9012")).toBeVisible();
+  await expect(page.getByText("依赖 #300")).toBeVisible();
+  await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
 
   await page.getByRole("button", { name: "记录" }).click();
   expect(page.url()).toContain("v=records");

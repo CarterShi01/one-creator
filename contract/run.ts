@@ -38,7 +38,9 @@ export interface RunProjection {
   title: string;
   state: RunState;
   holder: BallHolder;
+  native_status: "running" | "ready" | "blocked" | "unknown";
   assignee?: string;
+  depends_on: number[];
   last_event: RunEventProjection | null;
   evidence: Ref[];
 }

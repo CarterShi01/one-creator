@@ -154,7 +154,7 @@ export function Shell({
               }
             />
           )}
-          {active === "runs" && <RunsDomain />}
+          {active === "runs" && <RunsDomain runs={snapshot.runs} />}
           {active === "records" && <RecordsDomain />}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <MapDomain

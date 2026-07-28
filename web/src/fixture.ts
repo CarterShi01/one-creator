@@ -218,6 +218,54 @@ export const fixture = {
     },
   ],
 
+  runs: [
+    {
+      source: { authority: "hermes-kanban", board: "one-creator", card_id: 312, run_id: 9012 },
+      title: "dumper 接 usage 探头",
+      state: "waiting_external",
+      holder: "external",
+      native_status: "running",
+      assignee: "dev",
+      depends_on: [300],
+      last_event: {
+        id: "4819",
+        kind: "discovery",
+        at: "2026-07-25T01:52:00+08:00",
+        summary: "发现跨界事项",
+        evidence: { label: "卡 312 事件 4819", href: "kanban://one-creator/312" },
+      },
+      evidence: [{ label: "kanban://one-creator/312", href: "kanban://one-creator/312" }],
+    },
+    {
+      source: { authority: "hermes-kanban", board: "one-creator", card_id: 318, run_id: null },
+      title: "意图白名单补 team 分支",
+      state: "running",
+      holder: "system",
+      native_status: "ready",
+      assignee: "dev",
+      depends_on: [],
+      last_event: null,
+      evidence: [{ label: "kanban://one-creator/318", href: "kanban://one-creator/318" }],
+    },
+    {
+      source: { authority: "hermes-kanban", board: "one-creator", card_id: 305, run_id: null },
+      title: "公网端点准入机制选型",
+      state: "needs_human",
+      holder: "human",
+      native_status: "blocked",
+      assignee: "architect",
+      depends_on: [299],
+      last_event: {
+        id: "4817",
+        kind: "blocked",
+        at: "2026-07-25T01:30:00+08:00",
+        summary: "被阻塞",
+        evidence: { label: "卡 305 事件 4817", href: "kanban://one-creator/305" },
+      },
+      evidence: [{ label: "kanban://one-creator/305", href: "kanban://one-creator/305" }],
+    },
+  ],
+
   // ★ 分组键 = **领域**(ADR 0076),与后端 `buildProjects` 一致。
   //   以前是 `category` —— 那是属性不是归属。前端仍可切回按性质看(镜头)。
   projects: [

@@ -17,6 +17,7 @@ import type {
   TeamResource,
   TeamSummary,
 } from "../../contract/cockpit.js";
+import type { RunProjection, RunState } from "../../contract/run.js";
 import type {
   AreaRecord,
   BrainSnapshot,
@@ -106,12 +107,62 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     ),
     focus: buildFocus(snap, areas, goals),
     messages,
+    runs: buildRuns(snap),
     areas,
     goals,
     projects: buildProjects(snap, messages),
     team: buildTeam(snap),
     infra: buildInfra(snap),
     intents: buildIntents(snap, pending),
+  });
+}
+
+const RUN_EVENT_LABEL: Record<string, string> = {
+  status: "状态更新",
+  completed: "已完成",
+  done: "已完成",
+  blocked: "被阻塞",
+  fail: "执行失败",
+  discovery: "发现跨界事项",
+  signal: "手已回报",
+};
+
+export function buildRuns(snap: BrainSnapshot): RunProjection[] | null {
+  if (snap.runs == null) return null;
+
+  return snap.runs.map((raw) => {
+    const state: RunState = raw.status === "blocked"
+      ? "needs_human"
+      : raw.status === "running" && raw.holder === "external"
+        ? "waiting_external"
+        : raw.status === "running" || raw.status === "ready"
+          ? "running"
+          : "unknown";
+    const href = `kanban://${raw.board}/${raw.card_id}`;
+    return {
+      source: {
+        authority: "hermes-kanban",
+        card_id: raw.card_id,
+        run_id: raw.run_id,
+        board: raw.board,
+      },
+      title: raw.title,
+      state,
+      holder: raw.holder,
+      native_status: raw.status,
+      ...(raw.assignee ? { assignee: raw.assignee } : {}),
+      depends_on: raw.depends_on,
+      last_event: raw.last_event
+        ? {
+            id: String(raw.last_event.id),
+            kind: raw.last_event.kind,
+            at: raw.last_event.created_at,
+            summary: RUN_EVENT_LABEL[raw.last_event.kind] ?? raw.last_event.kind,
+            evidence: { label: `卡 ${raw.card_id} 事件 ${raw.last_event.id}`, href },
+          }
+        : null,
+      evidence: [{ label: `kanban://${raw.board}/${raw.card_id}`, href }],
+    };
   });
 }
 

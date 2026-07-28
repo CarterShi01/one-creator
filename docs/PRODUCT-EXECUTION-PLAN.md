@@ -51,12 +51,12 @@ one-creator/
 | P1 | 新 Shell + 四页面骨架 | 是 | 收件箱可用,四域进入地图,旧能力零丢失 |
 | P2 | 双层咨询 Intent Rail | 是 | 快速回答/私域咨询可显式选择且来源可见 |
 | P3 | 现有声明动作草案 + 回执 | 是 | area/goal/project/team/memory 可预览、确认、收到真实结果 |
-| P4 | Runs read-model 与详情 | 待 discovery | 能从真实 card/run/event 回答“球在谁手里” |
+| P4 | Runs read-model 与详情 | P4A/P4B 已实现,P4C 待做 | 能从真实 card/run/event 回答“球在谁手里” |
 | P5 | Records 与记忆接缝 | 大概率需 one-creator 前置 | 回执可审计,记忆不吞 runlog |
 | P6 | 合作伙伴分辨率 + 手机 | 可能跨鉴权契约 | 服务端按 scope 编译,非前端隐藏 |
 
-当前分支状态(2026-07-27):**P0–P3 已实现并通过类型 / lint / build / panel smoke / focused E2E**。
-P4/P5 未实现,页面保持诚实空态;没有为它们建立本地数据库或第二套看板。
+当前状态(2026-07-28):**P0–P3 已提交(`6fc1c11`)**;P4A 私域 Runs 读面已在 one-creator
+分支提交(`9f0d24e`);P4B 运行页已实现。P4C/P5 未实现;没有建立本地数据库或第二套看板。
 
 ## 3. P0 — 契约先行
 
@@ -334,10 +334,10 @@ web/src/components/IntentComposer.tsx  复用字段控件,不平行再造一套
 
 | 问题 | 结论 | 证据路径/命令 | 是否阻塞 |
 |---|---|---|---|
-| card/run/dependency 字段是否齐 | 待查 | — | 待定 |
-| last event 是否可信可取 | 待查 | — | 待定 |
-| blocked holder 是否结构化 | 待查 | — | 待定 |
-| command→card/run 能否持久关联 | 待查 | — | 待定 |
+| card/run/dependency 字段是否齐 | **齐**:tasks.current_run_id + task_links | one-creator `9f0d24e` · `active_runs()` | 否 |
+| last event 是否可信可取 | **可取**:task_events 每卡 MAX(id),只出 id/kind/time | `selftest_runs_projection.py` | 否 |
+| blocked holder 是否结构化 | **部分齐**:blocked→human;running 按 hand/bridge→external/system | P4A holder 闭集 + P4B 映射测试 | “失速”仍缺权威阈值 |
+| command→card/run 能否持久关联 | **不能**:P0–P3 command 只在会话内 | 无源头 correlation 字段 | 阻塞跨刷新 Command thread,不阻塞 Runs 页 |
 
 ### 7.2 可在 oc-cockpit 派生的部分
 

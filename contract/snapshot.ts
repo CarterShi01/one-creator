@@ -31,6 +31,11 @@ export interface BrainSnapshot {
   decision_queue: DecisionItem[];
   work_pipeline: WorkPipeline;
   /**
+   * Hermes kanban 的活跃卡/run/event 元数据。缺省 = 私域未升级或源失败;
+   * `[]` = 已查询且确认没有活跃运行。正文、result、event payload 均不在契约中。
+   */
+  runs?: BrainRunRecord[];
+  /**
    * 每块板的卡状态 + 时间维度(ADR-0065 裁决 A · brief B5)。
    *
    * `work_pipeline` 是**单块板**的快照 —— 于是只有恰好等于 `pipeline.board`
@@ -143,6 +148,18 @@ export interface WorkPipeline {
   running: WorkCard[];
   blocked: WorkCard[];
   recent_events: { id: number; card: number; kind: string; created_at: string; need?: string }[];
+}
+
+export interface BrainRunRecord {
+  board: string;
+  card_id: number;
+  run_id: number | null;
+  title: string;
+  assignee?: string | null;
+  status: "running" | "ready" | "blocked" | "unknown";
+  holder: "human" | "system" | "external" | "unknown";
+  depends_on: number[];
+  last_event: { id: number; kind: string; created_at: string | null } | null;
 }
 
 /**

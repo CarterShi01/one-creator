@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { project } from "./project.js";
+import { buildRuns, project } from "./project.js";
 import { ask, consultForMode, contextFor, jumpsFor, parseTriage } from "./ask.js";
 import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
 import { parseInteractionCandidate } from "./interaction.js";
@@ -74,6 +74,30 @@ check("generated_at 透传", snap.generated_at === raw.generated_at);
 check("refreshed_by 是枚举值", ["dumper", "manual"].includes(snap.refreshed_by));
 check("每个源都带 ok", Object.values(snap.sources).every((s) => typeof s.ok === "boolean"));
 check("focus 三段齐全", typeof snap.focus.mainline === "string" && Array.isArray(snap.focus.weekly) && Array.isArray(snap.focus.notdoing));
+const withoutRuns = { ...raw };
+delete withoutRuns.runs;
+check("Runs 缺席 = 未知(null),不是确认空", buildRuns(withoutRuns) === null);
+check("Runs 已知空 = []", buildRuns({ ...raw, runs: [] })?.length === 0);
+{
+  const runs = buildRuns({
+    ...raw,
+    runs: [
+      { board: "one-creator", card_id: 10, run_id: 101, title: "外部运行", assignee: "dev",
+        status: "running", holder: "external", depends_on: [7],
+        last_event: { id: 41, kind: "status", created_at: "2026-07-28T01:00:00+08:00" } },
+      { board: "one-creator", card_id: 11, run_id: null, title: "系统待调度", assignee: "cto",
+        status: "ready", holder: "system", depends_on: [], last_event: null },
+      { board: "one-creator", card_id: 12, run_id: null, title: "等待人输入", assignee: "architect",
+        status: "blocked", holder: "human", depends_on: [10], last_event: null },
+    ],
+  });
+  check("Runs holder → 人分辨率状态确定性映射",
+    runs?.map((run) => run.state).join("|") === "waiting_external|running|needs_human");
+  check("Runs 保留 Hermes 整数 id / 依赖 / 证据回链",
+    runs?.[0].source.run_id === 101
+    && runs[0].depends_on[0] === 7
+    && runs[0].evidence[0].href === "kanban://one-creator/10");
+}
 
 check(
   "messages 已按 severity desc 预排",

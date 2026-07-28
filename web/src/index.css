@@ -517,6 +517,23 @@ body {
   font-size: 11px;
 }
 
+.oc-run-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+}
+
+@media (max-width: 640px) {
+  .oc-run-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── 左栏底部账户区(P1-7)───────────────────────────────────────────────────
    "我是谁登录的 / 这台开没开免登录 / 怎么退出"是**常驻慢变量**,
    原来挤在顶栏右上角跟新鲜度、失联源排成一行 —— 两种完全不同的变量混在一处,

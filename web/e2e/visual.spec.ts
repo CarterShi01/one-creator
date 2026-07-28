@@ -31,7 +31,7 @@ const VIEWS = [
   { name: "deck-queue", url: "/", label: "消息甲板(队列)" },
   { name: "deck-list", url: "/?mode=list", label: "消息甲板(列表)" },
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
-  { name: "runs", url: "/?v=runs", label: "运行(诚实空态)" },
+  { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
   { name: "records", url: "/?v=records", label: "记录(诚实空态)" },
   { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
   { name: "goals-open", url: "/?v=map&kind=goals&area=venture", label: "目标域(领域展开)" },
