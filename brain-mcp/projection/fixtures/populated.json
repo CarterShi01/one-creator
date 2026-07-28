@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-28T13:41:58+08:00",
+  "generated_at": "2026-07-28T13:45:56+08:00",
   "generator": "fixture(µ╗íµò░µì«µá╖µ£¼,Θ¥₧τ£ƒσ«₧σ┐½τàº)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,47 +9,47 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-28T13:41:58+08:00",
+      "fetched_at": "2026-07-28T13:45:56+08:00",
       "error": null
     }
   },
@@ -172,6 +172,9 @@
       "depends_on": [
         300
       ],
+      "unlocks": [
+        318
+      ],
       "last_event": {
         "id": 4819,
         "kind": "discovery",
@@ -186,7 +189,10 @@
       "assignee": "dev",
       "status": "ready",
       "holder": "system",
-      "depends_on": [],
+      "depends_on": [
+        312
+      ],
+      "unlocks": [],
       "last_event": null
     },
     {
@@ -199,6 +205,9 @@
       "holder": "human",
       "depends_on": [
         299
+      ],
+      "unlocks": [
+        309
       ],
       "last_event": {
         "id": 4817,

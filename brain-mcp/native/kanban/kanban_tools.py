@@ -363,6 +363,7 @@ def active_runs(board=None, db_path=None, limit=500):
 
         task_ids = [int(task.id) for task in tasks[:limit]]
         parents_by_child = {task_id: [] for task_id in task_ids}
+        children_by_parent = {task_id: [] for task_id in task_ids}
         event_by_task = {}
         if task_ids:
             marks = ",".join("?" for _ in task_ids)
@@ -371,6 +372,11 @@ def active_runs(board=None, db_path=None, limit=500):
                     f"WHERE child_id IN ({marks}) ORDER BY child_id, parent_id",
                     task_ids).fetchall():
                 parents_by_child[int(row["child_id"])].append(int(row["parent_id"]))
+            for row in conn.execute(
+                    f"SELECT parent_id, child_id FROM task_links "
+                    f"WHERE parent_id IN ({marks}) ORDER BY parent_id, child_id",
+                    task_ids).fetchall():
+                children_by_parent[int(row["parent_id"])].append(int(row["child_id"]))
             for row in conn.execute(
                     "SELECT e.id, e.task_id, e.kind, e.created_at FROM task_events e "
                     "JOIN (SELECT task_id, MAX(id) AS id FROM task_events "
@@ -397,6 +403,7 @@ def active_runs(board=None, db_path=None, limit=500):
                 "status": task.status,
                 "holder": holder,
                 "depends_on": parents,
+                "unlocks": children_by_parent[int(task.id)],
                 "last_event": ({"id": int(event["id"]), "kind": event["kind"],
                                 "created_at": event["created_at"]}
                                if event else None),

@@ -54,6 +54,7 @@ def main():
                  "id INTEGER PRIMARY KEY, task_id INTEGER, profile TEXT, outcome TEXT, ended_at INTEGER, "
                  "summary TEXT, error TEXT)")
     conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (7, 10))
+    conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (10, 11))
     conn.execute("INSERT INTO task_events(id,task_id,kind,payload,created_at) VALUES(?,?,?,?,?)",
                  (41, 10, "status", '{"secret":"private"}', "2026-07-28T01:00:00+08:00"))
     conn.executemany(
@@ -83,6 +84,7 @@ def main():
         ("只投活跃三态", set(indexed) == {10, 11, 12}),
         ("run_id 保持整数", indexed[10]["run_id"] == 101),
         ("task_links 依赖", indexed[10]["depends_on"] == [7]),
+        ("task_links 下游", indexed[10]["unlocks"] == [11]),
         ("事件只带 metadata", indexed[10]["last_event"] == {
             "id": 41, "kind": "status", "created_at": "2026-07-28T01:00:00+08:00"}),
         ("holder 结构判定", [indexed[i]["holder"] for i in (10, 11, 12)]

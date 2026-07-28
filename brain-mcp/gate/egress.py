@@ -164,6 +164,7 @@ def run_item(raw):
         "status": status if status in RUN_STATUS else "unknown",
         "holder": holder if holder in RUN_HOLDER else "unknown",
         "depends_on": [int(x) for x in (r.get("depends_on") or [])][:100],
+        "unlocks": [int(x) for x in (r.get("unlocks") or [])][:100],
         "last_event": event_out,
     }
 

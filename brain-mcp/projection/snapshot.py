@@ -226,6 +226,7 @@ def selftest():
     run = W.runs([{
         "board": "b", "card_id": 7, "run_id": 11, "title": "t", "assignee": "dev",
         "status": "running", "holder": "INVALID", "depends_on": [3],
+        "unlocks": [8],
         "last_event": {"id": 9, "kind": "status", "created_at": "2026-07-28T01:00:00+08:00",
                        "payload": {"secret": "SHOULD-NOT-LEAK"}},
         "body": "正文不许出", "result": "结果正文不许出",
@@ -234,7 +235,7 @@ def selftest():
         run["run_id"] == 11 and run["holder"] == "unknown")
     chk("Run 只出白名单字段,event payload/正文/result 不出",
         set(run) == {"board", "card_id", "run_id", "title", "assignee", "status",
-                     "holder", "depends_on", "last_event"}
+                     "holder", "depends_on", "unlocks", "last_event"}
         and set(run["last_event"]) == {"id", "kind", "created_at"})
 
     rec = W.records([{

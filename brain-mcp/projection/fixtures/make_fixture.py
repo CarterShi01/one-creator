@@ -51,15 +51,15 @@ DIGEST = {
 RUNS = [
     {"board": "one-creator", "card_id": 312, "run_id": 9012,
      "title": "dumper 接 usage 探头", "assignee": "dev", "status": "running",
-     "holder": "external", "depends_on": [300],
+    "holder": "external", "depends_on": [300], "unlocks": [318],
      "last_event": {"id": 4819, "kind": "discovery", "created_at": "2026-07-25T01:52:00+08:00",
                     "payload": {"private": "不许出境"}}},
     {"board": "one-creator", "card_id": 318, "run_id": None,
      "title": "意图白名单补 team 分支", "assignee": "dev", "status": "ready",
-     "holder": "system", "depends_on": [], "last_event": None},
+    "holder": "system", "depends_on": [312], "unlocks": [], "last_event": None},
     {"board": "one-creator", "card_id": 305, "run_id": None,
      "title": "公网端点准入机制选型", "assignee": "architect", "status": "blocked",
-     "holder": "human", "depends_on": [299],
+    "holder": "human", "depends_on": [299], "unlocks": [309],
      "last_event": {"id": 4817, "kind": "blocked", "created_at": "2026-07-25T01:30:00+08:00"}},
 ]
 
