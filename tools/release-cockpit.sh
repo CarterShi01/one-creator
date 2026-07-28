@@ -30,6 +30,18 @@ expect_code() {
   printf '✓ %s %s -> %s\n' "$method" "$url" "$got"
 }
 
+wait_get() {
+  local url="$1" label="${2:-$url}" attempts="${3:-20}" delay="${4:-1}" i body
+  for ((i = 1; i <= attempts; i++)); do
+    if body="$(curl -fsS "$url" 2>/dev/null)"; then
+      printf '%s' "$body"
+      return 0
+    fi
+    sleep "$delay"
+  done
+  die "$label did not become ready after ${attempts}s"
+}
+
 need git
 need docker
 need curl
@@ -64,11 +76,11 @@ ls -la team/.gen/bundles/
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
 [ -n "$TS_IP" ] || die "tailscale ip -4 returned no IPv4 address"
-curl -fsS "http://$TS_IP:8932/cockpit/health"
+wait_get "http://$TS_IP:8932/cockpit/health" "cockpit health"
 printf '\n'
-curl -fsS "http://$TS_IP:8932/admission" | grep -q '"keys"' || die "admission endpoint did not return keys"
+wait_get "http://$TS_IP:8932/admission" "admission endpoint" | grep -q '"keys"' || die "admission endpoint did not return keys"
 expect_code 200 "http://$TS_IP:8932/bundle/cc"
-snapshot="$(curl -fsS "http://$TS_IP:8932/cockpit/snapshot")"
+snapshot="$(wait_get "http://$TS_IP:8932/cockpit/snapshot" "cockpit snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
 
