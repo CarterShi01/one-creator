@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { AreaCard, GoalCard, Severity } from "../../../contract/cockpit";
 import { DomainHeading, Stat } from "./DomainBits";
 import { useParam } from "../url";
+import type { ResourceObjectRef } from "../resource-object";
 
 /**
  * 目标频道(ADR 0073 第五频道 · ADR 0076 拆成两个海拔)—— **注意力的分母**。
@@ -52,7 +53,15 @@ const GOAL_STATUS_LABEL: Record<GoalCard["status"], string> = {
   dropped: "已放弃",
 };
 
-export function GoalDomain({ areas, goals }: { areas: AreaCard[]; goals: GoalCard[] }) {
+export function GoalDomain({
+  areas,
+  goals,
+  onOpenObject,
+}: {
+  areas: AreaCard[];
+  goals: GoalCard[];
+  onOpenObject: (ref: ResourceObjectRef) => void;
+}) {
   // 展开哪个领域进 URL —— "我在看创业这块"这种视图才能被收藏、被发出去。
   // `replace: false`:展开领域 = 开抽屉那一档(后退应该收回去),不是改筛选词
   // (`url.ts` 的判据:这一步值不值得占一格后退历史)。
@@ -72,33 +81,13 @@ export function GoalDomain({ areas, goals }: { areas: AreaCard[]; goals: GoalCar
   const budgetSum = live.reduce((n, a) => n + a.budget, 0);
   const needsYou = areas.filter((a) => a.attention).length + goals.filter((g) => g.attention).length;
 
-  if (areas.length === 0 && goals.length === 0) {
-    return (
-      <section className="grid gap-3.5">
-        <DomainHeading title="目标" />
-        <p className="text-[13px]" style={{ color: "var(--muted)" }}>
-          快照里没有领域/目标层 —— 私域尚未落地{" "}
-          <code className="mono">goal/core/areas.yaml</code>(ADR 0076),或本次快照该源失败。
-          这不是"你一个目标都没设"。
-        </p>
-      </section>
-    );
-  }
-
-  // 私域只升到了 0073(有 goals 无 areas)→ 降级成单层,不造一个假的领域出来
   if (areas.length === 0) {
     return (
       <section className="grid gap-3.5">
         <DomainHeading title="目标" />
-        <p className="text-[12px]" style={{ color: "var(--warn)" }}>
-          ⚠ 快照只有目标层没有领域层(私域尚未升到 ADR 0076)—— 下面是单层降级视图,
-          配额与错配都看不到,因为那两样住在领域上。
+        <p className="text-[13px]" style={{ color: "var(--warn)" }}>
+          Area 对象投影不可用。已拒绝退回单层 Goal;请修复 Brain Area 源后再展示目标体系。
         </p>
-        <div className="grid gap-2">
-          {goals.map((g) => (
-            <GoalRow key={g.slug} goal={g} />
-          ))}
-        </div>
       </section>
     );
   }
@@ -151,6 +140,7 @@ export function GoalDomain({ areas, goals }: { areas: AreaCard[]; goals: GoalCar
             goals={goals.filter((g) => g.area === a.slug)}
             open={open === a.slug}
             onToggle={() => setOpen(open === a.slug ? "" : a.slug)}
+            onOpenObject={onOpenObject}
           />
         ))}
       </div>
@@ -164,7 +154,7 @@ export function GoalDomain({ areas, goals }: { areas: AreaCard[]; goals: GoalCar
             ⚠ {orphans.length} 个目标不属于任何已知领域 —— 它们吃的是谁的配额?
           </p>
           {orphans.map((g) => (
-            <GoalRow key={g.slug} goal={g} />
+            <GoalRow key={g.slug} goal={g} onOpen={() => onOpenObject({ kind: "goal", id: g.slug })} />
           ))}
         </div>
       )}
@@ -182,6 +172,7 @@ export function GoalDomain({ areas, goals }: { areas: AreaCard[]; goals: GoalCar
                 goals={goals.filter((g) => g.area === a.slug)}
                 open={open === a.slug}
                 onToggle={() => setOpen(open === a.slug ? "" : a.slug)}
+                onOpenObject={onOpenObject}
               />
             ))}
           </div>
@@ -239,11 +230,13 @@ function AreaTile({
   goals,
   open,
   onToggle,
+  onOpenObject,
 }: {
   area: AreaCard;
   goals: GoalCard[];
   open: boolean;
   onToggle: () => void;
+  onOpenObject: (ref: ResourceObjectRef) => void;
 }) {
   const tone = area.attention ? SEVERITY_TONE[area.attention.severity] : null;
   // ★ null = 算不出来(显示 —),0 = 确实没花。两者必须分开渲染。
@@ -264,11 +257,19 @@ function AreaTile({
         <button
           type="button"
           onClick={onToggle}
-          className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[14px] font-semibold"
-          style={{ color: "var(--ink)" }}
+          className="oc-icon-btn grid flex-none place-items-center"
+          aria-label={`${open ? "收起" : "展开"}${area.title}`}
           aria-expanded={open}
         >
-          {open ? "▾" : "▸"} {area.title}
+          {open ? "▾" : "▸"}
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenObject({ kind: "area", id: area.slug })}
+          className="m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[14px] font-semibold"
+          style={{ color: "var(--ink)" }}
+        >
+          {area.title}
         </button>
         <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
           {area.slug}
@@ -350,7 +351,7 @@ function AreaTile({
           {goals.length > 0 ? (
             <div className="grid gap-1.5">
               {goals.map((g) => (
-                <GoalRow key={g.slug} goal={g} />
+                <GoalRow key={g.slug} goal={g} onOpen={() => onOpenObject({ kind: "goal", id: g.slug })} />
               ))}
             </div>
           ) : (
@@ -362,14 +363,15 @@ function AreaTile({
           {area.projects.length > 0 && (
             <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px]">
               {area.projects.map((slug) => (
-                <a
+                <button
+                  type="button"
                   key={slug}
-                  className="mono"
-                  href={`?v=projects&q=${encodeURIComponent(slug)}`}
+                  className="mono border-0 bg-transparent p-0"
+                  onClick={() => onOpenObject({ kind: "project", id: slug })}
                   style={{ color: "var(--ink-dim)" }}
                 >
                   {slug}
-                </a>
+                </button>
               ))}
             </div>
           )}
@@ -380,11 +382,13 @@ function AreaTile({
 }
 
 /** 一个**目标** —— 领域下的一行。比领域卡轻:它没有配额,只有期限与落点。 */
-function GoalRow({ goal }: { goal: GoalCard }) {
+function GoalRow({ goal, onOpen }: { goal: GoalCard; onOpen: () => void }) {
   const tone = goal.attention ? SEVERITY_TONE[goal.attention.severity] : null;
   return (
-    <div
-      className="grid gap-1 rounded-[8px] border px-2.5 py-2"
+    <button
+      type="button"
+      onClick={onOpen}
+      className="grid w-full gap-1 rounded-[8px] border px-2.5 py-2 text-left"
       style={{
         borderColor: tone ?? "var(--line)",
         opacity: goal.status === "active" ? 1 : 0.6,
@@ -421,6 +425,6 @@ function GoalRow({ goal }: { goal: GoalCard }) {
           {goal.attention.note}
         </p>
       )}
-    </div>
+    </button>
   );
 }

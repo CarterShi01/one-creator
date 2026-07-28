@@ -585,11 +585,11 @@ const server = createServer((req, res) => {
   });
 });
 
-server.listen(config.port, () => {
+server.listen(config.port, config.host, () => {
   const guard = isDev()
     ? " · 开发模式(未设准入)"
     : ` · 准入=${[loginEnabled(config.login) ? "登录" : null, config.accessTokens.length ? "token" : null].filter(Boolean).join("+")}`;
-  console.log(`oc-cockpit panel :${config.port} · brain=${TUNNEL.brainUrl || "(未配,面板取不到数据)"}${guard}`);
+  console.log(`oc-cockpit panel ${config.host}:${config.port} · brain=${TUNNEL.brainUrl || "(未配,面板取不到数据)"}${guard}`);
 
   // 绕过开关开着时嗊得足够难看 —— 这不是嘴上安全。这类开关真正的死法从来不是"有人滥用",
   // 而是"测完忘了关",过一周没人记得它开过。日志里不刺眼,就没人会想起来。

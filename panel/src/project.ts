@@ -215,7 +215,10 @@ export function buildAreas(
   goals: GoalCard[],
 ): AreaCard[] {
   const recs = snap.areas;
-  if (!recs) return [];                       // 缺席 = 私域尚未升级 → 频道降级回单层
+  if (!recs) {
+    if (snap.sources?.areas?.ok) throw new Error("Area 源自报 ok 但缺少顶层 areas");
+    return [];
+  }
 
   const projects = snap.projects ?? [];
 
@@ -243,6 +246,8 @@ export function buildAreas(
     return {
       slug: a.slug,
       title: a.title,
+      why: requiredText(a.why, `area:${a.slug}.why`),
+      standard: requiredText(a.standard, `area:${a.slug}.standard`),
       budget: a.budget,
       actual_share: null,
       mismatch: null,
@@ -306,7 +311,10 @@ function localAreaGap(
  */
 export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCard[] {
   const recs = snap.goals;
-  if (!recs) return [];                       // 缺席 = 私域尚未升级 → 频道降级
+  if (!recs) {
+    if (snap.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
+    return [];
+  }
 
   const projectsOf = (g: string) =>
     (snap.projects ?? []).filter((p) => (p.goals ?? []).includes(g)).map((p) => p.slug);
@@ -337,8 +345,10 @@ export function buildGoals(snap: BrainSnapshot, messages: MessageItem[]): GoalCa
     return {
       slug: g.slug,
       title: g.title,
+      why: requiredText(g.why, `goal:${g.slug}.why`),
       area: g.area,
       horizon: g.horizon,
+      success: requiredStrings(g.success, `goal:${g.slug}.success`),
       horizon_expired: expired,
       status: g.status,
       projects: mine,
@@ -460,13 +470,12 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
  * 前端仍可按 category/division/substrate/exposure 切组(那是镜头,不是真相)。
  */
 function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGroup[] {
-  const pipeline = snap.work_pipeline;
   const groups = new Map<string, ProjectCard[]>();
   const areaTitle = new Map((snap.areas ?? []).map((a) => [a.slug, a.title]));
 
   for (const rec of snap.projects ?? []) {
-    const card = toProjectCard(rec, snap, pipeline, messages);
-    // 无 area = 声明层没归属它(或私域未升级)。**不猜、不归进某个域** ——
+    const card = toProjectCard(rec, snap, messages);
+    // 无 area = 声明层没归属它。**不猜、不归进某个域** ——
     // 它自成一组叫"未归属",那本身就是一张 gap 卡。
     const key = card.area ?? "未归属";
     if (!groups.has(key)) groups.set(key, []);
@@ -483,7 +492,6 @@ function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGro
 function toProjectCard(
   rec: ProjectRecord,
   snap: BrainSnapshot,
-  pipeline: BrainSnapshot["work_pipeline"],
   messages: MessageItem[],
 ): ProjectCard {
   // 看板按项目切(brief B5):优先用 `snap.boards` 按项目自己的 board 取。
@@ -491,22 +499,14 @@ function toProjectCard(
   // 三种"拿不到"必须与"确实是 0"区分开 —— 全部给 null:
   //   · snap.boards === null      看板不可达(私域查不了)
   //   · snap.boards[board] 缺席   该板不在快照里
-  //   · snap.boards === undefined 私域还没升级 → 回落旧的 mine 逻辑,但"对不上"那支
-  //                               从 0 改成 null(这一改本身就修掉了旧逻辑的一半病)
+  //   · snap.boards === undefined 源没有提供该契约
   const board = rec.board ?? rec.slug;
   const bs = snap.boards === undefined ? undefined : (snap.boards?.[board] ?? null);
-  const legacyMine = pipeline?.board && rec.board === pipeline.board;
 
   const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> =
     bs != null
       ? { running: bs.running.length, blocked: bs.blocked.length, ready: bs.ready.length }
-      : snap.boards === undefined && legacyMine
-        ? {
-            running: pipeline.running?.length ?? 0,
-            blocked: pipeline.blocked?.length ?? 0,
-            ready: pipeline.ready?.length ?? 0,
-          }
-        : { running: null, blocked: null, ready: null };
+      : { running: null, blocked: null, ready: null };
 
   const related = messages.filter((m) => m.evidence_ref.href.includes(`/${board}/`));
   const worst = related.reduce<MessageItem | null>(
@@ -555,6 +555,9 @@ function buildTeam(snap: BrainSnapshot): TeamSummary {
   }
 
   const portal = buildTeamPortal(snap);
+  if (!portal && snap.sources?.team?.ok) {
+    throw new Error("Team 源自报 ok 但缺少 team.portal;拒绝降级为角色计数");
+  }
 
   return {
     // portal 在时以它为准(它带 division;roster 索引不一定带)
@@ -564,6 +567,18 @@ function buildTeam(snap: BrainSnapshot): TeamSummary {
       : [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key, count })),
     portal,
   };
+}
+
+function requiredText(value: unknown, field: string): string {
+  if (typeof value !== "string" || !value.trim()) throw new Error(`${field} 是对象定义必填字段`);
+  return value;
+}
+
+function requiredStrings(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.length === 0 || value.some((item) => typeof item !== "string" || !item.trim())) {
+    throw new Error(`${field} 至少需要一条非空判据`);
+  }
+  return value;
 }
 
 function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
@@ -580,7 +595,7 @@ function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {
  */
 function buildTeamPortal(snap: BrainSnapshot): TeamPortal | undefined {
   const raw = snap.team?.portal;
-  if (!raw) return undefined; // dumper 未接 → 团队频道降级回存量视图,不造数据
+  if (!raw) return undefined;
 
   const roster: TeamRole[] = (raw.roles ?? []).map((r) => {
     const groups = Object.entries(r.resources ?? {})
@@ -660,6 +675,12 @@ function buildTeamHealth(raw: NonNullable<BrainSnapshot["team"]["portal"]>): Tea
       kind: "no_desc" as const,
       name,
       detail: "没有描述 —— 大脑无从判断该不该用它",
+      severity: "info" as Severity,
+    })),
+    ...(h.dup_desc ?? []).map((name) => ({
+      kind: "dup_desc" as const,
+      name,
+      detail: "职责描述与其他条目重复 —— 路由边界不清,应合并或重写",
       severity: "info" as Severity,
     })),
   ];

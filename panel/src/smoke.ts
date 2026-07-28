@@ -260,10 +260,9 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
 // ── 看板按项目切(brief B5)—— 「拿不到」必须是 null,不是 0 ────────────────────
 // 这是全套里最容易被悄悄改坏的一段:把 null 写成 0,类型不会报错、页面不会崩,
 // 只有 project-learner 会照着一个不存在的 0 开方,而它开的方创始人会真的照做。
-// 五条分支各测一次 —— 尤其最后一条(私域未升级 + 板对不上),它是当初从 0 改成 null 的那一支。
+// 四条分支各测一次。契约缺失不再回落旧 pipeline:那会把整仓计数冒充成单项目事实。
 {
   const withBoards = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
-  const pipeBoard = withBoards.work_pipeline?.board ?? undefined;
   withBoards.projects = [
     { slug: "has-board", board: "b1", remote: false, exposure: "private" },
     { slug: "absent-board", board: "b-missing", remote: false, exposure: "private" },
@@ -298,40 +297,33 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
     Object.values(c2).every((p) => p.running === null && p.blocked === null && p.ready === null),
   );
 
-  // `boards` 这个键**缺席**(私域还没升级)才回落旧逻辑 —— 与 null 语义不同,别混。
-  const legacy = JSON.parse(JSON.stringify(withBoards)) as BrainSnapshot;
-  delete (legacy as { boards?: unknown }).boards;
-  legacy.projects = [
-    { slug: "mine", board: pipeBoard, remote: false, exposure: "private" },
+  const missingContract = JSON.parse(JSON.stringify(withBoards)) as BrainSnapshot;
+  delete (missingContract as { boards?: unknown }).boards;
+  missingContract.projects = [
+    { slug: "mine", board: withBoards.work_pipeline?.board ?? undefined, remote: false, exposure: "private" },
     { slug: "not-mine", board: "somewhere-else", remote: false, exposure: "private" },
   ];
-  const c3 = cards(legacy);
+  const c3 = cards(missingContract);
   check(
-    "④ 私域未升级 + 板对得上 → 回落到整仓 pipeline 计数",
-    Number.isInteger(c3["mine"]?.running) && Number.isInteger(c3["mine"]?.blocked),
-  );
-  check(
-    "⑤ 私域未升级 + 板对不上 → null(★ 旧逻辑这里给 0,那是错的)",
-    c3["not-mine"]?.running === null &&
-      c3["not-mine"]?.blocked === null &&
-      c3["not-mine"]?.ready === null,
+    "④ boards 契约缺失 → 所有项目计数均为 null,绝不借整仓 pipeline",
+    Object.values(c3).every((project) => project.running === null && project.blocked === null && project.ready === null),
   );
 }
 
 // ── 两个海拔(ADR 0076)—— 用**合成快照**测,因为 fixture 未必带这两层 ──────────
-// 这一组盯的是"配额住领域、目标不再持有它"这条裁决:一旦有人把 budget 挪回 goal,
-// 或者把领域的 why/standard 放行出境,下面几条会当场红。
+// 这一组盯的是"配额住领域、定义信息随对象出境"这条裁决:budget 不得挪回 goal,
+// why/standard/success 则必须贯通到对象 read-model。
 {
   const twoTier = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
   twoTier.areas = [
-    { slug: "venture", title: "创业变现", budget: 50, status: "active", objects: ["Signal", "Idea"] },
-    { slug: "health", title: "健康精力", budget: 0, status: "active", objects: ["Metric"] },
-    { slug: "old", title: "已归档域", budget: 0, status: "archived" },
+    { slug: "venture", title: "创业变现", why: "验证真实外部价值", standard: "每季有一条收钱线", budget: 50, status: "active", objects: ["Signal", "Idea"] },
+    { slug: "health", title: "健康精力", why: "维持生产资料", standard: "精力可持续", budget: 0, status: "active", objects: ["Metric"] },
+    { slug: "old", title: "已归档域", why: "历史负责面", standard: "只读归档", budget: 0, status: "archived" },
   ];
   twoTier.goals = [
-    { slug: "first-3-users", title: "拿到 3 个外部真实用户", area: "venture", horizon: "2026-Q4", status: "active" },
-    { slug: "stale", title: "早该复盘的目标", area: "venture", horizon: "2000-Q1", status: "active" },
-    { slug: "won", title: "已达成", area: "venture", horizon: "2026-Q1", status: "done" },
+    { slug: "first-3-users", title: "拿到 3 个外部真实用户", why: "证伪产品命题", area: "venture", horizon: "2026-Q4", success: ["3 个真实用户"], status: "active" },
+    { slug: "stale", title: "早该复盘的目标", why: "验证过期复盘", area: "venture", horizon: "2000-Q1", success: ["完成复盘"], status: "active" },
+    { slug: "won", title: "已达成", why: "验证完成态", area: "venture", horizon: "2026-Q1", success: ["已经达成"], status: "done" },
   ];
   twoTier.projects = [
     { slug: "monge-ai", remote: true, exposure: "private", area: "venture", goals: ["first-3-users"] },
@@ -346,6 +338,16 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
     t.goals.every((g) => !("budget" in g) && !("actual_share" in g) && !("mismatch" in g)),
   );
   check("领域卡持有配额", t.areas.every((a) => Number.isInteger(a.budget)));
+  check(
+    "领域定义信息进入对象 read-model",
+    t.areas.find((a) => a.slug === "venture")?.why === "验证真实外部价值" &&
+      t.areas.find((a) => a.slug === "venture")?.standard === "每季有一条收钱线",
+  );
+  check(
+    "目标定义信息进入对象 read-model",
+    t.goals.find((g) => g.slug === "first-3-users")?.why === "证伪产品命题" &&
+      t.goals.find((g) => g.slug === "first-3-users")?.success?.[0] === "3 个真实用户",
+  );
   check(
     "★ 份额/错配一律私域算 —— 公网这层只许给 null,绝不自己算",
     t.areas.every((a) => a.actual_share === null && a.mismatch === null && a.level === null),
@@ -376,10 +378,21 @@ check("团队 roles 是整数", Number.isInteger(snap.team.roles));
     t.projects.find((g) => g.key === "venture")?.label === "创业变现",
   );
 
-  // 私域未升级(无 areas 键)→ 领域层降级为空,而不是造假数据
+  const missingDefinition = JSON.parse(JSON.stringify(twoTier)) as BrainSnapshot;
+  delete (missingDefinition.areas![0] as { why?: string }).why;
+  let rejectedMissingDefinition = false;
+  try {
+    project(missingDefinition, []);
+  } catch {
+    rejectedMissingDefinition = true;
+  }
+  check("Area/Goal 定义字段缺失直接拒绝,不编译降级对象", rejectedMissingDefinition);
+
+  // Area 源失败 → 领域层明确不可用,不拿 Goal 拼单层兼容页
   const noArea = JSON.parse(JSON.stringify(twoTier)) as BrainSnapshot;
   delete noArea.areas;
-  check("快照无 areas 键 → 频道降级为 [],不造数据", project(noArea, []).areas.length === 0);
+  noArea.sources.areas = { ok: false };
+  check("Area 源失败 → 返回 [],由 UI 显示不可用", project(noArea, []).areas.length === 0);
 }
 
 check(
@@ -657,9 +670,9 @@ check("consult 早失败闸自检", consultSelftest());
 check("咨询模式:缺省为 auto", acceptAskMode(undefined) === "auto");
 check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") === null);
 {
-  const explicit = consultForMode("project-review", "检查这个项目", { view: "projects", selection: "one-creator" });
+  const explicit = consultForMode("project-review", "检查这个项目", { view: "projects", selection: "project:one-creator" });
   check(
-    "显式项目复盘:固定 profile + scope + 原话",
+    "显式项目复盘:typed 对象解包成真实 project slug",
     explicit?.profile === "project-learner"
       && explicit.task === "review"
       && explicit.scope?.project === "one-creator"
@@ -684,9 +697,14 @@ check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") ===
     }),
     snap,
     "更新这个目标",
-    { view: "goals", selection: goal?.slug ?? "first-3-users" },
+    { view: "goals", selection: `goal:${goal?.slug ?? "first-3-users"}` },
   );
   check("交互编译:合法 goal 生成待确认草案", good.type === "change_draft" && good.command.requires_confirmation);
+  check(
+    "交互编译:typed 对象生成显式 goal ContextRef",
+    good.type === "change_draft"
+      && good.command.context.some((ref) => ref.kind === "goal" && ref.id === (goal?.slug ?? "first-3-users")),
+  );
   check(
     "交互编译:既有目标只做 read-model 可知的 diff",
     good.type === "change_draft" && ["update", "create"].includes(good.preview.mode),
@@ -765,6 +783,8 @@ check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") ===
       areas: [{
         slug: "venture",
         title: "创业变现",
+        why: "验证真实价值",
+        standard: "每季有外部验证",
         budget: 50,
         actual_share: null,
         mismatch: null,

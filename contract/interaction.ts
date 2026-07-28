@@ -10,7 +10,7 @@ export const COMMAND_ROUTES = ["direct", "intent", "consult", "run", "external"]
 export type CommandRoute = (typeof COMMAND_ROUTES)[number];
 
 export interface ContextRef {
-  kind: "view" | "area" | "goal" | "project" | "team" | "infra" | "message";
+  kind: "view" | "area" | "goal" | "project" | "team" | "role" | "team-resource" | "infra" | "message";
   id: string;
   label?: string;
   ref?: Ref;

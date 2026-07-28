@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { InfraDrawer } from "./InfraDrawer";
 import { Highlight } from "../Highlight";
 import { SortableTh } from "../SortableTh";
 import { EmptyState } from "../States";
@@ -24,6 +23,7 @@ import {
   type InfraRow,
 } from "./model";
 import type { InfraGroup } from "../../types";
+import type { ResourceObjectRef } from "../../resource-object";
 
 /** 健康排序用“多坏”而不是字母序 —— 按健康排时人要的是“把红的顶上来”。 */
 const HEALTH_RANK: Record<string, number> = { red: 3, amber: 2, skip: 1, green: 0 };
@@ -59,24 +59,24 @@ const INFRA_SORT: SortAccessors<InfraRow> = {
  *   它回答"**我缺什么**"。缺口那一面在前两个镜头里只能靠人自己在几十行里找,
  *   而"没人在找的东西 = 不存在"。
  */
-export function InfraView({ groups }: { groups: InfraGroup[] }) {
+export function InfraView({
+  groups,
+  onOpenObject,
+}: {
+  groups: InfraGroup[];
+  onOpenObject: (ref: ResourceObjectRef) => void;
+}) {
   // 分组维度与搜索词都进 URL:"按层看、只看 doctor 相关"这种排查现场才能发给另一台机
   const [axis, setAxis] = useParam("axis", { defaultValue: "bucket" });
   const group: "bucket" | "layer" | "gap" =
     axis === "layer" ? "layer" : axis === "gap" ? "gap" : "bucket";
   const [query, setQuery] = useParam("q");
-  const [selectedName, setSelectedName] = useParam("sel", { replace: false });
-  const [bucket, setBucket] = useState<string | null>(null);
+  const [bucketRaw, setBucketRaw] = useParam("bucket");
+  const bucket = bucketRaw || null;
   const [onlyCritical, setOnlyCritical] = useState(false);
 
   const all = useMemo(() => flatten(groups), [groups]);
   const alerts = useMemo(() => exceptions(all), [all]);
-
-  // 选中项从 URL 反解:刷新与分享时抽屉还在,后退键则是"关掉抽屉"
-  const selected = useMemo(
-    () => (selectedName ? (all.find((r) => r.name === selectedName) ?? null) : null),
-    [all, selectedName],
-  );
 
   const rows = useMemo(
     () =>
@@ -125,7 +125,7 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
   const gapCount = useMemo(() => all.filter((r) => gapsOf(r).length > 0).length, [all]);
 
   return (
-    <div className={selected ? "oc-portal has-drawer" : "oc-portal"}>
+    <div className="oc-portal">
       <div className="min-w-0 grid gap-3.5">
         <div className="oc-statstrip">
           <Stat label="能力原子" value={stats.total} />
@@ -141,7 +141,7 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
               <button
                 key={`${row.bucket}:${row.name}`}
                 type="button"
-                onClick={() => setSelectedName(row.name)}
+                onClick={() => onOpenObject({ kind: "infra", id: row.name })}
                 className="oc-surface flex items-center gap-2.5 px-3 py-2.5 text-left"
               >
                 <span
@@ -207,7 +207,7 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
               className="oc-chip"
               aria-pressed={bucket === null && !onlyCritical}
               onClick={() => {
-                setBucket(null);
+                setBucketRaw("");
                 setOnlyCritical(false);
               }}
             >
@@ -252,13 +252,16 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
                   {s.items.length}
                 </span>
               </div>
-              <InfraTable rows={s.items} query={query} selected={selected} onSelect={(r) => setSelectedName(r.name)} />
+              <InfraTable
+                rows={s.items}
+                query={query}
+                onSelect={(row) => onOpenObject({ kind: "infra", id: row.name })}
+              />
             </section>
           ))
         )}
       </div>
 
-      <InfraDrawer row={selected} onClose={() => setSelectedName("")} />
     </div>
   );
 }
@@ -266,12 +269,10 @@ export function InfraView({ groups }: { groups: InfraGroup[] }) {
 function InfraTable({
   rows,
   query,
-  selected,
   onSelect,
 }: {
   rows: InfraRow[];
   query: string;
-  selected: InfraRow | null;
   onSelect: (r: InfraRow) => void;
 }) {
   // 排序状态共用一个 URL 参数 —— 五个分段各自一套排序是在制造困惑
@@ -301,7 +302,6 @@ function InfraTable({
             <tr
               key={`${row.bucket}:${row.name}`}
               tabIndex={0}
-              aria-selected={selected?.name === row.name}
               onClick={() => onSelect(row)}
               onKeyDown={(e) => e.key === "Enter" && onSelect(row)}
             >

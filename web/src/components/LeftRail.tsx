@@ -2,6 +2,9 @@ import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "luci
 import { ExceptionBadge } from "./ExceptionBadge";
 import { DOMAINS, GUIDES, LIFECYCLE, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
+import type { CockpitSnapshot } from "../types";
+import type { ResourceObjectRef } from "../resource-object";
+import { ResourceTree } from "./ResourceTree";
 
 /**
  * 左栏 —— 品牌位 + 一列导航项 + 底部账户区,分组之间只用一条发丝线,**不写分组标题**。
@@ -23,7 +26,11 @@ export function LeftRail({
   mapKind,
   onSelect,
   onSelectDomain,
+  onSelectGroup,
+  onSelectObject,
   attention,
+  snapshot,
+  selectedObject,
   user,
   loginBypass,
   onLogout,
@@ -33,13 +40,21 @@ export function LeftRail({
   mapKind: DomainKey;
   onSelect: (key: NavKey) => void;
   onSelectDomain: (key: DomainKey) => void;
+  onSelectGroup: (domain: DomainKey, group: string) => void;
+  onSelectObject: (ref: ResourceObjectRef) => void;
   attention: Record<DomainKey, DomainAttention | null>;
+  snapshot: CockpitSnapshot;
+  selectedObject: ResourceObjectRef | null;
   user: string | null;
   loginBypass: boolean;
   onLogout: () => void;
   partner?: boolean;
 }) {
-  const domains = partner ? DOMAINS.filter((domain) => domain.key === "projects") : DOMAINS;
+  const activeDomain = active === "map"
+    ? mapKind
+    : DOMAINS.some((domain) => domain.key === active)
+      ? active as DomainKey
+      : null;
   return (
     <nav className="oc-rail" aria-label="主导航">
       <div className="oc-brand">
@@ -62,18 +77,16 @@ export function LeftRail({
       <hr className="oc-rail-sep" />
 
       <span className="oc-rail-section">地图</span>
-      <div className="oc-rail-stack">
-        {domains.map((d) => (
-          <RailItem
-            key={d.key}
-            label={d.label}
-            Icon={d.Icon}
-            active={active === d.key || (active === "map" && mapKind === d.key)}
-            onSelect={() => onSelectDomain(d.key)}
-            attention={attention[d.key]}
-          />
-        ))}
-      </div>
+      <ResourceTree
+        snapshot={snapshot}
+        activeDomain={activeDomain}
+        selectedObject={selectedObject}
+        attention={attention}
+        partner={partner}
+        onSelectDomain={onSelectDomain}
+        onSelectGroup={onSelectGroup}
+        onSelectObject={onSelectObject}
+      />
 
       {!partner && <hr className="oc-rail-sep" />}
 

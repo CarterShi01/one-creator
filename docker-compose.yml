@@ -86,6 +86,7 @@ services:
     # ★ 同上:显式白名单。panel 需要登录口令与 LLM key,但**不需要 TS_AUTHKEY**。
     environment:
       OC_BRAIN_URL:            ${OC_BRAIN_URL:?面板必须知道大脑在哪}
+      OC_PANEL_HOST:           ${OC_PANEL_HOST:-0.0.0.0}
       OC_PANEL_PORT:           ${OC_PANEL_PORT:-8787}
       OC_ACCESS_TOKENS:        ${OC_ACCESS_TOKENS:-}
       OC_LOGIN_USER:           ${OC_LOGIN_USER:-}

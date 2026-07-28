@@ -47,10 +47,27 @@ const snapshot = {
     { slug: "other-public", board: "other-board", title: "other-secret project", category: "venture",
       substrate: "t0", remote: false, exposure: "public", description: "other-secret description" },
   ],
-  areas: [{ slug: "venture", title: "founder-secret-area", budget: 100, status: "active" }],
-  goals: [{ slug: "secret-goal", title: "founder-secret-goal", area: "venture", status: "active" }],
+  areas: [{
+    slug: "venture", title: "founder-secret-area", why: "founder-secret-area-why",
+    standard: "founder-secret-standard", budget: 100, status: "active", objects: ["SecretObject"],
+  }],
+  goals: [{
+    slug: "secret-goal", title: "founder-secret-goal", why: "founder-secret-goal-why",
+    area: "venture", success: ["founder-secret-success"], status: "active",
+  }],
   learning: { memory: [{ slug: "shared-public", bytes: 100, remote: false }], notebook: [] },
-  team: { roster: [{ name: "internal-secret-role" }] },
+  team: {
+    roster: [{ name: "internal-secret-role" }],
+    portal: {
+      stats: { roles: 1, resources: 0, by_kind: {}, marketplaces: 0 },
+      roles: [{
+        name: "internal-secret-role", division: "internal-secret-division", hand: "hermes",
+        is_orchestrator: false, does: "internal-secret-role-does", resources: {},
+      }],
+      resources: [],
+      health: { orphans: [], thin_roles: [], no_desc: [], dup_desc: [] },
+    },
+  },
   opportunity: [],
 };
 

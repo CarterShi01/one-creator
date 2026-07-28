@@ -49,8 +49,10 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
+| `OC_PANEL_HOST` | `127.0.0.1` | 本地只绑 loopback;生产 compose 显式设 `0.0.0.0` |
 | `OC_PANEL_PORT` | `8787` | |
 | `OC_BRAIN_URL` | 空 | ★ 私域 brain-mcp 根(隧道另一端)。**不配 = 面板取不到任何数据**(503),因为已无 bus 兜底 |
+| `OC_BRAIN_TOKEN` | 空 | 本地 live 联调经公网 Gateway 时使用的 admission token;生产 Panel 直连 tailnet,不配 |
 | `OC_ACCESS_TOKENS` | 空 | 逗号分隔。机器面的锁。**与登录双双留空 = 开发模式不设防** |
 | `OC_LOGIN_USER` | 空 | 面板用户名。**与密码同时非空才启用登录**(只配一半 = 没配) |
 | `OC_LOGIN_PASSWORD` | 空 | 面板密码。明文只存在这台机的环境变量里,不进仓库/快照/私域 |
@@ -82,6 +84,21 @@ OC_LOGIN_BYPASS=1 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD=... node dist/panel/sr
 
 它把**登录整条腿关掉**,而不是"要登录但不校验" —— 后者会造出矛盾态:`/api/me` 说要登录、
 闸却放行,前端弹出一个登不登都一样的登录页。测试环境里最害人的不是"不设防",是"说法和行为不一致"。
+
+### 本地 Web → 公网 Gateway → 线上 Brain
+
+人工调试统一从 Web 包执行一条命令:
+
+```powershell
+cd web
+npm run dev
+```
+
+仓库根 `dev-live.ps1` 会用可整串粘贴的密码框读取 token,值不写文件或命令历史;随后经
+`https://mcp.enjoyapier.cloud` 预检并启动本地 Panel/Web。开发机不加入 Brain tailnet ACL。
+本地 Panel 只绑 `127.0.0.1`,页面显式标记线上联调。退出后脚本会清理子进程与 token 环境变量。
+
+Fixture 只供 Playwright 自动化回归(`dev:vite + VITE_OC_OFFLINE=1`),不用于日常人工调试。
 
 ⚠️ 它会连带关掉 `guardedElsewhere`:没配 token 时就真的全放行。这类开关的死法从来不是"有人滥用",
 而是"**测完忘了关**",所以它在三处都喊:启动日志的警告横幅、`/api/me` 的 `bypass` 字段、

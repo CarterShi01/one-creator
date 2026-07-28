@@ -20,7 +20,13 @@ import { useDensity } from "../density";
 import { useTrend } from "../trend";
 import { useMapView, useParam, useParamBatch, useView } from "../url";
 import { DOMAINS, type DomainKey } from "../nav";
-import type { PrincipalInfo } from "../api";
+import {
+  domainForResourceObject,
+  formatResourceObjectRef,
+  parseResourceObjectRef,
+  type ResourceObjectRef,
+} from "../resource-object";
+import { LIVE_DEBUG, type PrincipalInfo } from "../api";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
@@ -76,8 +82,49 @@ export function Shell({
   // 再建一份就是第二处真相。
   const [selected] = useParam("sel");
   const [areaParam] = useParam("area");
+  const [objectParam] = useParam("obj");
+  const objectRef = parseResourceObjectRef(objectParam);
   const [runParam] = useParam("run");
   const setParams = useParamBatch();
+
+  const openResourceObject = (ref: ResourceObjectRef) => {
+    setParams({
+      v: "map",
+      kind: domainForResourceObject(ref),
+      obj: formatResourceObjectRef(ref),
+      group: null,
+      area: null,
+      sel: null,
+      q: null,
+    }, { replace: false });
+  };
+
+  const openResourceGroup = (domain: DomainKey, group: string) => {
+    const patch: Record<string, string | null> = {
+      v: "map",
+      kind: domain,
+      obj: null,
+      area: null,
+      sel: null,
+      q: null,
+      dim: null,
+      group: null,
+      lens: null,
+      division: null,
+      axis: null,
+      bucket: null,
+    };
+    if (domain === "projects") {
+      patch.dim = "category";
+      patch.group = group;
+    } else if (domain === "team") {
+      patch.division = group;
+    } else if (domain === "infra") {
+      patch.axis = "bucket";
+      patch.bucket = group;
+    }
+    setParams(patch, { replace: false });
+  };
 
   /*
    * ⌘K / Ctrl+K → **聚焦对话栏**(收起则先展开)。
@@ -139,6 +186,7 @@ export function Shell({
         snapshot={snapshot}
         theme={theme}
         offline={offline}
+        liveDebug={LIVE_DEBUG}
         staleError={status === "error" ? error : null}
         onToggleTheme={toggleTheme}
         density={density}
@@ -153,7 +201,11 @@ export function Shell({
           mapKind={mapKind}
           onSelect={setActive}
           onSelectDomain={setMapKind}
+          onSelectGroup={openResourceGroup}
+          onSelectObject={openResourceObject}
           attention={attention}
+          snapshot={snapshot}
+          selectedObject={objectRef}
           user={user}
           loginBypass={loginBypass}
           partner={partner}
@@ -200,6 +252,9 @@ export function Shell({
             <MapDomain
               kind={active === "map" ? mapKind : active as DomainKey}
               snapshot={snapshot}
+              objectRef={objectRef}
+              onOpenObject={openResourceObject}
+              onBackObject={() => setParams({ obj: null }, { replace: true })}
               sharedProjects={partner}
               onTeamNote={partner ? undefined : (title) => setComposer({ target: "team", title })}
             />
@@ -210,14 +265,14 @@ export function Shell({
         {/*
           常驻对话栏 —— 跨全部频道。它知道当前频道与选中项,
           每次提问自动带上"我在看什么" —— 两阶段分诊器因此不用从自然语言里猜 scope。
-          选中项从 URL 取(`sel` 是团队/基建抽屉、`area` 是目标频道展开的那个领域),
+          选中项从 URL 取(`obj` 是统一资源对象地址;旧 `sel` / `area` 仍兼容已有深链),
           不另建一份组件内存 —— 否则就有两处"创始人选中了什么"的真相。
         */}
         <ChatRail
           open={chatOpen}
           onOpenChange={setChatOpen}
           view={active === "map" ? mapKind : active}
-          selection={selected || areaParam || (active === "run" ? selectedRun?.source.board : undefined)}
+          selection={objectParam || selected || areaParam || (active === "run" ? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
           readOnly={partner}

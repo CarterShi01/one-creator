@@ -10,7 +10,7 @@ import type { InfraCapability, InfraGroup, Severity } from "../../types";
  * 所以正确的界面不是"选一个维度建树",而是**同一张表换两种分组**。
  */
 
-export const BUCKET_ORDER = ["机器", "硬件", "手", "机制", "账号"] as const;
+export const BUCKET_ORDER = ["机器", "手", "机制", "硬件", "账号"] as const;
 
 /** 桶的一句话定义 —— 放在 tooltip 里,不铺在页面上。 */
 export const BUCKET_HINT: Record<string, string> = {

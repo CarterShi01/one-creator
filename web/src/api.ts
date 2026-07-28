@@ -17,6 +17,8 @@ const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
  * "要不要碰后端"是本模块的职责,散在多处就会出现"离线了但还在请求"这种半离线态。
  */
 export const OFFLINE = import.meta.env.VITE_OC_OFFLINE === "1";
+/** 人工调试的真实线上模式。只控制可见警示,不参与取数或权限。 */
+export const LIVE_DEBUG = import.meta.env.VITE_OC_LIVE === "1";
 
 /**
  * 会话掉了的广播。会话是服务端发的 HttpOnly cookie,前端**看不到它何时过期** ——

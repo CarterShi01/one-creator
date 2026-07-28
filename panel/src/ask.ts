@@ -3,6 +3,7 @@ import type { CockpitSnapshot, Ref } from "../../contract/cockpit.js";
 import {
   CONSULT_PROFILES,
   CONSULT_TASKS,
+  parseAskSelection,
   type AskContext,
   type AskMode,
   type ConsultRequest,
@@ -262,9 +263,10 @@ export type ConsultRunner = (req: ConsultRequest) => Promise<{
 export function consultForMode(mode: AskMode, question: string, ctx?: AskContext): ConsultRequest | null {
   if (mode !== "project-review" && mode !== "team-consult") return null;
 
+  const selected = ctx?.selection ? parseAskSelection(ctx.selection) : null;
   const scope =
-    mode === "project-review" && ctx?.view === "projects" && ctx.selection
-      ? { project: ctx.selection }
+    mode === "project-review" && ctx?.view === "projects" && selected && (!selected.kind || selected.kind === "project")
+      ? { project: selected.id }
       : undefined;
 
   return {

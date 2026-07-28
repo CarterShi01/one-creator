@@ -46,7 +46,7 @@ export default defineConfig({
     // ② `--host 127.0.0.1` 是必需的:Vite 默认绑 `localhost`,而 Windows 上
     //    localhost 常先解成 ::1 —— Playwright 去探 127.0.0.1 就一直探不活,超时 60s 后才报错,
     //    而报的是"webServer 启动超时",完全看不出是双栈问题。
-    command: "npm run dev -- --port 5199 --strictPort --host 127.0.0.1",
+    command: "npm run dev:vite -- --port 5199 --strictPort --host 127.0.0.1",
     url: "http://127.0.0.1:5199",
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

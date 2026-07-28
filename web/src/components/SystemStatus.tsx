@@ -23,6 +23,7 @@ export function SystemStatus({
   snapshot,
   theme,
   offline,
+  liveDebug,
   staleError,
   density,
   trend,
@@ -33,6 +34,7 @@ export function SystemStatus({
   snapshot: CockpitSnapshot;
   theme: Theme;
   offline: boolean;
+  liveDebug: boolean;
   staleError: string | null;
   density: Density;
   trend: TrendPoint[];
@@ -69,7 +71,9 @@ export function SystemStatus({
   }, [open]);
 
   // 芯片上只留**一句最坏消息**;其余细节在展开层里。常驻区的每个字都在跟主内容抢带宽。
-  const summary = dead.length > 0 ? `${dead.length} 源失联` : staleError ? "拉取失败" : label;
+  const snapshotSummary = dead.length > 0 ? `${dead.length} 源失联` : staleError ? "拉取失败" : label;
+  const summary = liveDebug ? `线上 · ${snapshotSummary}` : snapshotSummary;
+  const highlighted = degraded || liveDebug;
 
   return (
     <div className="oc-system-status flex items-center justify-end gap-2" ref={wrapRef}>
@@ -80,11 +84,11 @@ export function SystemStatus({
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => setOpen((v) => !v)}
-          style={{ color: degraded ? "var(--warn)" : "var(--ink-dim)" }}
+          style={{ color: highlighted ? "var(--warn)" : "var(--ink-dim)" }}
         >
           <span
             className="h-[6px] w-[6px] flex-none rounded-full"
-            style={{ background: degraded ? "var(--warn)" : "var(--ok)" }}
+            style={{ background: highlighted ? "var(--warn)" : "var(--ok)" }}
             aria-hidden
           />
           <span className="mono truncate">{summary}</span>
@@ -131,6 +135,12 @@ export function SystemStatus({
                 <>
                   <dt>离线</dt>
                   <dd>VITE_OC_OFFLINE=1:用的是本地 fixture,不是真快照</dd>
+                </>
+              )}
+              {liveDebug && (
+                <>
+                  <dt>线上联调</dt>
+                  <dd style={{ color: "var(--warn)" }}>经公网 Gateway 读取线上 Brain;写操作会真实生效</dd>
                 </>
               )}
               {submitted + applied > 0 && (

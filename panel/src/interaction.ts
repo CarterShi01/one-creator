@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
-import type { AskContext } from "../../contract/consult.js";
+import { parseAskSelection, type AskContext } from "../../contract/consult.js";
 import type {
   ChangeField,
   ChangePreview,
@@ -76,6 +76,13 @@ function contextRefs(context?: AskContext): ContextRef[] {
   const refs: ContextRef[] = [{ kind: "view", id: context.view, label: context.view }];
   if (!context.selection) return refs;
 
+  const selection = parseAskSelection(context.selection);
+  if (!selection) return refs;
+  if (selection.kind) {
+    refs.push({ kind: selection.kind, id: selection.id, label: selection.id });
+    return refs;
+  }
+
   const kind: ContextRef["kind"] =
     context.view === "goals"
       ? "area"
@@ -86,7 +93,7 @@ function contextRefs(context?: AskContext): ContextRef[] {
           : context.view === "infra"
             ? "infra"
             : "view";
-  refs.push({ kind, id: context.selection, label: context.selection });
+  refs.push({ kind, id: selection.id, label: selection.id });
   return refs;
 }
 

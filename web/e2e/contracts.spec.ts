@@ -32,7 +32,7 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威�
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-rail-section").getByText("地图", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "目标" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "目标", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "运行" }).click();
   expect(page.url()).toContain("v=runs");
@@ -61,6 +61,56 @@ test("生命周期导航不复制真相:运行只投 Hermes,记录只投权威�
   expect(page.url()).toContain("v=map");
   expect(page.url()).toContain("kind=goals");
   await expect(page.getByRole("heading", { name: "目标" })).toBeVisible();
+});
+
+test("资源树默认深度为 Goal 1 / Project 2 / Team 2 / Infra 1,箭头可独立展开", async ({ page }) => {
+  await page.goto("/?v=map&kind=goals");
+  const nav = page.getByRole("navigation", { name: "主导航" });
+
+  await expect(nav.getByRole("button", { name: "创业变现", exact: true })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "拿到 3 个外部真实用户", exact: true })).toHaveCount(0);
+  await nav.getByRole("button", { name: "展开创业变现" }).click();
+  await expect(nav.getByRole("button", { name: "拿到 3 个外部真实用户", exact: true })).toBeVisible();
+
+  await nav.getByRole("button", { name: "项目", exact: true }).click();
+  await expect(nav.getByRole("button", { name: "OS 本体", exact: true })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "One-Creator", exact: true })).toBeVisible();
+
+  await nav.getByRole("button", { name: "基础设施", exact: true }).click();
+  await expect(nav.getByRole("button", { name: "Agent", exact: true })).toBeVisible();
+  const infraTree = nav.locator('.oc-resource-domain-block:has(button[aria-label="基础设施"])');
+  await expect(infraTree.locator(".oc-resource-leaf"), "Infra 默认只露能力桶,不铺 34 个原子").toHaveCount(0);
+});
+
+test("资源叶子进入唯一对象页,显示定义、Gap、关系和真相源", async ({ page }) => {
+  await page.goto("/?v=map&kind=projects");
+  const nav = page.getByRole("navigation", { name: "主导航" });
+  await nav.getByRole("button", { name: "One-Creator", exact: true }).click();
+
+  expect(page.url()).toContain("obj=project%3Aone-creator");
+  await expect(page.getByRole("heading", { name: "One-Creator" })).toBeVisible();
+  await expect(page.getByText(/超级个体的上下文操作系统本体/)).toBeVisible();
+  await expect(page.getByText("当前 Gap")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "基本信息" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "关系" })).toBeVisible();
+  await expect(page.getByText("真相源")).toBeVisible();
+
+  await page.getByRole("button", { name: "返回域总览" }).click();
+  await expect(page.getByRole("heading", { name: "项目" })).toBeVisible();
+  expect(page.url()).not.toContain("obj=");
+});
+
+test("Area/Goal 可披露定义进入对象页", async ({ page }) => {
+  await page.goto("/?v=map&kind=goals&obj=area%3Aventure");
+  await expect(page.getByRole("heading", { name: "创业变现" })).toBeVisible();
+  await expect(page.getByText(/没有外部用户,所有架构判断都只是自洽/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "维护标准" })).toBeVisible();
+  await expect(page.getByText(/每个季度至少有一条能收钱的线/)).toBeVisible();
+
+  await page.getByRole("button", { name: "拿到 3 个外部真实用户" }).click();
+  expect(page.url()).toContain("obj=goal%3Afirst-3-users");
+  await expect(page.getByRole("heading", { name: "成功判据" })).toBeVisible();
+  await expect(page.getByText("OC 有 3 个外部真实用户")).toBeVisible();
 });
 
 test("运行详情只显示真实依赖邻域,可深链、下钻与后退", async ({ page }) => {
@@ -134,7 +184,7 @@ test("完成 Run 只生成记忆候选:人写结论后才落 project memory,并�
   });
 });
 
-test("显式项目复盘不会让 LLM 自由选择 profile,回答标明私域来源", async ({ page }) => {
+test("对象页项目复盘携带 typed 上下文,不会让 LLM 自由选择 profile", async ({ page }) => {
   await page.route("**/api/ask", async (route) => {
     await route.fulfill({
       status: 200,
@@ -148,7 +198,7 @@ test("显式项目复盘不会让 LLM 自由选择 profile,回答标明私域来
     });
   });
 
-  await page.goto("/?v=projects");
+  await page.goto("/?v=map&kind=projects&obj=project%3Aone-creator");
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
   await page.getByRole("radio", { name: "项目复盘" }).click();
   await page.getByLabel("问系统").fill("这块为什么没进展?");
@@ -159,6 +209,7 @@ test("显式项目复盘不会让 LLM 自由选择 profile,回答标明私域来
 
   await expect(page.getByText("project-learner · review · 1.2s")).toBeVisible();
   expect(askBody.mode).toBe("project-review");
+  expect(askBody.context).toEqual({ view: "projects", selection: "project:one-creator" });
 });
 
 test("修改系统先预览、未确认零写;确认后才调用私域并显示回执", async ({ page }) => {
@@ -352,31 +403,34 @@ test("分诊有就地撤销:按 E 收起后弹出可撤销的 toast,并能撤回
   await expect(cards, "撤销必须真的把那条放回来").toHaveCount(before);
 });
 
-test("视图/筛选/排序/选中项都在 URL 里,刷新与后退都成立", async ({ page }) => {
+test("视图/筛选/排序/对象都在 URL 里,刷新与后退都成立", async ({ page }) => {
   await page.goto("/?v=team&lens=catalog&q=kanban");
   await expect(page.getByRole("tab", { name: "资源目录" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("搜索团队")).toHaveValue("kanban");
   await expect(page.locator(".oc-mark").first(), "命中要被标出来").toBeVisible();
 
-  // 开抽屉 → URL 变 → 后退关抽屉
+  // 开对象页 → URL 变 → 后退回原来的目录镜头
   await page.locator(".oc-table tbody tr").first().click();
-  await expect(page.locator(".oc-drawer")).toBeVisible();
-  expect(page.url()).toContain("sel=");
+  await expect(page.locator(".oc-object-page")).toBeVisible();
+  expect(page.url()).toContain("obj=team-resource%3A");
   await page.goBack();
-  await expect(page.locator(".oc-drawer"), "后退键的社会契约是『回到上一个视图』").toHaveCount(0);
+  await expect(page.locator(".oc-object-page"), "后退键的社会契约是『回到上一个视图』").toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "资源目录" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("搜索团队")).toHaveValue("kanban");
 });
 
-test("抽屉打开时焦点搬进去,Esc 关闭后搬回原处", async ({ page }) => {
+test("基础设施原子进入对象页,后退恢复库存表", async ({ page }) => {
   await page.goto("/?v=infra");
   const firstRow = page.locator(".oc-table tbody tr").first();
+  const name = (await firstRow.locator("td").first().innerText()).trim();
   await firstRow.click();
 
-  const drawer = page.locator(".oc-drawer");
-  await expect(drawer).toBeVisible();
-  await expect(drawer.locator(":focus"), "焦点必须搬进浮层").toHaveCount(1);
-
-  await page.keyboard.press("Escape");
-  await expect(drawer).toHaveCount(0);
+  await expect(page.locator(".oc-object-page")).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  expect(page.url()).toContain("obj=infra%3A");
+  await expect(page.getByRole("heading", { name: "恢复方式" })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".oc-table").first()).toBeVisible();
 });
 
 test("表头可排序且写进 URL", async ({ page }) => {

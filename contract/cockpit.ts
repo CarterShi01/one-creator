@@ -24,13 +24,13 @@ export interface CockpitSnapshot {
   /**
    * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
    * 领域永不结束、有配额;错配度算在它身上。
-   * 私域未升级(快照无 areas 键)时为 `[]`,频道自动降级回单层 goal 视图。
+  * Area 源失败时为 `[]`;频道显示不可用,不退回单层 Goal。
    */
   areas: AreaCard[];
   /**
    * 目标频道的**下层**(ADR 0073 建,0076 改)—— 领域在这一季的落点。
    * 目标有 horizon 有验收、可完成;**它身上没有配额**。
-   * 私域未升级(快照无 goals 键)时为 `[]`,频道自动降级。
+  * Goal 源失败时为 `[]`;不构造兼容对象。
    */
   goals: GoalCard[];
   projects: ProjectGroup[];
@@ -55,6 +55,10 @@ export interface FocusFrame {
 export interface AreaCard {
   slug: string;
   title: string;
+  /** 领域为什么长期存在。对象定义必填。 */
+  why: string;
+  /** 什么算健康的维持型判据。 */
+  standard: string;
   /**
    * 注意力配额 %。**只读展示** —— 前端不得有任何编辑控件。
    * 理由(Goodhart,ADR 0073 裁决 D → 0076 搬到领域):错配度 = |实际份额 − budget|
@@ -108,9 +112,13 @@ export interface AreaCard {
 export interface GoalCard {
   slug: string;
   title: string;
+  /** 这一阶段为什么值得做。 */
+  why: string;
   /** 属于哪个领域(单值)。快照未升级时可能缺失 → UI 归到“未归属”。 */
   area?: string;
   horizon?: string;
+  /** 可验证的成果判据。 */
+  success: string[];
   /** horizon 已过 —— **不依赖快照**,只看声明与今天。 */
   horizon_expired: boolean;
   /** 领域有 `paused`,目标没有 —— 目标只会在跑 / 完成 / 放弃。 */
@@ -214,7 +222,7 @@ export interface TeamSummary {
    *
    * 心智铉死在那份设计里:**team = 资源管理器**——资源是一等公民,角色是消费者。
    * 故这里既给 roster(我有谁)也给 resources(我有什么本事)+ 两者的复用关系。
-   * dumper 未接时为 `undefined`,团队频道降级回 `roles`/`divisions` 存量视图。
+  * 源失败时为 `undefined`,团队频道显示不可用,不回退到角色计数。
    */
   portal?: TeamPortal;
 }

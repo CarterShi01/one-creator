@@ -1,3 +1,5 @@
+import { SLUG_RE } from "./intent.js";
+
 /**
  * 咨询面契约(ADR 0075)—— **权威在私域** `one-creator/brain-mcp/intent/consult/profile_ask.py`,
  * 本文件是它的 TS 镜像。
@@ -80,8 +82,27 @@ export interface ConsultRequest {
 export interface AskContext {
   /** 当前频道。值域 = `web/src/nav.ts` 的 NAV_KEYS。 */
   view: string;
-  /** 当前选中项的 slug(项目 / 领域 / 资源 / 能力原子)。须匹配 `SLUG_RE`。 */
+  /** 当前选中项。对象页用闭集 `type:slug`;运行等旧视图仍可用裸 `SLUG_RE`。 */
   selection?: string;
+}
+
+export const ASK_OBJECT_KINDS = ["area", "goal", "project", "role", "team-resource", "infra"] as const;
+export type AskObjectKind = (typeof ASK_OBJECT_KINDS)[number];
+
+export interface AskSelection {
+  kind?: AskObjectKind;
+  id: string;
+}
+
+/** 解析短对象标识。闭集外类型、多个冒号、路径字符一律拒绝。 */
+export function parseAskSelection(value: string): AskSelection | null {
+  if (SLUG_RE.test(value)) return { id: value };
+  const separator = value.indexOf(":");
+  if (separator <= 0 || value.indexOf(":", separator + 1) >= 0) return null;
+  const kind = value.slice(0, separator);
+  const id = value.slice(separator + 1);
+  if (!(ASK_OBJECT_KINDS as readonly string[]).includes(kind) || !SLUG_RE.test(id)) return null;
+  return { kind: kind as AskObjectKind, id };
 }
 
 /** profile_ask 的返回。 */

@@ -18,18 +18,35 @@ import type { BrainSnapshot } from "../../contract/snapshot.js";
 export interface TunnelOptions {
   /** 私域 brain-mcp 根,或公网网关根(两者路由同构)。 */
   brainUrl: string;
+  /**
+   * 仅当 `brainUrl` 指向公网 Gateway 时需要的 admission token。
+   * 直连 tailnet 的生产 Panel 不配;值只从进程环境读取,不进浏览器或快照。
+   */
+  token: string;
   timeoutMs: number;
 }
 
 export function tunnelOptions(env: NodeJS.ProcessEnv = process.env): TunnelOptions {
+  const token = env.OC_BRAIN_TOKEN?.trim() ?? "";
+  if (token && !/^[A-Za-z0-9_-]{20,256}$/.test(token)) {
+    throw new Error("OC_BRAIN_TOKEN 形状非法:只接受 admission.py generate 输出的原始 token");
+  }
   return {
     brainUrl: (env.OC_BRAIN_URL ?? "").replace(/\/+$/, ""),
+    token,
     timeoutMs: Number(env.OC_TUNNEL_TIMEOUT_MS ?? 15_000),
   };
 }
 
 export function tunnelEnabled(opts: TunnelOptions): boolean {
   return opts.brainUrl.length > 0;
+}
+
+function headers(opts: TunnelOptions, contentType = false): Record<string, string> {
+  return {
+    ...(contentType ? { "content-type": "application/json" } : { accept: "application/json" }),
+    ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+  };
 }
 
 /** 隧道不可达时抛这个 —— 调用方据此决定要不要落 bus 兜底。 */
@@ -40,16 +57,26 @@ export class TunnelUnreachable extends Error {
   }
 }
 
+function connectionError(e: unknown): string {
+  if ((e as Error)?.name === "AbortError") return "timeout";
+  const code = (e as { cause?: { code?: unknown } })?.cause?.code;
+  if (typeof code === "string" && /^[A-Z0-9_]+$/.test(code)) return `connect failed (${code})`;
+  return `connect failed (${(e as Error)?.name || "unknown"})`;
+}
+
 export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
   try {
-    const r = await fetch(`${opts.brainUrl}/cockpit/snapshot`, { signal: ac.signal });
+    const r = await fetch(`${opts.brainUrl}/cockpit/snapshot`, {
+      signal: ac.signal,
+      headers: headers(opts),
+    });
     if (!r.ok) throw new TunnelUnreachable(`upstream ${r.status}`);
     return (await r.json()) as BrainSnapshot;
   } catch (e) {
     if (e instanceof TunnelUnreachable) throw e;
-    throw new TunnelUnreachable((e as Error)?.name === "AbortError" ? "timeout" : "connect failed");
+    throw new TunnelUnreachable(connectionError(e));
   } finally {
     clearTimeout(timer);
   }
@@ -77,7 +104,7 @@ export async function callTool(
   try {
     const r = await fetch(`${opts.brainUrl}/mcp`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: headers(opts, true),
       body: JSON.stringify({
         jsonrpc: "2.0", id: Date.now(),
         method: "tools/call", params: { name, arguments: args },

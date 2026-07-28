@@ -182,7 +182,7 @@ body {
   /* 三栏:导航 · 主区 · **常驻对话栏**(ADR 0075 / 2026-07-27 裁决)。
      对话栏宽度由 --oc-chat-w 驱动,在 [data-chat] 上切 —— 用变量而不是两套 grid 模板,
      因为收起/展开只该改一个数,改模板会让另外两栏的 minmax 有两处真相。 */
-  grid-template-columns: 220px minmax(0, 1fr) var(--oc-chat-w, 44px);
+  grid-template-columns: 252px minmax(0, 1fr) var(--oc-chat-w, 44px);
   /* 主区必须能缩到内容以下(min-height:0),否则它会被内容擑高、整页跟着滚,
      于是 sticky 的左栏只占一屏、下半截露出页面底色 —— 看起来就像排版碎了。 */
   grid-template-rows: minmax(0, 1fr);
@@ -2076,5 +2076,329 @@ button.oc-surface:active,
 
   .oc-chat.oc-chat[data-state="collapsed"] {
     bottom: 70px;
+  }
+}
+
+/* ══ 资源目录与对象页 ═══════════════════════════════════════════════════════
+   分类与镜头负责抵达对象,对象页负责解释对象。箭头只展开结构,文字只导航。 */
+.oc-resource-tree {
+  display: grid;
+  gap: 2px;
+}
+
+.oc-resource-domain-block,
+.oc-resource-group {
+  min-width: 0;
+}
+
+.oc-resource-root,
+.oc-resource-group-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+}
+
+.oc-resource-toggle {
+  display: grid;
+  width: 18px;
+  height: var(--h-2);
+  place-items: center;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.oc-resource-toggle:hover:not(:disabled) {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+.oc-resource-toggle:disabled {
+  cursor: default;
+}
+
+.oc-resource-toggle svg {
+  transition: transform 0.14s ease;
+}
+
+.oc-resource-toggle svg[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.oc-resource-domain.oc-resource-domain {
+  padding-left: 5px;
+}
+
+.oc-resource-branch {
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 5px 9px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line);
+}
+
+.oc-resource-node {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 25px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  color: var(--ink-dim);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.oc-resource-node:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+.oc-resource-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.oc-resource-leaves {
+  display: grid;
+  gap: 1px;
+  margin-left: 18px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line);
+}
+
+.oc-resource-leaf {
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-object-page {
+  display: grid;
+  max-width: 1080px;
+  gap: 18px;
+}
+
+.oc-object-head {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+
+.oc-object-head .oc-page-title {
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.oc-object-back {
+  margin-top: 2px;
+}
+
+.oc-object-summary {
+  max-width: 820px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.oc-object-gap {
+  display: flex;
+  max-width: 820px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-left: 3px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 6%, transparent);
+  color: var(--ink-dim);
+}
+
+.oc-object-gap[data-gap="attention"] {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 7%, transparent);
+}
+
+.oc-object-gap > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ok);
+}
+
+.oc-object-gap[data-gap="attention"] > svg {
+  color: var(--warn);
+}
+
+.oc-object-body {
+  display: grid;
+}
+
+.oc-object-section {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 20px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+
+.oc-object-section > h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.oc-object-properties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 24px;
+  margin: 0;
+}
+
+.oc-object-properties > div {
+  min-width: 0;
+}
+
+.oc-object-properties dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-object-properties dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.oc-object-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+
+.oc-object-metrics > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  padding: 10px 12px;
+  border-left: 1px solid var(--line);
+}
+
+.oc-object-metrics > div:first-child {
+  border-left: 0;
+}
+
+.oc-object-metrics strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-object-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-dim);
+}
+
+.oc-object-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto minmax(120px, 1fr);
+  min-height: 30px;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.oc-object-row:last-child {
+  border-bottom: 0;
+}
+
+.oc-object-evidence {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 980px) {
+  .oc-rail.oc-rail .oc-rail-section {
+    display: none;
+  }
+
+  .oc-rail.oc-rail .oc-resource-tree {
+    display: flex;
+    flex: none;
+    gap: 4px;
+  }
+
+  .oc-rail.oc-rail .oc-resource-root {
+    display: block;
+  }
+
+  .oc-rail.oc-rail .oc-resource-toggle,
+  .oc-rail.oc-rail .oc-resource-branch {
+    display: none;
+  }
+
+  .oc-rail.oc-rail .oc-resource-domain {
+    width: auto;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .oc-object-section,
+  .oc-object-evidence {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .oc-object-page {
+    gap: 14px;
+  }
+
+  .oc-object-head .oc-page-title {
+    font-size: 19px;
+  }
+
+  .oc-object-section,
+  .oc-object-evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .oc-object-properties,
+  .oc-object-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-object-metrics > div {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .oc-object-metrics > div:first-child {
+    border-top: 0;
+  }
+
+  .oc-object-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
   }
 }

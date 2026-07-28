@@ -4,7 +4,8 @@ import { Highlight } from "./Highlight";
 import { RefLink } from "./RefLink";
 import { EmptyState } from "./States";
 import { SEVERITY_COLOR } from "../severity";
-import { useParam } from "../url";
+import { useParam, useParamBatch } from "../url";
+import { PROJECT_CATEGORY_LABEL, type ResourceObjectRef } from "../resource-object";
 import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } from "../types";
 
 /**
@@ -24,15 +25,6 @@ import type { ProjectCard as ProjectCardData, ProjectGroup, ProjectInstance } fr
  */
 
 /** 闭集 category 的人读名。传英文 key 就翻,传中文就原样 —— 两种快照都吃得下。 */
-const CATEGORY_LABEL: Record<string, string> = {
-  os: "OS 本体",
-  venture: "创业线",
-  knowledge: "知识",
-  growth: "个人成长",
-  ops: "运营",
-  lab: "实验",
-};
-
 const SUBSTRATE_LABEL: Record<string, string> = {
   t0: "t0 裸目录",
   t1: "t1 本地 git",
@@ -74,18 +66,28 @@ function label(
     if (!project.area) return "⚠ 未归属领域";
     return areaLabel[project.area] ?? project.area;
   }
-  if (dim === "category") return CATEGORY_LABEL[project.category] ?? project.category;
+  if (dim === "category") return PROJECT_CATEGORY_LABEL[project.category] ?? project.category;
   if (dim === "division") return project.division ?? "未归属";
   if (dim === "substrate") return SUBSTRATE_LABEL[project.substrate] ?? project.substrate;
   return project.exposure === "public" ? "公开" : "私域";
 }
 
-export function ProjectDomain({ groups, shared = false }: { groups: ProjectGroup[]; shared?: boolean }) {
+export function ProjectDomain({
+  groups,
+  shared = false,
+  onOpenObject,
+}: {
+  groups: ProjectGroup[];
+  shared?: boolean;
+  onOpenObject: (ref: ResourceObjectRef) => void;
+}) {
   // 维度与搜索词进 URL:"按部门看项目"这种视图才能被收藏、被发出去
-  // 默认 area:它是注意力链上的真实归属,其余四个是镜头
-  const [dimRaw, setDimRaw] = useParam("dim", { defaultValue: "area" });
-  const dim = (DIMENSIONS.some((d) => d.key === dimRaw) ? dimRaw : "area") as Dimension;
+  // 默认 category:左栏按“这是什么项目”建立稳定目录;area 仍是战略归属镜头。
+  const [dimRaw] = useParam("dim", { defaultValue: "category" });
+  const dim = (DIMENSIONS.some((d) => d.key === dimRaw) ? dimRaw : "category") as Dimension;
+  const [group] = useParam("group");
   const [query, setQuery] = useParam("q");
+  const patch = useParamBatch();
 
   const all = useMemo(() => groups.flatMap((g) => g.projects), [groups]);
 
@@ -98,15 +100,16 @@ export function ProjectDomain({ groups, shared = false }: { groups: ProjectGroup
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return all;
     return all.filter(
       (p) =>
-        p.slug.toLowerCase().includes(q) ||
-        p.title.toLowerCase().includes(q) ||
-        (p.description ?? "").toLowerCase().includes(q) ||
-        (p.division ?? "").toLowerCase().includes(q),
+        (!group || (dim === "category" ? p.category === group : label(p, dim, areaLabel) === group)) &&
+        (!q ||
+          p.slug.toLowerCase().includes(q) ||
+          p.title.toLowerCase().includes(q) ||
+          (p.description ?? "").toLowerCase().includes(q) ||
+          (p.division ?? "").toLowerCase().includes(q)),
     );
-  }, [all, query]);
+  }, [all, query, group, dim, areaLabel]);
 
   const sections = useMemo(() => {
     if (shared) return [{ key: groups[0]?.label ?? "共享项目", projects: rows }];
@@ -193,7 +196,7 @@ export function ProjectDomain({ groups, shared = false }: { groups: ProjectGroup
               type="button"
               role="tab"
               aria-selected={dim === d.key}
-              onClick={() => setDimRaw(d.key)}
+              onClick={() => patch({ dim: d.key === "category" ? null : d.key, group: null })}
               className="oc-lens"
               title={d.hint}
             >
@@ -228,7 +231,12 @@ export function ProjectDomain({ groups, shared = false }: { groups: ProjectGroup
             </div>
             <div className="grid gap-2.5 xl:grid-cols-2" style={{ maxWidth: "var(--measure)" }}>
               {s.projects.map((p) => (
-                <ProjectTile key={p.slug} project={p} query={query} />
+                <ProjectTile
+                  key={p.slug}
+                  project={p}
+                  query={query}
+                  onOpen={() => onOpenObject({ kind: "project", id: p.slug })}
+                />
               ))}
             </div>
           </div>
@@ -238,7 +246,7 @@ export function ProjectDomain({ groups, shared = false }: { groups: ProjectGroup
   );
 }
 
-function ProjectTile({ project, query }: { project: ProjectCardData; query: string }) {
+function ProjectTile({ project, query, onOpen }: { project: ProjectCardData; query: string; onOpen: () => void }) {
   const tone = project.attention ? SEVERITY_COLOR[project.attention.severity] : null;
   const instances = project.instances ?? [];
   // ★ null = 看板未接线(不知道)；0 = 确实没卡。两者必须分开渲染。
@@ -253,8 +261,15 @@ function ProjectTile({ project, query }: { project: ProjectCardData; query: stri
       style={{ borderColor: tone ? tone.fg : "var(--line)", background: "var(--panel2)" }}
     >
       <header className="flex items-baseline gap-2">
-        <h3 className="m-0 text-[14px] font-semibold" style={{ color: "var(--ink)" }}>
-          <Highlight text={project.title} query={query} />
+        <h3 className="m-0 text-[14px] font-semibold">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="border-0 bg-transparent p-0 text-left font-inherit"
+            style={{ color: "var(--ink)" }}
+          >
+            <Highlight text={project.title} query={query} />
+          </button>
         </h3>
         <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
           <Highlight text={project.slug} query={query} />
@@ -279,7 +294,7 @@ function ProjectTile({ project, query }: { project: ProjectCardData; query: stri
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Tag>{CATEGORY_LABEL[project.category] ?? project.category}</Tag>
+        <Tag>{PROJECT_CATEGORY_LABEL[project.category] ?? project.category}</Tag>
         {project.division && <Tag>{project.division}</Tag>}
         <Tag mono>{SUBSTRATE_LABEL[project.substrate] ?? project.substrate}</Tag>
         {project.exposure === "public" && (

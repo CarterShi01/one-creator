@@ -3,6 +3,7 @@ import {
   CONSULT_PROFILES,
   CONSULT_TASKS,
   VERBATIM_MAX_BYTES,
+  parseAskSelection,
   type AskContext,
   type AskMode,
   type ConsultRequest,
@@ -91,7 +92,14 @@ export function acceptAskContext(raw: unknown): AskContext | undefined {
 
   const sel = src.selection;
   // 选中项非法 → 只丢选中项,保留频道。降级要**逐级降**,不该因为一个坏字段丢掉整条线索。
-  const selection = typeof sel === "string" && SLUG_RE.test(sel) ? sel : undefined;
+  const parsed = typeof sel === "string" ? parseAskSelection(sel) : null;
+  const allowedKinds: Partial<Record<string, readonly string[]>> = {
+    goals: ["area", "goal"],
+    projects: ["project"],
+    team: ["role", "team-resource"],
+    infra: ["infra"],
+  };
+  const selection = parsed && (!parsed.kind || allowedKinds[view]?.includes(parsed.kind)) ? sel as string : undefined;
 
   return selection ? { view, selection } : { view };
 }
@@ -197,6 +205,10 @@ export function selftest(): boolean {
   // 它**参与控制**(影响分诊 scope),所以必须闭集 + SLUG_RE —— 与 verbatim 相反待遇。
   const ctxGood = acceptAskContext({ view: "goals", selection: "venture" });
   chk("合法视野带选中项被收下", ctxGood?.view === "goals" && ctxGood?.selection === "venture", ctxGood);
+  const typed = acceptAskContext({ view: "team", selection: "role:team-consult" });
+  chk("typed 对象视野按闭集收下", typed?.selection === "role:team-consult", typed);
+  const mismatched = acceptAskContext({ view: "projects", selection: "role:team-consult" });
+  chk("typed 对象类型与频道不一致时只丢选中项", mismatched?.view === "projects" && !mismatched.selection, mismatched);
 
   const ctxBadView = acceptAskContext({ view: "settings" });
   chk("闭集外的 view **整个丢掉**(返 undefined,不报错)", ctxBadView === undefined, ctxBadView);

@@ -36,7 +36,7 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run dev -- --port 5308 --strictPort --host 127.0.0.1",
+      command: "npm run dev:vite -- --port 5308 --strictPort --host 127.0.0.1",
       url: "http://127.0.0.1:5308",
       reuseExistingServer: false,
       env: { VITE_OC_OFFLINE: "0", OC_API_ORIGIN: "http://127.0.0.1:5310" },

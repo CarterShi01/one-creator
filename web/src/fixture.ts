@@ -53,6 +53,8 @@ export const fixture = {
   areas: [
     {
       slug: "venture", title: "创业变现", budget: 50,
+      why: "OC 要活下去必须有真实外部用户;没有外部用户,所有架构判断都只是自洽,不是正确。",
+      standard: "每个季度至少有一条能收钱的线在往前走,且它不依赖烧钱买量。",
       actual_share: 18.2, mismatch: 31.8, level: "high", basis: "cards-only",
       status: "active",
       objects: ["Signal", "Idea", "Opportunity", "Bet", "Experiment", "Outcome"],
@@ -63,6 +65,8 @@ export const fixture = {
     },
     {
       slug: "amplifier", title: "放大器(OC)", budget: 0,
+      why: "OC 是放大其余领域的手段,但放大器本身不能吞掉被放大的事情。",
+      standard: "OC 每周至少省下比它消耗更多的时间。",
       actual_share: null, mismatch: null, level: null, basis: "cards-only",
       status: "active",
       objects: ["Project", "WorkItem", "Decision", "Outcome"],
@@ -72,6 +76,8 @@ export const fixture = {
     },
     {
       slug: "growth", title: "认知成长", budget: 30,
+      why: "长期复利来自在人与 Agent 协作边界上管理上下文的能力。",
+      standard: "每月至少发生一次结构性认知变化。",
       actual_share: 4.1, mismatch: 25.9, level: "warn", basis: "cards-only",
       status: "active",
       objects: ["Goal", "Habit", "Reflection", "Skill"],
@@ -82,6 +88,8 @@ export const fixture = {
     },
     {
       slug: "network", title: "人脉渠道", budget: 0,
+      why: "渠道是这台放大器借不来也造不出的输入,只能被持续经营。",
+      standard: "每月至少与关键渠道人脉有一次实质接触。",
       actual_share: 0, mismatch: 0, level: "ok", basis: "cards-only",
       status: "active",
       objects: ["Contact", "Touchpoint", "Ask"],
@@ -92,6 +100,8 @@ export const fixture = {
     },
     {
       slug: "runway", title: "财务跑道", budget: 0,
+      why: "跑道长度决定了还能做多少次真实实验。",
+      standard: "跑道与各类敞口不越过自定阈值。",
       actual_share: 0, mismatch: 0, level: "ok", basis: "cards-only",
       status: "active",
       objects: ["Runway", "Position", "Threshold"],
@@ -102,6 +112,8 @@ export const fixture = {
     },
     {
       slug: "health", title: "健康精力", budget: 0,
+      why: "一人系统里唯一不可替换的生产资料是身体与每天的精力。",
+      standard: "运动、睡眠与精力维持在可持续水平。",
       actual_share: 0, mismatch: 0, level: "ok", basis: "cards-only",
       status: "active",
       objects: ["Metric", "Habit", "Checkup"],
@@ -112,6 +124,8 @@ export const fixture = {
     },
     {
       slug: "learning", title: "信息摄入", budget: 20,
+      why: "输入决定判断质量,停止摄入就是用旧地图走新路。",
+      standard: "每周至少一条新信息进入 notebook,并在后续决策中被真正引用。",
       actual_share: 12.0, mismatch: 8.0, level: "ok", basis: "cards-only",
       status: "paused",
       objects: ["Source", "Note", "Digest"],
@@ -128,18 +142,24 @@ export const fixture = {
   goals: [
     {
       slug: "first-3-users", title: "拿到 3 个外部真实用户", area: "venture",
+      why: "外部用户是唯一能证伪产品命题的东西。",
       horizon: "2026-Q4", horizon_expired: false, status: "active",
+      success: ["OC 有 3 个外部真实用户"],
       projects: ["monge-ai", "idea-factory"],
     },
     {
       slug: "explain-every-layer", title: "能不看文档解释每一层", area: "amplifier",
+      why: "能脱离文档解释设计理由,才说明这些判断真正进入了自己的认知。",
       horizon: "2026-Q4", horizon_expired: false, status: "active",
+      success: ["不看文档解释 OC 每一层为什么这样设计"],
       projects: [],
       attention: { severity: "info", note: "没有任何项目在做它 —— 只在嘴上的目标" },
     },
     {
       slug: "weekly-intake", title: "每周至少一条新信息被真正用上", area: "learning",
+      why: "摄入的判据不是读了多少,而是有没有改变一次决策。",
       horizon: "2025-Q1", horizon_expired: true, status: "active",
+      success: ["每周至少一条新信息进入 notebook 并被后续决策引用"],
       projects: ["notebook-manager"],
       attention: { severity: "high", note: "horizon 2025-Q1 已过 —— 续期 / 改判据 / 归档,三选一" },
     },

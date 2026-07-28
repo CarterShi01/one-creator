@@ -41,6 +41,11 @@ const VIEWS = [
   { name: "team-catalog", url: "/?v=map&kind=team&lens=catalog", label: "资源目录" },
   { name: "infra", url: "/?v=map&kind=infra", label: "基建域" },
   { name: "infra-gap", url: "/?v=map&kind=infra&axis=gap", label: "基建域(哪张牌不在手)" },
+  { name: "object-area", url: "/?v=map&kind=goals&obj=area%3Aventure", label: "领域对象页" },
+  { name: "object-goal", url: "/?v=map&kind=goals&obj=goal%3Afirst-3-users", label: "目标对象页" },
+  { name: "object-project", url: "/?v=map&kind=projects&obj=project%3Aone-creator", label: "项目对象页" },
+  { name: "object-role", url: "/?v=map&kind=team&obj=role%3Ateam-consult", label: "角色对象页" },
+  { name: "object-infra", url: "/?v=map&kind=infra&obj=infra%3Al3-host", label: "基建原子对象页" },
 ] as const;
 
 for (const view of VIEWS) {
@@ -87,6 +92,16 @@ test("手机运行与记录入口", async ({ page }) => {
   await page.goto("/?v=runs");
   await settle(page);
   await expect(page).toHaveScreenshot("mobile-runs-390.png", {
+    mask: volatile(page),
+    maskColor: "#808080",
+  });
+});
+
+test("手机项目对象页", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto("/?v=map&kind=projects&obj=project%3Aone-creator");
+  await settle(page);
+  await expect(page).toHaveScreenshot("mobile-object-project-390.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

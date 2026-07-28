@@ -5,6 +5,7 @@ import { Highlight } from "../Highlight";
 import { SortableTh } from "../SortableTh";
 import { EmptyState } from "../States";
 import { useSort, type SortAccessors } from "../../table";
+import { useParam } from "../../url";
 import type { TeamHealthItem, TeamResource, TeamRole } from "../../types";
 import type { Selection } from "./TeamPortalView";
 
@@ -37,7 +38,8 @@ export function RosterLens({
   selected: Selection;
   onSelect: (s: Selection) => void;
 }) {
-  const [division, setDivision] = useState<string | null>(null);
+  const [divisionRaw, setDivisionRaw] = useParam("division");
+  const division = divisionRaw || null;
   const [hand, setHand] = useState<string | null>(null);
 
   const rows = useMemo(
@@ -58,7 +60,12 @@ export function RosterLens({
   return (
     <div className="grid gap-3">
       <div className="grid gap-1.5">
-        <Facets label="部门" options={tally(roster, (r) => r.division)} value={division} onChange={setDivision} />
+        <Facets
+          label="部门"
+          options={tally(roster, (r) => r.division)}
+          value={division}
+          onChange={(value) => setDivisionRaw(value ?? "")}
+        />
         <Facets label="手" options={tally(roster, (r) => r.hand)} value={hand} onChange={setHand} />
       </div>
 

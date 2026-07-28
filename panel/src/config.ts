@@ -53,6 +53,8 @@ const login: LoginConfig = {
 const partners = parsePartnerLogins(process.env.OC_PARTNER_USERS ?? "", login.user);
 
 export const config = {
+  /** 本地 bypass 调试只绑 loopback;生产 compose 显式覆盖为 0.0.0.0。 */
+  host: envStr("OC_PANEL_HOST", "127.0.0.1"),
   port: envNum("OC_PANEL_PORT", 8787),
 
   /**

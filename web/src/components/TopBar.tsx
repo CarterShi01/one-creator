@@ -17,6 +17,7 @@ export function TopBar({
   snapshot,
   theme,
   offline,
+  liveDebug,
   staleError,
   density,
   trend,
@@ -28,6 +29,7 @@ export function TopBar({
   snapshot: CockpitSnapshot;
   theme: Theme;
   offline: boolean;
+  liveDebug: boolean;
   staleError: string | null;
   density: Density;
   trend: TrendPoint[];
@@ -44,6 +46,7 @@ export function TopBar({
         snapshot={snapshot}
         theme={theme}
         offline={offline}
+        liveDebug={liveDebug}
         staleError={staleError}
         density={density}
         trend={trend}
