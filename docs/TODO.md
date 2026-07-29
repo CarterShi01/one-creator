@@ -61,6 +61,23 @@
 
 ---
 
+## Semantic Catalog 权限模型（待重新调研）
+
+- **重新审视 `private` 卡与 Founder/Partner 双生成物是否属于过度安全化遗留**:当前 Semantic Card 同时有
+  `audiences` 与 `exposure(public/scoped/private)`，构建器再按接收者生成 Founder/Partner 两份目录，Partner
+  包排除 private 卡并裁掉不可见关系。这个模型安全上保守，但可能把“内容敏感度、对象授权、接收者分辨率、
+  运行时 scope”四件事重复表达，带来双 artifact、悬空关系、漂移门和理解成本；尤其静态 Catalog 本身已是
+  消毒后的 metadata，而 Memory/runlog/Artifact 正文另有运行时授权读面，早期对安全的过度追求可能仍投影在
+  这套概念里。**当前实现先保留，不凭直觉降级安全边界。**
+  状态:📌 已记·待调研 · 归属:创始人 + architect · 堵点:真实威胁模型、静态卡敏感度分级与 Partner 产品边界
+  尚未重新取证 · 下一步:盘点哪些卡确有不可披露内容 → 区分内容敏感度与对象 scope → 对比“单一 canonical
+  Catalog + 每请求 policy 投影”和“构建期双生成物”的泄漏面、复杂度、漂移与 token 成本 → 用对抗测试验证后
+  再写 ADR，决定保留、合并或删除 `private`/双生成器概念 ·
+  引用:[ADR 0078](adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md)、
+  [`docs/design/semantic-handbook.md`](design/semantic-handbook.md)。
+
+---
+
 ## 目标层 / 组合层治理(ADR 0073-0075)
 
 - **project-learner 的"判断质量"验收待补跑**:B1(goal 声明层)· B2(project-ops 机械脊柱)·

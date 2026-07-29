@@ -1,0 +1,31 @@
+{
+  "by_deployment_status": {
+    "deployed": 20,
+    "not_deployed": 5,
+    "unknown": 4
+  },
+  "by_domain": {
+    "cockpit": 5,
+    "goal": 2,
+    "infra": 4,
+    "memory": 5,
+    "project": 1,
+    "system": 2,
+    "task": 6,
+    "team": 4
+  },
+  "by_implementation_status": {
+    "designed": 1,
+    "implemented": 1,
+    "verified": 27
+  },
+  "by_kind": {
+    "action": 2,
+    "concept": 25,
+    "surface": 1,
+    "trace": 1
+  },
+  "content_sha256": "20c7ac943b1adb61db347f2565007f7e1cc863925b2e989cced22e35408aeb26",
+  "schema_version": 1,
+  "total": 29
+}

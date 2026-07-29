@@ -1,0 +1,22 @@
+schema_version: 1
+id: concept.task.work-item
+kind: concept
+title: WorkItem
+summary: 人分辨率的粗粒度工作创建对象；在线协议表示是 Brain-owned A2A Task，不是新的 Store 或状态机。
+domain: task
+meaning: Cockpit 创建流程对 Task 必填字段、受控标签和 authority 选项的可理解包装。
+not:
+  - 不是 Hermes Card、Workflow 节点或独立业务对象。
+  - 不创建 DAG、backend 或 coordinator；复杂工作路由到规划面。
+aliases: [工作项]
+tags: [human-interface, creation]
+implementation_status: implemented
+deployment_status: unknown
+audiences: [founder]
+exposure: private
+source_refs:
+  - task/core/work-item-labels.yaml
+  - docs/design/task-plane.md
+relations:
+  human_view_of: [concept.task.task]
+last_reconciled: "2026-07-29"

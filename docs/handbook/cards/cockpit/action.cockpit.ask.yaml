@@ -1,0 +1,34 @@
+schema_version: 1
+id: action.cockpit.ask
+kind: action
+title: 问系统
+summary: 依据本地语义目录与当前裁剪快照解释系统、页面、对象、状态和入口；需要正文或领域判断时再显式穿透。
+domain: cockpit
+effect: explain
+intent_examples: [这是什么, 这块现在怎么样, 应该去哪里处理]
+inputs:
+  question: {type: string, required: true, max_chars: 500}
+  context: {type: object, required: false}
+permissions:
+  founder: allow
+  partner: allow_scoped
+confirmation: none
+executor:
+  type: panel_use_case
+  binding: bot.answer
+success_predicate:
+  type: response_contract
+  assertion: answer_has_explicit_provenance_and_only_scoped_refs
+failure_recovery: 本地目录不可用时明确降级为 snapshot-only；核心机不可达时仍保留静态解释。
+aliases: [快答, 解释系统]
+tags: [ask, explain]
+implementation_status: verified
+deployment_status: not_deployed
+audiences: [founder, partner]
+exposure: public
+source_refs:
+  - docs/design/semantic-handbook.md
+  - docs/design/cockpit-consult-plane.md
+relations:
+  runs_on: [surface.system.cockpit]
+last_reconciled: "2026-07-29"

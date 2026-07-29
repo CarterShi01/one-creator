@@ -1,0 +1,23 @@
+schema_version: 1
+id: concept.memory.artifact
+kind: concept
+title: Artifact
+summary: Task 交付的命名结果与证据集合；Task Store 默认保存 URL/ref Part，正文由引用指向的 authority 持有。
+domain: memory
+meaning: A2A Task 的输出对象，可包含名称、描述、metadata 与多个内容 Part；Bot 可在运行时按授权解析 Part 正文。
+not:
+  - 不是 Record；Record 只索引 Artifact ref，不复制内容。
+  - 不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。
+aliases: [交付物, 产物]
+tags: [a2a, output, evidence]
+implementation_status: verified
+deployment_status: unknown
+audiences: [founder, partner]
+exposure: scoped
+source_refs:
+  - docs/design/task-plane.md
+  - brain-mcp/native/task/task_store.py
+relations:
+  produced_by: [concept.task.task]
+  indexed_by: [concept.task.record]
+last_reconciled: "2026-07-29"

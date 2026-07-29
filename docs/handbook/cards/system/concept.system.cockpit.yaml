@@ -1,0 +1,24 @@
+schema_version: 1
+id: concept.system.cockpit
+kind: concept
+title: OC Cockpit
+summary: 系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。
+domain: cockpit
+meaning: 面向 Founder 与受限 Partner 的人分辨率座舱；只投影 authority，不持有五域业务真相。
+not:
+  - 不是 Hermes WebUI 的替代品；细粒度 backend 调试仍回原生工作面。
+  - 不是第二个 Task、Project 或 Memory Store。
+aliases: [座舱, 人分辨率投影]
+tags: [ui, context-compiler, lifecycle]
+implementation_status: verified
+deployment_status: deployed
+audiences: [founder, partner]
+exposure: public
+source_refs:
+  - docs/design/opc-cockpit.md
+  - docs/design/semantic-handbook.md
+deployment_evidence:
+  - docs/cockpit-one-command-release.md
+relations:
+  part_of: [concept.system.one-creator]
+last_reconciled: "2026-07-29"

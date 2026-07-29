@@ -48,11 +48,12 @@ DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
 TASK = set(P.TASK_INTENTS)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-check("len(INTENTS)==22 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 22 and HAND <= INT)
+check("len(INTENTS)==23 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 23 and HAND <= INT)
 check("HAND_SURFACE 恰好 20(既有 12 + scoped Task 8)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources"} | TASK)
+check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
@@ -82,6 +83,7 @@ ADAPTERS = {
     "dispatch.py": ["plan_tools", "kanban_tools"],
     "learn_api.py": ["reflux"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
+    "context_read.py": ["context_reader"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
     "records_api.py": ["records_tools"],
     "task_api.py": ["task_runtime"],
@@ -98,6 +100,8 @@ check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
       re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
 check("server.py 无条件注册 work/learn/recall/task",
     all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api", "task_api")))
+check("server.py 按 CONTEXT surface 注册 context_read",
+      "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
 # ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
 m_team_gate = server_src.find("PERSONA.TEAM_INTENTS <= _surface")
 m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")

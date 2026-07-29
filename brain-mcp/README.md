@@ -72,15 +72,17 @@ brain-mcp/
 > `hermes chat` 把队列炼成 per-role skill;`reverse-import/promote-learned/learn-skill` 把成型 skill 搬进
 > 资源中心。从 `team-ops/pipeline/ingest` 迁来——它本就是 bridge(手→脑)本身,不属 team 能力管理。
 
-## 现状:三层纵切 = 12 意图工具 + cockpit 原语(docs/design/interaction-alignment.md §9)
+## 现状:三层纵切 = 23 个公共意图 + cockpit 原语(docs/design/interaction-alignment.md §9)
 
 L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下沉 cockpit。**全是 Zone-0 数据操作,零模型调用。**
 **条件注册**(`server.py` 按能力清单):
-- **thin 手 `:8930`(persona=hand)** = 只注册 **9 个执行意图**(work_* / learn_deposit / recall_*)。写原语/team_* 连出现都不出现 → ADR 0011 失明在 wire 上成立。
+- **thin 手 `:8930`(persona=hand)** = 注册 **20 个 scoped 意图**(work_* / learn_deposit /
+  recall_* / team 只读 / Task core+executor)。动态正文聚合 `context_read`、写原语、team 写/编排连出现都不出现 →
+  ADR 0011 失明在 wire 上成立。
 - **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务 +
   **records_api** 回执索引。
 
-> **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),上述两实例 :8930/:8932 部署与 9/12 意图分割**一行不用改**。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
+> **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),现有 :8930/:8932 两实例部署一行不用改。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 
 > 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。每个意图薄包装 L3 适配层
 > (`from hermes_cli import kanban_db`,与 webui/dispatcher 同真相源),**绝不重写 Hermes、绝不在 *_api import hermes_cli**。
@@ -105,6 +107,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `recall_memory` | 搜/读/列个人记忆(global + 本项目);`query=`搜 · `list=`列(= memory_search/read/list,只读) |
 | `recall_notebook` | 搜/读知识 notebook;`query=`搜 · `path=`读(= notebook_search/read) |
 | `recall_board` | **persona-aware**:手 `view=mine` 只本人卡(= my_work);座舱 `view=list/boards/digest` 全板(= kanban_list/boards/digest)。整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
+| `context_read` | **Cockpit-only**。按稳定 `memory://` / `runlog://` / `artifact://` ref 读取正文；Panel 委派接收者范围，核心再与 process/project exposure/object authority 求交并按整轮 byte budget 截断。无权与不存在统一 `not_found` |
 
 ### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
 | 意图 | 作用 |

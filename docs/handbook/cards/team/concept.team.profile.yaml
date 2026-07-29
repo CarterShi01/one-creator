@@ -1,0 +1,25 @@
+schema_version: 1
+id: concept.team.profile
+kind: concept
+title: Profile
+summary: Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。
+domain: team
+meaning: Hermes 中的 Agent 物化形式，也是角色粒度切换模型、Hand 与装备的配置交点。
+not:
+  - 不是项目 workspace；同一 profile 可在不同项目工作。
+  - 不是安全边界；目录隔离必须依赖 sandbox、cwd 或独立实例。
+aliases: [角色配置, Hermes profile]
+tags: [persona, model, resources]
+implementation_status: verified
+deployment_status: deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - docs/design/system-model.md
+  - docs/abstraction-layers-overview.md
+deployment_evidence:
+  - team/core/roster.yaml
+relations:
+  materializes: [concept.team.agent]
+  selects: [concept.team.engine]
+last_reconciled: "2026-07-29"

@@ -1,0 +1,23 @@
+schema_version: 1
+id: concept.system.semantic-catalog
+kind: concept
+title: Semantic Catalog
+summary: 当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。
+domain: cockpit
+meaning: one-creator 构建时导出核心语义，Cockpit 与本地页面卡合并后随镜像部署并在 Panel 本地检索。
+not:
+  - 不是业务 authority，也不复制整份 design、Memory、runlog 或 Artifact 正文。
+  - 不是向量数据库或第二套知识库。
+aliases: [语义说明书, 系统说明书, Runtime Catalog]
+tags: [handbook, retrieval, local-runtime]
+implementation_status: verified
+deployment_status: not_deployed
+audiences: [founder, partner]
+exposure: public
+source_refs:
+  - docs/design/semantic-handbook.md
+  - docs/adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md
+  - brain-mcp/tests/selftest_handbook.py
+relations:
+  part_of: [concept.system.cockpit]
+last_reconciled: "2026-07-29"

@@ -1,0 +1,25 @@
+schema_version: 1
+id: concept.task.run
+kind: concept
+title: Run
+summary: backend 对工作的一次具体执行；现有 Cockpit RunProjection 主要表达 Hermes Card 的执行细节和兼容状态。
+domain: task
+meaning: 带 run id、holder、事件和 native 状态的执行尝试视图；系统级对应物是 TaskAttempt。
+not:
+  - 不是 Task；ready/blocked 的工作也不能仅因进入页面就被当成 Run。
+  - 不是 Hermes Card；同一 Card 可以有多次 Run。
+aliases: [运行, 执行实例]
+tags: [execution, legacy, hermes]
+implementation_status: verified
+deployment_status: deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - docs/design/execution-model.md
+  - brain-mcp/native/kanban/kanban_tools.py
+deployment_evidence:
+  - brain-mcp/tests/selftest_bridge.py
+relations:
+  execution_of: [concept.task.hermes-card]
+  analogous_to: [concept.task.attempt]
+last_reconciled: "2026-07-29"

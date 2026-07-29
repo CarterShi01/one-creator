@@ -1,0 +1,20 @@
+name: semantic-handbook-validate
+on:
+  pull_request:
+    paths: ["docs/handbook/**", "docs/design/semantic-handbook.md", "docs/adr/0078-*.md", ".github/workflows/semantic-handbook-validate.yml"]
+  push:
+    paths: ["docs/handbook/**", "docs/design/semantic-handbook.md", "docs/adr/0078-*.md", ".github/workflows/semantic-handbook-validate.yml"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml
+      - name: Validate authored Semantic Cards
+        run: python3 docs/handbook/compiler/validate.py
+      - name: Generated core package must be in sync
+        run: python3 docs/handbook/compiler/build.py --check
+      - name: Privacy, size, relation, and determinism selftest
+        run: python3 brain-mcp/tests/selftest_handbook.py

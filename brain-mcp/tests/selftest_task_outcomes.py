@@ -45,7 +45,9 @@ def main():
         {"messageId": "p8-private-message", "role": "ROLE_USER",
          "parts": [{"text": "SHOULD-NOT-ENTER-RECORDS"}]},
         _metadata())
-    claim = store.claim(task["id"], "agent://dev-codex", task["revision"])
+    claim = store.claim(
+        task["id"], "agent://dev-codex", "hand://codex", "hand://codex/one-creator",
+        task["revision"])
     artifact = {"artifactId": "p8-artifact", "name": "P8 evidence",
                 "parts": [{"url": "repo://one-creator/P8"},
                           {"url": "https://example.test/result?token=PRIVATE"}]}

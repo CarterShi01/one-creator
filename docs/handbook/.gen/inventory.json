@@ -1,0 +1,175 @@
+{
+  "cockpit_revision": "sha256:e8ed010167c7e1fa8f8275655ae7c9fa60b7403dbbeeaaec6948a890515c2f9c",
+  "counts": {
+    "brain_tools": 40,
+    "cockpit_nav_keys": 11,
+    "commands": 4,
+    "current_design": 39,
+    "panel_routes": 14,
+    "semantic_cards": 29
+  },
+  "discovered": {
+    "brain_tools": [
+      "area_upsert_tool",
+      "context_read",
+      "goal_upsert_tool",
+      "kanban_block",
+      "kanban_cancel",
+      "kanban_claim",
+      "kanban_comment",
+      "kanban_complete",
+      "kanban_sweep",
+      "learn_deposit",
+      "memory_ingest_adr",
+      "memory_write",
+      "profile_ask_tool",
+      "project_upsert_tool",
+      "recall_board",
+      "recall_memory",
+      "recall_notebook",
+      "record_append",
+      "record_list",
+      "squad_get",
+      "squad_set",
+      "task_artifact",
+      "task_cancel",
+      "task_claim",
+      "task_complete",
+      "task_get",
+      "task_list",
+      "task_report",
+      "task_send",
+      "team_commit",
+      "team_discuss",
+      "team_resources",
+      "team_roster",
+      "team_surface",
+      "team_upsert_tool",
+      "work_alive",
+      "work_context",
+      "work_next",
+      "work_report",
+      "work_signal"
+    ],
+    "cockpit_nav_keys": [
+      "goals",
+      "home",
+      "infra",
+      "map",
+      "onboarding",
+      "projects",
+      "records",
+      "run",
+      "runs",
+      "task",
+      "team"
+    ],
+    "commands": [
+      "brain",
+      "learn",
+      "team",
+      "work"
+    ],
+    "current_design": [
+      "capability-map.md",
+      "capability-materialization.md",
+      "card-sources.md",
+      "command-surface.md",
+      "concept-hierarchy.md",
+      "content-intel.md",
+      "control-plane.md",
+      "dify-integration.md",
+      "execution-model.md",
+      "flat-artifact-kinds.md",
+      "goal-attention-layer.md",
+      "idp-standards-layer.md",
+      "info-interaction-gateway.md",
+      "info-interaction-inbound.md",
+      "info-interaction-officer.md",
+      "info-interaction.md",
+      "install-architecture.md",
+      "interaction-alignment.md",
+      "l2-platforms.md",
+      "learning-lines.md",
+      "learning-loop.md",
+      "onboarding.md",
+      "per-project-home.md",
+      "platform-projection.md",
+      "project-declaration-layer.md",
+      "resource-model.md",
+      "semantic-handbook.md",
+      "system-model.md",
+      "system-topology.md",
+      "task-plane.md",
+      "team-core-protocol.md",
+      "team-layout.md",
+      "team-meta-model.md",
+      "team-paradigm.md",
+      "team-portal-ui.md",
+      "team-roster.md",
+      "team-suggestions.md",
+      "usage-telemetry.md",
+      "workflow.md"
+    ],
+    "panel_routes": [
+      {
+        "method": "POST",
+        "path": "/api/ask"
+      },
+      {
+        "method": "GET",
+        "path": "/api/cockpit"
+      },
+      {
+        "method": "POST",
+        "path": "/api/creation/step"
+      },
+      {
+        "method": "POST",
+        "path": "/api/intent"
+      },
+      {
+        "method": "POST",
+        "path": "/api/interaction/compile"
+      },
+      {
+        "method": "POST",
+        "path": "/api/interaction/confirm"
+      },
+      {
+        "method": "POST",
+        "path": "/api/login"
+      },
+      {
+        "method": "POST",
+        "path": "/api/logout"
+      },
+      {
+        "method": "GET",
+        "path": "/api/me"
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects"
+      },
+      {
+        "method": "POST",
+        "path": "/api/records/retry"
+      },
+      {
+        "method": "POST",
+        "path": "/api/run/compile"
+      },
+      {
+        "method": "POST",
+        "path": "/api/run/confirm"
+      },
+      {
+        "method": "POST",
+        "path": "/api/work-items"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "source_revision": "sha256:ba202ad5cb5f078c0c288bf477927b94a5db186af32919ad5779f9981a578ebe"
+}

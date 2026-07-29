@@ -39,6 +39,7 @@ else
                selftest_projector selftest_projects selftest_records selftest_run_outcomes selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_hermes_contract
                selftest_reachability selftest_mounts)
+  VENDOR_FREE+=(selftest_context_read selftest_handbook)
   VENDOR_FREE+=(selftest_task_policy selftest_task_store)
   VENDOR_FREE+=(selftest_task_authorities selftest_task_runtime selftest_task_api)
   VENDOR_FREE+=(selftest_task_direct_e2e)

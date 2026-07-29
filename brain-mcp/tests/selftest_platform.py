@@ -67,8 +67,8 @@ for f in _INTENT_FILES:
 check("★红线:brain-mcp 意图层无 if-platform 分支(L2 核心平台无关)",
       not violations, ("违规:" + ", ".join(violations)) if violations else "intent 层零平台分支")
 
-# ── 2. MCP 总闸:14 意图控制面 well-defined(+team_resources 资源候选,ADR 0040/0041)──────────────
-check("MCP 总闸:INTENTS=14 意图", len(P.INTENTS) == 14, str(len(P.INTENTS)))
+# ── 2. MCP 总闸:23 意图控制面 well-defined(既有 14 + Task 8 + Cockpit Context 1)──────────────
+check("MCP 总闸:INTENTS=23 意图", len(P.INTENTS) == 23, str(len(P.INTENTS)))
 check("MCP 总闸:hand surface well-defined 且 ⊆ INTENTS",
       P.surface_for("hand") == P.HAND_SURFACE and P.HAND_SURFACE <= P.INTENTS, str(len(P.HAND_SURFACE)))
 check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",

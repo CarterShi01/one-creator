@@ -80,3 +80,4 @@
 | [0075](0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) | 座舱 bot 同步直调 hermes profile(profile_ask):能力闸取代 prompt 纪律 · bot 是编译器不是执行器 · 修订 0063 的理由 | ✅ accepted | 2026-07-26 | founder, architect |  |
 | [0076](0076-area-goal-two-horizons-content-domains-gap-cards.md) | 领域层:Area 与 Goal 拆成两个海拔 · 七内容域各带一等对象 · 频道内部是 gap 卡片 · 概念层收口成 canon | ✅ accepted | 2026-07-27 | founder, architect |  |
 | [0077](0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md) | Task Plane:A2A Task 为标准工作对象 · Brain MCP 承载控制入口 · Hermes 从永久主脑拆成平级 Agent/可选协调者/Kanban backend | ✅ accepted | 2026-07-28 | founder, architect | 取代 0009 |
+| [0078](0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) | Cockpit 本地语义目录：构建时联邦导出 · 运行时正文按权读取 · 动作绑定确定性 Registry | ✅ accepted | 2026-07-29 | founder, architect |  |

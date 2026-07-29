@@ -1,0 +1,29 @@
+schema_version: 1
+id: trace.system.dynamic-context
+kind: trace
+title: 动态正文上下文读取
+summary: Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。
+domain: memory
+entry: context_read(refs, principal_scope, byte_budget)
+steps:
+  - Panel 从已认证会话、用户问题和已裁剪对象得到稳定引用与允许的 Project refs。
+  - Cockpit-only 核心读面解析引用，并与进程 scope、Partner public exposure 和对象 authority 求交。
+  - 核心机返回正文、内容类型、截断状态与未解析引用数量，不返回未解析 URL 原文。
+  - Panel 再按整轮 byte/token budget 裁剪并以不可信正文定界。
+  - 正文只用于当前请求，不写入 Catalog、audit、BotRun 或浏览器持久历史。
+authority: Memory、runlog 与 Artifact 各自的核心 authority
+private_detail: true
+aliases: [正文读取, context read]
+tags: [memory, runlog, artifact, runtime-context]
+implementation_status: verified
+deployment_status: not_deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - docs/design/semantic-handbook.md
+  - brain-mcp/intent/serve/context_read.py
+  - brain-mcp/tests/selftest_context_read.py
+relations:
+  describes: [action.context.read]
+  supports: [action.cockpit.ask]
+last_reconciled: "2026-07-29"

@@ -52,8 +52,9 @@ last_reconciled: "2026-06-18"
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):两条入口,一个资源中心 |  |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 · 0077 |
-| [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + infra 三件套(声明/生成/校验) | 0058 · 0055 · 0056 · 0057 · 0068 · 0077 |
-| [`task-plane.md`](task-plane.md) | Task 是 Goal/Project 与 Team/Infra 的运行时接合点:A2A 1.0 核心不改、OC extension 只放引用与管理语义;Brain MCP 承载统一 Task API 与 Store,无主自做/平级委派/Hermes 编排三模式并存;backend port/Infra provider/Brain adapter 三分归属;Cockpit『运行』迁到 TaskProjection | 0077 · 0072 · 0068 · 0034 · 0010 |
+| [`semantic-handbook.md`](semantic-handbook.md) | Cockpit Bot 的知识与动作架构：one-creator 构建时导出核心语义，Cockpit 本地检索；Memory/runlog/Artifact 正文按 principal scope 动态读取；LLM 只产闭集候选，UI/业务动作由 Registry+authority 执行并 read-back 验证 | 0078 |
+| [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 | 0058 · 0055 · 0056 · 0057 · 0068 · 0077 |
+| [`task-plane.md`](task-plane.md) | WorkItem 是人分辨率的粗粒度工作对象,A2A Task 是其 wire/storage 表示;它接合 Goal/Project 与 Team/Infra:A2A 1.0 核心不改、OC extension 只放引用与管理语义;Brain MCP 承载统一 Task API 与 Store,无主自做/平级委派/Hermes 编排三模式并存 | 0077 · 0072 · 0068 · 0034 · 0010 |
 | [`team-meta-model.md`](team-meta-model.md) | team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter) | 0034 · 0036 · 0077 |
 | &nbsp;&nbsp;↳ [`capability-materialization.md`](capability-materialization.md) | 能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (kind×hand) 物化器(已落地) | 0024 · 0036 · 0038 · 0039 · 0045 · 0046 |
 | &nbsp;&nbsp;↳ [`flat-artifact-kinds.md`](flat-artifact-kinds.md) | flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 驱动的统一投影 | 0045 · 0036 · 0007 · 0047 · 0051 · 0052 · 0034 |

@@ -1,0 +1,24 @@
+schema_version: 1
+id: concept.goal.area
+kind: concept
+title: Area
+summary: 永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。
+domain: goal
+meaning: 超级个体持续维护的一块责任域，用 budget 对实际注意力形成分母，用 standard 判断是否健康。
+not:
+  - 不是有截止日期的 Goal；Area 的生命周期只有 active、paused、archived。
+  - 不是项目 category；Area 表达注意力归属，category 表达项目类型。
+aliases: [领域, 长期责任域]
+tags: [attention, budget, standard]
+implementation_status: verified
+deployment_status: deployed
+audiences: [founder, partner]
+exposure: public
+source_refs:
+  - docs/design/concept-hierarchy.md
+  - goal/core/areas.schema.json
+deployment_evidence:
+  - tools/verify_goal_layer.py
+relations:
+  parent_of: [concept.goal.goal]
+last_reconciled: "2026-07-29"

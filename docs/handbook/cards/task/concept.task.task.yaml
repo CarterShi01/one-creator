@@ -1,0 +1,27 @@
+schema_version: 1
+id: concept.task.task
+kind: concept
+title: Task
+summary: 跨会话可跟踪的 A2A-native 有状态工作单元；连接 Project/Goal 与 Team Agent、Infra Hand、Artifact 和 Record。
+domain: task
+meaning: 系统级“做什么” authority；由 Brain Task Store 或远端 A2A server 持有，终态不可原地复活。
+not:
+  - 不是 Project；Task 必须属于 Project，但只持当前工作的状态和引用。
+  - 不是 Hermes Card；Card 只是可选 backend 的 native detail。
+  - 不是 Run；Run/Attempt 是 Task 的一次执行尝试。
+aliases: [系统级任务, A2A Task]
+tags: [a2a, stateful-work, authority]
+implementation_status: verified
+deployment_status: unknown
+audiences: [founder, partner]
+exposure: scoped
+source_refs:
+  - docs/design/task-plane.md
+  - task/core/task-plane.yaml
+  - brain-mcp/native/task/task_store.py
+relations:
+  belongs_to: [concept.project.project]
+  assigned_to: [concept.team.agent]
+  attempted_by: [concept.task.attempt]
+  produces: [concept.memory.artifact, concept.task.record]
+last_reconciled: "2026-07-29"

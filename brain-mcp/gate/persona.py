@@ -25,8 +25,8 @@ INTENTS = frozenset({
     "team_surface", "team_commit", "team_roster", "team_discuss", "team_resources",
     # LEARN(learn):学习回流回脑
     "learn_deposit",
-    # RECALL(横切只读):记忆 / 笔记本 / 看板
-    "recall_memory", "recall_notebook", "recall_board",
+    # RECALL(横切只读):记忆 / 笔记本 / 看板；正文聚合 context_read 只给 Cockpit Bot
+    "recall_memory", "recall_notebook", "recall_board", "context_read",
     # TASK(A2A core + OC executor extension):面上共用,权限由 Task runtime 按身份/scope 二次强制
     "task_send", "task_get", "task_list", "task_cancel",
     "task_claim", "task_report", "task_artifact", "task_complete",
@@ -79,8 +79,11 @@ CONSULT = frozenset({"profile_ask"})
 # Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。读写都只给 founder 座舱。
 RECORDS = frozenset({"record_append", "record_list"})
 
+# 动态正文聚合面：只供 Founder/Partner Cockpit Bot，经 Panel 鉴权后按 ref 委派读取。
+CONTEXT = frozenset({"context_read"})
+
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
-COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
+COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 
