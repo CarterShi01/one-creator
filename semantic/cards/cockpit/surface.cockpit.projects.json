@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "surface.cockpit.projects",
+  "kind": "surface",
+  "title": "项目",
+  "summary": "按 Area、category、division 或 substrate 浏览项目归属、路由描述、实例和注意力异常。",
+  "domain": "project",
+  "purpose": "回答正在用能力交付什么、这件事属于哪里、应该路由到哪个项目。",
+  "route": "/?v=projects",
+  "objects": ["concept.project.project", "concept.goal.area", "concept.goal.goal"],
+  "actions": ["action.ui.navigate", "action.ui.select-object", "action.ui.apply-filter", "action.intent.compile-change", "action.project.create"],
+  "read_authority": "CockpitSnapshot.projects",
+  "aliases": ["项目组合"],
+  "tags": ["project", "portfolio"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder", "partner"],
+  "exposure": "scoped",
+  "source_refs": ["web/src/components/ProjectDomain.tsx", "contract/cockpit.ts"],
+  "relations": {"part_of": ["surface.cockpit.map"]},
+  "last_reconciled": "2026-07-29"
+}

@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const browser = process.env.CI
+  ? { ...devices["Desktop Chrome"] }
+  : { ...devices["Desktop Edge"], channel: "msedge" as const };
+
 /**
  * 视觉/布局回归门禁(P3)。
  *
@@ -36,8 +40,8 @@ export default defineConfig({
 
   projects: [
     {
-      name: "edge",
-      use: { ...devices["Desktop Edge"], channel: "msedge" },
+      name: process.env.CI ? "chromium" : "edge",
+      use: browser,
     },
   ],
 

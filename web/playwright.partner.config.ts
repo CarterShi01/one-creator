@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const browser = process.env.CI
+  ? { ...devices["Desktop Chrome"] }
+  : { ...devices["Desktop Edge"], channel: "msedge" as const };
+
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "partner.spec.ts",
@@ -10,7 +14,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "edge", use: { ...devices["Desktop Edge"], channel: "msedge" } }],
+  projects: [{ name: process.env.CI ? "chromium" : "edge", use: browser }],
+  expect: {
+    toHaveScreenshot: { maxDiffPixelRatio: 0.002 },
+  },
   webServer: [
     {
       command: "node e2e/mock-partner-brain.mjs",

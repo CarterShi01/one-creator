@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "trace.cockpit.ui-action",
+  "kind": "trace",
+  "title": "UI Action 执行与验证",
+  "summary": "Panel 只返回闭集 ActionCall；Web handler 执行后重新观察 URL/selection/filter/visible rows，并把结果送回 BotRun。",
+  "domain": "cockpit",
+  "entry": "Web UI Action Registry",
+  "steps": ["校验 Action ID 和参数闭集。", "按 principal scope 检查目标对象。", "保存执行前 view observation。", "Web handler 执行导航、选择、展开或筛选。", "重新读取 view state 并计算 success predicate。", "将 observation result 送回纯 BotRun 状态机。"],
+  "authority": "Web view state；业务动作 authority 不在 UI Registry",
+  "private_detail": false,
+  "aliases": ["页面接管 trace"],
+  "tags": ["ui-action", "verification"],
+  "implementation_status": "verified",
+  "deployment_status": "not_deployed",
+  "audiences": ["founder", "partner"],
+  "exposure": "public",
+  "source_refs": ["web/src/url.ts", "web/src/resource-object.ts"],
+  "relations": {"describes": ["action.ui.navigate", "action.ui.select-object", "action.ui.apply-filter", "action.ui.reveal-evidence"]},
+  "last_reconciled": "2026-07-29"
+}

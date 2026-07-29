@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "trace.cockpit.confirm-delegation",
+  "kind": "trace",
+  "title": "工作派发确认路径",
+  "summary": "签名计划在确认时按当前 Project/Agent 闭集重验，再交给 Brain/Hermes adapter 并返回可追溯回执。",
+  "domain": "task",
+  "entry": "POST /api/run/confirm",
+  "steps": ["验证 command+plan HMAC。", "清洗 delegate CommandEnvelope。", "按当前快照重验 project、assignee、success。", "调用既有工作 authority adapter。", "解析回执并追加 Run Record。"],
+  "authority": "Brain Task authority 或 Hermes backend adapter",
+  "receipt": "RunReceipt + Record",
+  "private_detail": true,
+  "aliases": ["delegation trace"],
+  "tags": ["task", "confirm"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder"],
+  "exposure": "private",
+  "source_refs": ["panel/src/server.ts", "panel/src/run-tool.ts", "panel/src/interaction-signature.ts"],
+  "relations": {"describes": ["action.task.confirm-delegation"]},
+  "last_reconciled": "2026-07-29"
+}

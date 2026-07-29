@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "surface.cockpit.run",
+  "kind": "surface",
+  "title": "Legacy Run 详情",
+  "summary": "展示 Hermes backend 的 RunProjection 与事件证据；它是兼容诊断面，不是系统级 Task authority。",
+  "domain": "task",
+  "purpose": "在 Task 迁移期间下钻 Hermes Card/Run 的原生执行细节。",
+  "route": "/?v=run&run=<opaque-key>",
+  "objects": ["concept.task.hermes-card", "concept.task.run"],
+  "actions": ["action.ui.navigate", "action.ui.reveal-evidence"],
+  "read_authority": "RunProjection",
+  "aliases": ["运行详情"],
+  "tags": ["legacy", "hermes", "detail"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder"],
+  "exposure": "private",
+  "source_refs": ["web/src/components/RunDetail.tsx", "web/src/run-key.ts", "contract/run.ts"],
+  "relations": {"part_of": ["surface.cockpit.runs"]},
+  "last_reconciled": "2026-07-29"
+}

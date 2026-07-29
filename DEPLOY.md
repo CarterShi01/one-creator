@@ -16,9 +16,11 @@
 |---|---|---|
 | `web/`(前端) | 北京机 | `git pull && bash deploy-web.sh` |
 | `panel/` `gateway/` `shared/` `contract/`(后端) | 北京机 | `git pull && docker compose up -d --build` |
+| `semantic/`(系统说明书/页面动作) | 北京机 | `git pull && docker compose up -d --build panel`(镜像构建内置 Catalog `--check`) |
 | 前后端都改了 | 北京机 | `git pull && bash deploy-web.sh && docker compose up -d --build` |
 | `docker-compose.yml` / `.env.example` | 北京机 | 同上,**并对照新 `.env.example` 补 `.env`** |
 | one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator && docker compose restart brain-mcp-orchestrator` |
+| one-creator 的 `docs/handbook/cards/` | 开发机→北京机 | 开发机先构建核心包并同步到 `oc-cockpit/semantic/imports`，两仓分别提交；运行时不从核心机拉静态语义 |
 | one-creator 的 `team/`(手的装备) | 核心机 | 上面那条 + `python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/` |
 | one-creator 的 compose 挂载 | 核心机 | `python3 brain-mcp/tests/selftest_mounts.py` 必须 `0 败`,再 `docker compose up -d ...` |
 
@@ -39,6 +41,7 @@ curl -s https://oc.enjoyapier.cloud/ | grep -o 'assets/[^"]*\.js' | head -3
 ```
 
 > **`dev:false` 每次都要看。** 它若变成 `true`,表示准入退回了开发模式 = 任何人都能读写你的大脑。
+> 同时必须看到 **`semantic.ok:true`**；否则镜像里没有可用的本地系统说明书，Bot 只会降级读快照。
 > `deploy-web.sh` 末尾会比对 `index.html` 的 sha 自证发布生效 —— 那行没打出 `✓ 已发布` 就是没发出去。
 
 **只改文档 / handoff / ADR → 什么都不用跑。**
@@ -162,6 +165,9 @@ docker compose ps                             # ③ 三个都该是 running
 > **一切构建都在容器里** —— 北京机**不需要装宿主 `node`/`npm`**。
 > 少一层宿主依赖,也不用管宿主 Node 版本对不对(实测过:Node 20 跑不了
 > `--experimental-strip-types`,而镜像钉死 Node 24,这类问题在容器里根本不会发生)。
+>
+> Panel build stage 也会执行 Runtime Catalog `--check`。若核心包 lock 或本地卡片生成物漂移，
+> 镜像构建直接失败；回开发机重新同步/构建并提交，**不要在部署机手改 `.gen`**。
 
 > **`deploy` 用户没有免密 sudo 也没关系**:上面三条都不需要 root。
 > 需要 root 的只有 nginx 与证书那一步(见下节),那是一次性的。

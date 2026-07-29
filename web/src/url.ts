@@ -123,6 +123,29 @@ function isNavKey(v: string): v is NavKey {
   return (NAV_KEYS as readonly string[]).includes(v);
 }
 
+export function navigateToView(key: NavKey): void {
+  const params = new URLSearchParams();
+  if (key !== "home") params.set(VIEW_PARAM, key);
+  write(params, false);
+}
+
+export function navigateWithParams(patch: Record<string, string | null>): void {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(patch)) {
+    if (value != null && value !== "") params.set(key, value);
+  }
+  write(params, false);
+}
+
+export function patchCurrentParams(patch: Record<string, string | null>, replace = true): void {
+  const params = new URLSearchParams(window.location.search);
+  for (const [key, value] of Object.entries(patch)) {
+    if (value == null || value === "") params.delete(key);
+    else params.set(key, value);
+  }
+  write(params, replace);
+}
+
 /**
  * 当前视图 —— 切视图是 push(后退回上一个视图),并且**丢掉上一个视图的所有参数**:
  * `q=doctor` 是给基建表用的,带进团队门户只会让人看到一屏空表还不知道为什么。
@@ -133,9 +156,7 @@ export function useView(): [NavKey, (key: NavKey) => void] {
   const view: NavKey = isNavKey(raw) ? raw : "home";
 
   const setView = useCallback((key: NavKey) => {
-    const p = new URLSearchParams();
-    if (key !== "home") p.set(VIEW_PARAM, key);
-    write(p, false);
+    navigateToView(key);
   }, []);
 
   return [view, setView];

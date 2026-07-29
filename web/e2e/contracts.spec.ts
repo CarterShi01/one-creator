@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { selectWorkSource, taskForLegacyRun } from "../src/work-source.js";
+import { createBotRun, transitionBotRun } from "../src/bot/run-machine.js";
+import { parseUiActionCall } from "../../contract/ui-action.js";
 
 test("tasks 键在场时永不混排 Runs,仅 null 才 fallback", () => {
   const runs = [{ title: "legacy run" }] as never;
@@ -13,6 +15,37 @@ test("旧 Run key 不依赖 Runs 数组也能解析到 backend Task", () => {
   ] } } as never;
   expect(taskForLegacyRun([task], "one-creator:312")).toBe(task);
   expect(taskForLegacyRun([task], "../secret:312")).toBeNull();
+});
+
+test("BotRun 只按 consent→effect→observation 推进,终态不回生", () => {
+  const proposal = {
+    id: "ui-navigate-records",
+    label: "帮我操作",
+    description: "前往记录",
+    call: { id: "ui.navigate" as const, params: { view: "records" } },
+  };
+  const waiting = createBotRun(proposal, "2026-07-29T00:00:00Z");
+  expect(waiting.state).toBe("awaiting_consent");
+  const running = transitionBotRun(waiting, { type: "consent", at: "2026-07-29T00:00:01Z" });
+  expect(running.state).toBe("running");
+  const done = transitionBotRun(running, {
+    type: "effect-succeeded",
+    at: "2026-07-29T00:00:02Z",
+    result: { state: "succeeded", action_id: "ui.navigate", observation: "已进入 records" },
+  });
+  expect(done.state).toBe("succeeded");
+  expect(done.steps.map((step) => step.kind)).toEqual(["consent", "effect", "observation"]);
+  expect(transitionBotRun(done, { type: "cancel", at: "2026-07-29T00:00:03Z" })).toEqual(done);
+});
+
+test("UI Action 运行时协议对未知 ID 和畸形参数 fail-closed", () => {
+  expect(parseUiActionCall({ id: "ui.arbitrary", params: { object_ref: "project:one-creator" } })).toBeNull();
+  expect(parseUiActionCall({ id: "ui.navigate", params: { view: 42 } })).toBeNull();
+  expect(parseUiActionCall({ id: "ui.apply-filter", params: { view: "home", key: "act" } })).toBeNull();
+  expect(parseUiActionCall({ id: "ui.navigate", params: { view: "records" } })).toEqual({
+    id: "ui.navigate",
+    params: { view: "records" },
+  });
 });
 
 /**
@@ -168,6 +201,137 @@ test("founder 显式管理基建固定穿透 infra-manager,并携带对象作用
     mode: "infra-manage",
     context: { view: "infra", selection: "infra:core-host" },
   });
+});
+
+test("Bot 建议的导航动作经确认执行并用 URL observation 验证", async ({ page }) => {
+  await page.route("**/api/ask", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: "我可以带你去记录页。",
+        jumps: [],
+        sources_used: ["records"],
+        suggested_actions: [{
+          id: "ui-navigate-records",
+          label: "帮我操作",
+          description: "前往记录",
+          call: { id: "ui.navigate", params: { view: "records" } },
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByLabel("问系统").fill("带我去记录页");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  await page.getByRole("button", { name: "帮我操作" }).click();
+
+  await expect(page).toHaveURL(/v=records/);
+  await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
+  await expect(page.getByText("已进入 records")).toBeVisible();
+});
+
+test("Bot 对象动作先验证快照对象再打开唯一对象页", async ({ page }) => {
+  await page.route("**/api/ask", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: "我可以打开 One-Creator 项目。",
+        jumps: [],
+        sources_used: ["projects"],
+        suggested_actions: [{
+          id: "ui-select-object-project-one-creator",
+          label: "帮我操作",
+          description: "打开 project:one-creator",
+          call: { id: "ui.select-object", params: { object_ref: "project:one-creator" } },
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByLabel("问系统").fill("打开 project:one-creator");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  await page.getByRole("button", { name: "帮我操作" }).click();
+
+  await expect(page).toHaveURL(/v=map.*obj=project%3Aone-creator/);
+  await expect(page.getByRole("heading", { name: "One-Creator" })).toBeVisible();
+  await expect(page.getByText("已打开 project:one-creator")).toBeVisible();
+});
+
+test("Bot 筛选动作只使用页面闭集并验证激活 URL 状态", async ({ page }) => {
+  await page.route("**/api/ask", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: "我可以把收件箱切到该我知道。",
+        jumps: [],
+        sources_used: ["messages"],
+        suggested_actions: [{
+          id: "ui-filter-home-act-know",
+          label: "帮我操作",
+          description: "收件箱只看该我知道",
+          call: { id: "ui.apply-filter", params: { view: "home", key: "act", value: "know" } },
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByLabel("问系统").fill("只看该我知道");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  await page.getByRole("button", { name: "帮我操作" }).click();
+
+  await expect(page).toHaveURL(/act=know/);
+  await expect(page.getByRole("button", { name: /该我知道/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("已应用筛选 act=know")).toBeVisible();
+});
+
+test("Bot 证据动作只处理当前快照已有引用,伪造引用失败", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => undefined },
+    });
+  });
+  await page.route("**/api/ask", async (route) => {
+    const body = route.request().postDataJSON() as { q?: string };
+    const forged = body.q?.includes("伪造") === true;
+    const href = forged ? "repo://one-creator/not-present" : "kanban://one-creator/305";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: "我会先验证证据是否来自当前快照。",
+        jumps: [],
+        sources_used: ["messages"],
+        suggested_actions: [{
+          id: `ui-evidence-${forged ? "forged" : "known"}`,
+          label: "帮我操作",
+          description: `查看 ${href}`,
+          call: { id: "ui.reveal-evidence", params: { href, label: "证据" } },
+        }],
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByLabel("问系统").fill("查看证据 kanban://one-creator/305");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  await page.getByRole("button", { name: "帮我操作" }).click();
+  await expect(page.getByText("已复制证据引用 kanban://one-creator/305")).toBeVisible();
+
+  await page.getByLabel("问系统").fill("查看伪造证据 repo://one-creator/not-present");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  await page.getByRole("button", { name: "帮我操作" }).last().click();
+  await expect(page.getByText("证据引用不在当前裁剪快照中")).toBeVisible();
 });
 
 test("工作项详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {

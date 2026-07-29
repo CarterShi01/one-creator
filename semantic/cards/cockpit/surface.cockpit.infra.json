@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "surface.cockpit.infra",
+  "kind": "surface",
+  "title": "基础设施",
+  "summary": "按 Machine、Hand、机制、硬件和账号查看可调动产能、状态、依赖和恢复入口。",
+  "domain": "infra",
+  "purpose": "回答系统靠什么运行、哪项能力失联、应该到哪里恢复或管理。",
+  "route": "/?v=infra",
+  "objects": ["concept.infra.infra", "concept.infra.machine", "concept.infra.hand", "concept.infra.component"],
+  "actions": ["action.ui.navigate", "action.ui.select-object", "action.ui.apply-filter", "action.infra.manage"],
+  "read_authority": "CockpitSnapshot.infra",
+  "aliases": ["产能", "系统拓扑"],
+  "tags": ["infra", "machine", "hand"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder"],
+  "exposure": "private",
+  "source_refs": ["web/src/components/InfraDomain.tsx", "contract/cockpit.ts"],
+  "relations": {"part_of": ["surface.cockpit.map"]},
+  "last_reconciled": "2026-07-29"
+}

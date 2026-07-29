@@ -251,7 +251,7 @@ export function CommandPalette({
                 className="m-0 border-t border-dashed pt-2.5 text-[11px]"
                 style={{ borderColor: "var(--line)", color: "var(--muted)" }}
               >
-                答案只来自快照 —— 快照是 metadata,不含记忆正文与凭据
+                答案来自本地系统说明书与当前快照；问题显式引用正文时才按授权读取
                 {state.result.sources_used.length > 0 && ` · 用到的源:${state.result.sources_used.join(" · ")}`}
               </p>
             </div>

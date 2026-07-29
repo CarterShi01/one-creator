@@ -49,6 +49,13 @@ import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js
 import type { Intent } from "../../contract/intent.js";
 import { createAskQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
+import type { AskContext } from "../../contract/consult.js";
+import type { SemanticBundle } from "../../contract/semantic.js";
+import { loadSemanticCatalog } from "./semantic/catalog.js";
+import { searchSemanticCatalog } from "./semantic/search.js";
+import { toSemanticBundle } from "./semantic/to-prompt.js";
+import { loadDynamicContext } from "./context/client.js";
+import { proposeUiActions } from "./bot/ui-action.js";
 
 /**
  * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
@@ -168,6 +175,29 @@ async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   return snap;
 }
 
+function localSemantic(
+  principal: Principal,
+  question: string,
+  context?: AskContext,
+): SemanticBundle {
+  try {
+    const catalog = loadSemanticCatalog(principal.kind);
+    return toSemanticBundle(searchSemanticCatalog(catalog, question, context));
+  } catch {
+    return { catalog_revision: "", refs: [], prompt: "", unavailable: true };
+  }
+}
+
+function semanticHealth(): { ok: boolean; revision?: string } {
+  try {
+    const founder = loadSemanticCatalog("founder");
+    loadSemanticCatalog("partner");
+    return { ok: true, revision: founder.revision.slice(0, 12) };
+  } catch {
+    return { ok: false };
+  }
+}
+
 function send(res: ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -255,7 +285,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const path = url.pathname;
 
-  if (path === "/api/health") return send(res, 200, { ok: true, dev: isDev(), login_bypass: config.login.bypass });
+  if (path === "/api/health") {
+    return send(res, 200, {
+      ok: true,
+      dev: isDev(),
+      login_bypass: config.login.bypass,
+      semantic: semanticHealth(),
+    });
+  }
 
   const wantsLogin = principalLoginEnabled(config.login, config.partners);
   let principal = wantsLogin
@@ -377,6 +414,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
 
     const snap = scopeCockpit(await loadCockpit(), principal);
+    const semantic = localSemantic(principal, q, ctx);
+    const dynamic = await loadDynamicContext(principal, q, snap, ctx, TUNNEL);
     try {
       // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
       //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
@@ -384,12 +423,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 403, { error: "partner_scope", detail: "合作伙伴只可使用共享快照快答" });
       }
       const result = principal.kind === "partner"
-        ? await ask(snap, q, undefined, ctx, "snapshot")
-        : await ask(snap, q, runConsult, ctx, mode);
-      if (principal.kind === "partner") return send(res, 200, result);
+        ? await ask(snap, q, undefined, ctx, "snapshot", semantic, dynamic)
+        : await ask(snap, q, runConsult, ctx, mode, semantic, dynamic);
+      const suggestions = proposeUiActions(q, principal);
+      const enriched = suggestions.length ? { ...result, suggested_actions: suggestions } : result;
+      if (principal.kind === "partner") return send(res, 200, enriched);
       if (mode === "infra-manage" && result.consulted?.profile === "infra-manager") cached = null;
-      const audit = await appendAudit(answerRecord(`ask-${randomUUID()}`, result, snap.generated_at, ctx));
-      return send(res, 200, { ...result, audit });
+      const audit = await appendAudit(answerRecord(`ask-${randomUUID()}`, enriched, snap.generated_at, ctx));
+      return send(res, 200, { ...enriched, audit });
     } catch (e) {
       // §6:bot 失败要给兜底跳转,不是白屏
       return send(res, 502, {

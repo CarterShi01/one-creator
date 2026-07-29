@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "surface.cockpit.map",
+  "kind": "surface",
+  "title": "地图",
+  "summary": "把目标、项目、团队和基础设施作为上下文索引并列浏览；不是新的业务层或第二份对象数据。",
+  "domain": "cockpit",
+  "purpose": "从一个对象沿关系跳到相关目标、项目、能力、运行和证据。",
+  "route": "/?v=map&kind=<domain>&obj=<type:id>",
+  "objects": ["concept.goal.area", "concept.goal.goal", "concept.project.project", "concept.team.team", "concept.infra.infra"],
+  "actions": ["action.ui.navigate", "action.ui.select-object"],
+  "read_authority": "CockpitSnapshot resource projections",
+  "aliases": ["资源地图", "对象页"],
+  "tags": ["map", "object"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder", "partner"],
+  "exposure": "scoped",
+  "source_refs": ["web/src/components/MapDomain.tsx", "web/src/components/ResourceObjectPage.tsx", "web/src/resource-object.ts"],
+  "relations": {"part_of": ["surface.system.cockpit"]},
+  "last_reconciled": "2026-07-29"
+}

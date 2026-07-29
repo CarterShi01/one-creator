@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
 import { buildTasks } from "./tasks.js";
-import { ask, consultForMode, contextFor, jumpsFor, parseTriage } from "./ask.js";
+import { ask, consultForMode, contextFor, estimateTokens, jumpsFor, parseTriage } from "./ask.js";
 import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
 import { parseInteractionCandidate, parseRunCandidate } from "./interaction.js";
 import { intentToolCall } from "./intent-tool.js";
@@ -55,6 +55,11 @@ import {
 import { config, envNum, envStr } from "./config.js";
 import type { BrainSnapshot } from "../../contract/snapshot.js";
 import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
+import { loadSemanticCatalog } from "./semantic/catalog.js";
+import { searchSemanticCatalog } from "./semantic/search.js";
+import { toSemanticBundle } from "./semantic/to-prompt.js";
+import { extractDynamicContextRefs } from "./context/client.js";
+import { proposeUiActions } from "./bot/ui-action.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -100,6 +105,61 @@ if (!file) {
 
 const raw = JSON.parse(readFileSync(file, "utf8")) as BrainSnapshot;
 const snap: CockpitSnapshot = project(raw, []);
+
+// 本地 Semantic Catalog:运行时零网络;Partner 目录必须在构建时就没有 private 卡。
+const founderSemantic = loadSemanticCatalog("founder");
+const partnerSemantic = loadSemanticCatalog("partner");
+check("语义目录:Founder 包含核心概念", founderSemantic.byId.has("concept.system.one-creator"));
+check("语义目录:Partner 构造式排除 private 卡",
+  partnerSemantic.cards.every((card) => card.exposure !== "private" && card.audiences.includes("partner")));
+const goalSearch = searchSemanticCatalog(founderSemantic, "Area 和 Goal 有什么区别?", { view: "goals" });
+check("语义检索:中英文问题召回 Area+Goal",
+  goalSearch.cards.some((card) => card.id === "concept.goal.area")
+  && goalSearch.cards.some((card) => card.id === "concept.goal.goal"));
+const goalBundle = toSemanticBundle(goalSearch);
+check("语义 prompt:最多六卡且不超过 6000 字节",
+  goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
+check("token 估算:中文与 ASCII 都返回正数", estimateTokens("目标 Goal") > 0);
+check("正文引用:只提取闭集稳定 ref 并去重",
+  JSON.stringify(extractDynamicContextRefs(
+    "读 memory://project/one-creator 和 artifact://task-1/report；再读 memory://project/one-creator，不读 https://evil.test/x",
+  )) === JSON.stringify(["memory://project/one-creator", "artifact://task-1/report"]));
+{
+  const scopedProject: CockpitSnapshot = {
+    ...snap,
+    projects: [{ key: "os", label: "OS", projects: [{
+      slug: "one-creator", title: "One-Creator", category: "os", substrate: "t2",
+      running: 0, blocked: 0, ready: 0,
+      memory_ref: { label: "项目记忆", href: "memory://one-creator" },
+    }] }],
+  };
+  check("正文引用:项目对象页自然语言推导已裁剪 memory_ref",
+    extractDynamicContextRefs("总结这份项目记忆", scopedProject,
+      { view: "projects", selection: "project:one-creator" })[0] === "memory://one-creator");
+  const taskBase = snap.tasks?.[0];
+  const taskWithArtifact = taskBase ? {
+    ...taskBase,
+    artifacts: [{ label: "Artifact body", href: `artifact://${taskBase.id}/report` }],
+  } : null;
+  const artifactSnapshot: CockpitSnapshot = taskWithArtifact ? { ...snap, tasks: [taskWithArtifact] } : snap;
+  check("正文引用:Task 详情自然语言推导已裁剪 Artifact refs",
+    taskWithArtifact == null || extractDynamicContextRefs("展开交付物正文", artifactSnapshot,
+      { view: "task", selection: taskWithArtifact.id }).includes(taskWithArtifact.artifacts[0].href));
+}
+check("UI Action:普通解释不产生页面动作",
+  proposeUiActions("项目和目标有什么区别", { kind: "founder", id: "founder" }).length === 0);
+{
+  const proposal = proposeUiActions("带我去记录页", { kind: "founder", id: "founder" })[0];
+  check("UI Action:Founder 导航意图编译成闭集 view",
+    proposal?.call.id === "ui.navigate" && proposal.call.params.view === "records");
+}
+check("UI Action:typed object 只产生 select-object",
+  proposeUiActions("打开 project:one-creator", { kind: "founder", id: "founder" })[0]?.call.id === "ui.select-object");
+check("UI Action:Partner 不能被导航到私域 Team",
+  proposeUiActions("带我去团队页", { kind: "partner", id: "partner", projects: ["one-creator"] }).length === 0);
+check("UI Action:Partner 仅可打开项目对象",
+  proposeUiActions("打开 goal:first-3-users", { kind: "partner", id: "partner", projects: ["one-creator"] }).length === 0
+  && proposeUiActions("打开 project:one-creator", { kind: "partner", id: "partner", projects: ["one-creator"] }).length === 1);
 
 // P6 partner projection: authorization is server-side construction, never frontend hiding.
 {
@@ -764,6 +824,9 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
 {
   const seen: { auth?: string; body?: Record<string, unknown> } = {};
   let reply = "先看 critical 那条,证据在快照里。";
+  let providerUsage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | undefined = {
+    prompt_tokens: 321, completion_tokens: 23, total_tokens: 344,
+  };
 
   const stub = createServer((req, res) => {
     let raw = "";
@@ -772,7 +835,7 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
       seen.auth = req.headers.authorization;
       seen.body = JSON.parse(raw) as Record<string, unknown>;
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
+      res.end(JSON.stringify({ choices: [{ message: { content: reply } }], ...(providerUsage ? { usage: providerUsage } : {}) }));
     });
   });
 
@@ -784,12 +847,35 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   config.llm.apiKey = "stub-key-not-a-real-credential";
 
   try {
-    const out = await ask(snap, "现在最该处理什么?");
+    const semantic = toSemanticBundle(searchSemanticCatalog(founderSemantic, "现在最该处理什么?", { view: "home" }));
+    const dynamic = {
+      refs: [{ ref: "memory://project/one-creator", content_type: "text/markdown" }],
+      prompt: "# 动态正文上下文\n<<<DYNAMIC_CONTEXT\nprivate body only in current prompt\nDYNAMIC_CONTEXT\n<<<END_DYNAMIC_CONTEXT>>>",
+    };
+    const out = await ask(snap, "现在最该处理什么?", undefined, { view: "home" }, "snapshot", semantic, dynamic);
     check("ask:返回非空答案", out.answer === reply);
     check("ask:带上 Bearer 凭据", seen.auth === "Bearer stub-key-not-a-real-credential");
     check("ask:设了 max_tokens(成本闸)", seen.body?.max_tokens === config.llm.maxAnswerTokens);
     check("ask:不开流式(契约是一次性 JSON)", seen.body?.stream === false);
     check("ask:sources_used 只列活着的源", out.sources_used.every((k) => snap.sources[k]?.ok));
+    check("ask:返回语义来源与目录 revision",
+      (out.semantic_refs?.length ?? 0) > 0 && out.catalog_revision === founderSemantic.revision);
+    const sent = JSON.stringify(seen.body?.messages ?? []);
+    check("ask:本地语义卡进入 prompt", sent.includes("系统语义说明书") && sent.includes("surface.cockpit.home"));
+    check("ask:授权动态正文只进入当前 prompt", sent.includes("private body only in current prompt"));
+    check("ask:浏览器只收正文 provenance,不收 body",
+      out.dynamic_context?.[0]?.ref === "memory://project/one-creator"
+      && !JSON.stringify(out.dynamic_context).includes("private body only"));
+    check("ask:Record 保持 metadata-only",
+      !JSON.stringify(answerRecord("ask-dynamic", out, snap.generated_at)).includes("private body only"));
+    check("ask:优先使用 provider token usage",
+      out.llm_usage?.source === "provider" && out.llm_usage.total_tokens === 344 && out.llm_usage.calls === 1);
+
+    providerUsage = undefined;
+    reply = "估算 usage 的回答";
+    const estimated = await ask(snap, "估算这次 token", undefined, undefined, "snapshot", semantic);
+    check("ask:provider 不回 usage 时明确标 estimated",
+      estimated.llm_usage?.source === "estimated" && (estimated.llm_usage.total_tokens ?? 0) > 0);
 
     reply = "   ";
     let threw = false;

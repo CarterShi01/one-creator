@@ -14,6 +14,9 @@ import { RouteCard } from "./RouteCard";
 import { RunDraft } from "./RunDraft";
 import { RunReceipt } from "./RunReceipt";
 import { AuditStatusView } from "./AuditStatus";
+import type { BotRun } from "../../../contract/bot-run";
+import type { UiActionCall, UiActionProposal, UiActionResult } from "../../../contract/ui-action";
+import { createBotRun, transitionBotRun } from "../bot/run-machine";
 
 /**
  * 常驻对话栏 —— shell 级右侧栏,跨全部频道常驻(2026-07-27 裁决)。
@@ -65,6 +68,7 @@ interface Turn {
   interaction?: InteractionResult;
   receipt?: ChangeReceiptData;
   runReceipt?: RunReceiptData;
+  botRun?: BotRun;
 }
 
 function messageFor(err: unknown): string {
@@ -91,7 +95,11 @@ function saveTurns(turns: Turn[]): Turn[] {
   let kept = turns.slice(-MAX_TURNS);
   while (kept.length > 1 && JSON.stringify(kept).length > MAX_BYTES) kept = kept.slice(1);
   try {
-    sessionStorage.setItem(STORE_KEY, JSON.stringify(kept));
+    const persisted = kept.map((turn) => turn.botRun
+      && (turn.botRun.state === "awaiting_consent" || turn.botRun.state === "running")
+      ? { ...turn, botRun: undefined }
+      : turn);
+    sessionStorage.setItem(STORE_KEY, JSON.stringify(persisted));
   } catch {
     /* 存不下不影响本次对话 */
   }
@@ -105,6 +113,7 @@ export function ChatRail({
   selection,
   focusToken,
   onRecordWritten,
+  onUiAction,
   readOnly = false,
 }: {
   open: boolean;
@@ -116,6 +125,7 @@ export function ChatRail({
   /** 变一次就把焦点搬进输入框(⌘K 用)。 */
   focusToken: number;
   onRecordWritten?: () => void;
+  onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
   readOnly?: boolean;
 }) {
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
@@ -223,6 +233,16 @@ export function ChatRail({
       saveTurns(prev.map((turn, turnIndex) => (turnIndex === index ? { ...turn, runReceipt: receipt } : turn))),
     );
     return receipt;
+  }
+
+  async function applySuggestedAction(index: number, proposal: UiActionProposal): Promise<void> {
+    let run = transitionBotRun(createBotRun(proposal), { type: "consent", at: new Date().toISOString() });
+    setTurns((prev) => saveTurns(prev.map((turn, turnIndex) => turnIndex === index ? { ...turn, botRun: run } : turn)));
+    const result = await onUiAction(proposal.call);
+    run = transitionBotRun(run, result.state === "succeeded"
+      ? { type: "effect-succeeded", at: new Date().toISOString(), result }
+      : { type: "effect-failed", at: new Date().toISOString(), result });
+    setTurns((prev) => saveTurns(prev.map((turn, turnIndex) => turnIndex === index ? { ...turn, botRun: run } : turn)));
   }
 
   function updateAudit(index: number, field: "answer" | "change" | "run", audit: AuditStatus) {
@@ -353,6 +373,49 @@ export function ChatRail({
                   与"只读快照"的证据边界完全不同,混在一起读会高估或低估它。
                 */}
                 <AnswerProvenance result={turn.a} />
+                {(turn.a.semantic_refs?.length || turn.a.dynamic_context?.length) && (
+                  <details className="mt-1 text-[11px]" style={{ color: "var(--muted)" }}>
+                    <summary className="cursor-pointer">本条依据</summary>
+                    <div className="mt-1 grid gap-1">
+                      {turn.a.semantic_refs?.map((ref) => (
+                        <div key={ref.id}>
+                          <span className="mono" style={{ color: "var(--accent)" }}>{ref.id}</span>
+                          <span> · {ref.title} · {ref.implementation_status}/{ref.deployment_status}</span>
+                        </div>
+                      ))}
+                      {turn.a.dynamic_context?.map((ref) => (
+                        <div key={ref.ref}>
+                          <span className="mono" style={{ color: "var(--accent)" }}>{ref.ref}</span>
+                          {ref.truncated && <span> · 已截断</span>}
+                          {(ref.unresolved_ref_count ?? 0) > 0 && <span> · 含未解析外部引用</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                {(turn.a.suggested_actions?.length ?? 0) > 0 && !turn.botRun && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {turn.a.suggested_actions?.map((proposal) => (
+                      <button
+                        key={proposal.id}
+                        type="button"
+                        className="oc-btn"
+                        title={proposal.description}
+                        onClick={() => void applySuggestedAction(index, proposal)}
+                      >
+                        {proposal.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {turn.botRun && (
+                  <p
+                    className="m-0 mt-1 text-[11px]"
+                    style={{ color: turn.botRun.state === "failed" ? "var(--warn)" : "var(--muted)" }}
+                  >
+                    {turn.botRun.state === "running" ? "正在操作页面…" : turn.botRun.result?.observation ?? turn.botRun.state}
+                  </p>
+                )}
                 <AuditStatusView audit={turn.a.audit} onChange={(audit) => updateAudit(index, "answer", audit)} />
                 {!readOnly && <div className="mt-1 flex flex-wrap gap-1.5">
                   {!turn.a.consulted && (

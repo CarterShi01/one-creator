@@ -32,6 +32,7 @@ import {
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
 import { selectWorkSource, taskForLegacyRun } from "../work-source";
+import { executeUiAction } from "../actions/registry";
 
 /**
  * CockpitShell:CSS grid 外壳,顶栏 + 左栏(220px)+ 主区 + **常驻对话栏**。
@@ -298,6 +299,7 @@ export function Shell({
             || (active === "run" ? taskFromLegacyRun?.id ?? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
+          onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
           readOnly={partner}
         />
       </div>

@@ -9,6 +9,9 @@ import type {
   ProjectCreateResponse,
 } from "../../contract/creation";
 import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contract/work-item";
+import type { DynamicContextRef } from "../../contract/context";
+import type { LlmUsage, SemanticRef } from "../../contract/semantic";
+import type { UiActionProposal } from "../../contract/ui-action";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -109,6 +112,13 @@ export interface AskResult {
   answer: string;
   jumps: { label: string; href: string }[];
   sources_used: string[];
+  semantic_refs?: SemanticRef[];
+  catalog_revision?: string;
+  semantic_fallback?: boolean;
+  dynamic_context?: DynamicContextRef[];
+  context_fallback?: boolean;
+  llm_usage?: LlmUsage;
+  suggested_actions?: UiActionProposal[];
   /** 走了咨询路时带上 —— 前端据此显示"这条是 <profile> 回答的"。 */
   consulted?: { profile: string; task: string; elapsed_ms?: number; truncated?: boolean };
   /** 分诊器输出不可信 / 过不了闸时降级为直答的标记。 */

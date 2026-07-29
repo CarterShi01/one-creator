@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "surface.cockpit.goals",
+  "kind": "surface",
+  "title": "目标",
+  "summary": "在同一频道区分永续 Area 与有终点 Goal，并显示配额错配、到期和无项目承接等 gap。",
+  "domain": "goal",
+  "purpose": "回答注意力为什么存在、这一阶段要达成什么、哪些目标缺落地。",
+  "route": "/?v=goals",
+  "objects": ["concept.goal.area", "concept.goal.goal"],
+  "actions": ["action.ui.navigate", "action.ui.select-object", "action.ui.apply-filter", "action.intent.compile-change"],
+  "read_authority": "CockpitSnapshot.areas/goals",
+  "aliases": ["领域与目标"],
+  "tags": ["area", "goal"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder", "partner"],
+  "exposure": "scoped",
+  "source_refs": ["web/src/components/GoalDomain.tsx", "contract/cockpit.ts"],
+  "relations": {"part_of": ["surface.cockpit.map"]},
+  "last_reconciled": "2026-07-29"
+}

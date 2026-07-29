@@ -8,7 +8,9 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 
 ## 它是什么 / 不是什么
 
-- **是**:面板的取数与意图受理。经隧道向私域大脑要 `CockpitSnapshot`(§3)。
+- **是**:面板的取数、语义解释与意图受理。本地加载随镜像发布的 Runtime Semantic Catalog；
+  经隧道向私域大脑要 `CockpitSnapshot`，并仅在问题显式携带稳定引用时按权读取
+  Memory/runlog/Artifact 正文。
   隧道断了就 **503**—— 不再有 bus 兜底(ADR 0072 终态):陈数据对一台做决策的面板比报错危险。
 - **不是**:真相源,也不是**第二道闸**。它不持有数据、不做裁决;
   意图一律转成私域工具调用,准入与校验都由私域说了算,拒绝理由原样透传(ADR-0072)。
@@ -20,7 +22,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 | | | |
 |---|---|---|
 | `GET /api/cockpit` | → `CockpitSnapshot` | 经隧道向私域要;`?refresh=1` 跳过 60s 缓存 |
-| `POST /api/ask` | `{q}` → `{answer, jumps, sources_used}` | 只吃已取到的快照 + 公网 LLM,**ask 本身不发起对私域的调用** |
+| `POST /api/ask` | `{q}` → `{answer, jumps, semantic_refs, dynamic_context, llm_usage}` | 本地目录 + 当前快照 + 公网 LLM；显式正文 ref 才按需调用私域 `context_read` |
 | `POST /api/intent` | `{target, op, slug, content, …}` → `{id, state:"applied", result}` | 收 memory/team/project;经隧道即时生效,私域拒绝则 422 透传理由 |
 | `GET /api/health` | 探活,免准入 | 供 doctor / nginx 用 |
 | `GET /api/me` | → `{login_required, authed, user, principal}` | 免准入;partner scope 不回浏览器 |
@@ -61,6 +63,7 @@ ADR-0064 定的**一机两服务**里的第一个(另一个是 `gateway/`)。两
 | `OC_COOKIE_SECURE` | 开 | 置 `0` 才去掉 `Secure`。**只该发生在本机 http 调试**;公网去掉 = 密码明文过网 |
 | `OC_LOGIN_BYPASS` | 关 | 置 `1` 关掉登录鉴权(**测试环境专用**)。只认恰好等于 `1` |
 | `OC_PARTNER_USERS` | 空 | JSON 数组:`[{"id":"alice","password":"...","projects":["shared-project"]}]`;最多 20 账号,启动时严格校验 |
+| `OC_SEMANTIC_CATALOG_DIR` | 自动探测 `semantic/.gen` | 本地语义目录覆盖路径；生产镜像无需设置 |
 
 ### Partner scope(P6)
 
@@ -137,6 +140,27 @@ Fixture 只供 Playwright 自动化回归(`dev:vite + VITE_OC_OFFLINE=1`),不用
 
 窗口是"首次请求锚定的 24 小时",不是自然日 —— 账单关心的是"任意 24 小时内不超过 N",与时区无关。
 纯内存、进程重启清零:重启不是攻击者能触发的动作,而日闸防的是**持续**消耗。
+
+### 本地语义目录与动态正文
+
+系统概念和后台 trace 的权威在 `one-creator`，但普通问答不运行时穿透核心机。发布前由
+`semantic/scripts/sync-core.mjs` 导入带 revision/hash 的核心包，再与 Cockpit 页面/UI Action 卡合并；
+Panel 镜像构建会执行 `node semantic/scripts/build.mjs --check`，生成物漂移则拒绝构建。
+
+```bash
+node semantic/scripts/sync-core.mjs ../one-creator/docs/handbook/.gen/cockpit-core.v1.json
+node semantic/scripts/build.mjs
+npm --prefix panel run semantic:eval
+```
+
+Memory/runlog/Artifact 正文不烘进静态目录，但它们是正常 Bot 数据。问题中显式出现稳定 ref 时，
+Panel 从已认证会话构造 audience/Project refs 后调 Cockpit-only `context_read`；核心机再与进程 scope、Partner
+项目的 public exposure 和对象 authority 求交，Panel 按 12KB 总预算定界。浏览器只收到 ref、内容类型、
+截断标记和未解析引用数量；正文及未解析 URL 原文不进 Records、Catalog、BotRun 或 sessionStorage。
+当前 Brain 身份是进程级，故 Panel 是终端用户认证边界；核心负责继续收窄委派范围，不独立重验登录会话。
+
+`GET /api/health` 返回 `semantic:{ok,revision}`。`ok:false` 时 Panel 仍可从快照降级回答，但系统含义不完整，
+生产发布不得把这一状态当健康完成。
 
 准入的**权威清单在私域**:`brain-mcp/gate/admission.py` 生成/保存 hash,
 panel 经隧道 `GET /admission` 读取。本服务只拿 hash 比对—— **公网机被攻陷也拿不到可用 key**。

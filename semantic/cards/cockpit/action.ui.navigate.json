@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "action.ui.navigate",
+  "kind": "action",
+  "title": "导航到 Cockpit 工作面",
+  "summary": "通过受控 NavKey 与稳定对象引用改变当前 URL 视图；不接受任意 URL、selector 或 JavaScript。",
+  "domain": "cockpit",
+  "effect": "navigate",
+  "intent_examples": ["带我去项目页", "打开这条 Task", "返回收件箱"],
+  "inputs": {
+    "view": {"type": "enum", "required": true},
+    "selection": {"type": "string", "required": false}
+  },
+  "permissions": {"founder": "allow", "partner": "allow_scoped"},
+  "confirmation": "run_consent",
+  "executor": {"type": "ui_action", "binding": "ui.navigate"},
+  "success_predicate": {"type": "view_state", "assertion": "current_view_and_selection_match_request"},
+  "failure_recovery": "保持原视图并返回无法解析的 view/selection。",
+  "aliases": ["带我去", "打开页面"],
+  "tags": ["navigation", "url"],
+  "implementation_status": "verified",
+  "deployment_status": "not_deployed",
+  "audiences": ["founder", "partner"],
+  "exposure": "scoped",
+  "source_refs": ["web/src/nav.ts", "web/src/url.ts"],
+  "relations": {"runs_on": ["surface.system.cockpit"]},
+  "last_reconciled": "2026-07-29"
+}

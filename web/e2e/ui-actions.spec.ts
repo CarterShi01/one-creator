@@ -1,0 +1,93 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { UiActionCall } from "../../contract/ui-action.js";
+
+async function installProposal(page: Page, call: UiActionCall, description: string): Promise<void> {
+  await page.route("**/api/ask", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        answer: `准备执行:${description}`,
+        jumps: [],
+        sources_used: ["fixture"],
+        suggested_actions: [{
+          id: `case-${call.id}-${description}`.replaceAll(/[^a-zA-Z0-9._-]/g, "-"),
+          label: "帮我操作",
+          description,
+          call,
+        }],
+      }),
+    });
+  });
+}
+
+async function askAndRun(page: Page, question: string): Promise<void> {
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByLabel("问系统").fill(question);
+  await page.getByRole("button", { name: "问", exact: true }).click();
+  await page.getByRole("button", { name: "帮我操作" }).click();
+}
+
+const navigationCases = [
+  { view: "home", start: "/?v=projects" },
+  { view: "runs", start: "/" },
+  { view: "records", start: "/" },
+  { view: "map", start: "/" },
+  { view: "goals", start: "/" },
+  { view: "projects", start: "/" },
+  { view: "team", start: "/" },
+  { view: "infra", start: "/" },
+  { view: "onboarding", start: "/" },
+] as const;
+
+for (const item of navigationCases) {
+  test(`UI Action 导航并验证 ${item.view}`, async ({ page }) => {
+    await installProposal(page, { id: "ui.navigate", params: { view: item.view } }, `前往 ${item.view}`);
+    await page.goto(item.start);
+    await askAndRun(page, `前往 ${item.view}`);
+    const expected = item.view === "home" ? new RegExp("/$") : new RegExp(`v=${item.view}`);
+    await expect(page).toHaveURL(expected);
+    await expect(page.getByText(`已进入 ${item.view}`)).toBeVisible();
+  });
+}
+
+const objectCases = [
+  { ref: "area:venture", heading: "创业变现" },
+  { ref: "goal:first-3-users", heading: "拿到 3 个外部真实用户" },
+  { ref: "project:one-creator", heading: "One-Creator" },
+  { ref: "role:cto", heading: "cto" },
+  { ref: "team-resource:github", heading: "github" },
+  { ref: "infra:core-host", heading: "Core Ubuntu Host" },
+] as const;
+
+for (const item of objectCases) {
+  test(`UI Action 打开并验证对象 ${item.ref}`, async ({ page }) => {
+    await installProposal(page, { id: "ui.select-object", params: { object_ref: item.ref } }, `打开 ${item.ref}`);
+    await page.goto("/");
+    await askAndRun(page, `打开 ${item.ref}`);
+    await expect(page).toHaveURL(new RegExp(`obj=${encodeURIComponent(item.ref).replaceAll("%", "%")}`));
+    await expect(page.getByRole("heading", { name: item.heading, exact: true })).toBeVisible();
+    await expect(page.getByText(`已打开 ${item.ref}`)).toBeVisible();
+  });
+}
+
+const filterCases = [
+  { start: "/", view: "home", key: "act", value: "know" },
+  { start: "/", view: "home", key: "f", value: "infra" },
+  { start: "/?v=projects", view: "projects", key: "dim", value: "area" },
+  { start: "/?v=team", view: "team", key: "lens", value: "health" },
+  { start: "/?v=infra", view: "infra", key: "axis", value: "gap" },
+] as const;
+
+for (const item of filterCases) {
+  test(`UI Action 应用并验证筛选 ${item.view}.${item.key}=${item.value}`, async ({ page }) => {
+    await installProposal(page, {
+      id: "ui.apply-filter",
+      params: { view: item.view, key: item.key, value: item.value },
+    }, `筛选 ${item.key}=${item.value}`);
+    await page.goto(item.start);
+    await askAndRun(page, `筛选 ${item.key}=${item.value}`);
+    await expect(page).toHaveURL(new RegExp(`${item.key}=${item.value}`));
+    await expect(page.getByText(`已应用筛选 ${item.key}=${item.value}`)).toBeVisible();
+  });
+}

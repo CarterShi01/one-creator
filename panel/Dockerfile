@@ -15,7 +15,9 @@ RUN cd panel && npm ci
 # panel 的 tsconfig include 了 ../contract 与 ../shared,两个都得在
 COPY contract ./contract
 COPY shared ./shared
+COPY semantic ./semantic
 COPY panel ./panel
+RUN node semantic/scripts/build.mjs --check
 RUN cd panel && npm run build
 
 FROM node:24-alpine
@@ -24,6 +26,8 @@ ENV NODE_ENV=production
 
 # 同 gateway:零运行时依赖(只用 node: 内置),运行层不需要 node_modules
 COPY --from=build /src/panel/dist ./dist
+# 静态语义包随镜像发布；普通 Bot 解释运行时不挂载/回连 one-creator。
+COPY --from=build /src/semantic/.gen ./semantic/.gen
 
 USER node
 EXPOSE 8787

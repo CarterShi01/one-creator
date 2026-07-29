@@ -12,6 +12,7 @@ import { signInteraction, verifyInteractionSignature } from "./interaction-signa
 const RETRY_DOMAIN = { kind: "record-retry", version: 1 };
 const RECORD_SCHEMES = new Set([
   "snapshot", "profile", "intent", "kanban", "repo", "brain-mcp", "memory", "records",
+  "semantic", "runlog", "artifact",
 ]);
 const RECORD_SOURCE = /^records:\/\/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -57,7 +58,12 @@ export function answerRecord(
     actor: managed ? result.consulted?.profile ?? "cockpit" : "cockpit",
     target_refs: [target],
     outcome: managed ? "applied" : result.triage_fallback ? "degraded" : "answered",
-    evidence_refs: recordRefs([authority, ...result.jumps.map((ref) => ref.href)]),
+    evidence_refs: recordRefs([
+      authority,
+      ...(result.semantic_refs ?? []).map((ref) => `semantic://${ref.id}`),
+      ...(result.dynamic_context ?? []).map((ref) => ref.ref),
+      ...result.jumps.map((ref) => ref.href),
+    ]),
   };
 }
 

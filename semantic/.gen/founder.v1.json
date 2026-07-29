@@ -1,0 +1,2935 @@
+{
+  "audience": "founder",
+  "cards": [
+    {
+      "aliases": [
+        "快答",
+        "解释系统"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "confirmation": "none",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "effect": "explain",
+      "executor": {
+        "binding": "bot.answer",
+        "type": "panel_use_case"
+      },
+      "exposure": "public",
+      "failure_recovery": "本地目录不可用时明确降级为 snapshot-only；核心机不可达时仍保留静态解释。",
+      "id": "action.cockpit.ask",
+      "implementation_status": "verified",
+      "inputs": {
+        "context": {
+          "required": false,
+          "type": "object"
+        },
+        "question": {
+          "max_chars": 500,
+          "required": true,
+          "type": "string"
+        }
+      },
+      "intent_examples": [
+        "这是什么",
+        "这块现在怎么样",
+        "应该去哪里处理"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "allow_scoped"
+      },
+      "relations": {
+        "runs_on": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "docs/design/cockpit-consult-plane.md"
+      ],
+      "source_repo": "one-creator",
+      "success_predicate": {
+        "assertion": "answer_has_explicit_provenance_and_only_scoped_refs",
+        "type": "response_contract"
+      },
+      "summary": "依据本地语义目录与当前裁剪快照解释系统、页面、对象、状态和入口；需要正文或领域判断时再显式穿透。",
+      "tags": [
+        "ask",
+        "explain"
+      ],
+      "title": "问系统"
+    },
+    {
+      "aliases": [
+        "正文读取",
+        "展开上下文"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "confirmation": "none",
+      "deployment_status": "not_deployed",
+      "domain": "memory",
+      "effect": "read",
+      "executor": {
+        "binding": "context_read",
+        "type": "brain_context_reader"
+      },
+      "exposure": "scoped",
+      "failure_recovery": "核心机不可达或引用无权时不返回正文，基础语义解释继续可用。",
+      "id": "action.context.read",
+      "implementation_status": "verified",
+      "inputs": {
+        "byte_budget": {
+          "maximum": 24000,
+          "required": true,
+          "type": "integer"
+        },
+        "refs": {
+          "max_items": 8,
+          "required": true,
+          "type": "array"
+        }
+      },
+      "intent_examples": [
+        "读取这条项目记忆",
+        "查看这个交付物正文",
+        "展开这次运行记录"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "allow_scoped"
+      },
+      "relations": {
+        "reads": [
+          "concept.memory.memory",
+          "concept.memory.runlog",
+          "concept.memory.artifact"
+        ],
+        "supports": [
+          "action.cockpit.ask"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "brain-mcp/intent/serve/recall_api.py",
+        "brain-mcp/native/context/context_reader.py",
+        "brain-mcp/tests/selftest_context_read.py"
+      ],
+      "source_repo": "one-creator",
+      "success_predicate": {
+        "assertion": "every_returned_ref_is_authorized_and_content_is_within_budget",
+        "type": "response_contract"
+      },
+      "summary": "根据稳定引用读取 Panel 已鉴权接收者委派范围内的正文；核心再与项目 exposure、对象 authority 和本轮预算求交。",
+      "tags": [
+        "memory",
+        "artifact",
+        "runlog"
+      ],
+      "title": "读取动态正文上下文"
+    },
+    {
+      "aliases": [
+        "创建向导"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "none",
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "effect": "draft",
+      "executor": {
+        "binding": "creation.step",
+        "type": "panel_use_case"
+      },
+      "exposure": "private",
+      "failure_recovery": "缺值继续追问；非法 option 或未知字段拒绝。",
+      "id": "action.creation.step",
+      "implementation_status": "verified",
+      "inputs": {
+        "draft": {
+          "required": true,
+          "type": "object"
+        },
+        "kind": {
+          "required": true,
+          "type": "enum"
+        }
+      },
+      "intent_examples": [
+        "继续创建这个项目",
+        "回答创建向导的问题"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/creation.ts",
+        "contract/creation.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "draft_only_contains_authority_backed_fields",
+        "type": "response_contract"
+      },
+      "summary": "在 WorkItem/Project 创建过程中只补当前可确定字段；选项必须来自 authority 快照，LLM 不得发明 ref。",
+      "tags": [
+        "creation",
+        "draft"
+      ],
+      "title": "推进创建向导"
+    },
+    {
+      "aliases": [
+        "管理基建"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "run_consent",
+      "deployment_status": "unknown",
+      "domain": "infra",
+      "effect": "write",
+      "executor": {
+        "binding": "infra-manager/manage",
+        "type": "profile"
+      },
+      "exposure": "private",
+      "failure_recovery": "profile 失败或超时时明确未完成，不降级成写入成功。",
+      "id": "action.infra.manage",
+      "implementation_status": "verified",
+      "inputs": {
+        "infra_ref": {
+          "required": false,
+          "type": "string"
+        },
+        "verbatim": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "intent_examples": [
+        "管理这台机器",
+        "更新这项恢复声明"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "runs_on": [
+          "surface.cockpit.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/ask.ts",
+        "panel/src/consult.ts",
+        "contract/consult.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "infra_snapshot_refreshes_with_expected_declared_state",
+        "type": "authority_read_back"
+      },
+      "summary": "Founder 显式选择后调用 infra-manager；普通自动分诊不能把问答升级成基建写操作。",
+      "tags": [
+        "infra",
+        "profile",
+        "write"
+      ],
+      "title": "管理基础设施声明"
+    },
+    {
+      "aliases": [
+        "生成变更草案"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "none",
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "effect": "draft",
+      "executor": {
+        "binding": "interaction.compile",
+        "type": "panel_use_case"
+      },
+      "exposure": "private",
+      "failure_recovery": "未知字段或缺关键值时拒绝/追问，不猜 slug、scope 或 success。",
+      "id": "action.intent.compile-change",
+      "implementation_status": "verified",
+      "inputs": {
+        "context": {
+          "required": false,
+          "type": "object"
+        },
+        "utterance": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "intent_examples": [
+        "更新这个目标",
+        "创建一个领域",
+        "记住这条结论"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "followed_by": [
+          "action.intent.confirm-change"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/interaction.ts",
+        "contract/interaction.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "result_is_change_draft_clarify_or_rejected",
+        "type": "response_contract"
+      },
+      "summary": "把 Founder 原话编译成闭集 IntentProposal，经确定性 validator 生成可审 preview；此步不写入 authority。",
+      "tags": [
+        "intent",
+        "draft"
+      ],
+      "title": "编译声明变更草案"
+    },
+    {
+      "aliases": [
+        "应用变更"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "draft_confirmation",
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "effect": "write",
+      "executor": {
+        "binding": "interaction.confirm",
+        "type": "panel_business_adapter"
+      },
+      "exposure": "private",
+      "failure_recovery": "签名失效或草案变化时要求重新生成；私域拒绝不改写为成功。",
+      "id": "action.intent.confirm-change",
+      "implementation_status": "verified",
+      "inputs": {
+        "confirmation_token": {
+          "required": true,
+          "type": "string"
+        },
+        "proposal": {
+          "required": true,
+          "type": "object"
+        }
+      },
+      "intent_examples": [
+        "确认应用这份草案"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "requires": [
+          "action.intent.compile-change"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/server.ts",
+        "panel/src/interaction-signature.ts",
+        "panel/src/intents.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "receipt_is_applied_and_target_ref_resolves_to_new_values",
+        "type": "authority_read_back"
+      },
+      "summary": "验证 HMAC 绑定的 command+proposal，重新运行 Panel 与私域 validator，写入 authority 并返回 ChangeReceipt。",
+      "tags": [
+        "intent",
+        "write",
+        "receipt"
+      ],
+      "title": "确认声明变更"
+    },
+    {
+      "aliases": [
+        "新建项目"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "draft_confirmation",
+      "deployment_status": "unknown",
+      "domain": "project",
+      "effect": "write",
+      "executor": {
+        "binding": "project.create",
+        "type": "panel_business_adapter"
+      },
+      "exposure": "private",
+      "failure_recovery": "已存在、无效 Area/Goal 或 authority 拒绝时不写任何本地真相。",
+      "id": "action.project.create",
+      "implementation_status": "verified",
+      "inputs": {
+        "draft": {
+          "required": true,
+          "type": "object"
+        }
+      },
+      "intent_examples": [
+        "创建这个项目"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "creates": [
+          "concept.project.project"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/creation.ts",
+        "panel/src/server.ts",
+        "contract/creation.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "project_ref_resolves_and_declared_fields_match",
+        "type": "authority_read_back"
+      },
+      "summary": "校验 slug、Area、Goal、category 和 division 后复用 project intent authority 创建声明，不覆盖既有项目。",
+      "tags": [
+        "project",
+        "create"
+      ],
+      "title": "创建 Project"
+    },
+    {
+      "aliases": [
+        "重试审计"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "none",
+      "deployment_status": "unknown",
+      "domain": "task",
+      "effect": "write",
+      "executor": {
+        "binding": "record.retry",
+        "type": "panel_business_adapter"
+      },
+      "exposure": "private",
+      "failure_recovery": "签名不匹配时拒绝并要求从原回执重试。",
+      "id": "action.record.retry",
+      "implementation_status": "verified",
+      "inputs": {
+        "record": {
+          "required": true,
+          "type": "object"
+        },
+        "retry_token": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "intent_examples": [
+        "重试保存这条回执"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "writes": [
+          "concept.task.record"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/records.ts",
+        "panel/src/server.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "audit_state_is_recorded_or_same_pending_receipt_id",
+        "type": "response_contract"
+      },
+      "summary": "仅重试 Panel 进程签名绑定的精确 metadata Record；不能借重试端点代写任意审计内容。",
+      "tags": [
+        "record",
+        "retry"
+      ],
+      "title": "重试记录回执"
+    },
+    {
+      "aliases": [
+        "派发草案"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "none",
+      "deployment_status": "unknown",
+      "domain": "task",
+      "effect": "draft",
+      "executor": {
+        "binding": "run.compile",
+        "type": "panel_use_case"
+      },
+      "exposure": "private",
+      "failure_recovery": "缺 project、assignee 或 success 时追问；不生成空验收。",
+      "id": "action.task.compile-delegation",
+      "implementation_status": "verified",
+      "inputs": {
+        "context": {
+          "required": false,
+          "type": "object"
+        },
+        "utterance": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "intent_examples": [
+        "把这项工作派给 dev",
+        "创建一个可验收的工作项"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "followed_by": [
+          "action.task.confirm-delegation"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/interaction.ts",
+        "contract/interaction.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "single_item_draft_has_project_agent_and_success_or_routes_to_planner",
+        "type": "response_contract"
+      },
+      "summary": "把可独立验收的一项工作编译成单卡计划；复杂多步/DAG 工作只路由到规划面。",
+      "tags": [
+        "task",
+        "delegate",
+        "draft"
+      ],
+      "title": "编译单项派发草案"
+    },
+    {
+      "aliases": [
+        "确认派活"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "draft_confirmation",
+      "deployment_status": "unknown",
+      "domain": "task",
+      "effect": "execute",
+      "executor": {
+        "binding": "run.confirm",
+        "type": "panel_business_adapter"
+      },
+      "exposure": "private",
+      "failure_recovery": "authority 不可达或拒绝时保留草案，明确未派发。",
+      "id": "action.task.confirm-delegation",
+      "implementation_status": "verified",
+      "inputs": {
+        "confirmation_token": {
+          "required": true,
+          "type": "string"
+        },
+        "plan": {
+          "required": true,
+          "type": "object"
+        }
+      },
+      "intent_examples": [
+        "确认派发这项工作"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "requires": [
+          "action.task.compile-delegation"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/server.ts",
+        "panel/src/run-tool.ts",
+        "panel/src/interaction-signature.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "receipt_target_exists_and_matches_staged_work",
+        "type": "authority_read_back"
+      },
+      "summary": "验证签名计划与当前项目/Agent 闭集后调用现有 Task/Run authority，并返回带证据和审计的回执。",
+      "tags": [
+        "task",
+        "execute",
+        "receipt"
+      ],
+      "title": "确认工作派发"
+    },
+    {
+      "aliases": [
+        "筛选",
+        "只看"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "confirmation": "run_consent",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "effect": "read",
+      "executor": {
+        "binding": "ui.apply-filter",
+        "type": "ui_action"
+      },
+      "exposure": "scoped",
+      "failure_recovery": "恢复执行前的 URL 筛选状态。",
+      "id": "action.ui.apply-filter",
+      "implementation_status": "verified",
+      "inputs": {
+        "field": {
+          "required": true,
+          "type": "string"
+        },
+        "surface": {
+          "required": true,
+          "type": "card-ref"
+        },
+        "value": {
+          "required": true,
+          "type": "string"
+        }
+      },
+      "intent_examples": [
+        "只看高危",
+        "筛选这个项目",
+        "只看失败记录"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "allow_scoped"
+      },
+      "relations": {
+        "runs_on": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/url.ts",
+        "web/src/components/MessageDeck.tsx"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "active_filter_matches_and_visible_items_conform",
+        "type": "view_state"
+      },
+      "summary": "在当前页面的受控筛选闭集中选择值，并通过激活状态与全部可见行重新验证筛选结果。",
+      "tags": [
+        "filter",
+        "read"
+      ],
+      "title": "应用页面筛选"
+    },
+    {
+      "aliases": [
+        "带我去",
+        "打开页面"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "confirmation": "run_consent",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "effect": "navigate",
+      "executor": {
+        "binding": "ui.navigate",
+        "type": "ui_action"
+      },
+      "exposure": "scoped",
+      "failure_recovery": "保持原视图并返回无法解析的 view/selection。",
+      "id": "action.ui.navigate",
+      "implementation_status": "verified",
+      "inputs": {
+        "selection": {
+          "required": false,
+          "type": "string"
+        },
+        "view": {
+          "required": true,
+          "type": "enum"
+        }
+      },
+      "intent_examples": [
+        "带我去项目页",
+        "打开这条 Task",
+        "返回收件箱"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "allow_scoped"
+      },
+      "relations": {
+        "runs_on": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/nav.ts",
+        "web/src/url.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "current_view_and_selection_match_request",
+        "type": "view_state"
+      },
+      "summary": "通过受控 NavKey 与稳定对象引用改变当前 URL 视图；不接受任意 URL、selector 或 JavaScript。",
+      "tags": [
+        "navigation",
+        "url"
+      ],
+      "title": "导航到 Cockpit 工作面"
+    },
+    {
+      "aliases": [
+        "查看证据",
+        "打开引用"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "confirmation": "run_consent",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "effect": "read",
+      "executor": {
+        "binding": "ui.reveal-evidence",
+        "type": "ui_action"
+      },
+      "exposure": "scoped",
+      "failure_recovery": "保持当前页并显示无法打开的引用。",
+      "id": "action.ui.reveal-evidence",
+      "implementation_status": "verified",
+      "inputs": {
+        "ref": {
+          "required": true,
+          "type": "Ref"
+        }
+      },
+      "intent_examples": [
+        "给我看证据",
+        "打开这个回执",
+        "查看交付物"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "allow_scoped"
+      },
+      "relations": {
+        "runs_on": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/RefLink.tsx",
+        "web/src/refs.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "reference_is_opened_or_copied_with_visible_feedback",
+        "type": "view_state"
+      },
+      "summary": "打开或复制服务端已提供的稳定证据引用；不让模型自由构造 URL。",
+      "tags": [
+        "evidence",
+        "ref"
+      ],
+      "title": "查看证据"
+    },
+    {
+      "aliases": [
+        "打开对象",
+        "选中"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "confirmation": "run_consent",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "effect": "navigate",
+      "executor": {
+        "binding": "ui.select-object",
+        "type": "ui_action"
+      },
+      "exposure": "scoped",
+      "failure_recovery": "保持原 selection；不可见与不存在对 Partner 使用同一结果。",
+      "id": "action.ui.select-object",
+      "implementation_status": "verified",
+      "inputs": {
+        "object_ref": {
+          "required": true,
+          "type": "typed-ref"
+        }
+      },
+      "intent_examples": [
+        "打开这个项目",
+        "查看这台 Hand",
+        "选中当前目标"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "allow_scoped"
+      },
+      "relations": {
+        "runs_on": [
+          "surface.cockpit.map"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/resource-object.ts",
+        "web/src/url.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "selected_object_ref_matches_and_resolves",
+        "type": "view_state"
+      },
+      "summary": "用闭集对象类型和已存在 ID 更新当前 selection/object 深链，并验证对象页确实解析到该对象。",
+      "tags": [
+        "selection",
+        "object"
+      ],
+      "title": "选择资源对象"
+    },
+    {
+      "aliases": [
+        "创建工作项"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "confirmation": "draft_confirmation",
+      "deployment_status": "unknown",
+      "domain": "task",
+      "effect": "write",
+      "executor": {
+        "binding": "work-item.create",
+        "type": "panel_business_adapter"
+      },
+      "exposure": "private",
+      "failure_recovery": "Brain 不可达或拒绝时不创建本地副本。",
+      "id": "action.work-item.create",
+      "implementation_status": "verified",
+      "inputs": {
+        "draft": {
+          "required": true,
+          "type": "object"
+        }
+      },
+      "intent_examples": [
+        "创建这个工作项"
+      ],
+      "kind": "action",
+      "last_reconciled": "2026-07-29",
+      "permissions": {
+        "founder": "allow",
+        "partner": "deny"
+      },
+      "relations": {
+        "creates": [
+          "concept.task.task"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/work-items.ts",
+        "contract/work-item.ts",
+        "panel/src/server.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "success_predicate": {
+        "assertion": "created_task_ref_resolves_with_matching_objective",
+        "type": "authority_read_back"
+      },
+      "summary": "校验完整 WorkItem draft 后调用 Brain Task authority 创建 A2A Task；不建立 DAG 或 backend-native 细节。",
+      "tags": [
+        "work-item",
+        "task"
+      ],
+      "title": "创建 WorkItem"
+    },
+    {
+      "aliases": [
+        "座舱快照",
+        "实时读模型"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/projection/snapshot.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "cockpit",
+      "exposure": "scoped",
+      "id": "concept.cockpit.snapshot",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Panel 每次读取 BrainSnapshot 后按当前 principal 裁剪并投影给 Web 和 Bot 的统一状态骨架。",
+      "not": [
+        "不包含 Memory/runlog/Artifact 正文；正文走动态上下文读面。",
+        "不是业务 Store，不能回写或反推未知值。"
+      ],
+      "relations": {
+        "displayed_by": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "brain-mcp/projection/snapshot.py",
+        "docs/design/opc-cockpit.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
+      "tags": [
+        "snapshot",
+        "projection",
+        "metadata"
+      ],
+      "title": "CockpitSnapshot"
+    },
+    {
+      "aliases": [
+        "领域",
+        "长期责任域"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "tools/verify_goal_layer.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "goal",
+      "exposure": "public",
+      "id": "concept.goal.area",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "超级个体持续维护的一块责任域，用 budget 对实际注意力形成分母，用 standard 判断是否健康。",
+      "not": [
+        "不是有截止日期的 Goal；Area 的生命周期只有 active、paused、archived。",
+        "不是项目 category；Area 表达注意力归属，category 表达项目类型。"
+      ],
+      "relations": {
+        "parent_of": [
+          "concept.goal.goal"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/concept-hierarchy.md",
+        "goal/core/areas.schema.json"
+      ],
+      "source_repo": "one-creator",
+      "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
+      "tags": [
+        "attention",
+        "budget",
+        "standard"
+      ],
+      "title": "Area"
+    },
+    {
+      "aliases": [
+        "目标",
+        "阶段成果"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "tools/verify_goal_layer.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "goal",
+      "exposure": "public",
+      "id": "concept.goal.goal",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "某个长期领域在当前阶段要达成的有限结果，为 Project 提供“为什么”和验收方向。",
+      "not": [
+        "不是 Area；Goal 没有注意力 budget，并且可以 done。",
+        "不是 Project；Goal 定义结果，Project 承载多步交付。"
+      ],
+      "relations": {
+        "child_of": [
+          "concept.goal.area"
+        ],
+        "served_by": [
+          "concept.project.project"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/concept-hierarchy.md",
+        "goal/core/goals.schema.json"
+      ],
+      "source_repo": "one-creator",
+      "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
+      "tags": [
+        "horizon",
+        "success",
+        "outcome"
+      ],
+      "title": "Goal"
+    },
+    {
+      "aliases": [
+        "基础设施组件",
+        "机制"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "concept.infra.component",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "对常驻服务、数据底座、路由、凭据账户和物理设备的统一资源信封，通过 `infra.api` 读取。",
+      "not": [
+        "不是业务实例；只登记换机必须重建或坏了会疼的承重能力。",
+        "不是 Team resource；skill、MCP、plugin 的能力分发归 Team。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.infra.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/components.yaml"
+      ],
+      "source_repo": "one-creator",
+      "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
+      "tags": [
+        "mechanism",
+        "hardware",
+        "account"
+      ],
+      "title": "Component"
+    },
+    {
+      "aliases": [
+        "手",
+        "执行席位"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "concept.infra.hand",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Engine×Machine 的运行时交点，带平台、模式、状态和恢复信息，是具体产能而不是逻辑角色。",
+      "not": [
+        "不是 Agent；Agent 是“谁”，Hand 是“在哪个执行席位”。",
+        "不是 Engine；同一 Engine 可在多台 Machine 上形成多个 Hand。"
+      ],
+      "relations": {
+        "combines": [
+          "concept.team.engine",
+          "concept.infra.machine"
+        ],
+        "part_of": [
+          "concept.infra.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/hands.yaml"
+      ],
+      "source_repo": "one-creator",
+      "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；TaskAttempt 可记录 handRef 以说明工作在哪里完成。",
+      "tags": [
+        "executor",
+        "machine",
+        "engine"
+      ],
+      "title": "Hand"
+    },
+    {
+      "aliases": [
+        "基础设施",
+        "产能层"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "public",
+      "id": "concept.infra.infra",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "把运行节点、具体执行席位和机制/硬件/账号组件组织成可恢复、可验证的联邦资源图。",
+      "not": [
+        "不是 Team；Infra 管产能和承载，Team 管 Agent 身份与能力。",
+        "不持有 Task 状态；Task 只引用所用 backend/Hand。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.infra.machine",
+          "concept.infra.hand",
+          "concept.infra.component"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/README.md",
+        "docs/design/system-topology.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
+      "tags": [
+        "capacity",
+        "topology",
+        "recovery"
+      ],
+      "title": "Infra"
+    },
+    {
+      "aliases": [
+        "机器",
+        "节点"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "concept.infra.machine",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Infra 拓扑中的计算节点，通过稳定 `machine://` 引用被 Hand 和 Component 关联。",
+      "not": [
+        "不是 Hand；Machine 不表达哪种 Engine 在这里可执行。",
+        "不是 Agent；Task 不直接分配给机器。"
+      ],
+      "relations": {
+        "hosts": [
+          "concept.infra.hand",
+          "concept.infra.component"
+        ],
+        "part_of": [
+          "concept.infra.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/machines.yaml"
+      ],
+      "source_repo": "one-creator",
+      "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
+      "tags": [
+        "compute",
+        "node"
+      ],
+      "title": "Machine"
+    },
+    {
+      "aliases": [
+        "交付物",
+        "产物"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "memory",
+      "exposure": "scoped",
+      "id": "concept.memory.artifact",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "A2A Task 的输出对象，可包含名称、描述、metadata 与多个内容 Part；Bot 可在运行时按授权解析 Part 正文。",
+      "not": [
+        "不是 Record；Record 只索引 Artifact ref，不复制内容。",
+        "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。"
+      ],
+      "relations": {
+        "indexed_by": [
+          "concept.task.record"
+        ],
+        "produced_by": [
+          "concept.task.task"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/task-plane.md",
+        "brain-mcp/native/task/task_store.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "Task 交付的命名结果与证据集合；Task Store 默认保存 URL/ref Part，正文由引用指向的 authority 持有。",
+      "tags": [
+        "a2a",
+        "output",
+        "evidence"
+      ],
+      "title": "Artifact"
+    },
+    {
+      "aliases": [
+        "记忆",
+        "项目记忆"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_memory.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "memory",
+      "exposure": "scoped",
+      "id": "concept.memory.memory",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "全局 MEMORY/USER 与项目 memory.md 的联邦两层；正文可按权限读取，重要事实通过引用而不是吞并原文上浮。",
+      "not": [
+        "不是对话流水；运行细节应先留在 runlog。",
+        "不是 Record；Record 是结果索引，Memory 是未来推理材料。"
+      ],
+      "relations": {
+        "referenced_by": [
+          "concept.task.record"
+        ],
+        "summarized_from": [
+          "concept.memory.runlog"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "CLAUDE.md",
+        "brain-mcp/native/memory/memory_tools.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
+      "tags": [
+        "federated",
+        "context",
+        "learning"
+      ],
+      "title": "Memory"
+    },
+    {
+      "aliases": [
+        "运行日志",
+        "对话流水"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "memory",
+      "exposure": "private",
+      "id": "concept.memory.runlog",
+      "implementation_status": "designed",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Memory 之前的低压累积层，保存某次运行发生了什么及其引用；当前 OC 尚无统一、自动归档的权威实现。",
+      "not": [
+        "不是长期精选 Memory；只有会改变未来决策的结论才上浮。",
+        "不是 Task 或 Record authority。"
+      ],
+      "relations": {
+        "may_promote_to": [
+          "concept.memory.memory"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "CLAUDE.md",
+        "docs/briefs/memory-plane-intent-and-goals.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
+      "tags": [
+        "transcript",
+        "history",
+        "memory-plane"
+      ],
+      "title": "Runlog"
+    },
+    {
+      "aliases": [
+        "项目",
+        "工作归属"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "project/project-ops/checkup.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "project",
+      "exposure": "scoped",
+      "id": "concept.project.project",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "代码、设计、决策和项目级记忆随之移动的归属层，也是 Task 与资源消耗被解释的项目作用域。",
+      "not": [
+        "不是 Goal；Project 负责怎样交付，不定义长期领域或最终成果本身。",
+        "不是 Task；Project 不持有每项工作的快变状态。"
+      ],
+      "relations": {
+        "belongs_to": [
+          "concept.goal.area"
+        ],
+        "contains": [
+          "concept.task.task"
+        ],
+        "serves": [
+          "concept.goal.goal"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/project-declaration-layer.md",
+        "project/core/project.schema.json"
+      ],
+      "source_repo": "one-creator",
+      "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Task 列表。",
+      "tags": [
+        "scope",
+        "ownership",
+        "routing"
+      ],
+      "title": "Project"
+    },
+    {
+      "aliases": [
+        "控制内核",
+        "大脑协议面"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/README.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "system",
+      "exposure": "public",
+      "id": "concept.system.brain-mcp",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "所有手共同连接的稳定控制入口，按 principal 和 role 注册能力面，并把五域 authority 与可换执行器隔离开。",
+      "not": [
+        "不是所有工作的永久 coordinator。",
+        "不是新的业务真相仓库；各域继续持有自己的 authority。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.system.one-creator"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "brain-mcp/server.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "OC 的中央协议、身份、权限、Task、Context、Command、Event 与投影控制内核；它不是中央规划 Agent。",
+      "tags": [
+        "mcp",
+        "control-kernel",
+        "identity",
+        "policy"
+      ],
+      "title": "Brain MCP"
+    },
+    {
+      "aliases": [
+        "座舱",
+        "人分辨率投影"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "docs/cockpit-one-command-release.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "concept.system.cockpit",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "面向 Founder 与受限 Partner 的人分辨率座舱；只投影 authority，不持有五域业务真相。",
+      "not": [
+        "不是 Hermes WebUI 的替代品；细粒度 backend 调试仍回原生工作面。",
+        "不是第二个 Task、Project 或 Memory Store。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.system.one-creator"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/opc-cockpit.md",
+        "docs/design/semantic-handbook.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
+      "tags": [
+        "ui",
+        "context-compiler",
+        "lifecycle"
+      ],
+      "title": "OC Cockpit"
+    },
+    {
+      "aliases": [
+        "OC",
+        "上下文操作系统"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "README.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "system",
+      "exposure": "public",
+      "id": "concept.system.one-creator",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "以 Brain MCP 为协议控制内核，把平级 Agent、五个管理域、联邦记忆和原生工作面缝成可移植协作系统的薄 glue。",
+      "not": [
+        "不是中央规划智能；Brain MCP 统一协议和状态，不替所有 Agent 思考。",
+        "不是一人公司专用工具；创业只是超级个体的一种输入场景。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.system.brain-mcp",
+          "concept.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "CLAUDE.md",
+        "docs/design/system-model.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
+      "tags": [
+        "mission",
+        "context-compiler",
+        "glue-only"
+      ],
+      "title": "One-Creator"
+    },
+    {
+      "aliases": [
+        "语义说明书",
+        "系统说明书",
+        "Runtime Catalog"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "concept.system.semantic-catalog",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "one-creator 构建时导出核心语义，Cockpit 与本地页面卡合并后随镜像部署并在 Panel 本地检索。",
+      "not": [
+        "不是业务 authority，也不复制整份 design、Memory、runlog 或 Artifact 正文。",
+        "不是向量数据库或第二套知识库。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "docs/adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md",
+        "brain-mcp/tests/selftest_handbook.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
+      "tags": [
+        "handbook",
+        "retrieval",
+        "local-runtime"
+      ],
+      "title": "Semantic Catalog"
+    },
+    {
+      "aliases": [
+        "执行尝试",
+        "Attempt"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "private",
+      "id": "concept.task.attempt",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Brain Task Store 中 Task 与具体执行席位之间的运行态接合对象，一个 Task 同时最多有一个 active Attempt。",
+      "not": [
+        "不是 Agent 或 Hand；它只引用谁执行、在哪个席位执行。",
+        "不是 Task 本身；Attempt 可失败或结束，Task 仍按状态机推进。"
+      ],
+      "relations": {
+        "attempt_of": [
+          "concept.task.task"
+        ],
+        "executes_on": [
+          "concept.infra.hand"
+        ],
+        "executor": [
+          "concept.team.agent"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/task-plane.md",
+        "brain-mcp/native/task/task_store.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "Task 的一次带租约执行尝试；记录 executor、Hand、心跳、revision 和结果，用于并发与晚到写保护。",
+      "tags": [
+        "lease",
+        "heartbeat",
+        "cas"
+      ],
+      "title": "TaskAttempt"
+    },
+    {
+      "aliases": [
+        "Kanban Card",
+        "旧 Hermes Task"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/native/task/backends/hermes_backend.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "private",
+      "id": "concept.task.hermes-card",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "当 Task 选择 `infra://hermes-kanban` 时，由 adapter 建立或恢复的 backend-native 节点。",
+      "not": [
+        "不是 A2A Task；离开 Hermes adapter 后不能冒充系统级 authority。",
+        "不是 Run；Card 是工作节点，Run 是一次执行。"
+      ],
+      "relations": {
+        "backend_detail_of": [
+          "concept.task.task"
+        ],
+        "executes_as": [
+          "concept.task.run"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/task-plane.md",
+        "docs/design/execution-model.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "Hermes Kanban backend 内部的工作节点；可承载 DAG 和原生事件，但不等于全系统 Task。",
+      "tags": [
+        "hermes",
+        "kanban",
+        "backend"
+      ],
+      "title": "Hermes Card"
+    },
+    {
+      "aliases": [
+        "记录",
+        "回执"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_records.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "concept.task.record",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "把 answer/change/run/task 的终态结果变成可搜索、可追溯且指回 authority 的 append-only 索引。",
+      "not": [
+        "不是 Memory、runlog 或 Artifact 仓库；正文由其原 authority 持有。",
+        "不是执行状态机；Record 只记录结果与证据。"
+      ],
+      "relations": {
+        "indexes": [
+          "concept.task.task",
+          "concept.memory.artifact",
+          "concept.memory.memory"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/briefs/cockpit-records-authority.md",
+        "brain-mcp/native/records/records_tools.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果和证据引用，不复制源正文。",
+      "tags": [
+        "audit",
+        "receipt",
+        "metadata"
+      ],
+      "title": "Record"
+    },
+    {
+      "aliases": [
+        "运行",
+        "执行实例"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_bridge.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "private",
+      "id": "concept.task.run",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "带 run id、holder、事件和 native 状态的执行尝试视图；系统级对应物是 TaskAttempt。",
+      "not": [
+        "不是 Task；ready/blocked 的工作也不能仅因进入页面就被当成 Run。",
+        "不是 Hermes Card；同一 Card 可以有多次 Run。"
+      ],
+      "relations": {
+        "analogous_to": [
+          "concept.task.attempt"
+        ],
+        "execution_of": [
+          "concept.task.hermes-card"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/execution-model.md",
+        "brain-mcp/native/kanban/kanban_tools.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "backend 对工作的一次具体执行；现有 Cockpit RunProjection 主要表达 Hermes Card 的执行细节和兼容状态。",
+      "tags": [
+        "execution",
+        "legacy",
+        "hermes"
+      ],
+      "title": "Run"
+    },
+    {
+      "aliases": [
+        "系统级任务",
+        "A2A Task"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "concept.task.task",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "系统级“做什么” authority；由 Brain Task Store 或远端 A2A server 持有，终态不可原地复活。",
+      "not": [
+        "不是 Project；Task 必须属于 Project，但只持当前工作的状态和引用。",
+        "不是 Hermes Card；Card 只是可选 backend 的 native detail。",
+        "不是 Run；Run/Attempt 是 Task 的一次执行尝试。"
+      ],
+      "relations": {
+        "assigned_to": [
+          "concept.team.agent"
+        ],
+        "attempted_by": [
+          "concept.task.attempt"
+        ],
+        "belongs_to": [
+          "concept.project.project"
+        ],
+        "produces": [
+          "concept.memory.artifact",
+          "concept.task.record"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/task-plane.md",
+        "task/core/task-plane.yaml",
+        "brain-mcp/native/task/task_store.py"
+      ],
+      "source_repo": "one-creator",
+      "summary": "跨会话可跟踪的 A2A-native 有状态工作单元；连接 Project/Goal 与 Team Agent、Infra Hand、Artifact 和 Record。",
+      "tags": [
+        "a2a",
+        "stateful-work",
+        "authority"
+      ],
+      "title": "Task"
+    },
+    {
+      "aliases": [
+        "工作项"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "private",
+      "id": "concept.task.work-item",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Cockpit 创建流程对 Task 必填字段、受控标签和 authority 选项的可理解包装。",
+      "not": [
+        "不是 Hermes Card、Workflow 节点或独立业务对象。",
+        "不创建 DAG、backend 或 coordinator；复杂工作路由到规划面。"
+      ],
+      "relations": {
+        "human_view_of": [
+          "concept.task.task"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "task/core/work-item-labels.yaml",
+        "docs/design/task-plane.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "人分辨率的粗粒度工作创建对象；在线协议表示是 Brain-owned A2A Task，不是新的 Store 或状态机。",
+      "tags": [
+        "human-interface",
+        "creation"
+      ],
+      "title": "WorkItem"
+    },
+    {
+      "aliases": [
+        "智能体",
+        "逻辑执行身份"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "team/core/roster.yaml"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "public",
+      "id": "concept.team.agent",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Team/A2A 层的“谁”，持有职责、能力和路由语义，可由 Hermes、Claude Code、Codex 或外部 A2A runtime 承载。",
+      "not": [
+        "不是 Engine；Engine 是执行软件类型。",
+        "不是 Hand；Hand 是某 Engine 在某 Machine 上的具体席位。",
+        "不是 profile 文件；profile 是一种平台物化形式。"
+      ],
+      "relations": {
+        "executed_by": [
+          "concept.team.engine"
+        ],
+        "managed_by": [
+          "concept.team.team"
+        ],
+        "materialized_as": [
+          "concept.team.profile"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "docs/design/team-meta-model.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "可被 Task 分配或选择为 coordinator 的逻辑身份；通过 AgentRef/AgentCard 表达，与具体模型进程和机器解耦。",
+      "tags": [
+        "a2a",
+        "identity",
+        "assignment"
+      ],
+      "title": "Agent"
+    },
+    {
+      "aliases": [
+        "执行引擎",
+        "L2 平台"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "team/core/hands.yaml"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "public",
+      "id": "concept.team.engine",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "L2 通用执行平台的类型维度，由 Team profile 选择，并与 Machine 组合成 Infra Hand。",
+      "not": [
+        "不是 Agent 身份；同一 Engine 可承载多个 Agent。",
+        "不是 Machine；Engine 是软件能力，Machine 是计算节点。"
+      ],
+      "relations": {
+        "carries": [
+          "concept.team.agent"
+        ],
+        "combines_into": [
+          "concept.infra.hand"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "team/core/hands.yaml"
+      ],
+      "source_repo": "one-creator",
+      "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
+      "tags": [
+        "claude-code",
+        "codex",
+        "hermes"
+      ],
+      "title": "Engine"
+    },
+    {
+      "aliases": [
+        "角色配置",
+        "Hermes profile"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "team/core/roster.yaml"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "private",
+      "id": "concept.team.profile",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Hermes 中的 Agent 物化形式，也是角色粒度切换模型、Hand 与装备的配置交点。",
+      "not": [
+        "不是项目 workspace；同一 profile 可在不同项目工作。",
+        "不是安全边界；目录隔离必须依赖 sandbox、cwd 或独立实例。"
+      ],
+      "relations": {
+        "materializes": [
+          "concept.team.agent"
+        ],
+        "selects": [
+          "concept.team.engine"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "docs/abstraction-layers-overview.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
+      "tags": [
+        "persona",
+        "model",
+        "resources"
+      ],
+      "title": "Profile"
+    },
+    {
+      "aliases": [
+        "团队",
+        "资源管理器"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "team/team-ops/checkup.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "public",
+      "id": "concept.team.team",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "以 roster、资源注册表和 binding 组成的能力管理器，编译成不同执行平台可消费的 profile/agent 配置。",
+      "not": [
+        "不持有 Task 列表；Task 单向引用 Agent。",
+        "不持有 Machine/Hand 运行资源；那些属于 Infra。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.team.agent",
+          "concept.team.profile"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/team-meta-model.md",
+        "team/core/roster.yaml"
+      ],
+      "source_repo": "one-creator",
+      "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
+      "tags": [
+        "roster",
+        "capabilities",
+        "routing"
+      ],
+      "title": "Team"
+    },
+    {
+      "actions": [
+        "action.cockpit.ask",
+        "action.ui.navigate"
+      ],
+      "aliases": [
+        "ChatRail",
+        "意图栏"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "exposure": "scoped",
+      "id": "surface.cockpit.chat",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.system.semantic-catalog",
+        "concept.cockpit.snapshot"
+      ],
+      "purpose": "让用户在当前上下文中问系统、声明变更、派发工作或显式管理基建。",
+      "read_authority": "Panel API + local Runtime Catalog",
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/ChatRail.tsx",
+        "panel/src/ask.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "跨页面常驻但默认收起的意图入口；自动携带当前 view 与 selection，并按来源渲染回答、草案和回执。",
+      "tags": [
+        "assistant",
+        "context"
+      ],
+      "title": "OC 助手"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.select-object",
+        "action.ui.apply-filter",
+        "action.intent.compile-change"
+      ],
+      "aliases": [
+        "领域与目标"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "goal",
+      "exposure": "scoped",
+      "id": "surface.cockpit.goals",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.goal.area",
+        "concept.goal.goal"
+      ],
+      "purpose": "回答注意力为什么存在、这一阶段要达成什么、哪些目标缺落地。",
+      "read_authority": "CockpitSnapshot.areas/goals",
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
+      "route": "/?v=goals",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/GoalDomain.tsx",
+        "contract/cockpit.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "在同一频道区分永续 Area 与有终点 Goal，并显示配额错配、到期和无项目承接等 gap。",
+      "tags": [
+        "area",
+        "goal"
+      ],
+      "title": "目标"
+    },
+    {
+      "actions": [
+        "action.ui.navigate"
+      ],
+      "aliases": [
+        "消息甲板",
+        "首页"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "exposure": "scoped",
+      "id": "surface.cockpit.home",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.cockpit.snapshot"
+      ],
+      "purpose": "在恒定尺寸内先显示例外、决定与阻塞，不铺底层库存。",
+      "read_authority": "CockpitSnapshot.messages",
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "route": "/?v=home",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/MessageDeck.tsx",
+        "contract/cockpit.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "按可行动性与严重度汇总当前真正需要人看的消息；每条都指回证据和实际操作面。",
+      "tags": [
+        "inbox",
+        "attention"
+      ],
+      "title": "收件箱"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.select-object",
+        "action.ui.apply-filter",
+        "action.infra.manage"
+      ],
+      "aliases": [
+        "产能",
+        "系统拓扑"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "unknown",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "surface.cockpit.infra",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.infra.infra",
+        "concept.infra.machine",
+        "concept.infra.hand",
+        "concept.infra.component"
+      ],
+      "purpose": "回答系统靠什么运行、哪项能力失联、应该到哪里恢复或管理。",
+      "read_authority": "CockpitSnapshot.infra",
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
+      "route": "/?v=infra",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/InfraDomain.tsx",
+        "contract/cockpit.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "按 Machine、Hand、机制、硬件和账号查看可调动产能、状态、依赖和恢复入口。",
+      "tags": [
+        "infra",
+        "machine",
+        "hand"
+      ],
+      "title": "基础设施"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.select-object"
+      ],
+      "aliases": [
+        "资源地图",
+        "对象页"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "exposure": "scoped",
+      "id": "surface.cockpit.map",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.goal.area",
+        "concept.goal.goal",
+        "concept.project.project",
+        "concept.team.team",
+        "concept.infra.infra"
+      ],
+      "purpose": "从一个对象沿关系跳到相关目标、项目、能力、运行和证据。",
+      "read_authority": "CockpitSnapshot resource projections",
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "route": "/?v=map&kind=<domain>&obj=<type:id>",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/MapDomain.tsx",
+        "web/src/components/ResourceObjectPage.tsx",
+        "web/src/resource-object.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "把目标、项目、团队和基础设施作为上下文索引并列浏览；不是新的业务层或第二份对象数据。",
+      "tags": [
+        "map",
+        "object"
+      ],
+      "title": "地图"
+    },
+    {
+      "actions": [
+        "action.ui.navigate"
+      ],
+      "aliases": [
+        "新手指引",
+        "接入指南"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "surface.cockpit.onboarding",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.system.cockpit",
+        "concept.team.engine"
+      ],
+      "purpose": "让新用户找到正确的安装、登录和工作入口，不把操作说明混进业务对象页。",
+      "read_authority": "Cockpit static onboarding model",
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "route": "/?v=onboarding",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/OnboardingDomain.tsx",
+        "web/src/onboarding.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "面向人展示接入 Cockpit、手和项目的确定性步骤；它是 Guide，不参与真相域异常计数。",
+      "tags": [
+        "guide",
+        "onboarding"
+      ],
+      "title": "接入"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.select-object",
+        "action.ui.apply-filter",
+        "action.intent.compile-change",
+        "action.project.create"
+      ],
+      "aliases": [
+        "项目组合"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "project",
+      "exposure": "scoped",
+      "id": "surface.cockpit.projects",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.project.project",
+        "concept.goal.area",
+        "concept.goal.goal"
+      ],
+      "purpose": "回答正在用能力交付什么、这件事属于哪里、应该路由到哪个项目。",
+      "read_authority": "CockpitSnapshot.projects",
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
+      "route": "/?v=projects",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/ProjectDomain.tsx",
+        "contract/cockpit.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "按 Area、category、division 或 substrate 浏览项目归属、路由描述、实例和注意力异常。",
+      "tags": [
+        "project",
+        "portfolio"
+      ],
+      "title": "项目"
+    },
+    {
+      "actions": [
+        "action.ui.apply-filter",
+        "action.ui.reveal-evidence",
+        "action.record.retry"
+      ],
+      "aliases": [
+        "审计记录",
+        "回执"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "surface.cockpit.records",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.task.record",
+        "concept.memory.memory",
+        "concept.memory.artifact"
+      ],
+      "purpose": "证明回答、变更、运行和 Task 终态发生过什么，而不复制源正文。",
+      "read_authority": "RecordProjection",
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "route": "/?v=records",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/RecordsDomain.tsx",
+        "contract/receipt.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "按类型、actor、时间和 outcome 浏览 metadata-only 回执，并沿 target/evidence/memory ref 返回正文 authority。",
+      "tags": [
+        "record",
+        "audit"
+      ],
+      "title": "记录"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.reveal-evidence"
+      ],
+      "aliases": [
+        "运行详情"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "private",
+      "id": "surface.cockpit.run",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.task.hermes-card",
+        "concept.task.run"
+      ],
+      "purpose": "在 Task 迁移期间下钻 Hermes Card/Run 的原生执行细节。",
+      "read_authority": "RunProjection",
+      "relations": {
+        "part_of": [
+          "surface.cockpit.runs"
+        ]
+      },
+      "route": "/?v=run&run=<opaque-key>",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/RunDetail.tsx",
+        "web/src/run-key.ts",
+        "contract/run.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "展示 Hermes backend 的 RunProjection 与事件证据；它是兼容诊断面，不是系统级 Task authority。",
+      "tags": [
+        "legacy",
+        "hermes",
+        "detail"
+      ],
+      "title": "Legacy Run 详情"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.apply-filter",
+        "action.task.compile-delegation"
+      ],
+      "aliases": [
+        "工作项",
+        "任务运行"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "surface.cockpit.runs",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.task.task",
+        "concept.task.run",
+        "concept.task.attempt"
+      ],
+      "purpose": "查看工作状态、球在谁手里、下一动作和当前执行尝试。",
+      "read_authority": "CockpitSnapshot.tasks; legacy fallback CockpitSnapshot.runs",
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "route": "/?v=runs",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/RunsDomain.tsx",
+        "contract/task.ts",
+        "contract/run.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "按 tasks-first 规则展示系统级 Task；只有 Task 源未知时才明确退回 legacy Run，不混合两个 authority。",
+      "tags": [
+        "task",
+        "run",
+        "lifecycle"
+      ],
+      "title": "运行"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.reveal-evidence",
+        "action.context.read"
+      ],
+      "aliases": [
+        "任务详情"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "surface.cockpit.task",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.task.task",
+        "concept.task.attempt",
+        "concept.memory.artifact"
+      ],
+      "purpose": "检查一项系统级工作的完整人分辨率状态和证据。",
+      "read_authority": "TaskProjection",
+      "relations": {
+        "part_of": [
+          "surface.cockpit.runs"
+        ]
+      },
+      "route": "/?v=task&task=<opaque-key>",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/TaskDetail.tsx",
+        "web/src/task-key.ts",
+        "contract/task.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "通过 opaque Task key 展示目标、状态、holder、下一动作、Attempt 和 Artifact 引用；不从浏览器猜 authority ID。",
+      "tags": [
+        "task",
+        "detail"
+      ],
+      "title": "Task 详情"
+    },
+    {
+      "actions": [
+        "action.ui.navigate",
+        "action.ui.select-object",
+        "action.ui.apply-filter"
+      ],
+      "aliases": [
+        "角色与能力"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "unknown",
+      "domain": "team",
+      "exposure": "private",
+      "id": "surface.cockpit.team",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.team.team",
+        "concept.team.agent",
+        "concept.team.profile",
+        "concept.team.engine"
+      ],
+      "purpose": "把 Team 声明的 roster、resources 和 health 投影为可浏览能力地图。",
+      "read_authority": "CockpitSnapshot.team.portal",
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
+      "route": "/?v=team",
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/components/TeamDomain.tsx",
+        "contract/cockpit.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "summary": "以资源为中心查看 Agent/角色、能力资源、binding 和健康项；回答谁能做与缺什么本事。",
+      "tags": [
+        "team",
+        "agent",
+        "resource"
+      ],
+      "title": "团队"
+    },
+    {
+      "actions": [
+        "action.cockpit.ask"
+      ],
+      "aliases": [
+        "座舱首页"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "docs/cockpit-one-command-release.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "surface.system.cockpit",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.system.cockpit"
+      ],
+      "purpose": "在恒定人类带宽内查看当前异常、跟踪工作和记录，并把细节路由到对应 authority 或原生工作面。",
+      "read_authority": "CockpitSnapshot",
+      "relations": {
+        "explains": [
+          "concept.system.one-creator"
+        ]
+      },
+      "route": "/",
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/opc-cockpit.md"
+      ],
+      "source_repo": "one-creator",
+      "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
+      "tags": [
+        "surface",
+        "shell"
+      ],
+      "title": "Cockpit 工作面"
+    },
+    {
+      "aliases": [
+        "ask trace"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "authority": "Panel answer use case；业务状态仍归各核心 authority",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "entry": "POST /api/ask",
+      "exposure": "public",
+      "id": "trace.cockpit.ask",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": false,
+      "receipt": "answer Record",
+      "relations": {
+        "describes": [
+          "action.cockpit.ask"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/server.ts",
+        "panel/src/ask.ts",
+        "panel/src/records.ts",
+        "panel/src/smoke.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "steps": [
+        "认证 principal 并校验问题、context、mode 与配额。",
+        "从本地 Founder/Partner Runtime Catalog 检索最多六张语义卡。",
+        "按 principal 裁剪实时 CockpitSnapshot。",
+        "可选读取授权正文或调用具名 profile。",
+        "调用 Cockpit 部署机 LLM 并返回语义、快照、正文与咨询来源。",
+        "Founder 回答追加 metadata-only Record。"
+      ],
+      "summary": "Panel 在本地检索 Runtime Catalog，合并当前裁剪快照；需要正文或 profile 判断时才按需穿透核心机。",
+      "tags": [
+        "ask",
+        "provenance"
+      ],
+      "title": "Cockpit 问答路径"
+    },
+    {
+      "aliases": [
+        "change trace"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "authority": "目标五域声明 authority",
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "entry": "POST /api/interaction/confirm",
+      "exposure": "private",
+      "id": "trace.cockpit.confirm-change",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": true,
+      "receipt": "ChangeReceipt + Record",
+      "relations": {
+        "describes": [
+          "action.intent.confirm-change"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/server.ts",
+        "panel/src/interaction-signature.ts",
+        "panel/src/intents.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "steps": [
+        "验证 command+proposal HMAC。",
+        "清洗 CommandEnvelope。",
+        "重跑 Panel intent validator。",
+        "穿透 Brain 并重跑私域 validator。",
+        "写 authority 并构造 ChangeReceipt。",
+        "追加 Change Record。"
+      ],
+      "summary": "签名草案在确认时重新经过 Panel 与私域两层 validator，authority 写入后追加 metadata-only Change Record。",
+      "tags": [
+        "intent",
+        "confirm"
+      ],
+      "title": "声明变更确认路径"
+    },
+    {
+      "aliases": [
+        "delegation trace"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "authority": "Brain Task authority 或 Hermes backend adapter",
+      "deployment_status": "unknown",
+      "domain": "task",
+      "entry": "POST /api/run/confirm",
+      "exposure": "private",
+      "id": "trace.cockpit.confirm-delegation",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": true,
+      "receipt": "RunReceipt + Record",
+      "relations": {
+        "describes": [
+          "action.task.confirm-delegation"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/server.ts",
+        "panel/src/run-tool.ts",
+        "panel/src/interaction-signature.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "steps": [
+        "验证 command+plan HMAC。",
+        "清洗 delegate CommandEnvelope。",
+        "按当前快照重验 project、assignee、success。",
+        "调用既有工作 authority adapter。",
+        "解析回执并追加 Run Record。"
+      ],
+      "summary": "签名计划在确认时按当前 Project/Agent 闭集重验，再交给 Brain/Hermes adapter 并返回可追溯回执。",
+      "tags": [
+        "task",
+        "confirm"
+      ],
+      "title": "工作派发确认路径"
+    },
+    {
+      "aliases": [
+        "Partner scope"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "authority": "Panel principal scope + one-creator project exposure",
+      "deployment_status": "unknown",
+      "domain": "cockpit",
+      "entry": "scopeCockpit(snapshot, principal)",
+      "exposure": "private",
+      "id": "trace.cockpit.partner-scope",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": true,
+      "relations": {
+        "protects": [
+          "surface.cockpit.home",
+          "surface.cockpit.runs",
+          "surface.cockpit.records"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "panel/src/principal.ts",
+        "panel/src/server.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "steps": [
+        "从当前会话解析 Cockpit principal。",
+        "每请求从环境配置重算 Partner project scope。",
+        "与公开项目 exposure 求交集。",
+        "只构造允许的项目、Task/Run、消息和 Record 字段。",
+        "拒绝非快答 POST。"
+      ],
+      "summary": "Panel 在返回 JSON 之前按配置项目与 exposure=public 的交集重建 read-model；其他 POST 在统一边界拒绝。",
+      "tags": [
+        "partner",
+        "privacy",
+        "scope"
+      ],
+      "title": "Cockpit Partner 构造式裁剪"
+    },
+    {
+      "aliases": [
+        "页面接管 trace"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "authority": "Web view state；业务动作 authority 不在 UI Registry",
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "entry": "Web UI Action Registry",
+      "exposure": "public",
+      "id": "trace.cockpit.ui-action",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": false,
+      "relations": {
+        "describes": [
+          "action.ui.navigate",
+          "action.ui.select-object",
+          "action.ui.apply-filter",
+          "action.ui.reveal-evidence"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "web/src/url.ts",
+        "web/src/resource-object.ts"
+      ],
+      "source_repo": "oc-cockpit",
+      "steps": [
+        "校验 Action ID 和参数闭集。",
+        "按 principal scope 检查目标对象。",
+        "保存执行前 view observation。",
+        "Web handler 执行导航、选择、展开或筛选。",
+        "重新读取 view state 并计算 success predicate。",
+        "将 observation result 送回纯 BotRun 状态机。"
+      ],
+      "summary": "Panel 只返回闭集 ActionCall；Web handler 执行后重新观察 URL/selection/filter/visible rows，并把结果送回 BotRun。",
+      "tags": [
+        "ui-action",
+        "verification"
+      ],
+      "title": "UI Action 执行与验证"
+    },
+    {
+      "aliases": [
+        "正文读取",
+        "context read"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "authority": "Memory、runlog 与 Artifact 各自的核心 authority",
+      "deployment_status": "not_deployed",
+      "domain": "memory",
+      "entry": "context_read(refs, principal_scope, byte_budget)",
+      "exposure": "private",
+      "id": "trace.system.dynamic-context",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": true,
+      "relations": {
+        "describes": [
+          "action.context.read"
+        ],
+        "supports": [
+          "action.cockpit.ask"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "brain-mcp/intent/serve/context_read.py",
+        "brain-mcp/tests/selftest_context_read.py"
+      ],
+      "source_repo": "one-creator",
+      "steps": [
+        "Panel 从已认证会话、用户问题和已裁剪对象得到稳定引用与允许的 Project refs。",
+        "Cockpit-only 核心读面解析引用，并与进程 scope、Partner public exposure 和对象 authority 求交。",
+        "核心机返回正文、内容类型、截断状态与未解析引用数量，不返回未解析 URL 原文。",
+        "Panel 再按整轮 byte/token budget 裁剪并以不可信正文定界。",
+        "正文只用于当前请求，不写入 Catalog、audit、BotRun 或浏览器持久历史。"
+      ],
+      "summary": "Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。",
+      "tags": [
+        "memory",
+        "runlog",
+        "artifact",
+        "runtime-context"
+      ],
+      "title": "动态正文上下文读取"
+    }
+  ],
+  "content_sha256": "50251269f3e4533fea2fb71d9501440f632e638d41770de7fe87e24fd68d3362",
+  "core_revision": "sha256:20c7ac943b1adb61db347f2565007f7e1cc863925b2e989cced22e35408aeb26",
+  "core_sha256": "20c7ac943b1adb61db347f2565007f7e1cc863925b2e989cced22e35408aeb26",
+  "package": "oc-cockpit-runtime",
+  "schema_version": 1
+}

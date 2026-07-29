@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "trace.cockpit.confirm-change",
+  "kind": "trace",
+  "title": "声明变更确认路径",
+  "summary": "签名草案在确认时重新经过 Panel 与私域两层 validator，authority 写入后追加 metadata-only Change Record。",
+  "domain": "cockpit",
+  "entry": "POST /api/interaction/confirm",
+  "steps": ["验证 command+proposal HMAC。", "清洗 CommandEnvelope。", "重跑 Panel intent validator。", "穿透 Brain 并重跑私域 validator。", "写 authority 并构造 ChangeReceipt。", "追加 Change Record。"],
+  "authority": "目标五域声明 authority",
+  "receipt": "ChangeReceipt + Record",
+  "private_detail": true,
+  "aliases": ["change trace"],
+  "tags": ["intent", "confirm"],
+  "implementation_status": "verified",
+  "deployment_status": "unknown",
+  "audiences": ["founder"],
+  "exposure": "private",
+  "source_refs": ["panel/src/server.ts", "panel/src/interaction-signature.ts", "panel/src/intents.ts"],
+  "relations": {"describes": ["action.intent.confirm-change"]},
+  "last_reconciled": "2026-07-29"
+}
