@@ -11,7 +11,7 @@ metadata:
 # write-prd
 
 把"零散需求 / 对话 / 发现"蒸馏成"耐久、可校验、被 ADR 锚定的 PRD(产品真相的根)"。
-标准 = one-creator `records/`(schema:`docs/adr/product-doc.schema.json`;模板:`docs/adr/product-doc-template.md`,由 `install-records.sh` 装入项目)。蓝本 = `team/reference/Product-Manager-Skills/skills/prd-development`(deanpeters 8 阶段)。
+标准 = one-creator `records/`(schema:`docs/adr/product-doc.schema.json`;模板:`docs/adr/product-doc-template.md`,由 `context/materialize/install/install-context.sh` 装入项目)。蓝本 = `team/reference/Product-Manager-Skills/skills/prd-development`(deanpeters 8 阶段)。
 
 > **本记录是"题"(产品真相),不是"解"。** 它定做什么·为谁·解决什么·怎么算成功;"怎么搭"在 `docs/design/`(integral)+ `docs/adr/`(decision)。**ADR 的 `prd_ref: ["P-NNNN"]` 回指本记录——这是"决策悬空"的根因补丁(idp-standards-layer §3.1):架构 agent 不再凭空发明"为什么",只能引一个 PM 拥有的稳定产品真相。**
 

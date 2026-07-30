@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-workflow —— 把 OC 工作流定义层装进一个项目 repo(单向:one-creator/workflows/ → 项目)。
-# 与 install-records.sh / install-team.sh 同范式:声明在 one-creator,装成项目里的 workflows/ 目录。
+# 与 install-context.sh / install-team.sh 同范式:声明在 one-creator,装成项目里的 workflows/ 目录。
 #
 # 用法:  workflows/scripts/install-workflow.sh <项目repo路径> [项目名]
 #   例:  workflows/scripts/install-workflow.sh ../../oc-hands-workspace/monge-ai monge-ai

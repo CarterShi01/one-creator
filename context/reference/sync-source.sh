@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# sync-source.sh — 刷新 records/reference 学习源镜像(ADR 0061 ⑥)+ 回写 sources.yaml 的 ref。
+# sync-source.sh — 刷新 context/reference 学习源镜像(ADR 0061 ⑥)+ 回写 sources.yaml 的 ref。
 # 形制照抄 team/reference/sync-source.sh,只改路径前缀。
 #
-# 源 = git submodule(idp-standards/records/reference/<id>)。sync = 拉上游最新 + 把新 commit 钉回 sources.yaml.ref。
+# 源 = git submodule(context/reference/<id>)。sync = 拉上游最新 + 把新 commit 钉回 sources.yaml.ref。
 # 用法:
-#   idp-standards/records/reference/sync-source.sh <id>     # 刷一个源
-#   idp-standards/records/reference/sync-source.sh --all    # 刷所有已注册源
+#   context/reference/sync-source.sh <id>     # 刷一个源
+#   context/reference/sync-source.sh --all    # 刷所有已注册源
 # 只挖不跑(README.md):刷的是【被挖的知识快照】,不跑其代码。
 set -euo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"      # idp-standards/records/reference/
-ROOT="$(cd "$HERE/../../.." && pwd)"                       # repo 根
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"      # context/reference/
+ROOT="$(cd "$HERE/../.." && pwd)"                          # repo 根(ADR 0080 C2:往上两层,不再是三层)
 SOURCES="$HERE/sources.yaml"
 cd "$ROOT"
 
 ids() { python3 -c "import yaml,sys; print('\n'.join(s['id'] for s in (yaml.safe_load(open('$SOURCES'))['sources'] or [])))"; }
 
 sync_one() {
-  local id="$1" path="idp-standards/records/reference/$1"
+  local id="$1" path="context/reference/$1"
   [ -d "$path" ] || { echo "✗ $id:$path 不存在(先 git submodule add 或检查 sources.yaml)" >&2; return 1; }
   local before; before="$(git -C "$path" rev-parse --short HEAD 2>/dev/null || echo none)"
   echo "→ $id:拉上游最新…"
@@ -52,4 +52,4 @@ case "${1:-}" in
   *) sync_one "$1" ;;
 esac
 
-echo "提醒:ref 变了 → git add idp-standards/records/reference/<id> sources.yaml 提交(submodule gitlink + ref 一起);上游模板变动经 learn-from-<id> miner 有门 re-promote,不自动跟随。"
+echo "提醒:ref 变了 → git add context/reference/<id> sources.yaml 提交(submodule gitlink + ref 一起);上游模板变动经 learn-from-<id> miner 有门 re-promote,不自动跟随。"

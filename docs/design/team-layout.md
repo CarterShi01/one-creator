@@ -95,7 +95,7 @@ team/ 本质 = 一份**平台无关的声明源**(core),被一个**确定性编�
 
 **派生不变式(`validate_roster` 规则 4f,CI 强制)**:`face=resource ⇒ 可带 kinds`;`face=*-method ⇒ 不得带 kinds`。**每源一个 miner skill**(`team/core/skills/learn-from-<id>.md`,骨架 `team/reference/reference-miner-template.md`),产出带 `provenance.derived_from=<id>`(4e FK 校验;0061 起 FK 双靶,records 面注册表也算)。
 
-> 同款 miner 机制已推广到 records 标准(`idp-standards/records/reference/`,ADR 0061 ⑥)——reference 跟着消费者住。
+> 同款 miner 机制已推广到 records 承载(`context/reference/`,ADR 0061 ⑥ / 0080)——reference 跟着消费者住。
 
 ---
 

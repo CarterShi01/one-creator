@@ -1,6 +1,10 @@
-# `records/` —— 决策&设计记录标准(全局标准 → install 成项目机制)
+# `context/core/` —— records 承载的声明层(全局标准 → install 成项目机制)
 
-> 🧭 本模块 2026-06-24 由 `adr/` **正名为 `records/`**(它管四类记录,ADR 只是一类;见 [`../docs/design/idp-standards-layer.md`](../docs/design/idp-standards-layer.md) §3)。项目内 runtime 目录 `docs/adr/` 名实相符,**不改名**。
+> 🧭 **两次正名史**:2026-06-24 `adr/` → `records/`(它管四类记录,ADR 只是一类;ADR 0049 D1);
+> 2026-07-30 `idp-standards/records/` → **`context/`**(ADR 0080:records 被**收编为 Context 的一个承载**,
+> 名字不变、海拔变)。项目内 runtime 目录 `docs/adr/` **两次都不改名**。
+> 横切面定位见 [`../../docs/design/context-plane.md`](../../docs/design/context-plane.md);
+> records 本身的机制真相源仍是 [`../../docs/design/idp-standards-layer.md`](../../docs/design/idp-standards-layer.md) §3/§10/§11。
 
 > **"项目里决策与设计怎么记/怎么校验"的机制与标准住这一处**(声明 + 版本化);各项目 `docs/adr/*.md` + `docs/design/*.md` 是 install 后的 **runtime**(项目粒度的实际记录,随该项目 git 走)。
 > 本标准的真义不是"一个 ADR 工具",而是 **"项目知识的归位 + 去锚定纪律"**:**铁律 = 现状只有一个真相源(`docs/design/` + 代码),其余全是历史、带 banner、不当 live 约束。** 机器据此守**四类工件**(都靠同一 validator + CI):
@@ -17,33 +21,41 @@
 
 ## 是什么
 ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演化**。本仓把它标准化成:
-- **frontmatter schema**(`schema/adr.schema.json`)= MADR 结构 + **Agent Decision Record(AgDR)provenance**(`agent/model/session/trigger/deciders`);
-- **轻量 validator + index 生成器**(`scripts/`,任意 CI/pre-commit 可跑);
-- **CI 门**(`ci/adr-validate.yml`)。
+- **frontmatter schema**(`adr.schema.json` 等,同目录)= MADR 结构 + **Agent Decision Record(AgDR)provenance**(`agent/model/session/trigger/deciders`);
+- **轻量 validator + index 生成器**(`../context-ops/`,任意 CI/pre-commit 可跑);
+- **CI 门**(`../materialize/ci/adr-validate.yml`)。
 
-## 目录(声明层)
+## 目录(声明层 —— ADR 0080 后散在 context/ 下的四处)
 ```
-records/
-  README.md         ← 本文:机制与标准
-  schema/
-    product-doc.schema.json  ← 产品记录 PRD(根/题)frontmatter Schema(idp-standards-layer §3.1)
-    adr.schema.json          ← ADR(diff)frontmatter JSON Schema(标准的心脏;含 prd_ref 产品锚点)
-    design-doc.schema.json   ← 设计文档(integral)frontmatter Schema(ADR-0026)
-    research-doc.schema.json ← 调研档(去锚定档案)frontmatter Schema(ADR-0028)
-  templates/
-    product-doc.md           ← 新 PRD 从它复制(install 落为 product-doc-template.md;deanpeters 8 段)
-    adr-template.md          ← 新决策从它复制
-    seed-0001-*.md           ← install 落进新项目的种子 ADR
-    design-index.md          ← docs/design/README.md 体系索引种子(ADR-0026)
-    design-chapter.md        ← 新设计章节从它复制(install 落为 design-chapter-template.md)
-    research-doc.md          ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
-  scripts/
-    install-records.sh       ← 装进项目 repo(单向 records/ → 项目;scaffold docs/adr/ + docs/design/;product/research present 时才校验)
-    validate-adr.py          ← 校验四类工件(product/design/adr/research)frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在(回指降 warning)+ 调研档 banner
-    gen-adr-index.py         ← 生成 docs/adr/README.md 决策索引(产品/设计/调研人工精选,不生成)
-  ci/adr-validate.yml        ← 落进项目 .github/workflows/ 的校验门(触发面含 docs/adr/** + docs/design/** + docs/research/** + docs/product/**)
-  reference/README.md           ← vendored 开源参考(借心智)
-  reference/skills/             ← vendored 业界 ADR/PRD 写作 skill(write-prd/write-adr 蓝本)
+context/
+  core/                        ← **本目录**:声明 + schema
+    README.md                  ← 本文:records 承载的机制与标准
+    carriers.yaml              ← 上一层:承载注册表(ADR 0080;records 只是其中一条)
+    genres.yaml                ← 文种注册表(出生控制;ADR 0061 ④)
+    product-doc.schema.json    ← 产品记录 PRD(根/题)frontmatter Schema(idp-standards-layer §3.1)
+    adr.schema.json            ← ADR(diff)frontmatter JSON Schema(标准的心脏;含 prd_ref 产品锚点)
+    design-doc.schema.json     ← 设计文档(integral)frontmatter Schema(ADR-0026)
+    research-doc.schema.json   ← 调研档(去锚定档案)frontmatter Schema(ADR-0028)
+    ops-doc.schema.json        ← 顶层 runbook/reference Schema(ADR-0057)
+    work-doc.schema.json       ← 工作面 Schema(ADR-0061)
+  materialize/templates/
+    knowledge/product-doc.md   ← 新 PRD 从它复制(install 落为 product-doc-template.md;deanpeters 8 段)
+    knowledge/adr-template.md  ← 新决策从它复制
+    knowledge/seed-0001-*.md   ← install 落进新项目的种子 ADR
+    knowledge/design-index.md  ← docs/design/README.md 体系索引种子(ADR-0026)
+    knowledge/design-chapter.md← 新设计章节从它复制(install 落为 design-chapter-template.md)
+    knowledge/research-doc.md  ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
+    work/{spec,plan,tasks,report}.md ← 工作面四模板(ADR-0061;tasks 内嵌 BMAD story 契约)
+  materialize/install/
+    install-context.sh         ← 装进项目 repo(单向 context/ → 项目;scaffold docs/adr/ + docs/design/)
+    install-records.sh         ← 旧名转发壳(过渡期)
+  materialize/ci/adr-validate.yml ← 落进项目 .github/workflows/ 的校验门
+  context-ops/
+    validate-adr.py            ← 校验全部记录类 frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在 + 调研档 banner + 工作面六条
+    gen-{adr,design,work}-index.py ← 生成三份索引(产品/调研人工精选,不生成)
+    selftest_doc_lifecycle.py  ← 生命周期规则红绿例
+  reference/README.md          ← vendored 开源参考(借心智)
+  reference/skills/            ← vendored 业界 ADR/PRD 写作 skill(write-prd/write-adr 蓝本)
 ```
 
 ## 生命周期(状态机)
@@ -52,7 +64,7 @@ records/
 ## 用法
 ```bash
 # 给某项目装上标准(install→runtime;一次落两半 docs/adr/ + docs/design/):
-adr/scripts/install-records.sh ../../oc-hands-workspace/monge-ai monge-ai
+context/materialize/install/install-context.sh ../../oc-hands-workspace/monge-ai monge-ai
 # 项目里新决策(diff):
 cp docs/adr/adr-template.md docs/adr/0007-xxx.md   # 改 frontmatter + 正文;accept 时同 PR 更新 design_refs 章节
 # 项目里新设计章节 / 更新现状(integral,人工精选):

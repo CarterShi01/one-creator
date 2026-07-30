@@ -45,11 +45,11 @@ carriers:
   lifecycle: two-plane
   owner_model: single-writer
   status: implemented
-  genres_ref: idp-standards/records/genres.yaml
+  genres_ref: context/core/genres.yaml
   note: >-
     两面一协议(ADR 0061):知识面 6 文种(存量·系统的状态)+ 工作面 4 文种(流量·一次改变的状态)。
     规则零改动,机制真相源见 docs/design/idp-standards-layer.md §3/§10/§11。
-    genres_ref 在 C2 迁移后改指 context/core/genres.yaml。
+    声明件住 context/core/ 与 context/materialize/(ADR 0080 C2 已迁)。
 
 - carrier: artifact
   title: 产物(WorkItem 正式交付物)

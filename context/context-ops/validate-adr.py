@@ -41,54 +41,44 @@ def _find(*names_env):
             return p
     return None
 
+def _candidates(env_value, filename):
+    """Schema/registry lookup order (ADR 0080 C2:源布局搬进 context/,安装布局一字不改)。
+
+    1. 环境变量显式指定
+    2. `../core/<file>`   —— **源布局**:脚本在 context/context-ops/,声明在 context/core/
+    3. `../schema/<file>` —— 旧源布局(idp-standards/records/scripts+schema),留着不删=迁移期兼容
+    4. `../<file>`        —— **安装布局** <ADR>/scripts/ + <ADR>/<file>(项目侧不改名,别动这条)
+    5. 同目录 / 裸文件名
+    """
+    here = os.path.dirname(__file__)
+    return (env_value,
+            os.path.join(here, "..", "core", filename),
+            os.path.join(here, "..", "schema", filename),
+            os.path.join(here, "..", filename),
+            os.path.join(here, filename),
+            filename)
+
 def find_schema():
-    return _find(os.environ.get("ADR_SCHEMA"),
-                 os.path.join(os.path.dirname(__file__), "..", "schema", "adr.schema.json"),  # 源布局 adr/schema/
-                 os.path.join(os.path.dirname(__file__), "..", "adr.schema.json"),             # 安装布局 <ADR>/adr.schema.json
-                 os.path.join(os.path.dirname(__file__), "adr.schema.json"),
-                 "adr.schema.json")
+    return _find(*_candidates(os.environ.get("ADR_SCHEMA"), "adr.schema.json"))
 
 def find_design_schema():
-    return _find(os.environ.get("OC_DESIGN_SCHEMA"),
-                 os.path.join(os.path.dirname(__file__), "..", "schema", "design-doc.schema.json"),  # 源布局
-                 os.path.join(os.path.dirname(__file__), "..", "design-doc.schema.json"),             # 安装布局 <ADR>/
-                 os.path.join(os.path.dirname(__file__), "design-doc.schema.json"),
-                 "design-doc.schema.json")
+    return _find(*_candidates(os.environ.get("OC_DESIGN_SCHEMA"), "design-doc.schema.json"))
 
 def find_research_schema():
-    return _find(os.environ.get("OC_RESEARCH_SCHEMA"),
-                 os.path.join(os.path.dirname(__file__), "..", "schema", "research-doc.schema.json"),  # 源布局
-                 os.path.join(os.path.dirname(__file__), "..", "research-doc.schema.json"),             # 安装布局 <ADR>/
-                 os.path.join(os.path.dirname(__file__), "research-doc.schema.json"),
-                 "research-doc.schema.json")
+    return _find(*_candidates(os.environ.get("OC_RESEARCH_SCHEMA"), "research-doc.schema.json"))
 
 def find_product_schema():
-    return _find(os.environ.get("OC_PRODUCT_SCHEMA"),
-                 os.path.join(os.path.dirname(__file__), "..", "schema", "product-doc.schema.json"),  # 源布局
-                 os.path.join(os.path.dirname(__file__), "..", "product-doc.schema.json"),             # 安装布局 <ADR>/
-                 os.path.join(os.path.dirname(__file__), "product-doc.schema.json"),
-                 "product-doc.schema.json")
+    return _find(*_candidates(os.environ.get("OC_PRODUCT_SCHEMA"), "product-doc.schema.json"))
 
 def find_ops_schema():
-    return _find(os.environ.get("OC_OPS_SCHEMA"),
-                 os.path.join(os.path.dirname(__file__), "..", "schema", "ops-doc.schema.json"),  # 源布局
-                 os.path.join(os.path.dirname(__file__), "..", "ops-doc.schema.json"),             # 安装布局 <ADR>/
-                 os.path.join(os.path.dirname(__file__), "ops-doc.schema.json"),
-                 "ops-doc.schema.json")
+    return _find(*_candidates(os.environ.get("OC_OPS_SCHEMA"), "ops-doc.schema.json"))
 
 def find_work_schema():
-    return _find(os.environ.get("OC_WORK_SCHEMA"),
-                 os.path.join(os.path.dirname(__file__), "..", "schema", "work-doc.schema.json"),  # 源布局
-                 os.path.join(os.path.dirname(__file__), "..", "work-doc.schema.json"),             # 安装布局 <ADR>/
-                 os.path.join(os.path.dirname(__file__), "work-doc.schema.json"),
-                 "work-doc.schema.json")
+    return _find(*_candidates(os.environ.get("OC_WORK_SCHEMA"), "work-doc.schema.json"))
 
 def find_genres():
-    # 源布局 records/genres.yaml 与安装布局 <ADR>/genres.yaml 相对本脚本同为 ../genres.yaml
-    return _find(os.environ.get("OC_GENRES"),
-                 os.path.join(os.path.dirname(__file__), "..", "genres.yaml"),
-                 os.path.join(os.path.dirname(__file__), "genres.yaml"),
-                 "genres.yaml")
+    # 源布局 context/core/genres.yaml 与安装布局 <ADR>/genres.yaml 都被 _candidates 覆盖
+    return _find(*_candidates(os.environ.get("OC_GENRES"), "genres.yaml"))
 
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
@@ -271,7 +261,8 @@ def main():
             _repo = os.path.dirname(os.path.dirname(os.path.normpath(adr_dir))) or "."
             _ANCHOR_RE = re.compile(
                 r"(?:^|[\s(（`|,、:=])"
-                r"((?:team|brain-mcp|docs|infra|external|workflows|idp-standards|e2e|founder-ambient)"
+                r"((?:team|brain-mcp|docs|infra|external|workflows|context|goal|project|task"
+                r"|idp-standards|e2e|founder-ambient)"
                 r"/[A-Za-z0-9_./-]+\.[a-z]{2,5})")
             _SKIP_LINE = re.compile(r"已退役|已删|曾名|不存在|原 `|原名|→|~~|取代|NNNN")
             _dead = []

@@ -302,7 +302,7 @@ components:
     declared_in: brain-mcp/registry/records_sweep.py
     critical: false
     doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
-    recovery: { how: "fail 项目按 sweep 明细就地修记录;未装项目 install-records 补装", data: none }
+    recovery: { how: "fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装", data: none }
   - name: project-declaration-drift
     layer: host
     area: records

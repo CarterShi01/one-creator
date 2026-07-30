@@ -15,9 +15,9 @@ last_reconciled: "2026-07-30"
 > 怎么落地在 [`../briefs/context-plane-spec-and-implementation-plan.md`](../briefs/context-plane-spec-and-implementation-plan.md);
 > 概念海拔的真相源仍是 [`concept-hierarchy.md`](concept-hierarchy.md)(本章与它正交,不覆盖它)。
 >
-> **状态:声明层设计已冻结,迁移未完成。** 当前 records 承载的实现仍住 `idp-standards/records/`;
-> `context_read` 的 scheme 仍硬编码在 `brain-mcp/native/context/context_reader.py`。
-> 迁移进度见 brief §7 就地勾。
+> **状态:声明层与中央源迁移已完成(C0-C2)。** records 承载的标准件已住 `context/`;
+> 尚未完成:`context_read` 的 scheme 白名单仍硬编码在 `brain-mcp/native/context/context_reader.py`(C5)、
+> `context` 命名空间的 semantic card 与 Cockpit 契约(C6)。进度见 brief §7 就地勾。
 
 ## 0. 一句话
 
@@ -69,7 +69,7 @@ last_reconciled: "2026-07-30"
 
 **承载(carrier)= 一种上下文的物理住法。** 注册表是它们的出生控制,也是
 `context_read` 合法 scheme 的单一真相源。形制与纪律照抄已被验证有效的
-[`genres.yaml`](../../idp-standards/records/genres.yaml)(ADR 0061 ④)。
+[`genres.yaml`](../../context/core/genres.yaml)(ADR 0061 ④)。
 
 ### 2.1 字段
 

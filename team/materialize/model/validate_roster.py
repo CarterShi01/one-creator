@@ -12,7 +12,7 @@
   4b. 硬轴显式 —— axes 里每个硬轴(hand/project)必须在每个 role/resource 的 labels 显式出现,不许继承(ADR 0045 防漂移)
   4c. hand-fused kind —— 个性化 kind 名带 hand 前缀(cc-/codex-)→ 该资源 labels.hand 必须==前缀对应手,不许 '*'(ADR 0045 结构不变式)
   4e. provenance FK —— 资源/角色的 metadata.provenance.derived_from ∈ 学习源注册表 id(ADR 0052;
-                  双靶:team/reference + idp-standards/records/reference 两个 sources.yaml,ADR 0061 ⑥)
+                  双靶:team/reference + context/reference 两个 sources.yaml,ADR 0061 ⑥/0080)
   4f. 学习源面 —— sources.yaml mined_for = 四面(resource/team-ops-method/materialize-method/eval-method):
                   过 sources.schema.json + kinds 仅 resource 面(数据面·自助闭环 vs 机制面·只提案,派生不变式,ADR 0052)
   4g. 文档 owner↔bind —— genres.yaml 文种默认 owner 角色必须绑对应 write-* skill(声明↔绑定漂移即红,ADR 0061 ⑤)
@@ -248,13 +248,13 @@ def main():
 
     # 4e. provenance FK(ADR 0052):带 metadata.provenance.derived_from 的资源/角色,其值必须 ∈ 学习源注册表的 id。
     #     靶 = 两个注册表(ADR 0061 ⑥:reference 跟着消费者住):team/reference/sources.yaml(team 面)
-    #     + idp-standards/records/reference/sources.yaml(records 标准面,文档模板源)。
+    #     + context/reference/sources.yaml(records 承载面,文档模板源;ADR 0080 C2 从 idp-standards/ 迁入)。
     _src_path = os.path.join(TEAM, "reference", "sources.yaml")
     _src_ids = set()
     if os.path.isfile(_src_path):
         _src = yaml.safe_load(open(_src_path, encoding="utf-8")) or {}
         _src_ids = {s.get("id") for s in (_src.get("sources") or [])}
-    _src_path2 = os.path.join(os.path.dirname(TEAM), "idp-standards", "records", "reference", "sources.yaml")
+    _src_path2 = os.path.join(os.path.dirname(TEAM), "context", "reference", "sources.yaml")
     if os.path.isfile(_src_path2):
         _src2 = yaml.safe_load(open(_src_path2, encoding="utf-8")) or {}
         _src_ids |= {s.get("id") for s in (_src2.get("sources") or [])}
@@ -263,8 +263,8 @@ def main():
         df = ((meta or {}).get("provenance") or {}).get("derived_from")
         if df and df not in _src_ids:
             errs.append(f"[provenance] {who}:derived_from={df!r} 不在任何学习源注册表 "
-                        f"(team/reference/sources.yaml · idp-standards/records/reference/sources.yaml)—— "
-                        f"先注册学习源(ADR 0052 规则 4e;records 面扩靶 ADR 0061)")
+                        f"(team/reference/sources.yaml · context/reference/sources.yaml)—— "
+                        f"先注册学习源(ADR 0052 规则 4e;records 面扩靶 ADR 0061/0080)")
 
     for x in rres.load_resources().get("resources", []):
         _check_prov(x.get("metadata"), f"resource {x.get('name')}")
@@ -303,7 +303,7 @@ def main():
     #     write-* skill(特例映射 product→write-prd / design→write-design-doc / adr→write-adr-from-decision,
     #     其余 write-<genre>),则该角色必须真的绑到它(个体 bind 或组级 binding,经 resolve 判定)。
     #     声明(genres 默认 owner)↔ 绑定(roster)漂移即红;无对应 skill 的文种(research/runbook/reference)不约束。
-    _genres_path = os.path.join(os.path.dirname(TEAM), "idp-standards", "records", "genres.yaml")
+    _genres_path = os.path.join(os.path.dirname(TEAM), "context", "core", "genres.yaml")
     if os.path.isfile(_genres_path):
         _gen = yaml.safe_load(open(_genres_path, encoding="utf-8")) or {}
         _gskill = {"product": "write-prd", "design": "write-design-doc", "adr": "write-adr-from-decision"}

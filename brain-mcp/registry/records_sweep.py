@@ -51,7 +51,7 @@ def sweep():
             continue
         vad = os.path.join(wd, "docs", "adr", "scripts", "validate-adr.py")
         if not os.path.isfile(vad):
-            rows.append(f"  · {slug}: 未装 records 标准(install-records 补装即入巡逻)")
+            rows.append(f"  · {slug}: 未装 records 承载标准(install-context 补装即入巡逻)")
             continue
         try:
             r = subprocess.run([sys.executable, vad, "docs/adr"], cwd=wd,

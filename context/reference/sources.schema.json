@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "records 标准外部学习源注册表(idp-standards/records/reference · ADR 0061 ⑥)",
+  "title": "records 承载外部学习源注册表(context/reference · ADR 0061 ⑥ / 0080)",
   "description": "records/reference/ 下策展的外部开源项目 = 文档标准的学习源。形制照抄 team/reference/sources.schema.json,差异只在 face 枚举(records 两面):genre-template=文种模板/schema 蓝本→templates/(数据面·有门 promote)· lifecycle-method=生命周期/治理机制想法→只提案出 ADR(机制面)。id 是 records/reference/<id>/ 镜像目录名 + learn-from-<id> miner skill 的锚。只挖不跑;要跑某源 CLI 才进 vendor/(ADR 0049 D6)。",
   "type": "object",
   "required": ["sources"],

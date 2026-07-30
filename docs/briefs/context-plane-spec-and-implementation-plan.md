@@ -1,6 +1,6 @@
 # Context 平面 —— 一级模块化与承载注册表实施计划
 
-> **状态:C0 冻结结论已定;C1 骨架进行中;C2 起未开始。**
+> **状态:C0-C3 已落(C3 实际并入 C2 一次提交);C4 部分完成;C5-C6 未开始。**
 >
 > **给谁**:逐阶段实施的 architect/dev。本文负责「怎么落」;架构与不变量的权威是
 > [`docs/design/context-plane.md`](../design/context-plane.md),决策增量是
@@ -102,16 +102,40 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 
 ---
 
-## 4. C2 — 中央源迁移(含 submodule 手术)
+## 4. C2 — 中央源迁移(实际执行记录)
 
-### 顺序(严格,错序会丢 submodule)
+> ⚠️ **与原计划的两处偏离(已执行,记在这里)**:
+> ① **C3 并入 C2**。安装器路径修复与 `oc-init.sh` 改指**不可分割** —— 分两个提交会留下
+> 一个 `oc-init` 指向不存在路径的中间态。
+> ② **submodule 手术比预期简单**:实测全仓 submodule **从未初始化**(`git submodule status` 全 `-` 前缀、
+> 目录空、`.git/modules` 不存在)→ **不需要 deinit,也不需要删 `.git/modules`**(后者在主 repo 的
+> git dir 里、为所有 worktree 共享,该步存在真实误删风险)。实际只需 gitlink 搬家。
 
-1. `git submodule deinit -f idp-standards/records/reference/{spec-kit,bmad}`
-2. `git mv idp-standards/records/<各子项> context/<对应位置>`(**用 `git mv` 保 rename 检测,不要 cp+rm**)
-3. 手改 `.gitmodules` 的两条 `path`(section 名保持稳定,只改 path)
-4. `git submodule sync` → `git submodule update --init` → 确认两个镜像回来且 ref 未变
-5. `rm -rf .git/modules/idp-standards`(旧 modules 目录残留)——**先确认 4 已绿再删**
-6. 删空壳 `idp-standards/`
+### 实际顺序
+
+1. 非 submodule 文件用 `git mv` 搬(保 rename 检测,不要 cp+rm)。
+2. `git mv` 对**未初始化**的 submodule 会半途失败:它先改了 `.gitmodules` 再 `git add`,
+   而 git 自己写的 `.gitmodules` 是 LF → 撞 `core.safecrlf` 报
+   `fatal: LF would be replaced by CRLF`。**改用索引 plumbing**:
+   ```
+   sha=$(git ls-tree HEAD <old> | awk '{print $3}')
+   git update-index --add --cacheinfo 160000,$sha,<new>
+   git rm --cached <old>
+   ```
+3. 手改 `.gitmodules`:**section 名与 path 一起改**(原计划只改 path;因为没任何 submodule 已初始化,
+   改 section 名零风险,而留着 `idp-standards/...` 的 section 名就是新的 rot)→ 转 CRLF → `git add`。
+4. 删空壳 `idp-standards/`(先确认 `find -type f` 为 0)。
+
+> 🔴 **实际踩到的坑(必看)**:第 2 步对**两个** submodule 循环执行时,`bmad` 的新 gitlink 被后一句
+> `git rm --cached <old>` 连带清掉了 —— 结果 `.gitmodules` 还声明着 `context/reference/bmad`,
+> 但**树里没有这个 gitlink**,而 `git commit` 不会报错。
+> **必须加这道验收**(不加就静默丢一个 submodule):
+> ```
+> declared=$(git config -f .gitmodules --get-regexp 'submodule\..*\.path' | cut -d' ' -f2 | sort)
+> intree=$(git ls-tree -r HEAD | awk '$1==160000 {print $4}' | sort)
+> diff <(echo "$declared") <(echo "$intree")   # 必须无差异
+> ```
+> 修法:`git update-index --add --cacheinfo 160000,<原sha>,<新路径>`(sha 先与 `origin/master` 核对)。
 
 ### 目录对应
 
@@ -125,34 +149,57 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 | `idp-standards/records/scripts/{validate-adr,gen-*,selftest_*}.py` | `context/context-ops/`(**文件名不变**) |
 | `idp-standards/records/reference/` | `context/reference/` |
 
-⚠️ `context-ops/` 内的脚本**保持原文件名**(`validate-adr.py` 等):它们会被 install 原样拷进项目,
-改名 = 已装项目 CI 断链(C0 第 8 条)。
+### 路径假设修复(搬完必须同提交做,否则安装器整个断)
 
-### 门
+| 件 | 改什么 |
+|---|---|
+| `context-ops/validate-adr.py` | 7 个 `find_*` 收成一个 `_candidates()`,候选顺序 = env → `../core/`(**新源布局**)→ `../schema/`(旧源布局,留着兼容)→ `../`(**安装布局,别动**)→ 同目录 → 裸名 |
+| `context-ops/validate-adr.py` | 路径锚点正则的顶层目录白名单加 `context\|goal\|project\|task` |
+| `materialize/install/install-context.sh` | `HERE` 从 `../` 改成 `../../`(= `context/`),新增 `CORE/TPL/CI/OPS` 四个变量;**项目侧输出路径一字未改** |
+| `reference/sync-source.sh` | `ROOT` 从 `../../..` 改成 `../..`;submodule 路径前缀改 `context/reference/` |
+| `core/carriers.yaml` | `genres_ref` → `context/core/genres.yaml` |
 
-- `git submodule status` 两条均在新路径且 sha 未变。
-- 迁移前后各跑一次 install 到 throwaway 项目,`diff -r` 产物**逐字节等同**。
-- 全部 C1 门重跑一遍仍绿。
+### 门(实测结果)
+
+⚠️ 原计划写的“产物**逐字节等同**”不可能达成 —— 有 4 个文件是本次**有意修改**的。
+正确的门 = **目录树与文件名集合完全相同，内容差异仅限于有意修改的那几个**。
+
+| 门 | 结果 |
+|---|---|
+| 新/旧安装器各装一个 throwaway 项目 | 两边 rc=0 |
+| 文件列表 diff | **TREE IDENTICAL** |
+| 内容 diff | 仅 7 处:`adr-validate.yml`、`genres.yaml`、`product-doc.schema.json`、`scripts/validate-adr.py`、`scripts/gen-adr-index.py`(以上五个=有意修改)+ `docs/adr/README.md`、`docs/design/README.md`(生成物,随上面变) |
+| 旧名转发壳 | rc=0 且产物与新名**完全一致**,带弃用提示 |
+| 双布局 validator | 安装布局 rc=0 · 新源布局 rc=0(同一份 79 ADR) |
+| 回归 | `selftest_doc_lifecycle` PASS · `validate_roster` PASS · `records_sweep --selftest` PASS · `validate_carriers` 绿 |
+| submodule | `context/reference/{spec-kit,bmad}` sha 未变(`bba473c` / `ce65425`) |
+
+> 💡 **顺手抳到的旧 rot**:路径锚点白名单加了 `task` 后,`docs/design/task-plane.md` 里
+> `task/backends.yaml` 被报为死锚点(warn,非阻塞)。属 task-plane 自己的遗留,本轮不代修。
 
 ---
 
-## 5. C3 — 分发与 oc-init(双名过渡)
+## 5. C3 — 分发与 oc-init(**已并入 C2 完成**)
 
-- `install-records.sh` 保留为**薄转发壳**(`exec …/install-context.sh "$@"` + 一行弃用提示),
-  过渡期至少一个部署周期。
-- `oc-init.sh:130` 改指新路径。
-- `context/materialize/ci/adr-validate.yml` 模板内容不变(项目侧文件名不变)。
-- **门**:`oc-init` 端到端在 throwaway 项目绿;旧脚本名调用仍成功且打出提示。
+- ✅ `install-records.sh` 保留为**同目录薄转发壳**(`exec …/install-context.sh "$@"` + 弃用提示),
+  过渡期至少一个部署周期。注意旧**路径**不保留(整个 `idp-standards/` 已删);保留的只是旧**名字**。
+- ✅ `oc-init.sh:130` 与失败提示均改指 `context/materialize/install/install-context.sh`。
+- ✅ `context/materialize/ci/adr-validate.yml` 内容不变(项目侧文件名不变),只改了首行注释。
 
 ---
 
 ## 6. C4–C6 — 收口与消费
 
-### C4 引用面收口
-破坏面清单 #3–#12 逐条改。重点是 **#10 `idp-standards-layer.md` 的 canon 重划**:
-分发模型/paved-road/装 vs 跑留在原章(canon 从 `doc-standard` 保持不变),
-上下文体系部分改为 `canon_ref: context` 指向本次新章 —— **两章都不得同时自持 canon**。
-**门**:`validate-adr.py` 的 canon 唯一性检查绿;`validate_roster.py` 绿。
+### C4 引用面收口(**机械部分已做**)
+已改:`validate_roster.py`(双 sources.yaml 靶 + genres 靶)· 6 个 write-*/learn-from-* skill ·
+`records_sweep.py` · `infra/core/components.yaml` + `infra/README.md` · `workflows/scripts/install-workflow.sh` ·
+`docs/design/{onboarding,team-layout,README}.md` · `docs/TODO.md` · `.github/workflows/adr-validate.yml`。
+`docs/design/idp-standards-layer.md` 的**现状陈述**(§1 分层图/§3/§5 分发模型/关键不变量)已改;
+§7 实施订存日志(✅ 勾选项)**保留作历史不改写**,D7 已标删除线 + “已被 ADR 0080 取代”。
+
+**剩下的 C4**:canon 重划 —— `idp-standards-layer.md` 保持 `canon: doc-standard` 不动,
+但要重新划定它与 `context-plane.md`(`canon: context`)的职责边界(哪些节该搬、哪些该留)。
+**门**:`validate-adr.py` 的 canon 唯一性检查绿(两章不得同时自持同一 canon)。
 
 ### C5 brain-mcp 消费 carriers
 `context_reader.py` 的 scheme 白名单改为 `import context.api`;`repo://` 从「仅 artifact part 内可解」
@@ -169,10 +216,10 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 ## 7. 进度(就地勾)
 
 - [x] **C0** 冻结结论 + ADR 0080 + `docs/design/context-plane.md`
-- [ ] **C1** `context/` 骨架 + `carriers.yaml` + `api.py` + validator
-- [ ] **C2** 中央源迁移(submodule 手术)
-- [ ] **C3** 分发与 oc-init 双名过渡
-- [ ] **C4** 引用面收口 + canon 重划
+- [x] **C1** `context/` 骨架 + `carriers.yaml` + `api.py` + validator
+- [x] **C2** 中央源迁移(gitlink 搬家 + 路径修复 + `idp-standards/` 退役)
+- [x] **C3** 分发与 oc-init 双名过渡(并入 C2)
+- [~] **C4** 引用面收口已做;**canon 重划待做**
 - [ ] **C5** `context_read` 消费 carriers
 - [ ] **C6** semantic cards + Cockpit 契约
 
@@ -180,8 +227,9 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 
 | 风险 | 触发 | 缓解 |
 |---|---|---|
-| submodule 迁移丢镜像 | C2 步骤错序 / 提前删 `.git/modules` | 严格按 §4 顺序;第 5 步前必须先看到第 4 步绿 |
+| ~~submodule 迁移丢镜像~~ | 已解除:全仓 submodule 从未初始化,只搬 gitlink | — |
+| Windows 检出的 `.sh` 是 CRLF,WSL bash 直接跑会报 `set: pipefail: invalid option name` | 在本机验证 install | 先把源树 `cp` 到 `/tmp` 并 `sed -i 's/\r$//'` 再跑(这是 Windows 检出产物,不是迁移回归) |
 | 两个真相源并存 | C1 与 C2 之间中断 | C1 刻意不搬文件,注册表指旧路径;中断态仍单源 |
-| 已装项目 CI 断链 | `context-ops/` 脚本被顺手改名 | C0 第 8 条 + C2 门的逐字节 diff |
+| 已装项目 CI 断链 | `context-ops/` 脚本被顺手改名 | C0 第 8 条 + C2 门的 TREE IDENTICAL |
 | canon 争夺 | C4 两章同时自持 canon | validator 的 canon 唯一性检查会红;改前先跑 |
 | ADR 正文出现历史路径 | 迁移后回看旧 ADR | **刻意接受**;append-only 优先,解释由 0080 + 设计章承担 |

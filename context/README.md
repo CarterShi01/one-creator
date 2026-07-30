@@ -20,12 +20,15 @@
 |---|---|
 | `core/carriers.yaml` | ★ **承载注册表** —— 承载的出生控制 + `context_read` 合法 scheme 的单一真相源 |
 | `core/carriers.schema.json` | 上表的形检(闭集枚举 + `additionalProperties:false`) |
+| `core/genres.yaml` · `core/*.schema.json` | records 承载的文种注册表与六份 frontmatter schema(ADR 0057/0061,规则零改动) |
+| `materialize/` | 分发面:`templates/{knowledge,work}/` · `install/install-context.sh` · `ci/adr-validate.yml` |
+| `context-ops/` | 验收:`validate-adr.py` · `gen-{adr,design,work}-index.py` · `selftest_doc_lifecycle.py` · `validate_carriers.py` |
+| `reference/` | 上游 miner(spec-kit / bmad 镜像 + `sources.yaml` + `sync-source.sh`) |
 | `api.py` | **唯一读门**(声明侧):`carriers()` · `read_schemes()` · `carrier_for_scheme()` · `planned_carriers()` · `validation_errors()` |
-| `context-ops/` | 验收运维 |
 
-> **迁移中**:`records` 承载的标准件(genres/schema/模板/validator/install)当前仍在
-> `idp-standards/records/`,C2 阶段迁入 `core/` · `materialize/` · `context-ops/`。
-> 注册表刻意**先立、搬家在后** —— 任何一步中断都不会让仓库出现两个真相源。
+> **迁移已完成(C2)**:`records` 承载的标准件已从 `idp-standards/records/` 搬入
+> `core/` · `materialize/` · `context-ops/` · `reference/`。**项目侧 runtime 路径与文件名一字未改**
+> (`<proj>/docs/adr/scripts/validate-adr.py` 等),已装项目零改动继续绿。
 
 ## 承载(carrier)
 

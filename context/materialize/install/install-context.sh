@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# install-records —— 把 one-creator 的记录标准/机制装进一个项目 repo(单向:records/ → 项目)。
-# 与 install-team.sh 同范式:标准声明在 one-creator/idp-standards/records/,install 成项目里的 runtime。
+# install-context —— 把 one-creator 的 records 承载标准/机制装进一个项目 repo(单向:context/ → 项目)。
+# 与 install-team.sh 同范式:标准声明在 one-creator/context/,install 成项目里的 runtime。
+# 旧名 install-records.sh 保留为同目录转发壳(ADR 0080 C2)。
 #
-# 用法:  idp-standards/records/scripts/install-records.sh <项目repo路径> [项目名] [ADR目录=docs/adr]
-#   例:  idp-standards/records/scripts/install-records.sh ../../oc-hands-workspace/monge-ai monge-ai
-#   例:  install-records.sh ../../oc-hands-workspace/monge-ai monge-ai docs/decisions   # 沿用项目既有目录
+# 用法:  context/materialize/install/install-context.sh <项目repo路径> [项目名] [ADR目录=docs/adr]
+#   例:  context/materialize/install/install-context.sh ../../oc-hands-workspace/monge-ai monge-ai
+#   例:  install-context.sh ../../oc-hands-workspace/monge-ai monge-ai docs/decisions   # 沿用项目既有目录
 # env:  OC_STRICT=1 装 strict CI(顶层缺 ops frontmatter 即红;默认 0=宽松 warn,存量清完再收紧)
 #
 # 装两面一协议(ADR-0026 diff+integral 一对;ADR-0061 工作面):
@@ -15,8 +16,12 @@
 #   CI → <项目>/.github/workflows/adr-validate.yml(校验全部记录类,路径跟随,strict 可参数化)
 # 不覆盖已存在的 ADR / 设计索引;模板/schema/scripts/CI 幂等刷新。
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")/.." && pwd)"            # = one-creator/idp-standards/records
-PROJ="${1:?用法: install-records.sh <项目repo路径> [项目名] [ADR目录]}"
+HERE="$(cd "$(dirname "$0")/../.." && pwd)"      # = one-creator/context
+CORE="$HERE/core"                                # 声明:schema + genres.yaml
+TPL="$HERE/materialize/templates"                # 模板(知识面/工作面)
+CI="$HERE/materialize/ci"                        # CI 模板
+OPS="$HERE/context-ops"                          # validator / 索引生成 / selftest
+PROJ="${1:?用法: install-context.sh <项目repo路径> [项目名] [ADR目录]}"
 NAME="${2:-$(basename "$PROJ")}"
 ADR_REL="${3:-docs/adr}"                            # 项目内 ADR 目录(适配已有 docs/decisions 等)
 DESIGN_REL="$(dirname "$ADR_REL")/design"           # 设计文档目录(ADR 目录的同级 design/)
@@ -27,42 +32,42 @@ mkdir -p "$ADR/scripts" "$PROJ/.github/workflows"
 
 # 标准件(幂等刷新)。cp 清单必须覆盖 CI/validator 引用的每一个文件——
 # 教训:0057 曾只加 CI 引用没加 cp,新装项目 CI 必红(ADR 0061 ⑧ 顺修)。
-cp "$HERE/schema/adr.schema.json"          "$ADR/adr.schema.json"
-cp "$HERE/schema/design-doc.schema.json"   "$ADR/design-doc.schema.json"   # 设计文档 schema(validator 从 ../ 找)
-cp "$HERE/schema/research-doc.schema.json" "$ADR/research-doc.schema.json"  # 调研档 schema(docs/research/ present 时才校验)
-cp "$HERE/schema/product-doc.schema.json"  "$ADR/product-doc.schema.json"   # 产品记录(PRD)schema(docs/product/ present 时才校验,prd_ref 锚点)
-cp "$HERE/schema/ops-doc.schema.json"      "$ADR/ops-doc.schema.json"       # 顶层 runbook/reference schema(0057;曾漏拷)
-cp "$HERE/schema/work-doc.schema.json"     "$ADR/work-doc.schema.json"      # 工作面 schema(ADR 0061;docs/work/ present 时才校验)
-cp "$HERE/genres.yaml"                     "$ADR/genres.yaml"               # 文种注册表(出生控制;validator 从 ../ 找)
-cp "$HERE/templates/knowledge/adr-template.md"     "$ADR/adr-template.md"
-cp "$HERE/templates/knowledge/product-doc.md"      "$ADR/product-doc-template.md"     # PRD 模板(basename 带 template → validator 跳过)
-cp "$HERE/scripts/validate-adr.py"            "$ADR/scripts/validate-adr.py"
-cp "$HERE/scripts/gen-adr-index.py"           "$ADR/scripts/gen-adr-index.py"
-cp "$HERE/scripts/gen-design-index.py"        "$ADR/scripts/gen-design-index.py"       # CI 引用(0057;曾漏拷)
-cp "$HERE/scripts/selftest_doc_lifecycle.py"  "$ADR/scripts/selftest_doc_lifecycle.py" # CI 引用(0057;曾漏拷)
-cp "$HERE/scripts/gen-work-index.py"          "$ADR/scripts/gen-work-index.py"         # 工作面索引(ADR 0061)
+cp "$CORE/adr.schema.json"          "$ADR/adr.schema.json"
+cp "$CORE/design-doc.schema.json"   "$ADR/design-doc.schema.json"   # 设计文档 schema(validator 从 ../ 找)
+cp "$CORE/research-doc.schema.json" "$ADR/research-doc.schema.json"  # 调研档 schema(docs/research/ present 时才校验)
+cp "$CORE/product-doc.schema.json"  "$ADR/product-doc.schema.json"   # 产品记录(PRD)schema(docs/product/ present 时才校验,prd_ref 锚点)
+cp "$CORE/ops-doc.schema.json"      "$ADR/ops-doc.schema.json"       # 顶层 runbook/reference schema(0057;曾漏拷)
+cp "$CORE/work-doc.schema.json"     "$ADR/work-doc.schema.json"      # 工作面 schema(ADR 0061;docs/work/ present 时才校验)
+cp "$CORE/genres.yaml"              "$ADR/genres.yaml"               # 文种注册表(出生控制;validator 从 ../ 找)
+cp "$TPL/knowledge/adr-template.md"     "$ADR/adr-template.md"
+cp "$TPL/knowledge/product-doc.md"      "$ADR/product-doc-template.md"     # PRD 模板(basename 带 template → validator 跳过)
+cp "$OPS/validate-adr.py"            "$ADR/scripts/validate-adr.py"
+cp "$OPS/gen-adr-index.py"           "$ADR/scripts/gen-adr-index.py"
+cp "$OPS/gen-design-index.py"        "$ADR/scripts/gen-design-index.py"       # CI 引用(0057;曾漏拷)
+cp "$OPS/selftest_doc_lifecycle.py"  "$ADR/scripts/selftest_doc_lifecycle.py" # CI 引用(0057;曾漏拷)
+cp "$OPS/gen-work-index.py"          "$ADR/scripts/gen-work-index.py"         # 工作面索引(ADR 0061)
 chmod +x "$ADR/scripts/"*.py
 # 工作面模板(ADR 0061;目录带 templates → validator 不扫;write-spec/plan/tasks/report skill 从这里复制)
 mkdir -p "$ADR/templates/work"
-cp "$HERE/templates/work/"*.md "$ADR/templates/work/"
+cp "$TPL/work/"*.md "$ADR/templates/work/"
 # CI:路径跟随 ADR/设计目录(默认 docs/adr + docs/design;项目自定义则替换);strict 参数化(默认宽松)
 sed "s#docs/adr#$ADR_REL#g; s#docs/design#$DESIGN_REL#g; s#__OC_STRICT__#${OC_STRICT:-0}#g" \
-  "$HERE/ci/adr-validate.yml" > "$PROJ/.github/workflows/adr-validate.yml"
+  "$CI/adr-validate.yml" > "$PROJ/.github/workflows/adr-validate.yml"
 
 # ── 设计文档(integral 半边)scaffold —— ADR 是 diff、设计文档是积分,同一标准管(ADR-0026)──
 DESIGN="$PROJ/$DESIGN_REL"
 mkdir -p "$DESIGN"
 # 章节模板(幂等刷新;basename 带 "template" → validator 跳过,不当真章节)
-cp "$HERE/templates/knowledge/design-chapter.md"   "$DESIGN/design-chapter-template.md"
+cp "$TPL/knowledge/design-chapter.md"   "$DESIGN/design-chapter-template.md"
 # 体系索引 README(只在【没有】时落,不覆盖项目已有索引);<PROJECT> 与日期就地替换
 if [ ! -f "$DESIGN/README.md" ]; then
-  sed "s/<PROJECT>/$NAME/g; s/YYYY-MM-DD/$(date +%F)/g" "$HERE/templates/knowledge/design-index.md" > "$DESIGN/README.md"
+  sed "s/<PROJECT>/$NAME/g; s/YYYY-MM-DD/$(date +%F)/g" "$TPL/knowledge/design-index.md" > "$DESIGN/README.md"
   echo "  + $DESIGN_REL/README.md(设计文档体系索引种子)"
 fi
 
 # seed ADR(只在目录里【没有任何 .md 决策】时落,避免覆盖项目已有决策/既有 dNN 约定)
 if ! ls "$ADR"/*.md >/dev/null 2>&1 || [ -z "$(ls "$ADR"/*.md 2>/dev/null | grep -viE '(README|template)')" ]; then
-  sed "s/<PROJECT>/$NAME/g" "$HERE/templates/knowledge/seed-0001-record-architecture-decisions.md" \
+  sed "s/<PROJECT>/$NAME/g" "$TPL/knowledge/seed-0001-record-architecture-decisions.md" \
     > "$ADR/0001-record-architecture-decisions.md"
   echo "  + seed 0001(本项目采用 ADR-as-code)"
 fi
@@ -83,7 +88,7 @@ cat <<EOF
   · 出新 PRD → 落 docs/product/P-NNNN-slug.md(从 $ADR_REL/product-doc-template.md 复制);ADR 用 prd_ref: ["P-NNNN"] 回指作"为什么"锚点
   · schema: $ADR_REL/product-doc.schema.json(已装好,docs/product/ 一出现即生效)
   调研(de-anchored 档案,present 时才校验 —— 不预铺空目录,涌现才有):
-  · 出新调研 → 落 docs/research/(从 one-creator/idp-standards/records/templates/knowledge/research-doc.md 复制),首行必带去锚定 banner
+  · 出新调研 → 落 docs/research/(从 one-creator/context/materialize/templates/knowledge/research-doc.md 复制),首行必带去锚定 banner
   · schema: $ADR_REL/research-doc.schema.json(已装好,docs/research/ 一出现即生效)
   工作面(ADR 0061,「一次改变的状态」;present 时才校验 —— 不预铺空目录):
   · 多 session/多角色的卡 → write-spec 建 docs/work/<卡号>-<slug>/,模板在 $ADR_REL/templates/work/{spec,plan,tasks,report}.md

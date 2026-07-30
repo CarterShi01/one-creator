@@ -29,7 +29,7 @@
           },
           "template": {
             "type": ["string", "null"],
-            "description": "模板路径(相对 idp-standards/records/);null = 暂无模板。"
+            "description": "模板路径(相对 context/materialize/);null = 暂无模板。"
           },
           "schema": {
             "type": ["string", "null"],

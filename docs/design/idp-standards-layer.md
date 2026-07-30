@@ -23,8 +23,9 @@ one-creator 的自我定义是 **AI 操作系统**(不是 platform)。一个 OS 
 ```
 one-creator(AI 操作系统)
 ├─ IDP 层 = 标准件        声明→install→进项目/profile;版本钉、可 vendored、每项目隔离
-│    idp-standards/{records/ · 将来 lint/scaffold/security…} · team/ · workflows/
-│    (idp-standards/ = as-code 标准模块的家,可扩展;team/workflows 是另两类 paved-road 件,各自顶层)
+│    context/ · team/ · workflows/
+│    (ADR 0080 后伮目录 idp-standards/ 已退役;records 收编为 Context 的一个承载,
+│     分发面由 context/materialize/install/ 承担——“装 vs 跑”这条边界本身不变)
 ├─ runtime 层 = 脑+控制面  一个常驻 Hermes 实例;跑卡、单写者、学习回路、手桥;不"装进项目"
 └─ glue = 把上面缝起来的薄层
         ↑ 全程配合 skill(食谱)+ profile(角色)消费
@@ -58,7 +59,13 @@ one-creator(AI 操作系统)
 
 ## 3. records 标准(`adr/` 正名)
 
-`adr/` 是**错名**:它实际维护**四类记录**,ADR 只是其中一类。这个错名让人误以为它只管"决策",是前期"和 CC 交流悬在空中"的来源之一(把一堆抽象 ADR 当 live 上下文喂)。正名为 **`records/`**(ADR 的全称就是 …Decision **Records**;准确上位词),并置于一级目录 **`idp-standards/records/`**——`idp-standards/` 是 as-code 标准模块的家(records 为首,未来 lint/scaffold/security 标准都进来),records 不占顶层。
+`adr/` 是**错名**:它实际维护**四类记录**,ADR 只是其中一类。这个错名让人误以为它只管"决策",是前期"和 CC 交流悬在空中"的来源之一(把一堆抽象 ADR 当 live 上下文喂)。正名为 **`records/`**(ADR 的全称就是 …Decision **Records**;准确上位词)。
+
+> 🧭 **住址已变(ADR 0080,2026-07-30)**:records 的声明件从 `idp-standards/records/` 迁入 **`context/`**
+> (`core/` 声明与 schema · `materialize/` 模板与分发 · `context-ops/` validator · `reference/` miner)。
+> **名字没变、规则零改动**,变的是海拔:records 成为 **Context 平面的一个承载**
+> (另有 memory/runlog/artifact/semantic 与它平级)。横切面定位与承载注册表见
+> [`context-plane.md`](context-plane.md);项目内 runtime 目录 `docs/adr/` **两次正名都不改名**。
 
 四类记录(同一套 schema+validator+CI 守同一条铁律 = **现状只有一个真相源**):
 
@@ -106,7 +113,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 ## 5. 分发模型
 
-现状 `install-records.sh <repo>`(原 `install-adr.sh`)= **vendor**:把 schema+validator+CI 拷进每个项目 repo。
+现状 `context/materialize/install/install-context.sh <repo>`(历史名 `install-adr.sh` → `install-records.sh`)= **vendor**:把 schema+validator+CI 拷进每个项目 repo。旧名在同目录留有转发壳(过渡期)。
 
 - **远端 CC 怎么指向**:CC 的 cwd 就在项目 repo,标准已 install 进去 → skill 只写 repo 相对路径 `python docs/adr/scripts/validate-adr.py docs/adr`,**零网络、零远端解析、每项目版本自钉**。三方(本地/远端/CI)跑同一个 repo 内同一个 validator。
 - **代价**:vendor 快照会**版本漂移**,中央修 bug 要重跑 install 传播。小 N 成本低,**保持现状**。
@@ -122,7 +129,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 | **D4** | CI 只守形:砍语义双向门,`prd_ref` 只校验存在 | 语义硬门必假阳性、劝退写文档 | 改 `validate-adr.py`(减法) |
 | **D5** | schema 不进 skill;补 `write-prd`/`write-design-doc` skill | 共享底座 + repo/CI 绑定;skill=食谱 | 写 2 条 skill |
 | **D6** | 分发先 vendor、N≥4 再 reference-by-version | 成熟终态 = 发布+按版本引用 | 升级时一次性 |
-| **D7** | **建一级目录 `idp-standards/`**,`records/` 置其下(`idp-standards/records/`)| records 不该占顶层;`idp-standards/` 是 as-code 标准模块的家,**会扩展**(未来 lint/scaffold/security 标准都进来)| 一次目录迁移 + 引用扫(已做)|
+| **D7** | ~~**建一级目录 `idp-standards/`**,`records/` 置其下~~ —— **已被 ADR 0080 取代**:伯目录退役,records 迁入 `context/` | 当时:records 不该占顶层。今:上下文本身才是一级主题,records 只是它的一个承载 | 一次目录迁移 + 引用扫(已做两次)|
 
 ## 7. 实施计划(分阶段,按价值/风险排序)
 
@@ -146,11 +153,14 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 ## 8. 决策状态
 
-- ✅ **D7 一级目录 = `idp-standards/`**(founder 拍板 2026-06-25),`records/` 已迁入 `idp-standards/records/`;`idp-standards/` 是 as-code 标准模块的家,**会扩展**(未来 lint/scaffold/security)。team/ 与 workflows/ 是另两类 paved-road 件,各自保持顶层(team/ 已被 master materialize 重组,不并入)。
+- ⚠️ **D7 已被 ADR 0080 取代**(2026-07-30):伯目录 `idp-standards/` 退役,`records/` 迁入 **`context/`**。
+  下行是当时(2026-06-25)的决议记录,保留作历史:
+  ~~D7 一级目录 = `idp-standards/`(founder 拍板 2026-06-25),`records/` 已迁入 `idp-standards/records/`。~~
+  team/ 与 workflows/ 是另两类 paved-road 件,各自保持顶层(team/ 已被 master materialize 重组,不并入)。
 - ✅ **PRD 形态 = 一 PRD 一文件**(`P-NNNN-slug.md`;Phase 2 已实现)。
 - ✅ **本章已立成 ADR**:实际落为 **ADR 0049**(2026-06-25;原文误写 0044 已更正)。生命周期/canon/索引生成的后续决策 = **ADR 0057**(2026-07-03,机制细节见 §10)。
 
-> 已决:一级目录 `idp-standards/`,records 迁入 `idp-standards/records/`(D7)· PRD 一文件一记录 · §9 调研+对账完成 · Phase 1+2 已实现并测试通过 · 已合并 origin/master(records 标准 + master team materialize 重组)。
+> 已决:~~一级目录 `idp-standards/`,records 迁入 `idp-standards/records/`(D7)~~(**已被 ADR 0080 取代:迁入 `context/`**)· PRD 一文件一记录 · §9 调研+对账完成 · Phase 1+2 已实现并测试通过 · 已合并 origin/master(records 标准 + master team materialize 重组)。
 
 ## 9. 调研:内部现状 + 业界 skill + 目标一致性对账(删旧前的体检)
 
@@ -169,7 +179,7 @@ architect(解的真相 owner) ── skill: write-adr(已有) · write-design-do
 
 ### 9.2 业界知名 skill(调研 + 已下载)
 
-**确认非臆想**:ADR/PRD 两类都有成熟开源 skill。已 vendored(见 [`idp-standards/records/reference/skills/README.md`](../../records/reference/skills/README.md)):
+**确认非臆想**:ADR/PRD 两类都有成熟开源 skill。已 vendored(见 [`context/reference/skills/README.md`](../../context/reference/skills/README.md)):
 
 - **ADR**:`affaan-m/everything-claude-code` 的 architecture-decision-records skill —— 决策侦测 + MADR 模板 + proposed→accepted→superseded 生命周期 + docs/adr 索引。**是 OC 现有 skill 的子集**。
 - **PRD**:① `deanpeters/Product-Manager-Skills`(52 技能框架,**金标准** `prd-development`:8 阶段 + template.md + 示例,JTBD/OKR/epic-hypothesis/user-story+Gherkin/out-of-scope);② `jamesrochabrun/prd-generator`(13 段);③ `iannuttall/prd-writer`(10 段 + US-NNN)。
@@ -285,7 +295,7 @@ skill 第一步:读生成索引(=canon 注册表)→ 判定本次写作落在哪
 
 ### 10.7 分发一致性
 
-schema/validator/gen-* 的改动落**两处**:`idp-standards/records/`(标准声明,装进 N 项目)+
+schema/validator/gen-* 的改动落**两处**:`context/`(标准声明,装进 N 项目)+
 `docs/adr/scripts/` 等(本 repo 安装的运行时)。这是 0049 既定的 vendor 分发模型,两侧必须同 commit 同步
 (现状二者逐字节一致,保持)。
 

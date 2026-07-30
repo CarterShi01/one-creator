@@ -17,7 +17,7 @@ metadata:
 
 ## 步骤
 1. **查户口(一卡一套,不许第二套)**:看 `docs/work/README.md` 索引 + `ls docs/work/` ——该卡已有单元 → 就地更新它的 spec,不新开。
-2. **建单元**:`mkdir docs/work/<卡号>-<slug>` (目录名前缀必须 = frontmatter `card`,validator 警戒);从 records 标准 `templates/work/spec.md` 复制(项目内以 install-records 装载位置为准;OC 仓在 `idp-standards/records/templates/work/`)。
+2. **建单元**:`mkdir docs/work/<卡号>-<slug>` (目录名前缀必须 = frontmatter `card`,validator 警戒);从 records 标准 `templates/work/spec.md` 复制(项目内以 install-context 装载位置为准;OC 仓在 `context/materialize/templates/work/`)。
 3. **先钉产品锚(`prd_ref`,0061 强制边)**:本次改变服务于 `docs/product/` 哪条?
    - 有 → 填 `prd_ref: ["P-NNNN"]`;
    - 没有但该有 → **先跑 write-prd 立 PRD** 再回来;

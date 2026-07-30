@@ -1,7 +1,7 @@
-# idp-standards/records/reference/sources.yaml — records 标准外部学习源注册表(ADR 0061 ⑥;形制照抄 team/reference)。
+# context/reference/sources.yaml — records 承载外部学习源注册表(ADR 0061 ⑥;形制照抄 team/reference)。
 #
-# records/reference/ = records 标准自己的「只挖不跑」桶(reference 跟着消费者走):
-# 这里登记的是【被读/被挖的文档标准知识源】,产出落 idp-standards/records/(模板/schema/机制提案),不回写源内部。
+# context/reference/ = Context 自己的「只挖不跑」桶(reference 跟着消费者走):
+# 这里登记的是【被读/被挖的文档标准知识源】,产出落 context/(模板/schema/机制提案),不回写源内部。
 #   `id`         = records/reference/<id>/ 镜像目录名 = miner skill(learn-from-<id>)的锚
 #   `mined_for`  = ★挖什么·落哪(两面,对齐 team 四面的「数据/机制」判据):
 #                    genre-template = 文种模板/schema 蓝本 → templates/{work,knowledge}(数据面·有门 promote,不改机器)
