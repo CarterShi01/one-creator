@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Plus } from "lucide-react";
 import { DomainHeading, Stat } from "./DomainBits";
 import { Highlight } from "./Highlight";
 import { RefLink } from "./RefLink";
@@ -76,10 +77,12 @@ export function ProjectDomain({
   groups,
   shared = false,
   onOpenObject,
+  onCreate,
 }: {
   groups: ProjectGroup[];
   shared?: boolean;
   onOpenObject: (ref: ResourceObjectRef) => void;
+  onCreate?: () => void;
 }) {
   // 维度与搜索词进 URL:"按部门看项目"这种视图才能被收藏、被发出去
   // 默认 category:左栏按“这是什么项目”建立稳定目录;area 仍是战略归属镜头。
@@ -149,7 +152,15 @@ export function ProjectDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="项目" />
+      <DomainHeading
+        title="项目"
+        actions={!shared && onCreate ? (
+          <button type="button" className="oc-btn action-primary" onClick={onCreate}>
+            <Plus size={13} aria-hidden />
+            新建项目
+          </button>
+        ) : undefined}
+      />
 
       <div className="oc-statstrip">
         <Stat label="项目" value={stats.total} />

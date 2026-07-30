@@ -31,6 +31,7 @@ import {
   type ResourceObjectRef,
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
+import type { CreationKind } from "../../../contract/creation";
 import { selectWorkSource, taskForLegacyRun } from "../work-source";
 import { executeUiAction } from "../actions/registry";
 
@@ -63,7 +64,8 @@ export function Shell({
   // 的回调,而单调递增的数字天然幂等 —— 连按两次就是两次聚焦,不会漏。
   const [focusToken, setFocusToken] = useState(0);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  // 创建器不再是全局开关,而是"哪个页面叫的它" —— kind 由调用方定,弹窗不再反问一遍。
+  const [createKind, setCreateKind] = useState<CreationKind | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
   // 时间维度:把每份快照的几个标量记在本机,让"在变好还是变坏"有处可答(见 trend.ts 的自限)
@@ -207,7 +209,6 @@ export function Shell({
         onToggleDensity={toggleDensity}
         trend={trend}
         onOpenPalette={() => setPaletteOpen(true)}
-        onCreate={partner ? undefined : () => setCreateOpen(true)}
         onReload={reload}
       />
       <div className="oc-layout">
@@ -243,8 +244,19 @@ export function Shell({
           )}
           {active === "runs" && (
             workSource.kind === "tasks"
-              ? <TasksDomain tasks={workSource.tasks} onOpenTask={openTask} onOpenRecords={() => setActive("records")} />
-              : <RunsDomain runs={workSource.runs} onOpenRun={openRun} onOpenRecords={() => setActive("records")} legacyFallback />
+              ? <TasksDomain
+                  tasks={workSource.tasks}
+                  onOpenTask={openTask}
+                  onOpenRecords={() => setActive("records")}
+                  onCreate={partner ? undefined : () => setCreateKind("work-item")}
+                />
+              : <RunsDomain
+                  runs={workSource.runs}
+                  onOpenRun={openRun}
+                  onOpenRecords={() => setActive("records")}
+                  onCreate={partner ? undefined : () => setCreateKind("work-item")}
+                  legacyFallback
+                />
           )}
           {active === "task" && (
             <TaskDetail task={selectedTask} onBack={() => setParams({ v: "runs", task: null }, { replace: true })} />
@@ -278,6 +290,7 @@ export function Shell({
               onOpenObject={openResourceObject}
               onBackObject={() => setParams({ obj: null }, { replace: true })}
               sharedProjects={partner}
+              onCreateProject={partner ? undefined : () => setCreateKind("project")}
               onTeamNote={partner ? undefined : (title) => setComposer({ target: "team", title })}
             />
           )}
@@ -325,10 +338,11 @@ export function Shell({
         onClose={() => setComposer(null)}
         onRecordWritten={reload}
       />}
-      {!partner && <CreateComposer
-        open={createOpen}
+      {!partner && createKind && <CreateComposer
+        open
+        kind={createKind}
         snapshot={snapshot}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => setCreateKind(null)}
         onCreated={(kind, id) => {
           reload();
           if (kind === "work-item") {

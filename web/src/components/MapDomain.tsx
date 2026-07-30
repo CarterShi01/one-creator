@@ -15,6 +15,7 @@ export function MapDomain({
   onOpenObject,
   onBackObject,
   onTeamNote,
+  onCreateProject,
   sharedProjects = false,
 }: {
   kind: DomainKey;
@@ -23,6 +24,7 @@ export function MapDomain({
   onOpenObject: (ref: ResourceObjectRef) => void;
   onBackObject: () => void;
   onTeamNote?: (title: string) => void;
+  onCreateProject?: () => void;
   sharedProjects?: boolean;
 }) {
   if (objectRef && domainForResourceObject(objectRef) === kind) {
@@ -40,7 +42,14 @@ export function MapDomain({
     return <GoalDomain areas={snapshot.areas ?? []} goals={snapshot.goals ?? []} onOpenObject={onOpenObject} />;
   }
   if (kind === "projects") {
-    return <ProjectDomain groups={snapshot.projects} shared={sharedProjects} onOpenObject={onOpenObject} />;
+    return (
+      <ProjectDomain
+        groups={snapshot.projects}
+        shared={sharedProjects}
+        onOpenObject={onOpenObject}
+        onCreate={onCreateProject}
+      />
+    );
   }
   if (kind === "team") return <TeamDomain team={snapshot.team} onOpenObject={onOpenObject} />;
   return <InfraDomain groups={snapshot.infra} onOpenObject={onOpenObject} />;

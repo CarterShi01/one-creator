@@ -168,7 +168,7 @@ test("桌面新建工作项表单", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
   await page.goto("/?v=runs");
-  await page.getByRole("button", { name: "新建工作项或项目" }).click();
+  await page.getByRole("button", { name: "新建工作项" }).click();
   await settle(page);
   await expect(page).toHaveScreenshot("create-work-item-desktop-light.png", {
     mask: volatile(page),
@@ -178,8 +178,8 @@ test("桌面新建工作项表单", async ({ page }) => {
 
 test("手机 AI 引导创建", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "新建工作项或项目" }).click();
+  await page.goto("/?v=runs");
+  await page.getByRole("button", { name: "新建工作项" }).click();
   await page.getByRole("radio", { name: "AI 引导" }).click();
   await settle(page);
   await expect(page).toHaveScreenshot("create-guided-mobile.png", {

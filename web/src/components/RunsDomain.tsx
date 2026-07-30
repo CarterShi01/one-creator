@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, CircleDot, Clock3, History, UserRound } from "lucide-react";
+import { Activity, ChevronRight, CircleDot, Clock3, History, Plus, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { RunProjection } from "../../../contract/run";
 import { DomainHeading } from "./DomainBits";
@@ -29,11 +29,13 @@ export function RunsDomain({
   runs,
   onOpenRun,
   onOpenRecords,
+  onCreate,
   legacyFallback = false,
 }: {
   runs: RunProjection[] | null;
   onOpenRun: (run: RunProjection) => void;
   onOpenRecords?: () => void;
+  onCreate?: () => void;
   legacyFallback?: boolean;
 }) {
   const recordsAction = onOpenRecords ? (
@@ -42,7 +44,21 @@ export function RunsDomain({
       历史记录
     </button>
   ) : undefined;
-  const headingActions = <>{legacyFallback && <span className="oc-tag">兼容视图</span>}{recordsAction}</>;
+  // 创建走 Brain 工作项 authority,与这里显示的是 Task 还是 legacy Run 无关 ——
+  // 投影降级不该把写入口一并拿掉。
+  const createAction = onCreate ? (
+    <button type="button" className="oc-btn action-primary" onClick={onCreate}>
+      <Plus size={13} aria-hidden />
+      新建工作项
+    </button>
+  ) : undefined;
+  const headingActions = (
+    <div className="flex items-center gap-2">
+      {legacyFallback && <span className="oc-tag">兼容视图</span>}
+      {recordsAction}
+      {createAction}
+    </div>
+  );
   if (runs == null) {
     return (
       <section className="grid gap-3.5">

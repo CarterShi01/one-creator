@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import { FocusFrame } from "./FocusFrame";
 import { Omnibox } from "./Omnibox";
 import { SystemStatus } from "./SystemStatus";
@@ -13,6 +12,9 @@ import type { CockpitSnapshot } from "../types";
  *
  * 身份(user / 免登录 / 退出)已下沉到左栏底部 —— 顶栏右上角原来把
  * "数据新不新"和"我是谁"混成一排,这是两种完全不同的变量。
+ * 创建入口同理下沉到各自的页面(运行页建工作项、项目页建项目)。
+ * 全局 `+新建` 看上去是"一个入口就能建所有东西",实际上只是把"建哪类对象"
+ * 这个已经被页面回答过的问题,又在弹窗里问了人一遍。
  */
 export function TopBar({
   snapshot,
@@ -25,7 +27,6 @@ export function TopBar({
   onToggleTheme,
   onToggleDensity,
   onOpenPalette,
-  onCreate,
   onReload,
 }: {
   snapshot: CockpitSnapshot;
@@ -38,7 +39,6 @@ export function TopBar({
   onToggleTheme: () => void;
   onToggleDensity: () => void;
   onOpenPalette: () => void;
-  onCreate?: () => void;
   onReload: () => void;
 }) {
   return (
@@ -46,12 +46,6 @@ export function TopBar({
       <FocusFrame focus={snapshot.focus} />
       <Omnibox onOpen={onOpenPalette} />
       <div className="oc-top-actions">
-        {onCreate && (
-          <button type="button" className="action-primary oc-create-trigger" onClick={onCreate} aria-label="新建工作项或项目">
-            <Plus size={15} aria-hidden />
-            <span>新建</span>
-          </button>
-        )}
         <SystemStatus
           snapshot={snapshot}
           theme={theme}

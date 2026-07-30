@@ -89,7 +89,7 @@ test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威
   await expect(page.getByRole("region", { name: "Agent 推进" })).toBeVisible();
   await expect(page.getByRole("region", { name: "等待外部" })).toBeVisible();
   await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
-  await expect(page.getByText("waiting-agent")).toBeVisible();
+  await expect(page.getByText("waiting-agent").first()).toBeVisible();
   await expect(page.getByText("run 9012")).toHaveCount(0);
   await expect(page.getByText("dumper 接 usage 探头")).toHaveCount(1);
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
@@ -332,6 +332,40 @@ test("Bot 证据动作只处理当前快照已有引用,伪造引用失败", asy
   await page.getByRole("button", { name: "问", exact: true }).click();
   await page.getByRole("button", { name: "帮我操作" }).last().click();
   await expect(page.getByText("证据引用不在当前裁剪快照中")).toBeVisible();
+});
+
+test("运行列表按影响×紧迫度排序,未分级落组尾且归档维度不上行", async ({ page }) => {
+  await page.goto("/?v=runs");
+  const rows = page.getByRole("region", { name: "Agent 推进" }).locator("article.oc-run-row");
+  await expect(rows).toHaveCount(3);
+
+  // 影响压过紧迫度:critical/immediate 在前,high/soon 次之,缺维度的**不参与排序**、落组尾
+  await expect(rows.nth(0)).toContainText("网关准入清单缓存失效");
+  await expect(rows.nth(1)).toContainText("Task Plane consumer migration");
+  await expect(rows.nth(2)).toContainText("Panel 语义目录巡检");
+
+  // 未知就以未知的样子出现,不被渲染成"最低优先级"
+  await expect(rows.nth(2)).toContainText("未分级");
+  await expect(rows.nth(0)).not.toContainText("未分级");
+
+  // 列表只上决策维度;性质/意图/来源属于归档,留在详情
+  const top = rows.nth(0).getByLabel("工作项分类");
+  await expect(top).toContainText("关键");
+  await expect(top).toContainText("立即");
+  await expect(top).not.toContainText("事故处置");
+  await expect(top).not.toContainText("监控");
+});
+
+test("工作项详情把七个维度分成决策与归档两组", async ({ page }) => {
+  await page.goto("/?v=task&task=task_fixture_direct_01");
+  const decision = page.getByLabel("工作项决策维度");
+  const archive = page.getByLabel("工作项归档维度");
+  await expect(decision).toContainText("影响:高");
+  await expect(decision).toContainText("时间尺度:本周期");
+  await expect(archive).toContainText("性质:迁移");
+  await expect(archive).toContainText("来源:创始人");
+  await expect(archive).toContainText("#task-plane");
+  await expect(decision).not.toContainText("性质");
 });
 
 test("工作项详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {

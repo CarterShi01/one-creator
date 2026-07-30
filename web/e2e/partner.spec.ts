@@ -36,7 +36,8 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   await expect(page.getByRole("radio", { name: "修改系统" })).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "派执行卡" })).toHaveCount(0);
   await expect(page.getByRole("radio", { name: "项目复盘" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "新建工作项或项目" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "新建工作项" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "新建项目" })).toHaveCount(0);
   await page.getByLabel("问系统").fill("共享项目现在怎样?");
   await page.getByRole("button", { name: "问", exact: true }).click();
   await expect(page.getByText("SCOPED")).toBeVisible();

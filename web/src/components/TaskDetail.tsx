@@ -4,6 +4,7 @@ import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { WorkItemLabels } from "./WorkItemLabels";
+import { WORK_ITEM_ARCHIVE_DIMENSIONS, WORK_ITEM_DECISION_DIMENSIONS } from "../work-item-labels";
 
 const STATE_LABEL: Record<TaskProjection["state"], string> = {
   TASK_STATE_UNSPECIFIED: "未知",
@@ -65,7 +66,21 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
           <span>协调:{coordinator}</span>
           {task.updated_at && <time dateTime={task.updated_at}>{task.updated_at}</time>}
         </div>
-        <WorkItemLabels labels={task.labels} />
+        {/*
+          两组分开摆:上一行是"该不该现在动它"(决策),下一行是"它是什么、从哪来"(归档)。
+          推成一排时七个芯片权重相同,人就得自己每次重新分类 —— 那正是应该由界面承担的成本。
+        */}
+        <WorkItemLabels
+          labels={task.labels}
+          only={WORK_ITEM_DECISION_DIMENSIONS}
+          ariaLabel="工作项决策维度"
+        />
+        <WorkItemLabels
+          labels={task.labels}
+          only={WORK_ITEM_ARCHIVE_DIMENSIONS}
+          withTags
+          ariaLabel="工作项归档维度"
+        />
       </header>
 
       <section className="grid gap-2" aria-label="工作项目标">

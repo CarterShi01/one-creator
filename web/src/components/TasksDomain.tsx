@@ -1,4 +1,4 @@
-import { Activity, Bot, CheckCircle2, ChevronRight, CircleHelp, Clock3, History, UserRound } from "lucide-react";
+import { Activity, Bot, CheckCircle2, ChevronRight, CircleHelp, Clock3, History, Plus, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TaskProjection } from "../../../contract/task";
 import { DomainHeading } from "./DomainBits";
@@ -6,6 +6,7 @@ import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { taskKey } from "../task-key";
 import { WorkItemLabels } from "./WorkItemLabels";
+import { byWorkItemPriority, workItemLabel, workItemPriority, WORK_ITEM_ROW_DIMENSIONS } from "../work-item-labels";
 
 const GROUPS: { key: TaskProjection["holder"]; label: string; Icon: LucideIcon }[] = [
   { key: "human", label: "等我", Icon: UserRound },
@@ -31,22 +32,38 @@ export function TasksDomain({
   tasks,
   onOpenTask,
   onOpenRecords,
+  onCreate,
 }: {
   tasks: TaskProjection[] | null;
   onOpenTask: (task: TaskProjection) => void;
   onOpenRecords?: () => void;
+  onCreate?: () => void;
 }) {
+  /*
+   * 创建入口住在**这一页**,不在顶栏右上角。
+   * 全局 `+新建` 逼人先在弹窗里回答"我要建的是工作项还是项目" —— 而人走到运行页时
+   * 那个答案早就有了。把入口放回对象所在的页面,这一问就不存在。
+   */
+  const createAction = onCreate ? (
+    <button type="button" className="oc-btn action-primary" onClick={onCreate}>
+      <Plus size={13} aria-hidden />
+      新建工作项
+    </button>
+  ) : undefined;
   const recordsAction = onOpenRecords ? (
     <button type="button" className="oc-btn oc-mobile-only" onClick={onOpenRecords}>
       <History size={13} aria-hidden />
       历史记录
     </button>
   ) : undefined;
+  const headingActions = (createAction || recordsAction)
+    ? <div className="flex items-center gap-2">{recordsAction}{createAction}</div>
+    : undefined;
 
   if (tasks == null) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={recordsAction} />
+        <DomainHeading title="运行" actions={headingActions} />
         <EmptyState icon={Activity} tone="bad" title="工作项源不可用" hint="系统没有把未知伪装成空列表。" />
       </section>
     );
@@ -55,7 +72,7 @@ export function TasksDomain({
   if (tasks.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={recordsAction} />
+        <DomainHeading title="运行" actions={headingActions} />
         <EmptyState icon={Activity} tone="good" title="当前没有工作项" hint="Brain 工作项 authority 已查询完成。" />
       </section>
     );
@@ -63,10 +80,15 @@ export function TasksDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="运行" actions={recordsAction} />
+      <DomainHeading title="运行" actions={headingActions} />
       <div className="grid gap-5">
         {GROUPS.map((group) => {
-          const items = tasks.filter((task) => task.holder === group.key);
+          // 一级分组按**球在谁手里**(不是看板列);组内按影响×紧迫度降序,
+          // 未分级的落在组尾并自报"未分级" —— null 纪律见 workItemPriority。
+          const items = byWorkItemPriority(
+            tasks.filter((task) => task.holder === group.key),
+            (task) => task.labels,
+          );
           if (!items.length) return null;
           return (
             <section key={group.key} className="grid gap-2" aria-label={group.label}>
@@ -90,6 +112,7 @@ export function TasksDomain({
 
 function TaskRow({ task, onOpen }: { task: TaskProjection; onOpen: () => void }) {
   const assigned = task.assigned_agent.state === "known" ? task.assigned_agent.ref.label : "未解析";
+  const horizon = task.labels?.horizon;
   return (
     <article className="oc-run-row">
       <div className="min-w-0">
@@ -98,11 +121,22 @@ function TaskRow({ task, onOpen }: { task: TaskProjection; onOpen: () => void })
           <span className="oc-tag">{STATE_LABEL[task.state]}</span>
           {task.substate && <span className="oc-tag mono">{task.substate}</span>}
           {task.legacy && <span className="oc-tag">Legacy</span>}
-          <WorkItemLabels labels={task.labels} compact limit={3} />
+          {/* 列表只上决策维度(影响/紧迫度/风险);性质/意图/来源是归档维度,去详情看 */}
+          <WorkItemLabels labels={task.labels} only={WORK_ITEM_ROW_DIMENSIONS} compact />
+          {workItemPriority(task.labels) == null && (
+            <span
+              className="oc-tag"
+              style={{ color: "var(--muted)", borderColor: "var(--line)" }}
+              title="缺影响或紧迫度,无法参与排序"
+            >
+              未分级
+            </span>
+          )}
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px]" style={{ color: "var(--muted)" }}>
           <span>{task.project.label}</span>
           <span>@{assigned}</span>
+          {horizon && <span>{workItemLabel(horizon)}</span>}
           {task.next_action && <span>下一步:{task.next_action.label}</span>}
           {task.updated_at && <time dateTime={task.updated_at}>{task.updated_at}</time>}
         </div>

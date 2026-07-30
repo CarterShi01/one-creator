@@ -185,20 +185,6 @@ body {
   gap: 8px;
 }
 
-.oc-create-trigger {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: var(--h-3, 32px);
-  padding: 0 11px;
-  border: 1px solid var(--accent);
-  border-radius: var(--r-sm, 6px);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .oc-layout {
   display: grid;
   /* 三栏:导航 · 主区 · **常驻对话栏**(ADR 0075 / 2026-07-27 裁决)。
@@ -2326,15 +2312,6 @@ button.oc-surface:active,
   }
 
   .oc-topbar .oc-omnibox {
-    display: none;
-  }
-
-  .oc-create-trigger {
-    width: var(--h-3);
-    padding: 0;
-  }
-
-  .oc-create-trigger span {
     display: none;
   }
 

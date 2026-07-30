@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, FilePlus2, ListPlus, X } from "lucide-react";
+import { Bot, Check, X } from "lucide-react";
 import type {
   CreationDraft,
   CreationKind,
@@ -147,18 +147,29 @@ function flatSummary(draft: CreationDraft): [string, string][] {
   return entries.filter(([, value]) => value !== "undefined");
 }
 
+const KIND_TITLE: Record<CreationKind, string> = {
+  "work-item": "新建工作项",
+  project: "新建项目",
+};
+
+/**
+ * 创建器。**建什么由调用它的页面决定**,不在弹窗里再问一遍 ——
+ * 人从运行页点进来就是要建工作项,从项目页点进来就是要建项目。
+ * 留在弹窗里的只有真正正交的那一维:**怎么补 draft**(表单 / AI 引导)。
+ */
 export function CreateComposer({
   open,
+  kind,
   snapshot,
   onClose,
   onCreated,
 }: {
   open: boolean;
+  kind: CreationKind;
   snapshot: CockpitSnapshot;
   onClose: () => void;
   onCreated: (kind: CreationKind, id: string) => void;
 }) {
-  const [kind, setKind] = useState<CreationKind>("work-item");
   const [mode, setMode] = useState<CreateMode>("form");
   const [workItem, setWorkItem] = useState<WorkItemFormState>(() => workItemDefaults(snapshot));
   const [project, setProject] = useState<ProjectFormState>(() => projectDefaults(snapshot));
@@ -176,7 +187,6 @@ export function CreateComposer({
     }
     if (wasOpen.current) return;
     wasOpen.current = true;
-    setKind("work-item");
     setMode("form");
     setWorkItem(workItemDefaults(snapshot));
     setProject(projectDefaults(snapshot));
@@ -202,14 +212,6 @@ export function CreateComposer({
   const agents = snapshot.team.portal?.roster ?? [];
   const activeAreas = snapshot.areas.filter((area) => area.status === "active");
   const activeGoals = snapshot.goals.filter((goal) => goal.status === "active");
-
-  function switchKind(next: CreationKind) {
-    setKind(next);
-    setStep(null);
-    setAnswer("");
-    setMulti([]);
-    setState({ kind: "idle" });
-  }
 
   async function submitObject(draft: CreationDraft, targetKind: CreationKind) {
     setState({ kind: "sending" });
@@ -291,7 +293,7 @@ export function CreateComposer({
         <header className="oc-create-head">
           <div>
             <span className="oc-eyebrow">Founder write surface</span>
-            <h2 id="create-title" className="m-0 text-[17px] font-semibold">新建</h2>
+            <h2 id="create-title" className="m-0 text-[17px] font-semibold">{KIND_TITLE[kind]}</h2>
           </div>
           <button type="button" className="oc-icon-btn" onClick={onClose} aria-label="关闭新建窗口" title="关闭">
             <X size={16} aria-hidden />
@@ -299,14 +301,6 @@ export function CreateComposer({
         </header>
 
         <div className="oc-create-switches">
-          <div className="oc-segments" role="radiogroup" aria-label="创建对象">
-            <button type="button" role="radio" aria-checked={kind === "work-item"} onClick={() => switchKind("work-item")}>
-              <ListPlus size={14} aria-hidden />工作项
-            </button>
-            <button type="button" role="radio" aria-checked={kind === "project"} onClick={() => switchKind("project")}>
-              <FilePlus2 size={14} aria-hidden />项目
-            </button>
-          </div>
           <div className="oc-segments" role="radiogroup" aria-label="创建方式">
             <button type="button" role="radio" aria-checked={mode === "form"} onClick={() => setMode("form")}>表单</button>
             <button type="button" role="radio" aria-checked={mode === "guided"} onClick={() => setMode("guided")}>
