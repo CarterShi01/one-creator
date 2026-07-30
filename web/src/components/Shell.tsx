@@ -33,6 +33,7 @@ import {
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
 import type { CreationKind } from "../../../contract/creation";
 import { selectWorkSource, taskForLegacyRun } from "../work-source";
+import { linkMessagesToWorkItems } from "../message-links";
 import { executeUiAction } from "../actions/registry";
 
 /**
@@ -73,6 +74,16 @@ export function Shell({
 
   const attention = useMemo(
     () => (snapshot ? deriveDomainAttention(snapshot) : null),
+    [snapshot],
+  );
+
+  /*
+   * 消息 ↔ 工作项的双向指针。**在前端派生**,不让后端多发一个字段:
+   * 两条清单已经在同一份快照里,链接是它们的纯函数;而且 web 只看得到
+   * **已被裁剪过**的 messages 与 tasks —— partner 因此只可能连到自己看得见的工作项。
+   */
+  const messageLinks = useMemo(
+    () => linkMessagesToWorkItems(snapshot?.messages ?? [], snapshot?.tasks ?? null),
     [snapshot],
   );
 
@@ -183,6 +194,16 @@ export function Shell({
   const openTask = (task: NonNullable<typeof snapshot.tasks>[number]) => {
     setParams({ v: "task", task: taskKey(task), run: null }, { replace: false });
   };
+  const openTaskById = (id: string) => {
+    setParams({ v: "task", task: id, run: null, wi: null }, { replace: false });
+  };
+  /** 从运行页带着作用域去收件箱。运行页的 st/hold 不跟着跑 —— 它们是另一面的坐标。 */
+  const openMessagesForTask = (id: string) => {
+    setParams(
+      { v: "home", wi: id, st: null, hold: null, task: null, run: null, obj: null },
+      { replace: false },
+    );
+  };
   const openRun = (run: NonNullable<typeof snapshot.runs>[number]) => {
     setParams({ v: "run", run: runKey(run), task: null }, { replace: false });
   };
@@ -233,6 +254,8 @@ export function Shell({
               messages={snapshot.messages}
               generatedAt={snapshot.generated_at}
               keyboard={!paletteOpen && composer === null}
+              links={messageLinks}
+              onOpenWorkItem={openTaskById}
               onNote={partner ? undefined : (m) =>
                 setComposer({
                   target: "memory",
@@ -249,6 +272,8 @@ export function Shell({
                   onOpenTask={openTask}
                   onOpenRecords={() => setActive("records")}
                   onCreate={partner ? undefined : () => setCreateKind("work-item")}
+                  messageCounts={messageLinks.countByTask}
+                  onOpenMessages={openMessagesForTask}
                 />
               : <RunsDomain
                   runs={workSource.runs}

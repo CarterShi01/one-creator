@@ -1,4 +1,4 @@
-import { Check, Clock, Copy, ExternalLink, PenLine } from "lucide-react";
+import { Check, Clock, Copy, ExternalLink, ListChecks, PenLine } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityStripe, SeverityTag } from "./SeverityStripe";
 import { useRefAction } from "../useRefAction";
@@ -22,12 +22,17 @@ export function MessageCard({
   onDone,
   onSnooze,
   onNote,
+  workItem,
+  onOpenWorkItem,
 }: {
   item: MessageItem;
   selected?: boolean;
   onDone: () => void;
   onSnooze: () => void;
   onNote?: () => void;
+  /** 落点:这条消息说的是哪件事(派生指针,见 message-links.ts)。 */
+  workItem?: { id: string; title: string };
+  onOpenWorkItem?: (taskId: string) => void;
 }) {
   // action_ref 优先;没有操作面就退回证据面(至少能到达现场)
   const target = item.action_ref ?? item.evidence_ref;
@@ -58,6 +63,13 @@ export function MessageCard({
           {item.origin && (
             <span className="oc-tag" style={{ borderColor: "var(--line2)" }} title={`归属${ORIGIN_KIND_LABEL[item.origin.kind]}`}>
               {item.origin.label}
+            </span>
+          )}
+          {/* origin 是**归属**(哪个项目/团队/基建),workItem 是**落点**(说的是哪件事)—— 两回事,各占一个标签 */}
+          {workItem && (
+            <span className="oc-tag" style={{ borderColor: "var(--accent-dim)", color: "var(--ink-dim)" }} title="这条消息落在这个工作项上">
+              <ListChecks size={11} aria-hidden />
+              {workItem.title}
             </span>
           )}
         </div>
@@ -123,6 +135,22 @@ export function MessageCard({
               aria-label="记一条到项目记忆"
             >
               <PenLine size={13} aria-hidden />
+            </button>
+          )}
+          {/*
+            PRODUCT-DESIGN §4.1 的 `continue`:回到产生它的工作项继续处理。
+            这条早写在闭集里,一直没有落点 —— 消息与工作项之前没有任何指针。
+            ★ 它**不改分诊状态**:跳过去不等于把这条收起来。
+          */}
+          {workItem && onOpenWorkItem && (
+            <button
+              type="button"
+              onClick={() => onOpenWorkItem(workItem.id)}
+              className="oc-icon-btn grid place-items-center"
+              title={`回到工作项继续处理:${workItem.title}`}
+              aria-label={`回到工作项:${workItem.title}`}
+            >
+              <ListChecks size={13} aria-hidden />
             </button>
           )}
         </div>

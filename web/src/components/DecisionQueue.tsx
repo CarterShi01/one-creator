@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ArrowRight, Check, Clock, PenLine, Terminal } from "lucide-react";
+import { ArrowRight, Check, Clock, ListChecks, PenLine, Terminal } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityTag } from "./SeverityStripe";
 import { toHandBrief } from "../command";
@@ -7,6 +7,7 @@ import { copyText } from "../refs";
 import { SEVERITY_COLOR } from "../severity";
 import { useToast } from "../toast";
 import { useRefAction } from "../useRefAction";
+import type { MessageWorkItemLinks } from "../message-links";
 import type { MessageItem } from "../types";
 
 /**
@@ -35,6 +36,8 @@ export function DecisionQueue({
   enterEnabled,
   generatedAt,
   clearedHint,
+  links,
+  onOpenWorkItem,
 }: {
   items: MessageItem[];
   index: number;
@@ -48,6 +51,9 @@ export function DecisionQueue({
   generatedAt: string;
   /** 队列空掉时说的那句话 —— 空态是好消息,不是错误(§6)。 */
   clearedHint: string;
+  /** 消息 → 工作项的派生指针(见 message-links.ts)。 */
+  links?: MessageWorkItemLinks;
+  onOpenWorkItem?: (taskId: string) => void;
 }) {
   const current = items[index];
 
@@ -67,6 +73,7 @@ export function DecisionQueue({
 
   const total = items.length;
   const tone = SEVERITY_COLOR[current.severity];
+  const workItem = links?.byMessage.get(current.id);
 
   return (
     <div className="oc-queue">
@@ -84,6 +91,19 @@ export function DecisionQueue({
           <span className="oc-tag" style={{ borderColor: "var(--line2)" }}>
             {current.origin.label}
           </span>
+        )}
+        {/* origin 是归属,workItem 是落点 —— 两回事。队列模式一次只给一条,更需要知道它说的是哪件事 */}
+        {workItem && onOpenWorkItem && (
+          <button
+            type="button"
+            className="oc-tag oc-msg-badge"
+            onClick={() => onOpenWorkItem(workItem.id)}
+            title={`回到工作项继续处理:${workItem.title}`}
+            aria-label={`回到工作项:${workItem.title}`}
+          >
+            <ListChecks size={11} aria-hidden />
+            {workItem.title}
+          </button>
         )}
       </div>
 

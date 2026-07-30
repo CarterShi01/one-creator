@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LayoutList, Rows3 } from "lucide-react";
+import { LayoutList, Rows3, X } from "lucide-react";
 import { MessageCard } from "./MessageCard";
 import { DecisionQueue } from "./DecisionQueue";
 import { EmptyState } from "./States";
@@ -7,6 +7,7 @@ import { bySeverityDesc, actionabilityOf, type Actionability } from "../attentio
 import { useToast } from "../toast";
 import { useTriage, type TriageState } from "../triage";
 import { useParam } from "../url";
+import type { MessageWorkItemLinks } from "../message-links";
 import type { MessageGroup, MessageItem } from "../types";
 
 /**
@@ -43,6 +44,8 @@ export function MessageDeck({
   generatedAt,
   keyboard = true,
   onNote,
+  links,
+  onOpenWorkItem,
 }: {
   messages: MessageItem[];
   /** 写进给手的简报抬头。 */
@@ -50,6 +53,9 @@ export function MessageDeck({
   /** 有弹层打开时由 Shell 关掉,避免和输入框抢键。 */
   keyboard?: boolean;
   onNote?: (item: MessageItem) => void;
+  /** 消息 → 工作项的派生指针(见 message-links.ts)。 */
+  links?: MessageWorkItemLinks;
+  onOpenWorkItem?: (taskId: string) => void;
 }) {
   // 主切分(可行动性)与次级筛选(来源)都镀在地址栏:
   // "只看卡在我这里的" / "只看基建" 这两种习惯才能被收藏下来。
@@ -70,6 +76,8 @@ export function MessageDeck({
    */
   const [mode, setMode] = useParam("mode", { defaultValue: "list" });
   const queueMode = mode === "queue";
+  /** 从运行页带过来的作用域:只看指向某个工作项的消息。值是 opaque 工作项 id。 */
+  const [workItemFilter, setWorkItemFilter] = useParam("wi");
   /**
    * 选中高亮**只在用过键盘之后**才出现。
    * 否则每次打开面板第一张卡都自带一块高亮底色 —— 那是在告诉人"这条被选中了",
@@ -103,10 +111,26 @@ export function MessageDeck({
   );
 
   // 两道镜头串联:先按可行动性(主),再按来源(次)。两者都只过滤,不改排序口径。
-  const byLens = useMemo(
-    () => (lens === "all" ? triage.visible : triage.visible.filter((m) => actionabilityOf(m) === lens)),
-    [triage.visible, lens],
+  // 工作项预筛在最外层:它是从运行页带过来的作用域,不是一道镜头,
+  // 下面两排 chip 的计数应该跟着它走 —— 否则数字对不上,人就不再信它。
+  //
+  // ★ 带着 `wi` 进来时**绕过分诊**。分诊是"今天我不看了"的日常带宽管理;
+  //   带着工作项进来是定向查询"关于这件事都来过什么"。后者不该被前者藏起来 ——
+  //   那会让运行页角标上的数与这里看到的条数对不上,而对不上的徽标等于没有徽标。
+  const scoped = useMemo(
+    () => (workItemFilter
+      ? messages.filter((m) => links?.byMessage.get(m.id)?.id === workItemFilter)
+      : triage.visible),
+    [messages, triage.visible, workItemFilter, links],
   );
+  const byLens = useMemo(
+    () => (lens === "all" ? scoped : scoped.filter((m) => actionabilityOf(m) === lens)),
+    [scoped, lens],
+  );
+  // 标题从全量指针里取,不从 `scoped` 里取 —— 那几条全被 triage 掉了也得知道在看哪个工作项
+  const workItemTitle = workItemFilter
+    ? [...(links?.byMessage.values() ?? [])].find((item) => item.id === workItemFilter)?.title
+    : undefined;
   const filtered = useMemo(
     () => (filter === "all" ? byLens : byLens.filter((m) => m.group === filter)),
     [byLens, filter],
@@ -236,12 +260,29 @@ export function MessageDeck({
           : ""}
       </p>
 
+      {workItemFilter && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="oc-tag" style={{ color: "var(--ink)", borderColor: "var(--accent)" }}>
+            只看指向工作项:{workItemTitle ?? workItemFilter}
+          </span>
+          <button type="button" className="oc-btn" onClick={() => setWorkItemFilter("")}>
+            <X size={13} aria-hidden />
+            看全部消息
+          </button>
+          {onOpenWorkItem && (
+            <button type="button" className="oc-btn" onClick={() => onOpenWorkItem(workItemFilter)}>
+              回工作项
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="可行动性">
         {LENSES.map((l) => {
           const n =
             l.key === "all"
-              ? triage.visible.length
-              : triage.visible.filter((m) => actionabilityOf(m) === l.key).length;
+              ? scoped.length
+              : scoped.filter((m) => actionabilityOf(m) === l.key).length;
           return (
             <button
               key={l.key}
@@ -317,6 +358,8 @@ export function MessageDeck({
           onNote={onNote}
           enterEnabled={keyboard}
           generatedAt={generatedAt}
+          links={links}
+          onOpenWorkItem={onOpenWorkItem}
           clearedHint={handledCount > 0 ? "本轮清空了 ✓" : "此刻无需你处理 ✓"}
         />
       ) : shown.length === 0 && collapsedCount === 0 ? (
@@ -340,6 +383,8 @@ export function MessageDeck({
               onDone={() => markWithUndo(m, "done")}
               onSnooze={() => markWithUndo(m, "snoozed")}
               onNote={onNote && m.origin?.kind === "project" ? () => onNote(m) : undefined}
+              workItem={links?.byMessage.get(m.id)}
+              onOpenWorkItem={onOpenWorkItem}
             />
           ))}
 

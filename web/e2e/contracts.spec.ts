@@ -394,6 +394,55 @@ test("终态只经矩阵进入,行上不再摆决策维度", async ({ page }) =>
   await expect(rows.nth(0)).not.toContainText("未分级");
 });
 
+test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回工作项", async ({ page }) => {
+  await page.goto("/?v=runs");
+  const blocked = page.getByRole("region", { name: "阻塞" }).locator("article.oc-run-row").first();
+  await expect(blocked).toContainText("公网端点准入机制选型");
+  await blocked.getByRole("button", { name: "查看指向此工作项的 2 条消息" }).click();
+
+  expect(page.url()).toContain("v=home");
+  expect(page.url()).toContain("wi=");
+  // 运行页的坐标不跟着跑到收件箱去
+  expect(page.url()).not.toContain("st=");
+  expect(page.url()).not.toContain("hold=");
+  await expect(page.getByText("只看指向工作项:公网端点准入机制选型")).toBeVisible();
+
+  // 作用域在最外层:两排 chip 的计数都跟着它走,否则数字对不上就没人信徽标
+  await expect(page.getByRole("button", { name: "全部 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "基建 0" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "回到工作项:公网端点准入机制选型" }).first().click();
+  expect(page.url()).toContain("v=task");
+  await expect(page.getByRole("heading", { name: "公网端点准入机制选型" })).toBeVisible();
+});
+
+test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => {
+  await page.goto("/");
+  // kanban://one-creator/309 没有任何工作项认领 —— 不编一个落点出来
+  const orphan = page.locator("article.oc-card").filter({ hasText: "卡 309" }).first();
+  await expect(orphan).toBeVisible();
+  await expect(orphan.getByRole("button", { name: /^回到工作项/ })).toHaveCount(0);
+
+  const linked = page.locator("article.oc-card").filter({ hasText: "触发硬门" }).first();
+  await expect(linked.getByRole("button", { name: "回到工作项:公网端点准入机制选型" })).toHaveCount(1);
+});
+
+test("triage 不改变工作项状态,角标数与点进去看到的条数一致", async ({ page }) => {
+  await page.goto("/?v=home&wi=legacy%3Ahermes%3Aone-creator%3A305");
+  await expect(page.locator("article.oc-card")).toHaveCount(2);
+  // 定向查询绕过分诊:收起一条后条数不变,角标才不会跟列表打架
+  await page.getByRole("button", { name: "收起" }).first().click();
+  await expect(page.locator("article.oc-card")).toHaveCount(2);
+
+  await page.goto("/?v=runs");
+  // 消息是事件、状态是属性:收起消息不把工作项从「阻塞 × 等我」挪走
+  await expect(page.getByRole("table", { name: "工作项状态矩阵" })
+    .getByRole("button", { name: "阻塞 × 等我:1" })).toBeVisible();
+  const blocked = page.getByRole("region", { name: "阻塞" });
+  await expect(blocked).toContainText("公网端点准入机制选型");
+  await expect(blocked.getByRole("button", { name: "查看指向此工作项的 2 条消息" })).toBeVisible();
+});
+
 test("工作项详情把七个维度分成决策与归档两组", async ({ page }) => {
   await page.goto("/?v=task&task=task_fixture_direct_01");
   const decision = page.getByLabel("工作项决策维度");

@@ -1,6 +1,6 @@
 import {
   Activity, Bot, ChevronRight, CircleDot, CircleHelp, Clock3, History, Hourglass,
-  OctagonAlert, Plus, UserRound, X,
+  Mail, OctagonAlert, Plus, UserRound, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TaskProjection } from "../../../contract/task";
@@ -53,11 +53,16 @@ export function TasksDomain({
   onOpenTask,
   onOpenRecords,
   onCreate,
+  messageCounts,
+  onOpenMessages,
 }: {
   tasks: TaskProjection[] | null;
   onOpenTask: (task: TaskProjection) => void;
   onOpenRecords?: () => void;
   onCreate?: () => void;
+  /** 工作项 id → 指向它的消息条数(见 message-links.ts) */
+  messageCounts?: Map<string, number>;
+  onOpenMessages?: (taskId: string) => void;
 }) {
   // 筛选住在地址栏 —— "只看阻塞在我这儿的"要能被收藏、被后退、被 bot 的 ui.apply-filter 驱动
   const [stRaw] = useParam("st");
@@ -175,7 +180,13 @@ export function TasksDomain({
               </div>
               <div className="grid gap-2">
                 {section.items.map((task) => (
-                  <TaskRow key={taskKey(task)} task={task} onOpen={() => onOpenTask(task)} />
+                  <TaskRow
+                    key={taskKey(task)}
+                    task={task}
+                    onOpen={() => onOpenTask(task)}
+                    messageCount={messageCounts?.get(task.id) ?? 0}
+                    onOpenMessages={onOpenMessages ? () => onOpenMessages(task.id) : undefined}
+                  />
                 ))}
               </div>
             </section>
@@ -302,7 +313,17 @@ function LifecycleMatrix({
   );
 }
 
-function TaskRow({ task, onOpen }: { task: TaskProjection; onOpen: () => void }) {
+function TaskRow({
+  task,
+  onOpen,
+  messageCount,
+  onOpenMessages,
+}: {
+  task: TaskProjection;
+  onOpen: () => void;
+  messageCount: number;
+  onOpenMessages?: () => void;
+}) {
   const assigned = task.assigned_agent.state === "known" ? task.assigned_agent.ref.label : "未解析";
   const horizon = task.labels?.horizon;
   const cell = workItemCell(task);
@@ -352,6 +373,22 @@ function TaskRow({ task, onOpen }: { task: TaskProjection; onOpen: () => void })
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         {task.evidence[0] && <RefLink refItem={task.evidence[0]} />}
+        {/*
+          角标只是**指针**:点它去收件箱看那几条,绝不在运行页里内嵌消息列表 ——
+          那就成了第二份收件箱。而且 triage 掉那几条,这一行照样停在原来的格子里。
+        */}
+        {messageCount > 0 && onOpenMessages && (
+          <button
+            type="button"
+            className="oc-tag oc-msg-badge"
+            onClick={onOpenMessages}
+            title={`${messageCount} 条消息指向这个工作项 —— 去收件箱看`}
+            aria-label={`查看指向此工作项的 ${messageCount} 条消息`}
+          >
+            <Mail size={11} aria-hidden />
+            {messageCount}
+          </button>
+        )}
         <button type="button" className="oc-icon-btn" onClick={onOpen} aria-label={`查看工作项详情:${task.title}`} title="查看工作项详情">
           <ChevronRight size={15} aria-hidden />
         </button>
