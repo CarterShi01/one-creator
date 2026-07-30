@@ -32,10 +32,9 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   await expect(nav.getByRole("button", { name: /^接入/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
-  await expect(page.getByText("共享快照 · 只读快答")).toBeVisible();
+  await expect(page.getByText("共享范围 · Scoped Functions")).toBeVisible();
   await expect(page.getByRole("radio", { name: "修改系统" })).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: "派执行卡" })).toHaveCount(0);
-  await expect(page.getByRole("radio", { name: "项目复盘" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "创建工作项" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "新建工作项或项目" })).toHaveCount(0);
   await page.getByLabel("问系统").fill("共享项目现在怎样?");
   await page.getByRole("button", { name: "问", exact: true }).click();
@@ -52,35 +51,36 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   expect(denied.status).toBe(403);
   expect(denied.body.error).toBe("partner_read_only");
 
-  const creationDenied = await page.evaluate(async () => {
-    const response = await fetch("/api/creation/step", {
+  const workItemDenied = await page.evaluate(async () => {
+    const response = await fetch("/api/work-items", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "work-item", message: "must reject" }),
+      body: JSON.stringify({ title: "must reject" }),
     });
     return { status: response.status, body: await response.json() };
   });
-  expect(creationDenied.status).toBe(403);
-  expect(creationDenied.body.error).toBe("partner_read_only");
+  expect(workItemDenied.status).toBe(403);
+  expect(workItemDenied.body.error).toBe("partner_read_only");
 
   const deepConsult = await page.evaluate(async () => {
-    const response = await fetch("/api/ask", {
+    const response = await fetch("/api/bot/runs", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ q: "深入复盘", mode: "project-review" }),
+      body: JSON.stringify({ question: "深入复盘", intent: "change" }),
     });
     return { status: response.status, body: await response.json() };
   });
-  expect(deepConsult.status).toBe(403);
-  expect(deepConsult.body.error).toBe("partner_scope");
+  expect(deepConsult.status).toBe(201);
+  expect(deepConsult.body.answer.text).toBe("SCOPED");
+  expect(JSON.stringify(deepConsult.body)).not.toContain("LEAK");
 
   const infraManage = await page.evaluate(async () => {
-    const response = await fetch("/api/ask", {
+    const response = await fetch("/api/bot/runs", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ q: "修改机器", mode: "infra-manage" }),
+      body: JSON.stringify({ question: "修改机器", intent: "manage-infra" }),
     });
     return { status: response.status, body: await response.json() };
   });
-  expect(infraManage.status).toBe(403);
-  expect(infraManage.body.error).toBe("partner_scope");
+  expect(infraManage.status).toBe(201);
+  expect(infraManage.body.answer.text).toBe("SCOPED");
 });
 
 test("partner 手输内部深链会被重定向到共享项目", async ({ page }) => {

@@ -33,10 +33,6 @@ export const CONSULT_TASKS = ["review", "checkup", "explain"] as const;
 export const MANAGEMENT_TASKS = ["manage"] as const;
 export const PROFILE_TASKS = [...CONSULT_TASKS, ...MANAGEMENT_TASKS] as const;
 
-/** 人读模式。显式模式在 Panel 映射到固定 profile,调用方不能传任意 profile 名。 */
-export const ASK_MODES = ["auto", "snapshot", "project-review", "team-consult", "infra-manage"] as const;
-export type AskMode = (typeof ASK_MODES)[number];
-
 /** profile_ask.py:VERBATIM_MAX —— **按字节**,不是字符(中文一个字 3 字节)。 */
 export const VERBATIM_MAX_BYTES = 2000;
 
@@ -46,8 +42,7 @@ export type ConsultTask = (typeof PROFILE_TASKS)[number];
 /**
  * 作用域。**只有这四个键** —— 私域 `_validate_scope` 是构造式白名单,多余键进不去。
  *
- * 这三个参数就是 `project/project-ops/checkup.py` 的切片参数 ——
- * bot 把自然语言编译成的**就是它们**(ADR 0075 铁律③ · ADR 0074 §4.1)。
+ * 这些参数就是 `project/project-ops/checkup.py` 的切片参数；Function Schema 只允许这个闭集。
  */
 export interface ConsultScope {
   goal?: string;
@@ -74,41 +69,40 @@ export interface ConsultRequest {
  * 提问时的**当前视野**(常驻对话栏,2026-07-27)。
  *
  * ## 这不只是 UI 便利
- * 两阶段分诊器现在要**从自然语言猜 scope**("看看创业那块" → `scope.goal`?`scope.project`?)。
- * 有了当前频道与选中项,它**不用猜** —— 分诊准确率直接提升,且少一次"编一个不存在的 slug"的机会。
+ * Tool Manifest 需要知道当前 surface/object，避免给模型无关工具或让它猜对象。
  * 这是「上下文编译器」的字面实现,也正是召唤式 palette 做不到的:切过去当前上下文就没了。
  *
  * ## 边界
  * · 两个字段都是**闭集内的短标识**,不是自由文本 —— 服务端按闭集校验,不合法就整个丢掉
  *   (**丢上下文,不丢问题**:少一点上下文只是答得糙,收下一个可控字符串是让攻击面多一条边)。
- * · 它**参与控制**(会影响分诊出的 scope),所以与 `verbatim` 是相反待遇:
+ * · 它**参与控制**(会影响 Manifest 与 scope),所以与 `verbatim` 是相反待遇:
  *   verbatim 永不参与控制、但可以是任意文本;context 参与控制、故必须是闭集。
  *   **这条对偶是刻意的,别把它们放宽成同一档。**
  */
-export interface AskContext {
+export interface BotContext {
   /** 当前频道。值域 = `web/src/nav.ts` 的 NAV_KEYS。 */
   view: string;
   /** 当前选中项。对象页用闭集 `type:slug`;运行等旧视图仍可用裸 `SLUG_RE`。 */
   selection?: string;
 }
 
-export const ASK_OBJECT_KINDS = ["area", "goal", "project", "role", "team-resource", "infra"] as const;
-export type AskObjectKind = (typeof ASK_OBJECT_KINDS)[number];
+export const BOT_OBJECT_KINDS = ["area", "goal", "project", "role", "team-resource", "infra"] as const;
+export type BotObjectKind = (typeof BOT_OBJECT_KINDS)[number];
 
-export interface AskSelection {
-  kind?: AskObjectKind;
+export interface BotSelection {
+  kind?: BotObjectKind;
   id: string;
 }
 
 /** 解析短对象标识。闭集外类型、多个冒号、路径字符一律拒绝。 */
-export function parseAskSelection(value: string): AskSelection | null {
+export function parseBotSelection(value: string): BotSelection | null {
   if (SLUG_RE.test(value)) return { id: value };
   const separator = value.indexOf(":");
   if (separator <= 0 || value.indexOf(":", separator + 1) >= 0) return null;
   const kind = value.slice(0, separator);
   const id = value.slice(separator + 1);
-  if (!(ASK_OBJECT_KINDS as readonly string[]).includes(kind) || !SLUG_RE.test(id)) return null;
-  return { kind: kind as AskObjectKind, id };
+  if (!(BOT_OBJECT_KINDS as readonly string[]).includes(kind) || !SLUG_RE.test(id)) return null;
+  return { kind: kind as BotObjectKind, id };
 }
 
 /** profile_ask 的返回。 */

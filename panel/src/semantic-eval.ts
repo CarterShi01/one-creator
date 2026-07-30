@@ -23,8 +23,8 @@ cases.push(
   { query: "Agent profile Engine Hand Machine 各是什么", expected: ["concept.team.agent", "concept.team.profile", "concept.team.engine", "concept.infra.hand", "concept.infra.machine"] },
   { query: "Memory runlog Artifact Record 正文在哪里", expected: ["concept.memory.memory", "concept.memory.runlog", "concept.memory.artifact", "concept.task.record"] },
   { query: "带我去项目页面", expected: ["surface.cockpit.projects", "action.ui.navigate"] },
-  { query: "声明变更为什么需要确认", expected: ["action.intent.compile-change", "action.intent.confirm-change"] },
-  { query: "Partner 能看什么", expected: ["trace.cockpit.partner-scope"] },
+  { query: "声明变更为什么需要确认", expected: ["action.declaration.upsert"] },
+  { query: "Partner 能看什么", expected: ["concept.system.cockpit"] },
 );
 
 let passed = 0;

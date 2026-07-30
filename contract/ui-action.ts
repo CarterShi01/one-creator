@@ -37,13 +37,6 @@ export function parseUiActionCall(value: unknown): UiActionCall | null {
   return null;
 }
 
-export interface UiActionProposal {
-  id: string;
-  label: string;
-  description: string;
-  call: UiActionCall;
-}
-
 export type UiActionResult =
   | { state: "succeeded"; action_id: UiActionId; observation: string }
   | { state: "failed"; action_id: UiActionId | "unknown"; observation: string };

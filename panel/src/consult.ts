@@ -1,5 +1,4 @@
 import {
-  ASK_MODES,
   CONSULT_PROFILES,
   CONSULT_TASKS,
   MANAGEMENT_PROFILES,
@@ -7,13 +6,13 @@ import {
   PROFILE_PROFILES,
   PROFILE_TASKS,
   VERBATIM_MAX_BYTES,
-  parseAskSelection,
-  type AskContext,
-  type AskMode,
+  parseBotSelection,
+  type BotContext,
   type ConsultRequest,
   type ConsultScope,
 } from "../../contract/consult.js";
 import { SLUG_RE } from "../../contract/intent.js";
+import { NAV_KEYS } from "../../contract/surface.js";
 
 /**
  * profile 分发请求的**早失败**闸(ADR 0075)—— 照 `intents.ts::accept()` 的风格。
@@ -69,13 +68,6 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
  * 面板视图键闭集 —— 与 `web/src/nav.ts::NAV_KEYS` 同一套值域。
  * 那边是权威(它决定左栏渲染什么),这里是**受理侧的镜像**;两处同时改。
  */
-const ASK_VIEWS = ["home", "runs", "run", "records", "map", "goals", "projects", "team", "infra", "onboarding"] as const;
-
-export function acceptAskMode(raw: unknown): AskMode | null {
-  const mode = String(raw ?? "auto");
-  return (ASK_MODES as readonly string[]).includes(mode) ? (mode as AskMode) : null;
-}
-
 /**
  * 「我现在在看什么」的受理 —— **不合法就整个丢掉,不报错**。
  *
@@ -87,16 +79,16 @@ export function acceptAskMode(raw: unknown): AskMode | null {
  * 但它**参与控制**(会影响分诊出的 scope),所以必须是闭集 + SLUG_RE,
  * 不能像 `verbatim` 那样放任意文本。这条对偶是刻意的。
  */
-export function acceptAskContext(raw: unknown): AskContext | undefined {
+export function acceptBotContext(raw: unknown): BotContext | undefined {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const src = raw as Record<string, unknown>;
 
   const view = String(src.view ?? "");
-  if (!(ASK_VIEWS as readonly string[]).includes(view)) return undefined;
+  if (!(NAV_KEYS as readonly string[]).includes(view)) return undefined;
 
   const sel = src.selection;
   // 选中项非法 → 只丢选中项,保留频道。降级要**逐级降**,不该因为一个坏字段丢掉整条线索。
-  const parsed = typeof sel === "string" ? parseAskSelection(sel) : null;
+  const parsed = typeof sel === "string" ? parseBotSelection(sel) : null;
   const allowedKinds: Partial<Record<string, readonly string[]>> = {
     goals: ["area", "goal"],
     projects: ["project"],
@@ -218,26 +210,26 @@ export function selftest(): boolean {
   const okCn = accept({ profile: "project-learner", task: "review", verbatim: "中".repeat(600) });
   chk("600 中文(1800 字节)放行", okCn.ok, okCn);
 
-  // ── acceptAskContext:当前视野的受理(常驻对话栏)────────────────────────────
+  // ── acceptBotContext:当前视野的受理(常驻对话栏)────────────────────────────
   // 它**参与控制**(影响分诊 scope),所以必须闭集 + SLUG_RE —— 与 verbatim 相反待遇。
-  const ctxGood = acceptAskContext({ view: "goals", selection: "venture" });
+  const ctxGood = acceptBotContext({ view: "goals", selection: "venture" });
   chk("合法视野带选中项被收下", ctxGood?.view === "goals" && ctxGood?.selection === "venture", ctxGood);
-  const typed = acceptAskContext({ view: "team", selection: "role:team-consult" });
+  const typed = acceptBotContext({ view: "team", selection: "role:team-consult" });
   chk("typed 对象视野按闭集收下", typed?.selection === "role:team-consult", typed);
-  const mismatched = acceptAskContext({ view: "projects", selection: "role:team-consult" });
+  const mismatched = acceptBotContext({ view: "projects", selection: "role:team-consult" });
   chk("typed 对象类型与频道不一致时只丢选中项", mismatched?.view === "projects" && !mismatched.selection, mismatched);
 
-  const ctxBadView = acceptAskContext({ view: "settings" });
+  const ctxBadView = acceptBotContext({ view: "settings" });
   chk("闭集外的 view **整个丢掉**(返 undefined,不报错)", ctxBadView === undefined, ctxBadView);
 
-  const ctxInjSel = acceptAskContext({ view: "team", selection: "a;rm -rf /" });
+  const ctxInjSel = acceptBotContext({ view: "team", selection: "a;rm -rf /" });
   chk("选中项注入形状被剥掉、但保留频道(逐级降级)",
     ctxInjSel?.view === "team" && ctxInjSel?.selection === undefined, ctxInjSel);
 
-  const ctxTrav = acceptAskContext({ view: "infra", selection: "../../etc/passwd" });
+  const ctxTrav = acceptBotContext({ view: "infra", selection: "../../etc/passwd" });
   chk("选中项路径穿越被剥掉、保留频道", ctxTrav?.view === "infra" && ctxTrav?.selection === undefined, ctxTrav);
 
-  const ctxNull = acceptAskContext(undefined);
+  const ctxNull = acceptBotContext(undefined);
   chk("无上下文 → undefined(不是空对象)", ctxNull === undefined, ctxNull);
 
   const pass = out.every(Boolean);

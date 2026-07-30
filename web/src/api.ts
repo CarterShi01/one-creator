@@ -1,17 +1,16 @@
 import type { CockpitSnapshot } from "./types";
-import type { AskMode } from "../../contract/consult";
-import type { ChangeDraftResult, InteractionResult, RunDraftResult } from "../../contract/interaction";
-import type { AuditStatus, ChangeReceipt, RunReceipt } from "../../contract/receipt";
+import type { AuditStatus } from "../../contract/receipt";
 import type {
-  CreationStepRequest,
-  CreationStepResult,
   ProjectCreateRequest,
   ProjectCreateResponse,
 } from "../../contract/creation";
 import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contract/work-item";
-import type { DynamicContextRef } from "../../contract/context";
-import type { LlmUsage, SemanticRef } from "../../contract/semantic";
-import type { UiActionProposal } from "../../contract/ui-action";
+import type {
+  BotRunCreateRequest,
+  BotRunDecisionRequest,
+  BotRunObservationRequest,
+  BotRunView,
+} from "../../contract/bot-run";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -108,100 +107,34 @@ export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
   return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
 }
 
-export interface AskResult {
-  answer: string;
-  jumps: { label: string; href: string }[];
-  sources_used: string[];
-  semantic_refs?: SemanticRef[];
-  catalog_revision?: string;
-  semantic_fallback?: boolean;
-  dynamic_context?: DynamicContextRef[];
-  context_fallback?: boolean;
-  llm_usage?: LlmUsage;
-  suggested_actions?: UiActionProposal[];
-  /** 走了咨询路时带上 —— 前端据此显示"这条是 <profile> 回答的"。 */
-  consulted?: { profile: string; task: string; elapsed_ms?: number; truncated?: boolean };
-  /** 分诊器输出不可信 / 过不了闸时降级为直答的标记。 */
-  triage_fallback?: boolean;
-  audit?: AuditStatus;
+export function createBotRun(request: BotRunCreateRequest): Promise<BotRunView> {
+  return call<BotRunView>("/api/bot/runs", { method: "POST", body: JSON.stringify(request) });
 }
 
-/**
- * 问系统。`context` = **我此刻在看什么**(常驻对话栏),服务端按闭集校验、不合法就整个丢掉。
- *
- * 它不只是省打字:两阶段分诊器本来要从自然语言猜 scope,有了当前频道它不用猜 ——
- * 分诊准确率直接提升,且少一次"编一个不存在的 slug"的机会。
- */
-export function ask(
-  q: string,
-  context?: { view: string; selection?: string },
-  mode: AskMode = "auto",
-): Promise<AskResult> {
-  return call<AskResult>("/api/ask", {
-    method: "POST",
-    body: JSON.stringify(context ? { q, context, mode } : { q, mode }),
+export function fetchBotRun(id: string): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}`);
+}
+
+export function observeBotRun(id: string, observation: BotRunObservationRequest): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}/observations`, {
+    method: "POST", body: JSON.stringify(observation),
   });
 }
 
-export function compileChange(
-  utterance: string,
-  context?: { view: string; selection?: string },
-): Promise<InteractionResult> {
-  return call<InteractionResult>("/api/interaction/compile", {
-    method: "POST",
-    body: JSON.stringify(context ? { utterance, context } : { utterance }),
+export function decideBotRun(id: string, decision: BotRunDecisionRequest): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}/decisions`, {
+    method: "POST", body: JSON.stringify(decision),
   });
 }
 
-export function confirmChange(draft: ChangeDraftResult): Promise<ChangeReceipt> {
-  if (!draft.confirmation_token) {
-    return Promise.reject(new ApiError(409, "draft_unsigned", "草案没有确认签名,请重新生成"));
-  }
-  return call<ChangeReceipt>("/api/interaction/confirm", {
-    method: "POST",
-    body: JSON.stringify({
-      command: draft.command,
-      proposal: draft.proposal,
-      confirmation_token: draft.confirmation_token,
-    }),
-  });
-}
-
-export function compileRun(
-  utterance: string,
-  context?: { view: string; selection?: string },
-): Promise<InteractionResult> {
-  return call<InteractionResult>("/api/run/compile", {
-    method: "POST",
-    body: JSON.stringify(context ? { utterance, context } : { utterance }),
-  });
-}
-
-export function confirmRun(draft: RunDraftResult): Promise<RunReceipt> {
-  if (!draft.confirmation_token) {
-    return Promise.reject(new ApiError(409, "draft_unsigned", "任务草案没有确认签名,请重新生成"));
-  }
-  return call<RunReceipt>("/api/run/confirm", {
-    method: "POST",
-    body: JSON.stringify({
-      command: draft.command,
-      plan: draft.plan,
-      confirmation_token: draft.confirmation_token,
-    }),
-  });
+export function cancelBotRun(id: string): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCreateResponse> {
   return call<WorkItemCreateResponse>("/api/work-items", {
     method: "POST",
     body: JSON.stringify(draft),
-  });
-}
-
-export function stepCreation(request: CreationStepRequest): Promise<CreationStepResult> {
-  return call<CreationStepResult>("/api/creation/step", {
-    method: "POST",
-    body: JSON.stringify(request),
   });
 }
 

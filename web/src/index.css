@@ -288,22 +288,6 @@ body {
 }
 
 /* 控制面提示位:比正文轻、比脚注重。它是"下一步去哪"的唯一出口,不能长成灰色小字 */
-.oc-controlplane {
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  align-items: baseline;
-  gap: 7px;
-  margin: 6px 0 0;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--panel);
-  color: var(--ink-dim);
-  font-size: 12px;
-}
-
-/* ── Founder create surface ─────────────────────────────────────────────── */
 .oc-create-overlay {
   position: fixed;
   inset: 0;
@@ -462,8 +446,7 @@ body {
   font-weight: 600;
 }
 
-.oc-create-goals > div,
-.oc-create-choice-list {
+.oc-create-goals > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 12px;
@@ -472,8 +455,7 @@ body {
   overflow: auto;
 }
 
-.oc-create-goals label,
-.oc-create-choice-list label {
+.oc-create-goals label {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -483,8 +465,7 @@ body {
   font-weight: 400;
 }
 
-.oc-create-goals label span,
-.oc-create-choice-list label span {
+.oc-create-goals label span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -504,33 +485,6 @@ body {
 .oc-create-submit > span {
   color: var(--muted);
   font-size: 11px;
-}
-
-.oc-create-summary {
-  display: grid;
-  margin: 8px 0 0;
-  border-top: 1px solid var(--line);
-}
-
-.oc-create-summary > div {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.oc-create-summary dt {
-  color: var(--muted);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
-}
-
-.oc-create-summary dd {
-  min-width: 0;
-  margin: 0;
-  color: var(--ink);
-  overflow-wrap: anywhere;
 }
 
 .oc-create-success {
@@ -702,31 +656,6 @@ body {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
-}
-
-.oc-consult-mode {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.oc-consult-mode button {
-  min-height: 26px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  color: var(--muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.oc-consult-mode button[aria-checked="true"] {
-  border-color: var(--accent-dim);
-  background: var(--accent-ghost);
-  color: var(--accent);
 }
 
 .oc-interaction-mode {
@@ -2390,14 +2319,8 @@ button.oc-surface:active,
     grid-column: 1;
   }
 
-  .oc-create-goals > div,
-  .oc-create-choice-list {
+  .oc-create-goals > div {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .oc-create-summary > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
   }
 
   .oc-layout.oc-layout {

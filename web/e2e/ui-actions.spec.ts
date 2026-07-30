@@ -2,20 +2,59 @@ import { expect, test, type Page } from "@playwright/test";
 import type { UiActionCall } from "../../contract/ui-action.js";
 
 async function installProposal(page: Page, call: UiActionCall, description: string): Promise<void> {
-  await page.route("**/api/ask", async (route) => {
-    await route.fulfill({
+  const id = "bot-00000000-0000-4000-8000-000000000001";
+  await page.route("**/api/bot/runs**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/bot/runs") {
+      const request = route.request().postDataJSON() as { question: string; context?: unknown; intent?: string };
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id,
+          state: "awaiting_observation",
+          question: request.question,
+          context: request.context,
+          intent: request.intent ?? "ask",
+          steps: [{ sequence: 1, at: "2026-07-29T00:00:00Z", kind: "tool-call", summary: description }],
+          pending: {
+            kind: "effect",
+            title: call.id,
+            description,
+            authorization: "utterance",
+            call: { call_id: "call-1", id: call.id, arguments: call.params },
+          },
+          created_at: "2026-07-29T00:00:00Z",
+          updated_at: "2026-07-29T00:00:00Z",
+          expires_at: "2026-07-29T00:05:00Z",
+        }),
+      });
+    }
+    const observation = route.request().postDataJSON() as { observation: string };
+    return route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        answer: `准备执行:${description}`,
-        jumps: [],
-        sources_used: ["fixture"],
-        suggested_actions: [{
-          id: `case-${call.id}-${description}`.replaceAll(/[^a-zA-Z0-9._-]/g, "-"),
-          label: "帮我操作",
-          description,
-          call,
-        }],
+        id,
+        state: "succeeded",
+        question: description,
+        intent: "ask",
+        steps: [
+          { sequence: 1, at: "2026-07-29T00:00:00Z", kind: "tool-call", summary: description },
+          { sequence: 2, at: "2026-07-29T00:00:01Z", kind: "effect", summary: observation.observation },
+        ],
+        answer: {
+          text: observation.observation,
+          jumps: [],
+          sources_used: ["fixture"],
+          semantic_refs: [],
+          tool_refs: [],
+          catalog_revision: "fixture",
+          llm_usage: { calls: 2, prompt_tokens: 10, completion_tokens: 2, total_tokens: 12, source: "provider" },
+        },
+        created_at: "2026-07-29T00:00:00Z",
+        updated_at: "2026-07-29T00:00:01Z",
+        expires_at: "2026-07-30T00:00:01Z",
       }),
     });
   });
@@ -47,7 +86,7 @@ for (const item of navigationCases) {
     await askAndRun(page, `前往 ${item.view}`);
     const expected = item.view === "home" ? new RegExp("/$") : new RegExp(`v=${item.view}`);
     await expect(page).toHaveURL(expected);
-    await expect(page.getByText(`已进入 ${item.view}`)).toBeVisible();
+    await expect(page.locator(".oc-chat-a").getByText(`已进入 ${item.view}`, { exact: true })).toBeVisible();
   });
 }
 
@@ -67,7 +106,7 @@ for (const item of objectCases) {
     await askAndRun(page, `打开 ${item.ref}`);
     await expect(page).toHaveURL(new RegExp(`obj=${encodeURIComponent(item.ref).replaceAll("%", "%")}`));
     await expect(page.getByRole("heading", { name: item.heading, exact: true })).toBeVisible();
-    await expect(page.getByText(`已打开 ${item.ref}`)).toBeVisible();
+    await expect(page.locator(".oc-chat-a").getByText(`已打开 ${item.ref}`, { exact: true })).toBeVisible();
   });
 }
 
@@ -88,6 +127,6 @@ for (const item of filterCases) {
     await page.goto(item.start);
     await askAndRun(page, `筛选 ${item.key}=${item.value}`);
     await expect(page).toHaveURL(new RegExp(`${item.key}=${item.value}`));
-    await expect(page.getByText(`已应用筛选 ${item.key}=${item.value}`)).toBeVisible();
+    await expect(page.locator(".oc-chat-a").getByText(`已应用筛选 ${item.key}=${item.value}`, { exact: true })).toBeVisible();
   });
 }

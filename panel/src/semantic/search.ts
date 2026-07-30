@@ -1,4 +1,4 @@
-import type { AskContext } from "../../../contract/consult.js";
+import type { BotContext } from "../../../contract/consult.js";
 import type { SemanticCard } from "../../../contract/semantic.js";
 import type { SemanticCatalog } from "./catalog.js";
 
@@ -39,7 +39,7 @@ function hanTerms(query: string): string[] {
   return [...terms];
 }
 
-function score(card: SemanticCard, query: string, context?: AskContext): number {
+function score(card: SemanticCard, query: string, context?: BotContext): number {
   const q = normalize(query);
   const aliases = [card.title, ...(card.aliases ?? [])].map(normalize);
   const tags = [card.id, card.domain, ...(card.tags ?? [])].map(normalize);
@@ -77,7 +77,7 @@ function score(card: SemanticCard, query: string, context?: AskContext): number 
 export function searchSemanticCatalog(
   catalog: SemanticCatalog,
   query: string,
-  context?: AskContext,
+  context?: BotContext,
   limit = 6,
 ): SemanticSearchResult {
   const ranked = catalog.cards

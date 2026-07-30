@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { config, isDev } from "./config.js";
 import { tokenFrom, verify } from "../../shared/admission.js";
 import {
@@ -18,44 +18,29 @@ import {
   scopeCockpit,
   type Principal,
 } from "./principal.js";
-import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { callTool, fetchSnapshot, listToolNames, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
-import { acceptAskContext, acceptAskMode } from "./consult.js";
-import { ask, type ConsultRunner } from "./ask.js";
-import { compileInteraction, compileRun, toProposal, validateRunPlan } from "./interaction.js";
+import { acceptBotContext } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
-import { runReceiptFromResult, runToolCall } from "./run-tool.js";
 import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
-import { acceptCreationStepRequest, acceptProjectCreate, compileCreationStep, creationStepNeedsModel } from "./creation.js";
+import { acceptProjectCreate } from "./project-create.js";
 import {
   answerRecord,
   acceptRecordSource,
-  changeRecord,
   intentRecord,
   persistRecord,
-  runRecord,
   verifyRecordRetry,
 } from "./records.js";
-import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
-import { CONSULT_TIMEOUT_MS, type ConsultResult } from "../../contract/consult.js";
-import {
-  COMMAND_KINDS,
-  type CommandEnvelope,
-  type RunPlanProposal,
-} from "../../contract/interaction.js";
-import type { ChangeReceipt } from "../../contract/receipt.js";
 import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
-import { createAskQuota } from "./quota.js";
+import { createBotQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
-import type { AskContext } from "../../contract/consult.js";
-import type { SemanticBundle } from "../../contract/semantic.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
-import { searchSemanticCatalog } from "./semantic/search.js";
-import { toSemanticBundle } from "./semantic/to-prompt.js";
-import { loadDynamicContext } from "./context/client.js";
-import { proposeUiActions } from "./bot/ui-action.js";
+import { BotRunStore } from "./bot/run-store.js";
+import { BotOrchestrator } from "./bot/orchestrator.js";
+import { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } from "./bot/input.js";
+import type { BotRunView } from "../../contract/bot-run.js";
 
 /**
  * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
@@ -63,7 +48,7 @@ import { proposeUiActions } from "./bot/ui-action.js";
  *
  * API 契约见 brief §8:
  *   GET  /api/cockpit  → CockpitSnapshot(前端只读)
- *   POST /api/ask      → { answer, jumps, sources_used }
+ *   POST /api/bot/runs → Panel-owned Function Calling run
  *   POST /api/intent   → { id, state:"applied", result }(area/goal/project/team/memory)
  *                        经隧道即时生效;失败就如实失败,没有 bus 等待队列(ADR-0072)
  *   POST /api/records/retry → 只重试本进程 HMAC 绑定的 metadata-only 回执
@@ -78,11 +63,8 @@ import { proposeUiActions } from "./bot/ui-action.js";
 let cached: { snap: CockpitSnapshot; at: number } | null = null;
 const SNAPSHOT_TTL_MS = 60_000;
 
-/**
- * `/api/ask` 的配额闸(`quota.ts`)。只有 ask 有配额,因为只有它花钱。
- * 限额由配置注入,闸本身不读配置 —— 这样它能被冒烟测试直接喂假时钟。
- */
-const askQuota = createAskQuota(config.llm.quota);
+/** 模型调用配额在创建 BotRun 前扣除。 */
+const botQuota = createBotQuota(config.llm.quota);
 
 /** 草案确认的进程级签名。重启后旧草案失效,但不引入数据库或第二真相源。 */
 const interactionSecret = randomBytes(32);
@@ -121,44 +103,34 @@ async function appendAudit(record: RecordAppendRequest): Promise<AuditStatus> {
   return audit;
 }
 
-/**
- * profile 执行器(ADR 0075)—— 把 typed dispatch 穿隧道交给私域。
- * 自动分诊只能产生只读咨询;infra-manager 只来自 founder 显式模式。
- *
- * 三件事只在这里做(ask.ts 保持可离线测试):
- *   ① **per-task 超时**覆盖 —— 私域预算 60~300s,而隔壁默认才 15s；
- *      不覆盖的话隧道先断,用户看到的是网络错误而不是“profile 还在想”
- *   ② **单飞锁** —— 私域也有一道,这里再加一道是为了**不白跑一趟隧道**
- *      (反正会被私域拒,不如就地返回)
- *   ③ 隧道未启用时直接说清楚,不让它表现成神秘失败
- */
-const consultInflight = new Set<string>();
+const botRuns = new BotRunStore();
+const botOrchestrator = new BotOrchestrator(botRuns, {
+  callBrain: (tool, args, timeoutMs) => callTool(tool, args, TUNNEL, timeoutMs),
+  appendAudit,
+  onMutation: () => { cached = null; },
+});
 
-const runConsult: ConsultRunner = async (req) => {
-  if (!tunnelEnabled(TUNNEL)) {
-    return { ok: false, error: "hermes_failed", detail: "隧道未启用(未配 OC_BRAIN_URL)" };
-  }
-  if (consultInflight.has(req.profile)) {
-    return { ok: false, error: "busy", detail: `${req.profile} 正在处理另一个请求` };
-  }
-  consultInflight.add(req.profile);
-  try {
-    const out = (await callTool(
-      "profile_ask",
-      { profile: req.profile, task: req.task, scope: req.scope ?? null, verbatim: req.verbatim ?? null },
-      TUNNEL,
-      CONSULT_TIMEOUT_MS[req.task],
-    )) as ConsultResult;
-    return out ?? { ok: false, error: "hermes_failed", detail: "空返回" };
-  } catch (e) {
-    if (e instanceof TunnelUnreachable) {
-      return { ok: false, error: "timeout", detail: `隧道:${e.detail}` };
+function botTerminal(view: BotRunView): boolean {
+  return view.state === "succeeded" || view.state === "failed" || view.state === "canceled";
+}
+
+async function finalizeBotAnswer(view: BotRunView, principal: Principal): Promise<BotRunView> {
+  let finalized = view;
+  if (principal.kind !== "partner" && view.state === "succeeded" && view.answer && !view.answer.audit) {
+    const generatedAt = botOrchestrator.snapshotGeneratedAt(view.id, principal);
+    if (generatedAt) {
+      const audit = await appendAudit(answerRecord(view.id, {
+        answer: view.answer.text,
+        jumps: view.answer.jumps,
+        semantic_refs: view.answer.semantic_refs,
+        tool_refs: view.answer.tool_refs,
+      }, generatedAt, view.context));
+      finalized = botOrchestrator.attachAnswerAudit(view.id, principal, audit) ?? view;
     }
-    return { ok: false, error: "hermes_failed", detail: e instanceof Error ? e.message : String(e) };
-  } finally {
-    consultInflight.delete(req.profile);
   }
-};
+  if (botTerminal(finalized)) botOrchestrator.compact(finalized.id, principal);
+  return finalized;
+}
 
 async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   if (!force && cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.snap;
@@ -173,19 +145,6 @@ async function loadCockpit(force = false): Promise<CockpitSnapshot> {
   const snap = project(raw, []);   // 隧道路径下没有"待回放意图队列"这回事
   cached = { snap, at: Date.now() };
   return snap;
-}
-
-function localSemantic(
-  principal: Principal,
-  question: string,
-  context?: AskContext,
-): SemanticBundle {
-  try {
-    const catalog = loadSemanticCatalog(principal.kind);
-    return toSemanticBundle(searchSemanticCatalog(catalog, question, context));
-  } catch {
-    return { catalog_revision: "", refs: [], prompt: "", unavailable: true };
-  }
 }
 
 function semanticHealth(): { ok: boolean; revision?: string } {
@@ -220,43 +179,6 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
   }
   if (!chunks.length) return {};
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
-
-function cleanCommand(raw: unknown): CommandEnvelope | null {
-  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const source = raw as Record<string, unknown>;
-  const kind = String(source.kind ?? "");
-  if (!(COMMAND_KINDS as readonly string[]).includes(kind)) return null;
-  if (source.route !== "intent" || source.requires_confirmation !== true) return null;
-  const id = String(source.id ?? "");
-  const utterance = String(source.utterance ?? "");
-  if (!/^cmd-[a-zA-Z0-9-]{8,80}$/.test(id) || !utterance.trim()) return null;
-
-  return {
-    id,
-    utterance: utterance.slice(0, config.llm.maxQuestionChars),
-    kind: kind as CommandEnvelope["kind"],
-    context: [],
-    route: "intent",
-    requires_confirmation: true,
-  };
-}
-
-function cleanRunCommand(raw: unknown): CommandEnvelope | null {
-  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const source = raw as Record<string, unknown>;
-  if (source.kind !== "delegate" || source.route !== "run" || source.requires_confirmation !== true) return null;
-  const id = String(source.id ?? "");
-  const utterance = String(source.utterance ?? "");
-  if (!/^cmd-[a-zA-Z0-9-]{8,80}$/.test(id) || !utterance.trim()) return null;
-  return {
-    id,
-    utterance: utterance.slice(0, config.llm.maxQuestionChars),
-    kind: "delegate",
-    context: [],
-    route: "run",
-    requires_confirmation: true,
-  };
 }
 
 async function applyIntent(intent: Intent): Promise<unknown> {
@@ -369,75 +291,86 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, scopeCockpit(snap, principal));
   }
 
-  if (req.method === "POST" && path === "/api/ask") {
-    const body = (await readBody(req)) as { q?: unknown; context?: unknown; mode?: unknown };
-    const q = String(body.q ?? "").trim();
-    if (!q) return send(res, 400, { error: "bad_request", detail: "缺少 q" });
-
-    // 问题原样进 prompt,所以长度必须在**打模型之前**卡住,不能靠 body 大小上限兜。
-    if (q.length > config.llm.maxQuestionChars) {
-      return send(res, 400, {
-        error: "question_too_long",
-        detail: `问题最多 ${config.llm.maxQuestionChars} 字(收到 ${q.length});bot 是导航,不是长文输入框`,
-      });
-    }
-
-    // 当前视野(常驻对话栏)。**不合法就整个丢掉,不报错** ——
-    // 少一点上下文只是答得糙,而收下一个不受控的字符串是让攻击面多一条边:
-    // 它会参与分诊(= 参与控制),与 verbatim「永不参与控制但可任意文本」正好相反。
-    const ctx = acceptAskContext(body.context);
-    const mode = acceptAskMode(body.mode);
-    if (!mode) {
-      return send(res, 400, {
-        error: "bad_request",
-        detail: "mode 只允许 auto | snapshot | project-review | team-consult | infra-manage",
-      });
-    }
-
-    // 配额在打模型之前判 —— 闸开在花钱之前才叫闸。
-    const verdict = askQuota.take(identityOf(req, token, principal));
+  if (req.method === "POST" && path === "/api/bot/runs") {
+    const checked = acceptBotRunCreate(await readBody(req), config.llm.maxQuestionChars);
+    if (!checked.ok) return send(res, 400, {
+      error: checked.reason.startsWith("问题最多") ? "question_too_long" : "bad_request",
+      detail: checked.reason,
+    });
+    const verdict = botQuota.take(identityOf(req, token, principal));
     if (!verdict.ok) {
-      return send(
-        res,
-        429,
-        {
-          error: "rate_limited",
-          detail:
-            verdict.scope === "global"
-              ? "本机今日问答额度已用尽(账单闸);面板只读部分不受影响"
-              : "问得太快了,稍等一下",
-          retry_after_sec: verdict.retryAfterSec,
-          fallback: { label: "直接去消息甲板", href: "/" },
-        },
-        { "retry-after": String(verdict.retryAfterSec) },
-      );
+      return send(res, 429, { error: "rate_limited", detail: "BotRun 额度已用尽", retry_after_sec: verdict.retryAfterSec },
+        { "retry-after": String(verdict.retryAfterSec) });
     }
-
-    const snap = scopeCockpit(await loadCockpit(), principal);
-    const semantic = localSemantic(principal, q, ctx);
-    const dynamic = await loadDynamicContext(principal, q, snap, ctx, TUNNEL);
     try {
-      // ★ 配额已在上面扣过 —— 咨询路还会额外烧**私域** token,
-      //   但它仍然只算**一次** ask:分诊选了哪条路不该影响用户的额度预期。
-      if (principal.kind === "partner" && !["auto", "snapshot"].includes(mode)) {
-        return send(res, 403, { error: "partner_scope", detail: "合作伙伴只可使用共享快照快答" });
-      }
-      const result = principal.kind === "partner"
-        ? await ask(snap, q, undefined, ctx, "snapshot", semantic, dynamic)
-        : await ask(snap, q, runConsult, ctx, mode, semantic, dynamic);
-      const suggestions = proposeUiActions(q, principal);
-      const enriched = suggestions.length ? { ...result, suggested_actions: suggestions } : result;
-      if (principal.kind === "partner") return send(res, 200, enriched);
-      if (mode === "infra-manage" && result.consulted?.profile === "infra-manager") cached = null;
-      const audit = await appendAudit(answerRecord(`ask-${randomUUID()}`, enriched, snap.generated_at, ctx));
-      return send(res, 200, { ...enriched, audit });
-    } catch (e) {
-      // §6:bot 失败要给兜底跳转,不是白屏
-      return send(res, 502, {
-        error: "llm_unavailable",
-        detail: e instanceof Error ? e.message : String(e),
-        fallback: { label: "直接去消息甲板", href: "/" },
+      const snapshot = scopeCockpit(await loadCockpit(), principal);
+      const catalog = loadSemanticCatalog(principal.kind);
+      const availableBrainTools = await listToolNames(TUNNEL);
+      const view = await botOrchestrator.create({
+        question: checked.value.question,
+        intent: checked.value.intent,
+        context: acceptBotContext(checked.value.context),
+      }, principal, snapshot, catalog, availableBrainTools);
+      return send(res, 201, await finalizeBotAnswer(view, principal));
+    } catch (error) {
+      return send(res, 502, { error: "bot_run_failed", detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const botPath = /^\/api\/bot\/runs\/(bot-[0-9a-f-]{36})(?:\/(events|observations|decisions))?$/.exec(path);
+  if (botPath) {
+    const [, runId, operation] = botPath;
+    if (req.method === "GET" && operation === "events") {
+      const current = botOrchestrator.get(runId, principal);
+      if (!current) return send(res, 404, { error: "not_found" });
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-content-type-options": "nosniff",
       });
+      const write = (view: BotRunView): void => {
+        res.write(`data: ${JSON.stringify(view)}\n\n`);
+      };
+      write(current);
+      if (botTerminal(current)) {
+        res.end();
+        return;
+      }
+      let unsubscribe: (() => void) | null = null;
+      unsubscribe = botOrchestrator.subscribe(runId, principal, (view) => {
+        write(view);
+        if (botTerminal(view)) {
+          unsubscribe?.();
+          res.end();
+        }
+      });
+      req.on("close", () => unsubscribe?.());
+      return;
+    }
+    if (req.method === "GET" && !operation) {
+      const view = botOrchestrator.get(runId, principal);
+      return view ? send(res, 200, view) : send(res, 404, { error: "not_found" });
+    }
+    if (req.method === "POST" && operation === "observations") {
+      const observation = acceptBotObservation(await readBody(req));
+      if (!observation.ok) return send(res, 400, { error: "bad_observation", detail: observation.reason });
+      const view = await botOrchestrator.observe(runId, principal, observation.value);
+      return view
+        ? send(res, 200, await finalizeBotAnswer(view, principal))
+        : send(res, 409, { error: "run_state_mismatch" });
+    }
+    if (req.method === "POST" && operation === "decisions") {
+      const decision = acceptBotDecision(await readBody(req));
+      if (!decision.ok) return send(res, 400, { error: "bad_decision", detail: decision.reason });
+      const view = await botOrchestrator.decide(runId, principal, decision.value);
+      return view
+        ? send(res, 200, await finalizeBotAnswer(view, principal))
+        : send(res, 409, { error: "run_state_mismatch" });
+    }
+    if (req.method === "DELETE" && !operation) {
+      const view = botOrchestrator.cancel(runId, principal);
+      return view ? send(res, 200, view) : send(res, 404, { error: "not_found" });
     }
   }
 
@@ -489,167 +422,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         error: "rejected_by_brain",
         detail: error instanceof Error ? error.message : String(error),
       });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/creation/step") {
-    const checked = acceptCreationStepRequest(await readBody(req));
-    if (!checked.ok) return send(res, 400, { error: "invalid_creation_request", detail: checked.reason });
-    const request = checked.value;
-    const message = typeof request.message === "string"
-      ? request.message
-      : typeof request.answer === "string" ? request.answer : "";
-    if (message.length > config.llm.maxQuestionChars) {
-      return send(res, 400, {
-        error: "answer_too_long",
-        detail: `创建回答最多 ${config.llm.maxQuestionChars} 字`,
-      });
-    }
-    if (creationStepNeedsModel(request)) {
-      const verdict = askQuota.take(identityOf(req, token, principal));
-      if (!verdict.ok) {
-        return send(res, 429, { error: "rate_limited", detail: "创建助手额度已用尽;没有写入任何对象" },
-          { "retry-after": String(verdict.retryAfterSec) });
-      }
-    }
-    try {
-      const result = await compileCreationStep(await loadCockpit(), request);
-      if (!result.ok) return send(res, 400, { error: "invalid_creation_draft", detail: result.reason });
-      return send(res, 200, result.value);
-    } catch (error) {
-      return send(res, 502, {
-        error: "creation_compiler_unavailable",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/interaction/compile") {
-    const body = (await readBody(req)) as { utterance?: unknown; context?: unknown };
-    const utterance = String(body.utterance ?? "").trim();
-    if (!utterance) return send(res, 400, { error: "bad_request", detail: "缺少 utterance" });
-    if (utterance.length > config.llm.maxQuestionChars) {
-      return send(res, 400, {
-        error: "utterance_too_long",
-        detail: `动作原话最多 ${config.llm.maxQuestionChars} 字(收到 ${utterance.length})`,
-      });
-    }
-
-    const verdict = askQuota.take(identityOf(req, token, principal));
-    if (!verdict.ok) {
-      return send(
-        res,
-        429,
-        { error: "rate_limited", detail: "动作编译额度已用尽;没有执行任何写入", retry_after_sec: verdict.retryAfterSec },
-        { "retry-after": String(verdict.retryAfterSec) },
-      );
-    }
-
-    try {
-      const snapshot = await loadCockpit();
-      const result = await compileInteraction(snapshot, utterance, acceptAskContext(body.context));
-      if (result.type === "change_draft") {
-        return send(res, 200, {
-          ...result,
-          confirmation_token: signInteraction(interactionSecret, result.command, result.proposal),
-        });
-      }
-      return send(res, 200, result);
-    } catch (error) {
-      return send(res, 502, {
-        error: "compiler_unavailable",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/interaction/confirm") {
-    const body = (await readBody(req)) as { command?: unknown; proposal?: unknown; confirmation_token?: unknown };
-    if (!verifyInteractionSignature(interactionSecret, body.confirmation_token, body.command, body.proposal)) {
-      return send(res, 409, {
-        error: "draft_mismatch",
-        detail: "草案已改变或服务已重启;请重新生成预览后再确认",
-      });
-    }
-    const command = cleanCommand(body.command);
-    if (!command) return send(res, 400, { error: "bad_command", detail: "命令草案无效或已失去确认语义" });
-
-    const checked = accept((body.proposal ?? {}) as Record<string, unknown>);
-    if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
-
-    try {
-      const result = await applyCheckedIntent(checked.intent);
-      const receipt: ChangeReceipt = {
-        type: "change_receipt",
-        command,
-        intent_id: checked.intent.id,
-        target: checked.intent.target,
-        slug: checked.intent.slug ?? "",
-        state: "applied",
-        applied_at: new Date().toISOString(),
-        proposal: toProposal(checked.intent),
-        result,
-        evidence: evidenceFor(checked.intent),
-      };
-      receipt.audit = await appendAudit(changeRecord(receipt));
-      return send(res, 200, receipt);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
-      }
-      return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/run/compile") {
-    const body = (await readBody(req)) as { utterance?: unknown; context?: unknown };
-    const utterance = String(body.utterance ?? "").trim();
-    if (!utterance) return send(res, 400, { error: "bad_request", detail: "缺少 utterance" });
-    if (utterance.length > config.llm.maxQuestionChars) {
-      return send(res, 400, { error: "utterance_too_long", detail: `任务原话最多 ${config.llm.maxQuestionChars} 字` });
-    }
-    const verdict = askQuota.take(identityOf(req, token, principal));
-    if (!verdict.ok) {
-      return send(res, 429, { error: "rate_limited", detail: "任务编译额度已用尽;没有创建任何卡" },
-        { "retry-after": String(verdict.retryAfterSec) });
-    }
-    try {
-      const snapshot = await loadCockpit();
-      const result = await compileRun(snapshot, utterance, acceptAskContext(body.context));
-      if (result.type === "run_draft") {
-        return send(res, 200, {
-          ...result,
-          confirmation_token: signInteraction(interactionSecret, result.command, result.plan),
-        });
-      }
-      return send(res, 200, result);
-    } catch (error) {
-      return send(res, 502, { error: "compiler_unavailable", detail: error instanceof Error ? error.message : String(error) });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/run/confirm") {
-    const body = (await readBody(req)) as { command?: unknown; plan?: unknown; confirmation_token?: unknown };
-    if (!verifyInteractionSignature(interactionSecret, body.confirmation_token, body.command, body.plan)) {
-      return send(res, 409, { error: "draft_mismatch", detail: "任务草案已改变或服务已重启;请重新生成" });
-    }
-    const command = cleanRunCommand(body.command);
-    if (!command) return send(res, 400, { error: "bad_command", detail: "任务草案无效或已失去确认语义" });
-    const snapshot = await loadCockpit();
-    const planError = validateRunPlan(snapshot, { type: "run", ...(body.plan as Record<string, unknown>) });
-    if (planError) return send(res, 400, { error: "rejected", detail: planError });
-    const plan = body.plan as RunPlanProposal;
-    try {
-      const call = runToolCall(plan);
-      const out = await callTool(call.tool, call.args, TUNNEL);
-      const parsed = runReceiptFromResult(command, plan, out);
-      if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
-      parsed.receipt.audit = await appendAudit(runRecord(parsed.receipt));
-      cached = null;
-      return send(res, 200, parsed.receipt);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "brain_unreachable", detail: error.detail });
-      return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
     }
   }
 

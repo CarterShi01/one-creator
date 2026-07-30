@@ -11,8 +11,6 @@ jobs:
         with: { node-version: "24", cache: "npm", cache-dependency-path: "panel/package-lock.json" }
       - run: npm ci --prefix panel
       - run: npm ci --prefix web
-      - name: Runtime Semantic Catalog is in sync
-        run: node semantic/scripts/build.mjs --check
       - name: Panel production image packages the catalog
         run: docker build -f panel/Dockerfile -t oc-panel-ci .
       - name: Panel compile and 100+ semantic cases

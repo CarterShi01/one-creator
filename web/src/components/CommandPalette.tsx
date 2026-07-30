@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, ask, type AskResult } from "../api";
 import { DOMAINS, GUIDES, LIFECYCLE, type NavKey } from "../nav";
 
 /**
@@ -22,20 +21,6 @@ import { DOMAINS, GUIDES, LIFECYCLE, type NavKey } from "../nav";
  *
  * a11y:Esc 关 · 焦点陷阱 · 全程键盘可达。
  */
-/**
- * 服务端已用 `error` 码把"为什么没答上来"分好类,这里只翻成人话。
- * `ApiError.detail` 就是服务端写好的那句人话(见 api.ts 的 `call`),优先用它。
- */
-function messageFor(err: unknown): string {
-  if (!(err instanceof ApiError)) return err instanceof Error ? err.message : String(err);
-
-  const said = typeof err.detail === "string" ? err.detail : null;
-  if (err.status === 429) return `${said ?? "问得太频繁"} —— 面板只读部分不受影响`;
-  if (err.status === 400) return said ?? "这个问题服务端没收下";
-  if (err.status === 502) return "bot 暂时没答上来(未配 LLM 或后端不可用)";
-  return said ?? err.message;
-}
-
 /** 客户端长度上限只是 UX 兜底,**权威在服务端** `config.llm.maxQuestionChars`。 */
 const MAX_QUESTION_CHARS = 500;
 
@@ -54,9 +39,6 @@ export function CommandPalette({
   partner?: boolean;
 }) {
   const [q, setQ] = useState("");
-  const [state, setState] = useState<
-    { kind: "idle" } | { kind: "thinking" } | { kind: "answer"; result: AskResult } | { kind: "error"; message: string }
-  >({ kind: "idle" });
 
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -65,7 +47,6 @@ export function CommandPalette({
     if (!open) return;
     // 每次召唤都是干净的一次:残留上次的查询会把导航列表过滤空,看起来像坏了
     setQ("");
-    setState({ kind: "idle" });
     inputRef.current?.focus();
   }, [open]);
 
@@ -110,19 +91,6 @@ export function CommandPalette({
     : [...LIFECYCLE, ...DOMAINS, ...GUIDES];
   const navMatches = available.filter((d) => !q.trim() || d.label.includes(q.trim()));
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const question = q.trim();
-    if (!question) return;
-
-    setState({ kind: "thinking" });
-    try {
-      setState({ kind: "answer", result: await ask(question) });
-    } catch (err) {
-      setState({ kind: "error", message: messageFor(err) });
-    }
-  }
-
   return (
     <div
       className="fixed inset-0 grid place-items-start justify-center pt-[78px]"
@@ -137,7 +105,7 @@ export function CommandPalette({
         className="w-[min(640px,calc(100vw-28px))] overflow-hidden rounded-xl border"
         style={{ borderColor: "var(--line2)", background: "var(--panel)", boxShadow: "0 30px 80px -40px rgba(0,0,0,.8)" }}
       >
-        <form onSubmit={submit} className="flex items-center gap-2.5 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
+        <div className="flex items-center gap-2.5 border-b px-4 py-3" style={{ borderColor: "var(--line)" }}>
           <span
             className="h-[7px] w-[7px] flex-none rounded-full"
             style={{ background: "var(--accent)", boxShadow: "0 0 0 4px var(--accent-ghost)" }}
@@ -152,23 +120,10 @@ export function CommandPalette({
             className="w-full border-0 bg-transparent outline-none"
             style={{ color: "var(--ink)" }}
           />
-          {/*
-            显式 submit 按钮:不能只靠隐式提交(无 submit 按钮的表单里按 Enter,
-            不同浏览器行为不一致 —— 实测本机就不触发)。§9 M5 要求键盘全程可用,
-            这条不能寄望于浏览器的隐式行为。
-          */}
-          <button
-            type="submit"
-            disabled={!q.trim() || state.kind === "thinking"}
-            className="flex-none rounded-lg border px-2.5 py-1 text-xs disabled:opacity-40"
-            style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
-          >
-            问
-          </button>
           <kbd className="mono flex-none rounded-[5px] border px-1.5 py-0.5 text-[11px]" style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}>
             Esc
           </kbd>
-        </form>
+        </div>
 
         <div className="px-4 pt-3 pb-4">
           {onCompose && <div className="mb-3 grid gap-1">
@@ -207,55 +162,6 @@ export function CommandPalette({
             </div>
           )}
 
-          {state.kind === "thinking" && <p className="m-0" style={{ color: "var(--muted)" }}>思考中…</p>}
-
-          {state.kind === "error" && (
-            <div className="grid gap-2">
-              <p className="m-0" style={{ color: "var(--warn)" }}>
-                {state.message}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigate("home");
-                  onClose();
-                }}
-                className="w-fit rounded-lg border px-2.5 py-1.5 text-xs"
-                style={{ borderColor: "var(--line2)", color: "var(--ink-dim)" }}
-              >
-                试试直接去消息甲板
-              </button>
-            </div>
-          )}
-
-          {state.kind === "answer" && (
-            <div style={{ color: "var(--ink-dim)" }}>
-              <p className="m-0 whitespace-pre-wrap">{state.result.answer}</p>
-
-              {state.result.jumps.length > 0 && (
-                <div className="my-3 flex flex-wrap gap-2">
-                  {state.result.jumps.map((j) => (
-                    <a
-                      key={j.href}
-                      href={j.href}
-                      className="rounded-lg border px-2.5 py-1.5 text-xs"
-                      style={{ borderColor: "var(--line2)", color: "var(--accent)" }}
-                    >
-                      {j.label}
-                    </a>
-                  ))}
-                </div>
-              )}
-
-              <p
-                className="m-0 border-t border-dashed pt-2.5 text-[11px]"
-                style={{ borderColor: "var(--line)", color: "var(--muted)" }}
-              >
-                答案来自本地系统说明书与当前快照；问题显式引用正文时才按授权读取
-                {state.result.sources_used.length > 0 && ` · 用到的源:${state.result.sources_used.join(" · ")}`}
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </div>

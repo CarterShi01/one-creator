@@ -16,11 +16,11 @@
 |---|---|---|
 | `web/`(前端) | 北京机 | `git pull && bash deploy-web.sh` |
 | `panel/` `gateway/` `shared/` `contract/`(后端) | 北京机 | `git pull && docker compose up -d --build` |
-| `semantic/`(系统说明书/页面动作) | 北京机 | `git pull && docker compose up -d --build panel`(镜像构建内置 Catalog `--check`) |
+| `panel/resources/semantic/`(系统说明书运输副本/页面语义) | 北京机 | `git pull && docker compose up -d --build panel`(Panel 启动重验 core hash) |
 | 前后端都改了 | 北京机 | `git pull && bash deploy-web.sh && docker compose up -d --build` |
 | `docker-compose.yml` / `.env.example` | 北京机 | 同上,**并对照新 `.env.example` 补 `.env`** |
-| one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator && docker compose restart brain-mcp-orchestrator` |
-| one-creator 的 `docs/handbook/cards/` | 开发机→北京机 | 开发机先构建核心包并同步到 `oc-cockpit/semantic/imports`，两仓分别提交；运行时不从核心机拉静态语义 |
+| one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot` |
+| one-creator 的 `brain-mcp/projection/semantic/cards/` | 开发机→北京机 | 开发机先构建 core export，同步为 `panel/resources/semantic/core.v1.json`，两仓分别提交；运行时不从核心机拉静态语义 |
 | one-creator 的 `team/`(手的装备) | 核心机 | 上面那条 + `python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/` |
 | one-creator 的 compose 挂载 | 核心机 | `python3 brain-mcp/tests/selftest_mounts.py` 必须 `0 败`,再 `docker compose up -d ...` |
 
@@ -41,7 +41,7 @@ curl -s https://oc.enjoyapier.cloud/ | grep -o 'assets/[^"]*\.js' | head -3
 ```
 
 > **`dev:false` 每次都要看。** 它若变成 `true`,表示准入退回了开发模式 = 任何人都能读写你的大脑。
-> 同时必须看到 **`semantic.ok:true`**；否则镜像里没有可用的本地系统说明书，Bot 只会降级读快照。
+> 同时必须看到 **`semantic.ok:true`**；否则只读页面仍可用，但 BotRun 会拒绝在缺失语义目录时假装完整回答。
 > `deploy-web.sh` 末尾会比对 `index.html` 的 sha 自证发布生效 —— 那行没打出 `✓ 已发布` 就是没发出去。
 
 **只改文档 / handoff / ADR → 什么都不用跑。**
@@ -59,8 +59,7 @@ ACL 从默认全通改成显式白名单**可能切断现有的手**。存下来
 
 ```bash
 cd ~/one-creator && git pull && \
-  docker compose up -d brain-mcp brain-mcp-orchestrator && \
-  docker compose restart brain-mcp-orchestrator && \
+  docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot && \
   python3 team/materialize/serve/build_bundle.py && \
   ls -la team/.gen/bundles/ && \
   python3 brain-mcp/serve/cockpit_routes.py && \
@@ -72,9 +71,9 @@ cd ~/one-creator && git pull && \
 
 跑完你会拿到一个 `100.x.x.x` —— **记下它**,第二句要用。
 
-> ⚠️ **公网网关连的是 `:8932`,而那是 `brain-mcp-orchestrator`,不是 `brain-mcp`。**
-> 两个服务同代码同镜像、只换 persona 与端口:`brain-mcp` = `:8930` 打工面,
-> `brain-mcp-orchestrator` = `:8932` 座舱面。只重启前者 —— 新路由不会生效。
+> ⚠️ **Gateway 连 `:8932` Founder 座舱面；Panel 只连 `:8933` cockpit-bot 面。**
+> 三个服务同代码同镜像、只换 role/端口:`:8930` 打工面、`:8932` Founder 全面、`:8933` Bot 高层面。
+> 漏起 `brain-mcp-cockpit-bot` 会让页面可读但 BotRun 全部失败；不能把 Panel 临时改回 `:8932` 绕过。
 > 实测过的现象(2026-07-27 核心机 R2):代码已拉到最新,但 `:8932/cockpit/health`
 > 还是 `Not Found`、`/admission` 还是 404,因为跑的是旧进程。
 
@@ -93,17 +92,20 @@ TS=$(tailscale ip -4)
 curl -s http://$TS:8932/cockpit/health          # → ok
 curl -s http://$TS:8932/admission               # → {"keys":[...]}
 curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200
+curl -s http://$TS:8933/cockpit/health          # → ok
+curl -s -X POST http://$TS:8933/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'   # → 9 个 cockpit-bot 依赖工具
 ```
 
-> compose 里绑的是 `"${OC_TS_IP}:8932:8932"` —— **只监听 tailnet 地址,不监听 127.0.0.1**。
-> 用 `127.0.0.1:8932` 探活会连不上,而那看起来像"服务没起" —— 实际上它好好的。
+> compose 里 `:8932/:8933` 都只绑定 `${OC_TS_IP}`，不监听 127.0.0.1；用 tailnet IP 探活。
 
 ### Tailscale ACL —— 公网到私域的**唯一**通道,按最小权限写死
 
-去 Tailscale 后台 Access Controls,`tagOwners` 登记两个 tag,ACL 里**只加这一条**:
+去 Tailscale 后台 Access Controls，登记 `tag:brain`、`tag:public-gw`、`tag:cockpit-panel`，只加两条:
 
 ```jsonc
-{ "action": "accept", "src": ["tag:public-gw"], "dst": ["tag:brain:8932"] }
+{ "action": "accept", "src": ["tag:public-gw"],     "dst": ["tag:brain:8932"] },
+{ "action": "accept", "src": ["tag:cockpit-panel"], "dst": ["tag:brain:8933"] }
 ```
 
 **同样重要的是"不要开什么"** —— 出事从来不是因为少开,是因为顺手多开一点:
@@ -111,13 +113,15 @@ curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200
 | ❌ 不要 | 为什么 |
 |---|---|
 | `dst: ["tag:brain:*"]` | 一个 `*` 就把 webui / silverbullet / kanban 全带出去了 |
-| `dst: [..., "tag:brain:8930"]` | `:8930` 是打工面。网关只需要座舱面 `:8932`,多开一个口就多一片面 |
+| 给 `public-gw` 开 `:8933` 或给 `cockpit-panel` 开 `:8932` | 混回共享身份，Bot Surface 的爆炸半径失效 |
+| `dst: [..., "tag:brain:8930"]` | `:8930` 是打工面，两类公网进程都不需要 |
 | `src: ["autogroup:member"]` 或 `["*"]` | 那等于 tailnet 里**任何**设备都能打大脑,`tag:public-gw` 的收窄失效 |
 | 给网关 `subnet router` 能力 | 它会把整个内网段暴露给 tailnet |
 | 给网关 `exit node` 能力 | 别人的流量会从你的公网机出去,责任与审计全糊 |
 | 在 `tagOwners` 里让 `tag:public-gw` 能 own `tag:brain` | 网关就能给自己贴大脑的 tag,ACL 形同虚设 |
 
-> **authkey 也要限死。** `TS_AUTHKEY` 生成时**只勾 `tag:public-gw`**、建议开 Ephemeral。
+> **两把 authkey 都要限死。** `TS_AUTHKEY` 只勾 `tag:public-gw`；`TS_PANEL_AUTHKEY` 只勾
+> `tag:cockpit-panel`。不能复用，也不能允许任意 tag。建议都开 Ephemeral。
 > 如果 authkey 本身能 advertise 任意 tag,容器里改一行 `TS_EXTRA_ARGS` 就能换个身份 ——
 > compose 里那句 `--advertise-tags=tag:public-gw` 是**声明**,不是**约束**,真正的约束在 authkey 的权限范围。
 
@@ -132,6 +136,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://$TS:8932/bundle/cc   # → 200
 
 ```bash
 OC_BRAIN_URL=http://100.x.x.x:8932
+OC_PANEL_BRAIN_URL=http://100.x.x.x:8933
 OC_GATEWAY_PUBLIC_URL=https://mcp.enjoyapier.cloud
 ```
 
@@ -147,11 +152,11 @@ OC_GATEWAY_PUBLIC_URL=https://mcp.enjoyapier.cloud
 ```bash
 cd ~/oc-cockpit && git pull
 
-cp .env.example .env && ${EDITOR:-vi} .env    # 首次:填 OC_BRAIN_URL / TS_AUTHKEY / 登录口令
+cp .env.example .env && ${EDITOR:-vi} .env    # 首次:填两个 Brain URL、两把 TS authkey、登录口令
 
 bash deploy-web.sh                            # ① 构建前端 + 发布到 nginx 静态根 + reload
 docker compose up -d --build                  # ② 起 tailscale + gateway + panel
-docker compose ps                             # ③ 三个都该是 running
+docker compose ps                             # ③ 两个 sidecar + gateway + panel 都应 running
 ```
 
 > **① 为什么不是直接 `docker compose run --rm web`。**
@@ -166,8 +171,8 @@ docker compose ps                             # ③ 三个都该是 running
 > 少一层宿主依赖,也不用管宿主 Node 版本对不对(实测过:Node 20 跑不了
 > `--experimental-strip-types`,而镜像钉死 Node 24,这类问题在容器里根本不会发生)。
 >
-> Panel build stage 也会执行 Runtime Catalog `--check`。若核心包 lock 或本地卡片生成物漂移，
-> 镜像构建直接失败；回开发机重新同步/构建并提交，**不要在部署机手改 `.gen`**。
+> Panel 启动会校验 `core.v1.json` 自带的 revision/hash，再与 `surfaces.json` 和 Tool Registry 组装一份
+> 内存 Catalog；校验失败时 `/api/health.semantic.ok=false`。**不要在部署机手改资源文件**。
 
 > **`deploy` 用户没有免密 sudo 也没关系**:上面三条都不需要 root。
 > 需要 root 的只有 nginx 与证书那一步(见下节),那是一次性的。
@@ -239,9 +244,10 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/admi
 
 | 变量 | 不配 / 配错的后果 |
 |---|---|
-| `OC_BRAIN_URL` | 面板与网关全 503。这是本地与生产的**唯一**差别(本地指 mock brain,生产指 tailnet IP) |
+| `OC_BRAIN_URL` | Gateway 上游；必须是 `http://<tailnet-ip>:8932` |
+| `OC_PANEL_BRAIN_URL` | Panel 上游；必须是 `http://<tailnet-ip>:8933`，不能复用 Founder 端口 |
 | `OC_GATEWAY_PUBLIC_URL` | **onboarding 断**:装机脚本烙成 tailnet 地址,手装完连不上,报错还指向网络层 |
-| `TS_AUTHKEY` | tailscale 容器起不来,连带 gateway/panel 都起不来(它们共享它的网络栈) |
+| `TS_AUTHKEY` / `TS_PANEL_AUTHKEY` | 对应 sidecar 起不来；两把 key 必须绑定各自唯一 tag |
 
 > **没有 `OC_BUS_DIR`,也没有 `OC_FALLBACK_BUS`** —— bus 已完全退出公网侧。
 > 日常发给手的 token 也不必写进 `.env` —— 网关会穿隧道向大脑要 `GET /admission`
@@ -254,13 +260,12 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOK" $B/admi
 
 ## 🌐 两个域名 = 两类受众(都落在北京机)
 
-**精髓:人和手连的永远是北京公网机,核心机藏在后面。** 核心机的 `:8932` 只对
-tailnet 里带 `tag:public-gw` 的那一台开,公网**没有任何一条路直达大脑**。
+**精髓:人和手连的永远是北京公网机,核心机藏在后面。** Gateway 身份只能到 `:8932`，Panel 身份
+只能到 `:8933`；公网没有直达大脑的路。
 
 ```
-浏览器 ──► oc.enjoyapier.cloud  ─► nginx ─► panel   :8787 ─┐
-                                                            ├─ tailnet 隧道 ─► 核心机 brain-mcp :8932
-手     ──► mcp.enjoyapier.cloud ─► nginx ─► gateway :8790 ─┘
+浏览器 ─► oc.enjoyapier.cloud  ─► nginx ─► panel :8787 ─► tag:cockpit-panel ─► :8933
+手     ─► mcp.enjoyapier.cloud ─► nginx ─► gateway:8790 ─► tag:public-gw     ─► :8932
                                     ▲
                               TLS 终止在这里(你自己的机器、你自己的证书)
 ```
@@ -388,8 +393,8 @@ cd <任意项目目录> && oc join && oc doctor
 
 ## 🔌 tailnet 怎么接进来(别改成 userspace)
 
-北京机**宿主不装 tailscale 二进制**。tailnet 只存在于一个 sidecar 容器里,
-`gateway` / `panel` 用 `network_mode: service:tailscale` 共享它的网络命名空间。
+北京机宿主不装 Tailscale。Gateway 与 Panel 各共享自己的 kernel-mode sidecar 网络命名空间；两个
+sidecar 是权限边界，不是可合并的副本。
 
 **宿主被入侵 ≠ 拿到 tailnet 访问** —— 这本身就是一层收窄。
 
@@ -439,17 +444,16 @@ kernel 模式下容器里就是一张带 tailnet 路由的网卡,`fetch` 直接�
   防止网关变成任意 SSRF 跳板。`/admission` 故意不在里面:手拿不到准入清单。
 - **拒 `..` 与绝对 URL** —— 目录穿越与 `http://evil` 这类输入直接 404。
 
-**再往上还有 tailnet ACL**:大脑只对 `tag:public-gw` 开 `:8932` 一个端口。
-网关被攻陷也只能碰到大脑那一个端口,碰不到 webui / silverbullet / 别的机器。
+**再往上还有 tailnet ACL**:`tag:public-gw` 只到 `:8932`，`tag:cockpit-panel` 只到 `:8933`。
+Panel 容器被攻陷也不能绕到 Founder 面；Gateway 仍碰不到其它服务。
 **这是最后一道、也是最硬的一道** —— 前面几层都在应用里,它在网络层;
 应用有 bug 时它还在,所以它的宽窄直接等于爆炸半径。否定清单见上面「Tailscale ACL」一节。
 
 > **2026-07-27 创始人裁决**:tailscale 走 Docker sidecar,**不装宿主版**。
-> 理由是爆炸半径:公网机即使被打穿,tailnet 能力也应被压在 gateway 的运行边界内 ——
-> 装在宿主意味着**宿主上任何进程**都能用这条隧道,装在 sidecar 则只有共享它网络命名空间的那两个容器能用。
+> 理由是爆炸半径:装在宿主意味着宿主上任何进程都能用隧道；独立 sidecar 让两个应用容器各只继承自己的 tag。
 >
 > ⚠️ 但要分清:**部署形态是形态,权限是权限。** 换成宿主安装也不构成放宽 ACL 的理由,
-> 那条 `tag:public-gw → tag:brain:8932` 在任何形态下都一样窄。
+> 两条互斥 ACL 在任何部署形态下都不能合并。
 
 ### ⚠️ 唯一会让防护整个失效的配置
 
@@ -470,7 +474,7 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 
 - **没有 TLS**。两个端口都是明文 HTTP。密码与 token 会明文过网 ——
   **必须在前面放 nginx + 证书**,或只经 tailnet 访问,别把 8787/8790 直接暴露到公网。
-- **没有速率限制**(除了面板登录节流与 `/api/ask` 的配额)。
+- **没有通用速率限制**(只有面板登录节流与 BotRun 模型调用配额)。
 - **没有 IP 白名单**。谁能连到端口谁就能试 token。
 
 ---
@@ -479,7 +483,8 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 
 | 症状 | 多半是 |
 |---|---|
-| `/health` 200 但 `/cockpit/*` 全 503 | ACL 没放行,或 `OC_BRAIN_URL` 的 IP 不对 |
+| Gateway `/health` 200 但 `/cockpit/*` 全 503 | `public-gw → :8932` ACL 或 `OC_BRAIN_URL` 错 |
+| Panel 可读但 BotRun 502 | `cockpit-panel → :8933` ACL、`OC_PANEL_BRAIN_URL` 或 cockpit-bot 服务错 |
 | 全部 401 | 大脑 `GET /admission` 取不到(看网关日志),或 token 已被 `admission.py revoke`。这是正确的 fail-closed,不要用 DEV_OPEN "绕过去" |
 | `/bundle/<hand>` 返回 **404** | **不是鉴权问题**。核心机没跑 `build_bundle.py` —— `team/.gen/bundles/` 不入库,`git pull` 拉不来。回核心机跑一次并 `ls` 确认 |
 | `/cockpit/*` 与 `/admission` 404,但 `/bundle/*` 却 200 | **跑的是旧进程**。`:8932` 是 `brain-mcp-orchestrator`,只 `restart brain-mcp`(那是 `:8930`)没用。这种"一半好一半坏"最容易误判成路由配错 |
@@ -488,6 +493,7 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 | 手能连但工具一个都没有 | MCP 端点注册成了 401 的地址:`claude mcp get brain-mcp` 看它带没带 `Authorization` 头 |
 | 面板直接报 503 而不是显旧数据 | **这是故意的**。公网不再存快照副本,宁可报错也不默默展示陈数据 |
 | 手能连但工具只有 12 个 | 连到 `:8930` 打工面了,ACL 与 `OC_BRAIN_URL` 都要指 `:8932` |
+| Panel `tools/list` 不是 9 个 | 连错 surface 或 Brain 注册集漂移；不要改回静态假成功 |
 | `oc.` 返回 **403**,`mcp.` 却正常 | nginx 静态根指到了 `/home/deploy/...`,而 www-data 穿不过 `/home/deploy`(750)。根应指 `/var/www/oc-cockpit`,用 `bash deploy-web.sh` 发布 |
 | 发了新版但页面还是旧的、**且没有任何报错** | 只跑了 `docker compose run --rm web`,没把产物发到 nginx 静态根。跑 `bash deploy-web.sh`(它末尾会比对 index.html 哈希自证) |
 | tailscale 刚起来报 `NoState` / `context canceled` / `no current Tailscale IPs` | **启动竞态,不是失败**。`docker compose up` 后立刻探活就会看到。等几秒看后续日志出现 `Switching ipn state Starting -> Running`。判据以 `tailscale status` / `tailscale ip -4` / gateway `fetch /cockpit/health` 为准,别拿启动瞬间的日志下结论 |
@@ -496,7 +502,7 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 ## 回滚(隧道方案可逆性设计成高)
 
 ```bash
-# 1. 删 ACL 里那条 accept(或 sudo tailscale set --shields-up)—— 隧道立即断
+# 1. 删两条 ACL accept(或停两个 sidecar)—— 两类隧道立即断
 # 2. 北京机停服务 —— 面板没了隧道就没数据,这是设计而非故障
 # 3. 若真要回到邮筒模式:恢复 dumper 的 cron,并 revert oc-cockpit 侧的 bus 摘除提交
 ```
@@ -522,15 +528,16 @@ OC_LOGIN_BYPASS=1         # 面板:登录全关
 开发机 Python 3.8 装不了 mcp SDK,故用**只 mock 传输层、业务逻辑全真**的替身:
 
 ```bash
-# 1. 私域替身(one-creator 仓) —— 它同时提供 /cockpit/snapshot、/mcp、/admission
-python3 e2e/mock/mock_brain.py --port 8932
+# 1. 两个私域 surface 替身(one-creator 仓，开两个终端)
+python3 e2e/mock/mock_brain.py --port 8932 --surface cockpit
+python3 e2e/mock/mock_brain.py --port 8933 --surface cockpit-bot
 
 # 2. 网关(不需要 bus 目录 —— 准入清单穿隧道取)
 cd gateway && OC_GATEWAY_PORT=8790 OC_BRAIN_URL=http://127.0.0.1:8932 \
   OC_ACCESS_TOKENS=dev-token OC_HAND_MAP=dev-token:cc-mac node dist/gateway/src/server.js
 
 # 3. 面板服务
-cd panel && OC_PANEL_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8932 \
+cd panel && OC_PANEL_PORT=8787 OC_BRAIN_URL=http://127.0.0.1:8933 \
   OC_LOGIN_BYPASS=1 node dist/panel/src/server.js
 
 # 4. 想验真的准入链路(而不是 OC_ACCESS_TOKENS 那条旁路):
