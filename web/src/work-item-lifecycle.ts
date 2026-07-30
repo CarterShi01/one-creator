@@ -8,18 +8,20 @@ import type { TaskProjection } from "../../contract/task";
  * 前三个回答"球在谁手里",`已收束` 回答"走到哪一步了"。两根正交的轴被投影成一根,
  * 结果就是「运行中 / 待启动 / 阻塞」这类**生命周期**没有位置 —— 那一格被持球者占了。
  *
- * 拆开之后:生命周期当行、持球者当列,交叉出一个稀疏矩阵。
+ * 拆开之后:生命周期当**主镜头**,持球者当**次级筛选**,两排 chip。
+ * 这与收件箱(MessageDeck)、团队门户(oc-lens)、项目页(oc-lensbar)是同一个范式 ——
+ * 一个仓里同一件事只应该有一种做法。
  *
- * ## 为什么行序是 阻塞 → 进行中 → 待启动
- * 不是按时间顺序,是按**例外优先**。配上列序(等我 → Agent → 外部),
- * `阻塞 × 等我` 落在左上第一格 —— 那个数就是"我欠系统几件事",全页最该先看的一个数。
+ * 二维矩阵在列表页不主流也不好扫:Linear / GitHub / Sentry 都是
+ * **一根主轴当 tab + 其余当筛选 chip**。换成两排 chip 后筛选组合一个没少:
+ * 原来那个「阻塞 × 等我」格子 = 现在两个 chip,URL 仍是 `st=blocked&hold=human`。
  */
 export type WorkItemLifecycle = "blocked" | "working" | "queued" | "done" | "ended";
 
-/** 未终态三档 —— 矩阵里有持球者列的那三行。 */
+/** 未终态三档 —— 有持球者的那三档。 */
 export type ActiveLifecycle = "blocked" | "working" | "queued";
 
-/** 终态两档 —— 没有持球者,不假装有格子。 */
+/** 终态两档 —— 没有持球者,不假装有。 */
 export type TerminalLifecycle = "done" | "ended";
 
 export type WorkItemHolder = "human" | "agent" | "external";
@@ -54,6 +56,19 @@ export type WorkItemCell =
   | { lifecycle: ActiveLifecycle; holder: WorkItemHolder }
   | { lifecycle: TerminalLifecycle }
   | null;
+
+/**
+ * 行上值得一提的 substate。
+ *
+ * `waiting-agent` / `waiting-backend` / `waiting-external` 与持球者 chip 说的是同一件事,
+ * 印在行上纯属冗余;`unknown` 是"源没细化",也不是一种状态。
+ * 只有下面这三个回答了"**为什么**卡在这里",才值得占一个 chip。
+ */
+const NOTEWORTHY_SUBSTATES = new Set(["waiting-dependency", "dependency-failed", "stalled"]);
+
+export function isNoteworthySubstate(substate?: string): boolean {
+  return substate != null && NOTEWORTHY_SUBSTATES.has(substate);
+}
 
 /**
  * A2A 的 9 个 state 压成人可判的 5 档。
@@ -109,46 +124,26 @@ export function isHolderFilter(value: string): value is WorkItemHolder {
   return (HOLDERS as string[]).includes(value);
 }
 
-/** `st` 与 `hold` 取交集。终态与未归因没有持球者,此时 `hold` 不参与判断。 */
-export function matchesWorkItemFilter(
-  task: TaskProjection,
-  st: LifecycleFilter | null,
-  hold: WorkItemHolder | null,
-): boolean {
+/**
+ * 主镜头的取值。`open`(未收束)是**默认档**,不是"全部" —— 存量视图不该被已经了结的事撑满,
+ * 而把它写成一个显式的 chip 比藏一条"终态默认不进列表"的暗规矩诚实。
+ */
+export type LifecycleLens = LifecycleFilter | "open";
+
+/** 这条工作项落在主镜头的哪一档上。 */
+export function lifecycleLensOf(task: TaskProjection): LifecycleFilter {
   const cell = workItemCell(task);
-  if (st === "unknown") return cell === null;
-  if (cell === null) return st == null && hold == null;
-  if (st != null && cell.lifecycle !== st) return false;
-  if (hold != null) return "holder" in cell && cell.holder === hold;
-  return true;
+  return cell === null ? "unknown" : cell.lifecycle;
 }
 
-export interface WorkItemMatrix {
-  /** `active[lifecycle][holder]` —— 未终态的三行 × 三列。 */
-  active: Record<ActiveLifecycle, Record<WorkItemHolder, number>>;
-  activeRowTotal: Record<ActiveLifecycle, number>;
-  terminal: Record<TerminalLifecycle, number>;
-  unattributed: number;
+export function holderOf(task: TaskProjection): WorkItemHolder | null {
+  const cell = workItemCell(task);
+  return cell !== null && "holder" in cell ? cell.holder : null;
 }
 
-export function buildWorkItemMatrix(tasks: TaskProjection[]): WorkItemMatrix {
-  const zeroRow = (): Record<WorkItemHolder, number> => ({ human: 0, agent: 0, external: 0 });
-  const matrix: WorkItemMatrix = {
-    active: { blocked: zeroRow(), working: zeroRow(), queued: zeroRow() },
-    activeRowTotal: { blocked: 0, working: 0, queued: 0 },
-    terminal: { done: 0, ended: 0 },
-    unattributed: 0,
-  };
-  for (const task of tasks) {
-    const cell = workItemCell(task);
-    if (cell === null) {
-      matrix.unattributed += 1;
-    } else if ("holder" in cell) {
-      matrix.active[cell.lifecycle][cell.holder] += 1;
-      matrix.activeRowTotal[cell.lifecycle] += 1;
-    } else {
-      matrix.terminal[cell.lifecycle] += 1;
-    }
-  }
-  return matrix;
+export function matchesLifecycleLens(task: TaskProjection, lens: LifecycleLens): boolean {
+  const key = lifecycleLensOf(task);
+  // 未收束 = 除两个终态之外的一切(含未归因)。未归因也还没了结,它属于这里。
+  if (lens === "open") return key !== "done" && key !== "ended";
+  return key === lens;
 }

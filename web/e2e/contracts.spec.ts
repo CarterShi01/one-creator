@@ -140,11 +140,12 @@ test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威
   await page.getByRole("button", { name: "运行" }).click();
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
-  await expect(page.getByRole("table", { name: "工作项状态矩阵" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "生命周期" })).toBeVisible();
   await expect(page.getByRole("region", { name: "阻塞" })).toBeVisible();
   await expect(page.getByRole("region", { name: "进行中" })).toBeVisible();
   await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
-  await expect(page.getByText("waiting-agent").first()).toBeVisible();
+  // 持球者已经说了 waiting-agent 那件事,行上不重复;看得到的是执行方与下一步
+  await expect(page.getByText("@dev-codex").first()).toBeVisible();
   await expect(page.getByText("run 9012")).toHaveCount(0);
   await expect(page.getByText("dumper 接 usage 探头")).toHaveCount(1);
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
@@ -357,34 +358,46 @@ test("运行列表按影响×紧迫度排序,未分级落组尾且归档维度�
   await expect(top).not.toContainText("监控");
 });
 
-test("状态矩阵按生命周期×持球者计数,点格子把筛选写进 URL", async ({ page }) => {
+test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写进 URL", async ({ page }) => {
   await page.goto("/?v=runs");
-  const matrix = page.getByRole("table", { name: "工作项状态矩阵" });
-  await expect(matrix.getByRole("button", { name: "阻塞 × 等我:1" })).toBeVisible();
-  await expect(matrix.getByRole("button", { name: "进行中 × Agent:3" })).toBeVisible();
-  await expect(matrix.getByRole("button", { name: "进行中 × 外部:1" })).toBeVisible();
-  // 0 的格子禁用但不隐藏 —— "这一格今天是空的"本身就是信息
-  await expect(matrix.getByRole("button", { name: "待启动 × 等我:0" })).toBeDisabled();
+  const lenses = page.getByRole("group", { name: "生命周期" });
+  const holders = page.getByLabel("持球者");
 
-  // 默认列表不含终态;终态只经矩阵进入
-  await expect(page.getByRole("region", { name: "已完成" })).toHaveCount(0);
+  // 默认档是「未收束」，不是「全部」—— 存量视图不该被已经了结的事撑满
+  await expect(lenses.getByRole("button", { name: "未收束 5" })).toHaveAttribute("aria-pressed", "true");
+  await expect(lenses.getByRole("button", { name: "阻塞 1" })).toBeVisible();
+  await expect(lenses.getByRole("button", { name: "进行中 4" })).toBeVisible();
+  await expect(lenses.getByRole("button", { name: "已完成 1" })).toBeVisible();
+  // 0 的档禁用但不隐藏 —— "这一档今天是空的"本身就是信息
+  await expect(lenses.getByRole("button", { name: "待启动 0" })).toBeDisabled();
   await expect(page.getByText("Publish Task receipt")).toHaveCount(0);
 
-  await matrix.getByRole("button", { name: "阻塞 × 等我:1" }).click();
+  // 持球 chip 在未收束档下统计全部未终态
+  await expect(holders.getByRole("button", { name: "等我 1" })).toBeVisible();
+  await expect(holders.getByRole("button", { name: "Agent 3" })).toBeVisible();
+
+  await lenses.getByRole("button", { name: "阻塞 1" }).click();
   expect(page.url()).toContain("st=blocked");
+  // 计数跟随主镜头:否则选了阻塞后持球 chip 仍显全量数,点下去却是空的
+  await expect(holders.getByRole("button", { name: "Agent 0" })).toBeDisabled();
+  await holders.getByRole("button", { name: "等我 1" }).click();
   expect(page.url()).toContain("hold=human");
+
   await expect(page.getByText("公网端点准入机制选型")).toBeVisible();
   await expect(page.getByText("Task Plane consumer migration")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "清除筛选" }).click();
-  expect(page.url()).not.toContain("st=");
+  await page.getByRole("button", { name: "清除" }).click();
   expect(page.url()).not.toContain("hold=");
+  await lenses.getByRole("button", { name: "未收束 5" }).click();
+  expect(page.url()).not.toContain("st=");
   await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
 });
 
-test("终态只经矩阵进入,行上不再摆决策维度", async ({ page }) => {
+test("终态档没有持球者那一排,行上也不再摆决策维度", async ({ page }) => {
   await page.goto("/?v=runs&st=done");
-  const rows = page.getByRole("region", { name: "已完成" }).locator("article.oc-run-row");
+  // 终态没有持球者 —— 整排禁用只会像坏了,直接不渲染
+  await expect(page.getByLabel("持球者")).toHaveCount(0);
+  const rows = page.locator("article.oc-run-row");
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0)).toContainText("Publish Task receipt");
   // “已终止”盖了三种 state,所以终态行仍然要说清楚是哪一种
@@ -392,6 +405,27 @@ test("终态只经矩阵进入,行上不再摆决策维度", async ({ page }) =>
   // 影响/紧迫度/风险回答"该不该现在动它",对已了结的事没有输入
   await expect(rows.nth(0).getByLabel("工作项分类")).toHaveCount(0);
   await expect(rows.nth(0)).not.toContainText("未分级");
+});
+
+test("行上只留例外:常态 substate 与常态决策值不占对比度", async ({ page }) => {
+  await page.goto("/?v=runs");
+  const rows = page.getByRole("region", { name: "进行中" }).locator("article.oc-run-row");
+
+  // waiting-agent 与持球者 chip 说的是同一件事 —— 不重复印在行上
+  await expect(page.getByText("waiting-agent")).toHaveCount(0);
+  await expect(page.getByText("waiting-external")).toHaveCount(0);
+
+  // 关键/立即 上行;中/正常/低 不上行(详情页仍是全量)
+  const top = rows.nth(0);
+  await expect(top).toContainText("关键");
+  await expect(top).toContainText("立即");
+  const migration = rows.nth(1);
+  await expect(migration).toContainText("高");
+  await expect(migration).not.toContainText("中");
+
+  // 只有「等我」出声;Agent / 外部 退成图标,语义留在 aria-label 里
+  await expect(rows.nth(0).getByLabel("Agent 持球")).toBeVisible();
+  await expect(rows.nth(0)).not.toContainText("Agent");
 });
 
 test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回工作项", async ({ page }) => {
@@ -436,8 +470,9 @@ test("triage 不改变工作项状态,角标数与点进去看到的条数一致
 
   await page.goto("/?v=runs");
   // 消息是事件、状态是属性:收起消息不把工作项从「阻塞 × 等我」挪走
-  await expect(page.getByRole("table", { name: "工作项状态矩阵" })
-    .getByRole("button", { name: "阻塞 × 等我:1" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "生命周期" })
+    .getByRole("button", { name: "阻塞 1" })).toBeVisible();
+  await expect(page.getByLabel("持球者").getByRole("button", { name: "等我 1" })).toBeVisible();
   const blocked = page.getByRole("region", { name: "阻塞" });
   await expect(blocked).toContainText("公网端点准入机制选型");
   await expect(blocked.getByRole("button", { name: "查看指向此工作项的 2 条消息" })).toBeVisible();
