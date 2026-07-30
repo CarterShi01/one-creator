@@ -1,7 +1,7 @@
 export const SEMANTIC_KINDS = ["concept", "surface", "action", "trace"] as const;
 export type SemanticKind = (typeof SEMANTIC_KINDS)[number];
 
-export const SEMANTIC_DOMAINS = ["goal", "project", "task", "team", "infra", "cockpit", "memory", "system"] as const;
+export const SEMANTIC_DOMAINS = ["goal", "project", "task", "team", "infra", "cockpit", "memory", "context", "system"] as const;
 export type SemanticDomain = (typeof SEMANTIC_DOMAINS)[number];
 
 export type SemanticAudience = "founder" | "partner";

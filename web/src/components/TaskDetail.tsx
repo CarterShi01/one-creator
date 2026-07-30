@@ -1,4 +1,6 @@
 import { ArrowLeft, Bot, Boxes, CheckCircle2, CircleHelp, Clock3, ListChecks, UserRound } from "lucide-react";
+import type { Ref } from "../../../contract/cockpit";
+import { DIRECTION_LABEL, carrierOfHref, type ContextCarrier } from "../../../contract/context";
 import type { TaskProjection } from "../../../contract/task";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
@@ -102,23 +104,59 @@ export function TaskDetail({ task, onBack }: { task: TaskProjection | null; onBa
         <StringList title="约束" values={task.constraints} />
       </div>
 
-      <section className="grid gap-2" aria-label="工作项产物与证据">
-        <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>产物与证据</h3>
-        <div className="flex flex-wrap gap-2">
-          {(task.artifacts ?? []).map((item) => <RefLink key={`artifact:${item.href}`} refItem={item} />)}
-          {task.evidence.map((item) => <RefLink key={`evidence:${item.href}`} refItem={item} />)}
-          {task.artifacts == null && task.evidence.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>源未提供</span>}
-          {task.artifacts?.length === 0 && task.evidence.length === 0 && <span className="text-xs" style={{ color: "var(--muted)" }}>暂无</span>}
-        </div>
-      </section>
+      <ArtifactsAndEvidence task={task} />
       {task.attempt && <AttemptDetail task={task} />}
       <ExecutionDetail task={task} />
     </section>
   );
 }
 
-function AttemptDetail({ task }: { task: TaskProjection }) {
-  const attempt = task.attempt!;
+/**
+ * 产物与证据 —— 按**上下文承载**就地标注(ADR 0080)。
+ *
+ * 承载是每条 ref 的 **facet**,不是第三个桶:单开一段「上下文」会把同一批链接再列一遍
+ * (实测 100% 重复)。故就地分组标注:归得到承载的带“承载·方向”眉标,
+ * 归不到的(`agent://` / `infra://` 等控制面引用)保持原样平铺 —— **不猜、不兜底**。
+ * 数据全部来自既有 `artifacts` / `evidence`,未新增后端字段。
+ */
+function ArtifactsAndEvidence({ task }: { task: TaskProjection }) {
+  const grouped = new Map<string, { carrier: ContextCarrier; refs: Ref[] }>();
+  const plain: Ref[] = [];
+  for (const item of [...(task.artifacts ?? []), ...task.evidence]) {
+    const carrier = carrierOfHref(item.href);
+    if (!carrier) {
+      plain.push(item);
+      continue;
+    }
+    const bucket = grouped.get(carrier.carrier) ?? { carrier, refs: [] };
+    bucket.refs.push(item);
+    grouped.set(carrier.carrier, bucket);
+  }
+  const sourceMissing = task.artifacts == null && task.evidence.length === 0;
+  const empty = task.artifacts?.length === 0 && task.evidence.length === 0;
+  return (
+    <section className="grid gap-2" aria-label="工作项产物与证据">
+      <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>产物与证据</h3>
+      {[...grouped.values()].map(({ carrier, refs }) => (
+        <div key={carrier.carrier} className="grid gap-1">
+          <span className="oc-eyebrow">{carrier.title} · {DIRECTION_LABEL[carrier.direction]}</span>
+          <div className="flex flex-wrap gap-2">
+            {refs.map((item) => <RefLink key={`${carrier.carrier}:${item.href}`} refItem={item} />)}
+          </div>
+        </div>
+      ))}
+      {(plain.length > 0 || sourceMissing || empty) && (
+        <div className="flex flex-wrap gap-2">
+          {plain.map((item) => <RefLink key={`plain:${item.href}`} refItem={item} />)}
+          {sourceMissing && <span className="text-xs" style={{ color: "var(--muted)" }}>源未提供</span>}
+          {empty && <span className="text-xs" style={{ color: "var(--muted)" }}>暂无</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AttemptDetail({ task }: { task: TaskProjection }) {  const attempt = task.attempt!;
   return (
     <section className="grid gap-2 border-t pt-3" aria-label="执行尝试" style={{ borderColor: "var(--line)" }}>
       <div className="flex flex-wrap items-center gap-2">

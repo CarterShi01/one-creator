@@ -506,6 +506,14 @@ test("工作项详情使用 opaque 深链并展示目标、判据与执行方式
   await expect(page.getByRole("region", { name: "执行尝试" })).toContainText("attempt_fixture_01");
   await expect(page.getByRole("region", { name: "执行方式" })).toContainText("直接执行");
 
+  // ADR 0080:ref 按上下文承载就地标注(承载是 facet,不另开一段重复列同一批链接)
+  const evidence = page.getByRole("region", { name: "工作项产物与证据" });
+  await expect(evidence).toContainText("记录(知识面 + 工作面文档)");
+  await expect(evidence).toContainText("横向 · 给同期其他手");
+  await expect(evidence).toContainText("Task contract");
+  // 控制面引用(agent:// / infra:// 等)不得被硬塞进某个承载
+  await expect(evidence).not.toContainText("向内 · 系统自描述");
+
   await page.getByRole("button", { name: "运行列表" }).first().click();
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();

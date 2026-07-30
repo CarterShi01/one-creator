@@ -160,6 +160,21 @@ python ../one-creator/brain-mcp/projection/semantic/compiler/build.py
 npm --prefix panel run semantic:eval
 ```
 
+### Context 平面契约(ADR 0080)
+
+上下文承载(records / memory / runlog / artifact / semantic)的**权威在私域**
+`one-creator/context/core/carriers.yaml`,生成物是 `one-creator/context/.gen/context-protocol.v1.json`;
+本仓的 `contract/context.ts` 是它的 TS 镜像(同 `intent.ts` / `consult.ts` 的镜像范式,不引 codegen)。
+
+```bash
+python3 ../one-creator/context/materialize/compile/gen-contracts.py --check
+# 比对产物里的 contractSha256 与 contract/context.ts 的 CONTEXT_CONTRACT_SHA256
+```
+
+**部署顺序恒为 core 先、Cockpit 后。** 新增承载会先出现在核心的生成契约里,Cockpit 这一侧
+在镜像更新前只会“认不出”那个 scheme 并把 ref 当普通引用平铺 —— **降级不报错**,不会阻断页面。
+`SEMANTIC_DOMAINS` 里的 `context` 同理:它只是 TS 类型,**无运行时校验**,核心先发不会炸线上。
+
 Memory/runlog/Artifact 正文不烘进静态目录。模型需要正文时显式调用 `context.read`；Panel 从认证会话构造
 audience/Project refs，核心再与 exposure、对象 authority 和预算求交。正文只作为活动 run 的 tool message，
 不进入公开 `BotRunView`、Records、Catalog 或 sessionStorage；终态立即清除内部 messages、Snapshot 与 Manifest。
