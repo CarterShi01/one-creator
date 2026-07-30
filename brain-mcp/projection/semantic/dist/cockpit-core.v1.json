@@ -44,6 +44,150 @@
     },
     {
       "aliases": [
+        "carrier",
+        "承载",
+        "承载注册表"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "context/context-ops/validate_carriers.py",
+        "brain-mcp/native/context/context_reader.py"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "context",
+      "exposure": "private",
+      "id": "concept.context.carrier",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-07-30",
+      "meaning": "每条承载声明方向、介质、作用域、真相住哪、读取用的 URI scheme、生命周期与写权模型；新增承载是往注册表加一条数据加一个 handler，不是在读门里加一个分支。",
+      "not": [
+        "不是存储实现；承载只声明“住哪、怎么读”，正文真相仍在各自老家。",
+        "planned 不是缺陷；它是一等状态，让“已声明未实现”进机检而不是躺在待办里。",
+        "读不到不等于不存在；未注册、未实现与无权限三者返回同一外观。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.context.records",
+          "concept.memory.memory",
+          "concept.memory.runlog",
+          "concept.memory.artifact"
+        ],
+        "part_of": [
+          "concept.context.context-plane"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "context/core/carriers.yaml",
+        "context/api.py"
+      ],
+      "summary": "一种上下文的物理住法；carriers.yaml 是承载的出生控制，也是 context_read 合法 scheme 的单一真相源。",
+      "tags": [
+        "registry",
+        "birth-control",
+        "context"
+      ],
+      "title": "上下文承载"
+    },
+    {
+      "aliases": [
+        "上下文平面",
+        "context plane",
+        "横切面"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_context_read.py"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "context",
+      "exposure": "private",
+      "id": "concept.context.context-plane",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-07-30",
+      "meaning": "三条方向的上下文横切——向上给人现在看（消息）、向下给未来编译用（记忆/运行日志）、横向给同期其他手（记录/产物），另加向内的系统自描述；每一格海拔都在产生和消费它。",
+      "not": [
+        "不是第六个管理域；Goal/Project/WorkItem/Team/Infra 之外没有“Context 海拔”这一格。",
+        "不新增座舱频道；消费面是各对象页里的一段，与证据同级。",
+        "不持真相；承载只声明指回哪，也不回写五域。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.context.carrier"
+        ],
+        "part_of": [
+          "concept.system.one-creator"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/context-plane.md",
+        "docs/adr/0080-context-plane-first-class-carriers-registry.md"
+      ],
+      "summary": "上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。",
+      "tags": [
+        "cross-cutting",
+        "context",
+        "architecture"
+      ],
+      "title": "Context 平面"
+    },
+    {
+      "aliases": [
+        "records",
+        "记录承载",
+        "两面一协议"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "context/context-ops/validate-adr.py",
+        "context/context-ops/selftest_doc_lifecycle.py"
+      ],
+      "deployment_status": "partial",
+      "domain": "context",
+      "exposure": "private",
+      "id": "concept.context.records",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-07-30",
+      "meaning": "判据是“任务结束后这份文档还成立吗”——成立进知识面（产品/设计/决策/调研/运维/参考），随任务完结进工作面（spec/plan/tasks/report）；工作面单元键是看板卡号，卡带指针、文档承载荷。",
+      "not": [
+        "不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。",
+        "不允许多人共改同一份；每份一个 owner 单写者，别的角色走评论或自己 own 的 report。",
+        "工作面文档不许直接死；done 后必须经积分边把残余收割回决策/现状/教训/待办，integrated 滞留即红。"
+      ],
+      "relations": {
+        "indexed_by": [
+          "concept.task.record"
+        ],
+        "part_of": [
+          "concept.context.carrier"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "context/core/genres.yaml",
+        "docs/design/idp-standards-layer.md"
+      ],
+      "summary": "横向承载：住 git、按项目作用域、经 repo:// 读；知识面六文种记“系统的状态”，工作面四文种记“一次改变的状态”，两面共用一台生命周期机器。",
+      "tags": [
+        "git",
+        "single-writer",
+        "handoff",
+        "lifecycle"
+      ],
+      "title": "Records 承载"
+    },
+    {
+      "aliases": [
         "领域",
         "长期责任域"
       ],
@@ -1170,9 +1314,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "08497a81df5459c81035105b2369c479bdc905e8d62f153c0b74ff0971fca2d9",
+  "content_sha256": "1842b0e735f8823dc148343393733e19010cc55473f1fe4f9bc4c4c41e534af7",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:08497a81df5459c81035105b2369c479bdc905e8d62f153c0b74ff0971fca2d9"
+  "source_revision": "sha256:1842b0e735f8823dc148343393733e19010cc55473f1fe4f9bc4c4c41e534af7"
 }

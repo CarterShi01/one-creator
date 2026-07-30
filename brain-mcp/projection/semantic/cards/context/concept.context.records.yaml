@@ -1,0 +1,27 @@
+schema_version: 1
+id: concept.context.records
+kind: concept
+title: Records 承载
+summary: 横向承载：住 git、按项目作用域、经 repo:// 读；知识面六文种记“系统的状态”，工作面四文种记“一次改变的状态”，两面共用一台生命周期机器。
+domain: context
+meaning: 判据是“任务结束后这份文档还成立吗”——成立进知识面（产品/设计/决策/调研/运维/参考），随任务完结进工作面（spec/plan/tasks/report）；工作面单元键是看板卡号，卡带指针、文档承载荷。
+not:
+  - 不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。
+  - 不允许多人共改同一份；每份一个 owner 单写者，别的角色走评论或自己 own 的 report。
+  - 工作面文档不许直接死；done 后必须经积分边把残余收割回决策/现状/教训/待办，integrated 滞留即红。
+aliases: [records, 记录承载, 两面一协议]
+tags: [git, single-writer, handoff, lifecycle]
+implementation_status: implemented
+deployment_status: partial
+audiences: [founder]
+exposure: private
+source_refs:
+  - context/core/genres.yaml
+  - docs/design/idp-standards-layer.md
+deployment_evidence:
+  - context/context-ops/validate-adr.py
+  - context/context-ops/selftest_doc_lifecycle.py
+relations:
+  part_of: [concept.context.carrier]
+  indexed_by: [concept.task.record]
+last_reconciled: "2026-07-30"

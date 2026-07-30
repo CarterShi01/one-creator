@@ -1,0 +1,26 @@
+schema_version: 1
+id: concept.context.context-plane
+kind: concept
+title: Context 平面
+summary: 上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。
+domain: context
+meaning: 三条方向的上下文横切——向上给人现在看（消息）、向下给未来编译用（记忆/运行日志）、横向给同期其他手（记录/产物），另加向内的系统自描述；每一格海拔都在产生和消费它。
+not:
+  - 不是第六个管理域；Goal/Project/WorkItem/Team/Infra 之外没有“Context 海拔”这一格。
+  - 不新增座舱频道；消费面是各对象页里的一段，与证据同级。
+  - 不持真相；承载只声明指回哪，也不回写五域。
+aliases: [上下文平面, context plane, 横切面]
+tags: [cross-cutting, context, architecture]
+implementation_status: implemented
+deployment_status: not_deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - docs/design/context-plane.md
+  - docs/adr/0080-context-plane-first-class-carriers-registry.md
+deployment_evidence:
+  - brain-mcp/tests/selftest_context_read.py
+relations:
+  part_of: [concept.system.one-creator]
+  contains: [concept.context.carrier]
+last_reconciled: "2026-07-30"

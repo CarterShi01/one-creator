@@ -15,9 +15,9 @@ last_reconciled: "2026-07-30"
 > 怎么落地在 [`../briefs/context-plane-spec-and-implementation-plan.md`](../briefs/context-plane-spec-and-implementation-plan.md);
 > 概念海拔的真相源仍是 [`concept-hierarchy.md`](concept-hierarchy.md)(本章与它正交,不覆盖它)。
 >
-> **状态:C0-C5 已落。** records 承载的标准件已住 `context/`;`context_read` 的 scheme 白名单
-> 已改为从 `carriers.yaml` 取。尚未完成:`context` 命名空间的 semantic card 与 Cockpit 契约(C6)。
-> 进度见 brief §7 就地勾。
+> **状态:one-creator 侧 C0-C6 已落。** 标准件住 `context/`;`context_read` 的 scheme 白名单
+> 从 `carriers.yaml` 取;`context` 命名空间的 semantic card 与 `.gen` 契约已出。
+> **尚未完成:oc-cockpit 侧消费**(契约类型 + 对象页「上下文」段),另起单子。进度见 brief §7。
 
 ## 0. 一句话
 
@@ -199,7 +199,25 @@ records 是当前唯一有子文种体系的承载。它的机制细节**不在�
 走的是**同一个解析器**(因而同一套项目可见性与路径穿越防护)。
 意义:records 承载(含工作面文档)**不必先包成 Artifact 才能被读**。
 
-## 6. 与五域的关系(只有一个方向)
+## 6. 对外投影:semantic card 与生成契约
+
+上下文体系必须能**被系统自己讲出来**,否则 Bot 面对“上下文是怎么管的”只能编。
+
+| 件 | 落点 | 说明 |
+|---|---|---|
+| Semantic Card | `brain-mcp/projection/semantic/cards/context/` | `concept.context.{context-plane,carrier,records}`;新增 `context` 为第 9 个 domain |
+| 生成契约 | `context/.gen/context-protocol.v1.json` | 给 oc-cockpit 消费,**不手编类型**;带 `contractSha256`,`--check` 守漂 |
+| 生成器 | `context/materialize/compile/gen-contracts.py` | 形制照抄 `task/materialize/compile/gen-contracts.py` |
+
+**契约是构造式白名单**:只出 `carrier/title/direction/substrate/scope/lifecycle/owner_model/status/read_scheme`。
+`authority`(实例真相的内部落点)· `genres_ref`(内部指针)· `note`(可带内部文档引用)**刻意不出**,
+且有红防线断言守着(已反证非空跑)。
+
+> ⚠️ **跨仓顺序**:`context` 这个 domain 在 oc-cockpit 的 `contract/semantic.ts` 里还没登记。
+> 它在 Cockpit **只是 TS 类型、无运行时校验**,所以 core 先行不会炸线上;但类型不补就是 rot。
+> 部署顺序恒为 **core 先、Cockpit 后**。
+
+## 7. 与五域的关系(只有一个方向)
 
 ```text
 Area → Goal → Project → WorkItem → Artifact / Record / Memory candidate

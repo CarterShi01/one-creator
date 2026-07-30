@@ -1,0 +1,31 @@
+schema_version: 1
+id: concept.context.carrier
+kind: concept
+title: 上下文承载
+summary: 一种上下文的物理住法；carriers.yaml 是承载的出生控制，也是 context_read 合法 scheme 的单一真相源。
+domain: context
+meaning: 每条承载声明方向、介质、作用域、真相住哪、读取用的 URI scheme、生命周期与写权模型；新增承载是往注册表加一条数据加一个 handler，不是在读门里加一个分支。
+not:
+  - 不是存储实现；承载只声明“住哪、怎么读”，正文真相仍在各自老家。
+  - planned 不是缺陷；它是一等状态，让“已声明未实现”进机检而不是躺在待办里。
+  - 读不到不等于不存在；未注册、未实现与无权限三者返回同一外观。
+aliases: [carrier, 承载, 承载注册表]
+tags: [registry, birth-control, context]
+implementation_status: implemented
+deployment_status: not_deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - context/core/carriers.yaml
+  - context/api.py
+deployment_evidence:
+  - context/context-ops/validate_carriers.py
+  - brain-mcp/native/context/context_reader.py
+relations:
+  part_of: [concept.context.context-plane]
+  contains:
+    - concept.context.records
+    - concept.memory.memory
+    - concept.memory.runlog
+    - concept.memory.artifact
+last_reconciled: "2026-07-30"

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Sequence
 
 KINDS = frozenset({"concept", "surface", "action", "trace"})
-DOMAINS = frozenset({"goal", "project", "task", "team", "infra", "cockpit", "memory", "system"})
+DOMAINS = frozenset({"goal", "project", "task", "team", "infra", "cockpit", "memory", "context", "system"})
 IMPLEMENTATION_STATUSES = frozenset({"designed", "implemented", "verified", "deprecated", "unknown"})
 DEPLOYMENT_STATUSES = frozenset({"not_deployed", "partial", "deployed", "unknown"})
 AUDIENCES = frozenset({"founder", "partner"})

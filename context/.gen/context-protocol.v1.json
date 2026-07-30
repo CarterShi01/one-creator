@@ -1,0 +1,100 @@
+{
+  "carriers": [
+    {
+      "carrier": "artifact",
+      "direction": "sideways",
+      "lifecycle": "immutable-after-terminal",
+      "owner_model": "immutable-after-terminal",
+      "read_scheme": "artifact://",
+      "scope": [
+        "task"
+      ],
+      "status": "implemented",
+      "substrate": [
+        "task-store",
+        "external"
+      ],
+      "title": "产物(WorkItem 正式交付物)"
+    },
+    {
+      "carrier": "memory",
+      "direction": "downward",
+      "lifecycle": "curated-bounded",
+      "owner_model": "promote-gate",
+      "read_scheme": "memory://",
+      "scope": [
+        "global",
+        "project"
+      ],
+      "status": "implemented",
+      "substrate": [
+        "git"
+      ],
+      "title": "记忆(有界精选,每轮注入系统提示)"
+    },
+    {
+      "carrier": "records",
+      "direction": "sideways",
+      "lifecycle": "two-plane",
+      "owner_model": "single-writer",
+      "read_scheme": "repo://",
+      "scope": [
+        "project"
+      ],
+      "status": "implemented",
+      "substrate": [
+        "git"
+      ],
+      "title": "记录(知识面 + 工作面文档)"
+    },
+    {
+      "carrier": "runlog",
+      "direction": "downward",
+      "lifecycle": "append-only-unbounded",
+      "owner_model": "system-generated",
+      "read_scheme": "runlog://",
+      "scope": [
+        "project"
+      ],
+      "status": "planned",
+      "substrate": [
+        "git"
+      ],
+      "title": "运行日志(对话/运行细节,无门槛全收)"
+    },
+    {
+      "carrier": "semantic",
+      "direction": "inward",
+      "lifecycle": "content-addressed",
+      "owner_model": "single-writer",
+      "read_scheme": null,
+      "scope": [
+        "global"
+      ],
+      "status": "implemented",
+      "substrate": [
+        "git"
+      ],
+      "title": "语义卡(Semantic Catalog)"
+    }
+  ],
+  "contractSha256": "0e1650470660b0d92d618282a96850196912dbd2a72755f5fa3988d9d49fe063",
+  "counts": {
+    "carriers": 5,
+    "planned": 1
+  },
+  "directions": [
+    "upward",
+    "downward",
+    "sideways",
+    "inward"
+  ],
+  "package": "one-creator-context",
+  "readSchemes": [
+    "artifact",
+    "memory",
+    "repo",
+    "runlog"
+  ],
+  "schemaVersion": 1
+}

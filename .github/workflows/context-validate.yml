@@ -1,0 +1,27 @@
+# Context 平面校验(ADR 0080)—— 承载注册表 + 生成契约的 CI 半边。
+# 只守可离线的部分:注册表形检红绿例 + `.gen` 契约 in-sync。
+# 注:records 承载自己的文种/生命周期规则由 adr-validate 守(两章分工见 docs/design/context-plane.md §1.2)。
+name: context-validate
+on:
+  pull_request:
+    paths: ["context/**", ".github/workflows/context-validate.yml"]
+  push:
+    paths: ["context/**", ".github/workflows/context-validate.yml"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.x" }
+      - run: pip install pyyaml jsonschema
+      - name: 承载注册表形检 + 红绿例(唯一性 / scheme 冲突 / 死指针 / planned 必带 note)
+        run: |
+          python3 context/context-ops/validate_carriers.py
+          python3 context/context-ops/validate_carriers.py --selftest
+      - name: 生成契约 in-sync(生成物应已提交)
+        run: python3 context/materialize/compile/gen-contracts.py --check
+      - name: records 承载的 validator 与生命周期红绿例(源布局)
+        run: |
+          python3 context/context-ops/validate-adr.py docs/adr
+          python3 context/context-ops/selftest_doc_lifecycle.py

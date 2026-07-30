@@ -8,7 +8,9 @@
 不判断承载设计得对不对 —— 那交 review。
 """
 
+import json
 import os
+import runpy
 import shutil
 import sys
 import tempfile
@@ -17,6 +19,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT_DIR = os.path.dirname(HERE)
 REPO_ROOT = os.path.dirname(CONTEXT_DIR)
+GEN_CONTRACTS = os.path.join(CONTEXT_DIR, "materialize", "compile", "gen-contracts.py")
+CONTRACT_PATH = os.path.join(CONTEXT_DIR, ".gen", "context-protocol.v1.json")
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
@@ -144,6 +148,24 @@ def selftest():
         core = _fixture(tmp, body)
         out = "\n".join(_run(core, tmp))
         chk("红:未知字段 → schema 拦(出生控制:新字段先改 schema)", "schema" in out)
+
+    # ── 生成契约(ADR 0080 C6)—— oc-cockpit 消费的那份 ──────────────────
+    gen = runpy.run_path(GEN_CONTRACTS)
+    build_contract = gen["build_contract"]
+    contract = build_contract()
+    chk("绿:契约确定性(两次构造逐字节相同)", build_contract() == contract)
+    chk("绿:契约覆盖全部承载", contract["counts"]["carriers"] == len(api.carriers()))
+    chk("绿:readSchemes 与读门一致", sorted(api.read_schemes()) == contract["readSchemes"])
+    committed = (json.load(open(CONTRACT_PATH, encoding="utf-8"))
+                 if os.path.isfile(CONTRACT_PATH) else {})
+    chk("绿:已提交的 .gen 契约不漂(同 gen-contracts.py --check)",
+        committed.get("contractSha256") == contract["contractSha256"])
+
+    # ★ 构造式白名单必须真的成立:内部落点与内部文档指针绝不得随契约出核心
+    text = json.dumps(contract, ensure_ascii=False)
+    leaked = [field for field in ("authority", "genres_ref", "note") if '"%s"' % field in text]
+    chk("红防线:authority/genres_ref/note 不得进契约", not leaked)
+    chk("红防线:契约里没有仓内路径残留", "hermes-home" not in text and "docs/" not in text)
 
     print()
     if failures:

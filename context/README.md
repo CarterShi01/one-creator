@@ -21,7 +21,8 @@
 | `core/carriers.yaml` | ★ **承载注册表** —— 承载的出生控制 + `context_read` 合法 scheme 的单一真相源 |
 | `core/carriers.schema.json` | 上表的形检(闭集枚举 + `additionalProperties:false`) |
 | `core/genres.yaml` · `core/*.schema.json` | records 承载的文种注册表与六份 frontmatter schema(ADR 0057/0061,规则零改动) |
-| `materialize/` | 分发面:`templates/{knowledge,work}/` · `install/install-context.sh` · `ci/adr-validate.yml` |
+| `materialize/` | 分发与生成:`templates/{knowledge,work}/` · `install/install-context.sh` · `ci/adr-validate.yml` · `compile/gen-contracts.py` |
+| `.gen/context-protocol.v1.json` | 给 oc-cockpit 消费的**生成契约**(构造式白名单 + `contractSha256`);不手编 |
 | `context-ops/` | 验收:`validate-adr.py` · `gen-{adr,design,work}-index.py` · `selftest_doc_lifecycle.py` · `validate_carriers.py` |
 | `reference/` | 上游 miner(spec-kit / bmad 镜像 + `sources.yaml` + `sync-source.sh`) |
 | `api.py` | **唯一读门**(声明侧):`carriers()` · `read_schemes()` · `carrier_for_scheme()` · `planned_carriers()` · `validation_errors()` |
@@ -47,8 +48,9 @@
 ## 自检
 
 ```bash
-python context/context-ops/validate_carriers.py --selftest   # 每条规则的红绿例
+python context/context-ops/validate_carriers.py --selftest   # 每条规则的红绿例 + 契约断言
 python context/context-ops/validate_carriers.py              # 校验真实注册表
+python context/materialize/compile/gen-contracts.py --check  # .gen 契约是否已同步
 ```
 
 ## 加一种承载的正确姿势
@@ -56,4 +58,5 @@ python context/context-ops/validate_carriers.py              # 校验真实注�
 1. 先问**方向**(upward / downward / sideways / inward)——答不出就说明还没想清楚它给谁用;
 2. 往 `core/carriers.yaml` 加一条(新字段/新取值 → **先改 schema**,出生控制);
 3. 实现读法后再把 `status` 从 `planned` 翻成 `implemented`;
-4. 运行侧从 `api.read_schemes()` 取白名单 —— **不要**在 `context_reader.py` 里加 `elif`。
+4. 运行侧从 `api.read_schemes()` 取白名单 —— **不要**在 `context_reader.py` 里加 `elif`;
+5. 重跑 `gen-contracts.py` 刷 `.gen` 契约并提交(CI 守 `--check`)。

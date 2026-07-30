@@ -1,6 +1,7 @@
 # Context 平面 —— 一级模块化与承载注册表实施计划
 
-> **状态:C0-C5 已落;C6 未开始。**(C3 实际并入 C2 一次提交)
+> **状态:one-creator 侧 C0-C6 已全部落地。**(C3 并入 C2 一次提交)
+> 剩下的只有 **oc-cockpit 侧消费**,见 §6 末尾的交接清单 —— **另起单子**。
 >
 > **给谁**:逐阶段实施的 architect/dev。本文负责「怎么落」;架构与不变量的权威是
 > [`docs/design/context-plane.md`](../design/context-plane.md),决策增量是
@@ -231,10 +232,37 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 **全量回归**:`brain-mcp/tests/selftest_*.py` 全跑 → 11 fail;
 **同一套在 `origin/master` 基线上跑出完全相同的 11 fail**(本机无 `hermes_cli`/hermes-home fixture + Python 3.8)→ **零回归**。
 
-### C6 semantic cards + Cockpit
-新增 `brain-mcp/projection/semantic/cards/context/` 命名空间(概念:carrier / records 两面 / 积分边 / 三横切);
-`context/.gen/context-protocol.v1.json` 出契约;Cockpit 对象页加「上下文」段。
-**门**:handbook 编译四件套绿;Cockpit 侧无手编类型。
+### C6 semantic cards + 生成契约(**one-creator 侧已完成**)
+
+| 件 | 落点 |
+|---|---|
+| 3 张 Semantic Card | `brain-mcp/projection/semantic/cards/context/concept.context.{context-plane,carrier,records}.yaml` |
+| 新 domain `context` | `compiler/model.py` 的 `DOMAINS` + `schema/semantic-card.schema.json`(第 9 个) |
+| 生成契约 | `context/.gen/context-protocol.v1.json`(带 `contractSha256`) |
+| 生成器 | `context/materialize/compile/gen-contracts.py`(照抄 task 域形制,带 `--check`) |
+| CI | 新增 `.github/workflows/context-validate.yml`;`brain-mcp-selftest.yml` 的 paths 加 `context/**` |
+
+**为什么新增 domain 而不是塞进 `memory`**:`memory` 域已经装着 memory/runlog/**artifact**
+(artifact 并不是 memory)—— 那个枚举值本身就名不副实。但**不改名不搬家**:既有卡 id
+`concept.memory.*` 被 relations 与 Cockpit 内容寻址 hash 引用,改 = 跨仓破坏。故取**加一个新域、
+旧卡原地不动、用 relations 把图接上**(`concept.context.carrier` 的 `contains` 列出四个承载)。
+
+**契约是构造式白名单**:`authority` / `genres_ref` / `note` 刻意不出(内部落点与内部文档指针)。
+红防线断言已**反证非空跑**:故意造一份含 `authority` 的投影 → 断言当场抓到;真契约 → 干净。
+
+**门**:`validate.py` 30 卡 · `build.py --check` 绿 · `inventory.py --check` 绿 ·
+`selftest_handbook.py` 30 卡 · `validate_carriers.py --selftest` 21 例 · `gen-contracts.py --check` 绿。
+
+> 💡 顺手修了 C1/C2 遗留:新增 `docs/design/context-plane.md` 使 `inventory.json` 漂了(它枚举
+> `docs/design/` 章节),本轮重生并提交。**改设计章节要记得刷 inventory** —— 它不在 adr-validate 的门里。
+
+### 交接清单 → oc-cockpit(另起单子)
+
+1. `contract/semantic.ts` 的 `SEMANTIC_DOMAINS` 加 `"context"`。
+   ⚠️ 它**只是 TS 类型、无运行时校验**(已逐仓确认)→ core 先发不会炸线上,但不补就是 rot。
+2. 新增 `contract/context.ts`,**从 `context/.gen/context-protocol.v1.json` 生成而非手编**。
+3. 对象页加「上下文」段(与证据同级)—— **不加第六频道**(C0 第 2 条)。
+4. 部署顺序恒为 **core 先、Cockpit 后**。
 
 ---
 
@@ -246,7 +274,7 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 - [x] **C3** 分发与 oc-init 双名过渡(并入 C2)
 - [x] **C4** 引用面收口 + canon 重划(两 canon 并存 + 两张边界表)
 - [x] **C5** `context_read` 消费 carriers + `repo://` 升一等 ref
-- [ ] **C6** semantic cards + Cockpit 契约
+- [x] **C6** semantic cards + `.gen` 契约 + CI(one-creator 侧);**oc-cockpit 侧另起单子**
 
 ## 8. 已知风险
 
