@@ -17,7 +17,7 @@
 
 ## 判据
 
-对 `brain-mcp` / `brain-mcp-orchestrator` 两个服务:
+对 `brain-mcp` / `brain-mcp-orchestrator` / `brain-mcp-cockpit-bot` 三个服务:
   1. 代码里每一处 `os.path.join(<repo根>, "X")` 的 X,都必须有挂到 `/one-creator/X` 的卷 —— 或在 EXEMPT 里写明为什么不用挂。
   2. 声明层这类**写**目标不能挂成 `:ro`(只读挂载会让写在运行时才炸)。
   3. EXEMPT 里已经没人引用的条目要清掉 —— 豁免清单必须保持诚实,否则它会慢慢变成垃圾场。
@@ -42,7 +42,7 @@ REPO = os.path.dirname(BRAIN)
 COMPOSE = os.path.join(REPO, "docker-compose.yml")
 PREFIX = "/one-creator/"
 
-SERVICES = ("brain-mcp", "brain-mcp-orchestrator")
+SERVICES = ("brain-mcp", "brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
 
 # 扫这些顶层目录下的 .py —— 即"会跑在那两个容器里的代码"。
 # 2026-07-28:`dumper/` 已并入 `brain-mcp/`(gate/ · projection/ · intent/control/),故只剩一个。
@@ -64,8 +64,10 @@ EXEMPT = {
 DECLARATION_DIRS = {
     "project": "intent/control/appliers.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
     "goal": "intent/control/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
+    "team": "intent/control/appliers.py::_apply_team 写 team/core 声明层",
+    "infra": "infra-manager profile 写 Infra as-code",
 }
-WRITER_SERVICES = ("brain-mcp-orchestrator",)
+WRITER_SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
 TASK_BACKEND_REF = "infra://hermes-kanban"
 
 # os.path.join(_REPO / REPO / _repo / _repo_root(), "X" ...) → 抓第一段 X
@@ -164,13 +166,15 @@ def main():
                       bool(m) and m["ro"],
                       (f"{m['raw']} —— 打工面不该能写声明层" if m else "未挂载(快照要读它)"))
 
-    for svc in ("brain-mcp", "brain-mcp-orchestrator", "hermes-agent"):
+    for svc in ("brain-mcp", "brain-mcp-orchestrator", "brain-mcp-cockpit-bot", "hermes-agent"):
         mounts = service_mounts(svc, doc)
         check(f"[{svc}] Task protocol 只读挂载", "task" in mounts and mounts["task"]["ro"],
               (mounts.get("task") or {}).get("raw", "未挂载"))
 
     thin_backends = service_environment("brain-mcp", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
     check("[brain-mcp] thin 面未启 backend 写路径", TASK_BACKEND_REF not in thin_backends)
+    bot_backends = service_environment("brain-mcp-cockpit-bot", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
+    check("[brain-mcp-cockpit-bot] WorkItem 只走 direct Task,未启 Hermes backend", TASK_BACKEND_REF not in bot_backends)
     for svc in ("brain-mcp-orchestrator", "hermes-agent"):
         enabled = service_environment(svc, doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
         check(f"[{svc}] 显式启用 Hermes Task adapter", TASK_BACKEND_REF in enabled, enabled)

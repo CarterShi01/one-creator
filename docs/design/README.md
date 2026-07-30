@@ -52,7 +52,7 @@ last_reconciled: "2026-06-18"
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):两条入口,一个资源中心 |  |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 · 0077 |
-| [`semantic-handbook.md`](semantic-handbook.md) | Cockpit Bot 的知识与动作架构：one-creator 构建时导出核心语义，Cockpit 本地检索；Memory/runlog/Artifact 正文按 principal scope 动态读取；LLM 只产闭集候选，UI/业务动作由 Registry+authority 执行并 read-back 验证 | 0078 |
+| [`semantic-handbook.md`](semantic-handbook.md) | Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt | 0079 · 0072 · 0077 |
 | [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 | 0058 · 0055 · 0056 · 0057 · 0068 · 0077 |
 | [`task-plane.md`](task-plane.md) | WorkItem 是人分辨率的粗粒度工作对象,A2A Task 是其 wire/storage 表示;它接合 Goal/Project 与 Team/Infra:A2A 1.0 核心不改、OC extension 只放引用与管理语义;Brain MCP 承载统一 Task API 与 Store,无主自做/平级委派/Hermes 编排三模式并存 | 0077 · 0072 · 0068 · 0034 · 0010 |
 | [`team-meta-model.md`](team-meta-model.md) | team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter) | 0034 · 0036 · 0077 |
@@ -65,9 +65,8 @@ last_reconciled: "2026-06-18"
 | [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — Task 进入 Kanban backend 后的 4 个发起面 | 0020 · 0019 · 0004 · 0077 |
-| [`cockpit-consult-plane.md`](cockpit-consult-plane.md) | 公网 bot 同步直调具名 profile 的通道:profile_ask 契约与错误码 · 白名单入选条件 · VERBATIM 定界协议 · 单飞/超时/配额 · 记忆污染威胁模型 · 分诊规则与收敛性质 — 🟡draft | 0075 · 0072 · 0063 · 0033 · 0032 · 0074 |
 | [`command-surface.md`](command-surface.md) | 手侧命令面 — /team 管能力 · /work 管 A2A Task(兼容 Hermes 卡) | 0038 · 0037 · 0033 · 0013 · 0009 · 0077 |
-| [`control-plane.md`](control-plane.md) | 控制面 — Brain MCP 中央协议内核 + Task 能力面 + Hermes backend 单写者 | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 · 0077 |
+| [`control-plane.md`](control-plane.md) | 控制面 — Brain MCP 中央协议内核 + Task 能力面 + Hermes backend 单写者 | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 · 0077 · 0079 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — Task 三模式 + Hermes Kanban backend 现行机械 | 0009 · 0010 · 0077 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
@@ -76,7 +75,7 @@ last_reconciled: "2026-06-18"
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`project-governance-loop.md`](project-governance-loop.md) | project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则 — 🟡draft | 0074 · 0073 · 0075 · 0069 · 0065 |
-| [`system-model.md`](system-model.md) | OC 系统模型 — Brain MCP 控制内核 · 平级 Agent · Task/资源双轴 | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 · 0077 |
+| [`system-model.md`](system-model.md) | OC 系统模型 — Brain MCP 控制内核 · 平级 Agent · Task/资源双轴 | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 · 0077 · 0079 |
 | [`team-memory-bus-sync.md`](team-memory-bus-sync.md) | bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单 — 🟡draft | 0055 · 0062 · 0063 · 0064 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |
 | [`team-suggestions.md`](team-suggestions.md) | 团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现) | 0019 · 0025 |

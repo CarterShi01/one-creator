@@ -8,8 +8,6 @@ purpose: 在恒定人类带宽内查看当前异常、跟踪工作和记录，�
 route: /
 objects:
   - concept.system.cockpit
-actions:
-  - action.cockpit.ask
 read_authority: CockpitSnapshot
 aliases: [座舱首页]
 tags: [surface, shell]

@@ -3,8 +3,9 @@
 > **这份文档给谁**:一个**逐步照做、不做设计判断**的实现者。按 §9 顺序做,
 > **只实现本文写死的东西**;遇到本文没规定的设计选择,**停下来回问,不要自己发明**。
 >
-> **权威源**:[ADR 0075](../adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) ·
-> [`design/cockpit-consult-plane.md`](../design/cockpit-consult-plane.md)
+> **历史实施规格，已由 ADR 0079 终态收编。** 当时的权威源是
+> [ADR 0075](../adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md)；现行入口见
+> [`design/semantic-handbook.md`](../design/semantic-handbook.md)。
 >
 > **实现落点**:`one-creator`(私域,§2-§4)+ `oc-cockpit`(公网,§5-§7)。
 > **两仓都要改** —— 私域先上,公网后跟(顺序不可颠倒,理由见 §9)。

@@ -6,8 +6,13 @@ import records_tools as R
 from mcp.server.fastmcp import Context
 
 
-def register(mcp, *, io, persona=None):
-    @mcp.tool()
+def register(mcp, *, io, persona=None, tools=None):
+    allowed = set(tools or PERSONA.RECORDS)
+
+    def expose(name):
+        return mcp.tool() if name in allowed else (lambda fn: fn)
+
+    @expose("record_append")
     async def record_append(receipt_id: str, type: str, timestamp: str, actor: str,
                             target_refs: list[str], outcome: str,
                             evidence_refs: list[str], memory_ref: str | None = None,
@@ -19,7 +24,7 @@ def register(mcp, *, io, persona=None):
         return await io(R.append, receipt_id, type, timestamp, actor, target_refs,
                         outcome, evidence_refs, memory_ref)
 
-    @mcp.tool()
+    @expose("record_list")
     async def record_list(limit: int = 200, ctx: Context | None = None) -> dict:
         """List metadata-only Cockpit receipts, newest first. Founder cockpit only."""
         if not PERSONA.is_orchestrator():

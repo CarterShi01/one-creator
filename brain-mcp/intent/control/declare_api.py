@@ -117,7 +117,6 @@ def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=No
 
 
 def register(mcp, *, io, persona=None):
-    @mcp.tool()
     async def project_upsert_tool(slug: str, description: str, title: str | None = None,
                                   category: str | None = None, division: str | None = None,
                                   area: str | None = None, goals: list[str] | None = None,
@@ -127,13 +126,11 @@ def register(mcp, *, io, persona=None):
         goals = 服务哪些目标(多对多可选,可跨领域)。"""
         return await io(project_upsert, slug, description, title, category, division, area, goals)
 
-    @mcp.tool()
     async def team_upsert_tool(scope: str, name: str, body: str,
                                ctx: Context | None = None) -> dict:
         """建/改 team 声明。scope=resource|role;body=条目 YAML 体(不含 name)。过 validate_roster 否则回滚。"""
         return await io(team_upsert, scope, name, body)
 
-    @mcp.tool()
     async def goal_upsert_tool(slug: str, why: str, area: str | None = None,
                                title: str | None = None,
                                horizon: str | None = None, success: list[str] | None = None,
@@ -143,7 +140,6 @@ def register(mcp, *, io, persona=None):
         area = 归属领域(单值,新建必填,ADR 0076)。"""
         return await io(goal_upsert, slug, why, area, title, horizon, success)
 
-    @mcp.tool()
     async def area_upsert_tool(slug: str, why: str, title: str | None = None,
                                standard: str | None = None,
                                objects: list[str] | None = None,
@@ -154,12 +150,13 @@ def register(mcp, *, io, persona=None):
         新建一律 budget=0 / status=paused,激活须创始人在私域手改。"""
         return await io(area_upsert, slug, why, title, standard, objects)
 
-    # 工具名对外是 project_upsert / team_upsert / goal_upsert / area_upsert
-    # (FastMCP 按函数名取,这里显式改名以对齐 persona.DECLARE 的声明)。
+    # FastMCP 在 decoration 时读取函数名；必须先改名再注册。
     project_upsert_tool.__name__ = "project_upsert"
     team_upsert_tool.__name__ = "team_upsert"
     goal_upsert_tool.__name__ = "goal_upsert"
     area_upsert_tool.__name__ = "area_upsert"
+    for tool in (project_upsert_tool, team_upsert_tool, goal_upsert_tool, area_upsert_tool):
+        mcp.tool()(tool)
 
 
 def selftest():

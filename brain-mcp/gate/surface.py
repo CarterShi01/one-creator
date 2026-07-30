@@ -15,10 +15,11 @@
 import json
 import os
 
-from persona import COCKPIT_SURFACE, HAND_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
+from persona import BOT_SURFACE, COCKPIT_SURFACE, HAND_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
 
 # 座舱角色名(founder 编排控制台;不是 roster 角色)。
 COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
+BOT_ROLES = frozenset({"cockpit-bot"})
 
 # 哪些 principal 可用座舱面(env 可配,默认仅 founder)。单进程下这是座舱授权闸,
 # 替代旧的"独占 :8932 端口 + tailnet ACL"。
@@ -31,13 +32,16 @@ def surface_for(principal, role):
     """(principal, role) → 应注册/暴露的工具集(frozenset)。fail-closed:未授权座舱请求降级为手面。"""
     role = (role or "").strip().lower()
     principal = (principal or "").strip().lower()
+    if role in BOT_ROLES:
+        return BOT_SURFACE if principal in cockpit_principals() else frozenset()
     if role in COCKPIT_ROLES:
         return COCKPIT_SURFACE if principal in cockpit_principals() else HAND_SURFACE
     return HAND_SURFACE   # 所有 roster worker 角色:失明手面
 
 
 def is_cockpit(principal, role):
-    return surface_for(principal, role) == COCKPIT_SURFACE
+    return (role or "").strip().lower() in (COCKPIT_ROLES | BOT_ROLES) \
+        and (principal or "").strip().lower() in cockpit_principals()
 
 
 # ── manifest 物化(编译期产物;server.py 按连接的 (principal,role) 读对应 manifest)──
@@ -55,6 +59,9 @@ def emit_manifests(out_dir, roster_roles):
     json.dump({"role": "cockpit", "principal_class": "founder", "surface": sorted(COCKPIT_SURFACE), "cockpit": True},
               open(os.path.join(out_dir, "cockpit.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     written.append("cockpit")
+    json.dump({"role": "cockpit-bot", "principal_class": "founder", "surface": sorted(BOT_SURFACE), "cockpit": True},
+              open(os.path.join(out_dir, "cockpit-bot.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    written.append("cockpit-bot")
     return written
 
 
@@ -79,9 +86,17 @@ def selftest():
         errs.append("座舱缺 team_commit")
     if not {"record_append", "record_list"} <= surface_for("founder", "cockpit"):
         errs.append("座舱缺 Records 能力")
+    if surface_for("founder", "cockpit-bot") != BOT_SURFACE:
+        errs.append("founder+cockpit-bot != BOT_SURFACE")
+    forbidden_bot = {"team_commit", "kanban_complete", "kanban_sweep", "work_next", "task_claim", "task_report",
+                     "task_get", "task_list", "task_cancel", "record_list"}
+    if forbidden_bot & surface_for("founder", "cockpit-bot"):
+        errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)
     if surface_for("tseme", "cockpit") != HAND_SURFACE:
         errs.append("安全:未授权 principal 请求 cockpit 未 fail-closed 降级")
+    if surface_for("tseme", "cockpit-bot"):
+        errs.append("安全:未授权 principal 请求 cockpit-bot 未 fail-closed 为空面")
     print("=== surface selftest ===")
     if errs:
         for e in errs:

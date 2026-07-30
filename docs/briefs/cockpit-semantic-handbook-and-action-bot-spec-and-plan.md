@@ -1,6 +1,7 @@
 # Cockpit 语义说明书与可操作 Bot：摸排、目录化和实施计划
 
-> **状态**：v1 已实现并完成本地验证（P0-P5）；P6 自动化发布门已落，生产部署与灰度观察尚未执行。
+> **状态**：**已被 ADR 0079 的终态迁移取代。** 本文保留为 v1 实验与验收记录；正则 Action、双受众生成物、
+> JSON prompt compiler 和浏览器 BotRun 不再是目标架构，不得继续沿本文扩展。
 >
 > **目标读者**：负责摸排、协议、Brain MCP、Panel 和 Web 的 architect/dev。本文负责“按什么顺序落地、每阶段交什么、怎样判定完成”；系统当前含义仍以 `docs/design/`、声明协议与代码为权威。
 >
@@ -791,8 +792,8 @@ latency_ms / outcome / fallback
 ### 10.1 必跑检查
 
 ```text
-python docs/handbook/compiler/validate.py
-python docs/handbook/compiler/build.py --check
+python brain-mcp/projection/semantic/compiler/validate.py
+python brain-mcp/projection/semantic/compiler/build.py --check
 python docs/adr/scripts/validate-adr.py docs/adr
 python brain-mcp/tests/selftest_handbook.py
 ```

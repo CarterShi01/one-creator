@@ -2,8 +2,8 @@
 doc: design
 title: "OC 系统模型 — Brain MCP 控制内核 · 平级 Agent · Task/资源双轴"
 status: current
-adrs: ["0009", "0016", "0021", "0024", "0033", "0035", "0077"]
-last_reconciled: "2026-07-28"
+adrs: ["0009", "0016", "0021", "0024", "0033", "0035", "0077", "0079"]
+last_reconciled: "2026-07-29"
 ---
 
 # OC 系统模型 · 总览
@@ -26,6 +26,8 @@ last_reconciled: "2026-07-28"
 - **平级 Agent**:Hermes Agent、Claude Code、Codex 与外部 A2A Agent 都可独立接 Task;协调者按 Task/Context 选择。
 - **五个管理域**:Goal / Project / Task / Team / Infra 各持真相,以稳定引用组合。
 - **原生工作面与 backend**:CC/Codex TUI、Hermes WebUI、Notebook、Idea Factory 等保留细粒度操作;Cockpit 只指导人去哪里做。
+- **Cockpit Bot**:Panel 把 Semantic Projection、Snapshot 与 scoped Function 编译给模型；Brain MCP 持有 Bot
+  工具面和最终 authority，Web 只执行 UI Effect。它是 Context 编译路径，不是第六个管理域或第二个规划脑。
 
 组织原则:
 

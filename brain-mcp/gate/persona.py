@@ -32,10 +32,16 @@ INTENTS = frozenset({
     "task_claim", "task_report", "task_artifact", "task_complete",
 })
 
+WORK_INTENTS = frozenset({"work_next", "work_context", "work_signal", "work_alive", "work_report"})
+LEARN_INTENTS = frozenset({"learn_deposit"})
+RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
+
 TASK_INTENTS = frozenset({
     "task_send", "task_get", "task_list", "task_cancel",
     "task_claim", "task_report", "task_artifact", "task_complete",
 })
+
+BOT_TASK_INTENTS = frozenset({"task_send"})
 
 # 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
 READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
@@ -78,9 +84,16 @@ CONSULT = frozenset({"profile_ask"})
 
 # Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。读写都只给 founder 座舱。
 RECORDS = frozenset({"record_append", "record_list"})
+BOT_RECORDS = frozenset({"record_append"})
 
 # 动态正文聚合面：只供 Founder/Partner Cockpit Bot，经 Panel 鉴权后按 ref 委派读取。
 CONTEXT = frozenset({"context_read"})
+
+# Bot 只需项目记忆写原语；其它看板/housekeeping 原语不进入公网 Panel 的 MCP 面。
+BOT_PRIMITIVES = frozenset({"memory_write"})
+
+# ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
+BOT_SURFACE = DECLARE | CONSULT | BOT_RECORDS | CONTEXT | BOT_TASK_INTENTS | BOT_PRIMITIVES
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
 COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT

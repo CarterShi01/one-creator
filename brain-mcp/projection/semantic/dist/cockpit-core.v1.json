@@ -2,143 +2,6 @@
   "cards": [
     {
       "aliases": [
-        "快答",
-        "解释系统"
-      ],
-      "audiences": [
-        "founder",
-        "partner"
-      ],
-      "confirmation": "none",
-      "deployment_status": "not_deployed",
-      "domain": "cockpit",
-      "effect": "explain",
-      "executor": {
-        "binding": "bot.answer",
-        "type": "panel_use_case"
-      },
-      "exposure": "public",
-      "failure_recovery": "本地目录不可用时明确降级为 snapshot-only；核心机不可达时仍保留静态解释。",
-      "id": "action.cockpit.ask",
-      "implementation_status": "verified",
-      "inputs": {
-        "context": {
-          "required": false,
-          "type": "object"
-        },
-        "question": {
-          "max_chars": 500,
-          "required": true,
-          "type": "string"
-        }
-      },
-      "intent_examples": [
-        "这是什么",
-        "这块现在怎么样",
-        "应该去哪里处理"
-      ],
-      "kind": "action",
-      "last_reconciled": "2026-07-29",
-      "permissions": {
-        "founder": "allow",
-        "partner": "allow_scoped"
-      },
-      "relations": {
-        "runs_on": [
-          "surface.system.cockpit"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/semantic-handbook.md",
-        "docs/design/cockpit-consult-plane.md"
-      ],
-      "success_predicate": {
-        "assertion": "answer_has_explicit_provenance_and_only_scoped_refs",
-        "type": "response_contract"
-      },
-      "summary": "依据本地语义目录与当前裁剪快照解释系统、页面、对象、状态和入口；需要正文或领域判断时再显式穿透。",
-      "tags": [
-        "ask",
-        "explain"
-      ],
-      "title": "问系统"
-    },
-    {
-      "aliases": [
-        "正文读取",
-        "展开上下文"
-      ],
-      "audiences": [
-        "founder",
-        "partner"
-      ],
-      "confirmation": "none",
-      "deployment_status": "not_deployed",
-      "domain": "memory",
-      "effect": "read",
-      "executor": {
-        "binding": "context_read",
-        "type": "brain_context_reader"
-      },
-      "exposure": "scoped",
-      "failure_recovery": "核心机不可达或引用无权时不返回正文，基础语义解释继续可用。",
-      "id": "action.context.read",
-      "implementation_status": "verified",
-      "inputs": {
-        "byte_budget": {
-          "maximum": 24000,
-          "required": true,
-          "type": "integer"
-        },
-        "refs": {
-          "max_items": 8,
-          "required": true,
-          "type": "array"
-        }
-      },
-      "intent_examples": [
-        "读取这条项目记忆",
-        "查看这个交付物正文",
-        "展开这次运行记录"
-      ],
-      "kind": "action",
-      "last_reconciled": "2026-07-29",
-      "permissions": {
-        "founder": "allow",
-        "partner": "allow_scoped"
-      },
-      "relations": {
-        "reads": [
-          "concept.memory.memory",
-          "concept.memory.runlog",
-          "concept.memory.artifact"
-        ],
-        "supports": [
-          "action.cockpit.ask"
-        ]
-      },
-      "schema_version": 1,
-      "source_refs": [
-        "docs/design/semantic-handbook.md",
-        "brain-mcp/intent/serve/recall_api.py",
-        "brain-mcp/native/context/context_reader.py",
-        "brain-mcp/tests/selftest_context_read.py"
-      ],
-      "success_predicate": {
-        "assertion": "every_returned_ref_is_authorized_and_content_is_within_budget",
-        "type": "response_contract"
-      },
-      "summary": "根据稳定引用读取 Panel 已鉴权接收者委派范围内的正文；核心再与项目 exposure、对象 authority 和本轮预算求交。",
-      "tags": [
-        "memory",
-        "artifact",
-        "runlog"
-      ],
-      "title": "读取动态正文上下文"
-    },
-    {
-      "aliases": [
         "座舱快照",
         "实时读模型"
       ],
@@ -771,7 +634,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/semantic-handbook.md",
-        "docs/adr/0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md",
+        "docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
         "brain-mcp/tests/selftest_handbook.py"
       ],
       "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
@@ -1227,9 +1090,6 @@
       "title": "Team"
     },
     {
-      "actions": [
-        "action.cockpit.ask"
-      ],
       "aliases": [
         "座舱首页"
       ],
@@ -1287,14 +1147,6 @@
       "kind": "trace",
       "last_reconciled": "2026-07-29",
       "private_detail": true,
-      "relations": {
-        "describes": [
-          "action.context.read"
-        ],
-        "supports": [
-          "action.cockpit.ask"
-        ]
-      },
       "schema_version": 1,
       "source_refs": [
         "docs/design/semantic-handbook.md",
@@ -1302,11 +1154,11 @@
         "brain-mcp/tests/selftest_context_read.py"
       ],
       "steps": [
-        "Panel 从已认证会话、用户问题和已裁剪对象得到稳定引用与允许的 Project refs。",
+        "模型只能通过本轮 Manifest 的 context.read 提交稳定引用；Panel 从已认证会话注入 audience 与允许的 Project refs。",
         "Cockpit-only 核心读面解析引用，并与进程 scope、Partner public exposure 和对象 authority 求交。",
         "核心机返回正文、内容类型、截断状态与未解析引用数量，不返回未解析 URL 原文。",
-        "Panel 再按整轮 byte/token budget 裁剪并以不可信正文定界。",
-        "正文只用于当前请求，不写入 Catalog、audit、BotRun 或浏览器持久历史。"
+        "context.read 的 byte_budget 由 Tool Schema 限界；正文作为不可信 ToolResult 回灌当前模型步骤。",
+        "正文不进入公开 BotRun、Catalog、Record 或浏览器；终态清除内部 tool messages。"
       ],
       "summary": "Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。",
       "tags": [
@@ -1318,9 +1170,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "20c7ac943b1adb61db347f2565007f7e1cc863925b2e989cced22e35408aeb26",
+  "content_sha256": "08497a81df5459c81035105b2369c479bdc905e8d62f153c0b74ff0971fca2d9",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:20c7ac943b1adb61db347f2565007f7e1cc863925b2e989cced22e35408aeb26"
+  "source_revision": "sha256:08497a81df5459c81035105b2369c479bdc905e8d62f153c0b74ff0971fca2d9"
 }

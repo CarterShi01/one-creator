@@ -38,8 +38,15 @@ def _operation_result(result):
     return value
 
 
-def register(mcp, *, io, principal, role, runtime=None):
+def register(mcp, *, io, principal, role, runtime=None, tools=None):
     runtime_instance = runtime
+    allowed = set(tools or {
+        "task_send", "task_get", "task_list", "task_cancel",
+        "task_claim", "task_report", "task_artifact", "task_complete",
+    })
+
+    def expose(name):
+        return mcp.tool() if name in allowed else (lambda fn: fn)
 
     def resolve_runtime():
         nonlocal runtime_instance
@@ -61,7 +68,7 @@ def register(mcp, *, io, principal, role, runtime=None):
             return {"ok": False, "error": {
                 "code": "task-store-unavailable", "message": "Task Store is unavailable"}}
 
-    @mcp.tool()
+    @expose("task_send")
     async def task_send(message: Dict[str, Any], request_extension: Dict[str, Any],
                         task_extension: Optional[Dict[str, Any]] = None,
                         context_id: Optional[str] = None,
@@ -74,7 +81,7 @@ def register(mcp, *, io, principal, role, runtime=None):
             context_id, reference_task_ids)
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
-    @mcp.tool()
+    @expose("task_get")
     async def task_get(task_id: str, history_length: int = 0,
                        include_artifacts: bool = False) -> Dict[str, Any]:
         """Get one scoped Brain-owned Task. Unauthorized and absent IDs are both not-found."""
@@ -83,7 +90,7 @@ def register(mcp, *, io, principal, role, runtime=None):
             return result
         return _success(task=_task_wire(result), **_task_meta(result))
 
-    @mcp.tool()
+    @expose("task_list")
     async def task_list(context_id: Optional[str] = None, state: Optional[str] = None,
                         page_size: int = 50, page_token: Optional[str] = None,
                         updated_after: Optional[str] = None) -> Dict[str, Any]:
@@ -102,20 +109,20 @@ def register(mcp, *, io, principal, role, runtime=None):
             totalSize=result.get("totalSize"),
         )
 
-    @mcp.tool()
+    @expose("task_cancel")
     async def task_cancel(task_id: str, reason: Optional[str] = None,
                           expected_revision: Optional[int] = None) -> Dict[str, Any]:
         """Cancel a non-terminal Task and atomically close its active attempt."""
         result = await invoke("cancel", task_id, reason, expected_revision)
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
-    @mcp.tool()
+    @expose("task_claim")
     async def task_claim(task_id: str, hand_ref: str, expected_revision: int) -> Dict[str, Any]:
         """Claim the assigned Task on a concrete Hand instance and receive an attempt lease."""
         result = await invoke("claim", task_id, hand_ref, expected_revision)
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
-    @mcp.tool()
+    @expose("task_report")
     async def task_report(task_id: str, attempt_id: str, lease_token: str,
                           expected_revision: int, expected_attempt_revision: int,
                           state: Optional[str] = None,
@@ -126,7 +133,7 @@ def register(mcp, *, io, principal, role, runtime=None):
             expected_attempt_revision, state, message)
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
-    @mcp.tool()
+    @expose("task_artifact")
     async def task_artifact(task_id: str, attempt_id: str, lease_token: str,
                             expected_revision: int, expected_attempt_revision: int,
                             artifact: Dict[str, Any]) -> Dict[str, Any]:
@@ -136,7 +143,7 @@ def register(mcp, *, io, principal, role, runtime=None):
             expected_revision, expected_attempt_revision, artifact)
         return result if result.get("ok") is False else _success(**_operation_result(result))
 
-    @mcp.tool()
+    @expose("task_complete")
     async def task_complete(task_id: str, attempt_id: str, lease_token: str,
                             expected_revision: int, expected_attempt_revision: int,
                             state: str = "TASK_STATE_COMPLETED",

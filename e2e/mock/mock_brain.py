@@ -21,7 +21,8 @@
 
 用法:
     python3 e2e/mock/mock_brain.py                 # 默认 :8932
-    python3 e2e/mock/mock_brain.py --port 8932
+    python3 e2e/mock/mock_brain.py --port 8932 --surface cockpit
+    python3 e2e/mock/mock_brain.py --port 8933 --surface cockpit-bot
     python3 e2e/mock/mock_brain.py --selftest      # 不起 HTTP,只验内部装配
 """
 import argparse
@@ -58,10 +59,19 @@ _REAL = {
         a.get("scope"), a.get("name"), a.get("body")),
 }
 
+_SURFACE_NAME = "cockpit"
+_ACTIVE_SURFACE = PERSONA.COCKPIT_SURFACE
+
+
+def select_surface(name):
+    global _SURFACE_NAME, _ACTIVE_SURFACE
+    _SURFACE_NAME = name
+    _ACTIVE_SURFACE = PERSONA.BOT_SURFACE if name == "cockpit-bot" else PERSONA.COCKPIT_SURFACE
+
 
 def tool_names():
-    """真工具面:座舱 26 个。"""
-    return sorted(PERSONA.COCKPIT_SURFACE)
+    """当前选择的真实 persona surface。"""
+    return sorted(_ACTIVE_SURFACE)
 
 
 def _rpc(body, headers):
@@ -80,7 +90,7 @@ def _rpc(body, headers):
     if m == "tools/call":
         p = body.get("params") or {}
         name, args = p.get("name"), (p.get("arguments") or {})
-        if name not in PERSONA.COCKPIT_SURFACE:
+        if name not in _ACTIVE_SURFACE:
             return {"jsonrpc": "2.0", "id": rid,
                     "error": {"code": -32601, "message": f"unknown tool: {name}"}}
         try:
@@ -175,21 +185,29 @@ def selftest():
         print(("  ✓ " if c else "  ✗ ") + d + ("" if c else f"  | got: {got!r}"))
         ok.append(bool(c))
 
+    select_surface("cockpit")
     names = tool_names()
-    chk("工具清单取自真 persona 常量(座舱 26)", len(names) == 26, len(names))
-    chk("含声明层写工具", {"project_upsert", "team_upsert"} <= set(names))
-    chk("含 squad(此前漏声明的两个)", {"squad_get", "squad_set"} <= set(names))
+    chk("Founder 工具清单取自真实 COCKPIT_SURFACE", set(names) == set(PERSONA.COCKPIT_SURFACE), len(names))
+    chk("Founder 面含 squad", {"squad_get", "squad_set"} <= set(names))
 
     r = _rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, {})
-    chk("tools/list 形状合法", len(r["result"]["tools"]) == 26, r["result"]["tools"][:1])
+    chk("Founder tools/list 形状合法", len(r["result"]["tools"]) == len(PERSONA.COCKPIT_SURFACE), r["result"]["tools"][:1])
+
+    select_surface("cockpit-bot")
+    bot_names = tool_names()
+    chk("cockpit-bot tools/list 恰好 9 个终端依赖",
+        set(bot_names) == set(PERSONA.BOT_SURFACE) and len(bot_names) == 9, bot_names)
+    chk("cockpit-bot 不含 worker/housekeeping",
+        not set(bot_names) & {"work_next", "task_claim", "task_get", "task_list", "task_cancel",
+                              "record_list", "kanban_sweep", "team_commit"}, bot_names)
 
     r2 = _rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                "params": {"name": "no_such_tool", "arguments": {}}}, {})
     chk("未知工具 → JSON-RPC error", "error" in r2, r2)
 
     r3 = _rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-               "params": {"name": "recall_board", "arguments": {}}}, {})
-    chk("非声明层工具回 mock 占位", "mock" in r3["result"]["content"][0]["text"], r3)
+               "params": {"name": "task_send", "arguments": {}}}, {})
+    chk("Bot 面非声明层工具回 mock 占位", "mock" in r3["result"]["content"][0]["text"], r3)
 
     r4 = _rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
                "params": {"name": "project_upsert",
@@ -208,12 +226,14 @@ def main():
     ap = argparse.ArgumentParser(description="私域 brain-mcp 的传输层替身(本地验证用)")
     ap.add_argument("--port", type=int, default=int(os.environ.get("OC_MOCK_BRAIN_PORT", "8932")))
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--surface", choices=("cockpit", "cockpit-bot"), default="cockpit")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return 0 if selftest() else 1
+    select_surface(a.surface)
     srv = HTTPServer((a.host, a.port), Handler)
-    print(f"mock-brain on http://{a.host}:{a.port}  "
+    print(f"mock-brain[{_SURFACE_NAME}] on http://{a.host}:{a.port}  "
           f"(/cockpit/snapshot · /cockpit/health · /mcp;{len(tool_names())} 工具)")
     srv.serve_forever()
     return 0

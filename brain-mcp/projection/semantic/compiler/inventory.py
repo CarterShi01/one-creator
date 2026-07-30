@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import re
+import runpy
 from pathlib import Path
 from typing import Dict, List
 
@@ -21,7 +22,7 @@ def _quoted_values(block: str) -> List[str]:
 
 
 def nav_keys(cockpit_root: Path) -> List[str]:
-    text = (cockpit_root / "web" / "src" / "nav.ts").read_text(encoding="utf-8")
+    text = (cockpit_root / "contract" / "surface.ts").read_text(encoding="utf-8")
     match = re.search(r"NAV_KEYS\s*=\s*\[(.*?)\]\s*as const", text, re.DOTALL)
     return _quoted_values(match.group(1)) if match else []
 
@@ -39,11 +40,8 @@ def panel_routes(cockpit_root: Path) -> List[Dict[str, str]]:
 
 
 def brain_tools() -> List[str]:
-    names = set()
-    for path in (REPO_ROOT / "brain-mcp" / "intent").rglob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        names.update(re.findall(r"@mcp\.tool\(\)\s*\n\s*(?:async\s+)?def\s+([a-zA-Z0-9_]+)", text))
-    return sorted(names)
+    persona = runpy.run_path(str(REPO_ROOT / "brain-mcp" / "gate" / "persona.py"))
+    return sorted(set(persona["COCKPIT_SURFACE"]) | set(persona["BOT_SURFACE"]))
 
 
 def commands() -> List[str]:

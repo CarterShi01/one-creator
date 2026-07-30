@@ -44,6 +44,7 @@ def main():
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
     CONSULT, RECORDS, CONTEXT = set(P.CONSULT), set(P.RECORDS), set(P.CONTEXT)
+    BOT = set(P.BOT_SURFACE)
 
     TASK = set(P.TASK_INTENTS)
     check("INTENTS = 23(既有 14 + Task Plane 8 + context_read)", len(INT) == 23, str(sorted(INT)))
@@ -53,6 +54,11 @@ def main():
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources"} | TASK)
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
+    check("BOT_SURFACE 恰好 9 个终端依赖且不继承未使用的读写工具",
+          len(BOT) == 9
+          and {"context_read", "profile_ask", "memory_write", "task_send", "record_append"} <= BOT
+          and not BOT & {"work_next", "task_claim", "task_report", "task_get", "task_list", "task_cancel",
+                         "record_list", "kanban_complete", "kanban_sweep"})
     check("team 写/编排(commit/discuss)cockpit-only;只读咨询(surface/roster/resources)在手面(ADR 0041)",
           TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
           and {"team_surface", "team_roster", "team_resources"} <= HAND)

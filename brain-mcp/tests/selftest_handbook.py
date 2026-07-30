@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPILER = ROOT / "docs" / "handbook" / "compiler"
+COMPILER = ROOT / "brain-mcp" / "projection" / "semantic" / "compiler"
 sys.path.insert(0, str(COMPILER))
 
 from catalog import CORE_PATH, build_documents, load_cards, write_or_check  # noqa: E402
@@ -23,8 +23,9 @@ def main() -> int:
     assert len(cards) >= 25, "core catalog must cover the principal concepts"
     assert sum(card["kind"] == "concept" for card in cards) >= 20
     assert any(card["kind"] == "surface" for card in cards)
-    assert any(card["kind"] == "action" for card in cards)
     assert any(card["kind"] == "trace" for card in cards)
+    assert not any(card["kind"] == "action" for card in cards), \
+        "executable actions belong to ToolDescriptor/MCP schema, not authored semantic cards"
 
     package, coverage = build_documents(cards)
     canonical = json.dumps(cards, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")

@@ -335,7 +335,6 @@ def register(mcp, *, io, persona=None):
     # ★ 能力闸在注册时验证:咨询 profile 必须零绑定;管理 profile 必须精确匹配声明资源。
     _assert_capability_gate(strict=True)
 
-    @mcp.tool()
     async def profile_ask_tool(profile: str, task: str,
                                scope: dict | None = None, verbatim: str | None = None,
                                ctx: Context | None = None) -> dict:
@@ -346,6 +345,7 @@ def register(mcp, *, io, persona=None):
         return await io(profile_ask, profile, task, scope, verbatim)
 
     profile_ask_tool.__name__ = "profile_ask"
+    mcp.tool()(profile_ask_tool)
 
 
 def selftest():

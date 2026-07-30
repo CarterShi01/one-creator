@@ -1,7 +1,7 @@
 ---
 id: "0078"
 title: "Cockpit 本地语义目录：构建时联邦导出 · 运行时正文按权读取 · 动作绑定确定性 Registry"
-status: accepted
+status: superseded
 date: 2026-07-29
 deciders: [founder, architect]
 tags: [cockpit, bot, semantic-catalog, handbook, context, memory, artifact, ui-action, partner]
@@ -10,11 +10,15 @@ why: "现有 Bot 只有 metadata 快照，不知道系统名词、页面目的�
 design_refs: ["semantic-handbook"]
 project: "one-creator"
 supersedes: null
-superseded_by: null
+superseded_by: "0079"
 depends_on: ["0062", "0063", "0066", "0072", "0075", "0077"]
 related_to: ["0022", "0029", "0064", "0071"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0078. Cockpit 本地语义目录与运行时上下文
 

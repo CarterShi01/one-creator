@@ -46,6 +46,7 @@ import persona as P  # noqa: E402
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
 TASK = set(P.TASK_INTENTS)
+BOT = set(P.BOT_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==23 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 23 and HAND <= INT)
@@ -76,6 +77,29 @@ records_src = _read("records_api.py")
 check("Records 工具的 @mcp.tool def 只在 records_api.py",
     all(re.search(rf"def\s+{name}\b", records_src) for name in RECORDS))
 
+# FastMCP 在 decoration 时读取 __name__。用零依赖 probe 钉住声明/profile 的真实 wire 名，
+# 避免本机缺 mcp 时把 `*_tool` 注册漂移静默 SKIP。
+import declare_api, profile_ask  # noqa: E402
+
+
+class _ToolProbe:
+    def __init__(self):
+        self.names = set()
+
+    def tool(self):
+        def decorate(fn):
+            self.names.add(fn.__name__)
+            return fn
+        return decorate
+
+
+_probe = _ToolProbe()
+declare_api.register(_probe, io=None)
+profile_ask.register(_probe, io=None)
+check("声明/profile 在 decoration 前使用稳定 MCP wire 名",
+      set(P.DECLARE) | set(P.CONSULT) <= _probe.names,
+      str((set(P.DECLARE) | set(P.CONSULT)) - _probe.names))
+
 # ── 4. 薄复用:每个 *_api import L3 适配层、不直接 import hermes_cli ──────────────
 ADAPTERS = {
     "work_api.py": ["kanban_tools"],
@@ -98,7 +122,7 @@ for mod, adapters in ADAPTERS.items():
 server_src = _read("server.py")
 check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
       re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
-check("server.py 无条件注册 work/learn/recall/task",
+check("server.py 仍装配 work/learn/recall/task 能力模块",
     all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api", "task_api")))
 check("server.py 按 CONTEXT surface 注册 context_read",
       "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
@@ -108,12 +132,12 @@ m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
 m_team_read = server_src.find("team_read.register(")
 m_team_write = server_src.find("dispatch.register(")
 m_cock = server_src.find("cockpit_api.register(")
-m_records_gate = server_src.find("PERSONA.RECORDS <= _surface")
+m_records_gate = server_src.find("PERSONA.BOT_RECORDS & _surface")
 m_records = server_src.find("records_api.register(")
 check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch 在 TEAM_INTENTS 门后;cockpit 同)",
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
-check("Records 只在 RECORDS capability 门后注册",
-    0 <= m_records_gate < m_records)
+check("Records 按 BOT_RECORDS capability 子集注册",
+    0 <= m_records_gate < m_records and "tools=PERSONA.RECORDS & _surface" in server_src)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
 CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "compile", "commands"))
@@ -151,23 +175,30 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
-    import declare_api, profile_ask, cockpit_api, records_api, task_api  # noqa: E402
+    import declare_api, profile_ask, cockpit_api, records_api, task_api, context_read  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
 
     import surface as SURFACE  # noqa: E402  (ADR 0034:注册按能力清单,对齐 server.py)
 
-    def _registered(persona_val):
+    def _registered(persona_val, role):
         os.environ["OC_MCP_PERSONA"] = persona_val
-        role = "cockpit" if persona_val == "orchestrator" else "worker"
         surf = SURFACE.surface_for("founder", role)
         m = FastMCP("layering-probe")
-        work_api.register(m, io=_io, persona=persona_val)
-        learn_api.register(m, io=_io, persona=persona_val)
-        recall_api.register(m, io=_io, persona=persona_val)
-        team_read.register(m, io=_io, persona=persona_val)
-        task_api.register(m, io=_io, principal="founder", role=role)
+        if P.WORK_INTENTS <= surf:
+            work_api.register(m, io=_io, persona=persona_val)
+        if P.LEARN_INTENTS <= surf:
+            learn_api.register(m, io=_io, persona=persona_val)
+        if P.RECALL_INTENTS <= surf:
+            recall_api.register(m, io=_io, persona=persona_val)
+        if P.READ_TEAM <= surf:
+            team_read.register(m, io=_io, persona=persona_val)
+        if P.CONTEXT <= surf:
+            context_read.register(m, io=_io, principal="founder", role=role)
+        if P.BOT_TASK_INTENTS & surf:
+            task_api.register(m, io=_io, principal="founder", role=role,
+                              tools=P.TASK_INTENTS & surf)
         if P.TEAM_INTENTS <= surf:
             dispatch.register(m, io=_io, persona=persona_val)
             squad_api.register(m, io=_io, persona=persona_val)
@@ -177,8 +208,10 @@ try:
             profile_ask.register(m, io=_io, persona=persona_val)
         if P.DEMOTED <= surf:
             cockpit_api.register(m, io=_io, persona=persona_val)
-        if P.RECORDS <= surf:
-            records_api.register(m, io=_io, persona=persona_val)
+        elif P.BOT_PRIMITIVES <= surf:
+            cockpit_api.register(m, io=_io, persona=persona_val, tools=P.BOT_PRIMITIVES)
+        if P.BOT_RECORDS & surf:
+            records_api.register(m, io=_io, persona=persona_val, tools=P.RECORDS & surf)
         tm = getattr(m, "_tool_manager", None)
         names = None
         if tm is not None:
@@ -186,14 +219,16 @@ try:
             names = {t.name for t in tools} if isinstance(tools, list) else set(tools.keys())
         return names
 
-    hand_set = _registered("hand")
-    cock_set = _registered("orchestrator")
+    hand_set = _registered("hand", "worker")
+    cock_set = _registered("orchestrator", "cockpit")
+    bot_set = _registered("orchestrator", "cockpit-bot")
     os.environ["OC_MCP_PERSONA"] = "hand"
-    if hand_set is None or cock_set is None:
+    if hand_set is None or cock_set is None or bot_set is None:
         print("⏭️  #8 运行档跳过(FastMCP 工具枚举 API 不可用)——静态档已守住声明面")
     else:
         check("hand 注册集 == HAND_SURFACE(wire 上失明)", hand_set == HAND, str(hand_set ^ HAND))
         check("orchestrator 注册集 == COCKPIT_SURFACE", cock_set == COCK, str(cock_set ^ COCK))
+        check("cockpit-bot 注册集 == BOT_SURFACE", bot_set == BOT, str(bot_set ^ BOT))
 except Exception as e:  # noqa: BLE001
     print(f"⏭️  #8 运行档跳过(无 mcp 包 / import 失败:{e})——静态档已守住声明面")
 

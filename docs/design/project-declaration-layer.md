@@ -359,4 +359,4 @@ goal/
 - team 侧的同构范式:[team-layout.md](team-layout.md) · [team-meta-model.md](team-meta-model.md)
 - 第三张表:[goal-attention-layer.md](goal-attention-layer.md)(ADR 0073,🟡 draft)
 - 谁来治理这三张表:[project-governance-loop.md](project-governance-loop.md)(ADR 0074,🟡 draft)
-- 谁能远程唤醒治理者:[cockpit-consult-plane.md](cockpit-consult-plane.md)(ADR 0075,🟡 draft)
+- 谁能远程唤醒治理者:[semantic-handbook.md](semantic-handbook.md)(`profile.ask` scoped Function,ADR 0079)

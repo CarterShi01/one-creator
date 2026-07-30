@@ -380,7 +380,7 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入,准入清单/快照/applier 都在这里面了
-      - ./infra:/one-creator/infra                # ★RW:founder 显式 infra-manager 模式写 Infra as-code;thin 面仍 ro
+      - ./infra:/one-creator/infra:ro             # thin worker 不持 infra.manage
       - ./project:/one-creator/project:ro         # 快照读声明层;打工面无 DECLARE → 只读(ADR 0009 单写者)
       - ./goal:/one-creator/goal:ro               # 同上
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
@@ -455,17 +455,61 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(gate/ · projection/ · intent/control/appliers.py)
-      - ./infra:/one-creator/infra:ro             # snapshot 的 health/infra adapter 经 infra/api.py 读 core + infra-ops 状态
+      - ./infra:/one-creator/infra                # ★RW:Founder infra-manager 可写 Infra as-code
       - ./project:/one-creator/project             # ★RW:project_upsert 写 project/core/<slug>.yaml(座舱面独有 DECLARE)
       - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml
       - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
-      - ./team:/one-creator/team:ro
+      - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
       - ./task:/one-creator/task:ro               # P1 Task protocol public API
       - ./notebook:/notebook:ro
       - hermes-agent-src:/opt/hermes
     ports:
       # ★ 只发布在 Ubuntu Tailscale IP(零公网面);未设 OC_TS_IP → 退回 127.0.0.1(不外露)。
       - "${OC_TS_IP:-127.0.0.1}:8932:8932"
+    depends_on:
+      - cli-proxy-api
+    restart: unless-stopped
+    networks:
+      - hermes-net
+
+  # ── brain-mcp-cockpit-bot:公网 Panel 专用 Function surface(ADR 0079)────────────
+  # 只暴露声明/Task core/Context/Profile/Records/项目记忆写；不含 work、执行器 lease、Kanban 或 housekeeping。
+  brain-mcp-cockpit-bot:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-brain-mcp-cockpit-bot
+    entrypoint: ["/opt/hermes/.venv/bin/python"]
+    command: ["/one-creator/brain-mcp/server.py"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OC_HERMES_SRC=/opt/hermes
+      - HERMES_HOME=/home/hermes/.hermes
+      - HERMES_KANBAN_HOME=/home/hermes/.hermes
+      - OC_MCP_TRANSPORT=http
+      - OC_MCP_HOST=0.0.0.0
+      - OC_MCP_PORT=8933
+      - OC_MCP_PERSONA=orchestrator
+      - OC_MCP_PRINCIPAL=founder
+      - OC_MCP_ROLE=cockpit-bot
+      - LARK_APP_ID=${LARK_APP_ID:-}
+      - LARK_APP_SECRET=${LARK_APP_SECRET:-}
+      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}
+      - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
+      - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
+      - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
+      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
+    volumes:
+      - ./brain-mcp:/one-creator/brain-mcp:ro
+      - ./infra:/one-creator/infra                # ★RW:infra.manage 调 infra-manager 写 as-code；surface/ACL/validator 仍限能力
+      - ./project:/one-creator/project
+      - ./goal:/one-creator/goal
+      - ./hermes-home:/home/hermes/.hermes
+      - ./team:/one-creator/team
+      - ./task:/one-creator/task:ro
+      - ./notebook:/notebook:ro
+      - hermes-agent-src:/opt/hermes
+    ports:
+      - "${OC_TS_IP:-127.0.0.1}:8933:8933"
     depends_on:
       - cli-proxy-api
     restart: unless-stopped

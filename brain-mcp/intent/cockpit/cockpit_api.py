@@ -16,8 +16,13 @@ import project as P
 from mcp.server.fastmcp import Context
 
 
-def register(mcp, *, io, persona=None):
-    @mcp.tool()
+def register(mcp, *, io, persona=None, tools=None):
+    allowed = set(tools or PERSONA.DEMOTED)
+
+    def expose(name):
+        return mcp.tool() if name in allowed else (lambda fn: fn)
+
+    @expose("kanban_complete")
     async def kanban_complete(task_id: str, result: str, summary: str | None = None,
                               expected_run_id: int | None = None,
                               project: str | None = None, board: str | None = None,
@@ -32,7 +37,7 @@ def register(mcp, *, io, persona=None):
         return await io(K.complete, task_id, result, summary=summary,
                         expected_run_id=expected_run_id, board=sc["board"])
 
-    @mcp.tool()
+    @expose("kanban_block")
     async def kanban_block(task_id: str, reason: str, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
         """(座舱手动)Block a card (->blocked) at a 人工评审 / 不可逆动作 / 不确定。Happy-path 手用
@@ -44,7 +49,7 @@ def register(mcp, *, io, persona=None):
             return sc
         return await io(K.block, task_id, reason, board=sc["board"])
 
-    @mcp.tool()
+    @expose("kanban_claim")
     async def kanban_claim(task_id: str, project: str | None = None,
                            board: str | None = None, claimer: str = "claude-code",
                            ctx: Context | None = None) -> dict:
@@ -57,7 +62,7 @@ def register(mcp, *, io, persona=None):
             return sc
         return await io(K.claim, task_id, board=sc["board"], claimer=claimer)
 
-    @mcp.tool()
+    @expose("kanban_comment")
     async def kanban_comment(task_id: str, body: str, project: str | None = None,
                              board: str | None = None, author: str = "claude-code",
                              ctx: Context | None = None) -> dict:
@@ -69,7 +74,7 @@ def register(mcp, *, io, persona=None):
             return sc
         return await io(K.comment, task_id, body, board=sc["board"], author=author)
 
-    @mcp.tool()
+    @expose("kanban_cancel")
     async def kanban_cancel(task_id: str, project: str | None = None,
                             board: str | None = None, ctx: Context | None = None) -> dict:
         """(座舱)Cancel/supersede a card (-> archived) — BOARD 侧 async-hand cancel 通道(ADR 0010)。
@@ -81,7 +86,7 @@ def register(mcp, *, io, persona=None):
             return sc
         return await io(K.cancel, task_id, board=sc["board"])
 
-    @mcp.tool()
+    @expose("kanban_sweep")
     async def kanban_sweep(project: str | None = None, board: str | None = None,
                            ctx: Context | None = None) -> dict:
         """(座舱/家务)确定性 housekeeping(ADR 0009):reclaim 崩溃/超时 running + promote 依赖就绪 todo。
@@ -93,7 +98,7 @@ def register(mcp, *, io, persona=None):
             return sc
         return {"project": sc["board"], "via": sc["via"], **(await io(HK.sweep, board=sc["board"]))}
 
-    @mcp.tool()
+    @expose("memory_write")
     async def memory_write(content: str, scope: str = "project", title: str | None = None,
                            project: str | None = None, board: str | None = None,
                            ctx: Context | None = None) -> dict:
@@ -108,7 +113,7 @@ def register(mcp, *, io, persona=None):
             return sc
         return await io(M.write, content, scope="project", slug=sc["board"], title=title)
 
-    @mcp.tool()
+    @expose("memory_ingest_adr")
     async def memory_ingest_adr(markdown: str, project: str | None = None,
                                 board: str | None = None, ctx: Context | None = None) -> dict:
         """(座舱)Ingest ONE ADR's markdown into THIS project's memory(附一段紧凑摘要,即使没 checkout

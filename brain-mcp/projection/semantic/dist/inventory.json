@@ -1,18 +1,18 @@
 {
-  "cockpit_revision": "sha256:e8ed010167c7e1fa8f8275655ae7c9fa60b7403dbbeeaaec6948a890515c2f9c",
+  "cockpit_revision": "sha256:da9cfa0663a32442e2d0aa1885f10be04035849461f8d8d7ed3d566d969d06c5",
   "counts": {
     "brain_tools": 40,
     "cockpit_nav_keys": 11,
     "commands": 4,
     "current_design": 39,
-    "panel_routes": 14,
-    "semantic_cards": 29
+    "panel_routes": 9,
+    "semantic_cards": 27
   },
   "discovered": {
     "brain_tools": [
-      "area_upsert_tool",
+      "area_upsert",
       "context_read",
-      "goal_upsert_tool",
+      "goal_upsert",
       "kanban_block",
       "kanban_cancel",
       "kanban_claim",
@@ -22,8 +22,8 @@
       "learn_deposit",
       "memory_ingest_adr",
       "memory_write",
-      "profile_ask_tool",
-      "project_upsert_tool",
+      "profile_ask",
+      "project_upsert",
       "recall_board",
       "recall_memory",
       "recall_notebook",
@@ -44,7 +44,7 @@
       "team_resources",
       "team_roster",
       "team_surface",
-      "team_upsert_tool",
+      "team_upsert",
       "work_alive",
       "work_context",
       "work_next",
@@ -114,7 +114,7 @@
     "panel_routes": [
       {
         "method": "POST",
-        "path": "/api/ask"
+        "path": "/api/bot/runs"
       },
       {
         "method": "GET",
@@ -122,19 +122,7 @@
       },
       {
         "method": "POST",
-        "path": "/api/creation/step"
-      },
-      {
-        "method": "POST",
         "path": "/api/intent"
-      },
-      {
-        "method": "POST",
-        "path": "/api/interaction/compile"
-      },
-      {
-        "method": "POST",
-        "path": "/api/interaction/confirm"
       },
       {
         "method": "POST",
@@ -158,18 +146,10 @@
       },
       {
         "method": "POST",
-        "path": "/api/run/compile"
-      },
-      {
-        "method": "POST",
-        "path": "/api/run/confirm"
-      },
-      {
-        "method": "POST",
         "path": "/api/work-items"
       }
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:ba202ad5cb5f078c0c288bf477927b94a5db186af32919ad5779f9981a578ebe"
+  "source_revision": "sha256:c8bc7051f9534252ba4974186283851baffc038a2b3c5e08420bba9eceed8abc"
 }

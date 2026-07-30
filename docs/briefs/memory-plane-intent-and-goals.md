@@ -169,6 +169,6 @@ runlog 是无门槛全收的**归档层**,量级完全不同,混进注入会挤�
 - 概念层定位:[`docs/design/concept-hierarchy.md`](../design/concept-hierarchy.md) §2(两横切)
 - 现有学习环:[`docs/design/learning-loop.md`](../design/learning-loop.md) ·
   [`docs/design/learning-lines.md`](../design/learning-lines.md)
-- 记忆污染威胁模型:[`docs/design/cockpit-consult-plane.md`](../design/cockpit-consult-plane.md) §6
+- 记忆污染威胁模型:[ADR 0075](../adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6
 - 出境纪律:[`docs/design/cross-domain-data-plane.md`](../design/cross-domain-data-plane.md)
 - 纲领:[`CLAUDE.md`](../../CLAUDE.md) 记忆分层段

@@ -2,8 +2,8 @@
 doc: design
 title: "控制面 — Brain MCP 中央协议内核 + Task 能力面 + Hermes backend 单写者"
 status: current
-adrs: ["0011", "0008", "0009", "0020", "0034", "0041", "0077"]
-last_reconciled: "2026-07-28"
+adrs: ["0011", "0008", "0009", "0020", "0034", "0041", "0077", "0079"]
+last_reconciled: "2026-07-29"
 ---
 
 # 控制面
@@ -31,6 +31,12 @@ last_reconciled: "2026-07-28"
 
 Task capability 分 `create-self / delegate / orchestrate`;worker 可获 create-self,但不能因此获得
 `team_commit` 或整板写权。Brain surface 必须按 effective principal+Agent 强制这些能力。
+
+### 1.2 Cockpit Bot 是独立能力面
+
+Panel 不连接 Founder 全控制面。`cockpit-bot` surface 只注册可供 Function Orchestrator 使用的高层读写工具；
+模型每轮仍只能看到其中与 principal、当前页面/对象和语义相关的 3–8 个 Function。浏览器不持 MCP 凭据，
+Brain 继续做最终 validator/authority，Panel 只做上下文编译与路由(ADR 0079)。
 
 ## 2. 现行 Hermes backend 三件(brain-mcp)
 

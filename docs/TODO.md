@@ -138,7 +138,8 @@
   故在分级建起来之前,`profile_ask` 产生的 profile 记忆**必须**纳入 `records_sweep` 的定期清理,
   且要能按来源(座舱 vs 本地)区分 —— 这条是 ③ 从"锦上添花"升级成必做项。
   状态:待做 · 归属:architect · 堵点:无 · 下一步:`records_sweep` 加座舱来源识别 ·
-  引用:[`docs/design/cockpit-consult-plane.md`](design/cockpit-consult-plane.md) §6.2。
+  引用:[`semantic-handbook.md`](design/semantic-handbook.md) §6.1 ·
+  [ADR 0075](adr/0075-cockpit-bot-synchronous-profile-ask-capability-gate.md) §6.2。
 
 ---
 

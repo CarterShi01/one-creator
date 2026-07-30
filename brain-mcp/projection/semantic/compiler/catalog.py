@@ -12,13 +12,13 @@ import yaml
 
 from model import validate_card, validate_catalog
 
-HANDBOOK_ROOT = Path(__file__).resolve().parent.parent
-REPO_ROOT = HANDBOOK_ROOT.parent.parent
-CARDS_ROOT = HANDBOOK_ROOT / "cards"
-GEN_ROOT = HANDBOOK_ROOT / ".gen"
+SEMANTIC_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = SEMANTIC_ROOT.parents[2]
+CARDS_ROOT = SEMANTIC_ROOT / "cards"
+GEN_ROOT = SEMANTIC_ROOT / "dist"
 CORE_PATH = GEN_ROOT / "cockpit-core.v1.json"
 COVERAGE_PATH = GEN_ROOT / "coverage.json"
-README_PATH = HANDBOOK_ROOT / "README.md"
+README_PATH = REPO_ROOT / "docs" / "handbook" / "README.md"
 INDEX_START = "<!-- HANDBOOK-INDEX:START -->"
 INDEX_END = "<!-- HANDBOOK-INDEX:END -->"
 

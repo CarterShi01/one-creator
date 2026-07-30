@@ -1,23 +1,24 @@
 # OC 语义说明书
 
-这里保存 `one-creator` 面向 Cockpit 的**核心语义投影**。业务真相仍属于 current design、五域声明、代码契约与运行时 authority；卡片只放有来源的摘要、关系、权限、成熟度和入口。
+这里是 `one-creator` 面向人的语义说明书入口。机器承重的核心语义投影归
+`brain-mcp/projection/semantic/`；业务真相仍属于 current design、五域声明、代码契约与运行时 authority。
 
 ## 目录
 
 ```text
-schema/       卡片结构
-cards/        一张卡一个 YAML，按 owner domain 分目录
-compiler/     纯加载/校验/编译与 CLI
-.gen/         可重建的 Cockpit 核心包与覆盖报告
+brain-mcp/projection/semantic/cards/      精选核心语义投影源
+brain-mcp/projection/semantic/schema/     卡片结构
+brain-mcp/projection/semantic/compiler/   确定性编译器
+brain-mcp/projection/semantic/dist/       消毒 core export 与报告
 ```
 
 ## 命令
 
 ```bash
-python docs/handbook/compiler/build.py
-python docs/handbook/compiler/build.py --check
-python docs/handbook/compiler/validate.py
-python docs/handbook/compiler/inventory.py --cockpit-root ../oc-cockpit
+python brain-mcp/projection/semantic/compiler/build.py
+python brain-mcp/projection/semantic/compiler/build.py --check
+python brain-mcp/projection/semantic/compiler/validate.py
+python brain-mcp/projection/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 ```
 
 ## 写卡纪律
@@ -27,12 +28,11 @@ python docs/handbook/compiler/inventory.py --cockpit-root ../oc-cockpit
 - `implementation_status` 与 `deployment_status` 分开；没有部署证据就是 `unknown`。
 - 动态 Memory/runlog/Artifact 正文不写进卡片，运行时按稳定 ref 和 principal scope 读取。
 - `exposure: private` 的卡不能声明 `partner` audience。
+- 可执行 Action 不写卡：Schema、权限、executor 与 authorization 归 ToolDescriptor/MCP 工具契约。
 
 <!-- HANDBOOK-INDEX:START -->
 | ID | 类型 | 摘要 | 实现 | 部署 |
 |---|---|---|---|---|
-| `action.cockpit.ask` | action | 依据本地语义目录与当前裁剪快照解释系统、页面、对象、状态和入口；需要正文或领域判断时再显式穿透。 | verified | not_deployed |
-| `action.context.read` | action | 根据稳定引用读取 Panel 已鉴权接收者委派范围内的正文；核心再与项目 exposure、对象 authority 和本轮预算求交。 | verified | not_deployed |
 | `concept.cockpit.snapshot` | concept | 多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。 | verified | deployed |
 | `concept.goal.area` | concept | 永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。 | verified | deployed |
 | `concept.goal.goal` | concept | 有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。 | verified | deployed |

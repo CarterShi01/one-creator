@@ -1,7 +1,7 @@
 ---
 id: "0075"
 title: "座舱 bot 同步直调 hermes profile(profile_ask):能力闸取代 prompt 纪律 · bot 是编译器不是执行器 · 修订 0063 的理由"
-status: accepted
+status: superseded
 date: 2026-07-26
 deciders: [founder, architect]
 tags: [cockpit, bot, mcp, consult, security, prompt-injection, capability-gate, hermes, quota]
@@ -9,10 +9,14 @@ decision: "给公网座舱 bot 开一条**同步直调具名 hermes profile** �
 why: "第一性:ADR-0063 当年判 bot 只能吃快照 + 就近调公网 LLM,唯一理由是『私域零入站端口 ⇒ 公网物理上够不着』。ADR-0072 把那个前提整个推翻了(零入站约束的是 listen 不是连接方向;隧道已通、`:8932` 24 个工具全开、`tunnel.ts::callTool()` 已在生产)。于是『bot 能不能调 profile』从一道物理题变成一道纯设计题,而设计题的答案取决于**把 bot 放在哪个位置**。CLAUDE.md 说得很死:OC 是一台上下文编译器,瓶颈在『人与 agent 协作的每一道边界上管理上下文』。bot 正好站在『人 → agent』那道边界上 —— 它的天职就是把创始人的自然语言编译成意图保真、恰好不淹的输入,交给真正有 SOUL + 记忆 + 工具的 profile 去执行。反过来,给 bot 绑工具让它自己挑着调,是把它从编译器提拔成第二个编排器:它比任何 profile 都笨(只有 metadata 快照),却要在更聪明的 Hermes 上游做控制决策 —— 这正是 CLAUDE.md 说的『人机边界上的熵』,方向反了;而且 bot 的输入含快照内容(message summary / project description),对攻击者部分可影响,一旦能自由调写工具,提示注入就从『污染一句回答』升级成『触发一次写』(OWASP LLM01)。安全边界因此必须从 prompt 纪律升级为能力闸:同步直调没有卡那道 HITL 缓冲,唯一能兜住注入的是『被调的 profile 根本没有写工具』这个结构事实。至于选同步不选建卡,是创始人的显式裁定(『bot 也不要卡,能不能直接调用一个 hermes 的 profile,类似于 claude -p 那样』),而这个选择的技术代价比预想的小 —— 因为 `_invoke_profile()` 已经在生产跑了三个月,新增的只是一个暴露面,不是一套机制。"
 design_refs: ["cockpit-consult-plane", "cross-domain-data-plane"]
 supersedes: null
-superseded_by: null
+superseded_by: "0079"
 depends_on: ["0072", "0033", "0032"]
 related_to: ["0009", "0011", "0041", "0062", "0063", "0071", "0074"]
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0075. 座舱 bot 同步直调 hermes profile(`profile_ask`)
 

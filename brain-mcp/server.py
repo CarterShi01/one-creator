@@ -90,18 +90,24 @@ _surface = SURFACE.surface_for(_principal, _role)
 _is_cockpit = SURFACE.is_cockpit(_principal, _role)
 _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
 
-# 手 + 座舱共有:执行意图(work_*)、学习回流(learn_deposit)、只读召回(recall_*)。
-work_api.register(mcp, io=_io, persona=_per)
-learn_api.register(mcp, io=_io, persona=_per)
-recall_api.register(mcp, io=_io, persona=_per)
+# 每个能力组都按 surface 装配；BOT_SURFACE 不再被迫继承整个 HAND_SURFACE。
+if PERSONA.WORK_INTENTS <= _surface:
+    work_api.register(mcp, io=_io, persona=_per)
+if PERSONA.LEARN_INTENTS <= _surface:
+    learn_api.register(mcp, io=_io, persona=_per)
+if PERSONA.RECALL_INTENTS <= _surface:
+    recall_api.register(mcp, io=_io, persona=_per)
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
-team_read.register(mcp, io=_io, persona=_per)
+if PERSONA.READ_TEAM <= _surface:
+    team_read.register(mcp, io=_io, persona=_per)
 # Task Plane core/executor tools are visible on both surfaces. Runtime identity/scope policy is the
 # authority:generic worker without OC_TASK_AGENT_REF is read-empty/write-denied,never guessed.
-task_api.register(mcp, io=_io, principal=_principal, role=_role)
+if PERSONA.BOT_TASK_INTENTS & _surface:
+    task_api.register(mcp, io=_io, principal=_principal, role=_role,
+                      tools=PERSONA.TASK_INTENTS & _surface)
 # 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)
@@ -126,8 +132,10 @@ if PERSONA.CONSULT <= _surface:
     profile_ask.register(mcp, io=_io, persona=_per)
 if PERSONA.DEMOTED <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per)
-if PERSONA.RECORDS <= _surface:
-    records_api.register(mcp, io=_io, persona=_per)
+elif PERSONA.BOT_PRIMITIVES <= _surface:
+    cockpit_api.register(mcp, io=_io, persona=_per, tools=PERSONA.BOT_PRIMITIVES)
+if PERSONA.BOT_RECORDS & _surface:
+    records_api.register(mcp, io=_io, persona=_per, tools=PERSONA.RECORDS & _surface)
 
 
 if __name__ == "__main__":
