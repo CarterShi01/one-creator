@@ -129,3 +129,37 @@ export async function callTool(
     clearTimeout(timer);
   }
 }
+
+export function parseToolNames(raw: unknown): ReadonlySet<string> {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) throw new Error("tools/list 返回形状非法");
+  const tools = (raw as { result?: { tools?: unknown } }).result?.tools;
+  if (!Array.isArray(tools)) throw new Error("tools/list 返回缺少 tools");
+  const names = tools.map((tool) => tool && typeof tool === "object" ? (tool as { name?: unknown }).name : null);
+  if (names.some((name) => typeof name !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(name))) {
+    throw new Error("tools/list 含非法工具名");
+  }
+  return new Set(names as string[]);
+}
+
+export async function listToolNames(opts: TunnelOptions): Promise<ReadonlySet<string>> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
+  try {
+    const response = await fetch(`${opts.brainUrl}/mcp`, {
+      method: "POST",
+      headers: headers(opts, true),
+      body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/list", params: {} }),
+      signal: ac.signal,
+    });
+    if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
+    const document = await response.json() as { error?: { message?: string } };
+    if (document.error) throw new Error(document.error.message ?? "tools/list failed");
+    return parseToolNames(document);
+  } catch (error) {
+    if (error instanceof TunnelUnreachable) throw error;
+    if ((error as Error)?.name === "AbortError") throw new TunnelUnreachable("timeout");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}

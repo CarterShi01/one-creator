@@ -16,7 +16,7 @@ import { CommandPalette } from "./CommandPalette";
 import { ChatRail } from "./ChatRail";
 import { useChatOpen } from "../chat";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
-import { CreateComposer } from "./CreateComposer";
+import { CreateComposer, type CreationKind } from "./CreateComposer";
 import { deriveDomainAttention } from "../attention";
 import { useSnapshot } from "../useSnapshot";
 import { useTheme } from "../theme";
@@ -31,7 +31,6 @@ import {
   type ResourceObjectRef,
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
-import type { CreationKind } from "../../../contract/creation";
 import { selectWorkSource, taskForLegacyRun } from "../work-source";
 import { linkMessagesToWorkItems } from "../message-links";
 import { executeUiAction } from "../actions/registry";

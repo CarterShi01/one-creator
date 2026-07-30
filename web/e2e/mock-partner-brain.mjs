@@ -1,6 +1,10 @@
 import { createServer } from "node:http";
 
 const port = Number(process.env.OC_MOCK_BRAIN_PORT ?? 5312);
+const botTools = [
+  "area_upsert", "context_read", "goal_upsert", "memory_write", "profile_ask",
+  "project_upsert", "record_append", "task_send", "team_upsert",
+];
 
 const status = (ok = true) => ({ ok, fetched_at: "2026-07-28T12:00:00Z", error: null });
 const snapshot = {
@@ -122,6 +126,21 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/cockpit/snapshot") {
     response.writeHead(200, { "content-type": "application/json" });
     return response.end(JSON.stringify(snapshot));
+  }
+  if (url.pathname === "/mcp" && request.method === "POST") {
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    const rpc = JSON.parse(raw);
+    response.writeHead(200, { "content-type": "application/json" });
+    if (rpc.method === "tools/list") {
+      return response.end(JSON.stringify({
+        jsonrpc: "2.0", id: rpc.id,
+        result: { tools: botTools.map((name) => ({ name, inputSchema: { type: "object" } })) },
+      }));
+    }
+    return response.end(JSON.stringify({
+      jsonrpc: "2.0", id: rpc.id, error: { code: -32601, message: "tool unavailable in partner fixture" },
+    }));
   }
   if (url.pathname === "/v1/chat/completions" && request.method === "POST") {
     let raw = "";

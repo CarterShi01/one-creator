@@ -141,7 +141,7 @@ test("意图栏派任务模式", async ({ page }) => {
     localStorage.setItem("oc-cockpit:chat-open:v1", "1");
   });
   await page.goto("/?v=map&kind=projects");
-  await page.getByRole("radio", { name: "派执行卡" }).click();
+  await page.getByRole("radio", { name: "创建工作项" }).click();
   await settle(page);
   await expect(page).toHaveScreenshot("intent-rail-delegate-light.png", {
     mask: volatile(page),
@@ -176,13 +176,12 @@ test("桌面新建工作项表单", async ({ page }) => {
   });
 });
 
-test("手机 AI 引导创建", async ({ page }) => {
+test("手机新建工作项表单", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/?v=runs");
   await page.getByRole("button", { name: "新建工作项" }).click();
-  await page.getByRole("radio", { name: "AI 引导" }).click();
   await settle(page);
-  await expect(page).toHaveScreenshot("create-guided-mobile.png", {
+  await expect(page).toHaveScreenshot("create-work-item-mobile.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

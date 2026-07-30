@@ -19,3 +19,4 @@ web-dist/
 
 # tailscale sidecar 的状态目录,含节点私钥
 tailscale-state/
+tailscale-panel-state/

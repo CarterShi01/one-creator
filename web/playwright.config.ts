@@ -52,7 +52,9 @@ export default defineConfig({
     //    而报的是"webServer 启动超时",完全看不出是双栈问题。
     command: "npm run dev:vite -- --port 5199 --strictPort --host 127.0.0.1",
     url: "http://127.0.0.1:5199",
-    reuseExistingServer: !process.env.CI,
+    // 5199 是自动化专用端口。复用会把另一个 worktree 的旧 Vite 当成当前代码，
+    // 产生“测试通过/失败但测的不是本树”这种最危险的假反馈；占用就显式失败。
+    reuseExistingServer: false,
     timeout: 60_000,
     env: { VITE_OC_OFFLINE: "1" },
   },

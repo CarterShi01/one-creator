@@ -3,36 +3,21 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
 import { buildTasks } from "./tasks.js";
-import { ask, consultForMode, contextFor, estimateTokens, jumpsFor, parseTriage } from "./ask.js";
-import { acceptAskMode, selftest as consultSelftest } from "./consult.js";
-import { parseInteractionCandidate, parseRunCandidate } from "./interaction.js";
+import { selftest as consultSelftest } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
-import { runReceiptFromResult, runToolCall } from "./run-tool.js";
 import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
-import {
-  PROJECT_CREATION_PROMPT,
-  WORK_ITEM_CREATION_PROMPT,
-  acceptCreationStepRequest,
-  acceptProjectCreate,
-  compileCreationStep,
-  creationStepNeedsModel,
-  nextCreationStep,
-  parseCreationPatch,
-  sanitizeCreationDraft,
-} from "./creation.js";
+import { acceptProjectCreate } from "./project-create.js";
 import {
   acceptRecordSource,
   answerRecord,
-  changeRecord,
   intentRecord,
   persistRecord,
-  runRecord,
   signRecordRetry,
   verifyRecordRetry,
 } from "./records.js";
 import { accept as acceptIntent } from "./intents.js";
-import { createAskQuota } from "./quota.js";
+import { createBotQuota } from "./quota.js";
 import {
   authenticatePrincipal,
   issuePrincipalSession,
@@ -58,8 +43,14 @@ import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
 import { searchSemanticCatalog } from "./semantic/search.js";
 import { toSemanticBundle } from "./semantic/to-prompt.js";
-import { extractDynamicContextRefs } from "./context/client.js";
-import { proposeUiActions } from "./bot/ui-action.js";
+import { contextFor, jumpsFor } from "./bot/context.js";
+import { completeChat } from "./bot/provider.js";
+import { BOT_TOOLS, toolsForAudience } from "./bot/tools/registry.js";
+import { BotRunStore } from "./bot/run-store.js";
+import { BotOrchestrator } from "./bot/orchestrator.js";
+import { compileToolManifest } from "./bot/manifest.js";
+import { parseToolNames } from "./tunnel.js";
+import { validateToolArguments } from "./bot/schema.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -119,47 +110,67 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-check("token 估算:中文与 ASCII 都返回正数", estimateTokens("目标 Goal") > 0);
-check("正文引用:只提取闭集稳定 ref 并去重",
-  JSON.stringify(extractDynamicContextRefs(
-    "读 memory://project/one-creator 和 artifact://task-1/report；再读 memory://project/one-creator，不读 https://evil.test/x",
-  )) === JSON.stringify(["memory://project/one-creator", "artifact://task-1/report"]));
+check("Tool Registry:9 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 9
+  && new Set(BOT_TOOLS.map((tool) => tool.id)).size === BOT_TOOLS.length);
+check("Tool Registry:Partner 构造式排除声明、派发、私域咨询与基建管理",
+  toolsForAudience("partner").every((tool) => tool.audiences.includes("partner"))
+  && toolsForAudience("partner").every((tool) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(tool.id)));
+const listedTools = parseToolNames({ result: { tools: [
+  { name: "context_read" }, { name: "task_send" }, { name: "profile_ask" },
+] } });
+check("Tool Manifest:与 MCP tools/list 求交，缺依赖的 composite 不提供给模型",
+  compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate", 8, listedTools)
+    .some((tool) => tool.id === "workitem.create")
+  && !compileToolManifest(founderSemantic, "founder", "更新目标", { view: "goals" }, "change", 8, listedTools)
+    .some((tool) => tool.id === "declaration.upsert"));
+check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed",
+  validateToolArguments(BOT_TOOLS[0].inputSchema, { view: "records", javascript: "alert(1)" })
+    === "arguments.javascript:unknown_property"
+  && validateToolArguments(BOT_TOOLS[4].inputSchema, { refs: [] }) === "arguments.refs:too_few_items");
 {
-  const scopedProject: CockpitSnapshot = {
-    ...snap,
-    projects: [{ key: "os", label: "OS", projects: [{
-      slug: "one-creator", title: "One-Creator", category: "os", substrate: "t2",
-      running: 0, blocked: 0, ready: 0,
-      memory_ref: { label: "项目记忆", href: "memory://one-creator" },
-    }] }],
-  };
-  check("正文引用:项目对象页自然语言推导已裁剪 memory_ref",
-    extractDynamicContextRefs("总结这份项目记忆", scopedProject,
-      { view: "projects", selection: "project:one-creator" })[0] === "memory://one-creator");
-  const taskBase = snap.tasks?.[0];
-  const taskWithArtifact = taskBase ? {
-    ...taskBase,
-    artifacts: [{ label: "Artifact body", href: `artifact://${taskBase.id}/report` }],
-  } : null;
-  const artifactSnapshot: CockpitSnapshot = taskWithArtifact ? { ...snap, tasks: [taskWithArtifact] } : snap;
-  check("正文引用:Task 详情自然语言推导已裁剪 Artifact refs",
-    taskWithArtifact == null || extractDynamicContextRefs("展开交付物正文", artifactSnapshot,
-      { view: "task", selection: taskWithArtifact.id }).includes(taskWithArtifact.artifacts[0].href));
+  const { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } = await import("./bot/input.js");
+  check("BotRun HTTP 输入:对象 question、额外 Observation 字段和未知 decision fail-closed",
+    !acceptBotRunCreate({ question: { text: "伪装" } }, 500).ok
+    && !acceptBotObservation({ call_id: "call-1", state: "succeeded", observation: "ok", extra: true }).ok
+    && !acceptBotDecision({ call_id: "call-1", decision: "later" }).ok);
 }
-check("UI Action:普通解释不产生页面动作",
-  proposeUiActions("项目和目标有什么区别", { kind: "founder", id: "founder" }).length === 0);
 {
-  const proposal = proposeUiActions("带我去记录页", { kind: "founder", id: "founder" })[0];
-  check("UI Action:Founder 导航意图编译成闭集 view",
-    proposal?.call.id === "ui.navigate" && proposal.call.params.view === "records");
+  const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+  const { executeBotTool } = await import("./bot/router.js");
+  const result = await executeBotTool(
+    BOT_TOOLS.find((tool) => tool.id === "infra.manage")!,
+    { call_id: "infra-call", id: "infra.manage", arguments: {
+      infra_ref: "infra:core-host", verbatim: "更新恢复声明",
+    } },
+    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
+    { callBrain: async (tool, args) => { calls.push({ tool, args }); return { ok: true }; } },
+  );
+  const called = calls[0];
+  check("Tool Router:typed Infra ref 归一化为 profile scope 与单前缀 Receipt",
+    called?.tool === "profile_ask"
+    && (called.args.scope as { infra?: string }).infra === "core-host"
+    && result.state === "succeeded"
+    && (result.receipt as { target?: string }).target === "infra://core-host");
+
+  const contextResult = await executeBotTool(
+    BOT_TOOLS.find((tool) => tool.id === "context.read")!,
+    { call_id: "context-call", id: "context.read", arguments: { refs: ["memory://one-creator"] } },
+    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
+    { callBrain: async () => ({ ok: true, items: [
+      { ref: "memory://one-creator", content: "private body" },
+      { ref: "artifact://missing", error: "not_found" },
+    ] }) },
+  );
+  const contextRecord = answerRecord("bot-context", {
+    answer: "结论", jumps: [], tool_refs: contextResult.state === "succeeded" ? contextResult.refs : [],
+  }, snap.generated_at);
+  check("Tool Router:正文只贡献成功 authority ref，Record 不复制 body/失败 ref",
+    contextResult.state === "succeeded"
+    && JSON.stringify(contextResult.refs) === JSON.stringify(["memory://one-creator"])
+    && contextRecord.evidence_refs.includes("memory://one-creator")
+    && !JSON.stringify(contextRecord).includes("private body")
+    && !JSON.stringify(contextRecord).includes("artifact://missing"));
 }
-check("UI Action:typed object 只产生 select-object",
-  proposeUiActions("打开 project:one-creator", { kind: "founder", id: "founder" })[0]?.call.id === "ui.select-object");
-check("UI Action:Partner 不能被导航到私域 Team",
-  proposeUiActions("带我去团队页", { kind: "partner", id: "partner", projects: ["one-creator"] }).length === 0);
-check("UI Action:Partner 仅可打开项目对象",
-  proposeUiActions("打开 goal:first-3-users", { kind: "partner", id: "partner", projects: ["one-creator"] }).length === 0
-  && proposeUiActions("打开 project:one-creator", { kind: "partner", id: "partner", projects: ["one-creator"] }).length === 1);
 
 // P6 partner projection: authorization is server-side construction, never frontend hiding.
 {
@@ -349,33 +360,6 @@ if (raw.tasks?.length) {
   const result = workItemResult({ ok: true, task: { id: "opaque-task-id", status: { state: "TASK_STATE_SUBMITTED" } } });
   check("WorkItem:只向 Web 返回 opaque id 与状态", result.ok && result.value.id === "opaque-task-id");
 
-  const initial = nextCreationStep(creationSnapshot, "work-item", {});
-  check("创建助手:WorkItem 从最小标题问题开始",
-    initial.ok && initial.value.type === "creation_question" && initial.value.question.field === "title");
-  check("创建助手:WorkItem 专用 prompt 明示不是 HermesCard",
-    WORK_ITEM_CREATION_PROMPT.includes("不是 HermesCard") && WORK_ITEM_CREATION_PROMPT.includes("backendRef"));
-  check("创建助手:模型不能注入执行字段",
-    !parseCreationPatch('{"patch":{"backendRef":"infra://hermes-kanban"}}', "work-item").ok);
-  check("创建助手:公网请求多余字段显式拒绝",
-    !acceptCreationStepRequest({ kind: "work-item", message: "create", backendRef: "infra://hermes-kanban" }).ok);
-  check("创建助手:未知项目不会进入结构化状态",
-    !sanitizeCreationDraft(creationSnapshot, "work-item", { project_ref: "project://unknown" }).ok);
-
-  const selectedProject = await compileCreationStep(creationSnapshot, {
-    kind: "work-item",
-    draft: { title: draft.title, objective: draft.objective },
-    field: "project_ref",
-    answer: "project://one-creator",
-  });
-  check("创建助手:受控选项轮不调用 LLM 也能推进",
-    selectedProject.ok
-    && selectedProject.value.type === "creation_question"
-    && "project_ref" in selectedProject.value.draft
-    && selectedProject.value.draft.project_ref === "project://one-creator");
-  check("创建助手:只有自由文本轮消耗 LLM",
-    !creationStepNeedsModel({ kind: "work-item", field: "project_ref", answer: "project://one-creator" })
-    && creationStepNeedsModel({ kind: "work-item", field: "title", answer: "A title" }));
-
   const projectDraft = {
     slug: "new-project",
     title: "New Project",
@@ -384,18 +368,16 @@ if (raw.tasks?.length) {
     category: "lab",
     goals: [],
   };
-  const projectStep = nextCreationStep(creationSnapshot, "project", projectDraft);
-  check("创建助手:Project 完整草案可到确认态",
-    projectStep.ok && projectStep.value.type === "creation_ready");
   const acceptedProject = acceptProjectCreate(creationSnapshot, projectDraft);
-  check("创建助手:Project create wrapper 产出既有 project intent",
+  check("Project create wrapper:产出既有 project intent",
     acceptedProject.ok && acceptedProject.value.target === "project" && acceptedProject.value.slug === "new-project");
-  check("创建助手:Project 新建入口拒绝覆盖已有 slug",
+  check("Project create wrapper:拒绝覆盖已有 slug",
     !acceptProjectCreate(creationSnapshot, { ...projectDraft, slug: "one-creator" }).ok);
-  check("创建助手:Project prompt 复用 project_upsert 且禁 exposure",
-    PROJECT_CREATION_PROMPT.includes("project_upsert") && PROJECT_CREATION_PROMPT.includes("exposure"));
-  check("创建助手:模型不能注入 Project 控制器",
-    !parseCreationPatch('{"patch":{"exposure":"public"}}', "project").ok);
+  check("Project create wrapper:拒绝未知字段与控制器",
+    !acceptProjectCreate(creationSnapshot, { ...projectDraft, exposure: "public" }).ok);
+  check("Project create wrapper:拒绝未知 Area 与 Goal",
+    !acceptProjectCreate(creationSnapshot, { ...projectDraft, area: "unknown" }).ok
+    && !acceptProjectCreate(creationSnapshot, { ...projectDraft, goals: ["unknown"] }).ok);
 }
 {
   const runs = buildRuns({
@@ -675,57 +657,27 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
 {
   const secret = Buffer.alloc(32, 7);
   const answer = answerRecord(
-    "ask-001",
-    { answer: "结论", jumps: [{ label: "旧 action", href: "不是语义引用" }], sources_used: ["projects"], consulted: { profile: "project-learner", task: "review" } },
+    "bot-001",
+    { answer: "结论", jumps: [], semantic_refs: goalBundle.refs.filter((ref) => ref.id === "concept.goal.goal") },
     snap.generated_at,
     { view: "projects", selection: "one-creator" },
     "2026-07-28T10:00:00+08:00",
   );
-  check("Records:咨询回答只存 profile 证据与上下文引用",
+  check("Records:BotRun 回答只存快照、语义证据与上下文引用",
     answer.target_refs[0] === "cockpit://projects/one-creator"
-    && answer.evidence_refs[0] === "profile://project-learner/review"
-    && answer.evidence_refs.length === 1
+    && answer.evidence_refs.includes(`snapshot://${snap.generated_at}`)
+    && answer.evidence_refs.includes("semantic://concept.goal.goal")
     && !("body" in answer));
-
-  const managed = answerRecord(
-    "manage-001",
-    { answer: "已修改", jumps: [], sources_used: ["infra"], consulted: { profile: "infra-manager", task: "manage" } },
-    snap.generated_at,
-    { view: "infra", selection: "infra:core-host" },
-    "2026-07-29T00:00:00Z",
+  const mutation = intentRecord(
+    { id: "it-1", target: "goal", op: "upsert", slug: "north-star", scope: "project", content: "why",
+      title: null, category: null, division: null, area: "venture", submitted_at: "2026-07-28T10:01:00+08:00" },
+    [{ href: "repo://one-creator/goal/core/goals.yaml" }],
   );
-  check("Records:直接管理记为 change/applied 而非只读 answer",
-    managed.type === "change"
-    && managed.outcome === "applied"
-    && managed.actor === "infra-manager"
-    && managed.evidence_refs[0] === "profile://infra-manager/manage");
-
-  const command = {
-    id: "cmd-20260728-abcdefgh", utterance: "更新目标", kind: "declare" as const,
-    context: [], route: "intent" as const, requires_confirmation: true,
-  };
-  const change = changeRecord({
-    type: "change_receipt", command, intent_id: "it-1", target: "goal", slug: "north-star",
-    state: "applied", applied_at: "2026-07-28T10:01:00+08:00",
-    proposal: { target: "goal", content: "why" }, result: { private: "must-not-copy" },
-    evidence: [{ label: "goal", href: "repo://one-creator/goal/core/goals.yaml" }],
-  });
-  check("Records:变更回执不复制 result", change.target_refs[0] === "goal://north-star" && !("result" in change));
-
-  const runCommand = { ...command, kind: "delegate" as const, route: "run" as const };
-  const run = runRecord({
-    type: "run_receipt", command: runCommand, state: "staged", project: "one-creator", card_ids: [7],
-    plan: { mode: "single-card", project: "one-creator", title: "t", assignee: "dev", body: "b", success: ["s"], constraints: [] },
-    staged_at: "2026-07-28T10:02:00+08:00", result: { private: "must-not-copy" },
-    evidence: [{ label: "card", href: "kanban://one-creator/7" }],
-  });
-  check("Records:Run 回执只指向 project/card", run.target_refs[0] === "project://one-creator" && run.evidence_refs[0] === "kanban://one-creator/7");
-
-  const recorded = await persistRecord(change, secret, async () => ({ ok: true, ref: "records://cmd-20260728-abcdefgh" }));
+  const recorded = await persistRecord(mutation, secret, async () => ({ ok: true, ref: "records://it-1" }));
   check("Records:私域确认稳定 ref 才算 recorded", recorded.state === "recorded");
-  const pending = await persistRecord(change, secret, async () => { throw new Error("brain unavailable"); });
+  const pending = await persistRecord(mutation, secret, async () => { throw new Error("brain unavailable"); });
   check("Records:索引失败返回同 ID 可重试,不改业务结果",
-    pending.state === "pending" && pending.receipt_id === change.receipt_id && pending.detail === "brain unavailable");
+    pending.state === "pending" && pending.receipt_id === mutation.receipt_id && pending.detail === "brain unavailable");
   if (pending.state === "pending") {
     check("Records:重试 token 绑定精确 record",
       verifyRecordRetry(secret, pending.retry_token, pending.record)
@@ -749,7 +701,7 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
 
 // 配额闸:用假时钟测,不靠 sleep —— 靠等的测试最后都会被人删掉。
 {
-  const q = createAskQuota({ perIdentityPerMinute: 2, globalPerDay: 3 });
+  const q = createBotQuota({ perIdentityPerMinute: 2, globalPerDay: 3 });
   const t0 = 1_000_000;
   check("配额:额度内放行", q.take("a", t0).ok && q.take("a", t0 + 1).ok);
 
@@ -820,13 +772,14 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   check("节流:登录成功即清零", th.blockedFor("ip-c", t1 + 1) === 0);
 }
 
-// ask 全链路:本地 stub 顶替 LLM,验请求形状 + 空答案分支,不需要任何真实凭据。
+// Native Function Calling 全链路:本地 stub 顶替 LLM,不需要真实凭据。
 {
   const seen: { auth?: string; body?: Record<string, unknown> } = {};
   let reply = "先看 critical 那条,证据在快照里。";
   let providerUsage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | undefined = {
     prompt_tokens: 321, completion_tokens: 23, total_tokens: 344,
   };
+  let toolReply: { name: string; arguments: string } | undefined;
 
   const stub = createServer((req, res) => {
     let raw = "";
@@ -835,7 +788,12 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
       seen.auth = req.headers.authorization;
       seen.body = JSON.parse(raw) as Record<string, unknown>;
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content: reply } }], ...(providerUsage ? { usage: providerUsage } : {}) }));
+      res.end(JSON.stringify({
+        choices: [{ message: toolReply
+          ? { content: null, tool_calls: [{ id: "call-1", type: "function", function: toolReply }] }
+          : { content: reply } }],
+        ...(providerUsage ? { usage: providerUsage } : {}),
+      }));
     });
   });
 
@@ -847,53 +805,106 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   config.llm.apiKey = "stub-key-not-a-real-credential";
 
   try {
-    const semantic = toSemanticBundle(searchSemanticCatalog(founderSemantic, "现在最该处理什么?", { view: "home" }));
-    const dynamic = {
-      refs: [{ ref: "memory://project/one-creator", content_type: "text/markdown" }],
-      prompt: "# 动态正文上下文\n<<<DYNAMIC_CONTEXT\nprivate body only in current prompt\nDYNAMIC_CONTEXT\n<<<END_DYNAMIC_CONTEXT>>>",
-    };
-    const out = await ask(snap, "现在最该处理什么?", undefined, { view: "home" }, "snapshot", semantic, dynamic);
-    check("ask:返回非空答案", out.answer === reply);
-    check("ask:带上 Bearer 凭据", seen.auth === "Bearer stub-key-not-a-real-credential");
-    check("ask:设了 max_tokens(成本闸)", seen.body?.max_tokens === config.llm.maxAnswerTokens);
-    check("ask:不开流式(契约是一次性 JSON)", seen.body?.stream === false);
-    check("ask:sources_used 只列活着的源", out.sources_used.every((k) => snap.sources[k]?.ok));
-    check("ask:返回语义来源与目录 revision",
-      (out.semantic_refs?.length ?? 0) > 0 && out.catalog_revision === founderSemantic.revision);
-    const sent = JSON.stringify(seen.body?.messages ?? []);
-    check("ask:本地语义卡进入 prompt", sent.includes("系统语义说明书") && sent.includes("surface.cockpit.home"));
-    check("ask:授权动态正文只进入当前 prompt", sent.includes("private body only in current prompt"));
-    check("ask:浏览器只收正文 provenance,不收 body",
-      out.dynamic_context?.[0]?.ref === "memory://project/one-creator"
-      && !JSON.stringify(out.dynamic_context).includes("private body only"));
-    check("ask:Record 保持 metadata-only",
-      !JSON.stringify(answerRecord("ask-dynamic", out, snap.generated_at)).includes("private body only"));
-    check("ask:优先使用 provider token usage",
-      out.llm_usage?.source === "provider" && out.llm_usage.total_tokens === 344 && out.llm_usage.calls === 1);
+    const textResult = await completeChat({
+      messages: [{ role: "system", content: "只基于输入回答" }, { role: "user", content: "现在最该处理什么?" }],
+      maxTokens: config.llm.maxAnswerTokens,
+    });
+    check("provider:返回非空文本", textResult.type === "message" && textResult.content === reply);
+    check("provider:带上 Bearer 凭据", seen.auth === "Bearer stub-key-not-a-real-credential");
+    check("provider:设了 max_tokens(成本闸)", seen.body?.max_tokens === config.llm.maxAnswerTokens);
+    check("provider:不开流式", seen.body?.stream === false);
+    check("provider:优先使用供应商 token usage",
+      textResult.usage.source === "provider" && textResult.usage.total_tokens === 344);
 
     providerUsage = undefined;
     reply = "估算 usage 的回答";
-    const estimated = await ask(snap, "估算这次 token", undefined, undefined, "snapshot", semantic);
-    check("ask:provider 不回 usage 时明确标 estimated",
-      estimated.llm_usage?.source === "estimated" && (estimated.llm_usage.total_tokens ?? 0) > 0);
+    const estimated = await completeChat({ messages: [{ role: "user", content: "估算这次 token" }], maxTokens: 100 });
+    check("provider:不回 usage 时明确标 estimated",
+      estimated.usage.source === "estimated" && estimated.usage.total_tokens > 0);
+
+    toolReply = { name: "oc_ui_navigate", arguments: '{"view":"records"}' };
+    const toolResult = await completeChat({
+      messages: [{ role: "system", content: "选择一个页面工具" }, { role: "user", content: "带我去记录" }],
+      tools: [BOT_TOOLS[0]],
+      maxTokens: 200,
+    });
+    check("provider:发送原生 tools + tool_choice",
+      Array.isArray(seen.body?.tools) && seen.body?.tool_choice === "auto");
+    check("provider:tool_calls 映射回内部稳定 ID 与对象参数",
+      toolResult.type === "tool_calls"
+      && toolResult.calls[0]?.id === "ui.navigate"
+      && toolResult.calls[0]?.arguments.view === "records");
+
+    const runStore = new BotRunStore();
+    const orchestrator = new BotOrchestrator(runStore, {
+      callBrain: async () => { throw new Error("UI-only run must not call Brain"); },
+    });
+    const founder = { kind: "founder" as const, id: "founder" };
+    const uiRun = await orchestrator.create({
+      question: "带我去记录",
+      context: { view: "home" },
+      intent: "ask",
+    }, founder, snap, founderSemantic);
+    check("BotRun:UI tool call 后停在 awaiting_observation 且 Effect 不在 Panel 假执行",
+      uiRun.state === "awaiting_observation"
+      && uiRun.pending?.call.id === "ui.navigate"
+      && uiRun.pending.call.arguments.view === "records");
+    toolReply = undefined;
+    reply = "已经根据页面 observation 完成导航。";
+    const observed = await orchestrator.observe(uiRun.id, founder, {
+      call_id: uiRun.pending!.call.call_id,
+      state: "succeeded",
+      observation: "已进入 records",
+    });
+    check("BotRun:Observation 回灌后模型产最终回答",
+      observed?.state === "succeeded" && observed.answer?.text === reply);
+
+    toolReply = { name: "oc_declaration_upsert", arguments: '{"target":"goal","slug":"g","content":"why"}' };
+    const writeRun = await orchestrator.create({
+      question: "更新目标 g",
+      context: { view: "goals" },
+      intent: "change",
+    }, founder, snap, founderSemantic);
+    check("BotRun:preview 写工具停在人 decision 边界",
+      writeRun.state === "awaiting_decision" && writeRun.pending?.call.id === "declaration.upsert");
+    toolReply = undefined;
+    reply = "已按你的决定取消，没有写入。";
+    const rejected = await orchestrator.decide(writeRun.id, founder, {
+      call_id: writeRun.pending!.call.call_id,
+      decision: "reject",
+    });
+    check("BotRun:拒绝写入后把真实结果回灌模型",
+      rejected?.state === "succeeded" && rejected.answer?.text === reply);
+    orchestrator.compact(writeRun.id, founder);
+    const compacted = runStore.get(writeRun.id, "founder:founder");
+    check("BotRun:终态清除正文、快照、Manifest 与 provider messages",
+      compacted != null
+      && compacted.snapshot === undefined
+      && compacted.semantic === undefined
+      && compacted.tools === undefined
+      && compacted.messages === undefined);
+    check("BotRun:TTL sweep 清理终态短期状态",
+      runStore.sweep(Date.parse(rejected!.expires_at) + 1) >= 1
+      && orchestrator.get(writeRun.id, founder) === null);
+    toolReply = undefined;
 
     reply = "   ";
     let threw = false;
     try {
-      await ask(snap, "再问一次");
+      await completeChat({ messages: [{ role: "user", content: "再问一次" }], maxTokens: 100 });
     } catch {
       threw = true;
     }
-    check("ask:空答案要报错而非静默返回空", threw);
+    check("provider:空答案要报错而非静默返回空", threw);
 
     config.llm.apiKey = "";
     let noKeyThrew = false;
     try {
-      await ask(snap, "没配 key 呢");
+      await completeChat({ messages: [{ role: "user", content: "没配 key呢" }], maxTokens: 100 });
     } catch {
       noKeyThrew = true;
     }
-    check("ask:未配 key 时明确失败(前端才好走兜底)", noKeyThrew);
+    check("provider:未配 key 时明确失败", noKeyThrew);
   } finally {
     config.llm.baseUrl = saved.baseUrl;
     config.llm.apiKey = saved.apiKey;
@@ -903,181 +914,7 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   }
 }
 
-// ── 分诊(ADR 0075)—— ★ 这里每一条都是**安全性质**,不是功能。
-//    分诊器的输出是 LLM 产的 = **不可信输入**。它可能是散文、可能带围栏、
-//    可能编一个不存在的 profile。任何一步失败都必须**降级为直答**而不是报错 ——
-//    分诊选错的最坏后果是“答得浅”,让用户看到 500 比答得浅更糟。
-check("分诊:direct 路线返回 null", parseTriage('{"route":"direct"}') === null);
-check("分诊:散文降级为直答", parseTriage("我觉得应该问问 project-learner") === null);
-check("分诊:半个 JSON 降级为直答", parseTriage('{"route":"consult"') === null);
-check("分诊:空串降级为直答", parseTriage("") === null);
-check(
-  "分诊:容忍 ```json 围栏(模型最常见的多嘴)",
-  parseTriage('```json\n{"route":"consult","profile":"project-learner","task":"review"}\n```')
-    ?.profile === "project-learner",
-);
-check(
-  "★ 分诊:LLM 编的 profile 过不了闸 → 降级为直答(不给它开后门)",
-  parseTriage('{"route":"consult","profile":"cto","task":"review"}') === null,
-);
-check(
-  "★ 分诊:LLM 不能把普通问答升级成 infra-manager 写操作",
-  parseTriage('{"route":"consult","profile":"infra-manager","task":"manage"}') === null,
-);
-check(
-  "★ 分诊:LLM 编的 scope 路径穿越 → 降级为直答",
-  parseTriage('{"route":"consult","profile":"project-learner","task":"review","scope":{"project":"../../etc/passwd"}}') === null,
-);
-check(
-  "分诊:合法 consult 真的通过",
-  parseTriage('{"route":"consult","profile":"team-consult","task":"explain","scope":{"goal":"venture"}}')
-    ?.task === "explain",
-);
-
 check("consult 早失败闸自检", consultSelftest());
-check("咨询模式:缺省为 auto", acceptAskMode(undefined) === "auto");
-check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") === null);
-{
-  const explicit = consultForMode("project-review", "检查这个项目", { view: "projects", selection: "project:one-creator" });
-  check(
-    "显式项目复盘:typed 对象解包成真实 project slug",
-    explicit?.profile === "project-learner"
-      && explicit.task === "review"
-      && explicit.scope?.project === "one-creator"
-      && explicit.verbatim === "检查这个项目",
-  );
-  const team = consultForMode("team-consult", "谁适合做", { view: "team" });
-  check("显式团队咨询:固定零写 profile", team?.profile === "team-consult" && team.task === "explain");
-  const infra = consultForMode(
-    "infra-manage", "把这台机器标为离线", { view: "infra", selection: "infra:core-host" });
-  check(
-    "显式基建管理:固定写 profile + typed Infra scope",
-    infra?.profile === "infra-manager"
-      && infra.task === "manage"
-      && infra.scope?.infra === "core-host"
-      && infra.verbatim === "把这台机器标为离线",
-  );
-}
-
-// ── P3 交互编译:LLM JSON 是不可信输入,必须重新走 intent 白名单。──────────────
-{
-  const goal = snap.goals[0];
-  const good = parseInteractionCandidate(
-    JSON.stringify({
-      type: "change",
-      target: "goal",
-      slug: goal?.slug ?? "first-3-users",
-      content: "验证本季目标",
-      area: goal?.area ?? "venture",
-      horizon: "2026-Q4",
-      success: ["拿到真实证据"],
-    }),
-    snap,
-    "更新这个目标",
-    { view: "goals", selection: `goal:${goal?.slug ?? "first-3-users"}` },
-  );
-  check("交互编译:合法 goal 生成待确认草案", good.type === "change_draft" && good.command.requires_confirmation);
-  check(
-    "交互编译:typed 对象生成显式 goal ContextRef",
-    good.type === "change_draft"
-      && good.command.context.some((ref) => ref.kind === "goal" && ref.id === (goal?.slug ?? "first-3-users")),
-  );
-  check(
-    "交互编译:既有目标只做 read-model 可知的 diff",
-    good.type === "change_draft" && ["update", "create"].includes(good.preview.mode),
-  );
-
-  const readonly = parseInteractionCandidate(
-    JSON.stringify({ type: "change", target: "area", slug: "venture", content: "不该执行", budget: 99 }),
-    snap,
-    "把创业配额改成 99",
-  );
-  check(
-    "★ 交互编译:budget 明确拒绝,不静默忽略",
-    readonly.type === "rejected" && readonly.fields?.includes("budget") === true,
-  );
-
-  const missing = parseInteractionCandidate(
-    JSON.stringify({ type: "change", target: "memory", content: "记住这条" }),
-    snap,
-    "记住这条",
-  );
-  check("交互编译:缺 slug 只追问,不猜项目", missing.type === "clarify" && missing.missing.includes("slug"));
-
-  const extra = parseInteractionCandidate(
-    JSON.stringify({ type: "change", target: "memory", slug: "one-creator", content: "x", execute: true }),
-    snap,
-    "记住并执行",
-  );
-  check("★ 交互编译:未知字段拒绝,不给 LLM 扩协议", extra.type === "rejected");
-
-  const wrongType = parseInteractionCandidate(
-    JSON.stringify({ type: "answer", target: "memory", slug: "one-creator", content: "x" }),
-    snap,
-    "记住",
-  );
-  check("★ 交互编译:只有 change/clarify 能进声明路径", wrongType.type === "rejected");
-
-  const badSuccess = parseInteractionCandidate(
-    JSON.stringify({ type: "change", target: "goal", slug: "new-goal", content: "why", area: "venture", horizon: "2026-Q4", success: "完成" }),
-    snap,
-    "建目标",
-  );
-  check("★ 交互编译:success 非数组明确拒绝,不静默丢字段", badSuccess.type === "rejected");
-
-  const thinGoal = parseInteractionCandidate(
-    JSON.stringify({ type: "change", target: "goal", slug: "new-goal", content: "why", area: "venture" }),
-    snap,
-    "建目标",
-  );
-  check(
-    "新目标缺 horizon/success 必须追问,不借私域 TODO 占位",
-    thinGoal.type === "clarify" && thinGoal.missing.includes("horizon") && thinGoal.missing.includes("success"),
-  );
-
-  const thinArea = parseInteractionCandidate(
-    JSON.stringify({ type: "change", target: "area", slug: "new-area", content: "why" }),
-    snap,
-    "建领域",
-  );
-  check(
-    "新领域缺 standard/objects 必须追问,不借私域占位",
-    thinArea.type === "clarify" && thinArea.missing.includes("standard") && thinArea.missing.includes("objects"),
-  );
-
-  const badAreaRef = parseInteractionCandidate(
-    JSON.stringify({
-      type: "change",
-      target: "goal",
-      slug: "new-goal",
-      content: "why",
-      area: "not-an-active-area",
-      horizon: "2026-Q4",
-      success: ["done"],
-    }),
-    {
-      ...snap,
-      areas: [{
-        slug: "venture",
-        title: "创业变现",
-        why: "验证真实价值",
-        standard: "每季有外部验证",
-        budget: 50,
-        actual_share: null,
-        mismatch: null,
-        level: null,
-        status: "active",
-        objects: ["Opportunity"],
-        objects_backed: true,
-        goals: [],
-        projects: [],
-      }],
-    },
-    "建目标",
-  );
-  check("交互编译:无效 area 在公网早失败,私域仍保留二次校验", badAreaRef.type === "rejected");
-}
-
 {
   const secret = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
   const command = { id: "cmd-1", kind: "declare", route: "intent" };
@@ -1088,77 +925,6 @@ check("咨询模式:任意 profile 字符串进不来", acceptAskMode("cto") ===
     "★ 草案签名:浏览器改 proposal 后确认失败",
     !verifyInteractionSignature(secret, token, command, { ...proposal, slug: "other" }),
   );
-}
-
-// ── P4C 单卡派发:本地 LLM 只编译一个可独立验收交付物,复杂活路由 /work plan。────
-{
-  const runSnap: CockpitSnapshot = {
-    ...snap,
-    projects: [{ key: "amplifier", label: "放大器", projects: [{
-      slug: "one-creator", title: "One-Creator", category: "os", substrate: "t2",
-      running: 0, blocked: 0, ready: 0,
-    }] }],
-    team: {
-      ...snap.team,
-      portal: {
-        stats: { roles: 2, resources: 0, by_kind: [], marketplaces: 0 },
-        roster: [
-          { name: "dev", division: "engineering", hand: "claude-code", is_orchestrator: false,
-            does: "实现", resources: [], resource_count: 0 },
-          { name: "cto", division: "leadership", hand: "hermes", is_orchestrator: true,
-            does: "编排", resources: [], resource_count: 0 },
-        ],
-        resources: [], health: [],
-      },
-    },
-  };
-  const good = parseRunCandidate(JSON.stringify({
-    type: "run", mode: "single-card", project: "one-creator", title: "补 Runs 测试",
-    assignee: "dev", body: "实现并验证", success: ["测试通过"], constraints: ["不改状态机"],
-  }), runSnap, "让 dev 补 Runs 测试", { view: "projects", selection: "one-creator" });
-  check("单卡派发:已知项目/角色/验收 → 待确认 run_draft",
-    good.type === "run_draft" && good.command.route === "run" && good.command.requires_confirmation);
-
-  const missing = parseRunCandidate(JSON.stringify({
-    type: "run", mode: "single-card", project: "one-creator", title: "补测试",
-    assignee: "dev", body: "实现", constraints: [],
-  }), runSnap, "补测试");
-  check("单卡派发:缺 success 只追问,不造空验收", missing.type === "clarify" && missing.missing.includes("success"));
-
-  const multi = parseRunCandidate(JSON.stringify({
-    type: "run", mode: "single-card", project: "one-creator", title: "多步活", assignee: "dev",
-    body: "做完", success: ["完成"], constraints: [], steps: ["a", "b"],
-  }), runSnap, "做多步活");
-  check("★ 单卡派发:steps/depends_on 不能绕过成轻量编排", multi.type === "rejected");
-
-  const unknownRole = parseRunCandidate(JSON.stringify({
-    type: "run", mode: "single-card", project: "one-creator", title: "活", assignee: "invented-role",
-    body: "做", success: ["完成"], constraints: [],
-  }), runSnap, "派给不存在角色");
-  check("单卡派发:未知角色早失败", unknownRole.type === "rejected");
-
-  const routed = parseRunCandidate(JSON.stringify({
-    type: "route", destination: "work-plan", guide: "需要多个角色与依赖边",
-  }), runSnap, "完成跨前后端重构");
-  check("复杂任务只路由 /work plan,不直接落卡",
-    routed.type === "route" && routed.destination.href.startsWith("brain-mcp://work-plan"));
-
-  if (good.type === "run_draft") {
-    const call = runToolCall(good.plan);
-    const subtask = (call.args.subtasks as Record<string, unknown>[])[0];
-    check("单卡草案精确映射 team_commit(只有一张卡)",
-      call.tool === "team_commit"
-      && call.args.project === "one-creator"
-      && (call.args.subtasks as unknown[]).length === 1
-      && subtask.assignee === "dev");
-    const receipt = runReceiptFromResult(good.command, good.plan,
-      { staged: [{ id: 733, title: "补 Runs 测试" }] }, "2026-07-28T02:00:00Z");
-    check("team_commit 真实 staged id → RunReceipt + kanban 引用",
-      receipt.ok && receipt.receipt.card_ids[0] === 733
-      && receipt.receipt.evidence[0].href === "kanban://one-creator/733");
-    check("★ team_commit 没 staged card 不得显示成功",
-      !runReceiptFromResult(good.command, good.plan, { staged: [] }).ok);
-  }
 }
 
 // 五类 intent 必须翻译成**现有** brain-mcp 工具签名,不能在 panel 发明参数。

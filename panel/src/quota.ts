@@ -1,9 +1,8 @@
 /**
- * `/api/ask` 的配额闸 —— 这台公网机上**唯一会变成账单**的端点。
+ * BotRun 模型调用的配额闸。
  *
- * 为什么单独为 ask 做这件事:面板的只读端点被刷,代价是流量;ask 被刷,代价是钱。
- * ADR-0063 让 bot"只吃快照 + 公网就近 LLM",好处是不回连私域,**代价**是这台机上
- * 第一次出现了一把可计费凭据。准入 key 是发出去的、会泄漏的,所以必须有一道不依赖
+ * 面板的只读端点被刷,代价是流量；创建 BotRun 会调用公网 LLM，代价是钱。
+ * 这台机持有可计费凭据，准入 key 又可能泄漏，所以必须有一道不依赖
  * "key 没泄漏"这个假设的防线。
  *
  * 两道闸,各挡一种滥用:
@@ -48,11 +47,11 @@ const DAY_MS = 86_400_000;
  */
 const MAX_IDENTITIES = 1024;
 
-export interface AskQuota {
+export interface BotQuota {
   take(identity: string, now?: number): QuotaVerdict;
 }
 
-export function createAskQuota(limits: QuotaLimits): AskQuota {
+export function createBotQuota(limits: QuotaLimits): BotQuota {
   const perIdentity = new Map<string, Window>();
   const global: Window = { count: 0, startedAt: 0 };
 

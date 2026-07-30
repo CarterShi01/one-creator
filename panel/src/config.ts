@@ -76,18 +76,16 @@ export const config = {
   guardedElsewhere: principalLoginEnabled(login, partners),
 
   /**
-   * bot 底座(PLAN §5):**只吃 bus 快照 + 公网就近调用的 LLM**,不复用 Hermes persona、
-   * 不回连私域(ADR 0063)。
+  * BotRun provider：Panel 就近调用公网 LLM，Function 经专用 Brain surface 执行。
    */
   llm: {
     /**
      * 默认后端 = 腾讯 tokenhub 的 OpenAI 兼容层(2026-07-26 实测端到端跑通)。
      *
-     * 这台是**公网机、持自己的 key**(ADR 0063:bot 不回连私域,自然也不共用私域凭据),
-     * 所以没有必须跟私域 router 同源的理由 —— **谁通用谁**。
+    * 这台是公网机并持自己的 provider key；它与 Brain 内部模型路由相互独立。
      *
      * 换后端只改环境变量:只要对方的 `/chat/completions` 返回标准
-     * `choices[0].message.content`,`ask.ts` 零改动(已在换 provider 时实测)。
+    * 原生 `tools/tool_calls`；不支持 Function Calling 的 provider 不进入部署。
      *
      * ⚠️ 模型名要用**上游真名**,别用 router 里的 alias(`tc-code` 之类只在 router 内部有效)。
      * 该端点 `/models` 可查:`hy3` / `hy3-preview` / `kimi-k3` / `glm-5.2` / `kimi-k2.7-code` …
@@ -110,12 +108,11 @@ export const config = {
     maxAnswerTokens: envNum("OC_LLM_MAX_ANSWER_TOKENS", 700),
 
     /**
-     * `/api/ask` 的配额(见 `quota.ts`)。这是这台公网机上**唯一会变成账单**的端点 ——
-     * 只读端点被刷最多是流量,ask 被刷是钱。默认值按"一个创始人用"定,不是按多租户定。
+    * BotRun 模型调用配额(见 `quota.ts`)。默认值按一个 Founder 使用，不按多租户吞吐定。
      */
     quota: {
-      perIdentityPerMinute: envNum("OC_ASK_PER_MINUTE", 6),
-      globalPerDay: envNum("OC_ASK_PER_DAY", 300),
+      perIdentityPerMinute: envNum("OC_BOT_PER_MINUTE", 6),
+      globalPerDay: envNum("OC_BOT_PER_DAY", 300),
     },
   },
 };

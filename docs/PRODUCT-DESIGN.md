@@ -2,17 +2,18 @@
 doc: product-design
 title: "OC Cockpit 产品设计 — 收件箱 / 运行 / 记录 / 地图 + Task Plane + 全局意图栏"
 status: current
-date: 2026-07-28
+date: 2026-07-29
 authority:
   - "one-creator: CLAUDE.md"
   - "one-creator: docs/design/concept-hierarchy.md"
   - "one-creator: docs/design/opc-cockpit.md"
-  - "one-creator: docs/design/cockpit-consult-plane.md"
   - "one-creator: docs/design/command-surface.md"
   - "one-creator: docs/design/task-plane.md"
+  - "one-creator: docs/design/semantic-handbook.md"
   - "one-creator: docs/adr/0072-cross-domain-tunnel-replaces-bus-as-primary-path.md"
   - "one-creator: docs/adr/0076-area-goal-two-horizons-content-domains-gap-cards.md"
   - "one-creator: docs/adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md"
+  - "one-creator: docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md"
 execution: "PRODUCT-EXECUTION-PLAN.md"
 ---
 
@@ -404,79 +405,52 @@ Category / Division / Infra Bucket / Layer 是分组或镜头,不是元对象。
 - 缺 `boards` 不得借整仓 pipeline 冒充单项目计数。
 - 源失败就显示不可用并修源。Partner 的构造式权限裁剪是产品权限,不属于版本降级。
 
-## 5. 意图栏:两层咨询 + 一条动作路
+## 5. 意图栏:Scoped Function Calling
 
-### 5.1 路线 A:快速回答(本地/就近 LLM)
-
-这是 bot 的第一层、也是默认路径。它读取:
-
-- `CockpitSnapshot` 的 metadata read-model。
-- 当前页面与选中对象。
-- 用户显式添加的上下文引用。
-
-适合回答状态、计数、引用、界面解释与“去哪处理”。它不读取私域正文,不执行写操作。
-
-UI 必须显示来源:
+意图栏把当前 principal、页面与对象、裁剪后的 `CockpitSnapshot`、Semantic Projection 和本轮意图编译成
+3–8 个 Function。模型只能返回最终文字或一个结构化 ToolCall；它看不到未进入 Manifest 的能力。
 
 ```text
-座舱助手 · 仅快照 · 1.4s
+问题 + principal + view/selection
+  → Semantic retrieval + scoped Snapshot
+  → Tool Manifest
+  → model(message | tool_call)
+  → Brain MCP / Web Effect / composite adapter
+  → ToolResult / Observation / Receipt 回灌
 ```
 
-### 5.2 路线 B:深入咨询(私域 profile)
-
-当问题需要读取私域上下文、运行机械体检或进行领域判断时,由 bot 把自然语言编译成
-`profile / task / scope / verbatim` 闭集参数,再调用白名单 profile。
-
-当前闭集:
+当前人读模式只表达意图提示，不指定底层 profile 或工具:
 
 ```text
-项目复盘 → project-learner
-团队咨询 → team-consult
+[问系统] [修改系统] [创建工作项] [管理基建]
 ```
 
-UI 提供模式控制:
+- `问系统`:解释、比较、导航；需要正文时模型调用 `context.read`，需要具名领域判断时调用 `profile.ask`。
+- `修改系统`:可选择 `declaration.upsert`；写调用冻结精确参数并等待人的 decision。
+- `创建工作项`:可选择 `workitem.create`；跨时间工作进入 Brain-owned A2A Task。
+- `管理基建`:Founder-only，Manifest 只提供 `infra.manage` 等相关能力，Brain authority 最终裁决。
+- Partner 使用同一 BotRun 协议，但只收到其 scoped read/UI Functions；隐藏按钮不是权限边界。
 
-```text
-[自动] [快速回答] [项目复盘] [团队咨询]
-```
+页面动作由 Web 执行并回传真实 Observation。业务动作必须有 Receipt/read-back；模型文字不能宣称执行成功。
 
-- `自动`:保留现有两阶段分诊。
-- `快速回答`:强制只用快照,不穿透私域。
-- `项目复盘` / `团队咨询`:用户显式选 profile 的人读别名,仍过同一闭集闸。
-- `管理基建`:仅 founder 可见,固定映射 `infra-manager/manage`;可直接写 Infra as-code,不会由自动分诊触发。
-- 快速回答可一键“深入看”;深入咨询失败可降级,但必须显式标“已降级”。
+### 5.1 显式创建表单
 
-回答来源必须显示:
-
-```text
-project-learner · 私域复盘 · review · 48s
-```
-
-profile 仍然只产建议。点击“按这个做”只是进入动作草案,不会把建议直接执行。
-
-### 5.3 创建助手
-
-创建是 founder-only 写入口,**入口住在对象自己的页面里**,不在全局顶栏:
+创建是 founder-only 的**确定性**写入口 —— 留给不愿意让模型参与的场合。
+入口住在**对象自己的页面里**,不在全局顶栏:
 
 ```text
 运行页   [+ 新建工作项]
 项目页   [+ 新建项目]
-方式     [表单] [AI 引导]
 ```
 
 - 顶栏不放全局 `+新建`。它看上去是"一个入口建所有东西",实际上只是把"建哪类对象"
-  这个**已经被页面回答过**的问题,又在弹窗里问了人一遍。
-- 弹窗里只剩真正正交的那一维:**怎么补 draft**。
-- 表单与 AI 引导只是在**如何补 draft**上不同,最终提交路径相同。
-- WorkItem 最终调用 `task_send`;默认无 backend,不创建 HermesCard/DAG。
-- Project 最终调用既有 `project_upsert`;新声明默认 private。
-- AI 每轮只返回 typed patch;服务端按 snapshot authority 决定下一问与受控选项,ready 后仍须人确认。
-- Agent 命令面直接复用 `task_send` / `project_upsert`,不另造 UI 专用 authority。
-- `oc join <slug>` 是在实际项目目录完成本机物化接入,不是声明创建;项目创建成功后把它作为明确后续步骤。
+  这个**已经被页面回答过**的问题,又在弹窗里问了人一遍。弹窗里因此也没有对象切换器。
+- WorkItem 经 `acceptWorkItemCreate` 后调用 `task_send`;默认无 backend,不创建 HermesCard/DAG。
+- Project 经 create-only validator 后复用 `project_upsert`;新声明默认 private,不能覆盖已有 slug。
+- 自然语言创建不另设 AI typed-patch 协议,统一走意图栏 `workitem.create` / `declaration.upsert` Function。
+- `oc join <slug>` 仍是项目声明创建后的本机物化步骤,不属于声明写入。
 
-### 5.4 路线 C:动作编译
-
-当输入表达“改变系统”时,本地 LLM 只负责编译**候选草案**,确定性代码负责校验与执行。
+### 5.2 动作语义
 
 用户动作语义闭集:
 
@@ -488,7 +462,7 @@ profile 仍然只产建议。点击“按这个做”只是进入动作草案,�
 | 控 | 继续、补信息、取消、改向、路由 | Task / control plane |
 | 记 | 记录决定、沉淀经验 | memory / learn / runlog |
 
-自然语言不是执行协议。任何写或运行在执行前都必须渲染结构化预览:
+自然语言不是执行协议。`preview` 授权的写调用在执行前渲染冻结的 ToolCall:
 
 ```text
 系统理解
@@ -504,54 +478,32 @@ profile 仍然只产建议。点击“按这个做”只是进入动作草案,�
 [确认运行] [修改]
 ```
 
-## 6. 交互结果契约
+## 6. BotRun 契约
 
-意图栏每轮输出必须落在闭集结果,前端按类型渲染,不靠字符串猜:
-
-```ts
-type InteractionResult =
-  | { type: "answer"; source: "snapshot" | "profile"; answer: string; refs: Ref[] }
-  | { type: "change_draft"; command: CommandEnvelope; patch: ChangePreview }
-  | { type: "task_draft"; command: CommandEnvelope; task: TaskPreview }
-  | { type: "route"; command: CommandEnvelope; destination: Ref; guide: string }
-  | { type: "clarify"; question: string; missing: string[] };
-```
-
-`CommandEnvelope` 是**交互协议**,不是新的业务对象真相:
+Panel 持有短期 BotRun；Web 只显示公开 view，并提交 Observation 或 decision:
 
 ```ts
-interface CommandEnvelope {
+type BotRunState =
+  | "running" | "awaiting_observation" | "awaiting_decision"
+  | "succeeded" | "failed" | "canceled";
+
+type BotRunView = {
   id: string;
-  utterance: string;
-  kind: "ask" | "declare" | "delegate" | "control" | "remember";
-  context: ContextRef[];
-  desired_outcome?: string;
-  success?: string[];
-  constraints?: string[];
-  route: "direct" | "intent" | "consult" | "task" | "external";
-  requires_confirmation: boolean;
-}
+  state: BotRunState;
+  steps: BotRunStep[];
+  pending?: { kind: "effect" | "decision"; call: BotToolCall };
+  answer?: BotAnswer;
+  receipt?: unknown;
+};
 ```
-
-`CommandEnvelope` 与权威写协议的边界:
-
-```text
-web         只展示 envelope / preview,收集确认
-panel       把 LLM candidate 解析为 envelope,再确定性编译成 IntentRequest
-            确认提交时重新跑 panel/src/intents.ts::accept()
-private     继续按 one-creator 权威 validator 二次校验并真正写入
-```
-
-- `CommandEnvelope` 不持有 `budget / status / exposure` 等目标协议字段,也不落盘。
-- `IntentRequest` 才是 area/goal/project/team/memory 的 wire format;允许集只来自 `contract/intent.ts`。
-- Web 即使收到用于预览的 sanitized `IntentRequest`,也没有资格把它当已获准;每次确认都必须重新过 panel 闸。
 
 硬规则:
 
-1. LLM 输出是不可信输入,必须过 discriminated union schema 与目标路径自己的权威 validator。
-2. `answer` 可直接返回;`change_draft` / `task_draft` 必须等人确认。
-3. `route` 必须解释“为什么不能在这里做”,不能伪装成执行成功。
-4. 不知道关键字段时返回 `clarify`,不得猜 slug、目标、执行方或成功判据。
+1. Provider tool call 是不可信输入，只能匹配本轮 Manifest，业务参数仍过目标 validator。
+2. 每个模型步骤最多一个 ToolCall；最多 8 步，超限升级为 WorkItem。
+3. Web Effect 没有 Observation 就不能继续；业务完成没有 Receipt/read-back 就不能显示成功。
+4. 动态正文只存在活动 run 的 tool message；终态压缩后只留公开 view、引用与 Receipt。
+5. BotRun 不持久化成 Task，不复制业务对象正文，不成为第六个业务域。
 
 ## 7. 生命周期与关联
 
@@ -637,8 +589,8 @@ command_id → task_id → artifact/record/memory refs
 | 包 | 所有权 |
 |---|---|
 | `web/` | Shell、四页面、Intent Rail、结果渲染、响应式与可访问性 |
-| `panel/` | 本地 LLM 直答/分诊、命令草案编译、调用隧道、按接收者投影、HTTP API |
-| `contract/` | 人分辨率 read-model、InteractionResult、CommandEnvelope、Task/Receipt 投影契约 |
+| `panel/` | Semantic 检索、Tool Manifest、provider adapter、MCP Router、短期 BotRun、按接收者投影与 HTTP API |
+| `contract/` | 人分辨率 read-model、ToolDescriptor/Call/Result、BotRun、Task/Record 投影契约 |
 | `gateway/` | 仍只做准入与纯转发;除非新增获准路由,不承载产品逻辑 |
 | `shared/` | 仅真正跨 panel/gateway 的准入/身份公共逻辑,不放业务编排 |
 
@@ -650,6 +602,7 @@ command_id → task_id → artifact/record/memory refs
 | A2A Task Store / policy / backend binding | 系统级工作真相与权限 |
 | kanban card / run / event 状态机 | Hermes backend 内部执行真相 |
 | brain-mcp 工具、persona/surface 闸 | 私域控制面 |
+| 核心 Semantic Projection | Brain 面向接收者的机器投影，不是 Cockpit 业务域 |
 | dumper snapshot/adapters/whitelist | 真相源读取与出境白名单 |
 | runlog / memory 正文与上浮门 | 联邦记忆真相与注入边界 |
 | 新的持久 correlation 字段 | 必须随源对象保存,不能由 panel 私建第二真相 |

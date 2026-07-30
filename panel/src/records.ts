@@ -1,12 +1,10 @@
-import type { AskContext } from "../../contract/consult.js";
+import type { BotContext } from "../../contract/consult.js";
 import type { Intent } from "../../contract/intent.js";
 import type {
   AuditStatus,
-  ChangeReceipt,
   RecordAppendRequest,
-  RunReceipt,
 } from "../../contract/receipt.js";
-import type { AskResult } from "./ask.js";
+import type { RecordedBotAnswer } from "./bot/context.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 
 const RETRY_DOMAIN = { kind: "record-retry", version: 1 };
@@ -41,54 +39,25 @@ function recordRefs(values: string[]): string[] {
 
 export function answerRecord(
   receiptId: string,
-  result: AskResult,
+  result: RecordedBotAnswer,
   generatedAt: string,
-  context?: AskContext,
+  context?: BotContext,
   timestamp = new Date().toISOString(),
 ): RecordAppendRequest {
-  const managed = result.consulted?.task === "manage";
   const target = `cockpit://${context?.view ?? "inbox"}${context?.selection ? `/${context.selection}` : ""}`;
-  const authority = result.consulted
-    ? `profile://${result.consulted.profile}/${result.consulted.task}`
-    : `snapshot://${generatedAt}`;
   return {
     receipt_id: receiptId,
-    type: managed ? "change" : "answer",
+    type: "answer",
     timestamp,
-    actor: managed ? result.consulted?.profile ?? "cockpit" : "cockpit",
+    actor: "cockpit",
     target_refs: [target],
-    outcome: managed ? "applied" : result.triage_fallback ? "degraded" : "answered",
+    outcome: "answered",
     evidence_refs: recordRefs([
-      authority,
+      `snapshot://${generatedAt}`,
       ...(result.semantic_refs ?? []).map((ref) => `semantic://${ref.id}`),
-      ...(result.dynamic_context ?? []).map((ref) => ref.ref),
+      ...(result.tool_refs ?? []),
       ...result.jumps.map((ref) => ref.href),
     ]),
-  };
-}
-
-export function changeRecord(receipt: ChangeReceipt): RecordAppendRequest {
-  return {
-    receipt_id: receipt.command.id,
-    type: "change",
-    timestamp: receipt.applied_at,
-    actor: "cockpit",
-    target_refs: [`${receipt.target}://${receipt.slug}`],
-    outcome: "applied",
-    evidence_refs: recordRefs(receipt.evidence.map((ref) => ref.href)),
-    ...(receipt.target === "memory" ? { memory_ref: `memory://${receipt.slug}` } : {}),
-  };
-}
-
-export function runRecord(receipt: RunReceipt): RecordAppendRequest {
-  return {
-    receipt_id: receipt.command.id,
-    type: "run",
-    timestamp: receipt.staged_at,
-    actor: "cockpit",
-    target_refs: [`project://${receipt.project}`],
-    outcome: "staged",
-    evidence_refs: recordRefs(receipt.evidence.map((ref) => ref.href)),
   };
 }
 
