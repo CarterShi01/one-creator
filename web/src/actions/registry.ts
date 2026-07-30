@@ -22,6 +22,10 @@ const FILTERS: Record<string, Record<string, RegExp>> = {
     f: /^(all|decision|digest|workflow|infra|cost)$/,
     mode: /^(list|queue)$/,
   },
+  runs: {
+    st: /^(blocked|working|queued|done|ended|unknown)$/,
+    hold: /^(human|agent|external)$/,
+  },
   projects: {
     dim: /^(area|category|division|substrate|exposure)$/,
     group: /^[A-Za-z0-9\u3400-\u9fff][A-Za-z0-9._\-\u3400-\u9fff ]{0,79}$/,

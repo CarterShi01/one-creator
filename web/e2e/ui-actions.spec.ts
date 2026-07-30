@@ -74,6 +74,8 @@ for (const item of objectCases) {
 const filterCases = [
   { start: "/", view: "home", key: "act", value: "know" },
   { start: "/", view: "home", key: "f", value: "infra" },
+  { start: "/?v=runs", view: "runs", key: "st", value: "blocked" },
+  { start: "/?v=runs", view: "runs", key: "hold", value: "agent" },
   { start: "/?v=projects", view: "projects", key: "dim", value: "area" },
   { start: "/?v=team", view: "team", key: "lens", value: "health" },
   { start: "/?v=infra", view: "infra", key: "axis", value: "gap" },

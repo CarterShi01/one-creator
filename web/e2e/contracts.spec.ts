@@ -85,9 +85,9 @@ test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威
   await page.getByRole("button", { name: "运行" }).click();
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "等我" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Agent 推进" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "等待外部" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "工作项状态矩阵" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "阻塞" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "进行中" })).toBeVisible();
   await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
   await expect(page.getByText("waiting-agent").first()).toBeVisible();
   await expect(page.getByText("run 9012")).toHaveCount(0);
@@ -336,13 +336,14 @@ test("Bot 证据动作只处理当前快照已有引用,伪造引用失败", asy
 
 test("运行列表按影响×紧迫度排序,未分级落组尾且归档维度不上行", async ({ page }) => {
   await page.goto("/?v=runs");
-  const rows = page.getByRole("region", { name: "Agent 推进" }).locator("article.oc-run-row");
-  await expect(rows).toHaveCount(3);
+  const rows = page.getByRole("region", { name: "进行中" }).locator("article.oc-run-row");
+  await expect(rows).toHaveCount(4);
 
   // 影响压过紧迫度:critical/immediate 在前,high/soon 次之,缺维度的**不参与排序**、落组尾
   await expect(rows.nth(0)).toContainText("网关准入清单缓存失效");
   await expect(rows.nth(1)).toContainText("Task Plane consumer migration");
   await expect(rows.nth(2)).toContainText("Panel 语义目录巡检");
+  await expect(rows.nth(3)).toContainText("dumper 接 usage 探头");
 
   // 未知就以未知的样子出现,不被渲染成"最低优先级"
   await expect(rows.nth(2)).toContainText("未分级");
@@ -354,6 +355,43 @@ test("运行列表按影响×紧迫度排序,未分级落组尾且归档维度�
   await expect(top).toContainText("立即");
   await expect(top).not.toContainText("事故处置");
   await expect(top).not.toContainText("监控");
+});
+
+test("状态矩阵按生命周期×持球者计数,点格子把筛选写进 URL", async ({ page }) => {
+  await page.goto("/?v=runs");
+  const matrix = page.getByRole("table", { name: "工作项状态矩阵" });
+  await expect(matrix.getByRole("button", { name: "阻塞 × 等我:1" })).toBeVisible();
+  await expect(matrix.getByRole("button", { name: "进行中 × Agent:3" })).toBeVisible();
+  await expect(matrix.getByRole("button", { name: "进行中 × 外部:1" })).toBeVisible();
+  // 0 的格子禁用但不隐藏 —— "这一格今天是空的"本身就是信息
+  await expect(matrix.getByRole("button", { name: "待启动 × 等我:0" })).toBeDisabled();
+
+  // 默认列表不含终态;终态只经矩阵进入
+  await expect(page.getByRole("region", { name: "已完成" })).toHaveCount(0);
+  await expect(page.getByText("Publish Task receipt")).toHaveCount(0);
+
+  await matrix.getByRole("button", { name: "阻塞 × 等我:1" }).click();
+  expect(page.url()).toContain("st=blocked");
+  expect(page.url()).toContain("hold=human");
+  await expect(page.getByText("公网端点准入机制选型")).toBeVisible();
+  await expect(page.getByText("Task Plane consumer migration")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "清除筛选" }).click();
+  expect(page.url()).not.toContain("st=");
+  expect(page.url()).not.toContain("hold=");
+  await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
+});
+
+test("终态只经矩阵进入,行上不再摆决策维度", async ({ page }) => {
+  await page.goto("/?v=runs&st=done");
+  const rows = page.getByRole("region", { name: "已完成" }).locator("article.oc-run-row");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText("Publish Task receipt");
+  // “已终止”盖了三种 state,所以终态行仍然要说清楚是哪一种
+  await expect(rows.nth(0)).toContainText("已完成");
+  // 影响/紧迫度/风险回答"该不该现在动它",对已了结的事没有输入
+  await expect(rows.nth(0).getByLabel("工作项分类")).toHaveCount(0);
+  await expect(rows.nth(0)).not.toContainText("未分级");
 });
 
 test("工作项详情把七个维度分成决策与归档两组", async ({ page }) => {
