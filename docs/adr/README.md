@@ -82,3 +82,4 @@
 | [0077](0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md) | Task Plane:A2A Task 为标准工作对象 · Brain MCP 承载控制入口 · Hermes 从永久主脑拆成平级 Agent/可选协调者/Kanban backend | ✅ accepted | 2026-07-28 | founder, architect | 取代 0009 |
 | [0078](0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) | Cockpit 本地语义目录：构建时联邦导出 · 运行时正文按权读取 · 动作绑定确定性 Registry | ↩️ superseded | 2026-07-29 | founder, architect | → 0079 |
 | [0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md) | Cockpit Bot 终态：Panel 按轮编译 Function · Brain MCP Bot Surface 裁决 · Semantic 归投影层 | ✅ accepted | 2026-07-29 | founder, architect | 取代 ['0075', '0078'] |
+| [0080](0080-context-plane-first-class-carriers-registry.md) | Context 立为一级模块:承载注册表 carriers.yaml · records 收编为 carrier · 横切面不是第六域 | ✅ accepted | 2026-07-30 | founder, architect |  |

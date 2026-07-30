@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator/context/core/carriers.schema.json",
+  "title": "Context 承载注册表(context/core/carriers.yaml,ADR 0080 ②)",
+  "description": "承载 = 一种上下文的物理住法。本注册表是承载出生控制与 context_read 合法 scheme 的单一真相源。闭集维度必须与 docs/design/context-plane.md §2.1 同步;超出闭集的新取值先改 schema 再用(摩擦驱动升格,同 genres.yaml 纪律)。跨条目的唯一性/指针存在性检查在 context-ops/validate_carriers.py(schema 只管单条形状)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "carriers"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "carriers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/carrier"}
+    }
+  },
+  "$defs": {
+    "carrier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "carrier", "title", "direction", "substrate", "scope",
+        "authority", "read_scheme", "lifecycle", "owner_model", "status"
+      ],
+      "properties": {
+        "carrier": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "稳定 id;context_read 与 semantic card 按它引用。全表唯一(validator 查)。"
+        },
+        "title": {"type": "string", "minLength": 1, "maxLength": 80},
+        "direction": {
+          "enum": ["upward", "downward", "sideways", "inward"],
+          "description": "upward=给人现在看 · downward=给未来编译用 · sideways=给同期其他手/角色 · inward=系统自描述。新增承载先问方向(设计章 §1.1)。"
+        },
+        "substrate": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["git", "task-store", "brain-runtime", "external"]},
+          "description": "物理介质。"
+        },
+        "scope": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["global", "project", "task"]},
+          "description": "作用域。"
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1,
+          "description": "实例真相住哪(不是标准住哪)。承载不持真相,只声明指回哪。"
+        },
+        "read_scheme": {
+          "description": "context_read 认的 URI scheme(含 '://');null = 尚不可读。非 null 时全表唯一(validator 查)。",
+          "oneOf": [
+            {"type": "string", "pattern": "^[a-z][a-z0-9+.-]*://$"},
+            {"type": "null"}
+          ]
+        },
+        "lifecycle": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "生命周期模型 slug(详见设计章或 records 标准对应节);此处只登记名字,不复制规则。"
+        },
+        "owner_model": {
+          "enum": ["single-writer", "promote-gate", "system-generated", "immutable-after-terminal"],
+          "description": "写权模型。single-writer = 每份一个 owner 角色(异步共改难题靠 ownership 绕开)。"
+        },
+        "status": {
+          "enum": ["implemented", "planned"],
+          "description": "planned 是一等状态:让『已声明未实现』进机检而不是躺 TODO。planned 必须带 note(validator 查)。"
+        },
+        "genres_ref": {
+          "type": "string",
+          "minLength": 1,
+          "description": "可选;该承载内部还有文种时,指向其文种子注册表(repo 相对路径)。指针存在性 validator 查。"
+        },
+        "note": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}
