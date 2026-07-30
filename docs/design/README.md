@@ -41,7 +41,7 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`goal-attention-layer.md`](goal-attention-layer.md) | 第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生 | 0076 · 0073 · 0074 · 0065 · 0069 |
 | &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行只看 A2A Task,细粒度工作回 Hermes WebUI/CC/Codex/Notebook/Idea Factory;Brain MCP 是统一控制入口,Cockpit 不持真相 — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 · 0077 |
 | &nbsp;&nbsp;↳ [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单 | 0076 · 0075 · 0074 · 0073 · 0072 · 0071 · 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 · 0077 |
-| [`context-plane.md`](context-plane.md) | Context 是横切面不是海拔:五域回答『工作怎么分配』,Context 回答『每一层的上下文用什么承载、按什么规矩流动』;carriers.yaml 是承载的出生控制与 context_read 合法 scheme 的单一真相源;context/ 只装声明,实例留项目、运行态留 brain-mcp — 🟡draft | 0080 · 0061 · 0057 · 0049 |
+| [`context-plane.md`](context-plane.md) | Context 是横切面不是海拔:五域回答『工作怎么分配』,Context 回答『每一层的上下文用什么承载、按什么规矩流动』;carriers.yaml 是承载的出生控制与 context_read 合法 scheme 的单一真相源;context/ 只装声明,实例留项目、运行态留 brain-mcp | 0080 · 0061 · 0057 · 0049 |
 | [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 |
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) | 0044 · 0042 · 0043 |

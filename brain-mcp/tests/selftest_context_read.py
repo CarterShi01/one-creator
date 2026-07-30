@@ -10,8 +10,14 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
-from context_reader import ContextReader  # noqa: E402
+import _repo  # noqa: E402
+import context_reader  # noqa: E402
+from context_reader import ContextReader, ContextReadError  # noqa: E402
 from task_store import EXTENSION_URI  # noqa: E402
+
+
+def _boom():
+    raise RuntimeError("carrier registry missing")
 
 
 class Scope:
@@ -96,6 +102,51 @@ def main():
         truncated = reader.read(["memory://project/public"], audience="founder", byte_budget=6)
         assert truncated["items"][0]["truncated"] is True and truncated["bytes"] <= 6
         print("PASS context_read memory/runlog/artifact scope and budgets")
+
+        # ── ADR 0080 C5:scheme 白名单来自 Context 承载注册表,不是本文件的 if/elif ──
+        live = context_reader.registry_schemes()
+        assert {"memory", "runlog", "artifact", "repo"} <= live, live
+        assert "catalog" not in live, "read_scheme:null 的承载不该出现在白名单里"
+        assert reader.carrier_schemes() == live, "默认构造应直接消费真实注册表"
+
+        # repo:// 升为一等 ref(records 承载的读路径),复用同一套可见性 + 穿越防护
+        repo_ok = reader.read(["repo://public/evidence.txt"], audience="founder", byte_budget=2000)
+        assert repo_ok["items"][0]["content"] == "repo artifact body"
+        assert repo_ok["items"][0]["project_ref"] == "project://public"
+        repo_hidden = reader.read(["repo://public/evidence.txt"], audience="partner",
+                                  allowed_project_refs=[], byte_budget=2000)
+        assert repo_hidden["items"][0]["error"] == "not_found", "看不见的项目不得经 repo:// 泄漏"
+        repo_escape = reader.read(["repo://public/../escape.txt"], audience="founder", byte_budget=2000)
+        assert repo_escape["items"][0]["error"] == "not_found", "路径穿越必须挡住"
+
+        # 未注册 scheme → not_found(与"不存在/无权"同一外观,不泄漏存在性)
+        unknown = reader.read(["catalog://core", "nope://x"], audience="founder", byte_budget=500)
+        assert [item["error"] for item in unknown["items"]] == ["not_found", "not_found"]
+
+        # 注册了但本 reader 没实现(status: planned 的承载)→ 同样 not_found,绝不炸
+        declared_only = ContextReader("founder", "cockpit", runtime=Runtime(), declarations=declarations,
+                                      runlog_root=runlog_root, repo_root=repo_root,
+                                      carrier_schemes={"memory", "someday"})
+        planned = declared_only.read(["someday://x", "memory://project/public"],
+                                     audience="founder", byte_budget=500)
+        assert planned["items"][0]["error"] == "not_found"
+        assert planned["items"][1]["content"] == "public memory body"
+
+        # 注册表本身取不到 = 部署故障,必须响亮报错,不能退化成"全都 not_found"
+        original = _repo.context_api
+        _repo.context_api = _boom
+        try:
+            broken = ContextReader("founder", "cockpit", runtime=Runtime(), declarations=declarations,
+                                   runlog_root=runlog_root, repo_root=repo_root)
+            try:
+                broken.read(["memory://project/public"], audience="founder", byte_budget=500)
+            except ContextReadError as error:
+                assert "carrier registry unavailable" in str(error), error
+            else:
+                raise AssertionError("registry 不可达时必须抛 ContextReadError,不得静默降级")
+        finally:
+            _repo.context_api = original
+        print("PASS context_read carrier registry drives the scheme whitelist")
     finally:
         for name, value in old.items():
             if value is None:

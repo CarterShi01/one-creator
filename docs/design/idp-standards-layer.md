@@ -12,6 +12,13 @@ last_reconciled: "2026-07-04"
 > **本章 = OC「标准层」这一面的当前设计 + 一份实施计划。** 它把"OC 里那些声明一次、装进每个项目的标准件"正式认作一个 **IDP(Internal Developer Platform)层**,与会跑的 runtime 脑分开;并把原 `adr/` 正名为 `records/`、补上缺失的 product 根、把 CI 收回到"只守形"、钉死 skill↔契约的消费关系。
 > "为什么这么定"的辩论沉在本章 §6 决策清单(待立 ADR);"实际怎么跑"以代码为准。
 
+> 🧭 **本章与 [`context-plane.md`](context-plane.md)(canon: `context`)的边界(ADR 0080)**:
+> 本章管**「标准件怎么被声明→install→进项目」**(装 vs 跑 · paved-road · 分发模型)与
+> **records 承载内部的文种规则**(§3 六文种 · §10 生命周期/canon 仲裁 · §11 工作面)。
+> 那一章管**「上下文有哪几种承载、各自住哪、谁能写、`context_read` 认哪些 scheme」**。
+> 承载体系相关的争议以那一章为准;records 文种规则以本章为准。**两章都不得声称拥有对方那一半。**
+> 住址提醒:标准件已从 `idp-standards/` 迁入 `context/`(见 §3 的迁移 banner)。
+
 ## 0. 一句话
 
 **OC = 一人公司的 AI 操作系统 = IDP(标准层,被 install)+ runtime(Hermes 脑,在 run)+ glue。** 本章设计 IDP 层:① 认下 `team/`+`records/`+`workflows/` 是 OC 的 paved-road 标准层(业界成熟模式,非臆想);② `adr/` 正名 `records/`(它管的是四类记录,ADR 只是一类);③ 补 **product/PRD 根**(产品真相的缺失层,是"决策悬在空中"的总根因);④ CI **只守形、判断交 review**;⑤ skill(食谱)消费 records 契约,**schema 不进 skill**;⑥ 分发先 vendor、N 大再 reference-by-version。

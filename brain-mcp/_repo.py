@@ -125,6 +125,16 @@ def goal_api():
     return _public_api("oc_goal_api", "goal", "api.py")
 
 
+def context_api():
+    """Load the Context plane declaration API (carrier registry read gate, ADR 0080).
+
+    Aliased like the other domain APIs because Brain already has a flat
+    ``native/context`` package on sys.path — importing ``context`` by its real
+    name would race with it.
+    """
+    return _public_api("oc_context_api", "context", "api.py")
+
+
 def team_api():
     return _public_api("oc_team_materialize_api", "team", "materialize", "api.py")
 

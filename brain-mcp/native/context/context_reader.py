@@ -1,4 +1,14 @@
-"""Scoped body reader for semantic Memory, runlog, and Artifact refs."""
+"""Scoped body reader for Context carriers (Memory, runlog, Artifact, repo files).
+
+The set of **legal ref schemes is not hardcoded here** — it comes from the Context
+carrier registry (`context/core/carriers.yaml`, ADR 0080 ②). Adding a carrier is a
+data change plus a handler; it is never an `elif` in this file.
+
+Fail-closed twice over: a scheme the registry does not declare, a scheme the registry
+declares but this reader has no handler for (e.g. `status: planned`), and an object the
+caller may not see all return the **same** `not_found` shape — absence and denial must
+be indistinguishable (ADR 0078).
+"""
 from __future__ import annotations
 
 import json
@@ -26,6 +36,20 @@ class ContextReadError(ValueError):
     pass
 
 
+def registry_schemes():
+    """Legal ref schemes, from the Context carrier registry (single source of truth).
+
+    A broken/absent registry is a **deployment fault, not a missing object**, so it
+    raises loudly instead of degrading into a silent empty whitelist (which would make
+    every ref look like `not_found`).
+    """
+    try:
+        return set(_repo.context_api().read_schemes())
+    except Exception as exc:  # noqa: BLE001
+        raise ContextReadError(
+            "context carrier registry unavailable: %s: %s" % (type(exc).__name__, exc)) from exc
+
+
 def _trim(text, budget):
     raw = str(text or "").encode("utf-8")
     if len(raw) <= budget:
@@ -51,7 +75,7 @@ def _safe_file(root, relative):
 
 class ContextReader:
     def __init__(self, principal, role, *, runtime=None, declarations=None,
-                 runlog_root=None, repo_root=None):
+                 runlog_root=None, repo_root=None, carrier_schemes=None):
         self.principal = str(principal or "").strip().lower()
         self.role = str(role or "").strip().lower()
         self.runtime = runtime
@@ -60,6 +84,13 @@ class ContextReader:
         self.runlog_root = os.path.abspath(os.path.expanduser(
             runlog_root or os.environ.get("OC_RUNLOG_ROOT") or os.path.join(home, "memories", "runlogs")))
         self.repo_root = os.path.abspath(repo_root or _repo.REPO)
+        # Injectable only so selftests can prove fail-closed behaviour; production passes None.
+        self._carrier_schemes = None if carrier_schemes is None else set(carrier_schemes)
+
+    def carrier_schemes(self):
+        if self._carrier_schemes is None:
+            self._carrier_schemes = registry_schemes()
+        return self._carrier_schemes
 
     def _runtime(self):
         if self.runtime is None:
@@ -159,6 +190,20 @@ class ContextReader:
         return {"content_type": "text/plain", "content": text,
                 "truncated": truncated, "bytes": used}
 
+    def _repo_ref(self, ref, parsed, visible, budget, audience):
+        """Top-level `repo://<project-slug>/<path>` — the `records` carrier's read path.
+
+        Same resolver (and therefore the same visibility + traversal guards) that an
+        Artifact part already used; ADR 0080 promotes it to a first-class ref so work
+        docs are reachable without wrapping them in an Artifact first.
+        """
+        resolved = self._repo_part(ref, visible, budget)
+        if resolved is None:
+            return self._not_found(ref)
+        return {"ref": ref, "project_ref": "project://%s" % parsed.netloc,
+                "content_type": resolved["content_type"], "content": resolved["content"],
+                "truncated": resolved["truncated"], "bytes": resolved["bytes"]}
+
     def _artifact(self, ref, parsed, visible, budget, audience):
         task_id = parsed.netloc
         artifact_id = parsed.path.lstrip("/")
@@ -227,19 +272,23 @@ class ContextReader:
         if type(byte_budget) is not int or byte_budget < 1 or byte_budget > MAX_BUDGET:
             raise ContextReadError("byte_budget must be 1-%d" % MAX_BUDGET)
         visible = self._visible_projects(audience, allowed_project_refs)
+        schemes = self.carrier_schemes()
+        handlers = {
+            "memory": self._memory,
+            "runlog": lambda ref, parsed, vis, budget, aud: self._runlog(ref, parsed, vis, budget),
+            "artifact": self._artifact,
+            "repo": self._repo_ref,
+        }
         items = []
         remaining = byte_budget
         for value in refs:
             ref = str(value or "").strip()
             parsed = urlparse(ref)
-            if parsed.scheme == "memory":
-                item = self._memory(ref, parsed, visible, remaining, audience)
-            elif parsed.scheme == "runlog":
-                item = self._runlog(ref, parsed, visible, remaining)
-            elif parsed.scheme == "artifact":
-                item = self._artifact(ref, parsed, visible, remaining, audience)
-            else:
-                item = self._not_found(ref)
+            # Two gates, one outcome: the registry must declare the scheme AND this reader
+            # must implement it. A declared-but-unimplemented carrier (status: planned)
+            # therefore looks exactly like a missing object, never like a crash.
+            handler = handlers.get(parsed.scheme) if parsed.scheme in schemes else None
+            item = handler(ref, parsed, visible, remaining, audience) if handler else self._not_found(ref)
             items.append(item)
             remaining -= int(item.get("bytes") or 0)
         return {"ok": True, "items": items, "byte_budget": byte_budget,

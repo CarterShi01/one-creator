@@ -1,7 +1,7 @@
 ---
 doc: design
 title: "Context 平面 — 上下文承载注册表 · 三条横切 · records/memory/runlog/artifact/semantic 五承载 · 声明与运行态分离"
-status: draft
+status: current
 summary: "Context 是横切面不是海拔:五域回答『工作怎么分配』,Context 回答『每一层的上下文用什么承载、按什么规矩流动』;carriers.yaml 是承载的出生控制与 context_read 合法 scheme 的单一真相源;context/ 只装声明,实例留项目、运行态留 brain-mcp"
 canon: context
 adrs: ["0080", "0061", "0057", "0049"]
@@ -15,9 +15,9 @@ last_reconciled: "2026-07-30"
 > 怎么落地在 [`../briefs/context-plane-spec-and-implementation-plan.md`](../briefs/context-plane-spec-and-implementation-plan.md);
 > 概念海拔的真相源仍是 [`concept-hierarchy.md`](concept-hierarchy.md)(本章与它正交,不覆盖它)。
 >
-> **状态:声明层与中央源迁移已完成(C0-C2)。** records 承载的标准件已住 `context/`;
-> 尚未完成:`context_read` 的 scheme 白名单仍硬编码在 `brain-mcp/native/context/context_reader.py`(C5)、
-> `context` 命名空间的 semantic card 与 Cockpit 契约(C6)。进度见 brief §7 就地勾。
+> **状态:C0-C5 已落。** records 承载的标准件已住 `context/`;`context_read` 的 scheme 白名单
+> 已改为从 `carriers.yaml` 取。尚未完成:`context` 命名空间的 semantic card 与 Cockpit 契约(C6)。
+> 进度见 brief §7 就地勾。
 
 ## 0. 一句话
 
@@ -64,6 +64,24 @@ last_reconciled: "2026-07-30"
 
 > ADR 0061 把工作面认作「records 标准的第二个平面」,是把一个**上下文架构问题**降格成了
 > **文档治理问题** —— 这就是它机器全绿却零住户的结构性原因。本章把它正位。
+
+### 1.2 与 `idp-standards-layer.md` 的边界(两个 canon,别读串)
+
+上下文这件事横跨两章。**不是一章该吞掉另一章 —— 它们回答的是不同的问题:**
+
+| 你想知道 | 读哪一章 | canon |
+|---|---|---|
+| 上下文有**哪几种承载**、各自住哪、谁能写、`context_read` 认哪些 scheme、方向是什么 | **本章** | `context` |
+| 标准件怎么被**声明→install→进项目**、装 vs 跑边界、paved-road 范式、vendor vs reference-by-version | [`idp-standards-layer.md`](idp-standards-layer.md) | `doc-standard` |
+| **records 承载内部**:六知识文种 + 四工作文种、canon 仲裁、生命周期状态机、积分边收割、genres 出生控制、三层切与三档 roster 绑定 | [`idp-standards-layer.md`](idp-standards-layer.md) §3 / §10 / §11 | `doc-standard` |
+
+**为什么 records 的文种机制刻意留在那一章、没搬过来**:那些 `§3/§10/§11` 的章节号被 schema
+描述、6 个 write-* skill、以及若干 **append-only 的 ADR 正文**引用着 —— 搬 = 成批锚点失效,
+而 ADR 那部分**改不了**(append-only 优先于整洁)。故取:**物理不动,逻辑归属由本章 §4 声明。**
+
+> **冲突时谁赢**:凡涉及「承载体系/方向/注册表/读门」以**本章**为准;
+> 凡涉及「records 文种规则/生命周期/分发机制」以 `idp-standards-layer.md` 为准。
+> 两章都不得声称拥有对方的那一半。
 
 ## 2. 承载注册表 `core/carriers.yaml`
 
@@ -165,8 +183,21 @@ records 是当前唯一有子文种体系的承载。它的机制细节**不在�
 | 答什么 | 有哪些承载、认哪些 scheme、各自什么生命周期 | 给我这几个 ref 的正文,按 audience 裁 |
 | 对外 | 被 brain-mcp / validator / 生成器 import | MCP 工具 `context_read` |
 
-**终态**:运行侧的 scheme 白名单**从声明侧取**,不再硬编码。
-未注册 scheme 与不可见对象返回同一外观(`not_found`),不泄漏存在性 —— 这条 ADR 0078 已定,不变。
+**运行侧的 scheme 白名单从声明侧取**(已落):`context_reader.registry_schemes()` →
+`_repo.context_api().read_schemes()`。新增承载 = 改数据 + 写一个 handler,**不是在 reader 里加 `elif`**。
+
+**两道门、一个外观(fail-closed)**:注册表未声明的 scheme · 声明了但 reader 未实现的
+(如 `status: planned` 的承载)· 调用方看不见的对象 —— 三者返回**同一个** `not_found`,
+不泄漏存在性(ADR 0078,不变)。
+
+> ⚠️ **注册表本身取不到 ≠ 对象不存在**:那是部署故障,招 `ContextReadError` 响亮报错,
+> **不得退化成“全都 not_found”** —— 那会把一个壞掉的部署伪装成“什么都没有”。
+
+### 5.1 `repo://` 是一等 ref(C5 新增)
+
+`repo://<project-slug>/<path>` 以前**只能在 Artifact part 里**被解析;现在它是顶层 ref,
+走的是**同一个解析器**(因而同一套项目可见性与路径穿越防护)。
+意义:records 承载(含工作面文档)**不必先包成 Artifact 才能被读**。
 
 ## 6. 与五域的关系(只有一个方向)
 

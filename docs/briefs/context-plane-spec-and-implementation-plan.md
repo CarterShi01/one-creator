@@ -1,6 +1,6 @@
 # Context 平面 —— 一级模块化与承载注册表实施计划
 
-> **状态:C0-C3 已落(C3 实际并入 C2 一次提交);C4 部分完成;C5-C6 未开始。**
+> **状态:C0-C5 已落;C6 未开始。**(C3 实际并入 C2 一次提交)
 >
 > **给谁**:逐阶段实施的 architect/dev。本文负责「怎么落」;架构与不变量的权威是
 > [`docs/design/context-plane.md`](../design/context-plane.md),决策增量是
@@ -190,21 +190,46 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 
 ## 6. C4–C6 — 收口与消费
 
-### C4 引用面收口(**机械部分已做**)
+### C4 引用面收口 + canon 重划(**已完成**)
 已改:`validate_roster.py`(双 sources.yaml 靶 + genres 靶)· 6 个 write-*/learn-from-* skill ·
 `records_sweep.py` · `infra/core/components.yaml` + `infra/README.md` · `workflows/scripts/install-workflow.sh` ·
 `docs/design/{onboarding,team-layout,README}.md` · `docs/TODO.md` · `.github/workflows/adr-validate.yml`。
 `docs/design/idp-standards-layer.md` 的**现状陈述**(§1 分层图/§3/§5 分发模型/关键不变量)已改;
 §7 实施订存日志(✅ 勾选项)**保留作历史不改写**,D7 已标删除线 + “已被 ADR 0080 取代”。
 
-**剩下的 C4**:canon 重划 —— `idp-standards-layer.md` 保持 `canon: doc-standard` 不动,
-但要重新划定它与 `context-plane.md`(`canon: context`)的职责边界(哪些节该搬、哪些该留)。
-**门**:`validate-adr.py` 的 canon 唯一性检查绿(两章不得同时自持同一 canon)。
+**canon 重划的结论:两个 canon 并存,不合并也不搬家。**
 
-### C5 brain-mcp 消费 carriers
-`context_reader.py` 的 scheme 白名单改为 `import context.api`;`repo://` 从「仅 artifact part 内可解」
-提为一等 scheme(仍走 `_safe_file` + 项目可见性)。未注册 scheme 与不可见对象**返回同一 `not_found`**。
-**门**:现有 `context_read` 用例零回归;新增「未注册 scheme → not_found 而非报错」红绿例。
+| 问题 | 章 | canon |
+|---|---|---|
+| 承载体系 / 方向轴 / 注册表 / 读门 | `context-plane.md` | `context` |
+| 声明→install→进项目 / 装 vs 跑 / 分发模型 | `idp-standards-layer.md` | `doc-standard` |
+| **records 文种机制**(§3/§10/§11) | `idp-standards-layer.md` | `doc-standard` |
+
+⬆️ 第三行是有意为之:那些 `§N` 章节号被 schema 描述、6 个 write-* skill 和若干
+**append-only 的 ADR 正文**引用 —— 搬 = 成批锚点失效,而 ADR 那部分改不了。
+故取**物理不动 + 两章各写一张边界表**(`context-plane.md` §1.2 与 `idp-standards-layer.md` 顶部 banner)。
+`context-plane.md` 同时从 `draft` 翻为 `current`。
+**门**:`validate-adr.py` canon 唯一性绿(两个 slug 各持一篇 current,无争夺)。
+
+### C5 `context_read` 消费 carriers(**已完成**)
+
+| 改动 | 位置 |
+|---|---|
+| 新增 `context_api()` 域读门加载器(别名 `oc_context_api`,避开 brain 自己的扁平 `native/context`) | `brain-mcp/_repo.py` |
+| `registry_schemes()` → `_repo.context_api().read_schemes()` | `context_reader.py` |
+| `read()` 的 if/elif 链 → **注册表门控的 handler map** | `context_reader.py` |
+| `repo://` 从“仅 Artifact part 内可解”升为**顶层 ref**(复用同一解析器 → 同一套可见性 + 穿越防护) | `context_reader.py` |
+| `carrier_schemes=` 可注入(仅为 selftest 证明 fail-closed;生产传 None) | `ContextReader.__init__` |
+
+**三条 fail-closed 语义**(selftest 逐条有例):
+1. 注册表**未声明**的 scheme(如 `catalog://`)→ `not_found`
+2. 注册表声明了但 reader **未实现**(如 `status: planned` 的承载)→ `not_found`,**绝不炸**
+3. 注册表**本身取不到** → `ContextReadError` 响亮报错 —— 部署故障不得伪装成“什么都没有”
+
+**门**:`selftest_context_read.py` 两段全 PASS(原有用例零回归 + 9 条新断言);
+`selftest_layering.py` 绿(三层纵切不变量未被新 import 破坏)。
+**全量回归**:`brain-mcp/tests/selftest_*.py` 全跑 → 11 fail;
+**同一套在 `origin/master` 基线上跑出完全相同的 11 fail**(本机无 `hermes_cli`/hermes-home fixture + Python 3.8)→ **零回归**。
 
 ### C6 semantic cards + Cockpit
 新增 `brain-mcp/projection/semantic/cards/context/` 命名空间(概念:carrier / records 两面 / 积分边 / 三横切);
@@ -219,8 +244,8 @@ git diff --exit-code -- docs/adr/README.md docs/design/README.md   # 索引已�
 - [x] **C1** `context/` 骨架 + `carriers.yaml` + `api.py` + validator
 - [x] **C2** 中央源迁移(gitlink 搬家 + 路径修复 + `idp-standards/` 退役)
 - [x] **C3** 分发与 oc-init 双名过渡(并入 C2)
-- [~] **C4** 引用面收口已做;**canon 重划待做**
-- [ ] **C5** `context_read` 消费 carriers
+- [x] **C4** 引用面收口 + canon 重划(两 canon 并存 + 两张边界表)
+- [x] **C5** `context_read` 消费 carriers + `repo://` 升一等 ref
 - [ ] **C6** semantic cards + Cockpit 契约
 
 ## 8. 已知风险
