@@ -4,7 +4,7 @@
     "brain_tools": 40,
     "cockpit_nav_keys": 11,
     "commands": 4,
-    "current_design": 40,
+    "current_design": 41,
     "panel_routes": 9,
     "semantic_cards": 30
   },
@@ -110,7 +110,8 @@
       "team-roster.md",
       "team-suggestions.md",
       "usage-telemetry.md",
-      "workflow.md"
+      "workflow.md",
+      "workitem-execution.md"
     ],
     "panel_routes": [
       {
@@ -152,5 +153,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:ad606b1d1a02fe3dc62c743a63ae8b675164287fe2be35ca2f8720cc9d4347ac"
+  "source_revision": "sha256:41899f72ee26badabc5b162ac2e669147dbcff32fbae72f84a4b991be0397470"
 }

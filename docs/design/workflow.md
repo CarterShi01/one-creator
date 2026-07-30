@@ -2,12 +2,16 @@
 doc: design
 title: "workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI)"
 status: current
-adrs: ["0019", "0031"]
-last_reconciled: "2026-07-04"
+adrs: ["0019", "0031", "0081"]
+last_reconciled: "2026-07-30"
 ---
 
 # workflow(声明式编排层)
 
+> **ADR 0081 迁移边界:**Workflow 是 Hermes Task DAG 的可复用模板。一次实例化先创建 WorkItem/root
+> Card，再把 `tasks/parents` 落为同一 root graph；Workflow 不拥有独立运行状态。现有 v1 正是目标
+> 底座但尚未绑定 WorkItem，v2 同步 state-graph runtime 将在 W4 退役。
+>
 > 当前状态。workflow = 一个**极薄的声明式 DAG 层**:把"可重复的多步流程"写成 yaml,实例化成 kanban 卡的依赖图,由 dispatcher 按 role 自动叫起 profile 执行。**它复用 Hermes kanban 当执行底座、复用 webui 看板当 UI——不自带引擎、不自带界面。**
 > 决策史:ADR-0019(定义层落地)· ADR-0031(选型:留薄声明层、不上 n8n/外部引擎)。操作细节见 [`../../workflows/SCHEMA.md`](../../workflows/SCHEMA.md)。
 

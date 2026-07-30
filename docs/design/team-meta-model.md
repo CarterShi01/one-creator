@@ -1,14 +1,18 @@
 ---
 doc: design
-title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·A2A 名片·adapter)"
+title: "team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter)"
 status: current
 canon: team-abstraction
-adrs: ["0034", "0036", "0077"]
-last_reconciled: 2026-07-28
+adrs: ["0034", "0036", "0077", "0081"]
+last_reconciled: 2026-07-30
 ---
 
 # team 元模型(坐标系)
 
+> **ADR 0081 迁移边界:**`agent://<role>` 继续作为 OC 内部稳定身份，但当前生成的简化“Agent Card”
+> 没有 A2A 1.0 interfaces/capabilities/input-output modes，不再宣称是真正 A2A AgentCard。W6 将删除
+> Task capability/delegate_to 与伪 AgentCard 产物，保留同源 Role Descriptor → Hermes description。
+>
 > 当前状态。team 的**抽象骨架**:谁是节点、资源怎么挂、按什么轴特化、怎么投到各手。
 > **本文 = `team-abstraction` 域的 canonical**(坐标系:节点/硬轴/selector/绑定/A2A/IR/adapter)。同域附属(canon_ref)各持不同轴、不重复:
 > [`team-core-protocol`](team-core-protocol.md)(core/ 声明协议 + labels-as-domain)· [`flat-artifact-kinds`](flat-artifact-kinds.md)(command/hook kind 机制 + capability-matrix)· [`team-paradigm`](team-paradigm.md)(标准件/个性化)· [`team-roster`](team-roster.md)(角色全景/管理入口)。投影机制见 [`platform-projection`](platform-projection.md);决策史 ADR 0034/0036。

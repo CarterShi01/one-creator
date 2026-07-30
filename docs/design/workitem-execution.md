@@ -1,0 +1,164 @@
+---
+doc: design
+title: "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker Lane · 按需 A2A"
+status: current
+summary: "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入"
+canon: workitem-execution
+adrs: ["0081", "0010", "0019", "0044", "0061", "0080"]
+last_reconciled: "2026-07-30"
+---
+
+# WorkItem 与执行模型
+
+> **本章是 WorkItem/Task/Workflow/Run 边界的 current canon。** ADR 0081 已取代 ADR 0077 的本地
+> A2A Task Plane。当前代码正按实施 brief W0-W7 迁移；在迁移结束前，生产执行仍以 Hermes Card +
+> bridge 为准，Brain Task Store/A2A TaskProjection 不得再作为未来目标扩建。
+
+## 0. 一句话
+
+**WorkItem 管“为什么做、整体怎么算完成、共享什么 Context”；Hermes Task 管“谁现在做哪一项、依赖
+谁、跑到哪”；Run 管“一次具体尝试”；Worker Lane 把 Task 交给某个 Engine/Hand。**
+
+## 1. 四层对象
+
+```text
+Project
+└─ WorkItem                         业务对象 + 最小持久 Context 单元
+   └─ Hermes root Task/Card         执行图锚点
+      ├─ Task/Card @pm
+      ├─ Task/Card @architect
+      ├─ Task/Card @dev
+      └─ Task/Card @qa
+           └─ Run                   一次执行尝试
+                └─ Worker Lane      Hermes / CC / Codex / remote
+```
+
+| 对象 | 回答 | authority | 不是什么 |
+|---|---|---|---|
+| WorkItem | 这次完整改变是什么、整体怎么算过 | WorkItem manifest + `docs/work/<wi>/` | 不是一张 Card，不分配给唯一 Agent |
+| Task/Card | 一个 Role 可独立执行和交接的工作 | Hermes `tasks` | 不是 WorkItem，不另存 Brain Task |
+| Task DAG | 哪些 Task 并行、依赖、解锁 | Hermes `task_links` | 不在 `tasks.md` 或 Workflow runtime 复制 |
+| Run | 某 Task 的一次 claim/执行/结果 | Hermes `task_runs` | 不是 Task，也不是 WorkItem |
+| Worker Lane | assignee 对应的执行通道 | Hermes dispatcher + lane adapter | 不拥有 Task 状态 |
+| Artifact | WorkItem 正式接受的逻辑交付物 | WorkItem Artifact Index 指针 | 不等于任意附件或一个文件 |
+
+## 2. WorkItem
+
+### 2.1 粒度
+
+一个 WorkItem 有一个业务目标和一个整体验收边界，可以跨多个 Role、Hand、Card 和 session。典型例子：
+
+```text
+WorkItem:发布 Context Reader
+├─ PM Card:澄清需求与验收
+├─ Architect Card:确定接口和约束
+├─ Dev Card:实现代码
+└─ QA Card:验证并提交接受证据
+```
+
+### 2.2 两层落点
+
+| 层 | 位置 | 内容 |
+|---|---|---|
+| 业务索引/运行绑定 | `$HERMES_HOME/projects/<project>/workitems/<id>.yaml` | 身份、业务状态、执行约束、Context/Artifact/root Card refs |
+| Context/产出正文 | `<project>/docs/work/<id>-<slug>/` | spec、plan、acceptance、角色输出、reports、artifact-index |
+
+索引不复制正文，项目目录不保存 Task 状态。二者通过 `workitem://` 与 `repo://` 稳定引用连接。
+
+### 2.3 不保存反向运行列表
+
+WorkItem 不保存 `tasks[]`、`roles[]`、`hands[]` 或进度计数。它只保存 root Card ref；成员 Task、实际
+Role/Hand 和状态由 Brain/Cockpit 按 Hermes root graph 派生。这样 Task 高频变化不会造成 manifest
+回写竞争。
+
+## 3. Role、Hand、Engine 与 A2A 是正交轴
+
+| 轴 | 例子 | 语义 |
+|---|---|---|
+| Role/Profile | pm、architect、dev、qa | 职责和能力包；Hermes Card `assignee` |
+| Engine | hermes、claude-code、codex | 执行平台类型 |
+| Hand | hermes-core、cc-core、codex-windows-dev | Engine × Machine 的具体席位 |
+| A2A boundary | remote Agent server | 独立 Agent authority 的网络边界 |
+
+跨 Role 不自动跨 Engine，跨 Engine 也不自动进入 A2A。只要 Hermes dispatcher 仍持有 Card/Run，外部
+CC/Codex/remote MCP 都只是 worker lane。
+
+## 4. Context 交接
+
+### 4.1 WorkItem Context
+
+持久 Context 最小粒度是 Project × WorkItem：业务目标、成功判据、方案、关键约束、正式产物和接受
+证据在 WorkItem 目录积累。它面向多个 Task，不因某个 Role 或 Hand 更换而复制。
+
+### 4.2 Task brief
+
+Card body 是从 WorkItem Context 裁出的执行快照，至少包含 WorkItem ref、当前目标、Role、相关成功
+判据、约束、Context refs、期望输出和测试标准。它不是新的持久 Context authority。
+
+### 4.3 原生 handoff
+
+Hermes `build_worker_context` 自动组合当前 Card body、prior runs、done parent handoff、Role history、
+comments 和 attachments。原生 worker 与外部 Hand 的 `work_context` 读取同一结果。因此：
+
+- Role A → Role B 不需要另写“交接文档”；
+- Hermes → CC/Codex 不需要另写“换手文档”；
+- 需要长期成立的决定/方案/验收才落 WorkItem 目录；
+- 纯执行过程和重试历史留 Hermes Run。
+
+## 5. Workflow
+
+Workflow Definition 是**可复用的 Hermes Task DAG 模板**：节点映射 Card，`role` 映射 assignee，
+`parents` 映射 `task_links`。每次触发先创建 WorkItem/root Card，再实例化实际图。
+
+Workflow 不拥有第二套状态机、checkpoint 或 Agent runtime。动态工作由 Hermes decomposer 现场生成同一种
+Card DAG；固定与动态两条路最终共享一个执行 kernel 和 WebUI。
+
+## 6. Artifact
+
+Artifact 是 WorkItem 正式接受的逻辑交付物，由 `artifact-index.yaml` 记录 producer Card/Role、refs、
+摘要和验证证据。源码仍留原路径，Index 只引用。Hermes attachment/run result 只有被明确收进 Index
+后才升为正式 Artifact。
+
+## 7. MCP、agentgateway 与 A2A
+
+当前远端能力默认作为 agentgateway 后的 MCP leaf：本地 Hermes Card/Run 持 authority，远端只执行并
+返回结果。agentgateway 负责聚合、路由、RBAC、凭证、跨机桥和观测。
+
+真实远端 Agent 若自己持有长期 Task ID、状态、取消、订阅、补充输入和流式 Artifact，则新增薄
+A2A worker-lane adapter，经 agentgateway A2A route 调用；本地只保存 Card ↔ remote Task ref。
+在真实 peer 出现前，不维护本地 A2A proto/store/extension。
+
+## 8. Cockpit 与 Hermes WebUI
+
+Cockpit 展示 WorkItem 业务目标、Context/Artifact、整体接受状态，以及 root graph 派生的进度、当前
+Role/Hand 和异常摘要。Hermes WebUI 展示和操作 Card、DAG、Run、reassign、retry、comments、attachments。
+
+公网 Cockpit 到私域 WebUI 的低摩擦访问另题设计；当前只给语义 surface ref，不伪造所有终端都可达的
+浏览器链接，也不在 Cockpit 复制 Hermes Task 编辑器。
+
+## 9. 迁移状态
+
+| 阶段 | 状态 |
+|---|---|
+| W0 决策/canon | dev-complete；core deploy preflight 待跑 Task Store 只读取证 |
+| W1 WorkItem contract/store | not-started |
+| W2 WorkItem MCP/root Card | not-started |
+| W3 Context/Artifact | not-started |
+| W4 Workflow | not-started |
+| W5 Cockpit | not-started |
+| W6 删除本地 A2A Task Plane | not-started |
+| W7 canon/semantic/infra 收尾 | not-started |
+
+逐阶段文件清单、发布顺序与验收矩阵见
+[`workitem-hermes-execution-context-realignment-plan.md`](../briefs/workitem-hermes-execution-context-realignment-plan.md)。
+
+## 关键不变量
+
+- WorkItem 不等于 Task；本地 Task 的物理形态就是 Hermes Card。
+- 本地 Task/DAG/Run 只有 Hermes 一份 authority。
+- WorkItem 只存 root Card ref，不回写成员 Task/Role/Hand 列表。
+- Context 最小持久粒度是 WorkItem；Card body 是执行快照。
+- Workflow 只生成 Hermes DAG，不持运行状态。
+- 跨 Role、跨 Engine、跨 A2A 是三根正交轴。
+- A2A 只在真实远端 authority 出现时经 agentgateway adapter 使用。
+- Cockpit 管业务 WorkItem，Hermes WebUI 管执行 Task。

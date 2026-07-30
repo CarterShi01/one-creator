@@ -1,7 +1,7 @@
 ---
 id: "0077"
 title: "Task Plane:A2A Task 为标准工作对象 · Brain MCP 承载控制入口 · Hermes 从永久主脑拆成平级 Agent/可选协调者/Kanban backend"
-status: accepted
+status: superseded
 date: 2026-07-28
 deciders: [founder, architect]
 tags: [task, a2a, brain-mcp, control-plane, peer-agents, hermes, kanban, cockpit, infra]
@@ -10,11 +10,15 @@ why: "现行模型把五个本质不同的东西压在『Hermes 是脑』一句�
 design_refs: ["task-plane", "concept-hierarchy", "opc-cockpit", "system-model", "control-plane", "command-surface", "system-topology", "execution-model", "card-sources", "resource-model", "team-meta-model", "project-declaration-layer"]
 project: "one-creator"
 supersedes: "0009"
-superseded_by: null
+superseded_by: "0081"
 depends_on: ["0034", "0068", "0072", "0076"]
 related_to: ["0010", "0029", "0038", "0061", "0065"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0081](0081-workitem-business-context-hermes-single-task-authority.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0077. A2A-native Task Plane
 

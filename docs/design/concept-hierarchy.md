@@ -1,11 +1,11 @@
 ---
 doc: design
-title: "概念层级 — 五海拔(使命/领域/目标/项目/Task)+ 两横切 · 五管理域 · gap 卡片"
+title: "概念层级 — 五海拔(使命/领域/目标/项目/WorkItem)+ 两横切 · 执行 Task 下沉 Hermes"
 status: current
-summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/Task 五海拔 + 消息(向上)与记忆(向下)两横切;Goal/Project/Task 构成需求链,Task 引用 Team×Infra 执行供给;七内容域贯穿注意力链;产品导航不是概念层级"
+summary: "OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链"
 canon: concept-hierarchy
-adrs: ["0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077"]
-last_reconciled: "2026-07-28"
+adrs: ["0062", "0065", "0069", "0073", "0074", "0075", "0076", "0077", "0081"]
+last_reconciled: "2026-07-30"
 ---
 
 # 概念层级(concept-hierarchy)
@@ -14,7 +14,8 @@ last_reconciled: "2026-07-28"
 > 决策史在 ADR;座舱把它渲染成什么样见 [`opc-cockpit.md`](opc-cockpit.md)(本章的 UI 投影);
 > agent 那一路的编译产物见 [`../abstraction-layers-overview.md`](../abstraction-layers-overview.md)。
 >
-> 一句话:**产品导航是人的生命周期语言,不是概念层级。概念是五海拔 + 两横切。**
+> 一句话:**产品导航是人的生命周期语言,不是概念层级。概念是五海拔 + 两横切；执行 Task 是
+> WorkItem 下的 Hermes 运行细节，不再占一个业务海拔。**
 
 ## 0. 为什么需要这一章
 
@@ -46,11 +47,14 @@ last_reconciled: "2026-07-28"
   ↓ 分配
 项目 Project  有终点的多步工作 · 归属唯一           project/core/<slug>.yaml
   ↓ 分配
-Task          跨会话可跟踪的有状态工作单元           task/协议 + Brain MCP 运行态
+WorkItem      一次完整业务改变 · 共享 Context · 整体验收  workitem 索引 + 项目 docs/work/
+  ↓ 执行
+Task/Card     单 Role 可独立执行的 DAG 节点           Hermes Kanban
 ```
 
-Task 替换旧图里的“行动/消息”,但不是把消息吞进去:**Task 持工作真相,消息仍是向上横切投影。**
-简单、当场、无需跟踪的交互可按 A2A 只产生 Message,不强制造 Task。
+WorkItem 替换旧图里的“行动/Task”作为业务海拔，但不吞消息:**WorkItem 持业务改变和 Context，消息仍是
+向上横切投影。** 具体 Task/Card 只在工作需要分工、排队、依赖、重试或审计时由 Hermes 创建；简单、
+当场完成的交互不强制造 WorkItem 或 Card。边界见 [`workitem-execution.md`](workitem-execution.md)。
 
 ### 1.1 领域 ≠ 目标(本章最重要的一条)
 
@@ -102,7 +106,8 @@ Task 替换旧图里的“行动/消息”,但不是把消息吞进去:**Task �
               ┌──────── 消息(向上 · 瞬时 · 给人看) ────────┐
               └──────────────△───────────────────────────┘
                              │ 溢出
-  领域 ──分配──▶ 目标 ──分配──▶ 项目 ──分配──▶ Task ──调用──▶ 能力(团队 × 基建)
+  领域 ──分配──▶ 目标 ──分配──▶ 项目 ──分配──▶ WorkItem ──调用──▶ 能力(团队 × 基建)
+                               │            └─执行─▶ Hermes Task DAG
                                │ 沉淀
               ┌──────────────▽───────────────────────────┐
               └──────── 记忆(向下 · 累积 · 给未来编译用) ──┘

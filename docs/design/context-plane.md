@@ -4,12 +4,16 @@ title: "Context 平面 — 上下文承载注册表 · 三条横切 · records/m
 status: current
 summary: "Context 是横切面不是海拔:五域回答『工作怎么分配』,Context 回答『每一层的上下文用什么承载、按什么规矩流动』;carriers.yaml 是承载的出生控制与 context_read 合法 scheme 的单一真相源;context/ 只装声明,实例留项目、运行态留 brain-mcp"
 canon: context
-adrs: ["0080", "0061", "0057", "0049"]
+adrs: ["0081", "0080", "0061", "0057", "0049"]
 last_reconciled: "2026-07-30"
 ---
 
 # Context 平面(context-plane)
 
+> **ADR 0081 迁移边界:**持久 Context 的最小业务粒度收口到 Project × WorkItem；Role/Hand 间执行
+> 交接继续复用 Hermes worker context。`artifact` carrier 将在 W3 从 Brain Task Store 迁到 WorkItem
+> Artifact Index；迁移完成前下文 §2/§5 的旧 artifact authority 只描述现有代码，不得扩建。
+>
 > **本章 = OC 上下文体系的单一真相源。** 想知道「上下文有哪几种承载、各自住哪、谁能写、怎么被读」→ 读这里。
 > 决策增量在 [ADR 0080](../adr/0080-context-plane-first-class-carriers-registry.md);
 > 怎么落地在 [`../briefs/context-plane-spec-and-implementation-plan.md`](../briefs/context-plane-spec-and-implementation-plan.md);

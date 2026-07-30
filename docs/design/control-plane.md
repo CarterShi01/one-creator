@@ -1,13 +1,17 @@
 ---
 doc: design
-title: "控制面 — Brain MCP 中央协议内核 + Task 能力面 + Hermes backend 单写者"
+title: "控制面 — Brain MCP 业务入口 + Hermes Task 单写者 + Context/Command/Event"
 status: current
-adrs: ["0011", "0008", "0009", "0020", "0034", "0041", "0077", "0079"]
-last_reconciled: "2026-07-29"
+adrs: ["0011", "0008", "0009", "0020", "0034", "0041", "0077", "0079", "0081"]
+last_reconciled: "2026-07-30"
 ---
 
 # 控制面
 
+> **ADR 0081 迁移边界:**Brain MCP 不再持有本地 Task Store/Task runtime；它保留身份、能力面、
+> WorkItem 业务操作、Context/Command/Event、Hermes 薄适配与投影。本地 Task/DAG/Run 单写者是
+> Hermes Kanban。下文 Task runtime/A2A capability/backend binding 是 W6 待删除现状，不得扩建。
+>
 > **目标边界(P0 已冻结,代码待实施):Brain MCP 是中央控制内核,但不是中央智能。**
 > 它统一 identity/policy/Task/Context/Command/Event;Hermes、CC、Codex 都是平级 client/Agent。
 > “唯一写者”只在具体 authority 内成立:Task Store 由 Task runtime 写,Hermes board 结构由 Hermes

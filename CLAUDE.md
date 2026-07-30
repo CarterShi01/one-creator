@@ -1,8 +1,8 @@
 # One-Creator — 工作原则(每次会话第一道门)
 
 One-creator 是**超级个体的上下文操作系统**(一人公司只是它的一个场景):自己不造轮子、不具体执行,
-只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 Brain MCP(中央控制内核)+
-Hermes(资源管理脑/平级 Agent/可选协调者)+ hermes-webui(Kanban 原生工作面)+
+只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 Brain MCP(业务/身份/Context/投影入口)+
+Hermes(资源管理脑 + 本地 Task/DAG/Run 内核)+ hermes-webui(Kanban 原生工作面)+
 开源的手(Claude Code 等)+ 联邦记忆(`hermes-home`,git 备份到 one-creator-notebook)缝起来。
 
 ## 使命
@@ -34,28 +34,30 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 能用开源就极大限度复用,自己只写让流程跑通的 glue;任何"自研一个模块"的冲动,
 先停下来找开源件,万不得已才造轮子。
 
-## Task Plane(P1-P8 协议/Store/Binding/Direct/Hermes/Cockpit/Records 已落,尚未部署)
+## WorkItem × Hermes 执行(ADR 0081,正在按 W0-W7 迁移)
 
-Task 是 Goal/Project 与 Team/Infra 的运行时接合点,规范核心直接采用 A2A 1.0。默认拓扑是经
-Brain MCP 共享协议与状态的**平级 Agent**:自建自做、平级委派、按需协调同为一等模式。
+- **WorkItem** = 一次完整业务改变 + 共享 Context + 整体验收;可以跨多个 Role/Hand/Card/Run。
+- **Hermes Kanban** = 本地 Task/DAG/Run 的唯一 authority;Task 的物理形态就是 Card,
+  DAG=`task_links`,Attempt=`task_runs`。
+- **Role/Profile**(职责)× **Hand/Engine**(执行席位)× **A2A boundary**(独立远端 authority)是三根正交轴;
+  跨 Role/跨 Engine 不自动等于 A2A。
+- **Workflow** = 可复用的 Hermes Task DAG 模板;一次触发先产生 WorkItem,再实例化 root Card 子图;
+  不持第二套运行状态。
+- **Context 最小持久粒度** = Project × WorkItem;Role/Hand 交接复用 Hermes `build_worker_context`,
+  只有跨 Task/跨时间/需审阅复用的内容才落项目 `docs/work/<workitem>/`。
+- **Brain MCP** 只保留业务/身份/Context/Command/Event、Hermes 薄适配和 Cockpit 投影;
+  不再作为本地 Task authority。
+- **agentgateway** 是 MCP/A2A/LLM 通信总闸。当前远端能力默认走 MCP;只有真实远端长期 Task authority
+  出现时才加薄 A2A worker-lane adapter,不恢复本地 A2A Task Store。
+- **Cockpit** 看 WorkItem 与异常优先摘要;Card/DAG/Run 细节在 Hermes WebUI。公网 Cockpit 到私域
+  WebUI 的低摩擦访问另题设计,本轮不做反代/深链/操作代理。
 
-- **Brain MCP** = 中央协议/身份/权限/Task/Context/Event 控制内核,**不是中央规划智能**。
-- **Hermes Agent** = 与 CC/Codex 平级的 Agent;只有某个 Task/Context 显式选择时才当 coordinator。
-- **Hermes Kanban** = 可选 execution backend;内部 Card/Run/DAG 不等于系统级 Task。
-- **Task authority** = Brain-owned 本地 Task 住 Brain MCP Task Store;远端 A2A Task 仍归远端 server。
-- **五域** = Goal(为什么)→Project(归属)→Task(做什么),Task 引用 Team(谁做)×Infra(靠什么跑);
-  其它域不回写 `tasks[]`。
+⚠️ **迁移状态:**生产一直走 Hermes Card + `work_*` + bridge。旧 `task/` contract、Brain Task Store、
+`task_*` MCP、HermesTaskBackend、TaskProjection/receipts 虽在代码中但从未部署,现已冻结为待删除面,
+不得新增消费者。WorkItem contract/store 尚未落地,也不得按“已上线”推理。
 
-当前生产仍走 Hermes Card + `work_*` + Cockpit RunProjection;不得按“Task Plane 已上线”推理。
-已落的 `task/` contract、Infra provider、Brain Task Store/Policy、scoped `task_*` MCP binding、
-P6 Hermes adapter、P7 Cockpit TaskProjection 与 P8 Task receipts 尚未部署到生产实例;
-P5 已证明 Hermes 不可用时 self/peer/follow-up/restart 主路。
-P6 写路径仅在 orchestrator 与 no-agent housekeeping 以 `OC_TASK_ENABLED_BACKEND_REFS` 显式开放,
-thin 面保持关闭;
-Cockpit 生产仍未切到 TaskProjection;legacy Card 只做虚拟投影、不批量复制。P8 只把 terminal Task
-编成 metadata-only Record/记忆候选,不复制 history/Artifact 正文;runlog 仍未建。P9 A2A HTTP 未触发。
-权威设计见 [`docs/design/task-plane.md`](docs/design/task-plane.md),实施阶段见
-[`docs/briefs/task-plane-spec-and-implementation-plan.md`](docs/briefs/task-plane-spec-and-implementation-plan.md)。
+权威设计见 [`docs/design/workitem-execution.md`](docs/design/workitem-execution.md),实施计划见
+[`docs/briefs/workitem-hermes-execution-context-realignment-plan.md`](docs/briefs/workitem-hermes-execution-context-realignment-plan.md)。
 
 ## 记忆分层(大脑当索引,不是仓库)
 

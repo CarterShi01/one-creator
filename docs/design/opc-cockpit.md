@@ -4,12 +4,17 @@ title: "OC Cockpit — 收件箱/运行/记录/地图 · Task 级导航 · 原�
 status: draft
 summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行只看 A2A Task,细粒度工作回 Hermes WebUI/CC/Codex/Notebook/Idea Factory;Brain MCP 是统一控制入口,Cockpit 不持真相"
 canon_ref: concept-hierarchy
-adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077"]
-last_reconciled: "2026-07-28"
+adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081"]
+last_reconciled: "2026-07-30"
 ---
 
 # OPC Cockpit
 
+> **ADR 0081 迁移边界:**运行页业务对象仍叫 WorkItem，但它不再等同 A2A Task。Cockpit 只展示
+> WorkItem、Context/Artifact 和 Hermes root graph 的压缩摘要；Card/DAG/Run 细节归 Hermes WebUI。
+> 下文 A2A Task/TaskProjection/task_send 描述是 W5/W6 待替换现状，不得新增消费者。公网 Cockpit 到
+> 私域 WebUI 的低摩擦访问不在本轮实现。
+>
 > ⚠️ **本章已降为 [`concept-hierarchy.md`](concept-hierarchy.md) 的附属(2026-07-27,ADR 0076)。**
 > 概念层级(分几层、每层装什么、按什么划分)以那一篇为准;**本章只管座舱这个 UI 面怎么渲染它**。
 > 本章经历过多轮产品重组,以下以 **§4 当前结构**为准;旧段落保留的历史理由不可反推当前 IA:
