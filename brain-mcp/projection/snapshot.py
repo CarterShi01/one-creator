@@ -121,9 +121,6 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     active_runs, sources["runs"] = probe(A_kanban.runs)
     board_graphs, sources["board_graphs"] = probe(A_kanban.graphs)
     raw_workitems, sources["workitems"] = probe(A_workitems.read)
-    # One-release compatibility alias. Both fields compile from the same WorkItem read;
-    # the frozen Brain Task Store and virtual legacy Tasks are not a second source of truth.
-    sources["tasks"] = dict(sources["workitems"], deprecated=True)
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
@@ -187,11 +184,8 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     # [] = “查过了一张图都没有”(前端渲染空态),缺席 = “查不了”(前端渲染源故障)。
     if board_graphs is not None:
         snap["board_graphs"] = W.card_graphs(board_graphs)
-    # Core first ships the business-native field plus one release of the old carrier shape.
-    # Both are compiled from one read, so compatibility cannot become another runtime.
     if raw_workitems is not None:
         snap["workitems"] = W.workitems(raw_workitems)
-        snap["tasks"] = W.deprecated_tasks(raw_workitems)
     # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。
     if records is not None:
         snap["records"] = W.records(records)
@@ -229,15 +223,12 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "runs", "board_graphs", "workitems", "tasks", "records",
+    expected = {"kanban", "boards", "runs", "board_graphs", "workitems", "records",
                 "usage", "health", "infra", "projects", "areas", "goals", "team", "memory",
                 "notebook", "focus"}
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
-    chk("WorkItem 与 deprecated tasks 同现同缺且只有一个可用性源",
-        ("workitems" in snap) == ("tasks" in snap)
-        and snap["sources"]["tasks"].get("deprecated") is True
-        and snap["sources"]["tasks"].get("ok") == snap["sources"]["workitems"].get("ok"))
+    chk("deprecated tasks 兼容字段已删除", "tasks" not in snap and "tasks" not in snap["sources"])
     chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
     chk("单源失败不影响结构", all(k in snap for k in
         ("focus", "decision_queue", "work_pipeline", "cost", "health", "infra", "projects",

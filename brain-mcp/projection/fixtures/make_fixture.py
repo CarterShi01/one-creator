@@ -386,9 +386,8 @@ def build():
     comps = [W.health_component(n, {"layer": l, "area": a, "critical": c}, s, d)
              for n, l, a, c, s, d in HEALTH]
     sources = {k: dict(okmeta) for k in
-        ("kanban", "runs", "board_graphs", "workitems", "tasks", "records", "usage",
+        ("kanban", "runs", "board_graphs", "workitems", "records", "usage",
          "health", "team", "memory", "notebook", "focus")}
-    sources["tasks"]["deprecated"] = True
 
     return {
         "schema_version": snapshot.SCHEMA_VERSION,
@@ -407,7 +406,6 @@ def build():
         "runs": W.runs(RUNS),
         "board_graphs": W.card_graphs(BOARD_GRAPHS),
         "workitems": W.workitems(WORKITEMS),
-        "tasks": W.deprecated_tasks(WORKITEMS),
         "cost": dict(W.cost(SWEEP), _probes={"hermes": True, "gateway": False}),
         "health": {"components": comps,
                    "summary": {"total": len(comps),

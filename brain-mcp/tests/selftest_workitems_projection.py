@@ -105,13 +105,6 @@ def main():
     assert "SHOULD-NOT-LEAK" not in str(projected)
     assert "body" not in str(projected).lower()
 
-    compat = egress.deprecated_tasks(raw)
-    extension = compat[0]["metadata"][egress.TASK_EXTENSION_URI]
-    assert extension["deprecated"] is True and extension["projectionSource"] == "workitems"
-    assert compat[0]["status"]["state"] == "TASK_STATE_INPUT_REQUIRED"
-    assert compat[0]["status"]["metadata"][egress.TASK_EXTENSION_URI]["holder"]["kind"] == "principal"
-    assert "attempt" not in compat[0]
-
     pending = manifest("wi_pending", binding="pending")
     pending_raw = source.read(
         store=type("PendingStore", (), {"list": lambda self: {"items": [pending], "errors": []}})(),
@@ -151,7 +144,7 @@ def main():
     assert receipt["target_refs"][0] == "workitem://one-creator/wi_accepted"
     assert "SHOULD-NOT-LEAK" not in str(receipt)
 
-    print("PASS WorkItem Store/root-graph aggregate/egress/deprecated Task compatibility")
+    print("PASS WorkItem Store/root-graph aggregate/egress/terminal receipt")
     return 0
 
 
