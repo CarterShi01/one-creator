@@ -291,6 +291,7 @@ export function Shell({
               : <RunDetail
                   run={selectedRun}
                   runs={snapshot.runs}
+                  graphs={snapshot.board_graphs}
                   onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
                   onOpenRun={openRun}
                 />

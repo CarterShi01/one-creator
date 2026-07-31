@@ -1,8 +1,10 @@
 import { ArrowLeft, CircleDot, Clock3, GitBranch, UserRound } from "lucide-react";
 import type { RunProjection } from "../../../contract/run";
+import type { CardGraph } from "../../../contract/board";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
+import { CardGraphView } from "./CardGraphView";
 
 const STATE_LABEL: Record<RunProjection["state"], string> = {
   needs_human: "等我",
@@ -20,11 +22,14 @@ const HOLDER_ICON = { human: UserRound, system: CircleDot, external: Clock3, non
 export function RunDetail({
   run,
   runs,
+  graphs,
   onBack,
   onOpenRun,
 }: {
   run: RunProjection | null;
   runs: RunProjection[] | null;
+  /** null = 图源不可达(不渲染);[] = 确认没有图。两者在这里表现相同,但语义不同。 */
+  graphs?: CardGraph[] | null;
   onBack: () => void;
   onOpenRun: (run: RunProjection) => void;
 }) {
@@ -57,6 +62,13 @@ export function RunDetail({
     href: `brain-mcp://kanban?board=${encodeURIComponent(run.source.board ?? "")}&card=${run.source.card_id}`,
   };
 
+  // 按 card_id **精确匹配**找它所在的图;找不到就不渲染(ADR 0083 C4 fail-soft)。
+  // 不猜、不模糊匹配 —— 画错图比不画图糟得多。
+  const cardKey = String(run.source.card_id);
+  const graph = (graphs ?? []).find(
+    (candidate) => candidate.board === run.source.board && candidate.cards.some((card) => card.id === cardKey),
+  ) ?? null;
+
   return (
     <section className="grid gap-5">
       <DomainHeading title="运行详情" actions={back} />
@@ -87,6 +99,13 @@ export function RunDetail({
           <NeighborColumn label="下一步" ids={run.unlocks} board={run.source.board} byCard={byCard} onOpenRun={onOpenRun} />
         </div>
       </section>
+
+      {graph && (
+        <section className="grid gap-2" aria-label="执行子图">
+          <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>执行子图</h3>
+          <CardGraphView graph={graph} />
+        </section>
+      )}
 
       <section className="grid gap-2" aria-label="运行事件">
         <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>最近真实事件</h3>

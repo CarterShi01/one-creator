@@ -1,6 +1,7 @@
 import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
 import type { TaskProjection } from "./task.js";
+import type { CardGraph } from "./board.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -24,6 +25,11 @@ export interface CockpitSnapshot {
   tasks: TaskProjection[] | null;
   /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
   records: RecordProjection[] | null;
+  /**
+   * Card 执行子图(ADR 0083)。null = 源未知/不可达;[] = 确认一张图都没有。
+   * 看板是 **Card 层**的东西,与 `tasks`(WorkItem 粗粒度)并列不合并。
+   */
+  board_graphs: CardGraph[] | null;
   /**
    * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
    * 领域永不结束、有配额;错配度算在它身上。

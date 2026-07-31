@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
 import { buildTasks } from "./tasks.js";
+import { buildBoardGraphs, sanitizeBoardGraphs } from "./board.js";
 import { selftest as consultSelftest } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
@@ -296,6 +297,57 @@ const withoutTasks = { ...raw };
 delete withoutTasks.tasks;
 check("Tasks 缺席 = 未知(null),不是确认空", buildTasks(withoutTasks) === null);
 check("Tasks 已知空 = []", buildTasks({ ...raw, tasks: [] })?.length === 0);
+
+// ── 看板面(Card 层,ADR 0083)────────────────────────────────────────────────
+{
+  const withoutGraphs = { ...raw };
+  delete withoutGraphs.board_graphs;
+  check("board_graphs 缺席 = 未知(null),不是确认空", buildBoardGraphs(withoutGraphs) === null);
+  check("board_graphs 已知空 = []", buildBoardGraphs({ ...raw, board_graphs: [] })?.length === 0);
+
+  const fixture: BrainSnapshot = {
+    ...raw,
+    board_graphs: [{
+      board: "demo",
+      root_id: "c9",
+      cards: [
+        { id: "c9", title: "根卡", assignee: null, status: "ready", run_id: null, depth: 0 },
+        { id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77, depth: 1 },
+        // 越界状态:Brain 侧应已归并,这里是纵深 —— 不信上游,也不猜
+        { id: "c2", title: "怪状态", assignee: null, status: "in-progress" as never, run_id: null, depth: 1 },
+      ],
+      links: [
+        { parent: "c1", child: "c9" },
+        { parent: "cX", child: "c9" },   // 悬空边:两端必须都在图里
+      ],
+      truncated: true,
+    }],
+  };
+  const graphs = buildBoardGraphs(fixture);
+  const graph = graphs?.[0];
+  check("看板图:节点/根/板透传", graph?.root_id === "c9" && graph?.board === "demo" && graph?.cards.length === 3);
+  check("看板图:run_id 原样透传(run-id 守卫要用)",
+    graph?.cards.find((c) => c.id === "c1")?.run_id === 77);
+  check("看板图:run_id 缺失 = null 不是 0",
+    graph?.cards.find((c) => c.id === "c9")?.run_id === null);
+  check("看板图:depth 保真(前端靠它分层)",
+    graph?.cards.find((c) => c.id === "c1")?.depth === 1);
+  check("看板图:越界状态兜成 unknown,不兜进 ready",
+    graph?.cards.find((c) => c.id === "c2")?.status === "unknown");
+  check("看板图:悬空边被丢弃(不画指向虚空的线)",
+    graph?.links.length === 1 && graph.links[0].parent === "c1");
+  check("看板图:truncated 原样出境(必须让人看见图不全)", graph?.truncated === true);
+  check("看板图:正文字段不出境", !JSON.stringify(graph ?? {}).includes("body"));
+
+  // Partner 裁剪:判据是 board 归属,与 runs 同法
+  check("Partner:不可见 board 的图被裁掉",
+    sanitizeBoardGraphs(graphs, new Set(["other"]))?.length === 0);
+  check("Partner:可见 board 的图保留",
+    sanitizeBoardGraphs(graphs, new Set(["demo"]))?.length === 1);
+  check("Partner:源不可达(null)原样透传,不谎报成空",
+    sanitizeBoardGraphs(null, new Set(["demo"])) === null);
+}
+
 if (raw.tasks?.length) {
   const tasks = buildTasks(raw);
   check("Task ID opaque 透传且 A2A state/substate 分离",

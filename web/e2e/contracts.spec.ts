@@ -527,6 +527,26 @@ test("旧 Run 深链继续解析 legacy 运行详情", async ({ page }) => {
   await expect(page.getByText("Hermes 执行细节")).toBeVisible();
 });
 
+test("Run 详情按 board 与 card 精确匹配并绘制执行子图", async ({ page }) => {
+  await page.goto("/?v=run&run=one-creator%3A318");
+  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  const graph = page.getByRole("region", { name: "执行子图" });
+  await expect(graph.locator(".oc-cardgraph-node")).toHaveCount(4);
+  await expect(graph.locator(".oc-cardgraph-edge")).toHaveCount(3);
+  await expect(graph).toContainText("跨域主路选型");
+  await expect(graph.getByRole("status")).toHaveCount(0);
+});
+
+test("截断的 Card 子图必须显式告知人图不完整", async ({ page }) => {
+  await page.goto("/?v=run&run=one-creator%3A402");
+  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
+  const graph = page.getByRole("region", { name: "执行子图" });
+  await expect(graph.locator(".oc-cardgraph-node")).toHaveCount(2);
+  await expect(graph.locator(".oc-cardgraph-edge")).toHaveCount(1);
+  await expect(graph).toContainText("上游一");
+  await expect(graph.getByRole("status")).toContainText("这张图被截断了");
+});
+
 test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page }) => {
   await page.goto("/?v=run&run=one-creator%3A999999");
   await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();

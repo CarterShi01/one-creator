@@ -6,3 +6,5 @@
  * 否则前后端各自漂移正是消毒边界糊掉的开始。
  */
 export type * from "../../contract/cockpit";
+/** 看板面(Card 层,ADR 0083)—— 与 Task 层并列的另一份读模型。 */
+export type * from "../../contract/board";

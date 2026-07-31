@@ -1,4 +1,5 @@
 import type { WorkItemLabels } from "./work-item.js";
+import type { CardGraph } from "./board.js";
 
 /**
  * 私域 `GET /cockpit/snapshot` 的响应形状 —— 面板服务的**输入**契约。
@@ -44,6 +45,14 @@ export interface BrainSnapshot {
   tasks?: BrainTaskRecord[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
+  /**
+   * Card 执行子图(ADR 0083)。每张图 = 一个 sink 卡 + 它依赖的全部祖先卡。
+   *
+   * ★ **缺省 = 该源不可达**(前端渲染源故障)；`[]` = 查过了、一张图都没有(渲染空态)。
+   * 两者语义不同 —— 跟 `boards` / `goals` 同一条纪律。
+   * metadata-only:正文走按需端点,不在快照里。
+   */
+  board_graphs?: CardGraph[];
   /**
    * 每块板的卡状态 + 时间维度(ADR-0065 裁决 A · brief B5)。
    *

@@ -484,6 +484,78 @@ body {
   color: var(--ok);
 }
 
+/* Card 执行子图(ADR 0083)—— 无图库:布局靠 subgraph 给的 depth,连边靠一层绝对定位的 SVG。
+   类名前缀 oc-cardgraph-* 独占;别改成 .oc-graph(太泛,以后必撞)。 */
+.oc-cardgraph {
+  display: grid;
+  gap: 8px;
+}
+
+.oc-cardgraph-truncated {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  background: var(--warn-ghost);
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.oc-cardgraph-canvas {
+  position: relative;
+  overflow: auto;
+  max-width: 100%;
+}
+
+.oc-cardgraph-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.oc-cardgraph-edge {
+  stroke: var(--line2);
+  stroke-width: 1.5;
+}
+
+.oc-cardgraph-node {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--line2);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.oc-cardgraph-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-cardgraph-meta {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 状态只上左边框色:节点已经写了状态文字,再上背景色会盖过标题这个真正的信息。 */
+.oc-cardgraph-running { border-left-color: var(--accent); }
+.oc-cardgraph-blocked { border-left-color: var(--crit); }
+.oc-cardgraph-done { border-left-color: var(--ok); }
+.oc-cardgraph-ready { border-left-color: var(--line2); }
+.oc-cardgraph-archived { border-left-color: var(--line2); opacity: 0.6; }
+.oc-cardgraph-unknown { border-left-color: var(--warn); }
+
 @media (max-width: 980px) {
   .oc-topbar {
     grid-template-columns: minmax(0, 1fr);

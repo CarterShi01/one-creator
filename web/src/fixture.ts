@@ -454,6 +454,18 @@ export const fixture = {
       evidence: [{ label: "kanban://one-creator/318", href: "kanban://one-creator/318" }],
     },
     {
+      source: { authority: "hermes-kanban", board: "one-creator", card_id: 402, run_id: null },
+      title: "卡多到被截断的图",
+      state: "running",
+      holder: "system",
+      native_status: "ready",
+      assignee: null,
+      depends_on: [401],
+      unlocks: [],
+      last_event: null,
+      evidence: [{ label: "kanban://one-creator/402", href: "kanban://one-creator/402" }],
+    },
+    {
       source: { authority: "hermes-kanban", board: "one-creator", card_id: 305, run_id: null },
       title: "公网端点准入机制选型",
       state: "needs_human",
@@ -470,6 +482,37 @@ export const fixture = {
         evidence: { label: "卡 305 事件 4817", href: "kanban://one-creator/305" },
       },
       evidence: [{ label: "kanban://one-creator/305", href: "kanban://one-creator/305" }],
+    },
+  ],
+
+  // Card 执行子图(ADR 0083)。故意造成多层 + 一张 truncated 图 ——
+  // 截断横幅不能只存在于代码里而从来没被渲染过(只跑正路的验收什么都证明不了)。
+  board_graphs: [
+    {
+      board: "one-creator",
+      root_id: "318",
+      cards: [
+        { id: "318", title: "意图白名单补 team 分支", assignee: "dev", status: "ready", run_id: null, depth: 0 },
+        { id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running", run_id: 9012, depth: 1 },
+        { id: "305", title: "公网端点准入机制选型", assignee: "architect", status: "blocked", run_id: null, depth: 1 },
+        { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", run_id: null, depth: 2 },
+      ],
+      links: [
+        { parent: "312", child: "318" },
+        { parent: "305", child: "318" },
+        { parent: "299", child: "305" },
+      ],
+      truncated: false,
+    },
+    {
+      board: "one-creator",
+      root_id: "402",
+      cards: [
+        { id: "402", title: "卡多到被截断的图", assignee: null, status: "ready", run_id: null, depth: 0 },
+        { id: "401", title: "上游一", assignee: "dev", status: "done", run_id: null, depth: 1 },
+      ],
+      links: [{ parent: "401", child: "402" }],
+      truncated: true,
     },
   ],
 
