@@ -135,6 +135,11 @@ def context_api():
     return _public_api("oc_context_api", "context", "api.py")
 
 
+def workitem_api():
+    """Load the WorkItem business contract under a collision-free alias."""
+    return _public_api("oc_workitem_api", "workitem", "api.py")
+
+
 def team_api():
     return _public_api("oc_team_materialize_api", "team", "materialize", "api.py")
 

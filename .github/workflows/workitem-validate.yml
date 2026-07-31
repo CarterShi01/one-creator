@@ -1,0 +1,38 @@
+name: workitem-validate
+on:
+  pull_request:
+    paths:
+      - "workitem/**"
+      - "brain-mcp/native/workitem/**"
+      - "brain-mcp/tests/selftest_workitem_*.py"
+      - "brain-mcp/_paths.py"
+      - "brain-mcp/_repo.py"
+      - "tools/export-retired-task-store.py"
+      - ".github/workflows/workitem-validate.yml"
+  push:
+    paths:
+      - "workitem/**"
+      - "brain-mcp/native/workitem/**"
+      - "brain-mcp/tests/selftest_workitem_*.py"
+      - "brain-mcp/_paths.py"
+      - "brain-mcp/_repo.py"
+      - "tools/export-retired-task-store.py"
+      - ".github/workflows/workitem-validate.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.8" }
+      - run: pip install pyyaml jsonschema
+      - name: WorkItem contract red/green examples and generated contract
+        run: |
+          python workitem/workitem-ops/validate_workitems.py --selftest
+          python workitem/materialize/compile/gen-contracts.py --check
+      - name: WorkItem atomic Store and business Service
+        run: |
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_store.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_service.py
+      - name: Retired Task Store exporter stays read-only and metadata-only
+        run: python tools/export-retired-task-store.py --selftest

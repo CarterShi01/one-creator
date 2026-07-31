@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oc.enjoyapier.cloud/schemas/workitem/workitem.v1.json",
+  "title": "One-Creator WorkItem manifest",
+  "description": "One complete business change. Local Task/DAG/Run state remains authoritative in Hermes Kanban and is referenced only through runtime.root_card_ref.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "project_ref",
+    "title",
+    "objective",
+    "goal_refs",
+    "success_criteria",
+    "constraints",
+    "labels",
+    "context",
+    "execution_policy",
+    "runtime",
+    "artifact_index_ref",
+    "status",
+    "created_by_ref",
+    "created_at",
+    "updated_at",
+    "revision"
+  ],
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "workitemId": {
+      "type": "string",
+      "pattern": "^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
+    },
+    "projectRef": {
+      "type": "string",
+      "pattern": "^project://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "goalRef": {
+      "type": "string",
+      "pattern": "^goal://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "roleRef": {
+      "type": "string",
+      "pattern": "^agent://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
+    },
+    "handRef": {
+      "type": "string",
+      "pattern": "^hand://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
+    },
+    "principalRef": {
+      "type": "string",
+      "pattern": "^(?:principal|agent)://[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$"
+    },
+    "repoRef": {
+      "type": "string",
+      "pattern": "^repo://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/.{1,1024}$"
+    },
+    "kanbanBoardRef": {
+      "type": "string",
+      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+    },
+    "kanbanCardRef": {
+      "type": "string",
+      "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}/[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
+    },
+    "workflowRef": {
+      "type": "string",
+      "pattern": "^workflow://[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "slugValue": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "intent", "source", "impact", "urgency", "risk", "horizon", "tags"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "requirement", "feature", "bugfix", "research", "experiment", "decision",
+            "operation", "maintenance", "migration", "incident", "security", "compliance",
+            "documentation", "refactor", "performance", "quality", "support", "content",
+            "growth", "integration", "automation", "deprecation", "procurement", "governance"
+          ]
+        },
+        "intent": {
+          "enum": ["build", "repair", "validate", "learn", "decide", "operate", "protect", "simplify", "communicate", "grow"]
+        },
+        "source": {
+          "enum": ["founder", "customer", "partner", "agent", "monitor", "schedule", "workflow", "incident", "external"]
+        },
+        "impact": {"enum": ["critical", "high", "medium", "low", "negligible"]},
+        "urgency": {"enum": ["immediate", "soon", "normal", "whenever"]},
+        "risk": {"enum": ["critical", "high", "medium", "low", "none"]},
+        "horizon": {"enum": ["today", "this-week", "this-cycle", "this-quarter", "later"]},
+        "tags": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/slugValue"}
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"$ref": "#/$defs/workitemId"},
+    "project_ref": {"$ref": "#/$defs/projectRef"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 160},
+    "objective": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "goal_refs": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/goalRef"}
+    },
+    "success_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+    },
+    "constraints": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+    },
+    "labels": {"$ref": "#/$defs/labels"},
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root_ref", "revision"],
+      "properties": {
+        "root_ref": {"$ref": "#/$defs/repoRef"},
+        "revision": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "string", "minLength": 1, "maxLength": 160}
+          ]
+        }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coordinator_role_ref",
+        "required_role_refs",
+        "allowed_role_refs",
+        "preferred_hand_refs",
+        "allowed_hand_refs",
+        "workflow_ref"
+      ],
+      "properties": {
+        "coordinator_role_ref": {
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/roleRef"}]
+        },
+        "required_role_refs": {
+          "type": "array", "maxItems": 64, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/roleRef"}
+        },
+        "allowed_role_refs": {
+          "type": "array", "maxItems": 128, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/roleRef"}
+        },
+        "preferred_hand_refs": {
+          "type": "array", "maxItems": 32, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/handRef"}
+        },
+        "allowed_hand_refs": {
+          "type": "array", "maxItems": 64, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/handRef"}
+        },
+        "workflow_ref": {
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/workflowRef"}]
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["board_ref", "root_card_ref", "binding_state", "last_error"],
+      "properties": {
+        "board_ref": {"$ref": "#/$defs/kanbanBoardRef"},
+        "root_card_ref": {
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/kanbanCardRef"}]
+        },
+        "binding_state": {"enum": ["pending", "bound", "failed"]},
+        "last_error": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "string", "minLength": 1, "maxLength": 500}
+          ]
+        }
+      }
+    },
+    "artifact_index_ref": {
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/repoRef"}]
+    },
+    "status": {"enum": ["active", "accepted", "canceled"]},
+    "created_by_ref": {"$ref": "#/$defs/principalRef"},
+    "created_at": {"$ref": "#/$defs/timestamp"},
+    "updated_at": {"$ref": "#/$defs/timestamp"},
+    "revision": {"type": "integer", "minimum": 1}
+  }
+}
