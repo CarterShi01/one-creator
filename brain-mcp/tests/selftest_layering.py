@@ -190,6 +190,9 @@ check("BOARD_INTENTS 的每个工具都在 cockpit_api 里真实定义(声明↔
       "闭集里声明了但没实现的工具会让 Bot 面凭空少能力")
 check("BOARD_INTENTS ⊆ DEMOTED(座舱面也必须有,否则 founder 反而比 Bot 少)",
       set(P.BOARD_INTENTS) <= set(P.DEMOTED))
+check("kanban_card 的 run-id 守卫句柄从 native get 原样穿透",
+    '"current_run_id": getattr(t, "current_run_id", None)' in kt_src
+    and 'raw.get("current_run_id")' in cockpit_src)
 
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:

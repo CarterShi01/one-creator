@@ -122,6 +122,7 @@ def get(task_id, board=None, db_path=None):
             context = f"(build_worker_context unavailable: {e})"
         return {"id": t.id, "title": t.title, "body": t.body,
                 "assignee": t.assignee, "status": t.status, "priority": t.priority,
+            "current_run_id": getattr(t, "current_run_id", None),
                 "result": getattr(t, "result", None),
                 "skills": list(getattr(t, "skills", None) or []),
                 "parents": parents, "comments": comments,
