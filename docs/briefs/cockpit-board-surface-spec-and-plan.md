@@ -176,18 +176,27 @@ interface BoardCardDetail {
 
 ### P1 — 卡详情按需端点
 
-12. Brain:`kanban_card(task_id, board)` 薄读工具(返回 §3.4)
-13. Panel:`GET /api/board/card/:id` → 经准入委派 Brain,**正文瞬时不落盘**
-14. Web:卡详情抽屉(点图上的节点/看板上的卡打开)
+12. ✅ Brain:`kanban_card(task_id, board)` 薄读工具(返回 §3.4)—— 已在 `intent/cockpit/cockpit_api.py`。
+    同步加了 `kanban_subgraph`(读图),使 BOARD 闭集与 ADR 0083 §7 一致。
+    ★ `kanban_card` 是**正文的唯一出口**:构造式白名单,`context`(worker 上下文,是给手的)、
+    `created_by`(saga marker)、`skills`(内部路由)一律不出。
+13. ⏳ Panel:`GET /api/board/card/:id` → 经准入委派 Brain,**正文瞬时不落盘**
+14. ⏳ Web:卡详情抽屉(点图上的节点/看板上的卡打开)
 
 ### P2 — 四动作写闭集
 
-15. **`brain-mcp/gate/persona.py`** — 新增 `BOARD_INTENTS`,并入 `BOT_PRIMITIVES`(= ADR 0083 §7 边界修订)
-16. `brain-mcp/tests/selftest_layering.py` — 断言 `BOT_SURFACE` 恰好新增这几个,不多不少
-17. `oc-cockpit/contract/bot-tool.ts` — 4 个 ToolDescriptor
-18. `oc-cockpit/panel/src/bot/tools/registry.ts` — 4 条 + inputSchema(`expected_run_id` 必填)
-19. `oc-cockpit/panel/src/bot/router.ts` — 4 个 case;**stale 直通,不吞**
-20. Web:卡上的四个动作按钮 + preview 确认 + stale 提示
+15. ✅ **`brain-mcp/gate/persona.py`** —— 新增 `BOARD_INTENTS`,并入 `BOT_PRIMITIVES` 与 `DEMOTED`
+16. ✅ **`brain-mcp/gate/surface.py`** —— ★ **ADR 0083 §7 漏写的第二道门**。
+    面的边界不只在 `persona.py`:`surface.py::selftest()` 里还有一个机检的 `forbidden_bot`
+    集合,原本把 `kanban_complete` 列为 Bot 禁项。改动两件:
+    · 移出 `kanban_complete`(已逐条过判放行);
+    · **显式加入 `kanban_claim`** —— 它原本靠“没被加进去”隐式挡着;看板面已经开了一道口,
+      靠遗忘来守边界不行了。
+17. ✅ `brain-mcp/tests/selftest_layering.py` —— 4 条新断言(差集而非包含:多一个少一个都红)
+18. ⏳ `oc-cockpit/contract/bot-tool.ts` —— 4 个 ToolDescriptor
+19. ⏳ `oc-cockpit/panel/src/bot/tools/registry.ts` —— 4 条 + inputSchema(`expected_run_id` 必填)
+20. ⏳ `oc-cockpit/panel/src/bot/router.ts` —— 4 个 case;**stale 直通,不吞**
+21. ⏳ Web:卡上的四个动作按钮 + preview 确认 + stale 提示
 
 ### P3 — 本轮不做
 
@@ -221,6 +230,7 @@ interface BoardCardDetail {
 | 风险 | 处置 |
 |---|---|
 | **修订了 ADR 0079 的明文边界** | 已立 ADR 0083 显式记录;`selftest_layering` 守住差集,防止顺手再加 |
+| **面的边界有两道门,不只一道** | `persona.py` 定闭集 + `surface.py::selftest()` 的 `forbidden_bot` 机检。ADR 0083 §7 只写了前者 —— 改面时**两处必须同改**,否则要么白改、要么 CI 红 |
 | **快照体积** | `board_digest` 本就有 `limit`;图**按 root 出**不出全板图;真的涨了再谈分页 |
 | **Cockpit 与 dispatcher 并发** | 唯一保护是 run-id 守卫 → C2 写进契约与测试,不留"实现者自觉" |
 | **迁移期 `root_card_ref` 恒 null** | C4 fail-soft;图入口在没有 root 时不渲染而非报错 |

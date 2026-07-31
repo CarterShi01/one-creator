@@ -98,6 +98,57 @@ def register(mcp, *, io, persona=None, tools=None):
             return sc
         return {"project": sc["board"], "via": sc["via"], **(await io(HK.sweep, board=sc["board"]))}
 
+    # ── 看板面读工具(ADR 0083 P1)────────────────────────────────────────────
+    # 与上面的写原语同模块,因为守的是同一把锁(座舱/Bot 才有);但它们**只读**。
+    @expose("kanban_subgraph")
+    async def kanban_subgraph(task_id: str, project: str | None = None,
+                              board: str | None = None, limit: int = 500,
+                              ctx: Context | None = None) -> dict:
+        """(座舱/Bot)Read one Card execution subgraph: the root card plus every ancestor it depends on.
+        Metadata only — no body/comments。前端按返回的 `depth` 分层渲染,不需要布局算法。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_subgraph")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.subgraph, task_id, board=sc["board"], limit=limit)
+
+    @expose("kanban_card")
+    async def kanban_card(task_id: str, project: str | None = None,
+                          board: str | None = None, ctx: Context | None = None) -> dict:
+        """(座舱/Bot)Read ONE card's detail **on demand**, including its body and comments.
+
+        ★ 这是正文的**唯一**出口:快照恒 metadata-only(ADR 0062),卡正文只能按需取、瞬时用。
+        构造式白名单 —— `context`(worker 上下文,是给手的不是给人的)、`created_by`(saga marker)、
+        `skills`(内部路由)一律不出;不 pick 就不存在。
+        """
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_card")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        raw = await io(K.get, task_id, board=sc["board"])
+        if not isinstance(raw, dict) or raw.get("error"):
+            return raw
+        run_id = raw.get("current_run_id")
+        return {
+            "id": str(raw.get("id")),
+            "title": raw.get("title") or "",
+            "status": raw.get("status"),
+            "assignee": raw.get("assignee"),
+            "priority": raw.get("priority"),
+            # 写动作要原样回传它做 run-id 守卫(ADR 0010);拿不到是 None,不是 0。
+            "run_id": run_id if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+            "body": raw.get("body"),
+            "result": raw.get("result"),
+            "parents": [{"id": str(p.get("id")), "result": p.get("result")}
+                        for p in (raw.get("parents") or [])],
+            "comments": [{"author": c.get("author"), "body": c.get("body")}
+                         for c in (raw.get("comments") or [])],
+            "attachments": [{"filename": a.get("filename"), "content_type": a.get("content_type"),
+                             "size": a.get("size")} for a in (raw.get("attachments") or [])],
+        }
+
     @expose("memory_write")
     async def memory_write(content: str, scope: str = "project", title: str | None = None,
                            project: str | None = None, board: str | None = None,

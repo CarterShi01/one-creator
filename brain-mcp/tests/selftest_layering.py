@@ -176,6 +176,21 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M) for fn in
           ("complete", "block", "claim", "comment", "cancel")))
 
+# ── 7b. 看板面闭集(ADR 0083)——「顺手再加一个」的防线 ────────────────────────
+# ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),但只放行**恰好这六个**。
+# 差集断言而非包含断言:多一个少一个都红,否则下次加工具时没人拦。
+check("BOT_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
+      (BOT & {t for t in BOT if t.startswith("kanban_")}) == set(P.BOARD_INTENTS) - {"memory_write"}
+      and set(P.BOARD_INTENTS) <= BOT,
+      f"实得 {sorted(t for t in BOT if t.startswith('kanban_'))}")
+check("Bot 面**永不**含 claim/sweep(claim 与 dispatcher 抢 run · sweep 是家务)",
+      not ({"kanban_claim", "kanban_sweep"} & BOT))
+check("BOARD_INTENTS 的每个工具都在 cockpit_api 里真实定义(声明↔现实不漂移)",
+      all(re.search(rf"async def {fn}\b", _read("cockpit_api.py")) for fn in P.BOARD_INTENTS),
+      "闭集里声明了但没实现的工具会让 Bot 面凭空少能力")
+check("BOARD_INTENTS ⊆ DEMOTED(座舱面也必须有,否则 founder 反而比 Bot 少)",
+      set(P.BOARD_INTENTS) <= set(P.DEMOTED))
+
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402

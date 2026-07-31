@@ -73,6 +73,7 @@ TEAM_INTENTS = frozenset({"team_commit", "team_discuss"})
 DEMOTED = frozenset({
     "kanban_complete", "kanban_block", "kanban_claim", "kanban_comment", "kanban_cancel",
     "kanban_sweep", "memory_write", "memory_ingest_adr",
+    "kanban_subgraph", "kanban_card",
 })
 
 # 每项目 squad 读写(ADR 0039)。**早就在 server.py 条件注册了**(跟 TEAM_INTENTS 同一个 if),
@@ -99,8 +100,21 @@ BOT_RECORDS = frozenset({"record_append"})
 # 动态正文聚合面：只供 Founder/Partner Cockpit Bot，经 Panel 鉴权后按 ref 委派读取。
 CONTEXT = frozenset({"context_read"})
 
-# Bot 只需项目记忆写原语；其它看板/housekeeping 原语不进入公网 Panel 的 MCP 面。
-BOT_PRIMITIVES = frozenset({"memory_write"})
+# Bot 只需项目记忆写原语 + 看板面闭集。
+# ★ ADR 0083 修订了 ADR 0079 的一条边界:原先「其它看板/housekeeping 原语不进入公网 Panel 的 MCP 面」
+# 是一刀切 —— 当时没有分档判据。现在有了(ADR 0082 写入可控性):看板写入有 schema、
+# 经派工与 approvals 这道中介、逐次可审可回 → 属私域**可控面**,逐条过判后放行。
+#
+# 均**不放行**(理由见 ADR 0083 §3,别顺手加回来):
+#   · kanban_claim —— 认领是**执行手**的动作;人去 claim 会与 Hermes dispatcher 抢同一个 run,
+#     造出一张没有执行者的 running 卡;
+#   · kanban_sweep —— 家务原语,不是工作面;
+#   · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
+BOARD_INTENTS = frozenset({
+    "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 写:四动作闭集
+    "kanban_subgraph", "kanban_card",                                       # 读:图 + 按需卡详情
+})
+BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 
 # ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
 BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT | BOT_TASK_INTENTS

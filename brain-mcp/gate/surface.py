@@ -88,7 +88,13 @@ def selftest():
         errs.append("座舱缺 Records 能力")
     if surface_for("founder", "cockpit-bot") != BOT_SURFACE:
         errs.append("founder+cockpit-bot != BOT_SURFACE")
-    forbidden_bot = {"team_commit", "kanban_complete", "kanban_sweep", "work_next", "task_claim", "task_report",
+    # ★ ADR 0083:看板四动作写闭集 + 两个读工具已逐条过判放行给 Bot(私域**可控面**),
+    # 故 kanban_complete 从本集移出。但 claim/sweep **永不放行**:
+    #   · claim 会与 Hermes dispatcher 抢同一个 run(造出无执行者的 running 卡);
+    #   · sweep 是家务原语,不是工作面。
+    # claim 原本不在本集里(靠“没加进去”隐式挡住),现在**显式写进来** ——
+    # 看板面已经开了一道口,靠遗忘来守边界不行了。
+    forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "task_claim", "task_report",
                      "task_get", "task_list", "task_cancel", "record_list", "workitem_get",
                      "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
