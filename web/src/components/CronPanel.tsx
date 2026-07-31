@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlarmClock, CircleSlash } from "lucide-react";
 import type { CronJobProjection } from "../types";
 import { EmptyState } from "./States";
@@ -28,24 +29,46 @@ function when(value: string | null): string {
   return value.replace("T", " ").replace(/([+-]\d{2}:\d{2}|Z)$/, "").slice(0, 16);
 }
 
+/**
+ * 定时任务面(只读)。
+ *
+ * ★ 标题与 `aria-label` **都在本组件内**，调用方不要再包一层同名 section ——
+ * 否则会出现两个同名地标嵌套，屏阅读者会报两遍「定时任务」。
+ * 组件自己拥有完整语义，放在哪里都自描述。
+ */
+function CronSection({ children }: { children: ReactNode }) {
+  return (
+    <section className="grid gap-2" aria-label="定时任务">
+      <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>
+        定时任务
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
   if (jobs === null) {
     return (
-      <EmptyState
-        icon={CircleSlash}
-        tone="bad"
-        title="定时任务源不可达"
-        hint="这不是「没有任务」—— 是这次查不到。私域不可达时座舱不拿旧值冒充现状。"
-      />
+      <CronSection>
+        <EmptyState
+          icon={CircleSlash}
+          tone="bad"
+          title="定时任务源不可达"
+          hint="这不是「没有任务」—— 是这次查不到。私域不可达时座舱不拿旧值冒充现状。"
+        />
+      </CronSection>
     );
   }
   if (jobs.length === 0) {
     return (
-      <EmptyState
-        icon={AlarmClock}
-        title="没有定时任务"
-        hint="权威确认为空:当前没有任何 job 在排期。"
-      />
+      <CronSection>
+        <EmptyState
+          icon={AlarmClock}
+          title="没有定时任务"
+          hint="权威确认为空:当前没有任何 job 在排期。"
+        />
+      </CronSection>
     );
   }
 
@@ -53,7 +76,7 @@ export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
   const ordered = [...jobs].sort((a, b) => Number(a.enabled === false) - Number(b.enabled === false));
 
   return (
-    <section className="grid gap-2" aria-label="定时任务">
+    <CronSection>
       <table className="oc-crontable">
         <thead>
           <tr>
@@ -98,6 +121,6 @@ export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
         只读投影。任务正文(prompt / script)不出私域 —— 它是无人在环的 agent 指令;
         要看正文或改任务,去 Hermes。
       </p>
-    </section>
+    </CronSection>
   );
 }

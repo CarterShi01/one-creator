@@ -507,59 +507,10 @@ body {
   max-width: 100%;
 }
 
-.oc-cardgraph-edges {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.oc-cardgraph-edge {
-  stroke: var(--line2);
-  stroke-width: 1.5;
-}
-
-.oc-cardgraph-node {
-  position: absolute;
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  padding: 6px 10px;
-  border: 1px solid var(--line2);
-  border-left-width: 3px;
-  border-radius: 8px;
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.oc-cardgraph-interactive {
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.oc-cardgraph-interactive:hover,
-.oc-cardgraph-interactive:focus-visible {
-  border-color: var(--accent);
-  box-shadow: var(--e1);
-  outline: none;
-}
-
-.oc-cardgraph-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.oc-cardgraph-meta {
-  font-size: 11px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* 注:SVG 时代的 .oc-cardgraph-edges / -node / -interactive / -title / -meta 已删除。
+   图改由 cytoscape 画在 canvas 上,节点不再是绝对定位的 DOM;
+   `.oc-cardgraph-node` 现在是**影子层的按钮**(规则在文件末尾的 .oc-cardgraph-nodes 段)。
+   旧的 `position: absolute` 若留着,会让影子层所有按钮堆叠在同一处互相遮挡、无法点击。 */
 
 /* 状态只上左边框色:节点已经写了状态文字,再上背景色会盖过标题这个真正的信息。 */
 .oc-cardgraph-running { border-left-color: var(--accent); }
@@ -3020,4 +2971,66 @@ button.oc-surface:active,
   margin: 0;
   font-size: 11px;
   color: var(--muted);
+}
+
+/* 读屏专用:视觉上不占位,但仍在无障碍树里。
+   用于图的依赖关系清单 —— 能看见的人直接看 canvas,读屏用户靠它拿到边。 */
+.oc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 图的 DOM 影子层:canvas 之外那份所有人都能用的节点清单。 */
+.oc-cardgraph-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oc-cardgraph-nodes > li {
+  min-width: 0;
+}
+
+button.oc-cardgraph-node {
+  display: grid;
+  gap: 1px;
+  max-width: 220px;
+  padding: 4px 8px;
+  border: 1px solid var(--line2);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: var(--panel);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+button.oc-cardgraph-node:hover {
+  border-color: var(--accent);
+}
+
+.oc-cardgraph-node-title {
+  font-size: 12px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-cardgraph-node-meta {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

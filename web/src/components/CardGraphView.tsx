@@ -34,6 +34,22 @@ const STATUS_COLOR: Record<string, string> = {
 const BLOCKED_COLOR = "#e05252";
 const RUNNING_COLOR = "#ffc233";
 
+const STATUS_LABEL: Record<string, string> = {
+  triage: "待分诊",
+  todo: "待办",
+  ready: "就绪",
+  running: "进行中",
+  blocked: "阻塞",
+  done: "完成",
+  archived: "已归档",
+  unknown: "未知",
+};
+
+/** 边在读屏里要说人话:用卡标题而不是 id。找不到就退回 id,不编。 */
+function titleOf(graph: CardGraph, id: string): string {
+  return graph.cards.find((card) => card.id === id)?.title ?? id;
+}
+
 interface CyCollection {
   length: number;
   style: (key: string, value: unknown) => void;
@@ -342,11 +358,58 @@ export function CardGraphView({
       )}
       {failed ? (
         <p className="oc-cardgraph-truncated" role="status">
-          图形库没能加载,依赖关系请看卡上的前置 / 下一步列表。
+          图形库没能加载,依赖关系请看下面的节点清单。
         </p>
       ) : (
-        <div className="oc-cardgraph-canvas" ref={hostRef} aria-label="执行子图画布" />
+        <div
+          className="oc-cardgraph-canvas"
+          ref={hostRef}
+          role="img"
+          aria-label={`执行子图画布:${graph.cards.length} 张卡、${graph.links.length} 条依赖`}
+        />
       )}
+
+      {/*
+        DOM 影子层 —— 不是为测试凑的,是这张图的**可访问性本体**。
+        cytoscape 画在 <canvas> 上:屏幕阅读器读不到、键盘 tab 不到、也无法用 DOM 定位。
+        canvas 只是给能看见的人的**快速通道**;下面这层才是所有人都能用的那份。
+        图库加载失败时它也照常在,所以依赖关系永远不会因为一个 CDN 抖动而彻底消失。
+      */}
+      <ul className="oc-cardgraph-nodes" aria-label="图中的卡">
+        {graph.cards.map((card) => (
+          <li key={card.id}>
+            <button
+              type="button"
+              className={`oc-cardgraph-node oc-cardgraph-${card.status}`}
+              style={{ borderLeftColor: STATUS_COLOR[card.status] ?? STATUS_COLOR.unknown }}
+              onClick={() => onOpenCard?.(card)}
+              // 可访问名说的是**这个按钮会做什么**,不只是它是什么 ——
+              // 读屏用户听到的是"查看 Card 详情:xxx",而不是一串状态词。
+              aria-label={`查看 Card 详情:${card.title}`}
+              title={card.title}
+            >
+              <span className="oc-cardgraph-node-title">{card.title}</span>
+              <span className="oc-cardgraph-node-meta">
+                @{card.assignee ?? "未指派"} · {STATUS_LABEL[card.status] ?? card.status}
+                {card.depth > 0 && ` · 第 ${card.depth} 层`}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {/*
+        边只对读屏与断言有意义(能看见的人直接看图),故 sr-only。
+        但**必须存在** —— 否则读屏用户拿到的是一堆孤立的卡,依赖关系整个丢了。
+      */}
+      <ul className="oc-sr-only" aria-label="依赖关系">
+        {graph.links.map((link) => (
+          <li key={`${link.parent}->${link.child}`} className="oc-cardgraph-edge">
+            {titleOf(graph, link.parent)} → {titleOf(graph, link.child)}
+          </li>
+        ))}
+      </ul>
+
       <div className="oc-cardgraph-legend">
         {LEGEND.map(([status, label]) => (
           <span key={status} className="oc-cardgraph-legend-item">

@@ -20,7 +20,8 @@ test("运行页可在工作项与看板两个分辨率之间切换", async ({ pa
   await expect(page.getByRole("region", { name: /^看板 / })).toBeVisible();
   // 切换是同一批活的不同分辨率 → 走 replace,不该往后退栈里塞一层
   await expect(page).toHaveURL(/bv=board/);
-  await page.getByRole("button", { name: "工作项" }).click();
+  // exact:页面上还有「新建工作项」主按钮,模糊匹配会同时命中两个
+  await page.getByRole("button", { name: "工作项", exact: true }).click();
   await expect(page).not.toHaveURL(/bv=board/);
 });
 

@@ -27,14 +27,7 @@ export function InfraDomain({
     <section className="grid gap-3.5">
       <DomainHeading title="基础设施" />
       <InfraView groups={groups} onOpenObject={onOpenObject} />
-      {cron !== undefined && (
-        <section className="grid gap-2" aria-label="定时任务">
-          <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>
-            定时任务
-          </h3>
-          <CronPanel jobs={cron} />
-        </section>
-      )}
+      {cron !== undefined && <CronPanel jobs={cron} />}
     </section>
   );
 }
