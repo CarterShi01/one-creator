@@ -10,11 +10,11 @@ last_reconciled: "2026-07-31"
 
 > ⚠️ **nginx conf 真身在宿主 `/etc/nginx/sites-available/`**(含真实域名,不入 repo);`infra/deploy/nginx/` 是模板位(现为空)。下文 `cp infra/deploy/nginx/*.conf` 的前提是你已把宿主 conf 拷回模板位或首次手写。
 
-> 🔒 **先读判据,再执行本文任何一步:** 每个面按 [ADR-0082](adr/0082-reach-tiering-blast-radius-gates-secondary-system-access.md)
-> 的**穿透分级**判档(展示 / 内容 / 执行),通道随档位定,现状表见
+> 🔒 **先读判据,再执行本文任何一步:** 每个面按 [ADR-0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md)
+> 的**穿透分级**判档(公网自治 / 私域可控 / 私域不可控),通道随档位定,现状表见
 > [`docs/design/system-topology.md` §7](design/system-topology.md)。
-> **执行档(能跑代码 / 持凭据 / 能改大脑行为)不上裸公网** —— 只设一个应用密码就反代出去,
-> 在本仓已是**明令禁止**的姿势。
+> **私域不可控面(写入即时无中介地成为 agent 指令)恒不开公网**;私域可控面上公网须满足
+> ADR-0082 §5 的五条硬条件。只设一个应用密码就反代出去,在本仓已是**明令禁止**的姿势。
 
 ## hermes-webui → ❌ 不再走公网(2026-07-31 更正)
 
@@ -27,10 +27,13 @@ last_reconciled: "2026-07-31"
 - 核心机(`infra/core/machines.yaml` 的 `core-host`,`trust_zone: core`)**公网入站收敛到零**;
   公网面统一由北京暴露机(`beijing-public-host`)承担。
 - `hermes-webui` 绑 `127.0.0.1:8787`,**只经 tailnet 访问** —— 保持现状。
-- 它是**执行档**:容器内进程内跑完整 agent,同机持 hermes-home 全量(kanban.db / memories /
-  CC 登录态)并对工作区有写权。攻进 webui ≈ 该容器 RCE + 凭据窃取 + 向大脑注入指令。
-- 要降低访问摩擦,顺序恒为:**①把终端拉进 tailnet → ②私域代理操作(Cockpit 白名单动作)
-  → ③才考虑身份代理(IAP)上公网**,且 ③ 必须逐条满足 ADR-0082 §3 的五条硬条件。
+- 它是**私域不可控面**的宿主:容器内进程内跑完整 agent,chat 对话框的输入**即时、无中介**地成为
+  大脑指令;同机持 hermes-home 全量(kanban.db / memories / CC 登录态)并对工作区有写权。
+  → 按 ADR-0082 **整机按最高档处置**。
+- 看板面(私域可控面)的降摩擦走的是**切能力**而非反代:见 [ADR-0083](adr/0083-board-capability-projection-into-cockpit.md)
+  —— Cockpit 原生承接看板读模型与四动作写闭集,**不反代 webui**。
+- 其余降摩擦顺序恒为:**①把终端拉进 tailnet → ②Cockpit 代理写入 → ③才考虑身份代理(IAP)上公网**,
+  且 ③ 必须逐条满足 ADR-0082 §5 的五条硬条件。
 - `HERMES_WEBUI_PASSWORD` **仍然必须设**(根 `./.env`):它是 tailnet 之内的第二道锁,不是暴露许可证。
 
 `hermes-studio` 同档同规矩(且它是对大脑的完全控制台,更不得裸暴露);compose 里以
@@ -40,9 +43,10 @@ last_reconciled: "2026-07-31"
 
 ## notebook 编辑器(SilverBullet)→ `notebook.enjoyapier.cloud`
 
-> 🔒 **ADR-0082 判档:执行档**(能跑 Space Lua = 代码执行;篡改 notebook = 向大脑/手注入指令)。
-> 下文的「应用密码 + IP 白名单/mTLS」是**补偿控制**,并不满足执行档上公网的五条硬条件。
-> 是否维持暴露需按判据显式复核,见 [`docs/TODO.md`](TODO.md#l3--安全分区)。**不要把它当作可照抄的暴露范式。**
+> 🔒 **ADR-0082 判档:私域不可控面**——笔记正文**无中介**地被大脑/手直接读取(= 向 agent 注入指令),
+> 且 Space Lua = 代码执行。下文的「应用密码 + IP 白名单/mTLS」是**补偿控制**。要落回可控面需先满足前置
+> (关 Lua 执行或只读暴露 + 保持 `approvals.mode: manual`)。复核事项见 [`docs/TODO.md`](TODO.md)。
+> **不要把它当作可照抄的暴露范式。**
 
 **子域名,不是路径**。`enjoyapier.cloud/notebook` 走不通——SilverBullet 不支持子路径部署
 (静态资源不带前缀 → 404,已知限制)。所以单开子域名 `notebook.enjoyapier.cloud` 反代到 `127.0.0.1:3000`。
@@ -105,8 +109,8 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 
 ## Hermes Studio(可视化看板 / crew 工作流编排)→ `studio.enjoyapier.cloud`
 
-> 🔒 **ADR-0082 判档:执行档,且是三者中最高危的**。默认结论 = **tailnet-only,不暴露**。
-> 下文暴露步骤仅在按 ADR-0082 §3 逐条落地后才允许执行;只设 `HERMES_STUDIO_PASSWORD` 不构成许可。
+> 🔒 **ADR-0082 判档:私域不可控面,且是三者中最高危的**(它是对大脑的完全控制台)。
+> 默认结论 = **tailnet-only,不暴露**。只设 `HERMES_STUDIO_PASSWORD` 不构成许可。
 
 **和 webui 并存**:Studio 与现 webui **都只是 Hermes Agent 网关(`hermes-agent:8642`)的 HTTP API 客户端**,
 各跑各的端口、各走各的子域名,互不冲突。Studio 当成 hermes-net 里的一个容器,**内网直连 `hermes-agent:8642`,

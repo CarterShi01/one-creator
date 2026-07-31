@@ -159,25 +159,15 @@
 - **存量项目补装 records 承载**:本机 creator-mesh/oc-e2e-demo/agentic-infra 未接入;容器侧项目逐个 install-context(幂等)。
   状态:待创始人拍板批量补装 · 引用:狗粮 G4 完成记录。
 
-## workflow v2(ADR 0054)
-
-### 并行异步扇出(fork 的 agent worker + 等齐)
-- **状态**:📌 已记,延后(ADR 0054 明列增量)
-- **归属**:CC(需要时做)
-- **堵点/why**:现 `run_graph` 挂起/恢复是单个 `__next__`(线性);并行需把恢复态升级成"一组在飞节点"。当前串行 agent 链(edges)已够用。
-- **下一步**:出现真需要并行派多卡的 workflow 时再做。
-- **引用**:`docs/adr/0054-*.md` §实现状态 🔲 · `workflows/scripts/workflow_v2.py`
-
----
-
 ## idea-factory 数据通路
 
 ### idea-top3-to-cto 每日 cron(注册与否)
 - **状态**:⏸ 等创始人拍板(A 先不注册 / B 照常注册 / C 先修北京)
 - **归属**:创始人决策
-- **堵点/why**:北京 idea-factory 的 top-3 是陈数据(2026-06-15,未再生成)→ 每日跑会从同一份陈数据反复建 cto 卡=噪音。workflow 本身 as-code 已就绪(定 idea-factory 板 + `idea-top3-cron.sh` 已装 `$HERMES_HOME/scripts/`,cron 未注册)。
+- **堵点/why**:北京 idea-factory 的 top-3 是陈数据(2026-06-15,未再生成)。W4 已按 payload date
+  生成稳定 run-id，同一份陈数据重试只复用同一 WorkItem，不会重复建卡；但注册 cron 仍只会反复读到无新价值的数据。
 - **下一步**:定 A/B/C;若 A/C,待北京生成恢复后 `hermes cron create ... --script idea-top3-cron.sh`。
-- **引用**:`workflows/idea-top3-to-cto.yaml` · `workflows/scripts/idea-top3-cron.sh`
+- **引用**:`workflows/scripts/idea_top3_to_workitem.py` · `workflows/scripts/idea-top3-cron.sh`
 
 ### 北京侧 top-3 生成 cron 恢复
 - **状态**:🔴 未做(数据不新的根因)
@@ -207,9 +197,23 @@
 ### notebook / studio 暴露形态按穿透分级复核(ADR 0082)
 - **状态**:☐ 未做(判据已立,现存暴露未逐条对齐)
 - **归属**:创始人 + architect
-- **堵点/why**:ADR 0082 把 notebook(能跑 Space Lua + 篡改即向大脑注入指令)与 studio(大脑完全控制台)都判为**执行档**。`docs/remote-access.md` 现行程序给的是"应用密码 + IP 白名单/mTLS"的**补偿控制**,不满足 §3 五条硬条件(转发面 / 零副本 / 单端口 ACL / hash-only 准入 / 私域面门+审计)。需核实 `notebook.enjoyapier.cloud` 当前是否仍启用,再决定:退回 tailnet-only、还是补齐条件后维持。
+- **堵点/why**:ADR 0082 按「写入内容可控性」判档。notebook 的笔记正文**无中介**地被大脑/手直接读取(= 向 agent 注入指令),且 Space Lua = 代码执行 → 当前落**私域不可控面**;studio 是大脑完全控制台,同档。`docs/remote-access.md` 现行程序给的是「应用密码 + IP 白名单/mTLS」的**补偿控制**。需核实 `notebook.enjoyapier.cloud` 当前是否仍启用,再决定:退回 tailnet-only、还是补齐前置(关 Lua / 只读暴露 + `approvals.mode: manual`)后降到可控面。
 - **下一步**:①在核心机核 `nginx -T` 实际启用的 site 清单 ②按判据逐面记档 ③不满足即下线站点(保留 conf 可回滚)。
-- **引用**:[ADR 0082](adr/0082-reach-tiering-blast-radius-gates-secondary-system-access.md) · [`docs/design/system-topology.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
+- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) · [`docs/design/system-topology.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
+
+### Hermes cron 的 job payload 锁成模板闭集(ADR 0082 前置)
+- **状态**:☐ 未做
+- **归属**:architect
+- **堵点/why**:cron 条目本身结构化(形可控),但**定时直接触发、无人在环**—— 若 payload 允许自由 prompt,该字段实为不可控面。未锁前 cron 整面按不可控处置,不得穿透。
+- **下一步**:盘 `hermes-home/cron/jobs.json` 现有 7 job 的 payload 形式;能否收成模板闭集。
+- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) §4
+
+### 私域不可控面(chat / founder-ambient / 记忆写入)—— 本轮只标记不做
+- **状态**:📌 已记·创始人裁定本轮不做
+- **归属**:创始人
+- **堵点/why**:这些面的写入是**自由文本、即时、无中介**地成为 agent 的指令与身份。一次成功的 prompt injection 会污染此后**所有**任务的行为,且事后极难发现与回滚。**不接受「先开着以后再收窄」**。
+- **下一步**:不做。将来要做的前置 = 把写入从「自由文本直连上下文」改造成「经中介的可审写入」(提案 → 人确认 → 落盘的两段式,或对外来内容做出处标注与信任分层)。
+- **引用**:[ADR 0082](adr/0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) §8
 
 ---
 

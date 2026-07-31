@@ -4,8 +4,8 @@ title: "OC Cockpit — 收件箱/运行/记录/地图 · Task 级导航 · 原�
 status: draft
 summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行只看 A2A Task,细粒度工作回 Hermes WebUI/CC/Codex/Notebook/Idea Factory;Brain MCP 是统一控制入口,Cockpit 不持真相"
 canon_ref: concept-hierarchy
-adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081"]
-last_reconciled: "2026-07-30"
+adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081", "0082", "0083"]
+last_reconciled: "2026-07-31"
 ---
 
 # OPC Cockpit
@@ -151,10 +151,37 @@ Task 目标 · A2A 状态/substate · 持球者 · assigned Agent · 下一动�
 ```
 
 - 默认不显示 card_id/run_id/完整 DAG;
-- backend=Hermes 时提供“查看执行图”跳 Hermes WebUI;
+- backend=Hermes 时经 **§4.3 看板面**下钻到 Card 层(ADR 0083 起**原生在 Cockpit**,不再跳 Hermes WebUI);
 - 代码/终端工作跳 CC/Codex,知识编辑跳 Notebook/Obsidian,领域对象跳 Idea Factory/专业系统;
 - Panel 用 `surfaceRef + guide` 指路,不复制专业工作面的编辑能力;
 - 无 Hermes 的 self/peer Task 与 Hermes orchestrated Task 在同一页平级展示。
+
+### 4.3 看板面(Card 层,ADR 0083)
+
+看板是**人 ↔ 任务**的最底层一环,ADR 0083 起由 Cockpit **原生承接**(切能力,不是反代 webui)。
+**它与 §4.1 的运行页并列,不合并**:运行页是 WorkItem 粗粒度业务视图,看板是 Card 层执行细节;
+**DAG 不上卷到 WorkItem 层**。
+
+**读 —— 三个投影,三条不同的路:**
+
+| 投影 | 数据源 | 路径 | 约束 |
+|---|---|---|---|
+| 板 | `board_digest()` | 快照 | metadata,`limit` 控量 |
+| 图 | `subgraph(root_id)` | 快照(新增源) | 只出 id/title/assignee/status/depth,**无正文** |
+| 卡详情 | `get(task_id)` | **按需端点** | 含 body/comments 正文,**绝不进快照**(metadata-only,ADR 0062) |
+
+**写 —— 四动作闭集**(复用既有 `kanban_*`,Brain 侧零新写代码):
+`board.comment` · `board.complete` · `board.block` · `board.cancel`。
+`claim` / `sweep` / 改依赖边**不放行**(理由见 ADR 0083 §3)。
+
+**两条硬约束:**
+
+- **run-id 守卫穿透到 UI**:`complete/block` 原样回传 `expected_run_id`;收到 `stale: true`
+  **禁止自动重试**,只能刷新并告知人。吞掉 stale = 废掉 ADR 0010 的并发保护。
+- **不引图库**:`subgraph` 自带 `depth` → CSS grid 分层 + SVG 连边;`truncated` 必须显式呈现。
+
+**两个入口共用同一组件**:运行页的列表 ↔ 看板切换;WorkItem 详情页经 `runtime.root_card_ref`
+下钻子图(该字段为 `null` 时 **fail-soft**,不报错、不空白页)。
 
 ### 4.2 四个页面与五个管理域
 
@@ -454,12 +481,12 @@ FocusState    当前主线和不做清单
 现有通路 → 顶层更合理的通路:
 
 ```text
-现:  idea-factory top-3 → DMZ 消毒 → workflow idea-top3-to-cto → cto 拆卡
+现:  idea-factory top-3 → DMZ 消毒 → trigger adapter 建 WorkItem root → cto 动态拆卡
 应:  idea-factory top-3 → Opportunity Queue → founder / ruthless-vc / pm / researcher triage
                         → Bet or Kill/Park → Cheap Experiment → 通过后再进 cto / delivery
 ```
 
-`idea-top3-to-cto.yaml` 后续应被 `opportunity-triage` 前置或替代。**不要让 CTO 成为机会判断第一站**;
+当前 `idea_top3_to_workitem.py` 后续应被 `opportunity-triage` 前置或替代。**不要让 CTO 成为机会判断第一站**;
 CTO 处理已通过机会门的执行拆解。
 
 ## 9. 代码落点建议
