@@ -42,6 +42,7 @@ import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具�
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
 import task_api  # noqa: E402 (Task Plane:P4 A2A core + OC executor binding,policy scoped)
+import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
 import cockpit_routes  # noqa: E402  (ADR 0072: 人面数据端点 —— 只读 GET /cockpit/snapshot,公网面板穿隧道取)
@@ -108,6 +109,10 @@ if PERSONA.READ_TEAM <= _surface:
 if PERSONA.BOT_TASK_INTENTS & _surface:
     task_api.register(mcp, io=_io, principal=_principal, role=_role,
                       tools=PERSONA.TASK_INTENTS & _surface)
+# WorkItem 新路径与旧 task_send 在 W5 切换前并存。Bot 只获 create;Founder 座舱获完整业务面。
+if PERSONA.BOT_WORKITEM_INTENTS & _surface:
+    workitem_api.register(mcp, io=_io, principal=_principal, role=_role,
+                          tools=PERSONA.WORKITEM_INTENTS & _surface)
 # 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)

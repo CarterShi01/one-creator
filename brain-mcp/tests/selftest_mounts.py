@@ -171,6 +171,12 @@ def main():
         check(f"[{svc}] Task protocol 只读挂载", "task" in mounts and mounts["task"]["ro"],
               (mounts.get("task") or {}).get("raw", "未挂载"))
 
+    for svc in SERVICES:
+        mounts = service_mounts(svc, doc)
+        check(f"[{svc}] WorkItem contract 只读挂载",
+              "workitem" in mounts and mounts["workitem"]["ro"],
+              (mounts.get("workitem") or {}).get("raw", "未挂载"))
+
     thin_backends = service_environment("brain-mcp", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
     check("[brain-mcp] thin 面未启 backend 写路径", TASK_BACKEND_REF not in thin_backends)
     bot_backends = service_environment("brain-mcp-cockpit-bot", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")

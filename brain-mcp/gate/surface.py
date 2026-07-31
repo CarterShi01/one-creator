@@ -89,7 +89,8 @@ def selftest():
     if surface_for("founder", "cockpit-bot") != BOT_SURFACE:
         errs.append("founder+cockpit-bot != BOT_SURFACE")
     forbidden_bot = {"team_commit", "kanban_complete", "kanban_sweep", "work_next", "task_claim", "task_report",
-                     "task_get", "task_list", "task_cancel", "record_list"}
+                     "task_get", "task_list", "task_cancel", "record_list", "workitem_get",
+                     "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)

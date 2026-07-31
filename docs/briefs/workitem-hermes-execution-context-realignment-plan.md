@@ -693,6 +693,10 @@ brain-mcp/native/workitem/
 
 ### W2 WorkItem MCP 与 root Card saga
 
+**状态（2026-07-31）**：dev-complete；vendor-free 契约、saga、surface、Records、mounts 与 Compose
+门已通过。裸 Windows host 无 `hermes_cli`，真实 Hermes runtime 的 create/recover/subgraph/cancel 仍须在
+core 部署前检执行。
+
 **新增接口**
 
 ```text

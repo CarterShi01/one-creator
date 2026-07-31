@@ -30,6 +30,9 @@ INTENTS = frozenset({
     # TASK(A2A core + OC executor extension):面上共用,权限由 Task runtime 按身份/scope 二次强制
     "task_send", "task_get", "task_list", "task_cancel",
     "task_claim", "task_report", "task_artifact", "task_complete",
+    # WORKITEM(业务改变):不进 Hand;Founder 全面,Panel Bot 仅 create。
+    "workitem_create", "workitem_get", "workitem_list", "workitem_update",
+    "workitem_accept", "workitem_cancel",
 })
 
 WORK_INTENTS = frozenset({"work_next", "work_context", "work_signal", "work_alive", "work_report"})
@@ -42,6 +45,13 @@ TASK_INTENTS = frozenset({
 })
 
 BOT_TASK_INTENTS = frozenset({"task_send"})
+
+WORKITEM_INTENTS = frozenset({
+    "workitem_create", "workitem_get", "workitem_list", "workitem_update",
+    "workitem_accept", "workitem_cancel",
+})
+
+BOT_WORKITEM_INTENTS = frozenset({"workitem_create"})
 
 # 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
 READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
@@ -93,10 +103,12 @@ CONTEXT = frozenset({"context_read"})
 BOT_PRIMITIVES = frozenset({"memory_write"})
 
 # ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
-BOT_SURFACE = DECLARE | CONSULT | BOT_RECORDS | CONTEXT | BOT_TASK_INTENTS | BOT_PRIMITIVES
+BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT | BOT_TASK_INTENTS
+               | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES)
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
-COCKPIT_ONLY = TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
+COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
+                | CONTEXT | WORKITEM_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

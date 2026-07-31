@@ -4,18 +4,42 @@ on:
     paths:
       - "workitem/**"
       - "brain-mcp/native/workitem/**"
+      - "brain-mcp/native/kanban/kanban_tools.py"
+      - "brain-mcp/native/records/records_tools.py"
+      - "brain-mcp/intent/control/workitem_api.py"
+      - "brain-mcp/gate/persona.py"
+      - "brain-mcp/gate/surface.py"
+      - "brain-mcp/server.py"
       - "brain-mcp/tests/selftest_workitem_*.py"
+      - "brain-mcp/tests/selftest_persona.py"
+      - "brain-mcp/tests/selftest_layering.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "brain-mcp/tests/selftest_records.py"
+      - "brain-mcp/tests/selftest_hermes_contract.py"
       - "brain-mcp/_paths.py"
       - "brain-mcp/_repo.py"
+      - "docker-compose.yml"
       - "tools/export-retired-task-store.py"
       - ".github/workflows/workitem-validate.yml"
   push:
     paths:
       - "workitem/**"
       - "brain-mcp/native/workitem/**"
+      - "brain-mcp/native/kanban/kanban_tools.py"
+      - "brain-mcp/native/records/records_tools.py"
+      - "brain-mcp/intent/control/workitem_api.py"
+      - "brain-mcp/gate/persona.py"
+      - "brain-mcp/gate/surface.py"
+      - "brain-mcp/server.py"
       - "brain-mcp/tests/selftest_workitem_*.py"
+      - "brain-mcp/tests/selftest_persona.py"
+      - "brain-mcp/tests/selftest_layering.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "brain-mcp/tests/selftest_records.py"
+      - "brain-mcp/tests/selftest_hermes_contract.py"
       - "brain-mcp/_paths.py"
       - "brain-mcp/_repo.py"
+      - "docker-compose.yml"
       - "tools/export-retired-task-store.py"
       - ".github/workflows/workitem-validate.yml"
 jobs:
@@ -34,5 +58,14 @@ jobs:
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_store.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_service.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_root.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_api.py
+      - name: WorkItem surface, Hermes boundary, Records, and mounts
+        run: |
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_persona.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_layering.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_mounts.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_records.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_hermes_contract.py
       - name: Retired Task Store exporter stays read-only and metadata-only
         run: python tools/export-retired-task-store.py --selftest

@@ -232,7 +232,7 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
 
 
 def create(title, assignee=None, body=None, board=None, db_path=None, skills=None,
-           created_by=None, idempotency_key=None):
+           created_by=None, idempotency_key=None, triage=False):
     """Create (stage) a card — low-level primitive (Hermes orchestrates via its own native
     kanban; this is used internally / by selftests). Hands don't create cards (ADR 0009).
 
@@ -243,9 +243,10 @@ def create(title, assignee=None, body=None, board=None, db_path=None, skills=Non
     with _open(board, db_path) as conn:
         tid = kb.create_task(
             conn, title=title.strip(), body=body, assignee=assignee, skills=skills,
-            created_by=created_by, idempotency_key=idempotency_key)
+            created_by=created_by, idempotency_key=idempotency_key, triage=bool(triage))
         return {"ok": True, "id": tid, "assignee": assignee, "skills": list(skills or []),
-                "created_by": created_by, "board": _label(board, db_path)}
+                "created_by": created_by, "board": _label(board, db_path),
+                "triage": bool(triage)}
 
 
 def find_by_created_by(created_by, board=None, db_path=None, include_archived=True):
@@ -304,6 +305,64 @@ def card_observation(task_id, board=None, db_path=None):
                         "created_at": event["created_at"], "run_id": event["run_id"]}
                        if event else None),
     }
+
+
+def subgraph(root_id, board=None, db_path=None, limit=1000):
+    """Read the bounded descendant graph rooted at one Hermes Card."""
+    maximum = max(1, min(int(limit), 5000))
+    with _open(board, db_path) as conn:
+        root = conn.execute("SELECT id FROM tasks WHERE id=?", (root_id,)).fetchone()
+        if root is None:
+            return {"error": f"unknown task {root_id}"}
+        rows = conn.execute(
+            "WITH RECURSIVE graph(id,depth) AS ("
+            " SELECT id,0 FROM tasks WHERE id=?"
+            " UNION"
+            " SELECT l.child_id,graph.depth+1 FROM task_links l JOIN graph ON l.parent_id=graph.id"
+            ") SELECT t.id,t.title,t.assignee,t.status,t.current_run_id,MIN(graph.depth) AS depth "
+            "FROM graph JOIN tasks t ON t.id=graph.id GROUP BY t.id "
+            "ORDER BY depth,t.created_at,t.id LIMIT ?",
+            (root_id, maximum + 1),
+        ).fetchall()
+        truncated = len(rows) > maximum
+        rows = rows[:maximum]
+        ids = [row["id"] for row in rows]
+        links = []
+        if ids:
+            marks = ",".join("?" for _ in ids)
+            links = [{"parent_id": row["parent_id"], "child_id": row["child_id"]}
+                     for row in conn.execute(
+                         f"SELECT parent_id,child_id FROM task_links "
+                         f"WHERE parent_id IN ({marks}) AND child_id IN ({marks}) "
+                         "ORDER BY parent_id,child_id", (*ids, *ids)).fetchall()]
+    return {
+        "board": _label(board, db_path),
+        "root_id": root_id,
+        "cards": [{
+            "id": row["id"], "title": row["title"], "assignee": row["assignee"],
+            "status": row["status"], "run_id": row["current_run_id"],
+            "depth": int(row["depth"]),
+        } for row in rows],
+        "links": links,
+        "truncated": truncated,
+    }
+
+
+def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):
+    """Archive all non-terminal Cards in one root graph, deepest first."""
+    graph = subgraph(root_id, board=board, db_path=db_path, limit=limit)
+    if graph.get("error") or graph.get("truncated"):
+        return {"error": graph.get("error") or "WorkItem graph exceeds cancellation limit"}
+    active = [card for card in graph["cards"] if card["status"] not in ("done", "archived")]
+    archived = []
+    failed = []
+    with _open(board, db_path) as conn:
+        for card in sorted(active, key=lambda item: (item["depth"], str(item["id"])), reverse=True):
+            if kb.archive_task(conn, card["id"]):
+                archived.append(card["id"])
+            else:
+                failed.append(card["id"])
+    return {"ok": not failed, "root_id": root_id, "archived": archived, "failed": failed}
 
 
 def legacy_cards(board=None, db_path=None, limit=1000):

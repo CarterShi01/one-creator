@@ -47,28 +47,34 @@ def main():
     BOT = set(P.BOT_SURFACE)
 
     TASK = set(P.TASK_INTENTS)
-    check("INTENTS = 23(既有 14 + Task Plane 8 + context_read)", len(INT) == 23, str(sorted(INT)))
+    WORKITEM = set(P.WORKITEM_INTENTS)
+    check("INTENTS = 29(既有 14 + Task 兼容 8 + WorkItem 6 + context_read)",
+          len(INT) == 29, str(sorted(INT)))
     check("HAND_SURFACE = 20(既有 12 + scoped Task 8)⊆ INTENTS", len(HAND) == 20 and HAND <= INT)
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read + scoped Task tools",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources"} | TASK)
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
-    check("BOT_SURFACE 恰好 9 个终端依赖且不继承未使用的读写工具",
-          len(BOT) == 9
-          and {"context_read", "profile_ask", "memory_write", "task_send", "record_append"} <= BOT
+    check("BOT_SURFACE 恰好 10 个终端依赖(WorkItem create + 临时 task_send 兼容)",
+          len(BOT) == 10
+          and {"context_read", "profile_ask", "memory_write", "task_send", "workitem_create",
+               "record_append"} <= BOT
           and not BOT & {"work_next", "task_claim", "task_report", "task_get", "task_list", "task_cancel",
-                         "record_list", "kanban_complete", "kanban_sweep"})
+                         "record_list", "kanban_complete", "kanban_sweep", "workitem_get",
+                         "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"})
+    check("WorkItem 业务面 cockpit-only;Bot 仅 create;Hand 零 WorkItem 工具",
+          WORKITEM.isdisjoint(HAND) and (BOT & WORKITEM) == {"workitem_create"})
     check("team 写/编排(commit/discuss)cockpit-only;只读咨询(surface/roster/resources)在手面(ADR 0041)",
           TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
           and {"team_surface", "team_roster", "team_resources"} <= HAND)
     check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
-          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT)
+          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM)
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041)
-    leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT)
+    leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM)
     check("手面零泄漏(无 team 写/编排、写原语、声明、咨询、Records 或 Context)", not leaks, str(leaks))
 
     ok, n = sum(results), len(results)

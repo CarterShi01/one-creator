@@ -46,15 +46,18 @@ import persona as P  # noqa: E402
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
 TASK = set(P.TASK_INTENTS)
+WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.BOT_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-check("len(INTENTS)==23 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 23 and HAND <= INT)
+check("len(INTENTS)==29 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 29 and HAND <= INT)
 check("HAND_SURFACE 恰好 20(既有 12 + scoped Task 8)",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources"} | TASK)
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
+check("WorkItem 业务工具不进 Hand;Bot 仅 create",
+    WORKITEM.isdisjoint(HAND) and (BOT & WORKITEM) == {"workitem_create"})
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
@@ -111,6 +114,7 @@ ADAPTERS = {
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
     "records_api.py": ["records_tools"],
     "task_api.py": ["task_runtime"],
+    "workitem_api.py": ["workitem_service"],
 }
 for mod, adapters in ADAPTERS.items():
     src = _read(mod)
@@ -122,8 +126,9 @@ for mod, adapters in ADAPTERS.items():
 server_src = _read("server.py")
 check("server.py 无 @mcp.tool 装饰(意图体全搬进能力模块)",
       re.search(r"^\s*@mcp\.tool", server_src, re.M) is None)
-check("server.py 仍装配 work/learn/recall/task 能力模块",
-    all(f"{m}.register(" in server_src for m in ("work_api", "learn_api", "recall_api", "task_api")))
+check("server.py 仍装配 work/learn/recall/task 兼容 + WorkItem 能力模块",
+    all(f"{m}.register(" in server_src for m in
+        ("work_api", "learn_api", "recall_api", "task_api", "workitem_api")))
 check("server.py 按 CONTEXT surface 注册 context_read",
       "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
 # ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
@@ -176,6 +181,7 @@ try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, task_api, context_read  # noqa: E402
+    import workitem_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -199,6 +205,9 @@ try:
         if P.BOT_TASK_INTENTS & surf:
             task_api.register(m, io=_io, principal="founder", role=role,
                               tools=P.TASK_INTENTS & surf)
+        if P.BOT_WORKITEM_INTENTS & surf:
+            workitem_api.register(m, io=_io, principal="founder", role=role,
+                                  tools=P.WORKITEM_INTENTS & surf)
         if P.TEAM_INTENTS <= surf:
             dispatch.register(m, io=_io, persona=persona_val)
             squad_api.register(m, io=_io, persona=persona_val)
@@ -236,4 +245,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:手面=既有 12 + scoped Task 8、控制原语下沉、server 瘦装配 —— sound。")
+print("✅ 三层纵切不变量:Hand 保持既有 12 + scoped Task 兼容 8、WorkItem 仅座舱/Bot create、server 瘦装配。")

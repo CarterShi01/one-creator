@@ -41,7 +41,7 @@ CONTRACT_SYMBOLS = [
 # 关键参数名(OC 按名传;rename 即破契约 → 红)
 CONTRACT_PARAMS = {
     "create_task": ["title", "body", "assignee", "created_by", "idempotency_key",
-                    "parents", "board", "initial_status"],
+                    "parents", "board", "initial_status", "triage"],
     "claim_task": ["claimer"],
     "complete_task": ["result", "expected_run_id"],
     "block_task": ["reason", "expected_run_id"],

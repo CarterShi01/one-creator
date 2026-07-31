@@ -33,6 +33,7 @@
     "workitem_ref": {"$ref": "#/$defs/workitemRef"},
     "artifacts": {
       "type": "array",
+      "minItems": 1,
       "maxItems": 256,
       "items": {
         "type": "object",
