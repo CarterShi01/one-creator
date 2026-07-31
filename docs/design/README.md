@@ -37,6 +37,7 @@ last_reconciled: "2026-06-18"
 <!-- DOC-INDEX:START (auto, gen-design-index.py) -->
 | 文件 | 摘要 | ADR |
 |---|---|---|
+| [`action-plane.md`](action-plane.md) | Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(8642 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道 — 🟡draft | 0005 · 0033 · 0071 · 0072 · 0079 · 0081 · 0082 |
 | [`concept-hierarchy.md`](concept-hierarchy.md) | OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链 | 0062 · 0065 · 0069 · 0073 · 0074 · 0075 · 0076 · 0077 · 0081 |
 | &nbsp;&nbsp;↳ [`goal-attention-layer.md`](goal-attention-layer.md) | 第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生 | 0076 · 0073 · 0074 · 0065 · 0069 |
 | &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相 — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 · 0077 · 0081 · 0082 · 0083 |
