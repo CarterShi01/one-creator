@@ -16,6 +16,8 @@ import type {
   BotRunObservationRequest,
   BotRunView,
 } from "../../contract/bot-run";
+import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/action-flow";
+import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -167,6 +169,41 @@ export function retryRecord(audit: Extract<AuditStatus, { state: "pending" }>): 
   return call<AuditStatus>("/api/records/retry", {
     method: "POST",
     body: JSON.stringify({ record: audit.record, retry_token: audit.retry_token }),
+  });
+}
+
+/**
+ * 行动面(action-plane §4)—— 目录是**私域编译出来的闭集**,前端只渲染,不发明条目。
+ * `view` 只影响排序(亲和视图置顶),不影响可见性;可见性由 principal 在 panel 侧过滤。
+ */
+export function fetchActionFlows(view?: string): Promise<{
+  flows: ActionFlowDescriptor[];
+  hermes_runtime_available: boolean;
+}> {
+  // 离线开发直接读契约里的闭集 —— 目录本来就是构建期静态的,不需要网络。
+  // 这里刻意**不做 audience 过滤**:离线只有一个虚拟 founder,过滤反而会藏掉待验的行动。
+  if (OFFLINE) {
+    return Promise.resolve({
+      flows: [...ACTION_FLOW_CATALOG],
+      hermes_runtime_available: false,
+    });
+  }
+  const query = view ? `?view=${encodeURIComponent(view)}` : "";
+  return call(`/api/actions${query}`);
+}
+
+/**
+ * 记录杂思 / 上浮结论。
+ *
+ * ⚠️ **请求里没有文件名/路径字段,这是刻意的** —— 落点一律由私域从时间戳生成
+ * (见 `contract/notebook.ts` 的注释:那类 `../../` 穿越是真踩过的)。
+ */
+export function captureNote(request: NoteCaptureRequest): Promise<
+  NoteCaptureResult & { audit?: AuditStatus }
+> {
+  return call("/api/notebook/capture", {
+    method: "POST",
+    body: JSON.stringify(request),
   });
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DOMAINS, GUIDES, LIFECYCLE, type NavKey } from "../nav";
+import { ACT, DOMAINS, GUIDES, LIFECYCLE, type NavKey } from "../nav";
 
 /**
  * 导航 palette(⌘P)—— **召唤式**。
@@ -86,9 +86,10 @@ export function CommandPalette({
 
   // 导航项:输入即过滤,不必等 LLM —— 导航是确定性的,不该为它付一次模型往返
   // 接入页也进来:新人最可能的第一个动作就是 ⌘K 搜"接入",搜不到就得去扫左栏。
+  // 行动面对 partner 也给:他能记杂思(写全开、读限 scope —— 那道不对称是故意的)。
   const available = partner
-    ? [...LIFECYCLE, ...DOMAINS.filter((domain) => domain.key === "projects")]
-    : [...LIFECYCLE, ...DOMAINS, ...GUIDES];
+    ? [ACT, ...LIFECYCLE, ...DOMAINS.filter((domain) => domain.key === "projects")]
+    : [ACT, ...LIFECYCLE, ...DOMAINS, ...GUIDES];
   const navMatches = available.filter((d) => !q.trim() || d.label.includes(q.trim()));
 
   return (

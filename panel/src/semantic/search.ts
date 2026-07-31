@@ -9,6 +9,7 @@ export interface SemanticSearchResult {
 
 const VIEW_CARD: Record<string, string> = {
   home: "surface.cockpit.home",
+  act: "surface.cockpit.act",
   runs: "surface.cockpit.runs",
   workitem: "surface.cockpit.workitem",
   run: "surface.cockpit.run",

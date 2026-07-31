@@ -47,6 +47,10 @@ import {
   boardCardVisible,
   buildBoardCardDetail,
 } from "./board.js";
+import { actionFlowsFor } from "./actions/registry.js";
+import { acceptCapture, captureToolCall } from "./actions/capture.js";
+import { notebookRef } from "../../contract/notebook.js";
+import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 
 /**
  * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
@@ -405,6 +409,68 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (req.method === "DELETE" && !operation) {
       const view = botOrchestrator.cancel(runId, principal);
       return view ? send(res, 200, view) : send(res, 404, { error: "not_found" });
+    }
+  }
+
+  // ── 行动面(action-plane §4)────────────────────────────────────────────
+  //
+  // 主动面与被动面是同一台上下文编译器的两个方向:被动面把无界系统状态**压缩**成一眼可决的
+  // 异常(接收者=人),主动面把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
+  //
+  // 目录是**构建期闭集**(见 actions/registry.ts 头部):能运行时注册行动 = 任意 prompt 注入面。
+  if (req.method === "GET" && path === "/api/actions") {
+    const viewParam = url.searchParams.get("view");
+    const view = (NAV_KEYS as readonly string[]).includes(viewParam ?? "")
+      ? (viewParam as NavKey)
+      : null;
+    return send(res, 200, {
+      flows: actionFlowsFor(principal.kind, view),
+      // 前端据此决定要不要显示"深答会慢"的提示(§5.7:不确定就问人,别赌)。
+      hermes_runtime_available: false,
+    });
+  }
+
+  // 记录杂思 / 上浮结论 —— **放在 partner 只读闸之前**,因为写全开、读限 scope 的不对称是故意的:
+  // 让协作者随手丢想法价值很高、风险很低(隔离目录 + 强制署名 + 只写不读)。
+  if (req.method === "POST" && path === "/api/notebook/capture") {
+    const checked = acceptCapture(await readBody(req), principal);
+    if (!checked.ok) return send(res, 400, { error: "invalid_capture", detail: checked.reason });
+    try {
+      const call = captureToolCall(checked.value);
+      const raw = await callTool(call.tool, call.args, TUNNEL);
+      const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null;
+      if (result?.ok !== true || typeof result.relpath !== "string") {
+        return send(res, 422, { error: "rejected_by_brain", detail: "笔记权威拒绝了这次写入" });
+      }
+      const ref = notebookRef(result.relpath);
+      // 落盘了就必须留痕:审计失败不改写已发生的业务结果,但不能装作没写过。
+      const audit = await appendAudit({
+        receipt_id: `notebook:${checked.value.note_kind}:${Date.now()}`,
+        type: "change",
+        timestamp: new Date().toISOString(),
+        actor: "cockpit",
+        target_refs: [ref],
+        outcome: "applied",
+        evidence_refs: checked.value.source_ref ? [ref, checked.value.source_ref] : [ref],
+      });
+      return send(res, 201, {
+        ok: true,
+        note_kind: checked.value.note_kind,
+        relpath: result.relpath,
+        bytes: typeof result.bytes === "number" ? result.bytes : checked.value.body.length,
+        ref,
+        audit,
+      });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, {
+        error: "rejected_by_brain",
+        detail: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

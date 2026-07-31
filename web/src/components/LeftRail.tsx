@@ -1,6 +1,6 @@
 import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, GUIDES, LIFECYCLE, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, GUIDES, LIFECYCLE, ACT, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 import type { CockpitSnapshot } from "../types";
 import type { ResourceObjectRef } from "../resource-object";
@@ -74,6 +74,19 @@ export function LeftRail({
         ))}
       </div>
 
+      {/*
+        主动面 —— 紧挨着生命周期但**自成一区**:收件箱是系统对你说话,行动是你对系统说话。
+        两个方向相反的编译面,靠这道视觉分隔让「被动 ⟷ 主动」这对关系看得见(nav.ts::ACT)。
+      */}
+      <div className="oc-rail-stack">
+        <RailItem
+          label={ACT.label}
+          Icon={ACT.Icon}
+          active={active === ACT.key}
+          onSelect={() => onSelect(ACT.key)}
+        />
+      </div>
+
       <hr className="oc-rail-sep" />
 
       <span className="oc-rail-section">地图</span>
@@ -138,6 +151,7 @@ export function LeftRail({
 
       <div className="oc-mobile-nav" role="navigation" aria-label="手机导航">
         <RailItem label="收件箱" Icon={Inbox} active={active === "home"} onSelect={() => onSelect("home")} />
+        <RailItem label={ACT.label} Icon={ACT.Icon} active={active === ACT.key} onSelect={() => onSelect(ACT.key)} />
         <RailItem
           label="运行"
           Icon={Activity}

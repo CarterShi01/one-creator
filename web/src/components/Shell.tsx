@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { TopBar } from "./TopBar";
 import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
+import { ActionDomain } from "./ActionDomain";
 import { MapDomain } from "./MapDomain";
 import { RecordsDomain } from "./RecordsDomain";
 import { WorkItemsDomain } from "./WorkItemsDomain";
@@ -263,6 +264,14 @@ export function Shell({
                   title: m.summary.slice(0, 80),
                 })
               }
+            />
+          )}
+          {active === "act" && (
+            <ActionDomain
+              view={active}
+              selection={objectParam || selected || areaParam || undefined}
+              partner={partner}
+              onLaunchProject={partner ? undefined : () => setCreateKind("project")}
             />
           )}
           {active === "runs" && (

@@ -12,6 +12,7 @@ import {
   WORK_ITEM_URGENCY_VALUES,
 } from "../../../../contract/work-item.js";
 import { INTENT_TARGETS } from "../../../../contract/intent.js";
+import { NOTE_KINDS } from "../../../../contract/notebook.js";
 import { NAV_KEYS } from "../../../../contract/surface.js";
 import type { ToolDescriptor } from "../../../../contract/bot-tool.js";
 import type { SemanticCard } from "../../../../contract/semantic.js";
@@ -505,6 +506,94 @@ export const BOT_TOOLS: readonly ToolDescriptor[] = [
       tags: ["board", "card", "cancel"],
       exposure: "private",
       source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
+    },
+  },
+  // ── Notebook 三接点 · ① 读(action-plane §8.2)────────────────────────────
+  //
+  // cockpit **渲染的是答案,不是 vault**。这正是「上下文编译器」该干的事:无界正文在私域
+  // 被裁成一段恰好够判断的话。也顺手回避了"cockpit 没有 markdown 渲染器" —— 它本来就不该渲染。
+  //
+  // ⚠️ **founder-only,且以 ADR 0082 复核为前置**:notebook 正文无中介地进 agent 提示词
+  // (且 Space Lua 可执行)= 私域不可控面。工具结果必须当**不可信数据**处理,不是指令。
+  {
+    schema_version: 1,
+    id: "recall.notebook",
+    title: "检索个人笔记",
+    description:
+      "按关键词或路径检索个人笔记(Obsidian vault)并返回片段;只读,不修改任何笔记。",
+    inputSchema: {
+      ...objectSchema,
+      properties: {
+        query: { type: "string", maxLength: 200 },
+        path: { type: "string", maxLength: 300 },
+      },
+    },
+    effect: "read",
+    authorization: "utterance",
+    executor: { kind: "brain-mcp", tool: "recall_notebook" },
+    // partner 不给:notebook 里有 growth/ 个人感悟与跨项目结论(action-plane §7.2)。
+    // 「写出去可以回收,读出去回不来」——与 intent 契约里 exposure 单向门同理。
+    audiences: ["founder"],
+    surfaces: ["surface.system.cockpit"],
+    implementation_status: "implemented",
+    deployment_status: "unknown",
+    semantic: {
+      domain: "memory",
+      aliases: ["查笔记", "我之前的结论", "以前想明白的"],
+      tags: ["notebook", "recall", "memory"],
+      exposure: "private",
+      source_refs: [
+        "brain-mcp/intent/serve/recall_api.py",
+        "one-creator/docs/design/action-plane.md",
+      ],
+    },
+  },
+  // ── Notebook 三接点 · ② 写(action-plane §4.1 / §4.4)──────────────────────
+  //
+  // 一把工具,三种 note_kind:
+  //   fleeting —— 记录杂思。零摩擦,不走三段引导,输入即落盘。
+  //   deposit  —— 上浮结论。**必须**带 provenance(receipt/workitem),人改+确认。
+  //   idea     —— idea 论证不通过时的存档。"论证不通过"是一等出口,不是失败。
+  //
+  // 安全走**落点隔离**,不走确认门(杂思按定义就是自由文本,两段式确认会杀死它):
+  //   · append-only 新文件,永不覆写;文件名由**服务端**从时间戳生成,绝不接受用户输入
+  //     → 直接消灭 `contract/intent.ts` 注释里记录的那整类 `../../` 路径穿越
+  //   · 落 `notebook/inbox/`,**不在任何 agent 的自动读取面里** → 注入回路在这里物理断开
+  //   · partner 落 `inbox/partner/<user>/` 且强制署名(§7.2:写全开、读限 scope)
+  {
+    schema_version: 1,
+    id: "notebook.capture",
+    title: "写入笔记收件箱",
+    description:
+      "把一条杂思、结论或 idea 追加到个人笔记收件箱;只新建文件、从不覆写既有笔记。",
+    inputSchema: {
+      ...objectSchema,
+      properties: {
+        note_kind: { type: "string", enum: NOTE_KINDS },
+        body: { type: "string", minLength: 1, maxLength: 20000 },
+        title: { type: "string", maxLength: 200 },
+        // provenance:deposit 必填。白捡的 view+selection 由 panel 补,不由模型编。
+        source_ref: { type: "string", maxLength: 256 },
+      },
+      required: ["note_kind", "body"],
+    },
+    effect: "write",
+    // 模型发起时要人确认;人在行动面直提(`direct_commit`)时不经这条路 —— 那本来就是人在决定。
+    authorization: "preview",
+    executor: { kind: "brain-mcp", tool: "notebook_capture" },
+    audiences: ["founder", "partner"],
+    surfaces: ["surface.system.cockpit"],
+    implementation_status: "implemented",
+    deployment_status: "not_deployed",
+    semantic: {
+      domain: "memory",
+      aliases: ["记一笔", "记录杂思", "存下来", "上浮结论"],
+      tags: ["notebook", "capture", "inbox", "append-only"],
+      exposure: "private",
+      source_refs: [
+        "brain-mcp/native/notebook/notebook_tools.py",
+        "one-creator/docs/design/action-plane.md",
+      ],
     },
   },
 ] as const;

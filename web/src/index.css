@@ -273,6 +273,73 @@ body {
   }
 }
 
+/* ── 行动面(主动)· action-plane §3 ──────────────────────────────────────
+   左边是行动专栏(闭集,构建期上架),右边是 canvas。
+   canvas **不是编辑器**:没有文件树、不能命名、没有历史 —— 它的终点是提交到私域。
+   故这里刻意不给它任何"文档应用"的外观(无工具条、无标签页)。 */
+.oc-act-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+/* 窄屏折成一列:专栏在上、草稿在下。手机上先看见"我能干什么"才对。 */
+@media (max-width: 860px) {
+  .oc-act-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.oc-act-item {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font-size: 12px;
+}
+
+.oc-act-item[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+/* 后台运行时没接进来时置灰但**仍可点** —— 点开要能读到"为什么现在不可用",
+   而不是一个没有解释的死按钮。 */
+.oc-act-item[aria-disabled="true"] {
+  opacity: 0.62;
+}
+
+.oc-act-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.oc-act-input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.oc-act-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
 /* 控制面提示位:比正文轻、比脚注重。它是"下一步去哪"的唯一出口,不能长成灰色小字 */
 .oc-create-overlay {
   position: fixed;

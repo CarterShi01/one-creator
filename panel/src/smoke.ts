@@ -58,6 +58,7 @@ import { toSemanticBundle } from "./semantic/to-prompt.js";
 import { contextFor, jumpsFor } from "./bot/context.js";
 import { completeChat } from "./bot/provider.js";
 import { BOT_TOOLS, toolsForAudience } from "./bot/tools/registry.js";
+import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
 import { BotRunStore } from "./bot/run-store.js";
 import { BotOrchestrator } from "./bot/orchestrator.js";
 import { compileToolManifest } from "./bot/manifest.js";
@@ -122,18 +123,52 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-check("Tool Registry:13 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 13
+check("Tool Registry:15 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 15
   && new Set(BOT_TOOLS.map((tool) => tool.id)).size === BOT_TOOLS.length);
 check("Tool Registry:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   toolsForAudience("partner").every((tool) => tool.audiences.includes("partner"))
   && toolsForAudience("partner").every((tool) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(tool.id))
   && toolsForAudience("partner").every((tool) => !tool.id.startsWith("board.")));
+// 笔记面的不对称是**故意的**(action-plane §7.2):写全开、读限 scope。
+// 「写出去可以回收,读出去回不来」—— 与 intent 契约里 exposure 单向门同理。
+// notebook 里有 growth/ 个人感悟与跨项目结论,partner 一旦能 grep 就收不回来了。
+check("Tool Registry:Partner 可写笔记收件箱但读不到 vault",
+  toolsForAudience("partner").some((tool) => tool.id === "notebook.capture")
+  && toolsForAudience("partner").every((tool) => tool.id !== "recall.notebook")
+  && toolsForAudience("founder").some((tool) => tool.id === "recall.notebook"));
 const boardTools = BOT_TOOLS.filter((tool) => tool.id.startsWith("board."));
 check("Tool Registry:看板写闭集恰好四个且逐条映射既有 kanban 工具",
   JSON.stringify(boardTools.map((tool) => tool.id).sort())
     === JSON.stringify(["board.block", "board.cancel", "board.comment", "board.complete"])
   && boardTools.every((tool) => tool.executor.kind === "brain-mcp"
     && tool.executor.tool === `kanban_${tool.id.slice("board.".length)}`));
+// ── 行动面 L1(action-plane §3.1)───────────────────────────────────────────
+// `assertActionFlows` 在模块加载时已断言过一次(进程起不来 = 早失败);这里再显式验一遍,
+// 是因为**这三条是设计的承重墙**,值得在冒烟输出里看得见:
+//   ① 没有落点的行动不许存在 —— 防"聊爽了关掉,系统里什么都没发生";
+//   ③ 行动是新入口不是新权限 —— 出口只能是既有 L0 写工具;
+//   partner 子集必须真的收窄 —— 目录本身就是权限面。
+{
+  const writeIds = new Set(BOT_TOOLS.filter((t) => t.effect === "write").map((t) => t.id));
+  const knownIds = new Set(BOT_TOOLS.map((t) => t.id));
+  check("行动面:每个行动要么有出口、要么显式 advisory(出口契约)",
+    ACTION_FLOWS.every((flow) => flow.commits.length > 0 || flow.advisory === true));
+  check("行动面:出口只能是既有 L0 写工具(不新增写权限)",
+    ACTION_FLOWS.every((flow) =>
+      flow.tools.every((id) => knownIds.has(id))
+      && flow.commits.every((id) => writeIds.has(id) && flow.tools.includes(id))));
+  check("行动面:direct_commit 只对单出口成立(要选就不是零摩擦)",
+    ACTION_FLOWS.every((flow) => !flow.direct_commit || flow.commits.length === 1));
+  const partnerFlows = actionFlowsFor("partner", null);
+  check("行动面:partner 只拿到记录杂思一项,且拿不到 founder-only 行动",
+    partnerFlows.length === 1
+    && partnerFlows[0].id === "notebook.capture.fleeting"
+    && actionFlowById("idea.appraise", "partner") === null
+    && actionFlowById("idea.appraise", "founder") !== null);
+  check("行动面:亲和视图置顶(排序而非过滤 —— 换视图不该让行动消失)",
+    actionFlowsFor("founder", "projects")[0]?.affinity.includes("projects") === true
+    && actionFlowsFor("founder", "projects").length === actionFlowsFor("founder", null).length);
+}
 // ── 六列看板 + 定时任务(ADR 0083 §3.3 修订 / ADR 0082 §4)────────────────────
 {
   const COLS = ["triage", "todo", "ready", "running", "blocked", "done"] as const;
@@ -684,6 +719,35 @@ check(
       ["decision", "digest", "workflow", "infra", "cost"].includes(m.group),
   ),
 );
+
+// ── Notebook「③ 觉」:检测残留,不是定时催(action-plane §8.2)──────────────
+{
+  const withInbox = (files: string[]): CockpitSnapshot =>
+    project({ ...raw, learning: { ...raw.learning, notebook: files.map((name) => ({ name })) } }, []);
+  const inboxOf = (s: CockpitSnapshot) => s.messages.find((m) => m.id === "notebook-inbox-backlog");
+
+  const few = withInbox(["inbox/a.md", "inbox/b.md", "knowledge/x.md"]);
+  check("笔记积压未过阈值 → 不发消息(弱信号不许抢注意力)", inboxOf(few) === undefined);
+
+  const many = withInbox([
+    "inbox/a.md", "inbox/b.md", "inbox/c.md", "inbox/d.md", "inbox/e.md",
+    "knowledge/x.md", "growth/y.md",
+  ]);
+  const msg = inboxOf(many);
+  check("笔记积压过阈值 → 一条 info/digest 消息,且只数 inbox/ 下的",
+    msg !== undefined
+    && msg.severity === "info"
+    && msg.group === "digest"
+    && msg.summary.includes("5")
+    && msg.origin?.kind === "project"
+    && msg.origin.slug === "notebook-manager");
+  check("笔记积压消息可就地行动(action_ref 指回行动面)",
+    msg?.action_ref?.href === "/?v=act" && msg.evidence_ref.href.startsWith("notebook://"));
+
+  // 不可达 ≠ 空:拿"0 条积压"冒充"查过了没有积压"就是在编事实。
+  const dark = project({ ...raw, learning: { ...raw.learning, notebook: null as never } }, []);
+  check("笔记源不可达 → 不编造积压消息", inboxOf(dark) === undefined);
+}
 
 check(
   "项目卡字段齐全",

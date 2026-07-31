@@ -1,6 +1,7 @@
-import { Activity, BookOpen, FolderKanban, History, Inbox, Server, Target, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, FolderKanban, History, Inbox, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
+  type ActKey,
   type DomainKey,
   type GuideKey,
   type LifecycleKey,
@@ -8,7 +9,7 @@ import {
 } from "../../contract/surface";
 
 export { NAV_KEYS };
-export type { DomainKey, GuideKey, LifecycleKey, NavKey };
+export type { ActKey, DomainKey, GuideKey, LifecycleKey, NavKey };
 
 /** 人的工作生命周期。动作从右侧意图栏发起,所以这里没有“命令”页。 */
 export const LIFECYCLE: { key: LifecycleKey; label: string; Icon: LucideIcon }[] = [
@@ -16,6 +17,22 @@ export const LIFECYCLE: { key: LifecycleKey; label: string; Icon: LucideIcon }[]
   { key: "runs", label: "运行", Icon: Activity },
   { key: "records", label: "记录", Icon: History },
 ];
+
+/**
+ * **主动面** —— 与「收件箱」正好相反的那个方向。
+ *
+ * 收件箱是**系统对你说话**(压缩:无界状态 → 一眼可决的异常,接收者=人);
+ * 行动是**你对系统说话**(放大:一句模糊话 → 意图最显著的结构化上下文,接收者=agent)。
+ * 同一台上下文编译器的两个方向 —— 方向相反,所以是两个面,不是一个面的两个 tab。
+ *
+ * 它**不并进 LIFECYCLE**:那三个(收件箱→运行→记录)是一条被动的时间线,
+ * 塞进来会把那条线的语义弄脏。单独一区,紧挨着 LIFECYCLE,让「被动 ⟷ 主动」这对关系看得见。
+ */
+export const ACT: { key: ActKey; label: string; Icon: LucideIcon } = {
+  key: "act",
+  label: "行动",
+  Icon: Zap,
+};
 
 /**
  * 左栏第二区的**四个**真相域(ADR-0065 四频道 + ADR-0073 第五频道)。顺序固定,不随数据变。

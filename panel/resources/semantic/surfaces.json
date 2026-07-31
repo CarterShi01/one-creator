@@ -51,6 +51,31 @@
     },
     {
       "schema_version": 1,
+      "id": "surface.cockpit.act",
+      "kind": "surface",
+      "title": "行动",
+      "summary": "主动面:把人的一句模糊意图编译成结构化落点。每个行动都声明出口,跑完必然有东西落在私域。",
+      "domain": "cockpit",
+      "purpose": "收件箱是系统对你说话(压缩给人),这里是你对系统说话(放大给 agent) —— 同一台上下文编译器方向相反的两端。",
+      "route": "/?v=act",
+      "objects": ["concept.cockpit.snapshot"],
+      "read_authority": "contract/action-flow.ts::ACTION_FLOW_CATALOG(构建期闭集)",
+      "aliases": ["主动面", "起手", "我要做点什么"],
+      "tags": ["action", "intake", "capture"],
+      "implementation_status": "implemented",
+      "deployment_status": "not_deployed",
+      "audiences": ["founder", "partner"],
+      "exposure": "scoped",
+      "source_refs": [
+        "web/src/components/ActionDomain.tsx",
+        "contract/action-flow.ts",
+        "one-creator/docs/design/action-plane.md"
+      ],
+      "relations": { "part_of": ["surface.system.cockpit"] },
+      "last_reconciled": "2026-08-01"
+    },
+    {
+      "schema_version": 1,
       "id": "surface.cockpit.runs",
       "kind": "surface",
       "title": "运行",

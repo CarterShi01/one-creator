@@ -417,6 +417,7 @@ function buildMessages(snap: BrainSnapshot): MessageItem[] {
     ...(snap.decision_queue ?? []).map(fromDecision),
     ...(snap.health?.components ?? []).filter((c) => c.state === "red").map(fromHealthRed),
     ...deadProbes(snap),
+    ...notebookInbox(snap),
   ];
   // 契约 §3:后端已按 severity desc 预排(前端仍会再排一次做防御)
   return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
@@ -463,6 +464,59 @@ function deadProbes(snap: BrainSnapshot): MessageItem[] {
       evidence_ref: { label: `probe:${name}`, href: `repo://one-creator/team/team-ops/usage` },
       guide: "要么接活探头,要么把它从口径里显式摘掉 —— 别让它长期半死不活",
     }));
+}
+
+/**
+ * 笔记收件箱积压 —— Notebook 三接点的「③ 觉」(action-plane §8.2)。
+ *
+ * ## 为什么是**检测残留**,不是定时提醒
+ *
+ * 定时提醒在 exception-first 的甲板上是非法的:`summary` 那一栏回答的是
+ * 「**为什么现在**要看」,而"因为到周五了"不是理由 —— 那种消息会被忽略,
+ * 而被忽略的消息会连带把整个甲板的可信度拖下水。
+ *
+ * 所以触发条件是**系统已经能看出的事实**:你接住了 N 条杂思,但一条都还没整理。
+ * 这是"有东西悬着"的客观残留,不是日历。
+ *
+ * ## 为什么零契约改动
+ *
+ * `notebook-manager` 本来就是一个独立 project(独立 repo + workspace),
+ * 所以 `origin.kind: "project"` 天然成立;`MessageGroup` 里 `digest` 也是现成的。
+ * 补 notebook 的正确方式是**让它的异常进消息**,不是给它开一个频道
+ * —— 无界内容灌进有界带宽 = 定位反转(§8.3)。
+ *
+ * ## 为什么恒为 info、且永远不升级
+ *
+ * 三档信号里(积压 / 判断无痕 / 重复踩坑),积压是**最弱**的那一档:它只说明有东西没整理,
+ * 不说明有判断丢了。真正值钱的是"同一类失败第 3 次、笔记里查无结论"那一档 ——
+ * 那需要 receipt 交叉比对 + runlog,尚未建成(§9 待确认 #6)。
+ * 在那之前,这条不许占 `decision`、不许升 high:抢注意力的弱信号比没有信号更坏。
+ */
+const NOTEBOOK_INBOX_THRESHOLD = 5;
+
+function notebookInbox(snap: BrainSnapshot): MessageItem[] {
+  const entries = snap.learning?.notebook;
+  // null = 源不可达。**不可达 ≠ 空** —— 拿"0 条积压"冒充"查过了没有积压"是在编事实。
+  if (!Array.isArray(entries)) return [];
+
+  const pending = entries.filter((entry) => {
+    const name = typeof entry.name === "string" ? entry.name : "";
+    return name.startsWith("inbox/");
+  }).length;
+
+  if (pending < NOTEBOOK_INBOX_THRESHOLD) return [];
+
+  return [{
+    id: "notebook-inbox-backlog",
+    severity: "info",
+    group: "digest",
+    summary: `笔记收件箱积压 ${pending} 条,还没归档`,
+    evidence_ref: { label: "notebook/inbox", href: "notebook://inbox" },
+    // 提醒必须**可就地行动**:成本高于它省下的成本,就必然被忽略。
+    action_ref: { label: "去行动面", href: "/?v=act" },
+    guide: "交给 notebook-manager 归档(fleeting → permanent),或在行动面继续接新的",
+    origin: { kind: "project", slug: "notebook-manager", label: "笔记" },
+  }];
 }
 
 // ── 项目域 ──────────────────────────────────────────────────────────────────
