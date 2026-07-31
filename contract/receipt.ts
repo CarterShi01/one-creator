@@ -1,7 +1,7 @@
 import type { Ref } from "./cockpit.js";
 
-export type RecordType = "answer" | "change" | "run" | "task";
-export type RecordOutcome = "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled" | "rejected";
+export type RecordType = "answer" | "change" | "run" | "task" | "workitem";
+export type RecordOutcome = "answered" | "degraded" | "applied" | "staged" | "completed" | "accepted" | "failed" | "canceled" | "rejected";
 
 /** metadata-only durable receipt. Body text remains in the referenced authority. */
 export interface RecordProjection {

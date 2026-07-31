@@ -2,12 +2,11 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
-import { buildTasks } from "./tasks.js";
 import { buildBoardGraphs, sanitizeBoardGraphs } from "./board.js";
 import { selftest as consultSelftest } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
-import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
+import { acceptWorkItemCreate, buildWorkItems, workItemResult, workItemToolCall } from "./work-items.js";
 import { acceptProjectCreate } from "./project-create.js";
 import {
   acceptRecordSource,
@@ -117,7 +116,7 @@ check("Tool Registry:Partner 构造式排除声明、派发、私域咨询与基
   toolsForAudience("partner").every((tool) => tool.audiences.includes("partner"))
   && toolsForAudience("partner").every((tool) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(tool.id)));
 const listedTools = parseToolNames({ result: { tools: [
-  { name: "context_read" }, { name: "task_send" }, { name: "profile_ask" },
+  { name: "context_read" }, { name: "workitem_create" }, { name: "profile_ask" },
 ] } });
 check("Tool Manifest:与 MCP tools/list 求交，缺依赖的 composite 不提供给模型",
   compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate", 8, listedTools)
@@ -205,29 +204,35 @@ check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed
       { source: { authority: "hermes-kanban", board: "other-board", card_id: 2, run_id: 22 }, title: "other secret",
         state: "running", holder: "system", native_status: "running", depends_on: [], unlocks: [], last_event: null, evidence: [] },
     ],
-    tasks: [
-      { id: "task_shared", context_id: "ctx-founder-secret", title: "shared task", objective: "shared objective",
+    workitems: [
+      { id: "wi_shared", title: "shared workitem", objective: "shared objective",
         labels: { kind: "security", source: "founder", risk: "high", tags: ["founder-sensitive"] },
         project: { label: "shared-public", href: "project://shared-public" }, goals: [{ label: "secret", href: "goal://secret" }],
-        state: "TASK_STATE_WORKING", substate: "waiting-agent", holder: "agent",
-        assigned_agent: { state: "known", ref: { label: "dev", href: "agent://dev" } },
-        coordinator: { state: "known", ref: { label: "hermes", href: "agent://hermes" } },
         success: ["shared success"], constraints: ["founder-secret-constraint"],
-        next_action: { actor: "agent", label: "internal next", guide: "founder-secret-guide",
-          surface: { label: "webui", href: "hermes-webui://kanban" } },
-        artifacts: [{ label: "private repo", href: "repo://secret/artifact" }],
-        attempt: { id: "attempt-founder-secret", executor: { label: "dev", href: "agent://dev" },
-          hand: { label: "cc-core", href: "hand://cc-core" }, state: "active",
-          started_at: "2026-07-28T00:00:00Z", heartbeat_at: "2026-07-28T00:01:00Z", ended_at: null },
-        evidence: [{ label: "shared card", href: "kanban://shared-board/1" }, { label: "private", href: "repo://secret" }],
-        updated_at: "2026-07-28T00:00:00Z",
-        execution: { kind: "backend", backend: { label: "Hermes", href: "infra://hermes-kanban" },
-          nativeEvidence: [{ label: "card", href: "kanban://shared-board/1" }] }, legacy: false },
-      { id: "task_other", context_id: null, title: "other secret task",
+        business_status: "active", execution_state: "running",
+        execution_summary: { total: 3, done: 1, running: 1, blocked: 0, ready: 1, complete: true },
+        current_roles: [{ label: "dev", href: "agent://dev" }],
+        current_hands: [{ label: "cc-core", href: "hand://cc-core" }],
+        exceptions: [{ kind: "graph-truncated", count: 1, summary: "founder-secret-guide" }],
+        context: { label: "context", href: "repo://secret/context" }, context_revision: "secret-revision",
+        artifact_index: { label: "artifact", href: "repo://secret/artifact" },
+        coordinator_role: { label: "hermes", href: "agent://hermes" },
+        required_roles: [{ label: "dev", href: "agent://dev" }],
+        allowed_roles: [{ label: "dev", href: "agent://dev" }],
+        preferred_hands: [{ label: "cc-core", href: "hand://cc-core" }],
+        allowed_hands: [{ label: "cc-core", href: "hand://cc-core" }], workflow: null,
+        root_card: { label: "root", href: "kanban://shared-board/1" },
+        execution_surface: { label: "webui", href: "hermes-webui://kanban" },
+        created_by: { label: "founder", href: "principal://founder" },
+        created_at: "2026-07-28T00:00:00Z", updated_at: "2026-07-28T00:01:00Z" },
+      { id: "wi_other", title: "other secret workitem", objective: "other objective",
         project: { label: "other-public", href: "project://other-public" }, goals: null,
-        state: "TASK_STATE_SUBMITTED", holder: "agent", assigned_agent: { state: "unknown" },
-        coordinator: { state: "unknown" }, success: null, constraints: null, artifacts: null,
-        evidence: [], updated_at: null, execution: { kind: "direct" }, legacy: false },
+        success: null, constraints: null, business_status: "active", execution_state: "pending",
+        execution_summary: { total: null, done: null, running: null, blocked: null, ready: null, complete: false },
+        current_roles: null, current_hands: null, exceptions: [], context: null, context_revision: null,
+        artifact_index: null, coordinator_role: null, required_roles: [], allowed_roles: [],
+        preferred_hands: [], allowed_hands: [], workflow: null, root_card: null,
+        execution_surface: null, created_by: null, created_at: null, updated_at: null },
     ],
     records: [
       { receipt_id: "shared-record", type: "run", at: "2026-07-28T00:00:00Z", actor: "dev", outcome: "completed",
@@ -244,7 +249,7 @@ check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed
     partner.projects.flatMap((group) => group.projects.map((item) => item.slug)).join() === "shared-public");
   check("P6:partner Runs/消息/Records 同 project board 裁剪",
     partner.runs?.map((run) => run.title).join() === "shared run"
-    && partner.tasks?.map((task) => task.title).join() === "shared task"
+    && partner.workitems?.map((item) => item.title).join() === "shared workitem"
     && partner.messages.map((message) => message.id).join() === "shared"
     && partner.records?.map((record) => record.receipt_id).join() === "shared-record");
   check("P6:partner 不出团队/基建/全局目标/内部慢变量",
@@ -293,10 +298,10 @@ const withoutRuns = { ...raw };
 delete withoutRuns.runs;
 check("Runs 缺席 = 未知(null),不是确认空", buildRuns(withoutRuns) === null);
 check("Runs 已知空 = []", buildRuns({ ...raw, runs: [] })?.length === 0);
-const withoutTasks = { ...raw };
-delete withoutTasks.tasks;
-check("Tasks 缺席 = 未知(null),不是确认空", buildTasks(withoutTasks) === null);
-check("Tasks 已知空 = []", buildTasks({ ...raw, tasks: [] })?.length === 0);
+const withoutWorkItems = { ...raw };
+delete withoutWorkItems.workitems;
+check("WorkItems 缺席 = 未知(null),不是确认空", buildWorkItems(withoutWorkItems) === null);
+check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.length === 0);
 
 // ── 看板面(Card 层,ADR 0083)────────────────────────────────────────────────
 {
@@ -348,21 +353,20 @@ check("Tasks 已知空 = []", buildTasks({ ...raw, tasks: [] })?.length === 0);
     sanitizeBoardGraphs(null, new Set(["demo"])) === null);
 }
 
-if (raw.tasks?.length) {
-  const tasks = buildTasks(raw);
-  check("Task ID opaque 透传且 A2A state/substate 分离",
-    tasks?.[0].id === raw.tasks[0].id
-    && tasks[0].state === raw.tasks[0].status.state
-    && tasks[0].substate === raw.tasks[0].status.metadata?.["https://oc.enjoyapier.cloud/extensions/task/v1"]?.substate);
-  check("WorkItem labels 从 A2A Task metadata 原样投影",
-    tasks?.[0].labels?.kind === raw.tasks[0].metadata["https://oc.enjoyapier.cloud/extensions/task/v1"]?.labels?.kind);
-  check("Brain Task 与 legacy Task 同时可投影且不解析 ID",
-    tasks != null
-    && tasks.some((task) => task.legacy === false)
-    && tasks.some((task) => task.legacy === true));
+if (raw.workitems?.length) {
+  const workitems = buildWorkItems(raw);
+  check("WorkItem ID opaque 透传且业务/执行状态分离",
+    workitems?.[0].id === raw.workitems[0].id
+    && workitems[0].business_status === raw.workitems[0].business_status
+    && workitems[0].execution_state === raw.workitems[0].execution_state);
+  check("WorkItem labels 从业务投影原样进入 read-model",
+    workitems?.[0].labels?.kind === raw.workitems[0].labels.kind);
+  check("WorkItem root graph 聚合与 Hand 不可知语义保真",
+    workitems?.[0].execution_summary.total === raw.workitems[0].execution_summary.total
+    && workitems?.[0].current_hands === null);
 }
 
-// Founder WorkItem creation is a typed Brain Task write, never a hidden Hermes Card write.
+// Founder WorkItem creation is one typed business command; Hermes binds its root Card.
 {
   const creationSnapshot: CockpitSnapshot = {
     ...snap,
@@ -377,40 +381,43 @@ if (raw.tasks?.length) {
     }] }],
   };
   const draft = {
-    request_id: "wi-12345678-1234-4234-9234-123456789abc",
+    request_id: "12345678-1234-4234-9234-123456789abc",
     title: "Create WorkItem entry",
     objective: "Prove Cockpit creates one coarse Brain-owned WorkItem.",
     project_ref: "project://one-creator",
     goal_refs: [],
-    assigned_agent_ref: "agent://dev",
-    success_criteria: ["Task appears in the authoritative projection"],
-    constraints: ["Do not create a Hermes Card"],
+    success_criteria: ["WorkItem appears in the authoritative projection"],
+    constraints: ["Hermes remains the only Card authority"],
     labels: {
       kind: "feature", intent: "build", source: "founder", impact: "high",
       urgency: "soon", risk: "low", horizon: "this-cycle", tags: ["cockpit"],
+    },
+    execution_policy: {
+      coordinator_role_ref: "agent://dev",
+      required_role_refs: ["agent://dev"], allowed_role_refs: ["agent://dev"],
+      preferred_hand_refs: [], allowed_hand_refs: [], workflow_ref: null,
     },
   };
   const accepted = acceptWorkItemCreate(creationSnapshot, draft);
   check("WorkItem:受控 founder 草案通过", accepted.ok);
   if (accepted.ok) {
     const call = workItemToolCall(accepted.value);
-    const args = call.args as { request_extension: Record<string, unknown>; task_extension: Record<string, unknown> };
-    const execution = args.task_extension.execution as Record<string, unknown>;
-    check("WorkItem:唯一写路径是 direct delegated task_send",
-      call.tool === "task_send"
-      && args.request_extension.executionMode === "delegated"
-      && execution.mode === "delegated"
-      && execution.backendRef === null
-      && Array.isArray(execution.nativeRefs) && execution.nativeRefs.length === 0);
+    check("WorkItem:唯一写路径是 workitem_create,执行约束原样透传",
+      call.tool === "workitem_create"
+      && call.args.request_id === draft.request_id
+      && (call.args.execution_policy as Record<string, unknown>).coordinator_role_ref === "agent://dev");
   }
   check("WorkItem:epic 不会混入 kind",
     !acceptWorkItemCreate(creationSnapshot, { ...draft, labels: { ...draft.labels, kind: "epic" } }).ok);
   check("WorkItem:未知项目 fail-closed",
     !acceptWorkItemCreate(creationSnapshot, { ...draft, project_ref: "project://unknown" }).ok);
-  check("WorkItem:未知 Agent fail-closed",
-    !acceptWorkItemCreate(creationSnapshot, { ...draft, assigned_agent_ref: "agent://unknown" }).ok);
-  const result = workItemResult({ ok: true, task: { id: "opaque-task-id", status: { state: "TASK_STATE_SUBMITTED" } } });
-  check("WorkItem:只向 Web 返回 opaque id 与状态", result.ok && result.value.id === "opaque-task-id");
+  check("WorkItem:未知 Role fail-closed",
+    !acceptWorkItemCreate(creationSnapshot, { ...draft, execution_policy: {
+      ...draft.execution_policy, coordinator_role_ref: "agent://unknown",
+    } }).ok);
+  const result = workItemResult({ ok: true, workitem: { id: "wi_opaque", status: "active" } });
+  check("WorkItem:只向 Web 返回 opaque id 与业务状态", result.ok
+    && result.value.id === "wi_opaque" && result.value.business_status === "active");
 
   const projectDraft = {
     slug: "new-project",
@@ -476,11 +483,12 @@ check("Records 已知空 = []", buildRecords({ ...raw, records: [] })?.length ==
     && records[0].targets[0].href === "goal://north-star"
     && records[0].evidence[0].href === "intent://it-001"
     && records[0].memory?.href === "memory://one-creator");
-  const taskRecords = buildRecords(raw)?.filter((record) => record.type === "task") ?? [];
-  check("P8:Task receipt 透传 task/project target 与 Artifact ref",
-    taskRecords.length === 1
-    && taskRecords[0].targets.some((ref) => ref.href.startsWith("task://"))
-    && taskRecords[0].evidence.some((ref) => ref.href.startsWith("repo://")));
+  const workitemRecords = buildRecords(raw)?.filter((record) => record.type === "workitem") ?? [];
+  check("WorkItem receipt 透传 business/project target 与 Artifact ref",
+    workitemRecords.length === 1
+    && workitemRecords[0].outcome === "accepted"
+    && workitemRecords[0].targets.some((ref) => ref.href.startsWith("workitem://"))
+    && workitemRecords[0].evidence.some((ref) => ref.href.startsWith("repo://")));
 }
 
 check(
@@ -695,7 +703,7 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 const ctx = contextFor(snap);
 check("bot 上下文不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(ctx));
 check("bot 上下文不含疑似凭据", !/(api[_-]?key|bearer\s+\S{8,}|sk-[a-z0-9-]{16,})/i.test(ctx));
-check("bot 上下文覆盖工作项与四频道", ["# 焦点", "# 现在需要你", "# 工作项(A2A Task)", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
+check("bot 上下文覆盖工作项与四频道", ["# 焦点", "# 现在需要你", "# 工作项", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
 
 // 跳转不许凭空发明:模型说了个快照里没有的 URL,就不能变成可点的按钮。
 check("跳转不采纳发明的 URL", jumpsFor(snap, "详见 https://evil.example.com/pwn 与 /bogus-path").length === 0);

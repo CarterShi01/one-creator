@@ -1,7 +1,7 @@
 /**
  * 看板面契约(Card 层)—— ADR 0083「看板切能力」。
  *
- * 与 `task.ts`(WorkItem 粗粒度业务对象)**并列,不合并**:看板是 Card 层的执行细节,
+ * 与 `work-item.ts`(WorkItem 粗粒度业务对象)**并列,不合并**:看板是 Card 层的执行细节,
  * DAG 刻意**不上卷到 WorkItem 层**(合并会污染两边的读模型)。
  *
  * 真相源恒在 Hermes kanban;本仓只投影,永不持有状态。

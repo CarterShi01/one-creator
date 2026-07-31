@@ -32,8 +32,8 @@ const VIEWS = [
   { name: "deck-list", url: "/", label: "消息甲板(列表)" },
   { name: "deck-decide", url: "/?mode=list&act=decide", label: "消息甲板(只看等我拍板)" },
   { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
-  { name: "task-detail", url: "/?v=task&task=task_fixture_direct_01", label: "工作项详情(opaque 深链)" },
-  { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "旧 Run 深链→工作项详情" },
+  { name: "workitem-detail", url: "/?v=workitem&workitem=wi_fixture_projection", label: "工作项详情(opaque 深链)" },
+  { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "Card Run 详情" },
   { name: "records", url: "/?v=records", label: "记录(权威索引)" },
   { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
   { name: "goals-open", url: "/?v=map&kind=goals&area=venture", label: "目标域(领域展开)" },
@@ -187,13 +187,13 @@ test("手机新建工作项表单", async ({ page }) => {
   });
 });
 
-test("完成 Task 的项目记忆候选", async ({ page }) => {
+test("验收 WorkItem 的项目记忆候选", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
   await page.goto("/?v=records");
   await page.getByRole("button", { name: "沉淀为项目记忆" }).first().click();
   await settle(page);
-  await expect(page).toHaveScreenshot("task-memory-candidate-light.png", {
+  await expect(page).toHaveScreenshot("workitem-memory-candidate-light.png", {
     mask: volatile(page),
     maskColor: "#808080",
   });

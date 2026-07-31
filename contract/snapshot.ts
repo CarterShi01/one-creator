@@ -1,4 +1,9 @@
-import type { WorkItemLabels } from "./work-item.js";
+import type {
+  WorkItemBusinessStatus,
+  WorkItemExceptionKind,
+  WorkItemExecutionState,
+  WorkItemLabels,
+} from "./work-item.js";
 import type { CardGraph } from "./board.js";
 
 /**
@@ -38,9 +43,10 @@ export interface BrainSnapshot {
    * `[]` = 已查询且确认没有活跃运行。正文、result、event payload 均不在契约中。
    */
   runs?: BrainRunRecord[];
+  /** Business WorkItems plus root-graph aggregates. Missing = source unavailable; [] = known empty. */
+  workitems?: BrainWorkItemRecord[];
   /**
-   * Brain-owned A2A Tasks plus virtual active legacy Cards. Missing = both Task sources unavailable;
-   * `[]` = at least one source was queried and no Task is present.
+   * One-release compatibility carrier compiled from `workitems`; product code must not consume it.
    */
   tasks?: BrainTaskRecord[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
@@ -95,6 +101,44 @@ export interface BrainSnapshot {
     portal?: TeamPortalRaw;
   };
   opportunity: unknown[];
+}
+
+export interface BrainWorkItemRecord {
+  id: string;
+  project_ref: string;
+  title: string;
+  objective: string;
+  goal_refs: string[];
+  success_criteria: string[];
+  constraints: string[];
+  labels: WorkItemLabels;
+  business_status: WorkItemBusinessStatus;
+  execution_state: WorkItemExecutionState;
+  execution_summary: {
+    total: number | null;
+    done: number | null;
+    running: number | null;
+    blocked: number | null;
+    ready: number | null;
+    complete: boolean;
+  };
+  current_role_refs: string[] | null;
+  current_hand_refs: string[] | null;
+  exceptions: Array<{ kind: WorkItemExceptionKind; count: number; summary: string }>;
+  context_ref: string | null;
+  context_revision: string | null;
+  artifact_index_ref: string | null;
+  coordinator_role_ref: string | null;
+  required_role_refs: string[];
+  allowed_role_refs: string[];
+  preferred_hand_refs: string[];
+  allowed_hand_refs: string[];
+  workflow_ref: string | null;
+  root_card_ref: string | null;
+  execution_surface_ref: string | null;
+  created_by_ref: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 /** `portal.json` 的子集 —— 只取八镜头里能在公网面板上落地的那四个(目录/矩阵/花名册/体检)。 */
@@ -251,11 +295,11 @@ export interface BrainTaskRecord {
 export interface BrainRecord {
   schema_version: 1;
   receipt_id: string;
-  type: "answer" | "change" | "run" | "task";
+  type: "answer" | "change" | "run" | "task" | "workitem";
   timestamp: string;
   actor: string;
   target_refs: string[];
-  outcome: "answered" | "degraded" | "applied" | "staged" | "completed" | "failed" | "canceled" | "rejected";
+  outcome: "answered" | "degraded" | "applied" | "staged" | "completed" | "accepted" | "failed" | "canceled" | "rejected";
   evidence_refs: string[];
   memory_ref?: string;
 }

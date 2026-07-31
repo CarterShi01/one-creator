@@ -8,8 +8,8 @@ test("运行页内表单创建 Brain 工作项", async ({ page }) => {
       status: 201,
       contentType: "application/json",
       body: JSON.stringify({
-        id: "opaque-created-task",
-        state: "TASK_STATE_SUBMITTED",
+        id: "wi_opaque_created",
+        business_status: "active",
       }),
     });
   });
@@ -21,7 +21,7 @@ test("运行页内表单创建 Brain 工作项", async ({ page }) => {
   // 页面已经回答了"建哪类对象",弹窗里不得再出现对象切换器
   await expect(page.getByRole("radiogroup", { name: "创建对象" })).toHaveCount(0);
   await expect(
-    page.getByText("Brain 工作项 · A2A Task · 无执行 backend"),
+    page.getByText("WorkItem 业务承诺 · Hermes root Card · Project × WorkItem Context"),
   ).toBeVisible();
   await dialog.getByLabel("标题", { exact: true }).fill("建立 WorkItem 创建面");
   await dialog
@@ -29,19 +29,25 @@ test("运行页内表单创建 Brain 工作项", async ({ page }) => {
     .fill("让 founder 能从 Cockpit 创建粗粒度工作项。");
   await dialog
     .getByLabel(/成功判据/)
-    .fill("Brain 返回 opaque Task ID\n不会创建 Hermes Card");
+    .fill("Brain 返回 opaque WorkItem ID\n幂等绑定 Hermes root Card");
   await page.getByRole("button", { name: "确认创建" }).click();
 
   await expect(
-    page.getByText("工作项 opaque-created-task 已创建"),
+    page.getByText("工作项 wi_opaque_created 已创建"),
   ).toBeVisible();
   expect(submitted).toMatchObject({
     title: "建立 WorkItem 创建面",
     objective: "让 founder 能从 Cockpit 创建粗粒度工作项。",
-    success_criteria: ["Brain 返回 opaque Task ID", "不会创建 Hermes Card"],
+    success_criteria: ["Brain 返回 opaque WorkItem ID", "幂等绑定 Hermes root Card"],
     labels: { kind: "feature", source: "founder", horizon: "this-cycle" },
+    execution_policy: {
+      coordinator_role_ref: expect.any(String),
+      required_role_refs: [],
+      preferred_hand_refs: [],
+      workflow_ref: null,
+    },
   });
-  expect(submitted).not.toHaveProperty("execution");
+  expect(submitted).not.toHaveProperty("assigned_agent_ref");
 });
 
 test("项目表单经 create-only wrapper 复用既有 project intent", async ({

@@ -59,8 +59,8 @@ export interface TaskAttemptProjection {
   outcome?: string;
 }
 
-/** Human-resolution WorkItem represented on the wire by one system-level A2A Task. */
-export interface WorkItemProjection {
+/** Frozen A2A Task compatibility projection. Product code consumes WorkItemProjection instead. */
+export interface TaskProjection {
   id: string;
   context_id: string | null;
   title: string;
@@ -83,6 +83,3 @@ export interface WorkItemProjection {
   execution: TaskExecutionProjection;
   legacy: boolean;
 }
-
-/** Compatibility name for A2A-facing code; product UI should say WorkItem / 工作项. */
-export type TaskProjection = WorkItemProjection;

@@ -1,6 +1,6 @@
 import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
-import type { TaskProjection } from "./task.js";
+import type { WorkItemProjection } from "./work-item.js";
 import type { CardGraph } from "./board.js";
 
 /**
@@ -21,13 +21,13 @@ export interface CockpitSnapshot {
   messages: MessageItem[]; // 注意力甲板;后端已按 severity desc 预排
   /** null = Runs 源未知/不可达;[] = 确认没有活跃运行。只读投影,状态权威仍在 Hermes。 */
   runs: RunProjection[] | null;
-  /** null = Task 双源均未知/不可达;[] = 至少一路权威确认无 Task。 */
-  tasks: TaskProjection[] | null;
+  /** null = WorkItem Store 不可达;[] = 权威确认没有 WorkItem。 */
+  workitems: WorkItemProjection[] | null;
   /** null = Records 源未知/不可达;[] = 权威索引确认为空。正文永不在此。 */
   records: RecordProjection[] | null;
   /**
    * Card 执行子图(ADR 0083)。null = 源未知/不可达;[] = 确认一张图都没有。
-   * 看板是 **Card 层**的东西,与 `tasks`(WorkItem 粗粒度)并列不合并。
+  * 看板是 **Card 层**的东西,与 `workitems`(业务层)并列不合并。
    */
   board_graphs: CardGraph[] | null;
   /**

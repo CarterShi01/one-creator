@@ -4,12 +4,11 @@ import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
 import { MapDomain } from "./MapDomain";
 import { RecordsDomain } from "./RecordsDomain";
-import { RunsDomain } from "./RunsDomain";
-import { TasksDomain } from "./TasksDomain";
+import { WorkItemsDomain } from "./WorkItemsDomain";
 import { runKey } from "../run-key";
 import { RunDetail } from "./RunDetail";
-import { TaskDetail } from "./TaskDetail";
-import { taskKey } from "../task-key";
+import { WorkItemDetail } from "./WorkItemDetail";
+import { workItemKey } from "../workitem-key";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
@@ -31,7 +30,6 @@ import {
   type ResourceObjectRef,
 } from "../resource-object";
 import { LIVE_DEBUG, type PrincipalInfo } from "../api";
-import { selectWorkSource, taskForLegacyRun } from "../work-source";
 import { linkMessagesToWorkItems } from "../message-links";
 import { executeUiAction } from "../actions/registry";
 
@@ -79,10 +77,12 @@ export function Shell({
   /*
    * 消息 ↔ 工作项的双向指针。**在前端派生**,不让后端多发一个字段:
    * 两条清单已经在同一份快照里,链接是它们的纯函数;而且 web 只看得到
-   * **已被裁剪过**的 messages 与 tasks —— partner 因此只可能连到自己看得见的工作项。
+  * **已被裁剪过**的 messages 与 workitems —— partner 因此只可能连到自己看得见的工作项。
    */
   const messageLinks = useMemo(
-    () => linkMessagesToWorkItems(snapshot?.messages ?? [], snapshot?.tasks ?? null),
+    () => linkMessagesToWorkItems(
+      snapshot?.messages ?? [], snapshot?.workitems ?? null, snapshot?.board_graphs ?? null,
+    ),
     [snapshot],
   );
 
@@ -104,7 +104,8 @@ export function Shell({
   const [objectParam] = useParam("obj");
   const objectRef = parseResourceObjectRef(objectParam);
   const [runParam] = useParam("run");
-  const [taskParam] = useParam("task");
+  const [workitemParam] = useParam("workitem");
+  const [legacyTaskParam] = useParam("task");
   const setParams = useParamBatch();
 
   const openResourceObject = (ref: ResourceObjectRef) => {
@@ -187,24 +188,24 @@ export function Shell({
   if (!snapshot || !attention) return <ShellError message={error ?? "未知错误"} onRetry={reload} />;
 
   const selectedRun = snapshot.runs?.find((run) => runKey(run) === runParam) ?? null;
-  const selectedTask = snapshot.tasks?.find((task) => taskKey(task) === taskParam) ?? null;
-  const taskFromLegacyRun = taskForLegacyRun(snapshot.tasks, runParam);
-  const workSource = selectWorkSource(snapshot.tasks, snapshot.runs);
-  const openTask = (task: NonNullable<typeof snapshot.tasks>[number]) => {
-    setParams({ v: "task", task: taskKey(task), run: null }, { replace: false });
+  const selectedWorkItem = snapshot.workitems?.find(
+    (item) => workItemKey(item) === (workitemParam || legacyTaskParam),
+  ) ?? null;
+  const openWorkItem = (item: NonNullable<typeof snapshot.workitems>[number]) => {
+    setParams({ v: "workitem", workitem: workItemKey(item), task: null, run: null }, { replace: false });
   };
-  const openTaskById = (id: string) => {
-    setParams({ v: "task", task: id, run: null, wi: null }, { replace: false });
+  const openWorkItemById = (id: string) => {
+    setParams({ v: "workitem", workitem: id, task: null, run: null, wi: null }, { replace: false });
   };
   /** 从运行页带着作用域去收件箱。运行页的 st/hold 不跟着跑 —— 它们是另一面的坐标。 */
-  const openMessagesForTask = (id: string) => {
+  const openMessagesForWorkItem = (id: string) => {
     setParams(
-      { v: "home", wi: id, st: null, hold: null, task: null, run: null, obj: null },
+      { v: "home", wi: id, st: null, hold: null, workitem: null, task: null, run: null, obj: null },
       { replace: false },
     );
   };
   const openRun = (run: NonNullable<typeof snapshot.runs>[number]) => {
-    setParams({ v: "run", run: runKey(run), task: null }, { replace: false });
+    setParams({ v: "run", run: runKey(run), workitem: null, task: null }, { replace: false });
   };
 
   return (
@@ -254,7 +255,7 @@ export function Shell({
               generatedAt={snapshot.generated_at}
               keyboard={!paletteOpen && composer === null}
               links={messageLinks}
-              onOpenWorkItem={openTaskById}
+              onOpenWorkItem={openWorkItemById}
               onNote={partner ? undefined : (m) =>
                 setComposer({
                   target: "memory",
@@ -265,36 +266,30 @@ export function Shell({
             />
           )}
           {active === "runs" && (
-            workSource.kind === "tasks"
-              ? <TasksDomain
-                  tasks={workSource.tasks}
-                  onOpenTask={openTask}
-                  onOpenRecords={() => setActive("records")}
-                  onCreate={partner ? undefined : () => setCreateKind("work-item")}
-                  messageCounts={messageLinks.countByTask}
-                  onOpenMessages={openMessagesForTask}
-                />
-              : <RunsDomain
-                  runs={workSource.runs}
-                  onOpenRun={openRun}
-                  onOpenRecords={() => setActive("records")}
-                  onCreate={partner ? undefined : () => setCreateKind("work-item")}
-                  legacyFallback
-                />
+            <WorkItemsDomain
+              workitems={snapshot.workitems}
+              onOpenWorkItem={openWorkItem}
+              onOpenRecords={() => setActive("records")}
+              onCreate={partner ? undefined : () => setCreateKind("work-item")}
+              messageCounts={messageLinks.countByWorkItem}
+              onOpenMessages={openMessagesForWorkItem}
+            />
           )}
-          {active === "task" && (
-            <TaskDetail task={selectedTask} onBack={() => setParams({ v: "runs", task: null }, { replace: true })} />
+          {active === "workitem" && (
+            <WorkItemDetail
+              item={selectedWorkItem}
+              graphs={snapshot.board_graphs}
+              onBack={() => setParams({ v: "runs", workitem: null, task: null }, { replace: true })}
+            />
           )}
           {active === "run" && (
-            taskFromLegacyRun
-              ? <TaskDetail task={taskFromLegacyRun} onBack={() => setParams({ v: "runs", run: null }, { replace: true })} />
-              : <RunDetail
-                  run={selectedRun}
-                  runs={snapshot.runs}
-                  graphs={snapshot.board_graphs}
-                  onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
-                  onOpenRun={openRun}
-                />
+            <RunDetail
+              run={selectedRun}
+              runs={snapshot.runs}
+              graphs={snapshot.board_graphs}
+              onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
+              onOpenRun={openRun}
+            />
           )}
           {active === "records" && (
             <RecordsDomain
@@ -333,8 +328,8 @@ export function Shell({
           onOpenChange={setChatOpen}
           view={active === "map" ? mapKind : active}
           selection={objectParam || selected || areaParam
-            || (active === "task" ? selectedTask?.id : undefined)
-            || (active === "run" ? taskFromLegacyRun?.id ?? selectedRun?.source.board : undefined)}
+            || (active === "workitem" ? selectedWorkItem?.id : undefined)
+            || (active === "run" ? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
           onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
@@ -371,7 +366,7 @@ export function Shell({
         onCreated={(kind, id) => {
           reload();
           if (kind === "work-item") {
-            setParams({ v: "task", task: id, run: null, obj: null }, { replace: false });
+            setParams({ v: "workitem", workitem: id, task: null, run: null, obj: null }, { replace: false });
           } else {
             setParams({
               v: "map",

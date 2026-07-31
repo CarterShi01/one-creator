@@ -68,7 +68,7 @@ export function LeftRail({
             key={item.key}
             label={item.label}
             Icon={item.Icon}
-            active={active === item.key || (item.key === "runs" && (active === "task" || active === "run"))}
+            active={active === item.key || (item.key === "runs" && (active === "workitem" || active === "run"))}
             onSelect={() => onSelect(item.key)}
           />
         ))}
@@ -141,7 +141,7 @@ export function LeftRail({
         <RailItem
           label="运行"
           Icon={Activity}
-          active={["runs", "task", "run", "records"].includes(active)}
+          active={["runs", "workitem", "run", "records"].includes(active)}
           onSelect={() => onSelect("runs")}
         />
         <RailItem

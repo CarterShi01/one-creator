@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 const port = Number(process.env.OC_MOCK_BRAIN_PORT ?? 5312);
 const botTools = [
   "area_upsert", "context_read", "goal_upsert", "memory_write", "profile_ask",
-  "project_upsert", "record_append", "task_send", "team_upsert",
+  "project_upsert", "record_append", "workitem_create", "team_upsert",
 ];
 
 const status = (ok = true) => ({ ok, fetched_at: "2026-07-28T12:00:00Z", error: null });
@@ -13,7 +13,7 @@ const snapshot = {
   generator: "partner-e2e",
   applied_intents: [],
   sources: Object.fromEntries(
-    ["kanban", "boards", "runs", "tasks", "task_legacy", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
+    ["kanban", "boards", "runs", "workitems", "tasks", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
       .map((name) => [name, status()]),
   ),
   focus: { main_thread: "founder-secret-focus", week_top: ["other-secret"], not_doing: ["private-secret"] },
@@ -31,41 +31,37 @@ const snapshot = {
     { board: "other-board", card_id: 2, run_id: 22, title: "other-secret run", assignee: "internal-role",
       status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
   ],
-  tasks: [
+  workitems: [
     {
-      id: "task_shared",
-      contextId: "ctx-founder-secret",
-      status: { state: "TASK_STATE_WORKING", timestamp: "2026-07-28T11:30:00Z",
-        metadata: { "https://oc.enjoyapier.cloud/extensions/task/v1": {
-          holder: { kind: "agent", ref: "agent://internal-role" }, substate: "waiting-agent",
-          nextAction: { actor: "agent", label: "internal next", guide: "founder-secret-guide",
-            surfaceRef: "hermes-webui://kanban" },
-        } } },
-      metadata: { "https://oc.enjoyapier.cloud/extensions/task/v1": {
-        schemaVersion: 1, title: "shared task", objective: "shared objective",
-        projectRef: "project://shared-public", goalRefs: ["goal://founder-secret-goal"],
-        successCriteria: ["shared outcome"], constraints: ["founder-secret-constraint"],
-        assignedAgentRef: "agent://internal-role", coordinatorRef: "agent://hermes",
-        execution: { mode: "orchestrated", backendRef: "infra://hermes-kanban",
-          nativeRefs: ["kanban://shared-board/1"], surfaceRef: "hermes-webui://kanban" },
-      } },
-      artifacts: [{ artifactId: "private", name: "private artifact", refs: ["repo://secret/artifact"] }],
-      attempt: { id: "attempt-founder-secret", executorRef: "agent://internal-role",
-        handRef: "hand://codex-windows-dev", state: "active",
-        startedAt: "2026-07-28T11:00:00Z", heartbeatAt: "2026-07-28T11:29:00Z",
-        endedAt: null, outcome: null },
-      evidenceRefs: ["kanban://shared-board/1", "repo://secret"], legacy: false,
-      updatedAt: "2026-07-28T11:30:00Z",
+      id: "wi_shared", project_ref: "project://shared-public", title: "shared workitem",
+      objective: "shared objective", goal_refs: ["goal://founder-secret-goal"],
+      success_criteria: ["shared outcome"], constraints: ["founder-secret-constraint"],
+      labels: { kind: "security", intent: "protect", source: "founder", impact: "high",
+        urgency: "soon", risk: "high", horizon: "this-cycle", tags: ["founder-sensitive"] },
+      business_status: "active", execution_state: "running",
+      execution_summary: { total: 2, done: 0, running: 1, blocked: 0, ready: 1, complete: true },
+      current_role_refs: ["agent://internal-role"], current_hand_refs: ["hand://codex-windows-dev"],
+      exceptions: [{ kind: "graph-truncated", count: 1, summary: "founder-secret-guide" }],
+      context_ref: "repo://secret/context", context_revision: "founder-secret-revision",
+      artifact_index_ref: "repo://secret/artifact", coordinator_role_ref: "agent://hermes",
+      required_role_refs: ["agent://internal-role"], allowed_role_refs: ["agent://internal-role"],
+      preferred_hand_refs: ["hand://codex-windows-dev"], allowed_hand_refs: ["hand://codex-windows-dev"],
+      workflow_ref: "workflow://founder-secret", root_card_ref: "kanban://shared-board/1",
+      execution_surface_ref: "hermes-webui://kanban", created_by_ref: "principal://founder",
+      created_at: "2026-07-28T11:00:00Z", updated_at: "2026-07-28T11:30:00Z",
     },
     {
-      id: "task_other",
-      status: { state: "TASK_STATE_SUBMITTED" },
-      metadata: { "https://oc.enjoyapier.cloud/extensions/task/v1": {
-        schemaVersion: 1, title: "other-secret task", objective: "other-secret objective",
-        projectRef: "project://other-public", assignedAgentRef: "agent://internal-role",
-        execution: { mode: "self", backendRef: null, nativeRefs: [] },
-      } },
-      evidenceRefs: [], legacy: false,
+      id: "wi_other", project_ref: "project://other-public", title: "other-secret workitem",
+      objective: "other-secret objective", goal_refs: [], success_criteria: ["other"], constraints: [],
+      labels: { kind: "feature", intent: "build", source: "founder", impact: "low",
+        urgency: "normal", risk: "low", horizon: "later", tags: [] },
+      business_status: "active", execution_state: "pending",
+      execution_summary: { total: null, done: null, running: null, blocked: null, ready: null, complete: false },
+      current_role_refs: null, current_hand_refs: null, exceptions: [], context_ref: null,
+      context_revision: null, artifact_index_ref: null, coordinator_role_ref: null,
+      required_role_refs: [], allowed_role_refs: [], preferred_hand_refs: [], allowed_hand_refs: [],
+      workflow_ref: null, root_card_ref: null, execution_surface_ref: null, created_by_ref: null,
+      created_at: null, updated_at: null,
     },
   ],
   records: [

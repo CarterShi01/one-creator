@@ -187,7 +187,7 @@ export async function executeBotTool(
     }
 
     if (tool.id === "workitem.create") {
-      const draft = { ...call.arguments, request_id: `wi-${randomUUID()}` };
+      const draft = { ...call.arguments, request_id: randomUUID() };
       const checked = acceptWorkItemCreate(context.snapshot, draft);
       if (!checked.ok) return failed(call, "invalid_work_item", checked.reason);
       const request = workItemToolCall(checked.value);
@@ -195,10 +195,11 @@ export async function executeBotTool(
       const parsed = workItemResult(raw);
       if (!parsed.ok) return failed(call, "brain_rejected", parsed.reason);
       ports.onMutation?.();
-      const ref = `task://${parsed.value.id}`;
+      const project = checked.value.project_ref.slice("project://".length);
+      const ref = `workitem://${project}/${parsed.value.id}`;
       const audit = await ports.appendAudit?.({
-        receipt_id: `task:${parsed.value.id}`,
-        type: "task",
+        receipt_id: `workitem:${parsed.value.id}:created`,
+        type: "change",
         timestamp: new Date().toISOString(),
         actor: "cockpit",
         target_refs: [ref],
@@ -211,9 +212,9 @@ export async function executeBotTool(
         content: parsed.value,
         refs: [ref],
         receipt: {
-          type: "task",
+          type: "change",
           id: parsed.value.id,
-          state: parsed.value.state,
+          state: parsed.value.business_status,
           audit,
         },
       };

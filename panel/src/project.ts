@@ -28,8 +28,8 @@ import type {
   ProjectRecord,
 } from "../../contract/snapshot.js";
 import type { Intent } from "../../contract/intent.js";
-import { buildTasks } from "./tasks.js";
 import { buildBoardGraphs } from "./board.js";
+import { buildWorkItems } from "./work-items.js";
 
 /**
  * 投影层 —— 私域快照(按真相源组织)→ read-model(按创始人注意力组织)。
@@ -110,7 +110,7 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     ),
     focus: buildFocus(snap, areas, goals),
     messages,
-    tasks: buildTasks(snap),
+    workitems: buildWorkItems(snap),
     runs: buildRuns(snap),
     records: buildRecords(snap),
     board_graphs: buildBoardGraphs(snap),

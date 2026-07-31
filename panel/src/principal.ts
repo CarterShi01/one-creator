@@ -1,6 +1,6 @@
 import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../contract/cockpit.js";
 import type { RecordProjection } from "../../contract/receipt.js";
-import type { TaskProjection } from "../../contract/task.js";
+import type { WorkItemProjection } from "../../contract/work-item.js";
 import { sanitizeBoardGraphs } from "./board.js";
 import { SLUG_RE } from "../../contract/intent.js";
 import {
@@ -178,22 +178,29 @@ function sanitizeRecord(
   };
 }
 
-function sanitizeTask(task: TaskProjection, projects: Set<string>, boards: Set<string>): TaskProjection | null {
-  const project = /^project:\/\/([a-z0-9][a-z0-9-]{0,63})$/.exec(task.project.href)?.[1];
+function sanitizeWorkItem(item: WorkItemProjection, projects: Set<string>): WorkItemProjection | null {
+  const project = /^project:\/\/([a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$/.exec(item.project.href)?.[1];
   if (project == null || !projects.has(project)) return null;
   return {
-    ...task,
-    context_id: null,
+    ...item,
     goals: null,
     labels: undefined,
     constraints: null,
-    assigned_agent: { state: "unknown" },
-    coordinator: task.coordinator.state === "none" ? { state: "none" } : { state: "unknown" },
-    next_action: undefined,
-    artifacts: null,
-    attempt: undefined,
-    evidence: task.evidence.filter((item) => refAllowed(item, projects, boards)),
-    execution: task.execution.kind === "direct" ? { kind: "direct" } : { kind: "unknown" },
+    exceptions: [],
+    context: null,
+    context_revision: null,
+    artifact_index: null,
+    coordinator_role: null,
+    required_roles: null,
+    allowed_roles: null,
+    preferred_hands: null,
+    allowed_hands: null,
+    workflow: null,
+    root_card: null,
+    execution_surface: null,
+    created_by: null,
+    current_roles: null,
+    current_hands: null,
   };
 }
 
@@ -215,7 +222,7 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
   return {
     ...snapshot,
     sources: Object.fromEntries(Object.entries(snapshot.sources)
-      .filter(([name]) => ["kanban", "boards", "runs", "tasks", "task_legacy", "records", "projects", "board_graphs"].includes(name))),
+      .filter(([name]) => ["kanban", "boards", "runs", "workitems", "records", "projects", "board_graphs"].includes(name))),
     focus: {
       mainline: labels.length === 1 ? labels[0] : labels.length > 1 ? `共享项目 ${labels.length} 个` : "没有已授权项目",
       weekly: [],
@@ -226,8 +233,8 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
       .filter((message): message is MessageItem => message !== null),
     runs: snapshot.runs?.filter((run) => run.source.board != null && boards.has(run.source.board)) ?? snapshot.runs,
     board_graphs: sanitizeBoardGraphs(snapshot.board_graphs, boards),
-    tasks: snapshot.tasks?.map((task) => sanitizeTask(task, projects, boards))
-      .filter((task): task is TaskProjection => task !== null) ?? snapshot.tasks,
+    workitems: snapshot.workitems?.map((item) => sanitizeWorkItem(item, projects))
+      .filter((item): item is WorkItemProjection => item !== null) ?? snapshot.workitems,
     records: snapshot.records?.map((record) => sanitizeRecord(record, projects, boards))
       .filter((record): record is RecordProjection => record !== null) ?? snapshot.records,
     areas: [],

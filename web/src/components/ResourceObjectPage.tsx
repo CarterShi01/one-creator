@@ -12,8 +12,7 @@ import type {
   TeamResource,
   TeamRole,
 } from "../types";
-import type { RunProjection } from "../../../contract/run";
-import type { TaskProjection } from "../../../contract/task";
+import type { WorkItemProjection } from "../../../contract/work-item";
 import {
   PROJECT_CATEGORY_LABEL,
   type ResourceObjectRef,
@@ -513,24 +512,18 @@ function RelatedActivity({
   role?: string;
   messages: MessageItem[];
 }) {
-  const projects = projectsBySlug(snapshot, projectSlugs);
-  const boards = new Set(projects.flatMap((project) => [project.slug, project.board].filter((item): item is string => Boolean(item))));
   const projectRefs = new Set(projectSlugs.map((slug) => `project://${slug}`));
-  const tasks = snapshot.tasks?.filter((task) =>
-    projectRefs.has(task.project.href)
-    || (role != null && task.assigned_agent.state === "known"
-      && (task.assigned_agent.ref.href === `agent://${role}` || task.assigned_agent.ref.label === role))) ?? null;
-  const runs = tasks === null
-    ? (snapshot.runs ?? []).filter((run) => boards.has(run.source.board ?? "") || (role && run.assignee === role))
-    : [];
-  if ((tasks?.length ?? 0) === 0 && runs.length === 0 && messages.length === 0) return null;
+  const workitems = snapshot.workitems?.filter((item) =>
+    projectRefs.has(item.project.href)
+    || (role != null && item.current_roles?.some((current) =>
+      current.href === `agent://${role}` || current.label === role))) ?? null;
+  if ((workitems?.length ?? 0) === 0 && messages.length === 0) return null;
   return (
     <ObjectSection title="当前活动">
       <div className="grid gap-2">
-        {tasks?.map((task) => (
-          <ActivityRow key={task.id} title={task.title} meta={`${TASK_STATE[task.state]} · ${task.assigned_agent.state === "known" ? task.assigned_agent.ref.label : "未指派"}`} />
+        {workitems?.map((item) => (
+          <ActivityRow key={item.id} title={item.title} meta={`${WORKITEM_STATE[item.execution_state]} · ${item.current_roles?.map((current) => current.label).join("、") || "Role 不可知"}`} />
         ))}
-        {runs.map((run) => <ActivityRow key={runKey(run)} title={run.title} meta={`${RUN_STATE[run.state]} · ${run.assignee ?? "未指派"}`} />)}
         {messages.map((message) => <ActivityRow key={message.id} title={message.summary} meta="消息" tone />)}
       </div>
     </ObjectSection>
@@ -609,10 +602,6 @@ function messagesFor(snapshot: CockpitSnapshot, kind: "area" | "goal" | "project
   return snapshot.messages.filter((message) => message.evidence_ref.href.includes(`/${kind}/${id}/`));
 }
 
-function runKey(run: RunProjection): string {
-  return `${run.source.board ?? "unknown"}:${run.source.card_id}:${run.source.run_id ?? "none"}`;
-}
-
 const AREA_STATUS: Record<AreaCard["status"], string> = { active: "维护中", paused: "暂停", archived: "已归档" };
 const GOAL_STATUS: Record<GoalCard["status"], string> = { active: "进行中", done: "已达成", dropped: "已放弃" };
 const INFRA_HEALTH: Record<InfraCapability["health"], string> = { ok: "正常", red: "故障", skip: "未检" };
@@ -622,24 +611,13 @@ const INFRA_STATUS: Record<NonNullable<InfraCapability["status"]>, string> = {
   offline: "离线",
   retired: "已退役",
 };
-const RUN_STATE: Record<RunProjection["state"], string> = {
-  needs_human: "等我",
-  running: "运行中",
-  waiting_external: "等待外部",
-  stalled: "失速",
+const WORKITEM_STATE: Record<WorkItemProjection["execution_state"], string> = {
+  pending: "绑定中",
+  ready: "待启动",
+  running: "进行中",
+  blocked: "阻塞",
+  "awaiting-acceptance": "待整体验收",
   completed: "已完成",
-  failed: "失败",
   canceled: "已取消",
   unknown: "未知",
-};
-const TASK_STATE: Record<TaskProjection["state"], string> = {
-  TASK_STATE_UNSPECIFIED: "未知",
-  TASK_STATE_SUBMITTED: "已提交",
-  TASK_STATE_WORKING: "进行中",
-  TASK_STATE_INPUT_REQUIRED: "等输入",
-  TASK_STATE_AUTH_REQUIRED: "等授权",
-  TASK_STATE_COMPLETED: "已完成",
-  TASK_STATE_FAILED: "失败",
-  TASK_STATE_CANCELED: "已取消",
-  TASK_STATE_REJECTED: "已拒绝",
 };

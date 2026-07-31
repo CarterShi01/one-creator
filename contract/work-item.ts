@@ -1,3 +1,5 @@
+import type { Ref } from "./cockpit.js";
+
 export const WORK_ITEM_KIND_VALUES = [
   "requirement", "feature", "bugfix", "research", "experiment", "decision",
   "operation", "maintenance", "migration", "incident", "security", "compliance",
@@ -35,20 +37,93 @@ export interface WorkItemCreateLabels extends Required<Omit<WorkItemLabels, "tag
   tags: string[];
 }
 
-/** Founder-only typed input. Panel recompiles this into the OC A2A Task extension. */
+export const WORK_ITEM_BUSINESS_STATUS = ["active", "accepted", "canceled"] as const;
+export type WorkItemBusinessStatus = (typeof WORK_ITEM_BUSINESS_STATUS)[number];
+
+export const WORK_ITEM_EXECUTION_STATE = [
+  "pending", "ready", "running", "blocked", "awaiting-acceptance",
+  "completed", "canceled", "unknown",
+] as const;
+export type WorkItemExecutionState = (typeof WORK_ITEM_EXECUTION_STATE)[number];
+
+export const WORK_ITEM_EXCEPTION_KIND = [
+  "binding-failed", "graph-unavailable", "blocked-cards", "graph-truncated",
+  "unknown-card-status",
+] as const;
+export type WorkItemExceptionKind = (typeof WORK_ITEM_EXCEPTION_KIND)[number];
+
+export interface WorkItemExecutionSummary {
+  total: number | null;
+  done: number | null;
+  running: number | null;
+  blocked: number | null;
+  ready: number | null;
+  /** false = graph unavailable or truncated; counts must not be read as complete. */
+  complete: boolean;
+}
+
+export interface WorkItemException {
+  kind: WorkItemExceptionKind;
+  count: number;
+  summary: string;
+}
+
+/** Business/context/acceptance projection. Card/DAG/Run remains a separate Board surface. */
+export interface WorkItemProjection {
+  id: string;
+  project: Ref;
+  title: string;
+  objective: string;
+  goals: Ref[] | null;
+  success: string[] | null;
+  constraints: string[] | null;
+  labels?: WorkItemLabels;
+  business_status: WorkItemBusinessStatus;
+  execution_state: WorkItemExecutionState;
+  execution_summary: WorkItemExecutionSummary;
+  current_roles: Ref[] | null;
+  /** null = Hermes cannot identify the concrete Hand; [] = no Hand currently holds work. */
+  current_hands: Ref[] | null;
+  exceptions: WorkItemException[];
+  context: Ref | null;
+  context_revision: string | null;
+  artifact_index: Ref | null;
+  coordinator_role: Ref | null;
+  required_roles: Ref[] | null;
+  allowed_roles: Ref[] | null;
+  preferred_hands: Ref[] | null;
+  allowed_hands: Ref[] | null;
+  workflow: Ref | null;
+  root_card: Ref | null;
+  execution_surface: Ref | null;
+  created_by: Ref | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface WorkItemExecutionPolicy {
+  coordinator_role_ref: string | null;
+  required_role_refs: string[];
+  allowed_role_refs: string[];
+  preferred_hand_refs: string[];
+  allowed_hand_refs: string[];
+  workflow_ref: string | null;
+}
+
+/** Founder-only typed input for the Brain `workitem_create` business command. */
 export interface WorkItemCreateRequest {
   request_id: string;
   title: string;
   objective: string;
   project_ref: string;
   goal_refs: string[];
-  assigned_agent_ref: string;
   success_criteria: string[];
   constraints: string[];
   labels: WorkItemCreateLabels;
+  execution_policy: WorkItemExecutionPolicy;
 }
 
 export interface WorkItemCreateResponse {
   id: string;
-  state: string;
+  business_status: WorkItemBusinessStatus;
 }

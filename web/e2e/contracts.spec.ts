@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { selectWorkSource, taskForLegacyRun } from "../src/work-source.js";
+import { holderOf, lifecycleLensOf } from "../src/work-item-lifecycle.js";
 import { parseUiActionCall } from "../../contract/ui-action.js";
 import type { BotRunCreateRequest, BotRunView } from "../../contract/bot-run.js";
 
@@ -79,18 +79,12 @@ async function mockBotRuns(
   });
 }
 
-test("tasks 键在场时永不混排 Runs,仅 null 才 fallback", () => {
-  const runs = [{ title: "legacy run" }] as never;
-  expect(selectWorkSource([], runs)).toEqual({ kind: "tasks", tasks: [] });
-  expect(selectWorkSource(null, runs)).toEqual({ kind: "runs", runs });
-});
-
-test("旧 Run key 不依赖 Runs 数组也能解析到 backend Task", () => {
-  const task = { id: "opaque", execution: { kind: "backend", nativeEvidence: [
-    { href: "kanban://one-creator/312" },
-  ] } } as never;
-  expect(taskForLegacyRun([task], "one-creator:312")).toBe(task);
-  expect(taskForLegacyRun([task], "../secret:312")).toBeNull();
+test("WorkItem 生命周期只由业务执行状态派生", () => {
+  expect(lifecycleLensOf({ execution_state: "awaiting-acceptance" } as never)).toBe("blocked");
+  expect(holderOf({ execution_state: "awaiting-acceptance" } as never)).toBe("human");
+  expect(lifecycleLensOf({ execution_state: "running" } as never)).toBe("working");
+  expect(holderOf({ execution_state: "running" } as never)).toBe("system");
+  expect(lifecycleLensOf({ execution_state: "unknown" } as never)).toBe("unknown");
 });
 
 test("UI Action 运行时协议对未知 ID 和畸形参数 fail-closed", () => {
@@ -131,7 +125,7 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
-test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威索引,四索引归地图", async ({ page }) => {
+test("生命周期导航不复制真相:运行以 WorkItem 为主,记录只投权威索引,四索引归地图", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-rail-section").getByText("地图", { exact: true })).toBeVisible();
@@ -143,11 +137,10 @@ test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威
   await expect(page.getByRole("group", { name: "生命周期" })).toBeVisible();
   await expect(page.getByRole("region", { name: "阻塞" })).toBeVisible();
   await expect(page.getByRole("region", { name: "进行中" })).toBeVisible();
-  await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
-  // 持球者已经说了 waiting-agent 那件事,行上不重复;看得到的是执行方与下一步
-  await expect(page.getByText("@dev-codex").first()).toBeVisible();
+  await expect(page.getByText("Cockpit 切到 WorkItem 业务投影")).toBeVisible();
+  await expect(page.getByText("dev, qa").first()).toBeVisible();
   await expect(page.getByText("run 9012")).toHaveCount(0);
-  await expect(page.getByText("dumper 接 usage 探头")).toHaveCount(1);
+  await expect(page.getByText("dumper 接 usage 探头")).toHaveCount(0);
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
 
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "记录", exact: true }).click();
@@ -157,10 +150,10 @@ test("生命周期导航不复制真相:运行以 Task 为主,记录只投权威
   await expect(page.locator('[data-record-type="answer"]')).toHaveCount(1);
   await expect(page.locator('[data-record-type="change"]')).toHaveCount(1);
   await expect(page.locator('[data-record-type="run"]')).toHaveCount(1);
-  await expect(page.locator('[data-record-type="task"]')).toHaveCount(1);
+  await expect(page.locator('[data-record-type="workitem"]')).toHaveCount(1);
   await expect(page.getByText("ask-20260728-001")).toBeVisible();
-  await expect(page.locator('[aria-label="回执历史"] > article').first()).toHaveAttribute("data-record-type", "task");
-  await expect(page.getByText(/Task Artifact、回答、卡片、result 与记忆正文仍留在原真相源/)).toBeVisible();
+  await expect(page.locator('[aria-label="回执历史"] > article').first()).toHaveAttribute("data-record-type", "workitem");
+  await expect(page.getByText(/WorkItem Artifact、回答、Card result 与记忆正文仍留在原真相源/)).toBeVisible();
   await expect(page.locator('a[href^="records:"], a[href^="goal:"], a[href^="snapshot:"]')).toHaveCount(0);
 
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^目标/ }).click();
@@ -200,7 +193,7 @@ test("资源叶子进入唯一对象页,显示定义、Gap、关系和真相源"
   await expect(page.getByRole("heading", { name: "基本信息" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "关系" })).toBeVisible();
   await expect(page.getByText("真相源")).toBeVisible();
-  await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
+  await expect(page.getByText("Cockpit 切到 WorkItem 业务投影")).toBeVisible();
 
   await page.getByRole("button", { name: "返回域总览" }).click();
   await expect(page.getByRole("heading", { name: "项目" })).toBeVisible();
@@ -338,13 +331,12 @@ test("Bot 证据动作只处理当前快照已有引用,伪造引用失败", asy
 test("运行列表按影响×紧迫度排序,未分级落组尾且归档维度不上行", async ({ page }) => {
   await page.goto("/?v=runs");
   const rows = page.getByRole("region", { name: "进行中" }).locator("article.oc-run-row");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(3);
 
   // 影响压过紧迫度:critical/immediate 在前,high/soon 次之,缺维度的**不参与排序**、落组尾
   await expect(rows.nth(0)).toContainText("网关准入清单缓存失效");
-  await expect(rows.nth(1)).toContainText("Task Plane consumer migration");
+  await expect(rows.nth(1)).toContainText("Context 编译链接入项目工作面");
   await expect(rows.nth(2)).toContainText("Panel 语义目录巡检");
-  await expect(rows.nth(3)).toContainText("dumper 接 usage 探头");
 
   // 未知就以未知的样子出现,不被渲染成"最低优先级"
   await expect(rows.nth(2)).toContainText("未分级");
@@ -364,33 +356,33 @@ test("两排 chip:主镜头是生命周期,持球者计数跟随主镜头并写�
   const holders = page.getByLabel("持球者");
 
   // 默认档是「未收束」，不是「全部」—— 存量视图不该被已经了结的事撑满
-  await expect(lenses.getByRole("button", { name: "未收束 5" })).toHaveAttribute("aria-pressed", "true");
+  await expect(lenses.getByRole("button", { name: "未收束 4" })).toHaveAttribute("aria-pressed", "true");
   await expect(lenses.getByRole("button", { name: "阻塞 1" })).toBeVisible();
-  await expect(lenses.getByRole("button", { name: "进行中 4" })).toBeVisible();
+  await expect(lenses.getByRole("button", { name: "进行中 3" })).toBeVisible();
   await expect(lenses.getByRole("button", { name: "已完成 1" })).toBeVisible();
   // 0 的档禁用但不隐藏 —— "这一档今天是空的"本身就是信息
   await expect(lenses.getByRole("button", { name: "待启动 0" })).toBeDisabled();
-  await expect(page.getByText("Publish Task receipt")).toHaveCount(0);
+  await expect(page.getByText("收口 Workflow 第二运行时")).toHaveCount(0);
 
   // 持球 chip 在未收束档下统计全部未终态
   await expect(holders.getByRole("button", { name: "等我 1" })).toBeVisible();
-  await expect(holders.getByRole("button", { name: "Agent 3" })).toBeVisible();
+  await expect(holders.getByRole("button", { name: "系统 3" })).toBeVisible();
 
   await lenses.getByRole("button", { name: "阻塞 1" }).click();
   expect(page.url()).toContain("st=blocked");
   // 计数跟随主镜头:否则选了阻塞后持球 chip 仍显全量数,点下去却是空的
-  await expect(holders.getByRole("button", { name: "Agent 0" })).toBeDisabled();
+  await expect(holders.getByRole("button", { name: "系统 0" })).toBeDisabled();
   await holders.getByRole("button", { name: "等我 1" }).click();
   expect(page.url()).toContain("hold=human");
 
-  await expect(page.getByText("公网端点准入机制选型")).toBeVisible();
-  await expect(page.getByText("Task Plane consumer migration")).toHaveCount(0);
+  await expect(page.getByText("Cockpit 切到 WorkItem 业务投影")).toBeVisible();
+  await expect(page.getByText("Context 编译链接入项目工作面")).toHaveCount(0);
 
   await page.getByRole("button", { name: "清除" }).click();
   expect(page.url()).not.toContain("hold=");
-  await lenses.getByRole("button", { name: "未收束 5" }).click();
+  await lenses.getByRole("button", { name: "未收束 4" }).click();
   expect(page.url()).not.toContain("st=");
-  await expect(page.getByText("Task Plane consumer migration")).toBeVisible();
+  await expect(page.getByText("Context 编译链接入项目工作面")).toBeVisible();
 });
 
 test("终态档没有持球者那一排,行上也不再摆决策维度", async ({ page }) => {
@@ -399,7 +391,7 @@ test("终态档没有持球者那一排,行上也不再摆决策维度", async (
   await expect(page.getByLabel("持球者")).toHaveCount(0);
   const rows = page.locator("article.oc-run-row");
   await expect(rows).toHaveCount(1);
-  await expect(rows.nth(0)).toContainText("Publish Task receipt");
+  await expect(rows.nth(0)).toContainText("收口 Workflow 第二运行时");
   // “已终止”盖了三种 state,所以终态行仍然要说清楚是哪一种
   await expect(rows.nth(0)).toContainText("已完成");
   // 影响/紧迫度/风险回答"该不该现在动它",对已了结的事没有输入
@@ -407,47 +399,42 @@ test("终态档没有持球者那一排,行上也不再摆决策维度", async (
   await expect(rows.nth(0)).not.toContainText("未分级");
 });
 
-test("行上只留例外:常态 substate 与常态决策值不占对比度", async ({ page }) => {
+test("行上只留例外:系统推进退成图标,常态决策值不占对比度", async ({ page }) => {
   await page.goto("/?v=runs");
   const rows = page.getByRole("region", { name: "进行中" }).locator("article.oc-run-row");
-
-  // waiting-agent 与持球者 chip 说的是同一件事 —— 不重复印在行上
-  await expect(page.getByText("waiting-agent")).toHaveCount(0);
-  await expect(page.getByText("waiting-external")).toHaveCount(0);
 
   // 关键/立即 上行;中/正常/低 不上行(详情页仍是全量)
   const top = rows.nth(0);
   await expect(top).toContainText("关键");
   await expect(top).toContainText("立即");
   const migration = rows.nth(1);
-  await expect(migration).toContainText("高");
-  await expect(migration).not.toContainText("中");
+  await expect(migration.getByLabel("工作项分类")).toHaveCount(0);
 
-  // 只有「等我」出声;Agent / 外部 退成图标,语义留在 aria-label 里
-  await expect(rows.nth(0).getByLabel("Agent 持球")).toBeVisible();
-  await expect(rows.nth(0)).not.toContainText("Agent");
+  // 只有「等我」出声;系统推进退成图标,语义留在 aria-label 里
+  await expect(rows.nth(0).getByLabel("系统推进")).toBeVisible();
+  await expect(rows.nth(0)).not.toContainText("系统推进");
 });
 
 test("消息与工作项互为指针:角标带作用域去收件箱,消息卡回工作项", async ({ page }) => {
   await page.goto("/?v=runs");
   const blocked = page.getByRole("region", { name: "阻塞" }).locator("article.oc-run-row").first();
-  await expect(blocked).toContainText("公网端点准入机制选型");
-  await blocked.getByRole("button", { name: "查看指向此工作项的 2 条消息" }).click();
+  await expect(blocked).toContainText("Cockpit 切到 WorkItem 业务投影");
+  await blocked.getByRole("button", { name: "查看指向此工作项的 3 条消息" }).click();
 
   expect(page.url()).toContain("v=home");
   expect(page.url()).toContain("wi=");
   // 运行页的坐标不跟着跑到收件箱去
   expect(page.url()).not.toContain("st=");
   expect(page.url()).not.toContain("hold=");
-  await expect(page.getByText("只看指向工作项:公网端点准入机制选型")).toBeVisible();
+  await expect(page.getByText("只看指向工作项:Cockpit 切到 WorkItem 业务投影")).toBeVisible();
 
   // 作用域在最外层:两排 chip 的计数都跟着它走,否则数字对不上就没人信徽标
-  await expect(page.getByRole("button", { name: "全部 2", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "全部 3", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "基建 0" })).toBeDisabled();
 
-  await page.getByRole("button", { name: "回到工作项:公网端点准入机制选型" }).first().click();
-  expect(page.url()).toContain("v=task");
-  await expect(page.getByRole("heading", { name: "公网端点准入机制选型" })).toBeVisible();
+  await page.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" }).first().click();
+  expect(page.url()).toContain("v=workitem");
+  await expect(page.getByRole("heading", { name: "Cockpit 切到 WorkItem 业务投影" })).toBeVisible();
 });
 
 test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => {
@@ -458,15 +445,15 @@ test("落点靠 ref 精确相等推出,撞不上就不连", async ({ page }) => 
   await expect(orphan.getByRole("button", { name: /^回到工作项/ })).toHaveCount(0);
 
   const linked = page.locator("article.oc-card").filter({ hasText: "触发硬门" }).first();
-  await expect(linked.getByRole("button", { name: "回到工作项:公网端点准入机制选型" })).toHaveCount(1);
+  await expect(linked.getByRole("button", { name: "回到工作项:Cockpit 切到 WorkItem 业务投影" })).toHaveCount(1);
 });
 
 test("triage 不改变工作项状态,角标数与点进去看到的条数一致", async ({ page }) => {
-  await page.goto("/?v=home&wi=legacy%3Ahermes%3Aone-creator%3A305");
-  await expect(page.locator("article.oc-card")).toHaveCount(2);
+  await page.goto("/?v=home&wi=wi_fixture_projection");
+  await expect(page.locator("article.oc-card")).toHaveCount(3);
   // 定向查询绕过分诊:收起一条后条数不变,角标才不会跟列表打架
   await page.getByRole("button", { name: "收起" }).first().click();
-  await expect(page.locator("article.oc-card")).toHaveCount(2);
+  await expect(page.locator("article.oc-card")).toHaveCount(3);
 
   await page.goto("/?v=runs");
   // 消息是事件、状态是属性:收起消息不把工作项从「阻塞 × 等我」挪走
@@ -474,57 +461,51 @@ test("triage 不改变工作项状态,角标数与点进去看到的条数一致
     .getByRole("button", { name: "阻塞 1" })).toBeVisible();
   await expect(page.getByLabel("持球者").getByRole("button", { name: "等我 1" })).toBeVisible();
   const blocked = page.getByRole("region", { name: "阻塞" });
-  await expect(blocked).toContainText("公网端点准入机制选型");
-  await expect(blocked.getByRole("button", { name: "查看指向此工作项的 2 条消息" })).toBeVisible();
+  await expect(blocked).toContainText("Cockpit 切到 WorkItem 业务投影");
+  await expect(blocked.getByRole("button", { name: "查看指向此工作项的 3 条消息" })).toBeVisible();
 });
 
 test("工作项详情把七个维度分成决策与归档两组", async ({ page }) => {
-  await page.goto("/?v=task&task=task_fixture_direct_01");
+  await page.goto("/?v=workitem&workitem=wi_fixture_projection");
   const decision = page.getByLabel("工作项决策维度");
   const archive = page.getByLabel("工作项归档维度");
   await expect(decision).toContainText("影响:高");
   await expect(decision).toContainText("时间尺度:本周期");
   await expect(archive).toContainText("性质:迁移");
   await expect(archive).toContainText("来源:创始人");
-  await expect(archive).toContainText("#task-plane");
+  await expect(archive).toContainText("#workitem");
   await expect(decision).not.toContainText("性质");
 });
 
-test("工作项详情使用 opaque 深链并展示目标、判据与执行方式", async ({ page }) => {
+test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 子图", async ({ page }) => {
   await page.goto("/?v=runs");
-  await page.getByRole("button", { name: "查看工作项详情:Task Plane consumer migration" }).click();
+  await page.getByRole("button", { name: "查看工作项详情:Cockpit 切到 WorkItem 业务投影" }).click();
 
-  expect(page.url()).toContain("v=task");
-  expect(page.url()).toContain("task=task_fixture_direct_01");
+  expect(page.url()).toContain("v=workitem");
+  expect(page.url()).toContain("workitem=wi_fixture_projection");
   await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^运行/ }))
     .toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("region", { name: "工作项目标" })).toContainText("系统级 Task");
-  await expect(page.getByRole("region", { name: "成功判据" })).toContainText("Task 列表优先");
-  await expect(page.getByRole("region", { name: "约束" })).toContainText("opaque Task ID");
-  await expect(page.getByRole("region", { name: "执行尝试" })).toContainText("codex-windows-dev");
-  await expect(page.getByRole("region", { name: "执行尝试" })).toContainText("attempt_fixture_01");
-  await expect(page.getByRole("region", { name: "执行方式" })).toContainText("直接执行");
-
-  // ADR 0080:ref 按上下文承载就地标注(承载是 facet,不另开一段重复列同一批链接)
-  const evidence = page.getByRole("region", { name: "工作项产物与证据" });
-  await expect(evidence).toContainText("记录(知识面 + 工作面文档)");
-  await expect(evidence).toContainText("横向 · 给同期其他手");
-  await expect(evidence).toContainText("Task contract");
-  // 控制面引用(agent:// / infra:// 等)不得被硬塞进某个承载
-  await expect(evidence).not.toContainText("向内 · 系统自描述");
+  await expect(page.getByRole("region", { name: "工作项目标" })).toContainText("业务改变");
+  await expect(page.getByRole("region", { name: "成功判据" })).toContainText("WorkItem 是业务主对象");
+  await expect(page.getByRole("region", { name: "约束", exact: true })).toContainText("第二套本地执行 authority");
+  await expect(page.getByRole("region", { name: "执行摘要" })).toContainText("全部 4");
+  await expect(page.getByRole("region", { name: "Context 与正式产物" })).toContainText("WorkItem Context");
+  await expect(page.getByRole("region", { name: "Hermes 执行边界" })).toContainText("Card、DAG、Run");
+  await expect(page.getByRole("region", { name: "执行子图" }).locator(".oc-cardgraph-node")).toHaveCount(4);
+  await expect(page.getByText(/A2A Task|Attempt|Backend 执行细节/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "运行列表" }).first().click();
   expect(page.url()).toContain("v=runs");
   await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
 });
 
-test("旧 Run 深链继续解析 legacy 运行详情", async ({ page }) => {
+test("Run 深链保持 Card 运行详情,不劫持成 WorkItem", async ({ page }) => {
   await page.goto("/?v=run&run=one-creator%3A312");
-  await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "运行详情" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "dumper 接 usage 探头" })).toBeVisible();
-  await expect(page.getByText(/legacy Hermes Card did not declare/)).toBeVisible();
-  await expect(page.getByText("Hermes 执行细节")).toBeVisible();
+  await expect(page.getByRole("region", { name: "执行子图" })).toBeVisible();
+  await expect(page.getByText("A2A Task")).toHaveCount(0);
 });
 
 test("Run 详情按 board 与 card 精确匹配并绘制执行子图", async ({ page }) => {
@@ -554,7 +535,7 @@ test("失效 Run 深链保持诚实空态,不从会话补状态", async ({ page 
   await expect(page.getByText(/不会用旧会话补出状态/)).toBeVisible();
 });
 
-test("完成 Task 只生成记忆候选:人写结论后才落 project memory,并回链 Task receipt", async ({ page }) => {
+test("验收 WorkItem 只生成记忆候选:人写结论后才落 project memory,并回链 receipt", async ({ page }) => {
   let submitted: Record<string, unknown> | null = null;
   await page.route("**/api/intent", async (route) => {
     submitted = route.request().postDataJSON() as Record<string, unknown>;
@@ -579,8 +560,8 @@ test("完成 Task 只生成记忆候选:人写结论后才落 project memory,并
   await remember.first().click();
   await expect(page.getByRole("dialog", { name: "记一条到大脑" })).toBeVisible();
   await expect(page.getByLabel("写到哪个项目的记忆")).toHaveValue("one-creator");
-  await expect(page.getByLabel("标题")).toHaveValue("Task task_fixture_completed_01 复盘");
-  await expect(page.getByRole("button", { name: /records:\/\/task:task_fixture_completed_01/ })).toBeVisible();
+  await expect(page.getByLabel("标题")).toHaveValue("WorkItem wi_fixture_accepted 复盘");
+  await expect(page.getByRole("button", { name: /records:\/\/workitem:wi_fixture_accepted:accepted/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "确认应用" })).toBeDisabled();
 
   const conclusion = "部署类 Run 必须把恢复命令与可执行验收写进同一份交接。";
@@ -591,7 +572,7 @@ test("完成 Task 只生成记忆候选:人写结论后才落 project memory,并
     target: "memory",
     slug: "one-creator",
     content: conclusion,
-    source_ref: "records://task:task_fixture_completed_01",
+    source_ref: "records://workitem:wi_fixture_accepted:accepted",
   });
 });
 
@@ -650,24 +631,28 @@ test("修改系统先预览、未确认零写;确认后才调用私域并显示�
   expect(confirmCalls).toBe(1);
 });
 
-test("创建 WorkItem:未确认零写,确认后显示 Brain Task receipt", async ({ page }) => {
+test("创建 WorkItem:未确认零写,确认后显示业务回执", async ({ page }) => {
   let confirmCalls = 0;
   let retryCalls = 0;
   const workItem = {
     title: "补 Runs 测试", objective: "实现并验证", project_ref: "project://one-creator",
-    goal_refs: [], assigned_agent_ref: "agent://dev", success_criteria: ["测试通过"], constraints: ["不改状态机"],
+    goal_refs: [], success_criteria: ["测试通过"], constraints: ["不改状态机"],
     labels: { kind: "quality", intent: "validate", source: "founder", impact: "medium", urgency: "normal", risk: "low", horizon: "this-week", tags: [] },
+    execution_policy: {
+      coordinator_role_ref: "agent://dev", required_role_refs: ["agent://dev"],
+      allowed_role_refs: ["agent://dev"], preferred_hand_refs: [], allowed_hand_refs: [], workflow_ref: null,
+    },
   };
   await mockBotRuns(page, () => ({
     call: { id: "workitem.create", arguments: workItem, kind: "decision", description: "创建 Brain-owned WorkItem" },
     answer: "WorkItem 已创建。",
     receipt: {
-      type: "task", id: "task_733", state: "TASK_STATE_SUBMITTED",
+      type: "change", id: "wi_733", state: "active",
       audit: {
-        state: "pending", receipt_id: "task:task_733", detail: "brain unavailable",
+        state: "pending", receipt_id: "workitem:wi_733:created", detail: "brain unavailable",
         record: {
-          receipt_id: "task:task_733", type: "task", timestamp: "2026-07-29T02:00:00Z", actor: "cockpit",
-          target_refs: ["task://task_733"], outcome: "staged", evidence_refs: ["project://one-creator"],
+          receipt_id: "workitem:wi_733:created", type: "change", timestamp: "2026-07-29T02:00:00Z", actor: "cockpit",
+          target_refs: ["workitem://one-creator/wi_733"], outcome: "staged", evidence_refs: ["project://one-creator"],
         },
         retry_token: "c".repeat(64),
       },
@@ -679,8 +664,8 @@ test("创建 WorkItem:未确认零写,确认后显示 Brain Task receipt", async
     const body = route.request().postDataJSON() as Record<string, unknown>;
     expect(body.retry_token).toBe("c".repeat(64));
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      state: "recorded", receipt_id: "task:task_733",
-      ref: { label: "records://task:task_733", href: "records://task:task_733" },
+      state: "recorded", receipt_id: "workitem:wi_733:created",
+      ref: { label: "records://workitem:wi_733:created", href: "records://workitem:wi_733:created" },
     }) });
   });
 
@@ -695,7 +680,7 @@ test("创建 WorkItem:未确认零写,确认后显示 Brain Task receipt", async
 
   await page.getByRole("button", { name: "确认执行" }).click();
   await expect(page.getByText("WorkItem 已创建。")).toBeVisible();
-  await expect(page.getByText(/task_733/)).toBeVisible();
+  await expect(page.getByText(/wi_733/)).toBeVisible();
   await expect(page.getByText("动作已成功，审计待重试")).toBeVisible();
   expect(confirmCalls).toBe(1);
   await page.getByRole("button", { name: "重试审计" }).click();

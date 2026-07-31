@@ -153,7 +153,9 @@ export function patchCurrentParams(patch: Record<string, string | null>, replace
 export function useView(): [NavKey, (key: NavKey) => void] {
   const params = useSearchParams();
   const raw = params.get(VIEW_PARAM) ?? "home";
-  const view: NavKey = isNavKey(raw) ? raw : "home";
+  // One release of input compatibility for shared `?v=task&task=...` links.
+  const normalized = raw === "task" ? "workitem" : raw;
+  const view: NavKey = isNavKey(normalized) ? normalized : "home";
 
   const setView = useCallback((key: NavKey) => {
     navigateToView(key);

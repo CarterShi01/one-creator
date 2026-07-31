@@ -15,7 +15,7 @@ export interface UiActionEnvironment {
   partner: boolean;
 }
 
-const PARTNER_VIEWS = new Set<NavKey>(["home", "runs", "task", "records", "map", "projects"]);
+const PARTNER_VIEWS = new Set<NavKey>(["home", "runs", "workitem", "records", "map", "projects"]);
 const FILTERS: Record<string, Record<string, RegExp>> = {
   home: {
     act: /^(all|decide|know|noise)$/,
@@ -24,7 +24,7 @@ const FILTERS: Record<string, Record<string, RegExp>> = {
   },
   runs: {
     st: /^(blocked|working|queued|done|ended|unknown)$/,
-    hold: /^(human|agent|external)$/,
+    hold: /^(human|system)$/,
   },
   projects: {
     dim: /^(area|category|division|substrate|exposure)$/,
@@ -74,10 +74,11 @@ function knownRefs(snapshot: CockpitSnapshot): Set<string> {
     add(message.action_ref?.href);
   }
   for (const group of snapshot.projects) for (const project of group.projects) add(project.memory_ref?.href);
-  for (const task of snapshot.tasks ?? []) {
-    add(task.project.href);
-    for (const evidence of task.evidence) add(evidence.href);
-    for (const artifact of task.artifacts ?? []) add(artifact.href);
+  for (const item of snapshot.workitems ?? []) {
+    add(item.project.href);
+    add(item.context?.href);
+    add(item.artifact_index?.href);
+    add(item.root_card?.href);
   }
   for (const run of snapshot.runs ?? []) for (const evidence of run.evidence) add(evidence.href);
   for (const record of snapshot.records ?? []) {

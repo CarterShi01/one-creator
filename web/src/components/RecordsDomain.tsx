@@ -10,6 +10,7 @@ const TYPE: Record<RecordProjection["type"], { label: string; Icon: LucideIcon }
   change: { label: "变更", Icon: FilePenLine },
   run: { label: "运行", Icon: Play },
   task: { label: "任务", Icon: ListChecks },
+  workitem: { label: "工作项", Icon: BookMarked },
 };
 
 const OUTCOME: Record<RecordProjection["outcome"], string> = {
@@ -18,6 +19,7 @@ const OUTCOME: Record<RecordProjection["outcome"], string> = {
   applied: "已应用",
   staged: "已落卡",
   completed: "已完成",
+  accepted: "已验收",
   failed: "失败",
   canceled: "已取消",
   rejected: "已拒绝",
@@ -37,17 +39,20 @@ export interface MemoryCandidate {
 }
 
 function memoryCandidate(record: RecordProjection): MemoryCandidate | null {
-  if (record.outcome !== "completed" || !["task", "run"].includes(record.type)) return null;
+  const acceptedWorkItem = record.type === "workitem" && record.outcome === "accepted";
+  const completedExecution = ["task", "run"].includes(record.type) && record.outcome === "completed";
+  if (!acceptedWorkItem && !completedExecution) return null;
   const task = record.targets.find((ref) => ref.href.startsWith("task://"));
+  const workitem = record.targets.find((ref) => ref.href.startsWith("workitem://"));
   if (record.type === "run" && task) return null;
   const target = record.targets.find((ref) => ref.href.startsWith("project://"));
   const project = target?.href.slice("project://".length) ?? "";
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) return null;
-  const subject = task?.href.slice("task://".length) || record.receipt_id;
+  const subject = workitem?.href.split("/").at(-1) || task?.href.slice("task://".length) || record.receipt_id;
   return {
     project,
     sourceRef: `records://${record.receipt_id}`,
-    title: `${record.type === "task" ? "Task" : "Run"} ${subject} 复盘`,
+    title: `${record.type === "workitem" ? "WorkItem" : record.type === "task" ? "Task" : "Run"} ${subject} 复盘`,
   };
 }
 
@@ -90,7 +95,7 @@ export function RecordsDomain({
     <section className="grid gap-3.5">
       <DomainHeading title="记录" />
       <p className="m-0 text-xs" style={{ color: "var(--muted)" }}>
-        这里只存发生了什么与证据在哪。Task Artifact、回答、卡片、result 与记忆正文仍留在原真相源。
+        这里只存发生了什么与证据在哪。WorkItem Artifact、回答、Card result 与记忆正文仍留在原真相源。
       </p>
       <section className="grid gap-2" aria-label="回执历史">
         {records.map((record) => {

@@ -1,7 +1,7 @@
 export const NAV_KEYS = [
   "home",
   "runs",
-  "task",
+  "workitem",
   "run",
   "records",
   "map",

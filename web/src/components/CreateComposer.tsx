@@ -19,7 +19,12 @@ interface WorkItemFormState {
   objective: string;
   project_ref: string;
   goal_refs: string[];
-  assigned_agent_ref: string;
+  coordinator_role_ref: string;
+  required_role_refs: string[];
+  allowed_role_refs: string[];
+  preferred_hand_refs: string[];
+  allowed_hand_refs: string[];
+  workflow_ref: string;
   success: string;
   constraints: string;
   tags: string;
@@ -55,13 +60,20 @@ function required<T>(value: T | null | undefined, field: string): T {
 
 function workItemDefaults(snapshot: CockpitSnapshot): WorkItemFormState {
   const firstProject = snapshot.projects.flatMap((group) => group.projects)[0];
-  const firstAgent = snapshot.team.portal?.roster[0];
+  const roles = snapshot.team.portal?.roster ?? [];
+  const hands = snapshot.infra.flatMap((group) => group.category === "手" ? group.items : [])
+    .filter((item) => item.status == null || item.status === "active");
   return {
     title: "",
     objective: "",
     project_ref: firstProject ? `project://${firstProject.slug}` : "",
     goal_refs: [],
-    assigned_agent_ref: firstAgent ? `agent://${firstAgent.name}` : "",
+    coordinator_role_ref: roles[0] ? `agent://${roles[0].name}` : "",
+    required_role_refs: [],
+    allowed_role_refs: roles.map((role) => `agent://${role.name}`),
+    preferred_hand_refs: [],
+    allowed_hand_refs: hands.map((hand) => hand.ref),
+    workflow_ref: "",
     success: "",
     constraints: "",
     tags: "",
@@ -94,17 +106,24 @@ function workItemRequest(form: WorkItemFormState): WorkItemCreateRequest {
   const successCriteria = lines(form.success);
   if (!successCriteria.length) throw new Error("至少填写一条成功判据");
   return {
-    request_id: `wi-${crypto.randomUUID()}`,
+    request_id: crypto.randomUUID(),
     title: required(form.title.trim(), "title"),
     objective: required(form.objective.trim(), "objective"),
     project_ref: required(form.project_ref, "project_ref"),
     goal_refs: form.goal_refs,
-    assigned_agent_ref: required(form.assigned_agent_ref, "assigned_agent_ref"),
     success_criteria: successCriteria,
     constraints: lines(form.constraints),
     labels: {
       ...form.labels,
       tags: tags(form.tags),
+    },
+    execution_policy: {
+      coordinator_role_ref: form.coordinator_role_ref || null,
+      required_role_refs: form.required_role_refs,
+      allowed_role_refs: form.allowed_role_refs,
+      preferred_hand_refs: form.preferred_hand_refs,
+      allowed_hand_refs: form.allowed_hand_refs,
+      workflow_ref: form.workflow_ref.trim() || null,
     },
   };
 }
@@ -176,7 +195,9 @@ export function CreateComposer({
   if (!open) return null;
 
   const projects = snapshot.projects.flatMap((group) => group.projects);
-  const agents = snapshot.team.portal?.roster ?? [];
+  const roles = snapshot.team.portal?.roster ?? [];
+  const hands = snapshot.infra.flatMap((group) => group.category === "手" ? group.items : [])
+    .filter((item) => item.status == null || item.status === "active");
   const activeAreas = snapshot.areas.filter((area) => area.status === "active");
   const activeGoals = snapshot.goals.filter((goal) => goal.status === "active");
 
@@ -213,7 +234,7 @@ export function CreateComposer({
         </header>
 
         <div className="oc-create-boundary">
-          {kind === "work-item" ? "Brain 工作项 · A2A Task · 无执行 backend" : "Project 声明 · project_upsert · 默认 private"}
+          {kind === "work-item" ? "WorkItem 业务承诺 · Hermes root Card · Project × WorkItem Context" : "Project 声明 · project_upsert · 默认 private"}
         </div>
 
         <div className="oc-create-body">
@@ -235,9 +256,52 @@ export function CreateComposer({
                   <Field label="标题"><input ref={firstInput} required maxLength={160} value={workItem.title} onChange={(event) => setWorkItem({ ...workItem, title: event.target.value })} /></Field>
                   <Field label="目标" wide><textarea required rows={3} maxLength={8000} value={workItem.objective} onChange={(event) => setWorkItem({ ...workItem, objective: event.target.value })} /></Field>
                   <Field label="归属项目"><select required value={workItem.project_ref} onChange={(event) => setWorkItem({ ...workItem, project_ref: event.target.value })}>{projects.map((item) => <option key={item.slug} value={`project://${item.slug}`}>{item.title}</option>)}</select></Field>
-                  <Field label="负责 Agent"><select required value={workItem.assigned_agent_ref} onChange={(event) => setWorkItem({ ...workItem, assigned_agent_ref: event.target.value })}>{agents.map((item) => <option key={item.name} value={`agent://${item.name}`}>{item.name} · {item.does}</option>)}</select></Field>
+                  <Field label="协调 Role"><select value={workItem.coordinator_role_ref} onChange={(event) => setWorkItem({ ...workItem, coordinator_role_ref: event.target.value })}><option value="">无</option>{roles.map((item) => <option key={item.name} value={`agent://${item.name}`}>{item.name} · {item.does}</option>)}</select></Field>
                   <Field label="成功判据（每行一条）" wide><textarea required rows={3} value={workItem.success} onChange={(event) => setWorkItem({ ...workItem, success: event.target.value })} /></Field>
                   <Field label="约束（可选，每行一条）" wide><textarea rows={2} value={workItem.constraints} onChange={(event) => setWorkItem({ ...workItem, constraints: event.target.value })} /></Field>
+                  <RefChecks
+                    label="Required Roles"
+                    options={roles.map((item) => ({ value: `agent://${item.name}`, label: item.name }))}
+                    selected={workItem.required_role_refs}
+                    onChange={(requiredRoleRefs) => setWorkItem({
+                      ...workItem,
+                      required_role_refs: requiredRoleRefs,
+                      allowed_role_refs: [...new Set([...workItem.allowed_role_refs, ...requiredRoleRefs])],
+                    })}
+                  />
+                  <RefChecks
+                    label="Allowed Roles"
+                    options={roles.map((item) => ({ value: `agent://${item.name}`, label: item.name }))}
+                    selected={workItem.allowed_role_refs}
+                    onChange={(allowedRoleRefs) => setWorkItem({
+                      ...workItem,
+                      allowed_role_refs: allowedRoleRefs,
+                      required_role_refs: workItem.required_role_refs.filter((ref) => allowedRoleRefs.includes(ref)),
+                      coordinator_role_ref: workItem.coordinator_role_ref && !allowedRoleRefs.includes(workItem.coordinator_role_ref)
+                        ? "" : workItem.coordinator_role_ref,
+                    })}
+                  />
+                  <RefChecks
+                    label="Preferred Hands"
+                    options={hands.map((item) => ({ value: item.ref, label: item.title || item.name }))}
+                    selected={workItem.preferred_hand_refs}
+                    onChange={(preferredHandRefs) => setWorkItem({
+                      ...workItem,
+                      preferred_hand_refs: preferredHandRefs,
+                      allowed_hand_refs: [...new Set([...workItem.allowed_hand_refs, ...preferredHandRefs])],
+                    })}
+                  />
+                  <RefChecks
+                    label="Allowed Hands"
+                    options={hands.map((item) => ({ value: item.ref, label: item.title || item.name }))}
+                    selected={workItem.allowed_hand_refs}
+                    onChange={(allowedHandRefs) => setWorkItem({
+                      ...workItem,
+                      allowed_hand_refs: allowedHandRefs,
+                      preferred_hand_refs: workItem.preferred_hand_refs.filter((ref) => allowedHandRefs.includes(ref)),
+                    })}
+                  />
+                  <Field label="Workflow（可选）"><input value={workItem.workflow_ref} onChange={(event) => setWorkItem({ ...workItem, workflow_ref: event.target.value })} placeholder="workflow://release" /></Field>
                   {WORK_ITEM_LABEL_DIMENSIONS.map((dimension) => (
                     <Field key={dimension.key} label={dimension.label}>
                       <select value={workItem.labels[dimension.key]} onChange={(event) => setWorkItem({
@@ -248,7 +312,7 @@ export function CreateComposer({
                       </select>
                     </Field>
                   ))}
-                  <Field label="自由标签（逗号分隔）"><input value={workItem.tags} onChange={(event) => setWorkItem({ ...workItem, tags: event.target.value })} placeholder="task-plane, cockpit" /></Field>
+                  <Field label="自由标签（逗号分隔）"><input value={workItem.tags} onChange={(event) => setWorkItem({ ...workItem, tags: event.target.value })} placeholder="workitem, cockpit" /></Field>
                   <GoalChecks goals={activeGoals} selected={workItem.goal_refs.map((ref) => ref.slice("goal://".length))} onChange={(selected) => setWorkItem({ ...workItem, goal_refs: selected.map((slug) => `goal://${slug}`) })} />
                 </>
               ) : (
@@ -262,7 +326,7 @@ export function CreateComposer({
                   <GoalChecks goals={activeGoals} selected={project.goals} onChange={(goals) => setProject({ ...project, goals })} />
                 </>
               )}
-              <SubmitRow state={state} disabled={kind === "work-item" ? !projects.length || !agents.length : !activeAreas.length} />
+              <SubmitRow state={state} disabled={kind === "work-item" ? !projects.length : !activeAreas.length} />
             </form>
           )}
           {state.kind === "error" && <p className="m-0 text-xs" role="alert" style={{ color: "var(--warn)" }}>{state.message}</p>}
@@ -274,6 +338,28 @@ export function CreateComposer({
 
 function Field({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return <label className={wide ? "oc-create-field oc-create-wide" : "oc-create-field"}><span>{label}</span>{children}</label>;
+}
+
+function RefChecks({ label, options, selected, onChange }: {
+  label: string;
+  options: Array<{ value: string; label: string }>;
+  selected: string[];
+  onChange: (values: string[]) => void;
+}) {
+  return (
+    <fieldset className="oc-create-goals oc-create-wide">
+      <legend>{label}</legend>
+      <div>
+        {options.length === 0 && <span style={{ color: "var(--muted)" }}>无可用项</span>}
+        {options.map((option) => (
+          <label key={option.value}>
+            <input type="checkbox" checked={selected.includes(option.value)} onChange={(event) => onChange(event.target.checked ? [...selected, option.value] : selected.filter((value) => value !== option.value))} />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 function GoalChecks({ goals, selected, onChange }: {

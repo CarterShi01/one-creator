@@ -34,15 +34,17 @@ export function contextFor(snapshot: CockpitSnapshot): string {
     );
   }
 
-  lines.push("\n# 工作项(A2A Task)");
-  if (snapshot.tasks == null) lines.push("工作项源未知");
-  else if (!snapshot.tasks.length) lines.push("当前无工作项");
+  lines.push("\n# 工作项");
+  if (snapshot.workitems == null) lines.push("工作项源未知");
+  else if (!snapshot.workitems.length) lines.push("当前无工作项");
   else {
-    for (const task of snapshot.tasks.slice(0, 100)) {
+    for (const item of snapshot.workitems.slice(0, 100)) {
+      const summary = item.execution_summary;
       lines.push(
-        `- ${task.title} [${task.state}${task.substate ? `/${task.substate}` : ""}]` +
-          ` holder=${task.holder} project=${task.project.href}` +
-          (task.next_action ? ` next=${task.next_action.label}` : ""),
+        `- ${item.title} [business=${item.business_status} execution=${item.execution_state}]` +
+          ` project=${item.project.href}` +
+          ` cards=${summary.done ?? "?"}/${summary.total ?? "?"}` +
+          (item.exceptions.length ? ` exceptions=${item.exceptions.map((entry) => entry.kind).join(",")}` : ""),
       );
     }
   }
