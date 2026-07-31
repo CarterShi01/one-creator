@@ -1,7 +1,7 @@
 import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
-import type { CardGraph } from "./board.js";
+import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -30,6 +30,16 @@ export interface CockpitSnapshot {
   * 看板是 **Card 层**的东西,与 `workitems`(业务层)并列不合并。
    */
   board_graphs: CardGraph[] | null;
+  /**
+   * 六列看板(ADR 0083)。null = 源未知/不可达;[] = 确认一块板都没有。
+   * 列序与 Hermes 上游一致，不在前端重新定义。
+   */
+  boards_detail: BoardProjection[] | null;
+  /**
+   * 定时任务(只读)。null = 源未知/不可达;[] = 确认一个 job 都没有。
+   * 它回答「系统在我不看的时候自己在干什么」；正文永不在此。
+   */
+  cron: CronJobProjection[] | null;
   /**
    * 目标频道的**上层**(ADR 0076)—— 注意力的**分母**。
    * 领域永不结束、有配额;错配度算在它身上。

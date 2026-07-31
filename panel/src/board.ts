@@ -3,11 +3,15 @@ import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import type {
   BoardCardDetail,
   BoardActionRequest,
+  BoardColumnCard,
+  BoardColumn,
+  BoardProjection,
   CardGraph,
   CardGraphNode,
   BoardCardStatus,
+  CronJobProjection,
 } from "../../contract/board.js";
-import { BOARD_CARD_STATUS } from "../../contract/board.js";
+import { BOARD_CARD_STATUS, BOARD_COLUMNS, CRON_STATE } from "../../contract/board.js";
 
 /**
  * 看板面投影(Card 层)—— ADR 0083。
@@ -212,4 +216,78 @@ export function sanitizeBoardGraphs(
   boards: Set<string>,
 ): CardGraph[] | null {
   return graphs?.filter((graph) => boards.has(graph.board)) ?? graphs;
+}
+
+// ── 六列看板(ADR 0083 §3.3 修订)────────────────────────────────────────────
+// Brain 侧已做过归并与白名单;这里只做本层该做的两件事:
+//   ① 可用性语义保真(undefined→null,[] 原样);
+//   ② 纵深校验 —— 状态/列名越界一律兜住,不信上游也不猜。
+
+function toBoardCard(raw: BoardColumnCard): BoardColumnCard {
+  return {
+    id: String(raw.id),
+    title: String(raw.title ?? ""),
+    assignee: raw.assignee ?? null,
+    status: (BOARD_CARD_STATUS as readonly string[]).includes(String(raw.status))
+      ? raw.status
+      : "unknown",
+    priority: raw.priority ?? null,
+    // run_id 原样透传:写动作靠它做 run-id 守卫(ADR 0010)。
+    // 拿不到是 null,**不是 0** —— 0 是合法的 run id 形状,会让守卫误判成"有 run"。
+    run_id: typeof raw.run_id === "number" ? raw.run_id : null,
+  };
+}
+
+function toBoard(raw: BoardProjection): BoardProjection {
+  const columns = {} as Record<BoardColumn, BoardColumnCard[]>;
+  const truncated = {} as Record<BoardColumn, boolean>;
+  for (const name of BOARD_COLUMNS) {
+    columns[name] = (raw.columns?.[name] ?? []).map(toBoardCard);
+    // 缺省按**已截断**处理:漏报"还有更多"会让人照着不完整的板做决定,
+    // 误报只是多一行提示。两种错的代价不对称,选代价小的那边。
+    truncated[name] = raw.truncated?.[name] !== false;
+  }
+  return {
+    board: String(raw.board ?? ""),
+    cursor: Number.isFinite(raw.cursor) ? raw.cursor : 0,
+    columns,
+    truncated,
+    recent_events: (raw.recent_events ?? []).slice(0, 50),
+  };
+}
+
+/** `undefined` = 源不可达 → `null`;`[]` = 查过了一块板都没有 → `[]`。两者不许混。 */
+export function buildBoards(snap: BrainSnapshot): BoardProjection[] | null {
+  if (snap.boards_detail == null) return null;
+  return snap.boards_detail.map(toBoard);
+}
+
+/** Partner 裁剪:只留可见 board。源不可达原样透传 null,不谎报成"没有"。 */
+export function sanitizeBoards(
+  boards: BoardProjection[] | null,
+  visible: Set<string>,
+): BoardProjection[] | null {
+  return boards?.filter((board) => visible.has(board.board)) ?? boards;
+}
+
+// ── 定时任务(只读)────────────────────────────────────────────────────────
+// Brain 已把 prompt/script 正文挡在构造式白名单外(ADR 0082 §4)。这里**不做兜底补全** ——
+// 如果哪天上游漏出了正文字段,应该是 Brain 的门红,而不是被前端悄悄擦掉。
+
+export function buildCronJobs(snap: BrainSnapshot): CronJobProjection[] | null {
+  if (snap.cron == null) return null;
+  return snap.cron.map((job) => ({
+    ...job,
+    state: (CRON_STATE as readonly string[]).includes(String(job.state)) ? job.state : "unknown",
+    skills: Array.isArray(job.skills) ? job.skills.slice(0, 32) : [],
+  }));
+}
+
+/**
+ * Partner 不该看到定时任务:它暴露的是**私域自动化的节奏与产能编排** ——
+ * 哪些 job 在跑、跑给谁、用什么模型。与项目 scope 无关,没有"部分可见"的切法,
+ * 所以是整体拒绝(fail-closed)而不是逐条裁剪。
+ */
+export function sanitizeCronJobs(): CronJobProjection[] | null {
+  return null;
 }

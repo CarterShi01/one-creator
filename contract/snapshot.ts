@@ -4,7 +4,7 @@ import type {
   WorkItemExecutionState,
   WorkItemLabels,
 } from "./work-item.js";
-import type { CardGraph } from "./board.js";
+import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 
 /**
  * 私域 `GET /cockpit/snapshot` 的响应形状 —— 面板服务的**输入**契约。
@@ -55,6 +55,24 @@ export interface BrainSnapshot {
    * metadata-only:正文走按需端点,不在快照里。
    */
   board_graphs?: CardGraph[];
+  /**
+   * 六列看板(ADR 0083)。每项 = 一块板的 triage/todo/ready/running/blocked/done。
+   *
+   * 与 `work_pipeline`(单板三栏摘要，嗂大脑用)**并列不合并** ——
+   * 那个是摘要，这个是人要操作的板；少了 triage/todo 两列就分不出「未分诊」与「已就绪」。
+   *
+   * ★ **缺省 = 该源不可达**；`[]` = 查过了、一块板都没有。
+   */
+  boards_detail?: BoardProjection[];
+  /**
+   * 定时任务只读投影。真相源 = hermes-agent 的 `cron.jobs`。
+   *
+   * prompt / script 正文已在 Brain 的构造式白名单被挡下(ADR 0082 §4 不可控面)，
+   * 这里只会拿到调度事实与存在性标志。
+   *
+   * ★ **缺省 = 该源不可达**；`[]` = 查过了、一个 job 都没有。
+   */
+  cron?: CronJobProjection[];
   /**
    * 每块板的卡状态 + 时间维度(ADR-0065 裁决 A · brief B5)。
    *

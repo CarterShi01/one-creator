@@ -461,6 +461,60 @@ export const fixture = {
 
   // Card 执行子图(ADR 0083)。故意造成多层 + 一张 truncated 图 ——
   // 截断横幅不能只存在于代码里而从来没被渲染过(只跑正路的验收什么都证明不了)。
+  // 六列看板(ADR 0083)。故意让 triage/todo 各有卡 —— 若它们被归并进 ready,
+  // 这两列会空掉,视觉基线立刻能看出来。
+  boards_detail: [
+    {
+      board: "one-creator",
+      cursor: 4821,
+      columns: {
+        triage: [
+          { id: "331", title: "新需求待分诊", assignee: null, status: "triage", priority: "3", run_id: null },
+        ],
+        todo: [
+          { id: "329", title: "排期中的清理", assignee: "dev", status: "todo", priority: "4", run_id: null },
+        ],
+        ready: [
+          { id: "318", title: "意图白名单补 team 分支", assignee: "dev", status: "ready", priority: "2", run_id: null },
+        ],
+        running: [
+          { id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running", priority: "1", run_id: 9012 },
+        ],
+        blocked: [
+          { id: "305", title: "公网端点准入机制选型", assignee: "architect", status: "blocked", priority: "1", run_id: null },
+        ],
+        done: [
+          { id: "299", title: "跨域主路选型", assignee: "architect", status: "done", priority: "2", run_id: null },
+        ],
+      },
+      // done 列标为已截断 —— 截断横幅不能只存在于代码里而从没被渲染过。
+      truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },
+      recent_events: [
+        { id: 4819, card: "312", kind: "discovery", created_at: "2026-07-25T01:52:00+08:00" },
+      ],
+    },
+  ],
+
+  // 定时任务(只读)。第二个 job 刻意 disabled + 带 last_error,
+  // 覆盖「关掉的 job 仍要被看见」与「错误已剥路径」两条。
+  cron: [
+    {
+      id: "reflect-daily", name: "每日反刍", schedule: "0 3 * * *",
+      schedule_display: "每天 03:00", enabled: true, state: "idle",
+      next_run_at: "2026-08-02T03:00:00+08:00", last_run_at: "2026-08-01T03:00:00+08:00",
+      last_status: "ok", last_error: null, profile: "dev", model: "tc-code",
+      provider: "lkeap", skills: ["reflect"], deliver: "lark", repeat: true,
+      no_agent: false, has_prompt: true, has_script: false,
+    },
+    {
+      id: "notebook-backup", name: "笔记备份", schedule: "30 4 * * *",
+      schedule_display: "每天 04:30", enabled: false, state: "disabled",
+      next_run_at: null, last_run_at: "2026-07-28T04:30:00+08:00",
+      last_status: "failed", last_error: "rsync exited 23", profile: null,
+      model: null, provider: null, skills: [], deliver: null, repeat: true,
+      no_agent: true, has_prompt: false, has_script: true,
+    },
+  ],
   board_graphs: [
     {
       board: "one-creator",

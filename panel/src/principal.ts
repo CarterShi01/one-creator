@@ -1,7 +1,7 @@
 import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../contract/cockpit.js";
 import type { RecordProjection } from "../../contract/receipt.js";
 import type { WorkItemProjection } from "../../contract/work-item.js";
-import { sanitizeBoardGraphs } from "./board.js";
+import { sanitizeBoardGraphs, sanitizeBoards, sanitizeCronJobs } from "./board.js";
 import { SLUG_RE } from "../../contract/intent.js";
 import {
   credentialsOk,
@@ -233,6 +233,8 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
       .filter((message): message is MessageItem => message !== null),
     runs: snapshot.runs?.filter((run) => run.source.board != null && boards.has(run.source.board)) ?? snapshot.runs,
     board_graphs: sanitizeBoardGraphs(snapshot.board_graphs, boards),
+    boards_detail: sanitizeBoards(snapshot.boards_detail, boards),
+    cron: sanitizeCronJobs(),
     workitems: snapshot.workitems?.map((item) => sanitizeWorkItem(item, projects))
       .filter((item): item is WorkItemProjection => item !== null) ?? snapshot.workitems,
     records: snapshot.records?.map((record) => sanitizeRecord(record, projects, boards))

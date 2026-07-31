@@ -28,7 +28,7 @@ import type {
   ProjectRecord,
 } from "../../contract/snapshot.js";
 import type { Intent } from "../../contract/intent.js";
-import { buildBoardGraphs } from "./board.js";
+import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
 import { buildWorkItems } from "./work-items.js";
 
 /**
@@ -114,6 +114,8 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     runs: buildRuns(snap),
     records: buildRecords(snap),
     board_graphs: buildBoardGraphs(snap),
+    boards_detail: buildBoards(snap),
+    cron: buildCronJobs(snap),
     areas,
     goals,
     projects: buildProjects(snap, messages),

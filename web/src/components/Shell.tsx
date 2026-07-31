@@ -268,6 +268,7 @@ export function Shell({
           {active === "runs" && (
             <WorkItemsDomain
               workitems={snapshot.workitems}
+              boards={snapshot.boards_detail}
               onOpenWorkItem={openWorkItem}
               onOpenRecords={() => setActive("records")}
               onCreate={partner ? undefined : () => setCreateKind("work-item")}

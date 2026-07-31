@@ -12,14 +12,20 @@ import type { AuditStatus } from "./receipt.js";
  */
 
 /**
- * 契约状态闭集 = Hermes 5 个生产态 + `unknown`。
+ * 契约状态闭集 = Hermes **6 个生产态** + `archived`(退场态) + `unknown`。
  *
- * legacy 值(`todo` / `scheduled` / `triage` / `review`)的归并发生在 **Brain 投影侧**
- * (`brain-mcp/gate/egress.py::board_status`),不在前端 —— 否则每个消费者都要自带
- * 一份映射表,漂了都不知道。认不出的值一律 `unknown`,**绝不兜进 `ready`**:
- * 把一张 done 卡显示成待办,比显示成 unknown 危险得多。
+ * ★ 2026-08-01 修订(原为 5 态,把 triage/todo 归并进了 ready):
+ * 看板要在 Cockpit 里**原生呈现**,列就必须与 Hermes 一致(上游 `BOARD_COLUMNS` 六列)。
+ * 归并 triage/todo 会让「还没被分诊」和「已就绪」堆在同一列,人分不出哪些没被看过。
+ * 归并现在只用于消灭**真实存在**的 legacy 值(`scheduled`→todo · `review`→blocked)。
+ *
+ * 归并发生在 **Brain 投影侧**(`brain-mcp/gate/egress.py::board_status`),不在前端 ——
+ * 否则每个消费者都要自带一份映射表,漂了都不知道。认不出的值一律 `unknown`,
+ * **绝不兜进 `ready`**:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
  */
 export const BOARD_CARD_STATUS = [
+  "triage",
+  "todo",
   "ready",
   "running",
   "blocked",
@@ -29,6 +35,23 @@ export const BOARD_CARD_STATUS = [
 ] as const;
 
 export type BoardCardStatus = (typeof BOARD_CARD_STATUS)[number];
+
+/**
+ * 看板列序 = Hermes 上游 `BOARD_COLUMNS` 原序。
+ *
+ * `archived` 与 `unknown` 刻意**不成列**:前者是退场态(要看去 Hermes),
+ * 后者是「我们没认出来」—— 给它一列等于把故障做成常态。
+ */
+export const BOARD_COLUMNS = [
+  "triage",
+  "todo",
+  "ready",
+  "running",
+  "blocked",
+  "done",
+] as const;
+
+export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
 /** 看板上的一张卡(metadata-only)。 */
 export interface BoardCardBrief {
@@ -41,6 +64,42 @@ export interface BoardCardBrief {
    * `null` = 这张卡当前没有活跃 run,**不是 0**。
    */
   run_id: number | null;
+}
+
+/**
+ * 看板列里的卡 —— 比 `BoardCardBrief` 多一个 `priority`。
+ *
+ * 刻意**不**把 priority 提到 `BoardCardBrief` 上:图节点(`CardGraphNode`)与卡详情
+ * 走的是 Brain 的另一条白名单(`graph_node()`),它**不出** priority。类型如实反映
+ * 两种出境形状的差别,而不是让所有消费者去猜某个字段在哪种场景下才有值。
+ */
+export interface BoardColumnCard extends BoardCardBrief {
+  priority: string | null;
+}
+
+/**
+ * 一块板的六列投影。
+ *
+ * 与快照里的 `work_pipeline`(单板三栏摘要,喂大脑用)**并列不合并** ——
+ * 那个是摘要,这个是人要操作的板。
+ */
+export interface BoardProjection {
+  board: string;
+  /** 事件游标。 */
+  cursor: number;
+  columns: Record<BoardColumn, BoardColumnCard[]>;
+  /**
+   * 逐列截断标志。**前端必须显式呈现** —— 看板最容易骗人的方式就是只显示前 N 张
+   * 却让人以为是全部,然后照着一个不完整的板做决定。
+   */
+  truncated: Record<BoardColumn, boolean>;
+  recent_events: Array<{
+    id: number;
+    card: string;
+    kind: string;
+    created_at: string | null;
+    need?: string;
+  }>;
 }
 
 /** 子图里的一个节点:卡 + 它在图里的层号。 */
@@ -130,4 +189,49 @@ export interface BoardActionResult {
   stale?: boolean;
   note?: string | null;
   audit?: AuditStatus;
+}
+
+/**
+ * 定时任务(cron)—— **只读**投影。
+ *
+ * 真相源在 hermes-agent 的 `cron.jobs`(webui 的 `/api/crons` 读的是同一份)。
+ * 它回答的是「**系统在我不看的时候自己在干什么**」:哪些 job 在排期、下次何时跑、
+ * 上次跑成什么样。
+ *
+ * ★ 这里**没有** `prompt` / `script` / `workdir` 字段,是刻意的:
+ * job 的 prompt/script 是**自由文本**且**定时、无人在环**地成为 agent 指令 ——
+ * 按 ADR 0082 §4 属私域**不可控面**。Brain 的构造式白名单只出存在性
+ * (`has_prompt` / `has_script`),正文一个字不出。要看正文去 tailnet 内的 Hermes。
+ *
+ * 同理**没有**写动作:改 cron = 改「无人在环的定时指令」,不进公网面。
+ */
+export const CRON_STATE = ["idle", "running", "disabled", "error", "unknown"] as const;
+
+export type CronState = (typeof CRON_STATE)[number];
+
+export interface CronJobProjection {
+  id: string;
+  name: string;
+  /** cron 表达式(`0 3 * * *`)—— 结构化调度事实,不是正文。 */
+  schedule: string;
+  schedule_display: string | null;
+  enabled: boolean;
+  /** `enabled=false` **压过**一切:关掉的 job 显示成 idle 会让人以为它今晚还会跑。 */
+  state: CronState;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  /** 已经过 `error_text()` 剥掉绝对路径。 */
+  last_error: string | null;
+  profile: string | null;
+  model: string | null;
+  provider: string | null;
+  skills: string[];
+  deliver: string | null;
+  repeat: boolean | null;
+  /** `true` = 纯脚本、不喂大脑 → 属于**可控**的那一档,UI 上值得区分。 */
+  no_agent: boolean;
+  /** 只出存在性,不出正文。 */
+  has_prompt: boolean;
+  has_script: boolean;
 }

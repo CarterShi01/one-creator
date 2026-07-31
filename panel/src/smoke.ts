@@ -8,8 +8,13 @@ import {
   boardCardVisible,
   buildBoardCardDetail,
   buildBoardGraphs,
+  buildBoards,
+  buildCronJobs,
+  sanitizeBoards,
+  sanitizeCronJobs,
   sanitizeBoardGraphs,
 } from "./board.js";
+import { BOARD_CARD_STATUS, BOARD_COLUMNS } from "../../contract/board.js";
 import { selftest as consultSelftest } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
@@ -129,6 +134,75 @@ check("Tool Registry:看板写闭集恰好四个且逐条映射既有 kanban 工
     === JSON.stringify(["board.block", "board.cancel", "board.comment", "board.complete"])
   && boardTools.every((tool) => tool.executor.kind === "brain-mcp"
     && tool.executor.tool === `kanban_${tool.id.slice("board.".length)}`));
+// ── 六列看板 + 定时任务(ADR 0083 §3.3 修订 / ADR 0082 §4)────────────────────
+{
+  const COLS = ["triage", "todo", "ready", "running", "blocked", "done"] as const;
+  check("列序与 Hermes 上游一致(不在前端重新定义)",
+    JSON.stringify(BOARD_COLUMNS) === JSON.stringify(COLS));
+  check("archived / unknown 不成列(退场态与故障态)",
+    !(BOARD_COLUMNS as readonly string[]).includes("archived")
+    && !(BOARD_COLUMNS as readonly string[]).includes("unknown")
+    && (BOARD_CARD_STATUS as readonly string[]).includes("archived"));
+  check("triage/todo 是独立状态(不再被归并进 ready)",
+    (BOARD_CARD_STATUS as readonly string[]).includes("triage")
+    && (BOARD_CARD_STATUS as readonly string[]).includes("todo"));
+
+  const noBoards = { ...raw };
+  delete noBoards.boards_detail;
+  check("boards_detail 缺席 = 未知(null),不是确认空", buildBoards(noBoards) === null);
+  check("boards_detail 已知空 = []", buildBoards({ ...raw, boards_detail: [] })?.length === 0);
+
+  const withBoard: BrainSnapshot = {
+    ...raw,
+    boards_detail: [{
+      board: "demo", cursor: 3,
+      columns: {
+        triage: [{ id: "t1", title: "待分诊", assignee: null, status: "triage", priority: "3", run_id: null }],
+        todo: [], ready: [],
+        running: [{ id: "n1", title: "在跑", assignee: "dev", status: "in-flight" as never, priority: null, run_id: 42 }],
+        blocked: [], done: [],
+      },
+      truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: true },
+      recent_events: [],
+    }],
+  };
+  const board = buildBoards(withBoard)?.[0];
+  check("六列全出(空列也保留 —— 板的形状不该随数据跳动)",
+    board != null && COLS.every((col) => Array.isArray(board.columns[col])));
+  check("看板卡 run_id 原样透传(写动作守卫要用)",
+    board?.columns.running[0]?.run_id === 42);
+  check("越界状态兜成 unknown,不兜进 ready",
+    board?.columns.running[0]?.status === "unknown");
+  check("truncated 逐列透传", board?.truncated.done === true && board?.truncated.triage === false);
+  check("truncated 缺省按已截断处理(漏报『还有更多』的代价更大)",
+    buildBoards({ ...withBoard, boards_detail: [{ ...withBoard.boards_detail![0], truncated: undefined as never }] })?.[0]
+      ?.truncated.ready === true);
+
+  check("Partner:不可见 board 被裁掉",
+    sanitizeBoards(buildBoards(withBoard), new Set(["other"]))?.length === 0);
+  check("Partner:源不可达原样透传 null,不谎报成空",
+    sanitizeBoards(null, new Set(["demo"])) === null);
+
+  // 定时任务
+  const noCron = { ...raw };
+  delete noCron.cron;
+  check("cron 缺席 = 未知(null),不是确认空", buildCronJobs(noCron) === null);
+  check("cron 已知空 = []", buildCronJobs({ ...raw, cron: [] })?.length === 0);
+  const cron = buildCronJobs({
+    ...raw,
+    cron: [{
+      id: "j1", name: "反刍", schedule: "0 3 * * *", schedule_display: "每天 03:00",
+      enabled: true, state: "曖昧" as never, next_run_at: null, last_run_at: null,
+      last_status: null, last_error: null, profile: null, model: null, provider: null,
+      skills: [], deliver: null, repeat: null, no_agent: false,
+      has_prompt: true, has_script: false,
+    }],
+  });
+  check("cron 越界 state 兜成 unknown", cron?.[0]?.state === "unknown");
+  check("cron 契约里没有 prompt/script/workdir 字段(ADR 0082 §4 不可控面)",
+    cron != null && !("prompt" in cron[0]) && !("script" in cron[0]) && !("workdir" in cron[0]));
+  check("★ Partner 整体看不到定时任务(没有『部分可见』的切法)", sanitizeCronJobs() === null);
+}
 const listedTools = parseToolNames({ result: { tools: [
   { name: "context_read" }, { name: "workitem_create" }, { name: "profile_ask" },
 ] } });

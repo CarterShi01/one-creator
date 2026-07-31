@@ -52,5 +52,5 @@ export function MapDomain({
     );
   }
   if (kind === "team") return <TeamDomain team={snapshot.team} onOpenObject={onOpenObject} />;
-  return <InfraDomain groups={snapshot.infra} onOpenObject={onOpenObject} />;
+  return <InfraDomain groups={snapshot.infra} cron={snapshot.cron} onOpenObject={onOpenObject} />;
 }

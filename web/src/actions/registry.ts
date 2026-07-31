@@ -25,6 +25,9 @@ const FILTERS: Record<string, Record<string, RegExp>> = {
   runs: {
     st: /^(blocked|working|queued|done|ended|unknown)$/,
     hold: /^(human|system)$/,
+    // 分辨率切换:WorkItem 列表(业务层) ↔ Card 看板(执行层)。同一批活的两个分辨率,
+    // 不是两个页面 —— 看板刻意留在 Card 层,不上卷到 WorkItem(ADR 0083 §6)。
+    bv: /^(list|board)$/,
   },
   projects: {
     dim: /^(area|category|division|substrate|exposure)$/,

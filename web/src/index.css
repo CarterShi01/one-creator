@@ -2834,3 +2834,190 @@ button.oc-surface:active,
     gap: 3px;
   }
 }
+
+/* ── 看板与图(ADR 0083)。cytoscape 版:画布要有确定高度,否则 cy 量到 0 画不出东西。 */
+.oc-cardgraph-canvas {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.oc-cardgraph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.oc-cardgraph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.oc-cardgraph-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.oc-cardgraph-legend-hint { opacity: 0.75; }
+
+/* 六列看板:固定六列等宽,窄屏横向滚动 —— 不折行。折行会让「卡在哪一列」这个
+   最重要的信息随视口跳动,人就没法用位置记忆扫板。 */
+.oc-board {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(150px, 1fr));
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.oc-board-col {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line2);
+  border-top-width: 2px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+/* 只有非常态才上色 —— 全都上色等于都没上色 */
+.oc-board-col-running { border-top-color: var(--accent); }
+.oc-board-col-blocked { border-top-color: var(--crit); }
+
+.oc-board-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.oc-board-col-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.oc-board-col-count {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.oc-board-col-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oc-board-col-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.oc-board-col-truncated {
+  margin: 0;
+  font-size: 10px;
+  color: var(--warn);
+}
+
+.oc-board-card {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line2);
+  border-left-width: 3px;
+  border-radius: 6px;
+  background: var(--bg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.oc-board-card:disabled { cursor: default; }
+.oc-board-card:hover:not(:disabled) { border-color: var(--accent); }
+
+.oc-board-card-title {
+  font-size: 12px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-board-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.oc-board-card-triage { border-left-color: #9aa0a6; }
+.oc-board-card-todo { border-left-color: #5b8def; }
+.oc-board-card-ready { border-left-color: #b8860b; }
+.oc-board-card-running { border-left-color: #0288a8; }
+.oc-board-card-blocked { border-left-color: #e05252; }
+.oc-board-card-done { border-left-color: #3fa45b; }
+.oc-board-card-archived { border-left-color: var(--line2); opacity: 0.6; }
+.oc-board-card-unknown { border-left-color: var(--warn); }
+
+/* 定时任务表 */
+.oc-crontable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.oc-crontable th,
+.oc-crontable td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.oc-crontable thead th {
+  font-size: 11px;
+  color: var(--ink-dim);
+  font-weight: 600;
+}
+
+.oc-crontable tbody th { font-weight: 500; }
+.oc-crontable td > span,
+.oc-crontable th > span { display: block; }
+
+/* 停用的 job 压暗但**不隐藏** ——「我以为它还在跑」是最贵的那类误解 */
+.oc-cronrow-off { opacity: 0.55; }
+
+.oc-cron-id,
+.oc-cron-expr,
+.oc-cron-model {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.oc-cron-state { font-weight: 600; }
+.oc-cron-state-running { color: var(--accent); }
+.oc-cron-state-error { color: var(--crit); }
+.oc-cron-state-disabled { color: var(--muted); }
+.oc-cron-err { font-size: 10px; color: var(--crit); }
+.oc-cron-kind { font-size: 11px; color: var(--ink); }
+.oc-cron-profile { font-size: 10px; color: var(--muted); }
+
+.oc-cron-foot {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}

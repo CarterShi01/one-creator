@@ -1,8 +1,10 @@
 import {
-  Activity, ChevronRight, CircleDot, History, Mail, Plus, UserRound, X,
+  Activity, ChevronRight, CircleDot, History, LayoutGrid, ListTree, Mail, Plus, UserRound, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { WorkItemProjection } from "../../../contract/work-item";
+import type { BoardColumnCard, BoardProjection } from "../../../contract/board";
+import { BoardView } from "./BoardView";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
@@ -56,6 +58,8 @@ const OPEN_SECTIONS: LifecycleFilter[] = ["blocked", "working", "queued", "unkno
 
 export function WorkItemsDomain({
   workitems,
+  boards,
+  onOpenBoardCard,
   onOpenWorkItem,
   onOpenRecords,
   onCreate,
@@ -63,6 +67,9 @@ export function WorkItemsDomain({
   onOpenMessages,
 }: {
   workitems: WorkItemProjection[] | null;
+  /** 六列看板(Card 层)。`null` = 源不可达;`undefined` = 本次不提供看板镜头。 */
+  boards?: BoardProjection[] | null;
+  onOpenBoardCard?: (card: BoardColumnCard) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
   onOpenRecords?: () => void;
   onCreate?: () => void;
@@ -71,9 +78,13 @@ export function WorkItemsDomain({
 }) {
   const [stateRaw] = useParam("st");
   const [holderRaw] = useParam("hold");
+  const [viewRaw, setView] = useParam("bv");
   const patch = useParamBatch();
   const lens: LifecycleLens = isLifecycleFilter(stateRaw) ? stateRaw : "open";
   const holder: WorkItemHolder | null = isHolderFilter(holderRaw) ? holderRaw : null;
+  // 看板镜头只在 boards 真的传进来时才存在 —— 没有数据就不该有那个按钮。
+  const boardable = boards !== undefined;
+  const onBoard = boardable && viewRaw === "board";
 
   const createAction = onCreate ? (
     <button type="button" className="oc-btn action-primary" onClick={onCreate}>
@@ -85,9 +96,59 @@ export function WorkItemsDomain({
       <History size={13} aria-hidden />历史记录
     </button>
   ) : undefined;
-  const actions = (createAction || recordsAction)
-    ? <div className="flex items-center gap-2">{recordsAction}{createAction}</div>
+  // 分辨率切换:业务(WorkItem 列表)↔ 执行(Card 看板)。改的是**看同一批活的粒度**,
+  // 不是换页面 —— 所以走 replace,不往后退栈里塞一层。
+  const viewAction = boardable ? (
+    <div className="oc-segments" role="group" aria-label="分辨率">
+      <button
+        type="button"
+        className={`oc-btn${onBoard ? "" : " active"}`}
+        aria-pressed={!onBoard}
+        onClick={() => setView("")}
+      >
+        <ListTree size={13} aria-hidden />工作项
+      </button>
+      <button
+        type="button"
+        className={`oc-btn${onBoard ? " active" : ""}`}
+        aria-pressed={onBoard}
+        onClick={() => setView("board")}
+      >
+        <LayoutGrid size={13} aria-hidden />看板
+      </button>
+    </div>
+  ) : undefined;
+  const actions = (createAction || recordsAction || viewAction)
+    ? <div className="flex items-center gap-2">{viewAction}{recordsAction}{createAction}</div>
     : undefined;
+
+  // ── 看板镜头:Card 层,与下面的 WorkItem 列表是同一批活的两个分辨率 ──────────
+  if (onBoard) {
+    return (
+      <section className="grid gap-3.5">
+        <DomainHeading title="运行" actions={actions} />
+        {boards === null ? (
+          <EmptyState
+            icon={Activity}
+            tone="bad"
+            title="看板源不可用"
+            hint="这不是「板上没有卡」—— 是这次查不到。未知没有被伪装成空板。"
+          />
+        ) : boards.length === 0 ? (
+          <EmptyState icon={Activity} tone="good" title="没有看板" hint="权威确认为空。" />
+        ) : (
+          boards.map((board) => (
+            <section key={board.board} className="grid gap-2" aria-label={`板 ${board.board}`}>
+              <h3 className="m-0 text-[12px] font-semibold mono" style={{ color: "var(--ink-dim)" }}>
+                {board.board}
+              </h3>
+              <BoardView board={board} onOpenCard={onOpenBoardCard} />
+            </section>
+          ))
+        )}
+      </section>
+    );
+  }
 
   if (workitems == null) {
     return (

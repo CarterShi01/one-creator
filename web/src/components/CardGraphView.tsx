@@ -1,61 +1,337 @@
+import { useEffect, useRef, useState } from "react";
 import type { CardGraph, CardGraphNode } from "../types";
 
 /**
- * Card 执行子图(ADR 0083)—— **不引入任何图库**。
+ * Card 执行子图 —— 移植自 hermes-webui fork 的 `static/kanban-graph.js`(自建，MIT 底座)。
  *
- * 能这么做是因为两个事实:
- *   ① `subgraph()` 已经把每个节点的 `depth` 算好了 → 不需要布局算法;
- *   ② Hermes 的边是**单类型 parent→child**,图接近树 → 上 reactflow/dagre 是在为"通用图"付费。
+ * 照搬的是**产品形态**，不是代码:原版是无构建的 vanilla JS + 全局 `window.*`，
+ * 这里用 React + TS 重写，但保留它全部的信息设计:
+ *   · 节点按状态着色，标签为「@role / 短标题」，悬停出全称;
+ *   · 边 = `task_links`(parent → child = child 依赖 parent)，dagre 分层;
+ *   · **跨角色交接边**虚线(两端 assignee 不同 —— 这是组织边界，不是技术边界);
+ *   · **阻塞边**红色加粗(child 是 blocked);
+ *   · **活跃交接边**金色 + 行军蚂蚁(child 在跑、parent 已完成/在跑 = 活正流过这条边);
+ *   · **running 节点脉冲边框** —— 一眼看出此刻是谁在干。
  *
- * 布局:按 depth 分层,depth 大的在上(它们是被依赖的上游)。连边用一层绝对定位的 SVG,
- * 坐标从 DOM 无关的确定性网格算出来 —— 不测量 DOM,所以不抖、可做视觉基线。
+ * 三条从原版继承的性能纪律(都不是可选的):
+ *   ① **图库懒加载**:cytoscape + dagre 只在**首次渲染图**时才 import，
+ *      只看列表的人一个字节都不付;
+ *   ② **拓扑不变则增量更新**:只 patch data，不重建不重排 —— 保住缩放/平移;
+ *   ③ **没有活跃元素就不开定时器**:没有 running/active 时动画循环根本不启动。
  */
 
-const LANE_H = 84;      // 一层的高度(含间距)
-const NODE_H = 52;
-const NODE_W = 170;
-const GAP_X = 20;
-const PAD = 12;
+// 状态色板逐值照搬原版(它在明暗两套皮肤下都验证过)。
+const STATUS_COLOR: Record<string, string> = {
+  triage: "#9aa0a6",
+  todo: "#5b8def",
+  ready: "#b8860b",
+  running: "#0288a8",
+  blocked: "#e05252",
+  done: "#3fa45b",
+  archived: "#6b7280",
+  unknown: "#9aa0a6",
+};
+const BLOCKED_COLOR = "#e05252";
+const RUNNING_COLOR = "#ffc233";
 
-interface Placed {
-  node: CardGraphNode;
-  x: number;
-  y: number;
+interface CyCollection {
+  length: number;
+  style: (key: string, value: unknown) => void;
 }
+interface CyElement {
+  length: number;
+  data: (value?: unknown) => unknown;
+}
+interface CyInstance {
+  destroy: () => void;
+  batch: (fn: () => void) => void;
+  nodes: (selector?: string) => CyCollection;
+  edges: (selector?: string) => CyCollection;
+  getElementById: (id: string) => CyElement;
+  on: (event: string, selector: string, handler: (evt: { target: { id: () => string } }) => void) => void;
+  fit: (eles?: unknown, padding?: number) => void;
+}
+type CytoscapeFactory = (options: Record<string, unknown>) => CyInstance;
 
-function place(graph: CardGraph): { placed: Placed[]; width: number; height: number } {
-  const byDepth = new Map<number, CardGraphNode[]>();
-  for (const node of graph.cards) {
-    const lane = byDepth.get(node.depth) ?? [];
-    lane.push(node);
-    byDepth.set(node.depth, lane);
-  }
-  // depth 大 = 上游 = 画在上面。读图方向与依赖流向一致(上游在上,结果往下汇)。
-  const depths = [...byDepth.keys()].sort((a, b) => b - a);
-  const widest = Math.max(1, ...[...byDepth.values()].map((lane) => lane.length));
-  const width = PAD * 2 + widest * NODE_W + (widest - 1) * GAP_X;
+let libsPromise: Promise<CytoscapeFactory> | null = null;
 
-  const placed: Placed[] = [];
-  depths.forEach((depth, row) => {
-    const lane = byDepth.get(depth) ?? [];
-    const laneWidth = lane.length * NODE_W + (lane.length - 1) * GAP_X;
-    const startX = (width - laneWidth) / 2;
-    lane.forEach((node, i) => {
-      placed.push({ node, x: startX + i * (NODE_W + GAP_X), y: PAD + row * LANE_H });
+/** 懒加载 + 注册 dagre。失败时清掉 promise，让下次进入可以重试。 */
+function ensureCytoscape(): Promise<CytoscapeFactory> {
+  if (!libsPromise) {
+    libsPromise = (async () => {
+      const [cyMod, dagreMod] = await Promise.all([import("cytoscape"), import("cytoscape-dagre")]);
+      const cytoscape = (cyMod.default ?? cyMod) as unknown as CytoscapeFactory & {
+        use: (ext: unknown) => void;
+        __ocDagre?: boolean;
+      };
+      if (!cytoscape.__ocDagre) {
+        try {
+          cytoscape.use(dagreMod.default ?? dagreMod);
+          cytoscape.__ocDagre = true;
+        } catch {
+          // 注册失败退回内置布局:图仍可读，只是不再分层。不因布局失败而整块空白。
+        }
+      }
+      return cytoscape as CytoscapeFactory;
+    })().catch((err) => {
+      libsPromise = null;
+      throw err;
     });
-  });
-  return { placed, width, height: PAD * 2 + depths.length * LANE_H - (LANE_H - NODE_H) };
+  }
+  return libsPromise;
 }
 
-export function CardGraphView({ graph, onOpenCard }: {
+interface Elements {
+  nodes: Array<{ data: Record<string, unknown> }>;
+  edges: Array<{ data: Record<string, unknown> }>;
+}
+
+function buildElements(graph: CardGraph): Elements {
+  const status: Record<string, string> = {};
+  const who: Record<string, string> = {};
+  const nodes = graph.cards.map((card: CardGraphNode) => {
+    status[card.id] = card.status;
+    who[card.id] = card.assignee ?? "";
+    const title = card.title || card.id;
+    const short = title.length > 14 ? `${title.slice(0, 13)}…` : title;
+    return {
+      data: {
+        id: card.id,
+        full: title,
+        role: card.assignee || "—",
+        // 画布上只放两行:@角色 + 短标题。全称留给悬停 —— 画布上塞长文字等于没文字。
+        glabel: (card.assignee ? `@${card.assignee}\n` : "") + short,
+        status: card.status,
+        running: card.status === "running" ? 1 : 0,
+      },
+    };
+  });
+  const edges = graph.links
+    .filter((link) => status[link.parent] !== undefined && status[link.child] !== undefined)
+    .map((link) => ({
+      data: {
+        id: `e_${link.parent}__${link.child}`,
+        source: link.parent,
+        target: link.child,
+        blocked: status[link.child] === "blocked" ? 1 : 0,
+        crossrole:
+          who[link.parent] && who[link.child] && who[link.parent] !== who[link.child] ? 1 : 0,
+        active:
+          status[link.child] === "running" &&
+          (status[link.parent] === "done" || status[link.parent] === "running")
+            ? 1
+            : 0,
+      },
+    }));
+  return { nodes, edges };
+}
+
+function graphStyle() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string, fallback: string) =>
+    (css.getPropertyValue(name) || "").trim() || fallback;
+  const ink = v("--ink", "#222");
+  const line = v("--line2", "#888");
+  const accent = v("--accent", "#b8860b");
+  return [
+    {
+      selector: "node",
+      style: {
+        "background-color": (ele: { data: (key: string) => string }) =>
+          STATUS_COLOR[ele.data("status")] ?? STATUS_COLOR.unknown,
+        label: "data(glabel)",
+        color: ink,
+        "font-size": "8px",
+        "text-wrap": "wrap",
+        "text-max-width": "92px",
+        "text-valign": "bottom",
+        "text-margin-y": 4,
+        width: 20,
+        height: 20,
+        "border-width": 1,
+        "border-color": line,
+      },
+    },
+    {
+      selector: "edge",
+      style: {
+        width: 1.5,
+        "line-color": line,
+        "target-arrow-color": line,
+        "target-arrow-shape": "triangle",
+        "arrow-scale": 0.9,
+        "curve-style": "bezier",
+      },
+    },
+    {
+      selector: "edge[crossrole = 1]",
+      style: { "line-style": "dashed", "line-dash-pattern": [5, 4] },
+    },
+    {
+      selector: "edge[blocked = 1]",
+      style: { "line-color": BLOCKED_COLOR, "target-arrow-color": BLOCKED_COLOR, width: 2 },
+    },
+    {
+      selector: "edge[active = 1]",
+      style: {
+        "line-color": RUNNING_COLOR,
+        "target-arrow-color": RUNNING_COLOR,
+        width: 3,
+        "line-style": "dashed",
+        "line-dash-pattern": [6, 4],
+      },
+    },
+    { selector: "node[running = 1]", style: { "border-width": 4, "border-color": RUNNING_COLOR } },
+    { selector: "node:selected", style: { "border-width": 3, "border-color": accent } },
+  ];
+}
+
+const LEGEND: Array<[string, string]> = [
+  ["triage", "待分诊"],
+  ["todo", "待办"],
+  ["ready", "就绪"],
+  ["running", "进行中"],
+  ["blocked", "阻塞"],
+  ["done", "完成"],
+];
+
+export function CardGraphView({
+  graph,
+  onOpenCard,
+}: {
   graph: CardGraph;
+  /** 传出整个节点而不只是 id —— 调用方往往还需要 status/assignee 做后续判断。 */
   onOpenCard?: (card: CardGraphNode) => void;
 }) {
-  // 单节点不是图,是一张卡 —— 画出来只是浪费读者的注意力。
-  if (graph.cards.length < 2) return null;
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const cyRef = useRef<CyInstance | null>(null);
+  const topoRef = useRef<string>("");
+  const timerRef = useRef<number | null>(null);
+  const openRef = useRef(onOpenCard);
+  const [failed, setFailed] = useState(false);
+  openRef.current = onOpenCard;
 
-  const { placed, width, height } = place(graph);
-  const at = new Map(placed.map((p) => [p.node.id, p]));
+  // 单节点不是图，是一张卡 —— 画出来只是浪费读者的注意力。
+  const renderable = graph.cards.length >= 2;
+
+  useEffect(() => {
+    if (!renderable) return undefined;
+    let disposed = false;
+
+    const stopAnimation = () => {
+      if (timerRef.current != null) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+
+    /** 只有真的存在活跃元素时才开循环 —— 静态图不该烧 CPU。 */
+    const startAnimation = (cy: CyInstance) => {
+      stopAnimation();
+      const active = cy.edges("[active = 1]");
+      const running = cy.nodes("[running = 1]");
+      if (!active.length && !running.length) return;
+      let dash = 0;
+      timerRef.current = window.setInterval(() => {
+        dash = (dash + 1) % 100000;
+        try {
+          cy.batch(() => {
+            if (active.length) active.style("line-dash-offset", -dash); // 蚂蚁朝 target 走
+            if (running.length) running.style("border-width", 3 + 2 * (1 + Math.sin(dash / 3)));
+          });
+        } catch {
+          stopAnimation();
+        }
+      }, 80);
+    };
+
+    void (async () => {
+      let cytoscape: CytoscapeFactory;
+      try {
+        cytoscape = await ensureCytoscape();
+      } catch {
+        if (!disposed) setFailed(true);
+        return;
+      }
+      if (disposed || !hostRef.current) return;
+
+      const els = buildElements(graph);
+      const topo = `${els.nodes.map((n) => n.data.id).join(",")}|${els.edges
+        .map((e) => e.data.id)
+        .join(",")}`;
+
+      // 拓扑没变 → 只 patch data，保住用户当前的缩放与平移位置。
+      if (cyRef.current && topo === topoRef.current) {
+        const cy = cyRef.current;
+        cy.batch(() => {
+          for (const node of els.nodes) {
+            const el = cy.getElementById(String(node.data.id));
+            if (el.length) el.data(node.data);
+          }
+          for (const edge of els.edges) {
+            const el = cy.getElementById(String(edge.data.id));
+            if (el.length) el.data(edge.data);
+          }
+        });
+        startAnimation(cy);
+        return;
+      }
+
+      stopAnimation();
+      if (cyRef.current) {
+        try {
+          cyRef.current.destroy();
+        } catch {
+          /* 已经没了就算了 */
+        }
+        cyRef.current = null;
+      }
+      const cy = cytoscape({
+        container: hostRef.current,
+        elements: [...els.nodes, ...els.edges],
+        style: graphStyle(),
+        layout: { name: "dagre", rankDir: "LR", nodeSep: 18, rankSep: 65, edgeSep: 8 },
+        wheelSensitivity: 0.2,
+        minZoom: 0.2,
+        maxZoom: 2.5,
+      });
+      cyRef.current = cy;
+      topoRef.current = topo;
+      // 回传原始节点对象而非 cytoscape 内部结构:调用方不应该被迫认识图库的类型。
+      cy.on("tap", "node", (evt) => {
+        const hit = graph.cards.find((card) => card.id === evt.target.id());
+        if (hit) openRef.current?.(hit);
+      });
+      try {
+        cy.fit(undefined, 30);
+      } catch {
+        /* 容器尚未量出尺寸时忽略 */
+      }
+      startAnimation(cy);
+    })();
+
+    return () => {
+      disposed = true;
+      stopAnimation();
+    };
+  }, [graph, renderable]);
+
+  // 只在卸载时销毁实例(上面的 effect 每次 graph 变都会跑，不能在那里销毁)。
+  useEffect(
+    () => () => {
+      if (cyRef.current) {
+        try {
+          cyRef.current.destroy();
+        } catch {
+          /* noop */
+        }
+        cyRef.current = null;
+      }
+    },
+    [],
+  );
+
+  if (!renderable) return null;
 
   return (
     <div className="oc-cardgraph">
@@ -64,65 +340,27 @@ export function CardGraphView({ graph, onOpenCard }: {
           ⚠ 这张图被截断了,下面不是全部依赖 —— 完整执行图在 Hermes 看板。
         </p>
       )}
-      <div className="oc-cardgraph-canvas" style={{ width, height }}>
-        <svg
-          className="oc-cardgraph-edges"
-          width={width}
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          aria-hidden="true"
-        >
-          {graph.links.map((link) => {
-            const from = at.get(link.parent);
-            const to = at.get(link.child);
-            if (!from || !to) return null;
-            const x1 = from.x + NODE_W / 2;
-            const y1 = from.y + NODE_H;
-            const x2 = to.x + NODE_W / 2;
-            const y2 = to.y;
-            const mid = (y1 + y2) / 2;
-            return (
-              <path
-                key={`${link.parent}->${link.child}`}
-                d={`M ${x1} ${y1} L ${x1} ${mid} L ${x2} ${mid} L ${x2} ${y2}`}
-                className="oc-cardgraph-edge"
-                fill="none"
-              />
-            );
-          })}
-        </svg>
-        {placed.map(({ node, x, y }) => onOpenCard ? (
-          <button
-            key={node.id}
-            type="button"
-            className={`oc-cardgraph-node oc-cardgraph-interactive oc-cardgraph-${node.status}`}
-            style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-            title={`查看 Card:${node.title}(${node.status})`}
-            aria-label={`查看 Card 详情:${node.title}`}
-            onClick={() => onOpenCard(node)}
-          >
-            <CardNodeContent node={node} />
-          </button>
-        ) : (
-          <div
-            key={node.id}
-            className={`oc-cardgraph-node oc-cardgraph-${node.status}`}
-            style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
-            title={`${node.title}(${node.status})`}
-          >
-            <CardNodeContent node={node} />
-          </div>
+      {failed ? (
+        <p className="oc-cardgraph-truncated" role="status">
+          图形库没能加载,依赖关系请看卡上的前置 / 下一步列表。
+        </p>
+      ) : (
+        <div className="oc-cardgraph-canvas" ref={hostRef} aria-label="执行子图画布" />
+      )}
+      <div className="oc-cardgraph-legend">
+        {LEGEND.map(([status, label]) => (
+          <span key={status} className="oc-cardgraph-legend-item">
+            <span
+              className="oc-cardgraph-legend-dot"
+              style={{ background: STATUS_COLOR[status] }}
+            />
+            {label}
+          </span>
         ))}
+        <span className="oc-cardgraph-legend-item oc-cardgraph-legend-hint">
+          @角色 · ◍ 进行中 · ┄ 跨角色交接 · ⇢ 活跃流动
+        </span>
       </div>
     </div>
-  );
-}
-
-function CardNodeContent({ node }: { node: CardGraphNode }) {
-  return (
-    <>
-      <span className="oc-cardgraph-title">{node.title}</span>
-      <span className="oc-cardgraph-meta">{node.assignee ?? "未指派"} · {node.status}</span>
-    </>
   );
 }
