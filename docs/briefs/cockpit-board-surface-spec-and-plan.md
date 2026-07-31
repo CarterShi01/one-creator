@@ -180,8 +180,9 @@ interface BoardCardDetail {
     同步加了 `kanban_subgraph`(读图),使 BOARD 闭集与 ADR 0083 §7 一致。
     ★ `kanban_card` 是**正文的唯一出口**:构造式白名单,`context`(worker 上下文,是给手的)、
     `created_by`(saga marker)、`skills`(内部路由)一律不出。
-13. ⏳ Panel:`GET /api/board/card/:id` → 经准入委派 Brain,**正文瞬时不落盘**
-14. ⏳ Web:卡详情抽屉(点图上的节点/看板上的卡打开)
+13. ✅ Panel:`GET /api/board/card/:id` → 经准入 + scoped graph 可见性校验后委派 Brain,
+    **正文瞬时不落盘**;不可见/不存在统一 404,不形成 existence oracle
+14. ✅ Web:Run/WorkItem 子图共用 Card 详情抽屉;点节点后才按需读正文,关闭即从页面卸载
 
 ### P2 — 四动作写闭集
 
@@ -193,10 +194,12 @@ interface BoardCardDetail {
     · **显式加入 `kanban_claim`** —— 它原本靠“没被加进去”隐式挡着;看板面已经开了一道口,
       靠遗忘来守边界不行了。
 17. ✅ `brain-mcp/tests/selftest_layering.py` —— 4 条新断言(差集而非包含:多一个少一个都红)
-18. ⏳ `oc-cockpit/contract/bot-tool.ts` —— 4 个 ToolDescriptor
-19. ⏳ `oc-cockpit/panel/src/bot/tools/registry.ts` —— 4 条 + inputSchema(`expected_run_id` 必填)
-20. ⏳ `oc-cockpit/panel/src/bot/router.ts` —— 4 个 case;**stale 直通,不吞**
-21. ⏳ Web:卡上的四个动作按钮 + preview 确认 + stale 提示
+18. ✅ `oc-cockpit/contract/bot-tool.ts` / `contract/board.ts` —— 四动作 typed contract
+19. ✅ `oc-cockpit/panel/src/bot/tools/registry.ts` —— 四条 founder-only descriptor;
+  complete/block 的 `expected_run_id` 必填
+20. ✅ `oc-cockpit/panel/src/bot/router.ts` + direct `/api/board/action` —— 四动作映射既有
+  `kanban_*`;**stale 直通且单次调用,不自动重试**;Partner 在 target lookup 前 403
+21. ✅ Web:Card 抽屉四动作均先 preview 再确认;stale 警色提示并刷新只读详情
 
 ### P3 — 本轮不做
 

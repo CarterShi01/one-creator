@@ -1,11 +1,11 @@
 {
-  "cockpit_revision": "sha256:da9cfa0663a32442e2d0aa1885f10be04035849461f8d8d7ed3d566d969d06c5",
+  "cockpit_revision": "sha256:b57b30cc5a8eb04e5dd348af1a646cb27a285a98cdf3d73d7ac0d712c6f4707b",
   "counts": {
-    "brain_tools": 46,
+    "brain_tools": 48,
     "cockpit_nav_keys": 11,
     "commands": 4,
     "current_design": 41,
-    "panel_routes": 9,
+    "panel_routes": 10,
     "semantic_cards": 30
   },
   "discovered": {
@@ -15,9 +15,11 @@
       "goal_upsert",
       "kanban_block",
       "kanban_cancel",
+      "kanban_card",
       "kanban_claim",
       "kanban_comment",
       "kanban_complete",
+      "kanban_subgraph",
       "kanban_sweep",
       "learn_deposit",
       "memory_ingest_adr",
@@ -67,8 +69,8 @@
       "records",
       "run",
       "runs",
-      "task",
-      "team"
+      "team",
+      "workitem"
     ],
     "commands": [
       "brain",
@@ -122,6 +124,10 @@
     "panel_routes": [
       {
         "method": "POST",
+        "path": "/api/board/action"
+      },
+      {
+        "method": "POST",
         "path": "/api/bot/runs"
       },
       {
@@ -159,5 +165,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:9d85126b6f4324d50812dae7cac865ac2e35cdd57a79ed3d04b50b3ca7bb7a6a"
+  "source_revision": "sha256:1cdc607fbbd243a9224e0a08112b3f359b6744c2f0b5dc7a3e8317652fe895f4"
 }
