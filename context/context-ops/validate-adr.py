@@ -416,7 +416,8 @@ def main():
     # ③integrated 滞留即红(退役必经积分边:归档 research/ 或删,历史在 git)
     # ④done/integrated 必带 harvest 收割清单(schema 条件必填;无 jsonschema 时内置回退)
     # ⑤spec 的 prd_ref:空 → warn 引导(product/ 出生前不硬门,D4 只守形);非空 → 条目必须存在
-    # ⑥card ↔ 单元目录名前缀不一致 → warn。docs/work/README.md = gen-work-index 生成物,豁免。
+    # ⑥workitem_ref ↔ 单元目录名前缀不一致 → warn；旧 card 只读兼容并告警。
+    # docs/work/README.md = gen-work-index 生成物,豁免。
     work_dir = os.environ.get("OC_WORK_DIR") or os.path.join(docs_dir, "work")
     if os.path.isdir(work_dir):
         w_schema_path = find_work_schema()
@@ -452,15 +453,17 @@ def main():
                 continue
             wfm, werr = parse_frontmatter(open(p, encoding="utf-8").read(), yaml)
             if werr or not isinstance(wfm, dict) or not wfm:
-                errors.append(f"{p}: 工作面文档缺 frontmatter(doc/title/status/owner/card;ADR 0061)")
+                errors.append(f"{p}: 工作面文档缺 frontmatter(doc/title/status/owner/workitem_ref)")
                 continue
             if w_validator:
                 for e in sorted(w_validator.iter_errors(wfm), key=str):
                     errors.append(f"{p}: work schema: {e.message}")
             else:  # 内置回退(与 work-doc.schema.json 的 required/枚举/条件必填严格一致)
-                for k in ("doc", "title", "status", "owner", "card"):
+                for k in ("doc", "title", "status", "owner"):
                     if not str(wfm.get(k) or "").strip():
                         errors.append(f"{p}: 缺必填字段 '{k}'")
+                if not str(wfm.get("workitem_ref") or "").strip() and not str(wfm.get("card") or "").strip():
+                    errors.append(f"{p}: 缺必填字段 'workitem_ref'")
                 if wfm.get("status") not in W_STATUSES:
                     errors.append(f"{p}: status '{wfm.get('status')}' 非法(应 {sorted(W_STATUSES)})")
                 if wfm.get("status") in ("done", "integrated") and not wfm.get("harvest"):
@@ -469,8 +472,14 @@ def main():
                     errors.append(f"{p}: spec 必带 prd_ref 字段(产品锚,ADR 0061)")
             # 出生控制:doc 必须在册(plane:work)
             if work_genres is not None and wfm.get("doc") and wfm["doc"] not in work_genres:
-                errors.append(f"{p}: doc='{wfm['doc']}' 未在 genres.yaml 注册为工作面文种"
-                              f"(在册:{sorted(work_genres)};新文种先注册,ADR 0061 出生控制)")
+                legacy_tasks = (wfm.get("doc") == "tasks" and wfm.get("card")
+                                and not wfm.get("workitem_ref"))
+                if legacy_tasks:
+                    warnings.append(f"{p}: legacy tasks.md 只读兼容一个发布周期;"
+                                    f"不得据此重建 Hermes DAG 或继续回填")
+                else:
+                    errors.append(f"{p}: doc='{wfm['doc']}' 未在 genres.yaml 注册为工作面文种"
+                                  f"(在册:{sorted(work_genres)};新文种先注册,ADR 0061 出生控制)")
             # 退役死门:integrated 不许滞留 work/
             if wfm.get("status") == "integrated":
                 errors.append(f"{p}: status=integrated 不该滞留 docs/work/(ADR 0061 积分边:"
@@ -485,12 +494,21 @@ def main():
                     if pref not in prod_ids:
                         errors.append(f"{p}: prd_ref 指向不存在的产品记录 {pref}"
                                       f"(docs/product/ 里没有 id={pref} 的 PRD)")
-            # 单元键一致性:目录名 = <卡号>-<slug>(warn)
+            # 单元键一致性:目录名 = <workitem-id>-<slug>(warn)。card 仅兼容旧单元一个发布周期。
             unit = rel_parent.split(os.sep)[0] if rel_parent != "." else ""
+            workitem_ref = str(wfm.get("workitem_ref") or "")
             card = str(wfm.get("card") or "")
-            if unit and card and unit != card and not unit.startswith(card + "-"):
-                warnings.append(f"{p}: card='{card}' 与单元目录 '{unit}' 不符"
-                                f"(约定:目录名 = <卡号>-<slug>;非阻塞)")
+            if not workitem_ref and card:
+                warnings.append(f"{p}: card='{card}' 是旧工作单元键——只读兼容一个发布周期;"
+                                f"新文档必须使用 workitem_ref")
+            if workitem_ref:
+                workitem_id = workitem_ref.rsplit("/", 1)[-1]
+                if unit and unit != workitem_id and not unit.startswith(workitem_id + "-"):
+                    warnings.append(f"{p}: workitem_ref='{workitem_ref}' 与单元目录 '{unit}' 不符"
+                                    f"(约定:目录名 = <workitem-id>-<slug>;非阻塞)")
+            elif unit and card and unit != card and not unit.startswith(card + "-"):
+                warnings.append(f"{p}: legacy card='{card}' 与单元目录 '{unit}' 不符"
+                                f"(旧约定:目录名 = <卡号>-<slug>;非阻塞)")
 
     # ── README ↔ 设计文档 指针完整性(ADR-0030,opt-in)──
     # 治"README 复述架构真相 → 双源漂移":子系统 README 不复述、改持指针。带机读标记

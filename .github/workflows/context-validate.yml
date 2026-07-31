@@ -4,9 +4,25 @@
 name: context-validate
 on:
   pull_request:
-    paths: ["context/**", ".github/workflows/context-validate.yml"]
+    paths:
+      - "context/**"
+      - "brain-mcp/native/context/context_reader.py"
+      - "brain-mcp/native/workitem/workitem_store.py"
+      - "brain-mcp/tests/selftest_context_read.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "brain-mcp/tests/selftest_workitem_store.py"
+      - "docker-compose.yml"
+      - ".github/workflows/context-validate.yml"
   push:
-    paths: ["context/**", ".github/workflows/context-validate.yml"]
+    paths:
+      - "context/**"
+      - "brain-mcp/native/context/context_reader.py"
+      - "brain-mcp/native/workitem/workitem_store.py"
+      - "brain-mcp/tests/selftest_context_read.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "brain-mcp/tests/selftest_workitem_store.py"
+      - "docker-compose.yml"
+      - ".github/workflows/context-validate.yml"
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -25,3 +41,9 @@ jobs:
         run: |
           python3 context/context-ops/validate-adr.py docs/adr
           python3 context/context-ops/selftest_doc_lifecycle.py
+          python3 context/context-ops/selftest_workitem_docs.py
+      - name: WorkItem Artifact reader, Store lookup, and read-only workspace mounts
+        run: |
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_store.py
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_context_read.py
+          python3 brain-mcp/tests/selftest_mounts.py

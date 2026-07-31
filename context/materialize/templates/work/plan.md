@@ -3,7 +3,7 @@ doc: plan
 title: "<怎么实现(一句话技术路线)>"
 status: draft            # draft|approved|in-progress|done|integrated
 owner: architect         # 单写者角色(genres.yaml 默认)
-card: ""                 # 同单元 spec.md 的卡号
+workitem_ref: ""         # 同单元 spec.md 的 workitem:// 引用
 summary: ""              # 一句话,供 gen-work-index
 ---
 <!-- source: spec-kit@bba473c:templates/plan-template.md(adapt:中文化 + OC frontmatter + Constitution Check→红线核对(CLAUDE.md/design canon/ADR)+ 路径改 docs/work/;方法沉淀见 team/core/skills/learn-from-spec-kit.md) -->
@@ -11,7 +11,7 @@ summary: ""              # 一句话,供 gen-work-index
 
 # Plan:[名称]
 
-**输入**:`docs/work/<卡号>-<slug>/spec.md` · **分支**:`[分支名]`
+**输入**:`docs/work/<workitem-id>-<slug>/context/spec.md` · **分支**:`[分支名]`
 
 ## 1. 摘要
 
@@ -37,13 +37,15 @@ summary: ""              # 一句话,供 gen-work-index
 
 ## 4. 结构决策
 
-### 本工作单元产出(docs/work/<卡号>-<slug>/)
+### 本 WorkItem 产出(docs/work/<workitem-id>-<slug>/)
 
 ```text
-spec.md      # 已有
-plan.md      # 本文件
-tasks.md     # 下一步产出
-report-*.md  # 评审/测试/交接(按需)
+context/spec.md             # 已有
+context/plan.md             # 本文件
+context/acceptance.md       # 整体验收口径与最终结论
+outputs/<role>/             # 跨 Task/时间仍需引用的角色产出
+reports/<role>/             # 评审/测试/交接报告
+artifact-index.yaml         # 正式逻辑交付物引用
 ```
 
 ### 代码结构(仓库真实路径)
@@ -70,4 +72,4 @@ report-*.md  # 评审/测试/交接(按需)
 
 ## 7. 关联
 
-- 卡:[编号] · spec.md · 上游:[相关 design 章节 / ADR]
+- WorkItem:`workitem_ref` · `spec.md` · 上游:[相关 design 章节 / ADR]

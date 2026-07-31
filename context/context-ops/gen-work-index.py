@@ -5,12 +5,11 @@ The index is a PROJECTION of each work unit's docs (doc/status/owner/summary), r
 between AUTO markers; hand-written intro outside the markers is preserved. CI diffs the output
 (same discipline as gen-design-index / gen-adr-index).
 
-Local flags this generator can see (board-independent):
+Local flags this generator can see (Hermes-independent):
   - 缺 spec.md 的单元(工作单元必须有"要做什么")
   - 含 status:integrated 的文档(validator 同时会红;索引里再标一次可见)
-  - card ↔ 目录名前缀不符
-True orphan detection(卡已关但文档还活)需要看板状态 → 脑侧 sweep 的活(ADR 0061 ⑨,G5),
-本脚本只做项目内可判定的部分。
+    - workitem_ref ↔ 目录名前缀不符
+Hermes Card/DAG 状态不是工作文档 authority,本脚本只做项目内可判定的部分。
 
 Usage:  gen-work-index.py [WORK_DIR]     # default docs/work;目录不存在 = no-op(不预铺)
 Deps: PyYAML.
@@ -32,7 +31,8 @@ ST_TAG = {"draft": "🟡", "approved": "🟢", "in-progress": "🔵", "done": "�
 HEADER = """# 工作面索引(docs/work/)
 
 > 工作面 = 「一次改变的状态」(流量;知识面 = 系统的状态,在 ../design 等)。
-> 单元键 = 看板卡:`docs/work/<卡号>-<slug>/{spec,plan,tasks,report-*}.md`(ADR 0061)。
+> 最小粒度 = Project × WorkItem:`docs/work/<workitem-id>-<slug>/`(ADR 0081)。
+> 共享 Context 在 `context/`,角色产出在 `outputs/`/`reports/`,正式交付引用在 `artifact-index.yaml`。
 > 生命周期 draft→approved→in-progress→done→integrated;done 后经积分边收割残余
 > (决策→ADR · 现状→design · 教训→/learn · TODO→docs/TODO.md)再退役(归档/删,历史在 git)。
 > ★本表自动生成(`gen-work-index.py`,勿手编);改 frontmatter 后重跑,CI 守 diff。
@@ -55,8 +55,8 @@ def gen(work_dir):
     for unit_path in sorted(p for p in glob.glob(os.path.join(work_dir, "*")) if os.path.isdir(p)):
         unit = os.path.basename(unit_path)
         docs = {}
-        for p in sorted(glob.glob(os.path.join(unit_path, "*.md"))):
-            b = os.path.basename(p)
+        for p in sorted(glob.glob(os.path.join(unit_path, "**", "*.md"), recursive=True)):
+            b = os.path.relpath(p, unit_path).replace(os.sep, "/")
             if "template" in b.lower():
                 continue
             docs[b] = _fm(p)
@@ -64,7 +64,7 @@ def gen(work_dir):
             rows.append(f"| [`{unit}/`]({unit}/) | *(空目录)* | | ⚠️ 无任何文档 |")
             continue
         # 单元标题/摘要:优先 spec 的 summary/title
-        spec = docs.get("spec.md", {})
+        spec = docs.get("context/spec.md") or docs.get("spec.md", {})
         title = spec.get("summary") or spec.get("title") or \
             next((fm.get("summary") or fm.get("title") for fm in docs.values()
                   if fm.get("summary") or fm.get("title")), unit)
@@ -73,13 +73,16 @@ def gen(work_dir):
             for b, fm in docs.items())
         owners = " ".join(sorted({str(fm.get("owner")) for fm in docs.values() if fm.get("owner")}))
         flags = []
-        if "spec.md" not in docs:
+        if "context/spec.md" not in docs and "spec.md" not in docs:
             flags.append("⚠️ 缺 spec.md")
         if any(fm.get("status") == "integrated" for fm in docs.values()):
             flags.append("🔴 integrated 滞留(应退役)")
-        cards = {str(fm.get("card")) for fm in docs.values() if fm.get("card")}
-        if any(unit != c and not unit.startswith(c + "-") for c in cards):
-            flags.append("⚠️ card↔目录名不符")
+        refs = {str(fm.get("workitem_ref")) for fm in docs.values() if fm.get("workitem_ref")}
+        workitem_ids = {ref.rsplit("/", 1)[-1] for ref in refs}
+        if any(unit != wid and not unit.startswith(wid + "-") for wid in workitem_ids):
+            flags.append("⚠️ workitem_ref↔目录名不符")
+        if any(fm.get("card") and not fm.get("workitem_ref") for fm in docs.values()):
+            flags.append("⚠️ legacy card")
         rows.append(f"| [`{unit}/`]({unit}/) | {title} | {chips} | {owners} {' '.join(flags)} |")
 
     if not rows:

@@ -107,7 +107,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 | `recall_memory` | 搜/读/列个人记忆(global + 本项目);`query=`搜 · `list=`列(= memory_search/read/list,只读) |
 | `recall_notebook` | 搜/读知识 notebook;`query=`搜 · `path=`读(= notebook_search/read) |
 | `recall_board` | **persona-aware**:手 `view=mine` 只本人卡(= my_work);座舱 `view=list/boards/digest` 全板(= kanban_list/boards/digest)。整板视图非 orchestrator 即 denied(守 ADR 0011 失明) |
-| `context_read` | **Cockpit-only**。按稳定 `memory://` / `runlog://` / `artifact://` ref 读取正文；Panel 委派接收者范围，核心再与 process/project exposure/object authority 求交并按整轮 byte budget 截断。无权与不存在统一 `not_found` |
+| `context_read` | **Cockpit-only**。按 `memory://` / `runlog://` / `repo://` / `artifact://<workitem-id>/<artifact-id>` 读取授权正文；Artifact 经 WorkItem Store + Index 定位。Panel 委派接收者范围，核心与 Project exposure 求交并按整轮 byte budget 截断；无权与不存在统一 `not_found` |
 
 ### ORCHESTRATE — `team_*`(规划,**cockpit-only :8932**)
 | 意图 | 作用 |

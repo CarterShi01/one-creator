@@ -143,6 +143,24 @@ class WorkItemStore:
             raise WorkItemCorrupt("manifest identity does not match its path")
         return document
 
+    def get_by_id(self, workitem_id):
+        """Resolve one globally unique WorkItem id without guessing its Project."""
+        try:
+            self.contract.parse_workitem_ref("workitem://lookup/%s" % workitem_id)
+        except ValueError as error:
+            raise WorkItemValidationError("invalid WorkItem id") from error
+        matches = []
+        if os.path.isdir(self.root):
+            for project_slug in sorted(os.listdir(self.root)):
+                path = self._path(project_slug, workitem_id)
+                if os.path.isfile(path):
+                    matches.append("workitem://%s/%s" % (project_slug, workitem_id))
+        if not matches:
+            raise WorkItemNotFound(workitem_id)
+        if len(matches) > 1:
+            raise WorkItemCorrupt("WorkItem id is not globally unique")
+        return self.get(matches[0])
+
     def replace(self, workitem_ref, document, expected_revision):
         project_slug, workitem_id = self._parts(workitem_ref)
         path = self._path(project_slug, workitem_id)

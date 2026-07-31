@@ -62,8 +62,7 @@
         "software-development",
         "write-adr-from-decision",
         "write-design-doc",
-        "write-plan",
-        "write-tasks"
+        "write-plan"
       ],
       "mcp": [
         "codebase-memory",

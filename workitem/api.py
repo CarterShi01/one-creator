@@ -143,6 +143,11 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
         errors.append("context.root_ref must belong to project_ref")
     if ".." in context_ref.split("/"):
         errors.append("context.root_ref must not contain path traversal")
+    artifact_index_ref = document.get("artifact_index_ref") or ""
+    if artifact_index_ref and not artifact_index_ref.startswith(expected_repo_prefix):
+        errors.append("artifact_index_ref must belong to project_ref")
+    if ".." in artifact_index_ref.split("/"):
+        errors.append("artifact_index_ref must not contain path traversal")
 
     workflow_ref = policy.get("workflow_ref")
     if workflow_ref and workflow_refs is not None and workflow_ref not in set(workflow_refs):

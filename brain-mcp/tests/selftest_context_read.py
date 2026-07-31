@@ -13,36 +13,29 @@ import _paths  # noqa: F401,E402
 import _repo  # noqa: E402
 import context_reader  # noqa: E402
 from context_reader import ContextReader, ContextReadError  # noqa: E402
-from task_store import EXTENSION_URI  # noqa: E402
 
 
 def _boom():
     raise RuntimeError("carrier registry missing")
 
 
-class Scope:
-    visible_project_refs = frozenset({"project://public", "project://private"})
-
-
-class Runtime:
-    scope = Scope()
-
-    def get(self, task_id, include_artifacts=False):
-        if task_id != "task-1" or not include_artifacts:
-            raise KeyError(task_id)
+class WorkItems:
+    def get_by_id(self, workitem_id):
+        if workitem_id != "wi_public_1":
+            raise KeyError(workitem_id)
         return {
-            "id": task_id,
-            "metadata": {EXTENSION_URI: {"projectRef": "project://public"}},
-            "artifacts": [{
-                "artifactId": "report",
-                "name": "Report",
-                "parts": [
-                    {"text": "inline artifact body"},
-                    {"url": "repo://public/evidence.txt"},
-                    {"url": "https://example.invalid/external"},
-                ],
-            }],
+            "id": workitem_id,
+            "project_ref": "project://public",
+            "status": "accepted",
+            "artifact_index_ref": "repo://public/docs/work/wi_public_1-change/artifact-index.yaml",
         }
+
+
+class CrossProjectWorkItems(WorkItems):
+    def get_by_id(self, workitem_id):
+        item = super().get_by_id(workitem_id)
+        item["artifact_index_ref"] = "repo://private/docs/work/wi_public_1-change/artifact-index.yaml"
+        return item
 
 
 def main():
@@ -67,32 +60,56 @@ def main():
             stream.write("runlog body")
         with open(os.path.join(repo_root, "evidence.txt"), "w", encoding="utf-8") as stream:
             stream.write("repo artifact body")
+        index_dir = os.path.join(repo_root, "docs", "work", "wi_public_1-change")
+        os.makedirs(index_dir)
+        with open(os.path.join(index_dir, "artifact-index.yaml"), "w", encoding="utf-8") as stream:
+            stream.write(
+                "schema_version: 1\n"
+                "workitem_ref: workitem://public/wi_public_1\n"
+                "artifacts:\n"
+                "  - artifact_id: report\n"
+                "    title: Report\n"
+                "    producer_card_ref: kanban://public/41\n"
+                "    producer_role_ref: agent://dev\n"
+                "    refs:\n"
+                "      - repo://public/evidence.txt\n"
+                "      - https://example.invalid/external\n"
+                "      - records://run:public:41\n"
+                "    summary: accepted artifact\n"
+                "    verified_by_refs: [repo://public/evidence.txt]\n")
 
         declarations = {
             "public": {"exposure": "public"},
             "private": {"exposure": "private"},
         }
-        reader = ContextReader("founder", "cockpit", runtime=Runtime(), declarations=declarations,
+        reader = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                runlog_root=runlog_root, repo_root=repo_root)
         founder = reader.read([
-            "memory://project/public", "runlog://public/run-1", "artifact://task-1/report",
+            "memory://project/public", "runlog://public/run-1", "artifact://wi_public_1/report",
         ], audience="founder", byte_budget=2000)
         assert founder["ok"] and len(founder["items"]) == 3
         assert founder["items"][0]["content"] == "public memory body"
         assert founder["items"][1]["content"] == "runlog body"
         artifact = founder["items"][2]
-        assert "inline artifact body" in str(artifact["parts"])
         assert "repo artifact body" in str(artifact["parts"])
         assert artifact["unresolved_ref_count"] == 1
-        assert "https://example.invalid/external" not in str(artifact)
+        assert "https://example.invalid/external" in str(artifact)
+        assert artifact["workitem_ref"] == "workitem://public/wi_public_1"
+        assert artifact["content_type"] == "application/vnd.one-creator.artifact+json"
 
         partner = reader.read([
-            "memory://project/public", "memory://project/private", "artifact://task-1/report",
+            "memory://project/public", "memory://project/private", "artifact://wi_public_1/report",
         ], audience="partner", allowed_project_refs=["project://public", "project://private"],
             byte_budget=2000)
         assert partner["items"][0]["content"] == "public memory body"
         assert partner["items"][1]["error"] == "not_found"
         assert partner["items"][2]["project_ref"] == "project://public"
+        legacy = reader.read(["artifact://task-1/report"], audience="founder", byte_budget=2000)
+        assert legacy["items"][0]["error"] == "not_found"
+        cross_reader = ContextReader("founder", "cockpit", workitems=CrossProjectWorkItems(),
+                         declarations=declarations, runlog_root=runlog_root, repo_root=repo_root)
+        cross = cross_reader.read(["artifact://wi_public_1/report"], audience="founder", byte_budget=2000)
+        assert cross["items"][0]["error"] == "not_found"
 
         hidden = reader.read(["memory://project/public"], audience="partner",
                              allowed_project_refs=[], byte_budget=100)
@@ -101,7 +118,9 @@ def main():
         assert traversal["items"][0]["error"] == "not_found"
         truncated = reader.read(["memory://project/public"], audience="founder", byte_budget=6)
         assert truncated["items"][0]["truncated"] is True and truncated["bytes"] <= 6
-        print("PASS context_read memory/runlog/artifact scope and budgets")
+        source = open(context_reader.__file__, encoding="utf-8").read()
+        assert "task_runtime" not in source and "EXTENSION_URI" not in source
+        print("PASS context_read memory/runlog/WorkItem Artifact scope and budgets")
 
         # ── ADR 0080 C5:scheme 白名单来自 Context 承载注册表,不是本文件的 if/elif ──
         live = context_reader.registry_schemes()
@@ -124,7 +143,7 @@ def main():
         assert [item["error"] for item in unknown["items"]] == ["not_found", "not_found"]
 
         # 注册了但本 reader 没实现(status: planned 的承载)→ 同样 not_found,绝不炸
-        declared_only = ContextReader("founder", "cockpit", runtime=Runtime(), declarations=declarations,
+        declared_only = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                       runlog_root=runlog_root, repo_root=repo_root,
                                       carrier_schemes={"memory", "someday"})
         planned = declared_only.read(["someday://x", "memory://project/public"],
@@ -136,7 +155,7 @@ def main():
         original = _repo.context_api
         _repo.context_api = _boom
         try:
-            broken = ContextReader("founder", "cockpit", runtime=Runtime(), declarations=declarations,
+            broken = ContextReader("founder", "cockpit", workitems=WorkItems(), declarations=declarations,
                                    runlog_root=runlog_root, repo_root=repo_root)
             try:
                 broken.read(["memory://project/public"], audience="founder", byte_budget=500)

@@ -44,7 +44,7 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {"enum": ["global", "project", "task"]},
+          "items": {"enum": ["global", "project", "workitem", "task"]},
           "description": "作用域。"
         },
         "authority": {

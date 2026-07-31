@@ -11,8 +11,8 @@
 # 装两面一协议(ADR-0026 diff+integral 一对;ADR-0061 工作面):
 #   知识面(决策 diff)→ <项目>/<ADR目录>/{全部 *.schema.json, genres.yaml, adr-template.md, [seed], scripts/, README.md}
 #   知识面(设计 integral)→ <项目>/docs/design/{README.md 体系索引, design-chapter-template.md}
-#   工作面(ADR 0061)→ <项目>/<ADR目录>/templates/work/{spec,plan,tasks,report}.md(模板);
-#     docs/work/ 不预铺(同 research/product 纪律)——首个单元由 write-spec 按需建
+#   工作面(ADR 0081)→ <项目>/<ADR目录>/templates/work/{spec,plan,acceptance,report}.md + artifact-index.yaml;
+#     docs/work/ 不预铺——已有 WorkItem 由 create-workitem-context.py 按需物化 Project × WorkItem Context
 #   CI → <项目>/.github/workflows/adr-validate.yml(校验全部记录类,路径跟随,strict 可参数化)
 # 不覆盖已存在的 ADR / 设计索引;模板/schema/scripts/CI 幂等刷新。
 set -euo pipefail
@@ -45,11 +45,15 @@ cp "$OPS/validate-adr.py"            "$ADR/scripts/validate-adr.py"
 cp "$OPS/gen-adr-index.py"           "$ADR/scripts/gen-adr-index.py"
 cp "$OPS/gen-design-index.py"        "$ADR/scripts/gen-design-index.py"       # CI 引用(0057;曾漏拷)
 cp "$OPS/selftest_doc_lifecycle.py"  "$ADR/scripts/selftest_doc_lifecycle.py" # CI 引用(0057;曾漏拷)
+cp "$OPS/selftest_workitem_docs.py"  "$ADR/scripts/selftest_workitem_docs.py" # WorkItem 文档迁移红绿例
 cp "$OPS/gen-work-index.py"          "$ADR/scripts/gen-work-index.py"         # 工作面索引(ADR 0061)
+cp "$OPS/create-workitem-context.py" "$ADR/scripts/create-workitem-context.py" # WorkItem Context scaffold
 chmod +x "$ADR/scripts/"*.py
-# 工作面模板(ADR 0061;目录带 templates → validator 不扫;write-spec/plan/tasks/report skill 从这里复制)
+# 工作面模板(目录带 templates → validator 不扫;新路径不再分发 tasks.md)
 mkdir -p "$ADR/templates/work"
 cp "$TPL/work/"*.md "$ADR/templates/work/"
+cp "$TPL/work/"*.yaml "$ADR/templates/work/"
+rm -f "$ADR/templates/work/tasks.md"
 # CI:路径跟随 ADR/设计目录(默认 docs/adr + docs/design;项目自定义则替换);strict 参数化(默认宽松)
 sed "s#docs/adr#$ADR_REL#g; s#docs/design#$DESIGN_REL#g; s#__OC_STRICT__#${OC_STRICT:-0}#g" \
   "$CI/adr-validate.yml" > "$PROJ/.github/workflows/adr-validate.yml"
@@ -90,8 +94,10 @@ cat <<EOF
   调研(de-anchored 档案,present 时才校验 —— 不预铺空目录,涌现才有):
   · 出新调研 → 落 docs/research/(从 one-creator/context/materialize/templates/knowledge/research-doc.md 复制),首行必带去锚定 banner
   · schema: $ADR_REL/research-doc.schema.json(已装好,docs/research/ 一出现即生效)
-  工作面(ADR 0061,「一次改变的状态」;present 时才校验 —— 不预铺空目录):
-  · 多 session/多角色的卡 → write-spec 建 docs/work/<卡号>-<slug>/,模板在 $ADR_REL/templates/work/{spec,plan,tasks,report}.md
+  工作面(ADR 0081,Project × WorkItem 共享 Context;present 时才校验 —— 不预铺空目录):
+  · WorkItem 已创建 → $ADR_REL/scripts/create-workitem-context.py . workitem://<project>/<id> <slug>
+  · 目录 docs/work/<workitem-id>-<slug>/{context,outputs,reports}+artifact-index.yaml;模板在 $ADR_REL/templates/work/
+  · tasks.md 已退役;Task/DAG/Run 只在 Hermes Card/task_links/task_runs
   · 生命周期 draft→approved→in-progress→done→integrated;done 必带 harvest(积分边);integrated 滞留即红
   · 索引:gen-work-index.py docs/work(CI 守 diff);文种注册表 $ADR_REL/genres.yaml
   校验(同一道 CI 门,只守形):$ADR_REL/scripts/validate-adr.py(.github/workflows/adr-validate.yml,全部记录类;strict=${OC_STRICT:-0},存量清完后可改 1 收紧)

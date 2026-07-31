@@ -385,7 +385,10 @@ services:
       - ./goal:/one-creator/goal:ro               # 同上
       - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
       - ./team:/one-creator/team:ro               # slice 4:roster/治理(只读)
+      - ./context:/one-creator/context:ro         # Context carrier registry + contract
       - ./workitem:/one-creator/workitem:ro       # ADR 0081 WorkItem contract;实例写 hermes-home/projects
+      - ./docs:/one-creator/docs:ro               # one-creator 自身 WorkItem Context/Artifact Index
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # WorkItem Context/Artifact 正文只读
       - ./task:/one-creator/task:ro               # P1 Task protocol public API
       - ./notebook:/notebook:ro                   # notebook 知识库召回(只读)
       - hermes-agent-src:/opt/hermes
@@ -461,7 +464,10 @@ services:
       - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml
       - ./hermes-home:/home/hermes/.hermes        # RW:plan_commit 落卡 / claim / complete 写库
       - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
+      - ./context:/one-creator/context:ro         # Context carrier registry + contract
       - ./workitem:/one-creator/workitem:ro       # WorkItem contract;业务实例写 hermes-home/projects
+      - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
       - ./task:/one-creator/task:ro               # P1 Task protocol public API
       - ./notebook:/notebook:ro
       - hermes-agent-src:/opt/hermes
@@ -507,7 +513,10 @@ services:
       - ./goal:/one-creator/goal
       - ./hermes-home:/home/hermes/.hermes
       - ./team:/one-creator/team
+      - ./context:/one-creator/context:ro
       - ./workitem:/one-creator/workitem:ro
+      - ./docs:/one-creator/docs:ro
+      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
       - ./task:/one-creator/task:ro
       - ./notebook:/notebook:ro
       - hermes-agent-src:/opt/hermes

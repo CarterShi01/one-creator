@@ -168,7 +168,7 @@ resources:
     hand: '*'
     project: '*'
     division: product
-  description: 开工作单元并写 spec(要做什么·验收判据):多 session/多角色接力的卡建 docs/work/<卡号>-<slug>/,用户故事独立可测 + FR/SC + prd_ref 产品锚。pm 拥有(ADR 0061 工作面)。
+  description: 为已有 WorkItem 物化 Project × WorkItem Context 并写 context/spec.md:用户故事独立可测 + FR/SC + prd_ref 产品锚。pm 拥有(ADR 0081)。
   metadata:
     provenance: {derived_from: spec-kit, via: repo-learn}
 - name: write-plan
@@ -180,15 +180,6 @@ resources:
   description: 给 approved 的 spec 写技术方案 plan.md:技术上下文、红线核对(CLAUDE.md/design canon/ADR)、结构决策真实路径、取舍与复杂度论证。architect 拥有(ADR 0061 工作面)。
   metadata:
     provenance: {derived_from: spec-kit, via: repo-learn}
-- name: write-tasks
-  labels:
-    kind: skill
-    hand: '*'
-    project: '*'
-    division: engineering
-  description: 把 spec+plan 拆成 tasks.md(按故事分组 + 每故事内嵌自足上下文切片,BMAD story 契约):执行手只读 tasks 就能干活;完成记录由执行手回填。architect 拥有(ADR 0061 工作面)。
-  metadata:
-    provenance: {derived_from: bmad, via: repo-learn}
 - name: write-report
   labels:
     kind: skill
@@ -203,7 +194,7 @@ resources:
     project: '*'
     tier: 0
     tags: [system]
-  description: 文档协议读面纪律(tier:0 共享货架,所有手所有项目地板):两面一协议心智模型、领卡跟 artifact 指针读 tasks 内嵌上下文、frontmatter 速查、单写者、积分边、自检命令(ADR 0061)。
+  description: 文档协议读面纪律(tier:0):按 Card brief 中的 WorkItem/context refs 读取共享 Context,区分 Hermes 执行状态与 git 正文,遵守单写者/积分边(ADR 0081)。
 - name: learn-from-spec-kit
   labels:
     kind: skill

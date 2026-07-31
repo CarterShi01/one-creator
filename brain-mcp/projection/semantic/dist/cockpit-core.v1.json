@@ -462,28 +462,30 @@
       "id": "concept.memory.artifact",
       "implementation_status": "verified",
       "kind": "concept",
-      "last_reconciled": "2026-07-29",
-      "meaning": "A2A Task 的输出对象，可包含名称、描述、metadata 与多个内容 Part；Bot 可在运行时按授权解析 Part 正文。",
+      "last_reconciled": "2026-07-31",
+      "meaning": "`artifact://<workitem-id>/<artifact-id>` 先经 WorkItem Store 定位 Project 与 Artifact Index，再按接收者权限展开 repo/memory 引用；https 只返回引用。",
       "not": [
         "不是 Record；Record 只索引 Artifact ref，不复制内容。",
-        "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。"
+        "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。",
+        "不是 Hermes attachment；运行附件只有显式进入 Artifact Index 才成为正式 Artifact。"
       ],
       "relations": {
         "indexed_by": [
           "concept.task.record"
         ],
         "produced_by": [
-          "concept.task.task"
+          "concept.task.hermes-card"
         ]
       },
       "schema_version": 1,
       "source_refs": [
-        "docs/design/task-plane.md",
-        "brain-mcp/native/task/task_store.py"
+        "docs/design/workitem-execution.md",
+        "workitem/core/artifact-index.schema.json",
+        "brain-mcp/native/context/context_reader.py"
       ],
-      "summary": "Task 交付的命名结果与证据集合；Task Store 默认保存 URL/ref Part，正文由引用指向的 authority 持有。",
+      "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "tags": [
-        "a2a",
+        "workitem",
         "output",
         "evidence"
       ],
@@ -1314,9 +1316,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "1842b0e735f8823dc148343393733e19010cc55473f1fe4f9bc4c4c41e534af7",
+  "content_sha256": "46e7aaa22ee6ad9fc8fe06ca63543fef249d119dd5ca867d052289fa6d1a5da1",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:1842b0e735f8823dc148343393733e19010cc55473f1fe4f9bc4c4c41e534af7"
+  "source_revision": "sha256:46e7aaa22ee6ad9fc8fe06ca63543fef249d119dd5ca867d052289fa6d1a5da1"
 }

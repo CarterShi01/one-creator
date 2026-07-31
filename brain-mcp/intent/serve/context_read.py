@@ -19,7 +19,7 @@ def register(mcp, *, io, principal, role, reader=None):
     async def context_read(refs: List[str], audience: str,
                            allowed_project_refs: Optional[List[str]] = None,
                            byte_budget: int = 12000) -> dict:
-        """Read authorized Memory/runlog/Artifact bodies by stable semantic refs.
+        """Read authorized Memory/runlog/repo/WorkItem Artifact bodies by semantic refs.
         Cockpit-only:audience/project refs are delegated by the authenticated Panel.
         No file paths or arbitrary URLs are accepted. Brain intersects Partner access with
         public project declarations and object authority; absent and unauthorized refs both return not_found."""

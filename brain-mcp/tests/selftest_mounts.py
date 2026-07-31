@@ -138,6 +138,18 @@ def service_environment(svc, doc):
     return result
 
 
+def workspace_mount(svc, doc):
+    spec = (doc.get("services") or {}).get(svc) or {}
+    for value in spec.get("volumes") or []:
+        if not isinstance(value, str):
+            continue
+        parts = value.rsplit(":", 2)
+        if len(parts) >= 2 and parts[1] == "/workspace":
+            options = parts[2].split(",") if len(parts) > 2 else []
+            return {"ro": "ro" in options, "raw": value}
+    return None
+
+
 def main():
     with open(COMPOSE, encoding="utf-8") as f:
         doc = yaml.safe_load(f)
@@ -147,7 +159,9 @@ def main():
 
     for svc in SERVICES:
         mounts = service_mounts(svc, doc)
-        check(f"[{svc}] 服务存在且有挂进 /one-creator 的卷", bool(mounts), f"{sorted(mounts)}")
+        check(f"[{svc}] 服务存在且 Project workspace 只读",
+              bool(mounts) and bool(workspace_mount(svc, doc)) and workspace_mount(svc, doc)["ro"],
+              f"mounts={sorted(mounts)} workspace={workspace_mount(svc, doc)}")
 
         missing = {
             d: sorted(srcs) for d, srcs in sorted(refs.items())
@@ -173,9 +187,10 @@ def main():
 
     for svc in SERVICES:
         mounts = service_mounts(svc, doc)
-        check(f"[{svc}] WorkItem contract 只读挂载",
-              "workitem" in mounts and mounts["workitem"]["ro"],
-              (mounts.get("workitem") or {}).get("raw", "未挂载"))
+        required = ("context", "workitem", "docs")
+        check(f"[{svc}] Context/WorkItem/docs contracts 只读挂载",
+              all(name in mounts and mounts[name]["ro"] for name in required),
+              str({name: (mounts.get(name) or {}).get("raw", "未挂载") for name in required}))
 
     thin_backends = service_environment("brain-mcp", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
     check("[brain-mcp] thin 面未启 backend 写路径", TASK_BACKEND_REF not in thin_backends)

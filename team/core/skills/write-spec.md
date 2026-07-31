@@ -1,6 +1,6 @@
 ---
 name: write-spec
-description: 开一个工作单元并写 spec(要做什么·验收判据):当一张卡预估多 session 或多角色接力时,建 docs/work/<卡号>-<slug>/ 并产出 spec.md(用户故事独立可测 + FR/SC + prd_ref 产品锚)。pm 拥有。写"做什么",不写"怎么实现"(那是 write-plan)。
+description: 为已有 WorkItem 物化共享 Context 并写 context/spec.md(要做什么·验收判据):Project × WorkItem 是最小持久粒度。pm 拥有;写"做什么",不写"怎么实现"。
 version: 1.0.0
 license: MIT
 metadata:
@@ -12,21 +12,21 @@ metadata:
 # write-spec(工作单元的出生 + 要做什么)
 
 ## 何时用
-- 卡预估**多 session 或多角色接力** → 必开工作单元(单 session 小卡豁免,用卡内 handoff 即可,ADR 0061 出生阈值);
-- 需求变更 → 回来改 spec(单写者 = pm),不在 plan/tasks 里改需求。
+- WorkItem 需要跨 Task/时间/人审共享的业务 Context → 按 manifest 的 `context.root_ref` 物化目录并写 spec;
+- 需求变更 → 回来改 spec(单写者 = pm),不在 plan 或 Hermes Card 里改业务需求。
 
 ## 步骤
-1. **查户口(一卡一套,不许第二套)**:看 `docs/work/README.md` 索引 + `ls docs/work/` ——该卡已有单元 → 就地更新它的 spec,不新开。
-2. **建单元**:`mkdir docs/work/<卡号>-<slug>` (目录名前缀必须 = frontmatter `card`,validator 警戒);从 records 标准 `templates/work/spec.md` 复制(项目内以 install-context 装载位置为准;OC 仓在 `context/materialize/templates/work/`)。
+1. **查 WorkItem**:从 root Card brief/调用参数取得完整 `workitem://<project>/<id>` 与 manifest `context.root_ref`;没有 WorkItem 不得拿 Card 号临时造目录。
+2. **建 Context**:`python3 docs/adr/scripts/create-workitem-context.py . <workitem-ref> <slug>`;幂等创建 `docs/work/<workitem-id>-<slug>/{context,outputs,reports}`,不覆盖已有正文。此时不伪造空 Artifact Index；第一个正式 Artifact 出现后由 coordinator/最终验收 Card 从模板创建。
 3. **先钉产品锚(`prd_ref`,0061 强制边)**:本次改变服务于 `docs/product/` 哪条?
    - 有 → 填 `prd_ref: ["P-NNNN"]`;
    - 没有但该有 → **先跑 write-prd 立 PRD** 再回来;
    - 确实无从锚(product 根未出生期)→ 显式留空 `prd_ref: []`,认领 validator 的 warn,别编造。
-4. **填 frontmatter**:`doc: spec / title / status: draft / owner: pm / card / summary`(合 work-doc.schema;文种必须在 genres.yaml 册上)。
+4. **填 frontmatter**:`doc: spec / title / status: draft / owner: pm / workitem_ref / summary`(合 work-doc.schema;文种必须在 genres.yaml 册上)。
 5. **写正文**(照模板):用户故事按 P1/P2 排、**每个独立可测**(只做 P1 也是可用最小增量)、验收 Given/When/Then;FR-NNN 需求 + SC-NNN 可度量成功判据;**范围外**明确写;**不确定的别编造**,标 `[待澄清: …]`。
-6. **自检**:`python3 docs/adr/scripts/validate-adr.py docs/adr` + `gen-work-index.py docs/work`(索引 CI 守 diff);创始人/发卡人批 → `status: approved`,卡上带 artifact 指针。
+6. **自检**:`python3 docs/adr/scripts/validate-adr.py docs/adr` + `gen-work-index.py docs/work`(索引 CI 守 diff);审批后 `status: approved`,root/child Card 只携自足 brief 与 context refs。
 
 ## 纪律
-- spec 是**题的工作面投影**:写什么/为谁/怎么算成——**不写技术方案**(plan)、不写任务拆分(tasks)。
+- spec 是**题的工作面投影**:写什么/为谁/怎么算成——**不写技术方案**(plan)、不写 Task/DAG(Hermes authority)。
 - 单写者 = pm:别的角色对 spec 的意见走卡评论/report,不直改。
 - 生命周期与积分边纪律见 records-protocol(公共地板)。

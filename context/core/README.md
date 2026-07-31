@@ -45,7 +45,7 @@ context/
     knowledge/design-index.md  ← docs/design/README.md 体系索引种子(ADR-0026)
     knowledge/design-chapter.md← 新设计章节从它复制(install 落为 design-chapter-template.md)
     knowledge/research-doc.md  ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
-    work/{spec,plan,tasks,report}.md ← 工作面四模板(ADR-0061;tasks 内嵌 BMAD story 契约)
+    work/{spec,plan,acceptance,report}.md + artifact-index.yaml ← WorkItem Context 模板(ADR 0081)
   materialize/install/
     install-context.sh         ← 装进项目 repo(单向 context/ → 项目;scaffold docs/adr/ + docs/design/)
     install-records.sh         ← 旧名转发壳(过渡期)
@@ -53,7 +53,9 @@ context/
   context-ops/
     validate-adr.py            ← 校验全部记录类 frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在 + 调研档 banner + 工作面六条
     gen-{adr,design,work}-index.py ← 生成三份索引(产品/调研人工精选,不生成)
+    create-workitem-context.py ← 从已存在的 workitem:// ref 幂等物化共享 Context 目录
     selftest_doc_lifecycle.py  ← 生命周期规则红绿例
+    selftest_workitem_docs.py  ← WorkItem ref/legacy card/tasks 退役/嵌套索引/scaffold 红绿例
   reference/README.md          ← vendored 开源参考(借心智)
   reference/skills/            ← vendored 业界 ADR/PRD 写作 skill(write-prd/write-adr 蓝本)
 ```

@@ -43,7 +43,7 @@ python brain-mcp/projection/semantic/compiler/inventory.py --cockpit-root ../oc-
 | `concept.infra.hand` | concept | 某个 Engine 在某台 Machine 上可实际执行的具体席位；TaskAttempt 可记录 handRef 以说明工作在哪里完成。 | verified | deployed |
 | `concept.infra.infra` | concept | 系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。 | verified | deployed |
 | `concept.infra.machine` | concept | 可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。 | verified | deployed |
-| `concept.memory.artifact` | concept | Task 交付的命名结果与证据集合；Task Store 默认保存 URL/ref Part，正文由引用指向的 authority 持有。 | verified | unknown |
+| `concept.memory.artifact` | concept | WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。 | verified | unknown |
 | `concept.memory.memory` | concept | 为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。 | verified | deployed |
 | `concept.memory.runlog` | concept | 对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。 | designed | not_deployed |
 | `concept.project.project` | concept | 有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Task 列表。 | verified | deployed |

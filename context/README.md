@@ -20,10 +20,10 @@
 |---|---|
 | `core/carriers.yaml` | ★ **承载注册表** —— 承载的出生控制 + `context_read` 合法 scheme 的单一真相源 |
 | `core/carriers.schema.json` | 上表的形检(闭集枚举 + `additionalProperties:false`) |
-| `core/genres.yaml` · `core/*.schema.json` | records 承载的文种注册表与六份 frontmatter schema(ADR 0057/0061,规则零改动) |
+| `core/genres.yaml` · `core/*.schema.json` | records 承载的文种注册表与 frontmatter schema；工作面以 `workitem_ref` 为键 |
 | `materialize/` | 分发与生成:`templates/{knowledge,work}/` · `install/install-context.sh` · `ci/adr-validate.yml` · `compile/gen-contracts.py` |
 | `.gen/context-protocol.v1.json` | 给 oc-cockpit 消费的**生成契约**(构造式白名单 + `contractSha256`);不手编 |
-| `context-ops/` | 验收:`validate-adr.py` · `gen-{adr,design,work}-index.py` · `selftest_doc_lifecycle.py` · `validate_carriers.py` |
+| `context-ops/` | 验收/物化:`validate-adr.py` · `gen-{adr,design,work}-index.py` · `create-workitem-context.py` · selftests |
 | `reference/` | 上游 miner(spec-kit / bmad 镜像 + `sources.yaml` + `sync-source.sh`) |
 | `api.py` | **唯一读门**(声明侧):`carriers()` · `read_schemes()` · `carrier_for_scheme()` · `planned_carriers()` · `validation_errors()` |
 
@@ -38,7 +38,7 @@
 | carrier | 方向 | 住哪 | scheme | 状态 |
 |---|---|---|---|---|
 | `records` | sideways 给同期其他手 | 各项目 `docs/**` | `repo://` | ✅ |
-| `artifact` | sideways | Task Store + 外部引用 | `artifact://` | ✅ |
+| `artifact` | sideways | WorkItem `artifact-index.yaml` + 外部引用 | `artifact://` | ✅ |
 | `memory` | downward 给未来编译 | `hermes-home/memories/` | `memory://` | ✅ |
 | `runlog` | downward | (拟)`memories/runlogs/` | `runlog://` | 🚧 **planned** |
 | `semantic` | inward 系统自描述 | `brain-mcp/projection/semantic/` | — | ✅ |

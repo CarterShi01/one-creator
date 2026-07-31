@@ -11,24 +11,25 @@ be indistinguishable (ADR 0078).
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 from pathlib import Path
 from urllib.parse import urlparse
 
+import yaml
+
 import _repo
 import memory_tools as memory
 import projects_registry as projects
-import task_runtime
-from task_store import EXTENSION_URI
+from workitem_store import WorkItemStore
 
 
 MAX_REFS = 8
 MAX_BUDGET = 24_000
 DEFAULT_BUDGET = 12_000
 _SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
-_ARTIFACT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,159}$")
+_WORKITEM_ID = re.compile(r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
+_ARTIFACT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 _ENTRY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~/-]{0,239}$")
 
 
@@ -74,11 +75,11 @@ def _safe_file(root, relative):
 
 
 class ContextReader:
-    def __init__(self, principal, role, *, runtime=None, declarations=None,
+    def __init__(self, principal, role, *, workitems=None, declarations=None,
                  runlog_root=None, repo_root=None, carrier_schemes=None):
         self.principal = str(principal or "").strip().lower()
         self.role = str(role or "").strip().lower()
-        self.runtime = runtime
+        self.workitems = workitems
         self.declarations = declarations if declarations is not None else projects.declarations()
         home = os.environ.get("HERMES_HOME") or "~/workspace/one-creator/hermes-home"
         self.runlog_root = os.path.abspath(os.path.expanduser(
@@ -92,10 +93,10 @@ class ContextReader:
             self._carrier_schemes = registry_schemes()
         return self._carrier_schemes
 
-    def _runtime(self):
-        if self.runtime is None:
-            self.runtime = task_runtime.TaskRuntime.from_identity(self.principal, self.role)
-        return self.runtime
+    def _workitems(self):
+        if self.workitems is None:
+            self.workitems = WorkItemStore()
+        return self.workitems
 
     def _visible_projects(self, audience, allowed_project_refs):
         requested = {_project_slug(value) for value in (allowed_project_refs or [])}
@@ -104,8 +105,7 @@ class ContextReader:
             public = {slug for slug, record in self.declarations.items()
                       if record.get("exposure") == "public"}
             return public & requested
-        runtime = self._runtime()
-        scoped = {_project_slug(value) for value in runtime.scope.visible_project_refs}
+        scoped = set(self.declarations)
         if requested:
             scoped &= requested
         return scoped
@@ -163,11 +163,12 @@ class ContextReader:
                         "truncated": truncated, "bytes": used}
         return self._not_found(ref)
 
-    def _repo_part(self, url, visible, budget):
+    def _repo_path(self, url, visible):
         parsed = urlparse(url)
         slug = parsed.netloc
         relative = parsed.path.lstrip("/")
-        if not _SLUG.fullmatch(slug or "") or slug not in visible or not relative:
+        if (not _SLUG.fullmatch(slug or "") or slug not in visible or not relative
+                or parsed.query or parsed.fragment):
             return None
         if slug == "one-creator":
             root = self.repo_root
@@ -181,6 +182,12 @@ class ContextReader:
         except ContextReadError:
             return None
         if not path.is_file():
+            return None
+        return path
+
+    def _repo_part(self, url, visible, budget):
+        path = self._repo_path(url, visible)
+        if path is None:
             return None
         try:
             content = path.read_text(encoding="utf-8")
@@ -205,62 +212,79 @@ class ContextReader:
                 "truncated": resolved["truncated"], "bytes": resolved["bytes"]}
 
     def _artifact(self, ref, parsed, visible, budget, audience):
-        task_id = parsed.netloc
+        workitem_id = parsed.netloc
         artifact_id = parsed.path.lstrip("/")
-        if not _ARTIFACT_ID.fullmatch(task_id or "") or not _ARTIFACT_ID.fullmatch(artifact_id or ""):
+        if (not _WORKITEM_ID.fullmatch(workitem_id or "")
+                or not _ARTIFACT_ID.fullmatch(artifact_id or "")):
             return self._not_found(ref)
         try:
-            task = self._runtime().get(task_id, include_artifacts=True)
+            workitem = self._workitems().get_by_id(workitem_id)
         except Exception:  # authority intentionally hides absence vs denial
             return self._not_found(ref)
-        extension = (task.get("metadata") or {}).get(EXTENSION_URI) or {}
-        project_ref = extension.get("projectRef")
+        project_ref = workitem.get("project_ref")
         slug = _project_slug(project_ref)
-        if slug not in visible:
+        if slug not in visible or workitem.get("status") != "accepted":
             return self._not_found(ref)
-        artifact = next((item for item in task.get("artifacts") or []
-                         if item.get("artifactId") == artifact_id), None)
+        index_ref = workitem.get("artifact_index_ref")
+        if not isinstance(index_ref, str) or not index_ref.startswith("repo://%s/" % slug):
+            return self._not_found(ref)
+        index_path = self._repo_path(index_ref, visible)
+        if index_path is None:
+            return self._not_found(ref)
+        try:
+            index = yaml.safe_load(index_path.read_text(encoding="utf-8")) or {}
+            if _repo.workitem_api().artifact_index_errors(index):
+                return self._not_found(ref)
+        except (OSError, UnicodeError, yaml.YAMLError, AttributeError):
+            return self._not_found(ref)
+        workitem_ref = "workitem://%s/%s" % (slug, workitem_id)
+        if index.get("workitem_ref") != workitem_ref:
+            return self._not_found(ref)
+        artifact = next((item for item in index.get("artifacts") or []
+                         if item.get("artifact_id") == artifact_id), None)
         if artifact is None:
             return self._not_found(ref)
         chunks = []
-        unresolved_count = 0
+        refs = list(artifact.get("refs") or [])
+        unresolved_count = max(0, len(refs) - MAX_REFS)
         used = 0
         truncated = False
-        for part in artifact.get("parts") or []:
+        for url in refs[:MAX_REFS]:
             remaining = budget - used
             if remaining <= 0:
                 truncated = True
                 break
             content = None
             content_type = "text/plain"
-            if isinstance(part.get("text"), str):
-                content = part["text"]
-            elif "raw" in part or "data" in part:
-                content = json.dumps(part.get("raw", part.get("data")), ensure_ascii=False)
-                content_type = "application/json"
-            elif isinstance(part.get("url"), str):
-                url = part["url"]
-                scheme = urlparse(url).scheme
-                if scheme == "repo":
-                    resolved = self._repo_part(url, visible, remaining)
-                    if resolved:
-                        content = resolved["content"]
-                        content_type = resolved["content_type"]
-                elif scheme == "memory":
-                    resolved = self._memory(url, urlparse(url), visible, remaining, audience)
-                    if not resolved.get("error"):
-                        content = resolved["content"]
-                        content_type = resolved["content_type"]
-                if content is None:
-                    unresolved_count += 1
+            scheme = urlparse(url).scheme
+            if scheme == "repo":
+                resolved = self._repo_part(url, visible, remaining)
+                if resolved:
+                    content = resolved["content"]
+                    content_type = resolved["content_type"]
+            elif scheme == "memory":
+                resolved = self._memory(url, urlparse(url), visible, remaining, audience)
+                if not resolved.get("error"):
+                    content = resolved["content"]
+                    content_type = resolved["content_type"]
+            elif scheme == "https":
+                chunks.append({"content_type": "text/uri-list", "ref": url})
+                continue
             if content is not None:
                 text, cut, size = _trim(content, remaining)
-                chunks.append({"content_type": content_type, "content": text})
+                chunks.append({"content_type": content_type, "content": text, "ref": url})
                 used += size
                 truncated = truncated or cut
-        return {"ref": ref, "project_ref": project_ref, "content_type": "application/a2a-artifact+json",
-                "name": artifact.get("name"), "description": artifact.get("description"),
-            "parts": chunks, "unresolved_ref_count": unresolved_count,
+            else:
+                unresolved_count += 1
+        return {"ref": ref, "workitem_ref": workitem_ref, "project_ref": project_ref,
+                "content_type": "application/vnd.one-creator.artifact+json",
+                "artifact_id": artifact.get("artifact_id"), "title": artifact.get("title"),
+                "summary": artifact.get("summary"),
+                "producer_card_ref": artifact.get("producer_card_ref"),
+                "producer_role_ref": artifact.get("producer_role_ref"),
+                "verified_by_refs": list(artifact.get("verified_by_refs") or []),
+                "parts": chunks, "unresolved_ref_count": unresolved_count,
                 "truncated": truncated, "bytes": used}
 
     def read(self, refs, *, audience="founder", allowed_project_refs=None,

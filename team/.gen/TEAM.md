@@ -1,6 +1,6 @@
 # TEAM — 一人公司创业团队全景(★生成★,勿手编;改 roster.yaml 后跑 materialize/compile/views/gen-team.sh)
 
-**38 个 agent 角色 · 13 个 division**。元数据真相源=`core/roster.yaml`;身份=`core/roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`core/resources.yaml`;安装=`materialize/install/install-team.sh`(team→hermes-home,单向)。
+**39 个 agent 角色 · 13 个 division**。元数据真相源=`core/roster.yaml`;身份=`core/roles/<role>.md`;路由=`docs/routing.md`;手层=`docs/HANDS.md`+`core/resources.yaml`;安装=`materialize/install/install-team.sh`(team→hermes-home,单向)。
 
 > 手: hermes=脑原生 · claude-code · codex。
 
@@ -17,7 +17,7 @@
 
 | 角色 | 干什么 | skills | tools/MCP | 手 | 编排 |
 |---|---|---|---|---|---|
-| architect | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | architecture-review-rubric, diagramming, learn-from-bmad, learn-from-spec-kit, mcp-builder, software-development, write-adr-from-decision, write-design-doc, write-plan, write-tasks | mcp:codebase-memory, mcp:context7, mcp:serena | claude-code |  |
+| architect | 系统架构师:选型、接口契约、技术路线、架构评审;【交付物】设计文档 / 接口契约 / 技术路线 / 架构评审;【不做】写实现 / 写测试 / merge | architecture-review-rubric, diagramming, learn-from-bmad, learn-from-spec-kit, mcp-builder, software-development, write-adr-from-decision, write-design-doc, write-plan | mcp:codebase-memory, mcp:context7, mcp:serena | claude-code |  |
 | code-reviewer | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试;【交付物】独立评审结论;【不做】评审自己写的 / 改实现 / merge | github, software-development, write-report | mcp:codebase-memory, mcp:context7, mcp:github-mcp, mcp:serena | claude-code |  |
 | code-reviewer-codex | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge | github, software-development | mcp:a-browser, mcp:a-cu, mcp:a-win, mcp:context7 | codex |  |
 | dev | 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试 / 改接口契约 / merge / 部署 | autonomous-ai-agents, software-development, writing-plans | mcp:codebase-memory, mcp:context7, mcp:github-mcp, mcp:serena | claude-code |  |
@@ -92,6 +92,7 @@
 |---|---|---|---|---|---|
 | ambient-officer | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产出结合 ambient 的建议/提醒/规划应对提案。消费=直接读文件,与文件同机、无端点无 MCP。【交付物】结合 ambient 的规划应对提案报告。【不做】不改世界 / 不改声明文件 / 不绕门对外发,只读与提案、人决策门。 | research |  | hermes |  |
 | info-interaction-officer | 信息交互官:大脑里专管与外部世界信息交互(IM 进出/信息流读)的 persona,所有触发型事件(飞书来消息/RSS新条目/SaaS webhook)汇此决策。甄别(值不值·谁发·什么类型)→路由(闲聊直答/内容素材调 oc-content-intel 出评估报告落 notebook/开放任务 decompose 落卡)→经原生 adapter 回原群原线程→归档。对外发布经脑(RBAC 门)。作为 gateway active profile 接飞书消息(ADR-0044)。【交付物】对外回复+OC可借鉴评估报告+归档决策。【不做】不做内部编排(kanban dispatcher 的活)、不替手执行、不绕门自行对外发。 |  | mcp:lark, mcp:notion, mcp:oc-workflows | hermes |  |
+| infra-manager | 基础设施管理者(Infra 全生命链路唯一对话入口):盘点 Machine/Hand/Component → 改 infra/core 声明 → 校验 schema/跨引用 → 更新全景 → doctor/恢复建议;【交付物】Infra as-code 变更 + 校验/体检报告 + 恢复路径;【不做】管理 Team Agent/Engine(team-builder 的活)/ 干业务任务 / 未经明确要求执行 up·deploy·恢复·push / 写入凭证与私有地址 | infra-ops-lifecycle |  | hermes |  |
 | mcp-canary | 接线验证件(throwaway,验完删):绑私域 Dify canary MCP,验 L3 承载机 → agentgateway 端到端接线;不干业务活。 |  | mcp:dify-canary | claude-code |  |
 | oc-revolution | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。 | research, software-development, write-adr-from-decision |  | hermes |  |
 | personal-assistant | 个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge | ticnote-api |  | hermes |  |

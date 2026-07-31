@@ -57,7 +57,6 @@ roles:
   - {skill: write-adr-from-decision}
   - {skill: write-design-doc}
   - {skill: write-plan}                   # ADR 0061 工作面:plan.md owner
-  - {skill: write-tasks}                  # ADR 0061 工作面:tasks.md owner(story 契约)
   - {skill: learn-from-spec-kit}          # records 面 miner:文档标准上游挖矿(ADR 0061 ⑥,标准维护者持有)
   - {skill: learn-from-bmad}              # records 面 miner:story 契约/阶段门想法(ADR 0061 ⑥)
   - {skill: mcp-builder}                  # P1:MCP 契约设计方法论(OC 护城河)

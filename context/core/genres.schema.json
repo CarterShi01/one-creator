@@ -25,7 +25,7 @@
           },
           "dir": {
             "type": ["string", "null"],
-            "description": "住哪(项目内相对路径;<unit> 占位 = docs/work/<卡号>-<slug>/)。"
+            "description": "住哪(项目内相对路径;<unit> 占位 = docs/work/<workitem-id>-<slug>/)。"
           },
           "template": {
             "type": ["string", "null"],

@@ -26,7 +26,9 @@ jobs:
           OC_DOC_LIFECYCLE_STRICT: "__OC_STRICT__"
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
       - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn / 工作面 红绿例)
-        run: python3 docs/adr/scripts/selftest_doc_lifecycle.py
+        run: |
+          python3 docs/adr/scripts/selftest_doc_lifecycle.py
+          python3 docs/adr/scripts/selftest_workitem_docs.py
       - name: 生成物 in sync(ADR 索引+横幅 · 设计索引 · 顶层索引 · 工作面索引;皆应已提交)
         run: |
           python3 docs/adr/scripts/gen-adr-index.py docs/adr

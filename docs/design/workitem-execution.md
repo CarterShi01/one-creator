@@ -143,7 +143,7 @@ Role/Hand 和异常摘要。Hermes WebUI 展示和操作 Card、DAG、Run、reas
 | W0 决策/canon | dev-complete；core deploy preflight 待跑 Task Store 只读取证 |
 | W1 WorkItem contract/store | dev-complete |
 | W2 WorkItem MCP/root Card | dev-complete；core deploy preflight 待跑真实 Hermes runtime |
-| W3 Context/Artifact | not-started |
+| W3 Context/Artifact | dev-complete；core deploy preflight 待读真实 workspace/Artifact |
 | W4 Workflow | not-started |
 | W5 Cockpit | not-started |
 | W6 删除本地 A2A Task Plane | not-started |

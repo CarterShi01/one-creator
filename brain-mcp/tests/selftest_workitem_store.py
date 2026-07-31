@@ -15,7 +15,7 @@ BRAIN = os.path.dirname(HERE)
 REPO = os.path.dirname(BRAIN)
 sys.path.insert(0, BRAIN)
 import _paths  # noqa: F401,E402
-from workitem_errors import WorkItemConflict  # noqa: E402
+from workitem_errors import WorkItemConflict, WorkItemCorrupt  # noqa: E402
 from workitem_store import WorkItemStore  # noqa: E402
 
 
@@ -33,6 +33,7 @@ def main():
         ref = "workitem://one-creator/%s" % item["id"]
         created = store.create(item)
         assert created == item and store.get(ref) == item
+        assert store.get_by_id(item["id"]) == item
         try:
             store.create(item)
             raise AssertionError("duplicate create must conflict")
@@ -87,6 +88,17 @@ def main():
         listed = WorkItemStore(root=root).list("project://one-creator")
         assert len(listed["items"]) == 1 and len(listed["errors"]) == 1
         assert WorkItemStore(root=root).get(ref)["revision"] == 3
+
+        duplicate = copy.deepcopy(item)
+        duplicate["project_ref"] = "project://other"
+        duplicate["context"]["root_ref"] = "repo://other/docs/work/%s-test" % item["id"]
+        duplicate["runtime"]["board_ref"] = "kanban://other"
+        store.create(duplicate)
+        try:
+            store.get_by_id(item["id"])
+            raise AssertionError("global WorkItem id collision must fail closed")
+        except WorkItemCorrupt:
+            pass
         assert not [name for name in os.listdir(os.path.dirname(corrupt_path))
                     if name.startswith(".workitem-")]
         print("PASS WorkItemStore atomic create/CAS/restart/corruption isolation")

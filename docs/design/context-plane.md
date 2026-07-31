@@ -5,14 +5,14 @@ status: current
 summary: "Context 是横切面不是海拔:五域回答『工作怎么分配』,Context 回答『每一层的上下文用什么承载、按什么规矩流动』;carriers.yaml 是承载的出生控制与 context_read 合法 scheme 的单一真相源;context/ 只装声明,实例留项目、运行态留 brain-mcp"
 canon: context
 adrs: ["0081", "0080", "0061", "0057", "0049"]
-last_reconciled: "2026-07-30"
+last_reconciled: "2026-07-31"
 ---
 
 # Context 平面(context-plane)
 
-> **ADR 0081 迁移边界:**持久 Context 的最小业务粒度收口到 Project × WorkItem；Role/Hand 间执行
-> 交接继续复用 Hermes worker context。`artifact` carrier 将在 W3 从 Brain Task Store 迁到 WorkItem
-> Artifact Index；迁移完成前下文 §2/§5 的旧 artifact authority 只描述现有代码，不得扩建。
+> **ADR 0081 当前边界:**持久 Context 的最小业务粒度是 Project × WorkItem；Role/Hand 间执行交接
+> 复用 Hermes worker context。`artifact` carrier 已由 WorkItem Artifact Index 持有，Brain Task Store
+> 不再是 ContextReader 的依赖。
 >
 > **本章 = OC 上下文体系的单一真相源。** 想知道「上下文有哪几种承载、各自住哪、谁能写、怎么被读」→ 读这里。
 > 决策增量在 [ADR 0080](../adr/0080-context-plane-first-class-carriers-registry.md);
@@ -77,7 +77,7 @@ last_reconciled: "2026-07-30"
 |---|---|---|
 | 上下文有**哪几种承载**、各自住哪、谁能写、`context_read` 认哪些 scheme、方向是什么 | **本章** | `context` |
 | 标准件怎么被**声明→install→进项目**、装 vs 跑边界、paved-road 范式、vendor vs reference-by-version | [`idp-standards-layer.md`](idp-standards-layer.md) | `doc-standard` |
-| **records 承载内部**:六知识文种 + 四工作文种、canon 仲裁、生命周期状态机、积分边收割、genres 出生控制、三层切与三档 roster 绑定 | [`idp-standards-layer.md`](idp-standards-layer.md) §3 / §10 / §11 | `doc-standard` |
+| **records 承载内部**:六知识文种 + 三工作文种、canon 仲裁、生命周期状态机、积分边收割、genres 出生控制、三层切与 roster 绑定 | [`idp-standards-layer.md`](idp-standards-layer.md) §3 / §10 / §11 | `doc-standard` |
 
 **为什么 records 的文种机制刻意留在那一章、没搬过来**:那些 `§3/§10/§11` 的章节号被 schema
 描述、6 个 write-* skill、以及若干 **append-only 的 ADR 正文**引用着 —— 搬 = 成批锚点失效,
@@ -100,7 +100,7 @@ last_reconciled: "2026-07-30"
 | `carrier` | 稳定 id;`context_read` 与 semantic card 都按它引用 |
 | `direction` | `upward` / `downward` / `sideways` / `inward`(§1.1);新增承载先问方向 |
 | `substrate` | 物理介质:`git` / `task-store` / `brain-runtime` / `external` |
-| `scope` | 作用域:`global` / `project` / `task` 的组合 |
+| `scope` | 作用域:`global` / `project` / `workitem` / `task` 的组合；`task` 仅兼容冻结旧面至 W6 |
 | `authority` | 真相住哪(**承载本身不持真相,只声明指回哪** ) |
 | `read_scheme` | `context_read` 认的 URI scheme;`null` = 尚不可读 |
 | `lifecycle` | 生命周期模型 slug(指向本章或 records 标准的对应节) |
@@ -116,7 +116,7 @@ last_reconciled: "2026-07-30"
 | `records` | sideways | git | project | `repo://` | implemented | 知识面 6 文种 + 工作面 4 文种;经 `genres_ref` 指 genres.yaml |
 | `memory` | downward | git | global · project | `memory://` | implemented | 有界精选,每轮注入系统提示;上浮门 |
 | `runlog` | downward | git | project | `runlog://` | **planned** | 对话/运行细节全收;**机制待建**,名字先在 |
-| `artifact` | sideways | task-store · external | task | `artifact://` | implemented | WorkItem 正式产物;正文优先外部引用 |
+| `artifact` | sideways | git · external | workitem | `artifact://` | implemented | Index 只存正式产物 refs；接受后不可变 |
 | `semantic` | inward | git | global | `null` | implemented | Semantic Catalog 卡;当前无读 scheme(缺口) |
 
 ### 2.3 为什么「消息」不在注册表里(刻意的边界)
@@ -153,7 +153,7 @@ context/
 | 层 | 内容 | 住哪 |
 |---|---|---|
 | **声明** 人写、as-code、单向下行 | carriers / genres / schema / 模板 / CI 模板 / validator | `context/` |
-| **运行态** 机器写、实时 | `context_reader.py` · `records_sweep.py` · Task Store 里的 artifact | `brain-mcp/` |
+| **运行态** 机器写、实时 | `context_reader.py` · WorkItem Store · Hermes Card/Run | `brain-mcp/` + `hermes-home/` |
 | **物化/实例** 每项目一份、可弃、可重建 | 各项目 `docs/{design,adr,work,product,research}/` · `hermes-home/memories/` | **原地不动** |
 
 > **`context/` 里一份实例文档都没有。** 同 `project/core/<slug>.yaml` 不装项目代码、
@@ -169,7 +169,7 @@ ADR 0049 §1 的承重刀不变:标准件**被安装**(钉版本、可 vendored�
 ## 4. records 承载(两面一协议)
 
 records 是当前唯一有子文种体系的承载。它的机制细节**不在本章重复** ——
-知识面六文种 + 工作面四文种、生命周期、canon 仲裁、积分边收割、单写者、genres 出生控制、
+知识面六文种 + 工作面三文种(spec/plan/report)、生命周期、canon 仲裁、积分边收割、单写者、genres 出生控制、
 三层切与三档 roster 绑定,全部沿用 [`idp-standards-layer.md`](idp-standards-layer.md) §3/§10/§11,
 **规则零改动**(ADR 0080 硬边界)。
 

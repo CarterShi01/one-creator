@@ -144,6 +144,9 @@ def selftest():
     bad = copy.deepcopy(good); bad["context"]["root_ref"] = "repo://one-creator/../secret"
     check("Context traversal fails", any(
         "path traversal" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(good); bad["artifact_index_ref"] = "repo://other/docs/work/index.yaml"
+    check("Artifact Index must stay in Project", any(
+        "artifact_index_ref must belong" in e for e in api.validation_errors(bad, **refs)))
 
     artifact = {
         "schema_version": 1,

@@ -730,6 +730,10 @@ Hands 不获得这些工具；执行手继续只用 `work_*`。
 
 ### W3 WorkItem Context 与 Records 迁移
 
+**状态（2026-07-31）**：dev-complete。Project × WorkItem 文档协议、`tasks.md` 退役、scaffold、
+WorkItem Artifact reader、carrier/TS contract、team 分发与 Brain RO mounts 已通过离线/Compose 门；core
+部署前检仍须在真实容器内各读一个外部项目 Artifact 与 `repo://one-creator/docs/work/...`。
+
 **修改**
 
 - `context/core/genres.yaml`：`card` → `workitem_ref`，退役 `tasks`；

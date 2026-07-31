@@ -16,7 +16,7 @@
 #               | sideways(横向·给同期其他手/角色) | inward(向内·系统自描述)
 #                 ★新增承载先问方向;三条横切见 docs/design/context-plane.md §1.1
 #   substrate   = 物理介质:git | task-store | brain-runtime | external
-#   scope       = 作用域:global | project | task
+#   scope       = 作用域:global | project | workitem | task
 #   authority   = 实例真相住哪(不是标准住哪)
 #   read_scheme = context_read 认的 URI scheme;null = 尚不可读
 #   lifecycle   = 生命周期模型 slug(详见设计章或 records 标准对应节)
@@ -54,16 +54,16 @@ carriers:
 - carrier: artifact
   title: 产物(WorkItem 正式交付物)
   direction: sideways
-  substrate: [task-store, external]
-  scope: [task]
-  authority: "Brain MCP Task Store 的 A2A Task.artifacts[];正文优先外部引用"
+  substrate: [git, external]
+  scope: [workitem]
+  authority: "<project>/docs/work/<workitem>/artifact-index.yaml;只存正式逻辑交付物引用"
   read_scheme: "artifact://"
-  lifecycle: immutable-after-terminal
-  owner_model: immutable-after-terminal
+  lifecycle: immutable-after-accepted
+  owner_model: single-writer
   status: implemented
   note: >-
-    part 可为 text/raw/url;url 为 repo:// 时经 records 承载的同一条路径解析(带项目可见性与穿越防护)。
-    terminal Task 后不可变。
+    artifact://<workitem-id>/<artifact-id> 先经 WorkItem Store 定位 Project 与 Index；repo:// / memory://
+    复用各自授权读门，https:// 只返回引用不代抓。Index 由 coordinator 单写，WorkItem accepted 后不可变。
 
 # ── downward:给未来的编译用 ────────────────────────────────────────
 - carrier: memory

@@ -6,7 +6,7 @@
 # 每条字段:
 #   genre     = frontmatter `doc:` 的合法值(工作面文档的 doc 必须在册,validator 强制)
 #   plane     = knowledge | work
-#   dir       = 住哪(项目内相对路径;<unit> = docs/work/<卡号>-<slug>/)
+#   dir       = 住哪(项目内相对路径;<unit> = docs/work/<workitem-id>-<slug>/)
 #   template  = 模板(相对 context/materialize/;install 时装进项目)
 #   schema    = frontmatter schema(相对 schema/;knowledge 面沿用 0057 既有,零改动)
 #   owner     = 默认单写者角色(genres 级默认,文档 frontmatter 可覆盖;
@@ -81,14 +81,6 @@ genres:
   plane: work
   dir: docs/work/<unit>
   template: templates/work/plan.md
-  schema: work-doc.schema.json
-  owner: architect
-  divisions: ["*"]
-  external: false
-- genre: tasks
-  plane: work
-  dir: docs/work/<unit>
-  template: templates/work/tasks.md
   schema: work-doc.schema.json
   owner: architect
   divisions: ["*"]

@@ -3,12 +3,12 @@ doc: spec
 title: "<这次改变要做什么(一句话)>"
 status: draft            # draft|approved|in-progress|done|integrated(工作面生命周期,ADR 0061 ②)
 owner: pm                # 单写者角色(genres.yaml 默认;别的角色要改→走评论/report,不直接改)
-card: ""                 # 看板卡号 = 工作单元键(目录名 = <卡号>-<slug>)
+workitem_ref: ""         # workitem://<project>/<id>;目录名 = <workitem-id>-<slug>
 prd_ref: []              # ★强制(0061):产品锚(docs/product/ 条目 id)。写不出产品锚点 = 这次改变还悬空,不该开工
 summary: ""              # 一句话,供 gen-work-index
 ---
 <!-- source: spec-kit@bba473c:templates/spec-template.md(adapt:中文化 + OC frontmatter + §0 产品锚强制门 + 剥离 __SPECKIT_*__ CLI 协议;方法沉淀见 team/core/skills/learn-from-spec-kit.md) -->
-<!-- 用法:cp 本模板为 docs/work/<卡号>-<slug>/spec.md。写"要做什么与验收",不写"怎么实现"(那是 plan.md)。 -->
+<!-- 用法:cp 本模板为 docs/work/<workitem-id>-<slug>/context/spec.md。写"要做什么与验收",不写"怎么实现"(那是 plan.md)。 -->
 
 # Spec:[名称]
 
@@ -72,4 +72,4 @@ summary: ""              # 一句话,供 gen-work-index
 
 ## 7. 关联
 
-- 卡:[看板卡链接/编号] · 上游知识面:[相关 docs/design/ 章节] · 同单元:plan.md / tasks.md
+- WorkItem:`workitem_ref` · 上游知识面:[相关 docs/design/ 章节] · 同单元:`plan.md` / `acceptance.md` / `../artifact-index.yaml`
