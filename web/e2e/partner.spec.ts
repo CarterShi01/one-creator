@@ -39,7 +39,7 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   await expect(page.getByRole("button", { name: "新建项目" })).toHaveCount(0);
   await page.getByLabel("问系统").fill("共享项目现在怎样?");
   await page.getByRole("button", { name: "问", exact: true }).click();
-  await expect(page.getByText("SCOPED")).toBeVisible();
+  await expect(page.getByText("SCOPED", { exact: true })).toBeVisible();
   await expect(page.getByText("LEAK")).toHaveCount(0);
 
   const denied = await page.evaluate(async () => {
