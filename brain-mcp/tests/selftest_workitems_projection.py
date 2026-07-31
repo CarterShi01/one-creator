@@ -136,6 +136,21 @@ def main():
     )[0]
     assert accepted_raw["_execution"]["state"] == "completed"
 
+    receipt = egress.record_item({
+        "schema_version": 1,
+        "receipt_id": "workitem:wi_accepted:accepted",
+        "type": "workitem",
+        "timestamp": "2026-07-31T03:00:00+00:00",
+        "actor": "principal://founder",
+        "target_refs": ["workitem://one-creator/wi_accepted", "project://one-creator"],
+        "outcome": "accepted",
+        "evidence_refs": ["artifact://wi_accepted/release"],
+        "body": "SHOULD-NOT-LEAK",
+    })
+    assert receipt["type"] == "workitem" and receipt["outcome"] == "accepted"
+    assert receipt["target_refs"][0] == "workitem://one-creator/wi_accepted"
+    assert "SHOULD-NOT-LEAK" not in str(receipt)
+
     print("PASS WorkItem Store/root-graph aggregate/egress/deprecated Task compatibility")
     return 0
 

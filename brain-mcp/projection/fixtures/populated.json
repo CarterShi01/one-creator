@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-31T16:49:51+08:00",
+  "generated_at": "2026-07-31T17:34:32+08:00",
   "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,63 +9,63 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "board_graphs": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "workitems": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "tasks": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null,
       "deprecated": true
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "fetched_at": "2026-07-31T17:34:32+08:00",
       "error": null
     }
   },
@@ -938,19 +938,18 @@
   "records": [
     {
       "schema_version": 1,
-      "receipt_id": "task:task_fixture_completed_01",
-      "type": "task",
-      "timestamp": "2026-07-28T10:06:00+08:00",
-      "actor": "agent://dev-codex",
+      "receipt_id": "workitem:wi_fixture_accepted:accepted",
+      "type": "workitem",
+      "timestamp": "2026-07-30T18:00:00+08:00",
+      "actor": "principal://founder",
       "target_refs": [
-        "task://task_fixture_completed_01",
+        "workitem://one-creator/wi_fixture_accepted",
         "project://one-creator"
       ],
-      "outcome": "completed",
+      "outcome": "accepted",
       "evidence_refs": [
-        "task://task_fixture_completed_01",
-        "artifact://task_fixture_completed_01/receipt-contract",
-        "repo://one-creator/brain-mcp/native/records/task_outcomes.py"
+        "artifact://wi_fixture_accepted/release",
+        "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml"
       ]
     },
     {

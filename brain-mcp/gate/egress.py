@@ -686,12 +686,13 @@ def tasks(raw):
 
 
 # ── Records(metadata-only 权威回执索引)──────────────────────────────────────
-RECORD_TYPE = frozenset(("answer", "change", "run", "task"))
+RECORD_TYPE = frozenset(("answer", "change", "run", "task", "workitem"))
 RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "completed",
-                            "failed", "canceled", "rejected"))
+                            "accepted", "failed", "canceled", "rejected"))
 RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                                 "infra", "message", "snapshot", "profile", "intent", "kanban",
-                                "repo", "brain-mcp", "records", "task", "artifact", "https"))
+                                "repo", "brain-mcp", "records", "task", "workitem",
+                                "artifact", "https"))
 
 
 def _record_ref(value):
