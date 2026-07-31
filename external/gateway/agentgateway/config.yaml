@@ -89,6 +89,24 @@ binds:
               host: https://mcp.context7.com/mcp
     - matches:
       - path:
+          pathPrefix: /dev-codex
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
+          pathPrefix: /code-reviewer-codex
+      backends:
+      - mcp:
+          targets:
+          - name: context7
+            mcp:
+              host: https://mcp.context7.com/mcp
+    - matches:
+      - path:
           pathPrefix: /devops
       backends:
       - mcp:

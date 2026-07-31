@@ -245,6 +245,7 @@ resources:
     hand: '*'
     tier: 0
     project: '*'
+    substrate: true
   description: 驱动远程 Windows 浏览器(网页操作/截图)
   mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8931/mcp', identity: tailnet}
   metadata:
@@ -255,6 +256,7 @@ resources:
     hand: '*'
     tier: 0
     project: '*'
+    substrate: true
   description: computer-use:屏幕 + 鼠标键盘
   mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8971/mcp', identity: tailnet}
   metadata:
@@ -265,6 +267,7 @@ resources:
     hand: '*'
     tier: 0
     project: '*'
+    substrate: true
   description: Windows GUI 自动化(UIA)
   mcp: {transport: http, endpoint: 'http://${OC_WIN_TS_IP}:8951/mcp', identity: tailnet}
   metadata:

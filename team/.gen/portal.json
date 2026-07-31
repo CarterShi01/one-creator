@@ -855,7 +855,8 @@
         "kind": "mcp",
         "hand": "*",
         "tier": 0,
-        "project": "*"
+        "project": "*",
+        "substrate": true
       },
       "does": "驱动远程 Windows 浏览器(网页操作/截图)",
       "license": null,
@@ -884,7 +885,8 @@
         "kind": "mcp",
         "hand": "*",
         "tier": 0,
-        "project": "*"
+        "project": "*",
+        "substrate": true
       },
       "does": "computer-use:屏幕 + 鼠标键盘",
       "license": null,
@@ -913,7 +915,8 @@
         "kind": "mcp",
         "hand": "*",
         "tier": 0,
-        "project": "*"
+        "project": "*",
+        "substrate": true
       },
       "does": "Windows GUI 自动化(UIA)",
       "license": null,

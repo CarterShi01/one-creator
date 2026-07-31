@@ -46,6 +46,10 @@
                 "description": "声明的本质层级(= Debian Priority;ADR 0051;值域 core/labels.yaml.dimensions.tier)。0=基础共享货架(profile-less,装手全局,validate_roster E5 豁免) · 越小越基础/通用 · 当推荐先验。≠ usage(实测流行度=popcon,在 state 库不在 labels)。",
                 "type": "integer"
               },
+              "substrate": {
+                "description": "共享运行底座；由 client/宿主直连，不展开为 agentgateway leaf route。",
+                "type": "boolean"
+              },
               "tags": {
                 "type": "array",
                 "items": {

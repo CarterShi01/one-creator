@@ -34,6 +34,7 @@ except ModuleNotFoundError:          # selftest 环境无 mcp
     Context = object
 
 import persona as PERSONA
+import _repo
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # consult → intent → brain-mcp → repo
@@ -180,11 +181,10 @@ def _single_flight(profile):
 # ── 能力闸:导入期断言(铁律①)────────────────────────────────────────────────
 
 def _load_roster():
-    import yaml
-    p = os.path.join(_REPO, "team", "core", "roster.yaml")
-    if not os.path.isfile(p):
+    try:
+        return _repo.team_api().roster()
+    except (FileNotFoundError, OSError):
         return None
-    return yaml.safe_load(open(p, encoding="utf-8")) or {}
 
 
 def _assert_capability_gate(strict=True):
@@ -193,7 +193,7 @@ def _assert_capability_gate(strict=True):
     **不满足 → 抛,让服务起不来。安全条件不能靠人记得。**
 
     ⚠️ 只看 `bind: []` 是不够的 —— 组级 `bindings:` 走 selector,可能按标签命中。
-    所以断言做在**展开之后**(`roster_resolver.resolve_resources`)。
+    所以断言做在**展开之后**(`materialize.api.role_view`)。
 
     返回 (ok, problems)。`strict=False` 时只报不抛(给 selftest 用)。
     """
@@ -205,14 +205,10 @@ def _assert_capability_gate(strict=True):
             raise RuntimeError(problems[-1])
         return False, problems
 
-    import sys
-    rr = os.path.join(_REPO, "team", "materialize", "model")
-    if rr not in sys.path:
-        sys.path.insert(0, rr)
     try:
-        import roster_resolver as R
+        team_api = _repo.team_api()
     except Exception as e:                                  # noqa: BLE001
-        problems.append(f"roster_resolver 不可导入,能力闸无法验证:{type(e).__name__}")
+        problems.append(f"Team API 不可导入,能力闸无法验证:{type(e).__name__}")
         if strict:
             raise RuntimeError(problems[-1])
         return False, problems
@@ -226,9 +222,14 @@ def _assert_capability_gate(strict=True):
         if (row.get("labels") or {}).get("hand") != "hermes":
             problems.append(f"'{name}' 的 hand != hermes —— 不满足入选条件①(同步调用会超时)")
         try:
-            resolved = R.resolve_resources(row, roster)
+            view = team_api.role_view(row, roster)
+            resolved = {
+                "skill": view.get("skills") or [],
+                "mcp": view.get("mcp") or [],
+                "cc-plugin": view.get("plugins") or [],
+            }
         except Exception as e:                              # noqa: BLE001
-            problems.append(f"'{name}' 的 resolve_resources 抛了:{type(e).__name__}")
+            problems.append(f"'{name}' 的 role_view 抛了:{type(e).__name__}")
             continue
         got = {k: sorted(v) for k, v in (resolved or {}).items() if v}
         if name in CONSULT_PROFILES and got:

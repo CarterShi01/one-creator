@@ -3,7 +3,7 @@
 
 判一个平台"能不能当 OC 的手 + 加它有没有污染 L2 核心",对 hands.yaml 里每个引擎查:
   1. ★红线:brain-mcp 意图层【无 if-platform 分支】(不按平台身份改行为)——加平台不准污染 L2 核心。
-  2. MCP 总闸(l2-platforms §6):persona 的 14 意图控制面 well-defined(可注入任一 MCP 客户端=能当手)。
+    2. MCP 总闸(l2-platforms §6):persona 意图面由各领域集合无漏项、无幽灵项地组成。
   3. 可投影:hands.yaml 有该平台 projection.content(rules/skill/mcp 原生位)。
   4. 物化路径:声明 ambient.supported=true 的平台必须有 adapter(bridge/<platform>/apply.sh)且语法通过;
      无 adapter = MCP-only 降级(允许,不阻塞接入——命令/hook 是延后的机会性 UX)。
@@ -67,8 +67,12 @@ for f in _INTENT_FILES:
 check("★红线:brain-mcp 意图层无 if-platform 分支(L2 核心平台无关)",
       not violations, ("违规:" + ", ".join(violations)) if violations else "intent 层零平台分支")
 
-# ── 2. MCP 总闸:23 意图控制面 well-defined(既有 14 + Task 8 + Cockpit Context 1)──────────────
-check("MCP 总闸:INTENTS=23 意图", len(P.INTENTS) == 23, str(len(P.INTENTS)))
+# ── 2. MCP 总闸:意图控制面由领域集合构造,不重复钉一个会漂移的魔法数字 ────────────────
+expected_intents = (P.WORK_INTENTS | P.LEARN_INTENTS | P.RECALL_INTENTS | P.READ_TEAM
+              | P.TEAM_INTENTS | P.WORKITEM_INTENTS | P.CONTEXT)
+check("MCP 总闸:INTENTS == 各领域意图集合并集",
+    P.INTENTS == expected_intents,
+    f"actual={len(P.INTENTS)} expected={len(expected_intents)}")
 check("MCP 总闸:hand surface well-defined 且 ⊆ INTENTS",
       P.surface_for("hand") == P.HAND_SURFACE and P.HAND_SURFACE <= P.INTENTS, str(len(P.HAND_SURFACE)))
 check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",

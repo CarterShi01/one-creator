@@ -34,6 +34,8 @@ def leaf_mcp_endpoints(registry):
             continue
         if r.get("transport") != "http":          # gateway 只聚合 http remote;stdio 走直连
             continue
+        if (r.get("labels") or {}).get("substrate"):  # 远程手桥等底座由 client 直连,不展开成 leaf route
+            continue
         ep, name = r.get("endpoint"), r.get("name")
         if ep and name and name != "brain-mcp":
             out[name] = ep
@@ -125,7 +127,7 @@ def _selftest():
         fe_pw is not None and fe_c7 is not None)
     # 底座(a-browser substrate)+ 控制面 brain-mcp 不进任何路由 target
     all_targets = {t["name"] for r in routes for t in r["backends"][0]["mcp"]["targets"]}
-    chk("a-browser(绑 codex,0 codex 角色)不进现有路由", "a-browser" not in all_targets)
+    chk("a-browser(substrate)不进现有路由", "a-browser" not in all_targets)
     chk("控制面 brain-mcp 不进 gateway", "brain-mcp" not in all_targets)
     # 静态路由(非 profile 契约,如 workflow 消费的 /cto)必须存活于生成结果(2026-07-03 教训:曾被重生成冲掉)
     chk("/cto 静态路由在(static-routes.yaml 合并)",

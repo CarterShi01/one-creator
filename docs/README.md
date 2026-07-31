@@ -9,6 +9,7 @@
 |---|---|
 | [`bridge-setup-vps.md`](bridge-setup-vps.md) | VPS 这一端落地(夜间预备 + 晨间清单) |
 | [`claude-code.md`](claude-code.md) | 接 Claude Code(第一只手) |
+| [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 调北京机 root-owned wrapper。 |
 | [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | Codex onboarding runbook —— Mac(核心 tailnet)上的 Codex 接入 OC:brain-mcp 注册、work-mode 物化、领卡闭环;Windows 时代实证留附录 |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
@@ -21,6 +22,7 @@
 | [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
 | [`resource-model-deploy-runbook.md`](resource-model-deploy-runbook.md) | tier/usage/eval 的 live 接线(ADR 0051/0052) |
 | [`subscription.md`](subscription.md) | OAuth-Haiku shim |
+| [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 把跨域主路从 bus 邮筒切到 tailnet 隧道:核心机打 tag:brain 只开 :8932,北京机以容器内 userspace tailscaled 加入 tailnet 做网关。含 ACL 快照/回滚与一键掐断。 |
 | [`upgrading.md`](upgrading.md) | 跟进社区最新版(改钉子,不是自动) |
 | [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md) | 让大脑/CC 从 4 层控制这台机(传输=Tailscale B) |
 
@@ -28,7 +30,7 @@
 
 | 文件 | 摘要 |
 |---|---|
-| [`abstraction-layers-overview.md`](abstraction-layers-overview.md) | one-creator 的抽象层级(总览入口) |
+| [`abstraction-layers-overview.md`](abstraction-layers-overview.md) | 一次执行怎么被组合出来:一个常驻实例 + 五条正交轴(接入模式/profile/workspace/手/router)+ WorkMode 交点 + 记忆两层横切 |
 | [`cc-codex-collab-standard.md`](cc-codex-collab-standard.md) | CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约 |
 | [`env-map.md`](env-map.md) | .env 地图 —— 哪个 .env、谁读、装什么 |
 | [`hermes-claude-code-pitfalls.md`](hermes-claude-code-pitfalls.md) | Hermes 环境特殊坑点 |
