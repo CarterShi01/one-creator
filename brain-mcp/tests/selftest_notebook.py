@@ -38,12 +38,47 @@ def main():
     check("notebook list 含 2 md", lst.get("count") == 2, str(lst.get("count")))
     check("notebook search 空 query → error", "error" in NB.search(""))
 
+    # ── capture:座舱 → 收件箱(行动面 §4.1)────────────────────────────────
+    # 这一组全是**安全断言**,不是功能断言。写面是新开的攻击面,每一条都对应一次真实教训:
+    # slug 流进 os.path.join 不 sanitize(intent 那边踩过)、自动化覆盖人的笔记、
+    # 无源"结论"三周后无从追溯。
+    cap = NB.capture(body="root cause was X", context_view="workitem", context_selection="wi-0142")
+    check("capture 落 inbox/ 且返回 relpath",
+          cap.get("ok") and cap["relpath"].startswith("inbox/"), str(cap.get("relpath")))
+    body = open(os.path.join(d, cap["relpath"]), encoding="utf-8").read()
+    check("capture 写入 frontmatter + provenance",
+          "kind: fleeting" in body and "wi-0142" in body and "status: inbox" in body)
+    check("capture 正文原样落盘", body.rstrip().endswith("root cause was X"))
+
+    check("capture 拒绝路径穿越(inbox_scope)",
+          "error" in NB.capture(body="x", inbox_scope="../../etc"),
+          str(NB.capture(body="x", inbox_scope="../../etc")))
+    check("capture 拒绝过深 inbox_scope", "error" in NB.capture(body="x", inbox_scope="a/b/c/d"))
+    check("capture 拒绝空正文", "error" in NB.capture(body="   "))
+    check("capture 拒绝未知 note_kind", "error" in NB.capture(note_kind="whatever", body="x"))
+    check("deposit 必须带 source_ref", "error" in NB.capture(note_kind="deposit", body="x"))
+    check("deposit 带 source_ref 则放行",
+          NB.capture(note_kind="deposit", body="x", source_ref="records://r1").get("ok"))
+
+    # append-only:同一秒内连写两条也必须是两个文件,永不覆写
+    a = NB.capture(body="one")
+    b = NB.capture(body="two")
+    check("capture 撞名不覆写(append-only)",
+          a.get("ok") and b.get("ok") and a["relpath"] != b["relpath"],
+          f'{a.get("relpath")} vs {b.get("relpath")}')
+
+    p = NB.capture(body="partner note", inbox_scope="partner/alice", author="alice")
+    check("partner 落隔离目录并署名",
+          p.get("ok") and p["relpath"].startswith("inbox/partner/alice/")
+          and "alice" in open(os.path.join(d, p["relpath"]), encoding="utf-8").read(),
+          str(p.get("relpath")))
+
     shutil.rmtree(d, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp notebook tools: search/read/contain sound (offline).")
+    print("✅ brain-mcp notebook tools: search/read/contain + capture(append-only/containment) sound.")
 
 
 if __name__ == "__main__":

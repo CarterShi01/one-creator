@@ -34,6 +34,7 @@ import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
+import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
@@ -97,6 +98,15 @@ if PERSONA.LEARN_INTENTS <= _surface:
     learn_api.register(mcp, io=_io, persona=_per)
 if PERSONA.RECALL_INTENTS <= _surface:
     recall_api.register(mcp, io=_io, persona=_per)
+# 笔记面(行动面 §8):写(notebook_capture)给座舱 + Panel Bot,**不给手** —— 手的沉淀走
+# learn_deposit 落项目记忆,个人笔记是创始人的资产,不是执行手的写入目标。
+# 读(recall_notebook)在座舱面已由 recall_api 登记;Bot 面只要笔记这一样、不吃整组 RECALL,
+# 故在这里按交集补登记,并剔掉已注册的,避免重名。
+_notebook_tools = set(PERSONA.BOT_NOTEBOOK & _surface)
+if PERSONA.RECALL_INTENTS <= _surface:
+    _notebook_tools -= {"recall_notebook"}
+if _notebook_tools:
+    notebook_api.register(mcp, io=_io, persona=_per, tools=frozenset(_notebook_tools))
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。

@@ -106,13 +106,27 @@ BOARD_INTENTS = frozenset({
 })
 BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 
+# ── Notebook 面(docs/design/action-plane.md §8)──────────────────────────────
+#
+# notebook 不是第六个域,是**横切在五域上的一层先验**:cockpit 的其它面全是"当下与应然"
+# (在跑什么 / 该在乎什么 / 刚发生什么),唯独没有「我过去想明白了什么」。缺了它,
+# 每次异常都在无记忆地重新判断。
+#
+# 写面(notebook_capture)只给座舱与 Panel Bot,**不给手**:手的沉淀走 learn_deposit 落项目记忆,
+# 个人笔记是创始人的资产,不是执行手的写入目标(与「写记忆不在手面」同一条边界)。
+#
+# ⚠️ 读面(recall_notebook)进 Bot 面是有前置的:ADR 0082 标了「notebook 正文无中介地进
+# 大脑/手提示词 + Space Lua 可执行 → 私域不可控面」。工具结果必须当**不可信数据**处理。
+NOTEBOOK_WRITE = frozenset({"notebook_capture"})
+BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
+
 # ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
 BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
-               | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES)
+               | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES | BOT_NOTEBOOK)
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
-                | CONTEXT | WORKITEM_INTENTS)
+                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

@@ -44,6 +44,7 @@ def main():
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
     CONSULT, RECORDS, CONTEXT = set(P.CONSULT), set(P.RECORDS), set(P.CONTEXT)
+    NOTEBOOK_W = set(P.NOTEBOOK_WRITE)
     BOT = set(P.BOT_SURFACE)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
@@ -55,11 +56,12 @@ def main():
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources"})
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
-    check("BOT_SURFACE 恰好 15 个终端依赖(WorkItem create + Board 闭集)",
-            len(BOT) == 15
+    check("BOT_SURFACE 恰好 17 个终端依赖(WorkItem create + Board 闭集 + 笔记读写)",
+            len(BOT) == 17
             and {"context_read", "profile_ask", "memory_write", "workitem_create", "record_append",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
-                  "kanban_subgraph", "kanban_card"} <= BOT
+                  "kanban_subgraph", "kanban_card",
+                  "recall_notebook", "notebook_capture"} <= BOT
                 and not BOT & {"work_next",
                                "record_list", "kanban_sweep", "workitem_get",
                          "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"})
@@ -69,13 +71,19 @@ def main():
           TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
           and {"team_surface", "team_roster", "team_resources"} <= HAND)
     check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))
+    # 笔记写面(行动面 §8):个人笔记是创始人的资产 —— 手的沉淀走 learn_deposit 落项目记忆,
+    # 不能直写 notebook。读面(recall_notebook)手一直有,不变。
+    check("notebook 写面 cockpit/Bot only;手面只读不写",
+          NOTEBOOK_W == {"notebook_capture"} and NOTEBOOK_W.isdisjoint(HAND)
+          and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
-          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM)
+          COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
+                  | NOTEBOOK_W)
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041)
-    leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM)
-    check("手面零泄漏(无 team 写/编排、写原语、声明、咨询、Records 或 Context)", not leaks, str(leaks))
+    leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM | NOTEBOOK_W)
+    check("手面零泄漏(无 team 写/编排、写原语、声明、咨询、Records、Context 或笔记写)", not leaks, str(leaks))
 
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
