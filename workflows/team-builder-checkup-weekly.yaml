@@ -5,6 +5,7 @@
 # 产建议 = team-builder 的 LLM 判断(能判语义合并,机械脚本抓不到);浮现 = 前端配套(gen-portal _suggestions + team.js)。
 name: team-builder-checkup-weekly
 version: 1
+project_ref: project://one-creator
 description: 每周 team-builder 自主整队形 —— 盘现状→多维诊断(完整性/边界/装备/编制/执行)→综合开方,出优化建议浮到 webui + 推飞书。只产建议不自改。
 
 trigger:

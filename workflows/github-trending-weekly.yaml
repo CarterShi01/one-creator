@@ -2,6 +2,7 @@
 # 角色/技能取自真实 roster;cron 每周 --no-agent 实例化成 kanban DAG,卡派 CC 手执行。
 name: github-trending-weekly
 version: 1
+project_ref: project://one-creator
 description: 每周拉 GitHub Trending 榜单、做趋势分析、归档为 markdown 周报写进 notebook。
 
 trigger:                              # 仅备注;真正注册见 hermes cron(已注册 github-trending-weekly)

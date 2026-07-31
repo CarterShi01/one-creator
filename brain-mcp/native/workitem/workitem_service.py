@@ -45,8 +45,7 @@ def live_authorities():
     workflow_refs = set()
     for path in glob.glob(os.path.join(_repo.REPO, "workflows", "*.yaml")):
         document = yaml.safe_load(open(path, encoding="utf-8")) or {}
-        name = document.get("name") or (document.get("meta") or {}).get("name") \
-            or os.path.splitext(os.path.basename(path))[0]
+        name = document.get("name") or os.path.splitext(os.path.basename(path))[0]
         workflow_refs.add("workflow://%s" % name)
     return {
         "project_refs": project_api.project_refs(),

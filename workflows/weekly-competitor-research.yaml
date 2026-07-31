@@ -2,6 +2,7 @@
 # 角色/技能均取自真实 roster.yaml(validate 须通过)。
 name: weekly-competitor-research
 version: 1
+project_ref: project://one-creator
 description: 每周一自动调研竞品动态,产出周报,创始人过审后发飞书。
 
 trigger:                          # 仅备注;实际注册见 SCHEMA.md / 用 hermes cron create

@@ -6,7 +6,9 @@
 
 Run:  python3 workflows/scripts/selftest_workflow.py
 """
+import json
 import os
+import shutil
 import sys
 import tempfile
 
@@ -20,11 +22,18 @@ sys.path.insert(0, os.environ["OC_HERMES_SRC"])
 _db = os.path.join(tempfile.mkdtemp(prefix="oc-wf-"), "kanban.db")
 os.environ["HERMES_KANBAN_DB"] = _db
 
-from hermes_cli import kanban_db as kb  # noqa: E402
+try:
+    from hermes_cli import kanban_db as kb  # noqa: E402
+except ModuleNotFoundError:
+    print("SKIP workflow Hermes integration: hermes_cli is unavailable on this host")
+    sys.exit(0)
 
 kb.connect(kb.Path(_db)).close()
 
 import workflow as W  # noqa: E402
+import kanban_tools as K  # noqa: E402
+from workitem_service import WorkItemService  # noqa: E402
+from workitem_store import WorkItemStore  # noqa: E402
 
 results = []
 
@@ -43,6 +52,7 @@ ROLES, SKILLS = W.load_roster()
 # ── ① validate 抓漂移 ──────────────────────────────────────────────────────
 good = {
     "name": "t-good", "version": 1,
+    "project_ref": "project://one-creator",
     "inputs": {"x": "X"},
     "tasks": [
         {"id": "a", "role": "dev", "prompt": "做 {{x}}"},
@@ -89,6 +99,7 @@ if os.path.isfile(sample_path):
 # 形状:research(entry) → draft → review(gate:human) → publish  +  fanout 旁支 aux→draft
 wf = {
     "name": "selftest-wf", "version": 2,
+    "project_ref": "project://one-creator",
     "inputs": {"topic": "竞品"},
     "tasks": [
         {"id": "research", "role": "researcher", "skills": ["research"], "prompt": "查 {{topic}}"},
@@ -98,13 +109,26 @@ wf = {
         {"id": "publish", "role": "social-media", "prompt": "发", "parents": ["review"]},
     ],
 }
-out = W.instantiate(wf, board=None, run_id="rtest")
+workitem_root = tempfile.mkdtemp(prefix="oc-wf-workitems-")
+authorities = lambda: {
+    "project_refs": {"project://one-creator"}, "goal_refs": set(),
+    "role_refs": {"agent://%s" % role for role in ROLES}, "hand_refs": set(),
+    "workflow_refs": {"workflow://selftest-wf"},
+    "board_refs_by_project": {"project://one-creator": "kanban://one-creator"},
+}
+runtime = WorkItemService(WorkItemStore(root=workitem_root), authority_provider=authorities,
+                          kanban=K)
+out = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
 ids = out["tasks"]
-check("instantiate 建出 5 步 + anchor", len(ids) == 5 and out["anchor"], str(out))
+check("instantiate 建出 1 WorkItem root + 5 Cards", len(ids) == 5 and out["root"], str(out))
+again = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
+check("同 run-id 重试复用 WorkItem/root graph",
+      again["deduped"] and again["root"] == out["root"] and again["tasks"] == ids,
+      str(again))
 
 with kb.connect_closing(board=None) as conn:
-    # anchor 应 done(留痕不派活)
-    check("审计 anchor=done", st(conn, out["anchor"]) == "done", st(conn, out["anchor"]))
+    check("WorkItem root=todo(等待整图后唤醒)",
+          st(conn, out["root"]) == "todo", st(conn, out["root"]))
     # 渲染:body 应替换了 {{topic}}
     rb = conn.execute("SELECT body FROM tasks WHERE id=?", (ids["research"],)).fetchone()["body"]
     check("inputs 渲染入 body", "竞品" in rb and "{{" not in rb, rb)
@@ -126,6 +150,8 @@ with kb.connect_closing(board=None) as conn:
                        (ids["review"],)).fetchone()
     check("v2 列 workflow_template_id 写入", row["workflow_template_id"] == "selftest-wf", row["workflow_template_id"])
     check("v2 列 current_step_key 写入", row["current_step_key"] == "review", row["current_step_key"])
+    skills = conn.execute("SELECT skills FROM tasks WHERE id=?", (ids["research"],)).fetchone()["skills"]
+    check("模板 skills 保留", json.loads(skills) == ["research"], skills)
     # gate sticky 标记
     check("gate 有 sticky blocked 事件", kb._has_sticky_block(conn, ids["review"]), "")
 
@@ -151,6 +177,15 @@ with kb.connect_closing(board=None) as conn:
     kb.complete_task(conn, ids["review"], summary="approved")
     kb.recompute_ready(conn, failure_limit=3)
     check("review done → publish 自动放行 ready", st(conn, ids["publish"]) == "ready", st(conn, ids["publish"]))
+    kb.complete_task(conn, ids["publish"], summary="published")
+    kb.recompute_ready(conn, failure_limit=3)
+    check("全图 done → WorkItem root 唤醒 ready", st(conn, out["root"]) == "ready", st(conn, out["root"]))
+
+graph = K.subgraph(out["root"], board="one-creator")
+check("WorkItem dependency closure 包含 root + 全部模板 Cards",
+      len(graph.get("cards") or []) == 6
+      and {card["id"] for card in graph["cards"]} == set(ids.values()) | {out["root"]}, str(graph))
+shutil.rmtree(workitem_root, ignore_errors=True)
 
 # ── 汇总 ──────────────────────────────────────────────────────────────────
 passed = sum(1 for _, ok, _ in results if ok)

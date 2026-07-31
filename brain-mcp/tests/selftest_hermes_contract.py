@@ -42,6 +42,7 @@ CONTRACT_SYMBOLS = [
 CONTRACT_PARAMS = {
     "create_task": ["title", "body", "assignee", "created_by", "idempotency_key",
                     "parents", "board", "initial_status", "triage"],
+    "decompose_triage_task": ["task_id", "root_assignee", "children", "author", "auto_promote"],
     "claim_task": ["claimer"],
     "complete_task": ["result", "expected_run_id"],
     "block_task": ["reason", "expected_run_id"],

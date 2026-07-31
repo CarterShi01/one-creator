@@ -4,16 +4,52 @@
 name: workflow-validate
 on:
   pull_request:
-    paths: ["workflows/**", "team/core/roster.yaml"]
+    paths:
+      - "workflows/**"
+      - "team/core/roster.yaml"
+      - "team/core/roles/workflow-builder.md"
+      - "project/core/**"
+      - "workitem/**"
+      - "brain-mcp/native/kanban/kanban_tools.py"
+      - "brain-mcp/native/workitem/**"
+      - "brain-mcp/tests/selftest_hermes_contract.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "docker-compose.yml"
+      - ".github/workflows/workflow-validate.yml"
   push:
-    paths: ["workflows/**", "team/core/roster.yaml"]
+    paths:
+      - "workflows/**"
+      - "team/core/roster.yaml"
+      - "team/core/roles/workflow-builder.md"
+      - "project/core/**"
+      - "workitem/**"
+      - "brain-mcp/native/kanban/kanban_tools.py"
+      - "brain-mcp/native/workitem/**"
+      - "brain-mcp/tests/selftest_hermes_contract.py"
+      - "brain-mcp/tests/selftest_mounts.py"
+      - "docker-compose.yml"
+      - ".github/workflows/workflow-validate.yml"
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.x" }
-      - run: pip install pyyaml
+        with: { python-version: "3.8" }
+      - run: pip install pyyaml jsonschema
       - name: Validate all workflow templates against roster
         run: python3 workflows/scripts/workflow.py validate --all
+      - name: WorkItem/root graph and MCP contracts
+        run: |
+          PYTHONPATH=brain-mcp python3 workflows/scripts/selftest_workflow_workitem.py
+          PYTHONPATH=brain-mcp python3 workflows/scripts/selftest_workflow_graph.py
+          python3 workflows/mcp/selftest_workflows.py
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_service.py
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_root.py
+          PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_hermes_contract.py
+          python3 brain-mcp/tests/selftest_mounts.py
+      - name: Retired v2 runtime stays absent
+        run: |
+          test ! -e workflows/scripts/workflow_v2.py
+          test ! -e workflows/scripts/selftest_workflow_v2.py
+          ! grep -R '^nodes:' workflows/*.yaml

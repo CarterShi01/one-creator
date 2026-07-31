@@ -18,6 +18,7 @@
 #     --script "workflows/project-learner-review-weekly.yaml run"
 name: project-learner-review-weekly
 version: 1
+project_ref: project://one-creator
 description: 每周五组合层哨兵 —— 先跑零 LLM 传感器;全在阈值内则静默;越阈值才唤醒 project-learner 判断;只有 high 才推飞书。★静默是默认★
 
 trigger:

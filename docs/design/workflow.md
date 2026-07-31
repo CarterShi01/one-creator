@@ -3,14 +3,14 @@ doc: design
 title: "workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI)"
 status: current
 adrs: ["0019", "0031", "0081"]
-last_reconciled: "2026-07-30"
+last_reconciled: "2026-07-31"
 ---
 
 # workflow(声明式编排层)
 
-> **ADR 0081 迁移边界:**Workflow 是 Hermes Task DAG 的可复用模板。一次实例化先创建 WorkItem/root
-> Card，再把 `tasks/parents` 落为同一 root graph；Workflow 不拥有独立运行状态。现有 v1 正是目标
-> 底座但尚未绑定 WorkItem，v2 同步 state-graph runtime 将在 W4 退役。
+> **ADR 0081 当前边界:**Workflow 是 Hermes Task DAG 的可复用模板。一次实例化先创建 WorkItem/root
+> Card，再经原生 `decompose_triage_task` 把 `tasks/parents` 落为同一 dependency closure；Workflow
+> 不拥有运行状态。旧 v2 state/checkpoint runtime 已退役。
 >
 > 当前状态。workflow = 一个**极薄的声明式 DAG 层**:把"可重复的多步流程"写成 yaml,实例化成 kanban 卡的依赖图,由 dispatcher 按 role 自动叫起 profile 执行。**它复用 Hermes kanban 当执行底座、复用 webui 看板当 UI——不自带引擎、不自带界面。**
 > 决策史:ADR-0019(定义层落地)· ADR-0031(选型:留薄声明层、不上 n8n/外部引擎)。操作细节见 [`../../workflows/SCHEMA.md`](../../workflows/SCHEMA.md)。
@@ -18,11 +18,13 @@ last_reconciled: "2026-07-30"
 ## 它在系统里的位置
 
 ```
-触发(cron / 手动)
+触发(cron / 手动 / event)
    │
-   ▼  workflow.py instantiate <yaml> --board <slug>
+   ▼  workflow.py instantiate <yaml> --project-ref project://<slug>
+WorkItem manifest + Hermes root Card(业务/Context/整体验收边界)
+   │
 声明式 DAG(workflows/*.yaml:tasks[{id,role,prompt,parents,gate}])
-   │  节点 → kanban 卡(assignee = roster 角色)、步骤序 = 原生 parents(task_links)
+   │  原生 decompose:节点 → Card、步骤序 → task_links、全图结果 → root
    ▼
 kanban 看板(单底座 / 单写者,ADR-0009/0010)
    │  dispatcher 扫板 → 按 role spawn 对应 profile(team)
@@ -41,8 +43,8 @@ profile 执行 → 完成回写 → parents 满足 → 下游卡 ready
 - **skill / agent-loop** = 控制流活在**一个 agent 的 loop 内**:agent 在自己的上下文里自主走完一段程序(skill = 那段可自进化的程序性记忆)。
 - **workflow** = 控制流活在 **LLM 之外**:预定义代码路径,跨多个 agent、确定地编排。
 
-→ **workflow 可被 skill 等价替换,仅在退化情形**:DAG 线性、单角色、塞得进一个上下文、无人闸、无定时、无扇出——这种就**该写成 skill**,别套 workflow 仪式。一旦需要下面任一,skill 表达不了、**必须** workflow:
-> 扇出到**上下文隔离的并行 agent** · 跨角色交接 · 中途人闸 · 确定可复现结构 · 定时触发 · 没有单一上下文能持有的持久跨步状态。
+→ **workflow 可被 skill 等价替换,仅在退化情形**:DAG 线性、单角色、塞得进一个上下文、无定时、无扇出——这种就**该写成 skill**,别套 workflow 仪式。一旦需要下面任一,skill 表达不了、**必须** workflow:
+> 扇出到**上下文隔离的并行 agent** · 跨角色交接 · 确定可复现结构 · 定时触发 · 需要 Hermes 持久追踪跨步执行状态。
 
 **作者纪律(不变量)**:**控制流需不需要在 LLM 外?不需要 → skill;需要 → workflow。** 退化的 DAG 写成 skill。
 
@@ -54,8 +56,9 @@ workflow 不是"全能编排器";它把四件事拆开,只**自有**其中两件
 |---|---|---|
 | **结构(DAG)** | 原生 kanban(`task_links`/`parents`) | 已买,不自造 |
 | **执行(做每个节点)** | profile + skill | 委派;**学习/进化在这里** |
-| **声明 + 触发** | workflow.py + cron | OC 唯一自有的薄 glue |
-| **状态 + 可观测** | kanban 卡/事件 + webui | 已买;"看进度"是其副产品 |
+| **业务/Context 边界** | WorkItem | 一次完整业务改变 + 整体验收 |
+| **声明 + 触发** | workflow.py + cron/event adapter | OC 唯一自有的薄 glue |
+| **状态 + 可观测** | Hermes Card/Run/event + webui | 已买;Workflow 不复制状态 |
 
 由此两条结论:
 
@@ -68,10 +71,15 @@ workflow 不是"全能编排器";它把四件事拆开,只**自有**其中两件
 
 ## 关键不变量 / 边界
 
-- **不自造调度器**:步骤顺序骑原生 `parents`(`workflow.py:236` instantiate → `kb.create_task(...)` :287/:315,`assignee=p["role"]` :319);`create_task` 只发 `created` 事件不 sticky,故 instantiate 补 blocked→ready 放行(:336)。
-- **触发 ⊥ workflow**:`trigger:`(cron)是触发层(`workflow.py:481`),与 profile/卡正交;cron 实例化必须显式 `--board <slug>`(:368),否则污染当前看板。
+- **不自造调度器**:实例化只编译 WorkItem draft/Card briefs，写图统一经反腐层调用 Hermes
+   `decompose_triage_task`;技能、追溯列与 sticky gate 只作原生 Card 元数据。
+- **root 是唯一收口锚**:Hermes 把 template/dynamic children 作为 root 的依赖；全图完成后 root 才醒给
+   coordinator 判断。WorkItem view/cancel 沿 `child_id → parent_id` 读取能流入 root 的闭包。
+- **触发 ⊥ workflow**:`trigger:` 只是元数据；cron/event/MCP 都调用同一 `instantiate`，并显式带
+   `project_ref`。同 `run_id` 重试复用同一 WorkItem/root graph。
 - **role 必 ∈ roster**:FK 漂移即 validate 失败(CI 门);新角色先进 roster 再被 workflow 引用。
-- **glue-only 边界**:workflow 不持有执行引擎/状态库/UI(执行=kanban+dispatcher,状态=task_events,UI=webui;不集成外部 DAG 库/引擎,理由见上节「为什么不集成纯 DAG 插件」)。两个具体边界:**n8n** 仅可作 headless 边缘 SaaS 集成适配器(webhook→建卡,UI 不 surface);**Temporal** 类 durable 引擎留作"长跑/有状态/saga 需求"出现时的复查 tripwire(ADR-0031)。
+- **glue-only 边界**:workflow 不持有执行引擎/状态库/UI(业务边界=WorkItem，执行/状态=Hermes，
+   UI=webui)。纯 tool/code/LLM 自动管线若出现，另名 Automation 评估，不恢复 `nodes:` state runner。
 - **冻结即特性**:workflow 无自进化——节点(skill/agent)进化、结构(DAG)冻结可复现;详见上节四关注点。
 
 ---

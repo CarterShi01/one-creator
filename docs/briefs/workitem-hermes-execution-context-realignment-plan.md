@@ -442,7 +442,8 @@ artifact://<workitem-id>/<artifact-id>
 
 ### 5.2 成员 Task 判定
 
-一个 Card 属于 WorkItem，当且仅当它是 root Card，或可经 Hermes `task_links` 从 root 的执行子图到达。
+Hermes 原生 decomposition 让执行 Cards 沿 `task_links` 最终汇入 root。一个 Card 属于 WorkItem，
+当且仅当它是 root，或从 root 沿 `child_id → parent_id` 回溯依赖闭包可达；输出边仍保持真实执行方向。
 
 - 不在 WorkItem manifest 保存 `memberTaskRefs[]`；
 - Workflow 实例化与动态拆解都必须把所有节点接入 root 子图；
@@ -454,8 +455,8 @@ artifact://<workitem-id>/<artifact-id>
 
 `workitem_cancel`：
 
-- 在一个确定性操作中遍历 root 子图；
-- 先归档非终态叶节点，最后归档 root；
+- 在一个确定性操作中遍历 root 依赖闭包；
+- 按离 root 最远优先归档非终态 Card，最后归档 root；
 - run-id 守卫继续拒绝晚到完成；
 - 成功后把业务状态置 `canceled`。
 
@@ -761,6 +762,11 @@ WorkItem Artifact reader、carrier/TS contract、team 分发与 Brain RO mounts 
 - Hand 的 `work_context` 结果与原生 worker 继续一致。
 
 ### W4 Workflow 收口
+
+**状态（2026-07-31）**：dev-complete。v1 模板已绑定 WorkItem/root saga，并经 Hermes native
+decomposition 适配；v2 state/checkpoint runtime 已物理删除；idea-top3 改为 agentgateway trigger
+直接创建 cto-owned WorkItem root。vendor-free 编译/恢复/取消/MCP 门通过，真实 Hermes DB 仍须 core
+部署前检验证一次完整 template graph。
 
 **修改/删除** 见 §6。
 

@@ -1,5 +1,6 @@
 name: cross-validate
 version: 1
+project_ref: project://one-creator
 description: >
   交叉验证模板(team 精简范式 P8 / 运行期正交线):同一产物交给【多个独立执行体】各自评审,
   再 join 汇总裁决。证"多 hand 交叉验证 ≠ 新原语,本质是一个 workflow 定义"——fan(独立多份)

@@ -3,6 +3,7 @@
 # 执行用 CC(人手在 CC 侧跑),不用 Hermes 推理 —— 同 github-trending。
 name: oc-self-evolution-weekly
 version: 1
+project_ref: project://one-creator
 description: 每周侦察 agent-team-mgmt + ADR 两 topic 的开源项目、深读代码,产外部情报报告 + OC 自我进化决策报告,推飞书。
 
 trigger:

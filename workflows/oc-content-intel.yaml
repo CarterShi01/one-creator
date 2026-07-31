@@ -3,6 +3,7 @@
 # 镜像 oc-self-evolution-weekly,但触发是【事件驱动·每条素材一实例】(LangBot 经 inbox 触发),source 经 --set 注入。
 name: oc-content-intel
 version: 1
+project_ref: project://one-creator
 description: 飞书转发的外部素材(视频号/抖音/公众号链接)→ 读取 → 甄别 → 产出对 OC 的可借鉴评估报告,写 notebook + 推飞书。
 tags: [content, evaluate, 内容素材, 借鉴评估]    # workflow-as-tool 路由面:信息交互官据此把"内容素材"路由到本流
 

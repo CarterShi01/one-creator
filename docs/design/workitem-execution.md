@@ -5,7 +5,7 @@ status: current
 summary: "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入"
 canon: workitem-execution
 adrs: ["0081", "0010", "0019", "0044", "0061", "0080"]
-last_reconciled: "2026-07-30"
+last_reconciled: "2026-07-31"
 ---
 
 # WorkItem 与执行模型
@@ -71,6 +71,10 @@ WorkItem 不保存 `tasks[]`、`roles[]`、`hands[]` 或进度计数。它只保
 Role/Hand 和状态由 Brain/Cockpit 按 Hermes root graph 派生。这样 Task 高频变化不会造成 manifest
 回写竞争。
 
+Hermes 原生 decomposition 把执行 Card 作为 root 的依赖：`task_links` 沿执行流最终汇入 root，全部
+依赖完成后 root 才醒给 coordinator 收口。因此成员图读取从 root 沿 `child_id → parent_id` 回溯依赖
+闭包；返回的边仍保持真实 `parent_id → child_id` 方向。固定 Workflow 与 root 动态拆解都遵守这一形状。
+
 ## 3. Role、Hand、Engine 与 A2A 是正交轴
 
 | 轴 | 例子 | 语义 |
@@ -108,7 +112,8 @@ comments 和 attachments。原生 worker 与外部 Hand 的 `work_context` 读�
 ## 5. Workflow
 
 Workflow Definition 是**可复用的 Hermes Task DAG 模板**：节点映射 Card，`role` 映射 assignee，
-`parents` 映射 `task_links`。每次触发先创建 WorkItem/root Card，再实例化实际图。
+`parents` 映射 `task_links`。每次触发先创建 WorkItem/root Card，再经 Hermes 原生
+`decompose_triage_task` 一次性实例化实际图；skills/gate/追溯列只是 Card 元数据。
 
 Workflow 不拥有第二套状态机、checkpoint 或 Agent runtime。动态工作由 Hermes decomposer 现场生成同一种
 Card DAG；固定与动态两条路最终共享一个执行 kernel 和 WebUI。
@@ -144,7 +149,7 @@ Role/Hand 和异常摘要。Hermes WebUI 展示和操作 Card、DAG、Run、reas
 | W1 WorkItem contract/store | dev-complete |
 | W2 WorkItem MCP/root Card | dev-complete；core deploy preflight 待跑真实 Hermes runtime |
 | W3 Context/Artifact | dev-complete；core deploy preflight 待读真实 workspace/Artifact |
-| W4 Workflow | not-started |
+| W4 Workflow | dev-complete；core deploy preflight 待跑真实 Hermes decomposition |
 | W5 Cockpit | not-started |
 | W6 删除本地 A2A Task Plane | not-started |
 | W7 canon/semantic/infra 收尾 | not-started |

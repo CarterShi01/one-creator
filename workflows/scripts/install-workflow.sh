@@ -32,7 +32,7 @@ cat > "$WF/README.md" <<EOF
 \`\`\`bash
 # 在 one-creator 根目录:
 python3 workflows/scripts/workflow.py validate $PROJ/workflows/<name>.yaml
-python3 workflows/scripts/workflow.py instantiate $PROJ/workflows/<name>.yaml --board $NAME
+python3 workflows/scripts/workflow.py instantiate $PROJ/workflows/<name>.yaml --project-ref project://$NAME
 \`\`\`
 
 角色(role)与能力(skills)外键引用 one-creator/team/core/roster.yaml;漂移由 one-creator 的
@@ -41,7 +41,8 @@ EOF
 
 # sample(只在项目还没有任何模板时落,避免覆盖项目已有的)
 if ! ls "$WF"/*.yaml >/dev/null 2>&1; then
-  cp "$WF_SRC/weekly-competitor-research.yaml" "$WF/weekly-competitor-research.yaml"
+  sed "s#^project_ref: .*#project_ref: project://$NAME#" \
+    "$WF_SRC/weekly-competitor-research.yaml" > "$WF/weekly-competitor-research.yaml"
   echo "  + sample weekly-competitor-research.yaml(项目首个模板,可改/删)"
 fi
 

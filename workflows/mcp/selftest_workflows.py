@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """selftest_workflows —— oc-workflows MCP 的 per-workflow 工具投影自检(零外部依赖,可离线/无 mcp 包跑)。
 
-验:① catalog 从 workflows/*.yaml 的 meta 读出 name/description;② 每个 workflow 投成一个 typed 工具规格,
-description 来自 meta.description(路由面=description);③ run_workflow 核心对未知名给清晰错误;
+验:① catalog 从 workflows/*.yaml 顶层读出 name/description;② 每个 workflow 投成一个 typed 工具规格,
+description 是路由面;③ run_workflow 核心对未知名给清晰错误;
 ④ 若 mcp 包在(容器内),build_mcp() 能装配且 per-workflow 工具确实注册到 FastMCP。
 
 纯逻辑测试只 import server 的纯函数,不碰 FastMCP,故本机(无 mcp)也能跑;CI 跑这部分即可守投影契约。
@@ -25,7 +25,7 @@ def check(cond, msg):
         errs.append(msg)
 
 
-# ① catalog 非空 + 含 oc-content-intel + 描述来自 meta
+# ① catalog 非空 + 含 oc-content-intel + 描述来自顶层字段
 cat = server._catalog()
 names = {c["name"] for c in cat}
 check(cat, "catalog 为空(workflows/*.yaml 没读到)")

@@ -307,8 +307,101 @@ def card_observation(task_id, board=None, db_path=None):
     }
 
 
+def _decomposed_child_ids(conn, root_id):
+    row = conn.execute(
+        "SELECT payload FROM task_events WHERE task_id=? AND kind='decomposed' "
+        "ORDER BY id DESC LIMIT 1", (root_id,)
+    ).fetchone()
+    if row is None or not row["payload"]:
+        return []
+    try:
+        child_ids = json.loads(row["payload"]).get("child_ids") or []
+    except (TypeError, ValueError):
+        return []
+    return [str(value) for value in child_ids if value]
+
+
+def instantiate_template_graph(root_id, children, workflow_template_id, root_assignee,
+                               board=None, db_path=None):
+    """Idempotently decompose a WorkItem root into one native Hermes template graph."""
+    if not children or not workflow_template_id:
+        return {"error": "workflow template requires children and an id"}
+    step_keys = [str(child.get("step_key") or "") for child in children]
+    if any(not value for value in step_keys) or len(set(step_keys)) != len(step_keys):
+        return {"error": "workflow step keys must be non-empty and unique"}
+
+    with _open(board, db_path) as conn:
+        root = kb.get_task(conn, root_id)
+        if root is None:
+            return {"error": f"unknown task {root_id}"}
+        rows = conn.execute(
+            "WITH RECURSIVE graph(id) AS ("
+            " SELECT id FROM tasks WHERE id=?"
+            " UNION SELECT l.parent_id FROM task_links l JOIN graph ON l.child_id=graph.id"
+            ") SELECT t.id,t.current_step_key FROM graph JOIN tasks t ON t.id=graph.id "
+            "WHERE t.workflow_template_id=? AND t.current_step_key!='__root__'",
+            (root_id, workflow_template_id),
+        ).fetchall()
+        existing = {row["current_step_key"]: row["id"] for row in rows}
+        if len(rows) == len(step_keys) and set(existing) == set(step_keys):
+            return {"ok": True, "deduped": True, "root_id": root_id, "tasks": existing}
+        if rows:
+            return {"error": "existing workflow graph has conflicting step metadata"}
+
+        child_ids = []
+        if root.status == "triage":
+            native_children = [{
+                "title": child["title"], "body": child.get("body"),
+                "assignee": child.get("assignee"),
+                "parents": list(child.get("parents") or []),
+                "workspace_kind": child.get("workspace_kind", "scratch"),
+            } for child in children]
+            child_ids = kb.decompose_triage_task(
+                conn, root_id, root_assignee=root_assignee,
+                children=native_children, author="workflow-instantiate",
+                auto_promote=False) or []
+        if not child_ids:
+            child_ids = _decomposed_child_ids(conn, root_id)
+        if len(child_ids) != len(children) or len(set(child_ids)) != len(child_ids):
+            return {"error": "Hermes root decomposition is missing or has the wrong shape"}
+        marks = ",".join("?" for _ in child_ids)
+        rows_by_id = {row["id"]: row for row in conn.execute(
+            f"SELECT id,title,assignee,created_by FROM tasks WHERE id IN ({marks})", child_ids
+        ).fetchall()}
+        for child_id, child in zip(child_ids, children):
+            row = rows_by_id.get(child_id)
+            if (row is None or row["created_by"] != "workflow-instantiate"
+                    or row["title"] != child["title"]
+                    or row["assignee"] != child.get("assignee")):
+                return {"error": "Hermes root was decomposed by another authority or shape"}
+
+        with kb.write_txn(conn):
+            conn.execute(
+                "UPDATE tasks SET workflow_template_id=?,current_step_key='__root__' WHERE id=?",
+                (workflow_template_id, root_id),
+            )
+            for child_id, child in zip(child_ids, children):
+                skills = child.get("skills")
+                conn.execute(
+                    "UPDATE tasks SET priority=?,max_runtime_seconds=?,skills=?,"
+                    "workflow_template_id=?,current_step_key=? WHERE id=?",
+                    (int(child.get("priority", 0)), child.get("timeout"),
+                     json.dumps(list(skills), ensure_ascii=False) if skills else None,
+                     workflow_template_id, child["step_key"], child_id),
+                )
+                if child.get("gate") == "human":
+                    conn.execute("UPDATE tasks SET status='blocked' WHERE id=?", (child_id,))
+                    kb._append_event(conn, child_id, "blocked", {
+                        "reason": "HITL: unblock after human review",
+                        "by": "workflow-instantiate",
+                    })
+        kb.recompute_ready(conn)
+        return {"ok": True, "deduped": False, "root_id": root_id,
+                "tasks": dict(zip(step_keys, child_ids))}
+
+
 def subgraph(root_id, board=None, db_path=None, limit=1000):
-    """Read the bounded descendant graph rooted at one Hermes Card."""
+    """Read the bounded dependency closure that flows into a WorkItem root Card."""
     maximum = max(1, min(int(limit), 5000))
     with _open(board, db_path) as conn:
         root = conn.execute("SELECT id FROM tasks WHERE id=?", (root_id,)).fetchone()
@@ -318,8 +411,8 @@ def subgraph(root_id, board=None, db_path=None, limit=1000):
             "WITH RECURSIVE graph(id,depth) AS ("
             " SELECT id,0 FROM tasks WHERE id=?"
             " UNION"
-            " SELECT l.child_id,graph.depth+1 FROM task_links l JOIN graph ON l.parent_id=graph.id"
-            ") SELECT t.id,t.title,t.assignee,t.status,t.current_run_id,MIN(graph.depth) AS depth "
+            " SELECT l.parent_id,graph.depth+1 FROM task_links l JOIN graph ON l.child_id=graph.id"
+            ") SELECT t.id,t.title,t.assignee,t.status,t.current_run_id,MAX(graph.depth) AS depth "
             "FROM graph JOIN tasks t ON t.id=graph.id GROUP BY t.id "
             "ORDER BY depth,t.created_at,t.id LIMIT ?",
             (root_id, maximum + 1),
@@ -346,6 +439,26 @@ def subgraph(root_id, board=None, db_path=None, limit=1000):
         "links": links,
         "truncated": truncated,
     }
+
+
+def graph_roots(board=None, db_path=None, limit=50):
+    """List the sink Cards of a board — the natural roots of execution graphs (ADR 0083).
+
+    Edges are `task_links(parent_id, child_id)` meaning *child depends on parent*, so a card
+    that is never a `parent_id` is a sink: nothing waits on it. Those are the cards a
+    `subgraph()` should be rooted at. Isolated cards (no edges at all) are **excluded** —
+    a one-node graph is a card, not a graph, and drawing it wastes the reader's attention.
+    """
+    maximum = max(1, min(int(limit), 500))
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT t.id FROM tasks t "
+            "WHERE EXISTS (SELECT 1 FROM task_links l WHERE l.child_id=t.id) "
+            "  AND NOT EXISTS (SELECT 1 FROM task_links l WHERE l.parent_id=t.id) "
+            "ORDER BY t.created_at DESC, t.id DESC LIMIT ?",
+            (maximum,),
+        ).fetchall()
+    return {"board": _label(board, db_path), "roots": [row["id"] for row in rows]}
 
 
 def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):

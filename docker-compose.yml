@@ -110,6 +110,7 @@ services:
       - ./.oc:/one-creator/.oc:ro
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
+      - ./workitem:/one-creator/workitem:ro       # Workflow cron 创建 WorkItem/root graph
       - ./task:/one-creator/task:ro              # Task protocol contract;runtime/store code仍在 brain-mcp
       # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
       - ./workflows:/one-creator/workflows:ro

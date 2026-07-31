@@ -2,10 +2,10 @@
 """oc-workflows MCP —— workflow as tool(让 workflow 进 LLM 路由面)。
 
 解"信息交互官链接 workflow 生硬"的痛:不再 SOUL 里硬编码 `workflow.py instantiate ...` shell,
-而是把每个 workflow 经 meta(name/description/tags)暴露成工具,LLM 据 description 自然路由。
+而是把每个 workflow 经顶层 name/description/tags 暴露成工具,LLM 据 description 自然路由。
 
 ★工具暴露(照 team-ops MCP 的 typed-工具 范式):★
-  · 每个 workflow → 一个独立 typed 工具(工具名=workflow 名,description=该 workflow 的 meta.description)。
+    · 每个 workflow → 一个独立 typed 工具(工具名=workflow 名,description=顶层 description)。
     这就是「路由面 = description」:LLM 直接在工具列表里按描述一步选中,不必先 list 再选。
   · run_workflow(name, inputs)  → dispatch 原语 / 逃生口(给未单独投影的、或泛调用场景;cron 走 --script 不经此)。
   · list_workflows()            → 自省目录(name/description/tags/inputs/shape)。
@@ -17,6 +17,8 @@ profile 生效,不漏给别的 profile。
 部署:**stdio**(内部 MCP,由 Hermes profile 拉起,同 team-ops;非 http 服务、不进 agentgateway)。
 运行:python3 workflows/mcp/server.py
 """
+from __future__ import annotations
+
 import os
 import subprocess
 import sys
@@ -33,7 +35,7 @@ except ImportError:
 
 # ─────────────────────────────── 纯逻辑(可不依赖 mcp 单测)───────────────────────────────
 def _catalog():
-    """遍历 workflows/*.yaml,从 meta 读 name/description/tags/inputs/shape。纯函数,selftest 直调。"""
+    """遍历 workflows/*.yaml,读取单一 Task-DAG template 目录。"""
     out = []
     if not os.path.isdir(WF_DIR) or yaml is None:
         return out
@@ -45,17 +47,14 @@ def _catalog():
                 wf = yaml.safe_load(fh) or {}
         except Exception:  # noqa: BLE001
             continue
-        is_v2 = "nodes" in wf and "tasks" not in wf
-        meta = wf.get("meta") or {}
-        inputs = ([x["name"] for x in wf["state_schema"]["fields"]] if is_v2 and wf.get("state_schema")
-                  else list((wf.get("inputs") or {}).keys()))
+        inputs = list((wf.get("inputs") or {}).keys())
         out.append({
-            "name": meta.get("name") or wf.get("name") or os.path.splitext(f)[0],
+            "name": wf.get("name") or os.path.splitext(f)[0],
             "file": f,
-            "shape": "v2" if is_v2 else "v1",
+            "shape": "task-dag",
             "trigger": (wf.get("trigger") or {}).get("type", "manual"),  # cron|event|manual(已有字段)
-            "description": meta.get("description") or wf.get("description") or "",
-            "tags": meta.get("tags") or wf.get("tags") or [],
+            "description": wf.get("description") or "",
+            "tags": wf.get("tags") or [],
             "inputs": inputs,
         })
     return out
@@ -75,7 +74,7 @@ def _sanitize(name):
 
 
 def _tool_description(c):
-    """per-workflow 工具的描述 = workflow 的 meta.description + 入参清单(让 LLM 知道传什么)。"""
+    """per-workflow 工具的描述 = workflow description + 入参清单。"""
     desc = c["description"] or f"运行 workflow {c['name']}"
     if c["inputs"]:
         desc += f" · 入参 inputs: {{{', '.join(c['inputs'])}}}"
@@ -95,9 +94,7 @@ def _tool_specs():
 
 
 def _run_workflow_core(name, inputs=None, board=None):
-    """启动一个 workflow(dispatch 核心,per-workflow 工具与 run_workflow 共用)。
-    v1(tasks:)=instantiate 落卡(异步,返回 started);v2(nodes:)=run 同步执行(返回 state)。
-    报告/产出由 workflow 自身处置(如推飞书)。"""
+    """Create one WorkItem and start its Hermes root graph."""
     c = _find(name)
     if not c:
         return {"error": f"未知 workflow『{name}』。先调 list_workflows 看可用的。"}
@@ -105,16 +102,11 @@ def _run_workflow_core(name, inputs=None, board=None):
     sets = []
     for k, v in (inputs or {}).items():
         sets += ["--set", f"{k}={v}"]
-    if c["shape"] == "v2":
-        cmd = [sys.executable, WF_PY, "run", path] + sets
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-        return {"ok": r.returncode == 0, "shape": "v2", "stdout": r.stdout.strip()[-4000:],
-                "stderr": r.stderr.strip()[-1000:] if r.returncode else ""}
     cmd = [sys.executable, WF_PY, "instantiate", path] + sets
     if board:
         cmd += ["--board", board]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    return {"ok": r.returncode == 0, "shape": "v1", "started": r.returncode == 0,
+    return {"ok": r.returncode == 0, "shape": "task-dag", "started": r.returncode == 0,
             "stdout": r.stdout.strip()[-2000:], "stderr": r.stderr.strip()[-1000:] if r.returncode else ""}
 
 
@@ -146,11 +138,10 @@ def build_mcp():
 
     @mcp.tool()
     async def run_workflow(name: str, inputs: dict | None = None, board: str | None = None) -> dict:
-        """dispatch 原语 / 逃生口:按名启动任一 workflow(优先用各 workflow 自己的同名工具)。
-        v1(异步,落卡)返回 {started};v2(同步)返回 {stdout}。报告/产出由 workflow 自身处置(如推飞书)。"""
+        """按名创建 WorkItem 并启动其 Hermes root graph。"""
         return _run_workflow_core(name, inputs, board)
 
-    # ★per-workflow typed 工具(照 team-ops 范式):每个 workflow 一个,description=meta.description
+    # ★per-workflow typed 工具:每个 workflow 一个,description=模板顶层 description
     for spec in _tool_specs():
         mcp.add_tool(_make_workflow_tool(spec), name=spec["name"], description=spec["description"])
 
