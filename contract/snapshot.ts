@@ -45,10 +45,6 @@ export interface BrainSnapshot {
   runs?: BrainRunRecord[];
   /** Business WorkItems plus root-graph aggregates. Missing = source unavailable; [] = known empty. */
   workitems?: BrainWorkItemRecord[];
-  /**
-   * One-release compatibility carrier compiled from `workitems`; product code must not consume it.
-   */
-  tasks?: BrainTaskRecord[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
   /**
@@ -224,72 +220,6 @@ export interface BrainRunRecord {
   /** Optional until the private P4D source is deployed; projector normalizes missing to []. */
   unlocks?: number[];
   last_event: { id: number; kind: string; created_at: string | null } | null;
-}
-
-export const OC_TASK_EXTENSION_URI = "https://oc.enjoyapier.cloud/extensions/task/v1" as const;
-
-export type BrainTaskState =
-  | "TASK_STATE_UNSPECIFIED"
-  | "TASK_STATE_SUBMITTED"
-  | "TASK_STATE_WORKING"
-  | "TASK_STATE_INPUT_REQUIRED"
-  | "TASK_STATE_AUTH_REQUIRED"
-  | "TASK_STATE_COMPLETED"
-  | "TASK_STATE_FAILED"
-  | "TASK_STATE_CANCELED"
-  | "TASK_STATE_REJECTED";
-
-export interface BrainTaskRecord {
-  id: string;
-  contextId?: string | null;
-  status: {
-    state: BrainTaskState;
-    timestamp?: string;
-    metadata?: Record<string, {
-      holder?: { kind?: string; ref?: string };
-      substate?: string;
-      nextAction?: {
-        actor?: string;
-        label?: string;
-        guide?: string;
-        surfaceRef?: string;
-      };
-    }>;
-  };
-  metadata: Record<string, {
-    schemaVersion?: number;
-    title?: string;
-    objective?: string;
-    labels?: WorkItemLabels;
-    projectRef?: string;
-    goalRefs?: string[];
-    successCriteria?: string[];
-    constraints?: string[];
-    createdByRef?: string;
-    assignedAgentRef?: string;
-    coordinatorRef?: string | null;
-    dependencyTaskRefs?: string[];
-    execution?: {
-      mode?: string;
-      backendRef?: string | null;
-      nativeRefs?: string[];
-      surfaceRef?: string | null;
-    };
-  }>;
-  artifacts?: { artifactId: string; name?: string | null; refs: string[] }[];
-  attempt?: {
-    id: string;
-    executorRef: string;
-    handRef?: string | null;
-    state: "active" | "closed";
-    startedAt?: string | null;
-    heartbeatAt?: string | null;
-    endedAt?: string | null;
-    outcome?: string | null;
-  };
-  evidenceRefs: string[];
-  legacy: boolean;
-  updatedAt?: string;
 }
 
 export interface BrainRecord {

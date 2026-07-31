@@ -59,9 +59,9 @@
       "purpose": "在业务分辨率查看哪些改变被阻塞、推进中、待启动或等待整体验收。",
       "route": "/?v=runs",
       "objects": [
+        "concept.task.work-item",
         "concept.task.task",
-        "concept.task.run",
-        "concept.task.attempt"
+        "concept.task.run"
       ],
       "read_authority": "CockpitSnapshot.workitems",
       "aliases": ["工作项", "任务运行"],
@@ -87,8 +87,8 @@
       "purpose": "检查一次完整业务改变的上下文、成功判据、正式产物与高层执行摘要。",
       "route": "/?v=workitem&workitem=<opaque-key>",
       "objects": [
-        "concept.task.task",
-        "concept.task.attempt",
+        "concept.task.work-item",
+        "concept.task.hermes-card",
         "concept.memory.artifact"
       ],
       "read_authority": "WorkItemProjection",

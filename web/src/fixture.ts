@@ -1025,15 +1025,6 @@ export const fixture = {
           health: "ok",
           critical: true,
         },
-        {
-          name: "brain-task-store",
-          domain: "运行时基底",
-          layer: "data-store",
-          declared_in: "brain-mcp/native/task/task_store.py",
-          presence: true,
-          health: "ok",
-          critical: false,
-        },
       ],
     },
     {

@@ -1,10 +1,10 @@
 ---
 doc: product-execution-plan
-title: "OC Cockpit 产品执行计划 — 生命周期界面 + Task Plane(P0–P8 已实现)"
+title: "历史产品执行计划 — 生命周期界面 + 已退役 Task Plane P0–P8"
 status: superseded
 date: 2026-07-28
 design: "PRODUCT-DESIGN.md"
-task_authority: "one-creator: docs/design/task-plane.md + ADR 0077"
+task_authority: "superseded by one-creator docs/design/workitem-execution.md + ADR 0081"
 branch: "per-phase worktree"
 worktree: "do not reuse the completed intent-lifecycle worktree"
 superseded_by: "ADR 0079 terminal Function Calling migration"
@@ -13,7 +13,8 @@ superseded_by: "ADR 0079 terminal Function Calling migration"
 # OC Cockpit 产品重构执行计划
 
 > **历史实施计划。** P0–P8 的产品/Task Plane 验收记录仍有效；其中两阶段 ask、JSON prompt compiler、
-> 浏览器 BotRun 与 AI typed-patch 创建路径已由 ADR 0079 取代，不得按本文继续扩展。
+> 浏览器 BotRun 与 AI typed-patch 创建路径已由 ADR 0079 取代；本地 A2A Task Plane 又由 ADR 0081
+> 的 WorkItem × Hermes 单 authority 模型取代并物理删除，不得按本文继续扩展。
 
 ## 0. 实施原则
 
