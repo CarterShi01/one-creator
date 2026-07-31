@@ -30,8 +30,8 @@ from adapters import notebook as A_notebook
 from adapters import projects as A_projects
 from adapters import records as A_records
 from adapters import team as A_team
-from adapters import tasks as A_tasks
 from adapters import usage as A_usage
+from adapters import workitems as A_workitems
 
 SCHEMA_VERSION = 1
 
@@ -120,8 +120,10 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     all_boards, sources["boards"] = probe(A_kanban.boards)
     active_runs, sources["runs"] = probe(A_kanban.runs)
     board_graphs, sources["board_graphs"] = probe(A_kanban.graphs)
-    brain_tasks, sources["tasks"] = probe(A_tasks.brain)
-    legacy_tasks, sources["task_legacy"] = probe(A_tasks.legacy)
+    raw_workitems, sources["workitems"] = probe(A_workitems.read)
+    # One-release compatibility alias. Both fields compile from the same WorkItem read;
+    # the frozen Brain Task Store and virtual legacy Tasks are not a second source of truth.
+    sources["tasks"] = dict(sources["workitems"], deprecated=True)
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
     infra_buckets, sources["infra"] = probe(A_infra.buckets)
@@ -185,11 +187,11 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     # [] = “查过了一张图都没有”(前端渲染空态),缺席 = “查不了”(前端渲染源故障)。
     if board_graphs is not None:
         snap["board_graphs"] = W.card_graphs(board_graphs)
-    # Brain Store 与 legacy Card 是两路独立可用性。任一路可读就输出 tasks;
-    # 两路都失联才省略键,让 Cockpit 明确 fallback 到 runs。
-    task_payload = merge_task_sources(brain_tasks, legacy_tasks)
-    if task_payload is not None:
-        snap["tasks"] = task_payload
+    # Core first ships the business-native field plus one release of the old carrier shape.
+    # Both are compiled from one read, so compatibility cannot become another runtime.
+    if raw_workitems is not None:
+        snap["workitems"] = W.workitems(raw_workitems)
+        snap["tasks"] = W.deprecated_tasks(raw_workitems)
     # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。
     if records is not None:
         snap["records"] = W.records(records)
@@ -227,10 +229,15 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "runs", "tasks", "task_legacy", "records", "usage", "health", "infra",
-                "projects", "areas", "goals", "team", "memory", "notebook", "focus"}
+    expected = {"kanban", "boards", "runs", "board_graphs", "workitems", "tasks", "records",
+                "usage", "health", "infra", "projects", "areas", "goals", "team", "memory",
+                "notebook", "focus"}
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
+    chk("WorkItem 与 deprecated tasks 同现同缺且只有一个可用性源",
+        ("workitems" in snap) == ("tasks" in snap)
+        and snap["sources"]["tasks"].get("deprecated") is True
+        and snap["sources"]["tasks"].get("ok") == snap["sources"]["workitems"].get("ok"))
     chk("opportunity 恒空(裁决 A)", snap["opportunity"] == [])
     chk("单源失败不影响结构", all(k in snap for k in
         ("focus", "decision_queue", "work_pipeline", "cost", "health", "infra", "projects",

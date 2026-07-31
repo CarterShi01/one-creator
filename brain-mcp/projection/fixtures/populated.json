@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-29T02:35:34+08:00",
+  "generated_at": "2026-07-31T16:49:51+08:00",
   "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,57 +9,63 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "error": null
+    },
+    "board_graphs": {
+      "ok": true,
+      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "error": null
+    },
+    "workitems": {
+      "ok": true,
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "tasks": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
-      "error": null
-    },
-    "task_legacy": {
-      "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
-      "error": null
+      "fetched_at": "2026-07-31T16:49:51+08:00",
+      "error": null,
+      "deprecated": true
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-29T02:35:34+08:00",
+      "fetched_at": "2026-07-31T16:49:51+08:00",
       "error": null
     }
   },
@@ -226,24 +232,268 @@
       }
     }
   ],
+  "board_graphs": [
+    {
+      "board": "one-creator",
+      "root_id": "318",
+      "cards": [
+        {
+          "id": "318",
+          "title": "意图白名单补 team 分支",
+          "assignee": "dev",
+          "status": "ready",
+          "run_id": null,
+          "depth": 0
+        },
+        {
+          "id": "312",
+          "title": "dumper 接 usage 探头",
+          "assignee": "dev",
+          "status": "running",
+          "run_id": 9012,
+          "depth": 1
+        },
+        {
+          "id": "305",
+          "title": "公网端点准入机制选型",
+          "assignee": "architect",
+          "status": "blocked",
+          "run_id": null,
+          "depth": 1
+        }
+      ],
+      "links": [
+        {
+          "parent": "312",
+          "child": "318"
+        },
+        {
+          "parent": "305",
+          "child": "318"
+        }
+      ],
+      "truncated": false
+    }
+  ],
+  "workitems": [
+    {
+      "id": "wi_fixture_projection",
+      "project_ref": "project://one-creator",
+      "title": "Cockpit 切到 WorkItem 业务投影",
+      "objective": "按业务改变展示 Context、整体验收与 Hermes root graph 聚合。",
+      "goal_refs": [
+        "goal://context-os"
+      ],
+      "success_criteria": [
+        "WorkItem 是业务主对象",
+        "Card DAG 只作执行细节"
+      ],
+      "constraints": [
+        "不恢复第二套 Task runtime"
+      ],
+      "labels": {
+        "kind": "migration",
+        "intent": "simplify",
+        "source": "founder",
+        "impact": "high",
+        "urgency": "soon",
+        "risk": "medium",
+        "horizon": "this-cycle",
+        "tags": [
+          "workitem",
+          "cockpit"
+        ]
+      },
+      "business_status": "active",
+      "execution_state": "blocked",
+      "execution_summary": {
+        "complete": true,
+        "total": 4,
+        "done": 1,
+        "running": 1,
+        "blocked": 1,
+        "ready": 1
+      },
+      "current_role_refs": [
+        "agent://dev",
+        "agent://qa"
+      ],
+      "current_hand_refs": null,
+      "exceptions": [
+        {
+          "kind": "blocked-cards",
+          "count": 1,
+          "summary": "1 Card is blocked"
+        }
+      ],
+      "context_ref": "repo://one-creator/docs/work/wi_fixture_projection/",
+      "context_revision": "78cd194",
+      "artifact_index_ref": "repo://one-creator/docs/work/wi_fixture_projection/artifact-index.yaml",
+      "coordinator_role_ref": "agent://cto",
+      "required_role_refs": [
+        "agent://dev",
+        "agent://qa"
+      ],
+      "allowed_role_refs": [
+        "agent://cto",
+        "agent://dev",
+        "agent://qa"
+      ],
+      "preferred_hand_refs": [
+        "hand://codex-windows-dev"
+      ],
+      "allowed_hand_refs": [
+        "hand://codex-windows-dev",
+        "hand://cc-core"
+      ],
+      "workflow_ref": null,
+      "root_card_ref": "kanban://one-creator/318",
+      "execution_surface_ref": "hermes-webui://kanban",
+      "created_by_ref": "principal://founder",
+      "created_at": "2026-07-28T13:40:00+08:00",
+      "updated_at": "2026-07-31T10:06:00+08:00"
+    },
+    {
+      "id": "wi_fixture_running",
+      "project_ref": "project://one-creator",
+      "title": "Context 编译链接入项目工作面",
+      "objective": "让 Project × WorkItem 成为共享 Context 的最小持久粒度。",
+      "goal_refs": [
+        "goal://context-os"
+      ],
+      "success_criteria": [
+        "跨 Role 复用同一 Context"
+      ],
+      "constraints": [
+        "执行日志留在 Hermes"
+      ],
+      "labels": {
+        "kind": "feature",
+        "intent": "build",
+        "source": "workflow",
+        "impact": "medium",
+        "urgency": "normal",
+        "risk": "low",
+        "horizon": "this-cycle",
+        "tags": [
+          "context"
+        ]
+      },
+      "business_status": "active",
+      "execution_state": "running",
+      "execution_summary": {
+        "complete": true,
+        "total": 3,
+        "done": 1,
+        "running": 1,
+        "blocked": 0,
+        "ready": 1
+      },
+      "current_role_refs": [
+        "agent://dev"
+      ],
+      "current_hand_refs": [
+        "hand://codex-windows-dev"
+      ],
+      "exceptions": [],
+      "context_ref": "repo://one-creator/docs/work/wi_fixture_running/",
+      "context_revision": null,
+      "artifact_index_ref": null,
+      "coordinator_role_ref": "agent://cto",
+      "required_role_refs": [
+        "agent://dev"
+      ],
+      "allowed_role_refs": [
+        "agent://cto",
+        "agent://dev"
+      ],
+      "preferred_hand_refs": [
+        "hand://codex-windows-dev"
+      ],
+      "allowed_hand_refs": [
+        "hand://codex-windows-dev"
+      ],
+      "workflow_ref": "workflow://context-rollout",
+      "root_card_ref": "kanban://one-creator/402",
+      "execution_surface_ref": "hermes-webui://kanban",
+      "created_by_ref": "principal://founder",
+      "created_at": "2026-07-30T09:00:00+08:00",
+      "updated_at": "2026-07-31T09:30:00+08:00"
+    },
+    {
+      "id": "wi_fixture_accepted",
+      "project_ref": "project://one-creator",
+      "title": "收口 Workflow 第二运行时",
+      "objective": "Workflow 只保留 Hermes DAG 模板语义。",
+      "goal_refs": [
+        "goal://context-os"
+      ],
+      "success_criteria": [
+        "无 Workflow 自有 checkpoint"
+      ],
+      "constraints": [],
+      "labels": {
+        "kind": "deprecation",
+        "intent": "simplify",
+        "source": "founder",
+        "impact": "medium",
+        "urgency": "normal",
+        "risk": "low",
+        "horizon": "this-cycle",
+        "tags": [
+          "workflow"
+        ]
+      },
+      "business_status": "accepted",
+      "execution_state": "completed",
+      "execution_summary": {
+        "complete": true,
+        "total": 5,
+        "done": 5,
+        "running": 0,
+        "blocked": 0,
+        "ready": 0
+      },
+      "current_role_refs": [],
+      "current_hand_refs": [],
+      "exceptions": [],
+      "context_ref": "repo://one-creator/docs/work/wi_fixture_accepted/",
+      "context_revision": "78cd194",
+      "artifact_index_ref": "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml",
+      "coordinator_role_ref": "agent://cto",
+      "required_role_refs": [],
+      "allowed_role_refs": [
+        "agent://cto"
+      ],
+      "preferred_hand_refs": [],
+      "allowed_hand_refs": [],
+      "workflow_ref": null,
+      "root_card_ref": "kanban://one-creator/410",
+      "execution_surface_ref": "hermes-webui://kanban",
+      "created_by_ref": "principal://founder",
+      "created_at": "2026-07-27T08:00:00+08:00",
+      "updated_at": "2026-07-30T18:00:00+08:00"
+    }
+  ],
   "tasks": [
     {
-      "id": "task_fixture_direct_01",
+      "id": "wi_fixture_projection",
+      "contextId": "wi_fixture_projection",
       "status": {
-        "state": "TASK_STATE_WORKING",
-        "timestamp": "2026-07-28T13:42:00+08:00",
+        "state": "TASK_STATE_INPUT_REQUIRED",
+        "timestamp": "2026-07-31T10:06:00+08:00",
         "metadata": {
           "https://oc.enjoyapier.cloud/extensions/task/v1": {
             "holder": {
-              "kind": "agent",
-              "ref": "agent://dev-codex"
+              "kind": "principal",
+              "ref": "principal://founder"
             },
-            "substate": "waiting-agent",
+            "substate": "unknown",
             "nextAction": {
-              "actor": "agent",
-              "label": "Continue implementation",
-              "guide": "Report evidence before completing.",
-              "surfaceRef": "hand://codex-windows-dev/one-creator"
+              "actor": "founder",
+              "label": "Inspect WorkItem",
+              "guide": "Review the WorkItem summary, then manage fine-grained execution in Hermes.",
+              "surfaceRef": "hermes-webui://kanban"
             }
           }
         }
@@ -251,98 +501,137 @@
       "metadata": {
         "https://oc.enjoyapier.cloud/extensions/task/v1": {
           "schemaVersion": 1,
-          "title": "Task Plane consumer migration",
-          "objective": "Make Cockpit runs view Task-first without losing legacy recovery.",
+          "deprecated": true,
+          "projectionSource": "workitems",
+          "title": "Cockpit 切到 WorkItem 业务投影",
+          "objective": "按业务改变展示 Context、整体验收与 Hermes root graph 聚合。",
+          "labels": {
+            "kind": "migration",
+            "intent": "simplify",
+            "source": "founder",
+            "impact": "high",
+            "urgency": "soon",
+            "risk": "medium",
+            "horizon": "this-cycle",
+            "tags": [
+              "workitem",
+              "cockpit"
+            ]
+          },
           "projectRef": "project://one-creator",
           "goalRefs": [
-            "goal://task-plane"
+            "goal://context-os"
           ],
-          "dependencyTaskRefs": [],
           "successCriteria": [
-            "Task detail is primary",
-            "Runs remain a fallback"
+            "WorkItem 是业务主对象",
+            "Card DAG 只作执行细节"
           ],
           "constraints": [
-            "Do not expose backend internals by default"
+            "不恢复第二套 Task runtime"
           ],
           "createdByRef": "principal://founder",
-          "assignedAgentRef": "agent://dev-codex",
-          "coordinatorRef": null,
+          "assignedAgentRef": "agent://dev",
+          "coordinatorRef": "agent://cto",
+          "dependencyTaskRefs": [],
           "execution": {
-            "mode": "delegated",
-            "backendRef": null,
-            "nativeRefs": []
+            "mode": "orchestrated",
+            "backendRef": "infra://hermes-kanban",
+            "nativeRefs": [
+              "kanban://one-creator/318"
+            ],
+            "surfaceRef": "hermes-webui://kanban"
           }
         }
       },
       "evidenceRefs": [
-        "repo://one-creator/docs/design/task-plane.md"
+        "repo://one-creator/docs/work/wi_fixture_projection/",
+        "repo://one-creator/docs/work/wi_fixture_projection/artifact-index.yaml",
+        "kanban://one-creator/318"
       ],
       "legacy": false,
-      "contextId": "ctx_fixture_01",
+      "updatedAt": "2026-07-31T10:06:00+08:00",
       "artifacts": [
         {
-          "artifactId": "contract",
-          "name": "Consumer contract",
+          "artifactId": "artifact-index",
+          "name": "Artifact Index",
           "refs": [
-            "repo://oc-cockpit/contract/task.ts"
+            "repo://one-creator/docs/work/wi_fixture_projection/artifact-index.yaml"
           ]
         }
-      ],
-      "attempt": {
-        "id": "attempt_fixture_01",
-        "executorRef": "agent://dev-codex",
-        "handRef": "hand://codex-windows-dev",
-        "state": "active",
-        "startedAt": "2026-07-28T13:40:00+08:00",
-        "heartbeatAt": "2026-07-28T13:42:00+08:00",
-        "endedAt": null,
-        "outcome": null
-      },
-      "updatedAt": "2026-07-28T13:42:00+08:00"
+      ]
     },
     {
-      "id": "legacy:hermes:one-creator:312",
+      "id": "wi_fixture_running",
+      "contextId": "wi_fixture_running",
       "status": {
         "state": "TASK_STATE_WORKING",
+        "timestamp": "2026-07-31T09:30:00+08:00",
         "metadata": {
           "https://oc.enjoyapier.cloud/extensions/task/v1": {
             "holder": {
-              "kind": "external",
-              "ref": "external://hermes-worker"
+              "kind": "agent",
+              "ref": "agent://dev"
             },
-            "substate": "waiting-external"
+            "substate": "waiting-agent"
           }
         }
       },
       "metadata": {
         "https://oc.enjoyapier.cloud/extensions/task/v1": {
           "schemaVersion": 1,
-          "title": "dumper 接 usage 探头",
-          "objective": "Unknown: this legacy Hermes Card did not declare a system-level objective.",
+          "deprecated": true,
+          "projectionSource": "workitems",
+          "title": "Context 编译链接入项目工作面",
+          "objective": "让 Project × WorkItem 成为共享 Context 的最小持久粒度。",
+          "labels": {
+            "kind": "feature",
+            "intent": "build",
+            "source": "workflow",
+            "impact": "medium",
+            "urgency": "normal",
+            "risk": "low",
+            "horizon": "this-cycle",
+            "tags": [
+              "context"
+            ]
+          },
           "projectRef": "project://one-creator",
+          "goalRefs": [
+            "goal://context-os"
+          ],
+          "successCriteria": [
+            "跨 Role 复用同一 Context"
+          ],
+          "constraints": [
+            "执行日志留在 Hermes"
+          ],
+          "createdByRef": "principal://founder",
+          "assignedAgentRef": "agent://dev",
+          "coordinatorRef": "agent://cto",
           "dependencyTaskRefs": [],
-          "createdByRef": "principal://legacy-hermes",
-          "assignedAgentRef": "agent://hermes",
-          "coordinatorRef": null,
           "execution": {
             "mode": "orchestrated",
             "backendRef": "infra://hermes-kanban",
             "nativeRefs": [
-              "kanban://one-creator/312"
+              "kanban://one-creator/402"
             ],
             "surfaceRef": "hermes-webui://kanban"
           }
         }
       },
-      "evidenceRefs": [],
-      "legacy": true
+      "evidenceRefs": [
+        "repo://one-creator/docs/work/wi_fixture_running/",
+        "kanban://one-creator/402"
+      ],
+      "legacy": false,
+      "updatedAt": "2026-07-31T09:30:00+08:00"
     },
     {
-      "id": "task_fixture_completed_01",
+      "id": "wi_fixture_accepted",
+      "contextId": "wi_fixture_accepted",
       "status": {
         "state": "TASK_STATE_COMPLETED",
-        "timestamp": "2026-07-28T10:06:00+08:00",
+        "timestamp": "2026-07-30T18:00:00+08:00",
         "metadata": {
           "https://oc.enjoyapier.cloud/extensions/task/v1": {
             "holder": {
@@ -355,45 +644,60 @@
       "metadata": {
         "https://oc.enjoyapier.cloud/extensions/task/v1": {
           "schemaVersion": 1,
-          "title": "Publish Task receipt",
-          "objective": "Close the metadata-only Task receipt and Memory loop.",
+          "deprecated": true,
+          "projectionSource": "workitems",
+          "title": "收口 Workflow 第二运行时",
+          "objective": "Workflow 只保留 Hermes DAG 模板语义。",
+          "labels": {
+            "kind": "deprecation",
+            "intent": "simplify",
+            "source": "founder",
+            "impact": "medium",
+            "urgency": "normal",
+            "risk": "low",
+            "horizon": "this-cycle",
+            "tags": [
+              "workflow"
+            ]
+          },
           "projectRef": "project://one-creator",
           "goalRefs": [
-            "goal://task-plane"
+            "goal://context-os"
           ],
-          "dependencyTaskRefs": [],
           "successCriteria": [
-            "Task receipt indexes Artifact refs"
+            "无 Workflow 自有 checkpoint"
           ],
-          "constraints": [
-            "Do not copy Task history or Artifact bodies"
-          ],
+          "constraints": [],
           "createdByRef": "principal://founder",
-          "assignedAgentRef": "agent://dev-codex",
-          "coordinatorRef": null,
+          "assignedAgentRef": null,
+          "coordinatorRef": "agent://cto",
+          "dependencyTaskRefs": [],
           "execution": {
-            "mode": "delegated",
-            "backendRef": null,
-            "nativeRefs": [],
-            "surfaceRef": "hand://codex/one-creator"
+            "mode": "orchestrated",
+            "backendRef": "infra://hermes-kanban",
+            "nativeRefs": [
+              "kanban://one-creator/410"
+            ],
+            "surfaceRef": "hermes-webui://kanban"
           }
         }
       },
       "evidenceRefs": [
-        "records://task:task_fixture_completed_01"
+        "repo://one-creator/docs/work/wi_fixture_accepted/",
+        "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml",
+        "kanban://one-creator/410"
       ],
       "legacy": false,
-      "contextId": "ctx_fixture_completed",
+      "updatedAt": "2026-07-30T18:00:00+08:00",
       "artifacts": [
         {
-          "artifactId": "receipt-contract",
-          "name": "Receipt contract",
+          "artifactId": "artifact-index",
+          "name": "Artifact Index",
           "refs": [
-            "repo://one-creator/brain-mcp/native/records/task_outcomes.py"
+            "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml"
           ]
         }
-      ],
-      "updatedAt": "2026-07-28T10:06:00+08:00"
+      ]
     }
   ],
   "cost": {

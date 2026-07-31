@@ -283,7 +283,7 @@ TASK_HOLDERS = frozenset(("principal", "agent", "external", "none", "unknown"))
 TASK_REF_SCHEMES = frozenset((
     "agent", "artifact", "brain-mcp", "external", "goal", "hand", "hermes-webui",
     "https", "infra", "kanban", "memory", "principal", "project", "records", "repo",
-    "task",
+    "task", "workitem", "workflow",
 ))
 
 
@@ -300,6 +300,218 @@ def _task_refs(values, limit=100):
         if ref and ref not in refs:
             refs.append(ref)
     return refs[:limit]
+
+
+# ── WorkItems(业务/Context/整体验收边界)────────────────────────────────────
+WORKITEM_BUSINESS_STATUS = frozenset(("active", "accepted", "canceled"))
+WORKITEM_EXECUTION_STATE = frozenset((
+    "pending", "ready", "running", "blocked", "awaiting-acceptance",
+    "completed", "canceled", "unknown",
+))
+WORKITEM_EXCEPTION_KIND = frozenset((
+    "binding-failed", "graph-unavailable", "blocked-cards", "graph-truncated",
+    "unknown-card-status",
+))
+WORKITEM_LABEL_VALUES = {
+    "kind": frozenset((
+        "requirement", "feature", "bugfix", "research", "experiment", "decision",
+        "operation", "maintenance", "migration", "incident", "security", "compliance",
+        "documentation", "refactor", "performance", "quality", "support", "content",
+        "growth", "integration", "automation", "deprecation", "procurement", "governance",
+    )),
+    "intent": frozenset((
+        "build", "repair", "validate", "learn", "decide", "operate", "protect",
+        "simplify", "communicate", "grow",
+    )),
+    "source": frozenset((
+        "founder", "customer", "partner", "agent", "monitor", "schedule", "workflow",
+        "incident", "external",
+    )),
+    "impact": frozenset(("critical", "high", "medium", "low", "negligible")),
+    "urgency": frozenset(("immediate", "soon", "normal", "whenever")),
+    "risk": frozenset(("critical", "high", "medium", "low", "none")),
+    "horizon": frozenset(("today", "this-week", "this-cycle", "this-quarter", "later")),
+}
+
+
+def _workitem_labels(raw):
+    source = raw if isinstance(raw, dict) else {}
+    labels = {}
+    for name, allowed in WORKITEM_LABEL_VALUES.items():
+        value = str(source.get(name) or "")
+        if value in allowed:
+            labels[name] = value
+    tags = []
+    for value in source.get("tags") or []:
+        tag = str(value or "")[:64]
+        if re.fullmatch(r"[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?", tag) and tag not in tags:
+            tags.append(tag)
+    labels["tags"] = tags[:32]
+    return labels
+
+
+def _workitem_summary(raw):
+    source = raw if isinstance(raw, dict) else {}
+    out = {"complete": bool(source.get("complete"))}
+    for key in ("total", "done", "running", "blocked", "ready"):
+        value = source.get(key)
+        out[key] = (max(0, int(value))
+                    if isinstance(value, int) and not isinstance(value, bool) else None)
+    return out
+
+
+def _workitem_exceptions(raw):
+    output = []
+    for source in raw or []:
+        if not isinstance(source, dict):
+            continue
+        kind = str(source.get("kind") or "")
+        if kind not in WORKITEM_EXCEPTION_KIND:
+            continue
+        count = source.get("count")
+        output.append({
+            "kind": kind,
+            "count": max(1, int(count)) if isinstance(count, int) and not isinstance(count, bool) else 1,
+            "summary": str(source.get("summary") or "")[:240],
+        })
+    return output[:20]
+
+
+def workitem_item(raw):
+    """One WorkItem -> bounded business metadata; Card bodies and graph members never leave."""
+    item = raw if isinstance(raw, dict) else {}
+    execution = item.get("_execution") if isinstance(item.get("_execution"), dict) else {}
+    policy = item.get("execution_policy") if isinstance(item.get("execution_policy"), dict) else {}
+    context = item.get("context") if isinstance(item.get("context"), dict) else {}
+    runtime = item.get("runtime") if isinstance(item.get("runtime"), dict) else {}
+    business_status = str(item.get("status") or "")
+    execution_state = str(execution.get("state") or "")
+    hands = execution.get("current_hand_refs")
+    return {
+        "id": str(item.get("id") or "")[:160],
+        "project_ref": _task_ref(item.get("project_ref")) or "project://unknown",
+        "title": str(item.get("title") or "Untitled WorkItem")[:160],
+        "objective": str(item.get("objective") or "")[:8000],
+        "goal_refs": _task_refs(item.get("goal_refs"), 64),
+        "success_criteria": [str(value)[:2000] for value in
+                             (item.get("success_criteria") or [])][:64],
+        "constraints": [str(value)[:2000] for value in (item.get("constraints") or [])][:64],
+        "labels": _workitem_labels(item.get("labels")),
+        "business_status": (business_status if business_status in WORKITEM_BUSINESS_STATUS
+                            else "active"),
+        "execution_state": (execution_state if execution_state in WORKITEM_EXECUTION_STATE
+                             else "unknown"),
+        "execution_summary": _workitem_summary(execution.get("summary")),
+        "current_role_refs": (_task_refs(execution.get("current_role_refs"), 64)
+                              if execution.get("current_role_refs") is not None else None),
+        "current_hand_refs": (_task_refs(hands, 32) if hands is not None else None),
+        "exceptions": _workitem_exceptions(execution.get("exceptions")),
+        "context_ref": _task_ref(context.get("root_ref")),
+        "context_revision": str(context.get("revision"))[:160] if context.get("revision") else None,
+        "artifact_index_ref": _task_ref(item.get("artifact_index_ref")),
+        "coordinator_role_ref": _task_ref(policy.get("coordinator_role_ref")),
+        "required_role_refs": _task_refs(policy.get("required_role_refs"), 64),
+        "allowed_role_refs": _task_refs(policy.get("allowed_role_refs"), 128),
+        "preferred_hand_refs": _task_refs(policy.get("preferred_hand_refs"), 32),
+        "allowed_hand_refs": _task_refs(policy.get("allowed_hand_refs"), 64),
+        "workflow_ref": _task_ref(policy.get("workflow_ref")),
+        "root_card_ref": _task_ref(runtime.get("root_card_ref")),
+        "execution_surface_ref": "hermes-webui://kanban",
+        "created_by_ref": _task_ref(item.get("created_by_ref")),
+        "created_at": _ts(item.get("created_at")),
+        "updated_at": _ts(item.get("updated_at")),
+    }
+
+
+def workitems(raw):
+    """WorkItem source unavailable is key absence; a known-empty Store is `[]`."""
+    return [workitem_item(item) for item in (raw or [])][:1000]
+
+
+def _compat_status(item):
+    execution = item["execution_state"]
+    state = {
+        "pending": "TASK_STATE_SUBMITTED",
+        "ready": "TASK_STATE_SUBMITTED",
+        "running": "TASK_STATE_WORKING",
+        "blocked": "TASK_STATE_INPUT_REQUIRED",
+        "awaiting-acceptance": "TASK_STATE_INPUT_REQUIRED",
+        "completed": "TASK_STATE_COMPLETED",
+        "canceled": "TASK_STATE_CANCELED",
+    }.get(execution, "TASK_STATE_UNSPECIFIED")
+    roles = item.get("current_role_refs") or []
+    if execution in ("blocked", "awaiting-acceptance"):
+        holder = {"kind": "principal", "ref": "principal://founder"}
+    elif execution in ("completed", "canceled"):
+        holder = {"kind": "none"}
+    elif roles:
+        holder = {"kind": "agent", "ref": roles[0]}
+    else:
+        holder = {"kind": "unknown"}
+    dynamic = {"holder": holder, "substate": (
+        "queued" if execution in ("pending", "ready") else
+        "waiting-agent" if execution == "running" else "unknown")}
+    if execution in ("blocked", "awaiting-acceptance"):
+        dynamic["nextAction"] = {
+            "actor": "founder",
+            "label": "Inspect WorkItem",
+            "guide": "Review the WorkItem summary, then manage fine-grained execution in Hermes.",
+            "surfaceRef": item["execution_surface_ref"],
+        }
+    return {"state": state, "timestamp": item.get("updated_at"),
+            "metadata": {TASK_EXTENSION_URI: dynamic}}
+
+
+def deprecated_task_item(raw):
+    """Compatibility-only A2A-shaped carrier compiled from one WorkItem projection."""
+    item = workitem_item(raw)
+    roles = item.get("current_role_refs") or []
+    native_refs = [item["root_card_ref"]] if item.get("root_card_ref") else []
+    extension = {
+        "schemaVersion": 1,
+        "deprecated": True,
+        "projectionSource": "workitems",
+        "title": item["title"],
+        "objective": item["objective"],
+        "labels": item["labels"],
+        "projectRef": item["project_ref"],
+        "goalRefs": item["goal_refs"],
+        "successCriteria": item["success_criteria"],
+        "constraints": item["constraints"],
+        "createdByRef": item["created_by_ref"],
+        "assignedAgentRef": roles[0] if roles else None,
+        "coordinatorRef": item["coordinator_role_ref"],
+        "dependencyTaskRefs": [],
+        "execution": {
+            "mode": "orchestrated",
+            "backendRef": "infra://hermes-kanban",
+            "nativeRefs": native_refs,
+            "surfaceRef": item["execution_surface_ref"],
+        },
+    }
+    evidence = [value for value in
+                (item.get("context_ref"), item.get("artifact_index_ref"), item.get("root_card_ref"))
+                if value]
+    output = {
+        "id": item["id"],
+        "contextId": item["id"],
+        "status": _compat_status(item),
+        "metadata": {TASK_EXTENSION_URI: extension},
+        "evidenceRefs": evidence,
+        "legacy": False,
+        "updatedAt": item.get("updated_at"),
+    }
+    if item.get("artifact_index_ref"):
+        output["artifacts"] = [{
+            "artifactId": "artifact-index", "name": "Artifact Index",
+            "refs": [item["artifact_index_ref"]],
+        }]
+    return output
+
+
+def deprecated_tasks(raw):
+    """One-release compatibility field. It never reads or writes the frozen Task Store."""
+    return [deprecated_task_item(item) for item in (raw or [])][:1000]
 
 
 def _task_status(raw):

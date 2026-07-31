@@ -173,6 +173,128 @@ TASKS = [
     },
 ]
 
+# W5 的权威样本。上面的 TASKS 只留到 W6 删除旧 Task Plane 时一起物理清理;
+# build() 已不再读取它,避免 W5a 把 fixture 删除与 W6 大删除混成一个提交。
+WORKITEMS = [
+    {
+        "id": "wi_fixture_projection", "project_ref": "project://one-creator",
+        "title": "Cockpit 切到 WorkItem 业务投影",
+        "objective": "按业务改变展示 Context、整体验收与 Hermes root graph 聚合。",
+        "goal_refs": ["goal://context-os"],
+        "success_criteria": ["WorkItem 是业务主对象", "Card DAG 只作执行细节"],
+        "constraints": ["不恢复第二套 Task runtime"],
+        "labels": {"kind": "migration", "intent": "simplify", "source": "founder",
+                   "impact": "high", "urgency": "soon", "risk": "medium",
+                   "horizon": "this-cycle", "tags": ["workitem", "cockpit"]},
+        "context": {"root_ref": "repo://one-creator/docs/work/wi_fixture_projection/",
+                    "revision": "78cd194"},
+        "execution_policy": {
+            "coordinator_role_ref": "agent://cto",
+            "required_role_refs": ["agent://dev", "agent://qa"],
+            "allowed_role_refs": ["agent://cto", "agent://dev", "agent://qa"],
+            "preferred_hand_refs": ["hand://codex-windows-dev"],
+            "allowed_hand_refs": ["hand://codex-windows-dev", "hand://cc-core"],
+            "workflow_ref": None,
+        },
+        "runtime": {"board_ref": "kanban://one-creator",
+                    "root_card_ref": "kanban://one-creator/318",
+                    "binding_state": "bound", "last_error": None},
+        "artifact_index_ref": "repo://one-creator/docs/work/wi_fixture_projection/artifact-index.yaml",
+        "status": "active", "created_by_ref": "principal://founder",
+        "created_at": "2026-07-28T13:40:00+08:00",
+        "updated_at": "2026-07-31T10:06:00+08:00", "revision": 4,
+        "_execution": {
+            "state": "blocked",
+            "summary": {"total": 4, "done": 1, "running": 1, "blocked": 1,
+                        "ready": 1, "complete": True},
+            "current_role_refs": ["agent://dev", "agent://qa"],
+            "current_hand_refs": None,
+            "exceptions": [{"kind": "blocked-cards", "count": 1,
+                            "summary": "1 Card is blocked"}],
+        },
+    },
+    {
+        "id": "wi_fixture_running", "project_ref": "project://one-creator",
+        "title": "Context 编译链接入项目工作面",
+        "objective": "让 Project × WorkItem 成为共享 Context 的最小持久粒度。",
+        "goal_refs": ["goal://context-os"],
+        "success_criteria": ["跨 Role 复用同一 Context"],
+        "constraints": ["执行日志留在 Hermes"],
+        "labels": {"kind": "feature", "intent": "build", "source": "workflow",
+                   "impact": "medium", "urgency": "normal", "risk": "low",
+                   "horizon": "this-cycle", "tags": ["context"]},
+        "context": {"root_ref": "repo://one-creator/docs/work/wi_fixture_running/",
+                    "revision": None},
+        "execution_policy": {
+            "coordinator_role_ref": "agent://cto", "required_role_refs": ["agent://dev"],
+            "allowed_role_refs": ["agent://cto", "agent://dev"],
+            "preferred_hand_refs": ["hand://codex-windows-dev"],
+            "allowed_hand_refs": ["hand://codex-windows-dev"],
+            "workflow_ref": "workflow://context-rollout",
+        },
+        "runtime": {"board_ref": "kanban://one-creator",
+                    "root_card_ref": "kanban://one-creator/402",
+                    "binding_state": "bound", "last_error": None},
+        "artifact_index_ref": None, "status": "active",
+        "created_by_ref": "principal://founder",
+        "created_at": "2026-07-30T09:00:00+08:00",
+        "updated_at": "2026-07-31T09:30:00+08:00", "revision": 2,
+        "_execution": {
+            "state": "running",
+            "summary": {"total": 3, "done": 1, "running": 1, "blocked": 0,
+                        "ready": 1, "complete": True},
+            "current_role_refs": ["agent://dev"],
+            "current_hand_refs": ["hand://codex-windows-dev"],
+            "exceptions": [],
+        },
+    },
+    {
+        "id": "wi_fixture_accepted", "project_ref": "project://one-creator",
+        "title": "收口 Workflow 第二运行时",
+        "objective": "Workflow 只保留 Hermes DAG 模板语义。",
+        "goal_refs": ["goal://context-os"],
+        "success_criteria": ["无 Workflow 自有 checkpoint"], "constraints": [],
+        "labels": {"kind": "deprecation", "intent": "simplify", "source": "founder",
+                   "impact": "medium", "urgency": "normal", "risk": "low",
+                   "horizon": "this-cycle", "tags": ["workflow"]},
+        "context": {"root_ref": "repo://one-creator/docs/work/wi_fixture_accepted/",
+                    "revision": "78cd194"},
+        "execution_policy": {
+            "coordinator_role_ref": "agent://cto", "required_role_refs": [],
+            "allowed_role_refs": ["agent://cto"], "preferred_hand_refs": [],
+            "allowed_hand_refs": [], "workflow_ref": None,
+        },
+        "runtime": {"board_ref": "kanban://one-creator",
+                    "root_card_ref": "kanban://one-creator/410",
+                    "binding_state": "bound", "last_error": None},
+        "artifact_index_ref": "repo://one-creator/docs/work/wi_fixture_accepted/artifact-index.yaml",
+        "status": "accepted", "created_by_ref": "principal://founder",
+        "created_at": "2026-07-27T08:00:00+08:00",
+        "updated_at": "2026-07-30T18:00:00+08:00", "revision": 5,
+        "_execution": {
+            "state": "completed",
+            "summary": {"total": 5, "done": 5, "running": 0, "blocked": 0,
+                        "ready": 0, "complete": True},
+            "current_role_refs": [], "current_hand_refs": [], "exceptions": [],
+        },
+    },
+]
+
+BOARD_GRAPHS = [{
+    "board": "one-creator", "root_id": 318,
+    "cards": [
+        {"id": 318, "title": "意图白名单补 team 分支", "assignee": "dev",
+         "status": "ready", "run_id": None, "depth": 0},
+        {"id": 312, "title": "dumper 接 usage 探头", "assignee": "dev",
+         "status": "running", "run_id": 9012, "depth": 1},
+        {"id": 305, "title": "公网端点准入机制选型", "assignee": "architect",
+         "status": "blocked", "run_id": None, "depth": 1},
+    ],
+    "links": [{"parent_id": 312, "child_id": 318},
+              {"parent_id": 305, "child_id": 318}],
+    "truncated": False,
+}]
+
 SWEEP = {
     "hermes": {"input_tokens": 184320, "output_tokens": 41207, "requests": 96,
                "note": "字符串不该出现在成本里"},
@@ -263,6 +385,10 @@ def build():
     okmeta = {"ok": True, "fetched_at": now, "error": None}
     comps = [W.health_component(n, {"layer": l, "area": a, "critical": c}, s, d)
              for n, l, a, c, s, d in HEALTH]
+    sources = {k: dict(okmeta) for k in
+        ("kanban", "runs", "board_graphs", "workitems", "tasks", "records", "usage",
+         "health", "team", "memory", "notebook", "focus")}
+    sources["tasks"]["deprecated"] = True
 
     return {
         "schema_version": snapshot.SCHEMA_VERSION,
@@ -270,9 +396,7 @@ def build():
         "generator": "fixture(满数据样本,非真实快照)",
         "is_fixture": True,
         "applied_intents": ["it-20260725-0001"],
-        "sources": {k: dict(okmeta) for k in
-            ("kanban", "runs", "tasks", "task_legacy", "records", "usage", "health", "team", "memory",
-                 "notebook", "focus")},
+        "sources": sources,
         "focus": {
             "main_thread": "OPC Cockpit Phase 1 落地",
             "week_top": ["M1 dumper 上脑宿主", "M3 第一屏定稿", "bus 保留策略实测"],
@@ -281,7 +405,9 @@ def build():
         "decision_queue": W.decision_queue(DIGEST),
         "work_pipeline": W.pipeline(DIGEST),
         "runs": W.runs(RUNS),
-        "tasks": W.tasks(TASKS),
+        "board_graphs": W.card_graphs(BOARD_GRAPHS),
+        "workitems": W.workitems(WORKITEMS),
+        "tasks": W.deprecated_tasks(WORKITEMS),
         "cost": dict(W.cost(SWEEP), _probes={"hermes": True, "gateway": False}),
         "health": {"components": comps,
                    "summary": {"total": len(comps),
