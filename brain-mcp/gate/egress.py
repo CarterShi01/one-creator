@@ -188,14 +188,30 @@ def runs(raw):
 # `kanban_tools.subgraph(root)` = 根卡 + 它**依赖的**全部祖先卡(边 parent→child = child 依赖 parent)。
 # 出境只留 metadata:id/title/assignee/status/depth + 边。**正文(body/comments/result)一律不出**
 # —— 那是按需端点的事(ADR 0062 metadata-only 一个字不放松)。
-BOARD_CARD_STATUS = frozenset(("ready", "running", "blocked", "done", "archived", "unknown"))
+#
+# ★ 2026-08-01 修订(ADR 0083 §3.3 原定 5 态归并,现改为**保留 6 个生产态**):
+#   看板要在 Cockpit 里原生呈现,列就必须与 Hermes 一致 —— 上游 `BOARD_COLUMNS` 是
+#   `triage/todo/ready/running/blocked/done` 六列。把 triage/todo 归并进 ready 会让
+#   「待分诊」和「已就绪」在同一列里,人分不出哪些还没被看过。归并是我为简化做的,不是需求。
+#   `archived` 不成列(它是退场态),但保留为状态色,供图上的节点着色。
+BOARD_CARD_STATUS = frozenset((
+    "triage", "todo", "ready", "running", "blocked", "done", "archived", "unknown",
+))
 
-# Hermes 生产态 5 个 + legacy 4 个。归并在**这里**做,不在前端 ——
-# 否则每个消费者都要自带一份映射表,漂了都不知道。
+# 看板列序 = Hermes 上游 BOARD_COLUMNS 原序。`archived` 与 `unknown` 刻意不成列:
+# 前者是退场态(要看去 Hermes),后者是"我们没认出来"——给它一列等于把故障做成常态。
+BOARD_COLUMNS = ("triage", "todo", "ready", "running", "blocked", "done")
+
+# 只映射**真实存在**的 legacy 值(`scheduled`/`review` 在旧板上出现过)。
+# 六个生产态一律恒等映射 —— 归并只用于消灭历史遗留,不用于压缩语义。
 _BOARD_STATUS_ALIAS = {
-    "ready": "ready", "todo": "ready", "scheduled": "ready", "triage": "ready",
+    "triage": "triage",
+    "todo": "todo",
+    "scheduled": "todo",     # legacy:排期中 ≈ 待办(还没进 ready 队列)
+    "ready": "ready",
     "running": "running",
-    "blocked": "blocked", "review": "blocked",
+    "blocked": "blocked",
+    "review": "blocked",     # legacy:待评审 = 等人,与 blocked 同义(都是"等你")
     "done": "done",
     "archived": "archived",
 }
@@ -207,6 +223,62 @@ def board_status(raw):
     刻意不把未知值兜进 `ready`:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
     """
     return _BOARD_STATUS_ALIAS.get(str(raw or "").strip().lower(), "unknown")
+
+
+def board_card(raw):
+    """看板列里的一张卡(metadata-only)。构造式白名单:不 pick 就不存在。
+
+    `run_id` 必须原样出境 —— 写动作靠它做 run-id 守卫(ADR 0010)。拿不到是 `None`,
+    **不是 0**:0 是一个合法的 run id 形状,会让守卫误判成"有 run"。
+    """
+    c = raw or {}
+    run_id = c.get("run_id", c.get("current_run_id"))
+    return {
+        "id": str(c.get("id"))[:64],
+        "title": str(c.get("title") or "")[:160],
+        "assignee": str(c.get("assignee") or "")[:80] or None,
+        "status": board_status(c.get("status")),
+        "priority": (str(c.get("priority"))[:16] if c.get("priority") not in (None, "") else None),
+        "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+    }
+
+
+def board(raw, per_column=200):
+    """一块板 → 六列投影。`None`(取不到)原样传,与"查过了这块板是空的"是两回事。
+
+    每列各自截断并**如实报 `truncated`**:看板最容易骗人的方式就是"只显示前 N 张却
+    让人以为是全部",然后照着一个不完整的板做决定。
+    """
+    if raw is None:
+        return None
+    b = raw or {}
+    columns = {}
+    truncated = {}
+    for name in BOARD_COLUMNS:
+        items = list((b.get("columns") or {}).get(name) or [])
+        columns[name] = [board_card(c) for c in items[:per_column]]
+        truncated[name] = len(items) > per_column
+    return {
+        "board": str(b.get("board") or "")[:64],
+        "cursor": int(b.get("cursor") or 0),
+        "columns": columns,
+        "truncated": truncated,
+        # 事件复用既有 event() 白名单(payload 整体不出,只放行 discovery/gate 的 need)
+        "recent_events": [event(e) for e in (b.get("recent_events") or [])][:50],
+    }
+
+
+def boards_detail(raw, per_column=200):
+    """多块板。源不可达 → `None`(snapshot 省略键);逐块取不到的跳过,不填占位。"""
+    if raw is None:
+        return None
+    out = []
+    for item in (raw or []):
+        got = board(item, per_column=per_column)
+        if got is not None:
+            out.append(got)
+    return out
+
 
 
 def graph_node(raw):
@@ -267,6 +339,77 @@ def card_graphs(raw, limit=500):
             out.append(got)
     return out
 
+
+# ── 定时任务(cron):只读投影 ─────────────────────────────────────────────────
+# 回答的是「系统在我不看的时候自己在干什么」—— 属于创始人必须看见的产能事实。
+#
+# ★★ 构造式白名单在这里承的是**安全**职责,不只是整洁:
+#   cron job 的 `prompt` / `script` 是**自由文本**,而它们**定时、无人在环地**成为
+#   agent 的指令 —— 按 ADR 0082 §4 的判据,那两个字段属于**私域不可控面**。
+#   把它们投进快照 = 把 agent 指令搬到公网面前,既泄漏意图也给了 injection 的靶子。
+#   所以这里只出**存在性**(`has_prompt` / `has_script`)与调度事实,正文一个字不出。
+#   想看正文 → 去 tailnet 内的 Hermes。
+#
+# 同理不出:`workdir`(私域绝对路径)· `toast_notifications`(webui 的 UI 偏好,与座舱无关)。
+CRON_STATE = frozenset(("idle", "running", "disabled", "error", "unknown"))
+_CRON_STATE_ALIAS = {
+    "idle": "idle", "ok": "idle", "scheduled": "idle", "waiting": "idle",
+    "running": "running", "active": "running",
+    "disabled": "disabled", "paused": "disabled", "off": "disabled",
+    "error": "error", "failed": "error", "failure": "error",
+}
+
+
+def cron_state(raw, enabled=True):
+    """job 运行态 → 契约闭集。认不出就是 `unknown`。
+
+    `enabled=False` **压过**一切:一个被关掉的 job 不管上次跑成什么样,现在都是 disabled
+    —— 显示成 idle 会让人以为它今晚还会跑。
+    """
+    if not enabled:
+        return "disabled"
+    return _CRON_STATE_ALIAS.get(str(raw or "").strip().lower(), "unknown")
+
+
+def cron_job(raw):
+    """一个 cron job → metadata-only 投影。"""
+    j = raw or {}
+    enabled = bool(j.get("enabled", True))
+    prompt = j.get("prompt")
+    script = j.get("script")
+    skills = [str(s)[:64] for s in (j.get("skills") or []) if str(s or "").strip()][:32]
+    return {
+        "id": str(j.get("id") or "")[:64],
+        "name": str(j.get("name") or "")[:160],
+        # schedule 是 cron 表达式(`0 */4 * * *`)—— 结构化调度事实,不是正文。
+        "schedule": str(j.get("schedule") or "")[:120],
+        "schedule_display": str(j.get("schedule_display") or "")[:160] or None,
+        "enabled": enabled,
+        "state": cron_state(j.get("state") or j.get("last_status"), enabled=enabled),
+        "next_run_at": _ts(j.get("next_run_at")),
+        "last_run_at": _ts(j.get("last_run_at")),
+        "last_status": str(j.get("last_status") or "")[:40] or None,
+        # 错误文本经 error_text() 剥掉绝对路径后才出(它可能带私域目录)。
+        "last_error": error_text(j.get("last_error"), limit=200) if j.get("last_error") else None,
+        "profile": str(j.get("profile") or "")[:64] or None,
+        "model": str(j.get("model") or "")[:64] or None,
+        "provider": str(j.get("provider") or "")[:64] or None,
+        "skills": skills,
+        "deliver": str(j.get("deliver") or "")[:64] or None,
+        "repeat": bool(j.get("repeat")) if j.get("repeat") is not None else None,
+        # `no_agent=True` = 纯脚本、不喂大脑 → 它是**可控**的那一档,值得在 UI 上区分。
+        "no_agent": bool(j.get("no_agent")),
+        # ★ 只出存在性,不出正文(见本节顶部)。
+        "has_prompt": bool(str(prompt or "").strip()),
+        "has_script": bool(str(script or "").strip()),
+    }
+
+
+def cron_jobs(raw, limit=200):
+    """全部 job。源不可达 → `None`(snapshot 省略键);`[]` = 查过了、一个都没有。"""
+    if raw is None:
+        return None
+    return [cron_job(j) for j in (raw or [])][:limit]
 
 # ── WorkItem refs────────────────────────────────────────────────────────────
 WORKITEM_REF_SCHEMES = frozenset((

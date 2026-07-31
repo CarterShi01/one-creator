@@ -33,3 +33,23 @@ def kb():
         from hermes_cli import kanban_db as _m  # ← 唯一直 import kanban_db 处
         _KB = _m
     return _KB
+
+
+_CRON = None
+
+
+def cron_jobs():
+    """惰性 + 缓存返回 Hermes 的 `cron.jobs`(全 OC 唯一一处直 import)。
+
+    与 `kb()` 同一条纪律(ADR 0033):Hermes 侧的 import 站点全收进本模块,上游一改只修这一处。
+    cron 的 authority 与看板一样在 **hermes-agent**(webui 也是 `from cron.jobs import list_jobs`
+    读同一份),OC 只读投影,**永不写** —— 写 cron = 改「无人在环的定时指令」,
+    按 ADR 0082 §4 那是私域不可控面,不开放。
+
+    裸 host 无 hermes → 抛 ImportError,由 `probe()` 兜成 `sources.cron.ok=false`。
+    """
+    global _CRON
+    if _CRON is None:
+        from cron import jobs as _m  # ← 唯一直 import cron.jobs 处
+        _CRON = _m
+    return _CRON

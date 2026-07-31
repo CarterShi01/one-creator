@@ -61,13 +61,14 @@ check("正例 · depth/run_id/assignee 保真",
       n1["depth"] == 1 and n1["run_id"] == 77 and n1["assignee"] == "dev", repr(n1))
 check("正例 · truncated 默认 False", g["truncated"] is False)
 
-# ── 2. legacy 状态归并 ───────────────────────────────────────────────────────
-ALIAS = {"todo": "ready", "scheduled": "ready", "triage": "ready", "review": "blocked",
-         "ready": "ready", "running": "running", "blocked": "blocked",
-         "done": "done", "archived": "archived"}
+# ── 2. 状态映射(2026-08-01 修订:六个生产态恒等,只归并真实 legacy 值)─────────
+# 旧版把 triage/todo 归并进 ready —— 那是为"三列简化"做的,看板要六列就必须撤掉。
+ALIAS = {"triage": "triage", "todo": "todo", "ready": "ready", "running": "running",
+         "blocked": "blocked", "done": "done", "archived": "archived",
+         "scheduled": "todo", "review": "blocked"}
 bad = {k: W.board_status(k) for k, v in ALIAS.items() if W.board_status(k) != v}
-check("legacy 状态归并到契约闭集", not bad, f"错配: {bad}")
-check("归并后原值不泄漏",
+check("状态映射:六生产态恒等 + legacy 归并", not bad, f"错配: {bad}")
+check("映射结果全在契约闭集内",
       all(W.board_status(k) in W.BOARD_CARD_STATUS for k in ALIAS),
       f"闭集={sorted(W.BOARD_CARD_STATUS)}")
 check("大小写/空白不影响归并",
@@ -132,6 +133,101 @@ snap = _read("snapshot.py")
 check("snapshot 接入 board_graphs 源", 'sources["board_graphs"]' in snap)
 check("board_graphs 源不可达时省略键(不是 [])",
       "if board_graphs is not None:" in snap, "必须走 is not None 判断")
+check("snapshot 接入六列看板源", 'sources["boards_detail"]' in snap
+      and "if boards_detail is not None:" in snap)
+check("snapshot 接入 cron 源", 'sources["cron"]' in snap
+      and "if cron_jobs is not None:" in snap)
+
+cr = _read("cron.py")
+check("cron 适配器只读(不含任何写动作)",
+      not re.search(r"\b(create|delete|update|write|save|run_job|trigger)\s*\(", cr),
+      "cron 写 = 改无人在环的定时指令(ADR 0082 §4 不可控面)")
+check("cron 适配器经反腐层取 Hermes 包(不直 import cron)",
+      "hermes_native.cron_jobs()" in cr and "from cron import" not in cr)
+hn = _read("hermes_native.py")
+check("hermes_native 持有 cron.jobs 的唯一 import", "from cron import jobs as _m" in hn)
+
+
+# ── 9. 六列看板(ADR 0083 §3.3 修订:保留 6 生产态,不再归并)───────────────────
+COLS = ("triage", "todo", "ready", "running", "blocked", "done")
+check("列序与 Hermes 上游 BOARD_COLUMNS 一致", W.BOARD_COLUMNS == COLS, str(W.BOARD_COLUMNS))
+check("适配器列名与 egress 列名同一份(两处写死必漂)",
+      all(f'"{c}"' in ad for c in COLS))
+check("triage/todo **不再**被归并进 ready(归并会让『未分诊』与『已就绪』分不开)",
+      W.board_status("triage") == "triage" and W.board_status("todo") == "todo")
+check("archived 不成列(退场态)但保留为状态色",
+      "archived" not in W.BOARD_COLUMNS and "archived" in W.BOARD_CARD_STATUS)
+check("unknown 不成列(故障不该被做成常态)", "unknown" not in W.BOARD_COLUMNS)
+for legacy, want in (("scheduled", "todo"), ("review", "blocked")):
+    check(f"legacy {legacy} → {want}", W.board_status(legacy) == want)
+
+_raw_board = {
+    "board": "demo", "cursor": 7,
+    "columns": {
+        "triage": [{"id": "t1", "title": "待分诊", "status": "triage", "priority": "3"}],
+        "todo": [{"id": "t2", "title": "待办", "status": "scheduled"}],
+        "ready": [{"id": "r1", "title": "就绪", "status": "ready", "current_run_id": None}],
+        "running": [{"id": "n1", "title": "在跑", "status": "running",
+                     "assignee": "dev", "run_id": 42, "body": "机密正文"}],
+        "blocked": [{"id": "b1", "title": "阻塞", "status": "review"}],
+        "done": [{"id": "d1", "title": "完成", "status": "done"}],
+    },
+    "recent_events": [{"id": 9, "card": "n1", "kind": "claimed", "created_at": 1}],
+}
+bd = W.board(_raw_board)
+check("六列全出且列名齐", tuple(bd["columns"].keys()) == COLS, str(list(bd["columns"])))
+check("board/cursor 透传", bd["board"] == "demo" and bd["cursor"] == 7)
+check("卡的 run_id 原样透传(写动作守卫要用)",
+      bd["columns"]["running"][0]["run_id"] == 42)
+check("run_id 缺失 = None 不是 0", bd["columns"]["ready"][0]["run_id"] is None)
+check("列内 legacy 状态被归并", bd["columns"]["todo"][0]["status"] == "todo"
+      and bd["columns"]["blocked"][0]["status"] == "blocked")
+check("看板卡正文不出境", "机密正文" not in repr(bd) and "body" not in repr(bd))
+check("事件走既有白名单(payload 不出)", bd["recent_events"][0]["kind"] == "claimed")
+
+over = W.board({"board": "b", "columns": {"ready": [{"id": f"c{i}"} for i in range(5)]}},
+               per_column=3)
+check("列被截断时如实上报 truncated",
+      len(over["columns"]["ready"]) == 3 and over["truncated"]["ready"] is True)
+check("未截断的列 truncated=False", over["truncated"]["done"] is False)
+check("boards_detail:源不可达 → None", W.boards_detail(None) is None)
+check("boards_detail:已知为空 → []", W.boards_detail([]) == [])
+
+
+# ── 10. cron 只读投影:正文绝不出境 ──────────────────────────────────────────
+_raw_job = {
+    "id": "j1", "name": "每日反刍", "schedule": "0 3 * * *",
+    "schedule_display": "每天 03:00", "enabled": True, "state": "idle",
+    "next_run_at": 1900000000, "last_run_at": 1899990000, "last_status": "ok",
+    "profile": "dev", "model": "tc-code", "provider": "lkeap",
+    "skills": ["reflect"], "deliver": "lark", "repeat": True, "no_agent": False,
+    "prompt": "这是会喂给大脑的自由文本指令",
+    "script": "rm -rf /tmp/x",
+    "workdir": "/home/hermes/.hermes/secret-dir",
+    "toast_notifications": True,
+}
+cj = W.cron_job(_raw_job)
+# 先把合法的存在性键剥掉,再查泄漏 —— 否则 `has_prompt` 里的 "prompt" 会让这条断言
+# 因为**错误的原因**变绿(测试自身的假阳性比没测试更糟)。
+blob = repr({k: v for k, v in cj.items() if k not in ("has_prompt", "has_script")})
+LEAK = ("这是会喂给大脑的自由文本指令", "rm -rf", "secret-dir",
+        "prompt", "script", "workdir", "toast_notifications")
+hit = [w for w in LEAK if w in blob]
+check("★ cron 的 prompt/script 正文与 workdir 一律不出境(ADR 0082 §4)", not hit, f"泄漏: {hit}")
+check("负例自证:未剥 has_* 时 'prompt' 确实出现过(防断言写空)",
+      "prompt" in repr(cj), "若这条也不成立,说明上面那条根本没在检真东西")
+check("只出存在性标志", cj["has_prompt"] is True and cj["has_script"] is True)
+check("调度事实照常出", cj["schedule"] == "0 3 * * *" and cj["schedule_display"] == "每天 03:00")
+check("时间戳被规范成 ISO", isinstance(cj["next_run_at"], str) and "T" in cj["next_run_at"])
+check("disabled 压过一切(关掉的 job 不能显示成 idle)",
+      W.cron_job({**_raw_job, "enabled": False})["state"] == "disabled")
+check("未知 state → unknown,不猜", W.cron_job({"id": "x", "state": "曖昧"})["state"] == "unknown")
+check("last_error 经 error_text 剥绝对路径",
+      "/home/hermes" not in repr(W.cron_job({"id": "x", "last_error": "boom at /home/hermes/a.py"})))
+check("cron 源不可达 → None(不是 [])", W.cron_jobs(None) is None)
+check("cron 已知为空 → []", W.cron_jobs([]) == [])
+check("cron state 闭集自洽",
+      all(W.cron_state(s) in W.CRON_STATE for s in ("idle", "running", "failed", "", None)))
 
 failed = _results.count(False)
 print(f"\n{len(_results) - failed}/{len(_results)} passed")

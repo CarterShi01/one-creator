@@ -22,6 +22,7 @@ import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
 import _repo  # noqa: E402
 import egress as W  # noqa: E402
 from adapters import focus as A_focus
+from adapters import cron as A_cron
 from adapters import health as A_health
 from adapters import infra as A_infra
 from adapters import kanban as A_kanban
@@ -113,6 +114,8 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     all_boards, sources["boards"] = probe(A_kanban.boards)
     active_runs, sources["runs"] = probe(A_kanban.runs)
     board_graphs, sources["board_graphs"] = probe(A_kanban.graphs)
+    boards_detail, sources["boards_detail"] = probe(A_kanban.boards_detail)
+    cron_jobs, sources["cron"] = probe(A_cron.jobs)
     raw_workitems, sources["workitems"] = probe(A_workitems.read)
     usage_doc, sources["usage"] = probe(A_usage.read)
     comps, sources["health"] = probe(A_health.components)
@@ -177,6 +180,13 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     # [] = “查过了一张图都没有”(前端渲染空态),缺席 = “查不了”(前端渲染源故障)。
     if board_graphs is not None:
         snap["board_graphs"] = W.card_graphs(board_graphs)
+    # 六列看板(ADR 0083):与 `work_pipeline`(单板三栏摘要,给大脑注入用)**并列不合并** ——
+    # 那个是摘要,这个是人要操作的板;少了 triage/todo 两列就分不出「未分诊」与「已就绪」。
+    if boards_detail is not None:
+        snap["boards_detail"] = W.boards_detail(boards_detail)
+    # 定时任务:只读。prompt/script 正文在 egress 被构造式挡下(ADR 0082 §4 不可控面)。
+    if cron_jobs is not None:
+        snap["cron"] = W.cron_jobs(cron_jobs)
     if raw_workitems is not None:
         snap["workitems"] = W.workitems(raw_workitems)
     # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。

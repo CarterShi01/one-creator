@@ -69,6 +69,49 @@ def graph(root_id, board=None, limit=500):
     return K.subgraph(root_id, board=board, limit=limit)
 
 
+# 六列 = Hermes 上游 BOARD_COLUMNS 原序。**不在这里归并** —— 归并(含 legacy 值)是
+# egress 的事,适配器只负责"把六列取全"。列名与 egress.BOARD_COLUMNS 必须一致,
+# 由 selftest 断言守住(两处分别写死会漂)。
+_COLUMNS = ("triage", "todo", "ready", "running", "blocked", "done")
+
+
+def board_columns(board=None, per_column=200, since_event_id=0, event_limit=50):
+    """一块板的六列 + 事件游标(ADR 0083 看板面)。
+
+    为什么不用 `board_digest()`:它只给 running/ready/blocked 三栏(它是给大脑每轮
+    注入用的摘要,不是给人看的板)。人要看的板必须**六列齐全** —— 少了 triage/todo,
+    「还没被分诊」和「已就绪」就分不开了。故这里按列 `list_cards()` 取。
+
+    ⚠️ 多取一条(`per_column + 1`)只为判断"是否被截断",出境时由 egress 砍回 per_column。
+    看板最容易骗人的方式就是只显示前 N 张却让人以为是全部。
+    """
+    K = _tools()
+    columns = {}
+    for status in _COLUMNS:
+        got = K.list_cards(status=status, board=board, limit=per_column + 1)
+        columns[status] = list((got or {}).get("cards") or [])
+    digest = K.board_digest(board=board, since_event_id=since_event_id, limit=event_limit)
+    return {
+        "board": (digest or {}).get("board"),
+        "cursor": (digest or {}).get("cursor") or 0,
+        "columns": columns,
+        "recent_events": (digest or {}).get("recent_events") or [],
+    }
+
+
+def boards_detail(per_column=200, max_boards=20):
+    """全部已知板的六列投影。
+
+    **看板不可达 → 抛**(由 `probe()` 兜成 `sources.boards_detail.ok=false`)——
+    刻意不返回 `[]`:空列表 = "查过了,一块板都没有",与"查不了"是两回事。
+    """
+    K = _tools()
+    out = []
+    for slug in (K.known_boards() or [])[:max_boards]:
+        out.append(board_columns(board=slug, per_column=per_column))
+    return out
+
+
 def graphs(max_graphs=20, node_limit=500):
     """全部板的执行子图,按 sink 卡(图的天然根)枚举。
 
