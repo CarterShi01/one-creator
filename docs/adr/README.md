@@ -84,3 +84,4 @@
 | [0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md) | Cockpit Bot 终态：Panel 按轮编译 Function · Brain MCP Bot Surface 裁决 · Semantic 归投影层 | ✅ accepted | 2026-07-29 | founder, architect | 取代 ['0075', '0078'] |
 | [0080](0080-context-plane-first-class-carriers-registry.md) | Context 立为一级模块:承载注册表 carriers.yaml · records 收编为 carrier · 横切面不是第六域 | ✅ accepted | 2026-07-30 | founder, architect |  |
 | [0081](0081-workitem-business-context-hermes-single-task-authority.md) | WorkItem 业务层 + Hermes 单一 Task authority + A2A 按需边界 | ✅ accepted | 2026-07-30 | founder, architect | 取代 0077 |
+| [0082](0082-reach-tiering-blast-radius-gates-secondary-system-access.md) | 穿透分级 —— 按爆炸半径定二级系统通道:展示/内容/执行三档 · 执行档上公网的五条硬条件 · Cockpit 只存 surface ref | ✅ accepted | 2026-07-31 | founder, architect |  |

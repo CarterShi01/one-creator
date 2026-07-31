@@ -204,6 +204,13 @@
 - **下一步**:定"近期有没有一条要用可视化/RAG 的单工具流";据此留/下线。
 - **引用**:memory「DMZ消毒proxy的安全边界」· `docs/design/dify-integration.md` §4
 
+### notebook / studio 暴露形态按穿透分级复核(ADR 0082)
+- **状态**:☐ 未做(判据已立,现存暴露未逐条对齐)
+- **归属**:创始人 + architect
+- **堵点/why**:ADR 0082 把 notebook(能跑 Space Lua + 篡改即向大脑注入指令)与 studio(大脑完全控制台)都判为**执行档**。`docs/remote-access.md` 现行程序给的是"应用密码 + IP 白名单/mTLS"的**补偿控制**,不满足 §3 五条硬条件(转发面 / 零副本 / 单端口 ACL / hash-only 准入 / 私域面门+审计)。需核实 `notebook.enjoyapier.cloud` 当前是否仍启用,再决定:退回 tailnet-only、还是补齐条件后维持。
+- **下一步**:①在核心机核 `nginx -T` 实际启用的 site 清单 ②按判据逐面记档 ③不满足即下线站点(保留 conf 可回滚)。
+- **引用**:[ADR 0082](adr/0082-reach-tiering-blast-radius-gates-secondary-system-access.md) · [`docs/design/system-topology.md`](design/system-topology.md) §7 · [`docs/remote-access.md`](remote-access.md)
+
 ---
 
 ## team 注册表清理

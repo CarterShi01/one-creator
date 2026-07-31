@@ -2,10 +2,10 @@
 doc: design
 title: "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检 + 裸机恢复"
 status: current
-summary: "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环"
+summary: "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级"
 canon: system-topology
-adrs: ["0058", "0055", "0056", "0057", "0068", "0077"]
-last_reconciled: "2026-07-28"
+adrs: ["0058", "0055", "0056", "0057", "0068", "0077", "0082"]
+last_reconciled: "2026-07-31"
 ---
 
 # 系统拓扑(system-topology)
@@ -166,6 +166,51 @@ Task 只定义 `TaskBackendPort`;具体 provider 的存在、健康与容量属�
 - AgentCard endpoint 仍由 Team 声明,Infra 不复制逻辑 Agent 身份;
 - provider 校验统一由 `infra.api.validation_errors()` 执行,`infra-ops/validate.py` 只是薄 CLI。
 
+## 7. 穿透分级:哪个界面允许被谁够到(ADR 0082)
+
+拓扑回答「系统由什么组成」,本节回答「**其中哪些面允许被公网够到、经哪条通道**」。它与 ADR 0066 的
+`exposure` **正交**:`exposure` 门控**数据 scope**(某项目正文能否出境),本节门控**界面通道**。
+
+### 7.1 判据(三问,取最高命中档)
+
+对**每一个界面 / 端点**(同一系统的不同面可以不同档)顺序问:
+
+1. 能执行代码 / 持可复用凭据 / 能改 agent 未来行为(记忆·指令·skill·工作流)→ **执行档 execution**
+2. 能写入会被人或 agent 消费的内容或状态 → **内容档 content**
+3. 其余(只读,或写入只影响自身且内容本就已公开)→ **展示档 display**
+
+**只看「被攻破拿到什么」,不看它现在放在哪、也不看它长得像不像后台。**
+
+### 7.2 档位 → 通道 → 权限
+
+| | 展示档 | 内容档 | 执行档 |
+|---|---|---|---|
+| 通道 | 公网直达 | 公网 + 身份代理(IAP),或 tailnet | tailnet ACL 直达,或私域代理操作(BFF) |
+| 身份 | 无 / 单一 Bearer key | IdP 账号带 MFA(或等价登录会话) | tailnet 设备身份,或应用层准入 token |
+| 授权 | 全有或全无 | 账号/组 × 路径/项目 scope,每请求重算 | ACL `tag → tag:port` 单端口 + 私域面门(工具白名单) |
+| 审计 | 反代日志(无身份) | 带身份的访问日志 | 私域侧逐调用,可追到具体的手 |
+| 撤销 | 换 key | IdP 停用即时 | 吊销设备 key 即时;准入清单 ≤10 分钟 |
+
+**Tailscale 本身就是一种身份感知代理**,且已在跑 —— 降摩擦优先级恒为:①把终端拉进 tailnet →
+②私域代理操作 → ③才考虑 IAP 上公网。**先把人拉进来,再谈把服务推出去。**
+
+### 7.3 执行档上公网的五条硬条件(AND,缺一不可)
+
+①公网侧只是转发面(执行本体留私域)· ②公网侧零数据副本 · ③到私域单端口 ACL(非网段/通配)·
+④应用层准入且公网只持 hash 不持明文 · ⑤私域侧独立面门 + 逐调用审计,撤销 ≤10 分钟。
+
+公网手面网关(ADR 0072)五条**全占**,故其公网存在是通过了显式门,不是先例;`hermes-webui`
+**一条不占**(它是执行本体、同机持 hermes-home 全量与工作区写权、单因素静态密码、无面门无审计)
+→ **不因跳转需求上公网**。执行档的 agent UI 另有一条不随只读权限消失的风险:**prompt injection**。
+
+### 7.4 跳转纪律(Cockpit → 二级系统)
+
+- 只存**语义 surface ref**(如 `infra/core/components.yaml` 的 `surface_ref`),**不存 href**;
+  ref → URL 的映射是**部署期 registry**,不由 LLM 合成。
+- 目标 ≥ 内容档时,链接只在该终端可达时点亮;不可达给可复制 URL + 降级说明,**不伪造可达链接**。
+- 链接不携带凭据,**token 绝不进 URL**;`target=_blank` 配 `rel=noopener noreferrer`;
+  host 与 scheme 走白名单(快照里的 ref 是数据,直接进 href = open redirect / `javascript:` 注入面)。
+
 ## 关键不变量 / 边界
 
 - **联邦引用不吞并**:`infra/core/` 只存 `declared_in`/对象引用;各层原生机制(compose/s6/crontab/ACL)是权威,声明是索引。
@@ -176,3 +221,4 @@ Task 只定义 `TaskBackendPort`;具体 provider 的存在、健康与容量属�
 - **不留兼容 shim**:旧路径迁完即删,check_doc_drift deny 防复活(初级阶段拍板)。
 - **kanban.db 无备份是已声明的已知状态**(创始人定夺留 TODO),不是遗漏。
 - **Task backend provider 归 Infra,backend port 不归 Infra**:需求接口由 Task 域定义,实例由本域声明,运行 adapter 由 Brain MCP 承载。
+- **穿透分级按爆炸半径判,不按位置类比**:「某个面已经在公网 ⇒ 另一个面也可以」不成立;执行档要上公网只有 §7.3 五条硬条件一条路。

@@ -1,49 +1,48 @@
 ---
 doc: runbook
-title: "远程访问:把 enjoyapier.cloud 切到 one-creator"
+title: "远程访问:enjoyapier.cloud 子域名的暴露程序(按穿透分级门控)"
 status: current
-summary: "把 enjoyapier.cloud 切到 one-creator"
-last_reconciled: "2026-07-03"
+summary: "哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露"
+last_reconciled: "2026-07-31"
 ---
 
-# 远程访问:把 enjoyapier.cloud 切到 one-creator
+# 远程访问:enjoyapier.cloud 子域名的暴露程序
 
 > ⚠️ **nginx conf 真身在宿主 `/etc/nginx/sites-available/`**(含真实域名,不入 repo);`infra/deploy/nginx/` 是模板位(现为空)。下文 `cp infra/deploy/nginx/*.conf` 的前提是你已把宿主 conf 拷回模板位或首次手写。
 
-这台 VPS 上已有 **host nginx + Certbot(Let's Encrypt)**,域名 `enjoyapier.cloud`。切到 one-creator =
-**改 nginx server block 指向 webui(127.0.0.1:8787)**,复用现有证书,DNS/80/443 已就绪。
+> 🔒 **先读判据,再执行本文任何一步:** 每个面按 [ADR-0082](adr/0082-reach-tiering-blast-radius-gates-secondary-system-access.md)
+> 的**穿透分级**判档(展示 / 内容 / 执行),通道随档位定,现状表见
+> [`docs/design/system-topology.md` §7](design/system-topology.md)。
+> **执行档(能跑代码 / 持凭据 / 能改大脑行为)不上裸公网** —— 只设一个应用密码就反代出去,
+> 在本仓已是**明令禁止**的姿势。
 
-> ⚠️ 这是把一个**能在容器内跑 shell、读写 ./hermes-home 和项目目录、烧你订阅/计量额度的 agent**对公网开放。
-> 攻进 webui ≈ 该容器的 RCE。爆炸半径限于容器+挂载卷(没挂 docker socket、terminal.backend=local 不碰
-> 宿主 root),但仍必须:**强口令**。
+## hermes-webui → ❌ 不再走公网(2026-07-31 更正)
 
-```bash
-# 1) 设 webui 登录密码(强口令!)
-cp .env.example .env        # 编辑 ./.env,填 HERMES_WEBUI_PASSWORD=<强口令>
-export UID=$(id -u) GID=$(id -g)
-docker compose up -d        # 让密码生效(webui 重建)
+**旧程序已作废:**本文 2026-07-03 版教的是「改 nginx 指向 `127.0.0.1:8787` + 设
+`HERMES_WEBUI_PASSWORD` 就把 webui 开到 `enjoyapier.cloud`」。它早于北京暴露机(2026-07-26)
+与 [ADR-0072](adr/0072-cross-domain-tunnel-replaces-bus-as-primary-path.md),**照此执行会在核心机开出公网口**。
 
-# 2) 切 nginx(会让 chat-graph 不再经该域名访问;chatgraph 站点文件保留可回滚)
-sudo cp infra/deploy/nginx/enjoyapier.cloud.conf /etc/nginx/sites-available/one-creator
-sudo ln -sf /etc/nginx/sites-available/one-creator /etc/nginx/sites-enabled/one-creator
-sudo rm -f /etc/nginx/sites-enabled/chatgraph
-sudo nginx -t && sudo systemctl reload nginx
+**当前事实与规矩:**
 
-# 3) 验证
-curl -I https://enjoyapier.cloud      # 应 302 到登录页
-```
+- 核心机(`infra/core/machines.yaml` 的 `core-host`,`trust_zone: core`)**公网入站收敛到零**;
+  公网面统一由北京暴露机(`beijing-public-host`)承担。
+- `hermes-webui` 绑 `127.0.0.1:8787`,**只经 tailnet 访问** —— 保持现状。
+- 它是**执行档**:容器内进程内跑完整 agent,同机持 hermes-home 全量(kanban.db / memories /
+  CC 登录态)并对工作区有写权。攻进 webui ≈ 该容器 RCE + 凭据窃取 + 向大脑注入指令。
+- 要降低访问摩擦,顺序恒为:**①把终端拉进 tailnet → ②私域代理操作(Cockpit 白名单动作)
+  → ③才考虑身份代理(IAP)上公网**,且 ③ 必须逐条满足 ADR-0082 §3 的五条硬条件。
+- `HERMES_WEBUI_PASSWORD` **仍然必须设**(根 `./.env`):它是 tailnet 之内的第二道锁,不是暴露许可证。
 
-回滚到 chat-graph:
-```bash
-sudo ln -sf /etc/nginx/sites-available/chatgraph /etc/nginx/sites-enabled/chatgraph
-sudo rm -f /etc/nginx/sites-enabled/one-creator && sudo nginx -t && sudo systemctl reload nginx
-```
-
-可选加固:`infra/deploy/nginx/enjoyapier.cloud.conf` 里有 `allow <你的IP>; deny all;` 段,取消注释做 IP 白名单。
+`hermes-studio` 同档同规矩(且它是对大脑的完全控制台,更不得裸暴露);compose 里以
+`profiles: ["studio"]` 门控,默认 `docker compose up -d` 不起。
 
 ---
 
 ## notebook 编辑器(SilverBullet)→ `notebook.enjoyapier.cloud`
+
+> 🔒 **ADR-0082 判档:执行档**(能跑 Space Lua = 代码执行;篡改 notebook = 向大脑/手注入指令)。
+> 下文的「应用密码 + IP 白名单/mTLS」是**补偿控制**,并不满足执行档上公网的五条硬条件。
+> 是否维持暴露需按判据显式复核,见 [`docs/TODO.md`](TODO.md#l3--安全分区)。**不要把它当作可照抄的暴露范式。**
 
 **子域名,不是路径**。`enjoyapier.cloud/notebook` 走不通——SilverBullet 不支持子路径部署
 (静态资源不带前缀 → 404,已知限制)。所以单开子域名 `notebook.enjoyapier.cloud` 反代到 `127.0.0.1:3000`。
@@ -105,6 +104,9 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 ---
 
 ## Hermes Studio(可视化看板 / crew 工作流编排)→ `studio.enjoyapier.cloud`
+
+> 🔒 **ADR-0082 判档:执行档,且是三者中最高危的**。默认结论 = **tailnet-only,不暴露**。
+> 下文暴露步骤仅在按 ADR-0082 §3 逐条落地后才允许执行;只设 `HERMES_STUDIO_PASSWORD` 不构成许可。
 
 **和 webui 并存**:Studio 与现 webui **都只是 Hermes Agent 网关(`hermes-agent:8642`)的 HTTP API 客户端**,
 各跑各的端口、各走各的子域名,互不冲突。Studio 当成 hermes-net 里的一个容器,**内网直连 `hermes-agent:8642`,

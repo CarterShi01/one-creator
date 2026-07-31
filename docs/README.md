@@ -18,7 +18,7 @@
 | [`l3-host-tailnet-onboarding-runbook.md`](l3-host-tailnet-onboarding-runbook.md) | 接入 tailnet runbook(核心私域 · tailnet-only) |
 | [`notion-import.md`](notion-import.md) | 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿) |
 | [`partner-handbook.md`](partner-handbook.md) | Partner 手册 —— 合伙人上机 + 日常操作(OC × CC) |
-| [`remote-access.md`](remote-access.md) | 把 enjoyapier.cloud 切到 one-creator |
+| [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
 | [`resource-model-deploy-runbook.md`](resource-model-deploy-runbook.md) | tier/usage/eval 的 live 接线(ADR 0051/0052) |
 | [`subscription.md`](subscription.md) | OAuth-Haiku shim |
 | [`upgrading.md`](upgrading.md) | 跟进社区最新版(改钉子,不是自动) |
