@@ -38,16 +38,18 @@ def register(mcp, *, io, persona=None, tools=None):
                         expected_run_id=expected_run_id, board=sc["board"])
 
     @expose("kanban_block")
-    async def kanban_block(task_id: str, reason: str, project: str | None = None,
+    async def kanban_block(task_id: str, reason: str, expected_run_id: int | None = None,
+                           project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
-        """(座舱手动)Block a card (->blocked) at a 人工评审 / 不可逆动作 / 不确定。Happy-path 手用
-        work_signal(sig='blocked');此为创始人兜底。"""
+        """(座舱手动)Block a card (->blocked) at a 人工评审 / 不可逆动作 / 不确定。Pass expected_run_id so a
+        superseded run's block is atomically rejected (ADR 0010) —— 与 kanban_complete 同一把守卫。
+        Happy-path 手用 work_signal(sig='blocked');此为创始人兜底。"""
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("kanban_block")
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
-        return await io(K.block, task_id, reason, board=sc["board"])
+        return await io(K.block, task_id, reason, expected_run_id=expected_run_id, board=sc["board"])
 
     @expose("kanban_claim")
     async def kanban_claim(task_id: str, project: str | None = None,
