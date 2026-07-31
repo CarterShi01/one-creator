@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-31T17:45:03+08:00",
+  "generated_at": "2026-07-31T23:43:21+08:00",
   "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,57 +9,57 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "board_graphs": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "workitems": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-31T17:45:03+08:00",
+      "fetched_at": "2026-07-31T23:43:21+08:00",
       "error": null
     }
   },
@@ -83,7 +83,7 @@
       "severity": "high",
       "summary": "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/305",
-      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+      "action_ref": "hermes-webui://kanban",
       "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
     },
     {
@@ -92,7 +92,7 @@
       "severity": "high",
       "summary": "卡 309「team 写入接 materialize api」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/309",
-      "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+      "action_ref": "hermes-webui://kanban",
       "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
     }
   ],

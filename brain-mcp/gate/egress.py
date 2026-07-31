@@ -70,7 +70,7 @@ def decision_queue(digest):
             "severity": _sev(c.get("priority")),
             "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",
             "evidence_ref": f"kanban://{board}/{c.get('id')}",
-            "action_ref": "brain-mcp 座舱工具:kanban_complete / kanban_block / kanban_claim",
+            "action_ref": "hermes-webui://kanban",
             "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进",
         })
     return out
