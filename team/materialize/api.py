@@ -92,8 +92,11 @@ def hands():
 
 
 def agents():
-    """Stable AgentRef directory derived from Team roles and peer hand engines."""
-    task_capabilities = {"task:create-self", "task:delegate", "task:orchestrate"}
+    """Stable RoleRef directory derived from Team roles.
+
+    The function name is retained as a public compatibility boundary for WorkItem validators;
+    it no longer projects Engine/Hand identities or local Task capabilities.
+    """
     roster_data = roster()
     out = {}
     for role in roster_data.get("roles", []) or []:
@@ -101,43 +104,7 @@ def agents():
         if not name:
             continue
         view = role_view(role, roster_data)
-        capabilities = {"task:create-self"}
-        if view.get("is_orchestrator"):
-            capabilities.update({"task:delegate", "task:orchestrate"})
-        view["task_capabilities"] = sorted(capabilities)
-        view["delegate_agent_refs"] = ["*"] if "task:delegate" in capabilities else []
         out["agent://%s" % name] = view
-    for name, descriptor in (hands().get("hands") or {}).items():
-        ref = "agent://%s" % name
-        task = descriptor.get("task") or {}
-        capabilities = set(task.get("capabilities") or [])
-        unknown = capabilities - task_capabilities
-        if unknown:
-            raise ValueError("%s has unknown Task capabilities %s" % (ref, sorted(unknown)))
-        if "task:orchestrate" in capabilities and "task:delegate" not in capabilities:
-            raise ValueError("%s task:orchestrate requires task:delegate" % ref)
-        delegate_to = list(task.get("delegate_to") or [])
-        if delegate_to and "task:delegate" not in capabilities:
-            raise ValueError("%s delegate_to requires task:delegate" % ref)
-        out.setdefault(ref, {
-            "name": name,
-            "hand": name,
-            "project": "*",
-            "description": ((descriptor.get("card") or {}).get("display")
-                            or descriptor.get("routing") or name),
-            "is_orchestrator": name == "hermes",
-            "task_capabilities": sorted(capabilities),
-            "delegate_agent_refs": delegate_to,
-        })
-    all_refs = frozenset(out)
-    for ref, descriptor in out.items():
-        delegates = descriptor.get("delegate_agent_refs") or []
-        if delegates == ["*"]:
-            descriptor["delegate_agent_refs"] = sorted(all_refs - {ref})
-            continue
-        unknown = set(delegates) - all_refs
-        if unknown:
-            raise ValueError("%s delegates to unknown Agents %s" % (ref, sorted(unknown)))
     return out
 
 

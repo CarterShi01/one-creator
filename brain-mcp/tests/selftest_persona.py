@@ -46,22 +46,22 @@ def main():
     CONSULT, RECORDS, CONTEXT = set(P.CONSULT), set(P.RECORDS), set(P.CONTEXT)
     BOT = set(P.BOT_SURFACE)
 
-    TASK = set(P.TASK_INTENTS)
     WORKITEM = set(P.WORKITEM_INTENTS)
-    check("INTENTS = 29(既有 14 + Task 兼容 8 + WorkItem 6 + context_read)",
-          len(INT) == 29, str(sorted(INT)))
-    check("HAND_SURFACE = 20(既有 12 + scoped Task 8)⊆ INTENTS", len(HAND) == 20 and HAND <= INT)
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read + scoped Task tools",
+    check("INTENTS = 21(既有 14 + WorkItem 6 + context_read)",
+          len(INT) == 21, str(sorted(INT)))
+    check("HAND_SURFACE = 12 且 ⊆ INTENTS", len(HAND) == 12 and HAND <= INT)
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
-                   "team_surface", "team_roster", "team_resources"} | TASK)
+                   "team_surface", "team_roster", "team_resources"})
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
-    check("BOT_SURFACE 恰好 10 个终端依赖(WorkItem create + 临时 task_send 兼容)",
-          len(BOT) == 10
-          and {"context_read", "profile_ask", "memory_write", "task_send", "workitem_create",
-               "record_append"} <= BOT
-          and not BOT & {"work_next", "task_claim", "task_report", "task_get", "task_list", "task_cancel",
-                         "record_list", "kanban_complete", "kanban_sweep", "workitem_get",
+    check("BOT_SURFACE 恰好 15 个终端依赖(WorkItem create + Board 闭集)",
+            len(BOT) == 15
+            and {"context_read", "profile_ask", "memory_write", "workitem_create", "record_append",
+                  "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
+                  "kanban_subgraph", "kanban_card"} <= BOT
+                and not BOT & {"work_next",
+                               "record_list", "kanban_sweep", "workitem_get",
                          "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"})
     check("WorkItem 业务面 cockpit-only;Bot 仅 create;Hand 零 WorkItem 工具",
           WORKITEM.isdisjoint(HAND) and (BOT & WORKITEM) == {"workitem_create"})

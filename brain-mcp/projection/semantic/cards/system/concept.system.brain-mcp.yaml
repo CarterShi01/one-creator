@@ -2,7 +2,7 @@ schema_version: 1
 id: concept.system.brain-mcp
 kind: concept
 title: Brain MCP
-summary: OC 的中央协议、身份、权限、Task、Context、Command、Event 与投影控制内核；它不是中央规划 Agent。
+summary: OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。
 domain: system
 meaning: 所有手共同连接的稳定控制入口，按 principal 和 role 注册能力面，并把五域 authority 与可换执行器隔离开。
 not:
@@ -21,4 +21,4 @@ deployment_evidence:
   - brain-mcp/README.md
 relations:
   part_of: [concept.system.one-creator]
-last_reconciled: "2026-07-29"
+last_reconciled: "2026-07-31"

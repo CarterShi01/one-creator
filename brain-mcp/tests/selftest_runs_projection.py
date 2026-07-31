@@ -55,7 +55,7 @@ def main():
                  "summary TEXT, error TEXT)")
     conn.execute("CREATE TABLE tasks(id INTEGER PRIMARY KEY, created_by TEXT)")
     conn.executemany("INSERT INTO tasks(id,created_by) VALUES(?,?)", [
-        (10, "oc-task:task_10"), (11, None), (12, None), (13, None)])
+        (10, "oc-workitem:wi_10"), (11, None), (12, None), (13, None)])
     conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (7, 10))
     conn.execute("INSERT INTO task_links(parent_id,child_id) VALUES(?,?)", (10, 11))
     conn.execute("INSERT INTO task_events(id,task_id,kind,payload,created_at) VALUES(?,?,?,?,?)",

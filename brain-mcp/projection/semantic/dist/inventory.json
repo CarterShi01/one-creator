@@ -1,12 +1,12 @@
 {
   "cockpit_revision": "sha256:b57b30cc5a8eb04e5dd348af1a646cb27a285a98cdf3d73d7ac0d712c6f4707b",
   "counts": {
-    "brain_tools": 48,
+    "brain_tools": 40,
     "cockpit_nav_keys": 11,
     "commands": 4,
     "current_design": 41,
     "panel_routes": 10,
-    "semantic_cards": 30
+    "semantic_cards": 29
   },
   "discovered": {
     "brain_tools": [
@@ -33,14 +33,6 @@
       "record_list",
       "squad_get",
       "squad_set",
-      "task_artifact",
-      "task_cancel",
-      "task_claim",
-      "task_complete",
-      "task_get",
-      "task_list",
-      "task_report",
-      "task_send",
       "team_commit",
       "team_discuss",
       "team_resources",
@@ -165,5 +157,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:1cdc607fbbd243a9224e0a08112b3f359b6744c2f0b5dc7a3e8317652fe895f4"
+  "source_revision": "sha256:1c71013bfe5060607a0ba2313ed8dbb3737aa1e2d91d984ded21d4340fa5f824"
 }

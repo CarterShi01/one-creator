@@ -85,37 +85,12 @@ def validation_errors(core_dir=None, team_hands_path=None):
     component_names = {item.get("name") for item in components}
     surface_owners = {}
     for component in components:
+        name = component.get("name", "<unknown>")
         for surface_ref in component.get("surfaces") or []:
             if surface_ref in surface_owners:
                 errors.append("surface %s is declared by both %s and %s" % (
-                    surface_ref, surface_owners[surface_ref], component.get("name")))
-            surface_owners[surface_ref] = component.get("name")
-
-    backend_drivers = {"hermes-kanban"}
-    backend_capabilities = {"submit", "cancel", "dependencies", "attempts", "events"}
-    for component in components:
-        name = component.get("name", "<unknown>")
-        provides = set(component.get("provides") or [])
-        backend = component.get("task_backend")
-        if ("task-backend" in provides) != (backend is not None):
-            errors.append("%s must declare provides:task-backend and task_backend together" % name)
-        if backend:
-            if backend.get("driver") not in backend_drivers:
-                errors.append("%s uses unregistered task backend driver %r" % (name, backend.get("driver")))
-            unknown = set(backend.get("capabilities") or []) - backend_capabilities
-            if unknown:
-                errors.append("%s has unknown task backend capabilities %s" % (name, sorted(unknown)))
-            dependencies = component.get("depends_on_refs") or []
-            if not dependencies:
-                errors.append("%s task backend must declare depends_on_refs" % name)
-            surface_ref = backend.get("surface_ref")
-            owner = surface_owners.get(surface_ref)
-            if owner is None:
-                errors.append("%s uses undeclared task backend surface %s" % (name, surface_ref))
-            elif "infra://%s" % owner not in dependencies:
-                errors.append("%s surface owner infra://%s must be a backend dependency" % (name, owner))
-        if "task-store" in provides and backend is not None:
-            errors.append("%s task store must not masquerade as an execution backend" % name)
+                    surface_ref, surface_owners[surface_ref], name))
+            surface_owners[surface_ref] = name
         for dependency_ref in component.get("depends_on_refs") or []:
             dependency_name = dependency_ref[len("infra://"):] if dependency_ref.startswith("infra://") else ""
             if dependency_name not in component_names:
@@ -190,24 +165,3 @@ def resources(core_dir=None, team_hands_path=None):
         item["ref"] = "infra://%s" % component["name"]
         out.append(item)
     return out
-
-
-def task_backend_specs(core_dir=None):
-    specs = []
-    for component in components(core_dir):
-        if "task-backend" not in (component.get("provides") or []):
-            continue
-        backend = component["task_backend"]
-        spec = {
-            "ref": "infra://%s" % component["name"],
-            "driver": backend["driver"],
-            "protocol": backend["protocol"],
-            "capabilities": list(backend.get("capabilities") or []),
-            "surface_ref": backend["surface_ref"],
-            "capacity": dict(backend.get("capacity") or {"state": "unknown"}),
-            "depends_on_refs": list(component.get("depends_on_refs") or []),
-        }
-        if isinstance(backend.get("stalled_after_sec"), int):
-            spec["stalled_after_sec"] = backend["stalled_after_sec"]
-        specs.append(spec)
-    return sorted(specs, key=lambda item: item["ref"])

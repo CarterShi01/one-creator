@@ -94,8 +94,7 @@ def selftest():
     #   · sweep 是家务原语,不是工作面。
     # claim 原本不在本集里(靠“没加进去”隐式挡住),现在**显式写进来** ——
     # 看板面已经开了一道口,靠遗忘来守边界不行了。
-    forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "task_claim", "task_report",
-                     "task_get", "task_list", "task_cancel", "record_list", "workitem_get",
+    forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list", "workitem_get",
                      "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")

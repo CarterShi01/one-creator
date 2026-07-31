@@ -4,42 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-07-29
-
----
-
-## Task Plane(ADR 0077 · P1-P5 已落,尚未部署)
-
-- **A2A-native Task Plane 运行层待实施**:P0 已完成架构冻结——Task 升一级协议域,A2A 1.0 core
-  原样采用,Brain MCP 承载 runtime(不新建服务),平级 Agent 的 self/peer 路径与 Hermes 可选协调并存,
-  backend port/Infra provider/Brain adapter 三分归属,Cockpit“运行”迁 TaskProjection。
-  P1 已建 `task/core + materialize`,pin A2A `v1.0.1` proto/hash 与 SDK oracle,并通过 schema、
-  负例、生成漂移和官方 ProtoJSON fixture 门;它不改变生产运行路径。
-  P2 已补 Infra schema/validator 与只读 resolver,声明 `infra://hermes-kanban` logical backend 和
-  `brain-task-store` substrate;provider 健康由依赖确定性归并,容量无权威数字时为 unknown。
-  P3 已建 neutral SQLite Store、policy、TaskAttempt lease/CAS、依赖传播、binding saga state、
-  Artifact ref 门与 backup/restore/doctor。P4 已注册 scoped
-  `task_send/get/list/cancel + claim/report/complete/artifact`,Team Agent authority、worker 失明、
-  v1→v2 Store migration 与 A2A wire 门均有自测;backend 默认关闭。代码尚未部署到 Brain 实例。
-  P5 以 Team 声明的 Agent capability 跑通 Claude Code self、Claude Code→Codex peer delegation、
-  follow-up 新 Task/同 context 并行、旧终态不可回生、Brain restart 幂等恢复;测试硬阻断 hermes_cli。
-  状态:P0-P5 完成·P6 待开工 · 归属:architect/dev · 堵点:Hermes binding saga/legacy coexistence ·
-  下一步:P6 经唯一 Hermes 反腐层实现 find_by_created_by + Task↔Card 可恢复 binding,再开 backend 写路径 ·
-  引用:[`docs/design/task-plane.md`](design/task-plane.md)、
-  [ADR 0077](adr/0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md)、
-  [`docs/briefs/task-plane-spec-and-implementation-plan.md`](briefs/task-plane-spec-and-implementation-plan.md)。
-- **OC 自有 Task 命名整体迁移为 WorkItem（暂缓，本轮不改）**:WorkItem 已是产品/领域对象，A2A Task
-  只是它的协议表示；当前代码仍保留了当初抽象 Task Plane 时引入的大量 OC 自有 `task` 命名，容易让人
-  误判系统同时存在 WorkItem 与 Task。未来要一次性跨仓收口：`task/`、`brain-mcp/native/task`、
-  `task_*.py`、Store/table、MCP 工具、OC URI/ref、projection/read-model 字段、Cockpit type/component/file、
-  deep-link/query 与“Task Plane”文档名统一改为 `workitem`；Hermes vendor `tasks` 仅在 adapter 出口称
-  `HermesCard`。**唯一保留 Task 的地方是 A2A protocol adapter/wire**：官方 `Task`、`TaskState`、
-  `SendMessage`、ProtoJSON 字段与 conformance fixture 原名不动。迁移不得新增第二对象、第二 Store 或复制
-  状态，始终保持 `1 WorkItem = 1 Brain-owned A2A Task representation`。
-  状态:📌 已记·延后 · 归属:architect/dev · 堵点:需 one-creator + oc-cockpit 原子迁移并处理已部署后
-  ref/DB/deep-link 兼容 · 下一步:部署前评估是否可直接 breaking rename；若已有真实数据/消费者则先做
-  reader-first alias + DB migration，再删除所有 OC 自有 Task 兼容名 ·
-  引用:[`docs/design/task-plane.md`](design/task-plane.md) §3/§4/§8.4。
+最近更新:2026-07-31
 
 ---
 

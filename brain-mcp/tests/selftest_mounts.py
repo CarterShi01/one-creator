@@ -68,8 +68,6 @@ DECLARATION_DIRS = {
     "infra": "infra-manager profile 写 Infra as-code",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
-TASK_BACKEND_REF = "infra://hermes-kanban"
-
 # os.path.join(_REPO / REPO / _repo / _repo_root(), "X" ...) → 抓第一段 X
 _REF = re.compile(
     r"""os\.path\.join\(\s*
@@ -180,11 +178,6 @@ def main():
                       bool(m) and m["ro"],
                       (f"{m['raw']} —— 打工面不该能写声明层" if m else "未挂载(快照要读它)"))
 
-    for svc in ("brain-mcp", "brain-mcp-orchestrator", "brain-mcp-cockpit-bot", "hermes-agent"):
-        mounts = service_mounts(svc, doc)
-        check(f"[{svc}] Task protocol 只读挂载", "task" in mounts and mounts["task"]["ro"],
-              (mounts.get("task") or {}).get("raw", "未挂载"))
-
     for svc in SERVICES + ("hermes-agent",):
         mounts = service_mounts(svc, doc)
         required = ("context", "workitem", "docs") if svc in SERVICES else ("workitem",)
@@ -192,16 +185,9 @@ def main():
               all(name in mounts and mounts[name]["ro"] for name in required),
               str({name: (mounts.get(name) or {}).get("raw", "未挂载") for name in required}))
 
-    thin_backends = service_environment("brain-mcp", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
-    check("[brain-mcp] thin 面未启 backend 写路径", TASK_BACKEND_REF not in thin_backends)
-    bot_backends = service_environment("brain-mcp-cockpit-bot", doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
-    check("[brain-mcp-cockpit-bot] WorkItem 只走 direct Task,未启 Hermes backend", TASK_BACKEND_REF not in bot_backends)
-    for svc in ("brain-mcp-orchestrator", "hermes-agent"):
-        enabled = service_environment(svc, doc).get("OC_TASK_ENABLED_BACKEND_REFS", "")
-        check(f"[{svc}] 显式启用 Hermes Task adapter", TASK_BACKEND_REF in enabled, enabled)
-    receipts = service_environment("hermes-agent", doc).get("OC_TASK_RECEIPTS_ENABLED", "")
-    check("[hermes-agent] Task receipt 写路径默认关闭且可显式发布",
-          receipts == "${OC_TASK_RECEIPTS_ENABLED:-0}", receipts)
+    check("compose 不再挂载 task/ 或注入 OC_TASK_*",
+          "./task:" not in open(COMPOSE, encoding="utf-8").read()
+          and "OC_TASK_" not in open(COMPOSE, encoding="utf-8").read())
 
     stale = sorted(d for d in EXEMPT if d not in refs)
     check("EXEMPT 里没有失效条目(豁免清单保持诚实)", not stale, f"已无人引用,该删:{stale}")

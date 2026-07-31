@@ -99,7 +99,7 @@ last_reconciled: "2026-07-31"
 |---|---|
 | `carrier` | 稳定 id;`context_read` 与 semantic card 都按它引用 |
 | `direction` | `upward` / `downward` / `sideways` / `inward`(§1.1);新增承载先问方向 |
-| `substrate` | 物理介质:`git` / `task-store` / `brain-runtime` / `external` |
+| `substrate` | 物理介质:`git` / `brain-runtime` / `external` |
 | `scope` | 作用域:`global` / `project` / `workitem` / `task` 的组合；`task` 仅兼容冻结旧面至 W6 |
 | `authority` | 真相住哪(**承载本身不持真相,只声明指回哪** ) |
 | `read_scheme` | `context_read` 认的 URI scheme;`null` = 尚不可读 |
@@ -211,7 +211,7 @@ records 是当前唯一有子文种体系的承载。它的机制细节**不在�
 |---|---|---|
 | Semantic Card | `brain-mcp/projection/semantic/cards/context/` | `concept.context.{context-plane,carrier,records}`;新增 `context` 为第 9 个 domain |
 | 生成契约 | `context/.gen/context-protocol.v1.json` | 给 oc-cockpit 消费,**不手编类型**;带 `contractSha256`,`--check` 守漂 |
-| 生成器 | `context/materialize/compile/gen-contracts.py` | 形制照抄 `task/materialize/compile/gen-contracts.py` |
+| 生成器 | `context/materialize/compile/gen-contracts.py` | 从 carrier registry 生成公开读契约 |
 
 **契约是构造式白名单**:只出 `carrier/title/direction/substrate/scope/lifecycle/owner_model/status/read_scheme`。
 `authority`(实例真相的内部落点)· `genres_ref`(内部指针)· `note`(可带内部文档引用)**刻意不出**,
@@ -231,7 +231,7 @@ Area → Goal → Project → WorkItem → Artifact / Record / Memory candidate
         └── 任一格 ──引用──▶ Context carrier(单向;carrier 不回写五域)
 ```
 
-与 task-plane §1.1「没有反向 `tasks[]`」同理:**carrier 不保存反向的宿主列表**。
+与 WorkItem 不保存反向成员 Card 列表同理:**carrier 不保存反向的宿主列表**。
 「这个 WorkItem 有哪些上下文」是 Brain MCP 查询时按 scope join 的派生 read-model,不是源字段。
 
 ## 关键不变量 / 边界

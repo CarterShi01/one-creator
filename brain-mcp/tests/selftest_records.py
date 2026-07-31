@@ -34,10 +34,6 @@ def main():
         "cmd-003", "change", "2026-07-28T10:02:00+08:00", "cockpit",
         ["memory://one-creator"], "applied", ["records://run:one-creator:17"],
         memory_ref="memory://one-creator")
-    task_record = R.append(
-        "task:task_opaque", "task", "2026-07-28T10:03:00+08:00", "agent://dev-codex",
-        ["task://task_opaque", "project://one-creator"], "completed",
-        ["task://task_opaque", "repo://one-creator/P8", "records://run:one-creator:17"])
     workitem_record = R.append(
         "workitem:wi_opaque:accepted", "workitem", "2026-07-28T10:04:00+08:00",
         "principal://founder", ["workitem://one-creator/wi_opaque", "project://one-creator"],
@@ -45,15 +41,11 @@ def main():
     listed = R.list_()
 
     check("首次追加返回 records ref", first["ref"] == "records://cmd-001")
-    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 5)
+    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 4)
     check("列表按最新优先", [item["receipt_id"] for item in listed["records"]]
-          == ["workitem:wi_opaque:accepted", "task:task_opaque", "cmd-003", "cmd-002", "cmd-001"])
+          == ["workitem:wi_opaque:accepted", "cmd-003", "cmd-002", "cmd-001"])
     check("memory 回执可回链原 Run receipt",
           linked["record"]["evidence_refs"] == ["records://run:one-creator:17"])
-    check("Task receipt 接受 task target + Artifact/Run refs",
-          task_record["record"]["type"] == "task"
-          and task_record["record"]["target_refs"][0] == "task://task_opaque"
-          and task_record["record"]["evidence_refs"][-1] == "records://run:one-creator:17")
     check("WorkItem receipt 接受业务 target + Hermes/Artifact Index refs",
           workitem_record["record"]["type"] == "workitem"
           and workitem_record["record"]["target_refs"][0] == "workitem://one-creator/wi_opaque"

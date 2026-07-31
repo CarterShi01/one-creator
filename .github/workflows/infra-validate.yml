@@ -18,7 +18,6 @@ jobs:
       - name: Machine/Hand/Component schemas + cross-reference contracts
         run: |
           python3 infra/infra-ops/validate.py
-          python3 infra/infra-ops/selftest_task_backends.py
       - name: doctor selftest(check 分发红绿例,离线)
         run: python3 infra/infra-ops/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)

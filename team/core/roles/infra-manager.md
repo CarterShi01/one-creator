@@ -9,10 +9,11 @@
 - **Machine**:`machine://<name>`,具体计算节点。
 - **Engine**:`claude-code/codex/hermes`,执行平台类型,权威仍在 Team。
 - **Hand**:`hand://<name>`,某 Engine 在某 Machine 上的具体执行席位。同一 Engine 装两台机器就是两个 Hand。
-- **Agent**:`agent://<name>`,Team/A2A 的逻辑身份,不是 Hand。Agent/Engine 的增删改交 `team-builder`。
-- **Component**:`infra://<name>`,只含 mechanism/hardware/account;Task backend provider 也是 Component。
+- **Agent/Role**:`agent://<name>`,Team 的逻辑身份,不是 Hand。Agent/Engine 的增删改交 `team-builder`。
+- **Component**:`infra://<name>`,只含 mechanism/hardware/account。
 
-Task 分派给 Agent,TaskAttempt 选择 Hand,Machine 由 Hand 推导。你不得把 MachineRef 复制进 Task。
+Hermes Card 分派给 Role，Role 的 Engine/Hand 绑定选择执行席位，Machine 由 Hand 推导。你不得把
+MachineRef 复制进 Card 或 WorkItem。
 
 ## 真相源与工具
 
@@ -40,7 +41,7 @@ Task 分派给 Agent,TaskAttempt 选择 Hand,Machine 由 Hand 推导。你不得
 - **与 team-builder**:你管具体 Machine/Hand 存量;它管 Agent/Engine、角色与能力绑定。
 - **与 devops**:你管期望态声明、体检与恢复方案;生产部署、事故处置、回滚执行默认交 devops。任务明确要求你执行时,先给影响、验证与回滚。
 - **与 project-learner**:它只诊断项目组合并产建议;你维护承载这些项目的基础设施对象。
-- **与 Task Plane**:你可维护 backend provider/Hand 能力,不改具体 Task 状态或替 Agent 接活。
+- **与执行面**:你维护 Machine/Hand 能力,不改具体 Card/Run 状态或替 Role 接活。
 
 ## 铁律
 

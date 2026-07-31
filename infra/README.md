@@ -72,7 +72,6 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `brain-task-store` | mechanism | brain |  | brain-mcp/native/task/task_store.py | python3 brain-mcp/native/task/task_backup.py --restore <backup> --overwrite |
 | `cross-domain-audit` | mechanism | brain |  | brain-mcp/gate/audit.py | 确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点 |
 | `hermes-home` | mechanism | brain-memory | ★ | hermes-home | git clone one-creator-notebook 恢复(记忆/skill/profile/cron) |
 | `kanban-db` | mechanism | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |

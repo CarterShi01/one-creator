@@ -6,9 +6,9 @@
 name: brain-mcp-selftest
 on:
   pull_request:
-    paths: ["brain-mcp/**", "task/**", "context/**", "docs/handbook/**", ".github/workflows/brain-mcp-selftest.yml"]
+    paths: ["brain-mcp/**", "context/**", "docs/handbook/**", ".github/workflows/brain-mcp-selftest.yml"]
   push:
-    paths: ["brain-mcp/**", "task/**", "context/**", "docs/handbook/**", ".github/workflows/brain-mcp-selftest.yml"]
+    paths: ["brain-mcp/**", "context/**", "docs/handbook/**", ".github/workflows/brain-mcp-selftest.yml"]
 jobs:
   selftest:
     runs-on: ubuntu-latest

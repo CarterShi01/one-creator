@@ -87,13 +87,6 @@ def _attn_of(table, slug):
     return out
 
 
-def merge_task_sources(brain_tasks, legacy_tasks):
-    """Preserve unavailable vs known-empty while keeping source availability independent."""
-    if brain_tasks is None and legacy_tasks is None:
-        return None
-    return W.tasks((brain_tasks or []) + (legacy_tasks or []))
-
-
 def build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None):
     """产出一份完整快照。**任何单源失败都不会让本函数抛。**
 
@@ -288,19 +281,19 @@ def selftest():
         set(rec) == {"schema_version", "receipt_id", "type", "timestamp", "actor",
                      "target_refs", "outcome", "evidence_refs", "memory_ref"}
         and rec["evidence_refs"] == ["intent://intent-1"])
-    task_rec = W.records([{
-        "schema_version": 1, "receipt_id": "task:task_opaque", "type": "task",
-        "timestamp": "2026-07-28T10:01:00+08:00", "actor": "agent://dev-codex",
-        "target_refs": ["task://task_opaque", "project://one-creator"],
-        "outcome": "completed",
-        "evidence_refs": ["task://task_opaque", "records://run:one-creator:7"],
+    workitem_rec = W.records([{
+        "schema_version": 1, "receipt_id": "workitem:wi_opaque:accepted", "type": "workitem",
+        "timestamp": "2026-07-28T10:01:00+08:00", "actor": "principal://founder",
+        "target_refs": ["workitem://one-creator/wi_opaque", "project://one-creator"],
+        "outcome": "accepted",
+        "evidence_refs": ["artifact://wi_opaque/release", "records://run:one-creator:7"],
         "body": "正文不许出",
     }])[0]
-    chk("Task Record 保留 task/run 引用且不出正文",
-        task_rec["type"] == "task"
-        and task_rec["target_refs"][0] == "task://task_opaque"
-        and task_rec["evidence_refs"][-1] == "records://run:one-creator:7"
-        and "body" not in task_rec)
+    chk("WorkItem Record 保留业务/Artifact/Run 引用且不出正文",
+        workitem_rec["type"] == "workitem"
+        and workitem_rec["target_refs"][0] == "workitem://one-creator/wi_opaque"
+        and workitem_rec["evidence_refs"][-1] == "records://run:one-creator:7"
+        and "body" not in workitem_rec)
 
     chk("成本只留数值", W.numbers_only({"a": 1, "b": "字符串不许出", "c": {"d": 2.5}})
         == {"a": 1, "c": {"d": 2.5}})

@@ -195,10 +195,10 @@ def selftest():
 
     select_surface("cockpit-bot")
     bot_names = tool_names()
-    chk("cockpit-bot tools/list 恰好 9 个终端依赖",
-        set(bot_names) == set(PERSONA.BOT_SURFACE) and len(bot_names) == 9, bot_names)
+    chk("cockpit-bot tools/list 恰好 15 个终端依赖",
+        set(bot_names) == set(PERSONA.BOT_SURFACE) and len(bot_names) == 15, bot_names)
     chk("cockpit-bot 不含 worker/housekeeping",
-        not set(bot_names) & {"work_next", "task_claim", "task_get", "task_list", "task_cancel",
+        not set(bot_names) & {"work_next", "kanban_claim",
                               "record_list", "kanban_sweep", "team_commit"}, bot_names)
 
     r2 = _rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
@@ -206,7 +206,7 @@ def selftest():
     chk("未知工具 → JSON-RPC error", "error" in r2, r2)
 
     r3 = _rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-               "params": {"name": "task_send", "arguments": {}}}, {})
+               "params": {"name": "kanban_card", "arguments": {}}}, {})
     chk("Bot 面非声明层工具回 mock 占位", "mock" in r3["result"]["content"][0]["text"], r3)
 
     r4 = _rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call",

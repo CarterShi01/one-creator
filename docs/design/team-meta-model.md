@@ -103,7 +103,7 @@ team/ 中立源(描述符 + labels + bindings + engines 注册表)
 - **ruler** = 通用扇出后端(rules/skills/mcp 三合一),`engines.<eng>.projection.projector: ruler|self`;self 补 ruler 漏的(plugin、Hermes profile、平台降级)。
 - **防误读②**:"Hermes 降 adapter"只指 team/ authoring 中立;Hermes 作脑/board 单写者/dispatcher 的**运行时角色一行不动**。
 
-## 5. 能力描述:A2A-native 单源 → 双投影
+## 5. 能力描述:Team 单源 → Hermes 路由 + 可移植 AgentCard 投影
 
 role 的能力面 gen 期渲染两份(Hermes 路由 string + A2A Agent Card),二者同源。
 
@@ -119,15 +119,14 @@ role 的能力面 gen 期渲染两份(Hermes 路由 string + A2A Agent Card),二
 - **导出=恒等**:Agent Card 不是"转换",是绑定资源的直接投影 → 接任何未来 A2A 框架零摩擦。
 - **防误读④**:string 与 Card 都从同一 `bind ⋈ resources` 派生,本质不可漂移;CI 加"同源派生"不变式兜底。
 
-### 5.1 AgentCard 与 Task Plane 的接口(ADR 0077)
+### 5.1 AgentCard 与执行面的接口(ADR 0081)
 
-- `agent://<role>` 的稳定身份与能力描述归 Team;Task 只保存 AgentRef,不复制 description/skills。
-- create-self/delegate/orchestrate 能力从 Team 声明编译进 OC Task Extension 的 AgentCard params,
-  Brain surface 再按 principal 强制;Task 域不维护第二份 per-agent 权限表。
-- Team 不保存 `assigned_tasks[]`;反向工作列表由 Brain MCP 按 Task `assignedAgentRef/coordinatorRef` 投影。
-- 现有生成器只覆盖 AgentCard 子集。Task P1 必须对拍 A2A 1.0
-  `supportedInterfaces/defaultInputModes/defaultOutputModes/capabilities`,但 P0 不提前改 roster schema。
-- 独立外部 A2A Agent 的 Task 仍由其 server 持有;Team 只拥有它的 AgentCard 与访问指针。
+- `agent://<role>` 的稳定身份与能力描述归 Team；Hermes Card 只保存 assignee，不复制 description/skills。
+- 本地执行权限由 Brain surface 与 Hermes worker lane 强制，不编进一套 OC Task Extension。
+- Team 不保存 `assigned_tasks[]`；反向工作列表由 Hermes 按 Card assignee 查询/投影。
+- AgentCard 是能力发现的可移植投影，不代表本地存在 A2A Task Store。
+- 真实独立外部 A2A Agent 可持自己的远端 Task authority；Team 只拥有 AgentCard 与访问指针，
+  agentgateway 的薄 lane adapter 把结果回写当前 Hermes Card。
 
 ## 6. 部分可见:能力 scope / 强制 / 审计(三正交关注点)
 

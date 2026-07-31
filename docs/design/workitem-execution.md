@@ -11,8 +11,8 @@ last_reconciled: "2026-07-31"
 # WorkItem 与执行模型
 
 > **本章是 WorkItem/Task/Workflow/Run 边界的 current canon。** ADR 0081 已取代 ADR 0077 的本地
-> A2A Task Plane。当前代码正按实施 brief W0-W7 迁移；在迁移结束前，生产执行仍以 Hermes Card +
-> bridge 为准，Brain Task Store/A2A TaskProjection 不得再作为未来目标扩建。
+> A2A Task Plane；W0-W7 代码迁移已完成。Brain Task Store、`task_*` MCP、TaskProjection、Task backend
+> provider 与伪 Agent capability 已物理删除，生产与代码都只以 Hermes Card/Run 为本地执行 authority。
 
 ## 0. 一句话
 
@@ -145,14 +145,14 @@ Role/Hand 和异常摘要。Hermes WebUI 展示和操作 Card、DAG、Run、reas
 
 | 阶段 | 状态 |
 |---|---|
-| W0 决策/canon | dev-complete；core deploy preflight 待跑 Task Store 只读取证 |
+| W0 决策/canon | dev-complete；部署前确认旧 Task Store 从未产生生产数据 |
 | W1 WorkItem contract/store | dev-complete |
 | W2 WorkItem MCP/root Card | dev-complete；core deploy preflight 待跑真实 Hermes runtime |
 | W3 Context/Artifact | dev-complete；core deploy preflight 待读真实 workspace/Artifact |
 | W4 Workflow | dev-complete；core deploy preflight 待跑真实 Hermes decomposition |
 | W5 Cockpit | dev-complete；Core/Cockpit 已切 WorkItem 业务投影并删除 `tasks` 兼容字段 |
-| W6 删除本地 A2A Task Plane | not-started |
-| W7 canon/semantic/infra 收尾 | not-started |
+| W6 删除本地 A2A Task Plane | dev-complete；协议/Store/MCP/adapter/receipt 已物理删除 |
+| W7 canon/semantic/infra 收尾 | dev-complete；current canon、Semantic Catalog、Infra/Team 声明已对齐 |
 
 逐阶段文件清单、发布顺序与验收矩阵见
 [`workitem-hermes-execution-context-realignment-plan.md`](../briefs/workitem-hermes-execution-context-realignment-plan.md)。

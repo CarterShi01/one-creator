@@ -21,5 +21,6 @@ source_refs:
   - brain-mcp/native/context/context_reader.py
 relations:
   produced_by: [concept.task.hermes-card]
+  accepted_by: [concept.task.work-item]
   indexed_by: [concept.task.record]
 last_reconciled: "2026-07-31"

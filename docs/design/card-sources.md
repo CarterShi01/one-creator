@@ -1,38 +1,37 @@
 ---
 doc: design
-title: "Hermes Card 的源头 — Task 进入 Kanban backend 后的 4 个发起面"
+title: "Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面"
 status: current
-adrs: ["0020", "0019", "0004", "0077"]
-last_reconciled: "2026-07-28"
+adrs: ["0020", "0019", "0004", "0081"]
+last_reconciled: "2026-07-31"
 ---
 
 # Hermes Card 的源头
 
-> **边界更正(ADR 0077):**系统级 Task 由 A2A Message/Brain MCP Task API 创建;本文只回答
-> “Task 选择 Hermes Kanban backend 后,内部 Card 怎么产生”。Hermes vendor 内部仍叫 Task,
-> OC adapter 出口统一称 HermesCard,避免两个 task_id 混淆。
+> **ADR 0081 current 边界:**本地 Task 的物理形态就是 Hermes Card，DAG/Run 也只在 Hermes。
+> 本文回答 root Card 和子图如何产生；业务边界与整体验收归 WorkItem。
 >
 > 当前状态。"Card 怎么产生"(本文)和"Card 产生后怎么执行"([`execution-model.md`](execution-model.md))是两层。
 > 卡有 4 个源头,**任一都喂同一个执行后端**。决策史:ADR 0020(交互/控制面拆,已 superseded;其 plan_request 部分已退役)、0019(workflow)、0004(project)。
 
-## 0. 先问:这要不要成为 Task、要不要进入 Hermes backend?
+## 0. 先问:这是不是一次 WorkItem、需不需要落 Card?
 
-**Task 与 Hermes Card 都不是默认动作。** 简单即时交互可只返回 Message;需要跟踪才建 Task。
-Task 只有需要 Hermes 的 DAG/dispatcher/run-id 时才绑定 Kanban backend。看板/bridge 有协调成本
-(落卡→调度→bridge 占位→回写),它换来的是**异步 / 依赖图 / Hermes 调度**:
+**WorkItem 与 Card 都不是每句对话的默认副作用。** 简单即时交互可直接完成；形成一次需共享 Context、
+跨时间跟踪或整体验收的业务改变时才建 WorkItem。其本地执行一律落 Hermes root Card/子图。看板/bridge
+有协调成本(落卡→调度→bridge 占位→回写),它换来的是**异步 / 依赖图 / Hermes 调度**:
 
 | 活的性质 | 怎么干 |
 |---|---|
 | **单人 · 当场 · 一气呵成**(坐在 CC 里现在就做完) | **不上板**,plain CC 直接做(最丝滑)。重型协调路径别拿去干轻活 |
-| **跨时间但自己做** | 建 self Task,不必上 Hermes 板 |
-| **跨手 / 跨人但无需协调** | 建 peer-delegated Task,不必上 Hermes 板 |
-| **需要 Hermes 拆解/DAG/dispatcher** | Task 绑定 Hermes backend,生成 Card(s) |
+| **跨时间但自己做** | 建 WorkItem + 单 root Card |
+| **跨 Role / Engine / Hand** | 仍用同一 Hermes Card，由 assignee/worker lane 交接 |
+| **需要拆解/DAG/dispatcher** | root Card 下实例化 Hermes Card 子图 |
 
-→ 现行兼容入口仍是 `/work plan` + `team_commit`;Task Plane 上线后 `/work new/delegate`
-走中立 Task,只有 `/work plan` 显式选 Hermes coordinator/backend 才落 Card。
+→ 当前入口是 WorkItem create/root saga、`/work plan` + `team_commit`、Workflow 实例化或原生手工建卡；
+不存在绕开 Hermes 的本地 self/peer Task runtime。
 对齐使命"只缝不造、glue-only":**拿看板去干同步活 = 付了协调税却没拿到异步红利**,是反模式。
 
-## Hermes backend 现行 4 个 Card 源头
+## Hermes 现行 4 个 Card 源头
 
 | 源头 | 谁拆(规划脑) | 落卡单写者 |
 |---|---|---|
@@ -80,4 +79,4 @@ Task 只有需要 Hermes 的 DAG/dispatcher/run-id 时才绑定 Kanban backend�
 ## 关联
 - ADR 0020(意图通道起源,superseded:plan_request 退役、核心并入本章 + [`control-plane.md`](control-plane.md))· 0019(workflow 定义层)· 0004(project resolver)。
 - ②借 CC 大脑这个 post-0020 精化目前只在 git(`b1b2399`)+ 本章,**尚无专属 ADR**(待补)。
-- A2A Task 创建源、平级委派与 backend binding 见 [`task-plane.md`](task-plane.md)。
+- WorkItem/root graph/Workflow/A2A 边界见 [`workitem-execution.md`](workitem-execution.md)。

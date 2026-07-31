@@ -22,13 +22,14 @@ metadata:
 | 服务机制、硬件、账号/额度 | Component | `infra/core/components.yaml` |
 | 角色、A2A 身份、Engine 类型 | Team Agent/Engine | 交 `team-builder`,不要写进 Infra Component |
 
-`playwright-mcp` 这类工具服务是 mechanism,不是 Hand。TaskAttempt 引用 Hand,不直接引用 Machine。
+`playwright-mcp` 这类工具服务是 mechanism,不是 Hand。Card/WorkItem 不直接引用 Machine；执行席位
+由 Role 的 Engine/Hand 绑定解析。
 
 ## 1. 读现状
 
 - 用 `infra.api.resources()` 看全量统一投影。
 - 用 `infra.api.resolve(ref)` 看单对象;Hand 必须继续解析 `machine_ref`。
-- backend 走 `infra.api.task_backend_specs()`,不要自己解释 Component 私有布局。
+- Hermes/Card 执行能力走 `infra.api.resolve()` + `hermes-webui://kanban` surface，不另建逻辑 provider。
 - 若 API 校验失败,先修声明;不要绕过 API 从 YAML 拼一个“临时可用”结果。
 
 ## 2. 改声明

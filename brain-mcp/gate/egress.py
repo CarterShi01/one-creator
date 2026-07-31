@@ -268,35 +268,24 @@ def card_graphs(raw, limit=500):
     return out
 
 
-# ── A2A Tasks(系统级工作投影)────────────────────────────────────────────────
-TASK_EXTENSION_URI = "https://oc.enjoyapier.cloud/extensions/task/v1"
-TASK_STATES = frozenset((
-    "TASK_STATE_UNSPECIFIED", "TASK_STATE_SUBMITTED", "TASK_STATE_WORKING",
-    "TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED", "TASK_STATE_COMPLETED",
-    "TASK_STATE_FAILED", "TASK_STATE_CANCELED", "TASK_STATE_REJECTED",
-))
-TASK_SUBSTATES = frozenset((
-    "queued", "waiting-dependency", "dependency-failed", "stalled", "waiting-agent",
-    "waiting-backend", "waiting-external", "unknown",
-))
-TASK_HOLDERS = frozenset(("principal", "agent", "external", "none", "unknown"))
-TASK_REF_SCHEMES = frozenset((
+# ── WorkItem refs────────────────────────────────────────────────────────────
+WORKITEM_REF_SCHEMES = frozenset((
     "agent", "artifact", "brain-mcp", "external", "goal", "hand", "hermes-webui",
     "https", "infra", "kanban", "memory", "principal", "project", "records", "repo",
-    "task", "workitem", "workflow",
+    "workitem", "workflow",
 ))
 
 
-def _task_ref(value):
+def _workitem_ref(value):
     text = str(value or "").strip()
     match = re.match(r"^([a-z][a-z0-9+.-]*)://[^\s]{1,2048}$", text)
-    return text if match and match.group(1) in TASK_REF_SCHEMES else None
+    return text if match and match.group(1) in WORKITEM_REF_SCHEMES else None
 
 
-def _task_refs(values, limit=100):
+def _workitem_refs(values, limit=100):
     refs = []
     for value in values or []:
-        ref = _task_ref(value)
+        ref = _workitem_ref(value)
         if ref and ref not in refs:
             refs.append(ref)
     return refs[:limit]
@@ -389,10 +378,10 @@ def workitem_item(raw):
     hands = execution.get("current_hand_refs")
     return {
         "id": str(item.get("id") or "")[:160],
-        "project_ref": _task_ref(item.get("project_ref")) or "project://unknown",
+        "project_ref": _workitem_ref(item.get("project_ref")) or "project://unknown",
         "title": str(item.get("title") or "Untitled WorkItem")[:160],
         "objective": str(item.get("objective") or "")[:8000],
-        "goal_refs": _task_refs(item.get("goal_refs"), 64),
+        "goal_refs": _workitem_refs(item.get("goal_refs"), 64),
         "success_criteria": [str(value)[:2000] for value in
                              (item.get("success_criteria") or [])][:64],
         "constraints": [str(value)[:2000] for value in (item.get("constraints") or [])][:64],
@@ -402,22 +391,22 @@ def workitem_item(raw):
         "execution_state": (execution_state if execution_state in WORKITEM_EXECUTION_STATE
                              else "unknown"),
         "execution_summary": _workitem_summary(execution.get("summary")),
-        "current_role_refs": (_task_refs(execution.get("current_role_refs"), 64)
+        "current_role_refs": (_workitem_refs(execution.get("current_role_refs"), 64)
                               if execution.get("current_role_refs") is not None else None),
-        "current_hand_refs": (_task_refs(hands, 32) if hands is not None else None),
+        "current_hand_refs": (_workitem_refs(hands, 32) if hands is not None else None),
         "exceptions": _workitem_exceptions(execution.get("exceptions")),
-        "context_ref": _task_ref(context.get("root_ref")),
+        "context_ref": _workitem_ref(context.get("root_ref")),
         "context_revision": str(context.get("revision"))[:160] if context.get("revision") else None,
-        "artifact_index_ref": _task_ref(item.get("artifact_index_ref")),
-        "coordinator_role_ref": _task_ref(policy.get("coordinator_role_ref")),
-        "required_role_refs": _task_refs(policy.get("required_role_refs"), 64),
-        "allowed_role_refs": _task_refs(policy.get("allowed_role_refs"), 128),
-        "preferred_hand_refs": _task_refs(policy.get("preferred_hand_refs"), 32),
-        "allowed_hand_refs": _task_refs(policy.get("allowed_hand_refs"), 64),
-        "workflow_ref": _task_ref(policy.get("workflow_ref")),
-        "root_card_ref": _task_ref(runtime.get("root_card_ref")),
+        "artifact_index_ref": _workitem_ref(item.get("artifact_index_ref")),
+        "coordinator_role_ref": _workitem_ref(policy.get("coordinator_role_ref")),
+        "required_role_refs": _workitem_refs(policy.get("required_role_refs"), 64),
+        "allowed_role_refs": _workitem_refs(policy.get("allowed_role_refs"), 128),
+        "preferred_hand_refs": _workitem_refs(policy.get("preferred_hand_refs"), 32),
+        "allowed_hand_refs": _workitem_refs(policy.get("allowed_hand_refs"), 64),
+        "workflow_ref": _workitem_ref(policy.get("workflow_ref")),
+        "root_card_ref": _workitem_ref(runtime.get("root_card_ref")),
         "execution_surface_ref": "hermes-webui://kanban",
-        "created_by_ref": _task_ref(item.get("created_by_ref")),
+        "created_by_ref": _workitem_ref(item.get("created_by_ref")),
         "created_at": _ts(item.get("created_at")),
         "updated_at": _ts(item.get("updated_at")),
     }
@@ -428,184 +417,13 @@ def workitems(raw):
     return [workitem_item(item) for item in (raw or [])][:1000]
 
 
-def _task_status(raw):
-    source = raw if isinstance(raw, dict) else {}
-    state = str(source.get("state") or "TASK_STATE_UNSPECIFIED")
-    out = {"state": state if state in TASK_STATES else "TASK_STATE_UNSPECIFIED"}
-    timestamp = _ts(source.get("timestamp"))
-    if timestamp:
-        out["timestamp"] = timestamp
-    message = source.get("message") if isinstance(source.get("message"), dict) else {}
-    dynamic = ((message.get("metadata") or {}).get(TASK_EXTENSION_URI)
-               if isinstance(message.get("metadata"), dict) else None)
-    if not isinstance(dynamic, dict):
-        return out
-    holder_raw = dynamic.get("holder") if isinstance(dynamic.get("holder"), dict) else {}
-    holder_kind = str(holder_raw.get("kind") or "unknown")
-    holder = {"kind": holder_kind if holder_kind in TASK_HOLDERS else "unknown"}
-    holder_ref = _task_ref(holder_raw.get("ref"))
-    if holder_ref and holder["kind"] in ("principal", "agent", "external"):
-        holder["ref"] = holder_ref
-    elif holder["kind"] in ("principal", "agent", "external"):
-        holder = {"kind": "unknown"}
-    substate = str(dynamic.get("substate") or "unknown")
-    status_meta = {
-        "holder": holder,
-        "substate": substate if substate in TASK_SUBSTATES else "unknown",
-    }
-    action = dynamic.get("nextAction") if isinstance(dynamic.get("nextAction"), dict) else None
-    if action:
-        actor = str(action.get("actor") or "")
-        if actor in ("founder", "agent", "external"):
-            safe_action = {
-                "actor": actor,
-                "label": str(action.get("label") or "")[:160],
-                "guide": str(action.get("guide") or "")[:1000],
-            }
-            surface = _task_ref(action.get("surfaceRef"))
-            if surface:
-                safe_action["surfaceRef"] = surface
-            status_meta["nextAction"] = safe_action
-    out["metadata"] = {TASK_EXTENSION_URI: status_meta}
-    return out
-
-
-def _task_metadata(raw, snapshot):
-    ext = ((raw.get("metadata") or {}).get(TASK_EXTENSION_URI)
-           if isinstance(raw.get("metadata"), dict) else None)
-    ext = ext if isinstance(ext, dict) else {}
-    out = {
-        "schemaVersion": 1,
-        "title": str(ext.get("title") or "Untitled Task")[:240],
-        "objective": str(ext.get("objective") or "")[:4000],
-        "projectRef": _task_ref(ext.get("projectRef")) or "project://unknown",
-    }
-    for key, maximum in (("goalRefs", 50), ("dependencyTaskRefs", 100)):
-        if key in ext:
-            out[key] = _task_refs(ext.get(key), maximum)
-    for key in ("successCriteria", "constraints"):
-        if key in ext:
-            out[key] = [str(value)[:1000] for value in (ext.get(key) or [])][:50]
-    for key in ("createdByRef", "assignedAgentRef", "coordinatorRef"):
-        if key not in ext:
-            continue
-        if ext.get(key) is None and key == "coordinatorRef":
-            out[key] = None
-        else:
-            ref = _task_ref(ext.get(key))
-            if ref:
-                out[key] = ref
-    execution = ext.get("execution") if isinstance(ext.get("execution"), dict) else None
-    if execution is not None:
-        mode = str(execution.get("mode") or "")
-        safe_execution = {"mode": mode if mode in ("self", "delegated", "orchestrated") else "unknown"}
-        backend_ref = _task_ref(execution.get("backendRef"))
-        safe_execution["backendRef"] = backend_ref
-        native_refs = list(execution.get("nativeRefs") or [])
-        binding = snapshot.get("binding") if isinstance(snapshot.get("binding"), dict) else None
-        if binding and binding.get("native_ref"):
-            native_refs.append(binding["native_ref"])
-        safe_execution["nativeRefs"] = _task_refs(native_refs)
-        surface_ref = _task_ref(execution.get("surfaceRef"))
-        if surface_ref:
-            safe_execution["surfaceRef"] = surface_ref
-        out["execution"] = safe_execution
-    return {TASK_EXTENSION_URI: out}
-
-
-def _task_artifacts(raw):
-    artifacts = []
-    for artifact in raw or []:
-        refs = []
-        for part in artifact.get("parts") or []:
-            if not isinstance(part, dict):
-                continue
-            ref = _task_ref(part.get("url"))
-            if ref:
-                refs.append(ref)
-        artifacts.append({
-            "artifactId": str(artifact.get("artifactId") or "")[:160],
-            "name": str(artifact.get("name") or "")[:240] or None,
-            "refs": refs[:50],
-        })
-    return artifacts[:100]
-
-
-def _task_attempt(raw):
-    attempt = raw if isinstance(raw, dict) else None
-    if not attempt:
-        return None
-    state = str(attempt.get("state") or "")
-    executor_ref = _task_ref(attempt.get("executorRef"))
-    hand_ref = _task_ref(attempt.get("handRef"))
-    if state not in ("active", "closed") or not executor_ref:
-        return None
-    out = {
-        "id": str(attempt.get("id") or "")[:256],
-        "executorRef": executor_ref,
-        "handRef": hand_ref,
-        "state": state,
-        "startedAt": _ts(attempt.get("startedAt")),
-        "heartbeatAt": _ts(attempt.get("heartbeatAt")),
-        "endedAt": _ts(attempt.get("endedAt")),
-        "outcome": str(attempt.get("outcome") or "")[:160] or None,
-    }
-    return out
-
-
-def task_item(raw):
-    """One Task -> bounded A2A/OC metadata. History, Parts text, and backend payload never leave."""
-    item = raw or {}
-    snapshot = item.get("_snapshot") if isinstance(item.get("_snapshot"), dict) else {}
-    out = {
-        "id": str(item.get("id") or "")[:256],
-        "status": _task_status(item.get("status")),
-        "metadata": _task_metadata(item, snapshot),
-        "evidenceRefs": _task_refs(snapshot.get("evidenceRefs")),
-        "legacy": bool(snapshot.get("legacy")),
-    }
-    if "contextId" in item:
-        out["contextId"] = str(item.get("contextId") or "")[:256] or None
-    if "artifacts" in item:
-        out["artifacts"] = _task_artifacts(item.get("artifacts"))
-    attempt = _task_attempt(snapshot.get("attempt"))
-    if attempt:
-        out["attempt"] = attempt
-    updated = _ts(item.get("updatedAt"))
-    if updated:
-        out["updatedAt"] = updated
-    return out
-
-
-def tasks(raw):
-    """Task sources unavailable is represented by snapshot key absence; known-empty is `[]`."""
-    projected = [task_item(item) for item in (raw or [])][:1000]
-    authoritative_native = set()
-    for item in projected:
-        if item["legacy"]:
-            continue
-        execution = item["metadata"][TASK_EXTENSION_URI].get("execution") or {}
-        authoritative_native.update(execution.get("nativeRefs") or [])
-    output = []
-    seen_ids = set()
-    for item in projected:
-        if item["id"] in seen_ids:
-            continue
-        execution = item["metadata"][TASK_EXTENSION_URI].get("execution") or {}
-        if item["legacy"] and authoritative_native.intersection(execution.get("nativeRefs") or []):
-            continue
-        seen_ids.add(item["id"])
-        output.append(item)
-    return output
-
-
 # ── Records(metadata-only 权威回执索引)──────────────────────────────────────
-RECORD_TYPE = frozenset(("answer", "change", "run", "task", "workitem"))
+RECORD_TYPE = frozenset(("answer", "change", "run", "workitem"))
 RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "completed",
                             "accepted", "failed", "canceled", "rejected"))
 RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                                 "infra", "message", "snapshot", "profile", "intent", "kanban",
-                                "repo", "brain-mcp", "records", "task", "workitem",
+                                "repo", "brain-mcp", "records", "workitem",
                                 "artifact", "https"))
 
 
@@ -660,7 +478,7 @@ def health_component(name, comp, state, detail):
 INFRA_KEYS = ("name", "ref", "title", "description", "category", "domain", "layer",
               "platform", "engine", "machine_ref", "status", "modes", "declared_in",
               "recover_how", "presence", "health", "health_detail", "critical",
-              "freshness_hours", "provides", "task_backend")
+              "freshness_hours")
 
 
 def infra_capability(atom):
@@ -688,25 +506,6 @@ def infra_capability(atom):
     fh = a.get("freshness_hours")
     if isinstance(fh, (int, float)):
         out["freshness_hours"] = round(float(fh), 2)
-    provides = a.get("provides")
-    if isinstance(provides, list):
-        out["provides"] = [value for value in provides if value in ("task-backend", "task-store")]
-    backend = a.get("task_backend")
-    if isinstance(backend, dict):
-        safe = {}
-        for key in ("ref", "driver", "protocol", "surface_ref"):
-            if backend.get(key) is not None:
-                safe[key] = str(backend[key])[:2048]
-        safe["capabilities"] = [str(value)[:80] for value in backend.get("capabilities") or []]
-        safe["health"] = backend.get("health") if backend.get("health") in ("ok", "red", "unknown") else "unknown"
-        capacity = backend.get("capacity") or {}
-        safe["capacity"] = {"state": capacity.get("state")
-                            if capacity.get("state") in ("unknown", "available", "saturated") else "unknown"}
-        if isinstance(capacity.get("max_active"), int):
-            safe["capacity"]["max_active"] = capacity["max_active"]
-        if isinstance(backend.get("stalled_after_sec"), int):
-            safe["stalled_after_sec"] = backend["stalled_after_sec"]
-        out["task_backend"] = safe
     return out
 
 

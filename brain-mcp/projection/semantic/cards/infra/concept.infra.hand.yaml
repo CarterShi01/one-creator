@@ -2,7 +2,7 @@ schema_version: 1
 id: concept.infra.hand
 kind: concept
 title: Hand
-summary: 某个 Engine 在某台 Machine 上可实际执行的具体席位；TaskAttempt 可记录 handRef 以说明工作在哪里完成。
+summary: 某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。
 domain: infra
 meaning: Engine×Machine 的运行时交点，带平台、模式、状态和恢复信息，是具体产能而不是逻辑角色。
 not:
@@ -22,4 +22,4 @@ deployment_evidence:
 relations:
   part_of: [concept.infra.infra]
   combines: [concept.team.engine, concept.infra.machine]
-last_reconciled: "2026-07-29"
+last_reconciled: "2026-07-31"

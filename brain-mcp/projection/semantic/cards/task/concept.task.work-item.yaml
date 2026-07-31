@@ -2,21 +2,24 @@ schema_version: 1
 id: concept.task.work-item
 kind: concept
 title: WorkItem
-summary: 人分辨率的粗粒度工作创建对象；在线协议表示是 Brain-owned A2A Task，不是新的 Store 或状态机。
+summary: 一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。
 domain: task
-meaning: Cockpit 创建流程对 Task 必填字段、受控标签和 authority 选项的可理解包装。
+meaning: 业务/Context authority；只引用 Hermes root Card，不保存成员 Task、DAG、Run 或第二套进度状态。
 not:
-  - 不是 Hermes Card、Workflow 节点或独立业务对象。
-  - 不创建 DAG、backend 或 coordinator；复杂工作路由到规划面。
-aliases: [工作项]
-tags: [human-interface, creation]
-implementation_status: implemented
+  - 不是 Hermes Card 或 Workflow 节点；它跨越多张 Card 并做整体验收。
+  - 不是 A2A Task；真实远端 Task authority 出现前不维护本地 A2A Store。
+aliases: [工作项, 业务改变]
+tags: [business, context, acceptance, workitem]
+implementation_status: verified
 deployment_status: unknown
-audiences: [founder]
-exposure: private
+audiences: [founder, partner]
+exposure: scoped
 source_refs:
-  - task/core/work-item-labels.yaml
-  - docs/design/task-plane.md
+  - workitem/core/workitem.schema.json
+  - docs/design/workitem-execution.md
+  - brain-mcp/native/workitem/workitem_store.py
 relations:
-  human_view_of: [concept.task.task]
-last_reconciled: "2026-07-29"
+  belongs_to: [concept.project.project]
+  executed_by: [concept.task.task]
+  produces: [concept.memory.artifact, concept.task.record]
+last_reconciled: "2026-07-31"

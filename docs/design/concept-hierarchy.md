@@ -180,8 +180,9 @@ ADR 0065 立的是"一切皆 code、一切皆项目"。加了 goal/area 两张�
 
 > **一切声明皆住在某个项目的 git 里。**
 
-`areas.yaml` / `goals.yaml` / `roster.yaml` / `project/core/` / `task/core/` 全都住在
-`one-creator` 这个项目里。`task/core/` 声明的是**协议**,不是 Task 实例;快变 Task 运行态留在 Brain MCP。
+`areas.yaml` / `goals.yaml` / `roster.yaml` / `project/core/` / `workitem/core/` 全都住在
+`one-creator` 这个项目里。`workitem/core/` 声明业务协议；WorkItem 实例按 Project 持久化，快变
+Card/DAG/Run 只留在 Hermes Kanban。
 公理管的是**交付物与声明的归属**(源码住哪),不管**交互**(从哪个视角看、在哪动手)。
 **归属唯一(项目),视角多个(频道投影)。**
 
@@ -196,7 +197,8 @@ ADR 0065 立的是"一切皆 code、一切皆项目"。加了 goal/area 两张�
 |---|---|
 | 领域 + 目标(两海拔) | 「目标」频道(一个入口,内部两层) |
 | 项目 | 「项目」频道 |
-| Task | 「运行」页(页面名人读,对象是 A2A Task) |
+| WorkItem | 「运行」页(业务目标、整体验收、异常摘要) |
+| Hermes Card / Run | WorkItem 下的「看板」按需下钻；完整历史回 Hermes WebUI |
 | 能力(团队 × 基建) | 两个频道,共用能力性质轴 |
 | 消息(横切) | 「收件箱」—— 系统主动找人的异常投影 |
 | Artifact/Record | 「记录」—— 结果与证据索引 |
@@ -207,9 +209,10 @@ ADR 0065 立的是"一切皆 code、一切皆项目"。加了 goal/area 两张�
 ## 关键不变量 / 边界
 
 - **领域永不结束,目标有终点** —— 混一层就会产生 `venture` 背着 `horizon` 那种失真
-- **Project 定归属,Task 定工作** —— Project 不保存快变 Task 列表;反向关系由 Brain MCP 投影
-- **Task 单向引用 Team×Infra** —— 谁做/靠什么做不复制进 Task
-- **Task 终态不可回生** —— 重试/细化创建同 context 的新 Task
+- **Project 定归属,WorkItem 定业务改变,Card 定本地执行** —— Project 不保存快变 Card 列表；
+  WorkItem 只保存 `runtime.root_card_ref`
+- **Role / Engine / Hand 正交** —— Card assignee 定职责，worker lane 解析执行席位，不把 Machine 复制进工作对象
+- **Card Run 在飞不可回生** —— cancel/reassign 后旧 run-id 永久失效；新尝试由 Hermes 创建新 Run
 - **`budget` / `status` 任何工具不可写** —— Goodhart:指标不能被被测者修改
 - **域只贯穿注意力链**,不强推能力层
 - **频道内部是 gap 卡片**,不是分类 —— 这是"恒定尺寸"的唯一满足形态

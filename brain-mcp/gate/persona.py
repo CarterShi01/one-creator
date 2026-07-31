@@ -27,9 +27,6 @@ INTENTS = frozenset({
     "learn_deposit",
     # RECALL(横切只读):记忆 / 笔记本 / 看板；正文聚合 context_read 只给 Cockpit Bot
     "recall_memory", "recall_notebook", "recall_board", "context_read",
-    # TASK(A2A core + OC executor extension):面上共用,权限由 Task runtime 按身份/scope 二次强制
-    "task_send", "task_get", "task_list", "task_cancel",
-    "task_claim", "task_report", "task_artifact", "task_complete",
     # WORKITEM(业务改变):不进 Hand;Founder 全面,Panel Bot 仅 create。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
     "workitem_accept", "workitem_cancel",
@@ -38,13 +35,6 @@ INTENTS = frozenset({
 WORK_INTENTS = frozenset({"work_next", "work_context", "work_signal", "work_alive", "work_report"})
 LEARN_INTENTS = frozenset({"learn_deposit"})
 RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
-
-TASK_INTENTS = frozenset({
-    "task_send", "task_get", "task_list", "task_cancel",
-    "task_claim", "task_report", "task_artifact", "task_complete",
-})
-
-BOT_TASK_INTENTS = frozenset({"task_send"})
 
 WORKITEM_INTENTS = frozenset({
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
@@ -63,7 +53,7 @@ HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | TASK_INTENTS
+}) | READ_TEAM
 
 # team 写/编排意图 = 控制面,只 founder 座舱(单写者,ADR 0009)。只读咨询见 READ_TEAM(手面)。
 TEAM_INTENTS = frozenset({"team_commit", "team_discuss"})
@@ -117,7 +107,7 @@ BOARD_INTENTS = frozenset({
 BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 
 # ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
-BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT | BOT_TASK_INTENTS
+BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
                | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES)
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。

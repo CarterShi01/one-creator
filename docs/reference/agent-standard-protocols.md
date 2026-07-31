@@ -223,8 +223,9 @@ A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求�
 4. 新 substate 应用 core state + metadata 表达;
 5. breaking change 必须换 URI 版本。
 
-> 对 OC 的直接映射有**两半**:Team roster → AgentCard(谁能做);Task Plane →
-> Task/Message/Artifact(工作如何协作)。MCP 仍负责 Agent 调 Brain/工具,不是 A2A 的替代 binding。
+> 对 OC 的直接映射有**两半**:Team roster 可投影 AgentCard(谁能做)；只有真实远端独立 Task authority
+> 出现时，agentgateway worker lane 才映射 Task/Message/Artifact(如何跨 authority 协作)。本地工作仍由
+> Hermes Card/DAG/Run 持有。MCP 负责 Agent 调 Brain/工具，不是 A2A 的替代 binding。
 
 ---
 
@@ -235,7 +236,7 @@ A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求�
 | 层 | agent **内**(注入专长)| agent **往外连工具** | agent **对外身份/互操作** |
 | 单元 | SKILL.md 文件包 | MCP server | AgentCard + Message/Task/Artifact |
 | 本质 | 内容(prompt-ware)| Agent 使用工具/资源 | Agent 对等发现与有状态协作 |
-| OC 对应 | `resources.yaml kind:skill` | `resources.yaml kind:mcp` / Brain MCP | Team AgentCard + Task Plane |
+| OC 对应 | `resources.yaml kind:skill` | `resources.yaml kind:mcp` / Brain MCP | Team AgentCard + 按需远端 A2A lane |
 | 共同字段 | name, description | name, description, inputSchema | Agent/Skill 描述 + Task 协议 |
 
 **三协议的共性**:都有 `name` + `description`(自然语言触发/发现面)。差异在**单元和方向**:skill=内容包、mcp=连接端点、a2a=agent 名片。
@@ -249,15 +250,15 @@ A2A Extension 用版本化 URI 标识,在 AgentCard capabilities 声明,请求�
    - `kind:skill` 条目 ↔ **Agent Skills**(SKILL.md);OC `description` ↔ skill `description` ✅
    - `kind:mcp` 条目 ↔ **MCP server**;OC `transport`/`endpoint` ↔ MCP transport/URL ✅
    - roster `descriptor` ↔ **A2A AgentCard**(角色面)✅
-   - `task/` ↔ **A2A Task/Message/Artifact + OC Task Extension**(工作面,ADR 0077)✅
+   - 真实远端 authority ↔ **A2A Task/Message/Artifact**；本地 Hermes Card 不套 A2A wire ✅
 3. **不对齐 / 自造的部分**:
    - `cli` / `toolset`:**不在任何协议里**——是 OC/Hermes 本地概念(命令行二进制 / Hermes toolset)。它们是"执行底座提供的本地能力",不是 skill/mcp/a2a。
    - `cc-plugin`:Claude Code 的 plugin bundle(CC 专属打包),也不是这三协议——是**一只手(CC)的分发格式**。
    - 把这五个并列成 `kind` 枚举 = 混了"标准协议资源(skill/mcp)" + "本地底座能力(cli/toolset)" + "单手分发格式(cc-plugin)"三类不同东西。
 4. **仍待实施的对齐**:
    - 是否把 `kind` 拆成"它属于哪个标准协议"(skill→Agent Skills / mcp→MCP)+ 单独标"本地底座(cli/toolset)"和"手分发格式(cc-plugin)"?
-   - roster 生成器升级到 A2A 1.0 `supportedInterfaces/default*Modes/capabilities`,并过官方 conformance;
-   - Task Plane pin 官方 proto/SDK release,生成类型,不手抄标准 core schema;
+    - 接入真实远端 A2A authority 时，adapter pin 官方 proto/SDK release、生成类型并过 conformance；
+       在此之前不为“对齐标准”预建本地 Task Store；
    - 工具级收窄(MCP)已按 `tools/list` 过滤对齐(gateway mcpAuthorization)。
 
 ## 关联

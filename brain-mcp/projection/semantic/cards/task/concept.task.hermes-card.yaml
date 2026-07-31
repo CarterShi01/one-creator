@@ -2,24 +2,24 @@ schema_version: 1
 id: concept.task.hermes-card
 kind: concept
 title: Hermes Card
-summary: Hermes Kanban backend 内部的工作节点；可承载 DAG 和原生事件，但不等于全系统 Task。
+summary: Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。
 domain: task
-meaning: 当 Task 选择 `infra://hermes-kanban` 时，由 adapter 建立或恢复的 backend-native 节点。
+meaning: Hermes `tasks` 表中的工作节点；WorkItem 只引用 root Card，其成员由 root 的依赖闭包派生。
 not:
-  - 不是 A2A Task；离开 Hermes adapter 后不能冒充系统级 authority。
+  - 不是 WorkItem；Card 是细粒度执行，不拥有业务目标或整体验收。
   - 不是 Run；Card 是工作节点，Run 是一次执行。
 aliases: [Kanban Card, 旧 Hermes Task]
-tags: [hermes, kanban, backend]
+tags: [hermes, kanban, task, authority]
 implementation_status: verified
 deployment_status: deployed
 audiences: [founder]
 exposure: private
 source_refs:
-  - docs/design/task-plane.md
+  - docs/design/workitem-execution.md
   - docs/design/execution-model.md
 deployment_evidence:
-  - brain-mcp/native/task/backends/hermes_backend.py
+  - brain-mcp/native/kanban/kanban_tools.py
 relations:
-  backend_detail_of: [concept.task.task]
+  physical_form_of: [concept.task.task]
   executes_as: [concept.task.run]
-last_reconciled: "2026-07-29"
+last_reconciled: "2026-07-31"

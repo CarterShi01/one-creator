@@ -1,8 +1,8 @@
 ---
 doc: design
-title: "OC Cockpit — 收件箱/运行/记录/地图 · Task 级导航 · 原生工作面路由"
+title: "OC Cockpit — 收件箱/运行/记录/地图 · WorkItem 业务视图 · Card 按需下钻"
 status: draft
-summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行只看 A2A Task,细粒度工作回 Hermes WebUI/CC/Codex/Notebook/Idea Factory;Brain MCP 是统一控制入口,Cockpit 不持真相"
+summary: "座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相"
 canon_ref: concept-hierarchy
 adrs: ["0062", "0063", "0064", "0065", "0073", "0076", "0077", "0081", "0082", "0083"]
 last_reconciled: "2026-07-31"
@@ -10,10 +10,9 @@ last_reconciled: "2026-07-31"
 
 # OPC Cockpit
 
-> **ADR 0081 迁移边界:**运行页业务对象仍叫 WorkItem，但它不再等同 A2A Task。Cockpit 只展示
-> WorkItem、Context/Artifact 和 Hermes root graph 的压缩摘要；Card/DAG/Run 细节归 Hermes WebUI。
-> 下文 A2A Task/TaskProjection/task_send 描述是 W5/W6 待替换现状，不得新增消费者。公网 Cockpit 到
-> 私域 WebUI 的低摩擦访问不在本轮实现。
+> **ADR 0081 / 0083 current 边界:**运行页业务对象是 WorkItem。Cockpit 展示 WorkItem、
+> Context/Artifact、root graph 压缩摘要，并按需读 Card 正文/评论、放行四动作闭集；完整 DAG/Run 历史
+> 仍归 Hermes WebUI。公网 Cockpit 不反代私域 WebUI，也不复制完整 Task 编辑器。
 >
 > ⚠️ **本章已降为 [`concept-hierarchy.md`](concept-hierarchy.md) 的附属(2026-07-27,ADR 0076)。**
 > 概念层级(分几层、每层装什么、按什么划分)以那一篇为准;**本章只管座舱这个 UI 面怎么渲染它**。
@@ -21,7 +20,7 @@ last_reconciled: "2026-07-31"
 > 1. 顶层已从五频道改为**收件箱 / 运行 / 记录 / 地图**;目标/项目/团队/基建退入地图索引。
 > 2. **「目标」内部是两个海拔**:领域(永不结束,持 `budget`/`standard`)+ 目标(有终点,持
 >    `horizon`/`success`)。ADR 0076。
-> 3. **运行页对象是 A2A Task**,不是 Hermes Card/Run;后两者仅为 backend 细节(ADR 0077)。
+> 3. **运行页对象是 WorkItem**；Hermes Card/Run 是其本地执行细节(ADR 0081)。
 > 4. §7 的**一等对象仍然有效,且已升为一等公民** —— 声明位置从项目上提到
 >    `goal/core/areas.yaml` 的 `objects`(ADR 0076 裁决 C)。§7 那句"代码里要先有这些名字,
 >    否则前端会退化成系统监控面板"**被验证是对的**,详见 concept-hierarchy §1.2。
@@ -134,7 +133,7 @@ runtime / infra     最可替换:底层服务、模型、容器、MCP、执行�
 
 ```text
 收件箱 Inbox   系统 → 人:现在为什么找我
-运行 Runs      Task:正在做什么、球在谁手里、下一步去哪
+运行 Runs      WorkItem:业务改变是否在推进、哪里异常、下一步去哪
 记录 Records   已发生:做成、改变、决定了什么
 地图 Map       上下文索引:目标 / 项目 / 团队 / 基础设施
 ```
@@ -142,19 +141,19 @@ runtime / infra     最可替换:底层服务、模型、容器、MCP、执行�
 “问 / 定 / 派 / 控 / 记”是跨页面 Intent Rail 的动作,不是 tab。`⌘P` 只做确定性导航,
 `⌘K` 聚焦 Intent Rail。
 
-### 4.1 运行 = Task 人分辨率,不是第二块看板
+### 4.1 运行 = WorkItem 人分辨率,不是第二块看板
 
 每行只回答:
 
 ```text
-Task 目标 · A2A 状态/substate · 持球者 · assigned Agent · 下一动作 · 结果/证据
+WorkItem 目标 · 业务状态 · root graph 摘要 · 异常/持球者 · 下一动作 · Artifact/证据
 ```
 
 - 默认不显示 card_id/run_id/完整 DAG;
-- backend=Hermes 时经 **§4.3 看板面**下钻到 Card 层(ADR 0083 起**原生在 Cockpit**,不再跳 Hermes WebUI);
+- 经 **§4.3 看板面**按需下钻 root Card 子图；完整 DAG/Run 历史仍跳 Hermes WebUI；
 - 代码/终端工作跳 CC/Codex,知识编辑跳 Notebook/Obsidian,领域对象跳 Idea Factory/专业系统;
 - Panel 用 `surfaceRef + guide` 指路,不复制专业工作面的编辑能力;
-- 无 Hermes 的 self/peer Task 与 Hermes orchestrated Task 在同一页平级展示。
+- 跨 Role/Engine/Hand 仍投影同一 WorkItem + Hermes root graph，不制造第二种本地 Task。
 
 ### 4.3 看板面(Card 层,ADR 0083)
 
@@ -187,12 +186,12 @@ Task 目标 · A2A 状态/substate · 持球者 · assigned Agent · 下一动�
 
 | 人面 | 管理域投影 |
 |---|---|
-| 收件箱 | Task/Project/Team/Infra 向上溢出的 exception |
-| 运行 | Task |
-| 记录 | Task/声明动作的 Artifact/Receipt/Record |
+| 收件箱 | WorkItem/Project/Team/Infra 向上溢出的 exception |
+| 运行 | WorkItem + root Card 摘要 |
+| 记录 | WorkItem/声明动作的 Artifact/Receipt/Record |
 | 地图 | Goal / Project / Team / Infra |
 
-Cockpit 只消费 Brain MCP 已按 principal 编译的 read-model,不自行 join 权限或保存 Task 状态。
+Cockpit 只消费 Brain MCP 已按 principal 编译的 read-model,不自行 join 权限或保存 WorkItem/Card 状态。
 
 ## 4A. 历史四频道模型(仅保留设计推导,不代表当前导航)
 

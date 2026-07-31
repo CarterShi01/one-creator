@@ -2,26 +2,26 @@ schema_version: 1
 id: concept.task.task
 kind: concept
 title: Task
-summary: 跨会话可跟踪的 A2A-native 有状态工作单元；连接 Project/Goal 与 Team Agent、Infra Hand、Artifact 和 Record。
+summary: Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。
 domain: task
-meaning: 系统级“做什么” authority；由 Brain Task Store 或远端 A2A server 持有，终态不可原地复活。
+meaning: 本地“怎么执行”的唯一 authority；由 Hermes 持有状态、DAG、当前 run 与事件，Brain 不复制第二套 Store。
 not:
-  - 不是 Project；Task 必须属于 Project，但只持当前工作的状态和引用。
-  - 不是 Hermes Card；Card 只是可选 backend 的 native detail。
-  - 不是 Run；Run/Attempt 是 Task 的一次执行尝试。
-aliases: [系统级任务, A2A Task]
-tags: [a2a, stateful-work, authority]
+  - 不是 WorkItem；WorkItem 管业务目标、共享 Context 和整体验收。
+  - 不是 Run；同一 Task/Card 可以有多次 Run。
+aliases: [本地任务, Hermes Task]
+tags: [hermes, kanban, dag, authority]
 implementation_status: verified
-deployment_status: unknown
+deployment_status: deployed
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
-  - docs/design/task-plane.md
-  - task/core/task-plane.yaml
-  - brain-mcp/native/task/task_store.py
+  - docs/design/workitem-execution.md
+  - brain-mcp/native/kanban/kanban_tools.py
+deployment_evidence:
+  - brain-mcp/tests/selftest_runs_projection.py
 relations:
   belongs_to: [concept.project.project]
-  assigned_to: [concept.team.agent]
-  attempted_by: [concept.task.attempt]
+  represented_by: [concept.task.hermes-card]
+  attempted_by: [concept.task.run]
   produces: [concept.memory.artifact, concept.task.record]
-last_reconciled: "2026-07-29"
+last_reconciled: "2026-07-31"

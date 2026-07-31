@@ -41,7 +41,6 @@ import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_ups
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
-import task_api  # noqa: E402 (Task Plane:P4 A2A core + OC executor binding,policy scoped)
 import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
@@ -104,12 +103,7 @@ if PERSONA.CONTEXT <= _surface:
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 if PERSONA.READ_TEAM <= _surface:
     team_read.register(mcp, io=_io, persona=_per)
-# Task Plane core/executor tools are visible on both surfaces. Runtime identity/scope policy is the
-# authority:generic worker without OC_TASK_AGENT_REF is read-empty/write-denied,never guessed.
-if PERSONA.BOT_TASK_INTENTS & _surface:
-    task_api.register(mcp, io=_io, principal=_principal, role=_role,
-                      tools=PERSONA.TASK_INTENTS & _surface)
-# WorkItem 新路径与旧 task_send 在 W5 切换前并存。Bot 只获 create;Founder 座舱获完整业务面。
+# WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;Founder 座舱获完整业务面。
 if PERSONA.BOT_WORKITEM_INTENTS & _surface:
     workitem_api.register(mcp, io=_io, principal=_principal, role=_role,
                           tools=PERSONA.WORKITEM_INTENTS & _surface)

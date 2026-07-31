@@ -56,10 +56,10 @@ def compile_run(raw):
         actor = "hermes"
     targets = [f"project://{board}"]
     created_by = str(item.get("created_by") or "")
-    if created_by.startswith("oc-task:"):
-        task_id = created_by[len("oc-task:"):]
-        if _SAFE_REF_PART.fullmatch(task_id):
-            targets.insert(0, f"task://{task_id}")
+    if created_by.startswith("oc-workitem:"):
+        workitem_id = created_by[len("oc-workitem:"):]
+        if _SAFE_REF_PART.fullmatch(workitem_id):
+            targets.insert(0, f"workitem://{board}/{workitem_id}")
     return {
         "receipt_id": receipt_id,
         "type": "run",

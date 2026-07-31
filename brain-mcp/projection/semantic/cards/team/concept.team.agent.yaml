@@ -2,15 +2,15 @@ schema_version: 1
 id: concept.team.agent
 kind: concept
 title: Agent
-summary: 可被 Task 分配或选择为 coordinator 的逻辑身份；通过 AgentRef/AgentCard 表达，与具体模型进程和机器解耦。
+summary: 可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。
 domain: team
-meaning: Team/A2A 层的“谁”，持有职责、能力和路由语义，可由 Hermes、Claude Code、Codex 或外部 A2A runtime 承载。
+meaning: Team 层的“谁”，持有职责、能力和路由语义，可由 Hermes、Claude Code、Codex 或真实外部 A2A runtime 承载。
 not:
   - 不是 Engine；Engine 是执行软件类型。
   - 不是 Hand；Hand 是某 Engine 在某 Machine 上的具体席位。
   - 不是 profile 文件；profile 是一种平台物化形式。
 aliases: [智能体, 逻辑执行身份]
-tags: [a2a, identity, assignment]
+tags: [role, agent-card, identity, assignment]
 implementation_status: verified
 deployment_status: deployed
 audiences: [founder, partner]
@@ -24,4 +24,4 @@ relations:
   managed_by: [concept.team.team]
   materialized_as: [concept.team.profile]
   executed_by: [concept.team.engine]
-last_reconciled: "2026-07-29"
+last_reconciled: "2026-07-31"

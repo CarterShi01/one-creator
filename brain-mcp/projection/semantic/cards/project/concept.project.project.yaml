@@ -2,12 +2,12 @@ schema_version: 1
 id: concept.project.project
 kind: concept
 title: Project
-summary: 有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Task 列表。
+summary: 有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。
 domain: project
-meaning: 代码、设计、决策和项目级记忆随之移动的归属层，也是 Task 与资源消耗被解释的项目作用域。
+meaning: 代码、设计、决策和项目级记忆随之移动的归属层，也是 WorkItem 与资源消耗被解释的项目作用域。
 not:
   - 不是 Goal；Project 负责怎样交付，不定义长期领域或最终成果本身。
-  - 不是 Task；Project 不持有每项工作的快变状态。
+  - 不是 WorkItem；Project 不持有每次业务改变的快变状态。
 aliases: [项目, 工作归属]
 tags: [scope, ownership, routing]
 implementation_status: verified
@@ -22,5 +22,5 @@ deployment_evidence:
 relations:
   belongs_to: [concept.goal.area]
   serves: [concept.goal.goal]
-  contains: [concept.task.task]
-last_reconciled: "2026-07-29"
+  contains: [concept.task.work-item]
+last_reconciled: "2026-07-31"

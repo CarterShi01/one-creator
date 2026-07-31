@@ -4,7 +4,7 @@ kind: concept
 title: Record
 summary: metadata-only 的持久回执索引；保存发生了什么、谁做、结果和证据引用，不复制源正文。
 domain: task
-meaning: 把 answer/change/run/task 的终态结果变成可搜索、可追溯且指回 authority 的 append-only 索引。
+meaning: 把 answer/change/run/workitem 的终态结果变成可搜索、可追溯且指回 authority 的 append-only 索引。
 not:
   - 不是 Memory、runlog 或 Artifact 仓库；正文由其原 authority 持有。
   - 不是执行状态机；Record 只记录结果与证据。
@@ -20,5 +20,5 @@ source_refs:
 deployment_evidence:
   - brain-mcp/tests/selftest_records.py
 relations:
-  indexes: [concept.task.task, concept.memory.artifact, concept.memory.memory]
-last_reconciled: "2026-07-29"
+  indexes: [concept.task.work-item, concept.task.run, concept.memory.artifact, concept.memory.memory]
+last_reconciled: "2026-07-31"

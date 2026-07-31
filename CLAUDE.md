@@ -34,7 +34,7 @@ cockpit / gate / projection / 记忆分层都是它的部件。
 能用开源就极大限度复用,自己只写让流程跑通的 glue;任何"自研一个模块"的冲动,
 先停下来找开源件,万不得已才造轮子。
 
-## WorkItem × Hermes 执行(ADR 0081,正在按 W0-W7 迁移)
+## WorkItem × Hermes 执行(ADR 0081,W0-W7 代码迁移完成)
 
 - **WorkItem** = 一次完整业务改变 + 共享 Context + 整体验收;可以跨多个 Role/Hand/Card/Run。
 - **Hermes Kanban** = 本地 Task/DAG/Run 的唯一 authority;Task 的物理形态就是 Card,
@@ -49,12 +49,12 @@ cockpit / gate / projection / 记忆分层都是它的部件。
   不再作为本地 Task authority。
 - **agentgateway** 是 MCP/A2A/LLM 通信总闸。当前远端能力默认走 MCP;只有真实远端长期 Task authority
   出现时才加薄 A2A worker-lane adapter,不恢复本地 A2A Task Store。
-- **Cockpit** 看 WorkItem 与异常优先摘要;Card/DAG/Run 细节在 Hermes WebUI。公网 Cockpit 到私域
-  WebUI 的低摩擦访问另题设计,本轮不做反代/深链/操作代理。
+- **Cockpit** 看 WorkItem 与异常优先摘要,并按需读取 Card 正文、放行四动作闭集;完整 DAG/Run 历史仍在
+  Hermes WebUI。公网 Cockpit 不反代私域 WebUI,不复制 Task 编辑器。
 
-⚠️ **迁移状态:**生产一直走 Hermes Card + `work_*` + bridge。旧 `task/` contract、Brain Task Store、
-`task_*` MCP、HermesTaskBackend、TaskProjection/receipts 虽在代码中但从未部署,现已冻结为待删除面,
-不得新增消费者。WorkItem contract/store 尚未落地,也不得按“已上线”推理。
+⚠️ **部署状态:**生产一直走 Hermes Card + `work_*` + bridge。旧 `task/` contract、Brain Task Store、
+`task_*` MCP、HermesTaskBackend、TaskProjection/receipts 从未部署,现已物理删除。WorkItem contract/store、
+Workflow root graph 与 Cockpit WorkItem 面已在代码落地;真实 Hermes decomposition/部署仍须走 core preflight。
 
 权威设计见 [`docs/design/workitem-execution.md`](docs/design/workitem-execution.md),实施计划见
 [`docs/briefs/workitem-hermes-execution-context-realignment-plan.md`](docs/briefs/workitem-hermes-execution-context-realignment-plan.md)。

@@ -4,7 +4,7 @@ title: "系统拓扑 — 五层异构模型 + Infra core/API/ops + doctor 体检
 status: current
 summary: "系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级"
 canon: system-topology
-adrs: ["0058", "0055", "0056", "0057", "0068", "0077", "0082"]
+adrs: ["0058", "0055", "0056", "0057", "0068", "0081", "0082"]
 last_reconciled: "2026-07-31"
 ---
 
@@ -26,10 +26,10 @@ OC 是**异构胶水**:同一系统混五种生命周期完全不同的东西,�
 | 层 | 里面是什么 | 期望态权威 | 原生管理机制 |
 |---|---|---|---|
 | **L0 宿主** | Machine · docker daemon · tailscale · host crontab(心跳/notebook 备份/watchdog)· socat systemd · nginx | `infra/core/{machines,components}.yaml` + crontab | 宿主 systemd/cron |
-| **L1 常驻栈** | ~19 compose 服务(Brain MCP/看板/router/MCP/桥/otel);Task runtime 复用 Brain MCP,不新增服务 | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
+| **L1 常驻栈** | ~19 compose 服务(Brain MCP/看板/router/MCP/桥/otel) | `docker-compose.yml`(主栈)+ external 各功能区 compose(副栈,自持网络) | docker compose |
 | **L2 容器内动态** | hermes per-profile gateway(s6)· 原生 cron(`hermes-home/cron/jobs.json` 7 job)· kanban dispatcher | `gateway_state.json` + `jobs.json`(原生已有) | s6-overlay / hermes gateway |
 | **L3 跨机节点** | L3 承载机 · 北京暴露机 · Windows 开发机/VPS · 各机上的具体 Hand | `infra/core/{machines,hands}.yaml` + 各 runbook + tailnet ACL(gitignored `.local`) | tailscale ACL / 各机 |
-| **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· Task Store · router config · creds | git 备份白名单 + `infra/core/components.yaml` | git / SQLite / 各自 |
+| **L4 数据/状态** | hermes-home(git✓)· notebook(git✓)· kanban.db(**无备份**,TODO 在案)· WorkItem Store · router config · creds | git 备份白名单 + `infra/core/components.yaml` | git / SQLite / 各自 |
 
 > **关键洞察**:大部分层**已有原生期望态声明**(compose/jobs.json/gateway_state/ACL);缺的从来只是
 > ① 一份跨层总清单 ② 对照清单查现实的医生。2026-07-03 Phase 0(gateway-default 停 9 天无人知)=
@@ -86,8 +86,8 @@ infra/
 
 - **① `infra/core/`(声明)**:Machine、Hand、Component 各自有 schema。共享恢复字段仍是
   `name/layer/area/declared_in/critical/doctor/recovery`;真 IP、凭证与登录态不入库。
-- **② `infra/api.py`(读门)**:验证三份 schema、全局名称唯一、Hand→Machine、Hand→Engine、
-  Component 依赖和 Task backend surface;对外提供 `machines/hands/components/resources/resolve/task_backend_specs`。
+- **② `infra/api.py`(读门)**:验证三份 schema、全局名称唯一、Hand→Machine、Hand→Engine 与
+  Component 依赖;对外提供 `machines/hands/components/resources/resolve`。
   Brain、Cockpit projection 与 infra-ops **不得深读 YAML**。
 - **③ `gen-system-view.py`(生成)**:`infra.api.resources()` → 按五层分组的全景表,等价 TEAM.md 之于 team。
 - **④ `infra/infra-ops/doctor.py`(校验)**:对统一资源逐条查现实(`docker ps`/`crontab -l`/
@@ -118,9 +118,9 @@ infra/
 - **Engine**:执行平台类型,例如 `claude-code/codex/hermes`;当前键由 `team/core/hands.yaml` 管理。
 - **Hand**:`hand://<name>`,一个 Engine 在一台 Machine 上的**具体可调度执行席位**。同一 Codex
   装在两台机器上就是两个 Hand。Hand 通过 `machine_ref` 联邦引用 Machine,不复制机器身份。
-- **Agent**:`agent://<name>`,Team/A2A 的逻辑执行者身份;它不是 Hand。Task 分派给 Agent,
-  `TaskAttempt` 才记录 `executorRef + handRef`,Machine 再由 Hand 推导。
-- **Component**:`infra://<name>`,只含 `mechanism/hardware/account`;Task backend provider 也是 Component。
+- **Agent/Role**:`agent://<name>`,Team 的逻辑执行者身份;它不是 Hand。Hermes Card 分派给 Role，
+  Role 的 Engine/Hand 绑定决定具体执行席位，Machine 再由 Hand 推导。
+- **Component**:`infra://<name>`,只含 `mechanism/hardware/account`。
 
 `infra.api.resources()` 把三类协议投成 Cockpit 的五个读面:`machine/hand/mechanism/hardware/account`。
 同一对象只声明一次,不为树形 UI 复制。
@@ -142,29 +142,6 @@ infra/
 管理指标(`presence/health/critical/freshness`)。`health` 直接 `import doctor` 复用 `run_check`,
 零逻辑分叉;不改 `doctor.py` 的漂移检测与 `gen-system-view.py` 的拓扑全景(新条目自然出现)。
 这是 cockpit 侧读取产能存量的**唯一入口**;dumper 侧接线不在本设计范围。
-
-### 6.1 Task backend provider(ADR 0077)
-
-Task 只定义 `TaskBackendPort`;具体 provider 的存在、健康与容量属于本域。provider 以
-`infra/core/components.yaml` 的共享组件信封 + `task_backend` 专属块声明:
-
-```yaml
-- name: hermes-kanban
-  provides: [task-backend]
-  task_backend:
-    driver: hermes-kanban
-    protocol: oc-task-backend/v1
-    capabilities: [submit, cancel, dependencies, attempts, events]
-    surface_ref: hermes-webui://kanban
-    depends_on_refs: [infra://hermes-agent, infra://kanban-db, infra://hermes-webui]
-```
-
-- `driver` 选择 Brain MCP adapter,不把 adapter 代码放 infra;
-- Task 实例只存 `infra://hermes-kanban`,不复制本段配置;
-- `hermes-kanban` 是逻辑能力 provider,不是新服务;它联邦引用现有 `hermes-agent`、`kanban-db`
-  与 `hermes-webui`,不把三者配置再抄一份;
-- AgentCard endpoint 仍由 Team 声明,Infra 不复制逻辑 Agent 身份;
-- provider 校验统一由 `infra.api.validation_errors()` 执行,`infra-ops/validate.py` 只是薄 CLI。
 
 ## 7. 穿透分级:哪个面允许被公网够到多深(ADR 0082)
 
@@ -238,10 +215,9 @@ UI 层切不干净是结构性的:SPA 是一个 bundle(拒 API 只让页面报�
 
 - **联邦引用不吞并**:`infra/core/` 只存 `declared_in`/对象引用;各层原生机制(compose/s6/crontab/ACL)是权威,声明是索引。
 - **消费者只经 API**:Brain/Cockpit/infra-ops 不深读 `infra/core/*.yaml`;目录拆分不泄漏为消费契约。
-- **Agent/Hand 不混**:Agent 是逻辑身份,Hand 是具体席位,Machine 只从 Hand 推导;Task 不复制 MachineRef。
+- **Role/Hand 不混**:Role 是逻辑职责,Hand 是具体席位,Machine 只从 Hand 推导;Card/WorkItem 不复制 MachineRef。
 - **doctor 只读不改**:体检报告漂移,不自动修(修是人/runbook 的事;自动修 = 又一个可能坏的执行面)。
 - **根 compose 是标准发现位**:`docker-compose.yml` 永远在根,瘦成 include 入口,不搬。
 - **不留兼容 shim**:旧路径迁完即删,check_doc_drift deny 防复活(初级阶段拍板)。
 - **kanban.db 无备份是已声明的已知状态**(创始人定夺留 TODO),不是遗漏。
-- **Task backend provider 归 Infra,backend port 不归 Infra**:需求接口由 Task 域定义,实例由本域声明,运行 adapter 由 Brain MCP 承载。
 - **穿透分级按写入可控性判,且挂在面上不挂在系统上**:「某个面已经在公网 ⇒ 另一个面也可以」不成立;同一进程未切面就按最高档处置;切面在协议层做,UI 层切不干净。

@@ -479,26 +479,6 @@ def cancel_subgraph(root_id, board=None, db_path=None, limit=1000):
     return {"ok": not failed, "root_id": root_id, "archived": archived, "failed": failed}
 
 
-def legacy_cards(board=None, db_path=None, limit=1000):
-    """Read active non-OC Hermes Cards for legacy virtual Task projection."""
-    maximum = max(1, min(int(limit), 5000))
-    statuses = ("triage", "todo", "scheduled", "ready", "running", "blocked", "review")
-    marks = ",".join("?" for _ in statuses)
-    with _open(board, db_path) as conn:
-        rows = conn.execute(
-            "SELECT id,title,assignee,status,priority,created_by,current_run_id "
-            f"FROM tasks WHERE status IN ({marks}) "
-            "AND (created_by IS NULL OR created_by NOT LIKE 'oc-task:%') "
-            "ORDER BY priority DESC,created_at,id LIMIT ?",
-            (*statuses, maximum),
-        ).fetchall()
-    return {"board": _label(board, db_path), "cards": [{
-        "id": row["id"], "title": row["title"], "assignee": row["assignee"],
-        "status": row["status"], "priority": row["priority"],
-        "created_by": row["created_by"], "run_id": row["current_run_id"],
-    } for row in rows]}
-
-
 def list_for_roles(roles, status="ready", board=None, db_path=None, limit=50):
     """List cards whose assignee is one of `roles` (a human-driven hand lists the cards for
     every role whose hand == that executor; read-only pick, not autonomous pull — ADR 0014)."""

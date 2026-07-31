@@ -39,7 +39,7 @@ last_reconciled: "2026-06-18"
 |---|---|---|
 | [`concept-hierarchy.md`](concept-hierarchy.md) | OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链 | 0062 · 0065 · 0069 · 0073 · 0074 · 0075 · 0076 · 0077 · 0081 |
 | &nbsp;&nbsp;↳ [`goal-attention-layer.md`](goal-attention-layer.md) | 第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生 | 0076 · 0073 · 0074 · 0065 · 0069 |
-| &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行只看 A2A Task,细粒度工作回 Hermes WebUI/CC/Codex/Notebook/Idea Factory;Brain MCP 是统一控制入口,Cockpit 不持真相 — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 · 0077 · 0081 |
+| &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相 — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 · 0077 · 0081 · 0082 · 0083 |
 | &nbsp;&nbsp;↳ [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单 | 0076 · 0075 · 0074 · 0073 · 0072 · 0071 · 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 · 0077 |
 | [`context-plane.md`](context-plane.md) | Context 是横切面不是海拔:五域回答『工作怎么分配』,Context 回答『每一层的上下文用什么承载、按什么规矩流动』;carriers.yaml 是承载的出生控制与 context_read 合法 scheme 的单一真相源;context/ 只装声明,实例留项目、运行态留 brain-mcp | 0081 · 0080 · 0061 · 0057 · 0049 |
 | [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
@@ -54,7 +54,7 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):两条入口,一个资源中心 |  |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 · 0077 |
 | [`semantic-handbook.md`](semantic-handbook.md) | Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt | 0079 · 0072 · 0077 |
-| [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 | 0058 · 0055 · 0056 · 0057 · 0068 · 0077 |
+| [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级 | 0058 · 0055 · 0056 · 0057 · 0068 · 0081 · 0082 |
 | [`team-meta-model.md`](team-meta-model.md) | team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter) | 0034 · 0036 · 0077 · 0081 |
 | &nbsp;&nbsp;↳ [`capability-materialization.md`](capability-materialization.md) | 能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (kind×hand) 物化器(已落地) | 0024 · 0036 · 0038 · 0039 · 0045 · 0046 |
 | &nbsp;&nbsp;↳ [`flat-artifact-kinds.md`](flat-artifact-kinds.md) | flat-artifact-kinds — command/hook 升为一等 kind + capability-matrix 驱动的统一投影 | 0045 · 0036 · 0007 · 0047 · 0051 · 0052 · 0034 |
@@ -66,18 +66,18 @@ last_reconciled: "2026-06-18"
 | [`workitem-execution.md`](workitem-execution.md) | WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入 | 0081 · 0010 · 0019 · 0044 · 0061 · 0080 |
 | &nbsp;&nbsp;↳ [`task-plane.md`](task-plane.md) | 迁移指针：ADR 0081 已取代本地 A2A Task Plane；WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md，本文不再拥有 canon | 0081 · 0077 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
-| [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — Task 进入 Kanban backend 后的 4 个发起面 | 0020 · 0019 · 0004 · 0077 |
-| [`command-surface.md`](command-surface.md) | 手侧命令面 — /team 管能力 · /work 管 A2A Task(兼容 Hermes 卡) | 0038 · 0037 · 0033 · 0013 · 0009 · 0077 |
-| [`control-plane.md`](control-plane.md) | 控制面 — Brain MCP 业务入口 + Hermes Task 单写者 + Context/Command/Event | 0011 · 0008 · 0009 · 0020 · 0034 · 0041 · 0077 · 0079 · 0081 |
+| [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面 | 0020 · 0019 · 0004 · 0081 |
+| [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 |
+| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
-| [`execution-model.md`](execution-model.md) | 执行模型 — Task 三模式 + Hermes Kanban backend 现行机械 | 0009 · 0010 · 0077 |
+| [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
 | [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 |
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`project-governance-loop.md`](project-governance-loop.md) | project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则 — 🟡draft | 0074 · 0073 · 0075 · 0069 · 0065 |
-| [`system-model.md`](system-model.md) | OC 系统模型 — Brain MCP 控制内核 · 平级 Agent · Task/资源双轴 | 0009 · 0016 · 0021 · 0024 · 0033 · 0035 · 0077 · 0079 |
+| [`system-model.md`](system-model.md) | Brain MCP 编译上下文和暴露受控协议面；WorkItem 管业务/Context/整体验收；Hermes Card/DAG/Run 管本地执行；Role、Engine、Hand 与 A2A boundary 正交 | 0009 · 0010 · 0021 · 0033 · 0034 · 0079 · 0080 · 0081 · 0083 |
 | [`team-memory-bus-sync.md`](team-memory-bus-sync.md) | bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单 — 🟡draft | 0055 · 0062 · 0063 · 0064 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |
 | [`team-suggestions.md`](team-suggestions.md) | 团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现) | 0019 · 0025 |

@@ -121,14 +121,7 @@ components:
     critical: false
     doctor: { check: declared }
     recovery: { how: "恢复 hermes-agent + kanban-db + hermes-webui;本项无独立服务", data: "联邦引用下游组件" }
-    provides: [task-backend]
     depends_on_refs: [infra://hermes-agent, infra://kanban-db, infra://hermes-webui]
-    task_backend:
-      driver: hermes-kanban
-      protocol: oc-task-backend/v1
-      capabilities: [submit, cancel, dependencies, attempts, events]
-      surface_ref: hermes-webui://kanban
-      capacity: { state: unknown }
   - name: brain-mcp
     layer: compose
     area: brain
@@ -346,17 +339,6 @@ components:
     critical: true
     doctor: { check: declared }   # ★已知无备份(创始人定夺,TODO 在案)
     recovery: { how: "❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施", data: "无(gitignored)" }
-  - name: brain-task-store
-    layer: data-store
-    area: brain
-    category: mechanism
-    domain: runtime-substrate
-    declared_in: brain-mcp/native/task/task_store.py
-    critical: false
-    doctor: { check: "cmd:python3 brain-mcp/native/task/task_backup.py --doctor" }
-    presence: "implemented(P3;数据库在首次 Task runtime 初始化时创建)"
-    recovery: { how: "python3 brain-mcp/native/task/task_backup.py --restore <backup> --overwrite", data: "${HERMES_HOME}/tasks/backups/tasks-*.db" }
-    provides: [task-store]
   - name: router-config
     layer: data-store
     area: router

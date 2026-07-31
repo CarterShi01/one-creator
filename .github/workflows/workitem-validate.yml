@@ -19,7 +19,6 @@ on:
       - "brain-mcp/_paths.py"
       - "brain-mcp/_repo.py"
       - "docker-compose.yml"
-      - "tools/export-retired-task-store.py"
       - ".github/workflows/workitem-validate.yml"
   push:
     paths:
@@ -40,7 +39,6 @@ on:
       - "brain-mcp/_paths.py"
       - "brain-mcp/_repo.py"
       - "docker-compose.yml"
-      - "tools/export-retired-task-store.py"
       - ".github/workflows/workitem-validate.yml"
 jobs:
   validate:
@@ -67,5 +65,3 @@ jobs:
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_mounts.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_records.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_hermes_contract.py
-      - name: Retired Task Store exporter stays read-only and metadata-only
-        run: python tools/export-retired-task-store.py --selftest
