@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowLeft, GitBranch, ListChecks } from "lucide-react";
 import type { Ref } from "../../../contract/cockpit";
 import type { CardGraph } from "../../../contract/board";
@@ -8,6 +9,7 @@ import { RefLink } from "./RefLink";
 import { WorkItemLabels } from "./WorkItemLabels";
 import { CardGraphView } from "./CardGraphView";
 import { WORK_ITEM_ARCHIVE_DIMENSIONS, WORK_ITEM_DECISION_DIMENSIONS } from "../work-item-labels";
+import { BoardCardDrawer } from "./BoardCardDrawer";
 
 const BUSINESS_LABEL: Record<WorkItemProjection["business_status"], string> = {
   active: "业务进行中",
@@ -42,11 +44,14 @@ function exceptionLabel(item: WorkItemProjection["exceptions"][number]): string 
   }
 }
 
-export function WorkItemDetail({ item, graphs, onBack }: {
+export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged }: {
   item: WorkItemProjection | null;
   graphs?: CardGraph[] | null;
   onBack: () => void;
+  canWrite: boolean;
+  onChanged: () => void;
 }) {
+  const [selectedCard, setSelectedCard] = useState<string | null>(null);
   const back = (
     <button type="button" className="oc-btn" onClick={onBack}>
       <ArrowLeft size={14} aria-hidden />运行列表
@@ -128,8 +133,17 @@ export function WorkItemDetail({ item, graphs, onBack }: {
       {graph && (
         <section className="grid gap-2" aria-label="执行子图">
           <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>执行子图</h3>
-          <CardGraphView graph={graph} />
+          <CardGraphView graph={graph} onOpenCard={(card) => setSelectedCard(card.id)} />
         </section>
+      )}
+      {selectedCard && graph && (
+        <BoardCardDrawer
+          board={graph.board}
+          cardId={selectedCard}
+          canWrite={canWrite}
+          onClose={() => setSelectedCard(null)}
+          onChanged={onChanged}
+        />
       )}
     </section>
   );

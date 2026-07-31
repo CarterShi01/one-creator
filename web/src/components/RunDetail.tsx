@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowLeft, CircleDot, Clock3, GitBranch, UserRound } from "lucide-react";
 import type { RunProjection } from "../../../contract/run";
 import type { CardGraph } from "../../../contract/board";
@@ -5,6 +6,7 @@ import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { CardGraphView } from "./CardGraphView";
+import { BoardCardDrawer } from "./BoardCardDrawer";
 
 const STATE_LABEL: Record<RunProjection["state"], string> = {
   needs_human: "等我",
@@ -25,6 +27,8 @@ export function RunDetail({
   graphs,
   onBack,
   onOpenRun,
+  canWrite,
+  onChanged,
 }: {
   run: RunProjection | null;
   runs: RunProjection[] | null;
@@ -32,7 +36,10 @@ export function RunDetail({
   graphs?: CardGraph[] | null;
   onBack: () => void;
   onOpenRun: (run: RunProjection) => void;
+  canWrite: boolean;
+  onChanged: () => void;
 }) {
+  const [selectedCard, setSelectedCard] = useState<string | null>(null);
   const back = (
     <button type="button" className="oc-btn" onClick={onBack}>
       <ArrowLeft size={14} aria-hidden />
@@ -103,7 +110,7 @@ export function RunDetail({
       {graph && (
         <section className="grid gap-2" aria-label="执行子图">
           <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>执行子图</h3>
-          <CardGraphView graph={graph} />
+          <CardGraphView graph={graph} onOpenCard={(card) => setSelectedCard(card.id)} />
         </section>
       )}
 
@@ -126,6 +133,16 @@ export function RunDetail({
         {run.evidence.map((item) => <RefLink key={item.href} refItem={item} />)}
         <RefLink refItem={control} />
       </section>
+
+      {selectedCard && run.source.board && (
+        <BoardCardDrawer
+          board={run.source.board}
+          cardId={selectedCard}
+          canWrite={canWrite}
+          onClose={() => setSelectedCard(null)}
+          onChanged={onChanged}
+        />
+      )}
     </section>
   );
 }

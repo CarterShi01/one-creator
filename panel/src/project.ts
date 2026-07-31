@@ -432,8 +432,7 @@ function fromDecision(d: DecisionItem): MessageItem {
     evidence_ref: asRef(d.evidence_ref),
     action_ref: d.action_ref ? asRef(d.action_ref) : undefined,
     guide: d.guide,
-    // actions 刻意为空:公网面只写 team/memory 意图(ADR 0063 裁决 E),
-    // 看板放行/解阻不在双向范围内 —— 给 action_ref 指路,不给假按钮。
+    // Message 只保留事件指针;Card 的有限动作住按需详情抽屉,不在消息卡复制第二套状态面。
   };
 }
 

@@ -20,6 +20,8 @@ import {
   workItemToolCall,
 } from "../work-items.js";
 import { intentRecord } from "../records.js";
+import { acceptBoardAction, boardActionToolCall, boardCardVisible } from "../board.js";
+import { BOARD_ACTIONS, type BoardAction } from "../../../contract/board.js";
 
 const INFRA_REF =
   /^(?:infra:\/\/|infra:)?([a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$/;
@@ -47,13 +49,27 @@ function failed(
   call: BotToolCall,
   error: string,
   detail?: string,
+  content?: unknown,
 ): BotToolResult {
   return {
     call_id: call.call_id,
     state: "failed",
     error,
     ...(detail ? { detail } : {}),
+    ...(content === undefined ? {} : { content }),
   };
+}
+
+function boardAction(id: string): id is BoardAction {
+  return (BOARD_ACTIONS as readonly string[]).includes(id);
+}
+
+function boardTarget(args: { board?: unknown; task_id?: unknown }): { board: string; taskId: string } | null {
+  const board = typeof args.board === "string" ? args.board : "";
+  const taskId = typeof args.task_id === "string" ? args.task_id : "";
+  return /^[A-Za-z0-9._~-]{1,128}$/.test(board) && /^[A-Za-z0-9._~-]{1,128}$/.test(taskId)
+    ? { board, taskId }
+    : null;
 }
 
 function brainError(raw: unknown): string | null {
@@ -217,6 +233,46 @@ export async function executeBotTool(
           state: parsed.value.business_status,
           audit,
         },
+      };
+    }
+
+    if (boardAction(tool.id)) {
+      if (context.principal.kind !== "founder") return failed(call, "not_allowed");
+      const checked = acceptBoardAction({ ...call.arguments, action: tool.id });
+      if (!checked.ok) return failed(call, "invalid_board_action", checked.reason);
+      const target = boardTarget(checked.value);
+      if (!target || !boardCardVisible(context.snapshot, target.board, target.taskId)) {
+        return failed(call, "card_not_in_scoped_snapshot");
+      }
+      // Exactly one upstream call. In particular, stale run-id rejections are never retried.
+      const upstream = boardActionToolCall(checked.value, context.principal.id);
+      const raw = await ports.callBrain(upstream.tool, upstream.args);
+      const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
+        ? raw as Record<string, unknown>
+        : null;
+      if (response?.stale === true) {
+        ports.onMutation?.();
+        return failed(call, "stale_run", "这张卡已被推进，请刷新后重新决定。", raw);
+      }
+      const error = brainError(raw);
+      if (error) return failed(call, "brain_rejected", error, raw);
+      ports.onMutation?.();
+      const ref = `kanban://${target.board}/${target.taskId}`;
+      const audit = await ports.appendAudit?.({
+        receipt_id: `board:${call.call_id}`,
+        type: "change",
+        timestamp: new Date().toISOString(),
+        actor: "cockpit",
+        target_refs: [ref],
+        outcome: "applied",
+        evidence_refs: [ref],
+      });
+      return {
+        call_id: call.call_id,
+        state: "succeeded",
+        content: raw,
+        refs: [ref],
+        receipt: { type: "change", target: ref, state: "applied", audit },
       };
     }
 

@@ -279,6 +279,8 @@ export function Shell({
             <WorkItemDetail
               item={selectedWorkItem}
               graphs={snapshot.board_graphs}
+              canWrite={!partner}
+              onChanged={reload}
               onBack={() => setParams({ v: "runs", workitem: null, task: null }, { replace: true })}
             />
           )}
@@ -289,6 +291,8 @@ export function Shell({
               graphs={snapshot.board_graphs}
               onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
               onOpenRun={openRun}
+              canWrite={!partner}
+              onChanged={reload}
             />
           )}
           {active === "records" && (

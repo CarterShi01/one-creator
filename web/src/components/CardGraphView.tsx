@@ -47,7 +47,10 @@ function place(graph: CardGraph): { placed: Placed[]; width: number; height: num
   return { placed, width, height: PAD * 2 + depths.length * LANE_H - (LANE_H - NODE_H) };
 }
 
-export function CardGraphView({ graph }: { graph: CardGraph }) {
+export function CardGraphView({ graph, onOpenCard }: {
+  graph: CardGraph;
+  onOpenCard?: (card: CardGraphNode) => void;
+}) {
   // 单节点不是图,是一张卡 —— 画出来只是浪费读者的注意力。
   if (graph.cards.length < 2) return null;
 
@@ -88,20 +91,38 @@ export function CardGraphView({ graph }: { graph: CardGraph }) {
             );
           })}
         </svg>
-        {placed.map(({ node, x, y }) => (
+        {placed.map(({ node, x, y }) => onOpenCard ? (
+          <button
+            key={node.id}
+            type="button"
+            className={`oc-cardgraph-node oc-cardgraph-interactive oc-cardgraph-${node.status}`}
+            style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
+            title={`查看 Card:${node.title}(${node.status})`}
+            aria-label={`查看 Card 详情:${node.title}`}
+            onClick={() => onOpenCard(node)}
+          >
+            <CardNodeContent node={node} />
+          </button>
+        ) : (
           <div
             key={node.id}
             className={`oc-cardgraph-node oc-cardgraph-${node.status}`}
             style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
             title={`${node.title}(${node.status})`}
           >
-            <span className="oc-cardgraph-title">{node.title}</span>
-            <span className="oc-cardgraph-meta">
-              {node.assignee ?? "未指派"} · {node.status}
-            </span>
+            <CardNodeContent node={node} />
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+function CardNodeContent({ node }: { node: CardGraphNode }) {
+  return (
+    <>
+      <span className="oc-cardgraph-title">{node.title}</span>
+      <span className="oc-cardgraph-meta">{node.assignee ?? "未指派"} · {node.status}</span>
+    </>
   );
 }

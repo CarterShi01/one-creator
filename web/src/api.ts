@@ -6,6 +6,11 @@ import type {
 } from "../../contract/creation";
 import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contract/work-item";
 import type {
+  BoardActionRequest,
+  BoardActionResult,
+  BoardCardDetail,
+} from "../../contract/board";
+import type {
   BotRunCreateRequest,
   BotRunDecisionRequest,
   BotRunObservationRequest,
@@ -105,6 +110,19 @@ export function logout(): Promise<{ ok: true }> {
 
 export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
   return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
+}
+
+export function fetchBoardCard(board: string, cardId: string): Promise<BoardCardDetail> {
+  return call<BoardCardDetail>(
+    `/api/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`,
+  );
+}
+
+export function applyBoardAction(request: BoardActionRequest): Promise<BoardActionResult> {
+  return call<BoardActionResult>("/api/board/action", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 }
 
 export function createBotRun(request: BotRunCreateRequest): Promise<BotRunView> {

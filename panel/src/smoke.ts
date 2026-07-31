@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
-import { buildBoardGraphs, sanitizeBoardGraphs } from "./board.js";
+import {
+  acceptBoardAction,
+  boardActionToolCall,
+  boardCardVisible,
+  buildBoardCardDetail,
+  buildBoardGraphs,
+  sanitizeBoardGraphs,
+} from "./board.js";
 import { selftest as consultSelftest } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
@@ -110,11 +117,18 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-check("Tool Registry:9 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 9
+check("Tool Registry:13 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 13
   && new Set(BOT_TOOLS.map((tool) => tool.id)).size === BOT_TOOLS.length);
-check("Tool Registry:Partner 构造式排除声明、派发、私域咨询与基建管理",
+check("Tool Registry:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   toolsForAudience("partner").every((tool) => tool.audiences.includes("partner"))
-  && toolsForAudience("partner").every((tool) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(tool.id)));
+  && toolsForAudience("partner").every((tool) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(tool.id))
+  && toolsForAudience("partner").every((tool) => !tool.id.startsWith("board.")));
+const boardTools = BOT_TOOLS.filter((tool) => tool.id.startsWith("board."));
+check("Tool Registry:看板写闭集恰好四个且逐条映射既有 kanban 工具",
+  JSON.stringify(boardTools.map((tool) => tool.id).sort())
+    === JSON.stringify(["board.block", "board.cancel", "board.comment", "board.complete"])
+  && boardTools.every((tool) => tool.executor.kind === "brain-mcp"
+    && tool.executor.tool === `kanban_${tool.id.slice("board.".length)}`));
 const listedTools = parseToolNames({ result: { tools: [
   { name: "context_read" }, { name: "workitem_create" }, { name: "profile_ask" },
 ] } });
@@ -127,6 +141,11 @@ check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed
   validateToolArguments(BOT_TOOLS[0].inputSchema, { view: "records", javascript: "alert(1)" })
     === "arguments.javascript:unknown_property"
   && validateToolArguments(BOT_TOOLS[4].inputSchema, { refs: [] }) === "arguments.refs:too_few_items");
+check("Tool Schema:complete/block 缺 expected_run_id 必须在执行前拒绝",
+  validateToolArguments(BOT_TOOLS.find((tool) => tool.id === "board.complete")!.inputSchema,
+    { board: "one-creator", task_id: "312", result: "done" }) === "arguments.expected_run_id:required"
+  && validateToolArguments(BOT_TOOLS.find((tool) => tool.id === "board.block")!.inputSchema,
+    { board: "one-creator", task_id: "312", reason: "blocked" }) === "arguments.expected_run_id:required");
 {
   const { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } = await import("./bot/input.js");
   check("BotRun HTTP 输入:对象 question、额外 Observation 字段和未知 decision fail-closed",
@@ -170,6 +189,52 @@ check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed
     && contextRecord.evidence_refs.includes("memory://one-creator")
     && !JSON.stringify(contextRecord).includes("private body")
     && !JSON.stringify(contextRecord).includes("artifact://missing"));
+
+  const graph = snap.board_graphs?.[0];
+  const guardedCard = graph?.cards.find((card) => card.run_id != null);
+  let staleCalls = 0;
+  let staleInvalidations = 0;
+  const stale = await executeBotTool(
+    BOT_TOOLS.find((tool) => tool.id === "board.complete")!,
+    { call_id: "board-stale", id: "board.complete", arguments: {
+      board: graph?.board, task_id: guardedCard?.id, result: "done",
+      expected_run_id: guardedCard?.run_id,
+    } },
+    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
+    {
+      callBrain: async () => { staleCalls += 1; return { ok: false, stale: true }; },
+      onMutation: () => { staleInvalidations += 1; },
+    },
+  );
+  check("Tool Router:stale 原样失败、只调一次且不自动重试",
+    staleCalls === 1 && staleInvalidations === 1 && stale.state === "failed"
+    && stale.error === "stale_run"
+    && (stale.content as { stale?: boolean })?.stale === true);
+
+  let partnerBoardCalls = 0;
+  const deniedBoard = await executeBotTool(
+    BOT_TOOLS.find((tool) => tool.id === "board.comment")!,
+    { call_id: "board-partner", id: "board.comment", arguments: {
+      board: graph?.board, task_id: guardedCard?.id, body: "probe",
+    } },
+    { principal: { kind: "partner", id: "partner", projects: ["one-creator"] }, snapshot: snap },
+    { callBrain: async () => { partnerBoardCalls += 1; return { ok: true }; } },
+  );
+  check("Tool Router:Partner 伪造 board 调用也在上游前拒绝",
+    deniedBoard.state === "failed" && deniedBoard.error === "not_allowed" && partnerBoardCalls === 0);
+
+  let hiddenBoardCalls = 0;
+  const hiddenBoard = await executeBotTool(
+    BOT_TOOLS.find((tool) => tool.id === "board.cancel")!,
+    { call_id: "board-hidden", id: "board.cancel", arguments: {
+      board: "other", task_id: guardedCard?.id,
+    } },
+    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
+    { callBrain: async () => { hiddenBoardCalls += 1; return { ok: true }; } },
+  );
+  check("Tool Router:不在 scoped graph 的 Card 不形成存在性 oracle",
+    hiddenBoard.state === "failed" && hiddenBoard.error === "card_not_in_scoped_snapshot"
+    && hiddenBoardCalls === 0);
 }
 
 // P6 partner projection: authorization is server-side construction, never frontend hiding.
@@ -351,6 +416,47 @@ check("WorkItems 已知空 = []", buildWorkItems({ ...raw, workitems: [] })?.len
     sanitizeBoardGraphs(graphs, new Set(["demo"]))?.length === 1);
   check("Partner:源不可达(null)原样透传,不谎报成空",
     sanitizeBoardGraphs(null, new Set(["demo"])) === null);
+
+  const detail = buildBoardCardDetail({
+    id: "c1", title: "上游", assignee: "dev", status: "running", run_id: 77,
+    body: "只按需返回的正文", result: null,
+    parents: [{ id: "p1", result: "完成" }],
+    comments: [{ author: "qa", body: "请补负例" }],
+    attachments: [{ filename: "report.txt", content_type: "text/plain", size: 12 }],
+    context: "SHOULD-NOT-LEAK", created_by: "SHOULD-NOT-LEAK", skills: ["secret"],
+  });
+  check("卡详情:正文与 run-id 从按需响应保真", detail?.body === "只按需返回的正文" && detail.run_id === 77);
+  check("卡详情:只出契约闭集,worker context/saga marker/skills 不出境",
+    detail != null && !JSON.stringify(detail).includes("SHOULD-NOT-LEAK")
+    && !Object.hasOwn(detail, "context") && !Object.hasOwn(detail, "created_by"));
+  check("卡详情:畸形/错误响应 fail-closed",
+    buildBoardCardDetail({ error: "private path" }) === null
+    && buildBoardCardDetail({ title: "missing id" }) === null);
+  const scopedGraphSnapshot: CockpitSnapshot = { ...snap, board_graphs: graphs };
+  check("卡详情:只有当前 principal 已裁剪图中的精确 board/card 可按需读取",
+    boardCardVisible(scopedGraphSnapshot, "demo", "c1")
+    && !boardCardVisible(scopedGraphSnapshot, "other", "c1")
+    && !boardCardVisible(scopedGraphSnapshot, "demo", "c10"));
+
+  const complete = acceptBoardAction({
+    action: "board.complete", board: "demo", task_id: "c1", result: "done",
+    expected_run_id: 77,
+  });
+  check("看板直写:complete 严格校验后映射唯一 kanban 工具",
+    complete.ok && boardActionToolCall(complete.value).tool === "kanban_complete"
+    && boardActionToolCall(complete.value).args.expected_run_id === 77);
+  const comment = acceptBoardAction({
+    action: "board.comment", board: "demo", task_id: "c1", body: "note",
+  });
+  check("看板直写:评论作者由认证 principal 注入,请求体不能伪造",
+    comment.ok && boardActionToolCall(comment.value, "founder").args.author === "founder"
+    && !acceptBoardAction({
+      action: "board.comment", board: "demo", task_id: "c1", body: "note", author: "forged",
+    }).ok);
+  check("看板直写:complete/block 缺 run-id 与未知字段 fail-closed",
+    !acceptBoardAction({ action: "board.complete", board: "demo", task_id: "c1", result: "done" }).ok
+    && !acceptBoardAction({ action: "board.block", board: "demo", task_id: "c1", reason: "x" }).ok
+    && !acceptBoardAction({ action: "board.cancel", board: "demo", task_id: "c1", force: true }).ok);
 }
 
 if (raw.workitems?.length) {

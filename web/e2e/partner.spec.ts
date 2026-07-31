@@ -62,6 +62,30 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   expect(workItemDenied.status).toBe(403);
   expect(workItemDenied.body.error).toBe("partner_read_only");
 
+  const visibleCard = await page.evaluate(async () => {
+    const response = await fetch("/api/board/card/1?board=shared-board");
+    return { status: response.status, body: await response.json() };
+  });
+  expect(visibleCard.status).toBe(200);
+  expect(visibleCard.body.body).toBe("shared card body");
+  expect(JSON.stringify(visibleCard.body)).not.toContain("MUST_NOT_CROSS_CORE_WHITELIST");
+
+  const hiddenCard = await page.evaluate(async () => {
+    const response = await fetch("/api/board/card/2?board=other-board");
+    return { status: response.status, body: await response.json() };
+  });
+  expect(hiddenCard.status).toBe(404);
+
+  const boardWriteDenied = await page.evaluate(async () => {
+    const response = await fetch("/api/board/action", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "board.cancel", board: "other-board", task_id: "2" }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  expect(boardWriteDenied.status).toBe(403);
+  expect(boardWriteDenied.body.error).toBe("partner_read_only");
+
   const deepConsult = await page.evaluate(async () => {
     const response = await fetch("/api/bot/runs", {
       method: "POST", headers: { "content-type": "application/json" },

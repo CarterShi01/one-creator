@@ -199,6 +199,38 @@ test("验收 WorkItem 的项目记忆候选", async ({ page }) => {
   });
 });
 
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 820 },
+] as const) {
+  test(`Card 按需详情与动作预览 · ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
+    await page.route("**/api/board/card/312?board=one-creator", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "312", title: "dumper 接 usage 探头", assignee: "dev", status: "running",
+          run_id: 9012, body: "只在点开后返回的 Card 正文。", result: null,
+          parents: [{ id: "299", result: "上游已完成" }],
+          comments: [{ author: "qa", body: "请补一条负例。" }], attachments: [],
+        }),
+      });
+    });
+    await page.goto("/?v=run&run=one-creator%3A312");
+    await page.getByRole("button", { name: "查看 Card 详情:dumper 接 usage 探头" }).click();
+    const dialog = page.getByRole("dialog", { name: "dumper 接 usage 探头" });
+    await dialog.getByLabel("完成结果").fill("完成并通过验收");
+    await dialog.getByRole("button", { name: "预览完成" }).click();
+    await settle(page);
+    await expect(page).toHaveScreenshot(`board-card-preview-${viewport.name}.png`, {
+      mask: volatile(page),
+      maskColor: "#808080",
+    });
+  });
+}
+
 test("窄屏意图栏是覆盖层,不把主区压成窄条", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 820 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:chat-open:v1", "1"));

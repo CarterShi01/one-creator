@@ -41,6 +41,12 @@ import { BotRunStore } from "./bot/run-store.js";
 import { BotOrchestrator } from "./bot/orchestrator.js";
 import { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } from "./bot/input.js";
 import type { BotRunView } from "../../contract/bot-run.js";
+import {
+  acceptBoardAction,
+  boardActionToolCall,
+  boardCardVisible,
+  buildBoardCardDetail,
+} from "./board.js";
 
 /**
  * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
@@ -291,6 +297,34 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, scopeCockpit(snap, principal));
   }
 
+  const boardCardPath = /^\/api\/board\/card\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
+  if (req.method === "GET" && boardCardPath) {
+    const cardId = boardCardPath[1];
+    const board = url.searchParams.get("board") ?? "";
+    if (!/^[A-Za-z0-9._~-]{1,128}$/.test(board)) {
+      return send(res, 400, { error: "invalid_board" });
+    }
+    try {
+      const scoped = scopeCockpit(await loadCockpit(), principal);
+      // Same 404 for invisible and nonexistent Cards:Partner must not get an existence oracle.
+      if (!boardCardVisible(scoped, board, cardId)) {
+        return send(res, 404, { error: "not_found" });
+      }
+      const raw = await callTool("kanban_card", { task_id: cardId, board }, TUNNEL);
+      const detail = buildBoardCardDetail(raw);
+      if (!detail || detail.id !== cardId) return send(res, 404, { error: "not_found" });
+      return send(res, 200, detail);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 502, {
+        error: "board_read_failed",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   if (req.method === "POST" && path === "/api/bot/runs") {
     const checked = acceptBotRunCreate(await readBody(req), config.llm.maxQuestionChars);
     if (!checked.ok) return send(res, 400, {
@@ -376,6 +410,49 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (principal.kind === "partner" && req.method === "POST") {
     return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
+  }
+
+  if (req.method === "POST" && path === "/api/board/action") {
+    const checked = acceptBoardAction(await readBody(req));
+    if (!checked.ok) return send(res, 400, { error: "invalid_board_action", detail: checked.reason });
+    try {
+      const scoped = scopeCockpit(await loadCockpit(), principal);
+      if (!boardCardVisible(scoped, checked.value.board, checked.value.task_id)) {
+        return send(res, 404, { error: "not_found" });
+      }
+      const call = boardActionToolCall(checked.value, principal.id);
+      // One guarded write, never an automatic retry after stale.
+      const raw = await callTool(call.tool, call.args, TUNNEL);
+      const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
+        ? raw as Record<string, unknown>
+        : null;
+      cached = null;
+      if (response?.stale === true) {
+        return send(res, 200, { ok: false, stale: true, note: "这张卡已被推进，请刷新后重新决定。" });
+      }
+      if (response?.ok !== true) {
+        return send(res, 422, { error: "rejected_by_brain", detail: "看板权威拒绝了这次动作" });
+      }
+      const ref = `kanban://${checked.value.board}/${checked.value.task_id}`;
+      const audit = await appendAudit({
+        receipt_id: `board:${checked.value.action}:${checked.value.board}:${checked.value.task_id}:${Date.now()}`,
+        type: "change",
+        timestamp: new Date().toISOString(),
+        actor: "cockpit",
+        target_refs: [ref],
+        outcome: "applied",
+        evidence_refs: [ref],
+      });
+      return send(res, 200, { ok: true, note: null, audit });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, {
+        error: "rejected_by_brain",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   if (req.method === "POST" && path === "/api/work-items") {

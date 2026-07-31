@@ -55,4 +55,6 @@ export type BotToolResult =
       state: "failed" | "input-required" | "auth-required";
       error: string;
       detail?: string;
+      /** Structured upstream rejection such as `{ok:false, stale:true}`; never treated as success. */
+      content?: unknown;
     };

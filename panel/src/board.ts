@@ -1,5 +1,12 @@
 import type { BrainSnapshot } from "../../contract/snapshot.js";
-import type { CardGraph, CardGraphNode, BoardCardStatus } from "../../contract/board.js";
+import type { CockpitSnapshot } from "../../contract/cockpit.js";
+import type {
+  BoardCardDetail,
+  BoardActionRequest,
+  CardGraph,
+  CardGraphNode,
+  BoardCardStatus,
+} from "../../contract/board.js";
 import { BOARD_CARD_STATUS } from "../../contract/board.js";
 
 /**
@@ -42,6 +49,146 @@ function toGraph(raw: CardGraph): CardGraph {
     // 悬空边 Brain 已丢过一次;这里再挡一次 —— 画出指向虚空的线比少一条边糟糕得多。
     links: (raw.links ?? []).filter((link) => known.has(link.parent) && known.has(link.child)),
     truncated: Boolean(raw.truncated),
+  };
+}
+
+function object(raw: unknown): Record<string, unknown> | null {
+  return raw != null && typeof raw === "object" && !Array.isArray(raw)
+    ? raw as Record<string, unknown>
+    : null;
+}
+
+function nullableText(raw: unknown): string | null {
+  return typeof raw === "string" ? raw : null;
+}
+
+/** Construct one body-bearing detail from the dedicated P1 response; unknown fields cannot cross. */
+export function buildBoardCardDetail(raw: unknown): BoardCardDetail | null {
+  const source = object(raw);
+  if (!source || source.error || source.id == null) return null;
+  const parents = Array.isArray(source.parents) ? source.parents : [];
+  const comments = Array.isArray(source.comments) ? source.comments : [];
+  const attachments = Array.isArray(source.attachments) ? source.attachments : [];
+  return {
+    id: String(source.id),
+    title: String(source.title ?? ""),
+    assignee: nullableText(source.assignee),
+    status: toStatus(source.status),
+    run_id: typeof source.run_id === "number" && Number.isInteger(source.run_id)
+      ? source.run_id
+      : null,
+    body: nullableText(source.body),
+    result: nullableText(source.result),
+    parents: parents.flatMap((rawParent) => {
+      const parent = object(rawParent);
+      return parent?.id == null ? [] : [{
+        id: String(parent.id),
+        result: nullableText(parent.result),
+      }];
+    }),
+    comments: comments.flatMap((rawComment) => {
+      const comment = object(rawComment);
+      return comment == null ? [] : [{
+        author: String(comment.author ?? "unknown"),
+        body: String(comment.body ?? ""),
+      }];
+    }),
+    attachments: attachments.flatMap((rawAttachment) => {
+      const attachment = object(rawAttachment);
+      if (attachment?.filename == null) return [];
+      const size = typeof attachment.size === "number" && Number.isFinite(attachment.size)
+        ? Math.max(0, Math.trunc(attachment.size))
+        : 0;
+      return [{
+        filename: String(attachment.filename),
+        content_type: String(attachment.content_type ?? "application/octet-stream"),
+        size,
+      }];
+    }),
+  };
+}
+
+/** A card may be fetched only if it already exists in this principal's scoped graph projection. */
+export function boardCardVisible(snapshot: CockpitSnapshot, board: string, cardId: string): boolean {
+  return snapshot.board_graphs?.some((graph) =>
+    graph.board === board && graph.cards.some((card) => card.id === cardId)) === true;
+}
+
+type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
+const BOARD_KEY = /^[A-Za-z0-9._~-]{1,128}$/;
+
+function requiredText(raw: unknown, field: string, maxLength: number): Accepted<string> {
+  if (typeof raw !== "string") return { ok: false, reason: `${field} 必须是字符串` };
+  const value = raw.trim();
+  return value && value.length <= maxLength
+    ? { ok: true, value }
+    : { ok: false, reason: `${field} 长度须为 1-${maxLength}` };
+}
+
+/** Public direct-action boundary; unknown keys and missing run guards fail before Brain. */
+export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
+  const source = object(raw);
+  if (!source) return { ok: false, reason: "看板动作必须是对象" };
+  const action = String(source.action ?? "");
+  const allowedKeys: Record<string, Set<string>> = {
+    "board.comment": new Set(["action", "board", "task_id", "body"]),
+    "board.complete": new Set(["action", "board", "task_id", "result", "summary", "expected_run_id"]),
+    "board.block": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
+    "board.cancel": new Set(["action", "board", "task_id"]),
+  };
+  const keys = allowedKeys[action];
+  if (!keys) return { ok: false, reason: "action 不在看板动作闭集" };
+  const extra = Object.keys(source).filter((key) => !keys.has(key));
+  if (extra.length) return { ok: false, reason: `看板动作含未知字段:${extra.join(",")}` };
+  const board = String(source.board ?? "");
+  const taskId = String(source.task_id ?? "");
+  if (!BOARD_KEY.test(board) || !BOARD_KEY.test(taskId)) {
+    return { ok: false, reason: "board/task_id 非法" };
+  }
+  if (action === "board.comment") {
+    const body = requiredText(source.body, "body", 8000);
+    return body.ok
+      ? { ok: true, value: { action, board, task_id: taskId, body: body.value } }
+      : body;
+  }
+  if (action === "board.cancel") {
+    return { ok: true, value: { action, board, task_id: taskId } };
+  }
+  const expectedRunId = source.expected_run_id;
+  if (typeof expectedRunId !== "number" || !Number.isInteger(expectedRunId) || expectedRunId < 1) {
+    return { ok: false, reason: "expected_run_id 必须是正整数" };
+  }
+  if (action === "board.block") {
+    const reason = requiredText(source.reason, "reason", 4000);
+    return reason.ok
+      ? { ok: true, value: {
+          action, board, task_id: taskId, reason: reason.value, expected_run_id: expectedRunId,
+        } }
+      : reason;
+  }
+  if (action !== "board.complete") return { ok: false, reason: "action 不在看板动作闭集" };
+  const result = requiredText(source.result, "result", 16000);
+  if (!result.ok) return result;
+  const summary = source.summary == null ? undefined : requiredText(source.summary, "summary", 2000);
+  if (summary && !summary.ok) return summary;
+  return { ok: true, value: {
+    action,
+    board,
+    task_id: taskId,
+    result: result.value,
+    ...(summary?.ok ? { summary: summary.value } : {}),
+    expected_run_id: expectedRunId,
+  } };
+}
+
+export function boardActionToolCall(request: BoardActionRequest, actor = "cockpit"): {
+  tool: string;
+  args: Record<string, unknown>;
+} {
+  const { action, ...args } = request;
+  return {
+    tool: `kanban_${action.slice("board.".length)}`,
+    args: action === "board.comment" ? { ...args, author: actor } : args,
   };
 }
 

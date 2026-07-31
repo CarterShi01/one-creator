@@ -1,3 +1,5 @@
+import type { AuditStatus } from "./receipt.js";
+
 /**
  * 看板面契约(Card 层)—— ADR 0083「看板切能力」。
  *
@@ -94,6 +96,26 @@ export const BOARD_ACTIONS = [
 
 export type BoardAction = (typeof BOARD_ACTIONS)[number];
 
+interface BoardActionTarget {
+  board: string;
+  task_id: string;
+}
+
+export type BoardActionRequest =
+  | (BoardActionTarget & { action: "board.comment"; body: string })
+  | (BoardActionTarget & {
+      action: "board.complete";
+      result: string;
+      summary?: string;
+      expected_run_id: number;
+    })
+  | (BoardActionTarget & {
+      action: "board.block";
+      reason: string;
+      expected_run_id: number;
+    })
+  | (BoardActionTarget & { action: "board.cancel" });
+
 /**
  * 写动作结果。
  *
@@ -107,4 +129,5 @@ export interface BoardActionResult {
   /** run-id 守卫拒绝:期望的 run 已不是当前 run。 */
   stale?: boolean;
   note?: string | null;
+  audit?: AuditStatus;
 }

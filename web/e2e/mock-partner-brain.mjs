@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 const port = Number(process.env.OC_MOCK_BRAIN_PORT ?? 5312);
 const botTools = [
   "area_upsert", "context_read", "goal_upsert", "memory_write", "profile_ask",
-  "project_upsert", "record_append", "workitem_create", "team_upsert",
+  "project_upsert", "record_append", "workitem_create", "team_upsert", "kanban_card",
 ];
 
 const status = (ok = true) => ({ ok, fetched_at: "2026-07-28T12:00:00Z", error: null });
@@ -13,7 +13,7 @@ const snapshot = {
   generator: "partner-e2e",
   applied_intents: [],
   sources: Object.fromEntries(
-    ["kanban", "boards", "runs", "workitems", "tasks", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
+    ["kanban", "boards", "runs", "board_graphs", "workitems", "tasks", "records", "projects", "areas", "goals", "team", "memory", "notebook", "focus", "usage", "health", "infra"]
       .map((name) => [name, status()]),
   ),
   focus: { main_thread: "founder-secret-focus", week_top: ["other-secret"], not_doing: ["private-secret"] },
@@ -30,6 +30,14 @@ const snapshot = {
       status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
     { board: "other-board", card_id: 2, run_id: 22, title: "other-secret run", assignee: "internal-role",
       status: "running", holder: "system", depends_on: [], unlocks: [], last_event: null },
+  ],
+  board_graphs: [
+    { board: "shared-board", root_id: "1", cards: [
+      { id: "1", title: "shared card", assignee: "partner-role", status: "running", run_id: 11, depth: 0 },
+    ], links: [], truncated: false },
+    { board: "other-board", root_id: "2", cards: [
+      { id: "2", title: "other-secret card", assignee: "internal-role", status: "running", run_id: 22, depth: 0 },
+    ], links: [], truncated: false },
   ],
   workitems: [
     {
@@ -132,6 +140,21 @@ const server = createServer(async (request, response) => {
       return response.end(JSON.stringify({
         jsonrpc: "2.0", id: rpc.id,
         result: { tools: botTools.map((name) => ({ name, inputSchema: { type: "object" } })) },
+      }));
+    }
+    if (rpc.method === "tools/call" && rpc.params?.name === "kanban_card") {
+      const args = rpc.params.arguments ?? {};
+      const value = args.board === "shared-board" && String(args.task_id) === "1"
+        ? {
+            id: "1", title: "shared card", status: "running", assignee: "partner-role",
+            run_id: 11, body: "shared card body", result: null,
+            parents: [], comments: [{ author: "partner-role", body: "shared comment" }],
+            attachments: [], context: "MUST_NOT_CROSS_CORE_WHITELIST",
+          }
+        : { error: "not_found" };
+      return response.end(JSON.stringify({
+        jsonrpc: "2.0", id: rpc.id,
+        result: { content: [{ type: "text", text: JSON.stringify(value) }] },
       }));
     }
     return response.end(JSON.stringify({
