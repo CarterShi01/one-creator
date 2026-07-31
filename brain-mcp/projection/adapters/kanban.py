@@ -61,3 +61,29 @@ def runs(limit=500):
         if len(out) >= limit:
             break
     return out[:limit]
+
+
+def graph(root_id, board=None, limit=500):
+    """一张 Card 执行子图(ADR 0083)。原样返回 `subgraph()`,裁剪归 egress。"""
+    K = _tools()
+    return K.subgraph(root_id, board=board, limit=limit)
+
+
+def graphs(max_graphs=20, node_limit=500):
+    """全部板的执行子图,按 sink 卡(图的天然根)枚举。
+
+    **看板不可达 → 抛**(由 `probe()` 兜成 `sources.board_graphs.ok=false`)——
+    刻意不返回 `[]`:空列表 = "查过了,一张图都没有",与"查不了"是两回事,
+    而前端要靠这个区别决定是渲染空态还是渲染源故障。
+
+    单张图的节点上限交给 `subgraph()`;图的**张数**上限在这里 —— 快照是给人一双眼睛看的,
+    一次塞 200 张图既撑爆快照也没人看得完。
+    """
+    K = _tools()
+    out = []
+    for slug in (K.known_boards() or []):
+        for root_id in (K.graph_roots(board=slug, limit=max_graphs).get("roots") or []):
+            out.append(K.subgraph(root_id, board=slug, limit=node_limit))
+            if len(out) >= max_graphs:
+                return out
+    return out

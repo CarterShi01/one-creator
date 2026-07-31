@@ -119,6 +119,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
     all_boards, sources["boards"] = probe(A_kanban.boards)
     active_runs, sources["runs"] = probe(A_kanban.runs)
+    board_graphs, sources["board_graphs"] = probe(A_kanban.graphs)
     brain_tasks, sources["tasks"] = probe(A_tasks.brain)
     legacy_tasks, sources["task_legacy"] = probe(A_tasks.legacy)
     usage_doc, sources["usage"] = probe(A_usage.read)
@@ -180,6 +181,10 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     # 活跃 Run 是 Hermes card/run/event 的只读投影。源失败时省略键,不拿 [] 冒充“没有运行”。
     if active_runs is not None:
         snap["runs"] = W.runs(active_runs)
+    # Card 执行子图(ADR 0083):metadata-only,正文走按需端点。同样是源失败省略键 ——
+    # [] = “查过了一张图都没有”(前端渲染空态),缺席 = “查不了”(前端渲染源故障)。
+    if board_graphs is not None:
+        snap["board_graphs"] = W.card_graphs(board_graphs)
     # Brain Store 与 legacy Card 是两路独立可用性。任一路可读就输出 tasks;
     # 两路都失联才省略键,让 Cockpit 明确 fallback 到 runs。
     task_payload = merge_task_sources(brain_tasks, legacy_tasks)

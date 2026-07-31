@@ -184,6 +184,90 @@ def runs(raw):
     return [run_item(item) for item in (raw or [])][:500]
 
 
+# ── 看板图(Card 层执行子图,ADR 0083)──────────────────────────────────────────
+# `kanban_tools.subgraph(root)` = 根卡 + 它**依赖的**全部祖先卡(边 parent→child = child 依赖 parent)。
+# 出境只留 metadata:id/title/assignee/status/depth + 边。**正文(body/comments/result)一律不出**
+# —— 那是按需端点的事(ADR 0062 metadata-only 一个字不放松)。
+BOARD_CARD_STATUS = frozenset(("ready", "running", "blocked", "done", "archived", "unknown"))
+
+# Hermes 生产态 5 个 + legacy 4 个。归并在**这里**做,不在前端 ——
+# 否则每个消费者都要自带一份映射表,漂了都不知道。
+_BOARD_STATUS_ALIAS = {
+    "ready": "ready", "todo": "ready", "scheduled": "ready", "triage": "ready",
+    "running": "running",
+    "blocked": "blocked", "review": "blocked",
+    "done": "done",
+    "archived": "archived",
+}
+
+
+def board_status(raw):
+    """Hermes status → 契约闭集。**认不出就是 `unknown`,绝不猜**。
+
+    刻意不把未知值兜进 `ready`:把一张 done 卡显示成待办,比显示成 unknown 危险得多。
+    """
+    return _BOARD_STATUS_ALIAS.get(str(raw or "").strip().lower(), "unknown")
+
+
+def graph_node(raw):
+    """子图里的一个卡节点。构造式白名单:不 pick 就不存在。"""
+    n = raw or {}
+    run_id = n.get("run_id")
+    try:
+        depth = int(n.get("depth"))
+    except (TypeError, ValueError):
+        depth = 0
+    return {
+        "id": str(n.get("id"))[:64],
+        "title": str(n.get("title") or "")[:160],
+        "assignee": str(n.get("assignee") or "")[:80] or None,
+        "status": board_status(n.get("status")),
+        # 写动作要原样回传它做 run-id 守卫(ADR 0010 / 0083 C2);拿不到就是 None,不是 0。
+        "run_id": int(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) else None,
+        "depth": max(0, depth),
+    }
+
+
+def card_graph(raw, limit=500):
+    """`subgraph()` → 快照条目。`None`(取不到)原样传,与"查过了没有图"是两回事。
+
+    `truncated` **必须原样出境**:图被截断时前端要显式呈现,
+    装作完整 = 让人照着不完整的图做决定(ADR 0083 C3)。
+    """
+    if raw is None:
+        return None
+    g = raw or {}
+    if g.get("error"):                      # 未知 root:不是"空图",是"没有这张卡"
+        return None
+    nodes = [graph_node(c) for c in (g.get("cards") or [])][:limit]
+    known = {n["id"] for n in nodes}
+    links = []
+    for e in (g.get("links") or []):
+        parent, child = str(e.get("parent_id"))[:64], str(e.get("child_id"))[:64]
+        # 只出两端都在本图里的边 —— 悬空边会让前端画出指向虚空的线
+        if parent in known and child in known:
+            links.append({"parent": parent, "child": child})
+    return {
+        "board": str(g.get("board") or "")[:64],
+        "root_id": str(g.get("root_id"))[:64],
+        "cards": nodes,
+        "links": links[:limit * 4],
+        "truncated": bool(g.get("truncated")) or len(g.get("cards") or []) > limit,
+    }
+
+
+def card_graphs(raw, limit=500):
+    """一组子图。源不可达 → `None`(由 snapshot 省略键);逐图取不到的那张跳过,不填占位。"""
+    if raw is None:
+        return None
+    out = []
+    for item in (raw or []):
+        got = card_graph(item, limit=limit)
+        if got is not None:
+            out.append(got)
+    return out
+
+
 # ── A2A Tasks(系统级工作投影)────────────────────────────────────────────────
 TASK_EXTENSION_URI = "https://oc.enjoyapier.cloud/extensions/task/v1"
 TASK_STATES = frozenset((
