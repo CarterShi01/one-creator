@@ -36,6 +36,7 @@ import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
+import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
 import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 intent/control/appliers)
@@ -109,6 +110,18 @@ if _notebook_tools:
     notebook_api.register(mcp, io=_io, persona=_per, tools=frozenset(_notebook_tools))
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
+    # ADR 0085 ⑤:同一件事的**正确原语**。Tool 版(上一行)保留一个过渡期,因为它的签名
+    # 是 Panel 的契约;部署顺序恒为 core 先、Cockpit 后,Panel 迁完再删 Tool 版。
+    # ⚠️ 缺 `.resource` 原语 = 部署故障,**响亮抛**,不静默少一个面(那会伪装成「什么都没有」)。
+    #    留一个**显式** opt-out:老 mcp 版本上要先起服务再修时,得有人明确按下这个开关 ——
+    #    缺席永远是一次刻意动作,不是一次沉默。
+    try:
+        context_resources_api.register(mcp, io=_io, principal=_principal, role=_role)
+    except context_resources_api.ResourceSurfaceUnavailable:
+        if os.environ.get("OC_MCP_ALLOW_NO_RESOURCES") != "1":
+            raise
+        print("[brain-mcp] ⚠ Context Resources 面缺席(OC_MCP_ALLOW_NO_RESOURCES=1 显式放行)",
+              file=sys.stderr, flush=True)
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 if PERSONA.READ_TEAM <= _surface:

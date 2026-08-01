@@ -28,9 +28,21 @@ MAX_REFS = 8
 MAX_BUDGET = 24_000
 DEFAULT_BUDGET = 12_000
 _SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
-_WORKITEM_ID = re.compile(r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 _ARTIFACT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 _ENTRY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~/-]{0,239}$")
+
+
+def _workitem_id_re():
+    """WorkItem id 正则 —— 单一真相源在 `workitem/api.py`,经 context/api.py 转发。
+
+    ADR 0085 ⑤:此处曾自持一份与上游逐字相同的拷贝(全仓三套 ref 语法权威之一),
+    两处会漂且没有任何东西会发现。取不到上游时退回等价副本,并由
+    `context_api.validation_errors()` 的第 8 条守住不漂。
+    """
+    try:
+        return _repo.context_api().workitem_id_pattern()
+    except Exception:  # noqa: BLE001 —— 读门不因声明侧缺席而炸
+        return re.compile(r"^wi_[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?$")
 
 
 class ContextReadError(ValueError):
@@ -214,7 +226,7 @@ class ContextReader:
     def _artifact(self, ref, parsed, visible, budget, audience):
         workitem_id = parsed.netloc
         artifact_id = parsed.path.lstrip("/")
-        if (not _WORKITEM_ID.fullmatch(workitem_id or "")
+        if (not _workitem_id_re().fullmatch(workitem_id or "")
                 or not _ARTIFACT_ID.fullmatch(artifact_id or "")):
             return self._not_found(ref)
         try:
@@ -287,10 +299,16 @@ class ContextReader:
                 "parts": chunks, "unresolved_ref_count": unresolved_count,
                 "truncated": truncated, "bytes": used}
 
-    def read(self, refs, *, audience="founder", allowed_project_refs=None,
+    def read(self, refs, *, audience=None, visibility=None, allowed_project_refs=None,
              byte_budget=DEFAULT_BUDGET):
+        # `visibility` 是正名(ADR 0085):它一直是**权限轴**{founder, partner} ——
+        # 「调用方有权看什么」,不是 MCP `annotations.audience` {user, assistant} 的
+        # 「这份内容给谁看」。两个 audience 同名不同义,是 context 域最误导的一处命名。
+        # 旧名保留为别名:`context_read` 工具签名是 Panel 的契约,不能单方面改。
+        audience = visibility if visibility is not None else (
+            audience if audience is not None else "founder")
         if audience not in {"founder", "partner"}:
-            raise ContextReadError("audience must be founder or partner")
+            raise ContextReadError("visibility must be founder or partner")
         if not isinstance(refs, (list, tuple)) or not refs or len(refs) > MAX_REFS:
             raise ContextReadError("refs must contain 1-%d semantic refs" % MAX_REFS)
         if type(byte_budget) is not int or byte_budget < 1 or byte_budget > MAX_BUDGET:

@@ -47,3 +47,5 @@ jobs:
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_workitem_store.py
           PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_context_read.py
           python3 brain-mcp/tests/selftest_mounts.py
+      - name: Context Resources 面(ADR 0085:模板声明 · fail-closed 六路同貌 · 注册壳)
+        run: PYTHONPATH=brain-mcp python3 brain-mcp/tests/selftest_context_resources.py
