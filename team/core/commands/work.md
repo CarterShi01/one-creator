@@ -1,15 +1,24 @@
 ---
-description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
-argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
+description: "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
+argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
 # surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段=座舱面(team_commit cockpit-only)。
 ---
 
-# /work — OC 工作模式(看板 / 卡)
+# /work — OC 工作模式(活的事)
 
-`/work` 管【看板上的卡】(队伍的事归 `/team`)。三态,按 `$ARGUMENTS` 分派:
+`/work` 是「**活的事**」的域前门(队伍的事归 `/team`)。它管**两层**,别混:
+
+| 层 | 是什么 | 工具 |
+|---|---|---|
+| **WorkItem**(业务) | 一次完整业务改变 + 共享 Context + 整体验收;可跨多张卡、跨天 | `workitem_*` |
+| **Card**(执行) | 看板上的一张卡 = 一次可领取的执行单元 | `work_*` / `team_commit` |
+
+五态,按 `$ARGUMENTS` 分派:
 - **`/work`**(无参 / `[n] [project]`)→ 领下一张派给我的 ready 卡执行(A)
-- **`/work plan [<orchestrator>] <目标>`** → 拆卡落板(B,座舱面)
 - **`/work <卡号>`** → 干指定的某张卡(= A 但只那张)
+- **`/work plan [<orchestrator>] <目标>`** → 拆卡落板(B,座舱面)
+- **`/work new <目标>`** → 起草并建一个 WorkItem(C)
+- **`/work items`** → 列/下钻本项目 WorkItem(D)
 
 > ⚠️ `run_id` / `work_signal` / `board` / squad 这些是机制细节,**你内部处理掉,别要用户管、别打印**。
 
@@ -23,7 +32,7 @@ argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
    - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
      squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 ~/.claude/hooks/lib/squad-sync.py enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
    - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
-     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡**;只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
+     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡、也不自建 WorkItem**(ADR 0084 把 `workitem_create` 开进了手面 —— wire 上给了能力,纪律在这里挡:被 spawn 的手一律不许自己登记新业务项,只 suggest);只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
      (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)
 
 3. **真干不下去 → `blocked`**:缺信息 / 环境不对 / 依赖拿不到 / 要我选方向 → `work_signal(task_id=id, run_id=…, sig="blocked", reason=…)`,chat 告诉我卡在哪。这是“**我需要你给个东西才能继续**”的信号,**不是风险审批** —— 能自己判断的一律自己干。
@@ -56,3 +65,40 @@ argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
 3. **拆解草案 → 讲给我 → 改**:**草拟前先抽未知(最多 2-4 问)**——只问"答案会改变拆法"的问题(架构走向 / 边界取舍 / assignee 选择 / 验收标准),一次一问;答案显而易见的、目标里已说死的**别问**,没有就直接草拟(0 问是常态)。关键问答结论**摘进对应卡的 body**(手执行时看得到,不靠会话记忆)。然后进 `@<orchestrator>` 视角,把目标拆成 subtasks(每个 title/body/assignee/depends_on),**摊给我看**;我给意见(换角色/合并/拆分/删某块),同一段对话里改(我的意见全在)。
 4. **我显式点头才落卡**:`mcp__brain-mcp__team_commit(subtasks=[…], goal=…)`(大脑单写者,ADR 0009;assignee 自动校验/改写到真 profile)。**绝不因为带了参数就自动落**——软分派只决定草案,真写等我看过草案。落完报我:哪几张卡(id)+ 哪个板。
 5. 之后走 dispatcher → bridge → `/work` 执行。可再 `/work plan <子orchestrator> <子目标>` 递归往下,子树落同板(深度无限 = 看板 orchestrator 链)。
+
+## C. `/work new <目标>` — 起草并建 WorkItem(ADR 0084)
+
+建的是**业务项**,不是卡。**手动建 ≠ 手动填** —— 6 个必填字段由你从会话上下文起草,我只做改 + 点头。
+
+⚠️ **先问:这值不值一个 WorkItem?** WorkItem = **一次完整业务改变 + 整体验收**,可跨多张卡、跨天。
+单人·当场·一气呵成的小改 → **别建**,直接做。只有**跨边界**才值得付登记成本(跨时间 / 跨手 / 跨视野)。
+判据同 `/work plan` 的上板纪律(card-sources §0),别因为有了命令就把它变成 WorkItem 生产机。
+
+1. **起草**(不要问我填空):从当前会话上下文 + `.oc/project.json` 推出这 6 项 ——
+   - `title` / `objective` —— 一句话标题 + 这次要达成的业务改变
+   - `project_ref` —— 默认取 `.oc/project.json` 的 slug,别问
+   - `goal_refs` —— **必填**。从项目现有 goal 里选;推不出就走第 3 步
+   - `success_criteria` —— 可判定的验收条件(不是"做完",是"怎么算做完")
+   - `constraints` —— 边界/不做什么
+   - `labels` —— 分类键值
+2. **摊给我看 → 显式点头才写**:整份草案贴出来,我改(改字段/换 goal/砍范围)。
+   **绝不因为我打了 `/work new` 就自动落** —— 同 `/work plan` 第 4 步的纪律。
+   点头后 `mcp__brain-mcp__workitem_create(request_id=<本次唯一>, …)`,`request_id` 是幂等键,
+   重试同一次起草必须复用同一个,别每次重新生成。
+3. ⚠️ **`goal_refs` 推不出来时,如实说,别糊弄**:项目还没有 goal → create 会失败。
+   **绝不硬编空数组或瞎编一个 goal ref 去骗过校验**(拿不到就是 `null`,不是 `0`)。
+   正确做法:告诉我"这个项目还没 goal,先去座舱建 goal_upsert"(声明层写是 cockpit-only,手面没有)。
+4. **落完报我**:WorkItem ref + 它绑的 root card。之后要拆成可执行的卡 → 走 `/work plan`。
+
+> 建完**不自动拆卡**。WorkItem 是业务边界,拆卡是另一次判断(且要选编排器),两步分开。
+
+## D. `/work items` — 看本项目的业务项
+
+1. `mcp__brain-mcp__workitem_list(project_ref=<当前项目>)` —— 列业务清单(status/title/验收状态)。
+2. 要看某一个的执行进展 → `mcp__brain-mcp__workitem_get(workitem_ref)`,它带一份从 root 图派生的
+   **有界**执行摘要(卡数/各状态计数/涉及角色);`truncated` 为真要如实说,别当成全部。
+3. 空 → 一句"这个项目还没有 WorkItem",结束。
+
+> ⚠️ **改不了、验收不了、取消不了** —— `workitem_update` / `accept` / `cancel` 是座舱专属(ADR 0084:
+> 按 intake vs 变更切)。手面搜不到这三个工具是**设计如此**,不是故障;有这类诉求如实告诉我去座舱,
+> **别试图用别的工具绕**。

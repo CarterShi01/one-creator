@@ -830,8 +830,8 @@ resources:
 # ── command(4:四轴正交基;控制面 tier:0)──
 - name: work
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
-  command: {argument-hint: "[plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}
+  description: "OC 工作模式(活的事,两层):/work 领卡执行 · /work new 起草并建 WorkItem(ADR 0084)· /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
+  command: {argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}
   metadata: {nature: capability}
 - name: team
   labels: {kind: command, hand: '*', project: '*', tier: 0}

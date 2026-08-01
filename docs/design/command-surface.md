@@ -2,13 +2,14 @@
 doc: design
 title: "命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界"
 status: current
-adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083"]
-last_reconciled: "2026-07-31"
+adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084"]
+last_reconciled: "2026-08-01"
 ---
 
 # 命令面
 
-`/work` 是 worker 的唯一日常入口；它不是第二套 Task CLI。Hermes 持有 Card/DAG/Run，Brain MCP
+`/work` 是「活的事」的域前门:worker 的日常执行入口,**兼 WorkItem 的 intake 入口**(ADR 0084);
+它不是第二套 Task CLI。Hermes 持有 Card/DAG/Run，Brain MCP
 只暴露窄 worker 协议与受控 Cockpit 原语，WorkItem 单独承载业务状态和整体验收。
 
 ## 1. Worker 闭环
@@ -43,6 +44,17 @@ Bot 对外恰好暴露 Card read 两件与 write 四动作闭集。`kanban_claim
 `runtime.root_card_ref`，不复制成员 Card、DAG 或 Run。create/cancel 对 Hermes root graph 的副作用走
 可恢复 saga；accept 基于业务验收与 Artifact Index，不等同于某张 Card done。
 
+**面切分按【intake vs 变更】,不是【读 vs 写】**(ADR 0084):
+
+| 类别 | 工具 | 手面 `:8930` | 座舱 `:8932` | Panel Bot |
+|---|---|---|---|---|
+| **intake** | `create` · `get` · `list` | ✅ | ✅ | 仅 `create` |
+| **变更** | `update` · `accept` · `cancel` | ❌ | ✅ | ❌ |
+
+判据:失明(ADR 0011)护的是 worker 干**某张卡**时的收窄,而 intake 发生在领卡之前/之外;真正危险的
+是**改既有工作的范围与验收**,故变更三件继续座舱专属。⚠️ `create` 经 `create_with_root` 会连带建一张
+Hermes root Card —— 不是纯业务声明,靠 `request_id` 幂等 + `/work` 收窄壳(spawn 的手不自建)约束。
+
 ## 4. 上下文回写
 
 - Card 内执行进展：Hermes events/comments/attachments。
@@ -53,7 +65,8 @@ Bot 对外恰好暴露 Card read 两件与 write 四动作闭集。`kanban_claim
 
 ## 5. 不变量
 
-1. `/work` 只做 retrieve → execute → signal，不重建 Task runtime。
+1. `/work` 的**执行**段只做 retrieve → execute → signal，不重建 Task runtime、不编辑 DAG/依赖边。
+   业务层 intake(`new` / `items`)是它的第二职责,不违反本条 —— 禁的是重建 Task 运行状态,不是登记业务项。
 2. `run_id` 是在飞写入的一致性 token；cancel/reassign 后旧 run 永久失效。
 3. Context 引用/正文与 Records metadata 分离。
 4. Role、Engine、Hand 与 A2A boundary 正交；跨 Role/Engine 不触发本地 A2A Task。

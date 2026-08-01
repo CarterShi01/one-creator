@@ -64,11 +64,11 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`team-roster.md`](team-roster.md) | 团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路 | 0007 · 0024 · 0025 · 0034 · 0035 · 0037 |
 | [`team-layout.md`](team-layout.md) | team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状) | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 · 0055 |
 | [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
-| [`workitem-execution.md`](workitem-execution.md) | WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入 | 0081 · 0010 · 0019 · 0044 · 0061 · 0080 |
+| [`workitem-execution.md`](workitem-execution.md) | WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入 | 0081 · 0010 · 0019 · 0044 · 0061 · 0080 · 0084 |
 | &nbsp;&nbsp;↳ [`task-plane.md`](task-plane.md) | 迁移指针：ADR 0081 已取代本地 A2A Task Plane；WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md，本文不再拥有 canon | 0081 · 0077 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面 | 0020 · 0019 · 0004 · 0081 |
-| [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 |
+| [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 |
 | [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 |

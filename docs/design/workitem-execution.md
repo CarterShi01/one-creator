@@ -4,8 +4,8 @@ title: "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker
 status: current
 summary: "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入"
 canon: workitem-execution
-adrs: ["0081", "0010", "0019", "0044", "0061", "0080"]
-last_reconciled: "2026-07-31"
+adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084"]
+last_reconciled: "2026-08-01"
 ---
 
 # WorkItem 与执行模型
