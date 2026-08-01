@@ -1,4 +1,5 @@
 import type { BotContext } from "../../../contract/consult.js";
+import type { BotRunSurface } from "../../../contract/bot-run.js";
 import type { SemanticAudience } from "../../../contract/semantic.js";
 import type { ToolDescriptor } from "../../../contract/bot-tool.js";
 import type { SemanticCatalog } from "../semantic/catalog.js";
@@ -48,6 +49,7 @@ export function compileToolManifest(
   hint: BotIntentHint = "ask",
   limit = 8,
   availableBrainTools?: ReadonlySet<string>,
+  surface: BotRunSurface = "rail",
 ): readonly ToolDescriptor[] {
   const semantic = searchSemanticCatalog(catalog, question, context, 6);
   const recalled = new Set(
@@ -55,9 +57,13 @@ export function compileToolManifest(
       .filter((card) => card.kind === "action")
       .map((card) => card.id.slice("action.".length)),
   );
-  const surface = surfaceId(context);
+  const surfaceCard = surfaceId(context);
   const preferred = HINT_TOOLS[hint];
   const ranked = BOT_TOOLS.filter((tool) => tool.audiences.includes(audience))
+    // ★ 浮窗零写权限(action-plane §6)—— **构造式**收窄,不是靠模型自觉、也不是靠前端不显示按钮。
+    //   浮窗随时随地都在;给它写权 = 把写权铺满全屏幕。所有写(含记录杂思)都在行动面。
+    //   放在评分**之前**:被剔掉的工具连进排序都不进,不存在"分数够高就漏出来"这条路。
+    .filter((tool) => surface === "act" || tool.effect !== "write")
     .filter((tool) => {
       if (!availableBrainTools || tool.executor.kind === "web") return true;
       if (tool.executor.kind === "brain-mcp")
@@ -68,7 +74,7 @@ export function compileToolManifest(
       tool,
       score:
         (recalled.has(tool.id) ? 100 : 0) +
-        (tool.surfaces.includes(surface) ? 40 : 0) +
+        (tool.surfaces.includes(surfaceCard) ? 40 : 0) +
         (tool.surfaces.includes("surface.system.cockpit") ? 20 : 0) +
         (preferred.includes(tool.id) ? 10 : 0),
     }))

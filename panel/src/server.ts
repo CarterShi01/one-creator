@@ -347,6 +347,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const view = await botOrchestrator.create({
         question: checked.value.question,
         intent: checked.value.intent,
+        surface: checked.value.surface,
         context: acceptBotContext(checked.value.context),
       }, principal, snapshot, catalog, availableBrainTools);
       return send(res, 201, await finalizeBotAnswer(view, principal));

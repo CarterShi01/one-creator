@@ -107,6 +107,7 @@ export class BotOrchestrator {
       intent,
       8,
       availableBrainTools,
+      request.surface ?? "rail",
     );
     const id = `bot-${randomUUID()}`;
     const view: BotRunView = {

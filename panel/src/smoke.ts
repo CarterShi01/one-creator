@@ -242,10 +242,31 @@ const listedTools = parseToolNames({ result: { tools: [
   { name: "context_read" }, { name: "workitem_create" }, { name: "profile_ask" },
 ] } });
 check("Tool Manifest:与 MCP tools/list 求交，缺依赖的 composite 不提供给模型",
-  compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate", 8, listedTools)
+  compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate", 8, listedTools, "act")
     .some((tool) => tool.id === "workitem.create")
-  && !compileToolManifest(founderSemantic, "founder", "更新目标", { view: "goals" }, "change", 8, listedTools)
+  && !compileToolManifest(founderSemantic, "founder", "更新目标", { view: "goals" }, "change", 8, listedTools, "act")
     .some((tool) => tool.id === "declaration.upsert"));
+// ── 浮窗零写权限(action-plane §6)────────────────────────────────────────────
+// 浮窗随时随地都在;给它写权 = 把写权铺满全屏幕。所以收窄是**构造式**的:
+// 整类 effect:"write" 在进排序之前就被剔掉,不存在"分数够高就漏出来"这条路。
+// 也不靠前端不显示按钮 —— 前端可以被绕过,manifest 不行。
+{
+  const railTools = (q: string, hint: Parameters<typeof compileToolManifest>[4]) =>
+    compileToolManifest(founderSemantic, "founder", q, { view: "runs" }, hint, 8, undefined, "rail");
+  check("浮窗:即使显式请求变更/派发,也拿不到任何写工具",
+    railTools("创建工作项", "delegate").every((tool) => tool.effect !== "write")
+    && railTools("更新目标", "change").every((tool) => tool.effect !== "write")
+    && railTools("记一笔杂思", "change").every((tool) => tool.id !== "notebook.capture"));
+  check("浮窗:读与导航照常可用(收窄的是写,不是把它废掉)",
+    railTools("这个项目现在怎么样", "ask").length > 0
+    && railTools("带我去记录", "ask").some((tool) => tool.effect === "navigate" || tool.effect === "read"));
+  check("行动面:同一问题能拿到写工具(两档确实不同,不是摆设)",
+    compileToolManifest(founderSemantic, "founder", "记一笔杂思", { view: "act" }, "change", 8, undefined, "act")
+      .some((tool) => tool.effect === "write"));
+  check("缺省是 rail(fail-safe:忘了传参数不等于默认全权)",
+    compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate")
+      .every((tool) => tool.effect !== "write"));
+}
 check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed",
   validateToolArguments(BOT_TOOLS[0].inputSchema, { view: "records", javascript: "alert(1)" })
     === "arguments.javascript:unknown_property"
@@ -1168,9 +1189,23 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
       question: "更新目标 g",
       context: { view: "goals" },
       intent: "change",
+      // 写工具只在行动面拿得到(action-plane §6);浮窗那一档见上面的零写权限断言。
+      surface: "act",
     }, founder, snap, founderSemantic);
     check("BotRun:preview 写工具停在人 decision 边界",
       writeRun.state === "awaiting_decision" && writeRun.pending?.call.id === "declaration.upsert");
+
+    // 同一个请求换成浮窗:模型即使"想"调写工具,manifest 里也根本没有它 → 不可能停在写边界。
+    toolReply = { name: "oc_declaration_upsert", arguments: '{"target":"goal","slug":"g","content":"why"}' };
+    const railWriteRun = await orchestrator.create({
+      question: "更新目标 g",
+      context: { view: "goals" },
+      intent: "change",
+      surface: "rail",
+    }, founder, snap, founderSemantic);
+    check("BotRun:浮窗里同一请求拿不到写工具,不会走到 decision 边界",
+      railWriteRun.pending?.call.id !== "declaration.upsert");
+    toolReply = { name: "oc_declaration_upsert", arguments: '{"target":"goal","slug":"g","content":"why"}' };
     toolReply = undefined;
     reply = "已按你的决定取消，没有写入。";
     const rejected = await orchestrator.decide(writeRun.id, founder, {

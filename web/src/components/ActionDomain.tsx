@@ -5,6 +5,7 @@ import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { useToast } from "../toast";
 import { ApiError, captureNote, fetchActionFlows } from "../api";
+import { useParam } from "../url";
 import type { ActionFlowDescriptor } from "../../../contract/action-flow";
 import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
@@ -50,6 +51,13 @@ export function ActionDomain({
   const [failed, setFailed] = useState(false);
   const [hermesReady, setHermesReady] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /**
+   * 升舱种子(action-plane §6)—— 浮窗里那句话被原样带过来。
+   *
+   * 放 URL 不放组件内存:可分享、可后退,且不制造第二处"人刚才说了什么"的真相。
+   * 用完即清 —— 它是**一次性交接**,不是这个面的状态;留着会在下次打开时诈尸。
+   */
+  const [seed, setSeed] = useParam("seed");
 
   useEffect(() => {
     let alive = true;
@@ -70,6 +78,12 @@ export function ActionDomain({
       alive = false;
     };
   }, [view]);
+
+  // 带着种子进来 → 直接落到零摩擦那一档。**不猜意图**:杂思是唯一"接住就不会错"的出口
+  // (存下来永远比丢掉好),其余行动都有真实副作用,不能替人选。
+  useEffect(() => {
+    if (seed && activeId === null) setActiveId("notebook.capture.fleeting");
+  }, [seed, activeId]);
 
   const active = useMemo(
     () => flows?.find((flow) => flow.id === activeId) ?? null,
@@ -152,7 +166,12 @@ export function ActionDomain({
           )}
 
           {active?.id === "notebook.capture.fleeting" && (
-            <CaptureCanvas view={view} selection={selection} />
+            <CaptureCanvas
+              view={view}
+              selection={selection}
+              seed={seed}
+              onSeedConsumed={() => setSeed("")}
+            />
           )}
 
           {active?.id === "project.create" && (
@@ -204,8 +223,19 @@ export function ActionDomain({
  * 不要标题、不要 slug、不要确认弹窗、不要选分类。敲完 ⌘/Ctrl+Enter 就走人。
  * 问题数量就是这个面的摩擦,摩擦决定它会不会被用。
  */
-function CaptureCanvas({ view, selection }: { view: NavKey; selection?: string }) {
-  const [body, setBody] = useState("");
+function CaptureCanvas({
+  view,
+  selection,
+  seed,
+  onSeedConsumed,
+}: {
+  view: NavKey;
+  selection?: string;
+  /** 升舱带过来的原话。只用来**预填**,人可以改可以删 —— 它是草稿,不是既成事实。 */
+  seed?: string;
+  onSeedConsumed?: () => void;
+}) {
+  const [body, setBody] = useState(seed ?? "");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<NoteCaptureResult | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -213,7 +243,15 @@ function CaptureCanvas({ view, selection }: { view: NavKey; selection?: string }
 
   useEffect(() => {
     area.current?.focus();
+    // 光标落到末尾:预填的目的是省一次重打,不是让人先去点一下才能续写。
+    const end = area.current?.value.length ?? 0;
+    area.current?.setSelectionRange(end, end);
   }, []);
+
+  // 种子一进输入框就从 URL 摘掉 —— 它是一次性交接,留着会在下次打开这个面时诈尸。
+  useEffect(() => {
+    if (seed) onSeedConsumed?.();
+  }, [seed, onSeedConsumed]);
 
   const submit = useCallback(async () => {
     const text = body.trim();

@@ -346,6 +346,12 @@ export function Shell({
             || (active === "run" ? selectedRun?.source.board : undefined)}
           focusToken={focusToken}
           onRecordWritten={reload}
+          onEscalate={(question) => {
+            // 升舱:把浮窗那句话原样带进行动面。走 URL 而不是组件内存 ——
+            // 这样它可被分享、可被后退,且不制造第二处"人刚才说了什么"的真相。
+            setParams({ v: "act", seed: question }, { replace: false });
+            setChatOpen(false);
+          }}
           onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
           readOnly={partner}
         />

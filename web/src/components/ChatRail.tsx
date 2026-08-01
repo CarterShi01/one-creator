@@ -91,6 +91,7 @@ export function ChatRail({
   focusToken,
   onRecordWritten,
   onUiAction,
+  onEscalate,
   readOnly = false,
 }: {
   open: boolean;
@@ -100,6 +101,14 @@ export function ChatRail({
   focusToken: number;
   onRecordWritten?: () => void;
   onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
+  /**
+   * 升舱(action-plane §6)—— 浮窗与行动面之间**唯一**的耦合点。
+   *
+   * 浮窗是零写权限的一次性问答面。当这句话其实需要"做点什么"时,正确处理不是在窄栏里
+   * 硬做(没有 canvas 放草稿、也没有写工具),而是把它**原样送进行动面并预填** ——
+   * 人不用重打一遍,上下文也不用重说一遍。
+   */
+  onEscalate?: (question: string) => void;
   readOnly?: boolean;
 }) {
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
@@ -225,6 +234,9 @@ export function ChatRail({
         question: q,
         context: at,
         intent: runIntent,
+        // 浮窗**零写权限**(action-plane §6)。前端声明来源只是让 panel 知道该收窄到哪一档;
+        // 真正的闸在 panel 的 manifest 编译里(构造式剔掉整类写工具),不指望前端老实。
+        surface: "rail",
       });
       replaceRun(index, run);
     } catch (error) {
@@ -389,6 +401,21 @@ export function ChatRail({
         {turns.map((turn, index) => (
           <article key={turn.run?.id ?? index} className="oc-chat-turn">
             <div className="oc-chat-q">{turn.q}</div>
+            {/*
+              升舱(action-plane §6)。浮窗是**零写权限**的一次性面 —— 它答得了"是什么",
+              做不了"去做它"。与其让人重打一遍,不如把这句话原样送进行动面。
+              恒显而不是等失败才出现:失败之后才给出路,人早就已经自己去翻左栏了。
+            */}
+            {onEscalate && !readOnly && (
+              <button
+                type="button"
+                className="oc-chat-escalate"
+                onClick={() => onEscalate(turn.q)}
+                title="浮窗不写任何东西;要动手就到行动面(会把这句话带过去)"
+              >
+                继续到行动 →
+              </button>
+            )}
             {!turn.run && !turn.error && (
               <p className="m-0" style={{ color: "var(--muted)" }}>
                 正在编译上下文与 Function…

@@ -340,6 +340,21 @@ body {
   outline-offset: -1px;
 }
 
+/* 升舱按钮:轻到几乎是脚注 —— 它是出路,不是主动作。
+   做成主按钮会把浮窗变成"什么都往行动面推"的漏斗,而多数提问就该在浮窗里答完。 */
+.oc-chat-escalate {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.oc-chat-escalate:hover {
+  color: var(--accent);
+}
+
 /* 控制面提示位:比正文轻、比脚注重。它是"下一步去哪"的唯一出口,不能长成灰色小字 */
 .oc-create-overlay {
   position: fixed;

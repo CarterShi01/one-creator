@@ -35,7 +35,7 @@ export function acceptBotRunCreate(
 ): Accepted<BotRunCreateRequest> {
   const source = object(raw);
   if (!source) return { ok: false, reason: "请求体必须是对象" };
-  const extra = extraKey(source, ["question", "context", "intent"]);
+  const extra = extraKey(source, ["question", "context", "intent", "surface"]);
   if (extra) return { ok: false, reason: `BotRun 请求含未知字段:${extra}` };
   if (typeof source.question !== "string")
     return { ok: false, reason: "question 必须是字符串" };
@@ -47,11 +47,18 @@ export function acceptBotRunCreate(
   if (typeof intent !== "string" || !INTENTS.has(intent as BotRunIntent)) {
     return { ok: false, reason: "intent 不在闭集" };
   }
+  // 缺省 rail = 最窄那一档(action-plane §6):没声明来源的调用方不配拿写工具。
+  // fail-safe 方向弄反了就是“忘了传参数 = 默认全权”—— 那是最常见的权限放大路径。
+  const surface = source.surface ?? "rail";
+  if (surface !== "rail" && surface !== "act") {
+    return { ok: false, reason: "surface 不在闭集" };
+  }
   return {
     ok: true,
     value: {
       question,
       intent: intent as BotRunIntent,
+      surface,
       ...(source.context === undefined
         ? {}
         : { context: source.context as BotRunCreateRequest["context"] }),
