@@ -3,7 +3,6 @@ doc: reference
 title: "One-Creator 架构图集 — 目标态两张主图"
 status: current
 summary: "主图 A 控制平面(唯一人面 Cockpit · 唯一写者 Brain MCP · 五资源 + Context 横切 · Master 拆解后一脑多手);主图 B 分解阶梯(WorkItem→Workflow→Task‖Card→Run,一块屏两种分辨率)"
-adrs: ["0009", "0011", "0081"]
 last_reconciled: "2026-08-01"
 ---
 
@@ -11,6 +10,10 @@ last_reconciled: "2026-08-01"
 
 > **这是概念视图,画的是系统该长成什么样**,不是部署快照。
 > 端口/进程/开关见 [`design/system-topology.md`](design/system-topology.md);落地进度见 §5。
+>
+> 塑造这两张图的决策:[ADR 0009](adr/) 唯一写者 · [ADR 0011](adr/) worker 失明 ·
+> [ADR 0081](adr/0081-workitem-business-context-hermes-single-task-authority.md) WorkItem 与 Hermes 单一 Task authority。
+> (`adrs:` 是设计章节的 provenance 字段,`doc: reference` 用不了;故记在正文。)
 
 系统只有**两根正交轴**,两张主图**在同一处接缝**:
 
