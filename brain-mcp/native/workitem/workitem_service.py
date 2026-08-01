@@ -10,6 +10,7 @@ import uuid
 import yaml
 
 import _repo
+import projects_registry as projects
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 from workitem_store import WorkItemStore
 
@@ -326,9 +327,149 @@ class WorkItemService:
             "truncated": bool(graph.get("truncated")),
         }
 
+    def context_state(self, manifest):
+        """派生读模型:共享 Context 目录**物化了没有**(ADR 0085 ③/④)。
+
+        为什么只检测不创建 —— 这不是偷懒,是部署拓扑决定的:
+        `docker-compose.yml` 把手的工作区以 **`/workspace:ro`** 挂进 brain-mcp。
+        **大脑对项目 repo 只读**,物化只能发生在有写权的一侧(手,经
+        `context/context-ops/create-workitem-context.py`)。把挂载改成 RW 会让大脑
+        能改任何项目的代码 —— 为了少跑一个脚本换这个,不划算。
+
+        所以本方法做的是让缺口**可见**:`context.root_ref` 此前从未被任何代码解引用,
+        于是「共享 Context」是否真的存在,系统自己不知道。现在它知道了。
+
+        派生、不存储、不回写 manifest —— 与 `execution()` 同构(承载不回写五域)。
+        「该有哪些文档」来自 `genres.yaml` 的 `dir`(ADR 0085 ⑨ 修正后才可用:
+        此前它零读者且工作面三条全部错一级)。
+        """
+        ref = ((manifest.get("context") or {}).get("root_ref") or "")
+        state = {"root_ref": ref, "materialized": False, "present": [], "missing": []}
+        if not ref.startswith("repo://"):
+            state["reason"] = "context.root_ref 不是 repo:// 引用"
+            return state
+        slug, _, relative = ref[len("repo://"):].partition("/")
+        record = projects.read(slug) or {}
+        root = record.get("local_workdir")
+        if not root or not relative:
+            state["reason"] = "项目 %s 在本机无 local_workdir(跨机时属正常)" % slug
+            return state
+        unit = os.path.join(root, *relative.split("/"))
+        if not os.path.isdir(unit):
+            state["reason"] = "共享 Context 目录尚未物化(由手侧 create-workitem-context.py 建)"
+            return state
+        for name, path in self._expected_documents(unit):
+            (state["present"] if os.path.isfile(path) else state["missing"]).append(name)
+        state["materialized"] = not state["missing"]
+        return state
+
+    @staticmethod
+    def _expected_documents(unit):
+        """工作面文种 → 该单元内的期望落点。
+
+        真相源是 `genres.yaml` 的 `dir`,不在此硬编码 —— 这正是 ADR 0085 ⑨ 修正 `dir`
+        之后才可能做的事(此前它零读者,且工作面三条全部错一级)。
+        只把**开工与关单必备**的三份算作缺失:spec(要做什么)· plan(怎么做)·
+        acceptance(做完的标准);qa/review/handoff 报告按需产出,不算缺。
+        """
+        required = {"spec": "spec.md", "plan": "plan.md"}
+        path = os.path.join(_repo.REPO, "context", "core", "genres.yaml")
+        try:
+            with open(path, encoding="utf-8") as stream:
+                document = yaml.safe_load(stream) or {}
+        except (OSError, yaml.YAMLError):
+            return ()
+        out = {}
+        for genre in document.get("genres") or []:
+            if genre.get("plane") != "work":
+                continue
+            for declared in genre.get("dir") or []:
+                _, _, tail = declared.partition("<unit>/")
+                if not tail:
+                    continue
+                filename = required.get(genre.get("genre"))
+                if filename:
+                    out[filename] = os.path.join(unit, *tail.split("/"), filename)
+                elif genre.get("genre") == "report" and tail.rstrip("/").endswith("context"):
+                    # acceptance 是 doc:report + report_kind:acceptance,住 context/(ADR 0085 ⑨)
+                    out["acceptance.md"] = os.path.join(unit, *tail.split("/"), "acceptance.md")
+        return tuple(out.items())
+
+    # 关单汇总的去向闭集 —— 与 work-doc.schema.json 的 harvest pattern 严格一致(ADR 0085 ⑨)。
+    HARVEST_DESTINATIONS = ("adr", "design", "learn", "todo", "research", "none")
+    # 「留长期」= 出了这个 WorkItem 还活着的那几个去向;todo 是活的待办,none 是明确不留。
+    LONG_TERM = ("adr", "design", "learn", "research")
+
+    def harvest_summary(self, manifest):
+        """关单汇总(ADR 0085 ④):这单产生了什么 + 哪些留长期。
+
+        **是汇总,不是门。** 永不拦 `accept` —— ADR 0062 的立场是判断权在人;
+        硬门会逼 agent 替人判断,还会逼出敷衍的 `none`。这里只把清单摆出来。
+
+        派生、不存储:真相在各工作面文档自己的 `harvest` frontmatter 里(P1 已把它的
+        去向变成闭集,此前只查数组存在、词表形同虚设)。本方法只是把它们收拢分组。
+        """
+        summary = {"documents": [], "harvest": {}, "pending": [],
+                   "long_term_count": 0, "blocking": False}
+        state = self.context_state(manifest)
+        summary["root_ref"] = state["root_ref"]
+        if not state.get("root_ref", "").startswith("repo://"):
+            return summary
+        slug, _, relative = state["root_ref"][len("repo://"):].partition("/")
+        root = (projects.read(slug) or {}).get("local_workdir")
+        if not root or not relative:
+            summary["reason"] = state.get("reason")
+            return summary
+        unit = os.path.join(root, *relative.split("/"))
+        if not os.path.isdir(unit):
+            summary["reason"] = state.get("reason")
+            return summary
+        grouped = {name: [] for name in self.HARVEST_DESTINATIONS}
+        for path in sorted(glob.glob(os.path.join(unit, "**", "*.md"), recursive=True)):
+            front = self._frontmatter(path)
+            if not front:
+                continue
+            name = os.path.relpath(path, unit).replace(os.sep, "/")
+            entries = [e for e in (front.get("harvest") or []) if isinstance(e, str)]
+            summary["documents"].append({"file": name, "doc": front.get("doc"),
+                                         "status": front.get("status"),
+                                         "harvest_count": len(entries)})
+            if front.get("status") not in ("done", "integrated") and not entries:
+                # 还没走到收割那一步 —— 报出来,但不拦。
+                summary["pending"].append("%s(status=%s)" % (name, front.get("status")))
+            for entry in entries:
+                destination, _, body = entry.partition(":")
+                grouped.setdefault(destination.strip(), []).append(
+                    {"file": name, "note": body.strip()})
+        summary["harvest"] = {k: v for k, v in grouped.items() if v}
+        summary["long_term_count"] = sum(
+            len(grouped.get(name) or []) for name in self.LONG_TERM)
+        return summary
+
+    @staticmethod
+    def _frontmatter(path):
+        try:
+            with open(path, encoding="utf-8") as stream:
+                text = stream.read()
+        except (OSError, UnicodeError):
+            return None
+        if not text.startswith("---"):
+            return None
+        _, _, rest = text.partition("---")
+        block, marker, _ = rest.partition("\n---")
+        if not marker:
+            return None
+        try:
+            document = yaml.safe_load(block)
+        except yaml.YAMLError:
+            return None
+        return document if isinstance(document, dict) else None
+
     def view(self, workitem_ref):
-        return {"workitem": self.store.get(workitem_ref),
-                "execution": self.execution(workitem_ref)}
+        manifest = self.store.get(workitem_ref)
+        return {"workitem": manifest,
+                "execution": self.execution(workitem_ref),
+                "context": self.context_state(manifest)}
 
     def cancel(self, workitem_ref, expected_revision, actor="workitem-runtime"):
         manifest = self.store.get(workitem_ref)
@@ -401,4 +542,10 @@ class WorkItemService:
         receipt = self._write_receipt(
             saved, "accepted", actor,
             [saved["runtime"]["root_card_ref"], artifact_index_ref])
-        return {"workitem": saved, "receipt": receipt}
+        # 关单汇总(ADR 0085 ④):这单产生了什么 + 哪些留长期。**软的** —— 它在
+        # accept 成功**之后**算,取不到就空着走,绝不回头拦一次已经成立的验收。
+        try:
+            harvest = self.harvest_summary(saved)
+        except Exception as error:  # noqa: BLE001
+            harvest = {"error": "%s: %s" % (type(error).__name__, error)}
+        return {"workitem": saved, "receipt": receipt, "harvest": harvest}
