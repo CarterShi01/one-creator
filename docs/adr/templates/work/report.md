@@ -2,7 +2,7 @@
 doc: report
 title: "<报告结论(一句话)>"
 status: draft            # draft|approved|in-progress|done|integrated
-owner: qa                # 单写者角色:qa(测试)/ code-reviewer(评审)/ 交接方(handoff);genres.yaml 默认 qa,按 kind 覆盖
+owner: qa                # 本文档的写者(谁溢出谁写):qa(测试)/ code-reviewer(评审)/ 交接方(handoff)
 workitem_ref: ""         # 同单元 context/spec.md 的 workitem:// 引用
 report_kind: qa          # qa|review|handoff|<division 专用>(文件名对应 report-<kind>.md)
 summary: ""              # 一句话,供 gen-work-index

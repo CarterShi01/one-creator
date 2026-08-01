@@ -2,7 +2,7 @@
 doc: spec
 title: "<这次改变要做什么(一句话)>"
 status: draft            # draft|approved|in-progress|done|integrated(工作面生命周期,ADR 0061 ②)
-owner: pm                # 单写者角色(genres.yaml 默认;别的角色要改→走评论/report,不直接改)
+owner: pm                # 本文档的写者(谁溢出谁写,ADR 0085 ⑧;别的角色要改→走评论/report,不直接改)
 workitem_ref: ""         # workitem://<project>/<id>;目录名 = <workitem-id>-<slug>
 prd_ref: []              # ★强制(0061):产品锚(docs/product/ 条目 id)。写不出产品锚点 = 这次改变还悬空,不该开工
 summary: ""              # 一句话,供 gen-work-index

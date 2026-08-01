@@ -2,7 +2,7 @@
 doc: plan
 title: "<怎么实现(一句话技术路线)>"
 status: draft            # draft|approved|in-progress|done|integrated
-owner: architect         # 单写者角色(genres.yaml 默认)
+owner: architect         # 本文档的写者(谁溢出谁写,ADR 0085 ⑧)
 workitem_ref: ""         # 同单元 spec.md 的 workitem:// 引用
 summary: ""              # 一句话,供 gen-work-index
 ---

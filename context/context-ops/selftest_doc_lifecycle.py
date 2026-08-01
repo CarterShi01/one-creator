@@ -205,6 +205,60 @@ def main():
     chk("warn:card↔目录名不符 → rc=0 但有建议", rc == 0 and "不符" in out)
     shutil.rmtree(d)
 
+    # ══ 收割去向与报告种类的闭集(ADR 0085 ⑨)══════════════════════════════
+    # 两条此前都是"骨架在、肉没有":harvest 只查数组存在不查值;report_kind 是自由字符串
+    # 且全仓零消费 —— 于是"验收结论"与 qa/review/handoff 机器同型、指不到。
+
+    # 红:harvest 去向不在闭集
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("done", "harvest: [\"banana: 随手写的去向\"]\n"))
+    rc, out = _run(d)
+    chk("红:harvest 去向非闭集 → rc!=0", rc != 0 and "banana" in out)
+    shutil.rmtree(d)
+
+    # 红:harvest 条目有去向但无内容
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("done", "harvest: [\"design:\"]\n"))
+    rc, out = _run(d)
+    chk("红:harvest 去向后无内容 → rc!=0", rc != 0)
+    shutil.rmtree(d)
+
+    # 绿:去向合法(含 none 附理由)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("done", "harvest: [\"design: 已并入章节 x\", \"none: 全是单期实现细节\"]\n"))
+    rc, out = _run(d)
+    chk("绿:harvest 去向合法 → rc=0", rc == 0)
+    shutil.rmtree(d)
+
+    # 红:report 缺 report_kind
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "report.md"),
+           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\ncard: \"042\"\n---\n# r\n")
+    rc, out = _run(d)
+    chk("红:report 缺 report_kind → rc!=0", rc != 0 and "report_kind" in out)
+    shutil.rmtree(d)
+
+    # 红:report_kind 非闭集
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "report.md"),
+           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\ncard: \"042\"\n"
+           "report_kind: banana\n---\n# r\n")
+    rc, out = _run(d)
+    chk("红:report_kind 非闭集 → rc!=0", rc != 0 and "banana" in out)
+    shutil.rmtree(d)
+
+    # 绿:acceptance 是一等 report_kind —— 这正是必载要指到的那份东西
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "acceptance.md"),
+           "---\ndoc: report\ntitle: 整体验收结论\nstatus: draft\nowner: qa\ncard: \"042\"\n"
+           "report_kind: acceptance\n---\n# a\n")
+    rc, out = _run(d)
+    chk("绿:report_kind=acceptance 合法且可辨 → rc=0", rc == 0)
+    shutil.rmtree(d)
+
     print("\n" + ("== selftest_doc_lifecycle PASS ==" if ok else "== selftest_doc_lifecycle FAIL =="))
     return 0 if ok else 1
 

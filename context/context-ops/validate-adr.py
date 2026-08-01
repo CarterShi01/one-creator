@@ -423,6 +423,10 @@ def main():
         w_schema_path = find_work_schema()
         w_validator = None
         W_STATUSES = {"draft", "approved", "in-progress", "done", "integrated"}
+        # 与 work-doc.schema.json 严格一致(ADR 0085 ⑨):harvest 去向闭集 + report_kind 闭集。
+        W_HARVEST = {"adr", "design", "learn", "todo", "research", "none"}
+        W_HARVEST_RE = re.compile(r"^(%s): *\S" % "|".join(sorted(W_HARVEST)))
+        W_REPORT_KINDS = {"qa", "review", "handoff", "acceptance"}
         if w_schema_path:
             import json as _json
             w_schema = _json.load(open(w_schema_path))
@@ -468,6 +472,13 @@ def main():
                     errors.append(f"{p}: status '{wfm.get('status')}' 非法(应 {sorted(W_STATUSES)})")
                 if wfm.get("status") in ("done", "integrated") and not wfm.get("harvest"):
                     errors.append(f"{p}: status={wfm.get('status')} 必带 harvest(积分边收割清单:残余去向)")
+                for h in _as_list(wfm.get("harvest")):
+                    if not W_HARVEST_RE.match(str(h)):
+                        errors.append(f"{p}: harvest 条目 {h!r} 去向非法"
+                                      f"(应 '<去向>: <内容>',去向 ∈ {sorted(W_HARVEST)};ADR 0085 ⑨)")
+                if wfm.get("doc") == "report" and wfm.get("report_kind") not in W_REPORT_KINDS:
+                    errors.append(f"{p}: report 必带合法 report_kind"
+                                  f"(应 {sorted(W_REPORT_KINDS)},得到 {wfm.get('report_kind')!r};ADR 0085 ⑨)")
                 if wfm.get("doc") == "spec" and "prd_ref" not in wfm:
                     errors.append(f"{p}: spec 必带 prd_ref 字段(产品锚,ADR 0061)")
             # 出生控制:doc 必须在册(plane:work)
