@@ -31,6 +31,7 @@
 | 文件 | 摘要 |
 |---|---|
 | [`abstraction-layers-overview.md`](abstraction-layers-overview.md) | 一次执行怎么被组合出来:一个常驻实例 + 五条正交轴(接入模式/profile/workspace/手/router)+ WorkMode 交点 + 记忆两层横切 |
+| [`architecture-diagrams.md`](architecture-diagrams.md) | 主图 A 控制平面(唯一人面 Cockpit · 唯一写者 Brain MCP · 五资源 + Context 横切 · Master 拆解后一脑多手);主图 B 分解阶梯(WorkItem→Workflow→Task‖Card→Run,一块屏两种分辨率) |
 | [`cc-codex-collab-standard.md`](cc-codex-collab-standard.md) | CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约 |
 | [`env-map.md`](env-map.md) | .env 地图 —— 哪个 .env、谁读、装什么 |
 | [`hermes-claude-code-pitfalls.md`](hermes-claude-code-pitfalls.md) | Hermes 环境特殊坑点 |
