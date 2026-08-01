@@ -1,16 +1,17 @@
-# `context/` —— 上下文平面(声明层)
+# `context/` —— 上下文的声明层
 
-> **一句话**:OC 自我定义为「超级个体的上下文操作系统」,本模块就是**上下文这件事本身的户口**。
->
-> 权威设计 = [`docs/design/context-plane.md`](../docs/design/context-plane.md)(canon: `context`);
-> 决策增量 = [ADR 0080](../docs/adr/0080-context-plane-first-class-carriers-registry.md);
-> 怎么落 = [`docs/briefs/context-plane-spec-and-implementation-plan.md`](../docs/briefs/context-plane-spec-and-implementation-plan.md)。
+<!-- design-ref: context-plane -->
+
+> 🧭 **架构/现状见 [`docs/design/context-plane.md`](../docs/design/context-plane.md)**(`canon: context`)。
+> 本文只讲「目录里有啥、怎么跑」,**不复述架构真相**(ADR 0030)。
+> 决策增量:[ADR 0085](../docs/adr/0085-context-three-layer-attribution-a2a-mcp-lifecycle.md)(三层归位)·
+> [ADR 0080](../docs/adr/0080-context-plane-first-class-carriers-registry.md)(立为一级模块)。
+> 怎么落:[`docs/briefs/context-lifecycle-spec-and-plan.md`](../docs/briefs/context-lifecycle-spec-and-plan.md)。
 
 ## 先记住两句
 
-1. **Context 是横切面(plane),不是第六域(海拔)。** 五域(Goal/Project/WorkItem/Team/Infra)回答
-   「工作怎么分配」;本模块回答「每一层的上下文用什么承载、按什么规矩流动」。二者正交。
-   **不新增第六域,不新增 Cockpit 第六频道。**
+1. **Context 的本体是「一个 WorkItem 从开到关的生命周期 + 每一步什么必须写下来」。**
+   传归 A2A、读归 MCP、卡内归 Hermes;**OC 自己只有两个动作:溢出即写下来、关单即汇总留长期。**
 2. **本目录一份实例文档都不装。** 只装声明(该长什么样)。实例住各项目 `docs/**` 与
    `hermes-home/memories/`;运行态住 `brain-mcp/`。三层分离见 ADR 0069。
 
@@ -18,45 +19,45 @@
 
 | 路径 | 干什么 |
 |---|---|
-| `core/carriers.yaml` | ★ **承载注册表** —— 承载的出生控制 + `context_read` 合法 scheme 的单一真相源 |
-| `core/carriers.schema.json` | 上表的形检(闭集枚举 + `additionalProperties:false`) |
-| `core/genres.yaml` · `core/*.schema.json` | records 承载的文种注册表与 frontmatter schema；工作面以 `workitem_ref` 为键 |
+| `core/genres.yaml` · `core/*.schema.json` | 文种注册表与 frontmatter schema;工作面以 `workitem_ref` 为键 |
+| `core/carriers.yaml` · `core/carriers.schema.json` | 承载注册表 —— ⚠️ **ADR 0085 已裁定退役,但仍在线**(见下) |
 | `materialize/` | 分发与生成:`templates/{knowledge,work}/` · `install/install-context.sh` · `ci/adr-validate.yml` · `compile/gen-contracts.py` |
-| `.gen/context-protocol.v1.json` | 给 oc-cockpit 消费的**生成契约**(构造式白名单 + `contractSha256`);不手编 |
 | `context-ops/` | 验收/物化:`validate-adr.py` · `gen-{adr,design,work}-index.py` · `create-workitem-context.py` · selftests |
 | `reference/` | 上游 miner(spec-kit / bmad 镜像 + `sources.yaml` + `sync-source.sh`) |
-| `api.py` | **唯一读门**(声明侧):`carriers()` · `read_schemes()` · `carrier_for_scheme()` · `planned_carriers()` · `validation_errors()` |
+| `api.py` | 声明侧读门:`carriers()` · `read_schemes()` · `carrier_for_scheme()` · `planned_carriers()` · `validation_errors()` |
+| `.gen/context-protocol.v1.json` | 生成契约 —— ⚠️ **至今零消费方**,P4 决定接上还是删 |
 
-> **迁移已完成(C2)**:`records` 承载的标准件已从 `idp-standards/records/` 搬入
-> `core/` · `materialize/` · `context-ops/` · `reference/`。**项目侧 runtime 路径与文件名一字未改**
-> (`<proj>/docs/adr/scripts/validate-adr.py` 等),已装项目零改动继续绿。
+## ⚠️ 过渡状态(2026-08-01,读代码前先看这段)
 
-## 承载(carrier)
+ADR 0085 已**裁定**:承载注册表 `carriers.yaml` 退役,其字段由 MCP Resource 原生结构取代
+(custom URI scheme · Resource Template · `annotations.audience`/`priority`/`lastModified`);
+`context_read` 从 MCP **Tool** 改为 MCP **Resources**。
 
-承载 = 一种上下文的物理住法。**承载不持真相,只声明指回哪**,也不回写五域。
+**但那是决定,不是事实。** 截至本文,`carriers.yaml` 与 `api.py` 仍是
+`brain-mcp/native/context/context_reader.py` 的活依赖,CI 仍在守它。
 
-| carrier | 方向 | 住哪 | scheme | 状态 |
-|---|---|---|---|---|
-| `records` | sideways 给同期其他手 | 各项目 `docs/**` | `repo://` | ✅ |
-| `artifact` | sideways | WorkItem `artifact-index.yaml` + 外部引用 | `artifact://` | ✅ |
-| `memory` | downward 给未来编译 | `hermes-home/memories/` | `memory://` | ✅ |
-| `runlog` | downward | (拟)`memories/runlogs/` | `runlog://` | 🚧 **planned** |
-| `semantic` | inward 系统自描述 | `brain-mcp/projection/semantic/` | — | ✅ |
-
-`status: planned` 是**一等状态**:让「已声明未实现」进机检,而不是躺在 `docs/TODO.md` 里。
+→ **改动纪律**:P2 之前,新增/修改承载**仍走 `carriers.yaml`**(下节的旧姿势有效);
+不要因为「反正要退役」就绕过注册表加 `elif`。退役由 P2 一次性完成。
 
 ## 自检
 
 ```bash
 python context/context-ops/validate_carriers.py --selftest   # 每条规则的红绿例 + 契约断言
 python context/context-ops/validate_carriers.py              # 校验真实注册表
-python context/materialize/compile/gen-contracts.py --check  # .gen 契约是否已同步
+python context/materialize/compile/gen-contracts.py --check   # .gen 契约是否已同步
+python context/context-ops/validate-adr.py docs/adr           # 记录类 frontmatter + 生命周期
+python context/context-ops/selftest_doc_lifecycle.py
+python context/context-ops/selftest_workitem_docs.py
 ```
 
-## 加一种承载的正确姿势
+> 💡 **Windows 开发机**:这些脚本假定 UTF-8。cp1252 默认编码下会炸在读 schema / 打印对勾上,
+> 跑之前 `export PYTHONUTF8=1 PYTHONIOENCODING=utf-8`。
 
-1. 先问**方向**(upward / downward / sideways / inward)——答不出就说明还没想清楚它给谁用;
-2. 往 `core/carriers.yaml` 加一条(新字段/新取值 → **先改 schema**,出生控制);
-3. 实现读法后再把 `status` 从 `planned` 翻成 `implemented`;
-4. 运行侧从 `api.read_schemes()` 取白名单 —— **不要**在 `context_reader.py` 里加 `elif`;
-5. 重跑 `gen-contracts.py` 刷 `.gen` 契约并提交(CI 守 `--check`)。
+## 加一种承载(P2 之前的旧姿势)
+
+1. 往 `core/carriers.yaml` 加一条(新字段/新取值 → **先改 schema**,出生控制);
+2. 实现读法后再把 `status` 从 `planned` 翻成 `implemented`;
+3. 运行侧从 `api.read_schemes()` 取白名单 —— **不要**在 `context_reader.py` 里加 `elif`;
+4. 重跑 `gen-contracts.py` 刷 `.gen` 契约并提交(CI 守 `--check`)。
+
+> P2 之后这一节整体替换为「注册一个 MCP Resource Template」。

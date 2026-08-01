@@ -1,5 +1,13 @@
 # context/core/carriers.yaml — 上下文承载注册表(ADR 0080 ②)。
 #
+# ⚠️ 过渡状态(ADR 0085,2026-08-01):本表已被**裁定退役** —— 承重字段由 MCP Resource
+#    原生结构取代(read_scheme → custom URI scheme;direction 的「给谁」半 → annotations.audience;
+#    文种定位 → Resource Template;新鲜度 → annotations.lastModified;零消费的
+#    substrate/lifecycle/owner_model 直接删)。**但那是决定,不是事实**:本表仍是
+#    brain-mcp/native/context/context_reader.py 的活依赖,CI 仍在守它。
+#    → P2 之前,新增/修改承载**仍走本表**;不要因为「反正要退役」就在 reader 里加 elif。
+#    权威见 docs/design/context-plane.md;落法见 docs/briefs/context-lifecycle-spec-and-plan.md。
+#
 # 承载(carrier)= 一种上下文的物理住法。本表是两件事的**单一真相源**:
 #   ① 承载的出生控制:新增一种上下文承载必须先在此注册(摩擦驱动升格,同 genres.yaml 治文种的纪律);
 #   ② `context_read` 的合法 scheme:运行侧(brain-mcp/native/context/context_reader.py)从这里取白名单,
