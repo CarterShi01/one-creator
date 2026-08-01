@@ -86,3 +86,4 @@
 | [0081](0081-workitem-business-context-hermes-single-task-authority.md) | WorkItem 业务层 + Hermes 单一 Task authority + A2A 按需边界 | ✅ accepted | 2026-07-30 | founder, architect | 取代 0077 |
 | [0082](0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) | 穿透分级 —— 按写入内容可控性定二级系统通道:公网自治面 / 私域可控面 / 私域不可控面;档位挂在面上;UI 不可切协议可切 | ✅ accepted | 2026-07-31 | founder, architect |  |
 | [0083](0083-board-capability-projection-into-cockpit.md) | 看板切能力 —— Cockpit 原生承接 Hermes 看板的读模型与写动作闭集;修订 ADR 0079 的 Panel 面边界 | ✅ accepted | 2026-07-31 | founder, architect |  |
+| [0084](0084-hand-surface-workitem-intake.md) | 手面开 WorkItem intake —— create/get/list 进打工面,update/accept/cancel 仍座舱;`/work` 收拢为「活的事」域前门 | ✅ accepted | 2026-08-01 | founder, architect |  |

@@ -113,8 +113,10 @@ if PERSONA.CONTEXT <= _surface:
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 if PERSONA.READ_TEAM <= _surface:
     team_read.register(mcp, io=_io, persona=_per)
-# WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;Founder 座舱获完整业务面。
-if PERSONA.BOT_WORKITEM_INTENTS & _surface:
+# WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;手面获 intake 三件(ADR 0084);Founder 座舱获完整业务面。
+# 闸键用 WORKITEM_INTENTS 而非 BOT_WORKITEM_INTENTS:后者只含 create,面一旦含 get/list 而不含 create
+# 就会漏注册(注册集 != surface,selftest_layering 会红)。真正的收窄由下面的 tools= 交集完成。
+if PERSONA.WORKITEM_INTENTS & _surface:
     workitem_api.register(mcp, io=_io, principal=_principal, role=_role,
                           tools=PERSONA.WORKITEM_INTENTS & _surface)
 # 分发端点(ADR 0055):只读 GET /oc·/bundle/<hand>·/manifest — 手侧 oc join/sync 拉装备。

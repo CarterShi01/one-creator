@@ -5,7 +5,7 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面 ⊆ 13 意图全集;手面恰好 = 9 执行意图。
+  1. 手面 ⊆ 21 意图全集;手面恰好 15(9 执行 + 3 只读团队咨询 + 3 WorkItem intake)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
@@ -50,13 +50,17 @@ BOT = set(P.BOT_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==21 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 21 and HAND <= INT)
-check("HAND_SURFACE 恰好 12",
+check("HAND_SURFACE 恰好 15",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
-           "team_surface", "team_roster", "team_resources"})
+           "team_surface", "team_roster", "team_resources",
+           "workitem_create", "workitem_get", "workitem_list"})
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
-check("WorkItem 业务工具不进 Hand;Bot 仅 create",
-    WORKITEM.isdisjoint(HAND) and (BOT & WORKITEM) == {"workitem_create"})
+# ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
+check("WorkItem intake 三件进 Hand;变更三件(update/accept/cancel)不进;Bot 仅 create",
+    (WORKITEM & HAND) == set(P.HAND_WORKITEM_INTENTS)
+    and not (HAND & {"workitem_update", "workitem_accept", "workitem_cancel"})
+    and (BOT & WORKITEM) == {"workitem_create"})
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
@@ -219,7 +223,7 @@ try:
             team_read.register(m, io=_io, persona=persona_val)
         if P.CONTEXT <= surf:
             context_read.register(m, io=_io, principal="founder", role=role)
-        if P.BOT_WORKITEM_INTENTS & surf:
+        if P.WORKITEM_INTENTS & surf:      # 与 server.py 同形(ADR 0084:闸键不能是只含 create 的子集)
             workitem_api.register(m, io=_io, principal="founder", role=role,
                                   tools=P.WORKITEM_INTENTS & surf)
         if P.TEAM_INTENTS <= surf:
@@ -259,4 +263,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 12、WorkItem 仅座舱/Bot create、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 15、WorkItem 变更三件仍座舱/Bot 仅 create、旧 task_* 已退出 wire、server 瘦装配。")

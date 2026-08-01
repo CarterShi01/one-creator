@@ -5,11 +5,12 @@ brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
 (CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure.
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 14 个
-**意图工具**(work_*/team_*/learn_*/recall_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 21 个
+**意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 不注册 team 写/编排(commit/discuss)与降级原语,thin 手 `tools/list` = 12 个意图
-(9 执行 + 3 只读团队咨询 team_surface/roster/resources,ADR 0041;写/编排与降级工具连出现都不出现)。
+手 persona 不注册 team 写/编排(commit/discuss)与降级原语,thin 手 `tools/list` = 15 个意图
+(9 执行 + 3 只读团队咨询 team_surface/roster/resources,ADR 0041 + 3 WorkItem intake
+create/get/list,ADR 0084;写/编排与降级工具、以及 WorkItem 的 update/accept/cancel 连出现都不出现)。
 要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
 总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡
@@ -17,7 +18,7 @@ can't write control structure.
 """
 import os
 
-# ── L2 意图面(12 个,纵切 4 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# ── L2 意图面(21 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
 INTENTS = frozenset({
     # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
@@ -27,7 +28,7 @@ INTENTS = frozenset({
     "learn_deposit",
     # RECALL(横切只读):记忆 / 笔记本 / 看板；正文聚合 context_read 只给 Cockpit Bot
     "recall_memory", "recall_notebook", "recall_board", "context_read",
-    # WORKITEM(业务改变):不进 Hand;Founder 全面,Panel Bot 仅 create。
+    # WORKITEM(业务改变):intake 三件进 Hand(ADR 0084);变更三件 Founder 座舱专属;Panel Bot 仅 create。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
     "workitem_accept", "workitem_cancel",
 })
@@ -43,17 +44,26 @@ WORKITEM_INTENTS = frozenset({
 
 BOT_WORKITEM_INTENTS = frozenset({"workitem_create"})
 
+# 手面 WorkItem intake(ADR 0084)。判据不是「读 vs 写」而是【intake vs 变更】:
+# 失明(ADR 0011)护的是 worker 干【某张卡】时的收窄,而 intake 发生在领卡之前/之外,不在那条路径上;
+# 叠加 ADR 0048「严格度随自治度」—— Mode B(人在 CC/Codex 手工开发)是人闭环,该松。
+# ⚠️ update/accept/cancel 刻意不在此:真正危险的不是「多一件要做的事」,而是【改既有工作的范围与验收】。
+# ⚠️ create 经 create_with_root() 会连带建一张 Hermes root Card —— ADR 0084 已记为**已接受的代价**
+#    (缓解:request_id 幂等去重 + work.md 收窄壳挡 spawn 的 subagent 自建;
+#     兜底:ADR 0009 单写者不破 —— brain-mcp 仍是唯一写者,变的是「谁能请求」)。
+HAND_WORKITEM_INTENTS = frozenset({"workitem_create", "workitem_get", "workitem_list"})
+
 # 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
 READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
 
-# 手面(thin :8930)= 执行者能力(9)+ 只读团队咨询(3,ADR 0041)= 12。
-# 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相不在其内。
-# 不含 team 写/编排(commit/discuss)、不含任何写/家务原语。
+# 手面(thin :8930)= 执行者能力(9)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)= 15。
+# 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相与 intake 都不在其内。
+# 不含 team 写/编排(commit/discuss)、不含任何写/家务原语、不含 WorkItem 的 update/accept/cancel。
 HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM
+}) | READ_TEAM | HAND_WORKITEM_INTENTS
 
 # team 写/编排意图 = 控制面,只 founder 座舱(单写者,ADR 0009)。只读咨询见 READ_TEAM(手面)。
 TEAM_INTENTS = frozenset({"team_commit", "team_discuss"})
