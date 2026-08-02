@@ -71,7 +71,7 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
 
     @mcp.resource("runlog://{project}/{entry}")
     async def runlog_entry(project: str, entry: str) -> str:
-        """运行日志条目。★写侧未实现(carriers.yaml: runlog status=planned),读侧目前无内容。"""
+        """运行日志条目。★写侧未实现(context-registry.yaml: entry runlog status=planned),读侧目前无内容。"""
         return await io(_read, "runlog://%s/%s" % (project, entry))
 
     @mcp.resource("artifact://{workitem}/{artifact}")

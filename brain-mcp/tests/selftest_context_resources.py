@@ -193,7 +193,7 @@ def main():
         full = service.context_state(manifest)
         assert full["materialized"] is True and not full["missing"], full
         assert service.context_state({"context": {"root_ref": "kanban://a/1"}})["materialized"] is False
-        # 期望文档来自 genres.yaml 的 dir,不是硬编码 —— P1 修 dir 之后才成立
+        # 期望文档来自 Context 注册表的 dir,不是硬编码 —— P1 修 dir 之后才成立
         assert "acceptance.md" in dict(WorkItemService._expected_documents(unit)), \
             "acceptance 必须能被定位(report_kind 闭集 + dir 修正的意义所在)"
         print("PASS WorkItem 共享 Context:root_ref 真被解引用 · 缺口可见 · 只检测不创建")

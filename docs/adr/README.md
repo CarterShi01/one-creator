@@ -88,3 +88,4 @@
 | [0083](0083-board-capability-projection-into-cockpit.md) | 看板切能力 —— Cockpit 原生承接 Hermes 看板的读模型与写动作闭集;修订 ADR 0079 的 Panel 面边界 | ✅ accepted | 2026-07-31 | founder, architect |  |
 | [0084](0084-hand-surface-workitem-intake.md) | 手面开 WorkItem intake —— create/get/list 进打工面,update/accept/cancel 仍座舱;`/work` 收拢为「活的事」域前门 | ✅ accepted | 2026-08-01 | founder, architect |  |
 | [0085](0085-context-three-layer-attribution-a2a-mcp-lifecycle.md) | Context 归位三层:A2A 管传 · MCP 管读 · OC 只留「溢出即写下来 + 关单即汇总留长期」;承载注册表退役,context_read 改 MCP Resources | ✅ accepted | 2026-08-01 | founder, architect |  |
+| [0086](0086-context-registry-merge-persistence-tiers.md) | Context 注册表合一:持久度三档(卡内/单期/长期)× archive|curated 取代 direction/lifecycle/plane;carriers.yaml 与 genres.yaml 合并,harvest 闭集从注册表派生 | ✅ accepted | 2026-08-02 | founder, architect |  |

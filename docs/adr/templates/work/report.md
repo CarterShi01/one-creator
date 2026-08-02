@@ -4,8 +4,11 @@ title: "<报告结论(一句话)>"
 status: draft            # draft|approved|in-progress|done|integrated
 owner: qa                # 本文档的写者(谁溢出谁写):qa(测试)/ code-reviewer(评审)/ 交接方(handoff)
 workitem_ref: ""         # 同单元 context/spec.md 的 workitem:// 引用
-report_kind: qa          # qa|review|handoff|<division 专用>(文件名对应 report-<kind>.md)
+report_kind: qa          # 闭集:qa|review|handoff(住 <unit>/reports/report-<kind>.md)|acceptance(住 <unit>/context/)
 summary: ""              # 一句话,供 gen-work-index
+# harvest: []           # done/integrated 必填。每条 '<去向>: <内容>';
+#                        去向闭集 adr|design|learn|todo|research|none。
+#                        这是关单汇总的载体,不是门 —— 不拦 accept(ADR 0085 ④)
 ---
 <!-- source: 通用骨架,结构参考 bmad@ce65425 各阶段 checklist.md(按维度逐条勾+每条给证据)+ spec-kit@bba473c:templates/checklist-template.md;
      方法沉淀见 team/core/skills/learn-from-bmad.md -->

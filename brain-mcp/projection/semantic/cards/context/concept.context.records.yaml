@@ -1,22 +1,23 @@
 schema_version: 1
 id: concept.context.records
 kind: concept
-title: Records 承载
-summary: 横向承载：住 git、按项目作用域、经 repo:// 读；知识面六文种记“系统的状态”，工作面四文种记“一次改变的状态”，两面共用一台生命周期机器。
+title: Records 文档
+summary: 住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。
 domain: context
-meaning: 判据是“任务结束后这份文档还成立吗”——成立进知识面（产品/设计/决策/调研/运维/参考），随任务完结进工作面（spec/plan/tasks/report）；工作面单元键是看板卡号，卡带指针、文档承载荷。
+meaning: 判据是“任务结束后这份文档还成立、还被引用吗”——成立落 tier 2 长期档(产品/设计/决策/调研/运维/参考)，随任务完结落 tier 1 单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由 tier+form 判定，注册表里不再有 plane 字段——doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。
 not:
   - 不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。
+  - 不是平行的分类体系；文档是上下文在 Hermes 卡内承载能力之外的溢出。
   - 不允许多人共改同一份；每份一个 owner 单写者，别的角色走评论或自己 own 的 report。
-  - 工作面文档不许直接死；done 后必须经积分边把残余收割回决策/现状/教训/待办，integrated 滞留即红。
-aliases: [records, 记录承载, 两面一协议]
+  - 单期档不许直接死；done 后必须经积分边把残余 harvest 回决策/现状/教训/待办，integrated 滞留即红。
+aliases: [records, 记录, 文档条目, 两面一协议]
 tags: [git, single-writer, handoff, lifecycle]
 implementation_status: implemented
 deployment_status: partial
 audiences: [founder]
 exposure: private
 source_refs:
-  - context/core/genres.yaml
+  - context/core/context-registry.yaml
   - docs/design/idp-standards-layer.md
 deployment_evidence:
   - context/context-ops/validate-adr.py
@@ -24,4 +25,4 @@ deployment_evidence:
 relations:
   part_of: [concept.context.carrier]
   indexed_by: [concept.task.record]
-last_reconciled: "2026-07-30"
+last_reconciled: "2026-08-02"

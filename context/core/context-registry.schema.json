@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator.local/schema/context-registry.schema.json",
+  "title": "Context 注册表(持久度三档 + 访问层)",
+  "description": "出生控制:新字段/新取值必须先改本 schema。三档模型的人读真相在 docs/design/context-plane.md §2;本表只登记机读的 tier 数字。tier 0(卡内)归 Hermes、零文档,故 tier 的 enum 是 [1,2,3] —— 想加 tier 0 必须先动这里。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "templates", "harvest_specials", "entries"],
+  "properties": {
+    "schema_version": { "const": 1 },
+
+    "templates": {
+      "description": "访问层:MCP Resource Template,逐字照 resources/templates/list 的 item 形状,零自造。scheme 从 uriTemplate 前缀派生,不单独存字段。",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "uriTemplate", "title", "mimeType", "annotations", "description"],
+        "properties": {
+          "name": {
+            "description": "MCP 协议必需,全表唯一;entries[].reads_via 指向它。",
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "uriTemplate": {
+            "description": "RFC 6570。必须与 brain-mcp/intent/serve/context_resources_api.py 的 @mcp.resource 逐字一致(validator 用文本断言守)。",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9+.-]*://\\S+$"
+          },
+          "title": { "type": "string", "minLength": 1 },
+          "mimeType": { "type": "string", "minLength": 1 },
+          "annotations": {
+            "description": "MCP 原生语义(ADR 0085 ⑦):自造的接收者/优先级轴由它取代。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["audience", "priority"],
+            "properties": {
+              "audience": {
+                "description": "MCP 闭集。自造值 = 又开始造轮子。",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "enum": ["user", "assistant"] }
+              },
+              "priority": {
+                "description": "提示,不是排序 —— 排序权在接收方(合 ADR 0062,无中央 salience)。",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "description": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+
+    "harvest_specials": {
+      "description": "关单汇总里两个非条目去向:一个不是上下文(todo),一个不是去向(none)。放这里让 harvest 闭集有单一真相源。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["token", "note"],
+        "properties": {
+          "token": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "note": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+
+    "entries": {
+      "description": "条目层,按 tier × kind 排。",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "tier", "kind", "form", "reads_via", "harvest", "status"],
+        "properties": {
+          "id": {
+            "description": "稳定 id,全表唯一。form:doc 时它就是 frontmatter `doc:` 的合法值。",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "tier": {
+            "description": "1 单期(WorkItem 存续期) | 2 长期(系统存续) | 3 长期(跨任务累积)。tier 0 = 卡内,归 Hermes,刻意不入表。",
+            "enum": [1, 2, 3]
+          },
+          "kind": {
+            "description": "archive 全收/不可变(取代 append-only-unbounded、immutable-after-accepted) | curated 精选/有门(取代 curated-bounded、promote-gate)。",
+            "enum": ["archive", "curated"]
+          },
+          "form": {
+            "description": "判别式,不是「某字段为 null」。doc = 有 frontmatter 的 markdown;store = 机器/半机器写的存量,无 frontmatter。",
+            "enum": ["doc", "store"]
+          },
+          "dir": {
+            "description": "form:doc 必填。<unit> = docs/work/<workitem-id>-<slug>。唯一消费者:workitem_service._expected_documents()。",
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "template": {
+            "description": "相对 context/materialize/;null = 暂无。路径前缀须与 tier 对齐(tier1→templates/single/,tier2→templates/durable/),validator 查。",
+            "type": ["string", "null"]
+          },
+          "schema": {
+            "description": "frontmatter schema,相对 core/。validator 查文件存在 + 在 install-context.sh 的 cp 清单里。",
+            "type": "string",
+            "minLength": 1
+          },
+          "reads_via": {
+            "description": "指向 templates[].name;[] = 尚无读法(显式空,不是缺省)。",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "harvest": {
+            "description": "关单汇总的去向 token;null = 本条不是合法去向。只许 tier >= 2(validator 查)。token 可以不等于 id —— memory 的 token 是 learn(写的是动作不是落点)。",
+            "type": ["string", "null"],
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "status": { "enum": ["implemented", "planned"] },
+          "note": { "type": "string", "minLength": 1 }
+        },
+        "allOf": [
+          {
+            "$comment": "form:doc ⇒ 必须有落点与形检",
+            "if": { "properties": { "form": { "const": "doc" } }, "required": ["form"] },
+            "then": { "required": ["dir", "schema"] }
+          },
+          {
+            "$comment": "form:store ⇒ dir/schema/template 三键不得出现(不是留空,是非法)",
+            "if": { "properties": { "form": { "const": "store" } }, "required": ["form"] },
+            "then": {
+              "not": {
+                "anyOf": [
+                  { "required": ["dir"] },
+                  { "required": ["schema"] },
+                  { "required": ["template"] }
+                ]
+              }
+            }
+          },
+          {
+            "$comment": "status:planned 必须写明缺的是什么,否则「名字先在」退化成「名字挂着没人管」",
+            "if": { "properties": { "status": { "const": "planned" } }, "required": ["status"] },
+            "then": { "required": ["note"] }
+          }
+        ]
+      }
+    }
+  }
+}

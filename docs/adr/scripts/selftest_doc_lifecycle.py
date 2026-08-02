@@ -24,7 +24,7 @@ def _run(docs_root, strict=False):
     env["OC_PRODUCT_SCHEMA"] = os.path.join(SCHEMA_DIR, "product-doc.schema.json")
     env["OC_OPS_SCHEMA"] = os.path.join(SCHEMA_DIR, "ops-doc.schema.json")
     env["OC_WORK_SCHEMA"] = os.path.join(SCHEMA_DIR, "work-doc.schema.json")
-    env["OC_GENRES"] = os.path.join(SCHEMA_DIR, "genres.yaml")
+    env["OC_CONTEXT_REGISTRY"] = os.path.join(SCHEMA_DIR, "context-registry.yaml")
     if strict:
         env["OC_DOC_LIFECYCLE_STRICT"] = "1"
     r = subprocess.run([sys.executable, VALIDATOR, os.path.join(docs_root, "adr")],
@@ -165,12 +165,12 @@ def main():
     chk("红:work status 非法值 → rc!=0", rc != 0 and "spec.md" in out)
     shutil.rmtree(d)
 
-    # 红:doc 文种不在 genres.yaml 注册(出生控制)
+    # 红:doc 文种不在 context-registry.yaml 注册(出生控制)
     d = _scaffold()
     _write(os.path.join(d, "work", "042-x", "banana.md"),
            "---\ndoc: banana\ntitle: b\nstatus: draft\nowner: pm\ncard: \"042\"\n---\n# b\n")
     rc, out = _run(d)
-    chk("红:work 文种未注册 → rc!=0 + 出生控制提示", rc != 0 and "genres.yaml" in out)
+    chk("红:work 文种未注册 → rc!=0 + 出生控制提示", rc != 0 and "context-registry.yaml" in out)
     shutil.rmtree(d)
 
     # 红:integrated 滞留 docs/work/(退役死门)
@@ -203,6 +203,60 @@ def main():
            "---\ndoc: spec\ntitle: s\nstatus: draft\nowner: pm\ncard: \"099\"\nprd_ref: []\n---\n# s\n")
     rc, out = _run(d)
     chk("warn:card↔目录名不符 → rc=0 但有建议", rc == 0 and "不符" in out)
+    shutil.rmtree(d)
+
+    # ══ 收割去向与报告种类的闭集(ADR 0085 ⑨)══════════════════════════════
+    # 两条此前都是"骨架在、肉没有":harvest 只查数组存在不查值;report_kind 是自由字符串
+    # 且全仓零消费 —— 于是"验收结论"与 qa/review/handoff 机器同型、指不到。
+
+    # 红:harvest 去向不在闭集
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("done", "harvest: [\"banana: 随手写的去向\"]\n"))
+    rc, out = _run(d)
+    chk("红:harvest 去向非闭集 → rc!=0", rc != 0 and "banana" in out)
+    shutil.rmtree(d)
+
+    # 红:harvest 条目有去向但无内容
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("done", "harvest: [\"design:\"]\n"))
+    rc, out = _run(d)
+    chk("红:harvest 去向后无内容 → rc!=0", rc != 0)
+    shutil.rmtree(d)
+
+    # 绿:去向合法(含 none 附理由)
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "spec.md"),
+           _spec("done", "harvest: [\"design: 已并入章节 x\", \"none: 全是单期实现细节\"]\n"))
+    rc, out = _run(d)
+    chk("绿:harvest 去向合法 → rc=0", rc == 0)
+    shutil.rmtree(d)
+
+    # 红:report 缺 report_kind
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "report.md"),
+           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\ncard: \"042\"\n---\n# r\n")
+    rc, out = _run(d)
+    chk("红:report 缺 report_kind → rc!=0", rc != 0 and "report_kind" in out)
+    shutil.rmtree(d)
+
+    # 红:report_kind 非闭集
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "report.md"),
+           "---\ndoc: report\ntitle: r\nstatus: draft\nowner: qa\ncard: \"042\"\n"
+           "report_kind: banana\n---\n# r\n")
+    rc, out = _run(d)
+    chk("红:report_kind 非闭集 → rc!=0", rc != 0 and "banana" in out)
+    shutil.rmtree(d)
+
+    # 绿:acceptance 是一等 report_kind —— 这正是必载要指到的那份东西
+    d = _scaffold()
+    _write(os.path.join(d, "work", "042-x", "acceptance.md"),
+           "---\ndoc: report\ntitle: 整体验收结论\nstatus: draft\nowner: qa\ncard: \"042\"\n"
+           "report_kind: acceptance\n---\n# a\n")
+    rc, out = _run(d)
+    chk("绿:report_kind=acceptance 合法且可辨 → rc=0", rc == 0)
     shutil.rmtree(d)
 
     print("\n" + ("== selftest_doc_lifecycle PASS ==" if ok else "== selftest_doc_lifecycle FAIL =="))

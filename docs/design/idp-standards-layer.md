@@ -3,8 +3,8 @@ doc: design
 title: "IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型"
 status: current
 canon: doc-standard
-adrs: ["0049", "0057", "0061"]
-last_reconciled: "2026-07-04"
+adrs: ["0049", "0057", "0061", "0086"]
+last_reconciled: "2026-08-02"
 ---
 
 # IDP 标准层 + records 标准
@@ -328,16 +328,21 @@ records 原六类全是**知识面**(存量:系统的状态)。0061 补第二平
 
 | 件 | 落点 | 干什么 |
 |---|---|---|
-| 文种注册表 | `records/genres.yaml`(+`schema/genres.schema.json`) | 文种的出生控制:genre/plane/template/schema/默认 owner/divisions/external;工作面文档 `doc:` 必须在册(validator 强制);per-division 文种包 = 在此登记(摩擦驱动升格) |
-| 工作面 schema | `schema/work-doc.schema.json` | 共用一个 schema,`doc` 字段区分文种(合法值单源在注册表,schema 不硬编码枚举);done/integrated 条件必填 harvest;spec 条件必填 prd_ref |
-| validator 刀头 | `scripts/validate-adr.py`(工作面节,present 时才校验) | 缺 frontmatter/文种不在册/integrated 滞留/done 无 harvest = 红;spec 空 prd_ref = warn;`workitem_ref`↔目录名 = warn；legacy `card` 仅一版只读告警 |
+| Context 注册表 | `context/core/context-registry.yaml`(+`context-registry.schema.json`) | 条目的出生控制:`id`/`tier`/`kind`/`form`/`dir`/`template`/`schema`/`reads_via`/`harvest`;单期文档 `doc:` 必须在册(validator 强制)。**ADR 0086 起 `genres.yaml` 与 `carriers.yaml` 已合并成本表**,`plane` 字段删除 —— 两面由 `tier`+`form` 判定(`tier1∧doc` = 旧 plane:work,`tier2∧doc` = 旧 plane:knowledge)。旧的 `owner`/`divisions`/`external` 已随 0085 ⑧ 删除 |
+| 工作面 schema | `core/work-doc.schema.json` | 共用一个 schema,`doc` 字段区分文种(合法值单源在注册表,schema 不硬编码枚举);done/integrated 条件必填 harvest;spec 条件必填 prd_ref。**harvest 闭集也在注册表**(0086:派生自 entry 的 `harvest` token + `harvest_specials`),schema 只守形状 |
+| validator 刀头 | `scripts/validate-adr.py`(工作面节,present 时才校验) | 缺 frontmatter/文种不在册/integrated 滞留/done 无 harvest = 红;spec 空 prd_ref = warn;`workitem_ref`↔目录名 = warn；legacy `card` 仅一版只读告警。★harvest 闭集与 report_kind **无条件执法**(不在「无 jsonschema」分支里) |
 | 工作面索引 | `scripts/gen-work-index.py` → `docs/work/README.md` | 递归投影嵌套 Context/outputs/reports 的状态与 owner；缺 spec/integrated/workitem_ref 不符可见；不读取 Hermes 进度 |
-| selftest | `scripts/selftest_doc_lifecycle.py` + `selftest_workitem_docs.py` | 原生命周期矩阵 + WorkItem ref/legacy/tasks 退役/嵌套索引/scaffold 红绿例 |
-| CI | `ci/adr-validate.yml`(+本仓 workflow) | paths 加 `docs/work/**`;生成物 diff 门加工作面索引 |
+| selftest | `scripts/selftest_doc_lifecycle.py` + `selftest_workitem_docs.py` + `context-ops/validate_registry.py --selftest` | 原生命周期矩阵 + WorkItem ref/legacy/tasks 退役/嵌套索引/scaffold 红绿例 + 注册表 11 条不变量红绿例 |
+| CI | `ci/adr-validate.yml`(+本仓 workflow) | paths 加 `docs/work/**`;生成物 diff 门加工作面索引;**自装件不漂门**在 `context-validate.yml` |
 
-模板(`templates/work/`):spec/plan/acceptance/report + Artifact Index；`create-workitem-context.py` 从已有
+模板(源侧 `materialize/templates/single/`,装到项目侧仍叫 `<ADR>/templates/work/` —— ADR 0049 D1
+项目侧不改名):spec/plan/acceptance/report + Artifact Index；`create-workitem-context.py` 从已有
 WorkItem ref 幂等物化目录。`tasks.md`/`write-tasks` 已退役，任务切片编译进 Hermes Card brief，DAG 只落
 `task_links`。owner↔roster-bind 一致性检查在 team 侧 `validate_roster`。
+
+> 🧭 **文种的持久度归属见 [`context-plane.md`](context-plane.md) §2.4**(卡内 / 单期 / 长期,
+> 每档分 archive 与 curated)。本章只管 records **内部**规则(§3/§10/§11),不拥有持久度轴 ——
+> 两个 canon 的分工不因这次合并而模糊(§7 边界不变)。
 
 ---
 

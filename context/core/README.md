@@ -30,34 +30,38 @@ ADR-as-code:**决策与代码同 repo、同 PR 评审、CI 强制、状态机演
 context/
   core/                        ← **本目录**:声明 + schema
     README.md                  ← 本文:records 承载的机制与标准
-    carriers.yaml              ← 上一层:承载注册表(ADR 0080;records 只是其中一条)
-    genres.yaml                ← 文种注册表(出生控制;ADR 0061 ④)
+    context-registry.yaml      ← **Context 注册表**(ADR 0086:carriers+genres 合并;
+                                  templates 访问层 + entries 条目层,按持久度 tier 组织)
+    context-registry.schema.json ← 注册表 schema(出生控制:新字段/新取值先改它)
     product-doc.schema.json    ← 产品记录 PRD(根/题)frontmatter Schema(idp-standards-layer §3.1)
     adr.schema.json            ← ADR(diff)frontmatter JSON Schema(标准的心脏;含 prd_ref 产品锚点)
     design-doc.schema.json     ← 设计文档(integral)frontmatter Schema(ADR-0026)
     research-doc.schema.json   ← 调研档(去锚定档案)frontmatter Schema(ADR-0028)
     ops-doc.schema.json        ← 顶层 runbook/reference Schema(ADR-0057)
-    work-doc.schema.json       ← 工作面 Schema(ADR-0061)
+    work-doc.schema.json       ← 单期档 Schema(ADR-0061;tier 1)
   materialize/templates/
-    knowledge/product-doc.md   ← 新 PRD 从它复制(install 落为 product-doc-template.md;deanpeters 8 段)
-    knowledge/adr-template.md  ← 新决策从它复制
-    knowledge/seed-0001-*.md   ← install 落进新项目的种子 ADR
-    knowledge/design-index.md  ← docs/design/README.md 体系索引种子(ADR-0026)
-    knowledge/design-chapter.md← 新设计章节从它复制(install 落为 design-chapter-template.md)
-    knowledge/research-doc.md  ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
-    work/{spec,plan,acceptance,report}.md + artifact-index.yaml ← WorkItem Context 模板(ADR 0081)
+    durable/product-doc.md     ← tier 2 长期档模板。新 PRD 从它复制(install 落为 product-doc-template.md)
+    durable/adr-template.md    ← 新决策从它复制
+    durable/seed-0001-*.md     ← install 落进新项目的种子 ADR
+    durable/design-index.md    ← docs/design/README.md 体系索引种子(ADR-0026)
+    durable/design-chapter.md  ← 新设计章节从它复制(install 落为 design-chapter-template.md)
+    durable/research-doc.md    ← 新调研档从它复制(首行必带去锚定 banner;ADR-0028)
+    single/{spec,plan,acceptance,report}.md + artifact-index.yaml
+                               ← tier 1 单期档模板(ADR 0081)
+                                  ⚠️ install 落到项目侧仍叫 <ADR>/templates/work/(ADR 0049 D1)
   materialize/install/
     install-context.sh         ← 装进项目 repo(单向 context/ → 项目;scaffold docs/adr/ + docs/design/)
     install-records.sh         ← 旧名转发壳(过渡期)
   materialize/ci/adr-validate.yml ← 落进项目 .github/workflows/ 的校验门
   context-ops/
-    validate-adr.py            ← 校验全部记录类 frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在 + 调研档 banner + 工作面六条
+    validate_registry.py       ← 注册表形检 + 11 条不变量红绿例(取代 validate_carriers.py)
+    validate-adr.py            ← 校验全部记录类 frontmatter + 编号/状态链 + prd_ref 形检 + design_refs 指针存在 + 调研档 banner + 单期档六条
     gen-{adr,design,work}-index.py ← 生成三份索引(产品/调研人工精选,不生成)
     create-workitem-context.py ← 从已存在的 workitem:// ref 幂等物化共享 Context 目录
     selftest_doc_lifecycle.py  ← 生命周期规则红绿例
     selftest_workitem_docs.py  ← WorkItem ref/legacy card/tasks 退役/嵌套索引/scaffold 红绿例
   reference/README.md          ← vendored 开源参考(借心智)
-  reference/skills/            ← vendored 业界 ADR/PRD 写作 skill(write-prd/write-adr 蓝本)
+  reference/skills/            ← vendored 业界 ADR/PRD 写作 skill(**冻结快照**,非活参考)
 ```
 
 ## 生命周期(状态机)

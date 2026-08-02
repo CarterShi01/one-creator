@@ -22,7 +22,7 @@ metadata:
    - 有 → 填 `prd_ref: ["P-NNNN"]`;
    - 没有但该有 → **先跑 write-prd 立 PRD** 再回来;
    - 确实无从锚(product 根未出生期)→ 显式留空 `prd_ref: []`,认领 validator 的 warn,别编造。
-4. **填 frontmatter**:`doc: spec / title / status: draft / owner: pm / workitem_ref / summary`(合 work-doc.schema;文种必须在 genres.yaml 册上)。
+4. **填 frontmatter**:`doc: spec / title / status: draft / owner: pm / workitem_ref / summary`(合 work-doc.schema;文种必须在 context-registry.yaml 册上(tier 1 + form doc))。
 5. **写正文**(照模板):用户故事按 P1/P2 排、**每个独立可测**(只做 P1 也是可用最小增量)、验收 Given/When/Then;FR-NNN 需求 + SC-NNN 可度量成功判据;**范围外**明确写;**不确定的别编造**,标 `[待澄清: …]`。
 6. **自检**:`python3 docs/adr/scripts/validate-adr.py docs/adr` + `gen-work-index.py docs/work`(索引 CI 守 diff);审批后 `status: approved`,root/child Card 只携自足 brief 与 context refs。
 

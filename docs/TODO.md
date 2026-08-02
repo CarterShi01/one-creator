@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-07-31
+最近更新:2026-08-02
 
 ---
 
@@ -44,6 +44,35 @@
 ---
 
 ## 目标层 / 组合层治理(ADR 0073-0075)
+
+- **注意力配额与实际投入的错配待裁决(声明 amplifier 0% · 实际近 100%)**:`areas.yaml` 声明
+  venture 50 / growth 30 / learning 20 / **amplifier 0**,而 `focus.yaml` 的 `main_thread`
+  (「OC Cockpit Phase 1 落地」)与全部 3 条 `week_top` 都在 amplifier;venture 侧最重的目标
+  `first-3-users`(horizon 2026-Q4,`why` 写明"外部用户是唯一能证伪这个命题的东西")没有任何
+  自动线 —— 唯一通向 venture 的 idea-top3→WorkItem 因上游陈数据(2026-06-15)断至今
+  (见本文件「idea-factory 数据通路」节)。workflow 分布同向:7 条里 4 条指向 amplifier,0 条指向
+  `first-3-users`。
+  ⚠️ **这次偏移在 `areas.yaml` 第 20-21 行被提前预言过**("amplifier 消耗最大而配额为 0,错配度
+  会顶格 —— 这恰恰是 ADR 0073 建这一层要捞的那句话"),但捞它的仪器(project-learner 错配度)
+  恰是唯一没在真数据上跑过的那台(堵点见下面三条:无 hermes 二进制 / 无 per-project token 源 /
+  阈值是拍的)。2026-08-02 由创始人在对话中**手工**捞到 —— 仪器该干的活目前由人代劳。
+  **只有两条诚实解法**:(A) 承认当前就是要建工具 —— 手改 amplifier budget 到真实值,并同步处理
+  `first-3-users` 的 horizon(改期 / 标 `dropped` / 承认不达成);(B) 维持 budget,把注意力真挪过去
+  —— 先判 idea-factory 断线是修还是杀,再把自动化对准 venture 而非 OC 自身。
+  **最糟是第三种:budget 写 0、注意力 100%、两边都不动** —— 那目标层退化成装饰,比 `areas.yaml`
+  注释担心的"编一个数字"更糟(留一个永不被执行的数字,比编一个还糟)。
+  状态:⏸ **创始人裁定 2026-08-02 本轮不做**(OC 本身尚需一段使用调试期,现在改配额等于按未成熟
+  状态定基线)· 归属:创始人(`budget`/`status` 任何工具不可写,只能手改 —— Goodhart)·
+  堵点:OC 未进入稳定使用期 ·
+  下一步:待 OC 进入稳定使用期后在 A/B 间裁决。硬触发点 = `first-3-users` 的 horizon 2026-Q4
+  到期强制复盘 —— ⚠️ **该纪律目前无执行者**,本条即是它的人工替身,别指望系统自己提醒 ·
+  **一并挂起的下游**:2026-08-02 对照 `github.com/MaxMiksa/Auto-Company` 得出的一批提案
+  (给 workflow 接回边使其读自己上一轮产出、把人在环从"闸"改成"舵"、接力棒事务性校验回滚、
+  用产物合法性而非退出码判进展)。选 A 则整批有效;选 B 则须先重新对准 venture 再谈。
+  ⚠️ 那批提案全部作用在 amplifier 域,**在本条裁决前推进等于给配额为 0 的域加料** ·
+  引用:`goal/core/areas.yaml` §20-21 · `goal/core/goals.yaml`(first-3-users)· `goal/core/focus.yaml` ·
+  [ADR 0073](adr/0073-goal-layer-fifth-channel-attention-budget-truth-source.md) ·
+  [ADR 0076](adr/0076-area-goal-two-horizons-content-domains-gap-cards.md)。
 
 - **project-learner 的"判断质量"验收待补跑**:B1(goal 声明层)· B2(project-ops 机械脊柱)·
   B3(角色 + SOUL + cron 哨兵)已落地,但**本机没有 `hermes` 二进制**,
@@ -110,9 +139,27 @@
 
 ## records 工作面收尾(ADR 0061)
 
+- **`genres.yaml` 迁移期 fallback 需要退役期限**(ADR 0086):注册表已合并为
+  `context/core/context-registry.yaml`,但 `validate-adr.py::find_registry()` 仍把旧名
+  `genres.yaml` 当 fallback(命中时打 warning、不阻塞)—— 为的是已装出去、还没重跑 install 的项目。
+  ⚠️ **fallback 不设期限就等于永久双源**:下游会一直停在旧名而没人知道,而旧表推不出 harvest 闭集
+  (走的是硬编码退路)。本机 `hermes-home/projects/` 目前只有 one-creator 一个,且已追平,
+  所以现在删 fallback 的实际影响是零 —— 但别的机器上的项目状态未核实。
+  状态:☐ 待做 · 归属:architect · 堵点:需先确认核心机/北京机上有无别的已装项目 ·
+  下一步:①核实各机 `docs/adr/` 是否已有 `context-registry.yaml` → ②对没有的重跑
+  `install-context.sh` → ③删 `find_registry()` 的 fallback 分支与 `load_registry()` 的 `is_legacy` 路径 ·
+  引用:`context/context-ops/validate-adr.py::find_registry`、
+  [ADR 0086](adr/0086-context-registry-merge-persistence-tiers.md) 后果节。
+
 - **CI 引用完整性检查常驻化**:G4 两次抓到"CI 引用了 install 没拷的文件"(0057 两件 + ops-doc.schema),
   该把"workflow 引用的每个脚本/schema 必须存在"做成 selftest/CI 常驻检查而非一次性回归。
-  状态:待评估 · 归属:architect · 下一步:评估进 selftest_doc_lifecycle 还是 install 后自检 · 引用:狗粮 G4 完成记录(git 历史 docs/work/0061-records-work-plane/)。
+  状态:**部分已做**(ADR 0086)—— `api.validation_errors()` 规则 8 已常驻:注册表声明的每个
+  `schema`/`template` 必须出现在 `install-context.sh` 的 cp 清单里(红绿例在
+  `validate_registry.py --selftest`);另加了**自装件不漂门**(`context-validate.yml`)。
+  ⚠️ **剩余缺口**:CI workflow 自己引用的脚本(如 `adr-validate.yml` 里的 `gen-*-index.py`)
+  仍无存在性检查 —— 规则 8 守的是注册表→install 那条边,不是 workflow→脚本那条。
+  归属:architect · 下一步:给 `adr-validate.yml` 模板里引用的每个脚本加一条存在性断言 ·
+  引用:`context/api.py::validation_errors` 规则 8 · 狗粮 G4 完成记录(git 历史 docs/work/0061-records-work-plane/)。
 - **docs/product/ 根出生**:spec 的 prd_ref 现为 warn 引导;首条 PRD(write-prd)立起后 validator 转硬门。
   状态:待做 · 归属:pm(创始人)· 引用:ADR 0061 后果/idp-standards-layer §3.1。
 - **真孤儿检测(卡已关 work 文档还活)**:需联看板状态,gen-work-index/sweep 均只做本地可判定部分。

@@ -1,13 +1,23 @@
-"""Public read boundary for Context carrier declarations (ADR 0080 · ADR 0085).
+"""Public read boundary for Context declarations (ADR 0080 · 0085 · 0086).
 
-承载(carrier)= 一种上下文的物理住法。本模块是**声明侧**读门:回答「有哪些承载、
-认哪些 scheme、各自什么生命周期」。**运行侧**(按 ref 取正文、按可见范围裁)是
-`brain-mcp/native/context/context_reader.py`,两者不可互相取代。
+本模块是**声明侧**读门:回答「有哪些上下文、认哪些 scheme、各自活多久」。
+**运行侧**(按 ref 取正文、按可见范围裁)是 `brain-mcp/native/context/context_reader.py`,
+两者不可互相取代。
 
-★ADR 0085 ⑤/⑦:ref 的**语法**也归声明侧。此前 `repo:// memory:// runlog:// artifact://`
-四个 scheme 的形状只活在 `context_reader.py` 的私有正则里 —— 于是「新增承载只是加数据」
-这句话不成立(还要在 handler 里私藏一套语法),而且 `_WORKITEM_ID` 与 `workitem/api.py`
-是同一正则的两份拷贝、会漂。本模块以 **MCP Resource Template**(RFC 6570)声明这些形状,
+★ADR 0086:`genres.yaml`(条目)与 `carriers.yaml`(混装了条目与访问声明)合并成
+`core/context-registry.yaml` 一张表,按**持久度(tier)**组织:
+
+    —— 卡内 ——  Hermes 自足,零文档;归 Hermes,不入表
+    tier 1 单期  与一个 WorkItem 同生共死,关单即退役
+    tier 2 长期  系统存续(住项目 repo)
+    tier 3 长期  跨任务累积(住脑侧机器)
+
+每档内部分 `archive`(全收/不可变)与 `curated`(精选/integral)两挡。
+合并的刀口在「条目 / 访问」:旧 `records` 那一行从来不是一种上下文,是 9 个文种共用的
+读法 → 降为 `templates:` 段。于是 `read_scheme` 字段整个消失(scheme 从 uriTemplate
+前缀派生),`resource_templates()` 也不再被注册表门控。
+
+★ADR 0085 ⑤/⑦:ref 的**语法**也归声明侧 —— 以 MCP Resource Template(RFC 6570)声明,
 并给出 builder/parser 对,`context_reader` 从「自己认语法」改成「调声明侧解析」。
 
 同 `goal/api.py` · `infra/api.py`:只读、零副作用、不碰运行态。
@@ -24,8 +34,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.join(HERE, "core")
 REPO_ROOT = os.path.dirname(HERE)
 
-_CARRIERS_YAML = "carriers.yaml"
-_CARRIERS_SCHEMA = "carriers.schema.json"
+_REGISTRY_YAML = "context-registry.yaml"
+_REGISTRY_SCHEMA = "context-registry.schema.json"
+
+# 目录结构不得与三档模型漂移(validation_errors 规则 7)
+_TIER_TEMPLATE_PREFIX = {1: "templates/single/", 2: "templates/durable/"}
 
 
 class ContextDeclarationError(ValueError):
@@ -37,66 +50,118 @@ def _load_yaml(path):
         return yaml.safe_load(stream) or {}
 
 
-def _document(core_dir=None):
-    return _load_yaml(os.path.join(core_dir or CORE, _CARRIERS_YAML))
+def _registry(core_dir=None):
+    return _load_yaml(os.path.join(core_dir or CORE, _REGISTRY_YAML))
 
 
-def carriers(core_dir=None):
-    """全部承载声明(原样 dict 拷贝,调用方改不到源)。"""
-    return [dict(item) for item in (_document(core_dir).get("carriers") or [])]
+# ── 条目层 ────────────────────────────────────────────────────────────────────
+
+def entries(core_dir=None):
+    """全部条目声明(原样 dict 拷贝,调用方改不到源)。"""
+    return [dict(item) for item in (_registry(core_dir).get("entries") or [])]
 
 
-def carrier_ids(core_dir=None):
-    return {item["carrier"] for item in carriers(core_dir) if item.get("carrier")}
+def entry_ids(core_dir=None):
+    return {item["id"] for item in entries(core_dir) if item.get("id")}
 
 
-def get_carrier(carrier_id, core_dir=None):
-    for item in carriers(core_dir):
-        if item.get("carrier") == carrier_id:
+def get_entry(entry_id, core_dir=None):
+    for item in entries(core_dir):
+        if item.get("id") == entry_id:
             return item
-    raise KeyError(carrier_id)
+    raise KeyError(entry_id)
 
 
-def read_schemes(core_dir=None):
-    """`context_read` 合法 scheme 的**裸名**集合(供 urlparse().scheme 直接比对)。
+def planned_entries(core_dir=None):
+    """已声明未实现的条目 —— 让缺口可被 doctor/报告看见,而不是躺在 TODO 里。"""
+    return [item for item in entries(core_dir) if item.get("status") == "planned"]
 
-    注册表里写的是 `"repo://"` 这种人读形态;这里返回 `{"repo", ...}`。
-    `read_scheme: null` 的承载(尚不可读)不出现在结果里。
+
+def doc_ids(tier=None, core_dir=None):
+    """`form: doc` 条目的 id 集合;给定 tier 则只出那一档。
+
+    ★ 本函数取代了 `genres.yaml` 的 `plane` 字段:
+      `plane == "work"`      ≡ `doc_ids(tier=1)` = {spec, plan, report}
+      `plane == "knowledge"` ≡ `doc_ids(tier=2)` = 6 个知识文种
+    两面一协议可从 tier+form **无损复原** —— ADR 0061 规则零改动的机器证明。
     """
     out = set()
-    for item in carriers(core_dir):
-        scheme = item.get("read_scheme")
-        if isinstance(scheme, str) and scheme:
-            out.add(scheme.split("://", 1)[0])
+    for item in entries(core_dir):
+        if item.get("form") != "doc":
+            continue
+        if tier is not None and item.get("tier") != tier:
+            continue
+        if item.get("id"):
+            out.add(item["id"])
     return out
 
 
-def carrier_for_scheme(scheme, core_dir=None):
-    """裸 scheme → 承载声明;未注册返回 None(调用方据此 fail-closed)。"""
-    bare = str(scheme or "").split("://", 1)[0]
-    if not bare:
-        return None
-    for item in carriers(core_dir):
-        declared = item.get("read_scheme")
-        if isinstance(declared, str) and declared.split("://", 1)[0] == bare:
-            return item
-    return None
-
-
-def planned_carriers(core_dir=None):
-    """已声明未实现的承载 —— 让缺口可被 doctor/报告看见,而不是躺在 TODO 里。"""
-    return [item for item in carriers(core_dir) if item.get("status") == "planned"]
-
-
-# ── ref 语法:MCP Resource Template(ADR 0085 ⑤/⑦)────────────────────────────
-#
-# 每条 = 一个 RFC 6570 uriTemplate + 它的形检。`{param}` 段与 `_PATTERNS` 同名键对应。
-# 这里是**唯一**的 ref 语法真相源;`context_reader.py` 不得再自持正则。
+# ── 访问层 ────────────────────────────────────────────────────────────────────
 #
 # annotations 用 MCP 原生语义(ADR 0085 ⑦:自造的接收者/优先级轴由它取代):
 #   audience ∈ {"user","assistant"} —— 这份内容给人看还是给 agent 看(可同时)
 #   priority ∈ [0,1]                —— **提示,不是排序**;排序权在接收方(合 ADR 0062)
 # `lastModified` 是每个实例的属性(读时填),不在模板上声明。
+
+def templates(core_dir=None):
+    """访问层:MCP Resource Template 声明(原样拷贝)。"""
+    return [dict(item) for item in (_registry(core_dir).get("templates") or [])]
+
+
+def harvest_specials(core_dir=None):
+    return [dict(item) for item in (_registry(core_dir).get("harvest_specials") or [])]
+
+
+def read_schemes(core_dir=None):
+    """`context_read` 合法 scheme 的**裸名**集合(供 urlparse().scheme 直接比对)。
+
+    从 `templates[].uriTemplate` 前缀派生 —— 此前是 `carriers[].read_scheme` 一个独立
+    字段,两者会漂;现在少一个字段 = 少一个漂移面。
+    """
+    out = set()
+    for template in templates(core_dir):
+        uri = template.get("uriTemplate") or ""
+        if "://" in uri:
+            out.add(uri.split("://", 1)[0])
+    return out
+
+
+def resource_templates(core_dir=None):
+    """MCP `resources/templates/list` 的声明源。
+
+    模板本身就是数据,不再被注册表门控(此前「替代品是被替代物的依赖」)。
+    也不再带 `scheme`/`carrier`/`carrier_status` —— 第一个是**非 MCP 字段**、此前被
+    `context_resources.templates()` 透传到了线上,后两个下游本来就 strip 掉。
+    """
+    return templates(core_dir)
+
+
+# ── 关单汇总的去向闭集 ────────────────────────────────────────────────────────
+
+def harvest_destinations(core_dir=None):
+    """去向闭集 —— 此前硬编码在三处(schema / validator / workitem_service)的单一真相源。
+
+    = 全部 entry 的 harvest token(**派生**)+ harvest_specials 的 token(**声明**)。
+    为什么不能纯从 tier/kind 推:`memory` 的 token 是 `learn`(写的是动作不是落点);
+    `todo`/`none` 根本不是条目;`semantic` 是 tier2 curated 但结构上收割不了(编译产物);
+    `product`/`runbook`/`reference` 在 tier2 却刻意不在闭集(扩它是行为改变,ADR 0086 明确不做)。
+    """
+    doc = _registry(core_dir)
+    from_entries = {e["harvest"] for e in (doc.get("entries") or []) if e.get("harvest")}
+    specials = {s["token"] for s in (doc.get("harvest_specials") or []) if s.get("token")}
+    return tuple(sorted(from_entries | specials))
+
+
+def long_term_destinations(core_dir=None):
+    """出了这个 WorkItem 还活着的去向 —— 即全部来自 entry 的 token(规则 9 保证 tier>=2)。"""
+    doc = _registry(core_dir)
+    return tuple(sorted(e["harvest"] for e in (doc.get("entries") or []) if e.get("harvest")))
+
+
+# ── ref 语法(ADR 0085 ⑤/⑦)──────────────────────────────────────────────────
+#
+# 每条模板 = 一个 RFC 6570 uriTemplate + 它的形检。`{param}` 段与 `_PATTERNS` 同名键对应。
+# 这里是**唯一**的 ref 语法真相源;`context_reader.py` 不得再自持正则。
 
 _PATTERNS = {
     # project slug:与 projects registry 同形
@@ -114,68 +179,8 @@ _PATTERNS = {
     "name": re.compile(r"^(MEMORY|USER|global-notes)\.md$"),
 }
 
-RESOURCE_TEMPLATES = (
-    {"scheme": "repo", "carrier": "records",
-     "uriTemplate": "repo://{project}/{path}",
-     "name": "project-document",
-     "title": "项目文档(知识面 + 工作面)",
-     "mimeType": "text/markdown",
-     "annotations": {"audience": ["user", "assistant"], "priority": 0.8},
-     "description": "项目 repo 内的记录:docs/{product,design,adr,research,work}/ 与顶层 docs/*.md。"
-                    "⚠️ 手在本地已 checkout 的项目应直接读文件——本模板是给座舱/Bot/跨项目的手用的(ADR 0085 ⑥)。"},
-    {"scheme": "memory", "carrier": "memory",
-     "uriTemplate": "memory://global/{name}",
-     "name": "global-memory",
-     "title": "全局记忆(有界精选)",
-     "mimeType": "text/markdown",
-     "annotations": {"audience": ["assistant"], "priority": 0.9},
-     "description": "MEMORY.md / USER.md / global-notes.md。跨项目长期有效的高层事实与用户画像;仅 founder 座舱可读。"},
-    {"scheme": "memory", "carrier": "memory",
-     "uriTemplate": "memory://project/{project}",
-     "name": "project-memory",
-     "title": "项目记忆",
-     "mimeType": "text/markdown",
-     "annotations": {"audience": ["assistant"], "priority": 0.7},
-     "description": "该项目自己的记忆。`memory://{project}` 是等价简写。"},
-    {"scheme": "runlog", "carrier": "runlog",
-     "uriTemplate": "runlog://{project}/{entry}",
-     "name": "runlog-entry",
-     "title": "运行日志条目",
-     "mimeType": "text/markdown",
-     "annotations": {"audience": ["assistant"], "priority": 0.3},
-     "description": "对话/运行细节。★写侧(runlog-export)未实现,读侧可用但目前无内容(carriers.yaml: status planned)。"},
-    {"scheme": "artifact", "carrier": "artifact",
-     "uriTemplate": "artifact://{workitem}/{artifact}",
-     "name": "workitem-artifact",
-     "title": "WorkItem 正式交付物",
-     "mimeType": "application/vnd.one-creator.artifact+json",
-     "annotations": {"audience": ["user", "assistant"], "priority": 0.8},
-     "description": "= A2A Artifact。经 WorkItem Artifact Index 定位;WorkItem accepted 后不可变。"},
-)
-
 # `memory://<project>` 简写:不单列模板(会与 memory://global 的 host 位冲突),在 parser 里兜。
 _MEMORY_SHORTHAND = "memory://{project}"
-
-
-def resource_templates(core_dir=None):
-    """MCP `resources/templates/list` 的声明源。
-
-    只出 `status: implemented` 且 `read_scheme` 非 null 的承载的模板 —— planned 承载
-    (如 runlog 的写侧未建)仍出模板但带标记,因为读侧确实可用、只是没内容;
-    这与 `carriers.yaml` 的 `status` 语义一致,不在这里二次判断。
-    """
-    declared = {c.get("read_scheme", "").split("://", 1)[0]: c
-                for c in carriers(core_dir) if isinstance(c.get("read_scheme"), str)}
-    out = []
-    for template in RESOURCE_TEMPLATES:
-        carrier = declared.get(template["scheme"])
-        if carrier is None:      # 注册表没声明这个 scheme → 模板不出(fail-closed)
-            continue
-        item = {k: v for k, v in template.items() if k != "carrier"}
-        item["carrier"] = carrier.get("carrier")
-        item["carrier_status"] = carrier.get("status")
-        out.append(item)
-    return out
 
 
 def _check(kind, value):
@@ -184,10 +189,13 @@ def _check(kind, value):
 
 
 def parse_ref(uri, core_dir=None):
-    """ref → {scheme, carrier, template, params} ;不合语法或 scheme 未注册返回 None。
+    """ref → {scheme, template, params};不合语法或 scheme 未注册返回 None。
 
     **fail-closed 的第一道**:未注册 scheme 与语法不合返回同一个 None,调用方据此
     一律走 not_found —— 不泄漏「这个 scheme 存在但你写错了」(ADR 0078)。
+
+    ★ADR 0086 起不再返回 `carrier` 键:合并后 `repo://` 对应 9 条 entry,scheme→条目
+    不再是 1:1,该键已无法唯一确定(且全仓零消费者)。识别用 `template`。
     """
     text = str(uri or "").strip()      # 外层空白容忍(与 context_reader 既有行为一致)
     if "://" not in text:
@@ -203,8 +211,7 @@ def parse_ref(uri, core_dir=None):
 
     def _ok(template, params):
         if all(_check(kind, value) for kind, value in params.items()):
-            return {"scheme": scheme, "template": template, "params": params,
-                    "carrier": (carrier_for_scheme(scheme, core_dir) or {}).get("carrier")}
+            return {"scheme": scheme, "template": template, "params": params}
         return None
 
     if scheme == "repo" and len(segments) >= 2 and segments[0]:
@@ -249,7 +256,7 @@ def build_ref(scheme, **params):
 def workitem_id_pattern():
     """WorkItem id 的正则 —— **单一真相源在 `workitem/api.py`**,这里只转发。
 
-    此前 `context_reader.py:31` 与 `workitem/api.py:21` 各持一份同样的正则,两处会漂
+    此前 `context_reader.py` 与 `workitem/api.py` 各持一份同样的正则,两处会漂
     (ADR 0085 ⑤ 点名的三套 ref 语法权威之一)。取不到上游时退回本模块的等价副本,
     并不静默 —— 副本与上游不一致会被 `validation_errors()` 报出来。
     """
@@ -266,18 +273,15 @@ def workitem_id_pattern():
 def validation_errors(core_dir=None, repo_root=None):
     """形检:schema + 跨条目不变量。返回错误串列表(空 = 绿)。
 
-    跨条目四条(schema 管不到的部分):
-      1. carrier id 全表唯一
-      2. read_scheme 非 null 时全表唯一(两个承载不得抢同一 scheme)
-      3. genres_ref 指针必须存在(死指针即红)
-      4. status: planned 必须带 note(防止「名字先在」退化成「名字挂着没人管」)
+    规则 1-9 对任意注册表跑;10/12/13 只对**真注册表**跑 —— 它们查的是
+    「本模块与运行侧是否自洽」,拿去比对一个临时 fixture 没有意义。
     """
     root = core_dir or CORE
     repo = repo_root or REPO_ROOT
     errors = []
 
-    yaml_path = os.path.join(root, _CARRIERS_YAML)
-    schema_path = os.path.join(root, _CARRIERS_SCHEMA)
+    yaml_path = os.path.join(root, _REGISTRY_YAML)
+    schema_path = os.path.join(root, _REGISTRY_SCHEMA)
     try:
         document = _load_yaml(yaml_path)
     except (OSError, yaml.YAMLError) as exc:
@@ -295,64 +299,126 @@ def validation_errors(core_dir=None, repo_root=None):
             return ["%s: schema 读取失败(%s)" % (schema_path, exc)]
         validator = jsonschema.Draft202012Validator(schema)
         for error in sorted(validator.iter_errors(document), key=str):
-            errors.append("%s: carriers schema: %s" % (_CARRIERS_YAML, error.message))
+            errors.append("%s: registry schema: %s" % (_REGISTRY_YAML, error.message))
 
-    items = [item for item in (document.get("carriers") or []) if isinstance(item, dict)]
+    items = [i for i in (document.get("entries") or []) if isinstance(i, dict)]
+    tmpls = [t for t in (document.get("templates") or []) if isinstance(t, dict)]
 
-    seen_ids = set()
-    seen_schemes = {}
+    # 2. templates[].name / uriTemplate 全表唯一(MCP 本来就要求 name 唯一)
+    seen_names, seen_uris = set(), set()
+    for template in tmpls:
+        name, uri = template.get("name"), template.get("uriTemplate")
+        if name in seen_names:
+            errors.append("template name '%s' 重复(MCP 要求唯一)" % name)
+        seen_names.add(name)
+        if uri in seen_uris:
+            errors.append("uriTemplate %r 重复" % uri)
+        seen_uris.add(uri)
+
+    seen_ids, seen_harvest = set(), {}
     for item in items:
-        carrier_id = item.get("carrier")
-        if carrier_id in seen_ids:
-            errors.append("carrier '%s' 重复注册(id 必须全表唯一)" % carrier_id)
-        seen_ids.add(carrier_id)
+        entry_id = item.get("id")
 
-        scheme = item.get("read_scheme")
-        if isinstance(scheme, str) and scheme:
-            bare = scheme.split("://", 1)[0]
-            if bare in seen_schemes:
-                errors.append(
-                    "read_scheme '%s' 被 '%s' 与 '%s' 同时声明(scheme 必须唯一,"
-                    "否则 context_read 无法确定归属)" % (scheme, seen_schemes[bare], carrier_id))
-            else:
-                seen_schemes[bare] = carrier_id
+        # 1. id 全表唯一
+        if entry_id in seen_ids:
+            errors.append("entry '%s' 重复注册(id 必须全表唯一)" % entry_id)
+        seen_ids.add(entry_id)
 
-        genres_ref = item.get("genres_ref")
-        if genres_ref and not os.path.isfile(os.path.join(repo, genres_ref)):
-            errors.append(
-                "carrier '%s' 的 genres_ref 指向不存在的文种注册表:%s(死指针)"
-                % (carrier_id, genres_ref))
+        # 3. reads_via 死指针即红
+        for ref in (item.get("reads_via") or []):
+            if ref not in seen_names:
+                errors.append("entry '%s' 的 reads_via 指向不存在的模板:'%s'(死指针)"
+                              % (entry_id, ref))
 
+        # 4. planned 必带 note(schema 也管;这里覆盖无 jsonschema 的降级路径)
         if item.get("status") == "planned" and not str(item.get("note") or "").strip():
             errors.append(
-                "carrier '%s' 是 planned 但没有 note —— 必须写明缺的是什么,"
-                "否则『名字先在』会退化成『名字挂着没人管』" % carrier_id)
+                "entry '%s' 是 planned 但没有 note —— 必须写明缺的是什么,"
+                "否则『名字先在』会退化成『名字挂着没人管』" % entry_id)
 
-    # ── ref 语法的三条(ADR 0085 ⑤/⑦)────────────────────────────────────
-    # ⚠️ 只对**真注册表**跑。`RESOURCE_TEMPLATES` 是本模块描述真实系统的常量;
-    #    拿它去比对一个临时 fixture 没有意义(会把每个最小合法注册表都判红)。
-    #    这三条查的是「本模块自身是否自洽」,不是「这份文档是否合法」。
+        # 5. form:doc 的 schema 文件必须存在
+        if item.get("form") == "doc":
+            declared = item.get("schema")
+            if declared and not os.path.isfile(os.path.join(root, declared)):
+                errors.append("entry '%s' 的 schema 指向不存在的文件:core/%s"
+                              % (entry_id, declared))
+
+        # 7. template 存在 + 前缀与 tier 对齐(目录结构不得与三档模型漂移)
+        template_rel = item.get("template")
+        if template_rel:
+            if not os.path.isfile(os.path.join(HERE, "materialize", template_rel)):
+                errors.append("entry '%s' 的 template 指向不存在的文件:materialize/%s"
+                              % (entry_id, template_rel))
+            expected = _TIER_TEMPLATE_PREFIX.get(item.get("tier"))
+            if expected and not template_rel.startswith(expected):
+                errors.append(
+                    "entry '%s' 是 tier %s,template 应住 %s,实际 %r —— "
+                    "目录结构不得与三档模型漂移"
+                    % (entry_id, item.get("tier"), expected, template_rel))
+
+        # 9. harvest:只许 tier>=2,且 token 全表唯一
+        token = item.get("harvest")
+        if token:
+            if (item.get("tier") or 0) < 2:
+                errors.append("entry '%s' 是 tier %s 却声明了 harvest '%s' —— "
+                              "单期产物不能是关单去向(去向必须比这一单活得久)"
+                              % (entry_id, item.get("tier"), token))
+            if token in seen_harvest:
+                errors.append("harvest token '%s' 被 '%s' 与 '%s' 同时声明(必须唯一)"
+                              % (token, seen_harvest[token], entry_id))
+            else:
+                seen_harvest[token] = entry_id
+
+    # 8. schema / template 引到的文件必须在 install-context.sh 的分发清单里
+    #    教训:0057 曾只加 CI 引用没加 cp,新装项目 CI 必红(ADR 0061 ⑧ 顺修)。
+    install_sh = os.path.join(HERE, "materialize", "install", "install-context.sh")
+    try:
+        with open(install_sh, encoding="utf-8") as stream:
+            install_text = stream.read()
+    except OSError:
+        install_text = None
+    if install_text:
+        for item in items:
+            for key in ("schema", "template"):
+                rel = item.get(key)
+                if not rel:
+                    continue
+                base = os.path.basename(rel)
+                folder = os.path.dirname(rel)
+                covered = base in install_text or (folder and (folder + "/") in install_text)
+                if not covered:
+                    errors.append(
+                        "entry '%s' 的 %s(%s)不在 install-context.sh 的分发清单里 —— "
+                        "新装项目会缺件、CI 必红(ADR 0061 ⑧ 的复发防线)"
+                        % (item.get("id"), key, rel))
+
+    # ── 只对真注册表跑的三条(本模块与运行侧是否自洽)──────────────────────
     if core_dir is None or os.path.abspath(root) == os.path.abspath(CORE):
-        declared_schemes = {str(i.get("read_scheme") or "").split("://", 1)[0]
-                            for i in items if isinstance(i.get("read_scheme"), str)}
-        for template in RESOURCE_TEMPLATES:
-            # 5. 模板的 scheme 必须在注册表里(否则出一个没人认的 uriTemplate)
-            if template["scheme"] not in declared_schemes:
-                errors.append("Resource Template %r 的 scheme '%s' 未在注册表声明"
-                              % (template["uriTemplate"], template["scheme"]))
-            # 6. 模板里每个 {param} 必须有形检,否则等于没校验就放行
-            for param in re.findall(r"\{([a-z]+)\}", template["uriTemplate"]):
+        # 10. 每个 {param} 必须有形检,否则等于没校验就放行
+        for template in tmpls:
+            uri = template.get("uriTemplate") or ""
+            for param in re.findall(r"\{([a-z]+)\}", uri):
                 if param not in _PATTERNS:
-                    errors.append("Resource Template %r 的 {%s} 段没有形检规则"
-                                  % (template["uriTemplate"], param))
-            # 7. audience 只能是 MCP 的闭集(自造值 = 又开始造轮子)
-            audience = (template.get("annotations") or {}).get("audience") or []
-            bad = [a for a in audience if a not in ("user", "assistant")]
-            if bad:
-                errors.append("Resource Template %r 的 audience %s 不在 MCP 闭集 {user,assistant} 内"
-                              % (template["uriTemplate"], bad))
+                    errors.append("Resource Template %r 的 {%s} 段没有形检规则" % (uri, param))
 
-        # 8. WorkItem id 正则不得与 workitem/api.py 漂移(此前正是两份拷贝)
+        # 12. uriTemplate 必须与 serve 层的 @mcp.resource 装饰器逐字一致。
+        #     那一层在开发机验不了(需要 FastMCP),用文本断言替代 —— 形状错了
+        #     brain-mcp :8932/:8933 会起不来,必须在 CI 就拦住。
+        serve = os.path.join(repo, "brain-mcp", "intent", "serve", "context_resources_api.py")
+        try:
+            with open(serve, encoding="utf-8") as stream:
+                serve_text = stream.read()
+        except OSError:
+            serve_text = None
+        if serve_text is not None:
+            for template in tmpls:
+                uri = template.get("uriTemplate") or ""
+                if uri and uri not in serve_text:
+                    errors.append(
+                        "uriTemplate %r 未出现在 context_resources_api.py —— 注册表与 "
+                        "@mcp.resource 装饰器漂移(形状错则 :8932/:8933 起不来)" % uri)
+
+        # 13. WorkItem id 正则不得与 workitem/api.py 漂移(此前正是两份拷贝)
         upstream = workitem_id_pattern()
         if upstream.pattern != _PATTERNS["workitem"].pattern:
             errors.append(

@@ -38,13 +38,13 @@ last_reconciled: "2026-06-18"
 | 文件 | 摘要 | ADR |
 |---|---|---|
 | [`action-plane.md`](action-plane.md) | Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(8642 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道 — 🟡draft | 0005 · 0033 · 0071 · 0072 · 0079 · 0081 · 0082 |
-| [`concept-hierarchy.md`](concept-hierarchy.md) | OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链 | 0062 · 0065 · 0069 · 0073 · 0074 · 0075 · 0076 · 0077 · 0081 |
+| [`concept-hierarchy.md`](concept-hierarchy.md) | OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链 | 0062 · 0065 · 0069 · 0073 · 0074 · 0075 · 0076 · 0077 · 0081 · 0086 |
 | &nbsp;&nbsp;↳ [`goal-attention-layer.md`](goal-attention-layer.md) | 第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生 | 0076 · 0073 · 0074 · 0065 · 0069 |
 | &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相 — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 · 0077 · 0081 · 0082 · 0083 |
 | &nbsp;&nbsp;↳ [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单 | 0076 · 0075 · 0074 · 0073 · 0072 · 0071 · 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 · 0077 |
-| [`context-plane.md`](context-plane.md) | Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作 | 0085 · 0081 · 0080 · 0069 · 0062 · 0061 · 0057 · 0049 |
+| [`context-plane.md`](context-plane.md) | Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作 | 0086 · 0085 · 0081 · 0080 · 0069 · 0062 · 0061 · 0057 · 0049 |
 | [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
-| [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 |
+| [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 · 0086 |
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) | 0044 · 0042 · 0043 |
 | &nbsp;&nbsp;↳ [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-gateway.md`](info-interaction-gateway.md) | B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀 | 0044 |

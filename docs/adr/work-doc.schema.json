@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "工作面文档 frontmatter(docs/work/<workitem-id>-<slug>/*.md,ADR 0081)",
-  "description": "工作面最小持久粒度是 Project × WorkItem。文种经 doc 字段区分(合法值 = genres.yaml 里 plane:work 的 genre,注册表检查在 validator)。生命周期 draft→approved→in-progress→done→integrated;done/integrated 必须带 harvest(积分边收割清单:残余去向);integrated 滞留 docs/work/ = validator 红(退役必经积分边)。",
+  "description": "工作面最小持久粒度是 Project × WorkItem。文种经 doc 字段区分(合法值 = context-registry.yaml 里 tier:1 + form:doc 的 entry,注册表检查在 validator)。生命周期 draft→approved→in-progress→done→integrated;done/integrated 必须带 harvest(积分边收割清单:残余去向);integrated 滞留 docs/work/ = validator 红(退役必经积分边)。",
   "type": "object",
   "required": ["doc", "title", "status", "owner"],
   "anyOf": [
@@ -13,7 +13,7 @@
     "doc": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "文种(genre)。必须在 genres.yaml 注册且 plane:work(validator 查册;schema 不硬编码枚举=单源在注册表)。"
+      "description": "文种(entry id)。必须在 context-registry.yaml 注册且 tier:1 + form:doc(validator 查册;schema 不硬编码枚举=单源在注册表)。"
     },
     "title": {
       "type": "string",
@@ -27,7 +27,7 @@
     "owner": {
       "type": "string",
       "minLength": 1,
-      "description": "单写者角色(roster 角色名;默认值来自 genres.yaml)。别的角色要改→走评论/report,不直接改。"
+      "description": "本文档的写者(roster 角色名)。★ADR 0085 ⑧:不再有注册表级默认——文种已降为纯标签,不钉死谁写;**谁溢出谁写**,由产生这次溢出的 role 落名。别的角色要改→走评论/report,不直接改(单写者纪律不变)。"
     },
     "workitem_ref": {
       "type": "string",
@@ -50,14 +50,17 @@
       "description": "产品锚(docs/product/ 条目 id)。spec 必带此字段(0061:写不出产品锚点=还悬空);条目存在性 validator 形检;为空 → warning 引导(product/ 根出生前不做硬门,同 D4『CI 只守形』)。"
     },
     "report_kind": {
-      "type": "string",
-      "description": "仅 report:qa|review|handoff|<division 专用>(文件名 report-<kind>.md)。"
+      "enum": ["qa", "review", "handoff", "acceptance"],
+      "description": "仅 report。qa|review|handoff = 输出型报告(文件名 report-<kind>.md,住 <unit>/reports/);acceptance = 整体验收结论(住 <unit>/context/acceptance.md)。★闭集(ADR 0085 ⑨):此前是自由字符串且全仓零消费,导致『验收结论』与三种报告机器同型、指不到;新 kind 须先在此注册(摩擦驱动升格,同文种出生控制)。"
     },
     "harvest": {
       "type": "array",
       "minItems": 1,
-      "items": {"type": "string"},
-      "description": "积分边收割清单(残余去向),done/integrated 必带:每条 = '<去向>: <内容/指针>',去向 ∈ adr|design|learn|todo|none(none 须附一句理由)。形检只查存在,语义靠人审。"
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*: *\\S"
+      },
+      "description": "积分边收割清单(残余去向),done/integrated 必带:每条 = '<去向>: <内容/指针>'。★去向闭集**在 context-registry.yaml**(ADR 0086:= 全部 entry 的 harvest token + harvest_specials);本 schema 只守**形状**,闭集由 validator 查册 —— 此前闭集硬编码在 schema/validator/workitem_service 三处,漏改一处就静默漂移。当前取值:adr=决策 · design=现状 · learn=上浮进 memory(经 /learn) · todo=活的待办(docs/TODO.md) · research=存档无权威 · none=不留(须附一句理由)。关单汇总以本字段为载体;**它是清单不是门**——不拦 accept,判断权在人(ADR 0062)。"
     }
   },
   "allOf": [
@@ -68,6 +71,10 @@
     {
       "if": {"properties": {"doc": {"const": "spec"}}, "required": ["doc"]},
       "then": {"required": ["prd_ref"]}
+    },
+    {
+      "if": {"properties": {"doc": {"const": "report"}}, "required": ["doc"]},
+      "then": {"required": ["report_kind"]}
     }
   ]
 }

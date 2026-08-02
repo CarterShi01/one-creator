@@ -76,9 +76,36 @@ def find_ops_schema():
 def find_work_schema():
     return _find(*_candidates(os.environ.get("OC_WORK_SCHEMA"), "work-doc.schema.json"))
 
-def find_genres():
-    # 源布局 context/core/genres.yaml 与安装布局 <ADR>/genres.yaml 都被 _candidates 覆盖
-    return _find(*_candidates(os.environ.get("OC_GENRES"), "genres.yaml"))
+def find_registry():
+    """Context 注册表(ADR 0086 合并表)。返回 (path, is_legacy)。
+
+    旧名 `genres.yaml` 留作**迁移期 fallback** —— 已装出去的项目还没重跑 install,
+    找到它时打 warning(不阻塞),否则下游会一直停在旧名而没人知道。
+    """
+    path = _find(*_candidates(os.environ.get("OC_CONTEXT_REGISTRY"), "context-registry.yaml"))
+    if path:
+        return path, False
+    return _find(*_candidates(os.environ.get("OC_GENRES"), "genres.yaml")), True
+
+
+def load_registry(path, is_legacy, yaml):
+    """注册表 → {work_docs, harvest}。两种布局都要通(源 ../core/ 与安装 ../)。
+
+    ★ `plane == "work"` ≡ `tier == 1 and form == "doc"` —— 两面一协议可从 tier+form
+      无损复原(ADR 0086),所以 `plane` 字段可以死。
+    """
+    doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    if is_legacy:      # 旧表:只有 plane,推不出 harvest 闭集 → 退回与 0085 ⑨ 一致的硬编码
+        return ({g["genre"] for g in doc.get("genres", [])
+                 if isinstance(g, dict) and g.get("plane") == "work"},
+                {"adr", "design", "learn", "todo", "research", "none"})
+    entries = [e for e in doc.get("entries", []) if isinstance(e, dict)]
+    work_docs = {e["id"] for e in entries
+                 if e.get("tier") == 1 and e.get("form") == "doc" and e.get("id")}
+    harvest = ({e["harvest"] for e in entries if e.get("harvest")} |
+               {s["token"] for s in doc.get("harvest_specials", [])
+                if isinstance(s, dict) and s.get("token")})
+    return work_docs, harvest
 
 def parse_frontmatter(text, yaml):
     m = FM_RE.match(text)
@@ -412,7 +439,7 @@ def main():
 
     # ── 工作面(docs/work/,ADR 0061 ②④)—— present 时才校验 ─────────────
     # 两面一协议:同一台生命周期机器的第二个刀头(知识面 6 文种与 0057 规则零改动,0061 硬边界)。
-    # 规则:①frontmatter 合 work-doc schema ②doc 必须在 genres.yaml 注册且 plane:work(出生控制)
+    # 规则:①frontmatter 合 work-doc schema ②doc 必须在 context-registry.yaml 注册且 tier1+form:doc(出生控制)
     # ③integrated 滞留即红(退役必经积分边:归档 research/ 或删,历史在 git)
     # ④done/integrated 必带 harvest 收割清单(schema 条件必填;无 jsonschema 时内置回退)
     # ⑤spec 的 prd_ref:空 → warn 引导(product/ 出生前不硬门,D4 只守形);非空 → 条目必须存在
@@ -423,27 +450,36 @@ def main():
         w_schema_path = find_work_schema()
         w_validator = None
         W_STATUSES = {"draft", "approved", "in-progress", "done", "integrated"}
+        # ★ADR 0086:harvest 去向闭集**从注册表派生**,不再硬编码(此前 schema / 本脚本 /
+        #   workitem_service 三处各持一份,漏改一处就静默漂移 —— 实际发生过)。
+        W_REPORT_KINDS = {"qa", "review", "handoff", "acceptance"}
         if w_schema_path:
             import json as _json
-            w_schema = _json.load(open(w_schema_path))
+            w_schema = _json.load(open(w_schema_path, encoding="utf-8"))
             try:
                 import jsonschema  # type: ignore
                 w_validator = jsonschema.Draft202012Validator(w_schema)
             except ImportError:
                 pass
-        # 文种注册表(work 面 doc 合法值的单源;schema 不硬编码枚举防双源漂移)
+        # 注册表:work 面 doc 合法值 + harvest 闭集的单源(schema 不硬编码枚举防双源漂移)
         work_genres = None
-        g_path = find_genres()
+        W_HARVEST = {"adr", "design", "learn", "todo", "research", "none"}
+        g_path, g_legacy = find_registry()
         if g_path:
             try:
-                greg = yaml.safe_load(open(g_path, encoding="utf-8")) or {}
-                work_genres = {g["genre"] for g in greg.get("genres", [])
-                               if isinstance(g, dict) and g.get("plane") == "work"}
+                work_genres, W_HARVEST = load_registry(g_path, g_legacy, yaml)
+                if g_legacy:
+                    warnings.append(
+                        f"{g_path}: 用的是旧名 genres.yaml —— ADR 0086 已合并为 "
+                        f"context-registry.yaml。重跑 install-context.sh 即可迁移;"
+                        f"迁移期兼容,不阻塞")
             except Exception as e:
-                errors.append(f"{g_path}: genres.yaml 解析失败({e})")
+                errors.append(f"{g_path}: Context 注册表解析失败({e})")
         else:
-            errors.append(f"{work_dir}: 存在工作面但找不到 genres.yaml 文种注册表"
-                          f"(源布局 records/genres.yaml / 安装布局 <ADR>/genres.yaml / $OC_GENRES)")
+            errors.append(f"{work_dir}: 存在工作面但找不到 Context 注册表"
+                          f"(源布局 context/core/context-registry.yaml / 安装布局 "
+                          f"<ADR>/context-registry.yaml / $OC_CONTEXT_REGISTRY)")
+        W_HARVEST_RE = re.compile(r"^(%s): *\S" % "|".join(sorted(W_HARVEST)))
         for p in sorted(glob.glob(os.path.join(work_dir, "**", "*.md"), recursive=True)):
             base = os.path.basename(p).lower()
             rel_parent = os.path.relpath(os.path.dirname(p), work_dir)
@@ -470,7 +506,18 @@ def main():
                     errors.append(f"{p}: status={wfm.get('status')} 必带 harvest(积分边收割清单:残余去向)")
                 if wfm.get("doc") == "spec" and "prd_ref" not in wfm:
                     errors.append(f"{p}: spec 必带 prd_ref 字段(产品锚,ADR 0061)")
-            # 出生控制:doc 必须在册(plane:work)
+            # ★ADR 0086:harvest 去向闭集与 report_kind **无条件执法**,不在 else 分支里。
+            #   此前这两段只在「jsonschema 缺席」时跑,而 CI 装了 jsonschema —— 真正执法的
+            #   是 schema 的 pattern。一旦放宽 pattern(闭集改为从注册表查册)而这里还留在
+            #   else 里,闭集执法会**静默消失且 CI 全绿**。故提出来,与 schema 双保险。
+            for h in _as_list(wfm.get("harvest")):
+                if not W_HARVEST_RE.match(str(h)):
+                    errors.append(f"{p}: harvest 条目 {h!r} 去向非法"
+                                  f"(应 '<去向>: <内容>',去向 ∈ {sorted(W_HARVEST)};ADR 0086 查册)")
+            if wfm.get("doc") == "report" and wfm.get("report_kind") not in W_REPORT_KINDS:
+                errors.append(f"{p}: report 必带合法 report_kind"
+                              f"(应 {sorted(W_REPORT_KINDS)},得到 {wfm.get('report_kind')!r};ADR 0085 ⑨)")
+            # 出生控制:doc 必须在册(tier 1 + form doc)
             if work_genres is not None and wfm.get("doc") and wfm["doc"] not in work_genres:
                 legacy_tasks = (wfm.get("doc") == "tasks" and wfm.get("card")
                                 and not wfm.get("workitem_ref"))
@@ -478,7 +525,8 @@ def main():
                     warnings.append(f"{p}: legacy tasks.md 只读兼容一个发布周期;"
                                     f"不得据此重建 Hermes DAG 或继续回填")
                 else:
-                    errors.append(f"{p}: doc='{wfm['doc']}' 未在 genres.yaml 注册为工作面文种"
+                    errors.append(f"{p}: doc='{wfm['doc']}' 未在 context-registry.yaml 注册为"
+                                  f"单期文种(tier 1 + form doc)"
                                   f"(在册:{sorted(work_genres)};新文种先注册,ADR 0061 出生控制)")
             # 退役死门:integrated 不许滞留 work/
             if wfm.get("status") == "integrated":

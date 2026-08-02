@@ -1,7 +1,7 @@
 """Scoped body reader for Context carriers (Memory, runlog, Artifact, repo files).
 
 The set of **legal ref schemes is not hardcoded here** — it comes from the Context
-carrier registry (`context/core/carriers.yaml`, ADR 0080 ②). Adding a carrier is a
+registry (`context/core/context-registry.yaml`, ADR 0080 ② · 0086). Adding an entry is a
 data change plus a handler; it is never an `elif` in this file.
 
 Fail-closed twice over: a scheme the registry does not declare, a scheme the registry

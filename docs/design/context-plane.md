@@ -4,8 +4,8 @@ title: "Context — 一个 WorkItem 的生命周期 · 溢出即写下来 · 关
 status: current
 summary: "Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作"
 canon: context
-adrs: ["0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
-last_reconciled: "2026-08-01"
+adrs: ["0086", "0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
+last_reconciled: "2026-08-02"
 ---
 
 # Context(context)
@@ -94,6 +94,40 @@ Hermes 的原话说明这是设计选择而非能力不足:
 > 这一刀解释了为什么 `genres.yaml` 的 `divisions` / `external` / `dir` 是死字段:
 > 它们源自 spec-kit / BMAD 的**文档标准本体论**,不是从溢出推导来的。从溢出推,一个都推不出来。
 
+### 2.4 持久度三档(ADR 0086)
+
+**溢出去哪、活多久,是同一个问题。** §2.3 说清了文档为什么存在(卡内装不下的补集),
+本节说清它落在哪一档 —— 这是 Context 注册表(`context/core/context-registry.yaml`)的组织轴。
+
+| 档 | 生命 | 归属 | `archive`(全收 · 不可变) | `curated`(精选 · integral) |
+|---|---|---|---|---|
+| **卡内** | 一条 DAG 链 | **Hermes** | — | — (**零文档**) |
+| **单期** `tier 1` | WorkItem 存续期,关单即退役 | OC · **溢出** | `artifact` | `spec` `plan` `report` |
+| **长期** `tier 2` | 系统存续(住项目 repo) | OC · **汇总** | `adr` `research` | `design` `product` `runbook` `reference` `semantic` |
+| **长期** `tier 3` | 跨任务累积(住脑侧机器) | OC · **汇总** | `runlog` | `memory` |
+
+**两个动词就是两次跃迁**,与 §3.1 的两阶段逐字对应:
+
+```
+卡内 ──溢出──▶ tier 1 ──汇总──▶ tier 2 / tier 3
+   撞 §2.2 四条边界        关单时一次统一判断(实现 = harvest)
+```
+
+**每档内部那一对不是新发明**:`adr`(决策 diff,append-only)↔ `design`(现状 integral)
+与 `runlog`(无门槛全收)↔ `memory`(promote-gate 精选)是**同一个模式在两档重复**,
+此前用两套词写在两个文件里。`kind` 把它们收成一个词。
+
+**tier 0(瞬时/消息)刻意不入注册表** —— 它是向上投影、真相在别处,
+[`concept-hierarchy.md`](concept-hierarchy.md) §2 已经拥有它。方向轴上它在,注册表里它不在。
+
+> ⚠️ **本节不是 `direction` 的恢复。** 旧的 `upward/downward/sideways/inward` 四值是**持久度的
+> 错名** —— 它真正在问的是「活多久、给谁编译」;而「给谁」那半已归 `annotations.audience`
+> (§5),剩下那半就是本节。字段已删,概念归位。
+>
+> ★ **两面一协议可从 tier+form 无损复原**:`plane == "work"` ≡ `tier == 1 ∧ form == "doc"`,
+> `plane == "knowledge"` ≡ `tier == 2 ∧ form == "doc"`。这是 ADR 0061 规则零改动的机器证明
+> (`api.doc_ids(tier=...)`,`validate_registry.py --selftest` 常驻断言),不是承诺。
+
 ## 3. 生命周期 —— OC 那半的本体
 
 ### 3.1 两阶段(承重)
@@ -179,6 +213,7 @@ A2A 定义了 **Task** 的生命周期(`submitted / working / input-required / c
 | 跨时间判新鲜度 | MCP `annotations.lastModified` |
 | 重要性提示(**不中央排序**) | MCP `annotations.priority` —— 排序权在接收方,贴合 ADR 0062 |
 | 可发现性 / 订阅 / 缓存 | `resources/list` · `notifications/resources/updated` · `ttlMs`/`cacheScope` |
+| **上下文活多久(持久度档)** | ❗**OC 自有** —— A2A 与 MCP 都不管。A2A `contextId` 明写*允许被清理*(§1.3),MCP Resource 没有生命周期概念。这是本表里**唯一**正当留在 OC 侧的新词汇(§2.4) |
 
 > **本表是本章最承重的一节。** 任何「给 context 加一个新字段」的提案,先回到这张表确认它不在其中。
 
@@ -210,6 +245,9 @@ A2A 定义了 **Task** 的生命周期(`submitted / working / input-required / c
 - **OC 那半只有两个动词**:溢出即写下来、关单即汇总留长期。**凡 A2A 或 MCP 已有的,一律不自造**(§5)。
 - **`contextId` = WorkItem id**;不建适配层。
 - **文档 = Hermes 承载能力之外的溢出**,不是平行的文档治理分类。
+- **持久度三档是唯一组织轴**(§2.4):卡内 / 单期 / 长期,每档分 archive 与 curated;
+  `direction`(方向)是它的错名,已删 —— 「给谁」那半归 `annotations.audience`。
+- **tier 0 刻意不入注册表**;加它必须先改 schema(出生控制)。
 - **溢出时默认单期,不判永久性**;永久物只在关单汇总时产生。
 - **关单是汇总不是门**(ADR 0062:判断权在人;无中央 salience / 打分 / 排序)。
 - **不是所有资源都走 MCP**:判准是「在不在这只手本地」。

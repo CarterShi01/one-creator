@@ -1,8 +1,10 @@
 # One-Creator — glue-shell
 
-一人公司的 AI 操作系统:不造轮子,只做一层薄 glue,把 **Hermes(大脑)+ hermes-webui(看板)
-+ CLIProxyAPI(推理 router)+ Claude Code(第一只手)** 缝起来。大脑记忆落 `hermes-home`(原生
-home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
+**超级个体的上下文操作系统**(一人公司只是它的一个场景):自己不造轮子、不具体执行,
+只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 **Brain MCP**(业务/身份/Context/投影入口)+
+**Hermes**(资源管理脑 + 本地 Task/DAG/Run 内核)+ **hermes-webui**(Kanban 原生工作面)+
+**CLIProxyAPI**(推理 router)+ **开源的手**(Claude Code 等)+ **联邦记忆**(`hermes-home` 原生 home,
+git 备份到 one-creator-notebook)缝起来。工作原则见 `CLAUDE.md`。
 
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
 > [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/research/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/research/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md) · [嵌套:subagent vs profile](docs/nesting-subagent-vs-profile.md) · [角色能力与决策记录(落地约定)](docs/role-capability-and-decision-records.md) · [远程手桥:大脑驱动远程机(计划·已推迟)](docs/remote-hand-bridge.md)
@@ -11,6 +13,45 @@ home,git 备份到 one-creator-notebook)。工作原则见 `CLAUDE.md`。
 > **核心机看这里 →** [docs/tunnel-gateway-deployment-runbook.md](docs/tunnel-gateway-deployment-runbook.md)(Part A)
 > **北京机看这里 →** `oc-cockpit` 仓根目录的 `DEPLOY.md`(贴了就能跑的速查版)
 > ⚠️ 动手前先存一份 Tailscale ACL 快照 —— 现在的手是靠 tailnet 直连的,改 ACL 可能把它们切断。
+
+---
+
+## 顶层抽象(概念轴)
+
+> **五海拔(注意力链) × 能力层(团队 × 基建) + 横切承载**
+
+三者正交,别混:
+
+- **五海拔 = 注意力链**,回答「**工作怎么分配**」:
+  `使命 → 领域 Area → 目标 Goal → 项目 Project → WorkItem`;
+  再往下的 Task/Card **下沉 Hermes 看板**,不占业务海拔。
+- **能力层 = 资源池**,回答「**谁 / 靠什么执行**」:**团队(谁替我做)× 基建(靠什么做)**。
+  它**不在注意力链上** —— 能力是通用的(`architect` 同时服务创业与放大器;一台机器不属于任何生活域),
+  所以七个内容域不强推到这一层。两者在 **WorkItem 处相交**:`WorkItem ──调用──▶ 能力`。
+- **横切承载 = 上下文怎么流动**,回答「**每一层的上下文用什么装、给谁看**」。按**方向**分:
+  向上(消息 · 给人现在看)· 向下(记忆 / 运行日志 · 给未来编译用)·
+  横向(记录 / 产物 · 给同期其他角色)· 向内(语义卡 · 系统自描述)。
+  **承载不持真相,只声明指回老家。**
+
+声明目录与概念的对应:
+
+| 概念位置 | 目录 |
+|---|---|
+| 注意力链 · 领域 + 目标 | `goal/`(`areas.yaml` + `goals.yaml`,刻意两个文件) |
+| 注意力链 · 项目 · WorkItem | `project/` · `workitem/` |
+| 能力层 · 谁 | `team/` |
+| 能力层 · 靠什么 | `infra/` |
+| 横切承载 · 注册与物化 | `context/` |
+| 横切承载 · 记忆实例 | `hermes-home/memories/` |
+
+**canon 是 [`docs/design/concept-hierarchy.md`](docs/design/concept-hierarchy.md)**,本节只是它的索引;
+座舱那一路的投影见 [`docs/design/opc-cockpit.md`](docs/design/opc-cockpit.md),
+agent 那一路的编译产物见 [`docs/abstraction-layers-overview.md`](docs/abstraction-layers-overview.md)。
+
+> ⚠️ **这根「概念轴」与下面「目录」一节的「形态轴」是两根独立的轴,不冲突。**
+> 概念轴回答「**它在系统里是什么**」(海拔 / 能力 / 承载);
+> 形态轴回答「**它怎么被消费、该进哪个桶**」(第三方源码 / 预构建服务 / 大脑运行时 / 系统拓扑)。
+> 同一个目录同时在两根轴上有位置。
 
 ---
 
@@ -179,7 +220,7 @@ oc chat profile list    # 任意 hermes 子命令:profile / kanban / cron / doct
    ⚠️ script 只填文件名 `backup.sh` ——Hermes 自动在 `$HERMES_HOME/scripts/` 下找,带 `scripts/` 前缀会变成
    `scripts/scripts/backup.sh` 报 Script not found。
 
-`hermes-home/.gitignore` **默认 deny**:只跟踪 `memories/`(含对话 `runlogs/`)、`cron/`、`plugins/`、`scripts/`、
+`hermes-home/.gitignore` **默认 deny**:只跟踪 `memories/`、`cron/`、`plugins/`、`scripts/`、
 `config.yaml`/`SOUL.md`;密钥(`.env`)/DB/缓存一律不进 git。
 
 ---
@@ -193,9 +234,11 @@ oc chat profile list    # 任意 hermes 子命令:profile / kanban / cron / doct
    cat hermes-home/memories/USER.md             # 应出现刚记的条目
    git -C hermes-home log --oneline             # 应看到 `backup:` 提交(Hermes cron)并已 push
    ```
-3. **对话备份**:`ls hermes-home/memories/runlogs/` 出现对话 transcript(runlog-export 自动抽取)。
+3. **对话备份**:🚧 **未建** —— `runlog-export` 尚未实现,`memories/runlogs/` 当前**没有落点**,
+   别按「已经在自动归档」推理。意图与目标见 [docs/briefs/memory-plane-intent-and-goals.md](docs/briefs/memory-plane-intent-and-goals.md),
+   卡在哪见 [docs/TODO.md](docs/TODO.md)。
 
-跑通链条:**webui chat → 大脑推理(经 router → Anthropic)→ 写 memory / 落 runlog → Hermes cron(backup.sh)git 提交+推送。**
+跑通链条:**webui chat → 大脑推理(经 router → Anthropic)→ 写 memory → Hermes cron(backup.sh)git 提交+推送。**
 
 ---
 
@@ -210,7 +253,7 @@ oc chat profile list    # 任意 hermes 子命令:profile / kanban / cron / doct
 | `vendor/` | 第三方 · **源码**(我们 build) | hermes-agent(脑)、hermes-webui(看板) |
 | `external/` | 第三方 · **预构建服务**(只配置,不 build),+ 包裹/补足它们的**薄 glue**;按**功能区**分目录 | router 功能区(`cli-proxy-api` + 自研 `oauth-haiku-shim`)、notebook/silverbullet(壳) |
 | `hermes-home/` | **大脑运行时**(Hermes 原生 home) | config / SOUL / memories / skills / plugins / cron |
-| `infra/` | **系统拓扑**(让系统跑起来:build/compose/deploy/operate)+ `system.yaml` 五层清单 + `ops/doctor.py` 体检 | Dockerfile · nginx · up.sh · 副栈 compose · 系统体检(ADR 0058) |
+| `infra/` | **系统拓扑**(让系统跑起来:build/compose/deploy/operate)+ `core/` 声明(components/hands/machines)+ `infra-ops/doctor.py` 体检 | Dockerfile · nginx · up.sh · 副栈 compose · 系统体检(ADR 0058) |
 | repo 根:`docs/` | **我们写的** 文档(记录四类 + runbook/reference) | 设计/ADR/手册 |
 | `oc-hands-workspace/` | **手的产物**(脑之外) | 各项目代码仓 |
 
@@ -257,15 +300,14 @@ one-creator/
     config.yaml              # model→router · approvals.mode · terminal.cwd=/workspace(版本控制)
     SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)
     .env / .env.example      # env 消毒:.env gitignore · .env.example 版本控制
-    plugins/runlog-export/   # 对话 transcript → memories/runlogs
     scripts/backup.sh        # Hermes no_agent cron 调用:commit + push(版本控制)
-    memories/  cron/         # 大脑记忆 + 定时任务(版本控制)
+    memories/  cron/         # 大脑记忆 + 定时任务(版本控制);runlogs/ 🚧 待建
   infra/                     # ★系统拓扑(ADR 0058)★ 让系统跑起来
-    system.yaml              # 五层组件清单(单一声明源;gen-system-view/doctor 读它)
+    core/                    # 声明源:components.yaml(组件清单)· hands.yaml · machines.yaml(+ schema)
     build/                   # 镜像 overlay(hermes-agent/webui/lark-mcp)+ patches/(vendor 补丁)
     compose/                 # 副栈:derper · happy(独立生命周期,自持网络)
     deploy/nginx/            # nginx 站点配置(模板;conf 宿主侧权威)
-    ops/                     # up.sh(两层 build)· doctor.py(体检)· gen-system-view.py · ensure-api-server.sh · learning-heartbeat.sh
+    infra-ops/               # up.sh(两层 build)· doctor.py(体检)· gen-system-view.py · ensure-api-server.sh · learning-heartbeat.sh
   docs/                      # 记录(design/adr/research/product)+ 顶层 runbook/reference
   vendor/                    # 上游 fork 源码(gitignore,按上面 commit 检出)
 ```

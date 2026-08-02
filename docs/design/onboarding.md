@@ -48,7 +48,7 @@ last_reconciled: "2026-07-04"
 |---|---|---|
 | 建 `.oc/project` 锚(一行 slug) | 项目目录 `.oc/project`(免 git,gitignore) | ✅ `oc-init`:slug = arg 或 basename + 回显确认 |
 | **T1 地板:本地 git**(ADR 0061 ⑨) | 项目目录 `.git/`(免托管) | ✅ `oc-init` 1b:无 .git 惰性 `git init`(文档退役"历史在 git"依赖它) |
-| **records 文档标准**(两面一协议,ADR 0061 ⑧) | 项目 `docs/adr/`(schema×7+genres+scripts+工作面模板)+ CI(strict 默认 0) | ✅ `oc-init` 1c 调 `context/materialize/install/install-context.sh`(幂等;docs/work 不预铺,write-spec 按需建) |
+| **records 文档标准**(两面一协议,ADR 0061 ⑧) | 项目 `docs/adr/`(schema×6+context-registry+scripts+单期档模板)+ CI(strict 默认 0) | ✅ `oc-init` 1c 调 `context/materialize/install/install-context.sh`(幂等;docs/work 不预铺,write-spec 按需建) |
 | 建/确认 registry 记录 | 脑侧 `hermes-home/projects/<slug>/project.yaml`(slug·board·local_workdir·remote) | ✅ `oc-init` 调 `projects_registry.py ensure`(幂等;board=slug) |
 | board(= slug) | 脑侧 kanban,registry 即带出 | ✅ 随 registry |
 | **不预建** squad | —(选 B:缺=空=没 team) | `/team enable` 首次写 `squad.yaml`;接入不碰(摩擦驱动、按需开) |

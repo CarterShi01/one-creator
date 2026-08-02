@@ -17,9 +17,12 @@ SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 
 
 def _templates():
+    # 源布局与安装布局是两个名字,刻意的:
+    #   源侧 materialize/templates/single/  = tier 1 单期档(ADR 0086 三档模型)
+    #   项目侧 <ADR>/templates/work/        = runtime,不改名(ADR 0049 D1)
     candidates = [
         os.environ.get("OC_CONTEXT_TEMPLATES"),
-        os.path.join(HERE, "..", "materialize", "templates", "work"),
+        os.path.join(HERE, "..", "materialize", "templates", "single"),
         os.path.join(HERE, "..", "templates", "work"),
     ]
     for candidate in candidates:
