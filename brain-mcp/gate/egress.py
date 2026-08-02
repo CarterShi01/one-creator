@@ -151,6 +151,13 @@ RUN_STATUS = frozenset(("running", "ready", "blocked"))
 RUN_HOLDER = frozenset(("human", "system", "external", "unknown"))
 
 
+def _run_ref(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    text = str(value or "").strip()
+    return text[:64]
+
+
 def run_item(raw):
     """一条 native run → metadata-only 快照。正文/result/event payload 一律不出。"""
     r = raw or {}
@@ -167,14 +174,14 @@ def run_item(raw):
     run_id = r.get("run_id")
     return {
         "board": str(r.get("board") or "")[:64],
-        "card_id": int(r.get("card_id")),
+        "card_id": _run_ref(r.get("card_id")),
         "run_id": int(run_id) if run_id is not None else None,
         "title": str(r.get("title") or "")[:160],
         "assignee": str(r.get("assignee") or "")[:80] or None,
         "status": status if status in RUN_STATUS else "unknown",
         "holder": holder if holder in RUN_HOLDER else "unknown",
-        "depends_on": [int(x) for x in (r.get("depends_on") or [])][:100],
-        "unlocks": [int(x) for x in (r.get("unlocks") or [])][:100],
+        "depends_on": [_run_ref(x) for x in (r.get("depends_on") or [])][:100],
+        "unlocks": [_run_ref(x) for x in (r.get("unlocks") or [])][:100],
         "last_event": event_out,
     }
 

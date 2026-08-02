@@ -278,12 +278,23 @@ def selftest():
                        "payload": {"secret": "SHOULD-NOT-LEAK"}},
         "body": "正文不许出", "result": "结果正文不许出",
     }])[0]
-    chk("run_id 保持整数且 holder 非闭集降 unknown",
-        run["run_id"] == 11 and run["holder"] == "unknown")
+    chk("run_id/card 引用保持原生类型且 holder 非闭集降 unknown",
+        run["run_id"] == 11 and run["card_id"] == 7
+        and run["depends_on"] == [3] and run["unlocks"] == [8]
+        and run["holder"] == "unknown")
     chk("Run 只出白名单字段,event payload/正文/result 不出",
         set(run) == {"board", "card_id", "run_id", "title", "assignee", "status",
                      "holder", "depends_on", "unlocks", "last_event"}
         and set(run["last_event"]) == {"id", "kind", "created_at"})
+    run_text_id = W.runs([{
+        "board": "b", "card_id": "t_7", "run_id": 12, "title": "t", "assignee": "dev",
+        "status": "ready", "holder": "system", "depends_on": ["t_3"],
+        "unlocks": ["t_8"],
+    }])[0]
+    chk("Run 支持 Hermes 字符串 card id",
+        run_text_id["card_id"] == "t_7"
+        and run_text_id["depends_on"] == ["t_3"]
+        and run_text_id["unlocks"] == ["t_8"])
 
     rec = W.records([{
         "schema_version": 1, "receipt_id": "cmd-1", "type": "change",

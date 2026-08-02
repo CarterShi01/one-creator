@@ -16,7 +16,7 @@
     "no_desc": 0,
     "thin_roles": 6,
     "pending_promote": 18,
-    "pending_suggestions": 26
+    "pending_suggestions": 1
   },
   "resources": [
     {
@@ -2700,7 +2700,7 @@
         "project": "*",
         "tier": 0
       },
-      "does": "OC 工作模式(看板/卡):/work 领卡执行 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡",
+      "does": "OC 工作模式(活的事,两层):/work 领卡执行 · /work new 起草并建 WorkItem(ADR 0084)· /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡",
       "license": null,
       "source": null,
       "note": null,
@@ -4141,212 +4141,15 @@
   ],
   "suggestions": [
     {
-      "id": "prune-team-consult",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "team-consult",
-      "title": "角色 team-consult 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 0 · 激活 0"
-    },
-    {
-      "id": "prune-team-discuss",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "team-discuss",
-      "title": "角色 team-discuss 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 0 · 激活 0"
-    },
-    {
-      "id": "prune-architect",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "architect",
-      "title": "角色 architect 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 13 · 激活 0"
-    },
-    {
-      "id": "prune-frontend",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "frontend",
-      "title": "角色 frontend 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 11 · 激活 0"
-    },
-    {
-      "id": "prune-security",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "security",
-      "title": "角色 security 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 12 · 激活 0"
-    },
-    {
-      "id": "prune-code-reviewer",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "code-reviewer",
-      "title": "角色 code-reviewer 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 9 · 激活 0"
-    },
-    {
-      "id": "prune-devops",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "devops",
-      "title": "角色 devops 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 12 · 激活 0"
-    },
-    {
-      "id": "prune-pm",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "pm",
-      "title": "角色 pm 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 7 · 激活 0"
-    },
-    {
-      "id": "prune-designer",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "designer",
-      "title": "角色 designer 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 13 · 激活 0"
-    },
-    {
-      "id": "prune-data",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "data",
-      "title": "角色 data 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
-    },
-    {
-      "id": "prune-growth",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "growth",
-      "title": "角色 growth 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 4 · 激活 0"
-    },
-    {
-      "id": "prune-marketing-lead",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "marketing-lead",
-      "title": "角色 marketing-lead 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
-    },
-    {
-      "id": "prune-seo",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "seo",
-      "title": "角色 seo 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
-    },
-    {
-      "id": "prune-social-media",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "social-media",
-      "title": "角色 social-media 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 3 · 激活 0"
-    },
-    {
-      "id": "prune-sales",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "sales",
-      "title": "角色 sales 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 4 · 激活 0"
-    },
-    {
-      "id": "prune-finance",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "finance",
-      "title": "角色 finance 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 5 · 激活 0"
-    },
-    {
-      "id": "prune-support",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "support",
-      "title": "角色 support 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 3 · 激活 0"
-    },
-    {
-      "id": "prune-info-interaction-officer",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "info-interaction-officer",
-      "title": "角色 info-interaction-officer 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 3 · 激活 0"
-    },
-    {
-      "id": "prune-ambient-officer",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "ambient-officer",
-      "title": "角色 ambient-officer 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
-    },
-    {
-      "id": "prune-team-builder",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "team-builder",
-      "title": "角色 team-builder 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 8 · 激活 1"
-    },
-    {
-      "id": "prune-workflow-builder",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "workflow-builder",
-      "title": "角色 workflow-builder 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
-    },
-    {
-      "id": "prune-ruthless-vc",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "ruthless-vc",
-      "title": "角色 ruthless-vc 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
-    },
-    {
-      "id": "prune-notebook-gardener",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "notebook-gardener",
-      "title": "角色 notebook-gardener 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
-    },
-    {
-      "id": "prune-notebook-synthesizer",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "notebook-synthesizer",
-      "title": "角色 notebook-synthesizer 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 1 · 激活 0"
-    },
-    {
-      "id": "prune-notebook-editor",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "notebook-editor",
-      "title": "角色 notebook-editor 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 2 · 激活 0"
-    },
-    {
-      "id": "prune-mcp-canary",
-      "source": "prune-report",
-      "kind": "role-dormant",
-      "role": "mcp-canary",
-      "title": "角色 mcp-canary 零派卡 —— 下线候选(降 tier:optional 或删)",
-      "signal": "派卡 0 · 绑定资源 2 · 激活 0"
+      "id": "sug-01",
+      "type": "drift",
+      "priority": "medium",
+      "title": "项目 exposure=public,已出境内容收不回(单向门)",
+      "targets": [
+        "one-creator"
+      ],
+      "reason": "S1-public-exposure: 声明层标记 exposure=public。含义是该项目对外单向暴露,一旦内容出境无法回收。非紧急,但属持续渗漏型风险,应在确认项目定位后决定是收敛为 private 还是接受公开面。注意 one-creator 是核心操作系统本体,公开面需特别审慎。",
+      "handoff": "复制给创始人:确认 one-creator 是否应公开。作为操作系统本体,建议至少将内部 glue/凭证相关子目录标记为 private,仅开源手部分公开。修改声明层由创始人或 *_upsert 路径执行,我不代改。"
     }
   ]
 }

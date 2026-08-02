@@ -108,6 +108,8 @@ def _suggestions():
         data = json.load(open(led, encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return _existing_runtime_field("suggestions")
+    if isinstance(data, dict):
+        data = data.get("suggestions") or data.get("items") or []
     return [e for e in (data if isinstance(data, list) else []) if isinstance(e, dict) and e.get("id")]
 
 

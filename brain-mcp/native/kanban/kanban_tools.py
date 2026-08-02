@@ -564,21 +564,42 @@ def awaiting_hand(board=None, db_path=None, limit=50):
     run_id 做 check_run/signal,不 claim(bridge 已持 run)。"""
     import team_tools as TEAM  # roster-derived,与 dispatcher 的 handoff_roles 同源(hand≠none)
     out = []
+    executor_by_role = {}
+
+    def executor_for(role):
+        if not role:
+            return None
+        if role not in executor_by_role:
+            executor_by_role[role] = TEAM.role_executor(role)
+        return executor_by_role[role]
+
     with _open(board, db_path) as conn:
         for t in kb.list_tasks(conn, status="running", limit=200):
             handoff = (BRIDGE_SKILL in (getattr(t, "skills", None) or [])
-                       or (t.assignee and TEAM.role_executor(t.assignee) is not None))
+                       or (t.assignee and executor_for(t.assignee) is not None))
             if handoff:
                 out.append({"id": t.id, "title": t.title, "assignee": t.assignee,
                             "run_id": getattr(t, "current_run_id", None)})
     return {"board": _label(board, db_path), "count": len(out), "awaiting": out[:limit]}
 
 
+def _skills_from_db(value):
+    if not value:
+        return []
+    try:
+        parsed = json.loads(value)
+    except Exception:
+        return []
+    if isinstance(parsed, list):
+        return [str(item) for item in parsed if item]
+    return []
+
+
 def active_runs(board=None, db_path=None, limit=500):
     """Cockpit 的**只读运行投影源**:活跃卡 + run 租约 + 依赖 + 最近真实事件。
 
-    这不是第二套 Run 状态机。每一项都直接来自 Hermes 的 `tasks` / `task_links` /
-    `task_events`;本函数不建表、不写状态、不解释正文。`holder` 只按结构事实判:
+    只读 Hermes 的 metadata 列,避免 `kb.list_tasks()` 为每块板/每个状态构造完整
+    Task 对象。正文/result/error 不出库,也不在本函数解释。`holder` 只按结构事实判:
 
     - blocked → human(确实需要人给信息/方向)
     - running 且外部手/bridge → external
@@ -589,13 +610,27 @@ def active_runs(board=None, db_path=None, limit=500):
     import team_tools as TEAM
 
     statuses = ("running", "ready", "blocked")
+    maximum = max(1, min(int(limit), 5000))
     out = []
-    with _open(board, db_path) as conn:
-        tasks = []
-        for status in statuses:
-            tasks.extend(kb.list_tasks(conn, status=status, limit=limit))
+    executor_by_role = {}
 
-        task_ids = [int(task.id) for task in tasks[:limit]]
+    def executor_for(role):
+        if not role:
+            return None
+        if role not in executor_by_role:
+            executor_by_role[role] = TEAM.role_executor(role)
+        return executor_by_role[role]
+
+    with _open(board, db_path) as conn:
+        tasks = conn.execute(
+            "SELECT id, title, assignee, status, current_run_id, skills "
+            "FROM tasks WHERE status IN (?,?,?) "
+            "ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'ready' THEN 1 ELSE 2 END, "
+            "priority DESC, created_at ASC LIMIT ?",
+            (*statuses, maximum),
+        ).fetchall()
+
+        task_ids = [row["id"] for row in tasks]
         parents_by_child = {task_id: [] for task_id in task_ids}
         children_by_parent = {task_id: [] for task_id in task_ids}
         event_by_task = {}
@@ -605,39 +640,42 @@ def active_runs(board=None, db_path=None, limit=500):
                     f"SELECT parent_id, child_id FROM task_links "
                     f"WHERE child_id IN ({marks}) ORDER BY child_id, parent_id",
                     task_ids).fetchall():
-                parents_by_child[int(row["child_id"])].append(int(row["parent_id"]))
+                parents_by_child.setdefault(row["child_id"], []).append(row["parent_id"])
             for row in conn.execute(
                     f"SELECT parent_id, child_id FROM task_links "
                     f"WHERE parent_id IN ({marks}) ORDER BY parent_id, child_id",
                     task_ids).fetchall():
-                children_by_parent[int(row["parent_id"])].append(int(row["child_id"]))
+                children_by_parent.setdefault(row["parent_id"], []).append(row["child_id"])
             for row in conn.execute(
                     "SELECT e.id, e.task_id, e.kind, e.created_at FROM task_events e "
                     "JOIN (SELECT task_id, MAX(id) AS id FROM task_events "
                     f"WHERE task_id IN ({marks}) GROUP BY task_id) latest "
                     "ON latest.id=e.id ORDER BY e.task_id",
                     task_ids).fetchall():
-                event_by_task[int(row["task_id"])] = row
+                event_by_task[row["task_id"]] = row
 
-        for task in tasks[:limit]:
-            parents = parents_by_child[int(task.id)]
-            event = event_by_task.get(int(task.id))
-            skills = list(getattr(task, "skills", None) or [])
-            external = (BRIDGE_SKILL in skills
-                        or (task.assignee and TEAM.role_executor(task.assignee) is not None))
-            holder = ("human" if task.status == "blocked" else
-                      "external" if task.status == "running" and external else
+        for task in tasks:
+            task_id = task["id"]
+            parents = parents_by_child.get(task_id, [])
+            event = event_by_task.get(task_id)
+            skills = _skills_from_db(task["skills"])
+            external = False
+            if task["status"] == "running":
+                external = (BRIDGE_SKILL in skills
+                            or executor_for(task["assignee"]) is not None)
+            holder = ("human" if task["status"] == "blocked" else
+                      "external" if task["status"] == "running" and external else
                       "system")
             out.append({
                 "board": _label(board, db_path),
-                "card_id": int(task.id),
-                "run_id": getattr(task, "current_run_id", None),
-                "title": task.title,
-                "assignee": task.assignee,
-                "status": task.status,
+                "card_id": task_id,
+                "run_id": task["current_run_id"],
+                "title": task["title"],
+                "assignee": task["assignee"],
+                "status": task["status"],
                 "holder": holder,
                 "depends_on": parents,
-                "unlocks": children_by_parent[int(task.id)],
+                "unlocks": children_by_parent.get(task_id, []),
                 "last_event": ({"id": int(event["id"]), "kind": event["kind"],
                                 "created_at": event["created_at"]}
                                if event else None),

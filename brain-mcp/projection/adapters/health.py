@@ -41,7 +41,7 @@ def _state_path():
 
 
 def _resources():
-    return _repo.infra_api().resources()
+    return _repo.infra_api().components()
 
 
 def read_state(path=None):
