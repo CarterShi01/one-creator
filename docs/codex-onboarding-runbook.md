@@ -64,7 +64,8 @@ mkdir -p ~/.codex/prompts && printf -- '---\ndescription: OC probe\n---\nSay OC-
 codex   # 交互里敲 / 看菜单有没有 oc-probe;有→回报 CC,升级 emit.command degrade→native(真能敲 /team /work)
 ```
 
-**领卡闭环(交互 TUI 里)**:`work_next(role='dev-codex', board=<slug>)` → `work_context` → 干活(targeted 修复/原型;评审卡用 role='code-reviewer-codex')→ `work_signal(sig='done', result=…)`。首次调 brain-mcp 工具会弹一次审批,选 always allow 即可。
+**领卡闭环(交互 TUI 里)**:`work_next(role='dev-codex', board=<slug>)` → `work_context` → 干活(targeted 修复/原型;评审卡用 role='code-reviewer-codex')→ `work_signal(sig='done', result=…, summary=…)`。首次调 brain-mcp 工具会弹一次审批,选 always allow 即可。
+> `summary` 是**写给下游子卡的交接**(子卡读到的上游信息只有这一段 —— Hermes 刻意不传聊天上下文):写清改了什么、关键决策与理由、留下的约束/坑、下一步从哪接。省了它会回退拿 `result` 顶上;两个都省 → 下游只看到一条"未回传交接"占位符,并记一条告警事件。
 ⚠️ headless `codex exec` 会把 MCP 副作用调用自动判 cancelled,自动化需 `--dangerously-bypass-approvals-and-sandbox`;日常推荐交互 TUI。
 
 ## 3. 验证判据

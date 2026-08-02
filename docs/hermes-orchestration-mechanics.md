@@ -109,6 +109,16 @@ CC 手经 **brain-mcp 工具**读写卡。两个已做的适配(2026-06):
 
 **纪律**:上游 CC 完成时 `work_signal` 必须同时带 `result`+`summary`(桥据此做原生 complete,`result`/`summary` 都透传),否则下游 parent-handoff 是空的(= OC roster worker 纪律已要求的 `kanban_complete(summary, metadata)` —— 后者是脑侧原生 helper 签名,由桥代手调用)。
 
+> ⚠️ **更正(2026-08-02,commit `73de83c`)**:上面这条纪律此前**在签名上不可能满足** —— `work_signal`
+> 根本没有 `summary` 参数(`work_api.py`),`bridge.tick` 也是位置传参调 `complete(result)`、`summary`
+> 恒为 `None`。即:外部执行的卡**永远**走 `handoff_summary = ... else result` 回退,交接被压成一行
+> 字符串;`result` 也缺时更会静默塞 `"done (external hand)"`,下游子卡把这七个字当成上游真实产出读。
+> 现已三处补齐(`signal()` / `work_signal()` / `bridge.tick()`),纪律**才真正可执行**;两者都缺时改为
+> 自描述占位符 + 一条 `handoff:missing` OUTBOX 告警事件(不再静默)。
+> 覆盖见 `brain-mcp/tests/selftest_handoff_chain.py`(此前 `selftest_worker_context` 绕过了
+> work_signal→bridge 这条路、断言还用 `or` 分辨不出落的是哪个字段;`selftest_bridge` 则只断言
+> `active_runs` 投影,不看子卡 context —— 交集是盲区)。
+
 ## 6. 对 OC 的设计启示
 
 - **多级团队(cto→leader→dev)用看板 orchestrator 链**,天然支持、信息流自动;**别用 delegate_task 搭组织树**(深度钳死、非具名)。

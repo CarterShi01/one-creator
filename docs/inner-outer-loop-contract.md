@@ -48,7 +48,9 @@ work_next(executor)          # 2. 认领 ready→running,**拿到 run_id**(你�
    │   有跨界发现?work_report(card, 'discovery', crosses=…, suggest_role=…, run_id=run_id)
    └───────────────────────┘
    ↓
-work_signal(card, result, expected_run_id=run_id)   # 3. 带 run_id;过期则被守卫弹回(stale)。桥据此做原生 complete
+work_signal(card, result, summary, expected_run_id=run_id)   # 3. 带 run_id;过期则被守卫弹回(stale)。桥据此做原生 complete
+#   result  = 一行交付结论(PR/产出),给人扫看板
+#   summary = 写给下游子卡的交接 —— 子卡读到的上游信息**只有这一段**,别写"做完了"
 ```
 
 **为什么带 run_id**:计划在飞时会变。你认领拿到的 `run_id`,在 `work_signal`/`work_report`/`work_alive` 全程带着。一旦这张卡被 **cancel/改计划/reclaim**,run 关闭——你的完成信号会被 Hermes 的 run-id 守卫**原子弹回**(board 不会记入过期工作),你的 `work_alive` 会返回 `alive=False`(该停手了)。**这就是异步外包的一致性,接的是 Hermes 已解的机制。**
