@@ -124,6 +124,32 @@ BOARD_INTENTS = frozenset({
 })
 BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 
+# ── 定时任务面(cron)——「系统在我不看的时候自己在干什么」──────────────────────
+#
+# 真相源在 hermes-agent 的 `cron.jobs`,与 webui 平级消费。此前 OC 只有只读投影
+# (`projection/adapters/cron.py` → 快照),要改 job 得回 tailnet 内的 Hermes WebUI;
+# 这一面把读写都收进座舱。
+#
+# ⚠️ **风险要写明,别让后人以为这里天然安全。** ADR 0082 §4 把 cron 判为
+# 「定时直接触发、无人在环」,并给了前置:job payload 锁成模板闭集、不开自由文本。
+# `cron_create` / `cron_update` 带自由 `prompt`,**尚未满足那条前置** —— 这是一个
+# 知情的取舍,不是疏忽。缓解靠三条,少一条都不成立:
+#   ① **永不进 `BOT_SURFACE`**(见下)—— 这是最要紧的一条;
+#   ② 只在 `COCKPIT_ONLY`,即 founder + cockpit role + `OC_COCKPIT_PRINCIPALS` 三重闸;
+#   ③ Panel 侧还有闭集校验 + 未知键拒绝 + partner 一律 403。
+#
+# **为什么 cron 一个都不给 Bot:** Bot 是 LLM。让 LLM 能创建"定时、无人在环执行的
+# 自由文本 prompt",等于把一次性的注入面变成**自复制**的 —— 注入成功一次,就能留下
+# 一个每天自己再跑一遍的后门。看板四动作能进 Bot 面(ADR 0083)是因为它们改的是
+# **既有卡的状态**,而 cron 写的是**未来要执行的指令**,风险等级根本不同。
+# **没有 `cron_list`**,是刻意的:job 列表已经在快照里(`snapshot["cron"]`,
+# 经 `projection/adapters/cron.py` + `egress.cron_jobs`)。再开一个列表工具 = 同一份数据
+# 两个出口,迟早显示不一致。本面只补快照**故意不出**的那些:正文、运行历史、写动作。
+CRON_READ = frozenset({"cron_get", "cron_runs", "cron_run_output", "cron_status"})
+CRON_WRITE = frozenset({"cron_create", "cron_update", "cron_delete",
+                        "cron_pause", "cron_resume", "cron_run_now"})
+CRON_INTENTS = CRON_READ | CRON_WRITE
+
 # ── Notebook 面(docs/design/action-plane.md §8)──────────────────────────────
 #
 # notebook 不是第六个域,是**横切在五域上的一层先验**:cockpit 的其它面全是"当下与应然"
@@ -142,9 +168,9 @@ BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
                | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES | BOT_NOTEBOOK)
 
-# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
+# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
-                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS)
+                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

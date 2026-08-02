@@ -6,9 +6,13 @@
 回答的问题是「**系统在我不看的时候自己在干什么**」:哪些 job 在排期、下次何时跑、
 上次跑成什么样。这是创始人必须看得见的产能事实,却是 Cockpit 目前完全没有的一块。
 
-★ 本模块【只读】,**永不写**。写 cron = 改「定时、无人在环地喂给 agent 的指令」——
-按 ADR 0082 §4 的判据那是**私域不可控面**,不进公网面。要改 job 去 tailnet 内的 Hermes。
-正文(prompt/script)的过滤在 `gate/egress.py::cron_job` 做(构造式白名单)。
+★ 本模块【只读】,**永不写** —— 投影层的职责就是投影,写动作不该藏在这里。
+`selftest_projection_board.py` 静态守着这条(本文件里出现 create/update/delete/run_job 即红)。
+
+座舱的 cron 读写面在别处:`native/cron/cron_tools.py` + `intent/cockpit/cron_api.py`,
+经 `CRON_INTENTS` 闸门、founder 座舱专属。正文(prompt/script)的过滤仍在
+`gate/egress.py::cron_job` 做(构造式白名单)—— **快照永远只有元数据**,
+正文只从按需详情出(同 ADR 0083 的 `kanban_card`)。
 """
 import _repo
 

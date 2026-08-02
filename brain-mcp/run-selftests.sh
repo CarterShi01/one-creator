@@ -42,6 +42,7 @@ else
   VENDOR_FREE+=(selftest_context_read selftest_handbook)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
                 selftest_workitems_projection)
+  VENDOR_FREE+=(selftest_cron)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

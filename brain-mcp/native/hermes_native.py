@@ -43,8 +43,14 @@ def cron_jobs():
 
     与 `kb()` 同一条纪律(ADR 0033):Hermes 侧的 import 站点全收进本模块,上游一改只修这一处。
     cron 的 authority 与看板一样在 **hermes-agent**(webui 也是 `from cron.jobs import list_jobs`
-    读同一份),OC 只读投影,**永不写** —— 写 cron = 改「无人在环的定时指令」,
-    按 ADR 0082 §4 那是私域不可控面,不开放。
+    读同一份)—— OC 与 webui 是两个**平级消费者**,不是主从。
+
+    ⚠️ 本函数返回的模块**带写能力**(`create_job`/`update_job`/`remove_job`/…)。
+    分工是刻意的,别弄混:
+      · `projection/adapters/cron.py` —— 只读投影,进快照,**永不调写函数**(selftest 守着);
+      · `native/cron/cron_tools.py`   —— 座舱的读写面,经 `CRON_INTENTS` 闸门,founder 座舱专属。
+    正文(prompt/script)**永不进快照**(`gate/egress.py::cron_job` 只出 `has_prompt`/`has_script`),
+    只在按需详情里出 —— 与 ADR 0083 的 `kanban_card` 同一条「正文唯一出口」纪律。
 
     裸 host 无 hermes → 抛 ImportError,由 `probe()` 兜成 `sources.cron.ok=false`。
     """
@@ -53,3 +59,25 @@ def cron_jobs():
         from cron import jobs as _m  # ← 唯一直 import cron.jobs 处
         _CRON = _m
     return _CRON
+
+
+_CRON_SCHED = None
+
+
+def cron_scheduler():
+    """惰性 + 缓存返回 Hermes 的 `cron.scheduler`(全 OC 唯一一处直 import)。
+
+    只为 `run_job`(座舱的「立即运行」)。**刻意不碰**它的私有符号
+    (`_deliver_result` / `SILENT_MARKER` / `_KNOWN_DELIVERY_PLATFORMS`)—— ADR 0033 的整个论点
+    就是"别耦合上游的私有面",那些下划线开头的东西上游改起来不会通知任何人。
+
+    由此有一条**必须让用户知道**的行为差异:座舱手动触发的 run 会存输出、会回写 last_run,
+    但**不投递**到飞书/Telegram 等渠道(投递逻辑在那些私有符号里)。定时触发的照旧投递。
+
+    裸 host 无 hermes → 抛 ImportError,由调用方兜成 `cron-runtime-unavailable`。
+    """
+    global _CRON_SCHED
+    if _CRON_SCHED is None:
+        from cron import scheduler as _m  # ← 唯一直 import cron.scheduler 处
+        _CRON_SCHED = _m
+    return _CRON_SCHED

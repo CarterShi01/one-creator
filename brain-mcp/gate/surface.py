@@ -76,7 +76,9 @@ def selftest():
             if must not in s:
                 errs.append(f"契约 #1:{role} 手面缺 {must}")
         for forbidden in ("team_commit", "kanban_complete", "memory_write",
-                  "record_append", "record_list"):
+                  "record_append", "record_list",
+                  # cron 写面:定时、无人在环触发的 agent 指令。手面绝不该碰。
+                  "cron_create", "cron_update", "cron_run_now"):
             if forbidden in s:
                 errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
     # 2) cockpit + 授权 principal = COCKPIT_SURFACE
@@ -96,10 +98,16 @@ def selftest():
     # 看板面已经开了一道口,靠遗忘来守边界不行了。
     # session_* 同理:会话是**人**在管的东西,让 bot 的 LLM 能列/删你的历史没有任何好处,
     # 只多一个攻击面。它不是一条 L0 能力,不该出现在任何 manifest 里。
+    #
+    # ★ cron 同理,而且更硬:Bot 是 LLM,给它 `cron_create` = 让注入面**自复制**
+    # (注入成功一次就留下一个每天自己再跑的后门)。看板四动作改的是既有卡的状态,
+    # cron 写的是**未来要执行的指令** —— 不是同一档风险,别拿前者的先例给后者背书。
     forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list", "workitem_get",
                      "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel",
                      "session_create", "session_list", "session_get",
-                     "session_append_turn", "session_delete"}
+                     "session_append_turn", "session_delete",
+                     "cron_create", "cron_update", "cron_delete", "cron_pause", "cron_resume",
+                     "cron_run_now", "cron_get", "cron_runs", "cron_run_output", "cron_status"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)

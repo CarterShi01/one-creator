@@ -51,6 +51,16 @@ CONTRACT_PARAMS = {
 }
 PATCH_SYMBOLS = ["_default_spawn", "_handoff_worker_argv"]  # ADR 0033 步④:infra/build/patches/0001
 
+# cron 面(座舱定时任务读写 + 只读投影共用同一个上游模块)。同 kanban_db:上游 rename 即红,
+# 不再等到创始人在座舱点「暂停」时才发现 `pause_job` 没了。
+CRON_SYMBOLS = ["list_jobs", "get_job", "create_job", "update_job", "remove_job",
+                "pause_job", "resume_job", "mark_job_run", "save_job_output", "OUTPUT_DIR"]
+CRON_PARAMS = {
+    "create_job": ["prompt", "schedule", "name", "deliver", "skills", "model", "provider"],
+    "pause_job": ["reason"],
+}
+CRON_SCHED_SYMBOLS = ["run_job"]   # 刻意只依赖这一个公开符号(私有投递面不耦合)
+
 # ── 静态档:反腐层单一站点 + 去脆耦合不变量 ────────────────────────────────────────
 # production 模块(排除 selftest_* 与反腐层自身);+ 被 ADR 0033 降耦的 team 侧文件。
 # restructure: production .py 已分语义子目录,递归收集(排除 selftest_*、反腐层自身、引导、tests/)
@@ -92,6 +102,22 @@ _hn = _src(_hn_path)
 _hn_imports = sum(1 for ln in _hn.splitlines() if ln.strip().startswith("from hermes_cli import kanban_db"))
 check("hermes_native.py 持有唯一的 from hermes_cli import kanban_db(其余全经它)",
       _hn_imports == 1, f"实际 import 行数={_hn_imports}")
+
+# ── cron 单一 import 站点 ──────────────────────────────────────────────────────
+# 此前**没有**这条:cron 只有只读投影时,唯一的调用点就在 adapter 里,靠"只有一处"隐式成立。
+# 现在座舱有了读写面(native/cron/ + intent/cockpit/cron_api.py),调用点变多 ——
+# 靠遗忘来守单门不行了,和 gate/surface.py 里那条 claim/sweep 的教训一模一样。
+_cron_offenders = [os.path.basename(p) for p in _PROD
+                   if re.search(r"^\s*(from\s+cron\s+import|import\s+cron\.(jobs|scheduler))",
+                                _src(p), re.M)]
+check("反腐层是 cron.jobs/scheduler 唯一 import 站点(production 全经 hermes_native)",
+      not _cron_offenders,
+      ("直 import 的:" + ", ".join(_cron_offenders)) if _cron_offenders else "仅 hermes_native")
+
+_hn_cron = sum(1 for ln in _hn.splitlines()
+               if ln.strip().startswith(("from cron import jobs", "from cron import scheduler")))
+check("hermes_native.py 持有唯一的 cron.jobs + cron.scheduler import(恰好 2 行)",
+      _hn_cron == 2, f"实际 import 行数={_hn_cron}")
 
 # P6 binding saga: OC adapter may only reach Hermes through kanban_tools, whose
 # marker create/lookup surface is statically present even on vendor-free CI.
@@ -147,6 +173,31 @@ if kb is not None:
               f"run_id={run_id} alive={alive} guarded={guarded} ok={ok} done={done}")
     except Exception as e:  # noqa: BLE001
         check("事务冒烟:claim→run-id 守卫→complete 全对", False, f"异常:{e}")
+
+    # cron 契约:符号 + 关键参数名。**不做写冒烟** —— 建一个真 job 会被调度器捡走真的去跑,
+    # 那是自测里唯一一件会花钱、且会在创始人的投递渠道里冒出来的事。读契约足够挡住 rename。
+    try:
+        cj = hermes_native.cron_jobs()
+        cron_missing = [s for s in CRON_SYMBOLS if not hasattr(cj, s)]
+        check(f"cron.jobs 契约 {len(CRON_SYMBOLS)} 符号全在",
+              not cron_missing, ("缺:" + ", ".join(cron_missing)) if cron_missing else "全在")
+        cron_drift = []
+        for fn, params in CRON_PARAMS.items():
+            if not hasattr(cj, fn):
+                cron_drift.append(f"{fn}(缺)")
+                continue
+            have = set(inspect.signature(getattr(cj, fn)).parameters)
+            miss = [p for p in params if p not in have]
+            if miss:
+                cron_drift.append(f"{fn} 缺参 {miss}")
+        check("cron.jobs 关键参数名匹配契约", not cron_drift,
+              ("漂移:" + " · ".join(cron_drift)) if cron_drift else "签名稳")
+        cs = hermes_native.cron_scheduler()
+        sched_missing = [s for s in CRON_SCHED_SYMBOLS if not hasattr(cs, s)]
+        check("cron.scheduler 契约(只依赖公开的 run_job)",
+              not sched_missing, ("缺:" + ", ".join(sched_missing)) if sched_missing else "全在")
+    except Exception as e:  # noqa: BLE001
+        check("cron.jobs / cron.scheduler 契约", False, f"异常:{e}")
 
 # ── CLI 契约(hermes chat 在 PATH 才跑):给 ADR 0033 步② 新公开依赖兜底 ─────────────
 _hermes = shutil.which("hermes") is not None

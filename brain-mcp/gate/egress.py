@@ -352,10 +352,11 @@ def card_graphs(raw, limit=500):
 #
 # ★★ 构造式白名单在这里承的是**安全**职责,不只是整洁:
 #   cron job 的 `prompt` / `script` 是**自由文本**,而它们**定时、无人在环地**成为
-#   agent 的指令 —— 按 ADR 0082 §4 的判据,那两个字段属于**私域不可控面**。
-#   把它们投进快照 = 把 agent 指令搬到公网面前,既泄漏意图也给了 injection 的靶子。
+#   agent 的指令。快照是**常驻的**、每个 cockpit 消费者都拿得到 —— 把正文投进来
+#   等于让一份 agent 指令长驻在公网面板的内存里,既泄漏意图也给了 injection 的靶子。
 #   所以这里只出**存在性**(`has_prompt` / `has_script`)与调度事实,正文一个字不出。
-#   想看正文 → 去 tailnet 内的 Hermes。
+#   想看正文 → 走按需详情(`cron_get`,founder 座舱专属),那是正文的唯一出口,
+#   与 ADR 0083 的 `kanban_card` 同一条纪律。
 #
 # 同理不出:`workdir`(私域绝对路径)· `toast_notifications`(webui 的 UI 偏好,与座舱无关)。
 CRON_STATE = frozenset(("idle", "running", "disabled", "error", "unknown"))
@@ -574,6 +575,10 @@ RECORD_OUTCOME = frozenset(("answered", "degraded", "applied", "staged", "comple
 RECORD_REF_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
                                 "infra", "message", "snapshot", "profile", "intent", "kanban",
                                 "repo", "brain-mcp", "records", "workitem",
+                                # cron 写动作的回执指向 `cron://<job_id>`。少这一项,
+                                # `_record_ref` 会**静默丢掉**那个 ref —— 回执照样落库,
+                                # 只是 targets 空了,而空 targets 的审计条目没人会去查。
+                                "cron",
                                 "artifact", "https"))
 
 

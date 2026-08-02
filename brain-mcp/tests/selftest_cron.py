@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""selftest_cron — 定时任务面的纯函数门(vendor-free,裸 CI 也跑)。
+
+守的是**不需要 Hermes 在场就能守**的那部分,也正是最容易出事的那部分:
+
+  1. 路径穿越:`job_id` / `filename` 的白名单闸(读运行输出会拼路径)。
+  2. 构造式白名单:详情投影**只出 pick 的字段** —— `workdir`(私域绝对路径)、
+     `toast_notifications`(webui 的 UI 偏好)不 pick 就出不去。
+  3. usage 解析:纯 `str → dict`,移植自 webui,行为必须对齐。
+  4. 可改字段闭集:座舱不该能改调度器拥有的字段(`id` / `last_run_at` / …)。
+  5. 面归属:cron 一个工具都不进 Bot 面 —— 见 `gate/persona.py` 的理由。
+
+跑真 job 的路径(`cron_runner`)**不在这里测**:那会真的调模型、真的花钱、
+还可能往创始人的投递渠道里冒东西。那部分靠 `selftest_hermes_contract` 的符号契约兜。
+
+Run:  python3 brain-mcp/tests/selftest_cron.py
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BRAIN = os.path.dirname(HERE)
+sys.path.insert(0, BRAIN)
+import _paths  # noqa: F401,E402
+
+import cron_tools  # noqa: E402
+import persona as P  # noqa: E402
+from cron_errors import CronInvalid  # noqa: E402
+
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+def rejects(fn, *args):
+    try:
+        fn(*args)
+    except CronInvalid:
+        return True
+    except Exception:
+        return False
+    return False
+
+
+# ── 1. job_id 闸 ──────────────────────────────────────────────────────────────
+BAD_IDS = ["", "  ", ".", "..", "../other", "..\\other", "a/b", "a\\b",
+           "/abs", "%2e%2e", "x" * 65, None]
+check("job_id 拒绝穿越/空/超长", all(rejects(cron_tools.check_job_id, v) for v in BAD_IDS),
+      str([v for v in BAD_IDS if not rejects(cron_tools.check_job_id, v)]))
+check("job_id 接受正常 12 位 hex 与常见形状",
+      all(cron_tools.check_job_id(v) == v for v in
+          ["a1b2c3d4e5f6", "daily-digest", "job_1.v2", "A-9"]))
+
+# ── 2. 运行文件名闸 ───────────────────────────────────────────────────────────
+BAD_NAMES = ["", "x.txt", "../a.md", "a/b.md", ".md", "sub/../../x.md", "x" * 130 + ".md", None]
+check("filename 拒绝非 .md / 穿越 / 空",
+      all(rejects(cron_tools._run_path, "job1", n) for n in BAD_NAMES),
+      str([n for n in BAD_NAMES if not rejects(cron_tools._run_path, "job1", n)]))
+# 正常名不该抛(文件不存在是后面的事,这里只验闸)
+try:
+    path = cron_tools._run_path("job1", "2026-08-02_09-00-00.md")
+    shaped = path.endswith(os.path.join("job1", "2026-08-02_09-00-00.md"))
+except Exception as caught:  # noqa: BLE001
+    shaped = False
+    path = f"raised {caught!r}"
+check("filename 接受正常 <timestamp>.md 且落在 job 目录下", shaped, str(path))
+
+# ── 3. 构造式白名单:详情投影 ─────────────────────────────────────────────────
+DIRTY = {
+    "id": "j1", "name": "n", "schedule": "0 9 * * *", "enabled": True,
+    "prompt": "body text", "script": "/opt/x.sh",
+    # ↓ 全都不该出境
+    "workdir": "/home/founder/private/secret-project",
+    "toast_notifications": False,
+    "repeat": {"times": None, "completed": 3},
+    "internal_token": "sk-should-never-leave",
+}
+shape = cron_tools.shape_detail(DIRTY)
+LEAK = ("workdir", "toast_notifications", "internal_token", "repeat")
+check("详情投影是构造式白名单:未 pick 的字段一个都不出",
+      not [k for k in LEAK if k in shape], str([k for k in LEAK if k in shape]))
+check("详情投影**出**正文(prompt/script)—— 这是正文的唯一出口",
+      shape.get("prompt") == "body text" and shape.get("script") == "/opt/x.sh")
+check("详情投影字段集恰好等于声明的那些",
+      set(shape) == {"id", "name", "schedule", "schedule_display", "enabled", "state",
+                     "next_run_at", "last_run_at", "last_status", "last_error", "profile",
+                     "model", "provider", "deliver", "skills", "no_agent", "prompt", "script"},
+      str(sorted(shape)))
+check("空 dict 不炸,且正文为 None(不是空串)",
+      cron_tools.shape_detail({})["prompt"] is None)
+
+# ── 4. 可改字段闭集 ───────────────────────────────────────────────────────────
+FROZEN = ("id", "last_run_at", "last_status", "next_run_at", "state", "repeat")
+check("UPDATABLE 不含调度器拥有的字段",
+      not [k for k in FROZEN if k in cron_tools.UPDATABLE],
+      str([k for k in FROZEN if k in cron_tools.UPDATABLE]))
+check("UPDATABLE 含表单实际要改的字段",
+      {"name", "prompt", "schedule", "deliver", "model", "provider", "enabled"} <= cron_tools.UPDATABLE)
+
+# ── 5. usage 解析(移植自 webui,行为对齐)───────────────────────────────────────
+SAMPLE = """**Model:** claude-opus-4
+**Provider:** anthropic
+**Estimated cost:** $0.0123
+**Duration:** 12.5s
+**Tokens:** 12,000 input / 3,400 output
+
+## Response
+真正的正文在这里。
+第二行。
+"""
+u = cron_tools.usage_metadata(SAMPLE)
+check("usage:model/provider 解析", u.get("model") == "claude-opus-4" and u.get("provider") == "anthropic", str(u))
+check("usage:成本/时长解析", u.get("estimated_cost_usd") == 0.0123 and u.get("duration_seconds") == 12.5, str(u))
+check("usage:token 含千分位逗号仍解析,total 由 in+out 推出",
+      u.get("input_tokens") == 12000 and u.get("output_tokens") == 3400 and u.get("total_tokens") == 15400, str(u))
+check("usage:解析不出就**不出这个键**(不填 0 冒充已知)",
+      cron_tools.usage_metadata("没有任何 front-matter") == {})
+check("usage:只读 ## Response 之前的部分(正文里的假 front-matter 不算)",
+      "model" not in cron_tools.usage_metadata("## Response\n**Model:** fake-model"))
+
+check("snippet:取 ## Response 之后的正文", cron_tools.snippet(SAMPLE).startswith("真正的正文在这里"))
+check("snippet:空正文 → (empty),不是空串", cron_tools.snippet("## Response\n   \n") == "(empty)")
+check("snippet:无 Response 标记则返回全文(有截断)", cron_tools.snippet("裸文本", 100) == "裸文本")
+check("snippet:按 limit 截断", len(cron_tools.snippet("## Response\n" + "x" * 900)) == 600)
+
+# ── 6. 面归属 ────────────────────────────────────────────────────────────────
+check("cron 一个工具都不进 Bot 面(LLM 不得创建定时 prompt)",
+      set(P.CRON_INTENTS).isdisjoint(P.BOT_SURFACE))
+check("cron 一个工具都不进手面(ADR 0011 失明)",
+      set(P.CRON_INTENTS).isdisjoint(P.HAND_SURFACE))
+check("cron 全在座舱面", set(P.CRON_INTENTS) <= set(P.COCKPIT_SURFACE))
+
+# ── 7. 反腐层纪律 ─────────────────────────────────────────────────────────────
+src = open(os.path.join(BRAIN, "native", "cron", "cron_tools.py"), encoding="utf-8").read()
+check("cron_tools.py 不直 import cron(全经 hermes_native)",
+      "from cron import" not in src and "import cron." not in src)
+runner_src = open(os.path.join(BRAIN, "native", "cron", "cron_runner.py"), encoding="utf-8").read()
+check("cron_runner.py 不直 import cron(全经 hermes_native)",
+      "from cron import" not in runner_src and "import cron." not in runner_src)
+
+_ok, _n = sum(results), len(results)
+print(f"\n== {_ok}/{_n} checks passed ==")
+if _ok != _n:
+    sys.exit(1)
+print("✅ cron 面:路径穿越闸 + 构造式白名单(正文出、workdir 不出)+ usage 解析 + 面归属(永不进 Bot)。")

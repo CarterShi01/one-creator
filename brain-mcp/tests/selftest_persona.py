@@ -45,6 +45,8 @@ def main():
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
     CONSULT, RECORDS, CONTEXT = set(P.CONSULT), set(P.RECORDS), set(P.CONTEXT)
     NOTEBOOK_W = set(P.NOTEBOOK_WRITE)
+    SESSIONS = set(P.SESSIONS)
+    CRON = set(P.CRON_INTENTS)
     BOT = set(P.BOT_SURFACE)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
@@ -86,7 +88,16 @@ def main():
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
-                  | NOTEBOOK_W)
+                  | NOTEBOOK_W | SESSIONS | CRON)
+    # ★ cron 是**唯一**一个既能写、又一个工具都不进 Bot 面的能力域。这条断言就是那个决定的守卫:
+    # Bot 是 LLM,给它建定时 prompt 的能力 = 让注入面**自复制**(注入成功一次 → 留下一个
+    # 每天自己再跑一遍的后门)。看板四动作能进 Bot 面(ADR 0083)改的是**既有卡的状态**;
+    # cron 写的是**未来要执行的指令** —— 不是同一档风险,别拿前者的先例给后者背书。
+    check("cron 全面 cockpit-only:一个都不进 Bot 面 / 手面",
+          CRON == set(P.CRON_READ) | set(P.CRON_WRITE)
+          and CRON.isdisjoint(BOT) and CRON.isdisjoint(HAND) and CRON <= COCK,
+          str(sorted(CRON & (BOT | HAND))))
+    check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041;

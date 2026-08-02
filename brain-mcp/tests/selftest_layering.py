@@ -82,6 +82,18 @@ check("降级原语的 @mcp.tool def 在 cockpit_api.py",
 records_src = _read("records_api.py")
 check("Records 工具的 @mcp.tool def 只在 records_api.py",
     all(re.search(rf"def\s+{name}\b", records_src) for name in RECORDS))
+# ── 3b. cron 面:声明↔实现不漂移,且写面不外溢 ──────────────────────────────────
+CRON = set(P.CRON_INTENTS)
+cron_src = _read("cron_api.py")
+check("CRON_INTENTS 的每个工具都在 cron_api.py 里真实定义",
+      all(re.search(rf"async def {name}\b", cron_src) for name in CRON),
+      str(sorted(n for n in CRON if not re.search(rf"async def {n}\b", cron_src))))
+check("cron 面 ∩ 手面 == ∅(定时指令绝不进失明手面)", CRON.isdisjoint(HAND))
+check("cron 面 ∩ Bot 面 == ∅(LLM 不得创建定时 prompt —— 注入面自复制)", CRON.isdisjoint(BOT))
+# `cron_runner` 是全 brain-mcp 唯一会触发模型的 native 模块(破 ADR 0002 Zone-0 纪律的
+# 知情例外)。把它单独关在一个文件里,正是为了让 `cron_tools` 那条纪律仍然逐字为真。
+check("cron_tools.py 不触发运行(模型调用只在 cron_runner.py)",
+      "run_job(" not in _read("cron_tools.py"))
 
 # FastMCP 在 decoration 时读取 __name__。用零依赖 probe 钉住声明/profile 的真实 wire 名，
 # 避免本机缺 mcp 时把 `*_tool` 注册漂移静默 SKIP。
@@ -118,6 +130,7 @@ ADAPTERS = {
     "records_api.py": ["records_tools"],
     "sessions_api.py": ["session_tools"],
     "workitem_api.py": ["workitem_service"],
+    "cron_api.py": ["cron_tools", "cron_runner"],
 }
 for mod, adapters in ADAPTERS.items():
     src = _read(mod)
@@ -203,7 +216,7 @@ try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
-    import workitem_api  # noqa: E402
+    import workitem_api, cron_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -240,6 +253,8 @@ try:
             cockpit_api.register(m, io=_io, persona=persona_val, tools=P.BOT_PRIMITIVES)
         if P.BOT_RECORDS & surf:
             records_api.register(m, io=_io, persona=persona_val, tools=P.RECORDS & surf)
+        if P.CRON_INTENTS & surf:      # 与 server.py 同形(`&` 而非 `<=`)
+            cron_api.register(m, io=_io, persona=persona_val, tools=P.CRON_INTENTS & surf)
         tm = getattr(m, "_tool_manager", None)
         names = None
         if tm is not None:

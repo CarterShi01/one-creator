@@ -10,6 +10,7 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 for _sub in ("", "gate", "intent/serve", "intent/control", "intent/cockpit", "intent/consult",
              "native", "native/kanban", "native/team", "native/memory", "native/notebook",
              "native/records", "native/context", "native/workitem", "native/sessions",
+             "native/cron",
              "projection", "projection/adapters",
              "bridge/dispatch", "bridge/sourcing", "bridge/housekeeping", "registry", "serve"):
     _p = os.path.join(_ROOT, _sub)
