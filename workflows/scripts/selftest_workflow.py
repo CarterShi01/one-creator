@@ -71,7 +71,7 @@ bad_skill = {"name": "t", "version": 1,
 e, _ = W.validate_workflow(bad_skill, ROLES, SKILLS)
 check("validate 抓 skill∉已声明", any("已声明能力" in x for x in e), str(e))
 
-cycle = {"name": "t", "version": 1, "tasks": [
+cycle = {"name": "t", "version": 1, "project_ref": "project://one-creator", "tasks": [
     {"id": "a", "role": "dev", "prompt": "p", "parents": ["b"]},
     {"id": "b", "role": "dev", "prompt": "p", "parents": ["a"]},
 ]}
@@ -120,13 +120,14 @@ runtime = WorkItemService(WorkItemStore(root=workitem_root), authority_provider=
                           kanban=K)
 out = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
 ids = out["tasks"]
+actual_board = out["workitem"]["runtime"]["board_ref"][len("kanban://"):]
 check("instantiate 建出 1 WorkItem root + 5 Cards", len(ids) == 5 and out["root"], str(out))
 again = W.instantiate(wf, board="one-creator", run_id="rtest", workitems=runtime)
 check("同 run-id 重试复用 WorkItem/root graph",
       again["deduped"] and again["root"] == out["root"] and again["tasks"] == ids,
       str(again))
 
-with kb.connect_closing(board=None) as conn:
+with kb.connect_closing(board=actual_board) as conn:
     check("WorkItem root=todo(等待整图后唤醒)",
           st(conn, out["root"]) == "todo", st(conn, out["root"]))
     # 渲染:body 应替换了 {{topic}}
@@ -156,7 +157,7 @@ with kb.connect_closing(board=None) as conn:
     check("gate 有 sticky blocked 事件", kb._has_sticky_block(conn, ids["review"]), "")
 
 # ── ③ HITL 人闸 sticky 性 + 完整放行流 ─────────────────────────────────────
-with kb.connect_closing(board=None) as conn:
+with kb.connect_closing(board=actual_board) as conn:
     # 完成 research+aux → recompute → draft 放行;完成 draft → review 的父全 done
     kb.complete_task(conn, ids["research"], summary="done")
     kb.complete_task(conn, ids["aux"], summary="done")
@@ -181,7 +182,7 @@ with kb.connect_closing(board=None) as conn:
     kb.recompute_ready(conn, failure_limit=3)
     check("全图 done → WorkItem root 唤醒 ready", st(conn, out["root"]) == "ready", st(conn, out["root"]))
 
-graph = K.subgraph(out["root"], board="one-creator")
+graph = K.subgraph(out["root"], board=actual_board)
 check("WorkItem dependency closure 包含 root + 全部模板 Cards",
       len(graph.get("cards") or []) == 6
       and {card["id"] for card in graph["cards"]} == set(ids.values()) | {out["root"]}, str(graph))

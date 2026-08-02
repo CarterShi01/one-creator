@@ -32,6 +32,7 @@ services:
     command: gateway run
     environment:
       - HERMES_HOME=/home/hermes/.hermes
+      - OC_HERMES_SRC=/opt/hermes
       # BUG-6/signal-deadlock 修:gateway(dispatcher+bridge)是最重的看板写者,之前漏配
       # busy_timeout → 跑 120s DEFAULT,持写锁时把 brain-mcp 的 signal 挂满 120s。补齐到 20s(对齐
       # brain-mcp 两实例),写争用最坏挂 ~20s 而非 2min。(e2e CC18 signal 死锁的根因,2026-06-15)
@@ -108,6 +109,7 @@ services:
       - ./.oc:/one-creator/.oc:ro
       # team-as-code:build.sh + souls/roster/skills/source(内容源)→ team/build.sh 在容器内可跑
       - ./team:/one-creator/team
+      - ./context:/one-creator/context:ro         # WorkItem/Workflow runtime reads the Context public API
       - ./workitem:/one-creator/workitem:ro       # Workflow cron 创建 WorkItem/root graph
       # workflows(ADR 0019):workflow.py 引擎 + *.yaml 模板 → cron(--no-agent)在本容器实例化 DAG 须可见
       - ./workflows:/one-creator/workflows:ro

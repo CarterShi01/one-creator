@@ -358,8 +358,9 @@ def instantiate(wf, *, board=None, project_ref=None, overrides=None, run_id=None
         "principal://workflow", request_id)
     manifest = created["workitem"]
     actual_board = manifest["runtime"]["board_ref"][len("kanban://"):]
-    if board and board != actual_board:
-        raise ValueError("board must match the WorkItem Project board")
+    project_board = effective_project[len("project://"):] if effective_project.startswith("project://") else None
+    if board and board not in {actual_board, project_board}:
+        raise ValueError("board must match the WorkItem board or Project board")
     workitem_ref = "workitem://%s/%s" % (
         manifest["project_ref"][len("project://"):], manifest["id"])
     root_id = manifest["runtime"]["root_card_ref"].rsplit("/", 1)[1]
