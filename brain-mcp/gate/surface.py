@@ -94,8 +94,12 @@ def selftest():
     #   · sweep 是家务原语,不是工作面。
     # claim 原本不在本集里(靠“没加进去”隐式挡住),现在**显式写进来** ——
     # 看板面已经开了一道口,靠遗忘来守边界不行了。
+    # session_* 同理:会话是**人**在管的东西,让 bot 的 LLM 能列/删你的历史没有任何好处,
+    # 只多一个攻击面。它不是一条 L0 能力,不该出现在任何 manifest 里。
     forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list", "workitem_get",
-                     "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"}
+                     "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel",
+                     "session_create", "session_list", "session_get",
+                     "session_append_turn", "session_delete"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)

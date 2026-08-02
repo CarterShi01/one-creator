@@ -97,6 +97,14 @@ CONSULT = frozenset({"profile_ask"})
 RECORDS = frozenset({"record_append", "record_list"})
 BOT_RECORDS = frozenset({"record_append"})
 
+# Cockpit L2 会话索引(action-plane §3/§5.4):只存索引与每轮问题原文,不存答案正文。
+# ★ 刻意**不进 BOT_SURFACE** —— 会话是人在管的东西;让 bot 的 LLM 能删你的历史
+#   没有任何好处,只多一个攻击面。权限只在 L0,而"管理会话"不是一条 L0 能力。
+SESSIONS = frozenset({
+    "session_create", "session_list", "session_get",
+    "session_append_turn", "session_delete",
+})
+
 # 动态正文聚合面：只供 Founder/Partner Cockpit Bot，经 Panel 鉴权后按 ref 委派读取。
 CONTEXT = frozenset({"context_read"})
 
@@ -136,7 +144,7 @@ BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
-                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE)
+                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

@@ -43,6 +43,7 @@ import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_ups
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
+import sessions_api  # noqa: E402 (action-plane §5.4:L2 会话索引,cockpit-only;刻意不进 bot 面)
 import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
@@ -160,6 +161,10 @@ elif PERSONA.BOT_PRIMITIVES <= _surface:
     cockpit_api.register(mcp, io=_io, persona=_per, tools=PERSONA.BOT_PRIMITIVES)
 if PERSONA.BOT_RECORDS & _surface:
     records_api.register(mcp, io=_io, persona=_per, tools=PERSONA.RECORDS & _surface)
+# 会话索引整组同进同出 —— **不像 records 那样给 bot 留子集**(见 persona.SESSIONS 注释:
+# 让 LLM 能删你的历史没有任何好处,只多一个攻击面)。
+if PERSONA.SESSIONS & _surface:
+    sessions_api.register(mcp, io=_io, persona=_per, tools=PERSONA.SESSIONS & _surface)
 
 
 if __name__ == "__main__":

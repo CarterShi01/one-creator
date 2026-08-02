@@ -116,6 +116,7 @@ ADAPTERS = {
     "context_read.py": ["context_reader"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
     "records_api.py": ["records_tools"],
+    "sessions_api.py": ["session_tools"],
     "workitem_api.py": ["workitem_service"],
 }
 for mod, adapters in ADAPTERS.items():
