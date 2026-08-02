@@ -151,7 +151,17 @@ def _role_counts_from_board():
         import _paths  # noqa: F401 — brain-mcp 扁平 sys.path 引导(kanban_tools 在 native/kanban/,必须先它)
         import kanban_tools as kt   # eager kb();裸 host / 无 board 抛
         counts = {}
-        for b in kt.known_boards():
+        # ★ 只扫**活板**(ADR 0087 修订)。板粒度 = 一个 WorkItem 一块之后,
+        #   `known_boards()` 含所有历史死板且永不回落 —— 用量账本扫它们纯属白烧,
+        #   而且会把早已结束的活的 assignee 一直算进"在用"。算不出就退回全量。
+        try:
+            from workitem_boards import live_boards
+            scan = live_boards()
+        except Exception:  # noqa: BLE001
+            scan = None
+        if scan is None:
+            scan = kt.known_boards()
+        for b in scan:
             # ★list_cards 返回 {"board","status","count","cards":[...]};卡在 "cards" 键下(不是顶层可迭代!
             #   checkup.usage() 曾直接 for c in list_cards(...) 迭代 dict 键 → c.get 抛 → 静默 None,已实测修正)
             for c in kt.list_cards(board=b, limit=1000).get("cards", []):

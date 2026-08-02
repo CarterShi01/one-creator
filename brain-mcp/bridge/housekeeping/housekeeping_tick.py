@@ -26,13 +26,29 @@ import housekeeping as HK  # noqa: E402
 import kanban_tools as K  # noqa: E402
 
 
+def _live_boards():
+    """活板;算不出就退回全量 —— 漏扫会让真在跑的活没人打扫,宁可多扫。"""
+    try:
+        from workitem_boards import live_boards
+        live = live_boards()
+    except Exception:  # noqa: BLE001
+        live = None
+    return live if live is not None else (K.known_boards() or [])
+
+
 def run_all(board=None, known_boards=None, sweep=None):
-    """Sweep one explicit board, or every known board when omitted."""
+    """Sweep one explicit board, or every **live** board when omitted.
+
+    ★ ADR 0087 修订:板粒度改成一个 WorkItem 一块之后,`known_boards()` 会随历史
+      线性增长且**永不回落**(Hermes 没有删板原语)。而本函数是 **5 分钟一跳的 cron** ——
+      再吃全量就等于每 5 分钟去 sweep 所有**已经结束**的活的板,成本只涨不落。
+      所以缺省改成活板;`known_boards` 参数保留(测试注入 + 显式全量兜底)。
+    """
     sweeper = sweep or HK.sweep
     if board:
         targets = [board]
     else:
-        targets = list(dict.fromkeys((known_boards or K.known_boards)() or []))
+        targets = list(dict.fromkeys((known_boards or _live_boards)() or []))
         if not targets:
             targets = [None]  # legacy/default board fallback
     results = [sweeper(board=target) for target in targets]

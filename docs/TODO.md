@@ -4,7 +4,27 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-02
+最近更新:2026-08-03
+
+---
+
+## Hermes 缺一个「看板回收」原语(ADR 0087 修订的欠账)
+
+- **板只增不减**:改成「一个 WorkItem 一块板」后,每个做完/取消的活都永久留下一块 board。
+  Hermes 侧**没有任何删除或归档看板的原语**(全仓 `delete_board|archive_board` 零命中),
+  `accept()`/`cancel()` 只归档卡。本轮的补偿是**让死板退出所有热路径** ——
+  `brain-mcp/native/workitem/workitem_boards.py::live_boards()` 只收 status=active 的活的板,
+  四条投影扇出 + 5 分钟 housekeeping cron + 用量账本都改吃它;`known_boards()` 只剩兜底。
+  但磁盘上的 board 目录**仍在无界增长**,只是谁都不去碰它了。
+  状态:📌 已记·待上游 · 归属:architect · 堵点:原语在 Hermes 侧(vendor 不在本仓,
+  且 `create_board` 都还不在 `selftest_hermes_contract` 的契约符号表里)· 下一步:
+  给 Hermes 提 `archive_board`/`drop_board`,进契约表后在 `accept()`/`cancel()` 里调;
+  在那之前用离线脚本按 WorkItem 终态清 `$HERMES_KANBAN_HOME/wi_*`。
+
+- **投影的板/图上限仍是静默截断**:`adapters/kanban.py` 的 `boards_detail(max_boards=200)` 与
+  `graphs(max_graphs=200)` 超限时不吭声。`probe()` 的 meta 只有 ok/error 两档,没有"部分"这一档,
+  补它要动快照契约与前端。200 是"够用到该修它的时候",不是"够用"。
+  状态:📌 已记 · 归属:dev · 下一步:给 `probe()` 加 partial 档,或在 sources 里补 `truncated`。
 
 ---
 

@@ -16,6 +16,47 @@ import team_tools as TEAM
 from mcp.server.fastmcp import Context
 
 
+def _project_live_boards(project_board):
+    """该项目下**该被扫的板**:活 WorkItem 的板 + 项目板本身。
+
+    算不出(WorkItem store 不可达)就退回只扫项目板 —— 少给活也好过报错,
+    但**不能**静默扩大到全量 `known_boards()`:那会把别的项目的卡混进来。
+    """
+    boards = [project_board]
+    try:
+        from workitem_boards import live_boards
+        live = live_boards(project_boards=[project_board])
+    except Exception:  # noqa: BLE001
+        live = None
+    if not live:
+        return boards
+    return sorted(set(live) | {project_board})
+
+
+def _mine_across_boards(roles, status, project_board, limit=50):
+    """逐活板取"派给我的卡"后合并。
+
+    每块板单独 `list_for_roles`,再按板名去重合并。`truncated` 如实上报 ——
+    手看到的清单不完整却不吭声,等于让人以为自己没活了。
+    """
+    cards = []
+    scanned = _project_live_boards(project_board)
+    truncated = False
+    for slug in scanned:
+        got = K.list_for_roles(roles, status=status, board=slug, limit=limit)
+        for card in got.get("cards") or []:
+            if len(cards) >= limit:
+                truncated = True
+                break
+            entry = dict(card)
+            entry["board"] = slug          # 卡现在跨板,不带板名就定位不到它
+            cards.append(entry)
+        if truncated:
+            break
+    return {"board": project_board, "boards_scanned": scanned, "roles": sorted(set(roles or [])),
+            "status": status, "count": len(cards), "cards": cards, "truncated": truncated}
+
+
 def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def recall_memory(query: str | None = None, scope: str = "auto", list: bool = False,
@@ -70,8 +111,13 @@ def register(mcp, *, io, persona=None):
             return sc
         if view == "mine":
             roles = TEAM.roles_for_executor(executor)
+            # ★ 跨板合并(ADR 0087 修订)。板粒度从"一个项目一块"变成"一个 WorkItem 一块"
+            #   之后,只查 `sc["board"]` 这一块的话,打工手**一张卡都拿不到** ——
+            #   活都在各自的 `wi_*` 板上。这是本次改动里最严重的功能性断点,所以这里
+            #   对该项目的**活板**逐块查后合并。
+            #   项目板仍在集合里:存量 WorkItem 的卡、以及不属于任何活的临时卡都在那儿。
             return {"project": sc["board"], "executor": executor,
-                    **(await io(K.list_for_roles, roles, status=status, board=sc["board"]))}
+                    **(await io(_mine_across_boards, roles, status, sc["board"]))}
         if view == "digest":
             return {"project": sc["board"], "via": sc["via"],
                     **(await io(K.board_digest, board=sc["board"], since_event_id=since_event_id))}

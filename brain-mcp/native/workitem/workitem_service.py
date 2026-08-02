@@ -142,8 +142,13 @@ class WorkItemService:
         policy.setdefault("allowed_hand_refs", [])
         policy.setdefault("workflow_ref", None)
         authorities = self.authority_provider()
-        board_ref = authorities.get("board_refs_by_project", {}).get(
-            project_ref, "kanban://%s" % project_slug)
+        # ★ 一个 WorkItem 一块板(ADR 0087 修订)。板名就是 WorkItem id ——
+        #   `wi_<32 hex>` 天然满足 `kanbanBoardRef` 的 pattern,schema 一个字都不用改。
+        #   板**不需要显式创建**:`bind_root()` 里第一次 `kanban().create(board=...)`
+        #   会经 `connect()` 自动 provision。
+        #   ⚠️ 存量 WorkItem 仍带着项目板(Hermes 无跨板搬卡原语),两种归属都合法,
+        #      判据见 `workitem/api.py` 的板归属校验。
+        board_ref = "kanban://%s" % workitem_id
         now = self.clock()
         manifest = {
             "schema_version": 1,

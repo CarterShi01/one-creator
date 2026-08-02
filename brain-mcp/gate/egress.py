@@ -556,6 +556,11 @@ def workitem_item(raw):
         "allowed_hand_refs": _workitem_refs(policy.get("allowed_hand_refs"), 64),
         "workflow_ref": _workitem_ref(policy.get("workflow_ref")),
         "root_card_ref": _workitem_ref(runtime.get("root_card_ref")),
+        # 板名必须出境(ADR 0087 修订)。在此之前它被丢弃,座舱只能从
+        # `root_card_ref` 里抠板名 —— 而 binding 未完成时那个字段是 null,
+        # 于是刚建的活**没有任何板句柄**。板一分之后这个洞立刻显形:
+        # 座舱要靠它把板与活对上,partner 的可见板集合也要靠它重建。
+        "board_ref": _workitem_ref(runtime.get("board_ref")),
         "execution_surface_ref": "hermes-webui://kanban",
         "created_by_ref": _workitem_ref(item.get("created_by_ref")),
         "created_at": _ts(item.get("created_at")),

@@ -19,13 +19,48 @@ def _tools():
     return K
 
 
+def scan_boards(boards=None):
+    """**该被扫的板** —— 所有扇出的唯一入口(ADR 0087 修订)。
+
+    改成一个 WorkItem 一块板之后,`known_boards()`(= 存在过的所有板)会随历史
+    线性增长且**永不回落**(Hermes 没有删板原语)。热路径必须只扫**活板**。
+
+    `boards` 显式传入时原样用;`None` 时问 `workitem_boards.live_boards()`;
+    它答"不知道"(None)才退回 `known_boards()` —— 退回是**兜底**,不是常态,
+    因为那条路会把已结束的活的板重新拖回来。
+    """
+    if boards is not None:
+        return list(boards)
+    try:
+        _repo.ensure_brain_mcp()
+        from workitem_boards import live_boards
+        live = live_boards(project_boards=_project_boards())
+    except Exception:  # noqa: BLE001 -- 活板算不出就退回全量,宁可多扫不可漏扫
+        live = None
+    if live is not None:
+        return list(live)
+    return list(_tools().known_boards() or [])
+
+
+def _project_boards():
+    """项目板(存量 WorkItem 的卡 + 不属于任何活的临时卡都在这里)。
+
+    与 `workitem_service.live_authorities()` 用同一条路取项目,保持一处真相。
+    """
+    try:
+        projects = _repo.project_api().projects()
+    except Exception:  # noqa: BLE001 -- 拿不到就只靠 WorkItem 自己的板
+        return []
+    return [item.get("board") or item["slug"] for item in projects]
+
+
 def digest(board=None, since_event_id=0, limit=20):
     """整板快照 + 事件。返回 `board_digest()` 原样,由 egress 负责裁剪。"""
     K = _tools()
     return K.board_digest(board=board, since_event_id=since_event_id, limit=limit)
 
 
-def boards(limit=200):
+def boards(limit=200, board_list=None):
     """**每块板**的卡状态 + 时间维度(ADR 0065 裁决 A · brief B5)。
 
     补的是 `oc-cockpit/PLAN.md` §7 未决 5 的另一半:`work_pipeline` 是**单块板**的快照,
@@ -38,7 +73,7 @@ def boards(limit=200):
     """
     K = _tools()
     out = {}
-    for slug in (K.known_boards() or []):
+    for slug in scan_boards(board_list):
         cards = {st: K.list_cards(status=st, board=slug, limit=limit)["cards"]
                  for st in ("running", "blocked", "ready")}
         act = K.board_activity(board=slug)
@@ -52,11 +87,11 @@ def boards(limit=200):
     return out
 
 
-def runs(limit=500):
-    """全部板的活跃 Run 元数据。真相仍在 Hermes kanban,这里只读并展平。"""
+def runs(limit=500, board_list=None):
+    """全部活板的活跃 Run 元数据。真相仍在 Hermes kanban,这里只读并展平。"""
     K = _tools()
     out = []
-    for slug in (K.known_boards() or []):
+    for slug in scan_boards(board_list):
         out.extend(K.active_runs(board=slug, limit=limit).get("runs") or [])
         if len(out) >= limit:
             break
@@ -99,34 +134,46 @@ def board_columns(board=None, per_column=200, since_event_id=0, event_limit=50):
     }
 
 
-def boards_detail(per_column=200, max_boards=20):
-    """全部已知板的六列投影。
+def boards_detail(per_column=200, max_boards=200, board_list=None):
+    """**活板**的六列投影。
 
     **看板不可达 → 抛**(由 `probe()` 兜成 `sources.boards_detail.ok=false`)——
     刻意不返回 `[]`:空列表 = "查过了,一块板都没有",与"查不了"是两回事。
+
+    ★ 板粒度改成一个 WorkItem 一块之后,`max_boards` 从 20 提到 200:20 是按
+      "板≈项目"定的,现在板≈活,20 会把大部分活默默切在外面。
+    ⚠️ 已知缺口:**超出 `max_boards` 时仍然是静默丢弃**。`probe()` 的 meta 只有
+      ok/error 两档,没有"部分"这一档,补它要动快照契约与前端 —— 不在本轮。
+      已记入 docs/TODO.md。200 这个数字是"够用到该修它的时候"的意思,不是"够用"。
     """
     K = _tools()
     out = []
-    for slug in (K.known_boards() or [])[:max_boards]:
+    for slug in scan_boards(board_list)[:max_boards]:
         out.append(board_columns(board=slug, per_column=per_column))
     return out
 
 
-def graphs(max_graphs=20, node_limit=500):
-    """全部板的执行子图,按 sink 卡(图的天然根)枚举。
+def graphs(max_graphs=200, roots_per_board=20, node_limit=500, board_list=None):
+    """**活板**的执行子图,按 sink 卡(图的天然根)枚举。
 
     **看板不可达 → 抛**(由 `probe()` 兜成 `sources.board_graphs.ok=false`)——
     刻意不返回 `[]`:空列表 = "查过了,一张图都没有",与"查不了"是两回事,
     而前端要靠这个区别决定是渲染空态还是渲染源故障。
 
-    单张图的节点上限交给 `subgraph()`;图的**张数**上限在这里 —— 快照是给人一双眼睛看的,
-    一次塞 200 张图既撑爆快照也没人看得完。
+    ★ 两处修正(ADR 0087 修订):
+      ① `max_graphs` 原先**同时**当作"每块板取几个 root"用,于是第一块板有 20 个 sink
+         就把总预算吃光、后面的板一张都轮不到(强烈偏向 `known_boards()` 的头部,
+         而那个顺序本身是不保证的)。现在每板的 root 上限独立 = `roots_per_board`;
+      ② 总上限从 20 提到 200,理由同 `boards_detail`。
+    ⚠️ 同样的已知缺口:超限仍是静默截断,见 `boards_detail` 的说明与 docs/TODO.md。
     """
     K = _tools()
     out = []
-    for slug in (K.known_boards() or []):
-        for root_id in (K.graph_roots(board=slug, limit=max_graphs).get("roots") or []):
-            out.append(K.subgraph(root_id, board=slug, limit=node_limit))
+    for slug in scan_boards(board_list):
+        if len(out) >= max_graphs:
+            break
+        for root_id in (K.graph_roots(board=slug, limit=roots_per_board).get("roots") or []):
             if len(out) >= max_graphs:
-                return out
+                break
+            out.append(K.subgraph(root_id, board=slug, limit=node_limit))
     return out

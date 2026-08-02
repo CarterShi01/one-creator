@@ -64,8 +64,9 @@ def main():
         assert first["deduped"] is False
         item = first["workitem"]
         ref = "workitem://one-creator/%s" % item["id"]
+        # 一个 WorkItem 一块板(ADR 0087 修订):板名 = WorkItem id,不再是项目板。
         assert item["runtime"] == {
-            "board_ref": "kanban://one-creator", "root_card_ref": None,
+            "board_ref": "kanban://%s" % item["id"], "root_card_ref": None,
             "binding_state": "pending", "last_error": None}
         assert item["context"]["root_ref"].startswith(
             "repo://one-creator/docs/work/%s-" % item["id"])
@@ -100,7 +101,25 @@ def main():
         except WorkItemConflict:
             pass
         assert service.list("project://one-creator")["items"][0]["revision"] == 2
-        print("PASS WorkItemService compile/authority/idempotency/update")
+
+        # ── 存量 WorkItem 必须仍可变更 ────────────────────────────────────────
+        # Hermes 没有跨板搬卡的原语,所以老记录的 root card 永远在项目板上,
+        # 混合模式是**永久**的。板归属判据若写成等式,这些记录会在每次
+        # update/accept/cancel 上校验失败 —— 即整体冻死。这条守的就是那个。
+        legacy = service.store.get(ref)
+        legacy = copy.deepcopy(legacy)
+        legacy["runtime"]["board_ref"] = "kanban://one-creator"
+        legacy["revision"] += 1
+        errors = service.contract.validation_errors(legacy, **authority())
+        assert not errors, "legacy 项目板记录必须仍然合法: %s" % errors
+
+        # 而第三种板(既不是自己的、也不是项目的)仍要被拦住
+        rogue = copy.deepcopy(legacy)
+        rogue["runtime"]["board_ref"] = "kanban://someone-elses-board"
+        assert service.contract.validation_errors(rogue, **authority()), \
+            "无关的板必须被拒绝"
+
+        print("PASS WorkItemService compile/authority/idempotency/update/legacy-board")
         return 0
     finally:
         shutil.rmtree(root, ignore_errors=True)
