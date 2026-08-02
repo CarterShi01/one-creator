@@ -89,3 +89,4 @@
 | [0084](0084-hand-surface-workitem-intake.md) | 手面开 WorkItem intake —— create/get/list 进打工面,update/accept/cancel 仍座舱;`/work` 收拢为「活的事」域前门 | ✅ accepted | 2026-08-01 | founder, architect |  |
 | [0085](0085-context-three-layer-attribution-a2a-mcp-lifecycle.md) | Context 归位三层:A2A 管传 · MCP 管读 · OC 只留「溢出即写下来 + 关单即汇总留长期」;承载注册表退役,context_read 改 MCP Resources | ✅ accepted | 2026-08-01 | founder, architect |  |
 | [0086](0086-context-registry-merge-persistence-tiers.md) | Context 注册表合一:持久度三档(卡内/单期/长期)× archive|curated 取代 direction/lifecycle/plane;carriers.yaml 与 genres.yaml 合并,harvest 闭集从注册表派生 | ✅ accepted | 2026-08-02 | founder, architect |  |
+| [0087](0087-runs-board-sliced-by-workitem.md) | 运行页看板按 WorkItem 切分 —— 修订 ADR 0083 §6 的层次分派 | ✅ accepted | 2026-08-02 | founder |  |
