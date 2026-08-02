@@ -226,9 +226,15 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "runs", "board_graphs", "workitems", "records",
-                "usage", "health", "infra", "projects", "areas", "goals", "team", "memory",
-                "notebook", "focus"}
+    expected = {"kanban", "boards", "boards_detail", "runs", "board_graphs", "workitems",
+                "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
+                "team", "memory", "notebook", "focus"}
+    # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
+    # 补上时按纪律逐个想过降级语义,两者都取**缺席**:
+    #   boards_detail 失败 → 顶层 `boards_detail` 缺席(:185 `is not None` 守着)
+    #   cron 失败          → 顶层 `cron` 缺席(:188 同款守卫)
+    # 都是「这一层查不了」而非「这一层是空的」,与 boards:None 同义;
+    # 与 areas/goals 的 `[]`=你一个都没设 刻意不同 —— 后者要报,前者不要。
     chk(f"{len(expected)} 个源都有 ok 标记", set(snap["sources"]) == expected
         and all("ok" in v for v in snap["sources"].values()))
     chk("deprecated tasks 兼容字段已删除", "tasks" not in snap and "tasks" not in snap["sources"])
