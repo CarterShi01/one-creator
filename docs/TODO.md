@@ -229,6 +229,40 @@
 
 ---
 
+## 议事面(ADR 0032,proposed —— 已实现 v0/v1,产物形态待重设计)
+
+### 议事产物从「纪要」改成「待裁决分歧清单」(核心,等创始人定 schema)
+- **状态**:☐ 已调研·待拍板(2026-08-02 通读 `oc-discuss.py` + ADR 0032 后记;创始人:先记台账,以后再议)
+- **归属**:创始人(定 schema)→ architect/dev
+- **堵点/why**:现产物是三节自由文本 markdown(`## 共识 / ## 分歧 / ## 建议`),而且**那三节只活在 prompt 里**——无解析、无校验、无结构。这违反 OC 第一性:CLAUDE.md 要求给人的分辨率是"exception-first、一眼可决",但一份纪要**把提炼工作留给了带宽最贵的接收者**(创始人还得读完全文再自己想"我要拍什么板")。
+  改成结构化分歧清单后,动作从"读一篇文章"变成"在 N 个二选一上打勾";每条含:争点 / A 方主张+理由 / B 方主张+理由 / 影响面 / 选错的代价。
+  **顺带解决议事↔编排断链**:现在 memo 落卡 result + reflux 进 notebook 就没了,没有任何东西把"某张卡"和"议事 #N 的建议 3"连起来。结构化后勾选结果可直接喂 `plan_commit`,且**不违反 ADR 0032 正交红线**(派活的是创始人的勾选,不是议事原语)。
+- **下一步**:定 JSON schema → 改 `_CHAIR_SYNTH` prompt + 加解析校验 → 卡上/座舱渲染。
+- **引用**:[ADR 0032](adr/0032-deliberation-plane-thin-council-primitive-not-autogen.md)(仍 `proposed`,未 accept)· `brain-mcp/bridge/dispatch/oc-discuss.py`
+
+### 议事机制的四处次要问题(与上条一并重设计,别单独动)
+- **状态**:☐ 已记·待上条定调后一起改
+- **堵点/why**:
+  1. **终止判据反了**:chair 判 `CONSENSUS` 就早停,`DEADLOCK` 被当失败。但真需要开会的议题,"达成共识"常意味着收敛太快(一方懒得驳);挖出一条干净的分歧才是成功。chair 的职责应是判"分歧是否已清晰到可拍板"。
+  2. **transcript 全量重喂**:`_PANELIST` 每轮塞 `_render(transcript)` 全文,轮数一多后发言者读到的是流水账而非"当前争点"——正是使命里说的"给太多会捞不到核心意图"。应由 chair 每轮维护**当前争点摘要**喂下一位(= 在议事内部做上下文编译,与第一性同构)。
+  3. **成本结构不划算**:`rounds=4` + `check_each_round` = 1 开场 + 4 发言 + 4 判终止 + 1 纪要 = **10 次 profile 调用,40% 是纯管理开销**,且判终止和发言一样贵。可合并进发言轮或隔轮判。
+  4. **`mode` 是死参数**:`_select_speaker(mode, panel, rnd)` 完全不看 `mode`,两个 choices 返回同一个东西(docstring 诚实、但 CLI 参数/卡 spec/ADR 三处仍当真选项宣传)。要么删到只剩一个,要么补 ADR 说的 `mode=auto`(chair 看 transcript 选下一个)。
+- **引用**:`brain-mcp/bridge/dispatch/oc-discuss.py`(`_select_speaker` / `_PANELIST` / `_CHAIR_CHECK`)
+
+### 议事记忆污染(ADR 0032 a 案的定时炸弹)
+- **状态**:☐ 已记·不急(低频时确实无害,变高频即需处理)
+- **堵点/why**:`skip_memory=False` 让每个 panelist 把辩论写进自己的长期记忆。ADR 0032 的理由是"低频开会无害"——但议事只要好用就会变高频,那时 architect 的记忆里会塞满"我在某场会上说过什么",正是 CLAUDE.md 点名的反模式③(项目细节污染全局记忆)。且该 a 案是被 CLI 限制**逼出来的**("CLI 无 skip-memory flag"),不是主动选择。
+- **下一步**:给议事配专门的 ephemeral profile,或等上游给 skip-memory flag。
+- **引用**:[ADR 0032](adr/0032-deliberation-plane-thin-council-primitive-not-autogen.md) Consequences §记忆模型
+
+### oc-discuss 完成卡只写 `result` 不写 `summary`(与外部手交接同源)
+- **状态**:☐ 已记·等创始人定性(是产品判断,不是 bug)
+- **堵点/why**:`oc-discuss.py:190` `K.complete(card, out["memo"], expected_run_id=…)` 位置传参 = 只写 `result`,`summary` 仍为 `None`。这与 `bridge.tick` 此前的洞同形(后者已于 `10dda23` 修好)。议事纪要因此只能靠 `handoff_summary = summary if summary is not None else result` 的回退才能传到下游子卡;**回退是否真存在尚未证实**(见 handoff 单 `2026-08-02-card-handoff-verify` case B)。回退若不在,议事卡的下游子卡拿到空交接。
+- **下一步**:先等 case B 结果;再定"一份议事纪要该不该当下游交接载荷"(若该,一行 `summary=out["memo"]`)。
+- **引用**:`brain-mcp/bridge/dispatch/oc-discuss.py:190` · `docs/handoff/2026-08-02-card-handoff-verify/001-dev-brief.md`
+
+---
+
 ## team 注册表清理
 
 ### 两条 session skill 入册/物化收尾
