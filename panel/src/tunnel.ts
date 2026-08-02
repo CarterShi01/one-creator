@@ -44,7 +44,8 @@ export function tunnelEnabled(opts: TunnelOptions): boolean {
 
 function headers(opts: TunnelOptions, contentType = false): Record<string, string> {
   return {
-    ...(contentType ? { "content-type": "application/json" } : { accept: "application/json" }),
+    accept: contentType ? "application/json, text/event-stream" : "application/json",
+    ...(contentType ? { "content-type": "application/json" } : {}),
     ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
   };
 }
@@ -62,6 +63,102 @@ function connectionError(e: unknown): string {
   const code = (e as { cause?: { code?: unknown } })?.cause?.code;
   if (typeof code === "string" && /^[A-Z0-9_]+$/.test(code)) return `connect failed (${code})`;
   return `connect failed (${(e as Error)?.name || "unknown"})`;
+}
+
+function parseMcpDocument(text: string): unknown {
+  const trimmed = text.trim();
+  if (!trimmed) return {};
+  if (trimmed.startsWith("{")) return JSON.parse(trimmed);
+
+  const data: string[] = [];
+  for (const line of trimmed.split(/\r?\n/)) {
+    if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+  }
+  if (!data.length) throw new Error("MCP 返回不是 JSON 或 SSE data");
+  return JSON.parse(data.join("\n"));
+}
+
+async function mcpPost(
+  opts: TunnelOptions,
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+  sessionId?: string,
+): Promise<unknown> {
+  const r = await fetch(`${opts.brainUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      ...headers(opts, true),
+      ...(sessionId ? { "mcp-session-id": sessionId } : {}),
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!r.ok) throw new TunnelUnreachable(`upstream ${r.status}`);
+  return parseMcpDocument(await r.text());
+}
+
+async function openMcpSession(
+  opts: TunnelOptions,
+  signal: AbortSignal,
+): Promise<string> {
+  const init = await fetch(`${opts.brainUrl}/mcp`, {
+    method: "POST",
+    headers: headers(opts, true),
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: Date.now(),
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "oc-cockpit-panel", version: "0.1.0" },
+      },
+    }),
+    signal,
+  });
+  if (!init.ok) throw new TunnelUnreachable(`upstream ${init.status}`);
+  await parseMcpDocument(await init.text());
+  const sessionId = init.headers.get("mcp-session-id");
+  if (!sessionId) throw new TunnelUnreachable("initialize missing session id");
+
+  await mcpPost(opts, {
+    jsonrpc: "2.0",
+    method: "notifications/initialized",
+    params: {},
+  }, signal, sessionId);
+  return sessionId;
+}
+
+async function closeMcpSession(
+  opts: TunnelOptions,
+  sessionId: string,
+): Promise<void> {
+  await fetch(`${opts.brainUrl}/mcp`, {
+    method: "DELETE",
+    headers: {
+      ...headers(opts, true),
+      "mcp-session-id": sessionId,
+    },
+  }).catch(() => undefined);
+}
+
+async function mcpRequest(
+  method: string,
+  params: Record<string, unknown>,
+  opts: TunnelOptions,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const sessionId = await openMcpSession(opts, signal);
+  try {
+    return await mcpPost(opts, {
+      jsonrpc: "2.0",
+      id: Date.now(),
+      method,
+      params,
+    }, signal, sessionId);
+  } finally {
+    void closeMcpSession(opts, sessionId);
+  }
 }
 
 export async function fetchSnapshot(opts: TunnelOptions): Promise<BrainSnapshot> {
@@ -102,17 +199,7 @@ export async function callTool(
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs ?? opts.timeoutMs);
   try {
-    const r = await fetch(`${opts.brainUrl}/mcp`, {
-      method: "POST",
-      headers: headers(opts, true),
-      body: JSON.stringify({
-        jsonrpc: "2.0", id: Date.now(),
-        method: "tools/call", params: { name, arguments: args },
-      }),
-      signal: ac.signal,
-    });
-    if (!r.ok) throw new TunnelUnreachable(`upstream ${r.status}`);
-    const doc = (await r.json()) as {
+    const doc = (await mcpRequest("tools/call", { name, arguments: args }, opts, ac.signal)) as {
       result?: { content?: Array<{ text?: string }> };
       error?: { message?: string };
     };
@@ -145,14 +232,7 @@ export async function listToolNames(opts: TunnelOptions): Promise<ReadonlySet<st
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), opts.timeoutMs);
   try {
-    const response = await fetch(`${opts.brainUrl}/mcp`, {
-      method: "POST",
-      headers: headers(opts, true),
-      body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/list", params: {} }),
-      signal: ac.signal,
-    });
-    if (!response.ok) throw new TunnelUnreachable(`upstream ${response.status}`);
-    const document = await response.json() as { error?: { message?: string } };
+    const document = await mcpRequest("tools/list", {}, opts, ac.signal) as { error?: { message?: string } };
     if (document.error) throw new Error(document.error.message ?? "tools/list failed");
     return parseToolNames(document);
   } catch (error) {
