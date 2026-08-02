@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-07-31T23:43:21+08:00",
+  "generated_at": "2026-08-03T00:39:11+08:00",
   "generator": "fixture(满数据样本,非真实快照)",
   "is_fixture": true,
   "applied_intents": [
@@ -9,57 +9,57 @@
   "sources": {
     "kanban": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "runs": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "board_graphs": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "workitems": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "records": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "usage": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "health": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "team": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "memory": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "notebook": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     },
     "focus": {
       "ok": true,
-      "fetched_at": "2026-07-31T23:43:21+08:00",
+      "fetched_at": "2026-08-03T00:39:11+08:00",
       "error": null
     }
   },
@@ -83,8 +83,8 @@
       "severity": "high",
       "summary": "卡 305「公网端点准入机制选型」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/305",
-      "action_ref": "hermes-webui://kanban",
-      "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
+      "action_ref": "cockpit://board/unblock?card=305",
+      "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。"
     },
     {
       "id": "card-309",
@@ -92,8 +92,8 @@
       "severity": "high",
       "summary": "卡 309「team 写入接 materialize api」被阻塞,等你裁决",
       "evidence_ref": "kanban://one-creator/309",
-      "action_ref": "hermes-webui://kanban",
-      "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进"
+      "action_ref": "cockpit://board/unblock?card=309",
+      "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。"
     }
   ],
   "work_pipeline": {
@@ -342,6 +342,7 @@
       ],
       "workflow_ref": null,
       "root_card_ref": "kanban://one-creator/318",
+      "board_ref": "kanban://one-creator",
       "execution_surface_ref": "hermes-webui://kanban",
       "created_by_ref": "principal://founder",
       "created_at": "2026-07-28T13:40:00+08:00",
@@ -409,6 +410,7 @@
       ],
       "workflow_ref": "workflow://context-rollout",
       "root_card_ref": "kanban://one-creator/402",
+      "board_ref": "kanban://one-creator",
       "execution_surface_ref": "hermes-webui://kanban",
       "created_by_ref": "principal://founder",
       "created_at": "2026-07-30T09:00:00+08:00",
@@ -463,6 +465,7 @@
       "allowed_hand_refs": [],
       "workflow_ref": null,
       "root_card_ref": "kanban://one-creator/410",
+      "board_ref": "kanban://one-creator",
       "execution_surface_ref": "hermes-webui://kanban",
       "created_by_ref": "principal://founder",
       "created_at": "2026-07-27T08:00:00+08:00",

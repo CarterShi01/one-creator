@@ -90,9 +90,10 @@ pure-chat 渲染、看板 UI、team 面板、DAG 这类 UI 用例,经 Windows �
   `team/.cc-allow-headless` **且** `E2E_MODE=live` 三条全成立时才会被调起;
   否则 `cc-mock.sh` 直接 `exit 3`,零花费、根本不调 `claude`。
 - **总会恢复 OFF**:`run.sh live` 创建的开关文件包在 trap 里,任何退出路径都删除复位。
-- **硬门够不到**:mock 在无 remote 的一次性 demo repo 里、以该 repo 为 cwd 运行,
-  push / deploy / 花钱 / 改凭证等 7 类硬门在结构上够不到;真撞门时 mock 发
-  `signal(blocked, ...)` 而非 done。
+- **高危动作够不到**:mock 在无 remote 的一次性 demo repo 里、以该 repo 为 cwd 运行,
+  push / deploy / 花钱 / 改凭证在**结构上**够不到(2026-07-28 拆掉 7 类硬门后,
+  这条**结构性隔离**就是剩下的那半边保护 —— 它从来不靠审批门);
+  真干不下去时 mock 发 `signal(blocked, ...)` 而非 done。
 - **大脑零改动**:整套验证不改 brain / bridge / dispatcher 任何逻辑,只自动化
   「人把卡做完」这一步(详见 DESIGN.md §3)。
 

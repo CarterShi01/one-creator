@@ -90,7 +90,7 @@ def selftest():
         errs.append("座舱缺 Records 能力")
     if surface_for("founder", "cockpit-bot") != BOT_SURFACE:
         errs.append("founder+cockpit-bot != BOT_SURFACE")
-    # ★ ADR 0083:看板四动作写闭集 + 两个读工具已逐条过判放行给 Bot(私域**可控面**),
+    # ★ ADR 0083:看板写闭集 + 两个读工具已逐条过判放行给 Bot(私域**可控面**),
     # 故 kanban_complete 从本集移出。但 claim/sweep **永不放行**:
     #   · claim 会与 Hermes dispatcher 抢同一个 run(造出无执行者的 running 卡);
     #   · sweep 是家务原语,不是工作面。
@@ -99,17 +99,32 @@ def selftest():
     # session_* 同理:会话是**人**在管的东西,让 bot 的 LLM 能列/删你的历史没有任何好处,
     # 只多一个攻击面。它不是一条 L0 能力,不该出现在任何 manifest 里。
     #
-    # ★ cron 同理,而且更硬:Bot 是 LLM,给它 `cron_create` = 让注入面**自复制**
-    # (注入成功一次就留下一个每天自己再跑的后门)。看板四动作改的是既有卡的状态,
+    # ★ cron **写面**同理,而且更硬:Bot 是 LLM,给它 `cron_create` = 让注入面**自复制**
+    # (注入成功一次就留下一个每天自己再跑的后门)。看板动作改的是既有卡的状态,
     # cron 写的是**未来要执行的指令** —— 不是同一档风险,别拿前者的先例给后者背书。
-    forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list", "workitem_get",
-                     "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel",
+    #
+    # ── 2026-08-03 摘出的两组(ADR 0071 功能对等:「属功能限制 → 删掉」)────────────
+    # 本集曾经是一张 25 项黑名单,其中两组经复核**不是安全边界,是功能限制**:
+    #   · `workitem_get/list/accept` —— 公网能建活却看不到、列不出、验收不了,是半条路。
+    #     accept 有四道结构性前置(revision / active / **root Card 必须 done** / Artifact
+    #     Index 归属校验),盖不了没做完的章。`update`/`cancel` **留在集内**:那是改范围与杀活。
+    #   · `cron_get/runs/run_output/status` —— 上面的注入论证是关于**写**的,盖不住读。
+    #     快照只出 `has_prompt` 布尔,于是公网连「定时任务在跑什么」都答不了,而看不见的
+    #     自动化比看得见的危险。按需读正文的先例是 `kanban_card`(正文不进常驻快照、
+    #     只走按需端点)。**六个写工具原样封死。**
+    forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list",
+                     "workitem_update", "workitem_cancel",
                      "session_create", "session_list", "session_get",
                      "session_append_turn", "session_delete",
                      "cron_create", "cron_update", "cron_delete", "cron_pause", "cron_resume",
-                     "cron_run_now", "cron_get", "cron_runs", "cron_run_output", "cron_status"}
+                     "cron_run_now"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
+    # 放行是**逐条**的,不是整组的:cron 只读进面不等于写面可以跟着进来。
+    # 这条正断言把「读放行了、写别顺手跟上」钉死,避免下次有人整组 `| CRON_INTENTS`。
+    if not (BOT_SURFACE & {"cron_get", "cron_runs", "cron_run_output", "cron_status"}) == {
+            "cron_get", "cron_runs", "cron_run_output", "cron_status"}:
+        errs.append("cron 只读四件应在 Bot 面(公网否则答不出『定时任务在跑什么』)")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)
     if surface_for("tseme", "cockpit") != HAND_SURFACE:
         errs.append("安全:未授权 principal 请求 cockpit 未 fail-closed 降级")

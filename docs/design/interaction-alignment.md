@@ -245,13 +245,13 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 | **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`team/materialize/compile/dispatch.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
 | **B 自动注入给模型** | 4 hook(`session-start`/`report-back`=SessionStart · `reflux-deposit`/`board-feedback`=UserPromptSubmit,全 gate 于 `oc-gate.py`:板有活卡才响)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin 9 / 座舱 20,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
 | **C 模型下放** | `@role` subagent(卡内收窄执行单元,tool-policy 最小授权,**不带 brain-mcp 工具**——board I/O 归 driver) | **模型**(/work spawn) | `~/.claude/agents/<role>.md` |
-| **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 审批 blocked/硬门,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/审批/移动) | 脑侧 webui / lark / happy |
+| **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 放行 blocked,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/放行/移动) | 脑侧 webui / lark / happy |
 
 **分工(互补不重叠):** 命令=人发起的**显式过程入口**(一致+护栏)· hook=环境**自动补位**(补"人/模型会忘":开场 surface、回写纪律、周期回流 nudge、增量反馈)· MCP 工具=**模型的自主能力**(没注册的连看不到=失明)· subagent=**卡内收窄的手**· CLAUDE.md=**always-on 框架**· webui/飞书/Happy=**人的旁路**(不必坐 CC 前打字)。
 
 ### 全生命周期例子(`[L1:…]` 标每步哪个件在动)
 
-场景:**给 monge-ai 加"分享卡片导出"**(前端+后端+测试+部署,中途跨界发现 + 撞硬门 + 学到教训 + 新人上手)。
+场景:**给 monge-ai 加"分享卡片导出"**(前端+后端+测试+部署,中途跨界发现 + 卡住待放行 + 学到教训 + 新人上手)。
 
 ```
 0  装机(人,一次)         [A oc-init]     oc-init.sh→tailnet 自检→pull→dispatch.sh cc --apply
@@ -262,17 +262,17 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 3  领活(人敲 /work)       [B session-start:有活卡→注入][A /work][C @frontend]
                           work_next 列代持卡(run_id)→work_context 读上下文→spawn @frontend(write 类,无 brain-mcp)
 4  跨界发现(模型)         [B work_report]  发现竖排蒙文整形超本卡→work_report(discovery,suggest=mongolist),不自建卡
-5  撞硬门(模型,不自动)    [B work_signal][B report-back 纪律]  要线上桶写权限=硬门→work_signal(blocked)→bridge 原生 block
-6  审批(人,旁路)         [D webui+飞书]  founder 仪表盘看到 blocked→审+配凭证→Unblock
+5  干不下去(模型,自陈)    [B work_signal][B report-back 纪律]  缺线上桶写权限→work_signal(blocked)→bridge 原生 block
+6  放行(人,旁路)         [D 座舱+飞书]  founder 看到「等你 YES」队列→配凭证→kanban_unblock(座舱内,不必回 webui)
 7  完成回写(模型)         [B work_signal][脑 bridge run-id 守卫]  work_signal(done,PR#123)→bridge 原生 complete→qa promote
 8  增量反馈(hook 自动)    [B board-feedback]  下个 prompt 注入"📋 2 卡完成,1 待你 YES"
-9  学到东西(hook→人/learn)[B reflux-deposit][A /learn]  20min nudge→/learn 部署涉线上凭证 plan 阶段预标硬门→learn_deposit
+9  学到东西(hook→人/learn)[B reflux-deposit][A /learn]  20min nudge→/learn 部署涉线上凭证 plan 阶段预标风险→learn_deposit
 10 沉淀(脑异步,闭环)      [脑 reflect cron]  周 reflect 按 role 喂 AIAgent→沉淀 dev/devops 的 skill(curator 治理)
 11 新人上手(人敲 /brain)  [A /brain 参考命令]  partner /brain 看心智模型→/brain flow 看卡怎么走→/brain persona 懂失明
 ```
 
 **咬合本质**:`/team`(人发起规划)→脑落卡→飞书/`session-start`(把活推到人眼前)→`/work`(人发起执行)下放 `subagent`
-→`work_report`/`work_signal`(模型经工具面自陈)→`webui`(人审硬门)→`board-feedback`(把结果推回人)→`reflux`+`/learn`
+→`work_report`/`work_signal`(模型经工具面自陈)→`座舱`(人放行 blocked)→`board-feedback`(把结果推回人)→`reflux`+`/learn`
 (把教训回流)→`/brain`(把整套讲给下一个人)。**命令管显式动作,hook 管别漏,工具管模型的手,webui/飞书/Happy 管人的旁路**——
 环环咬合成"有人在环、失明可控、学习闭环"的回路。这是 §9 那张静态分层图**跑起来**的样子。
 

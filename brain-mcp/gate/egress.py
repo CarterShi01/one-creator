@@ -59,6 +59,13 @@ def decision_queue(digest):
     blocked 的含义 = “手干不下去了,需要你给个东西/定个方向”,**不是风险审批**。
 
     成本异常暂不进队列——阈值未定,拍脑袋的阈值会天天误报,反噬带宽第一(ADR 0062 裁决 B)。
+
+    ★ `action_ref` 从 `hermes-webui://kanban` 改成座舱自己的放行动作(2026-08-03)。
+      旧值是一条**死路**:hermes-webui 绑 `127.0.0.1:8787`、tailnet-only
+      (`docs/remote-access.md` §19「不再走公网」),而这条队列恰恰是公网座舱
+      exception-first 的核心面 —— 它把「这件事等你」推到你面前,再给一个公网终端
+      打不开的地址,而当时座舱自己也没有解阻动作(ADR 0083 P3 未做)。
+      现在 `kanban_unblock` 在放行闭集里了,指回自己。
     """
     d = digest or {}
     board = d.get("board")
@@ -70,8 +77,9 @@ def decision_queue(digest):
             "severity": _sev(c.get("priority")),
             "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",
             "evidence_ref": f"kanban://{board}/{c.get('id')}",
-            "action_ref": "hermes-webui://kanban",
-            "guide": "在看板上处理该卡;解阻后由 bridge 或座舱继续推进",
+            "action_ref": f"cockpit://board/unblock?card={c.get('id')}",
+            "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,"
+                     "再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。",
         })
     return out
 

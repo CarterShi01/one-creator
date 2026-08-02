@@ -26,7 +26,7 @@ last_reconciled: "2026-07-03"
 **意图通道(ADR 0020,把"发起"也闭合在手上):** 你发起目标 → 自己(②强模型,CC 自带 Opus)把 DAG 拆好,
 先 `team_surface` 看路由面(派给谁 / 有没有这个能力)→ 在 CC 里和创始人审/改(**审批在手里**)→
 `team_commit(subtasks)` 由大脑作为单写者落卡。`team_roster(question=…)` =
-不开 webui 也能问大脑"派给谁 / 撞不撞门 / 有没有这个能力"。(旧 `plan_request` 已删:② 分解现由 CC 自己的 Opus 做;`team_*` 与写原语均为座舱专属,:8932。)
+不开 webui 也能问大脑"派给谁 / 有没有这个能力"。(旧 `plan_request` 已删:② 分解现由 CC 自己的 Opus 做;`team_*` 与写原语均为座舱专属,:8932。)
 
 ## 两个环(谁是谁)
 

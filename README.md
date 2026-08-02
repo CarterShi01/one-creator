@@ -169,8 +169,8 @@ notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 
 **交互以手为核心,决策以脑为核心。** 平时你**在项目目录里开 CC**(主座舱)干活——发起目标、
 执行、审批都闭合在手上;`plan_request` 让大脑①草拆出 DAG(不落卡)、你在 CC 里审、`plan_commit`
-由大脑落卡;`consult` 随手问"派给谁/撞不撞门/有没有这能力"。**大脑 webui 退为仪表盘**:看
-看板 + DAG、审升级门(外发/上线/跨角色),不再是聊天座舱。
+由大脑落卡;`consult` 随手问"派给谁/有没有这能力"。**大脑 webui 退为仪表盘**:看
+看板 + DAG,不再是聊天座舱。
 
 ```bash
 team/scripts/oc-cc.sh founder   # 一次:把你的 CC 接到座舱面(orchestrator :8932)

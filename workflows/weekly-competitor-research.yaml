@@ -34,8 +34,11 @@ tasks:
     role: marketing-lead          # roster:hitl-assistant,做人审闸最合适
     parents: [draft]
     gate: human                   # ⛔ 人闸:对外发布前停在 Blocked,等创始人放行
+                                  # 放行在**座舱内**做(kanban_unblock,2026-08-03 补)——
+                                  # 不必回 tailnet-only 的 webui,公网终端也够得到。
     prompt: |
-      审稿:事实准确 / 语气 / 合规。过则放行(Unblock 或 Complete),否则打回 draft。
+      审稿:事实准确 / 语气 / 合规。过则放行(座舱「等你 YES」队列点放行,或直接 Complete),
+      否则打回 draft。
 
   - id: publish
     role: social-media            # 发布到飞书群=渠道投递(chief-of-staff 已删,publish 归 social-media)

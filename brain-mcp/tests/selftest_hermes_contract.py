@@ -36,7 +36,7 @@ CONTRACT_SYMBOLS = [
     "claim_task", "complete_task", "connect_closing", "create_task", "decompose_triage_task",
     "get_current_board", "get_task", "heartbeat_worker", "kanban_db_path", "list_attachments",
     "list_boards", "list_comments", "list_events", "list_tasks", "parent_results",
-    "recompute_ready", "release_stale_claims", "write_txn", "_append_event",
+    "recompute_ready", "release_stale_claims", "unblock_task", "write_txn", "_append_event",
 ]
 # 关键参数名(OC 按名传;rename 即破契约 → 红)
 CONTRACT_PARAMS = {

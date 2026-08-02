@@ -60,23 +60,37 @@ def main():
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list"})
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
-    check("BOT_SURFACE 恰好 17 个终端依赖(WorkItem create + Board 闭集 + 笔记读写)",
-            len(BOT) == 17
-            and {"context_read", "profile_ask", "memory_write", "workitem_create", "record_append",
+    # 2026-08-03:17 → 27。三组各 +N 见 gate/persona.py 的理由段:
+    #   +3 WorkItem 读/验收(get/list/accept)· +3 看板放行(unblock/reassign/priority)
+    #   · +4 cron 只读(get/runs/run_output/status)。
+    # 负例集是这条断言的重心 —— 它钉的是**没被放行的那些**,别只更新计数就算改完。
+    check("BOT_SURFACE 恰好 27(WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写)",
+            len(BOT) == 27
+            and {"context_read", "profile_ask", "memory_write", "record_append",
+                  "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
+                  "kanban_unblock", "kanban_reassign", "kanban_priority",
                   "kanban_subgraph", "kanban_card",
+                  "cron_get", "cron_runs", "cron_run_output", "cron_status",
                   "recall_notebook", "notebook_capture"} <= BOT
-                and not BOT & {"work_next",
-                               "record_list", "kanban_sweep", "workitem_get",
-                         "workitem_list", "workitem_update", "workitem_accept", "workitem_cancel"})
+                and not BOT & {"work_next", "record_list", "kanban_sweep", "kanban_claim",
+                               "workitem_update", "workitem_cancel",
+                               "cron_create", "cron_update", "cron_delete",
+                               "cron_pause", "cron_resume", "cron_run_now"},
+            str(sorted(BOT)))
     # ★ ADR 0084:手面按【intake vs 变更】切,不再是「Hand 零 WorkItem 工具」。
     # 旧断言 `WORKITEM.isdisjoint(HAND)` 已作废 —— 但**绝不能只删不补**:
     # 下面这条是新的失明红线,少了它,以后谁顺手把 accept/cancel 加进手面就没有任何东西会拦。
-    check("WorkItem:手面恰好 intake 三件;变更三件(update/accept/cancel)永不进手面;Bot 仍仅 create",
+    # ★ 2026-08-03(ADR 0071 功能对等):Bot 侧从「仅 create」放宽到 create/get/list/accept
+    #   —— 公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
+    #   **手面一个字没动**(失明红线不受影响);Bot 的 update/cancel 仍不放行。
+    check("WorkItem:手面仅 intake 三件、变更三件永不进手面;Bot 得建/读/验收但无 update/cancel",
           HAND_WI == {"workitem_create", "workitem_get", "workitem_list"}
           and (WORKITEM & HAND) == HAND_WI
           and not (HAND & {"workitem_update", "workitem_accept", "workitem_cancel"})
-          and (BOT & WORKITEM) == {"workitem_create"})
+          and (BOT & WORKITEM) == {"workitem_create", "workitem_get",
+                                   "workitem_list", "workitem_accept"}
+          and not (BOT & {"workitem_update", "workitem_cancel"}))
     check("team 写/编排(commit/discuss)cockpit-only;只读咨询(surface/roster/resources)在手面(ADR 0041)",
           TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
           and {"team_surface", "team_roster", "team_resources"} <= HAND)
@@ -89,14 +103,19 @@ def main():
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
                   | NOTEBOOK_W | SESSIONS | CRON)
-    # ★ cron 是**唯一**一个既能写、又一个工具都不进 Bot 面的能力域。这条断言就是那个决定的守卫:
+    # ★ cron **写面**是唯一一个既能写、又一个工具都不进 Bot 面的能力域。这条断言就是那个决定的守卫:
     # Bot 是 LLM,给它建定时 prompt 的能力 = 让注入面**自复制**(注入成功一次 → 留下一个
-    # 每天自己再跑一遍的后门)。看板四动作能进 Bot 面(ADR 0083)改的是**既有卡的状态**;
+    # 每天自己再跑一遍的后门)。看板动作能进 Bot 面(ADR 0083)改的是**既有卡的状态**;
     # cron 写的是**未来要执行的指令** —— 不是同一档风险,别拿前者的先例给后者背书。
-    check("cron 全面 cockpit-only:一个都不进 Bot 面 / 手面",
+    # ★ 2026-08-03:只读四件已放行给 Bot(快照只出 has_prompt 布尔,公网否则答不出
+    #   「定时任务在跑什么」;按需读正文的先例是 kanban_card)。故断言从「整域隔离」
+    #   拆成读写两条 —— 拆开写才拦得住「整组 | CRON_INTENTS 顺手带进去」。
+    check("cron 写面隔离:不进 Bot 面 / 不进手面;全域仍 ⊆ 座舱面",
           CRON == set(P.CRON_READ) | set(P.CRON_WRITE)
-          and CRON.isdisjoint(BOT) and CRON.isdisjoint(HAND) and CRON <= COCK,
-          str(sorted(CRON & (BOT | HAND))))
+          and set(P.CRON_WRITE).isdisjoint(BOT) and CRON.isdisjoint(HAND) and CRON <= COCK,
+          str(sorted((set(P.CRON_WRITE) & BOT) | (CRON & HAND))))
+    check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
+          set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
     check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)

@@ -42,7 +42,20 @@ WORKITEM_INTENTS = frozenset({
     "workitem_accept", "workitem_cancel",
 })
 
-BOT_WORKITEM_INTENTS = frozenset({"workitem_create"})
+# 公网 Panel 的 WorkItem 面(ADR 0071 功能对等 · 2026-08-03 扩)。
+# 原本只有 `workitem_create` —— 于是公网**能建一件活,却看不到它、列不出它、验收不了它**。
+# 按 ADR 0071 判据这是**功能限制不是安全边界**(「范围保守不是安全,它只是把成本转嫁给用户」),
+# 补上 get/list/accept。
+#
+# ★ accept 敢放行是因为它**改不了事实**:`workitem_service.accept()` 有四道结构性前置 ——
+#   ① `expected_revision` 乐观并发 ② 状态必须 active ③ **root Card 必须 done**
+#   ④ Artifact Index 必须属于本项目且引用本 WorkItem。它只能给**已经做完**的活盖章,
+#   无法凭空跳过执行;且逐次落 records 回执可审。
+# ⚠️ update / cancel 仍不放行:那两个改的是**既有工作的范围与验收标准**(update)
+#   与**杀掉在跑的活**(cancel)—— 与「给做完的活盖章」不是一档风险。
+BOT_WORKITEM_INTENTS = frozenset({
+    "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
+})
 
 # 手面 WorkItem intake(ADR 0084)。判据不是「读 vs 写」而是【intake vs 变更】:
 # 失明(ADR 0011)护的是 worker 干【某张卡】时的收窄,而 intake 发生在领卡之前/之外,不在那条路径上;
@@ -74,6 +87,7 @@ DEMOTED = frozenset({
     "kanban_complete", "kanban_block", "kanban_claim", "kanban_comment", "kanban_cancel",
     "kanban_sweep", "memory_write", "memory_ingest_adr",
     "kanban_subgraph", "kanban_card",
+    "kanban_unblock", "kanban_reassign", "kanban_priority",
 })
 
 # 每项目 squad 读写(ADR 0039)。**早就在 server.py 条件注册了**(跟 TEAM_INTENTS 同一个 if),
@@ -118,8 +132,17 @@ CONTEXT = frozenset({"context_read"})
 #     造出一张没有执行者的 running 卡;
 #   · kanban_sweep —— 家务原语,不是工作面;
 #   · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
+#
+# ★ 放行面从四动作扩到**七动作**(补 ADR 0083 §9 的 P3)。0083 把 unblock/reassign/priority
+#   推到 P3 的理由是「Brain 侧**当前确实没有**对应工具」——那是实现缺口,**不是**像 claim/sweep/
+#   改依赖边那样逐条判过的安全裁决。而 ADR 0070 §放行表早已把 unblock 判为 ✅,理由原话是
+#   「创始人解阻正是座舱要解决的高频事」。缺它的代价是结构性的:`egress.decision_queue` 把
+#   blocked 卡派生成「等你 YES」队列,座舱却只能评论不能放行,人被迫跳 tailnet-only 的
+#   hermes-webui —— 公网终端根本够不到。按 ADR 0071 判据(功能限制 → 删掉)补齐。
+#   三件都带 ADR 0010 run-id 守卫 + 状态守卫,`stale` 一律不自动重试。
 BOARD_INTENTS = frozenset({
-    "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 写:四动作闭集
+    "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 写:原四动作
+    "kanban_unblock", "kanban_reassign", "kanban_priority",                 # 写:放行三动作
     "kanban_subgraph", "kanban_card",                                       # 读:图 + 按需卡详情
 })
 BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
@@ -134,14 +157,20 @@ BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 # 「定时直接触发、无人在环」,并给了前置:job payload 锁成模板闭集、不开自由文本。
 # `cron_create` / `cron_update` 带自由 `prompt`,**尚未满足那条前置** —— 这是一个
 # 知情的取舍,不是疏忽。缓解靠三条,少一条都不成立:
-#   ① **永不进 `BOT_SURFACE`**(见下)—— 这是最要紧的一条;
+#   ① **写面永不进 `BOT_SURFACE`**(见下)—— 这是最要紧的一条;
 #   ② 只在 `COCKPIT_ONLY`,即 founder + cockpit role + `OC_COCKPIT_PRINCIPALS` 三重闸;
 #   ③ Panel 侧还有闭集校验 + 未知键拒绝 + partner 一律 403。
 #
-# **为什么 cron 一个都不给 Bot:** Bot 是 LLM。让 LLM 能创建"定时、无人在环执行的
+# **为什么 cron 写面一个都不给 Bot:** Bot 是 LLM。让 LLM 能创建"定时、无人在环执行的
 # 自由文本 prompt",等于把一次性的注入面变成**自复制**的 —— 注入成功一次,就能留下
-# 一个每天自己再跑一遍的后门。看板四动作能进 Bot 面(ADR 0083)是因为它们改的是
+# 一个每天自己再跑一遍的后门。看板动作能进 Bot 面(ADR 0083)是因为它们改的是
 # **既有卡的状态**,而 cron 写的是**未来要执行的指令**,风险等级根本不同。
+#
+# ★ 但**只读四件放行给 Bot**(2026-08-03)。上面那段注入论证是关于**写**的,盖不住读:
+#   快照只出 `has_prompt` 布尔,于是公网面板连「那个定时任务到底在跑什么」都答不了,
+#   而 cron 恰恰是「系统在我不看的时候自己在干什么」这个问题的唯一出口 —— 看不见的
+#   自动化比看得见的危险。按需读正文的先例是 `kanban_card`(ADR 0083 §1):
+#   **正文不进常驻快照、只走按需端点**,两者同一条纪律。写面(6 件)原样封死。
 # **没有 `cron_list`**,是刻意的:job 列表已经在快照里(`snapshot["cron"]`,
 # 经 `projection/adapters/cron.py` + `egress.cron_jobs`)。再开一个列表工具 = 同一份数据
 # 两个出口,迟早显示不一致。本面只补快照**故意不出**的那些:正文、运行历史、写动作。
@@ -165,8 +194,9 @@ NOTEBOOK_WRITE = frozenset({"notebook_capture"})
 BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 
 # ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
+# ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称是刻意的,理由见 CRON 段。
 BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
-               | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES | BOT_NOTEBOOK)
+               | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES | BOT_NOTEBOOK | CRON_READ)
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS

@@ -39,7 +39,7 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
 
 4. **回写(经 bridge)**:每卡完成 → `work_signal(task_id=id, run_id=<work_next 给的>, sig="done", result="<一句话>")`(失败 `sig="failed"`)。bridge 下一拍原生 complete/block(run-id 守卫)。run_id 必须用本卡的;带 project 调过就同带。**手不直接 complete / 不写 board**。
 
-5. **收尾**:汇总"X 完成 / Y 撞门待 YES / Z 失败",一句话报我。
+5. **收尾**:汇总"X 完成 / Y 阻塞待你裁决 / Z 失败",一句话报我。
 
 > `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号) → 确保 assignee 在 squad(门挡则 enable,即时)→ spawn → work_signal)。
 > 跨界发现、以及 subagent 结果里的 `Deviations:`(计划偏离),都由 driver 用 `work_report kind='discovery'` 逐条记录,不自己建卡——留痕供事后审,不打断执行。

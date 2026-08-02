@@ -15,7 +15,10 @@ metadata:
 
 Use this when a task asks to deploy or verify a service on the Beijing EXPOSED machine, especially `idea-factory`.
 
-Deployment is OC hard gate 7. Do read-only preflight first, then state the exact commands and impact, and wait for the founder's explicit YES before changing runtime state.
+Deployment changes runtime state on a publicly exposed machine, so do a read-only preflight first,
+then state the exact commands and impact, and wait for the founder's explicit YES before changing
+anything. This is **this skill's own discipline**, not a system-enforced gate — OC's 7 permanent
+hard gates were removed on 2026-07-28 and nothing will stop you automatically.
 
 ## Guardrails
 

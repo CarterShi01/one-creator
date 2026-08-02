@@ -232,6 +232,127 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
         return {"ok": bool(ok)}
 
 
+# ── 创始人放行面(ADR 0070 §放行表 · 补 ADR 0083 P3 的缺口)────────────────────
+#
+# ADR 0083 §3 把「解除阻塞 / 改指派 / 改优先级」记为「Brain 侧当前确实没有对应工具」并推到 P3。
+# 那句话说的是**本模块没有包装**,不是引擎没有 —— `kb.unblock_task` 一直在,
+# `workflows/scripts/selftest_workflow.py` 的完整放行流就在用它。所以这三件不是安全裁决,
+# 是功能缺口;按 ADR 0071 的判据(「属功能限制 → 删掉。范围保守不是安全」)补上。
+#
+# ★ 为什么必须补:`gate/egress.py::decision_queue` 把 blocked 卡派生成「等你 YES」队列,
+#   那是座舱 exception-first 的核心面。没有 unblock,座舱把事推到你面前却给不了动作 ——
+#   只能跳 hermes-webui,而它绑 127.0.0.1、公网终端够不到(`docs/remote-access.md` §19)。
+
+_PRIORITY_RANGE = (0, 5)          # 1=最高 … 5=最低;0 = 未定级(create 的默认)
+_CLOSED_STATUSES = frozenset(("archived", "done"))
+
+
+def _guard_card(conn, task_id, expected_run_id=None):
+    """三个放行动作共用的陈旧守卫(ADR 0010 守卫 + ADR 0083 §4 的 UI 穿透)。
+
+    返回 `(task, None)` 表示可以继续;`(None, payload)` 表示不许写。
+    `stale: True` 一律**禁止自动重试** —— 吞掉它去重试 = 把并发保护废掉;
+    只能刷新并告诉人「这张卡已经被推进了」。
+    """
+    t = kb.get_task(conn, task_id)
+    if not t:
+        return None, {"ok": False, "error": f"unknown task {task_id}"}
+    if expected_run_id is not None:
+        cur = getattr(t, "current_run_id", None)
+        if cur != expected_run_id:
+            return None, {
+                "ok": False, "stale": True, "status": t.status, "current_run_id": cur,
+                "reason": f"run superseded — 卡上现在是 run {cur},不是你看到的 {expected_run_id};"
+                          "刷新后重判,别自动重试",
+            }
+    if t.status in _CLOSED_STATUSES:
+        return None, {"ok": False, "stale": True, "status": t.status,
+                      "reason": f"卡已 {t.status} —— 退场态不再接受放行面的写"}
+    return t, None
+
+
+def unblock(task_id, reason=None, expected_run_id=None, board=None, db_path=None):
+    """Release a blocked card so its DAG can move again (blocked → recompute_ready)。
+
+    人闸(`workflows` 的 `gate: human`)与手自陈的 blocked 走**同一条**放行路:
+    `kb.unblock_task` 清掉 sticky 标记,`recompute_ready` 再按依赖决定进不进 ready。
+    **本函数不自己写 status** —— 依赖没满足时它该停在 todo,那是引擎判的,不是这里判。
+
+    守卫:状态必须**仍是** blocked。人读看板到点按钮之间卡可能已被推走(dispatcher 完成了、
+    或被 cancel)。`expected_run_id` 可选,传了就一并核对 —— 挡的是
+    「blocked → 别人放行 → 被领 → 又 blocked」这种状态相同但已换了一轮的情形。
+    """
+    with _open(board, db_path) as conn:
+        t, bad = _guard_card(conn, task_id, expected_run_id)
+        if bad:
+            return bad
+        if t.status != "blocked":
+            return {"ok": False, "stale": True, "status": t.status,
+                    "reason": f"卡现在是 {t.status},不是 blocked —— 它已经被推走了,不重复放行"}
+        kb.unblock_task(conn, task_id)
+        if (reason or "").strip():
+            kb.add_comment(conn, task_id, "cockpit", f"unblocked: {reason.strip()}")
+        promoted = list(kb.recompute_ready(conn) or [])
+        after = kb.get_task(conn, task_id)
+    status = getattr(after, "status", None)
+    return {"ok": True, "status": status,
+            "promoted": [str(p) for p in promoted],
+            # 解阻 ≠ 立刻可跑。说清它现在到底在哪一格,别让人以为按完就有手接。
+            "note": ("已放行 → ready,等 dispatcher 派" if status == "ready" else
+                     f"已解阻,当前 {status} —— 还有未完成的父卡;依赖满足后自动进 ready")}
+
+
+def reassign(task_id, assignee, expected_run_id=None, board=None, db_path=None):
+    """Hand a card to a different role/hand。
+
+    **running 卡拒改**:在飞的手仍持着那个 run,改 assignee 只改标签不改所有权,
+    会造出一张「看起来归 A、实际 B 在跑」的卡 —— 与 ADR 0083 不放行 `kanban_claim`
+    同一条理由(不制造所有权与状态对不上的卡)。要换人先 cancel 或等它停。
+    """
+    who = (assignee or "").strip()
+    if not who:
+        return {"ok": False, "error": "empty assignee"}
+    with _open(board, db_path) as conn:
+        t, bad = _guard_card(conn, task_id, expected_run_id)
+        if bad:
+            return bad
+        if t.status == "running":
+            return {"ok": False, "status": "running",
+                    "reason": "running 卡不改指派 —— 在飞的手仍持着这个 run,改了会造出"
+                              "『看起来归 A、实际 B 在跑』的卡。先 kanban_cancel 或等它停。"}
+        before = t.assignee
+        with kb.write_txn(conn):
+            conn.execute("UPDATE tasks SET assignee=? WHERE id=?", (who, task_id))
+        # 审计走 comment 而非自造事件 kind:kind 是上游闭集,凭空加一个会在 webui 的事件
+        # 渲染与 `egress.event()` 白名单两处成为未知值。
+        kb.add_comment(conn, task_id, "cockpit", f"reassigned: {before or '(未指派)'} → {who}")
+    return {"ok": True, "assignee": who, "previous": before, "status": t.status}
+
+
+def set_priority(task_id, priority, expected_run_id=None, board=None, db_path=None):
+    """Re-rank a card(1=最高 … 5=最低;0=未定级)。
+
+    **超出范围直接拒,不夹紧** —— 悄悄把 9 改成 5,人会以为设了最高优先级而实际没有。
+    """
+    try:
+        value = int(priority)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": f"priority 必须是整数,收到 {priority!r}"}
+    lo, hi = _PRIORITY_RANGE
+    if not lo <= value <= hi:
+        return {"ok": False,
+                "error": f"priority 超出 {lo}-{hi}(1=最高,5=最低,0=未定级),收到 {value}"}
+    with _open(board, db_path) as conn:
+        t, bad = _guard_card(conn, task_id, expected_run_id)
+        if bad:
+            return bad
+        before = t.priority
+        with kb.write_txn(conn):
+            conn.execute("UPDATE tasks SET priority=? WHERE id=?", (value, task_id))
+        kb.add_comment(conn, task_id, "cockpit", f"priority: {before} → {value}")
+    return {"ok": True, "priority": value, "previous": before, "status": t.status}
+
+
 def create(title, assignee=None, body=None, board=None, db_path=None, skills=None,
            created_by=None, idempotency_key=None, triage=False):
     """Create (stage) a card — low-level primitive (Hermes orchestrates via its own native

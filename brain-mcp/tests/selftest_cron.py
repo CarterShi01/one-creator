@@ -8,7 +8,7 @@
      `toast_notifications`(webui 的 UI 偏好)不 pick 就出不去。
   3. usage 解析:纯 `str → dict`,移植自 webui,行为必须对齐。
   4. 可改字段闭集:座舱不该能改调度器拥有的字段(`id` / `last_run_at` / …)。
-  5. 面归属:cron 一个工具都不进 Bot 面 —— 见 `gate/persona.py` 的理由。
+  5. 面归属:cron **写面**不进 Bot 面(只读四件放行)—— 见 `gate/persona.py` 的理由。
 
 跑真 job 的路径(`cron_runner`)**不在这里测**:那会真的调模型、真的花钱、
 还可能往创始人的投递渠道里冒东西。那部分靠 `selftest_hermes_contract` 的符号契约兜。
@@ -127,8 +127,16 @@ check("snippet:无 Response 标记则返回全文(有截断)", cron_tools.snippe
 check("snippet:按 limit 截断", len(cron_tools.snippet("## Response\n" + "x" * 900)) == 600)
 
 # ── 6. 面归属 ────────────────────────────────────────────────────────────────
-check("cron 一个工具都不进 Bot 面(LLM 不得创建定时 prompt)",
-      set(P.CRON_INTENTS).isdisjoint(P.BOT_SURFACE))
+# 读写分开钉(2026-08-03):写面永不进 Bot(LLM 建定时 prompt = 把注入面变成自复制的);
+# 只读四件放行 —— 快照只出 `has_prompt` 布尔,公网否则答不出「定时任务在跑什么」,
+# 而看不见的自动化比看得见的危险。按需读正文的先例是 `kanban_card`。
+# 拆成两条断言,免得下次有人整组 `| CRON_INTENTS` 把写面顺手带进去。
+check("cron 写面不进 Bot 面(LLM 不得创建/改/触发定时 prompt)",
+      set(P.CRON_WRITE).isdisjoint(P.BOT_SURFACE),
+      str(sorted(set(P.CRON_WRITE) & set(P.BOT_SURFACE))))
+check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
+      set(P.CRON_READ) <= set(P.BOT_SURFACE),
+      str(sorted(set(P.CRON_READ) - set(P.BOT_SURFACE))))
 check("cron 一个工具都不进手面(ADR 0011 失明)",
       set(P.CRON_INTENTS).isdisjoint(P.HAND_SURFACE))
 check("cron 全在座舱面", set(P.CRON_INTENTS) <= set(P.COCKPIT_SURFACE))

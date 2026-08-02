@@ -57,10 +57,14 @@ check("HAND_SURFACE 恰好 15",
            "workitem_create", "workitem_get", "workitem_list"})
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
-check("WorkItem intake 三件进 Hand;变更三件(update/accept/cancel)不进;Bot 仅 create",
+# ★ 2026-08-03(ADR 0071 功能对等):Bot 面从「仅 create」扩到 create/get/list/accept ——
+#   公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
+#   `update`/`cancel` 仍不给 Bot(改范围 / 杀活),手面则连 accept 都不给(失明红线不动)。
+check("WorkItem:手面 intake 三件、变更三件不进手;Bot 得 create/get/list/accept 但无 update/cancel",
     (WORKITEM & HAND) == set(P.HAND_WORKITEM_INTENTS)
     and not (HAND & {"workitem_update", "workitem_accept", "workitem_cancel"})
-    and (BOT & WORKITEM) == {"workitem_create"})
+    and (BOT & WORKITEM) == {"workitem_create", "workitem_get", "workitem_list", "workitem_accept"}
+    and not (BOT & {"workitem_update", "workitem_cancel"}))
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
@@ -89,7 +93,14 @@ check("CRON_INTENTS 的每个工具都在 cron_api.py 里真实定义",
       all(re.search(rf"async def {name}\b", cron_src) for name in CRON),
       str(sorted(n for n in CRON if not re.search(rf"async def {n}\b", cron_src))))
 check("cron 面 ∩ 手面 == ∅(定时指令绝不进失明手面)", CRON.isdisjoint(HAND))
-check("cron 面 ∩ Bot 面 == ∅(LLM 不得创建定时 prompt —— 注入面自复制)", CRON.isdisjoint(BOT))
+# ★ 2026-08-03:cron **写面**仍不进 Bot(LLM 建定时 prompt = 注入面自复制);
+#   但**只读四件放行** —— 快照只出 `has_prompt` 布尔,公网否则答不出「定时任务在跑什么」,
+#   而看不见的自动化比看得见的危险。按需读正文的先例是 kanban_card。
+#   断言拆成两半,读写分开钉,免得下次有人整组 `| CRON_INTENTS` 一起带进来。
+check("cron 写面 ∩ Bot 面 == ∅(LLM 不得创建/改/触发定时 prompt —— 注入面自复制)",
+      set(P.CRON_WRITE).isdisjoint(BOT), str(sorted(set(P.CRON_WRITE) & BOT)))
+check("cron 只读四件 ⊆ Bot 面(公网要答得出「系统在我不看时干什么」)",
+      set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
 # `cron_runner` 是全 brain-mcp 唯一会触发模型的 native 模块(破 ADR 0002 Zone-0 纪律的
 # 知情例外)。把它单独关在一个文件里,正是为了让 `cron_tools` 那条纪律仍然逐字为真。
 check("cron_tools.py 不触发运行(模型调用只在 cron_runner.py)",
@@ -193,8 +204,9 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
       all(re.search(rf"^def\s+{fn}\b", kt_src, re.M) for fn in
           ("complete", "block", "claim", "comment", "cancel")))
 
-# ── 7b. 看板面闭集(ADR 0083)——「顺手再加一个」的防线 ────────────────────────
-# ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),但只放行**恰好这六个**。
+# ── 7b. 看板面闭集(ADR 0083 + 放行三动作)——「顺手再加一个」的防线 ──────────────
+# ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),放行**恰好九个**:
+# 原四动作写 + 放行三动作写(unblock/reassign/priority,补 0083 §9 P3)+ 两个读。
 # 差集断言而非包含断言:多一个少一个都红,否则下次加工具时没人拦。
 check("BOT_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
       (BOT & {t for t in BOT if t.startswith("kanban_")}) == set(P.BOARD_INTENTS) - {"memory_write"}
@@ -210,6 +222,18 @@ check("BOARD_INTENTS ⊆ DEMOTED(座舱面也必须有,否则 founder 反而比 
 check("kanban_card 的 run-id 守卫句柄从 native get 原样穿透",
     '"current_run_id": getattr(t, "current_run_id", None)' in kt_src
     and 'raw.get("current_run_id")' in cockpit_src)
+# 放行三动作的 native 实现必须真在 kanban_tools 里(闭集声明了、wrapper 也在,
+# 但底层没有 = 运行期才炸)。同时钉住「不自动重试」的守卫返回形状。
+check("放行三动作在 kanban_tools 里有 native 实现",
+      all(re.search(rf"^def\s+{fn}\b", kt_src, re.M)
+          for fn in ("unblock", "reassign", "set_priority")))
+check("放行三动作共用陈旧守卫且会吐 stale(禁止自动重试,ADR 0083 §4)",
+      "def _guard_card(" in kt_src and kt_src.count('"stale": True') >= 3)
+check("unblock 不自己写 status —— 交给 recompute_ready 按依赖判",
+      "kb.unblock_task(conn, task_id)" in kt_src
+      and "UPDATE tasks SET status" not in kt_src.split("def unblock(")[1].split("def reassign(")[0])
+check("reassign 拒绝 running 卡(不造『看起来归 A、实际 B 在跑』的卡)",
+      'if t.status == "running"' in kt_src.split("def reassign(")[1].split("def set_priority(")[0])
 
 # ── 8. 运行档:实际注册集 == 声明面(有 mcp 包才跑)─────────────────────────────
 try:

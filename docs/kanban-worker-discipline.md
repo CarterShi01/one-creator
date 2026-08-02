@@ -27,9 +27,15 @@ ADR 0006 定了:看板是单一共享真相源,CC 执行时回写状态 → 创�
 
 ## 已知缺口(诚实记)
 
-- **pending_gated → promote 缺口**:plan 阶段撞门但还是 `todo`(有未完依赖)的卡,只能评论留痕、无法 `block_task`(它只作用于 ready/running)。当其依赖完成、它升 `ready` 时,**没有任何东西自动再拦它**。
-  - **缓解 = 约定第 5 条**(promote-time 复检)+ `governance_check` 信号仍在(`selftest_integration.py` 已实证:卡升 ready 后 `governance_check` 仍判它撞门)。
-  - **彻底解(未来)**:在 `recompute_ready`/promote 处挂一个 hook,把"升 ready 且撞门"的卡自动 `block_task`。属基建改动,另议。
+- ~~**pending_gated → promote 缺口**~~ —— **整条已随 7 类硬门一起消失(2026-07-28)**。
+  原文描述的是「plan 阶段撞门、升 `ready` 时没人再拦」这个洞,并说缓解靠 `governance_check`
+  信号仍在。**那个函数已经不存在了**(执行层 2026-06-15 删空,文本层 2026-07-28 拆除;
+  见 `docs/handoff/2026-07-28-gate-removal/`)。既没有门会撞,也就没有"升 ready 后漏拦"这回事。
+  > ⚠️ 留这段是因为**删掉等于假装从没有过**。但别照它推理:现存保护只有
+  > ① 结构性隔离(手拿不到 push 主干 / 钱 / prod 凭证)② 验证门(tests/CI/健康检查)。
+
+- **人闸(`workflows` 的 `gate: human`)是另一回事,仍然有效**:它把卡钉在 sticky `blocked`,
+  由 `kb.unblock_task` 放行。座舱侧的动作是 `kanban_unblock`(2026-08-03 补,ADR 0083 P3)。
 
 ## 怎么落地(两条路,coordinate with ADR 0007)
 
@@ -41,4 +47,4 @@ ADR 0007 正在重设计 team/skill 的"声明→投影"。这条纪律应作为
 ## 验收(待一次 live CC 会话)
 
 离线已验的部分(`selftest_integration.py`):claim→comment→complete→自动推进→promote-time block 全链在真 kb 上跑通。
-**仍待 live**:真 CC 接 brain-mcp 后,**在没有逐条提醒的情况下**,是否自动遵守 1–5(尤其 3/5 的撞门停)。这要 dispatcher 关掉 + brain-mcp 服务起来后,真跑一个目标观察。
+**仍待 live**:真 CC 接 brain-mcp 后,**在没有逐条提醒的情况下**,是否自动遵守 1–5(尤其 3 的自陈 blocked)。这要 dispatcher 关掉 + brain-mcp 服务起来后,真跑一个目标观察。

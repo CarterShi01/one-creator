@@ -22,8 +22,8 @@ tasks:
   - id: cross-validate
     role: qa
     parents: [review-correctness, review-security]
-    gate: human
+    gate: human                   # 放行走座舱 kanban_unblock(2026-08-03 补),不必回 webui
     title: "交叉验证 · join 裁决"
     prompt: >
       汇总【正确性】与【安全】两份独立评审:交叉验证哪些结论一致(高可信)、哪些分歧(需复核)、
-      有无互相遗漏。产出裁决报告(可合/需改/阻断)。创始人 webui 放行。
+      有无互相遗漏。产出裁决报告(可合/需改/阻断)。创始人在座舱「等你 YES」队列放行。

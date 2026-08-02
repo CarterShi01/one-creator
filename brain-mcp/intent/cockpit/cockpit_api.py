@@ -100,6 +100,61 @@ def register(mcp, *, io, persona=None, tools=None):
             return sc
         return {"project": sc["board"], "via": sc["via"], **(await io(HK.sweep, board=sc["board"]))}
 
+    # ── 创始人放行面(补 ADR 0083 P3)──────────────────────────────────────────
+    # 0083 §3 把这三件记为「Brain 侧当前确实没有对应工具」→ P3 不做。那是**功能缺口不是
+    # 安全裁决**(引擎侧 `kb.unblock_task` 一直在),按 ADR 0071「功能限制 → 删掉」补上。
+    # 与 claim/sweep/改依赖边的区别很清楚:那三件 0083 是**逐条判过不放行**的,这三件不是。
+    @expose("kanban_unblock")
+    async def kanban_unblock(task_id: str, reason: str | None = None,
+                             expected_run_id: int | None = None,
+                             project: str | None = None, board: str | None = None,
+                             ctx: Context | None = None) -> dict:
+        """(座舱/Bot)Release a blocked card so its DAG can move again。
+
+        「等你 YES」队列(`egress.decision_queue`)里每一条都是 blocked 卡 —— 这就是那条队列
+        对应的动作。放行后由 `recompute_ready` 按依赖决定进 ready 还是继续等父卡;
+        返回的 `status` 说明它落在哪一格,**不假装按完就有手接**。
+        收到 `stale: true` 禁止自动重试(ADR 0083 §4),刷新后由人重判。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_unblock")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.unblock, task_id, reason=reason,
+                        expected_run_id=expected_run_id, board=sc["board"])
+
+    @expose("kanban_reassign")
+    async def kanban_reassign(task_id: str, assignee: str,
+                              expected_run_id: int | None = None,
+                              project: str | None = None, board: str | None = None,
+                              ctx: Context | None = None) -> dict:
+        """(座舱/Bot)Hand a card to a different role/hand。
+
+        **running 卡会被拒**:在飞的手仍持着那个 run,改 assignee 只改标签不改所有权。
+        要换人先 `kanban_cancel` 或等它停 —— 同 ADR 0083 不放行 claim 的理由。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_reassign")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.reassign, task_id, assignee,
+                        expected_run_id=expected_run_id, board=sc["board"])
+
+    @expose("kanban_priority")
+    async def kanban_priority(task_id: str, priority: int,
+                              expected_run_id: int | None = None,
+                              project: str | None = None, board: str | None = None,
+                              ctx: Context | None = None) -> dict:
+        """(座舱/Bot)Re-rank a card:1=最高 … 5=最低,0=未定级。
+        超出范围**直接拒绝而不夹紧** —— 静默改成 5 会让人以为设了最高优先级。"""
+        if not PERSONA.is_orchestrator():
+            return PERSONA.denied("kanban_priority")
+        sc = await P.resolve(ctx, project=project, board=board)
+        if "error" in sc:
+            return sc
+        return await io(K.set_priority, task_id, priority,
+                        expected_run_id=expected_run_id, board=sc["board"])
+
     # ── 看板面读工具(ADR 0083 P1)────────────────────────────────────────────
     # 与上面的写原语同模块,因为守的是同一把锁(座舱/Bot 才有);但它们**只读**。
     @expose("kanban_subgraph")
