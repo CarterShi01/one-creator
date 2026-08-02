@@ -1,0 +1,22 @@
+# brain-mcp 协议层依赖契约(MCP SDK)
+#
+# ⚠️ 这是【声明】,不是【安装清单】。
+# brain-mcp 跑在 hermes-agent 容器里,和 Hermes **共用** /opt/hermes/.venv,`mcp` 由 Hermes
+# base 镜像带入(infra/build/hermes-agent/Dockerfile 从不装它)。在这里硬装一个版本会顶掉
+# Hermes 自己的依赖解析、可能反过来搞坏 Hermes —— 那违背 glue-only。所以本文件只声明
+# 「我们测过的范围」,由 tests/selftest_mcp_contract.py 在**真实运行环境**里断言,漂了即硬红。
+# 这与 ADR 0033 对 Hermes 的做法同构:不控制上游版本,但让漂移当场可见,而不是留到运行时。
+#
+# 为什么必须钉 <2(2026-08-02 查证):
+#   · mcp 2.0.0 于 **2026-07-28** 发布 —— 与 MCP 规范 2026-07-28 同日,官方描述为
+#     "a major rework of the SDK";1.x 转入只修关键 bug / 安全补丁的维护分支。
+#   · brain-mcp 全仓用的是 1.x 的 `mcp.server.fastmcp`(FastMCP / Context),
+#     见 server.py:53 与 9 个 intent 模块。
+#   · 裸 `pip install mcp` 现在**直接拿 2.x** —— 这正是「SDK 版本不受控 → 某天早上全炸」
+#     那条路径:Hermes 一重建 base 镜像就可能把 2.x 带进共用 venv。
+#   · `mcp>=1.28,<2` 是上游维护者自己给出的过渡建议(until you migrate)。
+#
+# 迁 2.x 之前先读:https://modelcontextprotocol.io/specification/2026-07-28/
+# (base protocol 转 stateless + per-request capability negotiation + server/discover;
+#  roots 已 deprecated,见 registry/project.py 的降级说明)
+mcp>=1.28,<2
