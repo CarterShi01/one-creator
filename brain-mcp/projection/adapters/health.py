@@ -41,7 +41,23 @@ def _state_path():
 
 
 def _resources():
-    return _repo.infra_api().components()
+    """★ 必须是 `resources()`(machines + hands + components = 43),不是 `components()`(34)。
+
+    本模块投的是**拓扑视角**(给 doctor / 恢复用),而机器与手就是拓扑的一部分 ——
+    见 `adapters/infra.py` 模块 docstring 对两个组织维度的划分(ADR 0068 §6)。
+
+    2026-08-02 曾被误改成 `components()`,后果是 5 台机器 + 4 只手
+    (core-host / windows-vps / l3-host / beijing-public-host / windows-dev ·
+     cc-core / hermes-core / codex-windows-dev / codex-windows-vps)
+    掉出 `components()` 与 `summary()` —— doctor 照常检它们(43),但**一台机器红了,
+    `health.summary` 的红计数不会动**。它们在基建频道(infra_view,43)仍可见,
+    所以不是"看不见",是"那个一眼判断的红不再包含机器与手"。
+
+    根因不在代码:是一份 handoff 把「health components = 34」当验收判据写死了,
+    而那个数字是从 `components.yaml` 行数推的、没核对运行时实际发出的 43。
+    → **判据不要写字面量**,要写「与 `infra_api().resources()` 一致」。
+    """
+    return _repo.infra_api().resources()
 
 
 def read_state(path=None):
