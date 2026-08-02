@@ -88,6 +88,29 @@ export function rootPartsOf(item: WorkItemProjection): { board: string; rootId: 
   return match ? { board: match[1], rootId: match[2] } : null;
 }
 
+/**
+ * 这个活的板**就是它自己的板**吗?
+ *
+ * ADR 0087 修订之后新建的活是「一个 WorkItem 一块板」,此时板上的卡**就是**它的卡,
+ * 六列即精确答案 —— 不需要子图近似,也就没有那一串近似带来的诚实话术。
+ * 存量的活仍挂在项目板上(Hermes 没有跨板搬卡的原语,这是**永久**的),那条路继续走镜头。
+ *
+ * 判据:板名 == WorkItem id。这是 `workitem_service.compile()` 定的
+ * (`board_ref = "kanban://" + workitem_id`),不是猜的。
+ */
+export function ownsBoard(item: WorkItemProjection): boolean {
+  return item.board != null && item.board === item.id;
+}
+
+/** 这个活的精确板(仅当它独占一块板时)。 */
+export function exactBoardOf(
+  item: WorkItemProjection,
+  boards: BoardProjection[] | null | undefined,
+): BoardProjection | null {
+  if (!ownsBoard(item) || boards == null) return null;
+  return boards.find((board) => board.board === item.board) ?? null;
+}
+
 export function lookupWorkItemGraph(item: WorkItemProjection, index: GraphIndex): WorkItemGraph {
   const root = rootPartsOf(item);
   if (!root) return { kind: "no-root" };
@@ -176,8 +199,13 @@ export function unassignedCards(
   // 图源不可达时**不做这个判断** —— 那样会把"不知道归属"说成"无归属"。
   if (index == null || workitems == null) return empty;
   const covered = new Set<string>();
+  // 独占板整块都有主 —— 板名就是归属,不必逐卡算,也不受子图截断影响。
+  const ownedBoards = new Set(
+    workitems.filter(ownsBoard).map((item) => item.board as string),
+  );
   let uncertain = false;
   for (const item of workitems) {
+    if (ownsBoard(item)) continue;   // 独占板已整块归属,不用走子图近似
     const found = lookupWorkItemGraph(item, index);
     if (found.kind !== "ok") continue;
     if (found.graph.truncated) uncertain = true;
@@ -185,6 +213,7 @@ export function unassignedCards(
   }
   const entries: { board: string; cards: BoardColumnCard[] }[] = [];
   for (const board of boards) {
+    if (ownedBoards.has(board.board)) continue;
     const cards = BOARD_COLUMNS
       .flatMap((col) => board.columns[col] ?? [])
       .filter((card) => !covered.has(`${board.board}/${card.id}`));

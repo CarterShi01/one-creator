@@ -286,6 +286,7 @@ export const fixture = {
       allowed_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }, { label: "cc-core", href: "hand://cc-core" }],
       workflow: null,
       root_card: { label: "one-creator/318", href: "kanban://one-creator/318" },
+      board: "one-creator",
       execution_surface: { label: "Hermes Kanban", href: "hermes-webui://kanban" },
       created_by: { label: "founder", href: "principal://founder" },
       created_at: "2026-07-28T13:40:00+08:00",
@@ -319,6 +320,7 @@ export const fixture = {
       allowed_hands: [{ label: "codex-windows-dev", href: "hand://codex-windows-dev" }],
       workflow: { label: "context-rollout", href: "workflow://context-rollout" },
       root_card: { label: "one-creator/402", href: "kanban://one-creator/402" },
+      board: "one-creator",
       execution_surface: { label: "Hermes Kanban", href: "hermes-webui://kanban" },
       created_by: { label: "founder", href: "principal://founder" },
       created_at: "2026-07-30T09:00:00+08:00",
@@ -347,6 +349,7 @@ export const fixture = {
       allowed_roles: [{ label: "cto", href: "agent://cto" }, { label: "dev", href: "agent://dev" }],
       preferred_hands: [], allowed_hands: [], workflow: null,
       root_card: { label: "one-creator/315", href: "kanban://one-creator/315" },
+      board: "one-creator",
       execution_surface: { label: "Hermes Kanban", href: "hermes-webui://kanban" },
       created_by: { label: "monitor", href: "principal://monitor" },
       created_at: "2026-07-29T09:00:00+08:00", updated_at: "2026-07-29T09:12:00+08:00",
@@ -364,6 +367,7 @@ export const fixture = {
       coordinator_role: null, required_roles: [], allowed_roles: [], preferred_hands: [],
       allowed_hands: [], workflow: null,
       root_card: { label: "one-creator/319", href: "kanban://one-creator/319" },
+      board: "one-creator",
       execution_surface: { label: "Hermes Kanban", href: "hermes-webui://kanban" },
       created_by: null, created_at: null, updated_at: "2026-07-27T20:00:00+08:00",
     },
@@ -390,6 +394,7 @@ export const fixture = {
       required_roles: [], allowed_roles: [{ label: "cto", href: "agent://cto" }],
       preferred_hands: [], allowed_hands: [], workflow: null,
       root_card: { label: "one-creator/410", href: "kanban://one-creator/410" },
+      board: "wi_fixture_accepted",
       execution_surface: { label: "Hermes Kanban", href: "hermes-webui://kanban" },
       created_by: { label: "founder", href: "principal://founder" },
       created_at: "2026-07-27T08:00:00+08:00",
@@ -492,6 +497,28 @@ export const fixture = {
       recent_events: [
         { id: 4819, card: "312", kind: "discovery", created_at: "2026-07-25T01:52:00+08:00" },
       ],
+    },
+    {
+      // ★ 独占板(ADR 0087 修订):板名 == WorkItem id ⇒ 板上的卡**就是**这个活的卡,
+      //   六列即精确答案,不走子图近似。留一块在 fixture 里,「精确 vs 近似」两条路
+      //   才都被渲染过 —— 只测一条等于另一条从没跑过。
+      //   挂在终态的 wi_fixture_accepted 上:它不进「未收束」计数,
+      //   于是 contracts.spec 已断言的那几个数字一个都不用改。
+      board: "wi_fixture_accepted",
+      cursor: 4830,
+      columns: {
+        triage: [],
+        todo: [],
+        ready: [],
+        running: [],
+        blocked: [],
+        done: [
+          { id: "410", title: "收口 Workflow 第二运行时", assignee: "dev", status: "done", priority: "2", run_id: null },
+          { id: "409", title: "补 workflow 回归用例", assignee: "qa", status: "done", priority: "3", run_id: null },
+        ],
+      },
+      truncated: { triage: false, todo: false, ready: false, running: false, blocked: false, done: false },
+      recent_events: [],
     },
   ],
 

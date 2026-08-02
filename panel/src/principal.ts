@@ -196,6 +196,9 @@ function sanitizeWorkItem(item: WorkItemProjection, projects: Set<string>): Work
     preferred_hands: null,
     allowed_hands: null,
     workflow: null,
+    // ★ `board` 刻意**不置空**(与 root_card 相反):它只是这个 partner 本来就
+    //   看得见的那个活的板名,不泄漏任何多余东西;而可见板集合要靠它重建 ——
+    //   置空的话 partner 的看板会被整个滤成"确认为空"。
     root_card: null,
     execution_surface: null,
     created_by: null,
@@ -216,8 +219,27 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
     ? [{ key: "shared", label: "共享项目", projects: sharedProjects }]
     : [];
   const projects = new Set(groups.flatMap((group) => group.projects.map((project) => project.slug)));
-  const boards = new Set(groups.flatMap((group) => group.projects.map((project) => project.board ?? project.slug)));
   const labels = groups.flatMap((group) => group.projects.map((project) => project.title));
+
+  /*
+   * 可见 WorkItem 要先算出来 —— 可见板集合依赖它(ADR 0087 修订)。
+   *
+   * 板粒度从「一个项目一块」变成「一个 WorkItem 一块」之后,原来的
+   * `project.board ?? project.slug` 只会命中**项目板**,partner 的活各自在
+   * `wi_*` 板上,于是 `sanitizeBoards`/`sanitizeBoardGraphs` 会把一切滤空 ——
+   * 而它们返回的是 `[]`(权威确认为空)而不是 `null`(不可用),
+   * partner 看到的会是「确认没有卡」这句**假话**。
+   */
+  const visibleWorkItems = snapshot.workitems
+    ?.map((item) => sanitizeWorkItem(item, projects))
+    .filter((item): item is WorkItemProjection => item !== null) ?? snapshot.workitems;
+
+  const boards = new Set([
+    // ① 项目板:存量 WorkItem 的卡 + 不属于任何活的临时卡都在这儿(混合模式永久存在)
+    ...groups.flatMap((group) => group.projects.map((project) => project.board ?? project.slug)),
+    // ② 这个 partner 看得见的每个活自己的板
+    ...(visibleWorkItems ?? []).map((item) => item.board).filter((b): b is string => b != null),
+  ]);
 
   return {
     ...snapshot,
@@ -235,8 +257,7 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
     board_graphs: sanitizeBoardGraphs(snapshot.board_graphs, boards),
     boards_detail: sanitizeBoards(snapshot.boards_detail, boards),
     cron: sanitizeCronJobs(),
-    workitems: snapshot.workitems?.map((item) => sanitizeWorkItem(item, projects))
-      .filter((item): item is WorkItemProjection => item !== null) ?? snapshot.workitems,
+    workitems: visibleWorkItems,
     records: snapshot.records?.map((record) => sanitizeRecord(record, projects, boards))
       .filter((record): record is RecordProjection => record !== null) ?? snapshot.records,
     areas: [],

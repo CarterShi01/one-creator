@@ -149,6 +149,8 @@ export interface BrainWorkItemRecord {
   allowed_hand_refs: string[];
   workflow_ref: string | null;
   root_card_ref: string | null;
+  /** `kanban://<board>` —— 一个 WorkItem 一块板(ADR 0087 修订)。旧私域不发这个键。 */
+  board_ref?: string | null;
   execution_surface_ref: string | null;
   created_by_ref: string | null;
   created_at: string | null;

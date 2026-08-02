@@ -168,6 +168,37 @@ test("WorkItem 详情可下钻到自己的看板,返回时作用域不残留", a
   await expect(page.getByText(/只看工作项/)).toHaveCount(0);
 });
 
+test("独占板走精确路径,项目板上的活标出「子图近似」", async ({ page }) => {
+  /*
+   * ADR 0087 修订之后有**两条**路,UI 必须分得出:
+   *   · 独占板(板名 == WorkItem id)→ 板上的卡就是它的卡,六列即精确答案;
+   *   · 还挂在项目板上的存量活 → 只能靠执行子图近似圈卡(只含 root 的祖先)。
+   * 近似当精确用,人会照着一份可能缺卡的板做决定 —— 而两者长得一模一样,不标就分不出。
+   */
+  // 未收束档里全是存量活 → 每块板都该带「子图近似」
+  await page.goto(`${RUNS}&bv=board`);
+  const approx = page.getByRole("region", { name: /^工作项看板 / }).filter({ hasText: "子图近似" });
+  expect(await approx.count()).toBeGreaterThan(0);
+
+  // 已完成档里那个活独占自己的板 → 精确路径,**不带**近似标
+  await page.goto(`${RUNS}&bv=board&st=done`);
+  const exact = page.getByRole("region", { name: /^工作项看板 / });
+  await expect(exact).toHaveCount(1);
+  await expect(exact.getByText("子图近似")).toHaveCount(0);
+  // 板上的卡直接来自 boards_detail,不经子图。
+  // 锁到 `.oc-board-card`:root card 的标题与 WorkItem 同名(bind_root 就是拿标题建的卡),
+  // 不锁的话会同时命中区块标题。
+  await expect(exact.locator(".oc-board-card", { hasText: "收口 Workflow 第二运行时" })).toBeVisible();
+  await expect(exact.locator(".oc-board-card", { hasText: "补 workflow 回归用例" })).toBeVisible();
+});
+
+test("独占板的卡不会被算进「未归属」", async ({ page }) => {
+  // 板名即归属,整块板都有主 —— 不该再出现在未归属清单里
+  await page.goto(`${RUNS}&bv=board`);
+  const orphan = page.getByRole("region", { name: /^未归属工作项的卡 / });
+  await expect(orphan.getByText("收口 Workflow 第二运行时")).toHaveCount(0);
+});
+
 test("图库懒加载:不进图就不请求 cytoscape", async ({ page }) => {
   const chunks: string[] = [];
   page.on("request", (req) => {

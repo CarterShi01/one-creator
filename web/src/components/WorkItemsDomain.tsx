@@ -15,7 +15,8 @@ import { workItemKey } from "../workitem-key";
 import { WorkItemLabels } from "./WorkItemLabels";
 import { byWorkItemPriority, workItemLabel, workItemPriority, WORK_ITEM_ROW_DIMENSIONS } from "../work-item-labels";
 import {
-  boardFromGraph, boardFromProjection, indexGraphs, lookupWorkItemGraph, rootPartsOf, unassignedCards,
+  boardFromGraph, boardFromProjection, exactBoardOf, indexGraphs, lookupWorkItemGraph,
+  rootPartsOf, unassignedCards,
   type GraphIndex, type UnassignedReport, type WorkItemGraph,
 } from "../board-scope";
 import {
@@ -431,7 +432,7 @@ function BoardLens({
   return (
     <div className="grid gap-5">
       {items.map((item) => (
-        <WorkItemBoard key={workItemKey(item)} item={item} index={index}
+        <WorkItemBoard key={workItemKey(item)} item={item} index={index} boards={boards}
           onOpenCard={onOpenCard} onOpenWorkItem={onOpenWorkItem} />
       ))}
       {unassigned.entries.map((entry) => (
@@ -500,33 +501,52 @@ function ProjectBoards({ boards, onOpenCard }: {
   );
 }
 
-function WorkItemBoard({ item, index, onOpenCard, onOpenWorkItem }: {
+function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem }: {
   item: WorkItemProjection;
   index: GraphIndex;
+  boards?: BoardProjection[] | null;
   onOpenCard?: (card: BoardCardBrief, board: string) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
 }) {
-  const found = lookupWorkItemGraph(item, index);
+  // ① 精确路径:这个活独占一块板 → 板上的卡**就是**它的卡,六列即答案。
+  const exact = exactBoardOf(item, boards);
+  // ② 镜头路径:存量的活还挂在项目板上,只能用执行子图近似圈卡。
+  const found = exact ? null : lookupWorkItemGraph(item, index);
   return (
     <section className="grid gap-2" aria-label={`工作项看板 ${item.title}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="m-0 text-[13px] font-semibold" style={{ color: "var(--ink)" }}>{item.title}</h2>
         <span className="text-[11px]" style={{ color: "var(--muted)" }}>{item.project.label}</span>
+        {/*
+          两种模式必须**看得出来**。近似当成精确用,人就会照着一份可能缺卡的板做决定 ——
+          而这块板恰恰长得跟精确的一模一样,不标就分不出。
+        */}
+        {!exact && (
+          <span className="oc-tag" style={{ color: "var(--muted)", borderColor: "var(--line)" }}
+            title="这个活还在项目板上,卡集由执行子图近似圈出:只含 root 的祖先,可能漏掉旁支卡">
+            子图近似
+          </span>
+        )}
         <button type="button" className="oc-icon-btn" onClick={() => onOpenWorkItem(item)}
           aria-label={`查看工作项详情:${item.title}`} title="查看工作项详情">
           <ChevronRight size={15} aria-hidden />
         </button>
       </div>
-      {found.kind === "ok"
-        ? <WorkItemBoardBody graph={found.graph} label={item.title} onOpenCard={onOpenCard} />
-        : (
-          <EmptyState
-            icon={LayoutGrid}
-            tone={GRAPH_GAP[found.kind].bad ? "bad" : "neutral"}
-            title={GRAPH_GAP[found.kind].title}
-            hint={GRAPH_GAP[found.kind].hint}
-          />
-        )}
+      {exact ? (
+        <BoardView
+          board={{ ...boardFromProjection(exact), label: item.title }}
+          onOpenCard={onOpenCard ? (card) => onOpenCard(card, exact.board) : undefined}
+        />
+      ) : found && found.kind === "ok" ? (
+        <WorkItemBoardBody graph={found.graph} label={item.title} onOpenCard={onOpenCard} />
+      ) : (
+        <EmptyState
+          icon={LayoutGrid}
+          tone={found && GRAPH_GAP[found.kind].bad ? "bad" : "neutral"}
+          title={found ? GRAPH_GAP[found.kind].title : GRAPH_GAP["no-graph"].title}
+          hint={found ? GRAPH_GAP[found.kind].hint : GRAPH_GAP["no-graph"].hint}
+        />
+      )}
     </section>
   );
 }
