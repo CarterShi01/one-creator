@@ -23,7 +23,7 @@ def register(mcp, *, io, persona=None):
                             ctx: Context | None = None) -> dict:
         """RECALL 个人记忆(只读):global(你是谁/偏好/跨项目约定)+ 本项目累积笔记。
         `query` 给 → 搜;`list=True` → 列有哪些(global 文件 + 各项目命名空间 + 当前项目);都不给 → 读全文。
-        scope: auto(都看)/ global / project。project 从工作目录(roots)自动探测,或显式传。决策/动手前先调它。
+        scope: auto(都看)/ global / project。project 显式传(主路径);不传则回落工作目录探测(roots,已废弃)。决策/动手前先调它。
         (写记忆不在手面:手回流走 learn_deposit;直写记忆是创始人座舱动作。)"""
         if list:
             sc = await P.resolve(ctx, project=project, board=board)

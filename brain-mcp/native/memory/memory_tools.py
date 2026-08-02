@@ -126,7 +126,7 @@ def write(content, scope="project", slug=None, title=None):
     else:
         if not slug:
             return {"error": "project write needs a resolved project (pass project= "
-                             "or ensure your client reports roots)"}
+                             "(roots auto-detect is deprecated per MCP SEP-2577 — fallback only)"}
         path = _project_file(slug, create=True)
     stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
     entry = (f"\n## {title} ({stamp})\n{content}\n" if title
@@ -164,7 +164,7 @@ def ingest_adr(markdown, slug=None):
     even without the repo checked out (ADR 0005 '多源吸收'). CC reads docs/adr/*.md and
     feeds each here (keeps the boundary: CC reads files, OC stores)."""
     if not slug:
-        return {"error": "ingest 需要已解析的 project(传 project= 或客户端上报 roots)"}
+        return {"error": "ingest 需要已解析的 project:请显式传 project=(roots 兜底已废弃,SEP-2577)"}
     fm, yst = _parse_adr(markdown)
     if not fm.get("id"):
         return {"error": "ADR frontmatter 解析失败(需 --- id/title/status --- 头)"}

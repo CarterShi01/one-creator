@@ -27,6 +27,7 @@ upward hunting for a marker — the opened directory is the project, full stop.
 roots/list is per-MCP-session, so one shared HTTP brain-mcp serving N parallel CC
 sessions scopes each to its own project automatically.
 """
+import asyncio
 import os
 import re
 import subprocess
@@ -136,21 +137,40 @@ def _uri_to_path(uri):
     return None
 
 
+# roots 探测的超时(秒)。为什么必须有:`sess.list_roots()` 是**等客户端回话**的往返;
+# 裸客户端(不报 roots capability 的 MCP 客户端)可能**永不应答**,而 `except Exception`
+# 捕不到"不返回"——它只捕异常,不捕挂起。这就是实测过的 e2e hang(signal 调用漏带 board →
+# 服务端 P.resolve 在这里死等)。加超时把"不应答"变成"探测失败→走兜底",不再拖死整个请求。
+_ROOTS_TIMEOUT_SECONDS = float(os.environ.get("OC_ROOTS_TIMEOUT_SECONDS", "3"))
+
+
 async def _roots_slug(ctx):
-    """Ask the client (CC) for roots/list → slug from the first usable root.
-    Defensive: any failure (client has no roots capability, transport hiccup) → None."""
+    """【DEPRECATED · 兜底路径】向客户端要 roots/list → 取第一个可用 root 的 slug。
+
+    ⚠️ **roots 已于 MCP 规范 2026-07-28 正式废弃**(SEP-2577)。规范原文:新实现
+    **SHOULD NOT** 采用;现有实现 **SHOULD** 迁移到「工具参数 / resource URI / 服务端配置」。
+    按 feature-lifecycle,它在该版发布后至少保留 12 个月才可能被移除。
+
+    OC 的迁移路径**早就在手上**:每个意图工具都有 `project=` 形参,`resolve()` 的 explicit
+    分支永远优先。所以本函数保留为**兜底**(老客户端仍能自动识别),但:
+      ① 加了超时——见 `_ROOTS_TIMEOUT_SECONDS`,这同时修掉那个 e2e hang;
+      ② 不再出现在面向手的错误提示里(错误只教 `project=`,不再教"让你的客户端报 roots");
+      ③ 新代码请勿新增对它的依赖。
+    Defensive: 任何失败(无 roots capability / 传输抖动 / 超时)→ None。
+    """
     if ctx is None:
         return None
     try:
         sess = getattr(ctx, "session", None)
         if sess is None or not hasattr(sess, "list_roots"):
             return None
-        result = await sess.list_roots()
+        # 超时是这里的要害:裸客户端不应答时,没有超时就是永久挂起(见常量注释)。
+        result = await asyncio.wait_for(sess.list_roots(), timeout=_ROOTS_TIMEOUT_SECONDS)
         for r in (getattr(result, "roots", None) or []):
             slug = slug_from_path(_uri_to_path(getattr(r, "uri", None)))
             if slug:
                 return slug
-    except Exception:
+    except Exception:   # 含 asyncio.TimeoutError:超时与其余失败同等对待——降级走兜底,不拖死请求
         return None
     return None
 
@@ -188,8 +208,13 @@ async def slug_only(ctx=None, *, project=None):
 async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
     """Return {"board": slug, "via": …} for the request, or {"error": …}.
 
-    explicit project/board > roots(CC launch dir → project root) > error.
+    explicit project/board > roots(**DEPRECATED 兜底**) > error。
     Convention: slug == kanban board name.
+
+    ⚠️ **roots 已于 MCP 规范 2026-07-28 废弃**(SEP-2577);官方迁移方向 = 工具参数。
+    OC 的工具参数**早就有**:每个意图都带 `project=`,走的就是下面第一个分支。所以
+    **显式 `project=` 是主路径,roots 只是给老客户端的兜底**(带超时,见 `_roots_slug`)。
+    新代码/新客户端一律显式传 `project=`。
 
     Alignment guard (两侧对齐): 脑侧 board 是人显式建的(current/?board=);手侧目录
     派生的 slug 若不匹配,connect() 会**静默新建**一个分叉 board.db。所以当 slug 是
@@ -202,7 +227,7 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
         s = normalize(explicit)
         if s:
             return {"board": s, "via": "explicit"}   # 显式 = 信任,允许首次创建,不 guard
-    s = await _roots_slug(ctx)
+    s = await _roots_slug(ctx)                       # DEPRECATED 兜底(SEP-2577),带超时
     if s:
         if check(s) is False:                        # 仅在能确认"不存在"时拦(None=测不了→放行)
             known = _known_boards()
@@ -212,5 +237,6 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
                              f"若确属新项目,显式传 project='{s}' 确认创建(自动识别不静默建库,以免串项目)。",
                     "resolved": s, "via": "roots", "known_boards": known}
         return {"board": s, "via": "roots"}
-    return {"error": "无法确定 project:请传 project=<名字>,或确保你的客户端(如 CC)"
-                     "上报 roots(roots/list)。不静默退回全局看板,以免串项目。"}
+    # 提示只教 `project=`:roots 已废弃(SEP-2577),不该再引导调用方去满足一个将被移除的特性。
+    return {"error": "无法确定 project:请显式传 project=<名字>(推荐,且是 MCP 废弃 roots 后的官方方向)。"
+                     "不静默退回全局看板,以免串项目。"}

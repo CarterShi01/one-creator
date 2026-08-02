@@ -61,10 +61,10 @@ def register(mcp, *, io, persona=None):
     async def squad_get(project: str | None = None, ctx: Context | None = None) -> dict:
         """读本项目 squad(ADR 0039):返回这只手该开哪些 profile/skill/mcp/plugin。
         真相脑侧按 slug 存(`projects/<slug>/squad.yaml`);手在 SessionStart 按 slug 拉它、
-        物化到平台可见位 → session 断/换机都能恢复。slug:显式 project= 或按 launch 目录(roots)。"""
+        物化到平台可见位 → session 断/换机都能恢复。slug:显式 project=(主路径);老客户端可回落 launch 目录探测(roots,已废弃)。"""
         slug = await P.slug_only(ctx, project=project)
         if not slug:
-            return {"error": "no project resolved(传 project= 或让客户端报 roots)"}
+            return {"error": "no project resolved:请显式传 project=(roots 自动探测已随 MCP SEP-2577 废弃,仅作兜底)"}
         # configured = squad.yaml 已存在(用户开过)。迁移期未配置时手侧 sync 应 no-op,不剪掉
         # apply 铺的 all-enabled(否则空 squad 会误删全部)。一旦 enable 过即 configured=True。
         return {"slug": slug, "enabled": _read(slug),
@@ -82,7 +82,7 @@ def register(mcp, *, io, persona=None):
             return {"error": f"kind '{kind}' 非法(应 {sorted(KINDS)});cli/toolset 不在手侧 toggle"}
         slug = await P.slug_only(ctx, project=project)
         if not slug:
-            return {"error": "no project resolved(传 project= 或让客户端报 roots)"}
+            return {"error": "no project resolved:请显式传 project=(roots 自动探测已随 MCP SEP-2577 废弃,仅作兜底)"}
         key = KINDS[kind]
         enabled = _read(slug)
         cur = enabled[key]
