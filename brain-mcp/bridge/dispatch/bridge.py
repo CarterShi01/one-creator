@@ -44,6 +44,33 @@ DONE, BLOCKED, FAILED = "done", "blocked", "failed"
 BRIDGE_SKILL = K.BRIDGE_SKILL   # cards carrying this skill spawn a bridge, not an LLM worker
 DISCUSS_SKILL = K.DISCUSS_SKILL  # cards with this skill → run the discuss driver, not the wait-loop (v1, ADR 0032)
 
+# 外部手报了 done 却没回传任何交接时,写进卡的 result(→ 成为下游子卡的 parent-handoff)的占位符。
+# 关键:它必须**自描述**。旧值是 "done (external hand)",下游子卡会把这七个字当成上游的真实产出读
+# (Hermes 刻意不传聊天上下文,子卡除了 parent-handoff 没有任何上游信息)——一个静默的信息造假。
+# 这里改成明确声明"此处没有交接",让下游 worker 知道该去别处找,而不是据此推断。
+MISSING_HANDOFF = (
+    "⚠️ 上游外部手未回传交接(work_signal 只报了 done,未带 result/summary)。"
+    "本段**不是**上游产出,不要据此推断上游做了什么;"
+    "需要上游信息请查本卡的 run 日志/附件/评论,或问创始人。"
+)
+
+
+def _flag_missing_handoff(card, run_id, *, board=None, db_path=None):
+    """把"外部手完成但没写交接"记成一条可审计的 OUTBOX 事件(ADR 0008)。
+
+    为什么记事件而不是拒绝完成:活**确实**干完了,拒绝只会让卡挂到 7 天 max-wait 兜底再 auto-block
+    ——惩罚错了对象,还把一次"交接质量问题"升级成"卡死"。所以照常完成,但让降级**可见**:
+    events_since / board_digest / 座舱都能捞到,不再是静默失真。best-effort,绝不拖垮完成。"""
+    try:
+        K.emit_event(card, "status",
+                     payload={"handoff": "missing",
+                              "detail": "work_signal(done) 未带 result/summary — "
+                                        "下游 parent-handoff 已降级为占位符"},
+                     by="bridge", run_id=run_id, board=board, db_path=db_path)
+    except Exception as e:  # noqa: BLE001 — 告警与完成解耦
+        print(f"bridge {card}: 记录缺交接告警失败(已忽略): {e}")
+
+
 # Max-wait backstop: a human-driven external hand never "crashes" — it finishes, or is abandoned by
 # decision — so the bridge heartbeats the run open indefinitely while it waits. To stop a FORGOTTEN
 # card from sitting 'running' forever (the remote hand went silent and never signalled done/cancel),
@@ -84,10 +111,19 @@ def tick(card, run_id, *, board=None, db_path=None, heartbeat=True):
     kind = sig.get("sig")
 
     if kind == DONE:
-        res = K.complete(card, sig.get("result") or "done (external hand)",
+        # ★ 卡间信息传递:`result` 与 `summary` 都透传给原生 complete —— 原生按
+        # `handoff_summary = summary if summary is not None else result` 落 task_runs,子卡的
+        # build_worker_context 自动注入每个 done parent 的这一段。此前这里只传 result(位置参数)、
+        # summary 永远是 None,外部执行的卡因此**永远**走 else 回退,交接被压成一行字符串。
+        result = (sig.get("result") or "").strip()
+        summary = (sig.get("summary") or "").strip() or None
+        if not result and not summary:
+            result = MISSING_HANDOFF            # 自描述占位符,别让下游误读(见常量注释)
+            _flag_missing_handoff(card, run_id, board=board, db_path=db_path)
+        res = K.complete(card, result or summary, summary=summary,
                          expected_run_id=run_id, board=board, db_path=db_path)
         if res.get("ok"):
-            return ("completed", sig.get("result"))
+            return ("completed", result or summary)
         return ("cancelled", "run superseded during completion")   # lost the race; card moved on
 
     if kind in (BLOCKED, FAILED):

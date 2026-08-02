@@ -55,16 +55,28 @@ def register(mcp, *, io, persona=None):
 
     @mcp.tool()
     async def work_signal(task_id: str, run_id: int, sig: str, result: str | None = None,
-                          reason: str | None = None, project: str | None = None,
+                          summary: str | None = None, reason: str | None = None,
+                          project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
         """作为外部手,SIGNAL bridge worker 你做完了**这个 run**(ADR bridge):
-        sig='done'(+result) / 'blocked'(+reason) / 'failed'(+reason)。bridge(持有该卡原生 run)随后做
-        原生 completion —— **你不自己写卡状态**。run_id 用 work_next 给的;期间 work_alive(run_id)
-        轮询知道是否被取消。blocked = “我真干不下去了”(缺信息/环境不对/要创始人选方向),**不是风险审批**。"""
+        sig='done'(+result+summary) / 'blocked'(+reason) / 'failed'(+reason)。bridge(持有该卡原生
+        run)随后做原生 completion —— **你不自己写卡状态**。run_id 用 work_next 给的;期间
+        work_alive(run_id) 轮询知道是否被取消。blocked = “我真干不下去了”(缺信息/环境不对/要创始人
+        选方向),**不是风险审批**。
+
+        ★★ `sig='done'` 时 **result 与 summary 都要带** —— 这是**卡间信息传递的唯一通道**:
+          · `result`  = 一行交付结论(PR 链接 / 产出物 / 结果),给人扫看板用。
+          · `summary` = **写给下游子卡的交接**。子卡 worker 读到的上游信息**只有这一段**
+            (Hermes 刻意不传聊天上下文,子卡是全新 context)。所以别写“做完了”——
+            写下游真正需要的:**改了什么、关键决策与理由、留下的约束/坑、下一步从哪接**。
+            你不写,下游只能靠猜或重新翻代码;写空了不会有任何报错,只在下游静默失真。
+        省略 summary → 回退拿 result 当交接(`handoff_summary = summary if summary is not None
+        else result`);两个都省 → 下游只看到一条“未回传交接”占位符,并记一条告警事件。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
-        r = await io(K.signal, task_id, run_id, sig, result=result, reason=reason, board=sc["board"])
+        r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
+                     reason=reason, board=sc["board"])
         LEASE.release(sc["board"], task_id)   # F2:终态即时释放租约(TTL 只是兜底)
         return r
 

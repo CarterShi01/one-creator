@@ -714,14 +714,26 @@ def closed_runs(board=None, db_path=None, limit=2000):
 # on create);agent 建的卡若要订,应在建卡时用当前对话的 chat 订(编排层的事),不是这里。
 
 
-def signal(card, run_id, sig, result=None, reason=None, by="claude-code", board=None, db_path=None):
+def signal(card, run_id, sig, result=None, summary=None, reason=None, by="claude-code",
+           board=None, db_path=None):
     """External hand → bridge SIGNAL。手告诉 bridge(原生 run 的持有者)它干完了;bridge 才做原生完成。
-    sig ∈ {done,blocked,failed}。带 run_id → 旧 run 的信号不会被新 bridge 误吃。"""
+    sig ∈ {done,blocked,failed}。带 run_id → 旧 run 的信号不会被新 bridge 误吃。
+
+    ★ `result` vs `summary`(**卡间信息传递的载荷**,别混):原生完成是
+    `handoff_summary = summary if summary is not None else result` → 落 `task_runs`,子卡的
+    `build_worker_context` 自动注入每个 done parent 的这一段。即:
+      · `result`  = 这张卡的交付物/结论(一行,给人看板扫)
+      · `summary` = **给下游子卡的交接**(结构化、可直接当上游 spec 读)
+    此前手面无 `summary` 通道 → 外部执行的卡永远走 `else result` 回退,交接从结构化摘要降级成一行
+    字符串;而 `docs/hermes-orchestration-mechanics.md:110` 的纪律("必须同时带 result+summary")
+    在旧签名下**不可能满足**。这里补上通道,让纪律可执行。"""
     if sig not in SIGNAL_KINDS:
         return {"error": f"sig must be one of {sorted(SIGNAL_KINDS)}"}
     payload = {"sig": sig, "run_id": run_id, "by": by}
     if result is not None:
         payload["result"] = result
+    if summary is not None:
+        payload["summary"] = summary
     if reason is not None:
         payload["reason"] = reason
     # 存在性检查 + 写事件放进同一个 write_txn(BEGIN IMMEDIATE):atomic check-then-write,
