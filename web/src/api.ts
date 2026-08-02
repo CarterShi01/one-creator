@@ -18,6 +18,7 @@ import type {
 } from "../../contract/bot-run";
 import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/action-flow";
 import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
+import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
 
 /**
  * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
@@ -205,6 +206,44 @@ export function captureNote(request: NoteCaptureRequest): Promise<
     method: "POST",
     body: JSON.stringify(request),
   });
+}
+
+/**
+ * L2 会话 —— **只拿索引与每轮的问题原文**,答案正文仍在 BotRun 里(有 TTL,过期就没了)。
+ *
+ * 列表按 anchor 聚合:长周期对话总是围绕某个对象,挂上去才找得回来。
+ * 未挂靠的落进最后一组 —— 那才是 ChatGPT 那条扁平列表,它是兜底不是主视图
+ * (`contract/session.ts` 头部:别抄那条扁平列表,那是它的妥协不是它的优点)。
+ */
+export function fetchSessionGroups(): Promise<{ groups: SessionGroup[] }> {
+  // 离线开发没有 panel,会话索引住在那边 —— 空组而不是编几条假的。
+  if (OFFLINE) return Promise.resolve({ groups: [] });
+  return call("/api/sessions");
+}
+
+export function createSession(anchor?: SessionAnchor): Promise<{ session: SessionDetail }> {
+  return call("/api/sessions", {
+    method: "POST",
+    body: JSON.stringify(anchor ? { anchor } : {}),
+  });
+}
+
+export function fetchSession(id: string): Promise<{ session: SessionDetail }> {
+  return call(`/api/sessions/${encodeURIComponent(id)}`);
+}
+
+export function appendSessionTurn(
+  id: string,
+  turn: { question: string; run_id: string; flow_id?: string },
+): Promise<{ session: SessionDetail }> {
+  return call(`/api/sessions/${encodeURIComponent(id)}/turns`, {
+    method: "POST",
+    body: JSON.stringify(turn),
+  });
+}
+
+export function deleteSession(id: string): Promise<{ ok: true }> {
+  return call(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /**

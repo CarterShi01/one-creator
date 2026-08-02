@@ -4,6 +4,7 @@ import type {
   BotRunIntent,
   BotRunObservationRequest,
 } from "../../../contract/bot-run.js";
+import { ACTION_FLOW_CATALOG } from "../../../contract/action-flow.js";
 
 type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -13,6 +14,12 @@ const INTENTS = new Set<BotRunIntent>([
   "delegate",
   "manage-infra",
 ]);
+/**
+ * 行动闭集 —— 从**构建期**目录派生,不另维护一份(action-plane §7.1:
+ * 「行动定义是静态资源、构建期上架,运行时不可增删改」)。
+ * 手抄一份 id 列表 = 第二处真相,而漂移的表现是"目录里有这个行动但调不动",最难查。
+ */
+const ACTION_FLOW_IDS = new Set(ACTION_FLOW_CATALOG.map((flow) => flow.id));
 const CALL_ID = /^[A-Za-z0-9._:-]{1,256}$/;
 
 function object(raw: unknown): Record<string, unknown> | null {
@@ -35,7 +42,7 @@ export function acceptBotRunCreate(
 ): Accepted<BotRunCreateRequest> {
   const source = object(raw);
   if (!source) return { ok: false, reason: "请求体必须是对象" };
-  const extra = extraKey(source, ["question", "context", "intent", "surface"]);
+  const extra = extraKey(source, ["question", "context", "intent", "surface", "flow_id"]);
   if (extra) return { ok: false, reason: `BotRun 请求含未知字段:${extra}` };
   if (typeof source.question !== "string")
     return { ok: false, reason: "question 必须是字符串" };
@@ -53,12 +60,25 @@ export function acceptBotRunCreate(
   if (surface !== "rail" && surface !== "act") {
     return { ok: false, reason: "surface 不在闭集" };
   }
+  // 行动 id 必须在**构建期闭集**里(action-plane §7.1)。认不出就拒绝,**不是忽略** ——
+  // "不认识就当没给" = 悄悄退回全量工具集,那正是这道闸要防的权限放大。
+  let flowId: string | undefined;
+  if (source.flow_id !== undefined) {
+    if (typeof source.flow_id !== "string" || !ACTION_FLOW_IDS.has(source.flow_id)) {
+      return { ok: false, reason: "flow_id 不在行动闭集" };
+    }
+    if (surface !== "act") {
+      return { ok: false, reason: "flow_id 只在行动面成立(浮窗没有 L1 行动)" };
+    }
+    flowId = source.flow_id;
+  }
   return {
     ok: true,
     value: {
       question,
       intent: intent as BotRunIntent,
       surface,
+      ...(flowId === undefined ? {} : { flow_id: flowId }),
       ...(source.context === undefined
         ? {}
         : { context: source.context as BotRunCreateRequest["context"] }),

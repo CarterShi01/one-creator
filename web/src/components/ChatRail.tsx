@@ -13,8 +13,7 @@ import type { AuditStatus } from "../../../contract/receipt";
 import type { BotRunIntent, BotRunView } from "../../../contract/bot-run";
 import type { UiActionCall, UiActionResult } from "../../../contract/ui-action";
 import { parseUiActionCall } from "../../../contract/ui-action";
-import { AnswerProvenance } from "./AnswerProvenance";
-import { AuditStatusView } from "./AuditStatus";
+import { BotTurnBody, auditFromReceipt, terminalRun as terminal } from "./BotTurnBody";
 import { InteractionModeSwitch, type InteractionMode } from "./InteractionMode";
 
 const STORE_KEY = "oc-cockpit:intent-rail:v3";
@@ -61,26 +60,6 @@ function saveTurns(turns: Turn[]): Turn[] {
     // 会话历史是便利，不阻断当前操作。
   }
   return kept;
-}
-
-function terminal(run: BotRunView): boolean {
-  return (
-    run.state === "succeeded" ||
-    run.state === "failed" ||
-    run.state === "canceled"
-  );
-}
-
-function auditFromReceipt(receipt: unknown): AuditStatus | undefined {
-  if (receipt == null || typeof receipt !== "object" || Array.isArray(receipt))
-    return undefined;
-  const audit = (receipt as Record<string, unknown>).audit;
-  if (audit == null || typeof audit !== "object" || Array.isArray(audit))
-    return undefined;
-  const state = (audit as Record<string, unknown>).state;
-  return state === "recorded" || state === "pending"
-    ? (audit as AuditStatus)
-    : undefined;
 }
 
 export function ChatRail({
@@ -416,175 +395,15 @@ export function ChatRail({
                 继续到行动 →
               </button>
             )}
-            {!turn.run && !turn.error && (
-              <p className="m-0" style={{ color: "var(--muted)" }}>
-                正在编译上下文与 Function…
-              </p>
-            )}
-            {turn.error && (
-              <p className="m-0" style={{ color: "var(--warn)" }}>
-                {turn.error}
-              </p>
-            )}
-
-            {turn.run?.state === "running" && (
-              <p className="m-0" style={{ color: "var(--muted)" }}>
-                正在执行 BotRun…
-              </p>
-            )}
-            {turn.run?.state === "failed" && (
-              <p className="m-0" style={{ color: "var(--warn)" }}>
-                {turn.run.error ?? "BotRun 失败"}
-              </p>
-            )}
-            {turn.run?.state === "canceled" && (
-              <p className="m-0" style={{ color: "var(--muted)" }}>
-                已取消
-              </p>
-            )}
-
-            {turn.run?.pending?.kind === "effect" && (
-              <div className="grid gap-2">
-                <p
-                  className="m-0 text-[12px]"
-                  style={{ color: "var(--ink-dim)" }}
-                >
-                  {turn.run.pending.description}
-                </p>
-                <button
-                  type="button"
-                  className="oc-btn w-fit"
-                  disabled={busy}
-                  onClick={() => void executeEffect(index, turn.run!)}
-                >
-                  帮我操作
-                </button>
-              </div>
-            )}
-
-            {turn.run?.pending?.kind === "decision" && (
-              <div
-                className="grid gap-2 rounded-[6px] border p-2"
-                style={{ borderColor: "var(--line2)" }}
-              >
-                <strong className="text-[12px]">
-                  {turn.run.pending.title}
-                </strong>
-                <p
-                  className="m-0 text-[11px]"
-                  style={{ color: "var(--muted)" }}
-                >
-                  {turn.run.pending.description}
-                </p>
-                <pre className="m-0 overflow-auto text-[11px]">
-                  {JSON.stringify(turn.run.pending.call.arguments, null, 2)}
-                </pre>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="oc-btn"
-                    disabled={busy}
-                    onClick={() => void decide(index, turn.run!, "approve")}
-                  >
-                    确认执行
-                  </button>
-                  <button
-                    type="button"
-                    className="oc-btn"
-                    disabled={busy}
-                    onClick={() => void decide(index, turn.run!, "reject")}
-                  >
-                    取消
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {turn.run?.answer && (
-              <>
-                <div className="oc-chat-a">{turn.run.answer.text}</div>
-                {turn.run.answer.jumps.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    {turn.run.answer.jumps.map((jump) => (
-                      <a
-                        key={jump.href}
-                        href={jump.href}
-                        className="rounded-[5px] border px-2 py-1 text-[11px]"
-                        style={{
-                          borderColor: "var(--line2)",
-                          color: "var(--accent)",
-                        }}
-                      >
-                        {jump.label}
-                      </a>
-                    ))}
-                  </div>
-                )}
-                <AnswerProvenance result={turn.run.answer} />
-                {(turn.run.answer.semantic_refs.length > 0 ||
-                  turn.run.answer.tool_refs.length > 0) && (
-                  <details
-                    className="mt-1 text-[11px]"
-                    style={{ color: "var(--muted)" }}
-                  >
-                    <summary className="cursor-pointer">本条依据</summary>
-                    {turn.run.answer.semantic_refs.map((ref) => (
-                      <div key={ref.id}>
-                        <span
-                          className="mono"
-                          style={{ color: "var(--accent)" }}
-                        >
-                          {ref.id}
-                        </span>{" "}
-                        · {ref.title}
-                      </div>
-                    ))}
-                    {turn.run.answer.tool_refs.map((ref) => (
-                      <div key={ref} className="mono">
-                        {ref}
-                      </div>
-                    ))}
-                  </details>
-                )}
-                <AuditStatusView
-                  audit={turn.run.answer.audit}
-                  onChange={(audit) => updateAnswerAudit(index, audit)}
-                />
-              </>
-            )}
-
-            {turn.run?.receipt != null && (
-              <div className="mt-2">
-                <details className="text-[11px]" open>
-                  <summary className="cursor-pointer font-bold">
-                    执行回执
-                  </summary>
-                  <pre className="overflow-auto whitespace-pre-wrap">
-                    {JSON.stringify(turn.run.receipt, null, 2)}
-                  </pre>
-                </details>
-                <AuditStatusView
-                  audit={auditFromReceipt(turn.run.receipt)}
-                  onChange={(audit) => updateReceiptAudit(index, audit)}
-                />
-              </div>
-            )}
-
-            {turn.run && turn.run.steps.length > 0 && (
-              <details
-                className="mt-1 text-[11px]"
-                style={{ color: "var(--muted)" }}
-              >
-                <summary className="cursor-pointer">
-                  运行步骤 {turn.run.steps.length}
-                </summary>
-                {turn.run.steps.map((step) => (
-                  <div key={step.sequence}>
-                    {step.sequence}. {step.summary}
-                  </div>
-                ))}
-              </details>
-            )}
+            <BotTurnBody
+              run={turn.run}
+              error={turn.error}
+              busy={busy}
+              onExecuteEffect={() => turn.run && void executeEffect(index, turn.run)}
+              onDecide={(decision) => turn.run && void decide(index, turn.run, decision)}
+              onReceiptAudit={(audit) => updateReceiptAudit(index, audit)}
+              onAnswerAudit={(audit) => updateAnswerAudit(index, audit)}
+            />
           </article>
         ))}
       </div>

@@ -272,6 +272,7 @@ export function Shell({
               selection={objectParam || selected || areaParam || undefined}
               partner={partner}
               onLaunchProject={partner ? undefined : () => setCreateKind("project")}
+              onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
             />
           )}
           {active === "runs" && (

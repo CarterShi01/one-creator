@@ -3,12 +3,35 @@ import { CircleAlert, Loader2, Zap } from "lucide-react";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
+import { ActionConversation } from "./ActionConversation";
+import { SessionList } from "./SessionList";
 import { useToast } from "../toast";
 import { ApiError, captureNote, fetchActionFlows } from "../api";
 import { useParam } from "../url";
 import type { ActionFlowDescriptor } from "../../../contract/action-flow";
+import type { SemanticDomain } from "../../../contract/semantic";
+import type { UiActionCall, UiActionResult } from "../../../contract/ui-action";
 import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
+
+/**
+ * 九域的人读名 —— **复用既有 `SemanticDomain`,不发明第二套分类**(action-plane §3.3)。
+ *
+ * 左栏按域分组而不是拉一条扁平列表,是因为行动会持续变多(§3.4「防菜单地狱」),
+ * 而扁平列表随条数线性变长 —— 那正是 ADR 0062「tip 尺寸 = 创始人带宽,恒定」要防的。
+ * 分组之后长的是组内条数,组数恒为九。
+ */
+const DOMAIN_LABEL: Record<SemanticDomain, string> = {
+  goal: "目标",
+  project: "项目",
+  task: "任务",
+  team: "团队",
+  infra: "基础设施",
+  cockpit: "座舱",
+  memory: "记忆",
+  context: "上下文",
+  system: "系统",
+};
 
 /**
  * 行动面(主动) —— 与消息甲板(被动)方向相反的那个编译面。
@@ -38,6 +61,7 @@ export function ActionDomain({
   selection,
   partner = false,
   onLaunchProject,
+  onUiAction,
 }: {
   /** 当前视野 —— 只影响排序(亲和视图置顶),不影响可见性。 */
   view: NavKey;
@@ -46,6 +70,8 @@ export function ActionDomain({
   partner?: boolean;
   /** 「新建项目」复用既有创建器 —— 写路已经存在,行动只是给它一个入口。 */
   onLaunchProject?: () => void;
+  /** 对话里出现 `ui.*` 页面动作时执行它。缺了 pending effect 会变成死按钮,所以由 Shell 必传。 */
+  onUiAction?: (call: UiActionCall) => Promise<UiActionResult>;
 }) {
   const [flows, setFlows] = useState<ActionFlowDescriptor[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,6 +84,13 @@ export function ActionDomain({
    * 用完即清 —— 它是**一次性交接**,不是这个面的状态;留着会在下次打开时诈尸。
    */
   const [seed, setSeed] = useParam("seed");
+  /**
+   * 当前会话(L2)。为空 = 还没开始 —— **不在点行动时建会话**,那样每点一下就多一条空会话,
+   * 历史立刻变垃圾场。会话在**第一轮真的发出去时**才创建(这也正是 ChatGPT 的行为),
+   * 或者由人显式点左栏的 +。
+   */
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessionReload, setSessionReload] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -90,6 +123,23 @@ export function ActionDomain({
     [flows, activeId],
   );
 
+  /**
+   * 按域分组,组内保持服务端给的排序(亲和视图置顶 → id 稳定序)。
+   *
+   * 组的出现顺序 = 该组里最靠前那条的次序 —— 这样「当前视野最相关的那个域」自然浮到最上面,
+   * 而不是拿一个写死的域顺序去覆盖亲和排序。
+   */
+  const grouped = useMemo(() => {
+    if (!flows) return null;
+    const buckets = new Map<SemanticDomain, ActionFlowDescriptor[]>();
+    for (const flow of flows) {
+      const bucket = buckets.get(flow.domain);
+      if (bucket) bucket.push(flow);
+      else buckets.set(flow.domain, [flow]);
+    }
+    return [...buckets.entries()];
+  }, [flows]);
+
   if (failed) {
     return (
       <section className="grid gap-3.5">
@@ -113,36 +163,46 @@ export function ActionDomain({
 
       <div className="oc-act-layout">
         {/* ── Action 专栏 ───────────────────────────────────────────── */}
-        <nav className="grid content-start gap-2" aria-label="行动专栏">
+        <nav className="grid content-start gap-3" aria-label="行动专栏">
           {flows === null && (
             <span className="text-xs" style={{ color: "var(--muted)" }}>
               正在取行动目录…
             </span>
           )}
-          {flows?.map((flow) => {
-            const blocked = flow.runtime === "hermes" && !hermesReady;
-            return (
-              <button
-                key={flow.id}
-                type="button"
-                className="oc-act-item"
-                aria-pressed={activeId === flow.id}
-                aria-disabled={blocked || undefined}
-                onClick={() => setActiveId(flow.id === activeId ? null : flow.id)}
-                title={flow.when}
+          {grouped?.map(([domain, items]) => (
+            <div key={domain} className="grid gap-1.5">
+              <span
+                className="px-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{ color: "var(--muted)" }}
               >
-                <span className="flex items-center gap-2">
-                  <Zap size={13} aria-hidden style={{ color: "var(--muted)" }} className="flex-none" />
-                  <strong className="truncate">{flow.label}</strong>
-                  {flow.direct_commit && <span className="oc-tag">直提</span>}
-                  {flow.runtime === "hermes" && <span className="oc-tag">后台</span>}
-                </span>
-                <span className="mt-1 block text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
-                  {flow.when}
-                </span>
-              </button>
-            );
-          })}
+                {DOMAIN_LABEL[domain]}
+              </span>
+              {items.map((flow) => {
+                const blocked = flow.runtime === "hermes" && !hermesReady;
+                return (
+                  <button
+                    key={flow.id}
+                    type="button"
+                    className="oc-act-item"
+                    aria-pressed={activeId === flow.id}
+                    aria-disabled={blocked || undefined}
+                    onClick={() => setActiveId(flow.id === activeId ? null : flow.id)}
+                    title={flow.when}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Zap size={13} aria-hidden style={{ color: "var(--muted)" }} className="flex-none" />
+                      <strong className="truncate">{flow.label}</strong>
+                      {flow.direct_commit && <span className="oc-tag">直提</span>}
+                      {flow.runtime === "hermes" && <span className="oc-tag">后台</span>}
+                    </span>
+                    <span className="mt-1 block text-[11px] leading-snug" style={{ color: "var(--muted)" }}>
+                      {flow.when}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
           {flows?.length === 0 && (
             <EmptyState
               icon={Zap}
@@ -151,6 +211,18 @@ export function ActionDomain({
               hint="行动目录按 principal 过滤;这不是错误。"
             />
           )}
+
+          {/*
+            会话历史放在行动专栏**下面**,不是上面 —— 这个面的主语是「我现在要干什么」,
+            历史是回看。ChatGPT 把历史放最上是因为它没有别的东西可放。
+          */}
+          <div className="mt-1 border-t pt-3" style={{ borderColor: "var(--line)" }}>
+            <SessionList
+              activeId={sessionId}
+              onOpen={setSessionId}
+              reloadToken={sessionReload}
+            />
+          </div>
         </nav>
 
         {/* ── canvas:未落盘的提案 ──────────────────────────────────── */}
@@ -165,7 +237,12 @@ export function ActionDomain({
             </div>
           )}
 
-          {active?.id === "notebook.capture.fleeting" && (
+          {/*
+            分派按**契约字段**,不按 id 硬编码 —— 加一个行动不该回来改这里的 if 链。
+            `direct_commit` = 零摩擦直提(输入即 commit,跳过三段引导);
+            其余 panel 行动走多轮对话(① 澄清 → ② 草稿 → ③ 落点确认)。
+          */}
+          {active?.direct_commit && (
             <CaptureCanvas
               view={view}
               selection={selection}
@@ -174,23 +251,35 @@ export function ActionDomain({
             />
           )}
 
-          {active?.id === "project.create" && (
-            <div className="oc-act-card">
-              <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
-              <span className="text-xs" style={{ color: "var(--muted)" }}>
-                写路已经存在(`intent{"{"}target:project{"}"}`),这里直接进既有创建器。
-                引导壳(从 snapshot 预填 area / category / 关联 goal)是下一步,不影响现在能用。
-              </span>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  className="oc-btn action-primary"
-                  disabled={partner || !onLaunchProject}
-                  onClick={() => onLaunchProject?.()}
-                >
-                  打开创建器
-                </button>
-              </div>
+          {active && !active.direct_commit && active.runtime === "panel" && (
+            <div className="grid gap-2">
+              <ActionConversation
+                flow={active}
+                view={view}
+                selection={selection}
+                seed={seed}
+                onSeedConsumed={() => setSeed("")}
+                onUiAction={onUiAction}
+                sessionId={sessionId}
+                onSessionStarted={setSessionId}
+                onTurnRecorded={() => setSessionReload((n) => n + 1)}
+              />
+              {/*
+                「新建项目」的写路**已经存在**,引导壳只是让它更好用 ——
+                所以直达创建器这条捷径保留:不逼人为了填一张已知的表先聊一轮。
+              */}
+              {active.id === "project.create" && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    className="oc-btn"
+                    disabled={partner || !onLaunchProject}
+                    onClick={() => onLaunchProject?.()}
+                  >
+                    跳过引导 · 直接打开创建器
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

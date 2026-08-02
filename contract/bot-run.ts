@@ -80,6 +80,17 @@ export interface BotRunCreateRequest {
   intent?: BotRunIntent;
   /** 缺省 `rail` —— 未声明来源者只配拿最窄的工具集(见 `BotRunSurface`)。 */
   surface?: BotRunSurface;
+  /**
+   * 这一轮属于哪个 L1 行动(`ActionFlowDescriptor.id`)。
+   *
+   * ★ 给了就**按该行动的 `tools` 再收窄一次** manifest(action-plane §7.1:
+   * 「manifest 按 Action 收窄,不给全量工具」)——「记录杂思」不需要任何读工具,
+   * 没有理由让它看得见 `board.*`。收窄是**构造式**的:不在闭集里的工具连编译都进不去,
+   * 不指望模型自觉。
+   *
+   * 不认识的 id 一律拒绝(不是忽略)——「悄悄降级成全量工具」正是这道闸要防的事。
+   */
+  flow_id?: string;
 }
 
 export interface BotRunObservationRequest {

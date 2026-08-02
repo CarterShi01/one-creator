@@ -7,6 +7,7 @@ import type {
   BotRunView,
 } from "../../../contract/bot-run.js";
 import type { BotToolResult } from "../../../contract/bot-tool.js";
+import { ACTION_FLOW_CATALOG } from "../../../contract/action-flow.js";
 import type { LlmUsage } from "../../../contract/semantic.js";
 import type { AuditStatus } from "../../../contract/receipt.js";
 import type { Principal } from "../principal.js";
@@ -108,6 +109,11 @@ export class BotOrchestrator {
       8,
       availableBrainTools,
       request.surface ?? "rail",
+      // 按 L1 行动再收窄一次(action-plane §7.1)。id 的合法性已由 `acceptBotRunCreate`
+      // 挡过(不在闭集直接 400),这里查表拿它的工具集即可。
+      request.flow_id
+        ? new Set(ACTION_FLOW_CATALOG.find((flow) => flow.id === request.flow_id)?.tools ?? [])
+        : undefined,
     );
     const id = `bot-${randomUUID()}`;
     const view: BotRunView = {

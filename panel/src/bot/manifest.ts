@@ -50,6 +50,11 @@ export function compileToolManifest(
   limit = 8,
   availableBrainTools?: ReadonlySet<string>,
   surface: BotRunSurface = "rail",
+  /**
+   * 这一轮属于哪个 L1 行动的工具闭集(`ActionFlowDescriptor.tools`)。
+   * 给了就再收窄一次 —— 见 `BotRunCreateRequest.flow_id`(action-plane §7.1)。
+   */
+  flowTools?: ReadonlySet<string>,
 ): readonly ToolDescriptor[] {
   const semantic = searchSemanticCatalog(catalog, question, context, 6);
   const recalled = new Set(
@@ -64,6 +69,9 @@ export function compileToolManifest(
     //   浮窗随时随地都在;给它写权 = 把写权铺满全屏幕。所有写(含记录杂思)都在行动面。
     //   放在评分**之前**:被剔掉的工具连进排序都不进,不存在"分数够高就漏出来"这条路。
     .filter((tool) => surface === "act" || tool.effect !== "write")
+    // ★ 按 L1 行动再收一次(action-plane §7.1)。同样放在评分之前,同样是构造式:
+    //   「记录杂思」的 manifest 里根本不该出现 `board.*`,而不是"出现了但模型不该调"。
+    .filter((tool) => !flowTools || flowTools.has(tool.id))
     .filter((tool) => {
       if (!availableBrainTools || tool.executor.kind === "web") return true;
       if (tool.executor.kind === "brain-mcp")

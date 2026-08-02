@@ -322,6 +322,49 @@ body {
   background: var(--surface);
 }
 
+/* 对话区 —— 引导流程的三段(澄清 → 草稿 → 落点确认)都摊在这里。
+   给上限而不是任其无限长:这一面是**草稿**不是聊天仓库,长到要翻很久就说明
+   这次引导已经跑偏,该重开一条而不是继续往下滚。 */
+.oc-act-log {
+  display: grid;
+  gap: 12px;
+  max-height: 48vh;
+  overflow-y: auto;
+}
+
+.oc-act-log:empty {
+  display: none;
+}
+
+/* 会话历史 —— 按 anchor 聚合的列表。刻意做得比行动条目**轻**:
+   这个面的主语是"我现在要干什么",历史是回看,不该抢视觉权重。 */
+.oc-sess-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.oc-sess-item {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-dim);
+  text-align: left;
+  font-size: 11.5px;
+}
+
+.oc-sess-item:hover {
+  background: var(--surface);
+}
+
+.oc-sess-item[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
 .oc-act-input {
   width: 100%;
   padding: 9px 11px;

@@ -20,3 +20,7 @@ web-dist/
 # tailscale sidecar 的状态目录,含节点私钥
 tailscale-state/
 tailscale-panel-state/
+
+# L2 会话索引(运行态,不进仓;正文本来就不在这)
+.state/
+panel/.state/

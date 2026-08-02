@@ -69,6 +69,44 @@ export interface SessionCreateRequest {
 }
 
 /**
+ * 会话里的一轮。**存问题文本 + run 指针,不存答案正文。**
+ *
+ * 为什么这么切:`BotRun` 有自己的 TTL(终态 24h),而会话要活得比它久。
+ * 只留指针的话,三天后打开历史会看到一串空壳;把问题原文留下,至少"我当时问了什么"不会丢。
+ * 答案正文则**尽力而为** —— run 还在就拉得到,过期了就诚实标成已过期,
+ * 不从别处伪造一份(cockpit 不持对话真相,那条铁律不破)。
+ */
+export interface SessionTurn {
+  question: string;
+  run_id: string;
+  flow_id?: string;
+  at: string;
+}
+
+/** 列表项 = `SessionRef`;详情多带 turns。正文仍在私域/run store,这里只有指针与问题原文。 */
+export interface SessionDetail extends SessionRef {
+  turns: readonly SessionTurn[];
+}
+
+export interface SessionAppendTurnRequest {
+  question: string;
+  run_id: string;
+  flow_id?: string;
+}
+
+/**
+ * 会话列表的**分组**形态 —— 这是超过 ChatGPT 的那一点(见本文件头部)。
+ *
+ * `anchor == null` 的落进「未挂靠」一组,按最近更新倒序 —— 那一组才是 ChatGPT 那条扁平列表,
+ * 它是**兜底不是主视图**:真正长周期的对话总是围绕某个对象,挂上去才找得回来。
+ */
+export interface SessionGroup {
+  /** `null` = 未挂靠。 */
+  anchor: SessionAnchor | null;
+  sessions: readonly SessionRef[];
+}
+
+/**
  * 浮窗(常驻/PWA)与行动面的分工(设计文档 §6)。
  *
  * | | 浮窗 | 行动面 |
