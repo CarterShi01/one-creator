@@ -38,9 +38,6 @@ import { createBotQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
 import { BotRunStore } from "./bot/run-store.js";
-import { SessionStore, defaultSessionStorePath } from "./sessions/store.js";
-import { SESSION_ANCHOR_KINDS } from "../../contract/session.js";
-import type { SessionAnchor } from "../../contract/session.js";
 import { BotOrchestrator } from "./bot/orchestrator.js";
 import { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } from "./bot/input.js";
 import type { BotRunView } from "../../contract/bot-run.js";
@@ -117,32 +114,29 @@ async function appendAudit(record: RecordAppendRequest): Promise<AuditStatus> {
 }
 
 const botRuns = new BotRunStore();
-/**
- * L2 会话索引(action-plane §3 三层模型的最上层)。
- *
- * 只存索引与每轮的问题原文,**不存答案正文** —— 正文在 `botRuns` 里、有 TTL,过期就没了。
- * 那时列表仍答得出"我当时问了什么",答案则诚实标成已过期。
- */
-const sessions = new SessionStore(defaultSessionStorePath());
 
 /** 与 `bot/orchestrator.ts` 的 owner 同形 —— 两处必须一致,否则同一个人会看到两套历史。 */
 function sessionOwner(principal: Principal): string {
   return `${principal.kind}:${principal.id}`;
 }
 
-/** anchor 必须落在闭集里;形状不对返回 null,由调用方 400 —— **不静默丢掉**(丢了会变成一条挂不上的孤儿会话)。 */
-function parseSessionAnchor(raw: unknown): SessionAnchor | null {
-  if (raw == null) return null;
-  if (typeof raw !== "object" || Array.isArray(raw)) return null;
-  const source = raw as Record<string, unknown>;
-  const kind = source.kind;
-  const slug = source.slug;
-  if (typeof kind !== "string" || !(SESSION_ANCHOR_KINDS as readonly string[]).includes(kind)) {
-    return null;
-  }
-  if (typeof slug !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(slug)) return null;
-  const label = typeof source.label === "string" ? source.label.slice(0, 80) : undefined;
-  return { kind: kind as SessionAnchor["kind"], slug, ...(label ? { label } : {}) };
+/**
+ * L2 会话 —— **panel 只是代理,存储在私域**(brain-mcp `session_*` 工具)。
+ *
+ * 为什么不落 panel:panel 跑在公网暴露机上、设计上无持久状态;而
+ * `action-plane.md` §5.1 的切分判据是「凡是需要**记住**的交给私域」。
+ * 落 panel 等于给公网面加第一个落盘文件,且换机器即丢、被攻陷即泄。
+ *
+ * 私域侧只存索引与每轮**问题原文**,不存答案正文(答案在上面的 `botRuns` 里、有 TTL)。
+ */
+async function sessionTool(
+  tool: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const raw = await callTool(tool, args, TUNNEL);
+  return raw != null && typeof raw === "object" && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : { ok: false, error: "会话权威返回了非对象" };
 }
 const botOrchestrator = new BotOrchestrator(botRuns, {
   callBrain: (tool, args, timeoutMs) => callTool(tool, args, TUNNEL, timeoutMs),
@@ -463,11 +457,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // ── L2 会话(action-plane §3 / §5.4)──────────────────────────────────────
   //
-  // 只存索引与每轮的问题原文,不存答案正文;按 owner 隔离(partner 之间不共池、不可见对方列表)。
-  // 列表**按 anchor 聚合** —— 长周期对话总是围绕某个对象,挂上去才找得回来;
-  // 未挂靠的落进最后一组(那才是 ChatGPT 那条扁平列表,它是兜底不是主视图)。
+  // **panel 只转发,存储在私域** —— 会话是"需要记住"的东西,按 §5.1 的判据归 OC 侧。
+  // 私域只存索引与每轮问题原文,不存答案正文;owner 隔离与 anchor 闭集校验也在那边做
+  // (校验放权威侧,不放转发侧 —— 转发侧的校验会被绕过,权威侧的不会)。
   if (req.method === "GET" && path === "/api/sessions") {
-    return send(res, 200, { groups: sessions.grouped(sessionOwner(principal)) });
+    const out = await sessionTool("session_list", { owner: sessionOwner(principal) });
+    return out.ok === true
+      ? send(res, 200, { groups: out.groups ?? [] })
+      : send(res, 502, { error: "session_store_unavailable", detail: String(out.error ?? "") });
   }
 
   if (req.method === "POST" && path === "/api/sessions") {
@@ -475,27 +472,38 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const source = body != null && typeof body === "object" && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : {};
-    const anchor = parseSessionAnchor(source.anchor);
-    if (source.anchor !== undefined && !anchor) {
-      return send(res, 400, { error: "invalid_anchor", detail: "anchor 形状或 kind 不在闭集" });
-    }
-    return send(res, 201, {
-      session: sessions.create(sessionOwner(principal), "panel", anchor ?? undefined),
+    const out = await sessionTool("session_create", {
+      owner: sessionOwner(principal),
+      runtime: "panel",
+      ...(source.anchor === undefined ? {} : { anchor: source.anchor }),
     });
+    // anchor 越闭集是**用户输入错误**(400),不是权威挂了(502)。
+    if (out.ok !== true) {
+      const detail = String(out.error ?? "");
+      return send(res, detail.includes("anchor") ? 400 : 502, {
+        error: detail.includes("anchor") ? "invalid_anchor" : "session_store_unavailable",
+        detail,
+      });
+    }
+    return send(res, 201, { session: out.session });
   }
 
   const sessionDetail = /^\/api\/sessions\/([A-Za-z0-9-]{1,80})$/.exec(path);
   if (sessionDetail && req.method === "GET") {
-    const detail = sessions.get(sessionOwner(principal), sessionDetail[1]);
-    // 不存在与不属于你返回**同一个** 404 —— 不泄漏"这条会话存在但不是你的"。
-    if (!detail) return send(res, 404, { error: "not_found" });
-    return send(res, 200, { session: detail });
+    const out = await sessionTool("session_get", {
+      owner: sessionOwner(principal),
+      session_id: sessionDetail[1],
+    });
+    // 不存在与不属于你在私域侧就是同一个 not_found —— panel 原样透传,不二次解释。
+    return out.ok === true ? send(res, 200, { session: out.session }) : send(res, 404, { error: "not_found" });
   }
 
   if (sessionDetail && req.method === "DELETE") {
-    return sessions.remove(sessionOwner(principal), sessionDetail[1])
-      ? send(res, 200, { ok: true })
-      : send(res, 404, { error: "not_found" });
+    const out = await sessionTool("session_delete", {
+      owner: sessionOwner(principal),
+      session_id: sessionDetail[1],
+    });
+    return out.ok === true ? send(res, 200, { ok: true }) : send(res, 404, { error: "not_found" });
   }
 
   const sessionTurns = /^\/api\/sessions\/([A-Za-z0-9-]{1,80})\/turns$/.exec(path);
@@ -504,19 +512,18 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const source = body != null && typeof body === "object" && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : {};
-    const question = typeof source.question === "string" ? source.question.trim() : "";
-    const runId = typeof source.run_id === "string" ? source.run_id : "";
-    if (!question || !runId) {
-      return send(res, 400, { error: "invalid_turn", detail: "question 与 run_id 必填" });
-    }
-    const flowId = typeof source.flow_id === "string" ? source.flow_id : undefined;
-    const detail = sessions.appendTurn(sessionOwner(principal), sessionTurns[1], {
-      question,
-      run_id: runId,
-      ...(flowId ? { flow_id: flowId } : {}),
+    const out = await sessionTool("session_append_turn", {
+      owner: sessionOwner(principal),
+      session_id: sessionTurns[1],
+      question: typeof source.question === "string" ? source.question : "",
+      run_id: typeof source.run_id === "string" ? source.run_id : "",
+      ...(typeof source.flow_id === "string" ? { flow_id: source.flow_id } : {}),
     });
-    if (!detail) return send(res, 404, { error: "not_found" });
-    return send(res, 200, { session: detail });
+    if (out.ok === true) return send(res, 200, { session: out.session });
+    const detail = String(out.error ?? "");
+    return detail === "not_found"
+      ? send(res, 404, { error: "not_found" })
+      : send(res, 400, { error: "invalid_turn", detail });
   }
 
   // 记录杂思 / 上浮结论 —— **放在 partner 只读闸之前**,因为写全开、读限 scope 的不对称是故意的:

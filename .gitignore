@@ -21,6 +21,3 @@ web-dist/
 tailscale-state/
 tailscale-panel-state/
 
-# L2 会话索引(运行态,不进仓;正文本来就不在这)
-.state/
-panel/.state/

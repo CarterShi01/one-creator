@@ -1,11 +1,21 @@
 /**
  * L2 会话契约 —— 权威设计见 `one-creator/docs/design/action-plane.md` §5.4。
  *
- * ## 一句话:cockpit **不持有对话正文**
+ * ## 一句话:panel **一个字节都不存**
  *
- * Hermes 自带 session 存储(`SessionDB`,capability `session_chat_streaming` / `session_fork`),
- * 所以 cockpit 只存一层**极小映射**:`cockpit session ref → hermes_session_id + anchor`。
- * 正文全在私域。这让「cockpit 不持真相」这条铁律在多轮会话下依然成立。
+ * 会话索引住私域(brain-mcp `session_*` 工具 → `hermes-home/cockpit/sessions/`),
+ * panel 只是转发。判据是 §5.1 那条:「凡是需要**记住**的交给私域;凡是**这一屏之内答完**的
+ * 留在 panel」—— 会话持久化按定义就是"记住"。
+ *
+ * 落 panel 的代价是实在的:panel 跑在公网暴露机上、设计上无持久状态,放那儿等于
+ * ① 给公网面加第一个落盘文件 ② 换机器/重装即丢 ③ 被攻陷时连历史一起丢。
+ *
+ * 私域侧也**只存索引与每轮问题原文,不存答案正文** —— 答案在 panel 的 `BotRunStore` 里、
+ * 有 TTL(终态 24h)。过期之后列表仍答得出"我当时问了什么",答案则诚实标成已过期,
+ * **不从别处伪造一份**。「cockpit 不持对话真相」这条铁律在多轮会话下依然成立。
+ *
+ * `hermes_session_id` 为 null = 还没接上 Hermes `SessionDB`;接上之后是**加字段**不是搬家 ——
+ * 因为索引已经和它同侧了。
  *
  * ## `anchor` 是能超过 ChatGPT 的地方
  *
@@ -17,9 +27,11 @@
  * ## 边界(设计文档 §7.3)
  *
  * 1. 公网只留**活跃会话窗口**,历史按需从私域拉 —— cockpit 不做会话仓库。
- * 2. partner session 完全隔离:不共池、不可见对方列表。
+ * 2. partner session 完全隔离:不共池、不可见对方列表(owner 隔离在私域侧执法,
+ *    取别人的与不存在返回同一个 not_found)。
  * 3. 会话正文是**未经审查的自由文本**,与 `notebook/inbox/` 同一条隔离原则 ——
- *    只有经过上浮门的结论才有资格进 agent 注入面。
+ *    只有经过上浮门的结论才有资格进 agent 注入面。故私域侧落点刻意在 `memories/` 之外
+ *    (那是 git 备份白名单),代价是不进备份。
  */
 
 import type { ActionRuntime } from "./action-flow.js";
