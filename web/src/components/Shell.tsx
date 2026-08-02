@@ -9,6 +9,7 @@ import { WorkItemsDomain } from "./WorkItemsDomain";
 import { runKey } from "../run-key";
 import { RunDetail } from "./RunDetail";
 import { WorkItemDetail } from "./WorkItemDetail";
+import { BoardCardDrawer } from "./BoardCardDrawer";
 import { workItemKey } from "../workitem-key";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
@@ -65,6 +66,16 @@ export function Shell({
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
   // 创建器不再是全局开关,而是"哪个页面叫的它" —— kind 由调用方定,弹窗不再反问一遍。
   const [createKind, setCreateKind] = useState<CreationKind | null>(null);
+  /*
+   * 看板上被点开的那张卡。**不进 URL**:它是一次性的操作抽屉,不是视图位置 ——
+   * 与 `WorkItemDetail` / `RunDetail` 里的 `selectedCard` 同一套做法,不另立门户。
+   * 要带 `board`,因为卡详情端点认的是 `board + id`,只有 id 打不开。
+   *
+   * ⚠️ 与那两处有个**关键差别**:它们的 `selectedCard` 是组件内 state,组件一卸载就没了;
+   *    而 Shell 从不卸载。只把渲染挂在 `active === "runs"` 上**不够** —— 切走再切回来
+   *    (或按浏览器后退再前进)会凭空弹出上次点的那张卡。所以下面显式清。
+   */
+  const [boardCard, setBoardCard] = useState<{ board: string; cardId: string } | null>(null);
   const { status, snapshot, error, reload, offline } = useSnapshot();
 
   // 时间维度:把每份快照的几个标量记在本机,让"在变好还是变坏"有处可答(见 trend.ts 的自限)
@@ -109,6 +120,8 @@ export function Shell({
   const [runParam] = useParam("run");
   const [workitemParam] = useParam("workitem");
   const [legacyTaskParam] = useParam("task");
+  /** 只用来在离开看板分辨率时关掉卡抽屉 —— 看板本身的参数解析在 WorkItemsDomain 里。 */
+  const [boardViewParam] = useParam("bv");
   const setParams = useParamBatch();
 
   const openResourceObject = (ref: ResourceObjectRef) => {
@@ -185,6 +198,13 @@ export function Shell({
     if (["goals", "team", "infra", "onboarding"].includes(active)
       || (active === "map" && mapKind !== "projects")) setMapKind("projects");
   }, [active, mapKind, partner, setMapKind]);
+
+  // 换频道、或离开看板分辨率,就丢掉抽屉的选中卡。见 `boardCard` 声明处那段 ⚠️ ——
+  // Shell 不卸载,不显式清就会在切回来时凭空弹窗(抽屉是 aria-modal,
+  // 开着的时候连左栏都点不动,所以人唯一的出路是浏览器后退 —— 那条路必须干净)。
+  useEffect(() => {
+    setBoardCard(null);
+  }, [active, boardViewParam]);
 
   if (status === "loading") return <ShellSkeleton />;
   // 从没拿到过快照才整屏报错;拿到过就继续显示旧的 + 顶栏的过期提示(§6)
@@ -281,7 +301,9 @@ export function Shell({
             <WorkItemsDomain
               workitems={snapshot.workitems}
               boards={snapshot.boards_detail}
+              graphs={snapshot.board_graphs}
               onOpenWorkItem={openWorkItem}
+              onOpenBoardCard={(card, board) => setBoardCard({ board, cardId: card.id })}
               records={snapshot.records}
               recordProjects={projectOptions}
               onRemember={partner ? undefined : (candidate) => setComposer({
@@ -301,7 +323,15 @@ export function Shell({
               graphs={snapshot.board_graphs}
               canWrite={!partner}
               onChanged={reload}
-              onBack={() => setParams({ v: "runs", workitem: null, task: null }, { replace: true })}
+              onOpenBoard={(id) => setParams(
+                { v: "runs", bv: "board", wib: id, workitem: null, task: null }, { replace: false },
+              )}
+              // 回列表要把看板镜头**和作用域**一并清掉 —— `patchCurrentParams` 保留
+              // 未提及的键:漏清 `bv` 会落回看板;漏清 `wib` 会让列表顶上挂一条
+              // "只看工作项 X" 的横幅,而列表根本没按它筛 —— 那是界面在撒谎。
+              onBack={() => setParams(
+                { v: "runs", workitem: null, task: null, bv: null, wib: null }, { replace: true },
+              )}
             />
           )}
           {active === "run" && (
@@ -358,6 +388,20 @@ export function Shell({
           readOnly={partner}
         />
       </div>
+
+      {/*
+        看板卡抽屉 —— 只在运行页挂载:抽屉不是视图位置,离开这个频道它就该消失,
+        否则切回来会凭空弹出一张上次点的卡。写权限与其它两处一致(partner 只读)。
+      */}
+      {active === "runs" && boardCard && (
+        <BoardCardDrawer
+          board={boardCard.board}
+          cardId={boardCard.cardId}
+          canWrite={!partner}
+          onClose={() => setBoardCard(null)}
+          onChanged={reload}
+        />
+      )}
 
       <CommandPalette
         open={paletteOpen}

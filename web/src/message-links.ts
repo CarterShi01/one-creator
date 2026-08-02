@@ -1,6 +1,7 @@
 import type { WorkItemProjection } from "../../contract/work-item";
 import type { CardGraph } from "../../contract/board";
 import type { MessageItem } from "./types";
+import { graphFor } from "./board-scope";
 
 export interface MessageWorkItemLinks {
   byMessage: Map<string, { id: string; title: string }>;
@@ -13,9 +14,10 @@ function workItemRefs(item: WorkItemProjection, graphs: CardGraph[] | null): str
   const refs = [item.context, item.artifact_index, item.root_card]
     .filter((ref): ref is NonNullable<typeof ref> => ref != null)
     .map((ref) => ref.href);
-  const root = /^kanban:\/\/([^/]+)\/([^/]+)$/.exec(item.root_card?.href ?? "");
-  if (!root) return refs;
-  const graph = graphs?.find((candidate) => candidate.board === root[1] && candidate.root_id === root[2]);
+  // `kanban://<board>/<card>` 的解析与配图规则只此一处(`board-scope.ts`)——
+  // 曾经这里和 WorkItemDetail 各抄了一份同样的正则,改 scheme 得记得改两处,
+  // 而漏掉的那处只会**静默**不再连消息,不会报错。
+  const graph = graphFor(item, graphs);
   if (graph) refs.push(...graph.cards.map((card) => `kanban://${graph.board}/${card.id}`));
   return [...new Set(refs)];
 }

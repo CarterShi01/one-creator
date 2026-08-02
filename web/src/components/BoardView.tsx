@@ -1,5 +1,6 @@
-import type { BoardProjection, BoardColumnCard, BoardColumn } from "../types";
-import { BOARD_COLUMNS } from "../../../contract/board";
+import type { BoardColumn } from "../types";
+import type { BoardLike } from "../board-scope";
+import { BOARD_COLUMNS, type BoardCardBrief } from "../../../contract/board";
 import { EmptyState } from "./States";
 import { LayoutGrid } from "lucide-react";
 
@@ -13,6 +14,10 @@ import { LayoutGrid } from "lucide-react";
  *   · **逐列截断必须显示** —— 看板最容易骗人的方式就是只显示前 N 张却让人以为是全部;
  *   · **空列照样占位** —— 一列空着是信息("没有卡被阻塞"是好消息)，把它隐藏掉
  *     会让板的形状随数据跳动，人就没法用位置记忆扫板。
+ *
+ * 入参放宽到 `BoardLike`(见 `board-scope.ts`)是为了让**项目板**与**单个 WorkItem 的
+ * 执行子图板**共用同一个组件(ADR 0083 §6)。差别只在图节点不带 `priority` ——
+ * 而这里本来就不渲染 priority,所以两者在视觉上没有分叉。
  */
 
 const COLUMN_LABEL: Record<BoardColumn, string> = {
@@ -34,8 +39,8 @@ function BoardCard({
   card,
   onOpen,
 }: {
-  card: BoardColumnCard;
-  onOpen?: (card: BoardColumnCard) => void;
+  card: BoardCardBrief;
+  onOpen?: (card: BoardCardBrief) => void;
 }) {
   const interactive = Boolean(onOpen);
   return (
@@ -63,21 +68,29 @@ export function BoardView({
   board,
   onOpenCard,
 }: {
-  board: BoardProjection;
-  onOpenCard?: (card: BoardColumnCard) => void;
+  board: BoardLike;
+  onOpenCard?: (card: BoardCardBrief) => void;
 }) {
   const total = BOARD_COLUMNS.reduce((sum, col) => sum + (board.columns[col]?.length ?? 0), 0);
-  if (total === 0) {
+  const anyTruncated = BOARD_COLUMNS.some((col) => board.truncated?.[col] === true);
+  /*
+   * 「权威确认的空板」是一句**很强**的断言,只有在真的什么都没被藏起来时才说得出口。
+   * 被截断时六列一个卡都没有,恰恰说明**看不到的部分才是全部** —— 那时候更要
+   * 把列和截断横幅照常渲染出来,而不是盖一句"确认为空"。
+   */
+  if (total === 0 && !anyTruncated) {
     return (
       <EmptyState
         icon={LayoutGrid}
-        title={`板 ${board.board} 上没有卡`}
+        title={`${board.label} 上没有卡`}
         hint="这是权威确认的空板，不是源故障 —— 源不可达时这里根本不会渲染。"
       />
     );
   }
   return (
-    <section className="oc-board" aria-label={`看板 ${board.board}`}>
+    // 可及名字用 `label`(工作项标题 / 项目板名),**不是**板的 slug ——
+    // 一页上有 N 块板时,共用一个 "看板 one-creator" 等于 N 个没有名字的地标。
+    <section className="oc-board" aria-label={`看板 ${board.label}`}>
       {BOARD_COLUMNS.map((col) => {
         const cards = board.columns[col] ?? [];
         const truncated = board.truncated?.[col] === true;

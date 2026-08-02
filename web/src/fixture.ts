@@ -534,6 +534,24 @@ export const fixture = {
       truncated: false,
     },
     {
+      // 第三张图**刻意独立于 318**:看板按 WorkItem 切分后,状态→列的映射由前端
+      // `boardFromGraph` 做,而 triage / todo 两列**只有图里带这两个状态才验得到**。
+      // 不塞进 318 —— 那张图同时被「运行详情」与多条视觉基线渲染,往里加节点会连带
+      // 改掉一堆与本守卫无关的断言(实测:子图节点数 4→6,五条基线全红)。
+      board: "one-creator",
+      root_id: "315",
+      cards: [
+        { id: "315", title: "缓存失效根因定位", assignee: "dev", status: "ready", run_id: null, depth: 0 },
+        { id: "313", title: "待分诊的上游卡", assignee: null, status: "triage", run_id: null, depth: 1 },
+        { id: "314", title: "排期中的上游卡", assignee: "dev", status: "todo", run_id: null, depth: 1 },
+      ],
+      links: [
+        { parent: "313", child: "315" },
+        { parent: "314", child: "315" },
+      ],
+      truncated: false,
+    },
+    {
       board: "one-creator",
       root_id: "402",
       cards: [

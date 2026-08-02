@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, GitBranch, ListChecks } from "lucide-react";
+import { ArrowLeft, GitBranch, LayoutGrid, ListChecks } from "lucide-react";
 import type { Ref } from "../../../contract/cockpit";
 import type { CardGraph } from "../../../contract/board";
 import type { WorkItemProjection } from "../../../contract/work-item";
@@ -10,6 +10,7 @@ import { WorkItemLabels } from "./WorkItemLabels";
 import { CardGraphView } from "./CardGraphView";
 import { WORK_ITEM_ARCHIVE_DIMENSIONS, WORK_ITEM_DECISION_DIMENSIONS } from "../work-item-labels";
 import { BoardCardDrawer } from "./BoardCardDrawer";
+import { graphFor } from "../board-scope";
 
 const BUSINESS_LABEL: Record<WorkItemProjection["business_status"], string> = {
   active: "业务进行中",
@@ -28,12 +29,6 @@ const EXECUTION_LABEL: Record<WorkItemProjection["execution_state"], string> = {
   unknown: "执行未知",
 };
 
-function graphFor(item: WorkItemProjection, graphs: CardGraph[] | null | undefined): CardGraph | null {
-  const match = /^kanban:\/\/([^/]+)\/([^/]+)$/.exec(item.root_card?.href ?? "");
-  if (!match) return null;
-  return graphs?.find((graph) => graph.board === match[1] && graph.root_id === match[2]) ?? null;
-}
-
 function exceptionLabel(item: WorkItemProjection["exceptions"][number]): string {
   switch (item.kind) {
     case "binding-failed": return "Root Card 绑定失败";
@@ -44,12 +39,14 @@ function exceptionLabel(item: WorkItemProjection["exceptions"][number]): string 
   }
 }
 
-export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged }: {
+export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged, onOpenBoard }: {
   item: WorkItemProjection | null;
   graphs?: CardGraph[] | null;
   onBack: () => void;
   canWrite: boolean;
   onChanged: () => void;
+  /** 下钻到这个工作项自己的看板(ADR 0083 §6)。 */
+  onOpenBoard?: (workitemId: string) => void;
 }) {
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
   const back = (
@@ -127,7 +124,20 @@ export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged }: {
       <section className="grid gap-2 border-t pt-3" aria-label="Hermes 执行边界" style={{ borderColor: "var(--line)" }}>
         <div className="flex items-center gap-2"><GitBranch size={14} aria-hidden /><h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>Hermes 执行</h3></div>
         <p className="m-0 text-xs leading-5" style={{ color: "var(--muted)" }}>细粒度 Card、DAG、Run、重试、改派、评论和历史由 Hermes 看板管理。</p>
-        <div className="flex flex-wrap gap-2">{item.execution_surface && <RefLink refItem={item.execution_surface} />}{item.root_card && <RefLink refItem={item.root_card} />}</div>
+        <div className="flex flex-wrap gap-2">
+          {/*
+            站内下钻入口(ADR 0083 §6)。`root_card` 为 null 时**不渲染** —— 那意味着
+            绑定还没完成(或当前身份看不到这个字段),点进去只会得到一块空板,
+            而空板会被读成"这个活没有卡"。fail-soft:少一个按钮,不给一个假答案。
+          */}
+          {onOpenBoard && item.root_card && (
+            <button type="button" className="oc-btn" onClick={() => onOpenBoard(item.id)}
+              title="在看板中查看这个工作项的卡">
+              <LayoutGrid size={13} aria-hidden />在看板中查看
+            </button>
+          )}
+          {item.execution_surface && <RefLink refItem={item.execution_surface} />}{item.root_card && <RefLink refItem={item.root_card} />}
+        </div>
       </section>
 
       {graph && (

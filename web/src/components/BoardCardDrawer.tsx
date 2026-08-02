@@ -34,7 +34,16 @@ export function BoardCardDrawer({ board, cardId, canWrite, onClose, onChanged }:
     void fetchBoardCard(board, cardId).then((value) => {
       if (current) setDetail(value);
     }).catch((caught) => {
-      if (current) setError(caught instanceof Error ? caught.message : String(caught));
+      /*
+       * 404 要说人话。卡详情端点只认得**出现在当前可见执行图里**的卡
+       * (panel `boardCardVisible`),而快照是轮询来的:卡被归档、改挂到别的 root、
+       * 或被图截断挤出去之后,本地快照里还留着它,点下去就是 404。
+       * 不翻译的话这里会原样渲染后端的 `not_found` —— 一个没人看得懂的词。
+       */
+      if (!current) return;
+      setError(caught instanceof ApiError && caught.status === 404
+        ? "这张卡已不在当前可见执行图中 —— 本地快照可能过期了,刷新再试。"
+        : caught instanceof Error ? caught.message : String(caught));
     }).finally(() => {
       if (current) setLoading(false);
     });
