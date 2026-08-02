@@ -4,15 +4,15 @@ import type { CronJobProjection } from "../types";
 import { EmptyState } from "./States";
 
 /**
- * 定时任务(只读)—— 回答「**系统在我不看的时候自己在干什么**」。
+ * 定时任务列表 —— 回答「**系统在我不看的时候自己在干什么**」。
  *
- * 落在基础设施频道而**不是**新开一个 tab:cron 是产能存量的一部分
- * (系统自动在跑的东西)，与 Machine/Hand/Component 同域。webui 把它做成独立
- * "Scheduled jobs" tab 是**工具视角**;Cockpit 按生命周期组织，它属于基建。
+ * ★ 本组件只画**快照里的那一层**(metadata:名称/节奏/状态/下次/上次)。
+ * 正文(prompt / script)、运行历史与写动作全部**不在这里** —— 它们是按需的,
+ * 住在 `CronJobDrawer`,点某一行才拉。正文永不进快照的理由见 `contract/cron.ts`。
  *
- * 这里**没有任何写动作**,是刻意的:改 cron = 改「定时、无人在环地喂给 agent 的指令」,
- * 按 ADR 0082 §4 属私域不可控面。要改去 tailnet 内的 Hermes。
- * 同理正文(prompt/script)不在契约里 —— Brain 的构造式白名单只出存在性。
+ * 归属变更(此前挂在「基础设施」频道):cron 现在是**一级频道**「定时」。
+ * 判据是问题不同 —— 基础设施回答"我有没有 cron 这项能力",这一面回答
+ * "今天这几个 job 跑成了什么样"。后者是每天要扫的产能事实,不是能力清单里的一行。
  */
 
 const STATE_LABEL: Record<CronJobProjection["state"], string> = {
@@ -30,24 +30,25 @@ function when(value: string | null): string {
 }
 
 /**
- * 定时任务面(只读)。
+ * 定时任务表格。
  *
- * ★ 标题与 `aria-label` **都在本组件内**，调用方不要再包一层同名 section ——
- * 否则会出现两个同名地标嵌套，屏阅读者会报两遍「定时任务」。
- * 组件自己拥有完整语义，放在哪里都自描述。
+ * ★ 只出 `aria-label`,**不出可见标题** —— 页面标题由「定时」频道的 `DomainHeading` 提供。
+ * 组件内再来一个 h3 会让 `getByRole("heading", { name: "定时" })` 命中两个元素,
+ * 屏阅读者也会听到两遍。地标语义留在 `aria-label` 上就够了。
  */
 function CronSection({ children }: { children: ReactNode }) {
   return (
     <section className="grid gap-2" aria-label="定时任务">
-      <h3 className="m-0 text-[12px] font-semibold" style={{ color: "var(--ink-dim)" }}>
-        定时任务
-      </h3>
       {children}
     </section>
   );
 }
 
-export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
+export function CronPanel({ jobs, onSelect }: {
+  jobs: CronJobProjection[] | null;
+  /** 给了才可点开详情。不给 = 纯只读表格(不再有调用方这么用,但保留这个形状不亏)。 */
+  onSelect?: (jobId: string) => void;
+}) {
   if (jobs === null) {
     return (
       <CronSection>
@@ -80,7 +81,7 @@ export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
       <table className="oc-crontable">
         <thead>
           <tr>
-            <th scope="col">任务</th>
+            <th scope="col">名称</th>
             <th scope="col">节奏</th>
             <th scope="col">状态</th>
             <th scope="col">下次</th>
@@ -92,7 +93,14 @@ export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
           {ordered.map((job) => (
             <tr key={job.id} className={job.enabled ? "" : "oc-cronrow-off"}>
               <th scope="row">
-                <span className="oc-cron-name">{job.name || job.id}</span>
+                {onSelect ? (
+                  <button type="button" className="oc-cron-open" onClick={() => onSelect(job.id)}
+                    title="查看正文与运行历史">
+                    <span className="oc-cron-name">{job.name || job.id}</span>
+                  </button>
+                ) : (
+                  <span className="oc-cron-name">{job.name || job.id}</span>
+                )}
                 <span className="mono oc-cron-id">{job.id}</span>
               </th>
               <td>
@@ -118,8 +126,8 @@ export function CronPanel({ jobs }: { jobs: CronJobProjection[] | null }) {
         </tbody>
       </table>
       <p className="oc-cron-foot">
-        只读投影。任务正文(prompt / script)不出私域 —— 它是无人在环的 agent 指令;
-        要看正文或改任务,去 Hermes。
+        列表是快照投影(metadata)。点名称看**指令正文与运行历史**,并可暂停 / 恢复 / 立即运行。
+        座舱手动触发的运行不投递到飞书/Telegram —— 只落输出与 last_run;定时触发的照旧投递。
       </p>
     </CronSection>
   );

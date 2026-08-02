@@ -43,7 +43,7 @@ export function RunDetail({
   const back = (
     <button type="button" className="oc-btn" onClick={onBack}>
       <ArrowLeft size={14} aria-hidden />
-      运行列表
+      任务列表
     </button>
   );
   if (!run) {

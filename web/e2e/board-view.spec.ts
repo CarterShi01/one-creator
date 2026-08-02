@@ -12,7 +12,7 @@ import { test, expect } from "@playwright/test";
 
 const RUNS = "/?v=runs";
 
-test("运行页可在工作项与看板两个分辨率之间切换", async ({ page }) => {
+test("任务页可在工作项与看板两个分辨率之间切换", async ({ page }) => {
   await page.goto(RUNS);
   const toBoard = page.getByRole("button", { name: "看板" });
   await expect(toBoard).toBeVisible();
@@ -74,14 +74,23 @@ test("执行子图渲染出画布与图例", async ({ page }) => {
   await expect(graph.getByText("跨角色交接", { exact: false })).toBeVisible();
 });
 
-test("定时任务落在基础设施频道,只读且不出正文", async ({ page }) => {
-  await page.goto("/?v=map&kind=infra");
+test("定时任务是一级频道,列表只出元数据、正文按需", async ({ page }) => {
+  await page.goto("/?v=cron");
+  await expect(page.getByRole("heading", { name: "定时" })).toBeVisible();
   const cron = page.getByRole("region", { name: "定时任务" });
   await expect(cron).toBeVisible();
   await expect(cron.getByText("每日反刍")).toBeVisible();
   // 停用的 job **不隐藏** ——「我以为它还在跑」是最贵的那类误解
   await expect(cron.getByText("笔记备份")).toBeVisible();
   await expect(cron.getByText("已停用")).toBeVisible();
-  // 正文不出私域:页面上不该出现任何 prompt/script 内容
-  await expect(cron.getByText(/只读投影/)).toBeVisible();
+  // 列表层只有元数据:正文(prompt/script)不进快照,点开才按需拉。
+  await expect(cron.getByText(/列表是快照投影/)).toBeVisible();
+  // 任务名是进详情的入口 —— 没有它,正文与运行历史就没有出口。
+  await expect(cron.getByRole("button", { name: "每日反刍" })).toBeVisible();
+});
+
+test("定时任务已从基础设施频道移出(两个问句不混在一页)", async ({ page }) => {
+  await page.goto("/?v=map&kind=infra");
+  await expect(page.getByRole("heading", { name: "基础设施" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "定时任务" })).toHaveCount(0);
 });

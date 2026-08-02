@@ -1,38 +1,56 @@
-import { Activity, BookOpen, FolderKanban, History, Inbox, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, BookOpen, FolderKanban, Inbox, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
   type DomainKey,
+  type EdgeKey,
+  type FlowKey,
   type GuideKey,
-  type LifecycleKey,
   type NavKey,
+  type RailKey,
 } from "../../contract/surface";
 
 export { NAV_KEYS };
-export type { ActKey, DomainKey, GuideKey, LifecycleKey, NavKey };
+export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, NavKey, RailKey };
 
-/** 人的工作生命周期。动作从右侧意图栏发起,所以这里没有“命令”页。 */
-export const LIFECYCLE: { key: LifecycleKey; label: string; Icon: LucideIcon }[] = [
+interface RailEntry<K extends string> {
+  key: K;
+  label: string;
+  Icon: LucideIcon;
+}
+
+/**
+ * **第一区:人机边界。** 收件箱 = 系统对我说话;行动 = 我对系统说话。
+ *
+ * 两个方向相反的编译面(设计文档 §1):被动面把无界系统状态**压缩**成一眼可决的异常
+ * (接收者=人),主动面把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
+ * 它们是一对,所以并排 —— 而且这一对就是每天的**主循环**:看一眼要我决什么 → 说一句要干什么。
+ *
+ * 行动排第二位不是审美:手机底栏(`LeftRail` 的 `oc-mobile-nav`)一直就是这个顺序,
+ * 桌面左栏此前是那个不一致的例外。
+ */
+export const EDGE: RailEntry<EdgeKey>[] = [
   { key: "home", label: "收件箱", Icon: Inbox },
-  { key: "runs", label: "运行", Icon: Activity },
-  { key: "records", label: "记录", Icon: History },
+  { key: "act", label: "行动", Icon: Zap },
 ];
 
 /**
- * **主动面** —— 与「收件箱」正好相反的那个方向。
+ * **第二区:已经在跑的。** 任务 = 我交出去的活;定时 = 不用我交待、自己也在跑的。
  *
- * 收件箱是**系统对你说话**(压缩:无界状态 → 一眼可决的异常,接收者=人);
- * 行动是**你对系统说话**(放大:一句模糊话 → 意图最显著的结构化上下文,接收者=agent)。
- * 同一台上下文编译器的两个方向 —— 方向相反,所以是两个面,不是一个面的两个 tab。
+ * 与第一区的分界是「要不要我现在动」:上面那两格需要我,这两格是**已经在动**的东西,
+ * 我只是去看一眼。分成两区,让这条边界看得见。
  *
- * 它**不并进 LIFECYCLE**:那三个(收件箱→运行→记录)是一条被动的时间线,
- * 塞进来会把那条线的语义弄脏。单独一区,紧挨着 LIFECYCLE,让「被动 ⟷ 主动」这对关系看得见。
+ * ★ 「任务」此前叫「运行」。改名是让入口名跟人的说法走 —— 页内对象名仍是**工作项**
+ * (ADR-0081 的 WorkItem),入口名 ≠ 对象名。为腾出「任务」这个词,回执类型 `task`
+ * 的标签改叫「卡片」、定时页表头改叫「名称」(见 `RecordsDrawer` / `CronPanel`)。
  */
-export const ACT: { key: ActKey; label: string; Icon: LucideIcon } = {
-  key: "act",
-  label: "行动",
-  Icon: Zap,
-};
+export const FLOW: RailEntry<FlowKey>[] = [
+  { key: "runs", label: "任务", Icon: Activity },
+  { key: "cron", label: "定时", Icon: AlarmClock },
+];
+
+/** 主动面单项。手机底栏与命令面板要单独引用它,故从 `EDGE` 里再导出一份引用。 */
+export const ACT: RailEntry<ActKey> = EDGE[1] as RailEntry<ActKey>;
 
 /**
  * 左栏第二区的**四个**真相域(ADR-0065 四频道 + ADR-0073 第五频道)。顺序固定,不随数据变。
@@ -53,8 +71,8 @@ export const DOMAINS: { key: DomainKey; label: string; Icon: LucideIcon }[] = [
 ];
 
 /**
- * 第三区。**它不能归到真相域里** —— 域徂标只回答"有几条需要你"
- * (见 `attention.ts`),而这一区是路径、永远无异常。混进去会把徂标的语义弄脏。
+ * 第三区。**它不能归到真相域里** —— 域徽标只回答"有几条需要你"
+ * (见 `attention.ts`),而这一区是路径、永远无异常。混进去会把徽标的语义弄脏。
  */
 export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
   { key: "onboarding", label: "接入", Icon: BookOpen },

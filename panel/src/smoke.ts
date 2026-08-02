@@ -268,7 +268,7 @@ check("Tool Manifest:与 MCP tools/list 求交，缺依赖的 composite 不提�
       .every((tool) => tool.effect !== "write"));
 }
 check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed",
-  validateToolArguments(BOT_TOOLS[0].inputSchema, { view: "records", javascript: "alert(1)" })
+  validateToolArguments(BOT_TOOLS[0].inputSchema, { view: "cron", javascript: "alert(1)" })
     === "arguments.javascript:unknown_property"
   && validateToolArguments(BOT_TOOLS[4].inputSchema, { refs: [] }) === "arguments.refs:too_few_items");
 check("Tool Schema:complete/block 缺 expected_run_id 必须在执行前拒绝",
@@ -1147,9 +1147,9 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
     check("provider:不回 usage 时明确标 estimated",
       estimated.usage.source === "estimated" && estimated.usage.total_tokens > 0);
 
-    toolReply = { name: "oc_ui_navigate", arguments: '{"view":"records"}' };
+    toolReply = { name: "oc_ui_navigate", arguments: '{"view":"cron"}' };
     const toolResult = await completeChat({
-      messages: [{ role: "system", content: "选择一个页面工具" }, { role: "user", content: "带我去记录" }],
+      messages: [{ role: "system", content: "选择一个页面工具" }, { role: "user", content: "带我去定时" }],
       tools: [BOT_TOOLS[0]],
       maxTokens: 200,
     });
@@ -1158,7 +1158,7 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
     check("provider:tool_calls 映射回内部稳定 ID 与对象参数",
       toolResult.type === "tool_calls"
       && toolResult.calls[0]?.id === "ui.navigate"
-      && toolResult.calls[0]?.arguments.view === "records");
+      && toolResult.calls[0]?.arguments.view === "cron");
 
     const runStore = new BotRunStore();
     const orchestrator = new BotOrchestrator(runStore, {
@@ -1166,20 +1166,20 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
     });
     const founder = { kind: "founder" as const, id: "founder" };
     const uiRun = await orchestrator.create({
-      question: "带我去记录",
+      question: "带我去定时",
       context: { view: "home" },
       intent: "ask",
     }, founder, snap, founderSemantic);
     check("BotRun:UI tool call 后停在 awaiting_observation 且 Effect 不在 Panel 假执行",
       uiRun.state === "awaiting_observation"
       && uiRun.pending?.call.id === "ui.navigate"
-      && uiRun.pending.call.arguments.view === "records");
+      && uiRun.pending.call.arguments.view === "cron");
     toolReply = undefined;
     reply = "已经根据页面 observation 完成导航。";
     const observed = await orchestrator.observe(uiRun.id, founder, {
       call_id: uiRun.pending!.call.call_id,
       state: "succeeded",
-      observation: "已进入 records",
+      observation: "已进入 cron",
     });
     check("BotRun:Observation 回灌后模型产最终回答",
       observed?.state === "succeeded" && observed.answer?.text === reply);

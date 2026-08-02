@@ -1,6 +1,6 @@
 import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, GUIDES, LIFECYCLE, ACT, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, EDGE, FLOW, GUIDES, ACT, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 import type { CockpitSnapshot } from "../types";
 import type { ResourceObjectRef } from "../resource-object";
@@ -63,7 +63,23 @@ export function LeftRail({
       </div>
 
       <div className="oc-rail-stack">
-        {LIFECYCLE.map((item) => (
+        {EDGE.map((item) => (
+          <RailItem
+            key={item.key}
+            label={item.label}
+            Icon={item.Icon}
+            active={active === item.key}
+            onSelect={() => onSelect(item.key)}
+          />
+        ))}
+      </div>
+
+      {/*
+        第二区 —— 与第一区的分界是「要不要我现在动」:上面两格需要我(系统对我说 / 我对系统说),
+        这两格是**已经在动**的东西,我只是去看一眼。靠这道视觉分隔让那条边界看得见(nav.ts::FLOW)。
+      */}
+      <div className="oc-rail-stack">
+        {FLOW.map((item) => (
           <RailItem
             key={item.key}
             label={item.label}
@@ -72,19 +88,6 @@ export function LeftRail({
             onSelect={() => onSelect(item.key)}
           />
         ))}
-      </div>
-
-      {/*
-        主动面 —— 紧挨着生命周期但**自成一区**:收件箱是系统对你说话,行动是你对系统说话。
-        两个方向相反的编译面,靠这道视觉分隔让「被动 ⟷ 主动」这对关系看得见(nav.ts::ACT)。
-      */}
-      <div className="oc-rail-stack">
-        <RailItem
-          label={ACT.label}
-          Icon={ACT.Icon}
-          active={active === ACT.key}
-          onSelect={() => onSelect(ACT.key)}
-        />
       </div>
 
       <hr className="oc-rail-sep" />
@@ -153,9 +156,9 @@ export function LeftRail({
         <RailItem label="收件箱" Icon={Inbox} active={active === "home"} onSelect={() => onSelect("home")} />
         <RailItem label={ACT.label} Icon={ACT.Icon} active={active === ACT.key} onSelect={() => onSelect(ACT.key)} />
         <RailItem
-          label="运行"
+          label="任务"
           Icon={Activity}
-          active={["runs", "workitem", "run", "records"].includes(active)}
+          active={["runs", "workitem", "run"].includes(active)}
           onSelect={() => onSelect("runs")}
         />
         <RailItem

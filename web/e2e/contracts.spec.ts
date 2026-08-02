@@ -91,10 +91,12 @@ test("UI Action 运行时协议对未知 ID 和畸形参数 fail-closed", () => 
   expect(parseUiActionCall({ id: "ui.arbitrary", params: { object_ref: "project:one-creator" } })).toBeNull();
   expect(parseUiActionCall({ id: "ui.navigate", params: { view: 42 } })).toBeNull();
   expect(parseUiActionCall({ id: "ui.apply-filter", params: { view: "home", key: "act" } })).toBeNull();
-  expect(parseUiActionCall({ id: "ui.navigate", params: { view: "records" } })).toEqual({
+  expect(parseUiActionCall({ id: "ui.navigate", params: { view: "cron" } })).toEqual({
     id: "ui.navigate",
-    params: { view: "records" },
+    params: { view: "cron" },
   });
+  // 注意分层:本函数只校验**形状**,不查 NavKey 闭集 —— 闭集在 `actions/registry.ts`
+  // 执行时查(见 ui-actions.spec.ts 的 navigationCases)。所以这里不能断言 records 为 null。
 });
 
 /**
@@ -125,15 +127,15 @@ test("语义引用不是链接:kanban:// 渲染成复制按钮,不是 <a>", asyn
   await expect(page.locator(".oc-ref-copy").first()).toBeVisible();
 });
 
-test("生命周期导航不复制真相:运行以 WorkItem 为主,记录只投权威索引,四索引归地图", async ({ page }) => {
+test("生命周期导航不复制真相:任务以 WorkItem 为主,历史只投权威索引,四索引归地图", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-rail-section").getByText("地图", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "目标", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "运行" }).click();
+  await page.getByRole("button", { name: "任务" }).click();
   expect(page.url()).toContain("v=runs");
-  await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "任务" })).toBeVisible();
   await expect(page.getByRole("group", { name: "生命周期" })).toBeVisible();
   await expect(page.getByRole("region", { name: "阻塞" })).toBeVisible();
   await expect(page.getByRole("region", { name: "进行中" })).toBeVisible();
@@ -143,9 +145,9 @@ test("生命周期导航不复制真相:运行以 WorkItem 为主,记录只投�
   await expect(page.getByText("dumper 接 usage 探头")).toHaveCount(0);
   await expect(page.locator('a[href^="kanban:"]'), "运行证据仍是语义引用,不做假链接").toHaveCount(0);
 
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "记录", exact: true }).click();
-  expect(page.url()).toContain("v=records");
-  await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
+  await page.getByRole("button", { name: "历史记录" }).click();
+  expect(page.url()).toContain("hist=1");
+  await expect(page.getByRole("dialog", { name: "历史记录" })).toBeVisible();
   await expect(page.getByRole("region", { name: "回执历史" })).toBeVisible();
   await expect(page.locator('[data-record-type="answer"]')).toHaveCount(1);
   await expect(page.locator('[data-record-type="change"]')).toHaveCount(1);
@@ -155,6 +157,11 @@ test("生命周期导航不复制真相:运行以 WorkItem 为主,记录只投�
   await expect(page.locator('[aria-label="回执历史"] > article').first()).toHaveAttribute("data-record-type", "workitem");
   await expect(page.getByText(/WorkItem Artifact、回答、Card result 与记忆正文仍留在原真相源/)).toBeVisible();
   await expect(page.locator('a[href^="records:"], a[href^="goal:"], a[href^="snapshot:"]')).toHaveCount(0);
+
+  // 历史是**模态**抽屉:关掉才能继续导航。这正是它降级为二级面的代价,也是它该付的代价 ——
+  // 查证是一次离题的下钻,做完就回到主线。
+  await page.getByRole("button", { name: "关闭历史记录" }).click();
+  await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
   await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^目标/ }).click();
   expect(page.url()).toContain("v=map");
@@ -248,18 +255,18 @@ test("founder 显式管理基建固定穿透 infra-manager,并携带对象作用
 
 test("Bot 建议的导航动作经确认执行并用 URL observation 验证", async ({ page }) => {
   await mockBotRuns(page, () => ({
-    call: { id: "ui.navigate", arguments: { view: "records" }, kind: "effect", description: "前往记录" },
+    call: { id: "ui.navigate", arguments: { view: "cron" }, kind: "effect", description: "前往定时" },
   }));
 
   await page.goto("/");
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
-  await page.getByLabel("问系统").fill("带我去记录页");
+  await page.getByLabel("问系统").fill("带我去定时页");
   await page.getByRole("button", { name: "问", exact: true }).click();
   await page.getByRole("button", { name: "帮我操作" }).click();
 
-  await expect(page).toHaveURL(/v=records/);
-  await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
-  await expect(page.getByText("已进入 records")).toBeVisible();
+  await expect(page).toHaveURL(/v=cron/);
+  await expect(page.getByRole("heading", { name: "定时" })).toBeVisible();
+  await expect(page.getByText("已进入 cron")).toBeVisible();
 });
 
 test("Bot 对象动作先验证快照对象再打开唯一对象页", async ({ page }) => {
@@ -484,7 +491,7 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
   expect(page.url()).toContain("v=workitem");
   expect(page.url()).toContain("workitem=wi_fixture_projection");
   await expect(page.getByRole("heading", { name: "工作项详情" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^运行/ }))
+  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /^任务/ }))
     .toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "工作项目标" })).toContainText("业务改变");
   await expect(page.getByRole("region", { name: "成功判据" })).toContainText("WorkItem 是业务主对象");
@@ -495,9 +502,9 @@ test("工作项详情使用 opaque 深链并展示业务目标、聚合与 root 
   await expect(page.getByRole("region", { name: "执行子图" }).locator(".oc-cardgraph-node")).toHaveCount(4);
   await expect(page.getByText(/A2A Task|Attempt|Backend 执行细节/)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "运行列表" }).first().click();
+  await page.getByRole("button", { name: "任务列表" }).first().click();
   expect(page.url()).toContain("v=runs");
-  await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "任务" })).toBeVisible();
 });
 
 test("Run 深链保持 Card 运行详情,不劫持成 WorkItem", async ({ page }) => {
@@ -554,7 +561,7 @@ test("验收 WorkItem 只生成记忆候选:人写结论后才落 project memory
     });
   });
 
-  await page.goto("/?v=records");
+  await page.goto("/?v=runs&hist=1");
   const remember = page.getByRole("button", { name: "沉淀为项目记忆" });
   await expect(remember).toHaveCount(2);
   await remember.first().click();

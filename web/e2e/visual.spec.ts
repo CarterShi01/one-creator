@@ -34,7 +34,8 @@ const VIEWS = [
   { name: "runs", url: "/?v=runs", label: "运行(只读投影)" },
   { name: "workitem-detail", url: "/?v=workitem&workitem=wi_fixture_projection", label: "工作项详情(opaque 深链)" },
   { name: "run-detail", url: "/?v=run&run=one-creator%3A312", label: "Card Run 详情" },
-  { name: "records", url: "/?v=records", label: "记录(权威索引)" },
+  { name: "cron", url: "/?v=cron", label: "定时(排期与产能)" },
+  { name: "records", url: "/?v=runs&hist=1", label: "历史记录(运行页二级抽屉)" },
   { name: "goals", url: "/?v=map&kind=goals", label: "目标域(领域折叠)" },
   { name: "goals-open", url: "/?v=map&kind=goals&area=venture", label: "目标域(领域展开)" },
   { name: "projects", url: "/?v=map&kind=projects", label: "项目域" },
@@ -190,7 +191,7 @@ test("手机新建工作项表单", async ({ page }) => {
 test("验收 WorkItem 的项目记忆候选", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem("oc-cockpit:theme:v1", "light"));
-  await page.goto("/?v=records");
+  await page.goto("/?v=runs&hist=1");
   await page.getByRole("button", { name: "沉淀为项目记忆" }).first().click();
   await settle(page);
   await expect(page).toHaveScreenshot("workitem-memory-candidate-light.png", {

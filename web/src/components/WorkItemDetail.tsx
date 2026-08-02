@@ -54,7 +54,7 @@ export function WorkItemDetail({ item, graphs, onBack, canWrite, onChanged }: {
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
   const back = (
     <button type="button" className="oc-btn" onClick={onBack}>
-      <ArrowLeft size={14} aria-hidden />运行列表
+      <ArrowLeft size={14} aria-hidden />任务列表
     </button>
   );
   if (!item) {

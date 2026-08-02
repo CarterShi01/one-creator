@@ -4,10 +4,12 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { WorkItemProjection } from "../../../contract/work-item";
 import type { BoardColumnCard, BoardProjection } from "../../../contract/board";
+import type { RecordProjection } from "../../../contract/receipt";
 import { BoardView } from "./BoardView";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
+import { RecordsDrawer, type MemoryCandidate, type RecordProjectOption } from "./RecordsDrawer";
 import { workItemKey } from "../workitem-key";
 import { WorkItemLabels } from "./WorkItemLabels";
 import { byWorkItemPriority, workItemLabel, workItemPriority, WORK_ITEM_ROW_DIMENSIONS } from "../work-item-labels";
@@ -61,7 +63,9 @@ export function WorkItemsDomain({
   boards,
   onOpenBoardCard,
   onOpenWorkItem,
-  onOpenRecords,
+  records,
+  recordProjects,
+  onRemember,
   onCreate,
   messageCounts,
   onOpenMessages,
@@ -71,7 +75,10 @@ export function WorkItemsDomain({
   boards?: BoardProjection[] | null;
   onOpenBoardCard?: (card: BoardColumnCard) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
-  onOpenRecords?: () => void;
+  /** 回执历史。`null` = 源不可达 —— 与「没有回执」是两回事,抽屉里分开报。 */
+  records?: RecordProjection[] | null;
+  recordProjects?: RecordProjectOption[];
+  onRemember?: (candidate: MemoryCandidate) => void;
   onCreate?: () => void;
   messageCounts?: Map<string, number>;
   onOpenMessages?: (workitemId: string) => void;
@@ -79,23 +86,42 @@ export function WorkItemsDomain({
   const [stateRaw] = useParam("st");
   const [holderRaw] = useParam("hold");
   const [viewRaw, setView] = useParam("bv");
+  const [histRaw, setHist] = useParam("hist");
+  const [projRaw, setProj] = useParam("proj");
   const patch = useParamBatch();
   const lens: LifecycleLens = isLifecycleFilter(stateRaw) ? stateRaw : "open";
   const holder: WorkItemHolder | null = isHolderFilter(holderRaw) ? holderRaw : null;
   // 看板镜头只在 boards 真的传进来时才存在 —— 没有数据就不该有那个按钮。
   const boardable = boards !== undefined;
   const onBoard = boardable && viewRaw === "board";
+  // 历史是**二级面**:只在被打开时才存在。`records === undefined` = 本次不提供历史镜头。
+  const historyable = records !== undefined;
+  const onHistory = historyable && histRaw === "1";
 
   const createAction = onCreate ? (
     <button type="button" className="oc-btn action-primary" onClick={onCreate}>
       <Plus size={13} aria-hidden />新建工作项
     </button>
   ) : undefined;
-  const recordsAction = onOpenRecords ? (
-    <button type="button" className="oc-btn oc-mobile-only" onClick={onOpenRecords}>
+  // 「记录」原是一级频道,现降为本页二级抽屉 —— 所以这个按钮**不再是 oc-mobile-only**:
+  // 降级之后它是历史的**唯一**入口,桌面端藏起来等于把整个面藏掉。
+  const recordsAction = historyable ? (
+    <button type="button" className="oc-btn" aria-expanded={onHistory} onClick={() => setHist(onHistory ? "" : "1")}>
       <History size={13} aria-hidden />历史记录
     </button>
   ) : undefined;
+  const drawer = onHistory ? (
+    <RecordsDrawer
+      records={records ?? null}
+      projects={recordProjects ?? []}
+      project={projRaw || null}
+      onProject={(next) => setProj(next ?? "")}
+      onClose={() => setHist("")}
+      // 「沉淀为项目记忆」会拉起意图撰写器,而本抽屉是 z-index 70 的浮层 ——
+      // 不先关掉,撰写器就被压在遮罩底下点不动(e2e 里表现为 pointer events 被拦截)。
+      onRemember={onRemember && ((candidate) => { setHist(""); onRemember(candidate); })}
+    />
+  ) : null;
   // 分辨率切换:业务(WorkItem 列表)↔ 执行(Card 看板)。改的是**看同一批活的粒度**,
   // 不是换页面 —— 所以走 replace,不往后退栈里塞一层。
   const viewAction = boardable ? (
@@ -126,7 +152,7 @@ export function WorkItemsDomain({
   if (onBoard) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={actions} />
+        <DomainHeading title="任务" actions={actions} />
         {boards === null ? (
           <EmptyState
             icon={Activity}
@@ -146,6 +172,7 @@ export function WorkItemsDomain({
             </section>
           ))
         )}
+        {drawer}
       </section>
     );
   }
@@ -153,16 +180,18 @@ export function WorkItemsDomain({
   if (workitems == null) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={actions} />
+        <DomainHeading title="任务" actions={actions} />
         <EmptyState icon={Activity} tone="bad" title="WorkItem 源不可用" hint="未知没有被伪装成空列表。" />
+        {drawer}
       </section>
     );
   }
   if (workitems.length === 0) {
     return (
       <section className="grid gap-3.5">
-        <DomainHeading title="运行" actions={actions} />
+        <DomainHeading title="任务" actions={actions} />
         <EmptyState icon={Activity} tone="good" title="当前没有工作项" hint="WorkItem Store 已查询完成。" />
+        {drawer}
       </section>
     );
   }
@@ -184,7 +213,7 @@ export function WorkItemsDomain({
 
   return (
     <section className="grid gap-3.5">
-      <DomainHeading title="运行" actions={actions} />
+      <DomainHeading title="任务" actions={actions} />
       <div className="mb-0.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="生命周期">
         {LENSES.map((item) => {
           const count = workitems.filter((candidate) => matchesLifecycleLens(candidate, item.key)).length;
@@ -264,6 +293,7 @@ export function WorkItemsDomain({
           />
         ))}</div>
       )}
+      {drawer}
     </section>
   );
 }

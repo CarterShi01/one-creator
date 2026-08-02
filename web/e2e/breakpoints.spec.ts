@@ -84,21 +84,24 @@ test("宽屏左栏是竖栏并顶到底", async ({ page }) => {
   expect(box!.height, "宽屏左栏应当顶到底").toBeGreaterThan(600);
 });
 
-test("手机使用三项底栏,Records 从运行页二级进入", async ({ page }) => {
+test("手机使用四项底栏,历史记录从任务页二级进入", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto("/");
   const mobile = page.getByRole("navigation", { name: "手机导航" });
   await expect(mobile).toBeVisible();
-  await expect(mobile.getByRole("button")).toHaveCount(3);
+  await expect(mobile.getByRole("button")).toHaveCount(4);
   await expect(mobile.getByRole("button", { name: "收件箱" })).toHaveAttribute("aria-current", "page");
   const box = await page.locator(".oc-rail").boundingBox();
   expect(box!.y + box!.height).toBeGreaterThanOrEqual(818);
 
-  await mobile.getByRole("button", { name: "运行" }).click();
-  await expect(page.getByRole("heading", { name: "运行" })).toBeVisible();
+  await mobile.getByRole("button", { name: "任务" }).click();
+  await expect(page.getByRole("heading", { name: "任务" })).toBeVisible();
   await page.getByRole("button", { name: "历史记录" }).click();
-  await expect(page.getByRole("heading", { name: "记录" })).toBeVisible();
-  await expect(mobile.getByRole("button", { name: "运行" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("dialog", { name: "历史记录" })).toBeVisible();
+  await expect(mobile.getByRole("button", { name: "任务" })).toHaveAttribute("aria-current", "page");
+  // 模态抽屉盖住底栏 —— 关掉才能继续导航。
+  await page.getByRole("button", { name: "关闭历史记录" }).click();
+  await expect(page.getByRole("dialog", { name: "历史记录" })).toBeHidden();
 
   await mobile.getByRole("button", { name: "地图" }).click();
   await expect(page).toHaveURL(/v=map/);

@@ -4,7 +4,7 @@ import { LeftRail } from "./LeftRail";
 import { MessageDeck } from "./MessageDeck";
 import { ActionDomain } from "./ActionDomain";
 import { MapDomain } from "./MapDomain";
-import { RecordsDomain } from "./RecordsDomain";
+import { CronDomain } from "./CronDomain";
 import { WorkItemsDomain } from "./WorkItemsDomain";
 import { runKey } from "../run-key";
 import { RunDetail } from "./RunDetail";
@@ -87,12 +87,14 @@ export function Shell({
     [snapshot],
   );
 
-  // 意图撰写器要选"写到哪个项目的记忆",项目清单只有快照里有
+  // 意图撰写器要选"写到哪个项目的记忆",项目清单只有快照里有。
+  // `board` 是给历史抽屉的项目筛选用的:回执可能只挂 `kanban://<board>/` 而没有
+  // `project://` —— 没有这层映射,那些回执会被判成「无项目」。
   const projectOptions = useMemo(
     () =>
       (snapshot?.projects ?? [])
         .flatMap((g) => g.projects)
-        .map((p) => ({ slug: p.slug, title: p.title })),
+        .map((p) => ({ slug: p.slug, title: p.title, board: p.board })),
     [snapshot],
   );
 
@@ -280,7 +282,14 @@ export function Shell({
               workitems={snapshot.workitems}
               boards={snapshot.boards_detail}
               onOpenWorkItem={openWorkItem}
-              onOpenRecords={() => setActive("records")}
+              records={snapshot.records}
+              recordProjects={projectOptions}
+              onRemember={partner ? undefined : (candidate) => setComposer({
+                target: "memory",
+                slug: candidate.project,
+                title: candidate.title,
+                sourceRef: candidate.sourceRef,
+              })}
               onCreate={partner ? undefined : () => setCreateKind("work-item")}
               messageCounts={messageLinks.countByWorkItem}
               onOpenMessages={openMessagesForWorkItem}
@@ -306,16 +315,8 @@ export function Shell({
               onChanged={reload}
             />
           )}
-          {active === "records" && (
-            <RecordsDomain
-              records={snapshot.records}
-              onRemember={partner ? undefined : (candidate) => setComposer({
-                target: "memory",
-                slug: candidate.project,
-                title: candidate.title,
-                sourceRef: candidate.sourceRef,
-              })}
-            />
+          {active === "cron" && (
+            <CronDomain jobs={snapshot.cron ?? null} canWrite={!partner} onChanged={reload} />
           )}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <MapDomain

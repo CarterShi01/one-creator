@@ -4,7 +4,7 @@ export const NAV_KEYS = [
   "runs",
   "workitem",
   "run",
-  "records",
+  "cron",
   "map",
   "goals",
   "projects",
@@ -14,16 +14,32 @@ export const NAV_KEYS = [
 ] as const;
 
 export type DomainKey = "goals" | "projects" | "team" | "infra";
-export type LifecycleKey = "home" | "runs" | "records";
 export type GuideKey = "onboarding";
+
 /**
- * 主动面(展示名「行动 / Action」)。它**不属于** LIFECYCLE / DOMAINS / GUIDES 任一区 ——
- * 那三区都是**被动**的(系统对你说话:收件箱/对象/路径),而这一区是**你对系统说话**。
+ * 左栏第一区:**人机边界**。两个方向相反的编译面,放在一起才看得见它们是一对。
+ *   收件箱 —— 系统对我说话(压缩:无界状态 → 一眼可决的异常,接收者=人)
+ *   行动   —— 我对系统说话(放大:一句模糊话 → 意图最显著的上下文,接收者=agent)
  *
- * 两者是同一台上下文编译器的两个方向(设计文档 §1):
- * 被动面把无界系统状态**压缩**成一眼可决的异常(接收者=人),
- * 主动面把一句模糊话**放大**成意图最显著的结构化上下文(接收者=agent)。
- * 方向相反,所以必须是两个面 —— 别把它并进 LIFECYCLE。
+ * 这一对是每天的**主循环**,所以占最靠上的两格;手机底栏也是这个顺序。
  */
+export type EdgeKey = "home" | "act";
+
+/**
+ * 左栏第二区:**已经在跑的**。
+ *   任务 —— 我交出去的活(WorkItem 业务层)
+ *   定时 —— 不用我交待、自己也在跑的(cron)
+ *
+ * ★ 原本这里是「运行」,改叫「任务」是入口名跟人的说法走;页内对象名仍是**工作项**
+ * (ADR-0081 的 WorkItem)。入口名 ≠ 对象名,不必同字。
+ * ⚠️ 为此腾出了「任务」这个词:回执类型 `task` 的标签改叫「卡片」(它本来就是 Hermes Card),
+ * 定时页表头改叫「名称」。一个词一个所指。
+ */
+export type FlowKey = "runs" | "cron";
+
+/** 左栏可点的导航项(不含地图下钻与详情子路由)。 */
+export type RailKey = EdgeKey | FlowKey;
+
+/** 主动面(展示名「行动 / Action」)。单列出来是因为手机底栏与命令面板要单独引用它。 */
 export type ActKey = "act";
 export type NavKey = (typeof NAV_KEYS)[number];

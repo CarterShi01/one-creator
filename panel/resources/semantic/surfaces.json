@@ -15,14 +15,30 @@
         "concept.cockpit.snapshot"
       ],
       "read_authority": "Panel API + local Semantic Catalog",
-      "aliases": ["ChatRail", "意图栏"],
-      "tags": ["assistant", "context"],
+      "aliases": [
+        "ChatRail",
+        "意图栏"
+      ],
+      "tags": [
+        "assistant",
+        "context"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
-      "source_refs": ["web/src/components/ChatRail.tsx", "panel/src/server.ts"],
-      "relations": { "part_of": ["surface.system.cockpit"] },
+      "source_refs": [
+        "web/src/components/ChatRail.tsx",
+        "panel/src/server.ts"
+      ],
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -34,19 +50,34 @@
       "domain": "cockpit",
       "purpose": "在恒定尺寸内先显示例外、决定与阻塞，不铺底层库存。",
       "route": "/?v=home",
-      "objects": ["concept.cockpit.snapshot"],
+      "objects": [
+        "concept.cockpit.snapshot"
+      ],
       "read_authority": "CockpitSnapshot.messages",
-      "aliases": ["消息甲板", "首页"],
-      "tags": ["inbox", "attention"],
+      "aliases": [
+        "消息甲板",
+        "首页"
+      ],
+      "tags": [
+        "inbox",
+        "attention"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/MessageDeck.tsx",
         "contract/cockpit.ts"
       ],
-      "relations": { "part_of": ["surface.system.cockpit"] },
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -58,27 +89,44 @@
       "domain": "cockpit",
       "purpose": "收件箱是系统对你说话(压缩给人),这里是你对系统说话(放大给 agent) —— 同一台上下文编译器方向相反的两端。",
       "route": "/?v=act",
-      "objects": ["concept.cockpit.snapshot"],
+      "objects": [
+        "concept.cockpit.snapshot"
+      ],
       "read_authority": "contract/action-flow.ts::ACTION_FLOW_CATALOG(构建期闭集)",
-      "aliases": ["主动面", "起手", "我要做点什么"],
-      "tags": ["action", "intake", "capture"],
+      "aliases": [
+        "主动面",
+        "起手",
+        "我要做点什么"
+      ],
+      "tags": [
+        "action",
+        "intake",
+        "capture"
+      ],
       "implementation_status": "implemented",
       "deployment_status": "not_deployed",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/ActionDomain.tsx",
         "contract/action-flow.ts",
         "one-creator/docs/design/action-plane.md"
       ],
-      "relations": { "part_of": ["surface.system.cockpit"] },
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
       "last_reconciled": "2026-08-01"
     },
     {
       "schema_version": 1,
       "id": "surface.cockpit.runs",
       "kind": "surface",
-      "title": "运行",
+      "title": "任务",
       "summary": "展示业务 WorkItem 的整体验收状态，以及从 Hermes root graph 派生的进度、当前 Role/Hand 和异常摘要。",
       "domain": "task",
       "purpose": "在业务分辨率查看哪些改变被阻塞、推进中、待启动或等待整体验收。",
@@ -89,18 +137,33 @@
         "concept.task.run"
       ],
       "read_authority": "CockpitSnapshot.workitems",
-      "aliases": ["工作项", "任务运行"],
-      "tags": ["task", "run", "lifecycle"],
+      "aliases": [
+        "任务运行",
+        "工作项",
+        "运行"
+      ],
+      "tags": [
+        "task",
+        "run",
+        "lifecycle"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/WorkItemsDomain.tsx",
         "contract/work-item.ts"
       ],
-      "relations": { "part_of": ["surface.system.cockpit"] },
-      "last_reconciled": "2026-07-29"
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "last_reconciled": "2026-08-02"
     },
     {
       "schema_version": 1,
@@ -117,18 +180,31 @@
         "concept.memory.artifact"
       ],
       "read_authority": "WorkItemProjection",
-      "aliases": ["工作项详情"],
-      "tags": ["workitem", "context", "detail"],
+      "aliases": [
+        "工作项详情"
+      ],
+      "tags": [
+        "workitem",
+        "context",
+        "detail"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/WorkItemDetail.tsx",
         "web/src/workitem-key.ts",
         "contract/work-item.ts"
       ],
-      "relations": { "part_of": ["surface.cockpit.runs"] },
+      "relations": {
+        "part_of": [
+          "surface.cockpit.runs"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -140,49 +216,120 @@
       "domain": "task",
       "purpose": "下钻一个 Card/Run 的原生执行状态，同时保持与 WorkItem 业务读模型正交。",
       "route": "/?v=run&run=<opaque-key>",
-      "objects": ["concept.task.hermes-card", "concept.task.run"],
+      "objects": [
+        "concept.task.hermes-card",
+        "concept.task.run"
+      ],
       "read_authority": "RunProjection",
-      "aliases": ["运行详情"],
-      "tags": ["card", "run", "hermes", "detail"],
+      "aliases": [
+        "运行详情"
+      ],
+      "tags": [
+        "card",
+        "run",
+        "hermes",
+        "detail"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder"],
+      "audiences": [
+        "founder"
+      ],
       "exposure": "private",
       "source_refs": [
         "web/src/components/RunDetail.tsx",
         "web/src/run-key.ts",
         "contract/run.ts"
       ],
-      "relations": { "part_of": ["surface.cockpit.runs"] },
+      "relations": {
+        "part_of": [
+          "surface.cockpit.runs"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
       "schema_version": 1,
       "id": "surface.cockpit.records",
       "kind": "surface",
-      "title": "记录",
-      "summary": "按类型、actor、时间和 outcome 浏览 metadata-only 回执，并沿引用返回正文 authority。",
+      "title": "历史记录",
+      "summary": "「任务」页的二级抽屉：按项目筛选 metadata-only 回执，并沿引用返回正文 authority。",
       "domain": "task",
       "purpose": "证明回答、变更、运行和 Task 终态发生过什么，而不复制源正文。",
-      "route": "/?v=records",
+      "route": "/?v=runs&hist=1",
       "objects": [
         "concept.task.record",
         "concept.memory.memory",
         "concept.memory.artifact"
       ],
       "read_authority": "RecordProjection",
-      "aliases": ["审计记录", "回执"],
-      "tags": ["record", "audit"],
+      "aliases": [
+        "审计记录",
+        "回执",
+        "记录"
+      ],
+      "tags": [
+        "record",
+        "audit"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
-        "web/src/components/RecordsDomain.tsx",
+        "web/src/components/RecordsDrawer.tsx",
         "contract/receipt.ts"
       ],
-      "relations": { "part_of": ["surface.system.cockpit"] },
-      "last_reconciled": "2026-07-29"
+      "relations": {
+        "part_of": [
+          "surface.cockpit.runs"
+        ]
+      },
+      "last_reconciled": "2026-08-02"
+    },
+    {
+      "schema_version": 1,
+      "id": "surface.cockpit.cron",
+      "kind": "surface",
+      "title": "定时",
+      "summary": "Hermes 定时任务：哪些 job 在排期、下次何时跑、上次跑成什么样，并可暂停/恢复/立即运行。",
+      "domain": "infra",
+      "purpose": "回答「系统在我不看的时候自己在干什么」，不必再去 Hermes WebUI。",
+      "route": "/?v=cron",
+      "objects": [
+        "concept.infra.component"
+      ],
+      "read_authority": "CronJobProjection",
+      "aliases": [
+        "定时任务",
+        "计划任务",
+        "cron",
+        "scheduled jobs"
+      ],
+      "tags": [
+        "cron",
+        "schedule",
+        "automation"
+      ],
+      "implementation_status": "verified",
+      "deployment_status": "not_deployed",
+      "audiences": [
+        "founder"
+      ],
+      "exposure": "private",
+      "source_refs": [
+        "web/src/components/CronDomain.tsx",
+        "contract/cron.ts"
+      ],
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
+      "last_reconciled": "2026-08-02"
     },
     {
       "schema_version": 1,
@@ -201,18 +348,31 @@
         "concept.infra.infra"
       ],
       "read_authority": "CockpitSnapshot resource projections",
-      "aliases": ["资源地图", "对象页"],
-      "tags": ["map", "object"],
+      "aliases": [
+        "资源地图",
+        "对象页"
+      ],
+      "tags": [
+        "map",
+        "object"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/MapDomain.tsx",
         "web/src/components/ResourceObjectPage.tsx",
         "web/src/resource-object.ts"
       ],
-      "relations": { "part_of": ["surface.system.cockpit"] },
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -224,19 +384,34 @@
       "domain": "goal",
       "purpose": "回答注意力为什么存在、这一阶段要达成什么、哪些目标缺落地。",
       "route": "/?v=goals",
-      "objects": ["concept.goal.area", "concept.goal.goal"],
+      "objects": [
+        "concept.goal.area",
+        "concept.goal.goal"
+      ],
       "read_authority": "CockpitSnapshot.areas/goals",
-      "aliases": ["领域与目标"],
-      "tags": ["area", "goal"],
+      "aliases": [
+        "领域与目标"
+      ],
+      "tags": [
+        "area",
+        "goal"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/GoalDomain.tsx",
         "contract/cockpit.ts"
       ],
-      "relations": { "part_of": ["surface.cockpit.map"] },
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -254,17 +429,29 @@
         "concept.goal.goal"
       ],
       "read_authority": "CockpitSnapshot.projects",
-      "aliases": ["项目组合"],
-      "tags": ["project", "portfolio"],
+      "aliases": [
+        "项目组合"
+      ],
+      "tags": [
+        "project",
+        "portfolio"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "scoped",
       "source_refs": [
         "web/src/components/ProjectDomain.tsx",
         "contract/cockpit.ts"
       ],
-      "relations": { "part_of": ["surface.cockpit.map"] },
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -283,17 +470,29 @@
         "concept.team.engine"
       ],
       "read_authority": "CockpitSnapshot.team.portal",
-      "aliases": ["角色与能力"],
-      "tags": ["team", "agent", "resource"],
+      "aliases": [
+        "角色与能力"
+      ],
+      "tags": [
+        "team",
+        "agent",
+        "resource"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder"],
+      "audiences": [
+        "founder"
+      ],
       "exposure": "private",
       "source_refs": [
         "web/src/components/TeamDomain.tsx",
         "contract/cockpit.ts"
       ],
-      "relations": { "part_of": ["surface.cockpit.map"] },
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -312,17 +511,30 @@
         "concept.infra.component"
       ],
       "read_authority": "CockpitSnapshot.infra",
-      "aliases": ["产能", "系统拓扑"],
-      "tags": ["infra", "machine", "hand"],
+      "aliases": [
+        "产能",
+        "系统拓扑"
+      ],
+      "tags": [
+        "infra",
+        "machine",
+        "hand"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder"],
+      "audiences": [
+        "founder"
+      ],
       "exposure": "private",
       "source_refs": [
         "web/src/components/InfraDomain.tsx",
         "contract/cockpit.ts"
       ],
-      "relations": { "part_of": ["surface.cockpit.map"] },
+      "relations": {
+        "part_of": [
+          "surface.cockpit.map"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     },
     {
@@ -334,19 +546,35 @@
       "domain": "cockpit",
       "purpose": "让新用户找到正确的安装、登录和工作入口。",
       "route": "/?v=onboarding",
-      "objects": ["concept.system.cockpit", "concept.team.engine"],
+      "objects": [
+        "concept.system.cockpit",
+        "concept.team.engine"
+      ],
       "read_authority": "Cockpit static onboarding model",
-      "aliases": ["新手指引", "接入指南"],
-      "tags": ["guide", "onboarding"],
+      "aliases": [
+        "新手指引",
+        "接入指南"
+      ],
+      "tags": [
+        "guide",
+        "onboarding"
+      ],
       "implementation_status": "verified",
       "deployment_status": "unknown",
-      "audiences": ["founder", "partner"],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
       "exposure": "public",
       "source_refs": [
         "web/src/components/OnboardingDomain.tsx",
         "web/src/onboarding.ts"
       ],
-      "relations": { "part_of": ["surface.system.cockpit"] },
+      "relations": {
+        "part_of": [
+          "surface.system.cockpit"
+        ]
+      },
       "last_reconciled": "2026-07-29"
     }
   ]

@@ -19,6 +19,17 @@ import {
   type Principal,
 } from "./principal.js";
 import { callTool, fetchSnapshot, listToolNames, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import {
+  acceptCronAction,
+  buildCronJobDetail,
+  buildCronRunDetail,
+  buildCronRuns,
+  cronActionRef,
+  cronActionToolCall,
+  cronJobVisible,
+  isCronJobId,
+  isCronRunFilename,
+} from "./cron.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
 import { acceptBotContext } from "./consult.js";
@@ -353,6 +364,59 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  // ── 定时任务按需读(ADR 0083 的 kanban_card 同形:正文永不进快照,点开才拉)──────
+  // 三条路由共用一套前置:job_id 形状 → 可见性 404 → callTool → 构造式白名单。
+  // cron 对 partner 整体不可见(`sanitizeCronJobs()` 恒 null),所以这里天然对 partner 404,
+  // **不要**再加第二条 partner 规则 —— 两处各写一遍必然漂移。
+  const cronJobPath = /^\/api\/cron\/job\/([^/]{1,64})(?:\/(runs|run))?(?:\/([^/]{1,128}))?$/.exec(path);
+  if (req.method === "GET" && cronJobPath) {
+    const jobId = decodeURIComponent(cronJobPath[1]);
+    const kind = cronJobPath[2];
+    const filename = cronJobPath[3] ? decodeURIComponent(cronJobPath[3]) : "";
+    if (!isCronJobId(jobId)) return send(res, 400, { error: "invalid_job_id" });
+    if (kind === "run" && !isCronRunFilename(filename)) {
+      return send(res, 400, { error: "invalid_filename" });
+    }
+    if (kind !== "run" && filename) return send(res, 404, { error: "not_found" });
+    try {
+      const scoped = scopeCockpit(await loadCockpit(), principal);
+      // 不可见与不存在回同一个 404 —— 不给存在性 oracle。
+      if (!cronJobVisible(scoped, jobId)) return send(res, 404, { error: "not_found" });
+
+      if (kind === "runs") {
+        const offset = Number(url.searchParams.get("offset") ?? "0");
+        const limit = Number(url.searchParams.get("limit") ?? "50");
+        if (!Number.isFinite(offset) || !Number.isFinite(limit)) {
+          return send(res, 400, { error: "invalid_paging" });
+        }
+        const raw = await callTool("cron_runs", {
+          job_id: jobId,
+          offset: Math.max(0, Math.trunc(offset)),
+          limit: Math.min(500, Math.max(1, Math.trunc(limit))),
+        }, TUNNEL);
+        const page = buildCronRuns(raw);
+        return page ? send(res, 200, page) : send(res, 404, { error: "not_found" });
+      }
+      if (kind === "run") {
+        const raw = await callTool("cron_run_output", { job_id: jobId, filename }, TUNNEL);
+        const detail = buildCronRunDetail(raw);
+        return detail ? send(res, 200, detail) : send(res, 404, { error: "not_found" });
+      }
+      const raw = await callTool("cron_get", { job_id: jobId }, TUNNEL);
+      const detail = buildCronJobDetail(raw);
+      if (!detail || detail.id !== jobId) return send(res, 404, { error: "not_found" });
+      return send(res, 200, detail);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 502, {
+        error: "cron_read_failed",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   if (req.method === "POST" && path === "/api/bot/runs") {
     const checked = acceptBotRunCreate(await readBody(req), config.llm.maxQuestionChars);
     if (!checked.ok) return send(res, 400, {
@@ -572,6 +636,60 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (principal.kind === "partner" && req.method === "POST") {
     return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
+  }
+
+  if (req.method === "POST" && path === "/api/cron/action") {
+    const checked = acceptCronAction(await readBody(req));
+    if (!checked.ok) return send(res, 400, { error: "invalid_cron_action", detail: checked.reason });
+    try {
+      // create 之外的动作都要先证明这个 job 已在作用域快照里。
+      if (checked.value.action !== "cron.create") {
+        const scoped = scopeCockpit(await loadCockpit(), principal);
+        if (!cronJobVisible(scoped, checked.value.job_id)) {
+          return send(res, 404, { error: "not_found" });
+        }
+      }
+      const call = cronActionToolCall(checked.value);
+      const raw = await callTool(call.tool, call.args, TUNNEL);
+      const response = raw != null && typeof raw === "object" && !Array.isArray(raw)
+        ? raw as Record<string, unknown>
+        : null;
+      // ★ 必须清缓存:快照 TTL 是 60s,不清的话暂停一个 job 之后面板还会拿旧值
+      // 冒充现状最多一分钟 —— 「在隐蔽故障下默默展示陈数据」正是本仓一直在防的事。
+      cached = null;
+      if (response?.ok !== true) {
+        const detail = (response?.error as Record<string, unknown> | undefined)?.message;
+        return send(res, 422, {
+          error: "rejected_by_brain",
+          detail: typeof detail === "string" ? detail : "定时任务权威拒绝了这次动作",
+        });
+      }
+      const ref = cronActionRef(checked.value);
+      const audit = await appendAudit({
+        receipt_id: `cron:${checked.value.action}:${ref.slice("cron://".length)}:${Date.now()}`,
+        type: "change",
+        timestamp: new Date().toISOString(),
+        actor: "cockpit",
+        target_refs: [ref],
+        outcome: "applied",
+        evidence_refs: [ref],
+      });
+      // run_now 的返回带 status:"running",前端据此起轮询;其余动作回 job 本身。
+      return send(res, 200, {
+        ok: true,
+        status: typeof response.status === "string" ? response.status : null,
+        job: response.job ?? null,
+        audit,
+      });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, {
+        error: "rejected_by_brain",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   if (req.method === "POST" && path === "/api/board/action") {

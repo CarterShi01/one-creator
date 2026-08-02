@@ -15,7 +15,7 @@ export interface UiActionEnvironment {
   partner: boolean;
 }
 
-const PARTNER_VIEWS = new Set<NavKey>(["home", "runs", "workitem", "records", "map", "projects"]);
+const PARTNER_VIEWS = new Set<NavKey>(["home", "runs", "workitem", "map", "projects"]);
 const FILTERS: Record<string, Record<string, RegExp>> = {
   home: {
     act: /^(all|decide|know|noise)$/,
@@ -28,6 +28,9 @@ const FILTERS: Record<string, Record<string, RegExp>> = {
     // 分辨率切换:WorkItem 列表(业务层) ↔ Card 看板(执行层)。同一批活的两个分辨率,
     // 不是两个页面 —— 看板刻意留在 Card 层,不上卷到 WorkItem(ADR 0083 §6)。
     bv: /^(list|board)$/,
+    // 回执历史抽屉(原「记录」频道)+ 它的项目筛选。`~none` 是「无项目」桶的哨兵。
+    hist: /^1$/,
+    proj: /^(~none|[a-z0-9][a-z0-9-]{0,63})$/,
   },
   projects: {
     dim: /^(area|category|division|substrate|exposure)$/,

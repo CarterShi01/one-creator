@@ -192,18 +192,19 @@ export interface BoardActionResult {
 }
 
 /**
- * 定时任务(cron)—— **只读**投影。
+ * 定时任务(cron)—— **快照层**投影。
  *
  * 真相源在 hermes-agent 的 `cron.jobs`(webui 的 `/api/crons` 读的是同一份)。
  * 它回答的是「**系统在我不看的时候自己在干什么**」:哪些 job 在排期、下次何时跑、
  * 上次跑成什么样。
  *
  * ★ 这里**没有** `prompt` / `script` / `workdir` 字段,是刻意的:
- * job 的 prompt/script 是**自由文本**且**定时、无人在环**地成为 agent 指令 ——
- * 按 ADR 0082 §4 属私域**不可控面**。Brain 的构造式白名单只出存在性
- * (`has_prompt` / `has_script`),正文一个字不出。要看正文去 tailnet 内的 Hermes。
+ * job 的 prompt/script 是**自由文本**且**定时、无人在环**地成为 agent 指令。
+ * 快照是常驻的、每个消费者都拿得到 —— 正文不该长驻在那里。Brain 的构造式白名单
+ * 只出存在性(`has_prompt` / `has_script`);`workdir` 是私域绝对路径,同样不出。
  *
- * 同理**没有**写动作:改 cron = 改「无人在环的定时指令」,不进公网面。
+ * 正文与写动作在 **`contract/cron.ts`** —— 它们是**按需**的(点开某个 job 才拉、才发),
+ * 与 ADR 0083 的 `kanban_card` 同一条「正文只在按需路径上出」的纪律。
  */
 export const CRON_STATE = ["idle", "running", "disabled", "error", "unknown"] as const;
 

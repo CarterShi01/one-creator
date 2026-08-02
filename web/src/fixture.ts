@@ -495,8 +495,9 @@ export const fixture = {
     },
   ],
 
-  // 定时任务(只读)。第二个 job 刻意 disabled + 带 last_error,
+  // 定时任务(快照层 metadata)。第二个 job 刻意 disabled + 带 last_error,
   // 覆盖「关掉的 job 仍要被看见」与「错误已剥路径」两条。
+  // 正文与运行历史不在这里 —— 它们是按需拉的,离线模式下点开详情会失败,这是预期的。
   cron: [
     {
       id: "reflect-daily", name: "每日反刍", schedule: "0 3 * * *",

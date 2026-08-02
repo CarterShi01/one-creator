@@ -13,7 +13,7 @@ const VIEW_CARD: Record<string, string> = {
   runs: "surface.cockpit.runs",
   workitem: "surface.cockpit.workitem",
   run: "surface.cockpit.run",
-  records: "surface.cockpit.records",
+  cron: "surface.cockpit.cron",
   map: "surface.cockpit.map",
   goals: "surface.cockpit.goals",
   projects: "surface.cockpit.projects",

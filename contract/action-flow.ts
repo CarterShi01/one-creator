@@ -150,10 +150,13 @@ export interface ActionFlowRunRef {
  *    两处各抄一份必然漂移,而漂移的表现是"线上有这个按钮、离线没有",最难查。
  * 2. 它就是**共享词汇**,和 `INTENT_TARGETS` / `NAV_KEYS` 同性质。
  *
- * ⚠️ **不可运行时增删改。** `docs/TODO.md` 有一条「cron job payload 锁成模板闭集
- * (自由 prompt = 不可控面)」—— 行动面是完全同构的问题,每个行动背后是一段 prompt + skill。
- * 能运行时注册行动 = 任意 prompt 注入面。校验在 panel(`actions/registry.ts`),
- * 因为只有那里能看到 L0 工具表。
+ * ⚠️ **不可运行时增删改。** 参照物是 cron:那边的 `prompt` 是自由文本,而行动面是
+ * 完全同构的问题 —— 每个行动背后同样是一段 prompt + skill。能运行时注册行动 =
+ * 任意 prompt 注入面。校验在 panel(`actions/registry.ts`),因为只有那里能看到 L0 工具表。
+ *
+ * 📌 cron 的写面已经开给 founder 座舱(`CRON_INTENTS`,自由 prompt),那是一个**知情取舍**,
+ * 靠"永不进 Bot 面 + 只 founder 座舱"兜。**别拿它当先例**给这里松绑:cron 的表单背后是人在
+ * 逐个填,而行动目录是给 Bot 挑的 —— 让 LLM 能注册行动,才是真正的自复制注入面。
  */
 export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
   // ── 记录杂思 ────────────────────────────────────────────────────────────
@@ -170,7 +173,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     id: "notebook.capture.fleeting",
     label: "记录杂思",
     domain: "memory",
-    affinity: ["act", "home", "runs", "workitem", "records", "projects"],
+    affinity: ["act", "home", "runs", "workitem", "projects"],
     when: "冒出一个想法、一句判断、一条根因,先接住,以后再整理。",
     runtime: "panel",
     tools: ["notebook.capture"],
@@ -246,7 +249,8 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     id: "notebook.deposit",
     label: "上浮结论",
     domain: "memory",
-    affinity: ["act", "records", "workitem", "home"],
+    // `runs` 兼管回执历史 —— 「记录」已降为该页的二级抽屉(`?v=runs&hist=1`)。
+    affinity: ["act", "runs", "workitem", "home"],
     when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
     runtime: "hermes",
     tools: ["context.read", "recall.notebook", "notebook.capture"],

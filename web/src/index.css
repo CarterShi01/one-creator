@@ -682,6 +682,73 @@ body {
   background: var(--accent-ghost);
 }
 
+/* 历史回执抽屉:比 Card 抽屉宽 —— 每行是「回执 + 引用」两列,480px 会把引用挤成长条。
+   行序 头 / 筛选条 / 列表,筛选条**不跟着列表滚** —— 否则筛到一半想换项目还得先滚回顶部。 */
+.oc-histdrawer {
+  width: min(720px, 100vw);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.oc-histdrawer-filter {
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel2);
+}
+
+/* 任务名做成按钮:它是进详情(正文 + 运行历史)的入口。表格里其余单元格仍是纯展示。 */
+.oc-cron-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.oc-cron-open:hover .oc-cron-name,
+.oc-cron-open:focus-visible .oc-cron-name {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.oc-cron-runrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.oc-cron-runrow:hover {
+  border-color: var(--line2);
+}
+
+/* 指令正文 / 运行输出:等宽 + 保留换行 + 限高。**不限高会让一次长输出把整个抽屉撑爆**,
+   而抽屉的第一职责是让人一眼看到调度事实。 */
+.oc-cron-body {
+  max-height: 320px;
+  margin: 0;
+  padding: 9px 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel2);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 520px) {
   .oc-boarddrawer {
     width: 100vw;

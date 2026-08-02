@@ -11,6 +11,12 @@ import type {
   BoardCardDetail,
 } from "../../contract/board";
 import type {
+  CronActionRequest,
+  CronJobDetail,
+  CronRunDetail,
+  CronRunPage,
+} from "../../contract/cron";
+import type {
   BotRunCreateRequest,
   BotRunDecisionRequest,
   BotRunObservationRequest,
@@ -123,6 +129,40 @@ export function fetchBoardCard(board: string, cardId: string): Promise<BoardCard
 
 export function applyBoardAction(request: BoardActionRequest): Promise<BoardActionResult> {
   return call<BoardActionResult>("/api/board/action", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+// ── 定时任务:按需读 + 写动作 ────────────────────────────────────────────────
+// 列表**不在这里** —— 它在快照里(`snapshot.cron`)。同一份数据不开第二个出口。
+
+export function fetchCronJob(jobId: string): Promise<CronJobDetail> {
+  return call<CronJobDetail>(`/api/cron/job/${encodeURIComponent(jobId)}`);
+}
+
+export function fetchCronRuns(jobId: string, offset = 0, limit = 50): Promise<CronRunPage> {
+  return call<CronRunPage>(
+    `/api/cron/job/${encodeURIComponent(jobId)}/runs?offset=${offset}&limit=${limit}`,
+  );
+}
+
+export function fetchCronRunOutput(jobId: string, filename: string): Promise<CronRunDetail> {
+  return call<CronRunDetail>(
+    `/api/cron/job/${encodeURIComponent(jobId)}/run/${encodeURIComponent(filename)}`,
+  );
+}
+
+export interface CronActionResult {
+  ok: true;
+  /** `"running"` 只在 `cron.run` 时出现 —— 前端据此起轮询。 */
+  status: string | null;
+  job: unknown;
+  audit?: AuditStatus;
+}
+
+export function applyCronAction(request: CronActionRequest): Promise<CronActionResult> {
+  return call<CronActionResult>("/api/cron/action", {
     method: "POST",
     body: JSON.stringify(request),
   });

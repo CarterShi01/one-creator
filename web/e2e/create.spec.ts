@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("运行页内表单创建 Brain 工作项", async ({ page }) => {
+test("任务页内表单创建 Brain 工作项", async ({ page }) => {
   let submitted: Record<string, unknown> | null = null;
   await page.route("**/api/work-items", async (route) => {
     submitted = route.request().postDataJSON() as Record<string, unknown>;

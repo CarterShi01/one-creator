@@ -70,7 +70,7 @@ async function askAndRun(page: Page, question: string): Promise<void> {
 const navigationCases = [
   { view: "home", start: "/?v=projects" },
   { view: "runs", start: "/" },
-  { view: "records", start: "/" },
+  { view: "cron", start: "/" },
   { view: "map", start: "/" },
   { view: "goals", start: "/" },
   { view: "projects", start: "/" },
