@@ -8,6 +8,44 @@
 
 ---
 
+## ★ 推进次序(总纲 —— 先读这条,再读下面任何一项)
+
+创始人定 2026-08-03。**下面每一项「什么时候轮到它」由这三阶段裁决,不由条目自己的紧迫感裁决。**
+一项技术上无堵点、且很想做,不等于现在该做 —— 先看它落在哪一阶段。
+
+**阶段 1 · 跑通 + 用起来(← 当前所在)**
+把现有流程端到端跑一遍、连续用一段时间,确认基础功能没问题。
+只做:让主路能跑通、修挡路的 bug、补**会静默失效**的可观测(静默失效在使用期里等于没在用)。
+不做:成本/用量统计、新自动化能力、任何优化。
+
+**阶段 2 · 把自动化流程搭起来**
+auto-company、graph engineer、loop engineer 那一类。
+⚠️ 后两个**仓内零落点**(全仓 grep `graph.engineer` / `loop.engineer` 无命中)—— 它们目前只是名字。
+进本阶段前先各自定义:是什么、边界在哪、与现有 Workflow/WorkItem 什么关系。
+auto-company 那批提案已有出处(见「目标层/组合层治理」节的挂起下游)。
+
+**阶段 3 · 拿用量成本去优化自动化流程**
+到这一步才建用量探头,用真实成本反过来削自动化流程里贵而不值的环节。
+
+### 这条次序自己的代价与欠账(记下来,别到时候重新推一遍)
+
+- **已知接受的代价:token 是时间序列,不采就没有、补不回来。** 阶段 3 之前不建探头 =
+  阶段 1、2 期间的真实成本分布**永久缺失**,阶段 3 起才开始攒,且要再等一段才够判断。
+  **这是明知的选择,不是遗漏** —— 将来别把它当"当时漏了"重新捡起来吵。
+- **阶段 3 的探头有两个消费者,别只照一个设计**:① 目标层的 S4 注意力份额要的是
+  **per-project**(我说 50% 创业,实际烧在哪);② 本阶段自己要的是 **per-step / per-workflow**
+  (自动化流程哪一环贵而不值)。两者维度不同,设计时一并考虑,别建完 ① 再返工。
+- **阶段 2 与「注意力配额错配」那条直接相撞,未裁决**:那条把 auto-company 提案批挂起,
+  理由是「全部作用在 amplifier 域,裁决前推进等于给配额为 0 的域加料」;而本次序的阶段 2
+  正是要推进它们。**实质等于选了该条的 A 案**(承认当前就是要建工具),但 `budget` 只有创始人能手改。
+  → 待创始人在阶段 2 开工前明确:改 amplifier budget 到真实值,还是知情地在 0 配额域上推进。
+- **S4 当前那个份额是估算,且它的自检是死的**:`cards-only` 分支下 `tokens={}`,
+  使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
+  查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
+  引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
+
+---
+
 ## Hermes 缺一个「看板回收」原语(ADR 0087 修订的欠账)
 
 - **板只增不减**:改成「一个 WorkItem 一块板」后,每个做完/取消的活都永久留下一块 board。
@@ -90,6 +128,12 @@
   (给 workflow 接回边使其读自己上一轮产出、把人在环从"闸"改成"舵"、接力棒事务性校验回滚、
   用产物合法性而非退出码判进展)。选 A 则整批有效;选 B 则须先重新对准 venture 再谈。
   ⚠️ 那批提案全部作用在 amplifier 域,**在本条裁决前推进等于给配额为 0 的域加料** ·
+  🔺 **2026-08-03 更新 —— 本条被顶部「推进次序」逼到台前**:该次序的**阶段 2 就是要推进这批提案**
+  (auto-company / graph engineer / loop engineer),即实质上走了 A 案的路,却没走 A 案的手续
+  (手改 amplifier budget + 处理 `first-3-users` 的 horizon)。两份文字现在互相矛盾,必须有一份让步。
+  **要么** 在阶段 2 开工前把 budget 改到真实值(= 正式选 A,本条随即关闭);
+  **要么** 明确记一句"知情地在 0 配额域上推进,budget 暂不动",让它是一次**有署名的选择**
+  而不是漂移。⚠️ 最坏仍是原来那个第三种:两份文字都留着、都不动 ·
   引用:`goal/core/areas.yaml` §20-21 · `goal/core/goals.yaml`(first-3-users)· `goal/core/focus.yaml` ·
   [ADR 0073](adr/0073-goal-layer-fifth-channel-attention-budget-truth-source.md) ·
   [ADR 0076](adr/0076-area-goal-two-horizons-content-domains-gap-cards.md)。
@@ -114,13 +158,29 @@
   下一步:`verify_goal_layer.py` 的 **T1-C**（S3 不再降级 / boards 有 `last_move_at`）·
   引用:[`docs/handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md`](handoff/2026-07-27-goal-layer-acceptance/001-dev-brief.md)、
   [`docs/briefs/project-instance-attribution-spec-and-plan.md`](briefs/project-instance-attribution-spec-and-plan.md)。
-- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`usage/sweep.py` 的两个探头
+- **阻塞根源:全仓没有 per-project token 成本源**。B5 实施时核实:`team/team-ops/usage/sweep.py` 的两个探头
   (`hermes_usage_scrape` = skill 激活计数 · `gateway_scrape` = 网关 prometheus)与 `otel_ingest`
   (只折叠 skill 事件)**都不是 token、也都没有 project 维度**。
   所以 S4 的注意力份额现在只能跑 `cards-only` 基准(按卡动估算,已在输出里显式标明精度低),
   而不是设计的 `cost+cards`。
-  状态:待设计 · 归属:architect · 堵点:需要一个**带 project 属性的用量探头**(新工作,不在 B5 范围)·
-  下一步:先想清楚 token 在哪一层能被归到项目(手侧 OTLP? 网关？卡侧？)·
+  状态:**⏸ 归入阶段 3(见顶部「推进次序」)** —— 技术上无堵点,但按次序不在阶段 1/2 做 ·
+  归属:architect ·
+  下一步(到阶段 3 再动;以下选层结论 2026-08-03 已取证,别重新调研):
+  - **选手侧 OTLP**。网关排除(`external/gateway/agentgateway/config.yaml` 全是 MCP backend,零 LLM 流量,
+    最细标签是 role 不是 project);router `cli-proxy-api` 只能覆盖大脑 `think`,**看不见 CC 手**
+    —— 手是 `claude -p` 带 OAuth 直连 Anthropic(`team/core/hands.yaml:129-133` 那道 COST GATE 即为此存在),
+    而手才是大头。
+  - **消费端已建好在空转**:`sensors.py:287-293` 的 `cost+cards` 分支完整存在,
+    归属函数 `brain-mcp/registry/project.py:110 slug_from_path()` 也成熟。
+    喂进 `cost.by_project`,**`sensors.py` 一行不用改**就活。
+  - **动工前先 spike 两个未知量**:装着的 CC 版本 metrics 里有没有 token 字段;
+    `OTEL_RESOURCE_ATTRIBUTES` 会不会挂到 metrics 上。当前 `otel_ingest.py:101` 只收 `/v1/logs`,
+    且全仓**没有任何地方设过 `OTEL_METRICS_EXPORTER`** —— metrics 管道两头都没接。
+  - 之后约六处窄改动:`hands.yaml` 加 metrics 导出 + 注入 project 属性 → `otel_ingest` 加 `/v1/metrics` 分支
+    与 token fold → `team/materialize/state/oc_usage.py:72 record()` 加 project/token 字段 →
+    投影发 `cost.by_project`/`cost.unattributed` → `brain-mcp/gate/egress.py` 白名单放行
+    (construct 式,不列会静默丢)。
+  ⚠️ 设计时一并考虑阶段 3 的另一个消费者(per-step / per-workflow),别建完 per-project 再返工 ·
   引用:[`docs/briefs/project-instance-attribution-spec-and-plan.md` §1.3](briefs/project-instance-attribution-spec-and-plan.md)。
 - **阈值未经真实数据校准**:`project/project-ops/thresholds.yaml` 的 7 个阈值是**拍的**
   (idle 30/90 · mismatch 15/30 · blocked 14 · 归属 20%)。第一版必然要么太吵要么太哑。
