@@ -1,0 +1,43 @@
+# cockpit-validate — 由 oc-cockpit 仓的 `.github/workflows/validate.yml` 迁入(S1 合仓)。
+#
+# 为什么迁而不是留在 `cockpit/.github/`:GitHub 只跑**仓库根**的 `.github/workflows/`。
+# 留在子树里等于一条谁也不会跑的 workflow —— 而"看起来有 CI、其实没跑"比没有 CI 更糟。
+#
+# 同理,子树里那份已删:发布出去的 `oc-cockpit` 是**生成镜像**,不接受人工提交,
+# 在那边跑 CI 既无人可修、又与本文件重复。CI 只有一处,和这次重构的其余部分同一条纪律。
+name: cockpit-validate
+on:
+  pull_request:
+    paths: ["cockpit/**", ".github/workflows/cockpit-validate.yml"]
+  push:
+    paths: ["cockpit/**", ".github/workflows/cockpit-validate.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: "cockpit/panel/package-lock.json"
+      - run: npm ci --prefix cockpit/panel
+      - run: npm ci --prefix cockpit/web
+      - name: Panel production image packages the catalog
+        # 构建上下文是 `cockpit`(原来是 oc-cockpit 的仓根)—— Dockerfile 里的相对路径不变。
+        run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
+      - name: Panel compile and 100+ semantic cases
+        run: npm --prefix cockpit/panel run semantic:eval
+      - name: Web typecheck, lint, and production build
+        run: |
+          npm --prefix cockpit/web run build
+          npm --prefix cockpit/web run lint
+      - name: Install Playwright Chromium
+        working-directory: cockpit/web
+        run: npx playwright install --with-deps chromium
+      - name: UI Action contracts and 20 stories
+        working-directory: cockpit/web
+        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts
+      - name: Partner scoped read-only stories
+        working-directory: cockpit/web
+        run: npx playwright test --config playwright.partner.config.ts

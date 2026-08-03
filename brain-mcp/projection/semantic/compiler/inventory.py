@@ -7,12 +7,13 @@ import hashlib
 import json
 import re
 import runpy
+import sys
 from pathlib import Path
 from typing import Dict, List
 
 import yaml
 
-from catalog import CARDS_ROOT, GEN_ROOT, REPO_ROOT, load_cards
+from catalog import CARDS_ROOT, GEN_ROOT, REPO_ROOT, cockpit_root, load_cards
 
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
@@ -107,12 +108,23 @@ def main() -> int:
     parser.add_argument(
         "--cockpit-root",
         type=Path,
-        default=REPO_ROOT.parent / "oc-cockpit",
-        help="path to the oc-cockpit checkout",
+        # 合仓后 cockpit 就在本仓内。复用 `catalog.cockpit_root()`,它同时认合仓布局
+        # (`<repo>/cockpit`,优先)与分仓遗留(`../oc-cockpit`),并可用 OC_COCKPIT_ROOT 覆盖 ——
+        # 定位逻辑只写一处,免得两个编译器对"cockpit 在哪"给出不同答案。
+        default=None,
+        help="path to the cockpit tree (default: auto-detect, see catalog.cockpit_root)",
     )
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    document = build_inventory(args.cockpit_root.resolve())
+    root = args.cockpit_root or cockpit_root()
+    if root is None:
+        print(
+            "ERROR cockpit tree not found — inventory 枚举的是 cockpit 的公开表面,没有它就无从枚举。"
+            "(set OC_COCKPIT_ROOT, or run where <repo>/cockpit exists)",
+            file=sys.stderr,
+        )
+        return 1
+    document = build_inventory(Path(root).resolve())
     expected = json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     target = GEN_ROOT / "inventory.json"
     if args.check:

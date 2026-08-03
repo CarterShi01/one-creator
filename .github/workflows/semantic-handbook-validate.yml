@@ -1,9 +1,17 @@
 name: semantic-handbook-validate
+# ★ paths 必须**同时**覆盖源与生成物。只列源的话,「只改那份运输副本」这一改法根本不触发
+#   本 workflow —— 闸建了却守不住它要守的东西,而且看上去是绿的。
 on:
   pull_request:
-    paths: ["brain-mcp/projection/semantic/**", "docs/handbook/**", "docs/design/semantic-handbook.md", "docs/adr/0079-*.md", ".github/workflows/semantic-handbook-validate.yml"]
+    paths: &semantic_paths
+      - "brain-mcp/projection/semantic/**"
+      - "cockpit/panel/resources/semantic/**"
+      - "docs/handbook/**"
+      - "docs/design/semantic-handbook.md"
+      - "docs/adr/0079-*.md"
+      - ".github/workflows/semantic-handbook-validate.yml"
   push:
-    paths: ["brain-mcp/projection/semantic/**", "docs/handbook/**", "docs/design/semantic-handbook.md", "docs/adr/0079-*.md", ".github/workflows/semantic-handbook-validate.yml"]
+    paths: *semantic_paths
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -15,10 +23,10 @@ jobs:
       - name: Validate authored Semantic Cards
         run: python3 brain-mcp/projection/semantic/compiler/validate.py
       - name: Generated core package must be in sync
-        # ⚠️ 本步骤对 **panel 侧那份运输副本** 目前只会打 SKIP —— CI 只 checkout one-creator,
-        #    副本在兄弟仓 oc-cockpit 里,不在这个磁盘上。闸本身已建(catalog.py::cockpit_root),
-        #    在同时有两个仓的开发机上有效。**合仓(S1)之后 cockpit/ 进同一 checkout,本步骤自动开始守它。**
-        #    在那之前:副本的新鲜度靠开发机跑这条命令保证,CI 只守 dist/ 与 handbook。
+        # ★ 合仓(S1)后 `cockpit/` 与本仓同一个 checkout,故本步骤**现在真的在守**
+        #   panel 侧那份运输副本(`cockpit/panel/resources/semantic/core.v1.json`)——
+        #   合仓前它只会打 SKIP(副本在兄弟仓、不在这个磁盘上)。
+        #   `catalog.py::cockpit_root()` 优先解析 `<repo>/cockpit`,不需要在这里传路径。
         run: python3 brain-mcp/projection/semantic/compiler/build.py --check
       - name: Privacy, size, relation, and determinism selftest
         run: python3 brain-mcp/tests/selftest_handbook.py
