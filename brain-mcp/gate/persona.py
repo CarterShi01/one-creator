@@ -140,11 +140,17 @@ CONTEXT = frozenset({"context_read"})
 #   blocked 卡派生成「等你 YES」队列,座舱却只能评论不能放行,人被迫跳 tailnet-only 的
 #   hermes-webui —— 公网终端根本够不到。按 ADR 0071 判据(功能限制 → 删掉)补齐。
 #   三件都带 ADR 0010 run-id 守卫 + 状态守卫,`stale` 一律不自动重试。
-BOARD_INTENTS = frozenset({
-    "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 写:原四动作
-    "kanban_unblock", "kanban_reassign", "kanban_priority",                 # 写:放行三动作
-    "kanban_subgraph", "kanban_card",                                       # 读:图 + 按需卡详情
+#
+# ★ 写/读拆开(2026-08-03,S2 生成闸):cockpit 侧的 `BOARD_ACTIONS`(公网放行的**写**动作
+#   闭集)由 `BOARD_WRITES` 生成。分类必须住在**定义旁边** —— 放进生成器就等于又造一个
+#   真相源,而这次重构整件事就是在消灭第二真相源。
+#   加新看板工具时:写的进 `BOARD_WRITES`,读的进 `BOARD_READS`,`BOARD_INTENTS` 自动是并集。
+BOARD_WRITES = frozenset({
+    "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 原四动作
+    "kanban_unblock", "kanban_reassign", "kanban_priority",                 # 放行三动作
 })
+BOARD_READS = frozenset({"kanban_subgraph", "kanban_card"})                 # 图 + 按需卡详情
+BOARD_INTENTS = BOARD_WRITES | BOARD_READS
 BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 
 # ── 定时任务面(cron)——「系统在我不看的时候自己在干什么」──────────────────────

@@ -148,24 +148,19 @@ export interface BoardCardDetail extends BoardCardBrief {
  * ★ 2026-08-03:`unblock` / `reassign` / `priority` **已放行**。
  *   0083 §3 曾把它们记作「Brain 侧当前确实没有对应工具」——那是**功能缺口被误记成安全裁决**
  *   (`kb.unblock_task` 一直都在,`selftest_workflow.py` 也一直在用),按 ADR 0071
- *   「属功能限制 → 删掉」补上。真相源是 `brain-mcp/gate/persona.py::BOARD_INTENTS`。
+ *   「属功能限制 → 删掉」补上。真相源是 `brain-mcp/gate/persona.py::BOARD_WRITES`。
  *
  *   为什么非补不可:`egress.decision_queue` 把 blocked 卡派生成「等你 YES」队列,
  *   那是座舱 exception-first 的核心面。没有 unblock,座舱把事推到你面前却给不了动作 ——
  *   只能跳 hermes-webui,而它绑 127.0.0.1、公网终端够不到。
  *
- * ⚠️ 本表将于 S2 改为由 `BOARD_INTENTS` 生成(`board-actions.gen.ts`)。在那之前手写,
- *   靠下面的 `satisfies` 保证「加了成员却忘了形状」会在 tsc 当场红。
+ * ✅ S2 已落地:本表是**生成物**(`board-actions.gen.ts`)。下面的 `satisfies` 继续保证
+ *   「生成物加了成员却忘了补形状」会在 tsc 当场红 —— 生成解决成员同步,`satisfies` 解决形状齐备。
  */
-export const BOARD_ACTIONS = [
-  "board.comment",
-  "board.complete",
-  "board.block",
-  "board.cancel",
-  "board.unblock",
-  "board.reassign",
-  "board.priority",
-] as const;
+// ★ 闭集本体由 `tools/gen-cockpit-artifacts.py` 从 `persona.py::BOARD_WRITES` 生成
+//   (S2)。这里只**转出**,不再手写 —— 手写那份正是 S0-2 修的那类漂移的成因。
+export { BOARD_ACTIONS } from "./board-actions.gen.js";
+import { BOARD_ACTIONS } from "./board-actions.gen.js";
 
 export type BoardAction = (typeof BOARD_ACTIONS)[number];
 

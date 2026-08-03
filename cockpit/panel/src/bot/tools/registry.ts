@@ -1,3 +1,4 @@
+import { BRAIN_BOT_SURFACE } from "../../../../contract/brain-surface.gen.js";
 import {
   CONSULT_PROFILES,
   CONSULT_TASKS,
@@ -738,4 +739,86 @@ export function toolsForAudience(
   audience: "founder" | "partner",
 ): readonly ToolDescriptor[] {
   return BOT_TOOLS.filter((tool) => tool.audiences.includes(audience));
+}
+
+/**
+ * ## A2 · brain 工具面双向闭合(S2)
+ *
+ * F2 那次漂移(brain 放行了 `kanban_unblock/reassign/priority`,cockpit 三处毫无察觉)
+ * 之所以能发生,**不是因为没人检查,是因为只检查了一个方向**:
+ * 「我引用的工具存在吗」有人管,「brain 新放行的工具有人接吗」没人管。
+ * 下面第 ② 条补的就是反方向。
+ *
+ * 放在模块加载期(与 `actions/registry.ts::assertActionFlows` 同一条纪律):
+ * **进程起不来时发现,而不是用户点完之后发现什么都没落盘。**
+ */
+const BRAIN_SURFACE = new Set<string>(BRAIN_BOT_SURFACE);
+
+/**
+ * brain 放行给 panel 进程、但**故意不做成 Bot 工具**的那些 —— 每条都要写清为什么。
+ *
+ * 它们不是漏网:panel 的确定性 REST 路由直接调它们(看板读、cron 读、审计、workitem 读),
+ * 那条路不经 LLM,也就不需要 ToolDescriptor。**给 LLM 少一个工具就少一分注入面。**
+ *
+ * ⚠️ 往这里加条目 = 明确表态「这个能力不给 Bot」。加之前先问:是真不该给,还是只是还没接?
+ */
+const UNBOUND_BRAIN_TOOLS: Record<string, string> = {
+  kanban_card: "看板卡详情:panel 的 /api/board/card 直调,按需拉正文,不进 Bot 面",
+  kanban_subgraph: "看板子图:同上,由运行页直接取,不经 LLM",
+  cron_get: "cron 正文:定时任务详情由 /api/cron/* 直调;prompt 是自由文本,不进 Bot 面",
+  cron_runs: "cron 运行历史:同上,列表由页面直取",
+  cron_run_output: "cron 单次输出:同上",
+  cron_status: "cron 调度器状态:同上",
+  record_append: "审计回执:由 panel 的 appendAudit() 在每次写后自动落,不该由模型决定写不写",
+  workitem_get: "WorkItem 详情:由 /api/workitems/* 直调",
+  workitem_list: "WorkItem 列表:同上",
+  workitem_accept: "WorkItem 受理:属确定性写 API,走 panel 路由 + 人工确认,不经 LLM 编排",
+};
+
+{
+  // ① 正方向:我引用的每个 brain 工具都必须在放行面里(否则线上必然 tool-not-found)
+  for (const tool of BOT_TOOLS) {
+    const referenced =
+      tool.executor.kind === "brain-mcp"
+        ? [tool.executor.tool]
+        : tool.executor.kind === "composite"
+          ? tool.executor.tools
+          : [];
+    for (const name of referenced) {
+      if (!BRAIN_SURFACE.has(name)) {
+        throw new Error(
+          `ToolDescriptor ${tool.id} 引用了不在 BRAIN_BOT_SURFACE 里的 brain 工具:${name}
+  —— 它在 :8933 进程里根本没注册,线上必然 tool-not-found。
+  若 brain 侧刚加,先跑 tools/gen-cockpit-artifacts.py 重生成。`,
+        );
+      }
+    }
+  }
+
+  // ② 反方向(F2 缺的就是这条):brain 放行的每个工具都必须被接、或被显式弃用
+  const bound = new Set<string>();
+  for (const tool of BOT_TOOLS) {
+    if (tool.executor.kind === "brain-mcp") bound.add(tool.executor.tool);
+    else if (tool.executor.kind === "composite") tool.executor.tools.forEach((t) => bound.add(t));
+  }
+  const orphan = BRAIN_BOT_SURFACE.filter(
+    (name) => !bound.has(name) && !(name in UNBOUND_BRAIN_TOOLS),
+  );
+  if (orphan.length) {
+    throw new Error(
+      `brain 放行了这些工具,但 cockpit 既没接也没说明为什么不接:${orphan.join(", ")}
+  这正是 2026-08-03 那次漂移的形状(brain 有 9 个看板动作,cockpit 停在 4 个)。
+  两条出路,任选其一 —— 但必须选一条:
+    · 给它加一个 ToolDescriptor;
+    · 或写进 UNBOUND_BRAIN_TOOLS 并说明为什么不给 Bot。`,
+    );
+  }
+
+  // ③ 弃用清单本身也要跟着 brain 走:brain 删掉的工具,弃用理由也该清掉
+  const stale = Object.keys(UNBOUND_BRAIN_TOOLS).filter((name) => !BRAIN_SURFACE.has(name));
+  if (stale.length) {
+    throw new Error(
+      `UNBOUND_BRAIN_TOOLS 里这些工具已不在 brain 放行面:${stale.join(", ")} —— 删掉对应条目。`,
+    );
+  }
 }
