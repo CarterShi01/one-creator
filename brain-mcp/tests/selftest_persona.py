@@ -47,6 +47,7 @@ def main():
     NOTEBOOK_W = set(P.NOTEBOOK_WRITE)
     SESSIONS = set(P.SESSIONS)
     CRON = set(P.CRON_INTENTS)
+    AGENT = set(P.AGENT_INTENTS)
     BOT = set(P.BOT_SURFACE)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
@@ -102,7 +103,7 @@ def main():
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
-                  | NOTEBOOK_W | SESSIONS | CRON)
+                  | NOTEBOOK_W | SESSIONS | CRON | AGENT)
     # ★ cron **写面**是唯一一个既能写、又一个工具都不进 Bot 面的能力域。这条断言就是那个决定的守卫:
     # Bot 是 LLM,给它建定时 prompt 的能力 = 让注入面**自复制**(注入成功一次 → 留下一个
     # 每天自己再跑一遍的后门)。看板动作能进 Bot 面(ADR 0083)改的是**既有卡的状态**;
@@ -117,6 +118,11 @@ def main():
     check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
           set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
     check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
+    # ★ agent 中继:**整面**不进 Bot 面,读也不给。与 cron(只读已放行)刻意不同 ——
+    # 它能起一个有 shell 权限的后台 run,拿到 run_id 就能顺着 approve。
+    check("agent 中继整面 cockpit-only:Bot 面 / 手面一个都不进",
+          AGENT.isdisjoint(BOT) and AGENT.isdisjoint(HAND) and AGENT <= COCK,
+          str(sorted(AGENT & (BOT | HAND))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041;

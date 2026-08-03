@@ -1,0 +1,146 @@
+"""brain-mcp · intent/cockpit/agent_api — Hermes Gateway 中继的 MCP 面(座舱专属)。
+
+总原则(设计文档 `docs/design/agent-relay.md` §0):**座舱只做导航与讲解,
+其余一切「问 OC / 让 OC 干活」经这一面路由到后台 Hermes** —— 后台拥有一切数据与全部工具。
+
+薄绑定:形状校验 + 错误映射 + `io` 编组,业务逻辑全在 `gateway_client` / `gateway_events`。
+
+★ 面归属见 `gate/persona.py::AGENT_INTENTS` —— 只在 `COCKPIT_ONLY`,
+**永不进 `BOT_SURFACE`**:给 LLM 「起一个有 shell 权限的后台 run」的能力,
+等于把注入面直接接到执行面上。这个面只给人。
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+try:
+    from mcp.server.fastmcp import Context
+except ModuleNotFoundError:
+    Context = object
+
+import persona as PERSONA
+import gateway_client
+import gateway_events
+from gateway_errors import GatewayError
+
+
+def _error(error):
+    return {"ok": False, "error": {"code": error.code, "message": str(error)}}
+
+
+def register(mcp, *, io, persona=None, tools=None):
+    allowed = set(tools or PERSONA.AGENT_INTENTS)
+
+    def expose(name):
+        return mcp.tool() if name in allowed else (lambda fn: fn)
+
+    async def invoke(fn, *args, **kwargs):
+        try:
+            return await io(fn, *args, **kwargs)
+        except GatewayError as error:
+            # ★ 四种失败必须可区分(设计文档 §6)。糊成一个"出错了"是这条链路
+            #   最容易犯、也最贵的错 —— 没配 / key 空 / 网络不通 / run 失败
+            #   需要的是四种完全不同的动作。
+            return _error(error)
+        except Exception as error:  # noqa: BLE001 -- 不把内部细节漏出边界
+            return {"ok": False, "error": {
+                "code": "gateway-runtime-unavailable",
+                "message": "Gateway 中继不可用:%s" % type(error).__name__,
+            }}
+
+    def guard(name):
+        return None if PERSONA.is_orchestrator() else PERSONA.denied(name)
+
+    @expose("agent_run_start")
+    async def agent_run_start(message: str, session_id: Optional[str] = None,
+                              workspace: Optional[str] = None, profile: Optional[str] = None,
+                              model: Optional[str] = None, provider: Optional[str] = None,
+                              toolsets: Optional[List[str]] = None,
+                              metadata: Optional[Dict[str, Any]] = None,
+                              ctx: Optional[Context] = None) -> dict:
+        """Start one Hermes agent run through the Gateway and return its run_id.
+
+        The agent has the full backend toolset (shell, files, MCP, subagents). This is the
+        only surface that can actually DO things — the cockpit itself only navigates and explains.
+        Poll agent_run_observe with the returned cursor to stream events.
+        """
+        denied = guard("agent_run_start")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.start_run, message, session_id, workspace,
+                              profile, model, provider, toolsets, metadata)
+        if isinstance(result, dict) and result.get("ok") is False:
+            return result
+        return {"ok": True, "run": gateway_events.shape_run(result)}
+
+    @expose("agent_run_observe")
+    async def agent_run_observe(run_id: str, cursor: Optional[str] = None,
+                                ctx: Optional[Context] = None) -> dict:
+        """Fetch the next batch of run events after `cursor`. Poll this; it is not a stream.
+
+        The Gateway itself exposes events as a cursor-paged JSON GET, not SSE — so this tool
+        mirrors that shape honestly. The cursor is an opaque upstream handle: pass back what
+        you got, never construct one. Events replay at-least-once; dedupe on run_id+seq.
+        """
+        denied = guard("agent_run_observe")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.observe_run, run_id, cursor)
+        if isinstance(result, dict) and result.get("ok") is False:
+            return result
+        return {"ok": True, **gateway_events.shape_observe(result)}
+
+    @expose("agent_run_status")
+    async def agent_run_status(run_id: str, ctx: Optional[Context] = None) -> dict:
+        """Read one run's reconnect metadata: status, last_event_id, pending approval/clarify ids."""
+        denied = guard("agent_run_status")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.get_run, run_id)
+        if isinstance(result, dict) and result.get("ok") is False:
+            return result
+        return {"ok": True, "run": gateway_events.shape_run(result)}
+
+    @expose("agent_run_cancel")
+    async def agent_run_cancel(run_id: str, ctx: Optional[Context] = None) -> dict:
+        """Request graceful cancellation. A terminal event follows on the event stream."""
+        denied = guard("agent_run_cancel")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.cancel_run, run_id)
+        return result if isinstance(result, dict) and result.get("ok") is False else {"ok": True}
+
+    @expose("agent_run_approve")
+    async def agent_run_approve(run_id: str, approval_id: str, choice: str,
+                                ctx: Optional[Context] = None) -> dict:
+        """Answer a pending approval. choice is once | session | deny.
+
+        `always` is deliberately NOT accepted: it writes a cross-session persistent allowlist,
+        i.e. one click permanently widens a shell-capable agent. Same reason there is no YOLO.
+        """
+        denied = guard("agent_run_approve")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.respond_approval, run_id, approval_id, choice)
+        return result if isinstance(result, dict) and result.get("ok") is False else {"ok": True}
+
+    @expose("agent_run_clarify")
+    async def agent_run_clarify(run_id: str, clarify_id: str, response: str,
+                                ctx: Optional[Context] = None) -> dict:
+        """Answer a mid-run clarification question so the agent can continue."""
+        denied = guard("agent_run_clarify")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.respond_clarify, run_id, clarify_id, response)
+        return result if isinstance(result, dict) and result.get("ok") is False else {"ok": True}
+
+    @expose("agent_run_message")
+    async def agent_run_message(run_id: str, message: str, mode: str = "steer",
+                                ctx: Optional[Context] = None) -> dict:
+        """Send input into a running run. mode=steer injects at the next tool boundary
+        without interrupting; mode=queue runs it after the current turn finishes."""
+        denied = guard("agent_run_message")
+        if denied:
+            return denied
+        result = await invoke(gateway_client.queue_message, run_id, message, mode)
+        return result if isinstance(result, dict) and result.get("ok") is False else {"ok": True}

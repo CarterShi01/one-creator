@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""selftest_agent_relay — Gateway 中继的纯函数 + 假 gateway 门(vendor-free)。
+
+Gateway 那台机**这里够不到**(8642 只在 hermes-net 内网,且探测单至今没回报)。
+所以本测的立场是:**契约是确定的,可达性不是** —— 凡是不依赖真 gateway 的部分,
+一条都不许漏测:
+
+  1. **URL 构造与转义** —— run_id 进路径,松一格就是路径注入面;
+  2. **闭集** —— `choice` 不含 `always`(座舱刻意不放行)、`mode ∈ steer|queue`、
+     run status 闭集;
+  3. **错误分档** —— 没配 / 401 / 不可达 / 404 必须是**四种不同的 code**,
+     糊成一个是这条链路最贵的错;
+  4. **事件封套** —— 坏事件丢弃、未知 type 标记而非丢弃、payload 封顶可见;
+  5. **不跟随重定向** —— 3xx 会把 Bearer 送去别的 host。
+
+跑真 gateway 的部分不在这里,那要核心机(见 `docs/handoff/2026-08-01-hermes-gateway-probe/`)。
+
+Run:  python3 brain-mcp/tests/selftest_agent_relay.py
+"""
+import json
+import os
+import sys
+import urllib.error
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BRAIN = os.path.dirname(HERE)
+sys.path.insert(0, BRAIN)
+import _paths  # noqa: F401,E402
+
+import gateway_client as GC  # noqa: E402
+import gateway_events as GE  # noqa: E402
+import persona as P  # noqa: E402
+from gateway_errors import (  # noqa: E402
+    GatewayInvalid, GatewayNotConfigured, GatewayNotFound,
+    GatewayUnauthorized, GatewayUnreachable,
+)
+
+results = []
+
+
+def check(name, cond, detail=""):
+    results.append(bool(cond))
+    print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
+
+
+def raises(exc, fn, *args, **kwargs):
+    try:
+        fn(*args, **kwargs)
+    except exc:
+        return True
+    except Exception:
+        return False
+    return False
+
+
+# ── 1. 未配置 ────────────────────────────────────────────────────────────────
+os.environ.pop("OC_HERMES_GATEWAY_URL", None)
+check("未配 URL → configured() 假", not GC.configured())
+check("未配 URL → base_url 抛 GatewayNotConfigured", raises(GatewayNotConfigured, GC.base_url))
+check("未配 URL → start_run 也抛 NotConfigured(不静默变成别的错)",
+      raises(GatewayNotConfigured, GC.start_run, "hi"))
+
+os.environ["OC_HERMES_GATEWAY_URL"] = "file:///etc/passwd"
+check("非 http(s) scheme 被拒(防配置事故把 file:// 交给 urlopen)",
+      raises(GatewayNotConfigured, GC.base_url))
+os.environ["OC_HERMES_GATEWAY_URL"] = "http://hermes-agent:8642/"
+check("尾斜杠被规范化", GC.base_url() == "http://hermes-agent:8642")
+
+# ── 2. id 形状闸 ─────────────────────────────────────────────────────────────
+BAD = ["", "  ", "../x", "a/b", "a?b", "a#b", "a b", "x" * 129, None, "%2e%2e"]
+check("run_id 拒绝空/穿越/查询串/超长",
+      all(raises(GatewayInvalid, GC.check_id, v) for v in BAD),
+      str([v for v in BAD if not raises(GatewayInvalid, GC.check_id, v)]))
+check("run_id 接受正常形状",
+      all(GC.check_id(v) == v for v in ["run_123", "run-1.2:3", "A9_x"]))
+
+# ── 3. 闭集 ─────────────────────────────────────────────────────────────────
+check("approval choice 闭集恰好 once/session/deny", GC.APPROVAL_CHOICES == {"once", "session", "deny"})
+# ★ 这条是安全断言,不是整洁断言:`always` 写的是跨会话持久 allowlist,
+#   一次点击永久放宽一台**有 shell 的 agent**。座舱刻意不放行。
+check("`always` 被拒(它是上游合法值,但座舱不放行 —— 同理不做 YOLO)",
+      "always" not in GC.APPROVAL_CHOICES)
+check("message mode 闭集恰好 steer/queue", GC.MESSAGE_MODES == {"steer", "queue"})
+
+# 闭集校验必须发生在**发请求之前**(否则等于把非法值送到后台)
+os.environ["OC_HERMES_GATEWAY_URL"] = "http://127.0.0.1:1"   # 必然连不上
+check("choice=always 在发请求前就被拒(不是等 gateway 报错)",
+      raises(GatewayInvalid, GC.respond_approval, "run_1", "ap_1", "always"))
+check("mode 非法在发请求前就被拒",
+      raises(GatewayInvalid, GC.queue_message, "run_1", "hi", "yolo"))
+check("空 message 在发请求前就被拒", raises(GatewayInvalid, GC.start_run, "   "))
+check("空 clarify response 在发请求前就被拒",
+      raises(GatewayInvalid, GC.respond_clarify, "run_1", "c_1", "  "))
+
+# ── 4. 不可达 ────────────────────────────────────────────────────────────────
+check("连不上 → GatewayUnreachable(不是泛 Exception)",
+      raises(GatewayUnreachable, GC.get_run, "run_1"))
+
+# ── 5. 错误分档(用假 opener 打桩 HTTP 状态码)──────────────────────────────────
+class _FakeHTTPError(urllib.error.HTTPError):
+    def __init__(self, code):
+        super().__init__("http://x/v1", code, "err", {}, None)
+
+    def read(self, *_a):
+        return b'{"detail":"secret-ish"}'
+
+
+def _stub(code):
+    class _Opener:
+        def open(self, *_a, **_k):
+            raise _FakeHTTPError(code)
+    return lambda *_a, **_k: _Opener()
+
+
+_real_opener = GC.urllib.request.build_opener
+try:
+    GC.urllib.request.build_opener = _stub(401)
+    check("401 → GatewayUnauthorized(明说 key 多半为空)",
+          raises(GatewayUnauthorized, GC.get_run, "run_1"))
+    GC.urllib.request.build_opener = _stub(403)
+    check("403 → 同样归 Unauthorized", raises(GatewayUnauthorized, GC.get_run, "run_1"))
+    GC.urllib.request.build_opener = _stub(404)
+    check("404 → GatewayNotFound(run 不存在/过期,与鉴权失败要分开)",
+          raises(GatewayNotFound, GC.get_run, "run_1"))
+    GC.urllib.request.build_opener = _stub(500)
+    check("500 → Unreachable", raises(GatewayUnreachable, GC.get_run, "run_1"))
+    # ★ 响应体可能带私域路径/凭证片段 —— 错误串里一个字都不许回显。
+    try:
+        GC.get_run("run_1")
+        leaked = True
+    except Exception as caught:  # noqa: BLE001
+        leaked = "secret-ish" in str(caught)
+    check("错误串不回显 gateway 响应体(它可能带私域路径/凭证)", not leaked)
+finally:
+    GC.urllib.request.build_opener = _real_opener
+
+# 不跟随重定向:3xx 会把 Bearer 送去 Location 指的那台机
+check("重定向处理器返回 None(= 不跟随)",
+      GC._NoRedirect().redirect_request(None, None, 302, "", {}, "") is None)
+
+# ── 6. 事件封套 ──────────────────────────────────────────────────────────────
+check("坏事件(无 type)被丢弃", GE.shape_event({"seq": 1}) is None)
+check("坏事件(无 seq)被丢弃", GE.shape_event({"type": "token.delta"}) is None)
+check("坏事件(seq 是 bool)被丢弃", GE.shape_event({"type": "x", "seq": True}) is None)
+check("非 dict 被丢弃", GE.shape_event("nope") is None)
+
+known = GE.shape_event({"type": "token.delta", "seq": 3, "run_id": "r1",
+                        "payload": {"text": "hi"}, "terminal": False})
+check("已知 type 不标 unknown", known is not None and "unknown" not in known)
+check("payload 原样透传(正文就是用户要看的东西,不在这里裁)",
+      known["payload"] == {"text": "hi"})
+unknown = GE.shape_event({"type": "brand.new", "seq": 4})
+check("未知 type **标记而非丢弃**(上游加事件时座舱不该静默变瞎)",
+      unknown is not None and unknown.get("unknown") is True)
+
+big = GE.shape_event({"type": "tool.done", "seq": 5, "payload": {"out": "x" * 200000}})
+check("超大 payload 被封顶,且截断**看得见**",
+      big["payload"].get("_truncated") is True and "_bytes" in big["payload"])
+
+obs = GE.shape_observe({"events": [{"type": "token.delta", "seq": 1}, "garbage",
+                                   {"type": "done", "seq": 2, "terminal": True}],
+                        "cursor": "c-42", "status": "completed"})
+check("shape_observe 过滤坏事件、保留好事件", [e["seq"] for e in obs["events"]] == [1, 2])
+check("cursor 原样透传(上游不透明句柄,座舱不解析不构造)", obs["cursor"] == "c-42")
+check("status 走闭集", obs["status"] == "completed")
+check("认不出的 status → unknown(不猜、不填 running)", GE.run_status("weird") == "unknown")
+check("空 status → 不编造", GE.shape_observe({"events": []})["status"] is None)
+
+flood = GE.shape_observe({"events": [{"type": "token.delta", "seq": i} for i in range(GE.MAX_EVENTS + 50)]})
+check("单次 observe 条数封顶且标 truncated",
+      len(flood["events"]) == GE.MAX_EVENTS and flood["truncated"] is True)
+
+run = GE.shape_run({"run_id": "r1", "status": "awaiting_approval",
+                    "pending_approval_id": "ap1", "active_controls": ["stop", "approve"]})
+check("shape_run 出重连元数据",
+      run["status"] == "awaiting_approval" and run["pending_approval_id"] == "ap1")
+check("shape_run 是构造式白名单(未 pick 的字段出不去)",
+      "secret" not in GE.shape_run({"run_id": "r", "secret": "x"}))
+
+# ── 7. 面归属 ────────────────────────────────────────────────────────────────
+AGENT = set(P.AGENT_INTENTS)
+check("agent 面**整面**不进 Bot(读也不给:拿到 run_id 就能顺着 approve)",
+      AGENT.isdisjoint(P.BOT_SURFACE))
+check("agent 面不进手面(ADR 0011 失明)", AGENT.isdisjoint(P.HAND_SURFACE))
+check("agent 面全在座舱面", AGENT <= set(P.COCKPIT_SURFACE))
+check("agent 面恰好 7 个工具", len(AGENT) == 7, str(sorted(AGENT)))
+
+_ok, _n = sum(results), len(results)
+print(f"\n== {_ok}/{_n} checks passed ==")
+if _ok != _n:
+    sys.exit(1)
+print("✅ Gateway 中继:id 闸 · 闭集(无 always/无 YOLO)· 错误四分档 · 事件封套 · 面归属。")

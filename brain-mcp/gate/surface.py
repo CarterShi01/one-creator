@@ -78,7 +78,9 @@ def selftest():
         for forbidden in ("team_commit", "kanban_complete", "memory_write",
                   "record_append", "record_list",
                   # cron 写面:定时、无人在环触发的 agent 指令。手面绝不该碰。
-                  "cron_create", "cron_update", "cron_run_now"):
+                  "cron_create", "cron_update", "cron_run_now",
+                  # agent 中继:能起一个有 shell 权限的后台 run。手面更不该碰。
+                  "agent_run_start", "agent_run_message"):
             if forbidden in s:
                 errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
     # 2) cockpit + 授权 principal = COCKPIT_SURFACE
@@ -117,7 +119,14 @@ def selftest():
                      "session_create", "session_list", "session_get",
                      "session_append_turn", "session_delete",
                      "cron_create", "cron_update", "cron_delete", "cron_pause", "cron_resume",
-                     "cron_run_now"}
+                     "cron_run_now",
+                     # ★ agent 中继**整面**不给 Bot(读也不给)—— 与 cron 只读放行不同:
+                     # cron 只读是"看排期",agent 起的是一个**有 shell 权限**的后台 run,
+                     # 连 observe 都不能给(拿到 run_id 就能顺着 approve)。
+                     # 给 LLM 这个面 = 把注入面直接接到执行面上。
+                     "agent_run_start", "agent_run_observe", "agent_run_status",
+                     "agent_run_cancel", "agent_run_approve", "agent_run_clarify",
+                     "agent_run_message"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
     # 放行是**逐条**的,不是整组的:cron 只读进面不等于写面可以跟着进来。

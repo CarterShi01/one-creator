@@ -106,6 +106,20 @@ check("cron 只读四件 ⊆ Bot 面(公网要答得出「系统在我不看时�
 check("cron_tools.py 不触发运行(模型调用只在 cron_runner.py)",
       "run_job(" not in _read("cron_tools.py"))
 
+# ── 3c. agent 中继面:声明↔实现不漂移,且**整面**不外溢 ────────────────────────────
+AGENT = set(P.AGENT_INTENTS)
+agent_src = _read("agent_api.py")
+check("AGENT_INTENTS 的每个工具都在 agent_api.py 里真实定义",
+      all(("async def %s(" % name) in agent_src for name in AGENT),
+      str(sorted(n for n in AGENT if ("async def %s(" % n) not in agent_src)))
+check("agent 面 ∩ Bot 面 == ∅(它能起有 shell 权限的后台 run,读也不给)", AGENT.isdisjoint(BOT))
+check("agent 面 ∩ 手面 == ∅(ADR 0011 失明)", AGENT.isdisjoint(HAND))
+# 反腐纪律:**只有 gateway_client 发 HTTP**。上游改 `/v1` 路由只修那一处。
+# 判据用 `urllib` 而非 `/v1/` —— 后者在注释/文档串里合法出现,会误报。
+_gw_offenders = [f for f in ("agent_api.py", "gateway_events.py") if "urllib" in _read(f)]
+check("只有 gateway_client.py 发 HTTP(agent_api / gateway_events 不碰 urllib)",
+      not _gw_offenders, str(_gw_offenders))
+
 # FastMCP 在 decoration 时读取 __name__。用零依赖 probe 钉住声明/profile 的真实 wire 名，
 # 避免本机缺 mcp 时把 `*_tool` 注册漂移静默 SKIP。
 import declare_api, profile_ask  # noqa: E402
@@ -142,6 +156,7 @@ ADAPTERS = {
     "sessions_api.py": ["session_tools"],
     "workitem_api.py": ["workitem_service"],
     "cron_api.py": ["cron_tools", "cron_runner"],
+    "agent_api.py": ["gateway_client", "gateway_events"],
 }
 for mod, adapters in ADAPTERS.items():
     src = _read(mod)
@@ -240,7 +255,7 @@ try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
-    import workitem_api, cron_api  # noqa: E402
+    import workitem_api, cron_api, agent_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -279,6 +294,8 @@ try:
             records_api.register(m, io=_io, persona=persona_val, tools=P.RECORDS & surf)
         if P.CRON_INTENTS & surf:      # 与 server.py 同形(`&` 而非 `<=`)
             cron_api.register(m, io=_io, persona=persona_val, tools=P.CRON_INTENTS & surf)
+        if P.AGENT_INTENTS & surf:
+            agent_api.register(m, io=_io, persona=persona_val, tools=P.AGENT_INTENTS & surf)
         tm = getattr(m, "_tool_manager", None)
         names = None
         if tm is not None:

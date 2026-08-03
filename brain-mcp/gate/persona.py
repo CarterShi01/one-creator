@@ -179,6 +179,25 @@ CRON_WRITE = frozenset({"cron_create", "cron_update", "cron_delete",
                         "cron_pause", "cron_resume", "cron_run_now"})
 CRON_INTENTS = CRON_READ | CRON_WRITE
 
+# ── Agent 中继面(docs/design/agent-relay.md)────────────────────────────────
+#
+# **总原则(创始人 2026-08-03):座舱只做页面导航与讲解;其余一切「问 OC / 让 OC 干活」
+# 都经这一面路由到后台 Hermes** —— 后台拥有一切数据与全部工具(shell/文件/MCP/子 agent),
+# 座舱只有一张 60s 缓存的 metadata 投影。让 panel 自建编排器去回答那类问题,
+# 等于拿投影冒充真相,而且永远追不上后台的能力。
+#
+# 链路:浏览器 ←SSE← panel ←MCP(本面)← brain-mcp ←HTTP /v1← Gateway:8642。
+# 中间这一跳不能省:**8642 不发布端口**,只在 hermes-net 内网可达,公网机上的 panel
+# 物理够不到;brain-mcp 与 hermes-agent 同网,是唯一落点。
+#
+# ⚠️ **永不进 `BOT_SURFACE`** —— 与 `CRON_INTENTS` 同一条理由,而且更硬:
+# 这一面能起一个**有 shell 权限**的后台 run。给 LLM 这个能力 = 把注入面直接接到执行面上。
+# **这个面只给人。**
+AGENT_INTENTS = frozenset({
+    "agent_run_start", "agent_run_observe", "agent_run_status",
+    "agent_run_cancel", "agent_run_approve", "agent_run_clarify", "agent_run_message",
+})
+
 # ── Notebook 面(docs/design/action-plane.md §8)──────────────────────────────
 #
 # notebook 不是第六个域,是**横切在五域上的一层先验**:cockpit 的其它面全是"当下与应然"
@@ -200,7 +219,8 @@ BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
-                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS)
+                | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
+                | AGENT_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

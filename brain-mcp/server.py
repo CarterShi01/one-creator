@@ -44,6 +44,7 @@ import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具�
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
 import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
 import sessions_api  # noqa: E402 (action-plane §5.4:L2 会话索引,cockpit-only;刻意不进 bot 面)
+import agent_api  # noqa: E402 (Gateway 中继:一切「问 OC/让 OC 干活」经此路由到后台,cockpit-only)
 import cron_api  # noqa: E402 (定时任务:正文/运行历史/写动作,cockpit-only,**永不进 Bot 面**)
 import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
@@ -171,6 +172,10 @@ if PERSONA.SESSIONS & _surface:
 # ⚠️ `CRON_INTENTS` 不在 `BOT_SURFACE` 里,所以 Bot persona 下这里恒不成立 —— 那是刻意的。
 if PERSONA.CRON_INTENTS & _surface:
     cron_api.register(mcp, io=_io, persona=_per, tools=PERSONA.CRON_INTENTS & _surface)
+# Agent 中继(docs/design/agent-relay.md):座舱只做导航讲解,其余路由到后台 Hermes。
+# 闸键用 `&`(同 WorkItem/cron 那条教训)。AGENT_INTENTS 不在 BOT_SURFACE,故 Bot persona 下恒不成立。
+if PERSONA.AGENT_INTENTS & _surface:
+    agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface)
 
 
 if __name__ == "__main__":
