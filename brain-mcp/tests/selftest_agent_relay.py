@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """selftest_agent_relay — Gateway 中继的纯函数 + 假 gateway 门(vendor-free)。
 
-Gateway 那台机**这里够不到**(8642 只在 hermes-net 内网,且探测单至今没回报)。
+Gateway 那台机**这里够不到**(8643 只在 hermes-net 内网,开发机物理不可达)。
 所以本测的立场是:**契约是确定的,可达性不是** —— 凡是不依赖真 gateway 的部分,
 一条都不许漏测:
 
@@ -13,12 +13,15 @@ Gateway 那台机**这里够不到**(8642 只在 hermes-net 内网,且探测单�
   4. **事件封套** —— 坏事件丢弃、未知 type 标记而非丢弃、payload 封顶可见;
   5. **不跟随重定向** —— 3xx 会把 Bearer 送去别的 host。
 
-跑真 gateway 的部分不在这里,那要核心机(见 `docs/handoff/2026-08-01-hermes-gateway-probe/`)。
+跑真 gateway 的部分不在这里,那要核心机 —— 用 `tools/verify_agent_relay_live.py`
+(T1 档)。核心机已于 2026-08-03 交付过一次 MCP 层跑通证据,见
+`docs/handoff/2026-08-03-agent-relay-deploy/002-core-report.md` §A4+§B3。
 
 Run:  python3 brain-mcp/tests/selftest_agent_relay.py
 """
 import json
 import os
+import re
 import sys
 import urllib.error
 
@@ -63,8 +66,8 @@ check("未配 URL → start_run 也抛 NotConfigured(不静默变成别的错)",
 os.environ["OC_HERMES_GATEWAY_URL"] = "file:///etc/passwd"
 check("非 http(s) scheme 被拒(防配置事故把 file:// 交给 urlopen)",
       raises(GatewayNotConfigured, GC.base_url))
-os.environ["OC_HERMES_GATEWAY_URL"] = "http://hermes-agent:8642/"
-check("尾斜杠被规范化", GC.base_url() == "http://hermes-agent:8642")
+os.environ["OC_HERMES_GATEWAY_URL"] = "http://hermes-agent:8643/"
+check("尾斜杠被规范化", GC.base_url() == "http://hermes-agent:8643")
 
 _captured = []
 
@@ -242,8 +245,76 @@ check("agent 面不进手面(ADR 0011 失明)", AGENT.isdisjoint(P.HAND_SURFACE)
 check("agent 面全在座舱面", AGENT <= set(P.COCKPIT_SURFACE))
 check("agent 面恰好 7 个工具", len(AGENT) == 7, str(sorted(AGENT)))
 
+# ── 8. 跨语言闭集对齐(合仓后才可能守的那道)────────────────────────────────────
+#
+# 这一节是为**一个真实付出过代价的 bug** 立的:
+# `e1e7aa2` 把部署 Gateway 实测到的 7 个事件名补进了上面的 `KNOWN_TYPES`,
+# 却没同步 TS 侧的 `AGENT_EVENT_TYPES`,更没给 web reducer 补 case。后果是一条
+# **看上去全绿的失明链**:brain-mcp 认得它们(不打 `unknown`)→ panel 原样透传
+# → web 的 switch 落进 `default` 把正文丢掉 → 而专门用来暴露"座舱变瞎"的
+# `unknownEvents` 因为没打标记恒为 0。净效果:后台真跑完,浏览器答案区是空的。
+#
+# ★ 光对齐两个**声明**还不够 —— 真正丢数据的是**消费方**(reducer 的 switch)。
+#   所以第 3 条查的是"闭集里每个 type 都得有人接",这才是能捞到那个 bug 的一条。
+#   合仓(`1f2ee09`)之前两套词汇在两个仓,这道闸物理上建不起来。
+ROOT = os.path.dirname(BRAIN)
+_CONTRACT = os.path.join(ROOT, "cockpit", "contract", "agent.ts")
+_REDUCER = os.path.join(ROOT, "cockpit", "web", "src", "agent", "useAgentRun.ts")
+
+
+def _strip_comments(text):
+    # 先剥 `//` 行注释:注释正文里就有成对的 ASCII 引号,不剥会被当成闭集成员。
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def _ts_const(path, name):
+    src = _strip_comments(open(path, encoding="utf-8").read())
+    start = src.index("export const %s" % name)
+    return set(re.findall(r'"([^"]+)"', src[start:src.index("] as const;", start)]))
+
+
+def _ts_cases(path):
+    src = _strip_comments(open(path, encoding="utf-8").read())
+    return set(re.findall(r'case\s+"([^"]+)"\s*:', src))
+
+
+# 闭集里**故意**不接的 type,必须逐条写明理由 —— 让"不接"是一次署名的决定,
+# 而不是 switch 漏写后由 `default` 默默兜掉。
+_INTENTIONALLY_UNHANDLED = {
+    "title.updated": "座舱不显示 run 标题",
+    "usage.updated": "用量不进这条对话面(成本观测归阶段 3,见 docs/TODO.md)",
+    "usage.final": "同上",
+}
+
+if not os.path.isdir(os.path.join(ROOT, "cockpit")):
+    # 缺依赖 = 跳过并**说出来**,不算通过(纪律同 tools/verify_goal_layer.py)。
+    print("⏭ 跨语言闭集对齐:本 checkout 没有 cockpit/,跳过(不计入通过)")
+else:
+    _ts_types = _ts_const(_CONTRACT, "AGENT_EVENT_TYPES")
+    _missing_ts = GE.KNOWN_TYPES - _ts_types
+    check("事件闭集:私域 KNOWN_TYPES ⊆ TS AGENT_EVENT_TYPES",
+          not _missing_ts, "TS 侧缺:%s" % sorted(_missing_ts) if _missing_ts else "")
+    _extra_ts = _ts_types - GE.KNOWN_TYPES
+    check("事件闭集:TS 不得自造私域不认的 type(契约真相源在私域)",
+          not _extra_ts, "TS 侧多出:%s" % sorted(_extra_ts) if _extra_ts else "")
+
+    _cases = _ts_cases(_REDUCER)
+    _unhandled = {t for t in _ts_types if t not in _cases} - set(_INTENTIONALLY_UNHANDLED)
+    check("★ 闭集里每个 type 都有消费方(reducer 有 case,否则正文被 default 静默丢掉)",
+          not _unhandled, "无人接:%s" % sorted(_unhandled) if _unhandled else "")
+    _stale = set(_INTENTIONALLY_UNHANDLED) & _cases
+    check("豁免名单不留陈项(已经接上的就该从名单里删掉)",
+          not _stale, "已接上却仍在豁免名单:%s" % sorted(_stale) if _stale else "")
+
+    _ts_status = _ts_const(_CONTRACT, "AGENT_RUN_STATUS")
+    _missing_status = GE.RUN_STATUS - _ts_status
+    check("状态闭集:私域 RUN_STATUS ⊆ TS AGENT_RUN_STATUS",
+          not _missing_status, "TS 侧缺:%s" % sorted(_missing_status) if _missing_status else "")
+    check("TS 侧保留 unknown 档(认不出要能说'认不出',不是猜一个)",
+          "unknown" in _ts_status)
+
 _ok, _n = sum(results), len(results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ Gateway 中继:id 闸 · 闭集(无 always/无 YOLO)· 错误四分档 · 事件封套 · 面归属。")
+print("✅ Gateway 中继:id 闸 · 闭集(无 always/无 YOLO)· 错误四分档 · 事件封套 · 面归属 · 跨语言闭集对齐。")

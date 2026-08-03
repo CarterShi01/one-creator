@@ -5,7 +5,7 @@
  * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 后台拥有一切数据与
  * 全部工具(shell / 文件 / MCP / 子 agent),座舱只有一张 60s 缓存的 metadata 投影。
  *
- * 链路:浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway:8642
+ * 链路:浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway:8643
  *
  * ★ **事件词汇原样透传,不发明第二套。** 下面的类型是上游 RFC
  * (`hermes-run-adapter-contract.md`)封套的 TypeScript 镜像,不是重新设计。
@@ -27,6 +27,17 @@ export const AGENT_EVENT_TYPES = [
   "title.updated",
   "usage.updated", "usage.final",
   "error", "done",
+  // ★ 实际部署的 Hermes Gateway 发的是**另一套名字**(核心机 2026-08-03 实测,见
+  //   `docs/handoff/2026-08-03-agent-relay-deploy/002-core-report.md` §A4)。
+  //   私域 `gateway_events.py::KNOWN_TYPES` 当时收了,**这边漏了** —— 后果是一条
+  //   完整的静默失明链:brain-mcp 认得它们(不打 `unknown`)→ panel 原样透传
+  //   → web 的 switch 没有对应 case → 正文落进 `default` 被**丢掉**,
+  //   而专门用来暴露"座舱变瞎"的 `unknownEvents` 因为没打标记恒为 0。
+  //   净效果:后台真跑完了,浏览器里答案区是空的。
+  //   闭集↔消费方的对齐现由 `selftest_agent_relay.py` §8 常驻守。
+  "message.delta", "reasoning.available",
+  "run.completed", "run.failed", "run.cancelled", "run.canceled",
+  "message.raw",
 ] as const;
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
@@ -35,6 +46,8 @@ export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
 export const AGENT_RUN_STATUS = [
   "queued", "running", "awaiting_approval", "awaiting_clarify", "paused",
   "cancelling", "cancelled", "failed", "completed", "expired", "unknown",
+  // 部署的 Gateway 起 run 时回 `status: "started"`(同 §A4 实测)。
+  "started",
 ] as const;
 
 export type AgentRunStatus = (typeof AGENT_RUN_STATUS)[number];

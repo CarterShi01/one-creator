@@ -96,10 +96,18 @@ export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurn
   if (event.unknown) return { ...state, unknownEvents: state.unknownEvents + 1 };
 
   switch (event.type) {
+    // `message.delta` = 实际部署的 Gateway 对 `token.delta` 的叫法(核心机实测)。
+    // 两套词汇都认 —— 与私域 `KNOWN_TYPES` 同一决定,不在这里发明第三套。
     case "token.delta":
+    case "message.delta":
       return { ...state, text: state.text + textOf(payload) };
     case "reasoning.delta":
       return { ...state, reasoning: state.reasoning + textOf(payload) };
+    // `reasoning.available` 给的是**整段**(不是增量),故赋值而非累加 ——
+    // 累加会在它重放时把同一段思考翻倍(事件保证至少一次)。
+    case "reasoning.done":
+    case "reasoning.available":
+      return { ...state, reasoning: textOf(payload) || state.reasoning };
     case "progress":
       return { ...state, progress: textOf(payload) || state.progress };
     case "run.started":
@@ -161,16 +169,30 @@ export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurn
     case "clarify.resolved":
       return { ...state, clarify: null, status: "running" };
     case "error":
+    case "run.failed":
       return {
         ...state,
         status: "failed",
         error: idOf(payload, "safe_message", "message", "error") || "后台运行失败",
       };
     case "done":
+    case "run.completed":
       return {
         ...state,
+        // ★ `run.completed` 带 `output` = 本轮全文。**只在正文仍为空时**用它兜底 ——
+        //   正常情况下文字已由 message.delta 累加完,再拼一次就是整段翻倍。
+        //   这一路兜的是"Gateway 只发终帧、不发增量"的情形,那时不兜就是白屏。
+        text: state.text || textOf({ text: payload.output }),
         status: typeof payload.status === "string" ? payload.status as AgentRunStatus : "completed",
       };
+    case "run.cancelled":
+    case "run.canceled":
+      return { ...state, status: "cancelled" };
+    // `message.raw` 是私域 `_events_from_sse` 对**解析不了的帧**的兜底包装。
+    // 它在 KNOWN_TYPES 里 → 不会被打 `unknown`,若在这里静默 default 掉,
+    // 就又回到"看上去是绿的"那种失明。计进可见计数器。
+    case "message.raw":
+      return { ...state, unknownEvents: state.unknownEvents + 1 };
     default:
       return state;
   }

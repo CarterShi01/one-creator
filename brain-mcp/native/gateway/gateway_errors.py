@@ -29,7 +29,7 @@ class GatewayUnauthorized(GatewayError):
 
 
 class GatewayUnreachable(GatewayError):
-    """连不上(DNS/拒绝连接/超时)。8642 只在 hermes-net 内网。"""
+    """连不上(DNS/拒绝连接/超时)。8643 只在 hermes-net 内网。"""
 
     code = "gateway-unreachable"
     http_status = 503

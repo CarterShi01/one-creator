@@ -35,6 +35,11 @@ KNOWN_TYPES = frozenset({
 RUN_STATUS = frozenset({
     "queued", "running", "awaiting_approval", "awaiting_clarify", "paused",
     "cancelling", "cancelled", "failed", "completed", "expired",
+    # 实际部署的 Gateway 起 run 时回 `{"run_id": …, "status": "started"}`
+    # (核心机 2026-08-03 实测,见 `2026-08-03-agent-relay-deploy/002-core-report.md` §A4)。
+    # 漏了它 → `shape_run` 把每次 start 的状态都判成 `unknown`。不致命(不会误判终态),
+    # 但闭集少一个**已经观测到**的值,等于闭集在说谎。
+    "started",
 })
 
 # 单事件 payload 上限(序列化后字节)。tool.done 可能带一整个文件。

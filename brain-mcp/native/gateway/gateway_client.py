@@ -33,9 +33,13 @@ from gateway_errors import (
     GatewayUnreachable,
 )
 
-# 容器内 hermes-agent 的服务名 + 8642。compose 明写**不发布**该端口 → 只有同在
-# hermes-net 的容器够得到,panel(公网机)物理够不到。这正是要中继的原因。
-DEFAULT_URL = "http://hermes-agent:8642"
+# 端口的唯一真相是 `OC_HERMES_GATEWAY_URL`(compose 注入),这里**不留默认值** ——
+# 曾有一个写死 8642 的 `DEFAULT_URL` 常量,没人引用却被当成事实读,
+# 直接害得两份探测 brief 都探错端口、白跑一轮(见 2026-08-03-agent-relay-deploy/002 §A2)。
+#
+# 拓扑事实(核心机 2026-08-03 实测):Gateway 在 **8643**,8642 被
+# info-interaction-officer gateway 占用。该端口 compose 明写**不发布** →
+# 只有同在 hermes-net 的容器够得到,panel(公网机)物理够不到。这正是要中继的原因。
 
 # run_id / approval_id / clarify_id 一律先过形状闸再拼进 URL。
 # 它们要进路径,松一格就是一个 SSRF/路径注入面。

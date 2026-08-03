@@ -652,7 +652,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // ── Agent 中继(docs/design/agent-relay.md)────────────────────────────────
   //
   // 总原则:座舱只做导航与讲解,其余一切「问 OC / 让 OC 干活」路由到后台 Hermes。
-  // 链路:浏览器 ←SSE←(本层)←MCP← brain-mcp ←HTTP /v1← Gateway:8642。
+  // 链路:浏览器 ←SSE←(本层)←MCP← brain-mcp ←HTTP /v1← Gateway:8643。
   //
   // ★ **整面 founder-only,partner 连 GET 都不给** —— 它能起一个有 shell 权限的
   //   后台 run;拿到 run_id 就能顺着 approve。上面那道 partner 闸只挡 POST,不够。

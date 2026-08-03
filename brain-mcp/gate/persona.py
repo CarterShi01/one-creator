@@ -192,8 +192,8 @@ CRON_INTENTS = CRON_READ | CRON_WRITE
 # 座舱只有一张 60s 缓存的 metadata 投影。让 panel 自建编排器去回答那类问题,
 # 等于拿投影冒充真相,而且永远追不上后台的能力。
 #
-# 链路:浏览器 ←SSE← panel ←MCP(本面)← brain-mcp ←HTTP /v1← Gateway:8642。
-# 中间这一跳不能省:**8642 不发布端口**,只在 hermes-net 内网可达,公网机上的 panel
+# 链路:浏览器 ←SSE← panel ←MCP(本面)← brain-mcp ←HTTP /v1← Gateway:8643。
+# 中间这一跳不能省:**8643 不发布端口**,只在 hermes-net 内网可达,公网机上的 panel
 # 物理够不到;brain-mcp 与 hermes-agent 同网,是唯一落点。
 #
 # ⚠️ **永不进 `BOT_SURFACE`** —— 与 `CRON_INTENTS` 同一条理由,而且更硬:
