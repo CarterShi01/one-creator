@@ -407,10 +407,6 @@ export function Shell({
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        onNavigate={(key) => {
-          if (DOMAINS.some((domain) => domain.key === key)) setMapKind(key as DomainKey);
-          else setActive(key);
-        }}
         snapshot={snapshot}
         onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
         partner={partner}

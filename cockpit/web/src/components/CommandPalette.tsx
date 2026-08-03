@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { CockpitSnapshot } from "../../../contract/cockpit.js";
 import type { UiActionCall, UiActionResult } from "../../../contract/ui-action.js";
 import { buildDestinations, matchDestinations } from "../palette";
-import { type NavKey } from "../nav";
 
 /**
  * 导航 palette(⌘P)—— **召唤式**。
@@ -30,7 +29,6 @@ const MAX_QUESTION_CHARS = 500;
 export function CommandPalette({
   open,
   onClose,
-  onNavigate,
   snapshot,
   onUiAction,
   onCompose,
@@ -38,7 +36,6 @@ export function CommandPalette({
 }: {
   open: boolean;
   onClose: () => void;
-  onNavigate: (key: NavKey) => void;
   /** 当前快照 —— 目的地索引的来源(项目/目标/角色/基建…全在里面)。 */
   snapshot: CockpitSnapshot;
   /** 与助手、与证据链接**同一个**执行器。不给导航造第二条路。 */
