@@ -1,4 +1,5 @@
 import { parseUiActionCall, type UiActionCall, type UiActionResult } from "../../../contract/ui-action";
+import { PAGE_FILTERS } from "../../../contract/page-filters.js";
 import { NAV_KEYS, type NavKey } from "../nav";
 import {
   domainForResourceObject,
@@ -16,39 +17,15 @@ export interface UiActionEnvironment {
 }
 
 const PARTNER_VIEWS = new Set<NavKey>(["home", "runs", "workitem", "map", "projects"]);
-const FILTERS: Record<string, Record<string, RegExp>> = {
-  home: {
-    act: /^(all|decide|know|noise)$/,
-    f: /^(all|decision|digest|workflow|infra|cost)$/,
-    mode: /^(list|queue)$/,
-  },
-  runs: {
-    st: /^(blocked|working|queued|done|ended|unknown)$/,
-    hold: /^(human|system)$/,
-    // 分辨率切换:WorkItem 列表(业务层) ↔ Card 看板(执行层)。同一批活的两个分辨率,
-    // 不是两个页面 —— 看板刻意留在 Card 层,不上卷到 WorkItem(ADR 0083 §6)。
-    bv: /^(list|board)$/,
-    // 回执历史抽屉(原「记录」频道)+ 它的项目筛选。`~none` 是「无项目」桶的哨兵。
-    hist: /^1$/,
-    proj: /^(~none|[a-z0-9][a-z0-9-]{0,63})$/,
-  },
-  projects: {
-    dim: /^(area|category|division|substrate|exposure)$/,
-    group: /^[A-Za-z0-9\u3400-\u9fff][A-Za-z0-9._\-\u3400-\u9fff ]{0,79}$/,
-    q: /^.{0,80}$/,
-  },
-  team: {
-    lens: /^(roster|catalog|matrix|health)$/,
-    division: /^[a-z0-9][a-z0-9._-]{0,63}$/,
-    q: /^.{0,80}$/,
-  },
-  infra: {
-    axis: /^(bucket|layer|gap)$/,
-    bucket: /^[A-Za-z0-9\u3400-\u9fff][A-Za-z0-9._\-\u3400-\u9fff ]{0,79}$/,
-    q: /^.{0,80}$/,
-  },
-  goals: { area: /^[a-z0-9][a-z0-9._-]{0,63}$/ },
-};
+// ★ 闭集已收进 `contract/page-filters.ts`(S2-c)。此前这份表只活在浏览器里,
+//   而 `ui.apply-filter` 的 schema 是自由串 —— 模型能生成任意 key/value,
+//   一路穿过 panel 到这里才被拒:白烧一轮,且失败发生在离原因最远的地方。
+const FILTERS: Record<string, Record<string, RegExp>> = Object.fromEntries(
+  Object.entries(PAGE_FILTERS).map(([view, byKey]) => [
+    view,
+    Object.fromEntries(Object.entries(byKey).map(([key, spec]) => [key, spec.pattern])),
+  ]),
+);
 
 function exists(snapshot: CockpitSnapshot, ref: ResourceObjectRef): boolean {
   if (ref.kind === "area") return snapshot.areas.some((item) => item.slug === ref.id);

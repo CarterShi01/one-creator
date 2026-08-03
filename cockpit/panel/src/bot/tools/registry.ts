@@ -1,4 +1,5 @@
 import { BRAIN_BOT_SURFACE } from "../../../../contract/brain-surface.gen.js";
+import { PAGE_FILTER_KEYS, describePageFilters } from "../../../../contract/page-filters.js";
 import {
   CONSULT_PROFILES,
   CONSULT_TASKS,
@@ -85,12 +86,17 @@ export const BOT_TOOLS: readonly ToolDescriptor[] = [
     schema_version: 1,
     id: "ui.apply-filter",
     title: "应用页面筛选",
-    description: "在当前页面的受控筛选字段和值闭集中更新视图状态。",
+    // ★ 闭集直接进 schema(S2-c)。此前 key/value 是自由 maxLength 串,模型能提出
+    //   任何筛选、一路穿到浏览器才被拒 —— 白烧一轮。现在不在闭集里的 key **提都提不出来**,
+    //   与 manifest 那三道构造式收窄同一条思路。
+    //   `value` 仍是串:一部分筛选(q / group / slug)本就是开放文本,枚举不了;
+    //   每页各自的合法值写进 description 交给模型,最终仍由 `PAGE_FILTERS` 的 pattern 校验。
+    description: describePageFilters(),
     inputSchema: {
       ...objectSchema,
       properties: {
         view: { type: "string", enum: NAV_KEYS },
-        key: { type: "string", maxLength: 40 },
+        key: { type: "string", enum: PAGE_FILTER_KEYS },
         value: { type: "string", maxLength: 80 },
       },
       required: ["view", "key", "value"],
