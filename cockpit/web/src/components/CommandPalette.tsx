@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "../nav";
+import type { CockpitSnapshot } from "../../../contract/cockpit.js";
+import type { UiActionCall, UiActionResult } from "../../../contract/ui-action.js";
+import { buildDestinations, matchDestinations } from "../palette";
+import { type NavKey } from "../nav";
 
 /**
  * 导航 palette(⌘P)—— **召唤式**。
@@ -28,12 +31,18 @@ export function CommandPalette({
   open,
   onClose,
   onNavigate,
+  snapshot,
+  onUiAction,
   onCompose,
   partner = false,
 }: {
   open: boolean;
   onClose: () => void;
   onNavigate: (key: NavKey) => void;
+  /** 当前快照 —— 目的地索引的来源(项目/目标/角色/基建…全在里面)。 */
+  snapshot: CockpitSnapshot;
+  /** 与助手、与证据链接**同一个**执行器。不给导航造第二条路。 */
+  onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
   /** 唤起意图撰写器 —— 公网面板唯一被允许的"写"(team/memory 提案)。 */
   onCompose?: () => void;
   partner?: boolean;
@@ -84,13 +93,10 @@ export function CommandPalette({
 
   if (!open) return null;
 
-  // 导航项:输入即过滤,不必等 LLM —— 导航是确定性的,不该为它付一次模型往返
-  // 接入页也进来:新人最可能的第一个动作就是 ⌘K 搜"接入",搜不到就得去扫左栏。
-  // 行动面对 partner 也给:他能记杂思(写全开、读限 scope —— 那道不对称是故意的)。
-  const available = partner
-    ? [...EDGE, ...FLOW, ...DOMAINS.filter((domain) => domain.key === "projects")]
-    : [...EDGE, ...FLOW, ...DOMAINS, ...GUIDES];
-  const navMatches = available.filter((d) => !q.trim() || d.label.includes(q.trim()));
+  // 目的地索引:频道 + 快照里每个对象 + 每条枚举型筛选(见 `palette.ts`)。
+  // **零模型**——导航是确定性的,不该为它付一次模型往返,也不该被配额挡住。
+  const destinations = buildDestinations(snapshot, partner);
+  const matches = matchDestinations(destinations, q);
 
   return (
     <div
@@ -116,7 +122,7 @@ export function CommandPalette({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             maxLength={MAX_QUESTION_CHARS}
-            placeholder="跳到哪里…(问系统请用右侧对话栏 ⌘K)"
+            placeholder={`跳到哪里…(${destinations.length} 个目的地;问系统请用右侧对话栏 ⌘K)`}
             aria-label="导航或问系统"
             className="w-full border-0 bg-transparent outline-none"
             style={{ color: "var(--ink)" }}
@@ -141,26 +147,39 @@ export function CommandPalette({
             </button>
           </div>}
 
-          {navMatches.length > 0 && (
+          {matches.length > 0 ? (
             <div className="mb-3 grid gap-1">
               <span className="text-[11px] font-bold uppercase" style={{ color: "var(--muted)" }}>
-                导航
+                {q.trim() ? `匹配 ${matches.length}` : "频道"}
               </span>
-              {navMatches.map((d) => (
+              {matches.map((d) => (
                 <button
-                  key={d.key}
+                  key={d.id}
                   type="button"
                   onClick={() => {
-                    onNavigate(d.key);
+                    void (async () => {
+                      // 按序执行;前一步失败就停,不把后一步的失败归到用户头上
+                      for (const call of d.calls) {
+                        const result = await onUiAction(call);
+                        if (result.state !== "succeeded") break;
+                      }
+                    })();
                     onClose();
                   }}
-                  className="rounded-lg px-2 py-1.5 text-left"
+                  className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 text-left"
                   style={{ color: "var(--ink-dim)" }}
                 >
-                  去 {d.label}
+                  <span className="min-w-0 truncate">{d.label}</span>
+                  <span className="flex-none text-[11px]" style={{ color: "var(--muted)" }}>
+                    {d.hint}
+                  </span>
                 </button>
               ))}
             </div>
+          ) : (
+            <p className="m-0 px-2 py-1.5 text-[12px]" style={{ color: "var(--muted)" }}>
+              没有匹配的目的地。要问系统请用右侧对话栏(⌘K)。
+            </p>
           )}
 
         </div>

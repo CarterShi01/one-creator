@@ -411,6 +411,8 @@ export function Shell({
           if (DOMAINS.some((domain) => domain.key === key)) setMapKind(key as DomainKey);
           else setActive(key);
         }}
+        snapshot={snapshot}
+        onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
         partner={partner}
         onCompose={partner ? undefined : () => {
           setPaletteOpen(false);
