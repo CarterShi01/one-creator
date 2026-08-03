@@ -37,6 +37,14 @@ import type { SemanticAudience, SemanticDomain } from "./semantic.js";
  *
  * · `panel`  —— 这一屏之内答完,秒级。不需要"记住"的都归这里。
  * · `hermes` —— 需要多轮 + 记忆 + 技能,十秒到分钟级,经 brain-mcp 中继到 Gateway `/v1/runs`。
+ *
+ * 📌 **ADR 0088 已决定把这个轴改名为 `deterministic | agent`**(语义从「哪台机跑 LLM」
+ * 变成「要不要模型」),但**刻意与编排器退役同批落地**,不在本轮改。两条理由:
+ *   ① Panel 编排器还在跑,`panel` 这个值**今天仍然是真的** —— 提前改名等于换一个方向说假话;
+ *   ② 本枚举被 `contract/session.ts` 复用,而私域 `native/sessions` 的闭集是
+ *      `("panel","hermes") else "panel"` —— 一个**静默回落**。单改 TS 侧会让所有会话被
+ *      悄悄存成 `panel`、读回来又不在闭集里,正是本仓刚付过一次代价的那类跨语言漂移。
+ *      改名要**两侧同批 + 迁移存量行**。
  */
 export const ACTION_RUNTIMES = ["panel", "hermes"] as const;
 export type ActionRuntime = (typeof ACTION_RUNTIMES)[number];
@@ -53,6 +61,24 @@ export interface ActionFlowDescriptor {
   /** 一句话:什么时候用它。同时是给 LLM 的选择依据,所以要写得像人话。 */
   when: string;
   runtime: ActionRuntime;
+  /**
+   * 这次行动的**引导 prompt**。`runtime: "hermes"` 时必填(构建期断言)。
+   *
+   * ★ 为什么现在才有这个字段(ADR 0088 §4):本文件开头写着
+   * 「L1 行动 ActionFlow 引导流程 = **prompt + skill + 编排**」,但此前 descriptor 里
+   * 根本没有 prompt —— 那段 prompt 一直由 Panel 编排器**隐式合成**
+   * (`ACTION_FLOW_CATALOG.find(...).tools` → manifest → SYSTEM)。编排器一退役,
+   * 「把 flow 编译成 prompt」这一环就没有落点,所以必须显式化。
+   *
+   * ⚠️ 它是**构建期闭集的一部分**(§7.1「不可运行时增删改」):能运行时注册行动 =
+   * 任意 prompt 注入面。故加这个字段不扩攻击面 —— 前提是永远不给它开运行时写入。
+   */
+  prompt?: string;
+  /**
+   * 交给后台时激活的 skill(复用 `team/core/skills/` 既有的,**不新建概念**)。
+   * 与 `prompt` 的分工:prompt 说「这一次要干什么」,skill 说「按哪套方法论干」。
+   */
+  skill?: string;
   /** 编排哪些 L0 工具(读 + 写都在这)。必须是 `BOT_TOOLS` 里已存在的 id。 */
   tools: readonly string[];
   /** `tools` 里 `effect: "write"` 的子集 = 这次行动的出口。 */
@@ -115,6 +141,25 @@ export function assertActionFlows(
     // 零摩擦直提只对单出口成立:多出口意味着要选,选就是引导,引导就不是零摩擦
     if (flow.direct_commit && flow.commits.length !== 1) {
       throw new Error(`ActionFlow ${flow.id} 声明了 direct_commit,但出口不唯一`);
+    }
+
+    // ④ 交后台的行动必须自带 prompt(ADR 0088 §4)。
+    //    Panel 编排器退役后没有任何一处还能替它合成 —— 漏了不会报错,只会在生产上
+    //    变成"把一句空指令送进后台",那正是本仓最怕的那类**看上去还在跑**的失败。
+    //    现在就立这道闸(而不是等退役那天),是为了让退役变成纯删除:届时 catalog 里
+    //    每条 hermes 行动都已经自带 prompt,不必在拆编排器的同时补内容。
+    if (flow.runtime === "hermes" && !flow.prompt?.trim()) {
+      throw new Error(
+        `ActionFlow ${flow.id} 是 runtime:"hermes" 却没有 prompt —— ` +
+          "编排器退役后没有别处能合成它(ADR 0088 §4)",
+      );
+    }
+    // 反向:零模型的行动不该带 prompt,带了说明 runtime 标错了(便宜,防悄悄漂回去)
+    if (flow.runtime === "panel" && flow.prompt) {
+      throw new Error(
+        `ActionFlow ${flow.id} 是 runtime:"panel" 却带了 prompt —— ` +
+          "零模型的行动没有 prompt 的落点,多半是 runtime 标错了",
+      );
     }
   }
 }
@@ -199,6 +244,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     domain: "project",
     affinity: ["act", "projects", "goals", "map"],
     when: "有一件要持续投入的事,需要在 OC 里立成项目并归到某个领域。",
+    // 零模型:area/category/关联 goal 全从 snapshot 预填成下拉,没有一个字段需要模型去想。
     runtime: "panel",
     tools: ["context.read", "declaration.upsert"],
     commits: ["declaration.upsert"],
@@ -222,6 +268,13 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     affinity: ["act", "goals", "projects", "home"],
     when: "有个想法,想判断值不值得占注意力;结论可能是做,也可能是明确不做。",
     runtime: "hermes",
+    prompt:
+      "创始人抛来一个 idea,判断它值不值得占注意力。" +
+      "先查 notebook 里有没有同类结论(尤其『当时判断不做』的),再对照 areas 的注意力配额与在跑的项目。" +
+      "★ 结论必须落到三个出口之一:立项(declaration.upsert)/ 拆成一件 WorkItem / " +
+      "**明确不做**(notebook.capture 存档,写清为什么当时判断不做)。" +
+      "『不做』是一等结论,不是失败 —— 每个 idea 都被推成项目才是这个流程失败。" +
+      "落盘一律回座舱确认门,你只出结构化提案。",
     tools: [
       "recall.notebook",
       "context.read",
@@ -253,6 +306,12 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     affinity: ["act", "runs", "workitem", "home"],
     when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
     runtime: "hermes",
+    prompt:
+      "创始人刚做完一次判断,要把其中的教训上浮成未来能被检索到的结论。" +
+      "依据当前 receipt / 卡上下文起草**一条**结论:一句话主张 + 触发条件 + 当时的依据。" +
+      "先 recall.notebook 查有没有同类条目 —— 有就提议合并或修订,不要造重复。" +
+      "★ 只起草,不落盘:上浮必须经人工门(这正是座舱存在的理由),你产出的是待人改与确认的草稿。" +
+      "强制带 provenance(哪张卡/哪次回执),append-only,不改写既有条目。",
     tools: ["context.read", "recall.notebook", "notebook.capture"],
     commits: ["notebook.capture"],
     audiences: ["founder"],

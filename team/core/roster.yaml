@@ -248,6 +248,19 @@ roles:
   description: "深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策;【交付物】带引用的研究报告;【不做】执行 / 选型决断(供 architect)/ 产品决策(供 pm)/ 商务(供 sales)"
   bind:
   - {skill: research}
+  # ★ 座舱面的大脑侧对齐身份(ADR 0088)。ADR 0037 的模式是「一个交互面 ↔ 一个 profile」
+  #   (/team consult↔team-consult · /team discuss↔team-discuss);座舱是第四个交互面,
+  #   此前唯独它没有对齐 profile —— 本条补的是那个空位,不是新发明一顶帽子。
+  # ⚠️ **刻意不 bind 任何写工具 MCP**(对比 team-builder 的 team-ops.apply / workflow-builder 的 wf_run
+  #   / info-interaction-officer 的 lark+notion)。它是**唯一被公网座舱直接驱动**的 profile,
+  #   输入不全可信;把那几套写面绑上来 = 拆掉 ADR 0075 铁律④那道能力闸,而同步直调**没有卡那道
+  #   HITL 缓冲**。要改系统的活由它经 `profile_ask` 转交(A 类)或人显式切下拉(B 类),见 ADR 0088 §3。
+  # ⚠️ 业务声明写(新增项目/WorkItem/角色/目标)**一律不走它** —— 回座舱的确定性写路 + 确认门
+  #   (ADR 0088 规则②;理由见 action-plane.md §5.9 四条:partner scope / 延迟 / 确定性 / 审计分叉)。
+- name: oc-cockpit
+  labels: {hand: hermes, project: "*", division: meta}                                             # 大脑独占·座舱唯一对话入口,不投影 L2 手侧
+  model: brain-model                      # ★默认走 Anthropic(要稳的工具调用与转交判断);webui 下拉框选了别的则以下拉为准
+  description: "座舱主理(公网座舱唯一对话入口,创始人视角的 OC 全景):答『OC 整体现在什么状态/为什么这么设计/下一步该干什么』,读全部一级公民(使命·Area·Goal·Project·WorkItem × Team·Infra × Context/记忆/记录),按需拉取而非全量背诵;能起 run、拆卡派活、经 profile_ask 转交给零写工具的治理 profile;【交付物】全景回答 / 诊断 / 转交结果 / 后台 run;【不做】改任何业务声明(新增项目·WorkItem·角色·目标一律回座舱确认门)/ 改团队与基建声明(team-builder·infra-manager 的活)/ 对外发送 / merge"
 - name: oc-revolution
   labels: {hand: hermes, project: "*", division: meta}                                             # 大脑独占治理 profile,不投影 L2 手侧(决定 2026-06-21)
   description: "OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的 OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。"

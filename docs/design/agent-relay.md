@@ -4,17 +4,29 @@ title: "Agent 中继 — 座舱只做导航与讲解,一切「问 OC / 让 OC �
 status: draft
 summary: "确立总原则:oc-cockpit 只负责页面导航与讲解(可直调确定性后台读写),其余全部 action 与 bot 经 brain-mcp 的 MCP 面路由到 Hermes Gateway /v1。chat 体感对齐 hermes-webui(流式 token、工具卡、审批卡、澄清卡、中断/插话/排队、断线续传),差别只在 local vs remote-over-gateway。三跳:browser ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway。事件词汇原样透传不发明第二套;Gateway 本身是 cursor 轮询而非 SSE,轮询→SSE 的转换落在 panel。"
 canon: agent-relay
-adrs: ["0011", "0033", "0034", "0062", "0072", "0079", "0082"]
+adrs: ["0011", "0033", "0034", "0062", "0072", "0079", "0082", "0088"]
 last_reconciled: "2026-08-03"
 ---
 
 # Agent 中继(Agent Relay)
 
-> 🟡 **draft — 设计已定,Gateway 侧未经运行时验证。**
-> [`../handoff/2026-08-01-hermes-gateway-probe/001-dev-brief.md`](../handoff/2026-08-01-hermes-gateway-probe/001-dev-brief.md)
-> 发出至今**没有 core 回报**。所以本章的 `/v1` 契约来自 hermes-webui 的**真实客户端**
-> (`api/runner_client.py`)与 [`hermes-run-adapter-contract.md`](https://github.com/) RFC,
-> 不是猜的 —— 但「那台机上这个面到底通不通」仍是未知。
+> 🟡 **draft — MCP 层已实测跑通,浏览器那一跳待验。**
+>
+> ⚠️ 本节原文写「发出至今没有 core 回报」,**那句已作废**(2026-08-03 更正):核心机在
+> [`../handoff/2026-08-03-agent-relay-deploy/002-core-report.md`](../handoff/2026-08-03-agent-relay-deploy/002-core-report.md)
+> §A4+§B3 已交付真 run 证据 —— `agent_run_start → run_id` → `agent_run_observe →
+> message.delta / reasoning.available / run.completed, status=completed`,
+> 即 brain-mcp → Gateway → Hermes 全程跑完并流回。它同时纠正了本章两个错误假设:
+> **端口是 8643**(8642 被 info-interaction-officer gateway 占用)、
+> **起 run 的字段是 `input`** 不是 `message`。
+>
+> **仍未验的两条**:① 没有任何一次 run 调起过工具(排除「被短路」用);
+> ② panel→浏览器那一跳没有登录态证据(e2e 走 mock brain,证不了)。
+> 复验用 `tools/verify_agent_relay_live.py`;进度见
+> [`../handoff/2026-08-01-hermes-gateway-probe/003-dev-brief.md`](../handoff/2026-08-01-hermes-gateway-probe/003-dev-brief.md)。
+>
+> 本章的 `/v1` 契约来自 hermes-webui 的**真实客户端**(`api/runner_client.py`)与
+> `hermes-run-adapter-contract.md` RFC,不是猜的。
 > **实现必须在 Gateway 不可达时明说不可达,不得降级成本地假答。**
 
 ## 0. 总原则(创始人 2026-08-03)

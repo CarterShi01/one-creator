@@ -1,7 +1,7 @@
 ---
 id: "0079"
 title: "Cockpit Bot 终态：Panel 按轮编译 Function · Brain MCP Bot Surface 裁决 · Semantic 归投影层"
-status: accepted
+status: superseded
 date: 2026-07-29
 deciders: [founder, architect]
 tags: [cockpit, bot, function-calling, mcp, semantic-projection, tool-router, context, ui-action]
@@ -10,7 +10,7 @@ why: "0075 否决的是『把完整 24 工具一次绑给只有 metadata 的 Bot
 design_refs: ["semantic-handbook", "system-model", "control-plane"]
 project: "one-creator"
 supersedes: ["0075", "0078"]
-superseded_by: null
+superseded_by: "0088"
 depends_on: ["0029", "0072", "0077"]
 related_to: ["0011", "0033", "0062", "0063", "0071"]
 kanban: ""
