@@ -4,6 +4,7 @@ import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
 import { ActionConversation } from "./ActionConversation";
+import { AgentChat } from "./AgentChat";
 import { SessionList } from "./SessionList";
 import { useToast } from "../toast";
 import { ApiError, captureNote, fetchActionFlows } from "../api";
@@ -229,11 +230,13 @@ export function ActionDomain({
         <div className="min-w-0">
           {active === null && (
             <div className="oc-act-card">
-              <strong style={{ color: "var(--ink)" }}>选一个行动</strong>
+              <strong style={{ color: "var(--ink)" }}>直接问后台</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
-                左边每一条都声明了自己的出口。这块区域是**草稿**,不是编辑器 ——
-                它的终点是提交到私域,不是保存在这里。
+                左边的行动是**引导**(声明了出口的固定三段);不选也行 ——
+                下面直接接的是**后台那个 agent**,它有全部数据与工具。
+                座舱本身只做导航与讲解,不在这里假装干活。
               </span>
+              <AgentChat />
             </div>
           )}
 

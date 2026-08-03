@@ -17,6 +17,12 @@ import type {
   CronRunPage,
 } from "../../contract/cron";
 import type {
+  AgentApprovalChoice,
+  AgentMessageMode,
+  AgentRun,
+  AgentRunStartRequest,
+} from "../../contract/agent";
+import type {
   BotRunCreateRequest,
   BotRunDecisionRequest,
   BotRunObservationRequest,
@@ -166,6 +172,57 @@ export function applyCronAction(request: CronActionRequest): Promise<CronActionR
     method: "POST",
     body: JSON.stringify(request),
   });
+}
+
+// ── Agent 中继(docs/design/agent-relay.md)──────────────────────────────────
+// 座舱只做导航与讲解;一切「问 OC / 让 OC 干活」经这里路由到后台 Hermes。
+
+export function startAgentRun(request: AgentRunStartRequest): Promise<AgentRun> {
+  return call<AgentRun>("/api/agent/runs", { method: "POST", body: JSON.stringify(request) });
+}
+
+export function fetchAgentRun(runId: string): Promise<AgentRun> {
+  return call<AgentRun>(`/api/agent/runs/${encodeURIComponent(runId)}`);
+}
+
+export function cancelAgentRun(runId: string): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
+}
+
+export function approveAgentRun(
+  runId: string, approvalId: string, choice: AgentApprovalChoice,
+): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/approval`, {
+    method: "POST",
+    body: JSON.stringify({ approval_id: approvalId, choice }),
+  });
+}
+
+export function clarifyAgentRun(
+  runId: string, clarifyId: string, response: string,
+): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/clarify`, {
+    method: "POST",
+    body: JSON.stringify({ clarify_id: clarifyId, response }),
+  });
+}
+
+export function messageAgentRun(
+  runId: string, message: string, mode: AgentMessageMode,
+): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/message`, {
+    method: "POST",
+    body: JSON.stringify({ message, mode }),
+  });
+}
+
+/**
+ * 事件流地址。用 `EventSource` 消费 —— 同源 cookie 自动带上。
+ * `cursor` 用于**断线续传**:重连时带上最后收到的,不从头重放。
+ */
+export function agentEventsUrl(runId: string, cursor: string | null): string {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return `${BASE}/api/agent/runs/${encodeURIComponent(runId)}/events${query}`;
 }
 
 export function createBotRun(request: BotRunCreateRequest): Promise<BotRunView> {

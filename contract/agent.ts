@@ -1,0 +1,109 @@
+/**
+ * Agent 中继契约 —— 座舱与后台 Hermes agent 之间的事件与控制面。
+ *
+ * 总原则(`one-creator/docs/design/agent-relay.md` §0):**座舱只做页面导航与讲解;
+ * 其余一切「问 OC / 让 OC 干活」经 MCP 路由到后台 Hermes** —— 后台拥有一切数据与
+ * 全部工具(shell / 文件 / MCP / 子 agent),座舱只有一张 60s 缓存的 metadata 投影。
+ *
+ * 链路:浏览器 ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway:8642
+ *
+ * ★ **事件词汇原样透传,不发明第二套。** 下面的类型是上游 RFC
+ * (`hermes-run-adapter-contract.md`)封套的 TypeScript 镜像,不是重新设计。
+ * 上游加事件 → 这里 `unknown: true`,座舱看得见"有我不认识的东西",而不是静默变瞎。
+ *
+ * ⚠️ 契约字段不许在本仓单方面改。要改先回私域对齐 ——
+ * 那边 `brain-mcp/native/gateway/gateway_events.py` 是构造式白名单,不 pick 就不存在。
+ */
+
+/** 上游 RFC §Event Families 的闭集。 */
+export const AGENT_EVENT_TYPES = [
+  "run.started", "status",
+  "token.delta",
+  "reasoning.delta", "reasoning.done",
+  "progress",
+  "tool.started", "tool.updated", "tool.done",
+  "approval.requested", "approval.resolved",
+  "clarify.requested", "clarify.resolved",
+  "title.updated",
+  "usage.updated", "usage.final",
+  "error", "done",
+] as const;
+
+export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
+
+/** 上游 RFC §Reconnect Metadata 的闭集。`unknown` = 认不出,**不猜**。 */
+export const AGENT_RUN_STATUS = [
+  "queued", "running", "awaiting_approval", "awaiting_clarify", "paused",
+  "cancelling", "cancelled", "failed", "completed", "expired", "unknown",
+] as const;
+
+export type AgentRunStatus = (typeof AGENT_RUN_STATUS)[number];
+
+/**
+ * 一条 run 事件。
+ *
+ * `seq` per-run 单调,`event_id` 可当 cursor。**重放至少一次** ——
+ * 消费方按 `run_id + seq` 去重(panel 与 web 各去一次)。
+ */
+export interface AgentEvent {
+  event_id: string | null;
+  seq: number;
+  run_id: string | null;
+  session_id: string | null;
+  /** 已知 type 走闭集;未知 type 原样带回并置 `unknown`。 */
+  type: AgentEventType | string;
+  created_at: number | null;
+  terminal: boolean;
+  payload: Record<string, unknown>;
+  /** 上游新增了座舱还不认识的事件 —— 标记而非丢弃。 */
+  unknown?: true;
+}
+
+/** 重连元数据。断线后先拉它,再从 `last_event_id` 续。 */
+export interface AgentRun {
+  run_id: string | null;
+  session_id: string | null;
+  status: AgentRunStatus;
+  last_event_id: string | null;
+  terminal_state: string | null;
+  active_controls: string[];
+  pending_approval_id: string | null;
+  pending_clarify_id: string | null;
+}
+
+/**
+ * 审批选项。**刻意不含 `always`** —— 上游支持它,但它写的是跨会话持久 allowlist,
+ * 一次点击永久放宽一台**有 shell 的 agent**。公网面上不可接受;同理不做 YOLO / skip-all。
+ * 收窄在 panel 与 brain-mcp 各做一次(纵深)。
+ */
+export const AGENT_APPROVAL_CHOICES = ["once", "session", "deny"] as const;
+export type AgentApprovalChoice = (typeof AGENT_APPROVAL_CHOICES)[number];
+
+/** `steer` = 不打断,下一个工具边界注入;`queue` = 排到本轮之后。 */
+export const AGENT_MESSAGE_MODES = ["steer", "queue"] as const;
+export type AgentMessageMode = (typeof AGENT_MESSAGE_MODES)[number];
+
+export interface AgentRunStartRequest {
+  message: string;
+  session_id?: string;
+  workspace?: string;
+  profile?: string;
+  model?: string;
+  provider?: string;
+  toolsets?: string[];
+}
+
+/** SSE 帧。`kind` 让前端一眼分流,不必猜。 */
+export type AgentStreamFrame =
+  | { kind: "events"; events: AgentEvent[]; cursor: string | null; status: AgentRunStatus | null }
+  | { kind: "run"; run: AgentRun }
+  /**
+   * 中继自身的失败(**不是** run 失败)。四种必须可区分 —— 糊成一个"出错了"
+   * 是这条链路最贵的错:没配 / key 空 / 网络不通 / run 失败,要的是四种不同动作。
+   */
+  | { kind: "relay-error"; code: string; message: string };
+
+/** 终态判定:任一 `terminal` 事件,或 status 落在终态闭集。 */
+export const AGENT_TERMINAL_STATUS: readonly AgentRunStatus[] = [
+  "cancelled", "failed", "completed", "expired",
+];

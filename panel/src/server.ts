@@ -20,6 +20,17 @@ import {
 } from "./principal.js";
 import { callTool, fetchSnapshot, listToolNames, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import {
+  acceptAgentStart,
+  acceptApproval,
+  acceptClarify,
+  acceptMessage,
+  buildAgentObservation,
+  buildAgentRun,
+  isAgentId,
+  isTerminalStatus,
+  relayError,
+} from "./agent.js";
+import {
   acceptCronAction,
   buildCronJobDetail,
   buildCronRunDetail,
@@ -636,6 +647,151 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (principal.kind === "partner" && req.method === "POST") {
     return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
+  }
+
+  // ── Agent 中继(docs/design/agent-relay.md)────────────────────────────────
+  //
+  // 总原则:座舱只做导航与讲解,其余一切「问 OC / 让 OC 干活」路由到后台 Hermes。
+  // 链路:浏览器 ←SSE←(本层)←MCP← brain-mcp ←HTTP /v1← Gateway:8642。
+  //
+  // ★ **整面 founder-only,partner 连 GET 都不给** —— 它能起一个有 shell 权限的
+  //   后台 run;拿到 run_id 就能顺着 approve。上面那道 partner 闸只挡 POST,不够。
+  if (path === "/api/agent/runs" || path.startsWith("/api/agent/runs/")) {
+    if (principal.kind !== "founder") {
+      return send(res, 403, { error: "founder_only", detail: "后台 agent 只对创始人开放" });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/agent/runs") {
+    const checked = acceptAgentStart(await readBody(req), config.llm.maxQuestionChars);
+    if (!checked.ok) return send(res, 400, { error: "invalid_agent_start", detail: checked.reason });
+    try {
+      const raw = await callTool("agent_run_start", { ...checked.value }, TUNNEL);
+      const failed = relayError(raw);
+      if (failed) return send(res, 502, { error: failed.code, detail: failed.message });
+      const run = buildAgentRun(raw);
+      if (!run?.run_id) return send(res, 502, { error: "gateway-error", detail: "后台没有返回 run_id" });
+      return send(res, 201, run);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 502, {
+        error: "agent_start_failed",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  const agentPath = /^\/api\/agent\/runs\/([A-Za-z0-9_][A-Za-z0-9_.:-]{0,127})(?:\/(events|cancel|approval|clarify|message))?$/.exec(path);
+  if (agentPath) {
+    const [, runId, operation] = agentPath;
+    if (!isAgentId(runId)) return send(res, 400, { error: "invalid_run_id" });
+
+    // ── 事件流:内部按 cursor 轮询 brain-mcp,对浏览器重发成 SSE ──────────────
+    //
+    // ★ Gateway 侧本身就是 `GET …/events?cursor=` 的 JSON 轮询,**不是 SSE**
+    //   —— 上游 webui 自己也是这么做的(轮询 observe_run 再重发成它的 SSE)。
+    //   轮询只发生在 panel↔brain-mcp(同 tailnet,毫秒级);浏览器这一跳是推。
+    if (req.method === "GET" && operation === "events") {
+      res.writeHead(200, {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+        "x-content-type-options": "nosniff",
+      });
+      const frame = (value: unknown): void => { res.write(`data: ${JSON.stringify(value)}
+
+`); };
+      // 断线续传:前端把上次的 cursor 带回来,不从头重放。
+      let cursor: string | null = url.searchParams.get("cursor") || null;
+      let closed = false;
+      req.on("close", () => { closed = true; });
+      try {
+        while (!closed) {
+          const raw = await callTool("agent_run_observe", { run_id: runId, cursor }, TUNNEL);
+          const failed = relayError(raw);
+          if (failed) {
+            frame({ kind: "relay-error", code: failed.code, message: failed.message });
+            break;
+          }
+          const observed = buildAgentObservation(raw);
+          if (!observed) {
+            frame({ kind: "relay-error", code: "gateway-error", message: "后台返回了无法解析的事件批次" });
+            break;
+          }
+          if (observed.cursor) cursor = observed.cursor;
+          if (observed.events.length || observed.status) {
+            frame({ kind: "events", events: observed.events, cursor, status: observed.status });
+          }
+          const done = observed.events.some((e) => e.terminal)
+            || (observed.status != null && isTerminalStatus(observed.status));
+          if (done) break;
+          // 250ms:体感接近流式,且远低于 gateway 自身的 token 产出速率。
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      } catch (error) {
+        frame({
+          kind: "relay-error",
+          code: error instanceof TunnelUnreachable ? "brain-unreachable" : "gateway-error",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+      if (!closed) res.end();
+      return;
+    }
+
+    if (req.method === "GET" && !operation) {
+      try {
+        const raw = await callTool("agent_run_status", { run_id: runId }, TUNNEL);
+        const failed = relayError(raw);
+        if (failed) return send(res, 502, { error: failed.code, detail: failed.message });
+        const run = buildAgentRun(raw);
+        return run ? send(res, 200, run) : send(res, 404, { error: "not_found" });
+      } catch (error) {
+        return send(res, 503, { error: "brain_unreachable", detail: String(error) });
+      }
+    }
+
+    if (req.method === "POST") {
+      const body = operation === "cancel" ? {} : await readBody(req);
+      let tool = "";
+      let args: Record<string, unknown> = { run_id: runId };
+      if (operation === "cancel") {
+        tool = "agent_run_cancel";
+      } else if (operation === "approval") {
+        const checked = acceptApproval(body);
+        if (!checked.ok) return send(res, 400, { error: "invalid_approval", detail: checked.reason });
+        tool = "agent_run_approve";
+        args = { run_id: runId, ...checked.value };
+      } else if (operation === "clarify") {
+        const checked = acceptClarify(body);
+        if (!checked.ok) return send(res, 400, { error: "invalid_clarify", detail: checked.reason });
+        tool = "agent_run_clarify";
+        args = { run_id: runId, ...checked.value };
+      } else if (operation === "message") {
+        const checked = acceptMessage(body, config.llm.maxQuestionChars);
+        if (!checked.ok) return send(res, 400, { error: "invalid_message", detail: checked.reason });
+        tool = "agent_run_message";
+        args = { run_id: runId, ...checked.value };
+      } else {
+        return send(res, 404, { error: "not_found" });
+      }
+      try {
+        const raw = await callTool(tool, args, TUNNEL);
+        const failed = relayError(raw);
+        if (failed) return send(res, 502, { error: failed.code, detail: failed.message });
+        return send(res, 200, { ok: true });
+      } catch (error) {
+        if (error instanceof TunnelUnreachable) {
+          return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+        }
+        return send(res, 502, {
+          error: "agent_control_failed",
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
   }
 
   if (req.method === "POST" && path === "/api/cron/action") {
