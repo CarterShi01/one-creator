@@ -66,6 +66,45 @@ check("非 http(s) scheme 被拒(防配置事故把 file:// 交给 urlopen)",
 os.environ["OC_HERMES_GATEWAY_URL"] = "http://hermes-agent:8642/"
 check("尾斜杠被规范化", GC.base_url() == "http://hermes-agent:8642")
 
+_captured = []
+
+
+class _FakeResponse:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def read(self):
+        return b'{"run_id":"run_1","status":"started"}'
+
+
+class _CaptureOpener:
+    def open(self, request, timeout=None):
+        _captured.append({
+            "method": request.get_method(),
+            "url": request.full_url,
+            "body": json.loads((request.data or b"{}").decode("utf-8")),
+            "timeout": timeout,
+        })
+        return _FakeResponse()
+
+
+_real_opener = GC.urllib.request.build_opener
+try:
+    GC.urllib.request.build_opener = lambda *_a, **_k: _CaptureOpener()
+    GC.start_run("hi", session_id="s1")
+    GC.cancel_run("run_1")
+    check("start_run 对上游发送 input 字段,不发送旧 message 字段",
+          _captured[0]["body"].get("input") == "hi" and "message" not in _captured[0]["body"],
+          str(_captured[0]["body"]))
+    check("cancel_run 走上游 /stop 路径",
+          _captured[1]["method"] == "POST" and _captured[1]["url"].endswith("/v1/runs/run_1/stop"),
+          _captured[1]["url"])
+finally:
+    GC.urllib.request.build_opener = _real_opener
+
 # ── 2. id 形状闸 ─────────────────────────────────────────────────────────────
 BAD = ["", "  ", "../x", "a/b", "a?b", "a#b", "a b", "x" * 129, None, "%2e%2e"]
 check("run_id 拒绝空/穿越/查询串/超长",
@@ -91,6 +130,24 @@ check("mode 非法在发请求前就被拒",
 check("空 message 在发请求前就被拒", raises(GatewayInvalid, GC.start_run, "   "))
 check("空 clarify response 在发请求前就被拒",
       raises(GatewayInvalid, GC.respond_clarify, "run_1", "c_1", "  "))
+
+sse = """
+data: {"event":"message.delta","run_id":"run_1","timestamp":1.0,"delta":"收"}
+
+data: {"event":"reasoning.available","run_id":"run_1","timestamp":2.0,"text":"收到"}
+
+data: {"event":"run.completed","run_id":"run_1","timestamp":3.0,"output":"收到"}
+
+: stream closed
+"""
+parsed = GC._events_from_sse(sse, run_id="run_1")
+check("真实 Gateway SSE 被转成 events envelope",
+      [e["type"] for e in parsed["events"]] == [
+          "message.delta", "reasoning.available", "run.completed"],
+      str(parsed))
+check("SSE token 正文留在 payload.delta", parsed["events"][0]["payload"].get("delta") == "收")
+check("SSE completed → status=completed 且 terminal", parsed["status"] == "completed"
+      and parsed["events"][-1].get("terminal") is True)
 
 # ── 4. 不可达 ────────────────────────────────────────────────────────────────
 check("连不上 → GatewayUnreachable(不是泛 Exception)",

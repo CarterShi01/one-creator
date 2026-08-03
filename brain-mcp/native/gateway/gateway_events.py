@@ -26,6 +26,9 @@ KNOWN_TYPES = frozenset({
     "title.updated",
     "usage.updated", "usage.final",
     "error", "done",
+    # Deployed Hermes Gateway SSE names observed on core 2026-08-03.
+    "message.delta", "reasoning.available", "run.completed",
+    "run.failed", "run.cancelled", "run.canceled", "message.raw",
 })
 
 # 同 RFC §Reconnect Metadata。

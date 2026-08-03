@@ -96,7 +96,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _request(method, path, payload=None, timeout=60):
+def _request_raw(method, path, payload=None, timeout=60):
     url = base_url() + path
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(url, data=data, headers=_headers(), method=method)
@@ -115,7 +115,11 @@ def _request(method, path, payload=None, timeout=60):
         raise GatewayUnreachable("够不到 Gateway:%s" % type(exc.reason).__name__) from exc
     except Exception as exc:  # noqa: BLE001 -- 超时/socket 等一律归为不可达,不泄细节
         raise GatewayUnreachable("Gateway 请求失败:%s" % type(exc).__name__) from exc
+    return raw
 
+
+def _request(method, path, payload=None, timeout=60):
+    raw = _request_raw(method, path, payload, timeout)
     try:
         body = json.loads(raw or "{}")
     except json.JSONDecodeError as exc:
@@ -123,6 +127,55 @@ def _request(method, path, payload=None, timeout=60):
     if not isinstance(body, dict):
         raise GatewayUnreachable("Gateway 返回的不是 JSON object")
     return body
+
+
+def _events_from_sse(raw, run_id=None):
+    """Parse Hermes Gateway's SSE event stream into the JSON-envelope shape.
+
+    The currently deployed Gateway returns `data: {...}` frames, not
+    `{"events":[...]}`. Downstream still needs stable seq/type/payload fields.
+    """
+    events = []
+    status = None
+    for block in str(raw or "").replace("\r\n", "\n").split("\n\n"):
+        data = "\n".join(line[5:].lstrip() for line in block.split("\n")
+                         if line.startswith("data:"))
+        if not data:
+            continue
+        try:
+            item = json.loads(data)
+        except json.JSONDecodeError:
+            item = {"event": "message.raw", "raw": data}
+        if not isinstance(item, dict):
+            item = {"event": "message.raw", "raw": item}
+        item = dict(item)
+        item.setdefault("seq", len(events) + 1)
+        if item.get("event") and not item.get("type"):
+            item["type"] = item["event"]
+        if item.get("timestamp") is not None and item.get("created_at") is None:
+            item["created_at"] = item["timestamp"]
+        if run_id and not item.get("run_id"):
+            item["run_id"] = run_id
+        if "payload" not in item:
+            item["payload"] = {
+                key: value for key, value in item.items()
+                if key not in {
+                    "event", "type", "seq", "run_id", "session_id",
+                    "timestamp", "created_at", "terminal",
+                }
+            }
+        kind = str(item.get("type") or "")
+        if kind in {"run.completed", "done"}:
+            status = "completed"
+            item["terminal"] = True
+        elif kind in {"run.failed", "error"}:
+            status = "failed"
+            item["terminal"] = True
+        elif kind in {"run.cancelled", "run.canceled"}:
+            status = "cancelled"
+            item["terminal"] = True
+        events.append(item)
+    return {"events": events, "cursor": None, "status": status}
 
 
 # ── /v1 端点(路径形状与上游 runner_client 逐字一致)────────────────────────────
@@ -134,7 +187,9 @@ def start_run(message, session_id=None, workspace=None, profile=None,
         raise GatewayInvalid("message 不能为空")
     return _request("POST", "/v1/runs", {
         "session_id": session_id,
-        "message": message,
+        # Hermes Gateway's /v1/runs contract calls this field `input`.
+        # Keep the MCP-facing argument named `message` because that is the UI intent.
+        "input": message,
         "attachments": list(attachments or []),
         "workspace": workspace,
         "profile": profile,
@@ -147,7 +202,7 @@ def start_run(message, session_id=None, workspace=None, profile=None,
 
 
 def observe_run(run_id, cursor=None):
-    """拉事件。**轮询,不是 SSE** —— 上游 `/v1` 侧就是这个形状。
+    """拉事件。兼容 JSON envelope 与当前 Hermes Gateway 的 SSE 帧。
 
     超时刻意短(15s):这是被 panel 每 250ms 打一次的热路径,挂住比失败更糟。
     """
@@ -155,8 +210,15 @@ def observe_run(run_id, cursor=None):
     query = ""
     if cursor not in (None, ""):
         query = "?cursor=" + urllib.parse.quote(str(cursor), safe="")
-    return _request("GET", "/v1/runs/%s/events%s" % (urllib.parse.quote(rid, safe=""), query),
-                    timeout=15)
+    raw = _request_raw("GET", "/v1/runs/%s/events%s" % (
+        urllib.parse.quote(rid, safe=""), query), timeout=15)
+    try:
+        body = json.loads(raw or "{}")
+        if isinstance(body, dict):
+            return body
+    except json.JSONDecodeError:
+        pass
+    return _events_from_sse(raw, run_id=rid)
 
 
 def get_run(run_id):
@@ -166,7 +228,7 @@ def get_run(run_id):
 
 def cancel_run(run_id):
     rid = check_id(run_id)
-    return _request("POST", "/v1/runs/%s/cancel" % urllib.parse.quote(rid, safe=""), {}, timeout=15)
+    return _request("POST", "/v1/runs/%s/stop" % urllib.parse.quote(rid, safe=""), {}, timeout=15)
 
 
 def respond_approval(run_id, approval_id, choice):

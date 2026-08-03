@@ -255,6 +255,7 @@ try:
     from mcp.server.fastmcp import FastMCP  # noqa: E402
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
+    import notebook_api, sessions_api  # noqa: E402
     import workitem_api, cron_api, agent_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
@@ -272,6 +273,11 @@ try:
             learn_api.register(m, io=_io, persona=persona_val)
         if P.RECALL_INTENTS <= surf:
             recall_api.register(m, io=_io, persona=persona_val)
+        notebook_tools = set(P.BOT_NOTEBOOK & surf)
+        if P.RECALL_INTENTS <= surf:
+            notebook_tools -= {"recall_notebook"}
+        if notebook_tools:
+            notebook_api.register(m, io=_io, persona=persona_val, tools=frozenset(notebook_tools))
         if P.READ_TEAM <= surf:
             team_read.register(m, io=_io, persona=persona_val)
         if P.CONTEXT <= surf:
@@ -292,6 +298,8 @@ try:
             cockpit_api.register(m, io=_io, persona=persona_val, tools=P.BOT_PRIMITIVES)
         if P.BOT_RECORDS & surf:
             records_api.register(m, io=_io, persona=persona_val, tools=P.RECORDS & surf)
+        if P.SESSIONS & surf:
+            sessions_api.register(m, io=_io, persona=persona_val, tools=P.SESSIONS & surf)
         if P.CRON_INTENTS & surf:      # 与 server.py 同形(`&` 而非 `<=`)
             cron_api.register(m, io=_io, persona=persona_val, tools=P.CRON_INTENTS & surf)
         if P.AGENT_INTENTS & surf:
