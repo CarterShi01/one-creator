@@ -1,5 +1,9 @@
 # brain-mcp — one-creator 的第一方 MCP 服务层
 
+> 🧭 模块架构/现状见 [`docs/design/brain-mcp-layout.md`](../docs/design/brain-mcp-layout.md);
+> authority 边界与能力面见 [`docs/design/control-plane.md`](../docs/design/control-plane.md)。**本文只讲怎么用。**
+<!-- design-ref: brain-mcp-layout -->
+
 > 把大脑(Hermes)的 **Zone-0 数据操作以 MCP 工具暴露给远程 Claude Code 手消费**。
 > 架构真相源 = **ADR 0009/0010(Hermes 为中心)**:Hermes = 嘴+脑+编排环、看板唯一写者;
 > 外部手(CC/Codex)= 人触发的异步 subagent,经 MCP **只读拉卡 + 只 report**,不编排、不抢写。

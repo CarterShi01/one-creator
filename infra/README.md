@@ -1,5 +1,8 @@
 # infra/ — 系统拓扑(build · compose · deploy · operate)
 
+> 🧭 架构/现状见 [`docs/design/system-topology.md`](../docs/design/system-topology.md)。**本文只讲怎么用。**
+<!-- design-ref: system-topology -->
+
 标准对象声明在 [`core/`](core/README.md):Machine 是计算节点,Hand 是某 Engine 在某 Machine 上的
 具体执行席位,Component 是 mechanism/hardware/account。逻辑 Agent 身份仍归 Team/A2A。
 

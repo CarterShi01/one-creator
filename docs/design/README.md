@@ -37,16 +37,22 @@ last_reconciled: "2026-06-18"
 <!-- DOC-INDEX:START (auto, gen-design-index.py) -->
 | 文件 | 摘要 | ADR |
 |---|---|---|
-| [`action-plane.md`](action-plane.md) | Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(8642 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道 — 🟡draft | 0005 · 0033 · 0071 · 0072 · 0079 · 0081 · 0082 · 0088 |
+| [`action-plane.md`](action-plane.md) | Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道 — 🟡draft | 0005 · 0033 · 0071 · 0072 · 0079 · 0081 · 0082 · 0088 |
 | [`agent-relay.md`](agent-relay.md) | 确立总原则:oc-cockpit 只负责页面导航与讲解(可直调确定性后台读写),其余全部 action 与 bot 经 brain-mcp 的 MCP 面路由到 Hermes Gateway /v1。chat 体感对齐 hermes-webui(流式 token、工具卡、审批卡、澄清卡、中断/插话/排队、断线续传),差别只在 local vs remote-over-gateway。三跳:browser ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway。事件词汇原样透传不发明第二套;Gateway 本身是 cursor 轮询而非 SSE,轮询→SSE 的转换落在 panel。 — 🟡draft | 0011 · 0033 · 0034 · 0062 · 0072 · 0079 · 0082 · 0088 |
+| [`brain-home.md`](brain-home.md) | hermes-home 是大脑的原生 home,也是唯一自带 git 的一级目录;OC 借它的形状不改它的机制,内容各归各的 authority;记忆两层已建(全局 curated + 每项目,经 reflux 回流)、运行日志一层未建;备份是白名单制,看板库不在其中是已知取舍 | 0004 · 0021 · 0039 · 0041 · 0055 · 0056 · 0058 · 0072 |
+| [`brain-mcp-layout.md`](brain-mcp-layout.md) | brain-mcp 是第一方 MCP 服务层的模块骨架:gate/intent/projection/native/serve/bridge/registry 七个桶按『前门→意图→原生』一根横轴切;intent/ 给 agent、projection/ 给人是同一份真相的两种分辨率;native/hermes_native.py 是 kanban_db 的唯一 import 站点;同一份代码经 surface_for(principal,role) 起三个宽窄不同的实例 | 0004 · 0009 · 0010 · 0011 · 0021 · 0034 · 0055 · 0072 · 0079 · 0080 · 0088 |
 | [`cockpit-bot.md`](cockpit-bot.md) | 座舱的 bot 终态:两条规则(分流=这次操作需不需要判断;写权限=bot 永不执行业务声明写)推导出全部结构。Panel 本地 Function Calling 编排器整体退役(净删 3920 行),座舱侧零 LLM 代码;唯一入口是行动面那个经 brain-mcp 中继到后台 Hermes 的 chat,固定对齐 `oc-cockpit` profile;L0 能力表退化为纯声明(供 L1 出口契约与语义卡),L1 行动自带 prompt;`BOT_SURFACE` 重定义为 `PANEL_SURFACE`(= 被攻陷的 panel 进程的爆炸半径),顺带修好中继与会话工具从未注册的结构性 bug。 | 0011 · 0037 · 0072 · 0075 · 0079 · 0082 · 0083 · 0088 |
+| [`cockpit-layout.md`](cockpit-layout.md) | cockpit/ 的模块骨架:contract/shared 是公共契约(含由 brain 生成的闭集),panel 与 gateway 是两个独立进程按受众分(创始人浏览器 vs 任意机器上的手),web 是 oneshot 构建产物交 nginx 发;人只写 one-creator,机器把 cockpit/ 子树单向投影到公网仓,公网机 ff-only pull | 0062 · 0063 · 0064 · 0072 · 0079 · 0082 · 0083 · 0088 |
 | [`concept-hierarchy.md`](concept-hierarchy.md) | OC 顶层概念的单一真相源:使命/领域/目标/项目/WorkItem 五海拔 + 消息与记忆两横切;WorkItem 是业务改变与共享 Context 的最小持久单元，具体 Task/DAG/Run 下沉 Hermes 执行面;七内容域贯穿注意力链 | 0062 · 0065 · 0069 · 0073 · 0074 · 0075 · 0076 · 0077 · 0081 · 0086 |
 | &nbsp;&nbsp;↳ [`goal-attention-layer.md`](goal-attention-layer.md) | 第五频道「目标」的声明层:areas.yaml(永不结束·持配额)与 goals.yaml(有终点·持 horizon)两张表 · 项目归属唯一使错配度不再均分 · 阈值与基准 · FocusFrame 降为派生 | 0076 · 0073 · 0074 · 0065 · 0069 |
 | &nbsp;&nbsp;↳ [`opc-cockpit.md`](opc-cockpit.md) | 座舱 = 概念层级在【人分辨率】上的 UI 投影:收件箱/运行/记录/地图按生命周期组织;运行看 WorkItem 与异常优先摘要,Card 按需下钻;Brain MCP 是统一控制入口,Cockpit 不持真相 — 🟡draft | 0062 · 0063 · 0064 · 0065 · 0073 · 0076 · 0077 · 0081 · 0082 · 0083 |
 | &nbsp;&nbsp;↳ [`project-declaration-layer.md`](project-declaration-layer.md) | 项目声明层与四表对称:声明单向下行 · 运行态横向同步 · 物化可弃;team/project/area/goal 四张声明表共用同一条编译器管线与同一份 applier,含两份闭集必须同步的清单 | 0076 · 0075 · 0074 · 0073 · 0072 · 0071 · 0069 · 0066 · 0065 · 0041 · 0040 · 0039 · 0004 · 0077 |
 | [`context-plane.md`](context-plane.md) | Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作 | 0086 · 0085 · 0081 · 0080 · 0069 · 0062 · 0061 · 0057 · 0049 |
 | [`cross-domain-data-plane.md`](cross-domain-data-plane.md) | 跨域数据面 — team 产物与项目 memory/squad 的公私双活:exposure 分级 · append-only 回流 · bus 载荷契约 · 手双栈接入 — 🟡draft | 0075 · 0072 · 0071 · 0066 · 0064 · 0063 · 0062 · 0055 · 0050 · 0039 |
+| [`declaration-modules.md`](declaration-modules.md) | 六个声明层目录(team/project/goal/workitem/context/infra)共用一套四段骨架:core/ 人手写的声明源、api 唯一公共读门、materialize/ 确定性编译器、<x>-ops/ 治理工具箱;读门唯一让声明格式可迁移,编译器与工具箱分开让编译保持确定性,派生视图入库让 CI 能用 diff 当 in-sync 闸;含各目录当前的对齐情况与两处有意偏离 | 0034 · 0039 · 0040 · 0055 · 0058 · 0073 · 0076 · 0080 |
 | [`idp-standards-layer.md`](idp-standards-layer.md) | IDP 标准层 + records 标准 — 装 vs 跑分层、记录六类+工作面、生命周期与 canon 仲裁、skill/契约/review 三分、分发模型 | 0049 · 0057 · 0061 · 0086 |
+| [`external-layout.md`](external-layout.md) | external/ 是『第三方·预构建/只配置』这个桶,内部按执行层功能角色切六个功能区(cli/mcp/router/gateway/connectors/notebook);分区判据是『跟谁同生共死』而非『谁写的』,所以自研薄 glue 也住功能区内;同一角色永远同一区、具体实现随时可换 | 0044 · 0060 · 0024 · 0016 |
+| [`founder-ambient.md`](founder-ambient.md) | founder-ambient 是两个孪生主体(创始人 / OC 系统)的事实底座:声明式 markdown,无 schema、无采集管线、无端点;数据层只记录,推理只允许在消费层(角色)发生,只读挂载让这条边界在文件系统上兑现 | 0044 · 0058 · 0065 |
 | [`info-interaction.md`](info-interaction.md) | 外部信息交互 — 总览(A/B双线 · 种类×方向 · L1/L2/L3 · 三角色) | 0044 · 0042 · 0043 |
 | &nbsp;&nbsp;↳ [`content-intel.md`](content-intel.md) | 内容情报流水线 — 原始case · extract · oc-content-intel · 三入口 · 视频分析 | 0044 |
 | &nbsp;&nbsp;↳ [`info-interaction-gateway.md`](info-interaction-gateway.md) | B线工具枢纽 — 三客户端共指一端点 · L1/L2 · agentgateway · 扁平+前缀 | 0044 |
@@ -66,12 +72,14 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`team-roster.md`](team-roster.md) | 团队 — team-as-code(roster→profile)+ 概念对齐 + team-builder 全生命链路 | 0007 · 0024 · 0025 · 0034 · 0035 · 0037 |
 | [`team-layout.md`](team-layout.md) | team/ 顶层目录设计 — 一源 + 确定性编译器(materialize)+ team-builder 治理工具箱(team-ops)+ 验证(现状) | 0016 · 0034 · 0036 · 0047 · 0048 · 0021 · 0039 · 0055 |
 | [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
+| [`verification-plane.md`](verification-plane.md) | 系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层与旅程层、以及发布侧的构造式白名单;默认档位不花钱 | 0019 · 0022 · 0026 · 0028 · 0030 · 0034 · 0055 · 0057 · 0060 · 0061 · 0072 · 0079 · 0086 |
 | [`workitem-execution.md`](workitem-execution.md) | WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入 | 0081 · 0010 · 0019 · 0044 · 0061 · 0080 · 0084 |
 | &nbsp;&nbsp;↳ [`task-plane.md`](task-plane.md) | 迁移指针：ADR 0081 已取代本地 A2A Task Plane；WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md，本文不再拥有 canon | 0081 · 0077 |
+| &nbsp;&nbsp;↳ [`workflow.md`](workflow.md) | Workflow 是可复用的 Card DAG 模板:声明式 yaml 骑在 Hermes 看板上,角色引用外键约束到 roster,由 cron 或人触发,webui 直接当 UI;它只生成卡,不持第二套运行状态 | 0019 · 0031 · 0081 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面 | 0020 · 0019 · 0004 · 0081 |
 | [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 |
-| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 |
+| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面（15/66/36 个工具，真相源 gate/persona.py）；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
@@ -84,7 +92,6 @@ last_reconciled: "2026-06-18"
 | [`team-memory-bus-sync.md`](team-memory-bus-sync.md) | bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单 — 🟡draft | 0055 · 0062 · 0063 · 0064 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |
 | [`team-suggestions.md`](team-suggestions.md) | 团队定期治理体检 → 优化建议(team-builder 产 + webui 浮现) | 0019 · 0025 |
-| [`workflow.md`](workflow.md) | workflow — 声明式确定性卡源(骑 kanban、FK roster、cron 触发、webui 即 UI) | 0019 · 0031 · 0081 |
 <!-- DOC-INDEX:END -->
 
 > 待建章节:deploy/触达(ADR 0018)。

@@ -5,6 +5,10 @@ pure-chat webui、kanban 看板、CC 协作开发、团队管理、团队 core p
 
 设计原理 / 机制 / 发现见 [`DESIGN.md`](./DESIGN.md)。本文只讲怎么用。
 
+> 🧭 e2e 在整个验证体系里的位置(CI 闸 · 生成物 in-sync · selftest · 验收器 · 发布闸)见
+> [`docs/design/verification-plane.md`](../docs/design/verification-plane.md)。
+<!-- design-ref: verification-plane -->
+
 ```
 e2e/
 ├── run.sh              # 入口:dry | live | list | audit | record | report

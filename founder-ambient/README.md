@@ -1,5 +1,8 @@
 # founder-ambient — 创始人的数字孪生（Digital Twin · 物理世界声明式）
 
+> 🧭 架构/现状见 [`docs/design/founder-ambient.md`](../docs/design/founder-ambient.md)。**本文只讲怎么填、怎么用。**
+<!-- design-ref: founder-ambient -->
+
 **定位（一句话）**：ambient 是创始人的**数字孪生**——忠实**记录**你物理世界的信息与状态。
 **它只记录，不判断、不推理、不下结论。** 像一面镜子 / 一份档案，不是分析师。
 

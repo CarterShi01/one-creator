@@ -2,9 +2,9 @@
 doc: design
 title: "控制面 — Brain MCP 能力面 · WorkItem 业务入口 · Hermes 执行单写者"
 status: current
-summary: "Brain MCP 按 principal×role 暴露三种能力面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority"
-adrs: ["0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083"]
-last_reconciled: "2026-07-31"
+summary: "Brain MCP 按 principal×role 暴露三种能力面（15/66/36 个工具，真相源 gate/persona.py）；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority"
+adrs: ["0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088"]
+last_reconciled: "2026-08-04"
 ---
 
 # 控制面
@@ -25,21 +25,28 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 
 `surface.surface_for(principal, role)` 是工具集合真相源：
 
-| 实例 | role / 端口 | 能力 |
-|---|---|---|
-| `brain-mcp` | worker / `:8930` | 12 个窄执行/回流/只读团队意图；无整板写权 |
-| `brain-mcp-orchestrator` | cockpit / `:8932` | Founder WorkItem、声明、Records、团队编排与完整座舱原语 |
-| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | 15 个 scoped Function：声明、Context、WorkItem create、Records、项目记忆与 Board 六件 |
+| 实例 | role / 端口 | 常量 | 工具数 | 能力 |
+|---|---|---|---|---|
+| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **15** | 窄执行 `work_*`、`learn_deposit`、`recall_*`、只读团队三件、WorkItem intake 三件；无整板写权 |
+| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **66** | 手面 ∪ 座舱专属：WorkItem 全套、声明写、`context_read`、Records、团队编排、cron 读写、座舱原语 |
+| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **36** | 公网 Panel 进程能调到的全集：声明写、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + 2 读）、`memory_write`、`notebook_capture`、cron 只读四件、会话五件、`agent_run_*` 七件 |
+
+> **`PANEL_SURFACE` 回答的是"一个被攻陷的公网 panel 进程最多能调到什么"** = panel 的**爆炸半径**。
+> 座舱侧不跑模型，所以它下面没有第二层更窄的模型工具面。
+> `context_read` **不在**这个面上（只在 `:8932`）——Panel 运行时不读正文。
 
 未授权 principal 请求 cockpit 会降为 worker；请求 cockpit-bot 会得到空面。浏览器不持 MCP 凭据，
 Panel 先按 principal 裁剪 snapshot，Brain 再做最终 authority 校验。
+
+三个数字的真相源是 `brain-mcp/gate/persona.py`，不是本表：cockpit 侧的闭集由它生成，构建期比对。
 
 ## 3. 执行写路径
 
 - 结构写：Hermes decomposition / Workflow template 只写原生 Card + `task_links`。
 - 手执行：`work_next/context/signal/alive/report`，bridge 透传 run id 到原生完成/阻塞。
-- 人操作：Cockpit Card 抽屉仅放行 comment / complete / block / cancel；complete/block 必带
-  `expected_run_id`，`stale:true` 禁止自动重试。
+- 人操作：Cockpit Card 抽屉放行 **7 件写动作** —— comment / complete / block / cancel /
+  unblock / reassign / priority；complete 与 block 必带 `expected_run_id`，`stale:true` 禁止自动重试。
+  闭集由 `persona.py::BOARD_WRITES` 生成到 cockpit 契约，不在两处各写一遍。
 - 业务写：`workitem_create/update/accept/cancel` 只改 WorkItem authority；创建/取消通过 saga 操作 root graph。
 - 声明写：Area/Goal/Project/Team/Infra 各走自己的公共 API 与 validator。
 

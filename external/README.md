@@ -1,5 +1,8 @@
 # `external/` — 预构建三方件 + 执行层功能区注册表
 
+> 🧭 架构/现状见 [`docs/design/external-layout.md`](../docs/design/external-layout.md)。**本文只讲怎么用。**
+<!-- design-ref: external-layout -->
+
 ## 定位
 
 跟 `vendor/` 同轴(第三方所有权),但反过来:`vendor/` 是源码我们 build,这里是**预构建/只配置,不 build**

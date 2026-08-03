@@ -5,7 +5,7 @@ status: draft
 summary: "确立总原则:oc-cockpit 只负责页面导航与讲解(可直调确定性后台读写),其余全部 action 与 bot 经 brain-mcp 的 MCP 面路由到 Hermes Gateway /v1。chat 体感对齐 hermes-webui(流式 token、工具卡、审批卡、澄清卡、中断/插话/排队、断线续传),差别只在 local vs remote-over-gateway。三跳:browser ←SSE← panel ←MCP← brain-mcp ←HTTP /v1← Gateway。事件词汇原样透传不发明第二套;Gateway 本身是 cursor 轮询而非 SSE,轮询→SSE 的转换落在 panel。"
 canon: agent-relay
 adrs: ["0011", "0033", "0034", "0062", "0072", "0079", "0082", "0088"]
-last_reconciled: "2026-08-03"
+last_reconciled: "2026-08-04"
 ---
 
 # Agent 中继(Agent Relay)
@@ -61,7 +61,7 @@ metadata-only 读模型 —— 它足够回答「现在有什么、在哪」,但
 
 ```text
 浏览器 ──────SSE──────▶ panel ──────MCP callTool──────▶ brain-mcp ──────HTTP /v1──────▶ Hermes Gateway
-        /api/agent/*            /mcp (agent_run_*)                 :8642            (hermes-agent 容器内)
+        /api/agent/*            /mcp (agent_run_*)                 :8643            (hermes-agent 容器内)
 ```
 
 **每一跳存在的理由**,少一跳都不成立:
@@ -69,7 +69,7 @@ metadata-only 读模型 —— 它足够回答「现在有什么、在哪」,但
 | 跳 | 为什么不能省 |
 |---|---|
 | 浏览器 → panel | 公网面。principal 鉴权、partner 拒绝、配额、审计回执都在这层 |
-| panel → brain-mcp | **8642 不发布端口**,只在 `hermes-net` 内网可达(`docker-compose.yml:62`)。panel 在公网机上,**物理够不到 Gateway** |
+| panel → brain-mcp | **`:8643` 不发布端口**,只在 `hermes-net` 内网可达。panel 在公网机上,**物理够不到 Gateway** |
 | brain-mcp → Gateway | brain-mcp 与 hermes-agent 同在 `hermes-net`,是唯一够得到的落点。这也正是 [`action-plane.md`](action-plane.md) §5.5「brain-mcp 当中继」的原意 |
 
 ### 1.1 为什么 brain-mcp 这次要开一个 HTTP client
@@ -96,7 +96,7 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 | 方法 | 路径 | body | 用途 |
 |---|---|---|---|
-| POST | `/v1/runs` | `{session_id, message, attachments[], workspace, profile, provider, model, toolsets[], source, metadata}` | 起一次 run |
+| POST | `/v1/runs` | `{session_id, input, attachments[], workspace, profile, provider, model, toolsets[], source, metadata}` | 起一次 run(★ 正文键是 `input`) |
 | GET | `/v1/runs/{id}/events?cursor=` | — | **拉事件(轮询,不是 SSE)** |
 | GET | `/v1/runs/{id}` | — | run 状态(重连用) |
 | POST | `/v1/runs/{id}/cancel` | `{}` | 中断 |
@@ -104,8 +104,15 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 | POST | `/v1/runs/{id}/clarifications/{clarify_id}/respond` | `{response}` | 澄清 |
 | POST | `/v1/runs/{id}/messages` | `{message, mode}` | **插话/排队**(`mode: steer\|queue`) |
 
+> **正文字段是 `input`**(`brain-mcp/native/gateway/gateway_client.py:196`)。
+> MCP 面朝上仍叫 `message` —— 那是 UI 的意图词,到 HTTP 这一跳才改名。
+> **两边刻意不统一**:上游改字段名时只需动一处适配,不用穿透整条链路。
+> 起 run 返回 `{"run_id": …, "status": "started"}`,`started` 在 `RUN_STATUS` 闭集里 ——
+> **闭集必须装下实际会出现的值**,漏一个就会把正常状态判成 `unknown`。
+
 鉴权:`Authorization: Bearer $API_SERVER_KEY`。**key 为空 → `/v1/*` 全 401**
-(compose 默认 `${API_SERVER_KEY:-}` 就是空)。
+(compose 默认 `${API_SERVER_KEY:-}` 就是空)。**没有 `/v1/capabilities`** —— 能力探测这条路不存在,
+只能按上游客户端的实际用法对齐。
 
 > ★ **两个「真缺口」其实不存在。** [`action-plane.md`](action-plane.md) §5.10 把 clarify 与 steer
 > 标成 🔴「`/v1` 路由表只有 approval/stop」—— 那是当时没看到 `runner_client.py`。
@@ -129,10 +136,19 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 ### 2.3 事件家族(闭集)
 
+**RFC 家族**(`hermes-run-adapter-contract.md`):
 `run.started` · `status` · `token.delta` · `reasoning.delta` · `reasoning.done` · `progress` ·
 `tool.started` · `tool.updated` · `tool.done` · `approval.requested` · `approval.resolved` ·
 `clarify.requested` · `clarify.resolved` · `title.updated` · `usage.updated` · `usage.final` ·
 `error` · `done`
+
+**实际部署的 Gateway 还会发另一组名字**:
+`message.delta` · `reasoning.available` · `run.completed` · `run.failed` ·
+`run.cancelled` / `run.canceled` · `message.raw`。
+
+两组**都在** `brain-mcp/native/gateway/gateway_events.py::KNOWN_TYPES` 里。
+这不是"发明第二套词汇" —— **闭集必须装下实际会出现的全部值**,否则合法事件被判成未知。
+只认 RFC 那组的后果很具体:后台真跑完了,浏览器答案区却是空的。
 
 **认不出的 type 一律原样透传但标 `unknown: true`,不丢弃** —— 上游加事件时座舱不该静默变瞎;
 但也不能假装认识。
@@ -232,7 +248,8 @@ Gateway 这条路有四种失败,**每种都要能被区分**,不能都糊成「
 | §6 分工表「运行时 panel / Hermes」 | 两个面不同运行时 | **改**:两个面同一个运行时(Gateway);差别只剩**空间**与**写权限** |
 
 §9 剩下的第 1、3、5、6 条仍然有效,**且第 1、3 条是本设计能否上线的硬前置**:
-key 空不空、brain-mcp 够不够得到 8642。
+key 空不空、brain-mcp 够不够得到 Gateway。**第 3 条已答**(2026-08-03 核心机实测:
+`oc-brain-mcp-cockpit-bot` 够得到 `hermes-agent:8643`,真 run 全程跑完并流回)。
 
 ---
 

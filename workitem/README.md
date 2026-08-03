@@ -1,5 +1,9 @@
 # `workitem/` — WorkItem business contract
 
+> 🧭 Architecture and current state: [`docs/design/workitem-execution.md`](../docs/design/workitem-execution.md).
+> This file is the local operating surface only.
+<!-- design-ref: workitem-execution -->
+
 WorkItem is one complete business change with shared Context and one overall
 acceptance boundary. It may span multiple Hermes Cards, Roles, Hands, and Runs.
 It is not an alias for Task and does not own a second Task/DAG/Run state machine.

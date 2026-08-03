@@ -2,22 +2,24 @@
 doc: design
 title: "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 三接点"
 status: draft
-summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(8642 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道"
+summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道"
 canon: action-plane
 adrs: ["0005", "0033", "0071", "0072", "0079", "0081", "0082", "0088"]
-last_reconciled: "2026-08-03"
+last_reconciled: "2026-08-04"
 ---
 
 # 行动面(Action Plane)
 
-> 🟡 **draft — 设计已定,代码未落。** 本章描述的对象(`ActionFlowDescriptor`、`NAV_KEY: act`、
-> `notebook.capture`)尚未存在于任何仓库。
+> 🟡 **draft — 骨架已落地,细化仍在写。**
 >
-> Hermes Gateway API server 是**上游既有能力**(`gateway/platforms/api_server.py`),且
-> [`../../docker-compose.yml`](../../docker-compose.yml) 已配 `command: gateway run` +
-> `API_SERVER_ENABLED=true` —— **它是开着的**。但三件事仍未经运行时确认:`API_SERVER_KEY` 是否非空、
-> 当前 pin 的 `/v1/capabilities` 报什么、以及 **8642 只在 `hermes-net` 内网可达**(compose 明写不发布
-> 端口)对拓扑的影响。见 §9 待确认清单 —— 在那之前 §5 是有依据的推论,不是既成事实。
+> 三层模型与契约已存在于代码:`ActionFlowDescriptor`(`cockpit/contract/action-flow.ts:52`)、
+> `NAV_KEY: act`(`cockpit/contract/surface.ts:3`)、capture 写路
+> (`cockpit/contract/notebook.ts` + `cockpit/panel/src/actions/capture.ts`),中继也已接上后台。
+> 仍标 draft 是因为本章后半各节尚未逐条与代码对账。
+>
+> **中继目标 Hermes Gateway 在 `:8643`**(`brain-mcp/native/gateway/gateway_client.py`)。
+> 本章 §5.3 逐字引用的 compose 注释里写的 `:8642` 是另一个 profile 的 gateway ——
+> 两者同样不发布端口,§5.5 的拓扑取舍不依赖具体端口号。
 
 ## 0. 一句话
 
@@ -134,26 +136,37 @@ graph LR
 - **① 能从 snapshot 推的绝不问。** 在 `projects` 视图点「新建项目」,area / category / 关联 goal
   都该是预填下拉,不是让你打字。**问题数量就是这个面的摩擦,摩擦决定它会不会被用。**
 - **② 草稿必须是结构化候选**,不是一段作文。新建项目产出的是 `Intent` 的各字段。
-- **③ 复用现有 `BotRun` 状态机,不造第二个** —— `contract/bot-run.ts` 已有
-  `awaiting_observation`(等你答问题)和 `awaiting_decision`(等你确认落盘),正好对上。
+- **③ 复用后台 run 的状态机,不造第二个。** 等人的两种中间态由后台 run 表达,经中继原样透传:
+  审批走 `approval.requested` / `approval.resolved`,澄清走 `clarify.requested` / `clarify.resolved`
+  (闭集见 [`agent-relay.md`](agent-relay.md) §2.3)。座舱侧不持第二套 run 状态。
 
 ### 3.3 契约草案
 
+**已落地**,真相源是 `cockpit/contract/action-flow.ts:52`(下面是它的形状,以文件为准):
+
 ```ts
-// oc-cockpit/contract/action-flow.ts(未创建)
-interface ActionFlowDescriptor {
+export interface ActionFlowDescriptor {
+  schema_version: 1;
   id: string;                  // "notebook.capture" | "project.create" | "idea.appraise"
   label: string;
   domain: SemanticDomain;      // 复用现有九域,不发明新分类
   affinity: NavKey[];          // 在哪些视图置顶
   when: string;                // 一句话:什么时候用它(也是给 LLM 的选择依据)
-  runtime: "panel" | "hermes"; // ★ 显式声明,不靠模型猜(见 §5.5)
-  tools: string[];             // 编排哪些 L0 工具(读+写都在这)
-  commits: string[];           // 其中哪些是出口 = tools 里 effect:"write" 的子集
+  runtime: ActionRuntime;      // "panel" | "hermes" —— ★ 显式声明,不靠模型猜(见 §5.5)
+  prompt?: string;             // ★ ADR 0088 加:runtime:"hermes" 时必填(构建期断言)
+  skill?: string;              // ★ ADR 0088 加:按哪套方法论干(复用 team/core/skills/)
+  tools: readonly string[];    // 编排哪些 L0 工具(读+写都在这)
+  commits: readonly string[];  // 其中哪些是出口 = tools 里 effect:"write" 的子集
   advisory?: true;             // commits 为空时必须显式声明(纯引导型)
-  scope: "founder" | "partner";
+  audiences: readonly SemanticAudience[];  // 取代草案里的 scope;partner 只拿 partner 子集
+  direct_commit?: true;        // 零摩擦直提:跳过三段,输入即 commit(只给「记录杂思」这类)
 }
 ```
+
+> **`prompt` / `skill` 为什么必须显式**:L1 行动的定义是「prompt + skill + 编排」。
+> 座舱侧不跑模型之后,没有任何东西能把 flow 隐式合成一段 prompt —— 那一环必须在 descriptor 里有落点。
+> 它属于**构建期闭集**(§7.1:不可运行时增删改),所以加这两个字段不扩攻击面;
+> 前提是永远不给闭集开运行时写入 —— 能运行时注册行动,等于开了一个任意 prompt 注入面。
 
 ### 3.4 防菜单地狱
 
@@ -330,7 +343,10 @@ environment:
 1. **不用新开服务,也不用改配置** —— `/v1/*` 现在就能用(前提是 `API_SERVER_KEY` 非空,compose 默认空)
 2. **但它当初开启的理由很窄**(只为 `/health` 探活)—— 把 `/v1/runs` 当生产依赖是**扩大它的用途**,
    须重新评估配额/并发/失败面,不能当"反正已经开了"
-3. **★ 8642 不发布到宿主** —— panel(北京公网机)**没有到它的路**。这决定了 §5.5 的拓扑
+3. **★ gateway 的 api_server 端口一律不发布到宿主** —— panel(北京公网机)**没有到它的路**。
+   这决定了 §5.5 的拓扑。(上面 compose 注释逐字写的是 `:8642`,那是 `info-interaction-officer`
+   profile 占的那个;中继实际打的 `default` profile gateway 在 **`:8643`**,两者同样不发布 ——
+   **结论不依赖具体端口号**)
 
 端点:
 
@@ -374,19 +390,20 @@ ChatGPT 做不到,因为它没有对象体系。**别抄那条扁平列表,那�
 
 ### 5.5 拓扑:brain-mcp 当中继,panel 不直连 gateway
 
-因为 8642 只在 `hermes-net` 内可达(§5.3),panel 到 gateway 必须经一跳。三个选项:
+因为 Gateway(**`:8643`**,见本章顶部端口更正)只在 `hermes-net` 内可达(§5.3),
+panel 到 gateway 必须经一跳。三个选项:
 
 | 方案 | 评价 |
 |---|---|
-| **(a) brain-mcp 加一条薄 SSE relay** | ✅ **选它** —— `oc-brain-mcp-cockpit-bot` 就在 `hermes-net` 上,且已是 panel 唯一的私域入口,**不新增任何对外暴露面** |
-| (b) 把 8642 绑到 tailnet IP | 🟡 新增暴露面,与 compose 那行注释的意图相悖 |
+| **(a) brain-mcp 加一条薄 SSE relay** | ✅ **选它**(已落地)—— `oc-brain-mcp-cockpit-bot` 就在 `hermes-net` 上,且已是 panel 唯一的私域入口,**不新增任何对外暴露面** |
+| (b) 把 Gateway 端口绑到 tailnet IP | 🟡 新增暴露面,与 compose 那行注释的意图相悖 |
 | (c) 另开一条 tunnel | 🟡 多一条要维护的链路 |
 
 ```mermaid
 graph LR
   B["浏览器"] -->|SSE| P["panel :8787<br/>鉴权 + partner scope"]
   P -->|tailnet · SSE| M["brain-mcp-cockpit-bot :8933<br/>principal→profile 映射<br/>工具收窄 + SSE 中继"]
-  M -->|hermes-net| G["gateway :8642<br/>/v1/runs"]
+  M -->|hermes-net| G["gateway :8643<br/>/v1/runs"]
   P -->|直连 · 确定性写| M
   W["hermes-webui"] -.同级客户端.-> G
   G --> A["AIAgent · SessionDB · approval"]
@@ -679,11 +696,11 @@ cockpit 明确告诉你"正文在 Obsidian 里,这是钥匙",而不是假装能�
 | # | 问题 | 怎么验 | 决定什么 |
 |---|---|---|---|
 | **1** | `API_SERVER_KEY` 在根 `.env` 里非空吗? | 容器内测 `-n "$API_SERVER_KEY"`(**只报布尔/长度,绝不贴值**) | compose 默认 `${API_SERVER_KEY:-}` = 空 → 空则 `/v1/*` 不可用 |
-| **2** | 当前 pin 报哪些能力? | `curl :8642/v1/capabilities` | `run_approval_response` / `session_chat_streaming` / `session_fork` → 决定审批与会话方案 |
-| **3** | **`oc-brain-mcp-cockpit-bot` 够得到 `hermes-agent:8642` 吗?** | 从该容器 curl `/health` | §5.5 relay 落点成不成立 |
+| **2** | 当前 pin 报哪些能力? | `curl :8643/v1/capabilities` | `run_approval_response` / `session_chat_streaming` / `session_fork` → 决定审批与会话方案 |
+| **3** | ✅ **已答**:`oc-brain-mcp-cockpit-bot` 够得到 `hermes-agent:8643` | 验收器 `tools/verify_agent_relay_live.py` | §5.5 的 relay 落点成立,中继已上线 |
 | **4** | 有没有 clarify / steer 的 HTTP 端点? | 看 `/v1/capabilities` 的 endpoints 表 | §5.10 那两条真缺口 → 决定「意图澄清」怎么实现 |
 | **5** | 一次真实 run 的端到端耗时与事件序列? | 打点 `/v1/runs` → `run.completed`,抓前 60 行事件 | 中间态设计 + 超时值 + 事件名对账 |
-| **6** | `plugins.enabled` 里开了 `runlog-export` 吗? | 查 `config.yaml` + `hermes-home/memories/runlogs/` | compose 注释说该插件存在且 opt-in,而 [`CLAUDE.md`](../../CLAUDE.md) 说「待建」—— **两者矛盾,以运行时为准**;直接影响 §5.4 |
+| **6** | ✅ **已答**:`runlog-export` **未实现** | [`../TODO.md`](../TODO.md)「记忆横切面」条 | compose 那段注释描述的是**意图不是现状**;`runlogs/` 这一档目前**没有落点**,§5.4 不能假定它在。见 [`brain-home.md`](brain-home.md) §2 |
 
 第 2、4 条一条 curl 就够 —— **能力探测是上游设计进去的**,不用猜。
 
