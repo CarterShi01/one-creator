@@ -28,5 +28,10 @@ jobs:
         #   合仓前它只会打 SKIP(副本在兄弟仓、不在这个磁盘上)。
         #   `catalog.py::cockpit_root()` 优先解析 `<repo>/cockpit`,不需要在这里传路径。
         run: python3 brain-mcp/projection/semantic/compiler/build.py --check
+      - name: Public surface inventory must be in sync
+        # ⚠️ 它此前**不在任何 workflow 里**,靠人记得刷(brief context-plane §257 白纸黑字
+        #    写过「改设计章节要记得刷 inventory」)—— 然后就烂了:brain_tools 磁盘 40 / 实际 66。
+        #    合仓后它能在 CI 里找到 cockpit/,所以现在才守得住。
+        run: python3 brain-mcp/projection/semantic/compiler/inventory.py --check
       - name: Privacy, size, relation, and determinism selftest
         run: python3 brain-mcp/tests/selftest_handbook.py
