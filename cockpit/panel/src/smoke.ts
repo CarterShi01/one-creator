@@ -956,14 +956,18 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
 
 // 兜底消毒本身要被测:上一条现在靠它才绿,那它就必须有自己的回归测试,
 // 否则哪天有人"顺手简化"掉 redact(),上一条会静默地重新依赖上游干净 —— 而上游已经脏过两次。
+//
+// ★ 夹具用**虚构用户名**(2026-08-03)。原来这里写的是真实开发者的家目录,
+//   而本文件会被发布到公网镜像仓 —— 于是「证明我们会抹掉宿主用户名」的那条测试,
+//   自己把宿主用户名和完整工作区布局漏了出去。断言力度不变,泄漏面没了。
 {
   const dirty = JSON.parse(JSON.stringify(raw)) as BrainSnapshot;
   dirty.sources = {
     ...dirty.sources,
-    memory: { ok: false, error: "FileNotFoundError: 记忆根不存在:/home/kexingshi/workspace/one-creator/hermes-home/memories" },
+    memory: { ok: false, error: "FileNotFoundError: 记忆根不存在:/home/example-user/workspace/one-creator/hermes-home/memories" },
   } as BrainSnapshot["sources"];
   const cleaned = JSON.stringify(project(dirty, []));
-  check("兜底消毒:抹掉宿主用户名与路径前缀", !cleaned.includes("/home/kexingshi"));
+  check("兜底消毒:抹掉宿主用户名与路径前缀", !cleaned.includes("/home/example-user"));
   check("兜底消毒:保留末两段(别把信号也消毒掉)", cleaned.includes("hermes-home/memories"));
 }
 
