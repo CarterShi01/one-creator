@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Sequence, Tuple
@@ -21,6 +22,31 @@ COVERAGE_PATH = GEN_ROOT / "coverage.json"
 README_PATH = REPO_ROOT / "docs" / "handbook" / "README.md"
 INDEX_START = "<!-- HANDBOOK-INDEX:START -->"
 INDEX_END = "<!-- HANDBOOK-INDEX:END -->"
+
+# The panel ships its own copy of the package so a cockpit release can explain the
+# system without reaching the private plane. That copy self-verifies
+# `contentHash(cards) == content_sha256` at load time -- but that only proves
+# TRANSPORT INTEGRITY, never SOURCE SYNC: a stale copy passes every gate. It did.
+# On 2026-08-03 the shipped copy still pointed at `context/core/carriers.yaml` and
+# `context/core/genres.yaml`, both deleted by ADR 0086, and disagreed with the source
+# on one card's deployment_status. So the copy is declared a generated artifact here,
+# which makes staleness a drift failure instead of a silent lie to whoever asks the
+# cockpit what this system is.
+COCKPIT_CORE_REL = Path("panel") / "resources" / "semantic" / "core.v1.json"
+
+
+def cockpit_root() -> Path | None:
+    """Locate the cockpit checkout, or None when it is not on this disk.
+
+    Supports both layouts so the repo merge does not need to touch this file:
+    merged (`<repo>/cockpit/`) is preferred, split (`<repo>/../oc-cockpit/`) is legacy.
+    """
+    override = os.environ.get("OC_COCKPIT_ROOT")
+    candidates = [Path(override)] if override else [REPO_ROOT / "cockpit", REPO_ROOT.parent / "oc-cockpit"]
+    for candidate in candidates:
+        if (candidate / COCKPIT_CORE_REL).parent.is_dir():
+            return candidate.resolve()
+    return None
 
 
 class CatalogError(RuntimeError):
@@ -110,6 +136,21 @@ def _disk_text(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\n", os.linesep)
 
 
+def _write(path: Path, text: str, *, lf_only: bool = False) -> None:
+    """Write one generated artifact.
+
+    `lf_only` exists for artifacts that live in the cockpit tree: that repo mandates LF
+    via `.gitattributes`, because overwrite-push + force-with-lease requires identical
+    content to produce identical bytes. Writing os.linesep there makes `git add` fatal on
+    a Windows dev machine -- a trap that repo's .gitattributes records having already hit.
+    """
+    body = text.replace("\r\n", "\n")
+    if not lf_only:
+        body = body.replace("\n", os.linesep)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(body)
+
+
 def _same(path: Path, expected: str) -> bool:
     if not path.is_file():
         return False
@@ -122,16 +163,30 @@ def write_or_check(check: bool = False) -> List[Path]:
     if errors:
         raise CatalogError("\n".join(errors))
     package, coverage = build_documents(cards)
+    core_text = json_text(package)
     outputs = {
-        CORE_PATH: json_text(package),
+        CORE_PATH: core_text,
         COVERAGE_PATH: json_text(coverage),
         README_PATH: readme_text(cards),
     }
+    root = cockpit_root()
+    lf_only: set[Path] = set()
+    if root is None:
+        # Not a pass. We simply cannot assert about a tree that is not on this disk --
+        # say so loudly, because a silent skip here reads exactly like a green check.
+        print(
+            "SKIP cockpit core copy not checked: no cockpit checkout found "
+            "(set OC_COCKPIT_ROOT, or run where <repo>/cockpit or ../oc-cockpit exists)",
+            file=sys.stderr,
+        )
+    else:
+        copy_path = root / COCKPIT_CORE_REL
+        outputs[copy_path] = core_text
+        lf_only.add(copy_path)
     drift = [path for path, text in outputs.items() if not _same(path, text)]
     if check:
         return drift
     GEN_ROOT.mkdir(parents=True, exist_ok=True)
     for path, text in outputs.items():
-        with path.open("w", encoding="utf-8", newline="") as stream:
-            stream.write(_disk_text(text))
+        _write(path, text, lf_only=path in lf_only)
     return drift

@@ -15,6 +15,10 @@ jobs:
       - name: Validate authored Semantic Cards
         run: python3 brain-mcp/projection/semantic/compiler/validate.py
       - name: Generated core package must be in sync
+        # ⚠️ 本步骤对 **panel 侧那份运输副本** 目前只会打 SKIP —— CI 只 checkout one-creator,
+        #    副本在兄弟仓 oc-cockpit 里,不在这个磁盘上。闸本身已建(catalog.py::cockpit_root),
+        #    在同时有两个仓的开发机上有效。**合仓(S1)之后 cockpit/ 进同一 checkout,本步骤自动开始守它。**
+        #    在那之前:副本的新鲜度靠开发机跑这条命令保证,CI 只守 dist/ 与 handbook。
         run: python3 brain-mcp/projection/semantic/compiler/build.py --check
       - name: Privacy, size, relation, and determinism selftest
         run: python3 brain-mcp/tests/selftest_handbook.py
