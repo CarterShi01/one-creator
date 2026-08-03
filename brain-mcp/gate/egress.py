@@ -66,6 +66,11 @@ def decision_queue(digest):
       exception-first 的核心面 —— 它把「这件事等你」推到你面前,再给一个公网终端
       打不开的地址,而当时座舱自己也没有解阻动作(ADR 0083 P3 未做)。
       现在 `kanban_unblock` 在放行闭集里了,指回自己。
+
+    ★ 该 ref **必须自带 board**(2026-08-03 追补)。首版只带 `card=`,座舱要放行时
+      还得回头去 `evidence_ref` 里把 board 抠出来 —— 那等于让消费端重新拼一次
+      本可以在这里说清的事,而两处拼法一旦不一致就是又一处静默漂移。
+      动作引用是**自足**的:看着它就知道要对哪块板的哪张卡做什么。
     """
     d = digest or {}
     board = d.get("board")
@@ -77,7 +82,7 @@ def decision_queue(digest):
             "severity": _sev(c.get("priority")),
             "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",
             "evidence_ref": f"kanban://{board}/{c.get('id')}",
-            "action_ref": f"cockpit://board/unblock?card={c.get('id')}",
+            "action_ref": f"cockpit://board/unblock?board={board}&card={c.get('id')}",
             "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,"
                      "再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。",
         })
