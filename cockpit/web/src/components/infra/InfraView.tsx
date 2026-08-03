@@ -1,0 +1,353 @@
+import { useMemo, useState } from "react";
+import { Highlight } from "../Highlight";
+import { SortableTh } from "../SortableTh";
+import { EmptyState } from "../States";
+import { useSort, type SortAccessors } from "../../table";
+import { useParam } from "../../url";
+import {
+  BUCKET_HINT,
+  BUCKET_ORDER,
+  GAP_HINT,
+  GAP_LABEL,
+  GAP_ORDER,
+  HEALTH_TONE,
+  LAYER_HINT,
+  LAYER_LABEL,
+  LAYER_ORDER,
+  exceptions,
+  flatten,
+  gapsOf,
+  matchRow,
+  rowSeverity,
+  type GapKind,
+  type InfraRow,
+} from "./model";
+import type { InfraGroup } from "../../types";
+import type { ResourceObjectRef } from "../../resource-object";
+
+/** 健康排序用“多坏”而不是字母序 —— 按健康排时人要的是“把红的顶上来”。 */
+const HEALTH_RANK: Record<string, number> = { red: 3, amber: 2, skip: 1, green: 0 };
+
+const INFRA_SORT: SortAccessors<InfraRow> = {
+  name: (r) => r.name,
+  health: (r) => HEALTH_RANK[r.health] ?? 0,
+  bucket: (r) => r.bucket,
+  layer: (r) => {
+    const i = (LAYER_ORDER as readonly string[]).indexOf(r.layer);
+    // 未知层排到最后而不是最前(-1):新出现的层不该顶掉 host 那条依赖链的头
+    return i < 0 ? LAYER_ORDER.length : i;
+  },
+  declared: (r) => r.declared_in ?? "",
+};
+
+/**
+ * 基建域 —— "我能调动什么"(ADR-0065 的问句)。
+ *
+ * **原来那一版为什么不合理**(三条,都是结构性的):
+ *
+ * 1. 只按桶建了一棵树,把 ADR-0068 的另一半 —— **层** —— 降级成了卡片里的一行小字。
+ *    可"底层塌了上面全塌"这件事只有按层排才看得见。
+ * 2. 每个桶都长成「标题 + 无需关注项 + 查看存量(N)→」。五个桶就是五遍同样的空话,
+ *    而机器 / 硬件 / 手 三个桶的原子全是 `health:"skip"`(doctor 探不到跨机的东西),
+ *    于是它们**永远落在折叠里** —— 页面上等于没有 Hand 和 Machine 这两个桶。
+ * 3. 每条原子渲染成一张八行的卡。几十条原子铺开是一堵墙,而墙的唯一作用是让人不看它。
+ *
+ * **这一版**:一张表,三个镜头(按桶 / 按层 / **哪张牌不在手**)+ 顶部异常带 + 详情抽屉。
+ * 表能扫、抽屉能查、异常永远在最上面,三件事各归其位。
+ *
+ * ★ 第三个镜头与前两个**不是同一个问题的两种排法**:按桶/按层回答"我有什么",
+ *   它回答"**我缺什么**"。缺口那一面在前两个镜头里只能靠人自己在几十行里找,
+ *   而"没人在找的东西 = 不存在"。
+ */
+export function InfraView({
+  groups,
+  onOpenObject,
+}: {
+  groups: InfraGroup[];
+  onOpenObject: (ref: ResourceObjectRef) => void;
+}) {
+  // 分组维度与搜索词都进 URL:"按层看、只看 doctor 相关"这种排查现场才能发给另一台机
+  const [axis, setAxis] = useParam("axis", { defaultValue: "bucket" });
+  const group: "bucket" | "layer" | "gap" =
+    axis === "layer" ? "layer" : axis === "gap" ? "gap" : "bucket";
+  const [query, setQuery] = useParam("q");
+  const [bucketRaw, setBucketRaw] = useParam("bucket");
+  const bucket = bucketRaw || null;
+  const [onlyCritical, setOnlyCritical] = useState(false);
+
+  const all = useMemo(() => flatten(groups), [groups]);
+  const alerts = useMemo(() => exceptions(all), [all]);
+
+  const rows = useMemo(
+    () =>
+      all
+        .filter((r) => matchRow(r, query))
+        .filter((r) => !bucket || r.bucket === bucket)
+        .filter((r) => !onlyCritical || r.critical),
+    [all, query, bucket, onlyCritical],
+  );
+
+  // 分组键与顺序随维度切换;三边都用"固定顺序,不随数据变" —— 顺序本身是信息
+  const sections = useMemo(() => {
+    if (group === "gap") {
+      // ★ 这里一条原子可能出现在多段里 —— 每一档是一个待办不是一次分类。
+      //   去重会让第二个待办静默消失(既不在手、又没恢复路径 —— 那是两件事)。
+      return GAP_ORDER.map((key: GapKind) => ({
+        key,
+        label: GAP_LABEL[key],
+        hint: GAP_HINT[key],
+        items: rows.filter((r) => gapsOf(r).includes(key)),
+      })).filter((s) => s.items.length > 0);
+    }
+    const keys = group === "bucket" ? BUCKET_ORDER : LAYER_ORDER;
+    return keys
+      .map((key) => ({
+        key,
+        label: group === "bucket" ? key : (LAYER_LABEL[key] ?? key),
+        hint: group === "bucket" ? BUCKET_HINT[key] : LAYER_HINT[key],
+        items: rows.filter((r) => (group === "bucket" ? r.bucket === key : r.layer === key)),
+      }))
+      .filter((s) => s.items.length > 0);
+  }, [rows, group]);
+
+  const stats = useMemo(
+    () => ({
+      total: all.length,
+      critical: all.filter((r) => r.critical).length,
+      red: all.filter((r) => r.health === "red").length,
+      missing: all.filter((r) => !r.presence).length,
+    }),
+    [all],
+  );
+
+  // 镜头徽标上的数 = **有缺口的原子条数**(不是缺口条数)——
+  // 徽标回答"有几张牌要处理",不回答"一共有多少个待办格子"。
+  const gapCount = useMemo(() => all.filter((r) => gapsOf(r).length > 0).length, [all]);
+
+  return (
+    <div className="oc-portal">
+      <div className="min-w-0 grid gap-3.5">
+        <div className="oc-statstrip">
+          <Stat label="能力原子" value={stats.total} />
+          <Stat label="承重" value={stats.critical} note="坏了会疼" />
+          <Stat label="故障" value={stats.red} tone={stats.red > 0} />
+          <Stat label="未落实" value={stats.missing} note="声明了但不在手上" tone={stats.missing > 0} />
+        </div>
+
+        {alerts.length > 0 && (
+          <section className="grid gap-2">
+            <span className="oc-eyebrow">需要你处理</span>
+            {alerts.map(({ row, severity }) => (
+              <button
+                key={`${row.bucket}:${row.name}`}
+                type="button"
+                onClick={() => onOpenObject({ kind: "infra", id: row.name })}
+                className="oc-surface flex items-center gap-2.5 px-3 py-2.5 text-left"
+              >
+                <span
+                  className="block h-[7px] w-[7px] flex-none rounded-full"
+                  style={{ background: severity === "critical" ? "var(--crit)" : "var(--warn)" }}
+                  aria-hidden
+                />
+                <span className="mono flex-none" style={{ color: "var(--ink)" }}>
+                  {row.name}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-xs" style={{ color: "var(--muted)" }}>
+                  {row.health === "red" ? "体检为红" : "承重能力不在手上"} ·{" "}
+                  {row.recover_how ?? "未声明恢复路径"}
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
+
+        <div className="oc-lensbar">
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="分组维度">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={group === "bucket"}
+              onClick={() => setAxis("bucket")}
+              className="oc-lens"
+              title="产能视角:我能调动什么牌"
+            >
+              按桶
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={group === "layer"}
+              onClick={() => setAxis("layer")}
+              className="oc-lens"
+              title="拓扑视角:它长在系统的哪一层(自下而上)"
+            >
+              按层
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={group === "gap"}
+              onClick={() => setAxis("gap")}
+              className="oc-lens"
+              title="缺口视角:不在手 / 坏了 / 探不到 / 没恢复路径 —— 前两个镜头回答我有什么,这个回答我缺什么"
+            >
+              哪张牌不在手
+              {gapCount > 0 && (
+                <span className="mono" style={{ color: "var(--warn)" }}>
+                  {" "}
+                  {gapCount}
+                </span>
+              )}
+            </button>
+
+            <span className="mx-1 h-4 w-px" style={{ background: "var(--line2)" }} />
+
+            <button
+              type="button"
+              className="oc-chip"
+              aria-pressed={bucket === null && !onlyCritical}
+              onClick={() => {
+                setBucketRaw("");
+                setOnlyCritical(false);
+              }}
+            >
+              全部
+            </button>
+            <button type="button" className="oc-chip" aria-pressed={onlyCritical} onClick={() => setOnlyCritical((v) => !v)}>
+              只看承重
+            </button>
+          </div>
+
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜名称 / 域 / 声明位置…"
+            aria-label="搜索能力原子"
+            className="oc-search"
+          />
+        </div>
+
+        {sections.length === 0 ? (
+          // 缺口镜头下的"空"是**好消息**,不是"没搜到" —— 两者用同一句话会把喜讯读成故障
+          group === "gap" && !query ? (
+            <EmptyState
+              tone="good"
+              title="没有缺口:牌都在手上、都能探到、都有恢复路径"
+              hint="换「按桶 / 按层」看存量"
+            />
+          ) : (
+            <EmptyState
+              title="没有匹配的能力原子"
+              hint={query ? `没有名称 / 域 / 声明位置包含“${query}”的条目` : "当前筛选条件下一条都没剩"}
+            />
+          )
+        ) : (
+          sections.map((s) => (
+            <section key={s.key} className="grid gap-1.5">
+              <div className="flex items-baseline gap-2">
+                <h2 className="m-0 text-[13px] font-semibold" style={{ color: "var(--ink)" }} title={s.hint}>
+                  {s.label}
+                </h2>
+                <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>
+                  {s.items.length}
+                </span>
+              </div>
+              <InfraTable
+                rows={s.items}
+                query={query}
+                onSelect={(row) => onOpenObject({ kind: "infra", id: row.name })}
+              />
+            </section>
+          ))
+        )}
+      </div>
+
+    </div>
+  );
+}
+
+function InfraTable({
+  rows,
+  query,
+  onSelect,
+}: {
+  rows: InfraRow[];
+  query: string;
+  onSelect: (r: InfraRow) => void;
+}) {
+  // 排序状态共用一个 URL 参数 —— 五个分段各自一套排序是在制造困惑
+  const { sorted, state, toggle } = useSort(rows, INFRA_SORT, "sortInfra");
+
+  return (
+    <table className="oc-table oc-table-fixed">
+      <thead>
+        <tr>
+          {/*
+            列语义**固定**。原来第 3/4 列会随"按桶/按层"互换含义(域 ↔ 桶),
+            切一下视角就得重读一遍表头 —— 认知成本直接翻倍,而省下的只是一列宽度。
+            "域"移入抽屉:它不是扫视时要比的东西。
+          */}
+          <SortableTh label="名称" sortKey="name" state={state} onToggle={toggle} className="w-[230px]" />
+          <SortableTh label="状态" sortKey="health" state={state} onToggle={toggle} className="w-[76px]" title="按健康排序 —— 降序把红的顶上来" />
+          <SortableTh label="桶" sortKey="bucket" state={state} onToggle={toggle} className="w-[92px]" />
+          <SortableTh label="层" sortKey="layer" state={state} onToggle={toggle} className="w-[110px]" />
+          <SortableTh label="声明于" sortKey="declared" state={state} onToggle={toggle} />
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((row) => {
+          const tone = HEALTH_TONE[row.health];
+          const severity = rowSeverity(row);
+          return (
+            <tr
+              key={`${row.bucket}:${row.name}`}
+              tabIndex={0}
+              onClick={() => onSelect(row)}
+              onKeyDown={(e) => e.key === "Enter" && onSelect(row)}
+            >
+              <td className="mono" style={{ color: "var(--ink)" }}>
+                <span className="flex items-center gap-2">
+                  <span
+                    className="block h-[6px] w-[6px] flex-none rounded-full"
+                    style={{ background: severity ? (severity === "critical" ? "var(--crit)" : "var(--warn)") : tone.color }}
+                    aria-hidden
+                  />
+                  <span className="truncate" title={row.name}>
+                    <Highlight text={row.name} query={query} />
+                  </span>
+                  {row.critical && (
+                    <span className="flex-none text-[10px]" style={{ color: "var(--accent)" }} title="承重:坏了会疼">
+                      ●
+                    </span>
+                  )}
+                </span>
+              </td>
+              <td style={{ color: tone.color }}>{tone.label}</td>
+              <td style={{ color: "var(--muted)" }}>{row.bucket}</td>
+              <td style={{ color: "var(--muted)" }}>{LAYER_LABEL[row.layer] ?? row.layer}</td>
+              <td className="mono" style={{ color: "var(--muted)" }} title={row.declared_in ?? "未声明"}>
+                <Highlight text={row.declared_in ?? "未声明"} query={query} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function Stat({ label, value, note, tone }: { label: string; value: number; note?: string; tone?: boolean }) {
+  return (
+    <div className="oc-stat">
+      <span className="oc-eyebrow">{label}</span>
+      <strong className="mono text-[22px] leading-none" style={{ color: tone ? "var(--warn)" : "var(--ink)" }}>
+        {value}
+      </strong>
+      {note && (
+        <span className="truncate text-[11px]" style={{ color: "var(--muted)" }} title={note}>
+          {note}
+        </span>
+      )}
+    </div>
+  );
+}

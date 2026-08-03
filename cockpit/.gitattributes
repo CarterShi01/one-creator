@@ -1,0 +1,16 @@
+# 行尾统一 LF —— 这个仓库的运行环境是 Linux(北京公网机),不是开发机。
+#
+# 不加这行会踩两种坑:开发机若 core.autocrlf=true,提交时会把 LF 转成 CRLF(实测已踩,
+# `git add` 直接 fatal);而两个服务都要求 bus 上的文件**字节稳定**——覆盖式推送
+# + force-with-lease 的前提就是同内容产生同字节。
+#
+# 把它钉在仓库里,而不是靠每个人记得给 git 加 -c core.autocrlf=false:
+# 凡靠人记得的机制终会死(ADR-0059 `gateway_scrape` 死件同型)。
+* text=auto eol=lf
+
+# 二进制不做任何转换
+*.tar.gz binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary

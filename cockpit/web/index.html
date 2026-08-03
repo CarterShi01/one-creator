@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>oc-cockpit</title>
+    <script>
+      // 首屏防闪:在任何样式/脚本渲染之前就把主题打上去。
+      // 放进 React 里做会晚一帧 —— 暗色用户每次开面板都先被闪一下白。
+      // KEY 与 src/theme.ts 里的必须一致。
+      try {
+        var t = localStorage.getItem("oc-cockpit:theme:v1");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

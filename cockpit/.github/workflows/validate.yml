@@ -1,0 +1,30 @@
+name: validate
+on:
+  pull_request:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: "npm", cache-dependency-path: "panel/package-lock.json" }
+      - run: npm ci --prefix panel
+      - run: npm ci --prefix web
+      - name: Panel production image packages the catalog
+        run: docker build -f panel/Dockerfile -t oc-panel-ci .
+      - name: Panel compile and 100+ semantic cases
+        run: npm --prefix panel run semantic:eval
+      - name: Web typecheck, lint, and production build
+        run: |
+          npm --prefix web run build
+          npm --prefix web run lint
+      - name: Install Playwright Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: UI Action contracts and 20 stories
+        working-directory: web
+        run: npx playwright test e2e/contracts.spec.ts e2e/ui-actions.spec.ts
+      - name: Partner scoped read-only stories
+        working-directory: web
+        run: npx playwright test --config playwright.partner.config.ts

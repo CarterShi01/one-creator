@@ -1,0 +1,383 @@
+import type { CockpitSnapshot } from "./types";
+import type { AuditStatus } from "../../contract/receipt";
+import type {
+  ProjectCreateRequest,
+  ProjectCreateResponse,
+} from "../../contract/creation";
+import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contract/work-item";
+import type {
+  BoardActionRequest,
+  BoardActionResult,
+  BoardCardDetail,
+} from "../../contract/board";
+import type {
+  CronActionRequest,
+  CronJobDetail,
+  CronRunDetail,
+  CronRunPage,
+} from "../../contract/cron";
+import type {
+  AgentApprovalChoice,
+  AgentMessageMode,
+  AgentRun,
+  AgentRunStartRequest,
+} from "../../contract/agent";
+import type {
+  BotRunCreateRequest,
+  BotRunDecisionRequest,
+  BotRunObservationRequest,
+  BotRunView,
+} from "../../contract/bot-run";
+import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/action-flow";
+import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
+import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
+
+/**
+ * `/api` 客户端 —— 前端与公网面板服务之间的唯一通道。
+ *
+ * 法则 2(只投影不持真相):这里仅暴露显式契约端点。
+ * 前端不持真相;写动作走私域权威工具,Records 重试还必须带 panel 签过的精确 metadata。
+ */
+
+const BASE = import.meta.env.VITE_OC_API_BASE ?? "";
+
+/**
+ * 离线开发(PLAN M2:"前端可完全离线开发")。它归在这里而不是某个组件里:
+ * "要不要碰后端"是本模块的职责,散在多处就会出现"离线了但还在请求"这种半离线态。
+ */
+export const OFFLINE = import.meta.env.VITE_OC_OFFLINE === "1";
+/** 人工调试的真实线上模式。只控制可见警示,不参与取数或权限。 */
+export const LIVE_DEBUG = import.meta.env.VITE_OC_LIVE === "1";
+
+/**
+ * 会话掉了的广播。会话是服务端发的 HttpOnly cookie,前端**看不到它何时过期** ——
+ * 只能等一个 401 回来才知道。所以不推"剩余时长"这类会跟真相漂移的推断,
+ * 就拿 401 当事实,撑起登录页。
+ */
+export const UNAUTHORIZED_EVENT = "oc:unauthorized";
+
+export class ApiError extends Error {
+  // 显式字段而非构造器参数属性:tsconfig 开了 erasableSyntaxOnly(类型必须可纯擦除)
+  status: number;
+  detail?: unknown;
+
+  constructor(status: number, message: string, detail?: unknown) {
+    super(message);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      // 会话是 HttpOnly cookie:不带凭据等于没登录。显式写出来,别靠默认值吃饭。
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", ...init?.headers },
+    });
+  } catch (e) {
+    // 断网/服务没起来:给一个能读懂的因由,别让上层只看到 "Failed to fetch"
+    throw new ApiError(0, "连不上面板服务", e instanceof Error ? e.message : String(e));
+  }
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    // 只有"受保护的调用被拒"才算会话掉了。
+    // · `/api/login` 的 401 = 密码不对,广播它只会让登录页把自己重置掉;
+    // · `/api/me` 是探针(免准入),它回 401 只能是这个端口后面压根不是面板服务 ——
+    //   拿它当"会话过期"会把人扔回一个登了也没用的登录页。
+    if (res.status === 401 && path !== "/api/login" && path !== "/api/me") {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+    const b = body as { error?: string; detail?: string };
+    throw new ApiError(res.status, b.error ?? `HTTP ${res.status}`, b.detail ?? body);
+  }
+  return body as T;
+}
+
+/** 准入现状。`login_required=false` = 这台根本没开登录(本机开发、只用 token 守门、或 bypass 开着)。 */
+export interface Me {
+  login_required: boolean;
+  authed: boolean;
+  user: string | null;
+  /** `OC_LOGIN_BYPASS=1`。真则顶栏挂角标 —— 免登录必须在屏幕上看得见。 */
+  bypass?: boolean;
+  principal: PrincipalInfo | null;
+}
+
+export type PrincipalInfo =
+  | { kind: "founder"; id: string }
+  | { kind: "partner"; id: string };
+
+export function fetchMe(): Promise<Me> {
+  return call<Me>("/api/me");
+}
+
+export function login(user: string, password: string): Promise<{ ok: true; user: string | null; principal: PrincipalInfo }> {
+  return call("/api/login", { method: "POST", body: JSON.stringify({ user, password }) });
+}
+
+export function logout(): Promise<{ ok: true }> {
+  return call("/api/logout", { method: "POST" });
+}
+
+export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
+  return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
+}
+
+export function fetchBoardCard(board: string, cardId: string): Promise<BoardCardDetail> {
+  return call<BoardCardDetail>(
+    `/api/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`,
+  );
+}
+
+export function applyBoardAction(request: BoardActionRequest): Promise<BoardActionResult> {
+  return call<BoardActionResult>("/api/board/action", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+// ── 定时任务:按需读 + 写动作 ────────────────────────────────────────────────
+// 列表**不在这里** —— 它在快照里(`snapshot.cron`)。同一份数据不开第二个出口。
+
+export function fetchCronJob(jobId: string): Promise<CronJobDetail> {
+  return call<CronJobDetail>(`/api/cron/job/${encodeURIComponent(jobId)}`);
+}
+
+export function fetchCronRuns(jobId: string, offset = 0, limit = 50): Promise<CronRunPage> {
+  return call<CronRunPage>(
+    `/api/cron/job/${encodeURIComponent(jobId)}/runs?offset=${offset}&limit=${limit}`,
+  );
+}
+
+export function fetchCronRunOutput(jobId: string, filename: string): Promise<CronRunDetail> {
+  return call<CronRunDetail>(
+    `/api/cron/job/${encodeURIComponent(jobId)}/run/${encodeURIComponent(filename)}`,
+  );
+}
+
+export interface CronActionResult {
+  ok: true;
+  /** `"running"` 只在 `cron.run` 时出现 —— 前端据此起轮询。 */
+  status: string | null;
+  job: unknown;
+  audit?: AuditStatus;
+}
+
+export function applyCronAction(request: CronActionRequest): Promise<CronActionResult> {
+  return call<CronActionResult>("/api/cron/action", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+// ── Agent 中继(docs/design/agent-relay.md)──────────────────────────────────
+// 座舱只做导航与讲解;一切「问 OC / 让 OC 干活」经这里路由到后台 Hermes。
+
+export function startAgentRun(request: AgentRunStartRequest): Promise<AgentRun> {
+  return call<AgentRun>("/api/agent/runs", { method: "POST", body: JSON.stringify(request) });
+}
+
+export function fetchAgentRun(runId: string): Promise<AgentRun> {
+  return call<AgentRun>(`/api/agent/runs/${encodeURIComponent(runId)}`);
+}
+
+export function cancelAgentRun(runId: string): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
+}
+
+export function approveAgentRun(
+  runId: string, approvalId: string, choice: AgentApprovalChoice,
+): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/approval`, {
+    method: "POST",
+    body: JSON.stringify({ approval_id: approvalId, choice }),
+  });
+}
+
+export function clarifyAgentRun(
+  runId: string, clarifyId: string, response: string,
+): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/clarify`, {
+    method: "POST",
+    body: JSON.stringify({ clarify_id: clarifyId, response }),
+  });
+}
+
+export function messageAgentRun(
+  runId: string, message: string, mode: AgentMessageMode,
+): Promise<{ ok: true }> {
+  return call(`/api/agent/runs/${encodeURIComponent(runId)}/message`, {
+    method: "POST",
+    body: JSON.stringify({ message, mode }),
+  });
+}
+
+/**
+ * 事件流地址。用 `EventSource` 消费 —— 同源 cookie 自动带上。
+ * `cursor` 用于**断线续传**:重连时带上最后收到的,不从头重放。
+ */
+export function agentEventsUrl(runId: string, cursor: string | null): string {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  return `${BASE}/api/agent/runs/${encodeURIComponent(runId)}/events${query}`;
+}
+
+export function createBotRun(request: BotRunCreateRequest): Promise<BotRunView> {
+  return call<BotRunView>("/api/bot/runs", { method: "POST", body: JSON.stringify(request) });
+}
+
+export function fetchBotRun(id: string): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}`);
+}
+
+export function observeBotRun(id: string, observation: BotRunObservationRequest): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}/observations`, {
+    method: "POST", body: JSON.stringify(observation),
+  });
+}
+
+export function decideBotRun(id: string, decision: BotRunDecisionRequest): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}/decisions`, {
+    method: "POST", body: JSON.stringify(decision),
+  });
+}
+
+export function cancelBotRun(id: string): Promise<BotRunView> {
+  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCreateResponse> {
+  return call<WorkItemCreateResponse>("/api/work-items", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  });
+}
+
+export function createProject(draft: ProjectCreateRequest): Promise<ProjectCreateResponse> {
+  return call<ProjectCreateResponse>("/api/projects", {
+    method: "POST",
+    body: JSON.stringify(draft),
+  });
+}
+
+export function retryRecord(audit: Extract<AuditStatus, { state: "pending" }>): Promise<AuditStatus> {
+  return call<AuditStatus>("/api/records/retry", {
+    method: "POST",
+    body: JSON.stringify({ record: audit.record, retry_token: audit.retry_token }),
+  });
+}
+
+/**
+ * 行动面(action-plane §4)—— 目录是**私域编译出来的闭集**,前端只渲染,不发明条目。
+ * `view` 只影响排序(亲和视图置顶),不影响可见性;可见性由 principal 在 panel 侧过滤。
+ */
+export function fetchActionFlows(view?: string): Promise<{
+  flows: ActionFlowDescriptor[];
+  hermes_runtime_available: boolean;
+}> {
+  // 离线开发直接读契约里的闭集 —— 目录本来就是构建期静态的,不需要网络。
+  // 这里刻意**不做 audience 过滤**:离线只有一个虚拟 founder,过滤反而会藏掉待验的行动。
+  if (OFFLINE) {
+    return Promise.resolve({
+      flows: [...ACTION_FLOW_CATALOG],
+      hermes_runtime_available: false,
+    });
+  }
+  const query = view ? `?view=${encodeURIComponent(view)}` : "";
+  return call(`/api/actions${query}`);
+}
+
+/**
+ * 记录杂思 / 上浮结论。
+ *
+ * ⚠️ **请求里没有文件名/路径字段,这是刻意的** —— 落点一律由私域从时间戳生成
+ * (见 `contract/notebook.ts` 的注释:那类 `../../` 穿越是真踩过的)。
+ */
+export function captureNote(request: NoteCaptureRequest): Promise<
+  NoteCaptureResult & { audit?: AuditStatus }
+> {
+  return call("/api/notebook/capture", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
+}
+
+/**
+ * L2 会话 —— **只拿索引与每轮的问题原文**,答案正文仍在 BotRun 里(有 TTL,过期就没了)。
+ *
+ * 列表按 anchor 聚合:长周期对话总是围绕某个对象,挂上去才找得回来。
+ * 未挂靠的落进最后一组 —— 那才是 ChatGPT 那条扁平列表,它是兜底不是主视图
+ * (`contract/session.ts` 头部:别抄那条扁平列表,那是它的妥协不是它的优点)。
+ */
+export function fetchSessionGroups(): Promise<{ groups: SessionGroup[] }> {
+  // 离线开发没有 panel,会话索引住在那边 —— 空组而不是编几条假的。
+  if (OFFLINE) return Promise.resolve({ groups: [] });
+  return call("/api/sessions");
+}
+
+export function createSession(anchor?: SessionAnchor): Promise<{ session: SessionDetail }> {
+  return call("/api/sessions", {
+    method: "POST",
+    body: JSON.stringify(anchor ? { anchor } : {}),
+  });
+}
+
+export function fetchSession(id: string): Promise<{ session: SessionDetail }> {
+  return call(`/api/sessions/${encodeURIComponent(id)}`);
+}
+
+export function appendSessionTurn(
+  id: string,
+  turn: { question: string; run_id: string; flow_id?: string },
+): Promise<{ session: SessionDetail }> {
+  return call(`/api/sessions/${encodeURIComponent(id)}/turns`, {
+    method: "POST",
+    body: JSON.stringify(turn),
+  });
+}
+
+export function deleteSession(id: string): Promise<{ ok: true }> {
+  return call(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/**
+ * 意图草案 —— 形状**由私域 `dumper/intents.py` 决定**,不是前端说了算。
+ * 契约镜像见 `contract/intent.ts`;改字段先回私域对齐。
+ */
+export interface IntentDraft {
+  target: "team" | "memory" | "project";
+  /** 提案正文(≤20000)。memory 经 memory_write 落盘;project 落 description;team 改声明。 */
+  content: string;
+  /** memory/project 必填的项目 slug;team 填资源名或角色名。 */
+  slug?: string;
+  title?: string;
+  /** project 专用:类目(os|venture|knowledge|growth|ops|lab)。 */
+  category?: string;
+  /** project/team 可选:分工维度,值域由 team/core/labels.yaml 定。 */
+  division?: string;
+  /** project 专用:唯一归属领域。 */
+  area?: string;
+  /** project 专用:服务的 active Goal;空数组表示维护型项目。 */
+  goals?: string[];
+  /** team 必填:resource | role —— 决定改哪份声明。 */
+  scope?: "resource" | "role";
+  /** memory candidate provenance; panel only accepts a stable records:// receipt ref. */
+  source_ref?: string;
+}
+
+/**
+ * ★ ADR 0072 终态:**写是同步的**。穿隧道直接调私域工具,返回时已经落盘。
+ * - 成功 → `state: "applied"`,`result` 是私域工具的原样返回(含写到哪个文件)
+ * - 私域闸拒绝 → HTTP 422,`detail` 是**私域给出的真实理由**(如 category 不在值域)
+ * - 私域不可达 → HTTP 503,不再假装"已受理"落进一个没人回放的队列
+ *
+ * `"submitted"` 保留在类型里只为兼容历史快照里的旧意图记录,新链路不会产生它。
+ */
+export function submitIntent(
+  draft: IntentDraft,
+): Promise<{ id: string; state: "applied" | "submitted"; result?: unknown; audit?: AuditStatus }> {
+  return call("/api/intent", { method: "POST", body: JSON.stringify(draft) });
+}
