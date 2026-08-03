@@ -2,6 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import type { UiActionCall } from "../../contract/ui-action.js";
 
 async function installProposal(page: Page, call: UiActionCall, description: string): Promise<void> {
+  return installProposalWith(page, call, description, "utterance");
+}
+
+async function installProposalWith(
+  page: Page,
+  call: UiActionCall,
+  description: string,
+  authorization: "utterance" | "preview" | "authority",
+): Promise<void> {
   const id = "bot-00000000-0000-4000-8000-000000000001";
   await page.route("**/api/bot/runs**", async (route) => {
     const url = new URL(route.request().url());
@@ -21,7 +30,7 @@ async function installProposal(page: Page, call: UiActionCall, description: stri
             kind: "effect",
             title: call.id,
             description,
-            authorization: "utterance",
+            authorization,
             call: { call_id: "call-1", id: call.id, arguments: call.params },
           },
           created_at: "2026-07-29T00:00:00Z",
@@ -64,7 +73,8 @@ async function askAndRun(page: Page, question: string): Promise<void> {
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
   await page.getByLabel("问系统").fill(question);
   await page.getByRole("button", { name: "问", exact: true }).click();
-  await page.getByRole("button", { name: "帮我操作" }).click();
+  // ★ 不再点「帮我操作」(S0-4):`authorization: "utterance"` 的效果自动执行。
+  //   下面每个用例的 `toHaveURL` / `toBeVisible` 都会自动等待,不需要显式同步点。
 }
 
 const navigationCases = [
@@ -89,6 +99,33 @@ for (const item of navigationCases) {
     await expect(page.locator(".oc-chat-a").getByText(`已进入 ${item.view}`, { exact: true })).toBeVisible();
   });
 }
+
+/**
+ * ★ 负例:自动执行**只对 `utterance` 成立**。
+ *
+ * S0-4 放开的是导航这一档(可撤销、最高频)。`preview` 的语义是「模型补了未明确的副作用,
+ * 冻结这个精确调用交人确认」—— 它必须还要人点。没有这条负例,「顺手把自动执行扩到
+ * preview」是一次无声的改动:所有既有用例照样绿,而人在环那道门已经没了。
+ */
+test("preview 效果仍须人点 —— 自动执行不外溢", async ({ page }) => {
+  await installProposalWith(
+    page,
+    { id: "ui.navigate", params: { view: "runs" } },
+    "前往 runs",
+    "preview",
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
+  await page.getByLabel("问系统").fill("前往 runs");
+  await page.getByRole("button", { name: "问", exact: true }).click();
+
+  // 按钮必须在,且在点它之前**不许**已经导航过去
+  await expect(page.getByRole("button", { name: "帮我操作" })).toBeVisible();
+  await expect(page).not.toHaveURL(/v=runs/);
+
+  await page.getByRole("button", { name: "帮我操作" }).click();
+  await expect(page).toHaveURL(/v=runs/);
+});
 
 const objectCases = [
   { ref: "area:venture", heading: "创业变现" },

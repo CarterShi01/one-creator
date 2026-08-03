@@ -1,7 +1,37 @@
+import { useEffect, useRef } from "react";
 import type { AuditStatus } from "../../../contract/receipt";
 import type { BotRunView } from "../../../contract/bot-run";
 import { AnswerProvenance } from "./AnswerProvenance";
 import { AuditStatusView } from "./AuditStatus";
+
+/**
+ * `authorization: "utterance"` 的页面效果**自动执行,不出确认按钮**(S0-4)。
+ *
+ * 为什么:`ui.navigate` / `ui.select-object` / `ui.apply-filter` / `ui.reveal-evidence`
+ * 四个全是 `utterance` + `effect: "navigate"|"read"` —— 它们就是「带我去 X」。
+ * 而此前**所有** effect 都要人点一下「帮我操作」,于是产品里最高频的意图
+ * (页面导航)走的是最长的路:一次模型往返 + 一次确认点击。导航本来就可撤销
+ * (浏览器后退),给它加确认门是纯摩擦。
+ *
+ * ⚠️ 只对 `utterance` 成立。`preview` / `authority` 仍然必须人点 ——
+ * 那两档的语义就是「模型补了未明确的副作用,冻结这个精确调用交人确认」。
+ *
+ * 用 ref 记已跑过的 `call_id`:父组件重渲染会让本 effect 再次进入,
+ * 重复 observe 等于把同一个 call 回灌两次。
+ */
+function useAutoRunUtteranceEffect(run: BotRunView | null, execute: () => void): void {
+  const done = useRef<Set<string>>(new Set());
+  const latest = useRef(execute);
+  latest.current = execute;
+  useEffect(() => {
+    const pending = run?.pending;
+    if (!pending || pending.kind !== "effect" || pending.authorization !== "utterance") return;
+    const key = pending.call.call_id;
+    if (done.current.has(key)) return;
+    done.current.add(key);
+    latest.current();
+  }, [run]);
+}
 
 /**
  * 一轮 BotRun 的呈现 —— 浮窗(`ChatRail`)与行动面(`ActionConversation`)共用。
@@ -30,6 +60,9 @@ export function BotTurnBody({
   onReceiptAudit?: (audit: AuditStatus) => void;
   onAnswerAudit?: (audit: AuditStatus) => void;
 }) {
+  useAutoRunUtteranceEffect(run, onExecuteEffect);
+  const autoEffect =
+    run?.pending?.kind === "effect" && run.pending.authorization === "utterance";
   return (
     <>
       {!run && !error && (
@@ -64,9 +97,19 @@ export function BotTurnBody({
           <p className="m-0 text-[12px]" style={{ color: "var(--ink-dim)" }}>
             {run.pending.description}
           </p>
-          <button type="button" className="oc-btn w-fit" disabled={busy} onClick={onExecuteEffect}>
-            帮我操作
-          </button>
+          {/*
+            `utterance`(导航/筛选/展开证据)自动跑,只报告不发问;
+            `preview`/`authority` 仍然必须人点 —— 见 useAutoRunUtteranceEffect。
+          */}
+          {autoEffect ? (
+            <p className="m-0 text-[11px]" style={{ color: "var(--muted)" }}>
+              正在为你操作页面…
+            </p>
+          ) : (
+            <button type="button" className="oc-btn w-fit" disabled={busy} onClick={onExecuteEffect}>
+              帮我操作
+            </button>
+          )}
         </div>
       )}
 
