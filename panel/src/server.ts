@@ -976,15 +976,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, await appendAudit(body.record));
   }
 
-  // MessageAction.endpoint(放行/解阻等)—— 裁决 E:双向只给 team/memory,
-  // 看板动作**不在公网可写范围**。这里明确拒绝并指路,不做假按钮、不悄悄吞掉。
-  if (req.method === "POST" && path.startsWith("/api/")) {
-    return send(res, 501, {
-      error: "not_on_public_plane",
-      detail: "看板/网关动作只在私域控制面执行(ADR 0063 裁决 E);请按消息卡的 action_ref 前往",
-    });
-  }
-
   return send(res, 404, { error: "not_found" });
 }
 

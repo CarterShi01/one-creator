@@ -129,7 +129,7 @@ export function DecisionQueue({
       </div>
 
       {current.actions && current.actions.length > 0 && (
-        <p className="oc-controlplane" title="这些动作在私域控制面执行,公网面只指路">
+        <p className="oc-controlplane" title="这条消息附带的动作说明(上游目前从不填充此字段)">
           <span className="oc-eyebrow flex-none">控制面</span>
           <span className="min-w-0">{current.actions.map((a) => a.label).join(" / ")}</span>
         </p>

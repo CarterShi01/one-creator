@@ -10,11 +10,18 @@ const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设
  * 消息卡(§3 四字段):summary(为什么现在看)· evidence_ref(证据在哪)·
  * action_ref(操作在哪)· guide(到了做什么、完成回写什么)+ origin(老家,指回)。
  *
- * **动作面为什么长这样**:裁决 E 明说看板/网关动作不在公网可写范围,服务端对
- * `MessageAction.endpoint` 一律回 501 并指路 action_ref。所以把 `actions` 渲染成会 POST
- * 的按钮是假按钮 —— 点了什么也不会发生,而这是最伤信任的一种坏。这里改成如实呈现:
- * `actions` 降为**能做什么**的说明,一等按钮是「去处理」(带你到控制面 / 把引用复制走)
- * 与「已处理」「稍后」(把这条从甲板上消掉)。
+ * **动作面为什么长这样**:`actions` 降为**能做什么**的说明,不渲染成会 POST 的按钮 ——
+ * 假按钮(点了什么也不会发生)是最伤信任的一种坏。一等按钮是「去处理」与「已处理」「稍后」。
+ *
+ * ⚠️ 2026-08-03 更正两点,别再按旧文推理:
+ * ① 原文说「裁决 E 明说看板动作不在公网可写范围,服务端对 `MessageAction.endpoint`
+ *    一律回 501」—— **两半都已不成立**。ADR 0063 裁决 E 已被 0071/0072/0083 推翻,
+ *    看板七动作现在就在公网放行闭集里(`contract/board.ts::BOARD_ACTIONS`);
+ *    那个 501 兜底也已删除(它其实是给**任何**未匹配的 `POST /api/*` 回一句
+ *    「看板/网关动作只在私域控制面执行」,连打错的路径都这么答)。
+ * ② `MessageItem.actions` **上下游从来没有填充过**(brain 的 `decision_queue` 只发
+ *    summary/evidence_ref/action_ref/guide)。所以下面那段渲染是死分支。
+ *    真正的动作入口是 `action_ref` = `cockpit://board/...`,见 `refs.ts::parseCockpitBoardAction`。
  */
 export function MessageCard({
   item,

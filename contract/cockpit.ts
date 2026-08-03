@@ -165,9 +165,21 @@ export interface MessageItem {
   action_ref?: Ref; // 四字段③:操作在哪(route)
   guide?: string; // 四字段④:到了做什么、完成回写什么
   origin?: { kind: "project" | "team" | "infra"; slug: string; label: string }; // 老家(指回)
-  actions?: MessageAction[]; // approve/放行 等 → 路由控制面
+  /**
+   * ⚠️ **上下游从来没有填充过这个字段**(2026-08-03 核实)。
+   * brain 的 `egress.decision_queue` 只发 summary/evidence_ref/action_ref/guide;
+   * panel 的 `project.ts` 也不构造它。UI 里那段渲染是死分支。
+   *
+   * 真正的动作入口是 `action_ref` = `cockpit://board/<action>?board=&card=`,
+   * 由 `web/src/refs.ts::parseCockpitBoardAction` 解析成座舱内部动作。
+   *
+   * 保留而不删,是因为动作面正在 S4 重构(见 briefs);但**别按它还活着来推理** ——
+   * 它当初配套的那个 501 兜底(`not_on_public_plane`)已随 ADR 0063 裁决 E 一起作废。
+   */
+  actions?: MessageAction[];
 }
 
+/** @deprecated 见 `MessageItem.actions` —— 从未被填充,`endpoint` 也没有任何 POST 方。 */
 export interface MessageAction {
   label: string;
   kind: "approve" | "unblock" | "reject" | "open";
