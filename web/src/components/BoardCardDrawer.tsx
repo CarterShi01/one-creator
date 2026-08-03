@@ -201,12 +201,25 @@ const ACTION_LABEL: Record<BoardActionRequest["action"], string> = {
   "board.complete": "完成 Card",
   "board.block": "阻塞 Card",
   "board.cancel": "取消 Card",
+  "board.unblock": "放行 Card",
+  "board.reassign": "改指派",
+  "board.priority": "改优先级",
 };
 
 function actionContent(action: BoardActionRequest): string {
   if (action.action === "board.comment") return action.body;
   if (action.action === "board.complete") return action.result;
   if (action.action === "board.block") return action.reason;
+  if (action.action === "board.unblock") {
+    // 说清它落在哪一格 —— 放行 ≠ 立刻有手接,依赖没满足时它停在 todo。
+    return action.reason
+      ? `放行该卡:${action.reason}\n解阻后按依赖决定进 ready 还是继续等父卡。`
+      : "放行该卡;解阻后按依赖决定进 ready 还是继续等父卡,再由 dispatcher 派。";
+  }
+  if (action.action === "board.reassign") return `改指派给:${action.assignee}`;
+  if (action.action === "board.priority") {
+    return `优先级改为 ${action.priority}(1=最高 … 5=最低,0=未定级)`;
+  }
   return "归档 Card 并关闭当前 run；迟到写入将被拒绝。";
 }
 

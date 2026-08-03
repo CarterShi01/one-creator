@@ -3,7 +3,7 @@ import { ArrowRight, Check, Clock, ListChecks, PenLine, Terminal } from "lucide-
 import { RefLink } from "./RefLink";
 import { SeverityTag } from "./SeverityStripe";
 import { toHandBrief } from "../command";
-import { copyText } from "../refs";
+import { copyText, parseCockpitBoardAction } from "../refs";
 import { SEVERITY_COLOR } from "../severity";
 import { useToast } from "../toast";
 import { useRefAction } from "../useRefAction";
@@ -38,6 +38,7 @@ export function DecisionQueue({
   clearedHint,
   links,
   onOpenWorkItem,
+  onOpenBoardCard,
 }: {
   items: MessageItem[];
   index: number;
@@ -54,6 +55,8 @@ export function DecisionQueue({
   /** 消息 → 工作项的派生指针(见 message-links.ts)。 */
   links?: MessageWorkItemLinks;
   onOpenWorkItem?: (taskId: string) => void;
+  /** 打开某张卡的抽屉 —— `action_ref` 是 `cockpit://board/...` 时的落点。缺省则退回引用兜底。 */
+  onOpenBoardCard?: (board: string, cardId: string) => void;
 }) {
   const current = items[index];
 
@@ -115,7 +118,14 @@ export function DecisionQueue({
 
       <div className="oc-queue-refs">
         <RefLink refItem={current.evidence_ref} />
-        {current.action_ref && <RefLink refItem={current.action_ref} />}
+        {/*
+          ★ `cockpit://` 的动作引用**不进这一行**:这里是"拿去别处用的钥匙",
+            而内部动作不是钥匙,是按钮 —— 它已经是下面 QueueActions 的一等动作。
+            两处都出会让人以为有两件事可做。
+        */}
+        {current.action_ref && !parseCockpitBoardAction(current.action_ref.href) && (
+          <RefLink refItem={current.action_ref} />
+        )}
       </div>
 
       {current.actions && current.actions.length > 0 && (
@@ -133,6 +143,7 @@ export function DecisionQueue({
         onSnooze={() => onSnooze(current)}
         onNote={onNote && current.origin?.kind === "project" ? () => onNote(current) : undefined}
         onSkip={index + 1 < total ? () => onIndexChange(index + 1) : undefined}
+        onOpenBoardCard={onOpenBoardCard}
       />
     </div>
   );
@@ -146,6 +157,7 @@ function QueueActions({
   onSnooze,
   onNote,
   onSkip,
+  onOpenBoardCard,
 }: {
   item: MessageItem;
   enterEnabled: boolean;
@@ -154,10 +166,23 @@ function QueueActions({
   onSnooze: () => void;
   onNote?: () => void;
   onSkip?: () => void;
+  onOpenBoardCard?: (board: string, cardId: string) => void;
 }) {
   const target = item.action_ref ?? item.evidence_ref;
-  const { navigable, go } = useRefAction(target);
+  const boardAction = item.action_ref ? parseCockpitBoardAction(item.action_ref.href) : null;
+  const canAct = Boolean(boardAction && onOpenBoardCard);
+  const { navigable, go: goRef } = useRefAction(target);
   const toast = useToast();
+
+  /**
+   * ★ 座舱内部动作优先于引用兜底(2026-08-03)。
+   * `action_ref` 是 `cockpit://board/unblock?...` 时,一等动作就是**放行这张卡**,
+   * 不是"取引用"。落到抽屉而不是在这里直接写:run-id 守卫、preview→确认、
+   * 陈旧处理全在 `BoardCardDrawer` 里,在队列里再写一份必然与它漂移。
+   */
+  const go = canAct && boardAction
+    ? () => onOpenBoardCard!(boardAction.board, boardAction.cardId)
+    : goRef;
 
   /**
    * Enter = 一等动作。它必须与那个按钮走**同一个 `go`** ——
@@ -181,7 +206,7 @@ function QueueActions({
   return (
     <div className="oc-queue-actions">
       <button type="button" onClick={go} className="oc-queue-primary action-primary">
-        {navigable ? "去处理" : "取引用"}
+        {canAct ? "放行该卡" : navigable ? "去处理" : "取引用"}
         <kbd className="oc-kbd">↵</kbd>
       </button>
 

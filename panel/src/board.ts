@@ -129,6 +129,18 @@ function requiredText(raw: unknown, field: string, maxLength: number): Accepted<
     : { ok: false, reason: `${field} 长度须为 1-${maxLength}` };
 }
 
+/**
+ * 放行三动作的 run 守卫是**可选**的(与 Brain 签名一致),但给了就必须合法 ——
+ * 「传了个垃圾值 = 当没传」会把守卫悄悄变成可绕过的。
+ */
+function optionalRunId(raw: unknown): Accepted<number | undefined> {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    return { ok: false, reason: "expected_run_id 若提供则必须是正整数" };
+  }
+  return { ok: true, value: raw };
+}
+
 /** Public direct-action boundary; unknown keys and missing run guards fail before Brain. */
 export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   const source = object(raw);
@@ -139,6 +151,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
     "board.complete": new Set(["action", "board", "task_id", "result", "summary", "expected_run_id"]),
     "board.block": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
     "board.cancel": new Set(["action", "board", "task_id"]),
+    "board.unblock": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
+    "board.reassign": new Set(["action", "board", "task_id", "assignee", "expected_run_id"]),
+    "board.priority": new Set(["action", "board", "task_id", "priority", "expected_run_id"]),
   };
   const keys = allowedKeys[action];
   if (!keys) return { ok: false, reason: "action 不在看板动作闭集" };
@@ -157,6 +172,34 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   }
   if (action === "board.cancel") {
     return { ok: true, value: { action, board, task_id: taskId } };
+  }
+  // ── 放行三动作:run 守卫可选(blocked 卡可能从未跑过),其余字段逐条收窄 ──
+  if (action === "board.unblock" || action === "board.reassign" || action === "board.priority") {
+    const runId = optionalRunId(source.expected_run_id);
+    if (!runId.ok) return runId;
+    const guard = runId.value === undefined ? {} : { expected_run_id: runId.value };
+    if (action === "board.unblock") {
+      const reason = source.reason == null ? undefined : requiredText(source.reason, "reason", 4000);
+      if (reason && !reason.ok) return reason;
+      return { ok: true, value: {
+        action, board, task_id: taskId,
+        ...(reason?.ok ? { reason: reason.value } : {}),
+        ...guard,
+      } };
+    }
+    if (action === "board.reassign") {
+      const assignee = requiredText(source.assignee, "assignee", 200);
+      return assignee.ok
+        ? { ok: true, value: { action, board, task_id: taskId, assignee: assignee.value, ...guard } }
+        : assignee;
+    }
+    // board.priority —— 范围在这里也判一次(纵深),**拒绝而不夹紧**:
+    // 悄悄把 9 改成 5,人会以为设了最高优先级而实际没有。
+    const priority = source.priority;
+    if (typeof priority !== "number" || !Number.isInteger(priority) || priority < 0 || priority > 5) {
+      return { ok: false, reason: "priority 必须是 0-5 的整数(1=最高,5=最低,0=未定级)" };
+    }
+    return { ok: true, value: { action, board, task_id: taskId, priority, ...guard } };
   }
   const expectedRunId = source.expected_run_id;
   if (typeof expectedRunId !== "number" || !Number.isInteger(expectedRunId) || expectedRunId < 1) {

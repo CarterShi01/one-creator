@@ -279,6 +279,7 @@ export function Shell({
               keyboard={!paletteOpen && composer === null}
               links={messageLinks}
               onOpenWorkItem={openWorkItemById}
+              onOpenBoardCard={partner ? undefined : (board, cardId) => setBoardCard({ board, cardId })}
               onNote={partner ? undefined : (m) =>
                 setComposer({
                   target: "memory",

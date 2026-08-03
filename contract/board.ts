@@ -138,19 +138,33 @@ export interface BoardCardDetail extends BoardCardBrief {
 }
 
 /**
- * 看板写动作闭集 —— **恰好四个**。
+ * 看板写动作闭集 —— **七个**(ADR 0083 原四动作 + 2026-08-03 放行三动作)。
  *
- * 不放行(逐条理由见 ADR 0083 §3):
+ * 不放行(逐条理由见 ADR 0083 §3,这三条是**逐条判过**的安全裁决,不是缺口):
  * · `claim` —— 认领是执行手的动作,人去 claim 会与 Hermes dispatcher 抢同一个 run;
  * · `sweep` —— 家务原语,不是工作面;
- * · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同;
- * · 解除阻塞 / 改指派 / 改优先级 —— Brain 侧当前确实没有工具,不假装有。
+ * · 改依赖边 —— 改图 = 改执行计划,风险等级完全不同。
+ *
+ * ★ 2026-08-03:`unblock` / `reassign` / `priority` **已放行**。
+ *   0083 §3 曾把它们记作「Brain 侧当前确实没有对应工具」——那是**功能缺口被误记成安全裁决**
+ *   (`kb.unblock_task` 一直都在,`selftest_workflow.py` 也一直在用),按 ADR 0071
+ *   「属功能限制 → 删掉」补上。真相源是 `brain-mcp/gate/persona.py::BOARD_INTENTS`。
+ *
+ *   为什么非补不可:`egress.decision_queue` 把 blocked 卡派生成「等你 YES」队列,
+ *   那是座舱 exception-first 的核心面。没有 unblock,座舱把事推到你面前却给不了动作 ——
+ *   只能跳 hermes-webui,而它绑 127.0.0.1、公网终端够不到。
+ *
+ * ⚠️ 本表将于 S2 改为由 `BOARD_INTENTS` 生成(`board-actions.gen.ts`)。在那之前手写,
+ *   靠下面的 `satisfies` 保证「加了成员却忘了形状」会在 tsc 当场红。
  */
 export const BOARD_ACTIONS = [
   "board.comment",
   "board.complete",
   "board.block",
   "board.cancel",
+  "board.unblock",
+  "board.reassign",
+  "board.priority",
 ] as const;
 
 export type BoardAction = (typeof BOARD_ACTIONS)[number];
@@ -173,7 +187,42 @@ export type BoardActionRequest =
       reason: string;
       expected_run_id: number;
     })
-  | (BoardActionTarget & { action: "board.cancel" });
+  | (BoardActionTarget & { action: "board.cancel" })
+  // ★ 放行三动作的 `expected_run_id` 是**可选**的,与 Brain 签名一致 —— 这不是放松守卫。
+  //   complete/block 必然作用在一张**在跑**的卡上,故必有 run;而 blocked 卡可能从未跑过
+  //   (`gate: human` 的人闸卡就是),要求它反而会让这类卡永远解不开。
+  //   传了就核对,没传由 Brain 的 `_guard_card` 用状态守卫兜(unblock 还额外要求「仍是 blocked」)。
+  | (BoardActionTarget & {
+      action: "board.unblock";
+      reason?: string;
+      expected_run_id?: number;
+    })
+  | (BoardActionTarget & {
+      action: "board.reassign";
+      assignee: string;
+      expected_run_id?: number;
+    })
+  | (BoardActionTarget & {
+      action: "board.priority";
+      /** 1=最高 … 5=最低,0=未定级。**超范围直接拒不夹紧** —— 静默改成 5 会让人以为设了最高。 */
+      priority: number;
+      expected_run_id?: number;
+    });
+
+/**
+ * 构建期不变式(A3):闭集里每个成员都必须有请求形状。
+ * 生成物/手写表加了成员却忘了补 union,`tsc` 在这里当场红,而不是等用户点完才发现没落盘。
+ */
+const _BOARD_ACTION_SHAPES = {
+  "board.comment": {} as Extract<BoardActionRequest, { action: "board.comment" }>,
+  "board.complete": {} as Extract<BoardActionRequest, { action: "board.complete" }>,
+  "board.block": {} as Extract<BoardActionRequest, { action: "board.block" }>,
+  "board.cancel": {} as Extract<BoardActionRequest, { action: "board.cancel" }>,
+  "board.unblock": {} as Extract<BoardActionRequest, { action: "board.unblock" }>,
+  "board.reassign": {} as Extract<BoardActionRequest, { action: "board.reassign" }>,
+  "board.priority": {} as Extract<BoardActionRequest, { action: "board.priority" }>,
+} satisfies Record<BoardAction, { action: BoardAction }>;
+void _BOARD_ACTION_SHAPES;
 
 /**
  * 写动作结果。

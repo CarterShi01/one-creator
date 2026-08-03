@@ -508,6 +508,112 @@ export const BOT_TOOLS: readonly ToolDescriptor[] = [
       source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
     },
   },
+  // ── 放行三动作(2026-08-03,补 ADR 0083 §3 的误记)────────────────────────────
+  //
+  // 0083 把这三件记作「Brain 侧当前确实没有对应工具」→ 不放行。那是**功能缺口被误记成
+  // 安全裁决**:`kb.unblock_task` 一直都在。按 ADR 0071「属功能限制 → 删掉」补上。
+  // 与 claim/sweep/改依赖边的区别很清楚:那三件是**逐条判过**不放行的,这三件不是。
+  //
+  // ★ `expected_run_id` 在这三个上**不是 required**,与 Brain 签名一致 —— 不是放松守卫:
+  //   complete/block 必然作用在一张在跑的卡上,故必有 run;而 blocked 卡可能从未跑过
+  //   (`gate: human` 的人闸卡),要求它会让这类卡永远解不开。
+  //   Brain 的 `_guard_card` 另有状态守卫兜底(unblock 还额外要求「仍是 blocked」)。
+  {
+    schema_version: 1,
+    id: "board.unblock",
+    title: "放行 Card",
+    description:
+      "放行一张 blocked 的 Hermes Card，使其 DAG 能继续推进。这是「等你 YES」队列里每一条对应的动作。"
+      + "放行后由依赖决定进 ready 还是继续等父卡——不保证按完立刻有手接。",
+    inputSchema: {
+      ...objectSchema,
+      properties: {
+        board: { type: "string", maxLength: 128 },
+        task_id: { type: "string", maxLength: 128 },
+        reason: { type: "string", minLength: 1, maxLength: 4000 },
+        expected_run_id: { type: "integer", minimum: 1 },
+      },
+      required: ["board", "task_id"],
+    },
+    effect: "write",
+    authorization: "preview",
+    executor: { kind: "brain-mcp", tool: "kanban_unblock" },
+    audiences: ["founder"],
+    surfaces: ["surface.cockpit.run", "surface.cockpit.workitem", "surface.cockpit.home"],
+    implementation_status: "implemented",
+    deployment_status: "not_deployed",
+    semantic: {
+      domain: "task",
+      aliases: ["解除阻塞", "放行", "解阻", "批准继续"],
+      tags: ["board", "card", "unblock", "decision-queue"],
+      exposure: "private",
+      source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
+    },
+  },
+  {
+    schema_version: 1,
+    id: "board.reassign",
+    title: "改指派",
+    description:
+      "把一张 Hermes Card 交给另一个 role/hand。**running 卡会被拒**——在飞的手仍持着那个 run，"
+      + "改 assignee 只改标签不改所有权。要换人先取消或等它停。",
+    inputSchema: {
+      ...objectSchema,
+      properties: {
+        board: { type: "string", maxLength: 128 },
+        task_id: { type: "string", maxLength: 128 },
+        assignee: { type: "string", minLength: 1, maxLength: 200 },
+        expected_run_id: { type: "integer", minimum: 1 },
+      },
+      required: ["board", "task_id", "assignee"],
+    },
+    effect: "write",
+    authorization: "preview",
+    executor: { kind: "brain-mcp", tool: "kanban_reassign" },
+    audiences: ["founder"],
+    surfaces: ["surface.cockpit.run", "surface.cockpit.workitem"],
+    implementation_status: "implemented",
+    deployment_status: "not_deployed",
+    semantic: {
+      domain: "task",
+      aliases: ["改指派", "换人", "转派"],
+      tags: ["board", "card", "reassign"],
+      exposure: "private",
+      source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
+    },
+  },
+  {
+    schema_version: 1,
+    id: "board.priority",
+    title: "改优先级",
+    description:
+      "给一张 Hermes Card 重新定级：1=最高 … 5=最低，0=未定级。"
+      + "**超出范围直接拒绝而不夹紧**——静默改成 5 会让人以为设了最高优先级。",
+    inputSchema: {
+      ...objectSchema,
+      properties: {
+        board: { type: "string", maxLength: 128 },
+        task_id: { type: "string", maxLength: 128 },
+        priority: { type: "integer", minimum: 0, maximum: 5 },
+        expected_run_id: { type: "integer", minimum: 1 },
+      },
+      required: ["board", "task_id", "priority"],
+    },
+    effect: "write",
+    authorization: "preview",
+    executor: { kind: "brain-mcp", tool: "kanban_priority" },
+    audiences: ["founder"],
+    surfaces: ["surface.cockpit.run", "surface.cockpit.workitem"],
+    implementation_status: "implemented",
+    deployment_status: "not_deployed",
+    semantic: {
+      domain: "task",
+      aliases: ["改优先级", "提优先级", "定级"],
+      tags: ["board", "card", "priority"],
+      exposure: "private",
+      source_refs: ["panel/src/bot/router.ts", "contract/board.ts"],
+    },
+  },
   // ── Notebook 三接点 · ① 读(action-plane §8.2)────────────────────────────
   //
   // cockpit **渲染的是答案,不是 vault**。这正是「上下文编译器」该干的事:无界正文在私域

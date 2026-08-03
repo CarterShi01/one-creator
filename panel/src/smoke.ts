@@ -14,7 +14,7 @@ import {
   sanitizeCronJobs,
   sanitizeBoardGraphs,
 } from "./board.js";
-import { BOARD_CARD_STATUS, BOARD_COLUMNS } from "../../contract/board.js";
+import { BOARD_ACTIONS, BOARD_CARD_STATUS, BOARD_COLUMNS } from "../../contract/board.js";
 import { selftest as consultSelftest } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
@@ -123,7 +123,7 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-check("Tool Registry:15 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 15
+check("Tool Registry:18 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 18
   && new Set(BOT_TOOLS.map((tool) => tool.id)).size === BOT_TOOLS.length);
 check("Tool Registry:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   toolsForAudience("partner").every((tool) => tool.audiences.includes("partner"))
@@ -137,9 +137,12 @@ check("Tool Registry:Partner 可写笔记收件箱但读不到 vault",
   && toolsForAudience("partner").every((tool) => tool.id !== "recall.notebook")
   && toolsForAudience("founder").some((tool) => tool.id === "recall.notebook"));
 const boardTools = BOT_TOOLS.filter((tool) => tool.id.startsWith("board."));
-check("Tool Registry:看板写闭集恰好四个且逐条映射既有 kanban 工具",
+// ★ 从契约闭集**派生**,不写死清单(2026-08-03)。此前这里硬编码了四个 id,
+//   于是 brain 侧放行 unblock/reassign/priority 之后,契约、注册表、这条断言三处
+//   各自停在旧值而全绿 —— 断言写死了它要守的那个东西,就守不住任何变化。
+check(`Tool Registry:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个)且逐条映射既有 kanban 工具`,
   JSON.stringify(boardTools.map((tool) => tool.id).sort())
-    === JSON.stringify(["board.block", "board.cancel", "board.comment", "board.complete"])
+    === JSON.stringify([...BOARD_ACTIONS].sort())
   && boardTools.every((tool) => tool.executor.kind === "brain-mcp"
     && tool.executor.tool === `kanban_${tool.id.slice("board.".length)}`));
 // ── 行动面 L1(action-plane §3.1)───────────────────────────────────────────

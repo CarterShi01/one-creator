@@ -46,6 +46,7 @@ export function MessageDeck({
   onNote,
   links,
   onOpenWorkItem,
+  onOpenBoardCard,
 }: {
   messages: MessageItem[];
   /** 写进给手的简报抬头。 */
@@ -56,6 +57,8 @@ export function MessageDeck({
   /** 消息 → 工作项的派生指针(见 message-links.ts)。 */
   links?: MessageWorkItemLinks;
   onOpenWorkItem?: (taskId: string) => void;
+  /** 决策队列里 `cockpit://board/...` 动作的落点(打开该卡抽屉)。 */
+  onOpenBoardCard?: (board: string, cardId: string) => void;
 }) {
   // 主切分(可行动性)与次级筛选(来源)都镀在地址栏:
   // "只看卡在我这里的" / "只看基建" 这两种习惯才能被收藏下来。
@@ -360,6 +363,7 @@ export function MessageDeck({
           generatedAt={generatedAt}
           links={links}
           onOpenWorkItem={onOpenWorkItem}
+          onOpenBoardCard={onOpenBoardCard}
           clearedHint={handledCount > 0 ? "本轮清空了 ✓" : "此刻无需你处理 ✓"}
         />
       ) : shown.length === 0 && collapsedCount === 0 ? (
