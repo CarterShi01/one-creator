@@ -90,20 +90,33 @@ python3 brain-mcp/projection/semantic/compiler/build.py --check \
      发一份陈目录出去 = 座舱会用过时的说法向人和 bot 介绍这个系统。"
 
 # ── 纵深扫描(不是主防线)──────────────────────────────────────────────────
+#
+# 每条模式都按"首跑真实结果"收窄过一次。收窄的判据是**这条内容泄漏了什么**,
+# 不是"它吵不吵" —— 嫌吵就放宽,这道闸迟早退化成装饰。
+#
+# 实现上用「宽模式 + 显式排除」而不是负向先行:`git grep -E` 是 ERE,没有 `(?!)`;
+# 用 `-P` 要赌 git 编译时带了 PCRE。排除项写成第二个参数,一眼能看出放行了什么。
 log "纵深扫描(白名单之外的兜底)"
 LEAK=0
 scan() {
-  local pattern="$1" label="$2" hits
-  hits="$(git grep -nIE "$pattern" "$SPLIT" -- . 2>/dev/null | head -5 || true)"
+  local pattern="$1" label="$2" exclude="${3:-}" hits
+  hits="$(git grep -nIE "$pattern" "$SPLIT" -- . 2>/dev/null || true)"
+  [ -n "$exclude" ] && hits="$(printf '%s\n' "$hits" | grep -vE "$exclude" || true)"
+  hits="$(printf '%s' "$hits" | head -5)"
   if [ -n "$hits" ]; then
     printf '⚠ %s:\n%s\n' "$label" "$hits" >&2
     LEAK=1
   fi
 }
-scan '/home/[a-z]' '宿主家目录路径'
+# `/home/deploy` 是**部署约定**(DEPLOY.md 与 deploy-web.sh 到处在讲 750 那件事),
+# 不是谁的私人路径。要拦的是开发者家目录漏进来。
+scan '/home/[a-z]' '宿主家目录路径(deploy 除外)' '/home/deploy'
 scan '/root/' 'root 家目录路径'
-scan '(^|[^0-9])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+' 'tailnet IP'
-scan 'OC_[A-Z_]*(SECRET|KEY|TOKEN|PASSWORD)[A-Z_]*[[:space:]]*=[[:space:]]*[^$"'"'"'[:space:]]' '疑似明文凭据'
+scan '(^|[^0-9.])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+' 'tailnet IP'
+# 只拦**看起来像真值**的(≥12 位 token 字符)。首跑命中的五条全是 README/DEPLOY 里的
+# 示例占位(dev-token / `...` / `<明文>`),那是文档该有的样子。
+scan 'OC_[A-Z_]*(SECRET|KEY|TOKEN|PASSWORD)[A-Z_]*[[:space:]]*=[[:space:]]*[A-Za-z0-9+/=_-]{12,}' \
+     '疑似明文凭据' '=[[:space:]]*(dev-|test-|local-|example|changeme|xxx)'
 [ "$LEAK" = "0" ] || die "纵深扫描命中 —— 逐条确认后再发布(若确为误报,收窄该条模式而不是删掉它)"
 printf '✓ 无命中\n'
 

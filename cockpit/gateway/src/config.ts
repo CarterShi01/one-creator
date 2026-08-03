@@ -3,8 +3,12 @@
  *
  * ★ ADR 0072 的关键:隧道对代码是透明的,本地与生产的唯一差别是 `OC_BRAIN_URL`:
  *     本地 mock  http://127.0.0.1:8932
- *     生产 tailnet http://100.80.85.62:8932
+ *     生产 tailnet http://<brain 的 tailnet IP>:8932
  *   所以本地跑通 = 业务逻辑跑通,部署时剩下的只有网络可达性。
+ *
+ *   ⚠️ 这里**不写真 IP**(CLAUDE.md 铁律,见 memory `dont-commit-ips-acl-to-git`;
+ *   真值在 gitignored 的 `docs/core-zone-firewall-baseline.local.md`)。
+ *   本文件会被发布到公网镜像仓,而 **git 历史抹不掉** —— 写进去就只能靠轮换补救。
  */
 export interface GatewayConfig {
   port: number;
