@@ -47,15 +47,19 @@ def _ts_list(name: str, items) -> str:
 
 def brain_surface_ts() -> str:
     digest = hashlib.sha256(
-        json.dumps(sorted(P.BOT_SURFACE), ensure_ascii=False).encode("utf-8")
+        json.dumps(sorted(P.PANEL_SURFACE), ensure_ascii=False).encode("utf-8")
     ).hexdigest()
     return (
         BANNER
         + "//\n"
-        + "// `BRAIN_BOT_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集\n"
-        + "// (`persona.py::BOT_SURFACE`)。它不等于「LLM 本轮能拿到什么」—— 后者由\n"
-        + "// `BOT_TOOLS` + 每轮 `compileToolManifest` 决定,永远更窄。\n\n"
-        + _ts_list("BRAIN_BOT_SURFACE", P.BOT_SURFACE)
+        + "// `BRAIN_PANEL_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集\n"
+        + "// (`persona.py::PANEL_SURFACE`)= panel 的**爆炸半径**。\n"
+        + "//\n"
+        + "// ⚠️ 原注释还有一句「它不等于『LLM 本轮能拿到什么』—— 后者由 BOT_TOOLS +\n"
+        + "// 每轮 compileToolManifest 决定,永远更窄」。**ADR 0088 后那句作废**:\n"
+        + "// panel 侧的 Function Calling 编排器整体退役,**不再有第二层更窄的模型工具面**。\n"
+        + "// 这个集合现在就是唯一的那一层,也就是说它必须真的收窄到 panel 用得着的那些。\n\n"
+        + _ts_list("BRAIN_PANEL_SURFACE", P.PANEL_SURFACE)
         + "\n"
         + f'export const BRAIN_SURFACE_REVISION = "sha256:{digest}";\n'
     )

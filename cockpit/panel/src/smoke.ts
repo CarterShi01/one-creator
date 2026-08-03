@@ -1,6 +1,4 @@
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { buildRecords, buildRuns, project } from "./project.js";
 import {
   acceptBoardAction,
@@ -22,14 +20,12 @@ import { acceptWorkItemCreate, buildWorkItems, workItemResult, workItemToolCall 
 import { acceptProjectCreate } from "./project-create.js";
 import {
   acceptRecordSource,
-  answerRecord,
   intentRecord,
   persistRecord,
   signRecordRetry,
   verifyRecordRetry,
 } from "./records.js";
 import { accept as acceptIntent } from "./intents.js";
-import { createBotQuota } from "./quota.js";
 import {
   authenticatePrincipal,
   issuePrincipalSession,
@@ -55,15 +51,8 @@ import type { CockpitSnapshot, Severity } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
 import { searchSemanticCatalog } from "./semantic/search.js";
 import { toSemanticBundle } from "./semantic/to-prompt.js";
-import { contextFor, jumpsFor } from "./bot/context.js";
-import { completeChat } from "./bot/provider.js";
-import { BOT_TOOLS, toolsForAudience } from "./bot/tools/registry.js";
+import { L0_CAPABILITIES, capabilitiesForAudience } from "./capabilities.js";
 import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
-import { BotRunStore } from "./bot/run-store.js";
-import { BotOrchestrator } from "./bot/orchestrator.js";
-import { compileToolManifest } from "./bot/manifest.js";
-import { parseToolNames } from "./tunnel.js";
-import { validateToolArguments } from "./bot/schema.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -123,28 +112,27 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-check("Tool Registry:18 个稳定 ID 且没有重复定义", BOT_TOOLS.length === 18
-  && new Set(BOT_TOOLS.map((tool) => tool.id)).size === BOT_TOOLS.length);
-check("Tool Registry:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
-  toolsForAudience("partner").every((tool) => tool.audiences.includes("partner"))
-  && toolsForAudience("partner").every((tool) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(tool.id))
-  && toolsForAudience("partner").every((tool) => !tool.id.startsWith("board.")));
+check("L0 能力表:18 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 18
+  && new Set(L0_CAPABILITIES.map((cap) => cap.id)).size === L0_CAPABILITIES.length);
+check("L0 能力表:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
+  capabilitiesForAudience("partner").every((cap) => cap.audiences.includes("partner"))
+  && capabilitiesForAudience("partner").every((cap) => !["declaration.upsert", "workitem.create", "profile.ask", "infra.manage"].includes(cap.id))
+  && capabilitiesForAudience("partner").every((cap) => !cap.id.startsWith("board.")));
 // 笔记面的不对称是**故意的**(action-plane §7.2):写全开、读限 scope。
 // 「写出去可以回收,读出去回不来」—— 与 intent 契约里 exposure 单向门同理。
 // notebook 里有 growth/ 个人感悟与跨项目结论,partner 一旦能 grep 就收不回来了。
-check("Tool Registry:Partner 可写笔记收件箱但读不到 vault",
-  toolsForAudience("partner").some((tool) => tool.id === "notebook.capture")
-  && toolsForAudience("partner").every((tool) => tool.id !== "recall.notebook")
-  && toolsForAudience("founder").some((tool) => tool.id === "recall.notebook"));
-const boardTools = BOT_TOOLS.filter((tool) => tool.id.startsWith("board."));
+check("L0 能力表:Partner 可写笔记收件箱但读不到 vault",
+  capabilitiesForAudience("partner").some((cap) => cap.id === "notebook.capture")
+  && capabilitiesForAudience("partner").every((cap) => cap.id !== "recall.notebook")
+  && capabilitiesForAudience("founder").some((cap) => cap.id === "recall.notebook"));
 // ★ 从契约闭集**派生**,不写死清单(2026-08-03)。此前这里硬编码了四个 id,
 //   于是 brain 侧放行 unblock/reassign/priority 之后,契约、注册表、这条断言三处
 //   各自停在旧值而全绿 —— 断言写死了它要守的那个东西,就守不住任何变化。
-check(`Tool Registry:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个)且逐条映射既有 kanban 工具`,
-  JSON.stringify(boardTools.map((tool) => tool.id).sort())
-    === JSON.stringify([...BOARD_ACTIONS].sort())
-  && boardTools.every((tool) => tool.executor.kind === "brain-mcp"
-    && tool.executor.tool === `kanban_${tool.id.slice("board.".length)}`));
+//   ⚠️ executor 那一半随 ADR 0088 删掉了(L0 不再是 LLM 工具表,没有 executor 字段);
+//   「board.X 是否真映射到 kanban_X」现由私域 `selftest_layering` 那侧守。
+check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个)`,
+  JSON.stringify(L0_CAPABILITIES.filter((cap) => cap.id.startsWith("board.")).map((cap) => cap.id).sort())
+    === JSON.stringify([...BOARD_ACTIONS].sort()));
 // ── 行动面 L1(action-plane §3.1)───────────────────────────────────────────
 // `assertActionFlows` 在模块加载时已断言过一次(进程起不来 = 早失败);这里再显式验一遍,
 // 是因为**这三条是设计的承重墙**,值得在冒烟输出里看得见:
@@ -152,8 +140,8 @@ check(`Tool Registry:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} �
 //   ③ 行动是新入口不是新权限 —— 出口只能是既有 L0 写工具;
 //   partner 子集必须真的收窄 —— 目录本身就是权限面。
 {
-  const writeIds = new Set(BOT_TOOLS.filter((t) => t.effect === "write").map((t) => t.id));
-  const knownIds = new Set(BOT_TOOLS.map((t) => t.id));
+  const writeIds = new Set(L0_CAPABILITIES.filter((c) => c.effect === "write").map((c) => c.id));
+  const knownIds = new Set(L0_CAPABILITIES.map((c) => c.id));
   check("行动面:每个行动要么有出口、要么显式 advisory(出口契约)",
     ACTION_FLOWS.every((flow) => flow.commits.length > 0 || flow.advisory === true));
   check("行动面:出口只能是既有 L0 写工具(不新增写权限)",
@@ -241,134 +229,18 @@ check(`Tool Registry:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} �
     cron != null && !("prompt" in cron[0]) && !("script" in cron[0]) && !("workdir" in cron[0]));
   check("★ Partner 整体看不到定时任务(没有『部分可见』的切法)", sanitizeCronJobs() === null);
 }
-const listedTools = parseToolNames({ result: { tools: [
-  { name: "context_read" }, { name: "workitem_create" }, { name: "profile_ask" },
-] } });
-check("Tool Manifest:与 MCP tools/list 求交，缺依赖的 composite 不提供给模型",
-  compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate", 8, listedTools, "act")
-    .some((tool) => tool.id === "workitem.create")
-  && !compileToolManifest(founderSemantic, "founder", "更新目标", { view: "goals" }, "change", 8, listedTools, "act")
-    .some((tool) => tool.id === "declaration.upsert"));
-// ── 浮窗零写权限(action-plane §6)────────────────────────────────────────────
-// 浮窗随时随地都在;给它写权 = 把写权铺满全屏幕。所以收窄是**构造式**的:
-// 整类 effect:"write" 在进排序之前就被剔掉,不存在"分数够高就漏出来"这条路。
-// 也不靠前端不显示按钮 —— 前端可以被绕过,manifest 不行。
-{
-  const railTools = (q: string, hint: Parameters<typeof compileToolManifest>[4]) =>
-    compileToolManifest(founderSemantic, "founder", q, { view: "runs" }, hint, 8, undefined, "rail");
-  check("浮窗:即使显式请求变更/派发,也拿不到任何写工具",
-    railTools("创建工作项", "delegate").every((tool) => tool.effect !== "write")
-    && railTools("更新目标", "change").every((tool) => tool.effect !== "write")
-    && railTools("记一笔杂思", "change").every((tool) => tool.id !== "notebook.capture"));
-  check("浮窗:读与导航照常可用(收窄的是写,不是把它废掉)",
-    railTools("这个项目现在怎么样", "ask").length > 0
-    && railTools("带我去记录", "ask").some((tool) => tool.effect === "navigate" || tool.effect === "read"));
-  check("行动面:同一问题能拿到写工具(两档确实不同,不是摆设)",
-    compileToolManifest(founderSemantic, "founder", "记一笔杂思", { view: "act" }, "change", 8, undefined, "act")
-      .some((tool) => tool.effect === "write"));
-  check("缺省是 rail(fail-safe:忘了传参数不等于默认全权)",
-    compileToolManifest(founderSemantic, "founder", "创建工作项", { view: "runs" }, "delegate")
-      .every((tool) => tool.effect !== "write"));
-}
-check("Tool Schema:未知 UI 字段和越界正文参数在执行前 fail-closed",
-  validateToolArguments(BOT_TOOLS[0].inputSchema, { view: "cron", javascript: "alert(1)" })
-    === "arguments.javascript:unknown_property"
-  && validateToolArguments(BOT_TOOLS[4].inputSchema, { refs: [] }) === "arguments.refs:too_few_items");
-check("Tool Schema:complete/block 缺 expected_run_id 必须在执行前拒绝",
-  validateToolArguments(BOT_TOOLS.find((tool) => tool.id === "board.complete")!.inputSchema,
-    { board: "one-creator", task_id: "312", result: "done" }) === "arguments.expected_run_id:required"
-  && validateToolArguments(BOT_TOOLS.find((tool) => tool.id === "board.block")!.inputSchema,
-    { board: "one-creator", task_id: "312", reason: "blocked" }) === "arguments.expected_run_id:required");
-{
-  const { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } = await import("./bot/input.js");
-  check("BotRun HTTP 输入:对象 question、额外 Observation 字段和未知 decision fail-closed",
-    !acceptBotRunCreate({ question: { text: "伪装" } }, 500).ok
-    && !acceptBotObservation({ call_id: "call-1", state: "succeeded", observation: "ok", extra: true }).ok
-    && !acceptBotDecision({ call_id: "call-1", decision: "later" }).ok);
-}
-{
-  const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
-  const { executeBotTool } = await import("./bot/router.js");
-  const result = await executeBotTool(
-    BOT_TOOLS.find((tool) => tool.id === "infra.manage")!,
-    { call_id: "infra-call", id: "infra.manage", arguments: {
-      infra_ref: "infra:core-host", verbatim: "更新恢复声明",
-    } },
-    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
-    { callBrain: async (tool, args) => { calls.push({ tool, args }); return { ok: true }; } },
-  );
-  const called = calls[0];
-  check("Tool Router:typed Infra ref 归一化为 profile scope 与单前缀 Receipt",
-    called?.tool === "profile_ask"
-    && (called.args.scope as { infra?: string }).infra === "core-host"
-    && result.state === "succeeded"
-    && (result.receipt as { target?: string }).target === "infra://core-host");
-
-  const contextResult = await executeBotTool(
-    BOT_TOOLS.find((tool) => tool.id === "context.read")!,
-    { call_id: "context-call", id: "context.read", arguments: { refs: ["memory://one-creator"] } },
-    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
-    { callBrain: async () => ({ ok: true, items: [
-      { ref: "memory://one-creator", content: "private body" },
-      { ref: "artifact://missing", error: "not_found" },
-    ] }) },
-  );
-  const contextRecord = answerRecord("bot-context", {
-    answer: "结论", jumps: [], tool_refs: contextResult.state === "succeeded" ? contextResult.refs : [],
-  }, snap.generated_at);
-  check("Tool Router:正文只贡献成功 authority ref，Record 不复制 body/失败 ref",
-    contextResult.state === "succeeded"
-    && JSON.stringify(contextResult.refs) === JSON.stringify(["memory://one-creator"])
-    && contextRecord.evidence_refs.includes("memory://one-creator")
-    && !JSON.stringify(contextRecord).includes("private body")
-    && !JSON.stringify(contextRecord).includes("artifact://missing"));
-
-  const graph = snap.board_graphs?.[0];
-  const guardedCard = graph?.cards.find((card) => card.run_id != null);
-  let staleCalls = 0;
-  let staleInvalidations = 0;
-  const stale = await executeBotTool(
-    BOT_TOOLS.find((tool) => tool.id === "board.complete")!,
-    { call_id: "board-stale", id: "board.complete", arguments: {
-      board: graph?.board, task_id: guardedCard?.id, result: "done",
-      expected_run_id: guardedCard?.run_id,
-    } },
-    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
-    {
-      callBrain: async () => { staleCalls += 1; return { ok: false, stale: true }; },
-      onMutation: () => { staleInvalidations += 1; },
-    },
-  );
-  check("Tool Router:stale 原样失败、只调一次且不自动重试",
-    staleCalls === 1 && staleInvalidations === 1 && stale.state === "failed"
-    && stale.error === "stale_run"
-    && (stale.content as { stale?: boolean })?.stale === true);
-
-  let partnerBoardCalls = 0;
-  const deniedBoard = await executeBotTool(
-    BOT_TOOLS.find((tool) => tool.id === "board.comment")!,
-    { call_id: "board-partner", id: "board.comment", arguments: {
-      board: graph?.board, task_id: guardedCard?.id, body: "probe",
-    } },
-    { principal: { kind: "partner", id: "partner", projects: ["one-creator"] }, snapshot: snap },
-    { callBrain: async () => { partnerBoardCalls += 1; return { ok: true }; } },
-  );
-  check("Tool Router:Partner 伪造 board 调用也在上游前拒绝",
-    deniedBoard.state === "failed" && deniedBoard.error === "not_allowed" && partnerBoardCalls === 0);
-
-  let hiddenBoardCalls = 0;
-  const hiddenBoard = await executeBotTool(
-    BOT_TOOLS.find((tool) => tool.id === "board.cancel")!,
-    { call_id: "board-hidden", id: "board.cancel", arguments: {
-      board: "other", task_id: guardedCard?.id,
-    } },
-    { principal: { kind: "founder", id: "founder" }, snapshot: snap },
-    { callBrain: async () => { hiddenBoardCalls += 1; return { ok: true }; } },
-  );
-  check("Tool Router:不在 scoped graph 的 Card 不形成存在性 oracle",
-    hiddenBoard.state === "failed" && hiddenBoard.error === "card_not_in_scoped_snapshot"
-    && hiddenBoardCalls === 0);
-}
+// ── Tool Manifest / 浮窗零写权限 / Tool Schema / Tool Router 已随 ADR 0088 退役 ──────
+// 这四组测的都是 **Panel 本地 Function Calling 循环**的零件:按轮编译 manifest、
+// 按 surface(rail/act)构造式收窄写工具、JSON Schema fail-closed、tool call 路由。
+// 编排器整体删除后它们没有被测对象了。
+//
+// ★ 它们守的那些**不变量**并没有消失,只是换了守的地方:
+//   · 「浮窗零写权限」→ ADR 0088 规则②(bot 永不执行业务声明写)结构性接管,
+//     且 ChatRail 已删除,浮窗这个面本身不存在了;
+//   · 「出口只能是既有 L0 写能力」→ 上面『行动面 L1』那组 + `actions/registry.ts`
+//     的模块加载期断言;
+//   · 「不形成存在性 oracle」「typed ref 归一化」→ 归私域权威侧
+//     (`brain-mcp` 的 board/infra 工具自己校验,那才是绕不过去的一层)。
 
 // P6 partner projection: authorization is server-side construction, never frontend hiding.
 {
@@ -971,37 +843,20 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   check("兜底消毒:保留末两段(别把信号也消毒掉)", cleaned.includes("hermes-home/memories"));
 }
 
-// ───────────────────────── bot 层 ─────────────────────────
-// 上下文编译:送进 LLM 的那段文本是**这台公网机唯一主动外发的内容**,
-// 它的安全边界必须自己被测,不能只靠"快照本来就干净"这个上游假设。
-const ctx = contextFor(snap);
-check("bot 上下文不含私域绝对路径", !/\/home\/[a-z-]+\/|C:\\\\Users\\\\/.test(ctx));
-check("bot 上下文不含疑似凭据", !/(api[_-]?key|bearer\s+\S{8,}|sk-[a-z0-9-]{16,})/i.test(ctx));
-check("bot 上下文覆盖工作项与四频道", ["# 焦点", "# 现在需要你", "# 工作项", "# 项目", "# 团队", "# 基础设施"].every((h) => ctx.includes(h)));
-
-// 跳转不许凭空发明:模型说了个快照里没有的 URL,就不能变成可点的按钮。
-check("跳转不采纳发明的 URL", jumpsFor(snap, "详见 https://evil.example.com/pwn 与 /bogus-path").length === 0);
-const realRef = snap.messages[0]?.evidence_ref;
-if (realRef) {
-  check("跳转能认出快照里真实存在的引用", jumpsFor(snap, `请看 ${realRef.href}`).some((r) => r.href === realRef.href));
-}
-check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m) => m.evidence_ref.href).join(" ")).length <= 6);
+// ── bot 层已随 ADR 0088 整体退役 ────────────────────────────────────────────
+// 这里原有约 300 行,测的是 **Panel 自持的 Function Calling 循环**:上下文编译消毒、
+// jumps 采纳、provider stub、BotRun 状态机、工具 manifest 收窄、schema 校验、模型配额。
+// 那套东西整体删除后,它们不是「暂时注释掉」,是**没有被测对象了**。
+//
+// 中继那条路的契约测在私域:`brain-mcp/tests/selftest_agent_relay.py`(52 项,
+// 含跨语言闭集对齐);浏览器那一跳由 `web/e2e` 覆盖。
+//
+// ★ 刻意**保留**在下面的:登录会话/节流(与 bot 无关的准入面)、Records 写链的
+//   持久化与重试凭证(业务回执,不随 bot 走)、consult 早失败闸、intent MCP wrapper。
 
 // Records 写链:业务回执只编成 metadata,索引失败不能反写业务成功,只能给可验证的重试凭证。
 {
   const secret = Buffer.alloc(32, 7);
-  const answer = answerRecord(
-    "bot-001",
-    { answer: "结论", jumps: [], semantic_refs: goalBundle.refs.filter((ref) => ref.id === "concept.goal.goal") },
-    snap.generated_at,
-    { view: "projects", selection: "one-creator" },
-    "2026-07-28T10:00:00+08:00",
-  );
-  check("Records:BotRun 回答只存快照、语义证据与上下文引用",
-    answer.target_refs[0] === "cockpit://projects/one-creator"
-    && answer.evidence_refs.includes(`snapshot://${snap.generated_at}`)
-    && answer.evidence_refs.includes("semantic://concept.goal.goal")
-    && !("body" in answer));
   const mutation = intentRecord(
     { id: "it-1", target: "goal", op: "upsert", slug: "north-star", scope: "project", content: "why",
       title: null, category: null, division: null, area: "venture", submitted_at: "2026-07-28T10:01:00+08:00" },
@@ -1031,26 +886,6 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   );
   check("Records:memory 回执保留原 Run receipt 证据",
     linkedMemory.evidence_refs.includes("records://run:one-creator:17"));
-}
-
-// 配额闸:用假时钟测,不靠 sleep —— 靠等的测试最后都会被人删掉。
-{
-  const q = createBotQuota({ perIdentityPerMinute: 2, globalPerDay: 3 });
-  const t0 = 1_000_000;
-  check("配额:额度内放行", q.take("a", t0).ok && q.take("a", t0 + 1).ok);
-
-  const third = q.take("a", t0 + 2);
-  check("配额:超每分钟即拒", !third.ok && third.ok === false && third.scope === "identity");
-  check("配额:拒时给出 retry_after", third.ok === false && third.retryAfterSec > 0 && third.retryAfterSec <= 60);
-
-  // 关键:被拒的请求**不许**消耗全局日额度,否则限流器自己成了额度放大器。
-  check("配额:被拒不吃全局额度", q.take("b", t0 + 3).ok);
-
-  const exhausted = q.take("c", t0 + 4);
-  check("配额:全局日闸兜底", !exhausted.ok && exhausted.ok === false && exhausted.scope === "global");
-  check("配额:换身份也绕不过全局闸", q.take("d", t0 + 5).ok === false);
-  check("配额:跨分钟窗口恢复", q.take("a", t0 + 61_000).ok === false); // 全局仍满 → 仍拒,证明两道闸独立
-  check("配额:跨日窗口恢复", q.take("a", t0 + 86_400_001).ok === true);
 }
 
 // 登录会话:签名/过期/篡改/节流。这些分支在浏览器里手点是测不出来的 ——
@@ -1104,162 +939,6 @@ check("跳转数量有上限(不淹带宽)", jumpsFor(snap, snap.messages.map((m
   th.fail("ip-c", t1);
   th.reset("ip-c");
   check("节流:登录成功即清零", th.blockedFor("ip-c", t1 + 1) === 0);
-}
-
-// Native Function Calling 全链路:本地 stub 顶替 LLM,不需要真实凭据。
-{
-  const seen: { auth?: string; body?: Record<string, unknown> } = {};
-  let reply = "先看 critical 那条,证据在快照里。";
-  let providerUsage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | undefined = {
-    prompt_tokens: 321, completion_tokens: 23, total_tokens: 344,
-  };
-  let toolReply: { name: string; arguments: string } | undefined;
-
-  const stub = createServer((req, res) => {
-    let raw = "";
-    req.on("data", (c) => (raw += c));
-    req.on("end", () => {
-      seen.auth = req.headers.authorization;
-      seen.body = JSON.parse(raw) as Record<string, unknown>;
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({
-        choices: [{ message: toolReply
-          ? { content: null, tool_calls: [{ id: "call-1", type: "function", function: toolReply }] }
-          : { content: reply } }],
-        ...(providerUsage ? { usage: providerUsage } : {}),
-      }));
-    });
-  });
-
-  await new Promise<void>((r) => stub.listen(0, "127.0.0.1", r));
-  const port = (stub.address() as AddressInfo).port;
-
-  const saved = { baseUrl: config.llm.baseUrl, apiKey: config.llm.apiKey };
-  config.llm.baseUrl = `http://127.0.0.1:${port}/v1`;
-  config.llm.apiKey = "stub-key-not-a-real-credential";
-
-  try {
-    const textResult = await completeChat({
-      messages: [{ role: "system", content: "只基于输入回答" }, { role: "user", content: "现在最该处理什么?" }],
-      maxTokens: config.llm.maxAnswerTokens,
-    });
-    check("provider:返回非空文本", textResult.type === "message" && textResult.content === reply);
-    check("provider:带上 Bearer 凭据", seen.auth === "Bearer stub-key-not-a-real-credential");
-    check("provider:设了 max_tokens(成本闸)", seen.body?.max_tokens === config.llm.maxAnswerTokens);
-    check("provider:不开流式", seen.body?.stream === false);
-    check("provider:优先使用供应商 token usage",
-      textResult.usage.source === "provider" && textResult.usage.total_tokens === 344);
-
-    providerUsage = undefined;
-    reply = "估算 usage 的回答";
-    const estimated = await completeChat({ messages: [{ role: "user", content: "估算这次 token" }], maxTokens: 100 });
-    check("provider:不回 usage 时明确标 estimated",
-      estimated.usage.source === "estimated" && estimated.usage.total_tokens > 0);
-
-    toolReply = { name: "oc_ui_navigate", arguments: '{"view":"cron"}' };
-    const toolResult = await completeChat({
-      messages: [{ role: "system", content: "选择一个页面工具" }, { role: "user", content: "带我去定时" }],
-      tools: [BOT_TOOLS[0]],
-      maxTokens: 200,
-    });
-    check("provider:发送原生 tools + tool_choice",
-      Array.isArray(seen.body?.tools) && seen.body?.tool_choice === "auto");
-    check("provider:tool_calls 映射回内部稳定 ID 与对象参数",
-      toolResult.type === "tool_calls"
-      && toolResult.calls[0]?.id === "ui.navigate"
-      && toolResult.calls[0]?.arguments.view === "cron");
-
-    const runStore = new BotRunStore();
-    const orchestrator = new BotOrchestrator(runStore, {
-      callBrain: async () => { throw new Error("UI-only run must not call Brain"); },
-    });
-    const founder = { kind: "founder" as const, id: "founder" };
-    const uiRun = await orchestrator.create({
-      question: "带我去定时",
-      context: { view: "home" },
-      intent: "ask",
-    }, founder, snap, founderSemantic);
-    check("BotRun:UI tool call 后停在 awaiting_observation 且 Effect 不在 Panel 假执行",
-      uiRun.state === "awaiting_observation"
-      && uiRun.pending?.call.id === "ui.navigate"
-      && uiRun.pending.call.arguments.view === "cron");
-    toolReply = undefined;
-    reply = "已经根据页面 observation 完成导航。";
-    const observed = await orchestrator.observe(uiRun.id, founder, {
-      call_id: uiRun.pending!.call.call_id,
-      state: "succeeded",
-      observation: "已进入 cron",
-    });
-    check("BotRun:Observation 回灌后模型产最终回答",
-      observed?.state === "succeeded" && observed.answer?.text === reply);
-
-    toolReply = { name: "oc_declaration_upsert", arguments: '{"target":"goal","slug":"g","content":"why"}' };
-    const writeRun = await orchestrator.create({
-      question: "更新目标 g",
-      context: { view: "goals" },
-      intent: "change",
-      // 写工具只在行动面拿得到(action-plane §6);浮窗那一档见上面的零写权限断言。
-      surface: "act",
-    }, founder, snap, founderSemantic);
-    check("BotRun:preview 写工具停在人 decision 边界",
-      writeRun.state === "awaiting_decision" && writeRun.pending?.call.id === "declaration.upsert");
-
-    // 同一个请求换成浮窗:模型即使"想"调写工具,manifest 里也根本没有它 → 不可能停在写边界。
-    toolReply = { name: "oc_declaration_upsert", arguments: '{"target":"goal","slug":"g","content":"why"}' };
-    const railWriteRun = await orchestrator.create({
-      question: "更新目标 g",
-      context: { view: "goals" },
-      intent: "change",
-      surface: "rail",
-    }, founder, snap, founderSemantic);
-    check("BotRun:浮窗里同一请求拿不到写工具,不会走到 decision 边界",
-      railWriteRun.pending?.call.id !== "declaration.upsert");
-    toolReply = { name: "oc_declaration_upsert", arguments: '{"target":"goal","slug":"g","content":"why"}' };
-    toolReply = undefined;
-    reply = "已按你的决定取消，没有写入。";
-    const rejected = await orchestrator.decide(writeRun.id, founder, {
-      call_id: writeRun.pending!.call.call_id,
-      decision: "reject",
-    });
-    check("BotRun:拒绝写入后把真实结果回灌模型",
-      rejected?.state === "succeeded" && rejected.answer?.text === reply);
-    orchestrator.compact(writeRun.id, founder);
-    const compacted = runStore.get(writeRun.id, "founder:founder");
-    check("BotRun:终态清除正文、快照、Manifest 与 provider messages",
-      compacted != null
-      && compacted.snapshot === undefined
-      && compacted.semantic === undefined
-      && compacted.tools === undefined
-      && compacted.messages === undefined);
-    check("BotRun:TTL sweep 清理终态短期状态",
-      runStore.sweep(Date.parse(rejected!.expires_at) + 1) >= 1
-      && orchestrator.get(writeRun.id, founder) === null);
-    toolReply = undefined;
-
-    reply = "   ";
-    let threw = false;
-    try {
-      await completeChat({ messages: [{ role: "user", content: "再问一次" }], maxTokens: 100 });
-    } catch {
-      threw = true;
-    }
-    check("provider:空答案要报错而非静默返回空", threw);
-
-    config.llm.apiKey = "";
-    let noKeyThrew = false;
-    try {
-      await completeChat({ messages: [{ role: "user", content: "没配 key呢" }], maxTokens: 100 });
-    } catch {
-      noKeyThrew = true;
-    }
-    check("provider:未配 key 时明确失败", noKeyThrew);
-  } finally {
-    config.llm.baseUrl = saved.baseUrl;
-    config.llm.apiKey = saved.apiKey;
-    // 必须等它真的关掉再往下走:句柄还在关闭中就 process.exit,libuv 会直接断言崩溃
-    // (实测 Windows 上 `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`)。
-    await new Promise<void>((r) => stub.close(() => r()));
-  }
 }
 
 check("consult 早失败闸自检", consultSelftest());
@@ -1334,12 +1013,9 @@ check("consult 早失败闸自检", consultSelftest());
   else process.env[K] = saved;
 }
 
-// 不变量:这几个值一旦为 0 / 空,bot 就是个只会拒绝的壳子
-check("config:问题上限 > 0", config.llm.maxQuestionChars > 0);
-check("config:答案上限 > 0", config.llm.maxAnswerTokens > 0);
-check("config:ask 配额 > 0",
-  config.llm.quota.perIdentityPerMinute > 0 && config.llm.quota.globalPerDay > 0);
-check("config:LLM baseUrl/model 非空", config.llm.baseUrl !== "" && config.llm.model !== "");
+// 不变量:入口长度上限一旦为 0,中继就是个只会拒绝的壳子。
+// (ADR 0088:baseUrl/model/apiKey/配额/答案上限五项随本地编排器删除 —— panel 不再有 LLM。)
+check("config:入口长度上限 > 0", config.input.maxInputChars > 0);
 
 console.log(
   `projection smoke: ${passed} 过 · ${failures.length} 败` + (failures.length ? `\n  败:${failures.join("\n  败:")}` : ""),

@@ -3,7 +3,6 @@ import { CircleAlert, Loader2, Zap } from "lucide-react";
 import { DomainHeading } from "./DomainBits";
 import { EmptyState } from "./States";
 import { RefLink } from "./RefLink";
-import { ActionConversation } from "./ActionConversation";
 import { AgentChat } from "./AgentChat";
 import { SessionList } from "./SessionList";
 import { useToast } from "../toast";
@@ -11,7 +10,6 @@ import { ApiError, captureNote, fetchActionFlows } from "../api";
 import { useParam } from "../url";
 import type { ActionFlowDescriptor } from "../../../contract/action-flow";
 import type { SemanticDomain } from "../../../contract/semantic";
-import type { UiActionCall, UiActionResult } from "../../../contract/ui-action";
 import type { NoteCaptureResult } from "../../../contract/notebook";
 import type { NavKey } from "../nav";
 
@@ -62,7 +60,6 @@ export function ActionDomain({
   selection,
   partner = false,
   onLaunchProject,
-  onUiAction,
 }: {
   /** 当前视野 —— 只影响排序(亲和视图置顶),不影响可见性。 */
   view: NavKey;
@@ -71,12 +68,11 @@ export function ActionDomain({
   partner?: boolean;
   /** 「新建项目」复用既有创建器 —— 写路已经存在,行动只是给它一个入口。 */
   onLaunchProject?: () => void;
-  /** 对话里出现 `ui.*` 页面动作时执行它。缺了 pending effect 会变成死按钮,所以由 Shell 必传。 */
-  onUiAction?: (call: UiActionCall) => Promise<UiActionResult>;
+  // 注:`onUiAction` 随 `ActionConversation` 一并移除 —— 本地编排器没了,
+  // 这个面里不再有"对话里冒出一个 ui.* 动作"这回事(ADR 0088)。
 }) {
   const [flows, setFlows] = useState<ActionFlowDescriptor[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [hermesReady, setHermesReady] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   /**
    * 升舱种子(action-plane §6)—— 浮窗里那句话被原样带过来。
@@ -91,7 +87,7 @@ export function ActionDomain({
    * 或者由人显式点左栏的 +。
    */
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [sessionReload, setSessionReload] = useState(0);
+  const sessionReload = 0;   // 会话列表刷新令牌:本地编排器删除后没有"刚记了一轮"的回调源了(ADR 0088)
 
   useEffect(() => {
     let alive = true;
@@ -99,7 +95,6 @@ export function ActionDomain({
       .then((res) => {
         if (!alive) return;
         setFlows(res.flows);
-        setHermesReady(res.hermes_runtime_available);
         setFailed(false);
       })
       .catch(() => {
@@ -179,14 +174,16 @@ export function ActionDomain({
                 {DOMAIN_LABEL[domain]}
               </span>
               {items.map((flow) => {
-                const blocked = flow.runtime === "hermes" && !hermesReady;
+                // 注:此前这里按 `hermes_runtime_available` 把后台档整个置灰。
+                // ADR 0088 之后不这么做了 —— **可达性不该由一个静态标志预判**:
+                // 中继失败时 AgentChat 会按四分档明说是哪一种(没配/key 空/不可达/run 失败),
+                // 那比一个灰按钮信息量大得多,也不会在后台其实活着时把人挡在外面。
                 return (
                   <button
                     key={flow.id}
                     type="button"
                     className="oc-act-item"
                     aria-pressed={activeId === flow.id}
-                    aria-disabled={blocked || undefined}
                     onClick={() => setActiveId(flow.id === activeId ? null : flow.id)}
                     title={flow.when}
                   >
@@ -254,23 +251,21 @@ export function ActionDomain({
             />
           )}
 
+          {/*
+            零模型档(`runtime: "panel"`,ADR 0088 里叫 deterministic):
+            **不聊天,直接给表**。§3.2① 说得很清楚 —— area/category/关联 goal 都该是
+            预填下拉,不是让你打字;问题数量就是这个面的摩擦。
+            此前这里挂的是 `ActionConversation`(走 panel 本地编排器),随 ADR 0088 删除。
+          */}
           {active && !active.direct_commit && active.runtime === "panel" && (
-            <div className="grid gap-2">
-              <ActionConversation
-                flow={active}
-                view={view}
-                selection={selection}
-                seed={seed}
-                onSeedConsumed={() => setSeed("")}
-                onUiAction={onUiAction}
-                sessionId={sessionId}
-                onSessionStarted={setSessionId}
-                onTurnRecorded={() => setSessionReload((n) => n + 1)}
-              />
-              {/*
-                「新建项目」的写路**已经存在**,引导壳只是让它更好用 ——
-                所以直达创建器这条捷径保留:不逼人为了填一张已知的表先聊一轮。
-              */}
+            <div className="oc-act-card">
+              <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
+              <span className="text-xs" style={{ color: "var(--muted)" }}>
+                {active.when}
+              </span>
+              <span className="text-xs" style={{ color: "var(--muted)" }}>
+                这一档**零模型** —— 该填的字段都能从当前快照预填,不必先聊一轮。
+              </span>
               {active.id === "project.create" && (
                 <div className="flex justify-end">
                   <button
@@ -279,27 +274,31 @@ export function ActionDomain({
                     disabled={partner || !onLaunchProject}
                     onClick={() => onLaunchProject?.()}
                   >
-                    跳过引导 · 直接打开创建器
+                    打开创建器
                   </button>
                 </div>
               )}
+              <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+                出口:{active.commits.join(" / ")}
+              </span>
             </div>
           )}
 
+          {/*
+            后台档(`runtime: "hermes"`,ADR 0088 里叫 agent):行动自带的 `prompt`
+            当开场白送进**同一个** AgentChat —— 不为行动另开一套会话实现。
+            Gateway 不可达时由 AgentChat 自己明说不可达(relayError 四分档),
+            这里不再放一块写死的"未接入"占位。
+          */}
           {active && active.runtime === "hermes" && (
             <div className="oc-act-card">
               <strong style={{ color: "var(--ink)" }}>{active.label}</strong>
               <span className="text-xs" style={{ color: "var(--muted)" }}>
-                这个行动要多轮追问、查历史结论、对照配额 —— 需要后台运行时(Hermes Gateway)。
+                {active.when}
               </span>
-              <EmptyState
-                icon={CircleAlert}
-                tone="bad"
-                title="后台运行时未接入"
-                hint="不可达就说不可达 —— 这里不会用本地小模型硬编一个答案冒充深答。"
-              />
+              <AgentChat flow={active} context={{ view, selection }} />
               <span className="text-[11px]" style={{ color: "var(--muted)" }}>
-                出口:{active.commits.join(" / ")}
+                出口:{active.commits.join(" / ")}(落盘仍回确认门)
               </span>
             </div>
           )}

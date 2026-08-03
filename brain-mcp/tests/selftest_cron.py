@@ -132,11 +132,11 @@ check("snippet:按 limit 截断", len(cron_tools.snippet("## Response\n" + "x" *
 # 而看不见的自动化比看得见的危险。按需读正文的先例是 `kanban_card`。
 # 拆成两条断言,免得下次有人整组 `| CRON_INTENTS` 把写面顺手带进去。
 check("cron 写面不进 Bot 面(LLM 不得创建/改/触发定时 prompt)",
-      set(P.CRON_WRITE).isdisjoint(P.BOT_SURFACE),
-      str(sorted(set(P.CRON_WRITE) & set(P.BOT_SURFACE))))
+      set(P.CRON_WRITE).isdisjoint(P.PANEL_SURFACE),
+      str(sorted(set(P.CRON_WRITE) & set(P.PANEL_SURFACE))))
 check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
-      set(P.CRON_READ) <= set(P.BOT_SURFACE),
-      str(sorted(set(P.CRON_READ) - set(P.BOT_SURFACE))))
+      set(P.CRON_READ) <= set(P.PANEL_SURFACE),
+      str(sorted(set(P.CRON_READ) - set(P.PANEL_SURFACE))))
 check("cron 一个工具都不进手面(ADR 0011 失明)",
       set(P.CRON_INTENTS).isdisjoint(P.HAND_SURFACE))
 check("cron 全在座舱面", set(P.CRON_INTENTS) <= set(P.COCKPIT_SURFACE))

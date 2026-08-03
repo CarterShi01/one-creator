@@ -48,7 +48,7 @@ def main():
     SESSIONS = set(P.SESSIONS)
     CRON = set(P.CRON_INTENTS)
     AGENT = set(P.AGENT_INTENTS)
-    BOT = set(P.BOT_SURFACE)
+    BOT = set(P.PANEL_SURFACE)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
     HAND_WI = set(P.HAND_WORKITEM_INTENTS)
@@ -61,24 +61,36 @@ def main():
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list"})
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
-    # 2026-08-03:17 → 27。三组各 +N 见 gate/persona.py 的理由段:
-    #   +3 WorkItem 读/验收(get/list/accept)· +3 看板放行(unblock/reassign/priority)
-    #   · +4 cron 只读(get/runs/run_output/status)。
-    # 负例集是这条断言的重心 —— 它钉的是**没被放行的那些**,别只更新计数就算改完。
-    check("BOT_SURFACE 恰好 27(WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写)",
-            len(BOT) == 27
-            and {"context_read", "profile_ask", "memory_write", "record_append",
+    # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
+    # 从「panel 里那个 LLM 本轮最多能调什么」变成「一个被攻陷的 panel **进程**能调什么」。
+    #   +7 AGENT_INTENTS · +5 SESSIONS —— panel 一直在调它们,却从来不在面里,
+    #      于是 server.py 的 `& _surface` 恒不成立、工具**根本没注册**(会话与中继都是哑的)。
+    #   −3 `profile_ask` / `context_read` / `recall_notebook` —— 它们当年只为喂 LLM 的
+    #      function manifest;panel 的确定性路由一个都不调,留着白扩爆炸半径。
+    # 负例集仍是这条断言的重心 —— 它钉的是**没被放行的那些**,别只更新计数就算改完。
+    check("PANEL_SURFACE 恰好 36(声明写 + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记写 + 会话 + 中继)",
+            len(BOT) == 36
+            and {"memory_write", "record_append",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
                   "kanban_unblock", "kanban_reassign", "kanban_priority",
                   "kanban_subgraph", "kanban_card",
                   "cron_get", "cron_runs", "cron_run_output", "cron_status",
-                  "recall_notebook", "notebook_capture"} <= BOT
+                  "notebook_capture"} <= BOT
                 and not BOT & {"work_next", "record_list", "kanban_sweep", "kanban_claim",
                                "workitem_update", "workitem_cancel",
+                               # ★ 这三个是 ADR 0088 新划出去的:纯 LLM 时代的遗留
+                               "profile_ask", "context_read", "recall_notebook",
                                "cron_create", "cron_update", "cron_delete",
                                "cron_pause", "cron_resume", "cron_run_now"},
             str(sorted(BOT)))
+    # ★ 正向断言 —— 这条本来就该有,少了它才让"中继工具没注册"这个 bug 活了下来。
+    #   `server.py` 用 `AGENT_INTENTS & _surface` 决定注册与否:面里没有 = 静默不注册,
+    #   panel 调用时才 tool-not-found。**必须从面这一侧断言它在。**
+    check("中继七件必须在 PANEL_SURFACE 里(否则 panel→brain 那一跳结构上跑不通)",
+          AGENT <= BOT, str(sorted(AGENT - BOT)))
+    check("会话五件必须在 PANEL_SURFACE 里(panel 是会话索引的唯一客户端)",
+          SESSIONS <= BOT, str(sorted(SESSIONS - BOT)))
     # ★ ADR 0084:手面按【intake vs 变更】切,不再是「Hand 零 WorkItem 工具」。
     # 旧断言 `WORKITEM.isdisjoint(HAND)` 已作废 —— 但**绝不能只删不补**:
     # 下面这条是新的失明红线,少了它,以后谁顺手把 accept/cancel 加进手面就没有任何东西会拦。
@@ -118,11 +130,13 @@ def main():
     check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
           set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
     check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
-    # ★ agent 中继:**整面**不进 Bot 面,读也不给。与 cron(只读已放行)刻意不同 ——
-    # 它能起一个有 shell 权限的后台 run,拿到 run_id 就能顺着 approve。
-    check("agent 中继整面 cockpit-only:Bot 面 / 手面一个都不进",
-          AGENT.isdisjoint(BOT) and AGENT.isdisjoint(HAND) and AGENT <= COCK,
-          str(sorted(AGENT & (BOT | HAND))))
+    # ★ agent 中继(ADR 0088 改):**手面仍一个不给**(ADR 0011 失明红线不动),
+    #   但 panel 面必须**全给** —— 中继是座舱唯一的问答/执行通道,少一件就整条哑掉。
+    #   旧断言写的是 `AGENT.isdisjoint(BOT)`,那条的主语是"panel 里的 LLM";
+    #   LLM 已随 ADR 0088 删除,而那条断言反过来把真正需要它的 panel 进程也挡住了。
+    check("agent 中继:手面一个不进(失明红线),但 panel 面全给(中继是唯一通道)",
+          AGENT.isdisjoint(HAND) and AGENT <= COCK and AGENT <= BOT,
+          str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041;

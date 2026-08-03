@@ -22,12 +22,6 @@ import type {
   AgentRun,
   AgentRunStartRequest,
 } from "../../contract/agent";
-import type {
-  BotRunCreateRequest,
-  BotRunDecisionRequest,
-  BotRunObservationRequest,
-  BotRunView,
-} from "../../contract/bot-run";
 import { ACTION_FLOW_CATALOG, type ActionFlowDescriptor } from "../../contract/action-flow";
 import type { NoteCaptureRequest, NoteCaptureResult } from "../../contract/notebook";
 import type { SessionAnchor, SessionDetail, SessionGroup } from "../../contract/session";
@@ -225,29 +219,8 @@ export function agentEventsUrl(runId: string, cursor: string | null): string {
   return `${BASE}/api/agent/runs/${encodeURIComponent(runId)}/events${query}`;
 }
 
-export function createBotRun(request: BotRunCreateRequest): Promise<BotRunView> {
-  return call<BotRunView>("/api/bot/runs", { method: "POST", body: JSON.stringify(request) });
-}
-
-export function fetchBotRun(id: string): Promise<BotRunView> {
-  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}`);
-}
-
-export function observeBotRun(id: string, observation: BotRunObservationRequest): Promise<BotRunView> {
-  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}/observations`, {
-    method: "POST", body: JSON.stringify(observation),
-  });
-}
-
-export function decideBotRun(id: string, decision: BotRunDecisionRequest): Promise<BotRunView> {
-  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}/decisions`, {
-    method: "POST", body: JSON.stringify(decision),
-  });
-}
-
-export function cancelBotRun(id: string): Promise<BotRunView> {
-  return call<BotRunView>(`/api/bot/runs/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
+// `/api/bot/runs*` 的五个客户端函数随 ADR 0088 删除 —— 那条路整条不存在了。
+// 座舱与后台之间只剩 `/api/agent/*`(上面 `agentEventsUrl` 那一条链路)。
 
 export function createWorkItem(draft: WorkItemCreateRequest): Promise<WorkItemCreateResponse> {
   return call<WorkItemCreateResponse>("/api/work-items", {

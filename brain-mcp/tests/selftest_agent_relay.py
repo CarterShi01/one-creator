@@ -239,9 +239,11 @@ check("shape_run 是构造式白名单(未 pick 的字段出不去)",
 
 # ── 7. 面归属 ────────────────────────────────────────────────────────────────
 AGENT = set(P.AGENT_INTENTS)
-check("agent 面**整面**不进 Bot(读也不给:拿到 run_id 就能顺着 approve)",
-      AGENT.isdisjoint(P.BOT_SURFACE))
-check("agent 面不进手面(ADR 0011 失明)", AGENT.isdisjoint(P.HAND_SURFACE))
+# ADR 0088:旧断言是 `AGENT.isdisjoint(PANEL_SURFACE)`(主语=panel 里的 LLM)。
+# LLM 删除后那条反而挡住了真正需要它的 panel 进程 —— 于是**方向反过来**:必须全在。
+check("★ agent 面全在 panel 面(少一件,panel→brain 那一跳就静默哑掉)",
+      AGENT <= set(P.PANEL_SURFACE), str(sorted(AGENT - set(P.PANEL_SURFACE))))
+check("agent 面不进手面(ADR 0011 失明,这条红线不动)", AGENT.isdisjoint(P.HAND_SURFACE))
 check("agent 面全在座舱面", AGENT <= set(P.COCKPIT_SURFACE))
 check("agent 面恰好 7 个工具", len(AGENT) == 7, str(sorted(AGENT)))
 

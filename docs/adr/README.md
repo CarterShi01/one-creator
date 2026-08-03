@@ -81,7 +81,7 @@
 | [0076](0076-area-goal-two-horizons-content-domains-gap-cards.md) | 领域层:Area 与 Goal 拆成两个海拔 · 七内容域各带一等对象 · 频道内部是 gap 卡片 · 概念层收口成 canon | ✅ accepted | 2026-07-27 | founder, architect |  |
 | [0077](0077-a2a-task-plane-peer-agents-brain-mcp-control-kernel.md) | Task Plane:A2A Task 为标准工作对象 · Brain MCP 承载控制入口 · Hermes 从永久主脑拆成平级 Agent/可选协调者/Kanban backend | ↩️ superseded | 2026-07-28 | founder, architect | → 0081 |
 | [0078](0078-cockpit-local-semantic-catalog-runtime-context-and-action-registry.md) | Cockpit 本地语义目录：构建时联邦导出 · 运行时正文按权读取 · 动作绑定确定性 Registry | ↩️ superseded | 2026-07-29 | founder, architect | → 0079 |
-| [0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md) | Cockpit Bot 终态：Panel 按轮编译 Function · Brain MCP Bot Surface 裁决 · Semantic 归投影层 | ✅ accepted | 2026-07-29 | founder, architect | 取代 ['0075', '0078'] |
+| [0079](0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md) | Cockpit Bot 终态：Panel 按轮编译 Function · Brain MCP Bot Surface 裁决 · Semantic 归投影层 | ↩️ superseded | 2026-07-29 | founder, architect | → 0088 |
 | [0080](0080-context-plane-first-class-carriers-registry.md) | Context 立为一级模块:承载注册表 carriers.yaml · records 收编为 carrier · 横切面不是第六域 | ✅ accepted | 2026-07-30 | founder, architect |  |
 | [0081](0081-workitem-business-context-hermes-single-task-authority.md) | WorkItem 业务层 + Hermes 单一 Task authority + A2A 按需边界 | ✅ accepted | 2026-07-30 | founder, architect | 取代 0077 |
 | [0082](0082-reach-tiering-open-controlled-uncontrolled-surfaces.md) | 穿透分级 —— 按写入内容可控性定二级系统通道:公网自治面 / 私域可控面 / 私域不可控面;档位挂在面上;UI 不可切协议可切 | ✅ accepted | 2026-07-31 | founder, architect |  |
@@ -90,3 +90,4 @@
 | [0085](0085-context-three-layer-attribution-a2a-mcp-lifecycle.md) | Context 归位三层:A2A 管传 · MCP 管读 · OC 只留「溢出即写下来 + 关单即汇总留长期」;承载注册表退役,context_read 改 MCP Resources | ✅ accepted | 2026-08-01 | founder, architect |  |
 | [0086](0086-context-registry-merge-persistence-tiers.md) | Context 注册表合一:持久度三档(卡内/单期/长期)× archive|curated 取代 direction/lifecycle/plane;carriers.yaml 与 genres.yaml 合并,harvest 闭集从注册表派生 | ✅ accepted | 2026-08-02 | founder, architect |  |
 | [0087](0087-runs-board-sliced-by-workitem.md) | 运行页看板按 WorkItem 切分 —— 修订 ADR 0083 §6 的层次分派 | ✅ accepted | 2026-08-02 | founder |  |
+| [0088](0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md) | 座舱 Bot 终态:退役 Panel 本地编排器 · 唯一入口=行动面单会话面 · 固定对齐 `oc-cockpit` profile · 写权限只在确定性写路 | ✅ accepted | 2026-08-03 | founder, architect | 取代 ['0079'] |

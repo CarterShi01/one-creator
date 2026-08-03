@@ -52,7 +52,18 @@ function ToolRow({ card }: { card: ToolCard }) {
   );
 }
 
-export function AgentChat() {
+export function AgentChat({ flow, context }: {
+  /**
+   * 由某个 L1 行动发起时传它 —— 行动自带的 `prompt` 会作为**本轮开场**送给后台。
+   * 不传 = 自由提问(行动面默认那一档)。
+   *
+   * ★ prompt 来自 `ACTION_FLOW_CATALOG` 这张**构建期闭集**,不是用户可编的字段
+   * (契约 §7.1:能运行时注册行动 = 任意 prompt 注入面)。
+   */
+  flow?: { id: string; label: string; prompt?: string; skill?: string };
+  /** 当前视野/选中对象 —— 白捡的 provenance,让后台知道你在看什么。 */
+  context?: { view?: string; selection?: string };
+} = {}) {
   const { state, busy, start, stop, approve, clarify, say } = useAgentRun();
   const [draft, setDraft] = useState("");
   const [clarifyDraft, setClarifyDraft] = useState("");
@@ -60,11 +71,20 @@ export function AgentChat() {
   const blocked = state.approval != null || state.clarify != null;
   const primary = primaryAction(busy, draft.trim().length > 0, blocked);
 
+  /** 行动的开场白 = flow.prompt + 现场上下文 + 人补的那句话。 */
+  const compose = (text: string): string => {
+    if (!flow?.prompt) return text;
+    const where = context?.view
+      ? `\n\n(当前在「${context.view}」页${context.selection ? `,选中 ${context.selection}` : ""})`
+      : "";
+    return `${flow.prompt}${where}${text ? `\n\n创始人补充:${text}` : ""}`;
+  };
+
   const submit = async (): Promise<void> => {
     const text = draft.trim();
     if (primary === "send") {
       setDraft("");
-      await start(text);
+      await start(compose(text));
     } else if (primary === "steer") {
       // 不打断:后台在下一个工具边界注入这句话。
       setDraft("");

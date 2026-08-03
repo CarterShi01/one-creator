@@ -96,14 +96,19 @@ export type AgentApprovalChoice = (typeof AGENT_APPROVAL_CHOICES)[number];
 export const AGENT_MESSAGE_MODES = ["steer", "queue"] as const;
 export type AgentMessageMode = (typeof AGENT_MESSAGE_MODES)[number];
 
+/**
+ * 起一次后台 run。
+ *
+ * ⚠️ ADR 0088 删掉了 `profile` / `model` / `provider` / `toolsets` ——
+ * 它们曾是浏览器可自由指定的字符串,而 `consult.ts` 的铁律是
+ * 「白名单是**常量**不是参数,绝不让人/模型自由指定 profile」。
+ * 座舱永远只发一个常量 profile(`oc-cockpit`),换身份走构建期闭集的下拉。
+ */
 export interface AgentRunStartRequest {
   message: string;
   session_id?: string;
+  /** 在哪个项目目录里干活 —— 这是**位置**,不是身份,故保留。 */
   workspace?: string;
-  profile?: string;
-  model?: string;
-  provider?: string;
-  toolsets?: string[];
 }
 
 /** SSE 帧。`kind` 让前端一眼分流,不必猜。 */

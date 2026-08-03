@@ -15,7 +15,7 @@
 import json
 import os
 
-from persona import BOT_SURFACE, COCKPIT_SURFACE, HAND_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
+from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
 
 # 座舱角色名(founder 编排控制台;不是 roster 角色)。
 COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
@@ -33,7 +33,7 @@ def surface_for(principal, role):
     role = (role or "").strip().lower()
     principal = (principal or "").strip().lower()
     if role in BOT_ROLES:
-        return BOT_SURFACE if principal in cockpit_principals() else frozenset()
+        return PANEL_SURFACE if principal in cockpit_principals() else frozenset()
     if role in COCKPIT_ROLES:
         return COCKPIT_SURFACE if principal in cockpit_principals() else HAND_SURFACE
     return HAND_SURFACE   # 所有 roster worker 角色:失明手面
@@ -59,7 +59,7 @@ def emit_manifests(out_dir, roster_roles):
     json.dump({"role": "cockpit", "principal_class": "founder", "surface": sorted(COCKPIT_SURFACE), "cockpit": True},
               open(os.path.join(out_dir, "cockpit.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     written.append("cockpit")
-    json.dump({"role": "cockpit-bot", "principal_class": "founder", "surface": sorted(BOT_SURFACE), "cockpit": True},
+    json.dump({"role": "cockpit-bot", "principal_class": "founder", "surface": sorted(PANEL_SURFACE), "cockpit": True},
               open(os.path.join(out_dir, "cockpit-bot.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     written.append("cockpit-bot")
     return written
@@ -90,8 +90,8 @@ def selftest():
         errs.append("座舱缺 team_commit")
     if not {"record_append", "record_list"} <= surface_for("founder", "cockpit"):
         errs.append("座舱缺 Records 能力")
-    if surface_for("founder", "cockpit-bot") != BOT_SURFACE:
-        errs.append("founder+cockpit-bot != BOT_SURFACE")
+    if surface_for("founder", "cockpit-bot") != PANEL_SURFACE:
+        errs.append("founder+cockpit-bot != PANEL_SURFACE")
     # ★ ADR 0083:看板写闭集 + 两个读工具已逐条过判放行给 Bot(私域**可控面**),
     # 故 kanban_complete 从本集移出。但 claim/sweep **永不放行**:
     #   · claim 会与 Hermes dispatcher 抢同一个 run(造出无执行者的 running 卡);
@@ -131,7 +131,7 @@ def selftest():
         errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
     # 放行是**逐条**的,不是整组的:cron 只读进面不等于写面可以跟着进来。
     # 这条正断言把「读放行了、写别顺手跟上」钉死,避免下次有人整组 `| CRON_INTENTS`。
-    if not (BOT_SURFACE & {"cron_get", "cron_runs", "cron_run_output", "cron_status"}) == {
+    if not (PANEL_SURFACE & {"cron_get", "cron_runs", "cron_run_output", "cron_status"}) == {
             "cron_get", "cron_runs", "cron_run_output", "cron_status"}:
         errs.append("cron 只读四件应在 Bot 面(公网否则答不出『定时任务在跑什么』)")
     # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)

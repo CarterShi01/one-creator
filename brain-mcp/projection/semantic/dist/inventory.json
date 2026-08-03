@@ -1,11 +1,11 @@
 {
-  "cockpit_revision": "sha256:b6c377564af1e47d501ee6ea34aac539f4b9c985187aa22ebcead29ead23e3c2",
+  "cockpit_revision": "sha256:43809a77122d61183b3804dc8df5bf3b92f3a2f1ab92fd2b91c797b8414898ca",
   "counts": {
     "brain_tools": 66,
     "cockpit_nav_keys": 12,
     "commands": 4,
     "current_design": 41,
-    "panel_routes": 16,
+    "panel_routes": 15,
     "semantic_cards": 29
   },
   "discovered": {
@@ -152,10 +152,6 @@
       {
         "method": "POST",
         "path": "/api/board/action"
-      },
-      {
-        "method": "POST",
-        "path": "/api/bot/runs"
       },
       {
         "method": "GET",

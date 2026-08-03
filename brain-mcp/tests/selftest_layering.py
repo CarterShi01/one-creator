@@ -46,7 +46,7 @@ import persona as P  # noqa: E402
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
 WORKITEM = set(P.WORKITEM_INTENTS)
-BOT = set(P.BOT_SURFACE)
+BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==21 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 21 and HAND <= INT)
@@ -112,7 +112,9 @@ agent_src = _read("agent_api.py")
 check("AGENT_INTENTS 的每个工具都在 agent_api.py 里真实定义",
       all(("async def %s(" % name) in agent_src for name in AGENT),
       str(sorted(n for n in AGENT if ("async def %s(" % n) not in agent_src)))
-check("agent 面 ∩ Bot 面 == ∅(它能起有 shell 权限的后台 run,读也不给)", AGENT.isdisjoint(BOT))
+# ADR 0088:方向反转。旧断言 `AGENT.isdisjoint(BOT)` 的主语是 panel 里的 LLM;
+# 它没了之后,那条断言的实际效果是让 panel 进程调不到中继(server.py 静默不注册)。
+check("agent 面 ⊆ panel 面(中继是座舱唯一通道,少一件就哑)", AGENT <= BOT, str(sorted(AGENT - BOT)))
 check("agent 面 ∩ 手面 == ∅(ADR 0011 失明)", AGENT.isdisjoint(HAND))
 # 反腐纪律:**只有 gateway_client 发 HTTP**。上游改 `/v1` 路由只修那一处。
 # 判据用 `urllib` 而非 `/v1/` —— 后者在注释/文档串里合法出现,会误报。
@@ -223,7 +225,7 @@ check("kanban_tools.py 仍导出 complete/block/claim/comment/cancel(off-MCP 路
 # ADR 0083 修订了 ADR 0079 的一条边界(看板原语可进 Bot 面),放行**恰好九个**:
 # 原四动作写 + 放行三动作写(unblock/reassign/priority,补 0083 §9 P3)+ 两个读。
 # 差集断言而非包含断言:多一个少一个都红,否则下次加工具时没人拦。
-check("BOT_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
+check("PANEL_SURFACE 的看板部分恰好 = BOARD_INTENTS(不多不少)",
       (BOT & {t for t in BOT if t.startswith("kanban_")}) == set(P.BOARD_INTENTS) - {"memory_write"}
       and set(P.BOARD_INTENTS) <= BOT,
       f"实得 {sorted(t for t in BOT if t.startswith('kanban_'))}")
@@ -320,7 +322,7 @@ try:
     else:
         check("hand 注册集 == HAND_SURFACE(wire 上失明)", hand_set == HAND, str(hand_set ^ HAND))
         check("orchestrator 注册集 == COCKPIT_SURFACE", cock_set == COCK, str(cock_set ^ COCK))
-        check("cockpit-bot 注册集 == BOT_SURFACE", bot_set == BOT, str(bot_set ^ BOT))
+        check("cockpit-bot 注册集 == PANEL_SURFACE", bot_set == BOT, str(bot_set ^ BOT))
 except Exception as e:  # noqa: BLE001
     print(f"⏭️  #8 运行档跳过(无 mcp 包 / import 失败:{e})——静态档已守住声明面")
 

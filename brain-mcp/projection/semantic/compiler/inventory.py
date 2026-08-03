@@ -42,7 +42,7 @@ def panel_routes(cockpit_root: Path) -> List[Dict[str, str]]:
 
 def brain_tools() -> List[str]:
     persona = runpy.run_path(str(REPO_ROOT / "brain-mcp" / "gate" / "persona.py"))
-    return sorted(set(persona["COCKPIT_SURFACE"]) | set(persona["BOT_SURFACE"]))
+    return sorted(set(persona["COCKPIT_SURFACE"]) | set(persona["PANEL_SURFACE"]))
 
 
 def commands() -> List[str]:

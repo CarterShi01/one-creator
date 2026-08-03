@@ -114,38 +114,21 @@ Fixture 只供 Playwright 自动化回归(`dev:vite + VITE_OC_OFFLINE=1`),不用
 ⚠️ 它会连带关掉 `guardedElsewhere`:没配 token 时就真的全放行。这类开关的死法从来不是"有人滥用",
 而是"**测完忘了关**",所以它在三处都喊:启动日志的警告横幅、`/api/me` 的 `bypass` 字段、
 顶栏一个抹不掉的 warn 色"免登录"角标。公网部署必须拿掉。
-| `OC_LLM_BASE_URL` | 腾讯 tokenhub 兼容层 | OpenAI 兼容端点;换后端只改这里(不锁死) |
-| `OC_LLM_API_KEY` | 空 | 空则 BotRun 创建失败；只读 Cockpit 页面不受影响 |
-| `OC_LLM_MODEL` | `hy3` | 必须用**上游真名**,不能用 router 里的 alias(`tc-code` 之类只在 router 内部有效) |
-| `OC_LLM_MAX_QUESTION_CHARS` | `500` | 问题原样进 prompt,长度即成本 |
-| `OC_LLM_MAX_ANSWER_TOKENS` | `700` | 答案上限;同时是成本闸与"压到能决策为止"的设计约束 |
-| `OC_BOT_PER_MINUTE` | `6` | 每身份每分钟 BotRun 上限 |
-| `OC_BOT_PER_DAY` | `300` | **全机**每 24 小时 BotRun 总上限(账单闸) |
 
-### LLM 后端(2026-07-26 实测)
+### ⚠️ Panel 不再持有 LLM(ADR 0088)
 
-这台是公网机并持自己的 provider key；它与 Brain 内部模型路由相互独立。
+这里原有三节:`OC_LLM_*` 环境变量表、"LLM 后端(实测)"、"BotRun 为什么单独有配额"。
+**随本地 Function Calling 编排器整体退役** —— panel 侧不再有任何模型调用,
+于是也不再有 provider key、不再有账单闸。
 
-| 后端 | `OC_LLM_BASE_URL` | `OC_LLM_MODEL` | 实测 |
-|---|---|---|---|
-| 腾讯 tokenhub | `https://tokenhub.tencentmaas.com/v1` | `hy3` | ✅ 端到端跑通(当前默认) |
+`OC_LLM_BASE_URL` / `OC_LLM_API_KEY` / `OC_LLM_MODEL` / `OC_LLM_MAX_*` /
+`OC_BOT_PER_MINUTE` / `OC_BOT_PER_DAY` **都可以从部署里摘掉**。
 
-**只列跑通的一条**,不列试过但没通的 —— 没通的后端写在文档里,下一个人会照着配、照着踩,
-文档就成了陷阱。要换后端就现测现加。
+留下的唯一相关配置是 `OC_PANEL_MAX_INPUT_CHARS`(默认 4000):它守的不是账单,
+是**公网入口的请求体上限** —— 中继把这句话原样转发进私域,没有上限就是转发一个无界字符串。
 
-换后端只改环境变量，但 provider 必须支持 OpenAI-compatible `tools/tool_calls`；能力探测不通过就拒绝部署，
-不回退 JSON prompt compiler。可用模型列表查 `GET {BASE_URL}/models`。
-
-### BotRun 为什么单独有配额
-
-只读端点被刷,代价是流量；BotRun 会调用公网 LLM，代价是钱。这台机持有**可计费凭据**，准入 key 可能泄漏，
-所以必须有一道**不依赖"key 没泄漏"**的防线 —— 那就是全局日闸。
-
-两道闸(`quota.ts`)分工明确:每身份每分钟把爆炸半径锁在泄漏的那把 key 上;全局每日什么都不假设,
-直接封顶账单。被限流的请求**不消耗**全局额度,否则限流器自己就成了额度放大器。
-
-窗口是"首次请求锚定的 24 小时",不是自然日 —— 账单关心的是"任意 24 小时内不超过 N",与时区无关。
-纯内存、进程重启清零:重启不是攻击者能触发的动作,而日闸防的是**持续**消耗。
+「问 OC / 让 OC 干活」现在只有一条路:`/api/agent/*` → brain-mcp → Hermes Gateway。
+成本与限流都归后台那侧。
 
 ### 本地语义目录与动态正文
 

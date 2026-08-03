@@ -274,7 +274,7 @@ def create(prompt, schedule, name=None, deliver=None, skills=None, model=None, p
 
     ⚠️ `prompt` 是自由文本,且会**定时、无人在环地**成为 agent 指令。
     这条路径因此只对 founder 座舱开放(`CRON_INTENTS` ⊂ `COCKPIT_ONLY`),
-    **永不进 `BOT_SURFACE`** —— 让 LLM 能创建定时 prompt,是把注入面变成自复制的。
+    **永不进 `PANEL_SURFACE`** —— 让 LLM 能创建定时 prompt,是把注入面变成自复制的。
     """
     if not str(prompt or "").strip():
         raise CronInvalid("prompt is required")

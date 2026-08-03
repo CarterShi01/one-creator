@@ -121,9 +121,19 @@ function optionalText(raw: unknown, field: string, max: number): Accepted<string
   return requiredText(raw, field, max);
 }
 
-const START_KEYS = new Set([
-  "message", "session_id", "workspace", "profile", "model", "provider", "toolsets",
-]);
+/**
+ * 起 run 的入境闭集。
+ *
+ * ⚠️ ADR 0088:**删掉了 `profile` / `model` / `provider` / `toolsets` 四个字段。**
+ * 它们此前是浏览器可自由指定的字符串(只查长度 ≤200),与 `contract/consult.ts`
+ * 那条铁律直接相悖 ——「白名单是**常量**,不是参数;绝不让人/模型自由指定 profile,
+ * 否则可以派给 `cto`(能拆卡派活 = 权限放大)」。
+ *
+ * 终态:座舱**永远只发一个常量 profile** `oc-cockpit`,由私域 `gateway_client`
+ * 那侧决定;要换身份走构建期闭集的下拉,不走这个自由字段。
+ * `workspace` 保留 —— 它是"在哪个项目目录里干活",不是身份。
+ */
+const START_KEYS = new Set(["message", "session_id", "workspace"]);
 
 export function acceptAgentStart(raw: unknown, maxMessageChars: number): Accepted<AgentRunStartRequest> {
   const source = object(raw);
@@ -135,20 +145,10 @@ export function acceptAgentStart(raw: unknown, maxMessageChars: number): Accepte
   if (!message.ok) return message;
   const value: AgentRunStartRequest = { message: message.value };
 
-  for (const key of ["session_id", "workspace", "profile", "model", "provider"] as const) {
+  for (const key of ["session_id", "workspace"] as const) {
     const got = optionalText(source[key], key, 200);
     if (!got.ok) return got;
     if (got.value !== undefined) value[key] = got.value;
-  }
-  if (source.toolsets != null) {
-    if (!Array.isArray(source.toolsets)) return { ok: false, reason: "toolsets 必须是数组" };
-    if (source.toolsets.length > 32) return { ok: false, reason: "toolsets 最多 32 项" };
-    for (const item of source.toolsets) {
-      if (typeof item !== "string" || !item.trim() || item.length > 64) {
-        return { ok: false, reason: "toolsets 每项须为 1-64 字符" };
-      }
-    }
-    value.toolsets = source.toolsets.map((t) => String(t).trim());
   }
   return { ok: true, value };
 }

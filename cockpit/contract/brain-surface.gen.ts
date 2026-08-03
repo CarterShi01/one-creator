@@ -1,13 +1,23 @@
 // ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/gate/persona.py` 产出。
 // 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
 //
-// `BRAIN_BOT_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集
-// (`persona.py::BOT_SURFACE`)。它不等于「LLM 本轮能拿到什么」—— 后者由
-// `BOT_TOOLS` + 每轮 `compileToolManifest` 决定,永远更窄。
+// `BRAIN_PANEL_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集
+// (`persona.py::PANEL_SURFACE`)= panel 的**爆炸半径**。
+//
+// ⚠️ 原注释还有一句「它不等于『LLM 本轮能拿到什么』—— 后者由 BOT_TOOLS +
+// 每轮 compileToolManifest 决定,永远更窄」。**ADR 0088 后那句作废**:
+// panel 侧的 Function Calling 编排器整体退役,**不再有第二层更窄的模型工具面**。
+// 这个集合现在就是唯一的那一层,也就是说它必须真的收窄到 panel 用得着的那些。
 
-export const BRAIN_BOT_SURFACE = [
+export const BRAIN_PANEL_SURFACE = [
+  "agent_run_approve",
+  "agent_run_cancel",
+  "agent_run_clarify",
+  "agent_run_message",
+  "agent_run_observe",
+  "agent_run_start",
+  "agent_run_status",
   "area_upsert",
-  "context_read",
   "cron_get",
   "cron_run_output",
   "cron_runs",
@@ -24,10 +34,13 @@ export const BRAIN_BOT_SURFACE = [
   "kanban_unblock",
   "memory_write",
   "notebook_capture",
-  "profile_ask",
   "project_upsert",
-  "recall_notebook",
   "record_append",
+  "session_append_turn",
+  "session_create",
+  "session_delete",
+  "session_get",
+  "session_list",
   "team_upsert",
   "workitem_accept",
   "workitem_create",
@@ -35,4 +48,4 @@ export const BRAIN_BOT_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:65e8f6e76327d894d11a2895cb3de2879f9e69744f8a6beef514e76adcbc5ca6";
+export const BRAIN_SURFACE_REVISION = "sha256:bf8bca3e546dcaa2c300d2ced941c7823796b4a6461c8bfbd299aaf78e556788";

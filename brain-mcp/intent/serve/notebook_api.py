@@ -10,7 +10,7 @@
 
 ## 为什么还要在这里补一个 recall_notebook
 
-Panel Bot 面(`BOT_SURFACE`)只要**笔记这一样**,不吃整组 RECALL(记忆/看板不该给它)。
+Panel Bot 面(`PANEL_SURFACE`)只要**笔记这一样**,不吃整组 RECALL(记忆/看板不该给它)。
 而 `server.py` 对 recall_api 的装配条件是 `RECALL_INTENTS <= surface`(整组),
 Bot 面不满足 → 笔记读面会整个缺席。故这里按 `tools=` 逐个登记;
 座舱面已由 recall_api 登记过 recall_notebook,server.py 会把它从这组里剔掉,不会重名。

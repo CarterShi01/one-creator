@@ -95,7 +95,7 @@ _surface = SURFACE.surface_for(_principal, _role)
 _is_cockpit = SURFACE.is_cockpit(_principal, _role)
 _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
 
-# 每个能力组都按 surface 装配；BOT_SURFACE 不再被迫继承整个 HAND_SURFACE。
+# 每个能力组都按 surface 装配；PANEL_SURFACE 不再被迫继承整个 HAND_SURFACE。
 if PERSONA.WORK_INTENTS <= _surface:
     work_api.register(mcp, io=_io, persona=_per)
 if PERSONA.LEARN_INTENTS <= _surface:
@@ -169,11 +169,11 @@ if PERSONA.SESSIONS & _surface:
     sessions_api.register(mcp, io=_io, persona=_per, tools=PERSONA.SESSIONS & _surface)
 # 定时任务(cron):按需正文 + 运行历史 + 写动作。闸键用 `&` 而非 `<=` —— 同 WorkItem 那条教训,
 # 面只含子集时 `<=` 会整块漏注册,真正的收窄由 tools= 交集完成。
-# ⚠️ `CRON_INTENTS` 不在 `BOT_SURFACE` 里,所以 Bot persona 下这里恒不成立 —— 那是刻意的。
+# ⚠️ `CRON_INTENTS` 不在 `PANEL_SURFACE` 里,所以 Bot persona 下这里恒不成立 —— 那是刻意的。
 if PERSONA.CRON_INTENTS & _surface:
     cron_api.register(mcp, io=_io, persona=_per, tools=PERSONA.CRON_INTENTS & _surface)
 # Agent 中继(docs/design/agent-relay.md):座舱只做导航讲解,其余路由到后台 Hermes。
-# 闸键用 `&`(同 WorkItem/cron 那条教训)。AGENT_INTENTS 不在 BOT_SURFACE,故 Bot persona 下恒不成立。
+# 闸键用 `&`(同 WorkItem/cron 那条教训)。AGENT_INTENTS 不在 PANEL_SURFACE,故 Bot persona 下恒不成立。
 if PERSONA.AGENT_INTENTS & _surface:
     agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface)
 

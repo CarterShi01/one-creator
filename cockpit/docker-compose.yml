@@ -112,14 +112,6 @@ services:
       OC_SESSION_SECRET:       ${OC_SESSION_SECRET:-}
       OC_SESSION_TTL_SEC:      ${OC_SESSION_TTL_SEC:-604800}
       OC_COOKIE_SECURE:        ${OC_COOKIE_SECURE:-1}
-      OC_LLM_API_KEY:          ${OC_LLM_API_KEY:-}
-      OC_LLM_BASE_URL:         ${OC_LLM_BASE_URL:-}
-      OC_LLM_MODEL:            ${OC_LLM_MODEL:-}
-      OC_LLM_TIMEOUT_MS:       ${OC_LLM_TIMEOUT_MS:-}
-      OC_LLM_MAX_QUESTION_CHARS: ${OC_LLM_MAX_QUESTION_CHARS:-}
-      OC_LLM_MAX_ANSWER_TOKENS:  ${OC_LLM_MAX_ANSWER_TOKENS:-}
-      OC_BOT_PER_MINUTE:       ${OC_BOT_PER_MINUTE:-}
-      OC_BOT_PER_DAY:          ${OC_BOT_PER_DAY:-}
       # OC_LOGIN_BYPASS 故意不传 —— 同上,能关掉登录的开关不该能从 .env 溜进来
 
   # ── oneshot:构建前端并把 dist 吐到宿主目录,交给 nginx 发 ──────────────

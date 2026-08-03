@@ -14,8 +14,6 @@ import { workItemKey } from "../workitem-key";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
-import { ChatRail } from "./ChatRail";
-import { useChatOpen } from "../chat";
 import { IntentComposer, type ComposerDraft } from "./IntentComposer";
 import { CreateComposer, type CreationKind } from "./CreateComposer";
 import { deriveDomainAttention } from "../attention";
@@ -59,10 +57,6 @@ export function Shell({
   const [active, setActive] = useView();
   const [mapKind, setMapKind] = useMapView();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useChatOpen();
-  // ⌘K 每按一次 +1 —— 用计数器而不是布尔“请聚焦”标志:布尔要配一个“用完清零”
-  // 的回调,而单调递增的数字天然幂等 —— 连按两次就是两次聚焦,不会漏。
-  const [focusToken, setFocusToken] = useState(0);
   const [composer, setComposer] = useState<ComposerDraft | null>(null);
   // 创建器不再是全局开关,而是"哪个页面叫的它" —— kind 由调用方定,弹窗不再反问一遍。
   const [createKind, setCreateKind] = useState<CreationKind | null>(null);
@@ -164,17 +158,14 @@ export function Shell({
   };
 
   /*
-   * ⌘K / Ctrl+K → **聚焦对话栏**(收起则先展开)。
+   * ⌘K / Ctrl+K → **跳到行动面**(座舱唯一的 bot 入口,ADR 0088)。
    *
-   * ★ 这里原本写的是"它不常驻 —— bot 不占带宽,只在被叫时出现"。
-   *   2026-07-27 创始人裁定对话栏常驻于右侧。但那句话背后的约束
-   *   (opc-cockpit §2 原则四「目的性优先于陪伴」)**没被推翻** ——
-   *   只是实现从"完全不在"变成"默认收起"。注释必须跟着改,否则下一个
-   *   读代码的人会以为有人违规了。红线全文在 `ChatRail.tsx` 头部。
+   * ★ 它原先是"聚焦右侧常驻对话栏"。ChatRail 随 ADR 0088 删除后,
+   *   这个快捷键没有第二个会话面可去了 —— 于是它退化成一次确定性导航。
+   *   保留按键本身是因为肌肉记忆比实现活得久:改成"什么都不做"最糟。
    *
-   * ⌘P → 导航 palette。拆开的理由:palette 原先**兼两职**(问答 + 导航搜索),
-   *   而"跳到某个频道"与"问系统"是两回事:前者确定性、即时、不花钱;
-   *   后者要等模型、要计配额。合在一个入口里,人每次都得先判断自己要哪个。
+   * ⌘P → 导航 palette。两个键的分工没变,而且现在更干净:
+   *   **两个都是零模型的确定性导航**,谁都不会等模型、不会计配额。
    */
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -182,8 +173,7 @@ export function Shell({
       const k = e.key.toLowerCase();
       if (k === "k") {
         e.preventDefault();
-        setChatOpen(true);
-        setFocusToken((n) => n + 1);
+        setActive("act");
       } else if (k === "p") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
@@ -191,7 +181,7 @@ export function Shell({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setChatOpen]);
+  }, [setActive]);
 
   useEffect(() => {
     if (!partner) return;
@@ -240,7 +230,10 @@ export function Shell({
     // 而那些抽屉渲染在主区里 —— 标记必须在它们的祖先上。
     <div
       className="grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden"
-      data-chat={chatOpen ? "expanded" : "collapsed"}
+      // ChatRail 删除后右侧不再有第三栏 —— 布局恒为 collapsed。
+      // 保留这个属性是因为 `index.css` 的多处 grid/drawer 规则挂在它上面;
+      // 一并清理 CSS 属于样式重构,不夹带进本次退役。
+      data-chat="collapsed"
     >
       <TopBar
         snapshot={snapshot}
@@ -295,7 +288,6 @@ export function Shell({
               selection={objectParam || selected || areaParam || undefined}
               partner={partner}
               onLaunchProject={partner ? undefined : () => setCreateKind("project")}
-              onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
             />
           )}
           {active === "runs" && (
@@ -365,29 +357,17 @@ export function Shell({
         </main>
 
         {/*
-          常驻对话栏 —— 跨全部频道。它知道当前频道与选中项,
-          每次提问自动带上"我在看什么" —— 两阶段分诊器因此不用从自然语言里猜 scope。
-          选中项从 URL 取(`obj` 是统一资源对象地址;旧 `sel` / `area` 仍兼容已有深链),
-          不另建一份组件内存 —— 否则就有两处"创始人选中了什么"的真相。
+          常驻对话栏(ChatRail)已随 ADR 0088 删除。
+
+          它当年不是妥协 —— action-plane §6 给过两条正当理由(导航天然全局、
+          canvas 需要宽空间)。但它跑在 **Panel 本地编排器**上,而那套整体退役了;
+          再造一个"窄栏版中继"等于把同一个会话面实现两遍。
+          于是「浮窗零写权限」这条边界也不再需要代码去守 —— 它被 ADR 0088 规则②
+          (bot 永不执行业务声明写)**结构性接管**了。
+
+          问 OC 现在只有一个入口:行动面(`v=act`)那个中继 chat。
+          「升舱」这个概念也随之消失 —— 没有窄栏,就没有从窄栏升上去这回事。
         */}
-        <ChatRail
-          open={chatOpen}
-          onOpenChange={setChatOpen}
-          view={active === "map" ? mapKind : active}
-          selection={objectParam || selected || areaParam
-            || (active === "workitem" ? selectedWorkItem?.id : undefined)
-            || (active === "run" ? selectedRun?.source.board : undefined)}
-          focusToken={focusToken}
-          onRecordWritten={reload}
-          onEscalate={(question) => {
-            // 升舱:把浮窗那句话原样带进行动面。走 URL 而不是组件内存 ——
-            // 这样它可被分享、可被后退,且不制造第二处"人刚才说了什么"的真相。
-            setParams({ v: "act", seed: question }, { replace: false });
-            setChatOpen(false);
-          }}
-          onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
-          readOnly={partner}
-        />
       </div>
 
       {/*

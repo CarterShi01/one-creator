@@ -37,9 +37,6 @@ export default defineConfig({
         ]),
         OC_SESSION_SECRET: "partner-e2e-session-secret",
         OC_COOKIE_SECURE: "0",
-        OC_LLM_BASE_URL: "http://127.0.0.1:5412/v1",
-        OC_LLM_API_KEY: "partner-e2e-key",
-        OC_LLM_MODEL: "stub",
       },
     },
     {

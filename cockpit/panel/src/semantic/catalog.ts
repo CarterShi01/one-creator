@@ -5,7 +5,7 @@ import type {
   SemanticAudience,
   SemanticCard,
 } from "../../../contract/semantic.js";
-import { semanticCardsForTools } from "../bot/tools/registry.js";
+import { capabilitySemanticCards } from "../capabilities.js";
 
 interface CorePackage {
   schema_version: 1;
@@ -100,7 +100,7 @@ function fullCatalog(): SemanticCard[] {
           ...card,
           source_repo: "oc-cockpit" as const,
         })),
-        ...semanticCardsForTools().map((card) => ({
+        ...capabilitySemanticCards().map((card) => ({
           ...card,
           source_repo: "oc-cockpit" as const,
         })),

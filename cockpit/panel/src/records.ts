@@ -1,10 +1,9 @@
-import type { BotContext } from "../../contract/consult.js";
+
 import type { Intent } from "../../contract/intent.js";
 import type {
   AuditStatus,
   RecordAppendRequest,
 } from "../../contract/receipt.js";
-import type { RecordedBotAnswer } from "./bot/context.js";
 import { signInteraction, verifyInteractionSignature } from "./interaction-signature.js";
 
 const RETRY_DOMAIN = { kind: "record-retry", version: 1 };
@@ -35,30 +34,6 @@ function recordRefs(values: string[]): string[] {
     const match = /^([a-z][a-z0-9+.-]*):\/\/[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$/.exec(value);
     return match != null && RECORD_SCHEMES.has(match[1]);
   });
-}
-
-export function answerRecord(
-  receiptId: string,
-  result: RecordedBotAnswer,
-  generatedAt: string,
-  context?: BotContext,
-  timestamp = new Date().toISOString(),
-): RecordAppendRequest {
-  const target = `cockpit://${context?.view ?? "inbox"}${context?.selection ? `/${context.selection}` : ""}`;
-  return {
-    receipt_id: receiptId,
-    type: "answer",
-    timestamp,
-    actor: "cockpit",
-    target_refs: [target],
-    outcome: "answered",
-    evidence_refs: recordRefs([
-      `snapshot://${generatedAt}`,
-      ...(result.semantic_refs ?? []).map((ref) => `semantic://${ref.id}`),
-      ...(result.tool_refs ?? []),
-      ...result.jumps.map((ref) => ref.href),
-    ]),
-  };
 }
 
 export function signRecordRetry(secret: Buffer, record: RecordAppendRequest): string {

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { config, isDev } from "./config.js";
 import { tokenFrom, verify } from "../../shared/admission.js";
 import {
@@ -18,7 +18,7 @@ import {
   scopeCockpit,
   type Principal,
 } from "./principal.js";
-import { callTool, fetchSnapshot, listToolNames, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
+import { callTool, fetchSnapshot, tunnelEnabled, tunnelOptions, TunnelUnreachable } from "./tunnel.js";
 import {
   acceptAgentStart,
   acceptApproval,
@@ -43,12 +43,10 @@ import {
 } from "./cron.js";
 import { project } from "./project.js";
 import { accept } from "./intents.js";
-import { acceptBotContext } from "./consult.js";
 import { intentToolCall } from "./intent-tool.js";
 import { acceptWorkItemCreate, workItemResult, workItemToolCall } from "./work-items.js";
 import { acceptProjectCreate } from "./project-create.js";
 import {
-  answerRecord,
   acceptRecordSource,
   intentRecord,
   persistRecord,
@@ -56,13 +54,8 @@ import {
 } from "./records.js";
 import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
-import { createBotQuota } from "./quota.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
-import { BotRunStore } from "./bot/run-store.js";
-import { BotOrchestrator } from "./bot/orchestrator.js";
-import { acceptBotDecision, acceptBotObservation, acceptBotRunCreate } from "./bot/input.js";
-import type { BotRunView } from "../../contract/bot-run.js";
 import {
   acceptBoardAction,
   boardActionToolCall,
@@ -80,7 +73,7 @@ import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
  *
  * API 契约见 brief §8:
  *   GET  /api/cockpit  → CockpitSnapshot(前端只读)
- *   POST /api/bot/runs → Panel-owned Function Calling run
+ *   POST /api/agent/*  → Agent 中继(**唯一**的问答/执行入口,经 brain-mcp 到后台 Hermes)
  *   POST /api/intent   → { id, state:"applied", result }(area/goal/project/team/memory)
  *                        经隧道即时生效;失败就如实失败,没有 bus 等待队列(ADR-0072)
  *   POST /api/records/retry → 只重试本进程 HMAC 绑定的 metadata-only 回执
@@ -95,28 +88,14 @@ import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
 let cached: { snap: CockpitSnapshot; at: number } | null = null;
 const SNAPSHOT_TTL_MS = 60_000;
 
-/** 模型调用配额在创建 BotRun 前扣除。 */
-const botQuota = createBotQuota(config.llm.quota);
-
 /** 草案确认的进程级签名。重启后旧草案失效,但不引入数据库或第二真相源。 */
 const interactionSecret = randomBytes(32);
 
 /** 登录失败节流(`session.ts`)。密码可爆破,这是 token 没有的弱点,所以它必须自带一把闸。 */
 const loginThrottle = createLoginThrottle();
 
-/**
- * 配额的分桶身份。**只用 token 的 hash,不留明文** —— 与 `shared/admission.ts` 同一条纪律:
- * 这台机上任何地方都不该出现可用的明文凭据。
- *
- * 优先级:token(机器面,一把 key 一个桶)> 登录用户(浏览器面)> 连接地址。
- * 最后那一档只在开发模式成立:公网部署在 nginx 后面,`remoteAddress` 恒为 127.0.0.1,
- * 拿它分桶等于不分桶。
- */
-function identityOf(req: IncomingMessage, token: string | null, principal: Principal | null): string {
-  if (token) return `k:${createHash("sha256").update(token, "utf8").digest("hex").slice(0, 16)}`;
-  if (principal) return `u:${principal.id}`;
-  return `a:${req.socket.remoteAddress ?? "unknown"}`;
-}
+// 注:此处原有 `identityOf()`(LLM 配额的分桶身份)随 `quota.ts` 一并退役 ——
+// 座舱侧不再有模型调用,也就不再需要模型配额。中继那条路的限流在后台 Hermes 侧。
 
 const TUNNEL = tunnelOptions();
 const RECORD_TIMEOUT_MS = 3_000;
@@ -135,9 +114,6 @@ async function appendAudit(record: RecordAppendRequest): Promise<AuditStatus> {
   return audit;
 }
 
-const botRuns = new BotRunStore();
-
-/** 与 `bot/orchestrator.ts` 的 owner 同形 —— 两处必须一致,否则同一个人会看到两套历史。 */
 function sessionOwner(principal: Principal): string {
   return `${principal.kind}:${principal.id}`;
 }
@@ -149,7 +125,8 @@ function sessionOwner(principal: Principal): string {
  * `action-plane.md` §5.1 的切分判据是「凡是需要**记住**的交给私域」。
  * 落 panel 等于给公网面加第一个落盘文件,且换机器即丢、被攻陷即泄。
  *
- * 私域侧只存索引与每轮**问题原文**,不存答案正文(答案在上面的 `botRuns` 里、有 TTL)。
+ * 私域侧只存索引与每轮**问题原文**,不存答案正文 —— 答案在后台 Hermes 的 run 里
+ * (ADR 0088 之后座舱不再自持任何答案状态)。
  */
 async function sessionTool(
   tool: string,
@@ -159,33 +136,6 @@ async function sessionTool(
   return raw != null && typeof raw === "object" && !Array.isArray(raw)
     ? (raw as Record<string, unknown>)
     : { ok: false, error: "会话权威返回了非对象" };
-}
-const botOrchestrator = new BotOrchestrator(botRuns, {
-  callBrain: (tool, args, timeoutMs) => callTool(tool, args, TUNNEL, timeoutMs),
-  appendAudit,
-  onMutation: () => { cached = null; },
-});
-
-function botTerminal(view: BotRunView): boolean {
-  return view.state === "succeeded" || view.state === "failed" || view.state === "canceled";
-}
-
-async function finalizeBotAnswer(view: BotRunView, principal: Principal): Promise<BotRunView> {
-  let finalized = view;
-  if (principal.kind !== "partner" && view.state === "succeeded" && view.answer && !view.answer.audit) {
-    const generatedAt = botOrchestrator.snapshotGeneratedAt(view.id, principal);
-    if (generatedAt) {
-      const audit = await appendAudit(answerRecord(view.id, {
-        answer: view.answer.text,
-        jumps: view.answer.jumps,
-        semantic_refs: view.answer.semantic_refs,
-        tool_refs: view.answer.tool_refs,
-      }, generatedAt, view.context));
-      finalized = botOrchestrator.attachAnswerAudit(view.id, principal, audit) ?? view;
-    }
-  }
-  if (botTerminal(finalized)) botOrchestrator.compact(finalized.id, principal);
-  return finalized;
 }
 
 async function loadCockpit(force = false): Promise<CockpitSnapshot> {
@@ -428,89 +378,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  if (req.method === "POST" && path === "/api/bot/runs") {
-    const checked = acceptBotRunCreate(await readBody(req), config.llm.maxQuestionChars);
-    if (!checked.ok) return send(res, 400, {
-      error: checked.reason.startsWith("问题最多") ? "question_too_long" : "bad_request",
-      detail: checked.reason,
-    });
-    const verdict = botQuota.take(identityOf(req, token, principal));
-    if (!verdict.ok) {
-      return send(res, 429, { error: "rate_limited", detail: "BotRun 额度已用尽", retry_after_sec: verdict.retryAfterSec },
-        { "retry-after": String(verdict.retryAfterSec) });
-    }
-    try {
-      const snapshot = scopeCockpit(await loadCockpit(), principal);
-      const catalog = loadSemanticCatalog(principal.kind);
-      const availableBrainTools = await listToolNames(TUNNEL);
-      const view = await botOrchestrator.create({
-        question: checked.value.question,
-        intent: checked.value.intent,
-        surface: checked.value.surface,
-        context: acceptBotContext(checked.value.context),
-      }, principal, snapshot, catalog, availableBrainTools);
-      return send(res, 201, await finalizeBotAnswer(view, principal));
-    } catch (error) {
-      return send(res, 502, { error: "bot_run_failed", detail: error instanceof Error ? error.message : String(error) });
-    }
-  }
-
-  const botPath = /^\/api\/bot\/runs\/(bot-[0-9a-f-]{36})(?:\/(events|observations|decisions))?$/.exec(path);
-  if (botPath) {
-    const [, runId, operation] = botPath;
-    if (req.method === "GET" && operation === "events") {
-      const current = botOrchestrator.get(runId, principal);
-      if (!current) return send(res, 404, { error: "not_found" });
-      res.writeHead(200, {
-        "content-type": "text/event-stream; charset=utf-8",
-        "cache-control": "no-store",
-        connection: "keep-alive",
-        "x-content-type-options": "nosniff",
-      });
-      const write = (view: BotRunView): void => {
-        res.write(`data: ${JSON.stringify(view)}\n\n`);
-      };
-      write(current);
-      if (botTerminal(current)) {
-        res.end();
-        return;
-      }
-      let unsubscribe: (() => void) | null = null;
-      unsubscribe = botOrchestrator.subscribe(runId, principal, (view) => {
-        write(view);
-        if (botTerminal(view)) {
-          unsubscribe?.();
-          res.end();
-        }
-      });
-      req.on("close", () => unsubscribe?.());
-      return;
-    }
-    if (req.method === "GET" && !operation) {
-      const view = botOrchestrator.get(runId, principal);
-      return view ? send(res, 200, view) : send(res, 404, { error: "not_found" });
-    }
-    if (req.method === "POST" && operation === "observations") {
-      const observation = acceptBotObservation(await readBody(req));
-      if (!observation.ok) return send(res, 400, { error: "bad_observation", detail: observation.reason });
-      const view = await botOrchestrator.observe(runId, principal, observation.value);
-      return view
-        ? send(res, 200, await finalizeBotAnswer(view, principal))
-        : send(res, 409, { error: "run_state_mismatch" });
-    }
-    if (req.method === "POST" && operation === "decisions") {
-      const decision = acceptBotDecision(await readBody(req));
-      if (!decision.ok) return send(res, 400, { error: "bad_decision", detail: decision.reason });
-      const view = await botOrchestrator.decide(runId, principal, decision.value);
-      return view
-        ? send(res, 200, await finalizeBotAnswer(view, principal))
-        : send(res, 409, { error: "run_state_mismatch" });
-    }
-    if (req.method === "DELETE" && !operation) {
-      const view = botOrchestrator.cancel(runId, principal);
-      return view ? send(res, 200, view) : send(res, 404, { error: "not_found" });
-    }
-  }
+  // ── /api/bot/runs* 已随 ADR 0088 整体退役 ─────────────────────────────────
+  //
+  // 那里曾是 Panel 自持的 Function Calling 循环(orchestrator + 18 工具的 JSON Schema
+  // + 每轮 manifest 编译 + panel 自己的 LLM key + 配额 + BotRun store)。
+  // 现在「问 OC / 让 OC 干活」**只有一条路**:`/api/agent/*` 中继到后台 Hermes。
+  // 座舱侧不再有任何模型调用 —— 不留兼容路由,免得有人以为还能回去。
 
   // ── 行动面(action-plane §4)────────────────────────────────────────────
   //
@@ -663,7 +536,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/agent/runs") {
-    const checked = acceptAgentStart(await readBody(req), config.llm.maxQuestionChars);
+    const checked = acceptAgentStart(await readBody(req), config.input.maxInputChars);
     if (!checked.ok) return send(res, 400, { error: "invalid_agent_start", detail: checked.reason });
     try {
       const raw = await callTool("agent_run_start", { ...checked.value }, TUNNEL);
@@ -770,7 +643,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         tool = "agent_run_clarify";
         args = { run_id: runId, ...checked.value };
       } else if (operation === "message") {
-        const checked = acceptMessage(body, config.llm.maxQuestionChars);
+        const checked = acceptMessage(body, config.input.maxInputChars);
         if (!checked.ok) return send(res, 400, { error: "invalid_message", detail: checked.reason });
         tool = "agent_run_message";
         args = { run_id: runId, ...checked.value };

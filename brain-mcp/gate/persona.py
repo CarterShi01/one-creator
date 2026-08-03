@@ -112,8 +112,10 @@ RECORDS = frozenset({"record_append", "record_list"})
 BOT_RECORDS = frozenset({"record_append"})
 
 # Cockpit L2 会话索引(action-plane §3/§5.4):只存索引与每轮问题原文,不存答案正文。
-# ★ 刻意**不进 BOT_SURFACE** —— 会话是人在管的东西;让 bot 的 LLM 能删你的历史
-#   没有任何好处,只多一个攻击面。权限只在 L0,而"管理会话"不是一条 L0 能力。
+# ⚠️ 原注释写「刻意**不进 PANEL_SURFACE** —— 让 bot 的 LLM 能删你的历史只多一个攻击面」。
+#   **ADR 0088 后那句已不成立**:panel 里没有 LLM 了,而 panel 进程本身一直在调
+#   `session_*`(它是会话索引的唯一客户端)。旧写法的真实后果不是"更安全",是
+#   **这组工具在 :8933 上压根没注册、会话功能默默不工作**。现已进 `PANEL_SURFACE`。
 SESSIONS = frozenset({
     "session_create", "session_list", "session_get",
     "session_append_turn", "session_delete",
@@ -163,7 +165,7 @@ BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 # 「定时直接触发、无人在环」,并给了前置:job payload 锁成模板闭集、不开自由文本。
 # `cron_create` / `cron_update` 带自由 `prompt`,**尚未满足那条前置** —— 这是一个
 # 知情的取舍,不是疏忽。缓解靠三条,少一条都不成立:
-#   ① **写面永不进 `BOT_SURFACE`**(见下)—— 这是最要紧的一条;
+#   ① **写面永不进 `PANEL_SURFACE`**(见下)—— 这是最要紧的一条;
 #   ② 只在 `COCKPIT_ONLY`,即 founder + cockpit role + `OC_COCKPIT_PRINCIPALS` 三重闸;
 #   ③ Panel 侧还有闭集校验 + 未知键拒绝 + partner 一律 403。
 #
@@ -196,9 +198,16 @@ CRON_INTENTS = CRON_READ | CRON_WRITE
 # 中间这一跳不能省:**8643 不发布端口**,只在 hermes-net 内网可达,公网机上的 panel
 # 物理够不到;brain-mcp 与 hermes-agent 同网,是唯一落点。
 #
-# ⚠️ **永不进 `BOT_SURFACE`** —— 与 `CRON_INTENTS` 同一条理由,而且更硬:
-# 这一面能起一个**有 shell 权限**的后台 run。给 LLM 这个能力 = 把注入面直接接到执行面上。
-# **这个面只给人。**
+# ⚠️ 原注释写「**永不进 `PANEL_SURFACE`** —— 给 LLM 这个能力 = 把注入面直接接到执行面上」。
+# **ADR 0088 后前提变了**:那条论证的主语是 **panel 里的 LLM**,而它已经不存在了;
+# 与此同时 panel 进程**必须**能调这七个工具 —— 中继就是它唯一的问答/执行通道。
+# 旧写法的真实后果是:`server.py` 的 `AGENT_INTENTS & _surface` 在 :8933 上恒不成立,
+# **整条中继的 panel→brain 那一跳结构上跑不通**。现已进 `PANEL_SURFACE`。
+#
+# 剩下的风险(panel 进程被攻陷 → 起一个有 shell 的后台 run)由三道既有闸兜:
+# founder-only(partner 连 GET 都 403)· 登录会话签名 · 隧道/tailnet。
+# **这仍然是「这个面只给人」** —— 只是"人"现在指浏览器前那个已鉴权的创始人,
+# 不再有一个可被注入的中间模型。
 AGENT_INTENTS = frozenset({
     "agent_run_start", "agent_run_observe", "agent_run_status",
     "agent_run_cancel", "agent_run_approve", "agent_run_clarify", "agent_run_message",
@@ -218,10 +227,37 @@ AGENT_INTENTS = frozenset({
 NOTEBOOK_WRITE = frozenset({"notebook_capture"})
 BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 
-# ADR 0079:Panel 专用 Function surface。不是 HAND/Cockpit 的并集，按需暴露高层读写能力。
-# ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称是刻意的,理由见 CRON 段。
-BOT_SURFACE = (DECLARE | CONSULT | BOT_RECORDS | CONTEXT
-               | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES | BOT_NOTEBOOK | CRON_READ)
+# ── 公网 Panel 进程面(:8933)—— 原 `PANEL_SURFACE`,ADR 0088 重定义 ────────────────
+#
+# ## 它现在回答的问题变了
+#
+# 旧名 `PANEL_SURFACE` 来自 ADR 0079,回答的是「**panel 里那个 LLM** 本轮最多能调什么」。
+# ADR 0088 把那个 LLM 整个删了(Panel 本地 Function Calling 编排器退役),于是这个集合
+# 只剩一个含义:「**一个被攻陷的公网 panel 进程**最多能调到的 brain 工具」——
+# 即爆炸半径,不是模型的工具箱。名字必须跟着改,否则它会一直误导人。
+#
+# ## 与旧集合的三处差别,每条都有原因
+#
+# ① **去掉 `CONSULT`(profile_ask)与 `CONTEXT`(context_read)、`recall_notebook`。**
+#    它们当年进来只为喂 LLM 的 function manifest;panel 的确定性路由**一个都不调**
+#    (实测:panel 全部 callTool 目标里没有它们)。少给一个就少一分爆炸半径。
+#
+# ② **加上 `SESSIONS` 与 `AGENT_INTENTS` —— 这两组是修 bug,不是放宽。**
+#    panel 一直在调 `session_*` 与 `agent_run_*`,而它们**从来不在这个面里** →
+#    `server.py` 的 `if PERSONA.SESSIONS & _surface` / `AGENT_INTENTS & _surface`
+#    在 :8933 上恒不成立 → 那两组工具**根本没注册**。后果:会话功能与整条 agent 中继的
+#    panel→brain 那一跳**结构上就跑不通**(这正是中继迟迟交不出 panel 侧证据的原因之一)。
+#
+# ③ **`AGENT_INTENTS` 进来的安全前提已经改变。** 旧注释写「永不进 PANEL_SURFACE ——
+#    给 LLM 起一个有 shell 权限的后台 run,等于把注入面直接接到执行面上」。
+#    那条论证的主语是 **LLM**;而 panel 里现在没有 LLM 可被注入。剩下的风险是
+#    「panel 进程被攻陷」,由三道既有闸兜:founder-only(partner 连 GET 都 403)、
+#    登录会话签名、隧道/tailnet。**这是一次有署名的权衡,不是把旧红线忘了。**
+#
+# ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称保留,理由见 CRON 段
+#   (定时写的是"未来要执行的指令",风险等级与改既有卡状态根本不同)。
+PANEL_SURFACE = (DECLARE | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
+                 | NOTEBOOK_WRITE | CRON_READ | SESSIONS | AGENT_INTENTS)
 
 # 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS

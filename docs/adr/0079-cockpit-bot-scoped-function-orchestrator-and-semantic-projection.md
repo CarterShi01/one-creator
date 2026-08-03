@@ -16,6 +16,10 @@ related_to: ["0011", "0033", "0062", "0063", "0071"]
 kanban: ""
 ---
 
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0088](0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
+
 # 0079. Cockpit Bot Scoped Function Orchestrator
 
 ## Context

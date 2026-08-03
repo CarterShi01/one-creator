@@ -6,7 +6,7 @@
 薄绑定:形状校验 + 错误映射 + `io` 编组,业务逻辑全在 `gateway_client` / `gateway_events`。
 
 ★ 面归属见 `gate/persona.py::AGENT_INTENTS` —— 只在 `COCKPIT_ONLY`,
-**永不进 `BOT_SURFACE`**:给 LLM 「起一个有 shell 权限的后台 run」的能力,
+**只给已鉴权的创始人**(ADR 0088:panel 侧不再有 LLM,故进 `PANEL_SURFACE`;
 等于把注入面直接接到执行面上。这个面只给人。
 """
 from __future__ import annotations

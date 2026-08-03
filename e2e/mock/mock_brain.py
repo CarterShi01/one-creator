@@ -66,7 +66,7 @@ _ACTIVE_SURFACE = PERSONA.COCKPIT_SURFACE
 def select_surface(name):
     global _SURFACE_NAME, _ACTIVE_SURFACE
     _SURFACE_NAME = name
-    _ACTIVE_SURFACE = PERSONA.BOT_SURFACE if name == "cockpit-bot" else PERSONA.COCKPIT_SURFACE
+    _ACTIVE_SURFACE = PERSONA.PANEL_SURFACE if name == "cockpit-bot" else PERSONA.COCKPIT_SURFACE
 
 
 def tool_names():
@@ -195,8 +195,8 @@ def selftest():
 
     select_surface("cockpit-bot")
     bot_names = tool_names()
-    chk("cockpit-bot tools/list 恰好 15 个终端依赖",
-        set(bot_names) == set(PERSONA.BOT_SURFACE) and len(bot_names) == 15, bot_names)
+    chk("panel tools/list == PANEL_SURFACE(ADR 0088 后含会话与中继,不再写死条数)",
+        set(bot_names) == set(PERSONA.PANEL_SURFACE), bot_names)
     chk("cockpit-bot 不含 worker/housekeeping",
         not set(bot_names) & {"work_next", "kanban_claim",
                               "record_list", "kanban_sweep", "team_commit"}, bot_names)

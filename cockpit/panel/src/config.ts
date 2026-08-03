@@ -76,44 +76,16 @@ export const config = {
   guardedElsewhere: principalLoginEnabled(login, partners),
 
   /**
-  * BotRun provider：Panel 就近调用公网 LLM，Function 经专用 Brain surface 执行。
+   * ⚠️ ADR 0088:**panel 不再持有任何 LLM provider** —— `baseUrl` / `apiKey` / `model` /
+   * `timeoutMs` / `maxAnswerTokens` / `quota` 六项随本地编排器一并删除
+   * (`OC_LLM_*` 与 `OC_BOT_PER_*` 可从部署里摘掉)。
+   *
+   * 只留一个 `maxInputChars`:它现在守的不是"prompt 会变成账单",而是
+   * **公网入口的请求体上限** —— 中继与插话都把这句话原样送去后台,
+   * 没有上限就等于把一个无界字符串直接转发进私域。它是入口卫生,不是成本闸。
    */
-  llm: {
-    /**
-     * 默认后端 = 腾讯 tokenhub 的 OpenAI 兼容层(2026-07-26 实测端到端跑通)。
-     *
-    * 这台是公网机并持自己的 provider key；它与 Brain 内部模型路由相互独立。
-     *
-     * 换后端只改环境变量:只要对方的 `/chat/completions` 返回标准
-    * 原生 `tools/tool_calls`；不支持 Function Calling 的 provider 不进入部署。
-     *
-     * ⚠️ 模型名要用**上游真名**,别用 router 里的 alias(`tc-code` 之类只在 router 内部有效)。
-     * 该端点 `/models` 可查:`hy3` / `hy3-preview` / `kimi-k3` / `glm-5.2` / `kimi-k2.7-code` …
-     */
-    baseUrl: envStr("OC_LLM_BASE_URL", "https://tokenhub.tencentmaas.com/v1"),
-    apiKey: envStr("OC_LLM_API_KEY", ""),
-    model: envStr("OC_LLM_MODEL", "hy3"),
-    timeoutMs: envNum("OC_LLM_TIMEOUT_MS", 30000),
-
-    /**
-     * 问题长度上限:问题**原样拼进 prompt**,不设上限就等于让请求体大小直接变成账单。
-     * 500 字够问任何一句"某某现在什么状态 / 去哪处理"(§3.4 bot 是导航,不是长文输入框)。
-     */
-    maxQuestionChars: envNum("OC_LLM_MAX_QUESTION_CHARS", 500),
-
-    /**
-     * 答案长度上限:§3.4 的 bot 要"压到能决策为止"。长答案既费钱又反过来淹创始人的带宽,
-     * 所以这个上限同时是**成本闸**和**设计约束**,不是两件事。
-     */
-    maxAnswerTokens: envNum("OC_LLM_MAX_ANSWER_TOKENS", 700),
-
-    /**
-    * BotRun 模型调用配额(见 `quota.ts`)。默认值按一个 Founder 使用，不按多租户吞吐定。
-     */
-    quota: {
-      perIdentityPerMinute: envNum("OC_BOT_PER_MINUTE", 6),
-      globalPerDay: envNum("OC_BOT_PER_DAY", 300),
-    },
+  input: {
+    maxInputChars: envNum("OC_PANEL_MAX_INPUT_CHARS", 4000),
   },
 };
 
