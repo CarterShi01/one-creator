@@ -108,9 +108,11 @@ scan() {
     LEAK=1
   fi
 }
-# `/home/deploy` 是**部署约定**(DEPLOY.md 与 deploy-web.sh 到处在讲 750 那件事),
-# 不是谁的私人路径。要拦的是开发者家目录漏进来。
-scan '/home/[a-z]' '宿主家目录路径(deploy 除外)' '/home/deploy'
+# 放行两类:
+#   · `/home/deploy` —— 部署约定(DEPLOY.md 与 deploy-web.sh 到处在讲 750 那件事);
+#   · `/home/example-user` —— 消毒回归测试的**虚构**夹具(见 panel/src/smoke.ts)。
+# 要拦的是真实开发者家目录漏进来。加新的放行项前先问:它是不是真的虚构/公共约定。
+scan '/home/[a-z]' '宿主家目录路径' '/home/(deploy|example-user)'
 scan '/root/' 'root 家目录路径'
 scan '(^|[^0-9.])100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+' 'tailnet IP'
 # 只拦**看起来像真值**的(≥12 位 token 字符)。首跑命中的五条全是 README/DEPLOY 里的
