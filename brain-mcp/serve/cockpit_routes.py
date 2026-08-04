@@ -79,14 +79,32 @@ def _assert_doctor_not_recursive():
         raise RuntimeError("递归 doctor 检查会触发 snapshot 自调用: " + "; ".join(offenders))
 
 
-def _build(board=None):
+def _build(board=None, principal=None):
     """调快照构建器。
 
     ★ 2026-07-28:构建器已从 `dumper/snapshot.py` 搬到 `brain-mcp/projection/snapshot.py`,
     原先那段把 dumper 手工塞进 sys.path 的 hack 随之消失。
     """
     import snapshot
-    return snapshot.build(board=board, generator="brain-mcp/cockpit_routes")
+    return snapshot.build(board=board, generator="brain-mcp/cockpit_routes",
+                          principal=principal)
+
+
+def _principal_of(request):
+    """这次快照请求代表谁(实施计划 W5)。
+
+    ★ **不读 contextvar**,直接从请求头取。理由:`/cockpit/snapshot` 是
+      `mcp.custom_route`,`gate/audit.py` 的中间件包在 FastMCP 的 http app 外层、
+      确实覆盖它 —— 但这里显式读一次成本为零,而且让"快照按谁构建"这件事在本文件里
+      **看得见**,不必去另一个文件里追一条隐式的上下文。
+
+    形状闸复用 `principal_ctx.normalize`(非法一律匿名),不另写一份。
+    """
+    try:
+        import principal_ctx
+        return principal_ctx.normalize(request.headers.get("x-oc-principal"))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def register(mcp):
@@ -97,22 +115,32 @@ def register(mcp):
     async def _snapshot(request):  # noqa: ANN001
         board = request.query_params.get("board") or None
         fresh = request.query_params.get("refresh") in ("1", "true", "yes")
+        # 🔴 缓存键必须**带上 principal**(实施计划 W5)。
+        #
+        # 原先是 `_CACHE["key"] == board` —— 只按 board 分键。单用户时那没问题;
+        # 多用户下这是一条静默的串台路径:A 先请求把快照灌进缓存,B 在 TTL 内再请求,
+        # 拿到的是 **A 的快照**。不报错,只是把别人的东西给了他。
+        #
+        # (默认 `_TTL=0` 即不缓存,所以这条 bug 在默认配置下不发作 —— 但那个环境变量
+        #  就是留给运维开的逃生阀,开了就中招。键必须一开始就是对的。)
+        principal = _principal_of(request)
+        key = (principal, board)
         now = time.time()
         if (not fresh and _TTL > 0 and _CACHE["doc"] is not None
-                and _CACHE["key"] == board and now - _CACHE["at"] < _TTL):
+                and _CACHE["key"] == key and now - _CACHE["at"] < _TTL):
             return JSONResponse(_CACHE["doc"], headers={"X-OC-Cache": "hit"})
         async with _BUILD_LOCK:
             now = time.time()
             if (not fresh and _TTL > 0 and _CACHE["doc"] is not None
-                    and _CACHE["key"] == board and now - _CACHE["at"] < _TTL):
+                    and _CACHE["key"] == key and now - _CACHE["at"] < _TTL):
                 return JSONResponse(_CACHE["doc"], headers={"X-OC-Cache": "hit"})
             try:
-                doc = await asyncio.to_thread(_build, board)
+                doc = await asyncio.to_thread(_build, board, principal)
             except Exception as e:                      # 单点失败不该把面板打成 500 白屏
                 # 不回栈、不回路径:错误串出境前的抹路径规则同 whitelist.error_text 的立场。
                 return JSONResponse({"error": f"snapshot build failed: {type(e).__name__}"},
                                     status_code=503)
-            _CACHE.update(at=now, key=board, doc=doc)
+            _CACHE.update(at=now, key=key, doc=doc)
             return JSONResponse(doc, headers={"X-OC-Cache": "miss"})
 
     @mcp.custom_route("/cockpit/health", methods=["GET"])

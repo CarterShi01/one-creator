@@ -49,11 +49,23 @@ PREVIEW_CHARS = 60
 def _root():
     base = os.environ.get("OC_SESSIONS_ROOT")
     if not base:
-        home = os.environ.get("HERMES_HOME")
+        # 实施计划 W6:多家模式下按调用者解析家;默认关时 `home_for` 恒回基础 home,
+        # 与改造前逐字节相同。取不到 tenancy 层(裸 host / 早期 import)则退回旧逻辑。
+        home = _home_for_caller() or os.environ.get("HERMES_HOME")
         # ★ 刻意不落 memories/ —— 那是 git 备份白名单,见模块 docstring。
         base = (os.path.join(home, "cockpit", "sessions") if home else
                 "~/workspace/one-creator/hermes-home/cockpit/sessions")
     return os.path.abspath(os.path.expanduser(base))
+
+
+def _home_for_caller():
+    """当前调用者的家。多家模式关 → 基础 home;拿不到 → None(调用方退回旧逻辑)。"""
+    try:
+        import principal_ctx
+        import home as _home
+        return _home.home_for(principal_ctx.current_or(None))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _path():

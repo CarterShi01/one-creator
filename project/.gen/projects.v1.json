@@ -13,6 +13,7 @@
       "goals": [
         "first-3-users"
       ],
+      "members": [],
       "division": "strategy"
     },
     {
@@ -26,6 +27,7 @@
       "goals": [
         "first-3-users"
       ],
+      "members": [],
       "division": "product"
     },
     {
@@ -39,6 +41,7 @@
       "goals": [
         "weekly-intake"
       ],
+      "members": [],
       "division": "knowledge"
     },
     {
@@ -53,6 +56,7 @@
         "first-3-users",
         "explain-every-layer"
       ],
+      "members": [],
       "division": "engineering"
     }
   ],

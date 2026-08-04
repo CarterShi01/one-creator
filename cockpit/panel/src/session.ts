@@ -87,6 +87,67 @@ export function issueSession(cfg: LoginConfig): string {
   return `${payload}.${sign(payload, cfg)}`;
 }
 
+/**
+ * 会话里携带的断言(实施计划 W0/W1)。
+ *
+ * `r`(role)与 `e`(session_epoch)是**登录那一刻**从私域用户表取回来的,签进 payload。
+ *
+ * 为什么把 role 签进来而不是每次请求去问大脑:panel 在公网机上,读不到用户表;
+ * 每请求一次往返会把每个页面加载变成 N 次跨隧道调用。签名已经保证不可篡改 ——
+ * 这正是签名会话该干的活。
+ *
+ * 为什么 epoch 也签进来:它是**踢人**的判据。会话本身仍是零状态的(不建会话表),
+ * 踢人 = 用户表里 epoch+1 → 旧会话带着旧 epoch,校验时对不上即失效。
+ * 代价是需要一次(可缓存的)"当前 epoch 是多少"的查询,SLA 与 admission 撤销一致(≤60s)。
+ */
+export interface SessionClaims {
+  user: string;
+  role: "owner" | "member";
+  epoch: number;
+  issuedAt: number;
+}
+
+/** 签发带断言的会话。`cfg` 只提供密钥与 TTL,身份来自 `claims`。 */
+export function issueClaims(
+  claims: Omit<SessionClaims, "issuedAt">,
+  cfg: LoginConfig,
+): string {
+  const body = { u: claims.user, r: claims.role, e: claims.epoch, t: Date.now() };
+  const payload = Buffer.from(JSON.stringify(body), "utf8").toString("base64url");
+  return `${payload}.${sign(payload, cfg)}`;
+}
+
+/**
+ * 验签并取出断言。签名不对 / 过期 / 形状不对 → null。
+ *
+ * ★ 与 `sessionUser()` 的关键差别:**不比对 `cfg.user`**。
+ *   那条比对是单用户时代的产物(会话里的名字必须等于 env 里配的那一个)。
+ *   多用户下每个人的名字都不同,再比就等于只有一个人能登录。
+ *   身份的真相由**签名**保证,不由 env 保证。
+ */
+export function sessionClaims(token: string | null, cfg: LoginConfig): SessionClaims | null {
+  if (!token) return null;
+
+  const dot = token.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const payload = token.slice(0, dot);
+  const mac = token.slice(dot + 1);
+
+  // 先验签再解析:未验签的 payload 是攻击者可控输入。
+  if (!sameSecret(sign(payload, cfg), mac)) return null;
+
+  try {
+    const c = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+    if (typeof c.u !== "string" || typeof c.t !== "number") return null;
+    if (c.r !== "owner" && c.r !== "member") return null;
+    if (typeof c.e !== "number" || !Number.isFinite(c.e)) return null;
+    if (Date.now() - c.t >= cfg.ttlSec * 1000) return null;
+    return { user: c.u, role: c.r, epoch: c.e, issuedAt: c.t };
+  } catch {
+    return null;
+  }
+}
+
 /** 验会话,通过则返回用户名,否则 null。签名不对、过期、或用户名已被改掉,都算不通过。 */
 export function sessionUser(token: string | null, cfg: LoginConfig): string | null {
   if (!token) return null;

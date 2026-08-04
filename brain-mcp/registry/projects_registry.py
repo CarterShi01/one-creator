@@ -42,7 +42,11 @@ import os
 _FIELDS = ("slug", "board", "local_workdir", "substrate", "remote", "git_remote", "remote_host", "note")
 
 # 声明层提供的字段(ADR 0069)。board 两层都有 —— 读时声明胜,但它仍得落盘(在 _FIELDS 里)。
-_DECL_FIELDS = ("title", "category", "description", "division", "exposure", "board")
+#
+# ★ `members`(实施计划 W5):谁参与这个项目。它是「谁能看见这个项目下别人的活」的判据。
+#   忘了把它加进这个元组 = schema 里声明了、CI 也过、但**运行期永远读不出来** ——
+#   表现为"members 写了没用",且没有任何报错指向根因。2026-08-04 实测踩过这一条。
+_DECL_FIELDS = ("title", "category", "description", "division", "exposure", "board", "members")
 # 只属声明层的字段:**绝不写进** project.yaml(否则 _dump_yaml 的"保留自定义键"会把
 # 合并进来的声明回灌物化层,两层各採一份 = 漂移又回来了)。
 _DECL_ONLY = tuple(k for k in _DECL_FIELDS if k not in _FIELDS)
@@ -197,6 +201,32 @@ def declarations():
 
 
 # ── 注册表 API ───────────────────────────────────────────────────────────────
+
+def members_of(slug, _decls=None):
+    """某个项目的成员名单(实施计划 W5)。声明层直读。
+
+    ★ **不经 `read()`** —— 那个函数在项目"本手未物化"时返回 None,而成员资格是
+      **声明层**的事实,与这只手物化没物化无关。走 read() 会让一台没物化该项目的机器
+      判出"零成员",进而把归属判成无主。
+    """
+    decl = (declarations() if _decls is None else _decls).get(str(slug or "")) or {}
+    members = decl.get("members")
+    return [str(m) for m in members if str(m or "").strip()] if isinstance(members, list) else []
+
+
+def projects_for_member(user):
+    """某个用户能看见的项目 slug(members 的反向索引,**读时算**)。
+
+    不落第二份真相:它完全由各项目的 `members` 推出,没有独立存储。
+    这替掉了公网 panel 的 env `OC_PARTNER_USERS[].projects` —— 那份既要重启才能改,
+    又与声明层各採一份。
+    """
+    who = str(user or "")
+    if not who:
+        return []
+    decls = declarations()
+    return sorted(slug for slug in decls if who in members_of(slug, _decls=decls))
+
 
 def read(slug, _decls=None):
     """读 <slug>/project.yaml → dict,**未物化到本手则返回 None**(语义不变:

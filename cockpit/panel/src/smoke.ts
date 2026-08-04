@@ -28,11 +28,19 @@ import {
 import { accept as acceptIntent } from "./intents.js";
 import {
   authenticatePrincipal,
+  brainPrincipalFromSession,
+  issueBrainSession,
   issuePrincipalSession,
+  kindToRole,
+  ownedBy,
   parsePartnerLogins,
   principalFromSession,
+  roleToKind,
   scopeCockpit,
+  workItemOwner,
 } from "./principal.js";
+import { SHARED_FIELDS, SNAPSHOT_SCOPE } from "../../contract/scoping.js";
+import { _headersFor } from "./tunnel.js";
 import {
   SESSION_COOKIE,
   clearedCookie,
@@ -40,6 +48,7 @@ import {
   createLoginThrottle,
   credentialsOk,
   issueSession,
+  sessionClaims,
   loginEnabled,
   sessionCookie,
   sessionUser,
@@ -337,6 +346,33 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     && !serializedPartner.includes("agent://") && !serializedPartner.includes("infra://")
     && !serializedPartner.includes("memory://") && !serializedPartner.includes("repo://"));
   check("P6:founder 投影保持同一对象", scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);
+
+  // ── 实施计划 W5:归属标记 + 穷举 scoping 表 ────────────────────────────────
+  check("W5:partner 能看到共享项目里活的 **created_by**(『只能看不能领』要先看得出这是谁的)",
+    partner.workitems?.[0]?.created_by != null);
+  check("W5:workItemOwner 从 created_by_ref 取归属(不新增第二个字段)",
+    workItemOwner({ created_by: "principal://carter" }) === "carter"
+    && workItemOwner({ created_by: "agent://cto" }) === "cto");
+  check("W5:取不出归属 → null = 无主(不猜、不兜底成创始人)",
+    workItemOwner({ created_by: null }) === null
+    && workItemOwner({ created_by: "garbage" }) === null);
+  check("W5:无主对谁都不算拥有",
+    !ownedBy(null, { kind: "founder", id: "carter" })
+    && ownedBy("carter", { kind: "founder", id: "carter" })
+    && !ownedBy("carter", { kind: "partner", id: "tseme", projects: [] }));
+
+  // ★ 穷举表:漏一个字段 = 漏一个标签页 = 有人在某页看到别人的东西(且不报错)。
+  //   编译期已由 `Record<keyof CockpitSnapshot, …>` 保证不漏;这里再守两条运行期性质。
+  const scopeKeys = Object.keys(SNAPSHOT_SCOPE) as (keyof typeof SNAPSHOT_SCOPE)[];
+  check("W5:scoping 表覆盖快照的每一个字段(与真实快照对拍,不只是类型上对)",
+    Object.keys(scopedSource).every((k) => k in SNAPSHOT_SCOPE)
+    && scopeKeys.every((k) => k in scopedSource));
+  check("W5:每条规则都写了理由(没理由的规则等于没规则)",
+    scopeKeys.every((k) => SNAPSHOT_SCOPE[k].why.trim().length >= 10));
+  check("W5:team/infra 是**不分区**档(它们没有 owner)",
+    SHARED_FIELDS.slice().sort().join() === "infra,team");
+  check("★W5:『不分区』**不等于**『人人可见』—— partner 仍然看不到 team/infra",
+    partner.team.roles === 0 && partner.infra.length === 0);
 }
 
 check("generated_at 透传", snap.generated_at === raw.generated_at);
@@ -919,6 +955,60 @@ check("不含疑似凭据字段", !/"(api[_-]?key|secret|token|password)"\s*:/i.
   check("会话:改密码即吊销存量会话", sessionUser(token, { ...cfg, password: "rotated" }) === null);
   check("会话:改用户名即吊销存量会话", sessionUser(token, { ...cfg, user: "someone-else" }) === null);
   check("会话:过期即失效", sessionUser(token, { ...cfg, ttlSec: 0 }) === null);
+
+  // ── 私域用户表背书的会话(实施计划 W0/W1)─────────────────────────────────
+  //
+  // 与上面那条 env 腿并列。差别只有两处,但都要紧:
+  //  ① payload 里多了 `r`(role)与 `e`(session_epoch)—— 前者省掉每请求问一次大脑,
+  //     后者是**踢人**的判据(会话仍零状态,不建会话表);
+  //  ② **不比对 `cfg.user`** —— 那是单用户时代的产物,多用户下再比就只有一个人能登录。
+  {
+    const carter = { id: "carter", role: "owner" as const, session_epoch: 3 };
+    const tseme = { id: "tseme", role: "member" as const, session_epoch: 1 };
+    const projects = (id: string) => (id === "tseme" ? ["monge-ai"] : []);
+
+    const ct = issueBrainSession(carter, cfg);
+    const parsed = brainPrincipalFromSession(ct, cfg, projects);
+    check("用户表会话:验签后还原出 principal",
+      parsed?.principal.kind === "founder" && parsed?.principal.id === "carter");
+    check("用户表会话:epoch 一并还原(踢人靠它)", parsed?.epoch === 3);
+
+    const tt = issueBrainSession(tseme, cfg);
+    const tparsed = brainPrincipalFromSession(tt, cfg, projects);
+    check("用户表会话:member → partner,且带上授权项目",
+      tparsed?.principal.kind === "partner"
+      && (tparsed?.principal as { projects: string[] }).projects[0] === "monge-ai");
+
+    check("★ 用户表会话:名字与 env 里配的那个不同,照样过 —— 否则多用户只有一个人能登录",
+      brainPrincipalFromSession(tt, cfg, projects) !== null && cfg.user !== "tseme");
+
+    check("用户表会话:改一个字符即失效",
+      brainPrincipalFromSession(ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A"), cfg, projects) === null);
+    check("用户表会话:过期即失效",
+      brainPrincipalFromSession(ct, { ...cfg, ttlSec: 0 }, projects) === null);
+    check("用户表会话:改密钥即全部作废",
+      brainPrincipalFromSession(ct, { ...cfg, secret: "rotated" }, projects) === null);
+    check("用户表会话:缺 role/epoch 的旧格式 payload 不被接受(不猜身份)",
+      sessionClaims(issueSession(cfg), cfg) === null);
+
+    // 角色映射是 1:1 的,不新增第三套词汇
+    check("角色映射:owner↔founder / member↔partner 双向自洽",
+      roleToKind("owner") === "founder" && roleToKind("member") === "partner"
+      && kindToRole("founder") === "owner" && kindToRole("partner") === "member");
+  }
+
+  // ── 隧道发出的头(实施计划 W1)────────────────────────────────────────────
+  {
+    const base = { brainUrl: "http://127.0.0.1:8932", token: "", timeoutMs: 1000 };
+    check("隧道:带 principal 时发 x-oc-principal",
+      _headersFor({ ...base, principal: "carter" })["x-oc-principal"] === "carter");
+    check("★ 隧道:无 principal 时**不发**这个头(空串与不发是两回事,审计要能对账)",
+      _headersFor(base)["x-oc-principal"] === undefined);
+    check("隧道:空串 principal 也不发",
+      _headersFor({ ...base, principal: "" })["x-oc-principal"] === undefined);
+    check("隧道:头是从零构造的,不透传客户端任何东西(故无需先剥一道)",
+      Object.keys(_headersFor(base)).every((k) => ["accept", "content-type", "authorization", "x-oc-principal"].includes(k)));
+  }
 
   check("cookie:能从多值头里挑出会话", cookieFrom(`theme=dark; ${SESSION_COOKIE}=${token}; x=1`, SESSION_COOKIE) === token);
   check("cookie:同前缀的别名不许误命中", cookieFrom(`${SESSION_COOKIE}_other=nope`, SESSION_COOKIE) === null);

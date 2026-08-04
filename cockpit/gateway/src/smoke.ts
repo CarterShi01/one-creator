@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { loadConfig } from "./config.js";
-import { handIdentity } from "./proxy.js";
+import { identityOf } from "./proxy.js";
 
 /**
  * gateway 冒烟 —— 纯函数部分,不起服务、不连网络。
@@ -41,11 +41,24 @@ const cfg = loadConfig({
 } as NodeJS.ProcessEnv);
 
 chk("brainUrl 去尾斜杠", cfg.brainUrl === "http://127.0.0.1:8932", cfg.brainUrl);
-chk("已映射 token → 手名", handIdentity("tok-a", cfg) === "cc-mac", handIdentity("tok-a", cfg));
-chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(handIdentity("tok-zzz", cfg)),
-  handIdentity("tok-zzz", cfg));
-chk("身份里绝不含明文 token", !handIdentity("tok-zzz", cfg).includes("tok-zzz"));
-chk("无 token → anonymous", handIdentity(null, cfg) === "anonymous");
+chk("已映射 token → 手名", identityOf("tok-a", cfg).hand === "cc-mac", identityOf("tok-a", cfg));
+chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(identityOf("tok-zzz", cfg).hand),
+  identityOf("tok-zzz", cfg));
+chk("身份里绝不含明文 token", !identityOf("tok-zzz", cfg).hand.includes("tok-zzz"));
+chk("无 token → anonymous", identityOf(null, cfg).hand === "anonymous");
+
+// —— 用户维度(实施计划 W1)——
+chk("私域解析出 user → 带进身份",
+  identityOf("tok-x", cfg, { user: "carter", engine: "cc" }).user === "carter");
+chk("私域没给 user(legacy key)→ user 为空,**不猜、不兜底成创始人**",
+  identityOf("tok-x", cfg, { user: "", engine: "" }).user === "");
+chk("完全没解析结果 → user 为空", identityOf("tok-x", cfg).user === "");
+chk("无 token → user 为空", identityOf(null, cfg).user === "");
+chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
+  identityOf("tok-x", cfg, { user: "carter", engine: "cc" }).hand === "carter-hand");
+chk("OC_HAND_MAP 仍能覆盖显示名,但覆盖不了 user",
+  identityOf("tok-a", cfg, { user: "carter", engine: "cc" }).hand === "cc-mac"
+  && identityOf("tok-a", cfg, { user: "carter", engine: "cc" }).user === "carter");
 
 // —— 准入换源(ADR 0072 终态:清单从 bus git 换成 <brain>/admission)——
 // 这段起一个本地 stub server:准入是这次改动的核心,不能只靠"编译过了"。
@@ -115,9 +128,100 @@ chk("无 token → anonymous", handIdentity(null, cfg) === "anonymous");
   chk("④ DEV_OPEN 只认 \"1\",不认 true/yes",
     !isDev(gwLike({ OC_GATEWAY_DEV_OPEN: "true" } as NodeJS.ProcessEnv)));
 
+  // —— 双形状清单(实施计划 W1)——
+  // 公网网关与私域大脑**不会同时发版**。只认新形状 → 大脑没升的那段时间全员 401。
+  const { _parseAdmission } = await import("../../shared/admission.js");
+  const legacyDoc = { keys: [HASH] };
+  const newDoc = { keys: [HASH], principals: [{ h: HASH, u: "carter", e: "cc" }] };
+  chk("旧形状清单仍能解析(老大脑 + 新网关)", _parseAdmission(legacyDoc).get(HASH)?.user === "");
+  chk("新形状清单带出 user", _parseAdmission(newDoc).get(HASH)?.user === "carter");
+  chk("新形状优先于旧形状(同一把 key 不会两种身份)",
+    _parseAdmission(newDoc).size === 1 && _parseAdmission(newDoc).get(HASH)?.engine === "cc");
+  chk("非 hex 的 hash 被丢掉(它要进 Buffer.from(h,'hex'),松一格 sameHash 的长度比较就失效)",
+    _parseAdmission({ keys: ["zzz", "AABB"], principals: [{ h: "nope", u: "x" }] }).size === 0);
+  chk("垃圾文档 → 空表(fail-closed,不放行)", _parseAdmission(null).size === 0
+    && _parseAdmission({ principals: "not-an-array" }).size === 0);
+
   // 等它真的关完再往下走:直接 close() 接 process.exit() 会跟 libuv 抢跑,
   // 在 Windows 上报 UV_HANDLE_CLOSING 断言并给出一个非零退出码 —— 测试全过却报失败。
   await new Promise<void>((r) => srv.close(() => r()));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ★★ 实施计划 W1 的**头号回归**:伪造的 `X-OC-Principal` 必须被剥掉。
+//
+// 这是整条身份链唯一的致命面 —— 漏了它,任何人加一行头就能以别人的身份读写私域。
+// 故这里不测 STRIP 集合的内容(那是白盒、会随重构失真),而是**跑一次真实转发**,
+// 断言上游实际收到了什么。上游收到什么才是唯一要紧的事实。
+// ─────────────────────────────────────────────────────────────────────────────
+{
+  const { createServer } = await import("node:http");
+  const { proxy } = await import("./proxy.js");
+
+  let received: Record<string, string> = {};
+  const upstream = createServer((req, res) => {
+    received = Object.fromEntries(
+      Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)]),
+    );
+    res.writeHead(200, { "content-type": "application/json", connection: "close" });
+    res.end("{}");
+  });
+  await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", r));
+  const upstreamPort = (upstream.address() as { port: number }).port;
+
+  const gwCfg = loadConfig({
+    OC_BRAIN_URL: `http://127.0.0.1:${upstreamPort}`,
+    OC_GATEWAY_PUBLIC_URL: "https://mcp.example.test",
+  } as NodeJS.ProcessEnv);
+
+  const gw = createServer((req, res) => {
+    void proxy(req, res, "/mcp", { hand: "carter-hand", user: "carter" }, gwCfg);
+  });
+  await new Promise<void>((r) => gw.listen(0, "127.0.0.1", r));
+  const gwPort = (gw.address() as { port: number }).port;
+
+  await fetch(`http://127.0.0.1:${gwPort}/mcp`, {
+    method: "POST",
+    headers: {
+      // ↓↓ 全是攻击者可控的伪造 ↓↓
+      "x-oc-principal": "victim",
+      "x-oc-hand": "somebody-elses-hand",
+      "x-oc-face": "private",
+      "x-oc-public-base": "https://evil.example",
+      authorization: "Bearer should-not-reach-brain",
+      cookie: "oc_session=should-not-reach-brain",
+      connection: "close",
+    },
+    body: "{}",
+  });
+
+  chk("★ 伪造的 x-oc-principal 被剥掉,上游只见网关注入的那个",
+    received["x-oc-principal"] === "carter", received["x-oc-principal"]);
+  chk("★ 伪造的 x-oc-hand 被剥掉", received["x-oc-hand"] === "carter-hand", received["x-oc-hand"]);
+  chk("★ 伪造的 x-oc-face 被剥掉", received["x-oc-face"] === "public", received["x-oc-face"]);
+  chk("★ 伪造的 x-oc-public-base 被剥掉(否则能让大脑烙出指向别处的装机脚本)",
+    received["x-oc-public-base"] === "https://mcp.example.test", received["x-oc-public-base"]);
+  chk("★ 客户端 Authorization 不转给私域", received["authorization"] === undefined);
+  chk("★ 客户端 Cookie 不转给私域", received["cookie"] === undefined);
+
+  // 匿名(无身份)时:**不发** principal 头,而不是发一个空串。
+  // 审计行里"声称了一个空身份"与"没声称"读起来完全不同,而审计是用来对账的。
+  const gw2 = createServer((req, res) => {
+    void proxy(req, res, "/mcp", { hand: "anonymous", user: "" }, gwCfg);
+  });
+  await new Promise<void>((r) => gw2.listen(0, "127.0.0.1", r));
+  const gw2Port = (gw2.address() as { port: number }).port;
+  await fetch(`http://127.0.0.1:${gw2Port}/mcp`, {
+    method: "POST",
+    headers: { "x-oc-principal": "victim", connection: "close" },
+    body: "{}",
+  });
+  chk("★ 无身份时不发 principal 头(伪造的也已被剥掉)",
+    received["x-oc-principal"] === undefined, received["x-oc-principal"]);
+
+  await new Promise<void>((r) => gw2.close(() => r()));
+  await new Promise<void>((r) => gw.close(() => r()));
+  await new Promise<void>((r) => upstream.close(() => r()));
 }
 
 console.log(`gateway smoke: ${pass} 过 · ${fails.length} 败`);

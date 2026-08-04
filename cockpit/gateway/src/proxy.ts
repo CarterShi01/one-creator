@@ -22,17 +22,45 @@ const HOP_BY_HOP = new Set([
 ]);
 
 /** 客户端凭据绝不转给上游:私域不认它,带过去只是徒增泄漏面。
- *  `x-oc-*` 一律剔掉后重新注入 —— 这三个头是**网关的断言**,不允许请求方伪造。 */
-const STRIP = new Set(["authorization", "cookie", "x-oc-face", "x-oc-hand", "x-oc-public-base"]);
+ *  `x-oc-*` 一律剔掉后重新注入 —— 这**四个**头是**网关的断言**,不允许请求方伪造。
+ *
+ *  ★ `x-oc-principal`(实施计划 W1)是这条纪律里代价最高的一个:漏了它,
+ *    任何人加一行 `X-OC-Principal: <别人>` 就能以别人的身份读写私域。
+ *    回归断言在 `smoke.ts` 末尾 —— 不过不许部署。 */
+const STRIP = new Set([
+  "authorization", "cookie",
+  "x-oc-face", "x-oc-hand", "x-oc-public-base", "x-oc-principal",
+]);
 
-export function handIdentity(token: string | null, cfg: GatewayConfig): string {
-  if (!token) return "anonymous";
-  const mapped = cfg.handMap.get(token);
-  if (mapped) return mapped;
-  return "hand-" + createHash("sha256").update(token, "utf8").digest("hex").slice(0, 8);
+/** 网关解析出的调用者身份。`user` 为空 = legacy key / 部署级 token,准入过但无归属。 */
+export interface GatewayIdentity {
+  hand: string;
+  user: string;
 }
 
-function outboundHeaders(req: IncomingMessage, hand: string, publicBase: string): Headers {
+/**
+ * token → 身份(实施计划 W1)。
+ *
+ * ★ 与旧版 `handIdentity(token, cfg): string` 的差别:身份的真相源从**公网机的 env**
+ *   (`OC_HAND_MAP`)搬到了**私域的准入清单**。旧写法让公网机自己决定"这把 token 叫什么名字",
+ *   而公网机是暴露面 —— 它不该是任何身份的权威。现在它只是转述私域说的话。
+ *
+ * `OC_HAND_MAP` 仍作为**显示名**的回落(私域没给 label 时),但**不再产生 user**。
+ */
+export function identityOf(
+  token: string | null,
+  cfg: GatewayConfig,
+  resolved?: { user: string; engine: string } | null,
+): GatewayIdentity {
+  if (!token) return { hand: "anonymous", user: "" };
+  const user = resolved?.user ?? "";
+  const mapped = cfg.handMap.get(token);
+  const hand = mapped
+    ?? (user ? `${user}-hand` : "hand-" + createHash("sha256").update(token, "utf8").digest("hex").slice(0, 8));
+  return { hand, user };
+}
+
+function outboundHeaders(req: IncomingMessage, identity: GatewayIdentity, publicBase: string): Headers {
   const h = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
     const key = k.toLowerCase();
@@ -40,7 +68,11 @@ function outboundHeaders(req: IncomingMessage, hand: string, publicBase: string)
     h.set(key, Array.isArray(v) ? v.join(", ") : String(v));
   }
   h.set("x-oc-face", "public");
-  h.set("x-oc-hand", hand);
+  h.set("x-oc-hand", identity.hand);
+  // 只在真有身份时才发 —— 发一个空的 `x-oc-principal` 与不发是两回事:
+  // 私域的形状闸会把空串判成匿名(结果一样),但审计行里"声称了一个空身份"
+  // 与"没声称"读起来完全不同,而审计是用来对账的。
+  if (identity.user) h.set("x-oc-principal", identity.user);
   // 告诉大脑“对外你叫什么”—— `/oc` 据此烙出公网可达的安装脚本。
   // 值来自网关自己的配置,不来自请求 —— 不可伪造。
   if (publicBase) h.set("x-oc-public-base", publicBase);
@@ -65,7 +97,7 @@ export async function proxy(
   req: IncomingMessage,
   res: ServerResponse,
   upstreamPath: string,
-  hand: string,
+  identity: GatewayIdentity,
   cfg: GatewayConfig,
 ): Promise<void> {
   const url = cfg.brainUrl + upstreamPath;
@@ -79,7 +111,7 @@ export async function proxy(
     const body = await readBody(req);
     upstream = await fetch(url, {
       method: req.method ?? "GET",
-      headers: outboundHeaders(req, hand, cfg.publicBase),
+      headers: outboundHeaders(req, identity, cfg.publicBase),
       body,
       signal: ac.signal,
     });

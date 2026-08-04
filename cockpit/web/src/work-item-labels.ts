@@ -137,6 +137,36 @@ const URGENCY_RANK: Record<string, number> = {
  *   把"没标"编码成"最不重要",会让没标的东西永远沉底、永远没人标,
  *   而人看到的还是一个自信的排序。未知就该以未知的样子出现在组尾。
  */
+/**
+ * 一件活的归属者(实施计划 W5)。取不出 → `null` = **无主**。
+ *
+ * 归属从 `created_by`(= 私域的 `created_by_ref`)取,**不新增字段** ——
+ * 那份信息本来就随资源过来了,再加一个就是第二真相源。
+ */
+export function workItemOwner(item: { created_by?: { href?: string } | null }): string | null {
+  const href = String(item.created_by?.href ?? "");
+  for (const scheme of ["principal://", "agent://"]) {
+    if (href.startsWith(scheme)) return href.slice(scheme.length) || null;
+  }
+  return null;
+}
+
+/**
+ * 这件活该不该显示归属徽标。
+ *
+ * ★ 只在**不是自己的**时候显示。给每一件活都挂一个徽标等于没有徽标 ——
+ *   共享项目里绝大多数活是你自己的,满屏"carter"只会变成视觉噪音,
+ *   而真正要一眼看出来的恰恰是那几件**别人的**(你只能看,不能领)。
+ */
+export function foreignOwner(
+  item: { created_by?: { href?: string } | null },
+  me: string | null | undefined,
+): string | null {
+  const owner = workItemOwner(item);
+  if (!owner) return null;
+  return me && owner === me ? null : owner;
+}
+
 export function workItemPriority(labels?: WorkItemLabels): number | null {
   const impact = labels?.impact != null ? IMPACT_RANK[labels.impact] : undefined;
   const urgency = labels?.urgency != null ? URGENCY_RANK[labels.urgency] : undefined;

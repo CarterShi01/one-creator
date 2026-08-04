@@ -23,6 +23,9 @@ _REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/gate → brain-mcp
 
 HAND_HEADER = "x-oc-hand"
 FACE_HEADER = "x-oc-face"
+# 实施计划 W1:调用者身份。与 `x-oc-hand` 同一条纪律 —— **公网侧先剥后注**
+# (`cockpit/gateway/src/proxy.ts` 的 STRIP 集合),请求方伪造不了。
+PRINCIPAL_HEADER = "x-oc-principal"
 
 
 def log_path():
@@ -38,6 +41,16 @@ def _clip(v, n=200):
     return None if v is None else str(v)[:n]
 
 
+def _principal_of(headers_lower):
+    """从**已小写化**的头字典里取 principal,过形状闸。非法/缺失一律 None(= 匿名)。
+
+    fail-closed 是刻意的:头是外部可控输入。松一格 —— 比如接受任意字符串 ——
+    就等于给了一个冒充面,而它最终会被拿去解析目录名(W6)。
+    """
+    import principal_ctx
+    return principal_ctx.normalize(headers_lower.get(PRINCIPAL_HEADER))
+
+
 def record(path, method, headers=None, client=None, extra=None):
     """追加一条审计。**永不抛** —— 审计失败不该带停真实调用。"""
     try:
@@ -49,6 +62,9 @@ def record(path, method, headers=None, client=None, extra=None):
             "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "face": _clip(face, 20),
             "hand": _clip(h.get(HAND_HEADER), 60) or "(未声明)",
+            # 实施计划 W1:记的是**过了形状闸之后**的值,不是原始头 ——
+            # 审计行里出现一个非法 principal 会让人以为系统接受了它。
+            "principal": _principal_of(h) or "(未声明)",
             "client": _clip(client, 60),
             "method": _clip(method, 10),
             "path": _clip(path, 200),
@@ -68,14 +84,35 @@ def middleware(app):
     """ASGI 中间件:一处看全部请求,**不必碰任何一个工具实现**。
 
     挂在 FastMCP 的 http app 外层,`/mcp` 与 `/cockpit/*` 全覆盖。
+
+    做两件事(实施计划 W1 之后):
+      ① 审计 —— 原有职责,只记不拒;
+      ② **把调用者身份放进 contextvar** —— 这是整个用户维度的注入点。
+         选这里而不是逐个工具:一处覆盖全部路由,且工具实现零改动。
+
+    ⚠️ 用 `contextvars`,**不碰 `os.environ`**。env 是进程全局的,并发请求下
+    A 的身份会被 B 覆盖且不报错 —— 只是安静地把 A 的数据发给 B。
+    见 `gate/principal_ctx.py` 的 docstring。
+
+    ⚠️ `reset` 必须在 `finally` 里:上游抛异常时不 reset 会把身份泄进
+    同一 task 的后续代码。ASGI 里每个请求是独立 task,但 `copy_context` 的
+    继承关系让"泄漏"在某些服务器实现下是真的可能。
     """
     async def _mw(scope, receive, send):
-        if scope.get("type") == "http":
-            hdrs = {k.decode("latin-1"): v.decode("latin-1")
-                    for k, v in (scope.get("headers") or [])}
-            cli = (scope.get("client") or ("", 0))[0]
-            record(scope.get("path", ""), scope.get("method", ""), headers=hdrs, client=cli)
-        await app(scope, receive, send)
+        if scope.get("type") != "http":
+            await app(scope, receive, send)
+            return
+        hdrs = {k.decode("latin-1").lower(): v.decode("latin-1")
+                for k, v in (scope.get("headers") or [])}
+        cli = (scope.get("client") or ("", 0))[0]
+        record(scope.get("path", ""), scope.get("method", ""), headers=hdrs, client=cli)
+
+        import principal_ctx
+        token = principal_ctx.set_current(_principal_of(hdrs))
+        try:
+            await app(scope, receive, send)
+        finally:
+            principal_ctx.reset(token)
     return _mw
 
 

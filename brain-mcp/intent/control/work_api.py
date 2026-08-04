@@ -6,10 +6,14 @@
 
 手不直接改 board 控制态(complete/block 归 bridge 原生做,ADR 0010)——手只 work_signal,bridge 落地。
 """
+import os
+
 import kanban_tools as K
+import principal_ctx as PC
 import project as P
 import reachability as REACH
 import work_lease as LEASE
+import workitem_dispatch as DISPATCH
 from mcp.server.fastmcp import Context
 
 
@@ -28,15 +32,48 @@ def register(mcp, *, io, persona=None):
         if g:
             return g
         raw = await io(K.awaiting_hand, board=sc["board"])
+        cards = raw.get("awaiting") or []
+
+        # ── ★ 派发闸(实施计划 W3)—— 跨用户抢单在这里**结构性消除** ──────────────
+        #
+        # 判据不是"过滤展示",是**过滤派发**:别人的卡不进 `awaiting`、也不进 `leased`,
+        # 在这只手的 API 面上**根本不存在**。租约(建议性锁)从来挡不住抢单,
+        # 它只解决同一个人多台机器重复劳动;真正的边界在这一道。
+        #
+        # 无身份时(私域本地 stdio、未归属 token)不过滤 —— 那条路上没有第二个用户,
+        # 且贸然全滤会让单用户部署一张卡都领不到。有身份时才收窄。
+        #
+        # 逃生阀 `OC_DISPATCH_BY_OWNER=0`:退回改造前的全量派发。
+        # 只认**恰好等于 `"0"`** —— 一个能关掉隔离的开关,宁可让人多敲一次,
+        # 也不能被一个残留的 `OC_DISPATCH_BY_OWNER=false` 误触(同 `OC_GATEWAY_DEV_OPEN` 的纪律)。
+        # 它存在的唯一理由是:派发闸是本轮风险最高的一处,而 revert 一个提交比翻一个开关贵得多。
+        gate_on = os.environ.get("OC_DISPATCH_BY_OWNER") != "0"
+        viewer = PC.current_or(None)
+        unattributed = []
+        if viewer and gate_on:
+            cards, unattributed = DISPATCH.resolve(cards, viewer)
+
         # F2 乐观租约(2026-07-14 实测:两手并发 work_next 曾各自重做同批卡):首个调用者领走,
-        # 后续调用在租约期内只见 leased——除非是你自己未完成的活,别动,避免重复劳动。
-        fresh, leased = LEASE.split_and_acquire(sc["board"], raw.get("awaiting") or [])
+        # 后续调用在租约期内只见 leased。W3 起租约带 holder —— **自己的活不再显示 leased**。
+        hand = None
+        if viewer:
+            hand = {"user": viewer, "hand": os.environ.get("OC_HAND_LABEL") or "?"}
+        fresh, leased = LEASE.split_and_acquire(sc["board"], cards, holder=hand)
+
         out = {"project": sc["board"], "via": sc["via"], "board": raw.get("board"),
                "count": len(fresh), "awaiting": fresh}
         if leased:
             out["leased"] = leased
-            out["leased_note"] = (f"{len(leased)} 张卡已被其他 work_next 调用领取中(租约 {LEASE.TTL//60}min,"
-                                  "终态即释/超时自回)——除非确定是你自己未完成的活,否则别动。")
+            out["leased_note"] = (f"{len(leased)} 张卡已被**你自己的另一台机器**领取中"
+                                  f"(租约 {LEASE.TTL//60}min,终态即释/超时自回)。"
+                                  "跨用户的卡不会出现在这里 —— 它们在派发闸就被滤掉了。")
+        if unattributed:
+            # 刺眼地说出来:这些卡判不出归属,所以谁都领不到。
+            # 静默丢弃会让人以为"没活了",而真相是"归属没回填"。
+            out["unattributed"] = len(unattributed)
+            out["unattributed_note"] = (
+                f"{len(unattributed)} 张卡判不出归属,**谁都领不到**。"
+                "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
         return out
 
     @mcp.tool()

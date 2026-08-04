@@ -117,6 +117,50 @@ export function logout(): Promise<{ ok: true }> {
   return call("/api/logout", { method: "POST" });
 }
 
+/**
+ * 用邀请码激活并自设密码(实施计划 W0)。
+ *
+ * 与 `login` 并列而不是它的一个分支:激活的人**还没有身份**,
+ * 而登录的人是在证明一个已有身份。两件事失败模式也不同
+ * (前者是"码不对/过期/用过",后者是"用户名或密码不对")。
+ */
+export function activate(
+  code: string,
+  password: string,
+): Promise<{ ok: true; user: string; principal: PrincipalInfo }> {
+  return call("/api/activate", { method: "POST", body: JSON.stringify({ code, password }) });
+}
+
+/** 一台已接入的机器(实施计划 W4)。**永不含 token 材料。** */
+export interface HandRecord {
+  label: string;
+  engine: string;
+  issued_at: string | null;
+  last_seen: string | null;
+  revoked: boolean;
+}
+
+export function fetchHands(): Promise<{ hands: HandRecord[] }> {
+  return call("/api/hands");
+}
+
+/**
+ * 签发一台新机器。
+ *
+ * ★ 返回的 `install_command` 里内嵌**只显示一次**的 token —— 私域也复现不出来。
+ * 前端必须让人当场复制;关掉就只能重新签发一把(旧的会被自动作废)。
+ */
+export function issueHand(
+  label: string,
+  engine: string,
+): Promise<{ ok: true; label: string; engine: string; install_command: string; token_shown_once: true }> {
+  return call("/api/hands", { method: "POST", body: JSON.stringify({ label, engine }) });
+}
+
+export function revokeHand(label: string): Promise<{ ok: true; note: string }> {
+  return call(`/api/hands/${encodeURIComponent(label)}`, { method: "DELETE" });
+}
+
 export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
   return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
 }

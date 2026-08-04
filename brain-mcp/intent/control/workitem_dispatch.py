@@ -1,0 +1,132 @@
+"""brain-mcp · intent/control/workitem_dispatch — 卡 → owner 的归属解析(实施计划 W3)。
+
+## 这个模块解决什么
+
+`work_next` 要按 owner 派卡,但**卡本身没有 owner 字段** —— 卡的真相源是 Hermes 的
+`kanban.db`,归属在 OC 这边。所以要有一条从「一张卡」回溯到「谁的活」的链。
+
+## 解析链(逐级回落,每一级都写明理由)
+
+    ① 卡所在的 board → 该 board 是某个 WorkItem 的活板(`wi_*`)
+       → 读那件 WorkItem 的 `created_by_ref` → owner            ← 主路径
+    ② board 是**项目板**(存量卡 / 不属于任何活的临时卡)
+       → 该项目只有一个成员 → 归他                              ← 无歧义时才用
+    ③ 都判不出 → **无主**(返回 None)
+
+## 为什么 ③ 是"无主"而不是"归创始人"
+
+派错人**不会报错**,只会安静地让 A 做了 B 的活;而漏派会有人喊。
+所以判不出时一张都不派,并让响应里带一条 `unattributed` 提示 —— 让它**刺眼**,
+而不是让它悄悄落到某个人头上。
+
+这与 `work_lease` 的 fail-closed 是同一条判据,见那个文件的 §③。
+
+## 缓存
+
+board → owner 的映射在一次 `work_next` 里会被查多次(每张卡一次)。
+这里做**逐次调用内**的记忆化,不做跨请求缓存 —— 跨请求缓存要考虑失效,
+而归属会变(回填、项目成员变更),陈的归属比慢一点危险得多。
+"""
+import os
+import re
+import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BRAIN = os.path.dirname(os.path.dirname(_HERE))
+for _p in (os.path.join(_BRAIN, "native", "workitem"), os.path.join(_BRAIN, "tenancy")):
+    if os.path.isdir(_p) and _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# 活板的形状:`wi_<id>`(ADR 0087 的一活一板)。项目板则是裸 slug。
+_WI_BOARD = re.compile(r"^wi_[a-z0-9][a-z0-9._-]*$", re.I)
+
+
+def _ref_owner(ref):
+    text = str(ref or "")
+    for scheme in ("principal://", "agent://"):
+        if text.startswith(scheme):
+            return text[len(scheme):]
+    return ""
+
+
+class OwnerResolver:
+    """一次 `work_next` 调用内的归属解析器(自带记忆化)。"""
+
+    def __init__(self, store=None, members_of=None):
+        self._store = store
+        self._members_of = members_of or _project_members
+        self._cache = {}
+
+    def _workitem_store(self):
+        if self._store is None:
+            from workitem_store import WorkItemStore
+            self._store = WorkItemStore()
+        return self._store
+
+    def _owner_via_workitem(self, board):
+        """活板 → 那件 WorkItem 的 owner。找不到 → ""。"""
+        try:
+            listing = self._workitem_store().list()
+        except Exception:  # noqa: BLE001  取不到 = 判不出,不是崩溃
+            return ""
+        target = "kanban://%s" % board
+        for manifest in listing.get("items") or []:
+            runtime = manifest.get("runtime") or {}
+            if str(runtime.get("board_ref") or "") == target:
+                return _ref_owner(manifest.get("created_by_ref"))
+        return ""
+
+    def owner_of_board(self, board):
+        """board → owner id,判不出返回 `""`。"""
+        key = str(board or "")
+        if key in self._cache:
+            return self._cache[key]
+
+        owner = ""
+        if _WI_BOARD.match(key):
+            owner = self._owner_via_workitem(key)
+        if not owner:
+            # ② 项目板:成员唯一时才归他。**两个及以上成员时刻意不猜** ——
+            #    猜错的代价是串台,而不猜的代价只是"这张卡没人领,去看一眼"。
+            members = self._members_of(key)
+            if len(members) == 1:
+                owner = members[0]
+        self._cache[key] = owner
+        return owner
+
+    def split(self, cards, viewer):
+        """cards → (mine, unattributed)。别人的卡**两个列表都不进** —— 不出现即不存在。"""
+        mine, orphan = [], []
+        for card in cards or []:
+            board = (card or {}).get("board") or (card or {}).get("project") or ""
+            owner = self.owner_of_board(board) if board else ""
+            if not owner:
+                orphan.append(card)
+            elif owner == viewer:
+                mine.append(card)
+            # else: 别人的 —— 静默丢弃,不进任何列表
+        return mine, orphan
+
+
+def _project_members(slug):
+    """项目声明层的 `members`。声明层读不到 → 空列表(判不出,不猜)。
+
+    ★ 走 `projects_registry.members_of()` 而**不是** `read()`:后者在项目
+      "本手未物化"时返回 None,而成员资格是声明层的事实,与物化无关。
+      用 read() 会让一台没物化该项目的机器判出"零成员",进而把卡判成无主。
+    """
+    try:
+        import _repo
+        _repo.ensure_brain_mcp()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import projects_registry
+        return projects_registry.members_of(str(slug or ""))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def resolve(cards, viewer, store=None, members_of=None):
+    """便捷入口:一次性建解析器并切分。"""
+    return OwnerResolver(store=store, members_of=members_of).split(cards, viewer)

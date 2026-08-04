@@ -149,6 +149,55 @@ runner_src = open(os.path.join(BRAIN, "native", "cron", "cron_runner.py"), encod
 check("cron_runner.py 不直 import cron(全经 hermes_native)",
       "from cron import" not in runner_src and "import cron." not in runner_src)
 
+# ── 8. 归属闸(实施计划 W2)─────────────────────────────────────────────────
+#
+# cron 的真相源是 hermes-agent 的 `jobs.json`(webui 平级消费),所以归属**不能**
+# 塞进那份数据 —— 上游一次升级就可能把它洗掉,而归属静默丢失表现为
+# 「我的定时任务全不见了」,没有任何报错指向根因。故走 OC 自己的旁表。
+import tempfile  # noqa: E402
+import shutil  # noqa: E402
+
+_own_tmp = tempfile.mkdtemp(prefix="oc-cron-own-")
+_own_saved = os.environ.get("OC_PLATFORM_ROOT")
+os.environ["OC_PLATFORM_ROOT"] = _own_tmp
+try:
+    import ownership as OWN  # noqa: E402
+
+    OWN.claim("cron", "job-carter", "carter")
+    check("归属旁表:claim 后读得回", OWN.owner_of("cron", "job-carter") == "carter")
+    check("★未归属的 job 返回 None —— **不是**归创始人",
+          OWN.owner_of("cron", "job-legacy") is None)
+    check("★未归属的 job 对**谁都不属于**(回填漏掉的应该刺眼地消失,不是静默落到某人名下)",
+          not OWN.owned_by("cron", "job-legacy", "carter")
+          and not OWN.owned_by("cron", "job-legacy", "tseme"))
+    check("别人的 job 不属于我", not OWN.owned_by("cron", "job-carter", "tseme"))
+
+    jobs = [{"id": "job-carter"}, {"id": "job-tseme"}, {"id": "job-legacy"}]
+    OWN.claim("cron", "job-tseme", "tseme")
+    mine = [j["id"] for j in OWN.filter_mine("cron", jobs, "carter")]
+    theirs = [j["id"] for j in OWN.filter_mine("cron", jobs, "tseme")]
+    check("★两个用户的 cron 列表交集为空", not (set(mine) & set(theirs)), (mine, theirs))
+    check("未归属的 job 谁的列表里都不出现",
+          "job-legacy" not in mine and "job-legacy" not in theirs)
+    check("无身份 → 空列表(不是全放行)", OWN.filter_mine("cron", jobs, "") == [])
+
+    # 闸门本身:cron_api 的每个按 job_id 的工具都过 `owned()`。
+    api_src = open(os.path.join(BRAIN, "intent", "cockpit", "cron_api.py"), encoding="utf-8").read()
+    gated = api_src.count("or owned(job_id)")
+    check("★cron_api 的 8 个按 job_id 的工具全部过归属闸", gated == 8, gated)
+    check("cron_create 无身份时 fail-closed(不建无主的定时 agent 指令)",
+          '"code": "no-principal"' in api_src)
+    check("cron_delete 删完清账(不留孤儿归属)", 'OWN.release, "cron", job_id' in api_src)
+    check("别人的 job 与不存在的 job 错误形状**逐字一致**(不给存在性 oracle)",
+          '_NOT_FOUND = {"ok": False, "error": {"code": "not-found", "message": "cron job not found"}}'
+          in api_src)
+finally:
+    if _own_saved is None:
+        os.environ.pop("OC_PLATFORM_ROOT", None)
+    else:
+        os.environ["OC_PLATFORM_ROOT"] = _own_saved
+    shutil.rmtree(_own_tmp, ignore_errors=True)
+
 _ok, _n = sum(results), len(results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:

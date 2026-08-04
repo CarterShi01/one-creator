@@ -227,6 +227,67 @@ AGENT_INTENTS = frozenset({
 NOTEBOOK_WRITE = frozenset({"notebook_capture"})
 BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 
+# ── 账号面(实施计划 W0)—— **owner 座舱专属,永不进 PANEL_SURFACE、永不进手面** ──────
+#
+# 判据与 `CRON_WRITE` 逐字同款,而且更硬:cron 写的是"未来要执行的指令",
+# 账号写的是**"未来谁能进来"** —— 一次注入成功就能给自己开一个长期账号,
+# 且它绕过的是整个身份体系而不是某一个资源。
+#
+# 三条边界:
+#  ① 不进 `PANEL_SURFACE` —— 公网 panel 进程被攻陷时,爆炸半径里不该有"开账号";
+#     panel 需要的只是**登录**(authenticate),那不是 MCP 工具,走 §W1 的会话面。
+#  ② 不进 `HAND_SURFACE` —— 手连"有哪些用户"都不该看得见。
+#  ③ 进 `COCKPIT_ONLY`,且工具体内**再查一次 role==owner** —— 座舱面是按 principal
+#     授权的(`surface.py`),但 member 也可能拿到座舱面;能力面到不了"谁是 owner"这一层,
+#     所以最后一道判在工具体里。两道闸正交,不互相替代。
+USER_ADMIN = frozenset({
+    "user_invite", "user_list", "user_status", "user_revoke_sessions",
+})
+
+# ── 为什么开户面**不进** PANEL_SURFACE(2026-08-04 决策)────────────────────────
+#
+# 直觉上「owner 在座舱点一下开账号」最顺手,而座舱 UI 是 panel 服务的。但按本文件自己
+# 给 `PANEL_SURFACE` 的定义 ——「**一个被攻陷的公网 panel 进程**最多能调到的 brain 工具,
+# 即爆炸半径」—— 这条不能开:
+#
+#   · panel 被攻陷时,它**已经**能伪造任意用户的会话(签名密钥就在它进程里)。
+#     但那只是**一次 UI 访问**,清掉密钥 + 重启即失效。
+#   · 而 `user_invite` 给的是**持久化**:一个活过整改的账号凭据,且它对**私域面**同样有效。
+#     这不是同一档风险 —— 前者是会话,后者是身份。
+#
+# 所以开户/停用/踢人留在**私域面**:owner 在 :8932 座舱(自己的 CC)或
+# `python brain-mcp/tenancy/users_store.py invite <id>` 命令行做。
+# 这与创始人今天发手 token 的位置(`gate/admission.py generate`)完全一致 ——
+# **不是多一道摩擦,是同一道摩擦。**
+#
+# 公网 panel 只拿到下面这两件:
+USER_AUTH = frozenset({
+    # 登录校验。panel 必须能调 —— 用户表在私域,公网机读不到,登录只能问大脑。
+    "user_authenticate",
+    # 激活是**未登录的人**要调的(拿邀请码来设密码),按定义不能要求身份。
+    # 它的防线是邀请码本身:一次性 + 有期限 + 只存 hash。
+    "user_activate",
+    # 踢人的判据(当前 epoch)。只出一个整数,不出账号 —— 也不做存在性 oracle
+    # (未知/停用一律回 epoch=0,读起来是"被踢了"而不是"查无此人")。
+    "user_session_check",
+    # 「我能看见哪些项目」(实施计划 W5)。只回**调用者自己**的授权项目 ——
+    # 无 user_id 参数,故枚举不了别人的权限。它替掉了 env OC_PARTNER_USERS[].projects。
+    "user_projects",
+})
+USER_INTENTS = USER_ADMIN | USER_AUTH
+
+# ── 「我的手」面(实施计划 W4)—— 与开户面**不同档**,判据写清楚 ──────────────
+#
+# `USER_ADMIN` 不进 panel 面,`HAND_INTENTS` 进。看起来都是"签发凭据",差别在
+# **爆炸半径里多了什么**:
+#   · `user_invite`  给的是**一个新身份** —— 持久化、活过整改、且对私域面同样有效;
+#   · `hand_issue`   给的是**已有身份的一把新钥匙** —— 一个被攻陷的 panel 本来就能以
+#     该用户身份调用一切,多签一把 token 不扩大它已经拥有的权限,而且用户能在
+#     台账页看见并自己撤销(60s 内生效)。
+#
+# 一句话:前者造人,后者配钥匙。造人不给,配钥匙给。
+HAND_INTENTS = frozenset({"hand_issue", "hand_list", "hand_revoke"})
+
 # ── 公网 Panel 进程面(:8933)—— 原 `PANEL_SURFACE`,ADR 0088 重定义 ────────────────
 #
 # ## 它现在回答的问题变了
@@ -257,12 +318,14 @@ BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 # ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称保留,理由见 CRON 段
 #   (定时写的是"未来要执行的指令",风险等级与改既有卡状态根本不同)。
 PANEL_SURFACE = (DECLARE | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
-                 | NOTEBOOK_WRITE | CRON_READ | SESSIONS | AGENT_INTENTS)
+                 | NOTEBOOK_WRITE | CRON_READ | SESSIONS | AGENT_INTENTS
+                 # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
+                 | USER_AUTH | HAND_INTENTS)
 
-# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务。
+# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
                 | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
-                | AGENT_INTENTS)
+                | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
 

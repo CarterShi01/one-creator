@@ -46,6 +46,8 @@ import records_api  # noqa: E402 (P5:metadata-only 回执索引,cockpit-only)
 import sessions_api  # noqa: E402 (action-plane §5.4:L2 会话索引,cockpit-only;刻意不进 bot 面)
 import agent_api  # noqa: E402 (Gateway 中继:一切「问 OC/让 OC 干活」经此路由到后台,cockpit-only)
 import cron_api  # noqa: E402 (定时任务:正文/运行历史/写动作,cockpit-only,**永不进 Bot 面**)
+import users_api  # noqa: E402 (实施计划 W0:平台账号 —— 开户/停用/踢人,owner 座舱专属)
+import hands_api  # noqa: E402 (实施计划 W4:「我的手」—— 用户自助签发/撤销自己机器的准入 token)
 import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
@@ -176,6 +178,16 @@ if PERSONA.CRON_INTENTS & _surface:
 # 闸键用 `&`(同 WorkItem/cron 那条教训)。AGENT_INTENTS 不在 PANEL_SURFACE,故 Bot persona 下恒不成立。
 if PERSONA.AGENT_INTENTS & _surface:
     agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface)
+# 平台账号(实施计划 W0):开户 / 停用 / 踢人。闸键用 `&`(同上三条教训)。
+# ⚠️ `USER_ADMIN` 不在 `PANEL_SURFACE` 里 —— 公网 panel 进程被攻陷时,爆炸半径里不该有
+#   "开账号"。而 `user_activate` 在 `USER_PUBLIC` 里、刻意不要求身份(拿邀请码来设密码的人
+#   按定义还没有身份),它的防线是邀请码本身。owner-only 那道判在 users_api 的工具体里。
+if PERSONA.USER_INTENTS & _surface:
+    users_api.register(mcp, io=_io, persona=_per, tools=PERSONA.USER_INTENTS & _surface)
+# 「我的手」(实施计划 W4):与开户面**不同档** —— 前者造人不给公网,后者配钥匙给。
+# 判据见 persona.HAND_INTENTS 上方那段。
+if PERSONA.HAND_INTENTS & _surface:
+    hands_api.register(mcp, io=_io, persona=_per, tools=PERSONA.HAND_INTENTS & _surface)
 
 
 if __name__ == "__main__":

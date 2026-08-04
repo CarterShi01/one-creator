@@ -48,6 +48,9 @@ def main():
     SESSIONS = set(P.SESSIONS)
     CRON = set(P.CRON_INTENTS)
     AGENT = set(P.AGENT_INTENTS)
+    USER_ADMIN = set(P.USER_ADMIN)
+    USER_AUTH = set(P.USER_AUTH)
+    HANDS = set(P.HAND_INTENTS)
     BOT = set(P.PANEL_SURFACE)
 
     WORKITEM = set(P.WORKITEM_INTENTS)
@@ -68,8 +71,16 @@ def main():
     #   −3 `profile_ask` / `context_read` / `recall_notebook` —— 它们当年只为喂 LLM 的
     #      function manifest;panel 的确定性路由一个都不调,留着白扩爆炸半径。
     # 负例集仍是这条断言的重心 —— 它钉的是**没被放行的那些**,别只更新计数就算改完。
-    check("PANEL_SURFACE 恰好 36(声明写 + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记写 + 会话 + 中继)",
-            len(BOT) == 36
+    # 2026-08-04(实施计划 W0/W1):36 → 39,+3 = `USER_AUTH`(authenticate / activate /
+    #   session_check)。**只有这三件**:登录必须问大脑(用户表在私域,公网机读不到),
+    #   激活按定义不能要求身份,踢人判据只出一个整数。
+    #   `USER_ADMIN`(开户/停用/踢人)**刻意不进** —— panel 被攻陷能伪造会话(可整改),
+    #   但不该能开账号(持久化,且对私域面同样有效)。下面有一条负断言钉着。
+    # 2026-08-04(实施计划 W4):39 → 42,+3 = `HAND_INTENTS`(签发/列/撤销**自己的**机器)。
+    #   与 `USER_ADMIN` 不同档:前者**造人**(新身份、持久化、打得到私域面),后者**配钥匙**
+    #   (已有身份的又一把,不扩大被攻陷 panel 已有的权限,且用户自己看得见、撤得掉)。
+    check("PANEL_SURFACE 恰好 43(声明写 + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记写 + 会话 + 中继 + 登录四件 + 我的手三件)",
+            len(BOT) == 43
             and {"memory_write", "record_append",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
@@ -115,7 +126,20 @@ def main():
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
-                  | NOTEBOOK_W | SESSIONS | CRON | AGENT)
+                  | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH | HANDS)
+    # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
+    #   cron 写的是"未来要执行的指令",账号写的是**"未来谁能进来"** ——
+    #   一次注入就能给自己开一个长期账号,且它绕过的是整个身份体系而不是某一个资源。
+    check("① 开户面(USER_ADMIN)一件都不进公网 panel 面 —— 那是持久化,不是会话",
+          USER_ADMIN.isdisjoint(BOT), sorted(USER_ADMIN & BOT))
+    check("② 账号面整体不进手面 —— 手连『有哪些用户』都不该看得见",
+          (USER_ADMIN | USER_AUTH).isdisjoint(HAND), sorted((USER_ADMIN | USER_AUTH) & HAND))
+    check("③ 登录三件必须在 panel 面 —— 用户表在私域,公网机读不到,登录只能问大脑",
+          USER_AUTH <= BOT, sorted(USER_AUTH - BOT))
+    check("④ 「我的手」进 panel 面(配钥匙 ≠ 造人;判据见 persona.HAND_INTENTS)",
+          HANDS <= BOT, sorted(HANDS - BOT))
+    check("⑤ 「我的手」不进手面 —— 手不该能给自己再签一把钥匙",
+          HANDS.isdisjoint(HAND), sorted(HANDS & HAND))
     # ★ cron **写面**是唯一一个既能写、又一个工具都不进 Bot 面的能力域。这条断言就是那个决定的守卫:
     # Bot 是 LLM,给它建定时 prompt 的能力 = 让注入面**自复制**(注入成功一次 → 留下一个
     # 每天自己再跑一遍的后门)。看板动作能进 Bot 面(ADR 0083)改的是**既有卡的状态**;

@@ -1,23 +1,60 @@
 """work_lease — work_next 的乐观领取租约(F2 修复,2026-07-14 Mode B 实测:两手并发
 work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫不会脏,但执行层算力全浪费)。
 
-机制:work_next 首次把某卡端给一只手时对该卡记一条租约(文件级,flock 原子);租约
+机制:work_next 首次把某卡端给一只手时对该卡记一条租约(文件级,原子);租约
 有效期内(默认 45min,OC_WORK_LEASE_SECS 覆盖)其他 work_next 调用者看到它在
 `leased`(已被别手领取中)而非 `awaiting` —— 第二只手当场知道"有人在做",不再重复劳动。
 
 设计边界(有意为之):
 - 这是**建议性乐观锁**,不是强一致 claim——bridge 仍是 run 的唯一持有者(ADR 0010 不动);
   租约只影响 work_next 的**呈现**,不写 board、不碰原生状态机。
-- 租约无持有者身份(手侧无稳定 identity):同一只手断线重连后自己的卡也会显示 leased,
-  响应里带 task_id/run_id,接续自己的活照常 work_signal——leased ≠ 禁止,是"先想想是不是你的"。
 - TTL 过期自动回到 awaiting(手挂了不永久卡死);work_signal 任何终态即时释放。
-- 存储:$HERMES_HOME/projects/<board>/work-leases.json,thin/座舱两进程共享同一文件
-  (都挂 hermes-home),flock 防交错写。
+- 存储:$HERMES_HOME/projects/<board>/work-leases.json,thin/座舱两进程共享同一文件。
+
+## 2026-08-04(实施计划 W3)三处改动
+
+### ① 租约带 **holder 身份**
+
+原注释写着「租约无持有者身份(手侧无稳定 identity):同一只手断线重连后自己的卡也会显示
+leased……leased ≠ 禁止,是"先想想是不是你的"」。**W1 之后手有稳定身份了**
+(token → user,见 `gate/admission.py`),那条缺陷可以真的修掉:同一 holder 再来,
+自己的租约**不算 leased**,续租后直接接着做。
+
+### ② 跨用户抢单**不靠这里挡**
+
+租约是**同一用户多台手之间**的防重复,它从来挡不住跨用户 —— 建议性锁挡不住任何事。
+跨用户由 `work_api.work_next` 的**派发闸**结构性消除(别人的卡根本不出现在你的响应里)。
+两者是纵深,不是替代:少了派发闸,租约挡不住;少了租约,同一个人的两台机器会重复劳动。
+
+### ③ fail-safe 方向**反转**(必须读懂再改)
+
+原代码:`except: return list(cards), []` —— 注释写「宁可重复劳动,不可漏派」。
+**那个取舍在单用户下是对的**:最坏结果是自己的两台机器做了同一件事,浪费算力而已。
+
+多用户下它反了。租约文件读不出来时把**所有卡**当 fresh 全派出去,意味着
+**别人的卡可能被派给你** —— 而这不会报错,只会安静地串台。
+
+所以现在:异常 → **一张都不派**(`([], [])`)。判据变了:
+宁可漏派(有人会喊"我的活怎么没来"),不可派错人(没人会喊,直到数据串了)。
+
+⚠️ 这条**别按"修 bug"改回去**。它是一次有署名的取舍反转,不是遗漏。
+
+### ④ 换跨平台锁
+
+原来是裸 `import fcntl` —— 在 Windows 上 import 即炸,本机连测试都跑不起来。
+改用 `tenancy/oc_filelock`(msvcrt/fcntl 双分支 + 进程内线程锁)。
 """
-import fcntl
 import json
 import os
+import sys
 import time
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TENANCY = os.path.join(os.path.dirname(os.path.dirname(_HERE)), "tenancy")
+if os.path.isdir(_TENANCY) and _TENANCY not in sys.path:
+    sys.path.insert(0, _TENANCY)
+
+import oc_filelock  # noqa: E402
 
 TTL = int(os.environ.get("OC_WORK_LEASE_SECS", "2700"))   # 45min:S2 实测单卡执行 9min+,留裕量
 
@@ -29,54 +66,89 @@ def _path(board):
     return os.path.join(d, "work-leases.json")
 
 
-def split_and_acquire(board, cards):
+def _lock_path(board):
+    return _path(board) + ".lock"
+
+
+def holder_key(holder):
+    """`{"user":…, "hand":…}` → 稳定字符串。无身份 → `"?"`(旧行为)。
+
+    ★ 用 `user/hand` 而不是只用 hand:同一个人换台机器接着做**是**常见的;
+      而两个人的机器碰巧同名(`cc-mac`)也是可能的,只用 hand 会把两个人判成同一个 holder。
+    """
+    if isinstance(holder, dict):
+        user = str(holder.get("user") or "").strip()
+        hand = str(holder.get("hand") or "").strip()
+        key = "%s/%s" % (user or "?", hand or "?")
+        return key if key != "?/?" else "?"
+    text = str(holder or "").strip()
+    return text or "?"
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            leases = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return leases if isinstance(leases, dict) else {}
+
+
+def _write(path, leases):
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump(leases, handle)
+
+
+def split_and_acquire(board, cards, holder=None):
     """cards(awaiting_hand 的 awaiting 列表)→ (fresh, leased)。
-    fresh = 本次调用者新领到租约的卡;leased = 租约仍鲜活的卡(别的调用已领)。
-    fail-safe:任何异常 → 全部当 fresh(宁可重复劳动,不可漏派)。"""
+
+    fresh  = 本次调用者可以做的卡(新领到租约的 + 本来就是自己持有的);
+    leased = 租约仍鲜活**且属于别的 holder**的卡。
+
+    ★ fail-closed:任何异常 → `([], [])`。见模块 docstring §③,**别改回全派**。
+    """
     try:
         now = time.time()
-        with open(_path(board), "a+", encoding="utf-8") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            f.seek(0)
-            try:
-                leases = json.load(f)
-            except Exception:
-                leases = {}
-            leases = {k: v for k, v in leases.items()
+        me = holder_key(holder)
+        path = _path(board)
+        with oc_filelock.exclusive(_lock_path(board)):
+            leases = {k: v for k, v in _read(path).items()
                       if isinstance(v, dict) and now - v.get("ts", 0) < TTL}
             fresh, leased = [], []
-            for c in cards:
-                tid = c.get("id")
+            for card in cards:
+                tid = card.get("id")
                 if not tid:
-                    fresh.append(c)
+                    fresh.append(card)
                     continue
-                if tid in leases:
-                    leased.append({**c, "leased_ago_s": int(now - leases[tid]["ts"])})
+                held = leases.get(tid)
+                if held is None:
+                    leases[tid] = {"ts": now, "holder": me}
+                    fresh.append(card)
+                elif me != "?" and held.get("holder") == me:
+                    # ★ 是我自己没做完的活 —— 续租并当 fresh 端回去。
+                    #   这正是原注释里那条"同一只手断线重连后自己的卡也显示 leased"的缺陷,
+                    #   W1 给了手稳定身份之后才修得掉。
+                    leases[tid] = {"ts": now, "holder": me}
+                    fresh.append(card)
                 else:
-                    leases[tid] = {"ts": now}
-                    fresh.append(c)
-            f.seek(0)
-            f.truncate()
-            json.dump(leases, f)
+                    leased.append({**card, "leased_ago_s": int(now - held.get("ts", now))})
+            _write(path, leases)
             return fresh, leased
-    except Exception:
-        return list(cards), []
+    except Exception:  # noqa: BLE001
+        # fail-closed(实施计划 W3 §③):租约不可用 → 一张都不派。
+        # 旧行为是全派(`return list(cards), []`),那在多用户下会把别人的卡派给你,
+        # 且**不报错**。漏派有人会喊,派错人没人会喊。
+        return [], []
 
 
 def release(board, task_id):
     """work_signal 终态(done/blocked/failed)即时释放;失败静默(TTL 兜底)。"""
     try:
-        with open(_path(board), "a+", encoding="utf-8") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
-            f.seek(0)
-            try:
-                leases = json.load(f)
-            except Exception:
-                return
+        path = _path(board)
+        with oc_filelock.exclusive(_lock_path(board)):
+            leases = _read(path)
             if task_id in leases:
                 del leases[task_id]
-                f.seek(0)
-                f.truncate()
-                json.dump(leases, f)
-    except Exception:
+                _write(path, leases)
+    except Exception:  # noqa: BLE001
         pass

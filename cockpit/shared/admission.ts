@@ -37,6 +37,20 @@ export interface AdmissionOptions {
   guardedElsewhere?: boolean;
 }
 
+/**
+ * 一把 key 解析出来的身份(实施计划 W1)。
+ *
+ * `user` 为空串 = **legacy key**(私域侧那条 `admission.py` 条目没有 `user` 字段)。
+ * 它仍然**准入通过** —— 存量的手不该因为一次发版被集体挡在门外 —— 但它带不出身份,
+ * 调用方据此决定怎么处置(见 `identityOf` 的注释)。
+ */
+export interface HandIdentity {
+  /** 这把 key 属于谁;`""` = 未归属的 legacy key。 */
+  user: string;
+  /** 引擎简名(cc / codex),`""` = 未声明。 */
+  engine: string;
+}
+
 const CACHE_MS = 60_000;
 /**
  * 取不到清单时,上一份还能用多久。
@@ -50,33 +64,79 @@ const CACHE_MS = 60_000;
  */
 const STALE_MS = 10 * 60_000;
 
-const cache = new Map<string, { hashes: Set<string>; at: number; fresh: boolean }>();
+/** hash → 身份。legacy(私域只发了 `keys`)时值是 `{user:"",engine:""}`。 */
+type HashMap = Map<string, HandIdentity>;
+
+const cache = new Map<string, { map: HashMap; at: number; fresh: boolean }>();
 
 function sha256(s: string): string {
   return createHash("sha256").update(s, "utf8").digest("hex");
 }
 
-async function loadHashes(brainUrl: string): Promise<Set<string>> {
+const HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * 解析 `/admission` 的两种形状(实施计划 W1)。
+ *
+ * · `principals: [{h,u,e}]` —— 新形状,带身份。**优先**。
+ * · `keys: ["<hex>"]`       —— 旧形状,只有 hash。回落,身份为空。
+ *
+ * 两种都认是刻意的:公网网关与私域大脑**不会同时发版**(一个在暴露机、一个在核心机)。
+ * 只认新形状 → 大脑还没升的那段时间**全员 401**;只认旧形状 → 拿不到 user。
+ * 私域侧同时发两份(`admission.py::export_public`),这里同时认两份,
+ * 两个方向的版本差都能跑。
+ *
+ * 形状闸:hash 必须是 64 位小写 hex —— 它要进 `Buffer.from(h,"hex")`,
+ * 非 hex 会被静默解析成短 buffer,让 `sameHash` 的长度比较失去意义。
+ */
+function parseAdmission(doc: unknown): HashMap {
+  const map: HashMap = new Map();
+  if (doc == null || typeof doc !== "object") return map;
+  const source = doc as { keys?: unknown; principals?: unknown };
+
+  if (Array.isArray(source.principals)) {
+    for (const row of source.principals) {
+      if (row == null || typeof row !== "object") continue;
+      const { h, u, e } = row as { h?: unknown; u?: unknown; e?: unknown };
+      if (typeof h !== "string" || !HEX.test(h)) continue;
+      map.set(h, {
+        user: typeof u === "string" ? u : "",
+        engine: typeof e === "string" ? e : "",
+      });
+    }
+    if (map.size > 0) return map;
+  }
+
+  if (Array.isArray(source.keys)) {
+    for (const h of source.keys) {
+      if (typeof h === "string" && HEX.test(h) && !map.has(h)) {
+        map.set(h, { user: "", engine: "" });
+      }
+    }
+  }
+  return map;
+}
+
+async function loadHashes(brainUrl: string): Promise<HashMap> {
   const key = brainUrl.replace(/\/+$/, "");
   const hit = cache.get(key);
-  if (hit && hit.fresh && Date.now() - hit.at < CACHE_MS) return hit.hashes;
+  if (hit && hit.fresh && Date.now() - hit.at < CACHE_MS) return hit.map;
 
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5_000);
   try {
     const r = await fetch(`${key}/admission`, { signal: ac.signal, headers: { accept: "application/json" } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const doc = (await r.json()) as { keys?: string[] };
-    const hashes = new Set(doc.keys ?? []);
-    cache.set(key, { hashes, at: Date.now(), fresh: true });
-    return hashes;
+    const map = parseAdmission(await r.json());
+    cache.set(key, { map, at: Date.now(), fresh: true });
+    return map;
   } catch {
     // 取不到:在 STALE_MS 内沿用上一份(见常量注释),之后 fail-closed。
     if (hit && Date.now() - hit.at < STALE_MS) {
-      cache.set(key, { hashes: hit.hashes, at: hit.at, fresh: false });
-      return hit.hashes;
+      cache.set(key, { map: hit.map, at: hit.at, fresh: false });
+      return hit.map;
     }
-    return new Set();
+    return new Map();
   } finally {
     clearTimeout(timer);
   }
@@ -95,17 +155,44 @@ export function isDev(opts: AdmissionOptions): boolean {
 }
 
 export async function verify(token: string | null, opts: AdmissionOptions): Promise<boolean> {
-  if (isDev(opts)) return true;
-  if (!token) return false;
+  return (await resolve(token, opts)) !== null;
+}
+
+/**
+ * `verify` 的带身份版(实施计划 W1)—— 准入通过时回出**这把 key 属于谁**。
+ *
+ * `verify` 现在是它的布尔投影,两者不可能给出不一致的答案(同一段代码)。
+ * 分开留着是因为调用点的语义不同:纯闸门只关心通不通,`identityOf` 要身份。
+ *
+ * 三种通过、身份各不同:
+ *  · 本地 `accessTokens` 命中 → `{user:"",engine:""}` —— 本地明文 token 是**部署级**
+ *    凭据(compose 里配的),它按定义不属于任何用户;
+ *  · 清单里的新形状条目 → 真实 user;
+ *  · 清单里的 legacy 条目 → `{user:""}`,准入过但无身份。
+ *
+ * ★ 开发模式(一把锁都没配)也回 `{user:""}` 而不是某个默认用户 ——
+ *   "认不出你是谁就当创始人" 在多用户下是灾难,这条纪律在最底层就钉死。
+ */
+export async function resolve(
+  token: string | null,
+  opts: AdmissionOptions,
+): Promise<HandIdentity | null> {
+  if (isDev(opts)) return { user: "", engine: "" };
+  if (!token) return null;
 
   const h = sha256(token);
-  if (opts.accessTokens.some((t) => sameHash(sha256(t), h))) return true;
+  if (opts.accessTokens.some((t) => sameHash(sha256(t), h))) return { user: "", engine: "" };
 
-  if (!opts.brainUrl) return false;
-  for (const known of await loadHashes(opts.brainUrl)) {
-    if (sameHash(known, h)) return true;
+  if (!opts.brainUrl) return null;
+  for (const [known, identity] of await loadHashes(opts.brainUrl)) {
+    if (sameHash(known, h)) return identity;
   }
-  return false;
+  return null;
+}
+
+/** 仅供自检:直接喂一份 `/admission` 文档,拿到解析后的 hash→身份表。 */
+export function _parseAdmission(doc: unknown): HashMap {
+  return parseAdmission(doc);
 }
 
 /** 从请求头取 token:`Authorization: Bearer <token>` 或 `X-OC-Token`。 */

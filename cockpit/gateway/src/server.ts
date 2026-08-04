@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { config } from "./config.js";
-import { handIdentity, proxy } from "./proxy.js";
-import { isDev, tokenFrom, verify } from "../../shared/admission.js";
+import { identityOf, proxy } from "./proxy.js";
+import { isDev, resolve, tokenFrom } from "../../shared/admission.js";
 
 /**
  * gateway — 公网手面网关(ADR 0072)。
@@ -62,12 +62,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (!upstreamPath) return deny(res, 404, "not found");
 
   const token = tokenFrom(req.headers);
-  if (!(await verify(token, ADMISSION))) {
+  const identity = await resolve(token, ADMISSION);
+  if (identity === null) {
     // 不回"为什么不过"—— 免得成了 token 探测的 oracle
     return deny(res, 401, "unauthorized");
   }
 
-  await proxy(req, res, upstreamPath, handIdentity(token, config), config);
+  await proxy(req, res, upstreamPath, identityOf(token, config, identity), config);
 }
 
 const server = createServer((req, res) => {

@@ -25,10 +25,21 @@ def default_root():
     override = os.environ.get("OC_WORKITEM_ROOT")
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    home = os.environ.get("HERMES_HOME")
+    # 实施计划 W6:多家模式下按调用者解析家。默认关时与改造前逐字节相同。
+    home = _home_for_caller() or os.environ.get("HERMES_HOME")
     if not home:
         home = os.path.join(_repo.REPO, "hermes-home")
     return os.path.join(os.path.abspath(os.path.expanduser(home)), "projects")
+
+
+def _home_for_caller():
+    """当前调用者的家。多家模式关 → 基础 home;拿不到 → None(调用方退回旧逻辑)。"""
+    try:
+        import principal_ctx
+        import home as _home
+        return _home.home_for(principal_ctx.current_or(None))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _thread_lock(path):

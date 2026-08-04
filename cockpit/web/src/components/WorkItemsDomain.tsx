@@ -13,7 +13,7 @@ import { RefLink } from "./RefLink";
 import { RecordsDrawer, type MemoryCandidate, type RecordProjectOption } from "./RecordsDrawer";
 import { workItemKey } from "../workitem-key";
 import { WorkItemLabels } from "./WorkItemLabels";
-import { byWorkItemPriority, workItemLabel, workItemPriority, WORK_ITEM_ROW_DIMENSIONS } from "../work-item-labels";
+import { byWorkItemPriority, foreignOwner, workItemLabel, workItemPriority, WORK_ITEM_ROW_DIMENSIONS } from "../work-item-labels";
 import {
   boardFromGraph, boardFromProjection, exactBoardOf, indexGraphs, lookupWorkItemGraph,
   rootPartsOf, unassignedCards,
@@ -78,6 +78,7 @@ export function WorkItemsDomain({
   onCreate,
   messageCounts,
   onOpenMessages,
+  me,
 }: {
   workitems: WorkItemProjection[] | null;
   /** 项目板(Card 层)。`null` = 源不可达;`undefined` = 本次不提供。 */
@@ -94,6 +95,11 @@ export function WorkItemsDomain({
   onCreate?: () => void;
   messageCounts?: Map<string, number>;
   onOpenMessages?: (workitemId: string) => void;
+  /**
+   * 当前用户 id(实施计划 W5)。用来判"这件活是不是别人的"并挂归属徽标。
+   * `null`/缺省 = 判不出 → 一个徽标都不挂(宁可不标,不误标)。
+   */
+  me?: string | null;
 }) {
   const [stateRaw] = useParam("st");
   const [holderRaw] = useParam("hold");
@@ -277,6 +283,7 @@ export function WorkItemsDomain({
           </div>
         )}
         <BoardLens
+          me={me}
           items={scopeRaw ? (scopedItem ? [scopedItem] : []) : derived?.visible ?? []}
           index={graphIndex}
           boards={boards}
@@ -390,7 +397,7 @@ const GRAPH_GAP: Record<Exclude<WorkItemGraph["kind"], "ok">, { title: string; h
  *   ready(Brain 侧 `_STATUS_ALIAS`),而六列是不折的 —— 并排放会得到两个对不上的数。
  */
 function BoardLens({
-  items, index, boards, unassigned, scoped, sliceable, onOpenCard, onOpenWorkItem,
+  items, index, boards, unassigned, scoped, sliceable, onOpenCard, onOpenWorkItem, me,
 }: {
   items: WorkItemProjection[];
   index: GraphIndex;
@@ -400,6 +407,7 @@ function BoardLens({
   sliceable: boolean;
   onOpenCard?: (card: BoardCardBrief, board: string) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
+  me?: string | null;
 }) {
   // 图源整体不可达 → **一条**消息,不是每个工作项各喊一遍同一件事。
   if (index == null) {
@@ -433,7 +441,7 @@ function BoardLens({
     <div className="grid gap-5">
       {items.map((item) => (
         <WorkItemBoard key={workItemKey(item)} item={item} index={index} boards={boards}
-          onOpenCard={onOpenCard} onOpenWorkItem={onOpenWorkItem} />
+          onOpenCard={onOpenCard} onOpenWorkItem={onOpenWorkItem} me={me} />
       ))}
       {unassigned.entries.map((entry) => (
         <section key={entry.board} className="grid gap-2" aria-label={`未归属工作项的卡 ${entry.board}`}>
@@ -501,12 +509,14 @@ function ProjectBoards({ boards, onOpenCard }: {
   );
 }
 
-function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem }: {
+function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem, me }: {
   item: WorkItemProjection;
   index: GraphIndex;
   boards?: BoardProjection[] | null;
   onOpenCard?: (card: BoardCardBrief, board: string) => void;
   onOpenWorkItem: (item: WorkItemProjection) => void;
+  /** 当前用户 id;用来判"这件活是不是别人的"(实施计划 W5)。 */
+  me?: string | null;
 }) {
   // ① 精确路径:这个活独占一块板 → 板上的卡**就是**它的卡,六列即答案。
   const exact = exactBoardOf(item, boards);
@@ -517,6 +527,21 @@ function WorkItemBoard({ item, index, boards, onOpenCard, onOpenWorkItem }: {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="m-0 text-[13px] font-semibold" style={{ color: "var(--ink)" }}>{item.title}</h2>
         <span className="text-[11px]" style={{ color: "var(--muted)" }}>{item.project.label}</span>
+        {/*
+          归属徽标(实施计划 W5)—— **只在不是自己的活时出现**。
+          共享项目里绝大多数活是你自己的,给每件都挂徽标等于没有徽标;
+          真正要一眼看出来的恰恰是那几件别人的:你**只能看,不能领**
+          (动作在响应里就不下发,不是在这里 disable)。
+        */}
+        {(() => {
+          const other = foreignOwner(item, me);
+          return other ? (
+            <span className="oc-tag" style={{ color: "var(--muted)", borderColor: "var(--line)" }}
+              title={`这是 ${other} 的活 —— 你能看见它(同一个项目),但领不到、也改不了`}>
+              {other} 的活
+            </span>
+          ) : null;
+        })()}
         {/*
           两种模式必须**看得出来**。近似当成精确用,人就会照着一份可能缺卡的板做决定 ——
           而这块板恰恰长得跟精确的一模一样,不标就分不出。

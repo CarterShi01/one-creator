@@ -48,6 +48,16 @@
       "enum": ["private", "public"],
       "default": "private"
     },
+    "members": {
+      "description": "★谁参与这个项目(实施计划 W5)。缺省 = 只有 owner。\n\n**成员资格 ≠ 资源所有权**:进了 members 只意味着①看得见这个项目下别人的活;②能在这个项目下建自己的活。别人的 WorkItem/Card 对你只读,且动作**不下发**(不是 disable,是响应里根本没有)。\n\n为什么从**项目这边**列人,而不是从人那边列项目(旧 `OC_PARTNER_USERS[].projects`):项目是评审对象、进 repo、有 exposure 字段,而『谁有权』是项目的属性,不是人的属性。人那边只保留一份读时算出来的派生索引。\n\n值域 = 平台用户表里的 active 用户 id(跨文件不变式,归 validate_projects,schema 只做形校验)。",
+      "type": "array",
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$"
+      }
+    },
     "board": {
       "description": "看板名。缺省 = slug;只在历史原因导致看板名与 slug 不同时才显式写。",
       "type": "string",

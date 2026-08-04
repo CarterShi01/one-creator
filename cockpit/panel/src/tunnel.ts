@@ -24,6 +24,16 @@ export interface TunnelOptions {
    */
   token: string;
   timeoutMs: number;
+  /**
+   * 这次调用代表**谁**(实施计划 W1)。私域按它决定读写谁的数据。
+   *
+   * ★ 它是**每次调用传**的,不进 `tunnelOptions()` 产出的那个模块级常量 ——
+   *   panel 是并发服务器,把身份放进共享对象就是串号。调用方用
+   *   `{ ...TUNNEL, principal: p.id }` 现拼一个。
+   *
+   * 留空 = 不声明身份(私域按匿名处理)。**不会**被兜底成任何默认用户。
+   */
+  principal?: string;
 }
 
 export function tunnelOptions(env: NodeJS.ProcessEnv = process.env): TunnelOptions {
@@ -47,6 +57,10 @@ function headers(opts: TunnelOptions, contentType = false): Record<string, strin
     accept: contentType ? "application/json, text/event-stream" : "application/json",
     ...(contentType ? { "content-type": "application/json" } : {}),
     ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+    // 只在真有身份时才发 —— 发一个空的 `x-oc-principal` 与不发是两回事(审计要能对账)。
+    // 本函数**从零构造** Headers,不透传客户端的任何头,所以这里不需要像
+    // `gateway/src/proxy.ts` 那样先剥一道:根本没有可被伪造的入口。
+    ...(opts.principal ? { "x-oc-principal": opts.principal } : {}),
   };
 }
 
@@ -215,6 +229,11 @@ export async function callTool(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** 仅供冒烟:看这套配置实际会往私域发哪些头。 */
+export function _headersFor(opts: TunnelOptions, contentType = false): Record<string, string> {
+  return headers(opts, contentType);
 }
 
 export function parseToolNames(raw: unknown): ReadonlySet<string> {

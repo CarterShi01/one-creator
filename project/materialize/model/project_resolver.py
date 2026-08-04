@@ -71,10 +71,39 @@ def project_view(rec):
         "description": (r.get("description") or "").strip(),
         "exposure": r.get("exposure") or "private",   # 缺省 private(ADR 0066:漏配保守不泄漏)
         "goals": list(r.get("goals") or []),          # 服务哪些目标(多对多可选,ADR 0073/0076;缺省 [])
+        # 谁参与这个项目(实施计划 W5)。缺省 [] = 只有 owner 看得见。
+        # ★ **成员资格 ≠ 资源所有权**:进 members 只意味着①看得见这个项目下别人的活;
+        #   ②能在这个项目下建自己的活。别人的活对你只读,动作不下发。
+        "members": [str(m) for m in (r.get("members") or []) if str(m or "").strip()],
     }
     if r.get("division"):
         out["division"] = r["division"]
     return out
+
+
+def members_of(slug, core=None):
+    """某个项目的成员名单。项目不存在 / 没声明 members → `[]`。
+
+    这是「谁能看见这个项目」的**唯一读点**。刻意从**项目这边**列人,
+    而不是从人那边列项目(旧 `OC_PARTNER_USERS[].projects`):
+    项目是评审对象、进 repo、有 exposure 字段,而『谁有权』是项目的属性。
+    """
+    for project in load_projects(core):
+        if project.get("slug") == str(slug or ""):
+            return list(project.get("members") or [])
+    return []
+
+
+def projects_for_member(user, core=None):
+    """某个用户能看见的项目 slug 列表(members 的反向索引,读时算)。
+
+    **不落第二份真相**:它完全由 members 推出,没有独立存储。
+    """
+    who = str(user or "")
+    if not who:
+        return []
+    return sorted(p["slug"] for p in load_projects(core)
+                  if who in (p.get("members") or []) and p.get("slug"))
 
 
 def load_raw(core=None):

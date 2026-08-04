@@ -88,7 +88,8 @@ def _attn_of(table, slug):
     return out
 
 
-def build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None):
+def build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None,
+          principal=None):
     """产出一份完整快照。**任何单源失败都不会让本函数抛。**
 
     例外:检测到跨进程再入时立即抛 `SnapshotReentry` —— 那不是"某个源挂了",
@@ -101,13 +102,27 @@ def build(board=None, since_event_id=0, generator="brain-projection", applied_in
             " 检查是谁在 build 期间拉起了会建 snapshot 的子进程。")
     os.environ[_REENTRY_ENV] = mine
     try:
-        return _build(board, since_event_id, generator, applied_intents)
+        return _build(board, since_event_id, generator, applied_intents, principal)
     finally:
         if os.environ.get(_REENTRY_ENV) == mine:
             os.environ.pop(_REENTRY_ENV, None)
 
 
-def _build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None):
+def _build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None,
+           principal=None):
+    """`principal` = 这份快照给**谁**看(实施计划 W5)。
+
+    ★ 它**不做过滤**。归属信息本来就随资源出境(`created_by_ref` 在 egress 白名单里),
+      消费端(panel `scopeCockpit`)据此判"这是不是我的"。
+      过滤放在呈现层而不是取数层,是因为「共享项目里别人的活要看得见但点不动」
+      属于呈现语义 —— 在这里滤掉就再也拼不回来了。
+
+    ⚠️ 这与 `workitem_api.workitem_list`(**执行面**,严格只回自己的)是两个不同的面。
+       执行面滤是为了消除抢单;投影面不滤是为了能看见协作者在干什么。别把两者的策略混成一个。
+
+    当前它只被用于**缓存分键**(`serve/cockpit_routes.py`)与将来的逐源收窄;
+    `principal=None`(私域本地/单用户)→ 一切照旧。
+    """
     sources = {}
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)

@@ -117,6 +117,9 @@ const snapshot = {
   opportunity: [],
 };
 
+/** 「我的手」的可变台账(实施计划 W4)。 */
+let mockHands = [];
+
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   if (url.pathname === "/health") {
@@ -155,6 +158,42 @@ const server = createServer(async (request, response) => {
       return response.end(JSON.stringify({
         jsonrpc: "2.0", id: rpc.id,
         result: { content: [{ type: "text", text: JSON.stringify(value) }] },
+      }));
+    }
+    // ── 用户维度(实施计划 W0/W4/W5)———————————————————————————————
+    //
+    // 只 mock 到「让前端那条路跑通」为止。这些工具在真私域里各有闸门与存储,
+    // 而 e2e 要验的是**浏览器这一跳**:登录 → 授权项目 → 归属徽标 → 我的手。
+    const USER_TOOLS = {
+      user_authenticate: (a) =>
+        a.user_id === "bob" && a.password === "member-test-password"
+          ? { ok: true, user: { id: "bob", role: "member", session_epoch: 1 } }
+          : { ok: false, error: "bad_credentials" },
+      // 授权项目来自项目声明层的 members(读时算),不再来自 env。
+      user_projects: () => ({ ok: true, projects: ["shared-public"] }),
+      user_session_check: () => ({ ok: true, epoch: 1 }),
+      user_activate: (a) =>
+        a.code === "good-invite-code"
+          ? { ok: true, user: { id: "bob", role: "member", session_epoch: 1 } }
+          : { ok: false, error: "invalid_invite" },
+      hand_list: () => ({ ok: true, hands: mockHands }),
+      hand_issue: (a) => {
+        mockHands.push({ label: a.label, engine: a.engine, issued_at: "2026-08-04T00:00:00",
+                         last_seen: null, revoked: false });
+        // 明文只在这一次返回值里出现 —— 与私域 `admission.generate()` 同纪律。
+        return { ok: true, label: a.label, engine: a.engine, token: "one-time-token-abc123" };
+      },
+      hand_revoke: (a) => {
+        const before = mockHands.length;
+        mockHands = mockHands.filter((h) => h.label !== a.label);
+        return mockHands.length < before ? { ok: true, revoked: true } : { ok: false, error: "not_found" };
+      },
+    };
+    const handler = USER_TOOLS[rpc.params?.name];
+    if (rpc.method === "tools/call" && handler) {
+      return response.end(JSON.stringify({
+        jsonrpc: "2.0", id: rpc.id,
+        result: { content: [{ type: "text", text: JSON.stringify(handler(rpc.params.arguments ?? {})) }] },
       }));
     }
     return response.end(JSON.stringify({

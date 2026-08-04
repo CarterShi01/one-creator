@@ -21,11 +21,24 @@ from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE  # 工具集真
 COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
 BOT_ROLES = frozenset({"cockpit-bot"})
 
-# 哪些 principal 可用座舱面(env 可配,默认仅 founder)。单进程下这是座舱授权闸,
-# 替代旧的"独占 :8932 端口 + tailnet ACL"。
+# 哪些 principal 可用座舱面。单进程下这是座舱授权闸,替代旧的"独占 :8932 端口 + tailnet ACL"。
+#
+# ★ 实施计划 W0 起,真相源是**平台用户表**(`tenancy/users_store`):任何 active 用户
+#   都够得着座舱面 —— 单租户多成员形态下 member 本来就要用座舱看共享项目。
+#   `owner` 与 `member` 的差别**不在这一层**:能力面判不到"是不是 owner",
+#   那道判在 `users_api` 的工具体里(两道闸正交,见 users_api docstring)。
+#
+# env `OC_COCKPIT_PRINCIPALS` 保留为**并集的一半**,不是被取代:
+#   ① bootstrap —— 用户表还不存在时(首次部署)不能把所有人关在门外;
+#   ② 回滚路径 —— W0 若要退掉,摘掉用户表即可回到纯 env 行为。
 def cockpit_principals():
     raw = os.environ.get("OC_COCKPIT_PRINCIPALS", "founder")
-    return frozenset(p.strip() for p in raw.split(",") if p.strip())
+    from_env = {p.strip() for p in raw.split(",") if p.strip()}
+    try:
+        import users_store
+        return frozenset(from_env | set(users_store.active_ids()))
+    except Exception:  # noqa: BLE001  用户表不可读 ≠ 座舱不可用;退回 env(fail-open 到旧行为)
+        return frozenset(from_env)
 
 
 def surface_for(principal, role):
@@ -80,7 +93,10 @@ def selftest():
                   # cron 写面:定时、无人在环触发的 agent 指令。手面绝不该碰。
                   "cron_create", "cron_update", "cron_run_now",
                   # agent 中继:能起一个有 shell 权限的后台 run。手面更不该碰。
-                  "agent_run_start", "agent_run_message"):
+                  "agent_run_start", "agent_run_message",
+                  # 账号面:手连"有哪些用户"都不该看得见(实施计划 W0)。
+                  "user_invite", "user_list", "user_status", "user_revoke_sessions",
+                  "user_activate"):
             if forbidden in s:
                 errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
     # 2) cockpit + 授权 principal = COCKPIT_SURFACE
@@ -114,21 +130,32 @@ def selftest():
     #     快照只出 `has_prompt` 布尔,于是公网连「定时任务在跑什么」都答不了,而看不见的
     #     自动化比看得见的危险。按需读正文的先例是 `kanban_card`(正文不进常驻快照、
     #     只走按需端点)。**六个写工具原样封死。**
+    #
+    # ── 2026-08-04 顺修的一处 doc↔test 漂移(本断言曾恒红)──────────────────────
+    # 本集原先还含 `session_*` 五件与 `agent_run_*` 七件,依据是「不给 panel 里的 LLM」。
+    # **ADR 0088 已经把那个 LLM 整个删了**,并据此把两组显式加进 `PANEL_SURFACE`
+    # (见 persona.py 的逐条论证:不加则 `server.py` 的 `& _surface` 恒不成立,
+    #  会话功能与整条 agent 中继的 panel→brain 那一跳**结构上跑不通**)。
+    # persona.py 改了、本断言没跟着改 → 这一条从那次提交起一直是红的。
+    # 现按 ADR 0088 的既定结论对齐;`kanban_claim`/`sweep`/`cron 写面` 等**原样封死**。
     forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list",
                      "workitem_update", "workitem_cancel",
-                     "session_create", "session_list", "session_get",
-                     "session_append_turn", "session_delete",
                      "cron_create", "cron_update", "cron_delete", "cron_pause", "cron_resume",
                      "cron_run_now",
-                     # ★ agent 中继**整面**不给 Bot(读也不给)—— 与 cron 只读放行不同:
-                     # cron 只读是"看排期",agent 起的是一个**有 shell 权限**的后台 run,
-                     # 连 observe 都不能给(拿到 run_id 就能顺着 approve)。
-                     # 给 LLM 这个面 = 把注入面直接接到执行面上。
-                     "agent_run_start", "agent_run_observe", "agent_run_status",
-                     "agent_run_cancel", "agent_run_approve", "agent_run_clarify",
-                     "agent_run_message"}
+                     # ★ 账号面永不进 Bot(实施计划 W0):cron 写的是"未来要执行的指令",
+                     # 账号写的是**"未来谁能进来"** —— 一次注入就能给自己开一个长期账号,
+                     # 且它绕过的是整个身份体系而不是某一个资源。
+                     "user_invite", "user_list", "user_status", "user_revoke_sessions"}
     if forbidden_bot & surface_for("founder", "cockpit-bot"):
-        errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器能力")
+        errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器/账号能力:%s"
+                    % sorted(forbidden_bot & surface_for("founder", "cockpit-bot")))
+    # 正断言:ADR 0088 要求这两组**必须在**面里,否则 panel 那一跳跑不通。
+    # 与上面的封禁集合成对出现 —— 少了它,下次有人"顺手收窄"会再次静默弄坏中继。
+    if not (PANEL_SURFACE >= {"session_create", "session_list", "session_get",
+                              "session_append_turn", "session_delete"}):
+        errs.append("ADR 0088:session_* 必须在 Panel 面(否则会话功能默默不工作)")
+    if not (PANEL_SURFACE >= {"agent_run_start", "agent_run_observe", "agent_run_status"}):
+        errs.append("ADR 0088:agent 中继必须在 Panel 面(否则 panel→brain 那一跳跑不通)")
     # 放行是**逐条**的,不是整组的:cron 只读进面不等于写面可以跟着进来。
     # 这条正断言把「读放行了、写别顺手跟上」钉死,避免下次有人整组 `| CRON_INTENTS`。
     if not (PANEL_SURFACE & {"cron_get", "cron_runs", "cron_run_output", "cron_status"}) == {

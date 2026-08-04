@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DomainHeading } from "./DomainBits";
+import { HandsPanel } from "./HandsPanel";
 import { GUIDE, GUIDE_INTRO, type GuideBlock } from "../onboarding";
 
 /**
@@ -19,6 +20,18 @@ export function OnboardingDomain() {
       <p className="m-0 text-[13px] leading-relaxed" style={{ color: "var(--ink-dim)" }}>
         <Rich text={GUIDE_INTRO} />
       </p>
+
+      {/*
+        「我的手」放在这一页的**最前面**(实施计划 W4)。
+        它不是又一个域,是这一页原本就缺的第一步:下面的指南讲"接上之后怎么用",
+        而在此之前你得先有一把钥匙 —— 那把钥匙以前只能找创始人 ssh 进核心机去发。
+      */}
+      <article
+        className="grid gap-2.5 rounded-[10px] border p-4"
+        style={{ borderColor: "var(--line)", background: "var(--panel2)" }}
+      >
+        <HandsPanel />
+      </article>
 
       {GUIDE.map((s) => (
         <article

@@ -15,6 +15,8 @@ except ModuleNotFoundError:
     Context = object
 
 import persona as PERSONA
+import principal_ctx as PC
+import ownership as OWN
 import cron_tools
 import cron_runner
 from cron_errors import CronError
@@ -24,11 +26,35 @@ def _error(error):
     return {"ok": False, "error": {"code": error.code, "message": str(error)}}
 
 
+# 与 `cron_tools.CronNotFound` 的错误形状**逐字一致** —— 别人的 job 与不存在的 job
+# 必须长得一模一样,否则就是一个可枚举"这个 job 存在但不是我的"的 oracle。
+_NOT_FOUND = {"ok": False, "error": {"code": "not-found", "message": "cron job not found"}}
+
+
 def register(mcp, *, io, persona=None, tools=None):
     allowed = set(tools or PERSONA.CRON_INTENTS)
 
     def expose(name):
         return mcp.tool() if name in allowed else (lambda fn: fn)
+
+    def caller():
+        """本次调用者。无身份 → `None`(由 `owned` 判成"什么都不属于你")。"""
+        return PC.current_or(None)
+
+    def owned(job_id):
+        """归属闸(实施计划 W2)。返回错误 dict 表示拒绝,None 表示放行。
+
+        ★ 归属落在 **OC 自己的旁表**(`tenancy/ownership`),不给上游 `jobs.json` 加字段 ——
+          那份数据的真相源是 hermes-agent,webui 是平级消费者,加字段会破 ADR 0033
+          且上游一次升级就可能把它洗掉(归属静默丢失,表现为"我的定时任务全不见了")。
+
+        ★ **未归属 = 谁都读不到**,不是"归创始人"。回填漏掉的那些应该刺眼地消失,
+          而不是静默出现在某个人名下。
+        """
+        who = caller()
+        if not who or not OWN.owned_by("cron", job_id, who):
+            return _NOT_FOUND
+        return None
 
     async def invoke(fn, *args, **kwargs):
         """跑一个阻塞的 cron 操作并归一化错误。
@@ -64,7 +90,7 @@ def register(mcp, *, io, persona=None, tools=None):
         (ADR 0062), bodies are fetched on demand and used transiently. `workdir` is
         never emitted — a private host absolute path is topology, not state.
         """
-        denied = guard("cron_get")
+        denied = guard("cron_get") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.detail, job_id)
@@ -78,7 +104,7 @@ def register(mcp, *, io, persona=None, tools=None):
 
         Output bodies are not included — use cron_run_output for a single run.
         """
-        denied = guard("cron_runs")
+        denied = guard("cron_runs") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.runs, job_id, offset, limit)
@@ -88,7 +114,7 @@ def register(mcp, *, io, persona=None, tools=None):
     async def cron_run_output(job_id: str, filename: str,
                               ctx: Optional[Context] = None) -> dict:
         """Read one run's full output body plus a preview snippet and usage."""
-        denied = guard("cron_run_output")
+        denied = guard("cron_run_output") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.run_output, job_id, filename)
@@ -103,11 +129,22 @@ def register(mcp, *, io, persona=None, tools=None):
         scheduler or the WebUI are invisible here. Never present "not running" as
         authoritative.
         """
-        denied = guard("cron_status")
+        # `job_id` 可选:带了就按归属闸,不带就是"本进程在跑什么"的自查。
+        # 后者只回本进程的运行态、不回任何 job 正文,故按 owner 过滤 id 列表即可。
+        denied = guard("cron_status") or (owned(job_id) if job_id else None)
         if denied:
             return denied
         result = await invoke(cron_runner.status, job_id)
-        return result if result.get("ok") is False else {"ok": True, **result}
+        if result.get("ok") is False:
+            return result
+        if not job_id:
+            who = caller()
+            running = result.get("running_here")
+            if isinstance(running, list) and who:
+                result = {**result, "running_here": [
+                    r for r in running
+                    if OWN.owned_by("cron", str((r or {}).get("job_id") or r), who)]}
+        return {"ok": True, **result}
 
     # ── 写 ────────────────────────────────────────────────────────────────────
 
@@ -125,10 +162,23 @@ def register(mcp, *, io, persona=None, tools=None):
         denied = guard("cron_create")
         if denied:
             return denied
+        who = caller()
+        if not who:
+            # 建一个**没有归属**的定时任务 = 建一个谁都读不到、却仍会定时跑的 agent 指令。
+            # 那比拒绝危险得多,所以这里 fail-closed。
+            return {"ok": False, "error": {
+                "code": "no-principal",
+                "message": "这次调用没有可解析的身份;定时任务必须有归属,拒绝创建"}}
         result = await invoke(cron_tools.create, prompt, schedule, name, deliver,
                               skills, model, provider)
-        return result if isinstance(result, dict) and result.get("ok") is False \
-            else {"ok": True, "job": result}
+        if isinstance(result, dict) and result.get("ok") is False:
+            return result
+        # 登记归属。★ 顺序是**先建后登记** —— 反过来的话建失败会留下一条指向不存在 job 的
+        # 孤儿归属,而那个 id 将来可能被别人复用。
+        job_id = str((result or {}).get("id") or "")
+        if job_id:
+            await io(OWN.claim, "cron", job_id, who)
+        return {"ok": True, "job": result}
 
     @expose("cron_update")
     async def cron_update(job_id: str, updates: Dict[str, Any],
@@ -138,7 +188,7 @@ def register(mcp, *, io, persona=None, tools=None):
         Only the closed set in cron_tools.UPDATABLE is accepted — scheduler-owned
         fields (id, last_run_at, repeat counters) are not patchable from the cockpit.
         """
-        denied = guard("cron_update")
+        denied = guard("cron_update") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.update, job_id, updates)
@@ -148,17 +198,20 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("cron_delete")
     async def cron_delete(job_id: str, ctx: Optional[Context] = None) -> dict:
         """Delete a scheduled job. Past run outputs on disk are not removed."""
-        denied = guard("cron_delete")
+        denied = guard("cron_delete") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.delete, job_id)
-        return result if result.get("ok") is False else {"ok": True, **result}
+        if result.get("ok") is False:
+            return result
+        await io(OWN.release, "cron", job_id)   # 清账;失败无害(只留一条孤儿记录)
+        return {"ok": True, **result}
 
     @expose("cron_pause")
     async def cron_pause(job_id: str, reason: Optional[str] = None,
                          ctx: Optional[Context] = None) -> dict:
         """Pause a job so it stops firing, without deleting it."""
-        denied = guard("cron_pause")
+        denied = guard("cron_pause") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.pause, job_id, reason)
@@ -168,7 +221,7 @@ def register(mcp, *, io, persona=None, tools=None):
     @expose("cron_resume")
     async def cron_resume(job_id: str, ctx: Optional[Context] = None) -> dict:
         """Resume a paused job and let the scheduler recompute its next run."""
-        denied = guard("cron_resume")
+        denied = guard("cron_resume") or owned(job_id)
         if denied:
             return denied
         result = await invoke(cron_tools.resume, job_id)
@@ -183,7 +236,7 @@ def register(mcp, *, io, persona=None, tools=None):
         to Lark/Telegram/etc — delivery lives in upstream private symbols we don't couple to.
         Scheduled runs still deliver normally.
         """
-        denied = guard("cron_run_now")
+        denied = guard("cron_run_now") or owned(job_id)
         if denied:
             return denied
         # ★ **刻意不走 `io`**:`io` 是 `asyncio.to_thread` 的共享池,而一次 run 是

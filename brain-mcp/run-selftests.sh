@@ -44,6 +44,10 @@ else
                 selftest_workitems_projection)
   VENDOR_FREE+=(selftest_cron)
   VENDOR_FREE+=(selftest_agent_relay)
+  # 用户维度(docs/briefs/user-dimension-implementation-plan.md)。全部纯 stdlib,不碰 hermes_cli
+  # → 必须进 vendor-free 子集,否则裸 CI 上跑不到,而它们守的恰恰是**跨用户串台**这类
+  #   "不报错、只是把 A 的东西给了 B" 的失败。
+  VENDOR_FREE+=(selftest_users selftest_principal_ctx selftest_work_dispatch selftest_ownership selftest_home)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

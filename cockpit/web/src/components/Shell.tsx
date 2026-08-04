@@ -308,6 +308,7 @@ export function Shell({
               onCreate={partner ? undefined : () => setCreateKind("work-item")}
               messageCounts={messageLinks.countByWorkItem}
               onOpenMessages={openMessagesForWorkItem}
+              me={principal.id}
             />
           )}
           {active === "workitem" && (

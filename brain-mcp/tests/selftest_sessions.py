@@ -70,6 +70,32 @@ try:
     check("重新加载后历史还在(落盘生效)",
           len(S.get("founder:me", anchored["id"])["session"]["turns"]) == 2)
     check("删自己的生效", S.remove("founder:me", anchored["id"])["ok"] is True)
+
+    # ── 🔴 实施计划 W2:MCP 面上不许再有 `owner` 参数 ──────────────────────────
+    #
+    # 这是一条**静态**断言(读源码),不是行为断言 —— 因为它守的东西正是
+    # "行为测不到"的那类:`owner` 曾经是调用方传参且私域不校验,
+    # 传一个别人的字符串就能读/删他的会话。行为测试会照着签名传对的值,永远发现不了。
+    #
+    # 形制照抄 `selftest_projection_board.py`(文件里出现某字符串即红)。
+    import re
+    api_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "intent", "cockpit", "sessions_api.py"), encoding="utf-8").read()
+    # 只扫**真实定义**(行首四空格的嵌套 def);模块 docstring 里为了讲清楚历史,
+    # 逐字引用了旧签名 `async def session_xxx(owner: str, ...)` —— 那是文档不是代码。
+    sigs = re.findall(r"^    async def (session_\w+)\((.*?)\)\s*->", api_src, re.S | re.M)
+    check("★ 五个会话工具都还在", len(sigs) == 5, [s[0] for s in sigs])
+    offenders = [name for name, params in sigs if re.search(r"\bowner\s*:", params)]
+    check("★ 没有任何一个会话工具再接受 `owner` 参数(结构性不可指定别人)",
+          not offenders, offenders)
+    check("★ owner 来自请求身份(源码里有 principal_ctx 的调用)",
+          "PC.current()" in api_src and "import principal_ctx" in api_src)
+
+    # store 层的 owner 隔离仍然逐条成立(上面已验),这里只再钉一次「不存在 == 不属于你」。
+    ghost = S.get("nobody-at-all", "sess-does-not-exist")
+    stolen = S.get("nobody-at-all", other["id"])
+    check("★ 不存在与不属于你返回**逐字相同**的错误(不给存在性 oracle)",
+          ghost == stolen == {"ok": False, "error": "not_found"}, (ghost, stolen))
 finally:
     shutil.rmtree(_TMP, ignore_errors=True)
 

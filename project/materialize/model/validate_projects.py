@@ -45,6 +45,31 @@ import project_resolver as pres  # noqa: E402
 CORE = pres.core_dir()
 
 
+def _known_users():
+    """平台用户表里的 active 用户 id 集合。**读不到返回 None**(不是 set())。
+
+    None 与空集合语义完全不同:前者是"这台机器看不到用户表"(CI 的常态),
+    后者是"表在,但一个 active 用户都没有"(那才是错误)。
+    混掉这两者会让 CI 每次都红,而每次都红的门等于没有门。
+    """
+    import json
+    home = os.environ.get("OC_PLATFORM_ROOT")
+    if not home:
+        base = os.environ.get("HERMES_HOME") or os.path.join(pres.REPO, "hermes-home")
+        home = os.path.join(os.path.expanduser(base), "_platform")
+    path = os.path.join(home, "users.json")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            doc = json.load(stream)
+    except (OSError, ValueError):
+        return None
+    users = doc.get("users") if isinstance(doc, dict) else None
+    if not isinstance(users, list):
+        return None
+    return {str(u.get("id")) for u in users
+            if isinstance(u, dict) and u.get("status") == "active"}
+
+
 def _hermes_projects():
     """本机 hermes-home 里已存在的项目目录(拿不到就返回 None → 跳过第 8 条)。"""
     root = os.environ.get("HERMES_HOME") or os.path.join(pres.REPO, "hermes-home")
@@ -160,6 +185,27 @@ def check():
             out.append(_f("S1-desc-placeholder", "warn",
                           "description 仍是占位(含 TODO(...))—— 路由面空着,派发器实质看不见这个项目",
                           v["slug"]))
+
+    # 6b. members 值域(实施计划 W5)—— 成员必须是平台用户表里的 active 用户。
+    #
+    # 为什么是 **warn 不是 error**:用户表住在 `$HERMES_HOME/_platform/`(运行期状态,
+    # 机器本地、不进版本库),而本校验跑在 CI 上 —— CI 机器**读不到那份表**。
+    # 判成 error 会让每次 CI 都因为"看不见用户表"而红,那种红三天后就会被忽略。
+    # 读得到时才对账;读不到时明说跳过。
+    _known = _known_users()
+    if _known is None:
+        if any(v.get("members") for v in views):
+            out.append(_f("S1-members-unverified", "warn",
+                          "声明了 members,但本机读不到平台用户表($HERMES_HOME/_platform/users.json)"
+                          " —— 跳过成员值域对账。在跑着 OC 的机器上复跑一次即可核对。"))
+    else:
+        for v in views:
+            unknown = [m for m in (v.get("members") or []) if m not in _known]
+            if unknown:
+                out.append(_f("S1-members-unknown", "error",
+                              f"members 里有不存在或已停用的用户:{unknown} —— "
+                              f"这些人**看不到**这个项目(闸门按用户表判,不按声明判),"
+                              f"而声明里写着他们有权,是一条会误导人的假象", v["slug"]))
 
     # 7. 出境提示(每次 CI 都打出来,单向门必须常在视野里)
     pub = sorted(v["slug"] for v in views if v.get("exposure") == "public")
