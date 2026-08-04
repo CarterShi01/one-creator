@@ -1,7 +1,7 @@
 ---
 id: "0089"
 title: "规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化"
-status: proposed
+status: accepted
 date: 2026-08-04
 deciders: [founder, architect]
 tags: [planner, decompose, hand-surface, blindness, persona, single-writer, workitem, orthogonal-axes]

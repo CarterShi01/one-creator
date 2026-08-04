@@ -2,8 +2,8 @@
 doc: design
 title: "命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界"
 status: current
-adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084"]
-last_reconciled: "2026-08-01"
+adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084", "0089"]
+last_reconciled: "2026-08-04"
 ---
 
 # 命令面
@@ -54,6 +54,25 @@ Bot 对外恰好暴露 Card read 两件与 write 四动作闭集。`kanban_claim
 判据:失明(ADR 0011)护的是 worker 干**某张卡**时的收窄,而 intake 发生在领卡之前/之外;真正危险的
 是**改既有工作的范围与验收**,故变更三件继续座舱专属。⚠️ `create` 经 `create_with_root` 会连带建一张
 Hermes root Card —— 不是纯业务声明,靠 `request_id` 幂等 + `/work` 收窄壳(spawn 的手不自建)约束。
+
+## 3.5 规划面（ADR 0089）
+
+`/work plan` 的底层 `team_commit` **不再是座舱专属** —— 它已进 `HAND_SURFACE`（15 → 16），
+任意手都能发起拆卡。
+
+判据接在既有链之后（0011 失明 → 0041 只读团队咨询 → 0084 intake vs 变更 → 0089）：
+**规划发生在领卡之前/之外，不在执行路径上**。0041 明确保留过「写/编排仍 cockpit-only」，
+0084 的判据作用域是 `workitem_*`，两者都不覆盖 `team_commit`，故 0089 另立此判据。
+
+仍然座舱专属的两件，理由各不相同：
+
+| 工具 | 为什么不下放 |
+|---|---|
+| `team_discuss` | 议事不是规划，无判据支持 |
+| `recall_board`（整板视图） | 失明第一半；由 `intent/serve/recall_api.py:103` 的 `PERSONA.is_orchestrator()` **独立运行时判定**，与面成员关系无关 |
+
+**规划需要看见团队，不需要看见整板。** `READ_TEAM`（`team_surface`/`team_roster`/`team_resources`）
+早由 ADR 0041 放开，这是 0089 能成立的前提。
 
 ## 4. 上下文回写
 

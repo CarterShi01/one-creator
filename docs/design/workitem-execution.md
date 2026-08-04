@@ -4,8 +4,8 @@ title: "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker
 status: current
 summary: "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入"
 canon: workitem-execution
-adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084"]
-last_reconciled: "2026-08-01"
+adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089"]
+last_reconciled: "2026-08-04"
 ---
 
 # WorkItem 与执行模型
@@ -74,6 +74,26 @@ Role/Hand 和状态由 Brain/Cockpit 按 Hermes root graph 派生。这样 Task 
 Hermes 原生 decomposition 把执行 Card 作为 root 的依赖：`task_links` 沿执行流最终汇入 root，全部
 依赖完成后 root 才醒给 coordinator 收口。因此成员图读取从 root 沿 `child_id → parent_id` 回溯依赖
 闭包；返回的边仍保持真实 `parent_id → child_id` 方向。固定 Workflow 与 root 动态拆解都遵守这一形状。
+
+### 2.4 `planner_ref`：谁拆的（ADR 0089）
+
+manifest 带 `planner_ref`，记录**这件活的执行图是哪个规划器拆出来的**。
+它是**可选增量字段、非 identity**（`workitem_store.py` 的 `IDENTITY_FIELDS` 是冻结集），
+老代码忽略它照跑。
+
+**为什么必须与 `created_by_ref` 分开、不得合并：**
+
+| 字段 | 语义 | 性质 |
+|---|---|---|
+| `created_by_ref` | **归属** —— 这件活是谁的 | 租户不变式：一个资源恰好一个 owner，所有权永不共享 |
+| `planner_ref` | **谁拆的** —— 用哪个规划器编译成 Card DAG | 能力绑定，可变 |
+
+合并两者就无法表达「A 帮 B 拆 B 的活」。而且 `work_next` 的派发闸是按 **owner** 过滤的
+（`created_by_ref` 经 board → WorkItem 回溯），把规划者混进去会直接改变派发语义。
+
+这条字段现在就是刚需而非未来需求：**两个规划器已在生产并行跑**
+（原生 aux LLM 与 CC/Opus，见 [`execution-model.md`](execution-model.md) §规划者可插拔），
+没有它就分不出哪张图是谁拆的。
 
 ## 3. Role、Hand、Engine 与 A2A 是正交轴
 

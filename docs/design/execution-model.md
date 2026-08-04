@@ -2,8 +2,8 @@
 doc: design
 title: "执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker"
 status: current
-adrs: ["0009", "0010", "0081"]
-last_reconciled: "2026-07-31"
+adrs: ["0009", "0010", "0081", "0089"]
+last_reconciled: "2026-08-04"
 ---
 
 # 执行模型
@@ -33,6 +33,53 @@ last_reconciled: "2026-07-31"
 >   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/core/commands/team.md` 路由契约段。
 > - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
 
+## 规划者可插拔(ADR 0089)
+
+**规划(谁把目标编译成 Card DAG)与写图(谁把 DAG 原子落库)在两层,可以分别替换。**
+
+Hermes 侧本来就是切开的:
+
+```
+decompose_task()                    ← LLM 调用(aux 模型 auxiliary.kanban_decomposer)
+   └─ kb.decompose_triage_task()    ← 纯结构原语,不含 LLM
+                                      吃 [{title, body, assignee, parents(索引)}]
+                                      原子建子卡 + 连边 + root triage→todo
+```
+
+→ **任何能产出 children 列表的规划者都走同一条写图路径,Hermes 侧零改动。**
+
+brain-mcp 侧把这个可替换性做成了注入参数 —— `brain-mcp/native/kanban/plan_tools.py:76`:
+
+```python
+def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
+    decompose_fn = decompose_fn or _default_decompose      # :95
+```
+
+**两个规划器已在生产并行跑:**
+
+| 入口 | 规划器 | 场景 |
+|---|---|---|
+| `prepare_goal` 默认 | `_default_decompose` → 原生 aux LLM | 便宜,人不在时 |
+| `stage_plan`(`:236` 的 `_structural`) | CC/Opus 拆好的图,**不调 LLM** | 人在场 |
+
+`stage_plan:191-206` 做 **profile-landing parity**:用与原生**同一套**
+`_build_roster` / `_normalize_assignee_choice` / `default_assignee` 校验改写 assignee,
+并把改写明告调用方(`reassigned`),避免落下 dispatcher 判 `nonspawnable` 的僵尸卡。
+
+**面边界(ADR 0089):** `team_commit` 已进手面(`HAND_SURFACE` 15 → 16),
+任意手都能发起规划;`team_discuss`(议事)仍座舱专属 —— **议事与规划不是一回事**。
+整板失明(ADR 0011 第一半)不受影响:`recall_board` 的整板拦截由
+`brain-mcp/intent/serve/recall_api.py:103` 的 `PERSONA.is_orchestrator()` **独立运行时判定**,
+不依赖面成员关系。
+
+**溯源:** WorkItem manifest 带 `planner_ref`,区分是哪个规划器拆的;
+它与 `created_by_ref`(归属,租户不变式)**不是一回事**,故意分开 ——
+合并了就无法表达「A 帮 B 拆 B 的活」。
+
+**契约:** 子任务列表非法(非 dict / 空 title / 越界 `depends_on` / 自环)一律
+**带 index 与字段显式报错**,不再静默丢弃。单规划者时静默丢弃叫宽容,
+多规划者时它叫**不可诊断** —— 分不清是 planner 拆得少还是被悄悄吃了。
+
 ## Card 上 Hermes 板之后:本地执行机械
 
 Card 一旦在 Hermes 板上,**与它从哪个源头来无关**,走同一个本地执行内核：
@@ -48,7 +95,28 @@ Card 一旦在 Hermes 板上,**与它从哪个源头来无关**,走同一个本�
 
 ### 2.a — 内部 profile 消费(执行体 = Hermes 自己)
 `_default_spawn` 起 `hermes -p <profile> chat`(原生自治 LLM worker)。
-**OC 当前几乎休眠**:roster 叶子角色全 `hand: claude-code`(只 cto/team-consult/team-discuss 是 `hand: none`),且 headless `claude -p` 被 `cc.sh lock`(封号红线)。在、是备用,非主路。
+**这条路比本文旧版描述的宽得多**(2026-08-04 核实 `team/core/roster.yaml`,逐条数过):
+
+| `labels.hand` | 数量 | 执行体 |
+|---|---|---|
+| `claude-code` | 23 | 人驱动的交互式 CC |
+| **`hermes`** | **14** | **原生自治 LLM worker(本节这条路)** |
+| `codex` | 3 | 人驱动的 Codex |
+
+> ⚠️ 旧版此处写「roster 叶子角色全 `hand: claude-code`,只 cto/team-consult/team-discuss 是
+> `hand: none`」—— **两处都错**:实际有 **14** 个 `hand: hermes`(不是 3 个),且字段值叫
+> `hermes`,**没有 `none` 这个值**。这条错述会让人严重低估自治执行的可达性。
+
+那 14 个是:team-consult · team-discuss · cto · oc-cockpit · oc-revolution ·
+info-interaction-officer · ambient-officer · personal-assistant · team-builder ·
+workflow-builder · infra-manager · project-learner · notebook-gardener · notebook-synthesizer
+—— **全是治理/思考/编排/内容角色,几乎都不写代码**;核心开发角色
+(architect/dev/frontend/qa/security/code-reviewer)则全在 `claude-code` 一侧。
+
+至于 headless `claude -p`:它被 `cc.sh lock` 挡着,但**那是预算闸不是合规闸** ——
+`team/materialize/compile/cc/cc.sh:2-15` 自述为「bills the **capped Agent-SDK credit pool**」,
+`lock` 的作用是 **compliance-independent** 的「no credential => no spend, period」。
+旧版把它写成「封号红线」,定性有误。**以厂商当前条款为准,本文不作合规结论。**
 
 ### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
 `hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge/dispatch/bridge.py`**(非 LLM 占位进程):

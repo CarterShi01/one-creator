@@ -2,8 +2,8 @@
 doc: design
 title: "控制面 — Brain MCP 能力面 · WorkItem 业务入口 · Hermes 执行单写者"
 status: current
-summary: "Brain MCP 按 principal×role 暴露三种能力面（15/77/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority"
-adrs: ["0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088"]
+summary: "Brain MCP 按 principal×role 暴露三种能力面（16/77/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占"
+adrs: ["0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089"]
 last_reconciled: "2026-08-04"
 ---
 
@@ -27,8 +27,8 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 
 | 实例 | role / 端口 | 常量 | 工具数 | 能力 |
 |---|---|---|---|---|
-| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **15** | 窄执行 `work_*`、`learn_deposit`、`recall_*`、只读团队三件、WorkItem intake 三件；无整板写权 |
-| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **77** | 手面 ∪ 座舱专属：WorkItem 全套、声明写、`context_read`、Records、团队编排、cron 读写、账号 `user_*` 与自助准入 `hand_*`、座舱原语 |
+| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **16** | 窄执行 `work_*`、`learn_deposit`、`recall_*`、只读团队三件、WorkItem intake 三件、**规划 `team_commit`（ADR 0089）**；无整板写权、无整板视野 |
+| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **77** | 手面 ∪ 座舱专属：WorkItem 全套、声明写、`context_read`、Records、团队议事 `team_discuss`（**规划 `team_commit` 已下放手面**，ADR 0089）、cron 读写、账号 `user_*` 与自助准入 `hand_*`、座舱原语 |
 | `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **43** | 公网 Panel 进程能调到的全集：声明写、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + 2 读）、`memory_write`、`notebook_capture`、cron 只读四件、会话五件、`agent_run_*` 七件、登录与自助准入所需的 `user_*`/`hand_*` 七件 |
 
 `hand_*` 是**用户给自己机器签发准入 token** —— 明文只在签发返回值里出现一次,之后不可复现;

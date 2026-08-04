@@ -74,15 +74,15 @@ last_reconciled: "2026-06-18"
 | [`tenancy.md`](tenancy.md) | 除 team/infra 的声明期资源外,一切运行期资源(WorkItem/Card/cron/会话/记忆/凭证/手)带 owner;用户轴挂 HERMES_HOME 层级而非 profile,家可嵌套;隔离不靠『看不见这个工具』而靠『这个工具查不到别人的数据』,故零上游依赖;平台表住所有用户家之外,归属走旁表不改上游记录;默认单用户行为逐字节不变,多用户 opt-in | 0011 · 0033 · 0034 · 0055 · 0072 · 0079 · 0080 · 0081 |
 | [`usage-telemetry.md`](usage-telemetry.md) | usage 怎么统一:合流点探头借原生账,role 自看板/资源自账本,一扇门读面 | 0059 · 0053 · 0051 · 0056 |
 | [`verification-plane.md`](verification-plane.md) | 系统怎么知道自己没坏:一条『声明契约↔现实漂移即编译失败』的主线贯穿五档——按 paths 触发的十道模块闸、把人手抄第二遍改成生成器 + --check、跟代码同目录的离线 selftest、e2e 的功能断言层与旅程层、以及发布侧的构造式白名单;默认档位不花钱 | 0019 · 0022 · 0026 · 0028 · 0030 · 0034 · 0055 · 0057 · 0060 · 0061 · 0072 · 0079 · 0086 |
-| [`workitem-execution.md`](workitem-execution.md) | WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入 | 0081 · 0010 · 0019 · 0044 · 0061 · 0080 · 0084 |
+| [`workitem-execution.md`](workitem-execution.md) | WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入 | 0081 · 0010 · 0019 · 0044 · 0061 · 0080 · 0084 · 0089 |
 | &nbsp;&nbsp;↳ [`task-plane.md`](task-plane.md) | 迁移指针：ADR 0081 已取代本地 A2A Task Plane；WorkItem/Task/Run/Workflow/A2A 的 current 边界见 workitem-execution.md，本文不再拥有 canon | 0081 · 0077 |
 | &nbsp;&nbsp;↳ [`workflow.md`](workflow.md) | Workflow 是可复用的 Card DAG 模板:声明式 yaml 骑在 Hermes 看板上,角色引用外键约束到 roster,由 cron 或人触发,webui 直接当 UI;它只生成卡,不持第二套运行状态 | 0019 · 0031 · 0081 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面 | 0020 · 0019 · 0004 · 0081 |
-| [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 |
-| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面（15/77/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 |
+| [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 · 0089 |
+| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面（16/77/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占 | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 · 0089 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
-| [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 |
+| [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 · 0089 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
 | [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 |
