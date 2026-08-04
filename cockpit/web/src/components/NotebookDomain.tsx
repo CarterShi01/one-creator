@@ -68,7 +68,8 @@ export function NotebookDomain({ snapshot }: { snapshot: CockpitSnapshot }) {
     setText(null);
     try {
       const res = await readNote(path);
-      setText(typeof res.text === "string" ? res.text : "(这一篇是空的)");
+      // 权威返回 {file, content}(notebook_tools.read),**不是 {text}** —— 别再改回去。
+      setText(typeof res.content === "string" ? res.content : "(这一篇是空的)");
     } catch (e) {
       // 403 = 服务端的 founder-only 闸。这不是 bug,是边界 —— 如实说,别伪装成"加载失败"。
       setError(

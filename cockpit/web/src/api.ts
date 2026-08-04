@@ -321,8 +321,12 @@ export function fetchActionFlows(view?: string): Promise<{
  *
  * 服务端对 partner **硬拒**(`/api/notebook/read` 是 founder-only);前端不给入口只是体感,
  * 边界在服务端。
+ *
+ * ⚠️ 返回形状是 `{file, content}` —— 这是 `notebook_tools.read()` 的原生形状
+ * (`brain-mcp/native/notebook/notebook_tools.py:66`),**不是 `{text}`**。
+ * 超过 `limit` 时 `content` 尾部会带 `…(truncated)`,由权威侧截断,前端不再二次截。
  */
-export function readNote(path: string): Promise<{ path?: string; text?: string; bytes?: number }> {
+export function readNote(path: string): Promise<{ file?: string; content?: string }> {
   return call(`/api/notebook/read?path=${encodeURIComponent(path)}`);
 }
 
