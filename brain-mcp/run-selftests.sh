@@ -26,6 +26,7 @@ TESTDIR="$HERE/tests"                                  # restructure: selftests 
 
 # restructure: 把 brain-mcp 根入 PYTHONPATH → tests/ 下的 `import _paths` 可解析(_paths 再把子目录全入 path)。
 export PYTHONPATH="$HERE:${PYTHONPATH:-}"
+PYTHON_BIN="${PYTHON:-python3}"
 
 # Resolve vendor (same default as the selftests: ../vendor/hermes-agent).
 VENDOR="${OC_HERMES_SRC:-$ROOT/vendor/hermes-agent}"
@@ -56,7 +57,7 @@ echo "== brain-mcp selftests :: $MODE =="
 fail=0
 for t in "${TESTS[@]}"; do
   name="$(basename "$t")"
-  if timeout 120 python3 "$t" >/tmp/oc-selftest.out 2>&1; then
+  if timeout 120 "$PYTHON_BIN" "$t" >/tmp/oc-selftest.out 2>&1; then
     echo "✅ $name"
   else
     echo "❌ $name"

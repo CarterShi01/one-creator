@@ -384,6 +384,10 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入,准入清单/快照/applier 都在这里面了
+      - ./tools:/one-creator/tools:ro             # 核心机验收脚本(verify_agent_relay_live 等)在容器内运行
+      - ./CLAUDE.md:/one-creator/CLAUDE.md:ro     # semantic handbook source_ref 自证
+      - ./README.md:/one-creator/README.md:ro     # semantic handbook deployment evidence
+      - ./docker-compose.yml:/one-creator/docker-compose.yml:ro # selftest_mounts 在容器内校验拓扑
       - ./infra:/one-creator/infra:ro             # thin worker 不持 infra.manage
       - ./project:/one-creator/project:ro         # 快照读声明层;打工面无 DECLARE → 只读(ADR 0009 单写者)
       - ./goal:/one-creator/goal:ro               # 同上
@@ -465,6 +469,10 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(gate/ · projection/ · intent/control/appliers.py)
+      - ./tools:/one-creator/tools:ro
+      - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
+      - ./README.md:/one-creator/README.md:ro
+      - ./docker-compose.yml:/one-creator/docker-compose.yml:ro
       - ./infra:/one-creator/infra                # ★RW:Founder infra-manager 可写 Infra as-code
       - ./project:/one-creator/project             # ★RW:project_upsert 写 project/core/<slug>.yaml(座舱面独有 DECLARE)
       - ./goal:/one-creator/goal                   # ★RW:goal_upsert 写 goal/core/goals.yaml
@@ -513,6 +521,10 @@ services:
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
       - ./brain-mcp:/one-creator/brain-mcp:ro
+      - ./tools:/one-creator/tools:ro
+      - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
+      - ./README.md:/one-creator/README.md:ro
+      - ./docker-compose.yml:/one-creator/docker-compose.yml:ro
       - ./infra:/one-creator/infra                # ★RW:infra.manage 调 infra-manager 写 as-code；surface/ACL/validator 仍限能力
       - ./project:/one-creator/project
       - ./goal:/one-creator/goal

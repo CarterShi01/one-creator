@@ -17,6 +17,7 @@ RENDER_DIR="$(cd "$(dirname "$SELF")" && pwd)"          # materialize/compile/
 TEAM_DIR="$(cd "$RENDER_DIR/../.." && pwd)"             # render → materialize → team
 EXEC="${1:?用法: dispatch.sh <cc|codex|brain> [--apply]}"
 MODE="${2:-generate}"
+PYTHON_BIN="${PYTHON:-python3}"
 
 # ── --apply:派发到平台 adapter(materialize)──────────────────────────────────────
 if [ "$MODE" = "--apply" ]; then
@@ -32,7 +33,7 @@ fi
 
 # ── generate:resources.yaml(mcp/cli)→ 各执行器 MCP 端点(平台无关,wants() 参数化)────────────
 # ADR 0036 底座对称:tools 端点派生自 resources.yaml(单一真相源,经 roster_resolver.tools_view)。
-python3 - "$TEAM_DIR/materialize/model" "$EXEC" <<'PY'
+"$PYTHON_BIN" - "$TEAM_DIR/materialize/model" "$EXEC" <<'PY'
 import os
 import re
 import sys

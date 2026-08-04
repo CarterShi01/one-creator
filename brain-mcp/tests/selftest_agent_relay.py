@@ -209,6 +209,10 @@ known = GE.shape_event({"type": "token.delta", "seq": 3, "run_id": "r1",
 check("已知 type 不标 unknown", known is not None and "unknown" not in known)
 check("payload 原样透传(正文就是用户要看的东西,不在这里裁)",
       known["payload"] == {"text": "hi"})
+completed_tool = GE.shape_event({"type": "tool.completed", "seq": 31,
+                                 "payload": {"name": "search_files"}})
+check("部署 Gateway 的 tool.completed 不标 unknown(核心机 2026-08-04 实测)",
+      completed_tool is not None and "unknown" not in completed_tool)
 unknown = GE.shape_event({"type": "brand.new", "seq": 4})
 check("未知 type **标记而非丢弃**(上游加事件时座舱不该静默变瞎)",
       unknown is not None and unknown.get("unknown") is True)

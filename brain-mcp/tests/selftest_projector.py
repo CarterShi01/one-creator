@@ -24,6 +24,15 @@ def read(p):
     return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
 
 
+def repo_head():
+    try:
+        r = subprocess.run(["git", "-C", REPO, "rev-parse", "HEAD"],
+                           capture_output=True, text=True)
+    except Exception:
+        return ""
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def fm_tools(agent_md):
     for line in agent_md.splitlines():
         if line.startswith("tools:"):
@@ -56,7 +65,12 @@ def main():
         print(f"⚠ {SCRIPT} 不存在,跳过"); sys.exit(0)
     home = tempfile.mkdtemp()
     # CLAUDE_CONFIG_DIR=home:把 `claude mcp add` 的写入也圈进 tempdir,绝不碰真实 ~/.claude.json。
-    env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home, OC_TS_IP="100.80.85.62")
+    head = repo_head()
+    env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home, OC_TS_IP="100.80.85.62",
+               PYTHON=os.environ.get("PYTHON") or sys.executable)
+    if not head:
+        # 核心容器挂载的是源码视图,通常没有 .git;仍给版本戳一个稳定非空值。
+        env["OC_HARNESS_VERSION"] = "test-harness-version"
     r = subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env,
                        capture_output=True, text=True)
     check("project.sh cc --apply 退出 0", r.returncode == 0, r.stderr[-200:])
@@ -141,16 +155,18 @@ def main():
     except Exception:
         clean_ok = False
     check("hook 无漂移时:合法 JSON 且无告警", clean_ok and r_clean.returncode == 0, r_clean.stderr[-120:])
-    if os.path.exists(vp):
+    if os.path.exists(vp) and head:
         vs = json.load(open(vp, encoding="utf-8")); vs["sha"] = "deadbeef" + (vs["sha"] or "")[8:]
         json.dump(vs, open(vp, "w"))
-    r_drift = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
-    try:
-        c_drift = json.loads(r_drift.stdout)["hookSpecificOutput"]["additionalContext"]
-        drift_ok = "声明已变" in c_drift
-    except Exception:
-        drift_ok = False
-    check("hook 漂移时:合法 JSON 且含『声明已变』告警", drift_ok)
+        r_drift = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
+        try:
+            c_drift = json.loads(r_drift.stdout)["hookSpecificOutput"]["additionalContext"]
+            drift_ok = "声明已变" in c_drift
+        except Exception:
+            drift_ok = False
+        check("hook 漂移时:合法 JSON 且含『声明已变』告警", drift_ok)
+    else:
+        check("hook 漂移时:容器无 .git → 跳过本地 HEAD 比对", True, f"repo={REPO}")
     # 重新物化恢复 stamp(后续幂等检查用)
     subprocess.run(["bash", SCRIPT, "cc", "--apply"], env=env, capture_output=True, text=True)
 

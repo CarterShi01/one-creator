@@ -11,8 +11,9 @@ set -euo pipefail
 # TEAM_DIR:派发器传入;直接跑时从自身位置回推(render/cc/../../.. = team)。
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 TEAM_DIR="${TEAM_DIR:-$(cd "$(dirname "$SELF")/../../.." && pwd)}"
+PYTHON_BIN="${PYTHON:-python3}"
 
-python3 - "$TEAM_DIR" <<'PY'
+"$PYTHON_BIN" - "$TEAM_DIR" <<'PY'
 import json, os, shutil, sys
 import yaml
 

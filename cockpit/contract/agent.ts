@@ -38,6 +38,8 @@ export const AGENT_EVENT_TYPES = [
   "message.delta", "reasoning.available",
   "run.completed", "run.failed", "run.cancelled", "run.canceled",
   "message.raw",
+  // 核心机 2026-08-04 T1 live probe 实测:Gateway 用这个名字表示工具完成。
+  "tool.completed",
 ] as const;
 
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];

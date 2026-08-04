@@ -38,7 +38,8 @@ def main():
     import projects_sync as sync
 
     # ── 1. 注册表 write/read/ensure/list/反查 ──────────────────────────────
-    reg.write("monge-ai", {"slug": "monge-ai", "local_workdir": "/workspace/monge-ai",
+    missing_monge = os.path.join(tmp, "missing-workspace", "monge-ai")
+    reg.write("monge-ai", {"slug": "monge-ai", "local_workdir": missing_monge,
                            "remote": False})
     r = reg.read("monge-ai")
     check("registry write/read round-trip", r and r["slug"] == "monge-ai", r)
@@ -60,8 +61,8 @@ def main():
     slugs = sorted(x["slug"] for x in reg.list_all())
     check("list_all 列出全部", slugs == ["mogo-remote", "monge-ai"], slugs)
 
-    check("slug_for_workdir 反查命中", reg.slug_for_workdir("/workspace/monge-ai") == "monge-ai",
-          reg.slug_for_workdir("/workspace/monge-ai"))
+    check("slug_for_workdir 反查命中", reg.slug_for_workdir(missing_monge) == "monge-ai",
+          reg.slug_for_workdir(missing_monge))
     check("slug_for_workdir 未注册 → None", reg.slug_for_workdir("/nope/x") is None,
           reg.slug_for_workdir("/nope/x"))
 
@@ -81,7 +82,7 @@ def main():
           rm.get("title") == "Monge AI" and rm.get("category") == "venture"
           and "蒙古文" in (rm.get("description") or ""), rm)
     check("read 仍保留物化层字段(local_workdir)",
-          rm.get("local_workdir") == "/workspace/monge-ai", rm.get("local_workdir"))
+          rm.get("local_workdir") == missing_monge, rm.get("local_workdir"))
     check("read 对未物化项目仍返回 None(projects_sync 靠它判 seed)",
           reg.read("declared-only") is None, reg.read("declared-only"))
 
@@ -97,7 +98,7 @@ def main():
     raw = open(reg.yaml_path("monge-ai"), encoding="utf-8").read()
     check("ensure 后 project.yaml 不含声明字段(title/category/description/exposure)",
           all(k not in raw for k in ("title:", "category:", "description:", "exposure:")), raw)
-    check("剥离后物化字段完好", "local_workdir: /workspace/monge-ai" in raw, raw)
+    check("剥离后物化字段完好", ("local_workdir: %s" % missing_monge) in raw, raw)
 
     # ── 2. 项目记忆落到 projects/<slug>/memory.md(不在 memories/)──────────
     mp = mem._project_file("monge-ai")
@@ -158,9 +159,10 @@ def main():
     paths = {w["path"]: w["name"] for w in final}
     check("workspaces 含本地真项目 idea-evl", local_real in paths, list(paths))
     check("workspaces 含远程壳 mogo-remote", stub in paths, list(paths))
-    # monge-ai 的 local_workdir=/workspace/monge-ai 在临时环境不存在 → 应被 warn、不登记
+    # monge-ai 的 local_workdir 在临时环境不存在 → 应被 warn、不登记。
+    # 不能用 /workspace/monge-ai:核心容器里 /workspace 可能挂着真实项目,会让测试碰外部状态。
     check("本地缺 clone 的项目不登记(monge-ai)",
-          "/workspace/monge-ai" not in paths and ("monge-ai", "/workspace/monge-ai") in
+          missing_monge not in paths and ("monge-ai", missing_monge) in
           [(s, p) for s, p in rep["local_missing"]], rep["local_missing"])
 
     # ── 5. materialize_views:registry × squad → 全局(全部)+ per-profile scoped(实文件)─────

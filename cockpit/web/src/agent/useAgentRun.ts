@@ -75,7 +75,7 @@ const EMPTY: AgentTurnState = {
  * 字段名就整条流白屏 —— 那种失败在生产上极难归因。
  */
 function textOf(payload: Record<string, unknown>): string {
-  for (const key of ["delta", "text", "content", "message"]) {
+  for (const key of ["delta", "text", "content", "message", "output"]) {
     const value = payload[key];
     if (typeof value === "string") return value;
   }
@@ -126,10 +126,28 @@ export function reduceEvent(state: AgentTurnState, event: AgentEvent): AgentTurn
       return { ...state, tools: [...state.tools, card] };
     }
     case "tool.updated":
-    case "tool.done": {
-      const id = idOf(payload, "tool_call_id", "id");
-      const done = event.type === "tool.done";
+    case "tool.done":
+    case "tool.completed": {
+      const name = idOf(payload, "name", "tool") || "tool";
+      const rawId = idOf(payload, "tool_call_id", "id");
+      const id = rawId
+        || state.tools.find((card) => card.status === "running" && card.name === name)?.id
+        || name
+        || `tool-${state.tools.length}`;
+      const done = event.type === "tool.done" || event.type === "tool.completed";
       const failed = done && (payload.error === true || payload.status === "error");
+      const existing = state.tools.some((card) => card.id === id);
+      if (!existing) {
+        return {
+          ...state,
+          tools: [...state.tools, {
+            id,
+            name,
+            status: done ? (failed ? "failed" : "done") : "running",
+            output: textOf(payload) || undefined,
+          }],
+        };
+      }
       return {
         ...state,
         tools: state.tools.map((card) => card.id !== id ? card : {

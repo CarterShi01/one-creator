@@ -258,7 +258,7 @@ try:
     import work_api, learn_api, recall_api, team_read, dispatch, squad_api  # noqa: E402
     import declare_api, profile_ask, cockpit_api, records_api, context_read  # noqa: E402
     import notebook_api, sessions_api  # noqa: E402
-    import workitem_api, cron_api, agent_api  # noqa: E402
+    import workitem_api, cron_api, agent_api, users_api, hands_api  # noqa: E402
 
     async def _io(fn, *a, **k):  # noqa: ANN001
         return fn(*a, **k)
@@ -306,6 +306,10 @@ try:
             cron_api.register(m, io=_io, persona=persona_val, tools=P.CRON_INTENTS & surf)
         if P.AGENT_INTENTS & surf:
             agent_api.register(m, io=_io, persona=persona_val, tools=P.AGENT_INTENTS & surf)
+        if P.USER_INTENTS & surf:
+            users_api.register(m, io=_io, persona=persona_val, tools=P.USER_INTENTS & surf)
+        if P.HAND_INTENTS & surf:
+            hands_api.register(m, io=_io, persona=persona_val, tools=P.HAND_INTENTS & surf)
         tm = getattr(m, "_tool_manager", None)
         names = None
         if tm is not None:
