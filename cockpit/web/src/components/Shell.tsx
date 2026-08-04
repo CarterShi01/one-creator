@@ -11,6 +11,7 @@ import { RunDetail } from "./RunDetail";
 import { WorkItemDetail } from "./WorkItemDetail";
 import { BoardCardDrawer } from "./BoardCardDrawer";
 import { workItemKey } from "../workitem-key";
+import { NotebookDomain } from "./NotebookDomain";
 import { OnboardingDomain } from "./OnboardingDomain";
 import { ShellError, ShellSkeleton } from "./ShellStates";
 import { CommandPalette } from "./CommandPalette";
@@ -185,7 +186,7 @@ export function Shell({
 
   useEffect(() => {
     if (!partner) return;
-    if (["goals", "team", "infra", "onboarding"].includes(active)
+    if (["goals", "team", "infra", "notebook", "onboarding"].includes(active)
       || (active === "map" && mapKind !== "projects")) setMapKind("projects");
   }, [active, mapKind, partner, setMapKind]);
 
@@ -354,6 +355,7 @@ export function Shell({
               onTeamNote={partner ? undefined : (title) => setComposer({ target: "team", title })}
             />
           )}
+          {active === "notebook" && <NotebookDomain snapshot={snapshot} />}
           {active === "onboarding" && <OnboardingDomain />}
         </main>
 

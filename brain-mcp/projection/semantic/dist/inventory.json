@@ -1,8 +1,8 @@
 {
-  "cockpit_revision": "sha256:31784fa5a0dd852817a6d15678cb57edcd2fa9250fbaa9eff90cd3331e956110",
+  "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
     "brain_tools": 78,
-    "cockpit_nav_keys": 12,
+    "cockpit_nav_keys": 13,
     "commands": 4,
     "current_design": 50,
     "panel_routes": 18,
@@ -96,6 +96,7 @@
       "home",
       "infra",
       "map",
+      "notebook",
       "onboarding",
       "projects",
       "run",

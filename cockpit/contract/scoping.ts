@@ -93,6 +93,15 @@ export const SNAPSHOT_SCOPE: Record<keyof CockpitSnapshot, ScopeDecision> = {
       + "job 仍在跑、仍烧额度。W2 改成真过滤。",
   },
   records: { rule: "per-user", why: "回执索引指向具体资源,可见性随被指向的资源。" },
+  notebook: {
+    rule: "per-user",
+    why: "笔记索引(ADR 0090)。notebook 是**创始人的个人知识资产**,典型的运行期资源"
+      + "(无界增长、由人持续写),按判据『运行期的归人』落 per-user。"
+      + "★ 现状是单一 vault(物理 ./notebook,独立 repo),**尚未按用户物理分区** —— "
+      + "所以这一档现在靠 panel 侧 `/api/notebook/read` 的 **founder-only 硬拒**兜底,"
+      + "而不是靠数据分区。多用户真到来时,这里是必须先改的地方之一,别以为标了 per-user 就已经隔离了。"
+      + "★ 索引里只有相对路径,**正文永不进快照**(ADR 0062)。",
+  },
   messages: {
     rule: "per-user",
     why: "异常摘要是从上面那些**派生**的,但它逐条带 evidence_ref —— "

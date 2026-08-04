@@ -313,6 +313,19 @@ export function fetchActionFlows(view?: string): Promise<{
  * ⚠️ **请求里没有文件名/路径字段,这是刻意的** —— 落点一律由私域从时间戳生成
  * (见 `contract/notebook.ts` 的注释:那类 `../../` 穿越是真踩过的)。
  */
+/**
+ * 读一篇笔记的**原文**(ADR 0090)。
+ *
+ * 正文**不在快照里**(ADR 0062:快照恒 metadata-only)—— 索引来自 `snapshot.learning.notebook`,
+ * 只有人显式点开某一篇时才经这条端点过一次。
+ *
+ * 服务端对 partner **硬拒**(`/api/notebook/read` 是 founder-only);前端不给入口只是体感,
+ * 边界在服务端。
+ */
+export function readNote(path: string): Promise<{ path?: string; text?: string; bytes?: number }> {
+  return call(`/api/notebook/read?path=${encodeURIComponent(path)}`);
+}
+
 export function captureNote(request: NoteCaptureRequest): Promise<
   NoteCaptureResult & { audit?: AuditStatus }
 > {

@@ -785,6 +785,43 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
   }
 
+  // ── 笔记正文按需读(ADR 0090)────────────────────────────────────────────────
+  //
+  // 索引早已在快照里(`learning.notebook`),**正文永远不进快照**(ADR 0062 metadata-only
+  // 一个字不放松)—— 所以只在人显式点开某一篇时,经这条端点过一次。
+  //
+  // ★ **founder-only,partner 连 GET 都不给。** 上面那道 partner 闸只挡 POST,不够
+  //   (与 agent 中继同一个理由,见下方那段)。既有策略是「写全开、读限 scope」的
+  //   **刻意不对称**:capture 故意放在 partner 闸**之前**(隔离目录 + 强制署名 + 只写不读),
+  //   读则必须在闸**之后**。笔记是创始人的私人资产,不是协作面。
+  //   ⚠️ 在**服务端**拒,不靠前端不给入口 —— UI 藏不是边界。
+  if (path === "/api/notebook/read") {
+    if (principal.kind !== "founder") {
+      return send(res, 403, { error: "founder_only", detail: "笔记正文只对创始人开放" });
+    }
+    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+    const rel = (url.searchParams.get("path") ?? "").trim();
+    // 纵深第二道:`notebook_tools.read()` 侧本就有校验,这里不依赖它。
+    if (!rel || rel.startsWith("/") || rel.includes("..") || rel.includes("\0")) {
+      return send(res, 400, { error: "invalid_path", detail: "path 必须是 notebook 内的相对路径" });
+    }
+    try {
+      const raw = await callTool("recall_notebook", { path: rel }, tunnelAs(principal));
+      const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null;
+      if (!result || typeof result.error === "string") {
+        return send(res, 404, { error: "not_found", detail: String(result?.error ?? "读不到这一篇") });
+      }
+      return send(res, 200, result);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      throw error;
+    }
+  }
+
   // ── Agent 中继(docs/design/agent-relay.md)────────────────────────────────
   //
   // 总原则:座舱只做导航与讲解,其余一切「问 OC / 让 OC 干活」路由到后台 Hermes。

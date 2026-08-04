@@ -85,8 +85,14 @@ def main():
     # 2026-08-04(实施计划 W4):39 → 42,+3 = `HAND_INTENTS`(签发/列/撤销**自己的**机器)。
     #   与 `USER_ADMIN` 不同档:前者**造人**(新身份、持久化、打得到私域面),后者**配钥匙**
     #   (已有身份的又一把,不扩大被攻陷 panel 已有的权限,且用户自己看得见、撤得掉)。
-    check("PANEL_SURFACE 恰好 43(声明写 + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记写 + 会话 + 中继 + 登录四件 + 我的手三件)",
-            len(BOT) == 43
+    # 2026-08-04(ADR 0090):43 → 44,+1 = `recall_notebook`(座舱只读浏览页要拿正文;
+    #   座舱 UI 由 panel 进程服务、连 `:8933`,不扩面则页面读不到)。
+    #   ⚠️ 这是**读**面第一次进 Bot 面。ADR 0082 对 **LLM 消费路径**的顾虑仍成立;
+    #   0090 放行的是"正文进人的浏览器"这条无 LLM 的路径,并由 panel 侧对 partner
+    #   **硬拒** + 快照恒 metadata-only(正文按需过一次)兜住。
+    check("PANEL_SURFACE 恰好 44(声明写 + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件)",
+            len(BOT) == 44
+            and "recall_notebook" in BOT
             and {"memory_write", "record_append",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
@@ -96,8 +102,12 @@ def main():
                   "notebook_capture"} <= BOT
                 and not BOT & {"work_next", "record_list", "kanban_sweep", "kanban_claim",
                                "workitem_update", "workitem_cancel",
-                               # ★ 这三个是 ADR 0088 新划出去的:纯 LLM 时代的遗留
-                               "profile_ask", "context_read", "recall_notebook",
+                               # ★ 这两个是 ADR 0088 划出去的:纯 LLM 时代的遗留。
+                               #   原本是三个,`recall_notebook` 已被 **ADR 0090 划回来**
+                               #   (座舱只读浏览页要读正文)—— 它现在在上面的正断言里。
+                               #   ⚠️ `context_read` 仍然禁:它是**跨源正文聚合**读,
+                               #   与"读指定的一篇笔记"不是一档暴露面,别顺手一起放开。
+                               "profile_ask", "context_read",
                                "cron_create", "cron_update", "cron_delete",
                                "cron_pause", "cron_resume", "cron_run_now"},
             str(sorted(BOT)))

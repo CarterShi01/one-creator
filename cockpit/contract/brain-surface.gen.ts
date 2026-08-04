@@ -38,6 +38,7 @@ export const BRAIN_PANEL_SURFACE = [
   "memory_write",
   "notebook_capture",
   "project_upsert",
+  "recall_notebook",
   "record_append",
   "session_append_turn",
   "session_create",
@@ -55,4 +56,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:ca3220df26e0f94b97058b3e48a182429ac1752116795359abd001e88c313830";
+export const BRAIN_SURFACE_REVISION = "sha256:5c7977d4d6392756e8d34693f6c6cc6b9e853372e6dad289200ffc72aa3b340c";

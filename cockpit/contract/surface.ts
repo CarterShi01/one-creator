@@ -10,11 +10,23 @@ export const NAV_KEYS = [
   "projects",
   "team",
   "infra",
+  "notebook",
   "onboarding",
 ] as const;
 
 export type DomainKey = "goals" | "projects" | "team" | "infra";
 export type GuideKey = "onboarding";
+
+/**
+ * 第三区的另一格:**过去想明白的**。笔记 = notebook 的**只读**浏览面(ADR 0090)。
+ *
+ * 它和 `GuideKey` 同区、不进 `DomainKey`,理由与 `GUIDES` 那条逐字同款:
+ * **域徽标只回答「有几条需要你」,而笔记永远无异常** —— 混进真相域会把徽标语义弄脏。
+ *
+ * ⚠️ 只读。编辑仍在 Obsidian(ADR 0090 只推翻「没有页面」,保留「不做编辑器」);
+ * 写走既有的 `notebook_capture`(bot 与行动面)。
+ */
+export type LoreKey = "notebook";
 
 /**
  * 左栏第一区:**人机边界**。两个方向相反的编译面,放在一起才看得见它们是一对。
@@ -38,7 +50,7 @@ export type EdgeKey = "home" | "act";
 export type FlowKey = "runs" | "cron";
 
 /** 左栏可点的导航项(不含地图下钻与详情子路由)。 */
-export type RailKey = EdgeKey | FlowKey;
+export type RailKey = EdgeKey | FlowKey | LoreKey;
 
 /** 主动面(展示名「行动 / Action」)。单列出来是因为手机底栏与命令面板要单独引用它。 */
 export type ActKey = "act";

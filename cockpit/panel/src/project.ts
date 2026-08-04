@@ -115,6 +115,9 @@ export function project(snap: BrainSnapshot, pending: Intent[] = []): CockpitSna
     records: buildRecords(snap),
     board_graphs: buildBoardGraphs(snap),
     boards_detail: buildBoards(snap),
+    // notebook 索引直透(ADR 0090)。**不可达 ≠ 空** —— 与 notebookInbox() 同一条纪律:
+    // 拿 [] 冒充"查过了没有"是在编事实,故非数组一律 null。
+    notebook: Array.isArray(snap.learning?.notebook) ? snap.learning.notebook : null,
     cron: buildCronJobs(snap),
     areas,
     goals,

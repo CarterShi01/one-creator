@@ -2,6 +2,7 @@ import type { RunProjection } from "./run.js";
 import type { RecordProjection } from "./receipt.js";
 import type { WorkItemProjection } from "./work-item.js";
 import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
+import type { IndexEntry } from "./snapshot.js";
 
 /**
  * Read-model 契约(脊柱)—— 逐字落自
@@ -35,6 +36,14 @@ export interface CockpitSnapshot {
    * 列序与 Hermes 上游一致，不在前端重新定义。
    */
   boards_detail: BoardProjection[] | null;
+  /**
+   * notebook **索引**(ADR 0090)。null = 源不可达;[] = 权威确认一篇都没有。
+   *
+   * ★ **只有索引,永远没有正文** —— 快照恒 metadata-only(ADR 0062,一个字不放松)。
+   *   正文只在人显式点开某一篇时,经 `GET /api/notebook/read` 按需过一次。
+   *   别为了"快"把正文塞进来:那会让每次刷快照都广播一遍全部笔记。
+   */
+  notebook: IndexEntry[] | null;
   /**
    * 定时任务(只读)。null = 源未知/不可达;[] = 确认一个 job 都没有。
    * 它回答「系统在我不看的时候自己在干什么」；正文永不在此。

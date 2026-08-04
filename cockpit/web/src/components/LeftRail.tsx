@@ -1,6 +1,6 @@
 import { Activity, Inbox, LogOut, Map, ShieldAlert, type LucideIcon } from "lucide-react";
 import { ExceptionBadge } from "./ExceptionBadge";
-import { DOMAINS, EDGE, FLOW, GUIDES, ACT, type DomainKey, type NavKey } from "../nav";
+import { DOMAINS, EDGE, FLOW, GUIDES, LORE, ACT, type DomainKey, type NavKey } from "../nav";
 import type { DomainAttention } from "../attention";
 import type { CockpitSnapshot } from "../types";
 import type { ResourceObjectRef } from "../resource-object";
@@ -107,6 +107,17 @@ export function LeftRail({
       {!partner && <hr className="oc-rail-sep" />}
 
       {!partner && <div className="oc-rail-stack">
+        {/* 笔记与接入同区:两者都**永远无异常**,故都不进真相域(见 nav.ts::LORE)。
+            笔记在前 —— 它是每天可能翻的先验,接入是一次性路径。 */}
+        {LORE.map((g) => (
+          <RailItem
+            key={g.key}
+            label={g.label}
+            Icon={g.Icon}
+            active={active === g.key}
+            onSelect={() => onSelect(g.key)}
+          />
+        ))}
         {GUIDES.map((g) => (
           <RailItem
             key={g.key}

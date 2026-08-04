@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, BookOpen, FolderKanban, Inbox, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, BookOpen, FileText, FolderKanban, Inbox, Server, Target, Users, Zap, type LucideIcon } from "lucide-react";
 import {
   NAV_KEYS,
   type ActKey,
@@ -6,12 +6,13 @@ import {
   type EdgeKey,
   type FlowKey,
   type GuideKey,
+  type LoreKey,
   type NavKey,
   type RailKey,
 } from "../../contract/surface";
 
 export { NAV_KEYS };
-export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, NavKey, RailKey };
+export type { ActKey, DomainKey, EdgeKey, FlowKey, GuideKey, LoreKey, NavKey, RailKey };
 
 interface RailEntry<K extends string> {
   key: K;
@@ -76,4 +77,14 @@ export const DOMAINS: { key: DomainKey; label: string; Icon: LucideIcon }[] = [
  */
 export const GUIDES: { key: GuideKey; label: string; Icon: LucideIcon }[] = [
   { key: "onboarding", label: "接入", Icon: BookOpen },
+];
+
+/**
+ * 第三区的另一格:**过去想明白的**(ADR 0090)。
+ *
+ * 与 `GUIDES` 同区不同格:接入是**路径**,笔记是**先验**。两者的共同点是
+ * 「永远无异常」—— 所以都不能进真相域(否则弄脏域徽标语义,见 `GUIDES` 上方那段)。
+ */
+export const LORE: { key: LoreKey; label: string; Icon: LucideIcon }[] = [
+  { key: "notebook", label: "笔记", Icon: FileText },
 ];

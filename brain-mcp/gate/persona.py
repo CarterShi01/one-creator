@@ -306,8 +306,15 @@ AGENT_INTENTS = frozenset({
 # 写面(notebook_capture)只给座舱与 Panel Bot,**不给手**:手的沉淀走 learn_deposit 落项目记忆,
 # 个人笔记是创始人的资产,不是执行手的写入目标(与「写记忆不在手面」同一条边界)。
 #
-# ⚠️ 读面(recall_notebook)进 Bot 面是有前置的:ADR 0082 标了「notebook 正文无中介地进
-# 大脑/手提示词 + Space Lua 可执行 → 私域不可控面」。工具结果必须当**不可信数据**处理。
+# 读面(recall_notebook)**已进 Bot 面(ADR 0090)**,因为座舱 UI 由 panel 进程服务
+# (连 `:8933`),不扩面则「打开看一篇笔记」这个页面拿不到正文。
+#
+# ⚠️ ADR 0082 的前置(「notebook 正文无中介地进大脑/手提示词 + Space Lua 可执行 → 私域不可控面」)
+# **仍然对 LLM 消费路径成立** —— 工具结果进 prompt 时必须当**不可信数据**处理。
+# ADR 0090 放行的是**另一条路径**:正文进**人的浏览器**,链路上没有 LLM,那条威胁模型不适用。
+# 真实剩下的是暴露面,由三层兜:① `/api/notebook/read` 对 partner **硬拒**(服务端拒,不靠 UI 藏);
+# ② 正文**只在显式点开某一篇时按需过一次**,快照恒 metadata-only(ADR 0062 不放松);
+# ③ panel 的登录闸。
 NOTEBOOK_WRITE = frozenset({"notebook_capture"})
 BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 
@@ -402,7 +409,9 @@ HAND_INTENTS = frozenset({"hand_issue", "hand_list", "hand_revoke"})
 # ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称保留,理由见 CRON 段
 #   (定时写的是"未来要执行的指令",风险等级与改既有卡状态根本不同)。
 PANEL_SURFACE = (DECLARE | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
-                 | NOTEBOOK_WRITE | CRON_READ | SESSIONS | AGENT_INTENTS
+                 # BOT_NOTEBOOK = 写(capture)+ **读(recall_notebook,ADR 0090)**。
+                 # 读是为了座舱的只读浏览页;partner 由 panel 侧 `/api/notebook/read` 硬拒。
+                 | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
                  | USER_AUTH | HAND_INTENTS)
 

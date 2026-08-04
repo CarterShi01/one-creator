@@ -1,10 +1,10 @@
 ---
 doc: design
-title: "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 三接点"
+title: "行动面 — 双向上下文编译器的输入端:主动 Action × Hermes Gateway 运行时 × Notebook 四接点"
 status: draft
-summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉三接点接入而不新增频道"
+summary: "Cockpit 此前只有输出端(把无界系统状态压缩成人能看的 exception-first 摘要),缺输入端;行动面补上放大端——把人的一句模糊话编译成 agent 能吃的保真上下文。三层模型 L0 工具/L1 行动/L2 会话;推理编排交给 Hermes Gateway 的 /v1/runs + SSE + approval 并经 brain-mcp 中继(Gateway :8643 只在内网),但确定性读写仍 panel 直连 brain-mcp(全迁会丢 partner scope 并慢一个数量级);chat 能力对齐 hermes-webui 但砍掉 YOLO/永久允许;Notebook 以读/写/觉/浏览四接点接入,前三个不新增频道、第四个是 ADR 0090 的只读页"
 canon: action-plane
-adrs: ["0005", "0033", "0071", "0072", "0079", "0081", "0082", "0088"]
+adrs: ["0005", "0033", "0071", "0072", "0079", "0081", "0082", "0088", "0090"]
 last_reconciled: "2026-08-04"
 ---
 
@@ -622,15 +622,27 @@ record = 刚才发生了什么。
 notebook 补的就是这一轴。对人是"别重复踩坑",对 agent 是"意图保真的先验"
 ([`CLAUDE.md`](../../CLAUDE.md):大脑记忆=内存放指针,notebook=磁盘放正文)。
 
-**所以它不是第六个域,是横切在其它五域上的一层先验 —— 这直接决定了它没有自己的页面。**
+它不是第六个**真相域**,是横切在其它五域上的一层先验。
 
-### 8.2 三个接点(不加频道)
+> ⚠️ **2026-08-04(ADR 0090)修订:** 本节原写「这直接决定了它**没有自己的页面**」——
+> 那条已被推翻。原论据是「Obsidian 已是最佳编辑器」,但那句论证的是**编辑**、不是**浏览**;
+> 而 ①②③ 三个接点**全是给 agent 的**(检索带引用 / 结构化 capture / 异常上报),
+> **没有一条覆盖「人打开看原文」**。人需要回看的时刻恰恰是**已经在座舱里干活时** ——
+> 切到 Obsidian 是一次上下文切换,等于本节承认了价值却不给通路。
+> **「不做编辑器」保留,「没有页面」推翻**,故下表从三接点扩为四接点。
+
+### 8.2 四个接点
 
 | 接点 | 形态 | 现状 |
 |---|---|---|
-| **① 读** | bot 的一个检索工具,答案带引用 | `recall_notebook()` **已实现**,只差注册进 manifest |
-| **② 写** | 行动面的 capture / deposit(§4.1 / §4.4) | 缺口最大、价值最高 |
+| **① 读** | bot 的一个检索工具,答案带引用 | `recall_notebook()` **已实现** |
+| **② 写** | 行动面的 capture / deposit(§4.1 / §4.4) | **已实现**(`ActionDomain` + `notebook_capture`) |
 | **③ 觉** | 园丁/周报异常进 `messages` | **零契约改动** |
+| **④ 浏览** | 座舱**只读**页 `NotebookDomain`(ADR 0090) | 索引来自快照 `notebook`;正文走按需端点 `/api/notebook/read` |
+
+**④ 的三条不变量:** 只读(编辑仍在 Obsidian)· 正文永不进快照(ADR 0062)·
+`<pre>` 原文不做富文本(需求就是"看原文")。
+**partner 不可读** —— `/api/notebook/read` 是 founder-only,在服务端拒,不靠 UI 藏。
 
 #### ① 读
 
