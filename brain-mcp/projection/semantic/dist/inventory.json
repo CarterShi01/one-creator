@@ -1,11 +1,11 @@
 {
-  "cockpit_revision": "sha256:43809a77122d61183b3804dc8df5bf3b92f3a2f1ab92fd2b91c797b8414898ca",
+  "cockpit_revision": "sha256:31784fa5a0dd852817a6d15678cb57edcd2fa9250fbaa9eff90cd3331e956110",
   "counts": {
-    "brain_tools": 66,
+    "brain_tools": 77,
     "cockpit_nav_keys": 12,
     "commands": 4,
-    "current_design": 41,
-    "panel_routes": 15,
+    "current_design": 50,
+    "panel_routes": 18,
     "semantic_cards": 29
   },
   "discovered": {
@@ -30,6 +30,9 @@
       "cron_status",
       "cron_update",
       "goal_upsert",
+      "hand_issue",
+      "hand_list",
+      "hand_revoke",
       "kanban_block",
       "kanban_cancel",
       "kanban_card",
@@ -65,6 +68,14 @@
       "team_roster",
       "team_surface",
       "team_upsert",
+      "user_activate",
+      "user_authenticate",
+      "user_invite",
+      "user_list",
+      "user_projects",
+      "user_revoke_sessions",
+      "user_session_check",
+      "user_status",
       "work_alive",
       "work_context",
       "work_next",
@@ -98,17 +109,24 @@
       "work"
     ],
     "current_design": [
+      "brain-home.md",
+      "brain-mcp-layout.md",
       "capability-map.md",
       "capability-materialization.md",
       "card-sources.md",
+      "cockpit-bot.md",
+      "cockpit-layout.md",
       "command-surface.md",
       "concept-hierarchy.md",
       "content-intel.md",
       "context-plane.md",
       "control-plane.md",
+      "declaration-modules.md",
       "dify-integration.md",
       "execution-model.md",
+      "external-layout.md",
       "flat-artifact-kinds.md",
+      "founder-ambient.md",
       "goal-attention-layer.md",
       "idp-standards-layer.md",
       "info-interaction-gateway.md",
@@ -136,7 +154,9 @@
       "team-portal-ui.md",
       "team-roster.md",
       "team-suggestions.md",
+      "tenancy.md",
       "usage-telemetry.md",
+      "verification-plane.md",
       "workflow.md",
       "workitem-execution.md"
     ],
@@ -144,6 +164,10 @@
       {
         "method": "GET",
         "path": "/api/actions"
+      },
+      {
+        "method": "POST",
+        "path": "/api/activate"
       },
       {
         "method": "POST",
@@ -160,6 +184,14 @@
       {
         "method": "POST",
         "path": "/api/cron/action"
+      },
+      {
+        "method": "GET",
+        "path": "/api/hands"
+      },
+      {
+        "method": "POST",
+        "path": "/api/hands"
       },
       {
         "method": "POST",
@@ -204,5 +236,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:b5917c526af088bee4ea683e5e306026afe2e7263db13c8219f3b6a32b98f517"
+  "source_revision": "sha256:974530cff39a21005fa83a48c778f02dbca55cab1b3bbf897ca167e5dcce469e"
 }
