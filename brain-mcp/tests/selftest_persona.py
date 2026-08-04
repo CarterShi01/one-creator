@@ -55,14 +55,16 @@ def main():
 
     WORKITEM = set(P.WORKITEM_INTENTS)
     HAND_WI = set(P.HAND_WORKITEM_INTENTS)
+    PLAN = set(P.PLAN_INTENTS)
     check("INTENTS = 21(既有 14 + WorkItem 6 + context_read)",
           len(INT) == 21, str(sorted(INT)))
-    check("HAND_SURFACE = 15 且 ⊆ INTENTS", len(HAND) == 15 and HAND <= INT)
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake",
+    check("HAND_SURFACE = 16 且 ⊆ INTENTS", len(HAND) == 16 and HAND <= INT)
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
-                   "workitem_create", "workitem_get", "workitem_list"})
+                   "workitem_create", "workitem_get", "workitem_list",
+                   "team_commit"})
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
     # 从「panel 里那个 LLM 本轮最多能调什么」变成「一个被攻陷的 panel **进程**能调什么」。
@@ -115,10 +117,25 @@ def main():
           and (BOT & WORKITEM) == {"workitem_create", "workitem_get",
                                    "workitem_list", "workitem_accept"}
           and not (BOT & {"workitem_update", "workitem_cancel"}))
-    check("team 写/编排(commit/discuss)cockpit-only;只读咨询(surface/roster/resources)在手面(ADR 0041)",
-          TEAM == {"team_commit", "team_discuss"} and TEAM.isdisjoint(HAND)
-          and {"team_surface", "team_roster", "team_resources"} <= HAND)
-    check("DEMOTED 原语不在手面(失明守住)", DEM.isdisjoint(HAND))
+    # ★ ADR 0089:旧断言 `TEAM == {commit, discuss} and TEAM.isdisjoint(HAND)` **已作废** ——
+    #   `team_commit` 进了手面。但**绝不能只删不补**(与 ADR 0084 ⑤ 同一条纪律):
+    #   那条断言此前一个人守着三件事,拆开必须三件都补上,否则边界就没人守了。
+    #     ① `team_commit ∈ HAND` —— 正断言。少了它,谁把 PLAN_INTENTS 收回去都没东西拦,
+    #        而后果是**静默的**:面里没有 = server.py 的注册闸不成立 = 工具压根不出现在 wire 上,
+    #        调用时才 tool-not-found(这正是 ADR 0088 那次 bug 的形状)。
+    #     ② `team_discuss ∉ HAND` —— 负断言。ADR 0089 只开规划**不开议事**;
+    #        没有它,下次谁写 `HAND_SURFACE | TEAM_INTENTS` 就顺手把议事一起放开了。
+    #     ③ `DEMOTED ∩ HAND == ∅` —— 失明的第二半仍然关着。它下面本来就有一条同名断言,
+    #        在此显式并入,把「规划开了、别的写原语没跟着开」钉成一条可读的整体。
+    check("① 规划进手面:team_commit ∈ HAND(ADR 0089 第五根正交轴)",
+          PLAN == {"team_commit"} and PLAN <= HAND, str(sorted(PLAN - HAND)))
+    check("② 议事不进手面:team_discuss ∉ HAND(议事 ≠ 规划,cockpit-only 保留)",
+          TEAM == {"team_discuss"} and TEAM.isdisjoint(HAND) and TEAM <= COCK,
+          str(sorted(TEAM & HAND)))
+    check("③ DEMOTED ∩ HAND == ∅(失明第二半的其余部分仍关,只开了规划这一件)",
+          DEM.isdisjoint(HAND), str(sorted(DEM & HAND)))
+    check("只读团队咨询(surface/roster/resources)在手面(ADR 0041)",
+          {"team_surface", "team_roster", "team_resources"} <= HAND)
     # 笔记写面(行动面 §8):个人笔记是创始人的资产 —— 手的沉淀走 learn_deposit 落项目记忆,
     # 不能直写 notebook。读面(recall_notebook)手一直有,不变。
     check("notebook 写面 cockpit/Bot only;手面只读不写",
@@ -163,11 +180,12 @@ def main():
           str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
-    # 关键失明不变量:team 写/编排 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041;
-    # WorkItem intake 三件允许,ADR 0084 —— 故从泄漏集里扣掉,变更三件仍算泄漏)
+    # 关键失明不变量:议事 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041;
+    # WorkItem intake 三件允许,ADR 0084 —— 故从泄漏集里扣掉,变更三件仍算泄漏;
+    # 规划 team_commit 允许,ADR 0089 —— 它已不在 TEAM 里,天然不计入泄漏)
     leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
                     | (WORKITEM - HAND_WI) | NOTEBOOK_W)
-    check("手面零泄漏(无 team 写/编排、写原语、声明、咨询、Records、Context、笔记写或 WorkItem 变更)",
+    check("手面零泄漏(无议事、写原语、声明、咨询、Records、Context、笔记写或 WorkItem 变更)",
           not leaks, str(leaks))
 
     ok, n = sum(results), len(results)

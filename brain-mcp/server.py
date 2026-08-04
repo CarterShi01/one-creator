@@ -147,10 +147,21 @@ cockpit_routes.register(mcp)
 # 替掉了「dump_bundle 推 bus → 网关 git fetch」那条邮筒(为一个 sha256 列表挂一个仓库,纯残留复杂度)。
 # ⚠️ 它**不在网关 ALLOW 白名单里** —— 是网关自己要的东西,不是给手的。
 admission_routes.register(mcp)
-# team 写/编排(commit/discuss)+ squad 管理 = cockpit-only(单写者 ADR 0009;worker 失明:wire 上连出现都不出现)。
+# 落卡(手面,ADR 0089)/ 议事(cockpit-only)+ squad 管理(cockpit-only)。
 # 控制中心(模式 B):落卡/议事 → intent/control/dispatch。
-if PERSONA.TEAM_INTENTS <= _surface:
-    dispatch.register(mcp, io=_io, persona=_per)
+#
+# ⚠️ **闸键必须是 `(PLAN_INTENTS | TEAM_INTENTS) & _surface`,不能再是 `TEAM_INTENTS <= _surface`。**
+#   ADR 0089 把 `team_commit` 从 `TEAM_INTENTS` 移进了 `PLAN_INTENTS`/手面,于是在手面上
+#   `TEAM_INTENTS <= _surface` 恒为假(手面没有 team_discuss)→ 整个 dispatch **不注册** →
+#   `team_commit` 在 wire 上根本不出现。这正是 ADR 0084 原样踩过的坑(面定义改了但注册不上去),
+#   与 WorkItem / cron / agent 三处同一条教训:**面只含子集时 `<=` 会整块漏注册**,
+#   真正的收窄交给 `tools=` 交集。
+# ⚠️ squad 必须**拆出去单独判**:它一直搭在 team 的闸上,而那个闸现在对手面成立了 ——
+#   继续搭车会把 squad_get/squad_set 一起漏进手面。用它自己的键 `SQUAD`,不再借。
+_dispatch_tools = (PERSONA.PLAN_INTENTS | PERSONA.TEAM_INTENTS) & _surface
+if _dispatch_tools:
+    dispatch.register(mcp, io=_io, persona=_per, tools=_dispatch_tools)
+if PERSONA.SQUAD <= _surface:
     squad_api.register(mcp, io=_io, persona=_per)
 # 声明层写(ADR 0072):project_upsert / team_upsert —— 补 0071 在隧道路径上的缺口。
 # 实现复用 intent/control/appliers.py 的 applier,bus 路径与隧道路径共用一份。

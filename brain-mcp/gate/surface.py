@@ -10,7 +10,9 @@
 故映射:**所有 roster 角色 → HAND_SURFACE(worker 失明);只有特殊 `cockpit` 角色 + 授权 principal → COCKPIT_SURFACE**。
 单进程 role-in-URL 下,cockpit 必须按 principal 授权,否则任何手都能要座舱面 → fail-closed 降级为 HAND_SURFACE。
 
-保 ADR 0011 失明不变式:worker 的 manifest 缺 team_*/recall_board(full)/写原语;同 Hermes 原生给 hand:none 的收窄面同构。
+保 ADR 0011 失明不变式:worker 的 manifest 缺议事/recall_board(full)/写原语;同 Hermes 原生给 hand:none 的收窄面同构。
+⚠️ ADR 0089 起 `team_commit`(规划)**在** worker manifest 里 —— 规划发生在领卡之前/之外,
+不在执行路径上;失明的第一半(整板)由 `recall_api` 的运行时判定独立守住,与本文件无关。
 """
 import json
 import os
@@ -88,7 +90,7 @@ def selftest():
         for must in ("learn_deposit", "recall_memory", "recall_board"):
             if must not in s:
                 errs.append(f"契约 #1:{role} 手面缺 {must}")
-        for forbidden in ("team_commit", "kanban_complete", "memory_write",
+        for forbidden in ("team_discuss", "kanban_complete", "memory_write",
                   "record_append", "record_list",
                   # cron 写面:定时、无人在环触发的 agent 指令。手面绝不该碰。
                   "cron_create", "cron_update", "cron_run_now",
@@ -99,6 +101,13 @@ def selftest():
                   "user_activate"):
             if forbidden in s:
                 errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
+        # ★ ADR 0089:`team_commit` 从本黑名单移出 —— 规划权是第五根正交轴,任何手可发起
+        #   (判据:规划发生在领卡之前/之外,不在执行路径上)。**但不能只删不补**:
+        #   删掉一条负断言而不补正断言,等于这个位置从此没人守。补一条正的,
+        #   并把接替它的负断言(`team_discuss`)留在上面的黑名单里 ——
+        #   一进一出成对出现,才看得出这是一次判过的放开,不是一次遗漏。
+        if "team_commit" not in s:
+            errs.append(f"ADR 0089:{role} 手面缺 team_commit(规划权未放开 = wire 上注册不出来)")
     # 2) cockpit + 授权 principal = COCKPIT_SURFACE
     if surface_for("founder", "cockpit") != COCKPIT_SURFACE:
         errs.append("founder+cockpit != COCKPIT_SURFACE")

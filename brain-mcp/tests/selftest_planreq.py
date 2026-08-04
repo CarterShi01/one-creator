@@ -50,6 +50,59 @@ def section_a_offline():
           "created" not in r and "card_id" not in r)
 
 
+def section_a2_subtask_contract():
+    """拆卡契约:显式校验报错,**不静默丢弃**(ADR 0089 ④)。
+
+    纯离线 —— `_normalize_subtasks` 不碰 hermes_cli,故这一段永远跑,不 SKIP。
+    它守的是一条只在**多规划者**下才显形的性质:落完卡少了两张时,必须分得清
+    「planner 本来就只拆了三张」和「拆了五张被规范化悄悄吃掉两张」。
+    """
+    import plan_tools as PLAN
+
+    good = PLAN._normalize_subtasks([
+        {"title": "A"},
+        {"title": "B", "depends_on": [0]},
+        {"title": "C", "body": " x ", "assignee": "dev", "depends_on": [0, 1]},
+    ])
+    check("合法计划原样通过(标题/依赖边不被改动)",
+          [(c["title"], c["parents"]) for c in good] == [("A", []), ("B", [0]), ("C", [0, 1])],
+          str(good))
+
+    cases = (
+        ("非 dict 项", ["not-a-dict"], ""),
+        ("空 title", [{"title": "   "}], ".title"),
+        ("depends_on 越界", [{"title": "D", "depends_on": [7]}], ".depends_on[0]"),
+        ("depends_on 自环", [{"title": "E", "depends_on": [0]}], ".depends_on[0]"),
+        ("depends_on 非数组", [{"title": "F", "depends_on": "nope"}], ".depends_on"),
+        ("depends_on 非整数", [{"title": "G", "depends_on": ["x"]}], ".depends_on[0]"),
+    )
+    for name, payload, field in cases:
+        try:
+            PLAN._normalize_subtasks(payload)
+            check(f"{name} → 显式报错(而非少落一张卡)", False, "没有抛 SubtaskContractError")
+        except PLAN.SubtaskContractError as error:
+            problems = error.problems
+            check(f"{name} → 显式报错,带 index 与字段",
+                  len(problems) == 1 and problems[0]["index"] == 0
+                  and problems[0]["field"] == field and problems[0]["message"],
+                  str(problems))
+
+    # 一次收齐所有问题,不是撞见第一个就返回 —— 一张十件的图否则要来回十次。
+    try:
+        PLAN._normalize_subtasks([{"title": ""}, "nope", {"title": "H", "depends_on": [9]}])
+        check("多处非法 → 一次全报", False, "没有抛")
+    except PLAN.SubtaskContractError as error:
+        check("多处非法 → 一次全报(index 各自带上)",
+              [p["index"] for p in error.problems] == [0, 1, 2], str(error))
+
+    # 整批拒绝:非法计划**一张卡都不落**。半张图比没有图更难收拾 ——
+    # 依赖下标是相对本列表的,丢掉一项会让后面所有边错位。
+    res = PLAN.stage_plan([{"title": "I"}, {"title": ""}])
+    check("stage_plan 非法计划 → 结构化 error,零落卡",
+          res.get("error") and res.get("invalid_subtasks") and not res.get("staged"),
+          str(res.get("error"))[:70])
+
+
 def section_b_staging():
     """需要 hermes_cli(容器内 /opt/hermes,或 OC_HERMES_SRC 指向已 checkout 的 vendor)。"""
     src = os.environ.get("OC_HERMES_SRC")
@@ -91,13 +144,15 @@ def section_b_staging():
 
 def main():
     section_a_offline()
+    section_a2_subtask_contract()
     section_b_staging()
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
     if ok != n:
         sys.exit(1)
-    print("✅ brain-mcp 意图通道(ADR 0020,借 CC 大脑版):consult 只读 + plan_commit 落卡"
-          "(assignee 校验对齐①)功能正确(旧治理层 + plan_request/think_tools 已删)。")
+    print("✅ brain-mcp 意图通道(ADR 0020,借 CC 大脑版):consult 只读 + 拆卡契约显式报错"
+          "(ADR 0089 ④)+ plan_commit 落卡(assignee 校验对齐①)功能正确"
+          "(旧治理层 + plan_request/think_tools 已删)。")
 
 
 if __name__ == "__main__":

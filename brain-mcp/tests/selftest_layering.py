@@ -45,16 +45,18 @@ import persona as P  # noqa: E402
 
 INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)
 DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
+PLAN = set(P.PLAN_INTENTS)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==21 且 HAND_SURFACE ⊆ INTENTS", len(INT) == 21 and HAND <= INT)
-check("HAND_SURFACE 恰好 15",
+check("HAND_SURFACE 恰好 16",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources",
-           "workitem_create", "workitem_get", "workitem_list"})
+           "workitem_create", "workitem_get", "workitem_list",
+           "team_commit"})
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
 # ★ 2026-08-03(ADR 0071 功能对等):Bot 面从「仅 create」扩到 create/get/list/accept ——
@@ -70,17 +72,20 @@ check("WorkItem:手面 intake 三件、变更三件不进手;Bot 得 create/get/
 check("DEMOTED ∩ HAND_SURFACE == ∅(失明守住)", DEM.isdisjoint(HAND))
 check("RECORDS ∩ HAND_SURFACE == ∅(回执索引不进手面)", RECORDS.isdisjoint(HAND))
 hand_srcs = {f: _read(f) for f in ("work_api.py", "recall_api.py", "learn_api.py")}
-leaked = {f: [d for d in (DEM | TEAM | RECORDS) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(async\s+)?def\s+{d}\b", src)]
+# `PLAN` 也在这条黑名单里 —— `team_commit` 虽已进手面(ADR 0089),但它的 @mcp.tool 定义
+# 仍然只该在 dispatch.py。「哪个面能调」和「定义在哪个模块」是两件事,别因为放开了面
+# 就允许它在手面模块里再长出一份。
+leaked = {f: [d for d in (DEM | TEAM | PLAN | RECORDS) if re.search(rf"@mcp\.tool\(\)\s*\n\s*(async\s+)?def\s+{d}\b", src)]
           for f, src in hand_srcs.items()}
 leaked = {f: ds for f, ds in leaked.items() if ds}
-check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/降级原语", not leaked, str(leaked))
+check("work/recall/learn_api 不 @mcp.tool 任何 团队意图/规划/降级原语", not leaked, str(leaked))
 
 # ── 3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch / cockpit_api ──────
 # restructure: team_api 拆成 intent/serve/team_read(读) + intent/control/dispatch(写)。
 team_api_src = _read("team_read.py") + "\n" + _read("dispatch.py")
 cockpit_src = _read("cockpit_api.py")
-check("team_* 的 @mcp.tool def 在 team_read.py/dispatch.py",
-      all(re.search(rf"def\s+{t}\b", team_api_src) for t in TEAM))
+check("team_*(含规划 team_commit)的 @mcp.tool def 在 team_read.py/dispatch.py",
+      all(re.search(rf"def\s+{t}\b", team_api_src) for t in TEAM | PLAN))
 check("降级原语的 @mcp.tool def 在 cockpit_api.py",
       all(re.search(rf"def\s+{d}\b", cockpit_src) for d in DEM))
 records_src = _read("records_api.py")
@@ -176,16 +181,26 @@ check("server.py 只装配 work/learn/recall + WorkItem 能力模块",
     and "task_api.register(" not in server_src)
 check("server.py 按 CONTEXT surface 注册 context_read",
       "if PERSONA.CONTEXT <= _surface:" in server_src and "context_read.register(" in server_src)
-# ADR 0034:注册改按 surface 能力清单(server.py:TEAM_INTENTS/DEMOTED <= _surface),非 is_orchestrator 二分。
-m_team_gate = server_src.find("PERSONA.TEAM_INTENTS <= _surface")
+# ADR 0034:注册改按 surface 能力清单(server.py:`<domain> & _surface` / `<= _surface`),非 is_orchestrator 二分。
+# ★ ADR 0089:闸键从 `TEAM_INTENTS <= _surface` 改为 `(PLAN_INTENTS | TEAM_INTENTS) & _surface`。
+#   这条断言必须跟着改**而且不能只是放宽** —— 它守的正是 ADR 0084 踩过的那个坑:
+#   `team_commit` 移出 `TEAM_INTENTS` 后,旧的 `<=` 在手面上恒假 → dispatch 整块不注册 →
+#   工具在 wire 上不出现。下面同时钉住「squad 已从这个闸上拆走」,因为该闸现在对手面成立,
+#   squad 继续搭车就会漏进手面。
+m_team_gate = server_src.find("(PERSONA.PLAN_INTENTS | PERSONA.TEAM_INTENTS) & _surface")
 m_demo_gate = server_src.find("PERSONA.DEMOTED <= _surface")
 m_team_read = server_src.find("team_read.register(")
 m_team_write = server_src.find("dispatch.register(")
 m_cock = server_src.find("cockpit_api.register(")
 m_records_gate = server_src.find("PERSONA.BOT_RECORDS & _surface")
 m_records = server_src.find("records_api.register(")
-check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch 在 TEAM_INTENTS 门后;cockpit 同)",
+check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch 在规划/议事门后;cockpit 同)",
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
+check("dispatch 按 tools= 子集注册(ADR 0089:两件工具面已不同,整组同进同出会把议事带进手面)",
+      "dispatch.register(mcp, io=_io, persona=_per, tools=_dispatch_tools)" in server_src)
+check("squad 用自己的闸键,不再搭 team 的车(该闸现在对手面成立)",
+      "if PERSONA.SQUAD <= _surface:" in server_src
+      and server_src.find("if PERSONA.SQUAD <= _surface:") < server_src.find("squad_api.register("))
 check("Records 按 BOT_RECORDS capability 子集注册",
     0 <= m_records_gate < m_records and "tools=PERSONA.RECORDS & _surface" in server_src)
 
@@ -206,9 +221,10 @@ if _work_refs is not None and ("work_next" in _work_refs or "awaiting_hand" not 
     # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
     # brain.md(只读手册,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
     # 它讲解 team_*/原语时用裸名(无 mcp__ 前缀)故不被算作"调用引用",合规。
-    # work.md 主体是手面(领卡 work_*),但含 /work plan 段=座舱写(team_commit,单写者 ADR 0009);
-    # 打工手跑 plan 得到干净"不在本面",故 work.md 显式引用 team_commit 是有意的、文档化的越面。
-    for cmd, allowed in (("work.md", HAND | {"team_commit"}), ("learn.md", HAND), ("team.md", COCK), ("brain.md", HAND)):
+    # ★ ADR 0089:work.md 的 `/work plan` 段引用 `team_commit`,此前要靠 `HAND | {"team_commit"}`
+    #   这个显式豁免才过 —— 那个豁免存在的唯一理由是「文档化的越面」。规划进手面之后
+    #   它**不再越面**,豁免随之删掉:留着等于永久放行一个不再需要的例外。
+    for cmd, allowed in (("work.md", HAND), ("learn.md", HAND), ("team.md", COCK), ("brain.md", HAND)):
         refs = _cmd_tools(cmd) or set()
         bad = refs - allowed
         check(f"{cmd} 引用 ⊆ 对应 persona 面", not bad, f"悬空/越面: {bad}")
@@ -287,8 +303,10 @@ try:
         if P.WORKITEM_INTENTS & surf:      # 与 server.py 同形(ADR 0084:闸键不能是只含 create 的子集)
             workitem_api.register(m, io=_io, principal="founder", role=role,
                                   tools=P.WORKITEM_INTENTS & surf)
-        if P.TEAM_INTENTS <= surf:
-            dispatch.register(m, io=_io, persona=persona_val)
+        dispatch_tools = (P.PLAN_INTENTS | P.TEAM_INTENTS) & surf   # 与 server.py 同形(ADR 0089)
+        if dispatch_tools:
+            dispatch.register(m, io=_io, persona=persona_val, tools=dispatch_tools)
+        if P.SQUAD <= surf:
             squad_api.register(m, io=_io, persona=persona_val)
         if P.DECLARE <= surf:
             declare_api.register(m, io=_io, persona=persona_val)
@@ -334,4 +352,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 15、WorkItem 变更三件仍座舱/Bot 仅 create、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 16(含规划 team_commit,ADR 0089)、WorkItem 变更三件仍座舱/Bot 仅 create、旧 task_* 已退出 wire、server 瘦装配。")

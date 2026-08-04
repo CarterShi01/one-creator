@@ -1,7 +1,7 @@
 ---
 description: "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
 argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"
-# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段=座舱面(team_commit cockpit-only)。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段任何手可跑(ADR 0089:team_commit 已进手面)。
 ---
 
 # /work — OC 工作模式(活的事)
@@ -16,7 +16,7 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
 五态,按 `$ARGUMENTS` 分派:
 - **`/work`**(无参 / `[n] [project]`)→ 领下一张派给我的 ready 卡执行(A)
 - **`/work <卡号>`** → 干指定的某张卡(= A 但只那张)
-- **`/work plan [<orchestrator>] <目标>`** → 拆卡落板(B,座舱面)
+- **`/work plan [<orchestrator>] <目标>`** → 拆卡落板(B)
 - **`/work new <目标>`** → 起草并建一个 WorkItem(C)
 - **`/work items`** → 列/下钻本项目 WorkItem(D)
 
@@ -32,7 +32,7 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
    - **确保 assignee 在本项目 squad**:所有 OC 角色都已加载(全加载),但 **PreToolUse 门**会 deny 不在本项目
      squad 的角色。若 `@<assignee>` 被门挡(`permissionDecision:deny`)→ 先 `python3 ~/.claude/hooks/lib/squad-sync.py enable <assignee>`(写脑 squad + 缓存,**门 live 读 → 同会话即时放行,无需重启**),再 spawn。拆卡时 orchestrator 也应只派给会留在 squad 的角色。
    - **spawn `@<assignee>` subagent** 干**这一张卡**,spawn 时**临场注入 card 收窄壳**:
-     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡、也不自建 WorkItem**(ADR 0084 把 `workitem_create` 开进了手面 —— wire 上给了能力,纪律在这里挡:被 spawn 的手一律不许自己登记新业务项,只 suggest);只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
+     「只做这张卡(id/title/body + 父卡结果);**不碰 board/brain-mcp**(I/O 归 driver);发现别角色/跨项目的活只在结果里 suggest,**不自建卡、不自建 WorkItem、也不自己拆卡**(ADR 0084 把 `workitem_create`、ADR 0089 把 `team_commit` 都开进了手面 —— wire 上给了能力,纪律在这里挡:被 spawn 的手一律不许自己登记新业务项、更不许自己往板上落一整张子图,只 suggest。这条不是重复啰嗦 —— `team_commit` 一次能落**一整张 DAG**,递归 spawn 下去就是图爆炸);只在本卡 scope 内行动;执行中撞到边界情况**被迫偏离卡内计划 → 选保守方案、结果里列 `Deviations:` 一条、继续干**,不停下等人」。
      (profile 文件本身是纯 spec,收窄壳在这里加,不写死进文件——ADR 0038。)
 
 3. **真干不下去 → `blocked`**:缺信息 / 环境不对 / 依赖拿不到 / 要我选方向 → `work_signal(task_id=id, run_id=…, sig="blocked", reason=…)`,chat 告诉我卡在哪。这是“**我需要你给个东西才能继续**”的信号,**不是风险审批** —— 能自己判断的一律自己干。
@@ -44,11 +44,11 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
 > `/work <卡号>` = 同 A,但只领并干那张指定卡(work_context(卡号) → 确保 assignee 在 squad(门挡则 enable,即时)→ spawn → work_signal)。
 > 跨界发现、以及 subagent 结果里的 `Deviations:`(计划偏离),都由 driver 用 `work_report kind='discovery'` 逐条记录,不自己建卡——留痕供事后审,不打断执行。
 
-## B. `/work plan [<orchestrator>] <目标>` — 拆卡落板(座舱面)
+## B. `/work plan [<orchestrator>] <目标>` — 拆卡落板
 
-把目标拆成看板卡(源头②:借 CC 的 Opus 拆、大脑当单写者)。**只 founder 座舱(:8932)可调**;打工手跑会得到干净"不在本面"(team_commit 是 cockpit-only)。
-
-⚠️ **先验面,再下结论(2026-07-08 实测教训:座舱会话曾自认打工手,工具明明在却不试)**:开场 hook 会注入【面身份】;没看到就 `ToolSearch select:mcp__brain-mcp__team_commit`——**搜得到 = 你就在座舱,直接走落卡流程**;确实搜不到才是打工面,如实告知去座舱。绝不凭"我是编码手"的直觉放弃。
+把目标拆成看板卡(源头②:借在场强模型拆、大脑当单写者)。**任何手都能跑**(ADR 0089:规划权是第五根正交轴,
+`team_commit` 已进手面 —— 规划发生在领卡之前/之外,不在执行路径上)。大脑仍是 board 的唯一写者(ADR 0009),
+变的是**谁能请求**,不是谁能写。
 
 ⚠️ **MCP 瞬断先重试,别立刻回头问人(F8,3 次实测:headless 会话偶发"工具已加载但调用不通")**:遇到 brain-mcp 调用报连接/超时类错误,先原样重试一次(隔几秒);连续两次才如实报告并停手。瞬断当故障处理 = 白白把活卡在半路。
 
@@ -63,7 +63,9 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
 2. **选编排器(多编排器,非 cto 专属)**:能拆卡 = 持 `kanban-orchestrator` 能力的角色(cto 是默认/通用那个,领域编排器可在各自域拆)。`[<orchestrator>]` 显式点名则用它,否则按目标域路由到合适的编排器。
    - **大团队两阶段路由(奔 100+)**:先按 division 判归哪个部门 → `team_surface(project=…, scope="division ~ <部门>")` 在部门子树(~7 角色)里拆,把 1-of-100 降成 1-of-12 + 1-of-7。
 3. **拆解草案 → 讲给我 → 改**:**草拟前先抽未知(最多 2-4 问)**——只问"答案会改变拆法"的问题(架构走向 / 边界取舍 / assignee 选择 / 验收标准),一次一问;答案显而易见的、目标里已说死的**别问**,没有就直接草拟(0 问是常态)。关键问答结论**摘进对应卡的 body**(手执行时看得到,不靠会话记忆)。然后进 `@<orchestrator>` 视角,把目标拆成 subtasks(每个 title/body/assignee/depends_on),**摊给我看**;我给意见(换角色/合并/拆分/删某块),同一段对话里改(我的意见全在)。
-4. **我显式点头才落卡**:`mcp__brain-mcp__team_commit(subtasks=[…], goal=…)`(大脑单写者,ADR 0009;assignee 自动校验/改写到真 profile)。**绝不因为带了参数就自动落**——软分派只决定草案,真写等我看过草案。落完报我:哪几张卡(id)+ 哪个板。
+4. **我显式点头才落卡**:`mcp__brain-mcp__team_commit(subtasks=[…], goal=…, planner_ref="agent://<你是谁>")`(大脑单写者,ADR 0009;assignee 自动校验/改写到真 profile)。**绝不因为带了参数就自动落**——软分派只决定草案,真写等我看过草案。落完报我:哪几张卡(id)+ 哪个板。
+   - **`planner_ref` 必须自报**(ADR 0089 ③):你是哪个规划者,写成 `agent://<标识>`(例:`agent://cc-opus`、`agent://codex`)。规划权开给任何手之后,这是**唯一**能事后分辨"这张图是谁拆的"的东西;不填就会落到默认值上,多规划者并行时等于没有溯源。它写进这件活的 `planner_ref` 字段,与 `created_by_ref`(谁的活)是两根不同的轴——**A 帮 B 拆 B 的活**是合法场景。
+   - ⚠️ **拆卡契约现在会显式报错**(ADR 0089 ④):非 dict 项 / 空 title / 越界或自环的 `depends_on`,一律带 `subtasks[i]` 下标回错并**整批拒绝、零落卡**(不再静默丢弃)。拿到 `invalid_subtasks` 就照着 index 改完重提,别以为"落了几张是几张"。
 5. 之后走 dispatcher → bridge → `/work` 执行。可再 `/work plan <子orchestrator> <子目标>` 递归往下,子树落同板(深度无限 = 看板 orchestrator 链)。
 
 ## C. `/work new <目标>` — 起草并建 WorkItem(ADR 0084)

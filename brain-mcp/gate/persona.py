@@ -8,9 +8,10 @@ can't write control structure.
 三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 21 个
 **意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 不注册 team 写/编排(commit/discuss)与降级原语,thin 手 `tools/list` = 15 个意图
+手 persona 不注册议事(team_discuss)与降级原语,thin 手 `tools/list` = 16 个意图
 (9 执行 + 3 只读团队咨询 team_surface/roster/resources,ADR 0041 + 3 WorkItem intake
-create/get/list,ADR 0084;写/编排与降级工具、以及 WorkItem 的 update/accept/cancel 连出现都不出现)。
+create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089;议事与降级工具、以及 WorkItem 的
+update/accept/cancel 连出现都不出现)。
 要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
 总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡
@@ -22,7 +23,8 @@ import os
 INTENTS = frozenset({
     # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
-    # ORCHESTRATE(team):路由契约 / 落卡 / 查团队 / 议事 / 资源候选(cockpit-only,见 COCKPIT_ONLY)
+    # ORCHESTRATE(team):路由契约 / 落卡 / 查团队 / 议事 / 资源候选
+    #   —— 落卡(team_commit)见 PLAN_INTENTS(手面,ADR 0089);议事仍 cockpit-only(见 TEAM_INTENTS)
     "team_surface", "team_commit", "team_roster", "team_discuss", "team_resources",
     # LEARN(learn):学习回流回脑
     "learn_deposit",
@@ -69,17 +71,52 @@ HAND_WORKITEM_INTENTS = frozenset({"workitem_create", "workitem_get", "workitem_
 # 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
 READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
 
-# 手面(thin :8930)= 执行者能力(9)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)= 15。
-# 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相与 intake 都不在其内。
-# 不含 team 写/编排(commit/discuss)、不含任何写/家务原语、不含 WorkItem 的 update/accept/cancel。
+# 规划面(ADR 0089)= 把一件 WorkItem 编译成 Card DAG 的入口。**任何手可发起。**
+#
+# 判据不是「读 vs 写」,也不是 0041 的「只读咨询」——它是写。新判据是
+# 【**规划发生在领卡之前/之外,不在执行路径上**】:与 ADR 0084 的「intake vs 变更」同源
+# (那条放开的是 WorkItem intake),但作用于编排面。失明(ADR 0011)护的是 worker 干
+# **某张卡**时的收窄(窄能力/一卡一作用域/board 钉死),拆卡不在那条路径上。
+#
+# ★ 为什么不能照抄 0041/0084 的论证:
+#   · 0041 放开只读三件时**明确保留**「写/编排(team_commit/team_discuss)仍 cockpit-only」;
+#   · 0084 的作用域是 `workitem_*`,**同样没有覆盖** `team_commit`。
+#   两条都不覆盖本面,故 ADR 0089 另立判据。
+#
+# ⚠️ **这条判据必须配一条限定,否则失明被整个拆掉。** ADR 0011 的失明是**两半**:
+#   ① 看不见整板/整团队 —— 团队那半 0041 已开,**整板那半仍关**;
+#   ② 不能写控制结构   —— 本 ADR **只开规划**,`team_discuss` 仍关。
+#   **规划一件新活需要看见团队,不需要看见别人的卡。**
+#   `recall_board` 的整板失明由 `intent/serve/recall_api.py` 的 `PERSONA.is_orchestrator()`
+#   **独立运行时判定**,不依赖面成员关系 —— 故把 team_commit 移进手面不会波及它
+#   (2026-08-04 核心机 preflight 已实证)。
+#
+# 接受的代价(ADR 0089 已逐条判过,别当疏漏):
+#   · 手能凭空拆出整张子图 —— 兜底同 0084:**ADR 0009 单写者不破**,brain-mcp 仍是唯一写者,
+#     变的是「谁能请求」而非「谁能写」;图爆炸由原生 triage 门 + `work.md` 收窄壳挡(ADR 0038)。
+#   · 并发拆同一件活撞 `workitem_store.py` 的 `expected_revision` 乐观并发 → 白烧一轮 LLM,
+#     数据不坏。故规划租约是**省钱机制不是安全机制**,后置(ADR 0089 §W4)。
+PLAN_INTENTS = frozenset({"team_commit"})
+
+# 手面(thin :8930)= 执行者能力(9)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
+#                  + 规划(1,ADR 0089)= 16。
+# 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
+# 拆卡都不在其内。
+# 不含议事(team_discuss)、不含任何写/家务原语、不含 WorkItem 的 update/accept/cancel。
+# ⚠️ **不往这个字面量里塞裸串**(ADR 0084 ② 起的既定做法):每一组放开都先有一个具名常量
+#    承载判据,否则半年后没人分得清某个串是按哪条论证进来的。
 HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS
 
-# team 写/编排意图 = 控制面,只 founder 座舱(单写者,ADR 0009)。只读咨询见 READ_TEAM(手面)。
-TEAM_INTENTS = frozenset({"team_commit", "team_discuss"})
+# 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
+# ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:
+#    规划产出的是执行结构(可被单写者定序、可被 triage 门兜),议事召集的是**全队注意力**,
+#    没有任何判据支持顺手放开。`TEAM_INTENTS` 因此收缩为单元素集,不是笔误。
+# 只读咨询见 READ_TEAM(手面),规划见 PLAN_INTENTS(手面)。
+TEAM_INTENTS = frozenset({"team_discuss"})
 
 # 降级原语 = 从手面移出的写/家务原始工具,保留旧名,只 cockpit 注册(founder 控制台)。
 # 注:看板只读 list/list_ready/boards/digest 与 my_work 不在此 —— 它们折进 recall_board(persona-aware)。
@@ -322,7 +359,8 @@ PANEL_SURFACE = (DECLARE | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
                  | USER_AUTH | HAND_INTENTS)
 
-# 座舱面(:8932)= 手面 + team_* + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
+# 座舱面(:8932)= 手面 + 议事 + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
+# 注:落卡(team_commit)已在手面(ADR 0089),座舱经 `HAND_SURFACE` 并集拿到它,不重复列。
 COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
                 | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
                 | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS)

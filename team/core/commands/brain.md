@@ -132,12 +132,12 @@ argument-hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|person
 
 ### `persona` → 你在哪个面 / 为什么有些能力你够不到
 - **一句话**:你能调几个工具,取决于你挂在哪个面——**这是机制,不是纪律**(ADR 0011"手失明")。
-- **两个面**:**thin 手(:8930)= 12 个意图** = 9 执行(干活 + 回流 + 只读查)+ 3 只读团队咨询(看 roster/资源候选/路由:`team_surface`/`team_roster`/`team_resources`,ADR 0041——读团队真相不在执行路径上,不违反失明);**座舱(:8932)** 才多出**团队写/编排**(落卡 `team_commit`、议事 `team_discuss`)+ 写看板原语。失明护的是干活路径(窄能力/一卡一作用域/board 钉死/不能写),**不是**禁你读团队;在手上查看板仍只回你本人的卡。
+- **两个面**:**thin 手(:8930)= 16 个意图** = 9 执行(干活 + 回流 + 只读查)+ 3 只读团队咨询(看 roster/资源候选/路由:`team_surface`/`team_roster`/`team_resources`,ADR 0041——读团队真相不在执行路径上,不违反失明)+ 3 WorkItem intake(`workitem_create`/`get`/`list`,ADR 0084)+ 1 规划(落卡 `team_commit`,ADR 0089——拆卡发生在领卡之前/之外,同样不在执行路径上);**座舱(:8932)** 才多出**议事**(`team_discuss`)、WorkItem 变更三件与写看板原语。失明护的是干活路径(窄能力/一卡一作用域/board 钉死/不能写),**不是**禁你读团队、也不是禁你拆活;在手上查看板仍只回你本人的卡。
 - **怎么理解**:你工具面里**看到几个就是几个**;没出现的能力 = 这个 persona 故意够不到。要清点 → `/brain tools`。
 - **想深挖**:`docs/design/interaction-alignment.md` §9 + `docs/design/control-plane.md`。
 
 ### `tools` → 你**现在**能调的意图工具(活清单)
-- **怎么呈现**:**从你已加载的工具面**逐个列出(name + 一句话),按纵切分组:干活(`work_*`)/ 回流(`learn_deposit`)/ 只读查(`recall_*`)/ 只读团队咨询(`team_surface`/`team_roster`/`team_resources`,手面也有,ADR 0041)/ 若在座舱再有团队写编排(`team_commit`/`team_discuss`)与写看板原语。
+- **怎么呈现**:**从你已加载的工具面**逐个列出(name + 一句话),按纵切分组:干活(`work_*`)/ 回流(`learn_deposit`)/ 只读查(`recall_*`)/ 只读团队咨询(`team_surface`/`team_roster`/`team_resources`,手面也有,ADR 0041)/ WorkItem intake(`workitem_create`/`get`/`list`,手面也有,ADR 0084)/ 规划(`team_commit`,手面也有,ADR 0089)/ 若在座舱再有议事(`team_discuss`)、WorkItem 变更三件与写看板原语。
 - **强调**:这是**活清单**,以工具面为准、不背旧值;少了某个能力先想"是不是 persona 失明"(见 `/brain persona`)。
 
 ---

@@ -209,6 +209,10 @@
     },
     "status": {"enum": ["active", "accepted", "canceled"]},
     "created_by_ref": {"$ref": "#/$defs/principalRef"},
+    "planner_ref": {
+      "description": "Which planner compiled this WorkItem into its Card DAG (ADR 0089). PROVENANCE, NOT IDENTITY: mutable on purpose (re-planning overwrites it) and deliberately absent from workitem_store.IDENTITY_FIELDS. It must never be merged into created_by_ref -- owner is a tenancy invariant ('exactly one owner, ownership is never shared') while planner is a capability binding; merging them makes 'A plans B's work for B' inexpressible. OPTIONAL rather than required because every store read revalidates the manifest: requiring it would turn every pre-0089 WorkItem on disk into WorkItemCorrupt on the next read. New manifests are written with an explicit null.",
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/roleRef"}]
+    },
     "created_at": {"$ref": "#/$defs/timestamp"},
     "updated_at": {"$ref": "#/$defs/timestamp"},
     "revision": {"type": "integer", "minimum": 1}
