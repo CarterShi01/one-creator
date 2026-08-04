@@ -10,15 +10,24 @@
 
 ## 🔁 日常发版(上线后每次都走这个)
 
-先问一句:**这次改了什么?** 改哪层就跑哪层,不用全跑。
+**正式入口已经改了**:从核心机执行
+
+```bash
+cd ~/workspace/one-creator && bash tools/release-cockpit.sh
+```
+
+这条会先刷新核心机,再把 `one-creator/cockpit/` 同步到北京机
+`/home/deploy/oc-cockpit`,最后在北京机本地构建和验收。**北京机不再 `git pull oc-cockpit`。**
+
+手工排障时再问一句:**这次改了什么?** 改哪层就跑哪层,不用全跑。
 
 | 改了什么 | 在哪台机 | 跑什么 |
 |---|---|---|
-| `web/`(前端) | 北京机 | `git pull && bash deploy-web.sh` |
-| `panel/` `gateway/` `shared/` `contract/`(后端) | 北京机 | `git pull && docker compose up -d --build` |
-| `panel/resources/semantic/`(系统说明书运输副本/页面语义) | 北京机 | `git pull && docker compose up -d --build panel`(Panel 启动重验 core hash) |
-| 前后端都改了 | 北京机 | `git pull && bash deploy-web.sh && docker compose up -d --build` |
-| `docker-compose.yml` / `.env.example` | 北京机 | 同上,**并对照新 `.env.example` 补 `.env`** |
+| `web/`(前端) | 北京机 | `bash deploy-web.sh` |
+| `panel/` `gateway/` `shared/` `contract/`(后端) | 北京机 | `docker compose up -d --build` |
+| `panel/resources/semantic/`(系统说明书运输副本/页面语义) | 北京机 | `docker compose up -d --build panel`(Panel 启动重验 core hash) |
+| 前后端都改了 | 北京机 | `bash release-remote.sh` |
+| `docker-compose.yml` / `.env.example` | 北京机 | `bash release-remote.sh`,**并对照新 `.env.example` 补 `.env`** |
 | one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot` |
 | one-creator 的 `brain-mcp/projection/semantic/cards/` | 开发机→北京机 | 开发机先构建 core export，同步为 `panel/resources/semantic/core.v1.json`，两仓分别提交；运行时不从核心机拉静态语义 |
 | one-creator 的 `team/`(手的装备) | 核心机 | 上面那条 + `python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/` |
@@ -150,12 +159,12 @@ OC_GATEWAY_PUBLIC_URL=https://mcp.enjoyapier.cloud
 然后:
 
 ```bash
-cd ~/oc-cockpit && git pull
+cd /home/deploy/oc-cockpit
 
 cp .env.example .env && ${EDITOR:-vi} .env    # 首次:填两个 Brain URL、两把 TS authkey、登录口令
 
 bash deploy-web.sh                            # ① 构建前端 + 发布到 nginx 静态根 + reload
-docker compose up -d --build                  # ② 起 tailscale + gateway + panel
+docker compose up -d --build
 docker compose ps                             # ③ 两个 sidecar + gateway + panel 都应 running
 ```
 
@@ -165,7 +174,7 @@ docker compose ps                             # ③ 两个 sidecar + gateway + p
 >
 > 复制这件事**必须是脚本而不是手工**:重新构建后忘了复制,nginx 会继续发旧文件、
 > 不报任何错 —— 页面看着正常,只是不是新版。`deploy-web.sh` 末尾会比对 index.html 的哈希自证发布生效。
-> 它需要 sudo(写 `/var/www` + reload nginx)。
+> 它优先用 sudo；`deploy` 没有免密 sudo 时会退回到 Docker bind mount 发布，日常发版照常可用。
 
 > **一切构建都在容器里** —— 北京机**不需要装宿主 `node`/`npm`**。
 > 少一层宿主依赖,也不用管宿主 Node 版本对不对(实测过:Node 20 跑不了
@@ -176,6 +185,9 @@ docker compose ps                             # ③ 两个 sidecar + gateway + p
 
 > **`deploy` 用户没有免密 sudo 也没关系**:上面三条都不需要 root。
 > 需要 root 的只有 nginx 与证书那一步(见下节),那是一次性的。
+>
+> ⚠️ 北京机若保留了 `docker-compose.override.yml`,正式发布会**跟随它解析后的拓扑**。
+> 当前官方脚本不会强行覆盖这层本地差异；要改拓扑,先改 override 或删除它,再发版。
 
 ---
 

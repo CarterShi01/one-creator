@@ -2,14 +2,14 @@
 # release-cockpit.sh — one-command daily release for the public cockpit.
 #
 # Runs on the core machine. It updates one-creator, refreshes the brain cockpit
-# services, then asks the Beijing gateway machine to run its fixed root-owned
-# release wrapper.
+# services, syncs `one-creator/cockpit/` to the Beijing deploy workspace, then
+# asks the Beijing machine to run its repo-managed release script as `deploy`.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BEIJING_HOST="${OC_COCKPIT_SSH_HOST:-beijing-idea-factory}"
 REMOTE_APP_DIR="${OC_COCKPIT_REMOTE_APP_DIR:-/home/deploy/oc-cockpit}"
-REMOTE_RELEASE="${OC_COCKPIT_REMOTE_RELEASE:-sudo -n /usr/local/sbin/oc-cockpit-release}"
+REMOTE_RELEASE_SCRIPT="${OC_COCKPIT_REMOTE_RELEASE_SCRIPT:-release-remote.sh}"
 
 log() {
   printf '\n== %s ==\n' "$*"
@@ -47,6 +47,7 @@ need git
 need docker
 need curl
 need ssh
+need rsync
 need tailscale
 need python3
 
@@ -85,11 +86,22 @@ snapshot="$(wait_get "http://$TS_IP:8932/cockpit/snapshot" "cockpit snapshot")"
 printf '%s' "${snapshot:0:200}"
 printf '\n'
 
-log "prepare Beijing web image"
-ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "cd '$REMOTE_APP_DIR' && git fetch origin && git pull --ff-only && docker compose build web"
+log "sync cockpit payload to Beijing"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR'"
+rsync -az --delete \
+  -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
+  --exclude '.git/' \
+  --exclude '.env' \
+  --exclude '.env.local' \
+  --exclude '.env.backup-*' \
+  --exclude 'docker-compose.override.yml' \
+  --exclude 'tailscale-state/' \
+  --exclude 'tailscale-panel-state/' \
+  --exclude 'web-dist/' \
+  "$ROOT/cockpit/" "$BEIJING_HOST:$REMOTE_APP_DIR/"
 
 log "release Beijing gateway"
-ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "$REMOTE_RELEASE"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "cd '$REMOTE_APP_DIR' && bash '$REMOTE_RELEASE_SCRIPT'"
 
 log "public smoke"
 expect_code 200 "https://oc.enjoyapier.cloud"

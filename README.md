@@ -11,7 +11,7 @@ git 备份到 one-creator-notebook)缝起来。工作原则见 `CLAUDE.md`。
 
 > 🚀 **要部署公网面板(隧道方案 · ADR-0072)?两句话:**
 > **核心机看这里 →** [docs/tunnel-gateway-deployment-runbook.md](docs/tunnel-gateway-deployment-runbook.md)(Part A)
-> **北京机看这里 →** `oc-cockpit` 仓根目录的 `DEPLOY.md`(贴了就能跑的速查版)
+> **北京机看这里 →** [cockpit/DEPLOY.md](cockpit/DEPLOY.md)(贴了就能跑的速查版)
 > ⚠️ 动手前先存一份 Tailscale ACL 快照 —— 现在的手是靠 tailnet 直连的,改 ACL 可能把它们切断。
 
 ---

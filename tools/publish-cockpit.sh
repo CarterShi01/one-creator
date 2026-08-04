@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# publish-cockpit — 把 `cockpit/` 子树发布到公网 `oc-cockpit` 仓(北京机从那里 pull)。
+# publish-cockpit — legacy helper:把 `cockpit/` 子树发布到公网 `oc-cockpit` 仓。
 #
-# ## 为什么还需要两个仓
+# ⚠️ 2026-08-04 起,北京机日常发布已改为:
+#   核心机 `tools/release-cockpit.sh` 直接 rsync `one-creator/cockpit/` 到北京机工作区。
+#   这个脚本不再是上线必经路径,只保留给历史兼容/归档需要。
+#
+# ## 历史上为什么需要两个仓
 #
 # 分仓的承重理由**不是** GitHub 的 public/private 标记,是**投递介质**:
 # `tools/oc-cockpit-release.beijing-root.sh:66` 在北京公网机上跑 `git pull --ff-only`。
@@ -133,4 +137,4 @@ fi
 
 log "push $SPLIT -> $REMOTE_NAME/$BRANCH"
 git push "$REMOTE_NAME" "$SPLIT:refs/heads/$BRANCH"
-printf '\n✓ 已发布。北京机跑 `oc-cockpit-release` 即可(它的 git pull --ff-only 照旧成立)。\n'
+printf '\n✓ 已发布到历史兼容仓。注意:北京机正式发布链路已不再依赖这个仓。\n'

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# release-remote.sh — deploy the synced cockpit workspace on the Beijing host.
+#
+# This script runs as the unprivileged `deploy` user inside
+# /home/deploy/oc-cockpit after the core machine has rsynced the current
+# `one-creator/cockpit/` tree into place.
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMPOSE=(docker compose)
+
+log() {
+  printf '\n== %s ==\n' "$*"
+}
+
+die() {
+  printf 'ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
+}
+
+expect_code() {
+  local want="$1" url="$2" method="${3:-GET}" got
+  got="$(curl -sS -o /dev/null -w '%{http_code}' -X "$method" "$url")"
+  [ "$got" = "$want" ] || die "$url returned $got, expected $want"
+  printf '✓ %s %s -> %s\n' "$method" "$url" "$got"
+}
+
+need docker
+need curl
+need sha256sum
+
+cd "$APP_DIR"
+[ -f .env ] || die "missing $APP_DIR/.env"
+[ -x deploy-web.sh ] || die "missing executable deploy-web.sh"
+
+log "preflight"
+mapfile -t RUNTIME_SERVICES < <("${COMPOSE[@]}" config --services | grep -E '^(tailscale|tailscale-panel|gateway|panel)$' || true)
+[ "${#RUNTIME_SERVICES[@]}" -gt 0 ] || die "no runtime services resolved from compose config"
+printf 'runtime services: %s\n' "${RUNTIME_SERVICES[*]}"
+
+log "build web + publish static"
+bash deploy-web.sh
+
+log "recreate runtime services"
+docker rm -f oc-panel oc-gateway oc-tailscale oc-tailscale-panel >/dev/null 2>&1 || true
+"${COMPOSE[@]}" up -d --build "${RUNTIME_SERVICES[@]}"
+"${COMPOSE[@]}" ps
+
+log "local smoke"
+gateway="$(curl -fsS http://127.0.0.1:8790/health)"
+[ "$gateway" = "ok" ] || die "gateway health returned: $gateway"
+printf '✓ gateway health -> ok\n'
+panel="$(curl -fsS http://127.0.0.1:8787/api/health)"
+printf '%s\n' "$panel"
+printf '%s\n' "$panel" | grep -q '"dev":false' || die "panel health is not dev:false"
+printf '%s\n' "$panel" | grep -q '"login_bypass":false' || die "panel login_bypass is not false"
+expect_code 401 "http://127.0.0.1:8790/mcp" POST
+
+log "done"
+printf 'released cockpit workspace=%s\n' "$APP_DIR"

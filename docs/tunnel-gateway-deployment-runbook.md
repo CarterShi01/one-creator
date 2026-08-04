@@ -182,10 +182,12 @@ sudo tailscale set --shields-up
 ## B1. 拉取代码 + 装依赖
 
 ```bash
-cd ~/oc-cockpit && git pull
-(cd gateway  && npm ci && npm run build)
-(cd panel && npm ci && npm run build)
-(cd web && npm ci && npm run build)
+# 正式日常发布入口:在核心机执行
+cd ~/workspace/one-creator && bash tools/release-cockpit.sh
+
+# 北京机工作目录只接收核心机同步来的 `one-creator/cockpit/`
+# 日常不再 `git pull` 独立 oc-cockpit 仓。若北京机保留本地
+# `docker-compose.override.yml`,正式发布会按它解析后的有效拓扑启动。
 ```
 
 ## B2. 加入 tailnet —— **以容器内 userspace 模式跑**

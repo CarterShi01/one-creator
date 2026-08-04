@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# oc-cockpit-release — fixed root-owned release wrapper for the Beijing machine.
+# oc-cockpit-release — legacy root-owned release wrapper for the Beijing machine.
+#
+# 2026-08-04 起,日常发布已改为核心机 rsync `one-creator/cockpit/` 到
+# /home/deploy/oc-cockpit 后,由该目录内的 `release-remote.sh` 以 deploy 身份执行。
+# 本文件只为历史兼容保留,不再是正式发布入口。
 #
 # Install this file as:
 #   /usr/local/sbin/oc-cockpit-release
