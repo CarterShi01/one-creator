@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-08-03
+最近更新:2026-08-04
 
 ---
 
@@ -45,6 +45,26 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   引用:`project/project-ops/sensors.py:281-345` · `project/project-ops/thresholds.yaml`(0.7/0.3)。
 
 ---
+
+## 完全自动化的架构机制(⏸ 本轮不做 · 讨论稿已落地待续)
+
+- **不是执行体/hand 分布问题,是架构机制问题。** 讨论一度绕到「哪些角色能自治执行」
+  (`hand: hermes` 14 个 vs `claude-code` 23 个)—— 那是**表象**。真问题是
+  **整条链路怎么在无人干预下自我推进**:谁触发下一步、失败怎么退、人在哪几个点必须介入。
+- **已定的部分**(全在讨论稿里,别重推):拓扑走 **pull**(GitHub Actions runner 模型,非 push);
+  `work_next`/`work_signal` **已经是 runner 协议**——「人就是现在的 runner」;
+  `ocgo` 若要做是**常驻 CLI,不是第五个 slash 命令**(故不破四命令封顶法);
+  「在场自动化」这一档用 CC 自带的 `/loop` + SessionStart hook 就能覆盖,**不需要新件**。
+- **一处已更正的判断**:`spawn_fn` 起的是核心机上的 bridge 占位进程,**对手侧零触达** ——
+  它不解决「CC/Codex 常驻领活」。别再从那个方向推一遍。
+- **未定的部分**:讨论稿 §7 的六个未决问题(分发形态 / 多机并发下 `work_lease` 够不够 /
+  沙箱选型 / 升级门表达式住哪 / …)。
+- **与「per-project token 探头」那条同性质:是以后要考虑的事,不是今天。** 现在推它,
+  等于在使用形态还没稳定时先把机制固化下来。
+  状态:⏸ **本轮不做** · 归属:architect + 创始人 · 堵点:使用形态未稳定
+  (先把「在场自动化」跑起来攒真实数据)· 下一步:等 `usage-depth` / `unhappy-path`
+  两份计划落地并真实用过一段,再回头裁 §7 ·
+  引用:[`briefs/full-automation-runner-ocgo-discussion.md`](briefs/full-automation-runner-ocgo-discussion.md)
 
 ## Hermes 缺一个「看板回收」原语(ADR 0087 修订的欠账)
 
