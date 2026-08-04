@@ -123,7 +123,7 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 
 | 实例 | role / 端口 | 面 | 工具数 | 给谁 |
 |---|---|---|---|---|
-| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | 15 | 打工手:窄执行 + 回流 + 只读团队 + WorkItem intake |
+| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | 20 | 打工手:窄执行 + 回流 + 只读团队 + WorkItem intake + 规划 + 作废/留痕 + 验收 |
 | `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | 77 | 创始人座舱:手面 ∪ 声明写 / Records / 团队编排 / 账号与席位 / 座舱原语 |
 | `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | 43 | 公网 panel 进程 |
 

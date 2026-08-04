@@ -60,6 +60,14 @@ Hermes root Card —— 不是纯业务声明,靠 `request_id` 幂等 + `/work` 
 `/work plan` 的底层 `team_commit` **不再是座舱专属** —— 它已进 `HAND_SURFACE`（15 → 16），
 任意手都能发起拆卡。
 
+> ⚠️ **手面此后又开过一次**(非顺利路径 W1/W2,16 → 20):新增 `kanban_cancel` /
+> `kanban_comment`(创建/撤销对称 —— 你能创建的就该能作废)与 `workitem_accept` /
+> `workitem_abandon`。判据与本节同源但不同条,**尚未立 ADR** —— 现状以 `gate/persona.py` 为准。
+
+> ⚠️ **`plan` 的语义此后也变了**(使用分层 W2):它不再是「创建卡」,而是
+> 「**让这件活的执行图存在**」(create-or-extend)。**上板必有 WorkItem** ——
+> 不经 WorkItem 的游离卡在 `workitem_list` 里查不到,业务视图会静默少报正在进行的活。
+
 判据接在既有链之后（0011 失明 → 0041 只读团队咨询 → 0084 intake vs 变更 → 0089）：
 **规划发生在领卡之前/之外，不在执行路径上**。0041 明确保留过「写/编排仍 cockpit-only」，
 0084 的判据作用域是 `workitem_*`，两者都不覆盖 `team_commit`，故 0089 另立此判据。

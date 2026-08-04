@@ -66,7 +66,7 @@ def prepare_goal(goal, *, board=None, ..., decompose_fn=None, ...):
 `_build_roster` / `_normalize_assignee_choice` / `default_assignee` 校验改写 assignee,
 并把改写明告调用方(`reassigned`),避免落下 dispatcher 判 `nonspawnable` 的僵尸卡。
 
-**面边界(ADR 0089):** `team_commit` 已进手面(`HAND_SURFACE` 15 → 16),
+**面边界(ADR 0089):** `team_commit` 已进手面(`HAND_SURFACE` 15 → 16;此后再开到 **20**,见 `command-surface.md` §3.5 的补注),
 任意手都能发起规划;`team_discuss`(议事)仍座舱专属 —— **议事与规划不是一回事**。
 整板失明(ADR 0011 第一半)不受影响:`recall_board` 的整板拦截由
 `brain-mcp/intent/serve/recall_api.py:103` 的 `PERSONA.is_orchestrator()` **独立运行时判定**,

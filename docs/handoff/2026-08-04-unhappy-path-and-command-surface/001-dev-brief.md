@@ -243,7 +243,15 @@ token/密码/cookie/`.env` **一律打码**。
    规格 §3.3 已经判过这是"尽力而为 + 覆盖率明告",覆盖率那半(UD-W4)做了。
 5. **没新增任何 slash 命令**(四命令封顶法)—— 新增的是两个 MCP 工具
    (`workitem_abandon` 是唯一的新意图),都收在既有的 `/work` 里。
-6. **ADR 0089 的 status 没动**,仍是 `proposed`。
+6. **ADR 0089 的 status 没动**,仍是……(**更正**:你在 `568c7b8` 已经把它翻成 `accepted`
+   并回灌了四篇设计章节。我 rebase 到你那版之上,**顺手把手面计数追平了**:
+   `control-plane` 16 → 20、`command-surface` 与 `execution-model` 加了一条补注、
+   `brain-mcp-layout` 的 **15 → 20**(那处是你回灌时漏掉的既有陈旧值)。
+   **本轮的新判据尚未立 ADR** —— 补注里写明了"现状以 `gate/persona.py` 为准";
+   要不要为「创建/撤销对称」和「上板必有 WorkItem」各立一条 ADR,是你的判断。)
+7. **本轮没有 ADR。** 两份规格都还是 `draft-for-review`。我按它们实施了,
+   但**判据没有进 ADR 档案** —— 如果这些边界要长期成立,应该补 ADR,
+   否则半年后没人分得清「手面为什么有 kanban_cancel」是判过的还是漂进去的。
 
 ## 10. 轮到谁
 

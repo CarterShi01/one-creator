@@ -27,7 +27,7 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 
 | 实例 | role / 端口 | 常量 | 工具数 | 能力 |
 |---|---|---|---|---|
-| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **16** | 窄执行 `work_*`、`learn_deposit`、`recall_*`、只读团队三件、WorkItem intake 三件、**规划 `team_commit`（ADR 0089）**；无整板写权、无整板视野 |
+| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **20** | 窄执行 `work_*`、`learn_deposit`、`recall_*`、只读团队三件、WorkItem intake 三件、**规划 `team_commit`（ADR 0089）**、**作废/留痕 `kanban_cancel`·`kanban_comment` + 验收/整图作废 `workitem_accept`·`workitem_abandon`（创建/撤销对称，非顺利路径 W1/W2）**；无整板写权、无整板视野 |
 | `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **77** | 手面 ∪ 座舱专属：WorkItem 全套、声明写、`context_read`、Records、团队议事 `team_discuss`（**规划 `team_commit` 已下放手面**，ADR 0089）、cron 读写、账号 `user_*` 与自助准入 `hand_*`、座舱原语 |
 | `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **43** | 公网 Panel 进程能调到的全集：声明写、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + 2 读）、`memory_write`、`notebook_capture`、cron 只读四件、会话五件、`agent_run_*` 七件、登录与自助准入所需的 `user_*`/`hand_*` 七件 |
 
