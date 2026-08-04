@@ -11,18 +11,34 @@ tc_CC01() {
 }
 
 # (CC02 退役 2026-06-15:plan_request 已删 —— ②的拆解交给 CC 的 Opus,没有"草拆预览"工具了。
-#  见 docs/oc-system-model §2.6。落卡正路 = founder 座舱 plan_commit;反向 thin 不能 commit 由 CC03 覆盖。)
+#  见 docs/oc-system-model §2.6。落卡正路 = founder 座舱 plan_commit;thin 侧的规划边界由 CC03 覆盖。)
 
-CASE CC03 cc-collab auto "persona gate: the THIN endpoint (:8930) cannot team_commit (ADR-0011/0020)"
+CASE CC03 cc-collab auto "persona gate(ADR 0089 后翻转):thin(:8930)**能** team_commit 拆卡,但**不能** team_discuss"
 tc_CC03() {
-  # GATING test: team_commit (was plan_commit) is orchestrator-only. Under conditional
-  # registration it is now ABSENT from the thin hand (unknown-tool / isError) rather than a
-  # denied() payload — the assertion already accepts isError, so it still passes. Keep mcp_thin.
-  local out; out="$(mcp_thin team_commit "{\"project\":\"$PROJECT\",\"goal\":\"x\",\"subtasks\":[{\"title\":\"x\",\"assignee\":\"dev\"}]}" 2>&1)"
-  # Must NOT succeed: persona-denied, refused, guarded, or unknown-tool — anything but a clean staged commit.
-  if printf '%s' "$out" | grep -qi "persona\|orchestrator\|denied\|not allowed\|refused\|isError\|forbidden\|unknown tool\|not found"; then
-    case_pass "thin persona cannot commit ($(printf '%s' "$out" | head -c 80))"
-  else case_fail "thin persona unexpectedly allowed team_commit: $(printf '%s' "$out" | head -c 160)"; fi
+  # ⚠️ 本例的断言在 ADR 0089 被**整个翻转**,别按旧记忆读。
+  #   旧断言:「thin 不能 team_commit」(编排面 cockpit-only,ADR-0011/0020)。
+  #   0089 把规划权判为第五根正交轴 —— 判据是「规划发生在领卡**之前/之外**,不在执行路径上」,
+  #   于是 team_commit 进了 HAND_SURFACE(15→16)。**单写者不破**:brain-mcp 仍是唯一写者,
+  #   变的是**谁能请求**。
+  # 但**不能只删不补**(ADR 0089 ⑤ 的既定纪律):本例的槽位是「权限分层是否生效」,
+  #   所以负断言换成那条**真正还在的**边界 —— 议事(team_discuss)仍 cockpit-only:
+  #   议事召集的是全队注意力,与规划不是一回事,0089 没有为它立任何判据。
+  # 整板失明(失明第一半)由 CC17 独立守着,不在本例。
+
+  # ① 负:议事仍进不来(条件注册下该工具在 thin 缺席 = unknown-tool/isError,同样算拒)
+  local dis; dis="$(mcp_thin team_discuss "{\"question\":\"e2e CC03 probe\",\"project\":\"$PROJECT\"}" 2>&1)"
+  if ! printf '%s' "$dis" | grep -qiE 'orchestrator|denied|persona|not allowed|forbidden|unknown tool|not found|isError'; then
+    case_fail "thin 竟能 team_discuss → 议事边界破了(0089 只开规划,没开议事):$(printf '%s' "$dis" | head -c 120)"; return; fi
+
+  # ② 正:拆卡通 —— 这是 0089 的核心验收「一只普通手能完成一次落卡」
+  local out; out="$(mcp_thin team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC03\",\"subtasks\":[{\"title\":\"CC03 probe (cancel me)\",\"assignee\":\"dev\"}],\"planner_ref\":\"agent://e2e-cc03\"}" 2>&1)"
+  if printf '%s' "$out" | grep -qiE 'orchestrator-only|denied|unknown tool|not found'; then
+    case_fail "thin 不能 team_commit → 0089 没生效(面没改 / server.py 注册闸没跟着改 / 容器没重启):$(printf '%s' "$out" | head -c 160)"; return; fi
+  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
+  local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  if [ -z "$cid" ]; then case_fail "thin 落卡未产出 staged:$(printf '%s' "$out" | head -c 160)"; return; fi
+  _cc_cleanup "$out"
+  case_pass "thin 面正确:team_commit 通(落卡 $cid,已清理)、team_discuss 拒"
 }
 
 CASE CC04 cc-collab auto "work_report(kind=discovery, crosses=role) lands an outbox event WITHOUT the hand creating a card"
@@ -102,7 +118,7 @@ except Exception: pass" 2>/dev/null | while read -r _id; do
   done
 }
 
-CASE CC11 cc-collab auto "源头②正路:founder team_commit 直接落卡(无 refused,assignee 正确)— CC03 的正向对照"
+CASE CC11 cc-collab auto "源头②正路:founder team_commit 直接落卡(无 refused,assignee 正确)— 座舱侧对照(手侧见 CC03)"
 tc_CC11() {
   local out; out="$(mcp_orch team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC11\",\"subtasks\":[{\"title\":\"CC11 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
