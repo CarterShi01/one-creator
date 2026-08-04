@@ -66,6 +66,25 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   两份计划落地并真实用过一段,再回头裁 §7 ·
   引用:[`briefs/full-automation-runner-ocgo-discussion.md`](briefs/full-automation-runner-ocgo-discussion.md)
 
+## 三个 e2e spec 引用已删除的 UI —— partner 套件长期红(c0761b6 的欠账)
+
+- **现象**:`cockpit/web/e2e/` 的 `partner.spec.ts` / `breakpoints.spec.ts` / `ui-actions.spec.ts`
+  都在等一个 **`展开 OC 助手`** 按钮,而它在 `c0761b6`(2026-08-03「退役 Panel 本地
+  Function Calling —— 净删 3920 行,座舱侧零 LLM 代码」)里**已从 `src/` 删除** ——
+  全仓只剩这三个 spec 还在找它。partner 全量 4 条现在 **2 过 2 败**
+  (第二条败的是依赖它的截图基线)。
+- **为什么值得单开一条**:长期红的套件**等于没有套件** —— 下次真出安全回归,
+  没有人会相信它红了意味着什么。这比"少测了一个按钮"严重。
+  2026-08-04 加 ADR 0090 的 partner 断言时正是踩到这个:断言并进那条用例后**根本跑不到**,
+  只能拆成独立用例才验得了。
+- **不要顺手删那段。** 删掉等于把「该测什么」一起删掉 —— 那几行断言的是
+  partner 在助手面上的 scope 收窄(只读、无写面、无私域咨询),那条边界仍然存在,
+  只是承载它的 UI 换了。**先判「这个能力现在在哪」,再决定是改断言还是补 UI。**
+  spec 里已就地留了注释说明来龙去脉。
+  状态:📌 已记 · 归属:dev · 堵点:要先确认助手面退役后 partner 的等价入口是什么 ·
+  下一步:定位替代 UI → 改三处断言 → 重录截图基线 ·
+  引用:`cockpit/web/e2e/{partner,breakpoints,ui-actions}.spec.ts` · commit `c0761b6`
+
 ## Hermes 缺一个「看板回收」原语(ADR 0087 修订的欠账)
 
 - **板只增不减**:改成「一个 WorkItem 一块板」后,每个做完/取消的活都永久留下一块 board。
