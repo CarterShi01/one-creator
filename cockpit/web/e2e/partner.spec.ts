@@ -30,7 +30,15 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   await expect(nav.getByRole("button", { name: /^团队/ })).toHaveCount(0);
   await expect(nav.getByRole("button", { name: /^基础设施/ })).toHaveCount(0);
   await expect(nav.getByRole("button", { name: /^接入/ })).toHaveCount(0);
+  // partner 也看不到「笔记」——它和「接入」同区,同样在 `!partner` 分支里(nav.ts::LORE)。
+  await expect(nav.getByRole("button", { name: /^笔记/ })).toHaveCount(0);
 
+
+
+  // ⚠️ **本行及以下这段自 c0761b6 起就是坏的**(2026-08-03「退役 Panel 本地 Function Calling,
+  //    净删 3920 行,座舱侧零 LLM 代码」)——「展开 OC 助手」这个按钮**已从 src/ 删除**,
+  //    全仓只剩 e2e spec 还在找它(partner / breakpoints / ui-actions 三处)。
+  //    与本轮(ADR 0090)无关,单独修;此处不顺手删,免得把「该测什么」一起删掉。
   await page.getByRole("button", { name: /展开 OC 助手/ }).click();
   await expect(page.getByText("共享范围 · Scoped Functions")).toBeVisible();
   await expect(page.getByRole("radio", { name: "修改系统" })).toHaveCount(0);
@@ -106,6 +114,7 @@ test("partner 登录后只收到授权 public project,写面与私域咨询 fail
   });
   expect(infraManage.status).toBe(201);
   expect(infraManage.body.answer.text).toBe("SCOPED");
+
 });
 
 test("partner 手输内部深链会被重定向到共享项目", async ({ page }) => {
@@ -139,4 +148,39 @@ test("partner 桌面与手机分辨率", async ({ page }) => {
   await expect(page).toHaveScreenshot("partner-runs-mobile.png", {
     mask: [page.locator(".oc-status-chip")], maskColor: "#808080",
   });
+});
+
+/**
+ * 笔记正文对 partner 硬拒(ADR 0090)—— **独立一条用例**。
+ *
+ * 为什么不并进上面那条 fail-closed:那条自 `c0761b6` 起卡在一个**已被删除**的
+ * 「展开 OC 助手」按钮上,整条跑不完。安全断言挂在一个跑不完的用例里 = 等于没有断言。
+ * 这是 0090 能成立的**前提**(它把 recall_notebook 放进了 PANEL_SURFACE,
+ * 正文因此可达公网面,代价全靠这一道服务端硬拒兜住),必须能独立跑绿。
+ */
+test("partner 读不到笔记正文(ADR 0090 的前提)", async ({ page }) => {
+  await loginPartner(page);
+  // 等页面真的进来 —— 否则登录还没落地就 fetch,拿到的是 401,
+  // 而 401 会被误读成"闸生效了"(实际是没登录)。同上面那条用例的等法。
+  await expect(page.getByText("shared message")).toBeVisible();
+  // 再确认身份确实是 partner,断言的前提才成立。
+  const me = await page.evaluate(async () => (await fetch("/api/me")).json());
+  expect(me.principal.kind).toBe("partner");
+  // ── 笔记正文:partner 连 GET 都不给(ADR 0090)────────────────────────────
+  //
+  // ★ 这条是 ADR 0090 能成立的**前提**,不是锦上添花。
+  //   0090 把 `recall_notebook` 放进了 PANEL_SURFACE(笔记正文因此可达公网面),
+  //   代价全靠这一道服务端硬拒兜住 —— 破了就该回滚整个 0090。
+  //
+  // ⚠️ 它是 **GET**,所以上面那道「partner 只挡 POST」的通用闸**盖不住它**
+  //   (与 `/api/agent/runs` 的 founder-only 同一个理由)。必须单独断言,
+  //   否则将来有人重构路由顺序、把它挪到闸后面,没有任何测试会红。
+  const notebookRead = await page.evaluate(async () => {
+    const response = await fetch("/api/notebook/read?path=daily/README.md");
+    return { status: response.status, body: await response.json() };
+  });
+  expect(notebookRead.status).toBe(403);
+  expect(notebookRead.body.error).toBe("founder_only");
+  // 连"这篇存不存在"都不该泄漏 —— 403 的响应体里不许出现正文字段。
+  expect(JSON.stringify(notebookRead.body)).not.toContain("content");
 });
