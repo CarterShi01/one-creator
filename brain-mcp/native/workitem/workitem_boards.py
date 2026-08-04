@@ -69,4 +69,70 @@ def live_boards(store=None, project_boards=(), limit=2000):
     return sorted(boards)
 
 
-__all__ = ["live_boards"]
+def _ref_owner(ref):
+    text = str(ref or "")
+    for scheme in ("principal://", "agent://"):
+        if text.startswith(scheme):
+            return text[len(scheme):]
+    return ""
+
+
+# 一次领卡最多扫几块板。50 是**成本闸**不是正确性闸:每块板一次 `connect + list_tasks`,
+# 活跃项目同时开着 50 件活已经极不寻常。超出时按 `updated_at` 取最近的,并**明说截断了** ——
+# 静默截断会表现成"我的卡怎么没来",而那是最难反查的一种失败。
+PICKUP_BOARD_LIMIT = 50
+
+
+def pickup_boards(project_board, owner=None, store=None, limit=PICKUP_BOARD_LIMIT):
+    """领卡该扫哪些板 → `(boards, truncated, dropped)`。
+
+    ## 组成
+
+        项目板(保底,永远在第一个)
+      + 本项目**本人**名下 status=active 的 WorkItem 的 `wi_*` 板
+
+    ## 三条边界,每条都有理由
+
+    ① **按项目收窄。** `/work [n] [project]` 本来就是项目作用域的命令;跨项目把别的项目的
+       活混进来,既不符合语义,也会让 `reachability.gate`(按项目判 substrate)失去意义。
+    ② **按 owner 收窄** —— 但只在**有身份时**。无身份(私域本地 stdio / 未归属 token)
+       那条路上没有第二个用户,贸然全滤会让单用户部署一张卡都领不到;这与 `work_api`
+       派发闸的既定判据逐字一致。
+       ⚠️ 这一层是**省扫描**,不是安全边界。真正的归属闸在 `workitem_dispatch.resolve()`,
+       合并之后仍然要过 —— 两者是纵深,不是替代。
+    ③ **上游读不到就只回项目板**,不回空:空集会让调用方以为"没有板可扫"。
+       退回项目板 = 退回改造前的行为,最坏也只是"看不见 wi_ 板上的卡"(今天的现状),
+       而不是"一张卡都领不到"。
+    """
+    base = str(project_board or "").strip()
+    boards = [base] if base else []
+    try:
+        source = store or _open_store()
+        listing = source.list()
+    except Exception:  # noqa: BLE001 -- 读不到 WorkItem 就只扫项目板(退回改造前行为)
+        return boards, False, 0
+
+    want_project = "project://%s" % base if base else None
+    who = str(owner or "").strip()
+    candidates = []
+    for manifest in listing.get("items") or []:
+        if manifest.get("status") != "active":
+            continue
+        if want_project and str(manifest.get("project_ref") or "") != want_project:
+            continue                                   # ① 按项目收窄
+        if who and _ref_owner(manifest.get("created_by_ref")) != who:
+            continue                                   # ② 有身份才按 owner 收窄
+        slug = _board_slug(manifest)
+        if not slug or slug == base:
+            continue
+        candidates.append((str(manifest.get("updated_at") or ""), slug))
+
+    # 最近更新的优先 —— 截断时留下的应该是你正在干的那些活,不是最老的那些。
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    cap = max(1, int(limit))
+    kept = [slug for _updated, slug in candidates[:cap]]
+    dropped = max(0, len(candidates) - len(kept))
+    return boards + kept, dropped > 0, dropped
+
+
+__all__ = ["live_boards", "pickup_boards", "PICKUP_BOARD_LIMIT"]

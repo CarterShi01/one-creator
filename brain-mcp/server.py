@@ -170,10 +170,16 @@ if PERSONA.DECLARE <= _surface:
 # 具名 profile 面(ADR 0075):只读咨询 + 显式管理;profile/task/resource 闭集在 register() 校验。
 if PERSONA.CONSULT <= _surface:
     profile_ask.register(mcp, io=_io, persona=_per)
-if PERSONA.DEMOTED <= _surface:
-    cockpit_api.register(mcp, io=_io, persona=_per)
-elif PERSONA.BOT_PRIMITIVES <= _surface:
-    cockpit_api.register(mcp, io=_io, persona=_per, tools=PERSONA.BOT_PRIMITIVES)
+# 原始看板/家务原语。闸键用 `&` + `tools=` 交集,**不能再是 `<=`**(同 WorkItem/cron/agent 那条教训)。
+#
+# ⚠️ 非顺利路径 W1 之后,手面也有两件(`kanban_cancel` / `kanban_comment`,创建/撤销对称)。
+#   旧写法是 `if DEMOTED <= _surface: ... elif BOT_PRIMITIVES <= _surface: ...` —— 手面
+#   **两个分支都不成立**(13 件里只有 2 件、BOT_PRIMITIVES 也不是子集),于是
+#   `cockpit_api` 整块不注册,那两件在 wire 上**根本不出现**。
+#   这正是 ADR 0084 那个坑的第三次出现:面改对了,注册闸没跟上,而且失败是静默的。
+_primitive_tools = (PERSONA.DEMOTED | PERSONA.BOT_PRIMITIVES) & _surface
+if _primitive_tools:
+    cockpit_api.register(mcp, io=_io, persona=_per, tools=_primitive_tools)
 if PERSONA.BOT_RECORDS & _surface:
     records_api.register(mcp, io=_io, persona=_per, tools=PERSONA.RECORDS & _surface)
 # 会话索引整组同进同出 —— **不像 records 那样给 bot 留子集**(见 persona.SESSIONS 注释:

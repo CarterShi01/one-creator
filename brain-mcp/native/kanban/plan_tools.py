@@ -273,7 +273,240 @@ def _normalize_subtasks(subtasks):
                          "parents": parents})
     if problems:
         raise SubtaskContractError(problems)
+    _reject_cycles(children)
     return children
+
+
+def _topo_order(children):
+    """返回**原始下标**的拓扑序(父先于子)。前置:`_reject_cycles` 已过。
+
+    追加路径需要它:`kb.create_task(parents=…)` 在**建卡时**就要父卡 id,
+    所以必须先建父后建子。`decompose_triage_task` 不需要,因为它整批原子建图。
+    """
+    n = len(children)
+    pending = {i: set(children[i]["parents"]) for i in range(n)}
+    order, done = [], set()
+    while len(order) < n:
+        ready = [i for i in range(n) if i not in done and not (pending[i] - done)]
+        if not ready:                      # 不该发生 —— _reject_cycles 已经拦过
+            raise SubtaskContractError([{"index": -1, "field": "",
+                                         "message": "依赖图无法拓扑排序(有环?)"}])
+        for i in sorted(ready):
+            order.append(i)
+            done.add(i)
+    return order
+
+
+def _reject_cycles(children):
+    """`depends_on` 里有环 → 显式报错(ADR 0089 ④ 的同一条纪律)。
+
+    `_normalize_subtasks` 只拦得住**自环**(`depends_on` 指向自己)。A→B→A 这种两步环
+    它看不见,而一个有环的"DAG"落到板上就是一组**永远不会 ready** 的卡 ——
+    没有任何报错,只是静静地不动。这正是"静默失败"的另一种形态。
+    """
+    n = len(children)
+    color = [0] * n                        # 0=未访问 1=在栈上 2=完成
+
+    def visit(node, stack):
+        color[node] = 1
+        stack.append(node)
+        for parent in children[node]["parents"]:
+            if color[parent] == 1:
+                loop = stack[stack.index(parent):] + [parent]
+                raise SubtaskContractError([{
+                    "index": node, "field": ".depends_on",
+                    "message": "依赖成环:%s —— 环里的卡永远不会 ready(不会报错,只是不动)"
+                               % " → ".join(str(x) for x in loop)}])
+            if color[parent] == 0:
+                visit(parent, stack)
+        stack.pop()
+        color[node] = 2
+
+    for i in range(n):
+        if color[i] == 0:
+            visit(i, [])
+
+
+def _apply_profile_landing(children, cfg=None):
+    """把 assignee 校验/改写到真 profile —— 与原生 ① decompose **同一套**逻辑。
+
+    不做的话,CC 拼错或还没安装的角色会落成一张 dispatcher 判 `profile_exists=False`
+    → `skipped_nonspawnable` 的**僵尸卡**:它在板上、永远不会被执行、也不报错。
+
+    best-effort:原生 helper 取不到(离线)就原样落卡,不阻断。
+    返回被改写的清单(供响应明告用户,不静默)。
+    """
+    reassigned = []
+    try:
+        from hermes_cli import kanban_decompose as _kd
+        _, _valid = _kd._build_roster()
+        _default = _kd._resolve_default_assignee(_load_cfg(cfg))
+        for c in children:
+            orig = (c.get("assignee") or "").strip()
+            new = _kd._normalize_assignee_choice(orig, default_assignee=_default, valid_names=_valid)
+            c["assignee"] = new
+            if orig and orig != new:
+                reassigned.append({"title": (c.get("title") or "")[:60], "from": orig, "to": new})
+    except Exception:  # noqa: BLE001 — validation is best-effort; never block staging
+        pass
+    return reassigned
+
+
+def _reassign_note(res, reassigned):
+    if reassigned and isinstance(res, dict):
+        res["reassigned"] = reassigned
+        res.setdefault("warnings", []).append(
+            "下列 assignee 不是真 profile,已改派到 default_assignee(否则卡会被 dispatcher 判 nonspawnable 搁死):"
+            + "; ".join(f"{r['from']}→{r['to']}" for r in reassigned))
+    return res
+
+
+# root 卡处于这些状态时可以**追加**子卡。
+# `triage` 不在里面 —— 那是第一次拆,走 `decompose_triage_task`(它硬性要求 triage)。
+APPENDABLE_ROOT = frozenset({"todo", "ready", "running", "blocked"})
+TERMINAL_ROOT = frozenset({"done", "archived", "canceled"})
+
+
+def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path=None):
+    """给**已经拆过**的一件活追加子卡(使用分层 W1)。
+
+    ## 它修的是一个静默失败
+
+    第一次 `plan` 之后 root 卡从 `triage → todo`,而 `kanban_decompose.decompose_task`
+    **硬性检查 `task.status != "triage"` 即拒绝**。所以"对已有 WorkItem 再 plan"
+    如果还走那条路,会**一张卡都落不上去而且不报错** —— 用户以为加上了。
+
+    追加路径因此不调 `decompose_triage_task`,直接建子卡 + 连边到 root。
+
+    ## 三条边界
+
+    ① **不把 root 状态改回 `triage` 来"复用"分诊路径** —— 那会让 dispatcher
+       重新分诊整张图,已经在跑的卡被重新编排。
+    ② **assignee 校验复用同一套**(`_apply_profile_landing`),否则追加的卡会落成
+       dispatcher 判 `nonspawnable` 的僵尸卡 —— 与首次拆卡同一个坑。
+    ③ **终态明确报错**,不静默无操作:给一件已经 done/archived 的活追加卡,
+       几乎一定是用户搞错了对象。
+    """
+    try:
+        children = _normalize_subtasks(subtasks)
+    except SubtaskContractError as error:
+        return {"error": "invalid subtasks: %s" % error,
+                "invalid_subtasks": error.problems,
+                "expected": "[{title, body?, assignee?, depends_on?(本列表内 0-based 下标)}]"}
+    if not children:
+        return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
+
+    reassigned = _apply_profile_landing(children, cfg)
+    kb = _kb()
+    staged = []
+    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
+        root = kb.get_task(conn, root_id)
+        if not root:
+            return {"error": "root card not found: %s" % root_id, "board": board}
+        status = str(getattr(root, "status", "") or "")
+        if status in TERMINAL_ROOT:
+            return {"error": "这件活的 root 卡已是终态(%s),不能再追加子卡 —— "
+                             "要继续做请另起一件 WorkItem。" % status,
+                    "root_id": root_id, "root_status": status}
+        if status == "triage":
+            return {"error": "root 卡仍是 triage(还没拆过第一次)—— 走首次拆卡路径,"
+                             "不要用追加。", "root_id": root_id, "root_status": status}
+        if status not in APPENDABLE_ROOT:
+            return {"error": "root 卡状态 %s 不支持追加" % status,
+                    "root_id": root_id, "root_status": status}
+
+        by_index = {}
+        for i in _topo_order(children):
+            child = children[i]
+            parents = [by_index[p] for p in child["parents"]] or [root_id]
+            new_id = kb.create_task(conn, title=child["title"], body=child["body"],
+                                    assignee=child["assignee"], parents=parents, board=board)
+            by_index[i] = new_id
+        # 依赖判 ready/todo 交给原生重算 —— 我们**不自己写 status**(同 unblock 那条纪律)。
+        kb.recompute_ready(conn)
+        for i in range(len(children)):
+            t = kb.get_task(conn, by_index[i])
+            if t:
+                staged.append({"id": t.id, "title": t.title,
+                               "status": t.status, "assignee": t.assignee})
+
+    res = {
+        "mode": "extend",
+        "root_id": root_id,
+        "board": board,
+        "staged": staged,
+        "counts": {"staged": len(staged)},
+        "planner_ref": planner_ref or STRUCTURAL_PLANNER_REF,
+        "planner_provenance": _record_planner(board, planner_ref or STRUCTURAL_PLANNER_REF),
+        "warnings": [],
+        "note": "已在既有执行图上**追加**子卡(未执行任何卡)。root 卡状态未被改动。",
+    }
+    return _reassign_note(res, reassigned)
+
+
+def plan_for_root(subtasks, *, board, root_id, root_assignee=None, planner_ref=None,
+                  cfg=None, db_path=None):
+    """**声明式** plan:让这件活的执行图存在(使用分层 W1 + W2)。
+
+    `kubectl apply` 的 create-or-extend 语义 —— 调用方不需要知道这次是"建"还是"追加":
+
+        root 卡是 triage(还没拆过)   → 走原生 `decompose_triage_task`(整批原子建图)
+        root 卡已拆过、还没终态        → 走 `extend_plan` 追加
+        root 卡终态(done/archived)   → **明确报错**(不是静默无操作)
+
+    这层路由必须在这里而不是在提示词里:第一次拆之后 root 从 `triage → todo`,
+    而 `decompose_task` 硬拒非 triage —— 靠"记得换一条路"来避免这件事,
+    等于把一个**静默失败**留给每一个未来的调用方。
+    """
+    try:
+        children = _normalize_subtasks(subtasks)
+    except SubtaskContractError as error:
+        return {"error": "invalid subtasks: %s" % error,
+                "invalid_subtasks": error.problems,
+                "expected": "[{title, body?, assignee?, depends_on?(本列表内 0-based 下标)}]"}
+    if not children:
+        return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
+
+    kb = _kb()
+    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
+        root = kb.get_task(conn, root_id)
+        if not root:
+            return {"error": "root card not found: %s" % root_id, "board": board}
+        status = str(getattr(root, "status", "") or "")
+
+    if status in TERMINAL_ROOT:
+        return {"error": "这件活的 root 卡已是终态(%s),不能再往它下面加卡 —— "
+                         "要继续做请另起一件 WorkItem。" % status,
+                "root_id": root_id, "root_status": status, "board": board}
+    if status != "triage":
+        return extend_plan(subtasks, board=board, root_id=root_id,
+                           planner_ref=planner_ref, cfg=cfg, db_path=db_path)
+
+    # 首次拆:root 已经存在(WorkItem 的 `create_with_root` 建的),**不再另建一张 triage 卡**。
+    reassigned = _apply_profile_landing(children, cfg)
+    staged = []
+    with kb.connect_closing(_p(kb, db_path), board=board) as conn:
+        ids = kb.decompose_triage_task(
+            conn, root_id,
+            root_assignee=root_assignee or children[0].get("assignee") or "cto",
+            children=children, auto_promote=True)
+        for tid in list(ids or []):
+            t = kb.get_task(conn, tid)
+            if t:
+                staged.append({"id": t.id, "title": t.title,
+                               "status": t.status, "assignee": t.assignee})
+    res = {
+        "mode": "decompose",
+        "root_id": root_id,
+        "board": board,
+        "staged": staged,
+        "counts": {"staged": len(staged)},
+        "planner_ref": planner_ref or STRUCTURAL_PLANNER_REF,
+        "planner_provenance": _record_planner(board, planner_ref or STRUCTURAL_PLANNER_REF),
+        "warnings": [],
+        "note": "已落卡(未执行任何卡)。dispatcher 促 ready 卡 → hand!=none 路由到人驱动 bridge。",
+    }
+    return _reassign_note(res, reassigned)
 
 
 def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
@@ -301,25 +534,8 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
         return {"error": "empty/invalid subtasks (need [{title, body?, assignee?, depends_on?}])"}
     kb = _kb()
 
-    # Profile-landing parity with native ① decompose: validate each assignee against the
-    # SAME valid-set native uses (installed profiles via kd._build_roster) and rewrite an
-    # invalid/missing one to the SAME default_assignee. Without this, a typo'd or
-    # not-yet-installed role from CC-Opus lands a card the dispatcher can't spawn
-    # (profile_exists=False → skipped_nonspawnable → stranded). Best-effort: if the native
-    # helpers are unavailable (offline), stage as-is. Same logic as kanban_decompose.
-    reassigned = []   # 被改写的 assignee(供响应明告用户,不静默)
-    try:
-        from hermes_cli import kanban_decompose as _kd
-        _, _valid = _kd._build_roster()
-        _default = _kd._resolve_default_assignee(_load_cfg(cfg))
-        for c in children:
-            orig = (c.get("assignee") or "").strip()
-            new = _kd._normalize_assignee_choice(orig, default_assignee=_default, valid_names=_valid)
-            c["assignee"] = new
-            if orig and orig != new:
-                reassigned.append({"title": (c.get("title") or "")[:60], "from": orig, "to": new})
-    except Exception:  # noqa: BLE001 — validation is best-effort; never block staging
-        pass
+    # Profile-landing parity with native ① decompose —— 与追加路径共用同一套(见 `_apply_profile_landing`)。
+    reassigned = _apply_profile_landing(children, cfg)
 
     def _structural(triage_id):  # no LLM — just stage CC's plan into the real graph
         with kb.connect_closing(_p(kb, db_path), board=board) as conn:
@@ -338,12 +554,9 @@ def stage_plan(subtasks, *, goal=None, board=None, root_assignee=None,
     res = prepare_goal(goal or children[0]["title"], board=board, decompose_fn=_structural,
                        planner_ref=planner_ref or STRUCTURAL_PLANNER_REF,
                        cfg=cfg, db_path=db_path)
-    if reassigned and isinstance(res, dict):
-        res["reassigned"] = reassigned
-        res.setdefault("warnings", []).append(
-            "下列 assignee 不是真 profile,已改派到 default_assignee(否则卡会被 dispatcher 判 nonspawnable 搁死):"
-            + "; ".join(f"{r['from']}→{r['to']}" for r in reassigned))
-    return res
+    if isinstance(res, dict):
+        res.setdefault("mode", "decompose")
+    return _reassign_note(res, reassigned)
 
 
 def _outcome_summary(outcome):

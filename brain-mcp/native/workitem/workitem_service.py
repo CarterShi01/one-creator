@@ -17,11 +17,14 @@ from workitem_store import WorkItemStore
 
 CREATE_FIELDS = frozenset((
     "title", "objective", "project_ref", "goal_refs", "success_criteria",
-    "constraints", "labels", "execution_policy",
+    "constraints", "labels", "execution_policy", "autonomy",
 ))
 UPDATE_FIELDS = frozenset((
     "title", "objective", "goal_refs", "success_criteria", "constraints",
     "labels", "execution_policy",
+    # 自治档位**可改**(使用分层 W3):它是业务意图("这件活你全包"),不是溯源。
+    # 与 planner_ref 的区别就在这里 —— 后者是"谁拆的",改它等于篡改历史。
+    "autonomy",
 ))
 _SLUG_PART = re.compile(r"[^a-z0-9]+")
 
@@ -59,6 +62,96 @@ def live_authorities():
             "project://%s" % item["slug"]: "kanban://%s" % (item.get("board") or item["slug"])
             for item in projects
         },
+    }
+
+
+def resolve_plan_target(project_board, workitem_ref=None, goal=None, workitem=None,
+                        service=None, created_by_ref=None):
+    """`/work plan` 的落点解析(使用分层 W2):**上板必有 WorkItem**。
+
+    返回 `{"workitem_ref", "board", "root_id", "created", "placeholder"}` 或 `{"error": …}`。
+
+    ## 规则
+
+        不上板 → 什么都不建,直接干(**那就别调 team_commit**)
+        上板   → 必有 WorkItem
+        中间不存在第三态
+
+    改造前 `/work plan <裸目标>` 直接往项目板落卡,**不要求 WorkItem 存在**。后果是
+    **游离卡在业务层不可见**:`workitem_list` 查不到它们,业务视图静默少报正在进行的活。
+
+    ## 三条路径
+
+    ① `workitem_ref` 给了 → 用它(必须 active + root 已绑定)。
+    ② 没给 → 用 `goal` **自动建一件**(`create_with_root` 自带 request_id 幂等)。
+    ③ `workitem` 给了完整草案 → 按草案建,不用占位值。
+
+    ## ② 为什么允许占位值
+
+    schema 要求 `success_criteria` 至少一条、`labels` 八个维度齐 —— 而一个裸 goal 字符串
+    推不出这些。两种做法:
+      · **拒绝**(逼调用方先建 WorkItem)—— 会打断所有存量调用方,且把成本转嫁给用户;
+      · **建 + 占位 + 刺眼地说出来**(本实现)。
+
+    选后者,因为**本轮要消灭的失败模式是"活看不见",不是"元数据不完美"**。
+    带占位验收标准的 WorkItem 是**可见、可改**的;游离卡不是。
+    响应里 `placeholder=True` + 一条 warning 明说要去补 —— 不静默。
+    """
+    svc = service or WorkItemService()
+    contract = svc.contract
+    if workitem_ref:
+        try:
+            manifest = svc.store.get(workitem_ref)
+        except Exception as error:  # noqa: BLE001
+            return {"error": "找不到这件 WorkItem:%s(%s)" % (workitem_ref, type(error).__name__)}
+        if manifest.get("status") != "active":
+            return {"error": "WorkItem 已是终态(%s),不能再往它下面拆卡。" % manifest.get("status"),
+                    "workitem_ref": workitem_ref}
+        runtime = manifest.get("runtime") or {}
+        root_ref = runtime.get("root_card_ref")
+        if runtime.get("binding_state") != "bound" or not root_ref:
+            return {"error": "这件 WorkItem 的 root 卡还没绑定(binding_state=%s)——"
+                             "它的执行图无处可挂。" % runtime.get("binding_state"),
+                    "workitem_ref": workitem_ref}
+        board = str(runtime.get("board_ref") or "")[len("kanban://"):]
+        return {"workitem_ref": workitem_ref, "board": board,
+                "root_id": root_ref.rsplit("/", 1)[1], "created": False, "placeholder": False}
+
+    title = str((goal or "")).strip().splitlines()[0][:160] if (goal or "").strip() else ""
+    draft = copy.deepcopy(workitem) if isinstance(workitem, dict) else None
+    placeholder = draft is None
+    if draft is None:
+        if not title:
+            return {"error": "要上板就必须有一件 WorkItem:给 `workitem_ref=<已有的活>`,"
+                             "或给 `goal=<一句话目标>` 让我建一件。"
+                             "(不想上板就别调本工具 —— 单人当场做完的活直接干最丝滑。)"}
+        draft = {
+            "title": title,
+            "objective": str(goal or "").strip()[:8000],
+            "success_criteria": ["(待补)本活的全部子卡完成并通过验收"],
+            "goal_refs": [],
+            "constraints": [],
+            "labels": {"kind": "feature", "intent": "build", "source": "founder",
+                       "impact": "medium", "urgency": "normal", "risk": "low",
+                       "horizon": "this-cycle", "tags": []},
+        }
+    draft.setdefault("project_ref", "project://%s" % project_board)
+    try:
+        created = svc.create_with_root(draft, created_by_ref or "principal://founder")
+    except Exception as error:  # noqa: BLE001
+        return {"error": "自动建 WorkItem 失败:%s: %s" % (type(error).__name__, str(error)[:200])}
+    manifest = created["workitem"]
+    runtime = manifest.get("runtime") or {}
+    root_ref = runtime.get("root_card_ref") or ""
+    if not root_ref:
+        return {"error": "WorkItem 建了但 root 卡没绑上 —— 执行图无处可挂,先修 binding。",
+                "workitem_ref": contract.workitem_ref(manifest["project_ref"], manifest["id"])}
+    return {
+        "workitem_ref": contract.workitem_ref(manifest["project_ref"], manifest["id"]),
+        "board": str(runtime.get("board_ref") or "")[len("kanban://"):],
+        "root_id": root_ref.rsplit("/", 1)[1],
+        "created": not created.get("deduped"),
+        "placeholder": placeholder,
     }
 
 
@@ -127,7 +220,9 @@ class WorkItemService:
         unknown = sorted(set(draft) - CREATE_FIELDS)
         if unknown:
             raise WorkItemValidationError("unknown WorkItem fields: %s" % unknown)
-        required = CREATE_FIELDS - {"goal_refs", "constraints", "execution_policy"}
+        # `autonomy` 与 goal_refs/constraints/execution_policy 同列**可省**:
+        # 档位是"这件活你全包吗"的业务意图,建的时候多数人还没想过 —— 逼填只会逼出假值。
+        required = CREATE_FIELDS - {"goal_refs", "constraints", "execution_policy", "autonomy"}
         missing = sorted(field for field in required if field not in draft)
         if missing:
             raise WorkItemValidationError("missing WorkItem fields: %s" % missing)
@@ -179,6 +274,9 @@ class WorkItemService:
             # 由 `record_planner()` 在落卡成功后写。它与 `created_by_ref` 是两根不同的轴 ——
             # owner 是租户不变式,planner 是能力绑定,合并了就没法表达「A 帮 B 拆 B 的活」。
             "planner_ref": None,
+            # 自治档位(使用分层 W3)。词汇复用 ADR 0048 的 Mode A/B,不造新词。
+            # 建的时候不知道能不能自治(assignee 是 plan 时才定的),故默认 None = 未声明。
+            "autonomy": draft.get("autonomy"),
             "created_at": now,
             "updated_at": now,
             "revision": 1,
@@ -246,6 +344,65 @@ class WorkItemService:
         candidate["updated_at"] = self.clock()
         self._validate(candidate)
         return self.store.replace(workitem_ref, candidate, manifest["revision"])
+
+    def abandon_plan(self, workitem_ref, reason, actor="workitem-runtime"):
+        """**重新声明现状**:把这件活剩下没做的卡全部作废,并把 root 收敛为 done(非顺利路径 W2)。
+
+        ## 它解决的真实场景
+
+        用户**用别的方式把事情做完了**。他要的不是"逐张取消这 5 张卡",而是
+        「这件 WorkItem 已经达成,剩下的卡不用做了」。那是一个 **WorkItem 级动作**,
+        不是 5 次卡级操作 —— 这正是 Kubernetes 的答案:你不 undo,你**改期望状态**,系统收敛。
+
+        ## 为什么 root 要收敛成 done,而不是一起 archive
+
+        `cancel_subgraph(root)` 会把 root 自己也归档。而 `accept()` 的四道前置里有一条是
+        **root Card 必须 done** —— root 一旦 archived,这件活就**再也验收不了**,
+        用户会卡在一个自己造的死角里。那正是本轮判据("别把用户锁在自己造的错误里")要避免的。
+
+        所以:**后代作废 + root 完成**。做完之后 `workitem_accept` 可以正常盖章。
+
+        ## 与 `workitem_cancel` 的区别(别混)
+
+        · `abandon_plan` —— 「这件事**达成了**,剩下的卡不做了」→ WorkItem 仍 active、可验收;
+        · `workitem_cancel` —— 「这件事**不做了**」→ WorkItem 进终态,座舱专属。
+
+        `reason` **必填** —— 覆写留痕的全部价值就在于三个月后看得懂;
+        它落进 root 卡的 result,并留一条 Records 回执。
+        """
+        note = str(reason or "").strip()
+        if not note:
+            raise WorkItemValidationError(
+                "reason 必填:作废剩余计划要留下为什么(三个月后只有它解释得了这件事)。")
+        manifest = self.store.get(workitem_ref)
+        if manifest.get("status") != "active":
+            raise WorkItemConflict("terminal WorkItem is immutable")
+        board, root_id = self._card_parts(manifest)
+        graph = self.kanban().subgraph(root_id, board=board)
+        if graph.get("error"):
+            raise WorkItemError(graph["error"])
+        kanban = self.kanban()
+        archived, failed = [], []
+        # 后代最深处优先作废;**root 不在此列**(下面单独 complete)。
+        rest = [c for c in (graph.get("cards") or [])
+                if c["id"] != root_id and c["status"] not in ("done", "archived")]
+        for card in sorted(rest, key=lambda item: (item["depth"], str(item["id"])), reverse=True):
+            outcome = kanban.cancel(card["id"], board=board)
+            (failed if (isinstance(outcome, dict) and outcome.get("error")) else archived).append(card["id"])
+        done = kanban.complete(root_id, "手工达成 / 计划作废:%s" % note[:400], board=board)
+        receipt = self._write_receipt(manifest, "canceled", actor,
+                                      ["kanban://%s/%s" % (board, root_id)])
+        return {
+            "workitem_ref": workitem_ref,
+            "abandoned": archived,
+            "failed": failed,
+            "root_id": root_id,
+            "root_completed": not (isinstance(done, dict) and done.get("error")),
+            "reason": note,
+            "receipt": receipt,
+            "note": "剩余 %d 张卡已作废,root 已收敛为 done —— 这件活现在可以 `workitem_accept` 盖章。"
+                    "作废是**退场态不是删除**,历史仍可查,但没有取消归档的回路。" % len(archived),
+        }
 
     @staticmethod
     def _card_parts(manifest):

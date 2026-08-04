@@ -56,15 +56,19 @@ def main():
     WORKITEM = set(P.WORKITEM_INTENTS)
     HAND_WI = set(P.HAND_WORKITEM_INTENTS)
     PLAN = set(P.PLAN_INTENTS)
-    check("INTENTS = 21(既有 14 + WorkItem 6 + context_read)",
-          len(INT) == 21, str(sorted(INT)))
-    check("HAND_SURFACE = 16 且 ⊆ INTENTS", len(HAND) == 16 and HAND <= INT)
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan",
+    UNDO = set(P.UNDO_INTENTS)
+    HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
+    check("INTENTS = 22(既有 14 + WorkItem 7 + context_read)",
+          len(INT) == 22, str(sorted(INT)))
+    check("HAND_SURFACE = 20", len(HAND) == 20, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list",
-                   "team_commit"})
+                   "team_commit",
+                   "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon"},
+          str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
     # 从「panel 里那个 LLM 本轮最多能调什么」变成「一个被攻陷的 panel **进程**能调什么」。
@@ -110,13 +114,22 @@ def main():
     # ★ 2026-08-03(ADR 0071 功能对等):Bot 侧从「仅 create」放宽到 create/get/list/accept
     #   —— 公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
     #   **手面一个字没动**(失明红线不受影响);Bot 的 update/cancel 仍不放行。
-    check("WorkItem:手面仅 intake 三件、变更三件永不进手面;Bot 得建/读/验收但无 update/cancel",
+    # ★ 2026-08-04(非顺利路径 W1):`workitem_accept` 进手面。旧断言
+    #   `not (HAND & {update, accept, cancel})` 被作废,**不得只删不补** ——
+    #   拆成「accept 在」+「update/cancel 仍不在」两条。
+    #   判据:改造前公网 Panel 有 accept 而本地手没有,是一处**没有理由的不对称**;
+    #   accept 的四道结构性前置(revision / active / **root Card 必须 done** /
+    #   Artifact Index 归属)决定它只能给**已经做完**的活盖章,对手面同样成立、而且更成立。
+    check("WorkItem:手面 = intake 三件 + accept;update/cancel 永不进手面;"
+          "Bot 得建/读/验收但无 update/cancel",
           HAND_WI == {"workitem_create", "workitem_get", "workitem_list"}
-          and (WORKITEM & HAND) == HAND_WI
-          and not (HAND & {"workitem_update", "workitem_accept", "workitem_cancel"})
+          and HAND_ACCEPT == {"workitem_accept", "workitem_abandon"}
+          and (WORKITEM & HAND) == (HAND_WI | HAND_ACCEPT)
+          and not (HAND & {"workitem_update", "workitem_cancel"})
           and (BOT & WORKITEM) == {"workitem_create", "workitem_get",
                                    "workitem_list", "workitem_accept"}
-          and not (BOT & {"workitem_update", "workitem_cancel"}))
+          and not (BOT & {"workitem_update", "workitem_cancel"}),
+          str(sorted(WORKITEM & HAND)))
     # ★ ADR 0089:旧断言 `TEAM == {commit, discuss} and TEAM.isdisjoint(HAND)` **已作废** ——
     #   `team_commit` 进了手面。但**绝不能只删不补**(与 ADR 0084 ⑤ 同一条纪律):
     #   那条断言此前一个人守着三件事,拆开必须三件都补上,否则边界就没人守了。
@@ -132,8 +145,23 @@ def main():
     check("② 议事不进手面:team_discuss ∉ HAND(议事 ≠ 规划,cockpit-only 保留)",
           TEAM == {"team_discuss"} and TEAM.isdisjoint(HAND) and TEAM <= COCK,
           str(sorted(TEAM & HAND)))
-    check("③ DEMOTED ∩ HAND == ∅(失明第二半的其余部分仍关,只开了规划这一件)",
-          DEM.isdisjoint(HAND), str(sorted(DEM & HAND)))
+    check("③ DEMOTED ∩ HAND == 恰好作废/留痕两件(失明第二半只开了这一道口)",
+          (DEM & HAND) == UNDO and UNDO == {"kanban_cancel", "kanban_comment"},
+          str(sorted(DEM & HAND)))
+    # ★ 旧断言 `DEMOTED.isdisjoint(HAND)` 与 `HAND_SURFACE ⊆ INTENTS` 双双被本轮作废 ——
+    #   手面第一次有了**原语**(不是意图)。**不得只删不补**,补三条:
+    #     ⓐ 漏进手面的原语**恰好**是 UNDO_INTENTS(多一件少一件都红);
+    #     ⓑ 其余降级原语仍全部在外(claim/sweep/complete/block/改依赖边/写记忆…);
+    #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕两件(这是判过的例外,不是漂移)",
+          (HAND - INT) == UNDO, str(sorted(HAND - INT)))
+    check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改依赖边/写记忆)",
+          (DEM - UNDO).isdisjoint(HAND), str(sorted((DEM - UNDO) & HAND)))
+    check("ⓒ 开的是作废不是改图:claim/sweep/unblock/reassign/priority **一件都不在**手面",
+          not (HAND & {"kanban_claim", "kanban_sweep", "kanban_unblock",
+                       "kanban_reassign", "kanban_priority", "kanban_complete", "kanban_block"}),
+          str(sorted(HAND & {"kanban_claim", "kanban_sweep", "kanban_unblock",
+                             "kanban_reassign", "kanban_priority"})))
     check("只读团队咨询(surface/roster/resources)在手面(ADR 0041)",
           {"team_surface", "team_roster", "team_resources"} <= HAND)
     # 笔记写面(行动面 §8):个人笔记是创始人的资产 —— 手的沉淀走 learn_deposit 落项目记忆,
@@ -180,12 +208,12 @@ def main():
           str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
-    # 关键失明不变量:议事 + 写/家务原语永不在手面(只读团队咨询允许,ADR 0041;
-    # WorkItem intake 三件允许,ADR 0084 —— 故从泄漏集里扣掉,变更三件仍算泄漏;
-    # 规划 team_commit 允许,ADR 0089 —— 它已不在 TEAM 里,天然不计入泄漏)
-    leaks = HAND & (TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
-                    | (WORKITEM - HAND_WI) | NOTEBOOK_W)
-    check("手面零泄漏(无议事、写原语、声明、咨询、Records、Context、笔记写或 WorkItem 变更)",
+    # 关键失明不变量:议事 + 其余写/家务原语永不在手面。
+    # 允许进手面的都从泄漏集里扣掉,且**每一条都指向一条判据**:
+    #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废/留痕 + 验收(本轮对称性)。
+    leaks = HAND & (TEAM | (DEM - UNDO) | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
+                    | (WORKITEM - HAND_WI - HAND_ACCEPT) | NOTEBOOK_W)
+    check("手面零泄漏(无议事、无其余写原语、无声明/咨询/Records/Context/笔记写、无 WorkItem update/cancel)",
           not leaks, str(leaks))
 
     ok, n = sum(results), len(results)

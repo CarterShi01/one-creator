@@ -141,6 +141,44 @@ def split_and_acquire(board, cards, holder=None):
         return [], []
 
 
+def split_and_acquire_multi(cards, holder=None, default_board=None):
+    """跨板版:按 `card["board"]` 分组,逐板走 `split_and_acquire`,再按原顺序合并。
+
+    ## 为什么不能只改成"一个大文件"
+
+    租约文件是 `$HERMES_HOME/projects/<board>/work-leases.json` —— **按板分片**。
+    合成一个全局文件要迁移存量、要重新想并发边界,而分片本身没有任何问题:
+    一块板一把锁,粒度更细,坏一块不影响别的。
+
+    ## fail-closed 的粒度也跟着变细(这是好事)
+
+    `split_and_acquire` 异常时**该板**一张不派;别的板照常。
+    此前是整次调用一张不派 —— 一块坏板会让所有板的活都领不到。
+
+    没有 `board` 的卡(理论上不该有,`awaiting_hand` 现在恒发)落到 `default_board`,
+    保持与改造前逐字节相同的行为。
+    """
+    grouped = {}
+    order = []
+    for card in cards or []:
+        board = str((card or {}).get("board") or default_board or "")
+        if board not in grouped:
+            grouped[board] = []
+            order.append(board)
+        grouped[board].append(card)
+
+    fresh_by_id, leased_all = {}, []
+    for board in order:
+        fresh, leased = split_and_acquire(board, grouped[board], holder=holder)
+        for card in fresh:
+            fresh_by_id[id(card)] = card
+        leased_all.extend(leased)
+
+    # 按输入顺序还原 —— 分组是实现细节,调用方不该看到卡被按板重排。
+    fresh_all = [card for card in (cards or []) if id(card) in fresh_by_id]
+    return fresh_all, leased_all
+
+
 def release(board, task_id):
     """work_signal 终态(done/blocked/failed)即时释放;失败静默(TTL 兜底)。"""
     try:

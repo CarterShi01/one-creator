@@ -213,6 +213,10 @@
       "description": "Which planner compiled this WorkItem into its Card DAG (ADR 0089). PROVENANCE, NOT IDENTITY: mutable on purpose (re-planning overwrites it) and deliberately absent from workitem_store.IDENTITY_FIELDS. It must never be merged into created_by_ref -- owner is a tenancy invariant ('exactly one owner, ownership is never shared') while planner is a capability binding; merging them makes 'A plans B's work for B' inexpressible. OPTIONAL rather than required because every store read revalidates the manifest: requiring it would turn every pre-0089 WorkItem on disk into WorkItemCorrupt on the next read. New manifests are written with an explicit null.",
       "oneOf": [{"type": "null"}, {"$ref": "#/$defs/roleRef"}]
     },
+    "autonomy": {
+      "description": "How much of this WorkItem the system may carry on its own. Vocabulary is REUSED from ADR 0048 ('strictness follows autonomy'), not invented: mode-b = a human drives the loop (the default, and what allows ad-hoc looseness); mode-a = the loop closes without a human in the middle, which ADR 0048 requires to be strict (self-contained profiles, routing bound to resource distribution). It lives on the WorkItem rather than a CLI flag or session mode so it survives across sessions, is auditable, is visible in the cockpit, and is readable by the dispatcher. NOT an identity field (mutable; absent from workitem_store.IDENTITY_FIELDS) and OPTIONAL for the same back-compat reason as planner_ref. KNOWN LIMITATION: the tier is declared before planning, but whether a card can actually run unattended depends on its assignee's hand, which is only decided during planning -- so the tier is best-effort and the real coverage is reported loudly by team_commit's handback note instead of being enforced by constraining routing (routing quality is not traded away for autonomy).",
+      "oneOf": [{"type": "null"}, {"enum": ["mode-a", "mode-b"]}]
+    },
     "created_at": {"$ref": "#/$defs/timestamp"},
     "updated_at": {"$ref": "#/$defs/timestamp"},
     "revision": {"type": "integer", "minimum": 1}

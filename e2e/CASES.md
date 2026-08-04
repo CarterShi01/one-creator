@@ -62,7 +62,7 @@
 | **CC10** | brain1 | `team_roster(question=...)` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
 | **CC11** | auto | 源头②正路：founder `team_commit` 直接落卡（无 refused、assignee 正确）| 座舱侧对照（手侧见 CC03）|
 | **CC12** | auto | 源头②profile 对齐：非法 assignee 自动改写成真 profile + **明告 reassigned**（不静默搁死）| 落点不漂 + 易用性 |
-| **CC13** | auto | 源头②project 对齐：`team_commit` 落到 PROJECT 的板 | 板解析正确 |
+| **CC13** | auto | **W2 后翻转**：project 作用域仍解析正确，但卡落在**这件活自己的 `wi_` 板**上，且必绑定 WorkItem（不再有游离卡）| 板解析 + 收口生效 |
 | **CC14** | auto | 源头②DAG：子卡依赖父卡 → 父未完成时子卡不 ready（todo）| 依赖图正确 |
 | **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
 | **CC16** | live | **贯通②**：`team_commit`→bridge→mock 干活→`work_signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |

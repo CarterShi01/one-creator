@@ -138,6 +138,107 @@ check("恢复后照常工作", LEASE.split_and_acquire(BOARD, cards, holder=mac)
 fresh6, leased6 = LEASE.split_and_acquire("other-board", cards, holder=None)
 check("无身份仍能领卡(单用户部署不被误伤)", len(fresh6) == 2)
 
+# ══ 跨板领卡(非顺利路径 W0)══════════════════════════════════════════════════
+#
+# ★ 这一段守的是一个**曾经静默失败**的洞:`awaiting_hand` 发的卡里**没有 board**,
+#   而 `OwnerResolver.split()` 读的正是 `card["board"]` → 有身份时每张卡都判成无主、
+#   谁都领不到。上面 CARDS 那组用例喂的是**带 board 的假卡**,所以它一直是绿的 ——
+#   测试形状与生产形状不一致,是这类 bug 能活下来的原因。
+#   下面这条直接钉住**生产形状**:没有 board 的卡必须判不出归属。
+no_board = [{"id": "t9"}]
+mine9, orphan9 = resolver().split(no_board, "carter")
+check("★ 卡不带 board → 判不出归属(所以 awaiting_hand **必须**发 board)",
+      mine9 == [] and [c["id"] for c in orphan9] == ["t9"])
+
+# 租约跨板:按卡自己的 board 分片,不是全塞进一块板
+multi_cards = [{"id": "m1", "board": "wi_alpha"},
+               {"id": "m2", "board": "wi_beta"},
+               {"id": "m3", "board": "wi_alpha"}]
+fresh7, leased7 = LEASE.split_and_acquire_multi(multi_cards, holder=mac)
+check("跨板租约:三张卡分属两块板,首次全部领到",
+      [c["id"] for c in fresh7] == ["m1", "m2", "m3"] and leased7 == [],
+      [c["id"] for c in fresh7])
+fresh8, leased8 = LEASE.split_and_acquire_multi(multi_cards, holder=win)
+check("跨板租约:第二台机器在**两块板上**都看到 leased",
+      fresh8 == [] and sorted(c["id"] for c in leased8) == ["m1", "m2", "m3"],
+      ([c["id"] for c in fresh8], [c["id"] for c in leased8]))
+check("跨板租约保持输入顺序(分组只是实现细节)",
+      [c["id"] for c in LEASE.split_and_acquire_multi(multi_cards, holder=mac)[0]]
+      == ["m1", "m2", "m3"])
+
+# 一块板的租约坏掉,**只影响那块板** —— 此前是整次调用一张都不派
+_saved2 = LEASE.split_and_acquire
+
+
+def _one_board_boom(board, cards_in, holder=None):
+    if board == "wi_beta":
+        return [], []                      # 模拟该板 fail-closed
+    return _saved2(board, cards_in, holder=holder)
+
+
+LEASE.split_and_acquire = _one_board_boom
+try:
+    fresh9, _leased9 = LEASE.split_and_acquire_multi(
+        [{"id": "n1", "board": "wi_gamma"}, {"id": "n2", "board": "wi_beta"}], holder=mac)
+    check("★ 一块板坏掉只吞那块板的卡(fail-closed 粒度变细,不再整次归零)",
+          [c["id"] for c in fresh9] == ["n1"], [c["id"] for c in fresh9])
+finally:
+    LEASE.split_and_acquire = _saved2
+
+# ── 板集合解析:项目收窄 · owner 收窄 · 截断不静默 ────────────────────────────
+import workitem_boards as BOARDS  # noqa: E402
+
+
+class BoardStore:
+    def list(self, project_ref=None):
+        def wi(wid, proj, owner, status="active", updated="2026-08-01T00:00:00Z"):
+            return {"id": wid, "status": status, "updated_at": updated,
+                    "project_ref": "project://" + proj,
+                    "created_by_ref": "principal://" + owner,
+                    "runtime": {"board_ref": "kanban://" + wid}}
+        return {"items": [
+            wi("wi_a", "one-creator", "carter", updated="2026-08-03T00:00:00Z"),
+            wi("wi_b", "one-creator", "carter", updated="2026-08-04T00:00:00Z"),
+            wi("wi_c", "one-creator", "tseme"),
+            wi("wi_d", "other-proj", "carter"),
+            wi("wi_e", "one-creator", "carter", status="canceled"),
+        ], "errors": []}
+
+
+def pick(project, owner, limit=BOARDS.PICKUP_BOARD_LIMIT):
+    return BOARDS.pickup_boards(project, owner=owner, store=BoardStore(), limit=limit)
+
+
+check("项目板永远在第一个(保底:存量卡都在那儿)",
+      pick("one-creator", "carter")[0][0] == "one-creator")
+check("★ 只收本人本项目的 active 活板(按 updated_at 新→旧)",
+      pick("one-creator", "carter")[0] == ["one-creator", "wi_b", "wi_a"],
+      pick("one-creator", "carter")[0])
+check("终态 WorkItem 的板不扫(canceled 的 wi_e 不在)",
+      "wi_e" not in pick("one-creator", "carter")[0])
+check("跨项目不混入(other-proj 的 wi_d 不在)",
+      "wi_d" not in pick("one-creator", "carter")[0])
+check("按项目收窄:换个项目只出那个项目的",
+      pick("other-proj", "carter")[0] == ["other-proj", "wi_d"], pick("other-proj", "carter")[0])
+check("换个人只出他自己的", pick("one-creator", "tseme")[0] == ["one-creator", "wi_c"])
+check("★ 无身份不收窄(单用户 / 本地 stdio 不被误伤;归属仍由派发闸兜)",
+      pick("one-creator", None)[0] == ["one-creator", "wi_b", "wi_a", "wi_c"],
+      pick("one-creator", None)[0])
+_boards, _trunc, _dropped = pick("one-creator", "carter", limit=1)
+check("★ 超上限**不静默截断**:留最近更新的 + 明确报 truncated/dropped",
+      _boards == ["one-creator", "wi_b"] and _trunc and _dropped == 1,
+      (_boards, _trunc, _dropped))
+
+
+class DeadStore:
+    def list(self, project_ref=None):
+        raise OSError("workitem store unavailable")
+
+
+check("★ WorkItem 读不到 → 退回**只扫项目板**,不是退回空(空=一张卡都领不到)",
+      BOARDS.pickup_boards("one-creator", owner="carter", store=DeadStore())
+      == (["one-creator"], False, 0))
+
 shutil.rmtree(_TMP, ignore_errors=True)
 print(f"\nwork dispatch selftest: {sum(_ok)} 过 · {len(_ok) - sum(_ok)} 败")
 sys.exit(0 if all(_ok) else 1)

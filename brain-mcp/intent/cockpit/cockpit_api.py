@@ -1,19 +1,77 @@
-"""brain-mcp · cockpit_api — founder 座舱原始工具(L2,docs/design/interaction-alignment.md §9)。
+"""brain-mcp · cockpit_api — 原始工具(L2,docs/design/interaction-alignment.md §9)。
 
-从手面**移出**的写/家务原语,保留旧名,**只 cockpit(orchestrator)注册**(server.py 条件注册 +
-此处 call-time 兜底)。它们是 founder 控制台的手动兜底:happy-path 下 board 控制态由 bridge 原生改
-(complete/block,ADR 0010)、家务由 Hermes/cron 跑——手永远只 work_signal,不直接碰这些。
+从手面**移出**的写/家务原语,保留旧名。绝大多数**只 cockpit(orchestrator)注册**
+(server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底:
+happy-path 下 board 控制态由 bridge 原生改(complete/block,ADR 0010)、家务由 Hermes/cron 跑。
+
+★ **两个例外**(非顺利路径 W1):`kanban_cancel` / `kanban_comment` 已进手面 ——
+判据是**创建/撤销对称**(你能创建的就该能作废,否则是把人锁在自己造的错误里)。
+这两个的工具体里**刻意没有** `is_orchestrator` 早退;边界由 server.py 的注册闸 +
+`tools=` 交集守。别顺手把早退加回来 —— 那会让面开了而工具仍然拒。
 
 注:底层 helper(K.complete/block/claim/comment/cancel、HK.sweep、M.write/ingest_adr)在 kanban_tools/
 housekeeping/memory_tools 里**始终导出**,bridge/housekeeping/plan_tools 直调它们(不经 MCP)——本模块只是
-把其中一部分包成 cockpit-only 的 MCP 工具,移除 wrapper 不影响那些原生路径。
+把其中一部分包成 MCP 工具,移除 wrapper 不影响那些原生路径。
 """
 import housekeeping as HK
 import kanban_tools as K
 import memory_tools as M
 import persona as PERSONA
+import principal_ctx as PC
 import project as P
 from mcp.server.fastmcp import Context
+
+
+def _override_trace(board, task_id, reason, outcome="canceled"):
+    """覆写留痕(非顺利路径 W3):理由落**卡**,索引落 **Records**。
+
+    ## 为什么要有
+
+    健康的逃生口和坏掉的系统,区别就在于**偏离有没有被记录**。经典对照是 Airflow 的
+    "Mark Success":你在对 DAG 撒谎说任务成功了,但 UI 永远显示这是**人工标记**的。
+    覆写能力如果不留痕,结构就退化成装饰。
+
+    ## 为什么理由不写进 Records 的 `evidence_refs`
+
+    Records 是 **metadata-only 的回执索引**,`_EVIDENCE_SCHEMES` 是个闭集,只收 `scheme://` 形的
+    **引用**,不收正文。理由是正文。所以分两处放,各归其位:
+
+      · **理由 → 卡的 comment**(`kanban_comment`)—— 它就在人看得见的地方,
+        这也正是 `kanban_comment` 与 `kanban_cancel` 同一批开放的原因;
+      · **索引 → Records**(`type=run` / `outcome=canceled`,target 是那张卡的 `kanban://` ref)。
+
+    ## 为什么留痕失败不回滚动作
+
+    走到这里卡已经作废了(Hermes 侧已提交)。留痕写不进去就**如实报一句**,
+    不能反过来让一次成功的作废看起来失败 —— 与 `workitem_service._write_receipt` 同一条纪律。
+    """
+    note = (reason or "").strip()
+    trace = {}
+    body = "【作废】理由:%s" % (note or "(未填 —— 三个月后没人知道这张卡为什么没做)")
+    try:
+        K.comment(task_id, body, board=board, author="override")
+        trace["reason_on_card"] = True
+    except Exception as error:  # noqa: BLE001
+        trace["reason_on_card"] = False
+        trace["reason_error"] = "%s: %s" % (type(error).__name__, str(error)[:120])
+    try:
+        import records_tools
+        who = str(PC.current_or(None) or PERSONA.persona() or "unknown")
+        records_tools.append(
+            "override:%s:%s" % (board, task_id), "run", _utc_now(), who,
+            ["kanban://%s/%s" % (board, task_id)], outcome,
+            ["kanban://%s/%s" % (board, task_id)])
+        trace["receipt"] = True
+    except Exception as error:  # noqa: BLE001
+        trace["receipt"] = False
+        trace["receipt_error"] = "%s: %s" % (type(error).__name__, str(error)[:120])
+    return trace
+
+
+def _utc_now():
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
 
 
 def register(mcp, *, io, persona=None, tools=None):
@@ -68,25 +126,42 @@ def register(mcp, *, io, persona=None, tools=None):
     async def kanban_comment(task_id: str, body: str, project: str | None = None,
                              board: str | None = None, author: str = "claude-code",
                              ctx: Context | None = None) -> dict:
-        """(座舱手动)Append a progress / decision note to a card (audit trail)。手内环上报走 work_report。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("kanban_comment")
+        """给一张卡追加进度 / 决策留痕(audit trail)。手内环的常规上报走 work_report;
+        本工具是**覆写留痕**的最低成本载体 —— 零结构风险,只往卡上加一段文字。
+
+        ★ 手面也有(非顺利路径 W1)。**刻意没有 `is_orchestrator` 早退** ——
+        留痕如果只有座舱做得了,"偏离要被记录"这条纪律就只对不偏离的人生效了。
+        边界由注册闸 + `tools=` 交集守,不由工具体守。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
         return await io(K.comment, task_id, body, board=sc["board"], author=author)
 
     @expose("kanban_cancel")
-    async def kanban_cancel(task_id: str, project: str | None = None,
+    async def kanban_cancel(task_id: str, reason: str | None = None,
+                            project: str | None = None,
                             board: str | None = None, ctx: Context | None = None) -> dict:
-        """(座舱)Cancel/supersede a card (-> archived) — BOARD 侧 async-hand cancel 通道(ADR 0010)。
-        关其 run,在飞手的迟到 completion 被 run-id 守卫弹回;依赖重算。不杀远程进程(手自己 work_alive 停)。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("kanban_cancel")
+        """**作废**一张卡(-> archived)—— BOARD 侧 async-hand cancel 通道(ADR 0010)。
+        关其 run,在飞的手迟到的 completion 被 run-id 守卫弹回;依赖重算。
+        不杀远程进程(手自己 work_alive 轮询后停手)。
+
+        ★ 手面也有(非顺利路径 W1),判据是**对称性**:手经 ADR 0089 能落卡,就该能作废
+        自己落的卡 —— 否则是把人锁在自己刚犯的错里。**刻意没有 `is_orchestrator` 早退。**
+
+        ⚠️ 语义是**作废,不是撤销/回滚**:`archived` 是退场态、不是删除,历史可查,
+        但**没有取消归档的回路**。别在文案里写"撤销",用户会期待一个不存在的 undo。
+        下游不会因此死锁 —— `kanban_db` 明写「archived 父卡不再阻塞子卡,与 done 同等」。
+
+        `reason` 会 ① 作为一条 comment 落在**卡上**(人看得见的地方)② 在 Records 里留一条索引。
+        **手请务必填** —— 三个月后只有它解释得了这张卡为什么没做。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
-        return await io(K.cancel, task_id, board=sc["board"])
+        r = await io(K.cancel, task_id, board=sc["board"])
+        if isinstance(r, dict) and r.get("error"):
+            return r
+        trace = await io(_override_trace, sc["board"], task_id, reason)
+        return {**(r if isinstance(r, dict) else {"result": r}), "override_trace": trace}
 
     @expose("kanban_sweep")
     async def kanban_sweep(project: str | None = None, board: str | None = None,

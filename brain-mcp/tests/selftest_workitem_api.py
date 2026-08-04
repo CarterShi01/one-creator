@@ -82,8 +82,11 @@ def main():
     expected = {
         "workitem_create", "workitem_get", "workitem_list", "workitem_update",
         "workitem_accept", "workitem_cancel",
+        # 非顺利路径 W2:整图作废(「这件事**达成了**,剩下的卡不做」)。
+        # 与 `workitem_cancel`(「这件事**不做了**」)是两个不同的动作,别合并。
+        "workitem_abandon",
     }
-    assert set(cockpit.tools) == expected
+    assert set(cockpit.tools) == expected, sorted(set(cockpit.tools) ^ expected)
 
     async def exercise():
         created = await bot.tools["workitem_create"](

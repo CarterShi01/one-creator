@@ -5,13 +5,14 @@ brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
 (CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure.
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 21 个
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 22 个
 **意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 不注册议事(team_discuss)与降级原语,thin 手 `tools/list` = 16 个意图
+手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 20 个
 (9 执行 + 3 只读团队咨询 team_surface/roster/resources,ADR 0041 + 3 WorkItem intake
-create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089;议事与降级工具、以及 WorkItem 的
-update/accept/cancel 连出现都不出现)。
+create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089 + 2 作废/留痕 kanban_cancel/comment
++ 2 验收/整图作废 workitem_accept·abandon,非顺利路径 W1/W2;议事、其余降级原语、
+WorkItem 的 update/cancel 连出现都不出现)。
 要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
 总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡
@@ -19,7 +20,7 @@ update/accept/cancel 连出现都不出现)。
 """
 import os
 
-# ── L2 意图面(21 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# ── L2 意图面(22 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
 INTENTS = frozenset({
     # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
@@ -32,7 +33,7 @@ INTENTS = frozenset({
     "recall_memory", "recall_notebook", "recall_board", "context_read",
     # WORKITEM(业务改变):intake 三件进 Hand(ADR 0084);变更三件 Founder 座舱专属;Panel Bot 仅 create。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
-    "workitem_accept", "workitem_cancel",
+    "workitem_accept", "workitem_cancel", "workitem_abandon",
 })
 
 WORK_INTENTS = frozenset({"work_next", "work_context", "work_signal", "work_alive", "work_report"})
@@ -41,7 +42,7 @@ RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
 WORKITEM_INTENTS = frozenset({
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
-    "workitem_accept", "workitem_cancel",
+    "workitem_accept", "workitem_cancel", "workitem_abandon",
 })
 
 # 公网 Panel 的 WorkItem 面(ADR 0071 功能对等 · 2026-08-03 扩)。
@@ -62,7 +63,9 @@ BOT_WORKITEM_INTENTS = frozenset({
 # 手面 WorkItem intake(ADR 0084)。判据不是「读 vs 写」而是【intake vs 变更】:
 # 失明(ADR 0011)护的是 worker 干【某张卡】时的收窄,而 intake 发生在领卡之前/之外,不在那条路径上;
 # 叠加 ADR 0048「严格度随自治度」—— Mode B(人在 CC/Codex 手工开发)是人闭环,该松。
-# ⚠️ update/accept/cancel 刻意不在此:真正危险的不是「多一件要做的事」,而是【改既有工作的范围与验收】。
+# ⚠️ update/cancel 刻意不在此:真正危险的不是「多一件要做的事」,而是【改既有工作的范围与验收】。
+#    `accept` 已于非顺利路径 W1 单独放开,见 `HAND_ACCEPT_INTENTS` —— 它有四道结构性前置,
+#    只能给**已经做完**的活盖章,与 update/cancel 不是一档。
 # ⚠️ create 经 create_with_root() 会连带建一张 Hermes root Card —— ADR 0084 已记为**已接受的代价**
 #    (缓解:request_id 幂等去重 + work.md 收窄壳挡 spawn 的 subagent 自建;
 #     兜底:ADR 0009 单写者不破 —— brain-mcp 仍是唯一写者,变的是「谁能请求」)。
@@ -98,18 +101,62 @@ READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})
 #     数据不坏。故规划租约是**省钱机制不是安全机制**,后置(ADR 0089 §W4)。
 PLAN_INTENTS = frozenset({"team_commit"})
 
+# 撤销/留痕面(非顺利路径 W1)= 手能创建的东西,手就能作废;并且能留下为什么。
+#
+# 判据是【**对称性**】,一句话:
+#   > **你能创建的,你就能作废。创建权与撤销权必须同时授予 —— 否则就是把用户锁在自己造的错误里。**
+#
+# 这条判据自带边界,不外溢:它只覆盖**用户自己能创建的**东西。
+# 接在既有判据链之后:0011(失明)→ 0041(只读团队咨询)→ 0084(intake vs 变更)
+# → 0089(规划在执行路径之外)→ 本组(创建/撤销对称)。
+#
+# ★ 为什么现在必须开:ADR 0089 刚把 `team_commit` 给了手 —— **手能落卡却不能作废自己落的卡**,
+#   这不是保守,是把人锁在自己刚犯的错里。真实摩擦从来不在能力缺失,在**换面**:
+#   用户在手里干活,一撞到非顺利路径就得切座舱(换端口、换会话、丢当前上下文)。
+#
+# ★ 机制早就完备,缺的只有面:`cancel → kb.archive_task()` 会 ① 置 archived
+#   ② 清 `current_run_id`(晚到的完成撞 run-id 守卫弹回)③ **recompute 解阻依赖** ——
+#   `kanban_db` 明写「archived 父卡不再阻塞子卡,与 done 同等」。所以跳过一个节点
+#   **不会**让下游死锁,这一点是查证过的,不是假设。
+#
+# ⚠️ **语义是「作废」不是「撤销/回滚」。** `archived` 是**退场态、不是删除**,历史还在、可查,
+#    但**没有取消归档的回路**。文案上一律用"作废",别写"撤销/回滚" —— 否则用户会期待
+#    一个不存在的 undo。
+#
+# ⚠️ 不放行的,逐条都有既定裁决,别顺手加回来:
+#    · `kanban_claim`  —— 认领是 dispatcher 的动作,人去 claim 会抢同一个 run(ADR 0083 §3);
+#    · `kanban_sweep`  —— 家务原语,不是工作面;
+#    · 改依赖边(`unblock`/`reassign`/`priority`)—— 改图 = 改执行计划,风险等级完全不同,
+#      而且它们**不是撤销**,是改别人的活,对称性判据根本不覆盖。
+UNDO_INTENTS = frozenset({"kanban_cancel", "kanban_comment"})
+
+# 手面的 WorkItem 验收(非顺利路径 W1)。**这一条修的是一处没有理由的不对称。**
+#
+# 改造前:`workitem_accept` 在**公网 Panel** 面里有,在**本地手**面里没有 ——
+# 公网能干的事,坐在项目里干完所有卡的那只手反而不能,必须切面才能盖章。
+#
+# Panel 拿到 accept 的论证(persona.py 2026-08-03 那段)是「它**改不了事实**」:
+# `workitem_service.accept()` 有四道结构性前置 —— ① `expected_revision` 乐观并发
+# ② 状态必须 active ③ **root Card 必须 done** ④ Artifact Index 必须属于本项目且引用本 WorkItem。
+# 它只能给**已经做完**的活盖章,无法凭空跳过执行。
+# **这套论证对手面同样成立,而且更成立** —— 手正是干活的那一方。
+#
+# ⚠️ `workitem_update` / `workitem_cancel` **仍不给手**:那两个改的是既有工作的
+#    **范围与验收标准**、以及**杀掉在跑的活**,与"给做完的活盖章"不是一档风险(沿用 ADR 0084 原判)。
+HAND_ACCEPT_INTENTS = frozenset({"workitem_accept", "workitem_abandon"})
+
 # 手面(thin :8930)= 执行者能力(9)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
-#                  + 规划(1,ADR 0089)= 16。
+#                  + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)= 20。
 # 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
-# 拆卡都不在其内。
-# 不含议事(team_discuss)、不含任何写/家务原语、不含 WorkItem 的 update/accept/cancel。
+# 拆卡、作废自己的卡、给做完的活盖章,都不在其内。
+# 不含议事(team_discuss)、不含 claim/sweep/改依赖边、不含 WorkItem 的 update/cancel。
 # ⚠️ **不往这个字面量里塞裸串**(ADR 0084 ② 起的既定做法):每一组放开都先有一个具名常量
 #    承载判据,否则半年后没人分得清某个串是按哪条论证进来的。
 HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:

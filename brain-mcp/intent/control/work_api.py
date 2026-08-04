@@ -13,8 +13,22 @@ import principal_ctx as PC
 import project as P
 import reachability as REACH
 import work_lease as LEASE
+import workitem_boards as BOARDS
 import workitem_dispatch as DISPATCH
 from mcp.server.fastmcp import Context
+
+
+def _pickup_boards(project_board, viewer):
+    """领卡该扫哪些板。读不到 WorkItem 就**只回项目板**,不回空。
+
+    这层薄包装存在的唯一理由是**兜底方向**:`workitem_boards` 不可用(缺依赖、
+    存储不可达)时必须退回改造前的行为(只扫项目板),而不是退回"一块板都不扫"。
+    前者最坏是"看不见 wi_ 板上的卡"(= 今天的现状),后者是"一张卡都领不到"。
+    """
+    try:
+        return BOARDS.pickup_boards(project_board, owner=viewer)
+    except Exception:  # noqa: BLE001
+        return ([project_board] if project_board else []), False, 0
 
 
 def register(mcp, *, io, persona=None):
@@ -24,14 +38,33 @@ def register(mcp, *, io, persona=None):
         """领活(ADR bridge handoff):列出正等外部手干的卡 + 其 run_id。这些卡已被 bridge 认领
         (status=running),所以**不在** recall_board 的 ready 队列里——取一张、在交互 ② 里做、用
         work_alive(run_id) 轮询是否被取消、做完 work_signal(run_id,'done',result)。你**不认领**
-        (bridge 持有 run)。run_id 从本工具拿,贯穿 work_signal/work_alive。"""
+        (bridge 持有 run)。run_id 从本工具拿,贯穿 work_signal/work_alive。
+
+        ★★ **每张卡带 `board`,后续三件必须原样传回去**(ADR 0087 一活一板之后):
+        `work_context(task_id, board=<卡的 board>)` / `work_signal(..., board=…)` /
+        `work_alive(..., board=…)`。卡可能在这件活自己的 `wi_<id>` 板上,**不在项目板上**;
+        不传 board 就会去项目板找,查无此卡。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
         g = REACH.gate(sc["board"], ctx)   # 派发可达性硬门(ADR 0061 ⑨):远程手×非 t2 项目=拒派带原因
         if g:
             return g
-        raw = await io(K.awaiting_hand, board=sc["board"])
+
+        viewer = PC.current_or(None)
+
+        # ── ★ 跨板领卡(前置闸门)—— 一活一板之后,卡不再都在项目板上 ────────────────
+        #
+        # `awaiting_hand` 只开一块板(`with _open(board)`),而 ADR 0087 把每件 WorkItem 的
+        # 活卡放到 `wi_<id>` 板上。所以要扫的是**板集合**:项目板(保底)+ 本项目本人名下
+        # active WorkItem 的活板。
+        #
+        # 板集合直接从 `WorkItemStore.list()` 现算,**不建索引** —— 归属会变(回填、成员变更),
+        # 一份陈的索引比慢一点危险得多(沿用 `workitem_dispatch` 已确立的判据)。
+        #
+        # ⚠️ 反过来"把 WorkItem 的卡改落项目板"能更省事,但那等于废掉 ADR 0087 的一活一板。
+        boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
+        raw = await io(K.awaiting_hand_multi, boards)
         cards = raw.get("awaiting") or []
 
         # ── ★ 派发闸(实施计划 W3)—— 跨用户抢单在这里**结构性消除** ──────────────
@@ -43,25 +76,39 @@ def register(mcp, *, io, persona=None):
         # 无身份时(私域本地 stdio、未归属 token)不过滤 —— 那条路上没有第二个用户,
         # 且贸然全滤会让单用户部署一张卡都领不到。有身份时才收窄。
         #
+        # ⚠️ 上面的 `_pickup_boards` 也按 owner 收窄过一次,但那是**省扫描**不是安全边界:
+        #   项目板上的卡不经 WorkItem,只有这一道闸判得了它们的归属。两者是纵深,不是替代。
+        #
         # 逃生阀 `OC_DISPATCH_BY_OWNER=0`:退回改造前的全量派发。
         # 只认**恰好等于 `"0"`** —— 一个能关掉隔离的开关,宁可让人多敲一次,
         # 也不能被一个残留的 `OC_DISPATCH_BY_OWNER=false` 误触(同 `OC_GATEWAY_DEV_OPEN` 的纪律)。
         # 它存在的唯一理由是:派发闸是本轮风险最高的一处,而 revert 一个提交比翻一个开关贵得多。
         gate_on = os.environ.get("OC_DISPATCH_BY_OWNER") != "0"
-        viewer = PC.current_or(None)
         unattributed = []
         if viewer and gate_on:
             cards, unattributed = DISPATCH.resolve(cards, viewer)
 
         # F2 乐观租约(2026-07-14 实测:两手并发 work_next 曾各自重做同批卡):首个调用者领走,
         # 后续调用在租约期内只见 leased。W3 起租约带 holder —— **自己的活不再显示 leased**。
+        # 跨板之后按卡自己的 board 分片取租约(租约文件本来就是按板分的)。
         hand = None
         if viewer:
             hand = {"user": viewer, "hand": os.environ.get("OC_HAND_LABEL") or "?"}
-        fresh, leased = LEASE.split_and_acquire(sc["board"], cards, holder=hand)
+        fresh, leased = LEASE.split_and_acquire_multi(cards, holder=hand,
+                                                      default_board=sc["board"])
 
-        out = {"project": sc["board"], "via": sc["via"], "board": raw.get("board"),
+        out = {"project": sc["board"], "via": sc["via"], "board": sc["board"],
+               "boards": raw.get("boards") or [],
                "count": len(fresh), "awaiting": fresh}
+        if raw.get("failed_boards"):
+            # 坏板明说 —— 静默会表现成"没活了",而那是最难反查的一种失败。
+            out["failed_boards"] = raw["failed_boards"]
+        if truncated:
+            # **不静默截断**:超过上限时说清丢了几块板、按什么排序留下的。
+            out["truncated"] = True
+            out["truncated_note"] = (
+                f"活板数超过上限 {BOARDS.PICKUP_BOARD_LIMIT},本次只扫了最近更新的那些,"
+                f"少扫 {dropped} 块。要领更老的活:先验收/取消一些已完成的 WorkItem。")
         if leased:
             out["leased"] = leased
             out["leased_note"] = (f"{len(leased)} 张卡已被**你自己的另一台机器**领取中"

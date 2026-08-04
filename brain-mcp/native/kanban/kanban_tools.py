@@ -682,10 +682,22 @@ def awaiting_hand(board=None, db_path=None, limit=50):
     """外部手的取活面(handoff/pickup):列出**正在等外部手**的 running 卡 + run_id。判定与 dispatcher
     一致——卡的 assignee 是"外部手角色"(roster.hand≠none,即 role_executor 非空)**或**卡带
     external-bridge skill。这些卡已被 bridge claim(running),不在 my_work ready 队列里;手据此拿
-    run_id 做 check_run/signal,不 claim(bridge 已持 run)。"""
+    run_id 做 check_run/signal,不 claim(bridge 已持 run)。
+
+    ★ 每张卡带 `board`(2026-08-04)。三个理由,每条都不是可选的:
+      ① **归属解析要它**:`workitem_dispatch.OwnerResolver.split()` 读的就是 `card["board"]`
+         (卡本身没有 owner 字段,归属只能从 board 回溯到 WorkItem)。此前这里不发 board,
+         于是**有身份时每张卡都被判成"无主"、谁都领不到** —— 静默失败,而且
+         `selftest_work_dispatch` 喂的是带 board 的假卡,所以测试一直是绿的。
+      ② **跨板领卡要它**:一次调用会合并多块板的卡(见 `awaiting_hand_multi`),
+         不带 board 就分不清哪张卡在哪块板上。
+      ③ **回写要它**:手拿到卡之后 `work_context`/`work_signal`/`work_alive` 得把 board 传回来,
+         否则会去项目板上找一张其实在 `wi_*` 板上的卡,查无此卡。
+    """
     import team_tools as TEAM  # roster-derived,与 dispatcher 的 handoff_roles 同源(hand≠none)
     out = []
     executor_by_role = {}
+    label = _label(board, db_path)
 
     def executor_for(role):
         if not role:
@@ -700,8 +712,60 @@ def awaiting_hand(board=None, db_path=None, limit=50):
                        or (t.assignee and executor_for(t.assignee) is not None))
             if handoff:
                 out.append({"id": t.id, "title": t.title, "assignee": t.assignee,
-                            "run_id": getattr(t, "current_run_id", None)})
-    return {"board": _label(board, db_path), "count": len(out), "awaiting": out[:limit]}
+                            "run_id": getattr(t, "current_run_id", None),
+                            "board": label})
+    return {"board": label, "count": len(out), "awaiting": out[:limit]}
+
+
+def awaiting_hand_multi(boards, db_path=None, limit=50):
+    """跨板取活面(ADR 0087 一活一板的必然结果)。
+
+    ## 为什么需要它
+
+    `awaiting_hand` **不跨板扫**(`with _open(board)` 只开一块),而 ADR 0087 把每件 WorkItem
+    的活卡放到它自己的 `wi_<id>` 板上。于是 `/work` 去项目板上找,**一张都找不到**。
+    今天没炸只是因为多数卡还经 `/work plan <裸目标>` 落在项目板上;一旦把卡收口到
+    WorkItem(姊妹篇 W2),领卡当场断 —— 所以这一步是那一步的硬前置。
+
+    ## 边界
+
+    **不改单板函数的语义**:这里逐板调用 `awaiting_hand`,每板仍各自 `_open`。
+
+    不存在的板**跳过、不开** —— `kb.connect_closing()` 对未知 board 会**静默新建**一个
+    board.db,扫一圈就能凭空造出一堆空库。`binding_state=pending` 的 WorkItem 正是这种:
+    `board_ref` 已经定了,但 root 卡还没建,板还不存在。
+
+    `limit` 是**每板**上限,与单板语义一致。**板数上限不在这里** —— "该扫哪些板"是业务
+    判断(谁的活、哪个项目),归 `workitem_boards.pickup_boards`,原语不做这个决定。
+    """
+    seen = set()
+    ordered = []
+    for value in boards or ():
+        slug = str(value or "").strip()
+        if slug and slug not in seen:
+            seen.add(slug)
+            ordered.append(slug)
+
+    cards, scanned, skipped, failed = [], [], [], []
+    for slug in ordered:
+        if db_path is None and not board_known(slug):
+            skipped.append(slug)      # 板还不存在 —— 跳过,别让 connect() 造一个空的
+            continue
+        try:
+            one = awaiting_hand(board=slug, db_path=db_path, limit=limit)
+        except Exception as error:  # noqa: BLE001 — 一块板坏了不该让整次领卡失败
+            failed.append({"board": slug,
+                           "error": "%s: %s" % (type(error).__name__, str(error)[:120])})
+            continue
+        scanned.append(slug)
+        cards.extend(one.get("awaiting") or [])
+
+    out = {"boards": scanned, "count": len(cards), "awaiting": cards}
+    if skipped:
+        out["skipped_boards"] = skipped     # 明说跳过了哪些,不静默
+    if failed:
+        out["failed_boards"] = failed       # 坏板也明说 —— 静默会表现成"没活了"
+    return out
 
 
 def _skills_from_db(value):

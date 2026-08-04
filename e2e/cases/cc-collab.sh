@@ -109,12 +109,19 @@ tc_CC10() {
 _cc_cancel() { [ -n "$1" ] && mcp_orch kanban_cancel "{\"task_id\":\"$1\",\"board\":\"$BOARD\"}" >/dev/null 2>&1; }
 # 清理整个 plan_commit 输出:triage 根 + 所有 staged 子卡(只清子卡会漏掉 triage 根 → 污染板)
 _cc_cleanup() {
+  # ⚠️ 板必须从**响应里**取,不能再用 $BOARD(使用分层 W2 之后)。
+  #   `team_commit` 现在把卡落在这件活自己的 `wi_<id>` 板上(ADR 0087 一活一板),
+  #   照旧拿项目板去 cancel 会**静默什么都没清掉** —— e2e 会一轮轮攒垃圾卡。
+  #   `triage_id` 也没了:root 卡由 WorkItem 的 create_with_root 建,响应里叫 `root_id`。
+  local _bd
+  _bd="$(printf '%s' "$1" | jval "d.get('board') or ''")"
+  [ -n "$_bd" ] || _bd="$BOARD"
   printf '%s' "$1" | python3 -c "import sys,json
 try:
- d=json.load(sys.stdin); ids=[d.get('triage_id')]+[c.get('id') for c in (d.get('staged') or [])]
+ d=json.load(sys.stdin); ids=[d.get('root_id'), d.get('triage_id')]+[c.get('id') for c in (d.get('staged') or [])]
  print('\n'.join(i for i in ids if i))
 except Exception: pass" 2>/dev/null | while read -r _id; do
-    [ -n "$_id" ] && mcp_orch kanban_cancel "{\"task_id\":\"$_id\",\"board\":\"$BOARD\"}" >/dev/null 2>&1   # cockpit-only primitive (orchestrator)
+    [ -n "$_id" ] && mcp_orch kanban_cancel "{\"task_id\":\"$_id\",\"board\":\"$_bd\"}" >/dev/null 2>&1
   done
 }
 
@@ -147,15 +154,27 @@ tc_CC12() {
   else case_fail "改写对了但静默(响应无 reassigned/warnings)→ 用户不知道 assignee 被改派,易用性缺陷"; fi
 }
 
-CASE CC13 cc-collab auto "源头②project 落点对齐:team_commit 落到 PROJECT 的板"
+CASE CC13 cc-collab auto "源头②落点(W2 后翻转):project 作用域仍解析正确,但卡落在**这件活自己的 wi_ 板**上"
 tc_CC13() {
+  # ⚠️ 断言在使用分层 W2 被改写。旧名是「team_commit 落到 PROJECT 的板」——
+  #   那在"上板必有 WorkItem"之后**不再成立**:卡落在 `wi_<id>` 板(ADR 0087 一活一板)。
+  #   旧断言读的是响应的 `project` 字段(= 作用域解析),它碰巧仍然为真,
+  #   所以**它不会红,只会说谎** —— 比红更糟。故连名带断言一起改:
+  #     ① project 作用域仍解析正确(旧断言保留,它守的是 board 解析没坏);
+  #     ② 卡的板**不是**项目板,而是这件活自己的板(新事实,必须有人守);
+  #     ③ 每次落卡都产生/绑定一件 WorkItem(W2 的核心:不再有游离卡)。
   local out; out="$(mcp_orch team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC13\",\"subtasks\":[{\"title\":\"CC13 probe (cancel me)\",\"assignee\":\"dev\"}]}" 2>&1)"
   assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
-  local proj cid; proj="$(printf '%s' "$out" | jval "d.get('project','')")"
-  cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  local proj bd wref; proj="$(printf '%s' "$out" | jval "d.get('project','')")"
+  bd="$(printf '%s' "$out" | jval "d.get('board','')")"
+  wref="$(printf '%s' "$out" | jval "d.get('workitem_ref','')")"
   _cc_cleanup "$out"
-  [ "$proj" = "$PROJECT" ] && case_pass "落到正确板 $proj" || case_fail "板解析错:期望 $PROJECT 得 $proj"
+  if [ "$proj" != "$PROJECT" ]; then case_fail "project 作用域解析错:期望 $PROJECT 得 $proj"; return; fi
+  if [ -z "$wref" ]; then case_fail "W2 未生效:落卡没有绑定 WorkItem(仍在造游离卡)"; return; fi
+  case "$bd" in
+    wi_*) case_pass "作用域=$proj · 卡落在活板 $bd · 绑定 $wref" ;;
+    *)    case_fail "卡落在 '$bd' 而非 wi_ 活板 —— ADR 0087 一活一板被绕过了" ;;
+  esac
 }
 
 CASE CC14 cc-collab auto "源头②DAG:子卡依赖父卡 → 父未完成时子卡不 ready(todo)"

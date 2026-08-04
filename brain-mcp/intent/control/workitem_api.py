@@ -156,6 +156,26 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         result = await invoke("update", workitem_ref, patch, expected_revision)
         return result if result.get("ok") is False else {"ok": True, "workitem": result}
 
+    @expose("workitem_abandon")
+    async def workitem_abandon(workitem_ref: str, reason: str,
+                               ctx: Optional[Context] = None) -> dict:
+        """**重新声明现状**:这件活剩下没做的卡全部作废,root 收敛为 done。
+
+        用在「我用别的方式把事情做完了」——你要的不是逐张取消 5 张卡,而是一个
+        **WorkItem 级**动作(Kubernetes 的答案:不 undo,改期望状态,系统收敛)。
+
+        做完之后这件活**可以 `workitem_accept` 盖章** —— root 是 done 不是 archived,
+        刻意如此:archived 会让 accept 的「root 必须 done」前置永远不成立,
+        把你锁在一个自己造的死角里。
+
+        ⚠️ 与 `workitem_cancel` 不是一回事:那个是「这件事**不做了**」(WorkItem 进终态,
+        座舱专属);这个是「这件事**达成了**,剩下的卡不用做」。
+
+        ⚠️ 作废是**退场态不是删除** —— 历史可查,但**没有取消归档的回路**。
+        `reason` 必填:三个月后只有它解释得了这些卡为什么没做。"""
+        result = await invoke("abandon_plan", workitem_ref, reason, caller_ref(principal))
+        return result if result.get("ok") is False else {"ok": True, **result}
+
     @expose("workitem_accept")
     async def workitem_accept(workitem_ref: str, artifact_index_ref: str,
                               expected_revision: int,

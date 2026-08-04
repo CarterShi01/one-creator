@@ -19,13 +19,19 @@
 
 | 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
 |---|---|---|---|---|
-| `/work [n] [project]` | 执行 | 过程 | 领我被派的卡(bridge 已代持)→ 按 assignee 起收窄 subagent 干 → 自陈回写;真干不下去才 blocked | `work_next`/`work_context`/`work_signal`/`work_alive`/`work_report` |
-| `/team [目标\|role\|equip <任务>\|discuss <议题>]` | 规划+装备+议事 | 过程 | 默认(无子)= 套原生 decompose prompt 拆任务/路由(dry-run)→ 反复改 → **显式点头**才落卡;或进子角色递归。`equip` 子 = JIT 装 skill/tool(顶层 `/equip` 已并入);`discuss` 子 = council 议事 | `team_surface`/`team_roster`/`team_commit`(**手面也有**,ADR 0089)· `team_discuss`(座舱面 :8932) |
+| `/work [n] [project] \| new \| items \| plan` | 执行 | 过程 | 领我被派的卡(bridge 已代持,**跨板**:项目板 + 各活自己的 `wi_*` 板)→ 按 assignee 起收窄 subagent 干 → 自陈回写;真干不下去才 blocked。另有 `new`(建 WorkItem)/ `items`(看业务项)/ `plan`(拆卡落板) | `work_next`/`work_context`/`work_signal`/`work_alive`/`work_report` · `workitem_create`/`get`/`list`/`accept` · `team_commit` · `kanban_cancel`/`comment` |
+| `/team [<问题>\|discuss <议题>\|enable <资源…>\|disable <资源…>]` | 团队(咨询+议事+配队) | 过程 | 默认(无子)= **只读咨询**:读 roster 回答"谁来干 / 团队结构 / 缺不缺角色",**含"这项目该装什么 skill/mcp"的装备推荐**;`enable`/`disable` 配本项目 squad;`discuss` 召集议事 | `team_surface`/`team_roster`/`team_resources`(手面也有,ADR 0041)· `squad_get`/`squad_set` · `team_discuss`(座舱面 :8932) |
 | `/learn <结论> [role]` | 回流 | 过程 | 把"会改变未来跨任务决策"的高价值学习回流进可移植项目记忆 + 排周回放(只上浮高价值) | `learn_deposit` |
 | `/brain [section]` | 理解 | 参考 | 给操作的人讲全局心智模型 + 脑能干啥 + 怎么交互(8 节:model/flow/tools/persona/memory/notebook/adr/team);**只解释不做事** | (不调用;读活 tools/list + 真相源文档) |
 
 > **谁触发 = 选 command 还是 skill 的判据**:command 是**人**决定何时敲(prompt 只在敲时进上下文);skill 是**模型**按 description 自动加载。
 > 四个都是**人触发**才成立的(我要做活 / 我要规划 / 我要回流 / 我要理解);模型自己冷启动要懂系统,那是 session-start hook 注入的事,不是命令。
+
+> **两处已迁走的去向**(本表曾经陈了一版,**写清去哪了,不只删**):
+> · **拆卡**从 `/team` 默认迁到 **`/work plan`** —— 看板与卡整体归 `/work`(`team.md` frontmatter 已声明),
+>   `/team` 只留"队伍"这一根轴。
+> · **`equip` 子命令已取消**,并入 **`/team <问题>` 的默认咨询**(装备推荐是"回答关于团队的问题"的一种,
+>   不值一个子命令);讲解性的"装备是什么"在 **`/brain equip`** 那一节。顶层 `/equip` 更早已并入。
 
 ## per-hand 物化(一份源 → N 只手)
 

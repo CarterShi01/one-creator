@@ -91,6 +91,12 @@ def selftest():
             if must not in s:
                 errs.append(f"契约 #1:{role} 手面缺 {must}")
         for forbidden in ("team_discuss", "kanban_complete", "memory_write",
+                  # 改依赖边 = 改执行计划(ADR 0083 §3);claim 抢 dispatcher 的 run;
+                  # sweep 是家务。这三类**不是撤销**,对称性判据不覆盖它们。
+                  "kanban_claim", "kanban_sweep", "kanban_block",
+                  "kanban_unblock", "kanban_reassign", "kanban_priority",
+                  # WorkItem 的范围变更与杀活:与"给做完的活盖章"不是一档风险(ADR 0084 原判)。
+                  "workitem_update", "workitem_cancel",
                   "record_append", "record_list",
                   # cron 写面:定时、无人在环触发的 agent 指令。手面绝不该碰。
                   "cron_create", "cron_update", "cron_run_now",
@@ -106,8 +112,13 @@ def selftest():
         #   删掉一条负断言而不补正断言,等于这个位置从此没人守。补一条正的,
         #   并把接替它的负断言(`team_discuss`)留在上面的黑名单里 ——
         #   一进一出成对出现,才看得出这是一次判过的放开,不是一次遗漏。
-        if "team_commit" not in s:
-            errs.append(f"ADR 0089:{role} 手面缺 team_commit(规划权未放开 = wire 上注册不出来)")
+        # ★ 非顺利路径 W1:`kanban_cancel`/`kanban_comment`/`workitem_accept` 同理进手面,
+        #   判据是**创建/撤销对称**(你能创建的就该能作废)+ accept 的四道结构性前置。
+        #   同样一进一出:黑名单里补上 `kanban_complete` 之外的其余改图动作。
+        for must_have in ("team_commit", "kanban_cancel", "kanban_comment",
+                          "workitem_accept", "workitem_abandon"):
+            if must_have not in s:
+                errs.append(f"{role} 手面缺 {must_have}(面没放开 = wire 上注册不出来)")
     # 2) cockpit + 授权 principal = COCKPIT_SURFACE
     if surface_for("founder", "cockpit") != COCKPIT_SURFACE:
         errs.append("founder+cockpit != COCKPIT_SURFACE")

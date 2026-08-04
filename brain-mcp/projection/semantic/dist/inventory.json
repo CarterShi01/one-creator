@@ -1,7 +1,7 @@
 {
   "cockpit_revision": "sha256:31784fa5a0dd852817a6d15678cb57edcd2fa9250fbaa9eff90cd3331e956110",
   "counts": {
-    "brain_tools": 77,
+    "brain_tools": 78,
     "cockpit_nav_keys": 12,
     "commands": 4,
     "current_design": 50,
@@ -81,6 +81,7 @@
       "work_next",
       "work_report",
       "work_signal",
+      "workitem_abandon",
       "workitem_accept",
       "workitem_cancel",
       "workitem_create",
@@ -236,5 +237,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:974530cff39a21005fa83a48c778f02dbca55cab1b3bbf897ca167e5dcce469e"
+  "source_revision": "sha256:a12924acf2c68f2a2260db352373041c6b8542dcd3ccc88b22903f1bb1960be3"
 }
