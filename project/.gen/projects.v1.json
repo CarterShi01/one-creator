@@ -45,6 +45,18 @@
       "division": "knowledge"
     },
     {
+      "slug": "oc-e2e-demo",
+      "board": "oc-e2e-demo",
+      "title": "OC E2E Demo",
+      "category": "lab",
+      "area": "amplifier",
+      "description": "one-creator 端到端验证用的一次性夹具项目 —— 安全可变、可重置,专门承载 OC/CC/e2e 的落卡、领卡、bridge、memory 与 demo bug 修复旅程。它不是对外产品,而是放大器(OC)自身 的验收沙箱:新的控制面/执行面行为先在这里被证明,再谈别的项目。",
+      "exposure": "private",
+      "goals": [],
+      "members": [],
+      "division": "engineering"
+    },
+    {
       "slug": "one-creator",
       "board": "one-creator",
       "title": "One-Creator",

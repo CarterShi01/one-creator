@@ -243,26 +243,29 @@ tc_CC18() {
   if [ "${running:-0}" -ge 2 ] 2>/dev/null; then case_skip "running 占满 max_in_progress=2 槽,先清陈年卡"; return; fi
   local out; out="$(mcp_orch team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC18 det-vanjing\",\"subtasks\":[{\"title\":\"CC18 deterministic vanjing probe\",\"assignee\":\"dev\"}]}" 2>&1)"
   if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
-  local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  local cid bd
+  cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  bd="$(printf '%s' "$out" | jval "d.get('board') or ''")"
+  [ -n "$bd" ] || bd="$BOARD"
   [ -n "$cid" ] || { case_fail "team_commit 未落卡"; return; }
   sleep 70   # dispatcher(60s)促 ready + 起 bridge 占位持卡
   # 模拟手:从 work_next 取本卡的 run_id
   local rid; rid="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" | python3 -c "import sys,json
 try:
- d=json.load(sys.stdin); cs=d.get('cards',d.get('awaiting',d.get('tasks',[])))
+ d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or []) + (d.get('leased',[]) or [])
  print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid'), ''))
 except Exception: pass" 2>/dev/null)"
-  if [ -z "$rid" ] || [ "$rid" = "None" ]; then _cc_cleanup "$out"; case_fail "bridge 未持卡/work_next 无 run_id(卡状态:$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" | jval "d.get('status','?')"))"; return; fi
+  if [ -z "$rid" ] || [ "$rid" = "None" ]; then _cc_cleanup "$out"; case_fail "bridge 未持卡/work_next 无 run_id(卡状态:$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$bd\"}" | jval "d.get('status','?')"))"; return; fi
   # 模拟手:work_signal done(带 run_id 守卫)→ bridge 读 signal 并原生 complete。
   # ⚠️ 必须显式带 board:work_signal 是 project-scoped,不带 board/project 时 P.resolve 会去问
   # 客户端 roots,而 mcp_call.py 不报 roots → P.resolve 死等 roots/list = "signal hang" 的真根因
   # (真 CC 手报 roots 故不中招;见 report #7)。所有 CC18 调用都带 board,work_signal 也必须带。
-  mcp_orch work_signal "{\"task_id\":\"$cid\",\"run_id\":$rid,\"sig\":\"done\",\"result\":\"e2e CC18 det\",\"board\":\"$BOARD\"}" >/dev/null 2>&1
+  mcp_orch work_signal "{\"task_id\":\"$cid\",\"run_id\":$rid,\"sig\":\"done\",\"result\":\"e2e CC18 det\",\"board\":\"$bd\"}" >/dev/null 2>&1
   # 轮询等 bridge tick:decouple 后读 signal 每 5s(OC_BRIDGE_SIGNAL_POLL_SECONDS),signal→done ≈5s;
   # 仍给到 165s 窗口兜底(若 deploy 未带 decouple 则回落到 ≤120s)。
   local st=""; for i in $(seq 1 11); do
     sleep 15
-    st="$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$BOARD\"}" | jval "d.get('status','?')")"
+    st="$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$bd\"}" | jval "d.get('status','?')")"
     [ "$st" = "done" ] && break
   done
   # 始终清理:triage 根本身也被 bridge 代持(running),pass 也必须清,否则每跑一次漏一张

@@ -222,7 +222,11 @@ async def resolve(ctx=None, *, project=None, board=None, exists_check=None):
     列出现有 board,提示用 .oc/project / 显式 project= 对齐。**显式传 project= 视为用户
     断言意图(允许首次创建),不拦。** exists_check 可注入(测试)。"""
     check = exists_check or _board_exists
-    explicit = project or board
+    # `board` 是比 `project` 更细的落点(例如一活一板后的 `wi_*`)。
+    # 当两者同时传入时必须优先吃 `board`,否则 `work_next` 回传了卡自己的
+    # board 之后,调用方再把 `project=<项目板>` 一并带回 `work_context/work_signal`
+    # 会被这里静默改回项目板,最终在错板上查卡→ `unknown task`。
+    explicit = board or project
     if explicit:
         s = normalize(explicit)
         if s:

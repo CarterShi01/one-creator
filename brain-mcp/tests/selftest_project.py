@@ -127,6 +127,9 @@ async def main():
           str(r1))
     r2 = await P.resolve(None, board="baz")
     check("resolve: 显式 board 也认", r2.get("board") == "baz", str(r2))
+    r2b = await P.resolve(None, project="oc-e2e-demo", board="wi_demo_1")
+    check("resolve: project+board 同传时优先更细的 board",
+          r2b.get("board") == "wi_demo_1" and r2b.get("via") == "explicit", str(r2b))
     ctx = _Ctx([_Root("file://" + repo, "My Proj")])
     # 注入 exists_check=True 测纯 roots 解析:resolve() 现在(234e742 对齐护栏)默认用真实
     # _board_exists,会让本 offline 测试依赖线上看板("my-proj" 非真 board → 误报)。
