@@ -144,7 +144,7 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 **实际部署的 Gateway 还会发另一组名字**:
 `message.delta` · `reasoning.available` · `run.completed` · `run.failed` ·
-`run.cancelled` / `run.canceled` · `message.raw`。
+`run.cancelled` / `run.canceled` · `message.raw` · `tool.completed`。
 
 两组**都在** `brain-mcp/native/gateway/gateway_events.py::KNOWN_TYPES` 里。
 这不是"发明第二套词汇" —— **闭集必须装下实际会出现的全部值**,否则合法事件被判成未知。

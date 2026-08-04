@@ -2,7 +2,7 @@
 doc: design
 title: "控制面 — Brain MCP 能力面 · WorkItem 业务入口 · Hermes 执行单写者"
 status: current
-summary: "Brain MCP 按 principal×role 暴露三种能力面（15/66/36 个工具，真相源 gate/persona.py）；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority"
+summary: "Brain MCP 按 principal×role 暴露三种能力面（15/77/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority"
 adrs: ["0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088"]
 last_reconciled: "2026-08-04"
 ---
@@ -28,8 +28,12 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 | 实例 | role / 端口 | 常量 | 工具数 | 能力 |
 |---|---|---|---|---|
 | `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | **15** | 窄执行 `work_*`、`learn_deposit`、`recall_*`、只读团队三件、WorkItem intake 三件；无整板写权 |
-| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **66** | 手面 ∪ 座舱专属：WorkItem 全套、声明写、`context_read`、Records、团队编排、cron 读写、座舱原语 |
-| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **36** | 公网 Panel 进程能调到的全集：声明写、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + 2 读）、`memory_write`、`notebook_capture`、cron 只读四件、会话五件、`agent_run_*` 七件 |
+| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | **77** | 手面 ∪ 座舱专属：WorkItem 全套、声明写、`context_read`、Records、团队编排、cron 读写、账号 `user_*` 与自助准入 `hand_*`、座舱原语 |
+| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | **43** | 公网 Panel 进程能调到的全集：声明写、`record_append`、WorkItem create/get/list/accept、Board 九件（7 写 + 2 读）、`memory_write`、`notebook_capture`、cron 只读四件、会话五件、`agent_run_*` 七件、登录与自助准入所需的 `user_*`/`hand_*` 七件 |
+
+`hand_*` 是**用户给自己机器签发准入 token** —— 明文只在签发返回值里出现一次,之后不可复现;
+它给的是"已有身份的一把新钥匙",不扩权。`user_invite`/`user_list`/`user_status`/`user_revoke_sessions`
+这类开户与管理动作**不进公网 Panel 面**。
 
 > **`PANEL_SURFACE` 回答的是"一个被攻陷的公网 panel 进程最多能调到什么"** = panel 的**爆炸半径**。
 > 座舱侧不跑模型，所以它下面没有第二层更窄的模型工具面。
@@ -44,6 +48,9 @@ Panel 先按 principal 裁剪 snapshot，Brain 再做最终 authority 校验。
 
 - 结构写：Hermes decomposition / Workflow template 只写原生 Card + `task_links`。
 - 手执行：`work_next/context/signal/alive/report`，bridge 透传 run id 到原生完成/阻塞。
+  `work_next` 按 owner 过滤**派发**——别人的卡既不进 awaiting 也不进 leased，在那只手的 API 面上
+  根本不存在；抢单因此靠"不下发"消除，不靠锁。租约降为同一用户多机防重复，异常时**一张不派**
+  （方向与单用户时期相反，见 [`tenancy.md`](tenancy.md) §5，勿当 bug 修回去）。
 - 人操作：Cockpit Card 抽屉放行 **7 件写动作** —— comment / complete / block / cancel /
   unblock / reassign / priority；complete 与 block 必带 `expected_run_id`，`stale:true` 禁止自动重试。
   闭集由 `persona.py::BOARD_WRITES` 生成到 cockpit 契约，不在两处各写一遍。
@@ -58,6 +65,9 @@ Panel 先按 principal 裁剪 snapshot，Brain 再做最终 authority 校验。
 快照恒 metadata-only。Memory/runlog/repo/Artifact 正文经 `context_read` 按接收者、Project exposure 和
 整轮 byte budget 读取；Card body/comments 只经 `kanban_card` 按需读取，Panel 不缓存、不落盘。
 
+**快照缓存按 principal 分键**（私域与 Panel 两处都是）。不分键的缓存会让 A 先请求、B 在 TTL 内
+拿到 A 的那一份——这不是权限判断出错，是缓存把已经判对的结果发给了错的人。
+
 ## 5. 不变量
 
 1. 本地 Task/DAG/Run 只有 Hermes 一份 authority。
@@ -66,6 +76,8 @@ Panel 先按 principal 裁剪 snapshot，Brain 再做最终 authority 校验。
 4. run-id 守卫拒绝取消/改派后的迟到写入；stale 不重试。
 5. Brain MCP 不规划；Agent 负责推理，协议层只校验、路由、持久化与投影。
 6. 正文不进快照和 Records。
+7. 能力面决定"有哪些工具"，数据面决定"捞得到谁的东西"——隔离的承重墙是后者。
+   任何按 principal 判出来的结果，其缓存键必须含 principal。
 
 历史 Brain Task Store、A2A Task Plane、Task backend provider 与伪 Agent capability 已在 ADR 0081
 W6 中删除。未来真实远端 A2A authority 只增加 agentgateway 后的薄 lane adapter。

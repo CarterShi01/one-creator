@@ -1,8 +1,8 @@
 ---
 doc: design
-title: "brain-mcp/ 顶层目录设计 — 一根横轴七个桶 · 两个面两种分辨率 · 一个反腐层"
+title: "brain-mcp/ 顶层目录设计 — 一根横轴八个桶 · 两个面两种分辨率 · 一个反腐层"
 status: current
-summary: "brain-mcp 是第一方 MCP 服务层的模块骨架:gate/intent/projection/native/serve/bridge/registry 七个桶按『前门→意图→原生』一根横轴切;intent/ 给 agent、projection/ 给人是同一份真相的两种分辨率;native/hermes_native.py 是 kanban_db 的唯一 import 站点;同一份代码经 surface_for(principal,role) 起三个宽窄不同的实例"
+summary: "brain-mcp 是第一方 MCP 服务层的模块骨架:gate/intent/projection/native/serve/bridge/registry/tenancy 八个桶按『前门→意图→原生』一根横轴切;intent/ 给 agent、projection/ 给人是同一份真相的两种分辨率;native/hermes_native.py 是 kanban_db 的唯一 import 站点;同一份代码经 surface_for(principal,role) 起三个宽窄不同的实例,数据隔离另由 tenancy/ 在工具内部按 owner 过滤"
 canon: brain-mcp-layout
 adrs: ["0004", "0009", "0010", "0011", "0021", "0034", "0055", "0072", "0079", "0080", "0088"]
 last_reconciled: "2026-08-04"
@@ -30,7 +30,7 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 **不规划**是第三条的推论:brain-mcp 不做目标拆解、不做路由决策。推理归 agent,协议层只负责让它
 拿到对的东西、写回对的地方。
 
-## 2. 一根横轴 × 七个桶
+## 2. 一根横轴 × 八个桶
 
 顶层按**架构语义**切,不按层号切 —— 目录名直接说出它在系统里的位置:
 
@@ -40,7 +40,8 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
                         │          └─ projection/   同一批真相的人面读模型
                         ├─ serve/       HTTP 传输壳,零业务
                         ├─ bridge/      脑侧异步桥,不经 MCP
-                        └─ registry/    项目身份解析
+                        ├─ registry/    项目身份解析
+                        └─ tenancy/     用户维度:账号、归属、家的解析
 ```
 
 | 桶 | 位置 | 装什么 | 入口文件 |
@@ -52,10 +53,14 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 | `serve/` | **HTTP 传输** | 不占 MCP 工具面的只读路由:座舱快照 · 准入清单 · 分发包 | `cockpit_routes.py` · `admission_routes.py` · `bundle_routes.py` |
 | `bridge/` | **脑侧异步桥** | 按方向切:`dispatch/` 出向派卡 · `sourcing/` 入向回流 · `housekeeping/` 家务 | `dispatch/bridge.py` · `sourcing/reflux.py` |
 | `registry/` | **项目身份** | roots→slug 解析、项目注册表、可达性与记录清扫 | `project.py` · `projects_registry.py` |
+| `tenancy/` | **用户维度** | 账号权威、归属旁表、按 principal 解析"这次读写谁的家" | `users_store.py` · `ownership.py` · `home.py` |
 
 **为什么是桶不是层**:`bridge/` 与 `registry/` 根本不在请求路径上 —— bridge 是脑侧自己跑的进程
 (cron / dispatcher 直调,不经 MCP),registry 是被各层横向调用的解析器。给它们编层号只会编出假的
 依赖关系。**桶按「它做什么」命名,不按「它离用户几跳」编号。**
+
+`tenancy/` 同理:它不是请求路径上的一站,是**被各层横向查询的一根轴** ——
+`gate/` 问它"这是谁",`intent/` 的每个工具问它"这条记录归谁",`native/` 问它"该读哪个家"。
 
 同一条纪律也管命名:**目录名绑「它做什么」,不绑「它怎么传输」。** 绑传输方式的名字,传输一换就成化石。
 
@@ -116,13 +121,17 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 `gate/surface.py::surface_for(principal, role)` 是工具集合的唯一真相源;`server.py` 是**瘦装配器**,
 自身不实现任何工具,只按清单条件注册。
 
-| 实例 | role / 端口 | 面 | 给谁 |
-|---|---|---|---|
-| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | 打工手:窄执行 + 回流 + 只读团队 + WorkItem intake |
-| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | 创始人座舱:手面 ∪ 声明写 / Records / 团队编排 / 座舱原语 |
-| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | 公网 panel 进程 |
+| 实例 | role / 端口 | 面 | 工具数 | 给谁 |
+|---|---|---|---|---|
+| `brain-mcp` | worker / `:8930` | `HAND_SURFACE` | 15 | 打工手:窄执行 + 回流 + 只读团队 + WorkItem intake |
+| `brain-mcp-orchestrator` | cockpit / `:8932` | `COCKPIT_SURFACE` | 77 | 创始人座舱:手面 ∪ 声明写 / Records / 团队编排 / 账号与席位 / 座舱原语 |
+| `brain-mcp-cockpit-bot` | cockpit-bot / `:8933` | `PANEL_SURFACE` | 43 | 公网 panel 进程 |
 
 **授权失败一律收窄,不放宽**:未授权 principal 要 cockpit 面 → 降为手面;要 cockpit-bot 面 → 得到空面。
+
+**能力面只管"你有哪些工具",不管"这些工具能捞到谁的东西"。** 后者是数据面,
+由 `tenancy/` 在每个工具内部按 owner 过滤 —— 工具注册是进程级的,做不到按连接发不同的面,
+所以隔离的承重墙在数据面而不在能力面。这条让整个多用户改造零上游依赖,详见 [`tenancy.md`](tenancy.md)。
 
 `PANEL_SURFACE` 回答的问题是「**一个被攻陷的公网 panel 进程最多能调到什么**」—— 它是 panel 的
 **爆炸半径**,不是某个模型的工具面。座舱侧没有第二层更窄的模型工具面,因为座舱侧不跑模型。
@@ -145,6 +154,7 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 | 想知道 | 去哪 |
 |---|---|
 | authority 边界、工具语义、写路径 | [`control-plane.md`](control-plane.md) |
+| 用户维度:归属、隔离、平台层 | [`tenancy.md`](tenancy.md) |
 | WorkItem / Card / Run 的执行语义 | [`workitem-execution.md`](workitem-execution.md) |
 | Context 正文怎么读、谁能读多少 | [`context-plane.md`](context-plane.md) |
 | 语义卡怎么编译、投给谁 | [`semantic-handbook.md`](semantic-handbook.md) |
