@@ -80,7 +80,7 @@ last_reconciled: "2026-06-18"
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面 | 0020 · 0019 · 0004 · 0081 |
 | [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 · 0089 |
-| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面（16/77/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占 | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 · 0089 |
+| [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面（20/78/43 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占 | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 · 0089 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
 | [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 · 0089 |
 | [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
