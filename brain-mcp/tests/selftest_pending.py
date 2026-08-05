@@ -113,6 +113,43 @@ def main():
     check("pick_option 取不到就是 None(不兜底)",
           P.pick_option(req, "nope") is None and P.pick_option(req, "allow_once") is not None)
 
+    # ── ⑤ 恢复层:适配器注册表 + 陈旧过滤(work_api 的两处纯逻辑)────────────────
+    # `work_api` 顶层 import 了 fastmcp 的 Context(只做类型注解用)。本测试要保持
+    # **纯离线**(裸 host 也能跑),所以把它打桩掉 —— 打的是"缺依赖"这一件事,
+    # 不是被测逻辑本身。
+    import asyncio
+    import types
+    if "mcp" not in sys.modules:
+        stub = types.ModuleType("mcp")
+        server = types.ModuleType("mcp.server")
+        fastmcp = types.ModuleType("mcp.server.fastmcp")
+        fastmcp.Context = object
+        fastmcp.FastMCP = object
+        server.fastmcp = fastmcp
+        stub.server = server
+        sys.modules.update({"mcp": stub, "mcp.server": server, "mcp.server.fastmcp": fastmcp})
+    import work_api as W
+
+    check("resume 适配器按 source 注册(加执行体 = 加一行,不动 work_respond)",
+          "acp" in W.RESUME_ADAPTERS, sorted(W.RESUME_ADAPTERS))
+
+    async def _probe(src):
+        return await W._resume(None, {"source": src}, None, None)
+
+    cold = asyncio.run(_probe("newthing-not-registered"))
+    check("未注册的 source → 冷恢复(不报错、不静默漏掉分支)",
+          cold["ok"] is True and cold["attempted"] is False
+          and "cold-resume" in cold["reason"], cold)
+    hand = asyncio.run(_probe("hand"))
+    check("人驱动的手也走冷恢复(答复经卡上下文送达)", hand["ok"] is True, hand)
+
+    check("run 换了 → 陈旧,不诈尸", W.is_stale_request({"run_id": 7}, 9) is True)
+    check("run 相同 → 有效", W.is_stale_request({"run_id": 7}, 7) is False)
+    check("run_id 类型不一致也按值比(int/str)", W.is_stale_request({"run_id": "7"}, 7) is False)
+    check("任一为 None → 不判陈旧(宁可多显示,不静默吞掉真在等人的)",
+          W.is_stale_request({"run_id": None}, 9) is False
+          and W.is_stale_request({"run_id": 7}, None) is False)
+
     bad = results.count(False)
     print(f"\nselftest_pending: {results.count(True)} 过 · {bad} 败")
     return 1 if bad else 0

@@ -68,20 +68,30 @@ def _event_summary(item):
     return kind
 
 
-async def _relay_to_acp(io, req, option, text):
-    """`source=acp` 的待人项:若 live run 还在,把答复 respond 回 Gateway 让它接着跑。
+# ── 恢复层(把「事实」缝回「执行体」)──────────────────────────────────────────
+#
+# **恢复有两种,分开看才不会把能力当成事实:**
+#
+#   · 热恢复 —— live session 还在 → respond 回去,agent 从断点继续。**尽力而为,经常失败。**
+#   · 冷恢复 —— session 没了 → 下次执行体领这张卡时,答复**作为 comment 已经在
+#     `build_worker_context` 里**(vendor `kanban_db.py:215`,最近 30 条)。**这条是免费的**,
+#     是拿 Kanban 当载体捡到的红利,不是设计出来的。
+#
+# 所以热恢复失败**从来不是错误** —— 冷恢复恒定兜底。返回值只是把发生了什么如实说出来,
+# 静默降级会让人以为 agent 还在跑。
+#
+# ★ 按 `source` 注册,不写死任何一种执行体:**加一个新执行体 = 加一个函数 + 一行注册**,
+#   `work_respond` 一个字不用改。改造前这里叫 `_relay_to_acp`,名字和结构都写死了 ACP ——
+#   那正是「未来可扩展性」这条上唯一没过的检验。
 
-    **永不抛。** 三条理由:① 答复本身已经是 Kanban 上的真相,relay 只是"顺带让原 run 继续";
-    ② Gateway 不可达是常态(runner 那台机器可能已经关了),不该让人的一次点击失败;
-    ③ relay 失败时 runner 之后可以基于 Kanban 里的答复做 durable resume。
-    返回值把发生了什么如实说出来 —— 静默降级会让人以为 agent 还在跑。
-    """
+async def _resume_acp(io, req, option, text):
+    """Hermes/ACP live run:respond 回 Gateway。"""
     out = {"attempted": True, "ok": False, "reason": None}
     resume = req.get("resume") if isinstance(req.get("resume"), dict) else {}
     run_id = str(resume.get("gateway_run_id") or "")
     target = str(resume.get("request_id") or req.get("request_id") or "")
     if not run_id or not target:
-        out["reason"] = "no-resume-handle"      # 手提的项本来就没有,这不是错误
+        out["reason"] = "no-resume-handle"
         return out
     try:
         import gateway_client                   # noqa: PLC0415 — 惰性:没配 Gateway 也要能跑
@@ -101,9 +111,48 @@ async def _relay_to_acp(io, req, option, text):
         else:
             await io(gateway_client.respond_clarify, run_id, target, text or "")
         out["ok"] = True
-    except Exception as error:  # noqa: BLE001 —— 见 docstring:relay 永不拖垮答复
+    except Exception as error:  # noqa: BLE001 —— 见上:热恢复失败不是错误
         out["reason"] = "%s: %s" % (type(error).__name__, error)
     return out
+
+
+async def _resume_cold(io, req, option, text):
+    """没有热通道的执行体(人驱动的 CC/Codex 手,以及所有未注册的 source)。
+
+    **什么都不用做** —— 答复已经落成 comment,下一次 `work_context` 天然带上。
+    显式写出来是为了让"这条路径是有意为之"可见,而不是看起来像漏了一个分支。
+    """
+    return {"attempted": False, "ok": True, "reason": "cold-resume-via-card-context"}
+
+
+RESUME_ADAPTERS = {"acp": _resume_acp}
+
+
+async def _resume(io, req, option, text):
+    return await RESUME_ADAPTERS.get(str(req.get("source") or ""), _resume_cold)(
+        io, req, option, text)
+
+
+def is_stale_request(item, live_run):
+    """这条待人项是不是**陈旧**的(属于一次已被取代的 run)?
+
+    ## 它修的洞
+
+    有人在 hermes-webui 里直接 unblock 一张带未答待人项的卡时,**不会**留下 RESOLVED 评论
+    —— 那条问题于是永远"未答"。等这张卡将来因为**别的原因**再 blocked,
+    它会**诈尸重现**,让人看到一个早就过时的问题然后照着它做判断。
+
+    ## 判据用 run_id,不新建任何状态
+
+    换了 run = 这张卡被重新派过了 = 旧那次交互的问题已经无意义。
+    `run_id` 是 Kanban 现成的原语(ADR 0010 的 run 作用域),所以这条过滤是**免费**的。
+
+    两边任一为 None 就**不判陈旧**(判不出来时宁可多显示一条,也不要静默吞掉一条真的在等人的)。
+    """
+    mine, live = item.get("run_id"), live_run
+    if mine is None or live is None:
+        return False
+    return str(mine) != str(live)
 
 
 async def scope_visible(io, ctx, project, board, tool):
@@ -349,7 +398,12 @@ def register(mcp, *, io, persona=None):
             for card in await io(K.blocked_cards, board=board_name):
                 comments = await io(K.comments_of, card.get("id"), board=board_name)
                 found, _resolved = PENDING.parse(comments)
+                # 这张卡当前那次 run 的 id。用它把**陈旧待人项**滤掉,见下。
+                obs = await io(K.card_observation, card.get("id"), board=board_name)
+                live_run = (obs.get("card") or {}).get("current_run_id") if isinstance(obs, dict) else None
                 for item in found:
+                    if is_stale_request(item, live_run):   # 判据与理由见该函数 docstring
+                        continue
                     item = dict(item)
                     item["board"] = board_name          # 以实际所在板为准,不信正文里的
                     item["card"] = card.get("id")
@@ -400,9 +454,7 @@ def register(mcp, *, io, persona=None):
                     "kind": req.get("kind"), "options": req.get("options")}
         option = PENDING.pick_option(req, option_id) if option_id else None
 
-        relay = {"attempted": False}
-        if req.get("source") == "acp":
-            relay = await _relay_to_acp(io, req, option, text)
+        relay = await _resume(io, req, option, text)
 
         who = PC.current_or(None) or "unknown"
         await io(K.comment, task_id,
