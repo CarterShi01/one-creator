@@ -38,7 +38,6 @@ export function ResourceTree({
   activeDomain,
   selectedObject,
   attention,
-  partner,
   onSelectDomain,
   onSelectGroup,
   onSelectObject,
@@ -47,13 +46,13 @@ export function ResourceTree({
   activeDomain: DomainKey | null;
   selectedObject: ResourceObjectRef | null;
   attention: Record<DomainKey, DomainAttention | null>;
-  partner: boolean;
   onSelectDomain: (domain: DomainKey) => void;
   onSelectGroup: (domain: DomainKey, group: string) => void;
   onSelectObject: (ref: ResourceObjectRef) => void;
 }) {
   const [state, setState] = useState<TreeState>(readTreeState);
-  const domains = partner ? DOMAINS.filter((domain) => domain.key === "projects") : DOMAINS;
+  // ADR 0091:资源树不再按身份收窄 —— 隔离在数据侧(私域按 principal 出快照)。
+  const domains = DOMAINS;
 
   const updateState = (next: TreeState) => {
     setState(next);

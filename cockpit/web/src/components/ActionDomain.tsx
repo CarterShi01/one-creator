@@ -58,14 +58,12 @@ const DOMAIN_LABEL: Record<SemanticDomain, string> = {
 export function ActionDomain({
   view,
   selection,
-  partner = false,
   onLaunchProject,
 }: {
   /** 当前视野 —— 只影响排序(亲和视图置顶),不影响可见性。 */
   view: NavKey;
   /** 当前选中对象;作为**白捡的 provenance** 一起落进笔记(三周后你还知道当时在看什么)。 */
   selection?: string;
-  partner?: boolean;
   /** 「新建项目」复用既有创建器 —— 写路已经存在,行动只是给它一个入口。 */
   onLaunchProject?: () => void;
   // 注:`onUiAction` 随 `ActionConversation` 一并移除 —— 本地编排器没了,
@@ -271,7 +269,7 @@ export function ActionDomain({
                   <button
                     type="button"
                     className="oc-btn"
-                    disabled={partner || !onLaunchProject}
+                    disabled={!onLaunchProject}
                     onClick={() => onLaunchProject?.()}
                   >
                     打开创建器

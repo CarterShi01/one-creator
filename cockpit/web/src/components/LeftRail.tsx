@@ -34,7 +34,6 @@ export function LeftRail({
   user,
   loginBypass,
   onLogout,
-  partner = false,
 }: {
   active: NavKey;
   mapKind: DomainKey;
@@ -48,7 +47,6 @@ export function LeftRail({
   user: string | null;
   loginBypass: boolean;
   onLogout: () => void;
-  partner?: boolean;
 }) {
   const activeDomain = active === "map"
     ? mapKind
@@ -98,15 +96,14 @@ export function LeftRail({
         activeDomain={activeDomain}
         selectedObject={selectedObject}
         attention={attention}
-        partner={partner}
         onSelectDomain={onSelectDomain}
         onSelectGroup={onSelectGroup}
         onSelectObject={onSelectObject}
       />
 
-      {!partner && <hr className="oc-rail-sep" />}
+      <hr className="oc-rail-sep" />
 
-      {!partner && <div className="oc-rail-stack">
+      <div className="oc-rail-stack">
         {/* 笔记与接入同区:两者都**永远无异常**,故都不进真相域(见 nav.ts::LORE)。
             笔记在前 —— 它是每天可能翻的先验,接入是一次性路径。 */}
         {LORE.map((g) => (
@@ -127,7 +124,7 @@ export function LeftRail({
             onSelect={() => onSelect(g.key)}
           />
         ))}
-      </div>}
+      </div>
 
       {/* 账户区:推到栏底(窄屏时 .oc-rail 变横条,这块会跟着排到最右) */}
       <div className="oc-rail-foot">
@@ -176,7 +173,7 @@ export function LeftRail({
           label="地图"
           Icon={Map}
           active={active === "map" || DOMAINS.some((domain) => domain.key === active)}
-          onSelect={() => onSelectDomain(partner ? "projects" : mapKind)}
+          onSelect={() => onSelectDomain(mapKind)}
         />
       </div>
     </nav>

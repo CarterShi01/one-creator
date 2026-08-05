@@ -32,7 +32,6 @@ export function CommandPalette({
   snapshot,
   onUiAction,
   onCompose,
-  partner = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -42,7 +41,6 @@ export function CommandPalette({
   onUiAction: (call: UiActionCall) => Promise<UiActionResult>;
   /** 唤起意图撰写器 —— 公网面板唯一被允许的"写"(team/memory 提案)。 */
   onCompose?: () => void;
-  partner?: boolean;
 }) {
   const [q, setQ] = useState("");
 
@@ -92,7 +90,7 @@ export function CommandPalette({
 
   // 目的地索引:频道 + 快照里每个对象 + 每条枚举型筛选(见 `palette.ts`)。
   // **零模型**——导航是确定性的,不该为它付一次模型往返,也不该被配额挡住。
-  const destinations = buildDestinations(snapshot, partner);
+  const destinations = buildDestinations(snapshot);
   const matches = matchDestinations(destinations, q);
 
   return (

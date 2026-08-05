@@ -13,10 +13,17 @@ import { navigateToView, navigateWithParams, patchCurrentParams } from "../url";
 
 export interface UiActionEnvironment {
   snapshot: CockpitSnapshot;
-  partner: boolean;
 }
 
-const PARTNER_VIEWS = new Set<NavKey>(["home", "runs", "workitem", "map", "projects"]);
+/*
+ * ADR 0091:`PARTNER_VIEWS` **已删** —— 已认证用户之间不再有能力差,
+ * 频道不按身份收窄。
+ *
+ * ★ 它的消失顺带修掉一个洞:同一份真相(partner 能进哪些频道)此前活在**四处** ——
+ *   这份闭集、`LeftRail` 的 EDGE 区、`Shell` 的重定向表、`palette.ts` 的频道集 ——
+ *   其中两处漂了,于是 partner 左栏摆着一个点进去必然 403 的「行动」入口,
+ *   而**没有任何东西会因此报错**。四处塌成零处之后,那个洞在结构上不再可能出现。
+ */
 // ★ 闭集已收进 `contract/page-filters.ts`(S2-c)。此前这份表只活在浏览器里,
 //   而 `ui.apply-filter` 的 schema 是自由串 —— 模型能生成任意 key/value,
 //   一路穿过 panel 到这里才被拒:白烧一轮,且失败发生在离原因最远的地方。
@@ -86,7 +93,6 @@ export async function executeUiAction(
     const view = action.params.view;
     if (!(NAV_KEYS as readonly string[]).includes(view)) return failure(action, `未知工作面:${view}`);
     const nav = view as NavKey;
-    if (environment.partner && !PARTNER_VIEWS.has(nav)) return failure(action, "当前身份无权打开该工作面");
     navigateToView(nav);
     await Promise.resolve();
     return currentView() === nav
@@ -96,7 +102,6 @@ export async function executeUiAction(
 
   if (action.id === "ui.apply-filter") {
     const { view, key, value } = action.params;
-    if (environment.partner && !PARTNER_VIEWS.has(view as NavKey)) return failure(action, "当前身份无权筛选该工作面");
     const rule = FILTERS[view]?.[key];
     if (!rule || !rule.test(value)) return failure(action, "筛选字段或值不在页面闭集");
     if (currentSemanticView() !== view) return failure(action, `当前不在 ${view} 工作面`);
@@ -126,7 +131,6 @@ export async function executeUiAction(
 
   const ref = parseResourceObjectRef(action.params.object_ref);
   if (!ref) return failure(action, "对象引用形状非法");
-  if (environment.partner && ref.kind !== "project") return failure(action, "当前身份只可打开授权项目对象");
   if (!exists(environment.snapshot, ref)) return failure(action, "对象不存在或当前身份不可见");
   navigateWithParams({
     v: "map",

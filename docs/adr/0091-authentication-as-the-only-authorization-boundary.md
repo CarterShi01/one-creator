@@ -102,6 +102,29 @@ ADR 0011 的失明是两件事叠在一条里,本 ADR 把它们分开:
 4. **token 生命周期** —— 签发 founder-only(核心机只在创始人手里)、可撤销、≤60s 生效。
    **这是唯一真正的不对称**,也是本 ADR 之后仅剩的特权。
    token 与账密同属一个主体空间:撤 token 连带会话失效(`session_epoch`)。
+
+   ### 4.1 所以 `Principal.kind` **必须留下**(2026-08-05 实施 W3 时补记)
+
+   §2 说要退役座舱侧的 `principal.kind === 'partner'` 分级。**那句话指的是能力分级,
+   不是这个字段本身。** 实施 W3 时才发现两者会被一起读成"把 kind 删干净" ——
+   而 kind 正是 panel 侧判"是不是创始人"的唯一地方,删了它,上面这条唯一的不对称
+   就跟着没了。
+
+   精确边界:
+
+   | 动作 | 处置 |
+   |---|---|
+   | `partner_read_only` / `founder_only` 两类 403 | **删** —— 能力分级 |
+   | `scopeCockpit()` 的裁剪 | **删** —— 数据裁剪已由大脑侧按 principal 出快照(见下) |
+   | `PARTNER_VIEWS` 及其在 LeftRail/Shell/palette 的三处副本 | **删** —— 能力分级 |
+   | `Principal.kind` 字段本身 | **留** —— 仅剩用途:**给 token 签发把门** |
+   | `Principal.projects`(partner 的授权项目列表) | **删** —— 它是数据裁剪的第二份真相,见下 |
+
+   删 `scopeCockpit()` 之所以安全,是因为**大脑侧快照本来就按 principal 裁剪**
+   (`projection/snapshot.py` 收 `principal`,`serve/cockpit_routes.py` 按
+   `(principal, board)` 分键缓存)。panel 那一层是叠在上面的第二层 ——
+   删掉它不是放开数据,是**去掉同一条规则的第二份实现**,与 §2 的主旨一致。
+
 5. **审计** —— 谁在什么时候做了什么,原样保留。
 
 ## 7. 明确不做

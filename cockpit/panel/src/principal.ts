@@ -1,7 +1,4 @@
-import type { CockpitSnapshot, MessageItem, ProjectCard, Ref } from "../../contract/cockpit.js";
-import type { RecordProjection } from "../../contract/receipt.js";
-import type { WorkItemProjection } from "../../contract/work-item.js";
-import { sanitizeBoardGraphs, sanitizeBoards, sanitizeCronJobs } from "./board.js";
+import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import { SLUG_RE } from "../../contract/intent.js";
 import {
   credentialsOk,
@@ -165,109 +162,6 @@ export function issuePrincipalSession(login: PrincipalLogin): string {
   return issueSession(login.session);
 }
 
-const PARTNER_REF_SCHEMES = new Set(["project", "kanban", "records"]);
-
-function refProject(ref: Ref): { project?: string; board?: string } {
-  const project = /^project:\/\/([a-z0-9][a-z0-9-]{0,63})$/.exec(ref.href)?.[1];
-  const board = /^kanban:\/\/([a-z0-9][a-z0-9-]{0,63})\//.exec(ref.href)?.[1];
-  return { project, board };
-}
-
-function refAllowed(ref: Ref, projects: Set<string>, boards: Set<string>): boolean {
-  const { project, board } = refProject(ref);
-  if (project) return projects.has(project);
-  if (board) return boards.has(board);
-  return ref.href.startsWith("records://") && PARTNER_REF_SCHEMES.has("records");
-}
-
-function sanitizeProject(project: ProjectCard): ProjectCard {
-  const {
-    attention: _attention,
-    instances: _instances,
-    memory_ref: _memory,
-    area: _area,
-    goals: _goals,
-    division: _division,
-    ...safe
-  } = project;
-  return safe;
-}
-
-function sanitizeMessage(
-  message: MessageItem,
-  projects: Set<string>,
-  boards: Set<string>,
-): MessageItem | null {
-  const originAllowed = message.origin == null
-    || (message.origin.kind === "project" && projects.has(message.origin.slug));
-  const evidenceAllowed = refAllowed(message.evidence_ref, projects, boards);
-  if (!originAllowed || !evidenceAllowed) return null;
-  return {
-    ...message,
-    action_ref: message.action_ref && refAllowed(message.action_ref, projects, boards)
-      ? message.action_ref
-      : undefined,
-    guide: undefined,
-    actions: undefined,
-  };
-}
-
-function sanitizeRecord(
-  record: RecordProjection,
-  projects: Set<string>,
-  boards: Set<string>,
-): RecordProjection | null {
-  const refs = [...record.targets, ...record.evidence];
-  if (!refs.some((ref) => {
-    const { project, board } = refProject(ref);
-    return (project != null && projects.has(project)) || (board != null && boards.has(board));
-  })) return null;
-  return {
-    ...record,
-    targets: record.targets.filter((ref) => refAllowed(ref, projects, boards)),
-    evidence: record.evidence.filter((ref) => refAllowed(ref, projects, boards)),
-    memory: undefined,
-  };
-}
-
-function sanitizeWorkItem(item: WorkItemProjection, projects: Set<string>): WorkItemProjection | null {
-  const project = /^project:\/\/([a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$/.exec(item.project.href)?.[1];
-  if (project == null || !projects.has(project)) return null;
-  return {
-    ...item,
-    goals: null,
-    labels: undefined,
-    constraints: null,
-    exceptions: [],
-    context: null,
-    context_revision: null,
-    artifact_index: null,
-    coordinator_role: null,
-    required_roles: null,
-    allowed_roles: null,
-    preferred_hands: null,
-    allowed_hands: null,
-    workflow: null,
-    // ★ `board` 刻意**不置空**(与 root_card 相反):它只是这个 partner 本来就
-    //   看得见的那个活的板名,不泄漏任何多余东西;而可见板集合要靠它重建 ——
-    //   置空的话 partner 的看板会被整个滤成"确认为空"。
-    root_card: null,
-    execution_surface: null,
-    // ★ `created_by` 刻意**保留**(2026-08-04,实施计划 W5)。
-    //
-    // 此前置 null。但创始人定的协作语义是「项目可共享,执行严格归个人 ——
-    // 别人只能看不能领」,而"只能看"要成立,得先看得出**这是谁的活**。
-    // 没有归属标记的共享列表比不共享更糟:你分不清哪些该动、哪些不该动。
-    //
-    // 泄漏面:它只暴露一个 user id,而能看到这条活的人本来就与它同项目。
-    // 「不能领」由另一处结构性保证 —— member 的所有 POST 在 server.ts 就 403,
-    // 动作**根本不下发**(与 ADR 0082「危险动作因不在闭集里而结构性不可表达」同款)。
-    created_by: item.created_by,
-    current_roles: null,
-    current_hands: null,
-  };
-}
-
 /**
  * WorkItem 的归属 —— 从 `created_by_ref` 取(它已在 egress 白名单里出境)。
  *
@@ -305,71 +199,28 @@ export function ownedBy(owner: string | null, principal: Principal): boolean {
  * 3. `derived`(projects / areas / goals)按可见项目收窄。
  */
 export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): CockpitSnapshot {
-  if (principal.kind === "founder") return snapshot;
-
-  const configured = new Set(principal.projects);
-  const sharedProjects = snapshot.projects.flatMap((group) => group.projects)
-    .filter((project) => configured.has(project.slug) && project.exposure === "public")
-    .map(sanitizeProject);
-  const groups = sharedProjects.length > 0
-    ? [{ key: "shared", label: "共享项目", projects: sharedProjects }]
-    : [];
-  const projects = new Set(groups.flatMap((group) => group.projects.map((project) => project.slug)));
-  const labels = groups.flatMap((group) => group.projects.map((project) => project.title));
-
   /*
-   * 可见 WorkItem 要先算出来 —— 可见板集合依赖它(ADR 0087 修订)。
+   * ADR 0091:**恒等。** 座舱侧不再按身份裁剪快照。
    *
-   * 板粒度从「一个项目一块」变成「一个 WorkItem 一块」之后,原来的
-   * `project.board ?? project.slug` 只会命中**项目板**,partner 的活各自在
-   * `wi_*` 板上,于是 `sanitizeBoards`/`sanitizeBoardGraphs` 会把一切滤空 ——
-   * 而它们返回的是 `[]`(权威确认为空)而不是 `null`(不可用),
-   * partner 看到的会是「确认没有卡」这句**假话**。
+   * ## 为什么这不是"放开数据"
+   *
+   * 裁剪本来就有两份实现,这里是**第二份**:
+   *   · 第一份在私域 —— `projection/snapshot.py` 收 `principal` 出快照,
+   *     `serve/cockpit_routes.py` 按 `(principal, board)` 分键缓存;
+   *   · 第二份是这里 —— 旧注释自己就写着「**这里是纵深,不是唯一防线**」。
+   *
+   * 0091 用一条横切规则换掉 32 份面闭集,同一条纪律适用于这里:
+   * **同一份真相不留第二份实现**。删掉的是纵深那一层,不是边界本身。
+   *
+   * ## 为什么保留函数与调用点,而不是删干净
+   *
+   * 调用点拿到的 `scoped` 还在做 `boardCardVisible` / `cronJobVisible` 这类
+   * 「这张卡在不在你的快照里」的判断 —— 那些判断**仍然有效**(快照已按 principal 出),
+   * 只是不再需要先裁一遍。保留恒等函数让这次改动只有一处语义变化,可读也可 revert。
+   *
+   * ⚠️ 随之成为死代码的 `sanitizeProject` / `sanitizeWorkItem` 等**本轮不删** ——
+   * 面的塌缩与清单的清理分两步,同 `gate/persona.py` 的处置。
    */
-  const visibleWorkItems = snapshot.workitems
-    ?.map((item) => sanitizeWorkItem(item, projects))
-    .filter((item): item is WorkItemProjection => item !== null) ?? snapshot.workitems;
-
-  const boards = new Set([
-    // ① 项目板:存量 WorkItem 的卡 + 不属于任何活的临时卡都在这儿(混合模式永久存在)
-    ...groups.flatMap((group) => group.projects.map((project) => project.board ?? project.slug)),
-    // ② 这个 partner 看得见的每个活自己的板
-    ...(visibleWorkItems ?? []).map((item) => item.board).filter((b): b is string => b != null),
-  ]);
-
-  return {
-    ...snapshot,
-    sources: Object.fromEntries(Object.entries(snapshot.sources)
-      .filter(([name]) => ["kanban", "boards", "runs", "workitems", "records", "projects", "board_graphs"].includes(name))),
-    focus: {
-      mainline: labels.length === 1 ? labels[0] : labels.length > 1 ? `共享项目 ${labels.length} 个` : "没有已授权项目",
-      weekly: [],
-      notdoing: [],
-    },
-    messages: snapshot.messages
-      .map((message) => sanitizeMessage(message, projects, boards))
-      .filter((message): message is MessageItem => message !== null),
-    runs: snapshot.runs?.filter((run) => run.source.board != null && boards.has(run.source.board)) ?? snapshot.runs,
-    board_graphs: sanitizeBoardGraphs(snapshot.board_graphs, boards),
-    boards_detail: sanitizeBoards(snapshot.boards_detail, boards),
-    cron: sanitizeCronJobs(),
-    workitems: visibleWorkItems,
-    records: snapshot.records?.map((record) => sanitizeRecord(record, projects, boards))
-      .filter((record): record is RecordProjection => record !== null) ?? snapshot.records,
-    areas: [],
-    goals: [],
-    projects: groups,
-    // ★ team / infra 在 `contract/scoping.ts` 里是 `shared` 档 —— 但那说的是
-    //   **不按用户分区**(它们没有 owner,不需要加用户维度),**不是**"人人可见"。
-    //
-    //   分区与可见性是两根**正交**的轴,别混:
-    //     · 分区(本轮的题):这份数据要不要按 user 切成 N 份?team/infra → 不要。
-    //     · 可见性(既有的题):某个 principal 该不该看到它?partner → 不该(既有裁决)。
-    //
-    //   所以这里**保持清空**。曾经想当然地改成 `snapshot.team` 放行,那是把
-    //   「不分区」误读成「不设防」,等于静默放宽一条 smoke 里有断言守着的边界。
-    team: { roles: 0, divisions: [] },
-    infra: [],
-    intents: [],
-  };
+  void principal;
+  return snapshot;
 }

@@ -51,7 +51,12 @@ export function Shell({
   loginBypass: boolean;
   onLogout: () => void;
 }) {
-  const partner = principal.kind === "partner";
+  /*
+   * ADR 0091:座舱侧不再按身份分能力,所以这里原本的 `const partner = …` 没了。
+   * `principal.kind` 本身**仍然保留**(0091 §6.4.1)—— 它的唯一剩余用途是给
+   * **token 签发**把门(那是 0091 之后仅剩的一条不对称),不再决定 UI 摆什么。
+   * 用户之间的隔离在数据侧:私域按 principal 出快照 + 归属行级过滤。
+   */
   const { theme, toggle: toggleTheme } = useTheme();
   const { density, toggle: toggleDensity } = useDensity();
   // 视图存在地址栏里(?v=team),不在组件内存里 —— 可收藏、可分享、后退键不再退出应用
@@ -84,7 +89,7 @@ export function Shell({
   /*
    * 消息 ↔ 工作项的双向指针。**在前端派生**,不让后端多发一个字段:
    * 两条清单已经在同一份快照里,链接是它们的纯函数;而且 web 只看得到
-  * **已被裁剪过**的 messages 与 workitems —— partner 因此只可能连到自己看得见的工作项。
+  * **已被裁剪过**的 messages 与 workitems —— 裁剪由私域按 principal 出快照时完成(ADR 0091)。
    */
   const messageLinks = useMemo(
     () => linkMessagesToWorkItems(
@@ -184,11 +189,6 @@ export function Shell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [setActive]);
 
-  useEffect(() => {
-    if (!partner) return;
-    if (["goals", "team", "infra", "notebook", "onboarding"].includes(active)
-      || (active === "map" && mapKind !== "projects")) setMapKind("projects");
-  }, [active, mapKind, partner, setMapKind]);
 
   // 换频道、或离开看板分辨率,就丢掉抽屉的选中卡。见 `boardCard` 声明处那段 ⚠️ ——
   // Shell 不卸载,不显式清就会在切回来时凭空弹窗(抽屉是 aria-modal,
@@ -262,7 +262,6 @@ export function Shell({
           selectedObject={objectRef}
           user={user}
           loginBypass={loginBypass}
-          partner={partner}
           onLogout={onLogout}
         />
         <main className="oc-main min-w-0 overflow-auto">
@@ -273,8 +272,8 @@ export function Shell({
               keyboard={!paletteOpen && composer === null}
               links={messageLinks}
               onOpenWorkItem={openWorkItemById}
-              onOpenBoardCard={partner ? undefined : (board, cardId) => setBoardCard({ board, cardId })}
-              onNote={partner ? undefined : (m) =>
+              onOpenBoardCard={(board, cardId) => setBoardCard({ board, cardId })}
+              onNote={(m) =>
                 setComposer({
                   target: "memory",
                   slug: m.origin?.slug,
@@ -287,8 +286,7 @@ export function Shell({
             <ActionDomain
               view={active}
               selection={objectParam || selected || areaParam || undefined}
-              partner={partner}
-              onLaunchProject={partner ? undefined : () => setCreateKind("project")}
+                  onLaunchProject={() => setCreateKind("project")}
             />
           )}
           {active === "runs" && (
@@ -300,13 +298,13 @@ export function Shell({
               onOpenBoardCard={(card, board) => setBoardCard({ board, cardId: card.id })}
               records={snapshot.records}
               recordProjects={projectOptions}
-              onRemember={partner ? undefined : (candidate) => setComposer({
+              onRemember={(candidate) => setComposer({
                 target: "memory",
                 slug: candidate.project,
                 title: candidate.title,
                 sourceRef: candidate.sourceRef,
               })}
-              onCreate={partner ? undefined : () => setCreateKind("work-item")}
+              onCreate={() => setCreateKind("work-item")}
               messageCounts={messageLinks.countByWorkItem}
               onOpenMessages={openMessagesForWorkItem}
               me={principal.id}
@@ -316,7 +314,7 @@ export function Shell({
             <WorkItemDetail
               item={selectedWorkItem}
               graphs={snapshot.board_graphs}
-              canWrite={!partner}
+              canWrite
               onChanged={reload}
               onOpenBoard={(id) => setParams(
                 { v: "runs", bv: "board", wib: id, workitem: null, task: null }, { replace: false },
@@ -336,12 +334,12 @@ export function Shell({
               graphs={snapshot.board_graphs}
               onBack={() => setParams({ v: "runs", run: null }, { replace: true })}
               onOpenRun={openRun}
-              canWrite={!partner}
+              canWrite
               onChanged={reload}
             />
           )}
           {active === "cron" && (
-            <CronDomain jobs={snapshot.cron ?? null} canWrite={!partner} onChanged={reload} />
+            <CronDomain jobs={snapshot.cron ?? null} canWrite onChanged={reload} />
           )}
           {(active === "map" || DOMAINS.some((domain) => domain.key === active)) && (
             <MapDomain
@@ -350,9 +348,9 @@ export function Shell({
               objectRef={objectRef}
               onOpenObject={openResourceObject}
               onBackObject={() => setParams({ obj: null }, { replace: true })}
-              sharedProjects={partner}
-              onCreateProject={partner ? undefined : () => setCreateKind("project")}
-              onTeamNote={partner ? undefined : (title) => setComposer({ target: "team", title })}
+              sharedProjects={false}
+              onCreateProject={() => setCreateKind("project")}
+              onTeamNote={(title) => setComposer({ target: "team", title })}
             />
           )}
           {active === "notebook" && <NotebookDomain snapshot={snapshot} />}
@@ -375,13 +373,13 @@ export function Shell({
 
       {/*
         看板卡抽屉 —— 只在运行页挂载:抽屉不是视图位置,离开这个频道它就该消失,
-        否则切回来会凭空弹出一张上次点的卡。写权限与其它两处一致(partner 只读)。
+        否则切回来会凭空弹出一张上次点的卡。写权限与其它两处一致。
       */}
       {active === "runs" && boardCard && (
         <BoardCardDrawer
           board={boardCard.board}
           cardId={boardCard.cardId}
-          canWrite={!partner}
+          canWrite
           onClose={() => setBoardCard(null)}
           onChanged={reload}
         />
@@ -391,22 +389,21 @@ export function Shell({
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         snapshot={snapshot}
-        onUiAction={(call) => executeUiAction(call, { snapshot, partner })}
-        partner={partner}
-        onCompose={partner ? undefined : () => {
+        onUiAction={(call) => executeUiAction(call, { snapshot })}
+        onCompose={() => {
           setPaletteOpen(false);
           setComposer({ target: "memory" });
         }}
       />
 
-      {!partner && <IntentComposer
+      {<IntentComposer
         open={composer !== null}
         draft={composer}
         projects={projectOptions}
         onClose={() => setComposer(null)}
         onRecordWritten={reload}
       />}
-      {!partner && createKind && <CreateComposer
+      {createKind && <CreateComposer
         open
         kind={createKind}
         snapshot={snapshot}

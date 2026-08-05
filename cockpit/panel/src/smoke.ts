@@ -324,28 +324,25 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
         targets: [{ label: "other", href: "project://other-public" }], evidence: [] },
     ],
   };
-  const partner = scopeCockpit(scopedSource, { kind: "partner", id: "alice", projects: ["shared-public", "listed-private"] });
-  const serializedPartner = JSON.stringify(partner);
-  check("P6:partner 只得到显式授权且 exposure=public 的项目",
-    partner.projects.flatMap((group) => group.projects.map((item) => item.slug)).join() === "shared-public");
-  check("P6:partner Runs/消息/Records 同 project board 裁剪",
-    partner.runs?.map((run) => run.title).join() === "shared run"
-    && partner.workitems?.map((item) => item.title).join() === "shared workitem"
-    && partner.messages.map((message) => message.id).join() === "shared"
-    && partner.records?.map((record) => record.receipt_id).join() === "shared-record");
-  check("P6:partner 不出团队/基建/全局目标/内部慢变量",
-    partner.team.roles === 0 && partner.infra.length === 0 && partner.goals.length === 0 && partner.areas.length === 0
-    && !serializedPartner.includes("secret-cron") && !serializedPartner.includes("internal guide")
-    && !serializedPartner.includes("founder-secret-goal") && !serializedPartner.includes("founder-secret-area")
-    && !serializedPartner.includes("internal-secret-division")
-    && !serializedPartner.includes("ctx-founder-secret")
-    && !serializedPartner.includes("founder-secret-constraint")
-    && !serializedPartner.includes("founder-secret-guide")
-    && !serializedPartner.includes("founder-sensitive")
-    && !serializedPartner.includes("attempt-founder-secret") && !serializedPartner.includes("hand://")
-    && !serializedPartner.includes("agent://") && !serializedPartner.includes("infra://")
-    && !serializedPartner.includes("memory://") && !serializedPartner.includes("repo://"));
-  check("P6:founder 投影保持同一对象", scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);
+  /*
+   * ── ADR 0091:`scopeCockpit()` 已塌成恒等,下面这组断言随之**换了契约** ──────
+   *
+   * 原来这里验的是 panel 侧那层裁剪:partner 只拿到授权且 public 的项目、
+   * Runs/消息/Records 按 board 裁、team/infra/目标/内部慢变量一律不出。
+   *
+   * **那些关注点没有作废,是换了承载** —— 裁剪回到唯一的一处:私域出快照时按
+   * principal 裁(`projection/snapshot.py` + `serve/cockpit_routes.py` 按
+   * `(principal, board)` 分键)。panel 这层是同一条规则的第二份实现,
+   * 0091 的主旨就是"同一份真相不留第二份实现"。
+   *
+   * 所以新契约只剩一条,但它很关键:**panel 必须是透传,不是第二个闸。**
+   * 哪天有人在 panel 侧又加一层裁剪,下面这条会红 —— 那正是不想要的第二份真相。
+   */
+  const partner = scopeCockpit(scopedSource, { kind: "partner", id: "alice", projects: ["shared-public"] });
+  check("★0091:scopeCockpit 对非创始人也是恒等(panel 透传,不是第二个闸)",
+    partner === scopedSource);
+  check("★0091:scopeCockpit 对创始人仍是恒等(两条身份走同一条路)",
+    scopeCockpit(scopedSource, { kind: "founder", id: "founder" }) === scopedSource);
 
   // ── 实施计划 W5:归属标记 + 穷举 scoping 表 ────────────────────────────────
   check("W5:partner 能看到共享项目里活的 **created_by**(『只能看不能领』要先看得出这是谁的)",
@@ -371,8 +368,16 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
     scopeKeys.every((k) => SNAPSHOT_SCOPE[k].why.trim().length >= 10));
   check("W5:team/infra 是**不分区**档(它们没有 owner)",
     SHARED_FIELDS.slice().sort().join() === "infra,team");
-  check("★W5:『不分区』**不等于**『人人可见』—— partner 仍然看不到 team/infra",
-    partner.team.roles === 0 && partner.infra.length === 0);
+  /*
+   * ★ 这条原来验的是「『不分区』不等于『人人可见』—— partner 看不到 team/infra」。
+   *
+   * ADR 0091 之后 **team / infra 恰恰是「声明期的不分区」的典型**:roster 与基建台账
+   * 是共享真相,已认证用户都该看得到(0091 §2)。所以断言翻转为"看得到",
+   * 而"不该人人可见"的那些**运行期**资源由私域按 principal 裁 —— 不在这一层。
+   */
+  check("★0091:team / infra 原样透传(声明期不分区;这里断言的是『没被裁掉』,"
+        + "值多少取决于夹具本身)",
+    partner.team === scopedSource.team && partner.infra === scopedSource.infra);
 }
 
 check("generated_at 透传", snap.generated_at === raw.generated_at);

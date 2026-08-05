@@ -781,9 +781,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  if (principal.kind === "partner" && req.method === "POST") {
-    return send(res, 403, { error: "partner_read_only", detail: "合作伙伴当前只可读取授权项目并使用快答" });
-  }
+  /*
+   * ADR 0091:通用 partner 写闸**已删**。
+   *
+   * 「认证是唯一的权限边界:通过 = 全能力」—— 已认证用户之间不再有能力差。
+   * 用户之间的隔离改由**数据**承担:私域按 principal 出快照、按归属过滤行
+   * (`brain-mcp/intent/control/scope.py`),而不是在这里按 kind 拒一整类方法。
+   *
+   * ⚠️ 这道闸此前只挡 POST,所以它从来挡不住 GET —— `/api/notebook/read` 与
+   *   `/api/agent/runs` 各自另立了一道 founder-only。那两道同批删,理由同上。
+   */
 
   // ── 笔记正文按需读(ADR 0090)────────────────────────────────────────────────
   //
@@ -796,9 +803,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   //   读则必须在闸**之后**。笔记是创始人的私人资产,不是协作面。
   //   ⚠️ 在**服务端**拒,不靠前端不给入口 —— UI 藏不是边界。
   if (path === "/api/notebook/read") {
-    if (principal.kind !== "founder") {
-      return send(res, 403, { error: "founder_only", detail: "笔记正文只对创始人开放" });
-    }
+    // ADR 0091:founder-only **已删** —— 笔记是**共享**的知识底座,不按用户分区
+    // (0090 当时的顾虑是「partner 是受限身份」,而 0091 之后不存在受限身份)。
     if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
     const rel = (url.searchParams.get("path") ?? "").trim();
     // 纵深第二道:`notebook_tools.read()` 侧本就有校验,这里不依赖它。
@@ -829,11 +835,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   //
   // ★ **整面 founder-only,partner 连 GET 都不给** —— 它能起一个有 shell 权限的
   //   后台 run;拿到 run_id 就能顺着 approve。上面那道 partner 闸只挡 POST,不够。
-  if (path === "/api/agent/runs" || path.startsWith("/api/agent/runs/")) {
-    if (principal.kind !== "founder") {
-      return send(res, 403, { error: "founder_only", detail: "后台 agent 只对创始人开放" });
-    }
-  }
+  // ADR 0091:agent 中继的 founder-only **已删**。它当初的理由是「能起一个有 shell
+  // 权限的后台 run」—— 而 0091 之后**已认证 = 全能力**,起后台 run 正是全能力的一部分。
+  // 真正的边界回到那道认证门(北京公网机的账密 / token)与数据侧的归属过滤。
 
   if (req.method === "POST" && path === "/api/agent/runs") {
     const checked = acceptAgentStart(await readBody(req), config.input.maxInputChars);

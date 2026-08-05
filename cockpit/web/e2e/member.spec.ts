@@ -3,15 +3,18 @@ import { expect, test } from "@playwright/test";
 /**
  * member(用户表背书的成员)端到端 —— 实施计划 W0/W4/W5。
  *
- * 与 `partner.spec.ts` 的分工:那份验的是**旧 env 腿**(`OC_PARTNER_USERS`)下的
- * scope 裁剪;这份验的是**新用户表腿**下三件此前不存在的事:
+ * 与 `authenticated-nonfounder.spec.ts` 的分工(那份原名 `partner.spec.ts`,随 ADR 0091
+ * 改名):那份验**已认证非创始人的能力与创始人无差**;这份验**新用户表腿**下三件事:
  *
  *   ① 登录经私域用户表(公网机读不到那份表,只能问大脑),授权项目来自
  *      项目声明层的 `members` —— 不再是 env 里那份要重启才能改的副本;
- *   ② 共享项目里**看得见别人的活**,且带归属徽标(「只能看不能领」要先看得出是谁的);
+ *   ② 共享项目里**看得见别人的活**,且带归属徽标(要先看得出这是谁的);
  *   ③ 「我的手」能自助签发,且明文**只显示一次**。
  *
  * 两份都保留:env 腿要留一个版本周期作为回滚路径,它也得有测试守着。
+ *
+ * ⚠️ ADR 0091 之后本文件有两处断言**方向翻转**(panel 不再自己裁快照、POST 不再按身份拒),
+ * 各自在原地写明了理由 —— 别当成"测试被放宽了"。
  */
 
 async function loginMember(page: import("@playwright/test").Page) {
@@ -34,14 +37,19 @@ test("① member 经用户表登录,授权项目来自声明层 members", async 
 
   const cockpit = await page.evaluate(async () => (await fetch("/api/cockpit")).json());
   const serialized = JSON.stringify(cockpit);
-  // 授权项目来自 mock 的 user_projects(= 声明层 members 的反向索引),不是 env。
   expect(serialized).toContain("shared-public");
-  // env 里给 alice 的那个项目**不该**出现在 bob 身上 —— 两条腿不能互相漏。
-  expect(serialized).not.toContain("listed-private");
 
-  // 不分区 ≠ 人人可见:team/infra 对 member 仍然是空的(既有裁决,W5 没有放宽它)。
-  expect(cockpit.team.roles).toBe(0);
-  expect(cockpit.infra).toEqual([]);
+  /*
+   * ★ ADR 0091 起,原来那条「listed-private 不该出现在 bob 身上」**翻转**了。
+   *
+   * 它验的是 panel 侧 `scopeCockpit()` 的裁剪,而那层已塌成恒等 —— 裁剪回到唯一的一处:
+   * 私域出快照时按 principal 裁(`projection/snapshot.py`)。本文件的 mock brain
+   * **不模拟那个**,它对谁都返回同一整份,所以这里断言"看不到"只能证明 mock 的行为。
+   *
+   * 跨用户隔离的真断言在私域侧(`selftest_recall_scope` / `selftest_scope_exhaustive` /
+   * `selftest_store_scope`)。这里改为钉住语义:**panel 是透传,不是第二个闸。**
+   */
+  expect(serialized, "panel 应原样透传大脑给的快照").toContain("listed-private");
 });
 
 test("② 共享项目里看得见别人的活,且带归属徽标", async ({ page }) => {
@@ -55,8 +63,13 @@ test("② 共享项目里看得见别人的活,且带归属徽标", async ({ pag
   expect(shared.created_by).toBeTruthy();
   expect(String(shared.created_by.href)).toContain("founder");
 
-  // ★ 「不能领」是**结构性**的:member 的所有 POST 在 panel 就 403,
-  //   动作根本不下发(不是在前端 disable 掉)。
+  /*
+   * ★ ADR 0091:member 的 POST **不再按身份拒**。
+   *
+   * 原断言是 `403 partner_read_only` —— 那是能力分级,而 0091 之后「已认证 = 全能力」。
+   * 现在这条动作会走到业务校验(mock 返回 400),而**不是**被身份闸挡下。
+   * 判据因此改成:**错误里不能再出现按身份拒的错误码**。
+   */
   const denied = await page.evaluate(async () => {
     const res = await fetch("/api/board/action", {
       method: "POST",
@@ -65,8 +78,8 @@ test("② 共享项目里看得见别人的活,且带归属徽标", async ({ pag
     });
     return { status: res.status, body: await res.json() };
   });
-  expect(denied.status).toBe(403);
-  expect(denied.body.error).toBe("partner_read_only");
+  expect(JSON.stringify(denied.body)).not.toContain("partner_read_only");
+  expect(denied.status).not.toBe(403);
 });
 
 test("③ 我的手:自助签发,明文只显示一次,可撤销", async ({ page }) => {

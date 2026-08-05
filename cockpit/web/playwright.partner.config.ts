@@ -6,7 +6,7 @@ const browser = process.env.CI
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "partner.spec.ts",
+  testMatch: "authenticated-nonfounder.spec.ts",
   fullyParallel: false,
   reporter: "list",
   use: {

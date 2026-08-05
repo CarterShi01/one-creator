@@ -25,10 +25,11 @@ import { DOMAINS, EDGE, FLOW, GUIDES, type NavKey } from "./nav";
  * 闭集校验 + 执行后重读 URL 验证)。三个入口 —— 敲 ⌘P / 说给助手 / 点引用 —— 共用这一套。
  * **不给导航造第二条路**:两条路迟早对同一个 ref 给出不同结果,而那是最难查的一类不信任感。
  *
- * ## partner
+ * ## 身份
  *
- * 收窄与 `executeUiAction` 内部完全一致(频道限 `PARTNER_VIEWS`、对象限 `project`)。
- * 这里少给一条也不算安全 —— 真闸在执行器里;这里过滤只是**不把够不到的东西摆出来**。
+ * ADR 0091 之后**目的地索引不按身份收窄** —— 已认证用户之间没有能力差。
+ * 用户之间的隔离在**数据**那一侧(私域按 principal 出快照 + 归属行级过滤),
+ * 而不是"哪些目的地摆得出来"。
  */
 
 export interface Destination {
@@ -62,7 +63,7 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 /** 快照里全部可选中对象 —— 与 `actions/registry.ts::exists()` 覆盖同一批,别只列一半。 */
-function objectDestinations(snapshot: CockpitSnapshot, partner: boolean): Destination[] {
+function objectDestinations(snapshot: CockpitSnapshot): Destination[] {
   const out: Destination[] = [];
   const push = (kind: string, id: string, label: string): void => {
     const ref = `${kind}:${id}`;
@@ -78,8 +79,6 @@ function objectDestinations(snapshot: CockpitSnapshot, partner: boolean): Destin
   for (const group of snapshot.projects) {
     for (const project of group.projects) push("project", project.slug, project.title || project.slug);
   }
-  // partner 只能选中 project(与执行器里的收窄一致),其余不摆出来
-  if (partner) return out;
 
   for (const area of snapshot.areas) push("area", area.slug, area.title || area.slug);
   for (const goal of snapshot.goals) push("goal", goal.slug, goal.title || goal.slug);
@@ -92,8 +91,7 @@ function objectDestinations(snapshot: CockpitSnapshot, partner: boolean): Destin
 }
 
 /** 枚举型筛选的全部 (view,key,value) —— 由 `contract/page-filters.ts` 单源吐出。 */
-function filterDestinations(partner: boolean): Destination[] {
-  if (partner) return [];
+function filterDestinations(): Destination[] {
   return enumerablePageFilters().map(({ view, key, value, what }) => ({
     id: `filter:${view}.${key}=${value}`,
     label: `${view} · ${key}=${value}`,
@@ -107,10 +105,8 @@ function filterDestinations(partner: boolean): Destination[] {
   }));
 }
 
-export function buildDestinations(snapshot: CockpitSnapshot, partner: boolean): Destination[] {
-  const channels = partner
-    ? [...EDGE, ...FLOW, ...DOMAINS.filter((d) => d.key === "projects")]
-    : [...EDGE, ...FLOW, ...DOMAINS, ...GUIDES];
+export function buildDestinations(snapshot: CockpitSnapshot): Destination[] {
+  const channels = [...EDGE, ...FLOW, ...DOMAINS, ...GUIDES];
 
   const channelDests: Destination[] = channels.map((d) => ({
     id: `nav:${d.key}`,
@@ -122,8 +118,8 @@ export function buildDestinations(snapshot: CockpitSnapshot, partner: boolean): 
 
   return [
     ...channelDests,
-    ...objectDestinations(snapshot, partner),
-    ...filterDestinations(partner),
+    ...objectDestinations(snapshot),
+    ...filterDestinations(),
   ];
 }
 

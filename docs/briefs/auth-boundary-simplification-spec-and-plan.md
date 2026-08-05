@@ -142,7 +142,10 @@ web/src/    actions/registry.ts  api.ts  board-scope.ts  palette.ts
                         ResourceTree,Shell,WorkItemsDomain}.tsx
 ```
 
-- `principal.ts`:`kind` 从 `founder | partner` 塌成**已认证主体**(保留 `id` —— 归属要用)。
+- `principal.ts`:**`kind` 保留**(ADR 0091 §6.4.1)—— 它是 panel 侧判"是不是创始人"的
+  唯一地方,而"token 签发 founder-only"是 0091 之后仅剩的那条不对称。删了 kind 就等于
+  把那条不对称一起删了。**要删的是 `projects`** —— partner 的授权项目列表是数据裁剪的
+  第二份真相,而第一份在大脑侧(`snapshot.py` 按 principal 出快照)。
 - `server.ts`:删 `partner_read_only`(:785)与 `founder_only`(:800,:834)两类 403。
 - `scopeCockpit()`:删裁剪;快照按 W1 的归属过滤在**私域侧**出。
 - `actions/registry.ts`:删 `PARTNER_VIEWS` 及其在 `LeftRail` / `Shell` / `palette.ts`
