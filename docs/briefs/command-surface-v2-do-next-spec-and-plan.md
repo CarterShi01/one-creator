@@ -1,6 +1,6 @@
 # 命令面 v2(`/do` × `/next`)—— 使用流程 · 规格 · 实施计划
 
-> **状态:** ready-for-implementation(权威决策见 [ADR 0093](../adr/0093-command-surface-v2-do-next-two-faces.md))
+> **状态:** implemented baseline;runner coupling W3+ remains(权威决策见 [ADR 0093](../adr/0093-command-surface-v2-do-next-two-faces.md))
 >
 > **写给谁:** 接力实现的 agent。**判据在 ADR,机械在这里。**
 >
@@ -204,15 +204,16 @@
 
 | 动作 | 手面工具 | 座舱 |
 |---|---|---|
-| 批准升级 | ACP respond + Kanban `hitl.resolved` | 同 |
-| 拒绝并说明 | ACP respond + Kanban `hitl.resolved` | 同 |
+| 批准升级 | `agent_run_approve` + Kanban `hitl.resolved` comment + `kanban_unblock` | 同 |
+| 拒绝并说明 | `agent_run_approve(choice=deny)` + Kanban `hitl.resolved` comment | 同 |
 | 我自己来 | 转成普通领卡 | 同 |
 | 验收 | `workitem_accept` ✅ 已在手面 | ✅ |
 | 打回 | `kanban_unblock` / 重开 root | ✅ |
 | 撤销 | `kanban_cancel` / `workitem_abandon` ✅ 已在手面 | ✅ |
 
 **HITL 的 truth 不在 runner 私有状态里。** live run 交互走 ACP/Hermes Gateway;
-pending item 必须持久投影到 Kanban event + blocked,所以 `/next` 与 cockpit 任一入口回答都等价。
+pending item 必须持久投影到带 `OC_HITL_REQUEST` marker 的 Kanban comment + blocked,
+所以 `/next` 与 cockpit 任一入口回答都等价。
 
 ---
 

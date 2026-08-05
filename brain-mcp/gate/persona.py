@@ -8,11 +8,11 @@ can't write control structure.
 三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 23 个
 **意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 20 个
-(9 执行 + 3 只读团队咨询 team_surface/roster/resources,ADR 0041 + 3 WorkItem intake
-create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089 + 2 作废/留痕 kanban_cancel/comment
-+ 2 验收/整图作废 workitem_accept·abandon,非顺利路径 W1/W2;议事、其余降级原语、
-WorkItem 的 update/cancel 连出现都不出现)。
+手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 26 个
+(6 work 执行/对账 + 1 learn + 3 recall + 3 只读团队咨询 team_surface/roster/resources,ADR 0041
++ 3 WorkItem intake create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089
++ 2 作废/留痕 kanban_cancel/comment + 2 验收/整图作废 workitem_accept·abandon,非顺利路径 W1/W2
++ 5 HITL 回复/解阻,ADR 0094;议事、其余降级原语、WorkItem 的 update/cancel 连出现都不出现)。
 要肥面(founder 座舱):跑第二个 `OC_MCP_PERSONA=orchestrator` 实例,独占 tailnet 端口(:8932)。
 
 总原则:**写/动作类经 L1 命令;只读 recall_* 可直调**。`recall_board` persona-aware——手上只回本人卡
@@ -147,18 +147,28 @@ UNDO_INTENTS = frozenset({"kanban_cancel", "kanban_comment"})
 #    **范围与验收标准**、以及**杀掉在跑的活**,与"给做完的活盖章"不是一档风险(沿用 ADR 0084 原判)。
 HAND_ACCEPT_INTENTS = frozenset({"workitem_accept", "workitem_abandon"})
 
+# 手面 HITL 回复(ADR 0094):runner 把 ACP approval/clarify 持久投影到 Kanban 后,
+# `/next` 与 cockpit 必须能从同一 pending item 回答。只放 respond/status/message 与 unblock;
+# 不放 start/observe/cancel,避免把完整 agent 控制面变成普通手的默认能力。
+HAND_HITL_INTENTS = frozenset({
+    "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
+    "kanban_unblock",
+})
+
 # 手面(thin :8930)= 执行者能力(10)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
-#                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)= 21。
+#                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
+#                   + HITL 回复/解阻(5,ADR 0094)= 26。
 # 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
-# 拆卡、作废自己的卡、给做完的活盖章,都不在其内。
-# 不含议事(team_discuss)、不含 claim/sweep/改依赖边、不含 WorkItem 的 update/cancel。
+# 拆卡、作废自己的卡、给做完的活盖章、回答 runner 上浮的 pending HITL,都不在其内。
+# 不含议事(team_discuss)、不含 claim/sweep/reassign/priority,不含 WorkItem 的 update/cancel,
+# 也不含 agent_run_start/observe/cancel。
 # ⚠️ **不往这个字面量里塞裸串**(ADR 0084 ② 起的既定做法):每一组放开都先有一个具名常量
 #    承载判据,否则半年后没人分得清某个串是按哪条论证进来的。
 HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:

@@ -66,16 +66,19 @@ def main():
     PLAN = set(P.PLAN_INTENTS)
     UNDO = set(P.UNDO_INTENTS)
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
+    HAND_HITL = set(P.HAND_HITL_INTENTS)
     check("INTENTS = 23(既有 14 + work_changes + WorkItem 7 + context_read)",
           len(INT) == 23, str(sorted(INT)))
-    check("HAND_SURFACE = 21", len(HAND) == 21, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept",
+    check("HAND_SURFACE = 26", len(HAND) == 26, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list",
                    "team_commit",
-                   "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon"},
+                   "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
+                   "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
+                   "kanban_unblock"},
           str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
@@ -163,21 +166,23 @@ def main():
     check("② 议事不进手面:team_discuss ∉ HAND(议事 ≠ 规划,cockpit-only 保留)",
           TEAM == {"team_discuss"} and TEAM.isdisjoint(HAND) and TEAM <= COCK,
           str(sorted(TEAM & HAND)))
-    check("③ DEMOTED ∩ HAND == 恰好作废/留痕两件(失明第二半只开了这一道口)",
-          (DEM & HAND) == UNDO and UNDO == {"kanban_cancel", "kanban_comment"},
+    check("③ DEMOTED ∩ HAND == 作废/留痕 + HITL 解阻(失明第二半只开这些具名口)",
+          (DEM & HAND) == (UNDO | {"kanban_unblock"}) and UNDO == {"kanban_cancel", "kanban_comment"},
           str(sorted(DEM & HAND)))
     # ★ 旧断言 `DEMOTED.isdisjoint(HAND)` 与 `HAND_SURFACE ⊆ INTENTS` 双双被本轮作废 ——
     #   手面第一次有了**原语**(不是意图)。**不得只删不补**,补三条:
     #     ⓐ 漏进手面的原语**恰好**是 UNDO_INTENTS(多一件少一件都红);
     #     ⓑ 其余降级原语仍全部在外(claim/sweep/complete/block/改依赖边/写记忆…);
     #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕两件(这是判过的例外,不是漂移)",
-          (HAND - INT) == UNDO, str(sorted(HAND - INT)))
-    check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改依赖边/写记忆)",
-          (DEM - UNDO).isdisjoint(HAND), str(sorted((DEM - UNDO) & HAND)))
-    check("ⓒ 开的是作废不是改图:claim/sweep/unblock/reassign/priority **一件都不在**手面",
-          not (HAND & {"kanban_claim", "kanban_sweep", "kanban_unblock",
-                       "kanban_reassign", "kanban_priority", "kanban_complete", "kanban_block"}),
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻(这是判过的例外,不是漂移)",
+          (HAND - INT) == (UNDO | HAND_HITL), str(sorted(HAND - INT)))
+    check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
+          (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
+          str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))
+    check("ⓒ HITL 只开 unblock,不开 claim/sweep/reassign/priority/complete/block",
+          "kanban_unblock" in HAND
+          and not (HAND & {"kanban_claim", "kanban_sweep",
+                           "kanban_reassign", "kanban_priority", "kanban_complete", "kanban_block"}),
           str(sorted(HAND & {"kanban_claim", "kanban_sweep", "kanban_unblock",
                              "kanban_reassign", "kanban_priority"})))
     check("只读团队咨询(surface/roster/resources)在手面(ADR 0041)",
@@ -217,19 +222,23 @@ def main():
     check("cron 只读四件在 Bot 面(公网要答得出「系统在我不看时干什么」)",
           set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
     check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
-    # ★ agent 中继(ADR 0088 改):**手面仍一个不给**(ADR 0011 失明红线不动),
-    #   但 panel 面必须**全给** —— 中继是座舱唯一的问答/执行通道,少一件就整条哑掉。
+    # ★ agent 中继(ADR 0088 改):panel 面必须**全给** —— 中继是座舱唯一的问答/执行通道。
+    #   ADR 0094 再把 respond/status/message 四件放给手,但 start/observe/cancel 仍不能进手面:
+    #   `/next` 能回答上浮 HITL,不能变成完整 agent 控制台。
     #   旧断言写的是 `AGENT.isdisjoint(BOT)`,那条的主语是"panel 里的 LLM";
     #   LLM 已随 ADR 0088 删除,而那条断言反过来把真正需要它的 panel 进程也挡住了。
-    check("agent 中继:手面一个不进(失明红线),但 panel 面全给(中继是唯一通道)",
-          AGENT.isdisjoint(HAND) and AGENT <= COCK and AGENT <= BOT,
+    hand_agent = {"agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message"}
+    check("agent 中继:手面只进 HITL respond/status/message,不进 start/observe/cancel;panel 面全给",
+          (AGENT & HAND) == hand_agent
+          and {"agent_run_start", "agent_run_observe", "agent_run_cancel"}.isdisjoint(HAND)
+          and AGENT <= COCK and AGENT <= BOT,
           str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)
     # 关键失明不变量:议事 + 其余写/家务原语永不在手面。
     # 允许进手面的都从泄漏集里扣掉,且**每一条都指向一条判据**:
     #   只读团队咨询(0041)· WorkItem intake(0084)· 规划(0089)· 作废/留痕 + 验收(本轮对称性)。
-    leaks = HAND & (TEAM | (DEM - UNDO) | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
+    leaks = HAND & (TEAM | (DEM - UNDO - {"kanban_unblock"}) | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT
                     | (WORKITEM - HAND_WI - HAND_ACCEPT) | NOTEBOOK_W)
     check("手面零泄漏(无议事、无其余写原语、无声明/咨询/Records/Context/笔记写、无 WorkItem update/cancel)",
           not leaks, str(leaks))

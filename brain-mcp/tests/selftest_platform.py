@@ -73,9 +73,9 @@ expected_intents = (P.WORK_INTENTS | P.LEARN_INTENTS | P.RECALL_INTENTS | P.READ
 check("MCP 总闸:INTENTS == 各领域意图集合并集",
     P.INTENTS == expected_intents,
     f"actual={len(P.INTENTS)} expected={len(expected_intents)}")
-check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕两件",
+check("MCP 总闸:hand surface well-defined;非意图部分恰好是作废/留痕 + HITL 回复/解阻",
       P.surface_for("hand") == P.HAND_SURFACE
-      and (P.HAND_SURFACE - P.INTENTS) == set(P.UNDO_INTENTS),
+      and (P.HAND_SURFACE - P.INTENTS) == (set(P.UNDO_INTENTS) | set(P.HAND_HITL_INTENTS)),
       str(sorted(P.HAND_SURFACE - P.INTENTS)))
 check("MCP 总闸:orchestrator surface ⊇ hand(座舱含手面)",
       P.surface_for("orchestrator") == P.COCKPIT_SURFACE and P.HAND_SURFACE <= P.COCKPIT_SURFACE,

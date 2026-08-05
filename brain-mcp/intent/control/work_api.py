@@ -100,6 +100,7 @@ async def scope_visible(io, ctx, project, board, tool):
 def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_next(project: str | None = None, board: str | None = None,
+                        executor: str | None = None,
                         ctx: Context | None = None) -> dict:
         """领活(ADR bridge handoff):列出正等外部手干的卡 + 其 run_id。这些卡已被 bridge 认领
         (status=running),所以**不在** recall_board 的 ready 队列里——取一张、在交互 ② 里做、用
@@ -163,6 +164,8 @@ def register(mcp, *, io, persona=None):
         if viewer and gate_on:
             cards, unattributed = DISPATCH.resolve(cards, viewer)
 
+        cards, executor_filtered = DISPATCH.filter_by_executor(cards, executor)
+
         # F2 乐观租约(2026-07-14 实测:两手并发 work_next 曾各自重做同批卡):首个调用者领走,
         # 后续调用在租约期内只见 leased。W3 起租约带 holder —— **自己的活不再显示 leased**。
         # 跨板之后按卡自己的 board 分片取租约(租约文件本来就是按板分的)。
@@ -196,6 +199,9 @@ def register(mcp, *, io, persona=None):
             out["unattributed_note"] = (
                 f"{len(unattributed)} 张卡判不出归属,**谁都领不到**。"
                 "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
+        if executor:
+            out["executor"] = executor
+            out["executor_filtered"] = executor_filtered
         return out
 
 

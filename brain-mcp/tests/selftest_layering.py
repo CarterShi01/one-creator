@@ -5,8 +5,9 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面恰好 21(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕 + 2 验收/整图作废);
-     手面里的**非意图工具**恰好是 UNDO_INTENTS(旧的 `⊆ INTENTS` 已被 W1 作废,见下)。
+  1. 手面恰好 26(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕
+     + 2 验收/整图作废 + 5 HITL 回复/解阻);
+     手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS(旧的 `⊆ INTENTS` 已作废)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
@@ -49,22 +50,25 @@ DEM, TEAM, RECORDS = set(P.DEMOTED), set(P.TEAM_INTENTS), set(P.RECORDS)
 PLAN = set(P.PLAN_INTENTS)
 UNDO = set(P.UNDO_INTENTS)
 HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
+HAND_HITL = set(P.HAND_HITL_INTENTS)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 check("len(INTENTS)==23", len(INT) == 23)
-# ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径 W1 作废 —— 手面第一次有了**原语**。
-#   不得只删不补:钉住「漏进来的**恰好**是作废/留痕两件」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS(判过的例外,不是漂移)",
-      (HAND - INT) == UNDO, str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 21",
+# ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
+#   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS(判过的例外,不是漂移)",
+      (HAND - INT) == (UNDO | HAND_HITL), str(sorted(HAND - INT)))
+check("HAND_SURFACE 恰好 26",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources",
            "workitem_create", "workitem_get", "workitem_list",
            "team_commit",
-           "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon"},
+           "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
+           "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
+           "kanban_unblock"},
       str(sorted(HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
@@ -81,9 +85,11 @@ check("WorkItem:手面 intake 三件 + accept、update/cancel 不进手;Bot 得 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
 # ★ 旧断言 `DEMOTED ∩ HAND == ∅` 被非顺利路径 W1 作废(作废/留痕两件进了手面)。
 #   替换成:进来的**恰好**是那两件,其余全部仍在外。只删不补 = 边界无人守。
-check("DEMOTED ∩ HAND_SURFACE == 恰好作废/留痕两件", (DEM & HAND) == UNDO, str(sorted(DEM & HAND)))
-check("其余降级原语仍不在手面(complete/block/claim/sweep/改依赖边/写记忆)",
-      (DEM - UNDO).isdisjoint(HAND), str(sorted((DEM - UNDO) & HAND)))
+check("DEMOTED ∩ HAND_SURFACE == 作废/留痕 + HITL 解阻", (DEM & HAND) == (UNDO | {"kanban_unblock"}),
+      str(sorted(DEM & HAND)))
+check("其余降级原语仍不在手面(complete/block/claim/sweep/改图/写记忆)",
+      (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
+      str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))
 check("RECORDS ∩ HAND_SURFACE == ∅(回执索引不进手面)", RECORDS.isdisjoint(HAND))
 hand_srcs = {f: _read(f) for f in ("work_api.py", "recall_api.py", "learn_api.py")}
 # `PLAN` 也在这条黑名单里 —— `team_commit` 虽已进手面(ADR 0089),但它的 @mcp.tool 定义
@@ -134,7 +140,11 @@ check("AGENT_INTENTS 的每个工具都在 agent_api.py 里真实定义",
 # ADR 0088:方向反转。旧断言 `AGENT.isdisjoint(BOT)` 的主语是 panel 里的 LLM;
 # 它没了之后,那条断言的实际效果是让 panel 进程调不到中继(server.py 静默不注册)。
 check("agent 面 ⊆ panel 面(中继是座舱唯一通道,少一件就哑)", AGENT <= BOT, str(sorted(AGENT - BOT)))
-check("agent 面 ∩ 手面 == ∅(ADR 0011 失明)", AGENT.isdisjoint(HAND))
+HAND_AGENT = {"agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message"}
+check("agent 面 ∩ 手面 == HITL respond/status/message,不含 start/observe/cancel",
+      (AGENT & HAND) == HAND_AGENT
+      and {"agent_run_start", "agent_run_observe", "agent_run_cancel"}.isdisjoint(HAND),
+      str(sorted(AGENT & HAND)))
 # 反腐纪律:**只有 gateway_client 发 HTTP**。上游改 `/v1` 路由只修那一处。
 # 判据用 `urllib` 而非 `/v1/` —— 后者在注释/文档串里合法出现,会误报。
 _gw_offenders = [f for f in ("agent_api.py", "gateway_events.py") if "urllib" in _read(f)]
@@ -370,4 +380,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 21(含 work_changes 对账面)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 26(含 HITL 回复/解阻)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")

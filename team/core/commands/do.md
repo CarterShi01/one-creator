@@ -44,7 +44,7 @@ argument-hint: "<一句话>"
    - 已有活追加 → 定位到那件活后继续
    - 落图 → `team_commit`
 10. **确认后立即启动推进**:
-   - 有 runner → kick 后台执行,让 runner 消费可自治的 ready 卡
+   - 有 runner → kick 后台执行(优先 `oc run once`,常驻服务会继续 poll),让 runner 消费可自治的 ready 卡
    - 当前 session 能做 → 先推进当前 session 能安全执行的第一批 ready 项
    - 没有 runner 或覆盖不到 → 明确说哪些会留到 `/next`
 11. **回执要给指针**:落完后报 `workitem_ref`、关键卡号、已启动/待人处理的状态,以及去座舱继续看的指针。

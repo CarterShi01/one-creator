@@ -27,6 +27,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import yaml  # noqa: E402 — `oc` 的 `_check_pydeps` 已经硬要求 pyyaml,不新增依赖
 
 from mcp_client import McpClient, McpError  # noqa: E402
+from drivers import hermes_acp  # noqa: E402
+import gateway_client as GW  # noqa: E402
+import runlog as RUNLOG  # noqa: E402
 
 OC_DIR = os.path.expanduser("~/.oc")
 CONFIG_PATH = os.path.join(OC_DIR, "runner.yaml")
@@ -44,9 +47,26 @@ DEFAULT_CONFIG = {
     "concurrency": 1,
     "limits": {"weekly_session_minutes": 600},
     "runlog": {"dir": "~/.oc/runlogs", "keep_days": 30, "push": False},
+    "gateway": {
+        "url": "",
+        "key": "",
+        "workspace": "",
+        "model": "",
+        "provider": "",
+        "toolsets": [],
+        "observe_seconds": 2,
+        "max_run_seconds": 3600,
+    },
 }
 
 NOT_ENABLED_MSG = "本机 runner 未启用,改 ~/.oc/runner.yaml"
+DRIVER_EXECUTOR = {
+    "hermes-acp": "hermes",
+    "claude-code-acp": "claude-code",
+    "codex-acp": "codex",
+}
+SUPPORTED_DRIVERS = {"hermes-acp"}
+FUTURE_DRIVERS = {"claude-code-acp", "codex-acp"}
 
 
 # ── 配置 ─────────────────────────────────────────────────────────────────────
@@ -152,8 +172,8 @@ def _has(cmd):
     return which(cmd) is not None
 
 
-def notify(card):
-    title = "OC · 有一张卡在等你"
+def notify(card, prefix="有一张卡在等你"):
+    title = "OC · " + prefix
     body = f"{card.get('id')}: {card.get('title', '')}"
     _desktop_notify(title, body)
     print(f"[oc run] {title} — {body}")
@@ -188,18 +208,133 @@ def _log_response_notes(resp, project):
         print(f"[oc run] {project or '(默认项目)'}: {resp.get('unattributed_note', '')}")
 
 
-def loop(cfg, mcp):
-    """W0:只 `work_next` + 通知,不起任何会话。"""
+def _work_next_args(cfg, project):
+    args = {"project": project}
+    executor = DRIVER_EXECUTOR.get(cfg.get("driver"))
+    if executor:
+        args["executor"] = executor
+    return args
+
+
+def _record_run(state, card, outcome):
+    usage = _usage(state)
+    if outcome.get("duration_seconds"):
+        usage["session_seconds"] = float(usage.get("session_seconds") or 0) + float(outcome["duration_seconds"])
+    runs = state.setdefault("runs", [])
+    runs.append({
+        "at": RUNLOG.now_iso(),
+        "card": card.get("id"),
+        "board": card.get("board"),
+        "run_id": card.get("run_id"),
+        "sig": outcome.get("sig"),
+        "gateway_run_id": outcome.get("gateway_run_id"),
+        "runlog": outcome.get("runlog"),
+        "reason": outcome.get("reason"),
+        "duration_seconds": outcome.get("duration_seconds"),
+    })
+    del runs[:-20]
+
+
+def _week_key():
+    return time.strftime("%G-W%V", time.gmtime())
+
+
+def _usage(state):
+    usage = state.setdefault("usage", {})
+    week = _week_key()
+    if usage.get("week") != week:
+        usage.clear()
+        usage["week"] = week
+        usage["session_seconds"] = 0.0
+    return usage
+
+
+def _budget_exceeded(cfg, state):
+    limit = ((cfg.get("limits") or {}).get("weekly_session_minutes"))
+    try:
+        limit_seconds = float(limit) * 60
+    except (TypeError, ValueError):
+        return False
+    if limit_seconds <= 0:
+        return True
+    return float(_usage(state).get("session_seconds") or 0) >= limit_seconds
+
+
+def _with_duration(outcome, started_at):
+    out = dict(outcome or {})
+    out["duration_seconds"] = round(max(0.0, time.time() - started_at), 3)
+    return out
+
+
+def _signal_runner_blocked(mcp, card, reason):
+    try:
+        mcp.call("kanban_comment", {
+            "task_id": card.get("id"),
+            "board": card.get("board"),
+            "body": "OC_RUNNER_ATTENTION\n%s" % reason,
+            "author": "oc-runner",
+        })
+    except McpError as error:
+        print(f"[oc run] runner attention comment 失败:{error}")
+    signal = mcp.call("work_signal", {
+        "task_id": card.get("id"),
+        "run_id": card.get("run_id"),
+        "sig": "blocked",
+        "reason": reason,
+        "board": card.get("board"),
+    })
+    if isinstance(signal, dict):
+        out = dict(signal)
+        out.setdefault("sig", "blocked")
+        out["reason"] = reason
+        return out
+    return {"sig": "blocked", "reason": reason}
+
+
+def _run_card(cfg, mcp, card, project):
+    card = dict(card)
+    card.setdefault("project", project)
+    driver = cfg.get("driver")
+    if driver in FUTURE_DRIVERS:
+        reason = "runner.driver_future:%s" % driver
+        return _signal_runner_blocked(mcp, card, reason)
+    if driver not in SUPPORTED_DRIVERS:
+        reason = "runner.driver_unsupported:%s" % (driver or "(missing)")
+        return _signal_runner_blocked(mcp, card, reason)
+    try:
+        context = mcp.call("work_context", {"task_id": card.get("id"), "board": card.get("board")})
+        return hermes_acp.run(card, context, cfg, mcp)
+    except hermes_acp.DriverUnavailable as error:
+        return _signal_runner_blocked(mcp, card, "runner.driver_unavailable:%s" % error)
+    except GW.GatewayError as error:
+        return _signal_runner_blocked(mcp, card, "runner.gateway_%s:%s" % (error.code, error))
+    except McpError as error:
+        print(f"[oc run] MCP 失败:{error}")
+        return {"sig": "failed", "reason": str(error)}
+    except Exception as error:  # noqa: BLE001
+        return _signal_runner_blocked(mcp, card, "runner.failed:%s" % type(error).__name__)
+
+
+def loop(cfg, mcp, *, once=False):
+    """Poll work and execute cards when a supported driver is configured."""
     if not cfg["projects"]:
         print("[oc run] 未在 ~/.oc/runner.yaml 配置任何 project —— 不会领取任何卡。")
     backoff = Backoff(cfg["poll"]["idle_seconds"], cfg["poll"]["max_backoff_seconds"])
     seen = set()
     state = _read_state()
+    state["runner"] = {
+        "driver": cfg.get("driver"),
+        "engine": cfg.get("engine"),
+        "executor": DRIVER_EXECUTOR.get(cfg.get("driver")),
+        "supported": cfg.get("driver") in SUPPORTED_DRIVERS,
+        "gateway_configured": GW.configured(cfg) if cfg.get("driver") == "hermes-acp" else None,
+    }
+    _usage(state)
     while True:
         had_work = False
         for project in cfg["projects"]:
             try:
-                resp = mcp.call("work_next", {"project": project})
+                resp = mcp.call("work_next", _work_next_args(cfg, project))
             except McpError as e:
                 print(f"[oc run] work_next({project}) 失败:{e}")
                 continue
@@ -212,9 +347,28 @@ def loop(cfg, mcp):
                     continue
                 seen.add(key)
                 had_work = True
-                notify(card)
+                if cfg.get("mode") == "notify" or not cfg.get("driver"):
+                    notify(card)
+                    continue
+                if _budget_exceeded(cfg, state):
+                    reason = "runner.budget_exceeded:weekly_session_minutes=%s" % (
+                        (cfg.get("limits") or {}).get("weekly_session_minutes"))
+                    outcome = _signal_runner_blocked(mcp, dict(card, project=project), reason)
+                    _record_run(state, card, outcome if isinstance(outcome, dict) else {"sig": "blocked"})
+                    continue
+                print(f"[oc run] 执行 {card.get('board')}/{card.get('id')} via {cfg.get('driver')}")
+                started_at = time.time()
+                outcome = _with_duration(_run_card(cfg, mcp, card, project), started_at)
+                _record_run(state, card, outcome if isinstance(outcome, dict) else {"sig": "unknown"})
+                print(f"[oc run] {card.get('id')} → {(outcome or {}).get('sig')}")
         state["last_poll_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        state["runner"]["last_seen"] = state["last_poll_at"]
         _write_state(state)
+        runlog_cfg = cfg.get("runlog") or DEFAULT_CONFIG["runlog"]
+        RUNLOG.prune(runlog_cfg.get("dir") or DEFAULT_CONFIG["runlog"]["dir"],
+                     runlog_cfg.get("keep_days", DEFAULT_CONFIG["runlog"]["keep_days"]))
+        if once:
+            return {"had_work": had_work, "state": state}
         time.sleep(backoff.next(had_work))
 
 
@@ -229,6 +383,18 @@ def cmd_start(_args):
     mcp = build_mcp_client()
     loop(cfg, mcp)
     return 0  # pragma: no cover — loop() 是无限循环,正常不会走到这
+
+
+def cmd_once(_args):
+    cfg = load_config()
+    if not cfg["enabled"]:
+        print(NOT_ENABLED_MSG)
+        return 0
+    assert_legacy_cli_env(cfg)
+    mcp = build_mcp_client()
+    result = loop(cfg, mcp, once=True)
+    print("had_work: %s" % bool(result.get("had_work")))
+    return 0
 
 
 def _systemd_unit_text():
@@ -331,6 +497,15 @@ def cmd_status(_args):
     print(f"  enabled: {cfg['enabled']}")
     print(f"  projects: {cfg['projects'] or '(未配置)'}")
     print(f"  engine: {cfg['engine']}  driver: {cfg['driver']}")
+    if cfg.get("driver") == "hermes-acp":
+        print(f"  gateway: {'configured' if GW.configured(cfg) else 'missing'}")
+    elif cfg.get("driver") in FUTURE_DRIVERS:
+        print("  driver_status: future-slot (installed, not runnable yet)")
+    elif cfg.get("driver") not in SUPPORTED_DRIVERS:
+        print("  driver_status: unsupported")
+    usage = _usage(state)
+    print(f"  usage: {usage.get('week')} {round(float(usage.get('session_seconds') or 0) / 60, 2)}min/"
+          f"{(cfg.get('limits') or {}).get('weekly_session_minutes')}min")
     print(f"  principal: {state.get('principal') or '(还没成功轮询过,未知)'}")
     print(f"  last_poll_at: {state.get('last_poll_at') or '(从未轮询)'}")
     runs = state.get("runs") or []
@@ -355,12 +530,12 @@ def cmd_logs(args):
     return 0
 
 
-VERBS = {"start": cmd_start, "install": cmd_install, "status": cmd_status, "logs": cmd_logs}
+VERBS = {"start": cmd_start, "once": cmd_once, "install": cmd_install, "status": cmd_status, "logs": cmd_logs}
 
 
 def main(argv):
     if not argv or argv[0] not in VERBS:
-        print("用法:oc run <start|install|status|logs> [...]", file=sys.stderr)
+        print("用法:oc run <start|once|install|status|logs> [...]", file=sys.stderr)
         return 2
     return VERBS[argv[0]](argv[1:]) or 0
 

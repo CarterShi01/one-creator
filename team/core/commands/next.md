@@ -46,12 +46,27 @@ HITL 的真相来自 Kanban 上的 pending human item。若来源是 ACP/Hermes 
 优先按 ACP 的 approval/clarify 语义回答;若 live session 已不在,答案仍写回 Kanban,
 由 runner 后续 durable resume。
 
+识别规则:
+
+- runner 投影的 HITL comment 必须带 `OC_HITL_REQUEST` marker 和 JSON payload。
+- payload 里的 `source/gateway_run_id/request_id/request_type/card/board/run_id/status` 是处理依据。
+- `status != pending` 的项只用于解释历史,不要再作为当前可决项展示。
+
 常见动作闭集:
 
 - approval:批准一次 / 批准本活 / 拒绝并说明 / 我接手
 - clarify:回答 / 我接手
 - acceptance:验收 / 打回
 - takeover:我来干 / 取消接手
+
+回答路径:
+
+1. 对 `source=acp` 的 pending 项,先用 `agent_run_status` 查 live run 是否还在。
+2. approval:用户选“批准一次/批准本活/拒绝”时,分别调用 `agent_run_approve(choice=once/session/deny)`。
+3. clarify:用户给出答案时,调用 `agent_run_clarify(response=...)`。
+4. 回答成功后,用 `kanban_comment` 写 `hitl.resolved` 摘要,再 `kanban_unblock` 让 card 回到依赖重算后的状态。
+5. live run 不在或 Gateway 不可达时,不要丢答案:用 `kanban_comment` 记录回答和失败原因,保持 card blocked,说明将由 runner durable resume 或 cockpit 继续处理。
+6. 用户选择“我接手”时,用 `kanban_comment` 记录 takeover,不要 respond ACP;这张卡转成人工 ready/blocked 的后续处理。
 
 ## 硬规则
 
@@ -60,6 +75,7 @@ HITL 的真相来自 Kanban 上的 pending human item。若来源是 ACP/Hermes 
 - **对账永远先于正文。**
 - **只报影响当前用户的变化。**
 - **不要按 L3 前后切两套心智。** ready 人工卡和 runner 上浮都是同一类"需要我处理"。
+- **不要把 runner 内部事件直接拿来问用户。** 只有已经投影到 Kanban 的 pending item 才是 `/next` 要处理的事。
 - **如果当前项需要切去座舱看全景,给指针;但不要把本来能在这里处理的事强制踢走。**
 
 ## 隐式支持(可以做,但不要当成子命令教给用户)

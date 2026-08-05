@@ -201,6 +201,30 @@ def resolve(cards, viewer, store=None, members_of=None):
     return OwnerResolver(store=store, members_of=members_of).split(cards, viewer)
 
 
+def filter_by_executor(cards, executor):
+    """按 assignee 的执行器过滤卡。
+
+    runner 用它避免抢走别的执行底座(CC/Codex/人工)的卡。普通 `/next` 不传 executor,
+    保持既有派发行为。
+    """
+    value = str(executor or "").strip()
+    if not value:
+        return list(cards or []), 0
+    try:
+        import team_tools as TEAM
+    except Exception:  # noqa: BLE001
+        return [], len(cards or [])
+    kept = []
+    dropped = 0
+    for card in cards or []:
+        role = str((card or {}).get("assignee") or "").strip()
+        if role and TEAM.role_executor(role) == value:
+            kept.append(card)
+        else:
+            dropped += 1
+    return kept, dropped
+
+
 def can_see(board, viewer, store=None, members_of=None):
     """便捷入口:`viewer` 能不能看见这块板(读侧,见 `OwnerResolver.visible`)。"""
     return OwnerResolver(store=store, members_of=members_of).visible(board, viewer)

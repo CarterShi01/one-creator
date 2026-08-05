@@ -22,6 +22,15 @@ runlog:
   dir: ~/.oc/runlogs
   keep_days: 30
   push: false              # 默认不回传(数据驻留,ADR 0091 §6.3);按需用 oc run logs --push
+gateway:
+  url: ""                  # Hermes Gateway /v1;也可用 OC_HERMES_GATEWAY_URL
+  key: ""                  # 也可用 OC_HERMES_GATEWAY_KEY/API_SERVER_KEY
+  workspace: ""
+  model: ""
+  provider: ""
+  toolsets: []
+  observe_seconds: 2
+  max_run_seconds: 3600
 """
 
 

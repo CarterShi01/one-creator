@@ -1,6 +1,6 @@
 # `oc run` —— ACP-first 手侧 pull runner:规格与实施计划
 
-> **状态:** ready-for-implementation(权威决策见
+> **状态:** W0-W5 baseline implemented;durable resume/live hardening remains(权威决策见
 > [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),取代
 > [ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md))
 >
@@ -32,7 +32,7 @@
              ▼
         Hermes Kanban  ←── Task/Card/DAG/run_id/blocked/验收唯一真相
              ▲
-             │  hitl.requested / hitl.resolved event
+             │  OC_HITL_REQUEST / hitl.resolved projection
              │
         Hermes ACP/Gateway live run
              │  approval.requested / clarify.requested / respond
@@ -81,6 +81,15 @@ runlog:
   dir: ~/.oc/runlogs
   keep_days: 30
   push: false
+gateway:
+  url: ""
+  key: ""
+  workspace: ""
+  model: ""
+  provider: ""
+  toolsets: []
+  observe_seconds: 2
+  max_run_seconds: 3600
 ```
 
 两道合取不变:
@@ -103,7 +112,7 @@ def loop(cfg, mcp):
             report_runner_attention("budget")
             return
         for project in cfg.projects:
-            cards = mcp.call("work_next", {"project": project})
+            cards = mcp.call("work_next", {"project": project, "executor": "hermes"})
             for card in runnable(cards):
                 run_one(card)
         sleep(backoff)
@@ -120,7 +129,7 @@ def loop(cfg, mcp):
 7. `work_alive` 返回 false 时取消 ACP session。
 8. run completed → `work_signal(done, result, summary)`。
 9. run failed → `work_signal(blocked|failed, reason)`。
-10. pending approval/clarify → `hitl.requested` event + block card。
+10. pending approval/clarify → `OC_HITL_REQUEST` comment + block card。
 
 runner 不直接 complete/block Kanban 控制态;仍通过 `work_signal` 或 cockpit/brain 的既有写路。
 
@@ -133,10 +142,13 @@ runner 不直接 complete/block Kanban 控制态;仍通过 `work_signal` 或 coc
 ```json
 {
   "source": "acp",
-  "session_id": "s_...",
+  "gateway_run_id": "run_...",
   "request_id": "ap_...",
   "request_type": "approval",
-  "summary": "需要运行 npm install @auth/core",
+  "card": "t_...",
+  "board": "wi_...",
+  "run_id": "kb_run_...",
+  "question": "需要运行 npm install @auth/core",
   "choices": ["once", "session", "deny"]
 }
 ```
@@ -146,9 +158,12 @@ clarify:
 ```json
 {
   "source": "acp",
-  "session_id": "s_...",
+  "gateway_run_id": "run_...",
   "request_id": "cl_...",
   "request_type": "clarify",
+  "card": "t_...",
+  "board": "wi_...",
+  "run_id": "kb_run_...",
   "question": "OAuth provider 先接 GitHub 还是 Google?"
 }
 ```
@@ -157,8 +172,8 @@ clarify:
 
 | ACP event | Kanban | `/next` / cockpit |
 |---|---|---|
-| `approval.requested` | `hitl.requested` + card blocked | 批准一次 / 批准本活 / 拒绝 / 我接手 |
-| `clarify.requested` | `hitl.requested` + card blocked | 回答 / 我接手 |
+| `approval.requested` | `OC_HITL_REQUEST` comment + card blocked | 批准一次 / 批准本活 / 拒绝 / 我接手 |
+| `clarify.requested` | `OC_HITL_REQUEST` comment + card blocked | 回答 / 我接手 |
 | user answered | `hitl.resolved` + comment | 从队列消失或继续下一项 |
 | live session alive | respond 回 ACP | 原 run 继续 |
 | live session dead | 保留回答 | runner 后续 durable resume |
@@ -199,7 +214,7 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 
 ### W0:铺装 + poll + notify
 
-已做/当前范围:
+已做:
 
 - `oc run` 薄转发。
 - `oc_runner.py` 配置、状态、poll 骨架。
@@ -215,6 +230,8 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 
 ### W1:Hermes ACP driver + runlog
 
+已做:
+
 - 新增 `drivers/hermes_acp.py`。
 - 起 Hermes ACP/Gateway live run。
 - 监听 run events,写本机 runlog。
@@ -228,10 +245,17 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 
 ### W2:ACP HITL 投影
 
-- `approval.requested` / `clarify.requested` 写 Kanban `hitl.requested` event。
+已做:
+
+- `approval.requested` / `clarify.requested` 写 Kanban `OC_HITL_REQUEST` comment。
+- Gateway 只返回 awaiting 状态、没返回事件时,runner 合成 pending request 防止无限等待。
 - card 进入 blocked。
-- `/next` 与 cockpit 都能看到同一项。
-- 用户回答后写 `hitl.resolved`;live session 还活着则 respond 回 ACP。
+- `/next` 与 cockpit 使用同一 Kanban pending item。
+- 手面开放 `agent_run_status/approve/clarify/message` 与 `kanban_unblock`,但不开放 `agent_run_start/observe/cancel`。
+
+未做:
+
+- 用户回答后的 durable resume 状态机。
 
 验收:
 
@@ -241,9 +265,11 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 
 ### W3:runner readiness + `/do` kick
 
+已做:
+
 - `/do` 预演展示 runner readiness。
 - 确认后 kick execution。
-- 新活冷启动不等 30s poll。
+- `oc run once` 提供新活冷启动入口,不必等 30s poll。
 
 验收:
 
@@ -251,8 +277,11 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 
 ### W4:预算/健康上浮
 
+已做:
+
 - runner heartbeat / last_seen。
 - 超预算、driver 不可用、ACP 不可达上浮到 Kanban pending human item。
+- `oc run status` 展示 driver/gateway/usage/last_seen。
 
 验收:
 
@@ -260,8 +289,11 @@ ready 人工卡和 runner 上浮没有两套心智;都是“现在需要我处�
 
 ### W5:未来 driver 插槽
 
+已做:
+
 - `claude-code-acp` / `codex-acp` 只作为 driver 名称与接口保留。
 - 不实现、不默认、不影响 Hermes ACP 路线。
+- 配到 future driver 时,runner 只按对应 executor 取卡并显式 blocked,不偷偷走 legacy CLI。
 
 ---
 
@@ -274,10 +306,12 @@ python3 team/materialize/compile/emit.py --selftest
 python3 docs/adr/scripts/validate-adr.py docs/adr
 ```
 
-W1 后新增:
+W1/W2 后新增:
 
-- `selftest_runner_acp.py`:假 ACP events → runlog / work_signal / hitl projection。
-- `selftest_next_attention.py`:同一 pending item 经 `/next` 与 cockpit 投影一致。
+- `selftest_runner.py`:假 ACP events → runlog / work_signal / hitl projection。
+- `selftest_persona.py` / `selftest_layering.py` / `selftest_agent_relay.py`:手面只开放 HITL response 子集。
+- `selftest_runner.py`:覆盖 `oc run once`、预算闸、future driver 显式降级。
+- 后续补 `selftest_next_attention.py`:同一 pending item 经 `/next` 与 cockpit 投影一致。
 
 ---
 

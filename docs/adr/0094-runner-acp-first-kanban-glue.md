@@ -5,8 +5,8 @@ status: proposed
 date: 2026-08-06
 deciders: [founder, architect]
 tags: [architecture, execution, runner, automation, acp, hitl, kanban, command-surface]
-decision: "把 ADR 0092 的 runner 驱动裁定从『第一方 CLI 优先』改为 **ACP-first**。① `oc run` 仍是随 `oc` 分发的手侧 pull runner,仍通过 `work_next → work_context → work_signal → work_alive` 接 Hermes Kanban,不引入第二套 Task 真相源。② runner 的标准执行接口改为 ACP:本轮只实现/对齐 Hermes ACP driver;Claude Code/Codex 因订阅/凭证路径与 ACP 可用性不稳定,暂不作为 runner 执行体,未来 deepseek+claude-code 或 deepseek+codex 魔改版只要暴露 ACP,以 driver 插件接入。③ HITL 不再由 OC 自造一套 decision_request 协议;approval/clarify/choices/respond 语义优先复用 ACP/Hermes Gateway 事件,OC 只把 pending request 持久投影到 Kanban card event + blocked 状态,让 `/next` 与 cockpit 读同一份待人项。④ `/do` 的确认语义补齐为『落 WorkItem + DAG 并立即 kick execution』,当前 session 可先推进可执行项,runner 后台继续消费 ready DAG。⑤ `/next` 不再按 L3 前/后分裂:它永远是『现在需要我处理什么』的人类注意力队列;人工 ready 卡、ACP approval/clarify、验收/打回、接手/撤销都是同一队列的 item。⑥ CLI driver 保留为 legacy/debug 插槽,不作为 L3 标准路径;其存在不得改变 `/do`、`/next`、Kanban glue 的语义。"
-why: "创始人 2026-08-06 重新定调:当前不追求 Claude Code/Codex runner,可假定未来使用 deepseek+claude-code 或 deepseek+codex 的魔改 ACP 版本;现在只要走最标准、最薄的路径,把扩展接口留好。由此推翻 ADR 0092 的关键前提:当时为规避 Claude/Codex ACP 凭证路径不明,选择直接 spawn `claude -p` / `codex exec`。在新的约束下,这个选择反而会迫使 OC 自己定义 HITL request/response、resume 与事件翻译,与『薄 glue』目标相反。Hermes 已经有 ACP adapter 与 Gateway live run 的 approval/clarify 能力,Kanban 已经有 card/event/blocked/unblock 的任务真相;最小正确做法是把两者桥起来,而不是在 runner 里发明第三套交互协议。重要边界:ACP 管一次 live agent run,Kanban 管 WorkItem/Card/DAG/owner/run_id/验收;两者不能互相替代。pending approval/clarify 必须落 Kanban event,因为用户可能从 cockpit 或 `/next` 回答,runner/session 也可能重启或断线;若 live ACP session 还活着,回答同时 respond 回去继续原 run,否则由 runner 基于 Kanban context durable resume。这样既吃 Hermes 原生能力,又保留跨 session、跨入口、跨机器的可靠性。"
+decision: "把 ADR 0092 的 runner 驱动裁定从『第一方 CLI 优先』改为 **ACP-first**。① `oc run` 仍是随 `oc` 分发的手侧 pull runner,仍通过 `work_next → work_context → work_signal → work_alive` 接 Hermes Kanban,不引入第二套 Task 真相源。② runner 的标准执行接口改为 ACP:本轮只实现/对齐 Hermes ACP driver;Claude Code/Codex 因订阅/凭证路径与 ACP 可用性不稳定,暂不作为 runner 执行体,未来 deepseek+claude-code 或 deepseek+codex 魔改版只要暴露 ACP,以 driver 插件接入。③ HITL 不再由 OC 自造一套 decision_request 协议;approval/clarify/choices/respond 语义优先复用 ACP/Hermes Gateway 事件,OC 只把 pending request 持久投影到 Kanban pending item + blocked 状态(当前实现为带 OC_HITL_REQUEST marker 的 comment),让 `/next` 与 cockpit 读同一份待人项。④ `/do` 的确认语义补齐为『落 WorkItem + DAG 并立即 kick execution』,当前 session 可先推进可执行项,runner 后台继续消费 ready DAG。⑤ `/next` 不再按 L3 前/后分裂:它永远是『现在需要我处理什么』的人类注意力队列;人工 ready 卡、ACP approval/clarify、验收/打回、接手/撤销都是同一队列的 item。⑥ CLI driver 保留为 legacy/debug 插槽,不作为 L3 标准路径;其存在不得改变 `/do`、`/next`、Kanban glue 的语义。"
+why: "创始人 2026-08-06 重新定调:当前不追求 Claude Code/Codex runner,可假定未来使用 deepseek+claude-code 或 deepseek+codex 的魔改 ACP 版本;现在只要走最标准、最薄的路径,把扩展接口留好。由此推翻 ADR 0092 的关键前提:当时为规避 Claude/Codex ACP 凭证路径不明,选择直接 spawn `claude -p` / `codex exec`。在新的约束下,这个选择反而会迫使 OC 自己定义 HITL request/response、resume 与事件翻译,与『薄 glue』目标相反。Hermes 已经有 ACP adapter 与 Gateway live run 的 approval/clarify 能力,Kanban 已经有 card/event/comment/blocked/unblock 的任务真相;最小正确做法是把两者桥起来,而不是在 runner 里发明第三套交互协议。重要边界:ACP 管一次 live agent run,Kanban 管 WorkItem/Card/DAG/owner/run_id/验收;两者不能互相替代。pending approval/clarify 必须落 Kanban pending projection,因为用户可能从 cockpit 或 `/next` 回答,runner/session 也可能重启或断线;若 live ACP session 还活着,回答同时 respond 回去继续原 run,否则由 runner 基于 Kanban context durable resume。这样既吃 Hermes 原生能力,又保留跨 session、跨入口、跨机器的可靠性。"
 design_refs: ["execution-model", "command-surface", "opc-cockpit"]
 project: "one-creator"
 supersedes: "0092"
@@ -76,9 +76,9 @@ runner 的作用是抢先消费不需要人的 ready 卡,从而减少 `/next` �
 
 | ACP / Hermes live run | Kanban 持久投影 | `/next` / cockpit 展示 |
 |---|---|---|
-| `approval.requested` | card event:`hitl.requested`, `kind=approval`, card blocked | 批准一次 / 本活 / 拒绝 / 我接手 |
-| `clarify.requested` | card event:`hitl.requested`, `kind=clarify`, card blocked | 回答问题 / 我接手 |
-| `approval.resolved` / `clarify.resolved` | card event:`hitl.resolved`, unblock 或重算 ready | 从队列消失或继续显示下一项 |
+| `approval.requested` | `OC_HITL_REQUEST` comment, `request_type=approval`, card blocked | 批准一次 / 本活 / 拒绝 / 我接手 |
+| `clarify.requested` | `OC_HITL_REQUEST` comment, `request_type=clarify`, card blocked | 回答问题 / 我接手 |
+| `approval.resolved` / `clarify.resolved` | `hitl.resolved` comment, unblock 或重算 ready | 从队列消失或继续显示下一项 |
 | run completed | `work_signal(done, result, summary)` | 进度/验收 |
 | run failed | `work_signal(blocked|failed, reason)` + event | 等人处理 |
 
@@ -86,10 +86,12 @@ Kanban event payload 只存引用与安全摘要:
 
 ```yaml
 source: acp
-session_id: ...
+gateway_run_id: ...
 request_id: ...
 request_type: approval | clarify
-summary: ...
+card: ...
+board: ...
+run_id: ...
 choices: [once, session, deny]   # approval 时
 question: ...                    # clarify 时
 ```

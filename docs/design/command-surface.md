@@ -71,11 +71,14 @@ ACP/Hermes Gateway 是 live run 交互面:message、progress、tool、approval�
 
 runner 只做 glue:
 
-1. 从 Kanban claim ready card。
+1. 从 Kanban 经 `work_next(executor=hermes)` pull 适合 Hermes 执行的 ready card。
 2. 用 card context 启动 Hermes ACP run。
 3. 把 completed/failed 映射成 `work_signal`。
-4. 把 pending approval/clarify 持久投影成 Kanban event + blocked card。
+4. 把 pending approval/clarify 持久投影成带 `OC_HITL_REQUEST` marker 的 Kanban comment + blocked card。
 5. 用户从 `/next` 或 cockpit 回答时,若 live session 还活着就 respond 回 ACP;否则保留答案供 runner durable resume。
+
+手面只开放回答上浮项所需的 `agent_run_status/approve/clarify/message` 与 `kanban_unblock`;
+完整 agent 控制面里的 `start/observe/cancel` 仍只属于 cockpit/panel。
 
 不新增 OC 自有 `decision_request` 协议,也不引入第二套 Task 状态。
 
@@ -86,4 +89,5 @@ runner 只做 glue:
 3. `/do` 的 coverage 必须在确认前展示;确认后必须启动推进。
 4. `/next` 只报影响当前 principal 的 item;跨用户不可见。
 5. `truncated`、`failed_boards`、`unattributed` 必须如实上浮。
-6. runner 标准 driver 是 `hermes-acp`;Claude Code/Codex 只有未来 ACP 化 driver 插槽,legacy CLI 不能定义 L3 语义。
+6. runner 标准 driver 是 `hermes-acp`;`work_next(executor=hermes)` 只取 Hermes 角色卡,避免抢 CC/Codex 卡。
+7. Claude Code/Codex 只有未来 ACP 化 driver 插槽,legacy CLI 不能定义 L3 语义。

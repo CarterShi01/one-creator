@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 import tempfile
+import types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
@@ -157,6 +158,24 @@ check("② 别人的卡既不在 awaiting 也不在 orphan —— 根本不出�
       all(c["id"] != "t2" for c in mine_c + orphan_c))
 check("③ 判不出归属的卡进 orphan(谁都领不到,但要刺眼)",
       [c["id"] for c in orphan_c] == ["t4"] and [c["id"] for c in orphan_t] == ["t4"])
+
+old_team_tools = sys.modules.get("team_tools")
+sys.modules["team_tools"] = types.SimpleNamespace(
+    role_executor=lambda role: {"team-consult": "hermes", "dev": "claude-code"}.get(role))
+try:
+    runner_cards, runner_dropped = DISPATCH.filter_by_executor([
+        {"id": "h1", "assignee": "team-consult"},
+        {"id": "c1", "assignee": "dev"},
+        {"id": "x1", "assignee": ""},
+    ], "hermes")
+finally:
+    if old_team_tools is None:
+        sys.modules.pop("team_tools", None)
+    else:
+        sys.modules["team_tools"] = old_team_tools
+check("★ work_next(executor=hermes) 只保留 Hermes 角色,避免 runner 抢 CC/Codex 卡",
+      [c["id"] for c in runner_cards] == ["h1"] and runner_dropped == 2,
+      (runner_cards, runner_dropped))
 
 # ── 租约:holder 语义 ────────────────────────────────────────────────────────
 BOARD = "wi_alpha"

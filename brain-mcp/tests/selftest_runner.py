@@ -22,6 +22,8 @@ sys.path.insert(0, RUNNER)
 
 import mcp_client as MC  # noqa: E402
 import oc_runner as R  # noqa: E402
+from drivers import hermes_acp  # noqa: E402
+import gateway_client as GW  # noqa: E402
 
 _results = []
 
@@ -182,6 +184,159 @@ def main():
     check("W0 loop 记录 principal", state.get("principal") == "principal://carter", state)
     check("W0 loop 记录 last_poll_at", isinstance(state.get("last_poll_at"), str) and state["last_poll_at"].endswith("Z"),
           state.get("last_poll_at"))
+
+    # 7) W3/W4/W5:executor 映射、预算闸、未来 driver 插槽显式降级
+    check("W3 work_next args 按 driver 带 executor=hermes",
+          R._work_next_args({"driver": "hermes-acp"}, "one-creator") == {
+              "project": "one-creator", "executor": "hermes"})
+    check("W5 future driver 只保留 executor 映射,执行仍显式降级",
+          R._work_next_args({"driver": "codex-acp"}, "one-creator") == {
+              "project": "one-creator", "executor": "codex"})
+
+    class ControlMcp:
+        def __init__(self, expected_args):
+            self.expected_args = expected_args
+            self.calls = []
+
+        def call(self, tool, arguments=None):
+            arguments = arguments or {}
+            self.calls.append((tool, arguments))
+            if tool == "work_next":
+                assert arguments == self.expected_args
+                return {"awaiting": [{"id": "tb", "board": "wi_x", "run_id": "rb", "title": "budget"}]}
+            if tool == "kanban_comment":
+                return {"ok": True}
+            if tool == "work_signal":
+                return {"ok": True, "sig": arguments["sig"]}
+            raise AssertionError(tool)
+
+    budget_mcp = ControlMcp({"project": "one-creator", "executor": "hermes"})
+    R.loop({"projects": ["one-creator"], "driver": "hermes-acp",
+            "poll": {"idle_seconds": 1, "max_backoff_seconds": 2},
+            "limits": {"weekly_session_minutes": 0},
+            "runlog": {"dir": os.path.join(tmp, "runlogs"), "keep_days": 30}},
+           budget_mcp, once=True)
+    budget_signals = [c for c in budget_mcp.calls if c[0] == "work_signal"]
+    check("W4 budget exceeded → 上浮 blocked,不进入 work_context",
+          budget_signals and budget_signals[-1][1]["reason"].startswith("runner.budget_exceeded")
+          and not any(c[0] == "work_context" for c in budget_mcp.calls),
+          budget_mcp.calls)
+
+    future_mcp = ControlMcp({"project": "one-creator", "executor": "claude-code"})
+    R.loop({"projects": ["one-creator"], "driver": "claude-code-acp",
+            "poll": {"idle_seconds": 1, "max_backoff_seconds": 2},
+            "limits": {"weekly_session_minutes": 600},
+            "runlog": {"dir": os.path.join(tmp, "runlogs"), "keep_days": 30}},
+           future_mcp, once=True)
+    future_signals = [c for c in future_mcp.calls if c[0] == "work_signal"]
+    check("W5 future driver → 明确 blocked,不偷偷用 legacy CLI",
+          future_signals and future_signals[-1][1]["reason"].startswith("runner.driver_future")
+          and not any(c[0] == "work_context" for c in future_mcp.calls),
+          future_mcp.calls)
+
+    # 8) W1: hermes-acp driver completed → work_signal(done) + runlog
+    old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
+    old_configured = hermes_acp.configured
+    hermes_acp.configured = lambda cfg: True
+    hermes_acp.GW.start_run = lambda *a, **k: {"run_id": "gw_1", "status": "started"}
+    hermes_acp.GW.observe_run = lambda *a, **k: {
+        "events": [
+            {"type": "message.delta", "seq": 1, "payload": {"delta": "result line"}},
+            {"type": "run.completed", "seq": 2, "terminal": True, "payload": {"output": "final summary"}},
+        ],
+        "status": "completed",
+    }
+
+    class ExecMcp:
+        def __init__(self):
+            self.calls = []
+
+        def call(self, tool, arguments=None):
+            self.calls.append((tool, arguments or {}))
+            if tool == "work_alive":
+                return {"alive": True}
+            if tool == "kanban_comment":
+                return {"ok": True}
+            if tool == "work_signal":
+                return {"ok": True, "sig": arguments["sig"]}
+            raise AssertionError(tool)
+
+    exec_mcp = ExecMcp()
+    cfg_exec = {"projects": ["one-creator"], "driver": "hermes-acp",
+                "gateway": {"observe_seconds": 0, "max_run_seconds": 10},
+                "runlog": {"dir": os.path.join(tmp, "runlogs"), "keep_days": 30}}
+    try:
+        outcome = hermes_acp.run({"id": "t3", "title": "third", "board": "wi_x",
+                                  "run_id": "r3", "assignee": "team-consult"},
+                                 {"context": "do the thing"}, cfg_exec, exec_mcp)
+    finally:
+        hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
+        hermes_acp.configured = old_configured
+    signal_calls = [c for c in exec_mcp.calls if c[0] == "work_signal"]
+    check("W1 completed → work_signal(done)", outcome["sig"] == "done"
+          and signal_calls[-1][1]["sig"] == "done", signal_calls)
+    check("W1 completed → runlog 写盘", os.path.isfile(outcome["runlog"]), outcome.get("runlog"))
+
+    # 9) W2: approval.requested → kanban_comment + work_signal(blocked)
+    old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
+    old_configured = hermes_acp.configured
+    hermes_acp.configured = lambda cfg: True
+    hermes_acp.GW.start_run = lambda *a, **k: {"run_id": "gw_2", "status": "started"}
+    hermes_acp.GW.observe_run = lambda *a, **k: {
+        "events": [{"type": "approval.requested", "seq": 1,
+                    "payload": {"approval_id": "ap_1", "summary": "install dependency"}}],
+        "status": "awaiting_approval",
+    }
+    hitl_mcp = ExecMcp()
+    try:
+        outcome2 = hermes_acp.run({"id": "t4", "title": "fourth", "board": "wi_x",
+                                   "run_id": "r4", "assignee": "team-consult"},
+                                  {"context": "do guarded thing"}, cfg_exec, hitl_mcp)
+    finally:
+        hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
+        hermes_acp.configured = old_configured
+    comments = [c for c in hitl_mcp.calls if c[0] == "kanban_comment"]
+    blocks = [c for c in hitl_mcp.calls if c[0] == "work_signal"]
+    check("W2 approval → Kanban HITL comment", comments and "OC_HITL_REQUEST" in comments[0][1]["body"],
+          comments)
+    check("W2 approval → work_signal(blocked)", outcome2["sig"] == "blocked"
+          and blocks[-1][1]["sig"] == "blocked"
+          and blocks[-1][1]["reason"].startswith("hitl:approval:"), blocks)
+
+    # 9b) W2:只返回 awaiting_approval 状态、无 events → 仍投影 HITL,不无限等待
+    old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
+    old_configured = hermes_acp.configured
+    hermes_acp.configured = lambda cfg: True
+    hermes_acp.GW.start_run = lambda *a, **k: {"run_id": "gw_3", "status": "started"}
+    hermes_acp.GW.observe_run = lambda *a, **k: {
+        "events": [],
+        "status": "awaiting_approval",
+        "pending_approval_id": "ap_2",
+        "question": "allow network?",
+    }
+    synthetic_mcp = ExecMcp()
+    try:
+        outcome3 = hermes_acp.run({"id": "t5", "title": "fifth", "board": "wi_x",
+                                   "run_id": "r5", "assignee": "team-consult"},
+                                  {"context": "do guarded thing"}, cfg_exec, synthetic_mcp)
+    finally:
+        hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
+        hermes_acp.configured = old_configured
+    synthetic_comments = [c for c in synthetic_mcp.calls if c[0] == "kanban_comment"]
+    check("W2 awaiting-only → 合成 Kanban HITL comment",
+          outcome3["sig"] == "blocked"
+          and synthetic_comments
+          and '"request_id": "ap_2"' in synthetic_comments[0][1]["body"],
+          synthetic_comments)
+
+    # 10) Gateway client local contract
+    check("Gateway configured 可读 cfg", GW.configured({"gateway": {"url": "http://127.0.0.1:1"}}))
+    try:
+        GW.respond_approval("run_1", "ap_1", "always", cfg={"gateway": {"url": "http://127.0.0.1:1"}})
+        always_rejected = False
+    except GW.GatewayInvalid:
+        always_rejected = True
+    check("Gateway approval 不放行 always", always_rejected)
 
     # 收尾
     R.CONFIG_PATH = old["CONFIG_PATH"]
