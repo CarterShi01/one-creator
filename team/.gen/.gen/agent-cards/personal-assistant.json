@@ -1,0 +1,16 @@
+{
+  "name": "personal-assistant",
+  "description": "个人助理:创始人日常闲聊/随手问的默认身份,查个人生产力工具里的内容(如 TicNote 会议记录)、答个人事务类问题;【交付物】查询结果 / 直接回答;【不做】建卡 / 派活 / 团队编排 / 对外发送 / merge",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "ticnote-api",
+      "name": "ticnote-api",
+      "description": "TicNote(出门问问)AI 会议记录硬件配套知识库 API 集成:AppKey 认证、查项目/文件列表、读转写稿与 AI 总结、上传/翻译/分享/播客/Deep Research。本地自建 skill(改编自官方 skill 包)。",
+      "tags": [
+        "skill",
+        "meta"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "skills": [
+    "research"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

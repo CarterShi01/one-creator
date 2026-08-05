@@ -1,0 +1,5 @@
+name: dev
+description: 后端/实现:挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR;【交付物】后端实现 / draft-PR;【不做】写测试
+  / 改接口契约 / merge / 部署
+description_auto: false
+external_bridge: true

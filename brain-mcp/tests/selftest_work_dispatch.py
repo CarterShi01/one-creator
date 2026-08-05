@@ -94,6 +94,50 @@ check("模块级 can_see 与 resolver().visible 同义",
       DISPATCH.can_see("wi_alpha", "carter", store=FakeStore(), members_of=members_of) is True
       and DISPATCH.can_see("wi_alpha", "tseme", store=FakeStore(), members_of=members_of) is False)
 
+# ── ★ 复杂度:一次调用里 WorkItem store 只列一次 ────────────────────────────────
+#
+# 这条不是性能洁癖,是**功能性的**。`recall_board{view:"boards"}` 会对每一块板问一次
+# 归属;原实现每问一块就 `store.list()` 一次全量,实测 51 块板让单次调用涨到 **~13 秒**,
+# 直接超过 preflight 的 12s 探活超时 → 表现成"端点不可达" → 依赖它的 e2e 场景被整片 skip。
+#
+# 它**只有全量 e2e 抓得到**:上面那个 FakeStore 只有两条记录,列 51 次也是毫秒级 ——
+# 复杂度问题在小夹具上不显形。所以这里不测耗时(不稳),测**调用次数**。
+class CountingStore(FakeStore):
+    def __init__(self):
+        self.calls = 0
+
+    def list(self, project_ref=None):
+        self.calls += 1
+        return super().list(project_ref)
+
+
+_cs = CountingStore()
+_r = DISPATCH.OwnerResolver(store=_cs, members_of=members_of)
+for _b in ("wi_alpha", "wi_beta", "wi_gamma", "solo-proj", "shared-proj", "wi_alpha"):
+    _r.visible(_b, "carter")
+check("★ 一次调用里 WorkItem store 只列**一次**(问 6 块板也只列 1 次)",
+      _cs.calls == 1, _cs.calls)
+
+_cs2 = CountingStore()
+_r2 = DISPATCH.OwnerResolver(store=_cs2, members_of=members_of)
+for _b in ("wi_alpha", "wi_beta", "wi_alpha"):
+    _r2.owner_of_board(_b)
+check("owner_of_board 走同一份索引,不各列各的", _cs2.calls == 1, _cs2.calls)
+
+# 成员名单同理:项目板每问一次都重扫声明层的话,51 块板就是 51 次全盘解析。
+_mcalls = []
+
+
+def _counting_members(slug):
+    _mcalls.append(slug)
+    return MEMBERS.get(slug, [])
+
+
+_r3 = DISPATCH.OwnerResolver(store=FakeStore(), members_of=_counting_members)
+for _ in range(5):
+    _r3.visible("solo-proj", "carter")
+check("同一块项目板的成员名单只查一次(逐次调用内记忆化)", len(_mcalls) == 1, _mcalls)
+
 CARDS = [
     {"id": "t1", "board": "wi_alpha"},      # carter 的
     {"id": "t2", "board": "wi_beta"},       # tseme 的

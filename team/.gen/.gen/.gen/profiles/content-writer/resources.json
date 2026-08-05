@@ -1,0 +1,12 @@
+{
+  "skills": [
+    "creative"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "knowledge-work/brand-voice",
+    "marketingskills"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

@@ -1,0 +1,17 @@
+# OC-generated ruler config (mcp_servers from resources.yaml endpoints).
+
+[mcp_servers.codebase-memory]
+command = "npx"
+args = ["-y", "codebase-memory-mcp"]
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.github-mcp]
+command = "docker"
+args = ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"]
+
+[mcp_servers.serena]
+command = "uvx"
+args = ["--from", "git+https://github.com/oraios/serena", "serena", "start-mcp-server", "--context", "claude-code"]
+

@@ -1,0 +1,11 @@
+name: oc-revolution
+description: OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 CLAUDE.md · docs/adr/ · README
+  · docs/*runbook*),据外部情报判断市场新理念能否融入 OC、怎么融、风险,产出 ADR 草案级优化决策报告。作用于本仓 one-creator(自己优化自己)。【交付物】可执行的
+  OC 演进建议报告。【不做】不自行改系统,只提案、人决策门。
+version: 0.1.0
+hermes_requires: '>=0.13.0'
+author: one-creator
+license: MIT
+distribution_owned:
+- SOUL.md
+- skills/

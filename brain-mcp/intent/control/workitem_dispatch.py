@@ -54,8 +54,25 @@ class OwnerResolver:
 
     def __init__(self, store=None, members_of=None):
         self._store = store
-        self._members_of = members_of or _project_members
+        self._members_of_raw = members_of or _project_members
         self._cache = {}
+        # 成员名单的**逐次调用内**记忆化。与 `_cache`(board → owner)同一条判据:
+        # 一次调用里会被问很多次,而跨请求缓存要考虑失效,陈的归属比慢一点危险得多。
+        #
+        # ⚠️ 这不是可选优化,是**功能性的**:`_boards_for` 会对每一块板问一次
+        #   `visible()`,而项目板那条路每次都要 `projects_registry.declarations()`
+        #   (读+解析全部项目声明)。实测 51 块板 → `recall_board{view:"boards"}`
+        #   从毫秒级涨到 **~13 秒**,直接超过 preflight 的 12s 探活超时,
+        #   表现成"端点不可达"、进而让依赖它的 e2e 场景被整片 skip。
+        #   —— 一次全量 e2e 抓到的,单测抓不到(假 members_of 是纯函数,不慢)。
+        self._members_cache = {}
+        self._owner_index = None
+
+    def _members_of(self, slug):
+        key = str(slug or "")
+        if key not in self._members_cache:
+            self._members_cache[key] = self._members_of_raw(key) or []
+        return self._members_cache[key]
 
     def _workitem_store(self):
         if self._store is None:
@@ -63,18 +80,33 @@ class OwnerResolver:
             self._store = WorkItemStore()
         return self._store
 
+    def _board_owner_index(self):
+        """`board_ref → owner` 的索引,**一次调用里只列一次 WorkItem**。
+
+        ⚠️ 这里原本是"每问一块板就 `store.list()` 一次全量" —— 单块板时没人看得出来,
+        而 `recall_board{view:"boards"}` 要对**每一块板**问一次归属:实测 51 块板
+        → 51 次全量列举 → 单次调用 **~13 秒**,直接超过 preflight 的 12s 探活超时,
+        表现成"端点不可达",再让依赖它的 e2e 场景被整片 skip。
+
+        **这是一次全量 e2e 才抓得到的回归**:单测里 store 是个返回两条记录的假对象,
+        列 51 次也是毫秒级 —— 复杂度问题在小夹具上不显形。
+        """
+        if self._owner_index is None:
+            index = {}
+            try:
+                listing = self._workitem_store().list()
+                for manifest in listing.get("items") or []:
+                    ref = str(((manifest.get("runtime") or {}).get("board_ref")) or "")
+                    if ref:
+                        index[ref] = _ref_owner(manifest.get("created_by_ref"))
+            except Exception:  # noqa: BLE001  取不到 = 判不出,不是崩溃
+                index = {}
+            self._owner_index = index
+        return self._owner_index
+
     def _owner_via_workitem(self, board):
         """活板 → 那件 WorkItem 的 owner。找不到 → ""。"""
-        try:
-            listing = self._workitem_store().list()
-        except Exception:  # noqa: BLE001  取不到 = 判不出,不是崩溃
-            return ""
-        target = "kanban://%s" % board
-        for manifest in listing.get("items") or []:
-            runtime = manifest.get("runtime") or {}
-            if str(runtime.get("board_ref") or "") == target:
-                return _ref_owner(manifest.get("created_by_ref"))
-        return ""
+        return self._board_owner_index().get("kanban://%s" % board, "")
 
     def owner_of_board(self, board):
         """board → owner id,判不出返回 `""`。"""

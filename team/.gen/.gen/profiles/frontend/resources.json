@@ -1,0 +1,21 @@
+{
+  "skills": [
+    "software-development"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "official/frontend-design",
+    "superpowers/superpowers"
+  ],
+  "mcp": [
+    "a11y-mcp",
+    "chrome-devtools",
+    "codebase-memory",
+    "context7",
+    "figma-context",
+    "playwright",
+    "serena",
+    "shadcn-ui"
+  ],
+  "toolsets": []
+}

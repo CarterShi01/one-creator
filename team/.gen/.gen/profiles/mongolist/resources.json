@@ -1,0 +1,8 @@
+{
+  "skills": [],
+  "plugins": [
+    "anthropics-skills/document-skills"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

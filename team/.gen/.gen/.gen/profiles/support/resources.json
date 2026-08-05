@@ -1,0 +1,11 @@
+{
+  "skills": [
+    "productivity"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "knowledge-work/customer-support"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

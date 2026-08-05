@@ -1,0 +1,11 @@
+{
+  "skills": [
+    "social-media"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "marketingskills"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

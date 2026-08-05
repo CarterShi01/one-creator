@@ -1,0 +1,10 @@
+name: code-reviewer-codex
+description: 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险
+  diff 建议双评审都过;【交付物】独立第二意见评审结论;【不做】评审自己写的 / 改实现 / merge
+version: 0.1.0
+hermes_requires: '>=0.13.0'
+author: one-creator
+license: MIT
+distribution_owned:
+- SOUL.md
+- skills/

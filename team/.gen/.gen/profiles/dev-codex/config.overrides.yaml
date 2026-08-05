@@ -1,0 +1,11 @@
+model:
+  default: tc-code
+mcp_servers:
+  a-browser:
+    url: http://${OC_WIN_TS_IP}:8931/mcp
+  a-cu:
+    url: http://${OC_WIN_TS_IP}:8971/mcp
+  a-win:
+    url: http://${OC_WIN_TS_IP}:8951/mcp
+  context7:
+    url: http://agentgateway:3000/dev-codex/context7/mcp

@@ -1,0 +1,25 @@
+{
+  "name": "data",
+  "description": "数据/ML 工程:数据采集/清洗管线、质量评估、(后续)微调流水线",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "data-science",
+      "name": "data-science",
+      "description": "数据科学:数据清洗/分析、统计建模、特征工程、可视化与质量评估。",
+      "tags": [
+        "skill",
+        "data"
+      ]
+    },
+    {
+      "id": "mlops",
+      "name": "mlops",
+      "description": "ML 运维:训练流水线、微调、模型部署自动化、实验追踪与监控。",
+      "tags": [
+        "skill",
+        "data"
+      ]
+    }
+  ]
+}

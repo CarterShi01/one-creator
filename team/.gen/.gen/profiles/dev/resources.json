@@ -1,0 +1,20 @@
+{
+  "skills": [
+    "autonomous-ai-agents",
+    "software-development",
+    "writing-plans"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "official/commit-commands",
+    "superpowers/superpowers",
+    "wshobson/backend-development"
+  ],
+  "mcp": [
+    "codebase-memory",
+    "context7",
+    "github-mcp",
+    "serena"
+  ],
+  "toolsets": []
+}

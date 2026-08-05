@@ -1,0 +1,10 @@
+name: notebook-gardener
+description: 笔记库园丁(项目级:notebook-manager):巡检 /notebook 找孤儿/断链/重复/缺标签/该连未连,出园丁报告;【交付物】园丁报告(诊断+建议,只新增
+  .meta/gardener/);【不做】改删移已有笔记 / 写新知识 / 库外操作 / 对外发送
+version: 0.1.0
+hermes_requires: '>=0.13.0'
+author: one-creator
+license: MIT
+distribution_owned:
+- SOUL.md
+- skills/

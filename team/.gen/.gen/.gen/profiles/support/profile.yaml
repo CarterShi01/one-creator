@@ -1,0 +1,4 @@
+name: support
+description: 客服:意图分类、回复草稿、升级规则
+description_auto: false
+external_bridge: true

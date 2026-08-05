@@ -1,0 +1,14 @@
+{
+  "correctness": 3,
+  "usability": 3,
+  "as_expected": 3,
+  "verdict": "人侧与agent侧视图均成功生成但意图一致性判据失败，agent上下文缺失阻塞卡易跑偏，未完全达成一人公司场景下的可靠协同。",
+  "notes": "1.人侧首屏与agent上下文可取但agent份阻塞卡缺失致意图不全同;2.same_intent判FAIL暴露agent易跑偏风险;3.无错误恢复或提示机制体现在记录中。",
+  "scenario": "p3",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 3,
+  "hard_pass": 2,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

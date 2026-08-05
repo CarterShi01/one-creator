@@ -1,0 +1,14 @@
+model:
+  default: tc-code
+mcp_servers:
+  a11y-mcp:
+    command: npx
+    args:
+    - -y
+    - a11y-mcp
+  figma-context:
+    command: npx
+    args:
+    - -y
+    - figma-developer-mcp
+    - --stdio

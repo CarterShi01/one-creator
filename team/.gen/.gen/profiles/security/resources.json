@@ -1,0 +1,23 @@
+{
+  "skills": [
+    "claude-code-sanitize",
+    "github",
+    "owasp-asvs-review",
+    "secret-scan",
+    "software-development"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "official/security-guidance",
+    "semgrep/semgrep",
+    "superpowers/superpowers"
+  ],
+  "mcp": [
+    "codebase-memory",
+    "context7",
+    "mcp-scan",
+    "serena",
+    "trivy"
+  ],
+  "toolsets": []
+}

@@ -1,0 +1,7 @@
+model:
+  default: brain-model
+mcp_servers:
+  workflow-ops:
+    command: python3
+    args:
+    - /one-creator/workflows/mcp/ops_server.py

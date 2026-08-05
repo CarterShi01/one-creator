@@ -1,0 +1,25 @@
+{
+  "name": "devops",
+  "description": "运维:部署/监控/通知/回滚;【交付物】部署 / 监控 / 回滚;【不做】写实现",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "devops",
+      "name": "devops",
+      "description": "运维工程:部署、CI/CD、容器/编排、监控可观测、回滚。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "github",
+      "name": "github",
+      "description": "GitHub 操作:PR、issue、CI、release,经 gh CLI 与仓库协作。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    }
+  ]
+}

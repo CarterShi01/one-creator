@@ -1,0 +1,17 @@
+{
+  "hand": "hermes",
+  "scope": "hand-global",
+  "skills": [
+    "finding-unknowns",
+    "records-protocol"
+  ],
+  "mcp": [
+    "a-browser",
+    "a-cu",
+    "a-win",
+    "chrome-devtools",
+    "idea-factory-top3",
+    "playwright"
+  ],
+  "plugins": []
+}

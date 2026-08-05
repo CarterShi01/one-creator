@@ -1,0 +1,13 @@
+{
+  "skills": [
+    "data-science",
+    "mlops"
+  ],
+  "plugins": [
+    "anthropics-skills/document-skills",
+    "wshobson/data-engineering",
+    "wshobson/machine-learning-ops"
+  ],
+  "mcp": [],
+  "toolsets": []
+}

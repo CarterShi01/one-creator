@@ -1,0 +1,19 @@
+model:
+  default: tc-code
+mcp_servers:
+  codebase-memory:
+    command: npx
+    args:
+    - -y
+    - codebase-memory-mcp
+  context7:
+    url: http://agentgateway:3000/architect/mcp
+  serena:
+    command: uvx
+    args:
+    - --from
+    - git+https://github.com/oraios/serena
+    - serena
+    - start-mcp-server
+    - --context
+    - claude-code

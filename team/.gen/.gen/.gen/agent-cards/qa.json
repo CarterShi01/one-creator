@@ -1,0 +1,52 @@
+{
+  "name": "qa",
+  "description": "测试:审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量);【交付物】测试 / 测试报告;【不做】改实现 / merge / 代码质量评审",
+  "version": "0.1.0",
+  "skills": [
+    {
+      "id": "api-contract-fuzz",
+      "name": "api-contract-fuzz",
+      "description": "qa 角色 API 契约/模糊测试:壳调 schemathesis 对 OpenAPI/GraphQL schema 自动生成边界/畸形请求,抓 500/契约违背/未声明码,出可复现用例。补 playwright/qa-orchestra 缺的契约层。本地自建 skill。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "build-smoke",
+      "name": "build-smoke",
+      "description": "qa 角色 PR build-health 冒烟:取分支→装→build→起服务→健康探针→基本流,如实报失败(测运行不评质量)。重 E2E 之前的最便宜确定性证据。本地自建 skill。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "dogfood",
+      "name": "dogfood",
+      "description": "自用验证(dogfooding):像真实用户一样跑产品、抓 bug、出可用性反馈。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "software-development",
+      "name": "software-development",
+      "description": "软件开发工程方法:架构设计、实现、写测试、代码评审的全流程纪律。工程角色的底座手艺。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    },
+    {
+      "id": "write-report",
+      "name": "write-report",
+      "description": "给工作单元写 report-<kind>.md(qa/评审/交接):结论先行、诚实边界、严重度发现表带证据、移交段;对别人文档的意见走 report 不直改(单写者)。qa/code-reviewer 拥有(ADR 0061 工作面)。",
+      "tags": [
+        "skill",
+        "engineering"
+      ]
+    }
+  ]
+}
