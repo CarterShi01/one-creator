@@ -14,7 +14,7 @@
 | [0008](0008-nested-react-loops-inner-outer-boundary-and-control-plane-single-writer.md) | 动态系统的内外双环:内/外环边界契约 + 控制平面单写者(OC 独占外环)+ dispatcher 劈半 | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0009](0009-hermes-centric-orchestration-external-hands-as-async-subagents.md) | 回到 Hermes 为中心:chat 即编排环、外部手=异步 subagent、MCP 退化为薄手层(修正 ADR 0002 过切) | ↩️ superseded | 2026-06-11 | founder, architect | → 0077 |
 | [0010](0010-run-id-scoped-consistency-and-cancel-channel-for-external-hands.md) | 外部手的 run-id 作用域一致性 + cooperative cancel 通道(嫁接 Hermes 已解的 run-id 守卫) | ✅ accepted | 2026-06-11 | founder, architect |  |
-| [0011](0011-hand-surface-narrowing-enforcement-and-semantic-overlap-boundary.md) | 在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界 | ✅ accepted | 2026-06-11 | founder, architect |  |
+| [0011](0011-hand-surface-narrowing-enforcement-and-semantic-overlap-boundary.md) | 在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界 | ↩️ superseded | 2026-06-11 | founder, architect | → 0091 |
 | [0012](0012-team-boundary-by-deliverable-ownership-not-capability.md) | team 边界按『交付物所有权(owns/does_not)』切,不按能力 —— 让 OC 能切出不相交的卡 | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
 | [0013](0013-subagent-as-per-card-narrowing-unit-and-daily-operating-path.md) | subagent = CC 上 per-卡收窄单元(工具按 owns 最小授权,含内置工具)+ 日常操作路径(flat Max:driver CC + /work + role-subagent + hook 回写;并行用 in-session/Agent-Teams,避开 tmux+headless=③) | ✅ accepted | 2026-06-11 | founder, architect |  |
 | [0014](0014-team-abstraction-simplification-catalog-assignment-split.md) | team 抽象简化:卸自治工厂遗骸 + 目录/分配分离(对齐一个脑·人驱动手·按 profile 打包) | ↩️ superseded | 2026-06-11 | founder, architect | → 0016 |
@@ -93,3 +93,4 @@
 | [0088](0088-cockpit-bot-single-relay-surface-oc-cockpit-profile-retire-panel-orchestrator.md) | 座舱 Bot 终态:退役 Panel 本地编排器 · 唯一入口=行动面单会话面 · 固定对齐 `oc-cockpit` profile · 写权限只在确定性写路 | ✅ accepted | 2026-08-03 | founder, architect | 取代 ['0079'] |
 | [0089](0089-pluggable-planner-fifth-axis-hand-surface-team-commit.md) | 规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化 | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ✅ accepted | 2026-08-04 | founder, architect |  |
+| [0091](0091-authentication-as-the-only-authorization-boundary.md) | 认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0011 |

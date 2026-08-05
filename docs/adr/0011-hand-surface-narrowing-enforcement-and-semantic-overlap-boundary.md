@@ -1,7 +1,7 @@
 ---
 id: "0011"
 title: "在 CC/外部手上重建 Hermes 的三道执行收窄(窄能力·失明·一卡一作用域)= 把 0009 薄手从政策落成机制;及语义重叠不可机制根治的边界"
-status: accepted
+status: superseded
 date: 2026-06-11
 design_refs: ["control-plane"]
 deciders: [founder, architect]
@@ -14,11 +14,16 @@ model: claude-opus-4-8
 session: "2026-06-11 执行者收窄讨论 + deep-research(110 agents)语义重叠调研"
 trigger: "追问:通用 CC 手会不会吞掉本不属于它卡片的其它卡的活 / 并行手会不会重叠;广泛调研业界有无机制解"
 supersedes: null
-superseded_by: null
+superseded_by: "0091"
+superseded_note: "被 0091『认证是唯一的权限边界』取代:③失明与①窄能力作为**安全闸**退役(失明的上下文那一半降级为投影默认视图),隔离改由 ownership 行级过滤承担。**②一卡一作用域(claim/租约/幂等)与两条研究定论(问题①不可机制阻止、问题②无银弹)不受影响,继续有效** —— 详见 0091 §5。"
 depends_on: ["0007", "0009", "0010"]
 related_to: ["0002", "0006", "0008"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0091](0091-authentication-as-the-only-authorization-boundary.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 > 🔧 **工具名注(2026-06-18)**:本 ADR 的"失明"已在 brain-mcp 三层纵切里**机制落地**——thin 手 persona 只注册 9 个执行意图(work_*/learn_deposit/recall_*),整板视野/写原语/team_* 移出手面(条件注册,不只是 denied)。`recall_board` persona-aware 守失明。映射见 [`docs/design/interaction-alignment.md` §9](../design/interaction-alignment.md)。
 
