@@ -4,9 +4,10 @@ import { matchResource, matchRole, tally } from "./util";
 import { Highlight } from "../Highlight";
 import { SortableTh } from "../SortableTh";
 import { EmptyState } from "../States";
+import { ApiError, decideTeamDraft } from "../../api";
 import { useSort, type SortAccessors } from "../../table";
 import { useParam } from "../../url";
-import type { TeamHealthItem, TeamResource, TeamRole } from "../../types";
+import type { TeamHealthItem, TeamResource, TeamResourceDraft, TeamRole } from "../../types";
 import type { Selection } from "./TeamPortalView";
 
 /** 列取值器提到模块顶层:它们是常量,放在组件里每次 render 都是新对象,会把 useMemo 拖坠。 */
@@ -256,6 +257,83 @@ export function HealthLens({ health, onSelect }: { health: TeamHealthItem[]; onS
             </span>
           </span>
         </button>
+      ))}
+    </div>
+  );
+}
+
+export function DraftsLens({ drafts }: { drafts: TeamResourceDraft[] }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const decide = async (draft: TeamResourceDraft, decision: "approve" | "dismiss") => {
+    setBusy(`${decision}:${draft.draft_id}`);
+    setMessage(null);
+    try {
+      await decideTeamDraft(draft.draft_id, decision);
+      setMessage(decision === "approve" ? "已批准并触发晋级,刷新后会从队列消失。" : "已驳回。");
+      window.setTimeout(() => window.location.reload(), 450);
+    } catch (error) {
+      setMessage(error instanceof ApiError ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (drafts.length === 0) {
+    return <EmptyState tone="good" title="没有待晋级项" hint="/learn、每周 reflux、team-builder 建议都会先来到这里" />;
+  }
+
+  return (
+    <div className="grid gap-2.5">
+      {message && <div className="oc-surface px-3 py-2 text-xs" style={{ color: "var(--muted)" }}>{message}</div>}
+      {drafts.map((d) => (
+        <article key={d.draft_id} className="oc-surface grid gap-2.5 px-3 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <KindTag kind={d.kind} />
+                <span className="mono text-xs" style={{ color: "var(--muted)" }}>{d.source || "draft"}</span>
+                {d.role && <span className="oc-chip">{d.role}</span>}
+              </div>
+              <h3 className="mt-1 text-sm font-semibold" style={{ color: "var(--ink)" }}>{d.title}</h3>
+            </div>
+            <span className="mono text-[11px]" style={{ color: "var(--muted)" }}>{d.draft_id}</span>
+          </div>
+
+          {d.reason && <p className="text-xs leading-5" style={{ color: "var(--ink-dim)" }}>{d.reason}</p>}
+          {d.effect && <p className="text-xs leading-5" style={{ color: "var(--muted)" }}>影响: {d.effect}</p>}
+
+          {d.targets.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {d.targets.map((t, i) => (
+                <span key={`${d.draft_id}:target:${i}`} className="oc-chip mono">
+                  {t.path || t.object_ref || t.layer}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="oc-btn"
+              disabled={busy !== null || d.kind === "team_suggestion"}
+              title={d.kind === "team_suggestion" ? "治理建议需要先展开成具体 draft" : "批准后立即写入 team 真相源"}
+              onClick={() => void decide(d, "approve")}
+            >
+              {busy === `approve:${d.draft_id}` ? "晋级中…" : "批准晋级"}
+            </button>
+            <button
+              type="button"
+              className="oc-btn"
+              disabled={busy !== null}
+              onClick={() => void decide(d, "dismiss")}
+            >
+              {busy === `dismiss:${d.draft_id}` ? "处理中…" : "驳回"}
+            </button>
+          </div>
+        </article>
       ))}
     </div>
   );

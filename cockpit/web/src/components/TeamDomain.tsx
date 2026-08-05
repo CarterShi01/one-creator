@@ -37,6 +37,7 @@ export function TeamDomain({
         <Stat label="角色" value={portal.stats.roles} />
         <Stat label="资源" value={portal.stats.resources} note={kinds} />
         <Stat label="来源" value={portal.stats.marketplaces} note="marketplace" />
+        <Stat label="待晋级" value={portal.stats.pending_drafts ?? portal.drafts?.length ?? 0} note="drafts" tone={(portal.stats.pending_drafts ?? portal.drafts?.length ?? 0) > 0} />
         <Stat label="待收拾" value={portal.health.length} note="孤儿 / 描述过薄" tone={portal.health.length > 0} />
       </div>
 

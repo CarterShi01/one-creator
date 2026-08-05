@@ -23,6 +23,10 @@ while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 for _s in ("model", "compile", "state"):
     sys.path.insert(0, os.path.join(TEAM, "materialize", _s))
+_REPO = os.path.dirname(TEAM)
+_DRAFTS = os.path.join(_REPO, "brain-mcp", "bridge", "sourcing")
+if os.path.isdir(_DRAFTS):
+    sys.path.insert(0, _DRAFTS)
 import oc_paths  # noqa: E402  OC 母项目台账规范路径(单一真相源;ADR 0055:归 state/)
 import roster_resolver as rres  # noqa: E402
 
@@ -111,6 +115,17 @@ def _suggestions():
     if isinstance(data, dict):
         data = data.get("suggestions") or data.get("items") or []
     return [e for e in (data if isinstance(data, list) else []) if isinstance(e, dict) and e.get("id")]
+
+
+def _drafts():
+    """统一 team resource draft 队列(/learn · reflux · team-builder · cockpit)。
+    读失败保留旧运行态字段;portal 是 review 投影,不是写入口。"""
+    try:
+        import team_drafts
+        data = team_drafts.list_drafts(status="pending", include_legacy=True)
+        return data.get("drafts") or []
+    except Exception:  # noqa: BLE001
+        return _existing_runtime_field("drafts")
 
 
 def build():
@@ -210,19 +225,21 @@ def build():
     candidates = _candidates(res_names)
     # ── 团队优化建议(team-builder 定期体检自己写的台账,待创始人处理;候选 skill 的对偶)──
     suggestions = _suggestions()
+    # ── 统一资源 draft(/learn/cockpit/next 的共同 HITL 队列;兼容旧候选/建议)──
+    drafts = _drafts()
 
     stats = {
         "resources": len(res_views), "roles": len(role_views),
         "by_kind": dict(kinds), "marketplaces": len(marketplaces),
         "orphans": len(health["orphans"]), "no_desc": len(health["no_desc"]),
         "thin_roles": len(thin_roles), "pending_promote": len(candidates),
-        "pending_suggestions": len(suggestions),
+        "pending_suggestions": len(suggestions), "pending_drafts": len(drafts),
     }
     return {
         "schema": "portal/v1", "team": roster.get("team", "team"),
         "stats": stats, "resources": res_views, "roles": role_views,
         "marketplaces": marketplaces, "health": health,
-        "planes": planes, "lifecycle": lifecycle, "candidates": candidates,
+        "planes": planes, "lifecycle": lifecycle, "candidates": candidates, "drafts": drafts,
         "suggestions": suggestions,
     }
 

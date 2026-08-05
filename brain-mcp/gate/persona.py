@@ -30,6 +30,7 @@ INTENTS = frozenset({
     # ORCHESTRATE(team):路由契约 / 落卡 / 查团队 / 议事 / 资源候选
     #   —— 落卡(team_commit)见 PLAN_INTENTS(手面,ADR 0089);议事仍 cockpit-only(见 TEAM_INTENTS)
     "team_surface", "team_commit", "team_roster", "team_discuss", "team_resources",
+    "team_draft_create", "team_draft_list", "team_draft_get", "team_draft_decide", "team_draft_apply",
     # LEARN(learn):学习回流回脑
     "learn_deposit",
     # RECALL(横切只读):记忆 / 笔记本 / 看板；正文聚合 context_read 只给 Cockpit Bot
@@ -206,6 +207,13 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 #     project_upsert → exposure(单向门,已出境收不回)
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
 DECLARE = frozenset({"project_upsert", "team_upsert", "goal_upsert", "area_upsert"})
+
+# Team resource drafts:所有会改 `team/core/*` 的学习/治理/装备变更先进入人审队列。
+# 它不是第二套写面;approve 后仍复用 learn-skill/promote-learned/team_upsert。
+TEAM_DRAFTS = frozenset({
+    "team_draft_create", "team_draft_list", "team_draft_get",
+    "team_draft_decide", "team_draft_apply",
+})
 
 # 具名 profile 分发面(ADR 0075):咨询 profile 只读;管理 profile 仅显式模式可写。座舱专属。
 # profile/task/resource 三个闭集由 profile_ask 导入期断言守。
@@ -434,7 +442,7 @@ HAND_INTENTS = frozenset({"hand_issue", "hand_list", "hand_revoke"})
 #
 # ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称保留,理由见 CRON 段
 #   (定时写的是"未来要执行的指令",风险等级与改既有卡状态根本不同)。
-PANEL_SURFACE = (DECLARE | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
+PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
                  # BOT_NOTEBOOK = 写(capture)+ **读(recall_notebook,ADR 0090)**。
                  # 读是为了座舱的只读浏览页;partner 由 panel 侧 `/api/notebook/read` 硬拒。
                  | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS
@@ -443,7 +451,7 @@ PANEL_SURFACE = (DECLARE | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
 
 # 座舱面(:8932)= 手面 + 议事 + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
 # 注:落卡(team_commit)已在手面(ADR 0089),座舱经 `HAND_SURFACE` 并集拿到它,不重复列。
-COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
+COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | CONSULT | RECORDS
                 | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
                 | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY

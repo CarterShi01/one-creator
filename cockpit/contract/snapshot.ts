@@ -161,22 +161,42 @@ export interface BrainWorkItemRecord {
 
 /** `portal.json` 的子集 —— 只取八镜头里能在公网面板上落地的那四个(目录/矩阵/花名册/体检)。 */
 export interface TeamPortalRaw {
-  stats?: {
-    resources?: number;
-    roles?: number;
-    by_kind?: Record<string, number>;
-    marketplaces?: number;
-    orphans?: number;
-    thin_roles?: number;
-  };
-  roles?: TeamRoleRaw[];
-  resources?: TeamResourceRaw[];
-  health?: {
+	  stats?: {
+	    resources?: number;
+	    roles?: number;
+	    by_kind?: Record<string, number>;
+	    marketplaces?: number;
+	    orphans?: number;
+	    thin_roles?: number;
+	    pending_drafts?: number;
+	  };
+	  roles?: TeamRoleRaw[];
+	  resources?: TeamResourceRaw[];
+	  drafts?: TeamResourceDraftRaw[];
+	  health?: {
     orphans?: string[];
     thin_roles?: { name: string; len: number }[];
     no_desc?: string[];
     dup_desc?: string[];
   };
+}
+
+export interface TeamResourceDraftRaw {
+  draft_id: string;
+  kind: string;
+  status?: string;
+  source?: string;
+  created_at?: string | null;
+  created_by?: string | null;
+  project?: string | null;
+  role?: string | null;
+  title?: string;
+  reason?: string;
+  effect?: string;
+  name?: string | null;
+  target_scope?: string | null;
+  targets?: { layer?: string; path?: string; object_ref?: string }[];
+  legacy?: Record<string, unknown>;
 }
 
 export interface TeamRoleRaw {

@@ -415,3 +415,14 @@ export function submitIntent(
 ): Promise<{ id: string; state: "applied" | "submitted"; result?: unknown; audit?: AuditStatus }> {
   return call("/api/intent", { method: "POST", body: JSON.stringify(draft) });
 }
+
+export function decideTeamDraft(
+  draftId: string,
+  decision: "approve" | "dismiss" | "revise",
+  note?: string,
+): Promise<{ draft_id: string; decision: string; result?: unknown }> {
+  return call(`/api/team/drafts/${encodeURIComponent(draftId)}/decision`, {
+    method: "POST",
+    body: JSON.stringify({ decision, note }),
+  });
+}

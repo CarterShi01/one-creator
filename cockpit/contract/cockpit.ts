@@ -278,16 +278,36 @@ export interface TeamSummary {
 }
 
 export interface TeamPortal {
-  stats: {
-    roles: number;
-    resources: number;
-    by_kind: { kind: string; count: number }[];
-    marketplaces: number;
-  };
-  roster: TeamRole[];
-  resources: TeamResource[];
-  /** 已归一成"需要你处理"的治理项(L6 体检)——团队频道唯一的异常来源。 */
-  health: TeamHealthItem[];
+	  stats: {
+	    roles: number;
+	    resources: number;
+	    by_kind: { kind: string; count: number }[];
+	    marketplaces: number;
+	    pending_drafts?: number;
+	  };
+	  roster: TeamRole[];
+	  resources: TeamResource[];
+	  drafts?: TeamResourceDraft[];
+	  /** 已归一成"需要你处理"的治理项(L6 体检)——团队频道唯一的异常来源。 */
+	  health: TeamHealthItem[];
+	}
+
+export interface TeamResourceDraft {
+  draft_id: string;
+  kind: string;
+  status: string;
+  source?: string;
+  created_at?: string | null;
+  created_by?: string | null;
+  project?: string | null;
+  role?: string | null;
+  title: string;
+  reason: string;
+  effect?: string;
+  name?: string | null;
+  target_scope?: string | null;
+  targets: { layer?: string; path?: string; object_ref?: string }[];
+  legacy?: Record<string, unknown>;
 }
 
 export interface TeamRole {

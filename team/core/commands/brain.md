@@ -100,7 +100,7 @@ argument-hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|person
 
 ### `learn`(命令 `/learn`)→ 回流:把这次学到的沉淀进脑
 - **一句话**:单独这只手这次摸出的经验,关掉就丢、下次重踩;OC 让你**一句 `/learn` 把它沉淀进脑**——下次、换台机、甚至换一只手(CC/Codex)都还在(可移植,不锁死在本地)。
-- **怎么用**:直接 **`/learn`**——它会把这次会话里的高价值结论蒸馏成一条,经你确认后写进**资源中心(唯一真相源)**。原则=**引用而不吞并**(只上浮会改变未来决策的高价值结论)。
+- **怎么用**:直接 **`/learn`**——它会把这次会话里的高价值结论蒸馏成一个 **team_resource_draft**(可能是 skill/命令/role/binding 等),先进入 `/next` 与 cockpit 的候选/晋级队列;你批准后才写进**资源中心(唯一真相源)**。原则=**引用而不吞并**(只上浮会改变未来决策的高价值结论)。
 - **去哪操作**:沉淀后用 `/brain memory` / `/brain notebook` 那两面查;webui 记忆面板也能看到。
 - **想深挖**:`docs/design/learning-lines.md`、`docs/design/learning-loop.md`。
 

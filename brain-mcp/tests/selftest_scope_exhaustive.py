@@ -45,6 +45,11 @@ EXEMPT = {
     "team_surface": "声明期:路由契约由 roster/resources 决定,不分区(0091 §2「声明期的不分区」)。",
     "team_roster": "声明期:角色名册由 team/core/roster.yaml 声明,是共享真相,不按用户分区。",
     "team_resources": "声明期:资源候选来自 team/core/resources.yaml,与 roster 同属声明层,不分区。",
+    "team_draft_create": "声明期:team resource draft 是共享治理队列,目标是真相源 team/core/*,不按用户分区。",
+    "team_draft_list": "声明期:列 team resource draft review queue,它是团队共享治理队列,不按用户分区。",
+    "team_draft_get": "声明期:读单条 team resource draft,它是团队共享治理队列,不按用户分区。",
+    "team_draft_decide": "声明期:审批 team resource draft,审批的是共享 team as-code 变更,不按用户分区。",
+    "team_draft_apply": "声明期:apply 已审批 team resource draft,最终写共享 team as-code,不按用户分区。",
     "context_read": "座舱专用,且授权由**已认证的 Panel** 逐次委派 "
                     "(`allowed_project_refs`),闸在调用方不在这里 —— 见其 docstring。",
     "recall_notebook": "笔记是创始人私产、单一挂载,不是多用户资源;公网面另有 "

@@ -13,8 +13,9 @@ import type {
   Ref,
   Severity,
   TeamHealthItem,
-  TeamPortal,
-  TeamRole,
+	  TeamPortal,
+	  TeamResourceDraft,
+	  TeamRole,
   TeamResource,
   TeamSummary,
 } from "../../contract/cockpit.js";
@@ -786,19 +787,41 @@ function buildTeamPortal(snap: BrainSnapshot): TeamPortal | undefined {
     };
   });
 
-  return {
-    stats: {
-      roles: raw.stats?.roles ?? roster.length,
-      resources: raw.stats?.resources ?? resources.length,
+	  return {
+	    stats: {
+	      roles: raw.stats?.roles ?? roster.length,
+	      resources: raw.stats?.resources ?? resources.length,
       by_kind: Object.entries(raw.stats?.by_kind ?? kindTally(resources))
         .map(([kind, count]) => ({ kind, count }))
         .sort((a, b) => b.count - a.count),
-      marketplaces: raw.stats?.marketplaces ?? 0,
-    },
-    roster,
-    resources,
-    health: buildTeamHealth(raw),
-  };
+	      marketplaces: raw.stats?.marketplaces ?? 0,
+	      pending_drafts: raw.stats?.pending_drafts ?? raw.drafts?.length ?? 0,
+	    },
+	    roster,
+	    resources,
+	    drafts: buildTeamDrafts(raw),
+	    health: buildTeamHealth(raw),
+	  };
+	}
+
+function buildTeamDrafts(raw: NonNullable<BrainSnapshot["team"]["portal"]>): TeamResourceDraft[] {
+  return (raw.drafts ?? []).map((d) => ({
+    draft_id: d.draft_id,
+    kind: d.kind || "team_suggestion",
+    status: d.status || "pending",
+    source: d.source,
+    created_at: d.created_at,
+    created_by: d.created_by,
+    project: d.project,
+    role: d.role,
+    title: d.title || d.draft_id,
+    reason: d.reason || "",
+    effect: d.effect,
+    name: d.name,
+    target_scope: d.target_scope,
+    targets: d.targets ?? [],
+    legacy: d.legacy,
+  }));
 }
 
 function kindTally(resources: TeamResource[]): Record<string, number> {

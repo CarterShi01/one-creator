@@ -45,6 +45,11 @@ export const BRAIN_PANEL_SURFACE = [
   "session_delete",
   "session_get",
   "session_list",
+  "team_draft_apply",
+  "team_draft_create",
+  "team_draft_decide",
+  "team_draft_get",
+  "team_draft_list",
   "team_upsert",
   "user_activate",
   "user_authenticate",
@@ -56,4 +61,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:5c7977d4d6392756e8d34693f6c6cc6b9e853372e6dad289200ffc72aa3b340c";
+export const BRAIN_SURFACE_REVISION = "sha256:9d72694d6ca30553a69ff770a792d6295a93fb3b6be7af14cc298db6de15bef6";

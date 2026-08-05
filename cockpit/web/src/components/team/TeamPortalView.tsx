@@ -1,4 +1,4 @@
-import { CatalogLens, HealthLens, RosterLens } from "./lenses";
+import { CatalogLens, DraftsLens, HealthLens, RosterLens } from "./lenses";
 import { MatrixLens } from "./MatrixLens";
 import { useParam, useParamBatch } from "../../url";
 import type { ResourceObjectRef } from "../../resource-object";
@@ -25,7 +25,7 @@ import type { TeamPortal } from "../../types";
 
 export type Selection = { kind: "role" | "resource"; name: string } | null;
 
-type LensKey = "roster" | "catalog" | "matrix" | "health";
+type LensKey = "roster" | "catalog" | "matrix" | "health" | "drafts";
 
 export function TeamPortalView({
   portal,
@@ -42,7 +42,9 @@ export function TeamPortalView({
   const patch = useParamBatch();
 
   const lens = ((): LensKey =>
-    lensRaw === "catalog" || lensRaw === "matrix" || lensRaw === "health" ? lensRaw : "roster")();
+    lensRaw === "catalog" || lensRaw === "matrix" || lensRaw === "health" || lensRaw === "drafts"
+      ? lensRaw
+      : "roster")();
 
   const openSelection = (selection: Selection) => {
     if (!selection) return;
@@ -54,9 +56,10 @@ export function TeamPortalView({
 
   const LENSES: { key: LensKey; label: string; hint: string; badge?: number }[] = [
     { key: "roster", label: "花名册", hint: "我有谁" },
-    { key: "catalog", label: "资源目录", hint: "我有什么本事" },
-    { key: "matrix", label: "复用矩阵", hint: "谁在用什么" },
-    { key: "health", label: "体检", hint: "该收拾什么", badge: portal.health.length },
+	    { key: "catalog", label: "资源目录", hint: "我有什么本事" },
+	    { key: "matrix", label: "复用矩阵", hint: "谁在用什么" },
+	    { key: "drafts", label: "候选/晋级", hint: "待你批准的 team 资源变更", badge: portal.drafts?.length },
+	    { key: "health", label: "体检", hint: "该收拾什么", badge: portal.health.length },
   ];
 
   return (
@@ -101,8 +104,9 @@ export function TeamPortalView({
           {lens === "catalog" && (
             <CatalogLens resources={portal.resources} query={query} selected={null} onSelect={openSelection} />
           )}
-          {lens === "matrix" && <MatrixLens portal={portal} query={query} onSelect={openSelection} />}
-          {lens === "health" && <HealthLens health={portal.health} onSelect={openSelection} />}
+	          {lens === "matrix" && <MatrixLens portal={portal} query={query} onSelect={openSelection} />}
+	          {lens === "drafts" && <DraftsLens drafts={portal.drafts ?? []} />}
+	          {lens === "health" && <HealthLens health={portal.health} onSelect={openSelection} />}
         </div>
       </div>
     </div>

@@ -42,7 +42,7 @@ def _load(p):
 # 默认参数值(by="claude-code")是 passthrough 标签,允许;禁的是【按平台身份分支改行为】:
 # == / != / in (…) 对平台名字面的比较。intent 工具对调用它的是哪只手必须无感。
 # restructure: 意图体已分 intent/{serve,control,cockpit};team_api 拆成 team_read+dispatch。按 basename 子树解析。
-_INTENT_FILES = ["work_api.py", "team_read.py", "dispatch.py", "learn_api.py", "recall_api.py",
+_INTENT_FILES = ["work_api.py", "team_read.py", "dispatch.py", "team_draft_api.py", "learn_api.py", "recall_api.py",
                  "cockpit_api.py", "server.py"]
 
 
@@ -69,7 +69,7 @@ check("★红线:brain-mcp 意图层无 if-platform 分支(L2 核心平台无关
 
 # ── 2. MCP 总闸:意图控制面由领域集合构造,不重复钉一个会漂移的魔法数字 ────────────────
 expected_intents = (P.WORK_INTENTS | P.LEARN_INTENTS | P.RECALL_INTENTS | P.READ_TEAM
-              | P.PLAN_INTENTS | P.TEAM_INTENTS | P.WORKITEM_INTENTS | P.CONTEXT)
+              | P.PLAN_INTENTS | P.TEAM_INTENTS | P.TEAM_DRAFTS | P.WORKITEM_INTENTS | P.CONTEXT)
 check("MCP 总闸:INTENTS == 各领域意图集合并集",
     P.INTENTS == expected_intents,
     f"actual={len(P.INTENTS)} expected={len(expected_intents)}")

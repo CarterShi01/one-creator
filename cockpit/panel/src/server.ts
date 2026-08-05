@@ -316,6 +316,20 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
 }
 
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
+  if (intent.target === "team") {
+    return callTool("team_draft_create", {
+      kind: intent.scope === "role" ? "role_candidate" : "scope_change",
+      title: intent.title ?? `${intent.scope}:${intent.slug}`,
+      reason: "cockpit 提交的 team 声明变更;按新架构先进入候选审批队列。",
+      effect: "批准后经 team_upsert 写入 team/core 真相源并运行 validate_roster。",
+      name: intent.slug,
+      target_scope: intent.scope,
+      body: intent.content,
+      source: "cockpit",
+      created_by: principal.id,
+      project: "one-creator",
+    }, tunnelAs(principal));
+  }
   const call = intentToolCall(intent);
   return callTool(call.tool, call.args, tunnelAs(principal));
 }
@@ -1110,7 +1124,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  if (req.method === "POST" && path === "/api/projects") {
+	  if (req.method === "POST" && path === "/api/projects") {
     const checked = acceptProjectCreate(await loadCockpit(principal), await readBody(req));
     if (!checked.ok) return send(res, 400, { error: "invalid_project", detail: checked.reason });
     try {
@@ -1132,9 +1146,34 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         detail: error instanceof Error ? error.message : String(error),
       });
     }
+	  }
+
+  const draftDecision = path.match(/^\/api\/team\/drafts\/([^/]+)\/decision$/);
+  if (req.method === "POST" && draftDecision) {
+    const draftId = decodeURIComponent(draftDecision[1]);
+    const body = (await readBody(req)) as { decision?: unknown; note?: unknown };
+    const decision = String(body.decision ?? "");
+    if (decision !== "approve" && decision !== "dismiss" && decision !== "revise") {
+      return send(res, 400, { error: "invalid_decision", detail: "decision 须是 approve | dismiss | revise" });
+    }
+    try {
+      const result = await callTool("team_draft_decide", {
+        draft_id: draftId,
+        decision,
+        decided_by: principal.id,
+        note: body.note == null ? null : String(body.note).slice(0, 1000),
+      }, tunnelAs(principal), decision === "approve" ? 180_000 : undefined);
+      invalidateSnapshot();
+      return send(res, 200, { draft_id: draftId, decision, result });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      return send(res, 422, { error: "rejected_by_brain", detail: (error as Error).message });
+    }
   }
 
-  if (req.method === "POST" && path === "/api/intent") {
+	  if (req.method === "POST" && path === "/api/intent") {
     const body = (await readBody(req)) as Record<string, unknown>;
     const checked = accept(body);
     if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
@@ -1151,7 +1190,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         ...(source.ref ? [{ label: source.ref, href: source.ref }] : []),
       ];
       const audit = await appendAudit(intentRecord(checked.intent, evidence), principal);
-      return send(res, 200, { id: checked.intent.id, state: "applied", result: out, audit });
+      return send(res, 200, { id: checked.intent.id, state: checked.intent.target === "team" ? "submitted" : "applied", result: out, audit });
     } catch (e) {
       // 隐蔽失败是最坑人的:写不进去就说写不进去,不假装已受理。
       if (e instanceof TunnelUnreachable) {

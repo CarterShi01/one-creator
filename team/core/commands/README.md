@@ -21,7 +21,7 @@
 |---|---|---|---|---|
 | `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
 | `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `recall_board` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
-| `/learn <结论> [role]` | 回流 | 过程 | 把"会改变未来跨任务决策"的高价值学习回流进可移植项目记忆 + 排周回放(只上浮高价值) | `learn_deposit` |
+| `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验蒸馏成 team 资源变更 draft(skill/命令/role/binding 等),进 `/next`/cockpit 审批;低摩擦一句话记忆仍走 `learn_deposit` | `team_draft_create` · `team_draft_decide` · `learn_deposit` |
 | `/brain [section]` | 理解 | 参考 | 给操作的人讲全局心智模型 + 脑能干啥 + 怎么交互(8 节:model/flow/tools/persona/memory/notebook/adr/team);**只解释不做事** | (不调用;读活 tools/list + 真相源文档) |
 
 > **谁触发 = 选 command 还是 skill 的判据**:command 是**人**决定何时敲(prompt 只在敲时进上下文);skill 是**模型**按 description 自动加载。
