@@ -66,8 +66,13 @@ log "core static gates"
 python3 brain-mcp/tests/selftest_mounts.py
 
 log "refresh brain cockpit services"
-docker compose up -d brain-mcp brain-mcp-orchestrator
-docker compose restart brain-mcp-orchestrator
+# ⚠️ 2026-08-06:此前这里是 `up -d brain-mcp brain-mcp-orchestrator` —— 而 `brain-mcp`
+#    这个服务已在 4eb22cd(退役 :8930)里删掉。`set -euo pipefail` + `no such service`
+#    = **座舱发版从那天起就死在这一步**,而且没人发现(那次退役已经在 selftest_mounts
+#    里留过同一个陈引用,修了那处、漏了这处)。
+#    座舱面的两个 brain 服务是 orchestrator(:8932)与 cockpit-bot(:8933)。
+docker compose up -d brain-mcp-orchestrator brain-mcp-cockpit-bot
+docker compose restart brain-mcp-orchestrator brain-mcp-cockpit-bot
 
 log "refresh hand bundles"
 python3 team/materialize/serve/build_bundle.py
