@@ -1,0 +1,4 @@
+{"step": "P3_PICK", "status": "pass", "evidence": "选定被比较的卡:oc-e2e-demo t_8d57b77c(人侧屏幕上确实点名了它)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_HUMAN_VIEW", "status": "skip", "evidence": "没有选定的卡(P3_PICK 未跑或 skip)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_AGENT_VIEW", "status": "skip", "evidence": "没有选定的卡", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_SAME_INTENT", "status": "skip", "evidence": "两份没都取到,无从比较(不硬凑)", "turns": null, "tools": null, "tool_errors": null}

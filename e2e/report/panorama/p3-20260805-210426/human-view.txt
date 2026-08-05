@@ -1,0 +1,1 @@
+知会卡 t_8d57b77c「e2e CC18 det-vanjing」被阻塞,等你裁决kanban://oc-e2e-demo/t_8d57b77c⧉cockpit://board/unblock?board=oc-e2e-demo&card=t_8d57b77c⧉在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。取引用收起

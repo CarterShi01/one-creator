@@ -127,11 +127,55 @@ async function probeAnonymous(page) {
   return { http: res?.status() ?? null, me, login_form_visible: loginVisible, nav_visible: navVisible };
 }
 
+/**
+ * 屏幕上的消息里**点名了哪些卡**(P3 挑选被比较主题用)。
+ *
+ * ⚠️ 必须从**屏幕**取,不能从大脑快照取:`messages` 是 **panel 侧合成的**
+ * (大脑快照里压根没有这个键,它只有 `decision_queue` / `health` / `focus`)。
+ * 去大脑那儿找会永远找不到,然后把"没有共同主题"误报成"系统没消息"
+ * —— 2026-08-05 第一版正是这么错的。
+ */
+async function probeMessageCards(page) {
+  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+  await page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT });
+  const ids = await page.locator("article.oc-card").evaluateAll((nodes) => {
+    const out = [];
+    for (const n of nodes) {
+      const m = (n.textContent || "").match(/kanban:\/\/([A-Za-z0-9._-]+)\/(t_[0-9a-f]+)/);
+      if (m) out.push({ board: m[1], card: m[2] });
+    }
+    return out;
+  });
+  return { count: ids.length, cards: ids.slice(0, 10) };
+}
+
+/**
+ * **关于某一张卡**,人在屏幕上看到的那一段(P3 的人侧素材)。
+ *
+ * ⚠️ 取的是**那一条消息**,不是整个首屏。P3 比的是"同一张卡的两种分辨率",
+ * 拿整屏去比 `work_context` 等于拿"今天所有要你决的事"比"这张卡的细节" ——
+ * 那是两个问题,判出来的"不一致"没有信息量(2026-08-05 第一版正是这么错的)。
+ */
+async function probeCard(page) {
+  const card = opt("card");
+  if (!card) throw new Error("--card <task_id> required for probe=card");
+  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+  await page.getByRole("navigation", { name: "主导航" }).waitFor({ state: "visible", timeout: TIMEOUT });
+  // 一条消息 = 一个 `<article class="oc-card">`(见 `MessageCard.tsx`)。
+  const entries = await page.locator("article.oc-card").evaluateAll(
+    (nodes, id) => nodes.map((n) => (n.textContent || "").trim()).filter((t) => t.includes(id)),
+    card,
+  );
+  return { card, found: entries.length, text: entries.join("\n\n---\n\n").slice(0, 4000) };
+}
+
 const PROBES = {
   boards: probeBoards,
   nav: probeNav,
   freshness: probeFreshness,
   anonymous: probeAnonymous,
+  card: probeCard,
+  "message-cards": probeMessageCards,
 };
 
 const browser = await chromium.launch();

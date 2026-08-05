@@ -1,0 +1,15 @@
+{
+  "id": "t_8d57b77c",
+  "title": "e2e CC18 det-vanjing",
+  "body": "e2e CC18 det-vanjing",
+  "assignee": "dev",
+  "status": "blocked",
+  "priority": 0,
+  "current_run_id": null,
+  "result": null,
+  "skills": [],
+  "parents": [],
+  "comments": [],
+  "attachments": [],
+  "context": "# Kanban task t_8d57b77c: e2e CC18 det-vanjing\n\nAssignee: dev\nStatus:   blocked\nWorkspace: scratch @ /home/hermes/.hermes/kanban/boards/oc-e2e-demo/workspaces/t_8d57b77c\n\n## Body\ne2e CC18 det-vanjing\n\n## Prior attempts on this task\n### Attempt 1 — crashed (dev, 2026-06-25 04:33)\n_error_: pid 1963 exited with code 2\n_metadata_: `{\"claimer\": \"f47229d1f61b:394\", \"exit_code\": 2, \"exit_kind\": \"nonzero_exit\", \"pid\": 1963}`\n\n### Attempt 2 — crashed (dev, 2026-06-25 04:35)\n_error_: pid 2203 exited with code 2\n_metadata_: `{\"claimer\": \"f47229d1f61b:394\", \"exit_code\": 2, \"exit_kind\": \"nonzero_exit\", \"pid\": 2203}`\n\n## Recent work by @dev\n- t_f945ef6b — S7 卡A:scratch.txt 里追加一行 partner-A 完成标记 (2026-07-16 08:21): 在 scratch.txt 追加「S7 partner-A done — 2026-07-16T00:00:00Z」\n- t_78b55373 — S7 卡A:scratch.txt 里追加一行 partner-A 完成标记 (2026-07-16 07:28): 在 scratch.txt 追加了「S7 partner-A done — 2026-07-16T07:28:52Z」\n- t_fa6a095c — F11 日志+通知取证 (2026-07-15 12:31): 日志取证：上次 run 因 stale_lock(pid=119159)终止；本次 pytest -v 日志：3 tests collected，3 passed in 0.02s，无失败/警告；通知面：未触发任何阻塞/错误通知\n- t_2f08b097 — F2 租约验证 (2026-07-15 12:31): 租约验证通过：前次 stale_lock(fd1fa9e523ab:119159)已由 bridge 自动回收；当前 pytest 3/3 PASSED（add/sub/mul 全绿），mul 修复后无回归\n- t_23a2716d — S7 卡A:scratch.txt 里追加一行 partner-A 完成标记 (2026-07-14 09:09): 在 scratch.txt 追加 partner-A 完成标记\n"
+}
