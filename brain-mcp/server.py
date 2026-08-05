@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local import
 import _paths  # noqa: F401,E402  (restructure: 子目录入 sys.path)
 import persona as PERSONA  # noqa: E402  (ADR 0011: persona 决定注册哪一层)
+import tool_audit as TOOL_AUDIT  # noqa: E402  (谁调了哪个工具;默认关)
 import work_api  # noqa: E402   (EXECUTE 纵切)
 import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱面 — /team enable/disable 是 founder 动作,不破 worker 9-意图失明 ADR 0011;worker JIT 物化是否需 squad_get 待 P2)
 import learn_api  # noqa: E402  (LEARN 纵切)
@@ -84,6 +85,11 @@ async def _io(fn, *args, **kwargs):
 
 
 mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
+
+# 「谁在什么时候调了哪个工具」(`gate/tool_audit.py`)。**默认关**,`OC_TOOL_AUDIT=1` 才记。
+# 既有审计只记 HTTP 的 `path`,而 MCP 的 path 恒为 `/mcp` —— 那份审计答不了调了什么。
+# 这里是唯一的焊点:包 `mcp.tool()` 一层就覆盖全部意图,对工具实现零侵入。
+TOOL_AUDIT.instrument(mcp)
 
 # ── 条件注册(三层纵切的焊点)——ADR 0034:按 (principal, role) 解析的能力清单注册 ──────────
 # 解析本实例代表的 (principal, role)。向后兼容:只设旧 OC_MCP_PERSONA 时派生 role
