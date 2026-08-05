@@ -105,11 +105,20 @@ PY
   fi
 fi
 
-# ── P0_THIN_BLIND:thin 面看到的必须**更少** ─────────────────────────────────
+# ── P0_THIN_BLIND:**已随 ADR 0091 作废**(保留代码只为讲清它为什么没了)──────────
 #
-# ADR 0011 的手失明:`:8930` 对整板视图要么拒绝,要么只给本人视图。
-# 断言写成"拒绝 或 严格更少",不写死成"必须拒绝" —— 后者会把合法的降级实现判红。
-if want P0_THIN_BLIND; then
+# 它验的是 ADR 0011 的手失明:`:8930` 对整板视图拒绝或更少。0091 把失明拆成两层 ——
+# 跨用户那一半交给归属行级过滤,上下文那一半降级为投影的默认视图 —— 于是"thin 面更少"
+# 这条不变量本身不再成立:两个端点是同一个面。
+#
+# **删断言的同时要说清接班的是谁**(否则这个位置从此没人守):
+#   · 面塌缩本身   → `e2e/cases` 的 CC03(两端点 tools/list 逐字相同)
+#   · 跨用户隔离   → brain-mcp 的 `selftest_scope_exhaustive`(穷举)+ CC17 的负断言
+#
+# 默认 skip;`P0_KEEP_THIN_BLIND=1` 可临时跑它,用来确认某台机器是否还没升级。
+if [ "${P0_KEEP_THIN_BLIND:-0}" != 1 ]; then
+  rec P0_THIN_BLIND skip "随 ADR 0091 作废(面已塌成一个);接班者:CC03 面塌缩 + selftest_scope_exhaustive 穷举隔离"
+elif want P0_THIN_BLIND; then
   thin="$(mcp recall_board '{"view":"boards"}' "$EP_THIN")"
   auth="$(mcp recall_board '{"view":"boards"}')"
   cmp="$(python3 - <<PY

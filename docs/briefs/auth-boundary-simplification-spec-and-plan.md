@@ -1,5 +1,25 @@
 # 认证边界简化 —— 实施计划(逐文件 · 可执行 · 带验收断言)
 
+> ## ✅ 执行完毕(2026-08-05)—— W1–W5 全部落地
+>
+> | 步 | 结果 |
+> |---|---|
+> | **W1** 归属补全 | `gate/viewer.py`(三档规则)· `workitem_dispatch.visible()` · `intent/control/scope.py`(闸只有一处实现)· recall_board / work_* / team_commit / team_discuss / learn_deposit 全部接闸 · memory/records 接上按用户分家 · **新增 37 条红绿例**,含 `selftest_scope_exhaustive` 穷举 |
+> | **W2** 能力面塌缩 | `surface_for()` 恒返回全量 78 件 · `is_orchestrator()` 恒真 · compose 三处 `OC_MCP_PERSONA` 全删 · `surface.selftest()` 换契约(加"隔离闸必须在位"断言) |
+> | **W3** 座舱分级退役 | 两类 403 · `scopeCockpit()` 塌成恒等 · `PARTNER_VIEWS` 及三处副本 · `projects` 字段 —— 全删;`Principal.kind` 按 §6.4.1 保留 |
+> | **W4** 文档同步 | ADR 0091 补 §6.4.1 · CLAUDE.md 四轴→三轴 · tenancy / brain-mcp-layout / partner-handbook / e2e DESIGN 端点表 |
+> | **W5** 验证面 | `P0_THIN_BLIND` 作废(写明接班者)· `CC03`/`CC17` 换契约 · CASES.md 同步 · audit 绿 |
+>
+> **三处实测发现改变了实现**(动手前不知道的):
+> ① 缺身份头是 **fail-open** 不是 fail-closed;② `recall_api` 归属过滤为 **0 处**
+> (看板隔离此前全靠 persona);③ `work_context/signal/alive/report` **零检查** ——
+> 按 task_id 直取,persona 的失明本来就挡不住,是独立于本次简化的存量洞。
+>
+> **一处必须补 ADR 才能继续**:§2 说"退役 partner 分级"会被读成"把 `kind` 删干净",
+> 而 kind 正是 token 签发 founder-only 的唯一判断点。已补 §6.4.1 划清边界。
+>
+> 计划正文保持原样,便于对照。
+
 > 裁决见 [ADR 0091](../adr/0091-authentication-as-the-only-authorization-boundary.md)。
 > 本文只讲**怎么落**:每一步动哪些文件、验收断言是什么、为什么顺序不能反。
 

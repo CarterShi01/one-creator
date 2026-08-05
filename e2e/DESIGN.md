@@ -37,8 +37,8 @@ harness 活在 repo 里(`one-creator-work` worktree),通过 HTTP 跟**线上活�
 
 | 组件 | 端点 | 角色 / 权限 | 说明 |
 |---|---|---|---|
-| brain-mcp orchestrator | `http://100.80.85.62:8932/mcp` | founder persona,看板全写 + `plan_commit` + `cancel` | 默认 `EP_ORCH` |
-| brain-mcp thin | `http://100.80.85.62:8930/mcp` | worker persona,只读 + `consult`（不能 commit） | 默认 `EP_THIN` |
+| brain-mcp(主端点)| `http://100.80.85.62:8932/mcp` | **ADR 0091:能力恒为全量**;隔离在数据侧(归属行级过滤) | 默认 `EP_ORCH` |
+| brain-mcp(兼容别名)| `http://100.80.85.62:8930/mcp` | **与 :8932 同一个面**;保留只为存量手的注册不失联,待退役 | 默认 `EP_THIN` |
 | webui 本地 | `http://127.0.0.1:8787` | 本地无密 | 仅做存活探测 |
 | webui 私域(tailnet) | `https://vm-0-13-ubuntu.tailc5ed2d.ts.net:9443`(=`$WEBUI_PUBLIC`) | 密码门(`HERMES_WEBUI_PASSWORD`) | UI 用例真实入口;公网 enjoyapier.cloud 已下线(安全分区) |
 

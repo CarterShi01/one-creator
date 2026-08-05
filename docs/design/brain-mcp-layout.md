@@ -71,7 +71,7 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 | | `intent/`(给 agent) | `projection/`(给人) |
 |---|---|---|
 | 目标 | **意图保真** —— 裁到核心意图最显著、恰好不失真 | **一眼可决** —— 压到 exception-first、一屏 |
-| 形态 | 按 persona 收窄、一次一类、私域全量字段 | 多源聚合、逐源容错、经 `gate/egress` 构造式减法 |
+| 形态 | 一个面(ADR 0091 起不再按 persona 收窄)、一次一类、私域全量字段 | 多源聚合、逐源容错、经 `gate/egress` 构造式减法 |
 | 失败语义 | 无权与不存在统一报 `not_found`(不泄漏存在性) | **可用性不做乘法** —— 某源接不上只把它自己标 `ok:false` |
 | 正文 | 经 `context_read` 按接收者与 byte budget 取 | **恒 metadata-only**,快照里没有正文 |
 
@@ -88,7 +88,8 @@ brain-mcp 是 OC 唯一的**第一方 MCP 服务层**:把大脑(Hermes)的数据
 | 文件 | 边界 | 回答 |
 |---|---|---|
 | `admission.py` | **准入** | 谁能进门(token → sha256 清单;本机状态不进库) |
-| `persona.py` + `surface.py` | **面** | 进来的人看到哪些工具 |
+| `persona.py` + `surface.py` | **面** | 对外的工具清单(ADR 0091 起**恒为全量**,不再按身份切) |
+| `viewer.py` + `intent/control/scope.py` | **归属** | 这次调用该看谁的数据(0091 的那条唯一横切规则) |
 | `ingress.py` | **入境** | 外部提案的白名单校验 —— **公网写进来的是「提案」,不是真相** |
 | `egress.py` | **出境** | **构造式减法:快照只能由它构造** |
 

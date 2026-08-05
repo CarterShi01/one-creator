@@ -13,32 +13,26 @@ tc_CC01() {
 # (CC02 退役 2026-06-15:plan_request 已删 —— ②的拆解交给 CC 的 Opus,没有"草拆预览"工具了。
 #  见 docs/oc-system-model §2.6。落卡正路 = founder 座舱 plan_commit;thin 侧的规划边界由 CC03 覆盖。)
 
-CASE CC03 cc-collab auto "persona gate(ADR 0089 后翻转):thin(:8930)**能** team_commit 拆卡,但**不能** team_discuss"
+CASE CC03 cc-collab auto "ADR 0091:两个端点是**同一个面** —— :8930 与 :8932 的 tools/list 相同"
 tc_CC03() {
-  # ⚠️ 本例的断言在 ADR 0089 被**整个翻转**,别按旧记忆读。
-  #   旧断言:「thin 不能 team_commit」(编排面 cockpit-only,ADR-0011/0020)。
-  #   0089 把规划权判为第五根正交轴 —— 判据是「规划发生在领卡**之前/之外**,不在执行路径上」,
-  #   于是 team_commit 进了 HAND_SURFACE(15→16)。**单写者不破**:brain-mcp 仍是唯一写者,
-  #   变的是**谁能请求**。
-  # 但**不能只删不补**(ADR 0089 ⑤ 的既定纪律):本例的槽位是「权限分层是否生效」,
-  #   所以负断言换成那条**真正还在的**边界 —— 议事(team_discuss)仍 cockpit-only:
-  #   议事召集的是全队注意力,与规划不是一回事,0089 没有为它立任何判据。
-  # 整板失明(失明第一半)由 CC17 独立守着,不在本例。
-
-  # ① 负:议事仍进不来(条件注册下该工具在 thin 缺席 = unknown-tool/isError,同样算拒)
-  local dis; dis="$(mcp_thin team_discuss "{\"question\":\"e2e CC03 probe\",\"project\":\"$PROJECT\"}" 2>&1)"
-  if ! printf '%s' "$dis" | grep -qiE 'orchestrator|denied|persona|not allowed|forbidden|unknown tool|not found|isError'; then
-    case_fail "thin 竟能 team_discuss → 议事边界破了(0089 只开规划,没开议事):$(printf '%s' "$dis" | head -c 120)"; return; fi
-
-  # ② 正:拆卡通 —— 这是 0089 的核心验收「一只普通手能完成一次落卡」
-  local out; out="$(mcp_thin team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e CC03\",\"subtasks\":[{\"title\":\"CC03 probe (cancel me)\",\"assignee\":\"dev\"}],\"planner_ref\":\"agent://e2e-cc03\"}" 2>&1)"
-  if printf '%s' "$out" | grep -qiE 'orchestrator-only|denied|unknown tool|not found'; then
-    case_fail "thin 不能 team_commit → 0089 没生效(面没改 / server.py 注册闸没跟着改 / 容器没重启):$(printf '%s' "$out" | head -c 160)"; return; fi
-  assert_json_ok "$out" || { case_fail "$CASE_ERR"; return; }
-  local cid; cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
-  if [ -z "$cid" ]; then case_fail "thin 落卡未产出 staged:$(printf '%s' "$out" | head -c 160)"; return; fi
-  _cc_cleanup "$out"
-  case_pass "thin 面正确:team_commit 通(落卡 $cid,已清理)、team_discuss 拒"
+  # ⚠️ 本例的断言在 ADR 0091 被**再次翻转**,别按旧记忆读(它已经翻过一次了)。
+  #   0011:「thin 不能 team_commit」——按面收窄能力。
+  #   0089:「thin 能 team_commit,但不能 team_discuss」——规划权是第五根正交轴。
+  #   0091:**两个端点服务同一个面** —— 认证是唯一的权限边界,通过即全能力,
+  #        跨用户隔离改由归属行级过滤承担(brain-mcp/intent/control/scope.py)。
+  #
+  # 所以本例的槽位从「权限分层是否生效」改成「**面确实塌成一个了**」:
+  # 两个端点的工具清单必须逐字相同。它比原来的黑名单强 —— 黑名单只盯几件工具,
+  # 这条盯的是**全集**,任何一边多出或少掉一件都会红。
+  local a b
+  a="$(python3 "$E2E/lib/mcp_call.py" --list "$EP_THIN" 2>/dev/null | sort | tr '\n' ' ')"
+  b="$(python3 "$E2E/lib/mcp_call.py" --list "$EP_ORCH" 2>/dev/null | sort | tr '\n' ' ')"
+  local na nb; na="$(printf '%s' "$a" | wc -w)"; nb="$(printf '%s' "$b" | wc -w)"
+  if [ "${na:-0}" -lt 20 ] || [ "${nb:-0}" -lt 20 ]; then
+    case_fail "取不到工具清单(thin=$na orch=$nb)——端点不可达?"; return; fi
+  if [ "$a" != "$b" ]; then
+    case_fail "两端点工具面不同(thin=$na orch=$nb)——0091 的面塌缩没生效或部署落后:$(diff <(tr ' ' '\n' <<<"$a") <(tr ' ' '\n' <<<"$b") | head -c 200)"; return; fi
+  case_pass "两端点同一个面($na 件工具逐字相同)——ADR 0091 面塌缩已生效"
 }
 
 CASE CC04 cc-collab auto "work_report(kind=discovery, crosses=role) lands an outbox event WITHOUT the hand creating a card"
@@ -225,16 +219,30 @@ tc_CC16() {
   else _cc_cleanup "$out"; case_fail "贯通失败:$(printf '%s' "$r" | head -c 200)"; fi
 }
 
-CASE CC17 cc-collab auto "控制面 thin 边界:thin(:8930)能 team_roster 但不能 recall_board(view=list)(整板视野=orchestrator-only)"
+CASE CC17 cc-collab auto "ADR 0091:整板视图在 :8930 上放开,而**归属闸**接管了边界"
 tc_CC17() {
-  # GATING test:recall_board 的整板视图(view=list/boards/digest)只在 orchestrator 注册;
-  # thin 上仅支持 view=mine。这里探 view=list,应被拒(或在条件注册下整工具缺席=unknown-tool/isError)。
+  # 本例原来守的是 ADR 0011 的「手失明」:thin 不能 recall_board(view=list)。
+  # 0091 把失明拆成两层,各归各位:
+  #   · 跨用户看不到别人的卡 = 硬边界 → 归属行级过滤(scope.py)接管;
+  #   · 手默认只看自己领的卡 = 上下文裁剪 → 降级为投影的默认视图(view 默认 mine)。
+  # 所以断言翻转:整板视图**该通**;而边界改由"看不见的板拿不到"来守。
+  #
+  # ★ 一进一出成对出现 —— 删掉一条负断言必须补一条真还在的负断言,
+  #   否则这个位置从此没人守(ADR 0089 ⑤ 立的纪律,这里照用)。
+
+  # ① 正:整板视图在 thin 端点上可取(能力已无差别)
   local lst; lst="$(mcp_thin recall_board "{\"view\":\"list\",\"project\":\"$PROJECT\"}" 2>&1)"
-  if ! printf '%s' "$lst" | grep -qiE 'orchestrator|denied|persona|not allowed|forbidden|unknown tool|not found|isError'; then
-    case_fail "thin 竟能 recall_board(view=list,整板)→ persona 失明破了:$(printf '%s' "$lst" | head -c 120)"; return; fi
+  if printf '%s' "$lst" | grep -qiE 'orchestrator-only|persona|unknown tool|not found'; then
+    case_fail "整板视图仍被 persona 拒 → 0091 面塌缩没生效/部署落后:$(printf '%s' "$lst" | head -c 140)"; return; fi
+
+  # ② 负:一块**不归你**(或不存在)的板拿不到,且两种情况给同一个回答(不给存在性 oracle)
+  local ghost; ghost="$(mcp_thin recall_board "{\"view\":\"list\",\"project\":\"oc-no-such-board-$$\"}" 2>&1)"
+  if ! printf '%s' "$ghost" | grep -qiE 'board-not-found|not_found|不归你|no such|error'; then
+    case_fail "看不见的板竟返回了内容 → 归属闸没接上:$(printf '%s' "$ghost" | head -c 140)"; return; fi
+
   local con; con="$(mcp_thin team_roster "{\"question\":\"谁写后端?\"}" 2>&1)"
   if printf '%s' "$con" | grep -qiE 'orchestrator|denied'; then case_fail "thin 不该被拦 team_roster:$(printf '%s' "$con" | head -c 120)"; return; fi
-  assert_json_ok "$con" && case_pass "thin 面正确:recall_board(整板)拒、team_roster 通" || case_fail "$CASE_ERR"
+  assert_json_ok "$con" && case_pass "整板视图已放开;看不见的板仍拿不到(归属闸接管失明)" || case_fail "$CASE_ERR"
 }
 
 CASE CC18 cc-collab auto "贯通②(确定性·无 mock):team_commit→bridge→work_signal(done,run_id)→卡 done(慢:含 70s dispatcher 等待)"

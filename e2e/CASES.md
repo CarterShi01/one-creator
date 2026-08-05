@@ -53,20 +53,20 @@
 |---|---|---|---|
 | **CC01** | auto | **成本门**：非 live 模式下 cc-mock **拒绝运行**（exit 3、零花费）| 钱包安全的核心不变式 |
 | ~~CC02~~ | — | 退役 2026-06-15：`plan_request` 已删（②拆解交给 CC Opus，§2.6） | — |
-| **CC03** | auto | **断言已被 ADR 0089 翻转**：thin 面（:8930）**能** `team_commit` 拆卡（规划不在执行路径上），但**不能** `team_discuss`（议事 ≠ 规划）| 权限分层是否生效 |
+| **CC03** | auto | **断言已被 ADR 0091 再次翻转**：`:8930` 与 `:8932` 的 `tools/list` **逐字相同**（面塌成一个）| 面确实塌缩了（盯全集，不是几件工具）|
 | **CC04** | auto | `work_report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
 | **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
 | **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + /work 命令）| 上手文档是否到位 |
 | **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（work_next→干活→work_signal done）| 人机 mock 是否真能替代手工 CC |
 | ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
 | **CC10** | brain1 | `team_roster(question=...)` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
-| **CC11** | auto | 源头②正路：founder `team_commit` 直接落卡（无 refused、assignee 正确）| 座舱侧对照（手侧见 CC03）|
+| **CC11** | auto | 源头②正路：founder `team_commit` 直接落卡（无 refused、assignee 正确）| 座舱侧对照 |
 | **CC12** | auto | 源头②profile 对齐：非法 assignee 自动改写成真 profile + **明告 reassigned**（不静默搁死）| 落点不漂 + 易用性 |
 | **CC13** | auto | **W2 后翻转**：project 作用域仍解析正确，但卡落在**这件活自己的 `wi_` 板**上，且必绑定 WorkItem（不再有游离卡）| 板解析 + 收口生效 |
 | **CC14** | auto | 源头②DAG：子卡依赖父卡 → 父未完成时子卡不 ready（todo）| 依赖图正确 |
 | **CC15** | auto | 源头②=借 CC 大脑：`plan_request` 已删（调用报未知工具）| 自造拆解器已退役 |
 | **CC16** | live | **贯通②**：`team_commit`→bridge→mock 干活→`work_signal done`→完成（源头②端到端，闭 card-sources 的"无贯通 e2e"缺口）| ②全链是否真通 |
-| **CC17** | auto | 控制面 thin 边界：thin（:8930）能 `team_roster` 但不能 `recall_board(view=list)`（整板=orchestrator-only）| persona 失明面 |
+| **CC17** | auto | **ADR 0091 翻转**：整板视图在 `:8930` 上放开；而**看不见的板拿不到**（与不存在同一个回答）| 归属闸接管了失明 |
 | **CC18** | auto | **贯通②(确定性·无 mock)**：team_commit→bridge→自己 `work_signal(done,run_id)`→轮询卡 done（慢 ~200s）| ②全链可靠回归 + bridge 120s tick 延迟可见 |
 
 ## 4. Team 管理 — 10 条

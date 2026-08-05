@@ -131,8 +131,12 @@ hermes-home/users/<user>/        ← 用户家:memories · sessions · cron · c
 
 切用户与切角色**是同一个 env 机制的两个嵌套层级**,零新抽象。
 
-**四根正交轴**(在 ADR 0081 三轴之上加第一根):
-**User/Principal**(归属与隔离)× **Role/Profile**(职责)× **Hand/Engine**(执行席位)× **A2A boundary**。
+**三根正交轴**(ADR 0081 三轴 + 第一根;A2A 那根本来就没启用,ADR 0091 一并收掉):
+**User/Principal**(归属与隔离)× **Role/Profile**(职责)× **Hand/Engine**(执行席位)。
+
+> ⚠️ **ADR 0091(2026-08-05)**:能力面不再是一根轴 —— 认证是**唯一**的权限边界,
+> 通过即全能力。hand/orchestrator 双面与座舱 partner 分级已退役。
+> **User/Principal 这根轴只管数据归属,不再管能力。**
 
 **不变式:**
 - 一个资源恰好一个 owner,**所有权永不共享**;共享的只是可见性。
