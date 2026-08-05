@@ -200,8 +200,8 @@ if PERSONA.SESSIONS & _surface:
 # ⚠️ `CRON_INTENTS` 不在 `PANEL_SURFACE` 里,所以 Bot persona 下这里恒不成立 —— 那是刻意的。
 if PERSONA.CRON_INTENTS & _surface:
     cron_api.register(mcp, io=_io, persona=_per, tools=PERSONA.CRON_INTENTS & _surface)
-# Agent 中继(docs/design/agent-relay.md):座舱只做导航讲解,其余路由到后台 Hermes。
-# 闸键用 `&`(同 WorkItem/cron 那条教训)。AGENT_INTENTS 不在 PANEL_SURFACE,故 Bot persona 下恒不成立。
+# Agent 中继(docs/design/agent-relay.md):Action bot 与 `/brain` 的问 OC 通天窗都经后台 Hermes。
+# 闸键用 `&`(同 WorkItem/cron 那条教训);不同 surface 用 tools= 交集收窄。
 if PERSONA.AGENT_INTENTS & _surface:
     agent_api.register(mcp, io=_io, persona=_per, tools=PERSONA.AGENT_INTENTS & _surface)
 # 平台账号(实施计划 W0):开户 / 停用 / 踢人。闸键用 `&`(同上三条教训)。

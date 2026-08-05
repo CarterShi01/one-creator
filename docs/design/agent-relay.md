@@ -194,9 +194,16 @@ Gateway `/v1` 本来就是一个**远程 HTTP API**(上游自己的客户端 `ru
 
 ### 4.1 闸门
 
-`AGENT_INTENTS` 进 `COCKPIT_ONLY`,**永不进 `BOT_SURFACE`** —— 与 `CRON_INTENTS` 同一条理由:
-Bot 是 LLM,给它「起一个有 shell 权限的后台 run」的能力,等于把注入面接到执行面上。
-**这个面只给人。**
+`AGENT_INTENTS` 是**人触发的后台通天窗**,不进任何自动 Bot 工具箱。两个人类入口共享它:
+
+- oc-cockpit Action tab bot:浏览器经 panel 调 `agent_run_*`。
+- CLI `/brain <自然语言>`:手经 brain-mcp 调同一组 `agent_run_*`,但不保存 L2 chat session。
+
+这条变化不改变 `/next`:runner 上浮的 pending HITL 仍先落 Kanban,再由 `/next` / cockpit 读
+`work_pending` 并写 `work_respond`。`/brain` 只处理自己刚起的临时 run,不扫 board、不自建 pending 协议。
+
+安全边界仍是:这个面只给人;审批只允许 `once|session|deny`;Gateway 不可达时明说不可达,
+不得降级成本地假答。
 
 ### 4.2 审批选项收窄
 

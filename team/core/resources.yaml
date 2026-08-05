@@ -845,8 +845,8 @@ resources:
   metadata: {nature: capability}
 - name: brain
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "脑速览 / 上手指引:OC 给这只编码手(CC/Codex…)加了什么 + 怎么用 + 去哪操作(只读·非功能轴·随时查)"
-  command: {argument-hint: "[equip|team|profiles|flow|learn|memory|adr|notebook|model|persona|tools]"}
+  description: "问 OC / 后台 Hermes 通天窗:把自然语言问题交给 Hermes 回答;本地手册只是隐藏兜底"
+  command: {argument-hint: "[自然语言问题]"}
   metadata: {nature: capability}
 # ── hook(harness 事件自动化;plumbing;impl 相对 render/cc/hooks/;全 tier:0 global)──
 - name: session-start

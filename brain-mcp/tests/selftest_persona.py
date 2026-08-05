@@ -56,6 +56,7 @@ def main():
     SESSIONS = set(P.SESSIONS)
     CRON = set(P.CRON_INTENTS)
     AGENT = set(P.AGENT_INTENTS)
+    TEAM_DRAFTS = set(P.TEAM_DRAFTS)
     USER_ADMIN = set(P.USER_ADMIN)
     USER_AUTH = set(P.USER_AUTH)
     HANDS = set(P.HAND_INTENTS)
@@ -67,13 +68,15 @@ def main():
     UNDO = set(P.UNDO_INTENTS)
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
     HAND_HITL = set(P.HAND_HITL_INTENTS)
+    BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
     # 2026-08-06:23 → 25,+2 = `work_pending` / `work_respond`(待人项的读端点与答端点)。
     # 它们**不是**又一组 HITL 工具,而是把已经存在的那套收成**一处**:改造前格式住在 runner
     # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
-    check("INTENTS = 25(既有 14 + work_changes + work_pending/respond + WorkItem 7 + context_read)",
-          len(INT) == 25, str(sorted(INT)))
-    check("HAND_SURFACE = 28", len(HAND) == 28, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response",
+    # 同日 learn/team resource draft-first 加 `team_draft_*` 五件,总数 30。
+    check("INTENTS = 30(既有 14 + work_changes + work_pending/respond + WorkItem 7 + context_read + team_draft 5)",
+          len(INT) == 30, str(sorted(INT)))
+    check("HAND_SURFACE = 31", len(HAND) == 31, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -82,6 +85,7 @@ def main():
                    "team_commit",
                    "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
                    "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
+                   "agent_run_start", "agent_run_observe", "agent_run_cancel",
                    "kanban_unblock"},
           str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
@@ -105,9 +109,10 @@ def main():
     #   ⚠️ 这是**读**面第一次进 Bot 面。ADR 0082 对 **LLM 消费路径**的顾虑仍成立;
     #   0090 放行的是"正文进人的浏览器"这条无 LLM 的路径,并由 panel 侧对 partner
     #   **硬拒** + 快照恒 metadata-only(正文按需过一次)兜住。
-    check("PANEL_SURFACE 恰好 44(声明写 + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件)",
-            len(BOT) == 44
+    check("PANEL_SURFACE 恰好 49(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件)",
+            len(BOT) == 49
             and "recall_notebook" in BOT
+            and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
@@ -178,8 +183,8 @@ def main():
     #     ⓐ 漏进手面的原语**恰好**是 UNDO_INTENTS(多一件少一件都红);
     #     ⓑ 其余降级原语仍全部在外(claim/sweep/complete/block/改依赖边/写记忆…);
     #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻(这是判过的例外,不是漂移)",
-          (HAND - INT) == (UNDO | HAND_HITL), str(sorted(HAND - INT)))
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答(这是判过的例外,不是漂移)",
+          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK), str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
           str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))
@@ -198,7 +203,7 @@ def main():
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
-                  | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH | HANDS)
+                  | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH | HANDS | TEAM_DRAFTS)
     # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
     #   cron 写的是"未来要执行的指令",账号写的是**"未来谁能进来"** ——
     #   一次注入就能给自己开一个长期账号,且它绕过的是整个身份体系而不是某一个资源。
@@ -227,15 +232,12 @@ def main():
           set(P.CRON_READ) <= BOT, str(sorted(set(P.CRON_READ) - BOT)))
     check("cron 无 cron_list(列表在快照里,同一份数据不开第二个出口)", "cron_list" not in CRON)
     # ★ agent 中继(ADR 0088 改):panel 面必须**全给** —— 中继是座舱唯一的问答/执行通道。
-    #   ADR 0094 再把 respond/status/message 四件放给手,但 start/observe/cancel 仍不能进手面:
-    #   `/next` 能回答上浮 HITL,不能变成完整 agent 控制台。
+    #   `/brain` 再把 start/observe/cancel 三件放给手,让 CLI 与 Action bot 共用同一条后台通天窗。
+    #   `/next` 的职责仍是 pending HITL 收件箱,不是直接操作 agent run。
     #   旧断言写的是 `AGENT.isdisjoint(BOT)`,那条的主语是"panel 里的 LLM";
     #   LLM 已随 ADR 0088 删除,而那条断言反过来把真正需要它的 panel 进程也挡住了。
-    hand_agent = {"agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message"}
-    check("agent 中继:手面只进 HITL respond/status/message,不进 start/observe/cancel;panel 面全给",
-          (AGENT & HAND) == hand_agent
-          and {"agent_run_start", "agent_run_observe", "agent_run_cancel"}.isdisjoint(HAND)
-          and AGENT <= COCK and AGENT <= BOT,
+    check("agent 中继:手面与 panel 面都能走完整中继(`/brain`/Action bot 等价);`/next` 仍只用 pending HITL",
+          AGENT <= HAND and AGENT <= COCK and AGENT <= BOT,
           str(sorted((AGENT & HAND) | (AGENT - BOT))))
     check("surface_for(hand)=HAND_SURFACE · surface_for(orchestrator)=COCKPIT_SURFACE",
           set(P.surface_for("hand")) == HAND and set(P.surface_for("orchestrator")) == COCK)

@@ -78,8 +78,13 @@ runner 只做 glue:
 4. 把 pending approval/clarify 持久投影成带 `OC_HITL_REQUEST` marker 的 Kanban comment + blocked card。
 5. 用户从 `/next` 或 cockpit 回答时,若 live session 还活着就 respond 回 ACP;否则保留答案供 runner durable resume。
 
-手面只开放回答上浮项所需的 `agent_run_status/approve/clarify/message` 与 `kanban_unblock`;
-完整 agent 控制面里的 `start/observe/cancel` 仍只属于 cockpit/panel。
+手面开放两组 agent relay 能力,但入口语义不同:
+
+1. `/next` 只用 `work_pending` / `work_respond` 处理上浮到 board 的 pending HITL,不直接操作 live run。
+2. `/brain` 可用 `agent_run_start/observe/cancel` 起一个临时 Hermes run,并用
+   `agent_run_status/approve/clarify/message` 处理这个 run 的即时交互。
+
+这不是让用户学第二套命令树,而是让 CLI 的 `/brain <自然语言>` 与 oc-cockpit Action bot 共用同一条通天窗。
 
 不新增 OC 自有 `decision_request` 协议,也不引入第二套 Task 状态。
 

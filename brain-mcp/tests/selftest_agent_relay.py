@@ -247,10 +247,8 @@ AGENT = set(P.AGENT_INTENTS)
 # LLM 删除后那条反而挡住了真正需要它的 panel 进程 —— 于是**方向反过来**:必须全在。
 check("★ agent 面全在 panel 面(少一件,panel→brain 那一跳就静默哑掉)",
       AGENT <= set(P.PANEL_SURFACE), str(sorted(AGENT - set(P.PANEL_SURFACE))))
-HAND_AGENT = {"agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message"}
-check("agent 面进手面仅限 HITL respond/status/message,不含 start/observe/cancel",
-      (AGENT & set(P.HAND_SURFACE)) == HAND_AGENT
-      and {"agent_run_start", "agent_run_observe", "agent_run_cancel"}.isdisjoint(P.HAND_SURFACE),
+check("agent 面全进手面(`/brain` 与 cockpit Action bot 共用中继)",
+      AGENT <= set(P.HAND_SURFACE),
       str(sorted(AGENT & set(P.HAND_SURFACE))))
 check("agent 面全在座舱面", AGENT <= set(P.COCKPIT_SURFACE))
 check("agent 面恰好 7 个工具", len(AGENT) == 7, str(sorted(AGENT)))

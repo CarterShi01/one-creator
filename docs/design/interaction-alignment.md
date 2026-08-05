@@ -58,18 +58,20 @@ last_reconciled: "2026-08-06"
 
 ## 4. 四个手命令 = 人↔脑交互的正交基(够到原生的假肢,不对称)
 
-四轴正交基:`/work`=执行 · `/team`=规划 · `/learn`=回流 · `/brain`=理解。前三**对脑做事**(功能),
-`/brain` **理解脑**(非功能,只读手册)。都是外部手的假肢;Hermes 侧全是原生/自动,一个命令都不要。
+四轴正交基(旧名):`/work`=执行 · `/team`=规划 · `/learn`=回流 · `/brain`=问脑/理解。
+前三**对脑做事**(功能),`/brain` 是外部手到 Hermes 的临时问答通天窗,本地 guide 只是兜底说明。
+都是外部手的假肢;Hermes 侧全是原生/自动,一个命令都不要。
 
 | 手命令 | 轴 | CC(显式敲) | Hermes(chat/CLI,原生) |
 |---|---|---|---|
 | `/work` | 执行 | 拉卡(CC 是 pull 型外部手),work_next/work_signal | **dispatcher 自动派 native worker**(push),不用敲 |
 | `/team` | 规划 | 让 CC Opus 套原生 prompt 拆,team_surface/team_commit(座舱) | **跟 orchestrator profile 对话本身就是 team** |
 | `/learn` | 回流 | 把学习送回脑(机制=reflux,learn_deposit) | **Hermes 原生学习闭环(直接写自己记忆)** |
-| `/brain` | 理解 | 只读手册:全局心智模型 + 怎么交互(薄视图,指向真相源) | **Hermes 是脑本身**,不需要"理解脑"的手册 |
+| `/brain` | 问脑/理解 | 默认把自然语言问题经 `agent_run_*` 交给后台 Hermes;需要说明 OC 时本地渲染 guide | **Hermes 是被问的脑本身**,不需要物化 `/brain` |
 
-> **`/learn`/`/brain` 是纯外部手专有**:Hermes 是脑——原生就在学习(background_review/memory)、也不需要向自己解释自己。
-> **`/brain` 是第 4 也是最后一个命令**:补"理解"这条唯一缺的非功能轴;以后 meta 只读需求进它的 section,封顶命令数。
+> **`/learn`/`/brain` 是纯外部手专有**:Hermes 是脑——原生就在学习(background_review/memory),
+> 也原生能回答问题;`/brain` 只是手侧通天窗。
+> **`/brain` 是第 4 也是最后一个命令**:补"问脑/理解"这条轴;以后 meta 需求进它的自然语言入口,封顶命令数。
 
 ## 5. `/team` — 统一规划(咨询 ↔ 拆 ↔ 落卡,一条对话,递归)
 

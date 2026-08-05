@@ -5,9 +5,10 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面恰好 26(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕
-     + 2 验收/整图作废 + 5 HITL 回复/解阻);
-     手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS(旧的 `⊆ INTENTS` 已作废)。
+  1. 手面恰好 31(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕
+     + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答);
+     手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS
+     (旧的 `⊆ INTENTS` 已作废)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
@@ -51,17 +52,18 @@ PLAN = set(P.PLAN_INTENTS)
 UNDO = set(P.UNDO_INTENTS)
 HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
 HAND_HITL = set(P.HAND_HITL_INTENTS)
+BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-# 2026-08-06:23 → 25(+work_pending/work_respond,见 selftest_persona 同处注释)。
-check("len(INTENTS)==25", len(INT) == 25)
+# 2026-08-06:25 → 30(+team_draft_* 五件,learn/team 资源 draft-first)。
+check("len(INTENTS)==30", len(INT) == 30)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS(判过的例外,不是漂移)",
-      (HAND - INT) == (UNDO | HAND_HITL), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 28",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS(判过的例外,不是漂移)",
+      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK), str(sorted(HAND - INT)))
+check("HAND_SURFACE 恰好 31",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -70,6 +72,7 @@ check("HAND_SURFACE 恰好 28",
            "team_commit",
            "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
            "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
+           "agent_run_start", "agent_run_observe", "agent_run_cancel",
            "kanban_unblock"},
       str(sorted(HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
@@ -142,10 +145,8 @@ check("AGENT_INTENTS 的每个工具都在 agent_api.py 里真实定义",
 # ADR 0088:方向反转。旧断言 `AGENT.isdisjoint(BOT)` 的主语是 panel 里的 LLM;
 # 它没了之后,那条断言的实际效果是让 panel 进程调不到中继(server.py 静默不注册)。
 check("agent 面 ⊆ panel 面(中继是座舱唯一通道,少一件就哑)", AGENT <= BOT, str(sorted(AGENT - BOT)))
-HAND_AGENT = {"agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message"}
-check("agent 面 ∩ 手面 == HITL respond/status/message,不含 start/observe/cancel",
-      (AGENT & HAND) == HAND_AGENT
-      and {"agent_run_start", "agent_run_observe", "agent_run_cancel"}.isdisjoint(HAND),
+check("agent 面全进手面(`/brain` 与 cockpit Action bot 共用中继)",
+      (AGENT & HAND) == AGENT,
       str(sorted(AGENT & HAND)))
 # 反腐纪律:**只有 gateway_client 发 HTTP**。上游改 `/v1` 路由只修那一处。
 # 判据用 `urllib` 而非 `/v1/` —— 后者在注释/文档串里合法出现,会误报。
@@ -252,7 +253,7 @@ def _cmd_tools(fn):
 _do_refs = _cmd_tools("do.md")
 if _do_refs is not None and ("workitem_create" in _do_refs or "work_next" in _do_refs):
     # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
-    # brain.md(只读手册,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
+    # brain.md(人触发问脑,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
     # 它讲解 team_*/原语时用裸名(无 mcp__ 前缀)故不被算作"调用引用",合规。
     # `/do` 与 `/next` 都是手面命令:它们可以编排手面工具,但不该直接引用 cockpit-only 的团队写面。
     for cmd, allowed in (("do.md", HAND), ("next.md", HAND), ("learn.md", HAND), ("brain.md", HAND)):
@@ -382,4 +383,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 26(含 HITL 回复/解阻)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 31(含 HITL 回复/解阻 + `/brain` 问脑)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")

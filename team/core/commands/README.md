@@ -5,8 +5,8 @@
 投哪些手、native 装 slash 还是降级 = `render/hands.yaml` 的 **capability-matrix**(`projection.emit.command`)决定,
 不再靠 frontmatter `surfaces`(已退役,flat-artifact-kinds.md §5.1)。
 
-**四轴正交基(完整 + 封顶):** `/do`=人→系统 · `/next`=系统→人 · `/learn`=回流 · `/brain`=理解(只读·非功能)。
-前三"对脑做事",`/brain` "理解脑"。**`/brain` 是第 4 也是最后一个命令**——以后"读关于系统"的 meta 需求进它的 section,不开新命令。
+**四轴正交基(完整 + 封顶):** `/do`=人→系统 · `/next`=系统→人 · `/learn`=回流 · `/brain`=问脑/理解。
+前三推进持久工作或回流,`/brain` 是一个自然语言问 OC 通天窗。**`/brain` 是第 4 也是最后一个命令**——以后"问系统/读关于系统"的 meta 需求进它,不开新命令树。
 
 ## 四个命令(各是什么 / 什么时候敲)
 
@@ -15,14 +15,14 @@
 
 **两个亚种:**
 - **过程命令(procedure)= `/do` `/next` `/learn`**:prompt 驱动模型走一段**有副作用、编排工具的流程**(放大一句意图 / 压缩当前轮到人的事 / 判断是否回流)。这是 CC command 的**原型用途**——封装你不想反复手敲、且要一致执行的多步流程。
-- **参考命令(reference)= `/brain`**:prompt 驱动模型**渲染一段知识**(无副作用、几乎不调工具)。是 command 的**合法但非原型**用法,靠"给人的、按需的、可发现的系统讲解"立住;**纪律=只读、薄视图、章节寻址**,防它从参考滑成杂物。
+- **问脑命令(agent-relay)= `/brain`**:默认把自然语言问题经 `agent_run_*` 交给后台 Hermes,体感对齐 oc-cockpit Action bot;本地 guide 与 action 列表只是自然语言意图识别,不是要用户背的二级命令。纪律=临时会话、不保存 chat、Gateway 不可达就明说、需要持久 WorkItem/DAG 时转 `/do`。
 
 | 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
 |---|---|---|---|---|
 | `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
 | `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `recall_board` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
 | `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验蒸馏成 team 资源变更 draft(skill/命令/role/binding 等),进 `/next`/cockpit 审批;低摩擦一句话记忆仍走 `learn_deposit` | `team_draft_create` · `team_draft_decide` · `learn_deposit` |
-| `/brain [section]` | 理解 | 参考 | 给操作的人讲全局心智模型 + 脑能干啥 + 怎么交互(8 节:model/flow/tools/persona/memory/notebook/adr/team);**只解释不做事** | (不调用;读活 tools/list + 真相源文档) |
+| `/brain <自然语言>` | 问脑/理解 | agent-relay | 默认把问题交给后台 Hermes;用户问“能做什么”时列 cockpit ActionFlow;用户问“OC 怎么用”时渲染本地 guide。临时 run 不保存聊天记录 | `agent_run_start`/`observe`/`cancel` · `agent_run_approve`/`clarify`/`message` |
 
 > **谁触发 = 选 command 还是 skill 的判据**:command 是**人**决定何时敲(prompt 只在敲时进上下文);skill 是**模型**按 description 自动加载。
 > 四个都是**人触发**才成立的(我要推进一件事 / 我要知道现在轮到我什么 / 我要回流 / 我要理解);模型自己冷启动要懂系统,那是 session-start hook 注入的事,不是命令。
@@ -50,7 +50,7 @@
 | `/next` | Hermes 自己就知道“现在轮到谁什么” | Hermes 不需要 /next skill |
 | `/do` | Hermes 原生编排/执行本来就在脑内 | Hermes 不需要 /do skill |
 | `/learn` | Hermes 原生学习闭环(直接写自己记忆) | reflux 纯手侧,Hermes 不需要 |
-| `/brain` | Hermes **是脑本身**,不需要"理解脑"的手册 | handbook 纯手侧,Hermes 不需要 |
+| `/brain` | Hermes **是被问的脑本身**;命令只是外部手到 Hermes Gateway 的薄通天窗 | 不物化进 Hermes;Hermes 原生就是回答方 |
 
 **三处一致焊在哪**:不是"把命令物化进 Hermes",而是 **命令底层都打 brain-mcp,而 brain-mcp 薄复用原生**
 (`team_surface` = 同一份 roster 描述;`work_signal`/`team_commit` reuse 原生公开 `decompose_task`/`kanban_db`)。

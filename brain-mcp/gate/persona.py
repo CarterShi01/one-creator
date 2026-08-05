@@ -153,23 +153,30 @@ UNDO_INTENTS = frozenset({"kanban_cancel", "kanban_comment"})
 HAND_ACCEPT_INTENTS = frozenset({"workitem_accept", "workitem_abandon"})
 
 # 手面 HITL 回复(ADR 0094):runner 把 ACP approval/clarify 持久投影到 Kanban 后,
-# `/next` 与 cockpit 必须能从同一 pending item 回答。只放 respond/status/message 与 unblock;
-# 不放 start/observe/cancel,避免把完整 agent 控制面变成普通手的默认能力。
+# `/next` 与 cockpit 必须能从同一 pending item 回答。这里仍只表达「回答 pending」,
+# 不负责起新的后台 run。
 HAND_HITL_INTENTS = frozenset({
     "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
     "kanban_unblock",
 })
 
+# `/brain` 问 OC 通天窗:人在手里显式敲 `/brain <问题>` 时,走与 oc-cockpit Action bot
+# 同一条 Gateway 中继(agent_run_*),但不保存 L2 chat session。它不是 `/next` 的 HITL
+# 收件箱,也不是 `/do` 的 WorkItem/DAG 入口;只是把一个临时问题或 ActionFlow prompt
+# 交给后台 Hermes 回答/执行。必须用具名集合承载,避免把 agent 控制面和 HITL 回复混成一类。
+BRAIN_ASK_INTENTS = frozenset({"agent_run_start", "agent_run_observe", "agent_run_cancel"})
+
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
 #                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
-#                   + HITL 回复/解阻(5,ADR 0094)= 28。
+#                   + HITL 回复/解阻(5,ADR 0094)+ `/brain` 后台问答通天窗(3)= 31。
 # ★ `work_pending` / `work_respond`(2026-08-06)是**执行体无关**的待人项读/答端点:
 #   手与座舱读同一份、答同一处 —— 真相源一个、触发点两个。格式与状态机的唯一实现在
 #   `native/kanban/pending.py`;按执行体分叉出第二套交互就是破了这条不变式。
 # 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
-# 拆卡、作废自己的卡、给做完的活盖章、回答 runner 上浮的 pending HITL,都不在其内。
+# 拆卡、作废自己的卡、给做完的活盖章、回答 runner 上浮的 pending HITL、显式问脑,
+# 都不在其内。
 # 不含议事(team_discuss)、不含 claim/sweep/reassign/priority,不含 WorkItem 的 update/cancel,
-# 也不含 agent_run_start/observe/cancel。
+# `/brain` 虽能 start/observe/cancel 一个临时 Hermes run,但不能把它变成 WorkItem 执行面。
 # ⚠️ **不往这个字面量里塞裸串**(ADR 0084 ② 起的既定做法):每一组放开都先有一个具名常量
 #    承载判据,否则半年后没人分得清某个串是按哪条论证进来的。
 HAND_SURFACE = frozenset({
@@ -177,7 +184,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:

@@ -356,6 +356,19 @@ if "mcp" not in sys.modules:
     _server.fastmcp = _fast
     _stub.server = _server
     sys.modules.update({"mcp": _stub, "mcp.server": _server, "mcp.server.fastmcp": _fast})
+
+# `work_api -> kanban_tools` 在 import 期会经 hermes_native eager 加载 hermes_cli。
+# 本段只测 work_next 信封形状,随后会 monkeypatch 所有 kanban 调用;裸 CI 上没有 vendor
+# 时应打桩 import 依赖,不能让测试在到达被测逻辑前失败。
+if "hermes_cli" not in sys.modules:
+    _hc = types.ModuleType("hermes_cli")
+    _kdb = types.ModuleType("hermes_cli.kanban_db")
+    _kdb.DEFAULT_BOARD = "one-creator"
+    _kdb.Path = lambda p: p
+    _kdb.get_current_board = lambda *a, **kw: "one-creator"
+    _kdb.list_boards = lambda *a, **kw: []
+    _hc.kanban_db = _kdb
+    sys.modules.update({"hermes_cli": _hc, "hermes_cli.kanban_db": _kdb})
 import work_api                                   # noqa: E402
 
 
