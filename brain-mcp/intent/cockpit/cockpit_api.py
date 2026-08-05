@@ -4,9 +4,11 @@
 (server.py 条件注册 + 此处 call-time 兜底);它们是 founder 控制台的手动兜底:
 happy-path 下 board 控制态由 bridge 原生改(complete/block,ADR 0010)、家务由 Hermes/cron 跑。
 
-★ **两个例外**(非顺利路径 W1):`kanban_cancel` / `kanban_comment` 已进手面 ——
-判据是**创建/撤销对称**(你能创建的就该能作废,否则是把人锁在自己造的错误里)。
-这两个的工具体里**刻意没有** `is_orchestrator` 早退;边界由 server.py 的注册闸 +
+★ **三个例外**:`kanban_cancel` / `kanban_comment` 已进手面(非顺利路径 W1),
+`kanban_unblock` 也进手面(ADR 0094 HITL resolved 后解阻)。
+前两者判据是**创建/撤销对称**(你能创建的就该能作废,否则是把人锁在自己造的错误里);
+第三者判据是 `/next` 与 cockpit 回答同一 pending HITL 后必须能恢复同一张卡。
+这些工具体里**刻意没有**额外 persona 早退;边界由 server.py 的注册闸 +
 `tools=` 交集守。别顺手把早退加回来 —— 那会让面开了而工具仍然拒。
 
 注:底层 helper(K.complete/block/claim/comment/cancel、HK.sweep、M.write/ingest_adr)在 kanban_tools/
@@ -190,8 +192,6 @@ def register(mcp, *, io, persona=None, tools=None):
         对应的动作。放行后由 `recompute_ready` 按依赖决定进 ready 还是继续等父卡;
         返回的 `status` 说明它落在哪一格,**不假装按完就有手接**。
         收到 `stale: true` 禁止自动重试(ADR 0083 §4),刷新后由人重判。"""
-        if not PERSONA.is_orchestrator():
-            return PERSONA.denied("kanban_unblock")
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
