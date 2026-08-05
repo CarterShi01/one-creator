@@ -27,7 +27,7 @@ tc_CC03() {
   # 阈值取 60 而不是钉死 78:加工具是常态(加了该绿),而"被重新切开"会掉到 20 上下
   # (旧 HAND_SURFACE 恰是 20)—— 60 这个位置能把两者分开,又不会因为正常加减工具而误红。
   local tools n
-  tools="$(python3 "$E2E/lib/mcp_call.py" --list "$EP_ORCH" 2>/dev/null)"
+  tools="$(python3 "$E2E_DIR/lib/mcp_call.py" --list "$EP_ORCH" 2>/dev/null)"
   n="$(printf '%s\n' "$tools" | grep -c .)"
   if [ "${n:-0}" -lt 60 ]; then
     case_fail "工具面只有 $n 件(<60)——面疑似被重新按身份切开了,或端点不可达"; return; fi
