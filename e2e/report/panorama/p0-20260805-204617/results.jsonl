@@ -1,0 +1,3 @@
+{"step": "P0_THIN_BLIND", "status": "skip", "evidence": "随 ADR 0091 作废(面已塌成一个);接班者:CC03 面塌缩 + selftest_scope_exhaustive 穷举隔离", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P0_NO_STALE", "status": "pass", "evidence": "断链后拒绝作答(http=503),未端出陈快照(热形态:断链前已成功取过一份)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P0_UNREACHABLE_SHAPE", "status": "pass", "evidence": "断链错误形状合约:503 brain_unreachable", "turns": null, "tools": null, "tool_errors": null}

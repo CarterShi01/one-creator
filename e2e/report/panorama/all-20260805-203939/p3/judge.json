@@ -1,0 +1,14 @@
+{
+  "correctness": 4,
+  "usability": 3,
+  "as_expected": 3,
+  "verdict": "人侧与agent侧视图均成功生成但意图重叠低、agent侧噪声大未突出关键阻塞，未达真实用户期望的协同一致性。",
+  "notes": "1.人侧首屏与agent上下文均PASS生成；2.同意图判定FAIL，agent侧暴露大量无关租借卡且未突出阻塞卡；3.人可决但agent易跑偏，场景预期的对齐结果未达成。",
+  "scenario": "p3",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 3,
+  "hard_pass": 2,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

@@ -87,32 +87,6 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   状态:📌 已记 · 归属:dev · 下一步:查 `team-roster-validate` 的 in-sync 检查为何放行 ·
   引用:`.github/workflows/team-roster-validate.yml`
 
-## `/api/cockpit` 漏了 `TunnelUnreachable → 503` 映射(全景 e2e P0/P4 抓到)
-
-- **现象**:大脑不可达时,`panel` 的座舱主数据路由回 `500 internal`,而不是其余路由一致的
-  `503 brain_unreachable`。屏幕上人看到的那句话因此是「`internal` — brain unreachable」。
-- **证据**:`panel/src/server.ts` 里有 **10 处**把 `TunnelUnreachable` 映射成 503
-  (`/api/board/card` · `/api/cron/*` · `/api/notebook/read` · `/api/agent/*`),
-  **唯独 `/api/cockpit`(server.ts:508-511)没有 try/catch**。
-- **严重度**:核心不变量**没破** —— `P0_NO_STALE` 与 `P4_UI_SHOWS_ERROR` 都证明它确实没端出
-  陈快照。破的是**故障叙述**:前端分不清「脑不可达」与「未知错误」,给人的话术就错。
-  状态:📌 已记 · 归属:dev · 下一步:补与其余十处同款的映射 ·
-  引用:`e2e/scenarios/p0-tri-surface/` · [`briefs/panorama-e2e-l5-spec-and-plan.md` §9.1](briefs/panorama-e2e-l5-spec-and-plan.md)
-
-## partner 能进「行动」频道,而它背后的 API 必然 403
-
-- **现象**:`actions/registry.ts::PARTNER_VIEWS = {home,runs,workitem,map,projects}` **不含 `act`**,
-  `executeUiAction` 会拒("当前身份无权打开该工作面");但 `LeftRail` 的 EDGE 区
-  **无条件渲染**「行动」,`Shell` 的 partner 重定向表 `["goals","team","infra","notebook","onboarding"]`
-  也不含 `act`,`palette.ts` 的 partner 频道集 `[...EDGE, ...]` 同样把它摆出来。
-  partner 点进去拿到 `AgentChat`,而 `/api/agent/runs` 是 founder-only → 必然 403。
-- **为什么值得一条**:同一份真相(partner 能进哪些频道)活在**四处**,其中两处漂了,
-  而**没有任何东西会因此报错** —— 正是验证面主线要消灭的那类失效。
-  安全上不破(服务端硬拒是主防线,「UI 藏不是边界」),产品上是死胡同入口。
-  状态:📌 已记 · 归属:dev · **堵点:要先判是补 UI 收窄还是改闭集** ·
-  下一步:裁完再回 `partner.spec.ts` 加那条 nav 断言(现在加会红,而红的原因是产品) ·
-  引用:`cockpit/web/src/{components/LeftRail.tsx,components/Shell.tsx,palette.ts,actions/registry.ts}`
-
 ## 两条 board-view 守卫在 pristine HEAD 上就红,且不在 CI 里
 
 - **现象**:`cockpit/web/e2e/board-view.spec.ts` 的「看板上的卡可点开」与「后退再前进不会

@@ -506,8 +506,27 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "GET" && path === "/api/cockpit") {
-    const snap = await loadCockpit(principal, url.searchParams.get("refresh") === "1");
-    return send(res, 200, scopeCockpit(snap, principal));
+    /*
+     * ⚠️ 这条路由此前**唯独没有** `TunnelUnreachable → 503` 的映射,而它是座舱的
+     *   主数据路由。全仓有 10 处做了这个映射(`/api/board/card` · `/api/cron/*` ·
+     *   `/api/notebook/read` · `/api/agent/*`),漏的偏偏是最常走的那条。
+     *
+     *   后果不是"泄漏"也不是"端陈数据"(那条不变量没破,e2e 的 `P0_NO_STALE`
+     *   与 `P4_UI_SHOWS_ERROR` 都证明它确实拒绝作答),而是**故障叙述错了**:
+     *   前端把 500 当"未知错误",于是屏幕上写的是「internal — brain unreachable」
+     *   而不是那句该有的「脑不可达」。人看到的是一句半技术半乱码的话。
+     *
+     *   由全景层 e2e 的 `P0_UNREACHABLE_SHAPE` 连续两轮抓到并钉住。
+     */
+    try {
+      const snap = await loadCockpit(principal, url.searchParams.get("refresh") === "1");
+      return send(res, 200, scopeCockpit(snap, principal));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "brain_unreachable", detail: error.detail });
+      }
+      throw error;
+    }
   }
 
   const boardCardPath = /^\/api\/board\/card\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
