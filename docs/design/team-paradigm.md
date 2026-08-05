@@ -145,12 +145,12 @@ last_reconciled: "2026-07-04"
 
 ## 7. 控制面可移植:slash 命令是糖,实质是 MCP + skill
 
-**【现状 2026-07-04 复核】** 四命令(`/work /team /learn /brain`)已升**一等 `kind:command`**:本体 `team/core/commands/<name>.md`、登记 `resources.yaml`、hand-global 解析、per-hand 投影由 `core/hands.yaml` capability-matrix 分流(CC=native slash / Codex=degrade 进 AGENTS.md)——canonical 见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md)。"困在 CC 糖"的旧现状已不存在。
+**【现状 2026-08-06 复核】** 四命令(`/do /next /learn /brain`)已升**一等 `kind:command`**:本体 `team/core/commands/<name>.md`、登记 `resources.yaml`、hand-global 解析、per-hand 投影由 `core/hands.yaml` capability-matrix 分流(CC=native slash / Codex=degrade 进 AGENTS.md)——canonical 见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 与 [`command-surface.md`](command-surface.md)。"困在 CC 糖"的旧现状已不存在。
 
 **【决议】分层:**
 - **slash 命令 = CC 糖**(个性化,无跨 L2 标准)。
 - **实质 = brain-mcp 工具(标准件,12 意图 work_*/team_*/learn_deposit/recall_*) + 一段 procedure**。
-- **Codex 无 slash 的等同路径**:① `codex mcp add --url <brain-mcp:8930>`(原生 streamable-http,`hands.yaml` 实测)→ 12 意图整套可调;② 把命令 procedure 落成 **SKILL.md**(Codex 支持)或 `AGENTS.md` standing 指令;③ 自然语言触发 → 等同 `/work plan` 语义。
+- **Codex 无 slash 的等同路径**:① `codex mcp add --url <brain-mcp:8930>`(原生 streamable-http,`hands.yaml` 实测)→ 12 意图整套可调;② 把命令 procedure 落成 **SKILL.md**(Codex 支持)或 `AGENTS.md` standing 指令;③ 自然语言触发 → 等同 `/do` 或 `/next` 语义。
 
 **【已被取代】**原提议"提升成 SKILL.md"被 flat-artifact-kinds 的 `kind:command` 方案取代(比 skill 更准:command 有 argument_hint/触发语义,skill 是知识);分层结论(糖 vs 实质=MCP+procedure)不变。
 

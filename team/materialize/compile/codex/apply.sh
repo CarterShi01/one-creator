@@ -191,6 +191,14 @@ agents_md = os.path.join(HOME, "AGENTS.md")
 with open(agents_md, "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
+# runner(ADR 0094):无条件铺 `oc run` 进 ~/.oc/runner/(hand-neutral,不挂在 CODEX_HOME 下),
+# `enabled: false` 只在配置不存在时写。装是无条件的、开不是——两道合取的机器侧。
+import _shared.runner_bootstrap as _runner_bootstrap
+_runner = _runner_bootstrap.deploy(team)
+if _runner:
+    print(f"# runner 已铺 → {_runner['dst']}" +
+          (f"(新写默认配置 {_runner['config_path']},enabled: false)" if _runner["wrote_config"] else "(配置已存在,未覆盖)"))
+
 print(f"# [codex adapter] materialize → {HOME}")
 print(f"# AGENTS.md 生成(部署池 {len(deployed)} 角色 · standing ambient 降级自 resources.yaml kind:hook)")
 _squad_note = ("脑不可达/未判定→保守空" if squad_roles is None else

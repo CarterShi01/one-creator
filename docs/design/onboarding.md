@@ -2,8 +2,8 @@
 doc: design
 title: "接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保"
 status: current
-adrs: ["0061", "0040", "0039", "0038", "0007", "0004", "0092"]
-last_reconciled: "2026-07-04"
+adrs: ["0061", "0040", "0039", "0038", "0007", "0004", "0094"]
+last_reconciled: "2026-08-06"
 ---
 
 # 接入 / 初始化(oc-init)
@@ -65,11 +65,11 @@ last_reconciled: "2026-07-04"
 
 → (a) 不需要独立步骤(惰性投影 / `--fresh(别名 --refresh)`);(b) 用默认+flag+幂等 no-op 消化。机器级就此不再是用户面的"接入步骤"。
 
-> 🚧 **计划中(ADR 0092):手侧 runner 随 bundle 无条件铺开,但默认关。**
+> 🚧 **计划中(ADR 0094):手侧 runner 随 bundle 无条件铺开,但默认关。**
 > `oc run`(pull runner)会作为 (a) 类声明投影的一部分落到 `~/.oc/runner/`,
 > 并写一份 `enabled: false` 的 `~/.oc/runner.yaml`。**接入流程不因此多一步** ——
 > 判据是「一个默认关闭的组件不该增加接入步数;装了没开与没装,对用户是同一种体验」。
-> 决策见 [ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md),
+> 决策见 [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),
 > 实施见 [`ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
 > **未实现之前别按"已经装上了"来推理。**
 

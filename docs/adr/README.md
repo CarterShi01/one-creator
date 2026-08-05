@@ -94,5 +94,6 @@
 | [0089](0089-pluggable-planner-fifth-axis-hand-surface-team-commit.md) | 规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化 | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0091](0091-authentication-as-the-only-authorization-boundary.md) | 认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0011 |
-| [0092](0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md) | ocgo runner —— 手侧 pull runner:第一方 CLI 驱动 · 声明式升级门 · 装是无条件的、开是两道合取 | 🟡 proposed | 2026-08-05 | founder, architect |  |
+| [0092](0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md) | ocgo runner —— 手侧 pull runner:第一方 CLI 驱动 · 声明式升级门 · 装是无条件的、开是两道合取 | ↩️ superseded | 2026-08-05 | founder, architect | → 0094 |
 | [0093](0093-command-surface-v2-do-next-two-faces.md) | 命令面 v2 —— `/do` × `/next` 取代 `/team` × `/work`;按方向切而非按域切;CLI 与座舱是一套设计 | 🟡 proposed | 2026-08-05 | founder, architect | 取代 0038 |
+| [0094](0094-runner-acp-first-kanban-glue.md) | Runner 改为 ACP-first —— Hermes 先行,Kanban 保持任务真相,/do 启动执行,/next 统一注意力队列 | 🟡 proposed | 2026-08-06 | founder, architect | 取代 0092 |

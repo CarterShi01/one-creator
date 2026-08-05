@@ -25,7 +25,11 @@ _TEAM = os.path.dirname(_MZ)                                # team
 _TEAM_INCLUDE = ["core"]                                    # 声明层(roster/resources/commands/skills/labels/roles/hands)
 _MZ_INCLUDE = ["__init__.py", "api.py",                     # 门
                "model", "state",                            # model(resolve/assemble/check 合并)+ 运行态
-               "compile"]                                   # compile 侧(含 views + 各手 applier + hooks + _shared)
+               "compile",                                   # compile 侧(含 views + 各手 applier + hooks + _shared)
+               os.path.join("client", "runner")]             # ADR 0094:runner glue——client/ 整体被排除
+                                                              # (见 _MZ_EXCLUDE_DIRS),单独把这一个子目录捞回来,
+                                                              # 否则 apply.sh 的 runner_bootstrap.deploy() 在
+                                                              # 远端 bundle 路上会找不到源文件、静默跳过铺装。
 _MZ_EXCLUDE_DIRS = {"serve", "client", "tests", "install", "__pycache__"}
 # 真凭证/本地敏感文件的精确模式(非名字含 "secret" 的声明文档 —— secret-scan.md 是 skill,不是密)。
 _SECRET_RE = re.compile(

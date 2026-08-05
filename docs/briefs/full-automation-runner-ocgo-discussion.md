@@ -2,6 +2,10 @@
 
 > **状态:** discussion-only —— **本文不含实施计划,不要照它动手。**
 > 它记录一次架构讨论的中间结论与未决问题,供继续推敲。定稿后再拆实施计划与 ADR。
+> **2026-08-06 收口:** 本文的 CLI-first/四级阶梯讨论已被
+> [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md) 与
+> [`ocgo-runner-spec-and-plan.md`](ocgo-runner-spec-and-plan.md) 取代。新的裁定是
+> ACP-first、Hermes 先行、OC 只做 ACP live run ↔ Kanban Task glue;不要再按本文旧方向实现。
 >
 > **⏸ 排期:本轮不做**(创始人裁定 2026-08-04)。理由是使用形态尚未稳定,现在推等于
 > 提前固化机制;与 `docs/TODO.md` 里「per-project token 探头」那条同性质 ——
@@ -134,7 +138,7 @@ subprocess.Popen([sys.executable, os.path.abspath(__file__)], env=env, ...)
 
 ## 4. 关键洞察:runner 协议已经有了,而且**人就是现在的 runner**
 
-看 `/work` 的动作序列:
+看当前执行环(`/next`)的动作序列:
 
 | 人在 CC 里做的 | runner 语义 |
 |---|---|
@@ -162,8 +166,8 @@ ocgo stop
 
 漂亮的对称:
 
-> **`/work` = 人当 runner,手动跑一圈。`ocgo` = 机器当 runner,自动跑循环。
-> 同一个协议,两种驱动。**
+> **`/next` = 人当 runner,手动跑一圈。`ocgo` = 机器当 runner,自动跑循环。**
+> **`/do` 只负责把一句意图变成图与活,不参与这一圈执行协议。**
 
 这也意味着 **`ocgo` 不需要任何新后端** —— 它是现有那几个 MCP 工具的另一个客户端。
 

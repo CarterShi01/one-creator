@@ -830,7 +830,7 @@ resources:
 # ── command(4:四轴正交基;控制面 tier:0)──
 - name: do
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队/设自治档位,一次摊开、一次点头落地"
+  description: "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队/设自治档位,一次摊开、一次点头落地并启动执行"
   command: {argument-hint: "<一句话>"}
   metadata: {nature: capability}
 - name: next

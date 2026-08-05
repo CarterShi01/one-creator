@@ -38,9 +38,9 @@ partner 在项目目录里:
 $ oc join
   ✓ 检测到 Claude Code(已登录)
   ✓ 连上大脑 · 拉取装备 v3f8a12
-  ✓ 装好:/work /team /learn /brain + 团队机制
+  ✓ 装好:/do /next /learn /brain + 团队机制
   ✓ 项目已接入:my-project(board 已建)
-  → 打开 claude:/team enable 配队,/work 干活
+  → 打开 claude:/do 提事,/next 处理轮到你的事
 ```
 
 | 动词 | 干什么 | 语义来源(不变) |
@@ -50,7 +50,7 @@ $ oc join
 | **`oc doctor`** | 自检:脑连接 / 手检测 / 版本戳漂移 / MCP 注册 | 新增(收拢散装验证) |
 | ~~`oc run`~~ | **不进 v1**(见 §8):plain `claude` 即产品体验;`oc-cc.sh` 留 founder 工具箱 | — |
 
-- **配团队不在安装里**:`oc join` 只铺 substrate(命令/hooks/机制/连接),角色照旧由 `/team enable` 按项目选择性开(command-surface §2)——**install ≠ configure**。
+- **配团队不在安装里**:`oc join` 只铺 substrate(命令/hooks/机制/连接),角色/能力由 `/do` 流程按项目需要顺手开启(command-surface §1)——**install ≠ configure**。
 - session-start hook 对比脑端 manifest 版本(替代对比 git HEAD),落后 → 提示 `oc sync`。
 - 登录纪律不变:**永远用自己账号,绝不拷他人 `.credentials.json`**(封号线,见 [[oauth-haiku-shim-caused-account-ban]])。
 
@@ -133,7 +133,7 @@ hermes 不是特例:= `transport:none、apply:本机` 的退化实例(gen-profil
 
 ### 4.1 依赖图证据(2026-07-02 全仓实测;病灶已修)
 
-> 下表为重构前实测的病灶清单(**已修**,现状:`checkup.py:40` 现走 `api.render_profiles()` 经门;`e2e/cases/cc-collab.sh:53` 死路径已重写为查 `team/core/commands/work.md`)。证据保留作依赖图记录:
+> 下表为重构前实测的病灶清单(**已修**,现状:`checkup.py:40` 现走 `api.render_profiles()` 经门;`e2e/cases/cc-collab.sh:53` 死路径已重写为查 `team/core/commands/next.md`)。证据保留作依赖图记录:
 
 | 消费者 | 引用的内部 | 病灶(当时) |
 |---|---|---|

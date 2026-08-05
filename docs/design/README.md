@@ -79,13 +79,13 @@ last_reconciled: "2026-06-18"
 | &nbsp;&nbsp;↳ [`workflow.md`](workflow.md) | Workflow 是可复用的 Card DAG 模板:声明式 yaml 骑在 Hermes 看板上,角色引用外键约束到 roster,由 cron 或人触发,webui 直接当 UI;它只生成卡,不持第二套运行状态 | 0019 · 0031 · 0081 |
 | [`capability-map.md`](capability-map.md) | OC 能力地图 — 一人 AI 操作系统的能力面 · 落点 · 成熟度 | 0009 · 0016 · 0021 · 0034 · 0044 · 0050 · 0060 |
 | [`card-sources.md`](card-sources.md) | Hermes Card 的源头 — 本地 Task/DAG 的 4 个发起面 | 0020 · 0019 · 0004 · 0081 |
-| [`command-surface.md`](command-surface.md) | 命令面 — /work 薄入口 · Hermes Card 生命周期 · WorkItem 业务边界 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 · 0089 |
+| [`command-surface.md`](command-surface.md) | 命令面 — /do 放大意图 · /next 压缩注意力 · Kanban/ACP 薄胶水 | 0005 · 0007 · 0008 · 0009 · 0010 · 0081 · 0083 · 0084 · 0089 · 0093 · 0094 |
 | [`control-plane.md`](control-plane.md) | Brain MCP 按 principal×role 暴露三种能力面（20/78/44 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占 | 0011 · 0008 · 0009 · 0034 · 0041 · 0079 · 0080 · 0081 · 0083 · 0088 · 0089 · 0090 |
 | [`dify-integration.md`](dify-integration.md) | Dify 集成 — 叶子引擎(workflow-as-MCP)· 信任区双实例隔离 · idea-factory 联动 | 0031 · 0009 · 0042 |
-| [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 · 0089 |
-| [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 |
+| [`execution-model.md`](execution-model.md) | 执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker | 0009 · 0010 · 0081 · 0089 · 0094 |
+| [`interaction-alignment.md`](interaction-alignment.md) | 交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 | 0011 · 0013 · 0020 · 0021 · 0004 · 0009 · 0029 · 0093 · 0094 |
 | [`l2-platforms.md`](l2-platforms.md) | L2 通用平台 — 特性与约束(可投影/可移植性模型) | 0024 · 0009 · 0016 |
-| [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 |
+| [`onboarding.md`](onboarding.md) | 接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保 | 0061 · 0040 · 0039 · 0038 · 0007 · 0004 · 0094 |
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`project-governance-loop.md`](project-governance-loop.md) | project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则 — 🟡draft | 0074 · 0073 · 0075 · 0069 · 0065 |

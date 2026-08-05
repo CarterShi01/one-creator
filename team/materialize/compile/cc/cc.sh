@@ -9,7 +9,8 @@
 # long-lived OAuth token for CI/scripts and REQUIRES a subscription (not an API key).
 # The real compliance line is the 2026-03/04 one: subscription OAuth may only be used
 # INSIDE Claude Code and Claude.ai — a third-party agent driving the model with your
-# subscription credentials is what got cut off. See ADR 0092 §3 and
+# subscription credentials is what got cut off. ADR 0092 §3 records that historical
+# analysis, but runner execution was later superseded by ADR 0094. See also
 # docs/design/execution-model.md §2.a. Terms have moved twice in 2026; re-verify before
 # relying on this, and do not treat this comment as a compliance conclusion.
 #

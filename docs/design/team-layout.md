@@ -148,7 +148,7 @@ team/                    # team-as-code · 一源 + 确定性编译器 + agent �
 ## 5. 归位结果(现状;原"解散/迁出清单"已执行完,科目账在 git)
 
 - **learn/ 已解散(三层各归其主)**:`/learn` 命令本体→`core/commands/learn.md`(kind:command,[`flat-artifact-kinds.md`](flat-artifact-kinds.md));学习闭环 `oc-reflux-reflect.py` 等→`brain-mcp/bridge/sourcing/`;反向摄取 `promote-learned.py`/`learn-skill.py`→同上(brain 侧 sourcing;环见 [`learning-lines.md`](learning-lines.md))。
-- **4 个控制面命令(/brain /team /work /learn)= 一等 `kind:command`**:本体 `core/commands/<name>.md`,登记 `resources.yaml`,per-hand 投影由 `core/hands.yaml` capability-matrix(`projection.emit`)分流;hook 同升 `kind:hook`(声明入 resources.yaml,impl 在 `compile/cc/hooks/`,旧 hooks.yaml 已退役)。详见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md)。
+- **4 个控制面命令(/brain /do /next /learn)= 一等 `kind:command`**:本体 `core/commands/<name>.md`,登记 `resources.yaml`,per-hand 投影由 `core/hands.yaml` capability-matrix(`projection.emit`)分流;hook 同升 `kind:hook`(声明入 resources.yaml,impl 在 `compile/cc/hooks/`,旧 hooks.yaml 已退役)。详见 [`flat-artifact-kinds.md`](flat-artifact-kinds.md) 与 [`command-surface.md`](command-surface.md)。
 - **`schema/` 已溶解**:schema 跟着它描述的件走(`core/*.schema.json`、`model/manifest.schema.json`)。
 - **`discuss/` 源码已退役**;`equip.py`/`resource_pk.py` 归 `team-ops/recommend/`。
 

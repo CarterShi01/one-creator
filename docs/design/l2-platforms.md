@@ -85,7 +85,7 @@ last_reconciled: "2026-07-04"
 | MCP(=12 意图载体 + 外部工具) | 平台支持 MCP 即接 | ✅ 低(**总闸**:支持 MCP = 能当 OC 手) |
 | subagent / rules / skill | 标准化,ruler 可投 | ✅ 低 / 🟡 中(skill 覆盖部分) |
 | **hooks**(自动化层:开场 surface/board-feedback/reflux/equip-init) | 各平台机制不同/或无 | ❌ **高·平移悬崖** |
-| **slash 命令**(/work /team /learn /brain /equip 假肢) | 各平台机制不同/或无 | ❌ **高·平移悬崖** |
+| **slash 命令**(/do /next /learn /brain 假肢) | 各平台机制不同/或无 | ❌ **高·平移悬崖** |
 | permission 模式 | 各平台档位不同 | 🟡 中 |
 
 **可移植性矩阵**(✓=原生支持/已知可投,?=需逐平台核实;hooks/命令列无硬数据,正是最该查的):

@@ -7,6 +7,8 @@
 #   oc sync          声明变了刷新 env(对比脑端 manifest 版本,已最新则 no-op)。= 旧 oc-init --fresh。
 #   oc doctor        自检:手检测 / 脑连接 / 版本戳漂移 / MCP 注册。
 #   oc chat [...]    跟大脑对话(= 旧 scripts/oc,仅脑宿主;透传 hermes CLI)。
+#   oc run <...>     手侧 pull runner(ADR 0094)。薄转发给 ~/.oc/runner/oc_runner.py,
+#                    本文件不写 runner 逻辑——JSON/HTTP/进程管理全在 Python 侧。
 #
 # 两条路(自动探测,partner 无感 —— §2 同机 fast-path vs 远端 bundle):
 #   ① 有 repo(创始人本机 / 核心区手):直读 repo,委派 team/materialize/install/oc-init.sh(证过的语义)。
@@ -185,6 +187,17 @@ cmd_doctor() {
   fi
 }
 
+cmd_run() {
+  # oc run —— 手侧 pull runner(ADR 0094)。只做一件事:把 OC_BRAIN 解析好(复用 _brain_base
+  # 的既有优先级:OC_BRAIN > 烙印 > IP:PORT)、OC_TOKEN 原样透传,exec 给 Python 侧。
+  # 不在这里解析子命令——`start`/`install`/`status`/`logs` 的分派、参数校验全在 oc_runner.py。
+  local runner="$HOME/.oc/runner/oc_runner.py"
+  [ -f "$runner" ] || { echo "✗ 未装 runner(缺 $runner)—— 先 oc join / oc sync 铺装备"; exit 1; }
+  command -v python3 >/dev/null 2>&1 || { echo "✗ 需要 python3"; exit 1; }
+  export OC_BRAIN="$(_brain_base)"
+  exec python3 "$runner" "$@"
+}
+
 cmd_chat() {
   # oc chat —— 跟大脑对话(= 旧 scripts/oc,ADR 0058 合并)。仅脑宿主可用:透传容器里的 hermes CLI。
   # webui 看板和这个 CLI 跑同一个大脑、共享 hermes-home(记忆/profile/session)。换入口,不换脑。
@@ -202,7 +215,8 @@ case "${1:-}" in
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
+  run)    shift; cmd_run "$@" ;;
   ""|-h|--help)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "未知动词:$1(用 join / sync / doctor / chat)" >&2; exit 2 ;;
+    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "未知动词:$1(用 join / sync / doctor / chat / run)" >&2; exit 2 ;;
 esac

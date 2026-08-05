@@ -1,12 +1,17 @@
 ---
 doc: design
-title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令 /work /team /learn /brain"
+title: "交互对齐 — 手(CC/Codex)↔ Hermes 三处一致 + 四轴命令"
 status: current
-adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0029"]
-last_reconciled: "2026-07-04"
+adrs: ["0011", "0013", "0020", "0021", "0004", "0009", "0029", "0093", "0094"]
+last_reconciled: "2026-08-06"
 ---
 
 # 交互对齐(手 ↔ Hermes)
+
+> **修订提示(2026-08-06):** 本章 §4-§8 仍记录旧 `/team`/`/work` 对齐方案的历史细节;
+> 当前命令面权威已改为 `/do`/`/next`/`/learn`/`/brain`,见
+> [`command-surface.md`](command-surface.md)、ADR 0093 与 ADR 0094。读取旧章节时只保留
+> “手薄、Hermes 原生、brain-mcp 复用同一底座”这些不变量,不要照旧命令名实现。
 
 > 本章讲**外部手(现行 CC,以后 Codex)的交互层怎么和 Hermes 原生对齐** —— 让你在 plain CC 和 OC 之间
 > 自由切换,且 **CC / Hermes chat / Hermes CLI** 三处体验一致。
@@ -117,7 +122,7 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 | # | 事项 | 落点 |
 |---|---|---|
 | **#1** | 门改 **gate-B(board 有活卡)** + 空队列闭嘴(修正 P1 钉错 marker) | `hooks/lib/oc-gate.py` + 4 hook + projector |
-| **#2** | **`/team` 统一命令**(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent)+ **对齐 Hermes `cto.md`**(非 trivial 计划先草案后确认才落) | `commands/team.md` · `team/core/roles/cto.md` |
+| **#2** | **历史:** `/team` 统一命令(咨询↔拆↔落卡一条对话 · 显式落卡门 · 递归 · 项目作用域 · 执行下放 subagent);当前已由 `/do` 取代 | `command-surface.md` · `team/core/roles/cto.md` |
 | **#3** | ~~consult 暴露原生 `_SYSTEM_PROMPT`+roster~~ → **ADR 0033 步① 改:`routing_surface` 只返 roster 描述,CC 读描述自路由(去私有 prompt 脆耦合;路由面=描述本身,ADR 0016)** | `brain-mcp/native/team/routing.py` |
 | **#4** | **`/track` 退役**并入 `/team`(projector 删 stale,不碰用户命令) | `project.sh` |
 | **#5** | ~~routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`~~ → **ADR 0033 退役 `selftest_routing`(它在给一个已删的耦合兜底);改由 `selftest_hermes_contract` 守残留 kanban_db 面** | (retired) |
@@ -242,7 +247,7 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 
 | 类 | 是什么 | 谁触发 | 物化位置 |
 |---|---|---|---|
-| **A 人敲的** | 4 命令 `/work /team /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`team/materialize/compile/dispatch.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
+| **A 人敲的** | 4 命令 `/do /next /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`team/materialize/compile/dispatch.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
 | **B 自动注入给模型** | 4 hook(`session-start`/`report-back`=SessionStart · `reflux-deposit`/`board-feedback`=UserPromptSubmit,全 gate 于 `oc-gate.py`:板有活卡才响)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin 9 / 座舱 20,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
 | **C 模型下放** | `@role` subagent(卡内收窄执行单元,tool-policy 最小授权,**不带 brain-mcp 工具**——board I/O 归 driver) | **模型**(/work spawn) | `~/.claude/agents/<role>.md` |
 | **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 放行 blocked,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/放行/移动) | 脑侧 webui / lark / happy |

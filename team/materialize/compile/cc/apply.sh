@@ -186,6 +186,15 @@ for _libsrc in (os.path.join(HARNESS, "hooks", "lib"),
             shutil.copyfile(os.path.join(_libsrc, _lf), _d)
             os.chmod(_d, 0o755)
 
+# runner(ADR 0094):无条件铺 `oc run` 进 ~/.oc/runner/,`enabled: false` 只在配置不存在时写。
+# 装是无条件的、开不是——两道合取的机器侧,不加勾选框、不多问一步。
+sys.path.insert(0, os.path.join(team, "materialize", "compile"))
+import _shared.runner_bootstrap as _runner_bootstrap
+_runner = _runner_bootstrap.deploy(team)
+if _runner:
+    print(f"# runner 已铺 → {_runner['dst']}" +
+          (f"(新写默认配置 {_runner['config_path']},enabled: false)" if _runner["wrote_config"] else "(配置已存在,未覆盖)"))
+
 # 版本戳(跨机防漂移,ADR 0013):记下本次物化用的声明 git SHA + 仓库路径 + brain 端点。
 # session-start hook 比对本地仓库 HEAD,落后就提醒"先 pull + 重跑 --apply"。
 import subprocess

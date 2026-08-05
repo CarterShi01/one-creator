@@ -73,7 +73,7 @@ team/
 │   ├── hands.yaml             #   执行器(hermes/CC/Codex)注册表 + capability-matrix(projection)
 │   ├── labels.yaml            #   label 闭集(kind/division/tier…)
 │   ├── roles/                 #   每角色 SOUL .md(唯一不可派生物;+ _HUMAN.md)
-│   ├── skills/ · commands/    #   自建 SKILL.md · 四条一等命令本体(/work /team /learn /brain)
+│   ├── skills/ · commands/    #   自建 SKILL.md · 四条一等命令本体(/do /next /learn /brain)
 ├── materialize/               # 物化编译器(core→手;api.py 唯一公共门,ADR 0055):
 │   │                          #   model/(resolver·manifest·validate_roster·check_doc_drift)
 │   │                          #   compile/(projector·emit·plugins·dispatch.sh·cc/·codex/·hermes/·views/)

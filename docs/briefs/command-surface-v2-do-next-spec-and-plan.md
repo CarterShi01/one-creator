@@ -7,7 +7,7 @@
 > **包含:** 全部使用流程(含操作预算)· `/do` 与 `/next` 的完整规格 · 双面分工与对账的实现 ·
 > 后端要补的能力 · 一次性切换的迁移清单 · W0–W6。
 >
-> **不包含:** ① runner 本体(那是 [ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md)
+> **不包含:** ① runner 本体(那是 [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md)
 > 与 [`ocgo-runner-spec-and-plan.md`](ocgo-runner-spec-and-plan.md))② e2e 重构
 > (那是 [`journey-e2e-spec-and-plan.md`](journey-e2e-spec-and-plan.md))③ 沙箱。
 >
@@ -33,7 +33,7 @@
 |---|---|---|---|
 | **无结构**(不上板) | D1a | D1b | ~~D1c~~ **设计掉** |
 | **WorkItem + Card** | D2a | D2b | D2c |
-| **全套** | — | — | D3(ADR 0092) |
+| **全套** | — | — | D3(ADR 0094) |
 
 **并发环境(2 用户 × 2 机器 × N 项目 × N 活)不是第四根轴,是每一格的运行条件。**
 它产出五条不变式,每条流程都要在它们下成立:
@@ -54,8 +54,8 @@
 | **D1b** 配队 | 直接说话:「把 frontend 加进来」 | **1** | 2(`/team enable`) | 溶进对话 |
 | ~~D1c~~ | — | — | — | **负例:任何路径都不许在无 WorkItem 时自动执行到完成** |
 | **D2a+b** 提事+拆图+配队 | `/do <一句话>` → 回车 | **2** | **6+** | 三件合一(§2) |
-| **D2c** 干卡 | `/next` → 回车 | **1** | 1 | 语义不变,实现见 §3 |
-| **D3** 全自动 | `/do <一句话> 全交给你` | **1 + 升级次数** | 不存在 | 依赖 ADR 0092 |
+| **D2c** 处理注意力队列 | `/next` → 回车 | **1** | 1 | 人工 ready 卡 / HITL / 验收同一入口,实现见 §3 |
+| **D3** 全自动 | `/do <一句话> 全交给你` | **1 + 升级次数** | 不存在 | 依赖 ADR 0094 |
 
 ### 1.3 横切流程(每个深度都要有,v1 覆盖最差的部分)
 
@@ -65,7 +65,7 @@
 | **X2 验收 / 打回** | 活干完 | **1** | **两面对等** | 🟡 手面已有 `workitem_accept`/`abandon`,但 `work.md` 明文劝退 |
 | **X3 撤销** | 发现拆错了 | **1** | **两面对等** | 🟡 `kanban_cancel`/`comment` 已开,命令面没教 |
 | **X4 接一台机器** | 座舱「添加机器」→ 粘贴 | **2** | **座舱** | ✅ 全系统最好的一条,其余向它看齐 |
-| **X5 停摆升级** | 手静默 | **0**(应当) | 系统 | 🟡 7 天 max-wait 太长;ADR 0092 的心跳解决 |
+| **X5 停摆升级** | 手静默 | **0**(应当) | 系统 | 🟡 7 天 max-wait 太长;ADR 0094 的 runner 心跳解决 |
 | **X6 面间对账** | 进入 `/do` 或 `/next` | **0** | 系统 | ❌ **完全没有** |
 
 ---
@@ -94,7 +94,8 @@
 ⑦ 预演      —— plan_preview:算覆盖率,**不落卡**
 ⑧ 摊开      —— 一屏输出(§2.3),等一次回车
 ⑨ 落地      —— workitem_create → team_commit(同一次点头)
-⑩ 回执      —— 卡号 + 活 ref + 座舱链接
+⑩ 启动      —— 立即 kick execution:当前 session 先推可安全执行项,runner 消费可自治 ready DAG
+⑪ 回执      —— 卡号 + 活 ref + 座舱链接 + 已启动/等待人的说明
 ```
 
 **关键:⑦ 在 ⑧ 之前。** v1 的覆盖率是 `team_commit` 之后才算的(`dispatch.py::_coverage`),
@@ -119,7 +120,9 @@
 
   档位 mode-b(我拆好,你来干)· 说「全交给你」改成自治
 
-  [回车] 落板   [说话] 改   [Ctrl-C] 算了
+  执行 runner 可用 · 点头后立刻启动 #1/#2/#5 · #3 留到 /next
+
+  [回车] 落板并启动   [说话] 改   [Ctrl-C] 算了
 ```
 
 四条硬规则:
@@ -128,6 +131,7 @@
 2. **默认折叠 `✓自动` 的卡,只展开 `⚠需要你` 的。** 10 张卡不许刷 30 行屏。
 3. **覆盖率那一行("4 张能自己跑 · 1 张等你")在回车之前。**
 4. **绝不因为敲了 `/do` 就自动落板。** 软分派只决定草案,真写等人看过。
+5. **点头后不是只落板。** 确认动作必须同时启动执行推进;不能要求用户再敲 `/next` 才开始。
 
 ### 2.4 后端要补的三件
 
@@ -152,31 +156,41 @@
 /next <card>       干指定那张(等价于今天的 /work <卡号>)
 ```
 
-### 3.2 两态(同一个命令,答案随自治度变)
+### 3.2 单一语义:现在需要我处理什么
 
-**L3 之前:**
+`/next` 不分 L3 前/后。runner 出现后只会抢先消费不需要人的 ready 卡,从而让队列更短;
+它不会改变命令定义。来源按优先级聚合:
+
+1. ACP/Hermes live run 投影到 Kanban 的 pending approval/clarify。
+2. 等验收 / 打回 / 撤销 / 接手。
+3. runner 离线、超预算、driver 不可用等执行异常。
+4. 必须人亲自执行的 ready 卡。
+
+**没有 runner 或 runner 不覆盖时:**
 
 ```
 ⟳ 自你上次:座舱上 #3 已改派给 @dev · #5 已取消
 
-轮到你 3 张:
- ① #2 实现授权端点     @dev
- ② #4 迁移现有会话     @dev
- ③ #7 补 e2e           @qa
+等你处理 3 件:
+  ① #2 实现授权端点     @dev
+  ② #4 迁移现有会话     @dev
+  ③ #7 补 e2e           @qa
 [回车] 全干   [1] 只干第一张
 ```
 
-**L3 之后**(runner 接手,`ocgo` 落地后自然发生):
+**有 runner 时:**
 
 ```
 等你决 2 件:
- ① 「OAuth 重构」#3 —— runner 要装新依赖,超出授权
+ ① 「OAuth 重构」#3 —— Hermes ACP 请求批准安装依赖
     [1] 批准  [2] 拒绝并说明  [3] 我自己来
- ② 「用户维度」全部干完,等验收
+  ② 「用户维度」全部干完,等验收
     [4] 验收  [5] 打回
 
 在跑 3 件(一行摘要,全景去座舱)
 ```
+
+两段输出只是来源不同,不是两套命令心智。
 
 ### 3.3 执行机械(沿用今天的,别重造)
 
@@ -186,18 +200,19 @@
 - **手不直接改卡状态** —— 只 `work_signal`,bridge 做原生 complete/block(ADR 0010)
 - 响应里的 `truncated` / `failed_boards` / `unattributed` **如实转达**,别当成"没活了"
 
-### 3.4 L3 之后的动作闭集(两面对等,ADR 0093 §6.1)
+### 3.4 注意力动作闭集(两面对等,ADR 0093 §6.1 / ADR 0094)
 
 | 动作 | 手面工具 | 座舱 |
 |---|---|---|
-| 批准升级 | (随 ADR 0092 落地) | 同 |
-| 拒绝并说明 | 同上 | 同 |
+| 批准升级 | ACP respond + Kanban `hitl.resolved` | 同 |
+| 拒绝并说明 | ACP respond + Kanban `hitl.resolved` | 同 |
 | 我自己来 | 转成普通领卡 | 同 |
 | 验收 | `workitem_accept` ✅ 已在手面 | ✅ |
 | 打回 | `kanban_unblock` / 重开 root | ✅ |
 | 撤销 | `kanban_cancel` / `workitem_abandon` ✅ 已在手面 | ✅ |
 
-**这些工具大部分已经开了(非顺利路径 W1),缺的只是命令面去用它们。**
+**HITL 的 truth 不在 runner 私有状态里。** live run 交互走 ACP/Hermes Gateway;
+pending item 必须持久投影到 Kanban event + blocked,所以 `/next` 与 cockpit 任一入口回答都等价。
 
 ---
 
@@ -208,7 +223,7 @@
 | 操作 | 权威面 | 另一面 |
 |---|---|---|
 | 提事 / 拆图 / 配队 | **CLI `/do`** | 座舱看图;可微调单卡(改派、优先级) |
-| 干一张卡 | **CLI `/next`** | 座舱看进度;可取消 |
+| 处理人的注意力项 | **CLI `/next` 与座舱对等** | 人工执行卡可由 CLI 领取;HITL/验收/撤销两面等价 |
 | 升级裁决 | **两面对等** | |
 | 验收 / 打回 / 撤销 | **两面对等** | |
 | 全局视野 | **座舱** | CLI 只给「等你决的」 |
@@ -251,7 +266,7 @@ CLI 打印「更早的改动请去座舱看」。**静默截断会让人以为"�
 ### 4.3 互为指针
 
 - 座舱每张卡带 `card://<board>/<id>`;CLI 的 `/next <card>` 吃这个形状
-- `/do` 落板后打印座舱链接
+- `/do` 落板并启动后打印座舱链接
 - **不复制状态**,只放指针(座舱内部已在执行这条)
 
 ---
@@ -327,10 +342,11 @@ CLI 打印「更早的改动请去座舱看」。**静默截断会让人以为"�
 
 ### W3 —— `/next`
 
-写 `next.md`。L3 前只实现"对账 + 领卡";L3 后那一态**留好插槽但不实现**
-(等 ADR 0092 的 runner)。
+写 `next.md`。实现统一注意力队列:对账 + 人工 ready 卡 + 已有验收/撤销入口。
+ACP/Hermes HITL 投影随 ADR 0094 runner W2 接入,但命令心智现在就按同一套写。
 
-**验收:** 座舱上改派一张卡 → `/next` 第一行报出来;领卡执行闭环与今天等价(不许退化)。
+**验收:** 座舱上改派一张卡 → `/next` 第一行报出来;人工领卡执行闭环与今天等价(不许退化);
+runner 上浮项接入后与人工卡出现在同一个队列。
 
 ### W4 —— 座舱侧对等 + 指针
 
@@ -366,5 +382,5 @@ bash e2e/run.sh dry                       # 旅程套件,见 journey-e2e brief
 
 - 权威决策:[ADR 0093](../adr/0093-command-surface-v2-do-next-two-faces.md)
 - 验证面(同期重构):[`journey-e2e-spec-and-plan.md`](journey-e2e-spec-and-plan.md)
-- runner(D3 依赖它):[`ocgo-runner-spec-and-plan.md`](ocgo-runner-spec-and-plan.md) · [ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md)
+- runner(D3 依赖它):[`ocgo-runner-spec-and-plan.md`](ocgo-runner-spec-and-plan.md) · [ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md)
 - 保留的部分:[`usage-depth-and-command-surface-spec-and-plan.md`](usage-depth-and-command-surface-spec-and-plan.md) §1(二维网格)· §1.4(L1c 设计掉)

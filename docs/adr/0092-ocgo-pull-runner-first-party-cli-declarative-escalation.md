@@ -1,7 +1,7 @@
 ---
 id: "0092"
 title: "ocgo runner —— 手侧 pull runner:第一方 CLI 驱动 · 声明式升级门 · 装是无条件的、开是两道合取"
-status: proposed
+status: superseded
 date: 2026-08-05
 deciders: [founder, architect]
 tags: [architecture, execution, runner, automation, autonomy, onboarding, compliance, glue-only]
@@ -10,13 +10,21 @@ why: "创始人 2026-08-05 的定调:『我把 ocgo runner 这件 L3 搞定了,�
 design_refs: ["execution-model", "onboarding"]
 project: "one-creator"
 supersedes: null
-superseded_by: null
+superseded_by: "0094"
 depends_on: ["0010", "0018", "0048", "0055", "0072", "0081", "0087", "0089", "0091"]
 related_to: ["0008", "0009", "0038", "0061"]
 kanban: ""
 ---
 
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0094](0094-runner-acp-first-kanban-glue.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
+
 # 0092. ocgo runner —— 手侧 pull runner
+
+> **已被 ADR 0094 取代。** 本 ADR 的 pull runner 拓扑、随 bundle 无条件安装、默认关闭、
+> Kanban 单一 Task authority、per-card run、runlog、预算/健康上浮等判断保留;第一方 CLI
+> 作为默认 driver、ACP 本轮不启用、CLI JSONL 作为 HITL 标准事件源这些裁定不再有效。
 
 > **一句话(Y-statement)**:在「runner 协议、接入链、事件流三样都已经存在,缺的只是一个循环」
 > 的 context 下,面对「怎么把 L3 全自动执行做成最低成本的 glue,而不引入第二套任务系统、

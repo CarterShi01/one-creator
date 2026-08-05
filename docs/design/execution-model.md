@@ -2,8 +2,8 @@
 doc: design
 title: "执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker"
 status: current
-adrs: ["0009", "0010", "0081", "0089", "0092"]
-last_reconciled: "2026-08-04"
+adrs: ["0009", "0010", "0081", "0089", "0094"]
+last_reconciled: "2026-08-06"
 ---
 
 # 执行模型
@@ -30,7 +30,7 @@ last_reconciled: "2026-08-04"
 >   triage 门兜)。组织树语义不进 Hermes —— OC `gen-profiles` 把角色的 `routes: <selector>` 物化成名字数组写进
 >   该编排者 profile config,Hermes 只读名单。no-op unless `routing_scope` set = 老行为不变,且可上游 PR。
 > - **源头②(CC/Opus 读 `team_surface`)**:路由在 OC 侧,`team_surface(project, scope)` 支持**组织树子树收窄**
->   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。详见 `team/core/commands/team.md` 路由契约段。
+>   (`scope="division ~ engineering"`)。规模化路由走②,**两阶段**(选部门 → 部门内路由)把 1-of-100 降成 1-of-12 + 1-of-7,纯 OC、零原生。当前用户入口见 [`command-surface.md`](command-surface.md) 的 `/do` 配队流程。
 > - 组织树(division 路径标签)+ 子树 selector `~` 见 `team-meta-model.md §3`;`scope_resources`/`scoped_roster` 是落地。
 
 ## 规划者可插拔(ADR 0089)
@@ -130,13 +130,13 @@ workflow-builder · infra-manager · project-learner · notebook-gardener · not
 > 「long-lived OAuth token for CI and scripts」且明确**要求订阅而非 API key**。
 > 真正的线是第一行:**跑厂商自己的进程 = 线内;让第三方包拿订阅凭证调模型 = 线上。**
 >
-> **本文仍不作合规结论**,条款以厂商当日文档为准。这条判据的落点见 ADR 0092 §3。
+> **本文仍不作合规结论**,条款以厂商当日文档为准。当前 runner 裁定见 ADR 0094。
 
 ### 2.c — runner 消费(执行体 = 手侧 pull runner)🚧 **计划中,尚未实现**
 
-**当前 `hand: claude-code` / `codex` 的卡必须有人在 CC/Codex 里敲一次 `/work` 才会动。**
-把这一步换成手侧常驻进程(`oc run`,一卡一 ephemeral 子进程驱动第一方 CLI)的决策见
-[ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md),
+**当前 `hand: claude-code` / `codex` 的卡必须有人在 CC/Codex 里处理 `/next` 队列才会动。**
+把可自治 Hermes 卡交给手侧常驻进程(`oc run`,ACP-first、Hermes 先行)的决策见
+[ADR 0094](../adr/0094-runner-acp-first-kanban-glue.md),
 实施计划见 [`docs/briefs/ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
 **在它落地之前,本节只是一个指针,别按"已经在跑"来推理**;今天的真实路径仍是下面的 2.b。
 

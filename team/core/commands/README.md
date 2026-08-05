@@ -19,8 +19,8 @@
 
 | 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
 |---|---|---|---|---|
-| `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后再写后台 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
-| `/next` | 系统→人 | 过程 | 先对账,再把“现在轮到你什么”压缩成几条可决项;在当前阶段可继续领卡执行,在更高自治阶段自然迁移为处理上浮 | `work_changes` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
+| `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台并启动执行 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
+| `/next` | 系统→人 | 过程 | 先对账,再把“现在需要我处理什么”压缩成几条可决项;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
 | `/learn <结论> [role]` | 回流 | 过程 | 把"会改变未来跨任务决策"的高价值学习回流进可移植项目记忆 + 排周回放(只上浮高价值) | `learn_deposit` |
 | `/brain [section]` | 理解 | 参考 | 给操作的人讲全局心智模型 + 脑能干啥 + 怎么交互(8 节:model/flow/tools/persona/memory/notebook/adr/team);**只解释不做事** | (不调用;读活 tools/list + 真相源文档) |
 

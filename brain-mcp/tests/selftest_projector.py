@@ -66,7 +66,8 @@ def main():
     home = tempfile.mkdtemp()
     # CLAUDE_CONFIG_DIR=home:把 `claude mcp add` 的写入也圈进 tempdir,绝不碰真实 ~/.claude.json。
     head = repo_head()
-    env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home, OC_TS_IP="100.80.85.62",
+    env = dict(os.environ, OC_CC_HOME=home, CLAUDE_CONFIG_DIR=home,
+               OC_HOME=os.path.join(home, "oc-home"), OC_TS_IP="100.80.85.62",
                PYTHON=os.environ.get("PYTHON") or sys.executable)
     if not head:
         # 核心容器挂载的是源码视图,通常没有 .git;仍给版本戳一个稳定非空值。
@@ -104,6 +105,13 @@ def main():
           and "没有 `new` / `plan` / `items` 子命令" in read(os.path.join(home, "commands", "do.md")))
     check("/next 命令已装", "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
           and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md")))
+    # runner(W0):随 apply 无条件铺到 ~/.oc/runner/,但默认 enabled:false
+    runner_home = os.path.join(env["OC_HOME"], "runner")
+    check("runner 目录已铺", os.path.isdir(runner_home))
+    check("runner 主体已铺", os.path.isfile(os.path.join(runner_home, "oc_runner.py")))
+    runner_cfg = read(os.path.join(env["OC_HOME"], "runner.yaml"))
+    check("runner 默认配置已写且 enabled:false", "enabled: false" in runner_cfg)
+    check("runner 默认配置 ACP-first", "engine: hermes" in runner_cfg and "driver: hermes-acp" in runner_cfg)
     # hooks
     ss = os.path.join(home, "hooks", "oc-session-start.sh")
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
