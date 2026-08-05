@@ -181,6 +181,18 @@ def comment(task_id, body, board=None, author="claude-code", db_path=None):
         return {"ok": True, "comment_id": cid}
 
 
+def comments_since(since, board=None, db_path=None, limit=500):
+    """Comments whose `created_at` is strictly newer than `since`(ISO text,oldest-first)."""
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, task_id, author, body, created_at FROM task_comments "
+            "WHERE created_at > ? ORDER BY created_at ASC, id ASC LIMIT ?",
+            (str(since or ""), int(limit)),
+        ).fetchall()
+    return [{"id": row["id"], "card": row["task_id"], "author": row["author"],
+             "body": row["body"], "created_at": row["created_at"]} for row in rows]
+
+
 def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None):
     """Finish a card (->done). Pass expected_run_id (from claim) so a superseded run's
     completion is ATOMICALLY REJECTED by Hermes's run-id guard (complete_task WHERE
@@ -956,6 +968,27 @@ def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):
         rows = conn.execute(
             "SELECT id, task_id, kind, payload, created_at FROM task_events "
             "WHERE id > ? ORDER BY id ASC LIMIT ?", (int(since_id), int(limit))
+        ).fetchall()
+    out = []
+    for r in rows:
+        if kinds and r["kind"] not in kinds:
+            continue
+        try:
+            pl = json.loads(r["payload"]) if r["payload"] else None
+        except Exception:
+            pl = None
+        out.append({"id": r["id"], "card": r["task_id"], "kind": r["kind"],
+                    "payload": pl, "created_at": r["created_at"]})
+    return out
+
+
+def events_after(since, board=None, db_path=None, limit=500, kinds=None):
+    """Board-wide OUTBOX read by wall-clock: events with `created_at` strictly newer than `since`."""
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, task_id, kind, payload, created_at FROM task_events "
+            "WHERE created_at > ? ORDER BY created_at ASC, id ASC LIMIT ?",
+            (str(since or ""), int(limit)),
         ).fetchall()
     out = []
     for r in rows:

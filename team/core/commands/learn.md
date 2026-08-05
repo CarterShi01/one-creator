@@ -55,7 +55,7 @@ argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"
      ——直接改文件=绕过 ack 治理门(2026-07-16 实测:有 actor 幻觉"skill 已存在"后径直编辑
      resources.yaml 补条目)。哪怕脚本报错,也是回来问人,不是换成手改。
 5. 一句话回我:**写了哪条 skill、绑给谁**,并讲清两轨生效路径(F12 澄清 2026-07-14,别再误导):
-   - **CC/Codex 手(最常见)**:全加载+运行期门模型——`/team enable <skill>` 即用,**无需 install、无需等物化**;
+   - **CC/Codex 手(最常见)**:全加载+运行期门模型——一旦它被当前 `/do` 流程或项目 squad 纳入就即用,**无需 install、无需等物化**;
    - **脑侧 Hermes 角色**:非 tier:0 的 skill 要**bind 进 roster 该角色的 `skills:` 列表**再跑 install-team
      才会物化成 profile 文件(单跑 install-team 不会自动发,这是设计不是漏)。
 

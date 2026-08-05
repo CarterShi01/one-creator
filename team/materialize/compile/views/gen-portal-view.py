@@ -192,10 +192,10 @@ def build():
 
     # ── L5 面 & 生命周期(OC 策展结构;带存在性校验=诚实)──
     PLANES = [
-        ("咨询 consult", "team-consult", "/team <目标>", "推荐 profile/架构/缺口(只读)"),
-        ("议事 discuss", "team-discuss", "/team discuss", "召集多角色辩论、收敛 memo"),
-        ("装备 equip", None, "/team equip", "给手装 skill/mcp/plugin(L1)"),
-        ("编排 orchestrate", "cto", "/team <profile>", "拆卡派活(kanban-orchestrator 能力)"),
+        ("咨询 consult", "team-consult", "直接说话 / /do", "推荐 profile/架构/缺口(只读,必要时并进 /do)"),
+        ("议事 discuss", "team-discuss", "/do <一句话>", "把议题当成一种活来表达,召集多角色辩论并收敛 memo"),
+        ("装备 equip", None, "/do 或 /next", "把要补的 skill/mcp/plugin 溶进当前流程一并确认"),
+        ("编排 orchestrate", "cto", "/do <一句话>", "拆图派活(kanban-orchestrator 能力),但不再让人先学子命令树"),
         ("治理 team-ops", "team-builder", "team-builder chat", "管团队全生命链路(读写超集)"),
     ]
     planes = [{"plane": p, "profile": prof, "profile_exists": (prof in role_names) if prof else None,

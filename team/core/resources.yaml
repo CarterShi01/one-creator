@@ -828,15 +828,15 @@ resources:
 #   两者均 tier:0(hand-global 货架,豁免孤儿 E5)。解析走 hand-global(render/emit.py),非 per-role RESOURCE_KINDS。
 #   平台中立 intent 词汇 + gate 语义 + CC 事件映射:见 render/hands.yaml capability-matrix 段(原 hooks.yaml 已退役)。
 # ── command(4:四轴正交基;控制面 tier:0)──
-- name: work
+- name: do
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "OC 工作模式(活的事,两层):/work 领卡执行 · /work new 起草并建 WorkItem(ADR 0084)· /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡"
-  command: {argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}
+  description: "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队/设自治档位,一次摊开、一次点头落地"
+  command: {argument-hint: "<一句话>"}
   metadata: {nature: capability}
-- name: team
+- name: next
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文"
-  command: {argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"}
+  description: "把当前轮到人的事压缩成可决项:先对账,再给出现在该你处理的卡/升级/验收"
+  command: {argument-hint: "(通常直接回车即可)"}
   metadata: {nature: capability}
 - name: learn
   labels: {kind: command, hand: '*', project: '*', tier: 0}
@@ -886,7 +886,7 @@ resources:
   metadata: {nature: plumbing}
 - name: equip-suggest
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐→/team enable 开,别硬撑/别铺平"
+  description: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐,把要补的角色/能力并进当前 /do 或 /next 流程里一起确认,别硬撑/别铺平"
   hook: {intent: periodic-nudge, file: equip-suggest.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: equip-gap

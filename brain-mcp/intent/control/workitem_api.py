@@ -89,6 +89,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               success_criteria: List[str], constraints: List[str],
                               labels: Dict[str, Any],
                               execution_policy: Optional[Dict[str, Any]] = None,
+                              autonomy: Optional[Dict[str, Any]] = None,
                               ctx: Optional[Context] = None) -> dict:
         """Create one business WorkItem and idempotently bind its Hermes root Card."""
         draft = {
@@ -100,6 +101,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             "constraints": constraints,
             "labels": labels,
             "execution_policy": execution_policy or {},
+            "autonomy": autonomy or {},
         }
         # 归属**恒来自调用者**,不接受参数指定 —— 与会话面同一条纪律:
         # 能指定别人 = 能替别人建活,而 owner 是后面所有过滤的根。

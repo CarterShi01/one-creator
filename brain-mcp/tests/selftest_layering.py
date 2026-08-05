@@ -5,7 +5,7 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面恰好 20(9 执行 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕 + 2 验收/整图作废);
+  1. 手面恰好 21(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕 + 2 验收/整图作废);
      手面里的**非意图工具**恰好是 UNDO_INTENTS(旧的 `⊆ INTENTS` 已被 W1 作废,见下)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
@@ -53,13 +53,13 @@ WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-check("len(INTENTS)==22", len(INT) == 22)
+check("len(INTENTS)==23", len(INT) == 23)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径 W1 作废 —— 手面第一次有了**原语**。
 #   不得只删不补:钉住「漏进来的**恰好**是作废/留痕两件」,多一件少一件都红。
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS(判过的例外,不是漂移)",
       (HAND - INT) == UNDO, str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 20",
-      HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
+check("HAND_SURFACE 恰好 21",
+      HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources",
            "workitem_create", "workitem_get", "workitem_list",
@@ -237,15 +237,13 @@ def _cmd_tools(fn):
     return set(re.findall(r"mcp__brain-mcp__([a-z_]+)", txt))
 
 
-_work_refs = _cmd_tools("work.md")
-if _work_refs is not None and ("work_next" in _work_refs or "awaiting_hand" not in _work_refs):
+_do_refs = _cmd_tools("do.md")
+if _do_refs is not None and ("workitem_create" in _do_refs or "work_next" in _do_refs):
     # 已迁(含意图名 / 不再含旧名)→ 强校验面对齐
     # brain.md(只读手册,两 persona 都跑)→ 任何工具调用引用必 ⊆ HAND_SURFACE(公共子集);
     # 它讲解 team_*/原语时用裸名(无 mcp__ 前缀)故不被算作"调用引用",合规。
-    # ★ ADR 0089:work.md 的 `/work plan` 段引用 `team_commit`,此前要靠 `HAND | {"team_commit"}`
-    #   这个显式豁免才过 —— 那个豁免存在的唯一理由是「文档化的越面」。规划进手面之后
-    #   它**不再越面**,豁免随之删掉:留着等于永久放行一个不再需要的例外。
-    for cmd, allowed in (("work.md", HAND), ("learn.md", HAND), ("team.md", COCK), ("brain.md", HAND)):
+    # `/do` 与 `/next` 都是手面命令:它们可以编排手面工具,但不该直接引用 cockpit-only 的团队写面。
+    for cmd, allowed in (("do.md", HAND), ("next.md", HAND), ("learn.md", HAND), ("brain.md", HAND)):
         refs = _cmd_tools(cmd) or set()
         bad = refs - allowed
         check(f"{cmd} 引用 ⊆ 对应 persona 面", not bad, f"悬空/越面: {bad}")
@@ -372,4 +370,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 20(规划 + 作废/留痕 + 验收/整图作废)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 21(含 work_changes 对账面)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")

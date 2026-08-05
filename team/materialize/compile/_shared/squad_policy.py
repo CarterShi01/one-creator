@@ -12,8 +12,8 @@
 两阶段模型(enable 统一,见 ADR 0050 / docs/design/resource-model.md):
   · 阶段一(物化/全量,读 **roster**)= install/onboarding 期把资源全局物化到各手原生位
     (profile→agents、skill→skills、mcp→注册端点、cc-plugin→plugin 装)。projector/install-team 干。
-  · 阶段二(本内核,读 **squad**)     = 运行期按本项目 squad 收窄;`/team enable` 只写 squad、
-    门 live 读 squad → 即时生效、零重启。
+  · 阶段二(本内核,读 **squad**)     = 运行期按本项目 squad 收窄;把角色/能力加入项目 squad
+    后,门 live 读 squad → 即时生效、零重启。
   → 两个不同的源回答两个不同的问题(roster=宇宙里有啥 / squad=这项目这只手开了谁),不矛盾。
 
 资源 kind(对齐 brain-mcp squad_api.KINDS,单一真相):
@@ -110,5 +110,5 @@ def decide(ref, squad_enabled, managed) -> Verdict:
     return Verdict(
         DENY,
         f"{ref.kind} '{ref.name}' 不在本项目 squad(用什么开什么)。"
-        f"先 /team enable --kind {ref.kind} {ref.name}(即时生效,无需重启)再用;就当没 team 时一律不放行。",
+        "先在当前 `/do` 流程里把它加入本项目 squad,再继续;就当没 team 时一律不放行。",
     )

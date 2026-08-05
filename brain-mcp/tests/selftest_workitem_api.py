@@ -95,9 +95,11 @@ def main():
             {"kind": "feature", "intent": "build", "source": "founder",
              "impact": "low", "urgency": "normal", "risk": "low",
              "horizon": "this-cycle", "tags": []},
-            {"coordinator_role_ref": "agent://cto"})
+            {"coordinator_role_ref": "agent://cto"},
+            {"mode": "mode-b"})
         assert created["ok"] is True and created["workitem"]["id"] == "wi_test"
         assert service.calls[0][2] == "principal://founder"
+        assert service.calls[0][1]["autonomy"] == {"mode": "mode-b"}, service.calls[0][1]
         got = await cockpit.tools["workitem_get"]("workitem://one-creator/wi_test")
         assert got["ok"] is True and got["execution"]["known"] is True
         listed = await cockpit.tools["workitem_list"]("project://one-creator")
@@ -177,8 +179,10 @@ def main():
                 "7195853d-f6f1-4b98-a17a-5ca750e40b5d", "T", "O", "project://one-creator",
                 [], ["passes"], [],
                 {"kind": "feature", "intent": "build", "source": "founder", "impact": "low",
-                 "urgency": "normal", "risk": "low", "horizon": "this-cycle", "tags": []})
+                 "urgency": "normal", "risk": "low", "horizon": "this-cycle", "tags": []},
+                None, {"mode": "mode-a"})
             assert svc.calls[0][2] == "principal://tseme", svc.calls[0]
+            assert svc.calls[0][1]["autonomy"] == {"mode": "mode-a"}, svc.calls[0][1]
         finally:
             PC.reset(token)
 

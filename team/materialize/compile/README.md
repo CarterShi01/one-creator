@@ -2,7 +2,7 @@
 
 > **本目录 = 执行器关注点的家**,三块:
 > - `hands.yaml` / `plugins.yaml` — 引擎注册表 + CC 插件来源(声明)。
-> - `cc/`(`codex/` 将来)— 某个执行器的**工作模式投影**(/work · hooks · tool-policy;←原 `team/harness/cc`)。详见 `cc/README.md`。
+> - `cc/`(`codex/` 将来)— 某个执行器的**工作模式投影**(`/do` `/next` · hooks · tool-policy;←原 `team/harness/cc`)。详见 `cc/README.md`。
 > - `bridge.py`(实体在 brain-mcp)+ 下文 = **external_bridge**:让人驱动的外部 CC 插进原生 worker 生命周期。
 >
 > ⚠️ 这里只管"**怎么接执行器**";组队**方法论**(seat-validator/模式/team-architect)在 `team/team-ops/`。

@@ -1,11 +1,12 @@
 """brain-mcp · work_api — EXECUTE 纵切(L2 意图层,docs/design/interaction-alignment.md §9)。
 
 外部手干活的意图:领卡(work_next)→ 读上下文(work_context)→ 自陈(work_signal)→
-存活轮询(work_alive)→ 上报(work_report)。每个意图薄包装原生适配层 kanban_tools(L3),
+存活轮询(work_alive)→ 查增量(work_changes)→ 上报(work_report)。每个意图薄包装原生适配层 kanban_tools(L3),
 **不自己碰 hermes_cli**。hand + cockpit 两面都注册(执行能力两面都要)。
 
 手不直接改 board 控制态(complete/block 归 bridge 原生做,ADR 0010)——手只 work_signal,bridge 落地。
 """
+import datetime as DT
 import os
 
 import kanban_tools as K
@@ -20,6 +21,11 @@ import workitem_dispatch as DISPATCH
 from mcp.server.fastmcp import Context
 
 
+_CHANGE_EVENT_KINDS = frozenset({
+    "blocked", "completed", "failed", "discovery", "status", "signal", "claimed",
+})
+
+
 def _pickup_boards(project_board, viewer):
     """领卡该扫哪些板。读不到 WorkItem 就**只回项目板**,不回空。
 
@@ -31,6 +37,34 @@ def _pickup_boards(project_board, viewer):
         return BOARDS.pickup_boards(project_board, owner=viewer)
     except Exception:  # noqa: BLE001
         return ([project_board] if project_board else []), False, 0
+
+
+def _now_iso():
+    return DT.datetime.now(DT.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _short(text, limit=180):
+    msg = " ".join(str(text or "").split())
+    return msg[:limit] + ("…" if len(msg) > limit else "")
+
+
+def _event_summary(item):
+    kind = str(item.get("kind") or "")
+    payload = item.get("payload") if isinstance(item.get("payload"), dict) else {}
+    if kind == "signal":
+        sig = str(payload.get("sig") or "").strip()
+        if sig == "done":
+            return _short(payload.get("result") or "done")
+        if sig in ("blocked", "failed"):
+            return _short(payload.get("reason") or sig)
+        return _short(sig or "signal")
+    if kind == "blocked":
+        return _short((payload or {}).get("reason") or "blocked")
+    if kind == "discovery":
+        return _short((payload or {}).get("need") or (payload or {}).get("body") or "discovery")
+    if kind == "status":
+        return _short((payload or {}).get("note") or "status update")
+    return kind
 
 
 async def scope_visible(io, ctx, project, board, tool):
@@ -215,6 +249,86 @@ def register(mcp, *, io, persona=None):
         if err:
             return err
         return await io(K.check_run, task_id, run_id, board=sc["board"])
+
+    @mcp.tool()
+    async def work_changes(since: str, limit: int = 100, project: str | None = None,
+                           board: str | None = None, ctx: Context | None = None) -> dict:
+        """Read changes since one ISO timestamp across the boards relevant to this work scope.
+
+        用在「上一轮你让我等等,现在回来继续」—— 一次看见 blocked/done/discovery 与座舱评论
+        (解阻/改人/改优先级都走 comment 留痕),不用自己去翻每张卡。
+        """
+        sc, err = await scope_visible(io, ctx, project, board, "work_changes")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_changes")
+        viewer = PC.current_or(None)
+        boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
+
+        visible = []
+        for board_name in boards:
+            allowed = await io(DISPATCH.can_see, board_name, viewer)
+            if allowed:
+                visible.append(board_name)
+
+        per_board = max(20, min(int(limit or 100), 100))
+        changes = []
+        hit_cap = False
+        for board_name in visible:
+            comments = await io(K.comments_since, since, board=board_name, limit=per_board)
+            events = await io(K.events_after, since, board=board_name, limit=per_board,
+                              kinds=_CHANGE_EVENT_KINDS)
+            if len(comments) >= per_board or len(events) >= per_board:
+                hit_cap = True
+
+            card_ids = sorted({str(item.get("card") or "") for item in (comments + events) if item.get("card")})
+            titles = {}
+            for card_id in card_ids:
+                obs = await io(K.card_observation, card_id, board=board_name)
+                titles[card_id] = ((obs.get("card") or {}).get("title")
+                                   if isinstance(obs, dict) else None)
+
+            for item in comments:
+                card_id = str(item.get("card") or "")
+                changes.append({
+                    "kind": "comment",
+                    "board": board_name,
+                    "card": card_id,
+                    "title": titles.get(card_id),
+                    "at": item.get("created_at"),
+                    "summary": _short(f"{item.get('author') or 'unknown'}: {item.get('body') or ''}"),
+                    "author": item.get("author"),
+                })
+            for item in events:
+                card_id = str(item.get("card") or "")
+                changes.append({
+                    "kind": "event",
+                    "event_kind": item.get("kind"),
+                    "board": board_name,
+                    "card": card_id,
+                    "title": titles.get(card_id),
+                    "at": item.get("created_at"),
+                    "summary": _event_summary(item),
+                })
+
+        changes.sort(key=lambda item: (str(item.get("at") or ""), str(item.get("board") or ""),
+                                       str(item.get("card") or ""), str(item.get("kind") or "")))
+        sliced = changes[:max(1, int(limit or 100))]
+        out = {
+            "project": sc["board"], "via": sc["via"], "board": sc["board"],
+            "boards": visible, "since": since, "now": _now_iso(),
+            "count": len(sliced), "changes": sliced,
+            "truncated": bool(truncated or hit_cap or len(changes) > len(sliced)),
+        }
+        if out["truncated"]:
+            note = []
+            if truncated:
+                note.append(f"活板数超过上限 {BOARDS.PICKUP_BOARD_LIMIT},少扫 {dropped} 块")
+            if hit_cap or len(changes) > len(sliced):
+                note.append("增量结果按 limit 截断")
+            out["truncated_note"] = "；".join(note)
+        return out
 
     @mcp.tool()
     async def work_report(card: str, kind: str, need: str | None = None, crosses: str | None = None,

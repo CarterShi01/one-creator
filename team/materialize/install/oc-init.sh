@@ -167,4 +167,4 @@ fi
 
 echo
 echo "== 接入完成:$SLUG =="
-echo "   下一步:在本目录开 claude → /team enable <角色…> 配队 → /work 干活。"
+echo "   下一步:在本目录开 claude → 用 /do 提事,用 /next 看当前轮到你的事。"

@@ -203,8 +203,8 @@ def selftest():
     mh = manifest_for_hand("claude-code", roster, reg)
     if mh["line"] != "hand" or mh["identity"] is not None:
         errs.append("manifest_for_hand:line 应=hand 且 identity=None")
-    if "work" not in mh["resources"]["commands"]:
-        errs.append(f"manifest_for_hand(cc).commands 应含 work:{mh['resources']['commands']}")
+    if "do" not in mh["resources"]["commands"]:
+        errs.append(f"manifest_for_hand(cc).commands 应含 do:{mh['resources']['commands']}")
     if "session-start" not in mh["resources"]["hooks"]:
         errs.append(f"manifest_for_hand(cc).hooks 应含 session-start:{mh['resources']['hooks']}")
     if mh["resources"]["skills"] or mh["resources"]["mcp"]:

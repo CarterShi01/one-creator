@@ -66,11 +66,11 @@ def main():
     PLAN = set(P.PLAN_INTENTS)
     UNDO = set(P.UNDO_INTENTS)
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
-    check("INTENTS = 22(既有 14 + WorkItem 7 + context_read)",
-          len(INT) == 22, str(sorted(INT)))
-    check("HAND_SURFACE = 20", len(HAND) == 20, str(len(HAND)))
+    check("INTENTS = 23(既有 14 + work_changes + WorkItem 7 + context_read)",
+          len(INT) == 23, str(sorted(INT)))
+    check("HAND_SURFACE = 21", len(HAND) == 21, str(len(HAND)))
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept",
-          HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_report",
+          HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list",

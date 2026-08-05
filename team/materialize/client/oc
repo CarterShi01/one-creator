@@ -124,7 +124,7 @@ _remote_apply() {
   _check_pydeps || return 1
   echo "· 应用装备(bundle → 本机原生位)"
   ( cd "$tmp" && OC_BUNDLE_DIR="$tmp" bash "$tmp/apply.sh" )
-  echo "✅ 完成(远端 bundle)。打开 $hand:/team enable 配队,/work 干活。"
+  echo "✅ 完成(远端 bundle)。打开 $hand:用 /do 提事,用 /next 看当前轮到你的事。"
 }
 
 # ── 动词 ─────────────────────────────────────────────────────────────────────────
@@ -143,7 +143,7 @@ cmd_join() {
     slug="${slug:-$(basename "$(pwd)")}"
     mkdir -p .oc && printf '%s\n' "$slug" > .oc/project
     echo "· 锚已建:.oc/project=$slug(hooks/门即认此目录为 OC 项目)"
-    echo "· ⚠ 中央 registry/board 需 founder 在脑侧对 $slug 跑一次 oc join(onboarding.md §4);之后 /work 拉卡才有的放矢"
+    echo "· ⚠ 中央 registry/board 需 founder 在脑侧对 $slug 跑一次 oc join(onboarding.md §4);之后 /next 才能领到对得上的活"
   fi
 }
 

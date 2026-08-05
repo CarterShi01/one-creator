@@ -99,9 +99,11 @@ def main():
     # hand=none 的 cto 不生成
     check("cto(hand=none)不生成 subagent", not os.path.exists(os.path.join(A, "cto.md")))
 
-    # /work 命令
-    check("/work 命令已装", "spawn" in read(os.path.join(home, "commands", "work.md")).lower()
-          or "my_work" in read(os.path.join(home, "commands", "work.md")))
+    # /do + /next 命令
+    check("/do 命令已装", "一次摊开" in read(os.path.join(home, "commands", "do.md"))
+          and "没有 `new` / `plan` / `items` 子命令" in read(os.path.join(home, "commands", "do.md")))
+    check("/next 命令已装", "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
+          and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md")))
     # hooks
     ss = os.path.join(home, "hooks", "oc-session-start.sh")
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))

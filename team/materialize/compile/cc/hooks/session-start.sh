@@ -47,7 +47,7 @@ PY
 )"
 fi
 
-CTX="OC 项目:本会话开始先调 brain-mcp work_next 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『卡住等我裁决的(blocked)』,一句话报给我。然后等我说 /work 或具体指示。"
+CTX="OC 项目:本会话开始先调 brain-mcp work_next 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『卡住等我裁决的(blocked)』,一句话报给我。然后等我说 /next、/do 或具体指示。"
 if [ -n "$DRIFT" ]; then CTX="$DRIFT $CTX"; fi
 
 # 面身份注入(修 2026-07-08 实测 bug:座舱会话自认打工手,team_commit 明明在 wire 上却不试)——
@@ -112,6 +112,6 @@ print(json.dumps({"hookSpecificOutput": {
 PY
 )"
 if [ -z "$OUT" ]; then
-  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC 项目:开场先 work_next 列等我处理的卡 + 卡住等裁决的(blocked),报我;等我 /work。" } }'
+  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC 项目:开场先 work_next 列等我处理的卡 + 卡住等裁决的(blocked),报我;等我 /next、/do 或具体指示。" } }'
 fi
 printf '%s\n' "$OUT"

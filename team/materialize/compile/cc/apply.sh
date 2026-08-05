@@ -53,8 +53,8 @@ LIBDIR = os.path.join(HOME, "agents-library")
 ACTIVEDIR = os.path.join(HOME, "agents")
 
 # 纯 spec preamble(ADR 0038):profile 文件 = 干净角色 spec,**无"卡"字样**。card 收窄壳
-# (本卡 scope / 不碰 board / suggest-not-create)由 /work 在 spawn 时临场注入;风险审批门已于 2026-07-28 整体拆除
-# (driver SOUL / CLAUDE.md),不在每个 profile 里兜。这样同一 spec 服务【本地委派】与【/work 跑卡】两途。
+# (本卡 scope / 不碰 board / suggest-not-create)由 /do 在 spawn 时临场注入;风险审批门已于 2026-07-28 整体拆除
+# (driver SOUL / CLAUDE.md),不在每个 profile 里兜。这样同一 spec 服务【本地委派】与【/do 跑卡】两途。
 PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,用你被授予的工具完成,"
             "返回简明结果(做了什么 + 是否满足验收)。职责与边界见下。")
 
@@ -118,8 +118,9 @@ if _emit.emit_strategy("claude-code", "command") == "native":
         _src = os.path.join(_cmddir, f"{_r['name']}.md")
         if os.path.isfile(_src):
             shutil.copyfile(_src, os.path.join(HOME, "commands", f"{_r['name']}.md"))
-# 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令(#4 /track 并入 /team;reflux→learn 改名)。只删点名的。
-for _dep in ("track.md", "reflux.md"):
+# 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令。只删点名的:
+# /track 并入协作面;reflux→learn 改名;work/team → do/next 改名。
+for _dep in ("track.md", "reflux.md", "work.md", "team.md"):
     _dp = os.path.join(HOME, "commands", _dep)
     if os.path.isfile(_dp):
         os.remove(_dp)
@@ -207,7 +208,7 @@ with open(os.path.join(_ocdir, "harness-version"), "w", encoding="utf-8") as f:
 
 print(f"# ADR 0013 projector cc --apply → {HOME}  (active project: {active_slug or '<none>'})")
 print(f"# agents 生成 {len(made)} 个:" + ", ".join(f"{n}({c})" for n, c, _ in made))
-print(f"# /work、hooks({', '.join(installed_hooks)})、settings.json hooks 已装/合并。")
+print(f"# /do /next、hooks({', '.join(installed_hooks)})、settings.json hooks 已装/合并。")
 print("# ⬇ brain-mcp 手面:下面自动幂等注册(用户级常驻 → plain claude 即可用 OC)。")
 PY
 

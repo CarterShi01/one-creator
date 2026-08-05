@@ -1,6 +1,6 @@
 # team/bridge/cc — OC 对 Claude Code 这个执行器(harness)的「工作模式」声明层
 
-> **一句话**:CC 端要长成 OC 想要的样子(per-卡收窄的 subagent + `/work` 一键拉卡 + 自动回写 + 接 brain-mcp 手面),
+> **一句话**:CC 端要长成 OC 想要的样子(单入口 `/do` 提事 + `/next` 收轮到你的事 + 自动回写 + 接 brain-mcp 手面),
 > 这些**不在 CC 本地手写**——按 one-creator 定位(ADR 0005/0007:声明全在大脑 OC),**声明在这里**,projector **一条命令**物化进 CC。
 >
 > 决策见 **ADR 0013**(subagent=per-卡收窄单元 + 操作路径 + 计费边界)、**ADR 0007**(声明→发现→物化三层)、**ADR 0012**(owns/does_not)。
@@ -21,7 +21,8 @@ team/bridge/cc/
 ├── oc-init.sh                # ★一条命令初始化(tailnet 自检→条件 pull→cc --apply→brain-mcp 座舱自动注册→可选 Windows 手→登录提示)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
 ├── commands/
-│   └── work.md               # /work slash 命令(work_next→按 assignee spawn @<role>→并行→work_signal 回写)
+│   ├── do.md                 # /do slash 命令(提一件事→一次摊开建活/拆图/配队→确认后同步后台)
+│   └── next.md               # /next slash 命令(先对账→再给出当前轮到你的卡/升级/验收)
 ├── hooks.yaml                # ★CC hooks 声明注册表(config-as-code):声明挂哪些 hook;projector 全读
 └── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
     ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
@@ -42,11 +43,11 @@ team/bridge/project.sh cc --apply
 ```
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
 1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。
-2. **commands**:`commands/work.md` → `~/.claude/commands/work.md`(于是有 `/work`)。
+2. **commands**:`commands/do.md` / `commands/next.md` → `~/.claude/commands/`(于是有 `/do` `/next`)。
 3. **hooks**:读 `hooks.yaml` 注册表 → 把每条声明的 hook 复制为 `~/.claude/hooks/oc-<name>.sh` 并幂等**合并**进 `~/.claude/settings.json`(声明驱动,加 hook 零代码改动)。
 4. **brain-mcp 手面**:注册 `claude mcp add --scope user brain-mcp …`(默认 hand persona,ADR 0011 失明)。
 
-→ 之后任意 `cd <project> && claude`:自动带 `/work`、角色 subagent、surface/回写 hook、连 brain-mcp 手面。
+→ 之后任意 `cd <project> && claude`:自动带 `/do` `/next`、角色 subagent、surface/回写 hook、连 brain-mcp 手面。
 
 ## 跨机部署:CC 不在 OC 同机(如另开一台 Mac)
 
@@ -102,7 +103,7 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 **对齐护栏(已落地,手侧 brain-mcp,零侵入 vendor)**:`project.py resolve()` 在 **roots 自动识别**出 slug 后,若 Hermes 里**没有**这个 board → **不静默建库,返回响亮 error** 列出现有 board,提示用 `.oc-project` / 显式 `project=` 对齐(`kanban_tools.board_known/known_boards` 查存在性,best-effort:测不了则放行不误伤离线)。**显式 `project=` 视为用户断言意图(允许首次创建),不拦。** 验证:`brain-mcp/selftest_project.py`(25/25,含 4 条 guard 用例)。
 - ⏭ **可选(B,改 vendor webui,以后)**:webui 建 board 时默认 slug 由 workspace 目录身份派生 → 人选名与手派生名**天生相等**,连"记得同名"的纪律都省。代价=动 vendor(英文注释)。当前 A(契约+护栏)已足够,B 留作优化。
 
-> 还有一道前置要求(另记、梳理 team 时落实):**每张卡必须带 `role/assignee`**(=roster 角色名),`/work` 才能自动 spawn 对应最小权限 subagent。
+> 还有一道前置要求(另记、梳理 team 时落实):**每张卡必须带 `role/assignee`**(=roster 角色名),`/next` 才能自动 spawn 对应最小权限 subagent。
 
 ### #2 版本戳 + 漂移自检,杜绝「Mac 声明陈旧」
 多机最常见坑:你在 Ubuntu 改了 roster,Mac 还按旧角色/旧工具跑。机制:
@@ -117,7 +118,7 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 ## 现状 / 待落地
 - ✅ 本目录 = 声明 + 命令/hook 模板 + `tool-policy.yaml`(role→CC tools 最小授权)。
 - ✅ **`project.sh cc --apply` 已实现**:生成 `agents/<role>.md`(tools 从 tool-policy 最小授权、skills/mcp 从 roster;
-  只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 `/work` + hooks + 合并 settings(幂等)+ 打印
+  只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 `/do` `/next` + hooks + 合并 settings(幂等)+ 打印
   brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
 - ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`oc-init.sh` 一键上新机;**#1** board 按 repo 身份寻址
   (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `oc/harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。

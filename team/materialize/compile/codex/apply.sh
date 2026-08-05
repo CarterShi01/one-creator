@@ -164,6 +164,10 @@ if _emit.emit_strategy("codex", "command") == "degrade" and os.path.isdir(cmd_di
         open(os.path.join(cmd_out, f"{_nm}.md"), "w", encoding="utf-8").write(txt)
         cmd_lines.append(f"- **/{_nm}**:{_r.get('description', '')}"
                          f"(无 slash;有此意图时读 `$CODEX_HOME/oc-commands/{_nm}.md` 照其步骤做)")
+    for _dep in ("work.md", "team.md"):
+        _dp = os.path.join(cmd_out, _dep)
+        if os.path.isfile(_dp):
+            os.remove(_dp)
 if cmd_lines:
     lines += ["", "## 命令(Codex 无 slash → 提这意图时照对应 spec 做;spec 已随附 oc-commands/,离线可读)"] + cmd_lines
 
@@ -175,11 +179,11 @@ if _enabled:
     for name in _enabled:
         lines.append(f"- **{name}** — {_by_name[name]['description']}")
 else:
-    lines.append("-(空:本项目 squad 未配置 = 就当没 team;`/team enable <角色>` 后重 apply 才出现)")
+    lines.append("-(空:本项目 squad 未配置 = 就当没 team;先启用需要的角色,再重 apply 才出现)")
 lines += [
     "",
     "## 你的 brain-mcp 工具面(经 MCP 注入;= 你能调的意图工具)",
-    "thin/worker 面(:8930):work_next/work_context/work_signal/work_alive/work_report · "
+    "thin/worker 面(:8930):work_next/work_context/work_signal/work_alive/work_changes/work_report · "
     "learn_deposit · recall_memory/recall_notebook/recall_board(仅本人卡)。整板视野/规划/写原语**够不到**(ADR 0011 手失明)。",
     "",
 ]

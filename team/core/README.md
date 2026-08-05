@@ -11,7 +11,7 @@
 | `roles/<role>.md` | 本体 | **角色灵魂**:每个角色的系统提示(roster 指向它)|
 | `resources.yaml`(+ `resources.schema.json`) | 索引 | **能力清单**:skill/mcp/cc-plugin/command/hook,定义一次被引用 |
 | `skills/<name>.md` | 本体 | **自建技能体**:OC 手写的 SKILL.md(resources 指向它;外部 skill 装时拉,不在此)|
-| `commands/<name>.md` | 本体 | **控制面命令体**:`/work //team //learn //brain` 的可移植 prompt(`kind:command`,flat-artifact-kinds)|
+| `commands/<name>.md` | 本体 | **控制面命令体**:`/do` `/next` `/learn` `/brain` 的可移植 prompt(`kind:command`,flat-artifact-kinds)|
 
 > **索引 + 本体都在这** = core 是团队唯一真相源。但**不是所有 kind 都有本体**——取决于物化是"内容搬运"还是"指针握手"(见 team-core-protocol §3.4.2):
 > - **有本体(内容搬运)**:skill → `skills/`、command → `commands/`(OC 持本体 copy 进手)。

@@ -4,6 +4,9 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
 # surfaces 退役(flat-artifact-kinds):投哪些手 = resources.yaml hand label + capability-matrix。不进 Hermes(动词在 Hermes 是原生,见 README)。plan 段任何手可跑(ADR 0089:team_commit 已进手面)。
 ---
 
+> **已退役(ADR 0093, 2026-08-05):** `/work` 不再是用户面命令,也不会再被物化到任何手。
+> 新的权威入口是 [`/do`](./do.md) 与 [`/next`](./next.md)。本文件只作历史存档,**不要按这里继续实现或教学**。
+
 # /work — OC 工作模式(活的事)
 
 `/work` 是「**活的事**」的域前门(队伍的事归 `/team`)。它管**两层**,别混:
