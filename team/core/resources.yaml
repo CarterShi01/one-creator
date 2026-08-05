@@ -886,7 +886,7 @@ resources:
   metadata: {nature: plumbing}
 - name: equip-init
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集→/equip 装(capability-projection Phase D)"
+  description: "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集,并进 /do 同一条预演里确认(capability-projection Phase D)"
   hook: {intent: session-start, file: equip-init.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: equip-suggest

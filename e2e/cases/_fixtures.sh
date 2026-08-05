@@ -60,7 +60,10 @@ snap_paths() {
 unsnap_paths() {
   local bak="$1"; local p
   for p in $2; do
-    rm -rf "$REPO_DIR/$p"
+    if ! rm -rf "$REPO_DIR/$p" 2>/dev/null; then
+      warn "snapshot restore skipped for $p: cannot remove current path"
+      continue
+    fi
     [ -e "$bak/$p" ] && { mkdir -p "$(dirname "$REPO_DIR/$p")"; cp -a "$bak/$p" "$REPO_DIR/$p" 2>/dev/null; }
   done
   rm -rf "$bak"

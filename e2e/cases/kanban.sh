@@ -114,17 +114,36 @@ tc_KB12() {
 
 CASE KB13 kanban auto "run-id guard: stale run_id → work_alive=false（被取代,ADR-0010）"
 tc_KB13() {
-  # 取一张 bridge-held(running)卡 + 真实 run_id。run-id 守卫=手侧 work_alive 半边(ADR-0010):
+  # 自己 seed 一张 bridge-held(running)卡 + 真实 run_id。不能依赖环境里已有的 awaiting 卡:
+  # full e2e 会遇到陈年/已取消/已 superseded 的卡,真 run_id 也可能 alive=false。
+  local running; running="$(mcp_orch recall_board "{\"view\":\"list\",\"project\":\"$PROJECT\",\"status\":\"running\"}" 2>&1 | jval "len(d.get('cards', d.get('tasks', [])))")"
+  if [ "${running:-0}" -ge 2 ] 2>/dev/null; then case_skip "running 占满 max_in_progress=2 槽,先清陈年卡"; return; fi
+  local out; out="$(mcp_orch team_commit "{\"project\":\"$PROJECT\",\"goal\":\"e2e KB13 run-id guard\",\"subtasks\":[{\"title\":\"KB13 run-id guard probe\",\"assignee\":\"dev\"}]}" 2>&1)"
+  if printf '%s' "$out" | grep -q '"refused"'; then case_fail "refused(部署落后 master)"; return; fi
+  local cid bd allids
+  cid="$(printf '%s' "$out" | jval "(d.get('staged') or [{}])[0].get('id','')")"
+  bd="$(printf '%s' "$out" | jval "d.get('board') or ''")"
+  allids="$(printf '%s' "$out" | jval "' '.join(filter(None,[d.get('root_id'), d.get('triage_id')]+[c.get('id','') for c in (d.get('staged') or [])]))")"
+  [ -n "$bd" ] || bd="$BOARD"
+  [ -n "$cid" ] || { case_fail "team_commit 未落卡"; return; }
+  sleep 70
+
   # 错的 run_id → alive=false(superseded,停手);真 run_id → alive=true。守卫在 bridge 侧,
   # 故用 work_alive 直接验,不靠 work_signal 返回值(work_signal 记录信号即 ok,由 bridge 按 run_id 过滤)。
-  local wn cid rid; wn="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" 2>&1)"
-  cid="$(printf '%s' "$wn" | jval "(d.get('awaiting') or [{}])[0].get('id','')")"
-  rid="$(printf '%s' "$wn" | jval "(d.get('awaiting') or [{}])[0].get('run_id','')")"
-  [ -n "$cid" ] && [ -n "$rid" ] || { case_skip "no bridge-held card with run_id (dispatch a card first)"; return; }
+  local wn rid; wn="$(mcp_orch work_next "{\"project\":\"$PROJECT\"}" 2>&1)"
+  rid="$(printf '%s' "$wn" | python3 -c "import sys,json
+try:
+ d=json.load(sys.stdin); cs=(d.get('cards',d.get('awaiting',d.get('tasks',[]))) or []) + (d.get('leased',[]) or [])
+ print(next((str(c.get('run_id')) for c in cs if c.get('id')=='$cid'), ''))
+except Exception: pass" 2>/dev/null)"
+  [ -n "$rid" ] && [ "$rid" != "None" ] || {
+    local id; for id in $allids; do mcp_orch kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$bd\"}" >/dev/null 2>&1; done
+    case_fail "bridge 未持卡/work_next 无 run_id(卡状态:$(mcp_orch work_context "{\"task_id\":\"$cid\",\"board\":\"$bd\"}" | jval "d.get('status','?')"))"; return; }
   local bad=$(( rid + 99999 ))
   local sa ra
-  sa="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$bad,\"project\":\"$PROJECT\"}" 2>&1 | jval "d.get('alive')")"
-  ra="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$rid,\"project\":\"$PROJECT\"}" 2>&1 | jval "d.get('alive')")"
+  sa="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$bad,\"board\":\"$bd\"}" 2>&1 | jval "d.get('alive')")"
+  ra="$(mcp_orch work_alive "{\"task_id\":\"$cid\",\"run_id\":$rid,\"board\":\"$bd\"}" 2>&1 | jval "d.get('alive')")"
+  local id; for id in $allids; do mcp_orch kanban_cancel "{\"task_id\":\"$id\",\"board\":\"$bd\"}" >/dev/null 2>&1; done
   if [ "$sa" = "False" ] && [ "$ra" = "True" ]; then
     case_pass "run-id 守卫:错 run_id($bad)→alive=false;真 run_id($rid)→alive=true (ADR-0010)"
   else case_fail "run-id 守卫异常:stale.alive=$sa(应 False) real.alive=$ra(应 True)"; fi

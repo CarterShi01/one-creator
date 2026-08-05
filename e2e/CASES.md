@@ -57,7 +57,7 @@
 | **CC03** | auto | **ADR 0091**：单一端点暴露**全量**工具面（≥60 件，且执行/议事/整板读同时在场）| 面没有被重新切开 |
 | **CC04** | auto | `work_report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
 | **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
-| **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + /work 命令）| 上手文档是否到位 |
+| **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + `/do`/`/next` 命令）| 上手文档是否到位 |
 | **CC07** | live | **头号用例**：claude -p mock 扮演"收到飞书来完成等待卡的人"（work_next→干活→work_signal done）| 人机 mock 是否真能替代手工 CC |
 | ~~CC08~~ | — | 退役 2026-06-15：测 7 硬门执行端拦截，HITL 治理已整体移除（§9.2） | — |
 | **CC10** | brain1 | `team_roster(question=...)` 回答"谁来做"（只读决策情报，7 硬门已移除）| 不开 webui 也能问脑 |
@@ -119,7 +119,7 @@
 | **NB02** | auto | recall_notebook(path) 读到内容(参数契约) | 笔记读取 |
 | **RF01** | auto | learn_deposit 写可移植项目记忆(ADR 0021) | 学习回流 |
 | **RF02** | auto | reflux v2:reflux_replay 工具已删(不再绕 :8642)| off-track 修复回归门 |
-| **LN01** | auto | Line A:learn-skill 写资源中心(team/skills + resources.yaml 绑定) | 学习·人工策展 |
+| **LN01** | auto | Line A:`/learn` 先产 team_resource_draft;底层 learn-skill 逐条 ack 后写资源中心(team/skills + resources.yaml 绑定) | 学习·人工策展 |
 | **LN02** | auto | Line B:oc-gate 广播模式(任何 OC 项目即提醒,日常非卡也上报) | 学习·自动 |
 | **LN03** | auto | 搬运:promote-learned 候选区→资源中心 + 删候选副本 | 学习·搬运 |
 | **LN04** | auto | 通用性:codex adapter 把 Line A(/learn)+ Line B(回流)投进 AGENTS.md | 学习·平台通用 |
@@ -152,7 +152,7 @@
 | **EQ05** | auto | `--apply`:ruler 在场 dry-run / 缺位 guard 降级(都不崩) | 不锁死降级路径 |
 | **EQ06** | brain1 | `equip.py` 为任务从本 scope 推最小 skill/tool 子集 | 推荐 JIT 引擎 |
 | **EQ08** | auto | 装备 hook(equip-init)注入合法 SessionStart additionalContext | 自动推荐 hook |
-| **EQ09** | auto | `/team equip` 命令 + equip hooks 已声明注册(as-code) | 命令/hook 落地 |
+| **EQ09** | auto | 装备推荐折进 `/do` 同一条预演 + equip hooks 已声明注册(as-code),无 `/team equip` 命令树 | 命令/hook 落地 |
 | **EQ10** | auto | 组织树子树作用域 `scope_resources(division ~ <node>)`:选节点+子孙、跨树隔离、多层继承、防前缀误伤 | 按组织树加载资源(多层) |
 | **EQ11** | auto | 路由 scope 物化:`routes` selector → gen-profiles 写 `kanban.routing_scope`(去自己);无声明=inert | 喂 hermes-patch 0002 路由收窄 |
 | **EQ12** | auto | 统一资源注册表 resources.yaml 单一真相源 + 派生访问器保真 + 3 legacy 文件已删 | 资源注册表合一 |

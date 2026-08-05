@@ -84,22 +84,25 @@ except Exception: print('0')" 2>/dev/null)"
   else case_fail "equip-init 注入非法/空: $(printf '%s' "$out" | head -c 120)"; fi
 }
 
-CASE EQ09 equip auto "/team equip 子命令 + equip hooks 已声明注册(as-code)"
+CASE EQ09 equip auto "装备推荐已折进 /do 流程 + equip hooks 已声明注册(as-code)"
 tc_EQ09() {
-  # flat-artifact-kinds(ed9fd3e):command 迁 core/commands/;hook 升一等 kind 迁 resources.yaml(render/hooks.yaml 退役)。
+  # command-surface v2(ADR 0093):用户不再背 /team equip 子命令;装备推荐折进 /do 的同一条预演。
   local miss=""
-  local cmd="$REPO_DIR/team/core/commands/team.md"
+  local do_cmd="$REPO_DIR/team/core/commands/do.md"
+  local brain_cmd="$REPO_DIR/team/core/commands/brain.md"
   local res="$REPO_DIR/team/core/resources.yaml"
-  [ -f "$cmd" ] || miss="$miss core/commands/team.md"
-  # team.md 必须含 equip 段(/team equip 已并入 §B 咨询面 = 「装备推荐」)
-  grep -qiE 'team equip|装备推荐|### E\.|### .* equip' "$cmd" 2>/dev/null \
-    || miss="$miss team.md:equip-section"
+  [ -f "$do_cmd" ] || miss="$miss core/commands/do.md"
+  [ -f "$brain_cmd" ] || miss="$miss core/commands/brain.md"
+  grep -qiE '装备|能力' "$do_cmd" 2>/dev/null || miss="$miss do.md:equip-folded"
+  grep -qiE '不要.*子命令|同一条流程|不再要求用户背子命令' "$brain_cmd" 2>/dev/null \
+    || miss="$miss brain.md:equip-guidance"
   # equip hooks 现为一等 kind:hook,登记在 resources.yaml(非旧 render/hooks.yaml)
-  grep -A1 "name: equip-init" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-init(kind:hook)"
-  grep -A1 "name: equip-suggest" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-suggest(kind:hook)"
-  # 顶层 /equip 已并入 /team equip:不应再有 commands/equip.md
+  grep -A2 "name: equip-init" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-init(kind:hook)"
+  grep -A2 "name: equip-suggest" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-suggest(kind:hook)"
+  # 顶层 /equip 与 /team equip 都不应作为用户命令面继续存在。
   [ ! -f "$REPO_DIR/team/core/commands/equip.md" ] || miss="$miss core/commands/equip.md-未删"
-  [ -z "$miss" ] && case_pass "/team equip + equip hooks 已注册(顶层 /equip 已并入,hook 升一等 kind)" || case_fail "缺/错:$miss"
+  [ ! -f "$REPO_DIR/team/core/commands/team.md" ] || miss="$miss core/commands/team.md-未退役"
+  [ -z "$miss" ] && case_pass "装备推荐折进 /do;equip hooks 已注册;无 /team equip 命令树" || case_fail "缺/错:$miss"
 }
 
 CASE EQ10 equip auto "组织树子树作用域:scope_resources(division ~ <node>) 选节点+子孙、跨树隔离、多层继承(ADR 0034 多层)"
@@ -263,7 +266,9 @@ tc_EQ17() {
 
 CASE EQ18 equip auto "资源治理:checkup resource_health(孤儿/缺描述/重复/膨胀)随审计零-LLM 跑"
 tc_EQ18() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/checkup.py --no-run 2>&1 )"
+  local G; G="$(mktemp -d)"
+  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/team-ops/checkup.py --no-run 2>&1 )"
+  rm -rf "$G"
   if printf '%s' "$out" | grep -q "资源治理" && printf '%s' "$out" | grep -qE "资源注册表健康|孤儿|缺 does"; then
     case_pass "checkup 资源治理跑出(底座对称:resource 与 role 同族治理)"
   else case_fail "checkup 资源治理缺失: $(printf '%s' "$out" | tail -c 160)"; fi

@@ -1,24 +1,48 @@
 # learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/learning-lines.md:
-#   Line A(/learn 写资源中心)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
+#   Line A(/learn → team_resource_draft)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
 
-CASE LN01 learn auto "Line A:learn-skill 把成型 skill 写进资源中心(team/core/skills/<name>.md + resources.yaml 绑定)"
+CASE LN01 learn auto "Line A:/learn 先产 team_resource_draft;底层 learn-skill 仍需逐条 ack 才写资源中心"
 tc_LN01() {
-  local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills"
+  local T; T="$(mktemp -d)"; mkdir -p "$T/core/skills" "$T/hh"
   printf 'resources:\n- name: existing\n  kind: skill\n  labels:\n    hand: "*"\n    project: "*"\n    division: engineering\n  does: x\n' > "$T/core/resources.yaml"
   printf '# body\n\n做 X 前先做 Y\n' > "$T/draft.md"
   local out; out="$(OC_USAGE_LEDGER="$T/usage.jsonl" python3 "$REPO_DIR/brain-mcp/bridge/sourcing/learn-skill.py" --name ln01-skill \
-      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" --ack ln01-skill 2>&1)"
+      --content-file "$T/draft.md" --desc "测试约定" --division engineering --from session --team-dir "$T" \
+      --ack ln01-skill --ack-quote "确认升级 ln01-skill" 2>&1)"
+  local draft; draft="$(OC_HERMES_HOME="$T/hh" python3 - <<'PY' 2>&1
+import json, sys
+sys.path.insert(0, "brain-mcp")
+import _paths  # noqa: F401
+import team_drafts
+created = team_drafts.create_draft(
+    "skill_candidate",
+    "LN01 draft",
+    "e2e validates /learn draft-first path",
+    effect="approval applies a curated skill",
+    name="ln01-draft-skill",
+    skill_content="# body\n\n先做 Y 再做 X\n",
+    hand="*",
+    project_scope="*",
+    division="engineering",
+    source="e2e",
+)
+listed = team_drafts.list_drafts()
+ok = created.get("ok") and any(d.get("draft_id") == created["draft"]["draft_id"] for d in listed.get("drafts", []))
+print(json.dumps({"ok": bool(ok), "draft_id": (created.get("draft") or {}).get("draft_id")}, ensure_ascii=False))
+PY
+)"
   local ok=0
   if printf '%s' "$out" | grep -qE '"ok": *true' && [ -f "$T/core/skills/ln01-skill.md" ] \
      && grep -q "name: ln01-skill" "$T/core/skills/ln01-skill.md" \
      && grep -q "from: session" "$T/core/skills/ln01-skill.md" \
      && grep -q "^- name: ln01-skill" "$T/core/resources.yaml" \
      && grep -q '"kind": "skill_promoted"' "$T/usage.jsonl" 2>/dev/null \
-     && grep -q '"outcome": "session"' "$T/usage.jsonl" 2>/dev/null; then ok=1; fi   # 漏斗④(ADR 0056)
+     && grep -q '"outcome": "session"' "$T/usage.jsonl" 2>/dev/null \
+     && printf '%s' "$draft" | grep -qE '"ok": *true'; then ok=1; fi   # 漏斗④(ADR 0056)
   rm -rf "$T"
-  [ "$ok" = 1 ] && case_pass "Line A 落资源中心 + from:session + 漏斗事件 skill_promoted(outcome=session)入账" \
-    || case_fail "Line A 写盘/漏斗异常:$(printf '%s' "$out" | tail -c 140)"
+  [ "$ok" = 1 ] && case_pass "Line A draft-first 队列可见;底层 learn-skill 带逐条 ack 后可落资源中心并入账" \
+    || case_fail "Line A draft/write 漏斗异常:$(printf '%s' "$out $draft" | tail -c 220)"
 }
 
 CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"

@@ -60,12 +60,13 @@ tc_CC05() {
   else case_skip "no OC hooks found in ~/.claude (may live in live-home profile)"; fi
 }
 
-CASE CC06 cc-collab auto "CC discipline artifacts exist (inner/outer-loop contract + /work command)"
+CASE CC06 cc-collab auto "CC discipline artifacts exist (inner/outer-loop contract + /do,/next commands)"
 tc_CC06() {
   local ok=1
   [ -f "$REPO_DIR/docs/inner-outer-loop-contract.md" ] || ok=0
-  { [ -f "$HOME/.claude/commands/work.md" ] || [ -f "$REPO_DIR/team/core/commands/work.md" ]; } || ok=0
-  [ "$ok" = 1 ] && case_pass "contract doc + /work command present" || case_fail "missing CC discipline artifacts"
+  [ -f "$REPO_DIR/team/core/commands/do.md" ] || ok=0
+  [ -f "$REPO_DIR/team/core/commands/next.md" ] || ok=0
+  [ "$ok" = 1 ] && case_pass "contract doc + /do,/next command specs present" || case_fail "missing CC discipline artifacts"
 }
 
 CASE CC07 cc-collab live "HEADLINE: claude -p mocks the human who finishes a waiting card (work_next -> work_context -> work_signal done)"

@@ -51,12 +51,13 @@ tc_TM04() {
 
 CASE TM05 team-mgmt auto "gen-profiles.py regenerates native profiles deterministically (.gen)"
 tc_TM05() {
-  # NON-mutating: snapshot the generated artifacts, run, assert, then restore.
-  local PATHS="team/.gen"; local bak; bak="$(snap_paths "$PATHS")"
-  ( cd "$REPO_DIR" && python3 team/materialize/compile/hermes/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
+  # NON-mutating: generate into an isolated .gen root. The real team/.gen may be
+  # root-owned on deployed hosts, and e2e must not mutate it just to test the renderer.
+  local G; G="$(mktemp -d)"
+  ( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/materialize/compile/hermes/gen-profiles.py ) >/tmp/e2e_genp_$RUN_ID.log 2>&1
   local rc=$?
-  local n; n="$(ls -d "$REPO_DIR"/team/.gen/profiles/*/ 2>/dev/null | wc -l | tr -d ' ')"
-  unsnap_paths "$bak" "$PATHS"
+  local n; n="$(ls -d "$G"/profiles/*/ 2>/dev/null | wc -l | tr -d ' ')"
+  rm -rf "$G"
   if [ "$rc" = 0 ] && [ "${n:-0}" -ge 20 ]; then case_pass "gen-profiles ok ($n profiles; artifacts restored)"
   else case_skip "gen-profiles rc=$rc profiles=$n (see /tmp/e2e_genp_$RUN_ID.log)"; fi
 }
@@ -66,8 +67,10 @@ tc_TM05() {
 
 CASE TM08 team-mgmt auto "checkup.py --no-run audits descriptions (team-health, zero-LLM)"
 tc_TM08() {
-  local out; out="$( cd "$REPO_DIR" && python3 team/team-ops/checkup.py --no-run 2>&1 )"
+  local G; G="$(mktemp -d)"
+  local out; out="$( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/team-ops/checkup.py --no-run 2>&1 )"
   local rc=$?
+  rm -rf "$G"
   if [ "$rc" = 0 ]; then case_pass "checkup audit ran (no-run/zero-LLM)"
   else case_skip "checkup rc=$rc: $(printf '%s' "$out" | tail -c 120)"; fi
 }

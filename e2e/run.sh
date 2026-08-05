@@ -115,7 +115,7 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   info "audit: runnable=$(echo "$declared"|grep -c .) cataloged=$(echo "$in_md"|grep -c .)"
   local id
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done
-  for id in $in_md;   do printf '%s\n' "${CASES_ORDER[@]}" | grep -qx "$id" || { err "audit: $id in CASES.md but NO tc_$id"; rc=1; }; done
+  for id in $in_md;   do grep -qx "$id" <<<"$declared" || { err "audit: $id in CASES.md but NO tc_$id"; rc=1; }; done
   [ "$rc" = 0 ] && ok "audit: catalog ↔ harness in sync" || err "audit: DRIFT (fix before commit)"
   return $rc
 }

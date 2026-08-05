@@ -32,8 +32,9 @@ for _s in ("model", "compile", "state"):
 import roster_resolver as rres
 import manifest as mf   # ADR 0036:统一 Manifest IR(profile 线生产者)
 
-GEN = os.path.join(TEAM, ".gen", "profiles")
-CARDS = os.path.join(TEAM, ".gen", "agent-cards")
+GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or os.path.join(TEAM, ".gen")
+GEN = os.path.join(GEN_ROOT, "profiles")
+CARDS = os.path.join(GEN_ROOT, "agent-cards")
 
 DIST_TMPL = {
     "version": "0.1.0",

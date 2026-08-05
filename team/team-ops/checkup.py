@@ -25,7 +25,8 @@ TEAM = os.path.dirname(HERE)
 sys.path.insert(0, TEAM)   # ADR 0055:走 materialize 公共门,不深捅内部(消除下方 ×4 重复 insert)
 from materialize import api  # noqa: E402
 ROUTING = os.path.join(HERE, "routing")
-GEN = os.path.join(TEAM, ".gen", "profiles")
+GEN_ROOT = os.environ.get("OC_TEAM_GEN_DIR") or os.path.join(TEAM, ".gen")
+GEN = os.path.join(GEN_ROOT, "profiles")
 RESULT = os.path.join(ROUTING, "score_native_result.json")
 THIN = 28  # 执行型 leaf 角色 description 短于此 = 薄(启发式,Phase-0 补充信号)
 
