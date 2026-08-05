@@ -8,6 +8,7 @@ import type { WorkItemCreateRequest, WorkItemCreateResponse } from "../../contra
 import type {
   BoardActionRequest,
   BoardActionResult,
+  BoardCardBrief,
   BoardCardDetail,
 } from "../../contract/board";
 import type {
@@ -165,10 +166,40 @@ export function fetchCockpit(refresh = false): Promise<CockpitSnapshot> {
   return call<CockpitSnapshot>(`/api/cockpit${refresh ? "?refresh=1" : ""}`);
 }
 
-export function fetchBoardCard(board: string, cardId: string): Promise<BoardCardDetail> {
-  return call<BoardCardDetail>(
-    `/api/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`,
-  );
+export async function fetchBoardCard(board: string, cardId: string): Promise<BoardCardDetail> {
+  const path = `/api/board/card/${encodeURIComponent(cardId)}?board=${encodeURIComponent(board)}`;
+  if (OFFLINE) {
+    const mocked = await fetch(path, { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() as Promise<BoardCardDetail> : null))
+      .catch(() => null);
+    if (mocked) return mocked;
+    return offlineBoardCardDetail(board, cardId);
+  }
+  return call<BoardCardDetail>(path);
+}
+
+async function offlineBoardCardDetail(board: string, cardId: string): Promise<BoardCardDetail> {
+  const { fixture } = await import("./fixture");
+  const candidates: BoardCardBrief[] = [];
+  for (const item of fixture.boards_detail ?? []) {
+    candidates.push(...(Object.values(item.columns).flat() as BoardCardBrief[]));
+  }
+  for (const item of fixture.board_graphs ?? []) candidates.push(...item.cards);
+
+  const card = candidates.find((item) => item.id === cardId);
+  if (!card) throw new ApiError(404, "not_found", { board, cardId });
+  return {
+    id: card.id,
+    title: card.title,
+    assignee: card.assignee,
+    status: card.status,
+    run_id: card.run_id,
+    body: "离线 fixture 只保存 metadata；这里用可读占位正文验证抽屉交互。",
+    result: null,
+    parents: [],
+    comments: [],
+    attachments: [],
+  };
 }
 
 export function applyBoardAction(request: BoardActionRequest): Promise<BoardActionResult> {

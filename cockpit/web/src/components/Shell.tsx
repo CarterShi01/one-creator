@@ -194,7 +194,8 @@ export function Shell({
   // Shell 不卸载,不显式清就会在切回来时凭空弹窗(抽屉是 aria-modal,
   // 开着的时候连左栏都点不动,所以人唯一的出路是浏览器后退 —— 那条路必须干净)。
   useEffect(() => {
-    setBoardCard(null);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("v") !== "runs" || params.get("bv") !== "board") setBoardCard(null);
   }, [active, boardViewParam]);
 
   if (status === "loading") return <ShellSkeleton />;

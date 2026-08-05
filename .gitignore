@@ -46,6 +46,7 @@ __pycache__/
 /team/.gen/agent-cards/
 /team/.gen/surfaces/
 /team/.gen/ruler/
+/team/.gen/portal.json
 # ADR 0055: 分发 bundle 制品(build_bundle.py 每次重建;tar.gz 不进 git)
 /team/.gen/bundles/
 
