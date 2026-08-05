@@ -22,7 +22,10 @@ if [ -f "$STAMP" ]; then
 fi
 echo "$now" > "$STAMP" 2>/dev/null || true
 
-CTX="OC 装备面提醒:若当前需求需要你这只手【还没有】的 skill/tool,别硬撑——先 \`equip.py <project> <role|-> \"<需求>\"\` 从本 scope 候选推最小子集,并把它并入当前 `/do` 或 `/next` 的同一条流程里处理。已够用就忽略本提醒。不铺平、不静默装。"
+CTX="$(cat <<'EOF'
+OC 装备面提醒:若当前需求需要你这只手【还没有】的 skill/tool,别硬撑——先 `equip.py <project> <role|-> "<需求>"` 从本 scope 候选推最小子集,并把它并入当前 `/do` 或 `/next` 的同一条流程里处理。已够用就忽略本提醒。不铺平、不静默装。
+EOF
+)"
 
 OUT="$(python3 - "$CTX" <<'PY' 2>/dev/null
 import json, sys

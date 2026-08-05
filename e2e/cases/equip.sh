@@ -72,16 +72,26 @@ tc_EQ06() {
   else case_skip "equip 不可用(proxy?): $(printf '%s' "$out" | head -c 140)"; fi
 }
 
-CASE EQ08 equip auto "装备 hook(equip-init)注入合法 SessionStart additionalContext"
+CASE EQ08 equip auto "装备 hooks(equip-init/equip-suggest)注入合法 additionalContext"
 tc_EQ08() {
-  local out; out="$( cd "$REPO_DIR" && OC_SESSION=1 bash team/materialize/compile/cc/hooks/equip-init.sh 2>/dev/null )"
-  local ok; ok="$(printf '%s' "$out" | python3 -c "import json,sys
+  local init_out suggest_out
+  init_out="$( cd "$REPO_DIR" && OC_SESSION=1 bash team/materialize/compile/cc/hooks/equip-init.sh 2>/dev/null )"
+  local tmpd; tmpd="$(mktemp -d)"
+  suggest_out="$( cd "$REPO_DIR" && OC_SESSION=1 OC_EQUIP_SUGGEST_SECS=0 TMPDIR="$tmpd" bash team/materialize/compile/cc/hooks/equip-suggest.sh 2>/dev/null )"
+  rm -rf "$tmpd"
+  local init_ok suggest_ok
+  init_ok="$(printf '%s' "$init_out" | python3 -c "import json,sys
 try:
   d=json.load(sys.stdin); h=d['hookSpecificOutput']
   print('1' if h['hookEventName']=='SessionStart' and h.get('additionalContext') else '0')
 except Exception: print('0')" 2>/dev/null)"
-  if [ "$ok" = 1 ]; then case_pass "equip-init 注入合法 JSON(SessionStart)"
-  else case_fail "equip-init 注入非法/空: $(printf '%s' "$out" | head -c 120)"; fi
+  suggest_ok="$(printf '%s' "$suggest_out" | python3 -c "import json,sys
+try:
+  d=json.load(sys.stdin); h=d['hookSpecificOutput']
+  print('1' if h['hookEventName']=='UserPromptSubmit' and h.get('additionalContext') else '0')
+except Exception: print('0')" 2>/dev/null)"
+  if [ "$init_ok" = 1 ] && [ "$suggest_ok" = 1 ]; then case_pass "equip hooks 注入合法 JSON(SessionStart/UserPromptSubmit)"
+  else case_fail "equip hooks 注入非法/空:init=$(printf '%s' "$init_out" | head -c 80) suggest=$(printf '%s' "$suggest_out" | head -c 80)"; fi
 }
 
 CASE EQ09 equip auto "装备推荐已折进 /do 流程 + equip hooks 已声明注册(as-code)"

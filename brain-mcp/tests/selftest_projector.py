@@ -144,7 +144,7 @@ def main():
               bool(vs.get("sha")) and bool(vs.get("repo")) and isinstance(vs.get("agents"), list) and len(vs["agents"]) > 0,
               str({k: vs.get(k) for k in ("sha", "repo")}))
 
-    # session-start hook 漂移自检:篡改 sha → 输出含告警且仍是合法 JSON
+    # additionalContext hooks must be executable shell, not just present in settings.
     ss_path = os.path.join(home, "hooks", "oc-session-start.sh")
     henv = dict(env, HOME=home, OC_SESSION="1")   # OC 会话才触发(gate),drift 测试需带它
     r_clean = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
@@ -154,6 +154,22 @@ def main():
     except Exception:
         clean_ok = False
     check("hook 无漂移时:合法 JSON 且无告警", clean_ok and r_clean.returncode == 0, r_clean.stderr[-120:])
+    es_path = os.path.join(home, "hooks", "oc-equip-suggest.sh")
+    suggest_tmp = tempfile.mkdtemp()
+    suggest_env = dict(henv, OC_EQUIP_SUGGEST_SECS="0", TMPDIR=suggest_tmp)
+    r_suggest = subprocess.run(["bash", es_path], env=suggest_env, capture_output=True, text=True)
+    try:
+        h_suggest = json.loads(r_suggest.stdout)["hookSpecificOutput"]
+        suggest_ok = (
+            h_suggest["hookEventName"] == "UserPromptSubmit"
+            and "当前 `/do` 或 `/next`" in h_suggest.get("additionalContext", "")
+        )
+    except Exception:
+        suggest_ok = False
+    import shutil
+    shutil.rmtree(suggest_tmp, ignore_errors=True)
+    check("equip-suggest hook:合法 UserPromptSubmit JSON", suggest_ok and r_suggest.returncode == 0,
+          (r_suggest.stderr or r_suggest.stdout)[-160:])
     if os.path.exists(vp) and head:
         vs = json.load(open(vp, encoding="utf-8")); vs["sha"] = "deadbeef" + (vs["sha"] or "")[8:]
         json.dump(vs, open(vp, "w"))
@@ -206,7 +222,6 @@ def main():
         check("全局角色(dev)在别的项目仍部署(prune 不误伤全局)", glob_p)
         _sh.rmtree(h_in, ignore_errors=True); _sh.rmtree(h_out, ignore_errors=True)
 
-    import shutil
     shutil.rmtree(home, ignore_errors=True)
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")
