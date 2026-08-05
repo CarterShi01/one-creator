@@ -2,7 +2,7 @@
 doc: design
 title: "执行模型 — Hermes Kanban 单内核 · profile worker · bridge worker"
 status: current
-adrs: ["0009", "0010", "0081", "0089"]
+adrs: ["0009", "0010", "0081", "0089", "0092"]
 last_reconciled: "2026-08-04"
 ---
 
@@ -114,9 +114,31 @@ workflow-builder · infra-manager · project-learner · notebook-gardener · not
 (architect/dev/frontend/qa/security/code-reviewer)则全在 `claude-code` 一侧。
 
 至于 headless `claude -p`:它被 `cc.sh lock` 挡着,但**那是预算闸不是合规闸** ——
-`team/materialize/compile/cc/cc.sh:2-15` 自述为「bills the **capped Agent-SDK credit pool**」,
 `lock` 的作用是 **compliance-independent** 的「no credential => no spend, period」。
-旧版把它写成「封号红线」,定性有误。**以厂商当前条款为准,本文不作合规结论。**
+旧版把它写成「封号红线」,定性有误。
+
+> **厂商侧口径(2026-08-05 按官方文档核实,三行都带日期是因为它今年变过两次):**
+>
+> | 日期 | 事件 |
+> |---|---|
+> | 2026-03 / 04-04 | 订阅 OAuth 被限定为**只能在 Claude Code 与 Claude.ai 内使用**;第三方 agent 拿订阅凭证调模型被切断(OpenClaw) |
+> | 2026-05-14 | 宣布 Agent SDK 与 `claude -p` 于 6-15 退出订阅池、改走单独月度额度 |
+> | **2026-06-15** | **当天撤回**;两者**继续走订阅** |
+>
+> 故 `cc.sh:2-15` 那句「bills the capped Agent-SDK credit pool after 2026-06-15」**已经陈了**
+> —— 它描述的是那次被撤回的变更。`claude setup-token` 官方定位为
+> 「long-lived OAuth token for CI and scripts」且明确**要求订阅而非 API key**。
+> 真正的线是第一行:**跑厂商自己的进程 = 线内;让第三方包拿订阅凭证调模型 = 线上。**
+>
+> **本文仍不作合规结论**,条款以厂商当日文档为准。这条判据的落点见 ADR 0092 §3。
+
+### 2.c — runner 消费(执行体 = 手侧 pull runner)🚧 **计划中,尚未实现**
+
+**当前 `hand: claude-code` / `codex` 的卡必须有人在 CC/Codex 里敲一次 `/work` 才会动。**
+把这一步换成手侧常驻进程(`oc run`,一卡一 ephemeral 子进程驱动第一方 CLI)的决策见
+[ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md),
+实施计划见 [`docs/briefs/ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
+**在它落地之前,本节只是一个指针,别按"已经在跑"来推理**;今天的真实路径仍是下面的 2.b。
 
 ### 2.b — 外部手 profile 消费(执行体 = 人驱动的 CC)= OC 自加
 `hand ≠ none` 的卡 → dispatcher 起 **`brain-mcp/bridge/dispatch/bridge.py`**(非 LLM 占位进程):

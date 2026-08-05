@@ -2,7 +2,7 @@
 doc: design
 title: "接入 / 初始化 — oc-init 锚驱动的项目接入 + 机器前置惰性确保"
 status: current
-adrs: ["0061", "0040", "0039", "0038", "0007", "0004"]
+adrs: ["0061", "0040", "0039", "0038", "0007", "0004", "0092"]
 last_reconciled: "2026-07-04"
 ---
 
@@ -64,6 +64,14 @@ last_reconciled: "2026-07-04"
 | **(b) 机器身份** | 注册 brain-mcp(座舱 :8932 / 打工 :8930)、claude 登录 | 一次性:脑注册**按默认**(同机=座舱、远程=打工)+ `OC_BRAIN_PORT` 覆盖,注册过即 no-op;登录永远交互一次(脚本只提示,**绝不拷他人 creds = 封号线**,见 [[oauth-haiku-shim-caused-account-ban]])。 |
 
 → (a) 不需要独立步骤(惰性投影 / `--fresh(别名 --refresh)`);(b) 用默认+flag+幂等 no-op 消化。机器级就此不再是用户面的"接入步骤"。
+
+> 🚧 **计划中(ADR 0092):手侧 runner 随 bundle 无条件铺开,但默认关。**
+> `oc run`(pull runner)会作为 (a) 类声明投影的一部分落到 `~/.oc/runner/`,
+> 并写一份 `enabled: false` 的 `~/.oc/runner.yaml`。**接入流程不因此多一步** ——
+> 判据是「一个默认关闭的组件不该增加接入步数;装了没开与没装,对用户是同一种体验」。
+> 决策见 [ADR 0092](../adr/0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md),
+> 实施见 [`ocgo-runner-spec-and-plan.md`](../briefs/ocgo-runner-spec-and-plan.md)。
+> **未实现之前别按"已经装上了"来推理。**
 
 ## 6. 当前实现 vs 目标(诚实差距)
 

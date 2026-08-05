@@ -94,3 +94,4 @@
 | [0089](0089-pluggable-planner-fifth-axis-hand-surface-team-commit.md) | 规划权是第五根正交轴 —— `team_commit` 进手面,`planner_ref` 落点,拆卡契约显式化 | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0090](0090-notebook-read-only-page-in-cockpit.md) | notebook 在座舱有自己的页面 —— 只读浏览面,推翻「它没有页面」;`recall_notebook` 进 Panel 面但 founder-only | ✅ accepted | 2026-08-04 | founder, architect |  |
 | [0091](0091-authentication-as-the-only-authorization-boundary.md) | 认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离 | ✅ accepted | 2026-08-05 | founder, architect | 取代 0011 |
+| [0092](0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md) | ocgo runner —— 手侧 pull runner:第一方 CLI 驱动 · 声明式升级门 · 装是无条件的、开是两道合取 | 🟡 proposed | 2026-08-05 | founder, architect |  |

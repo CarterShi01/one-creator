@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # cc.sh — the manual switch between "one-creator only" (brain on LKEAP, ~free) and
-# "CC hands live" (headless `claude -p`, which bills the capped Agent-SDK credit
-# pool after 2026-06-15). Run on the HOST by the founder.
+# "CC hands live" (headless `claude -p`). Run on the HOST by the founder.
+#
+# ⚠️ BILLING NOTE CORRECTED 2026-08-05. This header used to say `claude -p` "bills the
+# capped Agent-SDK credit pool after 2026-06-15". That change WAS announced (2026-05-14)
+# but Anthropic REVERSED it on 2026-06-15, the day it was due: Agent SDK and `claude -p`
+# still draw from your subscription. `claude setup-token` is the first-party way to mint a
+# long-lived OAuth token for CI/scripts and REQUIRES a subscription (not an API key).
+# The real compliance line is the 2026-03/04 one: subscription OAuth may only be used
+# INSIDE Claude Code and Claude.ai — a third-party agent driving the model with your
+# subscription credentials is what got cut off. See ADR 0092 §3 and
+# docs/design/execution-model.md §2.a. Terms have moved twice in 2026; re-verify before
+# relying on this, and do not treat this comment as a compliance conclusion.
 #
 #   cc.sh status     show current state
 #   cc.sh on         ENABLE headless CC (soft): create the guard toggle. If creds
