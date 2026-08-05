@@ -1,11 +1,27 @@
 #!/usr/bin/env python3
-"""runner/hitl.py — project ACP pending requests onto Kanban."""
+"""runner/hitl.py — 把 ACP 的待人请求**交给大脑**投影,不在这里拼格式。
+
+## 为什么这个文件比改造前薄得多
+
+改造前它自己拼 `OC_HITL_REQUEST` marker + JSON、自己 `kanban_comment` + `work_signal`。
+后果是**格式住在 runner 私有模块里**:座舱侧没有任何东西认识它,
+而 `pending → resolved` 的状态判定压根没实现(只写在 `/next` 的提示词里)。
+那破了创始人 2026-08-06 定的不变式:
+
+> **真相源只有一个(Hermes Kanban);交互触发点有两个 —— 各种手,以及 oc-cockpit。**
+
+现在:runner 只**描述**这条请求(问题、选项、续跑句柄),
+`work_signal(sig="blocked", question=…)` 一次调用,格式与状态机全在大脑侧
+(`brain-mcp/native/kanban/pending.py`)。**一份实现,两个面读同一份。**
+
+## 形状照抄 ACP
+
+`session/request_permission` 的 `options: [{optionId, name, kind}]` 原样带走,
+`kind ∈ allow_once|allow_always|reject_once|reject_always`。
+runner **不翻译**它 —— 翻成 Hermes Gateway 的 `once/deny` 是大脑侧 relay 那一层的事,
+在这里翻会变成第二个翻译点。
+"""
 from __future__ import annotations
-
-import json
-
-
-MARKER = "OC_HITL_REQUEST"
 
 
 def _payload(event):
@@ -15,61 +31,62 @@ def _payload(event):
     return {}
 
 
-def request_from_event(event, *, gateway_run_id, card):
-    payload = _payload(event)
-    kind = str(event.get("type") or payload.get("type") or "")
-    is_approval = kind == "approval.requested" or payload.get("approval_id")
-    is_clarify = kind == "clarify.requested" or payload.get("clarify_id")
-    request_type = "approval" if is_approval else "clarify" if is_clarify else "unknown"
-    request_id = (
-        payload.get("approval_id") if request_type == "approval" else payload.get("clarify_id")
-    ) or payload.get("request_id") or event.get("event_id") or event.get("seq")
-    question = (payload.get("question") or payload.get("summary") or payload.get("command")
-                or payload.get("message") or payload.get("reason") or "")
-    choices = payload.get("choices")
-    if request_type == "approval" and not choices:
-        choices = ["once", "session", "deny"]
-    out = {
-        "source": "acp",
-        "gateway_run_id": gateway_run_id,
-        "request_id": str(request_id or ""),
-        "request_type": request_type,
-        "workitem": card.get("workitem") or card.get("workitem_ref"),
-        "card": card.get("id"),
-        "board": card.get("board"),
-        "run_id": card.get("run_id"),
-        "question": str(question or "")[:2000],
-        "choices": list(choices or []),
-        "status": "pending",
-    }
+def _options(payload):
+    """取 ACP 的 options;拿不到就交空,由大脑侧套默认闭集(默认只有一处)。"""
+    out = []
+    for raw in (payload.get("options") or []):
+        if not isinstance(raw, dict):
+            continue
+        opt_id = raw.get("optionId") or raw.get("option_id") or raw.get("kind")
+        if not opt_id:
+            continue
+        out.append({"optionId": str(opt_id),
+                    "name": str(raw.get("name") or opt_id),
+                    "kind": str(raw.get("kind") or "")})
     return out
 
 
-def comment_body(request):
-    return (
-        f"{MARKER}\n"
-        "```json\n"
-        + json.dumps(request, ensure_ascii=False, sort_keys=True, indent=2)
-        + "\n```\n"
-        "回答路径:/next 或 cockpit。若 live ACP run 仍在,回答应同步 respond 回 Gateway;否则保留答案供 runner resume。"
-    )
+def request_from_event(event, *, gateway_run_id, card):
+    """ACP 事件 → `work_signal` 的结构化待人项入参。
+
+    `kind` 只有两类(与大脑侧一致,也与 ACP 一致 —— ACP 没有独立的 clarify RPC):
+    `permission` = `session/request_permission`;`input` = 一轮结束等用户说话。
+    """
+    payload = _payload(event)
+    etype = str(event.get("type") or payload.get("type") or "")
+    is_permission = (etype in ("approval.requested", "session/request_permission")
+                     or bool(payload.get("approval_id")) or bool(payload.get("options")))
+    kind = "permission" if is_permission else "input"
+    request_id = (payload.get("approval_id") or payload.get("clarify_id")
+                  or payload.get("request_id") or event.get("event_id") or event.get("seq"))
+    question = (payload.get("question") or payload.get("summary") or payload.get("command")
+                or payload.get("message") or payload.get("reason") or "")
+    tool_call = payload.get("toolCall") or payload.get("tool_call") or {}
+    return {
+        "request_id": str(request_id or ""),
+        "kind": kind,
+        "question": str(question or "")[:2000],
+        "options": _options(payload),
+        "tool_call": tool_call if isinstance(tool_call, dict) else {},
+        "source": "acp",
+        # 不透明续跑句柄:大脑侧 relay 用它判断 live run 还在不在、往哪 respond。
+        "resume": {"gateway_run_id": str(gateway_run_id or ""),
+                   "request_id": str(request_id or "")},
+    }
 
 
 def project(mcp, card, request):
-    task_id = card.get("id")
-    board = card.get("board")
-    mcp.call("kanban_comment", {
-        "task_id": task_id,
-        "board": board,
-        "body": comment_body(request),
-        "author": "oc-runner",
-    })
-    q = request.get("question") or request.get("request_type") or "HITL"
-    reason = "hitl:%s:%s" % (request.get("request_type") or "unknown", str(q)[:180])
+    """一次 `work_signal` 落地。**不再自己写 comment** —— 见模块 docstring。"""
     return mcp.call("work_signal", {
-        "task_id": task_id,
+        "task_id": card.get("id"),
         "run_id": card.get("run_id"),
+        "board": card.get("board"),
         "sig": "blocked",
-        "reason": reason,
-        "board": board,
+        "question": request.get("question"),
+        "options": request.get("options"),
+        "tool_call": request.get("tool_call"),
+        "kind": request.get("kind"),
+        "source": request.get("source"),
+        "request_id": request.get("request_id"),
+        "resume": request.get("resume"),
     })

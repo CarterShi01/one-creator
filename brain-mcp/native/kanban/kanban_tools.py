@@ -193,6 +193,27 @@ def comments_since(since, board=None, db_path=None, limit=500):
              "body": row["body"], "created_at": row["created_at"]} for row in rows]
 
 
+def comments_of(task_id, board=None, db_path=None, limit=500):
+    """One card's comments, oldest-first。
+
+    待人项(HITL)的 pending↔resolved 关联要按**单张卡**读全量评论,
+    `comments_since` 那条按时间水位的路读不了(答复可能远早于本次水位)。
+    """
+    with _open(board, db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, task_id, author, body, created_at FROM task_comments "
+            "WHERE task_id = ? ORDER BY created_at ASC, id ASC LIMIT ?",
+            (str(task_id), int(limit)),
+        ).fetchall()
+    return [{"id": row["id"], "card": row["task_id"], "author": row["author"],
+             "body": row["body"], "created_at": row["created_at"]} for row in rows]
+
+
+def blocked_cards(board=None, db_path=None, limit=200):
+    """这块板上所有 blocked 卡(待人项只可能挂在 blocked 卡上)。"""
+    return list_cards(status="blocked", board=board, db_path=db_path, limit=limit)["cards"]
+
+
 def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None):
     """Finish a card (->done). Pass expected_run_id (from claim) so a superseded run's
     completion is ATOMICALLY REJECTED by Hermes's run-id guard (complete_task WHERE

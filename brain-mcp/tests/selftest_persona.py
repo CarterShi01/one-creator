@@ -67,11 +67,15 @@ def main():
     UNDO = set(P.UNDO_INTENTS)
     HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
     HAND_HITL = set(P.HAND_HITL_INTENTS)
-    check("INTENTS = 23(既有 14 + work_changes + WorkItem 7 + context_read)",
-          len(INT) == 23, str(sorted(INT)))
-    check("HAND_SURFACE = 26", len(HAND) == 26, str(len(HAND)))
+    # 2026-08-06:23 → 25,+2 = `work_pending` / `work_respond`(待人项的读端点与答端点)。
+    # 它们**不是**又一组 HITL 工具,而是把已经存在的那套收成**一处**:改造前格式住在 runner
+    # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
+    check("INTENTS = 25(既有 14 + work_changes + work_pending/respond + WorkItem 7 + context_read)",
+          len(INT) == 25, str(sorted(INT)))
+    check("HAND_SURFACE = 28", len(HAND) == 28, str(len(HAND)))
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
+                   "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
                    "workitem_create", "workitem_get", "workitem_list",

@@ -10,6 +10,7 @@ import datetime as DT
 import os
 
 import kanban_tools as K
+import pending as PENDING
 import principal_ctx as PC
 import project as P
 import reachability as REACH
@@ -65,6 +66,44 @@ def _event_summary(item):
     if kind == "status":
         return _short((payload or {}).get("note") or "status update")
     return kind
+
+
+async def _relay_to_acp(io, req, option, text):
+    """`source=acp` 的待人项:若 live run 还在,把答复 respond 回 Gateway 让它接着跑。
+
+    **永不抛。** 三条理由:① 答复本身已经是 Kanban 上的真相,relay 只是"顺带让原 run 继续";
+    ② Gateway 不可达是常态(runner 那台机器可能已经关了),不该让人的一次点击失败;
+    ③ relay 失败时 runner 之后可以基于 Kanban 里的答复做 durable resume。
+    返回值把发生了什么如实说出来 —— 静默降级会让人以为 agent 还在跑。
+    """
+    out = {"attempted": True, "ok": False, "reason": None}
+    resume = req.get("resume") if isinstance(req.get("resume"), dict) else {}
+    run_id = str(resume.get("gateway_run_id") or "")
+    target = str(resume.get("request_id") or req.get("request_id") or "")
+    if not run_id or not target:
+        out["reason"] = "no-resume-handle"      # 手提的项本来就没有,这不是错误
+        return out
+    try:
+        import gateway_client                   # noqa: PLC0415 — 惰性:没配 Gateway 也要能跑
+        run = await io(gateway_client.get_run, run_id)
+        status = str((run or {}).get("status") or "").lower() if isinstance(run, dict) else ""
+        if status in ("done", "failed", "canceled", "cancelled", "error", ""):
+            out["reason"] = "live-run-gone:%s" % (status or "unknown")
+            return out
+        if req.get("kind") == "permission":
+            # ACP kind → Gateway choice 的**唯一翻译点**。翻不动就明说,
+            # 不悄悄降级(`allow_always` 降成 `once` = 人以为永久放行、实际只放一次)。
+            choice = PENDING.to_gateway_choice((option or {}).get("kind"))
+            if not choice:
+                out["reason"] = "no-gateway-mapping:%s" % (option or {}).get("kind")
+                return out
+            await io(gateway_client.respond_approval, run_id, target, choice)
+        else:
+            await io(gateway_client.respond_clarify, run_id, target, text or "")
+        out["ok"] = True
+    except Exception as error:  # noqa: BLE001 —— 见 docstring:relay 永不拖垮答复
+        out["reason"] = "%s: %s" % (type(error).__name__, error)
+    return out
 
 
 async def scope_visible(io, ctx, project, board, tool):
@@ -222,6 +261,10 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def work_signal(task_id: str, run_id: int, sig: str, result: str | None = None,
                           summary: str | None = None, reason: str | None = None,
+                          question: str | None = None, options: list | None = None,
+                          kind: str | None = None, source: str | None = None,
+                          request_id: str | None = None, resume: dict | None = None,
+                          tool_call: dict | None = None,
                           project: str | None = None,
                           board: str | None = None, ctx: Context | None = None) -> dict:
         """作为外部手,SIGNAL bridge worker 你做完了**这个 run**(ADR bridge):
@@ -237,14 +280,145 @@ def register(mcp, *, io, persona=None):
             写下游真正需要的:**改了什么、关键决策与理由、留下的约束/坑、下一步从哪接**。
             你不写,下游只能靠猜或重新翻代码;写空了不会有任何报错,只在下游静默失真。
         省略 summary → 回退拿 result 当交接(`handoff_summary = summary if summary is not None
-        else result`);两个都省 → 下游只看到一条“未回传交接”占位符,并记一条告警事件。"""
+        else result`);两个都省 → 下游只看到一条“未回传交接”占位符,并记一条告警事件。
+
+        ★★ **`sig='blocked'` 时想让人在收件箱里直接答,就带 `question`**:大脑会把它落成一条
+        **结构化待人项**,`/next` 与 oc-cockpit **两个面都能答**(`work_pending` 读、
+        `work_respond` 答)。不带 `question` 就是老行为:一句 reason,人只能去解阻。
+
+        形状**照抄 ACP**(减少自造):
+        · `kind='permission'` → 带 `options=[{optionId,name,kind}]`,`kind` ∈
+          `allow_once|allow_always|reject_once|reject_always`(= ACP `PermissionOptionKind`);
+          不给 options 就用默认闭集。可选 `tool_call` 带 ACP ToolCall 摘要(它想干什么)。
+        · `kind='input'`(默认) → 要人给一段自由文本(含手侧「我干不下去了,需要你给个东西」)。
+        · `source` 标执行体(`hand` 默认 / `acp`);`resume` 是执行体自己续跑用的不透明信息。
+        **格式与状态机在大脑侧只有一份实现(`native/kanban/pending.py`),手不要自己拼 marker。**"""
         sc, err = await scope_visible(io, ctx, project, board, "work_signal")
         if err:
             return err
+        asked = None
+        if sig == "blocked" and str(question or "").strip():
+            # ★ 结构化待人项(ADR 0093/0094 + 2026-08-06 的执行体无关不变式)。
+            #   格式与状态机**只在 `native/kanban/pending.py` 有一份实现** ——
+            #   手侧不许自己拼 marker,否则手一份、座舱一份,迟早漂。
+            #   `resume` 对本层不透明(ACP 的 gateway_run_id/approval_id 之类),原样存。
+            req = PENDING.build_request(
+                request_id=request_id or f"{task_id}:{run_id}",
+                card=task_id, board=sc["board"], run_id=run_id,
+                kind=kind or "input", question=question, options=options,
+                tool_call=tool_call, source=source or "hand", resume=resume)
+            await io(K.comment, task_id, PENDING.request_body(req),
+                     board=sc["board"], author="oc-hitl")
+            asked = req["request_id"]
+            reason = reason or ("hitl:%s:%s" % (req["kind"], req["question"][:180]))
         r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
                      reason=reason, board=sc["board"])
         LEASE.release(sc["board"], task_id)   # F2:终态即时释放租约(TTL 只是兜底)
+        if asked and isinstance(r, dict):
+            r = dict(r)
+            r["pending_request_id"] = asked
         return r
+
+    @mcp.tool()
+    async def work_pending(project: str | None = None, board: str | None = None,
+                           limit: int = 50, ctx: Context | None = None) -> dict:
+        """列出**现在等人处理的待人项**(HITL),跨板、只回你自己的、已扣掉答过的。
+
+        这是 `/next` 与 oc-cockpit **共用的同一个读端点** —— 真相源只有一个
+        (Hermes Kanban 上的卡与评论),交互触发点有两个(手 / 座舱)。
+
+        **执行体无关**:一条待人项是 Hermes ACP run 提的(`source=acp`)还是
+        CC/Codex 手提的(`source=hand`),形状完全一样;`source` 只影响答复时
+        要不要顺带 respond 回 live run,不影响你怎么读、怎么展示。
+
+        形状**照抄 ACP**:每项带 `request_id` / `kind`(`permission` | `input`)/ `question` /
+        `options[{optionId,name,kind}]` / `tool_call` / `card` / `board` / `asked_at`。
+        回答走 `work_respond`(permission 回 `option_id`,input 回 `text`)。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_pending")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_pending")
+        viewer = PC.current_or(None)
+        boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
+
+        items, cap = [], max(1, min(int(limit or 50), 200))
+        for board_name in boards:
+            if not await io(DISPATCH.can_see, board_name, viewer):
+                continue
+            for card in await io(K.blocked_cards, board=board_name):
+                comments = await io(K.comments_of, card.get("id"), board=board_name)
+                found, _resolved = PENDING.parse(comments)
+                for item in found:
+                    item = dict(item)
+                    item["board"] = board_name          # 以实际所在板为准,不信正文里的
+                    item["card"] = card.get("id")
+                    item["card_title"] = card.get("title")
+                    item["assignee"] = card.get("assignee")
+                    items.append(item)
+        items.sort(key=lambda x: (str(x.get("asked_at") or ""), str(x.get("card") or "")))
+        out = {"project": sc["board"], "board": sc["board"], "boards": boards,
+               "count": len(items[:cap]), "pending": items[:cap],
+               "truncated": bool(truncated or len(items) > cap)}
+        if out["truncated"]:
+            # 静默截断会表现成"没有要我处理的",那是最难反查的一种失败。
+            out["truncated_note"] = (
+                f"活板数超上限少扫 {dropped} 块" if truncated else
+                f"待人项超过 {cap} 条,只回了最早的那些")
+        return out
+
+    @mcp.tool()
+    async def work_respond(task_id: str, request_id: str, option_id: str | None = None,
+                           text: str | None = None, project: str | None = None,
+                           board: str | None = None, ctx: Context | None = None) -> dict:
+        """回答一条待人项 —— **手与座舱共用的同一个答复入口**(形状照抄 ACP)。
+
+        · `kind='permission'` → 传 `option_id`(必须是那条请求 `options` 里给出的一个,
+          **不猜、不兜底**:猜错可能等于批准一个有 shell 的 agent 去装东西)。
+        · `kind='input'` → 传 `text`。
+
+        本工具按 `source` 内部分派,**调用方不需要知道执行体是谁**:`acp` 且 live run 还在
+        → 顺带 respond 回 Gateway 让它接着跑(ACP option kind 在那一层翻成 Gateway choice);
+        否则只落答复留痕,由 runner 之后 durable resume 或人接手。
+        无论哪条路,答复都**先落 Kanban**(那是唯一真相),再解阻。"""
+        sc, err = await scope_visible(io, ctx, project, board, "work_respond")
+        if err:
+            return err
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_respond")
+        comments = await io(K.comments_of, task_id, board=sc["board"])
+        found, _resolved = PENDING.parse(comments)
+        req = next((i for i in found if str(i.get("request_id")) == str(request_id)), None)
+        if req is None:
+            # 看不见与不存在给同一个回答 —— 能区分二者本身就是一条信息泄漏。
+            return {"error": "no-such-pending-request", "task_id": task_id,
+                    "request_id": request_id,
+                    "hint": "它可能已被另一个面答过了。用 work_pending 重新取一次当前清单。"}
+        bad = PENDING.validate_answer(req, option_id=option_id, text=text)
+        if bad:
+            return {"error": "invalid-answer", "detail": bad,
+                    "kind": req.get("kind"), "options": req.get("options")}
+        option = PENDING.pick_option(req, option_id) if option_id else None
+
+        relay = {"attempted": False}
+        if req.get("source") == "acp":
+            relay = await _relay_to_acp(io, req, option, text)
+
+        who = PC.current_or(None) or "unknown"
+        await io(K.comment, task_id,
+                 PENDING.resolved_body({
+                     "request_id": req["request_id"], "kind": req.get("kind"),
+                     "option_id": option_id, "option_kind": (option or {}).get("kind"),
+                     "text": (text or "")[:2000],
+                     "by": who, "at": _now_iso(),
+                     "relay": relay,
+                 }), board=sc["board"], author="oc-hitl")
+        # 解阻**永远做** —— 即使 relay 失败:卡留在 blocked 而答复已落,
+        # 会让人在两个面上都看到一条"已经答过却还在等你"的鬼项。
+        unblocked = await io(K.unblock, task_id, board=sc["board"],
+                             reason="hitl.resolved:%s" % req["request_id"])
+        return {"ok": True, "request_id": req["request_id"], "kind": req.get("kind"),
+                "option_id": option_id, "relayed": relay, "unblocked": unblocked}
 
     @mcp.tool()
     async def work_alive(task_id: str, run_id: int, project: str | None = None,

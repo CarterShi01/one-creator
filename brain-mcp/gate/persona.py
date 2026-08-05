@@ -5,10 +5,10 @@ brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
 (CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure.
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 23 个
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 25 个
 **意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
-手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 26 个
+手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 28 个
 (6 work 执行/对账 + 1 learn + 3 recall + 3 只读团队咨询 team_surface/roster/resources,ADR 0041
 + 3 WorkItem intake create/get/list,ADR 0084 + 1 规划 team_commit,ADR 0089
 + 2 作废/留痕 kanban_cancel/comment + 2 验收/整图作废 workitem_accept·abandon,非顺利路径 W1/W2
@@ -20,10 +20,13 @@ can't write control structure.
 """
 import os
 
-# ── L2 意图面(22 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# ── L2 意图面(25 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**
+#    (2026-08-06 加 work_pending/work_respond 时发现)。现在两处都按 `len(INTENTS)` 校准。
 INTENTS = frozenset({
     # EXECUTE(work):领卡→读上下文→自陈→回写→存活轮询
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
+    "work_pending", "work_respond",
     # ORCHESTRATE(team):路由契约 / 落卡 / 查团队 / 议事 / 资源候选
     #   —— 落卡(team_commit)见 PLAN_INTENTS(手面,ADR 0089);议事仍 cockpit-only(见 TEAM_INTENTS)
     "team_surface", "team_commit", "team_roster", "team_discuss", "team_resources",
@@ -38,6 +41,7 @@ INTENTS = frozenset({
 
 WORK_INTENTS = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
+    "work_pending", "work_respond",
 })
 LEARN_INTENTS = frozenset({"learn_deposit"})
 RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
@@ -155,9 +159,12 @@ HAND_HITL_INTENTS = frozenset({
     "kanban_unblock",
 })
 
-# 手面(thin :8930)= 执行者能力(10)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
+# 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
 #                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
-#                   + HITL 回复/解阻(5,ADR 0094)= 26。
+#                   + HITL 回复/解阻(5,ADR 0094)= 28。
+# ★ `work_pending` / `work_respond`(2026-08-06)是**执行体无关**的待人项读/答端点:
+#   手与座舱读同一份、答同一处 —— 真相源一个、触发点两个。格式与状态机的唯一实现在
+#   `native/kanban/pending.py`;按执行体分叉出第二套交互就是破了这条不变式。
 # 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
 # 拆卡、作废自己的卡、给做完的活盖章、回答 runner 上浮的 pending HITL,都不在其内。
 # 不含议事(team_discuss)、不含 claim/sweep/reassign/priority,不含 WorkItem 的 update/cancel,
@@ -166,6 +173,7 @@ HAND_HITL_INTENTS = frozenset({
 #    承载判据,否则半年后没人分得清某个串是按哪条论证进来的。
 HAND_SURFACE = frozenset({
     "work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
+    "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
 }) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS

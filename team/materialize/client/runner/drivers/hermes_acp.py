@@ -232,7 +232,7 @@ def run(card, context, cfg, mcp):
                 log.append("hitl.projected", {"request": request, "signal": result})
                 return {
                     "sig": "blocked",
-                    "reason": "hitl:%s:%s" % (request["request_type"], request.get("question") or request["request_id"]),
+                    "reason": "hitl:%s:%s" % (request["kind"], request.get("question") or request["request_id"]),
                     "gateway_run_id": gateway_run_id,
                     "runlog": log.path,
                 }

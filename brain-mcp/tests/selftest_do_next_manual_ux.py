@@ -39,8 +39,12 @@ check("/do 不把 runner 当当前默认承诺",
       "当前阶段人工优先" in do
       and "runner 是未来低成本 ACP 执行底座" in do
       and "不作为主路径承诺" in design)
-check("/next 预览 inbox 必须只读,确认后才 work_next",
-      "用 `recall_board(view=mine)`/对账结果先形成 inbox" in next_
+# 2026-08-06:只读预览这条**意图不变**,但取数换了 —— 待人项从"自己扫评论"改成
+# `work_pending`(执行体无关的权威读端点)。断言跟着契约走,不是放宽:
+# 仍然钉住「预览只读」+「work_next 在确认之后」这两条真正的护栏。
+check("/next 预览 inbox 必须只读(经 work_pending),确认后才 work_next",
+      "`work_pending` + `recall_board(view=mine)`" in next_
+      and "work_pending" in next_
       and "预览永远只读" in next_
       and "只有用户确认" in next_
       and next_.find("recall_board(view=mine)") < next_.find("`work_next` 取实际可执行卡"))

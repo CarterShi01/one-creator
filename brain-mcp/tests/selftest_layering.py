@@ -55,13 +55,15 @@ WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-check("len(INTENTS)==23", len(INT) == 23)
+# 2026-08-06:23 → 25(+work_pending/work_respond,见 selftest_persona 同处注释)。
+check("len(INTENTS)==25", len(INT) == 25)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS(判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 26",
+check("HAND_SURFACE 恰好 28",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
+               "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources",
            "workitem_create", "workitem_get", "workitem_list",

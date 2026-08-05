@@ -297,11 +297,17 @@ def main():
         hermes_acp.configured = old_configured
     comments = [c for c in hitl_mcp.calls if c[0] == "kanban_comment"]
     blocks = [c for c in hitl_mcp.calls if c[0] == "work_signal"]
-    check("W2 approval → Kanban HITL comment", comments and "OC_HITL_REQUEST" in comments[0][1]["body"],
-          comments)
-    check("W2 approval → work_signal(blocked)", outcome2["sig"] == "blocked"
-          and blocks[-1][1]["sig"] == "blocked"
-          and blocks[-1][1]["reason"].startswith("hitl:approval:"), blocks)
+    # ★ 2026-08-06 断言换契约(不是删):runner **不再自己拼 marker 评论** ——
+    #   格式与状态机收进大脑侧 `native/kanban/pending.py`(那边由 selftest_pending 守)。
+    #   这里改为断言 runner **送出去的是什么**:一次 work_signal,带 ACP 形状的结构化字段。
+    #   旧断言验的是"评论正文里有 marker",而那正是"格式住在 runner 私有模块"这个缺陷本身。
+    check("W2 approval → runner 不再自己写 HITL 评论(格式归大脑)", not comments, comments)
+    ask = blocks[-1][1] if blocks else {}
+    check("W2 approval → work_signal 带 ACP 形状的待人项",
+          outcome2["sig"] == "blocked" and ask.get("sig") == "blocked"
+          and ask.get("kind") == "permission" and ask.get("source") == "acp"
+          and ask.get("question") and isinstance(ask.get("options"), list)
+          and (ask.get("resume") or {}).get("gateway_run_id"), ask)
 
     # 9b) W2:只返回 awaiting_approval 状态、无 events → 仍投影 HITL,不无限等待
     old_start, old_observe = hermes_acp.GW.start_run, hermes_acp.GW.observe_run
@@ -322,12 +328,13 @@ def main():
     finally:
         hermes_acp.GW.start_run, hermes_acp.GW.observe_run = old_start, old_observe
         hermes_acp.configured = old_configured
-    synthetic_comments = [c for c in synthetic_mcp.calls if c[0] == "kanban_comment"]
-    check("W2 awaiting-only → 合成 Kanban HITL comment",
+    synthetic_asks = [c for c in synthetic_mcp.calls if c[0] == "work_signal"]
+    check("W2 awaiting-only → 仍合成待人项(不无限等待)",
           outcome3["sig"] == "blocked"
-          and synthetic_comments
-          and '"request_id": "ap_2"' in synthetic_comments[0][1]["body"],
-          synthetic_comments)
+          and synthetic_asks
+          and synthetic_asks[-1][1].get("request_id") == "ap_2"
+          and synthetic_asks[-1][1].get("kind") == "permission",
+          synthetic_asks)
 
     # 10) Gateway client local contract
     check("Gateway configured 可读 cfg", GW.configured({"gateway": {"url": "http://127.0.0.1:1"}}))
