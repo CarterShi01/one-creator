@@ -428,12 +428,21 @@ services:
     networks:
       - hermes-net
 
-  # ── brain-mcp-orchestrator:founder 座舱面(ADR 0020 交互面落手)────────────────────
-  # 与上面 brain-mcp 同代码同镜像,只换 persona+端口:这是**创始人自己的 CC**(主座舱)连的胖面。
-  # 多出 plan_commit(审过的计划落卡)/ 整板 kanban_list / kanban_cancel / roster_query / digest 等
-  # 编排面工具(persona.py 的 ORCHESTRATOR_ONLY 据 OC_MCP_PERSONA=orchestrator 放行)。打工手/远程手
-  # 仍连 :8930 thin 面(失明、不能 commit)——ADR 0011 失明的真意不破:扩面只在创始人这一台。
-  # 注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8932/mcp(founder CC,一次)。
+  # ── brain-mcp-orchestrator:主端点(:8932)──────────────────────────────────────
+  #
+  # ⚠️ **ADR 0091 起,这个实例与上面的 `brain-mcp`(:8930)服务的是同一个面。**
+  # 旧格局是"胖面 :8932 给创始人 / 失明 thin 面 :8930 给远程手",靠 `OC_MCP_PERSONA`
+  # 二分。0091 把能力与数据分开之后:
+  #
+  #   · **能力**由一道认证门统一放行 → `surface_for()` 恒返回全量,两个实例面相同;
+  #   · **数据**由一条归属规则逐请求隔离 → `brain-mcp/intent/control/scope.py`。
+  #
+  # 所以 `OC_MCP_PERSONA=orchestrator` 这一行已经不起作用,删掉;两个实例只剩端口不同。
+  #
+  # **:8930 保留为兼容别名,不是第二个面** —— 存量手的 MCP 注册都指向它,
+  # 直接下线会让它们当场失联。等 `hand_list` 看不到还在用 :8930 的手之后再退役它
+  # (实施计划 W2-a 的"先转发再下线"就是指这个窗口)。
+  # 注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8932/mcp。
   brain-mcp-orchestrator:
     image: one-creator/hermes-agent:cc
     container_name: oc-brain-mcp-orchestrator
@@ -448,8 +457,9 @@ services:
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
       - OC_MCP_PORT=8932
-      - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp                           # ★ 座舱面端口(thin=8930,playwright=8931)
-      - OC_MCP_PERSONA=orchestrator                # ★ 解锁 plan_commit + 整板/cancel/roster/digest
+      - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp(:8930 兼容别名,playwright=8931)
+      # OC_MCP_PERSONA 已随 ADR 0091 失效(能力面不再二分)——删掉而不是留着设成别的值:
+      # 留一个不起作用的开关,下一个人会以为翻它有用。
       # 飞书通知链(F10 修复 2026-07-14):同 thin 面,LARK_* 注入(值在根 .env,gitignored)
       - LARK_APP_ID=${LARK_APP_ID:-}
       - LARK_APP_SECRET=${LARK_APP_SECRET:-}
@@ -509,9 +519,10 @@ services:
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
       - OC_MCP_PORT=8933
-      - OC_MCP_PERSONA=orchestrator
+      # OC_MCP_PERSONA / OC_MCP_ROLE 已随 ADR 0091 失效(能力面不再按二分或角色切),同上删掉。
+      # ★ OC_MCP_PRINCIPAL **保留且更重要了**:它不再决定"能调哪些工具",而是决定
+      #   "无逐请求身份时算谁的数据"(gate/viewer.py 的第②档,由部署写死、请求方伪造不了)。
       - OC_MCP_PRINCIPAL=founder
-      - OC_MCP_ROLE=cockpit-bot
       - LARK_APP_ID=${LARK_APP_ID:-}
       - LARK_APP_SECRET=${LARK_APP_SECRET:-}
       - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}

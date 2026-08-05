@@ -25,7 +25,14 @@ def main():
     # default (unset) = hand
     os.environ.pop("OC_MCP_PERSONA", None)
     P = reload_persona()
-    check("默认 persona=hand", P.persona() == "hand" and not P.is_orchestrator())
+    # ADR 0091:`persona()` 仍如实回答"这个进程的 env 写了什么"(部署信息,还有用),
+    # 但 `is_orchestrator()` **恒真** —— 能力面不再按 persona 二分。
+    # 原断言("默认 hand ⇒ 不是 orchestrator")守的是那道二分,而二分已被取代:
+    #   · 跨用户隔离 → `intent/control/scope.py` 的归属行级过滤(穷举守着);
+    #   · 未认证    → 那道认证门(北京公网机的账密 / token)。
+    check("persona() 仍如实报 env(部署信息不丢)", P.persona() == "hand")
+    check("★ ADR 0091:is_orchestrator 恒真 —— 能力面不再二分(隔离已搬去 scope.py)",
+          P.is_orchestrator())
     d = P.denied("team_commit")
     check("denied 形状(error/tool/persona/hint)",
           d.get("error") == "orchestrator-only" and d.get("tool") == "team_commit"
@@ -37,7 +44,8 @@ def main():
     check("OC_MCP_PERSONA=orchestrator → is_orchestrator", P.is_orchestrator())
     os.environ["OC_MCP_PERSONA"] = "hand"
     P = reload_persona()
-    check("显式 hand 仍是 hand", not P.is_orchestrator())
+    check("显式 hand:persona() 照报,is_orchestrator 仍恒真(同上)",
+          P.persona() == "hand" and P.is_orchestrator())
 
     # ── 面集合(三层纵切的真相源)──────────────────────────────────────────
     INT, HAND, COCK = set(P.INTENTS), set(P.HAND_SURFACE), set(P.COCKPIT_SURFACE)

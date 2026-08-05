@@ -17,7 +17,7 @@
 import json
 import os
 
-from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
+from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE, FULL_SURFACE  # 工具集真相源仍在 persona(避免重复定义)
 
 # 座舱角色名(founder 编排控制台;不是 roster 角色)。
 COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
@@ -44,19 +44,32 @@ def cockpit_principals():
 
 
 def surface_for(principal, role):
-    """(principal, role) → 应注册/暴露的工具集(frozenset)。fail-closed:未授权座舱请求降级为手面。"""
-    role = (role or "").strip().lower()
-    principal = (principal or "").strip().lower()
-    if role in BOT_ROLES:
-        return PANEL_SURFACE if principal in cockpit_principals() else frozenset()
-    if role in COCKPIT_ROLES:
-        return COCKPIT_SURFACE if principal in cockpit_principals() else HAND_SURFACE
-    return HAND_SURFACE   # 所有 roster worker 角色:失明手面
+    """(principal, role) → 应注册/暴露的工具集。**ADR 0091 起恒为全量。**
+
+    ## 为什么这里可以一律放行
+
+    0091 把「能力」与「数据」彻底分开:
+
+      · **能力**由**一道认证门**统一放行 —— 门在北京公网机(账密 / token),
+        到得了 brain-mcp 就是已认证。再按 (principal, role) 切一次能力面,
+        是在回答一个已经被回答过的问题。
+      · **数据**由**一条归属规则**统一隔离 —— `intent/control/scope.py`,
+        逐请求、行级、fail-closed。**用户之间的隔离在那儿,不在这儿。**
+
+    所以这个函数塌成一行不是"放弃隔离",是把隔离挪到了它该在的那一层。
+    W1 先把那一层接满(`recall_board`/`work_*`/`team_commit`/`learn_deposit`/
+    记忆/记录/会话)并用 `selftest_scope_exhaustive` 穷举守住,**然后**才有这一行 ——
+    顺序反了会有一段"能力已放开、隔离还没接上"的真空期(0091 §4)。
+
+    ⚠️ 参数保留但不再参与判断:调用点还在传,一次性改签名会把这次塌缩混进
+    一堆无关改动里。清理调用点是后续动作。
+    """
+    return FULL_SURFACE
 
 
 def is_cockpit(principal, role):
-    return (role or "").strip().lower() in (COCKPIT_ROLES | BOT_ROLES) \
-        and (principal or "").strip().lower() in cockpit_principals()
+    """ADR 0091 起恒真 —— 座舱面与手面不再是两个面。理由同 `surface_for`。"""
+    return True
 
 
 # ── manifest 物化(编译期产物;server.py 按连接的 (principal,role) 读对应 manifest)──
@@ -81,118 +94,77 @@ def emit_manifests(out_dir, roster_roles):
 
 
 def selftest():
+    """能力面的红绿例 —— **契约已被 ADR 0091 换过一次,这里是新契约。**
+
+    ## 旧契约(0091 之前)守的是什么,它去哪了
+
+    旧版这里有一张长长的黑名单:worker 手面不许有 `team_discuss` / `kanban_complete` /
+    `cron_create` / `agent_run_start` / `user_invite` …… 一共 25 项,每一项都带着
+    "为什么这个不能给手"的论证。**那些论证没有作废,是换了承载**:
+
+      · "不能给**别的用户**碰" → 搬到 `intent/control/scope.py` 的归属行级过滤,
+        由 `tests/selftest_scope_exhaustive.py` **穷举**守着(每个工具要么过闸、
+        要么写明豁免理由)。那份穷举比这张黑名单强:黑名单漏一条就 fail-open,
+        穷举漏一条会当场红。
+      · "不能给**未认证的**碰" → 搬到那道认证门(北京公网机的账密 / token)。
+
+    所以本函数**不再断言"谁看不到什么工具"** —— 那个问题 0091 之后只有一个答案。
+    它改为断言三件事,每一件都是"塌缩没塌坏"的证据。
+
+    ⚠️ 第三条尤其重要:能力面一律放行**只有在隔离确实搬走了之后**才成立。
+    如果哪天 `scope.py` 被删了而这里还一律放行,那就是一个纯粹的放开。
+    把这条依赖写成断言,是为了让它删不掉而不被发现。
+    """
     errs = []
-    # 1) worker 角色 = 恰好 HAND_SURFACE(契约 #9 失明 + #1 保留 learn_deposit/recall)
-    for role in ("dev", "architect", "qa", "researcher", "notebook-editor"):
-        s = surface_for("worker", role)
-        if s != HAND_SURFACE:
-            errs.append(f"{role} 手面 != HAND_SURFACE")
-        for must in ("learn_deposit", "recall_memory", "recall_board"):
-            if must not in s:
-                errs.append(f"契约 #1:{role} 手面缺 {must}")
-        for forbidden in ("team_discuss", "kanban_complete", "memory_write",
-                  # 改依赖边 = 改执行计划(ADR 0083 §3);claim 抢 dispatcher 的 run;
-                  # sweep 是家务。这三类**不是撤销**,对称性判据不覆盖它们。
-                  "kanban_claim", "kanban_sweep", "kanban_block",
-                  "kanban_unblock", "kanban_reassign", "kanban_priority",
-                  # WorkItem 的范围变更与杀活:与"给做完的活盖章"不是一档风险(ADR 0084 原判)。
-                  "workitem_update", "workitem_cancel",
-                  "record_append", "record_list",
-                  # cron 写面:定时、无人在环触发的 agent 指令。手面绝不该碰。
-                  "cron_create", "cron_update", "cron_run_now",
-                  # agent 中继:能起一个有 shell 权限的后台 run。手面更不该碰。
-                  "agent_run_start", "agent_run_message",
-                  # 账号面:手连"有哪些用户"都不该看得见(实施计划 W0)。
-                  "user_invite", "user_list", "user_status", "user_revoke_sessions",
-                  "user_activate"):
-            if forbidden in s:
-                errs.append(f"契约 #9:{role} 手面竟有座舱/写原语 {forbidden}(失明破)")
-        # ★ ADR 0089:`team_commit` 从本黑名单移出 —— 规划权是第五根正交轴,任何手可发起
-        #   (判据:规划发生在领卡之前/之外,不在执行路径上)。**但不能只删不补**:
-        #   删掉一条负断言而不补正断言,等于这个位置从此没人守。补一条正的,
-        #   并把接替它的负断言(`team_discuss`)留在上面的黑名单里 ——
-        #   一进一出成对出现,才看得出这是一次判过的放开,不是一次遗漏。
-        # ★ 非顺利路径 W1:`kanban_cancel`/`kanban_comment`/`workitem_accept` 同理进手面,
-        #   判据是**创建/撤销对称**(你能创建的就该能作废)+ accept 的四道结构性前置。
-        #   同样一进一出:黑名单里补上 `kanban_complete` 之外的其余改图动作。
-        for must_have in ("team_commit", "kanban_cancel", "kanban_comment",
-                          "workitem_accept", "workitem_abandon"):
-            if must_have not in s:
-                errs.append(f"{role} 手面缺 {must_have}(面没放开 = wire 上注册不出来)")
-    # 2) cockpit + 授权 principal = COCKPIT_SURFACE
-    if surface_for("founder", "cockpit") != COCKPIT_SURFACE:
-        errs.append("founder+cockpit != COCKPIT_SURFACE")
-    if "team_commit" not in surface_for("founder", "cockpit"):
-        errs.append("座舱缺 team_commit")
-    if not {"record_append", "record_list"} <= surface_for("founder", "cockpit"):
-        errs.append("座舱缺 Records 能力")
-    if surface_for("founder", "cockpit-bot") != PANEL_SURFACE:
-        errs.append("founder+cockpit-bot != PANEL_SURFACE")
-    # ★ ADR 0083:看板写闭集 + 两个读工具已逐条过判放行给 Bot(私域**可控面**),
-    # 故 kanban_complete 从本集移出。但 claim/sweep **永不放行**:
-    #   · claim 会与 Hermes dispatcher 抢同一个 run(造出无执行者的 running 卡);
-    #   · sweep 是家务原语,不是工作面。
-    # claim 原本不在本集里(靠“没加进去”隐式挡住),现在**显式写进来** ——
-    # 看板面已经开了一道口,靠遗忘来守边界不行了。
-    # session_* 同理:会话是**人**在管的东西,让 bot 的 LLM 能列/删你的历史没有任何好处,
-    # 只多一个攻击面。它不是一条 L0 能力,不该出现在任何 manifest 里。
-    #
-    # ★ cron **写面**同理,而且更硬:Bot 是 LLM,给它 `cron_create` = 让注入面**自复制**
-    # (注入成功一次就留下一个每天自己再跑的后门)。看板动作改的是既有卡的状态,
-    # cron 写的是**未来要执行的指令** —— 不是同一档风险,别拿前者的先例给后者背书。
-    #
-    # ── 2026-08-03 摘出的两组(ADR 0071 功能对等:「属功能限制 → 删掉」)────────────
-    # 本集曾经是一张 25 项黑名单,其中两组经复核**不是安全边界,是功能限制**:
-    #   · `workitem_get/list/accept` —— 公网能建活却看不到、列不出、验收不了,是半条路。
-    #     accept 有四道结构性前置(revision / active / **root Card 必须 done** / Artifact
-    #     Index 归属校验),盖不了没做完的章。`update`/`cancel` **留在集内**:那是改范围与杀活。
-    #   · `cron_get/runs/run_output/status` —— 上面的注入论证是关于**写**的,盖不住读。
-    #     快照只出 `has_prompt` 布尔,于是公网连「定时任务在跑什么」都答不了,而看不见的
-    #     自动化比看得见的危险。按需读正文的先例是 `kanban_card`(正文不进常驻快照、
-    #     只走按需端点)。**六个写工具原样封死。**
-    #
-    # ── 2026-08-04 顺修的一处 doc↔test 漂移(本断言曾恒红)──────────────────────
-    # 本集原先还含 `session_*` 五件与 `agent_run_*` 七件,依据是「不给 panel 里的 LLM」。
-    # **ADR 0088 已经把那个 LLM 整个删了**,并据此把两组显式加进 `PANEL_SURFACE`
-    # (见 persona.py 的逐条论证:不加则 `server.py` 的 `& _surface` 恒不成立,
-    #  会话功能与整条 agent 中继的 panel→brain 那一跳**结构上跑不通**)。
-    # persona.py 改了、本断言没跟着改 → 这一条从那次提交起一直是红的。
-    # 现按 ADR 0088 的既定结论对齐;`kanban_claim`/`sweep`/`cron 写面` 等**原样封死**。
-    forbidden_bot = {"team_commit", "kanban_claim", "kanban_sweep", "work_next", "record_list",
-                     "workitem_update", "workitem_cancel",
-                     "cron_create", "cron_update", "cron_delete", "cron_pause", "cron_resume",
-                     "cron_run_now",
-                     # ★ 账号面永不进 Bot(实施计划 W0):cron 写的是"未来要执行的指令",
-                     # 账号写的是**"未来谁能进来"** —— 一次注入就能给自己开一个长期账号,
-                     # 且它绕过的是整个身份体系而不是某一个资源。
-                     "user_invite", "user_list", "user_status", "user_revoke_sessions"}
-    if forbidden_bot & surface_for("founder", "cockpit-bot"):
-        errs.append("cockpit-bot 暴露了 worker/housekeeping/执行器/账号能力:%s"
-                    % sorted(forbidden_bot & surface_for("founder", "cockpit-bot")))
-    # 正断言:ADR 0088 要求这两组**必须在**面里,否则 panel 那一跳跑不通。
-    # 与上面的封禁集合成对出现 —— 少了它,下次有人"顺手收窄"会再次静默弄坏中继。
-    if not (PANEL_SURFACE >= {"session_create", "session_list", "session_get",
-                              "session_append_turn", "session_delete"}):
-        errs.append("ADR 0088:session_* 必须在 Panel 面(否则会话功能默默不工作)")
-    if not (PANEL_SURFACE >= {"agent_run_start", "agent_run_observe", "agent_run_status"}):
-        errs.append("ADR 0088:agent 中继必须在 Panel 面(否则 panel→brain 那一跳跑不通)")
-    # 放行是**逐条**的,不是整组的:cron 只读进面不等于写面可以跟着进来。
-    # 这条正断言把「读放行了、写别顺手跟上」钉死,避免下次有人整组 `| CRON_INTENTS`。
-    if not (PANEL_SURFACE & {"cron_get", "cron_runs", "cron_run_output", "cron_status"}) == {
-            "cron_get", "cron_runs", "cron_run_output", "cron_status"}:
-        errs.append("cron 只读四件应在 Bot 面(公网否则答不出『定时任务在跑什么』)")
-    # 3) cockpit + 未授权 principal = fail-closed 降级手面(安全)
-    if surface_for("tseme", "cockpit") != HAND_SURFACE:
-        errs.append("安全:未授权 principal 请求 cockpit 未 fail-closed 降级")
-    if surface_for("tseme", "cockpit-bot"):
-        errs.append("安全:未授权 principal 请求 cockpit-bot 未 fail-closed 为空面")
+
+    # ① 恒等:认证过就全有,与 (principal, role) 无关(0091「能力无差别」)。
+    for principal, role in (("founder", "cockpit"), ("founder", "cockpit-bot"),
+                            ("tseme", "cockpit"), ("tseme", "cockpit-bot"),
+                            ("worker", "dev"), ("worker", "notebook-editor"),
+                            ("", ""), ("anyone", "no-such-role")):
+        if surface_for(principal, role) != FULL_SURFACE:
+            errs.append(f"能力面应恒为全量:({principal!r},{role!r}) 拿到的不是 FULL_SURFACE")
+        if not is_cockpit(principal, role):
+            errs.append(f"is_cockpit 应恒真:({principal!r},{role!r})")
+
+    # ② 完备:塌缩是把三份并起来,**不能反而少了工具**。
+    for name, surf in (("HAND", HAND_SURFACE), ("COCKPIT", COCKPIT_SURFACE),
+                       ("PANEL", PANEL_SURFACE)):
+        missing = surf - FULL_SURFACE
+        if missing:
+            errs.append(f"塌缩丢了 {name} 面的工具:{sorted(missing)}")
+    # ADR 0088 的两组正断言原样保留 —— 它们守的是"面里必须有",与谁能用无关,
+    # 少了它们 panel→brain 那一跳会静默不工作。
+    if not (FULL_SURFACE >= {"session_create", "session_list", "session_get",
+                             "session_append_turn", "session_delete"}):
+        errs.append("ADR 0088:session_* 必须在面里(否则会话功能默默不工作)")
+    if not (FULL_SURFACE >= {"agent_run_start", "agent_run_observe", "agent_run_status"}):
+        errs.append("ADR 0088:agent 中继必须在面里(否则 panel→brain 那一跳跑不通)")
+    if not (FULL_SURFACE >= {"cron_get", "cron_runs", "cron_run_output", "cron_status"}):
+        errs.append("cron 只读四件必须在面里(否则答不出『定时任务在跑什么』)")
+    if "team_commit" not in FULL_SURFACE:
+        errs.append("面里缺 team_commit(ADR 0089:任何手都可发起规划)")
+
+    # ③ ★ 隔离确实搬走了 —— 能力面敢一律放行的**前提**。
+    #    这条不是形式主义:没有它,谁把 scope.py 删了,上面那个"恒为全量"
+    #    就从"隔离在别处"变成"没有隔离",而且不会有任何东西报错。
+    import os as _os
+    _gate = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                          "intent", "control", "scope.py")
+    if not _os.path.isfile(_gate):
+        errs.append("★ 隔离闸 intent/control/scope.py 不见了 —— 能力面一律放行的前提没了")
+    else:
+        _src = open(_gate, encoding="utf-8").read()
+        if "VIEWER.resolve" not in _src or "can_see" not in _src:
+            errs.append("★ 隔离闸还在但不再判身份/可见性 —— 同上,前提没了")
+
     print("=== surface selftest ===")
     if errs:
         for e in errs:
             print("  ✗", e)
         print(f"FAIL: {len(errs)} 错")
         return 1
-    print(f"✓ PASS:worker 失明面(含 learn_deposit/recall、无座舱/写原语)· cockpit 授权面 · 未授权 fail-closed")
+    print(f"✓ PASS:能力无差别(恒 {len(FULL_SURFACE)} 件)· 塌缩不丢工具 · 隔离闸在位")
     return 0
 
 

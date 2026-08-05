@@ -422,13 +422,35 @@ COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | CONSULT | RECORDS
                 | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY
 
+# ── ADR 0091:能力无差别 ──────────────────────────────────────────────────────
+#
+# **认证是唯一的权限边界:通过 = 全能力,不通过 = 零。** 上面那些分档闭集
+# (HAND_SURFACE / COCKPIT_SURFACE / PANEL_SURFACE 及其十几个组件)回答的都是
+# 同一个问题「你能干什么」,而 0091 之后这个问题只有一个答案。
+#
+# 它们**暂时留着**不是因为还在用,而是因为一次删干净会让这个提交没法读:
+# 面的塌缩(本行)与清单的清理是两件事,分两步做。
+# `selftest_scope_exhaustive` 盯着 `INTENTS` —— 那份才是真正要留下来的工具清单。
+FULL_SURFACE = COCKPIT_SURFACE | PANEL_SURFACE
+
 
 def persona():
     return os.environ.get("OC_MCP_PERSONA", "hand").strip().lower()
 
 
 def is_orchestrator():
-    return persona() == "orchestrator"
+    """ADR 0091 起**恒真** —— 能力面不再按 persona 二分。
+
+    ⚠️ 保留这个函数(而不是删掉它的 20 个调用点)是刻意的过渡:让"面塌缩"这一步
+    可以单独 revert。调用点在本轮后续清理里逐个摘掉,摘完这个函数才删。
+
+    ★ 它恒真的**副作用正是 0091 §3 想要的**:`recall_board` 的
+      `view != "mine" and not is_orchestrator()` 那道拒绝自动失效,
+      整板视图从「denied」变成可取 —— 而"手默认只看自己领的卡"由默认参数
+      `view="mine"` 继续保持。**denied → default**,行为保留、归类改变。
+      跨用户那一半已由 W1 的归属行级过滤接管,不靠这里。
+    """
+    return True
 
 
 def surface_for(p=None):
