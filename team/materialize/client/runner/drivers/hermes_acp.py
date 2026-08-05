@@ -145,7 +145,8 @@ def run(card, context, cfg, mcp):
     if not configured(cfg):
         raise DriverUnavailable("Hermes Gateway 未配置")
 
-    project = card.get("project") or cfg.get("projects", [""])[0]
+    # 卡自带项目(brain 侧接的链);拿不到就明说"未知",**不从配置里编一个**。
+    project = card.get("project") or "(unknown)"
     log = RunLog(_cfg_get(cfg, "runlog", "dir", default="~/.oc/runlogs"),
                  project=project, board=card.get("board"), card_id=card.get("id"),
                  run_id=card.get("run_id"))
@@ -160,7 +161,11 @@ def run(card, context, cfg, mcp):
     started = GW.start_run(
         prompt,
         profile=card.get("assignee"),
-        workspace=_cfg_get(cfg, "gateway", "workspace"),
+        # ★ 工作区来自**这张卡**(`oc_runner.workdir_for` 按卡的项目查出来的),
+        #   而不是配置里的全局一个。改造前是 `gateway.workspace` —— 于是一个
+        #   服务多项目的 runner 会把 A 和 B 的卡跑在**同一个目录**里。
+        #   `gateway.workspace` 降为兜底(单项目部署仍可只配它)。
+        workspace=card.get("workdir") or _cfg_get(cfg, "gateway", "workspace"),
         model=_cfg_get(cfg, "gateway", "model"),
         provider=_cfg_get(cfg, "gateway", "provider"),
         toolsets=_cfg_get(cfg, "gateway", "toolsets", default=[]),

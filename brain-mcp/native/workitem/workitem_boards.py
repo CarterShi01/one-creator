@@ -69,6 +69,36 @@ def live_boards(store=None, project_boards=(), limit=2000):
     return sorted(boards)
 
 
+def board_projects(store=None, limit=2000):
+    """`{board_slug: project_slug}` —— **板属于哪个项目**。
+
+    ## 为什么需要它
+
+    `work_next` 回的卡此前只带 `board`,而 ADR 0087 之后 board 长成
+    `wi_47ea0c61…` 这种不透明的 id —— **人和执行体都看不出这张卡属于哪个项目**。
+    于是 runner 只能从"自己配置里的项目"反推(`card.get("project") or cfg[projects][0]`),
+    那是**从执行体那边编的**,不是从卡那边来的:板与项目一旦对不上就静默错标,
+    而错标的后果是**在错的项目目录里改代码**。
+
+    项目是**卡的属性**(卡 → board → WorkItem → `project_ref`),链条一直是完整的,
+    只是没人用它。这个函数把它接上。
+
+    读不到就返回 `{}` —— 调用方据此**不填 project 字段**(而不是填一个猜的)。
+    """
+    try:
+        source = store or _open_store()
+        listing = source.list()
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for manifest in list(listing.get("items") or [])[:max(1, int(limit))]:
+        slug = _board_slug(manifest)
+        ref = str(manifest.get("project_ref") or "")
+        if slug and ref.startswith("project://"):
+            out[slug] = ref[len("project://"):]
+    return out
+
+
 def _ref_owner(ref):
     text = str(ref or "")
     for scheme in ("principal://", "agent://"):

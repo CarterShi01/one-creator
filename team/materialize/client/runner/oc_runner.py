@@ -40,7 +40,19 @@ SELF_PATH = os.path.abspath(__file__)
 
 DEFAULT_CONFIG = {
     "enabled": False,
-    "projects": [],
+    # 项目 → **这台机器上的工作目录**。
+    #
+    # ★ 2026-08-06:从 `[]`(只是项目名列表)改成 map。它同时表达两件事:
+    #   **我服务这些项目** + **它们在这台机器上的哪个目录**。
+    #
+    # 为什么工作目录必须住在这里、不能从大脑查:registry 里确实有 `local_workdir`
+    # (`hermes-home/projects/<slug>/project.yaml`),但那份 registry 在**核心机**上,
+    # `one-creator` 的值是 `/one-creator`(容器路径)—— 对另一台机器上的手毫无用处。
+    # **项目→目录的映射天生是每台机器本地的。**
+    #
+    # 兼容:仍接受旧的 list 形态(见 `normalize_projects`),那时 workdir 未知 →
+    # 领得到卡但**执行时 blocked**,而不是在错的目录里干。
+    "projects": {},
     "engine": "hermes",
     "driver": "hermes-acp",
     "poll": {"idle_seconds": 30, "max_backoff_seconds": 300},
@@ -79,6 +91,33 @@ FUTURE_DRIVERS = {"claude-code-acp", "codex-acp"}
 
 # ── 配置 ─────────────────────────────────────────────────────────────────────
 
+def normalize_projects(raw):
+    """`projects` 归一成 `{slug: workdir|None}`。
+
+    接受三种写法(旧配置不许因为升级而静默失效):
+        {"a": "/path", "b": "/path"}   → 原样
+        ["a", "b"]                     → {"a": None, "b": None}(领得到,执行时 blocked)
+        "a"                            → {"a": None}
+    """
+    if isinstance(raw, dict):
+        return {str(k): (str(v) if v else None) for k, v in raw.items()}
+    if isinstance(raw, str):
+        return {raw: None} if raw else {}
+    if isinstance(raw, (list, tuple)):
+        return {str(x): None for x in raw if x}
+    return {}
+
+
+def workdir_for(cfg, project):
+    """这张卡该在哪个目录里干。**查不到就是 None,绝不回落。**
+
+    回落到"配置里的第一个项目"或"当前目录"= **在错的项目里改代码**,
+    比不干活坏得多。所以调用方拿到 None 一律 blocked 并说清楚。
+    """
+    got = (cfg.get("projects") or {}).get(str(project or ""))
+    return os.path.abspath(os.path.expanduser(got)) if got else None
+
+
 def load_config(path=CONFIG_PATH):
     """读 `~/.oc/runner.yaml`;缺文件按全默认(`enabled: false`)算——不在这里代写,
     落盘默认值是装机(`apply.sh`)的职责,读配置的函数不该有写盘副作用。"""
@@ -91,6 +130,7 @@ def load_config(path=CONFIG_PATH):
                 cfg[k].update(v)
             else:
                 cfg[k] = v
+    cfg["projects"] = normalize_projects(cfg.get("projects"))
     return cfg
 
 
@@ -309,6 +349,17 @@ def _run_card(cfg, mcp, card, project):
     if driver not in SUPPORTED_DRIVERS:
         reason = "runner.driver_unsupported:%s" % (driver or "(missing)")
         return _signal_runner_blocked(mcp, card, reason)
+    # ★ 执行落点由**卡**决定,不由执行体决定(2026-08-06)。
+    #   卡自带 `project`(brain 侧从 board → WorkItem → project_ref 接上),
+    #   这里查它在**这台机器**上的目录。查不到就 blocked ——
+    #   **在错的项目目录里改代码,比不干活坏得多。**
+    workdir = workdir_for(cfg, card.get("project"))
+    if not workdir:
+        return _signal_runner_blocked(
+            mcp, card, "runner.no_workdir:%s" % (card.get("project") or "(卡未带项目)"))
+    if not os.path.isdir(workdir):
+        return _signal_runner_blocked(mcp, card, "runner.workdir_missing:%s" % workdir)
+    card["workdir"] = workdir
     try:
         context = mcp.call("work_context", {"task_id": card.get("id"), "board": card.get("board")})
         return hermes_acp.run(card, context, cfg, mcp)
@@ -511,7 +562,11 @@ def cmd_status(_args):
     state = _read_state()
     print("== oc run status ==")
     print(f"  enabled: {cfg['enabled']}")
-    print(f"  projects: {cfg['projects'] or '(未配置)'}")
+    if cfg["projects"]:
+        for _slug, _dir in sorted(cfg["projects"].items()):
+            print(f"  project: {_slug} → {_dir or '⚠ 未配 workdir(领得到但执行会 blocked)'}")
+    else:
+        print("  projects: (未配置 —— 不会领取任何卡)")
     print(f"  mode: {cfg['mode']}  max_cards_per_poll: {cfg['max_cards_per_poll']}")
     print(f"  engine: {cfg['engine']}  driver: {cfg['driver']}")
     if cfg.get("driver") == "hermes-acp":

@@ -283,6 +283,20 @@ def register(mcp, *, io, persona=None):
         fresh, leased = LEASE.split_and_acquire_multi(cards, holder=hand,
                                                       default_board=sc["board"])
 
+        # ★ 每张卡带上**它自己的项目**(2026-08-06)。
+        #   ADR 0087 之后 board 是 `wi_47ea0c61…` 这种不透明 id —— 人和执行体都看不出
+        #   这张卡属于哪个项目。runner 因此只能从自己的配置反推,那是**从执行体那边编的**,
+        #   板与项目一旦对不上就静默错标,而错标 = **在错的项目目录里改代码**。
+        #   项目是卡的属性(卡 → board → WorkItem → project_ref),这里把链条接上。
+        #   查不到就**不填**(而不是填一个猜的)——消费方据此 blocked,不硬干。
+        by_board = await io(BOARDS.board_projects)
+        for card in fresh:
+            slug = by_board.get(card.get("board"))
+            if not slug and card.get("board") == sc["board"]:
+                slug = sc["board"]          # 项目板:板名即项目 slug
+            if slug:
+                card["project"] = slug
+
         out = {"project": sc["board"], "via": sc["via"], "board": sc["board"],
                "boards": raw.get("boards") or [],
                # ★ 2026-08-06:回一个 `principal`,让领卡方能显示"我在替谁干活"。

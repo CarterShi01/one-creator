@@ -64,7 +64,17 @@ def main():
             "  push: true\n"
         )
     merged = R.load_config(cfg_path)
-    check("配置覆盖标量字段", merged["enabled"] is True and merged["projects"] == ["one-creator"])
+    # 2026-08-06:`projects` 从列表变成 `{slug: workdir}` map —— 它要同时表达
+    # "服务哪些项目"与"它们在**这台机器**上的哪个目录"。旧的 list 写法仍接受
+    # (workdir=None → 领得到但执行时 blocked,而不是在错的目录里干)。
+    check("配置覆盖标量字段", merged["enabled"] is True)
+    check("旧 list 形态仍认,workdir 未知记成 None(不猜一个目录)",
+          merged["projects"] == {"one-creator": None}, merged["projects"])
+    check("map 形态:项目 → 本机工作目录",
+          R.normalize_projects({"a": "/tmp/a"}) == {"a": "/tmp/a"})
+    check("★ workdir 查不到就是 None,**绝不回落**(回落 = 在错的项目里改代码)",
+          R.workdir_for({"projects": {"a": "/tmp/a"}}, "b") is None
+          and R.workdir_for({"projects": {}}, "a") is None)
     check("配置 nested merge 保留未覆写默认", merged["poll"]["idle_seconds"] == 7
           and merged["poll"]["max_backoff_seconds"] == 300
           and merged["runlog"]["push"] is True
