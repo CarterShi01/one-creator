@@ -209,9 +209,34 @@ def comments_of(task_id, board=None, db_path=None, limit=500):
              "body": row["body"], "created_at": row["created_at"]} for row in rows]
 
 
+# 待人项可能挂在哪些状态的卡上。
+#
+# ★ 2026-08-06 修正:**不能只扫 blocked**。`work_signal(sig=blocked, question=…)` 会
+#   立刻把 marker 落进评论,但卡的状态要等 **bridge** 下一拍才真的变 blocked
+#   (ADR 0010:手不直接改卡状态)。只扫 blocked 的话:
+#     · 有 bridge 时 → 有一个 ~5s 的窗口期,待人项已提出却谁都看不见;
+#     · **没有 bridge 时(runner 直驱 / 人手动 claim)→ 永远看不见。**
+#   这正是 `pending.py` docstring 里说的「`blocked` 是语义重载」咬回来了 ——
+#   待人项的真相是**评论里的 marker**,不是卡的 status。
+#   (这个洞是旅程 e2e `x1-hitl.sh` 第一次跑就抓出来的,状态断言测不出它。)
+PENDING_HOST_STATUSES = ("blocked", "running")
+
+
 def blocked_cards(board=None, db_path=None, limit=200):
-    """这块板上所有 blocked 卡(待人项只可能挂在 blocked 卡上)。"""
-    return list_cards(status="blocked", board=board, db_path=db_path, limit=limit)["cards"]
+    """待人项**可能**挂在其上的卡(见 `PENDING_HOST_STATUSES`)。
+
+    名字保留是为了不动调用方;它现在的含义是"待人项的宿主卡候选",不只是 blocked。
+    """
+    seen, out = set(), []
+    for status in PENDING_HOST_STATUSES:
+        for card in list_cards(status=status, board=board, db_path=db_path,
+                               limit=limit)["cards"]:
+            key = card.get("id")
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(card)
+    return out
 
 
 def complete(task_id, result, summary=None, expected_run_id=None, board=None, db_path=None):

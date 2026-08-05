@@ -155,6 +155,26 @@ def is_stale_request(item, live_run):
     return str(mine) != str(live)
 
 
+async def _visible_boards(io, boards, viewer):
+    """按可见性收窄板集合。**无身份时不收窄。**
+
+    ★ 这条与 `work_next` 的派发闸、`projection/snapshot._visibility` 是**同一条规则**:
+      无身份(私域本地 stdio / 未归属 token)那条路上没有第二个用户,贸然全滤
+      会让单用户部署**什么都看不到**。`work_next` 的注释早就写过这个失败模式,
+      而 `work_pending` / `work_changes` 刚落地时把它重演了一遍 ——
+      `can_see(wi_*, None)` 恒 False,于是无身份调用**静默返回空**,
+      表现成"现在没有要你处理的",而真相是"我不知道你是谁所以什么都不给你看"。
+      (这个洞是旅程 e2e `x1-hitl.sh` 抓出来的:count 恒为 0。)
+    """
+    if not viewer:
+        return list(boards)
+    out = []
+    for name in boards:
+        if await io(DISPATCH.can_see, name, viewer):
+            out.append(name)
+    return out
+
+
 async def scope_visible(io, ctx, project, board, tool):
     """解析 project 并**判可见性**(ADR 0091 W1-b)。返回 `(sc, error)`。
 
@@ -399,10 +419,9 @@ def register(mcp, *, io, persona=None):
         viewer = PC.current_or(None)
         boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
 
+        visible = await _visible_boards(io, boards, viewer)
         items, cap = [], max(1, min(int(limit or 50), 200))
-        for board_name in boards:
-            if not await io(DISPATCH.can_see, board_name, viewer):
-                continue
+        for board_name in visible:
             for card in await io(K.blocked_cards, board=board_name):
                 comments = await io(K.comments_of, card.get("id"), board=board_name)
                 found, _resolved = PENDING.parse(comments)
@@ -419,7 +438,8 @@ def register(mcp, *, io, persona=None):
                     item["assignee"] = card.get("assignee")
                     items.append(item)
         items.sort(key=lambda x: (str(x.get("asked_at") or ""), str(x.get("card") or "")))
-        out = {"project": sc["board"], "board": sc["board"], "boards": boards,
+        # `boards` 报的是**实际扫过的**那些,不是候选集 —— 报候选会让人以为都查过了。
+        out = {"project": sc["board"], "board": sc["board"], "boards": visible,
                "count": len(items[:cap]), "pending": items[:cap],
                "truncated": bool(truncated or len(items) > cap)}
         if out["truncated"]:
@@ -506,11 +526,7 @@ def register(mcp, *, io, persona=None):
         viewer = PC.current_or(None)
         boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
 
-        visible = []
-        for board_name in boards:
-            allowed = await io(DISPATCH.can_see, board_name, viewer)
-            if allowed:
-                visible.append(board_name)
+        visible = await _visible_boards(io, boards, viewer)
 
         per_board = max(20, min(int(limit or 100), 100))
         changes = []

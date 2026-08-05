@@ -403,6 +403,10 @@ services:
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
       - OC_MCP_PORT=8932
+      # 「谁在什么时候调了哪个工具」(gate/tool_audit.py)。既有审计只记 HTTP path,
+      # 而 MCP 的 path 恒为 /mcp —— 那份审计答不了"调了什么"。默认关,这里在核心机上开着:
+      # 它是旅程 e2e 的调用序列断言的**唯一数据源**,而且不记参数(只记工具名+结果+耗时)。
+      - OC_TOOL_AUDIT=${OC_TOOL_AUDIT:-1}
       - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):同 brain-mcp(:8930 兼容别名,playwright=8931)
       # OC_MCP_PERSONA 已随 ADR 0091 失效(能力面不再二分)——删掉而不是留着设成别的值:
       # 留一个不起作用的开关,下一个人会以为翻它有用。
