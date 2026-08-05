@@ -94,6 +94,43 @@ class OwnerResolver:
         self._cache[key] = owner
         return owner
 
+    def visible(self, board, viewer):
+        """`viewer` 能不能**看见**这块板上的东西(ADR 0091 的读侧规则)。
+
+        ⚠️ 与 `owner_of_board` 不是同一个问题。0091 §2 把两件事分开:
+        **owner(排他)决定谁能改/撤/领;visibility(可共享)决定谁能看。**
+        所以读路径用这个,写路径才用 owner。
+
+        三档:
+
+            ① `wi_*` 活板 —— **运行期**资源,一活一板。归属判得出且等于 viewer 才可见;
+               判不出 → 不可见(fail-closed,与 work_next 的"无主一张都不派"同向)。
+            ② 项目板 —— **声明期**容器。
+               · 声明了 `members` → `viewer ∈ members` 才可见(这就是"显式共享的可见性");
+               · **没声明 `members` → 可见**。
+            ③ 匿名(viewer 为空)→ 一律不可见。
+
+        ### ② 那条"没声明就可见"是**刻意的**,不是漏判
+
+        0091 §2 的原则是「**声明期的不分区**,运行期的归人」——`members` 没写,
+        就是这个项目**没有被分区**,不是"分区了但成员是空集"。把未声明读成空集
+        会让每一块存量项目板对所有人消失(实测:今天 5 个声明项目里
+        **0 个**写了 `members`),那是把一条声明层的留白当成了拒绝。
+
+        想要项目板隔离,就去项目声明里写 `members` —— 一处声明,立刻生效。
+        这条"声明即分区"的可逆性,正是它敢默认放行的理由。
+        """
+        who = str(viewer or "").strip()
+        if not who:
+            return False
+        key = str(board or "")
+        if not key:
+            return False
+        if _WI_BOARD.match(key):
+            return self.owner_of_board(key) == who
+        members = self._members_of(key) or []
+        return (not members) or (who in members)
+
     def split(self, cards, viewer):
         """cards → (mine, unattributed)。别人的卡**两个列表都不进** —— 不出现即不存在。"""
         mine, orphan = [], []
@@ -130,3 +167,8 @@ def _project_members(slug):
 def resolve(cards, viewer, store=None, members_of=None):
     """便捷入口:一次性建解析器并切分。"""
     return OwnerResolver(store=store, members_of=members_of).split(cards, viewer)
+
+
+def can_see(board, viewer, store=None, members_of=None):
+    """便捷入口:`viewer` 能不能看见这块板(读侧,见 `OwnerResolver.visible`)。"""
+    return OwnerResolver(store=store, members_of=members_of).visible(board, viewer)

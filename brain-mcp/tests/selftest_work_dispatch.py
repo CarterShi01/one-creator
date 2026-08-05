@@ -64,6 +64,36 @@ check("★ 项目板 + 多成员 → **不猜**(判不出比猜错好)",
 check("项目板 + 零成员 → 判不出", resolver().owner_of_board("empty-proj") == "")
 check("未知 board → 判不出", resolver().owner_of_board("no-such-board") == "")
 
+# ── 读侧可见性(ADR 0091)—— 与 owner 不是同一个问题 ──────────────────────────
+#
+# 0091 §2:**owner(排他)决定谁能改/撤/领;visibility(可共享)决定谁能看。**
+# 所以下面这组断言里,`shared-proj` 对两个人都**可见**(显式共享),
+# 但它的 `owner_of_board` 仍然是 ""(上面那条"多成员不猜"照旧成立)——两者并行不悖。
+check("① 活板:自己的可见", resolver().visible("wi_alpha", "carter") is True)
+check("① 活板:**别人的不可见**(硬边界)", resolver().visible("wi_alpha", "tseme") is False)
+check("① 活板:归属判不出 → 不可见(fail-closed)",
+      resolver().visible("wi_nobody", "carter") is False)
+check("② 项目板 + 声明了 members + 我在里面 → 可见",
+      resolver().visible("solo-proj", "carter") is True)
+check("② 项目板 + 声明了 members + **我不在里面 → 不可见**",
+      resolver().visible("solo-proj", "tseme") is False)
+check("② 共享项目:两人都可见(visibility 可共享,与 owner 判不出并行不悖)",
+      resolver().visible("shared-proj", "carter") is True
+      and resolver().visible("shared-proj", "tseme") is True)
+check("★ ② 项目板**未声明 members → 可见**(声明期的不分区;没声明就是没分区,"
+      "不是空集。实测今天 5 个声明项目里 0 个写了 members,读成空集会让存量板对所有人消失)",
+      resolver().visible("no-such-board", "carter") is True)
+check("② 声明了 members 但是空列表 → 视同未分区(与未声明同档)",
+      resolver().visible("empty-proj", "tseme") is True)
+check("③ **匿名一律不可见**(ADR 0091:认不出身份=匿名,不是创始人)",
+      resolver().visible("solo-proj", None) is False
+      and resolver().visible("no-such-board", "") is False)
+check("③ 匿名对活板同样不可见", resolver().visible("wi_alpha", None) is False)
+check("空 board 名 → 不可见(不当成通配)", resolver().visible("", "carter") is False)
+check("模块级 can_see 与 resolver().visible 同义",
+      DISPATCH.can_see("wi_alpha", "carter", store=FakeStore(), members_of=members_of) is True
+      and DISPATCH.can_see("wi_alpha", "tseme", store=FakeStore(), members_of=members_of) is False)
+
 CARDS = [
     {"id": "t1", "board": "wi_alpha"},      # carter 的
     {"id": "t2", "board": "wi_beta"},       # tseme 的

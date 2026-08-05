@@ -13,6 +13,8 @@ import notebook_tools as NB
 import persona as PERSONA
 import project as P
 import team_tools as TEAM
+import viewer as VIEWER
+import workitem_dispatch as DISPATCH
 from mcp.server.fastmcp import Context
 
 
@@ -57,6 +59,35 @@ def _mine_across_boards(roles, status, project_board, limit=50):
             "status": status, "count": len(cards), "cards": cards, "truncated": truncated}
 
 
+def _not_visible(board):
+    """看不见和不存在给**同一个**回答 —— 不给存在性 oracle。
+
+    与 `workitem_api` 的 "Someone else's WorkItem returns the same workitem-not-found"
+    是同一条纪律:能区分"没有这块板"与"有但不给你看",本身就是一条信息泄漏。
+    """
+    return {"error": "board-not-found", "board": board,
+            "reason": "没有这块板,或它不归你(两种情况刻意给同一个回答)。"}
+
+
+def _boards_for(viewer):
+    """板清单按可见性过滤。
+
+    `wi_*` 活板是**运行期**资源,一活一板 → 按归属过滤;
+    项目板是**声明期**容器 → 未声明 `members` 即不分区,照出
+    (判据全在 `workitem_dispatch.visible`,这里不重写一份)。
+
+    `current` 也要跟着过:指向一块你看不见的板等于告诉你它存在。
+    """
+    raw = K.boards() or {}
+    resolver = DISPATCH.OwnerResolver()
+    kept = [b for b in (raw.get("boards") or [])
+            if resolver.visible(str((b or {}).get("slug") or ""), viewer)]
+    current = raw.get("current")
+    if current and not resolver.visible(str(current), viewer):
+        current = None
+    return {"current": current, "boards": kept}
+
+
 def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def recall_memory(query: str | None = None, scope: str = "auto", list: bool = False,
@@ -99,16 +130,30 @@ def register(mcp, *, io, persona=None):
         - view='list'(**仅座舱**):整板按 status(ready/blocked/running/done/triage;空=全)列。
         - view='boards'(**仅座舱**):列所有看板(=项目)+ 当前。
         - view='digest'(**仅座舱**):每轮 board 刷新——当前态 + 自 since_event_id 的变化 + 可注入 text(ADR 0009 拉式)。
-        整板视图(list/boards/digest)在手面被调 → denied(全板视野不给打工手)。"""
+        整板视图(list/boards/digest)在手面被调 → denied(全板视野不给打工手)。
+
+        ★ **归属行级过滤(ADR 0091)** —— 与上面那道 persona 闸是**纵深不是替代**:
+          persona 管"这个**面**有没有整板视图",归属管"这些**行**是不是你的"。
+          0091 之后 persona 那道会拆掉,而这一道就是接它班的那条唯一规则,
+          所以先加、后拆(顺序反了会有一段两道都不在的真空期)。"""
         if view != "mine" and not PERSONA.is_orchestrator():
             return PERSONA.denied("recall_board")
+        # 认不出身份 → 运行期资源一律不给。**不回落到进程级/创始人**(公网面的匿名请求会走到这)。
+        who = VIEWER.resolve()
+        if not who:
+            return VIEWER.deny("recall_board")
         # view=boards 是【全局】操作(列所有板,= 旧 kanban_boards)——不绑 project,故在 P.resolve 之前返回;
         # 否则裸客户端(无 roots、无 project 参数)会被 resolve 拦成 error,拿不到 boards(KB01 根因)。
         if view == "boards":
-            return await io(K.boards)
+            return await io(_boards_for, who)
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
+        # 单板视图(list/digest)在**板粒度**判可见性就够 —— 一块板只有一个归属。
+        # 这么切还顺手堵住一个泄漏:`board_digest` 会把卡拼进一段可注入的 `text`,
+        # 事后过滤卡列表拦不住那段文本;在进去之前就判,text 根本不会被生成。
+        if view in ("list", "digest") and not await io(DISPATCH.can_see, sc["board"], who):
+            return _not_visible(sc["board"])
         if view == "mine":
             roles = TEAM.roles_for_executor(executor)
             # ★ 跨板合并(ADR 0087 修订)。板粒度从"一个项目一块"变成"一个 WorkItem 一块"
@@ -116,8 +161,21 @@ def register(mcp, *, io, persona=None):
             #   活都在各自的 `wi_*` 板上。这是本次改动里最严重的功能性断点,所以这里
             #   对该项目的**活板**逐块查后合并。
             #   项目板仍在集合里:存量 WorkItem 的卡、以及不属于任何活的临时卡都在那儿。
-            return {"project": sc["board"], "executor": executor,
-                    **(await io(_mine_across_boards, roles, status, sc["board"]))}
+            out = {"project": sc["board"], "executor": executor,
+                   **(await io(_mine_across_boards, roles, status, sc["board"]))}
+            # `mine` 跨多块板合并,所以要**逐卡**判(板粒度判不了)。
+            # 复用派发闸那套 `split`:别人的卡两个列表都不进 —— 不出现即不存在。
+            kept, orphan = await io(DISPATCH.resolve, out.get("cards") or [], who)
+            out["cards"] = kept
+            out["count"] = len(kept)
+            if orphan:
+                # 沿用 work_next 的体例:刺眼地说出来。静默丢弃会让人以为"没活了",
+                # 而真相是"归属没回填"。
+                out["unattributed"] = len(orphan)
+                out["unattributed_note"] = (
+                    f"{len(orphan)} 张卡判不出归属,故不出现在任何人的清单里。"
+                    "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
+            return out
         if view == "digest":
             return {"project": sc["board"], "via": sc["via"],
                     **(await io(K.board_digest, board=sc["board"], since_event_id=since_event_id))}

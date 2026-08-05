@@ -109,9 +109,14 @@ def middleware(app):
 
         import principal_ctx
         token = principal_ctx.set_current(_principal_of(hdrs))
+        # ★ 同时带上"从哪道门进来"(ADR 0091)。无身份时两道门的正解相反:
+        #   本地/tailnet 无身份 → 进程级 principal 是对的;公网面无身份 → 必须匿名。
+        #   判据在 `gate/viewer.py`,这里只把事实带进上下文,与 principal 同一条 finally 复位。
+        face_token = principal_ctx.set_public_face(hdrs.get(FACE_HEADER) == "public")
         try:
             await app(scope, receive, send)
         finally:
+            principal_ctx.reset_public_face(face_token)
             principal_ctx.reset(token)
     return _mw
 

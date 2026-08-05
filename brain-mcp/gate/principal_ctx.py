@@ -92,3 +92,30 @@ def current_or(default=None):
 
 def has_current():
     return _CURRENT.get() is not None
+
+
+# ── 这次请求从**哪道门**进来(ADR 0091)────────────────────────────────────────
+#
+# 身份只回答"你是谁";还要知道"你从哪进来",因为**无身份**在两道门下的正解相反:
+#   · 本地 stdio / tailnet 直连,无身份 → 进程级 principal 是正确答案(部署决定,伪造不了);
+#   · 公网面,无身份                    → **匿名,零权**(回落=兜底成 founder=灾难)。
+# 判据落在 `gate/viewer.py`,这里只负责把这一位事实带进请求上下文。
+#
+# 与 principal 同一个中间件设置(`gate/audit.py`),同一条 finally 复位 —— 不新开机制。
+_PUBLIC_FACE = contextvars.ContextVar("oc_public_face", default=False)
+
+
+def set_public_face(value):
+    """标记本次请求来自公网面,返回 token(调用方**必须**在 finally 里复位)。"""
+    return _PUBLIC_FACE.set(bool(value))
+
+
+def reset_public_face(token):
+    try:
+        _PUBLIC_FACE.reset(token)
+    except (ValueError, RuntimeError):
+        pass
+
+
+def is_public_face():
+    return bool(_PUBLIC_FACE.get())

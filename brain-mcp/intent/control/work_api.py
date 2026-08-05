@@ -12,6 +12,7 @@ import kanban_tools as K
 import principal_ctx as PC
 import project as P
 import reachability as REACH
+import viewer as VIEWER
 import work_lease as LEASE
 import workitem_boards as BOARDS
 import workitem_dispatch as DISPATCH
@@ -29,6 +30,40 @@ def _pickup_boards(project_board, viewer):
         return BOARDS.pickup_boards(project_board, owner=viewer)
     except Exception:  # noqa: BLE001
         return ([project_board] if project_board else []), False, 0
+
+
+async def scope_visible(io, ctx, project, board, tool):
+    """解析 project 并**判可见性**(ADR 0091 W1-b)。返回 `(sc, error)`。
+
+    ## 为什么这四个工具此前一道归属闸都没有
+
+    `work_next` 早就按 owner 派卡了,于是很容易以为下游也被管住了 —— 但
+    `work_context` / `work_signal` / `work_alive` / `work_report` 全是**按 task_id 直取**:
+    **知道卡号就能读别人的卡正文、给别人的卡发信号**。这条路不经整板视图,
+    所以 persona 的失明也挡不住它 —— 它是一个独立于 persona 的存量隔离洞。
+
+    ## 为什么用 `visible()` 而不是直接判 owner
+
+    写路径按 0091 §2 本该判 owner(排他),但**今天项目板判不出 owner**
+    (`owner_of_board` 在成员数≠1 时刻意不猜,而实测 5 个声明项目里 0 个写了 `members`)。
+    直接上 owner 会把现有流程整个锁死。
+
+    而写路径其实还有一道**已经在的**闸:`work_signal` 要 `run_id`,而 run_id 只能从
+    **已按 owner 过滤过的** `work_next` 拿到。所以这里先统一到"可见性",
+    把"知道卡号就能碰"这个洞堵上;等项目声明里真写了 `members`,
+    再把写路径收紧到 owner-only —— 那时收紧不会误伤任何人。
+    """
+    sc = await P.resolve(ctx, project=project, board=board)
+    if "error" in sc:
+        return None, sc
+    who = VIEWER.resolve()
+    if not who:
+        return None, VIEWER.deny(tool)
+    if not await io(DISPATCH.can_see, sc["board"], who):
+        # 与 recall_board 同一条纪律:看不见和不存在给同一个回答,不给存在性 oracle。
+        return None, {"error": "board-not-found", "board": sc["board"],
+                      "reason": "没有这块板,或它不归你(两种情况刻意给同一个回答)。"}
+    return sc, None
 
 
 def register(mcp, *, io, persona=None):
@@ -51,6 +86,15 @@ def register(mcp, *, io, persona=None):
         if g:
             return g
 
+        # 匿名(公网面 + 无凭据)一律不给 —— ADR 0091「认不出身份=匿名,不是创始人」。
+        #
+        # ⚠️ **只加这一道,不把下面的 `viewer` 也换成 `VIEWER.resolve()`。** 那样会顺手改掉
+        #   派发语义:本地 stdio 下 `VIEWER.resolve()` 回落到进程级 `founder`,于是派发闸从
+        #   "不过滤"变成"按 founder 过滤",而项目板的 `owner_of_board` 判不出 owner
+        #   → 那些卡会集体变成 unattributed → **单用户部署一张卡都领不到**。
+        #   匿名判定与派发收窄是两件事,这里只补前者。
+        if VIEWER.is_anonymous():
+            return VIEWER.deny("work_next")
         viewer = PC.current_or(None)
 
         # ── ★ 跨板领卡(前置闸门)—— 一活一板之后,卡不再都在项目板上 ────────────────
@@ -123,6 +167,7 @@ def register(mcp, *, io, persona=None):
                 "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
         return out
 
+
     @mcp.tool()
     async def work_context(task_id: str, fetch: str | None = None, project: str | None = None,
                            board: str | None = None, ctx: Context | None = None) -> dict:
@@ -130,9 +175,9 @@ def register(mcp, *, io, persona=None):
         角色历史/评论 —— 与原生 LLM worker 拿到的一致)+ 结构化字段 + 附件清单。动手前先读。
         要取某个附件的**内容**(text→utf-8,binary→base64):传 ``fetch=<filename>``(远程手读不到
         脑主机 stored_path,brain-mcp 代读再经 MCP 流过来,2MB 上限)。project 自动探测,或显式传。"""
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
+        sc, err = await scope_visible(io, ctx, project, board, "work_context")
+        if err:
+            return err
         if fetch:
             return await io(K.attachment_get, task_id, fetch, board=sc["board"])
         return await io(K.get, task_id, board=sc["board"])
@@ -156,9 +201,9 @@ def register(mcp, *, io, persona=None):
             你不写,下游只能靠猜或重新翻代码;写空了不会有任何报错,只在下游静默失真。
         省略 summary → 回退拿 result 当交接(`handoff_summary = summary if summary is not None
         else result`);两个都省 → 下游只看到一条“未回传交接”占位符,并记一条告警事件。"""
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
+        sc, err = await scope_visible(io, ctx, project, board, "work_signal")
+        if err:
+            return err
         r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
                      reason=reason, board=sc["board"])
         LEASE.release(sc["board"], task_id)   # F2:终态即时释放租约(TTL 只是兜底)
@@ -169,9 +214,9 @@ def register(mcp, *, io, persona=None):
                          board: str | None = None, ctx: Context | None = None) -> dict:
         """作为干活的手,轮询你的 run 是否还活着 —— cancel 通道的手侧半边(ADR 0010)。在内环
         检查点调;alive=False ⇒ 你的 run 被取代(取消/重拆)⇒ 停手(再 work_signal 也会被弹回)。"""
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
+        sc, err = await scope_visible(io, ctx, project, board, "work_alive")
+        if err:
+            return err
         return await io(K.check_run, task_id, run_id, board=sc["board"])
 
     @mcp.tool()
@@ -185,9 +230,9 @@ def register(mcp, *, io, persona=None):
         crosses≥role/project→work_report kind='discovery' 带 suggest_role/target_project(供 Hermes 路由);
         done/fail/blocked=自陈事件。run_id 传 work_next 拿到的值(run-scoped, ADR 0010)。
         **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery}。"""
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
+        sc, err = await scope_visible(io, ctx, project, board, "work_report")
+        if err:
+            return err
         payload = {}
         if need:
             payload["need"] = need
