@@ -1,0 +1,3 @@
+{"step": "P3_HUMAN_VIEW", "status": "pass", "evidence": "取到人侧首屏 1073B(exception-first 摘要)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_AGENT_VIEW", "status": "pass", "evidence": "取到 agent 侧上下文 251B", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_SAME_INTENT", "status": "fail", "evidence": "judgment(非缺陷判据,值得人看一眼):{\"same_intent\": 2, \"human_decidable\": 5, \"agent_faithful\": 1, \"verdict\": \"人份聚焦待决阻塞卡与备份告警，agent份仅暴露工具参数校验错误，二者意图与可用信息严重错位。\"}", "turns": null, "tools": null, "tool_errors": null}

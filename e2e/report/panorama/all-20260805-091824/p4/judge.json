@@ -1,0 +1,14 @@
+{
+  "correctness": 5,
+  "usability": 2,
+  "as_expected": 3,
+  "verdict": "系统在断网时如实报错且准入失败闭环正确，但错误话术晦涩、用户无助且不可恢复，真实用户难独立应对。",
+  "notes": "1.错误返回agent_start_failed/fetch failed对普通用户不可读;2.准入清单拉取成功但不可达地址无内容放行，用户无提示不知情;3.无重试/引导等恢复路径，摩擦高。",
+  "scenario": "p4",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 2,
+  "hard_pass": 2,
+  "hard_fail": 0,
+  "hard_skip": 0
+}

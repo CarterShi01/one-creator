@@ -1,0 +1,116 @@
+{
+  "project": "oc-e2e-demo",
+  "via": "explicit",
+  "board": "oc-e2e-demo",
+  "boards": [
+    "oc-e2e-demo",
+    "wi_253e8927d8ba410c91366909ad4a9642",
+    "wi_e5997045c8a94f38a8006fd560f40ee0",
+    "wi_d9cdf1eed95049f2aa82edfa9f03be44",
+    "wi_66aa0329f8154f509f921427052e9877",
+    "wi_86e394851b2a43338ad8d4fc613c5f4b",
+    "wi_43ccdfbaff2d43969a47581416499b6a",
+    "wi_67ec7496e89c4845b4eb865c5e3b9d10",
+    "wi_c4c76d8b08c94e1e818f8efe71289e4e",
+    "wi_47f4ee06059b47aa9ffb6f008fc8af3d",
+    "wi_2c2121c2aacb462b99eb071018c5c81b",
+    "wi_e102f0a435124d2ab8d379440c20b782",
+    "wi_fdcf0544ee7b4a7cb98669ddfecc53c0",
+    "wi_d8854a8fbd5840c99ea189d7eb5a209e",
+    "wi_9b6f0bc33991418fa0ac7c3b46308ef9",
+    "wi_e233474233e849ab8248b525287df144",
+    "wi_4da5d9fd64e84dbc86640c33d5705ebe",
+    "wi_8c3aacecc0694eda8c6b218c1891488a",
+    "wi_45bf5b9d17e749b79c91f1c799a4c7ec",
+    "wi_49a6e66ff41b41dc895a1d838e5093ae",
+    "wi_2c69711cb9df47e69c3fbc92b21b4f03",
+    "wi_2dde9d0541fb4bf3996d7d6480d1b5cf",
+    "wi_6ffdd1e2bac3408f8f4d6b0ddb53a2e7",
+    "wi_1e9df2e4808a4fd4a4f3b92effeb0a74"
+  ],
+  "count": 0,
+  "awaiting": [],
+  "leased": [
+    {
+      "id": "t_2c5681ed",
+      "title": "P1 P1-091824:在 p1-panorama.txt 追加一行完成标记",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_253e8927d8ba410c91366909ad4a9642",
+      "leased_ago_s": 28
+    },
+    {
+      "id": "t_f63d9878",
+      "title": "P1 P1-091436:在 p1-panorama.txt 追加一行完成标记",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_e5997045c8a94f38a8006fd560f40ee0",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_f9e20093",
+      "title": "e2e KB04 probe (cancel me)",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_d9cdf1eed95049f2aa82edfa9f03be44",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_b0a65f4a",
+      "title": "manual done-then-extend add-on",
+      "assignee": "dev",
+      "run_id": 3,
+      "board": "wi_2c2121c2aacb462b99eb071018c5c81b",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_06e7e8d6",
+      "title": "manual post-root-done add-on",
+      "assignee": "dev",
+      "run_id": 4,
+      "board": "wi_2c2121c2aacb462b99eb071018c5c81b",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_a47ef458",
+      "title": "manual extend probe seed (cancel me)",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_e102f0a435124d2ab8d379440c20b782",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_ec2aca36",
+      "title": "manual cross-board probe B",
+      "assignee": "dev",
+      "run_id": 2,
+      "board": "wi_d8854a8fbd5840c99ea189d7eb5a209e",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_e8f26dab",
+      "title": "manual cross-board probe A (cancel me)",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_9b6f0bc33991418fa0ac7c3b46308ef9",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_61eb114d",
+      "title": "manual B (cancel me)",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_4da5d9fd64e84dbc86640c33d5705ebe",
+      "leased_ago_s": 158
+    },
+    {
+      "id": "t_cf6d6d55",
+      "title": "manual A (cancel me)",
+      "assignee": "dev",
+      "run_id": 1,
+      "board": "wi_8c3aacecc0694eda8c6b218c1891488a",
+      "leased_ago_s": 158
+    }
+  ],
+  "leased_note": "10 张卡已被**你自己的另一台机器**领取中(租约 45min,终态即释/超时自回)。跨用户的卡不会出现在这里 —— 它们在派发闸就被滤掉了。"
+}

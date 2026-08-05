@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 1,
+  "verdict": "座舱与任务派发可用但执行层未真正产出目标产物且两面状态不一致，场景核心目标未达成",
+  "notes": "1.codex执行后文件无P1-091436，活未真干或改错地方；2.权威状态与屏幕命中不一致，两面数据矛盾；3.看板产物缺失目标标识，用户拿不到真实结果",
+  "scenario": "p1",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 6,
+  "hard_pass": 3,
+  "hard_fail": 3,
+  "hard_skip": 0
+}

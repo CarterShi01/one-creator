@@ -1,0 +1,5 @@
+{"step": "P0_PANEL_LIVE", "status": "fail", "evidence": "快照来源不是真脑:generator='' · ", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P0_BOARDS_AGREE", "status": "skip", "evidence": "屏幕上没有任何板(可能是活板确实为空)· {\"seen\": [], \"known_n\": 47, \"ghost\": [], \"cards\": 0}", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P0_THIN_BLIND", "status": "pass", "evidence": "thin 面按设计拒绝整板视图(失明成立)· {\"thin_n\": null, \"auth_n\": 47, \"thin_msg\": \"{\\\"error\\\": \\\"orchestrator-only\\\", \\\"tool\\\": \\\"recall_board\\\", \\\"reason\\\": \\\"本工具属编排/控制面,不在 report-only 手面(ADR 0011 hand 失明)。手用 reca\"}", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P0_ANON_NOT_FOUNDER", "status": "fail", "evidence": "⚠️ 未登录却拿到了身份/座舱:authed= principal= nav=", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P0_NO_STALE", "status": "fail", "evidence": "断链后既非 503 也非 200:http=401 warm=200 body={\"error\":\"unauthorized\",\"detail\":\"未登录或会话已过期\",\"login_required\":true} ok={\"error\":\"unauthorized\",\"detail\":\"未登录或会话已过期\",\"login_required\":true}", "turns": null, "tools": null, "tool_errors": null}

@@ -1,0 +1,6 @@
+{"step": "P1_SEED", "status": "pass", "evidence": "座舱面落卡 t_f63d9878(board=oc-e2e-demo · goal=P1-091436)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P1_UI_SEES", "status": "pass", "evidence": "卡 t_f63d9878 已出现在屏幕上(MCP 写 → 浏览器读,跨面成立)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P1_HAND_WORKS", "status": "fail", "evidence": "codex 跑完但文件里没有 P1-091436(活没真干或改错地方)· tools=", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P1_UI_REFLECTS", "status": "fail", "evidence": "⚠️ 两面不一致:权威 status='',屏幕命中=1", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P1_ARTIFACT", "status": "fail", "evidence": "⚠️ 产物缺失:/home/claude-user/workspace/oc-e2e-demo/p1-panorama.txt 里没有 P1-091436(看板可能说 done 但活没干)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P1_CLEANUP", "status": "pass", "evidence": "残卡 cancel=1 · 探针文件已删(测试不留痕)", "turns": null, "tools": null, "tool_errors": null}

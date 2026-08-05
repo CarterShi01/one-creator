@@ -1,0 +1,14 @@
+{
+  "correctness": 4,
+  "usability": 3,
+  "as_expected": 4,
+  "verdict": "核心面板贯通与权限失明等主流程正确可用，但断链错误合约不达标暴露错误处理粗糙。",
+  "notes": "1.P0_UNREACHABLE_SHAPE FAIL:断链返回500而非约定503/brain_unreachable,错误形状不合约;2.P0_THIN_BLIND与P0_ANON_NOT_FOUNDER正确实现权限隔离,匿名不渲染座舱;3.断链拒绝作答未端 stale 快照,但报错形态影响可恢复性与清晰话术。",
+  "scenario": "p0",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 6,
+  "hard_pass": 5,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

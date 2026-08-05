@@ -1,0 +1,2 @@
+{"step": "P4_RELAY_HONEST", "status": "fail", "evidence": "结果不明:http=400 body={\"error\":\"invalid_agent_start\",\"detail\":\"含未知字段:input\"}", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P4_ADMISSION_FAIL_CLOSED", "status": "pass", "evidence": "准入清单可拉({\"keys\":[\"5084870ec8c612870a8a1f8c91c0cd8816553a16a3a9ad5af3);不可达地址如实失败(http=000,无内容放行)", "turns": null, "tools": null, "tool_errors": null}

@@ -1,0 +1,14 @@
+{
+  "correctness": 3,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "并发隔离达标但协作伙伴工作指令失效且话术绕弯，未达成真实协作场景预期",
+  "notes": "1. S7_PARTNER_WORK 中 /work 命令未识别导致协作动作零发生(FAIL);2. 查询看板需多次工具试探并降级到本人视图，可发现性差摩擦多;3. 盲并发隔离与清理 PASS，但核心协作能力未兑现",
+  "scenario": "s7",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 4,
+  "hard_pass": 3,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

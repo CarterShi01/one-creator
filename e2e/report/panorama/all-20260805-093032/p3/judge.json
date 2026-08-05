@@ -1,0 +1,14 @@
+{
+  "correctness": 3,
+  "usability": 3,
+  "as_expected": 2,
+  "verdict": "人侧与agent侧视图均成功生成但二者意图不一致且agent侧未保真人类决策需求，场景未达成真实用户本该拿到的协同结果。",
+  "notes": "1.人侧首屏与agent侧上下文均PASS但SAME_INTENT判FAIL，两侧非同一事态；2.agent侧缺阻塞裁决意图、未保真人类所需决策；3.作为一人公司OS，双视图不一致会直接造成决策误判风险。",
+  "scenario": "p3",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 3,
+  "hard_pass": 2,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "通知链燃料已就绪且清理正常，但核心代持卡未发出导致关键动作失败，需人工补操作的体验不达标。",
+  "notes": "1.S8_NOTIFY FAIL 代持卡未发出，核心自动化能力未达成；2.S8_HAPPY 需物理审批不可自动化，真实用户本轮拿不到闭环结果；3.环境注入与清理 PASS 但无法弥补主流程失败。",
+  "scenario": "s8",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 4,
+  "hard_pass": 2,
+  "hard_fail": 1,
+  "hard_skip": 1
+}

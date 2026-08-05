@@ -1,0 +1,3 @@
+{"step": "P3_HUMAN_VIEW", "status": "pass", "evidence": "取到人侧首屏 1073B(exception-first 摘要)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_AGENT_VIEW", "status": "pass", "evidence": "取到 agent 侧上下文 3509B", "turns": null, "tools": null, "tool_errors": null}
+{"step": "P3_SAME_INTENT", "status": "fail", "evidence": "judgment(非缺陷判据,值得人看一眼):{\"same_intent\": 2, \"human_decidable\": 5, \"agent_faithful\": 4, \"verdict\": \"两份编译自同一系统状态但聚焦不同：人版突出待裁决阻塞卡与备份告警，agent版暴露自身租约卡且完全未提阻塞与告警，意图仅部分重合。\"}", "turns": null, "tools": null, "tool_errors": null}

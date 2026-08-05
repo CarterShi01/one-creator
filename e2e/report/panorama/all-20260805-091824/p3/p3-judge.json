@@ -1,0 +1,1 @@
+{"same_intent": 2, "human_decidable": 5, "agent_faithful": 4, "verdict": "两份编译自同一系统状态但聚焦不同：人版突出待裁决阻塞卡与备份告警，agent版暴露自身租约卡且完全未提阻塞与告警，意图仅部分重合。"}

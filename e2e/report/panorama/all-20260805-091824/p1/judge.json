@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 3,
+  "as_expected": 2,
+  "verdict": "看板与状态一致但核心交付物缺失，手实际没把活干出来，场景未真正达成。",
+  "notes": "1.P1_HAND_WORKS与P1_ARTIFACT均FAIL，文件无P1-091824产物缺失；2.UI与权威状态一致可发现性尚可但无法反映活未干；3.用户本该拿到真实产物却只看到running/板面一致，结果未达成。",
+  "scenario": "p1",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 6,
+  "hard_pass": 4,
+  "hard_fail": 2,
+  "hard_skip": 0
+}

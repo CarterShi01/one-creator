@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "系统对未知字段直接返回400且错误信息暴露内部字段名，准入失败闭环但用户无法从提示中自助恢复，场景未达成友好结果",
+  "notes": "1.含未知字段input时返回invalid_agent_start且detail暴露内部字段，用户难理解;2.准入清单可拉且不可达地址如实失败，失败闭环正确但无引导;3.整体黑盒体验仅有生硬报错，未给出修正路径",
+  "scenario": "p4",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 2,
+  "hard_pass": 1,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

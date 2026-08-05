@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "离线缓存兜底可用但降级与恢复均失败，核心容灾场景未达成",
+  "notes": "降级话术暴露缺失文件而非友好提示；恢复后未收敛说明断网重连流程断裂；仅离线本地缓存读取通过，整体容灾体验不合格",
+  "scenario": "s6",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 3,
+  "hard_pass": 1,
+  "hard_fail": 2,
+  "hard_skip": 0
+}

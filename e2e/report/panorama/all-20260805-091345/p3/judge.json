@@ -1,0 +1,14 @@
+{
+  "correctness": 3,
+  "usability": 3,
+  "as_expected": 2,
+  "verdict": "系统能分别产出人侧与agent侧视图但二者意图严重错位，未达成一人公司场景下统一意图协同的本该结果。",
+  "notes": "1.人侧与agent侧视图信息严重错位，agent份仅暴露工具参数校验错误而缺失业务阻塞上下文；2.同意图判定fail，真实用户无法据此获得一致可决策视图；3.缺乏将两侧视图对齐或提示错位的自愈/引导机制。",
+  "scenario": "p3",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 3,
+  "hard_pass": 2,
+  "hard_fail": 1,
+  "hard_skip": 0
+}

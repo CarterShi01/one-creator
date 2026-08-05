@@ -1,0 +1,14 @@
+{
+  "correctness": 5,
+  "usability": 3,
+  "as_expected": 4,
+  "verdict": "核心变更/漂移/同步/回滚链路功能正确且收敛，但黑盒交互中缺乏状态可见性与操作引导，真实用户易有摩擦。",
+  "notes": "1. mutate/drift/sync/revert 全 PASS，功能正确性达标；2. 交互摘要未体现任何状态提示或回滚入口，可发现性与话术清晰度为中下；3. 场景达成回滚零残留收敛，符合一人公司安全试错预期但体验不够顺滑。",
+  "scenario": "s9",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 4,
+  "hard_pass": 4,
+  "hard_fail": 0,
+  "hard_skip": 0
+}

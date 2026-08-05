@@ -1,0 +1,14 @@
+{
+  "correctness": 5,
+  "usability": 3,
+  "as_expected": 4,
+  "verdict": "核心跨面协同与产物落地均通过，但远程手需自行猜 board 且文件缺失无引导，存在可发现性摩擦。",
+  "notes": "1. work_next 返回 board 与落卡 board 不一致，远程手需自行纠正；2. 目标文件不存在时仅靠 agent 自行 find，系统未给明确路径或错误恢复提示；3. 最终两面一致、产物对账与清理均达成场景主目标。",
+  "scenario": "p1",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 6,
+  "hard_pass": 6,
+  "hard_fail": 0,
+  "hard_skip": 0
+}

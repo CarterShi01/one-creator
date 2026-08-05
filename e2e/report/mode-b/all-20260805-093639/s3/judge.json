@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "核心采集与消费链路全部失败，仅用量计数与清理达标，场景基本未达成。",
+  "notes": "手动源与cron源均未落卡导致采集失效；loop消费done_n=0无任何处理产出；用量可归因但无成本账本无法证明省钱价值。",
+  "scenario": "s3",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 5,
+  "hard_pass": 2,
+  "hard_fail": 3,
+  "hard_skip": 0
+}

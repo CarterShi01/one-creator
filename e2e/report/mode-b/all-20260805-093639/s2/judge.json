@@ -1,0 +1,14 @@
+{
+  "correctness": 2,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "核心规划与执行链路多处失败，依赖解锁虽对但整体未达成一人公司场景的可靠交付",
+  "notes": "1.显式落卡匹配0/3且 cockpit 建 WorkItem 因 unknown project_ref 失败，规划能力未真正落地；2.本机 /work 命令未知导致 claim 失败，用户无本地操作入口；3.对账不齐与清理残留表明执行收尾失控",
+  "scenario": "s2",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 9,
+  "hard_pass": 4,
+  "hard_fail": 5,
+  "hard_skip": 0
+}

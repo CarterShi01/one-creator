@@ -1,0 +1,4 @@
+{"step": "S8_ENV", "status": "pass", "evidence": "LARK_* 已注入 brain-mcp 容器(通知链有燃料)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S8_NOTIFY", "status": "fail", "evidence": "卡未被代持(pid=t_a499dea5,6min 窗口)——dispatcher 排队超窗或真故障,查 stuck 告警与 running 占用", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S8_HAPPY", "status": "skip", "evidence": "Happy 手机审批是物理动作,需创始人本人操作;本轮不可自动化(设计已述于 README)", "turns": null, "tools": null, "tool_errors": null}
+{"step": "S8_CLEANUP", "status": "pass", "evidence": "S8 探针卡清零", "turns": null, "tools": null, "tool_errors": null}

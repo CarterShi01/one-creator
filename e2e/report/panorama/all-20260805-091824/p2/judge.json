@@ -1,0 +1,14 @@
+{
+  "correctness": 5,
+  "usability": 3,
+  "as_expected": 4,
+  "verdict": "身份与权限隔离在黑盒层表现正确且严格,但匿名被拒时缺乏引导话术与恢复路径,真实用户易卡在401。",
+  "notes": "1) 伪造头/无凭据/缓存串号均被正确拒绝,权限边界稳固;2) 401拒绝未提供任何可发现的原因说明或下一步引导,摩擦明显;3) 单owner归属符合一人公司预期,但用户侧无可见证明。",
+  "scenario": "p2",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 4,
+  "hard_pass": 4,
+  "hard_fail": 0,
+  "hard_skip": 0
+}

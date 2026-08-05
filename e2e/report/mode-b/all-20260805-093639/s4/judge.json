@@ -1,0 +1,14 @@
+{
+  "correctness": 5,
+  "usability": 3,
+  "as_expected": 4,
+  "verdict": "核心链路正确且隔离安全，但用户可见话术与可发现性不足导致实操摩擦。",
+  "notes": "1.pending/reflect/promote/propagate 全 PASS，功能做对；2.干跑与隔离沙箱无显式用户提示，可发现性差；3.传播 miss=1 未向用户说明含义，达成基本结果但有信息缺口。",
+  "scenario": "s4",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 4,
+  "hard_pass": 4,
+  "hard_fail": 0,
+  "hard_skip": 0
+}

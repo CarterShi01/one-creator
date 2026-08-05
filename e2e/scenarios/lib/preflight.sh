@@ -11,7 +11,9 @@ PF_JUDGE_URL="${OC_BRAIN_LLM_BASE_URL:-http://127.0.0.1:8317}"
 PF_JUDGE_MODEL="${OC_JUDGE_MODEL:-tc-code}"
 PF_JUDGE_KEY="${OC_BRAIN_LLM_API_KEY:-local-router-key}"
 
-CAP_COCKPIT=0; CAP_BRAIN=0; CAP_THIN=0; CAP_L2=0; CAP_JUDGE=0
+PF_PUBLIC_URL="${OC_PUBLIC_COCKPIT:-https://oc.enjoyapier.cloud}"
+
+CAP_COCKPIT=0; CAP_BRAIN=0; CAP_THIN=0; CAP_L2=0; CAP_JUDGE=0; CAP_PUBLIC=0; CAP_BROWSER=0
 declare -A CAP_NOTE=()
 
 # 只读探活:调一个便宜工具,超时即判死(带 board 避免 project-scoped hang)。
@@ -39,6 +41,25 @@ preflight_probe() {
   if timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=6 "$PF_L2_HOST" 'echo ok' 2>/dev/null | grep -q ok; then
     CAP_L2=1; CAP_NOTE[l2]="L2 $PF_L2_HOST ssh 可达"
   else CAP_NOTE[l2]="L2 $PF_L2_HOST ssh 不可达(远端场景将 skip 或转 local)"; fi
+
+  # 公网座舱(全景层 pN 用)—— 只读探活,**不登录**:口令住在北京暴露机的 `.env`,核心机没有,
+  # 全景层也不该去撬它。这里证的是「公网那一跳还在、且未登录时不冒充创始人」;
+  # 带登录态的浏览器验证由 `lib/live-panel.sh` 在本机起同一份构建产物对真脑做。
+  local me
+  me="$(curl -sS -m 10 "$PF_PUBLIC_URL/api/me" 2>/dev/null)"
+  if grep -q '"login_required"' <<<"$me"; then
+    if grep -qE '"authed"\s*:\s*false' <<<"$me"; then
+      CAP_PUBLIC=1; CAP_NOTE[public]="公网座舱 $PF_PUBLIC_URL 可达,未登录=匿名(不冒充创始人)"
+    else
+      CAP_NOTE[public]="⚠ 公网座舱未登录却报 authed —— 身份兜底可疑,按不可用处理"
+    fi
+  else CAP_NOTE[public]="公网座舱 $PF_PUBLIC_URL 不可达"; fi
+
+  # 浏览器臂:Playwright + chromium 是否装好(全景层的臂①)。
+  if [ -x "$PF_E2E/../cockpit/web/node_modules/.bin/playwright" ] \
+     && node -e "require('$PF_E2E/../cockpit/web/node_modules/playwright')" 2>/dev/null; then
+    CAP_BROWSER=1; CAP_NOTE[browser]="playwright 可用(cockpit/web/node_modules)"
+  else CAP_NOTE[browser]="playwright 不可用 → 浏览器臂 skip"; fi
 
   # 独立 judge 后端(8317 跨 provider 计量端点)—— 与被测 actor(claude -p 订阅)隔离
   if _pf_judge_ping; then
@@ -73,6 +94,8 @@ preflight_print() {
   printf "  座舱/脑 :8932  %s  %s\n" "$([ $CAP_COCKPIT = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[cockpit]}"
   printf "  thin    :8930  %s  %s\n" "$([ $CAP_THIN = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[thin]}"
   printf "  L2 远程  ssh   %s  %s\n" "$([ $CAP_L2 = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[l2]}"
+  printf "  公网座舱 https %s  %s\n" "$([ $CAP_PUBLIC = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[public]}"
+  printf "  浏览器  pw     %s  %s\n" "$([ $CAP_BROWSER = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[browser]}"
   printf "  judge   8317   %s  %s\n" "$([ $CAP_JUDGE = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[judge]}"
   echo "───────────────────────────────────────────────────────"
 }

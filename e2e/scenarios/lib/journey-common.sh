@@ -9,7 +9,10 @@ REPO="${OC_E2E_LIVE_HOME:-/home/claude-user/workspace/one-creator}"
 TS_IP="${OC_TS_IP:-100.80.85.62}"
 EP_COCKPIT="http://$TS_IP:8932/mcp"; EP_THIN="http://$TS_IP:8930/mcp"
 export E2E_RUN_ID="${E2E_RUN_ID:-${SCEN:?source 前先设 SCEN}-$(date +%Y%m%d-%H%M%S)}"
-OUT="$E2E/report/mode-b/$E2E_RUN_ID"; export MODEB_OUT="$OUT"
+# 报告桶:sN(L4 单面旅程)落 mode-b/,pN(L5 全景)落 panorama/。
+# 分桶不是洁癖 —— `scenarios/README.md` 已经为「两处 mode-b 含义不同」警告过一次,
+# 全景层再共用同一个桶就是叠第三层歧义。source 前设 JC_BUCKET 即可改。
+OUT="$E2E/report/${JC_BUCKET:-mode-b}/$E2E_RUN_ID"; export MODEB_OUT="$OUT"
 mkdir -p "$OUT/steps"; RESULTS="$OUT/results.jsonl"
 
 # 成本门(同 run.sh live;wipe/纯 shell 场景不触发 actor 则零花费)
@@ -32,7 +35,11 @@ try: s=json.loads(summ)
 except Exception: s={}
 row={"step":step,"status":st,"evidence":ev[:500],
      "turns":s.get("turns"),"tools":s.get("tools"),"tool_errors":s.get("tool_errors")}
-open(p,"a",encoding="utf-8").write(json.dumps(row,ensure_ascii=False)+"\n")
+# ⚠️ evidence 常来自页面文字/agent 输出,可能带**孤立代理项**(emoji 被截半等)。
+# 以前这里是 encoding="utf-8",遇到就 UnicodeEncodeError —— 整条 rec 炸掉,
+# 于是那一步**既不 pass 也不 fail,直接从报告里消失**(比断言红危险:红看得见,消失看不见)。
+open(p,"a",encoding="utf-8",errors="surrogatepass").write(json.dumps(row,ensure_ascii=False)+"\n")
+sys.stdout.reconfigure(errors="replace")
 print(f"[{step}] {st} — {ev[:160]}")
 PY
 }

@@ -1,0 +1,14 @@
+{
+  "correctness": 4,
+  "usability": 2,
+  "as_expected": 2,
+  "verdict": "核心安装与接入链路可用但首次上手引导完全缺失，新用户易卡在不知如何开始。",
+  "notes": "1. S0_BRAIN 上手引导 FAIL，真实交互仅见订阅禁用报错无引导；2. 安装/接入/doctor 均 PASS 说明底层能力具备；3. 零 env join 与回退生效体验顺，但缺引导拉低整体可用性。",
+  "scenario": "s0",
+  "status": "judged",
+  "model": "router:tc-code",
+  "n_steps": 5,
+  "hard_pass": 4,
+  "hard_fail": 1,
+  "hard_skip": 0
+}
