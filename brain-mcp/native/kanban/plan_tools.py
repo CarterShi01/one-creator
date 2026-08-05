@@ -418,12 +418,25 @@ def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path
         by_index = {}
         for i in _topo_order(children):
             child = children[i]
-            parents = [by_index[p] for p in child["parents"]] or [root_id]
+            # 只连**兄弟依赖**。没有兄弟依赖 = 这张卡现在就能开工 → 空 parents。
+            # ⚠️ 这里**绝不能**回退成 `or [root_id]`:`parents` 的原生语义是
+            #    "本卡依赖这些卡"(`create_task`:无 parents 才 ready),写成 root
+            #    就是让新卡**倒过来等 root**,而 root 又在等它的老子卡 ——
+            #    新卡永远卡在 todo,且 root 根本不等它。实测过:追加的卡一张都不会动。
+            parents = [by_index[p] for p in child["parents"]]
             new_id = kb.create_task(conn, title=child["title"], body=child["body"],
                                     assignee=child["assignee"], parents=parents, board=board)
             by_index[i] = new_id
+        # root 反过来**依赖**每一张新卡 —— 与原生 `decompose_triage_task` 逐字同法
+        # (kanban_db.py:4487「link the ROOT task as a child of every leaf child」,
+        # 它也不算叶子、直接连全部,理由是无环且更简单)。不连这一步的话,
+        # root 会在新卡还没干完时就 ready,orchestrator 提前判完成 = 整体验收失真。
+        for new_id in by_index.values():
+            kb.link_tasks(conn, new_id, root_id)
         # 依赖判 ready/todo 交给原生重算 —— 我们**不自己写 status**(同 unblock 那条纪律)。
         kb.recompute_ready(conn)
+        root_after = kb.get_task(conn, root_id)
+        root_status_after = str(getattr(root_after, "status", "") or "")
         for i in range(len(children)):
             t = kb.get_task(conn, by_index[i])
             if t:
@@ -439,8 +452,18 @@ def extend_plan(subtasks, *, board, root_id, planner_ref=None, cfg=None, db_path
         "planner_ref": planner_ref or STRUCTURAL_PLANNER_REF,
         "planner_provenance": _record_planner(board, planner_ref or STRUCTURAL_PLANNER_REF),
         "warnings": [],
-        "note": "已在既有执行图上**追加**子卡(未执行任何卡)。root 卡状态未被改动。",
+        "root_status": root_status_after,
+        "note": "已在既有执行图上**追加**子卡(未执行任何卡),并把 root 连成它们的下游 —— "
+                "这件活要等新卡也干完才谈整体验收。",
     }
+    if status == "running":
+        # root 已经在跑 = orchestrator 正在判完成。`link_tasks` 只把 ready 降回 todo,
+        # **降不动 running**(降它等于腰斩一个活着的 run)。所以这一种情况下,
+        # 新卡确实挂上去了,但那个 run 可能在它们干完之前就把 root 判 done。
+        res["warnings"].append(
+            "root 卡当时是 running(orchestrator 正在判这件活完没完)。新卡已挂上,"
+            "但那次运行可能在它们完成之前就把 root 判 done —— 若已发生,"
+            "去看板上把 root 重新打开(kanban_unblock / 重新分诊)再验收。")
     return _reassign_note(res, reassigned)
 
 
