@@ -42,7 +42,7 @@ REPO = os.path.dirname(BRAIN)
 COMPOSE = os.path.join(REPO, "docker-compose.yml")
 PREFIX = "/one-creator/"
 
-SERVICES = ("brain-mcp", "brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
+SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")
 
 # 扫这些顶层目录下的 .py —— 即"会跑在那两个容器里的代码"。
 # 2026-07-28:`dumper/` 已并入 `brain-mcp/`(gate/ · projection/ · intent/control/),故只剩一个。
