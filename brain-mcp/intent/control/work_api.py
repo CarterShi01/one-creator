@@ -265,6 +265,14 @@ def register(mcp, *, io, persona=None):
 
         out = {"project": sc["board"], "via": sc["via"], "board": sc["board"],
                "boards": raw.get("boards") or [],
+               # ★ 2026-08-06:回一个 `principal`,让领卡方能显示"我在替谁干活"。
+               #   runner 的 `oc run status` 一直在读这个键,而它**从来不存在** ——
+               #   那段是死代码,而 `selftest_runner` 因为假 work_next 自己造了这个字段
+               #   所以一直绿。**测试形状 ≠ 生产形状**,与本文件自己那次
+               #   「每张卡都判无主却全绿」是同一个坑。信封契约现由
+               #   `selftest_work_dispatch` 打**真正注册出来的工具**来守。
+               #   无身份(私域 stdio)时是 None,不编一个。
+               "principal": viewer,
                "count": len(fresh), "awaiting": fresh}
         if raw.get("failed_boards"):
             # 坏板明说 —— 静默会表现成"没活了",而那是最难反查的一种失败。

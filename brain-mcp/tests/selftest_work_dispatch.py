@@ -332,6 +332,80 @@ check("★ WorkItem 读不到 → 退回**只扫项目板**,不是退回空(空=
       BOARDS.pickup_boards("one-creator", owner="carter", store=DeadStore())
       == (["one-creator"], False, 0))
 
+
+# ── work_next 的**信封**契约(2026-08-06)────────────────────────────────────────
+#
+# 为什么值得一条:`oc run` 的 status 一直在读 `resp["principal"]` 来显示"我在替谁干活",
+# 而 `work_next` **从来没返回过这个键** —— 那段是死代码;而 `selftest_runner` 的假
+# `work_next` 自己造了这个字段,所以一直绿。**测试形状 ≠ 生产形状**,与
+# `selftest_work_dispatch` 自己那次「每张卡都判无主却全绿」是同一个坑。
+#
+# 所以这条断言必须打**真正注册出来的那个工具**,不是打一个手写的假响应。
+import asyncio                                    # noqa: E402
+import types                                      # noqa: E402
+import typing                                     # noqa: E402
+
+# `work_api` 顶层 import fastmcp 的 Context(只做类型注解)。本测试保持**纯离线**,
+# 打桩掉的是"缺依赖"这一件事,不是被测逻辑。
+if "mcp" not in sys.modules:
+    _stub = types.ModuleType("mcp")
+    _server = types.ModuleType("mcp.server")
+    _fast = types.ModuleType("mcp.server.fastmcp")
+    _fast.Context = object
+    _fast.FastMCP = object
+    _server.fastmcp = _fast
+    _stub.server = _server
+    sys.modules.update({"mcp": _stub, "mcp.server": _server, "mcp.server.fastmcp": _fast})
+import work_api                                   # noqa: E402
+
+
+class _FakeMCP:
+    def __init__(self):
+        self.tools = {}
+
+    def tool(self):
+        def decorate(fn):
+            typing.get_type_hints(fn)
+            self.tools[fn.__name__] = fn
+            return fn
+        return decorate
+
+
+def _envelope_keys():
+    mcp = _FakeMCP()
+
+    async def _io(fn, *a, **kw):
+        return fn(*a, **kw)
+
+    work_api.register(mcp, io=_io)
+    saved = (work_api.P.resolve, work_api.REACH.gate, work_api.VIEWER.is_anonymous,
+             work_api.PC.current_or, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
+             work_api.LEASE.split_and_acquire_multi)
+
+    async def _resolve(ctx=None, **kw):
+        return {"board": "demo", "via": "explicit"}
+    work_api.P.resolve = _resolve
+    work_api.REACH.gate = lambda *a, **kw: None
+    work_api.VIEWER.is_anonymous = lambda: False
+    work_api.PC.current_or = lambda default=None: "carter"
+    work_api._pickup_boards = lambda b, v: ([b], False, 0)
+    work_api.K.awaiting_hand_multi = lambda boards: {"awaiting": [], "boards": boards}
+    work_api.LEASE.split_and_acquire_multi = lambda cards, holder=None, default_board=None: ([], [])
+    try:
+        return set(asyncio.run(mcp.tools["work_next"](project="demo")))
+    finally:
+        (work_api.P.resolve, work_api.REACH.gate, work_api.VIEWER.is_anonymous,
+         work_api.PC.current_or, work_api._pickup_boards, work_api.K.awaiting_hand_multi,
+         work_api.LEASE.split_and_acquire_multi) = saved
+
+
+_keys = _envelope_keys()
+check("★ work_next 恒回 `principal`(oc run status 靠它显示替谁干活;此前是死代码)",
+      "principal" in _keys, sorted(_keys))
+check("work_next 信封的必有键齐全",
+      {"project", "via", "board", "boards", "principal", "count", "awaiting"} <= _keys,
+      sorted(_keys))
+
 shutil.rmtree(_TMP, ignore_errors=True)
 print(f"\nwork dispatch selftest: {sum(_ok)} 过 · {len(_ok) - sum(_ok)} 败")
 sys.exit(0 if all(_ok) else 1)

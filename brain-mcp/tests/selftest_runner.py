@@ -181,6 +181,9 @@ def main():
         R.time.sleep = old_sleep
     state = json.load(open(state_path, encoding="utf-8"))
     check("W0 loop 只通知新 card+run_id", seen == [("t1", "r1"), ("t2", "r2"), ("t2", "r3")], seen)
+    # 2026-08-06:`max_cards_per_poll` 限的是**执行**不是通知 —— 通知漏报会让人
+    # 以为"只有一张在等",那是比不通知更坏的失真。上面那条正好钉住这件事:
+    # 默认预算=1,但三张都被通知到了。
     check("W0 loop 记录 principal", state.get("principal") == "principal://carter", state)
     check("W0 loop 记录 last_poll_at", isinstance(state.get("last_poll_at"), str) and state["last_poll_at"].endswith("Z"),
           state.get("last_poll_at"))

@@ -44,7 +44,15 @@ DEFAULT_CONFIG = {
     "engine": "hermes",
     "driver": "hermes-acp",
     "poll": {"idle_seconds": 30, "max_backoff_seconds": 300},
-    "concurrency": 1,
+    # `execute` = 领到就干;`notify` = 只提醒不执行(讨论稿的 W0 档,零风险试运行)。
+    # ★ 2026-08-06:`notify` 分支本来就在代码里,但**不在默认配置里、`status` 也不显示** ——
+    #   于是它对用户不可发现。配置面不许有隐藏键。
+    "mode": "execute",
+    # 一次轮询最多领几张。**执行是串行的** —— 这个值限的是"一趟从共享队列里拿多少",
+    # 不是并行度。同一个人两只手同时在跑时,它决定一只手一次能吃掉多少。
+    # ★ 2026-08-06:此前叫 `concurrency`,而它**全仓没有任何一处引用** ——
+    #   声明了却没实现的配置比没有更糟:用户改它不会有任何效果,却以为改了。
+    "max_cards_per_poll": 1,
     "limits": {"weekly_session_minutes": 600},
     "runlog": {"dir": "~/.oc/runlogs", "keep_days": 30, "push": False},
     "gateway": {
@@ -341,6 +349,10 @@ def loop(cfg, mcp, *, once=False):
             _log_response_notes(resp, project)
             if resp.get("principal"):
                 state["principal"] = resp["principal"]
+            # ★ 预算限的是**执行**,不是通知 —— 通知本来就该把在等的全说出来
+            #   (只报一张会让人以为只有一张,那是漏报)。
+            budget = max(1, int(cfg.get("max_cards_per_poll") or 1))
+            executed = 0
             for card in resp.get("awaiting") or []:
                 key = (card.get("id"), card.get("run_id"))
                 if key in seen:
@@ -348,8 +360,12 @@ def loop(cfg, mcp, *, once=False):
                 seen.add(key)
                 had_work = True
                 if cfg.get("mode") == "notify" or not cfg.get("driver"):
+                    # W0 档:只提醒,不起任何执行。零风险试运行用。
                     notify(card)
                     continue
+                if executed >= budget:
+                    continue          # 这一趟的执行额度用完了,下一轮再领
+                executed += 1
                 if _budget_exceeded(cfg, state):
                     reason = "runner.budget_exceeded:weekly_session_minutes=%s" % (
                         (cfg.get("limits") or {}).get("weekly_session_minutes"))
@@ -496,6 +512,7 @@ def cmd_status(_args):
     print("== oc run status ==")
     print(f"  enabled: {cfg['enabled']}")
     print(f"  projects: {cfg['projects'] or '(未配置)'}")
+    print(f"  mode: {cfg['mode']}  max_cards_per_poll: {cfg['max_cards_per_poll']}")
     print(f"  engine: {cfg['engine']}  driver: {cfg['driver']}")
     if cfg.get("driver") == "hermes-acp":
         print(f"  gateway: {'configured' if GW.configured(cfg) else 'missing'}")
