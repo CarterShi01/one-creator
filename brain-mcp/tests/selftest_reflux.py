@@ -56,6 +56,12 @@ def main():
     ptext = open(pending, encoding="utf-8").read()
     check("deposit 无 role → [general]", "[one-creator][general]" in ptext)
 
+    # New learn destinations are deliberately outside reflux. Reflux stays the
+    # project-memory + weekly-reflect path so existing hooks do not change shape.
+    check("reflux deposit 仍只负责 project-memory + reflect 队列",
+          r.get("persisted", {}).get("file") == "projects/one-creator/memory.md"
+          and r.get("queued", {}).get("ok") is True)
+
     # --- default slug ---
     os.environ["OC_REFLUX_SLUG"] = "demo-proj"
     r2 = reflux.deposit("用默认 slug 的一条", role="qa")

@@ -74,6 +74,10 @@ Workflow root graph 与 Cockpit WorkItem 面已在代码落地;真实 Hermes dec
 只有"会改变未来跨任务决策"的高价值结论才**上浮**进大脑(例:某只手在某条件下不可靠、
 某约定全局适用、用户的硬偏好);其余留在原文件,大脑用指针引用。**联邦记忆,引用而不吞并。**
 
+Claude Code auto memory 若提醒"要记到记忆中么":只关于本机/本手偏好的留给 Claude Code 本地记忆;
+需要跨机器、跨手、跨会话共享的项目经验,提醒用户改走 `/learn` 分流,或明确调用 `learn_deposit`
+写入 OC 项目 memory。不要把同一条同时塞进本地 memory 和 OC memory。
+
 ## 多项目组织:一个 Hermes 资源脑、N 个 workspace + 两层记忆
 
 **四层别混(成本/数量天差地别):**

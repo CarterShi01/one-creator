@@ -30,6 +30,7 @@ from adapters import memory as A_memory
 from adapters import notebook as A_notebook
 from adapters import projects as A_projects
 from adapters import records as A_records
+from adapters import resources as A_resources
 from adapters import team as A_team
 from adapters import usage as A_usage
 from adapters import workitems as A_workitems
@@ -224,6 +225,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
     team_view, sources["team"] = probe(A_team.view)
     mem, sources["memory"] = probe(A_memory.index)
     nb, sources["notebook"] = probe(A_notebook.index)
+    resources, sources["resources"] = probe(A_resources.index)
     foc, sources["focus"] = probe(A_focus.read)
 
     snap = {
@@ -263,7 +265,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         # (那是声明,ADR 0069 三层分离)。
         "projects": [{**p, **_attn_of(proj_attn, p.get("slug"))}
                      for p in (projects or [])],
-        "learning": {"memory": mem or [], "notebook": nb or []},
+        "learning": {"memory": mem or [], "notebook": nb or [], "resources": resources or []},
         # Team 是对象域:完整源必须同时有浅层 roster 与资源门户。portal 缺失时源标红,
         # 不再用角色计数冒充一个可用的对象视图。
         "team": team_view or {"roster": []},
@@ -335,7 +337,7 @@ def selftest():
     expected = {"kanban", "blocked", "pending", "boards", "boards_detail", "runs",
                 "board_graphs", "workitems",
                 "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
-                "team", "memory", "notebook", "focus"}
+                "team", "memory", "notebook", "resources", "focus"}
     # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
     # 补上时按纪律逐个想过降级语义,两者都取**缺席**:
     #   boards_detail 失败 → 顶层 `boards_detail` 缺席(:185 `is not None` 守着)

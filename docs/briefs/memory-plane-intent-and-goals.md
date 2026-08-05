@@ -130,7 +130,7 @@ runlog 是无门槛全收的**归档层**,量级完全不同,混进注入会挤�
 
 | 路径 | 落点 | 触发 |
 |---|---|---|
-| `learn_deposit` | `projects/<slug>/memory.md` + `.reflux/pending.md` | CC 会话末(hook 提醒) |
+| `learn_deposit` | `projects/<slug>/memory.md` + `.reflux/pending.md` | 人/手明确上报 |
 | `oc-reflux-reflect.py` | 各 role profile 的 `skills/` | 周 cron |
 | `ingest_adr` | 项目记忆的 `## ADRs` 段 | CC 读 ADR 时调用 |
 | 公网 memory 意图 | 项目记忆(scope 限 project) | 座舱提交 |

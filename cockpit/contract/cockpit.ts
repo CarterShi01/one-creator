@@ -255,6 +255,10 @@ export interface ProjectCard {
   /** 该项目服务哪些目标(多对多、**可空**,ADR 0073)。空 = 维护型项目,只挂领域。 */
   goals?: string[];
   memory_ref?: Ref; // 项目 memory(team/memory 线)
+  /** 项目 brain-side home 下的记忆/文档索引。metadata-only,不含正文。 */
+  memory_refs?: Ref[];
+  /** 与该项目相关的 resource 索引。metadata-only,不含正文。 */
+  resource_refs?: Ref[];
 }
 
 export interface ProjectInstance {

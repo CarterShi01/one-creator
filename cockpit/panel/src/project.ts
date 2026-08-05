@@ -29,6 +29,7 @@ import type {
   HealthComponent,
   InfraAtom,
   ProjectRecord,
+  IndexEntry,
 } from "../../contract/snapshot.js";
 import type { Intent } from "../../contract/intent.js";
 import { buildBoardGraphs, buildBoards, buildCronJobs } from "./board.js";
@@ -672,7 +673,8 @@ function toProjectCard(
     null,
   );
 
-  const hasMemory = (snap.learning?.memory ?? []).some((e) => e.slug === rec.slug);
+  const memoryRefs = projectMemoryRefs(snap.learning?.memory ?? [], rec.slug);
+  const resourceRefs = projectResourceRefs(snap.learning?.resources ?? [], rec.slug);
 
   return {
     slug: rec.slug,
@@ -694,11 +696,60 @@ function toProjectCard(
       state: (["running", "blocked", "ready", "dead"].includes(i.state) ? i.state : "ready") as ProjectInstance["state"],
       detail: i.detail,
     })),
-    memory_ref: hasMemory
-      ? { label: `projects/${rec.slug}/memory.md`, href: `memory://${rec.slug}` }
+    memory_ref: memoryRefs[0],
+    memory_refs: memoryRefs.length > 0
+      ? memoryRefs
+      : undefined,
+    resource_refs: resourceRefs.length > 0
+      ? resourceRefs
       : undefined,
     goals: rec.goals,
   };
+}
+
+function strField(entry: IndexEntry, key: string): string | undefined {
+  const value = entry[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function projectMemoryRefs(entries: IndexEntry[], slug: string): Ref[] {
+  const refs: Ref[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const entrySlug = strField(entry, "slug") ?? strField(entry, "project");
+    const path = strField(entry, "path") ?? strField(entry, "name") ?? "";
+    const belongs = entrySlug === slug || path === `projects/${slug}/memory.md` || path.startsWith(`projects/${slug}/`);
+    if (!belongs) continue;
+
+    const rel = path.startsWith(`projects/${slug}/`) ? path.slice(`projects/${slug}/`.length) : "memory.md";
+    const href = rel === "memory.md" ? `memory://project/${slug}` : `project-memory://${slug}/${rel}`;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    refs.push({ label: `projects/${slug}/${rel}`, href });
+  }
+  return refs;
+}
+
+function projectResourceRefs(entries: IndexEntry[], slug: string): Ref[] {
+  const refs: Ref[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const project = strField(entry, "project") ?? strField(entry, "slug");
+    const scope = strField(entry, "scope");
+    const path = strField(entry, "path") ?? strField(entry, "name");
+    if (!path || (project && project !== slug)) continue;
+    if (!project && scope === "project") continue;
+    if (!project && path.startsWith("projects/") && !path.startsWith(`projects/${slug}/`)) continue;
+
+    const href = strField(entry, "ref")
+      ?? (project === slug || path.startsWith(`projects/${slug}/`)
+        ? `resource://project/${slug}/${path.replace(/^projects\/[^/]+\//, "")}`
+        : `resource://common/${path.replace(/^resources\//, "")}`);
+    if (seen.has(href)) continue;
+    seen.add(href);
+    refs.push({ label: path, href });
+  }
+  return refs.slice(0, 24);
 }
 
 // ── 团队域 ──────────────────────────────────────────────────────────────────

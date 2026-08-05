@@ -104,7 +104,7 @@ export interface BrainSnapshot {
    * 两者语义不同 —— 跟 `boards` 同一条纪律。
    */
   goals?: GoalRecord[];
-  learning: { memory: IndexEntry[]; notebook: IndexEntry[] };
+  learning: { memory: IndexEntry[]; notebook: IndexEntry[]; resources?: IndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**

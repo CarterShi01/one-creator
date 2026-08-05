@@ -72,8 +72,9 @@ def main():
     # 2026-08-06:23 → 25,+2 = `work_pending` / `work_respond`(待人项的读端点与答端点)。
     # 它们**不是**又一组 HITL 工具,而是把已经存在的那套收成**一处**:改造前格式住在 runner
     # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
-    # 同日 learn/team resource draft-first 加 `team_draft_*` 五件,总数 30。
-    check("INTENTS = 30(既有 14 + work_changes + work_pending/respond + WorkItem 7 + context_read + team_draft 5)",
+    # 2026-08-06:25 → 30,+5 = `team_draft_*`(`/learn` 最新人工策展队列)。
+    # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
+    check("INTENTS = 30(既有 25 + team_draft_* 五件)",
           len(INT) == 30, str(sorted(INT)))
     check("HAND_SURFACE = 31", len(HAND) == 31, str(len(HAND)))
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask",
@@ -109,11 +110,15 @@ def main():
     #   ⚠️ 这是**读**面第一次进 Bot 面。ADR 0082 对 **LLM 消费路径**的顾虑仍成立;
     #   0090 放行的是"正文进人的浏览器"这条无 LLM 的路径,并由 panel 侧对 partner
     #   **硬拒** + 快照恒 metadata-only(正文按需过一次)兜住。
+    # 2026-08-06:44 → 49,+5 = `team_draft_*`。这是 `/learn` 最新人工策展队列,
+    # panel/cockpit 必须能看、批、应用;它写的是共享 team as-code 候选,不是运行期私数据。
     check("PANEL_SURFACE 恰好 49(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件)",
             len(BOT) == 49
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
+                  "team_draft_create", "team_draft_list", "team_draft_get",
+                  "team_draft_decide", "team_draft_apply",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",
                   "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",
                   "kanban_unblock", "kanban_reassign", "kanban_priority",
@@ -138,6 +143,8 @@ def main():
           AGENT <= BOT, str(sorted(AGENT - BOT)))
     check("会话五件必须在 PANEL_SURFACE 里(panel 是会话索引的唯一客户端)",
           SESSIONS <= BOT, str(sorted(SESSIONS - BOT)))
+    check("team draft 五件必须在 PANEL_SURFACE 里(`/learn` 候选/晋级队列)",
+          set(P.TEAM_DRAFTS) <= BOT, str(sorted(set(P.TEAM_DRAFTS) - BOT)))
     # ★ ADR 0084:手面按【intake vs 变更】切,不再是「Hand 零 WorkItem 工具」。
     # 旧断言 `WORKITEM.isdisjoint(HAND)` 已作废 —— 但**绝不能只删不补**:
     # 下面这条是新的失明红线,少了它,以后谁顺手把 accept/cancel 加进手面就没有任何东西会拦。

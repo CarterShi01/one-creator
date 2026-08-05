@@ -1,0 +1,136 @@
+"""brain-mcp · resource tools — OC shared/project resource layer.
+
+Resources are brain-side durable knowledge files, not team executable resources.
+They live under `$HERMES_HOME/resources/` or under a project home:
+`$HERMES_HOME/projects/<slug>/{docs,notes,resources}/`.
+
+This module is intentionally plain file IO. It is used by learn_deposit after
+the caller explicitly chooses a non-memory destination.
+"""
+from __future__ import annotations
+
+import os
+import re
+import time
+
+import projects_registry as _projects
+
+
+_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
+_SAFE_PART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$")
+
+
+def _home():
+    hh = os.environ.get("HERMES_HOME")
+    base = hh if hh else "~/workspace/one-creator/hermes-home"
+    return os.path.abspath(os.path.expanduser(base))
+
+
+def common_root():
+    return os.path.abspath(os.path.expanduser(
+        os.environ.get("OC_RESOURCE_ROOT") or os.path.join(_home(), "resources")))
+
+
+def _slug(value, field="slug"):
+    value = (value or "").strip()
+    if not _SLUG_RE.match(value):
+        raise ValueError(f"bad {field}")
+    return value
+
+
+def _safe_part(value, field="path"):
+    value = (value or "").strip()
+    if value in {"", ".", ".."} or "/" in value or "\\" in value or not _SAFE_PART_RE.match(value):
+        raise ValueError(f"bad {field}")
+    return value
+
+
+def _safe_rel(path, default_name):
+    raw = (path or "").strip()
+    if not raw:
+        raw = default_name
+    raw = raw.replace("\\", "/").strip("/")
+    parts = [_safe_part(part, "path segment") for part in raw.split("/") if part]
+    if not parts:
+        parts = [default_name]
+    if not os.path.splitext(parts[-1])[1]:
+        parts[-1] += ".md"
+    if len(parts) > 6:
+        raise ValueError("path too deep")
+    return "/".join(parts)
+
+
+def _default_name(title):
+    base = (title or "learned-resource").strip().lower()
+    base = re.sub(r"[^a-z0-9._ -]+", "-", base)
+    base = re.sub(r"[-\s]+", "-", base).strip("-. ")
+    return (base or "learned-resource")[:80] + ".md"
+
+
+def _append_markdown(path, content, title=None, source=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime())
+    heading = (title or "").strip()
+    block = []
+    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+        block.append(f"# {heading or os.path.splitext(os.path.basename(path))[0]}\n\n")
+    block.append(f"\n## {stamp}")
+    if heading:
+        block.append(f" · {heading}")
+    block.append("\n\n")
+    if source:
+        block.append(f"> source: {source}\n\n")
+    block.append(content.strip() + "\n")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("".join(block))
+
+
+def write_project(slug, content, *, kind="docs", path=None, title=None, source=None):
+    """Append content under projects/<slug>/<kind>/<path>.md.
+
+    kind is docs|notes|resources. Returns metadata only.
+    """
+    slug = _slug(slug)
+    if kind not in {"docs", "notes", "resources"}:
+        raise ValueError("kind must be docs|notes|resources")
+    content = (content or "").strip()
+    if not content:
+        return {"error": "empty content"}
+    rel = _safe_rel(path, _default_name(title))
+    root = os.path.join(_projects.project_dir(slug), kind)
+    dest = os.path.abspath(os.path.join(root, rel))
+    if not dest.startswith(os.path.abspath(root) + os.sep):
+        return {"error": "path escapes project resource root"}
+    _append_markdown(dest, content, title=title, source=source)
+    return {
+        "ok": True,
+        "scope": "project",
+        "slug": slug,
+        "kind": kind,
+        "file": "projects/%s/%s/%s" % (slug, kind, rel),
+        "ref": "resource://project/%s/%s/%s" % (slug, kind, rel),
+        "bytes": os.path.getsize(dest),
+    }
+
+
+def write_common(content, *, domain=None, path=None, title=None, source=None):
+    """Append content under resources/<domain>/<path>.md."""
+    content = (content or "").strip()
+    if not content:
+        return {"error": "empty content"}
+    domain = _safe_part(domain or "general", "domain")
+    rel = _safe_rel(path, _default_name(title))
+    root = os.path.join(common_root(), domain)
+    dest = os.path.abspath(os.path.join(root, rel))
+    if not dest.startswith(os.path.abspath(root) + os.sep):
+        return {"error": "path escapes resource root"}
+    _append_markdown(dest, content, title=title, source=source)
+    return {
+        "ok": True,
+        "scope": "common",
+        "domain": domain,
+        "kind": "resource",
+        "file": "resources/%s/%s" % (domain, rel),
+        "ref": "resource://common/%s/%s" % (domain, rel),
+        "bytes": os.path.getsize(dest),
+    }

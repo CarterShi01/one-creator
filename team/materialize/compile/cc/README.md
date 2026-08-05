@@ -27,7 +27,7 @@ team/bridge/cc/
 └── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
     ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
     ├── report-back.sh        # SessionStart:回写纪律(做完的卡必回写 board)
-    └── reflux-deposit.sh     # UserPromptSubmit:学习回流纪律(高价值结论 learn_deposit 回脑,ADR 0021)
+    # reflux-deposit hook 已退役:学习提醒交给 Claude Code auto memory;OC 只保留显式 learn_deposit / /learn 落点
 ```
 > 加一个 hook = `hooks/` 放脚本 + `hooks.yaml` 加一条 entry,**不改 projector**(范式可扩展;
 > scope=global 全装 / role / project 预留;**gate=oc-session 把 hook 限定在 OC 工作会话**)。

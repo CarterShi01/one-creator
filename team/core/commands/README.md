@@ -21,7 +21,7 @@
 |---|---|---|---|---|
 | `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
 | `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `recall_board` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
-| `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验蒸馏成 team 资源变更 draft(skill/命令/role/binding 等),进 `/next`/cockpit 审批;低摩擦一句话记忆仍走 `learn_deposit` | `team_draft_create` · `team_draft_decide` · `learn_deposit` |
+| `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验先分流:项目 memory、项目 docs/notes/resources、共享 resource,或 team 资源变更 draft(skill/命令/role/binding 等);team draft 进 `/next`/cockpit 审批 | `learn_deposit` · `team_draft_create` · `team_draft_decide` |
 | `/brain <自然语言>` | 问脑/理解 | agent-relay | 默认把问题交给后台 Hermes;用户问“能做什么”时列 cockpit ActionFlow;用户问“OC 怎么用”时渲染本地 guide。临时 run 不保存聊天记录 | `agent_run_start`/`observe`/`cancel` · `agent_run_approve`/`clarify`/`message` |
 
 > **谁触发 = 选 command 还是 skill 的判据**:command 是**人**决定何时敲(prompt 只在敲时进上下文);skill 是**模型**按 description 自动加载。

@@ -57,7 +57,7 @@ WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
-# 2026-08-06:25 → 30(+team_draft_* 五件,learn/team 资源 draft-first)。
+# 2026-08-06:25 → 30(+team_draft_* 五件,`/learn`/team 资源 draft-first 人工策展队列)。
 check("len(INTENTS)==30", len(INT) == 30)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
@@ -182,7 +182,7 @@ ADAPTERS = {
     "work_api.py": ["kanban_tools"],
     "team_read.py": ["team_tools", "routing"],
     "dispatch.py": ["plan_tools", "kanban_tools"],
-    "learn_api.py": ["reflux"],
+    "learn_api.py": ["reflux", "memory_tools", "resource_tools"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "context_read.py": ["context_reader"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],

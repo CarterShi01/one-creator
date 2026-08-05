@@ -761,6 +761,42 @@ check(
   ),
 );
 
+{
+  const resourceSnap: BrainSnapshot = {
+    ...raw,
+    projects: [{
+      slug: "one-creator",
+      title: "One Creator",
+      category: "os",
+      substrate: "t2",
+      remote: true,
+      exposure: "private",
+      description: "OC 本体",
+    }],
+    learning: {
+      ...raw.learning,
+      memory: [
+        { slug: "one-creator", path: "projects/one-creator/memory.md", bytes: 10 },
+        { project: "one-creator", path: "projects/one-creator/docs/learn.md", bytes: 20 },
+      ],
+      resources: [
+        { scope: "common", path: "resources/tools/playwright.md", ref: "resource://common/tools/playwright.md" },
+        { scope: "project", project: "one-creator", path: "projects/one-creator/resources/deploy.md", ref: "resource://project/one-creator/resources/deploy.md" },
+        { scope: "project", project: "other", path: "projects/other/resources/secret.md" },
+      ],
+    },
+  };
+  const projected = project(resourceSnap, []).projects.flatMap((g) => g.projects)[0];
+  check("项目详情拿到 memory 目录索引",
+    projected.memory_refs?.map((r) => r.href).join("|") ===
+      "memory://project/one-creator|project-memory://one-creator/docs/learn.md");
+  check("项目详情拿到 resource 索引且不串项目",
+    !!projected.resource_refs
+    && projected.resource_refs.some((r) => r.href === "resource://common/tools/playwright.md")
+    && projected.resource_refs.some((r) => r.href === "resource://project/one-creator/resources/deploy.md")
+    && !projected.resource_refs.some((r) => r.href.includes("secret")));
+}
+
 check("团队 roles 是整数", Number.isInteger(snap.team.roles));
 
 // ── 看板按项目切(brief B5)—— 「拿不到」必须是 null,不是 0 ────────────────────

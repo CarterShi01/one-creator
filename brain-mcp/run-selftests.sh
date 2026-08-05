@@ -36,7 +36,7 @@ if [ -d "$VENDOR/hermes_cli" ]; then
   mapfile -t TESTS < <(ls "$TESTDIR"/selftest_*.py "$TESTDIR"/selftest.py 2>/dev/null | sort -u)
 else
   MODE="vendor-free subset (no hermes_cli — bare CI / no container)"
-  VENDOR_FREE=(selftest_housekeeping_records selftest_memory selftest_notebook selftest_persona selftest_planreq
+  VENDOR_FREE=(selftest_housekeeping_records selftest_memory selftest_notebook selftest_resource_tools selftest_persona selftest_planreq
                selftest_projector selftest_projects selftest_records selftest_run_outcomes selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_hermes_contract selftest_mcp_contract
                selftest_reachability selftest_mounts)

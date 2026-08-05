@@ -103,7 +103,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 ### LEARN — `learn_deposit`(hand+座舱)
 | 意图 | 作用 |
 |---|---|
-| `learn_deposit` | 把高价值学习回流进**可移植**项目记忆 + 排周回放(= reflux_deposit,ADR 0021) |
+| `learn_deposit` | 默认把高价值学习回流进**可移植**项目记忆 + 排周回放;显式 destination 可写 project-doc/resource 等资料层 |
 
 ### RECALL — `recall_*`(只读,可直调,hand+座舱)
 | 意图 | 作用 |

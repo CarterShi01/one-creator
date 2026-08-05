@@ -1,5 +1,5 @@
 # learn-lines.sh — 学习这条线(简化版)e2e。适配 docs/design/learning-lines.md:
-#   Line A(/learn → team_resource_draft)· Line B(闸广播:日常非卡也提醒)· 搬运(候选→资源中心)。
+#   Line A(/learn → team_resource_draft)· Line B-lite(显式 learn_deposit + platform native memory)· 搬运(候选→资源中心)。
 # 全 host 侧 auto:无 LLM、无 docker、用临时目录,不碰真 repo —— 可在 worktree 直接跑。
 
 CASE LN01 learn auto "Line A:/learn 先产 team_resource_draft;底层 learn-skill 仍需逐条 ack 才写资源中心"
@@ -45,20 +45,29 @@ PY
     || case_fail "Line A draft/write 漏斗异常:$(printf '%s' "$out $draft" | tail -c 220)"
 }
 
-CASE LN02 learn auto "Line B:oc-gate 广播模式 — 任何 OC 项目即激活(0 活卡也提醒);默认仍要活卡"
+CASE LN02 learn auto "Line B-lite:显式 learn_deposit 仍写 project-memory + pending;resource 分流不进 weekly reflect"
 tc_LN02() {
-  local FIX; FIX="$(mktemp)"; echo '{"cards":[{"status":"done"}]}' > "$FIX"   # 0 活卡(done 非 live)
-  local G="$REPO_DIR/team/materialize/compile/cc/hooks/lib/oc-gate.py" def bc
-  # gate 设计:broadcast 也【锚在才激活】(没锚硬静默)→ 测试须在带 .oc/project 锚的目录跑(非裸 /tmp)
-  local PD; PD="$(mktemp -d)"; mkdir -p "$PD/.oc"; echo oc-e2e-gate > "$PD/.oc/project"
-  rm -f "$HOME"/.oc-gate-*.json
-  ( cd "$PD" && OC_GATE_FIXTURE="$FIX" python3 "$G" ); def=$?     # 锚在 + 0 活卡 → 默认静默
-  rm -f "$HOME"/.oc-gate-*.json
-  ( cd "$PD" && OC_GATE_ANY_PROJECT=1 OC_GATE_FIXTURE="$FIX" python3 "$G" ); bc=$?  # 锚在 + 广播 → 激活
-  rm -rf "$FIX" "$PD" "$HOME"/.oc-gate-*.json
-  { [ "$def" = 1 ] && [ "$bc" = 0 ]; } \
-    && case_pass "0 活卡:默认静默(exit1)/ 广播激活(exit0)= 日常非卡也提醒" \
-    || case_fail "gate 判别错:default=$def(应1) broadcast=$bc(应0)"
+  local T; T="$(mktemp -d)"
+  local out
+  out="$(HERMES_HOME="$T/hh" OC_REFLUX_SLUG=one-creator python3 - <<'PY' 2>&1
+import os, sys
+sys.path.insert(0, "brain-mcp")
+import _paths  # noqa: F401
+import reflux, resource_tools
+r = reflux.deposit("LN02 project procedural lesson", role="dev", title="LN02 memory")
+c = resource_tools.write_common("LN02 resource body", domain="tools", path="ln02-resource.md", title="LN02 resource")
+pending = open(reflux._pending_path(), encoding="utf-8").read()
+mem = open(os.path.join(os.environ["HERMES_HOME"], "projects", "one-creator", "memory.md"), encoding="utf-8").read()
+res = os.path.isfile(os.path.join(os.environ["HERMES_HOME"], "resources", "tools", "ln02-resource.md"))
+print({"ok": "error" not in r and c.get("ok") and "LN02 project procedural lesson" in pending and "LN02 project procedural lesson" in mem and res and "LN02 resource body" not in pending})
+PY
+)"
+  local ok=0
+  printf '%s' "$out" | grep -q "'ok': True" && ok=1
+  rm -rf "$T"
+  [ "$ok" = 1 ] \
+    && case_pass "显式 Line-B 兜底保留:project-memory 入 pending;resource 只落资料层不进 weekly reflect" \
+    || case_fail "Line-B explicit deposit/resource 分流异常:$(printf '%s' "$out" | tail -c 220)"
 }
 
 CASE LN03 learn auto "搬运:promote-learned 把候选区 skill 搬进资源中心 + 删候选副本"
@@ -82,7 +91,7 @@ tc_LN03() {
     || case_fail "搬运/漏斗异常:$(printf '%s' "$out" | tail -c 140)"
 }
 
-CASE LN04 learn auto "通用性:codex adapter 把 Line A(/learn)+ Line B(回流提醒)投进 AGENTS.md"
+CASE LN04 learn auto "通用性:codex adapter 保留 /learn + learn_deposit 工具面,不再投自定义回流 hook"
 tc_LN04() {
   local H; H="$(mktemp -d)"
   CODEX_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/compile/codex/apply.sh" >/dev/null 2>&1 || true
@@ -90,11 +99,15 @@ tc_LN04() {
   [ -f "$H/AGENTS.md" ] && had=yes
   if [ -f "$H/AGENTS.md" ] && grep -q "/learn" "$H/AGENTS.md" \
      && grep -q "oc-commands/learn.md" "$H/AGENTS.md" \
-     && grep -q "learn_deposit" "$H/AGENTS.md"; then ok=1; fi
+     && grep -q "learn_deposit" "$H/AGENTS.md" \
+     && grep -q "跨机器、跨手、跨会话" "$H/AGENTS.md" \
+     && grep -q "项目记忆、项目资料、共享 resource 或 team 资源 draft" "$H/AGENTS.md" \
+     && ! grep -q "蒸馏成一条 skill" "$H/AGENTS.md" \
+     && grep -q "跨机器、跨手、跨会话" "$REPO_DIR/CLAUDE.md"; then ok=1; fi
   rm -rf "$H"
   [ "$ok" = 1 ] \
-    && case_pass "codex AGENTS.md 带 /learn(读 spec 照做)+ Line B 回流(learn_deposit)= 两条线都通 codex" \
-    || case_fail "codex 投影缺 /learn 或回流(AGENTS.md=$had)= 平台通用性漂移"
+	    && case_pass "codex AGENTS.md + 项目 CLAUDE.md 均带 /learn vs 本地 memory 分流轻说明" \
+	    || case_fail "CLAUDE/AGENTS 缺 /learn 或 memory 分流轻说明(AGENTS.md=$had)= 平台通用性漂移"
 }
 
 CASE LN05 learn auto "一键多平台:oc-init 自动检测在装平台、逐个 project.sh --apply;cc 旧入口委托统一入口"
@@ -150,9 +163,68 @@ PY
     || case_fail "gen-portal-view 候选数据契约不符:$(printf '%s' "$out" | tail -c 120)"
 }
 
-# ── live:真 reflect 链(取代旧 reflux-lab 的行为测;LLM+docker,仅 run.sh live)──
-CASE LN08 learn live "★live★ deposit(dev)→ orchestrator 真炼 → 候选台账 + portal pending_promote(红点真链)"
+CASE LN08 learn auto "CC adapter 不再安装 reflux-deposit 自定义学习提醒 hook"
 tc_LN08() {
+  local H; H="$(mktemp -d)"
+  OC_CC_HOME="$H" TEAM_DIR="$REPO_DIR/team" bash "$REPO_DIR/team/materialize/compile/cc/apply.sh" >/dev/null 2>&1 || true
+  local ok=0
+  if [ -f "$H/settings.json" ] \
+     && ! grep -q "oc-reflux-deposit.sh" "$H/settings.json" \
+     && [ ! -f "$H/hooks/oc-reflux-deposit.sh" ]; then ok=1; fi
+  rm -rf "$H"
+  [ "$ok" = 1 ] \
+    && case_pass "CC apply 后 settings/hooks 均无 oc-reflux-deposit;学习提醒交给平台原生 memory 或显式 /learn" \
+    || case_fail "reflux-deposit hook 仍被安装"
+}
+
+CASE LN09 learn auto "Line B-lite reflect:pending → 假 hermes 真跑脚本 → legacy candidate + team_resource_draft"
+tc_LN09() {
+  local T; T="$(mktemp -d)"; local HH="$T/hh"
+  mkdir -p "$T/bin" "$HH/profiles/dev" "$HH/projects/one-creator"
+  cat > "$T/bin/hermes" <<'SH'
+#!/usr/bin/env sh
+set -eu
+mkdir -p "$HERMES_HOME/skills/reflected/line-b-e2e"
+cat > "$HERMES_HOME/skills/reflected/line-b-e2e/SKILL.md" <<'EOF'
+---
+name: line-b-e2e
+description: Reflect produced e2e skill
+---
+# Line B E2E
+
+Use project memory only for short procedural lessons.
+EOF
+echo '{"fake":"hermes-ok"}'
+SH
+  chmod +x "$T/bin/hermes"
+  HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_REFLUX_SLUG=one-creator python3 - <<'PY'
+import sys
+sys.path.insert(0, "brain-mcp")
+import _paths  # noqa: F401
+import reflux
+reflux.deposit("Line-B e2e: procedural lesson should become a reviewed draft", role="dev", title="LN09")
+PY
+  local out
+  out="$(PATH="$T/bin:$PATH" HERMES_HOME="$HH" OC_HERMES_HOME="$HH" OC_BRAIN_MCP_DIR="$REPO_DIR/brain-mcp" \
+      OC_REFLUX_TIMEOUT=30 OC_REFLUX_MAX_TURNS=3 \
+      python3 "$REPO_DIR/brain-mcp/bridge/sourcing/oc-reflux-reflect.py" 2>&1)"
+  local draft="$HH/projects/one-creator/.oc-team-drafts.json"
+  local cand="$HH/projects/one-creator/.oc-candidates.json"
+  local ok=0
+  if printf '%s' "$out" | grep -q '"drafts"' \
+     && [ -f "$draft" ] && grep -q '"source": "reflux_reflect"' "$draft" \
+     && grep -q '"name": "line-b-e2e"' "$draft" \
+     && [ -f "$cand" ] && grep -q '"skill": "line-b-e2e"' "$cand" \
+     && [ -d "$HH/memories/.reflux/shipped" ]; then ok=1; fi
+  rm -rf "$T"
+  [ "$ok" = 1 ] \
+    && case_pass "reflect 真跑脚本:fake hermes 产 skill → legacy candidate + team_resource_draft + pending rotate" \
+    || case_fail "reflect draft 链异常:$(printf '%s' "$out" | tail -c 260)"
+}
+
+# ── live:真 reflect 链(取代旧 reflux-lab 的行为测;LLM+docker,仅 run.sh live)──
+CASE LN10 learn live "★live★ deposit(dev)→ orchestrator 真炼 → 候选台账/draft + portal pending_promote(红点真链)"
+tc_LN10() {
   command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -q oc-hermes-agent \
     || { case_skip "无 docker / agent 容器未起,跳过 live reflect 测"; return; }
   # 1) deposit 一条实质 dev 学习(distill-worthy,非可删探针)
@@ -164,8 +236,8 @@ tc_LN08() {
     timeout 300 python3 /one-creator/brain-mcp/bridge/sourcing/oc-reflux-reflect.py 2>&1 | tail -1' 2>&1)"
   # 3) 断言:reflect 记了候选(本次 ran 带 candidates)+ portal pending_promote ≥ 1
   local pend; pend="$(python3 -c "import json,os;p='$REPO_DIR/team/.gen/portal.json';print(json.load(open(p))['stats'].get('pending_promote',0) if os.path.isfile(p) else 0)" 2>/dev/null || echo 0)"
-  if printf '%s' "$r" | grep -q '"candidates"' && [ "${pend:-0}" -ge 1 ]; then
-    case_pass "真链通(强):reflect 本轮炼出新候选(ran.candidates)+ portal pending_promote=$pend"
+	  if printf '%s' "$r" | grep -q '"drafts"' && [ "${pend:-0}" -ge 1 ]; then
+	    case_pass "真链通(强):reflect 本轮炼出新候选(ran.drafts)+ portal pending_promote=$pend"
   elif printf '%s' "$r" | grep -q '"ok": *true'; then
     case_pass "真链通:orchestrator 端到端跑完(deposit→worker→候选diff→portal regen 全经过;本轮 worker 判无新可沉淀,pend=$pend)"
   else

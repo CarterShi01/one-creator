@@ -1,6 +1,6 @@
 ---
 doc: design
-title: "学习这条线(大白话版):两条入口,一个资源中心"
+title: "学习这条线(大白话版):统一入口,多落点,一个能力资源中心"
 status: current
 canon_ref: learning-loop
 last_reconciled: "2026-07-04"
@@ -13,35 +13,48 @@ next_arch: team-resource-drafts
 > "人工确认后直入资源中心"收敛为"生成 `team_resource_draft`,经 `/next` 或
 > `oc-cockpit` 审批后晋级"。见 [`team-resource-drafts.md`](team-resource-drafts.md)。
 
-> 目标:让手(CC/codex)干活中学到的东西,变成能复用的 skill。**就两条入口 + 一个真相源。** 不引入多余概念。
+> 目标:让手(CC/codex)干活中学到的东西,按形态落到该去的地方。skill 只是其中一种结果,
+> 不是 `/learn` 的同义词。
 
-## 一个真相源,一个候选区
+## 一个入口,五类落点
 
-- **资源中心** = `team/core/resources.yaml` + `team/core/skills/` —— **你亲手管的唯一真相源**。skill 进了这里,
-  install-team 就把它发到相关角色 profile,大家就能用。
-- **候选区** = 各角色 profile 里 Hermes 每周自学攒下的 skill(`profiles/<role>/skills/`)。它们先**蹲在这**,
-  你看顺眼的才**搬**进资源中心。候选区**不是**真相源,是个预备区。
+- **项目记忆** = `hermes-home/projects/<slug>/memory.md`:短、精选、未来同项目会用到的结论。
+- **项目资料** = `hermes-home/projects/<slug>/{docs,notes,resources}/`:项目学习整理、复盘、资料包、项目内 runbook。
+- **共享 resource** = `hermes-home/resources/<domain>/...`:跨项目工具/API/会议/第三方资料。它不是 team 资源。
+- **team 能力资源中心** = `team/core/resources.yaml` + `team/core/skills/`:可执行方法论、角色、MCP、hook、命令等。
+- **全局 memory** = `hermes-home/memories/MEMORY.md`/`USER.md`:极少数跨项目硬约定与用户画像;手侧默认不直写。
+
+判据一句话:**memory 是索引,resource/docs 是知识正文,skill 是可执行方法。**
 
 ## 两条入口
 
-### Line A — `/learn`(人工策展,直入资源中心)★ 主线
-你主动触发 → 手读**这次整个 session + 项目记忆**,蒸馏出**一条成型 skill** → **停下来给你看 + 问你给谁用** →
-你点头 + 填范围 → 写进**资源中心**。
+### Line A — `/learn`(人工策展,统一分流)★ 主线
+你主动触发 → 手读**这次整个 session + 项目记忆**,先判断该落到哪一层:
+
+- `project-memory`:一句高价值项目结论 → `learn_deposit(destination=project-memory)`。
+- `project-doc` / `project-note` / `project-resource`:项目长文、复盘、资料 → `learn_deposit` 写项目之家。
+- `resource`:跨项目工具/领域/会议/第三方资料 → `learn_deposit(destination=resource, domain=...)`。
+- `team-skill` / `team-resource`:可执行方法或能力装配 → 生成 `team_resource_draft`,经 `/next` 或 cockpit 审批。
+- `global-memory`:只给极少数跨项目硬约定/用户偏好;默认先建议,不让手把项目经验写进 `USER.md`。
 
 - 命令:`team/core/commands/learn.md`(CC);蒸馏在手侧做,**不烧大脑 token**。
 - **蒸馏骑官方 skill-creator**(Anthropic / OpenAI Codex 都有原生的,`anthropics-skills` marketplace 已挂)+
   两家趋同的最佳实践(description=触发器写主动点 · 只补 agent 不知道的 · 祈使句+讲why 不堆 MUST · 渐进披露 ·
   name 小写连字符)——这套焊进 learn.md 的 prompt,**OC 不自维护蒸馏逻辑**(glue-only,价值全在 prompt)。
-- 落盘:`brain-mcp/bridge/sourcing/learn-skill.py`(写 `team/core/skills/<name>.md` + `resources.yaml` 一条绑定)。
-- 人就是质量门:**没等你确认,绝不写真相源。**
+- team 能力落盘仍经 draft/apply:`team_draft_create` → 审批 → `learn-skill.py` / `team_upsert`。
+- memory/resource/project-doc 可在你明确同意后由 `learn_deposit(destination=...)` 写入核心机 `hermes-home`。
+- 人就是质量门:**没等你确认,不写高影响真相源。**
 
-### Line B — hook 提醒 + 一句上报(自动,跑着看)
-后台 hook 每 ~20min 在**任何 OC 项目**里提醒一句"刚才有值得记的就 `learn_deposit` 一句话" →
-攒一周 → Hermes 一并提炼成 skill,放**角色 profile 候选区**。
+### Line B — 显式一句上报 + 平台原生 memory(低摩擦兜底)
+不再装 OC 自定义提醒 hook。Claude Code 自己已有 auto memory:它会基于你的修正、偏好、调试发现写
+per-repo 本地记忆;这类"只对这只手/这台机有用"的东西留在平台原生 memory。
 
-- 提醒:`team/materialize/compile/cc/hooks/reflux-deposit.sh`(闸 = 任何 OC 项目都提醒,不只领卡;非 OC 目录静默)。
-- 上报:`learn_deposit`(领卡时也顺带挂在 `work_signal` 上)→ 项目记忆 + 每周队列。
-- 提炼:`brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(每周 `hermes chat` 把队列炼成候选 skill)。
+OC 只保留跨手/跨机的**显式落点**:
+
+- 上报:`learn_deposit` 默认 → 项目记忆 + 每周队列。只有你/手明确调用时才写。
+- 显式非 memory destination → 只写 project-doc/resource 等资料层,不进每周 skill reflect。
+- 提炼:`brain-mcp/bridge/sourcing/oc-reflux-reflect.py` 每周只把 pending 里真正 procedural 的经验炼成
+  `team_resource_draft(source=reflux_reflect)`,旧候选台账仅兼容过渡。
 
 ## 搬运(候选 → 资源中心,人工门)
 
@@ -59,9 +72,9 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
         ▲                          ▲
   Line A │ 你确认                    │ 搬运(promote,你点头)
   直接进 ─┘                          │
-                                    候选区(角色 profile,Hermes 自学)
-                                     ▲
-                          Line B:hook 提醒 + 一句上报 → 每周 Hermes 炼
+	                                    候选区(角色 profile/Hermes 自学 → team draft)
+	                                     ▲
+	                          Line B:显式 learn_deposit → 每周 Hermes 炼
 ```
 
 **人定的直接进真相源;机器学的先蹲候选区,你点头才进。**
@@ -86,9 +99,8 @@ python3 brain-mcp/bridge/sourcing/promote-learned.py --role dev --skill <name>
 |---|---|
 | Line A 命令 | `team/core/commands/learn.md` |
 | 写资源中心(共用) | `brain-mcp/bridge/sourcing/learn-skill.py` |
-| Line B 提醒(闸) | `team/materialize/compile/cc/hooks/reflux-deposit.sh` + `hooks/lib/oc-gate.py` |
 | Line B 上报 | `brain-mcp/intent/control/learn_api.py`(`learn_deposit`)· `brain-mcp/bridge/sourcing/reflux.py` |
-| Line B 每周炼 | `brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(cron 注册在 `hermes-home/cron/jobs.json`,周日 23:00) |
+| Line B 每周炼 | `brain-mcp/bridge/sourcing/oc-reflux-reflect.py`(cron 注册在 `hermes-home/cron/jobs.json`,产出 team draft) |
 | 搬运 | `brain-mcp/bridge/sourcing/promote-learned.py` |
 
 > 观测/度量(漏斗账本 · 周报 · 心跳)见 [`learning-loop.md`](learning-loop.md) §观测与度量(ADR 0056)。

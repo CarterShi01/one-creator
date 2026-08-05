@@ -65,6 +65,8 @@ const SCHEME_HINT: Record<string, string> = {
   kanban: "看板卡号 —— 粘进控制面或告诉手",
   repo: "仓库内路径 —— 粘进编辑器或告诉手",
   memory: "记忆条目 —— 粘给大脑",
+  "project-memory": "项目记忆目录路径 —— 粘给大脑或手",
+  resource: "共享资源路径 —— 粘给大脑或手",
   "brain-mcp": "座舱工具名 —— 粘给手调用",
   // 座舱**刻意不渲染笔记正文**(action-plane §8.3):Obsidian 已经是最佳编辑器,
   // 在这里再造一个是重复且违背"不做编辑器"。所以这里只给钥匙,不假装能开门。

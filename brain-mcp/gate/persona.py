@@ -5,7 +5,7 @@ brain-mcp's MCP). So brain-mcp's MCP surface is consumed ONLY by external HANDS
 (CC/Codex). ADR 0011 says the hand must be 失明 (can't see the whole board/team) +
 can't write control structure.
 
-三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 25 个
+三层纵切(docs/design/interaction-alignment.md §9):brain-mcp = L2 意图层,只暴露 30 个
 **意图工具**(work_*/team_*/learn_*/recall_*/workitem_*),原生原语下沉为 cockpit-only。机制(最小、零 Hermes
 侵入):服务按 env `OC_MCP_PERSONA`(默认 `hand`)跑成 ONE persona,server.py **条件注册**——
 手 persona 不注册议事(team_discuss)与绝大多数降级原语,thin 手 `tools/list` = 28 个
@@ -20,7 +20,7 @@ can't write control structure.
 """
 import os
 
-# ── L2 意图面(25 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
+# ── L2 意图面(30 个,纵切 5 类)——这是 brain-mcp 对外的全部意图工具 ────────────────
 # ⚠️ 这个数字此前是 22,而同文件 docstring 写 23 —— 两处**本来就已经对不上**
 #    (2026-08-06 加 work_pending/work_respond 时发现)。现在两处都按 `len(INTENTS)` 校准。
 INTENTS = frozenset({

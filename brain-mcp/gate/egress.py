@@ -993,6 +993,7 @@ def index_entry(e):
     e = e or {}
     out = {}
     for k in ("name", "title", "slug", "path", "scope", "role", "division",
+              "kind", "project", "ref",
               "updated_at", "mtime", "size", "bytes", "remote"):
         v = e.get(k)
         if v is not None:

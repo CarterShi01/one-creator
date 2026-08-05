@@ -54,9 +54,11 @@ oc_paths = api.paths
 
 FRAMING = (
     "【每周 skill 自进化 · 角色:{role}】下面是本周你的操作员经 Claude Code 以 **{role}** 身份完成的"
-    "高价值工作摘要。项目实质已写进项目记忆,**无需重复记**。请你只做一件事:把其中**可复用的做法/"
-    "流程/踩过的坑**,用 skill_manage 沉淀成或更新**你({role})自己的 skill**(含 pitfall),供未来同类活复用。"
-    "判据:只沉淀真正会改变未来做法的高价值结论;一次性的别记。**绝不更新 USER.md / 用户画像**"
+    "高价值工作摘要。项目实质已写进项目记忆,**无需重复记**。请你只做一件事:只把其中"
+    "**可执行、可复用的做法/流程/踩过的坑**用 skill_manage 沉淀成或更新**你({role})自己的 skill**"
+    "(含 pitfall),供未来同类活复用。项目事实、当前状态、会议结论、工具文档、长文资料不要炼成 skill;"
+    "它们应留在 project memory / project docs / resource。判据:只沉淀真正会改变未来做法的 procedural 结论。"
+    "一次性的别记。**绝不更新 USER.md / 用户画像**"
     "(这是手干的活,不是操作员说的话)。做完简述你新增/更新了哪些 skill。\n\n本周摘要:\n{digest}"
 )
 
@@ -144,6 +146,21 @@ def _frontmatter_name(skill_md_path):
     return None
 
 
+def _frontmatter_field(skill_md_path, field):
+    try:
+        head = open(skill_md_path, encoding="utf-8").read(1200)
+    except OSError:
+        return None
+    if head.startswith("---"):
+        prefix = field + ":"
+        for line in head.splitlines()[1:24]:
+            if line.strip() == "---":
+                break
+            if line.startswith(prefix):
+                return line.split(":", 1)[1].strip().strip('"').strip("'")
+    return None
+
+
 def _record_candidates(base_home, role, changed_paths, note, owner):
     """把本轮新建/改动的 skill 记进候选台账(按 role+skill 去重)。
     台账落 OC 母项目 home(projects/one-creator/);path 字段仍相对 hermes-home 根(skill 文件在根下)。"""
@@ -175,6 +192,47 @@ def _record_candidates(base_home, role, changed_paths, note, owner):
     except OSError:
         pass
     return recorded
+
+
+def _record_team_drafts(role, changed_paths, note):
+    """Line-B-lite 新出口:reflect 产出的 skill 直接进入 team_resource_draft。
+
+    旧 `.oc-candidates.json` 仍保留一段时间供旧 portal/promote 路径兼容;新 `/next` 和
+    cockpit review 队列读这里,避免每周 reflect 继续停在 legacy 台账。
+    """
+    try:
+        import team_drafts
+    except Exception as e:  # noqa: BLE001
+        return [{"error": f"team_drafts unavailable:{e}"}]
+
+    out = []
+    for p in changed_paths:
+        name = _frontmatter_name(p) or os.path.basename(os.path.dirname(p))
+        try:
+            content = open(p, encoding="utf-8").read()
+        except OSError as e:
+            out.append({"skill": name, "error": str(e)})
+            continue
+        desc = _frontmatter_field(p, "description") or (note or f"Line-B reflect candidate: {name}")[:120]
+        res = team_drafts.create_draft(
+            "skill_candidate",
+            f"Line-B 候选 skill: {name}",
+            (note or "Line-B reflux reflect 从项目 memory 中提炼出的 procedural 经验。")[:500],
+            effect="批准后进入 team/core/skills 与 team/core/resources.yaml,成为受治理的团队能力。",
+            name=name,
+            skill_content=content,
+            description=desc,
+            role=role,
+            hand="*",
+            project_scope="*",
+            division="engineering",
+            source="reflux_reflect",
+            created_by="hermes",
+            project="one-creator",
+        )
+        out.append({"skill": name, "draft_id": (res.get("draft") or {}).get("draft_id"),
+                    "ok": bool(res.get("ok")), **({"error": res.get("error")} if res.get("error") else {})})
+    return out
 
 
 def _regen_portal():
@@ -235,6 +293,7 @@ def run_orchestrator(dry_run):
             if changed:
                 note = (digest.strip().splitlines() or [""])[0]
                 entry["candidates"] = _record_candidates(base_home, role, changed, note, owner)
+                entry["drafts"] = _record_team_drafts(role, changed, note)
             ran.append(entry)
         except subprocess.TimeoutExpired:
             ran.append({"role": role, "rc": "timeout"})

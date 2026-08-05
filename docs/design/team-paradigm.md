@@ -58,7 +58,7 @@ last_reconciled: "2026-07-04"
 
 **关键决议:**
 - **个性化族 hand 编进 kind 名 = 结构性不变式**(沿用 [`capability-materialization.md`](capability-materialization.md) §2):`cc-plugin` 这名字本身钉死 `hand==cc`,`hand:'*'` 不可能再填错(该 bug 已随改名修死,4c 机检)。**正交与否按标准化程度逐 kind 自动判定,不是全局"彻底非正交"。**
-- **个性化族至少含 cc-plugin / cc-command / cc-hook / cc-workflow**(hooks/slash 均 CC 专有:`team/materialize/compile/cc/hooks/` 存在,Codex `ambient:supported:false → 降级 AGENTS.md`)。**注意分两种**:OC 自带的假肢命令/hook(`/work`/reflux-deposit…)是**常驻桥基线**、对任何 OC 手默认全开,不必做成可 enable 的 kind;只有要**选择性启用第三方** command/hook 时才升成个性化 enable 资源。
+- **个性化族至少含 cc-plugin / cc-command / cc-hook / cc-workflow**(hooks/slash 均 CC 专有:`team/materialize/compile/cc/hooks/` 存在,Codex `ambient:supported:false → 降级 AGENTS.md`)。OC 自带命令/hook 是常驻桥基线,对任何 OC 手默认全开;2026-08-06 已退役 `reflux-deposit` 学习提醒 hook,学习提醒交给平台原生 auto memory。
 - **`toolset` 移出资源注册表【已落地】**:归引擎原生工具面(resource-model §10.2),`disabled_toolsets` 同类。
 
 ---

@@ -232,7 +232,16 @@ function ProjectObject({
         ]}
         onOpen={onOpen}
       />
-      {project.memory_ref && <ObjectSection title="记忆指针"><RefLink refItem={project.memory_ref} /></ObjectSection>}
+      {project.memory_refs && project.memory_refs.length > 0 && (
+        <ObjectSection title="记忆目录">
+          <RefList refs={project.memory_refs} />
+        </ObjectSection>
+      )}
+      {project.resource_refs && project.resource_refs.length > 0 && (
+        <ObjectSection title="资源目录">
+          <RefList refs={project.resource_refs} />
+        </ObjectSection>
+      )}
       <RelatedActivity snapshot={snapshot} projectSlugs={[project.slug]} messages={messagesFor(snapshot, "project", project.slug)} />
     </ObjectShell>
   );
@@ -535,6 +544,14 @@ function ActivityRow({ title, meta, tone }: { title: string; meta: string; tone?
     <div className="oc-object-row">
       <span style={{ color: tone ? "var(--warn)" : "var(--ink)" }}>{title}</span>
       <span>{meta}</span>
+    </div>
+  );
+}
+
+function RefList({ refs }: { refs: Ref[] }) {
+  return (
+    <div className="grid gap-1.5">
+      {refs.map((ref) => <RefLink key={ref.href} refItem={ref} />)}
     </div>
   );
 }

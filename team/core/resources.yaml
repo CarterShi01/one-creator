@@ -840,7 +840,7 @@ resources:
   metadata: {nature: capability}
 - name: learn
   labels: {kind: command, hand: '*', project: '*', tier: 0}
-  description: "把这次 session 踩的坑/摸出的流程,蒸馏成一条 skill,经你确认后写进 team 资源中心(唯一真相源)"
+  description: "把这次 session 值得复利的东西分流到项目记忆、项目资料、共享 resource 或 team 资源 draft"
   command: {argument-hint: "(无需参数;可选:一句话提示这次想沉淀什么)"}
   metadata: {nature: capability}
 - name: brain
@@ -858,11 +858,6 @@ resources:
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)"
   hook: {intent: session-start, file: report-back.sh, gate: oc-board-live}
-  metadata: {nature: plumbing}
-- name: reflux-deposit
-  labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "自动学习(Line B):任何 OC 项目的会话里,每 ~20min 提醒一句『刚才有值得记的就 learn_deposit 一句话』。攒进每周 Hermes 提炼(放角色 profile 当候选)。判断只上浮会改变未来做法的;无则免。"
-  hook: {intent: periodic-nudge, file: reflux-deposit.sh, gate: oc-project}
   metadata: {nature: plumbing}
 - name: board-feedback
   labels: {kind: hook, hand: '*', project: '*', tier: 0}

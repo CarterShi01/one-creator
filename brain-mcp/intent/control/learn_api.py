@@ -6,6 +6,8 @@ hand + cockpit 两面都注册(任何会话都该能回流)。
 import scope as SCOPE
 import project as P
 import reflux as REFLUX
+import memory_tools as MEMORY
+import resource_tools as RESOURCES
 from mcp.server.fastmcp import Context
 
 
@@ -13,12 +15,22 @@ def register(mcp, *, io, persona=None):
     @mcp.tool()
     async def learn_deposit(content: str, role: str | None = None, title: str | None = None,
                             project: str | None = None, board: str | None = None,
+                            destination: str | None = None, path: str | None = None,
+                            domain: str | None = None,
                             ctx: Context | None = None) -> dict:
-        """把一条「会改变未来跨任务决策」的高价值学习**回流回脑**(ADR 0021):写进**可移植**的项目记忆
-        (`hermes-home/projects/<slug>/memory.md`,git 备份)并排进每周回放摘要。**会话末用它**——别让你这段
-        交互学到的东西锁死在 CC 本地 `~/.claude`(=撞使命「不锁死」)。只上浮结论,细节留原处(联邦记忆)。
+        """把一条高价值学习**回流回脑**(ADR 0021)。
+
+        默认 destination=project-memory:写进 `hermes-home/projects/<slug>/memory.md`,并排进每周
+        reflect 队列,保持旧 hook/Line-B 行为不变。
+
+        可显式分流:
+        - project-doc / project-note / project-resource → `projects/<slug>/{docs,notes,resources}/`
+        - resource / common-resource → `hermes-home/resources/<domain>/`
+        - global-note → `memories/global-notes.md`(不是 curated MEMORY.md/USER.md)
+
+        正文只落在核心机 hermes-home,由 hermes-home 自己 git 备份;不在项目 repo 里造第二套 memory。
         `role` = 这条学习归属的职责/座位(= 你正在干的卡的 assignee,如 'dev')——每周 reflect 据此把可复用
-        做法沉淀进**该职责自己的 skill**(skill 按职责私有,不互通)。不传则归 'general'(通用)。"""
+        做法沉淀进**该职责自己的 skill**。非 project-memory 目的地不进 reflect 队列。"""
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
@@ -28,5 +40,24 @@ def register(mcp, *, io, persona=None):
         err = await SCOPE.check(io, sc["board"], "learn_deposit")
         if err:
             return err
-        return {"project": sc["board"],
-                **(await io(REFLUX.deposit, content, slug=sc["board"], role=role, title=title))}
+        dest = (destination or "project-memory").strip().lower().replace("_", "-")
+        slug = sc["board"]
+        if dest in ("project-memory", "memory"):
+            result = await io(REFLUX.deposit, content, slug=slug, role=role, title=title)
+        elif dest in ("project-doc", "project-docs"):
+            result = await io(RESOURCES.write_project, slug, content, kind="docs",
+                              path=path, title=title, source="learn_deposit")
+        elif dest in ("project-note", "project-notes"):
+            result = await io(RESOURCES.write_project, slug, content, kind="notes",
+                              path=path, title=title, source="learn_deposit")
+        elif dest in ("project-resource", "project-resources"):
+            result = await io(RESOURCES.write_project, slug, content, kind="resources",
+                              path=path, title=title, source="learn_deposit")
+        elif dest in ("resource", "common-resource"):
+            result = await io(RESOURCES.write_common, content, domain=domain,
+                              path=path, title=title, source=f"learn_deposit:{slug}")
+        elif dest in ("global-note", "global-memory"):
+            result = await io(MEMORY.write, content, scope="global", title=title)
+        else:
+            return {"error": f"unknown destination:{destination}"}
+        return {"project": slug, "destination": dest, **result}

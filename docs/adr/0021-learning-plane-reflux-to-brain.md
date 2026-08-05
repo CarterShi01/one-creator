@@ -107,13 +107,10 @@ ADR 0020 之后,创始人日常跟 CC 说话、连 brain-mcp 座舱,**几乎不�
 - **负 / 接受**:失去 Hermes "全自动 nudge" 的省心(改为显式回流纪律 + 低频主交互);用户模型自动深化要么手动补 USER.md、
   要么开 Honcho + 镜像;② 档对自进化的贡献有限(诚实标注,不夸大)。
 - **落地状态(最小落地件;1/2 已建+实测 ✔✔,3/5 待办)**:
-  1. ✔✔**已建+实测**:`reflux_deposit` MCP 工具(hand-surface)→ 写可移植项目记忆 `hermes-home/projects/<slug>/memory.md`
-     + 排进每周摘要。引擎 `brain-mcp/reflux.py`。**自动 hook = `team/bridge/cc/hooks/reflux-deposit.sh`**(**SessionStart**
-     hook,advisory additionalContext;★`additionalContext` 对 Stop 非法故落 SessionStart 当 standing 纪律;**gate:oc-session**
-     只在 OC 工作会话触发,日常 plain claude 静默放过),由新增的 **`team/bridge/cc/hooks.yaml` 声明注册表** + 泛化后的
-     projector `project.sh cc --apply`(读 registry 物化 + prune 收敛)装进 `~/.claude/hooks/`(声明驱动、可扩展;`selftest_projector` 23/23)。
-     装法 = `project.sh cc --apply`(=现有 CC work-mode 投影;OC 会话经 `oc-cc.sh founder` 起、置 OC_SESSION=1)。
-     注:曾短暂错做成独立 CC plugin/marketplace(team/plugins/+install-cc-hooks.sh)→ 已废弃,正位是 team/bridge/cc + project.sh。
+  1. ✔✔**已建+实测**:`learn_deposit` MCP 工具(hand-surface)→ 写可移植项目记忆 `hermes-home/projects/<slug>/memory.md`
+     + 排进每周摘要。引擎 `brain-mcp/bridge/sourcing/reflux.py`。2026-08-06 收口:OC 不再安装
+     `reflux-deposit` 自定义提醒 hook;Claude Code auto memory 负责本地/本手学习提醒,OC 只保留显式
+     `/learn` 与 `learn_deposit` 落点。
   2. ⚠️**已被 2026-06-14 修订取代(见上节)**:原 v1 = `reflux.py replay` POST :8642。**v2 改为 per-role `AIAgent(skip_memory=False)` reflect**,删 :8642 + `build_request`/`replay` + `reflux_replay` MCP 工具。坑仍成立(不能用 Hermes cron 的 skip_memory=True,故脚本里显式 AIAgent skip_memory=False)。
   3. ☐ roster 标注哪些角色留原生 hand(② 档策略)。
   4. ✗**作废**(见上节 USER.md 更正):reflux 不写 USER.md(语义错配)。用户模型留给真·人机交互 / Honcho Grade 2。**此前标 ✔ 系漂移(机制从未实现)**。

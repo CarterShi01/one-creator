@@ -147,6 +147,12 @@ if _hook_strat == "degrade":
             continue
         lines.append(f"- **{h.get('intent')}**:{h.get('description', h.get('name'))}")
 
+lines += [
+    "",
+    "## 记忆 / learn 轻说明",
+    "若平台或用户提示要写本地记忆:只关于本机/本手偏好的留给平台原生 memory;需要跨机器、跨手、跨会话共享的项目经验,提醒用户改走 /learn 分流,或明确调用 learn_deposit 写入 OC 项目 memory。不要把同一条同时塞进本地 memory 和 OC memory。",
+]
+
 # 命令降级(capability-matrix emit.command=degrade;Codex 无 slash → 提该意图时读对应 spec 照做)。
 # 清单从 emit.commands_for_hand('codex')(resources.yaml kind:command,hand∈{'*',codex}),本体在 core/commands/;
 # description 从注册表取(不再解析 frontmatter surfaces)。spec 随 AGENTS.md ship 到盒子本地(盒子无 repo → 离线可读)。

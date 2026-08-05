@@ -107,13 +107,14 @@ reflux 是手专有桥(§4)。两个极端都不对:**纯手动 = 漏**(靠模�
 
 → **照抄 Hermes 原生形态(background_review:自动但筛)**:**触发自动 + 内容判断把关**。
 - 触发自动(会话末/周期,别靠模型记得)→ 不漏;内容只上浮"会改变未来跨任务决策"的 → 不污染。
-- 落项目记忆(git)+ 每周 reflect 摘要 → **founder 可在周报里看回流了啥、随手 prune**(自动不等于失控)。
-- CC 约束:Stop hook 不能注入 additionalContext → 用 block 版 Stop 或周期 UserPromptSubmit nudge(不打断)。
-- **分阶段**:先"自动触发 + 模型判断 + 可审",验过内容质量再加重自动化;别在判断没验前全自动。
+- 落项目记忆(git)+ 每周 reflect 摘要 → **founder 可在周报里看回流了啥、随手 prune**。
+- 2026-08-06 收口:不再装 OC 自定义学习提醒 hook;Claude Code auto memory 管本地学习提醒,
+  OC 只保留显式 `/learn` / `learn_deposit` 落点。
+- **分阶段**:显式上报先稳住;别在判断没验前全自动。
 
-> **`/learn` 的潜在管线(2026-06-18 记;同意但暂不实现,后面再改)**:`/learn` 现仅露 **deposit 一步**,但它本质是**过程命令**(非参考),
-> 完整管线 = **①判断/筛 → ②蒸馏 → ③定向(流向不同实地)→ ④回流/落 → ⑤沉淀**;现在被**摊在别处**(①在 reflux-deposit hook、
-> ②隐式、③只用 `role` 标签、⑤在 reflect cron),`/learn` 只攥同步的 ④。**演进纪律:复杂化时长在 `/learn` 命令内部**(吸收需要人在环的
+> **`/learn` 的当前管线(2026-08-06 收口)**:`/learn` 是**过程命令**(非参考),
+> 完整管线 = **①判断/筛 → ②蒸馏 → ③定向(流向不同实地)→ ④回流/落 → ⑤沉淀**;①②③④ 都收进
+> `/learn` 的人工确认流,⑤留给 reflect cron。**演进纪律:复杂化时长在 `/learn` 命令内部**(吸收需要人在环的
 > ②蒸馏/③定向决策:该进项目还是上浮全局〔带审批〕、沉哪个角色 skill、热 memory vs 冷 notebook),**异步⑤留 cron,不开新命令**(守"封顶")。
 > **可证伪触发**(到了再做,否则 YAGNI):"全进项目记忆"太糙需项目/全局分流 · 重复 deposit 需去重 · 需 memory↔skill 显式分流 · notebook 冷晋升。
 
@@ -129,7 +130,7 @@ P1–P5 打底 + #1–#8 收口,**本章设计已全部实现并各自测过**(�
 | **#4** | **`/track` 退役**并入 `/team`(projector 删 stale,不碰用户命令) | `project.sh` |
 | **#5** | ~~routing 必须 import 原生、prompt==`_SYSTEM_PROMPT`~~ → **ADR 0033 退役 `selftest_routing`(它在给一个已删的耦合兜底);改由 `selftest_hermes_contract` 守残留 kanban_db 面** | (retired) |
 | **#6** | **command projector** = per-hand 物化(`surfaces:` 声明 cc/codex);**绝不进 Hermes**(动词原生,不对称) | `commands/README.md` · `project.sh` |
-| **#7** | **reflux 自动触发 + 判断把关**:开场提醒 → UserPromptSubmit 周期 nudge(限流、判断只上浮高价值) | `hooks/reflux-deposit.sh` |
+| **#7** | **reflux 显式上报 + 判断把关**:退役 OC 自定义学习提醒 hook;平台原生 auto memory 提醒本地学习,OC 只收明确 `learn_deposit` | `learn_api.py` / `reflux.py` |
 | **#8** | **项目作用域 `/team` roster**:`project_roster` 按 `project:` 标签过滤(本项目+全局) | `team_tools.project_roster` |
 
 > 唯一上线动作:每用户 `team/materialize/compile/dispatch.sh cc --apply`(装命令/hook/gate helper/注册 brain-mcp);brain-mcp 改动需
@@ -250,11 +251,11 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 | 类 | 是什么 | 谁触发 | 物化位置 |
 |---|---|---|---|
 | **A 人敲的** | 4 命令 `/do /next /learn /brain` · `@role`(直接点 subagent)· `oc-init.sh`/`team/materialize/compile/dispatch.sh cc --apply`(装/更新 L1) | **人** | `~/.claude/commands/` + 人手敲 |
-| **B 自动注入给模型** | 4 hook(`session-start`/`report-back`=SessionStart · `reflux-deposit`/`board-feedback`=UserPromptSubmit,全 gate 于 `oc-gate.py`:板有活卡才响)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin 9 / 座舱 20,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
+| **B 自动注入给模型** | hooks(`session-start`/`report-back`=SessionStart · `board-feedback`/`equip-suggest`=UserPromptSubmit 等,全 gate 于 `oc-gate.py`)· `CLAUDE.md/AGENTS.md`(always-on)· **MCP 工具面**(tools/list:thin / 座舱,模型自主调) | **环境/模型**(无人敲) | `~/.claude/hooks/` + settings.json + brain-mcp 连接 |
 | **C 模型下放** | `@role` subagent(卡内收窄执行单元,tool-policy 最小授权,**不带 brain-mcp 工具**——board I/O 归 driver) | **模型**(/work spawn) | `~/.claude/agents/<role>.md` |
 | **D 人的"非 CC"旁路** | webui 仪表盘(看板 + 放行 blocked,ADR 0020)· 飞书通知(派卡/完成/blocked 推送,ADR 0018)· Happy(手机操控 CC,ADR 0018) | **人**(观察/放行/移动) | 脑侧 webui / lark / happy |
 
-**分工(互补不重叠):** 命令=人发起的**显式过程入口**(一致+护栏)· hook=环境**自动补位**(补"人/模型会忘":开场 surface、回写纪律、周期回流 nudge、增量反馈)· MCP 工具=**模型的自主能力**(没注册的连看不到=失明)· subagent=**卡内收窄的手**· CLAUDE.md=**always-on 框架**· webui/飞书/Happy=**人的旁路**(不必坐 CC 前打字)。
+**分工(互补不重叠):** 命令=人发起的**显式过程入口**(一致+护栏)· hook=环境**自动补位**(开场 surface、回写纪律、增量反馈;不再做学习提醒)· MCP 工具=**模型的自主能力**(没注册的连看不到=失明)· subagent=**卡内收窄的手**· CLAUDE.md=**always-on 框架**· webui/飞书/Happy=**人的旁路**(不必坐 CC 前打字)。
 
 ### 全生命周期例子(`[L1:…]` 标每步哪个件在动)
 
@@ -273,8 +274,8 @@ max 40 hits,无排序;`brain-mcp/native/memory/memory_tools.py` / `native/notebo
 6  放行(人,旁路)         [D 座舱+飞书]  founder 看到「等你 YES」队列→配凭证→kanban_unblock(座舱内,不必回 webui)
 7  完成回写(模型)         [B work_signal][脑 bridge run-id 守卫]  work_signal(done,PR#123)→bridge 原生 complete→qa promote
 8  增量反馈(hook 自动)    [B board-feedback]  下个 prompt 注入"📋 2 卡完成,1 待你 YES"
-9  学到东西(hook→人/learn)[B reflux-deposit][A /learn]  20min nudge→/learn 部署涉线上凭证 plan 阶段预标风险→learn_deposit
-10 沉淀(脑异步,闭环)      [脑 reflect cron]  周 reflect 按 role 喂 AIAgent→沉淀 dev/devops 的 skill(curator 治理)
+9  学到东西(人/手显式)    [A /learn][MCP learn_deposit]  Claude Code auto memory 可提醒本地记忆;OC 经验显式分流到 memory/resource/team draft
+10 沉淀(脑异步,闭环)      [脑 reflect cron]  周 reflect 按 role 喂 Hermes→procedural skill→team_resource_draft(人审)
 11 新人上手(人敲 /brain)  [A /brain 参考命令]  partner /brain 看心智模型→/brain flow 看卡怎么走→/brain persona 懂失明
 ```
 

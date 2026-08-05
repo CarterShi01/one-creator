@@ -9,7 +9,7 @@ import sys
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 for _sub in ("", "gate", "intent/serve", "intent/control", "intent/cockpit", "intent/consult",
              "tenancy",
-             "native", "native/kanban", "native/team", "native/memory", "native/notebook",
+             "native", "native/kanban", "native/team", "native/memory", "native/notebook", "native/resources",
              "native/records", "native/context", "native/workitem", "native/sessions",
              "native/gateway",
              "native/cron",

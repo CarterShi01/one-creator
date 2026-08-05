@@ -116,9 +116,6 @@ def main():
     ss = os.path.join(home, "hooks", "oc-session-start.sh")
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
     check("report-back hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
-    rfx = os.path.join(home, "hooks", "oc-reflux-deposit.sh")
-    check("reflux-deposit hook 已装 + 可执行(ADR 0021,hooks.yaml registry 驱动)",
-          os.path.exists(rfx) and os.access(rfx, os.X_OK))
     # settings.json hooks — registry 驱动(anti-drift:期望计数从 hooks.yaml(intent→event)推导,不硬编码;
     # 加/删 hook 改 hooks.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
     import json
@@ -135,16 +132,8 @@ def main():
           and len(s["hooks"].get("UserPromptSubmit", [])) == len(exp_ups), f"expect {exp_ups}")
     check("settings.json 无 Stop hook(additionalContext 对 Stop 非法,已全移 SessionStart/UserPromptSubmit)",
           not s["hooks"].get("Stop"))
-    # OC gate:不带 OC_SESSION → hook 静默放过(空输出);带 OC_SESSION=1 → 出合法 additionalContext
-    r_off = subprocess.run(["bash", rfx], env=dict(env, HOME=home), capture_output=True, text=True)
-    check("OC gate:非 OC 会话(无 OC_SESSION)→ hook 静默(空输出 + 退出0)",
-          r_off.returncode == 0 and r_off.stdout.strip() == "", repr(r_off.stdout[:60]))
-    r_rfx = subprocess.run(["bash", rfx], env=dict(env, HOME=home, OC_SESSION="1"), capture_output=True, text=True)
-    try:
-        rfx_ok = "learn_deposit" in json.loads(r_rfx.stdout)["hookSpecificOutput"]["additionalContext"]
-    except Exception:
-        rfx_ok = False
-    check("OC 会话(OC_SESSION=1)reflux hook 出合法 additionalContext 且提示 learn_deposit", rfx_ok, r_rfx.stderr[-120:])
+    check("reflux-deposit hook 已退役:settings 不再安装 OC 自定义学习提醒",
+          "oc-reflux-deposit.sh" not in ups_cmds)
 
     # 版本戳(跨机防漂移,#2):oc/harness-version 带 sha/repo/agents(ADR 0041:手全局戳收进 ~/.claude/oc/)
     vp = os.path.join(home, "oc", "harness-version")
