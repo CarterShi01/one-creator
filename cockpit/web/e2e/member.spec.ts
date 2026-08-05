@@ -19,6 +19,11 @@ async function loginMember(page: import("@playwright/test").Page) {
   await page.getByLabel("用户名").fill("bob");
   await page.getByLabel("密码").fill("member-test-password");
   await page.getByRole("button", { name: "进入" }).click();
+  // ⚠️ 必须等页面真的进来再往下走 —— 点完「进入」只是把请求发出去了,`/api/me` 若在
+  //    cookie 落地前发出会拿到 `principal: null`,而那看起来像"登录被拒",
+  //    实际是竞态。`partner.spec.ts` 里同一个坑已经踩过并留了注释,这份漏了同步点。
+  //    等一个只有登录后才渲染的东西,比 `waitForTimeout` 稳。
+  await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
 }
 
 test("① member 经用户表登录,授权项目来自声明层 members", async ({ page }) => {

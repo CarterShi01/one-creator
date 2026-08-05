@@ -108,15 +108,33 @@ test("手机使用四项底栏,历史记录从任务页二级进入", async ({ p
   await expect(mobile.getByRole("button", { name: "地图" })).toHaveAttribute("aria-current", "page");
 });
 
-test("手机 Intent Rail 展开后覆盖完整视口", async ({ page }) => {
+/**
+ * 手机上的**主动面**不许横向溢出。
+ *
+ * 原用例断的是「Intent Rail 展开后覆盖完整视口」——那个 rail(`.oc-chat[data-state]`)
+ * 随 `c0761b6` 一起没了(它属于已退役的 Panel 助手面;`.oc-chat*` 的样式还留在
+ * `index.css` 里,是一批孤儿规则,没有任何组件引用)。
+ *
+ * 主动面本身没有消失,只是换了承载:现在是「行动」频道里的 `AgentChat`。
+ * 原断言想守的东西 —— **窄屏下这一面不能把甲板顶坏** —— 原样保留,只是从
+ * 「精确等于视口尺寸」改成更本质的「不横向溢出、留在视口内」:
+ * 前者绑死一种布局实现,后者绑的是那个真正会坏的性质(见本文件顶部 P0 那个 979px 的教训)。
+ */
+test("手机上主动面不横向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 820 });
-  await page.goto("/");
-  await page.getByRole("button", { name: /展开 OC 助手/ }).click();
-  const rail = page.locator('.oc-chat[data-state="expanded"]');
-  await expect(rail).toBeVisible();
-  const box = await rail.boundingBox();
-  expect(box!.x).toBe(0);
-  expect(box!.y).toBe(0);
-  expect(box!.width).toBe(480);
-  expect(box!.height).toBe(820);
+  await page.goto("/?v=act");
+
+  const agent = page.getByRole("region", { name: "后台 agent 对话" });
+  await expect(agent).toBeVisible();
+
+  const box = await agent.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(480);
+
+  // 整页也不许横向滚动 —— 单看某个元素的盒子会漏掉「另一个元素把 body 撑宽」这种。
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
 });

@@ -138,6 +138,32 @@ const server = createServer(async (request, response) => {
     let raw = "";
     for await (const chunk of request) raw += chunk;
     const rpc = JSON.parse(raw);
+    // ── MCP session 握手 ─────────────────────────────────────────────────────
+    //
+    // `panel/src/tunnel.ts::openMcpSession()` 要求 initialize 的**响应头**里带
+    // `mcp-session-id`,拿不到就抛 `TunnelUnreachable("initialize missing session id")`
+    // → 所有 `callTool` 一律 503。这个 fixture 此前只实现了 tools/*,**从来没实现过握手**,
+    // 也就是说 partner 套件里每一条走 callTool 的断言都不可能绿。
+    //
+    // 之所以五个月没人发现:它们全排在 `展开 OC 助手` 那次点击**后面**,用例在到达
+    // 之前就已经死了。**一条用例里,第一个坏断言之后的所有断言都等于不存在** ——
+    // 这正是「长期红的套件等于没有套件」的具体形态。
+    if (rpc.method === "initialize") {
+      response.writeHead(200, { "content-type": "application/json", "mcp-session-id": "partner-fixture-session" });
+      return response.end(JSON.stringify({
+        jsonrpc: "2.0", id: rpc.id,
+        result: {
+          protocolVersion: "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "partner-mock-brain", version: "0" },
+        },
+      }));
+    }
+    // notifications/* 是单向通知,没有 id,回 202 空体即可(有 id 的话回 null result)。
+    if (typeof rpc.method === "string" && rpc.method.startsWith("notifications/")) {
+      response.writeHead(202, { "content-type": "application/json" });
+      return response.end("");
+    }
     response.writeHead(200, { "content-type": "application/json" });
     if (rpc.method === "tools/list") {
       return response.end(JSON.stringify({
