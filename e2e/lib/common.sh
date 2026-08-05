@@ -11,7 +11,7 @@ export E2E_DIR REPO_DIR
 # ── Endpoints (override via env) ──────────────────────────────────────────────
 OC_TS_IP="${OC_TS_IP:-100.80.85.62}"
 EP_ORCH="${OC_E2E_EP_ORCH:-http://${OC_TS_IP}:8932/mcp}"   # founder / orchestrator persona
-EP_THIN="${OC_E2E_EP_THIN:-http://${OC_TS_IP}:8930/mcp}"   # thin / worker persona
+EP_THIN="${OC_E2E_EP_THIN:-http://${OC_TS_IP}:8932/mcp}"   # thin / worker persona
 WEBUI_LOCAL="${OC_E2E_WEBUI_LOCAL:-http://127.0.0.1:8787}"
 # webui 已下公网(安全分区,2026-06-15)→ 改走 tailscale serve 私域(设备需在 core tailnet + ACL grant tcp:9443)。
 # Windows a-browser 那台是 core 成员,能访;旧 https://enjoyapier.cloud 已失效。

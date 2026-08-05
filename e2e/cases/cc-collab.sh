@@ -13,26 +13,30 @@ tc_CC01() {
 # (CC02 退役 2026-06-15:plan_request 已删 —— ②的拆解交给 CC 的 Opus,没有"草拆预览"工具了。
 #  见 docs/oc-system-model §2.6。落卡正路 = founder 座舱 plan_commit;thin 侧的规划边界由 CC03 覆盖。)
 
-CASE CC03 cc-collab auto "ADR 0091:两个端点是**同一个面** —— :8930 与 :8932 的 tools/list 相同"
+CASE CC03 cc-collab auto "ADR 0091:单一端点暴露**全量**工具面(78 件)—— 面没有被重新切开"
 tc_CC03() {
-  # ⚠️ 本例的断言在 ADR 0091 被**再次翻转**,别按旧记忆读(它已经翻过一次了)。
-  #   0011:「thin 不能 team_commit」——按面收窄能力。
-  #   0089:「thin 能 team_commit,但不能 team_discuss」——规划权是第五根正交轴。
-  #   0091:**两个端点服务同一个面** —— 认证是唯一的权限边界,通过即全能力,
-  #        跨用户隔离改由归属行级过滤承担(brain-mcp/intent/control/scope.py)。
+  # ⚠️ 本例翻转过两次,别按旧记忆读:
+  #   0011:「thin 不能 team_commit」——按面收窄能力;
+  #   0089:「thin 能 team_commit,不能 team_discuss」——规划权是第五根正交轴;
+  #   0091:**面塌成一个**,能力由认证统一放行,跨用户隔离改由归属行级过滤承担。
   #
-  # 所以本例的槽位从「权限分层是否生效」改成「**面确实塌成一个了**」:
-  # 两个端点的工具清单必须逐字相同。它比原来的黑名单强 —— 黑名单只盯几件工具,
-  # 这条盯的是**全集**,任何一边多出或少掉一件都会红。
-  local a b
-  a="$(python3 "$E2E/lib/mcp_call.py" --list "$EP_THIN" 2>/dev/null | sort | tr '\n' ' ')"
-  b="$(python3 "$E2E/lib/mcp_call.py" --list "$EP_ORCH" 2>/dev/null | sort | tr '\n' ' ')"
-  local na nb; na="$(printf '%s' "$a" | wc -w)"; nb="$(printf '%s' "$b" | wc -w)"
-  if [ "${na:-0}" -lt 20 ] || [ "${nb:-0}" -lt 20 ]; then
-    case_fail "取不到工具清单(thin=$na orch=$nb)——端点不可达?"; return; fi
-  if [ "$a" != "$b" ]; then
-    case_fail "两端点工具面不同(thin=$na orch=$nb)——0091 的面塌缩没生效或部署落后:$(diff <(tr ' ' '\n' <<<"$a") <(tr ' ' '\n' <<<"$b") | head -c 200)"; return; fi
-  case_pass "两端点同一个面($na 件工具逐字相同)——ADR 0091 面塌缩已生效"
+  # 上一版(0091 刚落地时)断言的是"两个端点 tools/list 逐字相同"。**`:8930` 退役后
+  # 没有第二个端点可比了**,所以判据换成对单一端点断"面是全的":
+  # 它同样守住那条不变量 —— **谁要是把面重新切开,数量会掉下来**。
+  #
+  # 阈值取 60 而不是钉死 78:加工具是常态(加了该绿),而"被重新切开"会掉到 20 上下
+  # (旧 HAND_SURFACE 恰是 20)—— 60 这个位置能把两者分开,又不会因为正常加减工具而误红。
+  local tools n
+  tools="$(python3 "$E2E/lib/mcp_call.py" --list "$EP_ORCH" 2>/dev/null)"
+  n="$(printf '%s\n' "$tools" | grep -c .)"
+  if [ "${n:-0}" -lt 60 ]; then
+    case_fail "工具面只有 $n 件(<60)——面疑似被重新按身份切开了,或端点不可达"; return; fi
+  # 正断言:三类**曾经分属不同面**的工具现在必须同时在场 ——
+  # 执行(work_next,旧手面)· 议事(team_discuss,旧座舱独有)· 整板读(recall_board)。
+  for must in work_next team_discuss recall_board; do
+    printf '%s\n' "$tools" | grep -qx "$must" || { case_fail "面里缺 $must —— 0091 的面塌缩不完整"; return; }
+  done
+  case_pass "单一端点暴露全量面($n 件;work_next/team_discuss/recall_board 同时在场)"
 }
 
 CASE CC04 cc-collab auto "work_report(kind=discovery, crosses=role) lands an outbox event WITHOUT the hand creating a card"
@@ -235,8 +239,14 @@ tc_CC17() {
   if printf '%s' "$lst" | grep -qiE 'orchestrator-only|persona|unknown tool|not found'; then
     case_fail "整板视图仍被 persona 拒 → 0091 面塌缩没生效/部署落后:$(printf '%s' "$lst" | head -c 140)"; return; fi
 
-  # ② 负:一块**不归你**(或不存在)的板拿不到,且两种情况给同一个回答(不给存在性 oracle)
-  local ghost; ghost="$(mcp_thin recall_board "{\"view\":\"list\",\"project\":\"oc-no-such-board-$$\"}" 2>&1)"
+  # ② 负:一块**受分区**且不归你的板拿不到,且与"不存在"给同一个回答(不给存在性 oracle)。
+  #
+  # ⚠️ 这里必须用 `wi_*` 形状的名字,**不能用随便一个项目板名** —— 归属规则对两类板不同:
+  #    · `wi_*` 活板 = 运行期资源 → 判不出归属即不可见(fail-closed),所以它能当负例;
+  #    · 项目板 = 声明期容器 → **未声明 `members` 即不分区**(实测 5 个声明项目里 0 个
+  #      写了 members),于是随便一个项目板名都会被判成"可见,只是空的" —— 拿它当负例
+  #      会**永远绿**,是一条假断言。第一版就是这么写的,活栈上一验就露。
+  local ghost; ghost="$(mcp_thin recall_board "{\"view\":\"list\",\"project\":\"wi_nosuch$$\"}" 2>&1)"
   if ! printf '%s' "$ghost" | grep -qiE 'board-not-found|not_found|不归你|no such|error'; then
     case_fail "看不见的板竟返回了内容 → 归属闸没接上:$(printf '%s' "$ghost" | head -c 140)"; return; fi
 

@@ -339,74 +339,20 @@ services:
     networks:
       - hermes-net
 
-  # ── brain-mcp:one-creator 第一方 MCP 服务层(大脑 → MCP,供漫游 CC 消费)──────────
-  # ADR 0002 Direction B:CC 是中心、Hermes 当 MCP 大脑。漫游 CC(Mac / 远程 Ubuntu)够不到
-  # 本机文件 → brain-mcp 服务化。复用 hermes-agent:cc 镜像(含 venv+fastmcp+hermes_cli),但
-  # ★覆盖 entrypoint 直跑 venv python ——绕过 s6:否则镜像的 s6 启动器会拉起整套大脑 gateway 监督
-  # 树,其每 profile 日志服务会与正在跑的 hermes-agent 争同一个 logs/gateways/<p>/lock(共享
-  # hermes-home)→ "Resource busy" 崩。以 user=宿主 UID 跑,看板写回仍宿主可编辑。
-  # 看板/记忆经挂载本地读写;think 工具在内网经 cli-proxy-api(①LKEAP)推理。
-  # ★ 只发布在 Ubuntu 的 Tailscale IP(零公网面);tailnet 成员即鉴权、无 token;绝不上公网域名。
-  # 远程注册:claude mcp add brain-mcp --transport http http://<OC_TS_IP>:8930/mcp
-  brain-mcp:
-    image: one-creator/hermes-agent:cc
-    container_name: oc-brain-mcp
-    entrypoint: ["/opt/hermes/.venv/bin/python"]   # ★ 绕过 s6 服务树,只跑这一个进程
-    command: ["/one-creator/brain-mcp/server.py"]
-    user: "${UID:-1000}:${GID:-1000}"              # 以宿主 UID 跑 → 看板写回宿主可编辑
-    environment:
-      - PYTHONUNBUFFERED=1
-      - OC_HERMES_SRC=/opt/hermes                  # hermes_cli 导入源(绕过 s6 后无 PYTHONPATH 设置)
-      - HERMES_HOME=/home/hermes/.hermes
-      - HERMES_KANBAN_HOME=/home/hermes/.hermes   # 读与 dispatcher/webui 同一个看板
-      - OC_MCP_TRANSPORT=http
-      - OC_MCP_HOST=0.0.0.0          # 容器内绑 0.0.0.0;tailnet 限制靠下面 ports 只发布在 TS IP
-      - OC_MCP_PORT=8930
-      - OC_TS_IP=${OC_TS_IP:-}       # 可达性门(ADR 0061 ⑨):本机 tailnet IP=local 判据;值来自根 .env(gitignored,IP 不进 git)
-      # 飞书通知链(F10 修复 2026-07-14):bridge/lark_notify 在本容器跑,LARK_* 必须注入
-      # (值来自根 .env,gitignored;曾漂移缺失 → 所有派卡提醒静默哑火,S8 实测抓获)
-      - LARK_APP_ID=${LARK_APP_ID:-}
-      - LARK_APP_SECRET=${LARK_APP_SECRET:-}
-      - LARK_NOTIFY_CHAT_ID=${LARK_NOTIFY_CHAT_ID:-}
-      # think 工具引擎①(默认即内网 router 值,可经根 .env 覆盖换 provider)
-      - OC_BRAIN_LLM_BASE_URL=${OC_BRAIN_LLM_BASE_URL:-http://cli-proxy-api:8317}
-      - OC_BRAIN_LLM_API_KEY=${OC_BRAIN_LLM_API_KEY:-local-router-key}
-      - OC_BRAIN_LLM_MODEL=${OC_BRAIN_LLM_MODEL:-tc-code}
-      # reflux_replay 把每周摘要当 memory-enabled turn 注入大脑 → 必须指向 Hermes 网关
-      # (容器内是 hermes-agent:8642,非 localhost;否则 Connection refused — BUG-7)。
-      - OC_REFLUX_BASE_URL=${OC_REFLUX_BASE_URL:-http://hermes-agent:8642}
-      # Agent relay: Hermes default gateway API server is on 8643 in this topology
-      # (8642 is reserved by the info-interaction-officer gateway).
-      - OC_HERMES_GATEWAY_URL=${OC_HERMES_GATEWAY_URL:-http://hermes-agent:8643}
-      - OC_HERMES_GATEWAY_KEY=${OC_HERMES_GATEWAY_KEY:-}
-      # BUG-6 T1: 看板 SQLite busy_timeout 默认 120s(写争用时挂 2 分钟)→ 降到 20s。
-      # 配合 server.py 的 _io(线程下放 + database-is-locked 重试)。120s 见 kanban_db DEFAULT。
-      - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
-    volumes:
-      - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入,准入清单/快照/applier 都在这里面了
-      - ./tools:/one-creator/tools:ro             # 核心机验收脚本(verify_agent_relay_live 等)在容器内运行
-      - ./CLAUDE.md:/one-creator/CLAUDE.md:ro     # semantic handbook source_ref 自证
-      - ./README.md:/one-creator/README.md:ro     # semantic handbook deployment evidence
-      - ./docker-compose.yml:/one-creator/docker-compose.yml:ro # selftest_mounts 在容器内校验拓扑
-      - ./infra:/one-creator/infra:ro             # thin worker 不持 infra.manage
-      - ./project:/one-creator/project:ro         # 快照读声明层;打工面无 DECLARE → 只读(ADR 0009 单写者)
-      - ./goal:/one-creator/goal:ro               # 同上
-      - ./hermes-home:/home/hermes/.hermes        # 看板 + 记忆(RW:claim/complete 写库)
-      - ./team:/one-creator/team:ro               # slice 4:roster/治理(只读)
-      - ./context:/one-creator/context:ro         # Context carrier registry + contract
-      - ./workitem:/one-creator/workitem:ro       # ADR 0081 WorkItem contract;实例写 hermes-home/projects
-      - ./docs:/one-creator/docs:ro               # one-creator 自身 WorkItem Context/Artifact Index
-      - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # WorkItem Context/Artifact 正文只读
-      - ./notebook:/notebook:ro                   # notebook 知识库召回(只读)
-      - hermes-agent-src:/opt/hermes
-    ports:
-      # ★ 只发布在 Ubuntu Tailscale IP(零公网面)。OC_TS_IP 未设 → 退回 127.0.0.1(不外露)。
-      - "${OC_TS_IP:-127.0.0.1}:8930:8930"
-    depends_on:
-      - cli-proxy-api               # think 工具要 router(①);kanban 只读文件不强依赖
-    restart: unless-stopped
-    networks:
-      - hermes-net
+  # ── brain-mcp(:8930)已于 2026-08-05 随 ADR 0091 退役 ────────────────────────
+  #
+  # 它曾是"失明 thin 面":与 `brain-mcp-orchestrator` 同代码同镜像,只换
+  # `OC_MCP_PERSONA` + 端口,给远程/不可信的手用。0091 把能力与数据分开之后
+  # (能力由认证统一放行、数据由归属行级过滤逐请求隔离),两个实例服务的是同一个面 ——
+  # 留着第二个只是多一份要维护的副本。
+  #
+  # ⚠️ 它还带走了一处**文件系统层的纵深**:`:8930` 把 goal/infra/project/team
+  #    这四个声明层挂成 `:ro`,而主实例是可写。0091 明确"已认证 = 全能力"(含写声明),
+  #    所以这是一次**明知的取舍**,不是遗漏。要把它加回来,得先在 ADR 里立判据 ——
+  #    别直接改挂载,那会让面与文件系统各说一套。
+  #
+  # 消费者迁移完毕:本机 codex(`~/.codex/config.toml`)、e2e 的 `EP_THIN`、
+  # `preflight` 的 thin 档、`codex-actor.sh` 全部改指 `:8932`。
 
   # ── otel-ingest:用量遥测接收器(ADR 0053 层③ skill-adapter)────────────────────────
   # CC(及任何发 OTLP 的手)的 skill_activated 事件 → oc_usage(kind=skill)。轻 stdlib HTTP,

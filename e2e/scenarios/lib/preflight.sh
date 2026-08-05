@@ -30,12 +30,12 @@ preflight_probe() {
     CAP_COCKPIT=1; CAP_BRAIN=1; CAP_NOTE[cockpit]="座舱+脑 :8932 可达(列板正常)"
   else CAP_NOTE[cockpit]="座舱 :8932 不可达"; fi
 
-  # thin(:8930 report-only 手面)—— 它对整板视图会**设计性拒绝**(ADR 0011 手失明),
-  # 收到 orchestrator-only 拒绝 = thin 在线且行为正确(≠故障);探活据此判活。
-  out="$(_pf_mcp "http://$PF_TS_IP:8930/mcp" recall_board '{"view":"boards"}')"
+  # ⚠️ ADR 0091:`:8930` 已退役,thin 面不再存在 —— 这一档保留只为兼容既有场景的
+  #    `CAP_THIN` 依赖声明,实际探的就是主端点。等场景卡里的 THIN 依赖清干净再删。
+  out="$(_pf_mcp "http://$PF_TS_IP:8932/mcp" recall_board '{"view":"boards"}')"
   if [ -n "$out" ] && grep -qiE 'boards|orchestrator-only|report-only|失明' <<<"$out"; then
-    CAP_THIN=1; CAP_NOTE[thin]="thin :8930 可达(手面在线)"
-  else CAP_NOTE[thin]="thin :8930 不可达"; fi
+    CAP_THIN=1; CAP_NOTE[thin]="(0091 后 = 主端点;:8930 已退役)"
+  else CAP_NOTE[thin]="主端点不可达"; fi
 
   # L2 远程手(ssh)—— s0/s3/s9 远端步骤要它
   if timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=6 "$PF_L2_HOST" 'echo ok' 2>/dev/null | grep -q ok; then
@@ -92,7 +92,7 @@ PY
 preflight_print() {
   echo "── 环境探活(真实,非 mock)─────────────────────────────"
   printf "  座舱/脑 :8932  %s  %s\n" "$([ $CAP_COCKPIT = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[cockpit]}"
-  printf "  thin    :8930  %s  %s\n" "$([ $CAP_THIN = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[thin]}"
+  printf "  (thin 兼容档) %s  %s\n" "$([ $CAP_THIN = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[thin]}"
   printf "  L2 远程  ssh   %s  %s\n" "$([ $CAP_L2 = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[l2]}"
   printf "  公网座舱 https %s  %s\n" "$([ $CAP_PUBLIC = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[public]}"
   printf "  浏览器  pw     %s  %s\n" "$([ $CAP_BROWSER = 1 ] && echo ✅ || echo ❌)" "${CAP_NOTE[browser]}"

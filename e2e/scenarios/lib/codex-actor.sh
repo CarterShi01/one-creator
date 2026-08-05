@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# codex-actor.sh — 全景层的**远程不可信手臂**(臂③):`codex exec` 钉在 thin `:8930`。
+# codex-actor.sh — 全景层的**第二只手**(臂③):`codex exec` 接 brain-mcp。
 #
-# ## 这不是"模拟"远程手,这就是远程手契约本身
+# ## ⚠️ ADR 0091 之后这只臂的含义变了
 #
-# `docs/partner-handbook.md` 写明:失明的 thin 面 `:8930` **只给远程/不可信的手
-# (如 Windows 上的 Codex)**,partner 与创始人走的是座舱面 `:8932`。
-# 所以把本机 codex 接到 `:8930`,persona 边界、失明约束、准入都是真的 ——
-# **被模拟掉的只有机器的物理位置**。报告里可以照这句写,不必打折。
+# 原来它叫"远程不可信手":接失明的 thin 面 `:8930`,与臂②(claude -p 接座舱面 `:8932`)
+# 形成"两种信任等级"的对照。**0091 把那个对照整个取消了** —— 认证是唯一的权限边界,
+# 已认证的手之间没有能力差,`:8930` 已退役。
+#
+# 所以它现在测的**不再是**"不可信手能不能越权",而是:
+#   · **换一个引擎**(codex 而不是 claude)走同一条链,证协议面不绑引擎;
+#   · 跨用户隔离由**数据侧**的归属过滤守(`intent/control/scope.py`),
+#     而不是"你连哪个端口"。
 #
 # ## 与 actor.sh(臂②)的分工
 #
-#   actor.sh       claude -p → :8932 座舱面 → 全权手(创始人 / partner)
-#   codex-actor.sh codex exec → :8930 thin 面 → 远程不可信手
+#   actor.sh       claude -p → brain-mcp → 一只手
+#   codex-actor.sh codex exec → brain-mcp → 另一只手(不同引擎,同一个面)
 #
 # 两者共用同一套三重成本门:拒了零花费、根本不调引擎。
 #
@@ -31,7 +35,7 @@ TS_IP="${OC_TS_IP:-100.80.85.62}"
 
 LABEL="step"; MSG=""; CWD="$PWD"; MODEL="${E2E_CODEX_MODEL:-}"
 SANDBOX="${E2E_CODEX_SANDBOX:-workspace-write}"
-ENDPOINT="${E2E_CODEX_MCP:-http://$TS_IP:8930/mcp}"
+ENDPOINT="${E2E_CODEX_MCP:-http://$TS_IP:8932/mcp}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --label) LABEL="$2"; shift 2;;
@@ -39,7 +43,7 @@ while [ $# -gt 0 ]; do
     --cwd) CWD="$2"; shift 2;;
     --model) MODEL="$2"; shift 2;;
     --sandbox) SANDBOX="$2"; shift 2;;
-    --endpoint) ENDPOINT="$2"; shift 2;;   # 想验"手连错面会怎样"时可指到 :8932
+    --endpoint) ENDPOINT="$2"; shift 2;;   # 验"连错地方会怎样"时可指到别处
     *) echo "codex-actor: unknown arg $1" >&2; exit 64;;
   esac
 done
@@ -69,7 +73,7 @@ trap cleanup EXIT INT TERM
   printf 'approval_policy = "never"\n'
   # 项目信任:不写这一条,codex 会在非交互模式下停下来问,而 `exec` 没人可问。
   printf '[projects."%s"]\ntrust_level = "trusted"\n' "$CWD"
-  # ★ 唯一的 MCP 面就是 thin —— 手看不到座舱面,这正是被测的边界。
+  # 唯一的 MCP 面(0091 后只有一个面;换端点只用于验"连错地方会怎样")。
   printf '[mcp_servers.brain-mcp]\nurl = "%s"\n' "$ENDPOINT"
 } > "$CH/config.toml"
 

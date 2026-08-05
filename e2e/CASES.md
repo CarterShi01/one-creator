@@ -53,7 +53,7 @@
 |---|---|---|---|
 | **CC01** | auto | **成本门**：非 live 模式下 cc-mock **拒绝运行**（exit 3、零花费）| 钱包安全的核心不变式 |
 | ~~CC02~~ | — | 退役 2026-06-15：`plan_request` 已删（②拆解交给 CC Opus，§2.6） | — |
-| **CC03** | auto | **断言已被 ADR 0091 再次翻转**：`:8930` 与 `:8932` 的 `tools/list` **逐字相同**（面塌成一个）| 面确实塌缩了（盯全集，不是几件工具）|
+| **CC03** | auto | **ADR 0091**：单一端点暴露**全量**工具面（≥60 件，且执行/议事/整板读同时在场）| 面没有被重新切开 |
 | **CC04** | auto | `work_report(discovery, crosses=role)` 落 outbox 事件，手**不自己建卡** | 编排归脑的纪律 |
 | **CC05** | auto | OC work-mode hooks 已挂（session-start/report-back/reflux）| 会话纪律自动注入 |
 | **CC06** | auto | CC 纪律物件齐全（内外环契约 doc + /work 命令）| 上手文档是否到位 |
