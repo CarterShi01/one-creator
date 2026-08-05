@@ -3,6 +3,7 @@
 嘴在手上时把学习闭合回脑(可移植),不锁进 CC 本地。learn_deposit 薄包装 reflux(L3,ADR 0021)。
 hand + cockpit 两面都注册(任何会话都该能回流)。
 """
+import scope as SCOPE
 import project as P
 import reflux as REFLUX
 from mcp.server.fastmcp import Context
@@ -21,5 +22,11 @@ def register(mcp, *, io, persona=None):
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
+        # 学习回流是**写**:往一个项目的记忆里落东西。不判可见性的话,
+        # 知道项目 slug 就能往别人的项目记忆里写 —— 而记忆是会被后续会话读进提示的,
+        # 那是一条从"写"到"影响别人的 agent"的路。
+        err = await SCOPE.check(io, sc["board"], "learn_deposit")
+        if err:
+            return err
         return {"project": sc["board"],
                 **(await io(REFLUX.deposit, content, slug=sc["board"], role=role, title=title))}

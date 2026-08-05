@@ -12,6 +12,7 @@ import kanban_tools as K
 import principal_ctx as PC
 import project as P
 import reachability as REACH
+import scope as SCOPE
 import viewer as VIEWER
 import work_lease as LEASE
 import workitem_boards as BOARDS
@@ -56,14 +57,10 @@ async def scope_visible(io, ctx, project, board, tool):
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return None, sc
-    who = VIEWER.resolve()
-    if not who:
-        return None, VIEWER.deny(tool)
-    if not await io(DISPATCH.can_see, sc["board"], who):
-        # 与 recall_board 同一条纪律:看不见和不存在给同一个回答,不给存在性 oracle。
-        return None, {"error": "board-not-found", "board": sc["board"],
-                      "reason": "没有这块板,或它不归你(两种情况刻意给同一个回答)。"}
-    return sc, None
+    # 闸只有**一处实现**(`intent/control/scope.py`)—— 0091 用一条横切规则换掉了
+    # 32 份面闭集,既然是一条就不能在这里再抄一份。这里只做 (sc, err) 的形状适配。
+    err = await SCOPE.check(io, sc["board"], tool)
+    return (None, err) if err else (sc, None)
 
 
 def register(mcp, *, io, persona=None):

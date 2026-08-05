@@ -10,6 +10,7 @@
 不依赖本面的成员关系。team 只读咨询面(资源中心)已拆到 intent/serve/team_read.py(ADR 0041)。
 薄包装 L3 适配层(plan_tools / kanban_tools),**不碰 hermes_cli**。
 """
+import scope as SCOPE
 import json as _json
 
 import kanban_tools as K
@@ -98,6 +99,12 @@ def register(mcp, *, io, persona=None, tools=None):
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
+        # 落卡是**写**,而且 board 由调用方指名。不判可见性的话,知道板名就能往
+        # **别人的板**上落卡 —— 这也正是 F16 那个「一个连字符 typo 静默开出影子板、
+        # dispatcher 照常在上面派工烧 token」的同一条路:board 参数从来没被验过。
+        err = await SCOPE.check(io, sc["board"], "team_commit")
+        if err:
+            return err
         bound = await io(WI.resolve_plan_target, sc["board"], workitem_ref, goal, subtasks)
         if bound.get("error"):
             return {"project": sc["board"], "via": sc["via"], **bound}
@@ -137,6 +144,12 @@ def register(mcp, *, io, persona=None, tools=None):
         sc = await P.resolve(ctx, project=project, board=board)
         if "error" in sc:
             return sc
+        # 落卡是**写**,而且 board 由调用方指名。不判可见性的话,知道板名就能往
+        # **别人的板**上落卡 —— 这也正是 F16 那个「一个连字符 typo 静默开出影子板、
+        # dispatcher 照常在上面派工烧 token」的同一条路:board 参数从来没被验过。
+        err = await SCOPE.check(io, sc["board"], "team_discuss")
+        if err:
+            return err
         spec = {"question": question.strip(), "panel": panel or ["architect", "security"],
                 "chair": chair, "rounds": rounds, "mode": mode}
         r = await io(K.create, "讨论:" + question.strip()[:40], assignee=chair,

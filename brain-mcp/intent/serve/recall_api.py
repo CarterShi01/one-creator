@@ -12,6 +12,7 @@ import memory_tools as M
 import notebook_tools as NB
 import persona as PERSONA
 import project as P
+import scope as SCOPE
 import team_tools as TEAM
 import viewer as VIEWER
 import workitem_dispatch as DISPATCH
@@ -60,13 +61,13 @@ def _mine_across_boards(roles, status, project_board, limit=50):
 
 
 def _not_visible(board):
-    """看不见和不存在给**同一个**回答 —— 不给存在性 oracle。
+    """看不见与不存在的同一个回答 —— 形状由 `intent/control/scope.py` 单点定义。
 
-    与 `workitem_api` 的 "Someone else's WorkItem returns the same workitem-not-found"
-    是同一条纪律:能区分"没有这块板"与"有但不给你看",本身就是一条信息泄漏。
+    这里**只做转发**:闸只有一处实现(0091 用一条横切规则换掉 32 份清单,
+    既然是一条就不能在这里再拼一份)。`selftest_scope_exhaustive` 有一条断言
+    专门守着"没有第二处自己拼 board-not-found 的地方"。
     """
-    return {"error": "board-not-found", "board": board,
-            "reason": "没有这块板,或它不归你(两种情况刻意给同一个回答)。"}
+    return SCOPE.not_visible(board)
 
 
 def _boards_for(viewer):

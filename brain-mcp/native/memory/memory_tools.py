@@ -30,10 +30,25 @@ CURATED = ["MEMORY.md", "USER.md"]
 GLOBAL_INBOX = "global-notes.md"
 
 
+def _home_for_caller():
+    """当前调用者的家(ADR 0091 W1-c)。多家模式关 → 基础 home;拿不到 → None。
+
+    与 `session_tools` / `workitem_store` 同款 —— `tenancy/home.py` 是"家从 1 个变 N 个"
+    的**唯一**入口,直读 `HERMES_HOME` 就是绕过它。绕过的后果只在 `OC_MULTI_HOME=1`
+    时显形:别人都分家了,这一份还在公共区,于是**看起来隔离了、实际没有**。
+    """
+    try:
+        import principal_ctx
+        import home as _home
+        return _home.home_for(principal_ctx.current_or(None))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _root():
     base = os.environ.get("OC_MEMORY_ROOT")
     if not base:
-        hh = os.environ.get("HERMES_HOME")
+        hh = _home_for_caller() or os.environ.get("HERMES_HOME")
         base = (hh.rstrip("/") + "/memories") if hh else \
             "~/workspace/one-creator/hermes-home/memories"
     return os.path.abspath(os.path.expanduser(base))
