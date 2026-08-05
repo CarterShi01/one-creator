@@ -7,6 +7,7 @@
 > - `auto` — 纯 Zone-0/静态/文件系统，**免费、快**，`run.sh dry` 默认就跑。
 > - `brain1` — 触发**便宜的 LKEAP 大脑①**（consult/advise/路由 eval），非 Anthropic 计量；dry 默认跳过，`E2E_BRAIN1=1` 或 live 才跑。
 > - `live` — 需要 `claude -p` 人机交互 mock（**Anthropic 计量**），仅 `run.sh live`。
+> - `llm` — 需要真 `claude -p` 模型按 OC 命令面行动（**真实 token/成本**），仅 `run.sh llm`，且尊重 `team/.cc-allow-headless` 预算闸。
 > - `browser` — Windows a-browser 真浏览器驱动公网 webui，**人工/operator 执行**，用 `run.sh record <id> pass|fail "note"` 回填。
 >
 > 一致性不变式：`run.sh audit` 强制「本目录里的每个 ID ↔ 一个可运行 `tc_<ID>`」，漂移即失败。
@@ -179,6 +180,15 @@
 | **AMB01** | auto | 数据层完整:`ambient.md` 5 段模板 + `ambient-officer` 入册 roster + charter 在 | as-code 记录层完好,无漂移 |
 | **AMB02** | live | 消费层:`ambient-officer` 读挂载的 `ambient.local.md` → 提案 grounded 在声明的真实数据(蒙语/出海/人脉…) | 角色真读到记录 + 守人决策门 |
 
+## 10. Journey / L6 真用户旅程 — 2 条
+
+> 定位:journey 用来验“模型会不会按命令面走”，不是替代 L4 工具级 e2e。`llm` 明确花 token；`auto` journey 是零 token 的会话边界/环境负例。
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **J1** | llm | 真 `claude -p` 在真实项目里执行 `/do` 预演，只到人点头前；断言不擅自落板、不擅自建 WorkItem、项目参数不越界、读完整路由面、输出给人可审 | prompt 是否真遵守 `/do` HITL 边界，成本是否膨胀 |
+| **J6** | auto | 直接调用项目边界 PreToolUse 门：本项目放行、跨项目拒、不传 project 注入锚、连字符 typo 拦截、无 `.oc/project` 拒绝 | 一个会话只消费所在项目卡，防影子板和跨项目误领 |
+
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07
 - ✅ 看板操作 — KB01–16
@@ -192,6 +202,7 @@
 e2e/run.sh dry                 # 免费、快：所有 auto 用例
 e2e/run.sh dry --tag brain1    # 加跑便宜 LKEAP 路由/consult 用例   (或 E2E_BRAIN1=1 e2e/run.sh dry)
 e2e/run.sh live                # 开 claude -p mock（计量！）+ 全部 auto/brain1
+e2e/run.sh llm --only J1       # 真模型 L6 journey（计量！不自动打开 headless 预算闸）
 e2e/run.sh live --only CC07,CP10,KB12   # 只跑代表性子集
 e2e/run.sh record PC04 pass "pure-chat 流式回复无工具调用"   # 回填 a-browser 用例
 e2e/run.sh audit               # 校验 目录↔harness 一致

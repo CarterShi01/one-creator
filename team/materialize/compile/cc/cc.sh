@@ -26,7 +26,15 @@
 # compliance-independent: no credential => no spend, period.
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."          # repo root
+# ⚠️ 2026-08-06 修:此前是 `../..`,而本脚本住在 `team/materialize/compile/cc/` ——
+#    那只上溯到 `team/materialize/`,于是 `TEAM_DIR=team` 指向不存在的
+#    `team/materialize/team/`。后果是 **`cc.sh on` 报告 "✅ ENABLED" 却什么都没做**
+#    (`toggle: No such file or directory` 被 `set -uo pipefail` 放过,因为它不是 `-e`)。
+#    **一个声称成功的静默失败,是最坏的一类。** 这个洞是 L6 旅程要跑真模型时撞出来的。
+#    改用"上溯找 repo 根"而不是数层数 —— 文件再搬家也不会重演。
+_here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_here" != "/" ] && [ ! -d "$_here/.git" ]; do _here="$(dirname "$_here")"; done
+cd "$_here"          # repo root
 TEAM_DIR="team"
 TOGGLE="$TEAM_DIR/.cc-allow-headless"
 

@@ -3,6 +3,7 @@
 #
 #   ./run.sh dry                 run all bash-runnable (auto) cases, NO model spend  [default]
 #   ./run.sh live                also run claude -p mock (live) cases — bills metered pool
+#   ./run.sh llm                 run true-model journey cases — explicit, metered, headless gate respected
 #   ./run.sh list                list registered cases
 #   ./run.sh audit               assert CASES.md catalog ↔ runnable cases are in sync
 #   ./run.sh record <id> <pass|fail|skip> <detail...>   record an operator-driven (browser) case
@@ -10,9 +11,10 @@
 #
 # Filters:  --surface <name>   --only <ID[,ID...]>   --tag <tag>
 #
-# COST: `live` flips team/.cc-allow-headless ON in $LIVE_HOME for the batch and
+# COST: `live` flips team/.cc-allow-headless ON in $LIVE_HOME for the legacy mock batch and
 # ALWAYS restores it OFF on exit (trap), and sets OC_E2E_ALLOW_CC=1 only for that
-# window. dry mode can never invoke claude -p (triple gate in cc-mock.sh).
+# window. `llm` does NOT flip that gate; true-model journeys run only after the
+# operator has explicitly enabled it. dry mode can never invoke claude -p.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/lib/common.sh"
@@ -30,7 +32,21 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-load_cases() { local f; for f in "$HERE"/cases/*.sh; do [ -f "$f" ] && source "$f"; done; }
+declare -A CASE_SCRIPT_OF=()
+
+register_journey() {
+  local id="$1" tags="$2" desc="$3" script="$4"
+  [ -f "$script" ] || return 0
+  CASE "$id" journey "$tags" "$desc"
+  CASE_SCRIPT_OF[$id]="$script"
+}
+
+load_cases() {
+  local f
+  for f in "$HERE"/cases/*.sh; do [ -f "$f" ] && source "$f"; done
+  register_journey J1 llm "/do 一句话 → 真模型预演(不点头落板)" "$HERE/journeys/j1-do-real-llm.sh"
+  register_journey J6 auto "项目边界闸:入口约束/注入/负例" "$HERE/journeys/j6-project-boundary.sh"
+}
 
 selected() {  # echo IDs passing the filters, in declared order
   local id
@@ -52,11 +68,33 @@ run_one() {  # run_one <id> ; honors mode/tags
   if has_tag "$tags" live && [ "$E2E_MODE" != "live" ]; then
     warn "[$id] LIVE-only — skipped in dry mode (needs claude -p mock)"; _emit skip "live-only (dry run)"; return 0
   fi
+  if has_tag "$tags" llm && [ "$E2E_MODE" != "llm" ]; then
+    warn "[$id] LLM-only — skipped unless run.sh llm is used (true model, metered)"
+    _emit skip "llm-only (explicit true-model mode required)"
+    return 0
+  fi
   if has_tag "$tags" brain1 && [ "$E2E_MODE" != "live" ] && [ "${E2E_BRAIN1:-0}" != "1" ]; then
     warn "[$id] brain-① (cheap LKEAP, slow) — skipped in dry; enable with E2E_BRAIN1=1 or run live"; _emit skip "brain1 (dry, E2E_BRAIN1!=1)"; return 0
   fi
   info "[$id] ${CASE_DESC_OF[$id]}"
-  "tc_$id" || true
+  if declare -F "tc_$id" >/dev/null 2>&1; then
+    "tc_$id" || true
+    return 0
+  fi
+  local script="${CASE_SCRIPT_OF[$id]:-}"
+  if [ -n "$script" ]; then
+    bash "$script"
+    local rc=$?
+    if [ "$rc" = 0 ]; then
+      case_pass "journey script passed"
+    elif [ "$rc" = 77 ]; then
+      case_skip "journey prerequisites unavailable"
+    else
+      case_fail "journey script failed (rc=$rc)"
+    fi
+    return 0
+  fi
+  case_fail "registered case has no tc_$id and no journey script"
 }
 
 cmd_list() {
@@ -73,7 +111,7 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   local md="$HERE/CASES.md" rc=0
   local declared; declared="$(printf '%s\n' "${CASES_ORDER[@]}" | sort -u)"
   # 退役用例以 ~~ID~~ 删除线行保留作历史(CC02/CC08/GV01/GV02/TM06/TM07…);审计跳过这些行,只比对在册的活用例。
-  local in_md; in_md="$(grep -v '~~' "$md" | grep -oE '\b(PC|KB|CC|TM|CP|MEM|NB|RF|LN|KX|WF|RT|GV|AMB)[0-9]{2}\b' 2>/dev/null | sort -u)"
+  local in_md; in_md="$(grep -v '~~' "$md" | grep -oE '\b(PC|KB|CC|TM|CP|MEM|NB|RF|LN|KX|WF|RT|GV|AMB|EQ|DSC)[0-9]{2}\b|\bJ[0-9]+\b' 2>/dev/null | sort -u)"
   info "audit: runnable=$(echo "$declared"|grep -c .) cataloged=$(echo "$in_md"|grep -c .)"
   local id
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done
@@ -158,9 +196,10 @@ case "$SUB" in
     trap restore EXIT INT TERM
     run_suite
     ;;
+  llm)    E2E_MODE=llm; export E2E_MODE; run_suite;;
   list)   cmd_list;;
   audit)  cmd_audit;;
   record) cmd_record "${ARGS[@]}";;
   report) cmd_report "${ARGS[@]}";;
-  *) echo "usage: run.sh {dry|live|list|audit|record|report} [--surface S][--only IDs][--tag T]"; exit 64;;
+  *) echo "usage: run.sh {dry|live|llm|list|audit|record|report} [--surface S][--only IDs][--tag T]"; exit 64;;
 esac

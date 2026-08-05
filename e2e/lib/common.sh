@@ -28,6 +28,7 @@ export BOARD PROJECT DEMO_DIR LIVE_HOME
 # ── Run mode ──────────────────────────────────────────────────────────────────
 # E2E_MODE = dry  (default, FREE — no claude -p, no model spend)
 #          | live (enables the claude -p human-interaction mock for tagged cases)
+#          | llm  (true-model journeys; respects the existing headless budget gate)
 E2E_MODE="${E2E_MODE:-dry}"
 RUN_ID="${E2E_RUN_ID:-$(date +%Y%m%d-%H%M%S 2>/dev/null || echo run)}"
 RESULTS="${E2E_RESULTS:-$E2E_DIR/report/results-${RUN_ID}.jsonl}"
@@ -85,8 +86,9 @@ cc_mock() { OC_E2E_ALLOW_CC="${OC_E2E_ALLOW_CC:-0}" bash "$E2E_DIR/lib/cc-mock.s
 # Each cases/*.sh file declares cases with:
 #     CASE <ID> <surface> <tags> "<one-line description>"
 #     tc_<ID>() { ...assertions...; case_pass|case_fail|case_skip "..."; }
-# tags (comma-sep): auto    = bash-runnable in dry+live
+# tags (comma-sep): auto    = bash-runnable in dry+live+llm
 #                   live    = needs the claude -p mock (live mode only)
+#                   llm     = needs true claude -p model run (llm mode only)
 #                   browser = a-browser operator-driven (recorded via `run.sh record`)
 declare -a CASES_ORDER=()
 declare -A CASE_SURFACE_OF=() CASE_TAGS_OF=() CASE_DESC_OF=()
