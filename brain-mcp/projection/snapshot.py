@@ -108,24 +108,105 @@ def build(board=None, since_event_id=0, generator="brain-projection", applied_in
             os.environ.pop(_REENTRY_ENV, None)
 
 
+def _owner_of_ref(ref):
+    """`principal://x` / `agent://x` → `x`;别的形状 → `""`(判不出)。"""
+    text = str(ref or "")
+    for scheme in ("principal://", "agent://"):
+        if text.startswith(scheme):
+            return text[len(scheme):]
+    return ""
+
+
+def _visibility(principal):
+    """返回 `can_see(board) -> bool`,并**带一层缓存**(一次快照要问几十次同样的板)。
+
+    上游不可达时返回 `None` = **判不出可见性**。调用方据此选择不过滤 ——
+    宁可不裁,也不要因为一次 import 失败就把人的整块看板变空
+    (那会表现成"我的活全没了",是最吓人也最难反查的一种失败)。
+    """
+    if not principal:
+        return None
+    try:
+        _repo.ensure_brain_mcp()
+        import workitem_dispatch as DISPATCH
+    except Exception:  # noqa: BLE001
+        return None
+    cache = {}
+
+    def can_see(slug):
+        key = str(slug or "")
+        if key not in cache:
+            try:
+                cache[key] = bool(DISPATCH.can_see(key, principal))
+            except Exception:  # noqa: BLE001 —— 单块板判不了就当可见,别整片吞掉
+                cache[key] = True
+        return cache[key]
+    return can_see
+
+
+def _scope_to_principal(snap, principal):
+    """把**运行期**资源裁到这个 principal 名下。声明期的一律不动。
+
+    分区规则一个字不改地照搬 CLAUDE.md / ADR 0091 §2:
+
+        声明期的不分区(projects / areas / goals / team / infra / health / notebook)
+        运行期的归人(WorkItem / Card / Run / 待人项 / cron)
+
+    **可见性判据复用 `workitem_dispatch.can_see`** —— 与 `work_next` / `work_pending`
+    走的是同一条规则:`wi_*` 活板按 owner,项目板按声明的 `members`(没声明就是没分区 → 可见)。
+    在这里另写一份判据,就会出现「手领得到但座舱看不见」这种最难查的不一致。
+    """
+    can_see = _visibility(principal)
+    if can_see is None:
+        return snap                      # 无身份 / 判不出 → 不裁(见 `_visibility`)
+
+    who = str(principal)
+    if isinstance(snap.get("workitems"), list):
+        snap["workitems"] = [w for w in snap["workitems"]
+                             if _owner_of_ref(w.get("created_by_ref")) == who]
+    # 板维度的四块:板不可见 → 整块不出。它们都带 board,判据统一。
+    if isinstance(snap.get("boards"), dict):
+        snap["boards"] = {k: v for k, v in snap["boards"].items() if can_see(k)}
+    for key in ("boards_detail", "board_graphs", "runs", "pending"):
+        if isinstance(snap.get(key), list):
+            snap[key] = [x for x in snap[key] if can_see(x.get("board"))]
+    if isinstance(snap.get("decision_queue"), list):
+        snap["decision_queue"] = [d for d in snap["decision_queue"] if can_see(d.get("board"))]
+    # `work_pipeline` 是单板摘要 —— 那块板看不见就整块清空(不留半截计数)。
+    pipe = snap.get("work_pipeline")
+    if isinstance(pipe, dict) and pipe.get("board") and not can_see(pipe["board"]):
+        snap["work_pipeline"] = dict(EMPTY_PIPELINE)
+    return snap
+
+
 def _build(board=None, since_event_id=0, generator="brain-projection", applied_intents=None,
            principal=None):
-    """`principal` = 这份快照给**谁**看(实施计划 W5)。
+    """`principal` = 这份快照给**谁**看。**它现在真的过滤**(见 `_scope_to_principal`)。
 
-    ★ 它**不做过滤**。归属信息本来就随资源出境(`created_by_ref` 在 egress 白名单里),
-      消费端(panel `scopeCockpit`)据此判"这是不是我的"。
-      过滤放在呈现层而不是取数层,是因为「共享项目里别人的活要看得见但点不动」
-      属于呈现语义 —— 在这里滤掉就再也拼不回来了。
+    ## 这里曾经有一个两层互相甩锅的洞(2026-08-06 修)
 
-    ⚠️ 这与 `workitem_api.workitem_list`(**执行面**,严格只回自己的)是两个不同的面。
-       执行面滤是为了消除抢单;投影面不滤是为了能看见协作者在干什么。别把两者的策略混成一个。
+    改造前本函数的注释写着「★ 它**不做过滤**……过滤放在呈现层」,而呈现层那一份
+    (`panel/src/principal.ts::scopeCockpit`)已被 ADR 0091 W3 删成恒等函数,
+    删它的论据恰恰是「**大脑侧快照本来就按 principal 裁**」(ADR 0091 §6.4.1)。
 
-    当前它只被用于**缓存分键**(`serve/cockpit_routes.py`)与将来的逐源收窄;
-    `principal=None`(私域本地/单用户)→ 一切照旧。
+    **两处注释互相指认对方在过滤,实际两处都不过滤。** 后果是公网座舱对任何已认证用户
+    返回全部 WorkItem / 卡 / 记录 —— partner 能看到创始人的全部活,
+    直接违反 0091 §2「运行期恒有唯一 owner」与 CLAUDE.md 的
+    「一个资源恰好一个 owner,所有权永不共享」。
+
+    修法按 0091 的主旨:**同一份真相不留第二份实现** —— 过滤收回取数层这一处,
+    并复用执行面已经在用的同一条规则(`workitem_dispatch.can_see`),不另写判据。
+
+    `principal=None`(私域本地 stdio / 单用户)→ 不过滤,一切照旧。
     """
     sources = {}
 
     digest, sources["kanban"] = probe(A_kanban.digest, board=board, since_event_id=since_event_id)
+    # ★ 收件箱必须**跨板**(2026-08-06)。`digest` 是单板的(给大脑每轮注入用),
+    #   ADR 0087 一活一板之后,拿它派生 decision_queue = 只看得见项目板 =
+    #   **手 blocked 的卡永远进不了收件箱**。同一份快照里其余源早就是全板扫的。
+    blocked_all, sources["blocked"] = probe(A_kanban.blocked)
+    pending_all, sources["pending"] = probe(A_kanban.pending)
     all_boards, sources["boards"] = probe(A_kanban.boards)
     active_runs, sources["runs"] = probe(A_kanban.runs)
     board_graphs, sources["board_graphs"] = probe(A_kanban.graphs)
@@ -155,8 +236,10 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         # 顶条:唯一无系统源的一块;读不到就是空态,前端不许拿假数据占位
         "focus": foc or EMPTY_FOCUS,
 
-        # 最高价值块:blocked 卡 + gate 事件确定性派生
-        "decision_queue": W.decision_queue(digest) if digest else [],
+        # 最高价值块:blocked 卡确定性派生。**跨全部活板**(见上)。
+        # 源不可达时退回单板 digest —— 退回是兜底不是常态,总比整块空掉好。
+        "decision_queue": W.decision_queue(
+            blocked_all if blocked_all is not None else digest) if (blocked_all is not None or digest) else [],
 
         "work_pipeline": W.pipeline(digest) if digest else dict(EMPTY_PIPELINE),
 
@@ -204,6 +287,9 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         snap["cron"] = W.cron_jobs(cron_jobs)
     if raw_workitems is not None:
         snap["workitems"] = W.workitems(raw_workitems)
+    # 待人项(HITL)。源失败省略键,不拿 [] 冒充"没有要你处理的" —— 那是最坏的一种谎。
+    if pending_all is not None:
+        snap["pending"] = W.pending(pending_all)
     # Records 是 metadata-only 权威索引。源失败时省略键,不拿 [] 冒充“确认没有历史”。
     if records is not None:
         snap["records"] = W.records(records)
@@ -213,6 +299,7 @@ def _build(board=None, since_event_id=0, generator="brain-projection", applied_i
         snap["areas"] = areas
     if goals is not None:
         snap["goals"] = goals
+    _scope_to_principal(snap, principal)
     if usage_doc:
         # 这三个键在白名单**之后**加,与 `_probes` 同法。都是数值/布尔,不带任何字符串出境。
         # `_collected_at`/`_stale`:用量是 cron 采的,不是实时的 —— 新鲜度必须随数据一起走,
@@ -241,7 +328,12 @@ def selftest():
     # 加源时**必须**同步改这里,并顺手确认:该源失败时顶层那个键是缺席、None、还是空容器?
     # (三者语义不同 —— boards: None=查不了 / {}=一块板都没有;
     #   areas/goals: 缺席=该层未落地(座舱降级)/ []=你一个都没设(那是要报的))
-    expected = {"kanban", "boards", "boards_detail", "runs", "board_graphs", "workitems",
+    # 2026-08-06:+blocked(收件箱跨板的源)+pending(待人项)。
+    # 两者的降级语义:blocked 失败 → decision_queue 退回单板 digest(兜底,不是常态);
+    # pending 失败 → 顶层 `pending` **缺席**(不是 []),因为 [] = "查过了没有要你处理的",
+    # 而那是最坏的一种谎。
+    expected = {"kanban", "blocked", "pending", "boards", "boards_detail", "runs",
+                "board_graphs", "workitems",
                 "records", "cron", "usage", "health", "infra", "projects", "areas", "goals",
                 "team", "memory", "notebook", "focus"}
     # boards_detail 与 cron 是后加的源,当时漏了同步本断言(正是上面那条纪律要防的事)。
@@ -351,6 +443,58 @@ def selftest():
     chk("blocked 卡进待裁决队列", len(dq) == 1 and dq[0]["kind"] == "blocked")
     chk("队列条目守四字段契约",
         all(k in dq[0] for k in ("summary", "evidence_ref", "action_ref", "guide")))
+
+    # ── 归属裁剪(2026-08-06 修的那个「两层互相甩锅」的洞)────────────────────────
+    #
+    # 必须是**行为断言**:改造前两处注释各自声称对方在过滤,而两处都没有 —— 只读注释
+    # 是看不出来的,只有喂一份混着两个人的快照进去才看得出来。
+    def _scoped(principal, allow):
+        snap_in = {
+            "workitems": [{"id": "a", "created_by_ref": "principal://alice"},
+                          {"id": "b", "created_by_ref": "principal://bob"},
+                          {"id": "c"}],
+            "boards": {"wi_a": {}, "wi_b": {}},
+            "pending": [{"board": "wi_a", "request_id": "p1"},
+                        {"board": "wi_b", "request_id": "p2"}],
+            "decision_queue": [{"board": "wi_a"}, {"board": "wi_b"}],
+            "runs": [{"board": "wi_a"}, {"board": "wi_b"}],
+            "boards_detail": [{"board": "wi_a"}, {"board": "wi_b"}],
+            "board_graphs": [{"board": "wi_a"}, {"board": "wi_b"}],
+            "work_pipeline": {"board": "wi_b", "ready": [1]},
+            # 声明期的三块:**绝不许被裁**
+            "projects": [{"slug": "p"}], "goals": [{"slug": "g"}], "team": {"roster": [1]},
+        }
+        orig = globals()["_visibility"]
+        globals()["_visibility"] = lambda who: (lambda slug: slug in allow)
+        try:
+            return _scope_to_principal(snap_in, principal)
+        finally:
+            globals()["_visibility"] = orig
+
+    s = _scoped("alice", {"wi_a"})
+    chk("运行期:别人的 WorkItem 不出境", [w["id"] for w in s["workitems"]] == ["a"])
+    chk("运行期:看不见的板整块不出(boards/pending/queue/runs/detail/graphs)",
+        list(s["boards"]) == ["wi_a"]
+        and [x["request_id"] for x in s["pending"]] == ["p1"]
+        and [x["board"] for x in s["decision_queue"]] == ["wi_a"]
+        and [x["board"] for x in s["runs"]] == ["wi_a"]
+        and [x["board"] for x in s["boards_detail"]] == ["wi_a"]
+        and [x["board"] for x in s["board_graphs"]] == ["wi_a"])
+    chk("看不见的单板摘要整块清空,不留半截计数", s["work_pipeline"]["ready"] == [])
+    chk("声明期的一律不裁(projects/goals/team)",
+        s["projects"] and s["goals"] and s["team"]["roster"])
+
+    orig_vis = _visibility
+    globals()["_visibility"] = lambda who: None
+    try:
+        wide = _scope_to_principal({"workitems": [{"id": "a", "created_by_ref": "principal://bob"}]},
+                                   "alice")
+    finally:
+        globals()["_visibility"] = orig_vis
+    chk("判不出可见性 → **不裁**(宁可不裁,也不要把人的看板整片变空)",
+        [w["id"] for w in wide["workitems"]] == ["a"])
+    chk("无 principal(私域本地)→ 不裁",
+        _scope_to_principal({"workitems": [{"id": "a"}]}, None)["workitems"])
 
     # 错误串也要出境:宿主绝对路径是拓扑不是状态,不能随 sources[].error 泄漏
     posix = W.error_text("FileNotFoundError: 记忆根不存在:/home/alice/oc/hermes-home/memories")

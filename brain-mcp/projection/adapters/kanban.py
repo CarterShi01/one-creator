@@ -98,6 +98,56 @@ def runs(limit=500, board_list=None):
     return out[:limit]
 
 
+def blocked(board_list=None, limit=200):
+    """**全部活板**的 blocked 卡(带标题/assignee/board)。
+
+    ★ 这修的是一个 ADR 0087 之后的漏报:座舱收件箱的 `decision_queue` 一直取
+      `board_digest(board=None)` —— 那是**单块板**(`kb.get_current_board()`),
+      而一活一板之后活卡都在 `wi_*` 板上。**手 blocked 的卡因此进不了收件箱。**
+      同一份快照里 `boards` / `boards_detail` / `runs` / `board_graphs` 早就是全板扫的,
+      只有喂收件箱的这一路还是单板 —— 迁移时漏掉的一条。
+
+    看板不可达 → 抛(由 `probe()` 兜成 `sources.blocked.ok=false`);
+    刻意不返回 `[]`:空列表 = "查过了没有 blocked",与"查不了"是两回事。
+    """
+    K = _tools()
+    out = []
+    for slug in scan_boards(board_list):
+        for card in K.list_cards(status="blocked", board=slug, limit=limit)["cards"]:
+            out.append({"board": slug, "id": card.get("id"), "title": card.get("title"),
+                        "assignee": card.get("assignee"), "priority": card.get("priority")})
+    return out
+
+
+def pending(board_list=None, limit=200):
+    """**全部活板**上现在等人答的待人项(HITL)。
+
+    ★ 复用 `native/kanban/pending.py` 的**同一套**解析与状态机 —— 手面
+      (`work_pending`)与座舱走同一份实现。这正是「真相源一个、触发点两个」那条:
+      在这里另写一份解析,两个面迟早给出不同的答案。
+
+    陈旧过滤(run 已被取代的项不诈尸)也复用 `work_api.is_stale_request`,同理。
+    """
+    K = _tools()
+    _repo.ensure_brain_mcp()
+    import pending as PEND
+    import work_api as WORK
+    out = []
+    for slug in scan_boards(board_list):
+        for card in K.list_cards(status="blocked", board=slug, limit=limit)["cards"]:
+            items, _resolved = PEND.parse(K.comments_of(card.get("id"), board=slug))
+            if not items:
+                continue
+            obs = K.card_observation(card.get("id"), board=slug)
+            live = (obs.get("card") or {}).get("current_run_id") if isinstance(obs, dict) else None
+            for item in items:
+                if WORK.is_stale_request(item, live):
+                    continue
+                out.append({**item, "board": slug, "card": card.get("id"),
+                            "card_title": card.get("title"), "assignee": card.get("assignee")})
+    return out
+
+
 def graph(root_id, board=None, limit=500):
     """一张 Card 执行子图(ADR 0083)。原样返回 `subgraph()`,裁剪归 egress。"""
     K = _tools()

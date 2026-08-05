@@ -5,6 +5,7 @@ import type {
   InfraCapability,
   InfraCategory,
   InfraGroup,
+  MessageAction,
   MessageItem,
   ProjectCard,
   ProjectGroup,
@@ -21,6 +22,7 @@ import type { RunProjection, RunState } from "../../contract/run.js";
 import type { RecordProjection } from "../../contract/receipt.js";
 import type {
   AreaRecord,
+  BrainPendingItem,
   BrainSnapshot,
   DecisionItem,
   HealthComponent,
@@ -416,7 +418,10 @@ export function buildFocus(
 // ── 消息甲板 ────────────────────────────────────────────────────────────────
 
 function buildMessages(snap: BrainSnapshot): MessageItem[] {
+  // 待人项排在最前:它们是**唯一有明确动作闭集**的一类,其余都是"去看一眼"。
+  // 收件箱按可行动性切(`attention.ts::actionabilityOf`),这里给它真实的 `actions`。
   const out: MessageItem[] = [
+    ...(snap.pending ?? []).map(fromPending),
     ...(snap.decision_queue ?? []).map(fromDecision),
     ...(snap.health?.components ?? []).filter((c) => c.state === "red").map(fromHealthRed),
     ...deadProbes(snap),
@@ -424,6 +429,60 @@ function buildMessages(snap: BrainSnapshot): MessageItem[] {
   ];
   // 契约 §3:后端已按 severity desc 预排(前端仍会再排一次做防御)
   return out.sort((a, b) => RANK[b.severity] - RANK[a.severity]);
+}
+
+/**
+ * 待人项 → 可决消息。**这是座舱侧"两个触发点"的那一半。**
+ *
+ * ⚠️ `actions` 这个字段此前在契约里标着「上下游从来没有填充过」——
+ * 现在它被填充了,而且是**唯一**被填充的来源。渲染方按 `endpoint` + `payload` POST 回
+ * `/api/board/action`(`board.respond` → brain 的 `work_respond`)。
+ *
+ * **不要在这里另接 `agent_run_*`**:那会绕开唯一真相(Kanban),
+ * 并且手那一面(`/next`)拿不到同样的结果 —— 两个面就分叉了。
+ */
+function fromPending(p: BrainPendingItem): MessageItem {
+  const what = p.tool_call?.title ? `：${p.tool_call.title}` : "";
+  const actions: MessageAction[] =
+    p.kind === "permission"
+      ? p.options.map((o, i) => ({
+          label: o.name || o.optionId,
+          // 只用来给 UI 挑样式(主/次/危险),不参与语义判定 —— 语义在 optionId。
+          kind: o.kind.startsWith("allow") ? "approve" : "reject",
+          primary: i === 0,
+          endpoint: "/api/board/action",
+          payload: {
+            action: "board.respond",
+            board: p.board,
+            task_id: p.card,
+            request_id: p.request_id,
+            option_id: o.optionId,
+          },
+        }))
+      : [{
+          label: "回答",
+          kind: "approve",
+          primary: true,
+          endpoint: "/api/board/action",
+          payload: {
+            action: "board.respond",
+            board: p.board,
+            task_id: p.card,
+            request_id: p.request_id,
+          },
+          // `input` 类要人打字 —— UI 据此开输入框,再把 text 补进 payload。
+          needsText: true,
+        }];
+  return {
+    id: `hitl-${p.board}-${p.card}-${p.request_id}`,
+    // 有人被挡住等你 = 现在就拦着事情往前走。恒为 critical,进 `decide` 档。
+    severity: "critical",
+    group: "decision",
+    summary: `「${p.card_title || p.card}」等你${p.kind === "permission" ? "放行" : "回话"}${what}`,
+    evidence_ref: { label: `kanban://${p.board}/${p.card}`, href: `kanban://${p.board}/${p.card}` },
+    guide: p.question || undefined,
+    actions,
+  };
 }
 
 function fromDecision(d: DecisionItem): MessageItem {
@@ -551,26 +610,62 @@ function buildProjects(snap: BrainSnapshot, messages: MessageItem[]): ProjectGro
   }));
 }
 
+/**
+ * 这个项目"占着"哪些看板 = 项目板 + 它名下 active WorkItem 的 `wi_*` 板。
+ *
+ * 与 brain 侧 `workitem_boards.pickup_boards` 是同一个概念,数据也同源
+ * (`snap.workitems` 的 `project` + `board`),所以两边不会漂。
+ * 终态的活(accepted / canceled)不算 —— 它们的板已经退出所有热路径。
+ */
+function projectBoards(rec: ProjectRecord, snap: BrainSnapshot, base: string): string[] {
+  const out = new Set<string>([base]);
+  for (const item of snap.workitems ?? []) {
+    if (item.business_status === "accepted" || item.business_status === "canceled") continue;
+    if (item.project_ref !== `project://${rec.slug}`) continue;
+    const slug = typeof item.board_ref === "string" && item.board_ref.startsWith("kanban://")
+      ? item.board_ref.slice("kanban://".length)
+      : "";
+    if (slug && !slug.includes("/")) out.add(slug);
+  }
+  return [...out];
+}
+
 function toProjectCard(
   rec: ProjectRecord,
   snap: BrainSnapshot,
   messages: MessageItem[],
 ): ProjectCard {
-  // 看板按项目切(brief B5):优先用 `snap.boards` 按项目自己的 board 取。
+  // 看板按项目切(brief B5):用 `snap.boards`。
   //
-  // 三种"拿不到"必须与"确实是 0"区分开 —— 全部给 null:
+  // ★ 2026-08-06:必须**把这个项目的活板一起算进来**。ADR 0087 一活一板之后,
+  //   活卡都在 `wi_*` 板上,而这里原本只取 `rec.board ?? rec.slug` 一块 ——
+  //   于是项目卡的 running/blocked/ready **常年显示 0**、项目域徽标**永远不亮**,
+  //   而项目实际上有一堆活在跑。板集合从 `snap.workitems` 现算(它带 project + board),
+  //   与 brain 侧 `workitem_boards` 同源,不另建索引。
+  //
+  // 三种"拿不到"仍必须与"确实是 0"区分开 —— 全部给 null:
   //   · snap.boards === null      看板不可达(私域查不了)
-  //   · snap.boards[board] 缺席   该板不在快照里
+  //   · 一块板都不在快照里         该项目的板都没出现
   //   · snap.boards === undefined 源没有提供该契约
   const board = rec.board ?? rec.slug;
-  const bs = snap.boards === undefined ? undefined : (snap.boards?.[board] ?? null);
+  const boards = projectBoards(rec, snap, board);
+  const states = snap.boards === undefined
+    ? undefined
+    : boards.map((b) => snap.boards?.[b]).filter((b): b is NonNullable<typeof b> => b != null);
 
   const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> =
-    bs != null
-      ? { running: bs.running.length, blocked: bs.blocked.length, ready: bs.ready.length }
+    states != null && states.length > 0
+      ? {
+          running: states.reduce((n, b) => n + b.running.length, 0),
+          blocked: states.reduce((n, b) => n + b.blocked.length, 0),
+          ready: states.reduce((n, b) => n + b.ready.length, 0),
+        }
       : { running: null, blocked: null, ready: null };
 
-  const related = messages.filter((m) => m.evidence_ref.href.includes(`/${board}/`));
+  // attention 同理:消息的 evidence 带的是**卡所在的板**(可能是 wi_*),
+  // 只按项目板匹配会让徽标永远不亮。
+  const related = messages.filter((m) =>
+    boards.some((b) => m.evidence_ref.href.includes(`/${b}/`)));
   const worst = related.reduce<MessageItem | null>(
     (acc, m) => (acc == null || RANK[m.severity] > RANK[acc.severity] ? m : acc),
     null,

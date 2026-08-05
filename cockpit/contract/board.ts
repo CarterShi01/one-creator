@@ -202,6 +202,20 @@ export type BoardActionRequest =
       /** 1=最高 … 5=最低,0=未定级。**超范围直接拒不夹紧** —— 静默改成 5 会让人以为设了最高。 */
       priority: number;
       expected_run_id?: number;
+    })
+  /**
+   * 待人项答复(2026-08-06)。**它是这个闭集里唯一不映到 `kanban_*` 的动作** ——
+   * 映的是 `work_respond`,因为答复要按 source 分派恢复(热:respond 回 live run /
+   * 冷:靠卡上下文送达),那是 brain 的事,不是看板原语。
+   *
+   * `option_id` 是 ACP 的 `optionId`(permission 类);`text` 是 input 类的答复。
+   * 两者恰好给其一 —— 都不给就是什么都没答,**不兜底不猜**。
+   */
+  | (BoardActionTarget & {
+      action: "board.respond";
+      request_id: string;
+      option_id?: string;
+      text?: string;
     });
 
 /**
@@ -216,6 +230,7 @@ const _BOARD_ACTION_SHAPES = {
   "board.unblock": {} as Extract<BoardActionRequest, { action: "board.unblock" }>,
   "board.reassign": {} as Extract<BoardActionRequest, { action: "board.reassign" }>,
   "board.priority": {} as Extract<BoardActionRequest, { action: "board.priority" }>,
+  "board.respond": {} as Extract<BoardActionRequest, { action: "board.respond" }>,
 } satisfies Record<BoardAction, { action: BoardAction }>;
 void _BOARD_ACTION_SHAPES;
 

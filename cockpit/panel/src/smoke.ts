@@ -121,7 +121,63 @@ check("语义检索:中英文问题召回 Area+Goal",
 const goalBundle = toSemanticBundle(goalSearch);
 check("语义 prompt:最多六卡且不超过 6000 字节",
   goalBundle.refs.length <= 6 && Buffer.byteLength(goalBundle.prompt, "utf8") <= 6000);
-check("L0 能力表:18 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 18
+// ── 座舱这一面的待人项与跨活板计数(2026-08-06)──────────────────────────────
+//
+// 这两条钉的是**评审时确认的两个存量缺陷**,它们都属于同一个结构性失衡:
+// 「人 → 系统」那半边做了,「系统 → 人」那半边一个字没动。
+{
+  const wiBoard = "wi_abc";
+  const brain = {
+    schema_version: 1, generated_at: new Date().toISOString(), generator: "smoke",
+    applied_intents: [], sources: {},
+    focus: { }, decision_queue: [], work_pipeline: { ready: [], running: [], blocked: [], recent_events: [] },
+    cost: {}, health: { components: [], summary: {} }, infra: { buckets: {} },
+    learning: { memory: [], notebook: [] }, team: { roster: [] }, opportunity: [],
+    projects: [{ slug: "demo", title: "Demo", category: "venture", substrate: "t0",
+                 exposure: "public", board: "demo" }],
+    // 项目板空、活板上有活 —— 这正是 ADR 0087 之后的真实形状。
+    boards: { demo: { running: [], blocked: [], ready: [] },
+              [wiBoard]: { running: [1, 2], blocked: [3], ready: [4] } },
+    workitems: [{ id: "wi_abc", project_ref: "project://demo", title: "一件活",
+                  business_status: "active", board_ref: `kanban://${wiBoard}`,
+                  labels: {}, execution_state: "blocked", exceptions: [] }],
+    pending: [{
+      request_id: "ap_1", kind: "permission", source: "acp", question: "装依赖?",
+      options: [{ optionId: "allow_once", name: "批准这一次", kind: "allow_once" },
+                { optionId: "reject_once", name: "这次拒绝", kind: "reject_once" }],
+      tool_call: { title: "npm i left-pad", kind: "execute" },
+      card: "t_9", card_title: "实现登录", board: wiBoard, run_id: 7,
+      asked_at: "2026-08-06T00:00:00Z", assignee: "dev",
+    }],
+  } as unknown as BrainSnapshot;
+  const out = project(brain);
+
+  const hitl = out.messages.find((m) => m.id.startsWith("hitl-"));
+  check("座舱:待人项进收件箱并且是 critical(有人被挡住等你)",
+    hitl != null && hitl.severity === "critical");
+  check("座舱:待人项渲染成**真动作**(带 payload,不是说明文字)",
+    (hitl?.actions ?? []).length === 2
+    && (hitl?.actions ?? []).every((a) => a.payload != null));
+  check("座舱:动作打的是 board.respond(与 /next 同一个 brain 工具),不是 agent_run_*",
+    (hitl?.actions ?? []).every((a) =>
+      (a.payload as Record<string, unknown>)?.action === "board.respond"
+      && (a.payload as Record<string, unknown>)?.board === wiBoard));
+  check("座舱:语义在 optionId,不在 kind(ACP 加新 kind 时不会静默错判)",
+    (hitl?.actions ?? []).map((a) => (a.payload as Record<string, unknown>)?.option_id).join(",")
+      === "allow_once,reject_once");
+  check("座舱:问题与「它想干什么」都要给人看",
+    (hitl?.guide ?? "").includes("装依赖") && (hitl?.summary ?? "").includes("npm i left-pad"));
+
+  const card = out.projects[0].projects[0];
+  check("座舱:项目卡计数**跨活板**聚合(ADR 0087 之后项目板本来就是空的)",
+    card.running === 2 && card.blocked === 1 && card.ready === 1);
+  check("座舱:项目徽标按活板上的证据也能亮(不再只匹配项目板)",
+    card.attention != null);
+}
+
+// 2026-08-06:18 → 19,+1 = `board.respond`(待人项答复)。它是座舱这一面**第一个**
+// 不映到 `kanban_*` 的看板写动作 —— 映 `work_respond`,与 `/next` 同一个入口。
+check("L0 能力表:19 个稳定 ID 且没有重复定义", L0_CAPABILITIES.length === 19
   && new Set(L0_CAPABILITIES.map((cap) => cap.id)).size === L0_CAPABILITIES.length);
 check("L0 能力表:Partner 构造式排除声明、派发、看板写、私域咨询与基建管理",
   capabilitiesForAudience("partner").every((cap) => cap.audiences.includes("partner"))

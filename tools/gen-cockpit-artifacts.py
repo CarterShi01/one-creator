@@ -66,7 +66,8 @@ def brain_surface_ts() -> str:
 
 
 def board_actions_ts() -> str:
-    actions = sorted("board." + t[len("kanban_"):] for t in P.BOARD_WRITES)
+    actions = sorted(set("board." + t[len("kanban_"):] for t in P.BOARD_WRITES)
+                     | set(getattr(P, "BOARD_WRITE_ALIASES", {})))
     return (
         BANNER
         + "//\n"

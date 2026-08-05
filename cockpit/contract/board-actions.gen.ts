@@ -16,5 +16,6 @@ export const BOARD_ACTIONS = [
   "board.complete",
   "board.priority",
   "board.reassign",
+  "board.respond",
   "board.unblock",
 ] as const;

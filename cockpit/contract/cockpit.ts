@@ -175,25 +175,35 @@ export interface MessageItem {
   guide?: string; // 四字段④:到了做什么、完成回写什么
   origin?: { kind: "project" | "team" | "infra"; slug: string; label: string }; // 老家(指回)
   /**
-   * ⚠️ **上下游从来没有填充过这个字段**(2026-08-03 核实)。
-   * brain 的 `egress.decision_queue` 只发 summary/evidence_ref/action_ref/guide;
-   * panel 的 `project.ts` 也不构造它。UI 里那段渲染是死分支。
+   * ★ **2026-08-06 起真的被填充了** —— 唯一来源是**待人项**(HITL,`project.ts::fromPending`)。
    *
-   * 真正的动作入口是 `action_ref` = `cockpit://board/<action>?board=&card=`,
-   * 由 `web/src/refs.ts::parseCockpitBoardAction` 解析成座舱内部动作。
+   * 在此之前这个字段确实是死的(brain 的 `decision_queue` 只发四字段、panel 也不构造它),
+   * 旧注释写着"别按它还活着来推理"。现在它活了,但**只为待人项而活**:
+   * 只有待人项自带一个**明确的动作闭集**(ACP 的 options / 一段文本),
+   * 其余消息仍然只有 `action_ref`(去某处看一眼)。
    *
-   * 保留而不删,是因为动作面正在 S4 重构(见 briefs);但**别按它还活着来推理** ——
-   * 它当初配套的那个 501 兜底(`not_on_public_plane`)已随 ADR 0063 裁决 E 一起作废。
+   * 语义在 `payload.option_id`(ACP 的 `optionId`),`kind` 只用来挑 UI 样式。
+   * **不要按 `kind` 做语义判定** —— 那会在 ACP 加新 option kind 时静默错判。
    */
   actions?: MessageAction[];
 }
 
-/** @deprecated 见 `MessageItem.actions` —— 从未被填充,`endpoint` 也没有任何 POST 方。 */
+/**
+ * 消息上的一个动作。POST `endpoint`,body = `payload`(+ `needsText` 时补 `text`)。
+ *
+ * 今天唯一的生产用法是待人项:`endpoint=/api/board/action`、
+ * `payload.action="board.respond"` → brain 的 `work_respond`。
+ * **不要为它另开端点** —— 座舱的看板写动作只有 `/api/board/action` 一个入口。
+ */
 export interface MessageAction {
   label: string;
+  /** 仅用于 UI 样式(主/次/危险)。**语义在 payload,不在这里。** */
   kind: "approve" | "unblock" | "reject" | "open";
   primary?: boolean;
   endpoint: string;
+  payload?: Record<string, unknown>;
+  /** 真时 UI 要先让人打一段字,再把它作为 `text` 并进 payload。 */
+  needsText?: boolean;
 }
 
 export interface ProjectGroup {

@@ -255,6 +255,12 @@ BOARD_WRITES = frozenset({
     "kanban_comment", "kanban_complete", "kanban_block", "kanban_cancel",   # 原四动作
     "kanban_unblock", "kanban_reassign", "kanban_priority",                 # 放行三动作
 })
+# 座舱看板面上**不是 kanban 原语**的写动作。今天只有一件:待人项答复。
+# 它映到 `work_respond` 而非 `kanban_*` —— 因为答复要按 source 分派恢复
+# (热:respond 回 live run / 冷:靠卡上下文送达),那是 brain 的事,不是看板原语。
+# ★ 放在这里而不是生成器里,同 `BOARD_WRITES` 上方那条:**分类住在定义旁边**,
+#   塞进生成器就等于又造一个真相源。
+BOARD_WRITE_ALIASES = {"board.respond": "work_respond"}
 BOARD_READS = frozenset({"kanban_subgraph", "kanban_card"})                 # 图 + 按需卡详情
 BOARD_INTENTS = BOARD_WRITES | BOARD_READS
 BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS

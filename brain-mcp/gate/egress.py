@@ -72,19 +72,73 @@ def decision_queue(digest):
       本可以在这里说清的事,而两处拼法一旦不一致就是又一处静默漂移。
       动作引用是**自足**的:看着它就知道要对哪块板的哪张卡做什么。
     """
-    d = digest or {}
-    board = d.get("board")
     out = []
-    for c in d.get("blocked") or []:
+    for c in _blocked_rows(digest):
+        board = c.get("board")
         out.append({
             "id": f"card-{c.get('id')}",
             "kind": "blocked",
             "severity": _sev(c.get("priority")),
+            "board": board,
+            "card": str(c.get("id")),
             "summary": f"卡 {c.get('id')}「{c.get('title')}」被阻塞,等你裁决",
             "evidence_ref": f"kanban://{board}/{c.get('id')}",
             "action_ref": f"cockpit://board/unblock?board={board}&card={c.get('id')}",
             "guide": "在座舱看板上放行该卡(kanban_unblock);解阻后按依赖自动进 ready,"
                      "再由 dispatcher 派。要改人或改优先级用 kanban_reassign / kanban_priority。",
+        })
+    return out
+
+
+def _blocked_rows(source):
+    """兼容两种入参:**全板 blocked 列表**(新)与单板 `board_digest`(旧)。
+
+    ★ 2026-08-06:调用方已改成传全板列表(`adapters/kanban.blocked()`)。
+      旧形状**保留识别**而不是删掉 —— 这个函数在 selftest 里被直接喂过 digest,
+      而且"能吃两种形状"在这里不产生歧义(一个是 list,一个是 dict)。
+    """
+    if isinstance(source, list):
+        return source
+    d = source or {}
+    board = d.get("board")
+    return [{**c, "board": board} for c in (d.get("blocked") or [])]
+
+
+# 待人项出境白名单(构造式)。**正文不出**:`question` 是人要读的问题(必须出),
+# 但卡的 body/result/评论原文一律不出 —— 座舱恒 metadata-only(ADR 0062)。
+PENDING_KEYS = ("request_id", "kind", "source", "question", "options", "tool_call",
+                "card", "card_title", "board", "run_id", "asked_at", "assignee")
+
+
+def pending(raw, limit=100):
+    """待人项。源不可达 → `None`(snapshot 省略键),不拿 `[]` 冒充"没有要你处理的"。"""
+    if raw is None:
+        return None
+    out = []
+    for item in (raw or [])[:limit]:
+        options = []
+        for opt in (item.get("options") or [])[:8]:
+            if not isinstance(opt, dict):
+                continue
+            options.append({"optionId": str(opt.get("optionId") or "")[:64],
+                            "name": str(opt.get("name") or "")[:64],
+                            "kind": str(opt.get("kind") or "")[:32]})
+        tool = item.get("tool_call") if isinstance(item.get("tool_call"), dict) else {}
+        out.append({
+            "request_id": str(item.get("request_id") or "")[:128],
+            "kind": str(item.get("kind") or "")[:32],
+            "source": str(item.get("source") or "")[:32],
+            "question": str(item.get("question") or "")[:2000],
+            "options": options,
+            # ACP ToolCall 摘要 = 「它想干什么」,是人做判断的依据。只放行三个字段。
+            "tool_call": {"title": str(tool.get("title") or "")[:200],
+                          "kind": str(tool.get("kind") or "")[:32]} if tool else {},
+            "card": str(item.get("card") or "")[:64],
+            "card_title": str(item.get("card_title") or "")[:160],
+            "board": str(item.get("board") or "")[:64],
+            "run_id": item.get("run_id"),
+            "asked_at": item.get("asked_at"),
+            "assignee": str(item.get("assignee") or "")[:80] or None,
         })
     return out
 

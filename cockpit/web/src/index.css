@@ -248,6 +248,59 @@ body {
   white-space: nowrap;
 }
 
+/* ── 待人项(HITL)的真按钮 ────────────────────────────────────────────────
+ *
+ * 消息卡上**唯一**会真的 POST 的一组按钮(其余 `actions` 仍是控制面说明文字)。
+ * 判据见 `MessageCard.tsx` 顶部:有 payload 才是按钮。
+ * 排在 guide 之下、卡动作之上 —— 它比"去处理"更具体,应该先被看到。
+ */
+.oc-hitl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.oc-hitl-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: var(--h-2);
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+}
+
+.oc-action-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--h-2);
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--fg);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.oc-hitl-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 失败必须看得见 —— 静默失败会让人以为已经答过了,然后重复点。 */
+.oc-hitl-error {
+  flex: 1 1 100%;
+  color: var(--danger, #d33);
+  font-size: 11px;
+}
+
 .oc-card-secondary {
   display: flex;
   align-items: center;

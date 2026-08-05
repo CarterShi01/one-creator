@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { Check, Clock, Copy, ExternalLink, ListChecks, PenLine } from "lucide-react";
 import { RefLink } from "./RefLink";
 import { SeverityStripe, SeverityTag } from "./SeverityStripe";
 import { useRefAction } from "../useRefAction";
+import { applyBoardAction } from "../api";
+import type { BoardActionRequest } from "../../../contract/board";
 import type { MessageItem } from "../types";
 
 const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设施" } as const;
@@ -10,8 +13,14 @@ const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设
  * 消息卡(§3 四字段):summary(为什么现在看)· evidence_ref(证据在哪)·
  * action_ref(操作在哪)· guide(到了做什么、完成回写什么)+ origin(老家,指回)。
  *
- * **动作面为什么长这样**:`actions` 降为**能做什么**的说明,不渲染成会 POST 的按钮 ——
- * 假按钮(点了什么也不会发生)是最伤信任的一种坏。一等按钮是「去处理」与「已处理」「稍后」。
+ * **动作面为什么长这样**:一等按钮是「去处理」与「已处理」「稍后」。
+ * `actions` 分两种命运,判据是**它到底能不能真的做成事**:
+ *   · **有 `payload`** → 真按钮,POST 回 `/api/board/action`。今天唯一的来源是**待人项**
+ *     (HITL):它自带一个明确的动作闭集(ACP 的 options / 一段文本),
+ *     而且座舱与 `/next` 打的是**同一个** brain 工具 `work_respond`。
+ *   · **无 `payload`** → 仍然只是"到了控制面能做什么"的说明文字。
+ * 假按钮(点了什么也不会发生)是最伤信任的一种坏 —— 所以判据是 payload 在不在,
+ * 而不是"看起来像不像一个动作"。
  *
  * ⚠️ 2026-08-03 更正两点,别再按旧文推理:
  * ① 原文说「裁决 E 明说看板动作不在公网可写范围,服务端对 `MessageAction.endpoint`
@@ -19,9 +28,9 @@ const ORIGIN_KIND_LABEL = { project: "项目", team: "团队", infra: "基础设
  *    看板七动作现在就在公网放行闭集里(`contract/board.ts::BOARD_ACTIONS`);
  *    那个 501 兜底也已删除(它其实是给**任何**未匹配的 `POST /api/*` 回一句
  *    「看板/网关动作只在私域控制面执行」,连打错的路径都这么答)。
- * ② `MessageItem.actions` **上下游从来没有填充过**(brain 的 `decision_queue` 只发
- *    summary/evidence_ref/action_ref/guide)。所以下面那段渲染是死分支。
- *    真正的动作入口是 `action_ref` = `cockpit://board/...`,见 `refs.ts::parseCockpitBoardAction`。
+ * ② 旧文说「`MessageItem.actions` 上下游从来没有填充过、下面那段渲染是死分支」——
+ *    **2026-08-06 起不再成立**:待人项(`panel/src/project.ts::fromPending`)会填充它,
+ *    并且带 `payload`。`action_ref`(`cockpit://board/...`)仍是其余消息的入口,两者并存。
  */
 export function MessageCard({
   item,
@@ -44,6 +53,37 @@ export function MessageCard({
   // action_ref 优先;没有操作面就退回证据面(至少能到达现场)
   const target = item.action_ref ?? item.evidence_ref;
   const { navigable, hint, go } = useRefAction(target);
+
+  // 判据是 **payload 在不在**,不是"看起来像不像动作" —— 见组件顶部那段。
+  const decidable = (item.actions ?? []).filter((a) => a.payload != null);
+  const advisory = (item.actions ?? []).filter((a) => a.payload == null);
+  const needsText = decidable.some((a) => a.needsText);
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function respond(action: (typeof decidable)[number]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const body = {
+        ...(action.payload as Record<string, unknown>),
+        ...(action.needsText ? { text: answer.trim() } : {}),
+      } as unknown as BoardActionRequest;
+      const out = await applyBoardAction(body);
+      if (out.ok === false) {
+        // stale = 这条已经被另一个面答过了。**这不是错误,是两面对等的正常结果** ——
+        // 但必须说出来,否则人会以为自己那一下没生效而重复点。
+        setError(out.note ?? "这条已经被处理过了,刷新后再看。");
+        return;
+      }
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "答复没送出去");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <article
@@ -85,7 +125,39 @@ export function MessageCard({
             {item.guide}
           </div>
         )}
-        {item.actions && item.actions.length > 0 && (
+        {decidable.length > 0 && (
+          /* 真按钮:待人项自带动作闭集,点下去会真的 POST(见组件顶部那段判据)。 */
+          <div className="oc-hitl-actions">
+            {needsText && (
+              <input
+                type="text"
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                placeholder="你的答复"
+                aria-label="你的答复"
+                className="oc-hitl-input"
+                disabled={busy}
+              />
+            )}
+            {decidable.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                disabled={busy || (a.needsText && !answer.trim())}
+                onClick={() => respond(a)}
+                className={a.primary ? "oc-action-primary-btn" : "oc-action-btn"}
+                title={a.needsText ? "先写一句答复" : a.label}
+              >
+                {a.label}
+              </button>
+            ))}
+            {error && (
+              /* 失败必须说出来 —— 静默失败会让人以为已经答过了。 */
+              <span className="oc-hitl-error" role="alert">{error}</span>
+            )}
+          </div>
+        )}
+        {advisory.length > 0 && (
           /*
            * 不是按钮:这是"到了控制面能做什么"的说明。执行在私域,公网只指路。
            * 原来用的是全卡最弱的灰小字 —— 而它是整张卡里**产品价值最高的一句**
@@ -93,7 +165,7 @@ export function MessageCard({
            */
           <p className="oc-controlplane" title="这些动作在私域控制面执行,公网面只指路">
             <span className="oc-eyebrow flex-none">控制面</span>
-            <span className="min-w-0">{item.actions.map((a) => a.label).join(" / ")}</span>
+            <span className="min-w-0">{advisory.map((a) => a.label).join(" / ")}</span>
           </p>
         )}
       </div>

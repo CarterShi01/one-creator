@@ -154,6 +154,9 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
     "board.unblock": new Set(["action", "board", "task_id", "reason", "expected_run_id"]),
     "board.reassign": new Set(["action", "board", "task_id", "assignee", "expected_run_id"]),
     "board.priority": new Set(["action", "board", "task_id", "priority", "expected_run_id"]),
+    // 待人项答复(2026-08-06)。座舱与 `/next` 走**同一个** brain 工具 `work_respond` ——
+    // 不接 `agent_run_*`:那会绕开唯一真相(Kanban),两个面立刻分叉。
+    "board.respond": new Set(["action", "board", "task_id", "request_id", "option_id", "text"]),
   };
   const keys = allowedKeys[action];
   if (!keys) return { ok: false, reason: "action 不在看板动作闭集" };
@@ -172,6 +175,26 @@ export function acceptBoardAction(raw: unknown): Accepted<BoardActionRequest> {
   }
   if (action === "board.cancel") {
     return { ok: true, value: { action, board, task_id: taskId } };
+  }
+  if (action === "board.respond") {
+    const requestId = requiredText(source.request_id, "request_id", 128);
+    if (!requestId.ok) return requestId;
+    const optionId = source.option_id == null ? "" : String(source.option_id);
+    const text = source.text == null ? "" : String(source.text);
+    // 两者都空 = 什么都没答。**不兜底、不猜** —— 猜出来的 option 可能等于
+    // 批准一个有 shell 的 agent 去装东西(与 brain 侧 `pending.validate_answer` 同一条纪律)。
+    if (!optionId && !text.trim()) {
+      return { ok: false, reason: "答复要么给 option_id,要么给 text" };
+    }
+    if (optionId.length > 64 || text.length > 2000) return { ok: false, reason: "答复过长" };
+    return {
+      ok: true,
+      value: {
+        action, board, task_id: taskId, request_id: requestId.value,
+        ...(optionId ? { option_id: optionId } : {}),
+        ...(text.trim() ? { text } : {}),
+      },
+    };
   }
   // ── 放行三动作:run 守卫可选(blocked 卡可能从未跑过),其余字段逐条收窄 ──
   if (action === "board.unblock" || action === "board.reassign" || action === "board.priority") {
@@ -233,6 +256,9 @@ export function boardActionToolCall(request: BoardActionRequest, actor = "cockpi
   args: Record<string, unknown>;
 } {
   const { action, ...args } = request;
+  // 待人项答复不是 kanban 原语 —— 它要按 source 分派恢复(热/冷),那是 brain 的事。
+  // 所以它映到 `work_respond`,与手面(`/next`)**同一个**工具。
+  if (action === "board.respond") return { tool: "work_respond", args };
   return {
     tool: `kanban_${action.slice("board.".length)}`,
     args: action === "board.comment" ? { ...args, author: actor } : args,

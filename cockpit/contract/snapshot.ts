@@ -45,6 +45,8 @@ export interface BrainSnapshot {
   runs?: BrainRunRecord[];
   /** Business WorkItems plus root-graph aggregates. Missing = source unavailable; [] = known empty. */
   workitems?: BrainWorkItemRecord[];
+  /** 待人项(HITL)。缺省 = 源不可达;`[]` = 现在没有要你处理的。见 `BrainPendingItem`。 */
+  pending?: BrainPendingItem[];
   /** P5 metadata-only receipt index. Missing = source unavailable or private side not upgraded. */
   records?: BrainRecord[];
   /**
@@ -209,6 +211,42 @@ export interface DecisionItem {
   evidence_ref?: string;
   action_ref?: string;
   guide?: string;
+  /**
+   * 2026-08-06:队列改成**跨全部活板**派生之后,条目必须自带坐标。
+   * 改造前它只取单块板(`board_digest(board=None)`),ADR 0087 一活一板之后
+   * 等于「手 blocked 的卡永远进不了收件箱」。
+   */
+  board?: string;
+  card?: string;
+}
+
+/**
+ * 待人项(HITL)—— **执行体无关**。形状照抄 ACP `session/request_permission`。
+ *
+ * 真相在 Hermes Kanban(卡的 comment),读端点是 brain 的 `work_pending`;
+ * 手(`/next`)与座舱读的是**同一份**,答的是**同一个** `work_respond`。
+ * 在这里另造一套渲染或另走 `agent_run_*`,就等于造了第二份实现。
+ *
+ * ★ **缺省 = 源不可达**;`[]` = 查过了、现在没有要你处理的。两者不许混 ——
+ *   拿 `[]` 冒充"没有要你决的"是最坏的一种谎。
+ */
+export interface BrainPendingItem {
+  request_id: string;
+  /** `permission`(选一个 option)| `input`(给一段文本) */
+  kind: string;
+  /** 谁提的:`acp` / `hand` / 未来任意执行体。只影响答复时要不要 respond 回 live run。 */
+  source: string;
+  question: string;
+  /** ACP `PermissionOption`:kind ∈ allow_once|allow_always|reject_once|reject_always */
+  options: { optionId: string; name: string; kind: string }[];
+  /** ACP ToolCall 摘要 = 「它想干什么」,人做判断的依据。 */
+  tool_call?: { title?: string; kind?: string };
+  card: string;
+  card_title?: string;
+  board: string;
+  run_id?: number | string | null;
+  asked_at?: string | null;
+  assignee?: string | null;
 }
 
 export interface WorkCard {

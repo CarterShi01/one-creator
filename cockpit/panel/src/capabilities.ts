@@ -277,6 +277,22 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
     },
   },
   {
+    id: "board.respond",
+    title: "回答待人项",
+    summary: "回答一条 HITL 待人项：permission 类选一个 ACP option，input 类给一段文本。**与 `/next` 是同一个入口**（brain 的 `work_respond`）——真相源只有一个（Hermes Kanban 上的卡与评论），交互触发点有两个（各种手 / 座舱）。答复先落 Kanban 再解阻；live run 还在就顺带 respond 回去让它接着跑，不在就靠卡上下文冷恢复。**执行体无关**：Hermes ACP 与 CC/Codex 手提的待人项形状相同。",
+    effect: "write",
+    audiences: ["founder"],
+    implementation_status: "implemented",
+    deployment_status: "not_deployed",
+    semantic: {
+      domain: "task",
+      aliases: ["回答", "批准", "放行请求", "回复 agent", "HITL"],
+      tags: ["board", "card", "hitl", "acp", "decision-queue"],
+      exposure: "private",
+      source_refs: ["contract/board.ts", "brain-mcp/native/kanban/pending.py"],
+    },
+  },
+  {
     id: "board.reassign",
     title: "改指派",
     summary: "把一张 Hermes Card 交给另一个 role/hand。**running 卡会被拒**——在飞的手仍持着那个 run，改 assignee 只改标签不改所有权。要换人先取消或等它停。",

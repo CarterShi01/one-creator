@@ -204,6 +204,7 @@ const ACTION_LABEL: Record<BoardActionRequest["action"], string> = {
   "board.unblock": "放行 Card",
   "board.reassign": "改指派",
   "board.priority": "改优先级",
+  "board.respond": "回答待人项",
 };
 
 function actionContent(action: BoardActionRequest): string {
@@ -215,6 +216,12 @@ function actionContent(action: BoardActionRequest): string {
     return action.reason
       ? `放行该卡:${action.reason}\n解阻后按依赖决定进 ready 还是继续等父卡。`
       : "放行该卡;解阻后按依赖决定进 ready 还是继续等父卡,再由 dispatcher 派。";
+  }
+  if (action.action === "board.respond") {
+    // 待人项是**执行体无关**的:这里只说人给了什么,不提 ACP/Hermes/CC —— 那是恢复层的事。
+    return action.option_id
+      ? `回答待人项 ${action.request_id}:选了 ${action.option_id}`
+      : `回答待人项 ${action.request_id}:${action.text ?? ""}`;
   }
   if (action.action === "board.reassign") return `改指派给:${action.assignee}`;
   if (action.action === "board.priority") {
