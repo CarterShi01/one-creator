@@ -10,18 +10,19 @@ argument-hint: "(通常直接回车即可)"
 
 > **现在轮到我处理什么?**
 
-runner 只会抢先消费不需要人的 ready 卡;`/next` 的定义不随 L3 前后改变。
+当前默认按人工收件箱工作。runner 未来只会抢先消费不需要人的 ready 卡;`/next` 的定义不随 L3 前后改变。
 
 ## 你要完成的事
 
 收到 `/next` 后,按这条顺序做:
 
 1. **先对账**:如果本地有上次水位,先用 `work_changes` 看"自上次离开后,另一面有哪些改动影响了我的卡或活"。只报影响当前用户的,不要报全局 changelog。
-2. **再看当前需要人的东西**:
+2. **再只读预览当前需要人的东西**:
    - ACP/Hermes approval 或 clarify 的 pending request
    - 等验收 / 打回 / 撤销 / 接手的 WorkItem 或 Card
    - 必须人亲自干的 ready 卡
    - runner 停摆、离线、超预算、环境缺失这类执行异常
+   用 `recall_board(view=mine)`/对账结果先形成 inbox,不要一上来就 `work_next` 领卡。
 3. **压缩输出**:默认只展示最值得人现在处理的那几件,不要把全部状态平铺出来。
 4. **保持同一命令**:
    - 用户说“继续” → 处理当前第一条可决项
@@ -30,12 +31,13 @@ runner 只会抢先消费不需要人的 ready 卡;`/next` 的定义不随 L3 �
 
 ## 人工卡怎么做
 
-1. 如果队列里有必须人亲自干的 ready 卡,用 `work_next` 取这只手可见、可执行的卡。
+1. 先用只读视图把人工卡放进 inbox:优先 `recall_board(view=mine)`,结合 `work_changes` 解释为什么轮到用户。
 2. 如果没有任何可决项,明确说"现在没有需要你处理的卡/HITL/验收项"。
 3. 如果有人工卡:
    - 先给一行对账
    - 再给 1–3 条当前最该处理的项,并说明为什么没被 runner 消费
 4. 用户确认后,继续执行:
+   - `work_next` 取实际可执行卡与 `run_id`
    - `work_context`
    - 起收窄 subagent
    - `work_signal`
@@ -73,6 +75,7 @@ HITL 的真相来自 Kanban 上的 pending human item。若来源是 ACP/Hermes 
 - **没有 `enable` / `disable` / `discuss` 这类子命令。**
 - **不要让用户先理解 workitem/card/team 的分层,再决定怎么操作。**
 - **对账永远先于正文。**
+- **预览永远只读。** 展示 inbox 时不要先 `work_next`;只有用户确认“继续/处理第 N 个”后才进入领取执行。
 - **只报影响当前用户的变化。**
 - **不要按 L3 前后切两套心智。** ready 人工卡和 runner 上浮都是同一类"需要我处理"。
 - **不要把 runner 内部事件直接拿来问用户。** 只有已经投影到 Kanban 的 pending item 才是 `/next` 要处理的事。

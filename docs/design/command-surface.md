@@ -10,7 +10,7 @@ last_reconciled: "2026-08-06"
 
 OC 手侧用户命令只保留四个:`/do`、`/next`、`/learn`、`/brain`。本章只讲前两个。
 
-`/do` 是人 → 系统:把一句意图放大成 WorkItem、DAG、配队、自治档位与执行启动。
+`/do` 是人 → 系统:把一句意图放大成 WorkItem、DAG、配队与当前 session 的执行启动。
 `/next` 是系统 → 人:把无界状态压缩成当前需要人处理的注意力队列。
 
 旧 `/team`、`/work` 已退役。它们暴露的是系统内部分类(队伍/活、new/plan/items/enable),
@@ -23,10 +23,10 @@ OC 手侧用户命令只保留四个:`/do`、`/next`、`/learn`、`/brain`。本
 1. 判断是否需要上板,并给理由。
 2. 定位新 WorkItem 或追加到已有 WorkItem。
 3. 起草 WorkItem 元数据,不要求用户填表。
-4. 拆 DAG,预演 coverage,确认哪些能自动跑、哪些要人。
+4. 拆 DAG,预演人工推进计划,确认点头后当前 session 先做什么、哪些要人。
 5. 顺手配队,缺角色/能力要说明,不能静默。
 6. 等用户确认后同时落 WorkItem + DAG。
-7. **立即 kick execution**:当前 session 先推能安全执行的 ready 项,runner 消费可自治 ready DAG。
+7. **立即 kick execution**:当前 session 先推能安全执行的 ready 项;runner 只在明确可用时作为后台补充。
 8. 回执必须包含 WorkItem ref、Card refs、座舱链接、已启动/等待人的说明。
 
 硬边界:敲 `/do` 本身不自动落板;用户点头后也不能只落板不启动。
@@ -47,8 +47,9 @@ OC 手侧用户命令只保留四个:`/do`、`/next`、`/learn`、`/brain`。本
 3. runner 离线、超预算、driver 不可用等健康异常。
 4. 必须人亲自执行的 ready 卡。
 
-人工执行卡仍沿用 worker 闭环:`work_next → work_context → 执行 → work_signal → work_alive`。
-但这只是 `/next` 的一种 item,不是命令的全部语义。
+人工执行卡展示前必须走只读 inbox:先 `work_changes` / `recall_board(view=mine)` 压缩候选,
+用户确认后才进入 worker 闭环:`work_next → work_context → 执行 → work_signal → work_alive`。
+这只是 `/next` 的一种 item,不是命令的全部语义。
 
 ## 3. 双面分工
 
@@ -89,5 +90,5 @@ runner 只做 glue:
 3. `/do` 的 coverage 必须在确认前展示;确认后必须启动推进。
 4. `/next` 只报影响当前 principal 的 item;跨用户不可见。
 5. `truncated`、`failed_boards`、`unattributed` 必须如实上浮。
-6. runner 标准 driver 是 `hermes-acp`;`work_next(executor=hermes)` 只取 Hermes 角色卡,避免抢 CC/Codex 卡。
+6. 当前用户体验人工优先;runner 标准 driver 是 `hermes-acp`,但在低成本 CC/Codex ACP 底座建好前不作为主路径承诺。
 7. Claude Code/Codex 只有未来 ACP 化 driver 插槽,legacy CLI 不能定义 L3 语义。
