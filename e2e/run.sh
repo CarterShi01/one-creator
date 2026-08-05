@@ -111,7 +111,7 @@ cmd_audit() {  # consistency invariant: every CASES.md id ↔ a runnable tc_; an
   local md="$HERE/CASES.md" rc=0
   local declared; declared="$(printf '%s\n' "${CASES_ORDER[@]}" | sort -u)"
   # 退役用例以 ~~ID~~ 删除线行保留作历史(CC02/CC08/GV01/GV02/TM06/TM07…);审计跳过这些行,只比对在册的活用例。
-  local in_md; in_md="$(grep -v '~~' "$md" | grep -oE '\b(PC|KB|CC|TM|CP|MEM|NB|RF|LN|KX|WF|RT|GV|AMB|EQ|DSC)[0-9]{2}\b|\bJ[0-9]+\b' 2>/dev/null | sort -u)"
+  local in_md; in_md="$(grep -v '~~' "$md" | grep -oE '\b(PC|KB|CC|TM|CP|MEM|NB|RF|LN|KX|WF|RT|GV|AMB|EQ|DSC|BR)[0-9]{2}\b|\bJ[0-9]+\b' 2>/dev/null | sort -u)"
   info "audit: runnable=$(echo "$declared"|grep -c .) cataloged=$(echo "$in_md"|grep -c .)"
   local id
   for id in $declared; do grep -q "\b$id\b" "$md" 2>/dev/null || { err "audit: $id runnable but NOT in CASES.md"; rc=1; }; done

@@ -86,19 +86,27 @@ tc_TM09() {
 
 CASE TM11 team-mgmt auto "gen-profiles 双投影:每个 profile 一张 A2A Agent Card(.gen/agent-cards),A2A shape 合法(ADR 0034)"
 tc_TM11() {
-  local cd="$REPO_DIR/team/.gen/agent-cards" pd="$REPO_DIR/team/.gen/profiles"
-  [ -d "$cd" ] || { case_fail "no agent-cards dir at $cd (run gen-profiles)"; return; }
+  # NON-mutating:同 TM05,在隔离 gen root 里生成后校验。干净 worktree 不保证
+  # team/.gen 预存在;要求它存在会把 e2e 变成“测当前 checkout 状态”,不是测 renderer。
+  local G; G="$(mktemp -d)"
+  ( cd "$REPO_DIR" && OC_TEAM_GEN_DIR="$G" python3 team/materialize/compile/hermes/gen-profiles.py ) >/tmp/e2e_genp_cards_$RUN_ID.log 2>&1
+  local rc=$?
+  [ "$rc" = 0 ] || { rm -rf "$G"; case_fail "gen-profiles rc=$rc(see /tmp/e2e_genp_cards_$RUN_ID.log)"; return; }
+  local cd="$G/agent-cards" pd="$G/profiles"
+  [ -d "$cd" ] || { rm -rf "$G"; case_fail "no agent-cards dir at temp gen root"; return; }
   local ncard nprof; ncard="$(ls "$cd"/*.json 2>/dev/null | wc -l | tr -d ' ')"; nprof="$(ls -d "$pd"/*/ 2>/dev/null | wc -l | tr -d ' ')"
-  local bad; bad="$( cd "$REPO_DIR" && python3 - <<'PY'
-import json,glob,os
+  local bad; bad="$( cd "$REPO_DIR" && python3 - "$G" <<'PY'
+import json,glob,os,sys
+root = os.path.join(sys.argv[1], "agent-cards")
 bad=[]
-for f in glob.glob("team/.gen/agent-cards/*.json"):
+for f in glob.glob(os.path.join(root, "*.json")):
     try: c=json.load(open(f,encoding="utf-8"))
     except Exception: bad.append(os.path.basename(f)+":unreadable"); continue
     if not c.get("name") or not (c.get("description") or "").strip() or not c.get("version"): bad.append(os.path.basename(f)+":thin")
 print(",".join(bad))
 PY
 )"
+  rm -rf "$G"
   if [ "$ncard" = "$nprof" ] && [ "${ncard:-0}" -ge 20 ] && [ -z "$bad" ]; then case_pass "$ncard A2A cards == $nprof profiles, all valid (name/description/version)"
   else case_fail "cards=$ncard profiles=$nprof bad=[$bad]"; fi
 }

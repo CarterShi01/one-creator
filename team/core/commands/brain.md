@@ -107,6 +107,12 @@ clarification / design choice、验收、接手与轮到自己的人工卡。
 它们应融进 `/do` 的规划与 `/next` 的待人项里。要查团队现状可用 `team_surface` / `team_roster` /
 `team_resources`,但不要把它们暴露成用户必须记住的命令树。
 
+### 装备 / 能力
+
+装备推荐也不要做成用户要背的子命令。需要补 skill、工具、角色或临时能力时,它应该在 `/do`
+的同一条流程里随目标一起摊开:先说明为什么需要,用户确认后再装到当前手的原生位置。
+用户不用先执行 `/team equip` 或 `/brain equip`;自然语言问“这件事还缺什么能力”即可。
+
 ### `learn`
 
 `/learn` 不是直接写 skill。它先判断学习应该落到哪一层:项目 memory、项目 docs/resource、共享 resource、

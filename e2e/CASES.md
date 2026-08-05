@@ -189,6 +189,18 @@
 | **J1** | llm | 真 `claude -p` 在真实项目里执行 `/do` 预演，只到人点头前；断言不擅自落板、不擅自建 WorkItem、项目参数不越界、读完整路由面、输出给人可审 | prompt 是否真遵守 `/do` HITL 边界，成本是否膨胀 |
 | **J6** | auto | 直接调用项目边界 PreToolUse 门：本项目放行、跨项目拒、不传 project 注入锚、连字符 typo 拦截、无 `.oc/project` 拒绝 | 一个会话只消费所在项目卡，防影子板和跨项目误领 |
 
+## 11. `/brain` 命令面 — 4 条
+
+> 定位:`/brain` 是 CLI 到 Hermes 的自然语言问脑通天窗,与 oc-cockpit Action bot 共用 agent relay。
+> 用户不需要学习 `actions/guide/model/flow` 这类二级命令;它们只是自然语言意图识别和旧习惯兼容。
+
+| id | tag | 用户路径 / 断言 | 可用性观察点 |
+|---|---|---|---|
+| **BR01** | auto | `/brain` 命令与 resources 物化提示都是 `[自然语言问题]`,且旧 section 命令树不再暴露 | 是否避免二级命令复杂化 |
+| **BR02** | auto | `/brain` 默认经 `agent_run_start/observe/cancel` 交给 Hermes,不调用 `session_create/session_append_turn` | 是否真对齐 Action bot 且 chat ephemeral |
+| **BR03** | auto | hand surface 拥有完整 `agent_run_*`;`/next` 仍只走 `work_pending/work_respond`,不直接调 live run | `/brain` 与 `/next` 分工是否清楚 |
+| **BR04** | auto | 真实 MCP wire 探测 thin `:8930`;可达时必须暴露完整 `agent_run_*`,不可达时明示 skip | 部署态是否把 CLI 问脑通道物化到 hand 面 |
+
 ### 覆盖度自检（对照创始人点名的 5 大面）
 - ✅ pure chat — PC01–07
 - ✅ 看板操作 — KB01–16
