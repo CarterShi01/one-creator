@@ -94,7 +94,7 @@ last_reconciled: "2026-06-18"
 | [`per-project-home.md`](per-project-home.md) | 每项目之家 — 脑侧 hermes-home/projects/<slug>/ 权威 + .oc/ slug 锚 + 手侧物化 | 0041 · 0040 · 0039 · 0004 · 0021 · 0005 · 0038 |
 | [`platform-projection.md`](platform-projection.md) | 多手平台投影 — L2 引擎抽象与 open-closed 物化(加一只手的代价) | 0007 · 0011 · 0013 · 0016 · 0024 · 0029 · 0034 · 0036 |
 | [`project-governance-loop.md`](project-governance-loop.md) | project 的定期+按需治理:S1-S4 零 LLM 传感器(纯派生器,不新建采集)· D1-D3 诊断维度 · 只产建议是能力闸 · cron 静默为默认 · 输出三层分辨率与上浮规则 — 🟡draft | 0074 · 0073 · 0075 · 0069 · 0065 |
-| [`system-model.md`](system-model.md) | Brain MCP 编译上下文和暴露受控协议面；WorkItem 管业务/Context/整体验收；Hermes Card/DAG/Run 管本地执行；Role、Engine、Hand 与 A2A boundary 正交 | 0009 · 0010 · 0021 · 0033 · 0034 · 0079 · 0080 · 0081 · 0083 |
+| [`system-model.md`](system-model.md) | Brain MCP 编译上下文和暴露受控协议面；WorkItem 管业务/Context/整体验收；Hermes Card/DAG/Run 管本地执行；Role、Engine、Hand 与 A2A boundary 正交 | 0009 · 0010 · 0021 · 0033 · 0034 · 0079 · 0080 · 0081 · 0083 · 0097 |
 | [`team-memory-bus-sync.md`](team-memory-bus-sync.md) | bus 意图流字段白名单(memory 已实现/team 落 .oc-suggestions.json)+ 公网 bundle 只读端点契约 + 私域侧 materialize 暴露改动清单 — 🟡draft | 0055 · 0062 · 0063 · 0064 |
 | [`team-portal-ui.md`](team-portal-ui.md) | Team 资源管理总门户 UI(从 0 重设计 · resource-centric · webui Team tab) | 0034 · 0036 · 0037 |
 | [`team-resource-drafts.md`](team-resource-drafts.md) | 把 skill/命令/role/binding 等 team 资源变更收敛成统一的 draft → 审批 → 晋级队列;部分取代 learning-lines 的『人工确认后直入资源中心』 — 🟡draft |  |

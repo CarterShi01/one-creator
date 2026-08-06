@@ -112,6 +112,13 @@ try:
     if os.path.isfile(path):
         os.unlink(path)   # 上次跑挂了留下的,清干净重来
 
+    # ⚠️ _apply_project 成功路径末尾会调 `projects_registry.ensure(slug)`,
+    # 那个模块默认落 `$HERMES_HOME/projects/<slug>/`(没设 HERMES_HOME 时兜底到
+    # 真实 `~/workspace/one-creator/hermes-home/projects/`)——踩过一次真实污染
+    # 之后才补的这道隔离:必须显式指到临时目录,不能信任默认值。
+    _saved_projects_root = os.environ.get("OC_PROJECTS_ROOT")
+    os.environ["OC_PROJECTS_ROOT"] = os.path.join(_TMP, "hermes-home-projects")
+
     try:
         results = []
         errors = []
@@ -147,6 +154,10 @@ try:
         lock_leftover = path + ".lock"
         if os.path.isfile(lock_leftover):
             os.unlink(lock_leftover)
+        if _saved_projects_root is None:
+            os.environ.pop("OC_PROJECTS_ROOT", None)
+        else:
+            os.environ["OC_PROJECTS_ROOT"] = _saved_projects_root
 
 finally:
     shutil.rmtree(_TMP, ignore_errors=True)

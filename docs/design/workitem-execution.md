@@ -60,10 +60,12 @@ WorkItem:发布 Context Reader
 
 | 层 | 位置 | 内容 |
 |---|---|---|
-| 业务索引/运行绑定 | `$HERMES_HOME/projects/<project>/workitems/<id>.yaml` | 身份、业务状态、执行约束、Context/Artifact/root Card refs |
+| 业务索引/运行绑定 | `$HERMES_HOME/oc.db`(`workitem` 表;ADR 0097 起真相源,`.../workitems/<id>.yaml` 降级为写时导出的备份格式) | 身份、业务状态、执行约束、Context/Artifact/root Card refs |
 | Context/产出正文 | `<project>/docs/work/<id>-<slug>/` | spec、plan、acceptance、角色输出、reports、artifact-index |
 
 索引不复制正文，项目目录不保存 Task 状态。二者通过 `workitem://` 与 `repo://` 稳定引用连接。
+存储机制详见 [`docs/design/runtime-storage-plane.md`](runtime-storage-plane.md)，决策见
+[ADR 0097](../adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md)。
 
 ### 2.3 不保存反向运行列表
 

@@ -59,6 +59,9 @@ else
   VENDOR_FREE+=(selftest_sessions)
   # 声明层并发写互斥闸(ADR 0097 W6)。纯 stdlib(threading + atomic_file),不碰 hermes_cli。
   VENDOR_FREE+=(selftest_appliers_locking selftest_projects_registry_locking)
+  # 500 件规模性能闸(ADR 0097 W7)。防的是"单测夹具太小、复杂度问题不显形"那类回归
+  # ——workitem_dispatch.py:86 记录的 51 板 13 秒事故就是这类问题的真实案例。
+  VENDOR_FREE+=(selftest_workitem_scale)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

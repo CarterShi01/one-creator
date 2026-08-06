@@ -51,6 +51,10 @@ cockpit / gate / projection / 记忆分层都是它的部件。
   出现时才加薄 A2A worker-lane adapter,不恢复本地 A2A Task Store。
 - **Cockpit** 看 WorkItem 与异常优先摘要,并按需读取 Card 正文、放行四动作闭集;完整 DAG/Run 历史仍在
   Hermes WebUI。公网 Cockpit 不反代私域 WebUI,不复制 Task 编辑器。
+- **运行期真相源**(ADR 0097):WorkItem/records/work-lease/session 的真相在
+  `$HERMES_HOME/oc.db`(SQLite);`projects/<project>/workitems/*.yaml` 等文件是**写时导出的
+  备份格式**,不是读路径——存储格式与备份格式分离,`oc.db` 本身永不进 git 备份。
+  声明层(`project/core/`、`goal/core/`、`team/core/`)与 `memories/` 不受影响,原样留文件。
 
 ⚠️ **部署状态:**生产一直走 Hermes Card + `work_*` + bridge。旧 `task/` contract、Brain Task Store、
 `task_*` MCP、HermesTaskBackend、TaskProjection/receipts 从未部署,现已物理删除。WorkItem contract/store、
@@ -58,6 +62,8 @@ Workflow root graph 与 Cockpit WorkItem 面已在代码落地;真实 Hermes dec
 
 权威设计见 [`docs/design/workitem-execution.md`](docs/design/workitem-execution.md),实施计划见
 [`docs/briefs/workitem-hermes-execution-context-realignment-plan.md`](docs/briefs/workitem-hermes-execution-context-realignment-plan.md)。
+运行期存储面见 [`docs/design/runtime-storage-plane.md`](docs/design/runtime-storage-plane.md)
+([ADR 0097](docs/adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md))。
 
 ## 记忆分层(大脑当索引,不是仓库)
 

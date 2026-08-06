@@ -1,8 +1,11 @@
 """Public read and validation boundary for the WorkItem business contract.
 
 This module owns no WorkItem instances and has no runtime side effects. Instance
-storage lives under ``$HERMES_HOME/projects/<project>/workitems``; Task/DAG/Run
-state remains authoritative in Hermes Kanban.
+storage is authoritative in ``$HERMES_HOME/oc.db`` (ADR 0097, ``workitem`` table);
+``$HERMES_HOME/projects/<project>/workitems/*.yaml`` is a write-time export, not the
+source of truth (still the layout WorkItemStore's callers see via ``list()``/``get()``
+— it just no longer reads the file to answer them). Task/DAG/Run state remains
+authoritative in Hermes Kanban.
 """
 
 import json

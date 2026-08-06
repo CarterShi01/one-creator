@@ -3,8 +3,8 @@ doc: design
 title: "OC 系统模型 — Context OS · WorkItem 业务轴 · Hermes 执行轴"
 status: current
 summary: "Brain MCP 编译上下文和暴露受控协议面；WorkItem 管业务/Context/整体验收；Hermes Card/DAG/Run 管本地执行；Role、Engine、Hand 与 A2A boundary 正交"
-adrs: ["0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083"]
-last_reconciled: "2026-07-31"
+adrs: ["0009", "0010", "0021", "0033", "0034", "0079", "0080", "0081", "0083", "0097"]
+last_reconciled: "2026-08-06"
 ---
 
 # OC 系统模型
@@ -23,7 +23,7 @@ OC 是超级个体的上下文操作系统。它不自造规划脑或执行平�
 |---|---|---|
 | Area / Goal | `goal/core/` | 长期维持什么、阶段拿下什么 |
 | Project | `project/core/` + 项目 repo | 代码/决策/记忆归属在哪里 |
-| WorkItem | `$HERMES_HOME/projects/<project>/workitems/` | 一次完整业务改变、共享 Context、整体验收 |
+| WorkItem | `$HERMES_HOME/oc.db`(`workitem` 表,ADR 0097) | 一次完整业务改变、共享 Context、整体验收 |
 | Task/Card | Hermes `tasks` | 哪个 Role 现在做哪一项 |
 | DAG | Hermes `task_links` | 依赖与解锁关系 |
 | Run | Hermes `task_runs` + events | 一次具体执行尝试 |

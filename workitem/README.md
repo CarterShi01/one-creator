@@ -19,8 +19,10 @@ It is not an alias for Task and does not own a second Task/DAG/Run state machine
 
 Instance locations are deliberately outside this declaration module:
 
-- business index and Hermes binding:
-  `$HERMES_HOME/projects/<project>/workitems/<id>.yaml`;
+- business index and Hermes binding — authoritative in `$HERMES_HOME/oc.db`
+  (ADR 0097, `workitem` table); write-time exported to
+  `$HERMES_HOME/projects/<project>/workitems/<id>.yaml` (backup format, not the
+  source of truth — see [`docs/design/runtime-storage-plane.md`](../docs/design/runtime-storage-plane.md));
 - shared Context and deliverable bodies:
   `<project>/docs/work/<id>-<slug>/`;
 - local Task/DAG/Run truth: Hermes Kanban.
