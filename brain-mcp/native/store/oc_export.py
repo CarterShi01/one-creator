@@ -61,10 +61,15 @@ def export_home(home=None):
     return os.path.dirname(oc_store.db_path())
 
 
-def workitem_path(project, workitem_id, home=None):
-    """**与今天逐字段同构** —— `workitem_store.default_root()` 就是 `<home>/projects`。"""
-    return os.path.join(export_home(home), "projects", project, "workitems",
-                        workitem_id + ".yaml")
+def workitem_path(project, workitem_id, home=None, projects_root=None):
+    """**与今天逐字段同构** —— `workitem_store.default_root()` 就是 `<home>/projects`。
+
+    `projects_root` 直接钉死 projects 目录(store 自己持有它,测试也靠它隔离);
+    没给就从 `home` 推。两者都没有 → DB 所在的家。
+    """
+    base = (os.path.abspath(os.path.expanduser(projects_root)) if projects_root
+            else os.path.join(export_home(home), "projects"))
+    return os.path.join(base, project, "workitems", workitem_id + ".yaml")
 
 
 def records_path(home=None):
@@ -84,7 +89,7 @@ def _mark_exported(conn, entity, ref, rev, path):
         (entity, ref, int(rev), _now(), path))
 
 
-def export_workitem(conn, ref, home=None):
+def export_workitem(conn, ref, home=None, projects_root=None):
     """把一件 WorkItem 写成 YAML。返回写出的路径。
 
     ⚠️ `sort_keys=False` 是**契约**不是偏好:今天的 `_atomic_write` 就是这么写的,
@@ -95,7 +100,7 @@ def export_workitem(conn, ref, home=None):
     if row is None:
         raise KeyError("unknown WorkItem: %s" % ref)
     document = json.loads(row["doc"])
-    path = workitem_path(row["project"], row["id"], home)
+    path = workitem_path(row["project"], row["id"], home, projects_root)
     text = _yaml().safe_dump(document, allow_unicode=True, sort_keys=False)
     atomic_file.write_text(path, text)
     _mark_exported(conn, "workitem", row["ref"], row["revision"], path)
@@ -144,20 +149,20 @@ def dirty_refs(conn):
     return {"workitem": workitems, "record": pending}
 
 
-def sweep(conn, home=None):
+def sweep(conn, home=None, projects_root=None):
     """补导全部脏行。幂等 —— 重复跑只是重写同样的内容。"""
     dirty = dirty_refs(conn)
     for ref in dirty["workitem"]:
-        export_workitem(conn, ref, home)
+        export_workitem(conn, ref, home, projects_root)
     appended = export_records(conn, home)
     return {"workitems": len(dirty["workitem"]), "records": appended}
 
 
-def export_all(conn, home=None):
+def export_all(conn, home=None, projects_root=None):
     """全量导出(忽略 export_state)。灾备/校验用,不在热路径。"""
     refs = [r["ref"] for r in conn.execute("SELECT ref FROM workitem ORDER BY ref").fetchall()]
     for ref in refs:
-        export_workitem(conn, ref, home)
+        export_workitem(conn, ref, home, projects_root)
     conn.execute("DELETE FROM export_state WHERE entity='record'")
     conn.commit()
     path = records_path(home)
@@ -177,7 +182,7 @@ def _owner_of(ref):
     return ""
 
 
-def _columns_from(document):
+def columns_from(document):
     runtime = document.get("runtime") or {}
     project_ref = str(document.get("project_ref") or "")
     project = project_ref[len("project://"):] if project_ref.startswith("project://") else ""
@@ -199,7 +204,7 @@ def _columns_from(document):
 
 def upsert_workitem(conn, document):
     """把一份 manifest 写进表。**纯投影,不校验** —— 校验归调用方(写时义务)。"""
-    cols = _columns_from(document)
+    cols = columns_from(document)
     conn.execute(
         "INSERT INTO workitem(ref,id,project,status,owner,board_ref,root_card_ref,"
         " binding_state,revision,created_at,updated_at,doc)"

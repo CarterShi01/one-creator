@@ -43,9 +43,13 @@ _BUSY_TIMEOUT_MS = 10000
 
 
 SCHEMA_SQL = """
+-- ⚠️ `id` 刻意**不加 UNIQUE**。契约说 WorkItem id 全局唯一,而 `workitem_store` 今天
+--    允许同一 id 建在两个 project 下、到 `get_by_id()` 才 fail-closed 成 WorkItemCorrupt。
+--    加约束会把错误提前到 create() —— 那更安全,但它是**语义变更**,而 W2 的安全论证
+--    押在"契约没变"上。同时改存储引擎和不变式,出了问题归因不了。见 docs/TODO.md。
 CREATE TABLE IF NOT EXISTS workitem (
   ref            TEXT PRIMARY KEY,
-  id             TEXT NOT NULL UNIQUE,
+  id             TEXT NOT NULL,
   project        TEXT NOT NULL,
   status         TEXT NOT NULL,
   owner          TEXT NOT NULL DEFAULT '',
@@ -57,6 +61,7 @@ CREATE TABLE IF NOT EXISTS workitem (
   updated_at     TEXT NOT NULL,
   doc            TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS ix_wi_id          ON workitem(id);
 CREATE INDEX IF NOT EXISTS ix_wi_status      ON workitem(status);
 CREATE INDEX IF NOT EXISTS ix_wi_proj_status ON workitem(project, status);
 CREATE INDEX IF NOT EXISTS ix_wi_owner       ON workitem(owner);
@@ -163,6 +168,10 @@ def connect(path=None, principal=None):
     conn = sqlite3.connect(target, timeout=_BUSY_TIMEOUT_MS / 1000.0)
     try:
         conn.row_factory = sqlite3.Row
+        # 自动提交模式:BEGIN / COMMIT 完全由 `txn()` 显式控制。
+        # 留着 Python 默认的隐式事务,`BEGIN IMMEDIATE` 会与它抢方向盘 ——
+        # 表现成"有时拿不到写锁"这种偶发,而 OCC 的正确性恰恰押在写锁上。
+        conn.isolation_level = None
         _apply_pragmas(conn)
         resolved = os.path.realpath(target)
         if resolved not in _INITIALIZED:

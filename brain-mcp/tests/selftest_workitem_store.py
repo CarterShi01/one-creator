@@ -82,12 +82,30 @@ def main():
             thread.join()
         assert sorted(outcomes) == ["conflict", "saved"], outcomes
 
-        corrupt_path = os.path.join(root, "one-creator", "workitems", "wi_broken.yaml")
-        with open(corrupt_path, "w", encoding="utf-8") as stream:
-            stream.write("schema_version: [not-an-object\n")
+        # 损坏隔离(ADR 0097 后改写):真相源从"一件一 YAML"变成 oc.db 的一行,
+        # 所以"损坏"的物理形态也变了 —— 从"目录里多一个坏 YAML"变成"某一行的 doc 读不出来"。
+        # **被守的性质一个字没变**:一条坏的不许把整次 list() 拖垮,它只该出现在 errors 里。
+        # (往 projects/ 里丢一个坏 YAML 现在不再是损坏,而是一个没人认领的文件 ——
+        #  它连真相源都不是,所以 list() 看不见它是**正确**行为,不是回归。)
+        import oc_store as _oc_store
+        broken_store = WorkItemStore(root=root)
+        with _oc_store.connect_closing(broken_store._db) as _conn:
+            with _oc_store.txn(_conn):
+                _conn.execute(
+                    "INSERT INTO workitem(ref,id,project,status,owner,board_ref,root_card_ref,"
+                    " binding_state,revision,created_at,updated_at,doc)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    ("workitem://one-creator/wi_broken", "wi_broken", "one-creator",
+                     "active", "founder", None, None, None, 1,
+                     "2026-07-30T00:00:00Z", "2026-07-30T00:00:00Z", "{not json"))
         listed = WorkItemStore(root=root).list("project://one-creator")
-        assert len(listed["items"]) == 1 and len(listed["errors"]) == 1
+        assert len(listed["items"]) == 1 and len(listed["errors"]) == 1, listed
+        assert listed["errors"][0]["ref"] == "workitem://one-creator/wi_broken"
         assert WorkItemStore(root=root).get(ref)["revision"] == 3
+        # 坏行清掉,后面的用例(跨 project 同 id)不受它干扰
+        with _oc_store.connect_closing(broken_store._db) as _conn:
+            with _oc_store.txn(_conn):
+                _conn.execute("DELETE FROM workitem WHERE id='wi_broken'")
 
         # ── planner_ref(ADR 0089 ③)—— 溯源字段的四条边界,逐条钉住 ────────────────
         # fixture 本身**没有** planner_ref,所以上面每一次 get/replace 都已经顺带证明了
@@ -138,10 +156,20 @@ def main():
             raise AssertionError("global WorkItem id collision must fail closed")
         except WorkItemCorrupt:
             pass
-        assert not [name for name in os.listdir(os.path.dirname(corrupt_path))
-                    if name.startswith(".workitem-")]
+        # 导出仍走 temp+rename(`atomic_file`),所以"不留临时文件"这条守卫仍然有意义,
+        # 只是前缀从旧实现的 `.workitem-` 换成了 `.atomic-`。
+        export_dir = os.path.join(root, "one-creator", "workitems")
+        assert not [name for name in os.listdir(export_dir) if name.startswith(".atomic-")]
+        # 写时即时导出(ADR 0097 §7.2):磁盘上必须始终有一份最新的可读副本 ——
+        # 它既是备份,也是回滚路径。少了这条断言,导出漏了不会有任何信号。
+        exported = os.path.join(export_dir, item["id"] + ".yaml")
+        assert os.path.isfile(exported), exported
+        import yaml as _yaml
+        with open(exported, encoding="utf-8") as _stream:
+            assert _yaml.safe_load(_stream) == store.get(ref)
         _check_record_planner()
-        print("PASS WorkItemStore atomic create/CAS/restart/corruption isolation + planner_ref")
+        print("PASS WorkItemStore atomic create/CAS/restart/corruption isolation + planner_ref"
+              " + 写时导出")
         return 0
     finally:
         shutil.rmtree(root, ignore_errors=True)
