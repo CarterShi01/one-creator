@@ -46,9 +46,47 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ---
 
+## bridge.py 常驻进程堆积(每张派发卡一个,永不退出)
+
+- **状态**:未处理 · **归属**:dev · **发现**:2026-08-06 重建容器时
+- **事实(实测)**:`oc-hermes-agent` 重建后 **1.4 小时堆到 36 个**
+  `brain-mcp/bridge/dispatch/bridge.py` 进程,最老的等于容器启动时间 —— **一个都没退**。
+  约 **25 个/小时 ≈ 600 个/天**。重建前那批最老的已跑 3 天。
+- **不是"忘了退出"那种泄漏**:`bridge.py` 的 `run()` 自己写着
+  *"Bridge main loop: poll → sleep → repeat until terminal. **BLOCKS** — this is the live process"*
+  —— **设计上就是每张派发卡一个常驻阻塞进程**,等这张卡进终态。
+- **根因形状**:`max_wait_seconds=None` 是默认值 = **无超时**。
+  于是**任何一张不进终态的卡,它的 bridge 进程就永远挂着**;卡被取消/放弃/静默失效时
+  没有人去收尸。进程数因此单调增长,只在容器重建时归零。
+- **下一步**:① 先确认 36 个进程分别在等哪张卡(是同一张被重复 spawn,还是 36 张不同的僵卡)——
+  这两种根因的修法完全不同;② 给 `max_wait_seconds` 一个非 None 的默认上限,超时就退并留痕;
+  ③ 卡进终态(cancel/archive)时主动回收对应 bridge。
+  ⚠️ **别只加个 `pkill` 定时清理** —— 那会掩盖"卡为什么不进终态"这个真问题。
+- 引用:`brain-mcp/bridge/dispatch/bridge.py:142-181`(`run()` 的 `while True` 与 `max_wait_seconds`)
+
+---
+
+## hermes-home 的 GitHub PAT 明文落盘
+
+- **状态**:未处理 · **归属**:创始人(涉及凭证轮换)· **发现**:2026-08-06
+- **事实**:`hermes-home/.git/config` 的 remote URL 里存着
+  `https://x-access-token:<PAT>@github.com/CarterShi01/oc-brain-bus.git` —— **明文**。
+- **为什么是问题**:profile 是**状态隔离,不是文件系统沙箱**(CLAUDE.md 明写),
+  任何一只手都读得到那个文件。而这把 PAT 能写 `oc-brain-bus` ——
+  那里装着 `memories/`(USER.md 用户画像、MEMORY.md 跨项目约定)与全部 WorkItem manifest。
+- **缓解现状**:`.git/` 本身不被跟踪,所以**不会**被备份出去;`hermes-home/.gitignore` 顶部
+  也明写「推送凭证放 .git/config 的 remote URL,不进备份」—— 出境面是干净的,
+  风险面是**本机任何 agent 可读**。
+- **下一步**:换 SSH deploy key 或 git credential helper;按 handoff 那条纪律
+  「已泄漏的先轮换再说」,换之前先在 GitHub 撤销现有 PAT。
+- 引用:`docs/design/repo-topology.md` §4 · `hermes-home/.gitignore` 顶部注释
+
+---
+
 ## ⚠️ kanban 库无备份(已知未缓解的数据丢失风险)
 
-- **状态**:未处理 · **归属**:创始人裁定备份形态 · **发现**:2026-08-06 写 `repo-topology.md` 时量化
+- **状态**:🔒 **已认领 —— 由另一个 session 处理(创始人 2026-08-06 指派)**,别在本条上重复开工
+  · **归属**:创始人裁定备份形态 · **发现**:2026-08-06 写 `repo-topology.md` 时量化
 - **事实**:`hermes-home/kanban/` = **129 个板库 · 1231 张卡 · 411 条 run · 33 MB**,
   被 `hermes-home/.gitignore` 的 deny-by-default 排除,**没有任何备份**。
   `state.db`(25M)、`sessions/`(2.1M)同样无备份。`.env`/`gh` 不备份是对的(密钥)。
