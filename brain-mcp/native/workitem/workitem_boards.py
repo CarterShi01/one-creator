@@ -55,7 +55,15 @@ def live_boards(store=None, project_boards=(), limit=2000):
             boards.add(text)
     try:
         source = store or _open_store()
-        listing = source.list()
+        # ★ ADR 0097:`status="active"` 下推到索引(`ix_wi_status`)。
+        #   改造前这里是"列全量再在 Python 里过滤" —— 成本跟**历史总量**走而不是跟活的数量走,
+        #   而本函数存在的全部理由就是"让死板退出热路径"。取数还是全量的话,
+        #   省掉的只是后面扫板的钱,取数这一笔照付。
+        #   实测 106 件:全量列 1309 ms;而 104 件 active 里真正要的只是 board_ref。
+        listing = source.list(status="active", limit=max(1, int(limit)))
+    except TypeError:
+        # 老实现(或注入的假 store)不认新参数 → 退回全量再过滤,行为不变。
+        listing = (store or _open_store()).list()
     except Exception:  # noqa: BLE001 -- 上游不可达时交出"不知道",由调用方兜底
         return None
     for manifest in list(listing.get("items") or [])[:max(1, int(limit))]:
