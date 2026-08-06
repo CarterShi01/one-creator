@@ -1,15 +1,15 @@
 # Mac:用 Obsidian 当 notebook 主力编辑器
 
-目标:在 Mac 用 Obsidian 编辑 notebook,与 `one-creator-notebook` 双向 git 同步;
+目标:在 Mac 用 Obsidian 编辑 notebook,与 `oc-brain-bus` 双向 git 同步;
 服务器端 SilverBullet 降为「随时可看的只读 web 窗口」。真相源 = GitHub 仓。
 
 ```
-Mac Obsidian + Obsidian Git ⇄ GitHub one-creator-notebook ⇄ 服务器 hermes-home/backup.sh ⇄ 手(CC)直读 /notebook
+Mac Obsidian + Obsidian Git ⇄ GitHub oc-brain-bus ⇄ 服务器 hermes-home/backup.sh ⇄ 手(CC)直读 /notebook
 ```
 
 ## 为什么这样开(关键)
 
-`one-creator-notebook` 仓 = **整个大脑 home**(memories/cron/profiles/SOUL…),
+`oc-brain-bus` 仓 = **整个大脑 home**(memories/cron/profiles/SOUL…),
 notebook 只是其中一个**子目录**。而 Obsidian Git 插件要求 **vault 根 = git 仓根**。
 解法:**sparse-checkout 只取出 `notebook/`** + **把 clone 根当 vault 开**。
 - vault 根 = 仓根 → 插件正常工作(自动 commit/pull/push、冲突在 Source Control 视图可见)。
@@ -24,12 +24,12 @@ notebook 只是其中一个**子目录**。而 Obsidian Git 插件要求 **vault
 ### 1. 稀疏 clone(只取 notebook)
 ```bash
 git clone --filter=blob:none --sparse \
-  https://github.com/CarterShi01/one-creator-notebook.git ~/one-creator-notebook
-cd ~/one-creator-notebook && git sparse-checkout set notebook
+  https://github.com/CarterShi01/oc-brain-bus.git ~/oc-brain-bus
+cd ~/oc-brain-bus && git sparse-checkout set notebook
 ```
 
 ### 2. Obsidian 打开 clone 根当 vault
-Obsidian → "Open folder as vault" → 选 `~/one-creator-notebook`(**根**,不是 notebook 子目录)。
+Obsidian → "Open folder as vault" → 选 `~/oc-brain-bus`(**根**,不是 notebook 子目录)。
 顶层会看到一个 `notebook/` 文件夹,笔记在它下面。Obsidian 的 `.obsidian/` 配置落在
 vault 根,被大脑仓 `.gitignore`(default-deny)自动忽略,不会污染备份。
 

@@ -26,7 +26,7 @@
 
 它是【全集】注册表:本地 + 远程项目都在。webui workspace 列表是【本地子集】
 (有 local_workdir 句柄、本机能 cd 进去的那些)。整个 projects/ 随 hermes-home
-版本控制、备份到 one-creator-notebook(私有)→ 中心化、可查、版本化、零隐私代价。
+版本控制、备份到 oc-brain-bus(私有)→ 中心化、可查、版本化、零隐私代价。
 
 依赖极薄(只 stdlib),离线可测:project.py 导入它做"目录→slug 反查",
 所以这里【不硬依赖 pyyaml】,用扁平 yaml 子集自解析(project.yaml 是平 k:v)。

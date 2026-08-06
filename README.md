@@ -4,7 +4,7 @@
 只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 **Brain MCP**(业务/身份/Context/投影入口)+
 **Hermes**(资源管理脑 + 本地 Task/DAG/Run 内核)+ **hermes-webui**(Kanban 原生工作面)+
 **CLIProxyAPI**(推理 router)+ **开源的手**(Claude Code 等)+ **联邦记忆**(`hermes-home` 原生 home,
-git 备份到 one-creator-notebook)缝起来。工作原则见 `CLAUDE.md`。
+git 备份到 oc-brain-bus)缝起来。工作原则见 `CLAUDE.md`。
 
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
 > [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/research/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/research/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md) · [嵌套:subagent vs profile](docs/nesting-subagent-vs-profile.md) · [角色能力与决策记录(落地约定)](docs/role-capability-and-decision-records.md) · [远程手桥:大脑驱动远程机(计划·已推迟)](docs/remote-hand-bridge.md)
@@ -160,7 +160,7 @@ notebook 编辑器(SilverBullet):打开 http://127.0.0.1:3000 ·
 
 知识中枢 `notebook` 的人用窗口。SilverBullet 把 notebook 当 **space**(`./notebook:/space`),
 **纯 md 文件就是唯一真身**——你在 http://127.0.0.1:3000 编辑、手经 `/notebook` 读写、大脑直读,**都是同一份**(真 single-source),
-改动随现有备份 cron 进 `one-creator-notebook`。设计与后续(多模态分层、Phase 2)见 [docs/notebook-architecture.md](docs/notebook-architecture.md)。
+改动随现有备份 cron 进 `oc-brain-bus`。设计与后续(多模态分层、Phase 2)见 [docs/notebook-architecture.md](docs/notebook-architecture.md)。
 
 - **localhost 默认免鉴权**;公网开放走**子域名** `notebook.enjoyapier.cloud`(SB 不支持子路径)+ 安全层(`SB_USER` + IP 白名单/mTLS),见 [docs/remote-access.md](docs/remote-access.md)。
 - SB 以宿主 `UID:GID` 运行以读写 notebook → 起栈前照常 `export UID=$(id -u) GID=$(id -g)`。
@@ -206,11 +206,11 @@ oc chat profile list    # 任意 hermes 子命令:profile / kanban / cron / doct
 
 **一次性设置:**
 
-1. **限权推送凭证**(不用你的主 SSH key):建一个 fine-grained PAT,Repository 只选 `one-creator-notebook`、
+1. **限权推送凭证**(不用你的主 SSH key):建一个 fine-grained PAT,Repository 只选 `oc-brain-bus`、
    **Contents: Read and write**;给该库开 **append-only**(禁 force-push/删除)。把 home 的 remote 切成它:
    ```bash
    git -C hermes-home remote set-url origin \
-     https://x-access-token:<PAT>@github.com/CarterShi01/one-creator-notebook.git
+     https://x-access-token:<PAT>@github.com/CarterShi01/oc-brain-bus.git
    ```
    (PAT 落在 `hermes-home/.git/config`,`.git` 不进备份;容器内 cron 推送要用。泄露了吊销重发即可。)
 2. **建 cron**:在 webui 跟大脑说一句即可 ——
@@ -296,7 +296,7 @@ one-creator/
     mcp/                     # ★手的 MCP 工具区★(按工具分目录,可替换);见 mcp/README.md
       README.md              # 功能区总览 + 注册法(写进 hermes-home/claude-code)
       playwright/            # OSS·浏览器自动化(microsoft/playwright-mcp,钉 digest;全 flag 配置→空占位)
-  hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → one-creator-notebook(默认 deny)
+  hermes-home/               # ★Hermes 原生 home★ 独立 git 仓库 → oc-brain-bus(默认 deny)
     config.yaml              # model→router · approvals.mode · terminal.cwd=/workspace(版本控制)
     SOUL.md                  # 大脑身份 + 路由(编码→claude-code skill)(版本控制)
     .env / .env.example      # env 消毒:.env gitignore · .env.example 版本控制

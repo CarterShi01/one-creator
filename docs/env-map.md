@@ -20,7 +20,7 @@ last_reconciled: "2026-07-03"
 | **`./hermes-home/profiles/<p>/.env`** | **该 profile** | per-profile 专属配置 | notebook-manager: `OBSIDIAN_VAULT_PATH`(dev/cto/qa 等为空占位) |
 | `./external/router/oauth-haiku-shim/.shim.env` | oauth-haiku-shim 服务(**已停用**) | 订阅 token | 见 `oauth-haiku-shim-caused-account-ban`,别启用 |
 
-> 注:`hermes-home/` 整个目录被根 `.gitignore` 排除,且是独立 git repo(随 `backup.sh` 进 one-creator-notebook)。
+> 注:`hermes-home/` 整个目录被根 `.gitignore` 排除,且是独立 git repo(随 `backup.sh` 进 oc-brain-bus)。
 > 所以 `hermes-home/.env` 不进 one-creator 仓,但有备份;`./.env` 仅本地。
 
 ## 非密钥(模板 / 别人项目的示例 —— 不用管)

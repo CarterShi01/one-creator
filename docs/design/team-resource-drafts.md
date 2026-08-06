@@ -2,15 +2,14 @@
 doc: design
 title: "Team resource drafts: 统一候选、审批、晋级"
 status: draft
-created: "2026-08-06"
-supersedes_partial:
-  - learning-lines
-related:
-  - team-suggestions
-  - learning-loop
-  - team-roster
-  - team-meta-model
+summary: "把 skill/命令/role/binding 等 team 资源变更收敛成统一的 draft → 审批 → 晋级队列;部分取代 learning-lines 的『人工确认后直入资源中心』"
+last_reconciled: "2026-08-06"
 ---
+
+> **关系**(2026-08-06 建):部分取代 [`learning-lines.md`](learning-lines.md) ——
+> 那一章的「`/learn` 人工确认后直入资源中心」被本章的 draft-first 队列收编。
+> 相邻章节:[`team-suggestions.md`](team-suggestions.md) · [`learning-loop.md`](learning-loop.md) ·
+> [`team-roster.md`](team-roster.md) · [`team-meta-model.md`](team-meta-model.md)。
 
 # Team Resource Drafts
 

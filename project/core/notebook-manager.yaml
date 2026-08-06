@@ -9,7 +9,7 @@ area: learning
 # 服务哪些目标(多对多可选,可跨领域;闭集 = goal/core/goals.yaml)。ADR 0073/0076。
 goals: [weekly-intake]
 description: >
-  个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/notebook-manager),物理住
+  个人知识库本体及其管理机制 —— 独立 repo(CarterShi01/oc-notebook-bus),物理住
   one-creator/notebook、容器内挂 /notebook,SilverBullet 承载,host cron
   notebook-backup.sh 双向同步。**与大脑记忆的分工**:hermes-home/memories 是有界精选的
   索引(每轮注入系统提示、有字数上限),这里是**无界的知识正文**——大脑只放指针,详情在这。

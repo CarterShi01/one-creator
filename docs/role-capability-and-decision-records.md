@@ -60,7 +60,7 @@ last_reconciled: "2026-07-03"
 
 ## 5. 决策与事件:ADR + Kanban,三层各归其位
 - **ADR**(`docs/adr/`,项目 repo):耐久"为什么+结论";按决策编号扁平;角色是 `Deciders:` 字段(不按角色分目录)。
-- **Kanban 卡 + 评论**:一次 event 的现场各角色意见;下手接卡 `kanban_show` 自动读到;持久在 `kanban.db`(备份到 one-creator-notebook,但二进制、不是项目 repo 里的可读线)。
+- **Kanban 卡 + 评论**:一次 event 的现场各角色意见;下手接卡 `kanban_show` 自动读到;持久在 `kanban.db`(备份到 oc-brain-bus,但二进制、不是项目 repo 里的可读线)。
 - **要"留在 git、串起一次全角色决议的可读线" = 主动把卡片结论蒸馏成一条 ADR**(项目 repo,markdown)。卡片评论回链 `ADR-NNNN`。
 
 **一次 event 的流:**

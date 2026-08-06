@@ -4,7 +4,6 @@ title: "学习这条线(大白话版):统一入口,多落点,一个能力资源�
 status: current
 canon_ref: learning-loop
 last_reconciled: "2026-07-04"
-next_arch: team-resource-drafts
 ---
 
 # 学习这条线 — 怎么用、学到哪、谁管

@@ -35,7 +35,7 @@ last_reconciled: "2026-07-26"
 
 ```text
         私域(唯一真相源)              中立 git bus                北京公网机 (oc-cockpit)
-  ┌───────────────────────────┐    (oc-cockpit-bus)      ┌──────────────────────────────┐
+  ┌───────────────────────────┐    (oc-work-bus)      ┌──────────────────────────────┐
   │ team/core/*.yaml   ← 不动 │                          │ ① 面板服务(快照,metadata)   │
   │ team/materialize   ← 不动 │ ──brain 分支───────▶     │ ② team 资源服务              │
   │                           │                          │    bundle + squad_get/set    │

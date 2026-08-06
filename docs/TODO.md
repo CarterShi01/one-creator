@@ -139,12 +139,12 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 
 ## 基础数据存储与灾备（未来）
 
-- **基础业务数据从 Git 文件迁到数据库 authority，并定时备份到 `oc-cockpit-bus`**:当前 Goal/Project/
+- **基础业务数据从 Git 文件迁到数据库 authority，并定时备份到 `oc-work-bus`**:当前 Goal/Project/
   WorkItem/Team/Infra 等基础业务数据仍有相当部分以 YAML/JSON/Git 文件充当运行真相；未来应先盘点边界，
   再迁为数据库唯一 authority（SQLite/Postgres 按并发、部署与恢复实测选型），不长期双写。代码、协议、
   migration 与设计文档仍留主仓 Git；人读文件至多是数据库生成的 export/seed，不再被运行时反向当真相。
   定时灾备使用数据库原生的一致性 snapshot/logical dump（不得直接复制 live SQLite/WAL），附 schema version、
-  manifest、checksum，压缩并在本地加密后推到私有 `oc-cockpit-bus` 的专用 backup 分支/路径；加密密钥留在
+  manifest、checksum，压缩并在本地加密后推到私有 `oc-work-bus` 的专用 backup 分支/路径；加密密钥留在
   Git 外，访问继续使用 repo-scoped deploy key。bus 在这里**只是一份离线备份介质**，不得恢复为 Cockpit
   在线读写主路、陈数据 fallback 或第二 authority。必须同时定义有界保留策略（日/周/月轮转与体积上限）、
   备份失败告警、定期 restore drill，以及恢复后 schema/行数/checksum/关键查询验收；Git 对大二进制与高频

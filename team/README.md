@@ -85,4 +85,4 @@ bash team/materialize/views/gen-team.sh
 
 ## 迁移新机
 `git clone` → `git submodule update --init team/reference/*` → `materialize/install/install-team.sh` → 能力齐活;
-记忆/sessions 从 0 或从 one-creator-notebook 备份恢复。**能力(team/,可复现)与记忆(notebook,累积态)解耦、各自一个 git 仓。**
+记忆/sessions 从 0 或从 oc-brain-bus 备份恢复。**能力(team/,可复现)与记忆(notebook,累积态)解耦、各自一个 git 仓。**

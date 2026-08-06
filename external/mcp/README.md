@@ -94,7 +94,7 @@ docker compose exec hermes-agent claude mcp list
 }
 ```
 
-> 注册项随 hermes-home 的 git 备份到 one-creator-notebook,换机重放即可,不必重配。
+> 注册项随 hermes-home 的 git 备份到 oc-brain-bus,换机重放即可,不必重配。
 
 ## 换壳 / 加工具
 

@@ -39,7 +39,7 @@ import ingress  # noqa: E402
 BRANCH = "cockpit"
 RELPATH = os.path.join("cockpit", "pending.json")
 STATE = os.path.join(_repo.HERE, ".state", "applied.json")
-DEFAULT_BUS = os.path.join(os.path.dirname(_repo.REPO), "oc-cockpit-bus")
+DEFAULT_BUS = os.path.join(os.path.dirname(_repo.REPO), "oc-work-bus")
 
 
 def _git(bus, *args, check=True):

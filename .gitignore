@@ -1,10 +1,10 @@
 # Upstream open-source checkouts — pinned by commit in README, re-cloned not vendored.
 /vendor/
 
-# hermes-home/ is Hermes' real home + its OWN git repo (auto-committed → one-creator-notebook).
+# hermes-home/ is Hermes' real home + its OWN git repo (auto-committed → oc-brain-bus).
 /hermes-home/
 
-# notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/notebook-manager). Managed by the notebook-manager profile; exposed to hands at container /notebook.
+# notebook/ is the personal knowledge project + its OWN git repo (CarterShi01/oc-notebook-bus). Managed by the notebook-manager profile; exposed to hands at container /notebook.
 /notebook/
 
 # founder-ambient: both ambient.md (template) AND ambient.local.md (real record) are tracked —

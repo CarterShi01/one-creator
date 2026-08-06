@@ -202,7 +202,7 @@ one-creator/dumper/
 
 bus 是**私有**仓库,故两台机都必须持有访问凭据。**怎么发这把钥匙是安全关键**:
 
-- **必须用 repo 级 deploy key(只对 `oc-cockpit-bus`),严禁用账号级 SSH key。**
+- **必须用 repo 级 deploy key(只对 `oc-work-bus`),严禁用账号级 SSH key。**
   北京那台是公网机;一旦被攻陷,账号级 key = `CarterShi01` 名下**所有**仓库失守,
   **包括 one-creator 这个私域脑本体**。deploy key 把爆炸半径锁死在 bus 一个仓库内。
 - **北京机的 deploy key 需要写权限**(要写 `cockpit` 分支)。可接受:它能写的只是**意图**,

@@ -76,7 +76,7 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `cross-domain-audit` | mechanism | brain |  | brain-mcp/gate/audit.py | 确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点 |
-| `hermes-home` | mechanism | brain-memory | ★ | hermes-home | git clone one-creator-notebook 恢复(记忆/skill/profile/cron) |
+| `hermes-home` | mechanism | brain-memory | ★ | hermes-home | git clone oc-brain-bus 恢复(记忆/skill/profile/cron) |
 | `kanban-db` | mechanism | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
 | `lark-credentials` | account | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 hermes-home/.env |
 | `model-provider-quota` | account | router |  | — | TODO(创始人补充) |

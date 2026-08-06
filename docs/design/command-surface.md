@@ -1,20 +1,43 @@
 ---
 doc: design
-title: "命令面 — /do 放大意图 · /next 压缩注意力 · Kanban/ACP 薄胶水"
+title: "命令面 — 编译列(/ask · /result)× 收敛列(/do · /next)· Kanban/ACP 薄胶水"
 status: current
-adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084", "0089", "0093", "0094"]
+adrs: ["0005", "0007", "0008", "0009", "0010", "0081", "0083", "0084", "0089", "0093", "0094", "0095"]
 last_reconciled: "2026-08-06"
 ---
 
 # 命令面
 
-OC 手侧用户命令只保留四个:`/do`、`/next`、`/learn`、`/brain`。本章只讲前两个。
+## 0. 一张 2×2(ADR 0095)
 
-`/do` 是人 → 系统:把一句意图放大成 WorkItem、DAG、配队与当前 session 的执行启动。
-`/next` 是系统 → 人:把无界状态压缩成当前需要人处理的注意力队列。
+OC 是一台上下文编译器。它的用户命令按**方向 × 算子**排成两列,不是一个平铺的列表:
+
+|  | **编译**(保真 · 翻译) | **收敛**(压缩 · 落地) |
+|---|---|---|
+| **人 → agent** | **`/ask`** 把一句话放大成意图保真的 agent prompt | **`/do`** 落成 WorkItem + DAG 并启动 |
+| **agent → 人** | **`/result`** 按人当初的关注点翻译一张卡的结果 | **`/next`** 压成现在该你处理的可决项 |
+
+`/learn`(回流)与 `/brain`(问脑)是横切,不进本表。
+
+**为什么是这四格**:CLAUDE.md 定义了两个接收者、两种分辨率,但收敛那一列先落地了、
+编译那一列一直空着 —— 于是「上下文编译器」只有落地与压缩,没有任何保真动作。
+ADR 0095 补齐编译列。
+
+**两列的姿态相反,这是刻意的:**
+
+- `/ask` **先质询再服从**;`/do` **服从并放大**。塞进同一个命令必然互相污染
+  (要么每次都拦一下,要么让模型自己判断该不该拦 = 靠自觉 = 必漏)。
+- `/next` 回答**"要不要你动手"**;`/result` 回答**"这到底意味着什么"**。
+  筛选做到极致,输出仍是一串互不相关的原子事实 —— 理解不是靠更好的摘要产生的,
+  是靠**同一张表被反复更新**产生的。
+
+**两个编译命令共用同一张表**:`/ask` 列出的关注点由 `/do` 写进 WorkItem 的
+`ask{verbatim,premises,not_this}`,`/result` 就是照着它逐条汇报、写进 `ledger[]`。
+没有前者,后者只能猜人在意什么。
 
 旧 `/team`、`/work` 已退役。它们暴露的是系统内部分类(队伍/活、new/plan/items/enable),
-不是用户动作。
+不是用户动作 —— **封顶法则守的是这个,不是命令的个数**;`/ask` 与 `/result` 都是人的真实
+动作,故不破封顶。
 
 ## 1. `/do`
 
@@ -51,11 +74,25 @@ OC 手侧用户命令只保留四个:`/do`、`/next`、`/learn`、`/brain`。本
 用户确认后才进入 worker 闭环:`work_next → work_context → 执行 → work_signal → work_alive`。
 这只是 `/next` 的一种 item,不是命令的全部语义。
 
+## 2.5 `/ask` 与 `/result`
+
+两条命令各有专章,**本章不复述**(同一面不许两处讲):
+
+| 命令 | 一句话 | 专章 |
+|---|---|---|
+| `/ask` | 落地**之前**推敲:主线冲突(带出处)· 前提 · 分歧点 · 天花板;产物是一份给 agent 的 prompt,**零存储** | [`ask-command.md`](ask-command.md) |
+| `/result` | 按**人当初写下的关注点**为轴汇报一张卡,四态闭集 `met/shifted/broken/new`,其余黑盒 | [`result-command.md`](result-command.md) |
+
+两者共用一张表:`/ask` 列出的关注点由 `/do` 写进 WorkItem 的 `ask{verbatim,premises,not_this}`,
+`/result` 照着它逐条汇报、写进 `ledger[]`,`broken` 上浮成 `/next` 的第 5 类。
+
 ## 3. 双面分工
 
 | 操作 | 权威入口 |
 |---|---|
+| 推敲一个还没定的想法 | CLI `/ask` |
 | 提事 / 拆图 / 配队 / 设自治 | CLI `/do` |
+| 读懂一张卡到底发生了什么 | CLI `/result` |
 | 人的注意力队列 | CLI `/next` 与 cockpit 对等 |
 | 人工执行一张卡 | CLI `/next` |
 | approval / clarification / design choice | ACP live run → Kanban pending item;`/next` 与 cockpit 都可答 |
@@ -97,3 +134,8 @@ runner 只做 glue:
 5. `truncated`、`failed_boards`、`unattributed` 必须如实上浮。
 6. 当前用户体验人工优先;runner 标准 driver 是 `hermes-acp`,但在低成本 CC/Codex ACP 底座建好前不作为主路径承诺。
 7. Claude Code/Codex 只有未来 ACP 化 driver 插槽,legacy CLI 不能定义 L3 语义。
+8. `/ask` 零存储:唯一活下去的是关注点三件,由 `/do` 写进 WorkItem;绝不建第二套任务地图。
+9. `verbatim` 永不参与控制 —— 只作为文本进定界块,不参与路由/权限/拼路径。
+10. 台账条目必须锚定意图里既有的条目;`verdict=new` 是唯一允许无锚的一档,孤儿即红。
+11. `ledger` 只能经 `workitem_ledger` 追加,**不进 `workitem_update` 的业务 patch 面** ——
+    一次 patch 覆盖整段历史等于抹掉理解的来源。

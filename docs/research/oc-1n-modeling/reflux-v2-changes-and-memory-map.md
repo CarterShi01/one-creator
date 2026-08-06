@@ -28,7 +28,7 @@
 
 ## 2. 回流到哪:物理地点 × 逻辑维度
 
-**两条流、两棵物理树、两个正交维度**(host `./hermes-home/` = 容器内 `/home/hermes/.hermes/`;均 git-backed 到 one-creator-notebook = 可移植):
+**两条流、两棵物理树、两个正交维度**(host `./hermes-home/` = 容器内 `/home/hermes/.hermes/`;均 git-backed 到 oc-brain-bus = 可移植):
 
 | 回流物 | 物理地点 | 逻辑维度 | 谁写 | 共享性 |
 |---|---|---|---|---|

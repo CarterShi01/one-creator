@@ -37,7 +37,7 @@ last_reconciled: "2026-07-04"
 
 ## 2. 脑侧:`hermes-home/projects/<slug>/`
 
-每个项目 = 一个目录,是脑侧关于这个项目的**中心记录(本地 + 远程全集)**,随 hermes-home 版本控制 → one-creator-notebook(私有)自动备份。
+每个项目 = 一个目录,是脑侧关于这个项目的**中心记录(本地 + 远程全集)**,随 hermes-home 版本控制 → oc-brain-bus(私有)自动备份。
 
 | 文件 | 内容 | 谁读 / 怎么读 |
 |---|---|---|
@@ -96,5 +96,5 @@ webui chat 的「项目下拉」按 profile **项目粒度 scope**,不是全员�
 ## 维护 / 证据
 - 加/改项目:编辑 `<slug>/project.yaml`(或经 brain-mcp)。
 - 同步 webui 项目视图(下拉):`python3 brain-mcp/registry/projects_sync.py`(= `materialize_views`,§7);`/team enable·disable` 自动触发(brain-mcp restart 后 live)。旧 `project-workspace-shared.sh` 已退役。
-- 备份:整个 `projects/` 随 hermes-home → one-creator-notebook。
+- 备份:整个 `projects/` 随 hermes-home → oc-brain-bus。
 - 代码:`hermes-home/projects/README.md`(操作 how-to)· `brain-mcp/registry/project.py`(slug 解析)· `brain-mcp/registry/projects_registry.py`(身份)· `brain-mcp/registry/projects_sync.py`(远程壳 + `materialize_views` 视图物化,§7)· `brain-mcp/intent/cockpit/squad_api.py`(squad 读写 + 视图触发)· `brain-mcp/tests/selftest_projects.py`(materialize scope 用例)。

@@ -29,7 +29,7 @@ last_reconciled: "2026-07-03"
 2. **shim**(就地替换,同 claude):锁定 `GH_CONFIG_DIR` 到固定共享路径,在登录/非登录 shell 都生效。
    - agent → `/home/hermes/.hermes/gh`,webui → `/home/hermeswebui/.hermes/gh`。两者是**同一个** host 目录 `hermes-home/gh/`(两个容器各自的挂载前缀)。
 3. **凭证**:`hermes-home/gh/hosts.yml` 装现有 PAT(账号 `CarterShi01`)。
-   - **deny-by-default 自动排除**,不进 one-creator-notebook 备份(同 `.credentials.json` 政策)。卷丢了照下面重建。
+   - **deny-by-default 自动排除**,不进 oc-brain-bus 备份(同 `.credentials.json` 政策)。卷丢了照下面重建。
 
 ## 重建凭证(卷丢了照此)
 
@@ -51,7 +51,7 @@ GH_CONFIG_DIR="$PWD/hermes-home/gh" gh auth status        # → CarterShi01
 
 # 容器侧(rebuild 后):shim 生效 + 解析到共享身份
 sudo docker compose exec hermes-agent gh auth status      # → CarterShi01
-sudo docker compose exec hermes-agent bash -lc 'type -a gh; gh repo view CarterShi01/one-creator-notebook'
+sudo docker compose exec hermes-agent bash -lc 'type -a gh; gh repo view CarterShi01/oc-brain-bus'
 ```
 
 ## 已知边界

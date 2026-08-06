@@ -3,7 +3,7 @@
 One-creator 是**超级个体的上下文操作系统**(一人公司只是它的一个场景):自己不造轮子、不具体执行,
 只在协议三角(AG-UI/MCP/A2A)上做一层薄 glue,把 Brain MCP(业务/身份/Context/投影入口)+
 Hermes(资源管理脑 + 本地 Task/DAG/Run 内核)+ hermes-webui(Kanban 原生工作面)+
-开源的手(Claude Code 等)+ 联邦记忆(`hermes-home`,git 备份到 one-creator-notebook)缝起来。
+开源的手(Claude Code 等)+ 联邦记忆(`hermes-home`,git 备份到 oc-brain-bus)缝起来。
 
 ## 使命
 One-Creator 是**超级个体的上下文操作系统**。

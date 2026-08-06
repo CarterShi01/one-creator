@@ -3,7 +3,7 @@
 # Notebook 知识中枢 — 设计记录
 
 > ⚠️ **部分已被 2026-06 迁移反转**:本文「notebook 不分仓、物理塞 `hermes-home/notebook`」的结论(见下方)
-> **已作废** —— notebook 已迁出成 one-creator 一级目录 + 独立 repo `CarterShi01/notebook-manager`,
+> **已作废** —— notebook 已迁出成 one-creator 一级目录 + 独立 repo `CarterShi01/oc-notebook-bus`,
 > 由 notebook-manager profile 维护。最新事实以 [`notebook-migration.md`](./notebook-migration.md) 为准。
 > 本文「壳/存储/分层(素材→蒸馏)/event-sourcing」其余部分仍有效。
 
@@ -77,7 +77,7 @@ knowledge hub / 逼近引擎仪表盘的最佳底座,MIT 开源,且**加第 4 �
 > 多模态不靠换工具,而靠**分层架构**——见 §3.8。落地用 glue-only 分阶段——见 §3.9。
 
 ### 3.3 仓库组织 ✅已定(你拍的)
-**notebook 不分仓,作为一级目录塞进现有 `one-creator-notebook` 仓**(物理即 `hermes-home/notebook/`)。
+**notebook 不分仓,作为一级目录塞进现有 `oc-brain-bus` 仓**(物理即 `hermes-home/notebook/`)。
 心智模型:**`hermes-home` ≈ 大脑 CPU 的内存,`notebook` ≈ 磁盘**——同一块物理存储(同一个仓),两种角色。
 
 > (讨论中曾提出"分独立第 4 仓"以彻底隔离索引/仓库;你权衡后选同仓 + RAM/磁盘分层,更简单。已采纳你的决定。)
@@ -87,7 +87,7 @@ knowledge hub / 逼近引擎仪表盘的最佳底座,MIT 开源,且**加第 4 �
 干净读写,**不必穿过 `/home/hermes/.hermes`**(那里有 `.env`/凭证/`sessions`/`kanban.db`)。
 挂顶层(非 `/workspace/notebook`)是为避免在宿主 `oc-hands-workspace` 造空挂载点。
 **于是「同仓免费备份」与「手干净访问」兼得**——这也是"物理挪到 oc-hands-workspace"做不到的
-(挪出去就脱离 one-creator-notebook 工作树,蹭不到现成备份 cron)。
+(挪出去就脱离 oc-brain-bus 工作树,蹭不到现成备份 cron)。
 
 ### 3.4 Project 目录 ✅已定
 `projects/` 是 **notebook 内部的一级目录**,不单独成仓、不脱离 notebook。理由:跨项目知识工程要求
@@ -198,7 +198,7 @@ plain-md 地基保证 **Phase 2 晚加和早加成本一样** → 现在不必�
 
 ## 4. 目录结构(✅已落地)
 
-物理位置:`hermes-home/notebook/`(= `one-creator-notebook` 仓内一级目录)。
+物理位置:`hermes-home/notebook/`(= `oc-brain-bus` 仓内一级目录)。
 
 ```
 notebook/
@@ -222,7 +222,7 @@ notebook/
 notebook 搭**现有的 hermes-home 备份顺风车**,无新增机制:
 
 1. **`hermes-home/.gitignore`** 是 default-deny;已加 allowlist `!/notebook/` → notebook 进入跟踪。
-2. **`hermes-home/scripts/backup.sh`** 用 `git add -A` → 自然带上 notebook,有改动则 commit + push 到 `one-creator-notebook`。
+2. **`hermes-home/scripts/backup.sh`** 用 `git add -A` → 自然带上 notebook,有改动则 commit + push 到 `oc-brain-bus`。
 3. **Hermes 原生 cron `hermes-home-backup`**(`*/10 * * * *`、`no_agent`、零 LLM)按时触发 backup.sh。
 
 → 你在 notebook 里的任何改动,**10 分钟内自动 commit + push**,与 RAM/磁盘同仓模型一致。

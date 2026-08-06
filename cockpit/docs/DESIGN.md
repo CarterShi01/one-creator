@@ -81,7 +81,7 @@ superseded_by: "PRODUCT-DESIGN.md + one-creator docs/design/workitem-execution.m
 **状态流必须先通**,因为它同时是意图流的 ack 载体——面板靠 `applied_intents` 把意图从"已提交"翻成"已应用"。
 两次跨域传输都由私域发起,公网零入站端口、零私域凭据。
 
-## 4. oc-cockpit-bus 的设计定义
+## 4. oc-work-bus 的设计定义
 
 > 操作契约(分支怎么推、字段怎么填)见 **bus 仓库自己的 `README.md`**;本节是**设计定义**——它是什么、为什么这么长。
 

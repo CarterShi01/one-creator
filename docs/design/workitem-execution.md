@@ -4,7 +4,7 @@ title: "WorkItem 与执行模型 — 业务 Context · Hermes Task DAG · Worker
 status: current
 summary: "WorkItem 是一次完整业务改变及其共享 Context/整体验收；本地 Task/DAG/Run 唯一 authority 是 Hermes Kanban，Workflow 只生成 Card DAG，Role/Profile 经 worker lane 落到不同 Hand/Engine，A2A 只在真实远端 Task authority 出现时经 agentgateway 按需接入"
 canon: workitem-execution
-adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089"]
+adrs: ["0081", "0010", "0019", "0044", "0061", "0080", "0084", "0089", "0095", "0096"]
 last_reconciled: "2026-08-04"
 ---
 
@@ -95,6 +95,51 @@ manifest 带 `planner_ref`，记录**这件活的执行图是哪个规划器拆�
 （原生 aux LLM 与 CC/Opus，见 [`execution-model.md`](execution-model.md) §规划者可插拔），
 没有它就分不出哪张图是谁拆的。
 
+### 2.4b 共享 Context 的地址与位置（ADR 0096）
+
+`context.root_ref` 现在是 **`work://<project>/<wi_id>-<slug>`**，指向**手侧**
+`~/.oc/work/<user>/<project>/…`，不再在项目 repo 里。存量 `repo://` 仍合法，106 件一件不迁。
+
+**ref 是身份，位置是状态** —— 这条是本节承重的一句：
+
+| 装什么 | 字段 | 会变吗 |
+|---|---|---|
+| 身份 | `context.root_ref` | ❌ 恒定 |
+| 产地 | `context.origin_hand_ref` | ❌ 建时定 |
+| 谁本地有 | `context.locations[]`（**复数**） | ✅ |
+| 推没推 / 钉在哪版 | `context.shared_at` + `context.shared_revision`（schema 强制成对） | ✅ |
+
+机器**不与 hand 一起存第二份** —— `hand://` 查 `infra/core/hands.yaml` 得出 `machine://`。
+**机器不进 ref**：一个单元从「只在本地」变成「已推送」是最常发生的状态迁移，
+地址里编了机器，这次迁移就会让所有引用失效。
+
+派生读：`sharing_required()`（要不要推，从 `execution_policy` × `hands.yaml` 算）与
+`staleness()`（推过的那份过没过期）。两者都进 `view()`，都不存储。
+
+### 2.5 `ask` 与 `ledger`：编译列的两个落点（ADR 0095）
+
+两个**可选**增量字段，老代码与存量记录忽略它们照跑（契约 `contractSha256` 不变，
+`validate_workitems.py --selftest` 里有一条专门证明这一点的绿例）。
+
+| 字段 | 谁写 | 是什么 |
+|---|---|---|
+| `ask{verbatim, premises, not_this}` | `/do` 落卡时（内容来自 `/ask`） | 人的**原话**（一字不改）、这件事成立所依赖的**前提**、验收的**反例** |
+| `ledger[]` | `/result`，经 `workitem_ledger` | 每张卡做完时对上述关注点的四态判定 `met/shifted/broken/new` |
+
+**为什么两者必须住在一起**：`ledger` 的每一条都用 `ref` 锚定 `ask` / `success_criteria` /
+`constraints` 里的既有条目（`success:<i>` / `constraint:<i>` / `premise:<i>` / `not_this:<i>`，
+或字面量 `new`）。**孤儿条目会被校验拒掉** —— 那正是这张台账要消灭的东西：
+一段讲 agent 干了什么、而不是讲人在意什么的摘要。
+
+**为什么 `ledger` 不在 `UPDATE_FIELDS`**：与 `planner_ref` 同一条判据。`update()` 收的是
+**业务可编辑**字段（范围/验收/策略），台账是**运行期报告**；让它走 patch 等于允许一次
+patch 覆盖整段历史，而"它是怎么一步步变坏的"正是人补上理解的那部分。
+它只能经 `append_ledger`（只追加）与 `ack_ledger`（只对 `broken` 生效）写。
+
+**派生读**：`concern_table()` 把四个来源展平成「关注点 × 最新判定」，
+`open_concerns()` 只回未 ack 的 `broken`（`/next` 第 5 类）。两者都**派生、不存储**，
+与 `execution()` / `context_state()` 同构 —— 表是视图，台账是真相。
+
 ## 3. Role、Hand、Engine 与 A2A 是正交轴
 
 | 轴 | 例子 | 语义 |
@@ -113,6 +158,10 @@ CC/Codex/remote MCP 都只是 worker lane。
 
 持久 Context 最小粒度是 Project × WorkItem：业务目标、成功判据、方案、关键约束、正式产物和接受
 证据在 WorkItem 目录积累。它面向多个 Task，不因某个 Role 或 Hand 更换而复制。
+
+**人的原话与关注点判定不落这个目录，落 manifest**（§2.5）。判据是「哪一份会被抄第二遍」：
+目录里的是**产物**（方案、报告、证据），manifest 里的是**锚**（原话、前提、反例、四态判定），
+而锚必须与 `success_criteria` 逐条对齐才能校验孤儿 —— 分两处存就必然漂。
 
 ### 4.2 Task brief
 
@@ -183,6 +232,10 @@ Role/Hand 和异常摘要。Hermes WebUI 展示和操作 Card、DAG、Run、reas
 - 本地 Task/DAG/Run 只有 Hermes 一份 authority。
 - WorkItem 只存 root Card ref，不回写成员 Task/Role/Hand 列表。
 - Context 最小持久粒度是 WorkItem；Card body 是执行快照。
+- 人的原话（`ask.verbatim`）永不参与控制，只作为文本进定界块。
+- `context.root_ref` 是身份、恒定；机器/手一律不进 ref，位置由 `locations`/`shared_at` 承载。
+- `shared_at` 与 `shared_revision` 必须成对 —— 缺后者，跨机陈旧就算不出来且不会报错。
+- 台账只追加、必须锚定；`ledger` 不进业务 patch 面。
 - Workflow 只生成 Hermes DAG，不持运行状态。
 - 跨 Role、跨 Engine、跨 A2A 是三根正交轴。
 - A2A 只在真实远端 authority 出现时经 agentgateway adapter 使用。

@@ -15,7 +15,7 @@ last_reconciled: "2026-07-03"
 
 ## 组成
 
-- **角色定义**(`hermes-home/profiles/notebook-manager/`,随 one-creator-notebook 备份):
+- **角色定义**(`hermes-home/profiles/notebook-manager/`,随 oc-brain-bus 备份):
   `SOUL.md`(身份/纪律)、`config.yaml`(model=tc-code 走路由不碰订阅 OAuth;`terminal.cwd=/notebook`;
   `approvals=manual`)、`profile.yaml`、`distribution.yaml`。
 - **专属 CC 配置**(`profiles/notebook-manager/claude-code/`):`.claude.json`(seed)+

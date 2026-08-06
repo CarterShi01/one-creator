@@ -97,3 +97,5 @@
 | [0092](0092-ocgo-pull-runner-first-party-cli-declarative-escalation.md) | ocgo runner —— 手侧 pull runner:第一方 CLI 驱动 · 声明式升级门 · 装是无条件的、开是两道合取 | ↩️ superseded | 2026-08-05 | founder, architect | → 0094 |
 | [0093](0093-command-surface-v2-do-next-two-faces.md) | 命令面 v2 —— `/do` × `/next` 取代 `/team` × `/work`;按方向切而非按域切;CLI 与座舱是一套设计 | 🟡 proposed | 2026-08-05 | founder, architect | 取代 0038 |
 | [0094](0094-runner-acp-first-kanban-glue.md) | Runner 改为 ACP-first —— Hermes 先行,Kanban 保持任务真相,/do 启动执行,/next 统一注意力队列 | 🟡 proposed | 2026-08-06 | founder, architect | 取代 0092 |
+| [0095](0095-context-compiler-ask-result-front-and-back-end.md) | 上下文编译器补齐编译列 —— /ask(人→agent 意图保真)与 /result(agent→人 理解翻译),关注点台账落 WorkItem | ✅ accepted | 2026-08-06 | founder, architect |  |
+| [0096](0096-work-context-out-of-project-repo-git-bus-and-derived-index.md) | 过程文件迁出项目 repo —— `work://` 手侧之家 · git 即总线 · 跨机推送判据可算 · 索引派生并钉住 manifest revision | ✅ accepted | 2026-08-06 | founder, architect |  |

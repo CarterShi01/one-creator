@@ -145,14 +145,14 @@ team-builder 在 chat 里直接改 yaml,不是可调用函数。ADR-0064 已明�
 
 ## 5. bundle 送达通道:bus 第三分支(2026-07-26 已定)
 
-ADR-0064 只是"建议"复用 `oc-cockpit-bus` 加第三条分支、未定;本文**确认采用**这个方案(而非私域主动
+ADR-0064 只是"建议"复用 `oc-work-bus` 加第三条分支、未定;本文**确认采用**这个方案(而非私域主动
 `rsync`/`scp` 到公网机的替代方案)——理由:心智模型与 `brain`/`cockpit` 两条已用分支统一,复用现成的
 deploy-key 凭据纪律,不必新开一条凭据管理线。
 
-**分支布局(建议名 `bundles`,最终名由落地时对齐 `oc-cockpit-bus` 一方确认)**:
+**分支布局(建议名 `bundles`,最终名由落地时对齐 `oc-work-bus` 一方确认)**:
 
 ```
-oc-cockpit-bus:
+oc-work-bus:
   master    人工,契约文档
   brain     私域推,公网拉 —— brain/latest.json(状态快照)
   cockpit   公网推,私域拉 —— cockpit/pending.json(操作意图)
@@ -163,7 +163,7 @@ oc-cockpit-bus:
 `dumper/dump_bundle.py` 推送前先比较本地 `manifest.version` 与 bus 上现有版本,相同则跳过——避免每轮
 CI/cron 无条件重传二进制并在远端堆悬挂对象(同 §2 的缓存判变逻辑,写侧的镜像)。
 
-**后续动作(不在本轮范围)**:`oc-cockpit-bus/README.md` 需要补一节描述 `bundles` 分支契约,待 `dumper/dump_bundle.py`
+**后续动作(不在本轮范围)**:`oc-work-bus/README.md` 需要补一节描述 `bundles` 分支契约,待 `dumper/dump_bundle.py`
 落地时一并提 PR 到该仓库。
 
 ## 6. 与 ADR-0066 / cross-domain-data-plane.md 的关系(避免未来读者混淆)

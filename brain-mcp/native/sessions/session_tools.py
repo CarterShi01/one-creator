@@ -20,7 +20,7 @@ panel 跑在**公网暴露机**上,设计上是无持久状态的 relay。§5.1 
 ## 落点刻意在 `memories/` 之外
 
 `hermes-home/.gitignore` 是 default-deny 且白名单了 `memories/` —— 落在那里等于把
-**未经审查的自由文本**推进外部 git 仓(one-creator-notebook)。§7.3 ③ 的隔离原则与
+**未经审查的自由文本**推进外部 git 仓(oc-brain-bus)。§7.3 ③ 的隔离原则与
 `notebook/inbox/` 同条:只有经过上浮门的结论才有资格进注入面/长期档。
 
 代价是它**不进备份**(与 `kanban.db` 同档,创始人 2026-07-03 已就那类接受)。

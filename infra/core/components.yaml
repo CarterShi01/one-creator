@@ -79,7 +79,7 @@ components:
     recovery: { how: "crontab 加行(ADR 0056)", data: "脚本随 repo" }
   # 删于 2026-07-28:`host-cron-bus-sync`(bus 双向同步,ADR 0062/0063)。
   # bus 已于 2026-07-26 完全退出(ADR 0072 §7),`dumper/cron.sh` 连同 `dump_bundle.py` 已删。
-  # 它的 check 是 `backup-age:../oc-cockpit-bus:0.5` —— 而 bus 仓早已停更,于是这条**永远是红的**。
+  # 它的 check 是 `backup-age:../oc-work-bus:0.5` —— 而 bus 仓早已停更,于是这条**永远是红的**。
   # 一个永远红、而且红得没有意义的指标,会训练人忽略所有红 —— 跟"假绿"是同一类病,
   # 方向相反。**假红更隐蔽,因为它看上去像是在尽职。**
   - name: nginx
@@ -268,7 +268,7 @@ components:
     declared_in: hermes-home
     critical: true
     doctor: { check: "backup-age:hermes-home:1" }
-    recovery: { how: "git clone one-creator-notebook 恢复(记忆/skill/profile/cron)", data: "git 备份 ✓" }
+    recovery: { how: "git clone oc-brain-bus 恢复(记忆/skill/profile/cron)", data: "git 备份 ✓" }
   - name: notebook
     layer: data-store
     area: knowledge

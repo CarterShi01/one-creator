@@ -385,7 +385,7 @@ SNAPSHOT_ENTRYPOINTS = ("dumper/dump.py", "dumper/snapshot.py", "/cockpit/snapsh
 
 ### 6.6 `infra/system.yaml`
 
-- `host-cron-bus-sync` 组件:`doctor: backup-age:../oc-cockpit-bus:0.5` ——
+- `host-cron-bus-sync` 组件:`doctor: backup-age:../oc-work-bus:0.5` ——
   **它现在就是红的**(bus 最后提交 2 天前),而且会永远红。**顺手删掉这个组件。**
   > 永远红且红得没意义的指标,会训练你忽略所有红。与"假绿"是同一类病,方向相反。
 - 任何 `declared_in: dumper/...` 的组件,路径同步更新。
@@ -506,7 +506,7 @@ flowchart TB
 3. **不动 `oc-cockpit`**。那边只有注释里的路径过期,记待办。
 4. **不改任何 ADR**。不可变历史;迁移 ADR 里放映射表。
 5. **不改 `TARGETS` 闭集 / 白名单字段范围**。本次是**纯搬迁**,契约一个字不动。
-6. **不删 `oc-cockpit-bus` 远端仓**。那是独立决定,与本次无关
+6. **不删 `oc-work-bus` 远端仓**。那是独立决定,与本次无关
    (删远端不可逆,而留一个死仓成本几乎为零)。
 
 ---

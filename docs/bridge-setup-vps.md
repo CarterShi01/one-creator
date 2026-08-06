@@ -19,7 +19,7 @@ last_reconciled: "2026-07-03"
 ## ① 现状:MCP 是怎么注册给「手」的(已勘明)
 
 **注册不在 Hermes/大脑 config,而在「手」(Claude Code)的配置里**:
-- 文件:**`hermes-home/claude-code/.claude.json`** 的 `mcpServers`(= `CLAUDE_CONFIG_DIR`;随 hermes-home git 备份到 one-creator-notebook,换机重放)。
+- 文件:**`hermes-home/claude-code/.claude.json`** 的 `mcpServers`(= `CLAUDE_CONFIG_DIR`;随 hermes-home git 备份到 oc-brain-bus,换机重放)。
 - 现有条目(HTTP MCP 的标准格式):
   ```json
   "mcpServers": {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# notebook-backup.sh — 同步 one-creator/notebook ↔ CarterShi01/notebook-manager(host 侧,SSH)。
+# notebook-backup.sh — 同步 one-creator/notebook ↔ CarterShi01/oc-notebook-bus(host 侧,SSH)。
 #
 # notebook 已从 hermes-home 迁出,成为独立项目 repo,不再搭 hermes-home 备份车 → 自己同步。
 # 三方工作副本:此服务器(host,机器写:notion-import / 未来 wiki-fold)+ Mac Obsidian(人写),

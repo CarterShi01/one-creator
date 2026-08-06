@@ -3,7 +3,7 @@
 # notebook 迁移记录:hermes-home/notebook → one-creator/notebook(独立 repo)
 
 > 2026-06-08 决议:把 notebook 从大脑私人 home(`hermes-home/notebook`)迁出,成为 one-creator 的
-> **一级目录 + 独立项目 repo**(`CarterShi01/notebook-manager`),由 notebook-manager profile 维护。
+> **一级目录 + 独立项目 repo**(`CarterShi01/oc-notebook-bus`),由 notebook-manager profile 维护。
 
 ## 为什么
 
@@ -18,7 +18,7 @@
 | 项 | 之前 | 之后 |
 |---|---|---|
 | 物理位置 | `hermes-home/notebook/` | `one-creator/notebook/`(`.gitignore` 加 `/notebook/`) |
-| repo | 随 hermes-home → one-creator-notebook | **独立** `CarterShi01/notebook-manager`(SSH) |
+| repo | 随 hermes-home → oc-brain-bus | **独立** `CarterShi01/oc-notebook-bus`(SSH) |
 | 容器挂载 | `./hermes-home/notebook:/notebook` | `./notebook:/notebook`(**`/notebook` 不变** → 手/SilverBullet/profile cwd 无感) |
 | sync | 搭 hermes-home backup cron | **自有** `scripts/notebook-backup.sh`(host SSH;commit→pull rebase→push) |
 | 脚本 | 指 `$HERMES_HOME/notebook` | `notebook-fold.sh` 用 `${NOTEBOOK_DIR:-/notebook}`;`notebook-fold-now.sh`/`notion-import.py` 指 `one-creator/notebook` |
