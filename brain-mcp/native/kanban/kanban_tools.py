@@ -10,6 +10,7 @@ it reads/writes the kanban SQLite, it NEVER calls a model. Reasoning stays in
 interactive CC (② flat Max) or, later, Hermes-on-LKEAP "think" tools (① cheap).
 **This module must never invoke `claude -p` (③).**
 """
+import contextlib
 import json
 import os
 import sys
@@ -23,6 +24,34 @@ def _open(board=None, db_path=None):
     """Open a kanban connection that auto-closes. db_path overrides board (tests)."""
     p = kb.Path(db_path) if db_path else None
     return kb.connect_closing(p, board=board)
+
+
+def open_connection(board=None, db_path=None):
+    """公开的连接把手(ADR 0097 W5)。**唯一目的**是让一次快照构建能在同一块板上
+    跨多个 kanban_tools 调用**复用一条连接**——上游 `connect()` 的整库完整性探针
+    每进程每路径只跑一次(`_INITIALIZED_PATHS` 缓存),之后重连本已很轻
+    (实测热连接 0.79ms),但 500 块板 × 多次重连仍然乘得起来。
+
+    与 `_open()` 是**同一件东西**,只是给调用方(适配器)一个不必碰 `hermes_native`/`kb`
+    的公开入口 —— ADR 0033 的纪律是"kanban_db 只经 hermes_native 一处 import",
+    不是"调用方不能拿到一条连接",两者不冲突。
+    """
+    return _open(board, db_path)
+
+
+@contextlib.contextmanager
+def _open_or_reuse(board, db_path, conn):
+    """`conn` 给了就直接用(不接管生命周期,调用方负责关);没给就照旧开一条自己的。
+
+    这是本文件里**所有** `conn=` 可选参数的统一实现 —— 默认行为
+    (`conn=None` 时)与改造前逐字节相同,这条是 W5"连接复用不改变任何既有调用方"
+    这句话的唯一落点。
+    """
+    if conn is not None:
+        yield conn
+    else:
+        with _open(board, db_path) as owned:
+            yield owned
 
 
 def _label(board, db_path):
@@ -66,13 +95,41 @@ def list_ready(board=None, assignee=None, limit=20, db_path=None):
         return {"board": _label(board, db_path), "ready": [_brief(t) for t in tasks]}
 
 
-def list_cards(status=None, board=None, assignee=None, limit=50, db_path=None):
+def list_cards(status=None, board=None, assignee=None, limit=50, db_path=None, conn=None):
     """List cards by STATUS (None=all): ready / blocked / running / done / triage / …
-    The general queue view — lets CC see blocked / in-progress cards, not just ready."""
-    with _open(board, db_path) as conn:
-        tasks = kb.list_tasks(conn, status=status, assignee=assignee, limit=limit)
+    The general queue view — lets CC see blocked / in-progress cards, not just ready.
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接,不是每次都自己开关。"""
+    with _open_or_reuse(board, db_path, conn) as c:
+        tasks = kb.list_tasks(c, status=status, assignee=assignee, limit=limit)
         return {"board": _label(board, db_path), "status": status or "all",
                 "count": len(tasks), "cards": [_brief(t) for t in tasks]}
+
+
+def list_cards_by_status(board=None, db_path=None, conn=None, per_status=200,
+                         statuses=("triage", "todo", "ready", "running", "blocked", "done")):
+    """一次连接、一次 `list_tasks` 全量拉取,Python 侧按 status 分桶(ADR 0097 W5)。
+
+    替代"每个 status 各开一条连接各查一次"(六列看板此前的做法)。**为什么这样
+    是安全的而不是偷懒**:ADR 0087 之后一个 WorkItem 一块板,一块板的卡天生就少
+    (实测生产数据 129 板均分约 9.5 张/板)—— 不设 status 过滤的全量拉取,
+    比六次分别过滤、每次各开一条连接便宜得多。这不是"假设小",是这条板粒度的
+    architectural 不变式决定的。
+
+    每个桶仍按 `per_status` 截断(`+1` 判断是否被截断,与旧 `per_column+1` 的
+    约定一致)——防守式上限保留,只是不再是取数的瓶颈。
+    """
+    with _open_or_reuse(board, db_path, conn) as c:
+        tasks = kb.list_tasks(c, limit=None)   # 板小,不设上限;截断在下面按桶做
+    buckets = {status: [] for status in statuses}
+    for task in tasks:
+        bucket = buckets.get(task.status)
+        if bucket is not None:
+            bucket.append(task)
+    cap = max(1, int(per_status))
+    return {"board": _label(board, db_path),
+            "columns": {status: [_brief(t) for t in rows[:cap]] for status, rows in buckets.items()},
+            "truncated": {status: len(rows) > cap for status, rows in buckets.items()}}
 
 
 def boards():
@@ -193,14 +250,16 @@ def comments_since(since, board=None, db_path=None, limit=500):
              "body": row["body"], "created_at": row["created_at"]} for row in rows]
 
 
-def comments_of(task_id, board=None, db_path=None, limit=500):
+def comments_of(task_id, board=None, db_path=None, limit=500, conn=None):
     """One card's comments, oldest-first。
 
     待人项(HITL)的 pending↔resolved 关联要按**单张卡**读全量评论,
     `comments_since` 那条按时间水位的路读不了(答复可能远早于本次水位)。
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接。
     """
-    with _open(board, db_path) as conn:
-        rows = conn.execute(
+    with _open_or_reuse(board, db_path, conn) as c:
+        rows = c.execute(
             "SELECT id, task_id, author, body, created_at FROM task_comments "
             "WHERE task_id = ? ORDER BY created_at ASC, id ASC LIMIT ?",
             (str(task_id), int(limit)),
@@ -459,16 +518,18 @@ def find_by_created_by(created_by, board=None, db_path=None, include_archived=Tr
             "count": len(cards), "cards": cards}
 
 
-def card_observation(task_id, board=None, db_path=None):
-    """Read one HermesCard plus its latest native event cursor."""
-    with _open(board, db_path) as conn:
-        row = conn.execute(
+def card_observation(task_id, board=None, db_path=None, conn=None):
+    """Read one HermesCard plus its latest native event cursor.
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接。"""
+    with _open_or_reuse(board, db_path, conn) as c:
+        row = c.execute(
             "SELECT id,title,body,assignee,status,priority,created_by,current_run_id,result "
             "FROM tasks WHERE id=?", (task_id,)
         ).fetchone()
         if row is None:
             return {"error": f"unknown task {task_id}"}
-        event = conn.execute(
+        event = c.execute(
             "SELECT id,kind,created_at,run_id FROM task_events "
             "WHERE task_id=? ORDER BY id DESC LIMIT 1", (task_id,)
         ).fetchone()
@@ -580,14 +641,19 @@ def instantiate_template_graph(root_id, children, workflow_template_id, root_ass
                 "tasks": dict(zip(step_keys, child_ids))}
 
 
-def subgraph(root_id, board=None, db_path=None, limit=1000):
-    """Read the bounded dependency closure that flows into a WorkItem root Card."""
+def subgraph(root_id, board=None, db_path=None, limit=1000, conn=None):
+    """Read the bounded dependency closure that flows into a WorkItem root Card.
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接。
+
+    ★ 只查 2 次,不是 3 次:CTE 的**基例**就是 `SELECT id,0 FROM tasks WHERE id=?`——
+    `root_id` 不存在时基例本身产 0 行,整条 CTE 与后面的 JOIN 跟着产 0 行。
+    "root 存不存在"因此**不需要单独一次查询**,`rows` 是否为空就是那个答案 ——
+    与改造前"先查一次 SELECT id FROM tasks WHERE id=? 判存在"逻辑等价,只是省了那一趟。
+    """
     maximum = max(1, min(int(limit), 5000))
-    with _open(board, db_path) as conn:
-        root = conn.execute("SELECT id FROM tasks WHERE id=?", (root_id,)).fetchone()
-        if root is None:
-            return {"error": f"unknown task {root_id}"}
-        rows = conn.execute(
+    with _open_or_reuse(board, db_path, conn) as c:
+        rows = c.execute(
             "WITH RECURSIVE graph(id,depth) AS ("
             " SELECT id,0 FROM tasks WHERE id=?"
             " UNION"
@@ -597,6 +663,8 @@ def subgraph(root_id, board=None, db_path=None, limit=1000):
             "ORDER BY depth,t.created_at,t.id LIMIT ?",
             (root_id, maximum + 1),
         ).fetchall()
+        if not rows:
+            return {"error": f"unknown task {root_id}"}
         truncated = len(rows) > maximum
         rows = rows[:maximum]
         ids = [row["id"] for row in rows]
@@ -604,7 +672,7 @@ def subgraph(root_id, board=None, db_path=None, limit=1000):
         if ids:
             marks = ",".join("?" for _ in ids)
             links = [{"parent_id": row["parent_id"], "child_id": row["child_id"]}
-                     for row in conn.execute(
+                     for row in c.execute(
                          f"SELECT parent_id,child_id FROM task_links "
                          f"WHERE parent_id IN ({marks}) AND child_id IN ({marks}) "
                          "ORDER BY parent_id,child_id", (*ids, *ids)).fetchall()]
@@ -621,17 +689,20 @@ def subgraph(root_id, board=None, db_path=None, limit=1000):
     }
 
 
-def graph_roots(board=None, db_path=None, limit=50):
+def graph_roots(board=None, db_path=None, limit=50, conn=None):
     """List the sink Cards of a board — the natural roots of execution graphs (ADR 0083).
 
     Edges are `task_links(parent_id, child_id)` meaning *child depends on parent*, so a card
     that is never a `parent_id` is a sink: nothing waits on it. Those are the cards a
     `subgraph()` should be rooted at. Isolated cards (no edges at all) are **excluded** —
     a one-node graph is a card, not a graph, and drawing it wastes the reader's attention.
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接 —— 典型用法是紧跟着按同一块板
+    对每个 root 调 `subgraph(..., conn=同一条)`,一块板一条连接跑完整个 graphs() 扇出。
     """
     maximum = max(1, min(int(limit), 500))
-    with _open(board, db_path) as conn:
-        rows = conn.execute(
+    with _open_or_reuse(board, db_path, conn) as c:
+        rows = c.execute(
             "SELECT t.id FROM tasks t "
             "WHERE EXISTS (SELECT 1 FROM task_links l WHERE l.child_id=t.id) "
             "  AND NOT EXISTS (SELECT 1 FROM task_links l WHERE l.parent_id=t.id) "
@@ -838,7 +909,7 @@ def _skills_from_db(value):
     return []
 
 
-def active_runs(board=None, db_path=None, limit=500):
+def active_runs(board=None, db_path=None, limit=500, conn=None):
     """Cockpit 的**只读运行投影源**:活跃卡 + run 租约 + 依赖 + 最近真实事件。
 
     只读 Hermes 的 metadata 列,避免 `kb.list_tasks()` 为每块板/每个状态构造完整
@@ -864,8 +935,8 @@ def active_runs(board=None, db_path=None, limit=500):
             executor_by_role[role] = TEAM.role_executor(role)
         return executor_by_role[role]
 
-    with _open(board, db_path) as conn:
-        tasks = conn.execute(
+    with _open_or_reuse(board, db_path, conn) as c:
+        tasks = c.execute(
             "SELECT id, title, assignee, status, current_run_id, skills "
             "FROM tasks WHERE status IN (?,?,?) "
             "ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'ready' THEN 1 ELSE 2 END, "
@@ -879,17 +950,17 @@ def active_runs(board=None, db_path=None, limit=500):
         event_by_task = {}
         if task_ids:
             marks = ",".join("?" for _ in task_ids)
-            for row in conn.execute(
+            for row in c.execute(
                     f"SELECT parent_id, child_id FROM task_links "
                     f"WHERE child_id IN ({marks}) ORDER BY child_id, parent_id",
                     task_ids).fetchall():
                 parents_by_child.setdefault(row["child_id"], []).append(row["parent_id"])
-            for row in conn.execute(
+            for row in c.execute(
                     f"SELECT parent_id, child_id FROM task_links "
                     f"WHERE parent_id IN ({marks}) ORDER BY parent_id, child_id",
                     task_ids).fetchall():
                 children_by_parent.setdefault(row["parent_id"], []).append(row["child_id"])
-            for row in conn.execute(
+            for row in c.execute(
                     "SELECT e.id, e.task_id, e.kind, e.created_at FROM task_events e "
                     "JOIN (SELECT task_id, MAX(id) AS id FROM task_events "
                     f"WHERE task_id IN ({marks}) GROUP BY task_id) latest "
@@ -1008,10 +1079,12 @@ def read_signal(card, run_id, board=None, db_path=None):
     return None
 
 
-def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None):
-    """Board-wide OUTBOX read: 事件 id > since_id,oldest-first。外环 reconcile 的消费游标。"""
-    with _open(board, db_path) as conn:
-        rows = conn.execute(
+def events_since(since_id=0, board=None, db_path=None, limit=500, kinds=None, conn=None):
+    """Board-wide OUTBOX read: 事件 id > since_id,oldest-first。外环 reconcile 的消费游标。
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接。"""
+    with _open_or_reuse(board, db_path, conn) as c:
+        rows = c.execute(
             "SELECT id, task_id, kind, payload, created_at FROM task_events "
             "WHERE id > ? ORDER BY id ASC LIMIT ?", (int(since_id), int(limit))
         ).fetchall()
@@ -1049,7 +1122,7 @@ def events_after(since, board=None, db_path=None, limit=500, kinds=None):
     return out
 
 
-def board_activity(board=None, db_path=None):
+def board_activity(board=None, db_path=None, conn=None):
     """一块板的**时间维度**摘要:最后一次动静 + 最老的未解 blocked。
 
     为什么需要它(ADR 0074 / brief B5 实施期发现):卡结构里**没有时间戳** ——
@@ -1063,14 +1136,16 @@ def board_activity(board=None, db_path=None):
 
     返回 `{"board", "last_move_at", "oldest_blocked_at", "event_count"}`;
     空板 → 时间字段为 None(**不是 0、不是今天**:没有事件 ≠ 刚刚动过)。
+
+    `conn`(可选,ADR 0097 W5):复用一条已开的连接。
     """
-    with _open(board, db_path) as conn:
-        row = conn.execute(
+    with _open_or_reuse(board, db_path, conn) as c:
+        row = c.execute(
             "SELECT MAX(created_at) AS last_move, COUNT(*) AS n FROM task_events"
         ).fetchone()
         # 最老的"仍处于 blocked 状态"的卡的 blocked 事件时间。
         # 关联当前状态是必须的:历史上被 block 过、后来放行了的卡不该算淤积。
-        oldest = conn.execute(
+        oldest = c.execute(
             "SELECT MIN(e.created_at) AS oldest FROM task_events e "
             "JOIN tasks t ON t.id = e.task_id "
             "WHERE e.kind = 'blocked' AND t.status = 'blocked'"

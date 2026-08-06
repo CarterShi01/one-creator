@@ -9,9 +9,9 @@ manifest 早就有备份 —— 业务层活着、执行层归零,机器一挂,�
 
 ## 只读,绝不碰 Hermes 的库(ADR 0033)
 
-`kanban_db` 全 OC **唯一**的 import 站点是 `hermes_native`(反腐层)。本模块与
+上游看板事务库全 OC **唯一**的 import 站点是 `hermes_native`(反腐层)。本模块与
 `native/kanban/kanban_tools.py` 走同一条路 —— `import hermes_native` →
-`hermes_native.kb()`,**从不** `from hermes_cli import kanban_db`,也**从不**对
+`hermes_native.kb()`,不绕开这道反腐层直接引用上游内部模块,也**从不**对
 `kb().connect_closing()` 拿到的连接执行任何 `INSERT/UPDATE/DELETE`。
 
 ## 导出粒度:语义等价,不是字节等价

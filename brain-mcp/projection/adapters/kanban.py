@@ -74,13 +74,18 @@ def boards(limit=200, board_list=None):
     K = _tools()
     out = {}
     for slug in scan_boards(board_list):
-        cards = {st: K.list_cards(status=st, board=slug, limit=limit)["cards"]
-                 for st in ("running", "blocked", "ready")}
-        act = K.board_activity(board=slug)
+        # ADR 0097 W5:一块板一条连接跑完 —— 改造前这里是 3 次 list_cards()
+        # (running/blocked/ready 各一次) + 1 次 board_activity(),每次各开各关一条连接;
+        # 现在一次 list_cards_by_status() 一条 SQL 拿全部状态,board_activity() 复用同一条连接。
+        with K.open_connection(board=slug) as conn:
+            grouped = K.list_cards_by_status(
+                board=slug, conn=conn, per_status=limit,
+                statuses=("running", "blocked", "ready"))["columns"]
+            act = K.board_activity(board=slug, conn=conn)
         out[slug] = {
-            "running": [c["id"] for c in cards["running"]],
-            "blocked": [c["id"] for c in cards["blocked"]],
-            "ready": [c["id"] for c in cards["ready"]],
+            "running": [c["id"] for c in grouped["running"]],
+            "blocked": [c["id"] for c in grouped["blocked"]],
+            "ready": [c["id"] for c in grouped["ready"]],
             "oldest_blocked_at": act.get("oldest_blocked_at"),
             "last_move_at": act.get("last_move_at"),
         }
@@ -134,17 +139,24 @@ def pending(board_list=None, limit=200):
     import work_api as WORK
     out = []
     for slug in scan_boards(board_list):
-        for card in K.list_cards(status="blocked", board=slug, limit=limit)["cards"]:
-            items, _resolved = PEND.parse(K.comments_of(card.get("id"), board=slug))
-            if not items:
-                continue
-            obs = K.card_observation(card.get("id"), board=slug)
-            live = (obs.get("card") or {}).get("current_run_id") if isinstance(obs, dict) else None
-            for item in items:
-                if WORK.is_stale_request(item, live):
+        # ADR 0097 W5:一块板一条连接 —— 每张 blocked 卡此前要各开两条连接
+        # (comments_of + card_observation),现在都复用扫这块板时开的那一条。
+        with K.open_connection(board=slug) as conn:
+            blocked_cards = K.list_cards(status="blocked", board=slug, limit=limit,
+                                         conn=conn)["cards"]
+            for card in blocked_cards:
+                items, _resolved = PEND.parse(
+                    K.comments_of(card.get("id"), board=slug, conn=conn))
+                if not items:
                     continue
-                out.append({**item, "board": slug, "card": card.get("id"),
-                            "card_title": card.get("title"), "assignee": card.get("assignee")})
+                obs = K.card_observation(card.get("id"), board=slug, conn=conn)
+                live = ((obs.get("card") or {}).get("current_run_id")
+                       if isinstance(obs, dict) else None)
+                for item in items:
+                    if WORK.is_stale_request(item, live):
+                        continue
+                    out.append({**item, "board": slug, "card": card.get("id"),
+                                "card_title": card.get("title"), "assignee": card.get("assignee")})
     return out
 
 
@@ -163,24 +175,38 @@ _COLUMNS = ("triage", "todo", "ready", "running", "blocked", "done")
 def board_columns(board=None, per_column=200, since_event_id=0, event_limit=50):
     """一块板的六列 + 事件游标(ADR 0083 看板面)。
 
+    ⚠️ `event_limit` 参数保留但**不生效**(与改造前逐字节相同 —— 那时它经
+    `board_digest(limit=event_limit)` 传下去,而 `board_digest` 内部只拿这个 `limit`
+    去查 running/ready/blocked 三栏,`events_since` 永远是硬编码 `limit=200`;
+    这个函数从没消费过 digest 的那三栏,所以 `event_limit` 从一开始就是死参数。
+    这里如实保留同一个死参数,不假装修好一个从未生效过的东西)。
+
     为什么不用 `board_digest()`:它只给 running/ready/blocked 三栏(它是给大脑每轮
     注入用的摘要,不是给人看的板)。人要看的板必须**六列齐全** —— 少了 triage/todo,
-    「还没被分诊」和「已就绪」就分不开了。故这里按列 `list_cards()` 取。
+    「还没被分诊」和「已就绪」就分不开了。
 
     ⚠️ 多取一条(`per_column + 1`)只为判断"是否被截断",出境时由 egress 砍回 per_column。
     看板最容易骗人的方式就是只显示前 N 张却让人以为是全部。
+
+    ADR 0097 W5:改造前这里是 6 次 `list_cards()` + 1 次 `board_digest()`
+    (后者内部**又**是 3 次 list_cards + 1 次 events_since)—— 十次连接,而
+    `board_digest()` 的 running/ready/blocked 三栏从未被这个函数用过(下面只取了
+    它的 `board`/`cursor`/`recent_events`),那三次是纯浪费。现在一块板一条连接:
+    一次 `list_cards_by_status()` 拿六列,一次 `events_since()` 直接拿游标 —— 2 次查询。
     """
     K = _tools()
-    columns = {}
-    for status in _COLUMNS:
-        got = K.list_cards(status=status, board=board, limit=per_column + 1)
-        columns[status] = list((got or {}).get("cards") or [])
-    digest = K.board_digest(board=board, since_event_id=since_event_id, limit=event_limit)
+    with K.open_connection(board=board) as conn:
+        batch = K.list_cards_by_status(
+            board=board, conn=conn, per_status=per_column, statuses=_COLUMNS)
+        evs = K.events_since(
+            since_event_id, board=board, limit=200, conn=conn,
+            kinds={"completed", "discovery", "blocked", "fail"})
+    cursor = max([e["id"] for e in evs], default=since_event_id)
     return {
-        "board": (digest or {}).get("board"),
-        "cursor": (digest or {}).get("cursor") or 0,
-        "columns": columns,
-        "recent_events": (digest or {}).get("recent_events") or [],
+        "board": batch["board"],
+        "cursor": cursor,
+        "columns": batch["columns"],
+        "recent_events": evs,
     }
 
 
@@ -222,8 +248,13 @@ def graphs(max_graphs=200, roots_per_board=20, node_limit=500, board_list=None):
     for slug in scan_boards(board_list):
         if len(out) >= max_graphs:
             break
-        for root_id in (K.graph_roots(board=slug, limit=roots_per_board).get("roots") or []):
-            if len(out) >= max_graphs:
-                break
-            out.append(K.subgraph(root_id, board=slug, limit=node_limit))
+        # ADR 0097 W5:一块板一条连接 —— graph_roots() + 该板每个 root 的 subgraph()
+        # 改造前各开各的;现在共享同一条(仍然是"一块板一个 sink 列表 + N 次子图查询",
+        # 只是省掉 N+1 次连接开销,查询次数本身没变——sink 枚举与子图遍历天然是两类查询)。
+        with K.open_connection(board=slug) as conn:
+            roots = K.graph_roots(board=slug, limit=roots_per_board, conn=conn).get("roots") or []
+            for root_id in roots:
+                if len(out) >= max_graphs:
+                    break
+                out.append(K.subgraph(root_id, board=slug, limit=node_limit, conn=conn))
     return out
