@@ -206,9 +206,25 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   在线读写主路、陈数据 fallback 或第二 authority。必须同时定义有界保留策略（日/周/月轮转与体积上限）、
   备份失败告警、定期 restore drill，以及恢复后 schema/行数/checksum/关键查询验收；Git 对大二进制与高频
   备份不合适，设计阶段需用真实数据量验证，超阈值时由对象存储承载 payload、bus 只存加密 manifest/ref。
-  状态:📌 已记·待设计 · 归属:architect/infra-manager/dev · 堵点:数据域盘点、DB 选型、敏感度分级、
-  RPO/RTO、保留周期与真实体积均未冻结 · 下一步:写 ADR/brief → 列出现有文件 authority 与迁移顺序 →
-  做“一域数据库化 + backup → 空库 restore”狗粮试点，再决定是否吸收现有 `kanban.db` 无备份项。
+  状态:✅ **设计已冻结(2026-08-06)** —— 见 [ADR 0097](adr/0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md) ·
+  [设计](design/runtime-storage-plane.md) · [执行路径](briefs/runtime-storage-migration-plan.md) ·
+  [摸排实测](briefs/storage-and-concurrency-recon-and-plan.md)。
+  已冻结的:数据域盘点(运行期四实体进 DB;声明期与 `memories/` 留文件)· DB 选型(SQLite,
+  每家一个 `<home>/oc.db`)· 迁移顺序(W0-W7,WorkItem 最先)· 一次性切换不双写(依据:
+  导出格式与今天布局同构 = 天然回滚路径)· 备份介质**改为复用既有 hermes-home→`oc-brain-bus`**
+  (不新建 `oc-cockpit-bus` 加密通道 —— 那一条本条目原设想,但 WorkItem YAML 今天本就在那里,
+  另起一套是重复建设)· `kanban.db` 无备份项**已吸收**(W4 只读导出)。
+  ⚠️ 本条原文要求的「不得直接复制 live SQLite/WAL」**被遵守**:导出的是每实体文本,不是 .db。
+  · 归属:architect/dev · 下一步:执行 W0。
+
+- **上条留下的四个未冻结项**(不阻塞 W0-W7,但上线前要有答案):
+  ① **保留策略**:导出文本随 git 历史无界增长,没有轮转/体积上限;
+  ② **备份失败告警**:`backup.sh` push 失败今天只打一行 stdout,ADR 0056 心跳只看 commit 年龄,
+     看不见"导出漏了"——`oc_export sweep` 的脏行数应接进心跳;
+  ③ **restore drill 周期**:ADR 0097 要求上线做一次回滚演练,但没定**定期**演练;
+  ④ **敏感度分级**:W4 的 Card 导出会把卡评论/事件正文**首次**推进 GitHub 私有仓
+     (今天只有 manifest 在那里)。需确认卡正文的敏感度是否可接受,或导出时做字段裁剪。
+  状态:📌 已记 · 归属:architect/infra-manager · 下一步:④ 在 W4 前定,①②③ 在 W7 前定。
 
 ---
 

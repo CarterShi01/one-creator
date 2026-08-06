@@ -6,14 +6,17 @@
 #   这是全设计里唯一在 Hermes/OC 调度体系之外的件,刻意为之。
 #
 # 三个年龄检查(超限 → 飞书告警,经 lark_notify.py,零 token):
-#   ① hermes-home 最新备份 commit > 1h    → 原生 cron 调度器疑似停摆(备份 cron 每 10min 一跳)
+#   ① hermes-home 最新备份 commit > 3h    → 原生 cron 调度器疑似停摆(备份 cron 每 2h 一跳)
+#      ⚠️ 这个阈值与备份 cron 的周期**耦合**:备份改周期,这里必须跟着改,否则每天误报。
+#      2026-08-06 备份从 */10min 改成 0 */2h(创始人:太频繁),阈值随之 1h → 3h。
+#      3h = 一个完整周期 + 1h 余量;心跳自己每天 09:30 只跑一次,正常最坏年龄略小于 2h。
 #   ② reflux pending 最老条目 > 8d        → 每周 reflect 断供(周日跑,8 天=错过一轮)
 #   ③ 账本最新 reflect_run 事件 > 8d      → 同上双保险(含"从未跑过")
 #
 # 宿主 crontab 注册(创始人已 opt-in,2026-07-02):
 #   30 9 * * * /home/claude-user/workspace/one-creator/infra/infra-ops/learning-heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1
 #
-# env 可覆盖:OC_HERMES_HOME · OC_HB_BACKUP_MAX_S(默认 3600)· OC_HB_PENDING_MAX_S / OC_HB_REFLECT_MAX_S(默认 8 天)
+# env 可覆盖:OC_HERMES_HOME · OC_HB_BACKUP_MAX_S(默认 10800 = 3h)· OC_HB_PENDING_MAX_S / OC_HB_REFLECT_MAX_S(默认 8 天)
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +25,7 @@ HOME_DIR="${OC_HERMES_HOME:-$REPO/hermes-home}"
 LEDGER="$HOME_DIR/projects/one-creator/resource-usage.jsonl"
 PENDING="$HOME_DIR/memories/.reflux/pending.md"
 NOW=$(date +%s)
-BACKUP_MAX="${OC_HB_BACKUP_MAX_S:-3600}"
+BACKUP_MAX="${OC_HB_BACKUP_MAX_S:-10800}"   # 3h,跟备份 cron 的 2h 周期走(见顶部 ①)
 WEEK8="${OC_HB_PENDING_MAX_S:-691200}"   # 8d
 REFLECT_MAX="${OC_HB_REFLECT_MAX_S:-691200}"
 ALERTS=()

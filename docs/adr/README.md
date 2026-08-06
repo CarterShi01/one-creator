@@ -99,3 +99,4 @@
 | [0094](0094-runner-acp-first-kanban-glue.md) | Runner 改为 ACP-first —— Hermes 先行,Kanban 保持任务真相,/do 启动执行,/next 统一注意力队列 | 🟡 proposed | 2026-08-06 | founder, architect | 取代 0092 |
 | [0095](0095-context-compiler-ask-result-front-and-back-end.md) | 上下文编译器补齐编译列 —— /ask(人→agent 意图保真)与 /result(agent→人 理解翻译),关注点台账落 WorkItem | ✅ accepted | 2026-08-06 | founder, architect |  |
 | [0096](0096-work-context-out-of-project-repo-git-bus-and-derived-index.md) | 过程文件迁出项目 repo —— `work://` 手侧之家 · git 即总线 · 跨机推送判据可算 · 索引派生并钉住 manifest revision | ✅ accepted | 2026-08-06 | founder, architect |  |
+| [0097](0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md) | 运行期真相源迁 SQLite —— 存储格式与备份格式分离 | ✅ accepted | 2026-08-06 | founder |  |
