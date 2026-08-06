@@ -58,6 +58,11 @@
       "type": "string",
       "pattern": "^repo://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/.{1,1024}$"
     },
+    "workRef": {
+      "description": "Hand-side WorkItem Context unit (ADR 0096). Identity only — never encodes a machine or hand, because a unit's address must survive the local-only -> pushed transition. Where it physically is lives in context.locations.",
+      "type": "string",
+      "pattern": "^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$"
+    },
     "kanbanBoardRef": {
       "type": "string",
       "pattern": "^kanban://[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
@@ -135,18 +140,95 @@
       "maxItems": 64,
       "items": {"type": "string", "minLength": 1, "maxLength": 2000}
     },
+    "ask": {
+      "description": "Compiler front end output (ADR 0095): the human's own words plus the premises and counter-examples /ask surfaced. OPTIONAL — a WorkItem created without /ask is valid and this field is simply absent.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "verbatim": {"type": "string", "maxLength": 8000},
+            "premises": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+            },
+            "not_this": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {"type": "string", "minLength": 1, "maxLength": 2000}
+            }
+          }
+        }
+      ]
+    },
+    "ledger": {
+      "description": "Concern ledger (ADR 0095): one append-only row per verdict a finished Card produced against a concern the human wrote down. Append-only on purpose — it is history, not a current-state view.",
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "verdict", "one_line", "at"],
+        "properties": {
+          "ref": {
+            "description": "Typed pointer into the intent this verdict answers, or the literal 'new' for a concern that surfaced during execution.",
+            "type": "string",
+            "pattern": "^(new|(?:success|constraint|premise|not_this):[0-9]{1,3})$"
+          },
+          "verdict": {"enum": ["met", "shifted", "broken", "new"]},
+          "one_line": {"type": "string", "minLength": 1, "maxLength": 600},
+          "evidence_ref": {
+            "oneOf": [
+              {"type": "null"},
+              {"type": "string", "minLength": 1, "maxLength": 400}
+            ]
+          },
+          "card_ref": {
+            "oneOf": [
+              {"type": "null"},
+              {"$ref": "#/$defs/kanbanCardRef"}
+            ]
+          },
+          "acked": {"type": "boolean"},
+          "at": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      }
+    },
     "labels": {"$ref": "#/$defs/labels"},
     "context": {
       "type": "object",
       "additionalProperties": false,
       "required": ["root_ref", "revision"],
       "properties": {
-        "root_ref": {"$ref": "#/$defs/repoRef"},
+        "root_ref": {
+          "description": "Identity of the shared Context unit. `work://` is the current form (ADR 0096, hand-side); `repo://` stays valid for the 106 manifests created before the move — they are not migrated.",
+          "oneOf": [{"$ref": "#/$defs/workRef"}, {"$ref": "#/$defs/repoRef"}]
+        },
         "revision": {
           "oneOf": [
             {"type": "null"},
             {"type": "string", "minLength": 1, "maxLength": 160}
           ]
+        },
+        "origin_hand_ref": {
+          "description": "Which hand materialised this unit. Provenance, fixed at creation.",
+          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/handRef"}]
+        },
+        "locations": {
+          "description": "Which hands currently hold a local copy. PLURAL on purpose (git-annex's whereis lesson): a singular location is a single point of failure, and the machine is derived from the hand via infra/core/hands.yaml rather than stored twice.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {"$ref": "#/$defs/handRef"}
+        },
+        "shared_at": {
+          "description": "When this unit was pushed to the work bus. null = local only, which is the correct steady state for single-machine work (ADR 0096 SS4).",
+          "oneOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 64}]
+        },
+        "shared_revision": {
+          "description": "The WorkItem revision this unit was generated from when it was pushed. Staleness = bus copy pinned below the manifest's current revision; without this the cross-machine failure is silent.",
+          "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]
         }
       }
     },

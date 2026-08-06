@@ -36,8 +36,9 @@ INTENTS = frozenset({
     # RECALL(横切只读):记忆 / 笔记本 / 看板；正文聚合 context_read 只给 Cockpit Bot
     "recall_memory", "recall_notebook", "recall_board", "context_read",
     # WORKITEM(业务改变):intake 三件进 Hand(ADR 0084);变更三件 Founder 座舱专属;Panel Bot 仅 create。
+    #   关注点台账(ADR 0095)也进手面 —— 它是**报告**不是变更,判据见 HAND_WORKITEM_INTENTS。
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
-    "workitem_accept", "workitem_cancel", "workitem_abandon",
+    "workitem_accept", "workitem_cancel", "workitem_abandon", "workitem_ledger",
 })
 
 WORK_INTENTS = frozenset({
@@ -49,7 +50,7 @@ RECALL_INTENTS = frozenset({"recall_memory", "recall_notebook", "recall_board"})
 
 WORKITEM_INTENTS = frozenset({
     "workitem_create", "workitem_get", "workitem_list", "workitem_update",
-    "workitem_accept", "workitem_cancel", "workitem_abandon",
+    "workitem_accept", "workitem_cancel", "workitem_abandon", "workitem_ledger",
 })
 
 # 公网 Panel 的 WorkItem 面(ADR 0071 功能对等 · 2026-08-03 扩)。
@@ -76,7 +77,15 @@ BOT_WORKITEM_INTENTS = frozenset({
 # ⚠️ create 经 create_with_root() 会连带建一张 Hermes root Card —— ADR 0084 已记为**已接受的代价**
 #    (缓解:request_id 幂等去重 + work.md 收窄壳挡 spawn 的 subagent 自建;
 #     兜底:ADR 0009 单写者不破 —— brain-mcp 仍是唯一写者,变的是「谁能请求」)。
-HAND_WORKITEM_INTENTS = frozenset({"workitem_create", "workitem_get", "workitem_list"})
+# ★ `workitem_ledger`(ADR 0095)在手面的判据接在既有链之后
+#   (0011 失明 → 0041 只读咨询 → 0084 intake vs 变更 → 0089 规划在执行路径之外
+#    → 非顺利路径 W1 创建/撤销对称):**台账是报告,不是变更**。
+#   它不改范围、不改验收标准、不改执行图,只记录"你当初那条现在怎样了";
+#   而 `broken` 只会**提高**人的介入,不会降低 —— 一个能自己给自己降低监督的写口才危险。
+#   `ack` 同样在手面:人是在 `/next` 里读到 broken 的,让他为了 ack 一条刚读到的东西换面,
+#   正是非顺利路径 W1 要消灭的那种摩擦。
+HAND_WORKITEM_INTENTS = frozenset({
+    "workitem_create", "workitem_get", "workitem_list", "workitem_ledger"})
 
 # 只读团队咨询(读 roster / 资源候选)= 任何手可读 —— 不在执行路径上,不违反失明(ADR 0041)。
 READ_TEAM = frozenset({"team_surface", "team_roster", "team_resources"})

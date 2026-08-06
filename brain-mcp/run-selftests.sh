@@ -42,7 +42,7 @@ else
                selftest_reachability selftest_mounts)
   VENDOR_FREE+=(selftest_context_read selftest_handbook)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
-                selftest_workitems_projection)
+                selftest_workitems_projection selftest_ledger)
   VENDOR_FREE+=(selftest_cron)
   VENDOR_FREE+=(selftest_agent_relay)
   # 用户维度(docs/briefs/user-dimension-implementation-plan.md)。全部纯 stdlib,不碰 hermes_cli

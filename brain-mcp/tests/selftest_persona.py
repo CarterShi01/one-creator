@@ -74,15 +74,17 @@ def main():
     # 私有模块、状态机只写在 `/next` 的提示词里,座舱侧零实现 —— 破了「真相源一个、触发点两个」。
     # 2026-08-06:25 → 30,+5 = `team_draft_*`(`/learn` 最新人工策展队列)。
     # 同日远端 `/brain` agent-relay 放开 BRAIN_ASK 三件,手面总数为 31。
-    check("INTENTS = 30(既有 25 + team_draft_* 五件)",
-          len(INT) == 30, str(sorted(INT)))
-    check("HAND_SURFACE = 31", len(HAND) == 31, str(len(HAND)))
+    # 2026-08-06:30 → 31,+1 = `workitem_ledger`(ADR 0095 关注点台账)——
+    # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
+    check("INTENTS = 31(既有 30 + workitem_ledger)",
+          len(INT) == 31, str(sorted(INT)))
+    check("HAND_SURFACE = 32", len(HAND) == 32, str(len(HAND)))
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
                    "team_surface", "team_roster", "team_resources",
-                   "workitem_create", "workitem_get", "workitem_list",
+                   "workitem_create", "workitem_get", "workitem_list", "workitem_ledger",
                    "team_commit",
                    "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
                    "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
@@ -159,7 +161,7 @@ def main():
     #   Artifact Index 归属)决定它只能给**已经做完**的活盖章,对手面同样成立、而且更成立。
     check("WorkItem:手面 = intake 三件 + accept;update/cancel 永不进手面;"
           "Bot 得建/读/验收但无 update/cancel",
-          HAND_WI == {"workitem_create", "workitem_get", "workitem_list"}
+          HAND_WI == {"workitem_create", "workitem_get", "workitem_list", "workitem_ledger"}
           and HAND_ACCEPT == {"workitem_accept", "workitem_abandon"}
           and (WORKITEM & HAND) == (HAND_WI | HAND_ACCEPT)
           and not (HAND & {"workitem_update", "workitem_cancel"})

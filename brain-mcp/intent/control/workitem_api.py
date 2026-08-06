@@ -89,9 +89,20 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               success_criteria: List[str], constraints: List[str],
                               labels: Dict[str, Any],
                               execution_policy: Optional[Dict[str, Any]] = None,
-                              autonomy: Optional[Dict[str, Any]] = None,
+                              # ⚠️ `autonomy` 是 **`"mode-a"|"mode-b"|null` 的字符串枚举**,不是对象。
+                              #    此前签名写成 `Dict` 且默认 `{}` —— schema 两条都不满足,
+                              #    于是**任何不传 autonomy 的 workitem_create 都会 validation 失败**。
+                              #    (既有 selftest 用 FakeService,绕过了真校验,所以一直没红。)
+                              autonomy: Optional[str] = None,
+                              ask: Optional[Dict[str, Any]] = None,
                               ctx: Optional[Context] = None) -> dict:
-        """Create one business WorkItem and idempotently bind its Hermes root Card."""
+        """Create one business WorkItem and idempotently bind its Hermes root Card.
+
+        `ask`(ADR 0095)= `/ask` 的产物:`{verbatim, premises, not_this}` ——
+        人的**原话**(一字不改)、这件事成立所依赖的**前提**、以及验收的**反例**。
+        它是 `/result` 后面逐条汇报的那张表的锚。**可省** —— 没跑 `/ask` 直接 `/do`
+        是合法路径,与 goal 缺失同一条纪律:不阻塞,只是这件活少一份锚。
+        """
         draft = {
             "title": title,
             "objective": objective,
@@ -101,8 +112,10 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             "constraints": constraints,
             "labels": labels,
             "execution_policy": execution_policy or {},
-            "autonomy": autonomy or {},
+            "autonomy": autonomy or None,
         }
+        if ask:
+            draft["ask"] = ask
         # 归属**恒来自调用者**,不接受参数指定 —— 与会话面同一条纪律:
         # 能指定别人 = 能替别人建活,而 owner 是后面所有过滤的根。
         result = await invoke(
@@ -157,6 +170,53 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         """CAS-update business-editable WorkItem fields; runtime binding is not client writable."""
         result = await invoke("update", workitem_ref, patch, expected_revision)
         return result if result.get("ok") is False else {"ok": True, "workitem": result}
+
+    @expose("workitem_ledger")
+    async def workitem_ledger(workitem_ref: str, expected_revision: int,
+                              entries: Optional[List[Dict[str, Any]]] = None,
+                              ack: Optional[List[int]] = None,
+                              card_ref: Optional[str] = None,
+                              ctx: Optional[Context] = None) -> dict:
+        """关注点台账(ADR 0095):**用人当初写下的话**记录一张卡做完之后每条关注点怎样了。
+
+        这是链路上**唯一一份写给人的摘要** —— `work_signal.result` 给 bridge、
+        Hermes `handoff_summary` 给下一张卡的 worker、board-feedback 给模型的下一轮 prompt,
+        没有一份的接收者是人。所以这里的纪律是**词汇约束而不是"讲简单点"**:
+        `one_line` 的主语必须是用户原词,实现层名词(类名/文件名/库名)只许出现在 `evidence_ref`。
+
+        **四态闭集**(读第二次就不必再读格式):
+        · `met`     这条成立了              · `shifted` 还成立,但代价/形状变了
+        · `broken`  被现实推翻了(→ `/next`) · `new`     干活中冒出来、当初没想到的
+
+        `ref` 必须锚定意图里已有的条目:`success:<i>` / `constraint:<i>` / `premise:<i>` /
+        `not_this:<i>`,或字面量 `new`(且此时 `verdict` 必须是 `new`)。**孤儿条目会被拒**
+        —— 那正是本台账要消灭的东西:一段讲 agent 干了什么、而不是讲人在意什么的摘要。
+
+        追加与 ack 是两个动作,**一次只能做一个**:
+        · 追加 → 给 `entries`(可选 `card_ref` 作为整批的默认来源卡)。同一条重放是幂等的。
+        · 标已处理 → 给 `ack`(台账下标数组)。**只有 `broken` 能 ack**,对其余档位报错而不是
+          静默跳过 —— 静默会让人以为自己清掉了一条 broken,实际它还在队列里。
+        """
+        if bool(entries) == bool(ack):
+            return {"ok": False, "error": {
+                "code": "bad_request",
+                "message": "一次只做一件事:给 entries(追加)或 ack(标已处理),不能都给、也不能都不给",
+            }}
+        owner = _ref_owner(caller_ref(principal))
+        current = await invoke("get", workitem_ref)
+        if isinstance(current, dict) and current.get("ok") is False:
+            return current
+        if owner and not _owned_by(current, owner):
+            return _error(WorkItemNotFound(workitem_ref))
+        if entries:
+            result = await invoke("append_ledger", workitem_ref, entries,
+                                  expected_revision, card_ref)
+        else:
+            result = await invoke("ack_ledger", workitem_ref, ack, expected_revision)
+        if isinstance(result, dict) and result.get("ok") is False:
+            return result
+        return {"ok": True, "workitem": result,
+                "concerns": workitem_service.WorkItemService.concern_table(result)}
 
     @expose("workitem_abandon")
     async def workitem_abandon(workitem_ref: str, reason: str,

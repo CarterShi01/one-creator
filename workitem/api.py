@@ -101,6 +101,87 @@ def _registry_errors(core_dir=None):
     return errors
 
 
+_LEDGER_TARGETS = {
+    "success": "success_criteria",
+    "constraint": "constraints",
+    "premise": ("ask", "premises"),
+    "not_this": ("ask", "not_this"),
+}
+
+
+def _concern_list(document, target):
+    """Resolve a ledger `ref` prefix to the concern array it points at."""
+    if isinstance(target, tuple):
+        outer, inner = target
+        return ((document.get(outer) or {}) if isinstance(document.get(outer), dict) else {}).get(inner) or []
+    return document.get(target) or []
+
+
+def _ledger_errors(document):
+    """Cross-field rules for the concern ledger (ADR 0095 §5.1).
+
+    The schema already pins each row's shape; what it cannot express is that a row must be
+    **anchored to something the human actually wrote**. An unanchored row is the failure mode
+    this ledger exists to prevent: a summary that talks about what the agent did instead of
+    what the person cared about.
+    """
+    errors = []
+    ask = document.get("ask")
+    if isinstance(ask, dict):
+        restated = sorted(set(ask.get("not_this") or []) & set(document.get("success_criteria") or []))
+        if restated:
+            # The cheapest way to fake a counter-example is to restate the positive one.
+            # This catches exactly that shape with zero false positives.
+            errors.append("ask.not_this must not restate success_criteria: %s" % restated)
+    for position, entry in enumerate(document.get("ledger") or []):
+        if not isinstance(entry, dict):
+            continue
+        ref = str(entry.get("ref") or "")
+        verdict = entry.get("verdict")
+        label = "ledger[%d]" % position
+        if verdict == "new" and ref != "new":
+            errors.append("%s verdict 'new' requires ref 'new'" % label)
+        elif ref == "new" and verdict != "new":
+            errors.append("%s ref 'new' requires verdict 'new'" % label)
+        elif ref != "new":
+            prefix, _, index = ref.partition(":")
+            target = _LEDGER_TARGETS.get(prefix)
+            if target is None:
+                errors.append("%s unknown ledger ref prefix: %s" % (label, prefix))
+            elif not (index.isdigit() and int(index) < len(_concern_list(document, target))):
+                errors.append("%s ledger ref out of range: %s" % (label, ref))
+        if entry.get("acked") and verdict != "broken":
+            errors.append("%s only broken ledger entries can be acked" % label)
+    return errors
+
+
+def _location_errors(context, hand_refs):
+    """位置状态的一致性(ADR 0096 §2)。
+
+    `root_ref` 是身份、恒定;`locations`/`shared_at`/`shared_revision` 是状态、会变。
+    这里守的是**状态之间不能自相矛盾** —— 一份「说自己推过、却没记推的是哪一版」的 unit,
+    正是跨机陈旧检测唯一的抓手失效的样子(ADR 0096 §5 第 3 道检查全靠 `shared_revision`)。
+    """
+    errors = []
+    locations = context.get("locations")
+    if locations is not None:
+        if len(set(locations)) != len(locations):
+            errors.append("context.locations must not repeat a hand")
+        if hand_refs is not None:
+            for ref in sorted(set(locations) - set(hand_refs)):
+                errors.append("unknown hand_ref in context.locations: %s" % ref)
+    origin = context.get("origin_hand_ref")
+    if origin and hand_refs is not None and origin not in set(hand_refs):
+        errors.append("unknown context.origin_hand_ref: %s" % origin)
+    shared_at, shared_revision = context.get("shared_at"), context.get("shared_revision")
+    if bool(shared_at) != bool(shared_revision):
+        # 缺 revision 的「已推送」= 陈旧检测永远算不出来,而且不会有任何报错。成对必填。
+        errors.append("context.shared_at and context.shared_revision must be set together")
+    if shared_at and not str(context.get("root_ref") or "").startswith("work://"):
+        errors.append("only work:// Context units can be shared to the bus")
+    return errors
+
+
 def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=None,
                       hand_refs=None, workflow_refs=None, board_refs_by_project=None, core_dir=None):
     """Validate a WorkItem manifest, including optional authority foreign keys."""
@@ -108,6 +189,7 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
     errors.extend(_registry_errors(core_dir))
     if errors or not isinstance(document, dict):
         return errors
+    errors.extend(_ledger_errors(document))
 
     project_ref = document.get("project_ref")
     if project_refs is not None and project_ref not in set(project_refs):
@@ -137,12 +219,17 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
     if allowed_hands and not preferred_hands <= allowed_hands:
         errors.append("preferred_hand_refs must be a subset of allowed_hand_refs when an allow-list exists")
 
-    context_ref = ((document.get("context") or {}).get("root_ref") or "")
-    expected_repo_prefix = "repo://%s/" % str(project_ref or "").replace("project://", "", 1)
-    if project_ref and not context_ref.startswith(expected_repo_prefix):
+    context = document.get("context") or {}
+    context_ref = context.get("root_ref") or ""
+    project_slug = str(project_ref or "").replace("project://", "", 1)
+    expected_repo_prefix = "repo://%s/" % project_slug
+    # ADR 0096:`work://` 是现行形态(手侧),`repo://` 保留给迁移前的存量 —— 两者都必须属于本项目。
+    expected_work_prefix = "work://%s/" % project_slug
+    if project_ref and not context_ref.startswith((expected_repo_prefix, expected_work_prefix)):
         errors.append("context.root_ref must belong to project_ref")
     if ".." in context_ref.split("/"):
         errors.append("context.root_ref must not contain path traversal")
+    errors.extend(_location_errors(context, hand_refs))
     artifact_index_ref = document.get("artifact_index_ref") or ""
     if artifact_index_ref and not artifact_index_ref.startswith(expected_repo_prefix):
         errors.append("artifact_index_ref must belong to project_ref")

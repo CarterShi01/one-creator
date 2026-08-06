@@ -5,8 +5,8 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面恰好 31(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 规划 + 2 作废/留痕
-     + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答);
+  1. 手面恰好 32(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 关注点台账 + 1 规划
+     + 2 作废/留痕 + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答);
      手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS
      (旧的 `⊆ INTENTS` 已作废)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
@@ -58,17 +58,18 @@ BOT = set(P.PANEL_SURFACE)
 
 # ── 1. 手面 ⊆ 意图全集(14:+team_resources 资源候选)────────────────────────
 # 2026-08-06:25 → 30(+team_draft_* 五件,`/learn`/team 资源 draft-first 人工策展队列)。
-check("len(INTENTS)==30", len(INT) == 30)
+# 2026-08-06:30 → 31(+workitem_ledger,ADR 0095 关注点台账)。
+check("len(INTENTS)==31", len(INT) == 31)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
 check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS(判过的例外,不是漂移)",
       (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 31",
+check("HAND_SURFACE 恰好 32",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
            "team_surface", "team_roster", "team_resources",
-           "workitem_create", "workitem_get", "workitem_list",
+           "workitem_create", "workitem_get", "workitem_list", "workitem_ledger",
            "team_commit",
            "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
            "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
@@ -80,11 +81,14 @@ check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} 
 # ★ 2026-08-03(ADR 0071 功能对等):Bot 面从「仅 create」扩到 create/get/list/accept ——
 #   公网能建活却看不到、列不出、验收不了,是功能限制不是安全边界。
 #   `update`/`cancel` 仍不给 Bot(改范围 / 杀活),手面则连 accept 都不给(失明红线不动)。
-check("WorkItem:手面 intake 三件 + accept、update/cancel 不进手;Bot 得 create/get/list/accept 但无 update/cancel",
+# ★ ADR 0095:手面 +`workitem_ledger`(关注点台账 = 报告不是变更)。**Bot 面刻意不给** ——
+#   台账是手侧干活时的回写,公网没有产生它的场景;公网要看,`workitem_get` 已经带出来了。
+check("WorkItem:手面 intake 三件 + 台账 + accept、update/cancel 不进手;Bot 得 create/get/list/accept 但无台账/update/cancel",
     (WORKITEM & HAND) == set(P.HAND_WORKITEM_INTENTS) | HAND_ACCEPT
+    and "workitem_ledger" in HAND
     and not (HAND & {"workitem_update", "workitem_cancel"})
     and (BOT & WORKITEM) == {"workitem_create", "workitem_get", "workitem_list", "workitem_accept"}
-    and not (BOT & {"workitem_update", "workitem_cancel"}),
+    and not (BOT & {"workitem_update", "workitem_cancel", "workitem_ledger"}),
     str(sorted(WORKITEM & HAND)))
 
 # ── 2. 降级写原语不在手面 + 不在手面模块里被 @mcp.tool ──────────────────────────
@@ -383,4 +387,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 31(含 HITL 回复/解阻 + `/brain` 问脑)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 32(含 HITL 回复/解阻 + `/brain` 问脑)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")

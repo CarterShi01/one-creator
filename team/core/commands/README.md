@@ -1,14 +1,25 @@
 # OC 手命令 spec(command-spec 单一源,#6)
 
-本目录(`team/core/commands/`)的 `*.md` 是 OC 手命令 prompt 本体的**单一真相源**(`/do` `/next` `/learn` `/brain`)。
+本目录(`team/core/commands/`)的 `*.md` 是 OC 手命令 prompt 本体的**单一真相源**
+(`/ask` `/do` `/next` `/result` `/learn` `/brain`)。
 命令自身作为 **`kind:command` 资源**登记进 `team/core/resources.yaml`(name+labels.hand+tier:0+argument_hint);
 投哪些手、native 装 slash 还是降级 = `render/hands.yaml` 的 **capability-matrix**(`projection.emit.command`)决定,
 不再靠 frontmatter `surfaces`(已退役,flat-artifact-kinds.md §5.1)。
 
-**四轴正交基(完整 + 封顶):** `/do`=人→系统 · `/next`=系统→人 · `/learn`=回流 · `/brain`=问脑/理解。
-前三推进持久工作或回流,`/brain` 是一个自然语言问 OC 通天窗。**`/brain` 是第 4 也是最后一个命令**——以后"问系统/读关于系统"的 meta 需求进它,不开新命令树。
+**一张 2×2 + 两个横切(ADR 0093 + 0095):** OC 是上下文编译器,命令按**方向 × 算子**排:
 
-## 四个命令(各是什么 / 什么时候敲)
+|  | **编译**(保真 · 翻译) | **收敛**(压缩 · 落地) |
+|---|---|---|
+| **人 → agent** | `/ask` 放大成 agent 吃得下的输入 | `/do` 落成 WorkItem + DAG |
+| **agent → 人** | `/result` 翻译成人听得懂的边界 | `/next` 压成可决项 |
+
+横切两个:`/learn`=回流 · `/brain`=问脑/理解。
+
+**封顶法则没变,守的不是个数是判据**:不为**系统内部结构**开命令(旧 `/team`/`/work` 暴露的
+`new/plan/items/enable` 就是反例)。`/ask` 与 `/result` 都是**人的真实动作**,故合法。
+"问系统/读关于系统"的 meta 需求仍然进 `/brain`,不开新命令树。
+
+## 六个命令(各是什么 / 什么时候敲)
 
 **机制都一样**(CC 官方对 command 的定义):每个都是一份 markdown prompt 模板,**人敲 `/name` 时把它当一段提示词注入**,
 指挥模型怎么用底层的 brain-mcp 意图工具。CC 不区分它们——**区别在功能,不在机制**。
@@ -19,8 +30,10 @@
 
 | 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
 |---|---|---|---|---|
+| `/ask <一个想法>` | 人→agent(编译) | 过程 | 落地**之前**推敲:查主线冲突(配额/horizon/推进次序/撞车,带出处)、列被当成理所当然的前提、按返工代价排 1-3 个分歧点、给天花板;一次只问一个且自带推荐答案、能查的不问。产物 = 一份给 agent 的 prompt + 关注点三件,**零存储** | `team_surface` · `recall_board` · `workitem_list`(全只读) |
 | `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
 | `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `recall_board` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
+| `/result <card>` | agent→人(编译) | 过程 | 按**人当初写下的关注点**逐条给四态判定(`met`/`shifted`/`broken`/`new`)+ 一句人话 + 证据指针,其余是黑盒;主语必须用用户原词,实现层名词只许进证据指针 | `workitem_get` · `work_context` · `kanban_card`/`kanban_subgraph` · `workitem_ledger` |
 | `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验先分流:项目 memory、项目 docs/notes/resources、共享 resource,或 team 资源变更 draft(skill/命令/role/binding 等);team draft 进 `/next`/cockpit 审批 | `learn_deposit` · `team_draft_create` · `team_draft_decide` |
 | `/brain <自然语言>` | 问脑/理解 | agent-relay | 默认把问题交给后台 Hermes;用户问“能做什么”时列 cockpit ActionFlow;用户问“OC 怎么用”时渲染本地 guide。临时 run 不保存聊天记录 | `agent_run_start`/`observe`/`cancel` · `agent_run_approve`/`clarify`/`message` |
 
@@ -47,7 +60,9 @@
 
 | 命令 | Hermes 那边对应的(原生) | 所以 |
 |---|---|---|
+| `/ask` | Hermes 就是被推敲的对象本身,它不需要先问自己"这要求合理吗" | 不物化 |
 | `/next` | Hermes 自己就知道“现在轮到谁什么” | Hermes 不需要 /next skill |
+| `/result` | Hermes 不需要把自己干的事翻译给自己听 | 不物化 |
 | `/do` | Hermes 原生编排/执行本来就在脑内 | Hermes 不需要 /do skill |
 | `/learn` | Hermes 原生学习闭环(直接写自己记忆) | reflux 纯手侧,Hermes 不需要 |
 | `/brain` | Hermes **是被问的脑本身**;命令只是外部手到 Hermes Gateway 的薄通天窗 | 不物化进 Hermes;Hermes 原生就是回答方 |

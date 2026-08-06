@@ -58,6 +58,7 @@ jobs:
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_service.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_root.py
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_workitem_api.py
+          PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_ledger.py
       - name: WorkItem surface, Hermes boundary, Records, and mounts
         run: |
           PYTHONPATH=brain-mcp python brain-mcp/tests/selftest_persona.py

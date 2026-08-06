@@ -85,6 +85,8 @@ def main():
         # 非顺利路径 W2:整图作废(「这件事**达成了**,剩下的卡不做」)。
         # 与 `workitem_cancel`(「这件事**不做了**」)是两个不同的动作,别合并。
         "workitem_abandon",
+        # ADR 0095:关注点台账。座舱与手都有 —— 它是给人的那一份摘要的写口。
+        "workitem_ledger",
     }
     assert set(cockpit.tools) == expected, sorted(set(cockpit.tools) ^ expected)
 

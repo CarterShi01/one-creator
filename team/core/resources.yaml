@@ -848,6 +848,17 @@ resources:
   description: "问 OC / 后台 Hermes 通天窗:把自然语言问题交给 Hermes 回答;本地手册只是隐藏兜底"
   command: {argument-hint: "[自然语言问题]"}
   metadata: {nature: capability}
+# ── 编译列(ADR 0095):/do 与 /next 是收敛,这两个是保真/翻译 ──
+- name: ask
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt"
+  command: {argument-hint: "<一个想法 / 一个问题 / 一句要求>"}
+  metadata: {nature: capability}
+- name: result
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "用你自己的话讲清一张卡到底发生了什么:按你当初写下的关注点逐条给判定,其余是黑盒"
+  command: {argument-hint: "<card ref / workitem ref / 卡号>"}
+  metadata: {nature: capability}
 # ── hook(harness 事件自动化;plumbing;impl 相对 render/cc/hooks/;全 tier:0 global)──
 - name: session-start
   labels: {kind: hook, hand: '*', project: '*', tier: 0}

@@ -42,12 +42,21 @@ check("/do 不把 runner 当当前默认承诺",
 # 2026-08-06:只读预览这条**意图不变**,但取数换了 —— 待人项从"自己扫评论"改成
 # `work_pending`(执行体无关的权威读端点)。断言跟着契约走,不是放宽:
 # 仍然钉住「预览只读」+「work_next 在确认之后」这两条真正的护栏。
+# 2026-08-06(ADR 0095):inbox 又多一路只读取数 —— `workitem_list` 里未 ack 的 `broken`
+# 台账条目(「你当初的一条判断被推翻了」= 第 5 类注意力)。断言跟着契约走:
+# 不再钉死那一行的**逐字拼写**(它已经改过两次),改为钉住三条真护栏 ——
+# 只读三件都在 · 预览只读 · `work_next` 在确认之后。
 check("/next 预览 inbox 必须只读(经 work_pending),确认后才 work_next",
-      "`work_pending` + `recall_board(view=mine)`" in next_
-      and "work_pending" in next_
+      all(tool in next_ for tool in ("work_pending", "workitem_list", "recall_board(view=mine)"))
       and "预览永远只读" in next_
       and "只有用户确认" in next_
       and next_.find("recall_board(view=mine)") < next_.find("`work_next` 取实际可执行卡"))
+check("/next 第 5 类:被推翻的判断必须上浮且只能由人裁决",
+      "verdict==\"broken\"" in next_
+      and "workitem_ledger" in next_
+      and "它要你**改主意**" in next_
+      # ack 只是"我看过了" —— 不许被写成"问题解决了",否则台账会静默清空
+      and "不是\"问题解决了\"" in next_)
 check("/next README 明确 recall_board 是 inbox 预览工具",
       "`work_changes` · `recall_board`" in readme
       and "用户确认后才领取执行" in readme)

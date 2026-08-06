@@ -19,10 +19,11 @@ argument-hint: "(通常直接回车即可)"
 1. **先对账**:如果本地有上次水位,先用 `work_changes` 看"自上次离开后,另一面有哪些改动影响了我的卡或活"。只报影响当前用户的,不要报全局 changelog。
 2. **再只读预览当前需要人的东西**:
    - 待人项(HITL):`work_pending` 给出的 pending request(执行体无关)
+   - **被推翻的判断**:`workitem_list` 里 `ledger[]` 中 `verdict=="broken"` 且 `acked` 不为真的条目
    - 等验收 / 打回 / 撤销 / 接手的 WorkItem 或 Card
    - 必须人亲自干的 ready 卡
    - runner 停摆、离线、超预算、环境缺失这类执行异常
-   用 `work_pending` + `recall_board(view=mine)` + 对账结果先形成 inbox,
+   用 `work_pending` + `workitem_list` + `recall_board(view=mine)` + 对账结果先形成 inbox,
    不要一上来就 `work_next` 领卡。
 3. **压缩输出**:默认只展示最值得人现在处理的那几件,不要把全部状态平铺出来。
 4. **保持同一命令**:
@@ -68,6 +69,27 @@ argument-hint: "(通常直接回车即可)"
 
 用户选"我接手"时:不 respond,用 `kanban_comment` 记一条 takeover,这张卡转人工处理。
 
+## 被推翻的判断怎么做(第 5 类)
+
+这一类跟其余四类**不是一回事**:那四类都在问"要不要你动手",这一类在说
+**「你当初写下的一条判断,被现实推翻了」** —— 它不要你动手,它要你**改主意**。
+
+它是「一开始就问错了问题 / 搞错了主次」在执行期唯一的现形机会,所以它必须打断人,
+即使这张卡本身跑得好好的。
+
+1. **读**:`workitem_list` → 每件活的 `ledger[]` 里 `verdict=="broken"` 且没有 `acked` 的条目。
+   一条长这样:`前提「session 表可以照搬」 ✗ 缺 provider 列 — migration/007`。
+2. **展示**:说清**被推翻的是哪一条**(用用户当初的原词)+ 现实是什么 + 证据指针。
+   **不要**顺带汇报那张卡还干了别的什么 —— 那是 `/result` 的事。
+3. **给用户三条路,别替他选**:
+   - 「知道了,继续」 → `workitem_ledger(workitem_ref, expected_revision, ack=[<下标>])`
+   - 「那得改验收/约束」 → `workitem_update`(改 `success_criteria` / `constraints` / `ask`)
+   - 「那这件活不做了」 → `workitem_abandon` 或 `workitem_cancel`
+
+**ack 只是"我看过了",不是"问题解决了"。** 别把 ack 说成修复。
+
+想看这张卡的完整判定(四态全表),那是 `/result <card>`,不在这里展开。
+
 ## 硬规则
 
 - **没有 `enable` / `disable` / `discuss` 这类子命令。**
@@ -76,6 +98,8 @@ argument-hint: "(通常直接回车即可)"
 - **预览永远只读。** 展示 inbox 时不要先 `work_next`;只有用户确认“继续/处理第 N 个”后才进入领取执行。
 - **只报影响当前用户的变化。**
 - **不要按 L3 前后切两套心智。** ready 人工卡和 runner 上浮都是同一类"需要我处理"。
+- **`broken` 台账条目不许被压成普通通知。** 它排在 HITL 之后、健康异常之前:
+  它不阻塞执行,但它会让后面的活白做。只有用户 ack 或改了活,它才从队列里消失。
 - **不要把 runner 内部事件直接拿来问用户。** 只有 `work_pending` 回的项才是要处理的事。
 - **不要自己扫评论找 HITL、也不要自己调 `agent_run_*`。** 读走 `work_pending`、答走 `work_respond`
   —— 真相源一个、触发点两个(你这里,和 oc-cockpit),绕开就等于造了第二份实现。

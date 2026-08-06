@@ -148,6 +148,86 @@ def selftest():
     check("Artifact Index must stay in Project", any(
         "artifact_index_ref must belong" in e for e in api.validation_errors(bad, **refs)))
 
+    # ── 关注点台账(ADR 0095)。★第一条是**向后兼容的机器证明**:上面那个 `good` fixture
+    #    一个新字段都不带,仍然 0 错 —— `ask`/`ledger` 是可选的,存量 WorkItem 不会因此变红。
+    compiled = copy.deepcopy(good)
+    compiled["ask"] = {
+        "verbatim": "把登录接口重构成 OAuth",
+        "premises": ["现有 session 表可以照搬"],
+        "not_this": ["不改前端登录页的视觉"],
+    }
+    compiled["ledger"] = [
+        {"ref": "success:0", "verdict": "met", "one_line": "全部通过", "at": "2026-08-06T00:00:00Z"},
+        {"ref": "premise:0", "verdict": "broken", "one_line": "session 表缺 provider 列",
+         "acked": False, "at": "2026-08-06T00:01:00Z"},
+        {"ref": "new", "verdict": "new", "one_line": "回调地址要按环境配",
+         "at": "2026-08-06T00:02:00Z"},
+    ]
+    check("ask + ledger manifest", api.validation_errors(compiled, **refs) == [])
+
+    bad = copy.deepcopy(compiled); bad["ledger"][2]["ref"] = "success:0"
+    check("verdict new requires ref new", any(
+        "requires ref 'new'" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(compiled); bad["ledger"][0]["ref"] = "new"
+    check("ref new requires verdict new", any(
+        "requires verdict 'new'" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(compiled); bad["ledger"][0]["ref"] = "success:9"
+    check("ledger ref must be in range", any(
+        "out of range" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(compiled); bad.pop("ask")
+    check("premise ref without ask fails", any(
+        "out of range" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(compiled); bad["ledger"][0]["acked"] = True
+    check("only broken can be acked", any(
+        "only broken" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(compiled); bad["ask"]["not_this"] = list(bad["success_criteria"])
+    check("not_this must not restate success", any(
+        "must not restate" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(compiled); bad["ledger"][0]["verdict"] = "maybe"
+    check("ledger verdict is a closed set", any(
+        "ledger" in e for e in api.validation_errors(bad, **refs)))
+
+    # ── 手侧 Context 单元与位置状态(ADR 0096)────────────────────────────────
+    # ★ 第一条是**向后兼容的机器证明**:上面的 `good` fixture 用的是存量 `repo://` 形态,
+    #   106 件存量一件都不迁 —— 它必须继续 0 错(前面 "minimal manifest" 那条已经覆盖)。
+    moved = copy.deepcopy(good)
+    moved["context"] = {
+        "root_ref": "work://one-creator/wi_fixture01-contract",
+        "revision": None,
+        "origin_hand_ref": "hand://cc-core",
+        "locations": ["hand://cc-core"],
+        "shared_at": None,
+        "shared_revision": None,
+    }
+    check("work:// Context unit", api.validation_errors(moved, **refs) == [])
+
+    shared = copy.deepcopy(moved)
+    shared["context"].update({"locations": ["hand://cc-core", "hand://hermes-core"],
+                              "shared_at": "2026-08-06T00:00:00Z", "shared_revision": 3})
+    check("shared unit records the revision it was pinned at",
+          api.validation_errors(shared, **refs) == [])
+
+    bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://other/wi_fixture01-contract"
+    check("work:// unit must belong to its Project", any(
+        "must belong to project_ref" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/not-a-unit"
+    check("work:// unit name must be <wi_id>-<slug>", any(
+        "context.root_ref" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://ghost"]
+    check("unknown hand in locations fails", any(
+        "unknown hand_ref in context.locations" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://cc-core", "hand://cc-core"]
+    check("locations must not repeat a hand", any(
+        "must not repeat" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(moved); bad["context"]["shared_at"] = "2026-08-06T00:00:00Z"
+    check("shared_at without shared_revision fails (staleness would be uncomputable)", any(
+        "must be set together" in e for e in api.validation_errors(bad, **refs)))
+    bad = copy.deepcopy(good)
+    bad["context"] = dict(bad["context"], shared_at="2026-08-06T00:00:00Z", shared_revision=1)
+    check("legacy repo:// unit cannot claim to be on the bus", any(
+        "only work:// Context units can be shared" in e
+        for e in api.validation_errors(bad, **refs)))
+
     artifact = {
         "schema_version": 1,
         "workitem_ref": "workitem://one-creator/wi_fixture01",
