@@ -37,6 +37,15 @@
   · 项目维度记忆:projects/<slug>/memory.md(本模块,中心化,脑经 brain-mcp 读)— 原生缺,这里补
 """
 import os
+import sys
+
+# ADR 0097 W6:原子写 + 跨进程锁。`atomic_file` 与本模块同样只依赖 stdlib,
+# 不破"依赖极薄"的纪律。防御性插 path——本模块历来靠调用方先 import _paths,
+# 这里补一道不依赖调用方纪律的保险(同 workitem_store.py 的写法)。
+_STORE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "native", "store")
+if _STORE_DIR not in sys.path:
+    sys.path.insert(0, _STORE_DIR)
+import atomic_file  # noqa: E402
 
 # project.yaml 的字段(扁平 k:v,顺序即写出顺序)—— 物化层字段,只有这些落盘。
 _FIELDS = ("slug", "board", "local_workdir", "substrate", "remote", "git_remote", "remote_host", "note")
@@ -243,38 +252,61 @@ def read(slug, _decls=None):
     return rec
 
 
-def write(slug, data):
-    """写 <slug>/project.yaml(创建目录)。data 至少含 slug;board 默认=slug。
+def _lock_path(slug):
+    return os.path.join(project_dir(slug), ".registry.lock")
 
-    写前剥掉只属声明层的字段(ADR 0069 单向下行):read() 会把它们合并进来,
-    若原样写回就等于把声明复制进物化层,两层各揣一份 = 漂移复发。"""
+
+def _write_locked(slug, data):
+    """`write()` 的内部实现,**假定调用方已持有 `_lock_path(slug)` 的锁**。
+    不单独导出 —— 独立调用会绕开互斥,详见 `write()`/`ensure()` 的锁语义。"""
     d = {k: v for k, v in data.items() if k not in _DECL_ONLY}
     d.setdefault("slug", slug)
     d.setdefault("board", d["slug"])
     d.setdefault("remote", False)
     os.makedirs(project_dir(slug), exist_ok=True)
-    with open(yaml_path(slug), "w", encoding="utf-8") as f:
-        f.write(_dump_yaml(d))
+    atomic_file.write_text(yaml_path(slug), _dump_yaml(d))
     return d
 
 
+def write(slug, data):
+    """写 <slug>/project.yaml(创建目录)。data 至少含 slug;board 默认=slug。
+
+    写前剥掉只属声明层的字段(ADR 0069 单向下行):read() 会把它们合并进来,
+    若原样写回就等于把声明复制进物化层,两层各揣一份 = 漂移复发。
+
+    ADR 0097 W6:原子写(temp+fsync+rename)+ 跨进程锁 —— 此前是裸 `open(path,"w")`
+    截断写,并发写入或崩在中途都会留下半截/空文件,下次 `read()` 直接读出损坏数据
+    且不报错(`_load_yaml` 对损坏内容静默降级)。
+    """
+    with atomic_file.file_lock(_lock_path(slug)):
+        return _write_locked(slug, data)
+
+
 def ensure(slug, **fields):
-    """幂等 upsert:已存在则只补缺失键(不覆盖既有),不存在则建。返回最终 record。"""
-    cur = read(slug) or {}
-    merged = dict(cur)
-    for k, v in fields.items():
-        if v is not None and not cur.get(k):
-            merged[k] = v
-    merged.setdefault("slug", slug)
-    merged.setdefault("board", slug)
-    merged.setdefault("remote", bool(cur.get("remote", fields.get("remote", False))))
-    # substrate = 派生缓存(从事实推导,ADR 0061 ⑨):可推导就刷新(不同于其他字段的"只补缺失")
-    sub = derive_substrate(merged.get("local_workdir"))
-    if sub:
-        merged["substrate"] = sub
-    elif merged.get("remote") and merged.get("git_remote"):
-        merged.setdefault("substrate", "t2")   # 远程项目:本机无句柄,有 git_remote 即跨机可达
-    return write(slug, merged)
+    """幂等 upsert:已存在则只补缺失键(不覆盖既有),不存在则建。返回最终 record。
+
+    ADR 0097 W6:`read()`→合并→`write()` 这段窗口锁起来,而不是只锁 `write()`
+    自己那一下 —— 否则两个并发 `ensure()` 各自读到同一份旧值、算出不重叠的补全,
+    后写的会拿着过期的 `cur` 整份覆盖回去,先写的那次补全**静默丢失**(不报错,
+    表现为"明明 ensure 过却看起来没生效")。锁必须包住"读"到"写"的整段,
+    只锁 `write()` 内部堵不住这个窗口。
+    """
+    with atomic_file.file_lock(_lock_path(slug)):
+        cur = read(slug) or {}
+        merged = dict(cur)
+        for k, v in fields.items():
+            if v is not None and not cur.get(k):
+                merged[k] = v
+        merged.setdefault("slug", slug)
+        merged.setdefault("board", slug)
+        merged.setdefault("remote", bool(cur.get("remote", fields.get("remote", False))))
+        # substrate = 派生缓存(从事实推导,ADR 0061 ⑨):可推导就刷新(不同于其他字段的"只补缺失")
+        sub = derive_substrate(merged.get("local_workdir"))
+        if sub:
+            merged["substrate"] = sub
+        elif merged.get("remote") and merged.get("git_remote"):
+            merged.setdefault("substrate", "t2")   # 远程项目:本机无句柄,有 git_remote 即跨机可达
+        return _write_locked(slug, merged)
 
 
 def list_all():

@@ -35,11 +35,27 @@ import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
 
 import _repo  # noqa: E402
 import ingress  # noqa: E402
+import atomic_file  # noqa: E402 — ADR 0097 W6:原子写 + 跨进程锁,与 workitem_store 同一把工具
 
 BRANCH = "cockpit"
 RELPATH = os.path.join("cockpit", "pending.json")
 STATE = os.path.join(_repo.HERE, ".state", "applied.json")
 DEFAULT_BUS = os.path.join(os.path.dirname(_repo.REPO), "oc-work-bus")
+
+
+def _target_lock(path):
+    """公网并发写同一份声明文件时的互斥闸(ADR 0097 W6)。
+
+    `_apply_project`/`_apply_team`/`_apply_goal`/`_apply_area` 都是"读旧值→算新值→
+    (可能还要跑校验脚本→回滚)才落盘",这段窗口暴露给并发请求:两个人几乎同时改
+    同一个 slug(或同一份共享声明文件),后写的会拿着一份已经过期的 `old`/`original`
+    覆盖前一个人刚落的字段 —— 不报错,只是静默丢更新。
+
+    按**目标文件路径**分闸,不是全局一把锁:`_apply_project` 是逐 slug 各一个文件,
+    互不阻塞;`_apply_team`/`_apply_goal`/`_apply_area` 各自的声明文件是全 scope 共享的
+    一份,天然需要整体互斥。锁文件本身(`<path>.lock`)不进版本控制。
+    """
+    return atomic_file.file_lock(path + ".lock")
 
 
 def _git(bus, *args, check=True):
@@ -67,10 +83,10 @@ def load_state():
 
 
 def save_state(st):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    with open(STATE, "w", encoding="utf-8") as f:
-        json.dump(st, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    # ADR 0097 W6:原子写(temp+fsync+rename)。这个文件此前是裸截断写 ——
+    # 崩在 dump 中途会留下半截 JSON,下次 load_state() 直接 JSONDecodeError,
+    # 而它记的是「哪些意图已应用过」,读不出来的后果是重复应用或漏应用,不是空数据。
+    atomic_file.write_text(STATE, json.dumps(st, ensure_ascii=False, indent=2) + "\n")
 
 
 # ── 应用:只走【既有】写入路径 ────────────────────────────────────────────────
@@ -161,53 +177,57 @@ def _apply_project(it):
         raise ingress.Rejected(f"division 不在组织树:{division}(允许 {sorted(divs)})")
 
     path = os.path.join(core, f"{slug}.yaml")
-    exposure, created = "private", not os.path.isfile(path)
-    old = {}
-    if not created:
-        old = yaml.safe_load(open(path, encoding="utf-8")) or {}
-        exposure = old.get("exposure") or "private"     # 单向门:不被公网意图动
+    # ADR 0097 W6:读旧值→算新值→落盘这段窗口锁起来 —— 两个公网请求几乎同时改
+    # 同一个 slug 时,后写的此前会拿着一份已经过期的 `old` 覆盖前一个人刚落的字段
+    # (静默丢更新,不报错)。`_target_lock` 是与 `projects_registry`/`workitem_store`
+    # 同一把 flock 工具,按目标文件路径分闸 —— 不同 slug 互不阻塞。
+    with _target_lock(path):
+        exposure, created = "private", not os.path.isfile(path)
+        old = {}
+        if not created:
+            old = yaml.safe_load(open(path, encoding="utf-8")) or {}
+            exposure = old.get("exposure") or "private"     # 单向门:不被公网意图动
 
-    # 归属领域(ADR 0076 不变式 9)。领域层不在(裸 checkout)→ 整段跳过,不阻断。
-    areas = _valid_areas()
-    area = it.get("area") or old.get("area")
-    if areas is not None:
-        if not area:
-            raise ingress.Rejected(
-                f"project 意图缺 area —— 每个项目必须归属一个 active 领域"
-                f"(无主项目 = 注意力黑洞,ADR 0076 不变式 9)。可选:{sorted(areas)}")
-        if area not in areas:
-            raise ingress.Rejected(
-                f"area 不在 active 领域闭集:{area}(允许 {sorted(areas)})")
+        # 归属领域(ADR 0076 不变式 9)。领域层不在(裸 checkout)→ 整段跳过,不阻断。
+        areas = _valid_areas()
+        area = it.get("area") or old.get("area")
+        if areas is not None:
+            if not area:
+                raise ingress.Rejected(
+                    f"project 意图缺 area —— 每个项目必须归属一个 active 领域"
+                    f"(无主项目 = 注意力黑洞,ADR 0076 不变式 9)。可选:{sorted(areas)}")
+            if area not in areas:
+                raise ingress.Rejected(
+                    f"area 不在 active 领域闭集:{area}(允许 {sorted(areas)})")
 
-    # 服务于哪些目标(可选,可跨领域)。给了就必须在 active 目标闭集内。
-    active = _valid_goals()
-    goals = list(it.get("goals") or old.get("goals") or [])
-    if active is not None and goals:
-        bad = [g for g in goals if g not in active]
-        if bad:
-            raise ingress.Rejected(
-                f"goals 不在 active 目标闭集:{bad}(允许 {sorted(active)})")
+        # 服务于哪些目标(可选,可跨领域)。给了就必须在 active 目标闭集内。
+        active = _valid_goals()
+        goals = list(it.get("goals") or old.get("goals") or [])
+        if active is not None and goals:
+            bad = [g for g in goals if g not in active]
+            if bad:
+                raise ingress.Rejected(
+                    f"goals 不在 active 目标闭集:{bad}(允许 {sorted(active)})")
 
-    data = {"slug": slug,
-            "title": (it.get("title") or slug)[:80],
-            "category": category}
-    if area:
-        data["area"] = area
-    if division:
-        data["division"] = division
-    data["exposure"] = exposure
-    if goals:
-        data["goals"] = goals
-    data["description"] = it["content"]
+        data = {"slug": slug,
+                "title": (it.get("title") or slug)[:80],
+                "category": category}
+        if area:
+            data["area"] = area
+        if division:
+            data["division"] = division
+        data["exposure"] = exposure
+        if goals:
+            data["goals"] = goals
+        data["description"] = it["content"]
 
-    header = (
-        f"# project/core/{slug}.yaml — 声明层。本条由**公网意图**落地\n"
-        f"# (ADR 0071 功能面对等;意图 id={it.get('id')} 提交于 {it.get('submitted_at') or '?'})。\n"
-        f"# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
-    )
-    body = yaml.safe_dump(data, allow_unicode=True, default_flow_style=False, sort_keys=False)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(header + body)
+        header = (
+            f"# project/core/{slug}.yaml — 声明层。本条由**公网意图**落地\n"
+            f"# (ADR 0071 功能面对等;意图 id={it.get('id')} 提交于 {it.get('submitted_at') or '?'})。\n"
+            f"# 它在 git 里 —— 有 diff、过 CI、可 revert;exposure 仍只能在私域改。\n"
+        )
+        body = yaml.safe_dump(data, allow_unicode=True, default_flow_style=False, sort_keys=False)
+        atomic_file.write_text(path, header + body)
 
     # 派生视图重生(下游唯一读点;CI 有 in-sync 门,不刷会红)。
     # 直接跑脚本而非 import:模块名 `gen-projects-view` 带连字符,不是合法标识符。
@@ -331,33 +351,34 @@ def _apply_team(it):
     if not os.path.isfile(path):
         raise ingress.Rejected(f"团队声明源不存在:{path}")
 
-    original = open(path, encoding="utf-8").read()
-    new_text, created = _upsert_yaml_entry(original, list_key, name, entry)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(new_text)
+    # ADR 0097 W6:这个文件是**所有** team 条目共享的一份(不是按 slug 分文件),
+    # 读旧文本→文本手术→(可能)回滚这段必须整体互斥 —— 否则并发的两个团队编辑
+    # 请求会各自基于同一份 `original` 手术,后写的回滚分支还可能把先写的那份也冲掉。
+    with _target_lock(path):
+        original = open(path, encoding="utf-8").read()
+        new_text, created = _upsert_yaml_entry(original, list_key, name, entry)
+        atomic_file.write_text(path, new_text)
 
-    validator = os.path.join(_repo.REPO, "team", "materialize", "model", "validate_roster.py")
-    try:
-        r = subprocess.run([sys.executable, validator], capture_output=True, text=True, timeout=180)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(original)
-        raise ingress.Rejected(f"validate_roster 没跑起来,已回滚:{type(e).__name__}")
-    if r.returncode != 0:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(original)                          # ★ 红则整文件回滚,不留半成品
-        tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-        raise ingress.Rejected(f"改动过不了 validate_roster,已回滚 —— {tail}")
+        validator = os.path.join(_repo.REPO, "team", "materialize", "model", "validate_roster.py")
+        try:
+            r = subprocess.run([sys.executable, validator], capture_output=True, text=True, timeout=180)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            atomic_file.write_text(path, original)
+            raise ingress.Rejected(f"validate_roster 没跑起来,已回滚:{type(e).__name__}")
+        if r.returncode != 0:
+            atomic_file.write_text(path, original)      # ★ 红则整文件回滚,不留半成品
+            tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
+            raise ingress.Rejected(f"改动过不了 validate_roster,已回滚 —— {tail}")
 
-    # 派生视图重生 —— **只刷 roster.v1.json**。
-    # 刻意不刷 portal.json:它除声明外还聚合**运行态**(hermes-home 各 profile 的
-    # 待晋升 skill、.oc-suggestions.json 建议台账)—— 在拿不到那些数据的机器上重生
-    # 会把 candidates / pending_* **清零**(实测:18 条 candidates 直接消失)。
-    # portal.json 由 install-team.sh 在宿主上刷,不归本路径管。
-    g = os.path.join(_repo.REPO, "team", "materialize", "compile", "views",
-                     "gen-roster-view.py")
-    if os.path.isfile(g):
-        subprocess.run([sys.executable, g], capture_output=True, text=True, timeout=120)
+        # 派生视图重生 —— **只刷 roster.v1.json**。
+        # 刻意不刷 portal.json:它除声明外还聚合**运行态**(hermes-home 各 profile 的
+        # 待晋升 skill、.oc-suggestions.json 建议台账)—— 在拿不到那些数据的机器上重生
+        # 会把 candidates / pending_* **清零**(实测:18 条 candidates 直接消失)。
+        # portal.json 由 install-team.sh 在宿主上刷,不归本路径管。
+        g = os.path.join(_repo.REPO, "team", "materialize", "compile", "views",
+                         "gen-roster-view.py")
+        if os.path.isfile(g):
+            subprocess.run([sys.executable, g], capture_output=True, text=True, timeout=120)
 
     return {"ok": True, "file": path, "name": name, "scope": scope, "created": created}
 
@@ -410,72 +431,71 @@ def _apply_goal(it):
     if not os.path.isfile(path):
         raise ingress.Rejected(f"目标声明源不存在:{path}(本仓未装 ADR 0073 目标层?)")
 
-    original = open(path, encoding="utf-8").read()
-    doc = yaml.safe_load(original) or {}
-    old = next((g for g in (doc.get("goals") or []) if (g or {}).get("slug") == slug), None)
-    created = old is None
+    # ADR 0097 W6:同 `_apply_team` —— 一份共享文件,读→手术→(可能)回滚整体互斥。
+    with _target_lock(path):
+        original = open(path, encoding="utf-8").read()
+        doc = yaml.safe_load(original) or {}
+        old = next((g for g in (doc.get("goals") or []) if (g or {}).get("slug") == slug), None)
+        created = old is None
 
-    entry = dict(old or {})
-    entry.pop("slug", None)
-    entry["title"] = (it.get("title") or (old or {}).get("title") or slug)[:30]
-    entry["why"] = it["content"]
+        entry = dict(old or {})
+        entry.pop("slug", None)
+        entry["title"] = (it.get("title") or (old or {}).get("title") or slug)[:30]
+        entry["why"] = it["content"]
 
-    # 归属领域:新建必填且必须在 active 闭集内;改旧条目不给则保留原值。
-    area = it.get("area") or (old or {}).get("area")
-    valid = _valid_areas()
-    if valid is not None:
-        if not area:
-            raise ingress.Rejected(
-                f"goal 意图缺 area —— 目标必须归属一个领域(active:{sorted(valid)})")
-        if area not in valid:
-            raise ingress.Rejected(
-                f"goal 的 area '{area}' 不在 active 领域闭集(允许 {sorted(valid)})")
-    if area:
-        entry["area"] = area
+        # 归属领域:新建必填且必须在 active 闭集内;改旧条目不给则保留原值。
+        area = it.get("area") or (old or {}).get("area")
+        valid = _valid_areas()
+        if valid is not None:
+            if not area:
+                raise ingress.Rejected(
+                    f"goal 意图缺 area —— 目标必须归属一个领域(active:{sorted(valid)})")
+            if area not in valid:
+                raise ingress.Rejected(
+                    f"goal 的 area '{area}' 不在 active 领域闭集(允许 {sorted(valid)})")
+        if area:
+            entry["area"] = area
 
-    if it.get("horizon"):
-        entry["horizon"] = it["horizon"]
-    if it.get("success"):
-        entry["success"] = list(it["success"])
+        if it.get("horizon"):
+            entry["horizon"] = it["horizon"]
+        if it.get("success"):
+            entry["success"] = list(it["success"])
 
-    # 新建:补齐 schema 必填。status 新建为 active —— 0076 后目标不持配额,
-    # 新建一条 active 目标扰动不了任何配额计算(那是领域的事),故无需再留"空壳"后门。
-    entry.setdefault("horizon", "2099-Q4")
-    entry.setdefault("success", ["TODO(创始人):这个目标怎样算成功"])
-    entry["status"] = (old or {}).get("status", "active")   # ★ 既有值原样保留
+        # 新建:补齐 schema 必填。status 新建为 active —— 0076 后目标不持配额,
+        # 新建一条 active 目标扰动不了任何配额计算(那是领域的事),故无需再留"空壳"后门。
+        entry.setdefault("horizon", "2099-Q4")
+        entry.setdefault("success", ["TODO(创始人):这个目标怎样算成功"])
+        entry["status"] = (old or {}).get("status", "active")   # ★ 既有值原样保留
 
-    # 字段顺序对齐 schema 的可读顺序(area/title/why/horizon/success/status)
-    ordered = {k: entry[k] for k in ("area", "title", "why", "horizon", "success", "status")
-               if k in entry}
-    ordered.update({k: v for k, v in entry.items() if k not in ordered})
+        # 字段顺序对齐 schema 的可读顺序(area/title/why/horizon/success/status)
+        ordered = {k: entry[k] for k in ("area", "title", "why", "horizon", "success", "status")
+                   if k in entry}
+        ordered.update({k: v for k, v in entry.items() if k not in ordered})
 
-    new_text, _ = _upsert_yaml_entry(original, "goals", slug, ordered, id_key="slug")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(new_text)
+        new_text, _ = _upsert_yaml_entry(original, "goals", slug, ordered, id_key="slug")
+        atomic_file.write_text(path, new_text)
 
-    # 两道闸都要过:goal 自身形校验 + project 侧的 9-12 条跨表对账(引用/配平/归档)。
-    for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
-                os.path.join("project", "materialize", "model", "validate_projects.py")):
-        v = os.path.join(_repo.REPO, *rel.split(os.sep))
-        if not os.path.isfile(v):
-            continue
-        try:
-            r = subprocess.run([sys.executable, v], capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(original)
-            raise ingress.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
-        if r.returncode != 0:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(original)                      # ★ 红则整文件回滚,不留半成品
-            tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-            raise ingress.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
+        # 两道闸都要过:goal 自身形校验 + project 侧的 9-12 条跨表对账(引用/配平/归档)。
+        for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
+                    os.path.join("project", "materialize", "model", "validate_projects.py")):
+            v = os.path.join(_repo.REPO, *rel.split(os.sep))
+            if not os.path.isfile(v):
+                continue
+            try:
+                r = subprocess.run([sys.executable, v], capture_output=True, text=True, timeout=120)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                atomic_file.write_text(path, original)
+                raise ingress.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
+            if r.returncode != 0:
+                atomic_file.write_text(path, original)  # ★ 红则整文件回滚,不留半成品
+                tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
+                raise ingress.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
 
-    # 派生视图重生(goals 并进 projects.v1.json,下游唯一读点)
-    subprocess.run([sys.executable,
-                    os.path.join(_repo.REPO, "project", "materialize",
-                                 "compile", "views", "gen-projects-view.py")],
-                   capture_output=True, text=True, timeout=60)
+        # 派生视图重生(goals 并进 projects.v1.json,下游唯一读点)
+        subprocess.run([sys.executable,
+                        os.path.join(_repo.REPO, "project", "materialize",
+                                     "compile", "views", "gen-projects-view.py")],
+                       capture_output=True, text=True, timeout=60)
 
     return {"ok": True, "file": path, "slug": slug, "created": created,
             "area": ordered.get("area"), "status": ordered["status"]}
@@ -517,55 +537,54 @@ def _apply_area(it):
     if not os.path.isfile(path):
         raise ingress.Rejected(f"领域声明源不存在:{path}(本仓未装 ADR 0076 领域层?)")
 
-    original = open(path, encoding="utf-8").read()
-    doc = yaml.safe_load(original) or {}
-    old = next((a for a in (doc.get("areas") or []) if (a or {}).get("slug") == slug), None)
-    created = old is None
+    # ADR 0097 W6:同 `_apply_team`/`_apply_goal` —— 一份共享文件,整体互斥。
+    with _target_lock(path):
+        original = open(path, encoding="utf-8").read()
+        doc = yaml.safe_load(original) or {}
+        old = next((a for a in (doc.get("areas") or []) if (a or {}).get("slug") == slug), None)
+        created = old is None
 
-    entry = dict(old or {})
-    entry.pop("slug", None)
-    entry["title"] = (it.get("title") or (old or {}).get("title") or slug)[:30]
-    entry["why"] = it["content"]
-    if it.get("standard"):
-        entry["standard"] = it["standard"]
-    if it.get("objects"):
-        entry["objects"] = list(it["objects"])
+        entry = dict(old or {})
+        entry.pop("slug", None)
+        entry["title"] = (it.get("title") or (old or {}).get("title") or slug)[:30]
+        entry["why"] = it["content"]
+        if it.get("standard"):
+            entry["standard"] = it["standard"]
+        if it.get("objects"):
+            entry["objects"] = list(it["objects"])
 
-    entry.setdefault("standard", "TODO(创始人):这个域什么算健康")
-    entry.setdefault("objects", ["Note"])              # schema 要求 ≥1 项;中性占位
-    entry["budget"] = (old or {}).get("budget", 0)         # ★ 既有值原样保留,新建为 0
-    entry["status"] = (old or {}).get("status", "paused")  # ★ 既有值原样保留,新建为 paused
+        entry.setdefault("standard", "TODO(创始人):这个域什么算健康")
+        entry.setdefault("objects", ["Note"])              # schema 要求 ≥1 项;中性占位
+        entry["budget"] = (old or {}).get("budget", 0)         # ★ 既有值原样保留,新建为 0
+        entry["status"] = (old or {}).get("status", "paused")  # ★ 既有值原样保留,新建为 paused
 
-    ordered = {k: entry[k] for k in
-               ("title", "why", "budget", "standard", "status", "objects") if k in entry}
-    ordered.update({k: v for k, v in entry.items() if k not in ordered})
+        ordered = {k: entry[k] for k in
+                   ("title", "why", "budget", "standard", "status", "objects") if k in entry}
+        ordered.update({k: v for k, v in entry.items() if k not in ordered})
 
-    new_text, _ = _upsert_yaml_entry(original, "areas", slug, ordered, id_key="slug")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(new_text)
+        new_text, _ = _upsert_yaml_entry(original, "areas", slug, ordered, id_key="slug")
+        atomic_file.write_text(path, new_text)
 
-    # 两道闸都要过:领域/目标自身形校验 + project 侧的 9-12 条跨表对账。
-    for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
-                os.path.join("project", "materialize", "model", "validate_projects.py")):
-        v = os.path.join(_repo.REPO, *rel.split(os.sep))
-        if not os.path.isfile(v):
-            continue
-        try:
-            r = subprocess.run([sys.executable, v], capture_output=True, text=True, timeout=120)
-        except (OSError, subprocess.TimeoutExpired) as e:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(original)
-            raise ingress.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
-        if r.returncode != 0:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(original)                      # ★ 红则整文件回滚,不留半成品
-            tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
-            raise ingress.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
+        # 两道闸都要过:领域/目标自身形校验 + project 侧的 9-12 条跨表对账。
+        for rel in (os.path.join("goal", "goal-ops", "validate_goals.py"),
+                    os.path.join("project", "materialize", "model", "validate_projects.py")):
+            v = os.path.join(_repo.REPO, *rel.split(os.sep))
+            if not os.path.isfile(v):
+                continue
+            try:
+                r = subprocess.run([sys.executable, v], capture_output=True, text=True, timeout=120)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                atomic_file.write_text(path, original)
+                raise ingress.Rejected(f"{os.path.basename(v)} 没跑起来,已回滚:{type(e).__name__}")
+            if r.returncode != 0:
+                atomic_file.write_text(path, original)  # ★ 红则整文件回滚,不留半成品
+                tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400]
+                raise ingress.Rejected(f"改动过不了 {os.path.basename(v)},已回滚 —— {tail}")
 
-    subprocess.run([sys.executable,
-                    os.path.join(_repo.REPO, "project", "materialize",
-                                 "compile", "views", "gen-projects-view.py")],
-                   capture_output=True, text=True, timeout=60)
+        subprocess.run([sys.executable,
+                        os.path.join(_repo.REPO, "project", "materialize",
+                                     "compile", "views", "gen-projects-view.py")],
+                       capture_output=True, text=True, timeout=60)
 
     return {"ok": True, "file": path, "slug": slug, "created": created,
             "budget": ordered["budget"], "status": ordered["status"]}
@@ -578,26 +597,32 @@ APPLIERS = {"memory": _apply_memory, "team": _apply_team,
 def run(bus, dry_run=False):
     pending = fetch_pending(bus)
     passed, rejected = ingress.partition(pending)
-    st = load_state()
-    already = set(st.get("applied") or [])
+    # ADR 0097 W6:load→(应用)→save 整体互斥。本函数是批处理入口,正常只有一个
+    # cron 实例在跑,但调度器偶发重叠触发(同类事故 docs/TODO.md 里已经记过一次
+    # "cron 停摆又重叠"的教训)时,两个并发的 run() 会各自基于同一份 `already`
+    # 判断"要不要应用",都应用一遍不是灾难(APPLIERS 本身幂等),但**谁的 save_state
+    # 后写谁赢**会丢掉另一个的 rejected 记录 —— 那是静默的审计缺失,锁住即可避免。
+    with _target_lock(STATE):
+        st = load_state()
+        already = set(st.get("applied") or [])
 
-    todo = [it for it in passed if it["id"] not in already]
-    applied, failed = [], list(rejected)
+        todo = [it for it in passed if it["id"] not in already]
+        applied, failed = [], list(rejected)
 
-    for it in todo:
-        if dry_run:
-            applied.append(it["id"])
-            continue
-        try:
-            APPLIERS[it["target"]](it)
-            applied.append(it["id"])
-        except Exception as e:
-            failed.append({"id": it["id"], "reason": f"{type(e).__name__}: {e}"[:300]})
+        for it in todo:
+            if dry_run:
+                applied.append(it["id"])
+                continue
+            try:
+                APPLIERS[it["target"]](it)
+                applied.append(it["id"])
+            except Exception as e:
+                failed.append({"id": it["id"], "reason": f"{type(e).__name__}: {e}"[:300]})
 
-    if not dry_run and (applied or failed):
-        st["applied"] = sorted(already | set(applied))
-        st["rejected"] = (st.get("rejected") or [])[-200:] + failed   # 拒绝要留痕
-        save_state(st)
+        if not dry_run and (applied or failed):
+            st["applied"] = sorted(already | set(applied))
+            st["rejected"] = (st.get("rejected") or [])[-200:] + failed   # 拒绝要留痕
+            save_state(st)
 
     return {"pending": len(pending), "passed": len(passed), "skipped_already": len(passed) - len(todo),
             "applied": applied, "rejected": failed}

@@ -57,6 +57,8 @@ else
   # session_tools 现在也搬进了 oc.db,它守的 owner 隔离/anchor 闭集/正文不落盘三条边界
   # 不能继续裸跑在 CI 之外。
   VENDOR_FREE+=(selftest_sessions)
+  # 声明层并发写互斥闸(ADR 0097 W6)。纯 stdlib(threading + atomic_file),不碰 hermes_cli。
+  VENDOR_FREE+=(selftest_appliers_locking selftest_projects_registry_locking)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi
