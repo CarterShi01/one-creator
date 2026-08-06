@@ -20,9 +20,11 @@ summary: ""
 
 ## 2. 成功判据与证据
 
+<!-- OC:GEN criteria-table — 判据列生成自 manifest.success_criteria;判定与证据两列由人填。 -->
 | 成功判据 | 判定 | 证据 refs |
 |---|---|---|
 | [WorkItem criterion] | [pass/fail] | [`repo://` / `kanban://` / `records://`] |
+<!-- OC:END criteria-table -->
 
 ## 3. Artifact Index 核对
 

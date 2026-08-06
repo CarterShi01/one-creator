@@ -16,7 +16,7 @@
 #     It does NOT talk to the agent over HTTP. There is no HERMES_API_URL.
 #   - Hermes home is a host dir ./hermes-home (native layout, no notebook
 #     abstraction); the whole home is git-backed (memories/skills/cron) to the
-#     one-creator-notebook remote, with secrets/DB/caches gitignored.
+#     oc-brain-bus remote, with secrets/DB/caches gitignored.
 #   - The Hermes OpenAI-compatible API server (8642) is OFF for P0 (not exposed).
 #   - approvals.mode lives in config.yaml (hermes-home/config.yaml), not an HTTP API.
 #
@@ -33,6 +33,13 @@ services:
     environment:
       - HERMES_HOME=/home/hermes/.hermes
       - OC_HERMES_SRC=/opt/hermes
+      # ADR 0096:WorkItem 过程文件之家 = oc-work-bus 的 clone。
+      # 放在既有的 /workspace 卷里(宿主 oc-hands-workspace),**不新增卷**:
+      #   ① 手 RW / 脑 RO 这对权限,那个卷本来就是对的;
+      #   ② 宿主持久 —— 容器内的家会随 `up.sh 重建 hermes-agent` 清空,而这是手侧
+      #      唯一一份不可重建的真相,放容器里是数据丢失。
+      # 点号开头,不会被当成项目 checkout。
+      - OC_WORK_ROOT=/workspace/.oc-work
       # BUG-6/signal-deadlock 修:gateway(dispatcher+bridge)是最重的看板写者,之前漏配
       # busy_timeout → 跑 120s DEFAULT,持写锁时把 brain-mcp 的 signal 挂满 120s。补齐到 20s(对齐
       # brain-mcp 两实例),写争用最坏挂 ~20s 而非 2min。(e2e CC18 signal 死锁的根因,2026-06-15)
@@ -78,7 +85,7 @@ services:
       #   (memories/skills/cron),密钥/DB/缓存由 hermes-home/.gitignore 排除。
       #   去掉了 notebook 抽象:memories 现在原生落在 ./hermes-home/memories。
       - ./hermes-home:/home/hermes/.hermes
-      # 知识中枢 notebook:独立项目 repo(CarterShi01/notebook-manager),物理住 ./notebook(已从 hermes-home 迁出,
+      # 知识中枢 notebook:独立项目 repo(CarterShi01/oc-notebook-bus),物理住 ./notebook(已从 hermes-home 迁出,
       # 自有 sync,见 docs/notebook-migration.md)。仍以顶层 /notebook 暴露给手(CC)—— 手经 /notebook 干净读写,
       # 无需翻进大脑私人 home(.env/凭证/sessions/kanban.db)。挂顶层避免在宿主 oc-hands-workspace 造空挂载点。
       - ./notebook:/notebook
@@ -396,6 +403,7 @@ services:
     command: ["/one-creator/brain-mcp/server.py"]
     user: "${UID:-1000}:${GID:-1000}"
     environment:
+      - OC_WORK_ROOT=/workspace/.oc-work   # ADR 0096:与手同一个根(该卷对脑已是 :ro)
       - PYTHONUNBUFFERED=1
       - OC_HERMES_SRC=/opt/hermes
       - HERMES_HOME=/home/hermes/.hermes

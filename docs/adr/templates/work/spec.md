@@ -15,6 +15,10 @@ summary: ""              # 一句话,供 gen-work-index
 
 # Spec:[名称]
 
+<!-- OC:GEN verbatim — 由 WorkItem manifest 的 ask 生成。不要手改:改 WorkItem 后重跑 scaffolder。 -->
+> **原话**:[这件活还没有原话锚 —— 跑 `/ask` 或 `workitem_update` 补 `ask.verbatim`]
+<!-- OC:END verbatim -->
+
 ## 0. 产品锚(为什么做)
 
 - `prd_ref`:[P-NNNN] —— 本次改变服务于哪条产品真相;一句话复述该条目与本单元的关系。
@@ -62,16 +66,24 @@ summary: ""              # 一句话,供 gen-work-index
 
 ## 4. 成功判据(可度量、技术无关)
 
+<!-- OC:GEN success — 生成自 manifest.success_criteria。★真相源是 WorkItem,不是本文件:
+     要改判据走 workitem_update,然后重跑 scaffolder。手改这里会被 --check 判为漂移。 -->
 - **SC-001**:[如"用户 2 分钟内完成 X"]
 - **SC-002**:[如"Y 相关的返工/工单减少 50%"]
+<!-- OC:END success -->
 
 ## 5. 范围外(明确不做)
 
+<!-- OC:GEN not-this — 生成自 manifest.ask.not_this(验收的反例 = 红绿例的另一半)。 -->
 - [本次不覆盖的事,防蔓延]
+<!-- OC:END not-this -->
 
 ## 6. 假设与依赖
 
+<!-- OC:GEN premises — 生成自 manifest.ask.premises 与 manifest.constraints。
+     前提被现实推翻时,`/result` 会记 broken 并上浮到 `/next`——它们是有人守的,不是摆设。 -->
 - [对用户/环境/既有系统的假设;依赖的外部条件]
+<!-- OC:END premises -->
 
 ## 7. 关联
 

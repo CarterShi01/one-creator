@@ -117,7 +117,8 @@ Hermes 的原话说明这是刻意的:*"Each child task body is what a fresh wor
 **默认全是单期产物。溢出当时不问"这该不该进 ADR"。**
 
 需要的东西**全部已有**:`docs/work/<workitem-id>-<slug>/` 布局 + work-doc frontmatter + 模板。
-唯一要补的是**让它真的被物化**(`create-workitem-context.py` 现在零 Python 调用方)。
+唯一要补的是**让它真的被物化**。~~`create-workitem-context.py` 现在零 Python 调用方~~
+→ **2026-08-06 已补**:调用方是**手**,挂在 `/do` 第 9 步(见 §7 ① 的更正)。
 
 ### 3.2 留下来(收单) —— 一次汇总,不是门
 
@@ -265,7 +266,18 @@ git 确认两个单元 2026-07-04 同日建同日退,commit 写明"退役(integr
 
 ### 实施中被现实推翻的两处(记在这里,别再按原计划推理)
 
-**① P3 原计划「`create-workitem-context.py` 接上真调用方」—— 结构上做不到。**
+**① P3 原计划「`create-workitem-context.py` 接上真调用方」—— ~~结构上做不到~~。**
+
+> ⚠️ **2026-08-06 更正(ADR 0095 后续):这条结论的范围推过头了,现已推翻。**
+> 下面的论据只证明了 **brain-mcp 不能在 Python 里调本脚本**,没有证明**没有调用方** ——
+> 漏掉的那个显然的调用方是**手**:`/do` 就跑在手上,手有 Bash、对 repo 有完整写权。
+> (旁证:`team/core/skills/write-spec.md` 第 2 步逐字就是这条命令 —— 手侧调用方一直存在,
+> 只是被写进了一个没人触发的 skill,而不是 `/do` 的流程里。)
+> **现在**:`/do` 落卡后直接跑它,并用 `workitem_get` 的 JSON 生成 `OC:GEN` 块;
+> `context_state()` 保留,它从"唯一的补偿措施"降为"物化失败时的可见性兜底"。
+> 见 `team/core/commands/do.md` 第 9 步与 `context/context-ops/create-workitem-context.py` 头注。
+
+原论据(对 brain 侧成立,保留):
 `docker-compose.yml` 把手的工作区以 **`/workspace:ro`** 挂进 brain-mcp:**大脑对项目 repo 只读**。
 所以那个脚本不是「忘了接调用方」,是物化只能发生在有写权的一侧(手)。把挂载改成 RW = 大脑能改
 任何项目的代码,为省一次脚本调用换这个不划算。

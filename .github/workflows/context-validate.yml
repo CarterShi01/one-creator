@@ -40,6 +40,8 @@ jobs:
           python3 context/context-ops/validate-adr.py docs/adr
           python3 context/context-ops/selftest_doc_lifecycle.py
           python3 context/context-ops/selftest_workitem_docs.py
+      - name: WorkItem Context:索引 in-sync · 生成块不漂 · 总线那份不陈旧(ADR 0095/0096;CI 上够不到 manifest → 降级成员比对+形检,会明说)
+        run: python3 context/context-ops/create-workitem-context.py --check
       - name: 本仓自装件不漂(install-context.sh 的输出应已提交)
         # 根因:docs/adr/{scripts,*.schema.json,context-registry.yaml,templates/work} 是 install-context.sh 的
         # 输出(本仓装自己),不是手抄副本。改了 context/core 或 context-ops 却没重跑 install,
