@@ -38,11 +38,12 @@ last_reconciled: "2026-08-06"
 > **`oc-cockpit` 不在此表** —— 它是 `cockpit/` 的 **subtree split 投影**(§2.1),
 > 派生物、不是独立真相源,丢了重跑 `tools/publish-cockpit.sh` 即可。
 >
-> ⚠️ **创始人 2026-08-06 表示不再使用它**(「不是真的删,是不要用」)。**退役范围待定** ——
-> 它当前**不是死的**:2026-08-03 刚 publish 过、bot 容器当日仍有活动、
-> `cockpit-validate.yml` 是活闸、34 篇 ADR 引用它、`cockpit/` 有 255 个跟踪文件。
-> 停用前要逐项裁定的清单见 §2.1.1。**在裁定之前本章按"仍在役"描述现状**,
-> 不提前把它写成已退役 —— 文档写在事实前面,下一个人就会照着一个不存在的状态推理。
+> ⚠️ **创始人 2026-08-06 裁定:只停「不再 publish」这一档,其余一律不动。**
+> 已执行 —— `tools/publish-cockpit.sh` 加了 fail-closed 闸(§2.1.1)。
+> **`oc-cockpit` 远端仓、`cockpit/` 255 个文件、`cockpit-validate` 闸、
+> `oc-brain-mcp-cockpit-bot` 容器、34 篇 ADR 全部照旧。**
+> 本章仍按"仍在役"描述它们的现状 —— 文档写在事实前面,下一个人就会照着一个
+> 不存在的状态推理。
 
 ### 1.2 ★ 第五处:脑侧运行态 —— **完全无备份**
 
@@ -77,21 +78,28 @@ last_reconciled: "2026-08-06"
   这是主防线,脚本里的模式扫描只是纵深(方向不能反,见 `verification-plane.md` §7)。
 - 恢复:重跑 split,零手工。
 
-#### 2.1.1 若要停用,这几项各自要有归宿(尚未裁定)
+#### 2.1.1 退役进度:只走了第一档
 
-| 项 | 现状 | 停用意味着 |
+| 项 | 状态 | 说明 |
 |---|---|---|
-| `tools/publish-cockpit.sh` | 手动跑,**不在 CI** | 停跑即可,零风险 |
-| `oc-cockpit` 远端仓 | 存在,2026-08-03 最后一次 publish | 归档(设 archived)还是留着不动 |
-| `cockpit/`(255 文件) | 在本仓、被 `cockpit-validate` 守 | 删?冻结?闸要不要退 |
-| `oc-brain-mcp-cockpit-bot` 容器 | **在跑,当日有活动** | 停容器 = 公网入口消失 |
-| 公网 Gateway / 北京机 | 见 `system-topology.md` | 这条链一起退还是只退座舱 |
-| 34 篇引用它的 ADR | append-only | 加历史 banner,不改正文 |
-| `PANEL_SURFACE` / `BOT_*` 面 | `gate/persona.py` 里的活闭集 | 面要不要收窄(收窄会改 `selftest_persona` 的相等断言) |
+| **`tools/publish-cockpit.sh`** | ✅ **已停用** | 脚本内 fail-closed 闸;`OC_COCKPIT_PUBLISH_ACK=1` 可显式恢复 |
+| `oc-cockpit` 远端仓 | ⏸ 不动 | 保留,不归档 |
+| `cockpit/`(255 文件) | ⏸ 不动 | 仍在本仓,仍被 `cockpit-validate` 守 |
+| `oc-brain-mcp-cockpit-bot` 容器 | ⏸ 不动 | 照跑 |
+| 公网 Gateway / 北京机 | ⏸ 不动 | 见 `system-topology.md` |
+| 34 篇引用它的 ADR | ⏸ 不动 | append-only,不加 banner(没有实质变化可记) |
+| `PANEL_SURFACE` / `BOT_*` 面 | ⏸ 不动 | 收窄会改 `selftest_persona` 的相等断言 |
 
-**判据建议**:先只停「**不再 publish**」(零风险、可逆),观察一段时间确认真的没人用,
-再决定要不要动容器与代码。**别一次性拆** —— 34 篇 ADR 和一道 CI 闸说明它曾经承重,
-承重件退役要留观察期。
+**为什么只走第一档**:34 篇 ADR 加一道 CI 闸说明它曾经承重,**承重件退役要留观察期**。
+先停最可逆的那一步,观察确认真的无人使用,再决定要不要动容器与代码。
+
+**这一步基本是把既成事实固化**:本脚本自 2026-08-04 起就不是上线必经路径
+(日常发布改走 `tools/release-cockpit.sh` rsync 到北京机),而最后一次 publish 是 08-03 ——
+自它变成 legacy 之后一次都没跑过。
+
+**为什么闸在脚本里而不是一句注释**:注释挡不住手滑。这是**唯一的控制点** ——
+`cockpit-origin` remote 刻意保留(要恢复时不用重配),控制权全在这道闸上,
+一个开关而不是两个。
 
 ### 2.2 备份(`oc-brain-bus`)—— 单向上行,白名单制
 
@@ -134,7 +142,7 @@ last_reconciled: "2026-08-06"
 | 仓 | 认证 | 硬约束 |
 |---|---|---|
 | `one-creator` | SSH key | `windows-vps` **不给 push 权** —— 暴露机被攻陷炸不了 repo |
-| `oc-cockpit` | SSH key | 只接受 subtree split 的产出,不手工提交 |
+| `oc-cockpit` | SSH key | **已停止 publish**(§2.1.1);仓保留,只接受 subtree split 的产出,不手工提交 |
 | `oc-brain-bus` | fine-grained PAT(`hermes-home/.git/config`) | ⚠️ **明文在磁盘上**;profile 是状态隔离**不是文件系统沙箱**,任何一只手都读得到。建议换 credential helper 或 SSH key |
 | `oc-notebook-bus` | SSH key | |
 | `oc-work-bus` | **每台机一把独立 repo 级 deploy key** | 严禁账号级 SSH key(`cockpit/PLAN.md` 既有纪律);**仓内永不放密钥/凭证/`.env`** |
@@ -177,6 +185,7 @@ git clone git@github.com:CarterShi01/oc-work-bus.git       ../oc-hands-workspace
 
 - **分仓判据只有一条**:最广的分发面与最敏感的内容不能同仓。新增仓必须先过这条。
 - **投影不是真相源** —— 改 `cockpit/`,不改 `oc-cockpit`;出境走构造式白名单。
+- **不再 publish 到 `oc-cockpit`**(2026-08-06);要发必须显式 `OC_COCKPIT_PUBLISH_ACK=1`。
 - **备份是单向上行、deny-by-default**;它不兼任总线。
 - **`oc-work-bus` 内永不放密钥** —— 它会被暴露机 clone,也会被暴露机写。
 - **每台机一把 repo 级 deploy key**,不用账号级 key。

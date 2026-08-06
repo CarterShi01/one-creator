@@ -34,6 +34,32 @@
 #   tools/publish-cockpit.sh
 set -euo pipefail
 
+# ── 停用闸(创始人 2026-08-06 裁定:不再 publish 到 oc-cockpit)──────────────────
+#
+# 只停这一档,**其余一律不动**:oc-cockpit 远端仓保留、`cockpit/` 保留、
+# `cockpit-validate` 闸保留、`oc-brain-mcp-cockpit-bot` 容器照跑、34 篇 ADR 正文不改。
+# 退役范围见 `docs/design/repo-topology.md` §2.1.1。
+#
+# 为什么是脚本里的硬闸而不是一句注释:注释挡不住手滑。这是**唯一的控制点** ——
+# `cockpit-origin` remote 刻意保留(要恢复时不用重配),控制权全在这道闸上。
+#
+# 顺带一提,这一步基本是把既成事实固化:本脚本 2026-08-04 起就已不是上线必经路径
+# (日常发布改走 `tools/release-cockpit.sh` rsync 到北京机),而最后一次 publish 是 08-03。
+if [ "${OC_COCKPIT_PUBLISH_ACK:-}" != "1" ]; then
+  cat >&2 <<'STOP'
+ERROR: 已停用 —— 不再 publish 到 oc-cockpit(创始人 2026-08-06 裁定)。
+
+  这不是故障。日常发布走 tools/release-cockpit.sh(rsync 到北京机),
+  本脚本自 2026-08-04 起就不是上线必经路径。
+
+  确实要发(例如恢复投影或做归档):
+      OC_COCKPIT_PUBLISH_ACK=1 tools/publish-cockpit.sh --dry-run
+
+  背景与完整退役清单:docs/design/repo-topology.md §2.1 / §2.1.1
+STOP
+  exit 1
+fi
+
 PREFIX="cockpit"
 REMOTE_URL="${OC_COCKPIT_REMOTE:-git@github-personal:CarterShi01/oc-cockpit.git}"
 REMOTE_NAME="cockpit-origin"
