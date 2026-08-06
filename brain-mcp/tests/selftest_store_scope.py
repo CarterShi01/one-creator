@@ -24,9 +24,13 @@ import _paths  # noqa: F401,E402
 
 _TMP = tempfile.mkdtemp(prefix="oc-storescope-")
 os.environ["HERMES_HOME"] = _TMP
-# 这两个 env 一旦有值会盖掉家的解析 —— 必须清掉,否则本测试会假绿。
+# 这些 env 一旦有值会盖掉家的解析 —— 必须清掉,否则本测试会假绿。
+# ADR 0097 W3 之后 records/sessions 的逃生阀改名(不再是"目录根",是"库文件路径"),
+# 两个新旧名字都清,防止任何一个从外部残留进来。
 os.environ.pop("OC_MEMORY_ROOT", None)
 os.environ.pop("OC_RECORDS_ROOT", None)
+os.environ.pop("OC_RECORDS_DB", None)
+os.environ.pop("OC_SESSIONS_DB", None)
 
 import memory_tools as MEM  # noqa: E402
 import principal_ctx as PC  # noqa: E402

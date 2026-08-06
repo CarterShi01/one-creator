@@ -53,6 +53,10 @@ else
   # 运行期存储面(ADR 0097)。纯 stdlib(sqlite3),不碰 hermes_cli → 必须进 vendor-free 子集:
   # 它们守的是真相源的事务/并发/导出往返,裸 CI 上跑不到就等于没有闸。
   VENDOR_FREE+=(selftest_oc_store selftest_oc_export)
+  # selftest_sessions 此前**从未被注册**(2026-08-06 发现的既有缺口,ADR 0097 W3 顺手补上)——
+  # session_tools 现在也搬进了 oc.db,它守的 owner 隔离/anchor 闭集/正文不落盘三条边界
+  # 不能继续裸跑在 CI 之外。
+  VENDOR_FREE+=(selftest_sessions)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

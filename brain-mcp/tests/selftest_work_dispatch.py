@@ -208,22 +208,20 @@ check("holder_key:不同人碰巧同机名也是不同 holder(只用 hand 会判
 check("holder_key:无身份 → '?'", LEASE.holder_key(None) == "?")
 
 # ── ⑥ fail-closed(方向反转的那条)──────────────────────────────────────────
-class Boom:
-    def __enter__(self):
-        raise OSError("lease store unavailable")
-
-    def __exit__(self, *a):
-        return False
+# ADR 0097 W3 后存储换成 oc.db,故障注入点从 `oc_filelock.exclusive` 换成 `LEASE._conn`
+# ——被守的性质完全没变:租约存储层不可用时必须 fail-closed,不是"退回全派"。
+def _boom(*_a, **_k):
+    raise OSError("lease store unavailable")
 
 
-_saved = LEASE.oc_filelock.exclusive
-LEASE.oc_filelock.exclusive = lambda *a, **k: Boom()
+_saved = LEASE._conn
+LEASE._conn = _boom
 try:
     fresh5, leased5 = LEASE.split_and_acquire(BOARD, cards, holder=mac)
     check("★⑥ 租约不可用 → **一张都不派**(fail-closed;旧行为是全派,多用户下会派错人)",
           fresh5 == [] and leased5 == [], (fresh5, leased5))
 finally:
-    LEASE.oc_filelock.exclusive = _saved
+    LEASE._conn = _saved
 
 check("恢复后照常工作", LEASE.split_and_acquire(BOARD, cards, holder=mac)[0] != [])
 

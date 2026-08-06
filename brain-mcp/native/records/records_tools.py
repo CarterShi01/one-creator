@@ -1,8 +1,25 @@
-"""brain-mcp · records tools — metadata-only receipt index for Cockpit.
+"""brain-mcp · records tools — metadata-only receipt ledger for Cockpit(ADR 0097 W3)。
 
-The index is append-only JSONL under ``hermes-home/memories/records``. It stores
-only durable references and outcomes; answer text, card bodies, tool results and
-memory content remain in their authoritative systems.
+真相源从 append-only JSONL 换到 `oc.db` 的 `record` 表;**公开面一个字不改**
+(`append(receipt_id, type, timestamp, actor, target_refs, outcome, evidence_refs, memory_ref=None)`
+· `list_(limit=200)`,错误类型 `Rejected` / `Corrupt`)。
+
+## 语义没变的部分
+
+- `append()` 幂等:同 id 同内容 = no-op;同 id 异内容 = `Rejected`。
+- 磁盘上只留白名单字段(`schema_version/receipt_id/type/timestamp/actor/target_refs/outcome/evidence_refs[/memory_ref]`)—
+  答案正文、卡内容、记忆正文一律不进这条账本,那是它作为 metadata-only 索引存在的全部理由。
+
+## 语义**刻意改变**的一点(设计文档 W3 已预告)
+
+旧实现 `list_()` 每次都读**整个文件**、验证**每一行**,任一行坏就让整次调用 `Corrupt` ——
+这是"审计账本要么完整可信、要么大声说坏了"的立场,代价是 O(总行数)。
+
+新实现只查询并验证**返回的那一页**(`ORDER BY seq DESC LIMIT N`)。这不是偷懒:
+写路径本身已经把每条记录过 `_record()` 校验过(INSERT 前),DB 又不像"任何进程都能
+`open(path,'a')`追加一行垃圾"那样容易被绕过 —— 绕过写路径直接改库行,比绕过文件锁
+`open(...).write()` 难得多。窗口外的历史损坏因此从"每次都查"变成"没有主动信号",
+这是**已知、有记录的**代价,不是疏漏。
 """
 from __future__ import annotations
 
@@ -10,14 +27,18 @@ import datetime
 import json
 import os
 import re
-import threading
-from contextlib import contextmanager
+import sys
+
+_STORE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "store")
+if _STORE_DIR not in sys.path:
+    sys.path.insert(0, _STORE_DIR)
+
+import oc_store  # noqa: E402
 
 
 SCHEMA_VERSION = 1
-INDEX_FILE = "index.jsonl"
+INDEX_FILE = "index.jsonl"          # 导出文件名,保留供测试/工具引用(不再是真相源路径)
 
-_LOCK = threading.Lock()
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$")
 _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
@@ -42,32 +63,26 @@ class Corrupt(RuntimeError):
     """The durable index cannot be read without dropping audit evidence."""
 
 
-def _home_for_caller():
-    """当前调用者的家(ADR 0091 W1-c)。多家模式关 → 基础 home;拿不到 → None。
-
-    与 `session_tools` / `workitem_store` 同款 —— `tenancy/home.py` 是"家从 1 个变 N 个"
-    的**唯一**入口,直读 `HERMES_HOME` 就是绕过它。绕过的后果只在 `OC_MULTI_HOME=1`
-    时显形:别人都分家了,这一份还在公共区,于是**看起来隔离了、实际没有**。
+def _db():
+    """测试隔离:`OC_RECORDS_DB` 直接钉死库路径(与旧的 `OC_RECORDS_ROOT` 平级)。
+    没设就走 `oc_store` 的默认解析(跟着 principal/home 走)。
     """
-    try:
-        import principal_ctx
-        import home as _home
-        return _home.home_for(principal_ctx.current_or(None))
-    except Exception:  # noqa: BLE001
-        return None
+    override = os.environ.get("OC_RECORDS_DB")
+    return os.path.abspath(os.path.expanduser(override)) if override else None
+
+
+def _conn():
+    return oc_store.connect_closing(_db())
 
 
 def _root():
-    base = os.environ.get("OC_RECORDS_ROOT")
-    if not base:
-        home = _home_for_caller() or os.environ.get("HERMES_HOME")
-        base = (os.path.join(home, "memories", "records") if home else
-                "~/workspace/one-creator/hermes-home/memories/records")
-    return os.path.abspath(os.path.expanduser(base))
+    """兼容 `selftest_store_scope`(ADR 0091 W1-c 的多家分区验证)。
 
-
-def _path():
-    return os.path.join(_root(), INDEX_FILE)
+    records 不再有专属子目录 —— 真相源现在是与 workitem/session/lease 共享的 `oc.db`,
+    "根"就是那个库文件本身。它随 principal 换根的机制完全交给 `oc_store.db_path()`,
+    本函数**不再自己解析家**(那条职责已经在 W2 交出去了)。
+    """
+    return _db() or oc_store.db_path()
 
 
 def _timestamp(value):
@@ -131,47 +146,22 @@ def _record(receipt_id, type, timestamp, actor, target_refs, outcome,
     return record
 
 
-def _read_handle(handle):
-    handle.seek(0)
-    records = []
+def _decode_row(row):
+    """行 → record dict。坏 JSON / 未知字段 → `Corrupt`(与旧实现同语义)。"""
     try:
-        for number, line in enumerate(handle, 1):
-            if not line.strip():
-                continue
-            try:
-                raw = json.loads(line)
-                record = _record(
-                    raw.get("receipt_id"), raw.get("type"), raw.get("timestamp"),
-                    raw.get("actor"), raw.get("target_refs"), raw.get("outcome"),
-                    raw.get("evidence_refs"), raw.get("memory_ref"))
-            except (AttributeError, json.JSONDecodeError, Rejected) as exc:
-                raise Corrupt(f"records index is corrupt at line {number}") from exc
-            if raw != record:
-                raise Corrupt(f"records index has unknown fields at line {number}")
-            records.append(record)
-    except OSError as exc:
-        raise Corrupt("records index cannot be read") from exc
-    return records
-
-
-@contextmanager
-def _locked_index(path):
-    """Lock the shared index inode across Cockpit and Hermes containers."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+        raw = json.loads(row["doc"])
+    except (TypeError, ValueError) as exc:
+        raise Corrupt(f"records index is corrupt at receipt {row['id']!r}") from exc
     try:
-        handle = open(path, "a+", encoding="utf-8", newline="\n")
-    except OSError as exc:
-        raise Corrupt("records index cannot be opened") from exc
-    try:
-        if os.name == "posix":
-            import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        yield handle
-    finally:
-        if os.name == "posix":
-            import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        handle.close()
+        record = _record(
+            raw.get("receipt_id"), raw.get("type"), raw.get("timestamp"),
+            raw.get("actor"), raw.get("target_refs"), raw.get("outcome"),
+            raw.get("evidence_refs"), raw.get("memory_ref"))
+    except (AttributeError, Rejected) as exc:
+        raise Corrupt(f"records index is corrupt at receipt {row['id']!r}") from exc
+    if raw != record:
+        raise Corrupt(f"records index has unknown fields at receipt {row['id']!r}")
+    return record
 
 
 def append(receipt_id, type, timestamp, actor, target_refs, outcome,
@@ -183,37 +173,41 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
     """
     record = _record(receipt_id, type, timestamp, actor, target_refs, outcome,
                      evidence_refs, memory_ref)
-    path = _path()
     encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    with _LOCK:
-        with _locked_index(path) as handle:
-            for existing in _read_handle(handle):
-                if existing["receipt_id"] != record["receipt_id"]:
-                    continue
-                if existing != record:
+    targets = record["target_refs"]
+    with _conn() as conn:
+        with oc_store.txn(conn):
+            existing = conn.execute(
+                "SELECT doc FROM record WHERE id=?", (record["receipt_id"],)).fetchone()
+            if existing is not None:
+                current = json.loads(existing["doc"])
+                if current != record:
                     raise Rejected("receipt_id already exists with different data")
-                return {"ok": True, "deduped": True, "record": existing,
+                return {"ok": True, "deduped": True, "record": current,
                         "ref": f"records://{record['receipt_id']}"}
-            try:
-                handle.seek(0, os.SEEK_END)
-                handle.write(encoded + "\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            except OSError as exc:
-                raise Corrupt("records index cannot be written") from exc
+            conn.execute(
+                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, doc)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (record["receipt_id"], record["timestamp"], record["type"], record["actor"],
+                 targets[0] if targets else None, record["outcome"], encoded))
     return {"ok": True, "deduped": False, "record": record,
             "ref": f"records://{record['receipt_id']}"}
 
 
 def list_(limit=200):
-    """Return newest receipts first. A corrupt source fails as a whole."""
+    """Return newest receipts first.
+
+    ⚠️ 只校验**返回的这一页**,不再是整本账;见模块 docstring。`count` 仍是**全量**
+    (一条 `SELECT count(*)`,不因为分页而失真)。
+    """
     try:
         maximum = int(limit)
     except (TypeError, ValueError) as exc:
         raise Rejected("limit must be an integer") from exc
     if maximum < 1 or maximum > 500:
         raise Rejected("limit must be between 1 and 500")
-    with _LOCK:
-        with _locked_index(_path()) as handle:
-            records = _read_handle(handle)
-    return {"records": list(reversed(records[-maximum:])), "count": len(records)}
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, doc FROM record ORDER BY seq DESC LIMIT ?", (maximum,)).fetchall()
+        total = int(conn.execute("SELECT count(*) FROM record").fetchone()[0])
+    return {"records": [_decode_row(row) for row in rows], "count": total}

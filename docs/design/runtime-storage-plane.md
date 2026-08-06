@@ -103,9 +103,11 @@ CREATE TABLE record (
 CREATE INDEX ix_rec_at ON record(at DESC);
 
 -- ── work-lease:瞬时,不导出 ───────────────────────────────────────────
+-- acquired_at/expires_at 是 REAL(epoch 秒),与旧 JSON 实现的 {"ts": time.time()} 同型 ——
+-- 声明成 TEXT 会被列类型亲和性静默转成字符串,读回来做算术直接抛异常(实测踩过)。
 CREATE TABLE work_lease (
   board TEXT NOT NULL, card_id TEXT NOT NULL,
-  holder TEXT, run_id TEXT, acquired_at TEXT, expires_at TEXT,
+  holder TEXT, run_id TEXT, acquired_at REAL, expires_at REAL,
   PRIMARY KEY (board, card_id)
 );
 CREATE INDEX ix_lease_expiry ON work_lease(expires_at);

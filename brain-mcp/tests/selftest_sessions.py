@@ -14,9 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _paths  # noqa: F401,E402
 
 _TMP = tempfile.mkdtemp(prefix="oc-sess-selftest-")
-os.environ["OC_SESSIONS_ROOT"] = _TMP
+os.environ["OC_SESSIONS_DB"] = os.path.join(_TMP, "oc.db")   # ADR 0097 W3:真相源换到 oc.db
 
+import oc_store as OC  # noqa: E402
 import session_tools as S  # noqa: E402
+
+OC.reset_init_cache()
 
 _ok = []
 

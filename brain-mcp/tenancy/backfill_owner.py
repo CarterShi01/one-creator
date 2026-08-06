@@ -57,78 +57,85 @@ def _home():
     return os.path.abspath(os.path.expanduser(home))
 
 
-# ── WorkItem ────────────────────────────────────────────────────────────────
+# ── WorkItem(ADR 0097 W2:真相源从 YAML 换到 oc.db 的 workitem 表)────────────
 def scan_workitems(owner, apply_changes=False):
     """`created_by_ref` 不是真实用户的 → 改成 `principal://<owner>`。
 
     判据是"**指向的 id 不在用户表里**",而不是"等于 principal://founder" ——
     后者会漏掉别的历史默认值,而前者对任何历史值都成立。
+
+    ⚠️ **刻意绕过 `workitem_store.replace()`**:`created_by_ref` 是
+    `IDENTITY_FIELDS` 之一,正常业务写路径拒绝改它(owner 是租户不变式)。
+    这个工具存在的全部意义就是修那条不变式建立**之前**留下的错误种子数据 ——
+    与旧实现直接改 YAML 文件、绕过 store 的性质完全一样,只是绕过的对象从
+    "文件系统"变成"DB 行"。改完立即重新导出那一行,不等下次业务写触发 ——
+    否则磁盘上的 YAML 会带着旧 owner 停留到不确定的将来。
     """
-    import yaml
-    root = os.environ.get("OC_WORKITEM_ROOT") or os.path.join(_home(), "projects")
+    import oc_export
+    import oc_store
     known = set(users_store.active_ids())
     changes = []
-    if not os.path.isdir(root):
-        return changes
-    for slug in sorted(os.listdir(root)):
-        directory = os.path.join(root, slug, "workitems")
-        if not os.path.isdir(directory):
-            continue
-        for filename in sorted(os.listdir(directory)):
-            if not (filename.startswith("wi_") and filename.endswith(".yaml")):
-                continue
-            path = os.path.join(directory, filename)
-            try:
-                with open(path, encoding="utf-8") as stream:
-                    doc = yaml.safe_load(stream) or {}
-            except Exception as error:  # noqa: BLE001
-                changes.append(("workitem", path, "读不了(跳过)", str(error)))
-                continue
-            current = str(doc.get("created_by_ref") or "")
-            who = current.split("://", 1)[-1] if "://" in current else ""
-            if who in known:
-                continue                      # 已经是真实用户,不动
-            target = "principal://%s" % owner
-            changes.append(("workitem", path, current or "(缺)", target))
-            if apply_changes:
-                _backup(path)
-                doc["created_by_ref"] = target
-                with open(path, "w", encoding="utf-8", newline="\n") as stream:
-                    yaml.safe_dump(doc, stream, allow_unicode=True, sort_keys=False)
+    try:
+        with oc_store.connect_closing() as conn:
+            rows = conn.execute("SELECT ref, doc FROM workitem").fetchall()
+    except Exception as error:  # noqa: BLE001
+        return [("workitem", "-", "读不了(跳过)", "%s: %s" % (type(error).__name__, error))]
+    touched = []
+    for row in rows:
+        doc = json.loads(row["doc"])
+        current = str(doc.get("created_by_ref") or "")
+        who = current.split("://", 1)[-1] if "://" in current else ""
+        if who in known:
+            continue                      # 已经是真实用户,不动
+        target = "principal://%s" % owner
+        changes.append(("workitem", row["ref"], current or "(缺)", target))
+        if apply_changes:
+            doc["created_by_ref"] = target
+            touched.append((row["ref"], json.dumps(doc, ensure_ascii=False)))
+    if apply_changes and touched:
+        with oc_store.connect_closing() as conn:
+            with oc_store.txn(conn):
+                for ref, doc_json in touched:
+                    conn.execute(
+                        "UPDATE workitem SET owner=?, doc=? WHERE ref=?", (owner, doc_json, ref))
+            for ref, _doc_json in touched:
+                oc_export.export_workitem(conn, ref)
     return changes
 
 
-# ── 会话 ────────────────────────────────────────────────────────────────────
+# ── 会话(ADR 0097 W3:真相源从 index.json 换到 oc.db 的 session 表)───────────
 def scan_sessions(owner, apply_changes=False):
-    """`owner: "founder:me"` 这类复合串 → 裸 user id。"""
-    root = os.environ.get("OC_SESSIONS_ROOT") or os.path.join(_home(), "cockpit", "sessions")
-    path = os.path.join(root, "index.json")
+    """`owner: "founder:me"` 这类复合串 → 裸 user id。
+
+    ⚠️ 直接读写 `session` 表的 `owner` 列 + `doc` 里内嵌的 `owner` 字段 ——
+    两处必须一起改(索引列是查询用的投影,`doc` 才是 `session_tools.get()` 实际
+    返回给调用方的那份)。只改一处会做出"列表里对了、详情里还是旧值"这种漂移。
+    """
+    import oc_store
     known = set(users_store.active_ids())
     changes = []
-    if not os.path.isfile(path):
-        return changes
     try:
-        with open(path, encoding="utf-8") as stream:
-            doc = json.load(stream)
+        with oc_store.connect_closing() as conn:
+            rows = conn.execute("SELECT id, owner, doc FROM session").fetchall()
     except Exception as error:  # noqa: BLE001
-        return [("session", path, "读不了(跳过)", str(error))]
-    sessions = doc.get("sessions") if isinstance(doc, dict) else None
-    if not isinstance(sessions, list):
-        return changes
-    touched = False
-    for item in sessions:
-        current = str((item or {}).get("owner") or "")
+        return [("session", "-", "读不了(跳过)", "%s: %s" % (type(error).__name__, error))]
+    touched = []
+    for row in rows:
+        current = str(row["owner"] or "")
         if current in known:
             continue
-        changes.append(("session", item.get("id", "?"), current or "(缺)", owner))
+        changes.append(("session", row["id"], current or "(缺)", owner))
         if apply_changes:
-            item["owner"] = owner
-            touched = True
+            doc = json.loads(row["doc"])
+            doc["owner"] = owner
+            touched.append((row["id"], json.dumps(doc, ensure_ascii=False)))
     if apply_changes and touched:
-        _backup(path)
-        with open(path, "w", encoding="utf-8", newline="\n") as stream:
-            json.dump(doc, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
+        with oc_store.connect_closing() as conn:
+            with oc_store.txn(conn):
+                for session_id, doc_json in touched:
+                    conn.execute(
+                        "UPDATE session SET owner=?, doc=? WHERE id=?",
+                        (owner, doc_json, session_id))
     return changes
 
 

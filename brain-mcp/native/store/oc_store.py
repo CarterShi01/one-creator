@@ -80,22 +80,32 @@ CREATE TABLE IF NOT EXISTS record (
 );
 CREATE INDEX IF NOT EXISTS ix_rec_at ON record(at DESC);
 
+-- ⚠️ acquired_at/expires_at 是 **REAL**(epoch 秒),不是 TEXT —— 与旧 JSON 实现的
+--    `{"ts": time.time(), ...}` 同一个类型。曾经错声明成 TEXT,SQLite 的列类型亲和性
+--    会把插入的浮点数**静默转成字符串**,读回来再做算术直接抛 TypeError
+--    (被 `split_and_acquire` 的 fail-closed 兜底吞掉,表现成"莫名其妙一张都不派")。
 CREATE TABLE IF NOT EXISTS work_lease (
   board       TEXT NOT NULL,
   card_id     TEXT NOT NULL,
   holder      TEXT,
   run_id      TEXT,
-  acquired_at TEXT,
-  expires_at  TEXT,
+  acquired_at REAL,
+  expires_at  REAL,
   PRIMARY KEY (board, card_id)
 );
 CREATE INDEX IF NOT EXISTS ix_lease_expiry ON work_lease(expires_at);
 
+-- owner/created_at 拆成列(而不是只塞进 doc):`create()` 的按 owner 收上限
+-- (MAX_SESSIONS_PER_OWNER)要按创建顺序淘汰最旧的,拆出来才能一条索引查询做完,
+-- 不必反序列化整表逐条 json_extract。
 CREATE TABLE IF NOT EXISTS session (
   id         TEXT PRIMARY KEY,
+  owner      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL,
   doc        TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS ix_session_owner   ON session(owner, created_at DESC);
 CREATE INDEX IF NOT EXISTS ix_session_updated ON session(updated_at DESC);
 
 -- 导出簿记:脏行识别的唯一依据(设计 §7.2)。

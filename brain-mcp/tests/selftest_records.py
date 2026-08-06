@@ -9,12 +9,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
 sys.path.insert(0, BRAIN)
 import _paths  # noqa: F401,E402
+import oc_store as S  # noqa: E402
 import records_tools as R  # noqa: E402
 
 
 def main():
     root = tempfile.mkdtemp(prefix="oc-records-")
-    os.environ["OC_RECORDS_ROOT"] = root
+    os.environ["OC_RECORDS_DB"] = os.path.join(root, "oc.db")
+    S.reset_init_cache()
     checks = []
 
     def check(name, condition):
@@ -78,14 +80,23 @@ def main():
         external = True
     check("外部 URL/查询参数不能冒充证据引用", external)
 
-    with open(os.path.join(root, R.INDEX_FILE), "a", encoding="utf-8") as handle:
-        handle.write(json.dumps({"receipt_id": "partial"}) + "\n")
+    # 损坏注入(ADR 0097 后改写):真相源从 JSONL 文件变成 oc.db 的一行,注入点跟着变 ——
+    # 被守的性质一个字没变:一条坏的必须让**返回的那一页**整体失败,不能悄悄吞掉证据。
+    # (list_() 现在只校验返回页,不再是整本账 —— 见 records_tools 模块 docstring,
+    #  所以这里注入的坏行必须落在会被 limit 覆盖的最新几行内,才测得到。)
+    with S.connect_closing(os.environ["OC_RECORDS_DB"]) as conn:
+        with S.txn(conn):
+            conn.execute(
+                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, doc)"
+                " VALUES (?,?,?,?,?,?,?)",
+                ("partial", "2026-07-28T10:05:00+08:00", "change", "cockpit",
+                 "goal://north-star", "applied", json.dumps({"receipt_id": "partial"})))
     try:
         R.list_()
         corrupt = False
     except R.Corrupt:
         corrupt = True
-    check("损坏行让整源失败而非静默丢证据", corrupt)
+    check("损坏行让返回页失败而非静默丢证据", corrupt)
 
     passed = sum(checks)
     print(f"records selftest: {passed} 过 · {len(checks) - passed} 败")

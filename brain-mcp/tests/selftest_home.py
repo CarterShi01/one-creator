@@ -27,9 +27,9 @@ check("home 模块自检全绿", HOME.selftest())
 
 _TMP = tempfile.mkdtemp(prefix="oc-home-store-selftest-")
 _saved = {k: os.environ.get(k) for k in ("HERMES_HOME", "OC_MULTI_HOME",
-                                         "OC_SESSIONS_ROOT", "OC_WORKITEM_ROOT")}
+                                         "OC_SESSIONS_DB", "OC_WORKITEM_ROOT")}
 os.environ["HERMES_HOME"] = _TMP
-os.environ.pop("OC_SESSIONS_ROOT", None)
+os.environ.pop("OC_SESSIONS_DB", None)   # ADR 0097 W3:sessions 的逃生阀改名(见下方 override 段)
 os.environ.pop("OC_WORKITEM_ROOT", None)
 
 try:
@@ -79,14 +79,16 @@ try:
           session_tools._root() == base_sessions)
 
     # ── 显式 override 仍最高优先(测试/部署逃生阀)────────────────────────
-    os.environ["OC_SESSIONS_ROOT"] = os.path.join(_TMP, "explicit")
+    # ADR 0097 W3:sessions 换存储后逃生阀改名 `OC_SESSIONS_DB`(钉的是库文件而不是
+    # 目录 —— sessions 不再有专属子目录,见 session_tools._root() 的 docstring)。
+    os.environ["OC_SESSIONS_DB"] = os.path.join(_TMP, "explicit")
     token = PC.set_current("carter")
     try:
-        check("显式 OC_SESSIONS_ROOT 覆盖一切(逃生阀保留)",
+        check("显式 OC_SESSIONS_DB 覆盖一切(逃生阀保留)",
               session_tools._root() == os.path.abspath(os.path.join(_TMP, "explicit")))
     finally:
         PC.reset(token)
-        os.environ.pop("OC_SESSIONS_ROOT", None)
+        os.environ.pop("OC_SESSIONS_DB", None)
 
 finally:
     for key, value in _saved.items():
