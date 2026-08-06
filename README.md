@@ -6,6 +6,8 @@
 **CLIProxyAPI**(推理 router)+ **开源的手**(Claude Code 等)+ **联邦记忆**(`hermes-home` 原生 home,
 git 备份到 oc-brain-bus)缝起来。工作原则见 `CLAUDE.md`。
 
+> 设计现状看 `docs/design/`:[命令面](docs/design/command-surface.md) · [/ask](docs/design/ask-command.md) · [/result](docs/design/result-command.md) · [存储拓扑](docs/design/repo-topology.md) · [过程文件跨机同步](docs/design/work-context-sync.md)
+>
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
 > [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/research/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/research/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md) · [嵌套:subagent vs profile](docs/nesting-subagent-vs-profile.md) · [角色能力与决策记录(落地约定)](docs/role-capability-and-decision-records.md) · [远程手桥:大脑驱动远程机(计划·已推迟)](docs/remote-hand-bridge.md)
 
@@ -13,6 +15,62 @@ git 备份到 oc-brain-bus)缝起来。工作原则见 `CLAUDE.md`。
 > **核心机看这里 →** [docs/tunnel-gateway-deployment-runbook.md](docs/tunnel-gateway-deployment-runbook.md)(Part A)
 > **北京机看这里 →** [cockpit/DEPLOY.md](cockpit/DEPLOY.md)(贴了就能跑的速查版)
 > ⚠️ 动手前先存一份 Tailscale ACL 快照 —— 现在的手是靠 tailnet 直连的,改 ACL 可能把它们切断。
+
+---
+
+## 本质:一台上下文编译器(两个接收者 × 两个算子)
+
+**一切最终落在上下文管理。** 第一性:AI 会把单点专精**完全稀释** —— 任何"专精"都能被 agent
+按需复现。唯一没被稀释的轴,是**在人与 agent 协作的每一道边界上管理上下文**的能力。
+
+超级个体的上下文无界膨胀,而它必须同时喂给**两个吸收力有限的接收者**:
+
+- **人** —— 带宽固定,要「**少**」:压到 exception-first、一眼可决。
+- **agent** —— 给太多会在海量信息里**捞不到核心意图**,给太少会跑偏,要「**意图保真**」。
+
+同一个操作(裁到匹配接收者的吸收上限、且意图最显著),**两种目标分辨率**。
+命令面就是这台编译器的四个入口:
+
+|  | **编译**(保真 · 翻译) | **收敛**(压缩 · 落地) |
+|---|---|---|
+| **人 → agent** | [`/ask`](docs/design/ask-command.md) 把一句话放大成 agent 吃得下的输入 | `/do` 落成 WorkItem + DAG |
+| **agent → 人** | [`/result`](docs/design/result-command.md) 翻译成人听得懂的边界 | `/next` 压成现在该你处理的可决项 |
+
+`/learn`(回流)与 `/brain`(问脑)是横切,不进本表。完整命令面见
+[`docs/design/command-surface.md`](docs/design/command-surface.md)。
+
+### 两个方向各有两道病,四格一一对应
+
+| 方向 | 病 | 谁治 |
+|---|---|---|
+| agent→人 | **带宽有限** —— 该看哪几条 | `/next` · cockpit · exception-first |
+| agent→人 | **理解力有限** —— 看了但心里那张图没变 | **`/result`** |
+| 人→agent | **问错了问题** —— 落点/顺序/视角错,而 agent 会埋头实现 | **`/ask`** |
+| 人→agent | **输入到理解的信息熵** | team 切细 + 严格 instruction + 验收反例 |
+
+### 两个裁剪算子是对偶的
+
+- **给人:exception-first** —— 按「**需不需要你动手**」筛。
+- **给 agent:decision-first** —— 按「**会不会改变这次某个决策**」裁。相关但不改变任何决策的
+  一律不进,哪怕它是背景、是好知识。
+
+**放大的新定义 = 降低边界熵。** 算力/agent 廉价充裕后,瓶颈从"能不能做完"移到"人机边界上的熵";
+压住这道熵,有效带宽才在别人溺水时还涨。
+
+### 两个方向共用一份中间表示
+
+```
+/ask 列出关注点 ──▶ /do 写进 WorkItem.ask ──▶ /result 逐条给四态判定 ──▶ broken 上浮 /next
+```
+
+**一份清单,两个方向都从它导出** —— 给人的 = 只有需要你定的;给 agent 的 = 只有会影响这些决定的。
+编译器缺的从来不是更多 context,是一份「**这次要定哪几件事**」的清单。
+
+> ⚠️ **落地状态(2026-08-06)**:契约、锚定校验、四态闭集、陈旧检测都已落地且 CI 守着,
+> 但**真实闭环一次都没跑过**(106 件 WorkItem 中带 `ask`/`ledger` 的为 0)。
+> 且 `/result` v1 是**纯查询** —— 人不敲它就不记录,按 OC 自己"靠人记得 = 必漏"的判据,
+> 在 v2(随 `work_signal` 自动写)之前它会漏。`/ask` 的**视角维**目前也只是 prompt 文本,
+> 没有强制的制度性对抗。别把设计文档当成已验证的现状。
 
 ---
 
