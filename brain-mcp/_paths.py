@@ -11,6 +11,7 @@ for _sub in ("", "gate", "intent/serve", "intent/control", "intent/cockpit", "in
              "tenancy",
              "native", "native/kanban", "native/team", "native/memory", "native/notebook", "native/resources",
              "native/records", "native/context", "native/workitem", "native/sessions",
+             "native/store",
              "native/gateway",
              "native/cron",
              "projection", "projection/adapters",

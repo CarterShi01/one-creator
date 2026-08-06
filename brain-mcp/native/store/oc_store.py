@@ -1,0 +1,240 @@
+"""brain-mcp · native/store/oc_store —— 运行期真相源的 SQLite 底座(ADR 0097)。
+
+**全 OC 唯一一处打开 `oc.db` 的地方。** 其余模块一律 `import oc_store` → `oc_store.connect()`,
+不自己拼路径、不自己设 PRAGMA —— 与 `hermes_native` 收口 `kanban_db` 是同一条纪律(ADR 0033)。
+
+## 边界(别混)
+
+- 本模块只管**连接 / 事务 / 建表 / 版本**。业务语义(WorkItem 的 revision OCC、records 的
+  append-only)在各自的 store 里,不在这里。
+- 它**不碰** Hermes 的 `kanban.db` —— 那是上游的库,经 `hermes_native` 走。
+  两个 DB 永不合并(ADR 0097 §2)。
+
+## 为什么每次开一个新连接而不是全局连一个
+
+`sqlite3` 的连接默认**不跨线程**(`check_same_thread`),而 brain-mcp 是 starlette +
+`asyncio.to_thread` 的多线程宿主 —— 存一个全局连接就要么加锁串行化、要么开
+`check_same_thread=False` 然后自己保证互斥,两条都比"用完就关"更容易出错。
+实测(见摸排底稿):路径首连之后再连 **0.79 ms**,而首连的 7.02 ms 只付一次
+(`_INITIALIZED_PATHS` 缓存,与上游 `kanban_db.connect()` 同款)。
+
+一次构建里要连几百次的热路径,由调用方自己持有连接(W5 的 `BuildContext`),
+而不是让本模块猜什么时候该复用。
+"""
+import contextlib
+import os
+import sqlite3
+import sys
+import threading
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+DB_FILENAME = "oc.db"
+SCHEMA_VERSION = 1
+
+# 路径 → 已建表。与上游 `kanban_db._INITIALIZED_PATHS` 同款:建表是幂等的,
+# 但每次连接都跑一遍 `executescript` 要 ~6 ms,而它只在进程首次碰这个库时有意义。
+_INITIALIZED = set()
+_INIT_LOCK = threading.Lock()
+
+_BUSY_TIMEOUT_MS = 10000
+
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS workitem (
+  ref            TEXT PRIMARY KEY,
+  id             TEXT NOT NULL UNIQUE,
+  project        TEXT NOT NULL,
+  status         TEXT NOT NULL,
+  owner          TEXT NOT NULL DEFAULT '',
+  board_ref      TEXT,
+  root_card_ref  TEXT,
+  binding_state  TEXT,
+  revision       INTEGER NOT NULL,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  doc            TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_wi_status      ON workitem(status);
+CREATE INDEX IF NOT EXISTS ix_wi_proj_status ON workitem(project, status);
+CREATE INDEX IF NOT EXISTS ix_wi_owner       ON workitem(owner);
+CREATE INDEX IF NOT EXISTS ix_wi_board       ON workitem(board_ref);
+CREATE INDEX IF NOT EXISTS ix_wi_updated     ON workitem(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS record (
+  seq        INTEGER PRIMARY KEY AUTOINCREMENT,
+  id         TEXT NOT NULL UNIQUE,
+  at         TEXT NOT NULL,
+  kind       TEXT,
+  actor      TEXT,
+  target_ref TEXT,
+  outcome    TEXT,
+  doc        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_rec_at ON record(at DESC);
+
+CREATE TABLE IF NOT EXISTS work_lease (
+  board       TEXT NOT NULL,
+  card_id     TEXT NOT NULL,
+  holder      TEXT,
+  run_id      TEXT,
+  acquired_at TEXT,
+  expires_at  TEXT,
+  PRIMARY KEY (board, card_id)
+);
+CREATE INDEX IF NOT EXISTS ix_lease_expiry ON work_lease(expires_at);
+
+CREATE TABLE IF NOT EXISTS session (
+  id         TEXT PRIMARY KEY,
+  updated_at TEXT NOT NULL,
+  doc        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_session_updated ON session(updated_at DESC);
+
+-- 导出簿记:脏行识别的唯一依据(设计 §7.2)。
+-- exported_rev 的含义按实体不同:workitem = revision;record = seq。
+CREATE TABLE IF NOT EXISTS export_state (
+  entity       TEXT NOT NULL,
+  ref          TEXT NOT NULL,
+  exported_rev INTEGER NOT NULL,
+  exported_at  TEXT NOT NULL,
+  path         TEXT NOT NULL,
+  PRIMARY KEY (entity, ref)
+);
+"""
+
+
+def _home_for_caller(principal=None):
+    """当前调用者的家。多家模式关 → 基础 home;拿不到 → None(调用方退回 env)。
+
+    与 `workitem_store` / `records_tools` / `session_tools` 同款 —— `tenancy/home.py`
+    是"家从 1 个变 N 个"的**唯一**入口,直读 `HERMES_HOME` 就是绕过它。
+    """
+    try:
+        import home as _home
+        if principal is None:
+            import principal_ctx
+            principal = principal_ctx.current_or(None)
+        return _home.home_for(principal)
+    except Exception:  # noqa: BLE001 — 裸 host / 未挂 tenancy 时退回 env
+        return None
+
+
+def default_home():
+    """基础 home。`OC_DB_HOME` > tenancy 解析 > `HERMES_HOME` > repo 内 hermes-home。"""
+    override = os.environ.get("OC_DB_HOME")
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    home = _home_for_caller() or os.environ.get("HERMES_HOME")
+    if not home:
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
+        home = os.path.join(repo, "hermes-home")
+    return os.path.abspath(os.path.expanduser(home))
+
+
+def db_path(principal=None):
+    """`<home>/oc.db`。`OC_DB_PATH` 直接钉死(测试隔离用)。"""
+    pinned = os.environ.get("OC_DB_PATH")
+    if pinned:
+        return os.path.abspath(os.path.expanduser(pinned))
+    home = _home_for_caller(principal) if principal is not None else default_home()
+    if not home:
+        home = default_home()
+    return os.path.join(os.path.abspath(os.path.expanduser(home)), DB_FILENAME)
+
+
+def _apply_pragmas(conn):
+    conn.execute("PRAGMA busy_timeout=%d" % _BUSY_TIMEOUT_MS)
+    conn.execute("PRAGMA journal_mode=WAL")
+    # FULL 而非 NORMAL:与上游 kanban 同档。真相源不为性能降耐久 ——
+    # 崩溃窗口里丢一次写,表现成"我明明改了"而没有任何报错。
+    conn.execute("PRAGMA synchronous=FULL")
+    conn.execute("PRAGMA foreign_keys=ON")
+
+
+def connect(path=None, principal=None):
+    """打开(必要时建表)`oc.db`。调用方负责 close —— 一般用 `connect_closing()`。"""
+    target = path or db_path(principal)
+    directory = os.path.dirname(target)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    conn = sqlite3.connect(target, timeout=_BUSY_TIMEOUT_MS / 1000.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        _apply_pragmas(conn)
+        resolved = os.path.realpath(target)
+        if resolved not in _INITIALIZED:
+            with _INIT_LOCK:
+                if resolved not in _INITIALIZED:
+                    migrate(conn)
+                    _INITIALIZED.add(resolved)
+    except Exception:
+        conn.close()
+        raise
+    return conn
+
+
+@contextlib.contextmanager
+def connect_closing(path=None, principal=None):
+    """`with oc_store.connect_closing() as conn:` —— 保证关闭。
+
+    刻意不用 `with sqlite3.connect(...)`:那个上下文管理器只管**事务**,不关连接
+    (与上游 `kanban_db.connect_closing` 踩的是同一个坑)。
+    """
+    conn = connect(path, principal)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+@contextlib.contextmanager
+def txn(conn):
+    """`BEGIN IMMEDIATE` 事务:成功 commit,异常 rollback。
+
+    用 IMMEDIATE 而非默认的 DEFERRED:DEFERRED 到第一次写才拿写锁,于是
+    "读-判断-写"这个序列里另一个进程可以插进来 —— 那正是 OCC 要防的窗口。
+    IMMEDIATE 一开始就拿写锁,配合 `busy_timeout` 排队。
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except Exception:
+        conn.rollback()
+        raise
+    conn.commit()
+
+
+def schema_version(conn):
+    return int(conn.execute("PRAGMA user_version").fetchone()[0])
+
+
+def migrate(conn):
+    """幂等建表 + 版本推进。**只加不改**:新版本追加 ALTER,永不 DROP。"""
+    current = schema_version(conn)
+    if current > SCHEMA_VERSION:
+        raise RuntimeError(
+            "oc.db schema 版本 %d 高于本代码支持的 %d —— 是不是回滚了代码但没回滚库?"
+            % (current, SCHEMA_VERSION))
+    conn.executescript(SCHEMA_SQL)
+    if current < SCHEMA_VERSION:
+        conn.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
+    conn.commit()
+    return SCHEMA_VERSION
+
+
+def reset_init_cache():
+    """清掉"已建表"缓存 —— 只给测试用(测试会反复建临时库)。"""
+    with _INIT_LOCK:
+        _INITIALIZED.clear()
+
+
+TABLES = ("workitem", "record", "work_lease", "session", "export_state")
+
+
+def table_counts(conn):
+    """各表行数 —— 迁移/导出的对账用。"""
+    return {name: int(conn.execute("SELECT count(*) FROM %s" % name).fetchone()[0])
+            for name in TABLES}

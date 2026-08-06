@@ -50,6 +50,9 @@ else
   #   "不报错、只是把 A 的东西给了 B" 的失败。
   VENDOR_FREE+=(selftest_users selftest_principal_ctx selftest_work_dispatch selftest_ownership selftest_home)
   VENDOR_FREE+=(selftest_runner)
+  # 运行期存储面(ADR 0097)。纯 stdlib(sqlite3),不碰 hermes_cli → 必须进 vendor-free 子集:
+  # 它们守的是真相源的事务/并发/导出往返,裸 CI 上跑不到就等于没有闸。
+  VENDOR_FREE+=(selftest_oc_store selftest_oc_export)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi
