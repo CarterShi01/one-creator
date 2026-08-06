@@ -1,16 +1,16 @@
 ---
 doc: design
-title: "仓库拓扑 — 五个 git 仓 · 四种关系 · 分仓判据是分发面 × 敏感度"
+title: "存储拓扑 — 四个 git 仓 + 一处无备份的运行态 · 五种关系 · 分仓判据是分发面 × 敏感度"
 status: current
-summary: "OC 由五个 git 仓构成:one-creator(本体)· oc-cockpit(subtree 投影,单向下行)· oc-brain-bus(大脑之家备份)· oc-notebook-bus(个人知识库)· oc-work-bus(WorkItem 过程文件跨机总线);分仓的唯一判据是『最广的分发面与最敏感的内容不能同仓』,四种关系各有不同的写向与恢复方式"
+summary: "OC 的存储面共五处:四个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库 · oc-work-bus 过程文件总线)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』"
 canon: repo-topology
 adrs: ["0096", "0072", "0082", "0049"]
 last_reconciled: "2026-08-06"
 ---
 
-# 仓库拓扑
+# 存储拓扑
 
-> **本章 = 「OC 由哪几个 git 仓构成、各装什么、谁能 clone」的单一真相源。**
+> **本章 = 「OC 的数据存在哪几处、各装什么、谁能 clone、坏了怎么恢复」的单一真相源。**
 > 每个仓内部怎么组织,看它自己的章节:`brain-home.md`(hermes-home)·
 > `cockpit-layout.md`(cockpit)· `work-context-sync.md`(work 总线)。
 
@@ -20,19 +20,44 @@ last_reconciled: "2026-08-06"
 
 > **最广的分发面**(每台执行机都要 clone)与**最敏感的内容**(创始人全量记忆)**不能同仓。**
 
-这一条把下面所有边界都推出来了 —— 不是先有五个仓再找理由,是这条判据逼出了五个。
+这一条把下面所有边界都推出来了 —— 不是先有几个仓再找理由,是这条判据逼出了它们。
 
-## 1. 五个仓
+## 1. 五处存储
+
+⚠️ **五处里只有四处有 git。第五处一个字节的备份都没有** —— 先看 §1.2,那是本章最要紧的一节。
+
+### 1.1 四个 git 仓
 
 | 仓 | 关系 | 物理位置 | 装什么 | 谁 clone |
 |---|---|---|---|---|
 | **`one-creator`** | **本体** | 本仓 | 声明层(`team/` `project/` `goal/` `infra/` `context/` `workitem/`)· 代码 · `docs/{design,adr,product,research}` | 所有开发机;`windows-vps` **只读** |
-| **`oc-cockpit`** | **投影**(派生,单向下行) | `cockpit/` 的 subtree split | 公网座舱应用源码 | 北京公网机 |
 | **`oc-brain-bus`** | **备份**(单向上行) | `hermes-home/`(本仓 gitignored,自带 git) | `memories/` · `profiles/*/SOUL.md` · `cron/` · **WorkItem manifest** | **只有核心机** |
 | **`oc-notebook-bus`** | **双向同步** | `notebook/`(本仓 gitignored,自带 git) | 个人知识库(纯 md) | 核心机 + Mac(Obsidian) |
 | **`oc-work-bus`** | **总线**(多方读写) | 各机 work 根 | WorkItem 过程文件 + 派生索引 | **每台手机器**,含暴露的 `windows-vps` |
 
-## 2. 四种关系,别混
+> **`oc-cockpit` 不在此表** —— 它是 `cockpit/` 的 **subtree split 投影**(§2.1),
+> 派生物、不是独立真相源,丢了重跑 `tools/publish-cockpit.sh` 即可。
+
+### 1.2 ★ 第五处:脑侧运行态 —— **完全无备份**
+
+`hermes-home/` 的 `.gitignore` 是 deny-by-default 白名单,下面这些**刻意不进 `oc-brain-bus`**:
+
+| 内容 | 量(2026-08-06 实测) | 丢了会怎样 |
+|---|---|---|
+| **`kanban/`** —— 129 个板库 · **1231 张卡** · 411 条 run | **33 MB** | ★ **全部执行图、卡正文、评论、DAG 依赖边归零** |
+| `state.db` | 25 MB | 大脑运行态 |
+| `sessions/` | 2.1 MB | 会话历史 |
+| `logs/` | 72 MB | 可弃 |
+| `.env` · `gh/hosts.yml` | — | **刻意不备份**(是密钥,备份即泄漏),正确 |
+
+**最要命的不对称:WorkItem manifest(106 件)有备份,它们的执行图一张都没有。**
+盘挂了之后能恢复出「有哪 106 件活」,但 1231 张卡连同全部正文与运行历史消失 ——
+**业务层活着、执行层归零**,而两边本来是靠 `runtime.root_card_ref` 一一对应的。
+
+`brain-home.md` 把这记成「已知取舍」,但那句话写下时没有这个数字。
+**这是本章唯一一处已知、未缓解的数据丢失风险**,处置见 `docs/TODO.md`。
+
+## 2. 五种关系,别混
 
 **关系决定了「哪边是真相、坏了怎么恢复」,比"装什么"更要紧。**
 
@@ -63,6 +88,13 @@ last_reconciled: "2026-08-06"
 
 机制见 [`work-context-sync.md`](work-context-sync.md)。这里只记它在拓扑上的位置:
 **它是唯一一个被"每台机器"clone、且"每台机器"都能写的仓**,所以它的安全约束最严(§4)。
+
+### 2.5 无备份(脑侧运行态)—— 它没有"关系",因为它不出这台机
+
+§1.2 那一处**没有远端、没有第二份**。密钥那部分不备份是对的;
+**`kanban/` 那 33 MB 不备份不是取舍,是欠账** —— 取舍要有理由,而当前的理由
+(「二进制、不是项目 repo 里的可读线」)只解释了**为什么不进 git**,
+没有解释**为什么可以完全没有备份**。这两件事被混成了一件。
 
 ## 3. 为什么不能更少
 
@@ -126,6 +158,7 @@ git clone git@github.com:CarterShi01/oc-work-bus.git       ../oc-hands-workspace
 - **备份是单向上行、deny-by-default**;它不兼任总线。
 - **`oc-work-bus` 内永不放密钥** —— 它会被暴露机 clone,也会被暴露机写。
 - **每台机一把 repo 级 deploy key**,不用账号级 key。
+- **`kanban/` 无备份是欠账不是取舍** —— 「不进 git」与「完全没有备份」是两件事,别再混。
 
 ---
 *维护:仓的增减或关系变化就**就地更新本章 + 刷 `last_reconciled`**;别在别处再讲一遍。*

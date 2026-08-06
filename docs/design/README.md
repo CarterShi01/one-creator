@@ -62,7 +62,7 @@ last_reconciled: "2026-06-18"
 | [`install-architecture.md`](install-architecture.md) | 安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门) | 0055 · 0040 · 0013 · 0007 · 0034 · 0036 · 0064 |
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):统一入口,多落点,一个能力资源中心 |  |
-| [`repo-topology.md`](repo-topology.md) | OC 由五个 git 仓构成:one-creator(本体)· oc-cockpit(subtree 投影,单向下行)· oc-brain-bus(大脑之家备份)· oc-notebook-bus(个人知识库)· oc-work-bus(WorkItem 过程文件跨机总线);分仓的唯一判据是『最广的分发面与最敏感的内容不能同仓』,四种关系各有不同的写向与恢复方式 | 0096 · 0072 · 0082 · 0049 |
+| [`repo-topology.md`](repo-topology.md) | OC 的存储面共五处:四个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库 · oc-work-bus 过程文件总线)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』 | 0096 · 0072 · 0082 · 0049 |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 · 0077 |
 | [`result-command.md`](result-command.md) | 链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会 | 0095 · 0093 · 0094 |
 | [`semantic-handbook.md`](semantic-handbook.md) | Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt | 0079 · 0072 · 0077 |
