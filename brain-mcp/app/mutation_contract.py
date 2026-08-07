@@ -96,6 +96,16 @@ def approval_context(approval_ref=None, approval_choice=None, approval_source=No
         _APPROVAL.reset(token)
 
 
+@contextmanager
+def optional_approval_context(approval_ref=None, approval_choice=None, approval_source=None):
+    if approval_ref or approval_choice or approval_source:
+        with approval_context(approval_ref=approval_ref, approval_choice=approval_choice,
+                              approval_source=approval_source):
+            yield
+    else:
+        yield
+
+
 def record(contract, ok, ms, error=None):
     """Append one mutation audit row. Never records arguments and never raises."""
     try:
@@ -177,4 +187,5 @@ __all__ = [
     "read",
     "record",
     "require",
+    "optional_approval_context",
 ]

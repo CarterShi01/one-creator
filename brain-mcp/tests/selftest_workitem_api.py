@@ -4,12 +4,14 @@
 import asyncio
 import os
 import sys
+import tempfile
 import typing
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
+import mutation_contract as MUTATION  # noqa: E402
 import workitem_api  # noqa: E402
 from workitem_errors import WorkItemConflict  # noqa: E402
 
@@ -68,6 +70,9 @@ async def direct_io(function, *args, **kwargs):
 
 
 def main():
+    tmp = tempfile.mkdtemp(prefix="oc-workitem-api-")
+    saved_audit = os.environ.get("OC_MUTATION_AUDIT_LOG")
+    os.environ["OC_MUTATION_AUDIT_LOG"] = os.path.join(tmp, "mutations.jsonl")
     bot = FakeMCP()
     service = FakeService()
     workitem_api.register(
@@ -110,8 +115,16 @@ def main():
         assert listed["items"][0]["id"] == "wi_test"
         assert listed["filtered_not_mine"] == 1, listed
         updated = await cockpit.tools["workitem_update"](
-            "workitem://one-creator/wi_test", {"title": "New"}, 2)
+            "workitem://one-creator/wi_test", {"title": "New"}, 2,
+            approval_ref="card_1/ap_1", approval_choice="once",
+            approval_source="cockpit")
         assert updated["ok"] is True and updated["workitem"]["revision"] == 3
+        rows = MUTATION.read()
+        assert any(r.get("mutation") == "workitem_update"
+                   and r.get("approval_ref") == "card_1/ap_1"
+                   and r.get("approval_choice") == "once"
+                   and r.get("approval_source") == "cockpit"
+                   for r in rows), rows
         accepted = await cockpit.tools["workitem_accept"](
             "workitem://one-creator/wi_test", "repo://one-creator/index.yaml", 3)
         assert accepted["workitem"]["status"] == "accepted" and accepted["receipt"]["ok"] is True
@@ -189,6 +202,10 @@ def main():
             PC.reset(token)
 
     asyncio.run(ownership())
+    if saved_audit is None:
+        os.environ.pop("OC_MUTATION_AUDIT_LOG", None)
+    else:
+        os.environ["OC_MUTATION_AUDIT_LOG"] = saved_audit
     print("PASS WorkItem MCP surface/subsets/wire/errors + W2 归属边界")
     return 0
 

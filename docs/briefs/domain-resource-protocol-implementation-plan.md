@@ -54,8 +54,10 @@ last_reconciled: "2026-08-08"
   `approval_ref`/`approval_choice`/`approval_source`,并在调用后自动 reset。
 - P5-e 已落地: `agent_run_approve` 与 `work_respond` 的 ACP 热恢复 approval resolution
   调用点会包进 `mutation_contract.approval_context(...)`。
-- 下一步是 P5-f:让后续实际 mutation write 能引用已 resolved 的 durable approval 记录,
-  而不是只在 approval response 调用链里携带上下文。
+- P5-f 已落地:声明写工具与 WorkItem 写工具接受可选
+  `approval_ref`/`approval_choice`/`approval_source`,后续实际 mutation write 可引用已 resolved
+  的 durable approval 记录。
+- 下一步是 P5-g:让 cockpit/command 层在“点头后调用写工具”时自动填充 durable approval ref。
 
 ### P1. Manifest 和校验门
 

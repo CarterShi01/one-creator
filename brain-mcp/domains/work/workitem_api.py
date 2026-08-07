@@ -96,6 +96,9 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               #    (既有 selftest 用 FakeService,绕过了真校验,所以一直没红。)
                               autonomy: Optional[str] = None,
                               ask: Optional[Dict[str, Any]] = None,
+                              approval_ref: Optional[str] = None,
+                              approval_choice: Optional[str] = None,
+                              approval_source: Optional[str] = None,
                               ctx: Optional[Context] = None) -> dict:
         """Create one business WorkItem and idempotently bind its Hermes root Card.
 
@@ -119,9 +122,11 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
             draft["ask"] = ask
         # 归属**恒来自调用者**,不接受参数指定 —— 与会话面同一条纪律:
         # 能指定别人 = 能替别人建活,而 owner 是后面所有过滤的根。
-        result = await MUTATION.execute_async(
-            "workitem_create", invoke, "create_with_root", draft,
-            caller_ref(principal), request_id)
+        with MUTATION.optional_approval_context(
+                approval_ref, approval_choice, approval_source):
+            result = await MUTATION.execute_async(
+                "workitem_create", invoke, "create_with_root", draft,
+                caller_ref(principal), request_id)
         return result if result.get("ok") is False else {"ok": True, **result}
 
     @expose("workitem_get")
@@ -168,11 +173,16 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
     @expose("workitem_update")
     async def workitem_update(workitem_ref: str, patch: Dict[str, Any],
                               expected_revision: int,
+                              approval_ref: Optional[str] = None,
+                              approval_choice: Optional[str] = None,
+                              approval_source: Optional[str] = None,
                               ctx: Optional[Context] = None) -> dict:
         """CAS-update business-editable WorkItem fields; runtime binding is not client writable."""
-        result = await MUTATION.execute_async(
-            "workitem_update", invoke, "update", workitem_ref, patch,
-            expected_revision)
+        with MUTATION.optional_approval_context(
+                approval_ref, approval_choice, approval_source):
+            result = await MUTATION.execute_async(
+                "workitem_update", invoke, "update", workitem_ref, patch,
+                expected_revision)
         return result if result.get("ok") is False else {"ok": True, "workitem": result}
 
     @expose("workitem_ledger")
@@ -180,6 +190,9 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               entries: Optional[List[Dict[str, Any]]] = None,
                               ack: Optional[List[int]] = None,
                               card_ref: Optional[str] = None,
+                              approval_ref: Optional[str] = None,
+                              approval_choice: Optional[str] = None,
+                              approval_source: Optional[str] = None,
                               ctx: Optional[Context] = None) -> dict:
         """关注点台账(ADR 0095):**用人当初写下的话**记录一张卡做完之后每条关注点怎样了。
 
@@ -213,13 +226,17 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         if owner and not _owned_by(current, owner):
             return _error(WorkItemNotFound(workitem_ref))
         if entries:
-            result = await MUTATION.execute_async(
-                "workitem_ledger", invoke, "append_ledger", workitem_ref, entries,
-                expected_revision, card_ref)
+            with MUTATION.optional_approval_context(
+                    approval_ref, approval_choice, approval_source):
+                result = await MUTATION.execute_async(
+                    "workitem_ledger", invoke, "append_ledger", workitem_ref, entries,
+                    expected_revision, card_ref)
         else:
-            result = await MUTATION.execute_async(
-                "workitem_ledger", invoke, "ack_ledger", workitem_ref, ack,
-                expected_revision)
+            with MUTATION.optional_approval_context(
+                    approval_ref, approval_choice, approval_source):
+                result = await MUTATION.execute_async(
+                    "workitem_ledger", invoke, "ack_ledger", workitem_ref, ack,
+                    expected_revision)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
         return {"ok": True, "workitem": result,
@@ -227,6 +244,9 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
 
     @expose("workitem_abandon")
     async def workitem_abandon(workitem_ref: str, reason: str,
+                               approval_ref: Optional[str] = None,
+                               approval_choice: Optional[str] = None,
+                               approval_source: Optional[str] = None,
                                ctx: Optional[Context] = None) -> dict:
         """**重新声明现状**:这件活剩下没做的卡全部作废,root 收敛为 done。
 
@@ -242,26 +262,38 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
 
         ⚠️ 作废是**退场态不是删除** —— 历史可查,但**没有取消归档的回路**。
         `reason` 必填:三个月后只有它解释得了这些卡为什么没做。"""
-        result = await MUTATION.execute_async(
-            "workitem_abandon", invoke, "abandon_plan", workitem_ref, reason,
-            caller_ref(principal))
+        with MUTATION.optional_approval_context(
+                approval_ref, approval_choice, approval_source):
+            result = await MUTATION.execute_async(
+                "workitem_abandon", invoke, "abandon_plan", workitem_ref, reason,
+                caller_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
 
     @expose("workitem_accept")
     async def workitem_accept(workitem_ref: str, artifact_index_ref: str,
                               expected_revision: int,
+                              approval_ref: Optional[str] = None,
+                              approval_choice: Optional[str] = None,
+                              approval_source: Optional[str] = None,
                               ctx: Optional[Context] = None) -> dict:
         """Accept a WorkItem after its root Card is done and Artifact Index validates."""
-        result = await MUTATION.execute_async(
-            "workitem_accept", invoke, "accept", workitem_ref, artifact_index_ref,
-            expected_revision, caller_ref(principal))
+        with MUTATION.optional_approval_context(
+                approval_ref, approval_choice, approval_source):
+            result = await MUTATION.execute_async(
+                "workitem_accept", invoke, "accept", workitem_ref, artifact_index_ref,
+                expected_revision, caller_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
 
     @expose("workitem_cancel")
     async def workitem_cancel(workitem_ref: str, expected_revision: int,
+                              approval_ref: Optional[str] = None,
+                              approval_choice: Optional[str] = None,
+                              approval_source: Optional[str] = None,
                               ctx: Optional[Context] = None) -> dict:
         """Cancel a WorkItem and archive non-terminal Cards in its Hermes root graph."""
-        result = await MUTATION.execute_async(
-            "workitem_cancel", invoke, "cancel", workitem_ref, expected_revision,
-            _principal_ref(principal))
+        with MUTATION.optional_approval_context(
+                approval_ref, approval_choice, approval_source):
+            result = await MUTATION.execute_async(
+                "workitem_cancel", invoke, "cancel", workitem_ref, expected_revision,
+                _principal_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
