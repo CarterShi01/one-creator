@@ -940,41 +940,5 @@ class WorkItemService:
 
     def accept(self, workitem_ref, artifact_index_ref, expected_revision,
                actor="workitem-runtime"):
-        manifest = self.store.get(workitem_ref)
-        if manifest["revision"] != expected_revision:
-            raise WorkItemConflict("WorkItem revision changed")
-        if manifest["status"] != "active":
-            raise WorkItemConflict("terminal WorkItem is immutable")
-        board, card_id = self._card_parts(manifest)
-        observation = self.kanban().card_observation(card_id, board=board)
-        if observation.get("error") or (observation.get("card") or {}).get("status") != "done":
-            raise WorkItemConflict("root Card must be done before WorkItem acceptance")
-        project_slug = manifest["project_ref"][len("project://"):]
-        # M2b:与 `workitem/api.py` 的字段校验对齐 —— 两种形态都必须属于本项目。
-        # 前缀判定不放宽:属不属于本项目仍是硬闸,放开的只是"住在哪种介质里"。
-        if not artifact_index_ref.startswith(("work://%s/" % project_slug,
-                                              "repo://%s/" % project_slug)):
-            raise WorkItemValidationError("Artifact Index must belong to the WorkItem Project")
-        index = self.artifact_loader(artifact_index_ref)
-        errors = self.contract.artifact_index_errors(index)
-        if errors:
-            raise WorkItemValidationError("; ".join(errors))
-        if index.get("workitem_ref") != workitem_ref:
-            raise WorkItemValidationError("Artifact Index belongs to another WorkItem")
-        candidate = copy.deepcopy(manifest)
-        candidate["artifact_index_ref"] = artifact_index_ref
-        candidate["status"] = "accepted"
-        candidate["revision"] += 1
-        candidate["updated_at"] = self.clock()
-        self._validate(candidate)
-        saved = self.store.replace(workitem_ref, candidate, expected_revision)
-        receipt = self._write_receipt(
-            saved, "accepted", actor,
-            [saved["runtime"]["root_card_ref"], artifact_index_ref])
-        # 关单汇总(ADR 0085 ④):这单产生了什么 + 哪些留长期。**软的** —— 它在
-        # accept 成功**之后**算,取不到就空着走,绝不回头拦一次已经成立的验收。
-        try:
-            harvest = self.harvest_summary(saved)
-        except Exception as error:  # noqa: BLE001
-            harvest = {"error": "%s: %s" % (type(error).__name__, error)}
-        return {"workitem": saved, "receipt": receipt, "harvest": harvest}
+        import accept_work
+        return accept_work.run(self, workitem_ref, artifact_index_ref, expected_revision, actor)
