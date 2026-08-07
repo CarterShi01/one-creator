@@ -267,54 +267,79 @@ M2 把 `artifact_index_ref` 一并改成 `work://`,并让生成器产出 artifac
 
 ---
 
-## 11. 交接:核心机要跑的三件事
+## 11. 交接:核心机**必须**做的,与本机已经做完的
 
-> 本机(Windows 开发机)只有代码,`hermes-home` 是空的 —— 存量数据(106 件 WorkItem、
-> 项目记忆、手侧 `~/.oc/work`)全在核心机。以下必须在**核心机**执行。
-> 走 [`docs/handoff/`](../handoff/README.md) 的规矩:一条消息一个文件、序号全局递增。
+> ⚠️ **本节初稿把范围写宽了,2026-08-07 核实后收窄。** 判据只有一条:
+> **它依赖核心机上的真实数据或真实部署吗?** 不依赖的都已在本机做完。
 
-### ① 前置确认(不过就别往下走)
+### 11.1 已在本机做完(不必等核心机)
 
-```bash
-python3 --version                 # 必须 ≥ 3.12,否则 basic-memory 装不上(M0 实测)
-df -h /                           # ADR 0097 那轮卡在 8.6 GB;迁移期会同时存在原件+副本
-ls ~/.oc/work 2>/dev/null | head  # 手侧单元还在不在
-```
+| 事 | 为什么本机能做 |
+|---|---|
+| M0 十条里的 8 条 | 纯引擎语义,与真实数据无关 |
+| **闸的输入完备性**(`selftest_gate_inputs.py`) | 读 workflow + 源码;顺带修好 HEAD 上的 `inventory.json` 漂移 |
+| **声明字段 orphan 闸**(`selftest_orphan_fields.py`) | 扫 schema + `git grep`;第一次跑就抓到 `machine_type` |
+| 迁移脚本 + round-trip 验收装置 | 用 fixture 验证,17/0 |
 
-**Python < 3.12 怎么办**:③ 仍然可用 —— `bm_engine` 有文件系统兜底,
-设 `OC_MEMORY_ENGINE=fs` 即可。索引降级为朴素扫描,**读写与归属一个字不受影响**。
-按地址取整篇(约 90% 的用量)本来就不需要索引。
+**本机核实过的两条事实**(不是假设):`~/.oc/` 下只有 `runner`、**没有 `work`**;
+`hermes-home` 只有一个 `hermes-usage-state.json`、**没有 oc.db、没有项目记忆**。
+所以本机确实一个字节的存量都没有。
 
-### ② 迁移(三步,每步可停)
+### 11.2 必须在核心机(逐条给理由)
 
-```bash
-# 1. 先看计划,不写盘
-python3 tools/migrate_memory_space.py --dry-run
-
-# 2. 真迁(复制,不删原件)
-python3 tools/migrate_memory_space.py
-
-# 3. round-trip 验收 —— 全绿才算完
-python3 tools/migrate_memory_space.py --verify
-```
-
-`--verify` 有一条问题都**不要** `--cutover`。原件留着,失败就原地重来。
-
-### ③ M0 遗留的两条,顺手补测
-
-| # | 测什么 | 怎么测 |
+| # | 事 | 为什么非核心机不可 |
 |---|---|---|
-| 8 | **移动语义**:`tier 1→3` 移目录后索引跟不跟 | 移一个单元的一篇 → `bm reindex` → `bm tool search-notes` 看 ref 对不对 |
-| 10 | **真实规模**:106 件 × N 文档的初次索引耗时 | `time bm reindex`;>10 分钟则 M2 要分批 |
+| 1 | **存量数据真迁** | 数据在那台机上,本机是空的 |
+| 2 | **M0 #10 真实规模** | 要 106 件真实体量才测得出 reindex 耗时 |
+| 3 | **doctor 转绿** | 要真实部署 |
+| 4 | Python ≥3.12 确认 | 核心机的环境事实 |
 
-### ④ 引擎上线的运维要求(别只装不接)
+**M0 #8(移动语义)**原判本机可测,但它要在**真实单元**上验(收割是移目录),故并入核心机一起跑,见交接 [`001-dev-brief`](../handoff/2026-08-08-storage-convergence/001-dev-brief.md)。
 
-`infra/core/components.yaml` 已加两条(`memory-space` / `memory-index-engine`)。
-装完必须 `python3 infra/infra-ops/doctor.py` 看它们转绿 ——
+### 11.3 迁移(三步,每步可停)
+
+```bash
+python3 --version                 # ≥ 3.12?否则设 OC_MEMORY_ENGINE=fs(见下)
+df -h /                           # ADR 0097 那轮卡在 8.6 GB
+ls ~/.oc/work 2>/dev/null | head  # 手侧单元还在不在
+
+python3 tools/migrate_memory_space.py --dry-run   # 1. 看计划,不写盘
+python3 tools/migrate_memory_space.py             # 2. 真迁(复制,不删原件)
+python3 tools/migrate_memory_space.py --verify    # 3. round-trip —— 全绿才算完
+```
+
+`--verify` 有**一条**问题都不要 `--cutover`。原件留着,失败就原地重来。
+
+**Python < 3.12 不是拦路虎**:`OC_MEMORY_ENGINE=fs` 兜底后端的**读写与归属一个字不受影响**,
+只是检索降级为朴素扫描 —— 而按地址取整篇(约 90% 用量)本来就不需要索引。
+
+### 11.4 上线后要接的两件
+
+**① doctor 转绿**:`infra/core/components.yaml` 已加 `memory-space` / `memory-index-engine` 两条。
+装完必须 `python3 infra/infra-ops/doctor.py` 看它们变绿 ——
 **gateway-default 停 9 天无人知**那次,缺的就是这一步。
 
-### ⑤ 声明侧还需要人做一次
+**② `project.members` 需人写一次**:写路径已经通了,但 5 个项目仍然 0 个写。
+不写 = 未分区 = 所有人可见(这是刻意的默认,0091 §2)。要隔离就写一次,立刻对中心 Memory 生效。
 
-`project.members` 现在有写路径了,但**5 个项目仍然 0 个写**。
-不写 = 未分区 = 所有人可见(这是刻意的默认,0091 §2)。
-要隔离就给每个项目写一次 `members` —— 一处声明,立刻对中心 Memory 生效。
+### 11.5 三个 orphan 等你决定(不是等修)
+
+`selftest_orphan_fields.py` 会持续报这三条,直到有人做决定:
+
+| 字段 | 该接哪儿 |
+|---|---|
+| `machines.machine_type` | **schema 里是必填、5 台全填、零消费者**。该喂恢复策略(容器重建 vs 物理机换件不是一回事) |
+| `hands.capacity.max_active` | 基建频道 gap 卡「产能够不够」(concept-hierarchy §5) |
+| `machines.trust_zone` | ADR 0082 三档穿透分级 |
+
+每条只有两条出路:**接消费点,或者删**。留着 = 声明层与实现层的距离继续无人看管。
+
+
+---
+
+## 12. 交接
+
+核心机侧的执行清单在
+[`docs/handoff/2026-08-08-storage-convergence/001-dev-brief.md`](../handoff/2026-08-08-storage-convergence/001-dev-brief.md)。
+
+球在核心机。回报按 handoff 规矩写下一条(`002-core-report.md`)。
