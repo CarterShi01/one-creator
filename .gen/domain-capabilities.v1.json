@@ -1,0 +1,963 @@
+{
+  "domains": [
+    {
+      "commands": [
+        {
+          "name": "team",
+          "phases": [
+            "inspect",
+            "consult",
+            "mutate",
+            "discuss"
+          ],
+          "purpose": "explicit-domain-entry",
+          "status": "implemented"
+        }
+      ],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": "team"
+        },
+        "l2": {
+          "resources": [
+            "team://surface/{project}",
+            "team://roster/{role}",
+            "team://resources/{project}/{hand}"
+          ]
+        },
+        "l3": {
+          "tools": [
+            "team_upsert"
+          ]
+        }
+      },
+      "domain": "team",
+      "manager": {
+        "hand": "hermes",
+        "note": null,
+        "profile": "team-builder",
+        "skills": [
+          "team-ops-lifecycle"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "explicit-human-confirmation",
+          "forbidden_fields": [],
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "scoped-upsert",
+          "name": "team_upsert",
+          "status": "implemented",
+          "validate_after": [
+            "python3 team/materialize/model/validate_roster.py"
+          ],
+          "writes": [
+            "team/core/roster.yaml",
+            "team/core/resources.yaml"
+          ]
+        }
+      ],
+      "ops": {
+        "checkup": [
+          "python3 team/team-ops/checkup.py"
+        ],
+        "materialize": [
+          "bash team/materialize/compile/dispatch.sh"
+        ],
+        "validate": [
+          "python3 team/materialize/model/validate_roster.py",
+          "python3 team/materialize/model/check_api_boundary.py"
+        ]
+      },
+      "refs": [
+        "team",
+        "agent"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/team_resources_api.py"
+        ],
+        "providers": [
+          "brain-mcp/domains/team/team_resources.py"
+        ],
+        "read": [
+          {
+            "status": "implemented",
+            "uriTemplate": "team://surface/{project}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "team://surface/{project}/{scope}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "team://roster/{role}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "team://resources/{project}/{hand}",
+            "visibility": "scoped"
+          }
+        ]
+      },
+      "summary": "Agent 身份、角色路由、能力绑定与命令货架的声明域。",
+      "title": "Team",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "team",
+        "paths": [
+          "team/core/roster.yaml",
+          "team/core/resources.yaml",
+          "team/core/hands.yaml",
+          "team/core/roles/*.md",
+          "team/core/skills/*.md",
+          "team/core/commands/*.md"
+        ],
+        "public_read_boundary": "team/materialize/api.py"
+      }
+    },
+    {
+      "commands": [
+        {
+          "name": "project",
+          "phases": [
+            "inspect",
+            "propose",
+            "mutate",
+            "validate",
+            "materialize"
+          ],
+          "purpose": "explicit-domain-entry",
+          "status": "implemented"
+        }
+      ],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": "project"
+        },
+        "l2": {
+          "resources": [
+            "project://index",
+            "project://{project}"
+          ]
+        },
+        "l3": {
+          "tools": [
+            "project_upsert"
+          ]
+        }
+      },
+      "domain": "project",
+      "manager": {
+        "hand": "*",
+        "note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
+        "profile": "project-manager",
+        "skills": [
+          "project-governance"
+        ],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "explicit-human-confirmation",
+          "forbidden_fields": [
+            "exposure"
+          ],
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "project_upsert",
+          "status": "implemented",
+          "validate_after": [
+            "python3 project/materialize/model/validate_projects.py"
+          ],
+          "writes": [
+            "project/core"
+          ]
+        }
+      ],
+      "ops": {
+        "checkup": [
+          "python3 project/project-ops/checkup.py"
+        ],
+        "materialize": [
+          "python3 project/materialize/compile/apply.py"
+        ],
+        "validate": [
+          "python3 project/materialize/model/validate_projects.py"
+        ]
+      },
+      "refs": [
+        "project"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/project_resources_api.py"
+        ],
+        "providers": [
+          "brain-mcp/domains/project/project_resources.py"
+        ],
+        "read": [
+          {
+            "status": "implemented",
+            "uriTemplate": "project://index",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "project://{project}",
+            "visibility": "scoped"
+          }
+        ]
+      },
+      "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+      "title": "Project",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "project",
+        "paths": [
+          "project/core/*.yaml"
+        ],
+        "public_read_boundary": "project/materialize/api.py"
+      }
+    },
+    {
+      "commands": [
+        {
+          "name": "ocgoal",
+          "phases": [
+            "inspect",
+            "review",
+            "propose",
+            "mutate",
+            "validate"
+          ],
+          "purpose": "explicit-domain-entry",
+          "status": "implemented"
+        }
+      ],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": "ocgoal"
+        },
+        "l2": {
+          "resources": [
+            "goal://focus",
+            "area://index",
+            "goal://index"
+          ]
+        },
+        "l3": {
+          "tools": [
+            "goal_upsert",
+            "area_upsert"
+          ]
+        }
+      },
+      "domain": "goal",
+      "manager": {
+        "hand": "*",
+        "note": null,
+        "profile": "goal-manager",
+        "skills": [
+          "goal-governance"
+        ],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "explicit-human-confirmation",
+          "forbidden_fields": [
+            "status",
+            "budget"
+          ],
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "goal_upsert",
+          "status": "implemented",
+          "validate_after": [
+            "python3 goal/goal-ops/validate_goals.py"
+          ],
+          "writes": [
+            "goal/core/goals.yaml"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "forbidden_fields": [
+            "status",
+            "budget"
+          ],
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "area_upsert",
+          "status": "implemented",
+          "validate_after": [
+            "python3 goal/goal-ops/validate_goals.py"
+          ],
+          "writes": [
+            "goal/core/areas.yaml"
+          ]
+        }
+      ],
+      "ops": {
+        "checkup": [
+          "python3 project/project-ops/checkup.py"
+        ],
+        "validate": [
+          "python3 goal/goal-ops/validate_goals.py"
+        ]
+      },
+      "refs": [
+        "area",
+        "goal"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/goal_resources_api.py"
+        ],
+        "providers": [
+          "brain-mcp/domains/goal/goal_resources.py"
+        ],
+        "read": [
+          {
+            "status": "implemented",
+            "uriTemplate": "area://index",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "area://{area}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "goal://index",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "goal://{goal}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "goal://focus",
+            "visibility": "founder"
+          }
+        ]
+      },
+      "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+      "title": "Goal",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "goal",
+        "paths": [
+          "goal/core/areas.yaml",
+          "goal/core/goals.yaml",
+          "goal/core/focus.yaml"
+        ],
+        "public_read_boundary": "goal/api.py"
+      }
+    },
+    {
+      "commands": [],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": []
+        },
+        "l3": {
+          "tools": []
+        }
+      },
+      "domain": "infra",
+      "manager": {
+        "hand": "hermes",
+        "note": null,
+        "profile": "infra-manager",
+        "skills": [
+          "infra-ops-lifecycle"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize",
+          "doctor"
+        ]
+      },
+      "mutations": [],
+      "ops": {
+        "activate": [
+          "bash infra/infra-ops/up.sh"
+        ],
+        "checkup": [
+          "python3 infra/infra-ops/doctor.py"
+        ],
+        "materialize": [
+          "python3 infra/infra-ops/gen-system-view.py"
+        ],
+        "validate": [
+          "python3 infra/infra-ops/validate.py"
+        ]
+      },
+      "refs": [
+        "machine",
+        "hand",
+        "component"
+      ],
+      "resources": {
+        "api_bindings": [],
+        "providers": [],
+        "read": []
+      },
+      "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
+      "title": "Infra",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "infra",
+        "paths": [
+          "infra/core/machines.yaml",
+          "infra/core/hands.yaml",
+          "infra/core/components.yaml"
+        ],
+        "public_read_boundary": "infra/api.py"
+      }
+    },
+    {
+      "commands": [],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": null
+        },
+        "l2": {
+          "resources": [
+            "repo://{project}/{path}",
+            "work://{project}/{path}",
+            "memory://project/{project}",
+            "artifact://{workitem}/{artifact}"
+          ]
+        },
+        "l3": {
+          "tools": []
+        }
+      },
+      "domain": "context",
+      "manager": {
+        "hand": "*",
+        "note": "Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。",
+        "profile": "context-manager",
+        "skills": [
+          "context-governance"
+        ],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "validate",
+          "materialize"
+        ]
+      },
+      "mutations": [],
+      "ops": {
+        "materialize": [
+          "python3 context/context-ops/gen-design-index.py docs/design",
+          "python3 context/context-ops/gen-adr-index.py docs/adr"
+        ],
+        "validate": [
+          "python3 context/context-ops/validate_registry.py",
+          "python3 context/context-ops/validate-adr.py"
+        ]
+      },
+      "refs": [
+        "repo",
+        "work",
+        "memory",
+        "runlog",
+        "artifact",
+        "context"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/context_resources_api.py"
+        ],
+        "providers": [
+          "brain-mcp/app/context_resources.py"
+        ],
+        "read": [
+          {
+            "status": "implemented",
+            "uriTemplate": "repo://{project}/{path}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "work://{project}/{path}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "memory://global/{name}",
+            "visibility": "founder"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "memory://project/{project}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "runlog://{project}/{entry}",
+            "visibility": "scoped"
+          },
+          {
+            "status": "implemented",
+            "uriTemplate": "artifact://{workitem}/{artifact}",
+            "visibility": "scoped"
+          }
+        ]
+      },
+      "summary": "文档载体、ref scheme、读模板与生命周期规则的横切协议域。",
+      "title": "Context",
+      "truth": {
+        "kind": "registry",
+        "owner": "context",
+        "paths": [
+          "context/core/context-registry.yaml",
+          "context/core/*.schema.json"
+        ],
+        "public_read_boundary": "context/api.py"
+      }
+    },
+    {
+      "commands": [
+        {
+          "name": "work",
+          "phases": [
+            "inspect",
+            "intake",
+            "plan",
+            "accept",
+            "abandon"
+          ],
+          "purpose": "explicit-domain-entry",
+          "status": "implemented"
+        }
+      ],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l1": {
+          "command_bundle": "work"
+        },
+        "l2": {
+          "resources": [
+            "workitem://{project}/{workitem}"
+          ]
+        },
+        "l3": {
+          "tools": [
+            "workitem_create",
+            "workitem_get",
+            "workitem_list",
+            "workitem_update",
+            "workitem_accept",
+            "workitem_abandon"
+          ]
+        }
+      },
+      "domain": "workitem",
+      "manager": {
+        "hand": "*",
+        "note": null,
+        "profile": "workitem-manager",
+        "skills": [
+          "workitem-governance"
+        ],
+        "status": "planned",
+        "tasks": [
+          "intake",
+          "update",
+          "accept",
+          "abandon",
+          "audit"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "create",
+          "name": "workitem_create",
+          "status": "implemented",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "cas-update",
+          "name": "workitem_update",
+          "status": "implemented",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "terminal-accept",
+          "name": "workitem_accept",
+          "status": "implemented",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "converge-plan",
+          "name": "workitem_abandon",
+          "status": "implemented",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        }
+      ],
+      "ops": {
+        "validate": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ]
+      },
+      "refs": [
+        "workitem"
+      ],
+      "resources": {
+        "api_bindings": [],
+        "providers": [],
+        "read": [
+          {
+            "note": "当前读面仍是 workitem_get/list tools;resource 化待下一阶段。",
+            "status": "planned",
+            "uriTemplate": "workitem://{project}/{workitem}",
+            "visibility": "scoped"
+          }
+        ]
+      },
+      "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+      "title": "WorkItem",
+      "truth": {
+        "kind": "sqlite-store",
+        "owner": "workitem",
+        "paths": [
+          "$HERMES_HOME/oc.db:workitem",
+          "workitem/core/workitem.schema.json",
+          "workitem/core/artifact-index.schema.json",
+          "workitem/core/labels.yaml"
+        ],
+        "public_read_boundary": "workitem/api.py"
+      }
+    }
+  ],
+  "generated_by": "context/context-ops/gen-domain-capabilities.py",
+  "indexes": {
+    "commands_by_name": {
+      "ocgoal": {
+        "domain": "goal",
+        "purpose": "explicit-domain-entry",
+        "status": "implemented"
+      },
+      "project": {
+        "domain": "project",
+        "purpose": "explicit-domain-entry",
+        "status": "implemented"
+      },
+      "team": {
+        "domain": "team",
+        "purpose": "explicit-domain-entry",
+        "status": "implemented"
+      },
+      "work": {
+        "domain": "workitem",
+        "purpose": "explicit-domain-entry",
+        "status": "implemented"
+      }
+    },
+    "managers_by_profile": {
+      "context-manager": {
+        "domain": "context",
+        "hand": "*",
+        "skills": [
+          "context-governance"
+        ],
+        "status": "planned"
+      },
+      "goal-manager": {
+        "domain": "goal",
+        "hand": "*",
+        "skills": [
+          "goal-governance"
+        ],
+        "status": "planned"
+      },
+      "infra-manager": {
+        "domain": "infra",
+        "hand": "hermes",
+        "skills": [
+          "infra-ops-lifecycle"
+        ],
+        "status": "implemented"
+      },
+      "project-manager": {
+        "domain": "project",
+        "hand": "*",
+        "skills": [
+          "project-governance"
+        ],
+        "status": "planned"
+      },
+      "team-builder": {
+        "domain": "team",
+        "hand": "hermes",
+        "skills": [
+          "team-ops-lifecycle"
+        ],
+        "status": "implemented"
+      },
+      "workitem-manager": {
+        "domain": "workitem",
+        "hand": "*",
+        "skills": [
+          "workitem-governance"
+        ],
+        "status": "planned"
+      }
+    },
+    "mutations_by_name": {
+      "area_upsert": {
+        "approval": "explicit-human-confirmation",
+        "domain": "goal",
+        "kind": "upsert",
+        "status": "implemented"
+      },
+      "goal_upsert": {
+        "approval": "explicit-human-confirmation",
+        "domain": "goal",
+        "kind": "upsert",
+        "status": "implemented"
+      },
+      "project_upsert": {
+        "approval": "explicit-human-confirmation",
+        "domain": "project",
+        "kind": "upsert",
+        "status": "implemented"
+      },
+      "team_upsert": {
+        "approval": "explicit-human-confirmation",
+        "domain": "team",
+        "kind": "scoped-upsert",
+        "status": "implemented"
+      },
+      "workitem_abandon": {
+        "approval": "explicit-human-confirmation",
+        "domain": "workitem",
+        "kind": "converge-plan",
+        "status": "implemented"
+      },
+      "workitem_accept": {
+        "approval": "explicit-human-confirmation",
+        "domain": "workitem",
+        "kind": "terminal-accept",
+        "status": "implemented"
+      },
+      "workitem_create": {
+        "approval": "explicit-human-confirmation",
+        "domain": "workitem",
+        "kind": "create",
+        "status": "implemented"
+      },
+      "workitem_update": {
+        "approval": "explicit-human-confirmation",
+        "domain": "workitem",
+        "kind": "cas-update",
+        "status": "implemented"
+      }
+    },
+    "refs_by_scheme": {
+      "agent": "team",
+      "area": "goal",
+      "artifact": "context",
+      "component": "infra",
+      "context": "context",
+      "goal": "goal",
+      "hand": "infra",
+      "machine": "infra",
+      "memory": "context",
+      "project": "project",
+      "repo": "context",
+      "runlog": "context",
+      "team": "team",
+      "work": "context",
+      "workitem": "workitem"
+    },
+    "resources_by_uriTemplate": {
+      "area://index": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "area://{area}": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "artifact://{workitem}/{artifact}": {
+        "domain": "context",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "goal://focus": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "founder"
+      },
+      "goal://index": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "goal://{goal}": {
+        "domain": "goal",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "memory://global/{name}": {
+        "domain": "context",
+        "status": "implemented",
+        "visibility": "founder"
+      },
+      "memory://project/{project}": {
+        "domain": "context",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "project://index": {
+        "domain": "project",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "project://{project}": {
+        "domain": "project",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "repo://{project}/{path}": {
+        "domain": "context",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "runlog://{project}/{entry}": {
+        "domain": "context",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "team://resources/{project}/{hand}": {
+        "domain": "team",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "team://roster/{role}": {
+        "domain": "team",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "team://surface/{project}": {
+        "domain": "team",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "team://surface/{project}/{scope}": {
+        "domain": "team",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "work://{project}/{path}": {
+        "domain": "context",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "workitem://{project}/{workitem}": {
+        "domain": "workitem",
+        "status": "planned",
+        "visibility": "scoped"
+      }
+    }
+  },
+  "schema_version": 1,
+  "source_sha256": "24530cfe232e81c5963de3fa6a6231b61202afd1f4ddf1351e8d6e266d86eabb",
+  "sources": [
+    "team/domain.yaml",
+    "project/domain.yaml",
+    "goal/domain.yaml",
+    "infra/domain.yaml",
+    "context/domain.yaml",
+    "workitem/domain.yaml"
+  ]
+}

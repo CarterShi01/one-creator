@@ -30,6 +30,13 @@ last_reconciled: "2026-08-08"
 
 ## 执行步骤
 
+### 当前进展
+
+- P1 已落地:六份 `domain.yaml`、schema、`validate_domains.py`、vendor-free selftest gate。
+- P2 已落地: `.gen/domain-capabilities.v1.json` 由 `gen-domain-capabilities.py` 生成,
+  `selftest_domain_manifests.py` 会用 `--check` 守 catalog 同步。
+- 下一步是 P3:把 disclosure/resource/command 的手写清单逐步改成消费 catalog。
+
 ### P1. Manifest 和校验门
 
 - 新增 schema: `context/core/domain-manifest.schema.json`。

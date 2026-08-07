@@ -2,6 +2,7 @@
 """Vendor-free gate for OC Domain Manifests."""
 
 import os
+import subprocess
 import sys
 
 
@@ -19,3 +20,12 @@ if errors:
     raise SystemExit(1)
 
 print("✓ domain manifests valid")
+
+catalog = subprocess.run(
+    [sys.executable, os.path.join(REPO, "context", "context-ops",
+                                  "gen-domain-capabilities.py"), "--check"],
+    cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+)
+print(catalog.stdout.strip())
+if catalog.returncode:
+    raise SystemExit(catalog.returncode)
