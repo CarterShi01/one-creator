@@ -40,9 +40,10 @@ last_reconciled: "2026-08-08"
   disclosure 自测不再直接解析 domain 源文件。
 - P4 已落地: manager profile 从各 domain manifest 追到 `team/core/roster.yaml` 和
   `team/core/resources.yaml`;`profile_ask` 的同步管理面仍只开放 manifest 显式允许的 manager。
-- P5 已开始落地: `declare_api` 与 WorkItem 写工具会先查 `mutation_contract.require(...)`;
-  这一步只做 contract preflight,审批/audit wrapper 仍待继续收口。
-- 下一步是 P5-b:把 `approval` 和审计记录从 manifest 接到统一 wrapper,同时补齐 planned manager。
+- P5-b 已落地: `mutation_contract.execute/execute_async(...)` 统一读取 manifest contract,
+  校验 approval policy 闭集,并为声明写入与 WorkItem 写入记录 mutation audit;审计不记录参数正文。
+- 下一步是 P5-c:把实际 HITL approval resolution 接到 command/run 层;当前 wrapper 只承载
+  manifest 声明的 approval policy 与写入审计,不负责弹出人机审批。
 
 ### P1. Manifest 和校验门
 
@@ -74,6 +75,8 @@ last_reconciled: "2026-08-08"
 - 现有 `declare_api` 保持作为 `project/goal/team` mutation facade。
 - 为 `infra` 和 `workitem` 补齐明确 mutation contract 或声明为 external/runtime owner。
 - 每个写动作进入统一 approval/audit 包装,但底层仍调用各 domain 现有 ops/service。
+- 本阶段 mutation wrapper 只做 contract preflight、approval policy 闭集与参数无关审计;
+  实际 HITL approval resolution 归 command/run 层后续接入。
 
 ## 非目标
 
