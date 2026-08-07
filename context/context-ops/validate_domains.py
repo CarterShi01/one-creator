@@ -23,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
 DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
+HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 
 
 def _load_yaml(path: Path):
@@ -116,6 +117,13 @@ def _command_frontmatter(name: str) -> dict:
         return yaml.safe_load(text[4:end]) or {}
     except yaml.YAMLError:
         return {}
+
+
+def _command_body(name: str) -> str:
+    path = REPO / "team" / "core" / "commands" / ("%s.md" % name)
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8")
 
 
 def _provider_templates(provider: str) -> set[str]:
@@ -215,6 +223,10 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
                 if not _path_exists(target):
                     errors.append("%s: mutation %s validate_after path does not exist: %s"
                                   % (_rel(path), mutation.get("name"), target))
+    mutation_approvals = {
+        item.get("name"): item.get("approval")
+        for item in document.get("mutations") or []
+    }
 
     for group, commands in (document.get("ops") or {}).items():
         for command in commands or []:
@@ -259,6 +271,15 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
             if labels.get("kind") != "command" or labels.get("tier") != 0:
                 errors.append("%s: command resource must be kind=command,tier=0: %s"
                               % (_rel(path), name))
+            tools = ((document.get("disclosure") or {}).get("l3") or {}).get("tools") or []
+            guarded_tools = [tool for tool in tools
+                             if mutation_approvals.get(tool) == "explicit-human-confirmation"]
+            if guarded_tools:
+                body = _command_body(str(name))
+                if not any(marker in body for marker in HUMAN_CONFIRMATION_MARKERS):
+                    errors.append("%s: command %s exposes explicit-human-confirmation mutation "
+                                  "without confirmation marker: %s"
+                                  % (_rel(path), name, ",".join(sorted(guarded_tools))))
 
     return errors
 

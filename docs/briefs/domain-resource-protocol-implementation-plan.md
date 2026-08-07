@@ -47,8 +47,11 @@ last_reconciled: "2026-08-08"
   `/team`、`/work`、`/project`、`/ocgoal` 不再只靠人工同步。
 - P6-b 已落地: Capability Catalog 的 source digest 纳入 `resources.yaml` 与 domain command 本体,
   L1 disclosure bundle 带 `description`、`argument_hint`、`command_file`。
-- 下一步是 P5-c:把实际 HITL approval resolution 接到 command/run 层;当前 wrapper 只承载
-  manifest 声明的 approval policy 与写入审计,不负责弹出人机审批。
+- P5-c 已落地可机检部分:若 domain command 的 L3 tools 暴露
+  `explicit-human-confirmation` mutation,命令本体必须包含明确人类确认标记;当前 wrapper 仍只承载
+  manifest 声明的 approval policy 与写入审计,不在 MCP 工具层伪装弹窗审批。
+- 下一步是 P5-d:把 cockpit/agent-run 的实际 approval resolution 与 mutation audit 的
+  `approval` 字段打通,记录具体 approval/request id。
 
 ### P1. Manifest 和校验门
 
