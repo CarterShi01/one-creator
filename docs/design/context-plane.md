@@ -4,8 +4,8 @@ title: "Context — 一个 WorkItem 的生命周期 · 溢出即写下来 · 关
 status: current
 summary: "Context 的本体是一个 WorkItem(= A2A contextId)从开到关的生命周期,加上每一步『什么必须写下来、关单时什么该留下来』的规则;agent 之间怎么传归 A2A,agent 怎么读归 MCP Resource,Hermes 管卡内且自足,OC 只保留溢出与收单两个动作"
 canon: context
-adrs: ["0096", "0095", "0086", "0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
-last_reconciled: "2026-08-02"
+adrs: ["0100", "0096", "0095", "0086", "0085", "0081", "0080", "0069", "0062", "0061", "0057", "0049"]
+last_reconciled: "2026-08-08"
 ---
 
 # Context(context)
@@ -15,6 +15,17 @@ last_reconciled: "2026-08-02"
 > 怎么落在 [`../briefs/context-lifecycle-spec-and-plan.md`](../briefs/context-lifecycle-spec-and-plan.md)。
 >
 > **一条纪律贯穿全章:OC 自己那半必须保持小。凡 A2A 或 MCP 已有的,一律不自造。**
+
+> ⚠️ **分层那一半已移交(2026-08-08,待 ADR)** —— [`context-layers.md`](context-layers.md)
+> (canon `context-layers`)**取代**本章 **§2.3(溢出)· §2.4(持久度三档)· §3(六步生命周期)**:
+> 组织轴从「持久度 tier」改为「**主体 subject** 四层」,`tier` 降为 `(subject, medium)` 的派生值,
+> 并补上本章从未表达过的三样东西 —— **根/枝索引树**、**budget**、以及把 `harvest` 拆成
+> **`compact`(层内精简)+ `promote`(跨层上浮)**。
+>
+> **本章 §1(A2A/MCP/OC 三层归属)· §4(本地文件 vs MCP Resource 的读法)· §5(协议映射不自造清单)
+> 继续有效且与之正交,未被取代。** 章节号一律不动:它们被 `context-registry.yaml` 头注、
+> `memory-plane.md`、`storage-plane.md` 与若干 **append-only 的 ADR** 按号引用,搬动 = 成批锚点失效
+> (同 §7 对 `idp-standards-layer.md` 的处置:**物理不动,逻辑归属由新章声明**)。
 
 ## 0. 一句话
 

@@ -101,3 +101,5 @@
 | [0096](0096-work-context-out-of-project-repo-git-bus-and-derived-index.md) | 过程文件迁出项目 repo —— `work://` 手侧之家 · git 即总线 · 跨机推送判据可算 · 索引派生并钉住 manifest revision | ✅ accepted | 2026-08-06 | founder, architect |  |
 | [0097](0097-runtime-truth-in-sqlite-storage-and-backup-formats-split.md) | 运行期真相源迁 SQLite —— 存储格式与备份格式分离 | ✅ accepted | 2026-08-06 | founder |  |
 | [0098](0098-memory-centralization-position-is-a-constant.md) | Memory 中心化 —— 位置是常量,ADR 0096 的跨机那半退役 | ✅ accepted | 2026-08-07 | founder |  |
+| [0099](0099-brain-mcp-domain-restructure.md) | brain-mcp 目录按域重组 | ✅ accepted | 2026-08-08 | founder |  |
+| [0100](0100-context-layers-subject-axis-root-branch-compact-promote.md) | 上下文分层改按主体(subject)组织:C0–C3 四层 + 根/枝索引树 + harvest 拆成 compact/promote;tier 降为 (subject, medium) 的派生值 | ✅ accepted | 2026-08-08 | founder |  |
