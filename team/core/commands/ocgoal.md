@@ -79,8 +79,9 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 - `status` 不可由 `goal_upsert` 写;新 goal 默认 active。要 done/dropped,需要创始人改声明。
 
 流程:先展示草案,等用户明确点头后调用
-`goal_upsert(..., approval_ref=<本次确认记录>, approval_choice="once", approval_source="command:/ocgoal")`,
-再回读 `goal://{slug}`。`approval_ref` 不复用旧确认。
+`approval_prepare(source="command:/ocgoal", confirmation_id=<本次草案幂等 id>, target_refs=["goal://<slug>"])`,
+再把返回的三元组传给 `goal_upsert(..., approval_ref=..., approval_choice="once", approval_source="command:/ocgoal")`,
+最后回读 `goal://{slug}`。用户改过草案就重新准备 approval。
 
 ## F. `/ocgoal area new <描述>` — 起草并写 Area
 
@@ -94,7 +95,8 @@ Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus
 - 要调整预算或启停 area,必须由创始人在 `goal/core/areas.yaml` 显式改。
 
 流程同 Goal:草案 → 用户确认 →
-`area_upsert(..., approval_ref=<本次确认记录>, approval_choice="once", approval_source="command:/ocgoal")`
+`approval_prepare(source="command:/ocgoal", confirmation_id=<本次草案幂等 id>, target_refs=["area://<slug>"])`
+→ `area_upsert(..., approval_ref=..., approval_choice="once", approval_source="command:/ocgoal")`
 → 回读 `area://{slug}`。
 
 ## G. `/ocgoal review`

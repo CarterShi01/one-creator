@@ -56,6 +56,7 @@ HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
 HAND_HITL = set(P.HAND_HITL_INTENTS)
 BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
 MEMORY_SPACE = set(P.MEMORY_SPACE)
+APPROVAL = set(P.APPROVAL)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
@@ -65,9 +66,9 @@ BOT = set(P.PANEL_SURFACE)
 check("len(INTENTS)==31", len(INT) == 31)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS + MEMORY_SPACE(判过的例外,不是漂移)",
-      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 38",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS + MEMORY_SPACE + APPROVAL(判过的例外,不是漂移)",
+      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE | APPROVAL), str(sorted(HAND - INT)))
+check("HAND_SURFACE 恰好 39",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -79,7 +80,8 @@ check("HAND_SURFACE 恰好 38",
            "agent_run_start", "agent_run_observe", "agent_run_cancel",
            "kanban_unblock",
            "memory_cache_pull", "memory_doc_read", "memory_doc_write",
-           "memory_find", "memory_unit_list", "memory_unit_open"},
+           "memory_find", "memory_unit_list", "memory_unit_open",
+           "approval_prepare"},
       str(sorted(HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
@@ -104,7 +106,8 @@ check("DEMOTED ∩ HAND_SURFACE == 作废/留痕 + HITL 解阻", (DEM & HAND) ==
 check("其余降级原语仍不在手面(complete/block/claim/sweep/改图/写记忆)",
       (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
       str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))
-check("RECORDS ∩ HAND_SURFACE == ∅(回执索引不进手面)", RECORDS.isdisjoint(HAND))
+check("通用 RECORDS ∩ HAND_SURFACE == ∅;手面只进 approval_prepare",
+      RECORDS.isdisjoint(HAND) and APPROVAL <= HAND)
 hand_srcs = {f: _read(f) for f in ("work_api.py", "recall_api.py", "learn_api.py")}
 # `PLAN` 也在这条黑名单里 —— `team_commit` 虽已进手面(ADR 0089),但它的 @mcp.tool 定义
 # 仍然只该在 dispatch.py。「哪个面能调」和「定义在哪个模块」是两件事,别因为放开了面
@@ -123,8 +126,8 @@ check("team_*(含规划 team_commit)的 @mcp.tool def 在 team_read.py/dispatch.
 check("降级原语的 @mcp.tool def 在 cockpit_api.py",
       all(re.search(rf"def\s+{d}\b", cockpit_src) for d in DEM))
 records_src = _read("records_api.py")
-check("Records 工具的 @mcp.tool def 只在 records_api.py",
-    all(re.search(rf"def\s+{name}\b", records_src) for name in RECORDS))
+check("Records/Approval 工具的 @mcp.tool def 只在 records_api.py",
+    all(re.search(rf"def\s+{name}\b", records_src) for name in RECORDS | APPROVAL))
 # ── 3b. cron 面:声明↔实现不漂移,且写面不外溢 ──────────────────────────────────
 CRON = set(P.CRON_INTENTS)
 cron_src = _read("cron_api.py")
@@ -238,7 +241,7 @@ m_demo_gate = server_src.find("(PERSONA.DEMOTED | PERSONA.BOT_PRIMITIVES) & _sur
 m_team_read = server_src.find("team_read.register(")
 m_team_write = server_src.find("dispatch.register(")
 m_cock = server_src.find("cockpit_api.register(")
-m_records_gate = server_src.find("PERSONA.BOT_RECORDS & _surface")
+m_records_gate = server_src.find("(PERSONA.RECORDS | PERSONA.APPROVAL) & _surface")
 m_records = server_src.find("records_api.register(")
 check("team 读/写拆注册(ADR 0041:team_read 无条件对手注册、dispatch 在规划/议事门后;cockpit 同)",
       0 <= m_team_read < m_team_gate and 0 <= m_team_gate < m_team_write and 0 <= m_demo_gate < m_cock)
@@ -254,8 +257,8 @@ check("squad 用自己的闸键,不再搭 team 的车(该闸现在对手面成�
 check("原语按 tools= 交集注册(`&` 而非 `<=`,否则手面那两件在 wire 上不出现)",
       "cockpit_api.register(mcp, io=_io, persona=_per, tools=_primitive_tools)" in server_src
       and "elif PERSONA.BOT_PRIMITIVES <= _surface:" not in server_src)
-check("Records 按 BOT_RECORDS capability 子集注册",
-    0 <= m_records_gate < m_records and "tools=PERSONA.RECORDS & _surface" in server_src)
+check("Records/Approval 按 capability 子集注册",
+    0 <= m_records_gate < m_records and "tools=_record_tools" in server_src)
 
 # ── 6. 命令 spec 无悬空工具引用(Phase B 起生效;命令未迁时跳过)──────────────────
 CMD = os.path.normpath(os.path.join(os.path.dirname(BRAIN), "team", "materialize", "compile", "commands"))
@@ -366,8 +369,9 @@ try:
         primitive_tools = (P.DEMOTED | P.BOT_PRIMITIVES) & surf   # 与 server.py 同形(W1)
         if primitive_tools:
             cockpit_api.register(m, io=_io, persona=persona_val, tools=primitive_tools)
-        if P.BOT_RECORDS & surf:
-            records_api.register(m, io=_io, persona=persona_val, tools=P.RECORDS & surf)
+        record_tools = (P.RECORDS | P.APPROVAL) & surf
+        if record_tools:
+            records_api.register(m, io=_io, persona=persona_val, tools=record_tools)
         if P.SESSIONS & surf:
             sessions_api.register(m, io=_io, persona=persona_val, tools=P.SESSIONS & surf)
         if P.CRON_INTENTS & surf:      # 与 server.py 同形(`&` 而非 `<=`)
@@ -402,4 +406,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 38(含 HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory 空间)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 39(含 HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory 空间 + approval_prepare)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")

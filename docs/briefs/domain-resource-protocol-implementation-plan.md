@@ -66,7 +66,11 @@ last_reconciled: "2026-08-08"
 - P5-i 已落地可机检部分: `validate_domains.py` 会拒绝暴露
   explicit-human-confirmation mutation 但没写 `approval_ref`/`approval_choice`/`approval_source`
   约定的 domain command;`/team` 补明 team draft approve 与 squad enable 的边界。
-- 下一步是 P5-j:评估是否要新增运行期 helper 来生成命令确认 ref,避免各手自己拼 ref。
+- P5-j 已落地:新增 `approval_prepare` 窄工具,为 command 入口写入 metadata-only approval
+  receipt 并返回后续 mutation 要透传的 `approval_ref`/`approval_choice`/`approval_source`;
+  手面只拿到这个 helper,不开放通用 `record_append/list`。
+- 下一步是 P5-k:把 command 文档中仍写 `<本次草案幂等 id>` 的地方继续收窄成各命令的确定性
+  `confirmation_id` 生成规则。
 
 ### P1. Manifest 和校验门
 

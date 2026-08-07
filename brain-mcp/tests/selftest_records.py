@@ -36,6 +36,9 @@ def main():
         "cmd-003", "change", "2026-07-28T10:02:00+08:00", "cockpit",
         ["memory://one-creator"], "applied", ["records://run:one-creator:17"],
         memory_ref="memory://one-creator")
+    approval = R.approval_prepare(
+        "command:/do", "wi_1", ["project://one-creator"],
+        ["brain-mcp://command/do"])
     workitem_record = R.append(
         "workitem:wi_opaque:accepted", "workitem", "2026-07-28T10:04:00+08:00",
         "principal://founder", ["workitem://one-creator/wi_opaque", "project://one-creator"],
@@ -43,11 +46,18 @@ def main():
     listed = R.list_()
 
     check("首次追加返回 records ref", first["ref"] == "records://cmd-001")
-    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 4)
+    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 5)
     check("列表按最新优先", [item["receipt_id"] for item in listed["records"]]
-          == ["workitem:wi_opaque:accepted", "cmd-003", "cmd-002", "cmd-001"])
+          == ["workitem:wi_opaque:accepted", "approval:command:do:wi_1",
+              "cmd-003", "cmd-002", "cmd-001"])
     check("memory 回执可回链原 Run receipt",
           linked["record"]["evidence_refs"] == ["records://run:one-creator:17"])
+    check("approval_prepare 返回 mutation 可直接透传的三元组",
+          approval["approval_ref"] == "records://approval:command:do:wi_1"
+          and approval["approval_choice"] == "once"
+          and approval["approval_source"] == "command:/do"
+          and approval["record"]["type"] == "answer"
+          and approval["record"]["outcome"] == "answered")
     check("WorkItem receipt 接受业务 target + Hermes/Artifact Index refs",
           workitem_record["record"]["type"] == "workitem"
           and workitem_record["record"]["target_refs"][0] == "workitem://one-creator/wi_opaque"
@@ -79,6 +89,13 @@ def main():
     except R.Rejected:
         external = True
     check("外部 URL/查询参数不能冒充证据引用", external)
+
+    try:
+        R.approval_prepare("cockpit:intent", "x")
+        bad_approval = False
+    except R.Rejected:
+        bad_approval = True
+    check("approval_prepare 只接受 command:/ source", bad_approval)
 
     # 损坏注入(ADR 0097 后改写):真相源从 JSONL 文件变成 oc.db 的一行,注入点跟着变 ——
     # 被守的性质一个字没变:一条坏的必须让**返回的那一页**整体失败,不能悄悄吞掉证据。

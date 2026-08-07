@@ -30,3 +30,16 @@ def register(mcp, *, io, persona=None, tools=None):
         if not PERSONA.is_orchestrator():
             return PERSONA.denied("record_list")
         return await io(R.list_, limit)
+
+    @expose("approval_prepare")
+    async def approval_prepare(source: str, confirmation_id: str,
+                               target_refs: list[str] | None = None,
+                               evidence_refs: list[str] | None = None,
+                               ctx: Context | None = None) -> dict:
+        """Create a narrow approval receipt and return args for the next confirmed mutation.
+
+        This is not general Records write access: it can only create metadata-only
+        answer receipts for `command:/...` confirmations.
+        """
+        return await io(R.approval_prepare, source, confirmation_id,
+                        target_refs, evidence_refs)

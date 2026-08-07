@@ -50,7 +50,8 @@ argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资
 末尾给一句:"要我开这几个能力吗?"。用户点头后才走 C;不要要求用户先背 `/team enable`。
 
 若这条命令处理的是 team resource draft 审批并最终落 `team_upsert`,确认后的写调用必须带
-`approval_ref=<本次确认记录>`、`approval_choice="once"`、`approval_source="command:/team"`。
+`approval_prepare(source="command:/team", confirmation_id=<draft_id>, target_refs=["team://draft/<draft_id>"])`
+返回的 `approval_ref`、`approval_choice="once"`、`approval_source="command:/team"`。
 普通 `/team enable|disable` 写的是 squad 开关,不是 `team_upsert`,不伪装这组三个参数。
 
 ## C. `/team enable|disable <资源…>` → 配本地队(开关资源)
