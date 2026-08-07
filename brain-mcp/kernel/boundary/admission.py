@@ -7,7 +7,7 @@ tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free
 私域侧只维护一份**准入清单,只存 key 的 sha256,不存明文**——泄漏这份台账也换不回可用 key。
 明文只在 `generate()` 的返回值里出现这一次,之后不可复现;交给要用它的人走带外渠道(不进版本库)。
 
-清单默认落 `brain-mcp/gate/.state/admission_keys.json`(机器本地状态,不进版本库 ——
+清单默认落 `brain-mcp/kernel/boundary/.state/admission_keys.json`(机器本地状态,不进版本库 ——
 见 `brain-mcp/.gitignore` 的 `.state/` 规则)。
 
 ⚠ 路径由 `DEFAULT_PATH = os.path.join(_HERE, ".state", ...)` 给出,**跟着本模块走**。
@@ -22,11 +22,11 @@ tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free
 **影响到你的只有一点:`revoke` 现在最坏 60 秒生效(网关侧缓存),旧链路要等 10 分钟 cron。**
 
 用法:
-    python3 brain-mcp/gate/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
-    python3 brain-mcp/gate/admission.py revoke <label>
-    python3 brain-mcp/gate/admission.py list
-    python3 brain-mcp/gate/admission.py export             # 未撤销 key 的 hash 清单(= /admission 返回的那份)
-    python3 brain-mcp/gate/admission.py --selftest
+    python3 brain-mcp/kernel/boundary/admission.py generate <label>   # 打印一次性明文 token,仅此一次可见
+    python3 brain-mcp/kernel/boundary/admission.py revoke <label>
+    python3 brain-mcp/kernel/boundary/admission.py list
+    python3 brain-mcp/kernel/boundary/admission.py export             # 未撤销 key 的 hash 清单(= /admission 返回的那份)
+    python3 brain-mcp/kernel/boundary/admission.py --selftest
 """
 import argparse
 import hashlib
