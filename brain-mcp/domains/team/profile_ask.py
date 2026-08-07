@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -49,7 +50,24 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # consult →
 #    —— 它的 description 写得很死:“只读不执行(真装能力走 /team equip)”,展开后零资源。
 #    能力闸不是拦住了一个 bug,是拦住了一条**写在 ADR 里的错误裁决**。
 CONSULT_PROFILES = frozenset({"project-learner", "team-consult"})
-MANAGEMENT_PROFILES = frozenset({"infra-manager"})
+
+
+def _management_profiles_from_catalog():
+    path = os.path.join(_REPO, "capability", ".gen", "domain-catalog.json")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            catalog = json.load(stream)
+    except (OSError, ValueError, TypeError):
+        return frozenset({"infra-manager"})
+    managers = []
+    for entry in ((catalog.get("capability_catalog") or {}).get("manager_profiles") or []):
+        tasks = set(entry.get("tasks") or [])
+        if entry.get("status") == "implemented" and entry.get("profile") and "manage" in tasks:
+            managers.append(entry["profile"])
+    return frozenset(managers) or frozenset({"infra-manager"})
+
+
+MANAGEMENT_PROFILES = _management_profiles_from_catalog()
 ALLOWED_PROFILES = CONSULT_PROFILES | MANAGEMENT_PROFILES
 
 CONSULT_TASKS = frozenset({"review", "checkup", "explain"})

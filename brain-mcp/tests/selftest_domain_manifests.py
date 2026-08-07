@@ -134,6 +134,19 @@ def server_resource_api_modules():
     return sorted(set(re.findall(r"_register_mcp_resources\(\s*([a-z_]+_resources_api)\b", text)))
 
 
+def catalog_manager_profiles(status=None, task=None):
+    path = os.path.join(REPO, "capability", ".gen", "domain-catalog.json")
+    doc = load_yaml(path)
+    profiles = []
+    for entry in ((doc.get("capability_catalog") or {}).get("manager_profiles") or []):
+        if status is not None and entry.get("status") != status:
+            continue
+        if task is not None and task not in set(entry.get("tasks") or []):
+            continue
+        profiles.append(entry.get("profile"))
+    return {name for name in profiles if name}
+
+
 found = manifests()
 check("每个一级 resource family 有且只有一份 domain.yaml",
       set(found) == EXPECTED, sorted(set(found) ^ EXPECTED))
@@ -309,6 +322,16 @@ for module in server_resource_api_modules():
             bad_server_resources.append(f"{module}:{uri}")
 check("P2 server.py resource registrations trace to manifest or explicit residual list",
       not bad_server_resources, bad_server_resources)
+
+sys.path.insert(0, BRAIN)
+import _paths  # noqa: E402,F401
+import profile_ask  # noqa: E402
+
+implemented_managers = catalog_manager_profiles("implemented", task="manage")
+check("P3 profile_ask MANAGEMENT_PROFILES comes from implemented manifest managers with manage task",
+      set(profile_ask.MANAGEMENT_PROFILES) == implemented_managers,
+      {"profile_ask": sorted(profile_ask.MANAGEMENT_PROFILES),
+       "catalog": sorted(implemented_managers)})
 
 print(f"\ndomain manifest selftest: {sum(ok)} 过 · {len(ok) - sum(ok)} 败")
 sys.exit(0 if all(ok) else 1)
