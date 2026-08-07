@@ -119,6 +119,38 @@ Hermes、Claude Code、Codex 都是 L2 Engine。资源管理权不应语义绑�
 Hermes 可以是默认脑侧承载；CC/Codex 也可以管理任意一级资源，只要它们拿到该 domain 的
 management capability，并且写入必须经 manifest 声明的 mutation/ops 门。
 
+### 2.4 Domain Mutation Approval 与运行时 Approval 分开
+
+`approval: explicit-human-confirmation` 只描述 **domain mutation 草案确认**:
+人已经看过将写入的 Project/Goal/WorkItem/Team draft 等变更，并明确点头。
+这类确认必须先经 `approval_prepare` 落一条 metadata-only receipt，再把返回的
+`approval_ref` / `approval_choice` / `approval_source` 透传给 mutation facade。
+
+稳定形态:
+
+```text
+records://approval:<surface>:<name>:<confirmation_id>
+```
+
+| source | 谁用 | 说明 |
+|---|---|---|
+| `command:/<name>` | 本地手的 `/project`、`/ocgoal`、`/do`、`/work`、`/next`、`/team` | command 在用户确认后准备 approval；声明草案可传 `confirmation_prefix + draft_payload` 由工具端算 hash |
+| `cockpit:<name>` | 公网 panel / cockpit 写入口 | panel 在调用 domain mutation 前准备 approval；不要在 panel 侧手拼 approval ref |
+
+`approval_prepare` 不是通用 Records 写面:它只写 `type=answer/outcome=answered` 的窄确认回执,
+草案正文不入账。命令或座舱重试同一次确认时,复用同一 `confirmation_id`;草案改过就重新准备。
+
+不要把它和运行时待人项混成一类:
+
+| 类型 | truth source | approval_ref |
+|---|---|---|
+| domain mutation 草案确认 | Records approval receipt | `records://approval:...` |
+| `agent_run_approve` | Gateway run approval | `<run_id>/<approval_id>` |
+| `work_respond` 热恢复 | Kanban pending item + Gateway resume handle | `<run_id>/<request_id>` |
+
+后两者的事实源是运行时 pending/approval 本身,不是 domain mutation 草案;强行改成 Records
+approval receipt 反而会复制运行时状态。
+
 ---
 
 ## 3. Domain Manifest

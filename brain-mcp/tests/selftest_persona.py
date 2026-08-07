@@ -128,11 +128,12 @@ def main():
     # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
     # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
     #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
-    check("PANEL_SURFACE 恰好 55(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件)",
-            len(BOT) == 55
+    check("PANEL_SURFACE 恰好 56(声明写 + approval_prepare + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件)",
+            len(BOT) == 56
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
+                  "approval_prepare",
                   "team_draft_create", "team_draft_list", "team_draft_get",
                   "team_draft_decide", "team_draft_apply",
                   "workitem_create", "workitem_get", "workitem_list", "workitem_accept",

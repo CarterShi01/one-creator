@@ -47,6 +47,20 @@ Domain Manifest
 当前 `commands/README.md`、`server.py` resource 注册、`context://index` extra modules 仍有手写残留；
 它们是迁移目标，不是终态协议。
 
+`explicit-human-confirmation` 也沿同一条链路走:
+
+```text
+Domain Manifest mutation.approval
+  → Capability Catalog 标出写动作需要确认
+  → Disclosure Compiler 在 L1/L3 告诉 command/cockpit 先 `approval_prepare`
+  → mutation audit 只记录返回的 approval ref,不记录草案正文
+```
+
+披露层只决定“此阶段是否列出 `approval_prepare` 与哪个 mutation tool”。审批事实不属于披露层:
+command/cockpit 的 domain mutation approval 落 `records://approval:command:*` 或
+`records://approval:cockpit:*`;`agent_run_approve` / `work_respond` 这类运行时待人项继续引用
+Gateway/Kanban 原生 pending。两类 approval 的来源不同,不能为了统一 UI 而复制状态。
+
 ---
 
 ## 1. 问题的真实形状:三个正交问题被当成了一个

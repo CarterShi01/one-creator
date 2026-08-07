@@ -198,9 +198,9 @@ MEMORY_SPACE = frozenset({
     "memory_cache_pull",
 })
 
-# 窄确认记录 helper:手/座舱命令在用户点头后先落 metadata-only approval receipt,
+# 窄确认记录 helper:手/座舱命令与公网 panel 在用户点头后先落 metadata-only approval receipt,
 # 再把返回的 approval_ref/choice/source 传给 explicit-human-confirmation mutation。
-# 它不是通用 record_append:source 限 command:/...,type/outcome 固定,正文不入账。
+# 它不是通用 record_append:source 限 command:/... 或 cockpit:...,type/outcome 固定,正文不入账。
 APPROVAL = frozenset({"approval_prepare"})
 
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
@@ -487,7 +487,7 @@ HAND_INTENTS = frozenset({"hand_issue", "hand_list", "hand_revoke"})
 #
 # ★ `CRON_READ` 在里面、`CRON_WRITE` 不在 —— 这条不对称保留,理由见 CRON 段
 #   (定时写的是"未来要执行的指令",风险等级与改既有卡状态根本不同)。
-PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
+PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | APPROVAL | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
                  # BOT_NOTEBOOK = 写(capture)+ **读(recall_notebook,ADR 0090)**。
                  # 读是为了座舱的只读浏览页;partner 由 panel 侧 `/api/notebook/read` 硬拒。
                  | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS | MEMORY_SPACE

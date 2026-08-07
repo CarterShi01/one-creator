@@ -74,6 +74,52 @@ Records 与 goal/Hermes/memory 是不同真相源,无法做跨文件/跨 SQLite 
 不把索引写入偷偷塞进每个业务工具:回答没有对应业务写工具,而声明/Run/记忆又分属不同适配器;
 强耦合只会制造三套不一致 hook。稳定 ID 的显式补写让失败可见、可重试。
 
+### 4.1 approval_prepare:domain mutation 的窄确认回执
+
+`approval_prepare` 是 Records 面暴露给 command/panel 的窄 helper,不是通用 `record_append`:
+
+```json
+{
+  "source": "command:/project",
+  "confirmation_prefix": "project-one-creator",
+  "draft_payload": {"slug": "one-creator", "title": "One Creator"},
+  "target_refs": ["project://one-creator"],
+  "evidence_refs": ["brain-mcp://command/project"]
+}
+```
+
+或对已有稳定 ID 的操作:
+
+```json
+{
+  "source": "cockpit:workitem",
+  "confirmation_id": "12345678-1234-4234-9234-123456789abc",
+  "target_refs": ["project://one-creator"]
+}
+```
+
+返回值是后续 explicit-human-confirmation mutation 必须原样透传的三元组:
+
+```json
+{
+  "ok": true,
+  "approval_ref": "records://approval:cockpit:workitem:12345678-1234-4234-9234-123456789abc",
+  "approval_choice": "once",
+  "approval_source": "cockpit:workitem",
+  "confirmation_id": "12345678-1234-4234-9234-123456789abc",
+  "deduped": false
+}
+```
+
+规则:
+
+- `source` 只接受 `command:/<name>` 或 `cockpit:<name>`。
+- `confirmation_id` 与 `confirmation_prefix + draft_payload` 二选一;后者由工具端归一化 payload、
+  去空值、键排序并计算 `draft_hash12`,草案正文不写入 Records。
+- 同一个 confirmation 重试返回已有 receipt;同 ID 但 target/evidence/source 不同会拒绝。
+- 只用于 domain mutation 草案确认。`agent_run_approve` 与 `work_respond` 的运行时 pending
+  继续引用 Gateway/Kanban 原生 ID,不经 `approval_prepare`。
+
 ## 五、读取与降级
 
 ```text

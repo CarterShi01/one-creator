@@ -27,6 +27,30 @@ export interface RecordAppendRequest {
   memory_ref?: string;
 }
 
+export type ApprovalSource = `command:/${string}` | `cockpit:${string}`;
+
+/** Exact approval_prepare wire payload. draft_payload is used only for stable hashing; it is not stored. */
+export interface ApprovalPrepareRequest {
+  source: ApprovalSource;
+  confirmation_id?: string;
+  confirmation_prefix?: string;
+  draft_payload?: Record<string, unknown>;
+  target_refs?: string[];
+  evidence_refs?: string[];
+}
+
+/** approval_prepare returns the exact triplet that must be passed to the next confirmed mutation. */
+export interface ApprovalPrepareResponse {
+  ok: true;
+  approval_ref: string;
+  approval_choice: "once";
+  approval_source: ApprovalSource;
+  confirmation_id: string;
+  draft_hash12?: string;
+  deduped: boolean;
+  record: Record<string, unknown>;
+}
+
 export type AuditStatus =
   | { state: "recorded"; receipt_id: string; ref: Ref }
   | {

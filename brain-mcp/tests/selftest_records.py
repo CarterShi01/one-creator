@@ -39,6 +39,17 @@ def main():
     approval = R.approval_prepare(
         "command:/do", "wi_1", ["project://one-creator"],
         ["brain-mcp://command/do"])
+    drafted = R.approval_prepare(
+        "command:/project", target_refs=["project://alpha"],
+        evidence_refs=["brain-mcp://command/project"],
+        confirmation_prefix="project-alpha",
+        draft_payload={"title": "Alpha", "goals": ["north-star"],
+                       "division": "", "members": []})
+    redrafted = R.approval_prepare(
+        "command:/project", target_refs=["project://alpha"],
+        evidence_refs=["brain-mcp://command/project"],
+        confirmation_prefix="project-alpha",
+        draft_payload={"goals": ["north-star"], "title": "Alpha"})
     workitem_record = R.append(
         "workitem:wi_opaque:accepted", "workitem", "2026-07-28T10:04:00+08:00",
         "principal://founder", ["workitem://one-creator/wi_opaque", "project://one-creator"],
@@ -46,9 +57,10 @@ def main():
     listed = R.list_()
 
     check("首次追加返回 records ref", first["ref"] == "records://cmd-001")
-    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 5)
+    check("同 ID 同内容幂等", duplicate["deduped"] is True and listed["count"] == 6)
     check("列表按最新优先", [item["receipt_id"] for item in listed["records"]]
-          == ["workitem:wi_opaque:accepted", "approval:command:do:wi_1",
+          == ["workitem:wi_opaque:accepted", drafted["record"]["receipt_id"],
+              "approval:command:do:wi_1",
               "cmd-003", "cmd-002", "cmd-001"])
     check("memory 回执可回链原 Run receipt",
           linked["record"]["evidence_refs"] == ["records://run:one-creator:17"])
@@ -56,8 +68,17 @@ def main():
           approval["approval_ref"] == "records://approval:command:do:wi_1"
           and approval["approval_choice"] == "once"
           and approval["approval_source"] == "command:/do"
+          and approval["confirmation_id"] == "wi_1"
           and approval["record"]["type"] == "answer"
           and approval["record"]["outcome"] == "answered")
+    check("approval_prepare 可由工具端计算 draft hash 且键序/空值不影响幂等",
+          drafted["confirmation_id"].startswith("project-alpha-")
+          and len(drafted["draft_hash12"]) == 12
+          and redrafted["approval_ref"] == drafted["approval_ref"]
+          and redrafted["deduped"] is True)
+    check("approval_prepare 不把 draft_payload 写进 metadata-only receipt",
+          "draft_payload" not in json.dumps(drafted["record"], ensure_ascii=False)
+          and "Alpha" not in json.dumps(drafted["record"], ensure_ascii=False))
     check("WorkItem receipt 接受业务 target + Hermes/Artifact Index refs",
           workitem_record["record"]["type"] == "workitem"
           and workitem_record["record"]["target_refs"][0] == "workitem://one-creator/wi_opaque"
@@ -92,10 +113,34 @@ def main():
 
     try:
         R.approval_prepare("cockpit:intent", "x")
+        cockpit_approval = True
+    except R.Rejected:
+        cockpit_approval = False
+    check("approval_prepare 接受 cockpit source", cockpit_approval)
+
+    long_approval = R.approval_prepare(
+        "command:/project",
+        confirmation_prefix="project-" + ("a" * 64),
+        draft_payload={"slug": "a" * 64, "title": "Long Project"},
+    )
+    check("approval_prepare 会稳定收短过长 prefix",
+          len(long_approval["confirmation_id"]) <= 64
+          and long_approval["confirmation_id"].endswith("-" + long_approval["draft_hash12"]))
+
+    try:
+        R.approval_prepare("bad:intent", "x")
         bad_approval = False
     except R.Rejected:
         bad_approval = True
-    check("approval_prepare 只接受 command:/ source", bad_approval)
+    check("approval_prepare 只接受 command:/ 或 cockpit: source", bad_approval)
+
+    try:
+        R.approval_prepare("command:/project", "x", confirmation_prefix="project-x",
+                           draft_payload={"title": "X"})
+        ambiguous_approval = False
+    except R.Rejected:
+        ambiguous_approval = True
+    check("approval_prepare 拒绝同时传 confirmation_id 与 draft payload", ambiguous_approval)
 
     # 损坏注入(ADR 0097 后改写):真相源从 JSONL 文件变成 oc.db 的一行,注入点跟着变 ——
     # 被守的性质一个字没变:一条坏的必须让**返回的那一页**整体失败,不能悄悄吞掉证据。

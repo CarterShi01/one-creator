@@ -32,12 +32,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "brain-mcp"))
-sys.path.insert(0, str(REPO / "brain-mcp" / "gate"))
 
+import _paths  # noqa: F401,E402
 import persona as P  # noqa: E402
 
 CONTRACT = REPO / "cockpit" / "contract"
-BANNER = "// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/gate/persona.py` 产出。\n// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。\n"
+BANNER = "// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/kernel/boundary/persona.py` 产出。\n// 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。\n"
 
 
 def _ts_list(name: str, items) -> str:
@@ -109,7 +109,7 @@ def main() -> int:
         for path in drift:
             print(f"DRIFT {path}", file=sys.stderr)
         print(
-            "\n生成物与 `brain-mcp/gate/persona.py` 不一致 —— 跑 "
+            "\n生成物与 `brain-mcp/kernel/boundary/persona.py` 不一致 —— 跑 "
             "`python3 tools/gen-cockpit-artifacts.py` 重生成并提交。",
             file=sys.stderr,
         )

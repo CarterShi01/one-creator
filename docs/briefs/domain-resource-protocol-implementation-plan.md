@@ -72,8 +72,23 @@ last_reconciled: "2026-08-08"
 - P5-k 已落地:command 文档中的 `confirmation_id` 规则已明确:
   声明草案用排序 JSON 参数的 SHA-256 前 12 位,WorkItem create 复用 `request_id`,
   `/next` 复用 `<wi_id>-r<revision>-<action>`,team draft approve 复用 `draft_id`。
-- 下一步是 P5-l:评估是否要让 `approval_prepare` 接收 draft payload 并由工具端计算 hash,
-  进一步减少手侧实现差异。
+- P5-l 已落地: `approval_prepare` 支持 `confirmation_prefix + draft_payload` 模式,
+  工具端统一做草案归一化与 `draft_hash12` 计算,并修正同一确认重试的幂等返回;
+  `/project` 与 `/ocgoal` 已改为传 draft payload,不再由 command 自己实现 hash。
+- P5-m 已落地: cockpit 的 domain mutation 写入口收敛到 `approval_prepare` receipt
+  形态: intent/project/workitem/team-draft approve 在调用 explicit-human-confirmation
+  mutation 前先落 `records://approval:cockpit:*` 确认记录,再透传返回三元组。
+  `agent_run_approve` 与 `work_respond` 保留 Gateway/Kanban pending 的原生 approval ref,
+  因为那两条的事实源是运行时待人项,不是 domain mutation 草案确认。
+- P5-n 已落地: `domain-resource-protocol.md` 与 `disclosure-plane.md` 明确
+  `records://approval:<surface>:<name>:<confirmation_id>` 只属于 domain mutation 草案确认;
+  Progressive Disclosure 只消费 manifest 的 approval policy 并列出前置 helper,不拥有审批事实;
+  Gateway/Kanban 运行时待人项继续保留原生 pending ref。
+- P5-o 已落地: `cockpit/contract/receipt.ts` 声明 `ApprovalPrepareRequest/Response`,
+  panel server 改用该公开类型;`cockpit-records-authority.md` 补明 `approval_prepare`
+  wire payload、返回三元组、幂等与运行时 approval 边界。
+- 下一步是 P5-p:扫一遍旧 selftest/fixture 里的 legacy approval ref 断言,
+  能机械迁移的迁到 `records://approval:*`,运行时/Gateway 类保留原生 ref 并加注释。
 
 ### P1. Manifest 和校验门
 
