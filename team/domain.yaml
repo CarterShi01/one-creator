@@ -1,0 +1,108 @@
+schema_version: 1
+domain: team
+title: Team
+summary: Role, profile, hand binding, skill and team capability declarations.
+
+truth:
+  kind: declaration-yaml
+  owner: team
+  paths:
+    - team/core/roster.yaml
+    - team/core/hands.yaml
+    - team/core/resources.yaml
+    - team/core/roles/*.md
+    - team/core/skills/*.md
+    - team/core/commands/*.md
+  public_read_boundary: team/materialize/api.py
+
+refs:
+  schemes:
+    - team
+
+resources:
+  providers:
+    - brain-mcp/domains/team/team_resources.py
+  read:
+    - uri: team://roster
+      visibility: scoped
+    - uriTemplate: team://roster/{role}
+      visibility: scoped
+    - uriTemplate: team://surface/{project}
+      visibility: scoped
+    - uriTemplate: team://surface/{project}/{scope}
+      visibility: scoped
+    - uriTemplate: team://resources/{project}/{hand}
+      visibility: scoped
+
+mutations:
+  - name: team_upsert
+    kind: upsert
+    writes:
+      - team/core/roster.yaml
+      - team/core/resources.yaml
+    forbidden_fields: []
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/usecases/declare.py
+    validate_after:
+      - python3 team/materialize/model/validate_roster.py
+  - name: team_draft_create
+    kind: propose
+    writes:
+      - team/.gen
+    forbidden_fields: []
+    approval: none
+    implemented_by: brain-mcp/domains/team/team_draft_api.py
+    validate_after:
+      - python3 team/materialize/model/validate_roster.py
+  - name: team_draft_decide
+    kind: approve
+    writes:
+      - team/core
+      - team/.gen
+    forbidden_fields: []
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/team/team_draft_api.py
+    validate_after:
+      - python3 team/materialize/model/validate_roster.py
+
+ops:
+  validate:
+    - python3 team/materialize/model/validate_roster.py
+  materialize:
+    - bash team/materialize/compile/dispatch.sh
+
+manager:
+  profile: team-builder
+  status: implemented
+  hand: "*"
+  skills:
+    - team-ops-lifecycle
+  tasks:
+    - review
+    - propose
+    - mutate
+    - validate
+    - materialize
+
+commands:
+  - name: team
+    purpose: explicit-domain-entry
+    phases: [inspect, propose, mutate, validate, materialize]
+
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: team
+  l2:
+    resources:
+      - team://roster
+      - team://roster/{role}
+      - team://surface/{project}
+      - team://surface/{project}/{scope}
+      - team://resources/{project}/{hand}
+  l3:
+    tools:
+      - team_upsert
+      - team_draft_create
+      - team_draft_decide

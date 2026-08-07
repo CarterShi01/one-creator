@@ -1,0 +1,73 @@
+schema_version: 1
+domain: project
+title: Project
+summary: Project declarations, area/goal routing, membership and public read projection.
+
+truth:
+  kind: declaration-yaml
+  owner: project
+  paths:
+    - project/core/*.yaml
+  public_read_boundary: project/materialize/api.py
+
+refs:
+  schemes:
+    - project
+
+resources:
+  providers:
+    - brain-mcp/domains/project/project_resources.py
+  read:
+    - uriTemplate: project://index
+      visibility: scoped
+    - uriTemplate: project://{project}
+      visibility: scoped
+
+mutations:
+  - name: project_upsert
+    kind: upsert
+    writes:
+      - project/core
+    forbidden_fields:
+      - exposure
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/usecases/declare.py
+    validate_after:
+      - python3 project/materialize/model/validate_projects.py
+
+ops:
+  validate:
+    - python3 project/materialize/model/validate_projects.py
+  checkup:
+    - python3 project/project-ops/checkup.py
+  materialize:
+    - python3 project/materialize/compile/apply.py
+
+manager:
+  profile: project-manager
+  status: planned
+  note: project-learner is a read-only diagnostician, not the declaration manager.
+  tasks:
+    - review
+    - propose
+    - mutate
+    - validate
+    - materialize
+
+commands:
+  - name: project
+    purpose: explicit-domain-entry
+    phases: [inspect, propose, mutate, validate, materialize]
+
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: project
+  l2:
+    resources:
+      - project://index
+      - project://{project}
+  l3:
+    tools:
+      - project_upsert

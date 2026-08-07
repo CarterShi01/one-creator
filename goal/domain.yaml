@@ -1,0 +1,93 @@
+schema_version: 1
+domain: goal
+title: Goal
+summary: Area, goal and current focus declarations for attention governance.
+
+truth:
+  kind: declaration-yaml
+  owner: goal
+  paths:
+    - goal/core/areas.yaml
+    - goal/core/goals.yaml
+    - goal/core/focus.yaml
+  public_read_boundary: goal/api.py
+
+refs:
+  schemes:
+    - area
+    - goal
+
+resources:
+  providers:
+    - brain-mcp/domains/goal/goal_resources.py
+  read:
+    - uriTemplate: area://index
+      visibility: scoped
+    - uriTemplate: area://{area}
+      visibility: scoped
+    - uriTemplate: goal://index
+      visibility: scoped
+    - uriTemplate: goal://{goal}
+      visibility: scoped
+    - uriTemplate: goal://focus
+      visibility: founder
+
+mutations:
+  - name: goal_upsert
+    kind: upsert
+    writes:
+      - goal/core/goals.yaml
+    forbidden_fields:
+      - status
+      - budget
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/usecases/declare.py
+    validate_after:
+      - python3 goal/goal-ops/validate_goals.py
+  - name: area_upsert
+    kind: upsert
+    writes:
+      - goal/core/areas.yaml
+    forbidden_fields:
+      - status
+      - budget
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/usecases/declare.py
+    validate_after:
+      - python3 goal/goal-ops/validate_goals.py
+
+ops:
+  validate:
+    - python3 goal/goal-ops/validate_goals.py
+
+manager:
+  profile: goal-manager
+  status: planned
+  note: focus_update should be founder-only and stricter than goal_upsert.
+  tasks:
+    - review
+    - propose
+    - mutate
+    - validate
+
+commands:
+  - name: ocgoal
+    purpose: explicit-domain-entry
+    phases: [inspect, propose, mutate, validate]
+
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: ocgoal
+  l2:
+    resources:
+      - area://index
+      - area://{area}
+      - goal://index
+      - goal://{goal}
+      - goal://focus
+  l3:
+    tools:
+      - goal_upsert
+      - area_upsert

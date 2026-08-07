@@ -1,0 +1,70 @@
+schema_version: 1
+domain: infra
+title: Infra
+summary: Machine, hand and component declarations plus deterministic operational checks.
+
+truth:
+  kind: declaration-yaml
+  owner: infra
+  paths:
+    - infra/core/machines.yaml
+    - infra/core/hands.yaml
+    - infra/core/components.yaml
+  public_read_boundary: infra/api.py
+
+refs:
+  schemes:
+    - infra
+
+resources:
+  providers: []
+  read: []
+
+mutations:
+  - name: infra_manage
+    kind: manage
+    writes:
+      - infra/core
+    forbidden_fields:
+      - secrets
+      - tokens
+      - private_addresses
+    approval: founder-explicit-management-mode
+    implemented_by: brain-mcp/domains/team/profile_ask.py
+    validate_after:
+      - python3 infra/infra-ops/validate.py
+
+ops:
+  validate:
+    - python3 infra/infra-ops/validate.py
+  checkup:
+    - python3 infra/infra-ops/doctor.py
+  materialize:
+    - python3 infra/infra-ops/gen-system-view.py
+
+manager:
+  profile: infra-manager
+  status: implemented
+  hand: hermes
+  skills:
+    - infra-ops-lifecycle
+  tasks:
+    - manage
+    - validate
+    - doctor
+
+commands:
+  - name: brain
+    purpose: infra-management-entry
+    phases: [inspect, manage, validate, doctor]
+
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: brain
+  l2:
+    resources: []
+  l3:
+    tools:
+      - profile_ask

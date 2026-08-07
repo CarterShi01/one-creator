@@ -1,0 +1,89 @@
+schema_version: 1
+domain: context
+title: Context
+summary: Ref syntax, context registry, carrier lifecycle and harvest destination protocol.
+
+truth:
+  kind: registry
+  owner: context
+  paths:
+    - context/core/context-registry.yaml
+  owns:
+    - ref-syntax
+    - carrier-lifecycle
+    - harvest-destinations
+  does_not_own:
+    - repo document bodies
+    - memory bodies
+    - artifact bodies
+    - runlog bodies
+  public_read_boundary: context/api.py
+
+refs:
+  schemes:
+    - repo
+    - work
+    - memory
+    - runlog
+    - artifact
+    - context
+
+resources:
+  providers:
+    - brain-mcp/app/context_resources.py
+  read:
+    - uriTemplate: repo://{project}/{path}
+      visibility: scoped
+    - uriTemplate: work://{project}/{path}
+      visibility: scoped
+    - uriTemplate: memory://project/{project}
+      visibility: scoped
+    - uriTemplate: memory://global/{name}
+      visibility: founder
+    - uriTemplate: runlog://{project}/{entry}
+      visibility: scoped
+    - uriTemplate: artifact://{workitem}/{artifact}
+      visibility: scoped
+    - uri: context://index
+      visibility: scoped
+
+mutations: []
+
+ops:
+  validate:
+    - python3 context/context-ops/validate_registry.py
+  materialize:
+    - python3 context/context-ops/gen-design-index.py
+
+manager:
+  profile: context-manager
+  status: planned
+  note: Context manages registry/ref/lifecycle, not the referenced bodies.
+  tasks:
+    - review
+    - propose
+    - mutate
+    - validate
+
+commands:
+  - name: brain
+    purpose: context-registry-entry
+    phases: [inspect, propose, validate]
+
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: brain
+  l2:
+    resources:
+      - repo://{project}/{path}
+      - work://{project}/{path}
+      - memory://project/{project}
+      - memory://global/{name}
+      - runlog://{project}/{entry}
+      - artifact://{workitem}/{artifact}
+      - context://index
+  l3:
+    tools:
+      - context_read
