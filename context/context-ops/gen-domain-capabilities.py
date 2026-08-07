@@ -64,6 +64,7 @@ def _compact_domain(doc: dict) -> dict:
             "hand": manager.get("hand"),
             "skills": list(manager.get("skills") or []),
             "tasks": list(manager.get("tasks") or []),
+            "profile_ask": dict(manager.get("profile_ask") or {}),
             "note": manager.get("note"),
         },
         "commands": list(doc.get("commands") or []),
@@ -115,6 +116,7 @@ def compile_catalog() -> dict:
                 "status": manager["status"],
                 "hand": manager.get("hand"),
                 "skills": manager.get("skills") or [],
+                "profile_ask": manager.get("profile_ask") or {},
             }
 
     return {

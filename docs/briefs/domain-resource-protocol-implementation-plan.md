@@ -35,7 +35,11 @@ last_reconciled: "2026-08-08"
 - P1 已落地:六份 `domain.yaml`、schema、`validate_domains.py`、vendor-free selftest gate。
 - P2 已落地: `.gen/domain-capabilities.v1.json` 由 `gen-domain-capabilities.py` 生成,
   `selftest_domain_manifests.py` 会用 `--check` 守 catalog 同步。
-- 下一步是 P3:把 disclosure/resource/command 的手写清单逐步改成消费 catalog。
+- P3 已落地: `brain-mcp/app/disclosure_catalog.py` 作为 disclosure 读层消费 catalog,
+  `selftest_disclosure_resources.py` 不再直接解析 domain 源文件。
+- P4 已开始落地: `profile_ask` 的管理 profile 从 catalog 派生;目前只有 `infra-manager`
+  在 `infra/domain.yaml` 显式开启同步管理面。
+- 下一步是 P5:把更多写路径纳入统一 approval/audit wrapper,同时补齐 planned manager。
 
 ### P1. Manifest 和校验门
 

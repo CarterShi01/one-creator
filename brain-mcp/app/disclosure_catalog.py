@@ -62,3 +62,20 @@ def command_bundle(name, catalog=None):
         "tools": list(((disclosure.get("l3") or {}).get("tools")) or []),
         "manager": domain.get("manager") or {},
     }
+
+
+def profile_ask_management_profiles(catalog=None):
+    catalog = catalog or load()
+    out = {}
+    for domain in catalog.get("domains") or []:
+        manager = domain.get("manager") or {}
+        ask = manager.get("profile_ask") or {}
+        profile = manager.get("profile")
+        if manager.get("status") == "implemented" and profile and ask.get("enabled"):
+            out[profile] = {
+                "domain": domain.get("domain"),
+                "hand": manager.get("hand"),
+                "skills": list(manager.get("skills") or []),
+                "tasks": list(ask.get("tasks") or []),
+            }
+    return out

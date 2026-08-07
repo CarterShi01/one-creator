@@ -32,6 +32,9 @@ manager:
   hand: hermes
   skills: [infra-ops-lifecycle]
   tasks: [review, propose, mutate, validate, materialize, doctor]
+  profile_ask:
+    enabled: true
+    tasks: [manage]
 commands: []
 disclosure:
   l0:

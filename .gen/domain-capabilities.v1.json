@@ -39,6 +39,7 @@
         "hand": "hermes",
         "note": null,
         "profile": "team-builder",
+        "profile_ask": {},
         "skills": [
           "team-ops-lifecycle"
         ],
@@ -169,6 +170,7 @@
         "hand": "*",
         "note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
         "profile": "project-manager",
+        "profile_ask": {},
         "skills": [
           "project-governance"
         ],
@@ -285,6 +287,7 @@
         "hand": "*",
         "note": null,
         "profile": "goal-manager",
+        "profile_ask": {},
         "skills": [
           "goal-governance"
         ],
@@ -413,6 +416,12 @@
         "hand": "hermes",
         "note": null,
         "profile": "infra-manager",
+        "profile_ask": {
+          "enabled": true,
+          "tasks": [
+            "manage"
+          ]
+        },
         "skills": [
           "infra-ops-lifecycle"
         ],
@@ -490,6 +499,7 @@
         "hand": "*",
         "note": "Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。",
         "profile": "context-manager",
+        "profile_ask": {},
         "skills": [
           "context-governance"
         ],
@@ -615,6 +625,7 @@
         "hand": "*",
         "note": null,
         "profile": "workitem-manager",
+        "profile_ask": {},
         "skills": [
           "workitem-governance"
         ],
@@ -744,6 +755,7 @@
       "context-manager": {
         "domain": "context",
         "hand": "*",
+        "profile_ask": {},
         "skills": [
           "context-governance"
         ],
@@ -752,6 +764,7 @@
       "goal-manager": {
         "domain": "goal",
         "hand": "*",
+        "profile_ask": {},
         "skills": [
           "goal-governance"
         ],
@@ -760,6 +773,12 @@
       "infra-manager": {
         "domain": "infra",
         "hand": "hermes",
+        "profile_ask": {
+          "enabled": true,
+          "tasks": [
+            "manage"
+          ]
+        },
         "skills": [
           "infra-ops-lifecycle"
         ],
@@ -768,6 +787,7 @@
       "project-manager": {
         "domain": "project",
         "hand": "*",
+        "profile_ask": {},
         "skills": [
           "project-governance"
         ],
@@ -776,6 +796,7 @@
       "team-builder": {
         "domain": "team",
         "hand": "hermes",
+        "profile_ask": {},
         "skills": [
           "team-ops-lifecycle"
         ],
@@ -784,6 +805,7 @@
       "workitem-manager": {
         "domain": "workitem",
         "hand": "*",
+        "profile_ask": {},
         "skills": [
           "workitem-governance"
         ],
@@ -951,7 +973,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "24530cfe232e81c5963de3fa6a6231b61202afd1f4ddf1351e8d6e266d86eabb",
+  "source_sha256": "f0d401250d3758b771f90d075fcf08e2c537d416ee365d550cc4061cf3bd2263",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

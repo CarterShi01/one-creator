@@ -108,6 +108,19 @@
           "items": { "$ref": "#/$defs/token" },
           "uniqueItems": true
         },
+        "profile_ask": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "tasks": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/token" },
+              "uniqueItems": true
+            }
+          }
+        },
         "note": { "type": "string" }
       }
     },
