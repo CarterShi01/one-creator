@@ -111,7 +111,7 @@ MCP 自带三种原语,成本天差地别。OC 今天几乎全押在 `tools` 上
 
 #### 这不是新发明 —— OC 自己已经走通过一次
 
-`domains/context/context_resources_api.py` 头注释原文:
+`app/context_resources_api.py` 头注释原文:
 
 > 与 `context_read.py`(Tool)的关系:**这是同一件事的正确原语**。Tool 版保留一个过渡期,
 > 因为它的签名是 Panel 的契约……Panel 迁完后删 `context_read.py`。

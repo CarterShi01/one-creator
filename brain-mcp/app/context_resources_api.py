@@ -11,7 +11,7 @@ principal 授权闸推出,调用方说了不算。这是顺带的安全收紧,�
 
 ⚠️ **本模块是全流程唯一无法在开发机验证的一层**:`mcp` 包不在 Windows 开发机上,
 FastMCP 的 resource API 形状只能按文档写。故:
-  · 真正的逻辑全在 `native/context/context_resources.py`(纯 Python,已全测);
+  · 真正的逻辑全在 `domains/context/context_resources.py`(纯 Python,已全测);
   · 本模块只做「把那些函数挂上去」,薄到出错就是 import/attribute 级别的响亮失败;
   · `register()` 做能力探测 —— FastMCP 若没有 `resource` 装饰器,**响亮抛**,
     不静默降级成「资源面没上但服务起来了」(那会伪装成「什么都没有」)。
