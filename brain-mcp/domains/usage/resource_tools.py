@@ -13,15 +13,15 @@ import os
 import re
 import time
 
+from ports import PortSet
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 _SAFE_PART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$")
-_PROJECT_DIR = None
+_PORTS = PortSet()
 
 
 def register_project_dir(fn):
-    global _PROJECT_DIR
-    _PROJECT_DIR = fn
+    _PORTS.configure(project_dir=fn)
 
 
 def _home():
@@ -36,8 +36,9 @@ def common_root():
 
 
 def _project_dir(slug):
-    if _PROJECT_DIR is not None:
-        return _PROJECT_DIR(slug)
+    project_dir = _PORTS.get("project_dir")
+    if project_dir is not None:
+        return project_dir(slug)
     return os.path.join(_home(), "projects", slug)
 
 

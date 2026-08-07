@@ -28,16 +28,16 @@
 import io
 import os
 
+from ports import PortSet
 import memory_space as SPACE
 
 MAX_BYTES = 262144          # 单次读上限,与 context_reader 的 byte budget 同量级
 MAX_WRITE_BYTES = 1048576   # 单篇正文上限:1 MiB。超了大概率是把二进制/日志当正文写
-_PROJECT_MEMBERS = lambda slug: []
+_PORTS = PortSet(project_members=lambda slug: [])
 
 
 def register_project_members(fn):
-    global _PROJECT_MEMBERS
-    _PROJECT_MEMBERS = fn
+    _PORTS.configure(project_members=fn)
 
 
 class MemoryError_(Exception):
@@ -57,7 +57,7 @@ class MemoryRejected(MemoryError_):
 
 def _members_of(slug):
     try:
-        return _PROJECT_MEMBERS(str(slug or "")) or []
+        return (_PORTS.get("project_members") or (lambda _slug: []))(str(slug or "")) or []
     except Exception:  # noqa: BLE001 —— 声明层读不到 = 判不出,不猜
         return []
 

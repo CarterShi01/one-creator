@@ -33,19 +33,18 @@ import re
 import subprocess
 import urllib.parse
 
+from ports import PortSet
+
 try:
     import projects_registry as _registry
 except Exception:  # noqa: BLE001 — registry optional; dir→slug falls back to marker/remote/basename
     _registry = None
 
-_BOARD_EXISTS = None
-_KNOWN_BOARDS = None
+_PORTS = PortSet()
 
 
 def register_board_ports(*, exists=None, known=None):
-    global _BOARD_EXISTS, _KNOWN_BOARDS
-    _BOARD_EXISTS = exists
-    _KNOWN_BOARDS = known
+    _PORTS.configure(board_exists=exists, known_boards=known)
 
 
 def _registry_slug(path):
@@ -190,19 +189,21 @@ def _board_exists(slug):
     Returns True/False, or None when the runtime can't check (no hermes_cli) — in
     which case the caller must NOT guard.
     """
-    if _BOARD_EXISTS is None:
+    exists = _PORTS.get("board_exists")
+    if exists is None:
         return None
     try:
-        return _BOARD_EXISTS(slug)
+        return exists(slug)
     except Exception:  # noqa: BLE001
         return None
 
 
 def _known_boards():
-    if _KNOWN_BOARDS is None:
+    known = _PORTS.get("known_boards")
+    if known is None:
         return []
     try:
-        return _KNOWN_BOARDS()
+        return known()
     except Exception:  # noqa: BLE001
         return []
 

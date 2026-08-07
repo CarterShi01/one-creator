@@ -26,13 +26,13 @@ import os
 import re
 
 import _repo
+from ports import PortSet
 from cron_errors import CronInvalid, CronNotFound
-_CRON_JOBS = None
+_PORTS = PortSet()
 
 
 def register_cron_jobs(fn):
-    global _CRON_JOBS
-    _CRON_JOBS = fn
+    _PORTS.configure(cron_jobs=fn)
 
 # 与 webui 逐字一致(`api/routes.py::_handle_cron_history`)。job_id 是 12 位 hex,
 # 但按上游可能变的假设放宽到这个形状 —— **重点不是宽窄,是它挡住了 `..`**。
@@ -43,9 +43,7 @@ _FILENAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\.md$")
 
 def _jobs():
     _repo.ensure_brain_mcp()
-    if _CRON_JOBS is None:
-        raise RuntimeError("cron jobs provider 未注入 —— 检查 app/wiring.py")
-    return _CRON_JOBS()
+    return _PORTS.require("cron_jobs", "cron jobs provider 未注入 —— 检查 app/wiring.py")()
 
 
 def check_job_id(job_id):
@@ -68,7 +66,8 @@ def output_dir():
     (webui 读到新目录、座舱还在读旧的,而两边都不报错)。
     只有上游根本没有这个属性时才回退,且回退是**显式**的。
     """
-    root = getattr(_jobs(), "OUTPUT_DIR", None) if _CRON_JOBS is not None else None
+    cron_jobs = _PORTS.get("cron_jobs")
+    root = getattr(cron_jobs(), "OUTPUT_DIR", None) if cron_jobs is not None else None
     if root:
         return os.path.abspath(str(root))
     home = os.environ.get("HERMES_HOME") or os.path.join(_repo.REPO, "hermes-home")

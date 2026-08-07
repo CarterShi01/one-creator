@@ -17,6 +17,8 @@ import tempfile
 import time
 from typing import Any
 
+from ports import PortSet
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -40,12 +42,11 @@ from materialize import api  # noqa: E402
 
 oc_paths = api.paths
 
-_TEAM_UPSERT = None
+_PORTS = PortSet()
 
 
 def register_team_upsert(fn):
-    global _TEAM_UPSERT
-    _TEAM_UPSERT = fn
+    _PORTS.configure(team_upsert=fn)
 
 
 _ID_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._:-]{0,160}[a-z0-9])?$")
@@ -347,10 +348,11 @@ def _apply_skill(draft: dict[str, Any]) -> dict[str, Any]:
 
 
 def _apply_team_entry(draft: dict[str, Any]) -> dict[str, Any]:
-    if _TEAM_UPSERT is None:
+    team_upsert = _PORTS.get("team_upsert")
+    if team_upsert is None:
         return {"error": "team declaration writer 未注入"}
-    return _TEAM_UPSERT(draft["target_scope"], draft["name"], draft["body"],
-                        intent_id=f"team-draft:{draft['draft_id']}")
+    return team_upsert(draft["target_scope"], draft["name"], draft["body"],
+                       intent_id=f"team-draft:{draft['draft_id']}")
 
 
 def _run_promote_legacy(role: str, skill: str) -> dict[str, Any]:

@@ -22,23 +22,21 @@ import os
 import re
 import time
 
+from ports import PortSet
+
 # Human-curated / brain-injected — tools READ but never auto-append.
 CURATED = ["MEMORY.md", "USER.md"]
 # Tool-written global accumulation (distinct from the curated index).
 GLOBAL_INBOX = "global-notes.md"
-_PROJECTS = {}
+_PORTS = PortSet()
 
 
 def register_projects(*, memory_path=None, root=None, list_all=None):
-    _PROJECTS.update({
-        "memory_path": memory_path,
-        "root": root,
-        "list_all": list_all,
-    })
+    _PORTS.configure(memory_path=memory_path, root=root, list_all=list_all)
 
 
 def _projects_root():
-    fn = _PROJECTS.get("root")
+    fn = _PORTS.get("root")
     if fn:
         return fn()
     base = os.environ.get("OC_PROJECTS_ROOT")
@@ -50,14 +48,14 @@ def _projects_root():
 
 
 def _project_memory_path(slug):
-    fn = _PROJECTS.get("memory_path")
+    fn = _PORTS.get("memory_path")
     if fn:
         return fn(slug)
     return os.path.join(_projects_root(), str(slug or ""), "memory.md")
 
 
 def _list_projects():
-    fn = _PROJECTS.get("list_all")
+    fn = _PORTS.get("list_all")
     if fn:
         return fn()
     root = _projects_root()

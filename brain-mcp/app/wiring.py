@@ -43,13 +43,13 @@ def wire():
     kanban_tools.register_role_executor(team_tools.role_executor)
     team_drafts.register_team_upsert(declare.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
-    workitem_service.register_kanban_factory(lambda: kanban_tools)
-    workitem_service.register_record_append(records_tools.append)
-    workitem_service.register_memory_ports(
-        parse_work_ref=memory_space.parse_work_ref,
-        resolve=memory_space.resolve,
-        create_unit=memory_center.create_unit,
+    workitem_service.configure_ports(
+        kanban_factory=lambda: kanban_tools,
+        record_append=records_tools.append,
+        memory_parse_work_ref=memory_space.parse_work_ref,
+        memory_resolve=memory_space.resolve,
+        memory_create_unit=memory_center.create_unit,
+        project_read=projects_registry.read,
     )
-    workitem_service.register_project_read(projects_registry.read)
     cron_tools.register_cron_jobs(hermes_native.cron_jobs)
     cron_runner.register_hermes(lambda: hermes_native)

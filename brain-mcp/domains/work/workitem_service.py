@@ -8,6 +8,7 @@ import uuid
 import yaml
 
 import _repo
+from ports import PortSet
 import workitem_model as MODEL
 import workitem_operations as OPS
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
@@ -16,11 +17,6 @@ from workitem_store import WorkItemStore
 
 CREATE_FIELDS = MODEL.CREATE_FIELDS
 UPDATE_FIELDS = MODEL.UPDATE_FIELDS
-_KANBAN_FACTORY = None
-_RECORD_APPEND = None
-_MEMORY_PARSE_WORK_REF = None
-_MEMORY_RESOLVE = None
-_MEMORY_CREATE_UNIT = None
 
 
 def _default_project_read(slug):
@@ -36,29 +32,29 @@ def _default_project_read(slug):
     return document if isinstance(document, dict) else {}
 
 
-_PROJECT_READ = _default_project_read
+_PORTS = PortSet(project_read=_default_project_read)
+
+
+def configure_ports(**ports):
+    _PORTS.configure(**ports)
 
 
 def register_kanban_factory(fn):
-    global _KANBAN_FACTORY
-    _KANBAN_FACTORY = fn
+    configure_ports(kanban_factory=fn)
 
 
 def register_record_append(fn):
-    global _RECORD_APPEND
-    _RECORD_APPEND = fn
+    configure_ports(record_append=fn)
 
 
 def register_memory_ports(*, parse_work_ref=None, resolve=None, create_unit=None):
-    global _MEMORY_PARSE_WORK_REF, _MEMORY_RESOLVE, _MEMORY_CREATE_UNIT
-    _MEMORY_PARSE_WORK_REF = parse_work_ref
-    _MEMORY_RESOLVE = resolve
-    _MEMORY_CREATE_UNIT = create_unit
+    configure_ports(memory_parse_work_ref=parse_work_ref,
+                    memory_resolve=resolve,
+                    memory_create_unit=create_unit)
 
 
 def register_project_read(fn):
-    global _PROJECT_READ
-    _PROJECT_READ = fn
+    configure_ports(project_read=fn)
 
 
 def utc_now():
@@ -108,16 +104,15 @@ class WorkItemService:
 
     def kanban(self):
         if self._kanban is None:
-            if _KANBAN_FACTORY is None:
-                raise RuntimeError("kanban factory 未注入 —— 检查 app/wiring.py")
-            self._kanban = _KANBAN_FACTORY()
+            self._kanban = _PORTS.require(
+                "kanban_factory", "kanban factory 未注入 —— 检查 app/wiring.py")()
         return self._kanban
 
     def _write_receipt(self, manifest, outcome, actor, evidence_refs):
         try:
             writer = self.receipt_writer
             if writer is None:
-                writer = _RECORD_APPEND
+                writer = _PORTS.get("record_append")
             if writer is None:
                 return {"ok": False, "error": "records append 未注入"}
             return writer(
@@ -568,14 +563,16 @@ class WorkItemService:
         if not root_ref.startswith("work://"):
             return None                       # 存量 repo:// 形态:它住项目 repo,不归这里建
         try:
-            if _MEMORY_PARSE_WORK_REF is None or _MEMORY_CREATE_UNIT is None:
+            parse_work_ref = _PORTS.get("memory_parse_work_ref")
+            create_unit = _PORTS.get("memory_create_unit")
+            if parse_work_ref is None or create_unit is None:
                 return None
-            parsed = _MEMORY_PARSE_WORK_REF(root_ref)
+            parsed = parse_work_ref(root_ref)
             if parsed is None:
                 return None
             project, unit, _ = parsed
             owner = str(created_by_ref or "").split("://")[-1]
-            return _MEMORY_CREATE_UNIT(project, unit, owner)
+            return create_unit(project, unit, owner)
         except Exception as error:            # noqa: BLE001 —— 见 docstring「失败不阻断创建」
             self._log_warning("Context 单元未能物化(%s: %s);WorkItem 已创建,"
                               "context_state 会报 materialized:false"
@@ -632,16 +629,17 @@ class WorkItemService:
             # storage-convergence M3:中心 Memory 空间。**位置是常量** —— 不再有
             # 「本机有没有那份」这个问题,也就不再需要 `staleness()`/`locations` 来回答它。
             # 解析收口在 `memory_space`(全 OC 唯一知道该空间物理布局的地方)。
-            if _MEMORY_RESOLVE is None:
+            resolve = _PORTS.get("memory_resolve")
+            if resolve is None:
                 state["reason"] = "Memory resolver 未注入"
                 return state
-            unit = _MEMORY_RESOLVE(ref)
+            unit = resolve(ref)
             if unit is None:
                 state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
                 return state
         elif ref.startswith("repo://"):
             slug, _, relative = ref[len("repo://"):].partition("/")
-            record = _PROJECT_READ(slug) or {}
+            record = (_PORTS.get("project_read") or _default_project_read)(slug) or {}
             root = record.get("local_workdir")
             if not root or not relative:
                 state["reason"] = "项目 %s 在本机无 local_workdir(跨机时属正常)" % slug
@@ -752,9 +750,10 @@ class WorkItemService:
         if not isinstance(artifact_index_ref, str):
             raise WorkItemValidationError("artifact_index_ref must be a string")
         if artifact_index_ref.startswith("work://"):
-            if _MEMORY_RESOLVE is None:
+            resolve = _PORTS.get("memory_resolve")
+            if resolve is None:
                 raise WorkItemValidationError("Memory resolver unavailable")
-            path = _MEMORY_RESOLVE(artifact_index_ref)
+            path = resolve(artifact_index_ref)
             if path is None:
                 raise WorkItemValidationError("invalid artifact_index_ref")
             try:
@@ -767,7 +766,7 @@ class WorkItemService:
         parsed = artifact_index_ref[len("repo://"):].split("/", 1)
         if len(parsed) != 2 or ".." in parsed[1].split("/"):
             raise WorkItemValidationError("invalid artifact_index_ref")
-        project = _PROJECT_READ(parsed[0]) or {}
+        project = (_PORTS.get("project_read") or _default_project_read)(parsed[0]) or {}
         root = project.get("local_workdir")
         if not root:
             raise WorkItemValidationError("Project workspace is unavailable")

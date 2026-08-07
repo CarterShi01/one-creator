@@ -15,19 +15,20 @@ import json
 import os
 import sys
 
+from ports import PortSet
 import execution_adapter as ADAPTER
 kb = ADAPTER.kb
-_ROLE_EXECUTOR = None
+_PORTS = PortSet()
 
 
 def register_role_executor(fn):
-    global _ROLE_EXECUTOR
-    _ROLE_EXECUTOR = fn
+    _PORTS.configure(role_executor=fn)
 
 
 def _role_executor(role):
-    if _ROLE_EXECUTOR is not None:
-        return _ROLE_EXECUTOR(role)
+    role_executor = _PORTS.get("role_executor")
+    if role_executor is not None:
+        return role_executor(role)
     module = sys.modules.get("team_tools")
     if module is not None and hasattr(module, "role_executor"):
         return module.role_executor(role)

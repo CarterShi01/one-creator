@@ -25,25 +25,23 @@ import threading
 import time
 
 import _repo
+from ports import PortSet
 from cron_errors import CronAlreadyRunning, CronNotFound
 import cron_tools
 
 # job_id → 起跑时刻(epoch 秒)。**进程内**,见模块 docstring ②。
 _RUNNING = {}
 _LOCK = threading.Lock()
-_HERMES = None
+_PORTS = PortSet()
 
 
 def register_hermes(fn):
-    global _HERMES
-    _HERMES = fn
+    _PORTS.configure(hermes=fn)
 
 
 def _hermes():
     _repo.ensure_brain_mcp()
-    if _HERMES is None:
-        raise RuntimeError("hermes provider 未注入 —— 检查 app/wiring.py")
-    return _HERMES()
+    return _PORTS.require("hermes", "hermes provider 未注入 —— 检查 app/wiring.py")()
 
 
 def _mark_running(job_id):
