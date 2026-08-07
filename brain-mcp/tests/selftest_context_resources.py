@@ -84,14 +84,19 @@ def main():
         # ── ① 模板声明 ────────────────────────────────────────────────────
         templates = context_resources.templates()
         shapes = {t["uriTemplate"] for t in templates}
-        assert shapes == {"repo://{project}/{path}", "memory://global/{name}",
+        # storage-convergence M1a:+`work://` —— 中心 Memory 空间的单期 Context。
+        # 它此前**只在 workitem schema 里生效**,注册表/读门/出境三处都没有,
+        # 于是 `context_read("work://…")` 一律 not_found。完备性现由
+        # `tests/selftest_ref_schemes.py` 穷举守住。
+        assert shapes == {"repo://{project}/{path}", "work://{project}/{path}",
+                          "memory://global/{name}",
                           "memory://project/{project}", "runlog://{project}/{entry}",
                           "artifact://{workitem}/{artifact}"}, shapes
         for t in templates:
             assert set(t["annotations"]["audience"]) <= {"user", "assistant"}, t
             assert 0.0 <= t["annotations"]["priority"] <= 1.0, t
             assert "carrier" not in t, "对外模板不得泄漏内部承载 id"
-        print("PASS Resource Template 声明:5 个家族 · annotations 用 MCP 闭集")
+        print("PASS Resource Template 声明:6 个家族 · annotations 用 MCP 闭集")
 
         # ── ② 读:正常路径 ────────────────────────────────────────────────
         founder = _surface()
@@ -160,7 +165,7 @@ def main():
             pass
         else:
             raise AssertionError("FastMCP 无 resource 原语时必须响亮抛,不能静默降级")
-        print("PASS 注册壳:5 模板 + index 挂上 · visibility 由 principal 推 · 缺原语响亮抛")
+        print("PASS 注册壳:6 模板 + index 挂上 · visibility 由 principal 推 · 缺原语响亮抛")
 
         # ── ⑥ 语法收编后仍是运行侧行为的超集 ───────────────────────────────
         capi = _repo.context_api()

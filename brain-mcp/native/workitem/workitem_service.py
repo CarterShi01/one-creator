@@ -1062,8 +1062,26 @@ class WorkItemService:
         return {"workitem": saved, "execution": result, "receipt": receipt}
 
     def _load_artifact_index(self, artifact_index_ref):
-        if not isinstance(artifact_index_ref, str) or not artifact_index_ref.startswith("repo://"):
-            raise WorkItemValidationError("artifact_index_ref must be repo://")
+        """读 Artifact Index。**两种形态**:`work://`(中心 Memory 空间,现行)与
+        `repo://`(存量,项目 repo 内)。
+
+        ★ storage-convergence M2b:此前只认 `repo://`,而单元已被 ADR 0096 搬出项目 repo,
+        且没有任何脚本会生成它 —— 于是 `accepted` 这条路走不完。两种都认,存量不迁也能关单。
+        """
+        if not isinstance(artifact_index_ref, str):
+            raise WorkItemValidationError("artifact_index_ref must be a string")
+        if artifact_index_ref.startswith("work://"):
+            import memory_space
+            path = memory_space.resolve(artifact_index_ref)
+            if path is None:
+                raise WorkItemValidationError("invalid artifact_index_ref")
+            try:
+                with open(path, encoding="utf-8") as stream:
+                    return yaml.safe_load(stream) or {}
+            except (OSError, yaml.YAMLError) as error:
+                raise WorkItemValidationError("Artifact Index unreadable: %s" % error) from error
+        if not artifact_index_ref.startswith("repo://"):
+            raise WorkItemValidationError("artifact_index_ref must be work:// or repo://")
         parsed = artifact_index_ref[len("repo://"):].split("/", 1)
         if len(parsed) != 2 or ".." in parsed[1].split("/"):
             raise WorkItemValidationError("invalid artifact_index_ref")
@@ -1094,7 +1112,10 @@ class WorkItemService:
         if observation.get("error") or (observation.get("card") or {}).get("status") != "done":
             raise WorkItemConflict("root Card must be done before WorkItem acceptance")
         project_slug = manifest["project_ref"][len("project://"):]
-        if not artifact_index_ref.startswith("repo://%s/" % project_slug):
+        # M2b:与 `workitem/api.py` 的字段校验对齐 —— 两种形态都必须属于本项目。
+        # 前缀判定不放宽:属不属于本项目仍是硬闸,放开的只是"住在哪种介质里"。
+        if not artifact_index_ref.startswith(("work://%s/" % project_slug,
+                                              "repo://%s/" % project_slug)):
             raise WorkItemValidationError("Artifact Index must belong to the WorkItem Project")
         index = self.artifact_loader(artifact_index_ref)
         errors = self.contract.artifact_index_errors(index)

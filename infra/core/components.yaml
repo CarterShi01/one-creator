@@ -278,6 +278,33 @@ components:
     critical: false
     doctor: { check: "backup-age:notebook:24" }
     recovery: { how: "notebook-manager repo 恢复", data: "git 备份 ✓" }
+  # ── 中心 Memory 空间(storage-convergence M1 · docs/design/memory-plane.md)──
+  # tier1 单期 Context + tier3 项目长期记忆合并成的一个中心化 markdown 空间。
+  # 它是**介质**(storage-plane.md §1 规则 3:介质必进备份),纯文件,随 hermes-home 走。
+  - name: memory-space
+    layer: data-store
+    area: brain-memory
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: brain-mcp/native/memory/memory_space.py
+    critical: true
+    doctor: { check: "backup-age:hermes-home:1" }   # 它住 <HERMES_HOME>/memory,与 hermes-home 同一条备份
+    recovery: { how: "git clone oc-brain-bus 恢复(Memory 空间是纯 markdown,重建索引即可)", data: "git 备份 ✓" }
+  # 索引引擎。★ 它是**派生物**不是介质 —— 丢了重建即可,故不进备份;
+  #   但它是一个**新的可静默失败的活动部件**,必须有 doctor(gateway-default 停 9 天的教训)。
+  - name: memory-index-engine
+    layer: host
+    area: brain-memory
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: brain-mcp/native/memory/bm_engine.py
+    critical: false          # 索引挂了不该让"按地址读一篇"也挂 —— 兜底后端永远可用
+    doctor: { check: "cmd:python3 brain-mcp/native/memory/bm_engine.py" }
+    recovery:
+      how: >-
+        `pip install basic-memory`(需 Python ≥3.12)后 `bm sync` 重建;
+        或设 `OC_MEMORY_ENGINE=fs` 显式退回文件系统后端(检索降级为朴素扫描,读写不受影响)。
+      data: "无 —— 索引是派生物,真相在 markdown"
   - name: records-substrate-drift
     layer: host
     area: records

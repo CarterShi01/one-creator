@@ -217,6 +217,12 @@ def parse_ref(uri, core_dir=None):
     if scheme == "repo" and len(segments) >= 2 and segments[0]:
         return _ok("repo://{project}/{path}",
                    {"project": segments[0], "path": "/".join(segments[1:])})
+    # `work://<project>/<unit>[/<file>]` —— 中心 Memory 空间的单期 Context(storage-convergence M1a)。
+    # 形状与 repo:// 逐字同构(同一个 {project}/{path}),故复用同一组 _PATTERNS,不新造语法。
+    # 单元本身(`work://p/wi_x-slug`,path 只有一段)与单元内文件都合法 —— 前者是 `context.root_ref`。
+    if scheme == "work" and len(segments) >= 2 and segments[0]:
+        return _ok("work://{project}/{path}",
+                   {"project": segments[0], "path": "/".join(segments[1:])})
     if scheme == "memory":
         if segments[0] == "global":
             name = segments[1] if len(segments) > 1 and segments[1] else "MEMORY.md"

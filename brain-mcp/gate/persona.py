@@ -175,6 +175,26 @@ HAND_HITL_INTENTS = frozenset({
 # 交给后台 Hermes 回答/执行。必须用具名集合承载,避免把 agent 控制面和 HITL 回复混成一类。
 BRAIN_ASK_INTENTS = frozenset({"agent_run_start", "agent_run_observe", "agent_run_cancel"})
 
+# ── 中心 Memory 空间(storage-convergence M1c · docs/design/memory-plane.md)────
+#
+# **进手面**,判据接在既有链之后(0011 失明 → 0041 只读咨询 → 0084 intake vs 变更
+# → 0089 规划在执行路径之外 → W1 创建/撤销对称):
+#
+#   ★ **手侧只有可丢弃 cache,写回必须经 MCP** —— 这是 memory-plane.md §6 的定稿。
+#     不给手这一组,手就没有任何办法把干出来的产物送回中心,整条中心化就不成立。
+#     它不是"多给一点权限",它是这个存储形态**成立的前提**。
+#
+# 为什么不违反失明:失明护的是 worker 干**某张卡**时的收窄(窄能力/一卡一作用域/board 钉死)。
+# 这一组的作用域是**它自己那件活的 Context 单元**,而且每一次调用都过
+# `memory_center.can_see()`(项目成员关系)—— 比失明更窄,不是更宽。
+#
+# ⚠️ 与旧的 `memory_write`(项目 memory.md,cockpit-only)**不是一回事**,别合并闸:
+#    那一面写的是 tier3 长期记忆,这一面写的是 tier1 单期产物。M2 吸收后再统一。
+MEMORY_SPACE = frozenset({
+    "memory_unit_open", "memory_unit_list",
+    "memory_doc_read", "memory_doc_write", "memory_find",
+})
+
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
 #                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
 #                   + HITL 回复/解阻(5,ADR 0094)+ `/brain` 后台问答通天窗(3)= 31。
@@ -193,7 +213,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:
@@ -368,6 +388,7 @@ AGENT_INTENTS = frozenset({
 NOTEBOOK_WRITE = frozenset({"notebook_capture"})
 BOT_NOTEBOOK = frozenset({"recall_notebook"}) | NOTEBOOK_WRITE
 
+
 # ── 账号面(实施计划 W0)—— **owner 座舱专属,永不进 PANEL_SURFACE、永不进手面** ──────
 #
 # 判据与 `CRON_WRITE` 逐字同款,而且更硬:cron 写的是"未来要执行的指令",
@@ -461,7 +482,7 @@ HAND_INTENTS = frozenset({"hand_issue", "hand_list", "hand_revoke"})
 PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | BOT_WORKITEM_INTENTS | BOT_PRIMITIVES
                  # BOT_NOTEBOOK = 写(capture)+ **读(recall_notebook,ADR 0090)**。
                  # 读是为了座舱的只读浏览页;partner 由 panel 侧 `/api/notebook/read` 硬拒。
-                 | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS
+                 | BOT_NOTEBOOK | CRON_READ | SESSIONS | AGENT_INTENTS | MEMORY_SPACE
                  # ★ 只有 USER_AUTH,**没有** USER_ADMIN(理由见 USER_ADMIN 上方那段)。
                  | USER_AUTH | HAND_INTENTS)
 

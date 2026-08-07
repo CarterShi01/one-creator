@@ -78,7 +78,12 @@ def main():
     # 它是**报告**不是变更(不改范围/验收/执行图),且 broken 只会提高人的介入,故进手面。
     check("INTENTS = 31(既有 30 + workitem_ledger)",
           len(INT) == 31, str(sorted(INT)))
-    check("HAND_SURFACE = 32", len(HAND) == 32, str(len(HAND)))
+    # 2026-08-07(storage-convergence M1c):32 → 37,+5 = `MEMORY_SPACE`(中心 Memory 空间)。
+    # ★ 判据不是"多给一点权限",是**这个存储形态成立的前提**:手侧只有可丢弃 cache,
+    #   不给这一组,手就没有任何办法把产物送回中心(docs/design/memory-plane.md §6)。
+    #   作用域是它自己那件活的 Context 单元,且每次调用都过 `memory_center.can_see()`
+    #   (项目成员关系)—— 比失明更窄,不是更宽。
+    check("HAND_SURFACE = 37(32 + 中心 Memory 空间五件)", len(HAND) == 37, str(len(HAND)))
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
@@ -89,7 +94,9 @@ def main():
                    "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
                    "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
                    "agent_run_start", "agent_run_observe", "agent_run_cancel",
-                   "kanban_unblock"},
+                   "kanban_unblock",
+                   "memory_unit_open", "memory_unit_list",
+                   "memory_doc_read", "memory_doc_write", "memory_find"},
           str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
@@ -114,8 +121,12 @@ def main():
     #   **硬拒** + 快照恒 metadata-only(正文按需过一次)兜住。
     # 2026-08-06:44 → 49,+5 = `team_draft_*`。这是 `/learn` 最新人工策展队列,
     # panel/cockpit 必须能看、批、应用;它写的是共享 team as-code 候选,不是运行期私数据。
-    check("PANEL_SURFACE 恰好 49(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件)",
-            len(BOT) == 49
+    # 2026-08-07(storage-convergence M1c):49 → 54,+5 = `MEMORY_SPACE`。
+    # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
+    # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
+    #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
+    check("PANEL_SURFACE 恰好 54(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 五件)",
+            len(BOT) == 54
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",
@@ -192,8 +203,11 @@ def main():
     #     ⓐ 漏进手面的原语**恰好**是 UNDO_INTENTS(多一件少一件都红);
     #     ⓑ 其余降级原语仍全部在外(claim/sweep/complete/block/改依赖边/写记忆…);
     #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答(这是判过的例外,不是漂移)",
-          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK), str(sorted(HAND - INT)))
+    # 2026-08-07:非意图集 +MEMORY_SPACE。它与前三组同性质 —— 都是「判过的例外」:
+    # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory(这是判过的例外,不是漂移)",
+          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE),
+          str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
           str(sorted((DEM - UNDO - {"kanban_unblock"}) & HAND)))

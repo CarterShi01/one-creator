@@ -59,6 +59,14 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
         """项目文档正文。手在本地已 checkout 的项目应直接读文件——本模板给座舱/Bot/跨项目的手。"""
         return await io(_read, "repo://%s/%s" % (project, path))
 
+    @mcp.resource("work://{project}/{path}")
+    async def work_unit(project: str, path: str) -> str:
+        """中心 Memory 空间的单期 Context(`work://<project>/<unit>[/<file>]`)。
+
+        手侧只有可丢弃 cache;这条给座舱/Bot/跨项目的手。目录 ref 返回清单,文件 ref 返回正文。
+        """
+        return await io(_read, "work://%s/%s" % (project, path))
+
     @mcp.resource("memory://project/{project}")
     async def project_memory(project: str) -> str:
         """该项目的记忆。"""
@@ -90,4 +98,4 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
                            "resourceTemplates": context_resources.templates()},
                           ensure_ascii=False, indent=2)
 
-    return {"templates": 5, "index": "context://index", "visibility": visibility}
+    return {"templates": 6, "index": "context://index", "visibility": visibility}

@@ -36,6 +36,7 @@ import squad_api  # noqa: E402  (每项目 squad 中心化读写,ADR 0039;座舱
 import learn_api  # noqa: E402  (LEARN 纵切)
 import recall_api  # noqa: E402 (RECALL 横切只读)
 import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱/Bot only)
+import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
 import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
@@ -120,6 +121,11 @@ if PERSONA.RECALL_INTENTS <= _surface:
     _notebook_tools -= {"recall_notebook"}
 if _notebook_tools:
     notebook_api.register(mcp, io=_io, persona=_per, tools=frozenset(_notebook_tools))
+# 中心 Memory 空间(storage-convergence M1c)。闸键用 `&` + `tools=` 交集 —— 同 WorkItem/cron/agent
+# 那条教训:面只含子集时 `<=` 会**整块漏注册**,而且失败是静默的。
+if PERSONA.MEMORY_SPACE & _surface:
+    memory_api.register(mcp, io=_io, persona=_per,
+                        tools=PERSONA.MEMORY_SPACE & _surface)
 if PERSONA.CONTEXT <= _surface:
     context_read.register(mcp, io=_io, principal=_principal, role=_role)
     # ADR 0085 ⑤:同一件事的**正确原语**。Tool 版(上一行)保留一个过渡期,因为它的签名

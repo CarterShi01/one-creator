@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 import yaml
 
 import _repo
+import memory_space
 import memory_tools as memory
 import projects_registry as projects
 from workitem_store import WorkItemStore
@@ -223,6 +224,45 @@ class ContextReader:
                 "content_type": resolved["content_type"], "content": resolved["content"],
                 "truncated": resolved["truncated"], "bytes": resolved["bytes"]}
 
+    def _work_ref(self, ref, parsed, visible, budget, audience):
+        """`work://<project>/<unit>[/<file>]` —— 中心 Memory 空间的单期 Context。
+
+        与 `_repo_ref` 的差别只有一处:根不是项目 repo,是 `memory_space.root()`。
+        可见性判据**完全复用** `visible`(项目集合)—— 中心化之后 Memory 的可见性就是
+        项目可见性(memory-plane.md §3:owner 只记不控读,可见性走 `project.members`)。
+
+        目录 ref(`work://p/wi_x-slug`,无文件部分)返回**清单**而不是正文 —— 那是
+        `context_state()` 与手侧 cache 下发要的形状,且它不吃 byte budget 的正文额度。
+        """
+        resolved = memory_space.resolve(ref)
+        if resolved is None:
+            return self._not_found(ref)
+        slug = parsed.netloc
+        if slug not in visible:
+            return self._not_found(ref)
+        if os.path.isdir(resolved):
+            # 两侧过 `realpath`,理由同 `memory_center.read()`:`resolve()` 展开短名/软链,
+            # `os.walk` 不展开,不归一会静默给出空清单。
+            names = []
+            prefix = os.path.realpath(resolved) + os.sep
+            for full, rel in memory_space.iter_documents(slug):
+                if os.path.realpath(full).startswith(prefix):
+                    names.append(os.path.relpath(os.path.realpath(full),
+                                                 os.path.realpath(resolved)).replace(os.sep, "/"))
+            body = "\n".join(sorted(names))
+            text, truncated, used = _trim(body, budget)
+            return {"ref": ref, "project_ref": "project://%s" % slug,
+                    "content_type": "text/plain", "content": text,
+                    "truncated": truncated, "bytes": used}
+        try:
+            content = open(resolved, encoding="utf-8").read()
+        except (OSError, UnicodeError):
+            return self._not_found(ref)
+        text, truncated, used = _trim(content, budget)
+        return {"ref": ref, "project_ref": "project://%s" % slug,
+                "content_type": "text/plain", "content": text,
+                "truncated": truncated, "bytes": used}
+
     def _artifact(self, ref, parsed, visible, budget, audience):
         workitem_id = parsed.netloc
         artifact_id = parsed.path.lstrip("/")
@@ -320,6 +360,10 @@ class ContextReader:
             "runlog": lambda ref, parsed, vis, budget, aud: self._runlog(ref, parsed, vis, budget),
             "artifact": self._artifact,
             "repo": self._repo_ref,
+            # storage-convergence M1a:中心 Memory 空间的单期 Context。
+            # 这一格此前**缺席**,而 `work://` 已在 workitem schema 生效 →
+            # `context_read("work://…")` 一律 not_found,与「对象不存在」同貌。
+            "work": self._work_ref,
         }
         items = []
         remaining = byte_budget

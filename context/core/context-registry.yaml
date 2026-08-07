@@ -31,7 +31,9 @@
 #                immutable-after-accepted / append-only ≡ archive。细节写 note,不另起词表。
 #   form       doc(有 frontmatter 的 markdown) | store(机器/半机器写的存量,无 frontmatter)
 #              ★ 显式判别式,**不是**「某字段为 null」。schema 按它条件必填 / 条件禁止。
-#   dir        form:doc 必填(数组;<unit> = docs/work/<workitem-id>-<slug>)
+#   dir        form:doc 必填(数组;tier1 的 <unit> = <center>/memory/<project>/<wi_id>-<slug>)
+#              ★ tier1 不再带 `docs/work/` 前缀:那个前缀今天被 partition("<unit>/") 整个丢掉,
+#                是「声明层说 A、运行层用 B、靠一个巧合对上」(storage-plane.md §1)。
 #              消费者:brain-mcp/native/workitem/workitem_service.py 的 _expected_documents()
 #   template   模板(相对 context/materialize/);null = 暂无
 #              ★ 路径前缀须与 tier 对齐:tier1 → templates/single/,tier2 → templates/durable/
@@ -58,6 +60,17 @@ templates:
   description: >-
     项目 repo 内的记录:docs/{product,design,adr,research,work}/ 与顶层 docs/*.md。
     ⚠️ 手在本地已 checkout 的项目应直接读文件——本模板是给座舱/Bot/跨项目的手用的(ADR 0085 ⑥)。
+
+- name: work-unit
+  uriTemplate: "work://{project}/{path}"
+  title: "中心化 Context 单元(tier 1 单期正文)"
+  mimeType: "text/markdown"
+  annotations: {audience: ["user", "assistant"], priority: 0.85}
+  description: >-
+    中心 Memory 空间里的单期 Context:`work://<project>/<wi_id>-<slug>/<file>`。
+    真相在核心机 `<center>/memory/<project>/<unit>/`;手侧只有可丢弃 cache,不是真相
+    (ADR 0096 的跨机那半已被 storage-convergence 撤销 —— 位置是常量不是状态)。
+    可见性由 `project.members` 判,owner 只记在 frontmatter(memory-plane.md §3)。
 
 - name: global-memory
   uriTemplate: "memory://global/{name}"
@@ -106,10 +119,10 @@ entries:
   tier: 1
   kind: curated
   form: doc
-  dir: ["docs/work/<unit>/context"]
+  dir: ["<unit>/context"]
   template: templates/single/spec.md
   schema: work-doc.schema.json
-  reads_via: [project-document]
+  reads_via: [work-unit]
   harvest: null
   status: implemented
 
@@ -117,10 +130,10 @@ entries:
   tier: 1
   kind: curated
   form: doc
-  dir: ["docs/work/<unit>/context"]
+  dir: ["<unit>/context"]
   template: templates/single/plan.md
   schema: work-doc.schema.json
-  reads_via: [project-document]
+  reads_via: [work-unit]
   harvest: null
   status: implemented
 
@@ -128,10 +141,10 @@ entries:
   tier: 1
   kind: curated
   form: doc
-  dir: ["docs/work/<unit>/reports", "docs/work/<unit>/context"]
+  dir: ["<unit>/reports", "<unit>/context"]
   template: templates/single/report.md
   schema: work-doc.schema.json
-  reads_via: [project-document]
+  reads_via: [work-unit]
   harvest: null
   status: implemented
   note: >-
@@ -146,9 +159,10 @@ entries:
   harvest: null
   status: implemented
   note: >-
-    = A2A Artifact,tier 1 的 archive 挡(immutable-after-accepted)。真相在
-    <project>/docs/work/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经
-    WorkItem Store 定位 Project 与 Index,repo:// / memory:// 复用各自授权读门,https:// 只返回引用不代抓。
+    = A2A Artifact,tier 1 的 archive 挡(immutable-after-accepted)。真相在中心 Memory 空间的
+    <center>/memory/<project>/<unit>/artifact-index.yaml(经 work:// 定位),由 coordinator 单写;
+    artifact:// 先经 WorkItem Store 定位 Project 与 Index,work:// / repo:// / memory:// 复用各自
+    授权读门,https:// 只返回引用不代抓。存量 repo:// 形态在 storage-convergence M2 一次性迁完。
 
 # ── tier 2 · 长期(系统存续)────────────────────────────────────────────────
 # 「关单即汇总留长期」的主要去向。生命周期 = ADR 0057 既有机器,规则零改动(0061 硬边界)。

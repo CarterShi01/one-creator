@@ -282,7 +282,17 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
         errors.append("context.root_ref must not contain path traversal")
     errors.extend(_location_errors(context, hand_refs))
     artifact_index_ref = document.get("artifact_index_ref") or ""
-    if artifact_index_ref and not artifact_index_ref.startswith(expected_repo_prefix):
+    # ★ storage-convergence M2b:与四行之上的 `context.root_ref` 对齐,收 `work://` 与 `repo://` 两种。
+    #
+    #   改造前这里**只收 `repo://`**,而同一个函数、同一次 ADR 0096 迁移、相隔四行的
+    #   `context.root_ref` 已经收了 `work://`。配合 `create-workitem-context.py` 的 `DOCS`
+    #   从不生成 artifact-index、以及下面 `status == "accepted"` 强制要求本字段,
+    #   后果是 **post-0096 建的 WorkItem 走不完关单** —— 那正是 ADR 0096 §6
+    #   "收割还没跑过一次真实关单"的根因,不只是时间没到。
+    #
+    #   两种前缀都收,是因为存量与新建在 M2 迁移窗口内会并存;迁完后 `repo://` 只剩兼容位。
+    if artifact_index_ref and not artifact_index_ref.startswith(
+            (expected_repo_prefix, expected_work_prefix)):
         errors.append("artifact_index_ref must belong to project_ref")
     if ".." in artifact_index_ref.split("/"):
         errors.append("artifact_index_ref must not contain path traversal")

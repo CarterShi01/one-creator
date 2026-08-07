@@ -62,11 +62,13 @@ last_reconciled: "2026-06-18"
 | [`install-architecture.md`](install-architecture.md) | 安装与分发平面 — 脑=编译器+分发服务器 · oc 客户端动词 · materialize 引擎库化(api 唯一门) | 0055 · 0040 · 0013 · 0007 · 0034 · 0036 · 0064 |
 | [`learning-loop.md`](learning-loop.md) | 学习回流 — reflux v2(记忆按项目共享 / skill 按职责私有)+ 学习漏斗观测(ADR 0056) | 0021 · 0005 · 0024 · 0056 |
 | &nbsp;&nbsp;↳ [`learning-lines.md`](learning-lines.md) | 学习这条线(大白话版):统一入口,多落点,一个能力资源中心 |  |
+| [`memory-plane.md`](memory-plane.md) | OC 的正文层:tier1 单期 Context 与 tier3 项目长期记忆合并成一个中心化 markdown 空间,位置从状态降为常量,ADR 0096 整套跨机机制随之删除;owner 记在 frontmatter 只表达归属,可见性走 project.members;引擎用 Basic Memory 但只被 brain-mcp 消费、所有写经其 API;手侧只有可丢弃 cache,写回走 MCP — 🟡draft | 0096 · 0091 · 0090 · 0086 · 0082 · 0066 · 0062 · 0049 · 0021 · 0005 |
 | [`repo-topology.md`](repo-topology.md) | OC 的存储面共五处:四个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库 · oc-work-bus 过程文件总线)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』 | 0096 · 0072 · 0082 · 0049 |
 | [`resource-model.md`](resource-model.md) | 资源模型 — 底座/资源/profile 三层 · profile 自包含分发 · 两使用模式(A严/B松) | 0047 · 0048 · 0034 · 0036 · 0044 · 0024 · 0051 · 0052 · 0053 · 0060 · 0077 |
 | [`result-command.md`](result-command.md) | 链路上每一份摘要的接收者都是 agent,人是在偷听;/result 是唯一一份写给人的:以人当初写下的关注点为轴逐条给 met/shifted/broken/new 四态判定,其余黑盒;听得懂靠词汇约束(主语必须是用户原词)而非祈使;broken 上浮成 /next 第 5 类,是问错问题在执行期唯一的现形机会 | 0095 · 0093 · 0094 |
 | [`runtime-storage-plane.md`](runtime-storage-plane.md) | 运行期结构化真相源(WorkItem/records/work-lease/session)迁进每家一个的 <home>/oc.db(SQLite WAL),声明期原样留 repo 文件;DB 永不进 git,写时同步导出成与今天布局同构的文本由 hermes-home 备份携带,导出格式同时是回滚路径;Card/Run 只读导出补零备份缺口,cron/output 移出备份 | 0097 · 0081 · 0091 · 0033 · 0087 |
 | [`semantic-handbook.md`](semantic-handbook.md) | Brain 持有 Bot MCP surface 与核心语义投影，Panel 按 principal/页面/意图编译 Function Manifest 并运行 tool loop，Web 只执行 UI Effect；读写均复用 authority，完成必须有 Observation/Receipt | 0079 · 0072 · 0077 |
+| [`storage-plane.md`](storage-plane.md) | 存储形态由四问(谁写·增长有没有界·归谁·谁读)推导,不由技术偏好选;先把介质/派生物/备份通道三层分开,再落六种介质;oc.db 存有界结构、Memory 存无界正文;三条不变量:一处 authority 其余非派生即引用、隔离结构性、authority≠存储形态且没有任何逻辑读备份 — 🟡draft | 0097 · 0096 · 0091 · 0086 · 0081 · 0066 · 0062 · 0049 · 0033 · 0021 · 0005 |
 | [`system-topology.md`](system-topology.md) | 系统由什么组成怎么恢复:五层期望态 + Machine/Hand/Component 协议 + Infra 运维闭环 + 穿透分级 | 0058 · 0055 · 0056 · 0057 · 0068 · 0081 · 0082 |
 | [`team-meta-model.md`](team-meta-model.md) | team 元模型 — 坐标系(节点·硬轴·标签·selector 绑定·Role 描述符·adapter) | 0034 · 0036 · 0077 · 0081 |
 | &nbsp;&nbsp;↳ [`capability-materialization.md`](capability-materialization.md) | 能力 kind 与物化 — 三类资源 · 手特化 kind(cc-plugin) · (kind×hand) 物化器(已落地) | 0024 · 0036 · 0038 · 0039 · 0045 · 0046 |

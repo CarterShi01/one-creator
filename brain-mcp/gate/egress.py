@@ -487,10 +487,18 @@ def cron_jobs(raw, limit=200):
     return [cron_job(j) for j in (raw or [])][:limit]
 
 # ── WorkItem refs────────────────────────────────────────────────────────────
+# ⚠️ 加 scheme 必须**同时**改五处,否则静默失效:注册表 templates / `context/api.py::parse_ref` /
+#    `native/context/context_reader.py` handler 表 / 本白名单 / `context_resources_api.py`。
+#    `work` 就踩过这个坑:schema 生效了、这里没加 → `_workitem_ref` 返回 None →
+#    **座舱里每个新 WorkItem 的 `context_ref` 恒为 null**,而且不报错。
+#    完备性现由 `tests/selftest_ref_schemes.py` 穷举守住(storage-convergence 三道闸之一)。
 WORKITEM_REF_SCHEMES = frozenset((
     "agent", "artifact", "brain-mcp", "external", "goal", "hand", "hermes-webui",
     "https", "infra", "kanban", "memory", "principal", "project", "records", "repo",
-    "workitem", "workflow",
+    # `runlog` 是被同一道闸抓出来的**第二例**:它是注册表里的合法 read scheme,
+    # 却从来不在本白名单里 —— 与 `work` 同一类静默失效,只是还没有人把 runlog ref
+    # 放进 WorkItem 字段所以没炸。补齐,不留第二个待爆的坑。
+    "runlog", "work", "workitem", "workflow",
 ))
 
 
