@@ -32,13 +32,19 @@
 
 ## 1. 阶段总览
 
-| 阶段 | 内容 | 可独立回滚 | 验收 |
+| 阶段 | 内容 | 状态 | 验收 |
 |---|---|---|---|
-| **M0** | Basic Memory 语义验证(spike,不进主干) | ✅ 丢弃即可 | §2 十条全绿 |
-| **M1** | ③ 建起来:路径 + frontmatter + memory domain + owner/visibility 闸 | ✅ 纯新增 | 新建 WorkItem 的 Context 落中心;手拉到 cache |
-| **M2** | 存量迁移(手侧 + `hermes-home` 五处 → ③) | ⚠️ 需反向脚本 | 双读期 → 单读;round-trip 哈希一致 |
-| **M3** | 删除 ADR 0096 那套 + `oc-work-bus` | ✅ 独立 commit | schema 字段消失;selftest 全绿 |
-| **M4** | 死字段归位(`members`/`exposure`/`category`/`capacity`/`trust_zone`) | ✅ 逐条 | orphan CI 变绿 |
+| **M0** | Basic Memory 语义验证 | ✅ **已跑**(§2.1) | 8/10 通过 · 2 项遗留核心机 |
+| **M1** | ③ 建起来 | ✅ **已落**(`21b1e611`) | ref scheme 闸 21/0 · memory center 29/0 |
+| **M2a** | 迁移脚本 + round-trip 装置 | ✅ **已落**(`4e4d3755`) | migration 17/0 |
+| **M2b** | `artifact_index_ref` 三处齐 | ✅ **已落** | workitem 契约全绿 |
+| **M2-exec** | **存量数据真迁** | ⬜ **必须在核心机跑** | 见 §11 交接 |
+| **M3** | 删 ADR 0096 那套 + `oc-work-bus` | ✅ **已落**(`304b2b04`) | 字段/方法/派生物全消失 |
+| **M4** | 死字段归位 | ✅ **代码侧已落**(`8dabb7df`) | records 16/0;声明侧待人写 `members` |
+
+> **本机(Windows 开发机)能做完的部分已全部做完。** 剩下的只有一件:
+> **存量数据的真实迁移必须在核心机执行** —— 数据在那台机上,本机 `hermes-home` 是空的。
+> 交接见 §11。
 
 **次序不可换的两处:**
 - M1 必须在 M2 前(先有落点再搬)
@@ -257,3 +263,58 @@ M2 把 `artifact_index_ref` 一并改成 `work://`,并让生成器产出 artifac
 | `docs/design/concept-hierarchy.md` | §2 记忆横切从 🚧 改为已建(人面读面部分) |
 | `CLAUDE.md` | 记忆分层段:runlog 与"待建"表述更新 |
 | 新 ADR | supersede ADR 0096 的跨机那半 |
+
+
+---
+
+## 11. 交接:核心机要跑的三件事
+
+> 本机(Windows 开发机)只有代码,`hermes-home` 是空的 —— 存量数据(106 件 WorkItem、
+> 项目记忆、手侧 `~/.oc/work`)全在核心机。以下必须在**核心机**执行。
+> 走 [`docs/handoff/`](../handoff/README.md) 的规矩:一条消息一个文件、序号全局递增。
+
+### ① 前置确认(不过就别往下走)
+
+```bash
+python3 --version                 # 必须 ≥ 3.12,否则 basic-memory 装不上(M0 实测)
+df -h /                           # ADR 0097 那轮卡在 8.6 GB;迁移期会同时存在原件+副本
+ls ~/.oc/work 2>/dev/null | head  # 手侧单元还在不在
+```
+
+**Python < 3.12 怎么办**:③ 仍然可用 —— `bm_engine` 有文件系统兜底,
+设 `OC_MEMORY_ENGINE=fs` 即可。索引降级为朴素扫描,**读写与归属一个字不受影响**。
+按地址取整篇(约 90% 的用量)本来就不需要索引。
+
+### ② 迁移(三步,每步可停)
+
+```bash
+# 1. 先看计划,不写盘
+python3 tools/migrate_memory_space.py --dry-run
+
+# 2. 真迁(复制,不删原件)
+python3 tools/migrate_memory_space.py
+
+# 3. round-trip 验收 —— 全绿才算完
+python3 tools/migrate_memory_space.py --verify
+```
+
+`--verify` 有一条问题都**不要** `--cutover`。原件留着,失败就原地重来。
+
+### ③ M0 遗留的两条,顺手补测
+
+| # | 测什么 | 怎么测 |
+|---|---|---|
+| 8 | **移动语义**:`tier 1→3` 移目录后索引跟不跟 | 移一个单元的一篇 → `bm reindex` → `bm tool search-notes` 看 ref 对不对 |
+| 10 | **真实规模**:106 件 × N 文档的初次索引耗时 | `time bm reindex`;>10 分钟则 M2 要分批 |
+
+### ④ 引擎上线的运维要求(别只装不接)
+
+`infra/core/components.yaml` 已加两条(`memory-space` / `memory-index-engine`)。
+装完必须 `python3 infra/infra-ops/doctor.py` 看它们转绿 ——
+**gateway-default 停 9 天无人知**那次,缺的就是这一步。
+
+### ⑤ 声明侧还需要人做一次
+
+`project.members` 现在有写路径了,但**5 个项目仍然 0 个写**。
+不写 = 未分区 = 所有人可见(这是刻意的默认,0091 §2)。
+要隔离就给每个项目写一次 `members` —— 一处声明,立刻对中心 Memory 生效。

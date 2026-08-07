@@ -69,10 +69,32 @@ NOT_METERED = {
 ROLE_KIND = "role"   # 联邦读面里唯一走看板(非账本)的 kind
 
 
-def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None):
+def _current_user():
+    """这次记账归谁。**取不到就不写这个键**(= 未归属),不兜底成创始人。
+
+    与 `ownership.owner_of` 同一条纪律:未归属的正确处置是"没有这个字段",
+    而不是"算在某个人头上" —— 后者会让别人的花费静默出现在他的账上。
+    """
+    try:
+        import principal_ctx                       # brain-mcp 在 path 上时才有
+        return str(principal_ctx.current_or("") or "")
+    except Exception:  # noqa: BLE001 —— 手侧/裸脚本没有 brain-mcp
+        return str(os.environ.get("OC_USER") or "")
+
+
+def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None,
+           user=None):
     """append 一条用量事件(metadata-only)。并发安全(O_APPEND 单行);失败静默(遥测 fail-safe,
     含 ev 构造在内——坏 ts 也不抛进调用方,review #8 修)。
-    count>1:一条事件代表 N 次(gateway scraper 记 counter delta 用,免写 N 行)。count<=0 跳过。"""
+    count>1:一条事件代表 N 次(gateway scraper 记 counter delta 用,免写 N 行)。count<=0 跳过。
+
+    ★ storage-convergence M4:信封多一个可选的 `user`。此前信封是
+    `{ts,kind,name,hand,outcome,count}` —— **有 hand 没有 user**,于是多用户下
+    "这个月烧了多少"是所有人加总,谁也算不清自己的。这是单用户假设的残留。
+
+    **不写死必填**:遥测的第一纪律是不阻塞主流程,把它变成必填会让取不到身份的
+    调用点开始编造一个。取不到就不写这个键 —— 未归属是一个诚实的状态。
+    """
     if not name:
         return
     try:
@@ -84,6 +106,9 @@ def record(name, kind=None, hand=None, outcome=None, ts=None, count=1, path=None
             ev["kind"] = kind
         if hand:
             ev["hand"] = hand
+        who = user if user is not None else _current_user()
+        if who:
+            ev["user"] = who
         if outcome:
             ev["outcome"] = outcome
         if count != 1:
