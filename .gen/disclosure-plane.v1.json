@@ -90,6 +90,9 @@
   "l1": {
     "command_bundles": {
       "ocgoal": {
+        "argument_hint": "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]",
+        "command_file": "team/core/commands/ocgoal.md",
+        "description": "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明",
         "domain": "goal",
         "phases": [
           "inspect",
@@ -110,6 +113,9 @@
         ]
       },
       "project": {
+        "argument_hint": "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]",
+        "command_file": "team/core/commands/project.md",
+        "description": "OC 项目域入口:看项目身份/归属/成员/路由面,起草或更新 Project 声明,按需物化到当前手",
         "domain": "project",
         "phases": [
           "inspect",
@@ -128,6 +134,9 @@
         ]
       },
       "team": {
+        "argument_hint": "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]",
+        "command_file": "team/core/commands/team.md",
+        "description": "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
         "domain": "team",
         "phases": [
           "inspect",
@@ -146,6 +155,9 @@
         ]
       },
       "work": {
+        "argument_hint": "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]",
+        "command_file": "team/core/commands/work.md",
+        "description": "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡",
         "domain": "workitem",
         "phases": [
           "inspect",
@@ -172,6 +184,6 @@
   "schema_version": 1,
   "source": {
     "path": ".gen/domain-capabilities.v1.json",
-    "sha256": "058faba97523e8fa7df36db69b1f3ef2f10d604141004411b13d752b44e0026d"
+    "sha256": "3eb478fe2f8fe30aed35fb53b0f00efa2780d163e0dcd8e12288959d0a9174c2"
   }
 }

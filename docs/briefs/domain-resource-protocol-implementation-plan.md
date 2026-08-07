@@ -45,6 +45,8 @@ last_reconciled: "2026-08-08"
   校验 approval policy 闭集,并为声明写入与 WorkItem 写入记录 mutation audit;审计不记录参数正文。
 - P6-a 已落地: domain command 的 manifest/resource/frontmatter 一致性进入 `validate_domains.py`,
   `/team`、`/work`、`/project`、`/ocgoal` 不再只靠人工同步。
+- P6-b 已落地: Capability Catalog 的 source digest 纳入 `resources.yaml` 与 domain command 本体,
+  L1 disclosure bundle 带 `description`、`argument_hint`、`command_file`。
 - 下一步是 P5-c:把实际 HITL approval resolution 接到 command/run 层;当前 wrapper 只承载
   manifest 声明的 approval policy 与写入审计,不负责弹出人机审批。
 

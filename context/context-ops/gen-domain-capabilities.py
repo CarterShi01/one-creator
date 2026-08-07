@@ -77,8 +77,16 @@ def compile_catalog() -> dict:
     if errors:
         raise SystemExit("Domain manifests invalid:\n" + "\n".join("  - " + e for e in errors))
 
-    paths = [REPO / domain / "domain.yaml" for domain in DOMAIN_DIRS]
-    domains = [_compact_domain(_load_yaml(path)) for path in paths]
+    domain_paths = [REPO / domain / "domain.yaml" for domain in DOMAIN_DIRS]
+    domains = [_compact_domain(_load_yaml(path)) for path in domain_paths]
+    _, _, command_resources = validate_domains._load_team_catalogs()
+    command_paths = []
+    for domain in domains:
+        for item in domain["commands"]:
+            if item.get("status") == "implemented":
+                command_paths.append(REPO / "team" / "core" / "commands" /
+                                     ("%s.md" % item["name"]))
+    source_paths = domain_paths + [REPO / "team" / "core" / "resources.yaml"] + command_paths
 
     refs = {}
     resources = {}
@@ -103,10 +111,19 @@ def compile_catalog() -> dict:
                 "status": item.get("status", "implemented"),
             }
         for item in domain["commands"]:
+            command_name = item["name"]
+            resource = command_resources.get(command_name) or {}
+            frontmatter = validate_domains._command_frontmatter(command_name)
             commands[item["name"]] = {
                 "domain": name,
                 "purpose": item["purpose"],
+                "phases": list(item.get("phases") or []),
                 "status": item["status"],
+                "description": frontmatter.get("description")
+                or resource.get("description"),
+                "argument_hint": ((resource.get("command") or {}).get("argument-hint")
+                                  or frontmatter.get("argument-hint")),
+                "command_file": "team/core/commands/%s.md" % command_name,
             }
         manager = domain["manager"]
         profile = manager.get("profile")
@@ -122,8 +139,8 @@ def compile_catalog() -> dict:
     return {
         "schema_version": 1,
         "generated_by": "context/context-ops/gen-domain-capabilities.py",
-        "sources": [str(path.relative_to(REPO)) for path in paths],
-        "source_sha256": _source_digest(paths),
+        "sources": [str(path.relative_to(REPO)) for path in source_paths],
+        "source_sha256": _source_digest(source_paths),
         "domains": domains,
         "indexes": {
             "refs_by_scheme": dict(sorted(refs.items())),

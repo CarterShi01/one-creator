@@ -22,6 +22,7 @@ def _load_catalog(path=CATALOG):
 
 def compile_disclosure(catalog=None) -> dict:
     catalog = catalog or _load_catalog()
+    command_index = (catalog.get("indexes") or {}).get("commands_by_name") or {}
     domains = []
     command_bundles = {}
     for domain in catalog.get("domains") or []:
@@ -43,10 +44,14 @@ def compile_disclosure(catalog=None) -> dict:
         for command in domain.get("commands") or []:
             if command.get("status") != "implemented":
                 continue
+            command_meta = command_index.get(command["name"]) or {}
             command_bundles[command["name"]] = {
                 "domain": name,
-                "purpose": command.get("purpose"),
-                "phases": list(command.get("phases") or []),
+                "purpose": command_meta.get("purpose") or command.get("purpose"),
+                "description": command_meta.get("description"),
+                "argument_hint": command_meta.get("argument_hint"),
+                "command_file": command_meta.get("command_file"),
+                "phases": list(command_meta.get("phases") or command.get("phases") or []),
                 "resources": list(l2.get("resources") or []),
                 "tools": list(l3.get("tools") or []),
             }

@@ -41,11 +41,20 @@ project = plane["l1"]["command_bundles"].get("project")
 ok.append(check("L1 /project bundle has resource+mutation projection",
                 project and "project://index" in project["resources"]
                 and "project_upsert" in project["tools"], project))
+ok.append(check("L1 /project bundle carries command metadata",
+                project and project.get("command_file") == "team/core/commands/project.md"
+                and project.get("argument_hint")
+                == "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]",
+                project))
 goal = plane["l1"]["command_bundles"].get("ocgoal")
 ok.append(check("L1 /ocgoal bundle has area/goal resources",
                 goal and {"area://index", "goal://index"} <= set(goal["resources"])
                 and {"area_upsert", "goal_upsert"} <= set(goal["tools"]), goal))
+ok.append(check("L1 /ocgoal bundle carries command metadata",
+                goal and goal.get("command_file") == "team/core/commands/ocgoal.md"
+                and "area new" in (goal.get("argument_hint") or ""), goal))
 ok.append(check("runtime helper agrees with generated L1 bundle",
-                disclosure_catalog.command_bundle("project")["resources"] == project["resources"]))
+                disclosure_catalog.command_bundle("project")["argument_hint"]
+                == project["argument_hint"]))
 
 raise SystemExit(0 if all(ok) else 1)

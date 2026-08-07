@@ -757,22 +757,61 @@
   "indexes": {
     "commands_by_name": {
       "ocgoal": {
+        "argument_hint": "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]",
+        "command_file": "team/core/commands/ocgoal.md",
+        "description": "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明",
         "domain": "goal",
+        "phases": [
+          "inspect",
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ],
         "purpose": "explicit-domain-entry",
         "status": "implemented"
       },
       "project": {
+        "argument_hint": "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]",
+        "command_file": "team/core/commands/project.md",
+        "description": "OC 项目域入口:看项目身份/归属/成员/路由面,起草或更新 Project 声明,按需物化到当前手",
         "domain": "project",
+        "phases": [
+          "inspect",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ],
         "purpose": "explicit-domain-entry",
         "status": "implemented"
       },
       "team": {
+        "argument_hint": "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]",
+        "command_file": "team/core/commands/team.md",
+        "description": "团队统一前门(队伍的事):看团队 · 咨询(默认,含该开什么推荐)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
         "domain": "team",
+        "phases": [
+          "inspect",
+          "consult",
+          "mutate",
+          "discuss"
+        ],
         "purpose": "explicit-domain-entry",
         "status": "implemented"
       },
       "work": {
+        "argument_hint": "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]",
+        "command_file": "team/core/commands/work.md",
+        "description": "OC 工作模式(活的事):/work 领卡执行 · /work new 起草并建 WorkItem · /work items 看业务项 · /work plan 拆卡落板(软分派/硬落卡)· /work <卡号> 干指定卡",
         "domain": "workitem",
+        "phases": [
+          "inspect",
+          "intake",
+          "plan",
+          "accept",
+          "abandon"
+        ],
         "purpose": "explicit-domain-entry",
         "status": "implemented"
       }
@@ -1011,13 +1050,18 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "058faba97523e8fa7df36db69b1f3ef2f10d604141004411b13d752b44e0026d",
+  "source_sha256": "3eb478fe2f8fe30aed35fb53b0f00efa2780d163e0dcd8e12288959d0a9174c2",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
     "goal/domain.yaml",
     "infra/domain.yaml",
     "context/domain.yaml",
-    "workitem/domain.yaml"
+    "workitem/domain.yaml",
+    "team/core/resources.yaml",
+    "team/core/commands/team.md",
+    "team/core/commands/project.md",
+    "team/core/commands/ocgoal.md",
+    "team/core/commands/work.md"
   ]
 }
