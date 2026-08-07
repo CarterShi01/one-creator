@@ -17,6 +17,7 @@ import board_resources  # noqa: E402
 import board_resources_api  # noqa: E402
 import context_resources  # noqa: E402
 import context_resources_api  # noqa: E402
+import disclosure_catalog  # noqa: E402
 import goal_resources  # noqa: E402
 import goal_resources_api  # noqa: E402
 import notebook_resources  # noqa: E402
@@ -271,6 +272,14 @@ def test_bindings_and_index():
           {"team://surface/{project}", "project://{project}", "area://{area}",
            "goal://{goal}", "board://{project}/mine", "notebook://{path}"}
           <= templates, sorted(templates))
+    manifest_templates = set(disclosure_catalog.implemented_resource_templates())
+    check("implemented domain manifest resources project into disclosure templates",
+          manifest_templates <= templates, sorted(manifest_templates - templates))
+    bundle = disclosure_catalog.command_bundle("project")
+    check("command bundle comes from capability catalog",
+          bundle and bundle["domain"] == "project"
+          and "project://index" in bundle["resources"]
+          and "project_upsert" in bundle["tools"], bundle)
 
 
 def main():

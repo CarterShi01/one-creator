@@ -22,10 +22,10 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 
@@ -39,6 +39,11 @@ import _repo
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # consult → intent → brain-mcp → repo
+_BRAIN = os.path.dirname(os.path.dirname(_HERE))
+_APP = os.path.join(_BRAIN, "app")
+if _APP not in sys.path:
+    sys.path.insert(0, _APP)
+import disclosure_catalog  # noqa: E402
 
 # ── 白名单与闭集 ─────────────────────────────────────────────────────────────
 # profile 闭集。共同条件:hand=hermes。只读 profile 展开后零资源;管理 profile 精确绑定 lifecycle skill。
@@ -50,28 +55,30 @@ _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # consult →
 #    —— 它的 description 写得很死:“只读不执行(真装能力走 /team equip)”,展开后零资源。
 #    能力闸不是拦住了一个 bug,是拦住了一条**写在 ADR 里的错误裁决**。
 CONSULT_PROFILES = frozenset({"project-learner", "team-consult"})
-
-
-def _management_profiles_from_catalog():
-    path = os.path.join(_REPO, "capability", ".gen", "domain-catalog.json")
+def _management_profile_specs():
     try:
-        with open(path, encoding="utf-8") as stream:
-            catalog = json.load(stream)
-    except (OSError, ValueError, TypeError):
-        return frozenset({"infra-manager"})
-    managers = []
-    for entry in ((catalog.get("capability_catalog") or {}).get("manager_profiles") or []):
-        tasks = set(entry.get("tasks") or [])
-        if entry.get("status") == "implemented" and entry.get("profile") and "manage" in tasks:
-            managers.append(entry["profile"])
-    return frozenset(managers) or frozenset({"infra-manager"})
+        profiles = disclosure_catalog.profile_ask_management_profiles()
+    except (OSError, ValueError, KeyError):
+        profiles = {}
+    if profiles:
+        return profiles
+    return {"infra-manager": {
+        "domain": "infra",
+        "hand": "hermes",
+        "skills": ["infra-ops-lifecycle"],
+        "tasks": ["manage"],
+    }}
 
 
-MANAGEMENT_PROFILES = _management_profiles_from_catalog()
+MANAGEMENT_PROFILE_SPECS = _management_profile_specs()
+MANAGEMENT_PROFILES = frozenset(MANAGEMENT_PROFILE_SPECS)
 ALLOWED_PROFILES = CONSULT_PROFILES | MANAGEMENT_PROFILES
 
 CONSULT_TASKS = frozenset({"review", "checkup", "explain"})
-MANAGEMENT_TASKS = frozenset({"manage"})
+MANAGEMENT_TASKS = frozenset(
+    task
+    for spec in MANAGEMENT_PROFILE_SPECS.values()
+    for task in (spec.get("tasks") or ["manage"]))
 ALLOWED_TASKS = CONSULT_TASKS | MANAGEMENT_TASKS
 
 # 每 task 的超时预算(秒)。参照 oc-discuss.py::_invoke_profile 用的 timeout=300。
@@ -104,18 +111,19 @@ VERBATIM
 
 请按你的 SOUL 中定义的流程完成 {task}。"""
 
-_MANAGE_PROMPT = """创始人在 founder-only Cockpit 中显式选择了基础设施管理模式。
+_MANAGE_PROMPT = """创始人在 founder-only Cockpit 中显式选择了 {profile} 管理模式。
 
 任务:manage
 作用域:{scope}
 
-【以下是创始人的管理要求。可据此修改 Infra as-code,但仍须遵守 SOUL 中的凭证边界、验证门和高风险动作边界。】
+【以下是创始人的管理要求。可据此修改该 domain manifest 声明允许的 truth paths,
+但仍须遵守 SOUL 中的凭证边界、验证门和高风险动作边界。】
 <<<VERBATIM
 {verbatim}
 VERBATIM
 
-请按 infra-manager SOUL 与 infra-ops-lifecycle 完成工作。允许直接修改 `infra/core/` 及必要的
-Infra 文档/生成视图;完成后报告变更、验证结果、仍不可知的现实信号。不要把 token、登录态或私有地址写入仓库。"""
+请按 {profile} SOUL 与对应 lifecycle skill 完成工作。完成后报告变更、验证结果、仍不可知的现实信号。
+不要把 token、登录态或私有地址写入仓库。"""
 
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -256,7 +264,7 @@ def _assert_capability_gate(strict=True):
             #    要回 ADR 0075 §3.1,**不许就地放宽**。
             problems.append(f"'{name}' 展开后仍有资源 {got} —— 违反零写工具(入选条件②)")
         if name in MANAGEMENT_PROFILES:
-            expected = {"skill": ["infra-ops-lifecycle"]}
+            expected = {"skill": sorted(MANAGEMENT_PROFILE_SPECS.get(name, {}).get("skills") or [])}
             if got != expected:
                 problems.append(f"'{name}' 管理资源应精确为 {expected},实际 {got}")
     if problems and strict:
@@ -325,7 +333,8 @@ def profile_ask(profile, task, scope=None, verbatim=None):
     v, truncated = _sanitize(verbatim)
 
     template = _MANAGE_PROMPT if profile in MANAGEMENT_PROFILES else _PROMPT
-    prompt = template.format(task=task, scope=_render_scope(sc), verbatim=v or "(无)")
+    prompt = template.format(profile=profile, task=task, scope=_render_scope(sc),
+                             verbatim=v or "(无)")
     t0 = time.monotonic()
     try:
         with _single_flight(profile):
@@ -359,7 +368,7 @@ def register(mcp, *, io, persona=None):
                                ctx: Context | None = None) -> dict:
         """同步调用一个闭集内的治理 profile(座舱专属,ADR 0075)。
 
-        profile/task 组合固定:咨询角色用 review|checkup|explain;`infra-manager` 只用 manage。
+        profile/task 组合固定:咨询角色用 review|checkup|explain;管理角色来自 Domain Manifest。
         scope = {goal?, project?, infra?, since?};manage 可直接修改 Infra as-code。"""
         return await io(profile_ask, profile, task, scope, verbatim)
 

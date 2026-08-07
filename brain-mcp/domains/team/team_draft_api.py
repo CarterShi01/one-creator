@@ -60,16 +60,24 @@ def register(mcp, *, io, persona=None, tools=None):
     async def team_draft_decide(draft_id: str, decision: str,
                                 decided_by: str = "founder",
                                 note: str | None = None,
+                                approval_ref: str | None = None,
+                                approval_choice: str | None = None,
+                                approval_source: str | None = None,
                                 ctx: Context | None = None) -> dict:
         """审批 team_resource_draft: approve 会立即 apply; dismiss/revise 只改状态。"""
-        return await io(DRAFTS.decide, draft_id, decision, decided_by, note)
+        return await io(DRAFTS.decide, draft_id, decision, decided_by, note,
+                        approval_ref, approval_choice, approval_source)
 
     async def team_draft_apply(draft_id: str,
                                decided_by: str = "founder",
                                note: str | None = None,
+                               approval_ref: str | None = None,
+                               approval_choice: str | None = None,
+                               approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
         """直接 apply 已审 draft 的兜底工具;正常 UI 用 team_draft_decide(approve)。"""
-        return await io(DRAFTS.apply_draft, draft_id, decided_by, note)
+        return await io(DRAFTS.apply_draft, draft_id, decided_by, note,
+                        approval_ref, approval_choice, approval_source)
 
     for fn, name in (
         (team_draft_create, "team_draft_create"),

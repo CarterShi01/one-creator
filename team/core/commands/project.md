@@ -68,8 +68,10 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 
 1. 摊出草案 YAML 形状,列“会写什么 / 不会写什么”。
 2. 等用户明确点头。
-3. 调 `project_upsert(slug=..., description=..., title=..., category=..., division=..., area=..., goals=..., members=...)`。
+3. 调 `project_upsert(slug=..., description=..., title=..., category=..., division=..., area=..., goals=..., members=..., approval_ref=<本次确认记录>, approval_choice="once", approval_source="command:/project")`。
 4. 回读 `project://{slug}` 或提示运行校验,报告最终声明。
+
+`approval_ref` 必须指向本次明确确认的稳定记录或命令轮次标识;不要复用旧确认。
 
 ## D. `/project check`
 

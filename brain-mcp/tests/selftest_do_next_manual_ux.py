@@ -46,19 +46,21 @@ check("/do 不把 runner 当当前默认承诺",
 # 台账条目(「你当初的一条判断被推翻了」= 第 5 类注意力)。断言跟着契约走:
 # 不再钉死那一行的**逐字拼写**(它已经改过两次),改为钉住三条真护栏 ——
 # 只读三件都在 · 预览只读 · `work_next` 在确认之后。
+# 2026-08-08(disclosure plane):人工卡预览入口从工具名收敛成 `board://{project}/mine`
+# resource,测试钉资源入口而不是旧 `recall_board(view=mine)` 拼法。
 check("/next 预览 inbox 必须只读(经 work_pending),确认后才 work_next",
-      all(tool in next_ for tool in ("work_pending", "workitem_list", "recall_board(view=mine)"))
+      all(tool in next_ for tool in ("work_pending", "workitem_list", "board://{project}/mine"))
       and "预览永远只读" in next_
       and "只有用户确认" in next_
-      and next_.find("recall_board(view=mine)") < next_.find("`work_next` 取实际可执行卡"))
+      and next_.find("board://{project}/mine") < next_.find("`work_next` 取实际可执行卡"))
 check("/next 第 5 类:被推翻的判断必须上浮且只能由人裁决",
       "verdict==\"broken\"" in next_
       and "workitem_ledger" in next_
       and "它要你**改主意**" in next_
       # ack 只是"我看过了" —— 不许被写成"问题解决了",否则台账会静默清空
       and "不是\"问题解决了\"" in next_)
-check("/next README 明确 recall_board 是 inbox 预览工具",
-      "`work_changes` · `recall_board`" in readme
+check("/next README 明确 board resource 是 inbox 预览入口",
+      "`work_changes` · `board://{project}/mine`" in readme
       and "用户确认后才领取执行" in readme)
 check("长规格同步 manual-first / future runner",
       "manual-first UX polishing is current priority" in read(os.path.join(

@@ -313,6 +313,30 @@ roles:
   description: "基础设施管理者(Infra 全生命链路唯一对话入口):盘点 Machine/Hand/Component → 改 infra/core 声明 → 校验 schema/跨引用 → 更新全景 → doctor/恢复建议;【交付物】Infra as-code 变更 + 校验/体检报告 + 恢复路径;【不做】管理 Team Agent/Engine(team-builder 的活)/ 干业务任务 / 未经明确要求执行 up·deploy·恢复·push / 写入凭证与私有地址"
   bind:
   - {skill: infra-ops-lifecycle}
+- name: project-manager
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "Project 声明管理者:读 project://index 与 goal/area 资源,起草/更新 project/core 项目身份、归属、成员可见性和物化建议;【交付物】Project 声明变更草案或 project_upsert 后的校验报告;【不做】改 exposure 单向门 / 改 Goal budget/status / 代替 project-learner 做组合诊断 / 直接改项目 repo 运行态"
+  bind:
+  - {skill: project-governance}
+- name: goal-manager
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "Goal/Area 声明管理者:读 area:// 与 goal://,起草/更新 OC 注意力 Area/Goal/Focus 协议;【交付物】Goal/Area 声明变更草案或 goal_upsert/area_upsert 后的校验报告;【不做】改 budget/status 这类人工判断字段 / 把当前 Codex thread goal 当 OC Goal / 改 Project 执行态"
+  bind:
+  - {skill: goal-governance}
+- name: context-manager
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "Context 协议管理者:维护 context/core registry、schema、模板和文档生命周期规则;【交付物】Context registry/schema 变更 + validate_registry/validate-adr 结果;【不做】拥有 repo/work/memory/artifact 正文 / 把下游正文复制进 registry / 改业务声明"
+  bind:
+  - {skill: context-governance}
+- name: workitem-manager
+  labels: {hand: hermes, project: "*", division: meta}
+  model: brain-model
+  description: "WorkItem 协议管理者:维护 WorkItem schema、labels、mutation contract 与验收/关注点台账规则;【交付物】WorkItem 协议变更、校验报告、迁移建议;【不做】绕过 WorkItem service 直接改 oc.db / 接管 Hermes Card 运行事实 / 替用户验收业务结果"
+  bind:
+  - {skill: workitem-governance}
 - name: project-learner
   labels: {hand: hermes, project: "*", division: meta}                                             # 治理"项目组合"本身,与 team-builder(治理团队)/ workflow-builder(治理流)同类 → meta
   model: brain-model                      # ★默认走 Anthropic(判断题,不是检索题);webui 下拉框选了别的则以下拉为准

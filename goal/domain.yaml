@@ -1,8 +1,7 @@
 schema_version: 1
 domain: goal
 title: Goal
-summary: Area, goal and current focus declarations for attention governance.
-
+summary: OC Area、Goal 与 Focus 的注意力声明域。
 truth:
   kind: declaration-yaml
   owner: goal
@@ -11,70 +10,66 @@ truth:
     - goal/core/goals.yaml
     - goal/core/focus.yaml
   public_read_boundary: goal/api.py
-
 refs:
-  schemes:
-    - area
-    - goal
-
+  schemes: [area, goal]
 resources:
   providers:
     - brain-mcp/domains/goal/goal_resources.py
+  api_bindings:
+    - brain-mcp/app/goal_resources_api.py
   read:
     - uriTemplate: area://index
       visibility: scoped
+      status: implemented
     - uriTemplate: area://{area}
       visibility: scoped
+      status: implemented
     - uriTemplate: goal://index
       visibility: scoped
+      status: implemented
     - uriTemplate: goal://{goal}
       visibility: scoped
+      status: implemented
     - uriTemplate: goal://focus
       visibility: founder
-
+      status: implemented
 mutations:
   - name: goal_upsert
     kind: upsert
     writes:
       - goal/core/goals.yaml
-    forbidden_fields:
-      - status
-      - budget
+    forbidden_fields: [status, budget]
     approval: explicit-human-confirmation
     implemented_by: brain-mcp/usecases/declare.py
     validate_after:
       - python3 goal/goal-ops/validate_goals.py
+    status: implemented
   - name: area_upsert
     kind: upsert
     writes:
       - goal/core/areas.yaml
-    forbidden_fields:
-      - status
-      - budget
+    forbidden_fields: [status, budget]
     approval: explicit-human-confirmation
     implemented_by: brain-mcp/usecases/declare.py
     validate_after:
       - python3 goal/goal-ops/validate_goals.py
-
+    status: implemented
 ops:
   validate:
     - python3 goal/goal-ops/validate_goals.py
-
+  checkup:
+    - python3 project/project-ops/checkup.py
 manager:
+  status: implemented
   profile: goal-manager
-  status: planned
-  note: focus_update should be founder-only and stricter than goal_upsert.
-  tasks:
-    - review
-    - propose
-    - mutate
-    - validate
-
+  hand: hermes
+  skills: [goal-governance]
+  tasks: [review, propose, mutate, validate]
 commands:
   - name: ocgoal
     purpose: explicit-domain-entry
-    phases: [inspect, propose, mutate, validate]
-
+    phases: [inspect, review, propose, mutate, validate]
+    status: implemented
 disclosure:
   l0:
     route: domain-summary
@@ -82,12 +77,8 @@ disclosure:
     command_bundle: ocgoal
   l2:
     resources:
-      - area://index
-      - area://{area}
-      - goal://index
-      - goal://{goal}
       - goal://focus
+      - area://index
+      - goal://index
   l3:
-    tools:
-      - goal_upsert
-      - area_upsert
+    tools: [goal_upsert, area_upsert]

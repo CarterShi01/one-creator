@@ -28,6 +28,7 @@ _REPO = os.path.dirname(_BRAIN)
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
+import mutation_contract as MUTATION  # noqa: E402
 
 
 def _appliers():
@@ -43,7 +44,8 @@ def _appliers():
 
 
 def project_upsert(slug, description, title=None, category=None, division=None,
-                   area=None, goals=None, members=None, intent_id=None):
+                   area=None, goals=None, members=None, intent_id=None,
+                   approval_ref=None, approval_choice=None, approval_source=None):
     """建/改一个项目声明 → `project/core/<slug>.yaml`(ADR 0069 声明层,在 git 里)。
 
     幂等 upsert。**exposure 不可由本工具设** —— 它是数据 scope 的单向门,只能创始人在私域改
@@ -59,11 +61,14 @@ def project_upsert(slug, description, title=None, category=None, division=None,
     **不给 = 保留原值;显式给空数组 = 分区给零个人**(与「没声明」不是一回事)。
     """
     import declare
-    return declare.project_upsert(slug, description, title, category, division,
-                                  area, goals, members, intent_id)
+    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
+        return MUTATION.execute(
+            "project_upsert", declare.project_upsert, slug, description, title,
+            category, division, area, goals, members, intent_id)
 
 
-def team_upsert(scope, name, body, intent_id=None):
+def team_upsert(scope, name, body, intent_id=None,
+                approval_ref=None, approval_choice=None, approval_source=None):
     """建/改一条 team 声明。scope=resource → capability catalog;scope=role → roster.yaml。
 
     `body` = 该条目的 YAML 映射体(**不含 name**,name 从参数来)。
@@ -71,10 +76,13 @@ def team_upsert(scope, name, body, intent_id=None):
     靠既有的 as-code 闸(ADR 0071 §五二)。
     """
     import declare
-    return declare.team_upsert(scope, name, body, intent_id)
+    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
+        return MUTATION.execute("team_upsert", declare.team_upsert, scope, name, body,
+                                intent_id)
 
 
-def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, intent_id=None):
+def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, intent_id=None,
+                approval_ref=None, approval_choice=None, approval_source=None):
     """建/改一个**目标**声明 → `goal/core/goals.yaml`(ADR 0073 建,0076 拆两海拔)。
 
     幂等 upsert。**`status` 不可由本工具设;`budget` 已不是目标的字段**(搬到了领域)。
@@ -84,10 +92,13 @@ def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, in
     新建条目 status 落 `active`(0076 后目标不持配额,新建不扰动任何配额计算)。
     """
     import declare
-    return declare.goal_upsert(slug, why, area, title, horizon, success, intent_id)
+    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
+        return MUTATION.execute("goal_upsert", declare.goal_upsert, slug, why, area,
+                                title, horizon, success, intent_id)
 
 
-def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=None):
+def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=None,
+                approval_ref=None, approval_choice=None, approval_source=None):
     """建/改一个**领域**声明 → `goal/core/areas.yaml`(ADR 0076,注意力配额的真相源)。
 
     幂等 upsert。**`budget` 与 `status` 不可由本工具设 —— 签名里根本没有这两个参数。**
@@ -103,7 +114,9 @@ def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=No
     要激活得创始人手改 —— 漏配的后果保守而非污染指标。
     """
     import declare
-    return declare.area_upsert(slug, why, title, standard, objects, intent_id)
+    with MUTATION.optional_approval_context(approval_ref, approval_choice, approval_source):
+        return MUTATION.execute("area_upsert", declare.area_upsert, slug, why, title,
+                                standard, objects, intent_id)
 
 
 def register(mcp, *, io, persona=None):
@@ -111,37 +124,53 @@ def register(mcp, *, io, persona=None):
                                   category: str | None = None, division: str | None = None,
                                   area: str | None = None, goals: list[str] | None = None,
                                   members: list[str] | None = None,
+                                  approval_ref: str | None = None,
+                                  approval_choice: str | None = None,
+                                  approval_source: str | None = None,
                                   ctx: Context | None = None) -> dict:
         """建/改项目声明(project/core/<slug>.yaml)。exposure 不可由此设(单向门,私域改)。
         area = 归属领域(单值,**新建必填**),无主项目 = 注意力黑洞(ADR 0076);
         goals = 服务哪些目标(多对多可选,可跨领域);
         members = 谁能看这个项目(可见性,中心 Memory 空间据此判读写;不给=保留原值)。"""
         return await io(project_upsert, slug, description, title, category, division,
-                        area, goals, members)
+                        area, goals, members, None, approval_ref, approval_choice,
+                        approval_source)
 
     async def team_upsert_tool(scope: str, name: str, body: str,
+                               approval_ref: str | None = None,
+                               approval_choice: str | None = None,
+                               approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
         """建/改 team 声明。scope=resource|role;body=条目 YAML 体(不含 name)。过 validate_roster 否则回滚。"""
-        return await io(team_upsert, scope, name, body)
+        return await io(team_upsert, scope, name, body, None, approval_ref,
+                        approval_choice, approval_source)
 
     async def goal_upsert_tool(slug: str, why: str, area: str | None = None,
                                title: str | None = None,
                                horizon: str | None = None, success: list[str] | None = None,
+                               approval_ref: str | None = None,
+                               approval_choice: str | None = None,
+                               approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
         """建/改**目标**声明(goal/core/goals.yaml —— 有终点的那一层)。
         **status 不可由此设**(完成/放弃是创始人的判断);budget 已搬至领域。
         area = 归属领域(单值,新建必填,ADR 0076)。"""
-        return await io(goal_upsert, slug, why, area, title, horizon, success)
+        return await io(goal_upsert, slug, why, area, title, horizon, success, None,
+                        approval_ref, approval_choice, approval_source)
 
     async def area_upsert_tool(slug: str, why: str, title: str | None = None,
                                standard: str | None = None,
                                objects: list[str] | None = None,
+                               approval_ref: str | None = None,
+                               approval_choice: str | None = None,
+                               approval_source: str | None = None,
                                ctx: Context | None = None) -> dict:
         """建/改**领域**声明(goal/core/areas.yaml —— 永不结束、持配额的那一层)。
         **budget 与 status 不可由此设** —— 它们是 project-learner 被考核的分母,
         指标不能被被测者修改(Goodhart,ADR 0073 裁决 D / 0076)。
         新建一律 budget=0 / status=paused,激活须创始人在私域手改。"""
-        return await io(area_upsert, slug, why, title, standard, objects)
+        return await io(area_upsert, slug, why, title, standard, objects, None,
+                        approval_ref, approval_choice, approval_source)
 
     # FastMCP 在 decoration 时读取函数名；必须先改名再注册。
     project_upsert_tool.__name__ = "project_upsert"
@@ -172,17 +201,26 @@ def selftest():
     slug = "selftest-declare-api"
     path = os.path.join(core, f"{slug}.yaml")
     hh = tempfile.mkdtemp(prefix="oc-declare-")
-    saved = {k: os.environ.get(k) for k in ("HERMES_HOME", "OC_PROJECTS_ROOT")}
+    saved = {k: os.environ.get(k) for k in ("HERMES_HOME", "OC_PROJECTS_ROOT",
+                                            "OC_MUTATION_AUDIT_LOG")}
     for k in saved:
         os.environ.pop(k, None)
     os.environ["HERMES_HOME"] = hh
+    os.environ["OC_MUTATION_AUDIT_LOG"] = os.path.join(hh, "audit", "mutations.jsonl")
     try:
         r = project_upsert(slug, "自检:经 MCP 工具建的项目", title="Declare API", category="lab",
-                           area="amplifier")
+                           area="amplifier", approval_ref="card_1/ap_1",
+                           approval_choice="once", approval_source="declare-selftest")
         chk("project_upsert 落到声明层", r.get("created") and os.path.isfile(path), r)
         import yaml as _y
         doc = _y.safe_load(open(path, encoding="utf-8"))
         chk("exposure 一律 private(工具设不了)", doc.get("exposure") == "private", doc)
+        audit_rows = MUTATION.read()
+        chk("project_upsert 可携带 durable approval ref",
+            any(row.get("mutation") == "project_upsert"
+                and row.get("approval_ref") == "card_1/ap_1"
+                and row.get("approval_source") == "declare-selftest"
+                for row in audit_rows), audit_rows)
 
         # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红
         try:

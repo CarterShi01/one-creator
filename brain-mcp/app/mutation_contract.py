@@ -1,0 +1,191 @@
+"""Mutation contract lookup and write wrapper backed by the Capability Catalog."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+import disclosure_catalog
+
+
+class MutationContractError(RuntimeError):
+    pass
+
+
+APPROVAL_POLICIES = frozenset({
+    "explicit-human-confirmation",
+    "writer-has-workitem-scope",
+})
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BRAIN = os.path.dirname(_HERE)
+_REPO = os.path.dirname(_BRAIN)
+_APPROVAL = ContextVar("oc_mutation_approval", default=None)
+
+
+def get(name, catalog=None):
+    catalog = catalog or disclosure_catalog.load()
+    item = ((catalog.get("indexes") or {}).get("mutations_by_name") or {}).get(name)
+    if not item:
+        return None
+    domain_name = item.get("domain")
+    domain = next((d for d in catalog.get("domains") or []
+                   if d.get("domain") == domain_name), None)
+    if not domain:
+        return None
+    mutation = next((m for m in domain.get("mutations") or []
+                     if m.get("name") == name), None)
+    return {**mutation, "domain": domain_name} if mutation else None
+
+
+def require(name, catalog=None):
+    contract = get(name, catalog)
+    if not contract:
+        raise MutationContractError("mutation is not declared in capability catalog: %s" % name)
+    if contract.get("status", "implemented") != "implemented":
+        raise MutationContractError("mutation is not implemented: %s" % name)
+    for key in ("writes", "approval", "implemented_by", "validate_after"):
+        if not contract.get(key):
+            raise MutationContractError("mutation %s missing %s" % (name, key))
+    if contract.get("approval") not in APPROVAL_POLICIES:
+        raise MutationContractError("mutation %s has unknown approval policy: %s"
+                                    % (name, contract.get("approval")))
+    return contract
+
+
+def log_path():
+    override = os.environ.get("OC_MUTATION_AUDIT_LOG")
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    home = os.environ.get("HERMES_HOME") or os.path.join(_REPO, "hermes-home")
+    return os.path.join(os.path.abspath(os.path.expanduser(home)), "audit",
+                        "mutations.jsonl")
+
+
+def _principal():
+    try:
+        import principal_ctx
+        return principal_ctx.current_or(None) or "(未声明)"
+    except Exception:  # noqa: BLE001
+        return "(未声明)"
+
+
+def _ok(result):
+    return not (isinstance(result, dict) and result.get("ok") is False)
+
+
+def current_approval():
+    value = _APPROVAL.get()
+    return dict(value) if value else {}
+
+
+@contextmanager
+def approval_context(approval_ref=None, approval_choice=None, approval_source=None):
+    value = {
+        "approval_ref": str(approval_ref)[:128] if approval_ref else None,
+        "approval_choice": str(approval_choice)[:32] if approval_choice else None,
+        "approval_source": str(approval_source)[:64] if approval_source else None,
+    }
+    token = _APPROVAL.set({k: v for k, v in value.items() if v})
+    try:
+        yield
+    finally:
+        _APPROVAL.reset(token)
+
+
+@contextmanager
+def optional_approval_context(approval_ref=None, approval_choice=None, approval_source=None):
+    if approval_ref or approval_choice or approval_source:
+        with approval_context(approval_ref=approval_ref, approval_choice=approval_choice,
+                              approval_source=approval_source):
+            yield
+    else:
+        yield
+
+
+def record(contract, ok, ms, error=None):
+    """Append one mutation audit row. Never records arguments and never raises."""
+    try:
+        row = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "mutation": str(contract.get("name"))[:80],
+            "domain": str(contract.get("domain"))[:64],
+            "kind": str(contract.get("kind"))[:64],
+            "approval": str(contract.get("approval"))[:80],
+            "principal": str(_principal())[:64],
+            "hand": str(os.environ.get("OC_HAND_LABEL") or "(未声明)")[:64],
+            "ok": bool(ok),
+            "ms": int(ms),
+        }
+        if error:
+            row["error"] = str(error)[:64]
+        row.update(current_approval())
+        path = log_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as stream:
+            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return row
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def read(path=None, limit=500):
+    target = path or log_path()
+    if not os.path.isfile(target):
+        return []
+    rows = []
+    with open(target, "r", encoding="utf-8") as stream:
+        for line in stream:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                continue
+    return rows[-limit:]
+
+
+def execute(name, fn, *args, **kwargs):
+    """Run a synchronous write through manifest preflight and mutation audit."""
+    contract = require(name)
+    start = time.time()
+    try:
+        result = fn(*args, **kwargs)
+    except Exception as error:  # noqa: BLE001
+        record(contract, False, (time.time() - start) * 1000, type(error).__name__)
+        raise
+    record(contract, _ok(result), (time.time() - start) * 1000)
+    return result
+
+
+async def execute_async(name, fn, *args, **kwargs):
+    """Run an async write through manifest preflight and mutation audit."""
+    contract = require(name)
+    start = time.time()
+    try:
+        result = await fn(*args, **kwargs)
+    except Exception as error:  # noqa: BLE001
+        record(contract, False, (time.time() - start) * 1000, type(error).__name__)
+        raise
+    record(contract, _ok(result), (time.time() - start) * 1000)
+    return result
+
+
+__all__ = [
+    "APPROVAL_POLICIES",
+    "MutationContractError",
+    "approval_context",
+    "current_approval",
+    "execute",
+    "execute_async",
+    "get",
+    "log_path",
+    "read",
+    "record",
+    "require",
+    "optional_approval_context",
+]

@@ -42,7 +42,7 @@ else
                selftest_reachability selftest_mounts)
   VENDOR_FREE+=(selftest_context_read selftest_context_resources selftest_disclosure_resources
                 selftest_ref_schemes selftest_handbook selftest_domain_manifests
-                selftest_domain_catalog)
+                selftest_mutation_contract selftest_team_drafts selftest_disclosure_catalog)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
                 selftest_workitems_projection selftest_ledger)
   VENDOR_FREE+=(selftest_cron)

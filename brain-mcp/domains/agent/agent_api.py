@@ -21,6 +21,7 @@ except ModuleNotFoundError:
 import persona as PERSONA
 import gateway_client
 import gateway_events
+import mutation_contract as MUTATION
 from gateway_errors import GatewayError
 
 
@@ -121,7 +122,11 @@ def register(mcp, *, io, persona=None, tools=None):
         denied = guard("agent_run_approve")
         if denied:
             return denied
-        result = await invoke(gateway_client.respond_approval, run_id, approval_id, choice)
+        with MUTATION.approval_context(
+                approval_ref="%s/%s" % (run_id, approval_id),
+                approval_choice=choice,
+                approval_source="agent-run"):
+            result = await invoke(gateway_client.respond_approval, run_id, approval_id, choice)
         return result if isinstance(result, dict) and result.get("ok") is False else {"ok": True}
 
     @expose("agent_run_clarify")

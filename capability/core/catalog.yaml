@@ -125,6 +125,34 @@ resources:
     project: '*'
     division: meta
   description: Infra 管理全生命链路:识别 Machine/Hand/Component → 经 infra.api 读现状 → 改 core 声明 → validate/gen-system-view → doctor/恢复建议。infra-manager 角色用,复用既有 infra-ops,不新造控制面。
+- name: project-governance
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: Project 管理协议:读 project:// 与 goal://,起草 Project 声明变更,只经 project_upsert 写,再跑 Project/Goal 校验与物化。project-manager 角色用。
+- name: goal-governance
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: Goal/Area 管理协议:读 goal:// 与 area://,起草注意力声明变更,只经 goal_upsert/area_upsert 写,保持 budget/status 人工边界。goal-manager 角色用。
+- name: context-governance
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: Context 管理协议:维护 context-registry 与文档 schema,只管理 ref/registry/lifecycle,不接管 repo/work/memory/artifact 正文本体。context-manager 角色用。
+- name: workitem-governance
+  labels:
+    kind: skill
+    hand: '*'
+    project: '*'
+    division: meta
+  description: WorkItem 管理协议:按 workitem schema、mutation contract、验收与关注点台账管理业务工作项,不绕过 oc.db 与 WorkItem service。workitem-manager 角色用。
 - name: learn-from-agency-agents
   labels:
     kind: skill

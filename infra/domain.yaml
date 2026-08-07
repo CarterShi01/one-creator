@@ -1,8 +1,7 @@
 schema_version: 1
 domain: infra
 title: Infra
-summary: Machine, hand and component declarations plus deterministic operational checks.
-
+summary: Machine、Hand 与 Component 的基础设施 as-code 声明域。
 truth:
   kind: declaration-yaml
   owner: infra
@@ -11,29 +10,13 @@ truth:
     - infra/core/hands.yaml
     - infra/core/components.yaml
   public_read_boundary: infra/api.py
-
 refs:
-  schemes:
-    - infra
-
+  schemes: [machine, hand, component]
 resources:
   providers: []
+  api_bindings: []
   read: []
-
-mutations:
-  - name: infra_manage
-    kind: manage
-    writes:
-      - infra/core
-    forbidden_fields:
-      - secrets
-      - tokens
-      - private_addresses
-    approval: founder-explicit-management-mode
-    implemented_by: brain-mcp/domains/team/profile_ask.py
-    validate_after:
-      - python3 infra/infra-ops/validate.py
-
+mutations: []
 ops:
   validate:
     - python3 infra/infra-ops/validate.py
@@ -41,30 +24,24 @@ ops:
     - python3 infra/infra-ops/doctor.py
   materialize:
     - python3 infra/infra-ops/gen-system-view.py
-
+  activate:
+    - bash infra/infra-ops/up.sh
 manager:
-  profile: infra-manager
   status: implemented
+  profile: infra-manager
   hand: hermes
-  skills:
-    - infra-ops-lifecycle
-  tasks:
-    - manage
-    - validate
-    - doctor
-
-commands:
-  - name: brain
-    purpose: infra-management-entry
-    phases: [inspect, manage, validate, doctor]
-
+  skills: [infra-ops-lifecycle]
+  tasks: [review, propose, mutate, validate, materialize, doctor]
+  profile_ask:
+    enabled: true
+    tasks: [manage]
+commands: []
 disclosure:
   l0:
     route: domain-summary
   l1:
-    command_bundle: brain
+    command_bundle: null
   l2:
     resources: []
   l3:
-    tools:
-      - profile_ask
+    tools: []

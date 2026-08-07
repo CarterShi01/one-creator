@@ -62,6 +62,7 @@ import { searchSemanticCatalog } from "./semantic/search.js";
 import { toSemanticBundle } from "./semantic/to-prompt.js";
 import { L0_CAPABILITIES, capabilitiesForAudience } from "./capabilities.js";
 import { ACTION_FLOWS, actionFlowById, actionFlowsFor } from "./actions/registry.js";
+import { approvalArgs } from "./approval.js";
 
 /**
  * 投影层 + bot 层冒烟测试 —— 不需要 bus、不需要私域、**不需要真 LLM key**,
@@ -611,11 +612,18 @@ if (raw.workitems?.length) {
   const accepted = acceptWorkItemCreate(creationSnapshot, draft);
   check("WorkItem:受控 founder 草案通过", accepted.ok);
   if (accepted.ok) {
-    const call = workItemToolCall(accepted.value);
+    const call = workItemToolCall(
+      accepted.value,
+      approvalArgs(`workitem-create://${draft.request_id}`, "cockpit:workitem"),
+    );
     check("WorkItem:唯一写路径是 workitem_create,执行约束原样透传",
       call.tool === "workitem_create"
       && call.args.request_id === draft.request_id
       && (call.args.execution_policy as Record<string, unknown>).coordinator_role_ref === "agent://dev");
+    check("WorkItem:确认后写调用携带 durable approval ref",
+      call.args.approval_ref === `workitem-create://${draft.request_id}`
+      && call.args.approval_choice === "once"
+      && call.args.approval_source === "cockpit:workitem");
   }
   check("WorkItem:epic 不会混入 kind",
     !acceptWorkItemCreate(creationSnapshot, { ...draft, labels: { ...draft.labels, kind: "epic" } }).ok);
@@ -1152,7 +1160,7 @@ check("consult 早失败闸自检", consultSelftest());
   ];
   const calls = raws.map((raw) => {
     const checked = acceptIntent(raw);
-    return checked.ok ? intentToolCall(checked.intent) : null;
+    return checked.ok ? intentToolCall(checked.intent, approvalArgs(`records://${checked.intent.id}`, "cockpit:intent")) : null;
   });
   check(
     "五类声明映射到既有 MCP 工具",
@@ -1165,6 +1173,14 @@ check("consult 早失败闸自检", consultSelftest());
   check(
     "公开 MCP wrapper 不接 intent_id,panel 不多传",
     calls.every((call) => call != null && !Object.hasOwn(call.args, "intent_id")),
+  );
+  check(
+    "声明写确认后携带 records approval ref,memory_write 不伪装审批",
+    calls[0] != null
+    && !Object.hasOwn(calls[0].args, "approval_ref")
+    && calls.slice(1).every((call) => typeof call?.args.approval_ref === "string"
+      && call.args.approval_choice === "once"
+      && call.args.approval_source === "cockpit:intent"),
   );
 }
 

@@ -1,123 +1,95 @@
 schema_version: 1
 domain: workitem
 title: WorkItem
-summary: Business change state machine, concern ledger and acceptance contract.
-
+summary: 业务工作项、验收、关注点台账与执行图绑定的运行态资源域。
 truth:
   kind: sqlite-store
   owner: workitem
   paths:
+    - $HERMES_HOME/oc.db:workitem
     - workitem/core/workitem.schema.json
     - workitem/core/artifact-index.schema.json
     - workitem/core/labels.yaml
-  runtime_paths:
-    - $HERMES_HOME/oc.db:workitem
   public_read_boundary: workitem/api.py
-  note: Runtime instances live in oc.db; repo files are contract schemas and labels.
-
 refs:
-  schemes:
-    - workitem
-
+  schemes: [workitem]
 resources:
   providers: []
+  api_bindings: []
   read:
-    - uriTemplate: workitem://index
+    - uriTemplate: workitem://{project}/{workitem}
       visibility: scoped
       status: planned
-      note: WorkItem currently exposes tools, not MCP resources.
-    - uriTemplate: workitem://{workitem}
-      visibility: scoped
-      status: planned
-      note: WorkItem currently exposes tools, not MCP resources.
-
+      note: 当前读面仍是 workitem_get/list tools;resource 化待下一阶段。
 mutations:
   - name: workitem_create
-    kind: state-machine-create
+    kind: create
     writes:
       - $HERMES_HOME/oc.db:workitem
-    forbidden_fields:
-      - created_by_ref
-      - runtime
-    approval: caller-authorized
+    approval: explicit-human-confirmation
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
   - name: workitem_update
-    kind: state-machine-update
+    kind: cas-update
     writes:
       - $HERMES_HOME/oc.db:workitem
-    forbidden_fields:
-      - created_by_ref
-      - runtime
-    approval: caller-authorized
+    approval: explicit-human-confirmation
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
-  - name: workitem_ledger
-    kind: append-or-ack-ledger
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-    forbidden_fields:
-      - runtime
-    approval: caller-authorized
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
-  - name: workitem_abandon
-    kind: converge-existing-plan
-    writes:
-      - $HERMES_HOME/oc.db:workitem
-      - hermes-kanban
-    forbidden_fields:
-      - identity
-    approval: caller-authorized
-    implemented_by: brain-mcp/domains/work/workitem_api.py
-    validate_after:
-      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
   - name: workitem_accept
-    kind: accept
+    kind: terminal-accept
     writes:
       - $HERMES_HOME/oc.db:workitem
-    forbidden_fields:
-      - artifact_body
-    approval: caller-authorized
+    approval: explicit-human-confirmation
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
   - name: workitem_cancel
-    kind: cancel
+    kind: terminal-cancel
     writes:
       - $HERMES_HOME/oc.db:workitem
-      - hermes-kanban
-    forbidden_fields:
-      - identity
-    approval: founder-or-owner
+    approval: explicit-human-confirmation
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
-
+    status: implemented
+  - name: workitem_abandon
+    kind: converge-plan
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
+  - name: workitem_ledger
+    kind: append-audit
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: writer-has-workitem-scope
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
 ops:
   validate:
     - python3 workitem/workitem-ops/validate_workitems.py
-  materialize:
-    - python3 workitem/materialize/compile/gen-contracts.py
-
 manager:
-  profile: work-manager
-  status: planned
-  note: /do, /next, Cockpit and execution flows currently manage WorkItems.
-  tasks:
-    - intake
-    - inspect
-    - accept
-    - abandon
-
+  status: implemented
+  profile: workitem-manager
+  hand: hermes
+  skills: [workitem-governance]
+  tasks: [intake, update, accept, abandon, audit]
 commands:
   - name: work
     purpose: explicit-domain-entry
-    phases: [inspect, create, update, accept, abandon]
-
+    phases: [inspect, intake, plan, accept, abandon]
+    status: implemented
 disclosure:
   l0:
     route: domain-summary
@@ -125,15 +97,12 @@ disclosure:
     command_bundle: work
   l2:
     resources:
-      - workitem://index
-      - workitem://{workitem}
+      - workitem://{project}/{workitem}
   l3:
     tools:
       - workitem_create
       - workitem_get
       - workitem_list
       - workitem_update
-      - workitem_ledger
-      - workitem_abandon
       - workitem_accept
-      - workitem_cancel
+      - workitem_abandon
