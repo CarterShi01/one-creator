@@ -10,7 +10,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/projection/snapshot.py"
+        "brain-mcp/app/snapshot.py"
       ],
       "deployment_status": "deployed",
       "domain": "cockpit",
@@ -31,7 +31,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "brain-mcp/projection/snapshot.py",
+        "brain-mcp/app/snapshot.py",
         "docs/design/opc-cockpit.md"
       ],
       "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
@@ -1297,9 +1297,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "e86c9bae6008b2c3b85e62a373f2b11d4a17e2ea8ede33af6d3ae6fdb2580dba",
+  "content_sha256": "b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:e86c9bae6008b2c3b85e62a373f2b11d4a17e2ea8ede33af6d3ae6fdb2580dba"
+  "source_revision": "sha256:b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24"
 }

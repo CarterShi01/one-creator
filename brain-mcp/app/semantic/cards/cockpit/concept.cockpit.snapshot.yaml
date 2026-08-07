@@ -15,10 +15,10 @@ deployment_status: deployed
 audiences: [founder, partner]
 exposure: scoped
 source_refs:
-  - brain-mcp/projection/snapshot.py
+  - brain-mcp/app/snapshot.py
   - docs/design/opc-cockpit.md
 deployment_evidence:
-  - brain-mcp/projection/snapshot.py
+  - brain-mcp/app/snapshot.py
 relations:
   displayed_by: [surface.system.cockpit]
 last_reconciled: "2026-07-29"

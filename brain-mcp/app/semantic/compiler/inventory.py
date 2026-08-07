@@ -32,7 +32,7 @@ FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 # 现在把输入声明成数据,`selftest_gate_inputs.py` 拿它比对 workflow 的 `paths`。
 # **加一个输入而不加 paths → 当场红。**
 INPUT_GLOBS = (
-    "brain-mcp/projection/semantic/**",      # 卡片与编译器自身
+    "brain-mcp/app/semantic/**",             # 卡片与编译器自身
     "brain-mcp/**/persona.py",               # brain_tools
     "team/core/commands/**",                 # commands
     "docs/design/**",                        # current_design(读全部章节的 frontmatter)

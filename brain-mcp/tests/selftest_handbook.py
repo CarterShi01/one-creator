@@ -10,7 +10,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPILER = ROOT / "brain-mcp" / "projection" / "semantic" / "compiler"
+COMPILER = next(
+    path / "compiler"
+    for path in (ROOT / "brain-mcp").glob("**/semantic")
+    if (path / "compiler").is_dir()
+)
 sys.path.insert(0, str(COMPILER))
 
 from catalog import CORE_PATH, build_documents, load_cards, write_or_check  # noqa: E402
