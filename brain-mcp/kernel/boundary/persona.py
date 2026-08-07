@@ -198,6 +198,11 @@ MEMORY_SPACE = frozenset({
     "memory_cache_pull",
 })
 
+# 窄确认记录 helper:手/座舱命令在用户点头后先落 metadata-only approval receipt,
+# 再把返回的 approval_ref/choice/source 传给 explicit-human-confirmation mutation。
+# 它不是通用 record_append:source 限 command:/...,type/outcome 固定,正文不入账。
+APPROVAL = frozenset({"approval_prepare"})
+
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
 #                   + 规划(1,ADR 0089)+ 作废/留痕(2)+ 验收/整图作废(2)
 #                   + HITL 回复/解阻(5,ADR 0094)+ `/brain` 后台问答通天窗(3)= 31。
@@ -216,7 +221,7 @@ HAND_SURFACE = frozenset({
     "work_pending", "work_respond",
     "learn_deposit",
     "recall_memory", "recall_notebook", "recall_board",
-}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE
+}) | READ_TEAM | HAND_WORKITEM_INTENTS | PLAN_INTENTS | UNDO_INTENTS | HAND_ACCEPT_INTENTS | HAND_HITL_INTENTS | BRAIN_ASK_INTENTS | MEMORY_SPACE | APPROVAL
 
 # 议事 = 控制面,只 founder 座舱(单写者,ADR 0009)。
 # ⚠️ ADR 0089 把 `team_commit` 从本集移进了 `PLAN_INTENTS`/手面 —— **议事与规划不是一回事**:
@@ -258,7 +263,7 @@ TEAM_DRAFTS = frozenset({
 # profile/task/resource 三个闭集由 profile_ask 导入期断言守。
 CONSULT = frozenset({"profile_ask"})
 
-# Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。读写都只给 founder 座舱。
+# Records 面(P5):只存回执索引,不存回答/卡片/记忆正文。通用读写只给 founder 座舱。
 RECORDS = frozenset({"record_append", "record_list"})
 BOT_RECORDS = frozenset({"record_append"})
 
@@ -491,7 +496,7 @@ PANEL_SURFACE = (DECLARE | TEAM_DRAFTS | BOT_RECORDS | BOT_WORKITEM_INTENTS | BO
 
 # 座舱面(:8932)= 手面 + 议事 + 降级原语 + squad + 声明层写 + 咨询面 + Records + 定时任务 + 账号。
 # 注:落卡(team_commit)已在手面(ADR 0089),座舱经 `HAND_SURFACE` 并集拿到它,不重复列。
-COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | CONSULT | RECORDS
+COCKPIT_ONLY = (TEAM_INTENTS | DEMOTED | SQUAD | DECLARE | TEAM_DRAFTS | CONSULT | RECORDS | APPROVAL
                 | CONTEXT | WORKITEM_INTENTS | NOTEBOOK_WRITE | SESSIONS | CRON_INTENTS
                 | AGENT_INTENTS | USER_INTENTS | HAND_INTENTS)
 COCKPIT_SURFACE = HAND_SURFACE | COCKPIT_ONLY

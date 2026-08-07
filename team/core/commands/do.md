@@ -54,8 +54,10 @@ argument-hint: "<一句话>"
 8. **一次确认再写**:真写入前,把预演结果摊成一屏,等用户**一次显式点头**。不要因为用户敲了 `/do` 就自动建 WorkItem 或自动落卡。
 9. **确认后再同步后台**:
    - 新活 → `workitem_create`(关注点三件走 `ask=` 参数一起落;没有就不传)。
-     调用必须带 `approval_ref=<本次确认记录>`、`approval_choice="once"`、
-     `approval_source="command:/do"`;`approval_ref` 不复用旧确认,同一次重试才复用。
+     先调 `approval_prepare(source="command:/do", confirmation_id=<request_id>, target_refs=[<project_ref>])`,
+     再把返回的 `approval_ref`、`approval_choice="once"`、`approval_source="command:/do"`
+     传给 `workitem_create`;同一次 `request_id` 重试才复用同一条 approval。
+     `request_id` 就是 WorkItem create 的 UUID 幂等键,不要另造 confirmation id。
    - **紧接着物化共享 Context 单元**(新活必做,一条命令):
 
      ```bash

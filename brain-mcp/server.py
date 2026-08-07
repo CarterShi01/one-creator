@@ -221,8 +221,9 @@ if PERSONA.CONSULT <= _surface:
 _primitive_tools = (PERSONA.DEMOTED | PERSONA.BOT_PRIMITIVES) & _surface
 if _primitive_tools:
     cockpit_api.register(mcp, io=_io, persona=_per, tools=_primitive_tools)
-if PERSONA.BOT_RECORDS & _surface:
-    records_api.register(mcp, io=_io, persona=_per, tools=PERSONA.RECORDS & _surface)
+_record_tools = (PERSONA.RECORDS | PERSONA.APPROVAL) & _surface
+if _record_tools:
+    records_api.register(mcp, io=_io, persona=_per, tools=_record_tools)
 # 会话索引整组同进同出 —— **不像 records 那样给 bot 留子集**(见 persona.SESSIONS 注释:
 # 让 LLM 能删你的历史没有任何好处,只多一个攻击面)。
 if PERSONA.SESSIONS & _surface:

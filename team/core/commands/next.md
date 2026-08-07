@@ -83,9 +83,10 @@ argument-hint: "(通常直接回车即可)"
    **不要**顺带汇报那张卡还干了别的什么 —— 那是 `/result` 的事。
 3. **给用户三条路,别替他选**:
    - 「知道了,继续」 → `workitem_ledger(workitem_ref, expected_revision, ack=[<下标>])`
-   - 「那得改验收/约束」 → `workitem_update`(改 `success_criteria` / `constraints` / `ask`),并带
-     `approval_ref=<本次确认记录>`、`approval_choice="once"`、`approval_source="command:/next"`
-   - 「那这件活不做了」 → `workitem_abandon` 或 `workitem_cancel`,同样带这组三个 approval 参数
+   - 「那得改验收/约束」 → 先 `approval_prepare(source="command:/next", confirmation_id="<wi_id>-r<revision>-update", target_refs=[workitem_ref])`,
+     再 `workitem_update`(改 `success_criteria` / `constraints` / `ask`)并带返回的三个 approval 参数
+   - 「那这件活不做了」 → 同样先准备 approval,`confirmation_id` 用
+     `"<wi_id>-r<revision>-abandon"` 或 `"<wi_id>-r<revision>-cancel"`,再 `workitem_abandon` 或 `workitem_cancel`
 
 **ack 只是"我看过了",不是"问题解决了"。** 别把 ack 说成修复。
 

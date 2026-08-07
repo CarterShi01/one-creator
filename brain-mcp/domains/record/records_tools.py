@@ -40,6 +40,8 @@ SCHEMA_VERSION = 1
 INDEX_FILE = "index.jsonl"          # 导出文件名,保留供测试/工具引用(不再是真相源路径)
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_CONFIRMATION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
+_APPROVAL_SOURCE = re.compile(r"^command:/[a-z][a-z0-9-]{0,31}$")
 _REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$")
 _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
 _TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
@@ -208,6 +210,34 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
                  targets[0] if targets else None, record["outcome"], _caller(), encoded))
     return {"ok": True, "deduped": False, "record": record,
             "ref": f"records://{record['receipt_id']}"}
+
+
+def approval_prepare(source, confirmation_id, target_refs=None, evidence_refs=None):
+    """Create a narrow metadata-only approval receipt for command-confirmed writes."""
+    src = str(source or "").strip()
+    cid = str(confirmation_id or "").strip()
+    if not _APPROVAL_SOURCE.fullmatch(src):
+        raise Rejected("source must be command:/<name>")
+    if not _CONFIRMATION_ID.fullmatch(cid):
+        raise Rejected("confirmation_id must be stable and machine-readable")
+    command = src.split(":/", 1)[1]
+    receipt_id = f"approval:command:{command}:{cid}"
+    targets = target_refs if target_refs else [f"cockpit://approval/{receipt_id}"]
+    evidence = evidence_refs if evidence_refs else [f"brain-mcp://approval/{receipt_id}"]
+    who = _caller()
+    actor = f"principal://{who}" if who else "principal://anonymous"
+    result = append(
+        receipt_id, "answer",
+        datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
+        actor, targets, "answered", evidence)
+    return {
+        "ok": True,
+        "approval_ref": result["ref"],
+        "approval_choice": "once",
+        "approval_source": src,
+        "record": result["record"],
+        "deduped": result.get("deduped") is True,
+    }
 
 
 def list_(limit=200):

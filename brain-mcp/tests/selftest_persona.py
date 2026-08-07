@@ -52,6 +52,7 @@ def main():
     TEAM, DEM = set(P.TEAM_INTENTS), set(P.DEMOTED)
     SQUAD, DECLARE = set(P.SQUAD), set(P.DECLARE)
     CONSULT, RECORDS, CONTEXT = set(P.CONSULT), set(P.RECORDS), set(P.CONTEXT)
+    APPROVAL = set(P.APPROVAL)
     NOTEBOOK_W = set(P.NOTEBOOK_WRITE)
     SESSIONS = set(P.SESSIONS)
     CRON = set(P.CRON_INTENTS)
@@ -83,8 +84,8 @@ def main():
     #   不给这一组,手就没有任何办法把产物送回中心(docs/design/memory-plane.md §6)。
     #   作用域是它自己那件活的 Context 单元,且每次调用都过 `memory_center.can_see()`
     #   (项目成员关系)—— 比失明更窄,不是更宽。
-    check("HAND_SURFACE = 38(32 + 中心 Memory 空间六件)", len(HAND) == 38, str(len(HAND)))
-    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask",
+    check("HAND_SURFACE = 39(38 + approval_prepare)", len(HAND) == 39, str(len(HAND)))
+    check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask/approval",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
                    "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -97,7 +98,8 @@ def main():
                    "kanban_unblock",
                    "memory_unit_open", "memory_unit_list",
                    "memory_doc_read", "memory_doc_write", "memory_find",
-                   "memory_cache_pull"},
+                   "memory_cache_pull",
+                   "approval_prepare"},
           str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
@@ -206,8 +208,8 @@ def main():
     #     ⓒ 判据本身可断言:开的是**作废**,不是**改图**。
     # 2026-08-07:非意图集 +MEMORY_SPACE。它与前三组同性质 —— 都是「判过的例外」:
     # 中心 Memory 五件是**手侧无状态**这个存储形态的前提,不是顺手放宽(见 HAND_SURFACE 那条注释)。
-    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory(这是判过的例外,不是漂移)",
-          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE),
+    check("ⓐ 手面里的非意图工具**恰好**是作废/留痕 + HITL 回复/解阻 + `/brain` 后台问答 + 中心 Memory + approval_prepare(这是判过的例外,不是漂移)",
+          (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | P.MEMORY_SPACE | APPROVAL),
           str(sorted(HAND - INT)))
     check("ⓑ 其余降级原语仍全在手面之外(claim/sweep/complete/block/改图/写记忆)",
           (DEM - UNDO - {"kanban_unblock"}).isdisjoint(HAND),
@@ -227,7 +229,7 @@ def main():
           and "recall_notebook" in HAND and NOTEBOOK_W <= BOT)
     check("COCKPIT_SURFACE = HAND + 全部 cockpit capability",
           COCK == HAND | TEAM | DEM | SQUAD | DECLARE | CONSULT | RECORDS | CONTEXT | WORKITEM
-                  | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH | HANDS | TEAM_DRAFTS)
+                  | APPROVAL | NOTEBOOK_W | SESSIONS | CRON | AGENT | USER_ADMIN | USER_AUTH | HANDS | TEAM_DRAFTS)
     # ★ 账号面的两条边界(实施计划 W0)。判据与 cron 写面同款,而且更硬:
     #   cron 写的是"未来要执行的指令",账号写的是**"未来谁能进来"** ——
     #   一次注入就能给自己开一个长期账号,且它绕过的是整个身份体系而不是某一个资源。
