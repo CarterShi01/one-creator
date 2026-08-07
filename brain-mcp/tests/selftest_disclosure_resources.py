@@ -9,10 +9,7 @@ import shutil
 import sys
 import tempfile
 
-import yaml
-
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 import _paths  # noqa: F401,E402
 
@@ -20,6 +17,7 @@ import board_resources  # noqa: E402
 import board_resources_api  # noqa: E402
 import context_resources  # noqa: E402
 import context_resources_api  # noqa: E402
+import disclosure_catalog  # noqa: E402
 import goal_resources  # noqa: E402
 import goal_resources_api  # noqa: E402
 import notebook_resources  # noqa: E402
@@ -62,18 +60,6 @@ def check(name, cond, detail=""):
 
 def _json_text(payload):
     return json.loads(payload["contents"][0]["text"])
-
-
-def _manifest_resource_templates():
-    out = set()
-    for domain in ("team", "project", "goal", "context"):
-        path = os.path.join(REPO, domain, "domain.yaml")
-        with open(path, encoding="utf-8") as stream:
-            doc = yaml.safe_load(stream) or {}
-        for item in (doc.get("resources") or {}).get("read") or []:
-            if item.get("status") == "implemented":
-                out.add(item.get("uriTemplate"))
-    return out
 
 
 def _patch(obj, name, value, undo):
@@ -286,9 +272,14 @@ def test_bindings_and_index():
           {"team://surface/{project}", "project://{project}", "area://{area}",
            "goal://{goal}", "board://{project}/mine", "notebook://{path}"}
           <= templates, sorted(templates))
-    manifest_templates = _manifest_resource_templates()
+    manifest_templates = set(disclosure_catalog.implemented_resource_templates())
     check("implemented domain manifest resources project into disclosure templates",
           manifest_templates <= templates, sorted(manifest_templates - templates))
+    bundle = disclosure_catalog.command_bundle("project")
+    check("command bundle comes from capability catalog",
+          bundle and bundle["domain"] == "project"
+          and "project://index" in bundle["resources"]
+          and "project_upsert" in bundle["tools"], bundle)
 
 
 def main():
