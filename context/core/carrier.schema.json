@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://one-creator.local/schema/carrier.schema.json",
+  "title": "Carrier 条目(主体 subject 四层 · 根/枝索引树)",
+  "description": "出生控制:`carriers[]` 一条条目的字段闭集。字段表的单一真相源是 docs/design/context-layers.md §5(决策 ADR 0100),本文件逐行照抄,**一个不多一个不少**。★ 判据沿用 context-registry.yaml 头注那把尺:从定义四子句(喂给某个**主体**的**输入** / **无界**增长、不断**积累** / 可**定期清理或精简** / 住在某处、被多主体读)推不出来的字段就是死字段 —— 它判死过 divisions/external/direction/scope/authority,也判死了看似必要的 `injection`(它是 root/root_ref 的推论)。加新字段前先过 §1 那张推导表,再问它对应哪条机器闸。M1 阶段本 schema **尚无消费者**:`carriers[]` 落进各 domain.yaml 是 M2,那时由 context/core/domain-manifest.schema.json 以 $ref 引本文件(见 briefs/context-layers-spec-and-plan.md §4.1 前置 A)。M1 只立字段闭集与派生 tier 的红绿门,零行为变更。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["subject"],
+  "properties": {
+    "subject": {
+      "description": "【定位】主体 —— 本轴取代旧的持久度 tier(ADR 0100 ②)。主体同时承担两件事:它**消费**这份上下文,且它的**生死界定**这份上下文的生死。机器闸:主体终结 ⟹ 必须命中一条 promote_to 或 evict(§4;孤儿闸落在 M4 的关单路径)。",
+      "enum": ["hand-session", "workitem", "project", "principal"]
+    },
+    "role": {
+      "description": "【定位】truth 真相 | projection 投影 | cache 缓存。机器闸:projection/cache 禁止进备份(storage-plane.md §1 规则 1)。",
+      "enum": ["truth", "projection", "cache"]
+    },
+    "truth_owner": {
+      "description": "【定位】`<domain>` 或字面 `federated`。机器闸:必须 == 所在 domain.yaml 的 truth.owner,或显式 federated。C0 的 truth_owner 恒为 federated;USER.md 同(ADR 0021 红线)。",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "root": {
+      "description": "【索引树】根:常驻 / 入口 · 有 budget · 只放结论与指针。机器闸:每个 subject 的根**恰好一个**(M2 --carriers)。只许写 true —— 「不是根」的表达是不写这个键,不是 false。",
+      "const": true
+    },
+    "root_ref": {
+      "description": "【索引树】枝必填,指回本层的根 id。机器闸:孤儿枝闸(§3.2)—— 没有根的枝 = 永远不会被读到的正文,这是本层最便宜的一条闸。",
+      "type": "string",
+      "minLength": 1
+    },
+    "budget": {
+      "description": "【索引树】常驻字节预算,**只对根有意义**(枝无界是设计,不是失控)。机器闸:可读出、**不设 CI 门**(创始人裁决 2026-08-08;ADR 0100「明确不做」)。",
+      "type": "integer",
+      "minimum": 1
+    },
+    "writer": {
+      "description": "【积累】谁写。机器闸:agent ⟹ 必须能追溯到一条 mutations[];machine ⟹ 必须有 doctor。",
+      "enum": ["human", "agent", "machine"]
+    },
+    "accrual": {
+      "description": "【积累】追加还是就地覆写。与 compact 组合派生旧词汇(§4.3):append + never ≡ archive;upsert + in-place ≡ curated;upsert + curate ≡ 有 promote-gate 的 curated。旧词全部活下来,但不再是原语。",
+      "enum": ["append", "upsert"]
+    },
+    "compact": {
+      "description": "【精简】层内就地精简,**不跨主体**。失败 = 根变胖(可见、可回滚)—— 与 promote 的失败模式不同,这正是 harvest 一个 token 必须拆成两个动作的理由(ADR 0100 ⑤)。",
+      "enum": ["never", "in-place", "curate"]
+    },
+    "promote_to": {
+      "description": "【精简】跨主体上浮:枝的结论提炼进上一层的根。失败 = 结论**静默丢失**(不可见)⟹ 必须响亮报错。机器闸:只许指向寿命更长的主体(hand-session < workitem < project < principal)。",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["hand-session", "workitem", "project", "principal"] }
+    },
+    "trigger": {
+      "description": "【精简】闭集四值,repo 里四种都已真实存在:budget = 手侧 /compact;subject_end = 关单汇总;periodic = reflux 每周 digest;manual = 人工上浮。",
+      "enum": ["budget", "subject_end", "periodic", "manual"]
+    },
+    "evict": {
+      "description": "【精简】主体终结时的退役去向。与 promote_to 至少命中其一,否则判孤儿(§4)。",
+      "enum": ["retire", "archive", "delete"]
+    },
+    "medium": {
+      "description": "【存储】真相住在六介质的哪一格(storage-plane.md §3)。机器闸:role: truth ⟹ 必须在备份白名单。★ 刻意**不在此收窄成 enum**:storage-plane.md §3 的六格是人读命名(① git 声明 ② oc.db ③ Memory ④ Notebook ⑤ 平台 ⑥ 外部 authority),没有给出机读 token;今天在用的三个 token(git-repo · memory-center · federated)只盖住其中三格。在那份闭集补齐前,唯一的机器闸是 context-ops/derive_tier.py 的 TIER 表 —— 表外的 (subject, medium) 组合一律抛错,不 fallback。在这里凭空补三个 token 就是自造闭集,正是本表头注那把尺要判死的东西。",
+      "type": "string",
+      "minLength": 1
+    },
+    "ref": {
+      "description": "【存储】RFC 6570 uriTemplate。机器闸:必须追溯到某 manifest 的 resources.read[](协议 §9 不变量 5)—— 不要新写第二份模板表。",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9+.-]*://\\S+$"
+    },
+    "audience": {
+      "description": "【存储】MCP `annotations.audience` 闭集,**不自造**(ADR 0085 ⑦)。形状与 context-registry.schema.json 的 templates[].annotations.audience 逐字同构。注意与 context_read 的 `visibility`(权限轴 {founder, partner})同名不同义。",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["user", "assistant"] }
+    },
+    "owner": {
+      "description": "【存储】这篇是**谁写的**。机器闸:**只记录,不控读**(memory-plane.md §3;ADR 0091 §2)。",
+      "type": "string",
+      "minLength": 1
+    },
+    "visibility": {
+      "description": "【存储】谁能看。机器闸:控读的是它,不是 owner;判据在 `project.members`,由业务层判(memory-plane.md §3)。★ 不收窄成 enum:那份闭集今天的声明源是 project.members,而它 5 个项目 0 个写(M6 #4 的缺口),此处凭空立 enum 会立成一个没有源的闭集。",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

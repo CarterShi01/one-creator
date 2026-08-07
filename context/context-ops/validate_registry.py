@@ -7,12 +7,20 @@
 规则住 `context/api.py::validation_errors()`(声明侧读门自持不变量,同 goal/infra);
 本脚本只是 CLI 外壳 + 红绿例自测。
 
+★ADR 0100:组织轴从**持久度 tier** 换成**主体 subject**,`tier` 降为 `(subject, medium)`
+的派生值。迁移期靠两道只读闸把「零行为变更」变成机器可证的:
+
+  --tier-parity          派生 tier 必须与存量 13 条**逐条相等**(承重前置,不过后面一步都不许开工)
+  --scheme-registration  每个 ref scheme 必须**同时**登记在三处,缺一即红(此前这个动作没有任何闸)
+
 用法:
   python3 context/context-ops/validate_registry.py            # 校验真实注册表
   python3 context/context-ops/validate_registry.py --selftest  # 每条规则的红绿例
+  python3 context/context-ops/validate_registry.py --tier-parity --scheme-registration --selftest
 """
 
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -23,7 +31,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT_DIR = os.path.dirname(HERE)
 REPO_ROOT = os.path.dirname(CONTEXT_DIR)
 sys.path.insert(0, REPO_ROOT)
+sys.path.insert(0, HERE)
 
+import derive_tier  # noqa: E402
 from context import api  # noqa: E402
 
 
@@ -48,6 +58,104 @@ def _real():
     print("  · scheme 白名单:%s" % " ".join(sorted(api.read_schemes())))
     print("  · harvest 去向闭集(派生):%s" % " ".join(api.harvest_destinations()))
     print("  · 其中留长期:%s" % " ".join(api.long_term_destinations()))
+    return 0
+
+
+# ── 红绿门 ①:派生 tier 逐条等于存量 tier ─────────────────────────────────────
+# ★ADR 0100 ⑩ 的承重前置。它成立 = 新旧模型同时为真 = 后续每一步都是零行为变更的重排。
+#   同 ADR 0097「authority 一个字没变、存储从 YAML 换 SQLite」的老套路。
+
+def _tier_parity():
+    """派生出的 `tier` 必须与存量 `context-registry.yaml` 13 条**逐条相等**。
+
+    ★ 门红了改的是 `derive_tier.LEGACY_SUBJECT_MEDIUM` 里的 `(subject, medium)` 判断 ——
+      **不许改存量 tier,也不许放宽本门**。存量 13 条的 tier 是基准,它是对的(brief §3.3)。
+    """
+    rows = derive_tier.parity_rows(api.entries())
+    for row in rows:
+        print("  %s %-10s %-12s %-14s 存量 %s / 派生 %s"
+              % ("✓" if row["ok"] else "✗", row["id"], row["subject"], row["medium"],
+                 row["declared"], row["derived"]))
+    bad = [row for row in rows if not row["ok"]]
+    if bad:
+        print("✗ tier parity %d/%d —— %s 不等"
+              % (len(rows) - len(bad), len(rows), " ".join(r["id"] for r in bad)))
+        print("   处置:改 derive_tier.LEGACY_SUBJECT_MEDIUM 的 (subject, medium);"
+              "不许改存量 tier,也不许放宽本门")
+        return 1
+    print("✓ tier parity %d/%d" % (len(rows), len(rows)))
+    return 0
+
+
+# ── 红绿门 ②:ref scheme 必须三处齐备 ─────────────────────────────────────────
+# 加 scheme 这个动作今天**没有任何闸**,而少登记一处的后果是 `context_read` 一律
+# not_found、且**静默**(与「对象不存在」同貌)。`work://` 是第一例,`runlog` 是
+# 同一道闸抓出来的第二例 —— 说明这不是个人疏忽,是这个动作缺一道门。
+#
+# 判据方向别写反:
+#   · 注册表是**源**,其余两处是**消费点**。缺任一消费点即红;
+#     多出一个 reader handler 也红(那是「实现了但没声明」,同样会漂)。
+#   · 对 egress 白名单是**单向包含**,不是相等 —— 它还含 agent/goal/kanban/principal/…
+#     那些不是可读正文承载的 ref 族,它们本来就不该有 reader handler。
+
+_READER_REL = "brain-mcp/app/context_reader.py"          # handler 表(约 :366)
+_EGRESS_REL = "brain-mcp/kernel/boundary/egress.py"      # WORKITEM_REF_SCHEMES(约 :495)
+
+
+def _extract(rel, pattern, what):
+    """从源文件里抠出一段并返回其中的裸 scheme 名。读不到 / 抠不出都必须红。
+
+    读不到就跳过 = 闸静默缺席,正是本门要防的那件事;所以这里不降级。
+    """
+    path = os.path.join(REPO_ROOT, rel)
+    try:
+        with open(path, encoding="utf-8") as stream:
+            source = stream.read()
+    except OSError as exc:
+        return None, "%s 读不到(%s)—— 闸不许静默缺席" % (rel, exc)
+    block = re.search(pattern, source, re.S)
+    if not block:
+        return None, "%s 里找不到 %s —— 形状变了就等于闸失效,请同步本脚本的抓取式" % (rel, what)
+    body = re.sub(r"#[^\n]*", "", block.group(1))        # 注释里也有 scheme 字样,先剥掉
+    return set(re.findall(r'"([a-z][a-z0-9+.-]*)"', body)), None
+
+
+def _scheme_errors(declared, handled, whitelisted):
+    """三处登记的比对规则(纯函数,便于红绿例定点破坏)。"""
+    errors = []
+    gap = sorted(declared - handled)
+    if gap:
+        errors.append("scheme %s 已在注册表 templates 声明,却没有 context_reader handler —— "
+                      "`context_read` 会一律 not_found,且静默" % gap)
+    reverse = sorted(handled - declared)
+    if reverse:
+        errors.append("scheme %s 有 reader handler 却没在注册表 templates 声明 —— "
+                      "实现了但没声明,反向漂移" % reverse)
+    off = sorted(declared - whitelisted)
+    if off:
+        errors.append("scheme %s 不在 egress.WORKITEM_REF_SCHEMES 里 —— "
+                      "WorkItem 的 context_ref 会恒为 null,且不报错" % off)
+    return errors
+
+
+def _scheme_registration():
+    declared = set(api.read_schemes())
+    handled, err1 = _extract(_READER_REL, r"handlers\s*=\s*\{(.*?)\n\s*\}", "handler 表")
+    whitelisted, err2 = _extract(
+        _EGRESS_REL, r"WORKITEM_REF_SCHEMES\s*=\s*frozenset\(\((.*?)\)\)", "WORKITEM_REF_SCHEMES")
+    errors = [e for e in (err1, err2) if e]
+    if not errors:
+        errors = _scheme_errors(declared, handled, whitelisted)
+    if errors:
+        print("✗ ref scheme 三处登记不齐:")
+        for error in errors:
+            print("   -", error)
+        return 1
+    print("✓ ref scheme 三处登记齐备(%d 个):%s" % (len(declared), " ".join(sorted(declared))))
+    print("  · %s 的 templates(源)" % os.path.relpath(
+        os.path.join(api.CORE, api._REGISTRY_YAML), REPO_ROOT).replace(os.sep, "/"))
+    print("  · %s 的 handler 表" % _READER_REL)
+    print("  · %s 的 WORKITEM_REF_SCHEMES(单向包含,不是相等)" % _EGRESS_REL)
     return 0
 
 
@@ -156,9 +264,62 @@ def _selftest():
     assert api.doc_ids(tier=2) == {"adr", "design", "product", "research", "runbook", "reference"}
     print("✓ 派生:doc_ids(tier=1|2) 精确复原旧的 plane:work|knowledge")
 
+    # ── 派生 tier 的红绿例(ADR 0100 ⑩)────────────────────────────────────
+    # 没有红例的门是假门:下面三条分别证明「写错 subject」「写出表外组合」
+    # 「桥表漏登记」都真的会红,而不是自己数自己。
+    entries = api.entries()
+
+    rows = derive_tier.parity_rows(entries)
+    assert len(rows) == 13 and all(r["ok"] for r in rows), rows
+    print("✓ 绿:派生 tier 与存量 13 条逐条相等")
+
+    # 红 ①:故意把 adr 的 subject 写成 principal —— 组合在表里,但派生 3 ≠ 存量 2
+    broken = dict(derive_tier.LEGACY_SUBJECT_MEDIUM)
+    broken["adr"] = ("principal", "memory-center")
+    mismatched = [r["id"] for r in derive_tier.parity_rows(entries, assignment=broken)
+                  if not r["ok"]]
+    assert mismatched == ["adr"], mismatched
+    print("✓ 红:subject 写错(adr project→principal)→ 派生 3 ≠ 存量 2")
+
+    # 红 ②:写成表外组合 —— 必须抛,**不许 fallback 到某个默认档**
+    broken = dict(derive_tier.LEGACY_SUBJECT_MEDIUM)
+    broken["adr"] = ("hand-session", "git-repo")
+    try:
+        derive_tier.parity_rows(entries, assignment=broken)
+    except derive_tier.UnmappedCarrierError:
+        print("✓ 红:表外组合 (hand-session, git-repo) → 抛错,不静默默认")
+    else:
+        raise AssertionError("表外组合竟然没抛 —— 静默默认是本仓反复吃过亏的形状")
+
+    # 红 ③:桥表漏一条 —— 否则「13/13」会退化成「12/12 也全绿」
+    broken = {k: v for k, v in derive_tier.LEGACY_SUBJECT_MEDIUM.items() if k != "memory"}
+    try:
+        derive_tier.parity_rows(entries, assignment=broken)
+    except derive_tier.ParityCoverageError:
+        print("✓ 红:桥表漏登记 memory → 覆盖门红(逐条相等要求两侧一一对应)")
+    else:
+        raise AssertionError("漏登记竟然没红 —— 那 13/13 就是自己数自己")
+
+    # ── scheme 三处登记的红绿例 ────────────────────────────────────────────
+    real = set(api.read_schemes())
+    assert not _scheme_errors(real, real, real | {"agent", "goal"}), "真实形状应绿"
+    print("✓ 绿:declared ⊆ handled 且 declared ⊆ 白名单(白名单可以更大)")
+
+    assert _scheme_errors(real, real - {"work"}, real), "少 handler 应红"
+    assert _scheme_errors(real, real | {"ghost"}, real), "多 handler(实现了没声明)应红"
+    assert _scheme_errors(real, real, real - {"runlog"}), "不在 egress 白名单应红"
+    print("✓ 红:少一处 handler / 多一个未声明 handler / 不在 egress 白名单 —— 三种都红")
+
     print("\n== validate_registry selftest PASS ==")
     return 0
 
 
+# 裸 sys.argv,不引 argparse —— 与本脚本既有风格一致(此前就是 `"--selftest" in sys.argv`)。
+# 无参 = 校验真注册表(CI 既有调用,行为不变);带参 = 只跑选中的门,退出码取最坏。
+_CHECKS = (("--tier-parity", _tier_parity),
+           ("--scheme-registration", _scheme_registration),
+           ("--selftest", _selftest))
+
 if __name__ == "__main__":
-    sys.exit(_selftest() if "--selftest" in sys.argv else _real())
+    selected = [run for flag, run in _CHECKS if flag in sys.argv]
+    sys.exit(max(run() for run in selected) if selected else _real())
