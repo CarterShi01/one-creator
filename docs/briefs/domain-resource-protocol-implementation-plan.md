@@ -36,7 +36,8 @@ last_reconciled: "2026-08-08"
 - P2 已落地: `.gen/domain-capabilities.v1.json` 由 `gen-domain-capabilities.py` 生成,
   `selftest_domain_manifests.py` 会用 `--check` 守 catalog 同步。
 - P3 已落地: `brain-mcp/app/disclosure_catalog.py` 作为 disclosure 读层消费 catalog,
-  `selftest_disclosure_resources.py` 不再直接解析 domain 源文件。
+  `.gen/disclosure-plane.v1.json` 由 `gen-disclosure-plane.py` 生成,
+  disclosure 自测不再直接解析 domain 源文件。
 - P4 已开始落地: `profile_ask` 的管理 profile 从 catalog 派生;目前只有 `infra-manager`
   在 `infra/domain.yaml` 显式开启同步管理面。
 - P5 已开始落地: `declare_api` 与 WorkItem 写工具会先查 `mutation_contract.require(...)`;

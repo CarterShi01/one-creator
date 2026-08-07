@@ -1,0 +1,177 @@
+{
+  "generated_by": "context/context-ops/gen-disclosure-plane.py",
+  "l0": {
+    "domains": [
+      {
+        "commands": [],
+        "domain": "context",
+        "manager": "context-manager",
+        "manager_status": "planned",
+        "refs": [
+          "repo",
+          "work",
+          "memory",
+          "runlog",
+          "artifact",
+          "context"
+        ],
+        "summary": "文档载体、ref scheme、读模板与生命周期规则的横切协议域。",
+        "title": "Context"
+      },
+      {
+        "commands": [
+          "ocgoal"
+        ],
+        "domain": "goal",
+        "manager": "goal-manager",
+        "manager_status": "planned",
+        "refs": [
+          "area",
+          "goal"
+        ],
+        "summary": "OC Area、Goal 与 Focus 的注意力声明域。",
+        "title": "Goal"
+      },
+      {
+        "commands": [],
+        "domain": "infra",
+        "manager": "infra-manager",
+        "manager_status": "implemented",
+        "refs": [
+          "machine",
+          "hand",
+          "component"
+        ],
+        "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
+        "title": "Infra"
+      },
+      {
+        "commands": [
+          "project"
+        ],
+        "domain": "project",
+        "manager": "project-manager",
+        "manager_status": "planned",
+        "refs": [
+          "project"
+        ],
+        "summary": "项目身份、归属 Area/Goal、成员可见性与物化落点的声明域。",
+        "title": "Project"
+      },
+      {
+        "commands": [
+          "team"
+        ],
+        "domain": "team",
+        "manager": "team-builder",
+        "manager_status": "implemented",
+        "refs": [
+          "team",
+          "agent"
+        ],
+        "summary": "Agent 身份、角色路由、能力绑定与命令货架的声明域。",
+        "title": "Team"
+      },
+      {
+        "commands": [
+          "work"
+        ],
+        "domain": "workitem",
+        "manager": "workitem-manager",
+        "manager_status": "planned",
+        "refs": [
+          "workitem"
+        ],
+        "summary": "业务工作项、验收、关注点台账与执行图绑定的运行态资源域。",
+        "title": "WorkItem"
+      }
+    ]
+  },
+  "l1": {
+    "command_bundles": {
+      "ocgoal": {
+        "domain": "goal",
+        "phases": [
+          "inspect",
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ],
+        "purpose": "explicit-domain-entry",
+        "resources": [
+          "goal://focus",
+          "area://index",
+          "goal://index"
+        ],
+        "tools": [
+          "goal_upsert",
+          "area_upsert"
+        ]
+      },
+      "project": {
+        "domain": "project",
+        "phases": [
+          "inspect",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ],
+        "purpose": "explicit-domain-entry",
+        "resources": [
+          "project://index",
+          "project://{project}"
+        ],
+        "tools": [
+          "project_upsert"
+        ]
+      },
+      "team": {
+        "domain": "team",
+        "phases": [
+          "inspect",
+          "consult",
+          "mutate",
+          "discuss"
+        ],
+        "purpose": "explicit-domain-entry",
+        "resources": [
+          "team://surface/{project}",
+          "team://roster/{role}",
+          "team://resources/{project}/{hand}"
+        ],
+        "tools": [
+          "team_upsert"
+        ]
+      },
+      "work": {
+        "domain": "workitem",
+        "phases": [
+          "inspect",
+          "intake",
+          "plan",
+          "accept",
+          "abandon"
+        ],
+        "purpose": "explicit-domain-entry",
+        "resources": [
+          "workitem://{project}/{workitem}"
+        ],
+        "tools": [
+          "workitem_create",
+          "workitem_get",
+          "workitem_list",
+          "workitem_update",
+          "workitem_accept",
+          "workitem_abandon"
+        ]
+      }
+    }
+  },
+  "schema_version": 1,
+  "source": {
+    "path": ".gen/domain-capabilities.v1.json",
+    "sha256": "d5baf4e124c8fbd1678bc98feea72abd5b1cd92b479d056c2afd69bcac66ef6d"
+  }
+}
