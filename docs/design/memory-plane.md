@@ -160,6 +160,19 @@ Basic Memory **没有租户模型**,自己不认识 owner。任何直连它的�
 它有一套 `[decision]` / `[requirement]` 类型化 observations。OC 已有文种闭集
 (`context-registry.yaml`),**两套词汇会立刻产生歧义**。故只取存储层能力,语义层保持 OC 唯一。
 
+### 运维:安装方式与 reindex 成本(核心机实测,2026-08-08)
+
+系统 Python 受 **PEP 668** 管(`externally-managed-environment`),
+`pip install --user basic-memory` **不通**。核心机(Ubuntu · Python 3.12.3)实测可行的是:
+
+```bash
+uv tool install basic-memory        # 装出 basic-memory 与 bm 两个可执行
+```
+
+**reindex 成本比开发机估的更高**:核心机 7 个文件 **44.7s**,且它**遍历全部 project**。
+耗时主要在**向量嵌入**,即随条目数增长 —— 比"固定启动开销"的原估计更不利,
+因此**更强地**支持 §5 边界二那条「不在写路径上同步 reindex」。
+
 ### 边界四:它是一个新的可静默失败的活动部件
 
 按本仓自己的教训(gateway-default 停 9 天无人知,ADR 0058),它上线必须:

@@ -683,7 +683,54 @@ class WorkItemService:
         created = self.create(draft, created_by_ref, request_id)
         manifest = created["workitem"]
         ref = self.contract.workitem_ref(manifest["project_ref"], manifest["id"])
+        if not created["deduped"]:
+            self._ensure_context_unit(manifest, created_by_ref)
         return {"workitem": self.bind_root(ref), "deduped": created["deduped"]}
+
+    def _ensure_context_unit(self, manifest, created_by_ref):
+        """建 Context 单元的目录骨架。**中心化之后这是脑的活。**
+
+        ## 为什么这一步以前不存在,以及它缺席的代价
+
+        ADR 0096 时代单元住**手侧**,而大脑对手的工作区是 `/workspace:ro` 只读挂载 ——
+        所以那时 `context_state()` 明确"只检测不创建",创建交给手侧
+        `create-workitem-context.py`。
+
+        **但没有人跑它。** 2026-08-08 核心机实测:`hermes-home/memory` 与 `~/.oc/work`
+        下的 `wi_*` 目录数**都是 0** —— ADR 0096 落地两天,一个单元都没物化出来。
+        这也解释了 0096 §6 自陈的"收割还没跑过一次真实关单":收割的对象根本不存在。
+
+        ADR 0098 把单元搬进**中心 Memory 空间**,脑对它是 RW —— 那条"只读所以不能建"
+        的理由随之消失。于是建单元回到它本来该在的地方:**谁建 WorkItem,谁建它的 Context**。
+
+        ## 失败不阻断创建
+
+        单元建不出来(磁盘满 / 权限)时**只记 warning,不回滚 WorkItem** ——
+        WorkItem 已经在 `oc.db` 里落定了,为了一个可重建的目录骨架去撤销一次业务创建,
+        代价与收益完全不成比例。缺失是**可见**的:`context_state()` 会报 `materialized: false`。
+        """
+        root_ref = str((manifest.get("context") or {}).get("root_ref") or "")
+        if not root_ref.startswith("work://"):
+            return None                       # 存量 repo:// 形态:它住项目 repo,不归这里建
+        try:
+            import memory_space
+            import memory_center
+            parsed = memory_space.parse_work_ref(root_ref)
+            if parsed is None:
+                return None
+            project, unit, _ = parsed
+            owner = str(created_by_ref or "").split("://")[-1]
+            return memory_center.create_unit(project, unit, owner)
+        except Exception as error:            # noqa: BLE001 —— 见 docstring「失败不阻断创建」
+            self._log_warning("Context 单元未能物化(%s: %s);WorkItem 已创建,"
+                              "context_state 会报 materialized:false"
+                              % (type(error).__name__, error))
+            return None
+
+    @staticmethod
+    def _log_warning(message):
+        import sys
+        print("[workitem] WARN %s" % message, file=sys.stderr, flush=True)
 
     def execution(self, workitem_ref):
         manifest = self.store.get(workitem_ref)
