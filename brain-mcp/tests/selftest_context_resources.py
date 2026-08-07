@@ -74,6 +74,8 @@ def main():
                 s.write("%s memory body" % slug)
         with open(os.path.join(repo_root, "doc.md"), "w", encoding="utf-8") as s:
             s.write("# 文档正文")
+        with open(os.path.join(memory_root, "MEMORY.md"), "w", encoding="utf-8") as s:
+            s.write("global memory body")
         declarations = {"public": {"exposure": "public"}, "private": {"exposure": "private"}}
 
         def _surface(principal="founder", role="cockpit"):
@@ -83,15 +85,15 @@ def main():
 
         # ── ① 模板声明 ────────────────────────────────────────────────────
         templates = context_resources.templates()
-        shapes = {t["uriTemplate"] for t in templates}
+        context_shapes = {t["uriTemplate"] for t in templates}
         # storage-convergence M1a:+`work://` —— 中心 Memory 空间的单期 Context。
         # 它此前**只在 workitem schema 里生效**,注册表/读门/出境三处都没有,
         # 于是 `context_read("work://…")` 一律 not_found。完备性现由
         # `tests/selftest_ref_schemes.py` 穷举守住。
-        assert shapes == {"repo://{project}/{path}", "work://{project}/{path}",
-                          "memory://global/{name}",
-                          "memory://project/{project}", "runlog://{project}/{entry}",
-                          "artifact://{workitem}/{artifact}"}, shapes
+        assert context_shapes == {"repo://{project}/{path}", "work://{project}/{path}",
+                                  "memory://global/{name}",
+                                  "memory://project/{project}", "runlog://{project}/{entry}",
+                                  "artifact://{workitem}/{artifact}"}, context_shapes
         for t in templates:
             assert set(t["annotations"]["audience"]) <= {"user", "assistant"}, t
             assert 0.0 <= t["annotations"]["priority"] <= 1.0, t
@@ -108,6 +110,8 @@ def main():
         assert "lastModified" in block["annotations"], "跨时间断判新鲜度靠它,必须填"
         mem = founder.read("memory://project/public", visibility="founder")
         assert mem["contents"][0]["text"] == "public memory body"
+        global_mem = founder.read("memory://global/MEMORY.md", visibility="founder")
+        assert global_mem["contents"][0]["text"] == "global memory body"
         print("PASS resources/read 正文 + annotations(含 lastModified)")
 
         # ── ③ fail-closed 四情形同貌(ADR 0078)────────────────────────────
@@ -123,6 +127,12 @@ def main():
             pass
         else:
             raise AssertionError("partner 不得读到 private 项目")
+        try:
+            founder.read("memory://global/MEMORY.md", visibility="partner")
+        except ResourceNotFound:
+            pass
+        else:
+            raise AssertionError("partner 不得读到 memory://global/*")
         print("PASS fail-closed:未注册/语法不合/穿越/不存在/未实现/无权 —— 六路一个外观")
 
         # ── ④ 枚举面随授权变化(MCP 规范明许)──────────────────────────────
@@ -144,13 +154,15 @@ def main():
         fake = FakeMCP()
         info = api_shim.register(fake, io=direct_io, principal="founder", role="cockpit",
                                  resources=founder, cockpit_principals={"founder"})
-        assert set(fake.resources) == shapes | {"context://index"}, set(fake.resources)
+        assert set(fake.resources) == context_shapes | {"context://index"}, set(fake.resources)
         assert info["visibility"] == "founder"
         text = asyncio.get_event_loop().run_until_complete(
             fake.resources["repo://{project}/{path}"]("public", "doc.md"))
         assert text == "# 文档正文", text
         index = asyncio.get_event_loop().run_until_complete(fake.resources["context://index"]())
         assert "resourceTemplates" in index and "memory://project/public" in index
+        assert "team://surface/{project}" in index and "board://{project}/mine" in index
+        assert "notebook://{path}" in index
 
         # visibility 由 principal 推,调用方说了不算
         assert api_shim._visibility("founder", "cockpit", {"founder"}) == "founder"

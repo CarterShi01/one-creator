@@ -39,6 +39,9 @@ import notebook_api  # noqa: E402 (行动面 §8:笔记收件箱写入面,座舱
 import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 —— 手侧 cache 的写回口)
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
 import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
+import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable read resources)
+import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
+import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
 import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 intent/control/appliers)
@@ -105,6 +108,17 @@ _surface = SURFACE.surface_for(_principal, _role)
 _is_cockpit = SURFACE.is_cockpit(_principal, _role)
 _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
 
+
+def _register_mcp_resources(api_module, label):
+    try:
+        return api_module.register(mcp, io=_io, principal=_principal, role=_role)
+    except context_resources_api.ResourceSurfaceUnavailable:
+        if os.environ.get("OC_MCP_ALLOW_NO_RESOURCES") != "1":
+            raise
+        print("[brain-mcp] ⚠ %s Resources 面缺席(OC_MCP_ALLOW_NO_RESOURCES=1 显式放行)"
+              % label, file=sys.stderr, flush=True)
+        return None
+
 # 每个能力组都按 surface 装配；PANEL_SURFACE 不再被迫继承整个 HAND_SURFACE。
 if PERSONA.WORK_INTENTS <= _surface:
     work_api.register(mcp, io=_io, persona=_per)
@@ -121,6 +135,10 @@ if PERSONA.RECALL_INTENTS <= _surface:
     _notebook_tools -= {"recall_notebook"}
 if _notebook_tools:
     notebook_api.register(mcp, io=_io, persona=_per, tools=frozenset(_notebook_tools))
+if "recall_board" in _surface:
+    _register_mcp_resources(board_resources_api, "Board")
+if "recall_notebook" in _surface:
+    _register_mcp_resources(notebook_resources_api, "Notebook")
 # 中心 Memory 空间(storage-convergence M1c)。闸键用 `&` + `tools=` 交集 —— 同 WorkItem/cron/agent
 # 那条教训:面只含子集时 `<=` 会**整块漏注册**,而且失败是静默的。
 if PERSONA.MEMORY_SPACE & _surface:
@@ -133,17 +151,12 @@ if PERSONA.CONTEXT <= _surface:
     # ⚠️ 缺 `.resource` 原语 = 部署故障,**响亮抛**,不静默少一个面(那会伪装成「什么都没有」)。
     #    留一个**显式** opt-out:老 mcp 版本上要先起服务再修时,得有人明确按下这个开关 ——
     #    缺席永远是一次刻意动作,不是一次沉默。
-    try:
-        context_resources_api.register(mcp, io=_io, principal=_principal, role=_role)
-    except context_resources_api.ResourceSurfaceUnavailable:
-        if os.environ.get("OC_MCP_ALLOW_NO_RESOURCES") != "1":
-            raise
-        print("[brain-mcp] ⚠ Context Resources 面缺席(OC_MCP_ALLOW_NO_RESOURCES=1 显式放行)",
-              file=sys.stderr, flush=True)
+    _register_mcp_resources(context_resources_api, "Context")
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 if PERSONA.READ_TEAM <= _surface:
     team_read.register(mcp, io=_io, persona=_per)
+    _register_mcp_resources(team_resources_api, "Team")
 # WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;手面获 intake 三件(ADR 0084);Founder 座舱获完整业务面。
 # 闸键用 WORKITEM_INTENTS 而非 BOT_WORKITEM_INTENTS:后者只含 create,面一旦含 get/list 而不含 create
 # 就会漏注册(注册集 != surface,selftest_layering 会红)。真正的收窄由下面的 tools= 交集完成。

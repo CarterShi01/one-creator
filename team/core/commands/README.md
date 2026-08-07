@@ -30,9 +30,9 @@
 
 | 命令 | 轴 | 亚种 | 敲了它,模型去做什么 | 底层意图工具 |
 |---|---|---|---|---|
-| `/ask <一个想法>` | 人→agent(编译) | 过程 | 落地**之前**推敲:查主线冲突(配额/horizon/推进次序/撞车,带出处)、列被当成理所当然的前提、按返工代价排 1-3 个分歧点、给天花板;一次只问一个且自带推荐答案、能查的不问。产物 = 一份给 agent 的 prompt + 关注点三件,**零存储** | `team_surface` · `recall_board` · `workitem_list`(全只读) |
-| `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team_surface` · `team_commit` · `work_changes` |
-| `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `recall_board` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
+| `/ask <一个想法>` | 人→agent(编译) | 过程 | 落地**之前**推敲:查主线冲突(配额/horizon/推进次序/撞车,带出处)、列被当成理所当然的前提、按返工代价排 1-3 个分歧点、给天花板;一次只问一个且自带推荐答案、能查的不问。产物 = 一份给 agent 的 prompt + 关注点三件,**零存储** | `team://surface/{project}` · `board://{project}/mine` · `workitem_list`(全只读) |
+| `/do <一句话>` | 人→系统 | 过程 | 把一句意图放大成结构:系统判断要不要上板、是否建/续 WorkItem、如何拆图、需要哪些角色/能力、哪些会交还给人;一次摊开、一次点头后落后台,当前 session 立即推进 | `workitem_create`/`get`/`list` · `team://surface/{project}` · `team_commit` · `work_changes` |
+| `/next` | 系统→人 | 过程 | 先对账,再用只读 inbox 把“现在需要我处理什么”压缩成几条可决项;用户确认后才领取执行;人工 ready 卡、HITL、验收、接手都在同一注意力队列 | `work_changes` · `board://{project}/mine` · `work_next`/`work_context`/`work_signal`/`work_alive` · `workitem_accept`/`abandon` |
 | `/result <card>` | agent→人(编译) | 过程 | 按**人当初写下的关注点**逐条给四态判定(`met`/`shifted`/`broken`/`new`)+ 一句人话 + 证据指针,其余是黑盒;主语必须用用户原词,实现层名词只许进证据指针 | `workitem_get` · `work_context` · `kanban_card`/`kanban_subgraph` · `workitem_ledger` |
 | `/learn [提示]` | 回流 | 过程 | 把这次 session 的高价值经验先分流:项目 memory、项目 docs/notes/resources、共享 resource,或 team 资源变更 draft(skill/命令/role/binding 等);team draft 进 `/next`/cockpit 审批 | `learn_deposit` · `team_draft_create` · `team_draft_decide` |
 | `/brain <自然语言>` | 问脑/理解 | agent-relay | 默认把问题交给后台 Hermes;用户问“能做什么”时列 cockpit ActionFlow;用户问“OC 怎么用”时渲染本地 guide。临时 run 不保存聊天记录 | `agent_run_start`/`observe`/`cancel` · `agent_run_approve`/`clarify`/`message` |
@@ -68,6 +68,6 @@
 | `/brain` | Hermes **是被问的脑本身**;命令只是外部手到 Hermes Gateway 的薄通天窗 | 不物化进 Hermes;Hermes 原生就是回答方 |
 
 **三处一致焊在哪**:不是"把命令物化进 Hermes",而是 **命令底层都打 brain-mcp,而 brain-mcp 薄复用原生**
-(`team_surface` = 同一份 roster 描述;`work_signal`/`team_commit` reuse 原生公开 `decompose_task`/`kanban_db`)。
+(`team://surface/{project}` = 同一份 roster 描述;`work_signal`/`team_commit` reuse 原生公开 `decompose_task`/`kanban_db`)。
 ADR 0033:去掉了对 `kanban_decompose` 私有 prompt 的复刻(路由面=描述,ADR 0016);CI `brain-mcp/selftest_hermes_contract.py`
 守残留 kanban_db 契约面(漂了即红)。Hermes chat = Hermes CLI(同脑),一致免费。

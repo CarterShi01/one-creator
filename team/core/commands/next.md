@@ -23,7 +23,7 @@ argument-hint: "(通常直接回车即可)"
    - 等验收 / 打回 / 撤销 / 接手的 WorkItem 或 Card
    - 必须人亲自干的 ready 卡
    - runner 停摆、离线、超预算、环境缺失这类执行异常
-   用 `work_pending` + `workitem_list` + `recall_board(view=mine)` + 对账结果先形成 inbox,
+   用 `work_pending` + `workitem_list` + `board://{project}/mine` + 对账结果先形成 inbox,
    不要一上来就 `work_next` 领卡。
 3. **压缩输出**:默认只展示最值得人现在处理的那几件,不要把全部状态平铺出来。
 4. **保持同一命令**:
@@ -33,7 +33,7 @@ argument-hint: "(通常直接回车即可)"
 
 ## 人工卡怎么做
 
-1. 先用只读视图把人工卡放进 inbox:优先 `recall_board(view=mine)`,结合 `work_changes` 解释为什么轮到用户。
+1. 先用只读视图把人工卡放进 inbox:优先 `board://{project}/mine`,结合 `work_changes` 解释为什么轮到用户。
 2. 如果没有任何可决项,明确说"现在没有需要你处理的卡/HITL/验收项"。
 3. 如果有人工卡:
    - 先给一行对账

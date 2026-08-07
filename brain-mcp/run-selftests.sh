@@ -40,7 +40,8 @@ else
                selftest_projector selftest_projects selftest_records selftest_run_outcomes selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_hermes_contract selftest_mcp_contract
                selftest_reachability selftest_mounts)
-  VENDOR_FREE+=(selftest_context_read selftest_handbook)
+  VENDOR_FREE+=(selftest_context_read selftest_context_resources selftest_disclosure_resources
+                selftest_ref_schemes selftest_handbook)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
                 selftest_workitems_projection selftest_ledger)
   VENDOR_FREE+=(selftest_cron)

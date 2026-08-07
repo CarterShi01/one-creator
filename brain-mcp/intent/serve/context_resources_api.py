@@ -21,6 +21,9 @@ from __future__ import annotations
 import json
 
 import context_resources
+import board_resources
+import notebook_resources
+import team_resources
 
 
 class ResourceSurfaceUnavailable(RuntimeError):
@@ -30,6 +33,20 @@ class ResourceSurfaceUnavailable(RuntimeError):
 def _visibility(principal, role, cockpit_principals):
     """principal → {founder, partner}。未授权 principal 一律 partner(fail-closed 收窄)。"""
     return "founder" if str(principal or "").strip().lower() in cockpit_principals else "partner"
+
+
+def _resource_templates():
+    return (context_resources.templates()
+            + team_resources.templates()
+            + board_resources.templates()
+            + notebook_resources.templates())
+
+
+def _resource_list(surface, *, visibility):
+    resources = list((surface.list_(visibility=visibility).get("resources") or []))
+    for module in (team_resources, board_resources, notebook_resources):
+        resources += module.list_(visibility=visibility).get("resources") or []
+    return resources
 
 
 def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None):
@@ -93,9 +110,9 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
     @mcp.resource("context://index")
     async def context_index() -> str:
         """当前授权下可枚举的上下文资源清单(memory 面)+ 全部 Resource Template。"""
-        listing = await io(surface.list_, visibility=visibility)
-        return json.dumps({"resources": listing.get("resources", []),
-                           "resourceTemplates": context_resources.templates()},
+        listing = await io(_resource_list, surface, visibility=visibility)
+        return json.dumps({"resources": listing,
+                           "resourceTemplates": _resource_templates()},
                           ensure_ascii=False, indent=2)
 
     return {"templates": 6, "index": "context://index", "visibility": visibility}

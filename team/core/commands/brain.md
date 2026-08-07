@@ -104,8 +104,9 @@ clarification / design choice、验收、接手与轮到自己的人工卡。
 ### `team`
 
 团队真相来自 roster 与 team resources。用户不该先学一组团队子命令;需要角色、能力、资源时,
-它们应融进 `/do` 的规划与 `/next` 的待人项里。要查团队现状可用 `team_surface` / `team_roster` /
-`team_resources`,但不要把它们暴露成用户必须记住的命令树。
+它们应融进 `/do` 的规划与 `/next` 的待人项里。要查团队现状优先读 `team://surface/{project}` /
+`team://roster` / `team://resources/{project}/{hand}`;需要条件查询时再用 `team_surface` /
+`team_roster` / `team_resources`,但不要把它们暴露成用户必须记住的命令树。
 
 ### 装备 / 能力
 
@@ -121,8 +122,9 @@ team resource draft,或少量全局 memory。skill 只是资源类型之一。�
 
 ### `memory` / `notebook`
 
-memory 是热记忆:偏好、约定、近期教训,可通过 `recall_memory` 查。notebook 是冷知识库:
-跨项目沉淀的结论,用 `recall_notebook` 查或在 SilverBullet 编辑。正文地址、端口以 `docs/remote-access.md` 为准。
+memory 是热记忆:偏好、约定、近期教训;枚举面走 `context://index`,搜索仍用 `recall_memory`。
+notebook 是冷知识库:跨项目沉淀的结论,已知正文读 `notebook://{path}`,搜索仍用
+`recall_notebook`;也可在 SilverBullet 编辑。正文地址、端口以 `docs/remote-access.md` 为准。
 
 ### `adr`
 
@@ -132,7 +134,8 @@ memory 是热记忆:偏好、约定、近期教训,可通过 `recall_memory` 查
 ### `profiles`
 
 一级 profile 是 OC 自己的专职大脑,典型如 `team-builder`(团队建设/资源治理)与 `oc-revolution`
-(系统自进化)。live 列表以 `team_roster` 或 `team/core/roster.yaml` 里 `division: meta` 为准。
+(系统自进化)。live 列表以 `team://roster` 或 `team/core/roster.yaml` 里 `division: meta` 为准;
+需要按 division 查询时用 `team_roster`。
 
 ### `persona`
 
