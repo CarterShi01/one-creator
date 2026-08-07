@@ -7,7 +7,6 @@
 手不直接改 board 控制态(complete/block 归 bridge 原生做,ADR 0010)——手只 work_signal,bridge 落地。
 """
 import datetime as DT
-import os
 
 import kanban_tools as K
 import pending as PENDING
@@ -219,120 +218,12 @@ def register(mcp, *, io, persona=None):
         `work_context(task_id, board=<卡的 board>)` / `work_signal(..., board=…)` /
         `work_alive(..., board=…)`。卡可能在这件活自己的 `wi_<id>` 板上,**不在项目板上**;
         不传 board 就会去项目板找,查无此卡。"""
-        sc = await P.resolve(ctx, project=project, board=board)
-        if "error" in sc:
-            return sc
-        g = REACH.gate(sc["board"], ctx)   # 派发可达性硬门(ADR 0061 ⑨):远程手×非 t2 项目=拒派带原因
-        if g:
-            return g
-
-        # 匿名(公网面 + 无凭据)一律不给 —— ADR 0091「认不出身份=匿名,不是创始人」。
-        #
-        # ⚠️ **只加这一道,不把下面的 `viewer` 也换成 `VIEWER.resolve()`。** 那样会顺手改掉
-        #   派发语义:本地 stdio 下 `VIEWER.resolve()` 回落到进程级 `founder`,于是派发闸从
-        #   "不过滤"变成"按 founder 过滤",而项目板的 `owner_of_board` 判不出 owner
-        #   → 那些卡会集体变成 unattributed → **单用户部署一张卡都领不到**。
-        #   匿名判定与派发收窄是两件事,这里只补前者。
-        if VIEWER.is_anonymous():
-            return VIEWER.deny("work_next")
-        viewer = PC.current_or(None)
-
-        # ── ★ 跨板领卡(前置闸门)—— 一活一板之后,卡不再都在项目板上 ────────────────
-        #
-        # `awaiting_hand` 只开一块板(`with _open(board)`),而 ADR 0087 把每件 WorkItem 的
-        # 活卡放到 `wi_<id>` 板上。所以要扫的是**板集合**:项目板(保底)+ 本项目本人名下
-        # active WorkItem 的活板。
-        #
-        # 板集合直接从 `WorkItemStore.list()` 现算,**不建索引** —— 归属会变(回填、成员变更),
-        # 一份陈的索引比慢一点危险得多(沿用 `workitem_dispatch` 已确立的判据)。
-        #
-        # ⚠️ 反过来"把 WorkItem 的卡改落项目板"能更省事,但那等于废掉 ADR 0087 的一活一板。
-        boards, truncated, dropped = await io(_pickup_boards, sc["board"], viewer)
-        raw = await io(K.awaiting_hand_multi, boards)
-        cards = raw.get("awaiting") or []
-
-        # ── ★ 派发闸(实施计划 W3)—— 跨用户抢单在这里**结构性消除** ──────────────
-        #
-        # 判据不是"过滤展示",是**过滤派发**:别人的卡不进 `awaiting`、也不进 `leased`,
-        # 在这只手的 API 面上**根本不存在**。租约(建议性锁)从来挡不住抢单,
-        # 它只解决同一个人多台机器重复劳动;真正的边界在这一道。
-        #
-        # 无身份时(私域本地 stdio、未归属 token)不过滤 —— 那条路上没有第二个用户,
-        # 且贸然全滤会让单用户部署一张卡都领不到。有身份时才收窄。
-        #
-        # ⚠️ 上面的 `_pickup_boards` 也按 owner 收窄过一次,但那是**省扫描**不是安全边界:
-        #   项目板上的卡不经 WorkItem,只有这一道闸判得了它们的归属。两者是纵深,不是替代。
-        #
-        # 逃生阀 `OC_DISPATCH_BY_OWNER=0`:退回改造前的全量派发。
-        # 只认**恰好等于 `"0"`** —— 一个能关掉隔离的开关,宁可让人多敲一次,
-        # 也不能被一个残留的 `OC_DISPATCH_BY_OWNER=false` 误触(同 `OC_GATEWAY_DEV_OPEN` 的纪律)。
-        # 它存在的唯一理由是:派发闸是本轮风险最高的一处,而 revert 一个提交比翻一个开关贵得多。
-        gate_on = os.environ.get("OC_DISPATCH_BY_OWNER") != "0"
-        unattributed = []
-        if viewer and gate_on:
-            cards, unattributed = DISPATCH.resolve(cards, viewer)
-
-        cards, executor_filtered = DISPATCH.filter_by_executor(cards, executor)
-
-        # F2 乐观租约(2026-07-14 实测:两手并发 work_next 曾各自重做同批卡):首个调用者领走,
-        # 后续调用在租约期内只见 leased。W3 起租约带 holder —— **自己的活不再显示 leased**。
-        # 跨板之后按卡自己的 board 分片取租约(租约文件本来就是按板分的)。
-        hand = None
-        if viewer:
-            hand = {"user": viewer, "hand": os.environ.get("OC_HAND_LABEL") or "?"}
-        fresh, leased = LEASE.split_and_acquire_multi(cards, holder=hand,
-                                                      default_board=sc["board"])
-
-        # ★ 每张卡带上**它自己的项目**(2026-08-06)。
-        #   ADR 0087 之后 board 是 `wi_47ea0c61…` 这种不透明 id —— 人和执行体都看不出
-        #   这张卡属于哪个项目。runner 因此只能从自己的配置反推,那是**从执行体那边编的**,
-        #   板与项目一旦对不上就静默错标,而错标 = **在错的项目目录里改代码**。
-        #   项目是卡的属性(卡 → board → WorkItem → project_ref),这里把链条接上。
-        #   查不到就**不填**(而不是填一个猜的)——消费方据此 blocked,不硬干。
-        by_board = await io(BOARDS.board_projects)
-        for card in fresh:
-            slug = by_board.get(card.get("board"))
-            if not slug and card.get("board") == sc["board"]:
-                slug = sc["board"]          # 项目板:板名即项目 slug
-            if slug:
-                card["project"] = slug
-
-        out = {"project": sc["board"], "via": sc["via"], "board": sc["board"],
-               "boards": raw.get("boards") or [],
-               # ★ 2026-08-06:回一个 `principal`,让领卡方能显示"我在替谁干活"。
-               #   runner 的 `oc run status` 一直在读这个键,而它**从来不存在** ——
-               #   那段是死代码,而 `selftest_runner` 因为假 work_next 自己造了这个字段
-               #   所以一直绿。**测试形状 ≠ 生产形状**,与本文件自己那次
-               #   「每张卡都判无主却全绿」是同一个坑。信封契约现由
-               #   `selftest_work_dispatch` 打**真正注册出来的工具**来守。
-               #   无身份(私域 stdio)时是 None,不编一个。
-               "principal": viewer,
-               "count": len(fresh), "awaiting": fresh}
-        if raw.get("failed_boards"):
-            # 坏板明说 —— 静默会表现成"没活了",而那是最难反查的一种失败。
-            out["failed_boards"] = raw["failed_boards"]
-        if truncated:
-            # **不静默截断**:超过上限时说清丢了几块板、按什么排序留下的。
-            out["truncated"] = True
-            out["truncated_note"] = (
-                f"活板数超过上限 {BOARDS.PICKUP_BOARD_LIMIT},本次只扫了最近更新的那些,"
-                f"少扫 {dropped} 块。要领更老的活:先验收/取消一些已完成的 WorkItem。")
-        if leased:
-            out["leased"] = leased
-            out["leased_note"] = (f"{len(leased)} 张卡已被**你自己的另一台机器**领取中"
-                                  f"(租约 {LEASE.TTL//60}min,终态即释/超时自回)。"
-                                  "跨用户的卡不会出现在这里 —— 它们在派发闸就被滤掉了。")
-        if unattributed:
-            # 刺眼地说出来:这些卡判不出归属,所以谁都领不到。
-            # 静默丢弃会让人以为"没活了",而真相是"归属没回填"。
-            out["unattributed"] = len(unattributed)
-            out["unattributed_note"] = (
-                f"{len(unattributed)} 张卡判不出归属,**谁都领不到**。"
-                "多半是归属没回填:跑 `python brain-mcp/tenancy/backfill_owner.py --owner <id>`。")
-        if executor:
-            out["executor"] = executor
-            out["executor_filtered"] = executor_filtered
-        return out
+        import pull_next
+        return await pull_next.run(io, _pickup_boards, project=project, board=board,
+                                   executor=executor, ctx=ctx, K_mod=K, PC_mod=PC,
+                                   P_mod=P, REACH_mod=REACH, VIEWER_mod=VIEWER,
+                                   LEASE_mod=LEASE, BOARDS_mod=BOARDS,
+                                   DISPATCH_mod=DISPATCH)
 
 
     @mcp.tool()
