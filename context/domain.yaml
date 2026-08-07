@@ -1,0 +1,66 @@
+schema_version: 1
+domain: context
+title: Context
+summary: 文档载体、ref scheme、读模板与生命周期规则的横切协议域。
+truth:
+  kind: registry
+  owner: context
+  paths:
+    - context/core/context-registry.yaml
+    - context/core/*.schema.json
+  public_read_boundary: context/api.py
+refs:
+  schemes: [repo, work, memory, runlog, artifact, context]
+resources:
+  providers:
+    - brain-mcp/app/context_resources.py
+  api_bindings:
+    - brain-mcp/app/context_resources_api.py
+  read:
+    - uriTemplate: repo://{project}/{path}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: work://{project}/{path}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: memory://global/{name}
+      visibility: founder
+      status: implemented
+    - uriTemplate: memory://project/{project}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: runlog://{project}/{entry}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: artifact://{workitem}/{artifact}
+      visibility: scoped
+      status: implemented
+mutations: []
+ops:
+  validate:
+    - python3 context/context-ops/validate_registry.py
+    - python3 context/context-ops/validate-adr.py
+  materialize:
+    - python3 context/context-ops/gen-design-index.py docs/design
+    - python3 context/context-ops/gen-adr-index.py docs/adr
+manager:
+  status: planned
+  profile: context-manager
+  hand: "*"
+  skills: [context-governance]
+  tasks: [review, propose, validate, materialize]
+  note: Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。
+commands: []
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: null
+  l2:
+    resources:
+      - repo://{project}/{path}
+      - work://{project}/{path}
+      - memory://project/{project}
+      - artifact://{workitem}/{artifact}
+  l3:
+    tools: []

@@ -1,0 +1,90 @@
+schema_version: 1
+domain: workitem
+title: WorkItem
+summary: 业务工作项、验收、关注点台账与执行图绑定的运行态资源域。
+truth:
+  kind: sqlite-store
+  owner: workitem
+  paths:
+    - $HERMES_HOME/oc.db:workitem
+    - workitem/core/workitem.schema.json
+    - workitem/core/artifact-index.schema.json
+    - workitem/core/labels.yaml
+  public_read_boundary: workitem/api.py
+refs:
+  schemes: [workitem]
+resources:
+  providers: []
+  api_bindings: []
+  read:
+    - uriTemplate: workitem://{project}/{workitem}
+      visibility: scoped
+      status: planned
+      note: 当前读面仍是 workitem_get/list tools;resource 化待下一阶段。
+mutations:
+  - name: workitem_create
+    kind: create
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
+  - name: workitem_update
+    kind: cas-update
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
+  - name: workitem_accept
+    kind: terminal-accept
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
+  - name: workitem_abandon
+    kind: converge-plan
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
+ops:
+  validate:
+    - python3 workitem/workitem-ops/validate_workitems.py
+manager:
+  status: planned
+  profile: workitem-manager
+  hand: "*"
+  skills: [workitem-governance]
+  tasks: [intake, update, accept, abandon, audit]
+commands:
+  - name: work
+    purpose: explicit-domain-entry
+    phases: [inspect, intake, plan, accept, abandon]
+    status: implemented
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: work
+  l2:
+    resources:
+      - workitem://{project}/{workitem}
+  l3:
+    tools:
+      - workitem_create
+      - workitem_get
+      - workitem_list
+      - workitem_update
+      - workitem_accept
+      - workitem_abandon

@@ -1,0 +1,69 @@
+---
+doc: plan
+title: "Domain Resource Protocol 落地计划"
+status: in-progress
+owner: architect
+summary: "把一级资源管理协议从设计落到机器可校验的 domain manifest、validation gate 和 disclosure 输入层。"
+design_refs: ["domain-resource-protocol", "disclosure-plane"]
+last_reconciled: "2026-08-08"
+---
+
+# Domain Resource Protocol 落地计划
+
+目标:每个一级资源只有一份协议事实源。`team` 决定谁能管,`brain-mcp` 决定怎么暴露,
+但资源本身的 truth / ref / resource / mutation / ops / manager / command / disclosure
+都由各自目录下的 `domain.yaml` 声明。
+
+## 验收标准
+
+1. 六个当前一级声明域都有 `domain.yaml`: `team/project/goal/infra/context/workitem`。
+2. `context/core/domain-manifest.schema.json` 描述 manifest 的稳定形状。
+3. `context/context-ops/validate_domains.py` 能在无外部服务环境下校验:
+   - `domain` 与 `truth.owner` 唯一且一致。
+   - `truth.paths`、`public_read_boundary`、`resources.providers`、`api_bindings` 指向存在的文件。
+   - 已实现 resource `uriTemplate` 能在 provider 或 context registry 中找到。
+   - mutation 都声明 `writes`、`approval`、`implemented_by`、`validate_after`。
+   - 已实现 manager profile 存在于 `team/core/roster.yaml`,其 skill 存在于 `team/core/resources.yaml`。
+   - command 存在于 `team/core/commands/<name>.md`,且 command resource 已登记。
+4. `brain-mcp/run-selftests.sh` 的 vendor-free 子集会跑 domain manifest gate。
+5. Progressive Disclosure 不再把自己当资源名录事实源;本阶段先用校验门约束输入,下一阶段再做生成。
+
+## 执行步骤
+
+### P1. Manifest 和校验门
+
+- 新增 schema: `context/core/domain-manifest.schema.json`。
+- 新增六份 manifest。
+- 新增 `validate_domains.py` 和 `brain-mcp/tests/selftest_domain_manifests.py`。
+- 把 selftest 加入 `brain-mcp/run-selftests.sh` vendor-free 集合。
+
+### P2. Capability Catalog 编译器
+
+- 从六份 manifest 生成中间 catalog,字段覆盖 domain summary、refs、resources、mutations、commands、managers。
+- 先输出只读 JSON 到 `.gen/domain-capabilities.v1.json`。
+- 校验 `team/core/commands/README.md` 中的资源/工具清单与 catalog 一致,暂不反写。
+
+### P3. Disclosure Compiler
+
+- 用 catalog 生成 L0 domain summary 与 L1 command bundle。
+- 把现有 `selftest_disclosure_resources.py` 中手写 URI 清单改为读 manifest/catalog。
+- 保留 Brain MCP 现有注册代码,但加“注册表与 manifest 不一致即红”的测试。
+
+### P4. Manager Profile 收口
+
+- 把 `profile_ask.py` 的管理 profile 白名单改为从 manifest 的 `manager` 派生。
+- 新建或拆分 `project-manager`、`goal-manager`、`context-manager`、`workitem-manager`。
+- `project-learner` 保持只读组合诊断,不升格为 Project 写 manager。
+
+### P5. 写路径协议化
+
+- 现有 `declare_api` 保持作为 `project/goal/team` mutation facade。
+- 为 `infra` 和 `workitem` 补齐明确 mutation contract 或声明为 external/runtime owner。
+- 每个写动作进入统一 approval/audit 包装,但底层仍调用各 domain 现有 ops/service。
+
+## 非目标
+
+- 本轮不把 `team/core/resources.yaml` 立即拆成全局 Capability Catalog。
+- 本轮不改 WorkItem 的 SQLite 事务模型。
+- 本轮不让 planned manager 假装已可用。
+- 本轮不把 Brain MCP 变成新的业务事实源。

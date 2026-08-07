@@ -1,0 +1,78 @@
+schema_version: 1
+domain: team
+title: Team
+summary: Agent 身份、角色路由、能力绑定与命令货架的声明域。
+truth:
+  kind: declaration-yaml
+  owner: team
+  paths:
+    - team/core/roster.yaml
+    - team/core/resources.yaml
+    - team/core/hands.yaml
+    - team/core/roles/*.md
+    - team/core/skills/*.md
+    - team/core/commands/*.md
+  public_read_boundary: team/materialize/api.py
+refs:
+  schemes: [team, agent]
+resources:
+  providers:
+    - brain-mcp/domains/team/team_resources.py
+  api_bindings:
+    - brain-mcp/app/team_resources_api.py
+  read:
+    - uriTemplate: team://surface/{project}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: team://surface/{project}/{scope}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: team://roster/{role}
+      visibility: scoped
+      status: implemented
+    - uriTemplate: team://resources/{project}/{hand}
+      visibility: scoped
+      status: implemented
+mutations:
+  - name: team_upsert
+    kind: scoped-upsert
+    writes:
+      - team/core/roster.yaml
+      - team/core/resources.yaml
+    forbidden_fields: []
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/usecases/declare.py
+    validate_after:
+      - python3 team/materialize/model/validate_roster.py
+    status: implemented
+ops:
+  validate:
+    - python3 team/materialize/model/validate_roster.py
+    - python3 team/materialize/model/check_api_boundary.py
+  checkup:
+    - python3 team/team-ops/checkup.py
+  materialize:
+    - bash team/materialize/compile/dispatch.sh
+manager:
+  status: implemented
+  profile: team-builder
+  hand: hermes
+  skills: [team-ops-lifecycle]
+  tasks: [review, propose, mutate, validate, materialize]
+commands:
+  - name: team
+    purpose: explicit-domain-entry
+    phases: [inspect, consult, mutate, discuss]
+    status: implemented
+disclosure:
+  l0:
+    route: domain-summary
+  l1:
+    command_bundle: team
+  l2:
+    resources:
+      - team://surface/{project}
+      - team://roster/{role}
+      - team://resources/{project}/{hand}
+  l3:
+    tools: [team_upsert]
