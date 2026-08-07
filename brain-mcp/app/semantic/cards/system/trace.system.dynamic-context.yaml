@@ -21,6 +21,6 @@ audiences: [founder]
 exposure: private
 source_refs:
   - docs/design/semantic-handbook.md
-  - brain-mcp/domains/context/context_read.py
+  - brain-mcp/app/context_read.py
   - brain-mcp/tests/selftest_context_read.py
 last_reconciled: "2026-07-29"

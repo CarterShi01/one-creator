@@ -18,7 +18,7 @@ exposure: scoped
 source_refs:
   - docs/design/workitem-execution.md
   - workitem/core/artifact-index.schema.json
-  - brain-mcp/domains/context/context_reader.py
+  - brain-mcp/app/context_reader.py
 relations:
   produced_by: [concept.task.hermes-card]
   accepted_by: [concept.task.work-item]

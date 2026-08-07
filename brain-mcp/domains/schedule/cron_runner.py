@@ -31,12 +31,19 @@ import cron_tools
 # job_id → 起跑时刻(epoch 秒)。**进程内**,见模块 docstring ②。
 _RUNNING = {}
 _LOCK = threading.Lock()
+_HERMES = None
+
+
+def register_hermes(fn):
+    global _HERMES
+    _HERMES = fn
 
 
 def _hermes():
     _repo.ensure_brain_mcp()
-    import hermes_native
-    return hermes_native
+    if _HERMES is None:
+        raise RuntimeError("hermes provider 未注入 —— 检查 app/wiring.py")
+    return _HERMES()
 
 
 def _mark_running(job_id):

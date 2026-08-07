@@ -55,7 +55,7 @@
       ],
       "deployment_evidence": [
         "context/context-ops/validate_registry.py",
-        "brain-mcp/domains/context/context_reader.py"
+        "brain-mcp/app/context_reader.py"
       ],
       "deployment_status": "deployed",
       "domain": "context",
@@ -491,7 +491,7 @@
       "source_refs": [
         "docs/design/workitem-execution.md",
         "workitem/core/artifact-index.schema.json",
-        "brain-mcp/domains/context/context_reader.py"
+        "brain-mcp/app/context_reader.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "tags": [
@@ -1277,7 +1277,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/semantic-handbook.md",
-        "brain-mcp/domains/context/context_read.py",
+        "brain-mcp/app/context_read.py",
         "brain-mcp/tests/selftest_context_read.py"
       ],
       "steps": [
@@ -1297,9 +1297,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24",
+  "content_sha256": "6a858aa825121ec458d2caaf9c6595ebbe617e0159314d1bc34290d7577c8cbb",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24"
+  "source_revision": "sha256:6a858aa825121ec458d2caaf9c6595ebbe617e0159314d1bc34290d7577c8cbb"
 }

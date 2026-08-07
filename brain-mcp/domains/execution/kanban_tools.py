@@ -18,6 +18,21 @@ import sys
 # ADR 0033:kanban_db 只经反腐层 hermes_native(唯一 import 站点);path 设置也归它。
 import hermes_native  # noqa: E402
 kb = hermes_native.kb()  # eager(本模块原本就 eager;裸 host 无 hermes 时由调用方 try/except 兜)
+_ROLE_EXECUTOR = None
+
+
+def register_role_executor(fn):
+    global _ROLE_EXECUTOR
+    _ROLE_EXECUTOR = fn
+
+
+def _role_executor(role):
+    if _ROLE_EXECUTOR is not None:
+        return _ROLE_EXECUTOR(role)
+    module = sys.modules.get("team_tools")
+    if module is not None and hasattr(module, "role_executor"):
+        return module.role_executor(role)
+    return None
 
 
 def _open(board=None, db_path=None):
@@ -823,7 +838,6 @@ def awaiting_hand(board=None, db_path=None, limit=50):
       ③ **回写要它**:手拿到卡之后 `work_context`/`work_signal`/`work_alive` 得把 board 传回来,
          否则会去项目板上找一张其实在 `wi_*` 板上的卡,查无此卡。
     """
-    import team_tools as TEAM  # roster-derived,与 dispatcher 的 handoff_roles 同源(hand≠none)
     out = []
     executor_by_role = {}
     label = _label(board, db_path)
@@ -832,7 +846,7 @@ def awaiting_hand(board=None, db_path=None, limit=50):
         if not role:
             return None
         if role not in executor_by_role:
-            executor_by_role[role] = TEAM.role_executor(role)
+            executor_by_role[role] = _role_executor(role)
         return executor_by_role[role]
 
     with _open(board, db_path) as conn:
@@ -921,8 +935,6 @@ def active_runs(board=None, db_path=None, limit=500, conn=None):
 
     拿不到就由上层 probe 标源失败,不把未知编码成空列表。
     """
-    import team_tools as TEAM
-
     statuses = ("running", "ready", "blocked")
     maximum = max(1, min(int(limit), 5000))
     out = []
@@ -932,7 +944,7 @@ def active_runs(board=None, db_path=None, limit=500, conn=None):
         if not role:
             return None
         if role not in executor_by_role:
-            executor_by_role[role] = TEAM.role_executor(role)
+            executor_by_role[role] = _role_executor(role)
         return executor_by_role[role]
 
     with _open_or_reuse(board, db_path, conn) as c:

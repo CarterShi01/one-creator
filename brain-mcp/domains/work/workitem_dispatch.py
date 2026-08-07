@@ -39,6 +39,18 @@ for _p in (os.path.join(_BRAIN, "native", "workitem"), os.path.join(_BRAIN, "ten
 
 # 活板的形状:`wi_<id>`(ADR 0087 的一活一板)。项目板则是裸 slug。
 _WI_BOARD = re.compile(r"^wi_[a-z0-9][a-z0-9._-]*$", re.I)
+_PROJECT_MEMBERS = lambda slug: []
+_ROLE_EXECUTOR = None
+
+
+def register_project_members(fn):
+    global _PROJECT_MEMBERS
+    _PROJECT_MEMBERS = fn
+
+
+def register_role_executor(fn):
+    global _ROLE_EXECUTOR
+    _ROLE_EXECUTOR = fn
 
 
 def _ref_owner(ref):
@@ -185,15 +197,18 @@ def _project_members(slug):
       用 read() 会让一台没物化该项目的机器判出"零成员",进而把卡判成无主。
     """
     try:
-        import _repo
-        _repo.ensure_brain_mcp()
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        import projects_registry
-        return projects_registry.members_of(str(slug or ""))
+        return _PROJECT_MEMBERS(str(slug or "")) or []
     except Exception:  # noqa: BLE001
         return []
+
+
+def _role_executor(role):
+    if _ROLE_EXECUTOR is not None:
+        return _ROLE_EXECUTOR(role)
+    module = sys.modules.get("team_tools")
+    if module is not None and hasattr(module, "role_executor"):
+        return module.role_executor(role)
+    return None
 
 
 def resolve(cards, viewer, store=None, members_of=None):
@@ -210,15 +225,11 @@ def filter_by_executor(cards, executor):
     value = str(executor or "").strip()
     if not value:
         return list(cards or []), 0
-    try:
-        import team_tools as TEAM
-    except Exception:  # noqa: BLE001
-        return [], len(cards or [])
     kept = []
     dropped = 0
     for card in cards or []:
         role = str((card or {}).get("assignee") or "").strip()
-        if role and TEAM.role_executor(role) == value:
+        if role and _role_executor(role) == value:
             kept.append(card)
         else:
             dropped += 1
