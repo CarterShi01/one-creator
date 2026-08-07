@@ -384,31 +384,12 @@ def register(mcp, *, io, persona=None):
         · `kind='input'`(默认) → 要人给一段自由文本(含手侧「我干不下去了,需要你给个东西」)。
         · `source` 标执行体(`hand` 默认 / `acp`);`resume` 是执行体自己续跑用的不透明信息。
         **格式与状态机在大脑侧只有一份实现(`native/kanban/pending.py`),手不要自己拼 marker。**"""
-        sc, err = await scope_visible(io, ctx, project, board, "work_signal")
-        if err:
-            return err
-        asked = None
-        if sig == "blocked" and str(question or "").strip():
-            # ★ 结构化待人项(ADR 0093/0094 + 2026-08-06 的执行体无关不变式)。
-            #   格式与状态机**只在 `native/kanban/pending.py` 有一份实现** ——
-            #   手侧不许自己拼 marker,否则手一份、座舱一份,迟早漂。
-            #   `resume` 对本层不透明(ACP 的 gateway_run_id/approval_id 之类),原样存。
-            req = PENDING.build_request(
-                request_id=request_id or f"{task_id}:{run_id}",
-                card=task_id, board=sc["board"], run_id=run_id,
-                kind=kind or "input", question=question, options=options,
-                tool_call=tool_call, source=source or "hand", resume=resume)
-            await io(K.comment, task_id, PENDING.request_body(req),
-                     board=sc["board"], author="oc-hitl")
-            asked = req["request_id"]
-            reason = reason or ("hitl:%s:%s" % (req["kind"], req["question"][:180]))
-        r = await io(K.signal, task_id, run_id, sig, result=result, summary=summary,
-                     reason=reason, board=sc["board"])
-        LEASE.release(sc["board"], task_id)   # F2:终态即时释放租约(TTL 只是兜底)
-        if asked and isinstance(r, dict):
-            r = dict(r)
-            r["pending_request_id"] = asked
-        return r
+        import report_work
+        return await report_work.signal(
+            io, scope_visible, task_id, run_id, sig, result=result, summary=summary,
+            reason=reason, question=question, options=options, kind=kind, source=source,
+            request_id=request_id, resume=resume, tool_call=tool_call,
+            project=project, board=board, ctx=ctx)
 
     @mcp.tool()
     async def work_pending(project: str | None = None, board: str | None = None,
@@ -611,15 +592,8 @@ def register(mcp, *, io, persona=None):
         crosses≥role/project→work_report kind='discovery' 带 suggest_role/target_project(供 Hermes 路由);
         done/fail/blocked=自陈事件。run_id 传 work_next 拿到的值(run-scoped, ADR 0010)。
         **内环永不改 board 结构**——只投事件。kind ∈ {status,done,fail,blocked,discovery}。"""
-        sc, err = await scope_visible(io, ctx, project, board, "work_report")
-        if err:
-            return err
-        payload = {}
-        if need:
-            payload["need"] = need
-        if body:
-            payload["body"] = body
-        idem = f"{card}:discovery:{(need or '')[:80]}" if kind == "discovery" else None
-        return await io(K.emit_event, card, kind, payload=payload, by=by, crosses=crosses,
-                        suggest_role=suggest_role, target_project=target_project,
-                        idempotency_key=idem, run_id=run_id, board=sc["board"])
+        import report_work
+        return await report_work.report(
+            io, scope_visible, card, kind, need=need, crosses=crosses,
+            suggest_role=suggest_role, target_project=target_project, body=body,
+            by=by, run_id=run_id, project=project, board=board, ctx=ctx)
