@@ -35,7 +35,7 @@ Project
 
 | 对象 | 回答 | authority | 不是什么 |
 |---|---|---|---|
-| WorkItem | 这次完整改变是什么、整体怎么算过 | WorkItem manifest + `docs/work/<wi>/` | 不是一张 Card，不分配给唯一 Agent |
+| WorkItem | 这次完整改变是什么、整体怎么算过 | WorkItem manifest（`oc.db`）+ 中心 Memory 单元 | 不是一张 Card，不分配给唯一 Agent |
 | Task/Card | 一个 Role 可独立执行和交接的工作 | Hermes `tasks` | 不是 WorkItem，不另存 Brain Task |
 | Task DAG | 哪些 Task 并行、依赖、解锁 | Hermes `task_links` | 不在 `tasks.md` 或 Workflow runtime 复制 |
 | Run | 某 Task 的一次 claim/执行/结果 | Hermes `task_runs` | 不是 Task，也不是 WorkItem |
@@ -61,7 +61,7 @@ WorkItem:发布 Context Reader
 | 层 | 位置 | 内容 |
 |---|---|---|
 | 业务索引/运行绑定 | `$HERMES_HOME/oc.db`(`workitem` 表;ADR 0097 起真相源,`.../workitems/<id>.yaml` 降级为写时导出的备份格式) | 身份、业务状态、执行约束、Context/Artifact/root Card refs |
-| Context/产出正文 | `<project>/docs/work/<id>-<slug>/` | spec、plan、acceptance、角色输出、reports、artifact-index |
+| Context/产出正文 | **中心 Memory 空间** `<center>/memory/<project>/<wi_id>-<slug>/`（ADR 0098） | spec、plan、acceptance、角色输出、reports、artifact-index |
 
 索引不复制正文，项目目录不保存 Task 状态。二者通过 `workitem://` 与 `repo://` 稳定引用连接。
 存储机制详见 [`docs/design/runtime-storage-plane.md`](runtime-storage-plane.md)，决策见
@@ -97,26 +97,27 @@ manifest 带 `planner_ref`，记录**这件活的执行图是哪个规划器拆�
 （原生 aux LLM 与 CC/Opus，见 [`execution-model.md`](execution-model.md) §规划者可插拔），
 没有它就分不出哪张图是谁拆的。
 
-### 2.4b 共享 Context 的地址与位置（ADR 0096）
+### 2.4b 共享 Context 的地址（ADR 0096 身份那半 · ADR 0098 位置那半退役）
 
-`context.root_ref` 现在是 **`work://<project>/<wi_id>-<slug>`**，指向**手侧**
-`~/.oc/work/<user>/<project>/…`，不再在项目 repo 里。存量 `repo://` 仍合法，106 件一件不迁。
+`context.root_ref` 是 **`work://<project>/<wi_id>-<slug>`**，指向**中心 Memory 空间**
+`<center>/memory/<project>/<unit>/`。存量 `repo://` 仍合法。
 
-**ref 是身份，位置是状态** —— 这条是本节承重的一句：
+**ref 是身份 —— 这条保留**：机器与手一律不进 ref。一个单元的地址不该因为它换了地方而失效。
 
-| 装什么 | 字段 | 会变吗 |
-|---|---|---|
-| 身份 | `context.root_ref` | ❌ 恒定 |
-| 产地 | `context.origin_hand_ref` | ❌ 建时定 |
-| 谁本地有 | `context.locations[]`（**复数**） | ✅ |
-| 推没推 / 钉在哪版 | `context.shared_at` + `context.shared_revision`（schema 强制成对） | ✅ |
+**位置不再是状态 —— 这条已退役（[ADR 0098](../adr/0098-memory-centralization-position-is-a-constant.md)）**：
 
-机器**不与 hand 一起存第二份** —— `hand://` 查 `infra/core/hands.yaml` 得出 `machine://`。
-**机器不进 ref**：一个单元从「只在本地」变成「已推送」是最常发生的状态迁移，
-地址里编了机器，这次迁移就会让所有引用失效。
+| 曾经的字段 | 现状 |
+|---|---|
+| `context.origin_hand_ref` · `locations[]` · `shared_at` · `shared_revision` | ❌ **schema 里已删除** |
+| 派生读 `sharing_required()` · `staleness()` | ❌ **方法已删除**，`view()` 不再出这两个键 |
 
-派生读：`sharing_required()`（要不要推，从 `execution_policy` × `hands.yaml` 算）与
-`staleness()`（推过的那份过没过期）。两者都进 `view()`，都不存储。
+理由一句话：那套复杂度存在的唯一理由是**位置是变量**；Memory 中心化之后只有一个位置，
+它是**常量**。手侧只有可丢弃 cache（`~/.oc/cache`），不是真相。
+
+顺带解掉一处错名：`execution_policy` 此前兼职跨机判据，给一件活多加一只备选手会**静默**
+把「一个字节都不出本地」翻成「必须推总线」。现在它只管路由。
+
+完整设计见 [`memory-plane.md`](memory-plane.md)。
 
 ### 2.5 `ask` 与 `ledger`：编译列的两个落点（ADR 0095）
 
@@ -235,8 +236,9 @@ Role/Hand 和异常摘要。Hermes WebUI 展示和操作 Card、DAG、Run、reas
 - WorkItem 只存 root Card ref，不回写成员 Task/Role/Hand 列表。
 - Context 最小持久粒度是 WorkItem；Card body 是执行快照。
 - 人的原话（`ask.verbatim`）永不参与控制，只作为文本进定界块。
-- `context.root_ref` 是身份、恒定；机器/手一律不进 ref，位置由 `locations`/`shared_at` 承载。
-- `shared_at` 与 `shared_revision` 必须成对 —— 缺后者，跨机陈旧就算不出来且不会报错。
+- `context.root_ref` 是身份、恒定；机器/手一律不进 ref。
+- **位置是常量不是状态**（ADR 0098）—— `locations`/`shared_at`/`shared_revision` 已删除；
+  任何"这份在哪台机上"的字段都不该复活。
 - 台账只追加、必须锚定；`ledger` 不进业务 patch 面。
 - Workflow 只生成 Hermes DAG，不持运行状态。
 - 跨 Role、跨 Engine、跨 A2A 是三根正交轴。

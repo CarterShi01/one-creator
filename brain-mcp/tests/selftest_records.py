@@ -98,6 +98,54 @@ def main():
         corrupt = True
     check("损坏行让返回页失败而非静默丢证据", corrupt)
 
+    # ── 归属:跨用户泄漏(storage-convergence M4)────────────────────────────
+    #
+    # ★ 必须是**行为断言**:改造前 `records_api` 的闸是 `is_orchestrator()`(0091 后恒真)、
+    #   `record` 表没有 owner 列、快照也不裁 —— 四层都没有,而**每一层都以为别人在裁**。
+    #   只读代码是看不出来的,只有喂两个人的数据进去才看得出来。
+    import principal_ctx as P
+
+    def as_(who, fn, *a, **kw):
+        token = P.set_current(who) if hasattr(P, "set_current") else None
+        try:
+            return fn(*a, **kw)
+        finally:
+            if token is not None and hasattr(P, "reset"):
+                P.reset(token)
+
+    os.environ["OC_RECORDS_DB"] = os.path.join(root, "scoped.db")
+    S.reset_init_cache()
+    as_("alice", R.append, "a-1", "change", "2026-08-07T10:00:00+08:00", "cockpit",
+        ["goal://alice-only"], "applied", ["intent://a-1"])
+    as_("bob", R.append, "b-1", "change", "2026-08-07T10:01:00+08:00", "cockpit",
+        ["goal://bob-only"], "applied", ["intent://b-1"])
+
+    alice_ids = {r["receipt_id"] for r in as_("alice", R.list_)["records"]}
+    bob_ids = {r["receipt_id"] for r in as_("bob", R.list_)["records"]}
+    anon_ids = {r["receipt_id"] for r in R.list_()["records"]}
+    check("★ alice 看得到自己的", "a-1" in alice_ids)
+    check("★ alice 看不到 bob 的(此前四层都不裁 = 全库直通)", "b-1" not in alice_ids)
+    check("★ bob 看不到 alice 的", "a-1" not in bob_ids)
+    check("★ 匿名看不到任何有主的", not (anon_ids & {"a-1", "b-1"}))
+    check("count 也按可见范围算(不泄漏别人的条数)",
+          as_("alice", R.list_)["count"] == len(alice_ids))
+
+    # 存量(owner='')对所有人可见 —— 刻意的:藏起来等于静默丢历史。
+    with S.connect_closing(os.environ["OC_RECORDS_DB"]) as conn:
+        with S.txn(conn):
+            conn.execute(
+                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, owner, doc)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                ("legacy-1", "2026-08-07T09:00:00+08:00", "change", "cockpit",
+                 "goal://legacy", "applied", "",
+                 json.dumps({"schema_version": 1, "receipt_id": "legacy-1", "type": "change",
+                             "timestamp": "2026-08-07T09:00:00+08:00", "actor": "cockpit",
+                             "target_refs": ["goal://legacy"], "outcome": "applied",
+                             "evidence_refs": ["intent://legacy"]}, ensure_ascii=False,
+                            separators=(",", ":"), sort_keys=True)))
+    check("未归属的存量对所有人可见(藏起来 = 静默丢历史)",
+          "legacy-1" in {r["receipt_id"] for r in as_("bob", R.list_)["records"]})
+
     passed = sum(checks)
     print(f"records selftest: {passed} 过 · {len(checks) - passed} 败")
     return 0 if passed == len(checks) else 1

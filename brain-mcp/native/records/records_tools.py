@@ -164,12 +164,28 @@ def _decode_row(row):
     return record
 
 
+def _caller():
+    """本次调用的 principal。**取不到就是匿名(`""`),不兜底成创始人。**
+
+    CLAUDE.md 硬规则:「认不出身份 = 匿名,不是创始人。任何『兜底成 founder』的默认都是灾难。」
+    """
+    try:
+        import principal_ctx
+        return str(principal_ctx.current_or("") or "")
+    except Exception:  # noqa: BLE001 —— 裸 host / 未挂 tenancy
+        return ""
+
+
 def append(receipt_id, type, timestamp, actor, target_refs, outcome,
            evidence_refs, memory_ref=None):
     """Idempotently append one metadata-only receipt.
 
     Reusing an id with identical data is a no-op. Reusing it with different data
     is rejected so retries cannot silently rewrite history.
+
+    ★ storage-convergence M4:落 `owner` 列(**由调用者身份决定,不是入参**)。
+      `actor` 与 `owner` 不是一回事:前者是"谁干的"(可能是 `agent://cto`),
+      后者是"这条归谁"(必是一个 principal)。合并会让"agent 替 A 干活"的回执无主。
     """
     record = _record(receipt_id, type, timestamp, actor, target_refs, outcome,
                      evidence_refs, memory_ref)
@@ -186,19 +202,29 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
                 return {"ok": True, "deduped": True, "record": current,
                         "ref": f"records://{record['receipt_id']}"}
             conn.execute(
-                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, doc)"
-                " VALUES (?,?,?,?,?,?,?)",
+                "INSERT INTO record(id, at, kind, actor, target_ref, outcome, owner, doc)"
+                " VALUES (?,?,?,?,?,?,?,?)",
                 (record["receipt_id"], record["timestamp"], record["type"], record["actor"],
-                 targets[0] if targets else None, record["outcome"], encoded))
+                 targets[0] if targets else None, record["outcome"], _caller(), encoded))
     return {"ok": True, "deduped": False, "record": record,
             "ref": f"records://{record['receipt_id']}"}
 
 
 def list_(limit=200):
-    """Return newest receipts first.
+    """Return newest receipts first, **scoped to the caller**.
 
-    ⚠️ 只校验**返回的这一页**,不再是整本账;见模块 docstring。`count` 仍是**全量**
-    (一条 `SELECT count(*)`,不因为分页而失真)。
+    ⚠️ 只校验**返回的这一页**,不再是整本账;见模块 docstring。
+    `count` 是**该 principal 可见范围内**的全量(不因分页失真,也不泄漏别人的条数)。
+
+    ## 归属(storage-convergence M4)
+
+    此前本函数**不过滤**,而 `records_api` 的闸是 `is_orchestrator()`(ADR 0091 后恒真)
+    —— 四层都没有归属,任何已认证用户能读到全部用户的回执。现在按 `owner` 收窄:
+
+      · 有身份 → 只出自己的 **+ 未归属的存量**(`owner=''`)。
+        存量不隐藏是刻意的:迁移前的行本来就没有主,把它们藏起来等于**静默丢历史**,
+        而"多看到一条自己参与过的旧回执"远不如"审计账本突然少了一半"危险。
+      · **匿名(取不到 principal)→ 只出未归属的**,绝不出任何有主的行。
     """
     try:
         maximum = int(limit)
@@ -206,8 +232,13 @@ def list_(limit=200):
         raise Rejected("limit must be an integer") from exc
     if maximum < 1 or maximum > 500:
         raise Rejected("limit must be between 1 and 500")
+    who = _caller()
+    where = "WHERE owner = '' OR owner = ?" if who else "WHERE owner = ''"
+    params = (who,) if who else ()
     with _conn() as conn:
         rows = conn.execute(
-            "SELECT id, doc FROM record ORDER BY seq DESC LIMIT ?", (maximum,)).fetchall()
-        total = int(conn.execute("SELECT count(*) FROM record").fetchone()[0])
+            "SELECT id, doc FROM record %s ORDER BY seq DESC LIMIT ?" % where,
+            params + (maximum,)).fetchall()
+        total = int(conn.execute(
+            "SELECT count(*) FROM record %s" % where, params).fetchone()[0])
     return {"records": [_decode_row(row) for row in rows], "count": total}

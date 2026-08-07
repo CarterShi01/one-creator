@@ -6,7 +6,7 @@
 **CLIProxyAPI**(推理 router)+ **开源的手**(Claude Code 等)+ **联邦记忆**(`hermes-home` 原生 home,
 git 备份到 oc-brain-bus)缝起来。工作原则见 `CLAUDE.md`。
 
-> 设计现状看 `docs/design/`:[命令面](docs/design/command-surface.md) · [/ask](docs/design/ask-command.md) · [/result](docs/design/result-command.md) · [存储拓扑](docs/design/repo-topology.md) · [过程文件跨机同步](docs/design/work-context-sync.md)
+> 设计现状看 `docs/design/`:[命令面](docs/design/command-surface.md) · [/ask](docs/design/ask-command.md) · [/result](docs/design/result-command.md) · [存储拓扑](docs/design/repo-topology.md) · [存储面](docs/design/storage-plane.md) · [Memory 面](docs/design/memory-plane.md)
 >
 > 操作手册都在 `docs/`:[升级跟进上游](docs/upgrading.md) · [远程访问](docs/remote-access.md) ·
 > [接 Claude Code](docs/claude-code.md) · [接订阅省钱](docs/subscription.md) · [CC 踩坑](docs/hermes-claude-code-pitfalls.md) · [并行 Agent 并发](docs/parallel-agents-concurrency.md) · [角色团队架构(调研)](docs/research/role-team.md) · [角色团队落地手册](docs/role-team-setup.md) · [超级个体工作流手册](docs/workflow-playbook.md) · [方法论与角色能力管理](docs/research/pattern-management.md) · [正交层+编排+自动化(心智模型)](docs/orthogonal-layers-and-orchestration.md) · [嵌套:subagent vs profile](docs/nesting-subagent-vs-profile.md) · [角色能力与决策记录(落地约定)](docs/role-capability-and-decision-records.md) · [远程手桥:大脑驱动远程机(计划·已推迟)](docs/remote-hand-bridge.md)

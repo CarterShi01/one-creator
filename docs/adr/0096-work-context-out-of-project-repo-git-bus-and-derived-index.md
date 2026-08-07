@@ -7,7 +7,7 @@ deciders: [founder, architect]
 tags: [architecture, context, workitem, distribution, cross-machine, storage, index]
 decision: "把 WorkItem 的**过程文件**从项目 repo 的 `docs/work/` 迁到**手侧** `~/.oc/work/<user>/<project>/<wi_id>-<slug>/`,并按下面六条落地。① **新 scheme `work://<project>/<wi_id>-<slug>`**(MCP custom URI scheme,context-plane §5 明确允许);`context.root_ref` 同时接受 `work://` 与存量 `repo://`,106 件存量零迁移。② **ref 是身份,位置是状态**:机器/手标识**不进 ref**(推送会改变位置但绝不能改变身份),改由 `context.origin_hand_ref`(产地)+ `context.locations[]`(**复数** —— 哪些手本地有)+ `context.shared_at`(推没推)承载;`machine://` 由 `hand://` 查 `infra/core/hands.yaml` 推导,不重复存。③ **git 就是总线,不是核心机中转**:没有任何机器伸手去另一台机器取东西,大家只跟 remote 说话;核心机降为『又一个 clone』,与其他手平级。总线复用已退役的 `oc-cockpit-bus`,改名 `oc-work-bus`。④ **推送判据是算出来的,不是判断题**:`execution_policy` 涉及的 hand 跨 >1 个 `machine_ref` ⟺ 必须推;不跨机则**一个字节都不出本地**。⑤ **同步粒度是 unit,不是文件** —— 只推 report 会让接收方拿到一份引用着自己读不到的 spec 的报告。⑥ **索引派生、不维护**:`oc-work-bus/index.yaml` 由 bus 里实际存在的 unit 生成,每条**钉住推送当时的 `workitem_revision`**;`--check` 同时守生成漂移与**陈旧**(index 的 revision < manifest 现值 = 那份上下文过期了)。"
 why: "① 归属自相矛盾:CLAUDE.md 用户维度那条判据把 WorkItem 明确点名为**运行期、归人**(『声明期的不分区,运行期的归人』),而 WorkItem manifest 已经按用户切(`hermes-home/users/<user>/`)、它的**正文却躺在不按用户切的项目 repo 里**。同一件活元数据切、正文不切,多用户一开就是串台。② 不锁死:`docs/work/wi_<32hex>-slug/` 的**文件名本身就是 OC 的 id**,把它焊进项目 repo = 项目 repo 依赖 OC 存在;而 `docs/design`/`docs/adr` 是通用格式,换掉 OC 照样能读。③ 生命周期不匹配:tier-1 单期产物关单即退役,context-plane 明写『`docs/work/` 空是设计稳态』——一个设计上就该空的目录不该常驻项目 repo 并进每个 PR 的 diff。④ 现在是最便宜的时刻:`docs/work/` 当前**只有一个 README**,迁移成本为零;每积一件活成本就涨一点。⑤ 为什么不放 `hermes-home`/`one-creator-notebook`:那个仓装着 `memories/`(77 份:用户画像、跨项目约定)与所有项目记忆,当总线就意味着**每台手机器都要 clone 它**,包括 `windows-vps` 那台暴露执行机 —— 而它之所以对 `one-creator` 只读,正是为了『被攻陷也炸不了』。最广的分发面与最敏感的内容不能同仓。另外 hermes-home 的 git 是**单向自动备份**,把高频小写的中转混进去会让备份历史被噪音淹没。⑥ 为什么机器标识不能进 ref:一个 unit 从『只在本地』变成『已推送』是最常发生的状态迁移,若地址里编了机器,这次迁移会让所有引用失效。git-annex 解同一问题的教训是『whereis 是复数 + 内容可验 + 有 fsck』,不是『记一个机器加路径』。⑦ 为什么索引必须钉 revision:跨机最危险的失败不是『找不到』,是**找到了但是旧的** —— 手 B 拉到手 A 在 manifest 第 5 版时推的 spec,而 manifest 已经到第 9 版(判据改过了),B 照着旧 spec 干完一整轮,而**没有任何东西会报错**。这正是 verification-plane §1 那类『不产生任何信号的失效』,只能被结构消灭。"
-design_refs: ["work-context-sync", "repo-topology", "context-plane", "workitem-execution", "cross-domain-data-plane"]
+design_refs: ["memory-plane", "storage-plane", "repo-topology", "context-plane", "workitem-execution", "cross-domain-data-plane"]
 project: "one-creator"
 superseded_by: null
 depends_on: ["0081", "0085", "0086", "0095"]
@@ -15,7 +15,22 @@ related_to: ["0004", "0049", "0062", "0063", "0064", "0069", "0072", "0078", "00
 kanban: ""
 ---
 
+
 # 0096. 过程文件迁出项目 repo:`work://` · git 即总线 · 索引派生
+
+> ⚠️ **追记(2026-08-07,ADR 0098):本篇的【跨机那半】已退役,【身份那半】仍成立。**
+>
+> | 半 | 状态 |
+> |---|---|
+> | **身份**:`work://` 是身份且恒定;机器与手一律不进 ref | ✅ **仍然成立**,0098 显式保留 |
+> | **位置是状态**:`locations[]` · `shared_at`/`shared_revision` · `origin_hand_ref` · `sharing_required()` · `staleness()` · `index.yaml`/`.gitignore` · `oc-work-bus` | ❌ **全部删除** |
+>
+> 理由一句话:**Memory 中心化之后位置是常量**,而上面那套存在的唯一理由是"位置是变量"。
+> 故 frontmatter **不标 `status: superseded`** —— 整篇作废与半篇退役不是一回事,
+> 标死会让仍然成立的那半也一起失效。
+>
+> `design_refs` 里的 `work-context-sync` 已换成 `memory-plane`/`storage-plane`:
+> 那一章随本次退役删除(历史在 git),现状真相源换了地方。**改的是指针,不是决策。**
 
 > **一句话(Y-statement)**:在「WorkItem 正文躺在项目 repo,而它按自己的规矩是运行期、该归人;
 > 且跨机手协作没有数据面」的 context 下,面对「过程文件该住哪、跨机怎么找准上下文」,

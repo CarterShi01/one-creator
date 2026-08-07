@@ -100,6 +100,17 @@ def validate(it):
             for x in g:
                 if not SLUG_RE.match(str(x)):
                     raise Rejected(f"project 的 goals 含非法 slug:{str(x)[:40]!r}")
+        # ★ storage-convergence M4:`members` 从零承重变成**可见性的唯一声明源**
+        #   (中心 Memory 空间按它判读写,见 docs/design/memory-plane.md §3)。
+        #   此前它有 schema、有消费者(`workitem_dispatch.visible`),却**没有任何写路径**
+        #   —— `project_upsert` 连参数都没有,5 个项目 0 个写。声明了却写不进去 = 死字段。
+        m = it.get("members")
+        if m is not None:
+            if not isinstance(m, (list, tuple)):
+                raise Rejected("project 的 members 必须是数组(谁能看这个项目)")
+            for x in m:
+                if not SLUG_RE.match(str(x)):
+                    raise Rejected(f"project 的 members 含非法用户 id:{str(x)[:40]!r}")
 
     # team(ADR 0071):公网**直接改**团队声明(推翻 0064「只收推荐」)。
     # scope 区分两个声明源:resource → team/core/resources.yaml · role → roster.yaml。
@@ -171,6 +182,11 @@ def validate(it):
         # 服务哪些目标(多对多,ADR 0073)。**新建项目必填** —— 由 apply 侧对账 active 闭集,
         # 因为闭集在 goal/core/goals.yaml 里,本模块刻意不读别的声明源(职责是形校验)。
         out["goals"] = [_s(x, 32) for x in it["goals"]][:10]
+    if target == "project" and it.get("members") is not None:
+        # 可见性名单。**空数组与缺席不是一回事**:缺席 = 未分区(所有人可见,0091 §2
+        # 「声明期的留白不是拒绝」);空数组 = 显式分区给零个人 = 谁都看不见。
+        # 两者都合法,由 apply 侧原样落盘,不在这里替人做决定。
+        out["members"] = [_s(x, 32) for x in it["members"]][:64]
     return out
 
 

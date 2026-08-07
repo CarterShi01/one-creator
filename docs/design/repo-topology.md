@@ -2,7 +2,7 @@
 doc: design
 title: "存储拓扑 — 四个 git 仓 + 一处无备份的运行态 · 五种关系 · 分仓判据是分发面 × 敏感度"
 status: current
-summary: "OC 的存储面共五处:四个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库 · oc-work-bus 过程文件总线)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』"
+summary: "OC 的存储面共四处:三个 git 仓(one-creator 本体 · oc-brain-bus 大脑之家备份 · oc-notebook-bus 个人知识库;oc-work-bus 已随 ADR 0098 退役)+ 一处【完全无备份】的脑侧运行态(kanban 129 个板库 1231 张卡、state.db、sessions);oc-cockpit 是 cockpit/ 的 subtree 投影不是独立真相源;分仓唯一判据是『最广的分发面与最敏感的内容不能同仓』"
 canon: repo-topology
 adrs: ["0096", "0072", "0082", "0049"]
 last_reconciled: "2026-08-06"
@@ -12,7 +12,7 @@ last_reconciled: "2026-08-06"
 
 > **本章 = 「OC 的数据存在哪几处、各装什么、谁能 clone、坏了怎么恢复」的单一真相源。**
 > 每个仓内部怎么组织,看它自己的章节:`brain-home.md`(hermes-home)·
-> `cockpit-layout.md`(cockpit)· `work-context-sync.md`(work 总线)。
+> `cockpit-layout.md`(cockpit)。
 
 ## 0. 一句话
 
@@ -33,7 +33,7 @@ last_reconciled: "2026-08-06"
 | **`one-creator`** | **本体** | 本仓 | 声明层(`team/` `project/` `goal/` `infra/` `context/` `workitem/`)· 代码 · `docs/{design,adr,product,research}` | 所有开发机;`windows-vps` **只读** |
 | **`oc-brain-bus`** | **备份**(单向上行) | `hermes-home/`(本仓 gitignored,自带 git) | `memories/` · `profiles/*/SOUL.md` · `cron/` · **WorkItem manifest** | **只有核心机** |
 | **`oc-notebook-bus`** | **双向同步** | `notebook/`(本仓 gitignored,自带 git) | 个人知识库(纯 md) | 核心机 + Mac(Obsidian) |
-| **`oc-work-bus`** | **总线**(多方读写) | 各机 work 根 | WorkItem 过程文件 + 派生索引 | **每台手机器**,含暴露的 `windows-vps` |
+| ~~`oc-work-bus`~~ | ⛔ **已退役(ADR 0098)** | — | 过程文件已并入中心 Memory 空间,随 `oc-brain-bus` 备份 | — |
 
 > **`oc-cockpit` 不在此表** —— 它是 `cockpit/` 的 **subtree split 投影**(§2.1),
 > 派生物、不是独立真相源,丢了重跑 `tools/publish-cockpit.sh` 即可。
@@ -114,9 +114,14 @@ last_reconciled: "2026-08-06"
 
 人在 Mac 用 Obsidian 写、核心机上手也读写,两边都推。冲突靠"一人一库"回避,不是靠机制。
 
-### 2.4 总线(`oc-work-bus`)—— 多方读写,唯一一个
+### 2.4 总线(`oc-work-bus`)—— ⛔ 已退役(ADR 0098)
 
-机制见 [`work-context-sync.md`](work-context-sync.md)。这里只记它在拓扑上的位置:
+> Memory 中心化之后位置是常量,"多方读写的过程文件总线"这个角色不再存在。
+> 过程文件现在住中心 Memory 空间,随 `oc-brain-bus` 一起备份。以下保留决策语境。
+
+#### (历史)多方读写,唯一一个
+
+机制见 [`memory-plane.md`](memory-plane.md)(⛔ 本节所述总线已随 ADR 0098 退役)。这里只记历史位置:
 **它是唯一一个被"每台机器"clone、且"每台机器"都能写的仓**,所以它的安全约束最严(§4)。
 
 ### 2.5 无备份(脑侧运行态)—— 它没有"关系",因为它不出这台机

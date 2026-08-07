@@ -169,7 +169,13 @@ Hermes 的原话说明这是设计选择而非能力不足:
 > 大脑对项目 repo **只读**(`/workspace:ro`,见 `workitem_service.context_state` 的注释),
 > 落文件就得由手侧另跑一次物化,且立刻产生两份可漂移的真相。**落 store = 一份。**
 >
-> **2026-08-06 再修订(ADR 0096):过程文件整体迁出项目 repo。** 判据变了 ——
+> **2026-08-07 再修订(ADR 0098):落点改中心 Memory 空间。**
+> 下面这段 0096 的描述里,**`work://` 作为身份**仍然成立;但落点从"手侧
+> `~/.oc/work/<user>/…`"改成**中心** `<center>/memory/<project>/<unit>/`,
+> 且 `oc-work-bus`、`locations`、`shared_at`/`shared_revision`、"跨机才推"那套
+> **整体退役** —— 位置是常量,不是状态。现状见 [`memory-plane.md`](memory-plane.md)。
+>
+> **2026-08-06 原修订(ADR 0096):过程文件整体迁出项目 repo。** 判据变了 ——
 > `spec`/`plan`/`acceptance` 装的是**这件活自身的基本定义**(要做什么/怎么做/什么算做完),
 > 建 WorkItem 那一刻已是已知信息,**不是溢出**;真正由溢出驱动的只有 `reports/`。
 > 落点改为手侧 `~/.oc/work/<user>/<project>/<wi_id>-<slug>/`,寻址用新 scheme

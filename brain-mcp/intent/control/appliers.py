@@ -219,6 +219,13 @@ def _apply_project(it):
         data["exposure"] = exposure
         if goals:
             data["goals"] = goals
+        # ★ M4:可见性名单。**`is not None` 而不是真值判断** —— 空数组是「显式分区给零个人」,
+        #   与「没声明」(未分区、所有人可见)是两件事,用真值判断会把前者静默变成后者。
+        members = it.get("members")
+        if members is None:
+            members = old.get("members")
+        if members is not None:
+            data["members"] = list(members)
         data["description"] = it["content"]
 
         header = (

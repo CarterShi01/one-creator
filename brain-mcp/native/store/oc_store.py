@@ -32,7 +32,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 DB_FILENAME = "oc.db"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # 路径 → 已建表。与上游 `kanban_db._INITIALIZED_PATHS` 同款:建表是幂等的,
 # 但每次连接都跑一遍 `executescript` 要 ~6 ms,而它只在进程首次碰这个库时有意义。
@@ -68,6 +68,14 @@ CREATE INDEX IF NOT EXISTS ix_wi_owner       ON workitem(owner);
 CREATE INDEX IF NOT EXISTS ix_wi_board       ON workitem(board_ref);
 CREATE INDEX IF NOT EXISTS ix_wi_updated     ON workitem(updated_at DESC);
 
+-- ★ `owner` 列是 storage-convergence M4 补的。此前 `record` 是**唯一没有 owner 列**的
+--   运行期表(`workitem` 有、`session` 有),而 `records_api` 又零归属闸、快照也不裁 ——
+--   四层都没有,于是任何已认证用户 `record_list` 能拿到全部用户的回执,
+--   含 `actor: principal://<别人>` 与 `target_refs: workitem://<别人的项目>/<id>`
+--   (= 别人 WorkItem 的存在性与 id)。这直接违反 ADR 0091 §2「运行期恒有唯一 owner」。
+--
+-- ⚠️ 默认 `''` = **未归属**,不是"属于创始人"(同 `ownership.owner_of` 纪律)。
+--   存量行升级后都是 `''`;`list_(principal=…)` 对它们的处置见 `records_tools`。
 CREATE TABLE IF NOT EXISTS record (
   seq        INTEGER PRIMARY KEY AUTOINCREMENT,
   id         TEXT NOT NULL UNIQUE,
@@ -76,9 +84,11 @@ CREATE TABLE IF NOT EXISTS record (
   actor      TEXT,
   target_ref TEXT,
   outcome    TEXT,
+  owner      TEXT NOT NULL DEFAULT '',
   doc        TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS ix_rec_at ON record(at DESC);
+CREATE INDEX IF NOT EXISTS ix_rec_at    ON record(at DESC);
+CREATE INDEX IF NOT EXISTS ix_rec_owner ON record(owner, seq DESC);
 
 -- ⚠️ acquired_at/expires_at 是 **REAL**(epoch 秒),不是 TEXT —— 与旧 JSON 实现的
 --    `{"ts": time.time(), ...}` 同一个类型。曾经错声明成 TEXT,SQLite 的列类型亲和性
@@ -238,6 +248,13 @@ def migrate(conn):
             "oc.db schema 版本 %d 高于本代码支持的 %d —— 是不是回滚了代码但没回滚库?"
             % (current, SCHEMA_VERSION))
     conn.executescript(SCHEMA_SQL)
+    # v1 → v2:给存量 `record` 表补 `owner` 列(建表语句只对新库生效)。
+    # `ALTER TABLE ADD COLUMN` 在 SQLite 里是 O(1) 元数据操作,不重写表。
+    if current < 2:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(record)")}
+        if "owner" not in columns:
+            conn.execute("ALTER TABLE record ADD COLUMN owner TEXT NOT NULL DEFAULT ''")
+        conn.execute("CREATE INDEX IF NOT EXISTS ix_rec_owner ON record(owner, seq DESC)")
     if current < SCHEMA_VERSION:
         conn.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
     conn.commit()

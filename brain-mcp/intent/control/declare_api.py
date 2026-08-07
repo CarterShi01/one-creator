@@ -40,7 +40,7 @@ def _appliers():
 
 
 def project_upsert(slug, description, title=None, category=None, division=None,
-                   area=None, goals=None, intent_id=None):
+                   area=None, goals=None, members=None, intent_id=None):
     """建/改一个项目声明 → `project/core/<slug>.yaml`(ADR 0069 声明层,在 git 里)。
 
     幂等 upsert。**exposure 不可由本工具设** —— 它是数据 scope 的单向门,只能创始人在私域改
@@ -49,12 +49,17 @@ def project_upsert(slug, description, title=None, category=None, division=None,
     `area` = 归属领域(**单值,新建必填**,ADR 0076)—— 每个项目必须归属一个 active 领域,
     无主项目 = 注意力黑洞(不变式 9)。改已有项目时不给则保留原值。
     `goals` = 服务哪些目标(**多对多、可选、可跨领域**)—— 维护型项目只挂 area 不挂 goals。
+
+    `members` = **谁能看这个项目**(可见性,不是所有权)。storage-convergence M4 起它是
+    中心 Memory 空间可见性的**唯一声明源**;此前它有 schema、有消费者,却没有写路径
+    (本函数连参数都没有)—— 声明了却写不进去 = 死字段。
+    **不给 = 保留原值;显式给空数组 = 分区给零个人**(与「没声明」不是一回事)。
     """
     A, I = _appliers()
     it = I.validate({
         "id": intent_id or "mcp-project", "target": "project", "op": "upsert",
         "slug": slug, "title": title, "category": category, "division": division,
-        "area": area, "goals": goals, "content": description,
+        "area": area, "goals": goals, "members": members, "content": description,
     })
     return A._apply_project(it)
 
@@ -120,11 +125,14 @@ def register(mcp, *, io, persona=None):
     async def project_upsert_tool(slug: str, description: str, title: str | None = None,
                                   category: str | None = None, division: str | None = None,
                                   area: str | None = None, goals: list[str] | None = None,
+                                  members: list[str] | None = None,
                                   ctx: Context | None = None) -> dict:
         """建/改项目声明(project/core/<slug>.yaml)。exposure 不可由此设(单向门,私域改)。
         area = 归属领域(单值,**新建必填**),无主项目 = 注意力黑洞(ADR 0076);
-        goals = 服务哪些目标(多对多可选,可跨领域)。"""
-        return await io(project_upsert, slug, description, title, category, division, area, goals)
+        goals = 服务哪些目标(多对多可选,可跨领域);
+        members = 谁能看这个项目(可见性,中心 Memory 空间据此判读写;不给=保留原值)。"""
+        return await io(project_upsert, slug, description, title, category, division,
+                        area, goals, members)
 
     async def team_upsert_tool(scope: str, name: str, body: str,
                                ctx: Context | None = None) -> dict:
