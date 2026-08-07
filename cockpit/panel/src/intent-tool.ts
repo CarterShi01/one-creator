@@ -1,4 +1,6 @@
 import type { Intent } from "../../contract/intent.js";
+import type { ApprovalArgs } from "./approval.js";
+import { withApproval } from "./approval.js";
 
 export interface IntentToolCall {
   tool: "memory_write" | "project_upsert" | "team_upsert" | "goal_upsert" | "area_upsert";
@@ -9,7 +11,7 @@ export interface IntentToolCall {
  * Intent wire contract → 既有 brain-mcp 工具签名。
  * 这里只翻译参数,不执行、不持久化;私域工具与 applier 仍是权威。
  */
-export function intentToolCall(intent: Intent): IntentToolCall {
+export function intentToolCall(intent: Intent, approval?: ApprovalArgs): IntentToolCall {
   switch (intent.target) {
     case "memory":
       return {
@@ -22,7 +24,7 @@ export function intentToolCall(intent: Intent): IntentToolCall {
         },
       };
     case "project":
-      return {
+      return withApproval({
         tool: "project_upsert",
         args: {
           slug: intent.slug,
@@ -33,14 +35,14 @@ export function intentToolCall(intent: Intent): IntentToolCall {
           area: intent.area,
           goals: intent.goals,
         },
-      };
+      }, approval);
     case "team":
-      return {
+      return withApproval({
         tool: "team_upsert",
         args: { scope: intent.scope, name: intent.slug, body: intent.content },
-      };
+      }, approval);
     case "goal":
-      return {
+      return withApproval({
         tool: "goal_upsert",
         args: {
           slug: intent.slug,
@@ -50,9 +52,9 @@ export function intentToolCall(intent: Intent): IntentToolCall {
           horizon: intent.horizon,
           success: intent.success,
         },
-      };
+      }, approval);
     case "area":
-      return {
+      return withApproval({
         tool: "area_upsert",
         args: {
           slug: intent.slug,
@@ -61,6 +63,6 @@ export function intentToolCall(intent: Intent): IntentToolCall {
           standard: intent.standard,
           objects: intent.objects,
         },
-      };
+      }, approval);
   }
 }

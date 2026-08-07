@@ -4,7 +4,7 @@
 def wire():
     import cron_runner
     import cron_tools
-    import declare
+    import declare_api
     import hermes_native
     import home
     import kanban_tools
@@ -41,7 +41,7 @@ def wire():
     workitem_dispatch.register_project_members(projects_registry.members_of)
     workitem_dispatch.register_role_executor(team_tools.role_executor)
     kanban_tools.register_role_executor(team_tools.role_executor)
-    team_drafts.register_team_upsert(declare.team_upsert)
+    team_drafts.register_team_upsert(declare_api.team_upsert)
     plan_tools.register_workitem_service_factory(workitem_service.WorkItemService)
     workitem_service.configure_ports(
         kanban_factory=lambda: kanban_tools,

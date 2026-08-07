@@ -18,6 +18,8 @@ import {
   type WorkItemException,
   type WorkItemProjection,
 } from "../../contract/work-item.js";
+import type { ApprovalArgs } from "./approval.js";
+import { withApproval } from "./approval.js";
 
 type Accepted<T> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -285,8 +287,11 @@ export function acceptWorkItemCreate(snapshot: CockpitSnapshot, raw: unknown): A
   } };
 }
 
-export function workItemToolCall(draft: WorkItemCreateRequest): { tool: "workitem_create"; args: Record<string, unknown> } {
-  return {
+export function workItemToolCall(
+  draft: WorkItemCreateRequest,
+  approval?: ApprovalArgs,
+): { tool: "workitem_create"; args: Record<string, unknown> } {
+  return withApproval({
     tool: "workitem_create",
     args: {
       request_id: draft.request_id,
@@ -299,7 +304,7 @@ export function workItemToolCall(draft: WorkItemCreateRequest): { tool: "workite
       labels: draft.labels,
       execution_policy: draft.execution_policy,
     },
-  };
+  }, approval);
 }
 
 export function workItemResult(raw: unknown): Accepted<WorkItemCreateResponse> {

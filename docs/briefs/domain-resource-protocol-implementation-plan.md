@@ -57,7 +57,11 @@ last_reconciled: "2026-08-08"
 - P5-f 已落地:声明写工具与 WorkItem 写工具接受可选
   `approval_ref`/`approval_choice`/`approval_source`,后续实际 mutation write 可引用已 resolved
   的 durable approval 记录。
-- 下一步是 P5-g:让 cockpit/command 层在“点头后调用写工具”时自动填充 durable approval ref。
+- P5-g 已落地:cockpit 的 intent/project/workitem/team-draft approve 写入口会在调用
+  explicit-human-confirmation mutation 时自动填充 `approval_ref`/`approval_choice`/`approval_source`;
+  team draft approve 也透传到最终 `team_upsert` writer。
+- 下一步是 P5-h:把 `/next` 等命令文档中“点头后写”的运行约定改成同一套 approval ref 术语,
+  并评估是否需要对非 panel 命令入口提供标准 helper。
 
 ### P1. Manifest 和校验门
 

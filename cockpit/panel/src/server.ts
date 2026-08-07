@@ -70,6 +70,7 @@ import { actionFlowsFor } from "./actions/registry.js";
 import { acceptCapture, captureToolCall } from "./actions/capture.js";
 import { notebookRef } from "../../contract/notebook.js";
 import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
+import { approvalArgs } from "./approval.js";
 
 /**
  * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
@@ -315,6 +316,10 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
+function intentApproval(intent: Intent) {
+  return approvalArgs(`records://${intent.id}`, "cockpit:intent");
+}
+
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
   if (intent.target === "team") {
     return callTool("team_draft_create", {
@@ -330,7 +335,7 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
       project: "one-creator",
     }, tunnelAs(principal));
   }
-  const call = intentToolCall(intent);
+  const call = intentToolCall(intent, intentApproval(intent));
   return callTool(call.tool, call.args, tunnelAs(principal));
 }
 
@@ -1107,7 +1112,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const snapshot = await loadCockpit(principal);
       const checked = acceptWorkItemCreate(snapshot, body);
       if (!checked.ok) return send(res, 400, { error: "invalid_work_item", detail: checked.reason });
-      const call = workItemToolCall(checked.value);
+      const call = workItemToolCall(
+        checked.value,
+        approvalArgs(`workitem-create://${checked.value.request_id}`, "cockpit:workitem"),
+      );
       const out = await callTool(call.tool, call.args, tunnelAs(principal));
       const parsed = workItemResult(out);
       if (!parsed.ok) return send(res, 422, { error: "rejected_by_brain", detail: parsed.reason });
@@ -1162,6 +1170,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         decision,
         decided_by: principal.id,
         note: body.note == null ? null : String(body.note).slice(0, 1000),
+        ...(decision === "approve"
+          ? approvalArgs(`team-draft://${draftId}#decision`, "cockpit:team-draft")
+          : {}),
       }, tunnelAs(principal), decision === "approve" ? 180_000 : undefined);
       invalidateSnapshot();
       return send(res, 200, { draft_id: draftId, decision, result });

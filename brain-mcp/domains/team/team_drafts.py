@@ -213,17 +213,23 @@ def create_draft(kind: str, title: str, reason: str, effect: str = "",
     return {"ok": True, "draft": _public(item), "ledger": _ledger_path()}
 
 
-def decide(draft_id: str, decision: str, decided_by: str = "founder", note: str | None = None) -> dict[str, Any]:
+def decide(draft_id: str, decision: str, decided_by: str = "founder", note: str | None = None,
+           approval_ref: str | None = None, approval_choice: str | None = None,
+           approval_source: str | None = None) -> dict[str, Any]:
     decision = (decision or "").strip().lower()
     if decision not in {"approve", "dismiss", "revise"}:
         return {"error": "decision 须是 approve | dismiss | revise"}
     if decision == "approve":
-        return apply_draft(draft_id, decided_by=decided_by, note=note)
+        return apply_draft(draft_id, decided_by=decided_by, note=note,
+                           approval_ref=approval_ref, approval_choice=approval_choice,
+                           approval_source=approval_source)
     status = "dismissed" if decision == "dismiss" else "revision_requested"
     return _mark_stored(draft_id, status, decided_by, note)
 
 
-def apply_draft(draft_id: str, decided_by: str = "founder", note: str | None = None) -> dict[str, Any]:
+def apply_draft(draft_id: str, decided_by: str = "founder", note: str | None = None,
+                approval_ref: str | None = None, approval_choice: str | None = None,
+                approval_source: str | None = None) -> dict[str, Any]:
     found = get_draft(draft_id)
     if "error" in found:
         return found
@@ -240,7 +246,7 @@ def apply_draft(draft_id: str, decided_by: str = "founder", note: str | None = N
     if draft.get("kind") == "skill_candidate":
         res = _apply_skill(draft)
     elif draft.get("target_scope") in _SCOPES:
-        res = _apply_team_entry(draft)
+        res = _apply_team_entry(draft, approval_ref, approval_choice, approval_source)
     else:
         res = {"error": f"不支持 apply 的 draft kind:{draft.get('kind')}"}
     if "error" in res:
@@ -347,12 +353,20 @@ def _apply_skill(draft: dict[str, Any]) -> dict[str, Any]:
     return _json_result(r)
 
 
-def _apply_team_entry(draft: dict[str, Any]) -> dict[str, Any]:
+def _apply_team_entry(draft: dict[str, Any], approval_ref: str | None = None,
+                      approval_choice: str | None = None,
+                      approval_source: str | None = None) -> dict[str, Any]:
     team_upsert = _PORTS.get("team_upsert")
     if team_upsert is None:
         return {"error": "team declaration writer 未注入"}
-    return team_upsert(draft["target_scope"], draft["name"], draft["body"],
-                       intent_id=f"team-draft:{draft['draft_id']}")
+    kwargs: dict[str, Any] = {"intent_id": f"team-draft:{draft['draft_id']}"}
+    if approval_ref or approval_choice or approval_source:
+        kwargs.update({
+            "approval_ref": approval_ref,
+            "approval_choice": approval_choice,
+            "approval_source": approval_source,
+        })
+    return team_upsert(draft["target_scope"], draft["name"], draft["body"], **kwargs)
 
 
 def _run_promote_legacy(role: str, skill: str) -> dict[str, Any]:
