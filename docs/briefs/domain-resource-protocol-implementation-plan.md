@@ -90,8 +90,11 @@ last_reconciled: "2026-08-08"
 - P5-p 已落地:旧测试里的 domain mutation 占位 approval ref 已迁到
   `records://approval:command:*` / `records://approval:cockpit:*`;运行时 Gateway/Kanban
   approval (`agent-run`、`work-respond:acp`) 保留原生 ref,并用注释钉明边界。
-- 下一步是 P5-q:复核是否需要在 `validate_domains.py` 中机检 command 文档必须调用
-  `approval_prepare`,而不只是出现 approval 三元组。
+- P5-q 已落地: `validate_domains.py` 不只检查 approval 三元组,还要求暴露
+  explicit-human-confirmation mutation 的 command 文档包含
+  `approval_prepare(source="command:/<command>"...)`,防止复制错 command source。
+- 下一步是 P5-r:把 command/cockpit approval receipt 规则接入更高层 semantic/handbook
+  说明,只做索引说明,不把正文或 payload 复制进 handbook。
 
 ### P1. Manifest 和校验门
 

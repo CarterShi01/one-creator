@@ -289,6 +289,11 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
                     errors.append("%s: command %s exposes explicit-human-confirmation mutation "
                                   "without approval context markers: %s"
                                   % (_rel(path), name, ",".join(sorted(guarded_tools))))
+                prepare_marker = 'approval_prepare(source="command:/%s"' % name
+                if prepare_marker not in body:
+                    errors.append("%s: command %s exposes explicit-human-confirmation mutation "
+                                  "without command-scoped approval_prepare source: %s"
+                                  % (_rel(path), name, prepare_marker))
 
     return errors
 

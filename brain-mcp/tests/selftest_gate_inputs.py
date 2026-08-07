@@ -39,10 +39,15 @@ def check(desc, cond, got=None):
 
 BRAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(BRAIN)
-COMPILER = next((os.path.join(root, "compiler") for root, dirs, _files in os.walk(BRAIN)
-                 if os.path.basename(root) == "semantic" and "compiler" in dirs), None)
+preferred = os.path.join(BRAIN, "app", "semantic", "compiler")
+COMPILER = preferred if os.path.isfile(os.path.join(preferred, "inventory.py")) else None
 if COMPILER is None:
-    raise FileNotFoundError("brain-mcp/**/semantic/compiler")
+    COMPILER = next((os.path.join(root, "compiler") for root, dirs, _files in os.walk(BRAIN)
+                     if os.path.basename(root) == "semantic"
+                     and "compiler" in dirs
+                     and os.path.isfile(os.path.join(root, "compiler", "inventory.py"))), None)
+if COMPILER is None:
+    raise FileNotFoundError("brain-mcp/**/semantic/compiler/inventory.py")
 
 # ── ① 取 inventory 声明的输入 ────────────────────────────────────────────────
 # 用文本读而不是 import:`inventory.py` 会 `runpy` 整个 persona、还要 yaml,
