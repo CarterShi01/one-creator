@@ -32,8 +32,8 @@ if _SRC and _SRC not in sys.path:
 
 
 def _kb():
-    import hermes_native  # ADR 0033:经反腐层取 kanban_db(唯一 import 站点)
-    return hermes_native.kb()
+    import execution_adapter
+    return execution_adapter.kb
 
 
 # ── 规划者身份(ADR 0089 ③)────────────────────────────────────────────────────

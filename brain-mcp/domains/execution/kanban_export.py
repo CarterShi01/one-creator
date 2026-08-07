@@ -9,10 +9,9 @@ manifest 早就有备份 —— 业务层活着、执行层归零,机器一挂,�
 
 ## 只读,绝不碰 Hermes 的库(ADR 0033)
 
-上游看板事务库全 OC **唯一**的 import 站点是 `hermes_native`(反腐层)。本模块与
-`native/kanban/kanban_tools.py` 走同一条路 —— `import hermes_native` →
-`hermes_native.kb()`,不绕开这道反腐层直接引用上游内部模块,也**从不**对
-`kb().connect_closing()` 拿到的连接执行任何 `INSERT/UPDATE/DELETE`。
+上游看板事务库全 OC **唯一**的 import 站点是 `hermes_native`(反腐层)。本模块经
+`execution_adapter` 走同一条路,不绕开这道反腐层直接引用上游内部模块,也**从不**对
+拿到的连接执行任何 `INSERT/UPDATE/DELETE`。
 
 ## 导出粒度:语义等价,不是字节等价
 
@@ -55,12 +54,12 @@ _TABLE_SQL = {
 }
 
 
-def _hermes_native():
+def _kb():
     """惰性 import —— 与 `kanban_tools.py` 同一条纪律(裸 host 无 hermes 时抛 ImportError,
     由调用方兜)。放在函数里而不是模块顶层,让"没有 vendor"的环境仍能 `import` 本模块
     做纯字符串路径计算(`board_export_path` 等测试用不到 hermes)。"""
-    import hermes_native
-    return hermes_native.kb()
+    import execution_adapter
+    return execution_adapter.kb
 
 
 def export_home(home=None):
@@ -84,7 +83,7 @@ def known_boards():
     `workitem_boards.live_boards()` 是给扫描性能用的收窄,与备份的目标相反:
     已经结束的活的执行史更需要被备份(它们不会再变,备份一次就定了),
     活跃的反而下一次备份还会再捕获一次。"""
-    kb = _hermes_native()
+    kb = _kb()
     return [(b.get("slug") if isinstance(b, dict) else str(b)) for b in kb.list_boards()]
 
 
@@ -94,7 +93,7 @@ def export_board(board, home=None):
     只读:整段只执行 `SELECT`。原子写:与其余导出器同一套 `atomic_file.write_text`
     (temp + fsync + rename)。
     """
-    kb = _hermes_native()
+    kb = _kb()
     rows = []
     counts = {}
     with kb.connect_closing(board=board) as conn:
@@ -150,7 +149,7 @@ def import_board(path):
 
 def verify_board(board, home=None):
     """往返验收:导出 → 重读 → 与实时查询逐类计数比对。只读,不改任何东西。"""
-    kb = _hermes_native()
+    kb = _kb()
     exported = export_board(board, home)
     replay = import_board(exported["path"])
     with kb.connect_closing(board=board) as conn:

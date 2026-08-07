@@ -15,9 +15,8 @@ import json
 import os
 import sys
 
-# ADR 0033:kanban_db 只经反腐层 hermes_native(唯一 import 站点);path 设置也归它。
-import hermes_native  # noqa: E402
-kb = hermes_native.kb()  # eager(本模块原本就 eager;裸 host 无 hermes 时由调用方 try/except 兜)
+import execution_adapter as ADAPTER
+kb = ADAPTER.kb
 _ROLE_EXECUTOR = None
 
 
@@ -37,8 +36,7 @@ def _role_executor(role):
 
 def _open(board=None, db_path=None):
     """Open a kanban connection that auto-closes. db_path overrides board (tests)."""
-    p = kb.Path(db_path) if db_path else None
-    return kb.connect_closing(p, board=board)
+    return ADAPTER.open_connection(board=board, db_path=db_path, kb_module=kb)
 
 
 def open_connection(board=None, db_path=None):
@@ -54,7 +52,6 @@ def open_connection(board=None, db_path=None):
     return _open(board, db_path)
 
 
-@contextlib.contextmanager
 def _open_or_reuse(board, db_path, conn):
     """`conn` 给了就直接用(不接管生命周期,调用方负责关);没给就照旧开一条自己的。
 
@@ -63,18 +60,12 @@ def _open_or_reuse(board, db_path, conn):
     这句话的唯一落点。
     """
     if conn is not None:
-        yield conn
-    else:
-        with _open(board, db_path) as owned:
-            yield owned
+        return contextlib.nullcontext(conn)
+    return _open(board, db_path)
 
 
 def _label(board, db_path):
-    if board:
-        return board
-    if db_path:
-        return "(db_path)"
-    return kb.get_current_board()
+    return ADAPTER.label(board=board, db_path=db_path, kb_module=kb)
 
 
 def board_known(slug):
