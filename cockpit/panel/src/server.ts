@@ -56,7 +56,12 @@ import {
   persistRecord,
   verifyRecordRetry,
 } from "./records.js";
-import type { AuditStatus, RecordAppendRequest } from "../../contract/receipt.js";
+import type {
+  ApprovalPrepareRequest,
+  ApprovalPrepareResponse,
+  AuditStatus,
+  RecordAppendRequest,
+} from "../../contract/receipt.js";
 import type { Intent } from "../../contract/intent.js";
 import type { CockpitSnapshot } from "../../contract/cockpit.js";
 import { loadSemanticCatalog } from "./semantic/catalog.js";
@@ -236,18 +241,9 @@ async function appendAudit(record: RecordAppendRequest, principal: Principal): P
   return audit;
 }
 
-interface ApprovalPrepareRequest {
-  source: string;
-  confirmation_id?: string;
-  confirmation_prefix?: string;
-  draft_payload?: Record<string, unknown>;
-  target_refs?: string[];
-  evidence_refs?: string[];
-}
-
 function preparedApproval(raw: unknown, expectedSource: string): ApprovalArgs {
   const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
-    ? raw as Record<string, unknown>
+    ? raw as Partial<ApprovalPrepareResponse>
     : null;
   if (
     result?.ok !== true ||

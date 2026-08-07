@@ -84,8 +84,11 @@ last_reconciled: "2026-08-08"
   `records://approval:<surface>:<name>:<confirmation_id>` 只属于 domain mutation 草案确认;
   Progressive Disclosure 只消费 manifest 的 approval policy 并列出前置 helper,不拥有审批事实;
   Gateway/Kanban 运行时待人项继续保留原生 pending ref。
-- 下一步是 P5-o:评估是否把 `approval_prepare` 返回字段纳入公开 MCP contract 文档/生成物,
-  让 command 与 panel 之外的未来客户端不用读实现文件。
+- P5-o 已落地: `cockpit/contract/receipt.ts` 声明 `ApprovalPrepareRequest/Response`,
+  panel server 改用该公开类型;`cockpit-records-authority.md` 补明 `approval_prepare`
+  wire payload、返回三元组、幂等与运行时 approval 边界。
+- 下一步是 P5-p:扫一遍旧 selftest/fixture 里的 legacy approval ref 断言,
+  能机械迁移的迁到 `records://approval:*`,运行时/Gateway 类保留原生 ref 并加注释。
 
 ### P1. Manifest 和校验门
 
