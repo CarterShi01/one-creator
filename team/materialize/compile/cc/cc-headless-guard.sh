@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# cc-headless-guard.sh — cost gate for headless Claude Code (`claude -p`).
+# cc-headless-guard.sh — manual gate for headless Claude Code (`claude -p`).
 #
-# WHY: after Anthropic's 2026-06-15 billing change, *programmatic* Claude usage
-# (`claude -p`, Agent SDK, CI) no longer draws from the interactive subscription
-# pool — it bills against a separate, capped monthly credit at full API rates,
-# and HARD-STOPS when exhausted. So every dispatcher-spawned `claude -p` worker
-# now costs real money. This guard makes headless CC OFF-by-default; the founder
-# flips it on manually for a batch (the manual one-creator↔cc switch).
+# ⚠️ BILLING PREMISE CORRECTED 2026-08-07 (see cc.sh's own 2026-08-05 correction note,
+# which this file used to contradict): the "separate capped credit pool" story below is
+# DEAD — Anthropic reversed that change on 2026-06-15 and `claude -p` still draws from the
+# interactive subscription. **This is NOT why the gate stays default-OFF.**
+#
+# The reason it stays default-OFF is a DIFFERENT, UNRESOLVED question that cc.sh's header
+# flags explicitly: subscription OAuth may only be used inside Claude Code / Claude.ai, and
+# a dispatcher spawning headless `claude -p` may or may not count as the "third-party agent
+# driving the model with your subscription credentials" that got cut off in 2026-03/04.
+# cc.sh's own header says "do not treat this comment as a compliance conclusion" — so this
+# guard is left as a manual, founder-flipped switch until that's actually resolved, not
+# flipped to default-permissive as part of context-tax cleanup (docs/design/
+# hand-oc-contact-surface.md P0#7 scoped this down for exactly this reason).
 #
 # Wiring: team/hands.yaml invoke.local calls this instead of raw `claude`, and
 # the brain skills (implement-with-claude-code / autonomous-ai-agents/claude-code)
@@ -30,15 +37,17 @@ enabled=0
 
 if [ "$enabled" -ne 1 ]; then
   cat >&2 <<'MSG'
-⛔ headless Claude Code (`claude -p`) is DISABLED for cost control.
-   Since 2026-06-15, programmatic `claude -p` bills against the capped Agent-SDK
-   credit pool at full API rates (Max 5x $100 / 20x $200, no rollover, hard stop).
-   This run was BLOCKED — no API call was made, no credit was spent.
+⛔ headless Claude Code (`claude -p`) is DISABLED by default.
+   Not a cost gate (that premise was reversed 2026-06-15 — see cc.sh header) but an
+   unresolved compliance question: does a dispatcher-spawned `claude -p` count as the
+   "third-party agent driving the model with your subscription credentials" restricted
+   to inside Claude Code / Claude.ai? cc.sh's own header says this isn't settled — so
+   this stays a manual, founder-flipped switch until it is.
 
    To allow headless CC for one batch (the manual one-creator↔cc switch):
-       team/scripts/cc.sh on        # enable
-       team/scripts/cc.sh off       # disable again when done
-       team/scripts/cc.sh status    # check state
+       team/materialize/compile/cc/cc.sh on        # enable
+       team/materialize/compile/cc/cc.sh off       # disable again when done
+       team/materialize/compile/cc/cc.sh status    # check state
    Or per-invocation:  OC_CC_HEADLESS=1 <command>
 MSG
   exit 3

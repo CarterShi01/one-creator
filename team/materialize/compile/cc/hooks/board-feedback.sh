@@ -17,26 +17,19 @@ else
 fi
 command -v python3 >/dev/null 2>&1 || exit 0
 
-python3 - 2>/dev/null <<'PY' || exit 0
-import json, os, time, urllib.request
+python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/lib" 2>/dev/null <<'PY' || exit 0
+import json, os, sys, time, urllib.request
 
-# 1) board slug + 该项目 .oc/ 目录 = 从 cwd 上溯最近的 .oc/project 锚
-def find_board():
-    d = os.getcwd()
-    while d and d != "/":
-        ocd = os.path.join(d, ".oc")
-        p = os.path.join(ocd, "project")
-        if os.path.isfile(p):
-            try:
-                v = open(p, encoding="utf-8").read().strip().splitlines()
-                return ((v[0].strip() if v else "") or os.path.basename(d)), ocd
-            except Exception:
-                return os.path.basename(d), ocd
-        d = os.path.dirname(d)
-    return "", None
-board, ocdir = find_board()
+# 1) board slug + 该项目 .oc/ 目录:复用 oc_project(与 oc-gate/squad_gate/session-start 同一份判据,
+#    DRY)。之前这里自带一份"从 cwd 上溯找 .oc/project"的重实现,与 oc_project.oc_slug()(只认精确
+#    cwd,不上溯)判据不一致;因为 gate-B 已先用 oc_slug 把关,这份上溯分支其实永远走不到 —— 死代码,
+#    删掉重实现,直接复用同一份(2026-08-07)。
+sys.path.insert(0, sys.argv[1])
+import oc_project
+board = oc_project.oc_slug()
 if not board:
     raise SystemExit(0)
+ocdir = oc_project.oc_dir(board)
 
 # 2) last-seen + 限流(ADR 0041:per-project 缓存住 <repo>/.oc/;无锚目录兜底手侧)
 seen_path = (os.path.join(ocdir, "board-seen.json") if ocdir

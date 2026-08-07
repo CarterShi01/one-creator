@@ -81,6 +81,12 @@ def main():
     if ref is None or not ref.name:
         sys.exit(0)   # 不门控的工具 → 放行
     slug = oc_slug()
+    if not slug:
+        # 没锚 = 非 OC 项目 → 放行,不判定(2026-08-07 修:与 oc-gate.py"没锚硬静默"对齐)。
+        # 之前这里没有这道早退:_oc_roles() 读的是机器级 agents-library(全局物化,不看锚),
+        # 于是任何目录只要调用一个恰好与 OC 角色同名的 agent 就会被 deny——即便那个目录从未
+        # 接入 OC。squad 门管的是"这个 OC 项目开了谁",不该管"这台机器上有没有装同名 agent"。
+        sys.exit(0)
     ocdir = oc_dir(slug)
     squad = rt.read_enabled(ocdir, CACHE_DIR, slug)   # hand-neutral:.oc/squad.json 优先,旧缓存兜底
     _emit(policy.decide(ref, squad, managed(ocdir)))

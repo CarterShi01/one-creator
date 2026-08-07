@@ -61,6 +61,20 @@ PREAMBLE = ("你是 OC 的「{role}」角色。在被委派的任务 scope 内,�
 # ADR 0034 v2:hand/project/skills/mcp/description 经 roster_resolver.role_view 派生(v2 结构 labels/descriptor/bind)。
 sys.path.insert(0, os.path.join(team, "materialize", "model"))
 import roster_resolver as rres
+import re as _re
+
+# 渐进式暴露(2026-08-07,docs/design/hand-oc-contact-surface.md §4):OC 从不用自动委派
+# (用户打 /do,/do 决定派谁)——description 字段唯一的消费者是 CC 的自动匹配,故常驻 frontmatter
+# 只需一个短名,完整【交付物】/【不做】边界搬进正文(只在该 agent 被调用时读)+ /do 的角色目录(P2)。
+# roster 角色可选 `short:` 字段覆盖派生结果(派生效果不佳时人工兜底)。
+def _short_desc(desc, override=None):
+    if override:
+        return override.strip()[:14]
+    s = (desc or "").strip()
+    s = _re.split(r"【", s)[0]         # 砍掉【交付物】/【不做】
+    s = _re.split(r"[:：]", s)[0]      # 取角色名/开头短语
+    s = _re.split(r"[(（]", s)[0]      # 砍括号补语,避免半截截断
+    return s.strip(" ;;")[:14] or (desc or "").strip()[:14]
 
 made = []
 for r in roles:
@@ -77,7 +91,8 @@ for r in roles:
     tools = classes.get(cls) or classes.get("read_only") or ["Read", "Grep", "Glob"]
     skills = v["skills"]
     mcp = v["mcp"]
-    fm = ["---", f"name: {name}", f"description: {(v['description'] or '')[:200]}",
+    fm = ["---", f"name: {name}",
+          f"description: {_short_desc(v['description'], r.get('short'))}",
           f"tools: {', '.join(tools)}"]
     if skills:
         fm.append(f"skills: {', '.join(skills)}")
@@ -146,9 +161,18 @@ if os.path.exists(spath):
 settings.setdefault("hooks", {})
 # prune:先清掉本 projector 管的所有 oc-*.sh hook(任意 event),再按 registry 重加 → 真·收敛
 # (含删除/改 event:删了的、从 Stop 改到 SessionStart 的旧条目都会被清,不残留)。非 oc-* 的 hook 不动。
-_oc_prefix = os.path.join(HOME, "hooks", "oc-")
+_hooksdir = os.path.join(HOME, "hooks")
+_oc_prefix = os.path.join(_hooksdir, "oc-")
 for _ev in list(settings.get("hooks", {}).keys()):
     settings["hooks"][_ev] = [e for e in settings["hooks"][_ev] if _oc_prefix not in json.dumps(e)]
+# prune 文件本身(2026-08-07 修):上面只清了 settings.json 里的条目,HOME/hooks/oc-*.sh 文件从未被
+# 删过 —— 一个 hook 从 registry 退役后,文件在手上原地变孤儿(不再受 settings 驱动,但依然在磁盘上,
+# 容易被误当"仍在生效"读)。按 registry 重装前,先把所有既存 oc-*.sh 清空,再按下面的循环只落
+# registry 里点名的那些 → 真·收敛(与命令面第 121-141 行"退役命令"同一套纪律,只是 hook 这边此前漏了)。
+if os.path.isdir(_hooksdir):
+    for _f in os.listdir(_hooksdir):
+        if _f.startswith("oc-") and _f.endswith(".sh"):
+            os.remove(os.path.join(_hooksdir, _f))
 installed_hooks = []
 for h in _cc_hooks:         # emit.hooks_for_hand 已过滤 enabled + hand;此处只再滤 scope
     if h.get("scope", "global") != "global":
@@ -168,6 +192,20 @@ for h in _cc_hooks:         # emit.hooks_for_hand 已过滤 enabled + hand;此�
             _entry["matcher"] = _matcher
         lst.append(_entry)
     installed_hooks.append(f"oc-{nm}({event})")
+
+# statusLine(L3【人】通道,docs/design/hand-oc-contact-surface.md §2/§4):渐进式暴露的第三条通道
+# ——给人看的东西不进 agent context,常驻成本恒为 0 字。特例写法同 runner(下方 ADR 0094 块):
+# 单一件、不经 flat-artifact-kinds 的 command/hook 两个已注册 kind(statusLine 是 CC settings 的
+# 独立字段,非 hook 事件),直接铺文件 + 写 settings 字段,不为它单开第三个 kind。
+_slsrc = os.path.join(HARNESS, "statusline.sh")
+if os.path.isfile(_slsrc):
+    _sldst_dir = os.path.join(HOME, "oc")
+    os.makedirs(_sldst_dir, exist_ok=True)
+    _sldst = os.path.join(_sldst_dir, "statusline.sh")
+    shutil.copyfile(_slsrc, _sldst)
+    os.chmod(_sldst, 0o755)
+    settings["statusLine"] = {"type": "command", "command": _sldst, "refreshInterval": 5}
+
 json.dump(settings, open(spath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 # hooks/lib/:hook 共享 helper(gate-B 的 oc-gate.py 等)→ HOME/hooks/lib/(加 helper=放文件,不改本脚本)。

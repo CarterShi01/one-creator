@@ -195,6 +195,26 @@ resources:
     tier: 0
     tags: [system]
   description: 文档协议读面纪律(tier:0):按 Card brief 中的 WorkItem/context refs 读取共享 Context,区分 Hermes 执行状态与 git 正文,遵守单写者/积分边(ADR 0081)。
+- name: oc-execution-model
+  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
+  description: OC 的 WorkItem × Hermes 执行模型(ADR 0081/0097)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
+  metadata:
+    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+- name: oc-memory-tiering
+  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
+  description: OC 记忆分层原则(大脑当索引不是仓库)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
+  metadata:
+    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+- name: oc-user-dimension
+  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
+  description: OC 多项目组织(Hermes 实例/user/profile/workspace 四层)+ 用户维度(单租户多成员三根正交轴)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
+  metadata:
+    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+- name: oc-cross-machine
+  labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
+  description: 跨机协作纪律(CC↔Codex↔Windows 本地开发机)+ docs/handoff/ 交接槽协议。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
+  metadata:
+    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
 - name: learn-from-spec-kit
   labels:
     kind: skill
@@ -862,13 +882,8 @@ resources:
 # ── hook(harness 事件自动化;plumbing;impl 相对 render/cc/hooks/;全 tier:0 global)──
 - name: session-start
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "开场 surface 我的队列 + 跨机声明漂移自检(ADR 0013)"
+  description: "开场只报 delta:【项目】身份一行 + 跨机声明漂移自检(ADR 0013);无 delta 不注入(渐进式暴露)"
   hook: {intent: session-start, file: session-start.sh, gate: oc-board-live}
-  metadata: {nature: plumbing}
-- name: report-back
-  labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "回写纪律:做完的卡必 work_signal(sig=done,带 run_id)/ work_report(ADR 0006/0008)"
-  hook: {intent: session-start, file: report-back.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: board-feedback
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
@@ -889,16 +904,6 @@ resources:
   labels: {kind: hook, hand: '*', project: '*', tier: 0}
   description: "squad 缓存刷新(ADR 0038/0039):会话开场按 slug 从脑拉 squad→刷新本地 squad 缓存(给 PreToolUse 门 live 读);脑不可达保留旧缓存。不再搬 agent 文件(全加载)"
   hook: {intent: session-start, file: squad-restore.sh}
-  metadata: {nature: plumbing}
-- name: equip-init
-  labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "装备面·任务初始化推荐:开局评估要不要专门 skill/tool,按 scope 推最小子集,并进 /do 同一条预演里确认(capability-projection Phase D)"
-  hook: {intent: session-start, file: equip-init.sh, gate: oc-board-live}
-  metadata: {nature: plumbing}
-- name: equip-suggest
-  labels: {kind: hook, hand: '*', project: '*', tier: 0}
-  description: "装备面·过程中推荐:节流(默认15min)提醒——缺能力就 equip.py 推荐,把要补的角色/能力并进当前 /do 或 /next 流程里一起确认,别硬撑/别铺平"
-  hook: {intent: periodic-nudge, file: equip-suggest.sh, gate: oc-board-live}
   metadata: {nature: plumbing}
 - name: equip-gap
   labels: {kind: hook, hand: '*', project: '*', tier: 0}

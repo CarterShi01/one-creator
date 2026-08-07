@@ -126,15 +126,16 @@ hands:
       ruler_agent: claude                # ruler apply --agents <id>(claude=Claude Code)
       adapter: cc                        # 派发器平台名 = bridge/<adapter>/apply.sh(引擎键 claude-code → 简名 cc)
     invoke:
-      # ⚠️ COST GATE: headless `claude -p` 自 2026-06-15 起计入按量 Agent-SDK 信用池
-      #   (Max5x $100 / 20x $200,无滚存、烧完即停)。默认经 cc-headless-guard.sh 拦死,
-      #   由创始人手动开关:team/scripts/cc.sh on|off|lock(= 一人公司↔CC 的手动切换)。
+      # ⚠️ 2026-08-07 更正:此前写"COST GATE"——该计费前提已被 Anthropic 于 2026-06-15 反转
+      # (claude -p 仍走订阅池,非独立信用池),但 cc-headless-guard.sh 默认仍拦死,理由改为
+      # 一条尚未有定论的合规问题(见 cc.sh header、cc-headless-guard.sh header)。
+      # 由创始人手动开关:team/materialize/compile/cc/cc.sh on|off|lock(一人公司↔CC 的手动切换)。
       # OTEL_*(ADR 0053 层③):CC 原生发 skill_activated → oc-otel-ingest:4318 → oc_usage(skill 用量)。
-      local: "CLAUDE_CONFIG_DIR=${dir} CLAUDE_CODE_ENABLE_TELEMETRY=1 OTEL_LOGS_EXPORTER=otlp OTEL_EXPORTER_OTLP_PROTOCOL=http/json OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=${OC_OTEL_LOGS_ENDPOINT:-http://oc-otel-ingest:4318/v1/logs} OTEL_LOG_TOOL_DETAILS=1 ${OC_CC_GUARD:-team/scripts/cc-headless-guard.sh} -p ${brief} --permission-mode ${mode}"
+      local: "CLAUDE_CONFIG_DIR=${dir} CLAUDE_CODE_ENABLE_TELEMETRY=1 OTEL_LOGS_EXPORTER=otlp OTEL_EXPORTER_OTLP_PROTOCOL=http/json OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=${OC_OTEL_LOGS_ENDPOINT:-http://oc-otel-ingest:4318/v1/logs} OTEL_LOG_TOOL_DETAILS=1 ${OC_CC_GUARD:-team/materialize/compile/cc/cc-headless-guard.sh} -p ${brief} --permission-mode ${mode}"
       remote: "MCP-over-HTTP(computer-use / 远程手桥)"
-    cost_gate: "team/scripts/cc-headless-guard.sh (default DISABLED; flip via team/scripts/cc.sh)"
+    cost_gate: "team/materialize/compile/cc/cc-headless-guard.sh(default DISABLED;非计费门,是未决合规门;flip via team/materialize/compile/cc/cc.sh)"
     permission_modes: [default, acceptEdits, plan, auto, dontAsk, bypassPermissions]
-    routing: "复杂/多文件/需架构判断/写测试 → CC(但需先 cc.sh on 解开成本门)"
+    routing: "复杂/多文件/需架构判断/写测试 → CC(但需先 cc.sh on 解开门)"
     caveat: "per-profile 插件隔离 bug anthropics/claude-code#15071"
     # card — team_hands 能力卡(§8.1)
     card:

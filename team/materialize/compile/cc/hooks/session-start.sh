@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# SessionStart hook — 开 CC 自动 surface 我的队列(OC work-mode, ADR 0013 pull 模型),
-# 并做跨机声明漂移自检(本机物化的声明 SHA vs 仓库当前 HEAD)。
-#
-# 注:board 经 brain-mcp(MCP,模型侧)读,shell hook 不直接拿数据;故本 hook 用 additionalContext
-# 注入一条指令,让 CC 一开场就自己去 work_next。这是"零命令看全局"的实现。
+# SessionStart hook — 渐进式暴露(2026-08-07,docs/design/hand-oc-contact-surface.md):
+# 只报两样有 delta 的东西——【项目】身份一行 + 跨机声明漂移自检(本机物化的声明 SHA vs 仓库当前
+# HEAD)。看队列、领卡是 `/next`/`/do` 的事(pull,command 里查),本 hook 不再推(不注入祈使句)。
 #
 # projector(team/materialize/compile/dispatch.sh cc --apply)装到 ~/.claude/hooks/ 并接进 settings。
 set -euo pipefail
@@ -47,27 +45,12 @@ PY
 )"
 fi
 
-CTX="OC 项目:本会话开始先调 brain-mcp work_next 看派给我、等我处理的卡(bridge 已代持它们、带 run_id),并列『卡住等我裁决的(blocked)』,一句话报给我。然后等我说 /next、/do 或具体指示。"
-if [ -n "$DRIFT" ]; then CTX="$DRIFT $CTX"; fi
+CTX=""
+if [ -n "$DRIFT" ]; then CTX="$DRIFT"; fi
 
-# 面身份注入(修 2026-07-08 实测 bug:座舱会话自认打工手,team_commit 明明在 wire 上却不试)——
-# 从注册 URL 的端口推当前面,一行说清"你是谁、能干什么",别让模型猜。
-FACE="$(python3 - <<'PY' 2>/dev/null
-import json, os
-url = os.environ.get("OC_BRAIN_URL") or ""
-if not url:
-    try:
-        cfg = json.load(open(os.path.expanduser("~/.claude.json"), encoding="utf-8"))
-        url = (cfg.get("mcpServers", {}).get("brain-mcp", {}) or {}).get("url", "")
-    except Exception:
-        url = ""
-if ":8932" in url:
-    print("【面身份】本会话 brain-mcp = 座舱(:8932):team_commit/落卡、squad enable 入脑、整板视图都可直接用,不必转交『座舱』——你就在座舱。")
-elif ":8930" in url:
-    print("【面身份】本会话 brain-mcp = thin 打工面(:8930):无 team_commit/squad 权威;落卡/入脑类诉求如实告知用户去座舱或交 founder。")
-PY
-)"
-if [ -n "$FACE" ]; then CTX="$FACE $CTX"; fi
+# 面身份注入 —— 已删(2026-08-07,渐进式暴露重设计 P0):ADR 0091(accepted, 2026-08-05)
+# 已退役 hand/orchestrator 双面(persona 32 面闭集塌成一份工具清单),这条注入的是已死模型的
+# 能力分级信息。见 docs/design/hand-oc-contact-surface.md §2 与 docs/adr/0091-*.md。
 
 # 项目身份注入(ADR 0069 落地阶段 ④ 接线)——「我在哪个项目、它是什么」。
 # 源 = `<cwd>/.oc/project.json`,由 project/materialize/compile/apply.py 从声明层
@@ -104,6 +87,10 @@ PY
 )"
 if [ -n "$PROJ" ]; then CTX="$PROJ $CTX"; fi
 
+# 渐进式暴露(2026-08-07):没有 delta(无漂移、无项目身份可读)就不注入 —— 常驻只留【项目】
+# 一行 + 漂移告警,不再喂"先调 work_next…等我说 /next"这类祈使句(拼进用户发言、模型分不出人话)。
+[ -z "$CTX" ] && exit 0
+
 # additionalContext 必须是合法 JSON → 用 python 安全序列化(避免引号/换行/中文炸 JSON);无 python 则回退静态。
 OUT="$(python3 - "$CTX" <<'PY' 2>/dev/null
 import json, sys
@@ -111,7 +98,4 @@ print(json.dumps({"hookSpecificOutput": {
     "hookEventName": "SessionStart", "additionalContext": sys.argv[1]}}, ensure_ascii=False))
 PY
 )"
-if [ -z "$OUT" ]; then
-  OUT='{ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "OC 项目:开场先 work_next 列等我处理的卡 + 卡住等裁决的(blocked),报我;等我 /next、/do 或具体指示。" } }'
-fi
-printf '%s\n' "$OUT"
+[ -n "$OUT" ] && printf '%s\n' "$OUT"
