@@ -82,7 +82,6 @@ KNOWN_VIOLATIONS = {
     # 不变量 3:域缺少真相/外部适配痕迹。W5 放 view 后再收口。
     "domains:notebook->store_or_adapter": "W5 给 notebook 域补 view/store 边界后消失",
     # 不变量 4:用例文件逐个抽出。W5 每完成一个就删对应条目。
-    "usecases:plan_work": "W5 抽 plan_work 用例后消失",
     "usecases:pull_next": "W5 抽 pull_next 用例后消失",
     "usecases:report_work": "W5 抽 report_work 用例后消失",
     "usecases:respond_pending": "W5 抽 respond_pending 用例后消失",
