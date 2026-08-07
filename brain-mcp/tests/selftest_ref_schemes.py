@@ -50,6 +50,15 @@ def _read(*parts):
     return open(os.path.join(*parts), encoding="utf-8", errors="replace").read()
 
 
+def _module_src(name):
+    filename = name + ".py"
+    for dirpath, dirnames, filenames in os.walk(BRAIN):
+        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        if filename in filenames:
+            return _read(dirpath, filename)
+    raise FileNotFoundError(filename)
+
+
 # ── ① 源:注册表 templates ───────────────────────────────────────────────────
 api = _repo.context_api()
 declared = set(api.read_schemes())
@@ -74,7 +83,7 @@ unparsed = [s for s in sorted(declared & set(SAMPLES)) if api.parse_ref(SAMPLES[
 check("★ `parse_ref` 认得每一个已声明 scheme", not unparsed, unparsed)
 
 # ── ③ context_reader 的 handler 表 ──────────────────────────────────────────
-reader_src = _read(BRAIN, "native", "context", "context_reader.py")
+reader_src = _module_src("context_reader")
 block = re.search(r"handlers\s*=\s*\{(.*?)\n\s*\}", reader_src, re.S)
 handled = set(re.findall(r'"([a-z][a-z0-9+.-]*)"\s*:', block.group(1))) if block else set()
 check("找得到 handler 表", bool(block))
@@ -94,7 +103,7 @@ check("★ context read scheme ⊆ WORKITEM_REF_SCHEMES(单向,不是相等)",
 # ── ⑤ MCP Resource 装饰器逐字一致 ───────────────────────────────────────────
 # 与 `context/api.py` 的 validator 规则 12 同一条纪律,但方向相反:那边查
 # "注册表里的模板有没有出现在 api";这里查 "每个 scheme 有没有至少一条资源"。
-resources_src = _read(BRAIN, "intent", "serve", "context_resources_api.py")
+resources_src = _module_src("context_resources_api")
 exposed = set(re.findall(r'@mcp\.resource\("([a-z][a-z0-9+.-]*)://', resources_src))
 check("★ 每个已声明 scheme 都有 @mcp.resource",
       not (declared - exposed), sorted(declared - exposed))

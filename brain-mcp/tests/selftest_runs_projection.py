@@ -29,8 +29,8 @@ class FakeKB:
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    native = os.path.join(root, "native", "kanban")
-    sys.path.insert(0, native)
+    sys.path.insert(0, root)
+    import _paths  # noqa: F401
 
     tasks = [
         Task("t_10", "外部运行", "dev", "running", 101, ["external-bridge"]),

@@ -18,7 +18,7 @@ source_refs:
   - docs/design/workitem-execution.md
   - docs/design/execution-model.md
 deployment_evidence:
-  - brain-mcp/native/kanban/kanban_tools.py
+  - brain-mcp/domains/execution/kanban_tools.py
 relations:
   physical_form_of: [concept.task.task]
   executes_as: [concept.task.run]

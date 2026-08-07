@@ -30,6 +30,15 @@ from cron_errors import CronInvalid  # noqa: E402
 results = []
 
 
+def module_file(name):
+    for dirpath, dirnames, filenames in os.walk(BRAIN):
+        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        filename = name + ".py"
+        if filename in filenames:
+            return os.path.join(dirpath, filename)
+    raise FileNotFoundError(name + ".py")
+
+
 def check(name, cond, detail=""):
     results.append(bool(cond))
     print(("✅" if cond else "❌") + f" {name}" + (f"  — {detail}" if detail else ""))
@@ -142,10 +151,10 @@ check("cron 一个工具都不进手面(ADR 0011 失明)",
 check("cron 全在座舱面", set(P.CRON_INTENTS) <= set(P.COCKPIT_SURFACE))
 
 # ── 7. 反腐层纪律 ─────────────────────────────────────────────────────────────
-src = open(os.path.join(BRAIN, "native", "cron", "cron_tools.py"), encoding="utf-8").read()
+src = open(module_file("cron_tools"), encoding="utf-8").read()
 check("cron_tools.py 不直 import cron(全经 hermes_native)",
       "from cron import" not in src and "import cron." not in src)
-runner_src = open(os.path.join(BRAIN, "native", "cron", "cron_runner.py"), encoding="utf-8").read()
+runner_src = open(module_file("cron_runner"), encoding="utf-8").read()
 check("cron_runner.py 不直 import cron(全经 hermes_native)",
       "from cron import" not in runner_src and "import cron." not in runner_src)
 
@@ -182,7 +191,7 @@ try:
     check("无身份 → 空列表(不是全放行)", OWN.filter_mine("cron", jobs, "") == [])
 
     # 闸门本身:cron_api 的每个按 job_id 的工具都过 `owned()`。
-    api_src = open(os.path.join(BRAIN, "intent", "cockpit", "cron_api.py"), encoding="utf-8").read()
+    api_src = open(module_file("cron_api"), encoding="utf-8").read()
     gated = api_src.count("or owned(job_id)")
     check("★cron_api 的 8 个按 job_id 的工具全部过归属闸", gated == 8, gated)
     check("cron_create 无身份时 fail-closed(不建无主的定时 agent 指令)",

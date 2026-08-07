@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - CLAUDE.md
-  - brain-mcp/native/memory/memory_tools.py
+  - brain-mcp/domains/memory/memory_tools.py
 deployment_evidence:
   - brain-mcp/tests/selftest_memory.py
 relations:

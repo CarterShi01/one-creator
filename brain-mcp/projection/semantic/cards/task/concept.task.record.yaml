@@ -16,7 +16,7 @@ audiences: [founder, partner]
 exposure: scoped
 source_refs:
   - docs/briefs/cockpit-records-authority.md
-  - brain-mcp/native/records/records_tools.py
+  - brain-mcp/domains/record/records_tools.py
 deployment_evidence:
   - brain-mcp/tests/selftest_records.py
 relations:

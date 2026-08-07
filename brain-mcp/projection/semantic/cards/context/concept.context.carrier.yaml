@@ -22,7 +22,7 @@ source_refs:
   - context/api.py
 deployment_evidence:
   - context/context-ops/validate_registry.py
-  - brain-mcp/native/context/context_reader.py
+  - brain-mcp/domains/context/context_reader.py
 relations:
   part_of: [concept.context.context-plane]
   contains:

@@ -17,7 +17,7 @@ on:
   pull_request:
     paths: &semantic_paths
       - "brain-mcp/projection/semantic/**"
-      - "brain-mcp/gate/persona.py"
+      - "brain-mcp/**/persona.py"
       - "team/core/commands/**"
       - "docs/design/**"
       - "cockpit/contract/surface.ts"

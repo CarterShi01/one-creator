@@ -33,7 +33,7 @@ FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 # **加一个输入而不加 paths → 当场红。**
 INPUT_GLOBS = (
     "brain-mcp/projection/semantic/**",      # 卡片与编译器自身
-    "brain-mcp/gate/persona.py",             # brain_tools
+    "brain-mcp/**/persona.py",               # brain_tools
     "team/core/commands/**",                 # commands
     "docs/design/**",                        # current_design(读全部章节的 frontmatter)
     "cockpit/contract/surface.ts",           # nav_keys
@@ -66,7 +66,10 @@ def panel_routes(cockpit_root: Path) -> List[Dict[str, str]]:
 
 
 def brain_tools() -> List[str]:
-    persona = runpy.run_path(str(REPO_ROOT / "brain-mcp" / "gate" / "persona.py"))
+    matches = sorted((REPO_ROOT / "brain-mcp").glob("**/persona.py"))
+    if not matches:
+        raise FileNotFoundError("brain-mcp/**/persona.py")
+    persona = runpy.run_path(str(matches[0]))
     return sorted(set(persona["COCKPIT_SURFACE"]) | set(persona["PANEL_SURFACE"]))
 
 

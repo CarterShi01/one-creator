@@ -17,7 +17,7 @@ exposure: scoped
 source_refs:
   - workitem/core/workitem.schema.json
   - docs/design/workitem-execution.md
-  - brain-mcp/native/workitem/workitem_store.py
+  - brain-mcp/domains/work/workitem_store.py
 relations:
   belongs_to: [concept.project.project]
   executed_by: [concept.task.task]

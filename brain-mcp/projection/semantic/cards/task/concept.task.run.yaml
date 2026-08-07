@@ -16,7 +16,7 @@ audiences: [founder]
 exposure: private
 source_refs:
   - docs/design/execution-model.md
-  - brain-mcp/native/kanban/kanban_tools.py
+  - brain-mcp/domains/execution/kanban_tools.py
 deployment_evidence:
   - brain-mcp/tests/selftest_bridge.py
 relations:
