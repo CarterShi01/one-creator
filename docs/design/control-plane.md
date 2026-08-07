@@ -2,8 +2,8 @@
 doc: design
 title: "控制面 — Brain MCP 能力面 · WorkItem 业务入口 · Hermes 执行单写者"
 status: current
-summary: "Brain MCP 按 principal×role 暴露三种能力面（20/78/44 个工具，真相源 gate/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占"
-adrs: ["0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090"]
+summary: "Brain MCP 按 principal×role 暴露三种能力面（20/78/44 个工具，真相源 kernel/boundary/persona.py）；能力面之外另有一层按 owner 过滤的数据面；WorkItem/Context/Records 归业务控制面，Hermes Card/DAG/Run 是本地执行唯一 authority；规划（team_commit）自 ADR 0089 起不再座舱独占"
+adrs: ["0099", "0011", "0008", "0009", "0034", "0041", "0079", "0080", "0081", "0083", "0088", "0089", "0090"]
 last_reconciled: "2026-08-04"
 ---
 
@@ -23,7 +23,7 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 
 ## 2. 三个运行面
 
-`surface.surface_for(principal, role)` 是工具集合真相源：
+`kernel/boundary/surface.py::surface_for(principal, role)` 是工具集合真相源：
 
 | 实例 | role / 端口 | 常量 | 工具数 | 能力 |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ Brain MCP 是协议、校验、路由与投影入口，不拥有本地 Task runt
 未授权 principal 请求 cockpit 会降为 worker；请求 cockpit-bot 会得到空面。浏览器不持 MCP 凭据，
 Panel 先按 principal 裁剪 snapshot，Brain 再做最终 authority 校验。
 
-三个数字的真相源是 `brain-mcp/gate/persona.py`，不是本表：cockpit 侧的闭集由它生成，构建期比对。
+三个数字的真相源是 `brain-mcp/kernel/boundary/persona.py`，不是本表：cockpit 侧的闭集由它生成，构建期比对。
 
 ## 3. 执行写路径
 

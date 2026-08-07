@@ -153,7 +153,7 @@ one-creator/cockpit/  ──subtree split──▶  公网 oc-cockpit 仓  ─�
 | L0 工具 / L1 行动 / L2 会话三层模型 | [`action-plane.md`](action-plane.md) |
 | 中继事件词汇、断线续传、审批卡 | [`agent-relay.md`](agent-relay.md) |
 | bot 分流规则与写权限边界 | [`cockpit-bot.md`](cockpit-bot.md) |
-| 上游那三个面各是什么 | [`brain-mcp-layout.md`](brain-mcp-layout.md) · [`control-plane.md`](control-plane.md) |
+| 上游那三个面各是什么 | [`brain-mcp-architecture.md`](brain-mcp-architecture.md) · [`control-plane.md`](control-plane.md) |
 | 语义卡怎么编译、运输副本怎么验 | [`semantic-handbook.md`](semantic-handbook.md) |
 
 ---

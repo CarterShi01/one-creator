@@ -4,7 +4,7 @@ title: "Memory 面 — 中心化 markdown · owner 记录 / members 可见 · Ba
 status: draft
 summary: "OC 的正文层:tier1 单期 Context 与 tier3 项目长期记忆合并成一个中心化 markdown 空间,位置从状态降为常量,ADR 0096 整套跨机机制随之删除;owner 记在 frontmatter 只表达归属,可见性走 project.members;引擎用 Basic Memory 但只被 brain-mcp 消费、所有写经其 API;手侧只有可丢弃 cache,写回走 MCP"
 canon: memory-plane
-adrs: ["0096", "0091", "0090", "0086", "0082", "0066", "0062", "0049", "0021", "0005"]
+adrs: ["0099", "0096", "0091", "0090", "0086", "0082", "0066", "0062", "0049", "0021", "0005"]
 last_reconciled: "2026-08-07"
 ---
 
@@ -70,8 +70,8 @@ ADR 0096 的承重句是「**ref 是身份,位置是状态**」,并为此建了 
 `memory://<project>/<note>`。
 
 > ⚠️ 这两个 scheme 必须**同时**登记到三处,否则会静默失效:
-> `context/core/context-registry.yaml` 的 `templates` · `brain-mcp/native/context/context_reader.py`
-> 的 handler 表 · `brain-mcp/gate/egress.py` 的 `WORKITEM_REF_SCHEMES`。
+> `context/core/context-registry.yaml` 的 `templates` · `brain-mcp/domains/context/context_reader.py`
+> 的 handler 表 · `brain-mcp/kernel/boundary/egress.py` 的 `WORKITEM_REF_SCHEMES`。
 > `work://` 今天三处都没登记,后果是 `context_read` 一律 `not_found` 且**座舱里每个新 WorkItem 的
 > `context_ref` 恒为 null**。这不是巧合 —— 加 scheme 这个动作今天没有闸。
 
@@ -86,10 +86,10 @@ ADR 0091 §2 原话:**owner(排他)→ 谁能改/撤/领;visibility(可共享)�
 | **visibility** | **`project.members`** | 谁能看这个项目的 Memory | **业务层判** |
 
 **这条设计顺手救回一个死字段。** `project.members` 今天 5 个项目 0 个写、`project_upsert` 连参数
-都没有、零承重;而 `brain-mcp/intent/control/workitem_dispatch.py` 的可见性判据只能退化成
+都没有、零承重;而 `brain-mcp/domains/work/workitem_dispatch.py` 的可见性判据只能退化成
 "没声明就是可见"。③ 建立后它成为 Memory 可见性的唯一声明源,那条退化路径才有收窄的余地。
 
-同理 `project.exposure`:它今天塌成"`description` 能不能出境"(`gate/egress.py:776-782`),
+同理 `project.exposure`:它今天塌成"`description` 能不能出境"(`kernel/boundary/egress.py`),
 而 ADR 0066 给它的原职责就是"**项目正文能否出私域**"。③ 一建立它就重新承重 —— 正文出境走它。
 
 **owner 只记不控**的理由:Memory 是运行期资源(恒有 owner,`tenancy.md` §1),但读权由项目成员关系
