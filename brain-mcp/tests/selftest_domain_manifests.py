@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import sys
 
 import yaml
@@ -20,6 +21,11 @@ REPO = os.path.dirname(BRAIN)
 EXPECTED = {"team", "project", "goal", "infra", "context", "workitem"}
 REQUIRED_MUTATION_FIELDS = {
     "name", "kind", "writes", "approval", "implemented_by", "validate_after"}
+PLATFORM_COMMANDS = {"ask", "do", "next", "result", "learn", "brain"}
+KNOWN_UNMANIFESTED_RESOURCE_TEMPLATES = {
+    "board://{project}/mine",     # Execution/Hermes resource family manifest is P2 residue.
+    "notebook://{path}",          # Notebook manifest decision is still open in the design doc.
+}
 
 ok = []
 
@@ -111,6 +117,23 @@ def roster_profiles():
     return {row.get("name") for row in doc.get("roles") or [] if row.get("name")}
 
 
+def team_resource_entries(kind=None):
+    path = os.path.join(REPO, "team", "core", "resources.yaml")
+    doc = load_yaml(path)
+    out = []
+    for entry in doc.get("resources") or []:
+        labels = entry.get("labels") or {}
+        if kind is None or labels.get("kind") == kind:
+            out.append(entry)
+    return out
+
+
+def server_resource_api_modules():
+    path = os.path.join(BRAIN, "server.py")
+    text = open(path, encoding="utf-8", errors="replace").read()
+    return sorted(set(re.findall(r"_register_mcp_resources\(\s*([a-z_]+_resources_api)\b", text)))
+
+
 found = manifests()
 check("每个一级 resource family 有且只有一份 domain.yaml",
       set(found) == EXPECTED, sorted(set(found) ^ EXPECTED))
@@ -126,6 +149,11 @@ bad_mutations = []
 bad_ops = []
 bad_managers = []
 bad_disclosure = []
+all_resource_templates = set()
+all_resource_uris = set()
+all_tools = set()
+all_commands = set()
+manager_skills = set()
 
 for domain, (_path, manifest) in sorted(found.items()):
     prefix = f"{domain}:"
@@ -168,8 +196,14 @@ for domain, (_path, manifest) in sorted(found.items()):
             bad_resources.append(f"{domain}:resource not implemented:{uri}")
         if entry.get("uriTemplate") and entry["uriTemplate"] not in index_templates:
             bad_resources.append(f"{domain}:template absent from context://index:{uri}")
+        if entry.get("uriTemplate"):
+            all_resource_templates.add(entry["uriTemplate"])
+        if entry.get("uri"):
+            all_resource_uris.add(entry["uri"])
 
     for mutation in manifest.get("mutations") or []:
+        if mutation.get("name"):
+            all_tools.add(mutation["name"])
         missing = sorted(REQUIRED_MUTATION_FIELDS - set(mutation))
         if missing:
             bad_mutations.append(f"{domain}:{mutation.get('name')} missing {missing}")
@@ -200,8 +234,13 @@ for domain, (_path, manifest) in sorted(found.items()):
                 bad_managers.append(f"{domain}:planned manager needs profile+note")
         elif profile not in profiles:
             bad_managers.append(f"{domain}:manager profile missing from roster:{profile}")
+        for skill in manager.get("skills") or []:
+            manager_skills.add(skill)
 
     disclosure = manifest.get("disclosure") or {}
+    all_tools.update((disclosure.get("l3") or {}).get("tools") or [])
+    all_commands.update(command.get("name") for command in manifest.get("commands") or []
+                        if command.get("name"))
     d_resources = set((disclosure.get("l2") or {}).get("resources") or [])
     manifest_resources = {
         item.get("uriTemplate") or item.get("uri")
@@ -228,6 +267,48 @@ check("disclosure.l2 与 resources.read 逐条一致", not bad_disclosure, bad_d
 server = open(os.path.join(BRAIN, "server.py"), encoding="utf-8", errors="replace").read()
 check("P1 不改运行注册:server.py 仍是手写 residual,留给 P2/P3 校验/生成",
       "extra_resource_modules=" in server)
+
+# ── P2: reverse-check current handwritten catalogs against manifests ───────
+bad_command_registry = []
+command_entries = {entry.get("name"): entry for entry in team_resource_entries("command")}
+for name in sorted(command_entries):
+    if not os.path.isfile(os.path.join(REPO, "team", "core", "commands", f"{name}.md")):
+        bad_command_registry.append(f"command resource missing markdown:{name}")
+for name in sorted(all_commands):
+    if name not in command_entries:
+        bad_command_registry.append(f"manifest command absent from resources.yaml:{name}")
+for name in sorted(set(command_entries) - all_commands - PLATFORM_COMMANDS):
+    bad_command_registry.append(f"command lacks manifest or platform/global classification:{name}")
+check("P2 command registry:domain commands trace to manifest; platform commands explicit",
+      not bad_command_registry, bad_command_registry)
+
+skill_entries = {entry.get("name") for entry in team_resource_entries("skill")}
+missing_manager_skills = sorted(skill for skill in manager_skills if skill not in skill_entries)
+check("P2 manager.skills point at team/core/resources.yaml skill entries",
+      not missing_manager_skills, missing_manager_skills)
+
+untraced_templates = sorted(index_templates - all_resource_templates -
+                            KNOWN_UNMANIFESTED_RESOURCE_TEMPLATES)
+check("P2 context://index templates trace to manifests or explicit residual list",
+      not untraced_templates, untraced_templates)
+check("P2 explicit resource residuals stay visible(board/notebook not silently accepted)",
+      KNOWN_UNMANIFESTED_RESOURCE_TEMPLATES <= index_templates,
+      sorted(KNOWN_UNMANIFESTED_RESOURCE_TEMPLATES - index_templates))
+
+bad_server_resources = []
+for module in server_resource_api_modules():
+    path = os.path.join(BRAIN, "app", module + ".py")
+    if not os.path.isfile(path):
+        bad_server_resources.append(f"server registers missing resource API:{module}")
+        continue
+    text = open(path, encoding="utf-8", errors="replace").read()
+    for uri in re.findall(r'@mcp\.resource\("([^"]+)"\)', text):
+        if (uri not in all_resource_templates
+                and uri not in all_resource_uris
+                and uri not in KNOWN_UNMANIFESTED_RESOURCE_TEMPLATES):
+            bad_server_resources.append(f"{module}:{uri}")
+check("P2 server.py resource registrations trace to manifest or explicit residual list",
+      not bad_server_resources, bad_server_resources)
 
 print(f"\ndomain manifest selftest: {sum(ok)} 过 · {len(ok) - sum(ok)} 败")
 sys.exit(0 if all(ok) else 1)
