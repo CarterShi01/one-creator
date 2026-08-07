@@ -1,24 +1,24 @@
 # OC 语义说明书
 
 这里是 `one-creator` 面向人的语义说明书入口。机器承重的核心语义投影归
-`brain-mcp/projection/semantic/`；业务真相仍属于 current design、五域声明、代码契约与运行时 authority。
+`brain-mcp/app/semantic/`；业务真相仍属于 current design、五域声明、代码契约与运行时 authority。
 
 ## 目录
 
 ```text
-brain-mcp/projection/semantic/cards/      精选核心语义投影源
-brain-mcp/projection/semantic/schema/     卡片结构
-brain-mcp/projection/semantic/compiler/   确定性编译器
-brain-mcp/projection/semantic/dist/       消毒 core export 与报告
+brain-mcp/app/semantic/cards/      精选核心语义投影源
+brain-mcp/app/semantic/schema/     卡片结构
+brain-mcp/app/semantic/compiler/   确定性编译器
+brain-mcp/app/semantic/dist/       消毒 core export 与报告
 ```
 
 ## 命令
 
 ```bash
-python brain-mcp/projection/semantic/compiler/build.py
-python brain-mcp/projection/semantic/compiler/build.py --check
-python brain-mcp/projection/semantic/compiler/validate.py
-python brain-mcp/projection/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
+python brain-mcp/app/semantic/compiler/build.py
+python brain-mcp/app/semantic/compiler/build.py --check
+python brain-mcp/app/semantic/compiler/validate.py
+python brain-mcp/app/semantic/compiler/inventory.py --cockpit-root ../oc-cockpit
 ```
 
 ## 写卡纪律
@@ -52,7 +52,7 @@ python brain-mcp/projection/semantic/compiler/inventory.py --cockpit-root ../oc-
 | `concept.system.one-creator` | concept | 超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。 | verified | deployed |
 | `concept.system.semantic-catalog` | concept | 当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。 | verified | not_deployed |
 | `concept.task.hermes-card` | concept | Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。 | verified | deployed |
-| `concept.task.record` | concept | metadata-only 的持久回执索引；保存发生了什么、谁做、结果和证据引用，不复制源正文。 | verified | deployed |
+| `concept.task.record` | concept | metadata-only 的持久回执索引；保存发生了什么、谁做、结果、证据引用和 domain mutation approval receipt，不复制源正文或草案 payload。 | verified | deployed |
 | `concept.task.run` | concept | Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。 | verified | deployed |
 | `concept.task.task` | concept | Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。 | verified | deployed |
 | `concept.task.work-item` | concept | 一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。 | verified | unknown |

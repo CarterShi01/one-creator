@@ -93,8 +93,11 @@ last_reconciled: "2026-08-08"
 - P5-q 已落地: `validate_domains.py` 不只检查 approval 三元组,还要求暴露
   explicit-human-confirmation mutation 的 command 文档包含
   `approval_prepare(source="command:/<command>"...)`,防止复制错 command source。
-- 下一步是 P5-r:把 command/cockpit approval receipt 规则接入更高层 semantic/handbook
-  说明,只做索引说明,不把正文或 payload 复制进 handbook。
+- P5-r 已落地: `concept.task.record` semantic card 与 handbook/dist 已补明
+  Records 索引 domain mutation approval receipt,但不复制源正文或 draft payload;
+  handbook 旧 `projection/semantic` 路径同步改为当前 `app/semantic`。
+- 下一步是 P5-s:清理/修正仍指向旧 `brain-mcp/gate`、`projection/semantic` 的注释或文档,
+  只改当前事实会误导实现者的入口说明。
 
 ### P1. Manifest 和校验门
 
