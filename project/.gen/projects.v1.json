@@ -57,17 +57,6 @@
       "division": "engineering"
     },
     {
-      "slug": "oc-w6-lock-selftest-proj",
-      "board": "oc-w6-lock-selftest-proj",
-      "title": "并发锁自检",
-      "category": "lab",
-      "area": "amplifier",
-      "description": "并发写测试",
-      "exposure": "private",
-      "goals": [],
-      "members": []
-    },
-    {
       "slug": "one-creator",
       "board": "one-creator",
       "title": "One-Creator",
