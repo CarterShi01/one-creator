@@ -1,9 +1,9 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 93,
+    "brain_tools": 94,
     "cockpit_nav_keys": 13,
-    "commands": 6,
+    "commands": 10,
     "current_design": 55,
     "panel_routes": 18,
     "semantic_cards": 29
@@ -17,6 +17,7 @@
       "agent_run_observe",
       "agent_run_start",
       "agent_run_status",
+      "approval_prepare",
       "area_upsert",
       "context_read",
       "cron_create",
@@ -125,7 +126,11 @@
       "do",
       "learn",
       "next",
-      "result"
+      "ocgoal",
+      "project",
+      "result",
+      "team",
+      "work"
     ],
     "current_design": [
       "ask-command.md",
@@ -260,5 +265,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:a3addec7c35671c1f1406e386ff80452d53cb754bebcd4280e5bd6f23d2d1365"
+  "source_revision": "sha256:30cc6030479ffb81ce7b472881ced8d3ee7d538516c2306cce3988e20149627c"
 }

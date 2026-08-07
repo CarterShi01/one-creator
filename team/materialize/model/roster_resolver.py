@@ -24,6 +24,9 @@ TEAM = HERE                                            # 向上找 team/(深度�
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
 REPO = os.path.dirname(TEAM)
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+from capability import api as capability_api  # noqa: E402
 EXAMPLE = os.path.join(TEAM, "core", "roster.example.yaml")
 LEGACY_RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
 CAPABILITY_CATALOG = os.path.join(REPO, "capability", "core", "catalog.yaml")
@@ -212,13 +215,11 @@ _REG_CACHE = None
 
 def resource_catalog_path():
     """全局能力注册表路径。P4 后 canonical 在 capability/core,legacy team/core 只用于旧 checkout 回落。"""
-    return CAPABILITY_CATALOG if os.path.isfile(CAPABILITY_CATALOG) else LEGACY_RESOURCES
+    return str(capability_api.catalog_path(REPO))
 
 
 def resource_schema_path():
-    catalog_schema = os.path.join(REPO, "capability", "core", "catalog.schema.json")
-    legacy_schema = os.path.join(TEAM, "core", "resources.schema.json")
-    return catalog_schema if os.path.isfile(catalog_schema) else legacy_schema
+    return str(capability_api.schema_path(REPO))
 
 
 def _registry():

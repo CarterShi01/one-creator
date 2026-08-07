@@ -14,11 +14,11 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from urllib.parse import urlparse
 
 import yaml
 
 import _repo
+from context_ref_resolver import ContextRefResolver, parse_any
 import memory_space
 import memory_tools as memory
 import projects_registry as projects
@@ -177,7 +177,7 @@ class ContextReader:
         return self._not_found(ref)
 
     def _repo_path(self, url, visible):
-        parsed = urlparse(url)
+        parsed = parse_any(url).parsed
         slug = parsed.netloc
         relative = parsed.path.lstrip("/")
         if (not _SLUG.fullmatch(slug or "") or slug not in visible or not relative
@@ -308,14 +308,15 @@ class ContextReader:
                 break
             content = None
             content_type = "text/plain"
-            scheme = urlparse(url).scheme
+            inner = parse_any(url)
+            scheme = inner.scheme
             if scheme == "repo":
                 resolved = self._repo_part(url, visible, remaining)
                 if resolved:
                     content = resolved["content"]
                     content_type = resolved["content_type"]
             elif scheme == "memory":
-                resolved = self._memory(url, urlparse(url), visible, remaining, audience)
+                resolved = self._memory(url, inner.parsed, visible, remaining, audience)
                 if not resolved.get("error"):
                     content = resolved["content"]
                     content_type = resolved["content_type"]
@@ -367,14 +368,15 @@ class ContextReader:
         }
         items = []
         remaining = byte_budget
+        resolver = ContextRefResolver(schemes, declaration_api=_repo.context_api)
         for value in refs:
             ref = str(value or "").strip()
-            parsed = urlparse(ref)
+            resolved = resolver.resolve(ref)
             # Two gates, one outcome: the registry must declare the scheme AND this reader
             # must implement it. A declared-but-unimplemented carrier (status: planned)
             # therefore looks exactly like a missing object, never like a crash.
-            handler = handlers.get(parsed.scheme) if parsed.scheme in schemes else None
-            item = handler(ref, parsed, visible, remaining, audience) if handler else self._not_found(ref)
+            handler = handlers.get(resolved.scheme) if resolved else None
+            item = handler(ref, resolved.parsed, visible, remaining, audience) if handler else self._not_found(ref)
             items.append(item)
             remaining -= int(item.get("bytes") or 0)
         return {"ok": True, "items": items, "byte_budget": byte_budget,

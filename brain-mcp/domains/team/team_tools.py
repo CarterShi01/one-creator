@@ -14,6 +14,8 @@ permission(uniform 覆盖所有卡源头);引入自治①执行器时再加确�
 import os
 import re
 
+import _repo
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -30,10 +32,6 @@ def _repo_root():
 def _team_dir():
     return os.path.abspath(os.path.expanduser(
         os.environ.get("OC_TEAM_DIR", os.path.join(_repo_root(), "team"))))
-
-
-def _capability_catalog_path():
-    return os.path.join(_repo_root(), "capability", "core", "catalog.yaml")
 
 
 def _api():
@@ -211,15 +209,6 @@ def _load_yaml(name):
         return {}
 
 
-def _load_yaml_path(path):
-    import yaml
-    try:
-        with open(path, encoding="utf-8") as f:
-            return yaml.safe_load(f) or {}
-    except Exception:  # noqa: BLE001 — missing/invalid → empty, never crash
-        return {}
-
-
 def project_resource_candidates(project=None, hand="cc"):
     """本项目可装的资源候选(skill/mcp/plugin,带描述)—— 供 /team 咨询面挑装备,经 brain 返回
     (任何手都能查,不依赖本地 team/)。候选 = capability/core/catalog.yaml(单一真相源,P4)里
@@ -228,8 +217,10 @@ def project_resource_candidates(project=None, hand="cc"):
     try:
         res = (_api().resources() or {}).get("resources") or []
     except Exception:  # noqa: BLE001
-        res = (_load_yaml_path(_capability_catalog_path()) or
-               _load_yaml("core/resources.yaml") or {}).get("resources") or []
+        try:
+            res = _repo.capability_api().resources(_repo_root())
+        except Exception:  # noqa: BLE001
+            res = []
     if not res:
         return {"error": "capability catalog 读不到(capability/ 或 team/ 未挂载?设 OC_TEAM_DIR)"}
     out = {"skill": [], "mcp": [], "cc-plugin": []}

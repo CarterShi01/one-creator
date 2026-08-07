@@ -19,6 +19,7 @@ DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
 
 sys.path.insert(0, str(HERE))
 import validate_domains  # noqa: E402
+from capability import api as capability_api  # noqa: E402
 
 
 def _load_yaml(path: Path):
@@ -86,9 +87,7 @@ def compile_catalog() -> dict:
             if item.get("status") == "implemented":
                 command_paths.append(REPO / "team" / "core" / "commands" /
                                      ("%s.md" % item["name"]))
-    catalog_path = REPO / "capability" / "core" / "catalog.yaml"
-    if not catalog_path.exists():
-        catalog_path = REPO / "team" / "core" / "resources.yaml"
+    catalog_path = capability_api.catalog_path(REPO, require=True)
     source_paths = domain_paths + [catalog_path] + command_paths
 
     refs = {}

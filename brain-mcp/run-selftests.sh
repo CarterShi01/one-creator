@@ -40,7 +40,7 @@ else
                selftest_projector selftest_projects selftest_records selftest_run_outcomes selftest_reflux selftest_team
                selftest_layering selftest_platform selftest_hermes_contract selftest_mcp_contract
                selftest_reachability selftest_mounts)
-  VENDOR_FREE+=(selftest_context_read selftest_context_resources selftest_disclosure_resources
+  VENDOR_FREE+=(selftest_context_read selftest_context_ref_resolver selftest_context_resources selftest_disclosure_resources
                 selftest_ref_schemes selftest_handbook selftest_domain_manifests
                 selftest_mutation_contract selftest_team_drafts selftest_disclosure_catalog)
   VENDOR_FREE+=(selftest_workitem_store selftest_workitem_service selftest_workitem_root selftest_workitem_api
@@ -64,6 +64,14 @@ else
   # 500 件规模性能闸(ADR 0097 W7)。防的是"单测夹具太小、复杂度问题不显形"那类回归
   # ——workitem_dispatch.py:86 记录的 51 板 13 秒事故就是这类问题的真实案例。
   VENDOR_FREE+=(selftest_workitem_scale)
+  # 2026-08-08 selftest runner coverage pass:这些测试此前存在但没有进裸跑白名单。
+  # 它们已逐个确认不依赖 hermes_cli,且守的是结构账本、输入完备性、跨用户隔离、
+  # context/memory 投影、人工决策链路等 P0 回归面。
+  VENDOR_FREE+=(selftest_architecture selftest_gate_inputs selftest_orphan_fields
+                selftest_pending selftest_project_gate selftest_recall_scope
+                selftest_scope_exhaustive selftest_store_scope selftest_tool_audit)
+  VENDOR_FREE+=(selftest_do_next_manual_ux selftest_projection_board selftest_squad
+                selftest_memory_center selftest_memory_migration selftest_runs_projection)
   TESTS=()
   for t in "${VENDOR_FREE[@]}"; do TESTS+=("$TESTDIR/$t.py"); done
 fi

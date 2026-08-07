@@ -33,6 +33,9 @@ def _repo_root(start):
 
 
 REPO = _repo_root(os.path.dirname(os.path.abspath(__file__)))
+if REPO not in sys.path:
+    sys.path.insert(0, REPO)
+from capability import api as capability_api  # noqa: E402
 
 
 def _emit_promoted(name, source):
@@ -88,10 +91,9 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
     if os.path.isfile(dest) and not force:
         return {"error": f"team/core/skills/{name}.md 已存在(--force 覆盖,或换个 name)。"}
     repo_dir = os.path.dirname(os.path.abspath(team_dir))
-    rp = os.path.join(repo_dir, "capability", "core", "catalog.yaml")
-    if not os.path.isfile(rp):
-        rp = os.path.join(team_dir, "core", "resources.yaml")
-    if f"- name: {name}\n" in open(rp, encoding="utf-8").read() and not force:
+    rp = capability_api.catalog_path(repo_dir)
+    current = rp.read_text(encoding="utf-8") if rp.exists() else ""
+    if f"- name: {name}\n" in current and not force:
         return {"error": f"capability catalog 已有同名资源 {name}(换个 name 或 --force)。"}
 
     if dry_run:
@@ -100,9 +102,7 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
 
     os.makedirs(os.path.join(team_dir, "core", "skills"), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(skill_md)
-    os.makedirs(os.path.dirname(rp), exist_ok=True)
-    with open(rp, "a", encoding="utf-8") as f:
-        f.write(("" if open(rp, encoding="utf-8").read().endswith("\n") else "\n") + res_entry)
+    rp = capability_api.append_text(res_entry, repo_dir)
     _emit_promoted(name, source)   # 漏斗④(ADR 0056):进真相源即 promoted;/learn 与搬运两路都经这里
     return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", os.path.relpath(rp, REPO)],
             "labels": labels,

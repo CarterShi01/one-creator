@@ -110,3 +110,8 @@ def team_api():
 
 def infra_api():
     return _public_api("oc_infra_api", "infra", "api.py")
+
+
+def capability_api():
+    """Load the global Capability Catalog public API."""
+    return _public_api("oc_capability_api", "capability", "api.py")

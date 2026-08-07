@@ -21,6 +21,10 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from capability import api as capability_api  # noqa: E402
+
 SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
 DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
@@ -88,10 +92,7 @@ def _command_paths(command: str) -> list[str]:
 
 def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
-    catalog_path = REPO / "capability" / "core" / "catalog.yaml"
-    if not catalog_path.exists():
-        catalog_path = REPO / "team" / "core" / "resources.yaml"
-    resources = _load_yaml(catalog_path)
+    resources = capability_api.load(REPO)
     roles = {str(item.get("name")) for item in (roster.get("roles") or []) if item.get("name")}
     commands = set()
     command_resources = {}
