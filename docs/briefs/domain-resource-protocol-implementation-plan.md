@@ -80,8 +80,12 @@ last_reconciled: "2026-08-08"
   mutation 前先落 `records://approval:cockpit:*` 确认记录,再透传返回三元组。
   `agent_run_approve` 与 `work_respond` 保留 Gateway/Kanban pending 的原生 approval ref,
   因为那两条的事实源是运行时待人项,不是 domain mutation 草案确认。
-- 下一步是 P5-n:把 approval receipt 的命令/座舱来源约定补进 domain/disclosure
-  设计文档,避免后续实现误把运行时 approval 与 domain mutation approval 混成一类。
+- P5-n 已落地: `domain-resource-protocol.md` 与 `disclosure-plane.md` 明确
+  `records://approval:<surface>:<name>:<confirmation_id>` 只属于 domain mutation 草案确认;
+  Progressive Disclosure 只消费 manifest 的 approval policy 并列出前置 helper,不拥有审批事实;
+  Gateway/Kanban 运行时待人项继续保留原生 pending ref。
+- 下一步是 P5-o:评估是否把 `approval_prepare` 返回字段纳入公开 MCP contract 文档/生成物,
+  让 command 与 panel 之外的未来客户端不用读实现文件。
 
 ### P1. Manifest 和校验门
 
