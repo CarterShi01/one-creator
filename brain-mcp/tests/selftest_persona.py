@@ -83,7 +83,7 @@ def main():
     #   不给这一组,手就没有任何办法把产物送回中心(docs/design/memory-plane.md §6)。
     #   作用域是它自己那件活的 Context 单元,且每次调用都过 `memory_center.can_see()`
     #   (项目成员关系)—— 比失明更窄,不是更宽。
-    check("HAND_SURFACE = 37(32 + 中心 Memory 空间五件)", len(HAND) == 37, str(len(HAND)))
+    check("HAND_SURFACE = 38(32 + 中心 Memory 空间六件)", len(HAND) == 38, str(len(HAND)))
     check("HAND_SURFACE 恰好 = work/learn/recall/team-read/workitem-intake/plan/undo/accept/hitl-response/brain-ask",
           HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                    "work_pending", "work_respond",
@@ -96,7 +96,8 @@ def main():
                    "agent_run_start", "agent_run_observe", "agent_run_cancel",
                    "kanban_unblock",
                    "memory_unit_open", "memory_unit_list",
-                   "memory_doc_read", "memory_doc_write", "memory_find"},
+                   "memory_doc_read", "memory_doc_write", "memory_find",
+                   "memory_cache_pull"},
           str(sorted(HAND)))
     check("context_read 只在 Cockpit surface", CONTEXT == {"context_read"} and CONTEXT.isdisjoint(HAND))
     # 2026-08-03(ADR 0088):27 → 36,且这个集合的**含义变了** ——
@@ -125,8 +126,8 @@ def main():
     # 座舱要能读/搜中心 Memory 的正文(运行页的 Context 面),而 panel 是它的服务进程。
     # ⚠️ 与 `context_read` 不同:那一件仍**不在**本面(:8932 专属),因为它是**跨承载聚合**;
     #    这五件的作用域是单一 Memory 空间,且逐次过项目成员关系闸。
-    check("PANEL_SURFACE 恰好 54(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 五件)",
-            len(BOT) == 54
+    check("PANEL_SURFACE 恰好 55(声明写 + team draft + WorkItem 建/读/验收 + Board 九件 + cron 只读 + 笔记读写 + 会话 + 中继 + 登录四件 + 我的手三件 + 中心 Memory 六件)",
+            len(BOT) == 55
             and "recall_notebook" in BOT
             and TEAM_DRAFTS <= BOT
             and {"memory_write", "record_append",

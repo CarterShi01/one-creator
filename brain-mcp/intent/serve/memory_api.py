@@ -36,6 +36,7 @@ import principal_ctx
 TOOLS = frozenset({
     "memory_unit_open", "memory_unit_list",
     "memory_doc_read", "memory_doc_write", "memory_find",
+    "memory_cache_pull",
 })
 
 
@@ -103,5 +104,15 @@ def register(mcp, *, io, persona=None, tools=None):
     async def memory_unit_list(project: str, ctx: Context | None = None) -> dict:
         """列这个项目下我看得见的单期单元。"""
         return await _call(MC.list_units, project, _who())
+
+    @expose("memory_cache_pull")
+    async def memory_cache_pull(project: str, unit: str | None = None,
+                                ctx: Context | None = None) -> dict:
+        """把我看得见的单元下发成本地**可丢弃 cache**(`~/.oc/cache/<project>/…`)。
+
+        cache 不是真相:随时可删、不备份、不进 git、换机重拉。
+        **本地改动不会自动生效** —— 要生效必须经 `memory_doc_write` 回中心。
+        """
+        return await _call(MC.export_cache, project, _who(), unit=unit)
 
     return sorted(allowed)

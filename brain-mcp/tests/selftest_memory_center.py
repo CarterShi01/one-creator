@@ -132,7 +132,17 @@ try:
     check("列不可见项目的单元 → not_found",
           denied(MC.list_units, "walled", "bob") == "not_found")
 
-    # ── ⑨ 引擎 port ─────────────────────────────────────────────────────────
+    # ── ⑨ 手侧 cache 下发 ───────────────────────────────────────────────────
+    cache_root = os.path.join(ROOT, "handcache")
+    out = MC.export_cache("open", "alice", base=cache_root)
+    cached = os.path.join(MC.cache_dir("open", base=cache_root), UNIT, "context", "spec.md")
+    check("cache 下发到 <cache>/<project>/<unit>/", os.path.isfile(cached), out)
+    check("cache 目录里有说明牌(防止有人当成工作目录)",
+          os.path.isfile(os.path.join(MC.cache_dir("open", base=cache_root), "README-CACHE.md")))
+    check("★ 看不见的项目下发 → not_found(手上物理不存在别人的东西)",
+          denied(MC.export_cache, "walled", "bob", base=cache_root) == "not_found")
+
+    # ── ⑩ 引擎 port ─────────────────────────────────────────────────────────
     check("兜底后端永远可用", bm_engine.engine().health()["ok"])
     check("兜底后端名字诚实", bm_engine.engine().name == "fs")
 

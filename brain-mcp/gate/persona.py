@@ -193,6 +193,9 @@ BRAIN_ASK_INTENTS = frozenset({"agent_run_start", "agent_run_observe", "agent_ru
 MEMORY_SPACE = frozenset({
     "memory_unit_open", "memory_unit_list",
     "memory_doc_read", "memory_doc_write", "memory_find",
+    # 下发 cache:手拿它把自己那份工作副本拉到本地。**按可见性下发**,
+    # 所以手上物理不存在别人的东西 —— "暴露机被攻陷也没有真相"就是这样兑现的。
+    "memory_cache_pull",
 })
 
 # 手面(thin :8930)= 执行者能力(12,含待人项读/答)+ 只读团队咨询(3,ADR 0041)+ WorkItem intake(3,ADR 0084)
