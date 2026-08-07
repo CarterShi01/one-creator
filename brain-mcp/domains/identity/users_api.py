@@ -52,13 +52,8 @@ def register(mcp, *, io, persona=None, tools=None):
         The plaintext code is returned **once and never again** — hand it over out of band.
         Re-inviting an `invited` user rotates the code and voids the old one.
         """
-        denied = _owner_guard("user_invite")
-        if denied:
-            return denied
-        try:
-            return await io(U.invite, user_id, display_name, role, ttl_days)
-        except U.UserStoreError as error:
-            return {"ok": False, "error": "invalid", "detail": str(error)}
+        import onboard_user
+        return await onboard_user.user_invite(io, user_id, display_name, role, ttl_days)
 
     @expose("user_authenticate")
     async def user_authenticate(user_id: str, password: str, ctx: Context | None = None) -> dict:
@@ -118,10 +113,8 @@ def register(mcp, *, io, persona=None, tools=None):
 
         Wrong / expired / already-used codes all return the same `invalid_invite`.
         """
-        try:
-            return await io(U.activate, code, password)
-        except U.UserStoreError as error:
-            return {"ok": False, "error": "invalid", "detail": str(error)}
+        import onboard_user
+        return await onboard_user.user_activate(io, code, password)
 
     @expose("user_list")
     async def user_list(ctx: Context | None = None) -> dict:
