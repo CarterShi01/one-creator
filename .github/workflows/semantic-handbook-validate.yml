@@ -1,13 +1,29 @@
 name: semantic-handbook-validate
 # ★ paths 必须**同时**覆盖源与生成物。只列源的话,「只改那份运输副本」这一改法根本不触发
 #   本 workflow —— 闸建了却守不住它要守的东西,而且看上去是绿的。
+#
+# ⚠️ 2026-08-07 修:上面那句话防的**正是它自己犯的错**。此前 paths 只列了
+#   「属于我的文件」,而 `inventory.py` 的真正输入 —— `brain-mcp/gate/persona.py`、
+#   `team/core/commands/`、`docs/design/*.md` —— **一个都不在里面**。
+#   于是加一个工具/一个命令/一篇设计章都不触发本 workflow,`inventory.json` 悄悄漂掉。
+#   实测 HEAD 上就是漂的(brain_tools 磁盘 78 / 实际 87)。
+#
+#   `verification-plane.md` §2 的原话是「触发条件里写的是**会影响我的文件**,
+#   不是**属于我的文件**」—— 那条纪律此前没有闸守着。现在有了:
+#   输入清单声明在 `inventory.py::INPUT_GLOBS`,由
+#   `brain-mcp/tests/selftest_gate_inputs.py` 与下面这份 paths 逐条比对,
+#   **加输入不加 paths 当场红**。改下面这张表时,同步改那个常量。
 on:
   pull_request:
     paths: &semantic_paths
       - "brain-mcp/projection/semantic/**"
+      - "brain-mcp/gate/persona.py"
+      - "team/core/commands/**"
+      - "docs/design/**"
+      - "cockpit/contract/surface.ts"
+      - "cockpit/panel/src/server.ts"
       - "cockpit/panel/resources/semantic/**"
       - "docs/handbook/**"
-      - "docs/design/semantic-handbook.md"
       - "docs/adr/0079-*.md"
       - ".github/workflows/semantic-handbook-validate.yml"
   push:

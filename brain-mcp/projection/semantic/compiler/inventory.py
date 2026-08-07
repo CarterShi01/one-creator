@@ -17,6 +17,31 @@ from catalog import CARDS_ROOT, GEN_ROOT, REPO_ROOT, cockpit_root, load_cards
 
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
+# ── 本清单的输入 —— **声明成数据,因为要被闸检查** ────────────────────────────
+#
+# `verification-plane.md` §2 立的规矩:「触发条件里写的是**会影响我的文件**,
+# 不是**属于我的文件**」。而这条纪律**自己没有闸守着**,于是它被违反了:
+# `semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/projection/semantic/**`
+# 一类"属于我的",而下面这三个真正的输入一个都不在里面 ——
+# 改 `persona.py` 加一个工具、改 `team/core/commands/` 加一个命令、加一篇设计章,
+# **都不会触发这个 workflow**,于是 `inventory.json` 悄悄漂掉。
+#
+# 实测:HEAD 上它就是漂的(`brain_tools` 磁盘 78 / 实际 87、`commands` 4 / 实际 6)。
+# 而 workflow 顶部的注释还在得意地讲"闸建了却守不住它要守的东西"—— 它防的正是自己。
+#
+# 现在把输入声明成数据,`selftest_gate_inputs.py` 拿它比对 workflow 的 `paths`。
+# **加一个输入而不加 paths → 当场红。**
+INPUT_GLOBS = (
+    "brain-mcp/projection/semantic/**",      # 卡片与编译器自身
+    "brain-mcp/gate/persona.py",             # brain_tools
+    "team/core/commands/**",                 # commands
+    "docs/design/**",                        # current_design(读全部章节的 frontmatter)
+    "cockpit/contract/surface.ts",           # nav_keys
+    "cockpit/panel/src/server.ts",           # panel_routes
+    "cockpit/panel/resources/semantic/**",   # 运输副本(生成物,也要守)
+    "docs/handbook/**",
+)
+
 
 def _quoted_values(block: str) -> List[str]:
     return sorted(set(re.findall(r'["\']([a-z][a-z0-9._/-]*)["\']', block)))

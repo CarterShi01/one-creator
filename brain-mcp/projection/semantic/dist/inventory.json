@@ -1,10 +1,10 @@
 {
   "cockpit_revision": "sha256:e53ddc1a07b012900890e3c8bc41dd2b9114a830aaa8085b0c59b34f1bc8c53b",
   "counts": {
-    "brain_tools": 78,
+    "brain_tools": 93,
     "cockpit_nav_keys": 13,
-    "commands": 4,
-    "current_design": 50,
+    "commands": 6,
+    "current_design": 54,
     "panel_routes": 18,
     "semantic_cards": 29
   },
@@ -45,7 +45,13 @@
       "kanban_sweep",
       "kanban_unblock",
       "learn_deposit",
+      "memory_cache_pull",
+      "memory_doc_read",
+      "memory_doc_write",
+      "memory_find",
       "memory_ingest_adr",
+      "memory_unit_list",
+      "memory_unit_open",
       "memory_write",
       "notebook_capture",
       "profile_ask",
@@ -64,6 +70,11 @@
       "squad_set",
       "team_commit",
       "team_discuss",
+      "team_draft_apply",
+      "team_draft_create",
+      "team_draft_decide",
+      "team_draft_get",
+      "team_draft_list",
       "team_resources",
       "team_roster",
       "team_surface",
@@ -77,15 +88,19 @@
       "user_session_check",
       "user_status",
       "work_alive",
+      "work_changes",
       "work_context",
       "work_next",
+      "work_pending",
       "work_report",
+      "work_respond",
       "work_signal",
       "workitem_abandon",
       "workitem_accept",
       "workitem_cancel",
       "workitem_create",
       "workitem_get",
+      "workitem_ledger",
       "workitem_list",
       "workitem_update"
     ],
@@ -105,12 +120,15 @@
       "workitem"
     ],
     "commands": [
+      "ask",
       "brain",
+      "do",
       "learn",
-      "team",
-      "work"
+      "next",
+      "result"
     ],
     "current_design": [
+      "ask-command.md",
       "brain-home.md",
       "brain-mcp-layout.md",
       "capability-map.md",
@@ -144,7 +162,10 @@
       "per-project-home.md",
       "platform-projection.md",
       "project-declaration-layer.md",
+      "repo-topology.md",
       "resource-model.md",
+      "result-command.md",
+      "runtime-storage-plane.md",
       "semantic-handbook.md",
       "system-model.md",
       "system-topology.md",
@@ -238,5 +259,5 @@
     ]
   },
   "schema_version": 1,
-  "source_revision": "sha256:a12924acf2c68f2a2260db352373041c6b8542dcd3ccc88b22903f1bb1960be3"
+  "source_revision": "sha256:71eaa0b23e3cb78ac268b4f3a4555f2294992a5c49a803396c4b548d8f28dcea"
 }
