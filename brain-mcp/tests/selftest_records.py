@@ -113,10 +113,26 @@ def main():
 
     try:
         R.approval_prepare("cockpit:intent", "x")
+        cockpit_approval = True
+    except R.Rejected:
+        cockpit_approval = False
+    check("approval_prepare 接受 cockpit source", cockpit_approval)
+
+    long_approval = R.approval_prepare(
+        "command:/project",
+        confirmation_prefix="project-" + ("a" * 64),
+        draft_payload={"slug": "a" * 64, "title": "Long Project"},
+    )
+    check("approval_prepare 会稳定收短过长 prefix",
+          len(long_approval["confirmation_id"]) <= 64
+          and long_approval["confirmation_id"].endswith("-" + long_approval["draft_hash12"]))
+
+    try:
+        R.approval_prepare("bad:intent", "x")
         bad_approval = False
     except R.Rejected:
         bad_approval = True
-    check("approval_prepare 只接受 command:/ source", bad_approval)
+    check("approval_prepare 只接受 command:/ 或 cockpit: source", bad_approval)
 
     try:
         R.approval_prepare("command:/project", "x", confirmation_prefix="project-x",

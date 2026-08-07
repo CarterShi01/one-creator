@@ -614,14 +614,14 @@ if (raw.workitems?.length) {
   if (accepted.ok) {
     const call = workItemToolCall(
       accepted.value,
-      approvalArgs(`workitem-create://${draft.request_id}`, "cockpit:workitem"),
+      approvalArgs(`records://approval:cockpit:workitem:${draft.request_id}`, "cockpit:workitem"),
     );
     check("WorkItem:唯一写路径是 workitem_create,执行约束原样透传",
       call.tool === "workitem_create"
       && call.args.request_id === draft.request_id
       && (call.args.execution_policy as Record<string, unknown>).coordinator_role_ref === "agent://dev");
     check("WorkItem:确认后写调用携带 durable approval ref",
-      call.args.approval_ref === `workitem-create://${draft.request_id}`
+      call.args.approval_ref === `records://approval:cockpit:workitem:${draft.request_id}`
       && call.args.approval_choice === "once"
       && call.args.approval_source === "cockpit:workitem");
   }
@@ -1160,7 +1160,9 @@ check("consult 早失败闸自检", consultSelftest());
   ];
   const calls = raws.map((raw) => {
     const checked = acceptIntent(raw);
-    return checked.ok ? intentToolCall(checked.intent, approvalArgs(`records://${checked.intent.id}`, "cockpit:intent")) : null;
+    return checked.ok
+      ? intentToolCall(checked.intent, approvalArgs("records://approval:cockpit:intent:fixture", "cockpit:intent"))
+      : null;
   });
   check(
     "五类声明映射到既有 MCP 工具",
@@ -1179,6 +1181,7 @@ check("consult 早失败闸自检", consultSelftest());
     calls[0] != null
     && !Object.hasOwn(calls[0].args, "approval_ref")
     && calls.slice(1).every((call) => typeof call?.args.approval_ref === "string"
+      && call.args.approval_ref.startsWith("records://approval:cockpit:intent:")
       && call.args.approval_choice === "once"
       && call.args.approval_source === "cockpit:intent"),
   );

@@ -43,7 +43,8 @@ INDEX_FILE = "index.jsonl"          # 导出文件名,保留供测试/工具引�
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _CONFIRMATION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
-_APPROVAL_SOURCE = re.compile(r"^command:/[a-z][a-z0-9-]{0,31}$")
+_CONFIRMATION_PREFIX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_APPROVAL_SOURCE = re.compile(r"^(command:/|cockpit:)[a-z][a-z0-9-]{0,31}$")
 _REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$")
 _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
 _TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "team", "memory",
@@ -258,6 +259,26 @@ def _draft_hash12(draft_payload):
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:12]
 
 
+def _confirmation_id(prefix, draft_hash):
+    candidate = f"{prefix}-{draft_hash}"
+    if _CONFIRMATION_ID.fullmatch(candidate):
+        return candidate
+    keep = 64 - len(draft_hash) - 1
+    shortened = str(prefix)[:keep].rstrip("._:-")
+    candidate = f"{shortened}-{draft_hash}"
+    if not _CONFIRMATION_ID.fullmatch(candidate):
+        raise Rejected("confirmation_prefix is too long or invalid")
+    return candidate
+
+
+def _source_receipt_segment(source):
+    if source.startswith("command:/"):
+        return "command", source.split(":/", 1)[1]
+    if source.startswith("cockpit:"):
+        return "cockpit", source.split(":", 1)[1]
+    raise Rejected("source must be command:/<name> or cockpit:<name>")
+
+
 def _existing_record(receipt_id):
     with _conn() as conn:
         row = conn.execute("SELECT id, doc, owner FROM record WHERE id=?",
@@ -276,7 +297,7 @@ def approval_prepare(source, confirmation_id=None, target_refs=None, evidence_re
     """Create a narrow metadata-only approval receipt for command-confirmed writes."""
     src = str(source or "").strip()
     if not _APPROVAL_SOURCE.fullmatch(src):
-        raise Rejected("source must be command:/<name>")
+        raise Rejected("source must be command:/<name> or cockpit:<name>")
     if confirmation_id and (confirmation_prefix or draft_payload is not None):
         raise Rejected("use either confirmation_id or confirmation_prefix+draft_payload")
     draft_hash = None
@@ -286,14 +307,14 @@ def approval_prepare(source, confirmation_id=None, target_refs=None, evidence_re
         prefix = str(confirmation_prefix or "").strip()
         if not prefix or draft_payload is None:
             raise Rejected("confirmation_id or confirmation_prefix+draft_payload is required")
-        if not _CONFIRMATION_ID.fullmatch(prefix):
+        if not _CONFIRMATION_PREFIX.fullmatch(prefix):
             raise Rejected("confirmation_prefix must be stable and machine-readable")
         draft_hash = _draft_hash12(draft_payload)
-        cid = f"{prefix}-{draft_hash}"
+        cid = _confirmation_id(prefix, draft_hash)
     if not _CONFIRMATION_ID.fullmatch(cid):
         raise Rejected("confirmation_id must be stable and machine-readable")
-    command = src.split(":/", 1)[1]
-    receipt_id = f"approval:command:{command}:{cid}"
+    source_kind, source_name = _source_receipt_segment(src)
+    receipt_id = f"approval:{source_kind}:{source_name}:{cid}"
     targets = target_refs if target_refs else [f"cockpit://approval/{receipt_id}"]
     evidence = evidence_refs if evidence_refs else [f"brain-mcp://approval/{receipt_id}"]
     who = _caller()

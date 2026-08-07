@@ -70,7 +70,7 @@ import { actionFlowsFor } from "./actions/registry.js";
 import { acceptCapture, captureToolCall } from "./actions/capture.js";
 import { notebookRef } from "../../contract/notebook.js";
 import { NAV_KEYS, type NavKey } from "../../contract/surface.js";
-import { approvalArgs } from "./approval.js";
+import type { ApprovalArgs } from "./approval.js";
 
 /**
  * Cockpit 面板服务(ADR 0064 的两个服务之一;另一个是 `gateway/` 公网手面网关,**独立进程、不互相 import**)。
@@ -236,6 +236,41 @@ async function appendAudit(record: RecordAppendRequest, principal: Principal): P
   return audit;
 }
 
+interface ApprovalPrepareRequest {
+  source: string;
+  confirmation_id?: string;
+  confirmation_prefix?: string;
+  draft_payload?: Record<string, unknown>;
+  target_refs?: string[];
+  evidence_refs?: string[];
+}
+
+function preparedApproval(raw: unknown, expectedSource: string): ApprovalArgs {
+  const result = raw != null && typeof raw === "object" && !Array.isArray(raw)
+    ? raw as Record<string, unknown>
+    : null;
+  if (
+    result?.ok !== true ||
+    typeof result.approval_ref !== "string" ||
+    result.approval_choice !== "once" ||
+    typeof result.approval_source !== "string" ||
+    result.approval_source !== expectedSource
+  ) {
+    throw new Error("approval_prepare 未返回可透传的确认三元组");
+  }
+  return {
+    approval_ref: result.approval_ref,
+    approval_choice: "once",
+    approval_source: result.approval_source,
+  };
+}
+
+async function prepareApproval(args: ApprovalPrepareRequest, principal: Principal): Promise<ApprovalArgs> {
+  const raw = await callTool("approval_prepare", args as unknown as Record<string, unknown>,
+    tunnelAs(principal), RECORD_TIMEOUT_MS);
+  return preparedApproval(raw, args.source);
+}
+
 /**
  * L2 会话 —— **panel 只是代理,存储在私域**(brain-mcp `session_*` 工具)。
  *
@@ -316,8 +351,24 @@ async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknow
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-function intentApproval(intent: Intent) {
-  return approvalArgs(`records://${intent.id}`, "cockpit:intent");
+function intentTargetRef(intent: Intent): string {
+  const slug = intent.slug ?? "unknown";
+  return `${intent.target}://${slug}`;
+}
+
+async function intentApproval(
+  intent: Intent,
+  draftPayload: Record<string, unknown>,
+  principal: Principal,
+): Promise<ApprovalArgs | undefined> {
+  if (intent.target === "memory" || intent.target === "team") return undefined;
+  return prepareApproval({
+    source: "cockpit:intent",
+    confirmation_prefix: `intent-${intent.target}-${intent.slug ?? "unknown"}`,
+    draft_payload: draftPayload,
+    target_refs: [intentTargetRef(intent)],
+    evidence_refs: [`intent://${intent.id}`],
+  }, principal);
 }
 
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
@@ -335,7 +386,9 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
       project: "one-creator",
     }, tunnelAs(principal));
   }
-  const call = intentToolCall(intent, intentApproval(intent));
+  const baseCall = intentToolCall(intent);
+  const approval = await intentApproval(intent, baseCall.args, principal);
+  const call = approval ? intentToolCall(intent, approval) : baseCall;
   return callTool(call.tool, call.args, tunnelAs(principal));
 }
 
@@ -1112,9 +1165,15 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const snapshot = await loadCockpit(principal);
       const checked = acceptWorkItemCreate(snapshot, body);
       if (!checked.ok) return send(res, 400, { error: "invalid_work_item", detail: checked.reason });
+      const approval = await prepareApproval({
+        source: "cockpit:workitem",
+        confirmation_id: checked.value.request_id,
+        target_refs: [checked.value.project_ref],
+        evidence_refs: [`brain-mcp://workitem/${checked.value.request_id}`],
+      }, principal);
       const call = workItemToolCall(
         checked.value,
-        approvalArgs(`workitem-create://${checked.value.request_id}`, "cockpit:workitem"),
+        approval,
       );
       const out = await callTool(call.tool, call.args, tunnelAs(principal));
       const parsed = workItemResult(out);
@@ -1165,14 +1224,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 400, { error: "invalid_decision", detail: "decision 须是 approve | dismiss | revise" });
     }
     try {
+      const approval = decision === "approve"
+        ? await prepareApproval({
+          source: "cockpit:team-draft",
+          confirmation_id: draftId,
+          target_refs: [`team://draft/${draftId}`],
+          evidence_refs: [`brain-mcp://team-draft/${draftId}`],
+        }, principal)
+        : undefined;
       const result = await callTool("team_draft_decide", {
         draft_id: draftId,
         decision,
         decided_by: principal.id,
         note: body.note == null ? null : String(body.note).slice(0, 1000),
-        ...(decision === "approve"
-          ? approvalArgs(`team-draft://${draftId}#decision`, "cockpit:team-draft")
-          : {}),
+        ...(approval ?? {}),
       }, tunnelAs(principal), decision === "approve" ? 180_000 : undefined);
       invalidateSnapshot();
       return send(res, 200, { draft_id: draftId, decision, result });

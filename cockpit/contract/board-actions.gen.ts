@@ -1,4 +1,4 @@
-// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/gate/persona.py` 产出。
+// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/kernel/boundary/persona.py` 产出。
 // 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
 //
 // 公网放行的看板**写**动作闭集,由 `persona.py::BOARD_WRITES` 映射而来

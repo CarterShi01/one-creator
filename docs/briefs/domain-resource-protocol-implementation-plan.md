@@ -75,8 +75,13 @@ last_reconciled: "2026-08-08"
 - P5-l 已落地: `approval_prepare` 支持 `confirmation_prefix + draft_payload` 模式,
   工具端统一做草案归一化与 `draft_hash12` 计算,并修正同一确认重试的幂等返回;
   `/project` 与 `/ocgoal` 已改为传 draft payload,不再由 command 自己实现 hash。
-- 下一步是 P5-m:审查是否需要把 cockpit approval path 也收敛到 `approval_prepare`
-  receipt 形态,或继续保留 cockpit run/card 原生 approval ref。
+- P5-m 已落地: cockpit 的 domain mutation 写入口收敛到 `approval_prepare` receipt
+  形态: intent/project/workitem/team-draft approve 在调用 explicit-human-confirmation
+  mutation 前先落 `records://approval:cockpit:*` 确认记录,再透传返回三元组。
+  `agent_run_approve` 与 `work_respond` 保留 Gateway/Kanban pending 的原生 approval ref,
+  因为那两条的事实源是运行时待人项,不是 domain mutation 草案确认。
+- 下一步是 P5-n:把 approval receipt 的命令/座舱来源约定补进 domain/disclosure
+  设计文档,避免后续实现误把运行时 approval 与 domain mutation approval 混成一类。
 
 ### P1. Manifest 和校验门
 

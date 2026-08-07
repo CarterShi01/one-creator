@@ -1,4 +1,4 @@
-// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/gate/persona.py` 产出。
+// ⚠️ 生成物,**勿手改** —— 由 `tools/gen-cockpit-artifacts.py` 从 `brain-mcp/kernel/boundary/persona.py` 产出。
 // 改这里不会改变 brain 的行为,只会让下一次 `--check` 报漂。
 //
 // `BRAIN_PANEL_SURFACE` = 一个**被攻陷的公网 panel 进程**最多能调到的 brain 工具集
@@ -17,6 +17,7 @@ export const BRAIN_PANEL_SURFACE = [
   "agent_run_observe",
   "agent_run_start",
   "agent_run_status",
+  "approval_prepare",
   "area_upsert",
   "cron_get",
   "cron_run_output",
@@ -35,6 +36,12 @@ export const BRAIN_PANEL_SURFACE = [
   "kanban_reassign",
   "kanban_subgraph",
   "kanban_unblock",
+  "memory_cache_pull",
+  "memory_doc_read",
+  "memory_doc_write",
+  "memory_find",
+  "memory_unit_list",
+  "memory_unit_open",
   "memory_write",
   "notebook_capture",
   "project_upsert",
@@ -61,4 +68,4 @@ export const BRAIN_PANEL_SURFACE = [
   "workitem_list",
 ] as const;
 
-export const BRAIN_SURFACE_REVISION = "sha256:9d72694d6ca30553a69ff770a792d6295a93fb3b6be7af14cc298db6de15bef6";
+export const BRAIN_SURFACE_REVISION = "sha256:68a174dc27a68a795e7463afd8ec7716f82f5f9879df1dbcc75d7f49b7e61323";
