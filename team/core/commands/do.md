@@ -53,7 +53,9 @@ argument-hint: "<一句话>"
    不要落完板再说。
 8. **一次确认再写**:真写入前,把预演结果摊成一屏,等用户**一次显式点头**。不要因为用户敲了 `/do` 就自动建 WorkItem 或自动落卡。
 9. **确认后再同步后台**:
-   - 新活 → `workitem_create`(关注点三件走 `ask=` 参数一起落;没有就不传)
+   - 新活 → `workitem_create`(关注点三件走 `ask=` 参数一起落;没有就不传)。
+     调用必须带 `approval_ref=<本次确认记录>`、`approval_choice="once"`、
+     `approval_source="command:/do"`;`approval_ref` 不复用旧确认,同一次重试才复用。
    - **紧接着物化共享 Context 单元**(新活必做,一条命令):
 
      ```bash
