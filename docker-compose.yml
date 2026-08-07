@@ -207,7 +207,7 @@ services:
       - ./team:/one-creator/team
       # 仓库 .git:让 team-builder 在容器内提交 team/ 改动(path-scoped)。.git 不含密钥(.env/router key 均 gitignored)。
       - ./.git:/one-creator/.git
-      # brain-mcp(只读):install-team 末尾跑 brain-mcp/registry/projects_sync.py 物化 webui 项目视图;纯代码无密钥。
+      # brain-mcp(只读):install-team 末尾跑 brain-mcp/domains/project/projects_sync.py 物化 webui 项目视图;纯代码无密钥。
       - ./brain-mcp:/one-creator/brain-mcp:ro
       # workflows(ADR 0019):cron 实例化器若在本容器跑也须可见 workflow.py + *.yaml
       - ./workflows:/one-creator/workflows:ro
@@ -388,7 +388,7 @@ services:
   # 二分。0091 把能力与数据分开之后:
   #
   #   · **能力**由一道认证门统一放行 → `surface_for()` 恒返回全量,两个实例面相同;
-  #   · **数据**由一条归属规则逐请求隔离 → `brain-mcp/intent/control/scope.py`。
+  #   · **数据**由一条归属规则逐请求隔离 → `brain-mcp/kernel/boundary/scope.py`。
   #
   # 所以 `OC_MCP_PERSONA=orchestrator` 这一行已经不起作用,删掉;两个实例只剩端口不同。
   #
@@ -411,7 +411,7 @@ services:
       - OC_MCP_TRANSPORT=http
       - OC_MCP_HOST=0.0.0.0
       - OC_MCP_PORT=8932
-      # 「谁在什么时候调了哪个工具」(gate/tool_audit.py)。既有审计只记 HTTP path,
+      # 「谁在什么时候调了哪个工具」(kernel/boundary/tool_audit.py)。既有审计只记 HTTP path,
       # 而 MCP 的 path 恒为 /mcp —— 那份审计答不了"调了什么"。默认关,这里在核心机上开着:
       # 它是旅程 e2e 的调用序列断言的**唯一数据源**,而且不记参数(只记工具名+结果+耗时)。
       - OC_TOOL_AUDIT=${OC_TOOL_AUDIT:-1}
@@ -436,7 +436,7 @@ services:
       # 配合 server.py 的 _io(线程下放 + database-is-locked 重试)。120s 见 kanban_db DEFAULT。
       - HERMES_KANBAN_BUSY_TIMEOUT_MS=${HERMES_KANBAN_BUSY_TIMEOUT_MS:-20000}
     volumes:
-      - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(gate/ · projection/ · intent/control/appliers.py)
+      - ./brain-mcp:/one-creator/brain-mcp:ro     # 2026-07-28:dumper/ 已并入(app/ · kernel/boundary/ · usecases/appliers.py)
       - ./tools:/one-creator/tools:ro
       - ./CLAUDE.md:/one-creator/CLAUDE.md:ro
       - ./README.md:/one-creator/README.md:ro

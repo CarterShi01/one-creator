@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """selftest_projection_board — 看板面投影门(ADR 0083)。
 
-守的是"出境形状"这一层,**不需要 Hermes**:被测的是 `gate/egress.py` 的纯函数,
+守的是"出境形状"这一层,**不需要 Hermes**:被测的是 `kernel/boundary/egress.py` 的纯函数,
 喂进去的是手造的 `subgraph()` 形状。这样本机(无 hermes_cli / 无 kanban.db)也能跑,
 不会混进那 11 个因缺依赖必失败的自测里。
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""brain-mcp · projection/fixtures/make_fixture — 生成"满数据"样本快照,供前端离线开发与设计评估。
+"""brain-mcp · app/fixtures/make_fixture — 生成"满数据"样本快照,供前端离线开发与设计评估。
 
 **关键:它不是手写的 JSON。** 合成数据喂进**真实的** `egress` / `snapshot` 构造路径,
 所以样本永远不会和契约漂移——契约改了,重跑一次样本就跟着改;
 手写 JSON 则会悄悄过期,变成"照着假契约做出来的前端"。
 
 用法:
-    python3 brain-mcp/projection/fixtures/make_fixture.py > brain-mcp/projection/fixtures/populated.json
+    python3 brain-mcp/app/fixtures/make_fixture.py > brain-mcp/app/fixtures/populated.json
 """
 import datetime
 import json

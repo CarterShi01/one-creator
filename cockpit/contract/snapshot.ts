@@ -9,8 +9,8 @@ import type { BoardProjection, CardGraph, CronJobProjection } from "./board.js";
 /**
  * 私域 `GET /cockpit/snapshot` 的响应形状 —— 面板服务的**输入**契约。
  *
- * 权威源:one-creator `brain-mcp/serve/cockpit_routes.py`,它就地调
- * `dumper/snapshot.py::build()` + `dumper/whitelist.py` 现取现返。
+ * 权威源:one-creator `brain-mcp/app/http/cockpit_routes.py`,它就地调
+ * `brain-mcp/app/snapshot.py::build()` + `brain-mcp/kernel/boundary/egress.py` 现取现返。
  *
  * ADR-0072 之后**没有 `brain/latest.json` 这份文件了**:跨域主路从 bus 邮筒换成
  * tailnet 隧道,公网不再持有任何私域数据副本。dumper 不是被废弃,是换了入口——

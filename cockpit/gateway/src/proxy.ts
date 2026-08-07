@@ -12,7 +12,7 @@ import type { GatewayConfig } from "./config.js";
  * 只加两件事:
  *  · `X-OC-Face: public`  标记这条来自公网面(私域审计据此区分,本地调用不记)
  *  · `X-OC-Hand: <name>`  透传**手的身份**,而非以网关身份调用
- *    → 私域按既有 gate/persona.py 决策,功能对等不打折,且审计能追到具体哪只手
+ *    → 私域按既有 kernel/boundary/persona.py 决策,功能对等不打折,且审计能追到具体哪只手
  */
 
 /** 逐跳头(hop-by-hop)不能转发 —— 转了会破坏连接语义。 */

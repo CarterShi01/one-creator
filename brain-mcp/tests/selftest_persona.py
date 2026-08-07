@@ -28,7 +28,7 @@ def main():
     # ADR 0091:`persona()` 仍如实回答"这个进程的 env 写了什么"(部署信息,还有用),
     # 但 `is_orchestrator()` **恒真** —— 能力面不再按 persona 二分。
     # 原断言("默认 hand ⇒ 不是 orchestrator")守的是那道二分,而二分已被取代:
-    #   · 跨用户隔离 → `intent/control/scope.py` 的归属行级过滤(穷举守着);
+    #   · 跨用户隔离 → `kernel/boundary/scope.py` 的归属行级过滤(穷举守着);
     #   · 未认证    → 那道认证门(北京公网机的账密 / token)。
     check("persona() 仍如实报 env(部署信息不丢)", P.persona() == "hand")
     check("★ ADR 0091:is_orchestrator 恒真 —— 能力面不再二分(隔离已搬去 scope.py)",

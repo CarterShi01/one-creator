@@ -26,10 +26,11 @@
 | `host-cron-doctor` | mechanism | substrate |  | infra/infra-ops/doctor.py | crontab 加两行:0 * * * * python3 <repo>/infra/infra-ops/doctor.py --no-alert >> /tmp/oc-doctor-refresh.log 2>&1 与 0 10 * * * python3 <repo>/infra/infra-ops/doctor.py >> /tmp/oc-doctor.log 2>&1 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | infra/infra-ops/learning-heartbeat.sh | crontab 加行(ADR 0056) |
 | `host-cron-notebook-backup` | mechanism | notebook |  | external/notebook/notebook-backup.sh | crontab 加行(见 docs runbook) |
+| `memory-index-engine` | mechanism | brain-memory |  | brain-mcp/domains/memory/bm_engine.py | `pip install basic-memory`(需 Python ≥3.12)后 `bm sync` 重建; 或设 `OC_MEMORY_ENGINE=fs` 显式退回文件系统后端(检索降级为朴素扫描,读写不受影响)。 |
 | `nginx` | mechanism | deploy |  | infra/deploy/nginx | 宿主 nginx + certbot;cp infra/deploy/nginx/*.conf 模板(见 remote-access runbook) |
 | `project-declaration-drift` | mechanism | records |  | project/materialize/compile/apply.py | 对漂移项目重跑 project/materialize/compile/apply.py <slug> --hand <hand> --workdir <dir> |
-| `records-substrate-drift` | mechanism | records |  | brain-mcp/registry/records_sweep.py | 对漂移项目重跑 projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
-| `records-sweep` | mechanism | records |  | brain-mcp/registry/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装 |
+| `records-substrate-drift` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | 对漂移项目重跑 domains/project/projects_registry.py ensure <slug> <workdir>(声明=推导缓存) |
+| `records-sweep` | mechanism | records |  | brain-mcp/offline/housekeeping/records_sweep.py | fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装 |
 | `ticnote-recorder` | hardware | recording |  | team/core/skills/ticnote-api.md | 购置/找回硬件;云端账号见 ticnote-api skill |
 | `usage-sweep` | mechanism | usage |  | team/team-ops/usage/sweep.py | crontab 加行:45 9 * * * docker exec oc-hermes-agent python3 <repo>/team/team-ops/usage/sweep.py |
 
@@ -41,7 +42,7 @@
 | `brain-mcp` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
 | `brain-mcp-orchestrator` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
 | `cli-proxy-api` | mechanism | router | ★ | docker-compose.yml | infra/infra-ops/up.sh |
-| `cockpit-data-endpoint` | mechanism | brain |  | brain-mcp/serve/cockpit_routes.py | 看各 adapter 是否可用(python3 brain-mcp/projection/snapshot.py --selftest);brain-mcp 重启 |
+| `cockpit-data-endpoint` | mechanism | brain |  | brain-mcp/app/http/cockpit_routes.py | 看各 adapter 是否可用(python3 brain-mcp/app/snapshot.py --selftest);brain-mcp 重启 |
 | `derper` | mechanism | tailscale-relay |  | infra/compose/docker-compose.derper.yml | docker compose -f infra/compose/docker-compose.derper.yml up -d |
 | `happy-relay` | mechanism | mobile-relay |  | infra/compose/docker-compose.happy.yml | docker compose -f infra/compose/docker-compose.happy.yml up -d(勿 --remove-orphans) |
 | `hermes-agent` | mechanism | brain | ★ | docker-compose.yml | infra/infra-ops/up.sh |
@@ -75,10 +76,11 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `cross-domain-audit` | mechanism | brain |  | brain-mcp/gate/audit.py | 确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点 |
+| `cross-domain-audit` | mechanism | brain |  | brain-mcp/kernel/boundary/audit.py | 确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点 |
 | `hermes-home` | mechanism | brain-memory | ★ | hermes-home | git clone oc-brain-bus 恢复(记忆/skill/profile/cron) |
 | `kanban-db` | mechanism | kanban | ★ | hermes-home/kanban.db | ❌ 无备份:盘坏=看板/卡/事件蒸发(记忆/skill 不受影响)。TODO: docs/TODO.md#基础设施 |
 | `lark-credentials` | account | info-gateway |  | docker-compose.yml | 飞书开放平台重新申请 app 凭证,填入 hermes-home/.env |
+| `memory-space` | mechanism | brain-memory | ★ | brain-mcp/domains/memory/memory_space.py | git clone oc-brain-bus 恢复(Memory 空间是纯 markdown,重建索引即可) |
 | `model-provider-quota` | account | router |  | — | TODO(创始人补充) |
 | `notebook` | mechanism | knowledge |  | notebook | notebook-manager repo 恢复 |
 | `router-config` | account | router | ★ | external/router/cli-proxy-api/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |

@@ -8,7 +8,7 @@
      `toast_notifications`(webui 的 UI 偏好)不 pick 就出不去。
   3. usage 解析:纯 `str → dict`,移植自 webui,行为必须对齐。
   4. 可改字段闭集:座舱不该能改调度器拥有的字段(`id` / `last_run_at` / …)。
-  5. 面归属:cron **写面**不进 Bot 面(只读四件放行)—— 见 `gate/persona.py` 的理由。
+  5. 面归属:cron **写面**不进 Bot 面(只读四件放行)—— 见 `kernel/boundary/persona.py` 的理由。
 
 跑真 job 的路径(`cron_runner`)**不在这里测**:那会真的调模型、真的花钱、
 还可能往创始人的投递渠道里冒东西。那部分靠 `selftest_hermes_contract` 的符号契约兜。

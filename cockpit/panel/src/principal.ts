@@ -205,8 +205,8 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
    * ## 为什么这不是"放开数据"
    *
    * 裁剪本来就有两份实现,这里是**第二份**:
-   *   · 第一份在私域 —— `projection/snapshot.py` 收 `principal` 出快照,
-   *     `serve/cockpit_routes.py` 按 `(principal, board)` 分键缓存;
+   *   · 第一份在私域 —— `app/snapshot.py` 收 `principal` 出快照,
+   *     `app/http/cockpit_routes.py` 按 `(principal, board)` 分键缓存;
    *   · 第二份是这里 —— 旧注释自己就写着「**这里是纵深,不是唯一防线**」。
    *
    * 0091 用一条横切规则换掉 32 份面闭集,同一条纪律适用于这里:
@@ -219,7 +219,7 @@ export function scopeCockpit(snapshot: CockpitSnapshot, principal: Principal): C
    * 只是不再需要先裁一遍。保留恒等函数让这次改动只有一处语义变化,可读也可 revert。
    *
    * ⚠️ 随之成为死代码的 `sanitizeProject` / `sanitizeWorkItem` 等**本轮不删** ——
-   * 面的塌缩与清单的清理分两步,同 `gate/persona.py` 的处置。
+   * 面的塌缩与清单的清理分两步,同 `kernel/boundary/persona.py` 的处置。
    */
   void principal;
   return snapshot;

@@ -1,4 +1,4 @@
-"""brain-mcp/serve/admission_routes.py — 准入清单端点(ADR 0072 终态)。
+"""brain-mcp/app/http/admission_routes.py — 准入清单端点(ADR 0072 终态)。
 
 ## 它替掉了什么
 
@@ -37,23 +37,29 @@ ADR 0072 打通 tailnet 隧道后这个前提没了 —— 为了传一个 sha25
 """
 import json
 import os
+import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mcp → repo
+_BRAIN = _HERE
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path(app/kernel/domains 在其中)
 
 
 def _admission():
     """准入模块 —— 唯一真相源,本模块只做搬运,不做第二套实现。
 
     2026-07-28 前它住 `dumper/`,这里要手动 `sys.path.insert` 才够得着;
-    现已迁入 `gate/`(它本来就是一道边界),由 `_paths.py` 挂载 → 扁平 import。
+    现已迁入 `kernel/boundary/`(它本来就是一道边界),由 `_paths.py` 挂载 → 扁平 import。
     """
-    import admission  # noqa: E402  gate/admission.py
+    import admission  # noqa: E402  kernel/boundary/admission.py
     return admission
 
 
 def public_keys():
-    """未撤销 key 的 hash 清单。形状与 `gate/admission.py::export_public()` 完全一致 ——
+    """未撤销 key 的 hash 清单。形状与 `kernel/boundary/admission.py::export_public()` 完全一致 ——
     公网侧 `shared/admission.ts` 按这个形状解析,换源不换契约。"""
     return _admission().export_public()
 

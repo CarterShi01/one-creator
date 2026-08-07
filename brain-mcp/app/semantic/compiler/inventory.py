@@ -21,7 +21,7 @@ FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 #
 # `verification-plane.md` §2 立的规矩:「触发条件里写的是**会影响我的文件**,
 # 不是**属于我的文件**」。而这条纪律**自己没有闸守着**,于是它被违反了:
-# `semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/projection/semantic/**`
+# `semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/app/semantic/**`
 # 一类"属于我的",而下面这三个真正的输入一个都不在里面 ——
 # 改 `persona.py` 加一个工具、改 `team/core/commands/` 加一个命令、加一篇设计章,
 # **都不会触发这个 workflow**,于是 `inventory.json` 悄悄漂掉。

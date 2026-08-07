@@ -1,9 +1,9 @@
-"""brain-mcp/serve/cockpit_routes.py — 人面数据端点(ADR 0072 落地阶段 1)。
+"""brain-mcp/app/http/cockpit_routes.py — 人面数据端点(ADR 0072 落地阶段 1)。
 
 跨域主路从 bus 邮筒换成 tailnet 隧道之后,公网面板不再读 bus 快照文件,而是**穿隧道
 直接向私域要**。本模块把那份数据挂成一条只读 HTTP 路由:
 
-  GET /cockpit/snapshot        → projection/snapshot.py::build() 的 JSON
+  GET /cockpit/snapshot        → app/snapshot.py::build() 的 JSON
   GET /cockpit/snapshot?board= → 指定看板
 
 为什么是 HTTP 路由而不是 MCP 工具:受众是**人面(api/ → web)**,它要的是一份 JSON,
@@ -37,7 +37,7 @@ while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.
     _R = os.path.dirname(_R)
 if _R not in sys.path:
     sys.path.insert(0, _R)
-import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path(projection/ 在其中)
+import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path(app/kernel/domains 在其中)
 
 _CACHE = {"at": 0.0, "key": None, "doc": None}
 _BUILD_LOCK = asyncio.Lock()
@@ -73,7 +73,7 @@ def _assert_doctor_not_recursive():
     offenders = []
     for c in infra_api.resources():
         check = str((c.get("doctor") or {}).get("check") or "")
-        if "brain-mcp/serve/cockpit_routes.py" in check and "--health-selftest" not in check:
+        if "brain-mcp/app/http/cockpit_routes.py" in check and "--health-selftest" not in check:
             offenders.append(str(c.get("name")) + ": " + check)
     if offenders:
         raise RuntimeError("递归 doctor 检查会触发 snapshot 自调用: " + "; ".join(offenders))
@@ -82,7 +82,7 @@ def _assert_doctor_not_recursive():
 def _build(board=None, principal=None):
     """调快照构建器。
 
-    ★ 2026-07-28:构建器已从 `dumper/snapshot.py` 搬到 `brain-mcp/projection/snapshot.py`,
+    ★ 2026-07-28:构建器已从 `dumper/snapshot.py` 搬到 `brain-mcp/app/snapshot.py`,
     原先那段把 dumper 手工塞进 sys.path 的 hack 随之消失。
     """
     import snapshot
@@ -94,7 +94,7 @@ def _principal_of(request):
     """这次快照请求代表谁(实施计划 W5)。
 
     ★ **不读 contextvar**,直接从请求头取。理由:`/cockpit/snapshot` 是
-      `mcp.custom_route`,`gate/audit.py` 的中间件包在 FastMCP 的 http app 外层、
+      `mcp.custom_route`,`kernel/boundary/audit.py` 的中间件包在 FastMCP 的 http app 外层、
       确实覆盖它 —— 但这里显式读一次成本为零,而且让"快照按谁构建"这件事在本文件里
       **看得见**,不必去另一个文件里追一条隐式的上下文。
 

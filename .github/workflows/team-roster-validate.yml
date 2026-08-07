@@ -42,7 +42,7 @@ jobs:
       - name: reverse-import selftest(反向投射:class 检测 + 绑定追加幂等)
         run: python3 brain-mcp/bridge/sourcing/reverse-import.py --selftest
       - name: routing 守门 selftest(路由面 profile 粒度·不暴露资源,E1/ADR 0047)
-        run: python3 brain-mcp/native/team/routing.py
+        run: python3 brain-mcp/domains/team/routing.py
       - name: usage 台账 selftest(popcon spool:record/聚合/metadata-only/fail-safe,E11/ADR 0051)
         run: python3 team/materialize/state/oc_usage.py --selftest   # ADR 0055:运行态归 state/
       - name: gateway 用量 scraper selftest(agentgateway metric→oc_usage delta,E11①/ADR 0053)

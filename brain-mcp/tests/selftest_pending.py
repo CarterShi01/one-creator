@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""待人项(HITL)的格式与状态机 —— `native/kanban/pending.py`。
+"""待人项(HITL)的格式与状态机 —— `domains/execution/pending.py`。
 
 **为什么单独一个文件:** 改造前这套东西有两个致命性质,本测试逐条钉死它们不再回来:
 

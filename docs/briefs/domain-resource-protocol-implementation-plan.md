@@ -96,8 +96,11 @@ last_reconciled: "2026-08-08"
 - P5-r 已落地: `concept.task.record` semantic card 与 handbook/dist 已补明
   Records 索引 domain mutation approval receipt,但不复制源正文或 draft payload;
   handbook 旧 `projection/semantic` 路径同步改为当前 `app/semantic`。
-- 下一步是 P5-s:清理/修正仍指向旧 `brain-mcp/gate`、`projection/semantic` 的注释或文档,
-  只改当前事实会误导实现者的入口说明。
+- P5-s 已落地:清理/修正当前 CI、runbook、contract 注释、Infra 声明和 Brain MCP
+  运行说明里仍指向旧 `brain-mcp/gate` / `projection` / `native` / `intent/control`
+  / `serve` 的入口路径;历史说明只在明确标注“改造前”的位置保留。
+- 下一步是 P5-t:给这类重构后的活入口补轻量漂移闸,至少覆盖 GitHub Actions
+  `paths`、Infra doctor check、Cockpit source refs 与 Brain MCP 当前 runbook 入口。
 
 ### P1. Manifest 和校验门
 

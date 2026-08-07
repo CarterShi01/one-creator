@@ -32,7 +32,7 @@
 #   form       doc(有 frontmatter 的 markdown) | store(机器/半机器写的存量,无 frontmatter)
 #              ★ 显式判别式,**不是**「某字段为 null」。schema 按它条件必填 / 条件禁止。
 #   dir        form:doc 必填(数组;<unit> = docs/work/<workitem-id>-<slug>)
-#              消费者:brain-mcp/native/workitem/workitem_service.py 的 _expected_documents()
+#              消费者:brain-mcp/domains/work/workitem_service.py 的 _expected_documents()
 #   template   模板(相对 context/materialize/);null = 暂无
 #              ★ 路径前缀须与 tier 对齐:tier1 → templates/single/,tier2 → templates/durable/
 #   schema     frontmatter schema(相对 core/)
@@ -235,7 +235,7 @@ entries:
   status: implemented
   note: >-
     语义卡 Catalog(ADR 0078/0079):系统概念/表面/轨迹的**构造式投影**,内容寻址、有 lock 与 hash 漂移门。
-    真相是 brain-mcp/projection/semantic/cards/ 编译出的 catalog。
+    真相是 brain-mcp/app/semantic/cards/ 编译出的 catalog。
     ★reads_via: [] 是实情不是遗漏:Catalog 经 Panel 编译期注入,不走运行时读门。
     ★harvest: null 是**结构性**的,不是保守 —— 它是编译产物,人往里「留」不了东西;
       要影响它得改 cards/,那是写卡不是收割。

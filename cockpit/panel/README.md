@@ -137,8 +137,8 @@ Semantic Projection 编译带 revision/hash 的 core export，并同步为 Panel
 Cockpit Surface metadata、Tool Registry 自动动作语义组装一份内存 Catalog，再按请求 principal 投影。
 
 ```bash
-python ../one-creator/brain-mcp/projection/semantic/compiler/build.py
-# 将 one-creator/brain-mcp/projection/semantic/dist/cockpit-core.v1.json
+python ../one-creator/brain-mcp/app/semantic/compiler/build.py
+# 将 one-creator/brain-mcp/app/semantic/dist/cockpit-core.v1.json
 # 同步为 panel/resources/semantic/core.v1.json
 npm --prefix panel run semantic:eval
 ```
@@ -170,7 +170,7 @@ Tool Registry/MCP 契约中维护，不与语义卡双写。
 `GET /api/health` 返回 `semantic:{ok,revision}`。`ok:false` 时只读页面仍可用，但 BotRun 拒绝在缺失语义目录时
 假装完整回答；生产发布不得把这一状态当健康完成。
 
-准入的**权威清单在私域**:`brain-mcp/gate/admission.py` 生成/保存 hash,
+准入的**权威清单在私域**:`brain-mcp/kernel/boundary/admission.py` 生成/保存 hash,
 panel 经隧道 `GET /admission` 读取。本服务只拿 hash 比对—— **公网机被攻陷也拿不到可用 key**。
 
 ## 跑起来
@@ -187,13 +187,13 @@ OC_BRAIN_URL=http://100.x.x.x:8933 OC_LOGIN_USER=founder OC_LOGIN_PASSWORD='<强
 
 ```bash
 # 投影层 + bot 层冒烟(不需要 bus、不需要私域、**不需要真 LLM key**)
-python3 ../../../one-creator/brain-mcp/projection/snapshot.py --dry-run > /tmp/snap.json
+python3 ../../../one-creator/brain-mcp/app/snapshot.py --dry-run > /tmp/snap.json
 node dist/panel/src/smoke.js /tmp/snap.json
 ```
 
 冒烟盯的是契约不变式(字段齐全 · severity 预排 · category 已归一 · **投影不放大权限**),
 不是像素。最后一条尤其重要:它实测抓出过 `sources[].error` 把宿主绝对路径带出私域,
-已在 `brain-mcp/gate/egress.py:error_text()` 从源头修掉。
+已在 `brain-mcp/kernel/boundary/egress.py:error_text()` 从源头修掉。
 
 bot 那几条同源:送进 LLM 的上下文是**这台公网机唯一主动外发的内容**,所以它自己要被测,
 不能只靠"快照本来就干净"。`ask` 全链路用**本地 stub LLM** 跑通 —— 比拿真 key 跑一次更可靠:
@@ -203,6 +203,6 @@ key 会过期、会被吊销、会让验证依赖外部服务,而契约不会。
 ## 两条别忘的边界
 
 1. **公网写的是意图,不是真相**。本服务的 `intents.ts` 那道白名单是**早失败**用的,
-  **私域 `brain-mcp/intent/control/appliers.py` 那道才是权威**。任何"公网校过了就该放行"的想法都是错的。
+  **私域 `brain-mcp/usecases/appliers.py` 那道才是权威**。任何"公网校过了就该放行"的想法都是错的。
 2. **读一律 `git show <ref>:<path>`,不 checkout**。两条流在同一个 checkout 里走两个分支;
    若读依赖工作树在哪个分支,写意图就会把读快照搞坏(已实测踩过)。

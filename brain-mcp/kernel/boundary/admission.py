@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""brain-mcp · gate/admission — 公网网关的准入 key 管理(ADR 0064:应用层准入)。
+"""brain-mcp · kernel/boundary/admission — 公网网关的准入 key 管理(ADR 0064:应用层准入)。
 
 tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free` 撑不住独木桥,
 必须换一个应用层等价物——这里就是那把钥匙的私域侧管理。
@@ -11,12 +11,12 @@ tailnet 原本提供的是**网络层**准入;端点搬上公网后,`secret-free
 见 `brain-mcp/.gitignore` 的 `.state/` 规则)。
 
 ⚠ 路径由 `DEFAULT_PATH = os.path.join(_HERE, ".state", ...)` 给出,**跟着本模块走**。
-  2026-07-28 从 `dumper/` 搬到这里时,那份清单文件必须一并搬 —— 否则读不到
+  2026-07-28 从 `dumper/` 搬到边界层时,那份清单文件必须一并搬 —— 否则读不到
   会让 `export_public()` 返回空列表,`GET /admission` 依然 **200**,而每只手都拿 401。
   (最坏的一种失败:不报错,只是谁都进不来;而 401 会让人去查自己的 token、查错方向。)
 
 ★ 下发链路(2026-07-26,ADR 0072 终态):公网网关穿隧道直接来要 ——
-    `GET <brain>/admission` → brain-mcp/serve/admission_routes.py → 本模块 export_public()
+    `GET <brain>/admission` → brain-mcp/app/http/admission_routes.py → 本模块 export_public()
 旧链路是 `dump_bundle.py` 推上 bus 的 `bundles/admission.json`,网关再 git fetch 读——
 那是隧道之前“公网够不到私域”时的办法,已退役。
 **影响到你的只有一点:`revoke` 现在最坏 60 秒生效(网关侧缓存),旧链路要等 10 分钟 cron。**
@@ -100,7 +100,7 @@ def list_entries(path=DEFAULT_PATH):
 
 
 def export_public(path=DEFAULT_PATH):
-    """未撤销 key 的清单 —— `brain-mcp/serve/admission_routes.py` 的 `GET /admission` 发的就是它。
+    """未撤销 key 的清单 —— `brain-mcp/app/http/admission_routes.py` 的 `GET /admission` 发的就是它。
 
     ## 双形状下发(实施计划 W1)—— 为了消掉部署顺序风险
 

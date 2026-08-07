@@ -162,7 +162,7 @@ def is_stale_request(item, live_run):
 async def _visible_boards(io, boards, viewer):
     """按可见性收窄板集合。**无身份时不收窄。**
 
-    ★ 这条与 `work_next` 的派发闸、`projection/snapshot._visibility` 是**同一条规则**:
+    ★ 这条与 `work_next` 的派发闸、`app/snapshot._visibility` 是**同一条规则**:
       无身份(私域本地 stdio / 未归属 token)那条路上没有第二个用户,贸然全滤
       会让单用户部署**什么都看不到**。`work_next` 的注释早就写过这个失败模式,
       而 `work_pending` / `work_changes` 刚落地时把它重演了一遍 ——
@@ -203,7 +203,7 @@ async def scope_visible(io, ctx, project, board, tool):
     sc = await P.resolve(ctx, project=project, board=board)
     if "error" in sc:
         return None, sc
-    # 闸只有**一处实现**(`intent/control/scope.py`)—— 0091 用一条横切规则换掉了
+    # 闸只有**一处实现**(`kernel/boundary/scope.py`)—— 0091 用一条横切规则换掉了
     # 32 份面闭集,既然是一条就不能在这里再抄一份。这里只做 (sc, err) 的形状适配。
     err = await SCOPE.check(io, sc["board"], tool)
     return (None, err) if err else (sc, None)
@@ -279,7 +279,7 @@ def register(mcp, *, io, persona=None):
           不给 options 就用默认闭集。可选 `tool_call` 带 ACP ToolCall 摘要(它想干什么)。
         · `kind='input'`(默认) → 要人给一段自由文本(含手侧「我干不下去了,需要你给个东西」)。
         · `source` 标执行体(`hand` 默认 / `acp`);`resume` 是执行体自己续跑用的不透明信息。
-        **格式与状态机在大脑侧只有一份实现(`native/kanban/pending.py`),手不要自己拼 marker。**"""
+        **格式与状态机在大脑侧只有一份实现(`domains/execution/pending.py`),手不要自己拼 marker。**"""
         import report_work
         return await report_work.signal(
             io, scope_visible, task_id, run_id, sig, result=result, summary=summary,

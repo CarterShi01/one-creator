@@ -289,7 +289,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["回答", "批准", "放行请求", "回复 agent", "HITL"],
       tags: ["board", "card", "hitl", "acp", "decision-queue"],
       exposure: "private",
-      source_refs: ["contract/board.ts", "brain-mcp/native/kanban/pending.py"],
+      source_refs: ["contract/board.ts", "brain-mcp/domains/execution/pending.py"],
     },
   },
   {
@@ -353,7 +353,7 @@ export const L0_CAPABILITIES: readonly CapabilityDescriptor[] = [
       aliases: ["记一笔", "记录杂思", "存下来", "上浮结论"],
       tags: ["notebook", "capture", "inbox", "append-only"],
       exposure: "private",
-      source_refs: ["brain-mcp/native/notebook/notebook_tools.py", "one-creator/docs/design/action-plane.md"],
+      source_refs: ["brain-mcp/domains/notebook/notebook_tools.py", "one-creator/docs/design/action-plane.md"],
     },
   },
 ] as const;

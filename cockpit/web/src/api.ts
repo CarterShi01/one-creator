@@ -354,7 +354,7 @@ export function fetchActionFlows(view?: string): Promise<{
  * 边界在服务端。
  *
  * ⚠️ 返回形状是 `{file, content}` —— 这是 `notebook_tools.read()` 的原生形状
- * (`brain-mcp/native/notebook/notebook_tools.py:66`),**不是 `{text}`**。
+ * (`brain-mcp/domains/notebook/notebook_tools.py:66`),**不是 `{text}`**。
  * 超过 `limit` 时 `content` 尾部会带 `…(truncated)`,由权威侧截断,前端不再二次截。
  */
 export function readNote(path: string): Promise<{ file?: string; content?: string }> {

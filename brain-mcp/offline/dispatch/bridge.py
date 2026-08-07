@@ -33,7 +33,7 @@ _R = os.path.dirname(os.path.abspath(__file__))
 while _R != os.path.dirname(_R) and not os.path.isfile(os.path.join(_R, "_paths.py")):
     _R = os.path.dirname(_R)
 sys.path.insert(0, _R)
-import _paths  # noqa: F401,E402 — kanban_tools(native/kanban)·hermes_native(native)·lark_notify(bridge/housekeeping) 解析
+import _paths  # noqa: F401,E402 — kanban_tools(domains/execution)·hermes_native(domains/execution)·lark_notify(bridge/housekeeping) 解析
 import kanban_tools as K  # noqa: E402
 
 _SRC = os.environ.get("OC_HERMES_SRC")

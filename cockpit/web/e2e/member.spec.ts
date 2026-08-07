@@ -43,7 +43,7 @@ test("① member 经用户表登录,授权项目来自声明层 members", async 
    * ★ ADR 0091 起,原来那条「listed-private 不该出现在 bob 身上」**翻转**了。
    *
    * 它验的是 panel 侧 `scopeCockpit()` 的裁剪,而那层已塌成恒等 —— 裁剪回到唯一的一处:
-   * 私域出快照时按 principal 裁(`projection/snapshot.py`)。本文件的 mock brain
+   * 私域出快照时按 principal 裁(`app/snapshot.py`)。本文件的 mock brain
    * **不模拟那个**,它对谁都返回同一整份,所以这里断言"看不到"只能证明 mock 的行为。
    *
    * 跨用户隔离的真断言在私域侧(`selftest_recall_scope` / `selftest_scope_exhaustive` /

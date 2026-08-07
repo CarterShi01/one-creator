@@ -3,7 +3,7 @@
 ## 为什么是 contextvars,不是环境变量
 
 仓里已经有两处"临时把 `HERMES_HOME` 换掉再换回来"的写法
-(`intent/control/appliers.py` 的 `_with_temp_home`、`declare_api.py` 的同款)。
+(`usecases/appliers.py` 的 `_with_temp_home`、`declare_api.py` 的同款)。
 那两处是**单线程脚本路径**,换 env 没问题。
 
 **搬进请求路径就是并发串号**:`os.environ` 是进程全局的,两个请求交错时
@@ -101,7 +101,7 @@ def has_current():
 #   · 公网面,无身份                    → **匿名,零权**(回落=兜底成 founder=灾难)。
 # 判据落在 `gate/viewer.py`,这里只负责把这一位事实带进请求上下文。
 #
-# 与 principal 同一个中间件设置(`gate/audit.py`),同一条 finally 复位 —— 不新开机制。
+# 与 principal 同一个中间件设置(`kernel/boundary/audit.py`),同一条 finally 复位 —— 不新开机制。
 _PUBLIC_FACE = contextvars.ContextVar("oc_public_face", default=False)
 
 

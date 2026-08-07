@@ -2,7 +2,7 @@
 
 薄绑定:参数校验 + 错误映射 + `io` 编组,业务逻辑全在 `cron_tools` / `cron_runner`。
 
-★ 面归属见 `gate/persona.py::CRON_INTENTS` —— 只在 `COCKPIT_ONLY`,
+★ 面归属见 `kernel/boundary/persona.py::CRON_INTENTS` —— 只在 `COCKPIT_ONLY`,
 **永不进 `PANEL_SURFACE`**(让 LLM 能建定时 prompt = 把注入面变成自复制的)。
 """
 from __future__ import annotations

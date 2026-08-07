@@ -16,7 +16,7 @@ import { BOARD_CARD_STATUS, BOARD_COLUMNS, CRON_STATE } from "../../contract/boa
 /**
  * 看板面投影(Card 层)—— ADR 0083。
  *
- * Brain 侧已经做过归并与白名单(`brain-mcp/gate/egress.py::card_graph`),这里**不重做**,
+ * Brain 侧已经做过归并与白名单(`brain-mcp/kernel/boundary/egress.py::card_graph`),这里**不重做**,
  * 只做两件本层该做的事:
  *   ① 可用性语义保真 —— `undefined`(源不可达)→ `null`,`[]`(确认没有图)原样;
  *   ② 纵深校验 —— 状态值必须落在契约闭集里,越界一律 `unknown`(不信上游,也不猜)。

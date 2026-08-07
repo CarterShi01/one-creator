@@ -25,7 +25,7 @@ OPS = ("upsert",)
 MAX_CONTENT = 20000
 REQUIRED = ("id", "target", "op")
 
-# slug 必须落在 `brain-mcp/registry/project.py::normalize()` 的**值域**里:
+# slug 必须落在 `brain-mcp/domains/project/project.py::normalize()` 的**值域**里:
 # 首尾字母数字,中间只许 [a-z0-9._-],长度 ≤64。
 #
 # ⚠ 这不是洁癖,是拦一条**私域任意路径写**:slug 一路流到

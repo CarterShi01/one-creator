@@ -18,7 +18,7 @@ work_next 各自把同批卡完整重做一遍——数据层有 run-id 守卫�
 
 原注释写着「租约无持有者身份(手侧无稳定 identity):同一只手断线重连后自己的卡也会显示
 leased……leased ≠ 禁止,是"先想想是不是你的"」。**W1 之后手有稳定身份了**
-(token → user,见 `gate/admission.py`),那条缺陷可以真的修掉:同一 holder 再来,
+(token → user,见 `kernel/boundary/admission.py`),那条缺陷可以真的修掉:同一 holder 再来,
 自己的租约**不算 leased**,续租后直接接着做。
 
 ### ② 跨用户抢单**不靠这里挡**

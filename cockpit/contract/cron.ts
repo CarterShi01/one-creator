@@ -13,7 +13,7 @@ import type { CronJobProjection } from "./board.js";
  * 瞬时用 —— 与 ADR 0083 的 `kanban_card`(卡正文的唯一出口)同一条纪律。
  *
  * ⚠️ 契约字段不许在本仓单方面改。要改先回私域(one-creator)对齐 —— 那边
- * `brain-mcp/native/cron/cron_tools.py::shape_detail` 是构造式白名单,不 pick 就不存在。
+ * `brain-mcp/domains/schedule/cron_tools.py::shape_detail` 是构造式白名单,不 pick 就不存在。
  */
 
 export type { CronJobProjection };

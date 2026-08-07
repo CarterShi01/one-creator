@@ -1,4 +1,4 @@
-"""brain-mcp/gate/audit.py — 跨域调用审计(ADR 0072 落地阶段 2)。
+"""brain-mcp/kernel/boundary/audit.py — 跨域调用审计(ADR 0072 落地阶段 2)。
 
 隧道打通之后,私域 brain-mcp 会收到**来自公网网关的调用**。ADR 0072 §五缓解清单第 4 条
 要求:记录每次调用的「工具/路径 + 透传的手身份 + 来源 IP」。
@@ -10,7 +10,7 @@
 网关**不能**自称身份免责:头是网关填的,但网关自身要过 tailnet ACL 才连得上,
 且这里把「来源 IP + 声称的身份」一起记 —— 对不上就是可查的异常。
 
-只做记录,不做拒绝。拒绝仍归 `gate/persona.py` 的 surface 门(那是能力边界),
+只做记录,不做拒绝。拒绝仍归 `kernel/boundary/persona.py` 的 surface 门(那是能力边界),
 本模块是**可观测性**,不是第二道门 —— 两者别混。
 """
 import json

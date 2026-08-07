@@ -13,7 +13,7 @@
 
 ## 清单从哪来:`persona.INTENTS`,**不手抄第二份**
 
-工具清单只有一处真相(`gate/persona.py::INTENTS`)。这里 import 它而不是复制一份,
+工具清单只有一处真相(`kernel/boundary/persona.py::INTENTS`)。这里 import 它而不是复制一份,
 所以"加了工具"和"这条测试知道有新工具"是同一个动作 —— 漏不掉。
 (W2 拆掉面闭集之后,`INTENTS` 就是那份唯一清单,本测试的依据只会更硬。)
 
@@ -111,7 +111,7 @@ check("每条豁免都写了理由,且理由不是空话",
 scope_path = next((os.path.join(r, "scope.py") for r, _d, fs in os.walk(_BRAIN)
                    if "scope.py" in fs), "")
 scope_src = open(scope_path, encoding="utf-8").read() if scope_path else ""
-check("闸的实现在 `intent/control/scope.py`,且它自己就调 VIEWER + can_see",
+check("闸的实现在 `kernel/boundary/scope.py`,且它自己就调 VIEWER + can_see",
       "VIEWER.resolve" in scope_src and "can_see" in scope_src)
 
 others = []

@@ -1,11 +1,11 @@
 """brain-mcp · declare_api — 声明层写工具(ADR 0072 补 0071 在隧道路径上的缺口)。
 
 **为什么需要它**:ADR 0071 裁定功能对等、让公网能建 project / 改 team 声明,但那条链路是
-「公网 → bus 意图 → intent/control/appliers.py」。ADR 0072 把主路换成隧道直调 brain-mcp 之后,
+「公网 → bus 意图 → usecases/appliers.py」。ADR 0072 把主路换成隧道直调 brain-mcp 之后,
 这两个能力**在 MCP 工具面上并不存在** —— brain-mcp 有 memory_write / squad_set / team_commit,
 唯独没有"建项目"和"改 team 声明"。不补,0071 的对等在新主路上就落空了。
 
-**不重写实现**:两个工具直接调 `intent/control/appliers.py` 的 `_apply_project` / `_apply_team` ——
+**不重写实现**:两个工具直接调 `usecases/appliers.py` 的 `_apply_project` / `_apply_team` ——
 那里已经有全部该有的东西(声明层落盘 · category/division 值域对账 · exposure 单向门保护 ·
 team 改动过 validate_roster 否则整文件回滚 · 保留注释的文本手术 · 派生视图重生)。
 bus 路径与隧道路径**共用同一份 applier**,两条路不可能漂移。
@@ -35,7 +35,7 @@ def _appliers():
     """惰性接 applier 与入境校验。返回 (appliers 模块, ingress 模块)。
 
     ★ 2026-07-28:两者已从 `dumper/` 搬进 brain-mcp
-    (`apply.py` → `intent/control/appliers.py`、`intents.py` → `gate/ingress.py`),
+    (`apply.py` → `usecases/appliers.py`、`intents.py` → `kernel/boundary/ingress.py`),
     原先那段 `sys.path.insert(_REPO/"dumper")` 的手工 hack 随之消失 ——
     `_paths.py` 的扁平导入直接解析得到。惰性导入保留:selftest 环境可能没装齐依赖。
     """

@@ -61,7 +61,7 @@ def _mine_across_boards(roles, status, project_board, limit=50):
 
 
 def _not_visible(board):
-    """看不见与不存在的同一个回答 —— 形状由 `intent/control/scope.py` 单点定义。
+    """看不见与不存在的同一个回答 —— 形状由 `kernel/boundary/scope.py` 单点定义。
 
     这里**只做转发**:闸只有一处实现(0091 用一条横切规则换掉 32 份清单,
     既然是一条就不能在这里再拼一份)。`selftest_scope_exhaustive` 有一条断言

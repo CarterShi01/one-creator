@@ -286,7 +286,7 @@ components:
     area: brain-memory
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/native/memory/memory_space.py
+    declared_in: brain-mcp/domains/memory/memory_space.py
     critical: true
     doctor: { check: "backup-age:hermes-home:1" }   # 它住 <HERMES_HOME>/memory,与 hermes-home 同一条备份
     recovery: { how: "git clone oc-brain-bus 恢复(Memory 空间是纯 markdown,重建索引即可)", data: "git 备份 ✓" }
@@ -297,9 +297,9 @@ components:
     area: brain-memory
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/native/memory/bm_engine.py
+    declared_in: brain-mcp/domains/memory/bm_engine.py
     critical: false          # 索引挂了不该让"按地址读一篇"也挂 —— 兜底后端永远可用
-    doctor: { check: "cmd:python3 brain-mcp/native/memory/bm_engine.py" }
+    doctor: { check: "cmd:python3 brain-mcp/domains/memory/bm_engine.py" }
     recovery:
       how: >-
         `pip install basic-memory`(需 Python ≥3.12)后 `bm sync` 重建;
@@ -310,18 +310,18 @@ components:
     area: records
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/registry/records_sweep.py
+    declared_in: brain-mcp/offline/housekeeping/records_sweep.py
     critical: false
-    doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --drift" }   # ADR 0061 ⑨:substrate 声明↔事实漂移即红
-    recovery: { how: "对漂移项目重跑 projects_registry.py ensure <slug> <workdir>(声明=推导缓存)", data: none }
+    doctor: { check: "cmd:python3 brain-mcp/offline/housekeeping/records_sweep.py --drift" }   # ADR 0061 ⑨:substrate 声明↔事实漂移即红
+    recovery: { how: "对漂移项目重跑 domains/project/projects_registry.py ensure <slug> <workdir>(声明=推导缓存)", data: none }
   - name: records-sweep
     layer: host
     area: records
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/registry/records_sweep.py
+    declared_in: brain-mcp/offline/housekeeping/records_sweep.py
     critical: false
-    doctor: { check: "cmd:python3 brain-mcp/registry/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
+    doctor: { check: "cmd:python3 brain-mcp/offline/housekeeping/records_sweep.py --sweep" }   # 脑侧兜底巡逻(t0/t1 项目无 GitHub CI);恒 rc=0=日报不阻断,明细看 doctor 输出
     recovery: { how: "fail 项目按 sweep 明细就地修记录;未装项目 install-context 补装", data: none }
   - name: project-declaration-drift
     layer: host
@@ -340,22 +340,22 @@ components:
     area: brain
     category: mechanism
     domain: io-access
-    declared_in: brain-mcp/serve/cockpit_routes.py
+    declared_in: brain-mcp/app/http/cockpit_routes.py
     critical: false   # 面板数据面;挂了创始人看不到公网面板,但手/私域不受影响
     # ADR 0072:跨域主路换隧道后,公网 api/ 穿隧道向这条路由要快照(不再读 bus)。
     # doctor 只跑 cockpit_routes.py --health-selftest(恒定极轻、不触数据源);HTTP /cockpit/health 由 release/隧道验收探。
-    doctor: { check: "cmd:python3 brain-mcp/serve/cockpit_routes.py --health-selftest" }
-    recovery: { how: "看各 adapter 是否可用(python3 brain-mcp/projection/snapshot.py --selftest);brain-mcp 重启", data: none }
+    doctor: { check: "cmd:python3 brain-mcp/app/http/cockpit_routes.py --health-selftest" }
+    recovery: { how: "看各 adapter 是否可用(python3 brain-mcp/app/snapshot.py --selftest);brain-mcp 重启", data: none }
   - name: cross-domain-audit
     layer: data-store
     area: brain
     category: mechanism
     domain: knowledge-storage
-    declared_in: brain-mcp/gate/audit.py
+    declared_in: brain-mcp/kernel/boundary/audit.py
     critical: false
     # ADR 0072 §五缓解 4:来自公网网关的每次调用都要留痕(工具/路径 + 透传身份 + 来源 IP)。
     # 落 hermes-home/audit/cross-domain.jsonl,随 hermes-home 的 git 备份。
-    doctor: { check: "cmd:python3 brain-mcp/gate/audit.py" }
+    doctor: { check: "cmd:python3 brain-mcp/kernel/boundary/audit.py" }
     recovery: { how: "确认 HERMES_HOME 可写;OC_AUDIT_LOG 可覆盖落点", data: "git 备份 ✓(随 hermes-home)" }
   - name: kanban-db
     layer: data-store

@@ -208,7 +208,7 @@ APPROVAL = frozenset({"approval_prepare"})
 #                   + HITL 回复/解阻(5,ADR 0094)+ `/brain` 后台问答通天窗(3)= 31。
 # ★ `work_pending` / `work_respond`(2026-08-06)是**执行体无关**的待人项读/答端点:
 #   手与座舱读同一份、答同一处 —— 真相源一个、触发点两个。格式与状态机的唯一实现在
-#   `native/kanban/pending.py`;按执行体分叉出第二套交互就是破了这条不变式。
+#   `domains/execution/pending.py`;按执行体分叉出第二套交互就是破了这条不变式。
 # 失明护的是【执行路径】(干卡:窄能力/一卡一作用域/board 钉死/不能写);读团队真相、intake、
 # 拆卡、作废自己的卡、给做完的活盖章、回答 runner 上浮的 pending HITL、显式问脑,
 # 都不在其内。
@@ -246,7 +246,7 @@ SQUAD = frozenset({"squad_get", "squad_set"})
 
 # 声明层写(ADR 0072 补 0071 在隧道路径上的缺口;ADR 0073 补第三张表 goal)。
 # 建/改 project 声明、改 team 声明、建/改 goal 声明。
-# 实现复用 intent/control/appliers.py 的 applier —— bus 路径与隧道路径共用一份,不可能漂移。
+# 实现复用 usecases/appliers.py 的 applier —— bus 路径与隧道路径共用一份,不可能漂移。
 # ★ 三个工具各有一个**不可写字段**(它们是控制器不是数据,只能创始人在私域手改):
 #     project_upsert → exposure(单向门,已出境收不回)
 #     goal_upsert    → budget / status(Goodhart:指标不能被被测者修改)
@@ -427,7 +427,7 @@ USER_ADMIN = frozenset({
 #
 # 所以开户/停用/踢人留在**私域面**:owner 在 :8932 座舱(自己的 CC)或
 # `python brain-mcp/tenancy/users_store.py invite <id>` 命令行做。
-# 这与创始人今天发手 token 的位置(`gate/admission.py generate`)完全一致 ——
+# 这与创始人今天发手 token 的位置(`kernel/boundary/admission.py generate`)完全一致 ——
 # **不是多一道摩擦,是同一道摩擦。**
 #
 # 公网 panel 只拿到下面这两件:

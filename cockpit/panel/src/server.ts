@@ -101,7 +101,7 @@ import type { ApprovalArgs } from "./approval.js";
  * 静默的串台路径:A 先请求把快照灌进缓存,B 在 60s TTL 内再请求,拿到的是 **A 的快照** ——
  * 不报错,只是把别人的东西给了他。
  *
- * 私域侧有一处**完全同构**的 bug(`brain-mcp/serve/cockpit_routes.py` 的 `_CACHE["key"] == board`),
+ * 私域侧有一处**完全同构**的 bug(`brain-mcp/app/http/cockpit_routes.py` 的 `_CACHE["key"] == board`),
  * 在 W5 一并修。两处都必须修:任何一处没修,整条链就还是串的。
  */
 const snapshotCache = new Map<string, { snap: CockpitSnapshot; at: number }>();
@@ -873,7 +873,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
    *
    * 「认证是唯一的权限边界:通过 = 全能力」—— 已认证用户之间不再有能力差。
    * 用户之间的隔离改由**数据**承担:私域按 principal 出快照、按归属过滤行
-   * (`brain-mcp/intent/control/scope.py`),而不是在这里按 kind 拒一整类方法。
+   * (`brain-mcp/kernel/boundary/scope.py`),而不是在这里按 kind 拒一整类方法。
    *
    * ⚠️ 这道闸此前只挡 POST,所以它从来挡不住 GET —— `/api/notebook/read` 与
    *   `/api/agent/runs` 各自另立了一道 founder-only。那两道同批删,理由同上。

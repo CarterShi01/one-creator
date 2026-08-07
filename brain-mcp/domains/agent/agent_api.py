@@ -5,7 +5,7 @@
 
 薄绑定:形状校验 + 错误映射 + `io` 编组,业务逻辑全在 `gateway_client` / `gateway_events`。
 
-★ 面归属见 `gate/persona.py::AGENT_INTENTS` —— 只在 `COCKPIT_ONLY`,
+★ 面归属见 `kernel/boundary/persona.py::AGENT_INTENTS` —— 只在 `COCKPIT_ONLY`,
 **只给已鉴权的创始人**(ADR 0088:panel 侧不再有 LLM,故进 `PANEL_SURFACE`;
 等于把注入面直接接到执行面上。这个面只给人。
 """

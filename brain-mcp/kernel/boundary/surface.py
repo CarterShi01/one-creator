@@ -58,7 +58,7 @@ def surface_for(principal, role):
       · **能力**由**一道认证门**统一放行 —— 门在北京公网机(账密 / token),
         到得了 brain-mcp 就是已认证。再按 (principal, role) 切一次能力面,
         是在回答一个已经被回答过的问题。
-      · **数据**由**一条归属规则**统一隔离 —— `intent/control/scope.py`,
+      · **数据**由**一条归属规则**统一隔离 —— `kernel/boundary/scope.py`,
         逐请求、行级、fail-closed。**用户之间的隔离在那儿,不在这儿。**
 
     所以这个函数塌成一行不是"放弃隔离",是把隔离挪到了它该在的那一层。
@@ -107,7 +107,7 @@ def selftest():
     `cron_create` / `agent_run_start` / `user_invite` …… 一共 25 项,每一项都带着
     "为什么这个不能给手"的论证。**那些论证没有作废,是换了承载**:
 
-      · "不能给**别的用户**碰" → 搬到 `intent/control/scope.py` 的归属行级过滤,
+      · "不能给**别的用户**碰" → 搬到 `kernel/boundary/scope.py` 的归属行级过滤,
         由 `tests/selftest_scope_exhaustive.py` **穷举**守着(每个工具要么过闸、
         要么写明豁免理由)。那份穷举比这张黑名单强:黑名单漏一条就 fail-open,
         穷举漏一条会当场红。
@@ -157,7 +157,7 @@ def selftest():
     _gate = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
                           "intent", "control", "scope.py")
     if not _os.path.isfile(_gate):
-        errs.append("★ 隔离闸 intent/control/scope.py 不见了 —— 能力面一律放行的前提没了")
+        errs.append("★ 隔离闸 kernel/boundary/scope.py 不见了 —— 能力面一律放行的前提没了")
     else:
         _src = open(_gate, encoding="utf-8").read()
         if "VIEWER.resolve" not in _src or "can_see" not in _src:

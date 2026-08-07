@@ -4,9 +4,9 @@
 name: infra-validate
 on:
   pull_request:
-    paths: ["infra/**", "brain-mcp/gate/egress.py", ".github/workflows/infra-validate.yml"]
+    paths: ["infra/**", "brain-mcp/kernel/boundary/egress.py", ".github/workflows/infra-validate.yml"]
   push:
-    paths: ["infra/**", "brain-mcp/gate/egress.py", ".github/workflows/infra-validate.yml"]
+    paths: ["infra/**", "brain-mcp/kernel/boundary/egress.py", ".github/workflows/infra-validate.yml"]
 jobs:
   validate:
     runs-on: ubuntu-latest

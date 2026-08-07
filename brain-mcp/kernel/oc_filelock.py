@@ -2,8 +2,8 @@
 
 ## 为什么单独成文件
 
-同一段锁逻辑此前只在 `native/workitem/workitem_store.py` 里私有存在,而
-`intent/control/work_lease.py` 用的是**裸 `fcntl`** —— 那个文件在 Windows 上 import 即炸,
+同一段锁逻辑此前只在 `domains/work/workitem_store.py` 里私有存在,而
+`domains/work/work_lease.py` 用的是**裸 `fcntl`** —— 那个文件在 Windows 上 import 即炸,
 本机连测试都跑不起来。多用户维度要动这两处,再抄第三遍就必然漂移,故收进这里。
 
 ## 名字为什么带 `oc_` 前缀

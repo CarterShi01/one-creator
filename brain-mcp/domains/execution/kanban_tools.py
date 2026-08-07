@@ -363,7 +363,7 @@ def block(task_id, reason, expected_run_id=None, board=None, db_path=None):
 # `workflows/scripts/selftest_workflow.py` 的完整放行流就在用它。所以这三件不是安全裁决,
 # 是功能缺口;按 ADR 0071 的判据(「属功能限制 → 删掉。范围保守不是安全」)补上。
 #
-# ★ 为什么必须补:`gate/egress.py::decision_queue` 把 blocked 卡派生成「等你 YES」队列,
+# ★ 为什么必须补:`kernel/boundary/egress.py::decision_queue` 把 blocked 卡派生成「等你 YES」队列,
 #   那是座舱 exception-first 的核心面。没有 unblock,座舱把事推到你面前却给不了动作 ——
 #   只能跳 hermes-webui,而它绑 127.0.0.1、公网终端够不到(`docs/remote-access.md` §19)。
 

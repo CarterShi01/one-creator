@@ -1,4 +1,4 @@
-"""brain-mcp/serve/bundle_routes.py — ADR 0055 §2 分发端点(brain-mcp 只读 GET 路由)。
+"""brain-mcp/app/http/bundle_routes.py — ADR 0055 §2 分发端点(brain-mcp 只读 GET 路由)。
 
 生产端点(创始人 2026-07-02 拍):手↔脑既有信任线、零新组件;tailnet 私域;bundle secret-free(build 时扫)。
 手侧 `oc` 从这里拉装备(worker 面 :8930 默认);同机 founder 走 fast-path 免 HTTP。
@@ -14,7 +14,10 @@ import os
 from starlette.responses import PlainTextResponse, Response
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO = os.path.dirname(os.path.dirname(_HERE))   # brain-mcp/serve → brain-mcp → repo
+_BRAIN = _HERE
+while _BRAIN != os.path.dirname(_BRAIN) and not os.path.isfile(os.path.join(_BRAIN, "_paths.py")):
+    _BRAIN = os.path.dirname(_BRAIN)
+_REPO = os.path.dirname(_BRAIN)
 _HANDS = {"cc", "codex"}                          # 白名单:只发已知手,杜绝 ../ 穿越
 
 

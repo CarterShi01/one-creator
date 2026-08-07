@@ -388,7 +388,7 @@ check(`L0 能力表:看板写闭集 == BOARD_ACTIONS(${BOARD_ACTIONS.length} 个
    * Runs/消息/Records 按 board 裁、team/infra/目标/内部慢变量一律不出。
    *
    * **那些关注点没有作废,是换了承载** —— 裁剪回到唯一的一处:私域出快照时按
-   * principal 裁(`projection/snapshot.py` + `serve/cockpit_routes.py` 按
+   * principal 裁(`app/snapshot.py` + `app/http/cockpit_routes.py` 按
    * `(principal, board)` 分键)。panel 这层是同一条规则的第二份实现,
    * 0091 的主旨就是"同一份真相不留第二份实现"。
    *

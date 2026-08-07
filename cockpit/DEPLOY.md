@@ -29,7 +29,7 @@ cd ~/workspace/one-creator && bash tools/release-cockpit.sh
 | 前后端都改了 | 北京机 | `bash release-remote.sh` |
 | `docker-compose.yml` / `.env.example` | 北京机 | `bash release-remote.sh`,**并对照新 `.env.example` 补 `.env`** |
 | one-creator 的 `brain-mcp/` 路由、`dumper/` | 核心机 | `git pull && docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot` |
-| one-creator 的 `brain-mcp/projection/semantic/cards/` | 开发机→北京机 | 开发机先构建 core export，同步为 `panel/resources/semantic/core.v1.json`，两仓分别提交；运行时不从核心机拉静态语义 |
+| one-creator 的 `brain-mcp/app/semantic/cards/` | 开发机→北京机 | 开发机先构建 core export，同步为 `panel/resources/semantic/core.v1.json`，两仓分别提交；运行时不从核心机拉静态语义 |
 | one-creator 的 `team/`(手的装备) | 核心机 | 上面那条 + `python3 team/materialize/serve/build_bundle.py && ls -la team/.gen/bundles/` |
 | one-creator 的 compose 挂载 | 核心机 | `python3 brain-mcp/tests/selftest_mounts.py` 必须 `0 败`,再 `docker compose up -d ...` |
 
@@ -71,10 +71,10 @@ cd ~/one-creator && git pull && \
   docker compose up -d brain-mcp brain-mcp-orchestrator brain-mcp-cockpit-bot && \
   python3 team/materialize/serve/build_bundle.py && \
   ls -la team/.gen/bundles/ && \
-  python3 brain-mcp/serve/cockpit_routes.py && \
-  python3 brain-mcp/serve/admission_routes.py && \
-  python3 brain-mcp/gate/audit.py && \
-  python3 brain-mcp/intent/control/declare_api.py && \
+  python3 brain-mcp/app/http/cockpit_routes.py && \
+  python3 brain-mcp/app/http/admission_routes.py && \
+  python3 brain-mcp/kernel/boundary/audit.py && \
+  python3 brain-mcp/app/declare_api.py && \
   sudo tailscale up --advertise-tags=tag:brain && tailscale ip -4
 ```
 

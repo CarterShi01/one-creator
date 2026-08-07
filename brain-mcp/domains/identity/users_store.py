@@ -14,7 +14,7 @@
 
 - 密码 → `tenancy/password.py`(scrypt,带盐带参数);
 - 邀请码 → 只落 sha256。**明文只在 `invite()` 的返回值里出现这一次**,
-  之后不可复现 —— 与 `gate/admission.py::generate()` 同一条纪律。
+  之后不可复现 —— 与 `kernel/boundary/admission.py::generate()` 同一条纪律。
 
 ## id 的形状比 `PRINCIPAL_ID` 更窄(刻意)
 
@@ -436,7 +436,7 @@ _init_dummy()
 
 # ── CLI —— owner 的开户入口(私域面)────────────────────────────────────────
 #
-# 为什么开户是命令行/私域座舱而不是公网座舱页面:见 `gate/persona.py` 里
+# 为什么开户是命令行/私域座舱而不是公网座舱页面:见 `kernel/boundary/persona.py` 里
 # `USER_ADMIN` 上方那段。一句话:panel 被攻陷时能伪造会话(可整改),
 # 但不该能**开账号**(持久化,且对私域面同样有效)。
 def _main(argv=None):

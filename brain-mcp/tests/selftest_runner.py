@@ -311,7 +311,7 @@ def main():
     comments = [c for c in hitl_mcp.calls if c[0] == "kanban_comment"]
     blocks = [c for c in hitl_mcp.calls if c[0] == "work_signal"]
     # ★ 2026-08-06 断言换契约(不是删):runner **不再自己拼 marker 评论** ——
-    #   格式与状态机收进大脑侧 `native/kanban/pending.py`(那边由 selftest_pending 守)。
+    #   格式与状态机收进大脑侧 `domains/execution/pending.py`(那边由 selftest_pending 守)。
     #   这里改为断言 runner **送出去的是什么**:一次 work_signal,带 ACP 形状的结构化字段。
     #   旧断言验的是"评论正文里有 marker",而那正是"格式住在 runner 私有模块"这个缺陷本身。
     check("W2 approval → runner 不再自己写 HITL 评论(格式归大脑)", not comments, comments)

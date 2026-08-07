@@ -8,7 +8,7 @@
 2. **激活是公开的** —— `user_activate` 刻意**不要求身份**:拿着邀请码来设密码的人
    按定义还没有身份。它的防线是邀请码本身(一次性 + 有期限 + 只存 hash)。
 3. **明文只出现一次** —— `user_invite` 的返回值是邀请码明文的**唯一**出口;
-   之后不可复现(同 `gate/admission.py::generate()`)。
+   之后不可复现(同 `kernel/boundary/admission.py::generate()`)。
 """
 from __future__ import annotations
 

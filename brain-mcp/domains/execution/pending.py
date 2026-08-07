@@ -1,4 +1,4 @@
-"""brain-mcp · native/kanban/pending —— 待人项的**唯一格式与唯一状态机**(ACP 形状)。
+"""brain-mcp · domains/execution/pending —— 待人项的**唯一格式与唯一状态机**(ACP 形状)。
 
 ## 为什么这个模块必须存在
 

@@ -4,7 +4,7 @@
 
 1. **它有进程内状态**(在跑登记表)。`cron_tools` 是纯函数,加一张全局表会毁掉这个性质。
 2. **它会触发模型调用** —— 这是 brain-mcp 里第一个这样做的 native 模块,
-   直接破了 `native/kanban/kanban_tools.py` 记的 Zone-0 成本纪律
+   直接破了 `domains/execution/kanban_tools.py` 记的 Zone-0 成本纪律
    (「native 层只做数据操作,永不调模型」,ADR 0002)。
 
    为什么这次破例是对的:创始人按下「立即运行」,**模型调用就是他要的那个动作本身**,

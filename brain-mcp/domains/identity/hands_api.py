@@ -3,7 +3,7 @@
 ## 它替掉什么
 
 原来接一台机器要创始人在核心机上跑
-`python brain-mcp/gate/admission.py generate <label>`,再把 token 带外发过去,
+`python brain-mcp/kernel/boundary/admission.py generate <label>`,再把 token 带外发过去,
 而且那把 token **不属于任何人**(见 W1:`user` 字段是那次才加的)。
 
 现在:用户在座舱点「添加一台机器」→ 拿到一条完整的装机命令(内嵌只显示一次的 token)
@@ -14,7 +14,7 @@
 1. **只能管自己的手** —— `hand_list` / `hand_revoke` 都按 `(label, user)` 过滤;
    撤销别人的手返回 `not_found`(与"没这台机器"同貌,不给存在性 oracle)。
 2. **明文 token 只出现一次** —— `hand_issue` 的返回值是唯一出口,之后不可复现。
-   与 `gate/admission.py::generate()` 同一条纪律。
+   与 `kernel/boundary/admission.py::generate()` 同一条纪律。
 3. **不进公网 panel 面?——这条与开户面不同,它进。**
    判据是「爆炸半径里多了什么」:`user_invite` 给的是**新身份**(持久化、能打私域面);
    `hand_issue` 给的是**已有身份的一把新钥匙** —— 一个被攻陷的 panel 本来就能以该用户

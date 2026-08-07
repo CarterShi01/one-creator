@@ -1,6 +1,6 @@
 """brain-mcp · projection/adapters/notebook — 知识库只读适配器(FIELD-MAP §1.6)。
 
-真相源:notebook(plain-md 知识库),经 `brain-mcp/native/notebook/` 读。
+真相源:notebook(plain-md 知识库),经 `brain-mcp/domains/notebook/` 读。
 
 ⚠ 同 memory:**只调 `list_()`,不调 `read()`**。快照只带索引,不带正文。
 """

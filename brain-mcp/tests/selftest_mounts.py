@@ -4,7 +4,7 @@
 ## 为什么存在
 
 2026-07-27 核心机部署实跑:`GET /admission` 返 503 `ModuleNotFoundError`。
-宿主上 `python3 brain-mcp/serve/admission_routes.py` 自检 6 过 0 败 —— 因为宿主是**完整 checkout**;
+宿主上 `python3 brain-mcp/app/http/admission_routes.py` 自检 6 过 0 败 —— 因为宿主是**完整 checkout**;
 容器里只挂了部分目录,被引用的那个根本不存在。
 
 根因不是那一行 import,是:**容器的挂载清单是代码跨目录 import 图的一份隐式镜像,
@@ -57,15 +57,15 @@ EXEMPT = {
 
 # **写**目标 —— 挂成 :ro 会让写操作在运行时才炸(而且是部分功能炸,不是启动就炸)。
 #
-# 谁该能写由 persona 定:`gate/persona.py` 里 `DECLARE ⊆ COCKPIT_ONLY`,
+# 谁该能写由 persona 定:`kernel/boundary/persona.py` 里 `DECLARE ⊆ COCKPIT_ONLY`,
 # 所以 `server.py` 只在座舱面 `declare_api.register()`。打工面挂 `:ro` ——
 # 把单写者(ADR 0009)从 persona 门**再往下钉一层到容器拓扑**:
 # persona 判定万一被绕过,内核也不让它写。两面都要能**读**(两面都发 /cockpit/snapshot)。
 DECLARATION_DIRS = {
-    "project": "intent/control/appliers.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
-    "goal": "intent/control/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
-    "team": "intent/control/appliers.py::_apply_team 写 team/core 声明层",
-    "capability": "intent/control/appliers.py::_apply_team(scope=resource) 写 capability/core/catalog.yaml",
+    "project": "usecases/appliers.py::_apply_project 写 project/core/<slug>.yaml(ADR 0071 声明层)",
+    "goal": "usecases/appliers.py 写 goal/core/goals.yaml(ADR 0073 注意力配额真相源)",
+    "team": "usecases/appliers.py::_apply_team 写 team/core 声明层",
+    "capability": "usecases/appliers.py::_apply_team(scope=resource) 写 capability/core/catalog.yaml",
     "infra": "infra-manager profile 写 Infra as-code",
 }
 WRITER_SERVICES = ("brain-mcp-orchestrator", "brain-mcp-cockpit-bot")

@@ -1,4 +1,4 @@
-"""brain-mcp · intent/control/scope — **碰运行期资源前的那一道闸**(ADR 0091)。
+"""brain-mcp · kernel/boundary/scope — **碰运行期资源前的那一道闸**(ADR 0091)。
 
 ## 一条规则,一处实现
 

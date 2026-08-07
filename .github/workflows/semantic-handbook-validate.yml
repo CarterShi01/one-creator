@@ -3,7 +3,7 @@ name: semantic-handbook-validate
 #   本 workflow —— 闸建了却守不住它要守的东西,而且看上去是绿的。
 #
 # ⚠️ 2026-08-07 修:上面那句话防的**正是它自己犯的错**。此前 paths 只列了
-#   「属于我的文件」,而 `inventory.py` 的真正输入 —— `brain-mcp/gate/persona.py`、
+#   「属于我的文件」,而 `inventory.py` 的真正输入 —— `brain-mcp/kernel/boundary/persona.py`、
 #   `team/core/commands/`、`docs/design/*.md` —— **一个都不在里面**。
 #   于是加一个工具/一个命令/一篇设计章都不触发本 workflow,`inventory.json` 悄悄漂掉。
 #   实测 HEAD 上就是漂的(brain_tools 磁盘 78 / 实际 87)。

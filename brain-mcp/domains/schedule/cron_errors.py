@@ -1,6 +1,6 @@
 """brain-mcp · native/cron/cron_errors — cron 域的类型化错误。
 
-与 `native/workitem/workitem_errors.py` 同一形状:每个错误带一个稳定的 `.code`,
+与 `domains/work/workitem_errors.py` 同一形状:每个错误带一个稳定的 `.code`,
 由 `intent/cockpit/cron_api.py` 映射成 `{"ok": false, "error": {"code", "message"}}`。
 
 ★ 为什么要 code 而不是只有 message:message 是给人读的、随时会改;code 是给前端分支用的。

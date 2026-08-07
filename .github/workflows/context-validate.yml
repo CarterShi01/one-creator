@@ -6,8 +6,9 @@ on:
   pull_request:
     paths:
       - "context/**"
-      - "brain-mcp/native/context/context_reader.py"
-      - "brain-mcp/native/workitem/workitem_store.py"
+      - "brain-mcp/app/context_read.py"
+      - "brain-mcp/domains/context/**"
+      - "brain-mcp/domains/work/workitem_store.py"
       - "brain-mcp/tests/selftest_context_read.py"
       - "brain-mcp/tests/selftest_mounts.py"
       - "brain-mcp/tests/selftest_workitem_store.py"
@@ -16,8 +17,9 @@ on:
   push:
     paths:
       - "context/**"
-      - "brain-mcp/native/context/context_reader.py"
-      - "brain-mcp/native/workitem/workitem_store.py"
+      - "brain-mcp/app/context_read.py"
+      - "brain-mcp/domains/context/**"
+      - "brain-mcp/domains/work/workitem_store.py"
       - "brain-mcp/tests/selftest_context_read.py"
       - "brain-mcp/tests/selftest_mounts.py"
       - "brain-mcp/tests/selftest_workitem_store.py"

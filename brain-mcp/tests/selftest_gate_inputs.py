@@ -7,8 +7,8 @@
 > **触发条件里写的是「会影响我的文件」,不是「属于我的文件」。**
 
 这条纪律**被违反了**,而且是被写着这句话的那个 workflow 违反的:
-`semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/projection/semantic/**`
-一类"属于我的",而 `inventory.py` 的真正输入 —— `brain-mcp/gate/persona.py`、
+`semantic-handbook-validate.yml` 的 `paths` 只列了 `brain-mcp/app/semantic/**`
+一类"属于我的",而 `inventory.py` 的真正输入 —— `brain-mcp/kernel/boundary/persona.py`、
 `team/core/commands/`、`docs/design/*.md` —— 一个都不在里面。
 
 后果:加一个工具、加一个命令、加一篇设计章,**都不触发这个 workflow**,

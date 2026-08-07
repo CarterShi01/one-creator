@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _repo_root():
-    # restructure: 本文件已深入 brain-mcp/native/team/,向上找含 team/ 与 brain-mcp/ 的 repo 根(深度无关)
+    # restructure: 本文件已深入 brain-mcp/domains/team/,向上找含 team/ 与 brain-mcp/ 的 repo 根(深度无关)
     d = HERE
     while d != os.path.dirname(d):
         if os.path.isdir(os.path.join(d, "team")) and os.path.isdir(os.path.join(d, "brain-mcp")):

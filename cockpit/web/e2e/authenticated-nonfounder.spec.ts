@@ -12,8 +12,8 @@ import { expect, test } from "@playwright/test";
  * **ADR 0091 把那套整体退役了** —— 认证是唯一的权限边界,已认证用户之间没有能力差。
  * 但那些断言背后的关注点**没有作废,是换了承载**:
  *
- *   · 「A 看不到 B 的东西」→ 搬到**私域**:`projection/snapshot.py` 按 principal 出快照、
- *     `intent/control/scope.py` 归属行级过滤,由 `selftest_scope_exhaustive.py` **穷举**守着。
+ *   · 「A 看不到 B 的东西」→ 搬到**私域**:`app/snapshot.py` 按 principal 出快照、
+ *     `kernel/boundary/scope.py` 归属行级过滤,由 `selftest_scope_exhaustive.py` **穷举**守着。
  *     座舱侧那份 `scopeCockpit()` 是同一条规则的**第二份实现**,已塌成恒等 ——
  *     删的是纵深,不是边界。
  *   · 「未认证的什么都拿不到」→ 仍在,见本文件最后一条。
@@ -129,7 +129,7 @@ test("座舱不再自己裁快照 —— 裁剪在私域(scopeCockpit 已塌成�
    * 于是这些标记会出现。
    *
    * **这不是把隔离删了,是把它移回唯一的一处。** 真正决定"这个人能看到什么"的是私域
-   * 出快照时的 principal(`projection/snapshot.py`),而本文件的 mock brain 压根不模拟
+   * 出快照时的 principal(`app/snapshot.py`),而本文件的 mock brain 压根不模拟
    * 那个 —— 它对谁都返回同一整份。在这里断言"看不到"只能证明 mock 的行为,证不了产品的隔离。
    *
    * 隔离的真断言在私域:

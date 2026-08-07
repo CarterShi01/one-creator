@@ -9,7 +9,7 @@
 |---|---|
 | `context/core/context-registry.yaml` `templates` | `read_schemes()` 无 `work` → `parse_ref()` 返回 None |
 | `native/context/context_reader.py` handler 表 | `context_read("work://…")` 一律 `not_found` |
-| `gate/egress.py::WORKITEM_REF_SCHEMES` | **座舱里每个新 WorkItem 的 `context_ref` 恒为 null** |
+| `kernel/boundary/egress.py::WORKITEM_REF_SCHEMES` | **座舱里每个新 WorkItem 的 `context_ref` 恒为 null** |
 
 三处失效**全部是静默的**。而 `egress.py` 自己在 160 行之后为 `cron` 补 `RECORD_REF_SCHEMES`
 时写过警告:「少这一项会**静默丢掉**那个 ref……而空 targets 的审计条目没人会去查」——

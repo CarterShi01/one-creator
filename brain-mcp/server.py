@@ -46,7 +46,7 @@ import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable r
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
 import dispatch  # noqa: E402   (模式 B 控制中心:team 写/编排 commit/discuss,cockpit-only — intent/control)
-import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 intent/control/appliers)
+import declare_api  # noqa: E402 (ADR 0072: 声明层写 project_upsert/team_upsert,复用 usecases/appliers)
 import team_draft_api  # noqa: E402 (team resource drafts: /learn/cockpit/next 共用的人审队列)
 import profile_ask  # noqa: E402 (ADR 0075: 座舱咨询面 —— 同步借具名 profile 问一次,座舱专属)
 import cockpit_api  # noqa: E402 (降级原语 + 家务,cockpit-only)
@@ -180,7 +180,7 @@ if PERSONA.WORKITEM_INTENTS & _surface:
 # 所有面都发(bundle secret-free、tailnet 私域);不占 MCP 工具面,不破失明。
 bundle_routes.register(mcp)
 # 人面数据端点(ADR 0072):只读 GET /cockpit/snapshot·/cockpit/health —— 公网 api/ 穿隧道拿快照。
-# 同样不占 MCP 工具面、不破失明;内部复用 projection/snapshot.py(2026-07-28 从 dumper/ 并入)。
+# 同样不占 MCP 工具面、不破失明;内部复用 app/snapshot.py(2026-07-28 从 dumper/ 并入)。
 cockpit_routes.register(mcp)
 # 准入清单(ADR 0072 终态):只读 GET /admission —— 公网网关用它校验手的 token。
 # 替掉了「dump_bundle 推 bus → 网关 git fetch」那条邮筒(为一个 sha256 列表挂一个仓库,纯残留复杂度)。
@@ -203,7 +203,7 @@ if _dispatch_tools:
 if PERSONA.SQUAD <= _surface:
     squad_api.register(mcp, io=_io, persona=_per)
 # 声明层写(ADR 0072):project_upsert / team_upsert —— 补 0071 在隧道路径上的缺口。
-# 实现复用 intent/control/appliers.py 的 applier,bus 路径与隧道路径共用一份。
+# 实现复用 usecases/appliers.py 的 applier,bus 路径与隧道路径共用一份。
 if PERSONA.DECLARE <= _surface:
     declare_api.register(mcp, io=_io, persona=_per)
 if PERSONA.TEAM_DRAFTS & _surface:
@@ -253,7 +253,7 @@ if __name__ == "__main__":
     if _TRANSPORT == "http":
         # ADR 0072:隧道打通后会收到来自公网网关的调用 —— 审计中间件包在最外层,
         # 一处看全部请求(/mcp 与 /cockpit/* 全覆盖),**不必碰任何一个工具实现**。
-        # 只记录不拒绝:能力边界仍归 gate/persona.py 的 surface 门。
+        # 只记录不拒绝:能力边界仍归 kernel/boundary/persona.py 的 surface 门。
         import uvicorn
         _app = AUDIT.middleware(mcp.streamable_http_app())
         uvicorn.run(_app, host=_HOST, port=_PORT)

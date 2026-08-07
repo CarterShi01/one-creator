@@ -1,6 +1,6 @@
 """brain-mcp · projection/adapters/memory — 记忆只读适配器(FIELD-MAP §1.8)。
 
-真相源:**项目**记忆,经 `brain-mcp/native/memory/memory_tools.py` 读。
+真相源:**项目**记忆,经 `brain-mcp/domains/memory/memory_tools.py` 读。
 
 ⚠ **只调 `list_()`,绝不调 `read()`/`search()`。** 快照是 metadata-only(ADR 0062):
 **记忆正文永不进快照**。这里只出索引(名字/路径/时间)。

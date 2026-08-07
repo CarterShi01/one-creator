@@ -10,7 +10,7 @@
 所以只能靠断言钉住:**每一个从家里取路径的存储,换个 principal 就必须换个根。**
 
 实测发现并修掉的两处:`native/memory/memory_tools.py` 与
-`native/records/records_tools.py` —— 它们此前直读 `HERMES_HOME`,
+`domains/record/records_tools.py` —— 它们此前直读 `HERMES_HOME`,
 而 `session_tools` / `workitem_store` 早就走 `home_for()` 了。三处不一致,
 且不一致的那两处正是**记忆**与**审计回执**,两样都不该串。
 """

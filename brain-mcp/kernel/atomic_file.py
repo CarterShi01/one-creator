@@ -2,10 +2,10 @@
 
 ## 来历
 
-这份实现从 `native/workitem/workitem_store.py` 提取 —— 那是全仓**唯一**做对了的文件写:
+这份实现从 `domains/work/workitem_store.py` 提取 —— 那是全仓**唯一**做对了的文件写:
 跨进程 flock + 进程内 RLock + `tempfile` → `fsync` → `os.replace`。
 它本身要被 SQLite 替掉(ADR 0097 W2),但**它的正确性必须留下来**:仓里还有约 20 处裸截断写
-(`registry/projects_registry.py::write()` 与 `intent/control/appliers.py`),
+(`domains/project/projects_registry.py::write()` 与 `usecases/appliers.py`),
 它们既不加锁也不原子,`ensure()` 那种读-改-写还会丢更新。
 
 ## 什么时候用它,什么时候不用

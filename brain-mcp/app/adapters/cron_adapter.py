@@ -11,7 +11,7 @@
 
 座舱的 cron 读写面在别处:`native/cron/cron_tools.py` + `intent/cockpit/cron_api.py`,
 经 `CRON_INTENTS` 闸门、founder 座舱专属。正文(prompt/script)的过滤仍在
-`gate/egress.py::cron_job` 做(构造式白名单)—— **快照永远只有元数据**,
+`kernel/boundary/egress.py::cron_job` 做(构造式白名单)—— **快照永远只有元数据**,
 正文只从按需详情出(同 ADR 0083 的 `kanban_card`)。
 """
 import _repo

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""brain-mcp · intent/control/appliers — M1b:pull bus 的 `cockpit` 分支 → 白名单校验 → 经既有写入路径应用 → 记 ack。
+"""brain-mcp · usecases/appliers — M1b:pull bus 的 `cockpit` 分支 → 白名单校验 → 经既有写入路径应用 → 记 ack。
 
 用法:
-    python3 brain-mcp/intent/control/appliers.py --dry-run          # 只看会应用什么,不写
-    python3 brain-mcp/intent/control/appliers.py --selftest
-    python3 brain-mcp/intent/control/appliers.py --bus <path>       # 真应用
+    python3 brain-mcp/usecases/appliers.py --dry-run          # 只看会应用什么,不写
+    python3 brain-mcp/usecases/appliers.py --selftest
+    python3 brain-mcp/usecases/appliers.py --bus <path>       # 真应用
 
 流向(ADR 0063):
 

@@ -1,6 +1,6 @@
-"""brain-mcp · projection/adapters/projects — 项目注册表的只读适配器(ADR 0004/0005 + 0066)。
+"""brain-mcp · app/adapters/projects — 项目注册表的只读适配器(ADR 0004/0005 + 0066)。
 
-真相源:`brain-mcp/registry/projects_registry.py`(每个 `hermes-home/projects/<slug>/project.yaml`
+真相源:`brain-mcp/domains/project/projects_registry.py`(每个 `hermes-home/projects/<slug>/project.yaml`
 是项目身份的中心化记录)。
 
 **只出索引,不出正文**:memory.md / squad.yaml 的内容一个字都不进快照(ADR 0062 metadata-only)。

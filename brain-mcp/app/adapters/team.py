@@ -1,6 +1,6 @@
 """brain-mcp · projection/adapters/team — team 只读适配器(FIELD-MAP §1.8)。
 
-真相源:`team/core/*.yaml`,经 `brain-mcp/native/team/team_tools.py` 读。
+真相源:`team/core/*.yaml`,经 `brain-mcp/domains/team/team_tools.py` 读。
 
 输出浅层 roster + `team/.gen/portal.json` 的四个已声明镜头。职责、资源清单和 resolve 后的
 绑定关系属于 Team 声明;prompt / note / candidates / suggestions / 对话 / 凭据不出境。

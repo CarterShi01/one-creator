@@ -12,7 +12,7 @@
  * 上游加事件 → 这里 `unknown: true`,座舱看得见"有我不认识的东西",而不是静默变瞎。
  *
  * ⚠️ 契约字段不许在本仓单方面改。要改先回私域对齐 ——
- * 那边 `brain-mcp/native/gateway/gateway_events.py` 是构造式白名单,不 pick 就不存在。
+ * 那边 `brain-mcp/domains/agent/gateway_events.py` 是构造式白名单,不 pick 就不存在。
  */
 
 /** 上游 RFC §Event Families 的闭集。 */

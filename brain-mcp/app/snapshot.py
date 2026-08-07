@@ -1,4 +1,4 @@
-"""brain-mcp · projection/snapshot — 座舱人面投影:读 12 个源 → 聚合 → 逐源容错。
+"""brain-mcp · app/snapshot — 座舱人面投影:读 12 个源 → 聚合 → 逐源容错。
 
 契约见 `oc-cockpit/PLAN.md` §4.1。两条不变式在这里落地:
 
@@ -553,8 +553,8 @@ def selftest():
 # 活着的只有 `--selftest` 与 `--dry-run` 两个本机诊断入口,故并进构建器自身。
 # 名字也一起纠正:它从来不是 "dump",是**投影**。
 #
-#   python3 brain-mcp/projection/snapshot.py --selftest    # 自检
-#   python3 brain-mcp/projection/snapshot.py --dry-run     # 打印快照(裸 host 也能跑)
+#   python3 brain-mcp/app/snapshot.py --selftest    # 自检
+#   python3 brain-mcp/app/snapshot.py --dry-run     # 打印快照(裸 host 也能跑)
 #
 # ⚠️ 本模块有了 `__main__` = 「裸跑会建 snapshot」的入口。
 #    `infra/infra-ops/doctor.py::SNAPSHOT_ENTRYPOINTS` 必须收录本文件路径,
