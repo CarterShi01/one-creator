@@ -24,6 +24,7 @@ REPO = HERE.parent.parent
 SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
 DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
+APPROVAL_CONTEXT_MARKERS = ("approval_ref", "approval_choice", "approval_source")
 
 
 def _load_yaml(path: Path):
@@ -279,6 +280,10 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
                 if not any(marker in body for marker in HUMAN_CONFIRMATION_MARKERS):
                     errors.append("%s: command %s exposes explicit-human-confirmation mutation "
                                   "without confirmation marker: %s"
+                                  % (_rel(path), name, ",".join(sorted(guarded_tools))))
+                if not all(marker in body for marker in APPROVAL_CONTEXT_MARKERS):
+                    errors.append("%s: command %s exposes explicit-human-confirmation mutation "
+                                  "without approval context markers: %s"
                                   % (_rel(path), name, ",".join(sorted(guarded_tools))))
 
     return errors

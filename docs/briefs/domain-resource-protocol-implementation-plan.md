@@ -63,8 +63,10 @@ last_reconciled: "2026-08-08"
 - P5-h 已落地: `/project`、`/ocgoal`、`/do`、`/work new`、`/next` 的命令文档统一说明
   explicit-human-confirmation mutation 在用户点头后必须带本次确认的
   `approval_ref`、`approval_choice="once"`、`approval_source="command:/..."`。
-- 下一步是 P5-i:评估非 panel 命令入口是否需要在 brain-mcp 侧提供标准 approval helper,
-  避免各手自己拼 ref。
+- P5-i 已落地可机检部分: `validate_domains.py` 会拒绝暴露
+  explicit-human-confirmation mutation 但没写 `approval_ref`/`approval_choice`/`approval_source`
+  约定的 domain command;`/team` 补明 team draft approve 与 squad enable 的边界。
+- 下一步是 P5-j:评估是否要新增运行期 helper 来生成命令确认 ref,避免各手自己拼 ref。
 
 ### P1. Manifest 和校验门
 
