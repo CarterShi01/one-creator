@@ -75,6 +75,8 @@ try:
 
     out = MUTATION.execute("project_upsert", success, secret)
     ok.append(check("execute returns underlying success result", out.get("value") == secret, out))
+    # 这里覆盖运行时 Gateway approval context,不是 domain mutation 草案确认;
+    # 原生 run/approval ref 必须仍可被 audit 承载。
     with MUTATION.approval_context(approval_ref="run_1/ap_1", approval_choice="once",
                                    approval_source="agent-run"):
         out = MUTATION.execute("project_upsert", soft_fail, secret)

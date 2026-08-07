@@ -87,8 +87,11 @@ last_reconciled: "2026-08-08"
 - P5-o 已落地: `cockpit/contract/receipt.ts` 声明 `ApprovalPrepareRequest/Response`,
   panel server 改用该公开类型;`cockpit-records-authority.md` 补明 `approval_prepare`
   wire payload、返回三元组、幂等与运行时 approval 边界。
-- 下一步是 P5-p:扫一遍旧 selftest/fixture 里的 legacy approval ref 断言,
-  能机械迁移的迁到 `records://approval:*`,运行时/Gateway 类保留原生 ref 并加注释。
+- P5-p 已落地:旧测试里的 domain mutation 占位 approval ref 已迁到
+  `records://approval:command:*` / `records://approval:cockpit:*`;运行时 Gateway/Kanban
+  approval (`agent-run`、`work-respond:acp`) 保留原生 ref,并用注释钉明边界。
+- 下一步是 P5-q:复核是否需要在 `validate_domains.py` 中机检 command 文档必须调用
+  `approval_prepare`,而不只是出现 approval 三元组。
 
 ### P1. Manifest 和校验门
 

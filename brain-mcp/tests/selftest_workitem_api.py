@@ -116,14 +116,14 @@ def main():
         assert listed["filtered_not_mine"] == 1, listed
         updated = await cockpit.tools["workitem_update"](
             "workitem://one-creator/wi_test", {"title": "New"}, 2,
-            approval_ref="card_1/ap_1", approval_choice="once",
-            approval_source="cockpit")
+            approval_ref="records://approval:cockpit:workitem:wi_test-r2-update",
+            approval_choice="once", approval_source="cockpit:workitem")
         assert updated["ok"] is True and updated["workitem"]["revision"] == 3
         rows = MUTATION.read()
         assert any(r.get("mutation") == "workitem_update"
-                   and r.get("approval_ref") == "card_1/ap_1"
+                   and r.get("approval_ref") == "records://approval:cockpit:workitem:wi_test-r2-update"
                    and r.get("approval_choice") == "once"
-                   and r.get("approval_source") == "cockpit"
+                   and r.get("approval_source") == "cockpit:workitem"
                    for r in rows), rows
         accepted = await cockpit.tools["workitem_accept"](
             "workitem://one-creator/wi_test", "repo://one-creator/index.yaml", 3)

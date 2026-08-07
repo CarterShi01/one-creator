@@ -22,7 +22,7 @@ def main():
     out = DRAFTS._apply_team_entry(
         {"target_scope": "role", "name": "reviewer", "body": "description: Review\n",
          "draft_id": "td_1"},
-        approval_ref="team-draft://td_1#decision",
+        approval_ref="records://approval:cockpit:team-draft:td_1",
         approval_choice="once",
         approval_source="cockpit:team-draft",
     )
@@ -32,7 +32,7 @@ def main():
         "name": "reviewer",
         "body": "description: Review\n",
         "intent_id": "team-draft:td_1",
-        "approval_ref": "team-draft://td_1#decision",
+        "approval_ref": "records://approval:cockpit:team-draft:td_1",
         "approval_choice": "once",
         "approval_source": "cockpit:team-draft",
     }], seen

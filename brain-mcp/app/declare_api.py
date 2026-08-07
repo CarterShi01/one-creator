@@ -209,8 +209,9 @@ def selftest():
     os.environ["OC_MUTATION_AUDIT_LOG"] = os.path.join(hh, "audit", "mutations.jsonl")
     try:
         r = project_upsert(slug, "自检:经 MCP 工具建的项目", title="Declare API", category="lab",
-                           area="amplifier", approval_ref="card_1/ap_1",
-                           approval_choice="once", approval_source="declare-selftest")
+                           area="amplifier",
+                           approval_ref="records://approval:command:project:selftest-declare-api",
+                           approval_choice="once", approval_source="command:/project")
         chk("project_upsert 落到声明层", r.get("created") and os.path.isfile(path), r)
         import yaml as _y
         doc = _y.safe_load(open(path, encoding="utf-8"))
@@ -218,8 +219,8 @@ def selftest():
         audit_rows = MUTATION.read()
         chk("project_upsert 可携带 durable approval ref",
             any(row.get("mutation") == "project_upsert"
-                and row.get("approval_ref") == "card_1/ap_1"
-                and row.get("approval_source") == "declare-selftest"
+                and row.get("approval_ref") == "records://approval:command:project:selftest-declare-api"
+                and row.get("approval_source") == "command:/project"
                 for row in audit_rows), audit_rows)
 
         # ADR 0076 不变式 9:无主项目在**入口**就被挡,不留到 CI 才红

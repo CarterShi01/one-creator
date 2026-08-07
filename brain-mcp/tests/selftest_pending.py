@@ -171,6 +171,8 @@ def main():
          "resume": {"gateway_run_id": "run_1"}},
         {"kind": "allow_once"},
         None))
+    # 运行时 pending 的 truth source 是 Gateway/Kanban,不是 domain mutation 草案;
+    # 因此这里刻意保留 run/request 原生 ref,不迁到 records://approval:*。
     check("work_respond ACP 热恢复调 Gateway 时带 mutation approval context",
           acp["ok"] is True
           and seen

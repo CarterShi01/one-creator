@@ -287,6 +287,8 @@ async def _approval_context_probe():
     return out, seen, MUTATION.current_approval()
 
 
+# 运行时 run approval 的 truth source 是 Gateway pending approval;
+# 这里刻意保留 run/approval 原生 ref,不迁到 records://approval:*。
 _approval_out, _approval_seen, _approval_after = asyncio.run(_approval_context_probe())
 check("agent_run_approve 调 Gateway 时带 mutation approval context",
       _approval_out == {"ok": True}
