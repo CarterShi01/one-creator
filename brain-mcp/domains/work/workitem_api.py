@@ -10,6 +10,7 @@ except ModuleNotFoundError:
 
 import persona as PERSONA
 import principal_ctx as PC
+import mutation_contract as MUTATION
 import workitem_service
 from workitem_errors import WorkItemError, WorkItemNotFound
 
@@ -103,6 +104,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         它是 `/result` 后面逐条汇报的那张表的锚。**可省** —— 没跑 `/ask` 直接 `/do`
         是合法路径,与 goal 缺失同一条纪律:不阻塞,只是这件活少一份锚。
         """
+        MUTATION.require("workitem_create")
         draft = {
             "title": title,
             "objective": objective,
@@ -168,6 +170,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               expected_revision: int,
                               ctx: Optional[Context] = None) -> dict:
         """CAS-update business-editable WorkItem fields; runtime binding is not client writable."""
+        MUTATION.require("workitem_update")
         result = await invoke("update", workitem_ref, patch, expected_revision)
         return result if result.get("ok") is False else {"ok": True, "workitem": result}
 
@@ -197,6 +200,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
         · 标已处理 → 给 `ack`(台账下标数组)。**只有 `broken` 能 ack**,对其余档位报错而不是
           静默跳过 —— 静默会让人以为自己清掉了一条 broken,实际它还在队列里。
         """
+        MUTATION.require("workitem_ledger")
         if bool(entries) == bool(ack):
             return {"ok": False, "error": {
                 "code": "bad_request",
@@ -235,6 +239,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
 
         ⚠️ 作废是**退场态不是删除** —— 历史可查,但**没有取消归档的回路**。
         `reason` 必填:三个月后只有它解释得了这些卡为什么没做。"""
+        MUTATION.require("workitem_abandon")
         result = await invoke("abandon_plan", workitem_ref, reason, caller_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}
 
@@ -243,6 +248,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
                               expected_revision: int,
                               ctx: Optional[Context] = None) -> dict:
         """Accept a WorkItem after its root Card is done and Artifact Index validates."""
+        MUTATION.require("workitem_accept")
         result = await invoke(
             "accept", workitem_ref, artifact_index_ref, expected_revision,
             caller_ref(principal))
@@ -252,6 +258,7 @@ def register(mcp, *, io, principal, role, service=None, tools=None):
     async def workitem_cancel(workitem_ref: str, expected_revision: int,
                               ctx: Optional[Context] = None) -> dict:
         """Cancel a WorkItem and archive non-terminal Cards in its Hermes root graph."""
+        MUTATION.require("workitem_cancel")
         result = await invoke(
             "cancel", workitem_ref, expected_revision, _principal_ref(principal))
         return result if result.get("ok") is False else {"ok": True, **result}

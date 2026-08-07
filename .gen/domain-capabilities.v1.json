@@ -681,8 +681,34 @@
         {
           "approval": "explicit-human-confirmation",
           "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "terminal-cancel",
+          "name": "workitem_cancel",
+          "status": "implemented",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
           "kind": "converge-plan",
           "name": "workitem_abandon",
+          "status": "implemented",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "writer-has-workitem-scope",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "append-audit",
+          "name": "workitem_ledger",
           "status": "implemented",
           "validate_after": [
             "python3 workitem/workitem-ops/validate_workitems.py"
@@ -849,10 +875,22 @@
         "kind": "terminal-accept",
         "status": "implemented"
       },
+      "workitem_cancel": {
+        "approval": "explicit-human-confirmation",
+        "domain": "workitem",
+        "kind": "terminal-cancel",
+        "status": "implemented"
+      },
       "workitem_create": {
         "approval": "explicit-human-confirmation",
         "domain": "workitem",
         "kind": "create",
+        "status": "implemented"
+      },
+      "workitem_ledger": {
+        "approval": "writer-has-workitem-scope",
+        "domain": "workitem",
+        "kind": "append-audit",
         "status": "implemented"
       },
       "workitem_update": {
@@ -973,7 +1011,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "f0d401250d3758b771f90d075fcf08e2c537d416ee365d550cc4061cf3bd2263",
+  "source_sha256": "d5baf4e124c8fbd1678bc98feea72abd5b1cd92b479d056c2afd69bcac66ef6d",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

@@ -49,11 +49,29 @@ mutations:
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py
     status: implemented
+  - name: workitem_cancel
+    kind: terminal-cancel
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
   - name: workitem_abandon
     kind: converge-plan
     writes:
       - $HERMES_HOME/oc.db:workitem
     approval: explicit-human-confirmation
+    implemented_by: brain-mcp/domains/work/workitem_api.py
+    validate_after:
+      - python3 workitem/workitem-ops/validate_workitems.py
+    status: implemented
+  - name: workitem_ledger
+    kind: append-audit
+    writes:
+      - $HERMES_HOME/oc.db:workitem
+    approval: writer-has-workitem-scope
     implemented_by: brain-mcp/domains/work/workitem_api.py
     validate_after:
       - python3 workitem/workitem-ops/validate_workitems.py

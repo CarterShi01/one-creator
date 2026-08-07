@@ -28,6 +28,7 @@ _REPO = os.path.dirname(_BRAIN)
 if _BRAIN not in sys.path:
     sys.path.insert(0, _BRAIN)
 import _paths  # noqa: F401,E402
+import mutation_contract as MUTATION  # noqa: E402
 
 
 def _appliers():
@@ -58,6 +59,7 @@ def project_upsert(slug, description, title=None, category=None, division=None,
     (本函数连参数都没有)—— 声明了却写不进去 = 死字段。
     **不给 = 保留原值;显式给空数组 = 分区给零个人**(与「没声明」不是一回事)。
     """
+    MUTATION.require("project_upsert")
     import declare
     return declare.project_upsert(slug, description, title, category, division,
                                   area, goals, members, intent_id)
@@ -70,6 +72,7 @@ def team_upsert(scope, name, body, intent_id=None):
     写入后跑 `validate_roster.py`,**红则整文件回滚并报错** —— 安全不靠"不让写",
     靠既有的 as-code 闸(ADR 0071 §五二)。
     """
+    MUTATION.require("team_upsert")
     import declare
     return declare.team_upsert(scope, name, body, intent_id)
 
@@ -83,6 +86,7 @@ def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, in
     `area` = 归属领域(**单值,新建必填**)—— 没归属的目标算不进任何领域的份额,等于隐形。
     新建条目 status 落 `active`(0076 后目标不持配额,新建不扰动任何配额计算)。
     """
+    MUTATION.require("goal_upsert")
     import declare
     return declare.goal_upsert(slug, why, area, title, horizon, success, intent_id)
 
@@ -102,6 +106,7 @@ def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=No
     新建条目一律落 `budget: 0` / `status: paused`(空壳:不占配额、接不了项目),
     要激活得创始人手改 —— 漏配的后果保守而非污染指标。
     """
+    MUTATION.require("area_upsert")
     import declare
     return declare.area_upsert(slug, why, title, standard, objects, intent_id)
 

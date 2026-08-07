@@ -39,7 +39,9 @@ last_reconciled: "2026-08-08"
   `selftest_disclosure_resources.py` 不再直接解析 domain 源文件。
 - P4 已开始落地: `profile_ask` 的管理 profile 从 catalog 派生;目前只有 `infra-manager`
   在 `infra/domain.yaml` 显式开启同步管理面。
-- 下一步是 P5:把更多写路径纳入统一 approval/audit wrapper,同时补齐 planned manager。
+- P5 已开始落地: `declare_api` 与 WorkItem 写工具会先查 `mutation_contract.require(...)`;
+  这一步只做 contract preflight,审批/audit wrapper 仍待继续收口。
+- 下一步是 P5-b:把 `approval` 和审计记录从 manifest 接到统一 wrapper,同时补齐 planned manager。
 
 ### P1. Manifest 和校验门
 
