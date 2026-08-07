@@ -22,6 +22,12 @@ from persona import PANEL_SURFACE, COCKPIT_SURFACE, HAND_SURFACE, FULL_SURFACE  
 # 座舱角色名(founder 编排控制台;不是 roster 角色)。
 COCKPIT_ROLES = frozenset({"cockpit", "orchestrator"})
 BOT_ROLES = frozenset({"cockpit-bot"})
+_ACTIVE_IDS = None
+
+
+def register_active_ids(fn):
+    global _ACTIVE_IDS
+    _ACTIVE_IDS = fn
 
 # 哪些 principal 可用座舱面。单进程下这是座舱授权闸,替代旧的"独占 :8932 端口 + tailnet ACL"。
 #
@@ -37,8 +43,7 @@ def cockpit_principals():
     raw = os.environ.get("OC_COCKPIT_PRINCIPALS", "founder")
     from_env = {p.strip() for p in raw.split(",") if p.strip()}
     try:
-        import users_store
-        return frozenset(from_env | set(users_store.active_ids()))
+        return frozenset(from_env | set(_ACTIVE_IDS())) if _ACTIVE_IDS else frozenset(from_env)
     except Exception:  # noqa: BLE001  用户表不可读 ≠ 座舱不可用;退回 env(fail-open 到旧行为)
         return frozenset(from_env)
 

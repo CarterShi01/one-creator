@@ -33,15 +33,20 @@ Hermes 里「切 profile」**就是**「换一个 `HERMES_HOME`」
 它**不替代** W1–W3 的闸 —— 那些防的是"经由 OC 的 API 看到别人的数据"。两者是纵深。
 """
 import os
+import re
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import users_store  # noqa: E402
-
 USERS_DIR = "users"
+_USER_ID_MATCH = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$").match
+
+
+def register_user_id_matcher(fn):
+    global _USER_ID_MATCH
+    _USER_ID_MATCH = fn
 
 
 def enabled():
@@ -69,7 +74,7 @@ def home_for(principal=None):
     base = base_home()
     if not enabled():
         return base
-    who = users_store.USER_ID.match(str(principal or "")) and str(principal)
+    who = _USER_ID_MATCH(str(principal or "")) and str(principal)
     if not who:
         return base
     return os.path.join(base, USERS_DIR, who)
@@ -104,7 +109,7 @@ def list_homes():
         return []
     return sorted(name for name in os.listdir(root)
                   if os.path.isdir(os.path.join(root, name))
-                  and users_store.USER_ID.match(name))
+                  and _USER_ID_MATCH(name))
 
 
 def selftest():

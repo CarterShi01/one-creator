@@ -53,6 +53,7 @@ import users_api  # noqa: E402 (实施计划 W0:平台账号 —— 开户/停�
 import hands_api  # noqa: E402 (实施计划 W4:「我的手」—— 用户自助签发/撤销自己机器的准入 token)
 import workitem_api  # noqa: E402 (ADR 0081:业务 WorkItem + Hermes root Card saga)
 import surface as SURFACE  # noqa: E402  (ADR 0034: 能力清单(principal+role)取代 persona env 二分)
+import wiring as WIRING  # noqa: E402  (Composition root: kernel ports → domain implementations)
 import bundle_routes  # noqa: E402  (ADR 0055: 分发端点 —— 只读 GET /oc·/bundle/<hand>,手侧 oc 拉装备)
 import cockpit_routes  # noqa: E402  (ADR 0072: 人面数据端点 —— 只读 GET /cockpit/snapshot,公网面板穿隧道取)
 import admission_routes  # noqa: E402  (ADR 0072 终态: 准入清单 —— 只读 GET /admission,网关自用,**不进网关白名单**)
@@ -92,6 +93,7 @@ mcp = FastMCP("brain-mcp", host=_HOST, port=_PORT)
 # 既有审计只记 HTTP 的 `path`,而 MCP 的 path 恒为 `/mcp` —— 那份审计答不了调了什么。
 # 这里是唯一的焊点:包 `mcp.tool()` 一层就覆盖全部意图,对工具实现零侵入。
 TOOL_AUDIT.instrument(mcp)
+WIRING.wire()
 
 # ── 条件注册(三层纵切的焊点)——ADR 0034:按 (principal, role) 解析的能力清单注册 ──────────
 # 解析本实例代表的 (principal, role)。向后兼容:只设旧 OC_MCP_PERSONA 时派生 role

@@ -47,11 +47,6 @@ def module_index(*parts):
 
 # ── 已知违规:每条写明它归哪个阶段修 ──────────────────────────────────────
 KNOWN_VIOLATIONS = {
-    # 不变量 1:kernel 反向依赖域。W6 用端口注入修。
-    "kernel:scope->workitem_dispatch": "W6 端口注入(board_owner resolver)",
-    "kernel:scope->viewer": "viewer 本身在 kernel,这条其实合法 —— 若报出来说明扫描逻辑要收窄",
-    "kernel:surface->users_store": "W6 端口注入(cockpit_principals)",
-    "kernel:home->users_store": "W6 端口注入(user home resolver)",
     # 不变量 2:域间互相 import。W5 抽用例时修。
     "domains:context->memory": "W5 抽 context read 用例/端口后消失",
     "domains:context->project": "W5 抽 context read 用例/端口后消失",

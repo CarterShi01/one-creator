@@ -36,7 +36,19 @@ for _p in (_HERE, os.path.join(os.path.dirname(os.path.dirname(_HERE)), "gate"))
         sys.path.insert(0, _p)
 
 import viewer as VIEWER  # noqa: E402
-import workitem_dispatch as DISPATCH  # noqa: E402
+
+_RESOLVERS = {}
+
+
+def register(kind, fn):
+    _RESOLVERS[kind] = fn
+
+
+def _resolver(kind):
+    fn = _RESOLVERS.get(kind)
+    if fn is None:
+        raise RuntimeError("scope resolver %r 未注入 —— 检查 app/wiring.py" % kind)
+    return fn
 
 
 def not_visible(board):
@@ -50,7 +62,7 @@ async def check(io, board, tool):
     who = VIEWER.resolve()
     if not who:
         return VIEWER.deny(tool)
-    if not await io(DISPATCH.can_see, board, who):
+    if not await io(_resolver("can_see"), board, who):
         return not_visible(board)
     return None
 
@@ -60,6 +72,6 @@ def check_sync(board, tool):
     who = VIEWER.resolve()
     if not who:
         return VIEWER.deny(tool)
-    if not DISPATCH.can_see(board, who):
+    if not _resolver("can_see")(board, who):
         return not_visible(board)
     return None
