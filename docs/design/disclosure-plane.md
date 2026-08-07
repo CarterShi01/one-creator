@@ -31,6 +31,22 @@ last_reconciled: "2026-08-08"
 
 命名对齐 [`control-plane.md`](control-plane.md):**control-plane 管「能不能调」,disclosure-plane 管「列不列」。**
 
+## 0. 上游:Domain Resource Protocol
+
+本章不拥有“有哪些一级资源、它们有哪些 URI、谁管理、哪些写动作合法”的事实。那些事实属于
+[`domain-resource-protocol.md`](domain-resource-protocol.md) 里的 **Domain Manifest**:
+
+```text
+Domain Manifest
+  → Capability Catalog
+  → Disclosure Compiler
+  → command / resource / tool / profile / skill 投影
+```
+
+因此 Progressive Disclosure 的职责是**编译和裁剪上下文**，不是再写一份资源名录。
+当前 `commands/README.md`、`server.py` resource 注册、`context://index` extra modules 仍有手写残留；
+它们是迁移目标，不是终态协议。
+
 ---
 
 ## 1. 问题的真实形状:三个正交问题被当成了一个
