@@ -70,7 +70,7 @@ ADR 0096 的承重句是「**ref 是身份,位置是状态**」,并为此建了 
 `memory://<project>/<note>`。
 
 > ⚠️ 这两个 scheme 必须**同时**登记到三处,否则会静默失效:
-> `context/core/context-registry.yaml` 的 `templates` · `brain-mcp/domains/context/context_reader.py`
+> `context/core/context-registry.yaml` 的 `templates` · `brain-mcp/app/context_reader.py`
 > 的 handler 表 · `brain-mcp/kernel/boundary/egress.py` 的 `WORKITEM_REF_SCHEMES`。
 > `work://` 今天三处都没登记,后果是 `context_read` 一律 `not_found` 且**座舱里每个新 WorkItem 的
 > `context_ref` 恒为 null**。这不是巧合 —— 加 scheme 这个动作今天没有闸。

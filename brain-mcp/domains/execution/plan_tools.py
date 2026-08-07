@@ -45,6 +45,12 @@ def _kb():
 # 两个默认值对应两条已存在的路径,不是新增能力:
 NATIVE_PLANNER_REF = "agent://hermes-aux"     # ① `_default_decompose` → 原生 aux LLM(便宜,人不在时)
 STRUCTURAL_PLANNER_REF = "agent://cc-opus"    # ② `_structural` → 在场的强模型自己拆好的图,不调 LLM
+_WORKITEM_SERVICE_FACTORY = None
+
+
+def register_workitem_service_factory(fn):
+    global _WORKITEM_SERVICE_FACTORY
+    _WORKITEM_SERVICE_FACTORY = fn
 
 
 def _load_cfg(cfg=None):
@@ -100,10 +106,9 @@ def _record_planner(board, planner_ref):
     if not str(board).startswith("wi_"):
         return {"recorded": False, "reason": "board 不是一活一板(存量项目板),无对应 WorkItem"}
     try:
-        import _repo
-        _repo.ensure_brain_mcp()
-        import workitem_service
-        service = workitem_service.WorkItemService()
+        if _WORKITEM_SERVICE_FACTORY is None:
+            return {"recorded": False, "reason": "WorkItemService factory 未注入"}
+        service = _WORKITEM_SERVICE_FACTORY()
         manifest = service.store.get_by_id(board)
         ref = service.contract.workitem_ref(manifest["project_ref"], manifest["id"])
         saved = service.record_planner(ref, planner_ref)

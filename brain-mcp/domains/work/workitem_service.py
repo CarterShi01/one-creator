@@ -10,7 +10,6 @@ import uuid
 import yaml
 
 import _repo
-import projects_registry as projects
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 from workitem_store import WorkItemStore
 
@@ -35,6 +34,49 @@ UPDATE_FIELDS = frozenset((
     "ask",
 ))
 _SLUG_PART = re.compile(r"[^a-z0-9]+")
+_KANBAN_FACTORY = None
+_RECORD_APPEND = None
+_MEMORY_PARSE_WORK_REF = None
+_MEMORY_RESOLVE = None
+_MEMORY_CREATE_UNIT = None
+
+
+def _default_project_read(slug):
+    root = os.environ.get("OC_PROJECTS_ROOT")
+    if not root:
+        return {}
+    path = os.path.join(os.path.abspath(os.path.expanduser(root)), str(slug or ""), "project.yaml")
+    try:
+        with open(path, encoding="utf-8") as stream:
+            document = yaml.safe_load(stream) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    return document if isinstance(document, dict) else {}
+
+
+_PROJECT_READ = _default_project_read
+
+
+def register_kanban_factory(fn):
+    global _KANBAN_FACTORY
+    _KANBAN_FACTORY = fn
+
+
+def register_record_append(fn):
+    global _RECORD_APPEND
+    _RECORD_APPEND = fn
+
+
+def register_memory_ports(*, parse_work_ref=None, resolve=None, create_unit=None):
+    global _MEMORY_PARSE_WORK_REF, _MEMORY_RESOLVE, _MEMORY_CREATE_UNIT
+    _MEMORY_PARSE_WORK_REF = parse_work_ref
+    _MEMORY_RESOLVE = resolve
+    _MEMORY_CREATE_UNIT = create_unit
+
+
+def register_project_read(fn):
+    global _PROJECT_READ
+    _PROJECT_READ = fn
 
 
 def utc_now():
@@ -176,16 +218,18 @@ class WorkItemService:
 
     def kanban(self):
         if self._kanban is None:
-            import kanban_tools
-            self._kanban = kanban_tools
+            if _KANBAN_FACTORY is None:
+                raise RuntimeError("kanban factory 未注入 —— 检查 app/wiring.py")
+            self._kanban = _KANBAN_FACTORY()
         return self._kanban
 
     def _write_receipt(self, manifest, outcome, actor, evidence_refs):
         try:
             writer = self.receipt_writer
             if writer is None:
-                import records_tools
-                writer = records_tools.append
+                writer = _RECORD_APPEND
+            if writer is None:
+                return {"ok": False, "error": "records append 未注入"}
             return writer(
                 "workitem:%s:%s" % (manifest["id"], outcome),
                 "workitem",
@@ -678,14 +722,14 @@ class WorkItemService:
         if not root_ref.startswith("work://"):
             return None                       # 存量 repo:// 形态:它住项目 repo,不归这里建
         try:
-            import memory_space
-            import memory_center
-            parsed = memory_space.parse_work_ref(root_ref)
+            if _MEMORY_PARSE_WORK_REF is None or _MEMORY_CREATE_UNIT is None:
+                return None
+            parsed = _MEMORY_PARSE_WORK_REF(root_ref)
             if parsed is None:
                 return None
             project, unit, _ = parsed
             owner = str(created_by_ref or "").split("://")[-1]
-            return memory_center.create_unit(project, unit, owner)
+            return _MEMORY_CREATE_UNIT(project, unit, owner)
         except Exception as error:            # noqa: BLE001 —— 见 docstring「失败不阻断创建」
             self._log_warning("Context 单元未能物化(%s: %s);WorkItem 已创建,"
                               "context_state 会报 materialized:false"
@@ -742,14 +786,16 @@ class WorkItemService:
             # storage-convergence M3:中心 Memory 空间。**位置是常量** —— 不再有
             # 「本机有没有那份」这个问题,也就不再需要 `staleness()`/`locations` 来回答它。
             # 解析收口在 `memory_space`(全 OC 唯一知道该空间物理布局的地方)。
-            import memory_space
-            unit = memory_space.resolve(ref)
+            if _MEMORY_RESOLVE is None:
+                state["reason"] = "Memory resolver 未注入"
+                return state
+            unit = _MEMORY_RESOLVE(ref)
             if unit is None:
                 state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
                 return state
         elif ref.startswith("repo://"):
             slug, _, relative = ref[len("repo://"):].partition("/")
-            record = projects.read(slug) or {}
+            record = _PROJECT_READ(slug) or {}
             root = record.get("local_workdir")
             if not root or not relative:
                 state["reason"] = "项目 %s 在本机无 local_workdir(跨机时属正常)" % slug
@@ -862,8 +908,9 @@ class WorkItemService:
         if not isinstance(artifact_index_ref, str):
             raise WorkItemValidationError("artifact_index_ref must be a string")
         if artifact_index_ref.startswith("work://"):
-            import memory_space
-            path = memory_space.resolve(artifact_index_ref)
+            if _MEMORY_RESOLVE is None:
+                raise WorkItemValidationError("Memory resolver unavailable")
+            path = _MEMORY_RESOLVE(artifact_index_ref)
             if path is None:
                 raise WorkItemValidationError("invalid artifact_index_ref")
             try:
@@ -876,8 +923,7 @@ class WorkItemService:
         parsed = artifact_index_ref[len("repo://"):].split("/", 1)
         if len(parsed) != 2 or ".." in parsed[1].split("/"):
             raise WorkItemValidationError("invalid artifact_index_ref")
-        import projects_registry
-        project = projects_registry.read(parsed[0]) or {}
+        project = _PROJECT_READ(parsed[0]) or {}
         root = project.get("local_workdir")
         if not root:
             raise WorkItemValidationError("Project workspace is unavailable")

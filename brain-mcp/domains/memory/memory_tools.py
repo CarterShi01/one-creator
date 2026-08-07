@@ -22,12 +22,66 @@ import os
 import re
 import time
 
-import projects_registry as _reg
-
 # Human-curated / brain-injected — tools READ but never auto-append.
 CURATED = ["MEMORY.md", "USER.md"]
 # Tool-written global accumulation (distinct from the curated index).
 GLOBAL_INBOX = "global-notes.md"
+_PROJECTS = {}
+
+
+def register_projects(*, memory_path=None, root=None, list_all=None):
+    _PROJECTS.update({
+        "memory_path": memory_path,
+        "root": root,
+        "list_all": list_all,
+    })
+
+
+def _projects_root():
+    fn = _PROJECTS.get("root")
+    if fn:
+        return fn()
+    base = os.environ.get("OC_PROJECTS_ROOT")
+    if base:
+        return os.path.abspath(os.path.expanduser(base))
+    home = _home_for_caller() or os.environ.get("HERMES_HOME")
+    return os.path.abspath(os.path.expanduser(
+        os.path.join(home, "projects") if home else "~/workspace/one-creator/hermes-home/projects"))
+
+
+def _project_memory_path(slug):
+    fn = _PROJECTS.get("memory_path")
+    if fn:
+        return fn(slug)
+    return os.path.join(_projects_root(), str(slug or ""), "memory.md")
+
+
+def _list_projects():
+    fn = _PROJECTS.get("list_all")
+    if fn:
+        return fn()
+    root = _projects_root()
+    out = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return []
+    for name in names:
+        path = os.path.join(root, name)
+        if not os.path.isdir(path):
+            continue
+        record = {"slug": name}
+        try:
+            import yaml
+            with open(os.path.join(path, "project.yaml"), encoding="utf-8") as stream:
+                data = yaml.safe_load(stream) or {}
+            if isinstance(data, dict):
+                record.update(data)
+                record.setdefault("slug", name)
+        except Exception:
+            pass
+        out.append(record)
+    return out
 
 
 def _home_for_caller():
@@ -66,7 +120,7 @@ def _global_files():
 
 def _project_file(slug, create=False):
     """项目记忆文件 = projects/<slug>/memory.md(中心化每项目之家,经 registry)。"""
-    p = _reg.memory_path(slug)
+    p = _project_memory_path(slug)
     if create:
         os.makedirs(os.path.dirname(p), exist_ok=True)
     return p
@@ -74,7 +128,7 @@ def _project_file(slug, create=False):
 
 def _rel(path):
     """显示名:全局文件相对 memories 根;项目记忆相对 projects 根(→ projects/<slug>/memory.md)。"""
-    pr = _reg.root()
+    pr = _projects_root()
     if path.startswith(pr):
         return "projects/" + os.path.relpath(path, pr)
     return os.path.relpath(path, _root())
@@ -206,10 +260,10 @@ def list_(slug=None):
     root = _root()
     g = [{"name": n, "bytes": os.path.getsize(p)} for n, p in _global_files()]
     projects = []
-    for rec in _reg.list_all():
+    for rec in _list_projects():
         s = rec.get("slug")
-        mp = _reg.memory_path(s)
+        mp = _project_memory_path(s)
         projects.append({"slug": s, "remote": bool(rec.get("remote")),
                          "bytes": os.path.getsize(mp) if os.path.isfile(mp) else 0})
-    return {"root": root, "projects_root": _reg.root(),
+    return {"root": root, "projects_root": _projects_root(),
             "global": g, "projects": projects, "current": slug}

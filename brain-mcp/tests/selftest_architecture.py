@@ -1,8 +1,6 @@
 """brain-mcp · 四条结构不变量(docs/design/brain-mcp-architecture.md §8)。
 
-★ 用 KNOWN_VIOLATIONS 让它先绿:这四条现在一定有违规(W5/W6 才修)。
-  已知的列出来 = 债务可枚举;**新增的当场红**。
-  修掉一条就从清单里删一条 —— 清单空了,这个闸就变成纯粹的防线。
+KNOWN_VIOLATIONS 必须保持为空:四条结构不变量已经是防线,不是债务账本。
 """
 import os
 import re
@@ -46,38 +44,7 @@ def module_index(*parts):
 
 
 # ── 已知违规:每条写明它归哪个阶段修 ──────────────────────────────────────
-KNOWN_VIOLATIONS = {
-    # 不变量 2:域间互相 import。W5 抽用例时修。
-    "domains:context->memory": "W5 抽 context read 用例/端口后消失",
-    "domains:context->project": "W5 抽 context read 用例/端口后消失",
-    "domains:context->work": "W5 抽 context read 用例/端口后消失",
-    "domains:execution->memory": "W5 抽 work execution 用例后消失",
-    "domains:execution->project": "W5 抽 work execution 用例后消失",
-    "domains:execution->record": "W5 抽 work execution 用例后消失",
-    "domains:execution->team": "W5 抽 work execution 用例后消失",
-    "domains:execution->work": "W5 抽 work execution 用例后消失",
-    "domains:identity->project": "W5 抽 onboard/session 用例后消失",
-    "domains:work->execution": "W5 抽 open_work/accept_work 用例后消失",
-    "domains:work->project": "W5 同上",
-    "domains:work->agent": "W5 抽 work orchestration 用例后消失",
-    "domains:work->memory": "W5 抽 work orchestration 用例后消失",
-    "domains:work->record": "W5 抽 work orchestration 用例后消失",
-    "domains:work->team": "W5 抽 work orchestration 用例后消失",
-    "domains:memory->execution": "W5 抽 recall/deposit 用例后消失",
-    "domains:memory->notebook": "W5 抽 recall/deposit 用例后消失",
-    "domains:memory->project": "W5 抽 recall/deposit 用例后消失",
-    "domains:memory->team": "W5 抽 deposit_learning 用例后消失",
-    "domains:memory->work": "W5 抽 recall/deposit 用例后消失",
-    "domains:project->execution": "W5 抽 project reachability 用例后消失",
-    "domains:record->execution": "W5 抽 record projection 用例后消失",
-    "domains:record->project": "W5 抽 record projection 用例后消失",
-    "domains:schedule->execution": "W5 抽 schedule execution 用例后消失",
-    "domains:schedule->identity": "W5 抽 schedule ownership 用例后消失",
-    "domains:team->project": "W5 抽 team/project read 用例后消失",
-    # 不变量 3:域缺少真相/外部适配痕迹。W5 放 view 后再收口。
-    "domains:notebook->store_or_adapter": "W5 给 notebook 域补 view/store 边界后消失",
-    # 不变量 4:用例文件逐个抽出。W5 每完成一个就删对应条目。
-}
+KNOWN_VIOLATIONS = {}
 
 domain_of = module_index("domains")
 domains = sorted(set(domain_of.values()))
@@ -113,7 +80,8 @@ check("★ 不变量 2:域之间不互相 import(跨域只经 ref)",
 # ⚠️ 存量文件不改名(见设计章 §3 命名纪律),所以这条按**语义**判:
 #    域内是否出现「持久化写」或「外部 authority 调用」的痕迹。
 STORE_HINT = re.compile(r"oc_store|connect_closing|INSERT INTO|atomic_file|memory_space")
-ADAPTER_HINT = re.compile(r"hermes_native|hermes_cli|subprocess\.run|_repo\.\w+_api|requests\.|httpx")
+ADAPTER_HINT = re.compile(
+    r"hermes_native|hermes_cli|subprocess\.run|_repo\.\w+_api|requests\.|httpx|OC_NOTEBOOK_DIR")
 EMPTY_OK = {"goal", "infra", "usage"}          # W5 才往里放 view
 missing = []
 for d in domains:
