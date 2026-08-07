@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import urllib.error
+import asyncio
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRAIN = os.path.dirname(HERE)
@@ -32,6 +33,8 @@ import _paths  # noqa: F401,E402
 
 import gateway_client as GC  # noqa: E402
 import gateway_events as GE  # noqa: E402
+import agent_api as AGENT_API  # noqa: E402
+import mutation_contract as MUTATION  # noqa: E402
 import persona as P  # noqa: E402
 from gateway_errors import (  # noqa: E402
     GatewayInvalid, GatewayNotConfigured, GatewayNotFound,
@@ -252,6 +255,47 @@ check("agent 面全进手面(`/brain` 与 cockpit Action bot 共用中继)",
       str(sorted(AGENT & set(P.HAND_SURFACE))))
 check("agent 面全在座舱面", AGENT <= set(P.COCKPIT_SURFACE))
 check("agent 面恰好 7 个工具", len(AGENT) == 7, str(sorted(AGENT)))
+
+# ── 7b. approval resolution → mutation audit context ───────────────────────
+class _FakeMCP:
+    def __init__(self):
+        self.tools = {}
+
+    def tool(self):
+        def decorate(fn):
+            self.tools[fn.__name__] = fn
+            return fn
+        return decorate
+
+
+async def _approval_context_probe():
+    seen = []
+
+    async def _io(fn, *args, **kwargs):
+        if fn is GC.respond_approval:
+            seen.append(MUTATION.current_approval())
+        return {"ok": True}
+
+    mcp = _FakeMCP()
+    old = P.is_orchestrator
+    P.is_orchestrator = lambda: True
+    try:
+        AGENT_API.register(mcp, io=_io, tools={"agent_run_approve"})
+        out = await mcp.tools["agent_run_approve"]("run_1", "ap_1", "once")
+    finally:
+        P.is_orchestrator = old
+    return out, seen, MUTATION.current_approval()
+
+
+_approval_out, _approval_seen, _approval_after = asyncio.run(_approval_context_probe())
+check("agent_run_approve 调 Gateway 时带 mutation approval context",
+      _approval_out == {"ok": True}
+      and _approval_seen
+      and _approval_seen[0].get("approval_ref") == "run_1/ap_1"
+      and _approval_seen[0].get("approval_choice") == "once"
+      and _approval_seen[0].get("approval_source") == "agent-run"
+      and _approval_after == {},
+      {"out": _approval_out, "seen": _approval_seen, "after": _approval_after})
 
 # ── 8. 跨语言闭集对齐(合仓后才可能守的那道)────────────────────────────────────
 #

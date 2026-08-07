@@ -128,7 +128,19 @@ def main():
         server.fastmcp = fastmcp
         stub.server = server
         sys.modules.update({"mcp": stub, "mcp.server": server, "mcp.server.fastmcp": fastmcp})
+    if "hermes_cli" not in sys.modules:
+        import contextlib
+        import pathlib
+        hermes = types.ModuleType("hermes_cli")
+        kanban_db = types.ModuleType("hermes_cli.kanban_db")
+        kanban_db.Path = pathlib.Path
+        kanban_db.connect_closing = lambda *a, **k: contextlib.nullcontext(None)
+        kanban_db.get_current_board = lambda: "selftest"
+        hermes.kanban_db = kanban_db
+        sys.modules.update({"hermes_cli": hermes, "hermes_cli.kanban_db": kanban_db})
     import work_api as W
+    import gateway_client as GC
+    import mutation_contract as MUTATION
 
     check("resume 适配器按 source 注册(加执行体 = 加一行,不动 work_respond)",
           "acp" in W.RESUME_ADAPTERS, sorted(W.RESUME_ADAPTERS))
@@ -142,6 +154,31 @@ def main():
           and "cold-resume" in cold["reason"], cold)
     hand = asyncio.run(_probe("hand"))
     check("人驱动的手也走冷恢复(答复经卡上下文送达)", hand["ok"] is True, hand)
+
+    seen = []
+
+    async def _io(fn, *args, **kwargs):
+        if fn is GC.get_run:
+            return {"status": "awaiting_approval"}
+        if fn is GC.respond_approval:
+            seen.append(MUTATION.current_approval())
+            return {"ok": True}
+        raise AssertionError(fn)
+
+    acp = asyncio.run(W._resume(
+        _io,
+        {"source": "acp", "kind": "permission", "request_id": "ap_1",
+         "resume": {"gateway_run_id": "run_1"}},
+        {"kind": "allow_once"},
+        None))
+    check("work_respond ACP 热恢复调 Gateway 时带 mutation approval context",
+          acp["ok"] is True
+          and seen
+          and seen[0].get("approval_ref") == "run_1/ap_1"
+          and seen[0].get("approval_choice") == "once"
+          and seen[0].get("approval_source") == "work-respond:acp"
+          and MUTATION.current_approval() == {},
+          {"resume": acp, "seen": seen, "after": MUTATION.current_approval()})
 
     check("run 换了 → 陈旧,不诈尸", W.is_stale_request({"run_id": 7}, 9) is True)
     check("run 相同 → 有效", W.is_stale_request({"run_id": 7}, 7) is False)

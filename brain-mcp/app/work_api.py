@@ -9,6 +9,7 @@
 import datetime as DT
 
 import kanban_tools as K
+import mutation_contract as MUTATION
 import pending as PENDING
 import principal_ctx as PC
 import project as P
@@ -106,7 +107,11 @@ async def _resume_acp(io, req, option, text):
             if not choice:
                 out["reason"] = "no-gateway-mapping:%s" % (option or {}).get("kind")
                 return out
-            await io(gateway_client.respond_approval, run_id, target, choice)
+            with MUTATION.approval_context(
+                    approval_ref="%s/%s" % (run_id, target),
+                    approval_choice=choice,
+                    approval_source="work-respond:acp"):
+                await io(gateway_client.respond_approval, run_id, target, choice)
         else:
             await io(gateway_client.respond_clarify, run_id, target, text or "")
         out["ok"] = True

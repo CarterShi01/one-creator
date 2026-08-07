@@ -52,8 +52,10 @@ last_reconciled: "2026-08-08"
   manifest 声明的 approval policy 与写入审计,不在 MCP 工具层伪装弹窗审批。
 - P5-d 已落地审计承载位:mutation audit 可经 contextvar 记录具体
   `approval_ref`/`approval_choice`/`approval_source`,并在调用后自动 reset。
-- 下一步是 P5-e:把 cockpit/agent-run 的实际 approval resolution 调用点包进
-  `mutation_contract.approval_context(...)`。
+- P5-e 已落地: `agent_run_approve` 与 `work_respond` 的 ACP 热恢复 approval resolution
+  调用点会包进 `mutation_contract.approval_context(...)`。
+- 下一步是 P5-f:让后续实际 mutation write 能引用已 resolved 的 durable approval 记录,
+  而不是只在 approval response 调用链里携带上下文。
 
 ### P1. Manifest 和校验门
 
