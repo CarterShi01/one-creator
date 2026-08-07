@@ -142,6 +142,16 @@ if os.path.isdir(os.path.join(BRAIN, "usecases")):
 check("★ 不变量 2e:usecases 不调用 domain service 私有方法",
       not private_calls, private_calls)
 
+# ── 不变量 2f:Resources provider 归属 ─────────────────────────────────
+allowed_app_resources = {"board_resources.py", "context_resources.py"}
+app_resource_providers = {
+    os.path.basename(path) for path in py_files("app")
+    if os.path.basename(path).endswith("_resources.py")
+}
+misplaced_resources = sorted(app_resource_providers - allowed_app_resources)
+check("★ 不变量 2f:单域 Resources provider 留在 domains,app 只放跨域组合",
+      not misplaced_resources, misplaced_resources)
+
 # ── 不变量 3:每个域要么有 _store 要么有 _adapter ────────────────────────
 # ⚠️ 存量文件不改名(见设计章 §3 命名纪律),所以这条按**语义**判:
 #    域内是否出现「持久化写」或「外部 authority 调用」的痕迹。
