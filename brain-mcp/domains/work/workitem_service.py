@@ -680,12 +680,8 @@ class WorkItemService:
             raise
 
     def create_with_root(self, draft, created_by_ref="principal://founder", request_id=None):
-        created = self.create(draft, created_by_ref, request_id)
-        manifest = created["workitem"]
-        ref = self.contract.workitem_ref(manifest["project_ref"], manifest["id"])
-        if not created["deduped"]:
-            self._ensure_context_unit(manifest, created_by_ref)
-        return {"workitem": self.bind_root(ref), "deduped": created["deduped"]}
+        import open_work
+        return open_work.run(self, draft, created_by_ref, request_id)
 
     def _ensure_context_unit(self, manifest, created_by_ref):
         """建 Context 单元的目录骨架。**中心化之后这是脑的活。**
