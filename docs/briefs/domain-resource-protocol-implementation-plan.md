@@ -24,7 +24,8 @@ last_reconciled: "2026-08-08"
    - 已实现 resource `uriTemplate` 能在 provider 或 context registry 中找到。
    - mutation 都声明 `writes`、`approval`、`implemented_by`、`validate_after`。
    - 已实现 manager profile 存在于 `team/core/roster.yaml`,其 skill 存在于 `team/core/resources.yaml`。
-   - command 存在于 `team/core/commands/<name>.md`,且 command resource 已登记。
+   - command 存在于 `team/core/commands/<name>.md`,且 command resource 已登记;
+     command frontmatter `argument-hint` 与 `resources.yaml` 注册值一致。
 4. `brain-mcp/run-selftests.sh` 的 vendor-free 子集会跑 domain manifest gate。
 5. Progressive Disclosure 不再把自己当资源名录事实源;本阶段先用校验门约束输入,下一阶段再做生成。
 
@@ -42,6 +43,8 @@ last_reconciled: "2026-08-08"
   `team/core/resources.yaml`;`profile_ask` 的同步管理面仍只开放 manifest 显式允许的 manager。
 - P5-b 已落地: `mutation_contract.execute/execute_async(...)` 统一读取 manifest contract,
   校验 approval policy 闭集,并为声明写入与 WorkItem 写入记录 mutation audit;审计不记录参数正文。
+- P6-a 已落地: domain command 的 manifest/resource/frontmatter 一致性进入 `validate_domains.py`,
+  `/team`、`/work`、`/project`、`/ocgoal` 不再只靠人工同步。
 - 下一步是 P5-c:把实际 HITL approval resolution 接到 command/run 层;当前 wrapper 只承载
   manifest 声明的 approval policy 与写入审计,不负责弹出人机审批。
 

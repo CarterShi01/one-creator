@@ -84,20 +84,38 @@ def _command_paths(command: str) -> list[str]:
     return found
 
 
-def _load_team_catalogs() -> tuple[set[str], set[str]]:
+def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
     resources = _load_yaml(REPO / "team" / "core" / "resources.yaml")
     roles = {str(item.get("name")) for item in (roster.get("roles") or []) if item.get("name")}
     commands = set()
+    command_resources = {}
     skills = set()
     for item in resources.get("resources") or []:
         labels = item.get("labels") or {}
         name = item.get("name")
         if labels.get("kind") == "command" and name:
             commands.add(str(name))
+            command_resources[str(name)] = item
         if labels.get("kind") == "skill" and name:
             skills.add(str(name))
-    return roles, commands | skills
+    return roles, commands | skills, command_resources
+
+
+def _command_frontmatter(name: str) -> dict:
+    path = REPO / "team" / "core" / "commands" / ("%s.md" % name)
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---\n"):
+        return {}
+    end = text.find("\n---", 4)
+    if end < 0:
+        return {}
+    try:
+        return yaml.safe_load(text[4:end]) or {}
+    except yaml.YAMLError:
+        return {}
 
 
 def _provider_templates(provider: str) -> set[str]:
@@ -146,6 +164,7 @@ def _declared_function(path_spec: str, name: str) -> bool:
 
 
 def _validate_one(path: Path, document: dict, roles: set[str], capability_names: set[str],
+                  command_resources: dict[str, dict],
                   context_templates: set[str]) -> list[str]:
     errors: list[str] = []
     domain = document.get("domain") or _rel(path)
@@ -218,17 +237,35 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
     for command in document.get("commands") or []:
         name = command.get("name")
         if command.get("status") == "implemented":
-            if name not in capability_names:
+            resource = command_resources.get(name)
+            command_path = REPO / "team" / "core" / "commands" / ("%s.md" % name)
+            if name not in capability_names or not resource:
                 errors.append("%s: command missing from resources.yaml: %s" % (_rel(path), name))
-            if not (REPO / "team" / "core" / "commands" / ("%s.md" % name)).exists():
+            if not command_path.exists():
                 errors.append("%s: command file missing: %s" % (_rel(path), name))
+                continue
+            frontmatter = _command_frontmatter(str(name))
+            if not frontmatter:
+                errors.append("%s: command frontmatter missing/invalid: %s" % (_rel(path), name))
+                continue
+            hint = ((resource or {}).get("command") or {}).get("argument-hint")
+            if not hint:
+                errors.append("%s: command resource missing argument-hint: %s"
+                              % (_rel(path), name))
+            elif frontmatter.get("argument-hint") != hint:
+                errors.append("%s: command argument-hint drift for %s"
+                              % (_rel(path), name))
+            labels = (resource or {}).get("labels") or {}
+            if labels.get("kind") != "command" or labels.get("tier") != 0:
+                errors.append("%s: command resource must be kind=command,tier=0: %s"
+                              % (_rel(path), name))
 
     return errors
 
 
 def validate() -> list[str]:
     errors: list[str] = []
-    roles, capability_names = _load_team_catalogs()
+    roles, capability_names, command_resources = _load_team_catalogs()
     context_templates = _context_templates()
     manifests = []
 
@@ -252,7 +289,8 @@ def validate() -> list[str]:
             seen.add(item)
 
     for path, document in manifests:
-        errors.extend(_validate_one(path, document, roles, capability_names, context_templates))
+        errors.extend(_validate_one(path, document, roles, capability_names,
+                                    command_resources, context_templates))
     return errors
 
 
