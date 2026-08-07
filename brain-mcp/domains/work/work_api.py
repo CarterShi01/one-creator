@@ -458,42 +458,10 @@ def register(mcp, *, io, persona=None):
         → 顺带 respond 回 Gateway 让它接着跑(ACP option kind 在那一层翻成 Gateway choice);
         否则只落答复留痕,由 runner 之后 durable resume 或人接手。
         无论哪条路,答复都**先落 Kanban**(那是唯一真相),再解阻。"""
-        sc, err = await scope_visible(io, ctx, project, board, "work_respond")
-        if err:
-            return err
-        if VIEWER.is_anonymous():
-            return VIEWER.deny("work_respond")
-        comments = await io(K.comments_of, task_id, board=sc["board"])
-        found, _resolved = PENDING.parse(comments)
-        req = next((i for i in found if str(i.get("request_id")) == str(request_id)), None)
-        if req is None:
-            # 看不见与不存在给同一个回答 —— 能区分二者本身就是一条信息泄漏。
-            return {"error": "no-such-pending-request", "task_id": task_id,
-                    "request_id": request_id,
-                    "hint": "它可能已被另一个面答过了。用 work_pending 重新取一次当前清单。"}
-        bad = PENDING.validate_answer(req, option_id=option_id, text=text)
-        if bad:
-            return {"error": "invalid-answer", "detail": bad,
-                    "kind": req.get("kind"), "options": req.get("options")}
-        option = PENDING.pick_option(req, option_id) if option_id else None
-
-        relay = await _resume(io, req, option, text)
-
-        who = PC.current_or(None) or "unknown"
-        await io(K.comment, task_id,
-                 PENDING.resolved_body({
-                     "request_id": req["request_id"], "kind": req.get("kind"),
-                     "option_id": option_id, "option_kind": (option or {}).get("kind"),
-                     "text": (text or "")[:2000],
-                     "by": who, "at": _now_iso(),
-                     "relay": relay,
-                 }), board=sc["board"], author="oc-hitl")
-        # 解阻**永远做** —— 即使 relay 失败:卡留在 blocked 而答复已落,
-        # 会让人在两个面上都看到一条"已经答过却还在等你"的鬼项。
-        unblocked = await io(K.unblock, task_id, board=sc["board"],
-                             reason="hitl.resolved:%s" % req["request_id"])
-        return {"ok": True, "request_id": req["request_id"], "kind": req.get("kind"),
-                "option_id": option_id, "relayed": relay, "unblocked": unblocked}
+        import respond_pending
+        return await respond_pending.run(io, scope_visible, _resume, _now_iso, task_id,
+                                         request_id, option_id=option_id, text=text,
+                                         project=project, board=board, ctx=ctx)
 
     @mcp.tool()
     async def work_alive(task_id: str, run_id: int, project: str | None = None,
