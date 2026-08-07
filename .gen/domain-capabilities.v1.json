@@ -167,14 +167,14 @@
       },
       "domain": "project",
       "manager": {
-        "hand": "*",
+        "hand": "hermes",
         "note": "project-learner 是只读组合诊断,不是 Project 写 manager。",
         "profile": "project-manager",
         "profile_ask": {},
         "skills": [
           "project-governance"
         ],
-        "status": "planned",
+        "status": "implemented",
         "tasks": [
           "review",
           "propose",
@@ -284,14 +284,14 @@
       },
       "domain": "goal",
       "manager": {
-        "hand": "*",
+        "hand": "hermes",
         "note": null,
         "profile": "goal-manager",
         "profile_ask": {},
         "skills": [
           "goal-governance"
         ],
-        "status": "planned",
+        "status": "implemented",
         "tasks": [
           "review",
           "propose",
@@ -496,14 +496,14 @@
       },
       "domain": "context",
       "manager": {
-        "hand": "*",
+        "hand": "hermes",
         "note": "Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。",
         "profile": "context-manager",
         "profile_ask": {},
         "skills": [
           "context-governance"
         ],
-        "status": "planned",
+        "status": "implemented",
         "tasks": [
           "review",
           "propose",
@@ -622,14 +622,14 @@
       },
       "domain": "workitem",
       "manager": {
-        "hand": "*",
+        "hand": "hermes",
         "note": null,
         "profile": "workitem-manager",
         "profile_ask": {},
         "skills": [
           "workitem-governance"
         ],
-        "status": "planned",
+        "status": "implemented",
         "tasks": [
           "intake",
           "update",
@@ -780,21 +780,21 @@
     "managers_by_profile": {
       "context-manager": {
         "domain": "context",
-        "hand": "*",
+        "hand": "hermes",
         "profile_ask": {},
         "skills": [
           "context-governance"
         ],
-        "status": "planned"
+        "status": "implemented"
       },
       "goal-manager": {
         "domain": "goal",
-        "hand": "*",
+        "hand": "hermes",
         "profile_ask": {},
         "skills": [
           "goal-governance"
         ],
-        "status": "planned"
+        "status": "implemented"
       },
       "infra-manager": {
         "domain": "infra",
@@ -812,12 +812,12 @@
       },
       "project-manager": {
         "domain": "project",
-        "hand": "*",
+        "hand": "hermes",
         "profile_ask": {},
         "skills": [
           "project-governance"
         ],
-        "status": "planned"
+        "status": "implemented"
       },
       "team-builder": {
         "domain": "team",
@@ -830,12 +830,12 @@
       },
       "workitem-manager": {
         "domain": "workitem",
-        "hand": "*",
+        "hand": "hermes",
         "profile_ask": {},
         "skills": [
           "workitem-governance"
         ],
-        "status": "planned"
+        "status": "implemented"
       }
     },
     "mutations_by_name": {
@@ -1011,7 +1011,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "d5baf4e124c8fbd1678bc98feea72abd5b1cd92b479d056c2afd69bcac66ef6d",
+  "source_sha256": "058faba97523e8fa7df36db69b1f3ef2f10d604141004411b13d752b44e0026d",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

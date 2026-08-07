@@ -41,9 +41,9 @@ ops:
   materialize:
     - python3 project/materialize/compile/apply.py
 manager:
-  status: planned
+  status: implemented
   profile: project-manager
-  hand: "*"
+  hand: hermes
   skills: [project-governance]
   tasks: [review, propose, mutate, validate, materialize]
   note: project-learner 是只读组合诊断,不是 Project 写 manager。

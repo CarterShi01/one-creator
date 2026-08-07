@@ -38,8 +38,8 @@ last_reconciled: "2026-08-08"
 - P3 已落地: `brain-mcp/app/disclosure_catalog.py` 作为 disclosure 读层消费 catalog,
   `.gen/disclosure-plane.v1.json` 由 `gen-disclosure-plane.py` 生成,
   disclosure 自测不再直接解析 domain 源文件。
-- P4 已开始落地: `profile_ask` 的管理 profile 从 catalog 派生;目前只有 `infra-manager`
-  在 `infra/domain.yaml` 显式开启同步管理面。
+- P4 已落地: manager profile 从各 domain manifest 追到 `team/core/roster.yaml` 和
+  `team/core/resources.yaml`;`profile_ask` 的同步管理面仍只开放 manifest 显式允许的 manager。
 - P5 已开始落地: `declare_api` 与 WorkItem 写工具会先查 `mutation_contract.require(...)`;
   这一步只做 contract preflight,审批/audit wrapper 仍待继续收口。
 - 下一步是 P5-b:把 `approval` 和审计记录从 manifest 接到统一 wrapper,同时补齐 planned manager。

@@ -44,9 +44,9 @@ ops:
     - python3 context/context-ops/gen-design-index.py docs/design
     - python3 context/context-ops/gen-adr-index.py docs/adr
 manager:
-  status: planned
+  status: implemented
   profile: context-manager
-  hand: "*"
+  hand: hermes
   skills: [context-governance]
   tasks: [review, propose, validate, materialize]
   note: Context 管 ref/registry/lifecycle,不拥有 repo/work/memory/artifact 正文本身。

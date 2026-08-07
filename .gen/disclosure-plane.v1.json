@@ -6,7 +6,7 @@
         "commands": [],
         "domain": "context",
         "manager": "context-manager",
-        "manager_status": "planned",
+        "manager_status": "implemented",
         "refs": [
           "repo",
           "work",
@@ -24,7 +24,7 @@
         ],
         "domain": "goal",
         "manager": "goal-manager",
-        "manager_status": "planned",
+        "manager_status": "implemented",
         "refs": [
           "area",
           "goal"
@@ -51,7 +51,7 @@
         ],
         "domain": "project",
         "manager": "project-manager",
-        "manager_status": "planned",
+        "manager_status": "implemented",
         "refs": [
           "project"
         ],
@@ -78,7 +78,7 @@
         ],
         "domain": "workitem",
         "manager": "workitem-manager",
-        "manager_status": "planned",
+        "manager_status": "implemented",
         "refs": [
           "workitem"
         ],
@@ -172,6 +172,6 @@
   "schema_version": 1,
   "source": {
     "path": ".gen/domain-capabilities.v1.json",
-    "sha256": "d5baf4e124c8fbd1678bc98feea72abd5b1cd92b479d056c2afd69bcac66ef6d"
+    "sha256": "058faba97523e8fa7df36db69b1f3ef2f10d604141004411b13d752b44e0026d"
   }
 }

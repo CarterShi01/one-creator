@@ -80,9 +80,9 @@ ops:
   validate:
     - python3 workitem/workitem-ops/validate_workitems.py
 manager:
-  status: planned
+  status: implemented
   profile: workitem-manager
-  hand: "*"
+  hand: hermes
   skills: [workitem-governance]
   tasks: [intake, update, accept, abandon, audit]
 commands:
