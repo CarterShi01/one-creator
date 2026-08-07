@@ -68,13 +68,14 @@ def main():
         assert item["runtime"] == {
             "board_ref": "kanban://%s" % item["id"], "root_card_ref": None,
             "binding_state": "pending", "last_error": None}
-        # ADR 0096:新建的活落 `work://`(手侧之家);存量 `repo://` 仍合法但不再生成。
+        # 新建的活落 `work://`(中心 Memory 空间);存量 `repo://` 仍合法但不再生成。
         assert item["context"]["root_ref"].startswith(
             "work://one-creator/%s-" % item["id"]), item["context"]["root_ref"]
-        # 位置是状态、身份是 ref:刚建出来时"哪台机有它"还未知,必须是空 + 未推。
-        assert item["context"]["locations"] == []
-        assert item["context"]["shared_at"] is None
-        assert item["context"]["shared_revision"] is None
+        # ★ storage-convergence M3:context 只剩**身份 + revision**。
+        #   位置四字段(origin_hand_ref/locations/shared_at/shared_revision)已删除 ——
+        #   Memory 中心化之后位置是**常量**,而那四个字段存在的唯一理由是"位置是状态"。
+        #   这条断言从"它们是空的"改成"它们不存在",两者语义不同:前者允许复活,后者不允许。
+        assert set(item["context"]) == {"root_ref", "revision"}, item["context"]
         again = service.create(draft(), request_id=REQUEST_ID)
         assert again["deduped"] is True and again["workitem"]["id"] == item["id"]
         changed = draft(); changed["title"] = "Different request body"

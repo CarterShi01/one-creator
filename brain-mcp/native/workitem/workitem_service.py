@@ -47,96 +47,6 @@ def title_slug(value):
     return (slug[:48].strip("-") or "workitem")
 
 
-def work_root():
-    """手侧 Context 之家(ADR 0096)。`OC_WORK_ROOT` 覆盖,默认 `~/.oc/work`。
-
-    ⚠️ 这是**手侧第一份原生真相** —— 此前手侧全是可弃物化产物(`.oc/project.json` 自己写着
-    「丢了重跑 apply.py」)。不跨机的单元只存在于一台机上,那台机没了就没了。
-    这是 ADR 0096 明知接受的代价,不是遗漏。
-    """
-    override = os.environ.get("OC_WORK_ROOT")
-    if override:
-        return os.path.abspath(os.path.expanduser(override))
-    return os.path.join(os.path.expanduser("~"), ".oc", "work")
-
-
-def current_hand_ref():
-    """这只手是谁(ADR 0096)。取不到就 None —— **绝不猜**。
-
-    猜错的后果不是"标签写歪了":`context.locations` 是跨机时"去哪找这份上下文"的唯一线索,
-    一个猜出来的 hand 会把人指到一台根本没有它的机器上。宁可空着(空 = 不知道,可见),
-    也不要一个自信的错答案。
-    """
-    value = str(os.environ.get("OC_HAND_REF") or os.environ.get("OC_HAND") or "").strip()
-    if not value:
-        return None
-    return value if value.startswith("hand://") else "hand://%s" % value
-
-
-def machine_of(hand_ref, hands=None):
-    """`hand://x` → `machine://y`,查 `infra/core/hands.yaml`。
-
-    机器**永不与 hand 一起存第二份** —— 存两份就会漂,而漂了没人会发现。
-    """
-    if not hand_ref:
-        return None
-    try:
-        rows = hands if hands is not None else _repo.infra_api().hands()
-    except Exception:  # noqa: BLE001 —— 取不到声明层 = 算不出,不假装算得出
-        return None
-    for hand in rows or []:
-        if "hand://%s" % hand.get("name") == hand_ref:
-            return hand.get("machine_ref")
-    return None
-
-
-def sharing_required(manifest, hands=None):
-    """这件活要不要把 Context 推上总线(ADR 0096 §4)。
-
-    判据是**算出来的,不是判断题**:
-
-        需要推 ⟺ execution_policy 涉及的 hand 跨了 >1 个 machine_ref
-
-    `preferred_hand_refs` / `allowed_hand_refs` 已经在 manifest 里,`hands.yaml` 给出每只手的
-    机器 —— 拆完图那一刻就算得出来。不跨机则**一个字节都不出本地**,这让绝大多数活零同步成本
-    (现役四只手里 `hermes-core` 与 `cc-core` 同在 `core-host`)。
-
-    返回 `{"required", "machines", "hands", "reason"}`;`hands.yaml` 取不到时 `required=None`
-    (= 算不出,由调用方决定怎么处置),**不是 False** —— 把"不知道"压成"不用推"会让跨机
-    协作静默丢上下文。
-    """
-    policy = manifest.get("execution_policy") or {}
-    involved = sorted({ref for key in ("preferred_hand_refs", "allowed_hand_refs")
-                       for ref in (policy.get(key) or [])})
-    origin = (manifest.get("context") or {}).get("origin_hand_ref")
-    if origin:
-        involved = sorted(set(involved) | {origin})
-    if not involved:
-        return {"required": False, "machines": [], "hands": [],
-                "reason": "execution_policy 没有指定任何 hand —— 无从判断跨机,按不跨机处理"}
-    try:
-        rows = hands if hands is not None else _repo.infra_api().hands()
-    except Exception as error:  # noqa: BLE001
-        return {"required": None, "machines": [], "hands": involved,
-                "reason": "读不到 infra/core/hands.yaml(%s)—— 算不出跨不跨机"
-                          % type(error).__name__}
-    machines, unknown = set(), []
-    for hand_ref in involved:
-        machine = machine_of(hand_ref, rows)
-        (machines.add(machine) if machine else unknown.append(hand_ref))
-    if unknown:
-        # 一只不在册的手 = 机器未知 = 可能跨机。**不装作知道**。
-        return {"required": None, "machines": sorted(machines), "hands": involved,
-                "reason": "hand 不在 infra 声明里,机器未知:%s" % unknown}
-    return {
-        "required": len(machines) > 1,
-        "machines": sorted(machines),
-        "hands": involved,
-        "reason": ("涉及 %d 台机器,必须推总线" % len(machines)) if len(machines) > 1
-                  else "全部在 %s 上,留本地即可" % (sorted(machines)[0] if machines else "同一台机"),
-    }
-
-
 def live_authorities():
     project_api = _repo.project_api()
     goal_api = _repo.goal_api()
@@ -361,18 +271,17 @@ class WorkItemService:
             # 台账恒从空开始:它记的是**卡做完之后**发生的事,建的时候一条都不该有。
             "ledger": [],
             "labels": copy.deepcopy(draft.get("labels")),
-            # 共享 Context 单元(ADR 0096)。`work://` 是**身份**,恒定不变 —— 机器/手一律不进
-            # 这个 ref,因为一个单元从「只在本地」变成「已推送」是最常发生的状态迁移,
-            # 地址里若编了机器,这次迁移就会让所有引用它的地方一起失效。
-            # 位置是**状态**,住在下面三个字段里。
+            # 共享 Context 单元。`work://` 是**身份**,恒定不变。
+            #
+            # ★ storage-convergence M3:位置三字段(`origin_hand_ref`/`locations`/`shared_at`
+            #   /`shared_revision`)已删除。ADR 0096 建它们的前提是「位置是状态」——
+            #   而 Memory 中心化之后**位置是常量**(只有一个:中心空间),那套复杂度
+            #   连同 `sharing_required()`/`staleness()`/`oc-work-bus` 一起失去存在理由。
+            #   身份那一半(`work://` 恒定、机器不进 ref)**保留**,它仍然成立。
             "context": {
                 "root_ref": "work://%s/%s-%s" % (
                     project_slug, workitem_id, title_slug(draft.get("title"))),
                 "revision": None,
-                "origin_hand_ref": draft.get("origin_hand_ref") or current_hand_ref(),
-                "locations": [],
-                "shared_at": None,
-                "shared_revision": None,
             },
             "execution_policy": policy,
             "runtime": {
@@ -623,83 +532,6 @@ class WorkItemService:
             "open_broken": cls.open_concerns(manifest),
         }
 
-    # ── 位置状态(ADR 0096)──────────────────────────────────────────────────
-    # `root_ref` 是身份、恒定;这三个字段是状态、会变。分开的理由见 ADR §2:
-    # 一个单元从「只在本地」变成「已推送」不能改变它的地址。
-
-    def record_location(self, workitem_ref, hand_ref, expected_revision, present=True):
-        """记下/撤销「这只手本地有这份 Context」。
-
-        `locations` 是**复数**(git-annex 的 whereis 教训:单数就是单点失效)。
-        机器不存 —— 由 `hand://` 查 `hands.yaml` 推导,存两份必漂。
-        """
-        if not str(hand_ref or "").startswith("hand://"):
-            raise WorkItemValidationError("hand_ref 必须是 hand:// 引用")
-        manifest = self._writable(workitem_ref)
-        context = dict(manifest.get("context") or {})
-        locations = list(context.get("locations") or [])
-        if present and hand_ref not in locations:
-            locations.append(hand_ref)
-        elif not present and hand_ref in locations:
-            locations.remove(hand_ref)
-        else:
-            return manifest                      # 幂等:已是目标状态就不白涨 revision
-        context["locations"] = sorted(locations)
-        return self._replace_context(manifest, context, expected_revision)
-
-    def mark_shared(self, workitem_ref, expected_revision, hand_ref=None, at=None):
-        """记下「这份 Context 已推上总线,钉在第几版」。
-
-        ★ `shared_revision` 是**跨机陈旧检测唯一的抓手**:手 B 拉到的那份 spec 是手 A 在
-        manifest 第 N 版时生成的;manifest 现在到了第 M 版。`M > N` = 那份上下文过期了。
-        没有这个数,B 会照着旧判据干完一整轮,而**没有任何东西会报错**。
-        所以 schema 把 `shared_at` 与 `shared_revision` 定成必须成对。
-        """
-        manifest = self._writable(workitem_ref)
-        root_ref = str((manifest.get("context") or {}).get("root_ref") or "")
-        if not root_ref.startswith("work://"):
-            # 存量 `repo://` 单元住在项目 repo 里,本来就随项目 git 走,没有"推总线"这回事。
-            raise WorkItemValidationError(
-                "只有 work:// 单元能推总线;这件活的 Context 还是存量 repo:// 形态")
-        context = dict(manifest.get("context") or {})
-        context["shared_at"] = at or self.clock()
-        # 钉的是**推的那一刻**的版本,不是 +1 后的版本 —— 陈旧比较的基准必须是内容对应的那一版。
-        context["shared_revision"] = manifest["revision"]
-        if hand_ref and hand_ref not in (context.get("locations") or []):
-            context["locations"] = sorted(list(context.get("locations") or []) + [hand_ref])
-        return self._replace_context(manifest, context, expected_revision)
-
-    def _replace_context(self, manifest, context, expected_revision):
-        if manifest["revision"] != expected_revision:
-            raise WorkItemConflict("WorkItem revision changed")
-        candidate = copy.deepcopy(manifest)
-        candidate["context"] = context
-        candidate["revision"] = expected_revision + 1
-        candidate["updated_at"] = self.clock()
-        self._validate(candidate)
-        ref = self.contract.workitem_ref(candidate["project_ref"], candidate["id"])
-        return self.store.replace(ref, candidate, expected_revision)
-
-    def staleness(self, manifest):
-        """总线上那份 Context 是不是已经过期(ADR 0096 §5 第 3 道检查)。
-
-        **派生、不存储。** 跨机最危险的失败不是「找不到」,是「找到了但是旧的」。
-        """
-        context = manifest.get("context") or {}
-        shared_revision = context.get("shared_revision")
-        if not context.get("shared_at") or not shared_revision:
-            return {"shared": False, "stale": False,
-                    "reason": "没推上总线(不跨机时这是正确的稳态)"}
-        current = manifest.get("revision")
-        stale = bool(current and current > shared_revision)
-        return {
-            "shared": True, "stale": stale,
-            "shared_revision": shared_revision, "current_revision": current,
-            "reason": ("总线上那份钉在第 %s 版,WorkItem 已到第 %s 版 —— **上下文过期**,"
-                       "重新生成并推一次" % (shared_revision, current)) if stale
-                      else "总线上那份与 WorkItem 同版",
-        }
-
     def abandon_plan(self, workitem_ref, reason, actor="workitem-runtime"):
         """**重新声明现状**:把这件活剩下没做的卡全部作废,并把 root 收敛为 done(非顺利路径 W2)。
 
@@ -895,15 +727,14 @@ class WorkItemService:
         state = {"root_ref": ref, "materialized": False, "present": [], "missing": []}
         unit = None
         if ref.startswith("work://"):
-            # ADR 0096:手侧之家。大脑经 `~/.oc/work:ro` 只读挂载看本机那份;
-            # 跨机那些不在本机 —— 那不是故障,是「没推 / 不该推」的正常态,由 `staleness()`
-            # 与 `context.locations` 回答"它在哪",不由本方法假装找得到。
-            slug, _, relative = ref[len("work://"):].partition("/")
-            root = work_root()
-            if not root or not relative:
-                state["reason"] = "本机没有手侧 work 根(OC_WORK_ROOT / ~/.oc/work);跨机时属正常"
+            # storage-convergence M3:中心 Memory 空间。**位置是常量** —— 不再有
+            # 「本机有没有那份」这个问题,也就不再需要 `staleness()`/`locations` 来回答它。
+            # 解析收口在 `memory_space`(全 OC 唯一知道该空间物理布局的地方)。
+            import memory_space
+            unit = memory_space.resolve(ref)
+            if unit is None:
+                state["reason"] = "context.root_ref 不是合法的 work:// 单元引用"
                 return state
-            unit = os.path.join(root, slug, *relative.split("/"))
         elif ref.startswith("repo://"):
             slug, _, relative = ref[len("repo://"):].partition("/")
             record = projects.read(slug) or {}
@@ -1035,11 +866,7 @@ class WorkItemService:
                 "context": self.context_state(manifest),
                 # 关注点 × 最新判定(ADR 0095)。带进 view 是因为 `/result` 与 `/next` 都要它,
                 # 而它是纯派生 —— 不带就逼每个调用方各自展平一遍 ledger,那才是抄第二遍。
-                "concerns": self.concern_table(manifest),
-                # 分发面(ADR 0096):要不要推总线(算出来的)+ 推过的那份过没过期。
-                # 两者都是派生;`staleness.stale=True` 是跨机协作唯一会响的那个铃。
-                "sharing": sharing_required(manifest),
-                "staleness": self.staleness(manifest)}
+                "concerns": self.concern_table(manifest)}
 
     def cancel(self, workitem_ref, expected_revision, actor="workitem-runtime"):
         manifest = self.store.get(workitem_ref)

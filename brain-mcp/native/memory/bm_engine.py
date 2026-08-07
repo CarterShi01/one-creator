@@ -27,12 +27,13 @@
 1. **引擎只被 brain-mcp 消费** —— 它没有租户模型,直连它的客户端能读全部。
    归属闸在 `memory_center`,不在这里。本模块**不认识 principal**,这是刻意的:
    一个不认识身份的层不可能"忘了判身份"。
-2. **所有写经本模块** —— 绕过去直接写文件会让索引在竞态下静默漂。
+2. **所有写经本模块** —— 不是因为竞态(M0 证伪了那条,见 `BasicMemoryEngine` docstring),
+   而是因为**写路径只有一处**才谈得上"换引擎是一处改动"。
 3. **只取存储/索引/链接能力**,不取它的 observation 类型系统(OC 文种闭集唯一)。
 """
 import io
+import json
 import os
-import re
 import subprocess
 import sys
 
@@ -107,16 +108,21 @@ class FilesystemEngine:
 class BasicMemoryEngine(FilesystemEngine):
     """Basic Memory 后端。
 
-    **写仍走文件 + 显式 reindex**,而不是走它的 MCP `write_note` —— 理由见
-    `memory-plane.md` §5 边界二的 ⚠️:边界二押在"只经 API 写"上,而 M0 spike
-    必须先证实它。在 M0 结论落地之前,这里取**保守形态**:
-    OC 自己原子落盘(与兜底同一实现)+ 写后显式 `bm sync`,于是:
+    ## M0 实测结论(2026-08-07,basic-memory 0.22.1)改了边界二
 
-      · 索引漂了 = OC 少调了一次 sync,是**确定性的**、可重跑的;
-      · 而不是"两个写者竞态",那种是不确定的、复现不了的。
+    设计初稿押在「所有写经它的 API,否则索引竞态」。实测**两条都不成立**:
 
-    M0 若证实"只经 API 写"可靠,再把 `write()` 换成调它的 API —— 那是一处改动,
-    因为写路径只有这一处。
+    1. **它自己会对账。** 每次 CLI 调用带一次 sync;外部直接改文件后不 reindex,
+       `search-notes` 也能查到新内容。所以"OC 写文件"不会产生静默漂移。
+    2. **但 `bm reindex` 有 ~8.5s 固定开销**(onnxruntime + 向量模型加载),
+       与条目数几乎无关。**在写路径上每次同步调它是不可接受的。**
+
+    于是形态定为:**写走文件(OC 原子落盘,与兜底同一实现),索引异步/批量**。
+    索引落后是**可见且可重跑**的(`bm status` 会说 `+N new`),不是不确定的竞态。
+
+    ⚠️ 还有一条要知道:**它会写回文件** —— 往 frontmatter 注入 `permalink:` 键。
+       OC 的四个键(doc/tier/owner/workitem_ref)逐字保留,但 git 会看到引擎产生的 churn。
+       这是已知代价,不是故障。
     """
 
     name = "basic-memory"
@@ -135,17 +141,24 @@ class BasicMemoryEngine(FilesystemEngine):
         return done
 
     def write(self, path, text):
-        result = super().write(path, text)          # 原子落盘,与兜底同一实现
-        self.reindex()                              # 写后立刻同步索引
-        return dict(result, engine=self.name)
+        """原子落盘。**不在这里 reindex** —— 见类 docstring 第 2 条(8.5s 固定开销)。
+
+        索引由 `reindex()` 异步/批量推进;落后是可见的(`bm status` 报 `+N new`)。
+        """
+        return dict(super().write(path, text), engine=self.name)
 
     def reindex(self, projects=None):
-        done = self._run("sync")
+        """★ 命令是 `reindex`,不是 `sync` —— 0.22.1 没有 `bm sync`(M0 实测)。"""
+        done = self._run("reindex", timeout=600)
         return {"engine": self.name, "ok": done.returncode == 0,
                 "stderr": (done.stderr or "")[-500:]}
 
     def search(self, query, projects, limit=20):
-        done = self._run("tools", "search", "--query", str(query or ""))
+        """★ 命令是 `tool search-notes <query>`(位置参数),不是 `tools search --query`。
+
+        输出是 JSON,取 `results[].file_path` —— 比从文本里正则抠 ref 稳。
+        """
+        done = self._run("tool", "search-notes", str(query or ""))
         if done.returncode != 0:
             # 索引查不了 ≠ 没有结果。退回朴素扫描,并把降级标出来。
             hits = super().search(query, projects, limit=limit)
@@ -161,19 +174,27 @@ class BasicMemoryEngine(FilesystemEngine):
                     version=(done.stdout or "").strip()[:80])
 
 
-_REF = re.compile(r"work://([a-z0-9][a-z0-9._-]*)/(\S+)")
-
-
 def _parse_hits(stdout, projects, limit):
-    """引擎输出 → 统一 hit 形状。**认不出的行跳过,不塞占位** —— 半个结果比没有更误导。"""
+    """引擎 JSON → 统一 hit 形状。**认不出的条目跳过,不塞占位** —— 半个结果比没有更误导。
+
+    M0 实测:`bm tool search-notes <query>` 出 JSON,每条带
+    `file_path`(相对 Memory 根,形如 `one-creator/wi_x-slug/context/spec.md`)。
+    首段即 project —— 据此做可见性过滤。**用结构化字段,不从文本里正则抠 ref**。
+    """
+    try:
+        payload = json.loads(stdout or "{}")
+    except (ValueError, TypeError):
+        return []
     allowed, hits = set(projects), []
-    for line in (stdout or "").splitlines():
-        match = _REF.search(line)
-        if not match or match.group(1) not in allowed:
+    for row in (payload.get("results") or []):
+        rel = str(row.get("file_path") or "").replace("\\", "/")
+        project = rel.split("/", 1)[0] if "/" in rel else ""
+        if not project or project not in allowed:
             continue
-        hits.append({"project": match.group(1), "path": match.group(2),
-                     "ref": "work://%s/%s" % (match.group(1), match.group(2)),
-                     "excerpt": line.strip()[:240], "owner": ""})
+        hits.append({"project": project, "path": rel, "ref": "work://%s" % rel,
+                     "excerpt": str(row.get("matched_chunk")
+                                    or row.get("content") or "")[:240],
+                     "owner": ""})
         if len(hits) >= limit:
             break
     return hits

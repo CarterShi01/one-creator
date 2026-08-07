@@ -84,19 +84,21 @@ def _nested_index():
 
 
 def _scaffold_context():
-    """ADR 0096:落点从项目 repo 的 `docs/work/` 换成手侧 work 根
-    `<root>/<user>/<project>/<wi>-<slug>/`。**幂等 + 不覆盖人写的正文**这两条不变。
+    """storage-convergence M3:落点是中心 Memory 空间 `<root>/<project>/<wi>-<slug>/`。
 
-    旧的「workitem_ref 不属于本项目就拒」那条随落点一起退役 —— work 根不是项目根,
-    项目是路径里的一段,写到 `<root>/<user>/other/…` 是**正确行为**而不是错误。
-    换成守真正危险的那条:**user/project 必须是合法 slug**(路径穿越)。
+    ★ **路径里没有 `<user>` 段了**:按 owner 切目录会让同项目两个成员的结论互相看不见。
+      owner 只进 frontmatter,可见性走 `project.members`(memory-plane.md §3)。
+      `--user` 仍校验 slug 合法性 —— 它现在守的是 frontmatter 的值,不是路径穿越,
+      但校验保留(一个会进文件内容的值同样不该是 `../escape`)。
+
+    **幂等 + 不覆盖人写的正文**这两条不变。
     """
     root = tempfile.mkdtemp(prefix="oc-workitem-scaffold-")
     try:
         command = [sys.executable, SCAFFOLDER, "--root", root, "--user", "carter",
                    "workitem://one-creator/wi_042", "change"]
         first = subprocess.run(command, capture_output=True, text=True)
-        unit = os.path.join(root, "carter", "one-creator", "wi_042-change")
+        unit = os.path.join(root, "one-creator", "wi_042-change")
         spec = os.path.join(unit, "context", "spec.md")
         with open(spec, "a", encoding="utf-8") as stream:
             stream.write("\nPRESERVE\n")
@@ -111,7 +113,6 @@ def _scaffold_context():
             os.path.join(unit, "context", "acceptance.md"),
             os.path.join(unit, "outputs"),
             os.path.join(unit, "reports"),
-            os.path.join(root, "index.yaml"),          # 索引恒随单元一起生成
         ]
         no_empty_index = not os.path.exists(os.path.join(unit, "artifact-index.yaml"))
         return (
@@ -188,7 +189,7 @@ def _generated_blocks():
 
         code, output = run("workitem://one-creator/wi_gen01", "oauth",
                            "--user", "carter", "--from-json", payload)
-        unit = os.path.join(work, "carter", "one-creator", "wi_gen01-oauth")
+        unit = os.path.join(work, "one-creator", "wi_gen01-oauth")
         spec = os.path.join(unit, "context", "spec.md")
         acceptance = os.path.join(unit, "context", "acceptance.md")
         out.append(("scaffold with manifest succeeds", code == 0, output))
@@ -248,48 +249,14 @@ def _generated_blocks():
         out.append(("an unpaired OC:GEN marker is loud, not silent",
                     code != 0 and "配对" in output, output))
 
-        # ── 索引与陈旧(ADR 0096 §5)──────────────────────────────────────
-        # 先把上一条故意弄坏的 END 标记补回去。**不能靠重跑 scaffolder 修** ——
-        # 它遇到不配对的标记会响亮抛错而不是硬改(硬改可能吃掉人写的正文),
-        # 这正是上一条断言要的行为。
+        # ── 索引与陈旧那一整段已退役(storage-convergence M3)──────────────
+        # 它们守的是「同一份上下文散在 N 台机、且可能是旧的」。Memory 中心化之后
+        # 位置是常量,那个失败模式在结构上不可能发生 —— 删掉断言不是放宽,
+        # 是被断言的状态不再存在。生成块漂移那道(上面几条)**保留且仍是重心**。
         with open(spec, "w", encoding="utf-8") as stream:
             stream.write(healed)
-        run("--index")
-        index_path = os.path.join(work, "index.yaml")
-        index = yaml.safe_load(open(index_path, encoding="utf-8"))
-        entry = index["units"][0]
-        out.append(("index is generated alongside the unit",
-                    entry["ref"] == "work://one-creator/wi_gen01-oauth"
-                    and entry["user"] == "carter", str(entry)))
-        out.append(("a local-only unit is not marked shared",
-                    entry["shared"] is False and entry["pinned_revision"] is None, str(entry)))
-
-        ignore = open(os.path.join(work, ".gitignore"), encoding="utf-8").read()
-        out.append(("a local-only unit is kept out of git",
-                    "/*/" in ignore and "wi_gen01-oauth" not in ignore, ignore))
-
-        # 手改索引 = 漂移(它是派生物)
-        with open(index_path, "a", encoding="utf-8") as stream:
-            stream.write("# tampered\n")
         code, output = run("--check")
-        out.append(("hand-editing the index is drift",
-                    code != 0 and "索引" in output, output))
-        run("--index")
-
-        # 推上总线 → 进 git;然后 manifest 前进一版 → 必须报陈旧
-        bump(context=dict(MANIFEST["context"],
-                          shared_at="2026-08-06T04:00:00Z", shared_revision=1))
-        run("--index")
-        ignore = open(os.path.join(work, ".gitignore"), encoding="utf-8").read()
-        out.append(("a shared unit is allowed into git",
-                    "!/carter/one-creator/wi_gen01-oauth/**" in ignore, ignore))
-        code, output = run("--check")
-        out.append(("a freshly pushed unit is not stale", code == 0, output))
-
-        bump(revision=9)
-        code, output = run("--check")
-        out.append(("★ a bus copy pinned below the manifest revision is loud",
-                    code != 0 and "STALE" in output and "过期" in output, output))
+        out.append(("修好配对标记后 --check 恢复绿", code == 0, output))
         return out
     finally:
         shutil.rmtree(root, ignore_errors=True)

@@ -205,33 +205,6 @@ def _ledger_errors(document):
     return errors
 
 
-def _location_errors(context, hand_refs):
-    """位置状态的一致性(ADR 0096 §2)。
-
-    `root_ref` 是身份、恒定;`locations`/`shared_at`/`shared_revision` 是状态、会变。
-    这里守的是**状态之间不能自相矛盾** —— 一份「说自己推过、却没记推的是哪一版」的 unit,
-    正是跨机陈旧检测唯一的抓手失效的样子(ADR 0096 §5 第 3 道检查全靠 `shared_revision`)。
-    """
-    errors = []
-    locations = context.get("locations")
-    if locations is not None:
-        if len(set(locations)) != len(locations):
-            errors.append("context.locations must not repeat a hand")
-        if hand_refs is not None:
-            for ref in sorted(set(locations) - set(hand_refs)):
-                errors.append("unknown hand_ref in context.locations: %s" % ref)
-    origin = context.get("origin_hand_ref")
-    if origin and hand_refs is not None and origin not in set(hand_refs):
-        errors.append("unknown context.origin_hand_ref: %s" % origin)
-    shared_at, shared_revision = context.get("shared_at"), context.get("shared_revision")
-    if bool(shared_at) != bool(shared_revision):
-        # 缺 revision 的「已推送」= 陈旧检测永远算不出来,而且不会有任何报错。成对必填。
-        errors.append("context.shared_at and context.shared_revision must be set together")
-    if shared_at and not str(context.get("root_ref") or "").startswith("work://"):
-        errors.append("only work:// Context units can be shared to the bus")
-    return errors
-
-
 def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=None,
                       hand_refs=None, workflow_refs=None, board_refs_by_project=None, core_dir=None):
     """Validate a WorkItem manifest, including optional authority foreign keys."""
@@ -280,7 +253,6 @@ def validation_errors(document, *, project_refs=None, goal_refs=None, role_refs=
         errors.append("context.root_ref must belong to project_ref")
     if ".." in context_ref.split("/"):
         errors.append("context.root_ref must not contain path traversal")
-    errors.extend(_location_errors(context, hand_refs))
     artifact_index_ref = document.get("artifact_index_ref") or ""
     # ★ storage-convergence M2b:与四行之上的 `context.root_ref` 对齐,收 `work://` 与 `repo://` 两种。
     #

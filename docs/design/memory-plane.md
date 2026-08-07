@@ -127,13 +127,33 @@ Basic Memory **没有租户模型**,自己不认识 owner。任何直连它的�
 
 **owner / visibility 闸在业务层**,不在引擎里。
 
-### 边界二:所有写都经它的 API,不绕过它直接写文件
+### 边界二:写路径唯一(经本模块),索引异步
 
-它靠 watch 文件系统重建索引。若 brain-mcp 一边直接写文件、它一边 watch,索引会在竞态下漂,
-而**索引漂是静默的**。故:写路径唯一,经其 API。
+> ✅ **M0 实测已跑(2026-08-07,basic-memory 0.22.1),并推翻了本条的初稿论证。**
 
-> ⚠️ 这条依赖对它写入/索引语义的实测(实施计划 M0)。若它不支持"只经 API 写",边界二不成立,
-> 需换方案 —— 这是本次引入的唯一真风险点。
+初稿的理由是「它靠 watch 重建索引,两个写者会竞态,而索引漂是静默的」。实测两条都不成立:
+
+| 初稿假设 | 实测 |
+|---|---|
+| 外部写文件会让索引静默漂 | ❌ **它自己对账**:每次 CLI 调用带一次 sync;外部改文件后不 reindex,`search-notes` 照样查到新内容 |
+| 写后同步 reindex 即可 | ❌ **`bm reindex` 有 ~8.5s 固定开销**(onnxruntime + 向量模型加载),与条目数几乎无关 —— **写路径上同步调不可接受** |
+
+**修订后的形态:写走文件(OC 原子落盘),索引异步/批量。**
+索引落后是**可见且可重跑**的(`bm status` 报 `+N new`),不是不确定的竞态。
+
+写路径仍然唯一(经 `bm_engine`),但理由变了:**不是防竞态,是让"换引擎"是一处改动**。
+
+**M0 其余实测(逐条影响了实现):**
+
+| # | 结论 |
+|---|---|
+| 命令名 | **没有 `bm sync`**;是 `bm reindex` · `bm status` · `bm doctor` · `bm tool search-notes <query>`(位置参数) |
+| 搜索输出 | JSON,带 `results[].file_path`(相对 Memory 根)—— 用结构化字段,不从文本抠 ref |
+| 多 project | ✅ `bm project add <name> <path>`,动态,无需重启 |
+| headless | ✅ `bm mcp --transport stdio\|streamable-http\|sse` 可常驻 —— 若日后要摊薄 8.5s 启动,走这条 |
+| **frontmatter** | ⚠️ **它会写回文件**:注入 `permalink:` 键。OC 的四个键逐字保留,但 **git 会看到引擎产生的 churn**。已知代价,不是故障 |
+| wikilink | ✅ `[[...]]` 被解析进图 |
+| 依赖足迹 | ⚠️ **110+ 包**(onnxruntime / fastembed / 向量模型)· **要求 Python ≥ 3.12** · Windows 长路径下装不上(pyright stub 超 MAX_PATH,需短路径或开长路径支持) |
 
 ### 边界三:只用它的存储 + 索引 + wikilink,不用它的 observation 类型系统
 

@@ -60,7 +60,6 @@ GEN_MARKER = re.compile(r"<!-- OC:GEN ([a-z0-9-]+)")
 KNOWN_BLOCKS = frozenset(("verbatim", "success", "not-this", "premises", "criteria-table"))
 DOCS = ("spec.md", "plan.md", "acceptance.md")
 DEFAULT_USER = os.environ.get("OC_USER") or "founder"
-INDEX_NAME = "index.yaml"
 
 
 class ContextError(Exception):
@@ -211,27 +210,39 @@ def _refresh_blocks(path, manifest):
 
 
 def work_root(explicit=None):
-    """手侧 Context 之家(ADR 0096)。`OC_WORK_ROOT` 覆盖,默认 `~/.oc/work`。
+    """中心 Memory 空间(storage-convergence M3)。`OC_MEMORY_ROOT` 覆盖。
 
-    这个根**同时就是 `oc-work-bus` 的 clone** —— 不跨机的单元由**生成的** `.gitignore`
-    挡住不进 git,跨机的才被跟踪。同一份文件,推不推由声明算出来的规则决定,
-    **零拷贝**(拷一份到"待推目录"就是抄第二遍,必漂)。
+    ★ 这里曾经是**手侧**之家(`~/.oc/work`)+ `oc-work-bus` 的 clone。Memory 中心化之后
+    位置是常量,那套(index.yaml / .gitignore / 陈旧比对)整体退役 —— 它们存在的唯一理由
+    是"同一份上下文可能在 N 台机上、且可能是旧的",而现在只有一份。
+
+    手侧留下的是**可丢弃 cache**(`~/.oc/cache`),不由本脚本管:cache 不是真相,
+    不需要索引、不需要陈旧检测、删了重拉即可。
     """
-    for candidate in (explicit, os.environ.get("OC_WORK_ROOT")):
+    if explicit:
+        return os.path.abspath(os.path.expanduser(explicit))
+    for candidate in (os.environ.get("OC_MEMORY_ROOT"),
+                      os.path.join(os.environ["HERMES_HOME"], "memory")
+                      if os.environ.get("HERMES_HOME") else None):
         if candidate:
             return os.path.abspath(os.path.expanduser(candidate))
-    return os.path.join(os.path.expanduser("~"), ".oc", "work")
+    return os.path.abspath(os.path.join(HERE, "..", "..", "hermes-home", "memory"))
 
 
-def unit_path(root, user, project, unit_name):
-    return os.path.join(root, user, project, unit_name)
+def unit_path(root, project, unit_name):
+    """`<center>/memory/<project>/<unit>` —— **路径里没有 user**。
+
+    按 owner 切目录会让同项目两个成员的结论互相看不见,把"复利"直接减半。
+    归属记在每篇 frontmatter 的 `owner`,可见性走 `project.members`
+    (docs/design/memory-plane.md §3)。
+    """
+    return os.path.join(root, project, unit_name)
 
 
 def create(root, workitem_ref, slug, manifest=None, user=DEFAULT_USER):
-    """物化一个手侧 Context 单元:`<root>/<user>/<project>/<wi_id>-<slug>/`。
+    """物化一个 Context 单元:`<center>/memory/<project>/<wi_id>-<slug>/`。
 
-    地址按 **owner → project → workitem**;产地(哪只手/哪台机)记在 manifest 的
-    `context.origin_hand_ref` / `locations` 里,**不进路径** —— 手换机器时路径不该失效。
+    `user` 参数保留但**只写进 frontmatter 的 owner**,不进路径(见 `unit_path`)。
     """
     match = WORKITEM_REF.fullmatch(str(workitem_ref or ""))
     if not match:
@@ -243,8 +254,7 @@ def create(root, workitem_ref, slug, manifest=None, user=DEFAULT_USER):
     root = os.path.abspath(root)
     os.makedirs(root, exist_ok=True)
 
-    unit = unit_path(root, user, match.group("project"),
-                     "%s-%s" % (match.group("id"), slug))
+    unit = unit_path(root, match.group("project"), "%s-%s" % (match.group("id"), slug))
     context_dir = os.path.join(unit, "context")
     os.makedirs(context_dir, exist_ok=True)
     os.makedirs(os.path.join(unit, "outputs"), exist_ok=True)
@@ -265,14 +275,21 @@ def create(root, workitem_ref, slug, manifest=None, user=DEFAULT_USER):
             "generated": bool(manifest)}
 
 
-# ── 索引 · 陈旧 · 漂移 ────────────────────────────────────────────────────────
+# ── 生成块漂移 ────────────────────────────────────────────────────────────────
 #
-# 跨机最危险的失败不是「找不到」,是**「找到了但是旧的」**:手 B 拉到手 A 在 manifest 第 5 版
-# 时推的 spec,而 manifest 已经到第 9 版(判据改过了);B 照着旧判据干完一整轮,
-# **没有任何东西会报错**。索引存在的全部理由就是让这件事响起来。
+# ★ storage-convergence M3:本段原为「索引 · 陈旧 · 漂移」三道检查,前两道已退役。
 #
-# 索引是**派生的,不是维护的** —— 从 work 根里实际存在的单元生成,`--check` 比对
-# (验证面第①档:生成 + 构建期比对)。人手维护的索引必然漂,而漂了不会有信号。
+#   `index.yaml` / `.gitignore` / 陈旧比对存在的唯一理由是**同一份上下文可能在 N 台机上、
+#   且可能是旧的**。Memory 中心化之后只有一份,那个失败模式在结构上不可能发生 ——
+#   删掉它们不是放宽检查,是那个被检查的状态不再存在。
+#
+#   还留着的是第 3 道:**生成块不漂**(`OC:GEN` 块 == 从 manifest 重新渲染,ADR 0095)。
+#   它与位置无关,是"人写的原话有没有被系统改写"这条,仍然承重。
+#
+# ⚠️ 顺带修掉一处 I-3 违反:旧的陈旧检测读的是 `<home>/projects/*/workitems/*.yaml`,
+#   而 ADR 0097 已把它降级为**写时导出的备份格式**。用备份当正确性基准,在导出脏窗口里
+#   会静默判错。生成块比对只需要 manifest 的内容,读哪一份都一样 —— 但**没有逻辑再读它**
+#   来做正确性判定了。
 
 def manifest_root(explicit=None):
     """WorkItem manifest 的来源目录。
@@ -302,14 +319,18 @@ def load_manifest(root, workitem_id):
 
 
 def iter_units(root):
-    """遍历 `<root>/<user>/<project>/<wi_id>-<slug>/`。"""
-    for path in sorted(glob.glob(os.path.join(root, "*", "*", "wi_*"))):
+    """遍历 `<center>/memory/<project>/<wi_id>-<slug>/`。
+
+    ★ 两层,不是三层 —— storage-convergence M3 把 `<user>/` 段从路径里去掉了
+    (owner 进 frontmatter,不进路径;理由见 `unit_path`)。
+    """
+    for path in sorted(glob.glob(os.path.join(root, "*", "wi_*"))):
         if not os.path.isdir(path):
             continue
         rel = os.path.relpath(path, root).replace(os.sep, "/")
-        user, project, name = rel.split("/", 2)
+        project, name = rel.split("/", 1)
         parsed = UNIT_DIR.fullmatch(name)
-        yield {"path": path, "rel": rel, "user": user, "project": project,
+        yield {"path": path, "rel": rel, "project": project,
                "name": name, "id": parsed.group("id") if parsed else None,
                "slug": parsed.group("slug") if parsed else None,
                "ref": "work://%s/%s" % (project, name)}
@@ -322,103 +343,14 @@ def _unit_docs(unit):
     return out
 
 
-def is_shared(manifest):
-    """这个单元该不该在总线上。
-
-    真相是 manifest 的 `context.shared_at`(已经推过) —— **不是**重算推送判据。
-    判据回答"要不要推",`shared_at` 回答"推没推";索引记的是后者,否则索引会声称
-    一个从没被推过的单元在总线上。
-    """
-    return bool(((manifest or {}).get("context") or {}).get("shared_at"))
-
-
-def build_index(root, manifests=None):
-    """从**实际存在的单元**生成索引。够不到 manifest 的单元照样列出,但标 `pinned: null`。"""
-    manifest_dir = manifest_root(manifests)
-    entries, degraded = [], 0
-    for unit in iter_units(root):
-        if unit["id"] is None:
-            continue
-        manifest = load_manifest(manifest_dir, unit["id"])
-        if manifest is None:
-            degraded += 1
-        context = (manifest or {}).get("context") or {}
-        entries.append({
-            "ref": unit["ref"],
-            "user": unit["user"],
-            "workitem_ref": "workitem://%s/%s" % (unit["project"], unit["id"]),
-            # ★ 钉住推送当时的版本 —— 陈旧检测唯一的抓手。
-            "pinned_revision": context.get("shared_revision"),
-            "shared": is_shared(manifest),
-            "origin_hand_ref": context.get("origin_hand_ref"),
-            "locations": list(context.get("locations") or []),
-            "shared_at": context.get("shared_at"),
-            "title": (manifest or {}).get("title"),
-            "docs": _unit_docs(unit),
-        })
-    return {"schema_version": 1, "generated_from": "work-root",
-            "units": entries, "_degraded": degraded, "_manifest_root": manifest_dir}
-
-
-def render_index(index):
-    import yaml
-    body = {k: v for k, v in index.items() if not k.startswith("_")}
-    return ("# 生成物 —— 由 create-workitem-context.py --index 从 work 根派生。**不要手改**。\n"
-            "# 手改会被 --check 判为漂移;要改内容改单元或 WorkItem,然后重跑。\n"
-            + yaml.safe_dump(body, allow_unicode=True, sort_keys=False))
-
-
-def refresh_derived(root, manifests=None):
-    """把**两个派生物一起**刷新:`index.yaml` 与 `.gitignore`。
-
-    ★ 必须是一个函数。曾经 create 只刷索引、不刷 `.gitignore` —— 于是一个刚建出来的
-    本地单元**没有任何忽略规则**,一次 `git add -A` 就会把它推上一个连暴露机都能 clone 的仓。
-    两个派生物同源(同一份 index),就必须同时落盘,否则它们之间会漂。
-    """
-    index = build_index(root, manifests)
-    os.makedirs(root, exist_ok=True)
-    index_path = os.path.join(root, INDEX_NAME)
-    with open(index_path, "w", encoding="utf-8") as stream:
-        stream.write(render_index(index))
-    ignore_path = os.path.join(root, ".gitignore")
-    with open(ignore_path, "w", encoding="utf-8") as stream:
-        stream.write(render_gitignore(index))
-    return {"path": index_path, "ignore_path": ignore_path, "units": len(index["units"]),
-            "shared": sum(1 for u in index["units"] if u["shared"]),
-            "degraded": index["_degraded"]}
-
-
-def render_gitignore(index):
-    """生成 `.gitignore`:**没推过的单元不进 git**(ADR 0096 §4「不跨机一个字节都不出本地」)。
-
-    为什么必须是生成的:靠人记得别 `git add` 那些本地单元 = 必漏一次,而漏一次就是把
-    本不该出本地的上下文推上了一个暴露机也能 clone 的仓。**生成的规则不会忘。**
-    """
-    lines = ["# 生成物 —— create-workitem-context.py --index 派生。不要手改。",
-             "# 规则:默认全忽略,只放行 context.shared_at 已经写过的单元(= 真的推过的)。",
-             "/*/", "!" + INDEX_NAME, "!.gitignore"]
-    for unit in index["units"]:
-        if not unit["shared"]:
-            continue
-        user, _, rest = unit["ref"][len("work://"):].partition("/")
-        # ref 里是 project/unit;user 在条目上
-        project, unit_name = unit["ref"][len("work://"):].split("/", 1)
-        lines += ["!/%s/" % unit["user"],
-                  "!/%s/%s/" % (unit["user"], project),
-                  "!/%s/%s/%s/" % (unit["user"], project, unit_name),
-                  "!/%s/%s/%s/**" % (unit["user"], project, unit_name)]
-    return "\n".join(lines) + "\n"
-
-
 def check(root, manifests=None):
-    """三道检查(ADR 0096 §5)。
+    """一道检查:**生成块不漂**(`OC:GEN` 块 == 从 manifest 重新渲染,ADR 0095)。
 
-    1. **索引 in-sync** —— `index.yaml` == 从实际单元重新生成的结果;
-    2. **生成块不漂** —— 单元内 `OC:GEN` 块 == 从 manifest 重新渲染(ADR 0095);
-    3. ★ **陈旧** —— 钉住的版本 < manifest 现值 ⇒ 总线上那份上下文过期了。
+    ★ 原本是三道;索引 in-sync 与陈旧比对随 storage-convergence M3 退役 ——
+    它们检查的状态(同一份上下文散在 N 台机、且可能是旧的)在中心化之后不再存在。
 
-    够不到 manifest 时降级为「形检 + 索引 in-sync」,并**明说降级** ——
-    `hermes-home` 不进 git,CI 上读不到 manifest 属正常。静默通过才是错的。
+    够不到 manifest 时降级为**形检**,并**明说降级**(`shape_only` 计数):
+    `hermes-home` 不进 git,CI 上读不到 manifest 属正常;静默通过才是错的。
     """
     root = os.path.abspath(root)
     manifest_dir = manifest_root(manifests)
@@ -463,44 +395,6 @@ def check(root, manifests=None):
             stale.append("%s: 总线上那份钉在第 %s 版,WorkItem 已到第 %s 版 —— 上下文过期"
                          % (unit["ref"], pinned, current))
 
-    # 第 1 道:索引 in-sync
-    #
-    # ⚠️ 分档,理由同内容比对:索引的多数字段(pinned_revision / shared / title / locations)
-    #    **派生自 manifest**。够不到 manifest 时重新生成必然与已提交的那份不同 ——
-    #    此时做全文比对就是**假红**。降级为**成员比对**:磁盘上的单元与索引里的条目
-    #    必须一一对应(不漏、无幽灵),这一条不依赖 manifest,任何机器上都成立。
-    #    判据是**逐单元**的(`_degraded > 0`),不是"整个 manifest 源在不在" ——
-    #    源在、但某个单元的 manifest 不在,重新生成同样会失真。
-    index_path = os.path.join(root, INDEX_NAME)
-    on_disk = {unit["ref"] for unit in iter_units(root) if unit["id"]}
-    if not os.path.isfile(index_path):
-        if on_disk:
-            problems.append("%s 缺失 —— 有单元却没有索引,跨机就找不到它们" % INDEX_NAME)
-    elif manifest_dir is None or build_index(root, manifests)["_degraded"]:
-        import yaml
-        try:
-            listed = {entry.get("ref") for entry
-                      in (yaml.safe_load(open(index_path, encoding="utf-8")) or {}).get("units") or []}
-        except yaml.YAMLError as error:
-            listed = None
-            problems.append("%s 不是合法 YAML:%s" % (INDEX_NAME, error))
-        if listed is not None:
-            for missing in sorted(on_disk - listed):
-                problems.append("%s 漏了单元 %s —— 跨机就找不到它" % (INDEX_NAME, missing))
-            for ghost in sorted(listed - on_disk):
-                problems.append("%s 里有幽灵条目 %s(磁盘上没有)" % (INDEX_NAME, ghost))
-    else:
-        expected = render_index(build_index(root, manifests))
-        with open(index_path, encoding="utf-8") as stream:
-            if stream.read() != expected:
-                problems.append("%s 与实际单元漂移 —— 索引是派生物,重跑 --index" % INDEX_NAME)
-        expected_ignore = render_gitignore(build_index(root, manifests))
-        ignore_path = os.path.join(root, ".gitignore")
-        actual_ignore = (open(ignore_path, encoding="utf-8").read()
-                         if os.path.isfile(ignore_path) else "")
-        if actual_ignore != expected_ignore:
-            # 它决定"哪些单元能进 git" —— 漂了就是**该留本地的可能被推出去**。
-            problems.append(".gitignore 与索引漂移 —— 它决定哪些单元能进 git,重跑 --index")
     return {"problems": problems, "content_checked": checked, "shape_only": degraded,
             "stale": stale, "manifest_root": manifest_dir, "missing_root": False}
 
@@ -523,6 +417,7 @@ def backfill(root, manifests=None, statuses=("active",)):
             continue
         project = str(manifest.get("project_ref") or "").replace("project://", "", 1)
         owner = str(manifest.get("created_by_ref") or "").split("://")[-1] or DEFAULT_USER
+        # owner 只进 frontmatter,不进路径(storage-convergence M3 · memory-plane.md §3)
         done.append(create(root, "workitem://%s/%s" % (project, manifest["id"]),
                            parsed.group("slug"), manifest,
                            user=owner if SLUG.fullmatch(owner) else DEFAULT_USER))
@@ -540,15 +435,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("workitem_ref", nargs="?")
     parser.add_argument("slug", nargs="?")
-    parser.add_argument("--root", help="手侧 work 根(默认 $OC_WORK_ROOT 或 ~/.oc/work)")
-    parser.add_argument("--user", default=DEFAULT_USER, help="归属用户目录(默认 $OC_USER)")
+    parser.add_argument("--root", help="中心 Memory 空间根(默认 $OC_MEMORY_ROOT 或 $HERMES_HOME/memory)")
+    parser.add_argument("--user", default=DEFAULT_USER,
+                        help="frontmatter 的 owner(默认 $OC_USER)。**不进路径** —— 见 unit_path")
     parser.add_argument("--from-json", dest="from_json", metavar="PATH|-",
                         help="WorkItem manifest JSON(`workitem_get` 的返回体或其 .workitem);"
                              "不给则只铺模板、不生成正文")
-    parser.add_argument("--index", action="store_true",
-                        help="从实际单元重新生成 index.yaml 与 .gitignore(派生物)")
     parser.add_argument("--check", action="store_true",
-                        help="三道检查:索引 in-sync · 生成块不漂 · 总线那份陈旧没有")
+                        help="生成块不漂(OC:GEN 块 == 从 manifest 重新渲染)")
     parser.add_argument("--backfill", action="store_true", help="给存量 active WorkItem 补物化")
     parser.add_argument("--manifests", help="WorkItem manifest 根目录(默认 HERMES_HOME/projects)")
     args = parser.parse_args(argv)
@@ -562,27 +456,15 @@ def main(argv=None):
                 return 0
             for problem in result["problems"]:
                 print("ERROR %s" % problem)
-            for line in result["stale"]:
-                # 陈旧是**独立一档**:它不是格式错,是"你正在用旧上下文干活"。
-                print("STALE %s" % line)
             if result["shape_only"]:
                 print("NOTE %d 份文档只做了形检 —— 够不到 WorkItem manifest%s"
                       % (result["shape_only"],
                          "(hermes-home 不进 git,CI 上属正常)"
                          if not result["manifest_root"] else ""))
-            if result["problems"] or result["stale"]:
+            if result["problems"]:
                 return 1
-            print("PASS work 单元(内容比对 %d 份 / 形检 %d 份 / 无陈旧)"
+            print("PASS Context 单元(内容比对 %d 份 / 形检 %d 份)"
                   % (result["content_checked"], result["shape_only"]))
-            return 0
-
-        if args.index:
-            written = refresh_derived(root, args.manifests)
-            print("index: %s(%d 个单元,其中 %d 个在总线上)"
-                  % (written["path"], written["units"], written["shared"]))
-            print("gitignore: %s —— 未推送的单元不进 git" % written["ignore_path"])
-            if written["degraded"]:
-                print("NOTE %d 个单元够不到 manifest,pinned_revision 留空" % written["degraded"])
             return 0
 
         if args.backfill:
@@ -591,16 +473,14 @@ def main(argv=None):
             for unit in units:
                 print("  %s (+%d new, %d refreshed)"
                       % (unit["path"], len(unit["created"]), len(unit["refreshed"])))
-            refresh_derived(root, args.manifests)
             return 0
 
         if not args.workitem_ref or not args.slug:
-            parser.error("workitem_ref 与 slug 必填(除非用 --index / --check / --backfill)")
+            parser.error("workitem_ref 与 slug 必填(除非用 --check / --backfill)")
         manifest = _read_json(args.from_json) if args.from_json else None
         if isinstance(manifest, dict) and "workitem" in manifest:
             manifest = manifest["workitem"]        # 直接吞 `workitem_get` 的整个返回体
         result = create(root, args.workitem_ref, args.slug, manifest, user=args.user)
-        refresh_derived(root, args.manifests)      # 索引 + .gitignore 恒随单元一起刷,不给人漏掉的机会
     except (OSError, ContextError, ValueError) as error:
         print("ERROR: %s" % error, file=sys.stderr)
         return 1

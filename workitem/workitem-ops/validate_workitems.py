@@ -187,25 +187,20 @@ def selftest():
     check("ledger verdict is a closed set", any(
         "ledger" in e for e in api.validation_errors(bad, **refs)))
 
-    # ── 手侧 Context 单元与位置状态(ADR 0096)────────────────────────────────
+    # ── 中心 Memory 空间的 Context 单元(storage-convergence M3)────────────────
     # ★ 第一条是**向后兼容的机器证明**:上面的 `good` fixture 用的是存量 `repo://` 形态,
-    #   106 件存量一件都不迁 —— 它必须继续 0 错(前面 "minimal manifest" 那条已经覆盖)。
+    #   存量一件都不因契约变更而失效(前面 "minimal manifest" 那条已经覆盖)。
+    #
+    # ⚠️ 位置状态四字段(`origin_hand_ref`/`locations`/`shared_at`/`shared_revision`)
+    #   已随 ADR 0096 的跨机那半一起删除:Memory 中心化之后**位置是常量**,
+    #   而那四个字段存在的唯一理由是"位置是状态"。对应的四条负例一并退役 ——
+    #   **不是放宽校验,是那些状态不再可能存在**。
     moved = copy.deepcopy(good)
     moved["context"] = {
         "root_ref": "work://one-creator/wi_fixture01-contract",
         "revision": None,
-        "origin_hand_ref": "hand://cc-core",
-        "locations": ["hand://cc-core"],
-        "shared_at": None,
-        "shared_revision": None,
     }
     check("work:// Context unit", api.validation_errors(moved, **refs) == [])
-
-    shared = copy.deepcopy(moved)
-    shared["context"].update({"locations": ["hand://cc-core", "hand://hermes-core"],
-                              "shared_at": "2026-08-06T00:00:00Z", "shared_revision": 3})
-    check("shared unit records the revision it was pinned at",
-          api.validation_errors(shared, **refs) == [])
 
     bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://other/wi_fixture01-contract"
     check("work:// unit must belong to its Project", any(
@@ -213,20 +208,22 @@ def selftest():
     bad = copy.deepcopy(moved); bad["context"]["root_ref"] = "work://one-creator/not-a-unit"
     check("work:// unit name must be <wi_id>-<slug>", any(
         "context.root_ref" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://ghost"]
-    check("unknown hand in locations fails", any(
-        "unknown hand_ref in context.locations" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://cc-core", "hand://cc-core"]
-    check("locations must not repeat a hand", any(
-        "must not repeat" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(moved); bad["context"]["shared_at"] = "2026-08-06T00:00:00Z"
-    check("shared_at without shared_revision fails (staleness would be uncomputable)", any(
-        "must be set together" in e for e in api.validation_errors(bad, **refs)))
-    bad = copy.deepcopy(good)
-    bad["context"] = dict(bad["context"], shared_at="2026-08-06T00:00:00Z", shared_revision=1)
-    check("legacy repo:// unit cannot claim to be on the bus", any(
-        "only work:// Context units can be shared" in e
-        for e in api.validation_errors(bad, **refs)))
+    # 位置状态删干净了 —— 塞进去应被 additionalProperties:false 挡下,而不是被静默接受。
+    bad = copy.deepcopy(moved); bad["context"]["locations"] = ["hand://cc-core"]
+    check("退役的位置字段不得复活(additionalProperties:false 挡)",
+          api.validation_errors(bad, **refs) != [])
+
+    # ★ M2b:`artifact_index_ref` 两种形态都收(此前只收 repo://,而单元已搬出项目 repo,
+    #   于是 accepted 这条路走不完)。这条是**行为断言**,不是读注释。
+    idx = copy.deepcopy(moved)
+    idx["artifact_index_ref"] = "work://one-creator/wi_fixture01-contract/artifact-index.yaml"
+    check("artifact_index_ref 收 work://(修 post-0096 关单断裂)",
+          api.validation_errors(idx, **refs) == [])
+    idx2 = copy.deepcopy(moved)
+    idx2["artifact_index_ref"] = "work://other-project/wi_x-y/artifact-index.yaml"
+    check("artifact_index_ref 仍必须属于本项目", any(
+        "artifact_index_ref must belong to project_ref" in e
+        for e in api.validation_errors(idx2, **refs)))
 
     artifact = {
         "schema_version": 1,

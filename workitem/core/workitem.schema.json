@@ -59,9 +59,14 @@
       "pattern": "^repo://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/.{1,1024}$"
     },
     "workRef": {
-      "description": "Hand-side WorkItem Context unit (ADR 0096). Identity only — never encodes a machine or hand, because a unit's address must survive the local-only -> pushed transition. Where it physically is lives in context.locations.",
+      "description": "WorkItem Context unit in the central Memory space. Identity only — never encodes a machine or hand. storage-convergence M3 removed the location/sharing fields: with one central space, position is a constant, not state.",
       "type": "string",
       "pattern": "^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*$"
+    },
+    "workPathRef": {
+      "description": "A file INSIDE a Context unit: work://<project>/<wi_id>-<slug>/<relative path>. Distinct from workRef (which addresses the unit itself) because artifact_index_ref points at a file, not at the unit.",
+      "type": "string",
+      "pattern": "^work://[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?/wi_[a-z0-9][a-z0-9._-]*-[a-z0-9][a-z0-9-]*/[^ ?#]{1,255}$"
     },
     "kanbanBoardRef": {
       "type": "string",
@@ -203,7 +208,7 @@
       "required": ["root_ref", "revision"],
       "properties": {
         "root_ref": {
-          "description": "Identity of the shared Context unit. `work://` is the current form (ADR 0096, hand-side); `repo://` stays valid for the 106 manifests created before the move — they are not migrated.",
+          "description": "Identity of the shared Context unit in the central Memory space. `work://` is the current form; `repo://` stays valid for pre-migration manifests. Position is a CONSTANT (one central space), so no location/sharing state is stored — see docs/design/memory-plane.md.",
           "oneOf": [{"$ref": "#/$defs/workRef"}, {"$ref": "#/$defs/repoRef"}]
         },
         "revision": {
@@ -211,24 +216,6 @@
             {"type": "null"},
             {"type": "string", "minLength": 1, "maxLength": 160}
           ]
-        },
-        "origin_hand_ref": {
-          "description": "Which hand materialised this unit. Provenance, fixed at creation.",
-          "oneOf": [{"type": "null"}, {"$ref": "#/$defs/handRef"}]
-        },
-        "locations": {
-          "description": "Which hands currently hold a local copy. PLURAL on purpose (git-annex's whereis lesson): a singular location is a single point of failure, and the machine is derived from the hand via infra/core/hands.yaml rather than stored twice.",
-          "type": "array",
-          "maxItems": 32,
-          "items": {"$ref": "#/$defs/handRef"}
-        },
-        "shared_at": {
-          "description": "When this unit was pushed to the work bus. null = local only, which is the correct steady state for single-machine work (ADR 0096 SS4).",
-          "oneOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 64}]
-        },
-        "shared_revision": {
-          "description": "The WorkItem revision this unit was generated from when it was pushed. Staleness = bus copy pinned below the manifest's current revision; without this the cross-machine failure is silent.",
-          "oneOf": [{"type": "null"}, {"type": "integer", "minimum": 1}]
         }
       }
     },
@@ -287,7 +274,8 @@
       }
     },
     "artifact_index_ref": {
-      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/repoRef"}]
+      "description": "Where the Artifact Index lives. `work://` is the current form (central Memory space, alongside the rest of the unit); `repo://` stays valid for pre-migration manifests. storage-convergence M2b widened this: it accepted only repo:// while context.root_ref four lines above already accepted work://, and since `accepted` requires this field, post-move WorkItems could not close out.",
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/workPathRef"}, {"$ref": "#/$defs/repoRef"}]
     },
     "status": {"enum": ["active", "accepted", "canceled"]},
     "created_by_ref": {"$ref": "#/$defs/principalRef"},
