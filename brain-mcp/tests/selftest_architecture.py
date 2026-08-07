@@ -81,6 +81,17 @@ KNOWN_VIOLATIONS = {
     "domains:team->project": "W5 抽 team/project read 用例后消失",
     # 不变量 3:域缺少真相/外部适配痕迹。W5 放 view 后再收口。
     "domains:notebook->store_or_adapter": "W5 给 notebook 域补 view/store 边界后消失",
+    # 不变量 4:用例文件逐个抽出。W5 每完成一个就删对应条目。
+    "usecases:open_work": "W5 抽 open_work 用例后消失",
+    "usecases:plan_work": "W5 抽 plan_work 用例后消失",
+    "usecases:accept_work": "W5 抽 accept_work 用例后消失",
+    "usecases:abandon_work": "W5 抽 abandon_work 用例后消失",
+    "usecases:pull_next": "W5 抽 pull_next 用例后消失",
+    "usecases:report_work": "W5 抽 report_work 用例后消失",
+    "usecases:respond_pending": "W5 抽 respond_pending 用例后消失",
+    "usecases:deposit_learning": "W5 抽 deposit_learning 用例后消失",
+    "usecases:harvest_work": "W5 抽 harvest_work 用例后消失",
+    "usecases:onboard_user": "W5 抽 onboard_user 用例后消失",
 }
 
 domain_of = module_index("domains")
@@ -138,7 +149,9 @@ if os.path.isdir(usecase_dir):
     expected = {"open_work", "plan_work", "accept_work", "abandon_work", "pull_next",
                 "report_work", "respond_pending", "deposit_learning", "harvest_work",
                 "declare", "onboard_user"}
-    check("★ 不变量 4:11 个用例都有文件", not (expected - have), sorted(expected - have))
+    missing_usecases = sorted(
+        name for name in expected - have if "usecases:%s" % name not in KNOWN_VIOLATIONS)
+    check("★ 不变量 4:11 个用例都有文件", not missing_usecases, missing_usecases)
 else:
     print("SKIP 不变量 4:usecases/ 尚未建立(W5)")
 

@@ -23,7 +23,11 @@ except ModuleNotFoundError:          # selftest 环境无 mcp
     Context = object
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))   # intent/control → intent → brain-mcp → repo
+_BRAIN = os.path.dirname(_HERE)
+_REPO = os.path.dirname(_BRAIN)
+if _BRAIN not in sys.path:
+    sys.path.insert(0, _BRAIN)
+import _paths  # noqa: F401,E402
 
 
 def _appliers():
@@ -34,9 +38,8 @@ def _appliers():
     原先那段 `sys.path.insert(_REPO/"dumper")` 的手工 hack 随之消失 ——
     `_paths.py` 的扁平导入直接解析得到。惰性导入保留:selftest 环境可能没装齐依赖。
     """
-    import appliers as A
-    import ingress as I
-    return A, I
+    import declare
+    return declare._appliers()
 
 
 def project_upsert(slug, description, title=None, category=None, division=None,
@@ -55,13 +58,9 @@ def project_upsert(slug, description, title=None, category=None, division=None,
     (本函数连参数都没有)—— 声明了却写不进去 = 死字段。
     **不给 = 保留原值;显式给空数组 = 分区给零个人**(与「没声明」不是一回事)。
     """
-    A, I = _appliers()
-    it = I.validate({
-        "id": intent_id or "mcp-project", "target": "project", "op": "upsert",
-        "slug": slug, "title": title, "category": category, "division": division,
-        "area": area, "goals": goals, "members": members, "content": description,
-    })
-    return A._apply_project(it)
+    import declare
+    return declare.project_upsert(slug, description, title, category, division,
+                                  area, goals, members, intent_id)
 
 
 def team_upsert(scope, name, body, intent_id=None):
@@ -71,12 +70,8 @@ def team_upsert(scope, name, body, intent_id=None):
     写入后跑 `validate_roster.py`,**红则整文件回滚并报错** —— 安全不靠"不让写",
     靠既有的 as-code 闸(ADR 0071 §五二)。
     """
-    A, I = _appliers()
-    it = I.validate({
-        "id": intent_id or "mcp-team", "target": "team", "op": "upsert",
-        "scope": scope, "slug": name, "content": body,
-    })
-    return A._apply_team(it)
+    import declare
+    return declare.team_upsert(scope, name, body, intent_id)
 
 
 def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, intent_id=None):
@@ -88,13 +83,8 @@ def goal_upsert(slug, why, area=None, title=None, horizon=None, success=None, in
     `area` = 归属领域(**单值,新建必填**)—— 没归属的目标算不进任何领域的份额,等于隐形。
     新建条目 status 落 `active`(0076 后目标不持配额,新建不扰动任何配额计算)。
     """
-    A, I = _appliers()
-    it = I.validate({
-        "id": intent_id or "mcp-goal", "target": "goal", "op": "upsert",
-        "slug": slug, "title": title, "area": area, "horizon": horizon, "success": success,
-        "content": why,
-    })
-    return A._apply_goal(it)
+    import declare
+    return declare.goal_upsert(slug, why, area, title, horizon, success, intent_id)
 
 
 def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=None):
@@ -112,13 +102,8 @@ def area_upsert(slug, why, title=None, standard=None, objects=None, intent_id=No
     新建条目一律落 `budget: 0` / `status: paused`(空壳:不占配额、接不了项目),
     要激活得创始人手改 —— 漏配的后果保守而非污染指标。
     """
-    A, I = _appliers()
-    it = I.validate({
-        "id": intent_id or "mcp-area", "target": "area", "op": "upsert",
-        "slug": slug, "title": title, "standard": standard, "objects": objects,
-        "content": why,
-    })
-    return A._apply_area(it)
+    import declare
+    return declare.area_upsert(slug, why, title, standard, objects, intent_id)
 
 
 def register(mcp, *, io, persona=None):
