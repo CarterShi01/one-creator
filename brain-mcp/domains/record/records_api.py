@@ -32,9 +32,11 @@ def register(mcp, *, io, persona=None, tools=None):
         return await io(R.list_, limit)
 
     @expose("approval_prepare")
-    async def approval_prepare(source: str, confirmation_id: str,
+    async def approval_prepare(source: str, confirmation_id: str | None = None,
                                target_refs: list[str] | None = None,
                                evidence_refs: list[str] | None = None,
+                               confirmation_prefix: str | None = None,
+                               draft_payload: dict | None = None,
                                ctx: Context | None = None) -> dict:
         """Create a narrow approval receipt and return args for the next confirmed mutation.
 
@@ -42,4 +44,5 @@ def register(mcp, *, io, persona=None, tools=None):
         answer receipts for `command:/...` confirmations.
         """
         return await io(R.approval_prepare, source, confirmation_id,
-                        target_refs, evidence_refs)
+                        target_refs, evidence_refs, confirmation_prefix,
+                        draft_payload)

@@ -72,8 +72,11 @@ last_reconciled: "2026-08-08"
 - P5-k 已落地:command 文档中的 `confirmation_id` 规则已明确:
   声明草案用排序 JSON 参数的 SHA-256 前 12 位,WorkItem create 复用 `request_id`,
   `/next` 复用 `<wi_id>-r<revision>-<action>`,team draft approve 复用 `draft_id`。
-- 下一步是 P5-l:评估是否要让 `approval_prepare` 接收 draft payload 并由工具端计算 hash,
-  进一步减少手侧实现差异。
+- P5-l 已落地: `approval_prepare` 支持 `confirmation_prefix + draft_payload` 模式,
+  工具端统一做草案归一化与 `draft_hash12` 计算,并修正同一确认重试的幂等返回;
+  `/project` 与 `/ocgoal` 已改为传 draft payload,不再由 command 自己实现 hash。
+- 下一步是 P5-m:审查是否需要把 cockpit approval path 也收敛到 `approval_prepare`
+  receipt 形态,或继续保留 cockpit run/card 原生 approval ref。
 
 ### P1. Manifest 和校验门
 

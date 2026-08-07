@@ -24,7 +24,9 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -212,12 +214,82 @@ def append(receipt_id, type, timestamp, actor, target_refs, outcome,
             "ref": f"records://{record['receipt_id']}"}
 
 
-def approval_prepare(source, confirmation_id, target_refs=None, evidence_refs=None):
+def _drop_empty_payload_values(value):
+    if isinstance(value, dict):
+        out = {}
+        keys = list(value)
+        if any(not isinstance(key, str) or not key.strip() for key in keys):
+            raise Rejected("draft_payload keys must be non-empty strings")
+        for key in sorted(keys):
+            item = _drop_empty_payload_values(value[key])
+            if item is not None:
+                out[key] = item
+        return out or None
+    if isinstance(value, (list, tuple)):
+        out = []
+        for item in value:
+            normalized = _drop_empty_payload_values(item)
+            if normalized is not None:
+                out.append(normalized)
+        return out or None
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value if value.strip() else None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise Rejected("draft_payload numbers must be finite")
+        return value
+    raise Rejected("draft_payload must be JSON-compatible")
+
+
+def _draft_hash12(draft_payload):
+    if not isinstance(draft_payload, dict):
+        raise Rejected("draft_payload must be an object")
+    normalized = _drop_empty_payload_values(draft_payload)
+    if not normalized:
+        raise Rejected("draft_payload must contain at least one non-empty field")
+    encoded = json.dumps(normalized, ensure_ascii=False, separators=(",", ":"),
+                         sort_keys=True, allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:12]
+
+
+def _existing_record(receipt_id):
+    with _conn() as conn:
+        row = conn.execute("SELECT id, doc, owner FROM record WHERE id=?",
+                           (receipt_id,)).fetchone()
+    if row is None:
+        return None
+    who = _caller()
+    owner = row["owner"] if "owner" in row.keys() else ""
+    if owner not in ("", who):
+        raise Rejected("confirmation_id already exists for another owner")
+    return _decode_row(row)
+
+
+def approval_prepare(source, confirmation_id=None, target_refs=None, evidence_refs=None,
+                     confirmation_prefix=None, draft_payload=None):
     """Create a narrow metadata-only approval receipt for command-confirmed writes."""
     src = str(source or "").strip()
-    cid = str(confirmation_id or "").strip()
     if not _APPROVAL_SOURCE.fullmatch(src):
         raise Rejected("source must be command:/<name>")
+    if confirmation_id and (confirmation_prefix or draft_payload is not None):
+        raise Rejected("use either confirmation_id or confirmation_prefix+draft_payload")
+    draft_hash = None
+    if confirmation_id:
+        cid = str(confirmation_id or "").strip()
+    else:
+        prefix = str(confirmation_prefix or "").strip()
+        if not prefix or draft_payload is None:
+            raise Rejected("confirmation_id or confirmation_prefix+draft_payload is required")
+        if not _CONFIRMATION_ID.fullmatch(prefix):
+            raise Rejected("confirmation_prefix must be stable and machine-readable")
+        draft_hash = _draft_hash12(draft_payload)
+        cid = f"{prefix}-{draft_hash}"
     if not _CONFIRMATION_ID.fullmatch(cid):
         raise Rejected("confirmation_id must be stable and machine-readable")
     command = src.split(":/", 1)[1]
@@ -226,18 +298,50 @@ def approval_prepare(source, confirmation_id, target_refs=None, evidence_refs=No
     evidence = evidence_refs if evidence_refs else [f"brain-mcp://approval/{receipt_id}"]
     who = _caller()
     actor = f"principal://{who}" if who else "principal://anonymous"
+    existing = _existing_record(receipt_id)
+    if existing is not None:
+        comparable = {k: existing[k] for k in (
+            "schema_version", "receipt_id", "type", "actor", "target_refs",
+            "outcome", "evidence_refs") if k in existing}
+        expected = {
+            "schema_version": SCHEMA_VERSION,
+            "receipt_id": receipt_id,
+            "type": "answer",
+            "actor": actor,
+            "target_refs": _refs(targets, "target_refs", _TARGET_SCHEMES),
+            "outcome": "answered",
+            "evidence_refs": _refs(evidence, "evidence_refs", _EVIDENCE_SCHEMES),
+        }
+        if comparable != expected:
+            raise Rejected("confirmation_id already exists with different approval context")
+        response = {
+            "ok": True,
+            "approval_ref": f"records://{receipt_id}",
+            "approval_choice": "once",
+            "approval_source": src,
+            "confirmation_id": cid,
+            "record": existing,
+            "deduped": True,
+        }
+        if draft_hash is not None:
+            response["draft_hash12"] = draft_hash
+        return response
     result = append(
         receipt_id, "answer",
         datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
         actor, targets, "answered", evidence)
-    return {
+    response = {
         "ok": True,
         "approval_ref": result["ref"],
         "approval_choice": "once",
         "approval_source": src,
+        "confirmation_id": cid,
         "record": result["record"],
         "deduped": result.get("deduped") is True,
     }
+    if draft_hash is not None:
+        response["draft_hash12"] = draft_hash
+    return response
 
 
 def list_(limit=200):
