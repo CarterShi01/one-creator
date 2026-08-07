@@ -1,40 +1,21 @@
 """WorkItem business service: draft compilation, authority checks, and CAS updates."""
 
 import copy
-import datetime
 import glob
 import os
-import re
 import uuid
 
 import yaml
 
 import _repo
+import workitem_model as MODEL
 import workitem_operations as OPS
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 from workitem_store import WorkItemStore
 
 
-CREATE_FIELDS = frozenset((
-    "title", "objective", "project_ref", "goal_refs", "success_criteria",
-    "constraints", "labels", "execution_policy", "autonomy",
-    # 编译前端产物(ADR 0095):人的原话 + 前提 + 反例。**可省** —— 没跑 `/ask` 就直接
-    # `/do` 是合法路径,与 goal_refs 缺失同一条纪律(不阻塞,只是少一份锚)。
-    "ask",
-))
-UPDATE_FIELDS = frozenset((
-    "title", "objective", "goal_refs", "success_criteria", "constraints",
-    "labels", "execution_policy",
-    # 自治档位**可改**(使用分层 W3):它是业务意图("这件活你全包"),不是溯源。
-    # 与 planner_ref 的区别就在这里 —— 后者是"谁拆的",改它等于篡改历史。
-    "autonomy",
-    # `ask` 可改:前提/反例是**事后想起来也该补**的东西 —— 一件活跑到一半才意识到
-    # "原来我一直默认了 X",那条前提必须能加进去,否则 `/result` 永远汇报不到它。
-    # ⚠️ `ledger` 刻意**不在**这里:它是运行期报告,只能经 `append_ledger`/`ack_ledger` 写。
-    #    放进 patch 面 = 允许一次 patch 覆盖整段历史,与 planner_ref 同一条判据。
-    "ask",
-))
-_SLUG_PART = re.compile(r"[^a-z0-9]+")
+CREATE_FIELDS = MODEL.CREATE_FIELDS
+UPDATE_FIELDS = MODEL.UPDATE_FIELDS
 _KANBAN_FACTORY = None
 _RECORD_APPEND = None
 _MEMORY_PARSE_WORK_REF = None
@@ -81,13 +62,11 @@ def register_project_read(fn):
 
 
 def utc_now():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat(
-        timespec="milliseconds").replace("+00:00", "Z")
+    return MODEL.utc_now()
 
 
 def title_slug(value):
-    slug = _SLUG_PART.sub("-", str(value or "").lower()).strip("-")
-    return (slug[:48].strip("-") or "workitem")
+    return MODEL.title_slug(value)
 
 
 def live_authorities():
@@ -113,96 +92,6 @@ def live_authorities():
             "project://%s" % item["slug"]: "kanban://%s" % (item.get("board") or item["slug"])
             for item in projects
         },
-    }
-
-
-def resolve_plan_target(project_board, workitem_ref=None, goal=None, workitem=None,
-                        service=None, created_by_ref=None):
-    """`/work plan` 的落点解析(使用分层 W2):**上板必有 WorkItem**。
-
-    返回 `{"workitem_ref", "board", "root_id", "created", "placeholder"}` 或 `{"error": …}`。
-
-    ## 规则
-
-        不上板 → 什么都不建,直接干(**那就别调 team_commit**)
-        上板   → 必有 WorkItem
-        中间不存在第三态
-
-    改造前 `/work plan <裸目标>` 直接往项目板落卡,**不要求 WorkItem 存在**。后果是
-    **游离卡在业务层不可见**:`workitem_list` 查不到它们,业务视图静默少报正在进行的活。
-
-    ## 三条路径
-
-    ① `workitem_ref` 给了 → 用它(必须 active + root 已绑定)。
-    ② 没给 → 用 `goal` **自动建一件**(`create_with_root` 自带 request_id 幂等)。
-    ③ `workitem` 给了完整草案 → 按草案建,不用占位值。
-
-    ## ② 为什么允许占位值
-
-    schema 要求 `success_criteria` 至少一条、`labels` 八个维度齐 —— 而一个裸 goal 字符串
-    推不出这些。两种做法:
-      · **拒绝**(逼调用方先建 WorkItem)—— 会打断所有存量调用方,且把成本转嫁给用户;
-      · **建 + 占位 + 刺眼地说出来**(本实现)。
-
-    选后者,因为**本轮要消灭的失败模式是"活看不见",不是"元数据不完美"**。
-    带占位验收标准的 WorkItem 是**可见、可改**的;游离卡不是。
-    响应里 `placeholder=True` + 一条 warning 明说要去补 —— 不静默。
-    """
-    svc = service or WorkItemService()
-    contract = svc.contract
-    if workitem_ref:
-        try:
-            manifest = svc.store.get(workitem_ref)
-        except Exception as error:  # noqa: BLE001
-            return {"error": "找不到这件 WorkItem:%s(%s)" % (workitem_ref, type(error).__name__)}
-        if manifest.get("status") != "active":
-            return {"error": "WorkItem 已是终态(%s),不能再往它下面拆卡。" % manifest.get("status"),
-                    "workitem_ref": workitem_ref}
-        runtime = manifest.get("runtime") or {}
-        root_ref = runtime.get("root_card_ref")
-        if runtime.get("binding_state") != "bound" or not root_ref:
-            return {"error": "这件 WorkItem 的 root 卡还没绑定(binding_state=%s)——"
-                             "它的执行图无处可挂。" % runtime.get("binding_state"),
-                    "workitem_ref": workitem_ref}
-        board = str(runtime.get("board_ref") or "")[len("kanban://"):]
-        return {"workitem_ref": workitem_ref, "board": board,
-                "root_id": root_ref.rsplit("/", 1)[1], "created": False, "placeholder": False}
-
-    title = str((goal or "")).strip().splitlines()[0][:160] if (goal or "").strip() else ""
-    draft = copy.deepcopy(workitem) if isinstance(workitem, dict) else None
-    placeholder = draft is None
-    if draft is None:
-        if not title:
-            return {"error": "要上板就必须有一件 WorkItem:给 `workitem_ref=<已有的活>`,"
-                             "或给 `goal=<一句话目标>` 让我建一件。"
-                             "(不想上板就别调本工具 —— 单人当场做完的活直接干最丝滑。)"}
-        draft = {
-            "title": title,
-            "objective": str(goal or "").strip()[:8000],
-            "success_criteria": ["(待补)本活的全部子卡完成并通过验收"],
-            "goal_refs": [],
-            "constraints": [],
-            "labels": {"kind": "feature", "intent": "build", "source": "founder",
-                       "impact": "medium", "urgency": "normal", "risk": "low",
-                       "horizon": "this-cycle", "tags": []},
-        }
-    draft.setdefault("project_ref", "project://%s" % project_board)
-    try:
-        created = svc.create_with_root(draft, created_by_ref or "principal://founder")
-    except Exception as error:  # noqa: BLE001
-        return {"error": "自动建 WorkItem 失败:%s: %s" % (type(error).__name__, str(error)[:200])}
-    manifest = created["workitem"]
-    runtime = manifest.get("runtime") or {}
-    root_ref = runtime.get("root_card_ref") or ""
-    if not root_ref:
-        return {"error": "WorkItem 建了但 root 卡没绑上 —— 执行图无处可挂,先修 binding。",
-                "workitem_ref": contract.workitem_ref(manifest["project_ref"], manifest["id"])}
-    return {
-        "workitem_ref": contract.workitem_ref(manifest["project_ref"], manifest["id"]),
-        "board": str(runtime.get("board_ref") or "")[len("kanban://"):],
-        "root_id": root_ref.rsplit("/", 1)[1],
-        "created": not created.get("deduped"),
-        "placeholder": placeholder,
     }
 
 
@@ -421,14 +310,14 @@ class WorkItemService:
     #
     # 四态是**闭集**,与座舱放行四动作同纪律 —— 人读第二次就不必再读格式,
     # 全部认知带宽留给内容。
-    _LEDGER_ENTRY_FIELDS = frozenset(("ref", "verdict", "one_line", "evidence_ref", "card_ref"))
+    _LEDGER_ENTRY_FIELDS = MODEL.LEDGER_ENTRY_FIELDS
     # 幂等键:重跑 `/result` 是常态(卡改了再看一次、换个会话再问一次),
     # 同一条判定不该在台账里出现两遍、更不该白涨 revision。
-    _LEDGER_IDENTITY = ("ref", "verdict", "one_line", "card_ref")
+    _LEDGER_IDENTITY = MODEL.LEDGER_IDENTITY
 
     @classmethod
     def _ledger_key(cls, entry):
-        return tuple(entry.get(name) for name in cls._LEDGER_IDENTITY)
+        return MODEL.ledger_key(entry)
 
     def _writable(self, workitem_ref):
         manifest = self.store.get(workitem_ref)
@@ -521,20 +410,10 @@ class WorkItemService:
         它与现有四类的区别是**它不要你动手,它要你改主意**:一条你当初写下的判断被现实
         推翻了。这是「问错了问题」在执行期唯一的现形机会,所以它必须打断人。
         """
-        out = []
-        for index, entry in enumerate(manifest.get("ledger") or []):
-            if entry.get("verdict") == "broken" and not entry.get("acked"):
-                out.append({"index": index, **{k: entry.get(k) for k in
-                                               ("ref", "one_line", "evidence_ref", "card_ref", "at")}})
-        return out
+        return MODEL.open_concerns(manifest)
 
     # 关注点的四个来源 → `ref` 前缀。顺序即展示顺序(人先看判据,再看约束,最后看自己的前提)。
-    CONCERN_SOURCES = (
-        ("success", "success_criteria", None),
-        ("constraint", "constraints", None),
-        ("premise", "premises", "ask"),
-        ("not_this", "not_this", "ask"),
-    )
+    CONCERN_SOURCES = MODEL.CONCERN_SOURCES
 
     @classmethod
     def concern_table(cls, manifest):
@@ -543,39 +422,7 @@ class WorkItemService:
         **派生、不存储**(与 `execution()`/`context_state()` 同构)。每个 `ref` 取按 `at` 排序的
         **末条**作为"现在怎样",完整历史仍在 `ledger` 里 —— 表是视图,台账是真相。
         """
-        latest = {}
-        appeared = []
-        for entry in manifest.get("ledger") or []:
-            ref = entry.get("ref")
-            if ref == "new":
-                appeared.append(entry)
-                continue
-            previous = latest.get(ref)
-            if previous is None or str(entry.get("at") or "") >= str(previous.get("at") or ""):
-                latest[ref] = entry
-        rows = []
-        for prefix, field, container in cls.CONCERN_SOURCES:
-            holder = manifest.get(container) if container else manifest
-            if not isinstance(holder, dict):
-                continue
-            for index, text in enumerate(holder.get(field) or []):
-                ref = "%s:%d" % (prefix, index)
-                entry = latest.get(ref)
-                rows.append({
-                    "ref": ref, "kind": prefix, "text": text,
-                    "verdict": (entry or {}).get("verdict"),
-                    "one_line": (entry or {}).get("one_line"),
-                    "evidence_ref": (entry or {}).get("evidence_ref"),
-                    "card_ref": (entry or {}).get("card_ref"),
-                })
-        return {
-            "concerns": rows,
-            # `new` 是 unknown unknowns 的**事后**捕获口 —— 事前列前提必然列漏,
-            # 漏的那些会在这里浮上来。它没有锚,所以单列。
-            "surfaced": appeared,
-            "unanswered": [row["ref"] for row in rows if row["verdict"] is None],
-            "open_broken": cls.open_concerns(manifest),
-        }
+        return MODEL.concern_table(manifest)
 
     def abandon_plan(self, workitem_ref, reason, actor="workitem-runtime"):
         """**重新声明现状**:把这件活剩下没做的卡全部作废,并把 root 收敛为 done(非顺利路径 W2)。
