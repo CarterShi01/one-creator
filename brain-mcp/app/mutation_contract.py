@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import disclosure_catalog
 
@@ -21,6 +23,7 @@ APPROVAL_POLICIES = frozenset({
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRAIN = os.path.dirname(_HERE)
 _REPO = os.path.dirname(_BRAIN)
+_APPROVAL = ContextVar("oc_mutation_approval", default=None)
 
 
 def get(name, catalog=None):
@@ -74,6 +77,25 @@ def _ok(result):
     return not (isinstance(result, dict) and result.get("ok") is False)
 
 
+def current_approval():
+    value = _APPROVAL.get()
+    return dict(value) if value else {}
+
+
+@contextmanager
+def approval_context(approval_ref=None, approval_choice=None, approval_source=None):
+    value = {
+        "approval_ref": str(approval_ref)[:128] if approval_ref else None,
+        "approval_choice": str(approval_choice)[:32] if approval_choice else None,
+        "approval_source": str(approval_source)[:64] if approval_source else None,
+    }
+    token = _APPROVAL.set({k: v for k, v in value.items() if v})
+    try:
+        yield
+    finally:
+        _APPROVAL.reset(token)
+
+
 def record(contract, ok, ms, error=None):
     """Append one mutation audit row. Never records arguments and never raises."""
     try:
@@ -90,6 +112,7 @@ def record(contract, ok, ms, error=None):
         }
         if error:
             row["error"] = str(error)[:64]
+        row.update(current_approval())
         path = log_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a", encoding="utf-8") as stream:
@@ -145,6 +168,8 @@ async def execute_async(name, fn, *args, **kwargs):
 __all__ = [
     "APPROVAL_POLICIES",
     "MutationContractError",
+    "approval_context",
+    "current_approval",
     "execute",
     "execute_async",
     "get",

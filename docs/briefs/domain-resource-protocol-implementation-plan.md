@@ -50,8 +50,10 @@ last_reconciled: "2026-08-08"
 - P5-c 已落地可机检部分:若 domain command 的 L3 tools 暴露
   `explicit-human-confirmation` mutation,命令本体必须包含明确人类确认标记;当前 wrapper 仍只承载
   manifest 声明的 approval policy 与写入审计,不在 MCP 工具层伪装弹窗审批。
-- 下一步是 P5-d:把 cockpit/agent-run 的实际 approval resolution 与 mutation audit 的
-  `approval` 字段打通,记录具体 approval/request id。
+- P5-d 已落地审计承载位:mutation audit 可经 contextvar 记录具体
+  `approval_ref`/`approval_choice`/`approval_source`,并在调用后自动 reset。
+- 下一步是 P5-e:把 cockpit/agent-run 的实际 approval resolution 调用点包进
+  `mutation_contract.approval_context(...)`。
 
 ### P1. Manifest 和校验门
 

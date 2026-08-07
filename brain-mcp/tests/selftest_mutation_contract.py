@@ -75,7 +75,9 @@ try:
 
     out = MUTATION.execute("project_upsert", success, secret)
     ok.append(check("execute returns underlying success result", out.get("value") == secret, out))
-    out = MUTATION.execute("project_upsert", soft_fail, secret)
+    with MUTATION.approval_context(approval_ref="run_1/ap_1", approval_choice="once",
+                                   approval_source="agent-run"):
+        out = MUTATION.execute("project_upsert", soft_fail, secret)
     ok.append(check("execute preserves ok:false result", out.get("ok") is False, out))
     try:
         MUTATION.execute("project_upsert", boom, secret)
@@ -91,11 +93,18 @@ try:
                     all(r.get("domain") == "project"
                         and r.get("approval") == "explicit-human-confirmation"
                         for r in rows), rows))
+    ok.append(check("mutation audit can carry concrete approval context",
+                    rows[1].get("approval_ref") == "run_1/ap_1"
+                    and rows[1].get("approval_choice") == "once"
+                    and rows[1].get("approval_source") == "agent-run"
+                    and "approval_ref" not in rows[2]
+                    and MUTATION.current_approval() == {}, rows))
     ok.append(check("mutation audit does not record arguments",
                     secret not in open(os.environ["OC_MUTATION_AUDIT_LOG"],
                                        encoding="utf-8").read(), rows))
     ok.append(check("mutation audit field set is closed",
                     all(set(r) <= {"ts", "mutation", "domain", "kind", "approval",
+                                   "approval_ref", "approval_choice", "approval_source",
                                    "principal", "hand", "ok", "ms", "error"}
                         for r in rows), [sorted(r) for r in rows]))
 finally:
