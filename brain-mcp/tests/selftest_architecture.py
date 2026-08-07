@@ -89,7 +89,6 @@ KNOWN_VIOLATIONS = {
     "usecases:pull_next": "W5 抽 pull_next 用例后消失",
     "usecases:report_work": "W5 抽 report_work 用例后消失",
     "usecases:respond_pending": "W5 抽 respond_pending 用例后消失",
-    "usecases:harvest_work": "W5 抽 harvest_work 用例后消失",
     "usecases:onboard_user": "W5 抽 onboard_user 用例后消失",
 }
 

@@ -852,40 +852,8 @@ class WorkItemService:
         派生、不存储:真相在各工作面文档自己的 `harvest` frontmatter 里(P1 已把它的
         去向变成闭集,此前只查数组存在、词表形同虚设)。本方法只是把它们收拢分组。
         """
-        summary = {"documents": [], "harvest": {}, "pending": [],
-                   "long_term_count": 0, "blocking": False}
-        state = self.context_state(manifest)
-        summary["root_ref"] = state["root_ref"]
-        # ADR 0096:收割读的单元路径与 `context_state()` 必须是同一条解析 —— 两处各解一遍
-        # 就会在 work:// 迁移这种时刻分头漂。故复用它算出来的 `unit`。
-        unit = state.get("unit")
-        if not unit or not os.path.isdir(unit):
-            summary["reason"] = state.get("reason")
-            return summary
-        if not os.path.isdir(unit):
-            summary["reason"] = state.get("reason")
-            return summary
-        grouped = {name: [] for name in self.HARVEST_DESTINATIONS}
-        for path in sorted(glob.glob(os.path.join(unit, "**", "*.md"), recursive=True)):
-            front = self._frontmatter(path)
-            if not front:
-                continue
-            name = os.path.relpath(path, unit).replace(os.sep, "/")
-            entries = [e for e in (front.get("harvest") or []) if isinstance(e, str)]
-            summary["documents"].append({"file": name, "doc": front.get("doc"),
-                                         "status": front.get("status"),
-                                         "harvest_count": len(entries)})
-            if front.get("status") not in ("done", "integrated") and not entries:
-                # 还没走到收割那一步 —— 报出来,但不拦。
-                summary["pending"].append("%s(status=%s)" % (name, front.get("status")))
-            for entry in entries:
-                destination, _, body = entry.partition(":")
-                grouped.setdefault(destination.strip(), []).append(
-                    {"file": name, "note": body.strip()})
-        summary["harvest"] = {k: v for k, v in grouped.items() if v}
-        summary["long_term_count"] = sum(
-            len(grouped.get(name) or []) for name in self.LONG_TERM)
-        return summary
+        import harvest_work
+        return harvest_work.run(self, manifest)
 
     @staticmethod
     def _frontmatter(path):
