@@ -100,7 +100,7 @@ def main():
     # hand=none 的 cto 不生成
     check("cto(hand=none)不生成 subagent", not os.path.exists(os.path.join(A, "cto.md")))
 
-    # commands: six primary entries + two explicit domain entries
+    # commands: six primary entries + four explicit domain entries
     check("/do 命令已装", "一次摊开" in read(os.path.join(home, "commands", "do.md"))
           and "没有 `new` / `plan` / `items` 子命令" in read(os.path.join(home, "commands", "do.md")))
     check("/next 命令已装", "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
@@ -109,6 +109,10 @@ def main():
           and "team://surface/{project}" in read(os.path.join(home, "commands", "team.md")))
     check("/work 命令已装(显式工作域入口)", "显式域命令" in read(os.path.join(home, "commands", "work.md"))
           and "team://surface/{project}" in read(os.path.join(home, "commands", "work.md")))
+    check("/project 命令已装(显式项目域入口)", "Project 域入口" in read(os.path.join(home, "commands", "project.md"))
+          and "project://index" in read(os.path.join(home, "commands", "project.md")))
+    check("/ocgoal 命令已装(显式目标域入口)", "OC 目标一等对象" in read(os.path.join(home, "commands", "ocgoal.md"))
+          and "goal://focus" in read(os.path.join(home, "commands", "ocgoal.md")))
     # runner(W0):随 apply 无条件铺到 ~/.oc/runner/,但默认 enabled:false
     runner_home = os.path.join(env["OC_HOME"], "runner")
     check("runner 目录已铺", os.path.isdir(runner_home))

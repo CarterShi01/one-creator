@@ -25,10 +25,10 @@ from datetime import datetime, timezone
 
 import _repo
 import context_reader
+import resource_contract as RESOURCE
 
 
-class ResourceNotFound(LookupError):
-    """MCP `resources/read` 的 -32602。缺席与无权共用它 —— 这是 ADR 0078 的要求。"""
+ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 _MIME_BY_SUFFIX = {".md": "text/markdown", ".jsonl": "application/x-ndjson",

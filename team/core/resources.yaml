@@ -847,7 +847,7 @@ resources:
 #               native 与否由 hands.yaml projection.ambient.supported(= emit.hook)决定,Codex 降级 AGENTS standing。
 #   两者均 tier:0(hand-global 货架,豁免孤儿 E5)。解析走 hand-global(render/emit.py),非 per-role RESOURCE_KINDS。
 #   平台中立 intent 词汇 + gate 语义 + CC 事件映射:见 render/hands.yaml capability-matrix 段(原 hooks.yaml 已退役)。
-# ── command(8:六个主入口 + 两个显式域/兼容入口;控制面 tier:0)──
+# ── command(10:六个主入口 + 四个显式域/兼容入口;控制面 tier:0)──
 - name: team
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "团队显式域入口:看团队、团队咨询、能力开关、议事;普通目标仍优先 /do"
@@ -857,6 +857,16 @@ resources:
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "工作显式域入口:按 WorkItem/Card 域领卡、列业务项、拆卡落板;普通目标仍优先 /do,当前待办优先 /next"
   command: {argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}
+  metadata: {nature: capability}
+- name: project
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "项目显式域入口:看项目身份/归属/路由面,起草或更新 Project 声明,按需物化到当前手"
+  command: {argument-hint: "[list | <project> | new <描述> | upsert <project> <变更> | check | materialize <project>]"}
+  metadata: {nature: capability}
+- name: ocgoal
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "OC 目标显式域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明"
+  command: {argument-hint: "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]"}
   metadata: {nature: capability}
 - name: do
   labels: {kind: command, hand: '*', project: '*', tier: 0}

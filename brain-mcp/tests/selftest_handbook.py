@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPILER = next(
     path / "compiler"
     for path in (ROOT / "brain-mcp").glob("**/semantic")
-    if (path / "compiler").is_dir()
+    if (path / "compiler" / "catalog.py").is_file()
 )
 sys.path.insert(0, str(COMPILER))
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 import json
 from urllib.parse import unquote
 
-import context_resources
 import project as P
+import resource_contract as RESOURCE
 import team_tools as TEAM
 import viewer as VIEWER
 import workitem_dispatch as DISPATCH
 
-ResourceNotFound = context_resources.ResourceNotFound
+ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def templates():

@@ -106,9 +106,10 @@ def selftest():
     errs = []
     reg = rres.load_resources()
 
-    # 1) hand-global 清单:CC 应见六个主入口 + 两个显式域入口 + 全部 enabled hook(hand:'*')
+    # 1) hand-global 清单:CC 应见六个主入口 + 四个显式域入口 + 全部 enabled hook(hand:'*')
     cc_cmd = [r["name"] for r in commands_for_hand("claude-code", reg)]
-    for want in ("ask", "do", "next", "result", "learn", "brain", "team", "work"):
+    for want in ("ask", "do", "next", "result", "learn", "brain",
+                 "team", "work", "project", "ocgoal"):
         if want not in cc_cmd:
             errs.append(f"commands_for_hand(claude-code) 缺 {want}:{cc_cmd}")
     cc_hook = [h["name"] for h in hooks_for_hand("claude-code", reg)]
@@ -119,7 +120,8 @@ def selftest():
         errs.append("hooks_for_hand 不应含 disabled 的 equip-gap")
     # 3) codex 手也见 hand:'*' 命令/钩子(投哪由策略决定,不由清单裁)
     cx_cmd = [r["name"] for r in commands_for_hand("codex", reg)]
-    for want in ("ask", "do", "next", "result", "learn", "brain", "team", "work"):
+    for want in ("ask", "do", "next", "result", "learn", "brain",
+                 "team", "work", "project", "ocgoal"):
         if want not in cx_cmd:
             errs.append(f"commands_for_hand(codex) 应见 hand:'*' 命令 {want}:{cx_cmd}")
     # 4) 策略:CC native(未接线时回退亦 native);codex 显式/回退;hermes command=skip

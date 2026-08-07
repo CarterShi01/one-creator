@@ -1,7 +1,7 @@
 # OC 手命令 spec(command-spec 单一源,#6)
 
 本目录(`team/core/commands/`)的 `*.md` 是 OC 手命令 prompt 本体的**单一真相源**
-(`/ask` `/do` `/next` `/result` `/learn` `/brain` + 显式域入口 `/team` `/work`)。
+(`/ask` `/do` `/next` `/result` `/learn` `/brain` + 显式域入口 `/team` `/work` `/project` `/ocgoal`)。
 命令自身作为 **`kind:command` 资源**登记进 `team/core/resources.yaml`(name+labels.hand+tier:0+argument_hint);
 投哪些手、native 装 slash 还是降级 = `render/hands.yaml` 的 **capability-matrix**(`projection.emit.command`)决定,
 不再靠 frontmatter `surfaces`(已退役,flat-artifact-kinds.md §5.1)。
@@ -16,11 +16,12 @@
 横切两个:`/learn`=回流 · `/brain`=问脑/理解。
 
 **封顶法则没变,守的不是个数是判据**:普通目标不要求用户先按系统内部结构分类。
-`/team` / `/work` 恢复后只能作为**显式域/兼容入口**:用户明确要看团队、开关能力、议事、
-列 WorkItem、领/指定 Card、或按 WorkItem/Card 域操作时才走;普通"我要做 X"仍进 `/do`,
-当前轮到我什么仍进 `/next`。"问系统/读关于系统"的 meta 需求仍然进 `/brain`,不开新命令树。
+`/team` / `/work` / `/project` / `/ocgoal` 只能作为**显式域/兼容入口**:用户明确要看团队、
+开关能力、议事、列 WorkItem、领/指定 Card、按 WorkItem/Card 域操作、管理 Project 声明、
+管理 Area/Goal 声明时才走;普通"我要做 X"仍进 `/do`,当前轮到我什么仍进 `/next`。
+"问系统/读关于系统"的 meta 需求仍然进 `/brain`,不开解释型命令树。
 
-## 八个命令(六个主入口 + 两个显式域入口)
+## 十个命令(六个主入口 + 四个显式域入口)
 
 **机制都一样**(CC 官方对 command 的定义):每个都是一份 markdown prompt 模板,**人敲 `/name` 时把它当一段提示词注入**,
 指挥模型怎么用底层的 brain-mcp 意图工具。CC 不区分它们——**区别在功能,不在机制**。
@@ -39,12 +40,14 @@
 | `/brain <自然语言>` | 问脑/理解 | agent-relay | 默认把问题交给后台 Hermes;用户问“能做什么”时列 cockpit ActionFlow;用户问“OC 怎么用”时渲染本地 guide。临时 run 不保存聊天记录 | `agent_run_start`/`observe`/`cancel` · `agent_run_approve`/`clarify`/`message` |
 | `/team ...` | 团队域 | 显式域/兼容 | 看团队、团队咨询、能力开关、议事。不要把普通目标踢到这里;`/do` 会在同一流程里处理团队咨询与配队 | `team://surface/{project}` · `team://roster` · `team://resources/{project}/{hand}` · `team_*` 查询/写面 |
 | `/work ...` | 工作域 | 显式域/兼容 | 按 WorkItem/Card 域领卡、列业务项、指定卡或显式拆卡。普通目标转 `/do`;当前待办转 `/next` | `work_*` · `workitem_*` · `team_commit` · `board://{project}/mine` |
+| `/project ...` | 项目域 | 显式域/兼容 | 看项目身份/归属/路由面,起草或更新 Project 声明,按需物化到当前手。普通目标转 `/do`;WorkItem/Card 操作转 `/work` | `project://index` · `project://{project}` · `area://index` · `goal://index` · `project_upsert` |
+| `/ocgoal ...` | 目标域 | 显式域/兼容 | 看 Area/Goal/Focus,审查 Project→Area→Goal 链,起草或更新 Goal/Area 声明。不要把当前聊天线程 goal 和 OC Goal 混用 | `goal://focus` · `area://index`/`{area}` · `goal://index`/`{goal}` · `project://index` · `goal_upsert`/`area_upsert` |
 
 > **谁触发 = 选 command 还是 skill 的判据**:command 是**人**决定何时敲(prompt 只在敲时进上下文);skill 是**模型**按 description 自动加载。
-> 这些命令都是**人触发**才成立的(我要推敲 / 我要推进一件事 / 我要知道现在轮到我什么 / 我要翻译结果 / 我要回流 / 我要理解 / 我要显式操作团队或工作域);模型自己冷启动要懂系统,那是 session-start hook 注入的事,不是命令。
+> 这些命令都是**人触发**才成立的(我要推敲 / 我要推进一件事 / 我要知道现在轮到我什么 / 我要翻译结果 / 我要回流 / 我要理解 / 我要显式操作团队/工作/项目/目标域);模型自己冷启动要懂系统,那是 session-start hook 注入的事,不是命令。
 
-> **恢复后的边界**:0093 的核心判据不是“不能有 `/work` `/team`”，而是**不能要求用户先给自己做内部分类**。
-> 所以 `/do`/`/next` 仍是默认入口;`/team`/`/work` 只服务明确点名的域操作和旧习惯兼容。
+> **恢复后的边界**:0093 的核心判据不是“不能有显式域入口”,而是**不能要求用户先给自己做内部分类**。
+> 所以 `/do`/`/next` 仍是默认入口;`/team`/`/work`/`/project`/`/ocgoal` 只服务明确点名的域操作和旧习惯兼容。
 
 ## per-hand 物化(一份源 → N 只手)
 
@@ -69,9 +72,10 @@
 | `/do` | Hermes 原生编排/执行本来就在脑内 | Hermes 不需要 /do skill |
 | `/learn` | Hermes 原生学习闭环(直接写自己记忆) | reflux 纯手侧,Hermes 不需要 |
 | `/brain` | Hermes **是被问的脑本身**;命令只是外部手到 Hermes Gateway 的薄通天窗 | 不物化进 Hermes;Hermes 原生就是回答方 |
-| `/team` `/work` | Hermes 原生就有团队/工作域能力 | 外部手显式域入口;Hermes 不需要 |
+| `/team` `/work` `/project` `/ocgoal` | Hermes 原生就有团队/工作/项目/目标治理能力 | 外部手显式域入口;Hermes 不需要 |
 
 **三处一致焊在哪**:不是"把命令物化进 Hermes",而是 **命令底层都打 brain-mcp,而 brain-mcp 薄复用原生**
-(`team://surface/{project}` = 同一份 roster 描述;`work_signal`/`team_commit` reuse 原生公开 `decompose_task`/`kanban_db`)。
+(`team://surface/{project}` = 同一份 roster 描述;`project://` / `goal://` 读同一份声明派生视图;
+`work_signal`/`team_commit` reuse 原生公开 `decompose_task`/`kanban_db`)。
 ADR 0033:去掉了对 `kanban_decompose` 私有 prompt 的复刻(路由面=描述,ADR 0016);CI `brain-mcp/selftest_hermes_contract.py`
 守残留 kanban_db 契约面(漂了即红)。Hermes chat = Hermes CLI(同脑),一致免费。

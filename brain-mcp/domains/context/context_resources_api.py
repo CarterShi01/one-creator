@@ -21,35 +21,33 @@ from __future__ import annotations
 import json
 
 import context_resources
-import board_resources
-import notebook_resources
-import team_resources
+import resource_contract as RESOURCE
 
 
-class ResourceSurfaceUnavailable(RuntimeError):
-    """FastMCP 不提供 resource 原语 —— 部署故障,不是「没有资源」。"""
+ResourceSurfaceUnavailable = RESOURCE.ResourceSurfaceUnavailable
 
 
 def _visibility(principal, role, cockpit_principals):
     """principal → {founder, partner}。未授权 principal 一律 partner(fail-closed 收窄)。"""
-    return "founder" if str(principal or "").strip().lower() in cockpit_principals else "partner"
+    return RESOURCE.visibility(principal, role, cockpit_principals)
 
 
-def _resource_templates():
-    return (context_resources.templates()
-            + team_resources.templates()
-            + board_resources.templates()
-            + notebook_resources.templates())
+def _resource_templates(extra_resource_modules=()):
+    templates = list(context_resources.templates())
+    for module in extra_resource_modules:
+        templates += module.templates()
+    return templates
 
 
-def _resource_list(surface, *, visibility):
+def _resource_list(surface, *, visibility, extra_resource_modules=()):
     resources = list((surface.list_(visibility=visibility).get("resources") or []))
-    for module in (team_resources, board_resources, notebook_resources):
+    for module in extra_resource_modules:
         resources += module.list_(visibility=visibility).get("resources") or []
     return resources
 
 
-def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None):
+def register(mcp, *, io, principal, role, resources=None, cockpit_principals=None,
+             extra_resource_modules=()):
     if not hasattr(mcp, "resource"):
         raise ResourceSurfaceUnavailable(
             "FastMCP 实例没有 .resource() —— 装的 mcp 版本不支持 Resources 原语。"
@@ -64,7 +62,7 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
     def _read(uri):
         try:
             payload = surface.read(uri, visibility=visibility)
-        except context_resources.ResourceNotFound:
+        except RESOURCE.ResourceNotFound:
             # MCP 规范:不存在 → JSON-RPC -32602。缺席与无权共用它(ADR 0078 同貌)。
             raise ValueError("resource not found: %s" % uri)
         blocks = payload.get("contents") or []
@@ -110,9 +108,10 @@ def register(mcp, *, io, principal, role, resources=None, cockpit_principals=Non
     @mcp.resource("context://index")
     async def context_index() -> str:
         """当前授权下可枚举的上下文资源清单(memory 面)+ 全部 Resource Template。"""
-        listing = await io(_resource_list, surface, visibility=visibility)
+        listing = await io(_resource_list, surface, visibility=visibility,
+                           extra_resource_modules=extra_resource_modules)
         return json.dumps({"resources": listing,
-                           "resourceTemplates": _resource_templates()},
+                           "resourceTemplates": _resource_templates(extra_resource_modules)},
                           ensure_ascii=False, indent=2)
 
     return {"templates": 6, "index": "context://index", "visibility": visibility}

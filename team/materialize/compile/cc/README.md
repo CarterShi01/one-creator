@@ -1,6 +1,6 @@
 # team/bridge/cc — OC 对 Claude Code 这个执行器(harness)的「工作模式」声明层
 
-> **一句话**:CC 端要长成 OC 想要的样子(`/do` 提事 + `/next` 收轮到你的事为默认主入口,显式域入口 `/team` `/work` 兼容旧习惯 + 自动回写 + 接 brain-mcp 手面),
+> **一句话**:CC 端要长成 OC 想要的样子(`/do` 提事 + `/next` 收轮到你的事为默认主入口,显式域入口 `/team` `/work` `/project` `/ocgoal` 兼容旧习惯 + 自动回写 + 接 brain-mcp 手面),
 > 这些**不在 CC 本地手写**——按 one-creator 定位(ADR 0005/0007:声明全在大脑 OC),**声明在这里**,projector **一条命令**物化进 CC。
 >
 > 决策见 **ADR 0013**(subagent=per-卡收窄单元 + 操作路径 + 计费边界)、**ADR 0007**(声明→发现→物化三层)、**ADR 0012**(owns/does_not)。
@@ -24,7 +24,9 @@ team/bridge/cc/
 │   ├── do.md                 # /do slash 命令(提一件事→一次摊开建活/拆图/配队→确认后同步后台)
 │   ├── next.md               # /next slash 命令(先对账→再给出当前轮到你的卡/升级/验收)
 │   ├── team.md               # /team 显式团队域入口(看团队/咨询/能力开关/议事)
-│   └── work.md               # /work 显式工作域入口(WorkItem/Card 域操作)
+│   ├── work.md               # /work 显式工作域入口(WorkItem/Card 域操作)
+│   ├── project.md            # /project 显式项目域入口(Project 声明/物化)
+│   └── ocgoal.md             # /ocgoal 显式目标域入口(Area/Goal/Focus)
 ├── hooks.yaml                # ★CC hooks 声明注册表(config-as-code):声明挂哪些 hook;projector 全读
 └── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
     ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
@@ -45,7 +47,7 @@ team/bridge/project.sh cc --apply
 ```
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
 1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。
-2. **commands**:从 `resources.yaml` 的 `kind:command` 投影 `core/commands/<name>.md` → `~/.claude/commands/`(于是有 `/ask` `/do` `/next` `/result` `/learn` `/brain` 及显式域入口 `/team` `/work`)。
+2. **commands**:从 `resources.yaml` 的 `kind:command` 投影 `core/commands/<name>.md` → `~/.claude/commands/`(于是有 `/ask` `/do` `/next` `/result` `/learn` `/brain` 及显式域入口 `/team` `/work` `/project` `/ocgoal`)。
 3. **hooks**:读 `hooks.yaml` 注册表 → 把每条声明的 hook 复制为 `~/.claude/hooks/oc-<name>.sh` 并幂等**合并**进 `~/.claude/settings.json`(声明驱动,加 hook 零代码改动)。
 4. **brain-mcp 手面**:注册 `claude mcp add --scope user brain-mcp …`(默认 hand persona,ADR 0011 失明)。
 

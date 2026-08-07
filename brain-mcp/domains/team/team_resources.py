@@ -9,11 +9,11 @@ from __future__ import annotations
 import json
 from urllib.parse import unquote
 
-import context_resources
+import resource_contract as RESOURCE
 import routing as ROUTING
 import team_tools as TEAM
 
-ResourceNotFound = context_resources.ResourceNotFound
+ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 _TEMPLATES = [

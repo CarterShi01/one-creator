@@ -12,7 +12,8 @@
      + MEMORY_SPACE(旧的 `⊆ INTENTS` 已作废)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
-  4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
+  4. 薄复用:每个 *_api.py import 其 L3 适配层或 usecase;usecase 再 import L3,
+     且两层都**不直接 import hermes_cli**(只适配层可)。
   5. server.py = 瘦装配器:无 @mcp.tool;条件注册(team/cockpit 按 surface 能力清单,ADR 0034)。
   6. (Phase B 加)命令 spec 无悬空工具引用,且引用面与 persona 对齐。
   7. 反回归:kanban_tools.py 仍导出 complete/block/claim/comment/cancel(bridge/housekeeping/plan 直调)。
@@ -189,8 +190,8 @@ check("声明/profile 在 decoration 前使用稳定 MCP wire 名",
 ADAPTERS = {
     "work_api.py": ["kanban_tools"],
     "team_read.py": ["team_tools", "routing"],
-    "dispatch.py": ["plan_tools", "kanban_tools"],
-    "learn_api.py": ["reflux", "memory_tools", "resource_tools"],
+    "dispatch.py": ["plan_work"],
+    "learn_api.py": ["deposit_learning"],
     "recall_api.py": ["memory_tools", "notebook_tools", "kanban_tools"],
     "context_read.py": ["context_reader"],
     "cockpit_api.py": ["kanban_tools", "memory_tools", "housekeeping"],
@@ -201,6 +202,16 @@ ADAPTERS = {
     "agent_api.py": ["gateway_client", "gateway_events"],
 }
 for mod, adapters in ADAPTERS.items():
+    src = _read(mod)
+    has_all = all(re.search(rf"^\s*import\s+{a}\b", src, re.M) for a in adapters)
+    no_native = re.search(r"(^from|^import)\s+hermes_cli", src, re.M) is None
+    check(f"{mod} import 适配层 {adapters} 且不直接 import hermes_cli", has_all and no_native)
+
+USECASE_ADAPTERS = {
+    "plan_work.py": ["plan_tools", "team_tools", "workitem_service"],
+    "deposit_learning.py": ["reflux", "memory_tools", "resource_tools"],
+}
+for mod, adapters in USECASE_ADAPTERS.items():
     src = _read(mod)
     has_all = all(re.search(rf"^import\s+{a}\b", src, re.M) for a in adapters)
     no_native = re.search(r"(^from|^import)\s+hermes_cli", src, re.M) is None

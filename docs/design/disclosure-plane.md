@@ -106,12 +106,12 @@ MCP 自带三种原语,成本天差地别。OC 今天几乎全押在 `tools` 上
 | 原语 | 谁触发 | 常驻成本 | OC 现状 |
 |---|---|---|---|
 | `tools` | 模型自主 | 名字(+ 展开后 schema) | ~87 个,**几乎全部** |
-| `resources` | 模型按 URI 读 | **≈0** | 已有 6 个模板 + 1 条 index(`repo://` `work://` `memory://` `runlog://` `artifact://` `context://index`) |
+| `resources` | 模型按 URI 读 | **≈0** | 已有上下文模板 + index,并逐步扩到域资源(`repo://` `work://` `memory://` `runlog://` `artifact://` `team://` `board://` `notebook://` `project://` `area://` `goal://` `context://index`) |
 | `prompts` | 用户显式 | 低 | **0 个** |
 
 #### 这不是新发明 —— OC 自己已经走通过一次
 
-`intent/serve/context_resources_api.py` 头注释原文:
+`domains/context/context_resources_api.py` 头注释原文:
 
 > 与 `context_read.py`(Tool)的关系:**这是同一件事的正确原语**。Tool 版保留一个过渡期,
 > 因为它的签名是 Panel 的契约……Panel 迁完后删 `context_read.py`。
@@ -142,7 +142,7 @@ MCP 自带三种原语,成本天差地别。OC 今天几乎全押在 `tools` 上
 | `view='mine'` | 有地址(= 派给我的卡) | **resource** `board://{project}/mine` |
 | `view='list'/'boards'/'digest'` | 座舱面,多为查询 | 留 tool |
 
-> **scheme = 域名。** 新增的 `team://` `board://` `notebook://` 与既有的
+> **scheme = 域名。** 新增的 `team://` `board://` `notebook://` `project://` `area://` `goal://` 与既有的
 > `memory://` `work://` `repo://` 同构,不引入 `oc://` 这种跨域总前缀 ——
 > 这样 URI 的第一段就是域,**呼应主张二(域是路标)**,且资源面与工具面用同一套轴。
 

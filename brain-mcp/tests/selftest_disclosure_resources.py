@@ -17,8 +17,12 @@ import board_resources  # noqa: E402
 import board_resources_api  # noqa: E402
 import context_resources  # noqa: E402
 import context_resources_api  # noqa: E402
+import goal_resources  # noqa: E402
+import goal_resources_api  # noqa: E402
 import notebook_resources  # noqa: E402
 import notebook_resources_api  # noqa: E402
+import project_resources  # noqa: E402
+import project_resources_api  # noqa: E402
 import team_resources  # noqa: E402
 import team_resources_api  # noqa: E402
 
@@ -43,6 +47,9 @@ async def direct_io(function, *args, **kwargs):
 
 
 results = []
+
+EXTRA_RESOURCE_MODULES = (team_resources, project_resources, goal_resources,
+                          board_resources, notebook_resources)
 
 
 def check(name, cond, detail=""):
@@ -151,6 +158,76 @@ def test_notebook_resources():
             os.environ["OC_NOTEBOOK_DIR"] = old
 
 
+def test_project_goal_resources():
+    root = tempfile.mkdtemp()
+    old_decl = os.environ.get("OC_PROJECT_DECL")
+    old_focus = os.environ.get("OC_GOAL_FOCUS")
+    try:
+        view = os.path.join(root, "projects.v1.json")
+        focus = os.path.join(root, "focus.yaml")
+        with open(view, "w", encoding="utf-8") as f:
+            json.dump({
+                "projects": [
+                    {"slug": "public", "board": "public", "title": "Public",
+                     "category": "lab", "area": "venture", "description": "public body",
+                     "exposure": "public", "goals": ["ship"], "members": ["alice"]},
+                    {"slug": "private", "board": "private", "title": "Private",
+                     "category": "lab", "area": "venture", "description": "private body",
+                     "exposure": "private", "goals": ["ship"], "members": ["alice"]},
+                ],
+                "areas": [
+                    {"slug": "venture", "title": "Venture", "why": "why", "standard": "std",
+                     "budget": 100, "status": "active", "objects": ["Project"]},
+                ],
+                "goals": [
+                    {"slug": "ship", "title": "Ship", "why": "why", "area": "venture",
+                     "horizon": "2026-Q4", "success": ["works"], "status": "active"},
+                ],
+            }, f)
+        with open(focus, "w", encoding="utf-8") as f:
+            f.write("main_thread: ship\nweek_top:\n  - finish\nnot_doing:\n  - drift\n")
+        os.environ["OC_PROJECT_DECL"] = view
+        os.environ["OC_GOAL_FOCUS"] = focus
+
+        projects = _json_text(project_resources.read("project://index", visibility="founder"))
+        check("project://index lists declared projects", projects["count"] == 2, projects)
+        public = _json_text(project_resources.read("project://public", visibility="partner"))
+        check("project://{project} exposes public project without members",
+              public["slug"] == "public" and public["description"] == "public body"
+              and "members" not in public, public)
+        denied = False
+        try:
+            project_resources.read("project://private", visibility="partner")
+        except context_resources.ResourceNotFound:
+            denied = True
+        check("project:// private project is not visible to partner", denied)
+
+        areas = _json_text(goal_resources.read("area://index", visibility="founder"))
+        check("area://index lists areas and active budget",
+              areas["count"] == 1 and areas["active_budget_sum"] == 100, areas)
+        goal = _json_text(goal_resources.read("goal://ship", visibility="founder"))
+        check("goal://{goal} returns exact goal declaration",
+              goal["slug"] == "ship" and goal["success"] == ["works"], goal)
+        focus_doc = _json_text(goal_resources.read("goal://focus", visibility="founder"))
+        check("goal://focus reads current focus", focus_doc["main_thread"] == "ship", focus_doc)
+        denied_focus = False
+        try:
+            goal_resources.read("goal://focus", visibility="partner")
+        except context_resources.ResourceNotFound:
+            denied_focus = True
+        check("goal://focus is founder-only", denied_focus)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+        if old_decl is None:
+            os.environ.pop("OC_PROJECT_DECL", None)
+        else:
+            os.environ["OC_PROJECT_DECL"] = old_decl
+        if old_focus is None:
+            os.environ.pop("OC_GOAL_FOCUS", None)
+        else:
+            os.environ["OC_GOAL_FOCUS"] = old_focus
+
+
 def test_bindings_and_index():
     team_mcp = FakeMCP()
     team_resources_api.register(team_mcp, io=direct_io, principal="founder", role="cockpit",
@@ -166,9 +243,18 @@ def test_bindings_and_index():
     notebook_mcp = FakeMCP()
     notebook_resources_api.register(notebook_mcp, io=direct_io, principal="founder", role="cockpit",
                                     resources=notebook_resources, cockpit_principals={"founder"})
-    check("board/notebook resource APIs register their URI templates",
+    project_mcp = FakeMCP()
+    project_resources_api.register(project_mcp, io=direct_io, principal="founder", role="cockpit",
+                                   resources=project_resources, cockpit_principals={"founder"})
+    goal_mcp = FakeMCP()
+    goal_resources_api.register(goal_mcp, io=direct_io, principal="founder", role="cockpit",
+                                resources=goal_resources, cockpit_principals={"founder"})
+    check("board/notebook/project/goal resource APIs register their URI templates",
           "board://{project}/mine" in board_mcp.resources
-          and "notebook://{path}" in notebook_mcp.resources)
+          and "notebook://{path}" in notebook_mcp.resources
+          and {"project://index", "project://{project}"} <= set(project_mcp.resources)
+          and {"area://index", "area://{area}", "goal://index", "goal://{goal}", "goal://focus"}
+          <= set(goal_mcp.resources))
 
     try:
         team_resources_api.register(NoResourceMCP(), io=direct_io, principal="founder",
@@ -179,9 +265,11 @@ def test_bindings_and_index():
         loud = False
     check("resource API loudly fails when FastMCP has no resource primitive", loud)
 
-    templates = {t["uriTemplate"] for t in context_resources_api._resource_templates()}
+    templates = {t["uriTemplate"]
+                 for t in context_resources_api._resource_templates(EXTRA_RESOURCE_MODULES)}
     check("context://index template source includes disclosure resources",
-          {"team://surface/{project}", "board://{project}/mine", "notebook://{path}"}
+          {"team://surface/{project}", "project://{project}", "area://{area}",
+           "goal://{goal}", "board://{project}/mine", "notebook://{path}"}
           <= templates, sorted(templates))
 
 
@@ -189,6 +277,7 @@ def main():
     test_team_resources()
     test_board_resources()
     test_notebook_resources()
+    test_project_goal_resources()
     test_bindings_and_index()
     ok, n = sum(results), len(results)
     print(f"\n== {ok}/{n} checks passed ==")

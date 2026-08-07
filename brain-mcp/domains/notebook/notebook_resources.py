@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from urllib.parse import unquote
 
-import context_resources
 import notebook_tools as NB
+import resource_contract as RESOURCE
 
-ResourceNotFound = context_resources.ResourceNotFound
+ResourceNotFound = RESOURCE.ResourceNotFound
 
 
 def templates():

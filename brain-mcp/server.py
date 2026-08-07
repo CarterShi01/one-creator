@@ -40,6 +40,8 @@ import memory_api  # noqa: E402 (storage-convergence M1c:中心 Memory 空间 �
 import context_read  # noqa: E402 (动态正文:Memory/runlog/Artifact 稳定 ref 只读)
 import context_resources_api  # noqa: E402 (ADR 0085:同一批上下文的 MCP Resources 原语)
 import team_resources_api  # noqa: E402 (disclosure-plane ①:team:// stable read resources)
+import project_resources_api  # noqa: E402 (disclosure-plane:project:// stable read resources)
+import goal_resources_api  # noqa: E402 (disclosure-plane:area:// + goal:// stable read resources)
 import board_resources_api  # noqa: E402 (disclosure-plane ①:board:// stable read resources)
 import notebook_resources_api  # noqa: E402 (disclosure-plane ①:notebook:// stable read resources)
 import team_read  # noqa: E402  (模式 A 资源中心:team 只读咨询,任何手可读 ADR 0041 — intent/serve)
@@ -111,9 +113,9 @@ _is_cockpit = SURFACE.is_cockpit(_principal, _role)
 _per = "orchestrator" if _is_cockpit else "hand"   # 能力模块内部仍按此分支(如 recall_board persona-aware)
 
 
-def _register_mcp_resources(api_module, label):
+def _register_mcp_resources(api_module, label, **kwargs):
     try:
-        return api_module.register(mcp, io=_io, principal=_principal, role=_role)
+        return api_module.register(mcp, io=_io, principal=_principal, role=_role, **kwargs)
     except context_resources_api.ResourceSurfaceUnavailable:
         if os.environ.get("OC_MCP_ALLOW_NO_RESOURCES") != "1":
             raise
@@ -153,12 +155,21 @@ if PERSONA.CONTEXT <= _surface:
     # ⚠️ 缺 `.resource` 原语 = 部署故障,**响亮抛**,不静默少一个面(那会伪装成「什么都没有」)。
     #    留一个**显式** opt-out:老 mcp 版本上要先起服务再修时,得有人明确按下这个开关 ——
     #    缺席永远是一次刻意动作,不是一次沉默。
-    _register_mcp_resources(context_resources_api, "Context")
+    _register_mcp_resources(
+        context_resources_api, "Context",
+        extra_resource_modules=(team_resources_api.team_resources,
+                                project_resources_api.project_resources,
+                                goal_resources_api.goal_resources,
+                                board_resources_api.board_resources,
+                                notebook_resources_api.notebook_resources))
 # 只读团队咨询(team_surface/roster/resources)= 任何手可读(ADR 0041:读团队真相不在执行路径、不违反失明)。
 # 资源中心(模式 A):team 本身即资源 → intent/serve/team_read。
 if PERSONA.READ_TEAM <= _surface:
     team_read.register(mcp, io=_io, persona=_per)
     _register_mcp_resources(team_resources_api, "Team")
+if PERSONA.DECLARE <= _surface:
+    _register_mcp_resources(project_resources_api, "Project")
+    _register_mcp_resources(goal_resources_api, "Goal")
 # WorkItem 是业务改变的唯一座舱对象。Bot 只获 create;手面获 intake 三件(ADR 0084);Founder 座舱获完整业务面。
 # 闸键用 WORKITEM_INTENTS 而非 BOT_WORKITEM_INTENTS:后者只含 create,面一旦含 get/list 而不含 create
 # 就会漏注册(注册集 != surface,selftest_layering 会红)。真正的收窄由下面的 tools= 交集完成。

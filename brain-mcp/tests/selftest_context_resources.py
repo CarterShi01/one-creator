@@ -23,8 +23,16 @@ import _paths  # noqa: F401,E402
 import _repo  # noqa: E402
 import context_resources  # noqa: E402
 import context_resources_api as api_shim  # noqa: E402
+import board_resources  # noqa: E402
+import notebook_resources  # noqa: E402
+import team_resources  # noqa: E402
+import project_resources  # noqa: E402
+import goal_resources  # noqa: E402
 from context_reader import ContextReader  # noqa: E402
 from context_resources import ContextResources, ResourceNotFound  # noqa: E402
+
+EXTRA_RESOURCE_MODULES = (team_resources, project_resources, goal_resources,
+                          board_resources, notebook_resources)
 
 
 class FakeMCP:
@@ -153,7 +161,8 @@ def main():
         # ── ⑤ 注册壳 ─────────────────────────────────────────────────────
         fake = FakeMCP()
         info = api_shim.register(fake, io=direct_io, principal="founder", role="cockpit",
-                                 resources=founder, cockpit_principals={"founder"})
+                                 resources=founder, cockpit_principals={"founder"},
+                                 extra_resource_modules=EXTRA_RESOURCE_MODULES)
         assert set(fake.resources) == context_shapes | {"context://index"}, set(fake.resources)
         assert info["visibility"] == "founder"
         text = asyncio.get_event_loop().run_until_complete(
@@ -163,6 +172,8 @@ def main():
         assert "resourceTemplates" in index and "memory://project/public" in index
         assert "team://surface/{project}" in index and "board://{project}/mine" in index
         assert "notebook://{path}" in index
+        assert "project://{project}" in index and "goal://{goal}" in index
+        assert "area://{area}" in index
 
         # visibility 由 principal 推,调用方说了不算
         assert api_shim._visibility("founder", "cockpit", {"founder"}) == "founder"
@@ -172,7 +183,8 @@ def main():
         # 老版本 FastMCP → 响亮抛,不得静默少一个面
         try:
             api_shim.register(NoResourceMCP(), io=direct_io, principal="founder", role="cockpit",
-                              resources=founder, cockpit_principals={"founder"})
+                              resources=founder, cockpit_principals={"founder"},
+                              extra_resource_modules=EXTRA_RESOURCE_MODULES)
         except api_shim.ResourceSurfaceUnavailable:
             pass
         else:
