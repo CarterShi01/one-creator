@@ -72,7 +72,7 @@ def main():
         import jsonschema
         schema = json.load(open(os.path.join(TEAM, "core", "roster.schema.json"), encoding="utf-8"))
         jsonschema.validate(roster, schema)
-        rschema = json.load(open(os.path.join(TEAM, "core", "resources.schema.json"), encoding="utf-8"))
+        rschema = json.load(open(rres.resource_schema_path(), encoding="utf-8"))
         jsonschema.validate(rres.load_resources(normalize=False), rschema)   # 校验原始结构(kind/substrate 仅在 labels)
     except ImportError:
         warns.append("jsonschema 未装,跳过 schema 校验")

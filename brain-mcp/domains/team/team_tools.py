@@ -32,6 +32,10 @@ def _team_dir():
         os.environ.get("OC_TEAM_DIR", os.path.join(_repo_root(), "team"))))
 
 
+def _capability_catalog_path():
+    return os.path.join(_repo_root(), "capability", "core", "catalog.yaml")
+
+
 def _api():
     """materialize 公共门(ADR 0055)。懒加载 + 缓存;失败由各调用方 try/except 兜底(never crash)。
     团队目录入 sys.path 即可 `from materialize import api`,不再深捅 .../materialize/model。"""
@@ -207,14 +211,27 @@ def _load_yaml(name):
         return {}
 
 
+def _load_yaml_path(path):
+    import yaml
+    try:
+        with open(path, encoding="utf-8") as f:
+            return yaml.safe_load(f) or {}
+    except Exception:  # noqa: BLE001 — missing/invalid → empty, never crash
+        return {}
+
+
 def project_resource_candidates(project=None, hand="cc"):
     """本项目可装的资源候选(skill/mcp/plugin,带描述)—— 供 /team 咨询面挑装备,经 brain 返回
-    (任何手都能查,不依赖本地 team/)。候选 = resources.yaml(单一真相源,ADR 0036)里
+    (任何手都能查,不依赖本地 team/)。候选 = capability/core/catalog.yaml(单一真相源,P4)里
     labels.project ∈ {未声明,'*',project} 且 labels.hand ∈ {未声明,'*',hand} 的资源,按 kind 分组。
     cli/toolset 不是手侧 toggle(ADR 0038),不列。手侧 Opus 据描述挑最小子集(只读,不 enable)。"""
-    res = (_load_yaml("core/resources.yaml") or {}).get("resources") or []
+    try:
+        res = (_api().resources() or {}).get("resources") or []
+    except Exception:  # noqa: BLE001
+        res = (_load_yaml_path(_capability_catalog_path()) or
+               _load_yaml("core/resources.yaml") or {}).get("resources") or []
     if not res:
-        return {"error": "resources.yaml 读不到(team/ 未挂载?设 OC_TEAM_DIR)"}
+        return {"error": "capability catalog 读不到(capability/ 或 team/ 未挂载?设 OC_TEAM_DIR)"}
     out = {"skill": [], "mcp": [], "cc-plugin": []}
     for r in res:
         if not isinstance(r, dict):

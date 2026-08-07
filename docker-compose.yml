@@ -448,7 +448,7 @@ services:
       - ./team:/one-creator/team                  # ★RW:team_upsert 写声明层
       - ./context:/one-creator/context:ro         # Context carrier registry + contract
       - ./workitem:/one-creator/workitem:ro       # WorkItem contract;业务实例写 hermes-home/projects
-      - ./capability:/one-creator/capability:ro   # Domain Manifest 派生 catalog(profile_ask manager whitelist)
+      - ./capability:/one-creator/capability
       - ./docs:/one-creator/docs:ro               # 本仓 repo://one-creator/docs/** 只读
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # ContextReader 只读项目正文
       - ./notebook:/notebook:ro
@@ -502,7 +502,7 @@ services:
       - ./team:/one-creator/team
       - ./context:/one-creator/context:ro
       - ./workitem:/one-creator/workitem:ro
-      - ./capability:/one-creator/capability:ro
+      - ./capability:/one-creator/capability
       - ./docs:/one-creator/docs:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace:ro # 公网 Bot 无项目写权
       - ./notebook:/notebook:ro

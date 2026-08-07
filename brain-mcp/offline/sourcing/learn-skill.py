@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""learn-skill.py — 把一条成型的 skill 写进【资源中心】(team 唯一真相源)。
+"""learn-skill.py — 把一条成型的 skill 写进【资源中心】(capability catalog + team skill body)。
 
 两个调用方共用这一段写盘逻辑:
   - /learn(人工策展):你在 session 结束时策展出的 skill,直接进资源中心。
@@ -7,7 +7,7 @@
 
 写两处:
   ① team/core/skills/<name>.md  —— 成型 SKILL.md(本地源)
-  ② resources.yaml         —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
+  ② capability/core/catalog.yaml —— 加一条 kind:skill(带 labels 绑定:给哪些角色/项目用)
 然后你跑 install-team,它就被发到相关角色 profile。
 
 用法:
@@ -87,20 +87,24 @@ def write_skill(name, content, desc, labels, source, team_dir, force, dry_run):
 
     if os.path.isfile(dest) and not force:
         return {"error": f"team/core/skills/{name}.md 已存在(--force 覆盖,或换个 name)。"}
-    rp = os.path.join(team_dir, "core", "resources.yaml")
+    repo_dir = os.path.dirname(os.path.abspath(team_dir))
+    rp = os.path.join(repo_dir, "capability", "core", "catalog.yaml")
+    if not os.path.isfile(rp):
+        rp = os.path.join(team_dir, "core", "resources.yaml")
     if f"- name: {name}\n" in open(rp, encoding="utf-8").read() and not force:
-        return {"error": f"resources.yaml 已有同名资源 {name}(换个 name 或 --force)。"}
+        return {"error": f"capability catalog 已有同名资源 {name}(换个 name 或 --force)。"}
 
     if dry_run:
-        return {"dry_run": True, "writes": [f"team/core/skills/{name}.md", "resources.yaml(+1)"],
+        return {"dry_run": True, "writes": [f"team/core/skills/{name}.md", "capability/core/catalog.yaml(+1)"],
                 "labels": labels, "skill_md_head": skill_md[:300], "resources_entry": res_entry}
 
     os.makedirs(os.path.join(team_dir, "core", "skills"), exist_ok=True)
     open(dest, "w", encoding="utf-8").write(skill_md)
+    os.makedirs(os.path.dirname(rp), exist_ok=True)
     with open(rp, "a", encoding="utf-8") as f:
         f.write(("" if open(rp, encoding="utf-8").read().endswith("\n") else "\n") + res_entry)
     _emit_promoted(name, source)   # 漏斗④(ADR 0056):进真相源即 promoted;/learn 与搬运两路都经这里
-    return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", "resources.yaml"],
+    return {"ok": True, "name": name, "wrote": [f"team/core/skills/{name}.md", os.path.relpath(rp, REPO)],
             "labels": labels,
             "next": "跑 `bash team/materialize/install/install-team.sh` 让它发到相关角色 profile。"}
 

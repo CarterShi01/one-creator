@@ -23,8 +23,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = HERE                                            # 向上找 team/(深度无关:materialize/model/ 下)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
+REPO = os.path.dirname(TEAM)
 EXAMPLE = os.path.join(TEAM, "core", "roster.example.yaml")
-RESOURCES = os.path.join(TEAM, "core", "resources.yaml")   # 统一资源注册表(单一真相源)
+LEGACY_RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
+CAPABILITY_CATALOG = os.path.join(REPO, "capability", "core", "catalog.yaml")
+RESOURCES = CAPABILITY_CATALOG   # 全局能力注册表(单一真相源);legacy team/core/resources.yaml 仅作过渡回落
 
 RESOURCE_KINDS = ("skill", "mcp", "cc-plugin")
 
@@ -205,6 +208,17 @@ def effective_labels(role, defaults):
 
 
 _REG_CACHE = None
+
+
+def resource_catalog_path():
+    """全局能力注册表路径。P4 后 canonical 在 capability/core,legacy team/core 只用于旧 checkout 回落。"""
+    return CAPABILITY_CATALOG if os.path.isfile(CAPABILITY_CATALOG) else LEGACY_RESOURCES
+
+
+def resource_schema_path():
+    catalog_schema = os.path.join(REPO, "capability", "core", "catalog.schema.json")
+    legacy_schema = os.path.join(TEAM, "core", "resources.schema.json")
+    return catalog_schema if os.path.isfile(catalog_schema) else legacy_schema
 
 
 def _registry():
@@ -464,7 +478,7 @@ def load_resources(path=None, normalize=True):
          → 回升块内字段到顶层 r[field],让既有消费者(tools_view/emit/adapter…)读 r['transport']/r['intent']
          等不变(同 kind 回升的老办法,零散落读点改动)。
     normalize=False = 原始嵌套结构(供 schema 校验)。"""
-    p = path or RESOURCES
+    p = path or resource_catalog_path()
     reg = (yaml.safe_load(open(p, encoding="utf-8")) or {}) if os.path.isfile(p) else {}
     if not normalize:
         return reg                                 # 原始嵌套结构(供 schema 校验:payload 在 <kind> 块内)

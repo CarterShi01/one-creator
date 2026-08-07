@@ -1,7 +1,7 @@
 schema_version: 1
 domain: team
 title: Team
-summary: Role, profile, hand binding, skill and team capability declarations.
+summary: Role, profile, hand binding, and team-owned skill/command content declarations.
 
 truth:
   kind: declaration-yaml
@@ -9,7 +9,6 @@ truth:
   paths:
     - team/core/roster.yaml
     - team/core/hands.yaml
-    - team/core/resources.yaml
     - team/core/roles/*.md
     - team/core/skills/*.md
     - team/core/commands/*.md
@@ -39,7 +38,7 @@ mutations:
     kind: upsert
     writes:
       - team/core/roster.yaml
-      - team/core/resources.yaml
+      - capability/core/catalog.yaml
     forbidden_fields: []
     approval: explicit-human-confirmation
     implemented_by: brain-mcp/usecases/declare.py

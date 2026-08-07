@@ -260,7 +260,7 @@ def _apply_memory(it):
 # ── team:公网直接改团队声明(ADR 0071 §二,推翻 0064「只收推荐」)──────────────
 # 落点 = team/core/ 的两个声明源。与 project 同型:写 git 内的声明层,过既有 CI 闸,可 revert。
 _TEAM_FILES = {
-    "resource": (os.path.join("team", "core", "resources.yaml"), "resources"),
+    "resource": (os.path.join("capability", "core", "catalog.yaml"), "resources"),
     "role":     (os.path.join("team", "core", "roster.yaml"), "roles"),
 }
 
@@ -681,10 +681,10 @@ def selftest_appliers():
             try:
                 r1 = _apply_team(it_team)
                 after = open(res_path, encoding="utf-8").read()
-                chk("team 条目直接写进 resources.yaml", r1["created"]
+                chk("team resource 条目直接写进 capability catalog", r1["created"]
                     and f"- name: {new_name}\n" in after)
                 chk("文件其余注释未被吃掉(yaml round-trip 会吃)",
-                    "# team/resources.yaml" in after
+                    "# capability/core/catalog.yaml" in after
                     and after.count("#") >= res_before.count("#"))
 
                 _apply_team({**it_team, "id": "t-2",

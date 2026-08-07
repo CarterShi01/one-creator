@@ -25,7 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEAM = HERE                                            # 向上找 team/(深度无关)
 while os.path.basename(TEAM) != "team" and TEAM != os.path.dirname(TEAM):
     TEAM = os.path.dirname(TEAM)
-RESOURCES = os.path.join(TEAM, "core", "resources.yaml")
+REPO = os.path.dirname(TEAM)
+RESOURCES = os.path.join(REPO, "capability", "core", "catalog.yaml")
 
 
 def load_marketplaces(resources_yaml=None):

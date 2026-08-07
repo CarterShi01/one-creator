@@ -64,7 +64,7 @@ def project_upsert(slug, description, title=None, category=None, division=None,
 
 
 def team_upsert(scope, name, body, intent_id=None):
-    """建/改一条 team 声明。scope=resource → resources.yaml;scope=role → roster.yaml。
+    """建/改一条 team 声明。scope=resource → capability catalog;scope=role → roster.yaml。
 
     `body` = 该条目的 YAML 映射体(**不含 name**,name 从参数来)。
     写入后跑 `validate_roster.py`,**红则整文件回滚并报错** —— 安全不靠"不让写",

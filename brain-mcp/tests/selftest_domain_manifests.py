@@ -118,7 +118,7 @@ def roster_profiles():
 
 
 def team_resource_entries(kind=None):
-    path = os.path.join(REPO, "team", "core", "resources.yaml")
+    path = os.path.join(REPO, "capability", "core", "catalog.yaml")
     doc = load_yaml(path)
     out = []
     for entry in doc.get("resources") or []:
@@ -289,7 +289,7 @@ for name in sorted(command_entries):
         bad_command_registry.append(f"command resource missing markdown:{name}")
 for name in sorted(all_commands):
     if name not in command_entries:
-        bad_command_registry.append(f"manifest command absent from resources.yaml:{name}")
+        bad_command_registry.append(f"manifest command absent from capability catalog:{name}")
 for name in sorted(set(command_entries) - all_commands - PLATFORM_COMMANDS):
     bad_command_registry.append(f"command lacks manifest or platform/global classification:{name}")
 check("P2 command registry:domain commands trace to manifest; platform commands explicit",
@@ -297,7 +297,7 @@ check("P2 command registry:domain commands trace to manifest; platform commands 
 
 skill_entries = {entry.get("name") for entry in team_resource_entries("skill")}
 missing_manager_skills = sorted(skill for skill in manager_skills if skill not in skill_entries)
-check("P2 manager.skills point at team/core/resources.yaml skill entries",
+check("P2 manager.skills point at capability/core/catalog.yaml skill entries",
       not missing_manager_skills, missing_manager_skills)
 
 untraced_templates = sorted(index_templates - all_resource_templates -

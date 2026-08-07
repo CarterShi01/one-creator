@@ -118,7 +118,9 @@ def team_roster_read(what: str = "roster", slug: str = "") -> dict:
     if what == "roster":
         path = os.path.join(REPO, "team", "core", "roster.yaml")
     elif what == "resources":
-        path = os.path.join(REPO, "team", "core", "resources.yaml")
+        path = os.path.join(REPO, "capability", "core", "catalog.yaml")
+        if not os.path.isfile(path):
+            path = os.path.join(REPO, "team", "core", "resources.yaml")
     elif what == "squad":
         if not slug:
             return {"ok": False, "error": "what=squad 需传 slug"}

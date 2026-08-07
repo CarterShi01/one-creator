@@ -196,7 +196,7 @@
         ],
         "writes": [
           "team/core/roster.yaml",
-          "team/core/resources.yaml"
+          "capability/core/catalog.yaml"
         ]
       },
       {
@@ -708,7 +708,7 @@
           ],
           "writes": [
             "team/core/roster.yaml",
-            "team/core/resources.yaml"
+            "capability/core/catalog.yaml"
           ]
         }
       ],
@@ -724,7 +724,7 @@
       "resource_uris": [
         "team://roster"
       ],
-      "summary": "Role, profile, hand binding, skill and team capability declarations.",
+      "summary": "Role, profile, hand binding, and team-owned skill/command content declarations.",
       "title": "Team",
       "truth": {
         "kind": "declaration-yaml",
@@ -732,7 +732,6 @@
         "paths": [
           "team/core/roster.yaml",
           "team/core/hands.yaml",
-          "team/core/resources.yaml",
           "team/core/roles/*.md",
           "team/core/skills/*.md",
           "team/core/commands/*.md"

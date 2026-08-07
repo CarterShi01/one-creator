@@ -18,6 +18,9 @@ while [ $# -gt 0 ]; do case "$1" in
 [ "$MAKE_BOARD" -eq 1 ] && [ -z "$BOARD_WORKDIR" ] && BOARD_WORKDIR="/workspace/$BOARD_SLUG"
 
 TEAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # materialize/install/ → team/
+REPO_DIR="$(cd "$TEAM_DIR/.." && pwd)"
+CAPABILITY_CATALOG="$REPO_DIR/capability/core/catalog.yaml"
+[ -f "$CAPABILITY_CATALOG" ] || CAPABILITY_CATALOG="$TEAM_DIR/core/resources.yaml"
 HOME_DIR="${HERMES_HOME:-$HOME/.hermes}"; PROFILES_DIR="$HOME_DIR/profiles"
 command -v hermes >/dev/null || { echo "✗ 需在 hermes-agent 容器内跑(找不到 hermes)";>&2 exit 1; }
 echo "▶ team=$TEAM_DIR  →  HERMES_HOME=$HOME_DIR"; echo
@@ -132,9 +135,9 @@ PY
     # 5b) CC config = 插件清单(team/core/resources.yaml)→ 用官方 `claude plugin` CLI 装(blessed path,
     #     避开手写 settings.json 的静默合并 bug #27247/#17832)。division 取自 roster.yaml。
     #     ⚠️ marketplace/plugin 名以各 repo 实际为准;per-profile 隔离 bug anthropics/claude-code#15071。
-    if [ -f "$TEAM_DIR/core/resources.yaml" ]; then
+    if [ -f "$CAPABILITY_CATALOG" ]; then
       # ADR 0045 P4:cc-plugin 物化命令由单一真相源 plugins.py(原 materialize.py)出(install-team 批量 / per-enable / self_supplement 共用,不再内联重复)
-      mapfile -t CMDS < <(python3 "$TEAM_DIR/materialize/compile/plugins.py" --emit-install-team "$dist/resources.json" "$TEAM_DIR/core/resources.yaml")
+      mapfile -t CMDS < <(python3 "$TEAM_DIR/materialize/compile/plugins.py" --emit-install-team "$dist/resources.json" "$CAPABILITY_CATALOG")
       if command -v claude >/dev/null 2>&1; then
         ( export CLAUDE_CONFIG_DIR="$cc"
           for c in "${CMDS[@]}"; do case "$c" in

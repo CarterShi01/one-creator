@@ -113,7 +113,7 @@ def validate(it):
                     raise Rejected(f"project 的 members 含非法用户 id:{str(x)[:40]!r}")
 
     # team(ADR 0071):公网**直接改**团队声明(推翻 0064「只收推荐」)。
-    # scope 区分两个声明源:resource → team/core/resources.yaml · role → roster.yaml。
+    # scope 区分两个声明源:resource → capability/core/catalog.yaml · role → roster.yaml。
     # content = 该条目的 YAML 映射体(不含 name;name 从 slug 来)。
     if target == "team":
         if scope not in ("resource", "role"):

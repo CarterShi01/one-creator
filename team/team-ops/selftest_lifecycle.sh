@@ -6,6 +6,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."          # repo 根
 export OC_TEAM_DIR="$PWD/team"
+CATALOG="${PWD}/capability/core/catalog.yaml"
+[ -f "$CATALOG" ] || CATALOG="${PWD}/team/core/resources.yaml"
 P=0; F=0
 ok(){ echo "  ✅ $1"; P=$((P+1)); }
 no(){ echo "  ❌ $1"; F=$((F+1)); }
@@ -34,7 +36,7 @@ if echo "$out" | grep -q '"stars"' || echo "$out" | grep -q "不可达"; then ok
 python3 team/team-ops/pipeline/evaluate/health.py >/dev/null 2>&1 && no "无参应非零退" || ok "oss-health 无参正确报错"
 
 sec "站5 写/取 — skill-creator 在真相源 + bind 到 team-builder"
-grep -q "name: skill-creator" team/core/resources.yaml && ok "skill-creator 已登记 resources.yaml(kind:skill)" || no "skill-creator 未登记"
+grep -q "name: skill-creator" "$CATALOG" && ok "skill-creator 已登记 capability catalog(kind:skill)" || no "skill-creator 未登记"
 grep -q "skill: skill-creator" team/core/roster.yaml && ok "skill-creator 已 bind 到 team-builder" || no "skill-creator 未 bind"
 
 sec "站6 vet — vet.sh 三层不死路(内置启发式总跑;干净→0 / 命中→1;无 exit5)"
@@ -55,7 +57,7 @@ python3 team/team-ops/checkup.py --help 2>&1 | grep -q -- "--full-routing" && ok
 python3 team/team-ops/checkup.py 2>&1 | grep -q "默认零 LLM" && ok "checkup 裸跑默认零 LLM" || no "checkup 裸跑不应触发路由评测"
 python3 team/team-ops/checkup.py --no-run >/dev/null 2>&1 && ok "checkup --no-run(审计+资源治理)PASS" || no "checkup --no-run 失败"
 python3 team/team-ops/checkup.py --usage 2>&1 | grep -q "运行用量" && ok "checkup --usage 跑到用量段(真值或降级)" || no "checkup --usage 未跑用量段"
-grep -q "name: promptfoo" team/core/resources.yaml && ok "promptfoo(skill 质量 eval)已登记真相源" || no "promptfoo 未登记"
+grep -q "name: promptfoo" "$CATALOG" && ok "promptfoo(skill 质量 eval)已登记真相源" || no "promptfoo 未登记"
 
 sec "站9 维护/下线 — 用量信号 + 下线语义(disable/删)"
 python3 team/team-ops/checkup.py --usage 2>&1 | grep -qE "0 派工|board 不可达" && ok "用量段产出 0派工候选 或 优雅降级" || no "用量段异常"
@@ -68,8 +70,8 @@ TOOLS=$(grep -oE "^def team_[a-z_]+" team/team-ops/mcp/server.py 2>/dev/null | s
 miss=""; for s in discover/discover.py evaluate/health.py vet/vet.sh apply/apply.sh; do
   [ -f "team/team-ops/pipeline/$s" ] || miss="$miss $s"; done
 [ -z "$miss" ] && ok "pipeline 节点脚本齐(discover/evaluate/vet/apply)" || no "缺节点脚本:$miss"
-grep -q "name: team-ops" team/core/resources.yaml && grep -q "mcp: team-ops" team/core/roster.yaml \
-  && ok "team-ops mcp 已注册 resources.yaml + bind team-builder" || no "team-ops mcp 注册/bind 缺"
+grep -q "name: team-ops" "$CATALOG" && grep -q "mcp: team-ops" team/core/roster.yaml \
+  && ok "team-ops mcp 已注册 capability catalog + bind team-builder" || no "team-ops mcp 注册/bind 缺"
 # §8.1 hand 卡:每个 engine 有 card.excels_at(本征强项)
 ncard=$(python3 -c "import yaml;e=yaml.safe_load(open('team/core/hands.yaml')).get('hands',{});print(sum(1 for v in e.values() if (v.get('card') or {}).get('excels_at')))" 2>/dev/null)
 neng=$(python3 -c "import yaml;print(len(yaml.safe_load(open('team/core/hands.yaml')).get('hands',{})))" 2>/dev/null)
