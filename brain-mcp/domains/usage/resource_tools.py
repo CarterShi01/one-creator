@@ -13,11 +13,15 @@ import os
 import re
 import time
 
-import projects_registry as _projects
-
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
 _SAFE_PART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$")
+_PROJECT_DIR = None
+
+
+def register_project_dir(fn):
+    global _PROJECT_DIR
+    _PROJECT_DIR = fn
 
 
 def _home():
@@ -29,6 +33,12 @@ def _home():
 def common_root():
     return os.path.abspath(os.path.expanduser(
         os.environ.get("OC_RESOURCE_ROOT") or os.path.join(_home(), "resources")))
+
+
+def _project_dir(slug):
+    if _PROJECT_DIR is not None:
+        return _PROJECT_DIR(slug)
+    return os.path.join(_home(), "projects", slug)
 
 
 def _slug(value, field="slug"):
@@ -97,7 +107,7 @@ def write_project(slug, content, *, kind="docs", path=None, title=None, source=N
     if not content:
         return {"error": "empty content"}
     rel = _safe_rel(path, _default_name(title))
-    root = os.path.join(_projects.project_dir(slug), kind)
+    root = os.path.join(_project_dir(slug), kind)
     dest = os.path.abspath(os.path.join(root, rel))
     if not dest.startswith(os.path.abspath(root) + os.sep):
         return {"error": "path escapes project resource root"}

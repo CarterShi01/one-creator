@@ -38,6 +38,15 @@ try:
 except Exception:  # noqa: BLE001 — registry optional; dir→slug falls back to marker/remote/basename
     _registry = None
 
+_BOARD_EXISTS = None
+_KNOWN_BOARDS = None
+
+
+def register_board_ports(*, exists=None, known=None):
+    global _BOARD_EXISTS, _KNOWN_BOARDS
+    _BOARD_EXISTS = exists
+    _KNOWN_BOARDS = known
+
 
 def _registry_slug(path):
     """注册表反查(中心化权威):某 local_workdir == path 的项目 → slug,否则 None。
@@ -176,21 +185,25 @@ async def _roots_slug(ctx):
 
 
 def _board_exists(slug):
-    """Best-effort existence check via kanban_tools (lazy import so this module stays
-    dependency-light and offline-testable). Returns True/False, or None when it can't
-    check (no hermes_cli) — in which case the caller must NOT guard."""
+    """Best-effort existence check supplied by app/wiring.
+
+    Returns True/False, or None when the runtime can't check (no hermes_cli) — in
+    which case the caller must NOT guard.
+    """
+    if _BOARD_EXISTS is None:
+        return None
     try:
-        import kanban_tools as K
-        return K.board_known(slug)
-    except Exception:
+        return _BOARD_EXISTS(slug)
+    except Exception:  # noqa: BLE001
         return None
 
 
 def _known_boards():
+    if _KNOWN_BOARDS is None:
+        return []
     try:
-        import kanban_tools as K
-        return K.known_boards()
-    except Exception:
+        return _KNOWN_BOARDS()
+    except Exception:  # noqa: BLE001
         return []
 
 

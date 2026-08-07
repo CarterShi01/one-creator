@@ -22,7 +22,7 @@ import _paths  # noqa: F401,E402 — brain-mcp 全子目录入 path
 import _repo  # noqa: E402
 import egress as W  # noqa: E402
 from adapters import focus as A_focus
-from adapters import cron as A_cron
+from adapters import cron_adapter as A_cron
 from adapters import health as A_health
 from adapters import infra as A_infra
 from adapters import kanban as A_kanban

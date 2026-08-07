@@ -138,7 +138,7 @@ check("snapshot 接入六列看板源", 'sources["boards_detail"]' in snap
 check("snapshot 接入 cron 源", 'sources["cron"]' in snap
       and "if cron_jobs is not None:" in snap)
 
-cr = _read("cron.py")
+cr = _read("cron_adapter.py")
 check("cron 适配器只读(不含任何写动作)",
       not re.search(r"\b(create|delete|update|write|save|run_job|trigger)\s*\(", cr),
       "cron 写 = 改无人在环的定时指令(ADR 0082 §4 不可控面)")

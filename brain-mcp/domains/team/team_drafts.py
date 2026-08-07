@@ -4,7 +4,7 @@
 This is the thin review queue between producers (`/learn`, reflux, team-builder,
 cockpit) and the team as-code truth source. Producers create drafts; approval
 reuses the existing deterministic writers (`learn-skill.py`, `promote-learned.py`,
-`declare_api.team_upsert`) instead of editing YAML directly here.
+the declaration writer supplied by app/wiring instead of editing YAML directly here.
 """
 from __future__ import annotations
 
@@ -39,6 +39,14 @@ for p in (TEAM, os.path.join(TEAM, "materialize", "state")):
 from materialize import api  # noqa: E402
 
 oc_paths = api.paths
+
+_TEAM_UPSERT = None
+
+
+def register_team_upsert(fn):
+    global _TEAM_UPSERT
+    _TEAM_UPSERT = fn
+
 
 _ID_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._:-]{0,160}[a-z0-9])?$")
 _NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
@@ -339,9 +347,10 @@ def _apply_skill(draft: dict[str, Any]) -> dict[str, Any]:
 
 
 def _apply_team_entry(draft: dict[str, Any]) -> dict[str, Any]:
-    import declare_api
-    return declare_api.team_upsert(draft["target_scope"], draft["name"], draft["body"],
-                                   intent_id=f"team-draft:{draft['draft_id']}")
+    if _TEAM_UPSERT is None:
+        return {"error": "team declaration writer 未注入"}
+    return _TEAM_UPSERT(draft["target_scope"], draft["name"], draft["body"],
+                        intent_id=f"team-draft:{draft['draft_id']}")
 
 
 def _run_promote_legacy(role: str, skill: str) -> dict[str, Any]:
@@ -365,4 +374,3 @@ def _regen_portal() -> None:
         api.render_portal()
     except Exception:  # noqa: BLE001
         pass
-

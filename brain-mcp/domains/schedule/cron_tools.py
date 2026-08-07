@@ -4,9 +4,9 @@
 OC 与 webui 是两个**平级消费者**,互不依赖 —— 座舱不经 webui,直接经反腐层
 (`hermes_native`,ADR 0033)进程内调用同一个模块。
 
-## 与 `projection/adapters/cron.py` 的分工(别弄混)
+## 与 `app/adapters/cron_adapter.py` 的分工(别弄混)
 
-| | `projection/adapters/cron.py` | 本模块 |
+| | `app/adapters/cron_adapter.py` | 本模块 |
 |---|---|---|
 | 方向 | 只读 | 读 + 写 |
 | 出口 | 进快照(常驻、给所有 cockpit 消费者) | 按需(点开某个 job 才调) |

@@ -43,12 +43,38 @@ def module_index(*parts):
     return out
 
 
+def module_paths(*parts):
+    """目录下的模块名 → 相对 brain-mcp 的路径列表。"""
+    out = {}
+    root = os.path.join(BRAIN, *parts)
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        for f in filenames:
+            if f.endswith(".py"):
+                out.setdefault(f[:-3], []).append(os.path.relpath(os.path.join(dirpath, f), BRAIN))
+    return out
+
+
+def layer_of_path(path):
+    parts = path.split(os.sep)
+    if parts[0] == "domains":
+        return "domains/%s" % parts[1]
+    return parts[0]
+
+
 # ── 已知违规:每条写明它归哪个阶段修 ──────────────────────────────────────
 KNOWN_VIOLATIONS = {}
 
 domain_of = module_index("domains")
 domains = sorted(set(domain_of.values()))
 check("扫到了域(domains/ 建起来了)", len(domains) >= 10, domains)
+all_modules = {}
+for top in ("domains", "app", "kernel", "usecases", "offline"):
+    if os.path.isdir(os.path.join(BRAIN, top)):
+        for name, paths in module_paths(top).items():
+            all_modules.setdefault(name, []).extend(paths)
+module_layers = {name: sorted({layer_of_path(path) for path in paths})
+                 for name, paths in all_modules.items()}
 
 # ── 不变量 1:kernel 不 import domains / usecases ────────────────────────
 kernel_mods = set(module_index("kernel"))
@@ -75,6 +101,46 @@ for path in py_files("domains"):
                 violations_2.append(key)
 check("★ 不变量 2:域之间不互相 import(跨域只经 ref)",
       not sorted(set(violations_2)), sorted(set(violations_2)))
+
+# ── 不变量 2b:domains 不反向依赖 app/usecases ──────────────────────────
+violations_2b = []
+for path in py_files("domains"):
+    mine = os.path.relpath(path, BRAIN)
+    for name in imported_names(path):
+        layers = module_layers.get(name.split(".")[0]) or []
+        if "app" in layers or "usecases" in layers:
+            violations_2b.append("%s->%s" % (mine, name))
+check("★ 不变量 2b:domains 不 import app/usecases(只暴露域能力)",
+      not sorted(set(violations_2b)), sorted(set(violations_2b)))
+
+# ── 不变量 2c:usecases 不依赖 app 组装层 ───────────────────────────────
+violations_2c = []
+if os.path.isdir(os.path.join(BRAIN, "usecases")):
+    for path in py_files("usecases"):
+        mine = os.path.relpath(path, BRAIN)
+        for name in imported_names(path):
+            layers = module_layers.get(name.split(".")[0]) or []
+            if "app" in layers:
+                violations_2c.append("%s->%s" % (mine, name))
+check("★ 不变量 2c:usecases 不 import app(写编排不碰组装层)",
+      not sorted(set(violations_2c)), sorted(set(violations_2c)))
+
+# ── 不变量 2d:扁平导入下模块名全局唯一 ────────────────────────────────
+duplicates = {name: paths for name, paths in all_modules.items()
+              if name != "__init__" and len(paths) > 1}
+check("★ 不变量 2d:生产模块文件名全局唯一(_paths 扁平导入不遮蔽)",
+      not duplicates, duplicates)
+
+# ── 不变量 2e:usecase 不调 domain service 私有面 ──────────────────────
+private_calls = []
+if os.path.isdir(os.path.join(BRAIN, "usecases")):
+    private_call = re.compile(r"\bservice\._[A-Za-z]\w*\(")
+    for path in py_files("usecases"):
+        text = open(path, encoding="utf-8", errors="replace").read()
+        if private_call.search(text):
+            private_calls.append(os.path.relpath(path, BRAIN))
+check("★ 不变量 2e:usecases 不调用 domain service 私有方法",
+      not private_calls, private_calls)
 
 # ── 不变量 3:每个域要么有 _store 要么有 _adapter ────────────────────────
 # ⚠️ 存量文件不改名(见设计章 §3 命名纪律),所以这条按**语义**判:

@@ -47,7 +47,7 @@ def cron_jobs():
 
     ⚠️ 本函数返回的模块**带写能力**(`create_job`/`update_job`/`remove_job`/…)。
     分工是刻意的,别弄混:
-      · `projection/adapters/cron.py` —— 只读投影,进快照,**永不调写函数**(selftest 守着);
+      · `app/adapters/cron_adapter.py` —— 只读投影,进快照,**永不调写函数**(selftest 守着);
       · `native/cron/cron_tools.py`   —— 座舱的读写面,经 `CRON_INTENTS` 闸门,founder 座舱专属。
     正文(prompt/script)**永不进快照**(`gate/egress.py::cron_job` 只出 `has_prompt`/`has_script`),
     只在按需详情里出 —— 与 ADR 0083 的 `kanban_card` 同一条「正文唯一出口」纪律。

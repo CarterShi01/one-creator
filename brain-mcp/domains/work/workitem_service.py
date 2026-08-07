@@ -10,6 +10,7 @@ import uuid
 import yaml
 
 import _repo
+import workitem_operations as OPS
 from workitem_errors import WorkItemConflict, WorkItemError, WorkItemValidationError
 from workitem_store import WorkItemStore
 
@@ -601,8 +602,7 @@ class WorkItemService:
         `reason` **必填** —— 覆写留痕的全部价值就在于三个月后看得懂;
         它落进 root 卡的 result,并留一条 Records 回执。
         """
-        import abandon_work
-        return abandon_work.run_abandon_plan(self, workitem_ref, reason, actor)
+        return OPS.abandon_plan(self, workitem_ref, reason, actor)
 
     @staticmethod
     def _card_parts(manifest):
@@ -693,8 +693,7 @@ class WorkItemService:
             raise
 
     def create_with_root(self, draft, created_by_ref="principal://founder", request_id=None):
-        import open_work
-        return open_work.run(self, draft, created_by_ref, request_id)
+        return OPS.open_with_root(self, draft, created_by_ref, request_id)
 
     def _ensure_context_unit(self, manifest, created_by_ref):
         """建 Context 单元的目录骨架。**中心化之后这是脑的活。**
@@ -863,8 +862,7 @@ class WorkItemService:
         派生、不存储:真相在各工作面文档自己的 `harvest` frontmatter 里(P1 已把它的
         去向变成闭集,此前只查数组存在、词表形同虚设)。本方法只是把它们收拢分组。
         """
-        import harvest_work
-        return harvest_work.run(self, manifest)
+        return OPS.harvest_summary(self, manifest)
 
     @staticmethod
     def _frontmatter(path):
@@ -895,8 +893,7 @@ class WorkItemService:
                 "concerns": self.concern_table(manifest)}
 
     def cancel(self, workitem_ref, expected_revision, actor="workitem-runtime"):
-        import abandon_work
-        return abandon_work.run_cancel(self, workitem_ref, expected_revision, actor)
+        return OPS.cancel(self, workitem_ref, expected_revision, actor)
 
     def _load_artifact_index(self, artifact_index_ref):
         """读 Artifact Index。**两种形态**:`work://`(中心 Memory 空间,现行)与
@@ -939,5 +936,4 @@ class WorkItemService:
 
     def accept(self, workitem_ref, artifact_index_ref, expected_revision,
                actor="workitem-runtime"):
-        import accept_work
-        return accept_work.run(self, workitem_ref, artifact_index_ref, expected_revision, actor)
+        return OPS.accept(self, workitem_ref, artifact_index_ref, expected_revision, actor)

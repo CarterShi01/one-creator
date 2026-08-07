@@ -78,7 +78,7 @@ def register(mcp, *, io, persona=None, tools=None):
     #
     # 没有 `cron_list`:列表在快照里(`snapshot["cron"]`)。本面只补快照故意不出的东西。
     #
-    # ⚠️ 也**不要**在本文件里写 `import cron` 想拿 `projection/adapters/cron.py` ——
+    # ⚠️ 也**不要**在本文件里写 `import cron` 想拿 `app/adapters/cron_adapter.py` ——
     # `hermes_native` 会把 Hermes 的源码目录插到 `sys.path[0]`,那之后 `import cron`
     # 解析到的是 **Hermes 的 cron 包**,不是那个适配器。同名不同物,而且只在运行期才炸。
 

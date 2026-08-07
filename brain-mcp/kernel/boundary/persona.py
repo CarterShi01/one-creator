@@ -315,7 +315,7 @@ BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 # ── 定时任务面(cron)——「系统在我不看的时候自己在干什么」──────────────────────
 #
 # 真相源在 hermes-agent 的 `cron.jobs`,与 webui 平级消费。此前 OC 只有只读投影
-# (`projection/adapters/cron.py` → 快照),要改 job 得回 tailnet 内的 Hermes WebUI;
+# (`app/adapters/cron_adapter.py` → 快照),要改 job 得回 tailnet 内的 Hermes WebUI;
 # 这一面把读写都收进座舱。
 #
 # ⚠️ **风险要写明,别让后人以为这里天然安全。** ADR 0082 §4 把 cron 判为
@@ -337,7 +337,7 @@ BOT_PRIMITIVES = frozenset({"memory_write"}) | BOARD_INTENTS
 #   自动化比看得见的危险。按需读正文的先例是 `kanban_card`(ADR 0083 §1):
 #   **正文不进常驻快照、只走按需端点**,两者同一条纪律。写面(6 件)原样封死。
 # **没有 `cron_list`**,是刻意的:job 列表已经在快照里(`snapshot["cron"]`,
-# 经 `projection/adapters/cron.py` + `egress.cron_jobs`)。再开一个列表工具 = 同一份数据
+# 经 `app/adapters/cron_adapter.py` + `egress.cron_jobs`)。再开一个列表工具 = 同一份数据
 # 两个出口,迟早显示不一致。本面只补快照**故意不出**的那些:正文、运行历史、写动作。
 CRON_READ = frozenset({"cron_get", "cron_runs", "cron_run_output", "cron_status"})
 CRON_WRITE = frozenset({"cron_create", "cron_update", "cron_delete",
