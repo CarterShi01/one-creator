@@ -1,0 +1,888 @@
+{
+  "capability_catalog": {
+    "command_bundles": [
+      {
+        "domain": "context",
+        "name": "brain"
+      },
+      {
+        "domain": "goal",
+        "name": "ocgoal"
+      },
+      {
+        "domain": "infra",
+        "name": "brain"
+      },
+      {
+        "domain": "project",
+        "name": "project"
+      },
+      {
+        "domain": "team",
+        "name": "team"
+      },
+      {
+        "domain": "workitem",
+        "name": "work"
+      }
+    ],
+    "manager_profiles": [
+      {
+        "domain": "context",
+        "profile": "context-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ]
+      },
+      {
+        "domain": "goal",
+        "profile": "goal-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ]
+      },
+      {
+        "domain": "infra",
+        "profile": "infra-manager",
+        "skills": [
+          "infra-ops-lifecycle"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "manage",
+          "validate",
+          "doctor"
+        ]
+      },
+      {
+        "domain": "project",
+        "profile": "project-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ]
+      },
+      {
+        "domain": "team",
+        "profile": "team-builder",
+        "skills": [
+          "team-ops-lifecycle"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ]
+      },
+      {
+        "domain": "workitem",
+        "profile": "work-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "intake",
+          "inspect",
+          "accept",
+          "abandon"
+        ]
+      }
+    ],
+    "mutations": [
+      {
+        "approval": "explicit-human-confirmation",
+        "domain": "goal",
+        "implemented_by": "brain-mcp/usecases/declare.py",
+        "kind": "upsert",
+        "name": "area_upsert",
+        "validate_after": [
+          "python3 goal/goal-ops/validate_goals.py"
+        ],
+        "writes": [
+          "goal/core/areas.yaml"
+        ]
+      },
+      {
+        "approval": "explicit-human-confirmation",
+        "domain": "goal",
+        "implemented_by": "brain-mcp/usecases/declare.py",
+        "kind": "upsert",
+        "name": "goal_upsert",
+        "validate_after": [
+          "python3 goal/goal-ops/validate_goals.py"
+        ],
+        "writes": [
+          "goal/core/goals.yaml"
+        ]
+      },
+      {
+        "approval": "founder-explicit-management-mode",
+        "domain": "infra",
+        "implemented_by": "brain-mcp/domains/team/profile_ask.py",
+        "kind": "manage",
+        "name": "infra_manage",
+        "validate_after": [
+          "python3 infra/infra-ops/validate.py"
+        ],
+        "writes": [
+          "infra/core"
+        ]
+      },
+      {
+        "approval": "explicit-human-confirmation",
+        "domain": "project",
+        "implemented_by": "brain-mcp/usecases/declare.py",
+        "kind": "upsert",
+        "name": "project_upsert",
+        "validate_after": [
+          "python3 project/materialize/model/validate_projects.py"
+        ],
+        "writes": [
+          "project/core"
+        ]
+      },
+      {
+        "approval": "none",
+        "domain": "team",
+        "implemented_by": "brain-mcp/domains/team/team_draft_api.py",
+        "kind": "propose",
+        "name": "team_draft_create",
+        "validate_after": [
+          "python3 team/materialize/model/validate_roster.py"
+        ],
+        "writes": [
+          "team/.gen"
+        ]
+      },
+      {
+        "approval": "explicit-human-confirmation",
+        "domain": "team",
+        "implemented_by": "brain-mcp/domains/team/team_draft_api.py",
+        "kind": "approve",
+        "name": "team_draft_decide",
+        "validate_after": [
+          "python3 team/materialize/model/validate_roster.py"
+        ],
+        "writes": [
+          "team/core",
+          "team/.gen"
+        ]
+      },
+      {
+        "approval": "explicit-human-confirmation",
+        "domain": "team",
+        "implemented_by": "brain-mcp/usecases/declare.py",
+        "kind": "upsert",
+        "name": "team_upsert",
+        "validate_after": [
+          "python3 team/materialize/model/validate_roster.py"
+        ],
+        "writes": [
+          "team/core/roster.yaml",
+          "team/core/resources.yaml"
+        ]
+      },
+      {
+        "approval": "caller-authorized",
+        "domain": "workitem",
+        "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+        "kind": "converge-existing-plan",
+        "name": "workitem_abandon",
+        "validate_after": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ],
+        "writes": [
+          "$HERMES_HOME/oc.db:workitem",
+          "hermes-kanban"
+        ]
+      },
+      {
+        "approval": "caller-authorized",
+        "domain": "workitem",
+        "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+        "kind": "accept",
+        "name": "workitem_accept",
+        "validate_after": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ],
+        "writes": [
+          "$HERMES_HOME/oc.db:workitem"
+        ]
+      },
+      {
+        "approval": "founder-or-owner",
+        "domain": "workitem",
+        "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+        "kind": "cancel",
+        "name": "workitem_cancel",
+        "validate_after": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ],
+        "writes": [
+          "$HERMES_HOME/oc.db:workitem",
+          "hermes-kanban"
+        ]
+      },
+      {
+        "approval": "caller-authorized",
+        "domain": "workitem",
+        "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+        "kind": "state-machine-create",
+        "name": "workitem_create",
+        "validate_after": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ],
+        "writes": [
+          "$HERMES_HOME/oc.db:workitem"
+        ]
+      },
+      {
+        "approval": "caller-authorized",
+        "domain": "workitem",
+        "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+        "kind": "append-or-ack-ledger",
+        "name": "workitem_ledger",
+        "validate_after": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ],
+        "writes": [
+          "$HERMES_HOME/oc.db:workitem"
+        ]
+      },
+      {
+        "approval": "caller-authorized",
+        "domain": "workitem",
+        "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+        "kind": "state-machine-update",
+        "name": "workitem_update",
+        "validate_after": [
+          "python3 workitem/workitem-ops/validate_workitems.py"
+        ],
+        "writes": [
+          "$HERMES_HOME/oc.db:workitem"
+        ]
+      }
+    ],
+    "resource_templates": [
+      {
+        "domain": "context",
+        "uriTemplate": "artifact://{workitem}/{artifact}"
+      },
+      {
+        "domain": "context",
+        "uriTemplate": "memory://global/{name}"
+      },
+      {
+        "domain": "context",
+        "uriTemplate": "memory://project/{project}"
+      },
+      {
+        "domain": "context",
+        "uriTemplate": "repo://{project}/{path}"
+      },
+      {
+        "domain": "context",
+        "uriTemplate": "runlog://{project}/{entry}"
+      },
+      {
+        "domain": "context",
+        "uriTemplate": "work://{project}/{path}"
+      },
+      {
+        "domain": "goal",
+        "uriTemplate": "area://index"
+      },
+      {
+        "domain": "goal",
+        "uriTemplate": "area://{area}"
+      },
+      {
+        "domain": "goal",
+        "uriTemplate": "goal://focus"
+      },
+      {
+        "domain": "goal",
+        "uriTemplate": "goal://index"
+      },
+      {
+        "domain": "goal",
+        "uriTemplate": "goal://{goal}"
+      },
+      {
+        "domain": "project",
+        "uriTemplate": "project://index"
+      },
+      {
+        "domain": "project",
+        "uriTemplate": "project://{project}"
+      },
+      {
+        "domain": "team",
+        "uriTemplate": "team://resources/{project}/{hand}"
+      },
+      {
+        "domain": "team",
+        "uriTemplate": "team://roster/{role}"
+      },
+      {
+        "domain": "team",
+        "uriTemplate": "team://surface/{project}"
+      },
+      {
+        "domain": "team",
+        "uriTemplate": "team://surface/{project}/{scope}"
+      },
+      {
+        "domain": "workitem",
+        "uriTemplate": "workitem://index"
+      },
+      {
+        "domain": "workitem",
+        "uriTemplate": "workitem://{workitem}"
+      }
+    ],
+    "resource_uris": [
+      {
+        "domain": "context",
+        "uri": "context://index"
+      },
+      {
+        "domain": "team",
+        "uri": "team://roster"
+      }
+    ]
+  },
+  "domains": [
+    {
+      "commands": [
+        "brain"
+      ],
+      "disclosure": {
+        "l0": "domain-summary",
+        "l1": "brain",
+        "l2": [
+          "artifact://{workitem}/{artifact}",
+          "context://index",
+          "memory://global/{name}",
+          "memory://project/{project}",
+          "repo://{project}/{path}",
+          "runlog://{project}/{entry}",
+          "work://{project}/{path}"
+        ],
+        "l3": [
+          "context_read"
+        ]
+      },
+      "domain": "context",
+      "manager": {
+        "profile": "context-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ]
+      },
+      "mutations": [],
+      "refs": [
+        "repo",
+        "work",
+        "memory",
+        "runlog",
+        "artifact",
+        "context"
+      ],
+      "resource_templates": [
+        "artifact://{workitem}/{artifact}",
+        "memory://global/{name}",
+        "memory://project/{project}",
+        "repo://{project}/{path}",
+        "runlog://{project}/{entry}",
+        "work://{project}/{path}"
+      ],
+      "resource_uris": [
+        "context://index"
+      ],
+      "summary": "Ref syntax, context registry, carrier lifecycle and harvest destination protocol.",
+      "title": "Context",
+      "truth": {
+        "kind": "registry",
+        "owner": "context",
+        "paths": [
+          "context/core/context-registry.yaml"
+        ],
+        "public_read_boundary": "context/api.py",
+        "runtime_paths": []
+      }
+    },
+    {
+      "commands": [
+        "ocgoal"
+      ],
+      "disclosure": {
+        "l0": "domain-summary",
+        "l1": "ocgoal",
+        "l2": [
+          "area://index",
+          "area://{area}",
+          "goal://focus",
+          "goal://index",
+          "goal://{goal}"
+        ],
+        "l3": [
+          "area_upsert",
+          "goal_upsert"
+        ]
+      },
+      "domain": "goal",
+      "manager": {
+        "profile": "goal-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "area_upsert",
+          "validate_after": [
+            "python3 goal/goal-ops/validate_goals.py"
+          ],
+          "writes": [
+            "goal/core/areas.yaml"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "goal_upsert",
+          "validate_after": [
+            "python3 goal/goal-ops/validate_goals.py"
+          ],
+          "writes": [
+            "goal/core/goals.yaml"
+          ]
+        }
+      ],
+      "refs": [
+        "area",
+        "goal"
+      ],
+      "resource_templates": [
+        "area://index",
+        "area://{area}",
+        "goal://focus",
+        "goal://index",
+        "goal://{goal}"
+      ],
+      "resource_uris": [],
+      "summary": "Area, goal and current focus declarations for attention governance.",
+      "title": "Goal",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "goal",
+        "paths": [
+          "goal/core/areas.yaml",
+          "goal/core/goals.yaml",
+          "goal/core/focus.yaml"
+        ],
+        "public_read_boundary": "goal/api.py",
+        "runtime_paths": []
+      }
+    },
+    {
+      "commands": [
+        "brain"
+      ],
+      "disclosure": {
+        "l0": "domain-summary",
+        "l1": "brain",
+        "l2": [],
+        "l3": [
+          "profile_ask"
+        ]
+      },
+      "domain": "infra",
+      "manager": {
+        "profile": "infra-manager",
+        "skills": [
+          "infra-ops-lifecycle"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "manage",
+          "validate",
+          "doctor"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "founder-explicit-management-mode",
+          "implemented_by": "brain-mcp/domains/team/profile_ask.py",
+          "kind": "manage",
+          "name": "infra_manage",
+          "validate_after": [
+            "python3 infra/infra-ops/validate.py"
+          ],
+          "writes": [
+            "infra/core"
+          ]
+        }
+      ],
+      "refs": [
+        "infra"
+      ],
+      "resource_templates": [],
+      "resource_uris": [],
+      "summary": "Machine, hand and component declarations plus deterministic operational checks.",
+      "title": "Infra",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "infra",
+        "paths": [
+          "infra/core/machines.yaml",
+          "infra/core/hands.yaml",
+          "infra/core/components.yaml"
+        ],
+        "public_read_boundary": "infra/api.py",
+        "runtime_paths": []
+      }
+    },
+    {
+      "commands": [
+        "project"
+      ],
+      "disclosure": {
+        "l0": "domain-summary",
+        "l1": "project",
+        "l2": [
+          "project://index",
+          "project://{project}"
+        ],
+        "l3": [
+          "project_upsert"
+        ]
+      },
+      "domain": "project",
+      "manager": {
+        "profile": "project-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "project_upsert",
+          "validate_after": [
+            "python3 project/materialize/model/validate_projects.py"
+          ],
+          "writes": [
+            "project/core"
+          ]
+        }
+      ],
+      "refs": [
+        "project"
+      ],
+      "resource_templates": [
+        "project://index",
+        "project://{project}"
+      ],
+      "resource_uris": [],
+      "summary": "Project declarations, area/goal routing, membership and public read projection.",
+      "title": "Project",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "project",
+        "paths": [
+          "project/core/*.yaml"
+        ],
+        "public_read_boundary": "project/materialize/api.py",
+        "runtime_paths": []
+      }
+    },
+    {
+      "commands": [
+        "team"
+      ],
+      "disclosure": {
+        "l0": "domain-summary",
+        "l1": "team",
+        "l2": [
+          "team://resources/{project}/{hand}",
+          "team://roster",
+          "team://roster/{role}",
+          "team://surface/{project}",
+          "team://surface/{project}/{scope}"
+        ],
+        "l3": [
+          "team_draft_create",
+          "team_draft_decide",
+          "team_upsert"
+        ]
+      },
+      "domain": "team",
+      "manager": {
+        "profile": "team-builder",
+        "skills": [
+          "team-ops-lifecycle"
+        ],
+        "status": "implemented",
+        "tasks": [
+          "review",
+          "propose",
+          "mutate",
+          "validate",
+          "materialize"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "none",
+          "implemented_by": "brain-mcp/domains/team/team_draft_api.py",
+          "kind": "propose",
+          "name": "team_draft_create",
+          "validate_after": [
+            "python3 team/materialize/model/validate_roster.py"
+          ],
+          "writes": [
+            "team/.gen"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/domains/team/team_draft_api.py",
+          "kind": "approve",
+          "name": "team_draft_decide",
+          "validate_after": [
+            "python3 team/materialize/model/validate_roster.py"
+          ],
+          "writes": [
+            "team/core",
+            "team/.gen"
+          ]
+        },
+        {
+          "approval": "explicit-human-confirmation",
+          "implemented_by": "brain-mcp/usecases/declare.py",
+          "kind": "upsert",
+          "name": "team_upsert",
+          "validate_after": [
+            "python3 team/materialize/model/validate_roster.py"
+          ],
+          "writes": [
+            "team/core/roster.yaml",
+            "team/core/resources.yaml"
+          ]
+        }
+      ],
+      "refs": [
+        "team"
+      ],
+      "resource_templates": [
+        "team://resources/{project}/{hand}",
+        "team://roster/{role}",
+        "team://surface/{project}",
+        "team://surface/{project}/{scope}"
+      ],
+      "resource_uris": [
+        "team://roster"
+      ],
+      "summary": "Role, profile, hand binding, skill and team capability declarations.",
+      "title": "Team",
+      "truth": {
+        "kind": "declaration-yaml",
+        "owner": "team",
+        "paths": [
+          "team/core/roster.yaml",
+          "team/core/hands.yaml",
+          "team/core/resources.yaml",
+          "team/core/roles/*.md",
+          "team/core/skills/*.md",
+          "team/core/commands/*.md"
+        ],
+        "public_read_boundary": "team/materialize/api.py",
+        "runtime_paths": []
+      }
+    },
+    {
+      "commands": [
+        "work"
+      ],
+      "disclosure": {
+        "l0": "domain-summary",
+        "l1": "work",
+        "l2": [
+          "workitem://index",
+          "workitem://{workitem}"
+        ],
+        "l3": [
+          "workitem_abandon",
+          "workitem_accept",
+          "workitem_cancel",
+          "workitem_create",
+          "workitem_get",
+          "workitem_ledger",
+          "workitem_list",
+          "workitem_update"
+        ]
+      },
+      "domain": "workitem",
+      "manager": {
+        "profile": "work-manager",
+        "skills": [],
+        "status": "planned",
+        "tasks": [
+          "intake",
+          "inspect",
+          "accept",
+          "abandon"
+        ]
+      },
+      "mutations": [
+        {
+          "approval": "caller-authorized",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "converge-existing-plan",
+          "name": "workitem_abandon",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem",
+            "hermes-kanban"
+          ]
+        },
+        {
+          "approval": "caller-authorized",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "accept",
+          "name": "workitem_accept",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "founder-or-owner",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "cancel",
+          "name": "workitem_cancel",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem",
+            "hermes-kanban"
+          ]
+        },
+        {
+          "approval": "caller-authorized",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "state-machine-create",
+          "name": "workitem_create",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "caller-authorized",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "append-or-ack-ledger",
+          "name": "workitem_ledger",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        },
+        {
+          "approval": "caller-authorized",
+          "implemented_by": "brain-mcp/domains/work/workitem_api.py",
+          "kind": "state-machine-update",
+          "name": "workitem_update",
+          "validate_after": [
+            "python3 workitem/workitem-ops/validate_workitems.py"
+          ],
+          "writes": [
+            "$HERMES_HOME/oc.db:workitem"
+          ]
+        }
+      ],
+      "refs": [
+        "workitem"
+      ],
+      "resource_templates": [
+        "workitem://index",
+        "workitem://{workitem}"
+      ],
+      "resource_uris": [],
+      "summary": "Business change state machine, concern ledger and acceptance contract.",
+      "title": "WorkItem",
+      "truth": {
+        "kind": "sqlite-store",
+        "owner": "workitem",
+        "paths": [
+          "workitem/core/workitem.schema.json",
+          "workitem/core/artifact-index.schema.json",
+          "workitem/core/labels.yaml"
+        ],
+        "public_read_boundary": "workitem/api.py",
+        "runtime_paths": [
+          "$HERMES_HOME/oc.db:workitem"
+        ]
+      }
+    }
+  ],
+  "note": "Generated from Domain Manifest files. Do not edit by hand.",
+  "residuals": {
+    "unmanifested_resource_templates": [
+      "board://{project}/mine",
+      "notebook://{path}"
+    ]
+  },
+  "schema_version": 1,
+  "source": "domain.yaml"
+}
