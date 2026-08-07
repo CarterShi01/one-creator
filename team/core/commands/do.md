@@ -57,6 +57,7 @@ argument-hint: "<一句话>"
      先调 `approval_prepare(source="command:/do", confirmation_id=<request_id>, target_refs=[<project_ref>])`,
      再把返回的 `approval_ref`、`approval_choice="once"`、`approval_source="command:/do"`
      传给 `workitem_create`;同一次 `request_id` 重试才复用同一条 approval。
+     `request_id` 就是 WorkItem create 的 UUID 幂等键,不要另造 confirmation id。
    - **紧接着物化共享 Context 单元**(新活必做,一条命令):
 
      ```bash

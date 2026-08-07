@@ -115,7 +115,7 @@ argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号
    再调 `mcp__brain-mcp__workitem_create(request_id=<本次唯一>, …,
    approval_ref=<approval_prepare.approval_ref>, approval_choice="once", approval_source="command:/work")`。
    `request_id` 是幂等键,重试同一次起草必须复用同一个,别每次重新生成;
-   approval 也只在同一次确认重试中复用。
+   approval 也只在同一次确认重试中复用,不要另造 confirmation id。
 3. ⚠️ **`goal_refs` 推不出来时,如实说,别糊弄**:项目还没有 goal → create 会失败。
    **绝不硬编空数组或瞎编一个 goal ref 去骗过校验**(拿不到就是 `null`,不是 `0`)。
    正确做法:告诉我"这个项目还没 goal,先去座舱建 goal_upsert"(声明层写是 cockpit-only,手面没有)。

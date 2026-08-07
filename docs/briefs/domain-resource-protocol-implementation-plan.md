@@ -69,8 +69,11 @@ last_reconciled: "2026-08-08"
 - P5-j 已落地:新增 `approval_prepare` 窄工具,为 command 入口写入 metadata-only approval
   receipt 并返回后续 mutation 要透传的 `approval_ref`/`approval_choice`/`approval_source`;
   手面只拿到这个 helper,不开放通用 `record_append/list`。
-- 下一步是 P5-k:把 command 文档中仍写 `<本次草案幂等 id>` 的地方继续收窄成各命令的确定性
-  `confirmation_id` 生成规则。
+- P5-k 已落地:command 文档中的 `confirmation_id` 规则已明确:
+  声明草案用排序 JSON 参数的 SHA-256 前 12 位,WorkItem create 复用 `request_id`,
+  `/next` 复用 `<wi_id>-r<revision>-<action>`,team draft approve 复用 `draft_id`。
+- 下一步是 P5-l:评估是否要让 `approval_prepare` 接收 draft payload 并由工具端计算 hash,
+  进一步减少手侧实现差异。
 
 ### P1. Manifest 和校验门
 

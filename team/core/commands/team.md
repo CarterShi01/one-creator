@@ -52,6 +52,7 @@ argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资
 若这条命令处理的是 team resource draft 审批并最终落 `team_upsert`,确认后的写调用必须带
 `approval_prepare(source="command:/team", confirmation_id=<draft_id>, target_refs=["team://draft/<draft_id>"])`
 返回的 `approval_ref`、`approval_choice="once"`、`approval_source="command:/team"`。
+`draft_id` 已是 team draft ledger 的稳定 id,不要另造。
 普通 `/team enable|disable` 写的是 squad 开关,不是 `team_upsert`,不伪装这组三个参数。
 
 ## C. `/team enable|disable <资源…>` → 配本地队(开关资源)

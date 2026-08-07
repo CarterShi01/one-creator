@@ -68,10 +68,11 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 
 1. 摊出草案 YAML 形状,列“会写什么 / 不会写什么”。
 2. 等用户明确点头。
-3. 先调 `approval_prepare(source="command:/project", confirmation_id=<本次草案幂等 id>, target_refs=["project://<slug>"])`。
+3. 先调 `approval_prepare(source="command:/project", confirmation_id="project-<slug>-<draft_hash12>", target_refs=["project://<slug>"])`。
 4. 调 `project_upsert(slug=..., description=..., title=..., category=..., division=..., area=..., goals=..., members=..., approval_ref=<approval_prepare.approval_ref>, approval_choice="once", approval_source="command:/project")`。
 5. 回读 `project://{slug}` 或提示运行校验,报告最终声明。
 
+`draft_hash12` = 对将传给 `project_upsert` 的参数 JSON(键排序、去掉空值)取 SHA-256 前 12 位。
 同一次确认重试才复用同一个 `confirmation_id`;用户改过草案就重新准备 approval。
 
 ## D. `/project check`
