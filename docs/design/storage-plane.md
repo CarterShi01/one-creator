@@ -4,7 +4,7 @@ title: "存储面 — 六种介质 · 介质/派生物/备份通道三层 · 有
 status: draft
 summary: "存储形态由四问(谁写·增长有没有界·归谁·谁读)推导,不由技术偏好选;先把介质/派生物/备份通道三层分开,再落六种介质;oc.db 存有界结构、Memory 存无界正文;三条不变量:一处 authority 其余非派生即引用、隔离结构性、authority≠存储形态且没有任何逻辑读备份"
 canon: storage-plane
-adrs: ["0097", "0096", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
+adrs: ["0099", "0097", "0096", "0091", "0086", "0081", "0066", "0062", "0049", "0033", "0021", "0005"]
 last_reconciled: "2026-08-07"
 ---
 
@@ -120,7 +120,7 @@ WorkItem 只持 ref。
 都已经带上归属条件。忘不了,因为没有能忘的地方。
 
 这是把 [`tenancy.md`](tenancy.md) 那句"承重墙是数据面"从**纪律**变成**类型**。今天
-`record` 表没有 `owner` 列而 `workitem`/`session` 有(`brain-mcp/native/store/oc_store.py:55,71,103`),
+`record` 表没有 `owner` 列而 `workitem`/`session` 有(`brain-mcp/kernel/oc_store.py`),
 正是"一张表一张表 ad-hoc 加"的结果。
 
 ### I-3 · authority ≠ 存储形态;且没有任何逻辑读备份
@@ -143,7 +143,7 @@ YAML 降级为**写时导出的备份格式**。
 | 删什么 | 今天在哪 |
 |---|---|
 | `context.locations[]` · `context.shared_at` · `context.shared_revision` · `context.origin_hand_ref` | `workitem/core/workitem.schema.json` |
-| `sharing_required()` · `staleness()` | `brain-mcp/native/workitem/workitem_service.py:93-137` |
+| `sharing_required()` · `staleness()` | `brain-mcp/domains/work/workitem_service.py` |
 | **`oc-work-bus` 整个 git 仓** | [`repo-topology.md`](repo-topology.md) |
 | 跨机陈旧检测 | `context/context-ops/create-workitem-context.py` |
 
@@ -181,7 +181,7 @@ YAML 降级为**写时导出的备份格式**。
 | 字段 | 今天 | 终态 |
 |---|---|---|
 | `project.members` | **5 个项目 0 个写**,`project_upsert` 连参数都没有 | **③ 的可见性判据** |
-| `project.exposure` | 承重塌成"description 能不能出境"(`gate/egress.py:776-782`) | **③ 正文能否出私域** —— 恢复 ADR 0066 原职责 |
+| `project.exposure` | 承重塌成"description 能不能出境"(`kernel/boundary/egress.py`) | **③ 正文能否出私域** —— 恢复 ADR 0066 原职责 |
 | `project.category` | 与 `area` 字面撞名、语义重叠 | **建议废** |
 | `infra hands.capacity.max_active` | 零消费者 | 接基建频道产能 gap,或删 |
 | `infra machines.trust_zone` | 零消费者 | 接 ADR 0082 穿透分级,或删 |

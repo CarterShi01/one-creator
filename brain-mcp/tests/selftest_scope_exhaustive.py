@@ -67,8 +67,21 @@ check(f"清单来自 persona.INTENTS(共 {len(TOOLS)} 个),不是本文件里手
 
 # ── 工具 → 实现文件 ──────────────────────────────────────────────────────────
 _BRAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _src_with_usecases(path):
+    src = open(path, encoding="utf-8", errors="replace").read()
+    for name in re.findall(r"^\s*import\s+([a-zA-Z_]\w*)\s*$", src, re.M):
+        usecase = os.path.join(_BRAIN, "usecases", name + ".py")
+        if os.path.isfile(usecase):
+            src += "\n" + open(usecase, encoding="utf-8", errors="replace").read()
+    return src
+
+
 impl = {}
-for path in glob.glob(os.path.join(_BRAIN, "intent", "**", "*.py"), recursive=True):
+for path in glob.glob(os.path.join(_BRAIN, "**", "*.py"), recursive=True):
+    if os.sep + "tests" + os.sep in path:
+        continue
     src = open(path, encoding="utf-8", errors="replace").read()
     for tool in TOOLS:
         if re.search(rf"async def {re.escape(tool)}\(", src):
@@ -82,7 +95,7 @@ for tool in TOOLS:
     if not files:
         unknown.append(tool)
         continue
-    if not any(GATE.search(open(f, encoding="utf-8", errors="replace").read()) for f in files):
+    if not any(GATE.search(_src_with_usecases(f)) for f in files):
         ungated.append((tool, os.path.relpath(files[0], _BRAIN)))
 
 check("★ **每个非豁免工具都过归属闸** —— 加了新工具忘接闸,这条会当场红",
@@ -95,14 +108,15 @@ check("每条豁免都写了理由,且理由不是空话",
       [k for k, v in EXEMPT.items() if len(v) <= 20])
 
 # ── 闸只有一处实现 ───────────────────────────────────────────────────────────
-scope_src = open(os.path.join(_BRAIN, "intent", "control", "scope.py"),
-                 encoding="utf-8").read()
+scope_path = next((os.path.join(r, "scope.py") for r, _d, fs in os.walk(_BRAIN)
+                   if "scope.py" in fs), "")
+scope_src = open(scope_path, encoding="utf-8").read() if scope_path else ""
 check("闸的实现在 `intent/control/scope.py`,且它自己就调 VIEWER + can_see",
       "VIEWER.resolve" in scope_src and "can_see" in scope_src)
 
 others = []
-for path in glob.glob(os.path.join(_BRAIN, "intent", "**", "*.py"), recursive=True):
-    if path.endswith(os.path.join("control", "scope.py")):
+for path in glob.glob(os.path.join(_BRAIN, "**", "*.py"), recursive=True):
+    if path == scope_path or os.sep + "tests" + os.sep in path:
         continue
     src = open(path, encoding="utf-8", errors="replace").read()
     # 自己拼 board-not-found 而不经 scope.py = 又抄了一份闸

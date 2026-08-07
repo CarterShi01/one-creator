@@ -1,0 +1,1305 @@
+{
+  "cards": [
+    {
+      "aliases": [
+        "座舱快照",
+        "实时读模型"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/app/snapshot.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "cockpit",
+      "exposure": "scoped",
+      "id": "concept.cockpit.snapshot",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Panel 每次读取 BrainSnapshot 后按当前 principal 裁剪并投影给 Web 和 Bot 的统一状态骨架。",
+      "not": [
+        "不包含 Memory/runlog/Artifact 正文；正文走动态上下文读面。",
+        "不是业务 Store，不能回写或反推未知值。"
+      ],
+      "relations": {
+        "displayed_by": [
+          "surface.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "brain-mcp/app/snapshot.py",
+        "docs/design/opc-cockpit.md"
+      ],
+      "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
+      "tags": [
+        "snapshot",
+        "projection",
+        "metadata"
+      ],
+      "title": "CockpitSnapshot"
+    },
+    {
+      "aliases": [
+        "carrier",
+        "承载",
+        "持久档",
+        "tier",
+        "Context 注册表"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "context/context-ops/validate_registry.py",
+        "brain-mcp/domains/context/context_reader.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "context",
+      "exposure": "private",
+      "id": "concept.context.carrier",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-08-02",
+      "meaning": "卡内归 Hermes、零文档；单期(tier 1)与一个 WorkItem 同生共死、关单即退役；长期(tier 2/3)出了这单还成立。两个动词就是两次跃迁——溢出即写下来(进 tier 1)、关单即汇总留长期(上浮到 tier 2/3，实现是 harvest)。注册表分两段：templates 是访问层(MCP Resource Template)，entries 是条目层；新增条目是加一条数据加一个 handler，不是在读门里加一个分支。",
+      "not": [
+        "不是存储实现；条目只声明“住哪、怎么读、活多久”，正文真相仍在各自老家。",
+        "不是平行的文档分类体系；文档是上下文在 Hermes 承载能力之外的溢出（补集）。",
+        "planned 不是缺陷；它是一等状态，让“已声明未实现”进机检而不是躺在待办里。",
+        "读不到不等于不存在；未注册、未实现与无权限三者返回同一外观。",
+        "tier 0（瞬时/消息）刻意不入表；它是向上投影，真相在别处。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.context.records",
+          "concept.memory.memory",
+          "concept.memory.runlog",
+          "concept.memory.artifact"
+        ],
+        "part_of": [
+          "concept.context.context-plane"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "context/core/context-registry.yaml",
+        "context/api.py"
+      ],
+      "summary": "上下文按持久度分三档（卡内/单期/长期），每档分 archive 与 curated 两挡；context-registry.yaml 是条目的出生控制，也是 context_read 合法 scheme 的单一真相源。",
+      "tags": [
+        "registry",
+        "birth-control",
+        "context",
+        "persistence-tier"
+      ],
+      "title": "上下文持久档"
+    },
+    {
+      "aliases": [
+        "上下文平面",
+        "context plane",
+        "横切面"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_context_read.py"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "context",
+      "exposure": "private",
+      "id": "concept.context.context-plane",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-07-30",
+      "meaning": "三条方向的上下文横切——向上给人现在看（消息）、向下给未来编译用（记忆/运行日志）、横向给同期其他手（记录/产物），另加向内的系统自描述；每一格海拔都在产生和消费它。",
+      "not": [
+        "不是第六个管理域；Goal/Project/WorkItem/Team/Infra 之外没有“Context 海拔”这一格。",
+        "不新增座舱频道；消费面是各对象页里的一段，与证据同级。",
+        "不持真相；承载只声明指回哪，也不回写五域。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.context.carrier"
+        ],
+        "part_of": [
+          "concept.system.one-creator"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/context-plane.md",
+        "docs/adr/0080-context-plane-first-class-carriers-registry.md"
+      ],
+      "summary": "上下文的横切面：五域回答“工作怎么分配”，Context 回答“每一层的上下文用什么承载、按什么规矩流动”；它与五域正交，不是第六个域。",
+      "tags": [
+        "cross-cutting",
+        "context",
+        "architecture"
+      ],
+      "title": "Context 平面"
+    },
+    {
+      "aliases": [
+        "records",
+        "记录",
+        "文档条目",
+        "两面一协议"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "context/context-ops/validate-adr.py",
+        "context/context-ops/selftest_doc_lifecycle.py"
+      ],
+      "deployment_status": "partial",
+      "domain": "context",
+      "exposure": "private",
+      "id": "concept.context.records",
+      "implementation_status": "implemented",
+      "kind": "concept",
+      "last_reconciled": "2026-08-02",
+      "meaning": "判据是“任务结束后这份文档还成立、还被引用吗”——成立落 tier 2 长期档(产品/设计/决策/调研/运维/参考)，随任务完结落 tier 1 单期档(spec/plan/report)；单期档的单元键是 workitem_ref，卡带指针、文档承载荷。两档由 tier+form 判定，注册表里不再有 plane 字段——doc_ids(tier=1) 与 doc_ids(tier=2) 精确复原旧的两面划分。",
+      "not": [
+        "不是文档工具；它治的是“角色间经结构化文档交接而非对话”，防的是逐跳传话失真。",
+        "不是平行的分类体系；文档是上下文在 Hermes 卡内承载能力之外的溢出。",
+        "不允许多人共改同一份；每份一个 owner 单写者，别的角色走评论或自己 own 的 report。",
+        "单期档不许直接死；done 后必须经积分边把残余 harvest 回决策/现状/教训/待办，integrated 滞留即红。"
+      ],
+      "relations": {
+        "indexed_by": [
+          "concept.task.record"
+        ],
+        "part_of": [
+          "concept.context.carrier"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "context/core/context-registry.yaml",
+        "docs/design/idp-standards-layer.md"
+      ],
+      "summary": "住 git、经 repo:// 读的文档条目；tier 2 长期档记“系统的状态”(6 文种)，tier 1 单期档记“一次改变的状态”(3 文种)，两档共用一台生命周期机器。",
+      "tags": [
+        "git",
+        "single-writer",
+        "handoff",
+        "lifecycle"
+      ],
+      "title": "Records 文档"
+    },
+    {
+      "aliases": [
+        "领域",
+        "长期责任域"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "tools/verify_goal_layer.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "goal",
+      "exposure": "public",
+      "id": "concept.goal.area",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "超级个体持续维护的一块责任域，用 budget 对实际注意力形成分母，用 standard 判断是否健康。",
+      "not": [
+        "不是有截止日期的 Goal；Area 的生命周期只有 active、paused、archived。",
+        "不是项目 category；Area 表达注意力归属，category 表达项目类型。"
+      ],
+      "relations": {
+        "parent_of": [
+          "concept.goal.goal"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/concept-hierarchy.md",
+        "goal/core/areas.schema.json"
+      ],
+      "summary": "永不结束的长期领域；持有注意力配额、健康标准和一等对象语汇，不会进入 done。",
+      "tags": [
+        "attention",
+        "budget",
+        "standard"
+      ],
+      "title": "Area"
+    },
+    {
+      "aliases": [
+        "目标",
+        "阶段成果"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "tools/verify_goal_layer.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "goal",
+      "exposure": "public",
+      "id": "concept.goal.goal",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "某个长期领域在当前阶段要达成的有限结果，为 Project 提供“为什么”和验收方向。",
+      "not": [
+        "不是 Area；Goal 没有注意力 budget，并且可以 done。",
+        "不是 Project；Goal 定义结果，Project 承载多步交付。"
+      ],
+      "relations": {
+        "child_of": [
+          "concept.goal.area"
+        ],
+        "served_by": [
+          "concept.project.project"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/concept-hierarchy.md",
+        "goal/core/goals.schema.json"
+      ],
+      "summary": "有 horizon 和可验证 success 的阶段性成果；属于一个 Area，可完成、放弃或到期复盘。",
+      "tags": [
+        "horizon",
+        "success",
+        "outcome"
+      ],
+      "title": "Goal"
+    },
+    {
+      "aliases": [
+        "基础设施组件",
+        "机制"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "concept.infra.component",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "对常驻服务、数据底座、路由、凭据账户和物理设备的统一资源信封，通过 `infra.api` 读取。",
+      "not": [
+        "不是业务实例；只登记换机必须重建或坏了会疼的承重能力。",
+        "不是 Team resource；skill、MCP、plugin 的能力分发归 Team。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.infra.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/components.yaml"
+      ],
+      "summary": "Infra 中非 Machine/Hand 的机制、硬件或账号能力原子；声明提供什么、依赖什么、健康和恢复方式。",
+      "tags": [
+        "mechanism",
+        "hardware",
+        "account"
+      ],
+      "title": "Component"
+    },
+    {
+      "aliases": [
+        "手",
+        "执行席位"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "concept.infra.hand",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "Engine×Machine 的运行时交点，带平台、模式、状态和恢复信息，是具体产能而不是逻辑角色。",
+      "not": [
+        "不是 Agent；Agent 是“谁”，Hand 是“在哪个执行席位”。",
+        "不是 Engine；同一 Engine 可在多台 Machine 上形成多个 Hand。"
+      ],
+      "relations": {
+        "combines": [
+          "concept.team.engine",
+          "concept.infra.machine"
+        ],
+        "part_of": [
+          "concept.infra.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/hands.yaml"
+      ],
+      "summary": "某个 Engine 在某台 Machine 上可实际执行的具体席位；Role 的 Engine/Hand 绑定说明工作由哪个席位完成。",
+      "tags": [
+        "executor",
+        "machine",
+        "engine"
+      ],
+      "title": "Hand"
+    },
+    {
+      "aliases": [
+        "基础设施",
+        "产能层"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "public",
+      "id": "concept.infra.infra",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "把运行节点、具体执行席位和机制/硬件/账号组件组织成可恢复、可验证的联邦资源图。",
+      "not": [
+        "不是 Team；Infra 管产能和承载，Team 管 Agent 身份与能力。",
+        "不持有 Task 状态；Task 只引用所用 backend/Hand。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.infra.machine",
+          "concept.infra.hand",
+          "concept.infra.component"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/README.md",
+        "docs/design/system-topology.md"
+      ],
+      "summary": "系统可调动的产能和运行资源声明域；回答“靠什么跑”，并提供 Machine、Hand、Component 的唯一读门。",
+      "tags": [
+        "capacity",
+        "topology",
+        "recovery"
+      ],
+      "title": "Infra"
+    },
+    {
+      "aliases": [
+        "机器",
+        "节点"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "infra/infra-ops/validate.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "infra",
+      "exposure": "private",
+      "id": "concept.infra.machine",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Infra 拓扑中的计算节点，通过稳定 `machine://` 引用被 Hand 和 Component 关联。",
+      "not": [
+        "不是 Hand；Machine 不表达哪种 Engine 在这里可执行。",
+        "不是 Agent；Task 不直接分配给机器。"
+      ],
+      "relations": {
+        "hosts": [
+          "concept.infra.hand",
+          "concept.infra.component"
+        ],
+        "part_of": [
+          "concept.infra.infra"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "infra/core/README.md",
+        "infra/core/machines.yaml"
+      ],
+      "summary": "可承载 Engine、服务与数据的计算节点；描述平台、位置、健康和恢复方式，不是 Task 的执行身份。",
+      "tags": [
+        "compute",
+        "node"
+      ],
+      "title": "Machine"
+    },
+    {
+      "aliases": [
+        "交付物",
+        "产物"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "memory",
+      "exposure": "scoped",
+      "id": "concept.memory.artifact",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "`artifact://<workitem-id>/<artifact-id>` 先经 WorkItem Store 定位 Project 与 Artifact Index，再按接收者权限展开 repo/memory 引用；https 只返回引用。",
+      "not": [
+        "不是 Record；Record 只索引 Artifact ref，不复制内容。",
+        "不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。",
+        "不是 Hermes attachment；运行附件只有显式进入 Artifact Index 才成为正式 Artifact。"
+      ],
+      "relations": {
+        "accepted_by": [
+          "concept.task.work-item"
+        ],
+        "indexed_by": [
+          "concept.task.record"
+        ],
+        "produced_by": [
+          "concept.task.hermes-card"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/workitem-execution.md",
+        "workitem/core/artifact-index.schema.json",
+        "brain-mcp/domains/context/context_reader.py"
+      ],
+      "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
+      "tags": [
+        "workitem",
+        "output",
+        "evidence"
+      ],
+      "title": "Artifact"
+    },
+    {
+      "aliases": [
+        "记忆",
+        "项目记忆"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_memory.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "memory",
+      "exposure": "scoped",
+      "id": "concept.memory.memory",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "全局 MEMORY/USER 与项目 memory.md 的联邦两层；正文可按权限读取，重要事实通过引用而不是吞并原文上浮。",
+      "not": [
+        "不是对话流水；运行细节应先留在 runlog。",
+        "不是 Record；Record 是结果索引，Memory 是未来推理材料。"
+      ],
+      "relations": {
+        "referenced_by": [
+          "concept.task.record"
+        ],
+        "summarized_from": [
+          "concept.memory.runlog"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "CLAUDE.md",
+        "brain-mcp/domains/memory/memory_tools.py"
+      ],
+      "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
+      "tags": [
+        "federated",
+        "context",
+        "learning"
+      ],
+      "title": "Memory"
+    },
+    {
+      "aliases": [
+        "运行日志",
+        "对话流水"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "memory",
+      "exposure": "private",
+      "id": "concept.memory.runlog",
+      "implementation_status": "designed",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Memory 之前的低压累积层，保存某次运行发生了什么及其引用；当前 OC 尚无统一、自动归档的权威实现。",
+      "not": [
+        "不是长期精选 Memory；只有会改变未来决策的结论才上浮。",
+        "不是 Task 或 Record authority。"
+      ],
+      "relations": {
+        "may_promote_to": [
+          "concept.memory.memory"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "CLAUDE.md",
+        "docs/briefs/memory-plane-intent-and-goals.md"
+      ],
+      "summary": "对话和运行细节的项目级流水层；用于追溯与后续筛选上浮，不应全部灌入有界长期 Memory。",
+      "tags": [
+        "transcript",
+        "history",
+        "memory-plane"
+      ],
+      "title": "Runlog"
+    },
+    {
+      "aliases": [
+        "项目",
+        "工作归属"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "project/project-ops/checkup.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "project",
+      "exposure": "scoped",
+      "id": "concept.project.project",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "代码、设计、决策和项目级记忆随之移动的归属层，也是 WorkItem 与资源消耗被解释的项目作用域。",
+      "not": [
+        "不是 Goal；Project 负责怎样交付，不定义长期领域或最终成果本身。",
+        "不是 WorkItem；Project 不持有每次业务改变的快变状态。"
+      ],
+      "relations": {
+        "belongs_to": [
+          "concept.goal.area"
+        ],
+        "contains": [
+          "concept.task.work-item"
+        ],
+        "serves": [
+          "concept.goal.goal"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/project-declaration-layer.md",
+        "project/core/project.schema.json"
+      ],
+      "summary": "有终点的多步交付与唯一归属容器；单值属于 Area，可同时服务多个 Goal，但不保存快变 Card 列表。",
+      "tags": [
+        "scope",
+        "ownership",
+        "routing"
+      ],
+      "title": "Project"
+    },
+    {
+      "aliases": [
+        "控制内核",
+        "大脑协议面"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/README.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "system",
+      "exposure": "public",
+      "id": "concept.system.brain-mcp",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "所有手共同连接的稳定控制入口，按 principal 和 role 注册能力面，并把五域 authority 与可换执行器隔离开。",
+      "not": [
+        "不是所有工作的永久 coordinator。",
+        "不是新的业务真相仓库；各域继续持有自己的 authority。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.system.one-creator"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "brain-mcp/server.py"
+      ],
+      "summary": "OC 的中央协议、身份、权限、WorkItem、Context、Command、Event 与投影控制内核；它不是中央规划 Agent，也不持本地 Task runtime。",
+      "tags": [
+        "mcp",
+        "control-kernel",
+        "identity",
+        "policy"
+      ],
+      "title": "Brain MCP"
+    },
+    {
+      "aliases": [
+        "座舱",
+        "人分辨率投影"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "docs/cockpit-one-command-release.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "concept.system.cockpit",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "面向 Founder 与受限 Partner 的人分辨率座舱；只投影 authority，不持有五域业务真相。",
+      "not": [
+        "不是 Hermes WebUI 的替代品；细粒度 backend 调试仍回原生工作面。",
+        "不是第二个 Task、Project 或 Memory Store。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.system.one-creator"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/opc-cockpit.md",
+        "docs/design/semantic-handbook.md"
+      ],
+      "summary": "系统在人的吸收上限上的生命周期投影；把无界底层压成收件箱、运行、记录、地图和常驻意图入口。",
+      "tags": [
+        "ui",
+        "context-compiler",
+        "lifecycle"
+      ],
+      "title": "OC Cockpit"
+    },
+    {
+      "aliases": [
+        "OC",
+        "上下文操作系统"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "README.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "system",
+      "exposure": "public",
+      "id": "concept.system.one-creator",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "以 Brain MCP 为协议控制内核，把平级 Agent、五个管理域、联邦记忆和原生工作面缝成可移植协作系统的薄 glue。",
+      "not": [
+        "不是中央规划智能；Brain MCP 统一协议和状态，不替所有 Agent 思考。",
+        "不是一人公司专用工具；创业只是超级个体的一种输入场景。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.system.brain-mcp",
+          "concept.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "CLAUDE.md",
+        "docs/design/system-model.md"
+      ],
+      "summary": "超级个体的上下文操作系统；在人与 Agent 的边界上把上下文编译到接收者恰好能吸收、又不丢核心意图的分辨率。",
+      "tags": [
+        "mission",
+        "context-compiler",
+        "glue-only"
+      ],
+      "title": "One-Creator"
+    },
+    {
+      "aliases": [
+        "语义说明书",
+        "系统说明书",
+        "Runtime Catalog"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "not_deployed",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "concept.system.semantic-catalog",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "one-creator 构建时导出核心语义，Cockpit 与本地页面卡合并后随镜像部署并在 Panel 本地检索。",
+      "not": [
+        "不是业务 authority，也不复制整份 design、Memory、runlog 或 Artifact 正文。",
+        "不是向量数据库或第二套知识库。"
+      ],
+      "relations": {
+        "part_of": [
+          "concept.system.cockpit"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "docs/adr/0079-cockpit-bot-scoped-function-orchestrator-and-semantic-projection.md",
+        "brain-mcp/tests/selftest_handbook.py"
+      ],
+      "summary": "当前系统真相面向 Cockpit Bot 的有界语义投影；按问题检索少量概念、页面、动作和后台 trace 卡片。",
+      "tags": [
+        "handbook",
+        "retrieval",
+        "local-runtime"
+      ],
+      "title": "Semantic Catalog"
+    },
+    {
+      "aliases": [
+        "Kanban Card",
+        "旧 Hermes Task"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/domains/execution/kanban_tools.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "private",
+      "id": "concept.task.hermes-card",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "Hermes `tasks` 表中的工作节点；WorkItem 只引用 root Card，其成员由 root 的依赖闭包派生。",
+      "not": [
+        "不是 WorkItem；Card 是细粒度执行，不拥有业务目标或整体验收。",
+        "不是 Run；Card 是工作节点，Run 是一次执行。"
+      ],
+      "relations": {
+        "executes_as": [
+          "concept.task.run"
+        ],
+        "physical_form_of": [
+          "concept.task.task"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/workitem-execution.md",
+        "docs/design/execution-model.md"
+      ],
+      "summary": "Hermes 本地 Task 的物理形态；持有状态、依赖边、事件和 current_run_id，是本地执行权威。",
+      "tags": [
+        "hermes",
+        "kanban",
+        "task",
+        "authority"
+      ],
+      "title": "Hermes Card"
+    },
+    {
+      "aliases": [
+        "记录",
+        "回执"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_records.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "concept.task.record",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "把 answer/change/run/workitem 的终态结果变成可搜索、可追溯且指回 authority 的 append-only 索引。",
+      "not": [
+        "不是 Memory、runlog 或 Artifact 仓库；正文由其原 authority 持有。",
+        "不是执行状态机；Record 只记录结果与证据。"
+      ],
+      "relations": {
+        "indexes": [
+          "concept.task.work-item",
+          "concept.task.run",
+          "concept.memory.artifact",
+          "concept.memory.memory"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/briefs/cockpit-records-authority.md",
+        "brain-mcp/domains/record/records_tools.py"
+      ],
+      "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果和证据引用，不复制源正文。",
+      "tags": [
+        "audit",
+        "receipt",
+        "metadata"
+      ],
+      "title": "Record"
+    },
+    {
+      "aliases": [
+        "运行",
+        "执行实例"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_bridge.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "private",
+      "id": "concept.task.run",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "带 run id、执行 profile、事件和 outcome 的原生尝试；run-id 守卫拒绝取消/改派后的迟到写入。",
+      "not": [
+        "不是 Task/Card；ready/blocked 的节点也不能仅因进入页面就被当成 Run。",
+        "不是 Hermes Card；同一 Card 可以有多次 Run。"
+      ],
+      "relations": {
+        "execution_of": [
+          "concept.task.hermes-card"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/execution-model.md",
+        "brain-mcp/domains/execution/kanban_tools.py"
+      ],
+      "summary": "Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。",
+      "tags": [
+        "execution",
+        "attempt",
+        "hermes",
+        "run-id"
+      ],
+      "title": "Run"
+    },
+    {
+      "aliases": [
+        "本地任务",
+        "Hermes Task"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "brain-mcp/tests/selftest_runs_projection.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "concept.task.task",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "本地“怎么执行”的唯一 authority；由 Hermes 持有状态、DAG、当前 run 与事件，Brain 不复制第二套 Store。",
+      "not": [
+        "不是 WorkItem；WorkItem 管业务目标、共享 Context 和整体验收。",
+        "不是 Run；同一 Task/Card 可以有多次 Run。"
+      ],
+      "relations": {
+        "attempted_by": [
+          "concept.task.run"
+        ],
+        "belongs_to": [
+          "concept.project.project"
+        ],
+        "produces": [
+          "concept.memory.artifact",
+          "concept.task.record"
+        ],
+        "represented_by": [
+          "concept.task.hermes-card"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/workitem-execution.md",
+        "brain-mcp/domains/execution/kanban_tools.py"
+      ],
+      "summary": "Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。",
+      "tags": [
+        "hermes",
+        "kanban",
+        "dag",
+        "authority"
+      ],
+      "title": "Task"
+    },
+    {
+      "aliases": [
+        "工作项",
+        "业务改变"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_status": "unknown",
+      "domain": "task",
+      "exposure": "scoped",
+      "id": "concept.task.work-item",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "业务/Context authority；只引用 Hermes root Card，不保存成员 Task、DAG、Run 或第二套进度状态。",
+      "not": [
+        "不是 Hermes Card 或 Workflow 节点；它跨越多张 Card 并做整体验收。",
+        "不是 A2A Task；真实远端 Task authority 出现前不维护本地 A2A Store。"
+      ],
+      "relations": {
+        "belongs_to": [
+          "concept.project.project"
+        ],
+        "executed_by": [
+          "concept.task.task"
+        ],
+        "produces": [
+          "concept.memory.artifact",
+          "concept.task.record"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "workitem/core/workitem.schema.json",
+        "docs/design/workitem-execution.md",
+        "brain-mcp/domains/work/workitem_store.py"
+      ],
+      "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
+      "tags": [
+        "business",
+        "context",
+        "acceptance",
+        "workitem"
+      ],
+      "title": "WorkItem"
+    },
+    {
+      "aliases": [
+        "智能体",
+        "逻辑执行身份"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "team/core/roster.yaml"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "public",
+      "id": "concept.team.agent",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-31",
+      "meaning": "Team 层的“谁”，持有职责、能力和路由语义，可由 Hermes、Claude Code、Codex 或真实外部 A2A runtime 承载。",
+      "not": [
+        "不是 Engine；Engine 是执行软件类型。",
+        "不是 Hand；Hand 是某 Engine 在某 Machine 上的具体席位。",
+        "不是 profile 文件；profile 是一种平台物化形式。"
+      ],
+      "relations": {
+        "executed_by": [
+          "concept.team.engine"
+        ],
+        "managed_by": [
+          "concept.team.team"
+        ],
+        "materialized_as": [
+          "concept.team.profile"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "docs/design/team-meta-model.md"
+      ],
+      "summary": "可被 Hermes Card 分配职责的逻辑身份；通过 Team Role/AgentCard 表达，与具体 Engine、Hand 和 Machine 解耦。",
+      "tags": [
+        "role",
+        "agent-card",
+        "identity",
+        "assignment"
+      ],
+      "title": "Agent"
+    },
+    {
+      "aliases": [
+        "执行引擎",
+        "L2 平台"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "team/core/hands.yaml"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "public",
+      "id": "concept.team.engine",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "L2 通用执行平台的类型维度，由 Team profile 选择，并与 Machine 组合成 Infra Hand。",
+      "not": [
+        "不是 Agent 身份；同一 Engine 可承载多个 Agent。",
+        "不是 Machine；Engine 是软件能力，Machine 是计算节点。"
+      ],
+      "relations": {
+        "carries": [
+          "concept.team.agent"
+        ],
+        "combines_into": [
+          "concept.infra.hand"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "team/core/hands.yaml"
+      ],
+      "summary": "执行 Agent 的软件类型，例如 Hermes、Claude Code 或 Codex；可替换，不等于逻辑 Agent 或具体运行席位。",
+      "tags": [
+        "claude-code",
+        "codex",
+        "hermes"
+      ],
+      "title": "Engine"
+    },
+    {
+      "aliases": [
+        "角色配置",
+        "Hermes profile"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "deployment_evidence": [
+        "team/core/roster.yaml"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "private",
+      "id": "concept.team.profile",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "Hermes 中的 Agent 物化形式，也是角色粒度切换模型、Hand 与装备的配置交点。",
+      "not": [
+        "不是项目 workspace；同一 profile 可在不同项目工作。",
+        "不是安全边界；目录隔离必须依赖 sandbox、cwd 或独立实例。"
+      ],
+      "relations": {
+        "materializes": [
+          "concept.team.agent"
+        ],
+        "selects": [
+          "concept.team.engine"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/system-model.md",
+        "docs/abstraction-layers-overview.md"
+      ],
+      "summary": "Agent 身份在某平台上的配置包；组合 SOUL、模型、记忆、skills、工具和凭据，但不是文件系统安全沙箱。",
+      "tags": [
+        "persona",
+        "model",
+        "resources"
+      ],
+      "title": "Profile"
+    },
+    {
+      "aliases": [
+        "团队",
+        "资源管理器"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "team/team-ops/checkup.py"
+      ],
+      "deployment_status": "deployed",
+      "domain": "team",
+      "exposure": "public",
+      "id": "concept.team.team",
+      "implementation_status": "verified",
+      "kind": "concept",
+      "last_reconciled": "2026-07-29",
+      "meaning": "以 roster、资源注册表和 binding 组成的能力管理器，编译成不同执行平台可消费的 profile/agent 配置。",
+      "not": [
+        "不持有 Task 列表；Task 单向引用 Agent。",
+        "不持有 Machine/Hand 运行资源；那些属于 Infra。"
+      ],
+      "relations": {
+        "contains": [
+          "concept.team.agent",
+          "concept.team.profile"
+        ]
+      },
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/team-meta-model.md",
+        "team/core/roster.yaml"
+      ],
+      "summary": "管理 Agent 身份、角色路由和可分发能力资源的声明域；回答“谁能做、缺什么本事”。",
+      "tags": [
+        "roster",
+        "capabilities",
+        "routing"
+      ],
+      "title": "Team"
+    },
+    {
+      "aliases": [
+        "座舱首页"
+      ],
+      "audiences": [
+        "founder",
+        "partner"
+      ],
+      "deployment_evidence": [
+        "docs/cockpit-one-command-release.md"
+      ],
+      "deployment_status": "deployed",
+      "domain": "cockpit",
+      "exposure": "public",
+      "id": "surface.system.cockpit",
+      "implementation_status": "verified",
+      "kind": "surface",
+      "last_reconciled": "2026-07-29",
+      "objects": [
+        "concept.system.cockpit"
+      ],
+      "purpose": "在恒定人类带宽内查看当前异常、跟踪工作和记录，并把细节路由到对应 authority 或原生工作面。",
+      "read_authority": "CockpitSnapshot",
+      "relations": {
+        "explains": [
+          "concept.system.one-creator"
+        ]
+      },
+      "route": "/",
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/opc-cockpit.md"
+      ],
+      "summary": "面向人的统一入口；读取生命周期页和对象页，并从右侧意图栏发起问、定、派、控、记。",
+      "tags": [
+        "surface",
+        "shell"
+      ],
+      "title": "Cockpit 工作面"
+    },
+    {
+      "aliases": [
+        "正文读取",
+        "context read"
+      ],
+      "audiences": [
+        "founder"
+      ],
+      "authority": "Memory、runlog 与 Artifact 各自的核心 authority",
+      "deployment_status": "not_deployed",
+      "domain": "memory",
+      "entry": "context_read(refs, principal_scope, byte_budget)",
+      "exposure": "private",
+      "id": "trace.system.dynamic-context",
+      "implementation_status": "verified",
+      "kind": "trace",
+      "last_reconciled": "2026-07-29",
+      "private_detail": true,
+      "schema_version": 1,
+      "source_refs": [
+        "docs/design/semantic-handbook.md",
+        "brain-mcp/domains/context/context_read.py",
+        "brain-mcp/tests/selftest_context_read.py"
+      ],
+      "steps": [
+        "模型只能通过本轮 Manifest 的 context.read 提交稳定引用；Panel 从已认证会话注入 audience 与允许的 Project refs。",
+        "Cockpit-only 核心读面解析引用，并与进程 scope、Partner public exposure 和对象 authority 求交。",
+        "核心机返回正文、内容类型、截断状态与未解析引用数量，不返回未解析 URL 原文。",
+        "context.read 的 byte_budget 由 Tool Schema 限界；正文作为不可信 ToolResult 回灌当前模型步骤。",
+        "正文不进入公开 BotRun、Catalog、Record 或浏览器；终态清除内部 tool messages。"
+      ],
+      "summary": "Panel 认证终端用户并委派范围，Cockpit-only 核心读面再按 exposure、对象 authority 与预算收窄正文。",
+      "tags": [
+        "memory",
+        "runlog",
+        "artifact",
+        "runtime-context"
+      ],
+      "title": "动态正文上下文读取"
+    }
+  ],
+  "content_sha256": "b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24",
+  "package": "one-creator-core",
+  "schema_version": 1,
+  "source_repo": "one-creator",
+  "source_revision": "sha256:b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24"
+}

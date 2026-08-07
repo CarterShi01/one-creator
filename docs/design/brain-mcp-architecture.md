@@ -1,17 +1,17 @@
 ---
 doc: design
 title: "brain-mcp 架构 — 域优先 · 用例编排 · 共享内核 · 组装根"
-status: draft
+status: current
 summary: "brain-mcp 从按机制分层改为按域分解:14 个域各自持有它的不变量与端口(store 或 adapter 二选一),跨域写逻辑上提到 usecases 层(次序与补偿),横切件降为 kernel(永不反向依赖,靠端口注入拿域数据),聚合与注册留在 app;四条结构不变量可机检 + kernel 两条准入纪律防它变成新的 native/"
 canon: brain-mcp-architecture
-adrs: ["0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
+adrs: ["0099", "0098", "0097", "0091", "0081", "0062", "0034", "0033", "0011", "0009"]
 last_reconciled: "2026-08-08"
 ---
 
 # brain-mcp 架构
 
 > **本章 = brain-mcp 模块骨架的单一真相源(终态)。**
-> 落地后**吸收** [`brain-mcp-layout.md`](brain-mcp-layout.md)(那一篇讲的是改造前的八桶)。
+> 本章已吸收并取代改造前的八桶布局说明。
 > authority 边界与工具语义仍见 [`control-plane.md`](control-plane.md);
 > 存储介质见 [`storage-plane.md`](storage-plane.md);迁移路径见
 > [`../briefs/brain-mcp-restructure-spec-and-plan.md`](../briefs/brain-mcp-restructure-spec-and-plan.md)。
@@ -303,7 +303,7 @@ app/
 | 六种存储介质、三条存储不变量 | [`storage-plane.md`](storage-plane.md) |
 | Memory 空间的完整设计 | [`memory-plane.md`](memory-plane.md) |
 | 归属与隔离的判据 | [`tenancy.md`](tenancy.md) |
-| 改造前的八桶(落地后本章吸收它) | [`brain-mcp-layout.md`](brain-mcp-layout.md) |
+| brain-mcp 当前模块骨架 | 本章 |
 | 怎么迁 | [`../briefs/brain-mcp-restructure-spec-and-plan.md`](../briefs/brain-mcp-restructure-spec-and-plan.md) |
 
 ---

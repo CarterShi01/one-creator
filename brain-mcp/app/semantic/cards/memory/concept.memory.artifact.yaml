@@ -1,0 +1,26 @@
+schema_version: 1
+id: concept.memory.artifact
+kind: concept
+title: Artifact
+summary: WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。
+domain: memory
+meaning: "`artifact://<workitem-id>/<artifact-id>` 先经 WorkItem Store 定位 Project 与 Artifact Index，再按接收者权限展开 repo/memory 引用；https 只返回引用。"
+not:
+  - 不是 Record；Record 只索引 Artifact ref，不复制内容。
+  - 不是 Memory；Artifact 是交付结果，是否沉淀为记忆需要另行选择。
+  - 不是 Hermes attachment；运行附件只有显式进入 Artifact Index 才成为正式 Artifact。
+aliases: [交付物, 产物]
+tags: [workitem, output, evidence]
+implementation_status: verified
+deployment_status: unknown
+audiences: [founder, partner]
+exposure: scoped
+source_refs:
+  - docs/design/workitem-execution.md
+  - workitem/core/artifact-index.schema.json
+  - brain-mcp/domains/context/context_reader.py
+relations:
+  produced_by: [concept.task.hermes-card]
+  accepted_by: [concept.task.work-item]
+  indexed_by: [concept.task.record]
+last_reconciled: "2026-07-31"

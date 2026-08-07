@@ -128,7 +128,10 @@ check("★ ② 回答里不含任何「它存在但不给你」的线索",
 import asyncio  # noqa: E402
 
 import principal_ctx as PC  # noqa: E402
+import wiring as WIRING  # noqa: E402
 import work_api as W  # noqa: E402
+
+WIRING.wire()
 
 
 async def _io(fn, *a, **kw):

@@ -16,8 +16,8 @@ name: semantic-handbook-validate
 on:
   pull_request:
     paths: &semantic_paths
-      - "brain-mcp/projection/semantic/**"
-      - "brain-mcp/gate/persona.py"
+      - "brain-mcp/app/semantic/**"
+      - "brain-mcp/**/persona.py"
       - "team/core/commands/**"
       - "docs/design/**"
       - "cockpit/contract/surface.ts"
@@ -37,17 +37,17 @@ jobs:
         with: { python-version: "3.x" }
       - run: pip install pyyaml
       - name: Validate authored Semantic Cards
-        run: python3 brain-mcp/projection/semantic/compiler/validate.py
+        run: python3 brain-mcp/app/semantic/compiler/validate.py
       - name: Generated core package must be in sync
         # ★ 合仓(S1)后 `cockpit/` 与本仓同一个 checkout,故本步骤**现在真的在守**
         #   panel 侧那份运输副本(`cockpit/panel/resources/semantic/core.v1.json`)——
         #   合仓前它只会打 SKIP(副本在兄弟仓、不在这个磁盘上)。
         #   `catalog.py::cockpit_root()` 优先解析 `<repo>/cockpit`,不需要在这里传路径。
-        run: python3 brain-mcp/projection/semantic/compiler/build.py --check
+        run: python3 brain-mcp/app/semantic/compiler/build.py --check
       - name: Public surface inventory must be in sync
         # ⚠️ 它此前**不在任何 workflow 里**,靠人记得刷(brief context-plane §257 白纸黑字
         #    写过「改设计章节要记得刷 inventory」)—— 然后就烂了:brain_tools 磁盘 40 / 实际 66。
         #    合仓后它能在 CI 里找到 cockpit/,所以现在才守得住。
-        run: python3 brain-mcp/projection/semantic/compiler/inventory.py --check
+        run: python3 brain-mcp/app/semantic/compiler/inventory.py --check
       - name: Privacy, size, relation, and determinism selftest
         run: python3 brain-mcp/tests/selftest_handbook.py

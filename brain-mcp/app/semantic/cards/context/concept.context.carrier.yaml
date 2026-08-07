@@ -1,0 +1,33 @@
+schema_version: 1
+id: concept.context.carrier
+kind: concept
+title: 上下文持久档
+summary: 上下文按持久度分三档（卡内/单期/长期），每档分 archive 与 curated 两挡；context-registry.yaml 是条目的出生控制，也是 context_read 合法 scheme 的单一真相源。
+domain: context
+meaning: 卡内归 Hermes、零文档；单期(tier 1)与一个 WorkItem 同生共死、关单即退役；长期(tier 2/3)出了这单还成立。两个动词就是两次跃迁——溢出即写下来(进 tier 1)、关单即汇总留长期(上浮到 tier 2/3，实现是 harvest)。注册表分两段：templates 是访问层(MCP Resource Template)，entries 是条目层；新增条目是加一条数据加一个 handler，不是在读门里加一个分支。
+not:
+  - 不是存储实现；条目只声明“住哪、怎么读、活多久”，正文真相仍在各自老家。
+  - 不是平行的文档分类体系；文档是上下文在 Hermes 承载能力之外的溢出（补集）。
+  - planned 不是缺陷；它是一等状态，让“已声明未实现”进机检而不是躺在待办里。
+  - 读不到不等于不存在；未注册、未实现与无权限三者返回同一外观。
+  - tier 0（瞬时/消息）刻意不入表；它是向上投影，真相在别处。
+aliases: [carrier, 承载, 持久档, tier, Context 注册表]
+tags: [registry, birth-control, context, persistence-tier]
+implementation_status: implemented
+deployment_status: deployed
+audiences: [founder]
+exposure: private
+source_refs:
+  - context/core/context-registry.yaml
+  - context/api.py
+deployment_evidence:
+  - context/context-ops/validate_registry.py
+  - brain-mcp/domains/context/context_reader.py
+relations:
+  part_of: [concept.context.context-plane]
+  contains:
+    - concept.context.records
+    - concept.memory.memory
+    - concept.memory.runlog
+    - concept.memory.artifact
+last_reconciled: "2026-08-02"

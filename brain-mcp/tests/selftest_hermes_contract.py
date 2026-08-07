@@ -122,7 +122,7 @@ check("hermes_native.py 持有唯一的 cron.jobs + cron.scheduler import(恰好
 # P6 binding saga: OC adapter may only reach Hermes through kanban_tools, whose
 # marker create/lookup surface is statically present even on vendor-free CI.
 _kt_path = next((os.path.join(r, "kanban_tools.py") for r, _d, fs in os.walk(BRAIN)
-             if "kanban_tools.py" in fs and "native" in r), "")
+             if "kanban_tools.py" in fs), "")
 _kt = _src(_kt_path)
 check("P6 marker create 经原生 created_by+idempotency_key",
     "created_by=created_by" in _kt and "idempotency_key=idempotency_key" in _kt)

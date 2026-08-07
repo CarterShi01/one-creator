@@ -170,7 +170,7 @@ OC 与 webui 是两个平级消费者。
 
 | 想知道 | 去哪 |
 |---|---|
-| 三个能力面各是什么、谁看到哪些工具 | [`control-plane.md`](control-plane.md) · [`brain-mcp-layout.md`](brain-mcp-layout.md) |
+| 三个能力面各是什么、谁看到哪些工具 | [`control-plane.md`](control-plane.md) · [`brain-mcp-architecture.md`](brain-mcp-architecture.md) |
 | 大脑之家怎么组织、实例/profile/workspace 分别是什么 | [`brain-home.md`](brain-home.md) |
 | 快照怎么投影、panel 怎么裁 | [`cockpit-layout.md`](cockpit-layout.md) · [`opc-cockpit.md`](opc-cockpit.md) |
 | WorkItem 与 Card 的执行语义 | [`workitem-execution.md`](workitem-execution.md) |

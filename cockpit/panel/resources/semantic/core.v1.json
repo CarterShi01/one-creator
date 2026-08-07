@@ -10,7 +10,7 @@
         "partner"
       ],
       "deployment_evidence": [
-        "brain-mcp/projection/snapshot.py"
+        "brain-mcp/app/snapshot.py"
       ],
       "deployment_status": "deployed",
       "domain": "cockpit",
@@ -31,7 +31,7 @@
       },
       "schema_version": 1,
       "source_refs": [
-        "brain-mcp/projection/snapshot.py",
+        "brain-mcp/app/snapshot.py",
         "docs/design/opc-cockpit.md"
       ],
       "summary": "多个私域 authority 经白名单与人分辨率投影后的实时 metadata read-model；null、空数组与零保留不同含义。",
@@ -55,7 +55,7 @@
       ],
       "deployment_evidence": [
         "context/context-ops/validate_registry.py",
-        "brain-mcp/native/context/context_reader.py"
+        "brain-mcp/domains/context/context_reader.py"
       ],
       "deployment_status": "deployed",
       "domain": "context",
@@ -491,7 +491,7 @@
       "source_refs": [
         "docs/design/workitem-execution.md",
         "workitem/core/artifact-index.schema.json",
-        "brain-mcp/native/context/context_reader.py"
+        "brain-mcp/domains/context/context_reader.py"
       ],
       "summary": "WorkItem 正式接受的逻辑交付物；Artifact Index 只保存 refs 与生产/验证元数据，正文留在原 authority。",
       "tags": [
@@ -536,7 +536,7 @@
       "schema_version": 1,
       "source_refs": [
         "CLAUDE.md",
-        "brain-mcp/native/memory/memory_tools.py"
+        "brain-mcp/domains/memory/memory_tools.py"
       ],
       "summary": "为未来上下文编译保留的精选、累积知识；全局层跟人走，项目层随项目作用域隔离。",
       "tags": [
@@ -810,7 +810,7 @@
         "founder"
       ],
       "deployment_evidence": [
-        "brain-mcp/native/kanban/kanban_tools.py"
+        "brain-mcp/domains/execution/kanban_tools.py"
       ],
       "deployment_status": "deployed",
       "domain": "task",
@@ -881,7 +881,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/briefs/cockpit-records-authority.md",
-        "brain-mcp/native/records/records_tools.py"
+        "brain-mcp/domains/record/records_tools.py"
       ],
       "summary": "metadata-only 的持久回执索引；保存发生了什么、谁做、结果和证据引用，不复制源正文。",
       "tags": [
@@ -922,7 +922,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/execution-model.md",
-        "brain-mcp/native/kanban/kanban_tools.py"
+        "brain-mcp/domains/execution/kanban_tools.py"
       ],
       "summary": "Hermes Card 的一次具体执行尝试；由 task_runs/current_run_id 持有并发、结果和终止事实。",
       "tags": [
@@ -975,7 +975,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/workitem-execution.md",
-        "brain-mcp/native/kanban/kanban_tools.py"
+        "brain-mcp/domains/execution/kanban_tools.py"
       ],
       "summary": "Hermes Kanban 内的本地执行单元；物理形态是 Card，依赖关系在 task_links，尝试在 task_runs。",
       "tags": [
@@ -1023,7 +1023,7 @@
       "source_refs": [
         "workitem/core/workitem.schema.json",
         "docs/design/workitem-execution.md",
-        "brain-mcp/native/workitem/workitem_store.py"
+        "brain-mcp/domains/work/workitem_store.py"
       ],
       "summary": "一次完整业务改变及其 Project 级共享 Context、执行约束、正式 Artifact 与整体验收对象。",
       "tags": [
@@ -1277,7 +1277,7 @@
       "schema_version": 1,
       "source_refs": [
         "docs/design/semantic-handbook.md",
-        "brain-mcp/intent/serve/context_read.py",
+        "brain-mcp/domains/context/context_read.py",
         "brain-mcp/tests/selftest_context_read.py"
       ],
       "steps": [
@@ -1297,9 +1297,9 @@
       "title": "动态正文上下文读取"
     }
   ],
-  "content_sha256": "e0aeb47f9336ebc75015a53dc26cbb7884f157b687fcb1c81c7d69683a3e7bce",
+  "content_sha256": "b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24",
   "package": "one-creator-core",
   "schema_version": 1,
   "source_repo": "one-creator",
-  "source_revision": "sha256:e0aeb47f9336ebc75015a53dc26cbb7884f157b687fcb1c81c7d69683a3e7bce"
+  "source_revision": "sha256:b1fcf371c70c87f5a80e261de30e402f579efbb8cbde0c3b3d69c0544363de24"
 }

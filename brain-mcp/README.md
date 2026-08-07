@@ -1,80 +1,49 @@
 # brain-mcp — one-creator 的第一方 MCP 服务层
 
-> 🧭 模块架构/现状见 [`docs/design/brain-mcp-layout.md`](../docs/design/brain-mcp-layout.md);
+> 🧭 模块架构见 [`docs/design/brain-mcp-architecture.md`](../docs/design/brain-mcp-architecture.md);
 > authority 边界与能力面见 [`docs/design/control-plane.md`](../docs/design/control-plane.md)。**本文只讲怎么用。**
-<!-- design-ref: brain-mcp-layout -->
+<!-- design-ref: brain-mcp-architecture -->
 
-> 把大脑(Hermes)的 **Zone-0 数据操作以 MCP 工具暴露给远程 Claude Code 手消费**。
-> 架构真相源 = **ADR 0009/0010(Hermes 为中心)**:Hermes = 嘴+脑+编排环、看板唯一写者;
-> 外部手(CC/Codex)= 人触发的异步 subagent,经 MCP **只读拉卡 + 只 report**,不编排、不抢写。
-> **第一方 glue,不进 `external/`**(那是我们*消费*的第三方)。
+> 把大脑(Hermes)的 **Zone-0 数据操作以 MCP 工具暴露给远程 Claude Code / Codex 手消费**。
+> brain-mcp 是第一方 glue:Hermes 仍是 Card/DAG/Run 的本地执行 authority,OC 只暴露能力面、
+> 做边界校验、持久化业务结构、聚合投影并透传 run-id。
 >
-> ⚠️ 区分:**本目录 = 我们*暴露*的 MCP 服务**;我们*消费*的第三方 MCP(lark/playwright/
+> ⚠️ 区分:**本目录 = 我们暴露的 MCP 服务**;我们消费的第三方 MCP(lark/playwright/
 > windows 远程手)配置在 `hermes-home/config.yaml` 的 `mcp_servers:`,与此无关。
->
-> ℹ️ brain-mcp **不重写 Hermes**:看板逻辑全部 `from hermes_cli import kanban_db`(与 webui/dispatcher
-> 同一模块、同一 SQLite),状态机 / run-id 守卫 / heartbeat 回收 **100% 复用原生**;brain-mcp 只做
-> "把原生数据面暴露成远程 MCP + 透传 run-id + OC 分层语义"。原生唯一的 MCP(`mcp_serve.py`)只暴露
-> 消息桥、不暴露 kanban/memory/team —— 这就是 brain-mcp 必须存在的理由。
 
-## 目录结构(按架构语义组织,名字即架构 — 像 MVC,非 l1/l2/l3 层号)
+## 目录结构
 
-横向 = **手前门 → 意图层 → Hermes 原生** 三层;每层内再按**能力域 / 模式**纵切。
-导入策略 = **`_paths.py` 把所有子目录加进 `sys.path`**(沿用 `team/materialize` 模式):模块文件名不变 →
-`import work_api` 不管搬到哪都解析 → **零 import 重写**。`server.py` + 每个 selftest 先 `import _paths`。
+顶层按**域**组织。导入策略仍是 **`_paths.py` 把所有子目录加进 `sys.path`**:
+存量模块名不变,所以 `import work_api` 不随移动改写。`server.py` 与 selftest 入口先 `import _paths`。
 
 ```
 brain-mcp/
-├── server.py            装配器(按 persona 条件注册各意图模块)
-├── _paths.py            导入引导:把所有子目录加进 sys.path(**包内**扁平导入)
+├── server.py            MCP 装配器:按 principal×role 能力面注册工具
+├── _paths.py            导入引导:把所有子目录加进 sys.path(包内扁平导入)
 ├── _repo.py             伸到 brain-mcp **之外**取东西(infra/ · team/ · project/ · goal/),惰性且允许失败
-├── gate/                前门 + **边界** —— 「本系统有哪些边界」看这一个目录
-│   ├── persona.py       面边界:谁看到什么工具(失明门 ADR 0011)· surface.py 能力清单 · audit.py 留痕
-│   ├── admission.py     准入边界:谁能进门(token → sha256 清单;`.state/` 机器本地不进库)
-│   ├── ingress.py       入境边界:外部提案的白名单校验(公网写的是**提案**,不是真相)
-│   └── egress.py        出境边界:构造式减法 —— **快照只能由它构造**
-├── intent/              **手面**意图(L2)— 按模式
-│   ├── serve/           模式 A 资源中心(脑→手读):recall_api · team_read(team 本身即资源:roster/consult)
-│   ├── control/         模式 B 控制中心(脑统筹+采集):work_api(+work_lease)· dispatch(team_commit/discuss)
-│   │                    · learn_api · declare_api(+appliers 声明层落盘实现)
-│   └── cockpit/         座舱专属:cockpit_api(降级原语/家务) · records_api · squad_api
-├── projection/          **人面** —— `intent/` 的对偶,给人看的全景读模型
-│   ├── snapshot.py      多源聚合 + 逐源容错 + CLI(--selftest / --dry-run)
-│   ├── adapters/        各真相源的只读适配器
-│   └── fixtures/        契约样本(前端离线开发用)
-├── native/              Hermes 原生适配(手不直碰)— 按资源域;hermes_native.py = 反腐层(kanban_db 唯一 import 站点)
-│   ├── kanban/          kanban_tools · plan_tools
-│   ├── team/            team_tools · routing
-│   ├── memory/          memory_tools
-│   ├── notebook/        notebook_tools
-│   └── records/         records_tools(metadata-only 回执索引)
-├── serve/               **HTTP 面**(不占 MCP 工具面、不破失明)
-│   ├── cockpit_routes.py   GET /cockpit/snapshot · /cockpit/health → projection/
-│   ├── admission_routes.py GET /admission                          → gate/admission
-│   └── bundle_routes.py    GET /oc · /bundle/<hand> · /manifest(ADR 0055)
-├── bridge/              脑侧异步桥(手↔脑)— 按方向
-│   ├── dispatch/        出向(脑→手派卡):bridge(代持 run)· oc-discuss(议事 driver)
-│   ├── sourcing/        入向(手→脑采集):reflux · oc-reflux-reflect · reverse-import · promote-learned · learn-skill
-│   └── housekeeping/    家务:housekeeping(reclaim/promote + Run 回执)· housekeeping_tick · lark_notify(零 token 飞书通知)
-├── registry/            项目身份:project(roots→slug)· projects_registry · projects_sync(webui 视图)
-└── tests/               全部 selftest_*(跨层 layering/contract 在此根;run-selftests.sh 经 PYTHONPATH 引导)
+├── app/                 组装与聚合:server wiring · HTTP routes · snapshot · semantic 编译
+│   ├── http/            GET /cockpit/snapshot · /cockpit/health · /admission · /oc/bundle
+│   ├── adapters/        人面 snapshot 的只读适配器
+│   └── semantic/        handbook/inventory 派生物与校验
+├── kernel/              共享内核:principal/persona/surface/admission/egress/ingress/audit · oc.db · refs
+│   └── boundary/        所有边界纪律;`.state/` 是机器本地状态,不进库
+├── domains/             承重域:每个域拥有自己的不变量和 store/adapter
+│   ├── work/            WorkItem 业务状态、归属、租约、执行入口
+│   ├── execution/       Hermes kanban / run / plan 反腐层
+│   ├── memory/          中心 Memory 空间与 Basic Memory port
+│   ├── context/         Context ref 与正文读取
+│   ├── project/ team/ goal/ infra/
+│   ├── record/ notebook/ schedule/ agent/
+│   └── identity/ usage/
+├── usecases/            跨域写编排:open/plan/accept/abandon/pull/report/respond/deposit/harvest/declare/onboard
+├── offline/             不在 MCP 请求路径上:dispatch · sourcing · housekeeping
+└── tests/               全部 selftest_*(跨层 layering/contract 在此根)
 ```
 
-> **两个面,两种分辨率**(CLAUDE.md 的核心命题落在目录上):
-> `intent/` 给 **agent** —— persona-aware、失明、一次一类、私域全量字段;
-> `projection/` 给 **人** —— 多源聚合、经 `gate/egress` 裁剪、一屏可决。
-> `serve/` 只是它们的 HTTP 传输,零业务逻辑。
->
-> **2026-07-28**:原仓库根的 `dumper/` 已整体并入本目录 ——
-> `whitelist→gate/egress` · `intents→gate/ingress` · `admission→gate/` ·
-> `apply→intent/control/appliers` · `snapshot+adapters→projection/` · `focus.yaml→goal/core/`。
-> 那个名字得名于"把快照 **dump** 到 bus",而 bus 已于 2026-07-26 退出(ADR 0072 §7)——
-> **名字绑在传输方式上,传输一换就成化石**;新名字一律绑在「它做什么」上。
-> 规格见 [`docs/briefs/dumper-into-brain-mcp-migration-spec-and-plan.md`](../docs/briefs/dumper-into-brain-mcp-migration-spec-and-plan.md)。
-
-> **入向桥 = sourcing**(ADR 0021):`reflux` 把手上学习回流进可移植项目记忆;`oc-reflux-reflect` 每周经
-> `hermes chat` 把队列炼成 per-role skill;`reverse-import/promote-learned/learn-skill` 把成型 skill 搬进
-> 资源中心。从 `team-ops/pipeline/ingest` 迁来——它本就是 bridge(手→脑)本身,不属 team 能力管理。
+> **两个面,两种分辨率**:
+> MCP 工具给 agent,persona-aware、失明、一次一类、私域全量字段;
+> `app/snapshot.py` 给人,多源聚合、经 `kernel/boundary/egress.py` 裁剪、一屏可决。
+> `app/http/` 只是传输入口,零业务逻辑。
 
 ## 现状:三层纵切 = 23 个公共意图 + cockpit 原语(docs/design/interaction-alignment.md §9)
 
@@ -86,7 +55,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 - **座舱 `:8932`(persona=orchestrator)** = 上面 + **team_*** 规划 + **cockpit_api** 原语/家务 +
   **records_api** 回执索引。
 
-> **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),现有 :8930/:8932 两实例部署一行不用改。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
+> **ADR 0034 Phase 3**:注册真相源从 `persona.is_orchestrator()` env 二分**升级为 `surface.surface_for(principal, role)` 能力清单**(`brain-mcp/kernel/boundary/surface.py`,principal scope + fail-closed)。**向后兼容**:只设旧 `OC_MCP_PERSONA` 时派生 role(orchestrator→cockpit / hand→worker),现有 :8930/:8932 两实例部署一行不用改。完整 role-in-URL(单进程按连接发不同面)待 FastMCP 多挂载。
 
 > 原则:**写/动作经 L1 命令(`/work`/`/team`);只读 `recall_*` 可直调**。每个意图薄包装 L3 适配层
 > (`from hermes_cli import kanban_db`,与 webui/dispatcher 同真相源),**绝不重写 Hermes、绝不在 *_api import hermes_cli**。
@@ -125,7 +94,7 @@ L2 = 按能力**纵切 4 类**,只暴露**意图**工具;写/家务**原语**下
 `kanban_complete` · `kanban_block` · `kanban_claim` · `kanban_comment` · `kanban_cancel` · `kanban_sweep` ·
 `memory_write` · `memory_ingest_adr`。
 > happy-path 这些**不由手碰**:complete/block 由 bridge 原生做(手只 work_signal)、sweep 是脑侧家务、
-> 写记忆走 `learn_deposit`。底层 helper 始终在 `kanban_tools`/`memory_tools`/`housekeeping`(bridge/plan/housekeeping 直调,不经 MCP)——移出手面只是不给它们 hand-MCP 包装。
+> 写记忆走 `learn_deposit`。底层 helper 始终在 `domains/execution/kanban_tools.py`、`domains/memory/memory_tools.py`、`offline/housekeeping/housekeeping.py`(离线路径直调,不经 MCP)——移出手面只是不给它们 hand-MCP 包装。
 
 > **run-id 守卫**:work_next 给 `run_id`;work_signal 携带它;bridge 原生 complete/check 全程带 `expected_run_id`,
 > 晚到的过期完成被原子拒绝 → board 永远一致。守卫**逻辑在原生 `kanban_db`**,brain-mcp 只透传。
@@ -212,4 +181,4 @@ bash team/materialize/render/dispatch.sh cc   # projector:打印 CC 的 tool-han
     `project.sh codex`),它经 `recall_board(view='mine', executor='codex')` 拉自己的活。机制已通,差真接 Codex。
   - **notebook 主动蒸馏 / Codex name→slug resolver / CC 自动写 ADR**。
 
-每加一个能力 = 加一个 `*_tools.py`(纯函数 + selftest)+ 在 `server.py` 注册几个 `@mcp.tool`。
+每加一个域内能力,优先落在对应 `domains/<d>/`;跨域写动作进 `usecases/`;MCP 暴露只在 `server.py` 装配。

@@ -39,12 +39,15 @@ def check(desc, cond, got=None):
 
 BRAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(BRAIN)
+COMPILER = next((os.path.join(root, "compiler") for root, dirs, _files in os.walk(BRAIN)
+                 if os.path.basename(root) == "semantic" and "compiler" in dirs), None)
+if COMPILER is None:
+    raise FileNotFoundError("brain-mcp/**/semantic/compiler")
 
 # ── ① 取 inventory 声明的输入 ────────────────────────────────────────────────
 # 用文本读而不是 import:`inventory.py` 会 `runpy` 整个 persona、还要 yaml,
 # 在裸 host 上未必起得来。**闸本身不该有比被闸更多的依赖。**
-inventory_src = open(os.path.join(BRAIN, "projection", "semantic", "compiler", "inventory.py"),
-                     encoding="utf-8").read()
+inventory_src = open(os.path.join(COMPILER, "inventory.py"), encoding="utf-8").read()
 block = re.search(r"INPUT_GLOBS\s*=\s*\((.*?)\n\)", inventory_src, re.S)
 check("inventory.py 声明了 INPUT_GLOBS(输入是数据,不是散在代码里)", bool(block))
 declared = set(re.findall(r'"([^"]+)"', block.group(1))) if block else set()
@@ -72,9 +75,8 @@ check("运输副本也在 paths 里(只改副本这一改法必须触发)",
 import subprocess  # noqa: E402
 
 done = subprocess.run(
-    [sys.executable, os.path.join(BRAIN, "projection", "semantic", "compiler", "inventory.py"),
-     "--check"],
-    capture_output=True, text=True, cwd=os.path.join(BRAIN, "projection", "semantic", "compiler"))
+    [sys.executable, os.path.join(COMPILER, "inventory.py"), "--check"],
+    capture_output=True, text=True, cwd=COMPILER)
 check("★ inventory.json 与真实清单 in-sync(派生物不漂)",
       done.returncode == 0 and "DRIFT" not in (done.stdout or ""),
       (done.stdout or done.stderr or "")[-300:])

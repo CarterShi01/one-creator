@@ -29,6 +29,16 @@ def check(desc, cond, got=None):
     print(("PASS " if cond else "FAIL ") + desc + ("" if cond or got is None else f" — {got!r}"))
 
 
+def module_file(name):
+    filename = name + ".py"
+    brain = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for dirpath, dirnames, filenames in os.walk(brain):
+        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        if filename in filenames:
+            return os.path.join(dirpath, filename)
+    raise FileNotFoundError(filename)
+
+
 try:
     anchored = S.create("founder:me", "panel",
                         {"kind": "project", "slug": "monge-ai", "label": "Monge AI"})["session"]
@@ -82,8 +92,7 @@ try:
     #
     # 形制照抄 `selftest_projection_board.py`(文件里出现某字符串即红)。
     import re
-    api_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                "intent", "cockpit", "sessions_api.py"), encoding="utf-8").read()
+    api_src = open(module_file("sessions_api"), encoding="utf-8").read()
     # 只扫**真实定义**(行首四空格的嵌套 def);模块 docstring 里为了讲清楚历史,
     # 逐字引用了旧签名 `async def session_xxx(owner: str, ...)` —— 那是文档不是代码。
     sigs = re.findall(r"^    async def (session_\w+)\((.*?)\)\s*->", api_src, re.S | re.M)

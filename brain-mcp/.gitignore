@@ -1,6 +1,6 @@
 # 机器本地运行态,永不进版本库。
 #
-# gate/.state/admission_keys.json —— 公网准入清单(只存 sha256,但仍是凭证物料)。
+# kernel/boundary/.state/admission_keys.json —— 公网准入清单(只存 sha256,但仍是凭证物料)。
 #   ⚠️ 它**不跟 git 走**:换机器/重装要么手动搬这个文件,要么重新 `admission.py generate`。
 #   漏了这条规则的后果很隐蔽:清单读不到 → `{"keys": []}` → HTTP 200 但每只手都 401,
 #   而 401 会让人去查自己的 token,查错方向。
