@@ -5,10 +5,11 @@
 两档:静态文本档(vendor-free,裸 CI 也跑)+ 运行档(有 mcp 包才跑)。
 
 守的不变量:
-  1. 手面恰好 32(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 关注点台账 + 1 规划
-     + 2 作废/留痕 + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答);
+  1. 手面恰好 38(10 执行/对账 + 3 只读团队咨询 + 3 WorkItem intake + 1 关注点台账 + 1 规划
+     + 2 作废/留痕 + 2 验收/整图作废 + 5 HITL 回复/解阻 + 3 `/brain` 后台问答
+     + 6 中心 Memory 空间);
      手面里的**非意图工具**恰好是 UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS
-     (旧的 `⊆ INTENTS` 已作废)。
+     + MEMORY_SPACE(旧的 `⊆ INTENTS` 已作废)。
   2. 降级写原语不在手面(ADR 0011 失明)、且不在 work/recall/learn_api 里被 @mcp.tool。
   3. team_*/降级原语 的 @mcp.tool def 只在 team_read+dispatch/cockpit_api。
   4. 薄复用:每个 *_api.py import 其 L3 适配层、且**不直接 import hermes_cli**(只适配层可)。
@@ -53,6 +54,7 @@ UNDO = set(P.UNDO_INTENTS)
 HAND_ACCEPT = set(P.HAND_ACCEPT_INTENTS)
 HAND_HITL = set(P.HAND_HITL_INTENTS)
 BRAIN_ASK = set(P.BRAIN_ASK_INTENTS)
+MEMORY_SPACE = set(P.MEMORY_SPACE)
 WORKITEM = set(P.WORKITEM_INTENTS)
 BOT = set(P.PANEL_SURFACE)
 
@@ -62,9 +64,9 @@ BOT = set(P.PANEL_SURFACE)
 check("len(INTENTS)==31", len(INT) == 31)
 # ★ 旧断言 `HAND_SURFACE ⊆ INTENTS` 被非顺利路径与 ADR 0094 HITL 回复作废。
 #   不得只删不补:钉住「漏进来的**恰好**是具名例外」,多一件少一件都红。
-check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS(判过的例外,不是漂移)",
-      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK), str(sorted(HAND - INT)))
-check("HAND_SURFACE 恰好 32",
+check("HAND_SURFACE 里的非意图工具恰好 = UNDO_INTENTS + HAND_HITL_INTENTS + BRAIN_ASK_INTENTS + MEMORY_SPACE(判过的例外,不是漂移)",
+      (HAND - INT) == (UNDO | HAND_HITL | BRAIN_ASK | MEMORY_SPACE), str(sorted(HAND - INT)))
+check("HAND_SURFACE 恰好 38",
       HAND == {"work_next", "work_context", "work_signal", "work_alive", "work_changes", "work_report",
                "work_pending", "work_respond",
                "learn_deposit", "recall_memory", "recall_notebook", "recall_board",
@@ -74,7 +76,9 @@ check("HAND_SURFACE 恰好 32",
            "kanban_cancel", "kanban_comment", "workitem_accept", "workitem_abandon",
            "agent_run_status", "agent_run_approve", "agent_run_clarify", "agent_run_message",
            "agent_run_start", "agent_run_observe", "agent_run_cancel",
-           "kanban_unblock"},
+           "kanban_unblock",
+           "memory_cache_pull", "memory_doc_read", "memory_doc_write",
+           "memory_find", "memory_unit_list", "memory_unit_open"},
       str(sorted(HAND)))
 check("context_read 只在 Cockpit surface", set(P.CONTEXT) == {"context_read"} and set(P.CONTEXT).isdisjoint(HAND))
 # ★ ADR 0084:按【intake vs 变更】切。变更三件不进手面是新的失明红线 —— 旧断言只删不补 = 边界没人守。
@@ -387,4 +391,4 @@ _ok, _n = sum(_results), len(_results)
 print(f"\n== {_ok}/{_n} checks passed ==")
 if _ok != _n:
     sys.exit(1)
-print("✅ 三层纵切不变量:Hand 保持 32(含 HITL 回复/解阻 + `/brain` 问脑)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")
+print("✅ 三层纵切不变量:Hand 保持 38(含 HITL 回复/解阻 + `/brain` 问脑 + 中心 Memory 空间)、WorkItem update/cancel 仍座舱、旧 task_* 已退出 wire、server 瘦装配。")

@@ -199,22 +199,22 @@ resources:
   labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
   description: OC 的 WorkItem × Hermes 执行模型(ADR 0081/0097)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
   metadata:
-    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+    provenance: {derived_from: oc-handbook, via: manual}
 - name: oc-memory-tiering
   labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
   description: OC 记忆分层原则(大脑当索引不是仓库)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
   metadata:
-    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+    provenance: {derived_from: oc-handbook, via: manual}
 - name: oc-user-dimension
   labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
   description: OC 多项目组织(Hermes 实例/user/profile/workspace 四层)+ 用户维度(单租户多成员三根正交轴)。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
   metadata:
-    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+    provenance: {derived_from: oc-handbook, via: manual}
 - name: oc-cross-machine
   labels: {kind: skill, hand: '*', project: '*', tier: 0, division: meta, tags: [system]}
   description: 跨机协作纪律(CC↔Codex↔Windows 本地开发机)+ docs/handoff/ 交接槽协议。原 CLAUDE.md 常驻段,2026-08-07 渐进式暴露重设计搬到这里按需读(docs/design/hand-oc-contact-surface.md)。
   metadata:
-    provenance: {derived_from: CLAUDE.md, via: hand-oc-contact-surface-P5}
+    provenance: {derived_from: oc-handbook, via: manual}
 - name: learn-from-spec-kit
   labels:
     kind: skill
@@ -847,7 +847,17 @@ resources:
 #               native 与否由 hands.yaml projection.ambient.supported(= emit.hook)决定,Codex 降级 AGENTS standing。
 #   两者均 tier:0(hand-global 货架,豁免孤儿 E5)。解析走 hand-global(render/emit.py),非 per-role RESOURCE_KINDS。
 #   平台中立 intent 词汇 + gate 语义 + CC 事件映射:见 render/hands.yaml capability-matrix 段(原 hooks.yaml 已退役)。
-# ── command(4:四轴正交基;控制面 tier:0)──
+# ── command(8:六个主入口 + 两个显式域/兼容入口;控制面 tier:0)──
+- name: team
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "团队显式域入口:看团队、团队咨询、能力开关、议事;普通目标仍优先 /do"
+  command: {argument-hint: "[<问题> | discuss <议题> | enable <资源…> | disable <资源…>]"}
+  metadata: {nature: capability}
+- name: work
+  labels: {kind: command, hand: '*', project: '*', tier: 0}
+  description: "工作显式域入口:按 WorkItem/Card 域领卡、列业务项、拆卡落板;普通目标仍优先 /do,当前待办优先 /next"
+  command: {argument-hint: "[new <目标> | items | plan [<orchestrator>] <目标> | <卡号> | [n] [project]]"}
+  metadata: {nature: capability}
 - name: do
   labels: {kind: command, hand: '*', project: '*', tier: 0}
   description: "把一句意图放大成结构:系统判断要不要上板/建活/拆图/配队/设自治档位,一次摊开、一次点头落地并启动执行"

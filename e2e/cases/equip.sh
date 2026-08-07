@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Surface: equip — 能力投影层(capability-projection):roster v2 项目作用域 / 投影器 / /team equip 推荐 / hook。
+# Surface: equip — 能力投影层(capability-projection):roster v2 项目作用域 / 投影器 / 装备推荐折进主流程 / hook。
 # 全 auto(本地 CLI,免费),EQ06 走 brain1(equip.py 调 ① router)。
 #
 # ADR 0034 减法②(2026-06-20):capability_scope.py + capability-scope.yaml 已退役,
-# 项目作用域真相源 = roster v2 selector(经 roster_resolver.project_resources)。/equip 顶层命令并入
-# /team equip 子命令(team/core/commands/team.md mode E)。capability_health(checkup 节)已删
+# 项目作用域真相源 = roster v2 selector(经 roster_resolver.project_resources)。/equip 顶层命令已并入
+# /do 预演与 /team 咨询,不再保留独立命令树。capability_health(checkup 节)已删
 # (sprawl 已搬 validate_roster,scope-drift 随 capability_scope 退役作废)。
 
 CASE EQ01 equip auto "roster_resolver --selftest 通过(selector/绑定/A2A/role_view 基础不变量)"
@@ -72,47 +72,63 @@ tc_EQ06() {
   else case_skip "equip 不可用(proxy?): $(printf '%s' "$out" | head -c 140)"; fi
 }
 
-CASE EQ08 equip auto "装备 hooks(equip-init/equip-suggest)注入合法 additionalContext"
+CASE EQ08 equip auto "装备自动 hooks 已下线:equip-init/equip-suggest 不存在,equip-gap disabled 且不物化"
 tc_EQ08() {
-  local init_out suggest_out
-  init_out="$( cd "$REPO_DIR" && OC_SESSION=1 bash team/materialize/compile/cc/hooks/equip-init.sh 2>/dev/null )"
-  local tmpd; tmpd="$(mktemp -d)"
-  suggest_out="$( cd "$REPO_DIR" && OC_SESSION=1 OC_EQUIP_SUGGEST_SECS=0 TMPDIR="$tmpd" bash team/materialize/compile/cc/hooks/equip-suggest.sh 2>/dev/null )"
-  rm -rf "$tmpd"
-  local init_ok suggest_ok
-  init_ok="$(printf '%s' "$init_out" | python3 -c "import json,sys
-try:
-  d=json.load(sys.stdin); h=d['hookSpecificOutput']
-  print('1' if h['hookEventName']=='SessionStart' and h.get('additionalContext') else '0')
-except Exception: print('0')" 2>/dev/null)"
-  suggest_ok="$(printf '%s' "$suggest_out" | python3 -c "import json,sys
-try:
-  d=json.load(sys.stdin); h=d['hookSpecificOutput']
-  print('1' if h['hookEventName']=='UserPromptSubmit' and h.get('additionalContext') else '0')
-except Exception: print('0')" 2>/dev/null)"
-  if [ "$init_ok" = 1 ] && [ "$suggest_ok" = 1 ]; then case_pass "equip hooks 注入合法 JSON(SessionStart/UserPromptSubmit)"
-  else case_fail "equip hooks 注入非法/空:init=$(printf '%s' "$init_out" | head -c 80) suggest=$(printf '%s' "$suggest_out" | head -c 80)"; fi
+  local out
+  out="$( cd "$REPO_DIR" && python3 - <<'PY' 2>&1
+import os, sys
+sys.path.insert(0, "team/materialize/compile")
+sys.path.insert(0, "team/materialize/model")
+import emit
+import roster_resolver as rres
+
+errs = []
+hooks_dir = "team/materialize/compile/cc/hooks"
+for stale in ("equip-init.sh", "equip-suggest.sh"):
+    if os.path.exists(os.path.join(hooks_dir, stale)):
+        errs.append(f"stale hook file still exists:{stale}")
+
+registry = rres.load_resources()
+by_name = {r.get("name"): r for r in registry.get("resources", [])}
+for stale in ("equip-init", "equip-suggest"):
+    if stale in by_name:
+        errs.append(f"stale hook still registered:{stale}")
+gap = by_name.get("equip-gap") or {}
+if (gap.get("labels") or {}).get("kind") != "hook" or (gap.get("hook") or {}).get("enabled", True) is not False:
+    errs.append("equip-gap should remain a disabled hook placeholder")
+if "equip-gap" in [h["name"] for h in emit.hooks_for_hand("claude-code", registry)]:
+    errs.append("disabled equip-gap should not be emitted")
+
+print("OK" if not errs else "FAIL: " + "; ".join(errs))
+PY
+  )"
+  if printf '%s' "$out" | grep -q "^OK"; then case_pass "equip 自动 hook 下线/disabled 预留/不物化 全过"
+  else case_fail "$out"; fi
 }
 
-CASE EQ09 equip auto "装备推荐已折进 /do 流程 + equip hooks 已声明注册(as-code)"
+CASE EQ09 equip auto "装备推荐已折进 /do 流程 + /team 显式域恢复但不恢复旧 equip 子树"
 tc_EQ09() {
-  # command-surface v2(ADR 0093):用户不再背 /team equip 子命令;装备推荐折进 /do 的同一条预演。
+  # command-surface v2 + restored domain command:用户不再背旧的 team/equip 子命令;
+  # 装备推荐折进 /do 的同一条预演。/team 可作为显式团队域入口存在,但不恢复旧装备命令树。
   local miss=""
   local do_cmd="$REPO_DIR/team/core/commands/do.md"
   local brain_cmd="$REPO_DIR/team/core/commands/brain.md"
+  local team_cmd="$REPO_DIR/team/core/commands/team.md"
+  local work_cmd="$REPO_DIR/team/core/commands/work.md"
   local res="$REPO_DIR/team/core/resources.yaml"
   [ -f "$do_cmd" ] || miss="$miss core/commands/do.md"
   [ -f "$brain_cmd" ] || miss="$miss core/commands/brain.md"
+  [ -f "$team_cmd" ] || miss="$miss core/commands/team.md"
+  [ -f "$work_cmd" ] || miss="$miss core/commands/work.md"
   grep -qiE '装备|能力' "$do_cmd" 2>/dev/null || miss="$miss do.md:equip-folded"
   grep -qiE '不要.*子命令|同一条流程|不再要求用户背子命令' "$brain_cmd" 2>/dev/null \
     || miss="$miss brain.md:equip-guidance"
-  # equip hooks 现为一等 kind:hook,登记在 resources.yaml(非旧 render/hooks.yaml)
-  grep -A2 "name: equip-init" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-init(kind:hook)"
-  grep -A2 "name: equip-suggest" "$res" 2>/dev/null | grep -q "kind: hook" || miss="$miss resources.yaml:equip-suggest(kind:hook)"
-  # 顶层 /equip 与 /team equip 都不应作为用户命令面继续存在。
+  grep -q "name: team" "$res" 2>/dev/null || miss="$miss resources.yaml:team(command)"
+  grep -q "name: work" "$res" 2>/dev/null || miss="$miss resources.yaml:work(command)"
+  # 顶层 /equip 不应作为用户命令面继续存在;恢复的 /team 不能重新教学旧装备子命令。
   [ ! -f "$REPO_DIR/team/core/commands/equip.md" ] || miss="$miss core/commands/equip.md-未删"
-  [ ! -f "$REPO_DIR/team/core/commands/team.md" ] || miss="$miss core/commands/team.md-未退役"
-  [ -z "$miss" ] && case_pass "装备推荐折进 /do;equip hooks 已注册;无 /team equip 命令树" || case_fail "缺/错:$miss"
+  grep -q "/team equip" "$REPO_DIR/team/core/commands/team.md" 2>/dev/null && miss="$miss team.md:恢复了/team-equip"
+  [ -z "$miss" ] && case_pass "装备推荐折进 /do;/team /work 注册;/team 不恢复 equip 子命令树" || case_fail "缺/错:$miss"
 }
 
 CASE EQ10 equip auto "组织树子树作用域:scope_resources(division ~ <node>) 选节点+子孙、跨树隔离、多层继承(ADR 0034 多层)"

@@ -42,7 +42,7 @@ def fm_tools(agent_md):
 
 def expected_hooks_by_event():
     """Derive expected installed hooks per CC event from the unified resources.yaml registry
-    (flat-artifact-kinds: hook is a first-class kind, resolved hand-global via render/emit.py).
+    (flat-artifact-kinds: hook is a first-class kind, resolved hand-global via emit.py).
     Anti-drift: don't hardcode counts — track whatever the registry declares enabled+global for
     claude-code; map platform-neutral intent→CC event like the CC adapter does."""
     sys.path.insert(0, os.path.join(REPO, "team"))   # ADR 0055:materialize 公共门
@@ -100,11 +100,15 @@ def main():
     # hand=none 的 cto 不生成
     check("cto(hand=none)不生成 subagent", not os.path.exists(os.path.join(A, "cto.md")))
 
-    # /do + /next 命令
+    # commands: six primary entries + two explicit domain entries
     check("/do 命令已装", "一次摊开" in read(os.path.join(home, "commands", "do.md"))
           and "没有 `new` / `plan` / `items` 子命令" in read(os.path.join(home, "commands", "do.md")))
     check("/next 命令已装", "现在轮到你什么" in read(os.path.join(home, "commands", "next.md"))
           and "没有 `enable` / `disable` / `discuss`" in read(os.path.join(home, "commands", "next.md")))
+    check("/team 命令已装(显式团队域入口)", "显式域命令" in read(os.path.join(home, "commands", "team.md"))
+          and "team://surface/{project}" in read(os.path.join(home, "commands", "team.md")))
+    check("/work 命令已装(显式工作域入口)", "显式域命令" in read(os.path.join(home, "commands", "work.md"))
+          and "team://surface/{project}" in read(os.path.join(home, "commands", "work.md")))
     # runner(W0):随 apply 无条件铺到 ~/.oc/runner/,但默认 enabled:false
     runner_home = os.path.join(env["OC_HOME"], "runner")
     check("runner 目录已铺", os.path.isdir(runner_home))
@@ -115,7 +119,8 @@ def main():
     # hooks
     ss = os.path.join(home, "hooks", "oc-session-start.sh")
     check("session-start hook 已装 + 可执行", os.path.exists(ss) and os.access(ss, os.X_OK))
-    check("report-back hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
+    check("board-feedback hook 已装", os.path.exists(os.path.join(home, "hooks", "oc-board-feedback.sh")))
+    check("report-back hook 已退役:不再安装", not os.path.exists(os.path.join(home, "hooks", "oc-report-back.sh")))
     # settings.json hooks — registry 驱动(anti-drift:期望计数从 hooks.yaml(intent→event)推导,不硬编码;
     # 加/删 hook 改 hooks.yaml 本测自动跟随)。Stop 不支持 additionalContext → 全在 SessionStart/UserPromptSubmit。
     import json
@@ -134,6 +139,8 @@ def main():
           not s["hooks"].get("Stop"))
     check("reflux-deposit hook 已退役:settings 不再安装 OC 自定义学习提醒",
           "oc-reflux-deposit.sh" not in ups_cmds)
+    check("equip-gap disabled:settings 不安装能力缺口预留 hook",
+          "oc-equip-gap.sh" not in json.dumps(s["hooks"], ensure_ascii=False))
 
     # 版本戳(跨机防漂移,#2):oc/harness-version 带 sha/repo/agents(ADR 0041:手全局戳收进 ~/.claude/oc/)
     vp = os.path.join(home, "oc", "harness-version")
@@ -148,28 +155,21 @@ def main():
     ss_path = os.path.join(home, "hooks", "oc-session-start.sh")
     henv = dict(env, HOME=home, OC_SESSION="1")   # OC 会话才触发(gate),drift 测试需带它
     r_clean = subprocess.run(["bash", ss_path], env=henv, capture_output=True, text=True)
-    try:
-        c_clean = json.loads(r_clean.stdout)["hookSpecificOutput"]["additionalContext"]
-        clean_ok = "声明已变" not in c_clean
-    except Exception:
-        clean_ok = False
-    check("hook 无漂移时:合法 JSON 且无告警", clean_ok and r_clean.returncode == 0, r_clean.stderr[-120:])
-    es_path = os.path.join(home, "hooks", "oc-equip-suggest.sh")
-    suggest_tmp = tempfile.mkdtemp()
-    suggest_env = dict(henv, OC_EQUIP_SUGGEST_SECS="0", TMPDIR=suggest_tmp)
-    r_suggest = subprocess.run(["bash", es_path], env=suggest_env, capture_output=True, text=True)
-    try:
-        h_suggest = json.loads(r_suggest.stdout)["hookSpecificOutput"]
-        suggest_ok = (
-            h_suggest["hookEventName"] == "UserPromptSubmit"
-            and "当前 `/do` 或 `/next`" in h_suggest.get("additionalContext", "")
-        )
-    except Exception:
-        suggest_ok = False
+    if r_clean.returncode == 0 and not r_clean.stdout.strip():
+        clean_ok = True
+    else:
+        try:
+            c_clean = json.loads(r_clean.stdout)["hookSpecificOutput"]["additionalContext"]
+            clean_ok = "声明已变" not in c_clean
+        except Exception:
+            clean_ok = False
+    check("hook 无漂移时:空输出或合法 JSON 且无告警", clean_ok and r_clean.returncode == 0, r_clean.stderr[-120:])
+    check("equip-suggest hook 已下线:不再安装 UserPromptSubmit 装备提醒",
+          not os.path.exists(os.path.join(home, "hooks", "oc-equip-suggest.sh"))
+          and not os.path.exists(os.path.join(home, "hooks", "oc-equip-init.sh")))
+    check("equip-gap disabled:hook 文件不落盘",
+          not os.path.exists(os.path.join(home, "hooks", "oc-equip-gap.sh")))
     import shutil
-    shutil.rmtree(suggest_tmp, ignore_errors=True)
-    check("equip-suggest hook:合法 UserPromptSubmit JSON", suggest_ok and r_suggest.returncode == 0,
-          (r_suggest.stderr or r_suggest.stdout)[-160:])
     if os.path.exists(vp) and head:
         vs = json.load(open(vp, encoding="utf-8")); vs["sha"] = "deadbeef" + (vs["sha"] or "")[8:]
         json.dump(vs, open(vp, "w"))

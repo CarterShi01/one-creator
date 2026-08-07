@@ -14,6 +14,15 @@
 # ⚠️ 这里登记的是【被读/被挖的知识源】(不跑其代码)。要【跑】某源 CLI 才进 vendor/(ADR 0049 D6)。
 
 sources:
+- id: oc-handbook
+  repository: local:CLAUDE.md
+  ref: hand-oc-contact-surface-P5
+  license: internal
+  mined_for:
+    - {face: resource, kinds: [skill]}
+  status: adopted
+  note: "OC 本仓手册/常驻上下文来源。2026-08-07 渐进式暴露重设计把 CLAUDE.md 常驻段搬成按需 system skills;这是内部人工整理来源,不对应外部 repo 镜像。"
+
 - id: agency-agents
   repository: github.com/msitarzewski/agency-agents
   ref: a077c9a                               # submodule 钉定 commit

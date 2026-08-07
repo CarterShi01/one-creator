@@ -1,6 +1,6 @@
 # team/bridge/cc — OC 对 Claude Code 这个执行器(harness)的「工作模式」声明层
 
-> **一句话**:CC 端要长成 OC 想要的样子(单入口 `/do` 提事 + `/next` 收轮到你的事 + 自动回写 + 接 brain-mcp 手面),
+> **一句话**:CC 端要长成 OC 想要的样子(`/do` 提事 + `/next` 收轮到你的事为默认主入口,显式域入口 `/team` `/work` 兼容旧习惯 + 自动回写 + 接 brain-mcp 手面),
 > 这些**不在 CC 本地手写**——按 one-creator 定位(ADR 0005/0007:声明全在大脑 OC),**声明在这里**,projector **一条命令**物化进 CC。
 >
 > 决策见 **ADR 0013**(subagent=per-卡收窄单元 + 操作路径 + 计费边界)、**ADR 0007**(声明→发现→物化三层)、**ADR 0012**(owns/does_not)。
@@ -20,9 +20,11 @@ team/bridge/cc/
 ├── README.md                 # 本文 = 设计
 ├── oc-init.sh                # ★一条命令初始化(tailnet 自检→条件 pull→cc --apply→brain-mcp 座舱自动注册→可选 Windows 手→登录提示)
 ├── tool-policy.yaml          # role→CC 工具类(read_only/read_test/write)最小授权映射(ADR 0013)
-├── commands/
+├── commands/                 # slash 命令 prompt 本体(清单以 resources.yaml kind:command 为准)
 │   ├── do.md                 # /do slash 命令(提一件事→一次摊开建活/拆图/配队→确认后同步后台)
-│   └── next.md               # /next slash 命令(先对账→再给出当前轮到你的卡/升级/验收)
+│   ├── next.md               # /next slash 命令(先对账→再给出当前轮到你的卡/升级/验收)
+│   ├── team.md               # /team 显式团队域入口(看团队/咨询/能力开关/议事)
+│   └── work.md               # /work 显式工作域入口(WorkItem/Card 域操作)
 ├── hooks.yaml                # ★CC hooks 声明注册表(config-as-code):声明挂哪些 hook;projector 全读
 └── hooks/                    # hook 脚本(由 hooks.yaml 引用,名→ ~/.claude/hooks/oc-<name>.sh)
     ├── session-start.sh      # SessionStart:surface 我的队列 + 待审硬门(pull)+ 跨机声明漂移自检
@@ -43,11 +45,11 @@ team/bridge/project.sh cc --apply
 ```
 它做四件,把 OC work-mode 物化进 **用户级 `~/.claude/`**(装一次,所有 project 的 CC 都有):
 1. **subagents**:遍历 roster → 生成 `~/.claude/agents/<role>.md`(`tools` 从 owns/does_not 最小授权;只读角色锁 Read/Grep/Glob,写角色给最小写集;`skills`/`mcpServers` 从 roster/tools)。
-2. **commands**:`commands/do.md` / `commands/next.md` → `~/.claude/commands/`(于是有 `/do` `/next`)。
+2. **commands**:从 `resources.yaml` 的 `kind:command` 投影 `core/commands/<name>.md` → `~/.claude/commands/`(于是有 `/ask` `/do` `/next` `/result` `/learn` `/brain` 及显式域入口 `/team` `/work`)。
 3. **hooks**:读 `hooks.yaml` 注册表 → 把每条声明的 hook 复制为 `~/.claude/hooks/oc-<name>.sh` 并幂等**合并**进 `~/.claude/settings.json`(声明驱动,加 hook 零代码改动)。
 4. **brain-mcp 手面**:注册 `claude mcp add --scope user brain-mcp …`(默认 hand persona,ADR 0011 失明)。
 
-→ 之后任意 `cd <project> && claude`:自动带 `/do` `/next`、角色 subagent、surface/回写 hook、连 brain-mcp 手面。
+→ 之后任意 `cd <project> && claude`:自动带 OC slash 命令、角色 subagent、surface/回写 hook、连 brain-mcp 手面。
 
 ## 跨机部署:CC 不在 OC 同机(如另开一台 Mac)
 
@@ -118,7 +120,7 @@ OC_TS_IP=100.80.85.62 bash team/bridge/cc/oc-init.sh    # 自检→pull→cc --a
 ## 现状 / 待落地
 - ✅ 本目录 = 声明 + 命令/hook 模板 + `tool-policy.yaml`(role→CC tools 最小授权)。
 - ✅ **`project.sh cc --apply` 已实现**:生成 `agents/<role>.md`(tools 从 tool-policy 最小授权、skills/mcp 从 roster;
-  只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 `/do` `/next` + hooks + 合并 settings(幂等)+ 打印
+  只读角色锁 Read/Grep/Glob、写角色最小写集、hand=none 跳过)+ 装 OC slash 命令 + hooks + 合并 settings(幂等)+ 打印
   brain-mcp 手面注册命令。验证:`python3 brain-mcp/selftest_projector.py`(14/14)。subagent **不带看板工具**(board I/O 归 driver,失明最大化)。
 - ✅ **跨机就绪**(CC 可跑在另一台机如 Mac):`oc-init.sh` 一键上新机;**#1** board 按 repo 身份寻址
   (`project.py`:marker>remote>basename,17/17);**#2** 版本戳 `oc/harness-version` + session-start 漂移自检(18/18)。详见上「跨机部署」。

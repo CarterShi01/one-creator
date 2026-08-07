@@ -170,10 +170,6 @@ if _emit.emit_strategy("codex", "command") == "degrade" and os.path.isdir(cmd_di
         open(os.path.join(cmd_out, f"{_nm}.md"), "w", encoding="utf-8").write(txt)
         cmd_lines.append(f"- **/{_nm}**:{_r.get('description', '')}"
                          f"(无 slash;有此意图时读 `$CODEX_HOME/oc-commands/{_nm}.md` 照其步骤做)")
-    for _dep in ("work.md", "team.md"):
-        _dp = os.path.join(cmd_out, _dep)
-        if os.path.isfile(_dp):
-            os.remove(_dp)
 if cmd_lines:
     lines += ["", "## 命令(Codex 无 slash → 提这意图时照对应 spec 做;spec 已随附 oc-commands/,离线可读)"] + cmd_lines
 

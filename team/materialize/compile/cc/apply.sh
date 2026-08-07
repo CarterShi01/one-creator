@@ -134,8 +134,8 @@ if _emit.emit_strategy("claude-code", "command") == "native":
         if os.path.isfile(_src):
             shutil.copyfile(_src, os.path.join(HOME, "commands", f"{_r['name']}.md"))
 # 退役命令:删 HOME/commands 里已不再 ship 的 OC 命令。只删点名的:
-# /track 并入协作面;reflux→learn 改名;work/team → do/next 改名。
-for _dep in ("track.md", "reflux.md", "work.md", "team.md"):
+# /track 并入协作面;reflux→learn 改名。
+for _dep in ("track.md", "reflux.md"):
     _dp = os.path.join(HOME, "commands", _dep)
     if os.path.isfile(_dp):
         os.remove(_dp)
