@@ -29,6 +29,12 @@ SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
 DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
+KNOWN_WRITE_AUTHORITIES = {
+    "domain-truth",
+    "capability-catalog",
+    "external-runtime",
+    "adapter-external",
+}
 
 
 def _load_yaml(path: Path):
@@ -88,6 +94,63 @@ def _command_paths(command: str) -> list[str]:
         if "/" in part or part.endswith((".py", ".sh", ".yaml", ".json")):
             found.append(part)
     return found
+
+
+def _path_spec_subject(spec: str) -> str:
+    """Return the path-like subject of a manifest path spec.
+
+    Manifest paths may carry a suffix such as `$HERMES_HOME/oc.db:workitem`.
+    The file path remains the authority boundary; the suffix narrows the store
+    table/collection and should not break write-to-truth matching.
+    """
+    text = str(spec)
+    head = text.split(":", 1)[0]
+    if ":" in text and "/" in head:
+        return head
+    return text
+
+
+def _write_is_covered_by_truth(write: str, truth_paths: list[str]) -> bool:
+    subject = _path_spec_subject(write).rstrip("/")
+    for raw in truth_paths:
+        truth = _path_spec_subject(raw).rstrip("/")
+        if subject == truth or write == raw:
+            return True
+        if "*" in truth:
+            static_prefix = truth.split("*", 1)[0].rstrip("/")
+            if subject == static_prefix or subject.startswith(static_prefix + "/"):
+                return True
+        elif truth.startswith(subject + "/"):
+            return True
+    return False
+
+
+def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[str]) -> list[str]:
+    errors = []
+    writes = [str(item) for item in (mutation.get("writes") or [])]
+    authority_by_write = {
+        str(key): str(value)
+        for key, value in (mutation.get("write_authorities") or {}).items()
+    }
+    for entry, authority in authority_by_write.items():
+        if entry not in writes:
+            errors.append("%s: mutation %s write_authorities key is not in writes: %s"
+                          % (_rel(path), mutation.get("name"), entry))
+        if authority not in KNOWN_WRITE_AUTHORITIES:
+            errors.append("%s: mutation %s unknown write authority %s for %s"
+                          % (_rel(path), mutation.get("name"), authority, entry))
+        if authority == "capability-catalog" and entry != str(capability_api.CANONICAL):
+            errors.append("%s: mutation %s capability-catalog authority must target %s, got %s"
+                          % (_rel(path), mutation.get("name"), capability_api.CANONICAL, entry))
+
+    for entry in writes:
+        if _write_is_covered_by_truth(entry, truth_paths):
+            continue
+        if entry in authority_by_write:
+            continue
+        errors.append("%s: mutation %s writes outside domain truth without write_authorities: %s"
+                      % (_rel(path), mutation.get("name"), entry))
+    return errors
 
 
 def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict]]:
@@ -183,6 +246,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
     domain = document.get("domain") or _rel(path)
 
     truth = document.get("truth") or {}
+    truth_paths = [str(entry) for entry in (truth.get("paths") or [])]
     if truth.get("owner") != document.get("domain"):
         errors.append("%s: truth.owner must equal domain" % _rel(path))
     for entry in truth.get("paths") or []:
@@ -211,6 +275,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
                           % (_rel(path), item.get("uriTemplate")))
 
     for mutation in document.get("mutations") or []:
+        errors.extend(_validate_write_authorities(path, mutation, truth_paths))
         if not mutation.get("writes"):
             errors.append("%s: mutation %s missing writes" % (_rel(path), mutation.get("name")))
         if not mutation.get("approval"):

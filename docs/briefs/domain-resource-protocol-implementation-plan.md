@@ -23,9 +23,9 @@ last_reconciled: "2026-08-08"
    - `truth.paths`、`public_read_boundary`、`resources.providers`、`api_bindings` 指向存在的文件。
    - 已实现 resource `uriTemplate` 能在 provider 或 context registry 中找到。
    - mutation 都声明 `writes`、`approval`、`implemented_by`、`validate_after`。
-   - 已实现 manager profile 存在于 `team/core/roster.yaml`,其 skill 存在于 `team/core/resources.yaml`。
+   - 已实现 manager profile 存在于 `team/core/roster.yaml`,其 skill 存在于 `capability/core/catalog.yaml`。
    - command 存在于 `team/core/commands/<name>.md`,且 command resource 已登记;
-     command frontmatter `argument-hint` 与 `resources.yaml` 注册值一致。
+     command frontmatter `argument-hint` 与 `capability/core/catalog.yaml` 注册值一致。
 4. `brain-mcp/run-selftests.sh` 的 vendor-free 子集会跑 domain manifest gate。
 5. Progressive Disclosure 不再把自己当资源名录事实源;本阶段先用校验门约束输入,下一阶段再做生成。
 
@@ -40,12 +40,12 @@ last_reconciled: "2026-08-08"
   `.gen/disclosure-plane.v1.json` 由 `gen-disclosure-plane.py` 生成,
   disclosure 自测不再直接解析 domain 源文件。
 - P4 已落地: manager profile 从各 domain manifest 追到 `team/core/roster.yaml` 和
-  `team/core/resources.yaml`;`profile_ask` 的同步管理面仍只开放 manifest 显式允许的 manager。
+  `capability/core/catalog.yaml`;`profile_ask` 的同步管理面仍只开放 manifest 显式允许的 manager。
 - P5-b 已落地: `mutation_contract.execute/execute_async(...)` 统一读取 manifest contract,
   校验 approval policy 闭集,并为声明写入与 WorkItem 写入记录 mutation audit;审计不记录参数正文。
 - P6-a 已落地: domain command 的 manifest/resource/frontmatter 一致性进入 `validate_domains.py`,
   `/team`、`/work`、`/project`、`/ocgoal` 不再只靠人工同步。
-- P6-b 已落地: Capability Catalog 的 source digest 纳入 `resources.yaml` 与 domain command 本体,
+- P6-b 已落地: Capability Catalog 的 source digest 纳入 `capability/core/catalog.yaml` 与 domain command 本体,
   L1 disclosure bundle 带 `description`、`argument_hint`、`command_file`。
 - P5-c 已落地可机检部分:若 domain command 的 L3 tools 暴露
   `explicit-human-confirmation` mutation,命令本体必须包含明确人类确认标记;当前 wrapper 仍只承载
@@ -115,8 +115,12 @@ last_reconciled: "2026-08-08"
   `OC_MEMORY_ROOT`、`OC_DB_PATH`、`OC_RECORDS_DB`、`OC_SESSIONS_DB`、
   `OC_PLATFORM_ROOT` 等是既有运行根、运维逃生阀或测试隔离根,本轮不在协议层额外加
   allow-gate。
-- 下一步是 P5-x:回到 Domain Resource Protocol 主线,审查 manager profile/resource ops
-  是否还存在协议层与 ops 层双写,并准备收敛到单一 domain manifest/manager contract。
+- P5-x 已落地第一段: `domain-manifest.schema.json` 与 `validate_domains.py` 新增
+  `write_authorities` 校验,默认要求 mutation writes 落在本 domain `truth.paths` 内;
+  `team_upsert` 写 `capability/core/catalog.yaml` 时必须显式标为 `capability-catalog`,
+  避免把全局能力目录继续误认为 Team truth。
+- 下一步是 P5-y:继续清理当前运行文档/命令注释中仍把 `team/core/resources.yaml`
+  当现行事实源的残留,统一改成 `capability/core/catalog.yaml` 或明确标为 legacy/historical。
 
 ### P1. Manifest 和校验门
 
@@ -153,7 +157,8 @@ last_reconciled: "2026-08-08"
 
 ## 非目标
 
-- 本轮不把 `team/core/resources.yaml` 立即拆成全局 Capability Catalog。
+- 本轮不新增单独的 Capability domain;`capability/core/catalog.yaml` 作为全局能力目录,
+  由 domain manifest 与 Team materializer 显式消费或声明写入 authority。
 - 本轮不改 WorkItem 的 SQLite 事务模型。
 - 本轮不让 planned manager 假装已可用。
 - 本轮不把 Brain MCP 变成新的业务事实源。

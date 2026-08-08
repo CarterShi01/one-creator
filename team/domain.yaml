@@ -38,6 +38,8 @@ mutations:
     writes:
       - team/core/roster.yaml
       - capability/core/catalog.yaml
+    write_authorities:
+      capability/core/catalog.yaml: capability-catalog
     forbidden_fields: []
     approval: explicit-human-confirmation
     implemented_by: brain-mcp/usecases/declare.py

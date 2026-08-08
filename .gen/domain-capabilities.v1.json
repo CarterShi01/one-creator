@@ -63,6 +63,9 @@
           "validate_after": [
             "python3 team/materialize/model/validate_roster.py"
           ],
+          "write_authorities": {
+            "capability/core/catalog.yaml": "capability-catalog"
+          },
           "writes": [
             "team/core/roster.yaml",
             "capability/core/catalog.yaml"
@@ -1049,7 +1052,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "4a73ceeacd345e6a840e07107a3666de83786a2c0f20a1ff2f3c24ba6b86d796",
+  "source_sha256": "3a9e8b65ac48ee9147aa7c6ae04310b0ae1495ebd70c1c3d0aa43d40f903c7cd",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

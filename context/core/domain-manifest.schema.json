@@ -164,6 +164,17 @@
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
         },
+        "write_authorities": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "domain-truth",
+              "capability-catalog",
+              "external-runtime",
+              "adapter-external"
+            ]
+          }
+        },
         "forbidden_fields": {
           "type": "array",
           "items": { "$ref": "#/$defs/token" },

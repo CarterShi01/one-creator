@@ -13,6 +13,29 @@ sys.path.insert(0, os.path.join(REPO, "context", "context-ops"))
 import validate_domains  # noqa: E402
 
 
+probe_path = os.path.join(REPO, "team", "domain.yaml")
+probe_errors = validate_domains._validate_write_authorities(
+    validate_domains.Path(probe_path),
+    {"name": "probe", "writes": ["capability/core/catalog.yaml"]},
+    ["team/core/roster.yaml"],
+)
+if not any("writes outside domain truth" in error for error in probe_errors):
+    print("✗ cross-authority mutation write without write_authorities should fail")
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_write_authorities(
+    validate_domains.Path(probe_path),
+    {
+        "name": "probe",
+        "writes": ["capability/core/catalog.yaml"],
+        "write_authorities": {"capability/core/catalog.yaml": "capability-catalog"},
+    },
+    ["team/core/roster.yaml"],
+)
+if probe_errors:
+    print("✗ canonical capability-catalog write authority should pass:", probe_errors)
+    raise SystemExit(1)
+
 errors = validate_domains.validate()
 if errors:
     for error in errors:
