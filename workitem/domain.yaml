@@ -106,3 +106,86 @@ disclosure:
       - workitem_update
       - workitem_accept
       - workitem_abandon
+
+# ══ carriers[] —— C1 的索引树(ADR 0100 ④ · context-layers.md §3 §6)═══════════
+# 根恰好一个:`spec`。ask{verbatim,premises,not_this} 是 C1 的**创生事件**,住 ② oc.db,
+# 由 ledger[].ref 逐条锚定,**不占根位**(§3.1 创始人裁决)——「触发点与根不同源是允许的」。
+carriers:
+  - id: spec
+    subject: workitem
+    role: truth
+    truth_owner: workitem
+    root: true
+    budget: 8000
+    medium: memory-center
+    writer: [agent]
+    accrual: upsert
+    compact: in-place
+    promote_to: [project, principal]
+    trigger: subject_end
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [work-unit]
+    schema: work-doc.schema.json
+    status: implemented
+
+  - id: plan
+    subject: workitem
+    role: truth
+    truth_owner: workitem
+    root_ref: spec
+    medium: memory-center
+    writer: [agent]
+    accrual: upsert
+    compact: in-place
+    trigger: subject_end
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [work-unit]
+    schema: work-doc.schema.json
+    status: implemented
+
+  - id: acceptance
+    subject: workitem
+    role: truth
+    truth_owner: workitem
+    root_ref: spec
+    medium: memory-center
+    writer: [agent]
+    accrual: upsert
+    compact: in-place
+    trigger: subject_end
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [work-unit]
+    schema: work-doc.schema.json
+    status: implemented
+
+  - id: report
+    subject: workitem
+    role: truth
+    truth_owner: workitem
+    root_ref: spec
+    medium: memory-center
+    writer: [agent]
+    accrual: append          # append + never ≡ archive(§4.3,旧词是推论不是原语)
+    compact: never
+    trigger: subject_end
+    evict: archive
+    audience: [user, assistant]
+    reads_via: [work-unit]
+    schema: work-doc.schema.json
+    status: implemented
+
+  - id: artifact-index
+    subject: workitem
+    role: truth
+    truth_owner: workitem
+    root_ref: spec
+    medium: memory-center
+    writer: [agent]
+    accrual: append
+    compact: never
+    evict: archive           # = A2A Artifact,accepted 后不可变
+    reads_via: [workitem-artifact]
+    status: implemented

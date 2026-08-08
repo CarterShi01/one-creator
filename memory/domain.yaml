@@ -48,3 +48,86 @@ commands: []
 disclosure:
   l0:
     route: domain-summary
+
+# ══ carriers[] —— C3 principal 与 C2 project 的 memory-center 那一格 ═══════════
+# ★ brief §2.1 警告的那条拆分在这里落地(§4.5):存量注册表的 `memory` 一条挂着两个
+#   template、跨两个主体,拆成 `global-memory`(principal)与 `project-memory`(project)。
+#   两条派生 tier 都是 3,存量那一条也是 3 —— **--tier-parity 仍绿**。
+# ★ 根按 (subject, medium) 数(§5.2 裁决),故本域有三个根,各占一格:
+#     (principal, memory-center) → global-memory
+#     (principal, federated)     → user-profile     ← ADR 0021 红线,OC 不拥有
+#     (project,   memory-center) → project-memory   ← §4.5 那格 root_ref 作废,以 ADR 0100 ⑥ 为准
+carriers:
+  - id: global-memory
+    subject: principal
+    role: truth
+    truth_owner: memory
+    root: true
+    medium: memory-center
+    writer: [agent]
+    accrual: upsert
+    compact: curate          # upsert + curate ≡ 有 promote-gate 的 curated(§4.3)
+    trigger: periodic        # reflux 每周 digest
+    evict: retire
+    audience: [assistant]
+    reads_via: [global-memory]
+    status: implemented
+
+  - id: user-profile
+    subject: principal
+    role: truth
+    truth_owner: federated   # ADR 0021 红线:谁都不碰
+    root: true
+    medium: federated
+    writer: [human]
+    accrual: upsert
+    compact: curate
+    trigger: manual
+    evict: retire
+    audience: [assistant]
+    reads_via: [global-memory]
+    status: federated        # OC 登记但管不着
+
+  - id: global-notes
+    subject: principal
+    role: truth
+    truth_owner: memory
+    root_ref: global-memory
+    medium: memory-center
+    writer: [agent]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [assistant]
+    reads_via: [global-memory]
+    status: implemented
+
+  - id: runlog
+    subject: principal
+    role: truth
+    truth_owner: memory
+    root_ref: global-memory
+    medium: memory-center
+    writer: [machine]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [assistant]
+    reads_via: [runlog-entry]
+    # ★ 写侧从未建(runlog-export 尚未实现)。新模型下的归因:C3 的 append 枝**没有落点**。
+    #   读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。
+    status: planned
+
+  - id: project-memory
+    subject: project         # ★ 与 global-memory 不同主体 —— 这正是拆条目的理由
+    role: truth
+    truth_owner: memory
+    root: true
+    medium: memory-center
+    writer: [agent]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [assistant]
+    reads_via: [project-memory]
+    status: implemented

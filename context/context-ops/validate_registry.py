@@ -87,7 +87,40 @@ def _tier_parity():
     return 0
 
 
-# ── 红绿门 ②:ref scheme 必须三处齐备 ─────────────────────────────────────────
+# ── 红绿门 ②:carriers[] 的结构闸 ─────────────────────────────────────────────
+# 规则住 `context/api.py::carrier_rule_errors()`(同 validation_errors 的分工);
+# 这里只打印。声明住**各 domain 的 domain.yaml**,不住 context/ —— ADR 0100 ⑨。
+
+def _carriers():
+    errors = api.carrier_errors()
+    items = []
+    try:
+        items = api.carriers()
+    except Exception as exc:      # noqa: BLE001
+        print("✗ carriers 读不出来:%s" % exc)
+        return 1
+    if errors:
+        print("✗ carriers 结构闸失败(%d 条):" % len(errors))
+        for error in errors:
+            print("   -", error)
+        return 1
+    per_domain = {}
+    for item in items:
+        per_domain.setdefault(item.get("domain"), []).append(item)
+    print("✓ carriers 结构闸通过 —— %d 条,分布在 %d 个 domain"
+          % (len(items), len(per_domain)))
+    for domain in sorted(per_domain):
+        ids = sorted(i.get("id") for i in per_domain[domain])
+        print("  · %-10s %d 条:%s" % (domain, len(ids), " ".join(ids)))
+    print("  · 根(每个 (subject, medium) 恰好一个):")
+    for item in sorted(items, key=lambda i: (i.get("subject") or "", i.get("medium") or "")):
+        if item.get("root"):
+            print("      (%s, %s) → %s  [tier %s]"
+                  % (item["subject"], item["medium"], item["id"], item["tier"]))
+    return 0
+
+
+# ── 红绿门 ③:ref scheme 必须三处齐备 ─────────────────────────────────────────
 # 加 scheme 这个动作今天**没有任何闸**,而少登记一处的后果是 `context_read` 一律
 # not_found、且**静默**(与「对象不存在」同貌)。`work://` 是第一例,`runlog` 是
 # 同一道闸抓出来的第二例 —— 说明这不是个人疏忽,是这个动作缺一道门。
@@ -300,6 +333,65 @@ def _selftest():
     else:
         raise AssertionError("漏登记竟然没红 —— 那 13/13 就是自己数自己")
 
+    # ── carriers[] 结构闸的红绿例 ──────────────────────────────────────────
+    # 基线取真声明再定点破坏 —— 红例必须**只因该条**变红。
+    live = api.carriers()
+    live_owners = {"workitem": "workitem", "context": "context",
+                   "memory": "memory", "execution": "execution"}
+    live_names = {t.get("name") for t in api.templates()}
+
+    def _carrier_run(mutate, label, expect):
+        items = [dict(i) for i in live]
+        mutate(items)
+        found = api.carrier_rule_errors(items, live_owners, live_names)
+        if expect is None:
+            assert not found, "%s:应绿却红了 —— %s" % (label, found)
+            print("✓ 绿:%s" % label)
+        else:
+            hit = [e for e in found if expect in e]
+            assert hit, "%s:应红却没报 %r —— 实际 %s" % (label, expect, found)
+            print("✓ 红:%s" % label)
+
+    def _pick(items, entry_id):
+        return next(i for i in items if i.get("id") == entry_id)
+
+    _carrier_run(lambda items: None, "真声明(基线,%d 条)" % len(live), None)
+
+    _carrier_run(lambda items: items.append(dict(_pick(items, "spec"))),
+                 "id 跨域重复 → 红", "跨域唯一")
+
+    _carrier_run(lambda items: _pick(items, "plan").update(root=True, root_ref=None),
+                 "同格两个根 → 红(§5.2 的粒度是格不是层)", "个根")
+
+    _carrier_run(lambda items: _pick(items, "report").update(root_ref="no-such-carrier"),
+                 "孤儿枝:root_ref 死指针 → 红", "死指针")
+
+    _carrier_run(lambda items: _pick(items, "report").update(root_ref="claude-md"),
+                 "跨树挂靠:C1 的枝挂到 C2 的根 → 红", "跨树挂靠")
+
+    _carrier_run(lambda items: _pick(items, "report").update(root_ref=None),
+                 "既不是根也没有 root_ref → 红(够不到的正文)", "够不到")
+
+    def _cycle(items):
+        _pick(items, "design-index").update(root=None, root_ref="design")
+        _pick(items, "claude-md").update(root=None, root_ref="design-index")
+    _carrier_run(_cycle, "root_ref 成环 → 红", "成环")
+
+    _carrier_run(lambda items: _pick(items, "spec").update(truth_owner="memory"),
+                 "truth_owner 与所在 domain 不符 → 红(协议 §2.1)", "只能有一个 owner")
+
+    _carrier_run(lambda items: _pick(items, "design").update(promote_to=["workitem"]),
+                 "上浮方向反了(project → workitem)→ 红", "寿命更长")
+
+    _carrier_run(lambda items: _pick(items, "spec").update(reads_via=["no-such-template"]),
+                 "reads_via 指向未登记模板 → 红(不许第二份模板表)", "未登记的模板")
+
+    # federated 与 projection 不入索引树 —— 这两条豁免必须是**刻意**的,所以也验一次
+    assert not api.carrier_rule_errors(
+        [i for i in live if i.get("truth_owner") == "federated"], live_owners, live_names), \
+        "C0 三条与 USER.md 单独拿出来也应绿(它们不入索引树)"
+    print("✓ 绿:truth_owner: federated 的条目不参与根唯一/孤儿枝(§10 豁免)")
+
     # ── scheme 三处登记的红绿例 ────────────────────────────────────────────
     real = set(api.read_schemes())
     assert not _scheme_errors(real, real, real | {"agent", "goal"}), "真实形状应绿"
@@ -317,6 +409,7 @@ def _selftest():
 # 裸 sys.argv,不引 argparse —— 与本脚本既有风格一致(此前就是 `"--selftest" in sys.argv`)。
 # 无参 = 校验真注册表(CI 既有调用,行为不变);带参 = 只跑选中的门,退出码取最坏。
 _CHECKS = (("--tier-parity", _tier_parity),
+           ("--carriers", _carriers),
            ("--scheme-registration", _scheme_registration),
            ("--selftest", _selftest))
 
