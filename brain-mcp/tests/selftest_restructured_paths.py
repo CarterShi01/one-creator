@@ -34,6 +34,17 @@ TEXT_GLOBS = (
     "cockpit/web/e2e/**/*.ts",
     "cockpit/web/src/**/*.ts",
 )
+PRODUCTION_ENV_GLOBS = (
+    ".github/workflows/*.yml",
+    ".github/workflows/*.yaml",
+    "docker-compose.yml",
+    "cockpit/docker-compose.yml",
+    "cockpit/DEPLOY.md",
+    "cockpit/panel/README.md",
+    "infra/**/*.yaml",
+    "infra/**/*.yml",
+    "infra/**/*.md",
+)
 
 # These directories were only kept as ignored __pycache__ shells after the 2026-08
 # brain-mcp restructure. Current docs, CI triggers, doctor commands, source refs,
@@ -93,6 +104,15 @@ def main():
             hit = next((token for token in FORBIDDEN_TEXT if token in line), None)
             if hit or FORBIDDEN_CODE.search(line):
                 failures.append(f"{rel}:{lineno}: {line.strip()}")
+    for glob in PRODUCTION_ENV_GLOBS:
+        for path in REPO.glob(glob):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(REPO)
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                if "OC_PROJECT_CORE" in line:
+                    failures.append(f"{rel}:{lineno}: production surface must not set OC_PROJECT_CORE")
     if failures:
         print("FAIL stale restructured paths remain:")
         for item in failures[:80]:

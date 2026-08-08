@@ -118,11 +118,19 @@ try:
     # 之后才补的这道隔离:必须显式指到临时目录,不能信任默认值。
     _saved_projects_root = os.environ.get("OC_PROJECTS_ROOT")
     _saved_project_core = os.environ.get("OC_PROJECT_CORE")
+    _saved_project_core_allow = os.environ.get("OC_ALLOW_PROJECT_CORE_OVERRIDE")
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(_TMP, "hermes-home-projects")
     temp_core = os.path.join(_TMP, "project-core")
     os.makedirs(temp_core, exist_ok=True)
     shutil.copy2(os.path.join(core, "labels.yaml"), os.path.join(temp_core, "labels.yaml"))
     os.environ["OC_PROJECT_CORE"] = temp_core
+    os.environ.pop("OC_ALLOW_PROJECT_CORE_OVERRIDE", None)
+    try:
+        A._project_core_dir()
+        check("④ OC_PROJECT_CORE 没有显式 allow 时 fail-closed", False)
+    except RuntimeError:
+        check("④ OC_PROJECT_CORE 没有显式 allow 时 fail-closed", True)
+    os.environ["OC_ALLOW_PROJECT_CORE_OVERRIDE"] = "1"
     path = os.path.join(temp_core, f"{slug}.yaml")
 
     try:
@@ -168,6 +176,10 @@ try:
             os.environ.pop("OC_PROJECT_CORE", None)
         else:
             os.environ["OC_PROJECT_CORE"] = _saved_project_core
+        if _saved_project_core_allow is None:
+            os.environ.pop("OC_ALLOW_PROJECT_CORE_OVERRIDE", None)
+        else:
+            os.environ["OC_ALLOW_PROJECT_CORE_OVERRIDE"] = _saved_project_core_allow
 
 finally:
     shutil.rmtree(_TMP, ignore_errors=True)

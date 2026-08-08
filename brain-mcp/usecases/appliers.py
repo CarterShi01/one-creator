@@ -114,8 +114,17 @@ def _require_known_slug(it):
 
 # ── project:公网建/改项目声明(ADR 0071)────────────────────────────
 def _project_core_dir():
+    """Project declaration core.
+
+    `OC_PROJECT_CORE` exists only for hermetic selftests that need to exercise
+    `_apply_project` without touching the real repo truth source. It is
+    fail-closed behind `OC_ALLOW_PROJECT_CORE_OVERRIDE=1` so a production
+    environment typo cannot silently redirect declaration writes.
+    """
     override = os.environ.get("OC_PROJECT_CORE")
     if override:
+        if os.environ.get("OC_ALLOW_PROJECT_CORE_OVERRIDE") != "1":
+            raise RuntimeError("OC_PROJECT_CORE requires OC_ALLOW_PROJECT_CORE_OVERRIDE=1")
         return os.path.abspath(os.path.expanduser(override))
     return os.path.join(_repo.REPO, "project", "core")
 
@@ -652,7 +661,8 @@ def selftest_appliers():
         else:
             fail.append(name)
 
-    keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT", "OC_PROJECT_CORE")
+    keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT",
+            "OC_PROJECT_CORE", "OC_ALLOW_PROJECT_CORE_OVERRIDE")
     saved = {k: os.environ.get(k) for k in keys}
     with tempfile.TemporaryDirectory() as tmp:
         for k in keys:

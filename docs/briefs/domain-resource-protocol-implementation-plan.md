@@ -106,8 +106,10 @@ last_reconciled: "2026-08-08"
 - P5-u 已落地: `selftest_appliers_locking.py` 的并发 project upsert 改到临时
   `OC_PROJECT_CORE`,只复制真实 `labels.yaml` 作为值域输入;`_apply_project`
   默认仍写真实 `project/core`,但测试不再污染真实声明源或 `project/.gen/projects.v1.json`。
-- 下一步是 P5-v:把 `OC_PROJECT_CORE` 这类测试覆盖入口收进最小文档/闸,防止生产路径误设
-  后让声明写落到非 repo 真相源。
+- P5-v 已落地: `OC_PROJECT_CORE` 只在同时设置 `OC_ALLOW_PROJECT_CORE_OVERRIDE=1`
+  时生效,否则 fail-closed;`selftest_appliers_locking.py` 覆盖该负例,
+  `selftest_restructured_paths.py` 额外扫描生产 compose/runbook/Infra 声明不得设置它。
+- 下一步是 P5-w:审查是否还有其他“测试用环境覆盖”缺少 allow-gate 或生产面扫描。
 
 ### P1. Manifest 和校验门
 
