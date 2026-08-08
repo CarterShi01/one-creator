@@ -114,6 +114,9 @@ def _require_known_slug(it):
 
 # ── project:公网建/改项目声明(ADR 0071)────────────────────────────
 def _project_core_dir():
+    override = os.environ.get("OC_PROJECT_CORE")
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
     return os.path.join(_repo.REPO, "project", "core")
 
 
@@ -649,7 +652,7 @@ def selftest_appliers():
         else:
             fail.append(name)
 
-    keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT")
+    keys = ("HERMES_HOME", "OC_HERMES_HOME", "OC_PROJECTS_ROOT", "OC_MEMORY_ROOT", "OC_PROJECT_CORE")
     saved = {k: os.environ.get(k) for k in keys}
     with tempfile.TemporaryDirectory() as tmp:
         for k in keys:

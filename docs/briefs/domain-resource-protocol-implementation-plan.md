@@ -103,8 +103,11 @@ last_reconciled: "2026-08-08"
   覆盖 GitHub Actions `paths`、Infra doctor check、Cockpit source refs、Brain MCP
   当前 runbook/源码入口和旧目录 `sys.path` 注入;同时修正迁目录后仍靠旧上溯层级
   计算 repo 根的 `cockpit_routes.py` / `audit.py`。
-- 下一步是 P5-u:处理 project view 生成器把 `project/core/*.yaml.lock` 当声明源读入的
-  自检副作用,让全自检后无需手动还原 `project/.gen/projects.v1.json`。
+- P5-u 已落地: `selftest_appliers_locking.py` 的并发 project upsert 改到临时
+  `OC_PROJECT_CORE`,只复制真实 `labels.yaml` 作为值域输入;`_apply_project`
+  默认仍写真实 `project/core`,但测试不再污染真实声明源或 `project/.gen/projects.v1.json`。
+- 下一步是 P5-v:把 `OC_PROJECT_CORE` 这类测试覆盖入口收进最小文档/闸,防止生产路径误设
+  后让声明写落到非 repo 真相源。
 
 ### P1. Manifest 和校验门
 

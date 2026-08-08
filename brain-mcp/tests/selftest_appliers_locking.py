@@ -117,7 +117,13 @@ try:
     # 真实 `~/workspace/one-creator/hermes-home/projects/`)——踩过一次真实污染
     # 之后才补的这道隔离:必须显式指到临时目录,不能信任默认值。
     _saved_projects_root = os.environ.get("OC_PROJECTS_ROOT")
+    _saved_project_core = os.environ.get("OC_PROJECT_CORE")
     os.environ["OC_PROJECTS_ROOT"] = os.path.join(_TMP, "hermes-home-projects")
+    temp_core = os.path.join(_TMP, "project-core")
+    os.makedirs(temp_core, exist_ok=True)
+    shutil.copy2(os.path.join(core, "labels.yaml"), os.path.join(temp_core, "labels.yaml"))
+    os.environ["OC_PROJECT_CORE"] = temp_core
+    path = os.path.join(temp_core, f"{slug}.yaml")
 
     try:
         results = []
@@ -158,6 +164,10 @@ try:
             os.environ.pop("OC_PROJECTS_ROOT", None)
         else:
             os.environ["OC_PROJECTS_ROOT"] = _saved_projects_root
+        if _saved_project_core is None:
+            os.environ.pop("OC_PROJECT_CORE", None)
+        else:
+            os.environ["OC_PROJECT_CORE"] = _saved_project_core
 
 finally:
     shutil.rmtree(_TMP, ignore_errors=True)
