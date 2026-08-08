@@ -15,7 +15,6 @@ import yaml
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 OUT = REPO / ".gen" / "domain-capabilities.v1.json"
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
 
 sys.path.insert(0, str(HERE))
 import validate_domains  # noqa: E402
@@ -78,7 +77,7 @@ def compile_catalog() -> dict:
     if errors:
         raise SystemExit("Domain manifests invalid:\n" + "\n".join("  - " + e for e in errors))
 
-    domain_paths = [REPO / domain / "domain.yaml" for domain in DOMAIN_DIRS]
+    domain_paths = [REPO / domain / "domain.yaml" for domain in validate_domains.DOMAIN_DIRS]
     domains = [_compact_domain(_load_yaml(path)) for path in domain_paths]
     _, _, command_resources, _ = validate_domains._load_team_catalogs()
     command_paths = []

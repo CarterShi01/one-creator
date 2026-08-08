@@ -19,6 +19,18 @@
         "title": "Context"
       },
       {
+        "commands": [],
+        "domain": "execution",
+        "manager": null,
+        "manager_status": "none",
+        "refs": [
+          "board",
+          "kanban"
+        ],
+        "summary": "Hermes Task/Card/Run 与手侧会话的执行域;OC 只做 adapter,不复制本地执行真相。",
+        "title": "Execution"
+      },
+      {
         "commands": [
           "ocgoal"
         ],
@@ -44,6 +56,18 @@
         ],
         "summary": "Machine、Hand 与 Component 的基础设施 as-code 声明域。",
         "title": "Infra"
+      },
+      {
+        "commands": [],
+        "domain": "memory",
+        "manager": null,
+        "manager_status": "planned",
+        "refs": [
+          "memory",
+          "runlog"
+        ],
+        "summary": "中心 Memory 空间与全局/项目记忆正文的资源域;C3 principal 与 C2 project 记忆的落点。",
+        "title": "Memory"
       },
       {
         "commands": [
@@ -184,6 +208,6 @@
   "schema_version": 1,
   "source": {
     "path": ".gen/domain-capabilities.v1.json",
-    "sha256": "bb69a1c7a56ae4d3cf1758bda967b8b707579a708f2d29c1eb47ecc53169fa42"
+    "sha256": "4744c3287752bddeb3c621819823c779ecabcdb7c12d27ce3520872ee9659d5f"
   }
 }

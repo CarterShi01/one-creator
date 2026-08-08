@@ -530,11 +530,14 @@
       "ops": {
         "materialize": [
           "python3 context/context-ops/gen-design-index.py docs/design",
-          "python3 context/context-ops/gen-adr-index.py docs/adr"
+          "python3 context/context-ops/gen-adr-index.py docs/adr",
+          "python3 context/materialize/compile/carriers.py"
         ],
         "validate": [
           "python3 context/context-ops/validate_registry.py",
-          "python3 context/context-ops/validate-adr.py"
+          "python3 context/context-ops/validate_registry.py --tier-parity --carriers --registry-parity --scheme-registration",
+          "python3 context/context-ops/validate-adr.py",
+          "python3 context/materialize/compile/carriers.py --check"
         ]
       },
       "refs": [
@@ -784,6 +787,108 @@
         ],
         "public_read_boundary": "workitem/api.py"
       }
+    },
+    {
+      "commands": [],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        }
+      },
+      "domain": "memory",
+      "manager": {
+        "hand": null,
+        "note": "Memory 尚无 manager profile。前置是 M6 #1 双轨收口 —— 在同一主体还有两个 truth 时 立 manager,等于给违反配一个负责人。",
+        "profile": null,
+        "profile_ask": {},
+        "skills": [],
+        "status": "planned",
+        "tasks": []
+      },
+      "mutations": [],
+      "ops": {},
+      "refs": [
+        "memory",
+        "runlog"
+      ],
+      "resources": {
+        "api_bindings": [],
+        "providers": [],
+        "read": []
+      },
+      "summary": "中心 Memory 空间与全局/项目记忆正文的资源域;C3 principal 与 C2 project 记忆的落点。",
+      "title": "Memory",
+      "truth": {
+        "kind": "file-tree",
+        "owner": "memory",
+        "paths": [
+          "$OC_MEMORY_ROOT",
+          "$HERMES_HOME/memories/MEMORY.md",
+          "$HERMES_HOME/memories/USER.md",
+          "brain-mcp/domains/memory/memory_space.py"
+        ],
+        "public_read_boundary": "brain-mcp/domains/memory/memory_center.py"
+      }
+    },
+    {
+      "commands": [],
+      "disclosure": {
+        "l0": {
+          "route": "domain-summary"
+        },
+        "l2": {
+          "resources": [
+            "board://{project}/mine"
+          ]
+        }
+      },
+      "domain": "execution",
+      "manager": {
+        "hand": null,
+        "note": "刻意 none:Execution 的 authority 在 Hermes,不在 OC。给一个 OC 侧 manager 等于声称能管一份自己不拥有的真相。",
+        "profile": null,
+        "profile_ask": {},
+        "skills": [],
+        "status": "none",
+        "tasks": []
+      },
+      "mutations": [],
+      "ops": {
+        "measure": [
+          "python3 context/context-ops/slot_cost.py"
+        ]
+      },
+      "refs": [
+        "board",
+        "kanban"
+      ],
+      "resources": {
+        "api_bindings": [
+          "brain-mcp/app/board_resources_api.py"
+        ],
+        "providers": [
+          "brain-mcp/app/board_resources.py"
+        ],
+        "read": [
+          {
+            "status": "implemented",
+            "uriTemplate": "board://{project}/mine",
+            "visibility": "scoped"
+          }
+        ]
+      },
+      "summary": "Hermes Task/Card/Run 与手侧会话的执行域;OC 只做 adapter,不复制本地执行真相。",
+      "title": "Execution",
+      "truth": {
+        "kind": "adapter-external",
+        "owner": "execution",
+        "paths": [
+          "$HERMES_HOME/kanban.db",
+          "$HERMES_HOME/cron/jobs.json",
+          "brain-mcp/domains/execution/hermes_native.py"
+        ],
+        "public_read_boundary": "brain-mcp/domains/execution/hermes_native.py"
+      }
     }
   ],
   "generated_by": "context/context-ops/gen-domain-capabilities.py",
@@ -1006,15 +1111,17 @@
       "agent": "team",
       "area": "goal",
       "artifact": "context",
+      "board": "execution",
       "component": "infra",
       "context": "context",
       "goal": "goal",
       "hand": "infra",
+      "kanban": "execution",
       "machine": "infra",
-      "memory": "context",
+      "memory": "memory",
       "project": "project",
       "repo": "context",
-      "runlog": "context",
+      "runlog": "memory",
       "team": "team",
       "work": "context",
       "workitem": "workitem"
@@ -1032,6 +1139,11 @@
       },
       "artifact://{workitem}/{artifact}": {
         "domain": "context",
+        "status": "implemented",
+        "visibility": "scoped"
+      },
+      "board://{project}/mine": {
+        "domain": "execution",
         "status": "implemented",
         "visibility": "scoped"
       },
@@ -1113,7 +1225,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "bb69a1c7a56ae4d3cf1758bda967b8b707579a708f2d29c1eb47ecc53169fa42",
+  "source_sha256": "4744c3287752bddeb3c621819823c779ecabcdb7c12d27ce3520872ee9659d5f",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",
@@ -1121,6 +1233,8 @@
     "infra/domain.yaml",
     "context/domain.yaml",
     "workitem/domain.yaml",
+    "memory/domain.yaml",
+    "execution/domain.yaml",
     "capability/core/catalog.yaml",
     "team/core/commands/team.md",
     "team/core/commands/project.md",
