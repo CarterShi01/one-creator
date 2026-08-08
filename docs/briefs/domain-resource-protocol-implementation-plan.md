@@ -130,8 +130,10 @@ last_reconciled: "2026-08-08"
 - P6-d 已落地: `validate_domains.py` 不再只检查 manager profile 与 manager skill 的名字存在,
   还会复用 `roster_resolver.resolve_resources()` 确认 `manager.skills[]` 已被对应 profile 实际解析到。
   这把 domain manifest 的 manager contract 与 Team roster 的真实能力绑定收成一条机器门。
-- 下一步是 P6-e:审查各 domain `mutation.validate_after` 与 `ops.validate` 是否存在两份校验命令清单,
-  若有漂移风险,把 mutation validate-after 约束为 ops validate 的子集或显式外部 authority。
+- P6-e 已落地: `validate_domains.py` 现在要求每个 `mutation.validate_after[]` 必须已声明在同一
+  domain 的 `ops.validate[]` 中。当前六个一级资源已满足这个规则,mutation 不能再自带一份游离校验清单。
+- 下一步是 P6-f:审查 `resources.providers` / `resources.api_bindings` / `resources.read`
+  与 generated disclosure/catalog 是否仍有双清单;若有,把注册面改为从 domain catalog 派生或加 drift gate。
 
 ### P1. Manifest 和校验门
 

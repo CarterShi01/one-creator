@@ -153,6 +153,16 @@ def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[st
     return errors
 
 
+def _validate_mutation_validate_after(path: Path, mutation: dict,
+                                      ops_validate: set[str]) -> list[str]:
+    errors = []
+    for command in mutation.get("validate_after") or []:
+        if str(command) not in ops_validate:
+            errors.append("%s: mutation %s validate_after must be declared in ops.validate: %s"
+                          % (_rel(path), mutation.get("name"), command))
+    return errors
+
+
 def _load_team_catalogs() -> tuple[set[str], set[str], dict[str, dict], dict[str, set[str]]]:
     roster = _load_yaml(REPO / "team" / "core" / "roster.yaml")
     resources = capability_api.load(REPO)
@@ -298,6 +308,10 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
         errors.append("%s: public_read_boundary does not exist: %s" % (_rel(path), boundary))
 
     resources = document.get("resources") or {}
+    ops_validate = {
+        str(item)
+        for item in ((document.get("ops") or {}).get("validate") or [])
+    }
     provider_templates = set(context_templates if domain == "context" else ())
     for provider in resources.get("providers") or []:
         if not _path_exists(str(provider)):
@@ -317,6 +331,7 @@ def _validate_one(path: Path, document: dict, roles: set[str], capability_names:
 
     for mutation in document.get("mutations") or []:
         errors.extend(_validate_write_authorities(path, mutation, truth_paths))
+        errors.extend(_validate_mutation_validate_after(path, mutation, ops_validate))
         if not mutation.get("writes"):
             errors.append("%s: mutation %s missing writes" % (_rel(path), mutation.get("name")))
         if not mutation.get("approval"):

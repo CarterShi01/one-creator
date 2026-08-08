@@ -36,6 +36,24 @@ if probe_errors:
     print("✗ canonical capability-catalog write authority should pass:", probe_errors)
     raise SystemExit(1)
 
+probe_errors = validate_domains._validate_mutation_validate_after(
+    validate_domains.Path(probe_path),
+    {"name": "probe", "validate_after": ["python3 team/materialize/model/validate_roster.py"]},
+    {"python3 team/materialize/model/validate_roster.py"},
+)
+if probe_errors:
+    print("✗ mutation validate_after declared in ops.validate should pass:", probe_errors)
+    raise SystemExit(1)
+
+probe_errors = validate_domains._validate_mutation_validate_after(
+    validate_domains.Path(probe_path),
+    {"name": "probe", "validate_after": ["python3 other/check.py"]},
+    {"python3 team/materialize/model/validate_roster.py"},
+)
+if not any("must be declared in ops.validate" in error for error in probe_errors):
+    print("✗ mutation validate_after outside ops.validate should fail")
+    raise SystemExit(1)
+
 probe_errors = validate_domains._validate_manager(
     validate_domains.Path(probe_path),
     {"status": "implemented", "profile": "project-manager", "skills": ["project-governance"]},
