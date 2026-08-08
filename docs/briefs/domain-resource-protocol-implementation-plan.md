@@ -109,7 +109,14 @@ last_reconciled: "2026-08-08"
 - P5-v 已落地: `OC_PROJECT_CORE` 只在同时设置 `OC_ALLOW_PROJECT_CORE_OVERRIDE=1`
   时生效,否则 fail-closed;`selftest_appliers_locking.py` 覆盖该负例,
   `selftest_restructured_paths.py` 额外扫描生产 compose/runbook/Infra 声明不得设置它。
-- 下一步是 P5-w:审查是否还有其他“测试用环境覆盖”缺少 allow-gate 或生产面扫描。
+- P5-w 已落地:审查 `brain-mcp` / `project` / `context` / Infra / Cockpit 的
+  `OC_*` 环境覆盖后,当前只有 `OC_PROJECT_CORE` 属于“可能改写 repo 真相源位置”的
+  测试专用入口,已由 P5-v 加 allow-gate 与生产面扫描。`OC_PROJECTS_ROOT`、
+  `OC_MEMORY_ROOT`、`OC_DB_PATH`、`OC_RECORDS_DB`、`OC_SESSIONS_DB`、
+  `OC_PLATFORM_ROOT` 等是既有运行根、运维逃生阀或测试隔离根,本轮不在协议层额外加
+  allow-gate。
+- 下一步是 P5-x:回到 Domain Resource Protocol 主线,审查 manager profile/resource ops
+  是否还存在协议层与 ops 层双写,并准备收敛到单一 domain manifest/manager contract。
 
 ### P1. Manifest 和校验门
 
