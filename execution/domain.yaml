@@ -36,7 +36,10 @@ resources:
       visibility: scoped
       status: implemented
 mutations: []
-ops: {}
+ops:
+  # 刻意归在 measure 而不是 validate:成本**不设 CI 门**(创始人裁决),它是可读出的数,不是闸。
+  measure:
+    - python3 context/context-ops/slot_cost.py
 manager:
   status: none
   note: >-
@@ -49,6 +52,38 @@ disclosure:
   l2:
     resources:
       - board://{project}/mine
+
+# ══ context_slots —— C0 是**装配点**,不是一层(ADR 0100 ③ · context-layers.md §2.1)═══
+# C0 的 payload 由 harness 组装,OC 绝大部分动不了。逐段标注下来,OC 只有三个杠杆,
+# 于是这里登记的是**槽**,不是条目 —— OC 在 C0 里一个字节都不存,只往槽里投 C1–C3 的根与枝。
+#
+# ★ 「OC 在每只手上的常驻成本」= 三个槽的字节和。**这个数今天算不出来**,
+#   槽一旦声明就能算(`context-ops/slot_cost.py`)。**不设 CI 门**(创始人裁决 2026-08-08):
+#   可读出、可审计,但不拦每一次改 CLAUDE.md。
+context_slots:
+  - id: slot.catalog
+    fills_from: [project, principal]
+    filled_by: disclosure-compiler
+    measure:
+      - .claude/skills/*/SKILL.md          # 只算 name + description,正文不加载
+      - brain-mcp/app/*_api.py             # MCP 工具名录
+    note: Skill 名录只进名字与 description —— harness 对 Skill 本来就是这么做的,那正是根/枝的第一处独立出现。
+
+  - id: slot.resident
+    fills_from: [project, principal]       # CLAUDE.md 根(C2)+ MEMORY.md 根(C3)
+    filled_by: hand-materialization
+    measure:
+      - CLAUDE.md
+      - ~/.claude/CLAUDE.md
+      - $HERMES_HOME/memories/MEMORY.md
+    note: >-
+      ★ 一条纪律(brief §5.3):本槽内容**不得包含 repo 状态**(分支 / git status / 最近 commit)——
+      harness 已经在 System Prompt 里投 gitStatus,重复投 = 白烧常驻预算。报 warning,不阻塞。
+
+  - id: slot.recall
+    fills_from: [principal]                # C3 的枝
+    filled_by: context_read
+    note: 检索命中的 memory 正文。是**每轮追加**的,故成本取近 N 次 recall 的中位数,不是定值。
 
 # ══ carriers[] —— C0 hand-session(ADR 0100 ③;联邦层第一次变成机器可检的)═══════
 # ★ 这三条**全部** truth_owner: federated、status: federated、reads_via: [] ——
