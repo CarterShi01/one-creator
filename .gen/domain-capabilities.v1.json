@@ -59,6 +59,7 @@
           "implemented_by": "brain-mcp/usecases/declare.py",
           "kind": "scoped-upsert",
           "name": "team_upsert",
+          "note": "scope=resource is a compatibility facade for capability/core/catalog.yaml until Capability has its own domain contract.",
           "status": "implemented",
           "validate_after": [
             "python3 team/materialize/model/validate_roster.py"
@@ -1052,7 +1053,7 @@
     }
   },
   "schema_version": 1,
-  "source_sha256": "59f1f9bfe13cbab2ed82a985cfb50b2751e889a861d795ce4d0dd447c863830b",
+  "source_sha256": "246553e56d516d9c23781000c8fe2e331ec482883321aa1f06b5cd6fc450fdbb",
   "sources": [
     "team/domain.yaml",
     "project/domain.yaml",

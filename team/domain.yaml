@@ -46,6 +46,7 @@ mutations:
     validate_after:
       - python3 team/materialize/model/validate_roster.py
     status: implemented
+    note: scope=resource is a compatibility facade for capability/core/catalog.yaml until Capability has its own domain contract.
 ops:
   validate:
     - python3 team/materialize/model/validate_roster.py

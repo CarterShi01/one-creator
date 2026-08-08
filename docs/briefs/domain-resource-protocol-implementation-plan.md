@@ -123,9 +123,12 @@ last_reconciled: "2026-08-08"
   workflow path 与 fixture 中仍把 `team/core/resources.yaml` 当现行事实源的残留已改为
   `capability/core/catalog.yaml` / capability catalog;`selftest_restructured_paths.py`
   扩展扫描 Team/Capability 旧路径,只允许明确 legacy fallback。
-- 下一步是 P5-z:审查 `team_upsert(scope=resource)` 的命名是否还会让人误以为能力目录属于
-  Team truth,评估是否需要拆出 `capability_upsert` facade 或在 command/cockpit 层重命名为
-  capability mutation。
+- P5-z 已落地:审查 `team_upsert(scope=resource)` 后,结论是不立即新增裸
+  `capability_upsert` MCP 工具;因为 Capability 还没有独立 domain contract,直接拆工具会制造
+  “有 mutation、无 domain”的新事实源刺。当前做法是把 `scope=resource` 明确标为 compatibility
+  facade,manifest note 与 API docstring 都钉明它写的是 `capability/core/catalog.yaml` authority。
+- 下一步是 P6-c:如果后续要把 Capability 升成一级 domain,先补 `capability/domain.yaml`、
+  refs/resources/mutations/manager/disclosure,再把 `team_upsert(scope=resource)` 迁成兼容别名。
 
 ### P1. Manifest 和校验门
 
