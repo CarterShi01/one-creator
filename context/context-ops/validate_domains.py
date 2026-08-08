@@ -161,9 +161,13 @@ def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[st
         if authority not in KNOWN_WRITE_AUTHORITIES:
             errors.append("%s: mutation %s unknown write authority %s for %s"
                           % (_rel(path), mutation.get("name"), authority, entry))
-        if authority == "capability-catalog" and entry != str(capability_api.CANONICAL):
+        # ★ `as_posix()` 不是 `str()`:后者在 Windows 上出反斜杠,而 domain.yaml 里的
+        #   路径恒为正斜杠 ⇒ 这道闸在任何 Windows 开发机上必红、Linux 上才过。
+        #   声明里的路径是**平台无关的仓内相对路径**,比对也必须平台无关。
+        if authority == "capability-catalog" and entry != capability_api.CANONICAL.as_posix():
             errors.append("%s: mutation %s capability-catalog authority must target %s, got %s"
-                          % (_rel(path), mutation.get("name"), capability_api.CANONICAL, entry))
+                          % (_rel(path), mutation.get("name"),
+                             capability_api.CANONICAL.as_posix(), entry))
 
     for entry in writes:
         if _write_is_covered_by_truth(entry, truth_paths):
