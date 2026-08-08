@@ -1,0 +1,501 @@
+# ⚠️ 生成文件 —— 不要手改。
+# 源:各 <domain>/domain.yaml 的 carriers[](ADR 0100 ⑨:声明住 domain,context 只出 schema 与编译器)。
+# 重新生成:python3 context/materialize/compile/carriers.py
+# 漂移门:  python3 context/materialize/compile/carriers.py --check
+#
+# `tier` 是**派生**值(= f(subject, medium),context-ops/derive_tier.py 唯一实现),
+# 不是声明值 —— 想改它得改 (subject, medium),不是改这里(ADR 0100 ⑥)。
+# 本文件是**派生物**:可重建、**不进备份**(storage-plane.md §1 规则 1)。
+schema_version: 1
+generated_from:
+- context/domain.yaml
+- execution/domain.yaml
+- memory/domain.yaml
+- workitem/domain.yaml
+count: 23
+roots:
+  principal/federated: user-profile
+  principal/memory-center: global-memory
+  project/git-repo: claude-md
+  project/memory-center: project-memory
+  workitem/memory-center: spec
+carriers:
+- id: hand-session-transcript
+  subject: hand-session
+  role: truth
+  truth_owner: federated
+  medium: federated
+  writer:
+  - agent
+  accrual: append
+  promote_to:
+  - workitem
+  - principal
+  trigger: subject_end
+  reads_via: []
+  status: federated
+  domain: execution
+  tier: 0
+- id: harness-payload
+  subject: hand-session
+  role: truth
+  truth_owner: federated
+  medium: federated
+  writer:
+  - machine
+  reads_via: []
+  status: federated
+  domain: execution
+  tier: 0
+- id: hermes-card-context
+  subject: hand-session
+  role: truth
+  truth_owner: federated
+  medium: federated
+  writer:
+  - agent
+  accrual: append
+  promote_to:
+  - workitem
+  trigger: subject_end
+  reads_via: []
+  status: federated
+  domain: execution
+  tier: 0
+- id: artifact-index
+  subject: workitem
+  role: truth
+  truth_owner: workitem
+  root_ref: spec
+  medium: memory-center
+  writer:
+  - agent
+  accrual: append
+  compact: never
+  evict: archive
+  reads_via:
+  - workitem-artifact
+  note: 真相在 <center>/memory/<project>/<unit>/artifact-index.yaml,由 coordinator 单写;artifact:// 先经 WorkItem
+    Store 定位 Project 与 Index。
+  status: implemented
+  domain: workitem
+  tier: 1
+- id: plan
+  subject: workitem
+  role: truth
+  truth_owner: workitem
+  root_ref: spec
+  medium: memory-center
+  writer:
+  - agent
+  accrual: upsert
+  compact: in-place
+  trigger: subject_end
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - work-unit
+  schema: work-doc.schema.json
+  dir:
+  - <unit>/context
+  template: templates/single/plan.md
+  status: implemented
+  domain: workitem
+  tier: 1
+- id: report
+  subject: workitem
+  role: truth
+  truth_owner: workitem
+  root_ref: spec
+  medium: memory-center
+  writer:
+  - agent
+  accrual: upsert
+  compact: in-place
+  trigger: subject_end
+  evict: archive
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - work-unit
+  schema: work-doc.schema.json
+  dir:
+  - <unit>/reports
+  - <unit>/context
+  template: templates/single/report.md
+  note: report_kind ∈ {qa, review, handoff, acceptance}(闭集在 work-doc.schema.json)。 qa|review|handoff 住
+    <unit>/reports/report-<kind>.md;acceptance 住 <unit>/context/acceptance.md。
+  status: implemented
+  domain: workitem
+  tier: 1
+- id: spec
+  subject: workitem
+  role: truth
+  truth_owner: workitem
+  root: true
+  budget: 8000
+  medium: memory-center
+  writer:
+  - agent
+  accrual: upsert
+  compact: in-place
+  promote_to:
+  - project
+  - principal
+  trigger: subject_end
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - work-unit
+  schema: work-doc.schema.json
+  dir:
+  - <unit>/context
+  template: templates/single/spec.md
+  status: implemented
+  domain: workitem
+  tier: 1
+- id: adr
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: adr-index
+  medium: git-repo
+  writer:
+  - agent
+  - human
+  accrual: append
+  compact: never
+  evict: archive
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  schema: adr.schema.json
+  dir:
+  - docs/adr
+  template: templates/durable/adr-template.md
+  harvest: adr
+  note: 决策 diff,append-only,永不删;被取代就新写一份回链(supersedes/superseded_by)。
+  status: implemented
+  domain: context
+  tier: 2
+- id: adr-index
+  subject: project
+  role: projection
+  truth_owner: context
+  root_ref: claude-md
+  medium: git-repo
+  writer:
+  - machine
+  accrual: upsert
+  trigger: manual
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  status: implemented
+  domain: context
+  tier: 2
+- id: claude-md
+  subject: project
+  role: truth
+  truth_owner: context
+  root: true
+  medium: git-repo
+  writer:
+  - human
+  accrual: upsert
+  compact: in-place
+  trigger: manual
+  evict: retire
+  audience:
+  - assistant
+  reads_via:
+  - project-document
+  status: implemented
+  domain: context
+  tier: 2
+- id: design
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: design-index
+  medium: git-repo
+  writer:
+  - agent
+  - human
+  accrual: upsert
+  compact: in-place
+  promote_to:
+  - principal
+  trigger: manual
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  schema: design-doc.schema.json
+  dir:
+  - docs/design
+  template: templates/durable/design-chapter.md
+  harvest: design
+  note: 现状 integral,当前状态唯一真相源;每域恰好一篇 canon 持有者。
+  status: implemented
+  domain: context
+  tier: 2
+- id: design-index
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: claude-md
+  medium: git-repo
+  writer:
+  - agent
+  - human
+  accrual: upsert
+  compact: in-place
+  trigger: manual
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  status: implemented
+  domain: context
+  tier: 2
+- id: oc-skills
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: claude-md
+  medium: git-repo
+  writer:
+  - human
+  accrual: upsert
+  compact: in-place
+  trigger: manual
+  evict: retire
+  audience:
+  - assistant
+  reads_via:
+  - project-document
+  status: implemented
+  domain: context
+  tier: 2
+- id: product
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: design-index
+  medium: git-repo
+  writer:
+  - human
+  accrual: upsert
+  compact: in-place
+  trigger: manual
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  schema: product-doc.schema.json
+  dir:
+  - docs/product
+  template: templates/durable/product-doc.md
+  note: 产品真相的根。刻意不设 harvest —— 扩闭集是行为改变,须单独裁决(ADR 0086 明确不做)。
+  status: implemented
+  domain: context
+  tier: 2
+- id: reference
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: claude-md
+  medium: git-repo
+  writer:
+  - human
+  accrual: upsert
+  compact: in-place
+  trigger: manual
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  schema: ops-doc.schema.json
+  dir:
+  - docs
+  note: 顶层活参考。与 runbook 共用 ops schema。
+  status: implemented
+  domain: context
+  tier: 2
+- id: research
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: design-index
+  medium: git-repo
+  writer:
+  - agent
+  - human
+  accrual: append
+  compact: never
+  evict: archive
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  schema: research-doc.schema.json
+  dir:
+  - docs/research
+  template: templates/durable/research-doc.md
+  harvest: research
+  note: 去锚定归档,无权威;正文首行必带 banner(历史调研档 / 设计深挖)。
+  status: implemented
+  domain: context
+  tier: 2
+- id: runbook
+  subject: project
+  role: truth
+  truth_owner: context
+  root_ref: claude-md
+  medium: git-repo
+  writer:
+  - human
+  accrual: upsert
+  compact: in-place
+  trigger: manual
+  evict: retire
+  audience:
+  - user
+  - assistant
+  reads_via:
+  - project-document
+  schema: ops-doc.schema.json
+  dir:
+  - docs
+  note: 顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。
+  status: implemented
+  domain: context
+  tier: 2
+- id: semantic
+  subject: project
+  role: projection
+  truth_owner: context
+  medium: git-repo
+  writer:
+  - machine
+  accrual: upsert
+  reads_via: []
+  note: 语义卡 Catalog(ADR 0078/0079),内容寻址、有 lock 与 hash 漂移门。刻意无 harvest —— 编译产物,人往里留不了东西。
+  status: implemented
+  domain: context
+  tier: 2
+- id: global-memory
+  subject: principal
+  role: truth
+  truth_owner: memory
+  root: true
+  medium: memory-center
+  writer:
+  - agent
+  accrual: upsert
+  compact: curate
+  trigger: periodic
+  evict: retire
+  audience:
+  - assistant
+  reads_via:
+  - global-memory
+  harvest: learn
+  note: C3 的 curated 挡(有界精选,promote-gate,每轮注入系统提示)。大脑记忆是索引不是仓库。
+  status: implemented
+  domain: memory
+  tier: 3
+- id: global-notes
+  subject: principal
+  role: truth
+  truth_owner: memory
+  root_ref: global-memory
+  medium: memory-center
+  writer:
+  - agent
+  accrual: append
+  compact: never
+  evict: archive
+  audience:
+  - assistant
+  reads_via:
+  - global-memory
+  status: implemented
+  domain: memory
+  tier: 3
+- id: project-memory
+  subject: project
+  role: truth
+  truth_owner: memory
+  root: true
+  medium: memory-center
+  writer:
+  - agent
+  accrual: append
+  compact: never
+  evict: archive
+  audience:
+  - assistant
+  reads_via:
+  - project-memory
+  status: implemented
+  domain: memory
+  tier: 3
+- id: runlog
+  subject: principal
+  role: truth
+  truth_owner: memory
+  root_ref: global-memory
+  medium: memory-center
+  writer:
+  - machine
+  accrual: append
+  compact: never
+  evict: archive
+  audience:
+  - assistant
+  reads_via:
+  - runlog-entry
+  note: '机制待建:runlog-export 尚未实现,当前这一挡没有落点,别按「已经在自动归档」推理。 读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。'
+  status: planned
+  domain: memory
+  tier: 3
+- id: user-profile
+  subject: principal
+  role: truth
+  truth_owner: federated
+  root: true
+  medium: federated
+  writer:
+  - human
+  accrual: upsert
+  compact: curate
+  trigger: manual
+  evict: retire
+  audience:
+  - assistant
+  reads_via:
+  - global-memory
+  status: federated
+  domain: memory
+  tier: 3

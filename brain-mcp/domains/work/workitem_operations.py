@@ -72,6 +72,25 @@ def cancel(service, workitem_ref, expected_revision, actor="workitem-runtime"):
     return {"workitem": saved, "execution": result, "receipt": receipt}
 
 
+def _orphan_errors(subject):
+    """孤儿闸的规则住**声明侧**(`context/api.py::orphan_errors`),这里只转发。
+
+    声明侧不可达时返回 `[]` —— 刻意的:闸缺席不该把关单也一起打死,
+    而 `--carriers` 那道 CI 门已经在提交前守住同一批声明(两道,不减)。
+    """
+    try:
+        import os                                             # noqa: PLC0415
+        import sys                                            # noqa: PLC0415
+        here = os.path.dirname(os.path.abspath(__file__))
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(here)))
+        if repo not in sys.path:
+            sys.path.insert(0, repo)
+        from context import api                               # noqa: PLC0415
+        return api.orphan_errors(subject)
+    except Exception:                                         # noqa: BLE001
+        return []
+
+
 def harvest_summary(service, manifest):
     summary = {"documents": [], "harvest": {}, "pending": [],
                "long_term_count": 0, "blocking": False}
@@ -114,6 +133,13 @@ def accept(service, workitem_ref, artifact_index_ref, expected_revision,
     observation = service.kanban().card_observation(card_id, board=board)
     if observation.get("error") or (observation.get("card") or {}).get("status") != "done":
         raise WorkItemConflict("root Card must be done before WorkItem acceptance")
+    # ★ 孤儿闸(ADR 0100 ⑤ · brief §6.3):WorkItem 是 C1 主体,accept = 主体终结。
+    #   终结时该主体下每条 carrier 必须命中 promote_to 或 evict,否则它的结论会**静默消失**。
+    #   放在状态迁移**之前** —— 拦住的是「还没落盘」,不是「已经落了再回滚」。
+    #   ⚠️ 它拦的是**声明缺陷**不是人的判断(ADR 0062:关单是汇总不是门,判断权在人)。
+    #   只问「有没有去向」,不问「该不该留」;所以它不可能因为「人还没决定」而红。
+    for problem in _orphan_errors("workitem"):
+        raise WorkItemValidationError(problem)
     project_slug = manifest["project_ref"][len("project://"):]
     if not artifact_index_ref.startswith(("work://%s/" % project_slug,
                                           "repo://%s/" % project_slug)):
@@ -134,6 +160,10 @@ def accept(service, workitem_ref, artifact_index_ref, expected_revision,
     receipt = service._write_receipt(
         saved, "accepted", actor,
         [saved["runtime"]["root_card_ref"], artifact_index_ref])
+    # ★ 两个动作的失败处置**必须不同**(ADR 0100 ⑤ · brief §6.2),否则拆了等于没拆:
+    #   compact 那半失败 = 根变胖,**可见可回滚** → 吞成 warning,关单继续。
+    #   promote 那半失败 = 结论**静默丢失**,不可见 → 由上面的孤儿闸在迁移前阻断。
+    #   此处这个 try 是 compact 那半 —— 汇总算不出来不该把已经 done 的单卡住。
     try:
         harvest = harvest_summary(service, saved)
     except Exception as error:  # noqa: BLE001

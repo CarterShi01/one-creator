@@ -1,0 +1,138 @@
+# memory/domain.yaml —— Memory 域 manifest(协议 §1.2「终态需要自己的 manifest」· ADR 0100 ⑨)
+#
+# 【为什么现在建】brief §4.1 前置 B:`MEMORY.md` / `USER.md` / 项目记忆 / `runlog` 这几条
+#   carrier 归 Memory 域,而六份 manifest 里没有它 —— 没有落点,carriers 一写就红。
+#
+# 【本轮只描述现状,不改行为】三处刻意留白,都是现状不是遗漏:
+#   · 没有声明侧 `<domain>/api.py`。Memory 的 truth 是**文件树**不是声明 YAML,
+#     与 goal/infra/context 形态不同;读边界落在业务层的归属闸上(见 public_read_boundary)。
+#   · `resources.read: []`。`memory://` 的读模板今天登记在 `context/domain.yaml` ——
+#     那正是协议 §1.3 刺 #6(context 被误当第六个管理域)。在这里再写一份就是第二张模板表
+#     (违反 §9 不变量 5)。收口归 M6,不在本轮。
+#   · `mutations: []`。写口今天是双轨(`memory_tools.py` vs `memory_center.py`),
+#     登记会一次登记两套写口、把违反固化成声明。收口是 M6 #1(**优先级最高**:
+#     旧模型下只是「迁移没做完」,新模型下是协议 §2.1「同一主体两个 truth」的违反)。
+schema_version: 1
+domain: memory
+title: Memory
+summary: 中心 Memory 空间与全局/项目记忆正文的资源域;C3 principal 与 C2 project 记忆的落点。
+truth:
+  kind: file-tree
+  owner: memory
+  paths:
+    # 中心 Memory 根:OC_MEMORY_ROOT > <HERMES_HOME>/memory > 仓内兜底
+    # (唯一解析站点 brain-mcp/domains/memory/memory_space.py::root())
+    - $OC_MEMORY_ROOT
+    - $HERMES_HOME/memories/MEMORY.md
+    - $HERMES_HOME/memories/USER.md
+    - brain-mcp/domains/memory/memory_space.py
+  # 归属闸:读 Memory 正文必经它判可见性(can_see → project.members)。
+  # 不是 memory_api.py —— 那是 MCP 门面,门面不是边界。
+  public_read_boundary: brain-mcp/domains/memory/memory_center.py
+refs:
+  # ⚠️ `context/domain.yaml` 今天**也**列着这两个 scheme —— 那是刺 #6 的现状,不是重复声明。
+  #    这里登记的是「本域资源的地址用什么 scheme」,收口后 context 那份该缩回去。
+  schemes: [memory, runlog]
+resources:
+  providers: []
+  api_bindings: []
+  read: []
+mutations: []
+ops: {}
+manager:
+  status: planned
+  note: >-
+    Memory 尚无 manager profile。前置是 M6 #1 双轨收口 —— 在同一主体还有两个 truth 时
+    立 manager,等于给违反配一个负责人。
+commands: []
+disclosure:
+  l0:
+    route: domain-summary
+
+# ══ carriers[] —— C3 principal 与 C2 project 的 memory-center 那一格 ═══════════
+# ★ brief §2.1 警告的那条拆分在这里落地(§4.5):存量注册表的 `memory` 一条挂着两个
+#   template、跨两个主体,拆成 `global-memory`(principal)与 `project-memory`(project)。
+#   两条派生 tier 都是 3,存量那一条也是 3 —— **--tier-parity 仍绿**。
+# ★ 根按 (subject, medium) 数(§5.2 裁决),故本域有三个根,各占一格:
+#     (principal, memory-center) → global-memory
+#     (principal, federated)     → user-profile     ← ADR 0021 红线,OC 不拥有
+#     (project,   memory-center) → project-memory   ← §4.5 那格 root_ref 作废,以 ADR 0100 ⑥ 为准
+carriers:
+  - id: global-memory
+    subject: principal
+    role: truth
+    truth_owner: memory
+    root: true
+    medium: memory-center
+    writer: [agent]
+    accrual: upsert
+    compact: curate          # upsert + curate ≡ 有 promote-gate 的 curated(§4.3)
+    trigger: periodic        # reflux 每周 digest
+    evict: retire
+    audience: [assistant]
+    reads_via: [global-memory]
+    harvest: learn           # ★ token 是动作(经 /learn 上浮)不是落点 —— 故不能直接复用 id
+    note: C3 的 curated 挡(有界精选,promote-gate,每轮注入系统提示)。大脑记忆是索引不是仓库。
+    status: implemented
+
+  - id: user-profile
+    subject: principal
+    role: truth
+    truth_owner: federated   # ADR 0021 红线:谁都不碰
+    root: true
+    medium: federated
+    writer: [human]
+    accrual: upsert
+    compact: curate
+    trigger: manual
+    evict: retire
+    audience: [assistant]
+    reads_via: [global-memory]
+    status: federated        # OC 登记但管不着
+
+  - id: global-notes
+    subject: principal
+    role: truth
+    truth_owner: memory
+    root_ref: global-memory
+    medium: memory-center
+    writer: [agent]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [assistant]
+    reads_via: [global-memory]
+    status: implemented
+
+  - id: runlog
+    subject: principal
+    role: truth
+    truth_owner: memory
+    root_ref: global-memory
+    medium: memory-center
+    writer: [machine]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [assistant]
+    reads_via: [runlog-entry]
+    note: >-
+      机制待建:runlog-export 尚未实现,当前这一挡没有落点,别按「已经在自动归档」推理。
+      读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。
+    # ★ 写侧从未建(runlog-export 尚未实现)。新模型下的归因:C3 的 append 枝**没有落点**。
+    #   读侧 scheme 已可用,缺的是写侧导出与自动 git 备份。修法是 M6 #2。
+    status: planned
+
+  - id: project-memory
+    subject: project         # ★ 与 global-memory 不同主体 —— 这正是拆条目的理由
+    role: truth
+    truth_owner: memory
+    root: true
+    medium: memory-center
+    writer: [agent]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [assistant]
+    reads_via: [project-memory]
+    status: implemented

@@ -120,12 +120,19 @@ turn 与 session 曾拟分开(trigger 不同:窗口撞顶 vs 收工)。合并的
 
 同一形状解释四组东西:
 
-| subject | 根 | 枝 |
+| subject × medium | 根 | 枝 |
 |---|---|---|
-| C0 | (三个槽,不持内容) | — |
-| C1 workitem | `spec.md` | `plan.md` · `acceptance.md` · `reports/` · `artifact-index.yaml` |
-| C2 project | `CLAUDE.md` · `docs/design/README.md` · `docs/adr/README.md` | `oc-*` skills · `design/*.md` · `adr/*.md` · `research/*.md` · `product/*.md` |
-| C3 principal | `MEMORY.md` | 项目记忆 · `runlog` · `global-notes` |
+| C0 · federated | (三个槽,不持内容) | — |
+| C1 workitem · memory-center | `spec.md` | `plan.md` · `acceptance.md` · `reports/` · `artifact-index.yaml` |
+| C2 project · **git-repo** | `CLAUDE.md` | `oc-*` skills · `docs/design/README.md` · `docs/adr/README.md` · `design/*.md` · `adr/*.md` · `research/*.md` · `product/*.md` |
+| C2 project · **memory-center** | 项目记忆 | — |
+| C3 principal · **memory-center** | `MEMORY.md` | `runlog` · `global-notes` |
+| C3 principal · **federated** | `USER.md`(ADR 0021 红线,OC 不拥有) | — |
+
+> **根按 `(subject, medium)` 数,不按 `subject` 数**(创始人裁决 2026-08-08,见 §5.2)。
+> `docs/design/README.md` 与 `docs/adr/README.md` 是**枝**不是根 —— 索引的索引仍是枝;
+> C2 的常驻入口只有 `CLAUDE.md` 一个(它四个常驻段刚搬进 `oc-*` skills、只留四行指针,
+> 那次瘦身正是"它是根"的证据)。
 
 ### 3.1 C1 的根是 `spec`,`ask` 是触发点
 
@@ -184,10 +191,10 @@ accrual: upsert + compact: curate     ≡ 有 promote-gate 的 curated    MEMORY
 | **定位** | `subject` | `hand-session` · `workitem` · `project` · `principal` | 主体终结 ⟹ 必须命中一条 `promote_to` 或 `evict`(§4) |
 | | `role` | `truth` · `projection` · `cache` | `projection`/`cache` 必带 `generated_from`,且**禁止**进备份 |
 | | `truth_owner` | `<domain>` · `federated` | 必须 == 所在 `domain.yaml` 的 `truth.owner`,或显式 `federated` |
-| **索引树** | `root` | `true` | 每个 subject 的根**恰好一个** |
+| **索引树** | `root` | `true` | 每个 **`(subject, medium)`** 的根**恰好一个**(§5.2) |
 | | `root_ref` | 枝必填,指回根 | 孤儿枝闸(§3.2) |
 | | `budget` | 字节数,**只对根有意义** | 可读出、**不设 CI 门** |
-| **积累** | `writer` | `human` · `agent` · `machine` | `agent` ⟹ 必须能追溯到一条 `mutations[]`;`machine` ⟹ 必须有 doctor |
+| **积累** | `writer` | **数组**,取自 `human` · `agent` · `machine` | `agent` ⟹ 必须能追溯到一条 `mutations[]`;`machine` ⟹ 必须有 doctor |
 | | `accrual` | `append` · `upsert` | 与 `compact` 组合派生 archive/curated(§4.3) |
 | **精简** | `compact` | `never` · `in-place` · `curate` | |
 | | `promote_to` | 上一层的 `subject` 值 | 只许向寿命更长的主体 |
@@ -200,6 +207,83 @@ accrual: upsert + compact: curate     ≡ 有 promote-gate 的 curated    MEMORY
 
 **`injection` 字段刻意不存在** —— 它是 `root`/`root_ref` 的推论(根常驻、枝按需),
 留着就是第二套词汇。
+
+### 5.1 契约字段 ≠ 登记字段(创始人裁决 2026-08-08)
+
+上表 17 个是**契约字段** —— 它们全部从 §1 的定义四子句推出,是「这份上下文**是什么**」。
+另有四个键是「**登记这件事**本身」的属性,推不出定义四子句,但没有它们 `carriers[]` 写不出来:
+
+| 登记字段 | 为什么不在上表 | 谁在用 |
+|---|---|---|
+| `id` | 不是上下文的属性,是**条目的名字** | `root_ref` 指它;§4.4 根唯一/孤儿枝两条闸靠它 |
+| `status` | `implemented` / `planned` / `federated` —— 说的是**实现进度**与归属,不是上下文性质 | 让缺口可被 doctor 看见(同 `context-registry.yaml` 既有约定) |
+| `reads_via` | 指向 `resources.read[]` 的模板名 | 协议 §9 不变量 5:不得新写第二份模板表 |
+| `schema` | frontmatter 形检文件 | 形检;且是 `form` 的判别式(§5.3) |
+| `dir` | 正文落点目录 | `workitem_service._expected_documents()` |
+| `template` | 起草模板 | scaffold;前缀须与派生 tier 对齐 |
+| `harvest` | 作为**收割目标**时的别名(★ 与 `promote_to` 方向相反) | 关单汇总的去向闭集(ADR 0086 ⑦) |
+| `note` | 一句话人读说明 | `status: planned` 必带 |
+
+**判据没有放松,而是分了两层**:§1 那把尺量的是「这份上下文是什么」,量不到「它在册子里怎么记」。
+把 `id` 塞进上表会让「全部字段都由四子句推出」这句话变假;把它排除在 schema 之外则 `carriers[]`
+根本写不出来。故 `carrier.schema.json` 分两组声明,两组各自闭集,`additionalProperties: false` 不变。
+
+> **推论**:`ref` 与 `reads_via` 不重复 —— 前者是这条 carrier 自己的地址(契约),
+> 后者是它经哪条已登记模板被读到(登记)。同时写两份模板表才是协议 §9 不变量 5 要挡的东西。
+
+**`writer` 收成数组**(同裁决):§6 的 `docs/design/*.md` · `docs/adr/*.md` · `docs/research/*.md`
+三行本来就写着「agent+human」,单值 enum 表达不了。取值闭集不变,只是形状与
+`promote_to` / `audience` 对齐 —— 单写者写 `[agent]`,不再有第二种写法。
+
+### 5.2 根按 `(subject, medium)` 数(创始人裁决 2026-08-08)
+
+原文写的是「每个 `subject` 的根恰好一个」。落 `carriers[]` 时发现**本章自己规定的登记内容
+必然让这条闸红**,四处:
+
+| # | 冲突 | 出处 |
+|---|---|---|
+| 1 | C3 两个根:`MEMORY.md` 与 `USER.md` | §6 两行都打 ✅ |
+| 2 | C2 三个根:`CLAUDE.md` · `design/README` · `adr/README` | §3 原树表 |
+| 3 | `root_ref: design/README` / `adr/README` 指向**没有登记的条目** | §6 四行 |
+| 4 | `project-memory` 的 subject 是 `project`,`root_ref` 却指 `principal` 的根 | brief §4.5 |
+
+**裁定:根的计数粒度改为 `(subject, medium)`。** 理由不是让门变绿,而是 ADR 0100 ⑥ 的论证
+本来就是这个 —— 「`(project, git-repo) → 2` 与 `(project, memory-center) → 3` 把两个挤在
+旧 tier 3 里的东西干净分开」。既然**索引树本来就按 medium 分叉**,根就该按 `(subject, medium)` 数。
+
+于是 #1 #2 #4 自动消失(见 §3 新树表);#3 靠**补两条枝**解决 —— `docs/design/README.md`
+与 `docs/adr/README.md` 登记为 `root_ref: claude-md` 的枝,索引的索引仍是枝。
+**brief §4.5 那格 `root_ref: global-memory` 作废,以 ADR 0100 ⑥ 为准**:`project-memory`
+是 `(project, memory-center)` 的**根**,不是 `principal` 树的枝。
+
+配套多一条闸:**`root_ref` 必须指向同一 `(subject, medium)` 的根** —— 否则跨树挂靠会静默
+通过,而那正是 #4 的形状。
+
+### 5.3 `kind` / `form` 是派生,不是字段(创始人裁决 2026-08-08)
+
+要让 `carriers[]` 完整到**足以取代** `context-registry.yaml`,注册表那六个字段得有归属。
+裁下来是三类,不是一类 —— **那把尺不能只用一次**:
+
+| 字段 | 归属 | 判据 |
+|---|---|---|
+| `kind` | **派生** | ADR 0100 ⑦ 已判:`append + never ≡ archive`、`upsert + in-place ≡ curated`、`upsert + curate ≡ 有 promote-gate 的 curated`。它是推论,声明它就是留第二套词汇 |
+| `form` | **派生** | 注册表自己的规则就是判别式:`form: doc ⟹ 必填 schema`、`form: store ⟹ 禁止 schema`。故 **doc ⟺ 有 `schema`**,13 条逐条对得上 |
+| `dir` · `template` · `harvest` · `note` | **登记字段**(§5.1) | 都是「登记这件事本身」:落点 / 起草模板 / 收割别名 / 人读说明 |
+
+**为什么不把六个一起塞进登记组**:`kind`/`form` 能从别的字段算出来,声明它们等于给漂移开一道口子。
+这比注册表现在的样子**更严**,不是更松。
+
+> **`harvest` 与 `promote_to` 方向相反,别读串**:
+> `promote_to` 是**出向** —— 我的结论上浮到哪个主体;
+> `harvest` 是**入向** —— 别人可以收割进我,用什么 token 指代我。
+> 两者同时存在不是重复。`global-memory` 的 token 是 `learn`(写的是**动作**不是落点),
+> 这正是 ADR 0086 ⑦ 说它不能直接复用 `id` 的原因。
+
+**这条同时改掉 M5 的做法**:brief §7.1 要把 `context-registry.yaml` 变成编译产物。
+把它做成**永久生成物**是把过渡期四步(加声明 → 加对账门 → 切消费者 → 删旧)的第 4 步
+做成了「永远生成」。终态应该是**删掉它**,故本轮做的是**全字段对账门**
+(`--registry-parity`):证明 `carriers[]` 已经逐字段覆盖存量 13 条,于是「切消费者」这一步
+是安全的。注册表在那之前原样不动。
 
 ## 6. 全量登记
 
@@ -290,7 +374,9 @@ disclosure compiler ──消费── C0 三个槽
 
 - **主轴是主体(`subject`),不是持久度。** `tier` 是 `(subject, medium)` 的派生值,不得回到声明位。
 - **OC 只拥有 C1–C3;C0 只有三个投影槽**,一个字节都不存。
-- **每个 subject 的根恰好一个**;枝必带 `root_ref`,孤儿枝即 bug。
+- **每个 `(subject, medium)` 的根恰好一个**(§5.2 裁决);枝必带 `root_ref` 且指回**同一格**的根,
+  孤儿枝与跨树挂靠都即 bug。`role: projection`/`cache` 与 `truth_owner: federated` 不入索引树,
+  故不参与这两条(编译产物与 OC 不拥有的东西都不是索引入口)。
 - **`budget` 只约束根。** 枝无界是设计,不是失控 —— 这正是"无界增长 + 固定常驻"能同时成立的机制。
 - **`compact` 与 `promote` 是两个动作**,不得再合并成一个 `harvest` token;二者失败模式不同(变胖 vs 静默丢失)。
 - **`promote_to` 只许向寿命更长的主体。**

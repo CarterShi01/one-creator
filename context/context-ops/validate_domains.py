@@ -27,7 +27,10 @@ if str(REPO) not in sys.path:
 from capability import api as capability_api  # noqa: E402
 
 SCHEMA = REPO / "context" / "core" / "domain-manifest.schema.json"
-DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem")
+# ADR 0100 ⑨ / brief §4.1 前置 B:memory 与 execution 是 carriers[] 的落点,
+# 协议 §1.2 早已判它们「终态需要自己的 manifest」,本轮补齐(只描述现状,不改行为)。
+DOMAIN_DIRS = ("team", "project", "goal", "infra", "context", "workitem",
+               "memory", "execution")
 HUMAN_CONFIRMATION_MARKERS = ("明确点头", "显式点头", "用户点头", "用户确认", "确认?")
 APPROVAL_CONTEXT_MARKERS = ("approval_prepare", "approval_ref", "approval_choice", "approval_source")
 KNOWN_WRITE_AUTHORITIES = {
@@ -48,6 +51,24 @@ def _load_json(path: Path):
         return json.load(stream)
 
 
+def _schema_registry():
+    """把 context/core/ 下的 *.schema.json 按 `$id` 就地登记,供 manifest 的 $ref 解析。
+
+    manifest schema 用 `$ref` 引 `carrier.schema.json`(ADR 0100 ⑨:条目 schema 的单一
+    真相源在 context/,不在 manifest 里复制一份)。没有这张 registry,`$ref` 会被当成
+    **网络地址**去抓 —— CI 上表现为超时或静默放行,两种都比红更糟。
+    """
+    from referencing import Registry, Resource            # noqa: PLC0415
+
+    resources = []
+    for path in sorted(SCHEMA.parent.glob("*.schema.json")):
+        document = _load_json(path)
+        identifier = document.get("$id")
+        if identifier:
+            resources.append((identifier, Resource.from_contents(document)))
+    return Registry().with_resources(resources)
+
+
 def _schema_errors(path: Path, document: dict) -> list[str]:
     try:
         import jsonschema
@@ -58,7 +79,7 @@ def _schema_errors(path: Path, document: dict) -> list[str]:
         return ["schema fallback missing key: %s" % key for key in missing]
 
     schema = _load_json(SCHEMA)
-    validator = jsonschema.Draft202012Validator(schema)
+    validator = jsonschema.Draft202012Validator(schema, registry=_schema_registry())
     out = []
     for error in sorted(validator.iter_errors(document), key=lambda item: list(item.path)):
         location = ".".join(str(part) for part in error.path) or "<root>"
@@ -140,9 +161,13 @@ def _validate_write_authorities(path: Path, mutation: dict, truth_paths: list[st
         if authority not in KNOWN_WRITE_AUTHORITIES:
             errors.append("%s: mutation %s unknown write authority %s for %s"
                           % (_rel(path), mutation.get("name"), authority, entry))
-        if authority == "capability-catalog" and entry != str(capability_api.CANONICAL):
+        # ★ `as_posix()` 不是 `str()`:后者在 Windows 上出反斜杠,而 domain.yaml 里的
+        #   路径恒为正斜杠 ⇒ 这道闸在任何 Windows 开发机上必红、Linux 上才过。
+        #   声明里的路径是**平台无关的仓内相对路径**,比对也必须平台无关。
+        if authority == "capability-catalog" and entry != capability_api.CANONICAL.as_posix():
             errors.append("%s: mutation %s capability-catalog authority must target %s, got %s"
-                          % (_rel(path), mutation.get("name"), capability_api.CANONICAL, entry))
+                          % (_rel(path), mutation.get("name"),
+                             capability_api.CANONICAL.as_posix(), entry))
 
     for entry in writes:
         if _write_is_covered_by_truth(entry, truth_paths):

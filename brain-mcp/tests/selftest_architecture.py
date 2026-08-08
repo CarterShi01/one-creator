@@ -177,10 +177,12 @@ if os.path.isdir(usecase_dir):
     have = {f[:-3] for f in os.listdir(usecase_dir) if f.endswith(".py")}
     expected = {"open_work", "plan_work", "accept_work", "abandon_work", "pull_next",
                 "report_work", "respond_pending", "deposit_learning", "harvest_work",
-                "declare", "onboard_user"}
+                "declare", "onboard_user",
+                # ADR 0100 (5): harvest 拆成两个动作,失败模式不同故必须分文件
+                "compact_context", "promote_context"}
     missing_usecases = sorted(
         name for name in expected - have if "usecases:%s" % name not in KNOWN_VIOLATIONS)
-    check("★ 不变量 4:11 个用例都有文件", not missing_usecases, missing_usecases)
+    check("★ 不变量 4:13 个用例都有文件", not missing_usecases, missing_usecases)
 else:
     print("SKIP 不变量 4:usecases/ 尚未建立(W5)")
 

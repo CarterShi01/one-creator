@@ -39,10 +39,13 @@ mutations: []
 ops:
   validate:
     - python3 context/context-ops/validate_registry.py
+    - python3 context/context-ops/validate_registry.py --tier-parity --carriers --registry-parity --scheme-registration
     - python3 context/context-ops/validate-adr.py
+    - python3 context/materialize/compile/carriers.py --check
   materialize:
     - python3 context/context-ops/gen-design-index.py docs/design
     - python3 context/context-ops/gen-adr-index.py docs/adr
+    - python3 context/materialize/compile/carriers.py
 manager:
   status: implemented
   profile: context-manager
@@ -64,3 +67,197 @@ disclosure:
       - artifact://{workitem}/{artifact}
   l3:
     tools: []
+
+# ══ carriers[] —— C2 的索引树(ADR 0100 ④ · context-layers.md §3 §6)═══════════
+# 文种**规则**归 canon `doc-standard`(idp-standards-layer.md);这里只登记 carrier 声明。
+# (project, git-repo) 的根恰好一个:`claude-md`。两条 README 是**枝** —— 索引的索引仍是枝
+# (§5.2 裁决)。CLAUDE.md 四个常驻段刚搬进 oc-* skills、只留四行指针,那次瘦身正是它是根的证据。
+carriers:
+  - id: claude-md
+    subject: project
+    role: truth
+    truth_owner: context
+    root: true
+    medium: git-repo
+    writer: [human]
+    accrual: upsert
+    compact: in-place
+    trigger: manual
+    evict: retire
+    audience: [assistant]
+    reads_via: [project-document]
+    status: implemented
+
+  - id: oc-skills
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: claude-md
+    medium: git-repo
+    writer: [human]
+    accrual: upsert
+    compact: in-place
+    trigger: manual
+    evict: retire
+    audience: [assistant]
+    reads_via: [project-document]
+    status: implemented
+
+  - id: design-index
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: claude-md
+    medium: git-repo
+    writer: [agent, human]
+    accrual: upsert
+    compact: in-place
+    trigger: manual
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [project-document]
+    status: implemented
+
+  - id: adr-index
+    subject: project
+    # ★ role: projection —— 它是 gen-adr-index.py 的编译产物,人往里改会被下次生成覆盖。
+    #   §5 的闸「projection 必带 generated_from」今天**执行不了**:那个字段不在 §5 的
+    #   字段闭集里(见本轮报告的遗留项)。登记成 projection 至少让「它不是 truth」可读。
+    role: projection
+    truth_owner: context
+    root_ref: claude-md
+    medium: git-repo
+    writer: [machine]
+    accrual: upsert
+    trigger: manual
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [project-document]
+    status: implemented
+
+  - id: design
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: design-index
+    medium: git-repo
+    writer: [agent, human]
+    accrual: upsert
+    compact: in-place        # upsert + in-place ≡ curated(§4.3)
+    promote_to: [principal]
+    trigger: manual
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [project-document]
+    schema: design-doc.schema.json
+    dir: ["docs/design"]
+    template: templates/durable/design-chapter.md
+    harvest: design
+    note: 现状 integral,当前状态唯一真相源;每域恰好一篇 canon 持有者。
+    status: implemented
+
+  - id: adr
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: adr-index
+    medium: git-repo
+    writer: [agent, human]
+    accrual: append          # append + never ≡ archive;决策 diff 永不删
+    compact: never
+    evict: archive
+    audience: [user, assistant]
+    reads_via: [project-document]
+    schema: adr.schema.json
+    dir: ["docs/adr"]
+    template: templates/durable/adr-template.md
+    harvest: adr
+    note: 决策 diff,append-only,永不删;被取代就新写一份回链(supersedes/superseded_by)。
+    status: implemented
+
+  - id: research
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: design-index
+    medium: git-repo
+    writer: [agent, human]
+    accrual: append
+    compact: never
+    evict: archive
+    audience: [user, assistant]
+    reads_via: [project-document]
+    schema: research-doc.schema.json
+    dir: ["docs/research"]
+    template: templates/durable/research-doc.md
+    harvest: research
+    note: 去锚定归档,无权威;正文首行必带 banner(历史调研档 / 设计深挖)。
+    status: implemented
+
+  - id: product
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: design-index
+    medium: git-repo
+    writer: [human]
+    accrual: upsert
+    compact: in-place
+    trigger: manual
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [project-document]
+    schema: product-doc.schema.json
+    dir: ["docs/product"]
+    template: templates/durable/product-doc.md
+    note: 产品真相的根。刻意不设 harvest —— 扩闭集是行为改变,须单独裁决(ADR 0086 明确不做)。
+    status: implemented
+
+  - id: runbook
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: claude-md      # 顶层运维面,不在 design/ 索引下
+    medium: git-repo
+    writer: [human]
+    accrual: upsert
+    compact: in-place
+    trigger: manual
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [project-document]
+    schema: ops-doc.schema.json
+    dir: ["docs"]
+    note: 顶层运维面:会再执行的操作程序。一次性记录/调查/评估归 research/。暂无模板(0057 P3 补齐 frontmatter 即可)。
+    status: implemented
+
+  - id: reference
+    subject: project
+    role: truth
+    truth_owner: context
+    root_ref: claude-md
+    medium: git-repo
+    writer: [human]
+    accrual: upsert
+    compact: in-place
+    trigger: manual
+    evict: retire
+    audience: [user, assistant]
+    reads_via: [project-document]
+    schema: ops-doc.schema.json
+    dir: ["docs"]
+    note: 顶层活参考。与 runbook 共用 ops schema。
+    status: implemented
+
+  - id: semantic
+    subject: project
+    # 构造式投影,内容寻址、有 lock 与 hash 漂移门。**不入索引树**:人往里「留」不了东西,
+    # 要影响它得改 cards/,那是写卡不是收割(注册表原注:harvest: null 是结构性的)。
+    role: projection
+    truth_owner: context
+    medium: git-repo
+    writer: [machine]
+    accrual: upsert
+    reads_via: []            # 经 Panel 编译期注入,不走运行时读门 —— 实情不是遗漏
+    note: 语义卡 Catalog(ADR 0078/0079),内容寻址、有 lock 与 hash 漂移门。刻意无 harvest —— 编译产物,人往里留不了东西。
+    status: implemented
