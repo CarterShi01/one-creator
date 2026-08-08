@@ -44,6 +44,8 @@ jobs:
         #   context_read 一律 not_found 且静默(work:// 是第一例,runlog 是第二例)。
         #   靠人记得跑一次的门不是门,所以接在这里。
         run: python3 context/context-ops/validate_registry.py --tier-parity --carriers --scheme-registration
+      - name: carrier-catalog 派生物不漂(派生物必须有 --check —— storage-plane §1 规则 1)
+        run: python3 context/materialize/compile/carriers.py --check
       - name: records 承载的 validator 与生命周期红绿例(源布局)
         run: |
           python3 context/context-ops/validate-adr.py docs/adr

@@ -39,10 +39,13 @@ mutations: []
 ops:
   validate:
     - python3 context/context-ops/validate_registry.py
+    - python3 context/context-ops/validate_registry.py --tier-parity --carriers --scheme-registration
     - python3 context/context-ops/validate-adr.py
+    - python3 context/materialize/compile/carriers.py --check
   materialize:
     - python3 context/context-ops/gen-design-index.py docs/design
     - python3 context/context-ops/gen-adr-index.py docs/adr
+    - python3 context/materialize/compile/carriers.py
 manager:
   status: implemented
   profile: context-manager
