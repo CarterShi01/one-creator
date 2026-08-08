@@ -201,6 +201,69 @@ def _in_index_tree(item):
     return item.get("role") == "truth" and item.get("truth_owner") != "federated"
 
 
+def orphan_errors(subject, repo_root=None):
+    """主体终结时的**孤儿闸**(ADR 0100 ⑤ · brief §6.3)。
+
+        subject 终结 ⟹ 该 subject 下每一条 carrier 必须命中 `promote_to` 或 `evict`
+        未命中 ⟹ 判孤儿 ⟹ 阻断
+
+    ★ 它拦的是**声明缺陷**,不是人的判断。ADR 0062 的立场是关单是汇总不是门、判断权在人;
+      孤儿闸只问「这条 carrier 有没有去向」,不问「该不该留」——后者永远是人的。
+      所以它不可能因为「人还没决定」而红,只会因为「没人说过它去哪」而红。
+
+    这把「关单即汇总」从纪律变成机器闸,是 `memory-plane.md` §0 那句
+    「关单收割**一次都没跑通过**」的直接修法。
+    """
+    errors = []
+    for item in carriers(repo_root):
+        if item.get("subject") != subject:
+            continue
+        if item.get("truth_owner") == "federated":
+            continue          # OC 不拥有 ⟹ 去向不归 OC 定(C0 三条)
+        if item.get("promote_to") or item.get("evict"):
+            continue
+        errors.append(
+            "carrier '%s'(%s 域)在 %s 终结时既没有 promote_to 也没有 evict —— "
+            "判孤儿:没有任何地方说过它去哪,于是它会**静默消失**"
+            % (item.get("id"), item.get("domain"), subject))
+    return errors
+
+
+def template_subjects(repo_root=None):
+    """`template name -> subject` —— 从 `carriers[].reads_via` **派生**,不是第二张表。
+
+    ★ 这是运行侧判「这个 ref 属于哪个主体」的**唯一**依据。此前
+      `brain-mcp/app/context_ref_resolver.py::_subject()` 自持一份 scheme→subject 硬编码,
+      那是同一个轴的第二个真相(协议 §2.1 违反,与 memory 双轨 M6 #1 同形)。
+
+    一条模板映射到多个 subject 就抛 —— 那说明模板与主体的粒度对不上,是建模问题:
+    `memory://` 正是靠 `global-memory` / `project-memory` **两条模板**把两个主体分开的,
+    合成一条就再也判不出来了。
+    """
+    out = {}
+    for item in carriers(repo_root):
+        subject = item.get("subject")
+        for name in (item.get("reads_via") or []):
+            if out.setdefault(name, subject) != subject:
+                raise ContextDeclarationError(
+                    "读模板 '%s' 同时被 %s 与 %s 两个主体的 carrier 引用 —— "
+                    "模板与主体的粒度对不上,运行侧将判不出 ref 归谁"
+                    % (name, out[name], subject))
+    return out
+
+
+def subject_for_ref(uri, repo_root=None, core_dir=None):
+    """ref → subject;认不出返回 `None`(与 `parse_ref` 同为 fail-closed)。"""
+    parsed = parse_ref(uri, core_dir)
+    if not parsed:
+        return None
+    by_uri = {t.get("uriTemplate"): t.get("name") for t in templates(core_dir)}
+    name = by_uri.get(parsed["template"])
+    if name is None and parsed["template"] == _MEMORY_SHORTHAND:
+        name = by_uri.get("memory://project/{project}")   # 简写与它同义(parse_ref 里兜的那条)
+    return template_subjects(repo_root).get(name)
+
+
 def _reach_root(item, index):
     """沿 `root_ref` 走到本格的根;走不到就返回一句人读的错,能走到返回 None。
 
